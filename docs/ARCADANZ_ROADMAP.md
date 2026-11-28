@@ -290,3 +290,14 @@ En el repositorio hay tipos, datos, firmas y un plan. No hay partida, no está
 en el hub y no sustituye a Arena, Persecución ni Último turno. La bandera
 `NOMENOCONESO_VISIBLE` sigue en false. DANZPOINTS no se concede. Plan:
 `docs/NOMENOCONESO_PLAN.md`. Registro: NN01.
+
+## SEIS — cartas contra la IA
+
+Juego nuevo en `src/arcade/seis/`, entrada de biblioteca y enlace
+`?seccion=arcade&juego=seis`, también en `/test`. Mano de siete cartas, mazo de
+90, regla SEIS estricta, especiales cerradas con el propietario e IA fácil,
+normal y difícil. La práctica guarda victorias y dorsos en el navegador y no
+suma DANZPOINTS. El modo con premio pide semilla al servidor y solo concede 10
+puntos si la repetición confirma la victoria, con tope de 3 por semana y 20 al
+año. No está publicado: queda en revisión, sin fusión. T01 sigue en el teléfono
+físico.

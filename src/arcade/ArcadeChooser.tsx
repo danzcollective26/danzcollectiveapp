@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'nomenoconeso'
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'nomenoconeso' | 'seis'
 const YEPPO_DARES: Record<ArcadeChoice, string[]> = {
   nomenoconeso: ['Pilla un QR falso antes de que llegue a la pista. Ojo de halcón, figura.', 'Termina la noche sin que nadie se vaya harto de esperar.'],
+  seis: ['Di SEIS con una carta y cierra la mano antes de que Yeppo te cobre las dos.', 'Gana una mesa en difícil sin callarte el grito.'],
   kart: ['Carga un derrape y suéltalo al salir de la curva. Que la crew te vea la matrícula.', 'Completa tres vueltas en Contrarreloj y guarda tu primera marca.'],
   collecta: ['Gana una ronda de Arena creando una cadena de discos. Pero sal de la onda, figura.', 'En Persecución, pilla al rival y escapa antes de que te la devuelva. Así, con cariño.'],
   snake: [
@@ -48,10 +49,14 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
       <img src="/arcade/nomenoconeso-cover-provisional.svg" alt="" width="600" height="800" decoding="async"/>
       <span className="arcade-choice-copy"><small>05 / PUERTA · NUEVO</small><strong>NOMENOCONESO</strong><span>QR, cacheo y aforo. Tú decides. <b>ABRIR LA PUERTA ↗</b></span></span>
     </button>
+    <button type="button" className="arcade-choice" onClick={() => onSelect('seis')}>
+      <img src="/arcade/seis-mark.svg" alt="" width="600" height="800" decoding="async"/>
+      <span className="arcade-choice-copy"><small>06 / ARCADE · CARTAS</small><strong>SEIS</strong><span>(de la mañana, qué jaleo) <b>JUGAR ↗</b></span></span>
+    </button>
     <div className="arcade-yeppo-challenge">
       <div><strong>🌸 YEPPO CHALLENGE</strong><span>Un reto extra para darle salsa a la partida. No modifica puntos ni rankings.</span></div>
       <button type="button" aria-expanded={challengeOpen} onClick={() => setChallengeOpen(value => !value)}>{challengeOpen ? 'OCULTAR' : 'PONME UN RETO ↗'}</button>
-      {challengeOpen && <div className="arcade-yeppo-dare"><div className="arcade-challenge-games" role="group" aria-label="Juego del reto de Yeppo"><button type="button" aria-pressed={active==='snake'} onClick={()=>setActive('snake')}>JACK</button><button type="button" aria-pressed={active==='groove'} onClick={()=>setActive('groove')}>GROOVE NINJA</button><button type="button" aria-pressed={active==='collecta'} onClick={()=>setActive('collecta')}>DANZ COLLECTA</button></div><p role="status">{challenge}</p><button type="button" onClick={() => setChallengeIndex(index => index + 1)}>OTRO RETO ↻</button><small>Reto voluntario de Yeppo: todavía no registra cumplimiento ni concede premios.</small></div>}
+      {challengeOpen && <div className="arcade-yeppo-dare"><div className="arcade-challenge-games" role="group" aria-label="Juego del reto de Yeppo"><button type="button" aria-pressed={active==='snake'} onClick={()=>setActive('snake')}>JACK</button><button type="button" aria-pressed={active==='groove'} onClick={()=>setActive('groove')}>GROOVE NINJA</button><button type="button" aria-pressed={active==='collecta'} onClick={()=>setActive('collecta')}>DANZ COLLECTA</button><button type="button" aria-pressed={active==='seis'} onClick={()=>setActive('seis')}>SEIS</button></div><p role="status">{challenge}</p><button type="button" onClick={() => setChallengeIndex(index => index + 1)}>OTRO RETO ↻</button><small>Reto voluntario de Yeppo: todavía no registra cumplimiento ni concede premios.</small></div>}
     </div>
   </div>
 }
