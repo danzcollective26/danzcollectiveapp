@@ -10,7 +10,7 @@ import { applyNightResult } from './logic/end.ts'
 import { createProgression, loadProgression, saveProgression } from './logic/progression.ts'
 import type { Person, ProgressionState } from './types.ts'
 import DoorMap from './DoorMap'
-import { portraitFor } from './portraits.ts'
+import Avatar from './Avatar'
 import { prefersReducedMotion } from '../../../feel/motion.ts'
 import { pulse } from '../../../feel/haptics.ts'
 import './nomenoconeso.css'
@@ -28,8 +28,26 @@ const END_TEXT = {
   abandonada: 'Has dejado la puerta. Esta noche no cuenta.',
 } as const
 
-const initials = (name: string) => name.split(/\s+/).filter(w => w.length > 2).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || name.slice(0, 2).toUpperCase()
 const personLine = (p: Person) => DIALOGUES.find(line => p.dialogueIds.includes(line.id) && line.speaker !== 'puerta')?.text ?? ''
+type Guide = { step: string; text: string; focus: 'scan' | 'frisk' | 'decide' | 'alert' | null }
+function guideFor(state: DoorState, incidents: number): Guide {
+  const person = state.current?.person
+  if (incidents) return { step: '¡LÍO!', text: 'Se está liando dentro. Toca el aviso rojo (o el lío en el plano) para mandar a seguridad.', focus: 'alert' }
+  if (!person) return { step: 'ESPERA', text: 'Nadie en la puerta. Ahora llega el siguiente de la cola.', focus: null }
+  if (state.scanUntilMs !== null) return { step: 'LEYENDO', text: 'Leyendo su QR…', focus: null }
+  if (state.frisk && !state.frisk.done) return { step: 'CACHEO', text: 'Toca chaqueta, bolsillos, bolso o zapatos para buscar algo escondido.', focus: null }
+  if (!state.scan && person.ticket.kind !== 'ninguno') return { step: 'PASO 1', text: 'Escanea su QR: así sabes si su entrada es buena, falsa o si está vetado.', focus: 'scan' }
+  if (person.ticket.kind === 'ninguno') return { step: 'OJO', text: 'Viene sin entrada. Sin QR no hay after: FUERA.', focus: 'decide' }
+  if (!state.frisk && person.visualCueIds.length) return { step: 'PASO 2', text: '¿Algo abulta o huele raro? Cachea. Si lo tienes claro, decide.', focus: 'frisk' }
+  return { step: 'PASO 3', text: 'Decide: PASA si puede entrar · FUERA si no. Rápido y bien = puntos extra.', focus: 'decide' }
+}
+
+/** Deterministic 9×9 QR-looking pattern for the pass on the phone. */
+function qrCells(id: string): boolean[] {
+  let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return Array.from({ length: 81 }, (_, i) => { const x = i % 9, y = Math.floor(i / 9); const finder = (x < 3 && y < 3) || (x > 5 && y < 3) || (x < 3 && y > 5); if (finder) return !(x % 3 === 1 && y % 3 === 1); h = (h * 1103515245 + 12345) >>> 0; return (h >>> 16) % 2 === 0 })
+}
+
 function storage(): Storage | null { try { return localStorage } catch { return null } }
 function readProgress(): ProgressionState { const store = storage(); return store ? loadProgression(store).state : createProgression() }
 
@@ -44,6 +62,7 @@ export default function NomeNoConEso({ onBack }: { onBack: () => void }) {
   const saved = useRef<string | null>(null)
   const card = useRef<HTMLDivElement>(null)
   const playing = state.phase === 'puerta'
+  const [scanSeen, setScanSeen] = useState<string | null>(null)
 
   useEffect(() => {
     if (!playing) return
@@ -81,9 +100,13 @@ export default function NomeNoConEso({ onBack }: { onBack: () => void }) {
   }, [state.lastDecision, state.reducedMotion])
   const incidents = activeIncidents(state)
   const incidentCount = incidents.length
+  const guide = guideFor(state, incidentCount)
   useEffect(() => { if (incidentCount) pulse('confirm') }, [incidentCount])
 
   const act = useCallback((action: DoorAction) => dispatch(action), [])
+  const scanKey = state.scan && state.current ? state.current.person.id : null
+  useEffect(() => { if (!scanKey) return; const t = window.setTimeout(() => setScanSeen(scanKey), 2600); return () => window.clearTimeout(t) }, [scanKey])
+  const showScanner = playing && state.current && (state.scanUntilMs !== null || (state.scan && scanSeen !== state.current.person.id))
   useEffect(() => {
     if (!playing) return
     const key = (e: KeyboardEvent) => {
@@ -130,6 +153,7 @@ export default function NomeNoConEso({ onBack }: { onBack: () => void }) {
           <span className={m.capacity > m.capacityMax * 0.85 ? 'warn' : ''}><small>AFORO</small><b>{m.capacity}/{m.capacityMax}</b></span>
           <span><small>PUNTOS</small><b>{m.score}</b></span>
         </div>
+        {playing && <p className={`nnc-guide focus-${guide.focus ?? 'none'}`} role="status"><b>{guide.step}</b>{guide.text}</p>}
         <div className="nnc-room">
           <DoorMap state={state} onSecurity={id => act({ type: 'seguridad', guestId: id })} />
           {incidents.length > 0 && <div className="nnc-alerts">
@@ -138,24 +162,27 @@ export default function NomeNoConEso({ onBack }: { onBack: () => void }) {
             </button>)}
           </div>}
         </div>
+        <div className="nnc-line-wrap"><span className="nnc-line-label">COLA · {state.queue.length} esperando<small>el anillo es su paciencia</small></span>
         <ol className="nnc-line" aria-label={`Cola: ${state.queue.length} personas`}>
           {state.queue.map(w => {
             const left = Math.max(0, 1 - (now - w.arrivedAtMs) / w.patienceMs)
-            return <li key={w.person.id} style={{ ['--p' as string]: `${left * 360}deg`, ['--c' as string]: TYPE_COLOR[w.person.archetypeId] ?? '#efc267' }} className={left < 0.3 ? 'angry' : ''} title={w.person.displayName}>{portraitFor(w.person.seedId) ? <img src={portraitFor(w.person.seedId)!} alt="" width="28" height="28" /> : <span>{initials(w.person.displayName)}</span>}</li>
+            return <li key={w.person.id} style={{ ['--p' as string]: `${left * 360}deg`, ['--c' as string]: TYPE_COLOR[w.person.archetypeId] ?? '#efc267' }} className={left < 0.3 ? 'angry' : ''} title={w.person.displayName}><Avatar person={w.person} size={30} accent={TYPE_COLOR[w.person.archetypeId]} /></li>
           })}
-          {state.queue.length === 0 && <li className="empty">Cola vacía</li>}
-        </ol>
+          {state.queue.length === 0 && <li className="empty">vacía</li>}
+        </ol></div>
 
         {person && <div className="nnc-card" ref={card}>
-          <div className="nnc-who">
-            {portraitFor(person.seedId)
-              ? <img className="nnc-face nnc-face-art" src={portraitFor(person.seedId)!} alt="" width="288" height="288" style={{ ['--c' as string]: TYPE_COLOR[person.archetypeId] ?? '#efc267' }} />
-              : <span className="nnc-face" style={{ ['--c' as string]: TYPE_COLOR[person.archetypeId] ?? '#efc267' }}>{initials(person.displayName)}</span>}
-            <div><p className="nnc-name">{person.displayName}</p><p className="nnc-type">{ARCHETYPES.find(a => a.id === person.archetypeId)?.name}</p></div>
+          <div className="nnc-arrival" key={person.id}>
+            <Avatar person={person} size={104} accent={TYPE_COLOR[person.archetypeId]} className="nnc-avatar" />
+            <div className="nnc-bubble">
+              <p className="nnc-name">{person.displayName}</p>
+              <p className="nnc-type">{ARCHETYPES.find(a => a.id === person.archetypeId)?.name}</p>
+              <p className="nnc-say">«{personLine(person)}»</p>
+            </div>
             <div className="nnc-qr" aria-live="polite">
               {scanning ? <div className="nnc-qr-scan" style={{ ['--ms' as string]: `${SCAN_MS}ms` }}><i /></div>
                 : state.scan ? <span className={`nnc-stamp ${state.scan.status}`}>{SCAN_LABEL[state.scan.status]}</span>
-                : <span className="nnc-qr-idle">QR</span>}
+                : <span className="nnc-qr-idle">QR<small>sin leer</small></span>}
             </div>
           </div>
           <dl>
@@ -168,20 +195,42 @@ export default function NomeNoConEso({ onBack }: { onBack: () => void }) {
             {person.traitIds.map(id => TRAITS.find(t => t.id === id)).filter(t => t?.visible).map(t => <li key={t!.id}>{t!.name}</li>)}
             {person.visualCueIds.map(id => VISUAL_CUES.find(c => c.id === id)).filter(Boolean).map(c => <li key={c!.id} className="cue" title={c!.hint}>{c!.label}</li>)}
           </ul>
-          <blockquote>«{personLine(person)}»</blockquote>
         </div>}
         {!person && playing && <div className="nnc-card empty"><p>Nadie en la puerta. Respira.</p></div>}
         {state.lastDecision && <p key={decisions.current} className={`nnc-verdict ${state.lastDecision.correct ? 'good' : 'bad'}`} role="status">{state.lastDecision.correct ? '✓' : '✗'} {state.lastDecision.name}: {state.lastDecision.line}</p>}
         {person && <div className="nnc-tools">
-            <button type="button" onClick={() => act({ type: 'escanear' })} disabled={!playing || scanning || Boolean(state.scan) || Boolean(frisk)}>📱 ESCANEAR QR</button>
-            <button type="button" onClick={() => act({ type: 'cachear' })} disabled={!playing || scanning || Boolean(frisk)}>✋ CACHEAR</button>
+            <button type="button" className={guide.focus === 'scan' ? 'is-next' : ''} onClick={() => act({ type: 'escanear' })} disabled={!playing || scanning || Boolean(state.scan) || Boolean(frisk)}>📱 ESCANEAR QR</button>
+            <button type="button" className={guide.focus === 'frisk' ? 'is-next' : ''} onClick={() => act({ type: 'cachear' })} disabled={!playing || scanning || Boolean(frisk)}>✋ CACHEAR</button>
         </div>}
-        <div className="nnc-actions">
+        <div className={`nnc-actions${guide.focus === 'decide' ? ' is-next' : ''}`}>
           <button type="button" className="nnc-out" disabled={!playing || !person || scanning} onClick={() => act({ type: 'decidir', choice: 'fuera' })}>FUERA</button>
           <button type="button" className="nnc-in" disabled={!playing || !person || scanning} onClick={() => act({ type: 'decidir', choice: 'pasa' })}>PASA</button>
         </div>
       </>}
 
+      {showScanner && state.current && <div className="nnc-overlay nnc-scanner" role="dialog" aria-modal="true" aria-label="Lector de QR" onClick={() => state.scan && setScanSeen(state.current!.person.id)}>
+        <p className="nnc-kicker">LECTOR DE LA PUERTA</p>
+        <div className="nnc-scan-row">
+          <div className={`nnc-phone${state.scan ? ' done' : ''}`}>
+            <div className="nnc-phone-screen">
+              <small>DANZERS · PASE</small>
+              <div className="nnc-qrcode">{qrCells(state.current.person.id).map((on, i) => <i key={i} className={on ? 'on' : ''} />)}</div>
+              {state.scanUntilMs !== null && <span className="nnc-laser" style={{ ['--ms' as string]: `${SCAN_MS}ms` }} />}
+            </div>
+          </div>
+          {state.scan ? <div className={`nnc-pass ${state.scan.status}`}>
+            <p className="nnc-pass-head">PASE DANZERS</p>
+            <dl>
+              <div><dt>Titular</dt><dd className={state.current.person.ticket.holder && state.current.person.ticket.holder !== state.current.person.displayName ? 'ko' : ''}>{state.current.person.ticket.holder || '—'}</dd></div>
+              <div><dt>Quien lo enseña</dt><dd>{state.current.person.displayName}</dd></div>
+              <div><dt>Noche</dt><dd className={state.scan.status === 'falsa' && /fecha|fiesta|usado/i.test(state.scan.reason) ? 'ko' : ''}>{state.scan.status === 'falsa' && /fecha/i.test(state.scan.reason) ? 'Otra fecha' : 'Noche 1 · hoy'}</dd></div>
+            </dl>
+            <p className="nnc-pass-status">{SCAN_LABEL[state.scan.status]}</p>
+            <p className="nnc-pass-reason">{state.scan.reason}</p>
+            <button type="button" className="nnc-secondary">VOLVER A LA PUERTA</button>
+          </div> : <p className="nnc-scan-wait">Apunta el lector al móvil…</p>}
+        </div>
+      </div>}
       {frisk && !frisk.done && playing && <div className="nnc-overlay nnc-frisk" role="dialog" aria-modal="true" aria-label="Cacheo">
         <h2>CACHEO</h2>
         <p>Toca donde creas que esconde algo. Cada toque cuesta tiempo.</p>
