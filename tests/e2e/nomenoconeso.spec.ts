@@ -24,8 +24,9 @@ test('NomeNoConEso opens from the library: room map, QR scan, frisk, decisions a
   const reader = page.getByRole('dialog', { name: 'Lector de QR' })
   await expect(reader).toBeVisible()
   await expect(reader.locator('.nnc-pass')).toBeVisible({ timeout: 3000 })
-  await reader.getByRole('button', { name: 'VOLVER A LA PUERTA' }).click()
-  await expect(reader).toHaveCount(0)
+  // The pass closes by itself after a moment; tap only if it is still open.
+  await reader.getByRole('button', { name: 'VOLVER A LA PUERTA' }).click({ timeout: 2000 }).catch(() => {})
+  await expect(reader).toHaveCount(0, { timeout: 5000 })
   await expect(page.locator('.nnc-stamp')).toBeVisible()
   await page.getByRole('button', { name: '✅ PASA', exact: true }).click()
   await page.getByRole('button', { name: '✋ CACHEAR' }).click()
