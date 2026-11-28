@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "node --test tests/*.test.ts",
     "test:e2e": "playwright test",
-    "test:pwa": "playwright test --config playwright.pwa.config.ts"
+    "test:pwa": "playwright test --config playwright.pwa.config.ts",
+    "jugador-virtual": "node scripts/jugador-virtual.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",

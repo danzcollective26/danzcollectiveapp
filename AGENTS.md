@@ -141,3 +141,20 @@ El propietario quiere el mínimo trabajo manual posible. Toda IA o colaborador d
 
 Datos de referencia: Supabase `ttgehdknhnrxtddxpknc`; Vercel equipo
 `danzcollectiveapp-5608`, proyecto `danzcollectiveapp`.
+
+## Normas de funcionamiento con el propietario — permanentes (28/11/2026)
+
+1. **«Inciso»**: cuando el propietario escriba «inciso», no interrumpir el trabajo en curso.
+   Anotar lo que diga en la lista de tareas y en el registro, y colocarlo en su orden lógico.
+   Si una petición rompe ese orden, responder brevemente: «primero termino X y luego voy con esto».
+2. Trabajar el máximo posible de forma autónoma y eficiente, sin rodeos.
+3. Agrupar las pruebas del propietario: hacer el mayor bloque de trabajo posible y pedir al final una sola tanda de pruebas.
+   La tanda debe ser una lista corta, con enlaces directos y respuestas marcables. Evitar «prueba esto» cada vez.
+4. Pedir al propietario solo lo imprescindible. Mientras tanto, seguir con lo que no dependa de él.
+5. Antes de pedir una prueba, comprobarla con el **jugador virtual**.
+   - Ejecutar `npm run jugador-virtual` sobre un `vite preview`.
+   - El jugador juega cada juego en un Pixel 7 simulado, graba vídeo y genera `jugador-virtual/index.html`.
+   - Sus FPS son simulados y no sustituyen la prueba en un móvil físico.
+6. Revisión diaria de herramientas: una vez al día, evaluar novedades de Claude Code, conectores y complementos.
+   Recomendar solo las que mejoren de verdad el trabajo de DANZ.
+7. Mejora continua: revisar juegos, funcionamiento, diseño y seguridad, y proponer mejoras ordenadas por impacto.
