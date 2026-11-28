@@ -33,7 +33,7 @@ function playImpact() {
   } catch { /* Sound is optional. */ }
 }
 
-export default function BloomIntro({ gameId, media, onDone }: { gameId: ArcadeIntroId; media: Bloom; onDone: () => void }) {
+export default function BloomIntro({ gameId, media, onDone, force = false }: { gameId: ArcadeIntroId; media: Bloom; onDone: () => void; force?: boolean }) {
   const skip = useRef<HTMLButtonElement>(null)
   const onDoneRef = useRef(onDone)
   const finished = useRef(false)
@@ -54,12 +54,12 @@ export default function BloomIntro({ gameId, media, onDone }: { gameId: ArcadeIn
     document.body.style.overflow = 'hidden'
     skip.current?.focus({ preventScroll: true })
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (motion.matches) { finish(); return }
+    if (motion.matches && !force) { finish(); return }
     // Preload the cover so the reveal never shows an empty window.
     const image = new Image(); image.src = media.cover
     const impact = window.setTimeout(playImpact, 1150)
     const end = window.setTimeout(finish, BLOOM_DURATION_MS)
-    const onMotion = () => { if (motion.matches) finish() }
+    const onMotion = () => { if (motion.matches && !force) finish() }
     motion.addEventListener('change', onMotion)
     // A hidden tab ends the intro instead of resuming a half-played animation.
     const hidden = () => { if (document.hidden) finish() }
@@ -71,7 +71,7 @@ export default function BloomIntro({ gameId, media, onDone }: { gameId: ArcadeIn
       if (root) root.inert = previousInert
       document.body.style.overflow = previousOverflow
     }
-  }, [gameId, media.cover])
+  }, [gameId, media.cover, force])
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     event.stopPropagation()
@@ -80,7 +80,7 @@ export default function BloomIntro({ gameId, media, onDone }: { gameId: ArcadeIn
   }
 
   return createPortal(
-    <section className="arcade-bloom" role="dialog" aria-modal="true" aria-label={`Intro de ${media.title}`} onKeyDown={onKeyDown}
+    <section className={`arcade-bloom${force ? ' is-forced' : ''}`} role="dialog" aria-modal="true" aria-label={`Intro de ${media.title}`} onKeyDown={onKeyDown}
       style={{ ['--bloom-mask' as string]: FLOWER_MASK, ['--bloom-accent' as string]: media.accent, ['--bloom-ms' as string]: `${BLOOM_DURATION_MS}ms` }}>
       <div className="arcade-bloom-window" aria-hidden="true">
         <div className="arcade-bloom-fill" style={{ backgroundImage: `url(${media.cover})` }} />

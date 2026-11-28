@@ -119,7 +119,10 @@ export default function App() {
   const [, introTick] = useState(0)
   const introId: ArcadeIntroId | null = page !== 'arcade' ? null : arcadeGame === 'snake' ? 'snake' : arcadeGame === 'collecta' ? 'collecta' : arcadeGame === 'kart' ? 'danzporter' : null
   const introReduced = (() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false } })()
-  const showIntro = introId !== null && shouldPlayArcadeIntro(introId, readArcadeIntroSeen(introId, browserSession()), introReduced)
+  // ?intro=ver forces the coded intro for review on a phone (even if seen or with reduced motion).
+  const introForced = (() => { try { return new URLSearchParams(window.location.search).get('intro') === 'ver' } catch { return false } })()
+  const [introForceDone, setIntroForceDone] = useState(false)
+  const showIntro = introId !== null && (introForced ? !introForceDone : shouldPlayArcadeIntro(introId, readArcadeIntroSeen(introId, browserSession()), introReduced))
   const [launchGroove, setLaunchGroove] = useState(() => locationGame() === 'groove')
   const gameScreen = useGameScreen(() => dispatch({ type: 'pause' }))
   const competition=useSnakeCompetition(game,(mode,seed)=>{
@@ -528,7 +531,7 @@ export default function App() {
       </main>
 
       <DanzRadio arcadeActive={page==='arcade'||page==='admin'||page==='cuenta'} />
-      {showIntro && introId && <ArcadeIntro key={introId} gameId={introId} onDone={() => introTick(value => value + 1)} />}
+      {showIntro && introId && <ArcadeIntro key={introId} gameId={introId} force={introForced} onDone={() => { setIntroForceDone(true); introTick(value => value + 1) }} />}
       <Yeppo page={page} gameActive={(page==='arcade'&&(arcadeGame==='arena'||arcadeGame==='arena-solo'||arcadeGame==='chase'||arcadeGame==='kart'))||gameScreen.active||(page==='arcade'&&arcadeGame==='groove'&&launchGroove)} onNavigate={go} demoRequest={testLab?yeppoDemo:undefined} />
       <MobileBottomNav page={page} navigate={go} adminAvailable={admin.member && !admin.loading} />
       <footer className="footer content"><span className="footer-brand"><DanzFlower /> DANZ COLLECTIVE © {new Date().getFullYear()}</span><span>MUSIC · PEOPLE · CULTURE</span></footer>

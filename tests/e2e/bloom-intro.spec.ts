@@ -38,3 +38,12 @@ test('reduced motion skips the coded intro', async ({ page }) => {
   await expect(page.getByRole('button', { name: /JUGAR ARENA/ }).first()).toBeVisible()
   await expect(page.getByRole('dialog', { name: /^Intro de/ })).toHaveCount(0)
 })
+
+test('?intro=ver shows the intro for review even with reduced motion and after it was seen', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/?seccion=arcade&juego=kart&intro=ver')
+  const intro = page.getByRole('dialog', { name: 'Intro de DANZPORTER' })
+  await expect(intro).toBeVisible()
+  await intro.getByRole('button', { name: 'Saltar' }).click()
+  await expect(intro).toHaveCount(0)
+})

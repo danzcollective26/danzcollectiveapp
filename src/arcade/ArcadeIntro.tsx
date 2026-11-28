@@ -4,9 +4,9 @@ import { arcadeIntroMedia, browserSession, rememberArcadeIntro, type ArcadeIntro
 import BloomIntro from './BloomIntro'
 import './arcadeIntro.css'
 
-export default function ArcadeIntro({ gameId, onDone }: { gameId: ArcadeIntroId; onDone: () => void }) {
+export default function ArcadeIntro({ gameId, onDone, force = false }: { gameId: ArcadeIntroId; onDone: () => void; force?: boolean }) {
   const media = arcadeIntroMedia(gameId)
-  if (media?.kind === 'bloom') return <BloomIntro gameId={gameId} media={media} onDone={onDone} />
+  if (media?.kind === 'bloom') return <BloomIntro gameId={gameId} media={media} onDone={onDone} force={force} />
   return <FilmIntro gameId={gameId} onDone={onDone} />
 }
 
