@@ -41,3 +41,10 @@
 .game-panel .snake-cable-detailed .cable-highlight{stroke:#c4d6a3;stroke-width:.12;opacity:.65;transform:translate(0,-.2px)}
 .game-panel .game-board .cell.wall{background:linear-gradient(110deg,#678078,#3b5355 35%,#172c35);border:1px solid #8eaa994d;box-shadow:inset 0 2px #b1c5a538,inset -2px -3px #06131d8a}
 .game-panel .game-board .cell.head,.game-panel .game-board .cell.apple,.game-panel .game-board .cell.snake{background:transparent;border:0;box-shadow:none}
+/* Jack premium: the whole play area takes swipes, and the score reads at a glance. */
+.game-board-space{touch-action:none;position:relative}
+.snake-swipe-hint{position:absolute;left:0;right:0;bottom:4px;margin:0;text-align:center;font:800 11px system-ui,sans-serif;letter-spacing:.06em;color:#d9ff6bcc;pointer-events:none;animation:snake-hint 1.6s ease-in-out infinite alternate}
+@keyframes snake-hint{to{opacity:.35}}
+.is-immersive .game-heading strong{font-size:clamp(26px,8vw,40px);line-height:1;color:#d9ff6b;text-shadow:0 0 18px #d9ff6b55}
+.is-immersive .game-heading{align-items:flex-end}
+@media(prefers-reduced-motion:reduce){.snake-swipe-hint{animation:none}}

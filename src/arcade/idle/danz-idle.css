@@ -414,3 +414,26 @@
   padding: 0 4px;
   pointer-events: none;
 }
+/* Cast screen premium pass (28/11): visible hero on a lit stage, arcade-styled pickers. */
+.cast-screen{overflow-y:auto;background:radial-gradient(ellipse at 50% 18%,#2a3320 0%,#141612 45%,#0b0b0c 100%);color:#f3f0e8}
+.cast-screen-card{display:grid;gap:4px;padding:14px;border:1px solid #2c3326;border-radius:16px;background:#101210cc;box-shadow:0 20px 60px #000a}
+.cast-kicker{margin:0;color:#d6ff4a;font-weight:900}
+.cast-screen h1{margin:0;font:900 clamp(28px,8vw,40px)/1 Impact,'Arial Narrow',sans-serif;letter-spacing:-.01em;text-transform:uppercase}
+.cast-hero{position:relative;height:clamp(180px,30dvh,280px);margin:6px 0 2px;display:grid;place-items:center}
+.cast-hero:before{content:'';position:absolute;bottom:4%;left:50%;width:62%;height:16%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(#d6ff4a55,transparent 70%)}
+.cast-hero:after{content:'';position:absolute;top:-6%;left:50%;width:70%;height:108%;transform:translateX(-50%);background:linear-gradient(180deg,#f3f0e81f,transparent 75%);clip-path:polygon(40% 0,60% 0,100% 100%,0 100%);pointer-events:none}
+.cast-hero i{position:relative;z-index:1;display:block;height:100%;aspect-ratio:280/520;background:center/contain no-repeat;filter:drop-shadow(0 10px 16px #000c);animation:cast-breathe 3.2s ease-in-out infinite}
+.cast-hero b{position:absolute;z-index:2;left:calc(50% + 0.036 * min(30dvh,280px));top:calc(24.6% - 2px);width:calc(0.07 * min(30dvh,280px));aspect-ratio:1;background:center/contain no-repeat;transform:translate(-50%,-50%);animation:cast-breathe 3.2s ease-in-out infinite}
+@keyframes cast-breathe{50%{transform:translateY(-3px)}}
+.cast-hero b{animation-name:cast-breathe-mark}@keyframes cast-breathe-mark{0%,100%{transform:translate(-50%,-50%)}50%{transform:translate(-50%,calc(-50% - 3px))}}
+.look-row>span{min-width:46px;font:800 11px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#a9a99f}
+.swatch{width:30px;height:30px;border-radius:50%;border:2px solid #0006;box-shadow:inset 0 -3px 0 #0003}
+.swatch.is-on{border-color:#d6ff4a;box-shadow:0 0 0 2px #101210,0 0 0 4px #d6ff4a}
+.gender-row button,.cut{min-height:40px;border-radius:999px;font-weight:800}
+.gender-row button.is-on,.cut.is-on{background:#d6ff4a;color:#101011}
+.tee-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tee-card{display:grid;justify-items:center;gap:4px;border-radius:12px;padding:8px 4px;font:800 11px system-ui,sans-serif;text-align:center}
+.tee-card img{width:100%;max-width:72px;aspect-ratio:1;object-fit:contain}
+.tee-card.is-on{background:#1d2414;box-shadow:0 0 16px #d6ff4a44}
+.cast-screen .danz-idle-go{width:100%;min-height:52px;margin-top:6px;font-size:16px}
+@media(prefers-reduced-motion:reduce){.cast-hero i,.cast-hero b{animation:none}}
