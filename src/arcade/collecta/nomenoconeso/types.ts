@@ -147,6 +147,8 @@ export type Cameo = PersonSeed & {
 export type Person = PersonSeed & {
   /** Seed card this person was drawn from (for portraits). Optional for hand-built test people. */
   seedId?: string
+  /** Arrival line chosen from the dialogue pools (door v2). */
+  say?: string
   cameoId: string | null
   /** Tirada 0..1 reservada al generador para desempates. */
   roll: number

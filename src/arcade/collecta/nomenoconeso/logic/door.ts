@@ -4,6 +4,7 @@ import { HIDDEN_ITEMS } from '../data/items.ts'
 import { generatePerson, hashDraw } from './people.ts'
 import { resolveInspection } from './inspection.ts'
 import { updateMetrics } from './metrics.ts'
+import { NAMES, REPLY, SAY_BY_REASON, SAY_BY_TYPE, WHY, pick } from '../data/lines.ts'
 
 /**
  * NomeNoConEso v2 — the door in real time (owner decision 28/11):
@@ -92,7 +93,7 @@ export type DoorState = {
   frisk: FriskState | null
   guests: Guest[]
   log: DoorLog[]
-  lastDecision: { name: string; correct: boolean; line: string } | null
+  lastDecision: { name: string; correct: boolean; line: string; choice: 'pasa' | 'fuera'; reply: string; why: string; fast: boolean } | null
   stats: { admitted: number; rejected: number; wrong: number; incidents: number; resolved: number; walkouts: number; fakesCaught: number }
   end: DoorEnd | null
   reducedMotion: boolean
@@ -153,8 +154,18 @@ export function scanPass(person: Person, seed: number, index: number): ScanResul
   return { status: 'valida', reason: t.kind === 'lista' ? 'En la lista de esta noche.' : t.kind === 'invitacion' ? 'Invitación de esta noche.' : 'Pase de esta noche.' }
 }
 
+/** Gives each generated person a nickname, an arrival line and a matching ticket holder. */
+export function dressPerson(person: Person, seed: number, index: number): Person {
+  const key = person.prohibition === 'menor' ? 'menor' : person.prohibition === 'expulsado' ? 'expulsado' : person.archetypeId
+  const name = pick(NAMES[key], unit(seed, index, 21))
+  const say = person.prohibition ? pick(SAY_BY_REASON[person.prohibition], unit(seed, index, 22)) : pick(SAY_BY_TYPE[person.archetypeId], unit(seed, index, 22))
+  const ownTicket = person.ticket.holder === person.displayName
+  const holder = person.ticket.kind === 'ninguno' ? '' : ownTicket ? name : pick(NAMES.normal.filter(n => n !== name), unit(seed, index, 23))
+  return { ...person, displayName: name, say, ticket: { ...person.ticket, holder } }
+}
+
 function spawn(state: DoorState, cfg: DoorConfig, atMs: number): DoorState {
-  const person = generatePerson({ nightId: cfg.id, index: state.nextIndex, seed: state.seed, archetypeIds: cfg.archetypeIds })
+  const person = dressPerson(generatePerson({ nightId: cfg.id, index: state.nextIndex, seed: state.seed, archetypeIds: cfg.archetypeIds }), state.seed, state.nextIndex)
   const patienceMs = Math.round(cfg.patienceMs * (0.8 + unit(state.seed, state.nextIndex, 4) * 0.4))
   return { ...state, queue: [...state.queue, { person, arrivedAtMs: atMs, patienceMs }], nextIndex: state.nextIndex + 1 }
 }
@@ -313,7 +324,10 @@ export function reduceDoor(state: DoorState, action: DoorAction): DoorState {
         const caught = state.scan?.status === 'falsa' || state.scan?.status === 'vetado' ? 1 : 0
         next = { ...next, stats: { ...stats, rejected: stats.rejected + 1, fakesCaught: stats.fakesCaught + caught } }
       }
-      next = { ...next, lastDecision: { name: person.displayName, correct: res.correct, line: res.line + (fast ? '  ⚡ rápido' : '') } }
+      const replies = action.choice === 'pasa' ? (res.correct ? REPLY.passGood : REPLY.passBad) : (res.correct ? REPLY.outGood : REPLY.outBad)
+      const reply = pick(replies, unit(state.seed, state.nextIndex, 31))
+      const why = WHY[person.prohibition ?? 'clean']
+      next = { ...next, lastDecision: { name: person.displayName, correct: res.correct, line: res.line, choice: action.choice, reply, why, fast } }
       return closeIfDone(pullNext(next))
     }
     case 'seguridad': {

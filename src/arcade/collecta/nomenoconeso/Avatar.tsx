@@ -15,7 +15,7 @@ type Mood = 'smile' | 'grin' | 'smirk' | 'nervous' | 'sad' | 'cool' | 'angry'
 
 export type Look = {
   skin: string; hair: string; hairStyle: number; face: number; outfit: string; outfitStyle: number
-  beard: number; glasses: number; hat: number; earrings: boolean; mood: Mood; blush: boolean
+  beard: number; glasses: number; hat: number; earrings: boolean; mood: Mood; blush: boolean; acc: number; stripes: boolean
 }
 
 function moodFor(person: Person): Mood {
@@ -32,12 +32,13 @@ export function lookFor(person: Person): Look {
   const n = (salt: number, mod: number) => hashDraw(person.roll * 1e9 | 0, person.id.length + salt, salt * 7 + 3) % mod
   const disguise = person.prohibition === 'expulsado'
   return {
-    skin: SKIN[n(1, SKIN.length)], hair: HAIR[n(2, HAIR.length)], hairStyle: n(3, 8), face: n(4, 3),
+    skin: SKIN[n(1, SKIN.length)], hair: HAIR[n(2, HAIR.length)], hairStyle: n(3, 10), face: n(4, 3),
     outfit: OUTFIT[n(5, OUTFIT.length)], outfitStyle: person.archetypeId === 'crew' ? 0 : person.archetypeId === 'vvip' ? 3 : n(6, 5),
     beard: disguise ? 3 : n(7, 7) === 0 ? n(8, 2) + 1 : 0,
     glasses: disguise || person.archetypeId === 'vvip' ? 2 : n(9, 6) === 0 ? 1 : n(9, 6) === 1 ? 2 : 0,
     hat: person.archetypeId === 'crew' ? 0 : n(10, 7) === 0 ? 1 : n(10, 7) === 1 ? 2 : 0,
     earrings: n(11, 3) === 0, mood: moodFor(person), blush: n(12, 4) === 0,
+    acc: person.archetypeId === 'crew' && n(13, 2) === 0 ? 1 : n(13, 8) < 4 ? n(13, 8) : 0, stripes: n(14, 4) === 0,
   }
 }
 
@@ -57,6 +58,8 @@ function Hair({ style, color, behind }: { style: number; color: string; behind: 
   if (behind) {
     if (style === 2) return <path d="M24 42q-2 34 8 44h36q10-10 8-44z" fill={color} />
     if (style === 5) return <circle cx="50" cy="20" r="9" fill={color} />
+    if (style === 7) return <circle cx="50" cy="40" r="30" fill={color} />
+    if (style === 8) return <g fill={color}><path d="M28 40q-4 30 2 46h8q-4-20 0-44z" /><path d="M72 40q4 30-2 46h-8q4-20 0-44z" /></g>
     return null
   }
   switch (style) {
@@ -67,14 +70,18 @@ function Hair({ style, color, behind }: { style: number; color: string; behind: 
     case 4: return <path d="M46 10h8v24h-8z" fill={color} />
     case 5: return <path d="M27 40q2-20 23-21 21 1 23 21-8-9-23-9t-23 9z" fill={color} />
     case 6: return <path d="M27 36q6-16 23-16t23 16" fill="none" stroke={color} strokeWidth="5" />
+    case 7: return <path d="M28 38q2-22 22-22t22 22q-8-8-22-8t-22 8z" fill={color} />
+    case 8: return <path d="M28 40q2-20 22-21 20 1 22 21-6-8-22-8t-22 8z" fill={color} />
     default: return null
   }
 }
 
-function Outfit({ style, color, crewBadge }: { style: number; color: string; crewBadge: boolean }) {
+function Outfit({ style, color, crewBadge, stripes, clip }: { style: number; color: string; crewBadge: boolean; stripes?: boolean; clip: string }) {
   const dark = '#00000033'
   return <g>
     <path d="M14 100q2-22 22-26h28q20 4 22 26z" fill={style === 0 ? '#16171b' : color} />
+    <clipPath id={clip}><path d="M14 100q2-22 22-26h28q20 4 22 26z" /></clipPath>
+    {stripes && style !== 0 && <g stroke="#ffffff40" strokeWidth="3" clipPath={`url(#${clip})`}>{[80, 87, 94].map(y => <path key={y} d={`M16 ${y}h68`} />)}</g>}
     {style === 1 && <path d="M36 74q14 14 28 0l2 26H34z" fill={dark} />}
     {style === 2 && <><path d="M36 74 50 100 64 74" fill="#f3f0e8" /><path d="M36 74 44 100M64 74 56 100" stroke={dark} strokeWidth="3" /></>}
     {style === 3 && <><path d="M30 76q20 10 40 0l4 6q-24 12-48 0z" fill="#e9dcc4" opacity=".85" /><path d="M46 80h8v20h-8z" fill="#111" opacity=".6" /></>}
@@ -98,7 +105,7 @@ export default memo(function Avatar({ person, size = 96, accent, className }: { 
     <g clipPath={`url(#clip-${person.id})`}>
       <rect width="100" height="100" fill={accent ?? '#2a221a'} opacity=".35" />
       <Hair style={look.hairStyle} color={look.hair} behind />
-      <Outfit style={look.outfitStyle} color={look.outfit} crewBadge={person.archetypeId === 'crew'} />
+      <Outfit style={look.outfitStyle} color={look.outfit} crewBadge={person.archetypeId === 'crew'} stripes={look.stripes} clip={`torso-${person.id}`} />
       <rect x="44" y="62" width="12" height="14" fill={look.skin} />
       <ellipse cx="50" cy="48" rx={faceRx} ry={faceRy} fill={look.skin} />
       <ellipse cx={50 - faceRx} cy="50" rx="3" ry="4.5" fill={look.skin} /><ellipse cx={50 + faceRx} cy="50" rx="3" ry="4.5" fill={look.skin} />
@@ -106,6 +113,7 @@ export default memo(function Avatar({ person, size = 96, accent, className }: { 
       <Hair style={look.hairStyle} color={look.hair} behind={false} />
       {look.hat === 1 && <path d="M30 34q0-16 20-16t20 16zM50 34h26q0 4-6 4H50z" fill="#16171b" />}
       {look.hat === 2 && <path d="M32 30q18-14 36 0l-2 6H34z" fill={look.outfit} stroke="#00000044" />}
+      {look.hat === 0 && look.acc === 0 && look.hairStyle === 9 && <path d="M29 36q21-12 42 0l-1 5q-20-9-40 0z" fill="#c0392b" />}
       <path d={look.mood === 'angry' ? 'M38 41l8 3M62 41l-8 3' : 'M38 41q4-2 8 0M54 41q4-2 8 0'} stroke={look.hair === '#e9dcc4' ? '#8a7a5a' : '#2a1a10'} strokeWidth="2.2" strokeLinecap="round" fill="none" />
       {look.glasses === 2 ? <path d="M36 46h12v6q-6 4-12 0zM52 46h12v6q-6 4-12 0zM48 48h4" fill="#111" stroke="#111" strokeWidth="1.4" />
         : <><circle cx="43" cy="49" r="2.6" fill="#1b1410" /><circle cx="57" cy="49" r="2.6" fill="#1b1410" /><circle cx="43.8" cy="48.2" r=".8" fill="#fff" /><circle cx="57.8" cy="48.2" r=".8" fill="#fff" /></>}
@@ -116,6 +124,10 @@ export default memo(function Avatar({ person, size = 96, accent, className }: { 
       {look.beard === 2 && <path d="M40 61q10 6 20 0" stroke={look.hair} strokeWidth="3" fill="none" />}
       {look.beard === 3 && <path d="M40 61q5-4 10 0 5-4 10 0q-5 3-10 1-5 2-10-1z" fill="#1b1410" />}
       <Mouth mood={look.mood} />
+      {look.acc === 1 && <g><path d="M30 46q0-26 20-26t20 26" fill="none" stroke="#16171b" strokeWidth="4" /><rect x="26" y="42" width="8" height="13" rx="3" fill="#16171b" /><rect x="66" y="42" width="8" height="13" rx="3" fill="#16171b" /><rect x="27.5" y="45" width="5" height="7" rx="2" fill="#d9ff6b" /></g>}
+      {look.acc === 2 && <g fill="#9b5a3a" opacity=".55">{[[39, 55], [42, 57], [58, 55], [61, 57], [45, 54], [55, 54]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r=".9" />)}</g>}
+      {look.acc === 3 && <circle cx="52.5" cy="58" r="1.6" fill="none" stroke="#efc267" strokeWidth="1" />}
+      {look.acc === 1 || look.hat ? null : look.acc === 0 ? null : null}
       {props.has('tear') && <path d="M58 54q2 4 0 6-2-2 0-6z" fill="#8dd8ff" />}
       {props.has('glitter') && <g fill="#ffe36b">{[[24, 30], [74, 26], [30, 80], [70, 84], [80, 60]].map(([x, y], i) => <path key={i} d={`M${x} ${y - 3}l1 2 2 1-2 1-1 2-1-2-2-1 2-1z`} />)}</g>}
       {props.has('phone') && <g transform="translate(70 62) rotate(-12)"><rect width="13" height="22" rx="2.5" fill="#111" /><rect x="1.5" y="2" width="10" height="16" rx="1" fill="#5ec8ff" /><circle cx="6.5" cy="5" r="1.5" fill="#ff3b5c" /></g>}

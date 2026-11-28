@@ -88,3 +88,28 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .nnc-pass-status{margin:8px 0 2px;font:900 24px/1 Impact,'Arial Narrow',sans-serif}.nnc-pass.valida .nnc-pass-status{color:#d9ff6b}.nnc-pass.falsa .nnc-pass-status,.nnc-pass.vetado .nnc-pass-status{color:#ff3b5c}.nnc-pass.sin-entrada .nnc-pass-status{color:#ff789f}
 .nnc-pass-reason{margin:0 0 8px;font:700 12px/1.3 system-ui,sans-serif}.nnc-pass .nnc-secondary{width:100%;min-height:42px;font-size:12px}
 @media(prefers-reduced-motion:reduce){.nnc-arrival,.is-next,.nnc-laser,.nnc-pass{animation:none}.nnc-phone{transform:none}}
+
+/* v4: checklist, verdict, tutorial */
+.nnc-check ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.nnc-check li{display:grid;grid-template-columns:22px 64px 1fr;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;background:#0005;font:600 12.5px/1.25 system-ui,sans-serif}
+.nnc-check li i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font:900 12px system-ui,sans-serif;font-style:normal}
+.nnc-check li b{font:800 11px system-ui,sans-serif;letter-spacing:.06em;color:#aaa9a3;text-transform:uppercase}
+.nnc-check li.ok i{background:#d9ff6b;color:#16200a}.nnc-check li.ko i{background:#ff3b5c;color:#fff}.nnc-check li.unk i{background:#3a3326;color:#efc267}
+.nnc-check li.ko span{color:#ffb3c2;font-weight:800}.nnc-check li.ok span{color:#e7ffb0}
+.nnc-check-verdict{margin:6px 0 0;padding:6px 8px;border-radius:6px;text-align:center;font:900 13px system-ui,sans-serif;letter-spacing:.04em}
+.nnc-check-verdict.ok{background:#2a3a14;color:#e7ffb0}.nnc-check-verdict.ko{background:#3d1622;color:#ffc2d2}.nnc-check-verdict.unk{background:#2c2618;color:#efc267}
+div.nnc-verdict{display:grid;gap:2px}.nnc-verdict b{font-weight:900}.nnc-reply{font-style:italic;opacity:.9}
+.nnc-help-btn{min-width:44px;min-height:44px;border:1px solid #5a4d33;background:#1d1a14;color:#efc267;font:900 18px system-ui,sans-serif;border-radius:50%;cursor:pointer}
+.nnc-tutorial{gap:14px}.nnc-tut-icon{margin:0;font-size:58px}.nnc-tutorial p{max-width:30rem;margin:0 auto;line-height:1.5;font-size:15px}
+.nnc-dots{display:flex;justify-content:center;gap:6px}.nnc-dots i{width:8px;height:8px;border-radius:50%;background:#5a4d33}.nnc-dots i.on{background:#efc267}
+
+/* v4.1: fit everything on a phone */
+.nnc-top h1{font-size:clamp(18px,5.4vw,30px);white-space:nowrap}
+.nnc-room{height:clamp(120px,24vh,260px)}
+.nnc-check ul{grid-template-columns:1fr 1fr}
+.nnc-check li{grid-template-columns:18px 1fr;grid-template-rows:auto auto;column-gap:6px;row-gap:0;padding:4px 6px}
+.nnc-check li i{grid-row:span 2;width:18px;height:18px;font-size:11px}
+.nnc-check li b{font-size:9.5px}.nnc-check li span{font-size:11.5px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nnc-card{gap:6px;padding:10px}.nnc-avatar{width:84px;height:84px}
+.nnc-bubble .nnc-name{font-size:clamp(15px,4.4vw,20px)}.nnc-say{font-size:12px}
+@media(max-height:760px){.nnc-room{height:clamp(110px,21vh,200px)}.nnc-guide{font-size:11.5px;padding:6px 8px}}

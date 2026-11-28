@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    try { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done') } catch { /* optional */ }
+    try { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done'); if (!location.search.includes('tutorial=1')) localStorage.setItem('danz-nnc-tutorial-v1', '1') } catch { /* optional */ }
   })
 })
 
@@ -27,14 +27,14 @@ test('NomeNoConEso opens from the library: room map, QR scan, frisk, decisions a
   await reader.getByRole('button', { name: 'VOLVER A LA PUERTA' }).click()
   await expect(reader).toHaveCount(0)
   await expect(page.locator('.nnc-stamp')).toBeVisible()
-  await page.getByRole('button', { name: 'PASA', exact: true }).click()
+  await page.getByRole('button', { name: '✅ PASA', exact: true }).click()
   await page.getByRole('button', { name: '✋ CACHEAR' }).click()
   const frisk = page.getByRole('dialog', { name: 'Cacheo' })
   await expect(frisk).toBeVisible()
   await frisk.getByRole('button', { name: 'Chaqueta' }).click()
   await frisk.getByRole('button', { name: 'TERMINAR CACHEO' }).click()
   await expect(frisk).toHaveCount(0)
-  await page.getByRole('button', { name: 'FUERA', exact: true }).click()
+  await page.getByRole('button', { name: '🚫 FUERA', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: /^[✓✗]/ })).toBeVisible()
   await page.getByRole('button', { name: 'PAUSA', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'PAUSA DE PUERTA' })).toBeVisible()
@@ -48,7 +48,7 @@ test('a full night ends with stats and keeps a local record', async ({ page }) =
   await page.clock.install()
   await openDoor(page)
   await page.getByRole('button', { name: 'ABRIR LA PUERTA →' }).click()
-  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'FUERA', exact: true }).click()
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '🚫 FUERA', exact: true }).click()
   const end = page.getByRole('dialog', { name: 'Fin de la noche' })
   // Advance the simulated clock in steps: slower emulated devices render fewer frames per step.
   for (let i = 0; i < 12 && !(await end.isVisible()); i++) await page.clock.runFor(15_000)
@@ -63,4 +63,18 @@ test('a full night ends with stats and keeps a local record', async ({ page }) =
 test('Collecta keeps its three modes', async ({ page }) => {
   await page.goto('/?seccion=arcade&juego=collecta')
   await expect(page.getByRole('button', { name: 'Seleccionar NOMENOCONESO' })).toHaveCount(0)
+})
+
+test('first visit shows a three-step tutorial; the ? button reopens it', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=nomenoconeso&tutorial=1')
+  const tut = page.getByRole('dialog', { name: 'Cómo se juega' })
+  await expect(tut).toContainText('TÚ LLEVAS LA PUERTA')
+  await tut.getByRole('button', { name: 'SIGUIENTE →' }).click()
+  await tut.getByRole('button', { name: 'SIGUIENTE →' }).click()
+  await tut.getByRole('button', { name: '¡ENTENDIDO!' }).click()
+  await expect(tut).toHaveCount(0)
+  await page.getByRole('button', { name: 'ABRIR LA PUERTA →' }).click()
+  await expect(page.getByLabel('Lo que sabes de esta persona')).toBeVisible()
+  await page.getByRole('button', { name: 'Cómo se juega' }).click()
+  await expect(page.getByRole('dialog', { name: 'Cómo se juega' })).toBeVisible()
 })

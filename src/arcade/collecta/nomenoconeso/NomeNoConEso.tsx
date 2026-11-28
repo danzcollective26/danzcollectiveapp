@@ -4,7 +4,7 @@ import { VISUAL_CUES } from './data/cues.ts'
 import { DIALOGUES } from './data/dialogues.ts'
 import { ARCHETYPES } from './data/archetypes.ts'
 import { PARTY_OVER_LABEL, PAUSE_LABEL } from './copy.ts'
-import { DOOR_NIGHTS, FRISK_WINDOW_MS, HOTSPOTS, SCAN_MS, TROUBLE_TEXT, activeIncidents, createDoorState, itemName, reduceDoor, type DoorAction, type DoorState, type Hotspot } from './logic/door.ts'
+import { DOOR_NIGHTS, FRISK_WINDOW_MS, HOTSPOTS, SCAN_MS, TROUBLE_TEXT, activeIncidents, createDoorState, reduceDoor, type DoorAction, type DoorState, type Hotspot } from './logic/door.ts'
 import { HIDDEN_ITEMS } from './data/items.ts'
 import { applyNightResult } from './logic/end.ts'
 import { createProgression, loadProgression, saveProgression } from './logic/progression.ts'
@@ -28,7 +28,7 @@ const END_TEXT = {
   abandonada: 'Has dejado la puerta. Esta noche no cuenta.',
 } as const
 
-const personLine = (p: Person) => DIALOGUES.find(line => p.dialogueIds.includes(line.id) && line.speaker !== 'puerta')?.text ?? ''
+const personLine = (p: Person) => p.say ?? DIALOGUES.find(line => p.dialogueIds.includes(line.id) && line.speaker !== 'puerta')?.text ?? ''
 type Guide = { step: string; text: string; focus: 'scan' | 'frisk' | 'decide' | 'alert' | null }
 function guideFor(state: DoorState, incidents: number): Guide {
   const person = state.current?.person
@@ -36,11 +36,44 @@ function guideFor(state: DoorState, incidents: number): Guide {
   if (!person) return { step: 'ESPERA', text: 'Nadie en la puerta. Ahora llega el siguiente de la cola.', focus: null }
   if (state.scanUntilMs !== null) return { step: 'LEYENDO', text: 'Leyendo su QR…', focus: null }
   if (state.frisk && !state.frisk.done) return { step: 'CACHEO', text: 'Toca chaqueta, bolsillos, bolso o zapatos para buscar algo escondido.', focus: null }
+  if (state.scan && state.scan.status !== 'valida') return { step: 'OJO', text: `Su QR no vale (${state.scan.reason.replace(/\.$/, '')}). Eso es FUERA.`, focus: 'decide' }
+  if (state.frisk?.done && state.frisk.found && HIDDEN_ITEMS.find(i => i.id === state.frisk!.found)?.prohibited) return { step: 'OJO', text: 'Le has pillado algo prohibido en el cacheo. Eso es FUERA.', focus: 'decide' }
+  if (person.age !== null && person.age < 18) return { step: 'OJO', text: 'Es menor de edad. Esta puerta no es para él todavía: FUERA.', focus: 'decide' }
   if (!state.scan && person.ticket.kind !== 'ninguno') return { step: 'PASO 1', text: 'Escanea su QR: así sabes si su entrada es buena, falsa o si está vetado.', focus: 'scan' }
   if (person.ticket.kind === 'ninguno') return { step: 'OJO', text: 'Viene sin entrada. Sin QR no hay after: FUERA.', focus: 'decide' }
   if (!state.frisk && person.visualCueIds.length) return { step: 'PASO 2', text: '¿Algo abulta o huele raro? Cachea. Si lo tienes claro, decide.', focus: 'frisk' }
   return { step: 'PASO 3', text: 'Decide: PASA si puede entrar · FUERA si no. Rápido y bien = puntos extra.', focus: 'decide' }
 }
+
+type Check = { label: string; mark: 'ok' | 'ko' | 'unk'; text: string }
+const BAD_TRAITS = new Set(['mal-rollo', 'drama', 'grabando', 'hater'])
+const GOOD_TRAITS = new Set(['buen-rollo', 'crew-de-casa', 'lista-vvip', 'conocido-danz'])
+/** Papers-please style checklist: what the player knows right now about the person at the door. */
+function checklist(state: DoorState): { rows: Check[]; verdict: { tone: Check['mark']; text: string } } {
+  const p = state.current!.person
+  const rows: Check[] = []
+  rows.push(p.age === null ? { label: 'Edad', mark: 'unk', text: 'Sin DNI' } : p.age < 18 ? { label: 'Edad', mark: 'ko', text: `${p.age} · menor` } : { label: 'Edad', mark: 'ok', text: `${p.age}` })
+  if (p.ticket.kind === 'ninguno') rows.push({ label: 'Entrada', mark: 'ko', text: 'Sin entrada' })
+  else if (!state.scan) rows.push({ label: 'Entrada', mark: 'unk', text: `${TICKET[p.ticket.kind]} · escanea para saberlo` })
+  else rows.push({ label: 'Entrada', mark: state.scan.status === 'valida' ? 'ok' : 'ko', text: state.scan.reason })
+  const f = state.frisk
+  if (!f || !f.done) rows.push({ label: 'Cacheo', mark: 'unk', text: p.visualCueIds.length ? 'Algo le abulta… cachea' : 'Opcional' })
+  else if (f.found) { const item = HIDDEN_ITEMS.find(i => i.id === f.found); rows.push({ label: 'Cacheo', mark: item?.prohibited ? 'ko' : 'ok', text: item?.prohibited ? item.name : `${item?.name ?? ''} (no pasa nada)` }) }
+  else rows.push({ label: 'Cacheo', mark: 'ok', text: 'Limpio' })
+  const bad = p.traitIds.map(id => TRAITS.find(t => t.id === id)).find(t => t?.visible && BAD_TRAITS.has(t.id))
+  const good = p.traitIds.some(id => GOOD_TRAITS.has(id))
+  rows.push(bad ? { label: 'Actitud', mark: 'ko', text: bad.name } : good ? { label: 'Actitud', mark: 'ok', text: 'Buen rollo' } : { label: 'Actitud', mark: 'unk', text: 'Normal' })
+  const ko = rows.some(r => r.mark === 'ko')
+  const unknown = rows.filter(r => r.mark === 'unk' && (r.label === 'Entrada'))
+  return { rows, verdict: ko ? { tone: 'ko', text: 'Algo no cuadra → FUERA' } : unknown.length ? { tone: 'unk', text: 'Te falta información: escanea' } : { tone: 'ok', text: 'Todo en orden → PASA' } }
+}
+
+const TUTORIAL = [
+  { icon: '🚪', title: 'TÚ LLEVAS LA PUERTA', text: 'La gente hace cola para entrar al after. Tú decides quién PASA y quién se queda FUERA. Arriba ves la sala: lo que dejes pasar, entra ahí.' },
+  { icon: '📱', title: 'COMPRUEBA ANTES DE DECIDIR', text: 'ESCANEA su QR: puede ser falso o de alguien vetado. CACHEA si algo le abulta. La lista de la ficha se va poniendo en verde (✓) o rojo (✗).' },
+  { icon: '⏱️', title: 'RÁPIDO Y CON CABEZA', text: 'Si tardas, la cola se cansa y se va (mira el anillo). Si dejas pasar a quien no debes, SE LÍA DENTRO: toca el aviso rojo para mandar a seguridad.' },
+] as const
+const TUTORIAL_KEY = 'danz-nnc-tutorial-v1'
 
 /** Deterministic 9×9 QR-looking pattern for the pass on the phone. */
 function qrCells(id: string): boolean[] {
@@ -63,6 +96,8 @@ export default function NomeNoConEso({ onBack }: { onBack: () => void }) {
   const card = useRef<HTMLDivElement>(null)
   const playing = state.phase === 'puerta'
   const [scanSeen, setScanSeen] = useState<string | null>(null)
+  const [tutorial, setTutorial] = useState<number | null>(() => { try { return localStorage.getItem(TUTORIAL_KEY) ? null : 0 } catch { return null } })
+  const closeTutorial = () => { setTutorial(null); try { localStorage.setItem(TUTORIAL_KEY, '1') } catch { /* optional */ } }
 
   useEffect(() => {
     if (!playing) return
@@ -128,13 +163,13 @@ export default function NomeNoConEso({ onBack }: { onBack: () => void }) {
   const best = progress.bestScoreByNight[CFG.id]
   const scanning = state.scanUntilMs !== null
   const frisk = state.frisk
-  const foundItem = frisk?.found ? HIDDEN_ITEMS.find(item => item.id === frisk.found) : null
 
   return (
     <section className="nnc" aria-label="NomeNoConEso, la puerta del after">
       <header className="nnc-top">
         <button type="button" className="nnc-back" onClick={() => { if (state.phase === 'puerta' || state.phase === 'pausa') act({ type: 'salir' }); onBack() }} aria-label="Volver a ARCADANZ">←</button>
         <div><p className="nnc-kicker">ARCADANZ · LA PUERTA DEL AFTER</p><h1>NOMENOCONESO</h1></div>
+        <button type="button" className="nnc-help-btn" aria-label="Cómo se juega" onClick={() => { act({ type: 'pausar' }); setTutorial(0) }}>?</button>
         {playing && <button type="button" className="nnc-pause" onClick={() => act({ type: 'pausar' })}>PAUSA</button>}
       </header>
 
@@ -185,26 +220,27 @@ export default function NomeNoConEso({ onBack }: { onBack: () => void }) {
                 : <span className="nnc-qr-idle">QR<small>sin leer</small></span>}
             </div>
           </div>
-          <dl>
-            <div><dt>Edad</dt><dd>{person.age === null ? 'Sin DNI' : person.age}</dd></div>
-            <div><dt>Entrada</dt><dd>{TICKET[person.ticket.kind]}</dd></div>
-            {state.scan && <div><dt>Lector</dt><dd className={state.scan.status === 'valida' ? 'ok' : 'ko'}>{state.scan.reason}</dd></div>}
-            {frisk?.done && <div><dt>Cacheo</dt><dd className={foundItem?.prohibited ? 'ko' : 'ok'}>{itemName(frisk.found)}</dd></div>}
-          </dl>
+          {(() => { const c = checklist(state); return <div className="nnc-check" aria-label="Lo que sabes de esta persona">
+            <ul>{c.rows.map(r => <li key={r.label} className={r.mark}><i aria-hidden="true">{r.mark === 'ok' ? '✓' : r.mark === 'ko' ? '✗' : '?'}</i><b>{r.label}</b><span>{r.text}</span></li>)}</ul>
+            <p className={`nnc-check-verdict ${c.verdict.tone}`}>{c.verdict.text}</p>
+          </div> })()}
           <ul className="nnc-tags">
             {person.traitIds.map(id => TRAITS.find(t => t.id === id)).filter(t => t?.visible).map(t => <li key={t!.id}>{t!.name}</li>)}
             {person.visualCueIds.map(id => VISUAL_CUES.find(c => c.id === id)).filter(Boolean).map(c => <li key={c!.id} className="cue" title={c!.hint}>{c!.label}</li>)}
           </ul>
         </div>}
         {!person && playing && <div className="nnc-card empty"><p>Nadie en la puerta. Respira.</p></div>}
-        {state.lastDecision && <p key={decisions.current} className={`nnc-verdict ${state.lastDecision.correct ? 'good' : 'bad'}`} role="status">{state.lastDecision.correct ? '✓' : '✗'} {state.lastDecision.name}: {state.lastDecision.line}</p>}
+        {state.lastDecision && <div key={decisions.current} className={`nnc-verdict ${state.lastDecision.correct ? 'good' : 'bad'}`} role="status">
+          <b>{state.lastDecision.correct ? '✓ BIEN' : '✗ ERROR'}</b> {state.lastDecision.choice === 'pasa' ? 'Has dejado pasar a' : 'Has echado a'} {state.lastDecision.name}. {state.lastDecision.correct ? '' : state.lastDecision.why}{state.lastDecision.fast ? ' ⚡ +rápido' : ''}
+          <span className="nnc-reply">«{state.lastDecision.reply}»</span>
+        </div>}
         {person && <div className="nnc-tools">
             <button type="button" className={guide.focus === 'scan' ? 'is-next' : ''} onClick={() => act({ type: 'escanear' })} disabled={!playing || scanning || Boolean(state.scan) || Boolean(frisk)}>📱 ESCANEAR QR</button>
             <button type="button" className={guide.focus === 'frisk' ? 'is-next' : ''} onClick={() => act({ type: 'cachear' })} disabled={!playing || scanning || Boolean(frisk)}>✋ CACHEAR</button>
         </div>}
         <div className={`nnc-actions${guide.focus === 'decide' ? ' is-next' : ''}`}>
-          <button type="button" className="nnc-out" disabled={!playing || !person || scanning} onClick={() => act({ type: 'decidir', choice: 'fuera' })}>FUERA</button>
-          <button type="button" className="nnc-in" disabled={!playing || !person || scanning} onClick={() => act({ type: 'decidir', choice: 'pasa' })}>PASA</button>
+          <button type="button" className="nnc-out" disabled={!playing || !person || scanning} onClick={() => act({ type: 'decidir', choice: 'fuera' })}>🚫 FUERA</button>
+          <button type="button" className="nnc-in" disabled={!playing || !person || scanning} onClick={() => act({ type: 'decidir', choice: 'pasa' })}>✅ PASA</button>
         </div>
       </>}
 
@@ -258,6 +294,16 @@ export default function NomeNoConEso({ onBack }: { onBack: () => void }) {
         <p className="nnc-score">PUNTOS {m.score}{best !== undefined ? ` · RÉCORD ${best}` : ''}</p>
         <button type="button" className="nnc-primary" onClick={() => dispatch({ type: 'reiniciar' })}>OTRA NOCHE</button>
         <button type="button" className="nnc-secondary" onClick={onBack}>VOLVER A ARCADANZ</button>
+      </div>}
+      {tutorial !== null && <div className="nnc-overlay nnc-tutorial" role="dialog" aria-modal="true" aria-label="Cómo se juega">
+        <p className="nnc-tut-icon" aria-hidden="true">{TUTORIAL[tutorial].icon}</p>
+        <h2>{TUTORIAL[tutorial].title}</h2>
+        <p>{TUTORIAL[tutorial].text}</p>
+        <div className="nnc-dots" aria-hidden="true">{TUTORIAL.map((_, i) => <i key={i} className={i === tutorial ? 'on' : ''} />)}</div>
+        {tutorial < TUTORIAL.length - 1
+          ? <button type="button" className="nnc-primary" onClick={() => setTutorial(tutorial + 1)}>SIGUIENTE →</button>
+          : <button type="button" className="nnc-primary" onClick={closeTutorial}>¡ENTENDIDO!</button>}
+        <button type="button" className="nnc-secondary" onClick={closeTutorial}>SALTAR</button>
       </div>}
     </section>
   )
