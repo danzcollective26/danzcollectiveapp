@@ -709,3 +709,15 @@ teléfono físico, GPU y FPS medidos. QR sigue aplazado.
 La práctica local no suma DANZPOINTS. El premio de 10 puntos solo sale si el
 servidor rejuega la partida. QR artísticos, música protegida, fotos y el resto
 de pendientes conservan su estado.
+
+## SEIS — mesa premium (28/11/2026, rama `claude/seis`)
+
+- Estado: implementado y probado en local (npm test 303/303; Playwright SEIS + biblioteca 30/30 en escritorio, tableta y móvil). Pendiente: prueba táctil del propietario en el móvil.
+- Integra la rama de la PR #50 y rediseña solo la interfaz; el motor no cambia.
+  - Mesa con tapete, rivales con abanico de cartas y turno iluminado.
+  - Yeppo en bocadillo y guía de turno.
+  - Montón con el color que manda.
+  - Cartas con iconos; al primer toque se explica qué hace la carta y al segundo se juega.
+  - Tutorial de 3 pasos y botón «?».
+  - Más frases de Yeppo.
+- La partida clasificatoria necesita aplicar la migración `20261116193000_danz_seis.sql` (no aplicada). La práctica funciona sin cuenta.

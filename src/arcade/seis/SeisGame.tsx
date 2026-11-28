@@ -5,6 +5,8 @@ import { useAuth } from '../../auth/AuthProvider'
 import { useIdentity } from '../../auth/useIdentity'
 import { apply, cardLabel, cardOf, colorName, COLORS, createMatch, humanWon, legalPlays, needsHuman, seatName, stepAi, symbolName, SYMBOLS, type Level, type SeisState } from './engine.ts'
 import { chooseSeisBack, readSeisProgress, recordSeisResult, unlockedBacks } from './progress.ts'
+import YeppoMascot from '../../yeppo/YeppoMascot'
+import { SPECIAL_INFO, SymbolArt } from './cardInfo'
 import './seis.css'
 
 const LEVELS: { id: Level; name: string; note: string }[] = [
@@ -35,6 +37,9 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const [notice, setNotice] = useState('')
   const [serverNote, setServerNote] = useState('')
   const [reduced, setReduced] = useState(false)
+  const [selected, setSelected] = useState<number | null>(null)
+  const [tutorial, setTutorial] = useState<number | null>(() => { try { return localStorage.getItem('danz-seis-tutorial-v1') ? null : 0 } catch { return null } })
+  const closeTutorial = () => { setTutorial(null); try { localStorage.setItem('danz-seis-tutorial-v1', '1') } catch { /* optional */ } }
   const actions = useRef<string[]>([])
   const ticket = useRef<{ id: string } | null>(null)
   const recorded = useRef('')
@@ -55,10 +60,10 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     return () => document.removeEventListener('visibilitychange', hide)
   }, [])
   useEffect(() => {
-    if (!match || paused || match.phase === 'over' || needsHuman(match)) return
+    if (!match || paused || tutorial !== null || match.phase === 'over' || needsHuman(match)) return
     const timer = window.setTimeout(() => setMatch(current => current && current.phase !== 'over' && !needsHuman(current) ? stepAi(current) : current), reduced ? 0 : 420)
     return () => window.clearTimeout(timer)
-  }, [match, paused, reduced])
+  }, [match, paused, tutorial, reduced])
   useEffect(() => {
     if (!match || match.phase !== 'over') return
     const key = `${match.rng}:${match.step}:${match.winner}`
@@ -134,27 +139,79 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const you = match.players[0]
   const legal = legalPlays(match)
   const blind = you.blind && match.phase === 'play'
+  const yourTurn = match.phase === 'play' && match.current === 0
+  const guide = match.phase === 'over' ? null
+    : match.phase === 'seis' ? { tone: 'hot', text: '¡Te queda UNA carta! Pulsa ¡SEIS! o robarás dos.' }
+    : match.current !== 0 ? { tone: 'wait', text: `Turno de ${seatName(match.current)}…` }
+    : match.phase !== 'play' ? { tone: 'pick', text: PHASE_HELP[match.phase] ?? 'Elige una opción.' }
+    : blind ? { tone: 'pick', text: 'Vinilo rallado: juegas a ciegas. Toca una carta o roba.' }
+    : legal.length ? { tone: 'go', text: `Tu turno: juega una carta resaltada (color ${colorName(match.color)}${match.lock ? ` · tiene que ser ${symbolName(match.lock)}` : ' o mismo símbolo'}). Toca para ver qué hace.` }
+    : { tone: 'pick', text: 'No tienes jugada. Pulsa ROBAR: si la que robas encaja, sale sola.' }
+  const tapCard = (id: number) => {
+    if (!yourTurn || (!blind && !legal.includes(id))) return
+    if (blind || selected === id) { setSelected(null); act(`p${id}`) } else setSelected(id)
+  }
+  const sel = selected !== null && you.hand.includes(selected) ? cardOf(selected) : null
   return <section className="seis-table" data-back={progress.back} aria-label="Partida de SEIS" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setPaused(true) } }}>
-    <header className="seis-top"><div><small>DE LA MAÑANA, QUÉ JALEO</small><h1>SEIS</h1></div><div><button type="button" onClick={() => setPaused(true)}>PAUSA</button><button type="button" onClick={onBack}>SALIR</button></div></header>
-    <p className="seis-yeppo" role="status">{match.log.at(-1) ?? 'Yeppo baraja.'}</p>
-    <div className="seis-rivals">{match.players.slice(1).map((seat, index) => <article key={seatName(index + 1)} className="seis-rival"><small>{seatName(index + 1)}</small><strong>{seat.hand.length} cartas</strong><b>{seat.shield ? 'ESCUDO' : seat.blind ? 'A CIEGAS' : seat.skip ? 'SE SALTA' : 'EN MESA'}</b></article>)}</div>
+    <header className="seis-top"><div><small>DE LA MAÑANA, QUÉ JALEO</small><h1>SEIS</h1></div><div><button type="button" aria-label="Cómo se juega" onClick={() => { setPaused(true); setTutorial(0) }}>?</button><button type="button" onClick={() => setPaused(true)}>PAUSA</button><button type="button" onClick={onBack}>SALIR</button></div></header>
+    <div className="seis-rivals">{match.players.slice(1).map((seat, index) => {
+      const seatIndex = index + 1, active = match.current === seatIndex && match.phase !== 'over'
+      return <article key={seatName(seatIndex)} className={`seis-rival${active ? ' is-turn' : ''}`} style={{ ['--rc' as string]: RIVAL_COLOR[index] }}>
+        <span className="seis-rface" aria-hidden="true">{seatName(seatIndex).split(' ').map(w => w[0]).join('').slice(0, 2)}</span>
+        <div><strong>{seatName(seatIndex)}</strong><span className="seis-fan" aria-label={`${seat.hand.length} cartas`}>{Array.from({ length: Math.min(seat.hand.length, 9) }, (_, k) => <i key={k} className="seis-back" style={{ ['--k' as string]: k }} />)}<b>{seat.hand.length}</b></span>
+        {(seat.shield || seat.blind || seat.skip || seat.hand.length === 1) && <em>{seat.hand.length === 1 ? '¡UNA!' : seat.shield ? '🛡️ ESCUDO' : seat.blind ? '💿 A CIEGAS' : '⏭️ SE SALTA'}</em>}</div>
+      </article>
+    })}</div>
+    <div className="seis-yeppo" role="status"><span className="seis-yeppo-face" aria-hidden="true"><YeppoMascot expression="wink" /></span><p>{match.log.at(-1) ?? 'Yeppo baraja.'}</p></div>
     <div className="seis-board">
-      <div className="seis-deck seis-back" aria-label={`${match.deck.length} cartas en el mazo`}><span>{match.deck.length}</span></div>
-      <div>{match.discard[0] !== undefined && <Card id={match.discard[0]} />}<p className="seis-note">Color {colorName(match.color)}{match.lock ? ` · exige ${symbolName(match.lock)}` : ''}</p></div>
+      <button type="button" className={`seis-deck seis-back${yourTurn && !legal.length ? ' is-next' : ''}`} disabled={!yourTurn} onClick={() => act('d')} aria-label={`Robar del mazo (${match.deck.length} cartas)`}><span>ROBAR</span><small>{match.deck.length}</small></button>
+      <div className="seis-pile" style={{ ['--pile' as string]: COLOR_HEX[match.color] }}>
+        {match.discard[2] !== undefined && <span className="seis-under u2"><Card id={match.discard[2]} /></span>}
+        {match.discard[1] !== undefined && <span className="seis-under u1"><Card id={match.discard[1]} /></span>}
+        {match.discard[0] !== undefined && <span className="seis-top-card" key={match.discard[0]}><Card id={match.discard[0]} big /></span>}
+        <p className="seis-color">COLOR <b>{colorName(match.color)}</b>{match.lock ? <> · SOLO <b>{symbolName(match.lock).toUpperCase()}</b></> : null}</p>
+      </div>
     </div>
+    {guide && <p className={`seis-guide ${guide.tone}`}>{guide.text}</p>}
     <div className="seis-zone">
-      {match.phase !== 'play' && match.phase !== 'over' && match.phase !== 'discard' && <div className="seis-choices">{choices(match, act)}</div>}
-      {match.phase !== 'over' && match.phase !== 'discard' && <div className="seis-hand" aria-label="Tu mano">{you.hand.map(id => <button key={id} type="button" className="seis-play" disabled={match.phase !== 'play' || !legal.includes(id)} aria-label={blind ? 'Carta oculta' : cardLabel(id)} onClick={() => act(`p${id}`)}>{blind ? <span className="seis-card seis-back" /> : <Card id={id} />}</button>)}{match.phase === 'play' && legal.length === 0 && <button type="button" onClick={() => act('d')}>ROBAR</button>}</div>}
+      {sel && yourTurn && <div className="seis-info"><Card id={selected!} /><div><b>{cardLabel(selected!)}</b><p>{sel.special ? SPECIAL_INFO[sel.special].text : `Carta normal. Encaja con color ${colorName(match.color)} o con el mismo símbolo.`}</p><button type="button" className="seis-call" onClick={() => tapCard(selected!)}>JUGAR ESTA CARTA</button></div></div>}
+      {match.phase !== 'play' && match.phase !== 'over' && match.phase !== 'discard' && <div className="seis-choices" role="group" aria-label={PHASE_HELP[match.phase] ?? 'Elige'}><p>{PHASE_HELP[match.phase] ?? 'Elige'}</p>{choices(match, act)}</div>}
+      {match.phase !== 'over' && match.phase !== 'discard' && <div className="seis-hand" aria-label="Tu mano" style={{ ['--n' as string]: you.hand.length }}>{you.hand.map((id, k) => {
+        const ok = yourTurn && (blind || legal.includes(id))
+        return <button key={id} type="button" className={`seis-play${ok ? ' is-ok' : ''}${selected === id ? ' is-sel' : ''}`} style={{ ['--k' as string]: k }} disabled={!ok} aria-label={blind ? 'Carta oculta' : cardLabel(id)} aria-pressed={selected === id} onClick={() => tapCard(id)}>{blind ? <span className="seis-card seis-back" /> : <Card id={id} />}</button>
+      })}</div>}
+      {match.phase === 'play' && match.current === 0 && <button type="button" className={`seis-draw${!legal.length ? ' is-next' : ''}`} onClick={() => act('d')}>ROBAR</button>}
       {match.phase === 'discard' && <div className="seis-choices">{choices(match, act)}</div>}
-      {match.phase === 'over' && <div className="seis-over"><h2>{humanWon(match) ? 'MANO VACÍA' : 'OTRA MESA'}</h2><p>{humanWon(match) ? (match.perfect ? 'SEIS dicho y ganado.' : 'Te has quedado sin cartas.') : `${seatName(match.winner ?? 1)} cierra la mano.`}</p><p>{serverNote || (ticket.current ? 'Comprobando la partida en el servidor…' : 'Práctica local. No suma DANZPOINTS.')}</p><button type="button" className="seis-call" onClick={() => void start()}>OTRA PARTIDA</button><button type="button" onClick={onBack}>VOLVER A LA BIBLIOTECA</button></div>}
+      {match.phase === 'over' && <div className="seis-over"><h2>{humanWon(match) ? 'MANO VACÍA' : 'OTRA MESA'}</h2><p>{humanWon(match) ? (match.perfect ? 'SEIS dicho y ganado.' : 'Te has quedado sin cartas.') : `${seatName(match.winner ?? 1)} cierra la mano.`}</p><p>{serverNote || (ticket.current ? 'Comprobando la partida en el servidor…' : 'Práctica local. No suma DANZPOINTS.')}</p><button type="button" className="seis-call" onClick={() => setMatch(null)}>OTRA PARTIDA</button><button type="button" onClick={onBack}>SALIR</button></div>}
     </div>
-    {paused && match.phase !== 'over' && <div className="seis-over"><h2>PAUSA</h2><p>La mesa espera. Al volver de otra aplicación también se para.</p><button type="button" className="seis-call" onClick={() => setPaused(false)}>SEGUIR</button><button type="button" onClick={onBack}>SALIR</button></div>}
+    {paused && match.phase !== 'over' && tutorial === null && <div className="seis-over"><h2>PAUSA</h2><p>La mesa espera. Al volver de otra aplicación también se para.</p><button type="button" className="seis-call" onClick={() => setPaused(false)}>SEGUIR</button><button type="button" onClick={onBack}>SALIR</button></div>}
+    {tutorial !== null && <div className="seis-over seis-tutorial" role="dialog" aria-modal="true" aria-label="Cómo se juega"><p className="seis-tut-icon" aria-hidden="true">{TUTORIAL[tutorial].icon}</p><h2>{TUTORIAL[tutorial].title}</h2><p>{TUTORIAL[tutorial].text}</p>{tutorial < TUTORIAL.length - 1 ? <button type="button" className="seis-call" onClick={() => setTutorial(tutorial + 1)}>SIGUIENTE →</button> : <button type="button" className="seis-call" onClick={() => { closeTutorial(); setPaused(false) }}>¡A JUGAR!</button>}<button type="button" onClick={() => { closeTutorial(); setPaused(false) }}>SALTAR</button></div>}
   </section>
 }
 
-function Card({ id }: { id: number }) {
+const RIVAL_COLOR = ['#d9ff6b', '#ff789f', '#ba9efa']
+const COLOR_HEX: Record<string, string> = { negro: '#3a3a40', lima: '#d9ff6b', rosa: '#ff789f', violeta: '#ba9efa', agua: '#8dd8c8' }
+const PHASE_HELP: Record<string, string> = {
+  color: 'Elige el color que manda ahora.', demand: 'Si quieres, exige un símbolo o número (o ninguno).',
+  'panas-who': '¿Con quién haces panas?', 'panas-how': '¿Protección mutua o intercambio de carta?',
+  wishlist: 'Wishlist: quédate una de estas tres.', order: 'Ordena las que vuelven al mazo.',
+  resaca: 'Estás de resaca: elige cómo pasarla.', discard: 'Descarta una carta.', strobe: 'Luz estrobo: quédate con una de las enseñadas.',
+  give: '¿Te la quedas o se la das a alguien?', yeppo: 'Yeppo te ayuda: ¿escudo o robar y jugar?', boon: 'Flor negra: ¿escudo o consejo?',
+}
+const TUTORIAL = [
+  { icon: '🃏', title: 'QUÉDATE SIN CARTAS', text: 'Juega una carta del mismo COLOR o del mismo SÍMBOLO que la de la mesa. Las que puedes jugar salen resaltadas. Si no tienes ninguna, ROBA.' },
+  { icon: '✨', title: 'LAS ESPECIALES LA LÍAN', text: 'Toca una carta para ver qué hace y vuelve a tocarla para jugarla. Panas, Drop, Resaca, Vinilo rallado… cada una tiene su truco.' },
+  { icon: '6️⃣', title: 'GRITA ¡SEIS!', text: 'Cuando te quede UNA carta, pulsa ¡SEIS! antes de que pase el turno. Si te lo callas, robas dos y Yeppo te vacila.' },
+] as const
+
+function Card({ id, big = false }: { id: number; big?: boolean }) {
   const card = cardOf(id)
-  return <span className="seis-card" data-color={card.color ?? 'comodin'}><small>{card.special ? specialShort(card.special) : symbolName(card.symbol ?? '')}</small><b>{card.special ? '✦' : card.symbol}</b><small>{card.color ? colorName(card.color) : 'COMODÍN'}</small></span>
+  const info = card.special ? SPECIAL_INFO[card.special] : null
+  return <span className={`seis-card${big ? ' big' : ''}${card.special ? ' special' : ''}`} data-color={card.color ?? 'comodin'}>
+    <small className="corner">{card.special ? info!.icon : card.symbol}</small>
+    <span className="face">{card.special ? <><span className="sp-icon">{info!.icon}</span><b className="sp-name">{specialShort(card.special)}</b></> : <SymbolArt symbol={card.symbol ?? ''} size={big ? 54 : 36} />}</span>
+    <small className="corner end">{card.color ? colorName(card.color) : 'COMODÍN'}</small>
+  </span>
 }
 function specialShort(special: string) {
   if (special === 'flor-negra') return 'FLOR NEGRA'
