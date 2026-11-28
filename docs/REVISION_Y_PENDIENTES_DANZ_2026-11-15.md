@@ -782,3 +782,16 @@ de pendientes conservan su estado.
   - Tutorial de 3 pasos y botón «?».
   - Más frases de Yeppo.
 - La partida clasificatoria necesita aplicar la migración `20261116193000_danz_seis.sql` (no aplicada). La práctica funciona sin cuenta.
+
+## 27. Batería premium de todos los juegos y jugador virtual (28/11/2026, rama `claude/premium`)
+
+| ID | Petición | Estado | Siguiente acción |
+|---|---|---|---|
+| BP01 | Evaluar todos los juegos a fondo con referencias del sector y opiniones de jugadores | Hecho: `docs/juegos/BATERIA_MEJORAS_2026-11-28.md` | Ejecutar el orden de trabajo del documento |
+| BP02 | «Mundo virtual» donde Claude pruebe la app antes de pedir pruebas | Hecho: `npm run jugador-virtual`. Juega los 8 juegos con vídeo; informe publicado como artifact privado | Añadirlo a CI |
+| BP03 | Rama única para probar todo de golpe | Hecho: `claude/premium` integra #97, #99, #101 y #102. 334 internas y 223 E2E móvil en verde | Tanda de pruebas del propietario |
+| BP04 | Jack: aprovechar la pantalla | Hecho: se puede deslizar en toda la zona y el marcador es grande | Suelo de club y modos (BP doc §1) |
+| BP05 | Idle: el personaje era invisible | Corregido: escenario con foco y selectores de juego | Bucle de mejoras |
+| BP06 | Normas permanentes («inciso», pruebas agrupadas, eficiencia, revisión diaria de herramientas) | Guardadas en `AGENTS.md`. Tarea programada diaria a las 10:13 (Madrid) | — |
+| BP07 | Revisión general de la app (seguridad, funcionamiento, diseño) | Iniciada en el documento BP01 | Ampliar en el siguiente bloque |
+| BP08 | Persecución y DANZPORTER lentos en el simulador | Investigado: el coste es de GPU por software, no de código | Medir en un móvil físico |
