@@ -1,6 +1,6 @@
 # DANZ: mejoras y próximos juegos
 
-Actualizado: 16 de noviembre de 2026. Este documento distingue el trabajo actual de las propuestas de futuro. Las diez mejoras están aceptadas como línea de trabajo progresiva; Arena y Persecución están publicados dentro de DANZ Collecta; DANZPORTER (antes Kart Mini) tiene tres modos locales, presentación 3D, garaje mecánico, daños y boxes publicados (PR 34–38), con validación GPU pendiente.
+Actualizado: 17 de noviembre de 2026. Este documento distingue el trabajo actual de las propuestas de futuro. Las diez mejoras están aceptadas como línea de trabajo progresiva; Arena y Persecución están publicados dentro de DANZ Collecta; DANZPORTER (antes Kart Mini) tiene tres modos locales, presentación 3D, garaje mecánico, daños y boxes publicados (PR 34–38), con validación GPU pendiente.
 
 Registro general de tareas, decisiones, dependencias y evidencia vigente:
 [Revisión y pendientes de DANZ](REVISION_Y_PENDIENTES_DANZ_2026-11-15.md).
@@ -281,3 +281,12 @@ reproduce una vez por sesión, a pantalla completa, antes del menú de cabina.
 Saltar o el final del vídeo entran al juego. Movimiento reducido no la
 reproduce. Jack, Collecta y DANZPORTER no tienen intro. El archivo no se
 precacha. Registro G09.
+
+
+## NomeNoConEso — esqueleto, 17/11/2026
+
+Modo nuevo de DANZ Collecta, pedido por el propietario: la puerta del after.
+En el repositorio hay tipos, datos, firmas y un plan. No hay partida, no está
+en el hub y no sustituye a Arena, Persecución ni Último turno. La bandera
+`NOMENOCONESO_VISIBLE` sigue en false. DANZPOINTS no se concede. Plan:
+`docs/NOMENOCONESO_PLAN.md`. Registro: NN01.
