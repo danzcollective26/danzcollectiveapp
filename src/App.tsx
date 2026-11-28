@@ -31,6 +31,7 @@ const TestLab = lazy(() => import('./testlab/TestLab'))
 const ArenaDuel = lazy(() => import('./arcade/arena/ArenaDuel'))
 const YeppoChase = lazy(() => import('./arcade/chase/YeppoChase'))
 const CollectaHub = lazy(() => import('./arcade/CollectaHub'))
+const NomeNoConEso = lazy(() => import('./arcade/collecta/nomenoconeso/NomeNoConEso'))
 const KartMini = lazy(() => import('./arcade/kart/KartMini'))
 const DanzIdleStudio = lazy(() => import('./arcade/idle/DanzIdleStudio'))
 import { gameReducer, initialGame, GRID, MAZE_STAGES, swipeDirection, gameLevel, gameTickMs, readSnakeRecord, saveSnakeRecord, type Direction } from './snake'
@@ -39,6 +40,7 @@ import { parseCollective } from './content/collective'
 import DanzMusic from './content/DanzMusic'
 import SnakeCells from './arcade/SnakeCells'
 import SnakeCable from './arcade/SnakeCable'
+import { NOMENOCONESO_VISIBLE } from './arcade/collecta/nomenoconeso/visibility'
 import DanzFlower from './content/DanzFlower'
 import { readCollectaControls, saveCollectaControls } from './arcade/collectaControls'
 import { useGameScreen } from './arcade/useGameScreen'
@@ -77,9 +79,9 @@ const pages: { id: Page; label: string }[] = [
 function Arrow() { return <svg aria-hidden="true" className="arrow" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 19 19 5M5 5h14v14" /></svg> }
 const launchPass = captureLaunchPass()
 const testLab = /^\/test\/?$/.test(window.location.pathname)
-function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' | 'collecta' | 'kart' | 'idle' | null {
+function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' | 'collecta' | 'nomenoconeso' | 'kart' | 'idle' | null {
   const value = new URLSearchParams(window.location.search).get('juego')
-  return value === 'idle-studio' ? 'idle' : value === 'kart' ? 'kart' : value === 'arena-solo' ? 'arena-solo' : value === 'collecta' ? 'collecta' : value === 'pilla-pilla' ? 'chase' : value === 'arena' ? 'arena' : value === 'groove-ninja' ? 'groove' : value === 'jack' || value === 'snake' ? 'snake' : null
+  return value === 'idle-studio' ? 'idle' : value === 'kart' ? 'kart' : value === 'arena-solo' ? 'arena-solo' : value === 'nomenoconeso' && NOMENOCONESO_VISIBLE ? 'nomenoconeso' : value === 'collecta' ? 'collecta' : value === 'pilla-pilla' ? 'chase' : value === 'arena' ? 'arena' : value === 'groove-ninja' ? 'groove' : value === 'jack' || value === 'snake' ? 'snake' : null
 }
 
 export default function App() {
@@ -336,6 +338,15 @@ export default function App() {
     setPage('arcade'); setArcadeGame('collecta'); window.scrollTo({top:0})
     requestArcadeFullscreen()
   }
+  const openNomeNoConEso = () => {
+    cancelSectionTransition()
+    dispatch({ type: 'pause' }); gameScreen.leave()
+    const url = new URL(window.location.href)
+    url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'nomenoconeso')
+    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    setPage('arcade'); setArcadeGame('nomenoconeso'); window.scrollTo({top:0})
+    requestArcadeFullscreen()
+  }
 
   useEffect(() => {
     const back = () => { cancelSectionTransition(); dispatch({ type: 'pause' }); gameScreen.leave(); setLaunchGroove(locationGame() === 'groove'); setInstagramRequested(new URLSearchParams(window.location.search).get('vincular') === 'instagram'); setPage(locationPage()); setArcadeGame(locationGame()) }
@@ -432,10 +443,11 @@ export default function App() {
           <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>
           <header className="arcade-library-heading"><div><span className="eyebrow">DANZ COLLECTIVE / PLAY TOGETHER</span><img src="/brand/arcadanz-wordmark-v2.webp" alt="ARCADANZ" width="2172" height="724"/><h1>TU BIBLIOTECA.</h1><p>Elige una portada. La siguiente partida es tuya.</p></div><span className="arcade-library-count">05 <small>JUEGOS DISPONIBLES</small></span></header>
           <button type="button" className="arcade-library-upcoming" aria-label="DANZ Idle Studio" onClick={openIdle}><img src="/arcade/idle-studio-industrial.webp" alt="Taller creativo de DANZ Idle Studio" width="1200" height="900" loading="lazy"/><div><span className="eyebrow">05 / ESTUDIO</span><h2>DANZ IDLE STUDIO</h2><p>Música, moda, vídeo y el sello. El código del juego está en el repositorio.</p><small>JUGAR ↗ · src/arcade/idle</small></div></button>
-          <ArcadeChooser onSelect={choice => choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} />
+          <ArcadeChooser onSelect={choice => choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'nomenoconeso' && NOMENOCONESO_VISIBLE ? openNomeNoConEso() : choice === 'groove' ? openGroove(true) : openSnake()} />
           <SnakeCompetition key={auth.user?.id??'guest'} competition={competition} onSignIn={()=>go('cuenta')} />
         </section>}
         {page === 'arcade' && arcadeGame === 'collecta' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Collecta…</p>}><CollectaHub controls={collectaControls} onControls={setCollectaControls} onArena={() => openArena()} onSolo={() => openArena('arena-solo')} onChase={openChase} onBack={() => go('arcade')}/></Suspense>}
+        {page === 'arcade' && arcadeGame === 'nomenoconeso' && NOMENOCONESO_VISIBLE && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo la puerta…</p>}><NomeNoConEso onBack={() => go('arcade')} /></Suspense>}
         {page === 'arcade' && arcadeGame === 'idle' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Idle Studio…</p>}><DanzIdleStudio onExit={() => go('arcade')} /></Suspense>}
         {page === 'arcade' && arcadeGame === 'kart' && <Suspense fallback={<p className="arcade-loading" role="status">Preparando DANZPORTER…</p>}><KartMini onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'chase' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Persecución…</p>}><YeppoChase controls={collectaControls} onBack={openCollecta} /></Suspense>}
@@ -520,7 +532,7 @@ export default function App() {
       </main>
 
       <DanzRadio arcadeActive={page==='arcade'||page==='admin'||page==='cuenta'} />
-      <Yeppo page={page} gameActive={(page==='arcade'&&(arcadeGame==='arena'||arcadeGame==='arena-solo'||arcadeGame==='chase'||arcadeGame==='kart'))||gameScreen.active||(page==='arcade'&&arcadeGame==='groove'&&launchGroove)} onNavigate={go} demoRequest={testLab?yeppoDemo:undefined} />
+      <Yeppo page={page} gameActive={(page==='arcade'&&(arcadeGame==='arena'||arcadeGame==='arena-solo'||arcadeGame==='chase'||arcadeGame==='nomenoconeso'||arcadeGame==='kart'))||gameScreen.active||(page==='arcade'&&arcadeGame==='groove'&&launchGroove)} onNavigate={go} demoRequest={testLab?yeppoDemo:undefined} />
       <MobileBottomNav page={page} navigate={go} adminAvailable={admin.member && !admin.loading} />
       <footer className="footer content"><span className="footer-brand"><DanzFlower /> DANZ COLLECTIVE © {new Date().getFullYear()}</span><span>MUSIC · PEOPLE · CULTURE</span></footer>
     </div>
