@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart'
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'nomenoconeso'
 const YEPPO_DARES: Record<ArcadeChoice, string[]> = {
+  nomenoconeso: ['Pilla un QR falso antes de que llegue a la pista. Ojo de halcón, figura.', 'Termina la noche sin que nadie se vaya harto de esperar.'],
   kart: ['Carga un derrape y suéltalo al salir de la curva. Que la crew te vea la matrícula.', 'Completa tres vueltas en Contrarreloj y guarda tu primera marca.'],
   collecta: ['Gana una ronda de Arena creando una cadena de discos. Pero sal de la onda, figura.', 'En Persecución, pilla al rival y escapa antes de que te la devuelva. Así, con cariño.'],
   snake: [
@@ -42,6 +43,10 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
     <button type="button" className="arcade-choice" onClick={() => onSelect('kart')}>
       <img src="/arcade/danzporter-cover-v1.webp" alt="" width="600" height="800" decoding="async"/>
       <span className="arcade-choice-copy"><small>04 / RACING · TRES MODOS</small><strong>DANZPORTER</strong><span>Derrapa. Suelta. Desaparece. <b>SALIR A PISTA ↗</b></span></span>
+    </button>
+    <button type="button" className="arcade-choice" onClick={() => onSelect('nomenoconeso')}>
+      <img src="/arcade/nomenoconeso-cover-provisional.svg" alt="" width="600" height="800" decoding="async"/>
+      <span className="arcade-choice-copy"><small>05 / PUERTA · NUEVO</small><strong>NOMENOCONESO</strong><span>QR, cacheo y aforo. Tú decides. <b>ABRIR LA PUERTA ↗</b></span></span>
     </button>
     <div className="arcade-yeppo-challenge">
       <div><strong>🌸 YEPPO CHALLENGE</strong><span>Un reto extra para darle salsa a la partida. No modifica puntos ni rankings.</span></div>

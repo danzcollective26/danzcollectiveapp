@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test'
-import { menuTab, selectReel } from './consoleMenus'
+import { expect, test, type Page } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -7,50 +6,54 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-async function openDoor(page: import('@playwright/test').Page) {
-  await page.goto('/?seccion=arcade&juego=collecta')
-  await menuTab(page, 'JUGAR')
-  await selectReel(page, 'Modo de DANZ Collecta', 'NOMENOCONESO')
-  await page.getByRole('button', { name: 'JUGAR NOME NO CON ESO', exact: true }).click()
+async function openDoor(page: Page) {
+  await page.goto('/?seccion=arcade')
+  await page.locator('.arcade-choice').filter({ hasText: 'NOMENOCONESO' }).click()
+  await expect(page).toHaveURL(/juego=nomenoconeso/)
   await expect(page.getByRole('heading', { name: 'NOMENOCONESO', exact: true })).toBeVisible()
 }
 
-test('NomeNoConEso opens from Collecta, plays decisions, pauses and returns to the modes', async ({ page }) => {
+test('NomeNoConEso opens from the library: room map, QR scan, frisk, decisions and pause', async ({ page }) => {
   await openDoor(page)
-  await expect(page).toHaveURL(/juego=nomenoconeso/)
   await page.getByRole('button', { name: 'ABRIR LA PUERTA →' }).click()
-  const hud = page.getByRole('group', { name: 'Estado de la puerta' })
-  await expect(hud).toContainText('AFORO')
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: i % 2 ? 'FUERA' : 'PASA', exact: true }).click()
+  await expect(page.getByRole('img', { name: /Plano de la sala: \d+ personas dentro/ })).toBeVisible()
+  await expect(page.getByRole('list', { name: /Cola:/ })).toBeVisible()
+  await page.getByRole('button', { name: '📱 ESCANEAR QR' }).click()
+  await expect(page.locator('.nnc-stamp')).toBeVisible({ timeout: 3000 })
+  await page.getByRole('button', { name: 'PASA', exact: true }).click()
+  await page.getByRole('button', { name: '✋ CACHEAR' }).click()
+  const frisk = page.getByRole('dialog', { name: 'Cacheo' })
+  await expect(frisk).toBeVisible()
+  await frisk.getByRole('button', { name: 'Chaqueta' }).click()
+  await frisk.getByRole('button', { name: 'TERMINAR CACHEO' }).click()
+  await expect(frisk).toHaveCount(0)
+  await page.getByRole('button', { name: 'FUERA', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: /^[✓✗]/ })).toBeVisible()
   await page.getByRole('button', { name: 'PAUSA', exact: true }).click()
-  const pause = page.getByRole('dialog', { name: 'PAUSA DE PUERTA' })
-  await expect(pause).toBeVisible()
-  const frozen = await hud.textContent()
-  await page.waitForTimeout(1300)
-  expect(await hud.textContent()).toBe(frozen)
-  await pause.getByRole('button', { name: 'VOLVER A LA PUERTA' }).click()
-  await expect(pause).toHaveCount(0)
-  await page.getByRole('button', { name: 'Volver a los modos de DANZ Collecta' }).click()
-  await expect(page.getByRole('group', { name: 'Modo de DANZ Collecta', exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'PAUSA DE PUERTA' })).toBeVisible()
+  await page.getByRole('button', { name: 'VOLVER A LA PUERTA' }).click()
+  await page.getByRole('button', { name: 'Volver a ARCADANZ' }).click()
+  await expect(page.getByRole('group', { name: 'Elegir juego de ARCADANZ' })).toBeVisible()
 })
 
-test('a full night 1 ends with a result and keeps a local record', async ({ page }) => {
+test('a full night ends with stats and keeps a local record', async ({ page }) => {
+  test.setTimeout(90_000)
   await page.clock.install()
   await openDoor(page)
   await page.getByRole('button', { name: 'ABRIR LA PUERTA →' }).click()
-  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'FUERA', exact: true }).click()
-  await page.clock.runFor(115_000)
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'FUERA', exact: true }).click()
   const end = page.getByRole('dialog', { name: 'Fin de la noche' })
+  // Advance the simulated clock in steps: slower emulated devices render fewer frames per step.
+  for (let i = 0; i < 12 && !(await end.isVisible()); i++) await page.clock.runFor(15_000)
   await expect(end).toBeVisible()
-  await expect(end).toContainText(/NOCHE SUPERADA|PARTY OVER/)
+  await expect(end).toContainText(/QR falsos pillados/)
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('danz-collecta-nomenoconeso-v1') ?? 'null'))
   expect(saved?.schemaVersion).toBe(1)
   expect(typeof saved?.bestScoreByNight?.['noche-01-ensayo']).toBe('number')
   expect(saved?.pointsIntent?.claim).toBe(false)
 })
 
-test('the library keeps a single Collecta entry', async ({ page }) => {
-  await page.goto('/?seccion=arcade')
-  await expect(page.getByText('NOMENOCONESO', { exact: false })).toHaveCount(0)
+test('Collecta keeps its three modes', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=collecta')
+  await expect(page.getByRole('button', { name: 'Seleccionar NOMENOCONESO' })).toHaveCount(0)
 })

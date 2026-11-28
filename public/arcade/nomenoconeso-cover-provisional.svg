@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#3a2512"/><stop offset=".55" stop-color="#16110c"/><stop offset="1" stop-color="#0b0907"/></radialGradient>
+    <linearGradient id="door" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2218"/><stop offset="1" stop-color="#14100b"/></linearGradient>
+    <filter id="neon" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="600" height="800" fill="url(#glow)"/>
+  <g opacity=".18" stroke="#efc267"><path d="M0 620h600M0 660h600M0 705h600M0 755h600"/><path d="M60 600 0 800M180 600 140 800M300 600v200M420 600l40 200M540 600l60 200"/></g>
+  <rect x="190" y="230" width="220" height="380" rx="6" fill="url(#door)" stroke="#5a4d33" stroke-width="6"/>
+  <rect x="210" y="250" width="180" height="360" fill="#0f0c09"/>
+  <path d="M210 610h180l20 20H190z" fill="#3a3326"/>
+  <g transform="translate(300 300)"><g fill="none" stroke="#f3f0e8" stroke-width="3.5"><circle cx="0" cy="-22" r="13"/><circle cx="19" cy="-11" r="13"/><circle cx="19" cy="11" r="13"/><circle cx="0" cy="22" r="13"/><circle cx="-19" cy="11" r="13"/><circle cx="-19" cy="-11" r="13"/></g><circle r="14" fill="#f3f0e8"/></g>
+  <text x="300" y="150" text-anchor="middle" font-family="Impact, 'Arial Narrow', sans-serif" font-size="74" fill="#ffd0dc" filter="url(#neon)" letter-spacing="1">NOMENO</text>
+  <text x="300" y="214" text-anchor="middle" font-family="Impact, 'Arial Narrow', sans-serif" font-size="74" fill="#efc267" filter="url(#neon)" letter-spacing="1">CONESO</text>
+  <g transform="translate(150 470)">
+    <ellipse cx="0" cy="230" rx="60" ry="10" fill="#000" opacity=".5"/>
+    <path d="M-52 230 -44 70Q0 40 44 70L52 230Z" fill="#17181c"/>
+    <path d="M-34 74h68v86h-68z" fill="#24262c"/>
+    <circle cx="0" cy="110" r="9" fill="#ff789f"/>
+    <circle cx="0" cy="30" r="32" fill="#c99a78"/>
+    <path d="M-32 22q32-30 64 0v-8q-32-26-64 0z" fill="#1b1410"/>
+    <path d="M-20 52q20 14 40 0" stroke="#3a281d" stroke-width="5" fill="none"/>
+    <rect x="34" y="96" width="44" height="30" rx="5" fill="#0f1012" stroke="#d9ff6b" stroke-width="2.5"/>
+    <path d="M40 104h32" stroke="#d9ff6b" stroke-width="3" filter="url(#neon)"/>
+  </g>
+  <g fill="#efc267"><rect x="400" y="560" width="10" height="110" rx="4"/><circle cx="405" cy="556" r="10"/><rect x="540" y="560" width="10" height="110" rx="4"/><circle cx="545" cy="556" r="10"/></g>
+  <path d="M410 580q67 46 130 0" stroke="#a3253f" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <g fill="#0d0b09" opacity=".9"><circle cx="455" cy="455" r="20"/><path d="M425 545q30-70 60 0v120h-60z"/><circle cx="520" cy="470" r="17"/><path d="M495 550q25-60 50 0v115h-50z"/></g>
+  <text x="300" y="770" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="18" fill="#efc267" letter-spacing="5">PORTADA PROVISIONAL</text>
+</svg>

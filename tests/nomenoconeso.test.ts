@@ -371,14 +371,15 @@ test('v1 pieces stay pending: frisk, scanner and events', () => {
   assert.equal(createInitialNightState(N1, true).reducedMotion, true)
 })
 
-test('the mode is wired into Collecta only, behind the visibility flag', () => {
+test('NomeNoConEso is its own ARCADANZ game behind the visibility flag; Collecta keeps its three modes', () => {
   assert.equal(NOMENOCONESO_VISIBLE, true)
-  const hub = readFileSync(new URL('../src/arcade/CollectaHub.tsx', import.meta.url), 'utf8')
-  assert.match(hub, /NOMENOCONESO_VISIBLE/)
+  const hub = readFileSync(new URL('../src/arcade/CollectaHub.tsx', import.meta.url), 'utf8').toLowerCase()
+  assert.equal(hub.includes('nomenoconeso'), false)
+  const chooser = readFileSync(new URL('../src/arcade/ArcadeChooser.tsx', import.meta.url), 'utf8')
+  assert.match(chooser, /onSelect\('nomenoconeso'\)/)
+  assert.match(chooser, /nomenoconeso-cover-provisional\.svg/)
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
-  assert.match(app, /nomenoconeso/)
-  const chooser = readFileSync(new URL('../src/arcade/ArcadeChooser.tsx', import.meta.url), 'utf8').toLowerCase()
-  assert.equal((chooser.match(/collecta-mobile-v1/g) ?? []).length <= 1, true, 'no extra library card')
+  assert.match(app, /NOMENOCONESO_VISIBLE/)
   assert.match(PAUSE_LABEL, /PAUSA/)
   assert.match(PARTY_OVER_LABEL, /PARTY OVER/)
 })
