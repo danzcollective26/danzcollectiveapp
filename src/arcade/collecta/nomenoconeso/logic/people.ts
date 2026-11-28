@@ -45,6 +45,7 @@ export function generatePerson(input: PersonDraftInput): Person {
     visualCueIds: [...source.visualCueIds],
     dialogueIds: [...source.dialogueIds],
     prohibition,
+    seedId: source.id,
     cameoId: cameo ? cameo.id : null,
     roll,
   }

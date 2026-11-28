@@ -145,6 +145,8 @@ export type Cameo = PersonSeed & {
 
 /** Persona ya colocada en la cola. La construirá el generador. */
 export type Person = PersonSeed & {
+  /** Seed card this person was drawn from (for portraits). Optional for hand-built test people. */
+  seedId?: string
   cameoId: string | null
   /** Tirada 0..1 reservada al generador para desempates. */
   roll: number

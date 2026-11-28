@@ -10,6 +10,7 @@ import { applyNightResult } from './logic/end.ts'
 import { createProgression, loadProgression, saveProgression } from './logic/progression.ts'
 import type { Person, ProgressionState } from './types.ts'
 import DoorMap from './DoorMap'
+import { portraitFor } from './portraits.ts'
 import { prefersReducedMotion } from '../../../feel/motion.ts'
 import { pulse } from '../../../feel/haptics.ts'
 import './nomenoconeso.css'
@@ -140,14 +141,16 @@ export default function NomeNoConEso({ onBack }: { onBack: () => void }) {
         <ol className="nnc-line" aria-label={`Cola: ${state.queue.length} personas`}>
           {state.queue.map(w => {
             const left = Math.max(0, 1 - (now - w.arrivedAtMs) / w.patienceMs)
-            return <li key={w.person.id} style={{ ['--p' as string]: `${left * 360}deg`, ['--c' as string]: TYPE_COLOR[w.person.archetypeId] ?? '#efc267' }} className={left < 0.3 ? 'angry' : ''} title={w.person.displayName}><span>{initials(w.person.displayName)}</span></li>
+            return <li key={w.person.id} style={{ ['--p' as string]: `${left * 360}deg`, ['--c' as string]: TYPE_COLOR[w.person.archetypeId] ?? '#efc267' }} className={left < 0.3 ? 'angry' : ''} title={w.person.displayName}>{portraitFor(w.person.seedId) ? <img src={portraitFor(w.person.seedId)!} alt="" width="28" height="28" /> : <span>{initials(w.person.displayName)}</span>}</li>
           })}
           {state.queue.length === 0 && <li className="empty">Cola vacía</li>}
         </ol>
 
         {person && <div className="nnc-card" ref={card}>
           <div className="nnc-who">
-            <span className="nnc-face" style={{ ['--c' as string]: TYPE_COLOR[person.archetypeId] ?? '#efc267' }}>{initials(person.displayName)}</span>
+            {portraitFor(person.seedId)
+              ? <img className="nnc-face nnc-face-art" src={portraitFor(person.seedId)!} alt="" width="288" height="288" style={{ ['--c' as string]: TYPE_COLOR[person.archetypeId] ?? '#efc267' }} />
+              : <span className="nnc-face" style={{ ['--c' as string]: TYPE_COLOR[person.archetypeId] ?? '#efc267' }}>{initials(person.displayName)}</span>}
             <div><p className="nnc-name">{person.displayName}</p><p className="nnc-type">{ARCHETYPES.find(a => a.id === person.archetypeId)?.name}</p></div>
             <div className="nnc-qr" aria-live="polite">
               {scanning ? <div className="nnc-qr-scan" style={{ ['--ms' as string]: `${SCAN_MS}ms` }}><i /></div>
