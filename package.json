@@ -13,6 +13,7 @@
     "jugador-virtual": "node scripts/jugador-virtual.mjs"
   },
   "dependencies": {
+    "@sentry/react": "^11.20.0",
     "@supabase/supabase-js": "2.119.0",
     "phaser": "4.2.1",
     "qrcode": "1.5.4",
