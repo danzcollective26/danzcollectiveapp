@@ -797,3 +797,5 @@ de pendientes conservan su estado.
 | BP08 | Persecución y DANZPORTER lentos en el simulador | Investigado: el coste es de GPU por software, no de código | Medir en un móvil físico |
 | BP09 | Bloque 2: primera partida guiada | Hecho en Jack, Groove, Collecta y DANZPORTER; verificado con el jugador virtual (capturas de cada guía) | Prueba del propietario |
 | BP10 | Bloque 2: pantalla de resultados común | Hecho en Jack: puntos que suben, «¡Nuevo récord!», 3 estrellas, frase de Yeppo y «OTRA». Verificado con un choque provocado | Extender a Collecta, DANZPORTER y SEIS |
+| BN01 | Conectar Bionic (LM Studio) con la opción A: tareas por rama | Rama `bionic/tareas` con reglas, tarea 01 y `scripts/bionic-revisar.mjs`. Bionic trabajando en el PC del propietario (29/11) | Revisar la entrega cuando llegue «Bionic terminado» |
+| PA01 | App en pausa a petición del propietario mientras propone ideas (29/11) | En pausa. Siguiente: resultados en Collecta, DANZPORTER y SEIS | Retomar cuando lo indique |
