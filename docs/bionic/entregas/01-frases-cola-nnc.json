@@ -1,0 +1,67 @@
+{
+  "porTipo": {
+    "normal": [
+      "Vengo con la mejor vibra de toda Barcelona, pilla.",
+      "Mi amiga ha pagado el acceso y yo solo venía a bailar.",
+      "Llevo tres días sin dormir, necesito este ritmo.",
+      "Me conocen por mi baile. Ya están los ojos puestos en mí.",
+      "Estoy aquí por la música. Es lo único que importa ahora.",
+      "Mi amigo ha comprado el pase VIP... para verme pasar de fondo.",
+      "Tengo unas ganas locas de volver a sentir esto.",
+      "Me han traído hasta aquí con mucho esfuerzo y buen rollo."
+    ],
+    "crew": [
+      "Soy sonido, no me paréis. Necesito terminar el set.",
+      "De luces vengo. Os aviso si hay un fallo en la pista.",
+      "Producción dice que está todo bien. No os preocupéis mucho.",
+      "Soy del equipo de barra. Tengo los pases para todos."
+    ],
+    "escondite": [
+      "Solo vine a ver qué pasa detrás de la gente, no más.",
+      "Aquí estaba esperando al amigo que me debe un baile.",
+      "Tengo algo que mostraros... pero es muy secreto.",
+      "Me perdí por aquí. ¿Saben dónde está el baño?"
+    ],
+    "vvip": [
+      "Por la cuenta de mi jefe, lo que sea necesario para pasar.",
+      "No necesito cola, tengo un acceso directo confirmado.",
+      "Mis amigos pagaron el paquete completo y yo vengo en grupo.",
+      "Tengo credenciales especiales. Vamos a disfrutar sin prisas."
+    ],
+    "influencer": [
+      "Hola, chicos, ¡miren qué ambiente! (Pidiendo grabar)",
+      "Estoy haciendo contenido sobre la mejor fiesta del año. ¿Me dejan?",
+      "Solo necesito un fondo genial para mi reel de Instagram.",
+      "¿Alguien tiene buen ángulo? Quiero hacer un TikTok aquí."
+    ],
+    "hater": [
+      "Qué ruido. Esto debería ser más underground, si me permitís...",
+      "No sé por qué están tan contentos. Esto no es música de verdad.",
+      "Me parece que han subestimado la calidad del sonido, ¿no?.",
+      "Yo esperaba algo menos... masivo y con más carácter."
+    ]
+  },
+  "porMotivo": {
+    "sin-entrada": [
+      "Mi móvil se ha quedado sin datos. ¿Hay algún truco?",
+      "Mi amigo dice que la lista es para el grupo de WhatsApp.",
+      "¿Podéis chequear si mi nombre aparece en alguna parte, porfa?"
+    ],
+    "botella-exterior": [
+      "Traje algo especial de casa. No hace falta otra cosa.",
+      "Es solo un poco de agua de mi ciudad, no es problema.",
+      "No os preocupéis, el resto lo compro aquí dentro."
+    ],
+    "energia-negativa": [
+      "Estoy fatal hoy... ¿Podemos ir a otro sitio?",
+      "Me siento muy incómodo. Creo que debería irme ya.",
+      "¿Por qué hay tanta gente? Estoy buscando paz en la esquina."
+    ],
+    "menor": [
+      "Mis padres dicen que solo voy hasta aquí, por si acaso.",
+      "Solo vengo con mis amigos más grandes a curiosear un poco.",
+      "Tengo que encontrar a mi primo. ¿Sabéis por dónde anda?"
+    ]
+  },
+  "notas": "Las frases cumplen con el límite de 70 caracteres, son en primera persona y mantienen el tono humorístico/creíble de una cola de afterhours. Se ha distribuido el contenido según la cantidad requerida para cada categoría."
+}
