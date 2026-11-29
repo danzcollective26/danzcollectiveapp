@@ -13,6 +13,8 @@ import { browserSession, readArcadeIntroSeen, shouldPlayArcadeIntro } from './ar
 import { useGameScreen } from './useGameScreen'
 import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from './groovePreferences'
 import './groove.css'
+import { useFirstGuide } from './FirstPlayGuide'
+import { GROOVE_GUIDE } from './arcadeGuides'
 
 const Vinyl = memo(function Vinyl({ layer, radius = 56, special = 'normal' }: { layer: number; radius?: number; special?: GrooveSpecial }) {
   return <g transform={`scale(${radius / 56})`}>
@@ -165,6 +167,8 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     if (!song) return
     pause(); music.current?.destroy(); music.current = null
   }, [musicAccess.owner])
+  const guide = useFirstGuide('groove', 'GROOVE NINJA', GROOVE_GUIDE)
+  const playGated = () => { if (current.current.status === 'playing' || current.current.status === 'paused') play(); else guide.gate(() => { play() }) }
   function play() {
     if (current.current.status === 'playing') { pause(); return }
     const source = song ? musicAccess.freshSource() : null
@@ -300,7 +304,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     <button type="button" onClick={() => chooseMusic('practice')}>USAR ENSAYO</button>
   </div> : null
   if(destructionOpen)return <GrooveDestruction onBack={()=>{screen.enter();setDestructionOpen(false)}}/>
-  return <section className="content inner-page gn-page" aria-label="GROOVE NINJA">
+  return <section className="content inner-page gn-page" aria-label="GROOVE NINJA">{guide.element}
     {introOpen && <ArcadeIntro gameId="groove" onDone={dismissIntro} />}
     <button type="button" className="back" onClick={onBack}>← VOLVER A ARCADANZ</button>
     <div className="gn-mode-picker" role="group" aria-label="Modo de Groove Ninja"><button type="button" aria-pressed={game.mode === 'cut'} onClick={() => chooseMode('cut')}><strong>VINYL CUT</strong><small>CORTES AL VUELO</small></button><button type="button" aria-pressed={game.mode === 'scratch'} onClick={() => chooseMode('scratch')}><strong>SCRATCH SESSION</strong><small>PATRONES AL RITMO</small></button><button type="button" className="gn-destruction-launch" onClick={()=>{pause();screen.leave();setDestructionOpen(true)}}><strong>DESTRUCCIÓN ✹</strong><small>8 ARMAS · VINILOS AL VUELO</small></button></div>
@@ -314,7 +318,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     </div>
     <div ref={screen.panel} data-weapon={game.weapon} data-stage={stage} data-effects={preferences.effects} data-style={preferences.style} className={`gn-panel${screen.active ? ' gn-immersive' : ''}`} data-status={game.status} data-mode={game.mode} data-elapsed={game.elapsed.toFixed(1)}>
       <audio ref={musicElement} className="gn-music-audio" preload="none" controlsList="nodownload noremoteplayback" hidden />
-      {screen.active && <ArcadeLaunch game="groove" mode={game.mode} running={running} onPlay={play} startDisabled={Boolean(song && musicAccess.status !== 'ready')} notice={musicNotice} onExit={()=>{screen.leave();onBack()}} onModeChange={chooseMode} onDestruction={()=>{pause();setDestructionOpen(true);screen.leave()}}><button type="button" className="outline-btn" onClick={toggleSound} aria-pressed={!muted}>{muted?'SONIDO OFF':'SONIDO ON'}</button><SelectionReel compact label="Música de Groove" choices={GROOVE_MUSIC_CHOICES} value={musicId} onChange={chooseMusic}/><p className="gn-music-note">Los temas necesitan sesión e Internet. Ensayo funciona sin conexión. Cambiar de tema inicia otra sesión.</p></ArcadeLaunch>}
+      {screen.active && <ArcadeLaunch game="groove" mode={game.mode} running={running} onPlay={playGated} startDisabled={Boolean(song && musicAccess.status !== 'ready')} notice={musicNotice} onExit={()=>{screen.leave();onBack()}} onModeChange={chooseMode} onDestruction={()=>{pause();setDestructionOpen(true);screen.leave()}}><button type="button" className="outline-btn" onClick={toggleSound} aria-pressed={!muted}>{muted?'SONIDO OFF':'SONIDO ON'}</button><SelectionReel compact label="Música de Groove" choices={GROOVE_MUSIC_CHOICES} value={musicId} onChange={chooseMusic}/><p className="gn-music-note">Los temas necesitan sesión e Internet. Ensayo funciona sin conexión. Cambiar de tema inicia otra sesión.</p></ArcadeLaunch>}
       <div className="gn-top"><span>GROOVE NINJA <small>{game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'}</small><small className="gn-track-name" aria-label="Música de la sesión" title={song?.artist} data-track={musicId}>{song?.title ?? 'ENSAYO'} · {Math.round(60_000 / game.beatMs)} BPM{muted ? ' · SILENCIO' : ''}</small></span>{screen.active && <button type="button" onClick={() => { screen.leave(); onBack() }} className="outline-btn">SALIR DEL JUEGO ↗</button>}</div>
       <div className="gn-hud" aria-label="Marcador de Groove Ninja">
         <span className="gn-score"><i className="gn-hud-vinyl" aria-hidden="true"/><span>PUNTUACIÓN<strong data-testid="groove-score">{String(game.score).padStart(5, '0')}</strong></span></span>
@@ -409,7 +413,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
       </div></GameSurface>
       <div className="gn-flow"><span>FLOW</span><div role="meter" aria-label="Racha de la sesión" aria-valuemin={0} aria-valuemax={20} aria-valuenow={Math.min(20, game.combo)}><i style={{ width: `${Math.min(100, game.combo * 5)}%` }}/></div><strong>×{grooveMultiplier(game.combo)}</strong></div>
       <p className="gn-message" role="status">{running && song && musicStatus === 'loading' ? `CARGANDO ${song.title.toUpperCase()} · LA SESIÓN ESPERA A LA MÚSICA` : game.message}</p>
-      <div className="gn-actions"><button type="button" className="primary-btn" disabled={Boolean(song && !running && musicAccess.status !== 'ready')} onClick={play}>{running ? 'PAUSAR' : ended ? 'OTRA SESIÓN' : game.status === 'paused' ? 'REANUDAR' : 'JUGAR GROOVE NINJA'} <span>↗</span></button><button type="button" className="outline-btn" onClick={toggleSound} aria-pressed={!muted}>{muted ? 'SONIDO OFF' : 'SONIDO ON'}</button><button ref={optionsButton} type="button" className="outline-btn gn-options-button" onClick={() => { pause(); setOptionsOpen(true) }}>AJUSTES</button></div>
+      <div className="gn-actions"><button type="button" className="primary-btn" disabled={Boolean(song && !running && musicAccess.status !== 'ready')} onClick={playGated}>{running ? 'PAUSAR' : ended ? 'OTRA SESIÓN' : game.status === 'paused' ? 'REANUDAR' : 'JUGAR GROOVE NINJA'} <span>↗</span></button><button type="button" className="outline-btn" onClick={toggleSound} aria-pressed={!muted}>{muted ? 'SONIDO OFF' : 'SONIDO ON'}</button><button ref={optionsButton} type="button" className="outline-btn gn-options-button" onClick={() => { pause(); setOptionsOpen(true) }}>AJUSTES</button></div>
       {optionsOpen && <div ref={options} className="gn-options" role="dialog" aria-modal="true" aria-labelledby="gn-options-title" onKeyDown={event => {
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeOptions() }
         if (event.key === 'Tab') { const items = [...options.current!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]; const first = items[0], last = items.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() } }

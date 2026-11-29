@@ -1,0 +1,12 @@
+.first-guide{position:fixed;inset:0;z-index:1250;display:grid;place-items:center;padding:16px;background:#0a0a0be6}
+.first-guide-card{width:min(340px,100%);display:grid;justify-items:center;gap:8px;padding:22px 18px;border:1px solid #33352e;border-radius:18px;background:#141512;color:#f3f0e8;text-align:center;box-shadow:0 24px 70px #000c}
+.first-guide-kicker{margin:0;font:900 11px system-ui,sans-serif;letter-spacing:.12em;color:#d9ff6b}
+.first-guide-icon{margin:0;font-size:58px;line-height:1.1;animation:first-guide-bob 1.6s ease-in-out infinite alternate}
+.first-guide h2{margin:0;font:400 clamp(28px,8vw,36px)/1.05 Impact,'Arial Narrow',sans-serif;text-transform:uppercase}
+.first-guide-text{margin:0;max-width:30ch;font:600 15px/1.45 system-ui,sans-serif;color:#d7d3c8}
+.first-guide-dots{display:flex;gap:6px;margin:4px 0}.first-guide-dots i{width:8px;height:8px;border-radius:50%;background:#3a3c36}.first-guide-dots i.is-on{background:#d9ff6b}
+.first-guide-next{width:100%;min-height:52px;border:0;border-radius:12px;background:#d9ff6b;color:#101011;font:900 17px system-ui,sans-serif;cursor:pointer}
+.first-guide-skip{min-height:44px;border:0;background:none;color:#a9a8a2;font:800 12px system-ui,sans-serif;letter-spacing:.08em;cursor:pointer}
+.first-guide-next:focus-visible,.first-guide-skip:focus-visible{outline:3px solid #ff789f;outline-offset:3px}
+@keyframes first-guide-bob{to{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.first-guide-icon{animation:none}}

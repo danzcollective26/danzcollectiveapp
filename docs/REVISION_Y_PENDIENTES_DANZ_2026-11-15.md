@@ -795,3 +795,5 @@ de pendientes conservan su estado.
 | BP06 | Normas permanentes («inciso», pruebas agrupadas, eficiencia, revisión diaria de herramientas) | Guardadas en `AGENTS.md`. Tarea programada diaria a las 10:13 (Madrid) | — |
 | BP07 | Revisión general de la app (seguridad, funcionamiento, diseño) | Iniciada en el documento BP01 | Ampliar en el siguiente bloque |
 | BP08 | Persecución y DANZPORTER lentos en el simulador | Investigado: el coste es de GPU por software, no de código | Medir en un móvil físico |
+| BP09 | Bloque 2: primera partida guiada | Hecho en Jack, Groove, Collecta y DANZPORTER; verificado con el jugador virtual (capturas de cada guía) | Prueba del propietario |
+| BP10 | Bloque 2: pantalla de resultados común | Hecho en Jack: puntos que suben, «¡Nuevo récord!», 3 estrellas, frase de Yeppo y «OTRA». Verificado con un choque provocado | Extender a Collecta, DANZPORTER y SEIS |

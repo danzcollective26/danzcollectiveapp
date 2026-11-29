@@ -12,6 +12,8 @@ import { cardinalDirection, type StickVector } from '../joystick'
 import { DEFAULT_COLLECTA_CONTROLS, type CollectaControls } from '../collectaControls'
 import './arena.css'
 import '../versusControls.css'
+import { useFirstGuide } from '../FirstPlayGuide'
+import { COLLECTA_GUIDE } from '../arcadeGuides'
 
 const KEYS: Record<string, [PlayerId, Direction]> = { w: [0, 'up'], s: [0, 'down'], a: [0, 'left'], d: [0, 'right'], ArrowUp: [1, 'up'], ArrowDown: [1, 'down'], ArrowLeft: [1, 'left'], ArrowRight: [1, 'right'] }
 const DIRECTIONS: [Direction, string, string][] = [['up', 'Arriba', '↑'], ['left', 'Izquierda', '←'], ['down', 'Abajo', '↓'], ['right', 'Derecha', '→']]
@@ -41,7 +43,9 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   const landscape = useVersusView(pause)
   const view = useRef(solo ? false : landscape); view.current = solo ? false : landscape
   const drop = (id: PlayerId) => { if (!solo || id === 0) sync(placeBomb(state.current, id)) }
-  const play = () => {
+  const guide = useFirstGuide('collecta', 'DANZ COLLECTA', COLLECTA_GUIDE)
+  const play = () => guide.gate(playNow)
+  const playNow = () => {
     clear(); sync(startArena(state.current))
     panel.current?.focus({ preventScroll: true })
     requestArcadeFullscreen()
@@ -133,7 +137,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
     <small className="arena-keyboard">{id === 0 ? 'W A S D · F = DISCO' : 'FLECHAS · L = DISCO'}</small>
   </div></div></section>
 
-  return <section ref={panel} tabIndex={-1} className={`arena-game${solo ? ' arena-solo' : ''}`} aria-label={solo ? 'Arena DANZ, contra la máquina' : 'Arena DANZ, duelo local'} data-opponent={opponent} data-view={landscape ? 'landscape' : 'portrait'} data-phase={hud.phase} data-p1={`${hud.players[0].x},${hud.players[0].y}`} data-p2={`${hud.players[1].x},${hud.players[1].y}`} data-bombs={hud.bombs.length} data-elapsed={Math.floor(hud.elapsed)} data-round={hud.round}>
+  return <section ref={panel} tabIndex={-1} className={`arena-game${solo ? ' arena-solo' : ''}`} aria-label={solo ? 'Arena DANZ, contra la máquina' : 'Arena DANZ, duelo local'} data-opponent={opponent} data-view={landscape ? 'landscape' : 'portrait'} data-phase={hud.phase} data-p1={`${hud.players[0].x},${hud.players[0].y}`} data-p2={`${hud.players[1].x},${hud.players[1].y}`} data-bombs={hud.bombs.length} data-elapsed={Math.floor(hud.elapsed)} data-round={hud.round}>{guide.element}
     <header className="arena-top" aria-hidden={!active}><button type="button" onClick={exit} aria-label="Salir de Arena DANZ">← MODOS</button><div><strong>COLLECTA <em>{solo ? 'SOLO' : 'ARENA'}</em></strong><span>{solo ? 'ÚLTIMO TURNO · CREW AUTOMÁTICA' : 'CIERRE DE PISTA · EL ÚLTIMO TURNO'}</span></div><button type="button" disabled={!active && hud.phase !== 'paused'} onClick={() => active ? pause() : play()}>{hud.phase === 'paused' ? 'REANUDAR' : 'PAUSAR'}</button></header>
     <div className="arena-round"><span>RONDA {hud.round.toString().padStart(2, '0')}</span><strong aria-label="Tiempo de la ronda">{Math.max(0, Math.ceil((ROUND_MS - hud.elapsed) / 1000))}<small>s</small></strong><span>{solo ? <span aria-label="Victorias de la crew automática">CREW {hud.scores[1]}/3</span> : 'PRIMERO EN GANAR 3'}</span></div>
     <div className="arena-layout versus-layout" aria-hidden={!active}>{controller(0)}<GameSurface ratio={11/9} className="arena-board-wrap versus-board"><div className="arena-board" ref={host} role="img" aria-label="Pista de Arena DANZ con dos jugadores, altavoces y cajas destructibles" data-ready={ready}/>

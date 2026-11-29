@@ -11,6 +11,8 @@ import type { StickVector } from '../joystick'
 import { DEFAULT_COLLECTA_CONTROLS, type CollectaControls } from '../collectaControls'
 import './chase.css'
 import '../versusControls.css'
+import { useFirstGuide } from '../FirstPlayGuide'
+import { COLLECTA_GUIDE } from '../arcadeGuides'
 
 const KEYS: Record<string, [PlayerId, LocalDirection]> = { w: [0, 'up'], s: [0, 'down'], a: [0, 'left'], d: [0, 'right'], ArrowUp: [1, 'up'], ArrowDown: [1, 'down'], ArrowLeft: [1, 'left'], ArrowRight: [1, 'right'] }
 const DIRECTIONS: [LocalDirection, string, string][] = [['up', 'Arriba', '↑'], ['left', 'Izquierda', '←'], ['down', 'Abajo', '↓'], ['right', 'Derecha', '→']]
@@ -29,7 +31,9 @@ export default function YeppoChase({ onBack, controls = DEFAULT_COLLECTA_CONTROL
   const pause = () => { clear(); sync(pauseChase(state.current)) }
   const landscape = useVersusView(pause), view = useRef(landscape); view.current = landscape
   const dash = (id: PlayerId) => sync(dashChase(state.current, id))
-  const play = () => {
+  const guide = useFirstGuide('collecta', 'DANZ COLLECTA', COLLECTA_GUIDE)
+  const play = () => guide.gate(playNow)
+  const playNow = () => {
     clear(); sync(startChase(state.current)); panel.current?.focus({ preventScroll: true })
     requestArcadeFullscreen()
   }
@@ -96,7 +100,7 @@ export default function YeppoChase({ onBack, controls = DEFAULT_COLLECTA_CONTROL
     <button type="button" className="chase-dash versus-action" disabled={!active || hud.players[id].dashReadyAt > hud.elapsed} aria-label={`P${id + 1} Sprint`} onPointerDown={e => { e.preventDefault(); dash(id) }} onClick={e => { if (e.detail === 0) dash(id) }}>SPRINT<span>{hud.players[id].dashReadyAt > hud.elapsed ? `${Math.ceil((hud.players[id].dashReadyAt - hud.elapsed) / 1000)}s` : 'LISTO ↗'}</span></button></div>
   </div></section>
   const title = hud.phase === 'paused' ? 'VAMOS A HABLAR.' : over ? hud.winner === 'draw' ? 'QUE PAGUE OTRO.' : `P${Number(hud.winner)+1} LO TRAMITA.` : 'PASA EL MARRÓN.'
-  return <section ref={panel} tabIndex={-1} className="chase-game" aria-label="Persecución de DANZ Collecta, duelo local" data-phase={hud.phase} data-view={landscape ? 'landscape' : 'portrait'} data-p1={`${hud.players[0].x.toFixed(1)},${hud.players[0].y.toFixed(1)}`} data-p2={`${hud.players[1].x.toFixed(1)},${hud.players[1].y.toFixed(1)}`} data-hunter={hud.hunter} data-tags={hud.tags} data-elapsed={Math.floor(hud.elapsed)}>
+  return <section ref={panel} tabIndex={-1} className="chase-game" aria-label="Persecución de DANZ Collecta, duelo local" data-phase={hud.phase} data-view={landscape ? 'landscape' : 'portrait'} data-p1={`${hud.players[0].x.toFixed(1)},${hud.players[0].y.toFixed(1)}`} data-p2={`${hud.players[1].x.toFixed(1)},${hud.players[1].y.toFixed(1)}`} data-hunter={hud.hunter} data-tags={hud.tags} data-elapsed={Math.floor(hud.elapsed)}>{guide.element}
     <header className="chase-top" aria-hidden={!active}><button type="button" onClick={exit} aria-label="Salir de Persecución">← MODOS</button><div><strong>COLLECTA <em>PERSECUCIÓN</em></strong><span>PASA EL MARRÓN · CIERRE DE CUENTAS</span></div><button type="button" disabled={!active && hud.phase !== 'paused'} onClick={() => active ? pause() : play()}>{hud.phase === 'paused' ? 'REANUDAR' : 'PAUSAR'}</button></header>
     <div className="chase-status"><strong aria-label="Tiempo de Pilla-Pilla">{Math.max(0, Math.ceil((CHASE_DURATION - hud.elapsed) / 1000))}<small>s</small></strong><span role="status">{hud.elapsed - hud.lastTagAt < 1200 ? `P${Number(hud.lastCatcher)+1}: TRAMITADO. P${hud.hunter+1} LLEVA LA FACTURA.` : `P${hud.hunter+1} COBRA · P${hud.hunter===0?2:1} SE ESCAQUEA`}</span></div>
     <div className="chase-layout versus-layout" aria-hidden={!active}>{controller(0)}<GameSurface ratio={880/600} className="chase-board-wrap versus-board"><div className="chase-board" ref={host} role="img" aria-label="Club de Collecta con dos jugadores, cabina y altavoces" data-ready={ready}/>

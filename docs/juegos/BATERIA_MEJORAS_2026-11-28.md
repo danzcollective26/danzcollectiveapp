@@ -138,7 +138,9 @@ Lista inicial; se amplía en el siguiente bloque.
 ## Orden de trabajo propuesto
 
 1. Hecho: rama de integración, jugador virtual, Jack, Idle y SEIS.
-2. Pantalla de resultados común, juice compartido y primera partida guiada (afectan a todos).
+2. **Hecho (29/11):**
+   - Primera partida guiada en Jack, Groove, Collecta (Arena y Persecución) y DANZPORTER. Se muestra solo la primera vez y se fuerza con `?guia=1`.
+   - Pantalla de resultados común (`ArcadeResults`) estrenada en Jack. Pendiente: llevarla a Collecta, DANZPORTER y SEIS, y añadir juice compartido.
 3. Groove y Collecta: zona de impacto, combo, muerte súbita y curva de la máquina.
 4. DANZPORTER: aceleración automática, derrape y calidad automática.
 5. NomeNoConEso: noches 2–5.
@@ -154,3 +156,16 @@ Lista inicial; se amplía en el siguiente bloque.
 - Mario Kart Tour, controles: <https://www.nintendolife.com/reviews/mobile/mario_kart_tour>, <https://www.pocketgamer.com/mario-kart-tour/review/>
 - Snake en móvil: <https://dev.to/shaishav_patel_271fdcd61a/play-snake-in-your-browser-free-no-download-touch-controls-on-mobile-2bb7>
 - Idle / Egg, Inc.: <https://www.pocketgamer.biz/egg-inc-idle-games-gold-standard/>, <https://www.gameanalytics.com/blog/making-a-hit-idle-game-eight-lessons-from-kolibri-games>
+
+## Revisión de seguridad, 29/11 (solo lectura)
+
+- **Supabase, seguridad:**
+  - 7 tablas con RLS activado y sin políticas (`danz_private.*` y `danz_event_access_codes`). Es el patrón esperado: ningún cliente lee esas tablas directamente y solo se accede mediante RPC del servidor. Sin acción.
+  - Aviso: la **protección contra contraseñas filtradas** está desactivada.
+    - Se activa en Supabase → Authentication → Attack Protection: <https://supabase.com/dashboard/project/ttgehdknhnrxtddxpknc/auth/protection>
+    - Según la documentación de Supabase es una función del plan Pro. Solo afecta a quien entra con contraseña; los enlaces mágicos, Google y Apple no la usan.
+- **Supabase, rendimiento:** 12 índices sin uso. Se debe al poco tráfico; conservarlos.
+- **Frontend:**
+  - `npm audit` de producción: 0 vulnerabilidades.
+  - Sin `dangerouslySetInnerHTML`.
+  - Sin claves de servicio en el código del cliente.

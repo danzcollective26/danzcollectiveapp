@@ -42,6 +42,10 @@ import DanzMusic from './content/DanzMusic'
 import SnakeCells from './arcade/SnakeCells'
 import SnakeCable from './arcade/SnakeCable'
 import SnakeJuice from './arcade/SnakeJuice'
+import ArcadeResults from './arcade/ArcadeResults'
+import FirstPlayGuide from './arcade/FirstPlayGuide'
+import { shouldShowGuide } from './arcade/arcadeProgress'
+import { JACK_GUIDE, jackResultLine } from './arcade/arcadeGuides'
 import ArcadeIntro from './arcade/ArcadeIntro'
 import { browserSession, readArcadeIntroSeen, shouldPlayArcadeIntro, type ArcadeIntroId } from './arcade/arcadeIntros'
 import { NOMENOCONESO_VISIBLE } from './arcade/collecta/nomenoconeso/visibility'
@@ -137,10 +141,16 @@ export default function App() {
     gameScreen.enter()
   },()=>dispatch({type:'pause'}))
   const turn = (direction: Direction) => {if(game.seed!==undefined&&competition.run?.status!=='active')return;dispatch({ type: 'input', direction, random: Math.random() })}
-  const play = () => { if(game.seed!==undefined&&competition.run?.status!=='active'){if(competition.run?.status!=='saving'&&competition.run?.status!=='error')void competition.start(game.mode);return} if (!game.running) gameScreen.enter(); dispatch({ type: game.running ? 'pause' : 'start' }) }
+  const play = () => { if(game.seed!==undefined&&competition.run?.status!=='active'){if(competition.run?.status!=='saving'&&competition.run?.status!=='error')void competition.start(game.mode);return} if (!game.running) gameScreen.enter(); if (!game.running && !game.over && game.steps === 0 && shouldShowGuide('jack')) { setJackGuide(true); return } dispatch({ type: game.running ? 'pause' : 'start' }) }
   useEffect(() => { if (page !== 'arcade' || arcadeGame !== 'snake') gameScreen.leave() }, [page, arcadeGame])
   const [records, setRecords] = useState(() => ({ classic: readSnakeRecord(), maze: readSnakeRecord('maze') }))
   const record = records[game.mode]
+  // Record held when this run began, so the results card can tell a new record apart.
+  const bestAtStart = useRef(record)
+  if (!game.running && !game.over && game.steps === 0) bestAtStart.current = record
+  const [resultsHidden, setResultsHidden] = useState(false)
+  if (!game.over && resultsHidden) setResultsHidden(false)
+  const [jackGuide, setJackGuide] = useState(false)
   const [showControls, setShowControls] = useState(() => {
     try { return localStorage.getItem('danz-snake-buttons') === 'true' } catch { return false }
   })
@@ -502,7 +512,7 @@ export default function App() {
                 <SnakeCells game={game} artwork={collective.snake}/>
                 <SnakeJuice game={game}/>
                 {!game.running && <div className="game-overlay"><span className="game-overlay-title">{game.won ? '¡COMPLETADO!' : game.over ? 'PARTY OVER' : game.levelUp ? `NIVEL ${game.stage}` : game.steps ? 'EN PAUSA' : GAME_TITLE}</span><small>{game.over ? 'OTRA PARTIDA?' : game.levelUp ? MAZE_STAGES[game.stage - 1].toUpperCase() : game.steps ? 'REANUDA CUANDO QUIERAS' : 'PULSA JUGAR'}</small></div>}
-              </div>{game.running && game.steps < 12 && <p className="snake-swipe-hint" aria-hidden="true">Desliza en cualquier parte de la pantalla</p>}</div>
+              </div>{game.over && game.seed === undefined && !resultsHidden && gameScreen.active && <ArcadeResults title={game.won ? '¡COMPLETADO!' : 'PARTY OVER'} score={game.score} previousBest={bestAtStart.current} thresholds={game.mode === 'maze' ? [30, 80, 150] : [50, 150, 300]} stats={[{ label: 'NIVEL', value: game.mode === 'maze' ? game.stage : gameLevel(game.score) }, { label: 'LARGO', value: game.snake.length }]} line={jackResultLine(game.score, bestAtStart.current)} onAgain={play} onClose={() => setResultsHidden(true)} />}{jackGuide && <FirstPlayGuide id="jack" title="JACK" steps={JACK_GUIDE} onDone={() => { setJackGuide(false); dispatch({ type: 'start' }) }} />}{game.running && game.steps < 12 && <p className="snake-swipe-hint" aria-hidden="true">Desliza en cualquier parte de la pantalla</p>}</div>
               <div className="game-actions">
                 <button className="primary-btn" disabled={competition.busy||(game.seed!==undefined&&['saving','error'].includes(competition.run?.status??''))} onClick={play}>{game.seed!==undefined&&['saved','expired'].includes(competition.run?.status??'')?'VOLVER A COMPETIR':game.running ? 'PAUSAR' : game.over ? 'VOLVER A JUGAR' : game.levelUp ? 'CONTINUAR NIVEL' : 'JUGAR'} <span>→</span></button>
                 <button className="outline-btn" onClick={() => {competition.clear();dispatch({ type: 'reset' })}}>REINICIAR</button>

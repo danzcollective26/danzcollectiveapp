@@ -33,6 +33,13 @@ const rnd = list => list[Math.floor(Math.random() * list.length)]
 async function clickIf(page, locator, timeout = 1500) {
   try { await locator.first().click({ timeout }); return true } catch { return false }
 }
+/** Finish a first-run guide if it is open, capturing it once. */
+async function guide(page, shot) {
+  const dialog = page.getByRole('dialog', { name: /^Cómo se juega/ })
+  if (!(await dialog.count())) return
+  if (shot) await shot('guia')
+  for (let i = 0; i < 4 && await dialog.count(); i++) await clickIf(page, dialog.getByRole('button', { name: /SIGUIENTE|A JUGAR/ }), 800)
+}
 async function hold(page, keys, ms) {
   for (const k of keys) await page.keyboard.down(k)
   await sleep(ms)
@@ -49,6 +56,7 @@ const SCENARIOS = {
     url: '/?seccion=arcade&juego=jack',
     async play(page, shot) {
       await clickIf(page, page.getByRole('button', { name: 'JUGAR AHORA', exact: true }), 4000)
+      await sleep(400); await guide(page, shot)
       await sleep(800); await shot('inicio')
       const dirs = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft']
       for (let i = 0; i < 40; i++) { await page.keyboard.press(dirs[(i + (i % 3)) % 4]); await sleep(300) }
@@ -61,6 +69,7 @@ const SCENARIOS = {
     url: '/?seccion=arcade&juego=groove-ninja',
     async play(page, shot) {
       await clickIf(page, page.getByRole('button', { name: 'JUGAR AHORA', exact: true }), 4000)
+      await sleep(400); await guide(page, shot)
       await sleep(1200); await shot('inicio')
       const vp = page.viewportSize()
       for (let i = 0; i < 45; i++) {
@@ -77,6 +86,7 @@ const SCENARIOS = {
     url: '/?seccion=arcade&juego=arena-solo',
     async play(page, shot) {
       await clickIf(page, page.getByRole('button', { name: 'EMPEZAR TURNO', exact: true }), 4000)
+      await sleep(400); await guide(page, shot)
       await sleep(800); await shot('inicio')
       for (let i = 0; i < 30; i++) {
         await hold(page, [rnd(['w', 'a', 's', 'd'])], 260)
@@ -92,6 +102,7 @@ const SCENARIOS = {
     url: '/?seccion=arcade&juego=pilla-pilla',
     async play(page, shot) {
       await clickIf(page, page.getByRole('button', { name: 'EMPEZAR PERSECUCIÓN', exact: true }), 4000)
+      await sleep(400); await guide(page, shot)
       await sleep(800); await shot('inicio')
       for (let i = 0; i < 24; i++) {
         await hold(page, [rnd(['w', 'a', 's', 'd']), rnd(['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])], 450)
@@ -105,6 +116,7 @@ const SCENARIOS = {
     url: '/?seccion=arcade&juego=kart',
     async play(page, shot) {
       await clickIf(page, page.getByRole('button', { name: 'SALIR A PISTA', exact: true }), 5000)
+      await sleep(400); await guide(page, shot)
       await sleep(3500); await shot('salida')
       for (let i = 0; i < 12; i++) {
         await hold(page, ['w', rnd(['a', 'd', 'w'])], 700)

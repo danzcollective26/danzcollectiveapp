@@ -1,0 +1,20 @@
+.arcade-results{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:#0a0a0bd9;backdrop-filter:blur(3px);animation:arcade-results-in .22s ease-out}
+.arcade-results-card{width:min(360px,100%);display:grid;justify-items:center;gap:6px;padding:20px 18px;border:1px solid #33352e;border-radius:18px;background:radial-gradient(ellipse at 50% 0%,#26301a 0%,#121311 60%);box-shadow:0 24px 70px #000c;color:#f3f0e8;text-align:center}
+.arcade-results-title{margin:0;font:900 13px system-ui,sans-serif;letter-spacing:.12em;color:#d9ff6b}
+.arcade-results-score{margin:0;font:400 clamp(64px,22vw,96px)/1 Impact,'Arial Narrow',sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 0 30px #d9ff6b44}
+.arcade-results-sub{margin:0;font:700 14px system-ui,sans-serif;color:#c9c6bc}
+.arcade-results-seal{display:inline-block;padding:4px 12px;border-radius:999px;background:#ff789f;color:#101011;font-weight:900;letter-spacing:.06em;animation:arcade-results-pop .4s cubic-bezier(.2,1.6,.4,1) both}
+.arcade-results-stars{display:flex;gap:6px;font-size:34px;line-height:1}
+.arcade-results-stars span{color:#3a3c36}
+.arcade-results-stars span.is-on{color:#ffd36e;text-shadow:0 0 14px #ffd36e88;animation:arcade-results-pop .35s cubic-bezier(.2,1.6,.4,1) both;animation-delay:calc(.25s + var(--i) * .14s)}
+.arcade-results-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;width:100%;margin:4px 0 0}
+.arcade-results-stats div{padding:6px;border-radius:10px;background:#0006}
+.arcade-results-stats dt{font:800 10px system-ui,sans-serif;letter-spacing:.08em;color:#a9a8a2}
+.arcade-results-stats dd{margin:0;font:400 22px Impact,'Arial Narrow',sans-serif}
+.arcade-results-line{margin:4px 0 2px;font:600 14px/1.4 system-ui,sans-serif;color:#e6e2d6}
+.arcade-results-again{width:100%;min-height:54px;margin-top:6px;border:0;border-radius:12px;background:#d9ff6b;color:#101011;font:900 18px system-ui,sans-serif;letter-spacing:.04em;cursor:pointer}
+.arcade-results-again:focus-visible,.arcade-results-close:focus-visible{outline:3px solid #ff789f;outline-offset:3px}
+.arcade-results-close{min-height:44px;border:0;background:none;color:#c9c6bc;font:800 12px system-ui,sans-serif;letter-spacing:.08em;text-decoration:underline;cursor:pointer}
+@keyframes arcade-results-in{from{opacity:0}}
+@keyframes arcade-results-pop{from{transform:scale(.3);opacity:0}}
+@media(prefers-reduced-motion:reduce){.arcade-results,.arcade-results-seal,.arcade-results-stars span.is-on{animation:none}}
