@@ -264,16 +264,6 @@ Publicado PR 46: CI 235 pasa build, 267 internas, 582 navegador y 16 offline.
 Backend protegido y apertura pública comprobados; T01 conserva prueba física. Ver
 GROOVE_MUSICA_PROTEGIDA_2026-11-16.md.
 
-<<<<<<< HEAD
-
-## NomeNoConEso — esqueleto, 17/11/2026
-
-Modo nuevo de DANZ Collecta, pedido por el propietario: la puerta del after.
-En el repositorio hay tipos, datos, firmas y un plan. No hay partida, no está
-en el hub y no sustituye a Arena, Persecución ni Último turno. La bandera
-`NOMENOCONESO_VISIBLE` sigue en false. DANZPOINTS no se concede. Plan:
-`docs/NOMENOCONESO_PLAN.md`. Registro: NN01.
-=======
 ## DANZPORTER — cabezones, 17/11
 
 K08 y K09 están implementados en la rama, no publicados. La cabeza sale del
@@ -283,4 +273,12 @@ Edge Function y la migración de cuenta existen en el repo y no están activadas
 hacen falta `KART_HEAD_API_KEY`, `KART_HEAD_API_URL` y aplicar
 `20261117120000_kart_custom_heads.sql`. El deslizamiento en barreras de main
 se mantiene. T01 sigue abierto.
->>>>>>> origin/main
+
+
+## NomeNoConEso — esqueleto, 17/11/2026
+
+Modo nuevo de DANZ Collecta, pedido por el propietario: la puerta del after.
+En el repositorio hay tipos, datos, firmas y un plan. No hay partida, no está
+en el hub y no sustituye a Arena, Persecución ni Último turno. La bandera
+`NOMENOCONESO_VISIBLE` sigue en false. DANZPOINTS no se concede. Plan:
+`docs/NOMENOCONESO_PLAN.md`. Registro: NN01.

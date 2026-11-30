@@ -676,21 +676,6 @@ vibración real, FPS ni audio oído.
 QR artístico no se ha tocado. Portadas aprobadas, sin cambios.
 La música protegida de Groove y el carrusel de ajustes publicados en main se conservan.
 
-<<<<<<< HEAD
-## 24. NomeNoConEso — esqueleto de modo, 17/11
-
-| ID | Petición | Estado comprobado | Siguiente acción |
-| --- | --- | --- | --- |
-| NN01 | Modo NomeNoConEso dentro de DANZ Collecta: puerta del after, noches, escáner y progresión local | Esqueleto tipado en rama. Pruebas de catálogo. No jugable, no publicado, no visible en hub, biblioteca ni `/test` | Implementar el MVP del plan. No cablear CollectaHub ni ArcadeChooser hasta sustituir los `throw` de partida. |
-
-El propietario (Tronco) cierra el diseño: un modo más junto a Arena y
-Persecución, sin tarjeta nueva de biblioteca. Arena, Persecución y el duelo
-contra la máquina no cambian en esta entrega. DANZPOINTS queda en un aviso
-local con `claim: false`. QR artístico sigue aplazado.
-
-Detalle, flujo de una noche, datos, integración y criterios:
-`docs/NOMENOCONESO_PLAN.md`.
-=======
 ## 24. DANZPORTER — cabezones y «Crea tu cabezón», 17/11
 
 | ID | Petición | Estado / siguiente acción |
@@ -717,4 +702,17 @@ Rutas: `/?seccion=arcade&juego=kart` y
 
 Lo deslizante de las barreras laterales de main se conserva. T01 sigue en
 teléfono físico, GPU y FPS medidos. QR sigue aplazado.
->>>>>>> origin/main
+
+## 24 bis. NomeNoConEso — esqueleto de modo, 17/11
+
+| ID | Petición | Estado comprobado | Siguiente acción |
+| --- | --- | --- | --- |
+| NN01 | Modo NomeNoConEso dentro de DANZ Collecta: puerta del after, noches, escáner y progresión local | Esqueleto tipado en rama. Pruebas de catálogo. No jugable, no publicado, no visible en hub, biblioteca ni `/test` | Implementar el MVP del plan. No cablear CollectaHub ni ArcadeChooser hasta sustituir los `throw` de partida. |
+
+El propietario (Tronco) cierra el diseño: un modo más junto a Arena y
+Persecución, sin tarjeta nueva de biblioteca. Arena, Persecución y el duelo
+contra la máquina no cambian en esta entrega. DANZPOINTS queda en un aviso
+local con `claim: false`. QR artístico sigue aplazado.
+
+Detalle, flujo de una noche, datos, integración y criterios:
+`docs/NOMENOCONESO_PLAN.md`.
