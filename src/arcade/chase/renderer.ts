@@ -77,6 +77,21 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
         })
       })
       this.stamp.setVisible(s.phase === 'playing' && s.elapsed-s.lastTagAt < 650)
+      // Chase v2: security spotlight on whoever is escaping (a beam from the ceiling and a pool of light).
+      if (s.phase === 'playing' || s.phase === 'paused') {
+        const runner = s.players[s.hunter === 0 ? 1 : 0]
+        g.fillStyle(0xfff3c4, .08).fillTriangle(runner.x - 26, 0, runner.x + 26, 0, runner.x + 70, runner.y + 20).fillTriangle(runner.x - 26, 0, runner.x - 70, runner.y + 20, runner.x + 70, runner.y + 20)
+        for (const [r, a] of [[92, .07], [66, .08], [42, .1]] as const) g.fillStyle(0xfff3c4, a).fillEllipse(runner.x, runner.y + 18, r * 1.6, r * .7)
+      }
+      // Paper burst right after a tag: invoices fly out of the catch point (skipped with reduced motion).
+      if (!media.matches && s.elapsed - s.lastTagAt < 650 && s.lastCatcher !== null) {
+        const t = (s.elapsed - s.lastTagAt) / 650, at = s.players[s.hunter]
+        for (let i = 0; i < 12; i++) {
+          const a = i / 12 * Math.PI * 2 + i * .37, d = 26 + t * (70 + (i % 3) * 28)
+          const px = at.x + Math.cos(a) * d, py = at.y - 6 + Math.sin(a) * d + t * t * 40
+          g.fillStyle(i % 3 ? 0xf3dfb5 : 0xffd36e, 1 - t).fillRect(px - 5, py - 6, 10, 12)
+        }
+      }
       if (s.elapsed - s.lastTagAt < 500) {
         const p = s.players[s.lastCatcher ?? 0]
         g.lineStyle(3, 0xfff0bc, media.matches ? .6 : 1 - (s.elapsed - s.lastTagAt) / 500).strokeCircle(p.x, p.y, 32 + (media.matches ? 0 : (s.elapsed - s.lastTagAt) * .07))
