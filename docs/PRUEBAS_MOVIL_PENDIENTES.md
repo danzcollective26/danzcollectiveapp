@@ -15,6 +15,10 @@ Reglas de la lista:
 
 ## Sesión 1 — lista actual (unos 30–35 minutos)
 
+**Un solo enlace para todo:** https://danzcollectiveapp-git-integration-ad4d1b-danzcollectiveapp-5608.vercel.app/test
+(PR #110, integración de #103 y #105–#109). Los enlaces de cada PR de abajo siguen
+valiendo si se prefiere probar un bloque aislado.
+
 ### 1. Groove · Scratch — PR #103 (CI 8/8 en verde)
 
 Vista previa: https://danzcollectiveapp-git-feature-gro-145c5c-danzcollectiveapp-5608.vercel.app/test
