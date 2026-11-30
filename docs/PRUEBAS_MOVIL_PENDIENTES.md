@@ -71,8 +71,8 @@ integrados y en verde:
 | Grupo | PR | Estado CI | Propuesta |
 | --- | --- | --- | --- |
 | Groove | #103, #47, #69, #88 | #103 y #88 en verde; #47 y #69 con fallos | #47 se solapa con #103 (notas anticipadas): cerrar #47 si se aprueba #103. Integrar #88/#69 en una sola rama probada. |
-| DANZPORTER | #89, #90, #92, #93, #94, #95, #96, #70, #80 | Los del 27/11 en verde; #70 y #80 con fallos | Una sola rama de integración (opción K3 del tablero) antes de pedir prueba. |
-| Collecta / Jack / Yeppo / fotos (correcciones táctiles del 23/11) | #77–#84, #68, #71 | Fallos en CI | La IA puede repararlas y unirlas en una sola rama QA (#83 ya intenta hacerlo). |
+| DANZPORTER | #89, #90, #92, #93, #94, #95, #96 | Los del 27/11 en verde; #70 y #80 con fallos | Una sola rama de integración (opción K3 del tablero) antes de pedir prueba. |
+| Collecta / Jack / Yeppo / fotos (correcciones táctiles del 23/11) | #78, #79, #81, #82, #84, #68 | CI relanzada el 30/11 tras actualizar con main | #77, #71, #80 y #70 cerrados (ya estaban en main). Revisar la nueva CI antes de pedir prueba. |
 | Juegos nuevos | #102 SEIS, #101 NOMENOCONESO, #86, #85, #57, #52 | #102 y #101 en verde; el resto con fallos o antiguos | Pendiente de prioridad del propietario: no se tocan sin indicación. |
 | Intros y presentación | #99, #51, #55 | #99 en verde | Revisar junto con las propuestas visuales. |
 | Mantenimiento y documentación | #73, #74, #97, #64 | Mixto | Revisión de la IA; sin prueba física. |
