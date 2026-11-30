@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { TRACKS, ROAD_WIDTH, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, projectTrack, type Race, type Track } from './engine'
 import type { KartPreferences } from './preferences'
 import { VENUES } from './garage'
+import { cabezonPose } from './bigHead'
 import { mesh, box, buildKart, palm, canvasTexture, signTexture } from './models3d'
 import { batchMeshes } from './batch3d'
 import { cockpitFov, cockpitPose, effectiveCamera } from './camera'
@@ -35,6 +36,11 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const curbMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,side:THREE.DoubleSide})
   scene.add(mesh(ribbon(track,-ROAD_WIDTH/2-7,-ROAD_WIDTH/2,4.5,true,venue.curb),curbMat),mesh(ribbon(track,ROAD_WIDTH/2,ROAD_WIDTH/2+7,4.5,true,venue.curb),curbMat))
   const road=mesh(ribbon(track,-ROAD_WIDTH/2,ROAD_WIDTH/2,5),roadMaterial);road.castShadow=false;scene.add(road)
+  // Thin continuous lane-edge markings improve readability at cockpit height.
+  // Lift slightly above the asphalt to avoid depth flicker; no extra physics.
+  const edgePaint=new THREE.MeshBasicMaterial({color:venue.id==='night'?'#e7e9ce':'#f3eee0',transparent:true,opacity:venue.id==='night'?.9:.78,side:THREE.DoubleSide,depthWrite:false})
+  const edgeOffset=ROAD_WIDTH/2-3
+  scene.add(mesh(ribbon(track,-edgeOffset,-edgeOffset+1.35,5.22),edgePaint),mesh(ribbon(track,edgeOffset-1.35,edgeOffset,5.22),edgePaint))
   const barrierGeometry=new THREE.BoxGeometry(24,8,6),total=Math.floor(track.length/32)*2,barriers=new THREE.InstancedMesh(barrierGeometry,dark,total),caps=new THREE.InstancedMesh(new THREE.BoxGeometry(20,1,6.5),lime,total)
   const transform=new THREE.Object3D();let count=0
   for(const side of [-1,1])for(let distance=0;distance<track.length-32;distance+=32){
@@ -111,7 +117,18 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   let disposed=false,frame=0,last=performance.now(),lastReport=last,lastRaf=last,budget=0,slowFrames=0
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)'),prefs=options(),lite=prefs.quality==='lite',shadows=!lite,venue=VENUES.find(v=>v.id===prefs.venue)??VENUES[0]
   const renderer=new THREE.WebGLRenderer({antialias:!lite,powerPreference:'high-performance',alpha:false})
-  renderer.setPixelRatio(lite?1:Math.min(devicePixelRatio,prefs.quality==='high'?2:1.5));renderer.setClearColor(venue.sky)
+  // Cap the total pixel workload on large/high-DPR phones without forcing
+  // the cockpit down to a blurry 1x canvas on ordinary devices.
+  const maxDpr=lite?1:Math.min(window.devicePixelRatio||1,prefs.quality==='high'?2.25:1.75)
+  let activeDpr=maxDpr
+  const updateResolution=(width:number,height:number)=>{
+    const pixelBudget=lite?750_000:prefs.quality==='high'?3_200_000:2_100_000
+    const budgetDpr=Math.sqrt(pixelBudget/Math.max(1,width*height))
+    const next=Math.max(.75,Math.min(maxDpr,budgetDpr))
+    if(Math.abs(next-activeDpr)>.02){activeDpr=next;renderer.setPixelRatio(activeDpr)}
+    parent.dataset.pixelRatio=activeDpr.toFixed(2)
+  }
+  renderer.setPixelRatio(activeDpr);renderer.setClearColor(venue.sky)
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.14
   renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=THREE.PCFSoftShadowMap
   renderer.domElement.style.cssText='display:block;width:100%;height:100%;touch-action:none';parent.appendChild(renderer.domElement);parent.dataset.renderMode='3d'
@@ -123,7 +140,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   let environment:THREE.WebGLRenderTarget|null=null
   scene.environmentIntensity=.45
   const loader=new THREE.TextureLoader(),textures:THREE.Texture[]=[]
-  const texture=(url:string,color=false)=>{const t=loader.load(url,loaded=>{if(disposed)loaded.dispose();else wake()},undefined,()=>{if(!disposed)parent.dataset.textureFallback='true'});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=lite?1:4;if(color)t.colorSpace=THREE.SRGBColorSpace;textures.push(t);return t}
+  const texture=(url:string,color=false)=>{const t=loader.load(url,loaded=>{if(disposed)loaded.dispose();else wake()},undefined,()=>{if(!disposed)parent.dataset.textureFallback='true'});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=lite?1:Math.min(renderer.capabilities.getMaxAnisotropy(),prefs.quality==='high'?8:4);if(color)t.colorSpace=THREE.SRGBColorSpace;textures.push(t);return t}
   const asphalt=new THREE.MeshStandardMaterial({map:texture('/arcade/kart/asphalt.webp',true),normalMap:lite?null:texture('/arcade/kart/asphalt-normal.webp'),normalScale:new THREE.Vector2(.3,.3),color:venue.road,roughness:venue.id==='night'?.4:.86,metalness:.03,side:THREE.DoubleSide})
   addVenue(scene,TRACKS[read().track],asphalt,shadows,venue)
   const cars=read().cars.map((car,id)=>{
@@ -134,8 +151,33 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const marks=new Float32Array(256*6),markGeometry=new THREE.BufferGeometry();markGeometry.setAttribute('position',new THREE.BufferAttribute(marks,3));markGeometry.setDrawRange(0,0)
   const skid=new THREE.LineSegments(markGeometry,new THREE.LineBasicMaterial({color:'#111b23',transparent:true,opacity:.55,depthWrite:false}));skid.frustumCulled=false;scene.add(skid)
   let markIndex=0,markCount=0;const lastMarks:(THREE.Vector3|null)[]=read().cars.map(()=>null)
-  const focus=new THREE.Vector3(),target=new THREE.Vector3(),look=new THREE.Vector3();let initialized=false,viewWidth=1180
-  const resize=(repaint=true)=>{if(disposed)return;const r=parent.getBoundingClientRect();if(r.width<1||r.height<1)return;renderer.setSize(r.width,r.height,false);camera.left=-viewWidth/2;camera.right=viewWidth/2;camera.top=viewWidth/r.width*r.height/2;camera.bottom=-camera.top;camera.updateProjectionMatrix();cockpitCamera.aspect=r.width/r.height;cockpitCamera.fov=cockpitFov(cockpitCamera.aspect);cockpitCamera.updateProjectionMatrix();if(repaint)wake()}
+  const focus=new THREE.Vector3(),target=new THREE.Vector3(),look=new THREE.Vector3(),skidPosition=new THREE.Vector3();let initialized=false,viewWidth=1180
+  // Camera motion is presentation-only; it never alters deterministic kart physics.
+  let cockpitHeading=0,cockpitInitialized=false,cockpitImpact=0,lastCockpitImpacts=0
+  let lastCanvasWidth=0,lastCanvasHeight=0,lastViewWidth=0
+  const resize=(repaint=true)=>{
+    if(disposed)return
+    const r=parent.getBoundingClientRect()
+    if(r.width<1||r.height<1)return
+    updateResolution(r.width,r.height)
+    // Camera zoom animates every frame, but resizing the WebGL drawing buffer
+    // and rebuilding the perspective projection should not.
+    const canvasChanged=r.width!==lastCanvasWidth||r.height!==lastCanvasHeight
+    if(canvasChanged){
+      lastCanvasWidth=r.width;lastCanvasHeight=r.height
+      renderer.setSize(r.width,r.height,false)
+      cockpitCamera.aspect=r.width/r.height
+      cockpitCamera.fov=cockpitFov(cockpitCamera.aspect)
+      cockpitCamera.updateProjectionMatrix()
+    }
+    if(canvasChanged||Math.abs(viewWidth-lastViewWidth)>.001){
+      lastViewWidth=viewWidth
+      camera.left=-viewWidth/2;camera.right=viewWidth/2
+      camera.top=viewWidth/r.width*r.height/2;camera.bottom=-camera.top
+      camera.updateProjectionMatrix()
+    }
+    if(repaint)wake()
+  }
   const observer=new ResizeObserver(()=>resize())
   function render(now:number){
     frame=0;if(disposed)return
@@ -152,8 +194,31 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     target.set(follow?p.x-500+Math.cos(p.angle)*32:0,0,follow?p.y-360+Math.sin(p.angle)*32:0)
     if(!initialized||reduced.matches){focus.copy(target);initialized=true}else focus.lerp(target,1-Math.exp(-dt/100))
     camera.position.set(focus.x+(follow?160:0),follow?390:1050,focus.z+(follow?260:780));look.set(focus.x,0,focus.z);camera.lookAt(look)
-    if(firstPerson){const pose=cockpitPose(p);cockpitCamera.position.copy(point(pose.x,pose.z,pose.y));look.copy(cockpitCamera.position).add(new THREE.Vector3(Math.cos(pose.heading)*200,-Math.tan(pose.pitch)*200,Math.sin(pose.heading)*200));cockpitCamera.lookAt(look)}
-    parent.dataset.projection=firstPerson?'cockpit':follow?'isometric':'track'
+    if(firstPerson){
+      const pose=cockpitPose(p),motion=!reduced.matches&&s.phase==='playing'
+      const blend=1-Math.exp(-dt/85)
+      if(!cockpitInitialized){cockpitHeading=pose.heading;lastCockpitImpacts=p.impacts;cockpitInitialized=true}
+      const headingDelta=Math.atan2(Math.sin(pose.heading-cockpitHeading),Math.cos(pose.heading-cockpitHeading))
+      cockpitHeading+=headingDelta*(reduced.matches?1:blend)
+      if(p.impacts!==lastCockpitImpacts){lastCockpitImpacts=p.impacts;cockpitImpact=motion?1:0}
+      cockpitImpact=Math.max(0,cockpitImpact-dt/350)
+      const speed=Math.min(1,Math.abs(p.speed)/230)
+      // A restrained FOV increase conveys acceleration without warping the
+      // road or making reduced-motion users uncomfortable.
+      const baseFov=cockpitFov(cockpitCamera.aspect)
+      const desiredFov=baseFov+(motion?speed*4:0)
+      const fovBlend=1-Math.exp(-dt/180)
+      const nextFov=cockpitCamera.fov+(desiredFov-cockpitCamera.fov)*fovBlend
+      if(Math.abs(nextFov-cockpitCamera.fov)>.005){cockpitCamera.fov=nextFov;cockpitCamera.updateProjectionMatrix()}
+      const bob=motion?Math.sin(now*.022)*speed*.5:0
+      const shake=motion?cockpitImpact*Math.sin(now*.11)*1.6:0
+      cockpitCamera.position.copy(point(pose.x,pose.z,pose.y+bob+shake))
+      look.copy(cockpitCamera.position).add(new THREE.Vector3(Math.cos(cockpitHeading)*200,-Math.tan(pose.pitch)*200+shake*.7,Math.sin(cockpitHeading)*200))
+      cockpitCamera.lookAt(look)
+      cockpitCamera.rotateZ(motion?(p.drifting?Math.sin(now*.007)*.012:0)+cockpitImpact*Math.sin(now*.085)*.008:0)
+    }else cockpitInitialized=false
+    const projection=firstPerson?'cockpit':follow?'isometric':'track'
+    if(parent.dataset.projection!==projection)parent.dataset.projection=projection
     s.cars.forEach((car,id)=>{
       const model=cars[id],x=car.x-500,z=car.y-360,turn=Math.atan2(Math.sin(car.angle-model.previousAngle),Math.cos(car.angle-model.previousAngle));model.previousAngle=car.angle
       model.root.position.set(x,5,z);model.root.rotation.y=-car.angle;model.root.rotation.x=car.drifting&&!reduced.matches?Math.sin(now*.02)*.025:0
@@ -162,17 +227,20 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       if(model.lastHealth!==car.health){model.lastHealth=car.health;model.paint.color.set(car.build.color).lerp(new THREE.Color('#5b4b3b'),(1-car.health)*.6)}
       model.bumper.rotation.z=(1-car.health)*.25;model.bumper.position.y=5-(1-car.health)*2;model.bumper.visible=car.health>.22
       model.smoke.visible=(car.health<.35||car.tow>0)&&!reduced.matches
-      model.smoke.children.forEach((puff,n)=>{puff.position.y=18+(n*5+now*.012)%27;puff.position.z=Math.sin(n*2+now*.001)*4})
+      if(model.smoke.visible)model.smoke.children.forEach((puff,n)=>{puff.position.y=18+(n*5+now*.012)%27;puff.position.z=Math.sin(n*2+now*.001)*4})
       if(car.impacts!==model.lastImpacts){model.lastImpacts=car.impacts;model.burstAt=now}
       const burst=(now-model.burstAt)/1000
       model.fragment.visible=burst<.65&&!reduced.matches
       if(model.fragment.visible){model.fragment.position.set(24+burst*28,5+burst*30-burst*burst*42,burst*20);model.fragment.rotation.set(burst*8,burst*5,burst*7)}
       model.flame.visible=car.boosting>0&&!reduced.matches;model.flame.scale.set(1+Math.sin(now*.035)*.12,1,1)
-      const pos=new THREE.Vector3(x-Math.cos(car.angle)*16,5.2,z-Math.sin(car.angle)*16)
+      const pose=cabezonPose({time:now/1000,steer:car.steering,speed:car.speed,boosting:car.boosting,impactAge:(now-model.burstAt)/1000,bump:Math.min(1,Math.abs(turn)*6+(car.drifting?.35:0)),reduced:reduced.matches||!['playing','countdown'].includes(s.phase)})
+      model.head.position.y=model.headRestY+pose.offsetY;model.head.rotation.z=pose.lean;model.head.rotation.x=pose.pitch;model.head.scale.set(pose.squashX,pose.squashY,pose.squashZ)
       if(car.drifting&&!reduced.matches&&s.phase==='playing'){
+        skidPosition.set(x-Math.cos(car.angle)*16,5.2,z-Math.sin(car.angle)*16)
         const previous=lastMarks[id]
-        if(previous&&previous.distanceToSquared(pos)>1){const i=markIndex*6;marks.set([previous.x,previous.y,previous.z,pos.x,pos.y,pos.z],i);markIndex=(markIndex+1)%256;markCount=Math.min(256,markCount+1);markGeometry.attributes.position.needsUpdate=true;markGeometry.setDrawRange(0,markCount*2)}
-        lastMarks[id]=pos
+        if(previous&&previous.distanceToSquared(skidPosition)>1){const i=markIndex*6;marks.set([previous.x,previous.y,previous.z,skidPosition.x,skidPosition.y,skidPosition.z],i);markIndex=(markIndex+1)%256;markCount=Math.min(256,markCount+1);markGeometry.attributes.position.needsUpdate=true;markGeometry.setDrawRange(0,markCount*2)}
+        if(previous)previous.copy(skidPosition)
+        else lastMarks[id]=skidPosition.clone()
       }else lastMarks[id]=null
     })
     // The console covers the board. Avoid compiling shaders and environment
