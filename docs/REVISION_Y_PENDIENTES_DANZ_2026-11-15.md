@@ -183,7 +183,7 @@ de esa versión, no pruebas nuevas de esta revisión.
 | EV01 | Notificaciones por categorías | Pendiente: galerías, eventos, descuentos y juegos, con preferencias independientes. |
 | EV02 | Concursos, sorteos y torneos de evento | Pendiente de reglas y operación; no presentar el ranking semanal como todos estos formatos. |
 | MO01 | DANZ Moments Studio | Aplazado tras el prototipo principal: detección de temas, sincronización multicámara, selección/revisión y edición híbrida. Originales, cámaras, borradores y editor solo para administración/colaboradores autorizados; asistentes solo finales publicados según permisos del evento. |
-| T01 | Pruebas Android/iPhone reales | Pendientes FPS, batería, comodidad multitoque, orientación y audio. Emulación de tamaños no sustituye dispositivo físico. |
+| T01 | Pruebas Android/iPhone reales | Pendientes FPS, batería, comodidad multitoque, orientación y audio. Emulación de tamaños no sustituye dispositivo físico. Desde el 30/11 se agrupan en `docs/PRUEBAS_MOVIL_PENDIENTES.md` para una sola sesión del propietario. |
 | T02 | Complementos/documentación | Context7 antes de juegos/Yeppo; consultar conexiones pertinentes, herramientas gratuitas primero. Una conexión autenticada no demuestra que todas sus funciones o diseños estén disponibles. |
 | T03 | Auditoría y `/test` | Mantener ruta accesible, controles táctiles, reduced-motion, pausa y lista de mejoras aplicadas/propuestas en cada entrega importante. |
 | T04 | Recuperar la ejecución de pruebas de navegador y offline | Cerrado el 16/11: CI 224 y 225 ejecutan y pasan sus cuatro jobs. CI 225: 246 pruebas internas, 184 escenarios en cada uno de escritorio/tableta/móvil y 16 offline, sin reintentos fallidos. Chromium local sigue sin poder crear socket; se usa CI y navegador conectado. La GPU y el teléfono físico pertenecen a T01. No se cambian costes ni protecciones. |
@@ -699,3 +699,11 @@ Rutas: `/?seccion=arcade&juego=kart` y
 
 Lo deslizante de las barreras laterales de main se conserva. T01 sigue en
 teléfono físico, GPU y FPS medidos. QR sigue aplazado.
+
+## 25. Flujo sin pruebas continuas en móvil y propuestas visuales — 30/11
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| W01 | Avanzar sin pedir pruebas en el móvil tras cada cambio; agrupar lo que necesite teléfono físico | Activo. La IA prueba lo emulable y apunta el resto en `docs/PRUEBAS_MOVIL_PENDIENTES.md` (sesión 1 preparada). Sigue sin fusionar en `main` sin aprobación. |
+| V01 | Propuestas gráficas de los juegos para no estancarse | Tablero privado con captura actual frente a maqueta y tres opciones por juego: J1–J3 (Jack), G1–G3 (Groove), A1–A3 (Arena), P1–P3 (Persecución), K1–K3 (DANZPORTER). Si el propietario no responde, se siguen las recomendadas (J1, G1, A1, P1, K1) en ramas separadas. Ninguna toca portadas aprobadas ni reglas. |
+| W02 | 30 PR abiertos, la mayoría borradores | Propuesta de agrupación en `docs/PRUEBAS_MOVIL_PENDIENTES.md`. #47 se solapa con #103. Juegos nuevos (#102, #101, #86, #85, #57, #52) quedan a la espera de prioridad del propietario. |
