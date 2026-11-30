@@ -6,7 +6,7 @@ import SelectionReel from './SelectionReel'
 import { useMusicAccess } from '../music/useMusicAccess'
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { GrooveAudio } from './GrooveAudio'
-import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, SCRATCH_PATTERNS, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, readGrooveRecord, saveGrooveRecord, scratchGroove, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
+import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, SCRATCH_PATTERNS, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, saveGrooveRecord, scratchGroove, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
 import { GrooveMusic, GROOVE_MUSIC_CHOICES, GROOVE_MUSIC_KEY, grooveSong, readGrooveMusic, type GrooveMusicStatus } from './grooveMusic'
 import { useGameScreen } from './useGameScreen'
 import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from './groovePreferences'
@@ -44,6 +44,32 @@ function DirectionCue({ disc, game }: { disc: GrooveDisc; game: GrooveState }) {
     {disc.step !== undefined && <g transform="translate(-43 -43)"><circle r="19" fill={next ? '#e8ff93' : '#e9debf'} stroke="#15211b" strokeWidth="3"/><text y="7" textAnchor="middle" fill="#15211b" fontSize="23" fontWeight="900">{disc.step + 1}</text></g>}
   </g>
 }
+/** Guitar-Hero style lane: notes travel right-to-left into a fixed hit line, three beats of look-ahead. */
+const LANE_LEFT = -215, LANE_RIGHT = 215, HIT_X = -150
+function ScratchHighway({ game }: { game: GrooveState }) {
+  const scratch = game.scratch!
+  const pattern = SCRATCH_PATTERNS[scratch.pattern]
+  // Three beats keep quarter-beat runs (~60 px apart) readable without notes touching.
+  const pxPerMs = (LANE_RIGHT - HIT_X) / (game.beatMs * 3)
+  const after = SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)]
+  const firstBeat = Math.ceil((game.elapsed - (HIT_X - LANE_LEFT) / pxPerMs) / game.beatMs)
+  const beats = Array.from({ length: 6 }, (_, i) => (firstBeat + i) * game.beatMs).map(time => HIT_X + (time - game.elapsed) * pxPerMs).filter(x => x >= LANE_LEFT && x <= LANE_RIGHT)
+  return <g className="gn-highway" data-next={after.name}>
+    <rect x={LANE_LEFT} y="240" width={LANE_RIGHT - LANE_LEFT} height="44" rx="10" fill="#150f0c" stroke="#6b5539" strokeWidth="2"/>
+    {beats.map(x => <path key={Math.round(x * 10)} d={`M${x} 246v32`} stroke="#6b5539" strokeWidth="2" opacity=".7"/>)}
+    <rect x={HIT_X - scratch.window * pxPerMs} y="242" width={scratch.window * 2 * pxPerMs} height="40" fill="#e8c06c" opacity=".2"/>
+    <path d={`M${HIT_X} 236v52`} stroke="#fff" strokeWidth="4"/>
+    {pattern.steps.map((note, i) => {
+      const x = HIT_X + (scratch.firstAt + scratchOffset(game, note.offset) - game.elapsed) * pxPerMs
+      if (x < LANE_LEFT - 30 || x > LANE_RIGHT + 30) return null
+      const done = i < scratch.turns, current = i === scratch.turns, width = note.distance > 60 ? 50 : 32
+      return <g key={i} transform={`translate(${x} 262)`} opacity={done ? .45 : 1}>
+        <rect x={-width / 2} y="-14" width={width} height="28" rx="14" fill={done ? '#304626' : current ? '#ffacd1' : '#f6cb76'} stroke="#151b18" strokeWidth="2"/>
+        <text y="7" textAnchor="middle" fill="#151b18" fontSize="19" fontWeight="900">{done ? '✓' : note.direction > 0 ? '→' : '←'}</text>
+      </g>
+    })}
+  </g>
+}
 function ScratchDeck({ game }: { game: GrooveState }) {
   const scratch = game.scratch
   if (!scratch) return null
@@ -51,8 +77,6 @@ function ScratchDeck({ game }: { game: GrooveState }) {
   const target = scratch.firstAt + scratchOffset(game, step.offset)
   const phase = (game.elapsed % game.beatMs) / game.beatMs
   const movement = scratch.anchor === null ? 0 : Math.max(0, Math.min(1, (scratch.pointer - scratch.anchor) * step.direction / step.distance))
-  const duration = scratchOffset(game, pattern.steps.at(-1)!.offset) + game.beatMs * 2
-  const cursor = Math.max(0, Math.min(1, (game.elapsed - scratch.firstAt + game.beatMs) / duration))
   return <g className="gn-scratch" data-turns={scratch.turns} data-pattern={scratch.pattern} data-target={target} data-distance={step.distance} data-direction={step.direction} transform="translate(320 355)">
     <text y="-237" textAnchor="middle" fill="#f3d193" fontSize="19" fontWeight="900" letterSpacing="2">{pattern.name}</text>
     <text y="-185" textAnchor="middle" fill={Math.abs(game.elapsed - target) <= scratch.window ? '#d9ff6b' : '#fff3db'} fontSize="44" fontWeight="900">{step.direction > 0 ? '→' : '←'} {step.distance > 60 ? 'LARGO' : 'CORTO'}</text>
@@ -64,13 +88,14 @@ function ScratchDeck({ game }: { game: GrooveState }) {
     <text y="155" textAnchor="middle" fill={game.judgement === 'PERFECTO' ? '#d9ff6b' : '#ffe0a2'} fontSize="22" fontWeight="900">{game.judgement}</text>
     <path d="M-100 124H100" stroke="#493a32" strokeWidth="7"/><path d={`M-100 124H${-100 + movement * 200}`} stroke="#ffacd1" strokeWidth="7"/>
     {pattern.steps.map((note, i) => {
-      const x = (i - (pattern.steps.length - 1) / 2) * 100
-      return <g key={i} transform={`translate(${x} 193)`}><rect x="-41" y="-24" width="82" height="48" rx="8" fill={i < scratch.turns ? '#304626' : i === scratch.turns ? '#7e4f32' : '#201c18'} stroke={i === scratch.turns ? '#ffe0a2' : '#66533c'} strokeWidth="2"/><text y="4" textAnchor="middle" fill={i < scratch.turns ? '#d9ff6b' : '#fff2d2'} fontSize="26" fontWeight="900">{i < scratch.turns ? '✓' : note.direction > 0 ? '→' : '←'}</text><text y="37" textAnchor="middle" fill="#d5c5ad" fontSize="13">{note.distance > 60 ? 'LARGO' : 'CORTO'}</text></g>
+      // Five/six-gesture phrases tighten the cards so they stay inside the cabinet rails.
+      const gap = pattern.steps.length > 4 ? 80 : 100, half = pattern.steps.length > 4 ? 35 : 41
+      const x = (i - (pattern.steps.length - 1) / 2) * gap
+      return <g key={i} transform={`translate(${x} 193)`}><rect x={-half} y="-24" width={half * 2} height="48" rx="8" fill={i < scratch.turns ? '#304626' : i === scratch.turns ? '#7e4f32' : '#201c18'} stroke={i === scratch.turns ? '#ffe0a2' : '#66533c'} strokeWidth="2"/><text y="4" textAnchor="middle" fill={i < scratch.turns ? '#d9ff6b' : '#fff2d2'} fontSize="26" fontWeight="900">{i < scratch.turns ? '✓' : note.direction > 0 ? '→' : '←'}</text><text y="37" textAnchor="middle" fill="#d5c5ad" fontSize="13">{note.distance > 60 ? 'LARGO' : 'CORTO'}</text></g>
     })}
-    <path d="M-215 262H215" stroke="#6b5539" strokeWidth="5"/>
-    {pattern.steps.map((note, i) => <g key={i} transform={`translate(${-215 + (scratchOffset(game, note.offset) + game.beatMs) / duration * 430} 262)`}><rect x={-scratch.window / duration * 430} y="-12" width={scratch.window * 2 / duration * 430} height="24" fill="#e8c06c" opacity=".2"/><circle r="7" fill={i < scratch.turns ? '#d9ff6b' : '#f6cb76'}/></g>)}
-    <path d={`M${-215 + cursor * 430} 245v34`} stroke="#fff" strokeWidth="4"/>
-    <text y="307" textAnchor="middle" fill="#cdbba2" fontSize="15">{scratch.turns}/{pattern.steps.length} GESTOS · {Math.round(60_000 / game.beatMs)} BPM · LEVANTAR RECOLOCA LA MANO</text>
+    <ScratchHighway game={game}/>
+    <rect x="-215" y="292" width="430" height="22" rx="11" fill="#150f0c" opacity=".85"/>
+    <text y="307" textAnchor="middle" fill="#cdbba2" fontSize="14">{scratch.turns}/{pattern.steps.length} GESTOS · {Math.round(60_000 / game.beatMs)} BPM · DESPUÉS: {SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)].name}</text>
   </g>
 }
 const STAGES = ['ABRE LA CABINA', 'SUBE LA MEZCLA', 'SUELTA EL DROP']
