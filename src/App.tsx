@@ -38,6 +38,8 @@ import content from './content/collective.json'
 import { parseCollective } from './content/collective'
 import DanzMusic from './content/DanzMusic'
 import SnakeCells from './arcade/SnakeCells'
+import SnakeMarquee from './arcade/SnakeMarquee'
+import './arcade/snakeMarquee.css'
 import SnakeCable from './arcade/SnakeCable'
 import DanzFlower from './content/DanzFlower'
 import { readCollectaControls, saveCollectaControls } from './arcade/collectaControls'
@@ -463,7 +465,9 @@ export default function App() {
               </div>
               {game.mode === 'maze' && <div className="maze-level-picker"><label htmlFor="maze-level">RECORRIDO</label><select id="maze-level" value={game.stage} onChange={event => {competition.clear();dispatch({ type: 'maze-level', stage: Number(event.target.value) })}}>{MAZE_STAGES.map((name, i) => <option key={name} value={i + 1}>{i + 1} · {name}</option>)}</select><span>{game.stage < MAZE_STAGES.length ? `${game.stageGoals}/5 OBJETIVOS` : 'MODO INFINITO'}</span></div>}
               <div className="game-heading"><span>PUNTOS <strong key={game.score} className={game.score ? 'snake-score-gain' : undefined}>{String(game.score).padStart(4, '0')}</strong></span><span>RÉCORD <strong>{String(record).padStart(4, '0')}</strong></span><span className="snake-stage">NIVEL {game.mode === 'maze' ? game.stage : gameLevel(game.score)}<span className="snake-stage-progress" aria-label={game.mode === 'classic' && gameLevel(game.score) === 10 ? 'Velocidad máxima alcanzada' : game.mode === 'maze' && game.stage === MAZE_STAGES.length ? 'Laberinto infinito' : `${game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10} de 5 objetivos para el siguiente nivel`}>{Array.from({length:5},(_,i)=><i key={i} data-filled={i < (game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10)}/>)}</span></span></div>
+              {gameScreen.active && <SnakeMarquee game={game} artwork={collective.snake} level={game.mode === 'maze' ? game.stage : gameLevel(game.score)} label={game.mode === 'maze' ? MAZE_STAGES[game.stage - 1].toUpperCase() : gameLevel(game.score) === 10 ? 'VELOCIDAD MÁX.' : 'CLÁSICO'} goals={game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10}/>}
               <div className="game-board-space"><div className={`game-board${game.mode === 'maze' ? ' maze-board' : ''}`} style={{ gridTemplateColumns: `repeat(${GRID},1fr)`, gridTemplateRows: `repeat(${GRID},1fr)` }} onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture} role="img" aria-label={`Tablero de Snake${game.mode === 'maze' ? ` laberinto ${game.stage}` : ''}, puntuación ${game.score}`}>
+                {!game.over && <span className="snake-floor-layer" aria-hidden="true"><span className="snake-floor-glow" style={{ left: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].x)) + .5) * 100 / GRID}%`, top: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].y)) + .5) * 100 / GRID}%` }}/></span>}
                 <SnakeCable points={game.snake} grid={GRID}/>
                 <SnakeCells game={game} artwork={collective.snake}/>
                 {!game.running && <div className="game-overlay"><span className="game-overlay-title">{game.won ? '¡COMPLETADO!' : game.over ? 'PARTY OVER' : game.levelUp ? `NIVEL ${game.stage}` : game.steps ? 'EN PAUSA' : GAME_TITLE}</span><small>{game.over ? 'OTRA PARTIDA?' : game.levelUp ? MAZE_STAGES[game.stage - 1].toUpperCase() : game.steps ? 'REANUDA CUANDO QUIERAS' : 'PULSA JUGAR'}</small></div>}
