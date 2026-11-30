@@ -20,6 +20,36 @@ function ribbon(track:Track,inner:number,outer:number,height:number,colored=fals
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));if(colored)g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();return g
 }
+/**
+ * K1 paddock: floating terraces with a coloured crowd and DANZ banners just outside the concrete
+ * platform (|x|>527, |z|>370), plus club-light reflections on the water. Never touches the track.
+ * Skipped entirely in lite quality.
+ */
+const CROWD_COLORS=['#d9ff6b','#ff789f','#8dd8c8','#f3c86b','#ba9efa','#f2efe4']
+function addPaddock(scene:THREE.Scene){
+  const deck=new THREE.MeshStandardMaterial({color:'#2b3a40',roughness:.85}),step=new THREE.MeshStandardMaterial({color:'#3c4f55',roughness:.8})
+  const stands:[number,number,number][]=[[0,410,0],[0,-410,Math.PI],[575,0,Math.PI/2],[-575,0,-Math.PI/2]]
+  const crowdGeometry=new THREE.CapsuleGeometry(2.6,5,2,6),perStand=72
+  const crowd=new THREE.InstancedMesh(crowdGeometry,new THREE.MeshStandardMaterial({roughness:.7}),perStand*stands.length)
+  const matrix=new THREE.Matrix4(),color=new THREE.Color();let n=0
+  for(const [x,z,rot] of stands){
+    const width=Math.abs(x)>0?520:820,stand=new THREE.Group();stand.position.set(x,-14,z);stand.rotation.y=rot
+    for(let row=0;row<3;row++)stand.add(box(width,6,14,row%2?step:deck,0,row*6,row*14,1))
+    const banner=mesh(new THREE.PlaneGeometry(Math.min(260,width*.4),22),new THREE.MeshBasicMaterial({map:signTexture('DANZ COLLECTIVE','RACING DEPARTMENT'),side:THREE.DoubleSide}),0,8,-8);stand.add(banner)
+    stand.updateMatrixWorld(true);scene.add(stand)
+    for(let i=0;i<perStand;i++){
+      const row=i%3,col=Math.floor(i/3),spread=width-40,local=new THREE.Vector3(-spread/2+col*spread/(perStand/3-1),row*6+10,row*14+3)
+      const world=local.applyMatrix4(stand.matrixWorld);matrix.makeTranslation(world.x,world.y,world.z);crowd.setMatrixAt(n,matrix)
+      crowd.setColorAt(n,color.set(CROWD_COLORS[(i*7+row)%CROWD_COLORS.length]));n++
+    }
+  }
+  crowd.castShadow=false;scene.add(crowd)
+  // Reflections of the club lights on the water: thin additive strips, no shadows.
+  const glow=(hex:string)=>new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false})
+  for(const [x,z,w,hex] of [[-300,470,140,'#ff789f'],[120,520,220,'#8dd8c8'],[380,455,120,'#d9ff6b'],[-180,-480,180,'#8dd8c8'],[260,-505,150,'#ff789f'],[650,200,110,'#f3c86b'],[-660,-160,130,'#ba9efa']] as const){
+    const strip=mesh(new THREE.PlaneGeometry(w,3.2),glow(hex),x,-26.5,z);strip.rotation.x=-Math.PI/2;strip.castShadow=strip.receiveShadow=false;scene.add(strip)
+  }
+}
 function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shadows:boolean,venue:typeof VENUES[number]=VENUES[0]){
   const groundTexture=canvasTexture(256,256,c=>{
     c.fillStyle='#aab29a';c.fillRect(0,0,256,256)
@@ -143,6 +173,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const texture=(url:string,color=false)=>{const t=loader.load(url,loaded=>{if(disposed)loaded.dispose();else wake()},undefined,()=>{if(!disposed)parent.dataset.textureFallback='true'});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=lite?1:Math.min(renderer.capabilities.getMaxAnisotropy(),prefs.quality==='high'?8:4);if(color)t.colorSpace=THREE.SRGBColorSpace;textures.push(t);return t}
   const asphalt=new THREE.MeshStandardMaterial({map:texture('/arcade/kart/asphalt.webp',true),normalMap:lite?null:texture('/arcade/kart/asphalt-normal.webp'),normalScale:new THREE.Vector2(.3,.3),color:venue.road,roughness:venue.id==='night'?.4:.86,metalness:.03,side:THREE.DoubleSide})
   addVenue(scene,TRACKS[read().track],asphalt,shadows,venue)
+  if(!lite)addPaddock(scene)
   const cars=read().cars.map((car,id)=>{
     const color=car.build.color,model=buildKart(car.build,id);scene.add(model.root)
     const label=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(256,64,c=>{c.fillStyle='#0b2029d9';c.fillRect(0,0,256,64);c.fillStyle=color;c.font='900 37px Arial';c.textAlign='center';c.fillText(read().mode==='race'&&id>0?`CREW ${id}`:`P${id+1}`,128,45)}),depthTest:false}));label.scale.set(39,10,1);scene.add(label)

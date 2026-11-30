@@ -70,6 +70,8 @@ export function buildKart(build:KartBuild,id:number):KartModel{
   }else{
     head.add(mesh(new THREE.SphereGeometry(HEAD_RADIUS,24,16),helmet))
     const visorMesh=mesh(new THREE.SphereGeometry(HEAD_RADIUS*1.02,20,12,Math.PI-.85,1.7,.72,.95),visor);visorMesh.renderOrder=FACE_RENDER_ORDER;head.add(visorMesh)
+    // K1: racing stripe in the kart colour over the crown, so series drivers read as characters from the isometric camera.
+    for(const offset of [-.16,.16]){const stripe=mesh(new THREE.TorusGeometry(HEAD_RADIUS*1.005,HEAD_RADIUS*.075,6,28,Math.PI*1.15),paint,0,0,HEAD_RADIUS*offset);stripe.rotation.z=-Math.PI*.075;head.add(stripe)}
   }
   for(const side of [-1,1]){
     root.add(rod(new THREE.Vector3(-2,21,side*5),new THREE.Vector3(5,16,side*9),2.3,suit),rod(new THREE.Vector3(5,16,side*9),new THREE.Vector3(10,16,side*6),2.1,suit))
