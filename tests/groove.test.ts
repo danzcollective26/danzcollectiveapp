@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_DURATION, GROOVE_WEAPONS, SCRATCH_PATTERNS, selectGrooveWeapon, grooveStage, initialGroove, keyCutGroove, readGrooveRecord, saveGrooveRecord, scratchGroove, segmentDistance, setGroovePlaying } from '../src/arcade/groove.ts'
+import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_DURATION, GROOVE_PRECISE_RATIO, GROOVE_WEAPONS, SCRATCH_PATTERNS, selectGrooveWeapon, grooveStage, initialGroove, keyCutGroove, readGrooveRecord, saveGrooveRecord, scratchGroove, segmentDistance, setGroovePlaying } from '../src/arcade/groove.ts'
 
 function atVinyl() { let state = setGroovePlaying(initialGroove(), true); for (let i = 0; i < 12; i++) state = advanceGroove(state, 50); return state }
 test('a fast swipe intersects the whole segment, awards once and advances a streak', () => {
@@ -13,6 +13,18 @@ test('a fast swipe intersects the whole segment, awards once and advances a stre
   assert.deepEqual(next.sparks[0].velocity, { x: disc.drift, y: -disc.launch + 570 * (state.elapsed - disc.born) / 1000 })
   assert.equal(next.sparks[0].rotation, (state.elapsed - disc.born) * .035 + disc.spin * 40)
   assert.equal(segmentDistance({ x: 40, y: 12 }, { x: 0, y: 0 }, { x: 100, y: 0 }), 12)
+})
+test('centred cuts are marked PERFECTO visually without changing score', () => {
+  const state = atVinyl(), p = discPosition(state.discs[0], state.elapsed), r = GROOVE_WEAPONS.katana.radius
+  const centred = cutGroove(state, { x: p.x - 100, y: p.y + r * .2 }, { x: p.x + 100, y: p.y + r * .2 })
+  const edge = cutGroove(state, { x: p.x - 100, y: p.y + r * .8 }, { x: p.x + 100, y: p.y + r * .8 })
+  assert.equal(centred.sparks.at(-1)!.precise, true); assert.equal(edge.sparks.at(-1)!.precise, false)
+  assert.equal(centred.score, edge.score); assert.equal(centred.hits, edge.hits)
+  assert.ok(r * GROOVE_PRECISE_RATIO < r * .8 && r * GROOVE_PRECISE_RATIO > r * .2)
+  // A short pointer sample that stops before the centre still judges the line of the gesture.
+  const short = cutGroove(state, { x: p.x - 90, y: p.y }, { x: p.x - 30, y: p.y })
+  assert.equal(short.sparks.at(-1)!.precise, true)
+  assert.equal(keyCutGroove(state, state.discs[0].layer).sparks.at(-1)!.precise, false)
 })
 test('keyboard cuts share hit validation; a tap or invalid coordinates cannot score', () => {
   const state = atVinyl(), p = discPosition(state.discs[0], state.elapsed)
