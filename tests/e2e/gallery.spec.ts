@@ -181,7 +181,8 @@ test('large local uploads generate smaller thumbnails while download preserves t
   await expect.poll(()=>thumbnail.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBe(640)
   await page.getByRole('button',{name:'Abrir fotografía 1: large-original.png',exact:true}).click()
   await expect.poll(()=>page.getByRole('dialog').locator('img').first().evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBe(2000)
-  const bytes=await page.getByRole('link',{name:'DESCARGAR FOTO ↓',exact:true}).evaluate(async(link:HTMLAnchorElement)=>Array.from(new Uint8Array(await(await fetch(link.href)).arrayBuffer())))
-  expect(Buffer.from(bytes)).toEqual(original)
+  // Transfer the downloaded bytes as base64: a ~1 MB number array strains the test worker.
+  const downloaded=await page.getByRole('link',{name:'DESCARGAR FOTO ↓',exact:true}).evaluate(async(link:HTMLAnchorElement)=>{const blob=await(await fetch(link.href)).blob();return await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]??'');reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob)})})
+  expect(Buffer.from(downloaded,'base64')).toEqual(original)
   await test.info().attach('galeria-miniatura-y-original',{body:await page.screenshot({type:'jpeg',quality:75}),contentType:'image/jpeg'})
 })
