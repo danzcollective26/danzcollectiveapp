@@ -62,6 +62,14 @@ pruebas de navegador del juego y capturas a 375×812 y 844×390 sin errores.
 - [ ] **Fluidez** con gradas, público y reflejos (la IA solo probó WebGL por software). Si va peor, probar la calidad baja.
 - [ ] Las franjas de color en los cascos ayudan a distinguir los karts.
 
+### 3. Rondas 2 y colores (misma vista previa única)
+
+- [ ] Jack (#112): cada ambiente de nivel se lee bien; el pulso del cable no molesta.
+- [ ] Groove (#113): el velo al pulso y el marco FEVER no cansan la vista; vinilo de resultado.
+- [ ] Arena (#114): la onda expansiva se ve al explotar un disco (no capturada por la IA).
+- [ ] Persecución (#115): el foco de seguridad se distingue con brillo bajo.
+- [ ] DANZPORTER (#116, #117): colores vivos en tu pantalla, líneas de velocidad, chispas al derrapar y fluidez.
+
 ## Atasco de PR abiertos (para decidir, no para probar todavía)
 
 A 30/11/2026 hay 30 PR abiertos, la mayoría borradores. La IA no pedirá probarlos
