@@ -99,6 +99,23 @@ function ScratchDeck({ game }: { game: GrooveState }) {
   </g>
 }
 const STAGES = ['ABRE LA CABINA', 'SUBE LA MEZCLA', 'SUELTA EL DROP']
+/** G1 crowd: silhouettes behind the flight zone. Energy follows the combo multiplier (1–4); bounce follows the beat. */
+const CROWD = [40, 92, 146, 198, 252, 388, 442, 494, 548, 600]
+function GrooveCrowd({ energy, phase }: { energy: number; phase: number }) {
+  const lift = Math.sin(phase * Math.PI)
+  return <g className="gn-crowd" data-energy={energy} opacity={.55 + energy * .08} pointerEvents="none">
+    {CROWD.map((x, i) => {
+      const raised = i % 4 < energy - 1 || (energy === 4)
+      const bounce = energy > 1 && (i + Math.round(phase * 2)) % 2 === 0 ? lift * (2 + energy * 2) : 0
+      const h = 48 + (i * 7) % 16
+      return <g key={x} transform={`translate(${x} ${666 - bounce})`} fill="#1f1320">
+        <circle cy={-h - 12} r="13"/><rect x="-17" y={-h} width="34" height={h + 6} rx="14"/>
+        {raised && <path d={`M${i % 2 ? 12 : -12} ${-h + 6} ${i % 2 ? 26 : -26} ${-h - 30}`} stroke="#1f1320" strokeWidth="9" strokeLinecap="round"/>}
+      </g>
+    })}
+    {energy >= 3 && <text x="320" y="600" textAnchor="middle" fill="#ff789f" stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize="15" fontWeight="900" letterSpacing="2">{energy === 4 ? '¡LA PISTA ESTÁ ON FIRE!' : '¡EL PÚBLICO SE ANIMA!'}</text>}
+  </g>
+}
 const CabinetDetails = memo(function CabinetDetails() {
   return <g className="gn-cabinet-details" pointerEvents="none">
     <path d="M25 88V645M615 88V645" stroke="#0b100f" strokeWidth="15"/>
@@ -127,6 +144,8 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const [audioIssue, setAudioIssue] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
   const [preferences, setPreferences] = useState(readGroovePreferences)
+  const [reducedMotion] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
+  const calm = reducedMotion || preferences.effects === 'lite'
   const [optionsOpen, setOptionsOpen] = useState(false)
   const options = useRef<HTMLDivElement>(null), optionsButton = useRef<HTMLButtonElement>(null)
   const sound = useRef<GrooveAudio | null>(null)
@@ -375,6 +394,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           <text x="48" y="48" fill="#f4d8a6" fontSize="15" fontWeight="800" letterSpacing="2">{STAGES[stage - 1]}</text>
           <text x="592" y="48" textAnchor="end" fill="#f9cc6b" fontSize="16" fontWeight="900">0{stage} / 03</text>
           <path d="M48 66H592" stroke="#624323" strokeWidth="3"/><path d={`M48 66H${48 + progress * 5.44}`} stroke="#edbe63" strokeWidth="3"/>
+          {game.mode === 'cut' && <GrooveCrowd energy={running ? grooveMultiplier(game.combo) : 1} phase={calm ? 0 : (game.elapsed % game.beatMs) / game.beatMs}/>}
           <g transform="translate(0 665)" opacity=".95">
             <path d="M0 0Q320-40 640 0V95H0Z" fill="url(#gn-metal)" stroke="#b99b67" strokeWidth="2"/>
             {[112, 528].map(x => <g key={x} transform={`translate(${x} 43)`}><circle r="65" fill="#080b09" stroke="url(#gn-brass)" strokeWidth="4"/><circle r="55" fill="url(#gn-disc)" stroke="#737264" strokeDasharray="2 5" strokeWidth="3"/><circle r="38" fill="none" stroke="#4c4d46"/><circle r="19" fill="#c09b54"/><circle r="7" fill="#141711"/><path d="M35-40 50-26 36 16 22 20" fill="none" stroke="#bcbab0" strokeWidth="5" strokeLinejoin="round"/><circle cx="35" cy="-40" r="6" fill="#4d4d43" stroke="#e0c58d"/></g>)}
@@ -395,6 +415,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             const seconds = (game.elapsed - spark.born) / 1000
             const age = seconds / .75
             return <g key={spark.id} transform={`translate(${spark.x} ${spark.y})`} opacity={1 - age}>
+              {spark.precise && <g className="gn-precise" pointerEvents="none"><circle r={62 + age * 70} fill="none" stroke={spark.color} strokeWidth={6 * (1 - age)}/><circle r={40 + age * 120} fill="none" stroke="#fff4d0" strokeWidth={2.5 * (1 - age)} opacity=".7"/></g>}
               {spark.layer !== undefined && <g className="gn-cut-pieces" transform={`translate(${(spark.velocity?.x ?? 0) * seconds} ${(spark.velocity?.y ?? -90) * seconds + 370 * seconds * seconds}) rotate(${spark.angle ?? 0}) scale(${spark.size ?? 1})`}>{[-1, 1].map(sign => <g key={sign} transform={`translate(0 ${sign * (5 + seconds * 175)}) rotate(${age * sign * 100})`}><g clipPath={`url(#gn-half-${sign < 0 ? 'a' : 'b'})`}><g transform={`rotate(${(spark.rotation ?? 0) - (spark.angle ?? 0)})`}><Vinyl layer={spark.layer!} special={spark.special}/></g></g><path d={`M-52 0H52`} stroke="#f9dc9d" strokeOpacity=".7" strokeWidth="1.5"/></g>)}</g>}
               <g className="gn-fragments">{Array.from({ length: 12 }, (_, i) => {
                 const angle = i * Math.PI / 6, distance = age * (85 + i % 3 * 36)
@@ -402,7 +423,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
                 return i % 4 === 0 ? <text key={i} className="gn-music-note" transform={`translate(${x} ${y}) rotate(${i * 25 + age * 75})`} fill={spark.color} stroke="#1b1008" strokeWidth="2" paintOrder="stroke" fontSize="24" fontWeight="900">{i % 8 ? '♫' : '♪'}</text>
                   : <path key={i} d={`M${x} ${y}l${Math.cos(angle) * 12} ${Math.sin(angle) * 12}`} stroke={i % 2 ? spark.color : '#ffe6a9'} strokeWidth={5 * (1 - age)} strokeLinecap="round"/>
               })}</g>
-              <text y={-28 - age * 55} textAnchor="middle" fill={spark.color} stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : 31} fontWeight="900">{spark.label}</text>
+              <text y={-28 - age * 55} textAnchor="middle" fill={spark.precise ? '#d9ff6b' : spark.color} stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>
             </g>
           })}
           {path && <g className="gn-trail" fill="none" strokeLinejoin="round" strokeLinecap="round"><polyline points={path} stroke={GROOVE_WEAPONS[game.weapon].color} strokeWidth="25" opacity=".5" filter="url(#gn-glow)"/><polyline points={path} stroke={GROOVE_WEAPONS[game.weapon].color} strokeWidth={game.weapon === 'twin' ? 23 : game.weapon === 'needle' ? 5 : 14} opacity=".4"/><polyline points={path} stroke="url(#gn-slash)" strokeWidth={game.weapon === 'needle' ? 3 : 8}/>{game.weapon === 'twin' && <polyline points={path} transform="translate(9 0)" stroke="#ffc6e8" strokeWidth="4"/>}<polyline points={path} stroke="#fff" strokeWidth="3"/></g>}

@@ -36,7 +36,9 @@ export function scratchPatternCount(time: number) { const stage = grooveStage(ti
 /** Every phrase (completed or missed) advances the cycle, so a phrase never repeats back to back. */
 export function nextScratchPattern(state: Pick<GrooveState, 'scratches' | 'misses'>, time: number, ahead = 0) { return (state.scratches + state.misses + ahead) % scratchPatternCount(time) }
 export type GrooveScratch = { id: number; until: number; turns: number; direction: number; anchor: number | null; pointer: number; pattern: number; firstAt: number; window: number; perfect: number }
-export type GrooveSpark = { id: number; x: number; y: number; color: string; born: number; label: string; layer?: number; angle?: number; rotation?: number; velocity?: GroovePoint; special?: GrooveSpecial; size?: number }
+export type GrooveSpark = { id: number; x: number; y: number; color: string; born: number; label: string; layer?: number; angle?: number; rotation?: number; velocity?: GroovePoint; special?: GrooveSpecial; size?: number; precise?: boolean }
+/** A cut through the inner 30 % of the vinyl counts as centred. Visual feedback only: never changes score. */
+export const GROOVE_PRECISE_RATIO = .3
 export type GrooveState = {
   status: 'ready' | 'playing' | 'paused' | 'over' | 'complete'; mode: GrooveMode; elapsed: number; score: number; combo: number; bestCombo: number;
   lives: number; hits: number; misses: number; scratches: number; nextScratchAt: number; discs: GrooveDisc[];
@@ -227,6 +229,8 @@ export function cutGroove(previous: GrooveState, from: GroovePoint, to: GroovePo
       }
       spark(state, position, GROOVE_COLORS[disc.layer], `+${points}`)
       Object.assign(state.sparks.at(-1)!, {
+        // Perpendicular distance to the swipe line: pointer samples are short, so the segment itself may end before the centre.
+        precise: Math.abs((position.x - from.x) * dy - (position.y - from.y) * dx) / Math.hypot(dx, dy) <= GROOVE_WEAPONS[state.weapon].radius * (disc.size ?? 1) * GROOVE_PRECISE_RATIO,
         special: disc.special,
         size: disc.size,
         layer: disc.layer, angle: Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI,
@@ -265,7 +269,10 @@ export function keyCutGroove(previous: GrooveState, layer: number, direction: Gr
   const p = discPosition(disc, previous.flightTime)
   const state = beginGrooveCut(previous)
   const vector = GROOVE_DIRECTIONS[direction === 'x' ? 'right' : direction === 'y' ? 'down' : direction]
-  return cutGroove(state, { x: p.x - vector.x * 8, y: p.y - vector.y * 8 }, { x: p.x + vector.x * 8, y: p.y + vector.y * 8 })
+  const next = cutGroove(state, { x: p.x - vector.x * 8, y: p.y - vector.y * 8 }, { x: p.x + vector.x * 8, y: p.y + vector.y * 8 })
+  // Keyboard cuts always pass through the centre, so they never claim a PERFECTO.
+  if (next !== state) next.sparks = next.sparks.map(spark => spark.precise ? { ...spark, precise: false } : spark)
+  return next
 }
 export function scratchGroove(previous: GrooveState, x: number, release = false): GrooveState {
   if (previous.status !== 'playing' || previous.mode !== 'scratch' || !previous.scratch || !Number.isFinite(x)) return previous
