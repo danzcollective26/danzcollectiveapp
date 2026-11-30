@@ -93,7 +93,7 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   for(const [x,z,h] of [[85,125,89],[910,637,85],[310,665,74],[620,58,80],[72,590,94]])scene.add(palm(x-500,z-360,h))
   // Port-side scrub and gravel stay clear of the race and service lane.
   // Instancing keeps the extra natural detail to two draw calls.
-  const plants=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#738260',roughness:1,flatShading:true}),90)
+  const plants=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#5f9a4a',roughness:1,flatShading:true}),90)
   const stones=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#9d9b82',roughness:1,flatShading:true}),60)
   const servicePoints=Array.from({length:21},(_,n)=>pitPoint(track,n/20));let plantCount=0,stoneCount=0
   for(let n=0;n<180;n++){
@@ -159,7 +159,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     parent.dataset.pixelRatio=activeDpr.toFixed(2)
   }
   renderer.setPixelRatio(activeDpr);renderer.setClearColor(venue.sky)
-  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.14
+  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.06 // K3: Neutral keeps saturation (ACES washed the palette out)
   renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=THREE.PCFSoftShadowMap
   renderer.domElement.style.cssText='display:block;width:100%;height:100%;touch-action:none';parent.appendChild(renderer.domElement);parent.dataset.renderMode='3d'
   const scene=new THREE.Scene();scene.fog=new THREE.Fog(venue.sky,1400,3500)
