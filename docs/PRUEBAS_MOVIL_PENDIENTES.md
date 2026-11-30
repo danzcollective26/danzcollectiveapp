@@ -13,7 +13,7 @@ Reglas de la lista:
 - Al terminar una sesión, anotar ✅ / ❌ y un comentario corto; la IA corrige y
   vuelve a añadir solo lo que falle.
 
-## Sesión 1 — lista actual (unos 20 minutos)
+## Sesión 1 — lista actual (unos 30–35 minutos)
 
 ### 1. Groove · Scratch — PR #103 (CI 8/8 en verde)
 
@@ -31,11 +31,32 @@ frases, 0 vidas perdidas, 0 errores) y capturas revisadas.
 - [ ] Con Funky Fiesta o WTHIMH sonando, el gesto «PERFECTO» coincide con lo que se oye.
 - [ ] Movimiento fluido, sin tirones visibles, durante toda la sesión.
 
-### 2. Decisiones visuales — tablero de propuestas
+### 2. Propuestas visuales recomendadas (elegidas el 30/11: J1, G1, A1, P1, K1)
 
-Tablero: https://claude.ai/artifact/Wudb3wegZYLiZi4bm4aYR3 (privado del propietario).
+Tablero: https://claude.ai/artifact/Wudb3wegZYLiZi4bm4aYR3. Cada bloque está en su
+propio PR borrador. Ya verificado por la IA en todos: compilación, pruebas internas,
+pruebas de navegador del juego y capturas a 375×812 y 844×390 sin errores.
 
-- [ ] Elegir códigos (J, G, A, P, K) o dejar las recomendadas. No necesita el móvil.
+**J1 · Jack — PR #105.** https://danzcollectiveapp-git-feature-jac-46c237-danzcollectiveapp-5608.vercel.app/test → Jack.
+- [ ] En vertical aparece la marquesina (nivel, cable, caras) y se leen bien las caras pequeñas.
+- [ ] El brillo bajo el cable acompaña sin tirones al girar rápido.
+
+**G1 · Groove — PR #106.** https://danzcollectiveapp-git-feature-gro-cd5d45-danzcollectiveapp-5608.vercel.app/test → Groove → VINYL CUT.
+- [ ] Un corte con el dedo por el centro del vinilo muestra «PERFECTO» y el aro; uno por el borde, no.
+- [ ] Con combo alto (×3–×4) el público salta y aparece «¡EL PÚBLICO SE ANIMA!» (la IA no logró capturarlo).
+- [ ] Sin tirones con muchos cortes seguidos.
+
+**A1 · Arena — PR #107.** https://danzcollectiveapp-git-feature-are-193bc6-danzcollectiveapp-5608.vercel.app/test → Collecta → Arena.
+- [ ] La factura de ronda se lee bien en vertical.
+- [ ] En los últimos 15 s, el oscurecimiento de bordes no impide ver a los jugadores (con brillo bajo también).
+
+**P1 · Persecución — PR #108.** https://danzcollectiveapp-git-feature-cha-fc7650-danzcollectiveapp-5608.vercel.app/test → Collecta → Persecución.
+- [ ] Al pillar, la factura vuela al otro jugador y se entiende quién la lleva.
+- [ ] Las baldosas de color bajo cada jugador y las zonas VIP no se confunden con obstáculos.
+
+**K1 · DANZPORTER — PR #109.** https://danzcollectiveapp-git-feature-kar-d360b8-danzcollectiveapp-5608.vercel.app/test → DANZPORTER.
+- [ ] **Fluidez** con gradas, público y reflejos (la IA solo probó WebGL por software). Si va peor, probar la calidad baja.
+- [ ] Las franjas de color en los cascos ayudan a distinguir los karts.
 
 ## Atasco de PR abiertos (para decidir, no para probar todavía)
 
