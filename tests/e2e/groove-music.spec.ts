@@ -86,7 +86,9 @@ test('WTHIMH selection persists and decoded media clocks the first Scratch gestu
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
     const end = performance.now() + 2000
     const tick = () => {
-      const scratch = document.querySelector('.gn-scratch')!, panel = document.querySelector('.gn-panel')!
+      const scratch = document.querySelector('.gn-scratch'), panel = document.querySelector('.gn-panel')!
+      // If the phrase expired between frames, fail now with a clear reason instead of hanging until the test timeout.
+      if (!scratch) { reject(new Error(`The Scratch phrase expired before its first pulse (elapsed ${panel.getAttribute('data-elapsed')})`)); return }
       const time = Number(panel.getAttribute('data-elapsed')), target = Number(scratch.getAttribute('data-target'))
       if (time >= target - 20 && time <= target + 90) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: scratch.getAttribute('data-direction') === '1' ? 'ArrowRight' : 'ArrowLeft', bubbles: true }))

@@ -12,6 +12,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     launchOptions: {
       executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+      // Local Windows machines with audio enhancers (e.g. Nahimic) pause headless media at random;
+      // a fake audio sink keeps the media clock running. CI keeps its default output.
+      args: process.env.CI ? [] : ['--disable-audio-output'],
     },
   },
   projects: [
