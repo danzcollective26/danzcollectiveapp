@@ -35,7 +35,7 @@ function addPaddock(scene:THREE.Scene){
   for(const [x,z,rot] of stands){
     const width=Math.abs(x)>0?520:820,stand=new THREE.Group();stand.position.set(x,-14,z);stand.rotation.y=rot
     for(let row=0;row<3;row++)stand.add(box(width,6,14,row%2?step:deck,0,row*6,row*14,1))
-    const banner=mesh(new THREE.PlaneGeometry(Math.min(260,width*.4),22),new THREE.MeshBasicMaterial({map:signTexture('DANZ COLLECTIVE','RACING DEPARTMENT'),side:THREE.DoubleSide}),0,8,-8);stand.add(banner)
+    const banner=mesh(new THREE.PlaneGeometry(Math.min(260,width*.4),22),new THREE.MeshBasicMaterial({map:signTexture('DANZ COLLECTIVE','RACING DEPARTMENT'),side:THREE.DoubleSide}),0,8,-8);banner.rotation.y=Math.PI;stand.add(banner)
     stand.updateMatrixWorld(true);scene.add(stand)
     for(let i=0;i<perStand;i++){
       const row=i%3,col=Math.floor(i/3),spread=width-40,local=new THREE.Vector3(-spread/2+col*spread/(perStand/3-1),row*6+10,row*14+3)
