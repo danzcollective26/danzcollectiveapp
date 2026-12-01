@@ -4,6 +4,13 @@ export const COLORS = ['negro', 'lima', 'rosa', 'violeta', 'agua'] as const
 export const SYMBOLS = ['flor', 'vinilo', 'jack', 'luz'] as const
 export const LEVELS = ['facil', 'normal', 'dificil'] as const
 export const AI_NAMES = ['LIMA SUELTA', 'ROSA DE CABINA', 'VINILO TORCIDO'] as const
+/** SE1: each rival has a play style and a voice. Same rules for everyone; only their choices change. */
+export const PERSONAS = [
+  { style: 'agresiva', tag: 'VA A POR TI', lines: ['Toma, para que no te aburras.', 'Esto te lo llevas puesto.', 'A la barra a llorar.', 'Ni lo veas venir.'] },
+  { style: 'conservadora', tag: 'GUARDA LAS BALAS', lines: ['Con calma, que la noche es larga.', 'Esta me la guardaba para ti.', 'Poquito a poco.', 'Sin prisa pero sin pausa.'] },
+  { style: 'caotica', tag: 'NI ELLA SABE', lines: ['¿Esto se podía? Da igual.', 'He cerrado los ojos y ha salido esto.', 'Caos controlado. Bueno, caos.', 'Que no cunda el pánico. Bueno, sí.'] },
+] as const
+export function personaOf(seat: number) { return seat > 0 ? PERSONAS[(seat - 1) % PERSONAS.length] : null }
 export const DECK_SIZE = 90
 export const HAND_SIZE = 7
 export const MAX_STEP = 500
@@ -198,6 +205,10 @@ function score(state: SeisState, id: number, level: Level) {
   if (level === 'normal' && card.special) value += 12
   if (level === 'dificil' && card.special && ATTACK.includes(card.special) && pressure <= 2) value += 50
   if (level === 'dificil' && card.special && SAVE.includes(card.special) && mine > 3 && pressure > 2) value -= 40
+  const persona = personaOf(state.current)
+  if (persona?.style === 'agresiva' && card.special && ATTACK.includes(card.special)) value += 25
+  if (persona?.style === 'conservadora' && card.special && mine > 2) value -= 20
+  if (persona?.style === 'conservadora' && !card.special) value += 6
   return value
 }
 function bestIndex(ids: number[]) {
@@ -250,6 +261,8 @@ export function aiAction(state: SeisState) {
     const legal = legalPlays(state)
     if (!legal.length) return 'd'
     if (easy) return `p${legal[roll(state, legal.length)]}`
+    // The chaotic rival plays a random legal card three times in ten.
+    if (personaOf(state.current)?.style === 'caotica' && roll(state, 10) < 3) return `p${legal[roll(state, legal.length)]}`
     return `p${legal.reduce((best, id) => score(state, id, level) > score(state, best, level) || (score(state, id, level) === score(state, best, level) && id < best) ? id : best)}`
   }
   if (state.phase === 'color') return `c${easy ? roll(state, COLORS.length) : bestColor(state)}`
@@ -386,6 +399,8 @@ function playCard(state: SeisState, id: number) {
   seat.missed = 0
   const card = cardOf(id)
   if (card.color) state.color = card.color
+  const persona = state.players[state.current].ai ? personaOf(state.current) : null
+  if (persona && card.special) say(state, `${seatName(state.current)}: «${persona.lines[(state.step + state.current) % persona.lines.length]}»`)
   resolve(state, card.special)
   return null
 }
@@ -718,4 +733,16 @@ export function fingerprint(state: SeisState) {
 }
 export function humanWon(state: SeisState) {
   return state.phase === 'over' && state.winner === 0 && state.players[0].hand.length === 0 && !state.capped
+}
+
+/** SE1 quick game (3 minutes): when time runs out, the fewest cards wins; ties go to the lowest hand value. */
+export const QUICK_MS = 180_000
+export function timeUp(previous: SeisState): SeisState {
+  if (previous.phase === 'over') return previous
+  const state: SeisState = structuredClone(previous)
+  const value = (seat: number) => state.players[seat].hand.reduce((sum, id) => sum + baseValue(id), 0)
+  const order = state.players.map((_, i) => i).sort((a, b) => state.players[a].hand.length - state.players[b].hand.length || value(a) - value(b) || a - b)
+  state.winner = order[0]; state.perfect = false; state.phase = 'over'
+  say(state, state.winner === 0 ? '¡TIEMPO! Te quedas con menos cartas: ganas la partida rápida.' : `¡TIEMPO! ${seatName(state.winner)} se queda con menos cartas.`)
+  return state
 }

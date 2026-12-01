@@ -3,12 +3,13 @@ import ArcadeMenu from '../ArcadeMenu'
 import SelectionReel from '../SelectionReel'
 import { useAuth } from '../../auth/AuthProvider'
 import { useIdentity } from '../../auth/useIdentity'
-import { apply, cardLabel, cardOf, colorName, COLORS, createMatch, humanWon, legalPlays, needsHuman, seatName, stepAi, symbolName, SYMBOLS, type Level, type SeisState } from './engine.ts'
+import { apply, cardLabel, cardOf, colorName, COLORS, createMatch, humanWon, legalPlays, needsHuman, personaOf, QUICK_MS, seatName, stepAi, timeUp, symbolName, SYMBOLS, type Level, type SeisState } from './engine.ts'
 import { chooseSeisBack, readSeisProgress, recordSeisResult, unlockedBacks } from './progress.ts'
 import YeppoMascot from '../../yeppo/YeppoMascot'
 import { SPECIAL_INFO, SymbolArt } from './cardInfo'
 import './seis.css'
 
+const LENGTHS = [{ id: 'full', name: 'MESA COMPLETA', note: 'Hasta que alguien se quede sin cartas.' }, { id: 'quick', name: 'RÁPIDA · 3 MIN', note: 'Al acabar el tiempo gana quien tenga menos cartas. Solo práctica.' }]
 const LEVELS: { id: Level; name: string; note: string }[] = [
   { id: 'facil', name: 'FÁCIL', note: 'Juega casi al azar y a veces se olvida el SEIS.' },
   { id: 'normal', name: 'NORMAL', note: 'Prioriza números altos y cartas especiales.' },
@@ -31,6 +32,8 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const [rivals, setRivals] = useState('1')
   const [level, setLevel] = useState<Level>('normal')
   const [prize, setPrize] = useState('local')
+  const [length, setLength] = useState('full')
+  const [quickLeft, setQuickLeft] = useState<number | null>(null)
   const [progress, setProgress] = useState(readSeisProgress)
   const [match, setMatch] = useState<SeisState | null>(null)
   const [paused, setPaused] = useState(false)
@@ -90,9 +93,22 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     return () => abort.abort()
   }, [match, auth.client])
 
+  // SE1 quick game: the countdown stops while paused, in the tutorial or once the table is over.
+  useEffect(() => {
+    if (!match || quickLeft === null || paused || tutorial !== null || match.phase === 'over') return
+    const id = window.setInterval(() => setQuickLeft(left => {
+      if (left === null) return left
+      const next = left - 250
+      if (next <= 0) { setMatch(current => current ? timeUp(current) : current); return 0 }
+      return next
+    }), 250)
+    return () => window.clearInterval(id)
+  }, [match?.phase, quickLeft === null, paused, tutorial])
+
   async function start() {
     const opponents = Number(rivals)
     setNotice(''); setServerNote(''); actions.current = []; ticket.current = null; recorded.current = ''; setPaused(false)
+    setQuickLeft(prize === 'local' && length === 'quick' ? QUICK_MS : null)
     if (prize === 'local') {
       setMatch(createMatch(1 + Math.floor(Math.random() * 2147483646), opponents, level))
       return
@@ -129,6 +145,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       <SelectionReel label="Rivales" choices={RIVALS} value={rivals} onChange={setRivals}><div className="console-mode-icon">6</div></SelectionReel>
       <SelectionReel label="Nivel de la IA" choices={LEVELS} value={level} onChange={id => setLevel(id as Level)} />
       <SelectionReel label="Premio" choices={PRIZES} value={prize} onChange={setPrize} />
+      {prize === 'local' && <SelectionReel label="Duración" choices={LENGTHS} value={length} onChange={setLength} />}
       <p className="seis-note">Victorias en este navegador: {progress.wins}. Racha: {progress.streak}. SEIS perfectos: {progress.perfect}.</p>
       {notice && <p role="alert">{notice}</p>}
     </div>}
@@ -153,12 +170,12 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   }
   const sel = selected !== null && you.hand.includes(selected) ? cardOf(selected) : null
   return <section className="seis-table" data-back={progress.back} aria-label="Partida de SEIS" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setPaused(true) } }}>
-    <header className="seis-top"><div><small>DE LA MAÑANA, QUÉ JALEO</small><h1>SEIS</h1></div><div><button type="button" aria-label="Cómo se juega" onClick={() => { setPaused(true); setTutorial(0) }}>?</button><button type="button" onClick={() => setPaused(true)}>PAUSA</button><button type="button" onClick={onBack}>SALIR</button></div></header>
+    <header className="seis-top"><div><small>DE LA MAÑANA, QUÉ JALEO</small><h1>SEIS</h1></div>{quickLeft !== null && <span className={`seis-clock${quickLeft <= 30000 ? ' is-low' : ''}`} aria-label="Tiempo de la partida rápida">{Math.floor(Math.ceil(quickLeft / 1000) / 60)}:{String(Math.ceil(quickLeft / 1000) % 60).padStart(2, '0')}</span>}<div><button type="button" aria-label="Cómo se juega" onClick={() => { setPaused(true); setTutorial(0) }}>?</button><button type="button" onClick={() => setPaused(true)}>PAUSA</button><button type="button" onClick={onBack}>SALIR</button></div></header>
     <div className="seis-rivals">{match.players.slice(1).map((seat, index) => {
       const seatIndex = index + 1, active = match.current === seatIndex && match.phase !== 'over'
       return <article key={seatName(seatIndex)} className={`seis-rival${active ? ' is-turn' : ''}`} style={{ ['--rc' as string]: RIVAL_COLOR[index] }}>
         <span className="seis-rface" aria-hidden="true">{seatName(seatIndex).split(' ').map(w => w[0]).join('').slice(0, 2)}</span>
-        <div><strong>{seatName(seatIndex)}</strong><span className="seis-fan" aria-label={`${seat.hand.length} cartas`}>{Array.from({ length: Math.min(seat.hand.length, 9) }, (_, k) => <i key={k} className="seis-back" style={{ ['--k' as string]: k }} />)}<b>{seat.hand.length}</b></span>
+        <div><strong>{seatName(seatIndex)}</strong><small className="seis-persona">{personaOf(seatIndex)?.tag}</small><span className="seis-fan" aria-label={`${seat.hand.length} cartas`}>{Array.from({ length: Math.min(seat.hand.length, 9) }, (_, k) => <i key={k} className="seis-back" style={{ ['--k' as string]: k }} />)}<b>{seat.hand.length}</b></span>
         {(seat.shield || seat.blind || seat.skip || seat.hand.length === 1) && <em>{seat.hand.length === 1 ? '¡UNA!' : seat.shield ? '🛡️ ESCUDO' : seat.blind ? '💿 A CIEGAS' : '⏭️ SE SALTA'}</em>}</div>
       </article>
     })}</div>

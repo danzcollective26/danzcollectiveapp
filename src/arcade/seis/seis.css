@@ -98,3 +98,8 @@
 .seis-table{grid-template-columns:minmax(0,1fr)}
 .seis-hand{max-width:100%;box-sizing:border-box}
 .seis-hand .seis-play{margin-left:calc(-1 * clamp(14px, calc(72px - (340px / var(--n))), 52px))}
+
+/* SE1 · rival persona tag and quick-game clock. */
+.seis-persona{display:block;font-size:9px;font-weight:900;letter-spacing:.12em;color:var(--rc,#d9ff6b);opacity:.85}
+.seis-clock{align-self:center;font-family:Impact,'Arial Narrow',Arial,sans-serif;font-size:24px;letter-spacing:.04em;color:#d9ff6b;padding:2px 10px;border:1px solid #d9ff6b55;border-radius:999px;font-variant-numeric:tabular-nums}
+.seis-clock.is-low{color:#ff6b5a;border-color:#ff6b5a88}
