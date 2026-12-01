@@ -357,7 +357,7 @@ export default function App() {
           ))}
           {admin.member && !admin.loading && <button onClick={() => go('admin')} className={page === 'admin' ? 'active' : ''}>ADMINISTRAR</button>}
         </nav>
-        <span className="build-tag"><span className="status-dot"/> {auth.user ? 'CONECTADO' : 'EN DESARROLLO'}</span>
+        {auth.user && <span className="build-tag"><span className="status-dot"/> CONECTADO</span>}
       </header>
 
       <PwaControls quiet={quickArrival || page === 'arcade'} />

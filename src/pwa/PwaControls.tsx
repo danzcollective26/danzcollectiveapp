@@ -77,10 +77,10 @@ export default function PwaControls({ quiet = false }: { quiet?: boolean }) {
     finally { setBusy(false) }
   }
   return <aside className={`content pwa-tools${quiet ? ' pwa-quiet' : ''}`} aria-label="DANZ en tu móvil">
-    {!online && <p className="pwa-offline" role="status">Sin conexión. {offlineState === 'ready' ? 'Snake y los álbumes guardados en este navegador siguen disponibles.' : 'Puedes seguir jugando a Snake si ya lo tienes abierto.'} Las cuentas y las galerías privadas necesitan Internet.</p>}
+    {!online && <p className="pwa-offline" role="status">Sin conexión. {offlineState === 'ready' ? 'ARCADANZ y los álbumes guardados en este navegador siguen disponibles.' : 'Puedes seguir jugando a ARCADANZ si ya lo tenías abierto.'} Las cuentas y las galerías privadas necesitan Internet.</p>}
     {!quiet && <div className="pwa-actions">
-      {offlineState === 'preparing' && <span role="status">Preparando Snake sin conexión…</span>}
-      {offlineState === 'ready' && <span>Snake disponible sin conexión</span>}
+      {offlineState === 'preparing' && <span role="status">Preparando ARCADANZ sin conexión…</span>}
+      {offlineState === 'ready' && <span>ARCADANZ disponible sin conexión</span>}
       {(offlineState === 'unavailable' || offlineState === 'unsupported') && <div className="pwa-save-status">
         <span role="status">{offlineState === 'unsupported' ? 'Este navegador no permite guardar DANZ sin conexión.' : 'El modo sin conexión aún no está listo. Puedes seguir usando DANZ con Internet.'}</span>
         {offlineState === 'unavailable' && <button className="outline-btn" disabled={!online} onClick={() => setOfflineAttempt(attempt => attempt + 1)}>REINTENTAR GUARDADO</button>}
@@ -101,7 +101,7 @@ export default function PwaControls({ quiet = false }: { quiet?: boolean }) {
         <p><strong>Android:</strong> abre esta página en Chrome. Pulsa el menú ⋮ y busca «Instalar y crear acceso directo» o «Añadir a pantalla de inicio». Confirma la instalación.</p>
         <p><strong>iPhone:</strong> abre esta página en Safari. Pulsa Compartir → Añadir a pantalla de inicio y confirma Añadir. Activa «Abrir como app web» si aparece.</p>
         <p>Si estás dentro de la app de correo o de ChatGPT, abre primero el enlace en Chrome o Safari.</p>
-        <p>Para volver a abrir Snake sin Internet, espera a ver «Snake disponible sin conexión» antes de cerrar la app. Las fotos privadas necesitan conexión.</p>
+        <p>Para volver a abrir ARCADANZ sin Internet, espera a ver «ARCADANZ disponible sin conexión» antes de cerrar la app. Las fotos privadas necesitan conexión.</p>
         <p>DANZ abre sin una cuenta de ChatGPT. Para tus fotos privadas, vincula el pase del evento a tu cuenta DANZ.</p>
       </>}
       {error && <p role="alert">{error}</p>}

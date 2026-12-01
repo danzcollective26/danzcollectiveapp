@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 
 test('a production build reopens offline and plays Snake without caching photos or callback credentials', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.getByText('Snake disponible sin conexión', { exact: true })).toBeVisible()
+  await expect(page.getByText('ARCADANZ disponible sin conexión', { exact: true })).toBeVisible()
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
   const manifest = await (await page.request.get('/manifest.webmanifest')).json()
   expect(manifest.start_url).toBe('/'); expect(manifest.icons).toHaveLength(3)
@@ -32,7 +32,7 @@ test('a production build reopens offline and plays Snake without caching photos 
 
 test('Groove Ninja and its sound-free practice reopen offline from the cached game link', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.getByText('Snake disponible sin conexión', { exact: true })).toBeVisible()
+  await expect(page.getByText('ARCADANZ disponible sin conexión', { exact: true })).toBeVisible()
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
   await context.setOffline(true)
   await page.goto('/?seccion=arcade&juego=groove-ninja')
