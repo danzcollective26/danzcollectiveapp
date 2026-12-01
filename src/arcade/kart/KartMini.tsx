@@ -13,7 +13,7 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { buildKey, buildName, type KartBuild } from './garage'
 import { listHeads, rememberPortrait } from './head/store'
 import { readKartPreferences, saveKartPreferences, type KartPreferences } from './preferences'
-import { createRace, startRace, pauseRace, stepRace, raceOrder, TRACKS, RACE_LAPS, formatRaceTime, readKartBest, saveKartBest, NO_INPUT, type Race, type KartMode, type TrackId, type KartInput } from './engine'
+import { createRace, startRace, pauseRace, stepRace, raceOrder, TRACKS, RACE_LAPS, formatRaceTime, readKartBest, saveKartBest, NO_INPUT, driftTier, type Race, type KartMode, type TrackId, type KartInput } from './engine'
 import '../versusControls.css'
 import './kart.css'
 import './kartFx.css'
@@ -102,7 +102,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       {moving&&camera!=='track'&&!duel&&(renderMode==='3d'||cockpit)&&<KartMinimap race={hud}/>}
       {moving&&cockpit&&<Cockpit car={p1}/>}
       {/* Kart v2: speed streaks, boost glow and drift sparks for the solo driver. Visual only. */}
-      {active&&!duel&&<div className="kart-fx" aria-hidden="true" data-boost={p1.boosting>0||undefined} data-drift={p1.drifting||undefined} style={{'--v':Math.max(0,Math.min(1,p1.speed*.46/90))} as CSSProperties}/>}
+      {active&&!duel&&<div className="kart-fx" aria-hidden="true" data-boost={p1.boosting>0||undefined} data-drift={p1.drifting||undefined} data-tier={p1.drifting?driftTier(p1.charge):undefined} style={{'--v':Math.max(0,Math.min(1,p1.speed*.46/90))} as CSSProperties}/>}
       {active&&<><div className="kart-speed"><strong>{Math.round(p1.speed*.46)}</strong><small>KM/H</small>{p1.boosting>0&&<b>IMPULSO</b>}</div>{serviceText&&<div className="kart-service-banner" role="status">{serviceText}</div>}{p1.health<.35&&!serviceText&&<div className="kart-service-banner damaged">KART DAÑADO · PIDE BOXES</div>}</>}
       {hud.phase==='countdown'&&<div className="kart-countdown" role="status">{Math.max(1,Math.ceil(hud.countdown/1000))}<small>AL VERDE, SALIMOS.</small></div>}
     </GameSurface>{controller(0)}</div>
