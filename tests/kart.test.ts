@@ -64,3 +64,17 @@ test('Two local players receive independent commands and braking reduces speed',
   assert.ok(s.cars[0].speed<before);assert.notEqual(s.cars[0].angle,s.cars[1].angle)
   assert.equal(stepRace(s,[NO_INPUT],Number.NaN),s)
 })
+
+test('Drift tiers: a longer charge gives a longer boost (blue < orange < purple)', async () => {
+  const { driftTier, DRIFT_TIERS } = await import('../src/arcade/kart/engine.ts')
+  assert.equal(driftTier(0), 0); assert.equal(driftTier(DRIFT_TIERS[0] - .01), 0)
+  assert.equal(driftTier(DRIFT_TIERS[0]), 1); assert.equal(driftTier(.8), 2); assert.equal(driftTier(1), 3)
+  const boostAfter = (charge: number) => {
+    let s = startRace(createRace('race', 'dock'))
+    s = { ...s, phase: 'playing', cars: s.cars.map((car, i) => i === 0 ? { ...car, drifting: true, charge, speed: 150 } : car) }
+    return stepRace(s, [{ turn: 0, drift: false, brake: false, throttle: 1 }], 1000 / 60).cars[0].boosting
+  }
+  const [blue, orange, purple] = [boostAfter(.4), boostAfter(.8), boostAfter(1)]
+  assert.ok(blue > .5 && orange > blue && purple > orange, `boosts ${blue} ${orange} ${purple}`)
+  assert.equal(boostAfter(.2), 0)
+})
