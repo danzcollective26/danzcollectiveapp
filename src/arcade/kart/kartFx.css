@@ -15,3 +15,8 @@
 .kart-podium-block{width:100%;display:grid;place-items:center;border-radius:8px 8px 0 0;background:linear-gradient(180deg,color-mix(in srgb,var(--kart,#edc45e) 70%,#fff),var(--kart,#edc45e));color:#13201c;box-shadow:inset 0 -6px 0 #0003}
 .kart-podium-block b{font-size:28px;font-weight:900}
 .step-1 .kart-podium-block{height:110px}.step-2 .kart-podium-block{height:80px}.step-3 .kart-podium-block{height:58px}
+/* Podium: neutralise the generic menu card styles inherited by nested divs/spans. */
+.kart-podium.kart-podium .kart-podium-step{border:0;background:none;padding:0;box-shadow:none;border-radius:0}
+.kart-podium.kart-podium .kart-podium-name{color:var(--kart,#edc45e);background:none;border:0;padding:0}
+.kart-podium.kart-podium .kart-podium-block{border:0;padding:0}
+.kart-podium.kart-podium .kart-podium-block b{color:#13201c;opacity:1;background:none}
