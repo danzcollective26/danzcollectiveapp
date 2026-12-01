@@ -97,6 +97,13 @@ pruebas de navegador del juego y capturas a 375×812 y 844×390 sin errores.
 - [ ] DANZPORTER (#128): en ÚLTIMO SERVICIO, la pista se ve bien de noche; farolas, faros y láseres; fluidez en calidad alta y en auto.
 - [ ] Manager Heist (#129): https://danzcollectiveapp-git-feature-hei-2b8141-danzcollectiveapp-5608.vercel.app/test?seccion=arcade&juego=manager-heist es la vista previa antigua; la de #129 sale en el PR. Los personajes se distinguen entre sí.
 
+### 8. Bloques 1–4 de la auditoría
+
+- [ ] #130–#132 (vista previa de #132, que incluye 1 y 2): login con Google, cámara del estudio de cabezones, instalar la app, la pantalla de marca al abrir y que la radio no tape a Yeppo.
+- [ ] Pegar el enlace de DANZ en WhatsApp o Instagram y ver la tarjeta con la marca (tras publicar).
+- [ ] DANZPORTER (#133): las chispas cambian a azul, naranja y morado al mantener el derrape, y el turbo se nota más largo.
+- [ ] DROP DEFENSE (#134): el botón ×2 acelera y vuelve a ×1.
+
 ## Atasco de PR abiertos (para decidir, no para probar todavía)
 
 A 30/11/2026 hay 30 PR abiertos, la mayoría borradores. La IA no pedirá probarlos
