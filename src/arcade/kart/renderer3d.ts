@@ -62,6 +62,60 @@ function addPaddock(scene:THREE.Scene):Paddock{
   scene.add(box(124,3,3,deck,0,22,394,1))
   return {crowd,base,stand:standOf,centers,led:{draw,last:''}}
 }
+// K6: trackside life. Billboards and a DJ stage are placed outside the road (checked against every track point),
+// light chevrons mark the straights. Purely decorative: no collision, no gameplay effect.
+const BILLBOARDS:[string,string,string][]=[['DANZ','COLLECTIVE','#d9fa69'],['DANZPORTER','RACING DEPT','#ffb627'],['FUNKY FIESTA','127 BPM','#ff6fa8'],['DANZFLOR','COLECCIÓN','#2fd3e0'],['WTHIMH','EN CABINA','#ba9efa']]
+function clearOfRoad(track:Track,x:number,y:number,margin:number){return track.points.every(p=>Math.hypot(p.x-x,p.y-y)>ROAD_WIDTH/2+margin)}
+function outside(track:Track,progress:number,offset:number){
+  const p=trackPoint(track,progress)
+  for(const side of [1,-1]){const x=p.x-Math.sin(p.angle)*offset*side,y=p.y+Math.cos(p.angle)*offset*side;if(clearOfRoad(track,x,y,offset-ROAD_WIDTH/2-6))return {x,y,road:p}}
+  return null
+}
+function addTrackside(scene:THREE.Scene,track:Track){
+  const pole=new THREE.MeshStandardMaterial({color:'#2b3a40',roughness:.6,metalness:.4})
+  BILLBOARDS.forEach(([title,sub,color],i)=>{
+    const spot=outside(track,.1+i*.18,ROAD_WIDTH/2+38);if(!spot)return
+    const g=new THREE.Group();g.position.set(spot.x-500,0,spot.y-360)
+    g.add(box(3,40,3,pole,-30,20,0,.5),box(3,40,3,pole,30,20,0,.5))
+    const board=mesh(new THREE.PlaneGeometry(72,22),new THREE.MeshBasicMaterial({map:signTexture(title,sub,color),side:THREE.DoubleSide}),0,36,1.6);board.castShadow=false;g.add(board,box(76,26,2,pole,0,36,0,.6))
+    g.lookAt(spot.road.x-500,0,spot.road.y-360);scene.add(g)
+  })
+  // Light chevrons on the straights, pointing in the racing direction.
+  const chevron=new THREE.MeshBasicMaterial({color:'#d9ff6b',transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false})
+  let placed=0
+  for(let t=0;t<1&&placed<14;t+=.015){
+    const a=trackPoint(track,t),b=trackPoint(track,(t+.012)%1),bend=Math.abs(Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle)))
+    if(bend>.02)continue
+    const g=new THREE.Group();g.position.set(a.x-500,5.25,a.y-360);g.rotation.y=-a.angle
+    for(const s of [-1,1]){const arm=mesh(new THREE.PlaneGeometry(14,2.4),chevron,-3,0,s*4);arm.rotation.x=-Math.PI/2;arm.rotation.z=s*.6;arm.castShadow=arm.receiveShadow=false;g.add(arm)}
+    scene.add(g);placed++;t+=.03
+  }
+  // DJ stage next to the start straight.
+  const stage=outside(track,.02,ROAD_WIDTH/2+64)
+  if(stage){
+    const g=new THREE.Group();g.position.set(stage.x-500,0,stage.y-360)
+    const deck=new THREE.MeshStandardMaterial({color:'#1b2226',roughness:.5,metalness:.3}),glowPink=new THREE.MeshBasicMaterial({color:'#ff6fa8'}),glowLime=new THREE.MeshBasicMaterial({color:'#d9ff6b'})
+    g.add(box(64,6,36,deck,0,3,0,1),box(30,12,8,deck,0,12,-4,1),box(30,1.2,1,glowLime,0,18.4,0,.2),box(64,1.2,1,glowPink,0,6.4,18,.2))
+    for(const s of [-1,1])g.add(box(12,24,10,deck,s*28,18,-6,1))
+    const led=mesh(new THREE.PlaneGeometry(56,20),new THREE.MeshBasicMaterial({map:signTexture('DANZ','DJ BOOTH · EN VIVO','#ff6fa8'),side:THREE.DoubleSide}),0,34,-12);led.castShadow=false;g.add(led)
+    g.lookAt(stage.road.x-500,0,stage.road.y-360);scene.add(g)
+  }
+}
+// K6: drift smoke in each kart's colour, from a small pooled particle system.
+function createDriftSmoke(scene:THREE.Scene){
+  const count=240,positions=new Float32Array(count*3),colors=new Float32Array(count*3),born=new Float32Array(count).fill(-1e9),tint=new Float32Array(count*3)
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  const points=new THREE.Points(geometry,new THREE.PointsMaterial({size:9,vertexColors:true,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending}))
+  points.frustumCulled=false;scene.add(points)
+  let next=0;const c=new THREE.Color()
+  return {
+    emit(x:number,z:number,hex:string,now:number){const i=next;next=(next+1)%count;positions.set([x+(Math.random()-.5)*6,7,z+(Math.random()-.5)*6],i*3);c.set(hex);tint.set([c.r,c.g,c.b],i*3);born[i]=now},
+    step(now:number){
+      for(let i=0;i<count;i++){const age=(now-born[i])/900;const k=age<1?1-age:0;positions[i*3+1]+=k>0?.22:0;colors[i*3]=tint[i*3]*k;colors[i*3+1]=tint[i*3+1]*k;colors[i*3+2]=tint[i*3+2]*k}
+      geometry.attributes.position.needsUpdate=true;geometry.attributes.color.needsUpdate=true
+    },
+  }
+}
 // K5: confetti and fireworks when the player crosses the line. 360 additive points, ~3 s.
 function createCelebration(scene:THREE.Scene){
   const count=360,positions=new Float32Array(count*3),velocity=new Float32Array(count*3),colors=new Float32Array(count*3)
@@ -215,6 +269,8 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const texture=(url:string,color=false)=>{const t=loader.load(url,loaded=>{if(disposed)loaded.dispose();else wake()},undefined,()=>{if(!disposed)parent.dataset.textureFallback='true'});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=lite?1:Math.min(renderer.capabilities.getMaxAnisotropy(),prefs.quality==='high'?8:4);if(color)t.colorSpace=THREE.SRGBColorSpace;textures.push(t);return t}
   const asphalt=new THREE.MeshStandardMaterial({map:texture('/arcade/kart/asphalt.webp',true),normalMap:lite?null:texture('/arcade/kart/asphalt-normal.webp'),normalScale:new THREE.Vector2(.3,.3),color:venue.road,roughness:venue.id==='night'?.4:.86,metalness:.03,side:THREE.DoubleSide})
   addVenue(scene,TRACKS[read().track],asphalt,shadows,venue)
+  if(!lite)addTrackside(scene,TRACKS[read().track])
+  const smoke=lite?null:createDriftSmoke(scene)
   const paddock=lite?null:addPaddock(scene),celebration=lite?null:createCelebration(scene),crowdMatrix=new THREE.Matrix4()
   let celebrated=false
   const cars=read().cars.map((car,id)=>{
@@ -310,6 +366,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       const pose=cabezonPose({time:now/1000,steer:car.steering,speed:car.speed,boosting:car.boosting,impactAge:(now-model.burstAt)/1000,bump:Math.min(1,Math.abs(turn)*6+(car.drifting?.35:0)),reduced:reduced.matches||!['playing','countdown'].includes(s.phase)})
       model.head.position.y=model.headRestY+pose.offsetY;model.head.rotation.z=pose.lean;model.head.rotation.x=pose.pitch;model.head.scale.set(pose.squashX,pose.squashY,pose.squashZ)
       if(car.drifting&&!reduced.matches&&s.phase==='playing'){
+        smoke?.emit(x-Math.cos(car.angle)*18,z-Math.sin(car.angle)*18,car.build.color,now)
         skidPosition.set(x-Math.cos(car.angle)*16,5.2,z-Math.sin(car.angle)*16)
         const previous=lastMarks[id]
         if(previous&&previous.distanceToSquared(skidPosition)>1){const i=markIndex*6;marks.set([previous.x,previous.y,previous.z,skidPosition.x,skidPosition.y,skidPosition.z],i);markIndex=(markIndex+1)%256;markCount=Math.min(256,markCount+1);markGeometry.attributes.position.needsUpdate=true;markGeometry.setDrawRange(0,markCount*2)}
@@ -330,6 +387,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       const position=raceOrder(s).findIndex(c=>c.id===0)+1,text=`P1 · ${position}º`,sub=`DE ${s.cars.length} · VUELTA ${Math.min(RACE_LAPS,s.cars[0].laps+1)}/${RACE_LAPS}`
       if(paddock.led.last!==text+sub){paddock.led.last=text+sub;paddock.led.draw(text,sub)}
     }
+    smoke?.step(now)
     if(celebration){
       if(s.cars[0].finishedAt===null)celebrated=false
       else if(!celebrated){celebrated=true;if(!reduced.matches)celebration.fire(new THREE.Vector3(s.cars[0].x-500,5,s.cars[0].y-360),now)}
