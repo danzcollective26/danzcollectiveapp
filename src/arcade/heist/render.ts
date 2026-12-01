@@ -19,8 +19,28 @@ export function heistCanvasSize() {
   return { width: VIEW_W * TILE, height: VIEW_H * TILE }
 }
 
+/** H-ART: the canvas backs 2 device pixels per game pixel so the Blender-rendered sprites keep their detail. */
+const RES = 2
+export function heistCanvasPixels() {
+  const { width, height } = heistCanvasSize()
+  return { width: width * RES, height: height * RES }
+}
+const SPRITES: Partial<Record<Agent['kind'] | 'player' | 'cover', HTMLImageElement>> = {}
+function sprite(name: Agent['kind'] | 'player' | 'cover') {
+  if (typeof Image === 'undefined') return null
+  let image = SPRITES[name]
+  if (!image) { image = new Image(); image.decoding = 'async'; image.src = `/arcade/heist/${name}.webp`; SPRITES[name] = image }
+  return image.complete && image.naturalWidth > 0 ? image : null
+}
+function drawSprite(ctx: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  ctx.imageSmoothingEnabled = true
+  ctx.drawImage(image, x, y, w, h)
+  ctx.imageSmoothingEnabled = false
+}
+
 export function drawHeist(ctx: CanvasRenderingContext2D, state: HeistState, reduced: boolean) {
   const { width, height } = heistCanvasSize()
+  ctx.setTransform(RES, 0, 0, RES, 0, 0)
   ctx.imageSmoothingEnabled = false
   let camX = state.player.x - VIEW_W / 2
   let camY = state.player.y - VIEW_H / 2
@@ -71,6 +91,8 @@ function drawTile(ctx: CanvasRenderingContext2D, state: HeistState, x: number, y
   if (tile === 'cover') {
     ctx.fillStyle = night ? '#1c1714' : '#18141e'
     ctx.fillRect(sx, sy, TILE, TILE)
+    const art = sprite('cover')
+    if (art) { drawSprite(ctx, art, sx, sy, TILE, TILE); return }
     ctx.fillStyle = '#3c2c38'
     ctx.fillRect(sx + 1, sy + 3, TILE - 2, TILE - 5)
     ctx.fillStyle = '#d9fa69'
@@ -164,17 +186,25 @@ function drawActor(ctx: CanvasRenderingContext2D, kind: Agent['kind'] | 'player'
   const hidden = kind === 'player' && state.hiddenUntil > state.elapsed
   ctx.save()
   if (hidden) ctx.globalAlpha = 0.45
-  ctx.fillStyle = '#07060a'
-  ctx.fillRect(sx - 7, sy - 12, 14, 20)
-  ctx.fillStyle = '#111'
-  ctx.fillRect(sx - 4, sy + 2, 3, 6)
-  ctx.fillRect(sx + 1, sy + 2, 3, 6)
-  ctx.fillStyle = color
-  ctx.fillRect(sx - 5, sy - 5, 10, 9)
-  ctx.fillStyle = kind === 'player' ? '#f4d2b4' : '#1a1418'
-  ctx.fillRect(sx - 3, sy - 11, 7, 7)
-  if (kind === 'bouncer') { ctx.fillStyle = '#1a1418'; ctx.fillRect(sx - 6, sy - 2, 12, 3) }
-  if (kind === 'manager') { ctx.fillStyle = '#1a1418'; ctx.fillRect(sx - 4, sy - 1, 8, 2) }
+  const art = sprite(kind)
+  if (art) {
+    // Ground shadow, then the rendered figure with its feet on the actor's cell centre.
+    ctx.fillStyle = '#00000080'
+    ctx.beginPath(); ctx.ellipse(sx, sy + 5, 6, 2.2, 0, 0, Math.PI * 2); ctx.fill()
+    drawSprite(ctx, art, sx - 9, sy - 15, 18, 22)
+  } else {
+    ctx.fillStyle = '#07060a'
+    ctx.fillRect(sx - 7, sy - 12, 14, 20)
+    ctx.fillStyle = '#111'
+    ctx.fillRect(sx - 4, sy + 2, 3, 6)
+    ctx.fillRect(sx + 1, sy + 2, 3, 6)
+    ctx.fillStyle = color
+    ctx.fillRect(sx - 5, sy - 5, 10, 9)
+    ctx.fillStyle = kind === 'player' ? '#f4d2b4' : '#1a1418'
+    ctx.fillRect(sx - 3, sy - 11, 7, 7)
+    if (kind === 'bouncer') { ctx.fillStyle = '#1a1418'; ctx.fillRect(sx - 6, sy - 2, 12, 3) }
+    if (kind === 'manager') { ctx.fillStyle = '#1a1418'; ctx.fillRect(sx - 4, sy - 1, 8, 2) }
+  }
   if (agent?.enraged || (kind !== 'player' && state.lockdown)) {
     ctx.fillStyle = '#ff5a4a'
     ctx.fillRect(sx - 5, sy - 9, 2, 2)

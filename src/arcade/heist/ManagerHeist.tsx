@@ -8,7 +8,7 @@ import {
   createHeist, heistClock, heistStage, pauseHeist, readHeistRecord, saveHeistRecord, startHeist, stepHeist,
   type HeistInput, type HeistState, type MapId,
 } from './engine.ts'
-import { drawHeist, heistCanvasSize } from './render.ts'
+import { drawHeist, heistCanvasPixels } from './render.ts'
 import './heist.css'
 
 const REACH = 52
@@ -87,7 +87,7 @@ export default function ManagerHeist({ onExit }: { onExit: () => void }) {
     const surface = canvas.current
     const ctx = surface?.getContext('2d')
     if (!surface || !ctx) return
-    const size = heistCanvasSize()
+    const size = heistCanvasPixels()
     if (surface.width !== size.width) { surface.width = size.width; surface.height = size.height }
     drawHeist(ctx, state.current, reduced.current)
   }
