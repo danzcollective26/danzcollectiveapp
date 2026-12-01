@@ -174,7 +174,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     <div className="seis-rivals">{match.players.slice(1).map((seat, index) => {
       const seatIndex = index + 1, active = match.current === seatIndex && match.phase !== 'over'
       return <article key={seatName(seatIndex)} className={`seis-rival${active ? ' is-turn' : ''}`} style={{ ['--rc' as string]: RIVAL_COLOR[index] }}>
-        <span className="seis-rface" aria-hidden="true">{seatName(seatIndex).split(' ').map(w => w[0]).join('').slice(0, 2)}</span>
+        <span className="seis-rface" aria-hidden="true">{personaOf(seatIndex) ? <img src={`/arcade/seis/av-${personaOf(seatIndex)!.style}.webp`} alt="" width="44" height="44" /> : seatName(seatIndex).split(' ').map(w => w[0]).join('').slice(0, 2)}</span>
         <div><strong>{seatName(seatIndex)}</strong><small className="seis-persona">{personaOf(seatIndex)?.tag}</small><span className="seis-fan" aria-label={`${seat.hand.length} cartas`}>{Array.from({ length: Math.min(seat.hand.length, 9) }, (_, k) => <i key={k} className="seis-back" style={{ ['--k' as string]: k }} />)}<b>{seat.hand.length}</b></span>
         {(seat.shield || seat.blind || seat.skip || seat.hand.length === 1) && <em>{seat.hand.length === 1 ? '¡UNA!' : seat.shield ? '🛡️ ESCUDO' : seat.blind ? '💿 A CIEGAS' : '⏭️ SE SALTA'}</em>}</div>
       </article>

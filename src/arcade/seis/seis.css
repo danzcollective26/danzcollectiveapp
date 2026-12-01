@@ -10,7 +10,7 @@
 .seis-yeppo{margin:0;padding:10px 12px;border-left:3px solid #d9ff6b;background:#17171c;font:700 14px/1.4 system-ui,sans-serif}
 .seis-rivals{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
 .seis-rival{min-width:0;padding:8px;border:1px solid #38383c;border-radius:8px;background:#17171c}
-.seis-rival strong,.seis-rival b{display:block;overflow:wrap:anywhere}
+.seis-rival strong,.seis-rival b{display:block;overflow-wrap:anywhere}
 .seis-rival b{color:#d9ff6b;font-size:18px}
 .seis-board{min-height:0;display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:end;align-content:end}
 .seis-deck,.seis-card{border-radius:10px}
@@ -103,3 +103,20 @@
 .seis-rivals .seis-persona{display:block;font-size:9px;font-weight:900;letter-spacing:.12em;color:var(--rc,#d9ff6b);opacity:.95}
 .seis-clock{align-self:center;font-family:Impact,'Arial Narrow',Arial,sans-serif;font-size:24px;letter-spacing:.04em;color:#d9ff6b;padding:2px 10px;border:1px solid #d9ff6b55;border-radius:999px;font-variant-numeric:tabular-nums}
 .seis-clock.is-low{color:#ff6b5a;border-color:#ff6b5a88}
+
+/* SE-ART · Blender felt table, DANZ flower card back, glossy faces, persona avatars, dealing. */
+.seis-table{background:#060807 url(/arcade/seis/felt.webp) center/cover no-repeat}
+.seis-table:before{display:none}
+.seis-table .seis-back,.seis-table[data-back] .seis-back{--ba:#f3f0e8;position:relative;background:radial-gradient(circle at 50% 38%,#24302a,#0c0f0d 75%);box-shadow:inset 0 0 0 3px #0c0f0d,inset 0 0 0 4px var(--ba),0 6px 14px #000a;color:transparent}
+.seis-table[data-back=lima] .seis-back{--ba:#d9ff6b}.seis-table[data-back=rosa] .seis-back{--ba:#ff789f}.seis-table[data-back=violeta] .seis-back{--ba:#ba9efa}
+.seis-table .seis-back:before{content:'';position:absolute;inset:18% 14%;background:var(--ba);-webkit-mask:url(/brand/danz-flower.svg) center/contain no-repeat;mask:url(/brand/danz-flower.svg) center/contain no-repeat;opacity:.85;pointer-events:none}
+.seis-table .seis-deck{color:#101011}.seis-deck>span{position:relative;z-index:1}.seis-deck>small{z-index:1}
+.seis-card:not(.seis-back):after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(155deg,#ffffff4d,transparent 34%,transparent 68%,#0000002e);box-shadow:inset 0 0 0 2px #ffffff26;pointer-events:none}
+.seis-rival .seis-rface{width:44px;height:44px;overflow:hidden;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--rc) 35%,#1a221e),#0b0f0d)}
+.seis-rface img{width:100%;height:100%;object-fit:cover;transform:translateY(3px) scale(1.12)}
+.seis-hand .seis-play .seis-card{animation:seis-deal .38s cubic-bezier(.2,1.25,.4,1) both;animation-delay:calc(min(var(--k), 7) * 45ms)}
+@keyframes seis-deal{from{transform:translateY(-170px) rotate(-18deg) scale(.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.seis-hand .seis-play .seis-card{animation:none}}
+.seis-rival .seis-rface{width:38px;height:38px}
+.seis-hand .seis-play{margin-left:calc(-1 * clamp(14px, calc(82px - (340px / var(--n))), 54px))}
+.seis-fan i{width:12px;height:19px;margin-left:-7px}
