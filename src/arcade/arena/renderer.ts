@@ -107,7 +107,7 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
         g.fillStyle(0xfff9d3, alpha).fillCircle(x, y, 12)
         // Arena v2 shockwave: a ring grows from each blast cell (static ring with reduced motion).
         const grow = reduced ? .5 : 1 - Math.max(0, Math.min(1, (blast.until - state.elapsed) / BLAST_MS))
-        g.lineStyle(4 * (1 - grow) + 1, 0xfff1c4, (1 - grow) * .8).strokeCircle(x, y, 14 + grow * 30)
+        g.lineStyle(7 * (1 - grow) + 2, 0xfff1c4, .95 * (1 - grow) + .1).strokeCircle(x, y, 16 + grow * 40); g.lineStyle(2, 0xffae68, .7 * (1 - grow)).strokeCircle(x, y, 10 + grow * 52)
       }
       state.players.forEach((p, id) => {
         const display = this.display[id]
