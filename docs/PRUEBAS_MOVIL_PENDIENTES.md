@@ -86,6 +86,11 @@ pruebas de navegador del juego y capturas a 375×812 y 844×390 sin errores.
 - [ ] Etiquetas de personalidad de SEIS con el color de cada rival.
 - [ ] Humo de derrape de color en DANZPORTER: la IA no pudo activarlo en captura automática; comprobar al derrapar.
 
+### 6. Ronda 4 (misma vista previa única)
+
+- [ ] DROP DEFENSE (#125): las torres y los colados renderizados se distinguen a simple vista; el suelo no se confunde con las placas.
+- [ ] SEIS (#126): el tapete y los dorsos con la flor; los avatares de los rivales; la animación de reparto no molesta; caben 7 cartas sin cortarse.
+
 ## Atasco de PR abiertos (para decidir, no para probar todavía)
 
 A 30/11/2026 hay 30 PR abiertos, la mayoría borradores. La IA no pedirá probarlos
