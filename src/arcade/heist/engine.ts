@@ -362,13 +362,17 @@ function playerSpeed(state: HeistState) {
   return speed
 }
 
-function sees(state: HeistState, agent: Agent) {
-  if (state.hiddenUntil > state.elapsed) return false
-  const stage = heistStage(state.elapsed)
-  let vision = BASE_VISION[agent.kind] * STAGE_VISION[stage - 1]
+/** MH1: the radius an agent spots the player from, shared by the rules and the drawing. */
+export function agentVision(state: HeistState, agent: Agent) {
+  let vision = BASE_VISION[agent.kind] * STAGE_VISION[heistStage(state.elapsed) - 1]
   if (state.inventory.some(item => item.kind === 'vinyl')) vision += 1.15
   if (state.marked) vision += 1.3
   if (agent.enraged) vision += 0.8
+  return vision
+}
+function sees(state: HeistState, agent: Agent) {
+  if (state.hiddenUntil > state.elapsed) return false
+  const vision = agentVision(state, agent)
   const distance = Math.hypot(agent.x - state.player.x, agent.y - state.player.y)
   if (distance > vision) return false
   return clearLine(state, agent.x, agent.y, state.player.x, state.player.y)

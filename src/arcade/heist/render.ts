@@ -1,6 +1,7 @@
-import { extractionOpen, heistStage, type Agent, type HeistState, type LootKind } from './engine.ts'
+import { extractionOpen, heistStage, type Agent, type HeistState, type LootKind , agentVision } from './engine.ts'
 
 const TILE = 16
+const ROOM_TINTS = ['#ff6fa80d', '#2fd3e00d', '#d9ff6b0b', '#ba9efa0e', '#ffb6270b']
 const VIEW_W = 9
 const VIEW_H = 7
 const LIGHT = [4.4, 3.6, 2.9, 2.2]
@@ -37,7 +38,14 @@ export function drawHeist(ctx: CanvasRenderingContext2D, state: HeistState, redu
   }
   for (const pad of state.extractions) drawPad(ctx, state, pad.x, pad.y, camX, camY, extractionOpen(state, pad), pad.moved, reduced)
   if (state.smokeAt) drawLoot(ctx, 'merch', state.smokeAt.x, state.smokeAt.y, camX, camY, true)
+  // MH1: loot glows so it reads at a glance.
+  for (const item of state.loot) if (!item.taken) { const g = ctx.createRadialGradient((item.x - camX) * TILE, (item.y - camY) * TILE, 1, (item.x - camX) * TILE, (item.y - camY) * TILE, TILE * 1.3); g.addColorStop(0, '#f3c86b66'); g.addColorStop(1, '#f3c86b00'); ctx.fillStyle = g; ctx.fillRect((item.x - camX - 1.3) * TILE, (item.y - camY - 1.3) * TILE, TILE * 2.6, TILE * 2.6) }
   for (const item of state.loot) if (!item.taken) drawLoot(ctx, item.kind, item.x, item.y, camX, camY, false)
+  // MH1: show how far each agent can spot you (the same radius the rules use).
+  for (const agent of state.agents) if (agent.allyUntil <= state.elapsed && agent.stunUntil <= state.elapsed) {
+    ctx.beginPath(); ctx.arc((agent.x - camX) * TILE, (agent.y - camY) * TILE, agentVision(state, agent) * TILE, 0, Math.PI * 2)
+    ctx.fillStyle = '#ff5a4a14'; ctx.fill(); ctx.strokeStyle = '#ff5a4a55'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([])
+  }
   for (const agent of state.agents) drawActor(ctx, agent.kind, agent.x, agent.y, camX, camY, agent, state)
   drawDark(ctx, state, camX, camY, reduced)
   const blink = !reduced && state.invulnUntil > state.elapsed && Math.floor(state.elapsed / 70) % 2 === 0
@@ -72,6 +80,9 @@ function drawTile(ctx: CanvasRenderingContext2D, state: HeistState, x: number, y
     return
   }
   ctx.fillStyle = (x + y) % 2 === 0 ? (night ? '#2a221c' : '#241c2c') : (night ? '#34281e' : '#2e2436')
+  ctx.fillRect(sx, sy, TILE, TILE)
+  // MH1: each 6x6 block of floor reads as a room with its own neon tint.
+  ctx.fillStyle = ROOM_TINTS[(Math.floor(x / 6) * 3 + Math.floor(y / 6)) % ROOM_TINTS.length]
   ctx.fillRect(sx, sy, TILE, TILE)
   if (tile === 'feedback') {
     ctx.fillStyle = state.feedbackSafeUntil > state.elapsed ? '#24584a' : '#16343c'
