@@ -71,7 +71,7 @@ function outside(track:Track,progress:number,offset:number){
   for(const side of [1,-1]){const x=p.x-Math.sin(p.angle)*offset*side,y=p.y+Math.cos(p.angle)*offset*side;if(clearOfRoad(track,x,y,offset-ROAD_WIDTH/2-6))return {x,y,road:p}}
   return null
 }
-function addTrackside(scene:THREE.Scene,track:Track){
+function addTrackside(scene:THREE.Scene,track:Track):THREE.Vector3|null{
   const pole=new THREE.MeshStandardMaterial({color:'#2b3a40',roughness:.6,metalness:.4})
   BILLBOARDS.forEach(([title,sub,color],i)=>{
     const spot=outside(track,.1+i*.18,ROAD_WIDTH/2+38);if(!spot)return
@@ -99,7 +99,40 @@ function addTrackside(scene:THREE.Scene,track:Track){
     for(const s of [-1,1])g.add(box(12,24,10,deck,s*28,18,-6,1))
     const led=mesh(new THREE.PlaneGeometry(56,20),new THREE.MeshBasicMaterial({map:signTexture('DANZ','DJ BOOTH · EN VIVO','#ff6fa8'),side:THREE.DoubleSide}),0,34,-12);led.castShadow=false;g.add(led)
     g.lookAt(stage.road.x-500,0,stage.road.y-360);scene.add(g)
+    return new THREE.Vector3(stage.x-500,34,stage.y-360)
   }
+  return null
+}
+// K7: night venue. Lamp posts with fake light pools, kart headlights and stage lasers.
+// Everything is additive decals or unlit meshes: no extra real-time lights, so the GPU cost stays flat.
+function glowTexture(stops:[number,string][]){return canvasTexture(128,128,c=>{const g=c.createRadialGradient(64,64,0,64,64,64);for(const [at,color] of stops)g.addColorStop(at,color);c.fillStyle=g;c.fillRect(0,0,128,128)})}
+function addNightLights(scene:THREE.Scene,track:Track){
+  const post=new THREE.MeshStandardMaterial({color:'#1d262b',roughness:.6,metalness:.5}),head=new THREE.MeshBasicMaterial({color:'#ffd9a0'})
+  const pool=new THREE.MeshBasicMaterial({map:glowTexture([[0,'rgba(255,205,140,0.62)'],[.55,'rgba(255,170,90,0.22)'],[1,'rgba(0,0,0,0)']]),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})
+  const halo=new THREE.SpriteMaterial({map:glowTexture([[0,'rgba(255,230,180,0.95)'],[.4,'rgba(255,190,110,0.35)'],[1,'rgba(0,0,0,0)']]),depthWrite:false,blending:THREE.AdditiveBlending})
+  let placed=0
+  for(let t=.01;t<1&&placed<22;t+=.045){
+    const spot=outside(track,t,ROAD_WIDTH/2+16);if(!spot)continue
+    const x=spot.x-500,z=spot.y-360
+    scene.add(box(2.4,46,2.4,post,x,23,z,.4),box(7,2.4,7,head,x,46,z,.3))
+    const glow=new THREE.Sprite(halo);glow.position.set(x,46,z);glow.scale.set(26,26,1);scene.add(glow)
+    const p=mesh(new THREE.PlaneGeometry(150,150),pool,(spot.x+spot.road.x)/2-500,5.6,(spot.y+spot.road.y)/2-360);p.rotation.x=-Math.PI/2;p.castShadow=p.receiveShadow=false;p.renderOrder=2;scene.add(p)
+    placed++
+  }
+}
+function addStageLasers(scene:THREE.Scene,at:THREE.Vector3){
+  const lasers=new THREE.Group();lasers.position.copy(at)
+  ;['#ff6fa8','#d9ff6b','#2fd3e0','#ba9efa'].forEach((color,i)=>{
+    const arm=new THREE.Group(),beam=mesh(new THREE.BoxGeometry(420,1.4,1.4),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}),210,0,0)
+    beam.castShadow=beam.receiveShadow=false;arm.rotation.z=.18+i*.05;arm.add(beam);lasers.add(arm)
+  })
+  scene.add(lasers);return lasers
+}
+function addHeadlights(root:THREE.Group){
+  const beam=new THREE.MeshBasicMaterial({map:glowTexture([[0,'rgba(255,244,215,0.38)'],[.6,'rgba(255,236,196,0.1)'],[1,'rgba(0,0,0,0)']]),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})
+  const pool=mesh(new THREE.PlaneGeometry(104,54),beam,74,.8,0);pool.rotation.x=-Math.PI/2;pool.castShadow=pool.receiveShadow=false;pool.renderOrder=3
+  const lamp=new THREE.MeshBasicMaterial({color:'#fff6d8'})
+  root.add(pool,box(2,2.4,4,lamp,26,8,9,.3),box(2,2.4,4,lamp,26,8,-9,.3))
 }
 // K6: drift smoke in each kart's colour, from a small pooled particle system.
 function createDriftSmoke(scene:THREE.Scene){
@@ -255,26 +288,30 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     parent.dataset.pixelRatio=activeDpr.toFixed(2)
   }
   renderer.setPixelRatio(activeDpr);renderer.setClearColor(venue.sky)
-  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.06 // K3: Neutral keeps saturation (ACES washed the palette out)
+  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=venue.id==='night'?1:1.06 // K3: Neutral keeps saturation (ACES washed the palette out)
   renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=THREE.PCFSoftShadowMap
   renderer.domElement.style.cssText='display:block;width:100%;height:100%;touch-action:none';parent.appendChild(renderer.domElement);parent.dataset.renderMode='3d'
   const scene=new THREE.Scene();scene.fog=new THREE.Fog(venue.sky,1400,3500)
   const camera=new THREE.OrthographicCamera(-600,600,432,-432,.5,4000)
   const cockpitCamera=new THREE.PerspectiveCamera(78,1,2,4000)
-  const ambient=new THREE.HemisphereLight('#e9ecdb','#6d7252',venue.id==='night'?1.9:1.8);scene.add(ambient)
-  const sun=new THREE.DirectionalLight(venue.sun,venue.id==='night'?2.4:3);sun.position.set(-350,800,-300);sun.castShadow=shadows;sun.shadow.mapSize.set(lite?512:innerWidth<650?512:1024,lite?512:innerWidth<650?512:1024);sun.shadow.camera.left=-650;sun.shadow.camera.right=650;sun.shadow.camera.top=650;sun.shadow.camera.bottom=-650;sun.shadow.camera.far=1800;sun.shadow.normalBias=.6;sun.shadow.bias=-.0002;scene.add(sun)
+  const night=venue.id==='night'
+  // K7: the night venue gets a real night (moonlight + lamps). Lite keeps more ambient so a slow phone still reads the road.
+  const ambient=night?new THREE.HemisphereLight('#8fa6e0','#1a2233',lite?1.35:.8):new THREE.HemisphereLight('#e9ecdb','#6d7252',1.8);scene.add(ambient)
+  const sun=new THREE.DirectionalLight(night?'#a9c0ff':venue.sun,night?(lite?1.7:1.05):3);sun.position.set(-350,800,-300);sun.castShadow=shadows;sun.shadow.mapSize.set(lite?512:innerWidth<650?512:1024,lite?512:innerWidth<650?512:1024);sun.shadow.camera.left=-650;sun.shadow.camera.right=650;sun.shadow.camera.top=650;sun.shadow.camera.bottom=-650;sun.shadow.camera.far=1800;sun.shadow.normalBias=.6;sun.shadow.bias=-.0002;scene.add(sun)
   let environment:THREE.WebGLRenderTarget|null=null
   scene.environmentIntensity=.45
   const loader=new THREE.TextureLoader(),textures:THREE.Texture[]=[]
   const texture=(url:string,color=false)=>{const t=loader.load(url,loaded=>{if(disposed)loaded.dispose();else wake()},undefined,()=>{if(!disposed)parent.dataset.textureFallback='true'});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=lite?1:Math.min(renderer.capabilities.getMaxAnisotropy(),prefs.quality==='high'?8:4);if(color)t.colorSpace=THREE.SRGBColorSpace;textures.push(t);return t}
   const asphalt=new THREE.MeshStandardMaterial({map:texture('/arcade/kart/asphalt.webp',true),normalMap:lite?null:texture('/arcade/kart/asphalt-normal.webp'),normalScale:new THREE.Vector2(.3,.3),color:venue.road,roughness:venue.id==='night'?.4:.86,metalness:.03,side:THREE.DoubleSide})
   addVenue(scene,TRACKS[read().track],asphalt,shadows,venue)
-  if(!lite)addTrackside(scene,TRACKS[read().track])
+  const stageTop=lite?null:addTrackside(scene,TRACKS[read().track])
+  if(night&&!lite)addNightLights(scene,TRACKS[read().track])
+  const lasers=night&&!lite&&stageTop?addStageLasers(scene,stageTop):null
   const smoke=lite?null:createDriftSmoke(scene)
   const paddock=lite?null:addPaddock(scene),celebration=lite?null:createCelebration(scene),crowdMatrix=new THREE.Matrix4()
   let celebrated=false
   const cars=read().cars.map((car,id)=>{
-    const color=car.build.color,model=buildKart(car.build,id);scene.add(model.root)
+    const color=car.build.color,model=buildKart(car.build,id);if(night&&!lite)addHeadlights(model.root);scene.add(model.root)
     const label=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(256,64,c=>{c.fillStyle='#0b2029d9';c.fillRect(0,0,256,64);c.fillStyle=color;c.font='900 37px Arial';c.textAlign='center';c.fillText(read().mode==='race'&&id>0?`CREW ${id}`:`P${id+1}`,128,45)}),depthTest:false}));label.scale.set(39,10,1);scene.add(label)
     return {...model,label,previousAngle:car.angle,lastHealth:1,lastImpacts:0,burstAt:-10000}
   })
@@ -375,6 +412,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       }else lastMarks[id]=null
     })
     // K5: the crowd bounces, harder when a kart passes its stand; still with reduced motion.
+    if(lasers&&!reduced.matches)lasers.children.forEach((arm,i)=>{arm.rotation.y=Math.sin(now*.00055+i*1.6)*1.1})
     if(paddock&&!reduced.matches){
       const excite=paddock.centers.map(c=>s.cars.reduce((m,car)=>Math.max(m,1-Math.min(1,Math.hypot(car.x-500-c.x,car.y-360-c.z)/330)),0))
       for(let i=0;i<paddock.stand.length;i++){
