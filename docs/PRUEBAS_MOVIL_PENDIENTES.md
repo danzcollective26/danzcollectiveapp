@@ -70,6 +70,15 @@ pruebas de navegador del juego y capturas a 375×812 y 844×390 sin errores.
 - [ ] Persecución (#115): el foco de seguridad se distingue con brillo bajo.
 - [ ] DANZPORTER (#116, #117): colores vivos en tu pantalla, líneas de velocidad, chispas al derrapar y fluidez.
 
+### 4. Ronda 3 (misma vista previa única, salvo SEIS y Manager Heist)
+
+- [ ] Groove (#118): la cabina renderizada se ve nítida y no estorba a los vinilos; fluidez.
+- [ ] DANZPORTER (#119, #120): público botando al pasar, pantalla LED, confeti al cruzar la meta, podio, vallas y escenario DJ; fluidez en GPU real.
+- [ ] Collecta (#121): cada modo se siente distinto; la entrada animada no molesta; la luz de alarma de Contra la máquina con brillo bajo.
+- [ ] DROP DEFENSE (#122): tocar placas es cómodo; dificultad (la simulación gana con 7/15 de aforo).
+- [ ] SEIS (#123): https://danzcollectiveapp-git-feature-sei-760fa9-danzcollectiveapp-5608.vercel.app/test?seccion=arcade&juego=seis → partida rápida y personalidades de los rivales.
+- [ ] Manager Heist (#124): https://danzcollectiveapp-git-feature-hei-2b8141-danzcollectiveapp-5608.vercel.app/test?seccion=arcade&juego=manager-heist → se distinguen las salas, el alcance de los agentes y el botín.
+
 ## Atasco de PR abiertos (para decidir, no para probar todavía)
 
 A 30/11/2026 hay 30 PR abiertos, la mayoría borradores. La IA no pedirá probarlos
