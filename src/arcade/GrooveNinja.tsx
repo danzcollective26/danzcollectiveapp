@@ -1,5 +1,4 @@
 import GameSurface from './GameSurface'
-import ClubRig from './ClubRig'
 import GrooveDestruction from './GrooveDestruction'
 import ArcadeLaunch from './ArcadeLaunch'
 import SelectionReel from './SelectionReel'
@@ -13,15 +12,18 @@ import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from 
 import './groove.css'
 
 const Vinyl = memo(function Vinyl({ layer, radius = 56, special = 'normal' }: { layer: number; radius?: number; special?: GrooveSpecial }) {
+  // G3D-A: every vinyl except gold and ice uses the Blender-rendered grooved body; labels stay drawn per layer.
+  const rendered = special !== 'gold' && special !== 'freeze'
   return <g transform={`scale(${radius / 56})`}>
     <circle cy="3" r="57" fill="#030303" stroke="#000" strokeWidth="2"/>
-    <circle r="56" fill={special === 'gold' ? 'url(#gn-brass)' : special === 'freeze' ? '#214556' : 'url(#gn-disc)'} stroke={special === 'gold' ? '#fff0a5' : special === 'freeze' ? '#adf7ff' : '#77776c'} strokeWidth={special === 'normal' ? 1.5 : 3}/>
+    {rendered ? <><image href="/arcade/groove/vinyl-body.webp" x="-56" y="-56" width="112" height="112"/><circle r="56" fill="none" stroke="#77776c" strokeWidth={special === 'normal' ? 1.2 : 3}/></>
+      : <circle r="56" fill={special === 'gold' ? 'url(#gn-brass)' : '#214556'} stroke={special === 'gold' ? '#fff0a5' : '#adf7ff'} strokeWidth={3}/>}
     {special === 'gold' && <circle r="49" fill="none" stroke="#fff0b0" strokeWidth="2" strokeDasharray="3 7"/>}
     {special === 'freeze' && <path d="M0-49V49M-42-24 42 24M-42 24 42-24" stroke="#a6faff" strokeWidth="2" opacity=".8"/>}
     {special === 'combo' && <><circle r="51" fill="none" stroke="#ffe69a" strokeWidth="5" strokeDasharray="12 5"/><text y="-29" textAnchor="middle" fill="#fff0ad" fontSize="22" fontWeight="900">×2</text></>}
     {special === 'split' && <><path d="M-44-26 44 26M-44 26 44-26" stroke="#9af5d0" strokeWidth="5"/><circle r="51" fill="none" stroke="#9af5d0" strokeWidth="3"/></>}
-    {Array.from({ length: 12 }, (_, i) => <circle key={i} r={29 + i * 2.1} fill="none" stroke={i % 3 ? '#99999a' : '#dedaca'} strokeOpacity={i % 3 ? '.2' : '.32'} strokeWidth=".65"/>)}
-    <path d="M-52-18A55 55 0 0 1 30-46L15-24A28 28 0 0 0-27-9Z" fill="url(#gn-reflection)"/>
+    {!rendered && Array.from({ length: 12 }, (_, i) => <circle key={i} r={29 + i * 2.1} fill="none" stroke={i % 3 ? '#99999a' : '#dedaca'} strokeOpacity={i % 3 ? '.2' : '.32'} strokeWidth=".65"/>)}
+    <path d="M-52-18A55 55 0 0 1 30-46L15-24A28 28 0 0 0-27-9Z" fill="url(#gn-reflection)" opacity={rendered ? .4 : 1}/>
     <path d="M52 18A55 55 0 0 1-30 46L-15 24A28 28 0 0 0 27 9Z" fill="#b7c9d2" opacity=".14"/>
     <circle r="26" fill={special === 'gold' ? '#ffe18b' : special === 'freeze' ? '#95f0ff' : GROOVE_COLORS[layer]} stroke="#fff2c0" strokeOpacity=".7"/>
     <circle r="23" fill="url(#gn-label)"/><circle r="19" fill="none" stroke="#1b1814" strokeOpacity=".45" strokeWidth=".7"/>
@@ -380,10 +382,10 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             <clipPath id="gn-half-a"><rect x="-60" y="-60" width="120" height="60"/></clipPath>
             <clipPath id="gn-half-b"><rect x="-60" y="0" width="120" height="60"/></clipPath>
           </defs>
-          <rect width="640" height="760" fill="url(#gn-floor)"/>
-          <rect width="640" height="760" fill="url(#gn-grain)"/><rect width="640" height="760" fill="url(#gn-light)"/>
-          <ellipse cx="320" cy="355" rx="330" ry="280" fill={GROOVE_WEAPONS[game.weapon].color} opacity=".065"/>
-          <CabinetDetails/><ClubRig id="gn-rig"/>
+          {/* G3D-A: the Blender booth is the static CSS background of .gn-board (not repainted each frame); no SVG floor over it. */}
+          <rect width="640" height="760" fill="#0a0608" opacity=".2"/>
+          <ellipse cx="320" cy="355" rx="330" ry="280" fill={GROOVE_WEAPONS[game.weapon].color} opacity=".03"/>
+          <CabinetDetails/>
           <rect className="gn-stage-light" width="640" height="760" fill={stage === 1 ? '#c07431' : stage === 2 ? '#154d72' : '#692f65'} opacity=".14"/>
           {stage > 1 && <g className="gn-stage-beams" opacity={stage === 3 ? .2 : .12} fill={stage === 3 ? '#f38be7' : '#71caff'}><path d="M20 0 120 0 420 650 240 650Z" transform={`rotate(${sway} 70 0)`}/><path d="M520 0 620 0 390 650 220 650Z" transform={`rotate(${-sway} 570 0)`}/></g>}
           {/* Groove v2 light show: a soft wash on every beat, stronger each stage. */}
@@ -395,7 +397,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             <rect x="113" y="85" width="414" height="41" rx="7" fill="#12201d" stroke="#b9d67e"/>
             <text x="320" y="113" textAnchor="middle" fill="#e8ff93" fontSize="23" fontWeight="900">{`EN ORDEN ${game.cutSequence.next + 1}/${game.cutSequence.directions.length} · ${game.cutSequence.directions.map((d, i) => i < game.cutSequence!.next ? '✓' : GROOVE_DIRECTIONS[d].arrow).join('  ')}`}</text>
           </g>}
-          <g opacity=".08" transform="translate(320 350)"><circle r="159" fill="none" stroke="#ffe0a2" strokeWidth="3"/><circle r="148" fill="none" stroke="#ffe0a2"/><image href="/brand/danz-flower.svg" x="-70" y="-70" width="140" height="140"/><text y="115" textAnchor="middle" fill="#ffe0a2" fontSize="15" fontWeight="900" letterSpacing="7">SOUND DOJO</text></g>
+          <g opacity="0" aria-hidden="true" transform="translate(320 350)"><circle r="159" fill="none" stroke="#ffe0a2" strokeWidth="3"/><circle r="148" fill="none" stroke="#ffe0a2"/><image href="/brand/danz-flower.svg" x="-70" y="-70" width="140" height="140"/><text y="115" textAnchor="middle" fill="#ffe0a2" fontSize="15" fontWeight="900" letterSpacing="7">SOUND DOJO</text></g>
           <rect x="13" y="13" width="614" height="734" rx="8" fill="none" stroke="#c89d5c" strokeOpacity=".38"/>
           {fever && <g className="gn-fever" pointerEvents="none"><rect x="9" y="9" width="622" height="742" rx="10" fill="none" stroke="#ff789f" strokeWidth="6" opacity={calm ? .7 : .4 + .55 * (1 - beatPhase)}/><text x="608" y="102" textAnchor="end" fill="#ff789f" stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900" letterSpacing="2">FEVER ×4</text></g>}
           {[26, 614].flatMap(x => [27, 733].map(y => <g key={`${x}-${y}`} transform={`translate(${x} ${y})`}><circle r="5" fill="url(#gn-brass)"/><path d="M-2 2 2-2" stroke="#553816" strokeWidth="1.5"/></g>))}
