@@ -5,7 +5,9 @@ import { AuthProvider } from './auth/AuthProvider'
 import './index.css'
 import { rememberNativePhotoLaunch } from './cloud/nativePhoto'
 import NativePhotosNotice from './cloud/NativePhotosNotice'
+import { startMonitoring } from './monitoring/sentry'
 
+startMonitoring()
 rememberNativePhotoLaunch()
 
 createRoot(document.getElementById('root')!).render(
