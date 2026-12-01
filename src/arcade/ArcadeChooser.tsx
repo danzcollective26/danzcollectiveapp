@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart'
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop'
 const YEPPO_DARES: Record<ArcadeChoice, string[]> = {
+  drop: ['Supera tres oleadas sin que se cuele nadie. El aforo es sagrado.', 'Guarda a Mike para la oleada más dura y suéltalo cuando llegue la tentación.'],
   kart: ['Carga un derrape y suéltalo al salir de la curva. Que la crew te vea la matrícula.', 'Completa tres vueltas en Contrarreloj y guarda tu primera marca.'],
   collecta: ['Gana una ronda de Arena creando una cadena de discos. Pero sal de la onda, figura.', 'En Persecución, pilla al rival y escapa antes de que te la devuelva. Así, con cariño.'],
   snake: [
@@ -42,6 +43,9 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
     <button type="button" className="arcade-choice" onClick={() => onSelect('kart')}>
       <img src="/arcade/danzporter-cover-v1.webp" alt="" width="600" height="800" decoding="async"/>
       <span className="arcade-choice-copy"><small>04 / RACING · TRES MODOS</small><strong>DANZPORTER</strong><span>Derrapa. Suelta. Desaparece. <b>SALIR A PISTA ↗</b></span></span>
+    </button>
+    <button type="button" className="arcade-choice arcade-choice-plain" onClick={() => onSelect('drop')}>
+      <span className="arcade-choice-copy"><small>06 / TOWER DEFENSE · BETA</small><strong>DROP DEFENSE</strong><span>La culpa es de Mike <b>ABRIR PUERTAS ↗</b></span></span>
     </button>
     <div className="arcade-yeppo-challenge">
       <div><strong>🌸 YEPPO CHALLENGE</strong><span>Un reto extra para darle salsa a la partida. No modifica puntos ni rankings.</span></div>
