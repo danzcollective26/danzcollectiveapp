@@ -36,11 +36,11 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
       <span className="arcade-choice-copy"><small>02 / ARCADE · MÚSICA</small><strong>GROOVE NINJA</strong><span>Vinyl Cut + Scratch Session <b>JUGAR ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice" onClick={() => onSelect('collecta')}>
-      <img src="/arcade/collecta-mobile-v1.webp" alt="" width="600" height="800" decoding="async" />
+      <img src="/arcade/collecta-mobile-v1.webp" alt="" width="600" height="800" decoding="async" loading="lazy" />
       <span className="arcade-choice-copy"><small>03 / SEGURIDAD · BETA LOCAL</small><strong>DANZ COLLECTA</strong><span>Arena + Persecución <b>ELEGIR MODO ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice" onClick={() => onSelect('kart')}>
-      <img src="/arcade/danzporter-cover-v1.webp" alt="" width="600" height="800" decoding="async"/>
+      <img src="/arcade/danzporter-cover-v1.webp" alt="" width="600" height="800" decoding="async" loading="lazy"/>
       <span className="arcade-choice-copy"><small>04 / RACING · TRES MODOS</small><strong>DANZPORTER</strong><span>Derrapa. Suelta. Desaparece. <b>SALIR A PISTA ↗</b></span></span>
     </button>
     <div className="arcade-yeppo-challenge">
