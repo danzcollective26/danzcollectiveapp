@@ -1,6 +1,7 @@
 import CollectaMatchMenu from '../CollectaMatchMenu'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import GameSurface from '../GameSurface'
+import ModeStinger from '../ModeStinger'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { createArena, pauseArena, placeBomb, startArena, stepArena, ROUND_MS, type Arena, type Direction, type PlayerId } from './engine'
 import { createArenaRenderer } from './renderer'
@@ -137,6 +138,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   </div></div></section>
 
   return <section ref={panel} tabIndex={-1} className={`arena-game${solo ? ' arena-solo' : ''}`} aria-label={solo ? 'Arena DANZ, contra la máquina' : 'Arena DANZ, duelo local'} data-opponent={opponent} data-view={landscape ? 'landscape' : 'portrait'} data-phase={hud.phase} data-p1={`${hud.players[0].x},${hud.players[0].y}`} data-p2={`${hud.players[1].x},${hud.players[1].y}`} data-bombs={hud.bombs.length} data-elapsed={Math.floor(hud.elapsed)} data-round={hud.round}>
+    <ModeStinger mode={solo ? 'cpu' : 'arena'} phase={hud.phase} round={hud.round}/>
     <header className="arena-top" aria-hidden={!active}><button type="button" onClick={exit} aria-label="Salir de Arena DANZ">← MODOS</button><div><strong>COLLECTA <em>{solo ? 'SOLO' : 'ARENA'}</em></strong><span>{solo ? 'ÚLTIMO TURNO · CREW AUTOMÁTICA' : 'CIERRE DE PISTA · EL ÚLTIMO TURNO'}</span></div><button type="button" disabled={!active && hud.phase !== 'paused'} onClick={() => active ? pause() : play()}>{hud.phase === 'paused' ? 'REANUDAR' : 'PAUSAR'}</button></header>
     <div className="arena-round"><span>RONDA {hud.round.toString().padStart(2, '0')}</span><strong aria-label="Tiempo de la ronda">{Math.max(0, Math.ceil((ROUND_MS - hud.elapsed) / 1000))}<small>s</small></strong><span>{solo ? <span aria-label="Victorias de la crew automática">CREW {hud.scores[1]}/3</span> : 'PRIMERO EN GANAR 3'}</span></div>
     <div className="arena-layout versus-layout" aria-hidden={!active}>{controller(0)}<GameSurface ratio={11/9} className="arena-board-wrap versus-board"><div className="arena-board" ref={host} role="img" aria-label="Pista de Arena DANZ con dos jugadores, altavoces y cajas destructibles" data-ready={ready}/>

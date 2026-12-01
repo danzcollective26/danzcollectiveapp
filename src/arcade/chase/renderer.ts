@@ -20,9 +20,9 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
       bakeClubFloor(this,'chase-material',W,H)
       bakeClubPeople(this,'#e5c488')
       const g = this.add.graphics()
-      g.fillStyle(0x131f27,.1).fillRoundedRect(0, 0, W, H, 20)
+      g.fillStyle(0x6a4418,.3).fillRoundedRect(0, 0, W, H, 20) // C1: warm back-office tint over the club floor
       for (let x = 20; x < W; x += 60) for (let y = 20; y < H; y += 60) {
-        g.fillStyle((x + y) % 120 ? 0x1e3037 : 0x23373c,.18).fillRoundedRect(x, y, 57, 57, 4)
+        g.fillStyle((x + y) % 120 ? 0x3a2716 : 0x45301b,.34).fillRoundedRect(x, y, 57, 57, 4)
         g.lineStyle(1, 0x8caa9e, .08).lineBetween(x + 3, y + 2, x + 54, y + 2)
       }
       // P1 venue dressing: flat floor marks only (no collision, nothing that reads as furniture).
@@ -31,7 +31,7 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
         g.lineStyle(2, 0xd7a9e0, .28).strokeRoundedRect(vx + 4, vy + 4, vw - 8, vh - 8, 15)
       }
       g.fillStyle(0xf3c86b, .045).fillTriangle(250, 10, 330, 10, 440, H - 10).fillTriangle(W - 250, 10, W - 330, 10, 440, H - 10)
-      g.lineStyle(3, 0x8bb3aa, .7).strokeRoundedRect(10, 10, W - 20, H - 20, 17)
+      g.lineStyle(3, 0xf3c86b, .75).strokeRoundedRect(10, 10, W - 20, H - 20, 17)
       for (let id = 0; id < 2; id++) {
         const x = id ? W - 36 : 26
         g.fillStyle(COLORS[id], .7).fillRoundedRect(x, H / 2 - 62, 10, 124, 4)
