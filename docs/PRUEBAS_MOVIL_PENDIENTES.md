@@ -91,6 +91,12 @@ pruebas de navegador del juego y capturas a 375×812 y 844×390 sin errores.
 - [ ] DROP DEFENSE (#125): las torres y los colados renderizados se distinguen a simple vista; el suelo no se confunde con las placas.
 - [ ] SEIS (#126): el tapete y los dorsos con la flor; los avatares de los rivales; la animación de reparto no molesta; caben 7 cartas sin cortarse.
 
+### 7. Resto de la ronda 4
+
+- [ ] Collecta (#127): el escenario de cada modo se ve detrás del tablero y no resta legibilidad a marcador y mandos.
+- [ ] DANZPORTER (#128): en ÚLTIMO SERVICIO, la pista se ve bien de noche; farolas, faros y láseres; fluidez en calidad alta y en auto.
+- [ ] Manager Heist (#129): https://danzcollectiveapp-git-feature-hei-2b8141-danzcollectiveapp-5608.vercel.app/test?seccion=arcade&juego=manager-heist es la vista previa antigua; la de #129 sale en el PR. Los personajes se distinguen entre sí.
+
 ## Atasco de PR abiertos (para decidir, no para probar todavía)
 
 A 30/11/2026 hay 30 PR abiertos, la mayoría borradores. La IA no pedirá probarlos
