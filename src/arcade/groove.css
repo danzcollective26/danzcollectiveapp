@@ -83,3 +83,6 @@
 .gn-medal-bronce .gn-medal-disc{fill:#b8794a}.gn-medal-bronce .gn-medal-label{fill:#f0c9a5}.gn-medal-bronce b{color:#e2a676}
 @media (prefers-reduced-motion:no-preference){.gn-medal svg{animation:gn-medal-spin 2.4s cubic-bezier(.2,.8,.2,1) 1}}
 @keyframes gn-medal-spin{from{transform:rotate(-200deg) scale(.6)}to{transform:none}}
+
+/* G3D-A · DJ booth pre-rendered in Blender, as a static background so the per-frame SVG never repaints it. */
+.gn-board{background:#07060a url(/arcade/groove/booth-3d.webp) center/100% 100% no-repeat}
