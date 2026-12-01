@@ -8,6 +8,8 @@ const hex = (color: number) => '#' + color.toString(16).padStart(6, '0')
 
 /** Original procedural club artwork. No image requests, shaders or per-frame React renders. */
 export function createArenaRenderer(parent: HTMLElement, read: () => Arena, advance: (delta: number) => void, ready: () => void, solo = false) {
+  // C1: each Collecta mode has its own world. Arena = closing-time teal neon; solo = red alarm night.
+  const WORLD = solo ? { floorA: 0x2a1218, floorB: 0x351a22, rim: 0xff5a4a } : { floorA: 0x123430, floorB: 0x173f39, rim: 0x1fe0c1 }
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   let disposed = false, lastTick = performance.now()
   class ArenaScene extends Phaser.Scene {
@@ -44,7 +46,7 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
         bg.clear()
         state.tiles.forEach((tile, cell) => {
           const x = cell % ARENA_COLS * S, y = Math.floor(cell / ARENA_COLS) * S
-          bg.fillStyle((cell + Math.floor(cell / ARENA_COLS)) % 2 ? 0x1a2933 : 0x1d2f39, .24).fillRect(x, y, S, S)
+          bg.fillStyle((cell + Math.floor(cell / ARENA_COLS)) % 2 ? WORLD.floorA : WORLD.floorB, .34).fillRect(x, y, S, S)
           bg.lineStyle(1, 0x7894a0, .12).strokeRect(x + 2, y + 2, S - 4, S - 4)
           if (tile === 1) {
             bg.fillStyle(0x090e16, .8).fillRoundedRect(x + 7, y + 16, 60, 53, 8)
@@ -75,7 +77,7 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
             }
           }
         })
-        bg.lineStyle(3, 0x83aaa5, .6).strokeRoundedRect(3, 3, ARENA_COLS * S - 6, ARENA_ROWS * S - 6, 10)
+        bg.lineStyle(3, WORLD.rim, .75).strokeRoundedRect(3, 3, ARENA_COLS * S - 6, ARENA_ROWS * S - 6, 10)
       }
       g.clear()
       for (const pickup of state.pickups) {
