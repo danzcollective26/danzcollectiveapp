@@ -21,3 +21,8 @@
 .arena-game.arena-solo::before{content:'';position:fixed;inset:-30%;z-index:-1;pointer-events:none;background:conic-gradient(from 0deg at 50% 50%,#ff3b3b00 0deg,#ff3b3b22 18deg,#ff3b3b00 40deg,#ff3b3b00 180deg,#ff3b3b1a 198deg,#ff3b3b00 220deg);animation:alarm-sweep 4s linear infinite}
 @keyframes alarm-sweep{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.arena-game.arena-solo::before{animation:none}}
+
+/* C2 · Blender-rendered stage behind the board, one per mode. The overlay keeps HUD and controls readable. */
+.arena-game:not(.arena-solo){background:linear-gradient(#071311a6,#07131140 30%,#07131140 70%,#071311b3),url(/arcade/collecta/stage-arena.webp) center/cover no-repeat,#071311}
+.arena-game.arena-solo{background:linear-gradient(#100608a6,#10060840 30%,#10060840 70%,#100608b3),url(/arcade/collecta/stage-cpu.webp) center/cover no-repeat,#100608}
+.chase-game.chase-game{background:linear-gradient(#160f08a6,#160f0840 30%,#160f0840 70%,#160f08b3),url(/arcade/collecta/stage-chase.webp) center/cover no-repeat,#160f08}
