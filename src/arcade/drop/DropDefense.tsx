@@ -15,6 +15,10 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const [game, setGame] = useState<DropState>(createDrop)
   const state = useRef(game)
   const [selected, setSelected] = useState<DefenseType>('altavoz')
+  // Block 4: fast-forward like Bloons/Kingdom Rush. Only the clock runs faster; the engine steps stay at 50 ms.
+  const [fast, setFast] = useState(false)
+  const speed = useRef(1)
+  speed.current = fast ? 2 : 1
   const [reduced] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
   const commit = (next: DropState) => { if (next !== state.current) { state.current = next; setGame(next) } }
   const running = game.phase === 'build' || game.phase === 'wave'
@@ -25,7 +29,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     if (!running) return
     let frame = 0, last = performance.now()
     const tick = (now: number) => {
-      let remaining = Math.min(500, now - last), next = state.current; last = now
+      let remaining = Math.min(500, now - last) * speed.current, next = state.current; last = now
       while (remaining > 0 && (next.phase === 'build' || next.phase === 'wave')) { const step = Math.min(50, remaining); next = stepDrop(next, step); remaining -= step }
       commit(next)
       if (next.phase === 'build' || next.phase === 'wave') frame = requestAnimationFrame(tick)
@@ -41,6 +45,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       const i = ['1', '2', '3'].indexOf(e.key); if (i >= 0) setSelected(TYPES[i])
       if (e.key.toLowerCase() === 'm') commit(useMike(state.current))
       if (e.key.toLowerCase() === 'n') commit(callWave(state.current))
+      if (e.key.toLowerCase() === 'f') setFast(value => !value)
       if (e.code === 'Space') { e.preventDefault(); const s = state.current; commit(s.phase === 'paused' || s.phase === 'ready' ? startDrop(s) : pauseDrop(s)) }
     }
     document.addEventListener('visibilitychange', hidden); window.addEventListener('blur', blur); window.addEventListener('keydown', key)
@@ -93,6 +98,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     <div className="drop-controls">
       <div className="drop-picker" role="group" aria-label="Defensa a montar">{TYPES.map((t, i) => <button key={t} type="button" aria-pressed={selected === t} onClick={() => setSelected(t)}><svg viewBox="-40 -52 80 80" aria-hidden="true"><DefenseArt type={t} level={0} firing={false}/></svg><span>{DEFENSES[t].name}<small>{DEFENSES[t].cost} · {i + 1}</small></span></button>)}</div>
       <div className="drop-actions">
+        <button type="button" className="drop-fast" aria-pressed={fast} onClick={() => setFast(value => !value)} aria-label={fast ? 'Velocidad normal' : 'Acelerar a doble velocidad'}>{fast ? '×2' : '×1'}</button>
         <button type="button" className="drop-next" disabled={game.phase !== 'build'} onClick={() => commit(callWave(state.current))}>SIGUIENTE OLEADA</button>
         <button type="button" className="drop-mike" disabled={game.phase !== 'wave' || game.mike < MIKE_FULL} onClick={() => commit(useMike(state.current))}>{game.mike >= MIKE_FULL ? 'MIKE LISTO ⚡' : `MIKE ${game.mike}/${MIKE_FULL}`}</button>
       </div>
