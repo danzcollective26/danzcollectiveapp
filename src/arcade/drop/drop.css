@@ -27,14 +27,20 @@
 .drop-range{fill:none;stroke-width:1.5;opacity:.18}
 .drop-range-altavoz{stroke:#ffb627}.drop-range-luz{stroke:#ff6fa8}.drop-range-barrera{stroke:#2fd3e0;fill:#2fd3e00d}
 .drop-shot{stroke:#ffb627;stroke-width:4;stroke-linecap:round;opacity:.85}
-.drop-enemy-label{font:900 11px Inter,Arial,sans-serif;fill:#0d0b12}
-.drop-enemy.is-stunned circle{stroke:#2fd3e0;stroke-width:4}
+.drop-sign{paint-order:stroke;stroke:#0d0b12;stroke-width:4}
+.drop-stun{fill:none;stroke:#2fd3e0;stroke-width:3}
+.drop-enemy.is-stunned image{filter:saturate(.3) brightness(1.2)}
+.drop-art image{transform-box:fill-box;transform-origin:50% 88%}
+.drop-art.is-firing image{animation:dropPump .16s ease-out}
+.drop-pulse{fill:none;stroke:#ffb627;stroke-width:3;opacity:.7}
+@keyframes dropPump{40%{transform:scale(1.12,.92)}}
+.drop-legend img{width:28px;height:28px;vertical-align:middle;margin-right:4px}
 .drop-mike-text{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-size:40px;fill:#d9ff6b;stroke:#0d0b12;stroke-width:5;paint-order:stroke}
 .drop-message{margin:0;text-align:center;font-size:11px;font-weight:800;letter-spacing:.06em;color:#f3c86b;min-height:16px;flex-shrink:0}
 .drop-controls{display:grid;gap:6px;flex-shrink:0}
 .drop-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .drop-picker button{display:flex;align-items:center;gap:6px;padding:4px 8px;text-align:left;font-size:10px}
-.drop-picker button svg{width:30px;height:30px;flex-shrink:0}
+.drop-picker button svg{width:38px;height:38px;flex-shrink:0}
 .drop-picker button span{display:grid;line-height:1.15;min-width:0}
 .drop-picker small{font-size:9px;color:#bfa8b8;font-weight:700}
 .drop-picker button[aria-pressed=true]{border-color:#d9ff6b;background:#2a2333;box-shadow:inset 0 0 0 1px #d9ff6b}
@@ -47,7 +53,6 @@
 .drop-card h1{margin:0;font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;font-size:40px;line-height:.95}
 .drop-card p{margin:0;color:#d6c8d2;font-size:14px;line-height:1.45}
 .drop-legend{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;font-weight:800;color:#bfa8b8}
-.drop-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .drop-play{background:#ff6fa8!important;color:#0d0b12!important;border-color:#ff6fa8!important;font-size:15px}
 .drop-note{font-size:11px;color:#9d8796}
 @media (orientation:landscape) and (max-height:540px){
@@ -61,4 +66,4 @@
  .drop-picker button svg{width:24px;height:24px}
  .drop-actions button{font-size:11px}
 }
-@media (prefers-reduced-motion:reduce){.drop-mike-meter s{transition:none}}
+@media (prefers-reduced-motion:reduce){.drop-mike-meter s{transition:none}.drop-art.is-firing image{animation:none}}
