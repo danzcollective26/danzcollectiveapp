@@ -35,7 +35,7 @@ const KartMini = lazy(() => import('./arcade/kart/KartMini'))
 const DropDefense = lazy(() => import('./arcade/drop/DropDefense'))
 const DanzIdleStudio = lazy(() => import('./arcade/idle/DanzIdleStudio'))
 const SeisGame = lazy(() => import('./arcade/seis/SeisGame'))
-import { gameReducer, initialGame, GRID, MAZE_STAGES, swipeDirection, gameLevel, gameTickMs, readSnakeRecord, saveSnakeRecord, type Direction } from './snake'
+import { gameReducer, initialGame, GRID, MAZE_STAGES, swipeDirection, gameLevel, gameTickMs, readSnakeRecord, saveSnakeRecord, jackDailySeed, jackDailyRandom, readJackDaily, saveJackDaily, type Direction } from './snake'
 import content from './content/collective.json'
 import { parseCollective } from './content/collective'
 import DanzMusic from './content/DanzMusic'
@@ -129,11 +129,13 @@ export default function App() {
     flushSync(()=>{ setPage('arcade'); setArcadeGame('snake'); dispatch({type:'ranked',mode,seed}) })
     gameScreen.enter()
   },()=>dispatch({type:'pause'}))
-  const turn = (direction: Direction) => {if(game.seed!==undefined&&competition.run?.status!=='active')return;dispatch({ type: 'input', direction, random: Math.random() })}
+  const turn = (direction: Direction) => {if(game.seed!==undefined&&competition.run?.status!=='active')return;dispatch({ type: 'input', direction, random: game.daily !== undefined ? jackDailyRandom(game.daily, game.steps) : Math.random() })}
   const play = () => { if(game.seed!==undefined&&competition.run?.status!=='active'){if(competition.run?.status!=='saving'&&competition.run?.status!=='error')void competition.start(game.mode);return} if (!game.running) gameScreen.enter(); dispatch({ type: game.running ? 'pause' : 'start' }) }
   useEffect(() => { if (page !== 'arcade' || arcadeGame !== 'snake') gameScreen.leave() }, [page, arcadeGame])
   const [records, setRecords] = useState(() => ({ classic: readSnakeRecord(), maze: readSnakeRecord('maze') }))
   const record = records[game.mode]
+  // Block 4: local daily challenge. Same food for everyone today; it never touches the ranked competition or points.
+  const [dailyBest, setDailyBest] = useState(() => readJackDaily(jackDailySeed()))
   const [showControls, setShowControls] = useState(() => {
     try { return localStorage.getItem('danz-snake-buttons') === 'true' } catch { return false }
   })
@@ -217,13 +219,14 @@ export default function App() {
 
   useEffect(() => {
     if (page !== 'arcade' || arcadeGame !== 'snake' || !game.running) return
-    const timer = window.setTimeout(() => dispatch({ type: 'tick', random: Math.random() }), (game.seed === undefined ? gameTickMs(game.score) : 150 - (gameLevel(game.score) - 1) * 8))
+    const timer = window.setTimeout(() => dispatch({ type: 'tick', random: game.daily !== undefined ? jackDailyRandom(game.daily, game.steps) : Math.random() }), (game.seed === undefined ? gameTickMs(game.score) : 150 - (gameLevel(game.score) - 1) * 8))
     return () => window.clearTimeout(timer)
   }, [page, arcadeGame, game.running, game.score, game.steps])
 
   useEffect(() => {
     if (game.score > record) setRecords(previous => ({ ...previous, [game.mode]: saveSnakeRecord(game.score, game.mode) }))
   }, [game.score, game.mode, record])
+  useEffect(() => { if (game.daily !== undefined && game.score > dailyBest) setDailyBest(saveJackDaily(game.daily, game.score)) }, [game.score, game.daily, dailyBest])
 
   useEffect(() => {
     if (page !== 'arcade' || arcadeGame !== 'snake') return
@@ -480,16 +483,17 @@ export default function App() {
             </div>
             <div ref={gameScreen.panel} className={`game-panel${gameScreen.active ? ' is-immersive' : ''}${showControls ? ' has-controls' : ''}${game.seed!==undefined?' is-ranked':''}${competition.run?.status==='active'?' is-ranked-live':game.seed!==undefined?' is-ranked-result':''}`}>
               {gameScreen.active && <ArcadeLaunch game="snake" running={game.running} onPlay={play} onExit={()=>{gameScreen.leave();go('arcade')}} settings={<button type="button" aria-pressed={showControls} onClick={toggleControls}>BOTONES EN PANTALLA <b>{showControls?'ON':'OFF'}</b></button>}>
-                <SelectionReel label="Modo de Snake" choices={[{id:'classic',name:'CLÁSICO',note:'El cable crece. La crew no espera.'},{id:'maze',name:'LABERINTO',note:'Doce recorridos. Cero choques.'}]} value={game.mode} onChange={id=>{competition.clear();dispatch({type:'mode',mode:id==='maze'?'maze':'classic'})}}/>
+                <SelectionReel label="Modo de Snake" choices={[{id:'classic',name:'CLÁSICO',note:'El cable crece. La crew no espera.'},{id:'maze',name:'LABERINTO',note:'Doce recorridos. Cero choques.'},{id:'daily',name:'RETO DEL DÍA',note:'Misma comida para todos hoy. Tu mejor marca del día.'}]} value={game.daily !== undefined ? 'daily' : game.mode} onChange={id=>{competition.clear();if(id==='daily'){setDailyBest(readJackDaily(jackDailySeed()));dispatch({type:'daily',seed:jackDailySeed()})}else dispatch({type:'mode',mode:id==='maze'?'maze':'classic'})}}/>
                 {game.mode==='maze'&&<SelectionReel compact label="Recorrido del laberinto" choices={MAZE_STAGES.map((name,i)=>({id:String(i+1),name}))} value={String(game.stage)} onChange={id=>{competition.clear();dispatch({type:'maze-level',stage:Number(id)})}}/>}
               </ArcadeLaunch>}
               {gameScreen.active && <div className="game-screen-bar"><span>{GAME_SHORT_TITLE} · {GRID} × {GRID}</span><button type="button" className="outline-btn" onClick={() => { gameScreen.leave(); go('arcade') }}>SALIR DEL JUEGO ↗</button></div>}
               <div className="game-modes" role="group" aria-label="Modo de Snake">
-                <button type="button" aria-pressed={game.mode === 'classic'} onClick={() => {competition.clear();dispatch({ type: 'mode', mode: 'classic' })}}>CLÁSICO</button>
+                <button type="button" aria-pressed={game.mode === 'classic' && game.daily === undefined} onClick={() => {competition.clear();dispatch({ type: 'mode', mode: 'classic' })}}>CLÁSICO</button>
+                <button type="button" aria-pressed={game.daily !== undefined} onClick={() => {competition.clear();setDailyBest(readJackDaily(jackDailySeed()));dispatch({ type: 'daily', seed: jackDailySeed() })}}>RETO DEL DÍA <span>MISMA COMIDA PARA TODOS</span></button>
                 <button type="button" aria-pressed={game.mode === 'maze'} onClick={() => {competition.clear();dispatch({ type: 'mode', mode: 'maze' })}}>LABERINTO <span>{MAZE_STAGES.length} NIVELES</span></button>
               </div>
               {game.mode === 'maze' && <div className="maze-level-picker"><label htmlFor="maze-level">RECORRIDO</label><select id="maze-level" value={game.stage} onChange={event => {competition.clear();dispatch({ type: 'maze-level', stage: Number(event.target.value) })}}>{MAZE_STAGES.map((name, i) => <option key={name} value={i + 1}>{i + 1} · {name}</option>)}</select><span>{game.stage < MAZE_STAGES.length ? `${game.stageGoals}/5 OBJETIVOS` : 'MODO INFINITO'}</span></div>}
-              <div className="game-heading"><span>PUNTOS <strong key={game.score} className={game.score ? 'snake-score-gain' : undefined}>{String(game.score).padStart(4, '0')}</strong></span><span>RÉCORD <strong>{String(record).padStart(4, '0')}</strong></span><span className="snake-stage">NIVEL {game.mode === 'maze' ? game.stage : gameLevel(game.score)}<span className="snake-stage-progress" aria-label={game.mode === 'classic' && gameLevel(game.score) === 10 ? 'Velocidad máxima alcanzada' : game.mode === 'maze' && game.stage === MAZE_STAGES.length ? 'Laberinto infinito' : `${game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10} de 5 objetivos para el siguiente nivel`}>{Array.from({length:5},(_,i)=><i key={i} data-filled={i < (game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10)}/>)}</span></span></div>
+              <div className="game-heading"><span>PUNTOS <strong key={game.score} className={game.score ? 'snake-score-gain' : undefined}>{String(game.score).padStart(4, '0')}</strong></span><span>{game.daily !== undefined ? 'HOY' : 'RÉCORD'} <strong>{String(game.daily !== undefined ? dailyBest : record).padStart(4, '0')}</strong></span><span className="snake-stage">NIVEL {game.mode === 'maze' ? game.stage : gameLevel(game.score)}<span className="snake-stage-progress" aria-label={game.mode === 'classic' && gameLevel(game.score) === 10 ? 'Velocidad máxima alcanzada' : game.mode === 'maze' && game.stage === MAZE_STAGES.length ? 'Laberinto infinito' : `${game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10} de 5 objetivos para el siguiente nivel`}>{Array.from({length:5},(_,i)=><i key={i} data-filled={i < (game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10)}/>)}</span></span></div>
               {gameScreen.active && <SnakeMarquee game={game} artwork={collective.snake} level={game.mode === 'maze' ? game.stage : gameLevel(game.score)} label={game.mode === 'maze' ? MAZE_STAGES[game.stage - 1].toUpperCase() : gameLevel(game.score) === 10 ? 'VELOCIDAD MÁX.' : 'CLÁSICO'} goals={game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10}/>}
               <div className="game-board-space"><div className={`game-board${game.mode === 'maze' ? ' maze-board' : ''}`} data-floor={SNAKE_FLOORS[((game.mode === 'maze' ? game.stage : gameLevel(game.score)) - 1) % SNAKE_FLOORS.length]} style={{ gridTemplateColumns: `repeat(${GRID},1fr)`, gridTemplateRows: `repeat(${GRID},1fr)` }} onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture} role="img" aria-label={`Tablero de Snake${game.mode === 'maze' ? ` laberinto ${game.stage}` : ''}, puntuación ${game.score}`}>
                 {!game.over && <span className="snake-floor-layer" aria-hidden="true"><span className="snake-floor-glow" style={{ left: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].x)) + .5) * 100 / GRID}%`, top: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].y)) + .5) * 100 / GRID}%` }}/>{game.score > 0 && <span key={game.score} className="snake-eat-ring" style={{ left: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].x)) + .5) * 100 / GRID}%`, top: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].y)) + .5) * 100 / GRID}%` }}/>}</span>}
