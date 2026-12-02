@@ -106,10 +106,10 @@ de esa versión, no pruebas nuevas de esta revisión.
 | --- | --- | --- |
 | G02 | Oleadas según BPM aproximado del tema real | Publicado PR 46: reloj del audio, oleadas y Scratch a 127 BPM aproximados. CI 235: 267 internas, 582 navegador y 16 offline correctos. Acceso privado y revisión pública comprobados. |
 | G03 | Funky Fiesta y WTHIMH para Groove | Publicado PR 46: ambos MP3 privados, sesión comprobada y enlaces de 120 s; acceso público rechazado. CI y revisión pública correctos; no hay archivos de audio en GitHub. |
-| G04 | Scratch con desafío rítmico entretenido tipo Guitar Hero | Parcial. Existen patrones temporizados; evaluar beatmap real, lectura y diversión. No declararlo acabado solo por pasar tests. |
+| G04 | Scratch con desafío rítmico entretenido tipo Guitar Hero | Parcial; mejora implementada en rama `feature/groove-rhythm-g04-g07`, no publicada (30/11/2026). Pista de notas en movimiento hacia una línea fija con 3 pulsos de anticipación, aviso «DESPUÉS: …» y juicio PRONTO/TARDE por gesto; puntuación por frase sin cambios. 294 pruebas internas, 84 de navegador de Groove/biblioteca y capturas a 375×812, 320×568 y 844×390 correctas; 8 pruebas de `groove-music.spec.ts` fallan igual en `main` en este PC (reproducción de MP3). Falta prueba táctil en móvil físico, aprobación del propietario y beatmap ligado a la canción real. |
 | G05 | Cortes dirigidos arriba/abajo y secuencias | Publicado y verificado PR 43 (2ac95f3c): cuatro sentidos reales, secuencias numeradas de dos/tres vinilos y +300 al completarlas. CI 230: 253 internas, 564 navegador y 16 offline correctas; capturas y apertura pública revisadas. T01 conserva pruebas físicas. |
 | G06 | Estilos de corte desbloqueables localmente | Trazo Club a los 20 cortes y preferencias persistentes implementados y comprobados. No modifica alcance, puntuación, vidas ni duración. Publicado y verificado, PR 30. |
-| G07 | Variación de cabina, armas y multicortes | Parcial. Cabina detallada, feedback, efectos suaves y cosméticos comprobados; música/BPM real y evaluación de diversión a lo largo de una sesión siguen pendientes. |
+| G07 | Variación de cabina, armas y multicortes | Parcial. Cabina detallada, feedback, efectos suaves y cosméticos comprobados; música/BPM real y evaluación de diversión a lo largo de una sesión siguen pendientes. Scratch (rama `feature/groove-rhythm-g04-g07`, no publicada): tres frases nuevas solo en la fase final (CHIRP RUN, SÍNCOPA, FLARE CORTO; 4–6 gestos, entradas a contratiempo) y ciclo sin repeticiones seguidas. Falta valorar la diversión en una sesión real en móvil. |
 | G08 | Ranking/competición online de Groove | Pendiente; no usar puntuación local como resultado verificado ni conceder DANZPOINTS desde el cliente. |
 
 ### Catálogo y trabajo externo
@@ -699,3 +699,25 @@ Rutas: `/?seccion=arcade&juego=kart` y
 
 Lo deslizante de las barreras laterales de main se conserva. T01 sigue en
 teléfono físico, GPU y FPS medidos. QR sigue aplazado.
+
+## 21. SEIS — petición del propietario, 16/11
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| SE01 | Juego de cartas SEIS en ARCADANZ, contra 1-3 IA, con la regla SEIS y las especiales cerradas | Implementado en la rama de revisión. Motor puro con pruebas, mesa móvil, biblioteca, `/test` y premio validado en servidor. No publicado. Falta la revisión del PR y la prueba de teléfono físico (T01). |
+
+La práctica local no suma DANZPOINTS. El premio de 10 puntos solo sale si el
+servidor rejuega la partida. QR artísticos, música protegida, fotos y el resto
+de pendientes conservan su estado.
+
+## SEIS — mesa premium (28/11/2026, rama `claude/seis`)
+
+- Estado: implementado y probado en local (npm test 303/303; Playwright SEIS + biblioteca 30/30 en escritorio, tableta y móvil). Pendiente: prueba táctil del propietario en el móvil.
+- Integra la rama de la PR #50 y rediseña solo la interfaz; el motor no cambia.
+  - Mesa con tapete, rivales con abanico de cartas y turno iluminado.
+  - Yeppo en bocadillo y guía de turno.
+  - Montón con el color que manda.
+  - Cartas con iconos; al primer toque se explica qué hace la carta y al segundo se juega.
+  - Tutorial de 3 pasos y botón «?».
+  - Más frases de Yeppo.
+- La partida clasificatoria necesita aplicar la migración `20261116193000_danz_seis.sql` (no aplicada). La práctica funciona sin cuenta.

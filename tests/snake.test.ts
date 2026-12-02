@@ -218,3 +218,24 @@ test('al pasar de laberinto se conservan la secuencia de caras y el número de o
   assert.deepEqual(after.eatenFaces,[])
   for(const f of after.foods)assert.ok(![...after.snake,...after.walls].some(p=>p.x===f.x&&p.y===f.y))
 })
+
+test('daily challenge: same day, same food for everyone; restarts keep the challenge and never become ranked', async () => {
+  const { jackDailySeed, jackDailyRandom } = await import('../src/snake.ts')
+  assert.equal(jackDailySeed(new Date(2026, 11, 2, 9)), 20261202)
+  assert.equal(jackDailySeed(new Date(2026, 11, 2, 23)), 20261202)
+  assert.notEqual(jackDailySeed(new Date(2026, 11, 3)), 20261202)
+  for (let step = 0; step < 50; step++) { const r = jackDailyRandom(20261202, step); assert.ok(r >= 0 && r < 1); assert.equal(r, jackDailyRandom(20261202, step)) }
+  assert.notEqual(jackDailyRandom(20261202, 3), jackDailyRandom(20261203, 3))
+  const play = () => {
+    let game = gameReducer(initialGame(), { type: 'daily', seed: 20261202 })
+    game = gameReducer(game, { type: 'start' })
+    for (let i = 0; i < 30 && !game.over; i++) game = gameReducer(game, { type: 'tick', random: jackDailyRandom(20261202, game.steps) })
+    return game
+  }
+  const a = play(), b = play()
+  assert.deepEqual(a.foods, b.foods)
+  assert.equal(a.seed, undefined); assert.equal(a.replay, undefined); assert.equal(a.daily, 20261202)
+  const restarted = gameReducer({ ...a, over: true, running: false }, { type: 'start' })
+  assert.equal(restarted.daily, 20261202); assert.equal(restarted.score, 0)
+  assert.equal(gameReducer(a, { type: 'mode', mode: 'classic' }).daily, undefined)
+})

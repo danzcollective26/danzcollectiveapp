@@ -19,6 +19,10 @@ export type Race = {
 export const KART_WIDTH = 1000, KART_HEIGHT = 720, ROAD_WIDTH = 94, KART_RADIUS = 18
 export const RACE_LAPS = 3, RACE_LIMIT = 180000, KART_RECORD_KEY = 'danzporter-best-v3'
 export const PIT_ENTRY=.015,PIT_EXIT=.15,SERVICE_MS=3500,TOW_MS=3000
+/** Drift charge tiers, as in the genre: blue (short), orange (medium) and purple (long) release boosts. */
+export const DRIFT_TIERS = [.35, .7, 1] as const
+const DRIFT_BOOST = [0, .8, 1.1, 1.45]
+export function driftTier(charge: number): 0 | 1 | 2 | 3 { return charge >= DRIFT_TIERS[2] ? 3 : charge >= DRIFT_TIERS[1] ? 2 : charge >= DRIFT_TIERS[0] ? 1 : 0 }
 export const NO_INPUT: KartInput = { turn: 0, drift: false, brake: false, throttle:0, pit:false }
 const STEP = 1000 / 120
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -153,7 +157,7 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const steering=car.steering+(wanted-car.steering)*Math.min(1,dt*11*stats.grip*(.7+car.tires*.3))
     const drifting=input.drift&&Math.abs(steering)>.18&&car.speed>80&&!input.brake
     let charge=drifting?Math.min(1,car.charge+dt*.7*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
-    if(car.drifting&&!input.drift&&car.charge>=.35){boosting=.55+car.charge*.85;charge=0}
+    if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)];charge=0}
     const pedal=clamp(Number.isFinite(input.throttle)?input.throttle!:0,0,1)
     // Drift also applies gas, allowing steering + drift with two thumbs.
     const throttle=input.brake?0:boosting>0||input.drift?1:pedal

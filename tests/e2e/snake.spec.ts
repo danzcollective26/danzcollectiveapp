@@ -269,3 +269,13 @@ test('a cancelled secondary pointer never steals the live Snake swipe', async ({
     await cdp.detach()
   }
 })
+
+test('reto del día: se elige en el menú, marca HOY y no abre la competición', async ({ page }) => {
+  await openArcade(page)
+  await selectReel(page,'Modo de Snake','RETO DEL DÍA')
+  await expect(page.locator('.game-heading')).toContainText('HOY')
+  await expect(page.locator('.game-board > .wall')).toHaveCount(0)
+  await playSnake(page)
+  await expect(page.locator('.game-panel')).not.toHaveClass(/is-ranked/)
+  await expect(page.locator('.game-competition-status')).toHaveCount(0)
+})
