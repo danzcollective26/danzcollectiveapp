@@ -104,6 +104,12 @@ pruebas de navegador del juego y capturas a 375×812 y 844×390 sin errores.
 - [ ] DANZPORTER (#133): las chispas cambian a azul, naranja y morado al mantener el derrape, y el turbo se nota más largo.
 - [ ] DROP DEFENSE (#134): el botón ×2 acelera y vuelve a ×1.
 
+### 9. Resto del bloque 4 (vista previa única)
+
+- [ ] Groove (#135): Ajustes → Sincronía de audio → MEDIR CON 8 CLICS, con y sin auriculares Bluetooth. Después, en Scratch Session, los giros a tiempo salen PERFECTO y se ve el desvío en ms.
+- [ ] Jack (#136): modo RETO DEL DÍA, marca HOY y no pide iniciar sesión ni abre la competición.
+- [ ] DROP (#134): el botón de Mike muestra el nivel y sube tras cada uso.
+
 ## Atasco de PR abiertos (para decidir, no para probar todavía)
 
 A 30/11/2026 hay 30 PR abiertos, la mayoría borradores. La IA no pedirá probarlos
