@@ -100,7 +100,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       <div className="drop-actions">
         <button type="button" className="drop-fast" aria-pressed={fast} onClick={() => setFast(value => !value)} aria-label={fast ? 'Velocidad normal' : 'Acelerar a doble velocidad'}>{fast ? '×2' : '×1'}</button>
         <button type="button" className="drop-next" disabled={game.phase !== 'build'} onClick={() => commit(callWave(state.current))}>SIGUIENTE OLEADA</button>
-        <button type="button" className="drop-mike" disabled={game.phase !== 'wave' || game.mike < MIKE_FULL} onClick={() => commit(useMike(state.current))}>{game.mike >= MIKE_FULL ? 'MIKE LISTO ⚡' : `MIKE ${game.mike}/${MIKE_FULL}`}</button>
+        <button type="button" className="drop-mike" disabled={game.phase !== 'wave' || game.mike < MIKE_FULL} onClick={() => commit(useMike(state.current))}>{game.mike >= MIKE_FULL ? `MIKE NV${game.mikeLevel} LISTO ⚡` : `MIKE NV${game.mikeLevel} · ${game.mike}/${MIKE_FULL}`}</button>
       </div>
     </div>
     {!running && <div className="drop-overlay" role="dialog" aria-label="Menú de DROP DEFENSE">
