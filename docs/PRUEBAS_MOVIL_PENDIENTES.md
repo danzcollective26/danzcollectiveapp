@@ -110,6 +110,14 @@ pruebas de navegador del juego y capturas a 375×812 y 844×390 sin errores.
 - [ ] Jack (#136): modo RETO DEL DÍA, marca HOY y no pide iniciar sesión ni abre la competición.
 - [ ] DROP (#134): el botón de Mike muestra el nivel y sube tras cada uso.
 
+### 10. Navegación en 5 destinos y Noches (#137, vista previa del PR)
+
+- [ ] La barra INICIO · NOCHES · MÚSICA · ARCADE · TÚ se lee bien y cada pestaña lleva a su sitio.
+- [ ] Tú abre pasaporte, puntos, fotos, DANZFLOR y cuenta; la pestaña TÚ queda marcada.
+- [ ] Noches sin datos muestra «Pronto anunciamos la próxima noche»; tras aplicar la migración y añadir una noche, aparece en Inicio y en Noches.
+- [ ] Ficha: entradas, Me apunto, calendario y compartir en el móvil.
+- [ ] Un enlace antiguo (?seccion=pasaporte) sigue abriendo su sección.
+
 ## Atasco de PR abiertos (para decidir, no para probar todavía)
 
 A 30/11/2026 hay 30 PR abiertos, la mayoría borradores. La IA no pedirá probarlos
