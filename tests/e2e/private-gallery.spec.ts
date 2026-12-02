@@ -1,3 +1,4 @@
+import { navigateSection } from './sectionNavigation'
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { installMockSession, mockSupabase, supabaseHost, switchMockSession, USER_B } from './helpers/supabase'
@@ -14,7 +15,7 @@ const secondPath = `${EVENT_B}/second-private.png`
 
 async function openPrivateGallery(page: Page) {
   await page.goto('/')
-  await page.getByRole('navigation').getByRole('button', { name: 'FOTOS', exact: true }).click()
+  await navigateSection(page, 'FOTOS')
   await expect(page.getByRole('button', { name: 'Galerías privadas', exact: true })).toHaveAttribute('aria-pressed', 'true')
 }
 

@@ -206,3 +206,4 @@
 .danz-home-priority .danz-wallet-link:hover{border-color:#c0a9d4}
 @media(max-width:850px){.danz-home-priority{grid-template-columns:minmax(0,1fr)}.danz-home-priority>.danz-home-photo{grid-column:auto}.danz-home-priority .danz-wallet-link{min-height:165px}.danz-home-priority>.danz-home-arcade{min-height:305px}.danz-home-priority .danz-wallet-stack{width:132px;height:118px}}
 @media(max-width:430px){.danz-home-priority{gap:12px}.danz-home-priority>.danz-home-photo{min-height:320px}.danz-home-priority .danz-wallet-link{padding:17px 12px;gap:12px}.danz-home-priority .danz-wallet-stack{width:105px;height:108px}.danz-home-priority .danz-wallet-home-copy>strong{font-size:clamp(19px,5vw,26px)}.danz-home-priority>.danz-home-arcade{min-height:290px}}
+.game-modes button:nth-child(3){grid-column:1/-1}

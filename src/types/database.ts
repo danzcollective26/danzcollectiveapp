@@ -136,6 +136,57 @@ export type Database = {
         }
         Relationships: []
       }
+      danz_nights: {
+        Row: {
+          address: string | null
+          city: string | null
+          created_at: string
+          ends_at: string | null
+          id: string
+          lineup: Json
+          poster_url: string | null
+          slug: string
+          starts_at: string
+          status: string
+          ticket_url: string | null
+          title: string
+          updated_at: string
+          venue: string | null
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          lineup?: Json
+          poster_url?: string | null
+          slug: string
+          starts_at: string
+          status?: string
+          ticket_url?: string | null
+          title: string
+          updated_at?: string
+          venue?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          lineup?: Json
+          poster_url?: string | null
+          slug?: string
+          starts_at?: string
+          status?: string
+          ticket_url?: string | null
+          title?: string
+          updated_at?: string
+          venue?: string | null
+        }
+        Relationships: []
+      }
       danz_photo_reports: {
         Row: {
           created_at: string
@@ -251,6 +302,8 @@ export type Database = {
       danz_instagram_review: { Args:{p_user:string;p_code:string;p_approve:boolean}; Returns:undefined }
       danz_snake_start: { Args: {p_id:string;p_mode:string;p_alias:string}; Returns:Json }
       danz_snake_submit: { Args: {p_id:string;p_moves:string}; Returns:Json }
+      danz_seis_start: { Args: { p_id: string; p_opponents: number; p_level: string; p_alias: string }; Returns: Json }
+      danz_seis_submit: { Args: { p_id: string; p_actions: string }; Returns: Json }
       danz_snake_board: { Args: {p_mode:string;p_period:string}; Returns:Json }
       danz_points_summary: { Args: Record<string, never>; Returns: Json }
       danz_points_suggest: { Args: { p_id: string; p_kind: string; p_body: string }; Returns: string }

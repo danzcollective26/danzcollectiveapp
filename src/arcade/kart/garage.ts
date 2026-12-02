@@ -18,7 +18,7 @@ export const DRIVERS = [
   { id:'courier',name:'NIGHT COURIER',color:'#c99945',helmet:'#233138' },
   { id:'mechanic',name:'PIT CREW',color:'#826c57',helmet:'#e4d1b0' },
 ] as const
-export const KART_COLORS=['#edb644','#d9fa69','#82dadd','#f595b7','#e8e3d0','#f27452'] as const
+export const KART_COLORS=['#ffb627','#c6ff3d','#2fd3e0','#ff6fa8','#f4efe0','#ff5a3c'] as const
 export type ChassisId=typeof CHASSIS[number]['id']
 export type WheelId=typeof WHEELS[number]['id']
 export type DriverId=typeof DRIVERS[number]['id']
@@ -47,8 +47,8 @@ export const buildKey=(build:KartBuild)=>`${build.chassis}:${build.wheels}`
 export const buildName=(build:KartBuild)=>`${CHASSIS.find(c=>c.id===build.chassis)?.name??'CLUB 01'} / ${WHEELS.find(w=>w.id===build.wheels)?.name??'STREET'}`
 
 export const VENUES=[
-  {id:'harbor',name:'MUELLE DANZ',note:'Petróleo, hormigón y crew.',ground:'#59655f',water:'#355b64',curb:'#bccf8c',sky:'#173741',sun:'#ffead2',road:'#b9c3c3'},
-  {id:'night',name:'ÚLTIMO SERVICIO',note:'Noche de terminal. Luces ámbar.',ground:'#29353e',water:'#142c3c',curb:'#e0aa48',sky:'#0b1725',sun:'#ffd28c',road:'#87959f'},
-  {id:'paddock',name:'CREW PADDOCK',note:'Tarde cálida de pruebas.',ground:'#928e75',water:'#597d7d',curb:'#d5ddab',sky:'#455c5c',sun:'#fff0cc',road:'#c7c5b3'},
+  {id:'harbor',name:'MUELLE DANZ',note:'Petróleo, hormigón y crew.',ground:'#5d7a63',water:'#1c6f86',curb:'#d2ef7a',sky:'#14485a',sun:'#ffead2',road:'#b9c3c3'},
+  {id:'night',name:'ÚLTIMO SERVICIO',note:'Noche de terminal. Luces ámbar.',ground:'#2b3b4a',water:'#0f3a57',curb:'#ffb347',sky:'#0b1a2e',sun:'#ffd28c',road:'#87959f'},
+  {id:'paddock',name:'CREW PADDOCK',note:'Tarde cálida de pruebas.',ground:'#a2996a',water:'#2f8f90',curb:'#e6f27a',sky:'#3d6e6e',sun:'#fff0cc',road:'#c7c5b3'},
 ] as const
 export type VenueId=typeof VENUES[number]['id']

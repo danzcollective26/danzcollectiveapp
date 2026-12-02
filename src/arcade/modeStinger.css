@@ -1,0 +1,28 @@
+/* C1 · per-mode entrance card and world backgrounds for DANZ Collecta. Visual only; click-through. */
+.mode-stinger{position:fixed;inset:0;z-index:1200;display:grid;place-content:center;justify-items:center;gap:10px;pointer-events:none;text-align:center;animation:mode-stinger 1.4s cubic-bezier(.2,.8,.2,1) both}
+.mode-stinger strong{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-size:clamp(40px,11vw,92px);line-height:.9;letter-spacing:.02em;padding:12px 22px;transform:rotate(-3deg)}
+.mode-stinger small{font-size:clamp(10px,2.6vw,14px);font-weight:900;letter-spacing:.16em}
+.mode-stinger-arena{background:linear-gradient(180deg,#06201ccc,#06201c00 70%)}
+.mode-stinger-arena strong{color:#0b1715;background:#d9ff6b;box-shadow:0 0 40px #1fe0c180}.mode-stinger-arena small{color:#1fe0c1}
+.mode-stinger-cpu{background:radial-gradient(circle,#4a0d0dcc,#1a050500 70%)}
+.mode-stinger-cpu strong{color:#fff1ee;background:#c0261c;box-shadow:0 0 50px #ff3b3b90}.mode-stinger-cpu small{color:#ff8a7a}
+.mode-stinger-chase{background:linear-gradient(180deg,#2a1a0acc,#2a1a0a00 70%)}
+.mode-stinger-chase strong{color:#2b1d0c;background:#f3dfb5;border:4px solid #a86a42;transform:rotate(-6deg) scale(1.02)}.mode-stinger-chase small{color:#f3c86b}
+@keyframes mode-stinger{0%{opacity:0;transform:scale(1.25)}14%{opacity:1;transform:scale(1)}78%{opacity:1}100%{opacity:0;transform:scale(.98)}}
+@media (prefers-reduced-motion:reduce){.mode-stinger{animation:mode-stinger-fade 1.4s linear both}}
+@keyframes mode-stinger-fade{0%,100%{opacity:0}12%,80%{opacity:1}}
+
+/* Worlds: screen backgrounds per mode. */
+.arena-game:not(.arena-solo){background:radial-gradient(ellipse at 50% 0,#14423b,#071311 72%)}
+.arena-game.arena-solo{background:radial-gradient(ellipse at 50% 0,#4a1418,#100608 72%)}
+.chase-game.chase-game{background:radial-gradient(ellipse at 50% 0,#4a3317,#160f08 74%)}
+/* Último turno: a slow red alarm light sweeps the screen (static with reduced motion). */
+/* z-index:-1 paints it above the screen background but below every child, without changing their positioning. */
+.arena-game.arena-solo::before{content:'';position:fixed;inset:-30%;z-index:-1;pointer-events:none;background:conic-gradient(from 0deg at 50% 50%,#ff3b3b00 0deg,#ff3b3b22 18deg,#ff3b3b00 40deg,#ff3b3b00 180deg,#ff3b3b1a 198deg,#ff3b3b00 220deg);animation:alarm-sweep 4s linear infinite}
+@keyframes alarm-sweep{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.arena-game.arena-solo::before{animation:none}}
+
+/* C2 · Blender-rendered stage behind the board, one per mode. The overlay keeps HUD and controls readable. */
+.arena-game:not(.arena-solo){background:linear-gradient(#071311a6,#07131140 30%,#07131140 70%,#071311b3),url(/arcade/collecta/stage-arena.webp) center/cover no-repeat,#071311}
+.arena-game.arena-solo{background:linear-gradient(#100608a6,#10060840 30%,#10060840 70%,#100608b3),url(/arcade/collecta/stage-cpu.webp) center/cover no-repeat,#100608}
+.chase-game.chase-game{background:linear-gradient(#160f08a6,#160f0840 30%,#160f0840 70%,#160f08b3),url(/arcade/collecta/stage-chase.webp) center/cover no-repeat,#160f08}

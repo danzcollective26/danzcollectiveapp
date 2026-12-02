@@ -34,7 +34,9 @@ export function prepareOffline(container: ServiceWorkerContainer, observer: Offl
   }
   const timeout = setTimeout(fail, observer.timeoutMs ?? 20_000)
 
-  const watch = (registration: ServiceWorkerRegistration) => {
+  // Some in-app browsers (and blocked or private modes) resolve ready/register without a registration.
+  const watch = (registration: ServiceWorkerRegistration | undefined | null) => {
+    if (!registration) { fail(); return }
     if (!current) return
     const inspect = () => {
       if (!current) return

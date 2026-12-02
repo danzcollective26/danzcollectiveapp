@@ -1,7 +1,8 @@
 import CollectaMatchMenu from '../CollectaMatchMenu'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import GameSurface from '../GameSurface'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import ModeStinger from '../ModeStinger'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { createArena, pauseArena, placeBomb, startArena, stepArena, ROUND_MS, type Arena, type Direction, type PlayerId } from './engine'
 import { createArenaRenderer } from './renderer'
 import { createArenaBot, thinkArenaBot } from './bot'
@@ -123,6 +124,9 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   const release = (event: PointerEvent<HTMLButtonElement>) => { pointers.current.delete(event.pointerId) }
   const active = hud.phase === 'playing'
   const over = hud.phase === 'round-over' || hud.phase === 'match-over'
+  // A1: closing-time lights over the last 15 s of a round. Visual only — rules and timing are untouched.
+  const closing = active ? Math.max(0, Math.min(1, (hud.elapsed - (ROUND_MS - 15_000)) / 15_000)) : 0
+  const closingLeft = Math.max(0, Math.ceil((ROUND_MS - hud.elapsed) / 1000))
   const duelTitle = hud.phase === 'paused' ? 'RECUENTO.' : over ? hud.winner === 'draw' ? 'NI UNO RECOGE.' : `P${Number(hud.winner)+1} ${hud.winner === 0 ? 'PONE ORDEN.' : 'SE ESCAQUEA.'}` : 'ÚLTIMO AVISO.'
   const title = solo ? (hud.phase === 'paused' ? 'PAUSA DE CIERRE.' : over ? hud.winner === 'draw' ? 'OTRO TEMA MÁS.' : hud.winner === 0 ? 'TURNO CERRADO.' : 'LA CREW SE CUELA.' : 'ÚLTIMO TURNO.') : duelTitle
   const controller = (id: PlayerId) => <section className={`arena-controller arena-p${id + 1} versus-controller versus-p${id + 1}`} aria-label={`Mando del jugador ${id + 1}`}><div className="versus-face">
@@ -134,9 +138,11 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   </div></div></section>
 
   return <section ref={panel} tabIndex={-1} className={`arena-game${solo ? ' arena-solo' : ''}`} aria-label={solo ? 'Arena DANZ, contra la máquina' : 'Arena DANZ, duelo local'} data-opponent={opponent} data-view={landscape ? 'landscape' : 'portrait'} data-phase={hud.phase} data-p1={`${hud.players[0].x},${hud.players[0].y}`} data-p2={`${hud.players[1].x},${hud.players[1].y}`} data-bombs={hud.bombs.length} data-elapsed={Math.floor(hud.elapsed)} data-round={hud.round}>
+    <ModeStinger mode={solo ? 'cpu' : 'arena'} phase={hud.phase} round={hud.round}/>
     <header className="arena-top" aria-hidden={!active}><button type="button" onClick={exit} aria-label="Salir de Arena DANZ">← MODOS</button><div><strong>COLLECTA <em>{solo ? 'SOLO' : 'ARENA'}</em></strong><span>{solo ? 'ÚLTIMO TURNO · CREW AUTOMÁTICA' : 'CIERRE DE PISTA · EL ÚLTIMO TURNO'}</span></div><button type="button" disabled={!active && hud.phase !== 'paused'} onClick={() => active ? pause() : play()}>{hud.phase === 'paused' ? 'REANUDAR' : 'PAUSAR'}</button></header>
     <div className="arena-round"><span>RONDA {hud.round.toString().padStart(2, '0')}</span><strong aria-label="Tiempo de la ronda">{Math.max(0, Math.ceil((ROUND_MS - hud.elapsed) / 1000))}<small>s</small></strong><span>{solo ? <span aria-label="Victorias de la crew automática">CREW {hud.scores[1]}/3</span> : 'PRIMERO EN GANAR 3'}</span></div>
     <div className="arena-layout versus-layout" aria-hidden={!active}>{controller(0)}<GameSurface ratio={11/9} className="arena-board-wrap versus-board"><div className="arena-board" ref={host} role="img" aria-label="Pista de Arena DANZ con dos jugadores, altavoces y cajas destructibles" data-ready={ready}/>
+      {closing > 0 && <div className="arena-closing" aria-hidden="true" data-final={closingLeft <= 5 || undefined} style={{ '--closing': closing } as CSSProperties}><span>{closingLeft <= 5 ? `SEGURIDAD APAGA LAS LUCES · ${closingLeft}` : 'ÚLTIMOS 15 s · CIERRE DE PISTA'}</span></div>}
 
     </GameSurface>{!solo && controller(1)}</div>
     <footer className="arena-note">{solo ? 'PRÁCTICA LOCAL · RIVAL AUTOMÁTICO' : 'PRÁCTICA LOCAL'} <span>Disco de aviso: 1,9 s · Flightcases y altavoces frenan la onda · + alcance / ◉ disco extra</span></footer>

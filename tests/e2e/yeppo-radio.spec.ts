@@ -1,9 +1,10 @@
+import { expectSectionActive, navigateSection } from './sectionNavigation'
 import {test,expect} from '@playwright/test'
 test('Yeppo peeks on the first visit and introduces DANZ after the first section tap',async({page})=>{
  await page.addInitScript(()=>{localStorage.removeItem('danz-yeppo-welcome-v1');localStorage.removeItem('danz-yeppo-enabled-v1')})
  await page.goto('/')
  await expect(page.getByLabel('Yeppo asomándose')).toBeVisible()
- await page.getByRole('navigation').getByRole('button',{name:'ARCADANZ',exact:true}).click()
+ await page.getByRole('navigation').getByRole('button',{name:'ARCADE',exact:true}).filter({visible:true}).first().click()
  const welcome=page.getByRole('region',{name:'Yeppo te presenta DANZ'})
  await expect(welcome).toBeVisible()
  await expect(welcome.getByText('FOTOS',{exact:true})).toBeVisible()
@@ -21,7 +22,7 @@ test('disabling Yeppo prevents first-use teaser',async({page})=>{
  await page.addInitScript(()=>{localStorage.setItem('danz-yeppo-enabled-v1','false');localStorage.removeItem('danz-yeppo-welcome-v1')})
  await page.goto('/')
  await expect(page.getByLabel('Yeppo asomándose')).toHaveCount(0)
- await page.getByRole('navigation').getByRole('button',{name:'ARCADANZ',exact:true}).click()
+ await page.getByRole('navigation').getByRole('button',{name:'ARCADE',exact:true}).filter({visible:true}).first().click()
  await expect(page.getByRole('region',{name:'Yeppo te presenta DANZ'})).toHaveCount(0)
 })
 test('radio starts minimized, opens the seven-track queue and minimizes without blocking navigation',async({page})=>{
@@ -35,8 +36,8 @@ test('radio starts minimized, opens the seven-track queue and minimizes without 
  await expect(radio.locator('.danz-radio-queue li')).toHaveCount(7)
  await radio.getByRole('button',{name:'Minimizar reproductor'}).click()
  await expect(radio).toHaveClass(/danz-radio-mini/)
- await page.getByRole('navigation').getByRole('button',{name:'FOTOS',exact:true}).click()
- await expect(page.getByRole('navigation').getByRole('button',{name:'FOTOS',exact:true})).toHaveAttribute('aria-current','page')
+ await navigateSection(page,'FOTOS')
+ await expectSectionActive(page,'FOTOS')
  await expect(page).toHaveURL(/seccion=fotos/)
 })
 
@@ -49,7 +50,7 @@ test('returning visitor gets one lightweight Yeppo wink without a blocking welco
  await page.goto('/')
  await expect(page.getByLabel('Yeppo te saluda')).toBeVisible()
  await expect(page.getByRole('region',{name:'Yeppo te presenta DANZ'})).toHaveCount(0)
- await page.getByRole('navigation').getByRole('button',{name:'FOTOS',exact:true}).click()
+ await navigateSection(page,'FOTOS')
  await expect(page.getByLabel('Yeppo te saluda')).toHaveCount(0)
  await page.reload()
  await expect(page.getByLabel('Yeppo te saluda')).toHaveCount(0)
@@ -69,7 +70,7 @@ test('Yeppo offers optional guided conversation and navigates to photos without 
  await dialogue.getByRole('button',{name:'¿Dónde están mis fotos?'}).click()
  await expect(dialogue.getByRole('button',{name:/IR A FOTOS/})).toBeVisible()
  await dialogue.getByRole('button',{name:/IR A FOTOS/}).click()
- await expect(page.getByRole('navigation').getByRole('button',{name:'FOTOS',exact:true})).toHaveAttribute('aria-current','page')
+ await expectSectionActive(page,'FOTOS')
  await expect(dialogue).toHaveCount(0)
  await expect(page).toHaveURL(/seccion=fotos/)
  await page.goBack()
