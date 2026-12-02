@@ -6,7 +6,8 @@
 export type DefenseType = 'altavoz' | 'luz' | 'barrera'
 export type EnemyType = 'waterparty' | 'guysong' | 'tentacion' | 'hippies' | 'multipasao'
 export type Point = { x: number; y: number }
-export type Defense = { pad: number; type: DefenseType; level: 1 | 2 | 3; cooldown: number; shotAt: number; target: number | null }
+export type DefenseBranch = 'a' | 'b'
+export type Defense = { pad: number; type: DefenseType; level: 1 | 2 | 3; cooldown: number; shotAt: number; target: number | null; branch?: DefenseBranch }
 export type Enemy = { id: number; type: EnemyType; distance: number; hp: number; maxHp: number; slowUntil: number; stunUntil: number }
 export type DropPhase = 'ready' | 'build' | 'wave' | 'paused' | 'won' | 'lost'
 export type DropState = {
@@ -65,9 +66,18 @@ export function waveQueue(wave: number): { type: EnemyType; at: number }[] {
   return mixed.map((type, i) => ({ type, at: i * gap }))
 }
 const hpFor = (type: EnemyType, wave: number) => ENEMIES[type].hp * (1 + (wave - 1) * 0.5)
+/** Upgrade paths (block 4, as in Bloons TD 6): from level 2 each defense follows one of two branches. */
+export const BRANCHES: Record<DefenseType, Record<DefenseBranch, { name: string; note: string }>> = {
+  altavoz: { a: { name: 'SUBWOOFER', note: 'Más daño por golpe' }, b: { name: 'LINE ARRAY', note: 'Más alcance y cadencia' } },
+  luz: { a: { name: 'ESTROBO BLANCO', note: 'Más daño en el área' }, b: { name: 'LÁSER', note: 'Más alcance y cadencia' } },
+  barrera: { a: { name: 'VALLA DOBLE', note: 'Frena todavía más' }, b: { name: 'CORDÓN VIP', note: 'Cubre más pista' } },
+}
 export const defenseStats = (d: Defense) => {
-  const base = DEFENSES[d.type]
-  return { range: base.range + (d.level - 1) * 14, damage: base.damage * (1 + (d.level - 1) * 0.45), cooldown: base.cooldown, slow: d.type === 'barrera' ? 0.5 - (d.level - 1) * 0.08 : 1 }
+  const base = DEFENSES[d.type], n = d.level - 1
+  let range = base.range + n * 14, damage = base.damage * (1 + n * 0.45), cooldown = base.cooldown, slow = d.type === 'barrera' ? 0.5 - n * 0.08 : 1
+  if (d.branch === 'a') { if (d.type === 'barrera') slow -= n * 0.06; else damage *= 1 + n * 0.25 }
+  if (d.branch === 'b') { range += n * (d.type === 'barrera' ? 28 : 18); if (d.type !== 'barrera') cooldown *= 1 - n * 0.12 }
+  return { range, damage, cooldown, slow: Math.max(0.15, slow) }
 }
 export const upgradeCost = (d: Defense) => Math.round(DEFENSES[d.type].cost * (d.level === 1 ? 0.9 : 1.4))
 
@@ -90,11 +100,22 @@ export function buildDefense(s: DropState, pad: number, type: DefenseType): Drop
     if (existing.level >= 3) return { ...s, message: 'Esa defensa ya está al máximo.' }
     const cost = upgradeCost(existing)
     if (s.money < cost) return { ...s, message: `Faltan ${cost - s.money} de caja para mejorarla.` }
-    return { ...s, money: s.money - cost, defenses: s.defenses.map(d => d === existing ? { ...d, level: (d.level + 1) as 2 | 3 } : d), message: `${DEFENSES[existing.type].name} a nivel ${existing.level + 1}.` }
+    return upgradeDefense(s, pad, existing.branch ?? 'a')
   }
   const cost = DEFENSES[type].cost
   if (s.money < cost) return { ...s, message: `Faltan ${cost - s.money} de caja.` }
   return { ...s, money: s.money - cost, defenses: [...s.defenses, { pad, type, level: 1, cooldown: 0, shotAt: -1e9, target: null }], message: `${DEFENSES[type].name} montado.` }
+}
+/** Upgrades a built defense; the first upgrade fixes its branch, later ones keep it. */
+export function upgradeDefense(s: DropState, pad: number, branch: DefenseBranch): DropState {
+  if (!['build', 'wave'].includes(s.phase)) return s
+  const existing = s.defenses.find(d => d.pad === pad)
+  if (!existing) return s
+  if (existing.level >= 3) return { ...s, message: 'Esa defensa ya está al máximo.' }
+  const cost = upgradeCost(existing)
+  if (s.money < cost) return { ...s, message: `Faltan ${cost - s.money} de caja para mejorarla.` }
+  const chosen = existing.branch ?? branch
+  return { ...s, money: s.money - cost, defenses: s.defenses.map(d => d === existing ? { ...d, level: (d.level + 1) as 2 | 3, branch: chosen } : d), message: `${BRANCHES[existing.type][chosen].name} · nivel ${existing.level + 1}.` }
 }
 export function callWave(s: DropState): DropState {
   return s.phase === 'build' ? beginWave(s) : s
