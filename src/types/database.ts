@@ -136,6 +136,57 @@ export type Database = {
         }
         Relationships: []
       }
+      danz_nights: {
+        Row: {
+          address: string | null
+          city: string | null
+          created_at: string
+          ends_at: string | null
+          id: string
+          lineup: Json
+          poster_url: string | null
+          slug: string
+          starts_at: string
+          status: string
+          ticket_url: string | null
+          title: string
+          updated_at: string
+          venue: string | null
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          lineup?: Json
+          poster_url?: string | null
+          slug: string
+          starts_at: string
+          status?: string
+          ticket_url?: string | null
+          title: string
+          updated_at?: string
+          venue?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          lineup?: Json
+          poster_url?: string | null
+          slug?: string
+          starts_at?: string
+          status?: string
+          ticket_url?: string | null
+          title?: string
+          updated_at?: string
+          venue?: string | null
+        }
+        Relationships: []
+      }
       danz_photo_reports: {
         Row: {
           created_at: string

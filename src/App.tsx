@@ -18,6 +18,8 @@ import EventPassport from './events/EventPassport'
 import PwaControls from './pwa/PwaControls'
 import { captureLaunchPass, PASS_CHANGE_EVENT, PENDING_PASS_KEY, PENDING_PASSES_KEY, readPendingPasses } from './events/pass'
 import { usePendingPassRedemption } from './events/usePendingPassRedemption'
+import NightsAgenda, { NextNightCard, useNights } from './events/NightsAgenda'
+import TuHub from './ui/TuHub'
 import { useAdminAccess } from './admin/access'
 import type { AdminMfaEnrollment } from './admin/AdminMfa'
 const AdminPanel = lazy(() => import('./admin/AdminPanel'))
@@ -54,25 +56,25 @@ import DanzRadio from './music/DanzRadio'
 
 const collective = parseCollective(content)
 
-type Page = 'inicio' | 'pasaporte' | 'fotos' | 'arcade' | 'danzers' | 'danzin' | 'danzflor' | 'danzpoints' | 'cuenta' | 'admin'
+type Page = 'inicio' | 'pasaporte' | 'fotos' | 'arcade' | 'danzers' | 'danzin' | 'danzflor' | 'danzpoints' | 'cuenta' | 'admin' | 'tu'
 function locationPage(): Page {
   const params = new URLSearchParams(window.location.search)
   if (params.get('panel') === 'admin') return 'admin'
   const value = params.get('seccion')
   if (value === 'musica') return 'danzin'
-  return ['inicio', 'pasaporte', 'fotos', 'arcade', 'danzers', 'danzin', 'danzflor', 'danzpoints', 'cuenta', 'admin'].includes(value ?? '') ? value as Page : 'inicio'
+  if (value === 'noches') return 'danzers'
+  return ['inicio', 'pasaporte', 'fotos', 'arcade', 'danzers', 'danzin', 'danzflor', 'danzpoints', 'cuenta', 'admin', 'tu'].includes(value ?? '') ? value as Page : 'inicio'
 }
+// Approved 02/12: five destinations. Old sections stay reachable from Tú, Noches and Inicio, and their URLs keep working.
 const pages: { id: Page; label: string }[] = [
   { id: 'inicio', label: 'INICIO' },
-  { id: 'pasaporte', label: 'PASAPORTE' },
-  { id: 'fotos', label: 'FOTOS' },
-  { id: 'arcade', label: 'ARCADANZ' },
-  { id: 'danzers', label: 'DANZERS' },
-  { id: 'danzin', label: 'DANZ IN' },
-  { id: 'danzflor', label: 'DANZFLOR' },
-  { id: 'danzpoints', label: 'DANZPOINTS' },
-  { id: 'cuenta', label: 'CUENTA' },
+  { id: 'danzers', label: 'NOCHES' },
+  { id: 'danzin', label: 'MÚSICA' },
+  { id: 'arcade', label: 'ARCADE' },
+  { id: 'tu', label: 'TÚ' },
 ]
+const TU_GROUP: Page[] = ['tu', 'pasaporte', 'danzpoints', 'cuenta', 'fotos', 'danzflor', 'admin']
+const navGroup = (page: Page): Page => TU_GROUP.includes(page) ? 'tu' : page
 
 function Arrow() { return <svg aria-hidden="true" className="arrow" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 19 19 5M5 5h14v14" /></svg> }
 const launchPass = captureLaunchPass()
@@ -84,6 +86,7 @@ function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' |
 
 export default function App() {
   const auth = useAuth()
+  const nights = useNights(auth.client)
   const [collectaControls, setCollectaControls] = useState(readCollectaControls)
   useEffect(() => saveCollectaControls(collectaControls), [collectaControls])
   const [yeppoDemo, setYeppoDemo] = useState<YeppoDemoRequest>({ id: 0, move: 'stroll' })
@@ -249,6 +252,7 @@ export default function App() {
     url.searchParams.delete('juego')
     if (destination !== 'danzflor') url.searchParams.delete('producto')
     if (destination !== 'admin' && destination !== 'fotos') url.searchParams.delete('album')
+    if (destination !== 'danzers') url.searchParams.delete('noche')
     if (destination !== 'cuenta') url.searchParams.delete('vincular')
     else if (instagramRequested) url.searchParams.set('vincular', 'instagram')
     if (destination === 'inicio') url.searchParams.delete('seccion')
@@ -351,11 +355,10 @@ export default function App() {
         </button>
         <nav className="desktop-nav" aria-label="Navegación principal">
           {pages.map((item) => (
-            <button key={item.id} onClick={() => go(item.id)} className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined}>
+            <button key={item.id} onClick={() => go(item.id)} className={navGroup(page) === item.id ? 'active' : ''} aria-current={navGroup(page) === item.id ? 'page' : undefined}>
               {item.label}
             </button>
           ))}
-          {admin.member && !admin.loading && <button onClick={() => go('admin')} className={page === 'admin' ? 'active' : ''}>ADMINISTRAR</button>}
         </nav>
         {auth.user && <span className="build-tag"><span className="status-dot"/> CONECTADO</span>}
       </header>
@@ -380,6 +383,7 @@ export default function App() {
               </div>
             </section>
 
+            <div className="content"><NextNightCard result={nights} onOpen={slug => { const url = new URL(window.location.href); url.searchParams.set('noche', slug); try { window.history.replaceState(window.history.state, '', url) } catch { /* The agenda opens on its list. */ } go('danzers') }}/></div>
             <section className="danz-home-priority content" aria-label="Descubre DANZ">
               <button className="feature photo-feature danz-home-photo" onClick={() => go('fotos')}>
                 <span className="feature-top"><span>01 / NUESTRAS NOCHES</span><Arrow /></span>
@@ -492,10 +496,12 @@ export default function App() {
         {(page === 'pasaporte' || page === 'danzers') && (
           <section className="content inner-page passport-page">
             <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>
+            {page === 'danzers' && <><div className="eyebrow">DANZERS / AGENDA</div><h1 className="page-title">NOCHES.</h1><NightsAgenda result={nights} onPass={() => go('pasaporte')} onPhotos={() => go('fotos')}/></>}
             <EventPassport key={auth.user?.id ?? 'guest'} arrival={page === 'danzers'} client={auth.client} userId={auth.user?.id ?? null} registeredAt={auth.user?.created_at ?? null} authLoading={auth.loading} pendingPass={pendingPass} pendingCount={pendingPasses.length} redemption={redemption} launchIssue={passIssue} onPendingPass={syncPasses} onSignIn={() => go('cuenta')} onContinue={() => go('inicio')} onGallery={eventId => { setGalleryEvent(eventId); setPhotoSource('attendance'); go('fotos') }} />
           </section>
         )}
 
+        {page === 'tu' && <section className="content inner-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><div className="eyebrow">DANZ COLLECTIVE / TU ESPACIO</div><h1 className="page-title">TÚ.</h1><TuHub name={auth.user ? 'DANZER' : null} adminAvailable={admin.member && !admin.loading} onOpen={go}/></section>}
         {page === 'danzpoints' && <section className="content inner-page points-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><div className="eyebrow">DANZ COLLECTIVE / RECOMPENSAS</div><h1 className="page-title">DANZ<br /><em>POINTS.</em></h1><Suspense fallback={<p role="status">Abriendo DANZPOINTS…</p>}><DanzPoints key={auth.user?.id??'guest'} onSignIn={()=>go('cuenta')} /></Suspense></section>}
 
         {page === 'danzin' && (

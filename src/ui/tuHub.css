@@ -1,0 +1,12 @@
+/* Tú hub: personal sections in one place. */
+.tu-hub{display:grid;gap:14px;margin:0 0 32px}
+.tu-hub-hello{margin:0;color:#bdb8ad;font-size:15px}
+.tu-hub-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.tu-hub-card{position:relative;display:grid;gap:6px;min-height:92px;padding:16px 44px 16px 16px;border-radius:14px;background:#1b1b1e;border:1px solid #2c2c31;color:#f3f0e8;text-align:left;font:inherit;cursor:pointer}
+.tu-hub-card strong{font:900 20px/1.05 Impact,'Arial Black',Arial,sans-serif;letter-spacing:.01em}
+.tu-hub-card small{color:#bdb8ad;font-size:13px}
+.tu-hub-card span{position:absolute;right:16px;top:16px;color:#d9ff6b;font-size:18px}
+.tu-hub-card.is-pass{background:#d9ff6b;border-color:#d9ff6b;color:#101011}
+.tu-hub-card.is-pass small,.tu-hub-card.is-pass span{color:#101011}
+.tu-hub-card:hover{border-color:#d9ff6b}
+.tu-hub-card:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}

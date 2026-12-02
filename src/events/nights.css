@@ -1,0 +1,46 @@
+/* Noches (approved 02/12 mockup): agenda, night detail and the home card. Mobile first, 44 px targets. */
+.nights{display:grid;gap:12px;margin:0 0 28px}
+.night-kicker{font-size:11px;font-weight:800;letter-spacing:.16em;color:#ff789f}
+.night-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:4px;border-radius:12px;background:#1b1b1e;max-width:420px}
+.night-tabs button{min-height:44px;border:0;border-radius:9px;background:transparent;color:#bdb8ad;font-weight:800;font-size:12px;line-height:1;font-family:inherit;letter-spacing:.1em;cursor:pointer}
+.night-tabs button[aria-selected=true]{background:#f3f0e8;color:#101011}
+.night-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.night-card,.next-night{display:flex;gap:14px;padding:14px;border-radius:14px;background:#1b1b1e;border:1px solid #2c2c31;color:#f3f0e8;text-align:left;font:inherit;cursor:pointer;width:100%;box-sizing:border-box}
+.night-card:hover,.next-night:hover{border-color:#d9ff6b}
+.night-badge{width:60px;flex:none;align-self:flex-start;text-align:center;border-radius:10px;background:#d9ff6b;color:#101011;padding:8px 0;display:grid}
+.night-badge small{font-size:11px;font-weight:800;letter-spacing:.1em}.night-badge b{font:900 28px/1 Impact,'Arial Black',Arial,sans-serif}
+.night-badge.is-muted{background:#2c2c31;color:#f3f0e8}
+.night-card-copy,.next-night-copy{display:grid;gap:6px;min-width:0}
+.night-card-copy strong,.next-night-copy strong{font:900 20px/1.05 Impact,'Arial Black',Arial,sans-serif;overflow-wrap:anywhere}
+.night-card-copy small,.next-night-copy small{font-size:13px;color:#bdb8ad}
+.night-card-copy em{font-style:normal;font-size:12px;font-weight:800;letter-spacing:.06em;color:#d9ff6b}
+.night-chips{display:flex;flex-wrap:wrap;gap:6px}.night-chips i{font-style:normal;padding:4px 8px;border-radius:99px;border:1px solid #3a3a3e;font-size:11px;font-weight:700}
+.night-empty{display:grid;gap:8px;justify-items:start;padding:18px;border-radius:14px;border:1px dashed #3a3a3e;color:#bdb8ad;margin:0}
+.night-empty strong{color:#f3f0e8;font-size:16px}
+.night-empty button,.night-pair button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #3a3a3e;background:transparent;color:#f3f0e8;font-weight:800;font-size:12px;font-family:inherit;letter-spacing:.08em;cursor:pointer}
+.night-footnote{margin:0;font-size:12px;line-height:1.5;color:#8f8a80}
+.next-night{flex-direction:column;gap:10px;margin:0 0 18px}
+.next-night-row{display:flex;gap:14px;align-items:center}
+.next-night-cta{display:block;text-align:center;padding:12px 0;border-radius:10px;background:#f3f0e8;color:#101011;font-weight:800;font-size:13px;letter-spacing:.06em}
+.night-detail{display:grid;gap:0;margin:0 0 28px;border-radius:16px;overflow:hidden;background:#141416;border:1px solid #2c2c31;max-width:640px}
+.night-poster{position:relative;min-height:220px;background:#26262b;display:grid;place-items:center}
+.night-poster img{display:block;width:100%;height:auto;max-height:70vh;object-fit:cover}
+.night-poster-empty{font:900 64px/1 Impact,'Arial Black',Arial,sans-serif;color:#3a3a3e}
+.night-back{position:absolute;left:12px;top:12px;width:44px;height:44px;border-radius:22px;border:0;background:#101011cc;color:#f3f0e8;font-size:20px;cursor:pointer}
+.night-flag{position:absolute;right:12px;top:18px;padding:6px 10px;border-radius:99px;background:#ff789f;color:#101011;font-size:11px;font-weight:800;letter-spacing:.08em}
+.night-flag.is-cancelled{background:#f3f0e8}
+.night-detail-body{display:grid;gap:12px;padding:16px}
+.night-detail-body h2{margin:0;font:900 30px/1 Impact,'Arial Black',Arial,sans-serif;overflow-wrap:anywhere}
+.night-meta{margin:0;font-size:14px;color:#bdb8ad;text-transform:none}
+.night-meta:first-letter{text-transform:uppercase}
+.night-lineup{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.night-lineup li{padding:10px 12px;border-radius:10px;background:#1b1b1e;border:1px solid #2c2c31;display:grid;gap:2px}
+.night-lineup small{font-size:12px;color:#8f8a80}
+.night-actions{display:grid;gap:8px}
+.night-primary{min-height:52px;border-radius:12px;background:#d9ff6b;color:#101011;display:grid;place-items:center;text-decoration:none;font-weight:800;font-size:14px;letter-spacing:.08em}
+.night-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.night-pair button[aria-pressed=true]{background:#ff789f;border-color:#ff789f;color:#101011}
+.night-pair button:disabled{opacity:.45;cursor:default}
+.night-pair.is-quiet button{border-color:transparent;color:#bdb8ad;font-weight:700}
+.night-note{color:#d9ff6b;overflow-wrap:anywhere}
+.night-tabs button:focus-visible,.night-card:focus-visible,.next-night:focus-visible,.night-pair button:focus-visible,.night-back:focus-visible,.night-primary:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}

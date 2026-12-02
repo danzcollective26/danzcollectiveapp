@@ -24,6 +24,8 @@ test('native section transitions keep URL, history and rapid navigation in sync'
   await navigateSection(page,'DANZFLOR')
   await expectSectionActive(page,'DANZFLOR')
   await expect(page).toHaveURL(/seccion=danzflor/)
+  // Personal sections open from the Tú hub, so Back returns to Tú first, then to Música.
+  await page.goBack(); await expect(page).toHaveURL(/seccion=tu/)
   await page.goBack(); await expect(page).toHaveURL(/seccion=musica/)
   await expectSectionActive(page,'DANZ IN')
   expect(errors).toEqual([])
