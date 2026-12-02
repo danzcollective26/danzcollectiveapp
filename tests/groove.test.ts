@@ -255,3 +255,22 @@ test('later vinyl waves add a staggered fan and crossing pair without touching s
   assert.equal(fan.score, base.score)
   assert.equal(crossing.lives, base.lives)
 })
+
+test('audio latency moves the scratch window later instead of punishing late taps', async () => {
+  const { latencyFromTaps } = await import('../src/arcade/groove.ts')
+  assert.equal(initialGroove(27, 'cut', 'katana', 120, 999).latency, 300)
+  assert.equal(initialGroove(27, 'cut', 'katana', 120, -5).latency, 0)
+  assert.equal(latencyFromTaps([400, 10, 150, 160, 170, 155, 165, 150]), 160)
+  assert.equal(latencyFromTaps([10, 20, 30]), null)
+  // A player who hears the pulse 200 ms late completes the phrase with every turn PERFECTO once calibrated.
+  const play = (latency: number) => {
+    let state = advanceGroove(setGroovePlaying(initialGroove(27, 'scratch', 'katana', 120, latency), true), 50), x = 250
+    state = scratchGroove(state, x)
+    const challenge = state.scratch!, steps = SCRATCH_PATTERNS[challenge.pattern].steps
+    for (const note of steps) { x += note.direction * note.distance; state = moveAt(state, challenge.firstAt + note.offset + 200, x) }
+    return state
+  }
+  const calibrated = play(200), uncalibrated = play(0)
+  assert.equal(calibrated.scratches, 1); assert.equal(calibrated.perfects, 4)
+  assert.ok(uncalibrated.perfects < 4, 'without calibration the same taps are judged late')
+})

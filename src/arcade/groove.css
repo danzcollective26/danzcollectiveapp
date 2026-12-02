@@ -86,3 +86,6 @@
 
 /* G3D-A · DJ booth pre-rendered in Blender, as a static background so the per-frame SVG never repaints it. */
 .gn-board{background:#07060a url(/arcade/groove/booth-3d.webp) center/100% 100% no-repeat}
+
+/* Block 4 · audio sync for Scratch Session. */
+.gn-calibration{display:grid;gap:8px;margin-top:14px}.gn-calibration p{margin:0}.gn-calibration-row{display:flex;align-items:center;justify-content:center;gap:12px}.gn-calibration-row output{min-width:86px;text-align:center;font-weight:900}.gn-calibration-row output b{font-size:26px}.gn-calibration-row button{min-width:56px;min-height:44px}.gn-calibration-start,.gn-calibration-tap{min-height:52px}.gn-calibration-tap{background:#d9ff6b!important;color:#101011!important;font-weight:900;touch-action:manipulation}.gn-calibration small{display:block}
