@@ -89,3 +89,19 @@ test('Mike levels up as a hero: longer stun and more damage, capped at level 3',
   for (let use = 0; use < 4; use++) { s = useMike({ ...s, mike: MIKE_FULL }); levels.push(s.mikeLevel) }
   assert.deepEqual(levels, [2, 3, 3, 3])
 })
+
+test('upgrade branches: the first upgrade picks a path, later ones keep it, and each path pays off differently', async () => {
+  const { upgradeDefense, defenseStats, BRANCHES } = await import('../src/arcade/drop/engine.ts')
+  const built = (type: 'altavoz' | 'luz' | 'barrera') => buildDefense({ ...startDrop(createDrop()), money: 10_000 }, 0, type)
+  let a = upgradeDefense(built('altavoz'), 0, 'a'), b = upgradeDefense(built('altavoz'), 0, 'b')
+  assert.equal(a.defenses[0].branch, 'a'); assert.equal(b.defenses[0].branch, 'b'); assert.equal(a.defenses[0].level, 2)
+  a = upgradeDefense(a, 0, 'b'); assert.equal(a.defenses[0].branch, 'a', 'later upgrades keep the first branch'); assert.equal(a.defenses[0].level, 3)
+  b = upgradeDefense(b, 0, 'b')
+  const sa = defenseStats(a.defenses[0]), sb = defenseStats(b.defenses[0])
+  assert.ok(sa.damage > sb.damage, 'SUBWOOFER hits harder'); assert.ok(sb.range > sa.range && sb.cooldown < sa.cooldown, 'LINE ARRAY reaches further and fires faster')
+  const wa = defenseStats(upgradeDefense(upgradeDefense(built('barrera'), 0, 'a'), 0, 'a').defenses[0]), wb = defenseStats(upgradeDefense(upgradeDefense(built('barrera'), 0, 'b'), 0, 'b').defenses[0])
+  assert.ok(wa.slow < wb.slow && wb.range > wa.range)
+  assert.equal(BRANCHES.luz.b.name, 'LÁSER')
+  // Tapping again without choosing (old behaviour) still upgrades along branch a.
+  assert.equal(buildDefense(built('luz'), 0, 'luz').defenses[0].branch, 'a')
+})

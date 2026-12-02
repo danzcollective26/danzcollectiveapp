@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import GameSurface from '../GameSurface'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
-import { BOARD, DEFENSES, ENEMIES, MIKE_FULL, PADS, START_LIVES, WAVES, buildDefense, callWave, createDrop, defenseStats, pauseDrop, pointAt, startDrop, stepDrop, upgradeCost, useMike, type DefenseType, type DropState, type EnemyType } from './engine'
+import { BOARD, DEFENSES, ENEMIES, MIKE_FULL, PADS, START_LIVES, WAVES, BRANCHES, buildDefense, callWave, upgradeDefense, createDrop, defenseStats, pauseDrop, pointAt, startDrop, stepDrop, upgradeCost, useMike, type DefenseBranch, type DefenseType, type DropState, type EnemyType } from './engine'
 import './drop.css'
 
 const TYPES: DefenseType[] = ['altavoz', 'luz', 'barrera']
@@ -52,7 +52,15 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     return () => { document.removeEventListener('visibilitychange', hidden); window.removeEventListener('blur', blur); window.removeEventListener('keydown', key) }
   }, [])
 
-  const tap = (pad: number) => commit(buildDefense(state.current, pad, selected))
+  // First upgrade of a tower asks which branch to follow; later upgrades keep it.
+  const [branchPad, setBranchPad] = useState<number | null>(null)
+  const tap = (pad: number) => {
+    const built = state.current.defenses.find(d => d.pad === pad)
+    if (built && built.level === 1) { setBranchPad(pad); return }
+    commit(buildDefense(state.current, pad, selected))
+  }
+  const chooseBranch = (branch: DefenseBranch) => { if (branchPad !== null) commit(upgradeDefense(state.current, branchPad, branch)); setBranchPad(null) }
+  const branchTower = branchPad === null ? undefined : game.defenses.find(d => d.pad === branchPad)
   const mikeOn = game.mikeUntil > game.elapsed
   const over = game.phase === 'won' || game.phase === 'lost'
   return <section className="drop-game" aria-label="DROP DEFENSE, la culpa es de Mike" data-phase={game.phase} data-wave={game.wave} data-money={game.money} data-lives={game.lives}>
@@ -74,7 +82,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
           return <g key={i} className={`drop-pad${d ? ' is-built' : ''}`} transform={`translate(${p.x} ${p.y})`} role="button" tabIndex={running ? 0 : -1} aria-label={d ? `${DEFENSES[d.type].name} nivel ${d.level}${d.level < 3 ? `, mejorar por ${upgradeCost(d)}` : ''}` : `Placa ${i + 1}: montar ${DEFENSES[selected].name} por ${DEFENSES[selected].cost}`} onClick={() => tap(i)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(i) } }}>
             <circle r="34" className="drop-pad-hit"/>
             {d && <circle r={defenseStats(d).range} className={`drop-range drop-range-${d.type}`}/>}
-            {!d ? <><circle r="24" className="drop-pad-ring"/><path d="M-8 0H8M0-8V8" className="drop-pad-plus"/></> : <DefenseArt type={d.type} level={d.level} firing={!reduced && game.elapsed - d.shotAt < 160}/>}
+            {!d ? <><circle r="24" className="drop-pad-ring"/><path d="M-8 0H8M0-8V8" className="drop-pad-plus"/></> : <DefenseArt type={d.type} level={d.level} branch={d.branch} firing={!reduced && game.elapsed - d.shotAt < 160}/>}
           </g>
         })}
         {game.defenses.filter(d => d.type === 'altavoz' && d.target !== null && game.elapsed - d.shotAt < 140).map(d => {
@@ -103,6 +111,11 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
         <button type="button" className="drop-mike" disabled={game.phase !== 'wave' || game.mike < MIKE_FULL} onClick={() => commit(useMike(state.current))}>{game.mike >= MIKE_FULL ? `MIKE NV${game.mikeLevel} LISTO ⚡` : `MIKE NV${game.mikeLevel} · ${game.mike}/${MIKE_FULL}`}</button>
       </div>
     </div>
+    {branchTower && running && <div className="drop-branch" role="dialog" aria-label={`Mejorar ${DEFENSES[branchTower.type].name}`}>
+      <strong>ELIGE MEJORA · {upgradeCost(branchTower)}</strong>
+      <div>{(['a', 'b'] as const).map(b => <button key={b} type="button" className={`drop-branch-${b}`} disabled={game.money < upgradeCost(branchTower)} onClick={() => chooseBranch(b)}>{BRANCHES[branchTower.type][b].name}<small>{BRANCHES[branchTower.type][b].note}</small></button>)}</div>
+      <button type="button" className="drop-branch-cancel" onClick={() => setBranchPad(null)}>CANCELAR</button>
+    </div>}
     {!running && <div className="drop-overlay" role="dialog" aria-label="Menú de DROP DEFENSE">
       <div className="drop-card">
         <span className="drop-kicker">ARCADANZ · TOWER DEFENSE</span>
@@ -116,12 +129,12 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   </section>
 }
 
-function DefenseArt({ type, level, firing }: { type: DefenseType; level: number; firing: boolean }) {
+function DefenseArt({ type, level, firing, branch }: { type: DefenseType; level: number; firing: boolean; branch?: DefenseBranch }) {
   return <g className={`drop-art drop-art-${type}${firing ? ' is-firing' : ''}`}>
     {firing && type === 'luz' && <circle r="34" fill="#ffd0e4" opacity=".4"/>}
     {firing && type === 'altavoz' && <circle r="30" className="drop-pulse"/>}
     <image href={`${ART}${DEFENSE_ART[type]}.webp`} x="-42" y="-54" width="84" height="84"/>
-    <Level n={level}/>
+    <Level n={level} color={branch === 'b' ? '#2fd3e0' : '#d9ff6b'}/>
   </g>
 }
-const Level = ({ n }: { n: number }) => <g transform="translate(0 30)">{Array.from({ length: n }, (_, i) => <circle key={i} cx={(i - (n - 1) / 2) * 9} r="3.2" fill="#d9ff6b"/>)}</g>
+const Level = ({ n, color = '#d9ff6b' }: { n: number; color?: string }) => <g transform="translate(0 30)">{Array.from({ length: n }, (_, i) => <circle key={i} cx={(i - (n - 1) / 2) * 9} r="3.2" fill={color}/>)}</g>
