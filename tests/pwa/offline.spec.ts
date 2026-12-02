@@ -11,7 +11,7 @@ test('a production build reopens offline and plays Snake without caching photos 
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByText('Sin conexión.', { exact: false })).toBeVisible()
-  await page.getByRole('navigation').getByRole('button', { name: 'ARCADANZ', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'ARCADE', exact: true }).filter({ visible: true }).first().click()
   await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click()
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.getByRole('button', { name: /^PAUSAR/ })).toBeVisible()
