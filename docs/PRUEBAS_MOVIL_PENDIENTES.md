@@ -1,0 +1,140 @@
+# Pruebas en móvil pendientes — lista agrupada
+
+Creada el 30/11/2026 por decisión del propietario: mientras no tenga tiempo, la
+IA prueba todo lo que puede (pruebas internas, compilación, Playwright a tamaño
+móvil, partidas automáticas, capturas) y **solo** deja aquí lo que necesita un
+teléfono físico. Se hace todo en una sesión, cuando el propietario pueda.
+
+Reglas de la lista:
+
+- Una línea = una comprobación física concreta, con el resultado esperado.
+- Lo ya verificado por la IA se indica para no repetirlo.
+- Nada se fusiona en `main` sin que el propietario marque el bloque como bueno.
+- Al terminar una sesión, anotar ✅ / ❌ y un comentario corto; la IA corrige y
+  vuelve a añadir solo lo que falle.
+
+## Sesión 1 — lista actual (unos 30–35 minutos)
+
+**Un solo enlace para todo:** https://danzcollectiveapp-git-integration-ad4d1b-danzcollectiveapp-5608.vercel.app/test
+(PR #110, integración de #103 y #105–#109). Los enlaces de cada PR de abajo siguen
+valiendo si se prefiere probar un bloque aislado.
+
+### 1. Groove · Scratch — PR #103 (CI 8/8 en verde)
+
+Vista previa: https://danzcollectiveapp-git-feature-gro-145c5c-danzcollectiveapp-5608.vercel.app/test
+→ Groove Ninja → SCRATCH SESSION.
+
+Ya verificado por la IA: 294 pruebas internas, 84 de navegador de Groove y
+biblioteca, partida completa automática en 375×812, 320×568 y 844×390 (16
+frases, 0 vidas perdidas, 0 errores) y capturas revisadas.
+
+- [ ] Arrastrar el disco con el dedo: el gesto se reconoce sin que la página se desplace.
+- [ ] La pista de notas se lee a la distancia normal del móvil, también al sol o con poco brillo.
+- [ ] El aviso PRONTO/TARDE ayuda a corregir (opinión).
+- [ ] Desde el segundo 40 (CHIRP RUN, SÍNCOPA, FLARE CORTO): ¿divertido o demasiado difícil? (opinión).
+- [ ] Con Funky Fiesta o WTHIMH sonando, el gesto «PERFECTO» coincide con lo que se oye.
+- [ ] Movimiento fluido, sin tirones visibles, durante toda la sesión.
+
+### 2. Propuestas visuales recomendadas (elegidas el 30/11: J1, G1, A1, P1, K1)
+
+Tablero: https://claude.ai/artifact/Wudb3wegZYLiZi4bm4aYR3. Cada bloque está en su
+propio PR borrador. Ya verificado por la IA en todos: compilación, pruebas internas,
+pruebas de navegador del juego y capturas a 375×812 y 844×390 sin errores.
+
+**J1 · Jack — PR #105.** https://danzcollectiveapp-git-feature-jac-46c237-danzcollectiveapp-5608.vercel.app/test → Jack.
+- [ ] En vertical aparece la marquesina (nivel, cable, caras) y se leen bien las caras pequeñas.
+- [ ] El brillo bajo el cable acompaña sin tirones al girar rápido.
+
+**G1 · Groove — PR #106.** https://danzcollectiveapp-git-feature-gro-cd5d45-danzcollectiveapp-5608.vercel.app/test → Groove → VINYL CUT.
+- [ ] Un corte con el dedo por el centro del vinilo muestra «PERFECTO» y el aro; uno por el borde, no.
+- [ ] Con combo alto (×3–×4) el público salta y aparece «¡EL PÚBLICO SE ANIMA!» (la IA no logró capturarlo).
+- [ ] Sin tirones con muchos cortes seguidos.
+
+**A1 · Arena — PR #107.** https://danzcollectiveapp-git-feature-are-193bc6-danzcollectiveapp-5608.vercel.app/test → Collecta → Arena.
+- [ ] La factura de ronda se lee bien en vertical.
+- [ ] En los últimos 15 s, el oscurecimiento de bordes no impide ver a los jugadores (con brillo bajo también).
+
+**P1 · Persecución — PR #108.** https://danzcollectiveapp-git-feature-cha-fc7650-danzcollectiveapp-5608.vercel.app/test → Collecta → Persecución.
+- [ ] Al pillar, la factura vuela al otro jugador y se entiende quién la lleva.
+- [ ] Las baldosas de color bajo cada jugador y las zonas VIP no se confunden con obstáculos.
+
+**K1 · DANZPORTER — PR #109.** https://danzcollectiveapp-git-feature-kar-d360b8-danzcollectiveapp-5608.vercel.app/test → DANZPORTER.
+- [ ] **Fluidez** con gradas, público y reflejos (la IA solo probó WebGL por software). Si va peor, probar la calidad baja.
+- [ ] Las franjas de color en los cascos ayudan a distinguir los karts.
+
+### 3. Rondas 2 y colores (misma vista previa única)
+
+- [ ] Jack (#112): cada ambiente de nivel se lee bien; el pulso del cable no molesta.
+- [ ] Groove (#113): el velo al pulso y el marco FEVER no cansan la vista; vinilo de resultado.
+- [ ] Arena (#114): la onda expansiva se ve al explotar un disco (no capturada por la IA).
+- [ ] Persecución (#115): el foco de seguridad se distingue con brillo bajo.
+- [ ] DANZPORTER (#116, #117): colores vivos en tu pantalla, líneas de velocidad, chispas al derrapar y fluidez.
+
+### 4. Ronda 3 (misma vista previa única, salvo Manager Heist)
+
+- [ ] Groove (#118): la cabina renderizada se ve nítida y no estorba a los vinilos; fluidez.
+- [ ] DANZPORTER (#119, #120): público botando al pasar, pantalla LED, confeti al cruzar la meta, podio, vallas y escenario DJ; fluidez en GPU real.
+- [ ] Collecta (#121): cada modo se siente distinto; la entrada animada no molesta; la luz de alarma de Contra la máquina con brillo bajo.
+- [ ] DROP DEFENSE (#122): tocar placas es cómodo; dificultad (la simulación gana con 7/15 de aforo).
+- [ ] SEIS (#123, ya incluido en la vista previa única desde el 01/12): partida rápida y personalidades de los rivales.
+- [ ] Manager Heist (#124): https://danzcollectiveapp-git-feature-hei-2b8141-danzcollectiveapp-5608.vercel.app/test?seccion=arcade&juego=manager-heist → se distinguen las salas, el alcance de los agentes y el botín.
+
+### 5. Pulido del 01/12 (misma vista previa única)
+
+- [ ] Podio de DANZPORTER sin marcos heredados; números de escalón nítidos.
+- [ ] Onda expansiva de Arena más visible en el móvil.
+- [ ] Etiquetas de personalidad de SEIS con el color de cada rival.
+- [ ] Humo de derrape de color en DANZPORTER: la IA no pudo activarlo en captura automática; comprobar al derrapar.
+
+### 6. Ronda 4 (misma vista previa única)
+
+- [ ] DROP DEFENSE (#125): las torres y los colados renderizados se distinguen a simple vista; el suelo no se confunde con las placas.
+- [ ] SEIS (#126): el tapete y los dorsos con la flor; los avatares de los rivales; la animación de reparto no molesta; caben 7 cartas sin cortarse.
+
+### 7. Resto de la ronda 4
+
+- [ ] Collecta (#127): el escenario de cada modo se ve detrás del tablero y no resta legibilidad a marcador y mandos.
+- [ ] DANZPORTER (#128): en ÚLTIMO SERVICIO, la pista se ve bien de noche; farolas, faros y láseres; fluidez en calidad alta y en auto.
+- [ ] Manager Heist (#129): https://danzcollectiveapp-git-feature-hei-2b8141-danzcollectiveapp-5608.vercel.app/test?seccion=arcade&juego=manager-heist es la vista previa antigua; la de #129 sale en el PR. Los personajes se distinguen entre sí.
+
+### 8. Bloques 1–4 de la auditoría
+
+- [ ] #130–#132 (vista previa de #132, que incluye 1 y 2): login con Google, cámara del estudio de cabezones, instalar la app, la pantalla de marca al abrir y que la radio no tape a Yeppo.
+- [ ] Pegar el enlace de DANZ en WhatsApp o Instagram y ver la tarjeta con la marca (tras publicar).
+- [ ] DANZPORTER (#133): las chispas cambian a azul, naranja y morado al mantener el derrape, y el turbo se nota más largo.
+- [ ] DROP DEFENSE (#134): el botón ×2 acelera y vuelve a ×1.
+
+### 9. Resto del bloque 4 (vista previa única)
+
+- [ ] Groove (#135): Ajustes → Sincronía de audio → MEDIR CON 8 CLICS, con y sin auriculares Bluetooth. Después, en Scratch Session, los giros a tiempo salen PERFECTO y se ve el desvío en ms.
+- [ ] Jack (#136): modo RETO DEL DÍA, marca HOY y no pide iniciar sesión ni abre la competición.
+- [ ] DROP (#134): el botón de Mike muestra el nivel y sube tras cada uso.
+
+### 10. Navegación en 5 destinos y Noches (#137, vista previa del PR)
+
+- [ ] La barra INICIO · NOCHES · MÚSICA · ARCADE · TÚ se lee bien y cada pestaña lleva a su sitio.
+- [ ] Tú abre pasaporte, puntos, fotos, DANZFLOR y cuenta; la pestaña TÚ queda marcada.
+- [ ] Noches sin datos muestra «Pronto anunciamos la próxima noche»; tras aplicar la migración y añadir una noche, aparece en Inicio y en Noches.
+- [ ] Ficha: entradas, Me apunto, calendario y compartir en el móvil.
+- [ ] Un enlace antiguo (?seccion=pasaporte) sigue abriendo su sección.
+
+## Atasco de PR abiertos (para decidir, no para probar todavía)
+
+A 30/11/2026 hay 30 PR abiertos, la mayoría borradores. La IA no pedirá probarlos
+uno a uno; propone agruparlos así y solo traer a esta lista los grupos ya
+integrados y en verde:
+
+| Grupo | PR | Estado CI | Propuesta |
+| --- | --- | --- | --- |
+| Groove | #103, #47, #69, #88 | #103 y #88 en verde; #47 y #69 con fallos | #47 se solapa con #103 (notas anticipadas): cerrar #47 si se aprueba #103. Integrar #88/#69 en una sola rama probada. |
+| DANZPORTER | #89, #90, #92, #93, #94, #95, #96 | Los del 27/11 en verde; #70 y #80 con fallos | Una sola rama de integración (opción K3 del tablero) antes de pedir prueba. |
+| Collecta / Jack / Yeppo / fotos (correcciones táctiles del 23/11) | #78, #79, #81, #82, #84, #68 | CI relanzada el 30/11 tras actualizar con main | #77, #71, #80 y #70 cerrados (ya estaban en main). Revisar la nueva CI antes de pedir prueba. |
+| Juegos nuevos | #102 SEIS, #101 NOMENOCONESO, #86, #85, #57, #52 | #102 y #101 en verde; el resto con fallos o antiguos | Pendiente de prioridad del propietario: no se tocan sin indicación. |
+| Intros y presentación | #99, #51, #55 | #99 en verde | Revisar junto con las propuestas visuales. |
+| Mantenimiento y documentación | #73, #74, #97, #64 | Mixto | Revisión de la IA; sin prueba física. |
+
+## Historial de sesiones
+
+| Fecha | Bloques probados | Resultado | Seguimiento |
+| --- | --- | --- | --- |
+| — | — | — | — |
