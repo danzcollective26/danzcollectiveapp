@@ -12,7 +12,7 @@ export type DropPhase = 'ready' | 'build' | 'wave' | 'paused' | 'won' | 'lost'
 export type DropState = {
   phase: DropPhase; resumePhase: 'build' | 'wave'; elapsed: number; wave: number; money: number; lives: number
   defenses: Defense[]; enemies: Enemy[]; queue: { type: EnemyType; at: number }[]; waveStartedAt: number
-  nextId: number; mike: number; mikeUntil: number; kills: number; leaked: number; message: string; buildEndsAt: number
+  nextId: number; mike: number; mikeUntil: number; mikeLevel: number; kills: number; leaked: number; message: string; buildEndsAt: number
 }
 
 export const BOARD = { w: 640, h: 900 } as const
@@ -73,7 +73,7 @@ export const upgradeCost = (d: Defense) => Math.round(DEFENSES[d.type].cost * (d
 
 export function createDrop(): DropState {
   return { phase: 'ready', resumePhase: 'build', elapsed: 0, wave: 0, money: START_MONEY, lives: START_LIVES, defenses: [], enemies: [], queue: [], waveStartedAt: 0,
-    nextId: 1, mike: 0, mikeUntil: 0, kills: 0, leaked: 0, message: 'Coloca defensas en las placas. Mike lo para todo.', buildEndsAt: 0 }
+    nextId: 1, mike: 0, mikeUntil: 0, mikeLevel: 1, kills: 0, leaked: 0, message: 'Coloca defensas en las placas. Mike lo para todo.', buildEndsAt: 0 }
 }
 export function startDrop(s: DropState): DropState {
   if (s.phase === 'paused') return { ...s, phase: s.resumePhase }
@@ -103,11 +103,15 @@ function beginWave(s: DropState): DropState {
   const wave = s.wave + 1
   return { ...s, phase: 'wave', wave, queue: waveQueue(wave), waveStartedAt: s.elapsed, message: `OLEADA ${wave} DE ${WAVES}` }
 }
-/** Mike's ability: stuns everyone for 2.5 s and deals 3 damage. Charges with kills. */
+/** Mike as a hero (block 4): every use levels him up to 3. Level n stuns for 2.5 s + 0.75 s per extra level and hits for 3n. */
+export const MIKE_MAX_LEVEL = 3
+export function mikePower(level: number) { const n = Math.max(1, Math.min(MIKE_MAX_LEVEL, level)); return { stunMs: MIKE_MS + (n - 1) * 750, damage: 3 * n } }
 export function useMike(s: DropState): DropState {
   if (s.phase !== 'wave' || s.mike < MIKE_FULL) return s
-  const enemies = s.enemies.map(e => ({ ...e, hp: e.hp - 3, stunUntil: s.elapsed + MIKE_MS }))
-  return settle({ ...s, mike: 0, mikeUntil: s.elapsed + MIKE_MS, enemies, message: '¡MIKE LO PARA TODO!' })
+  const { stunMs, damage } = mikePower(s.mikeLevel)
+  const enemies = s.enemies.map(e => ({ ...e, hp: e.hp - damage, stunUntil: s.elapsed + stunMs }))
+  const mikeLevel = Math.min(MIKE_MAX_LEVEL, s.mikeLevel + 1)
+  return settle({ ...s, mike: 0, mikeUntil: s.elapsed + stunMs, mikeLevel, enemies, message: mikeLevel > s.mikeLevel ? `¡MIKE LO PARA TODO! Sube a nivel ${mikeLevel}.` : '¡MIKE LO PARA TODO!' })
 }
 function settle(s: DropState): DropState {
   let { money, kills, mike, nextId } = s

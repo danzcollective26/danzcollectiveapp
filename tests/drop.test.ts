@@ -75,3 +75,17 @@ test('a multipasao splits into two hippies; pause freezes; ten cleared waves win
   const last = stepDrop({ ...startDrop(createDrop()), phase: 'wave', wave: WAVES, queue: [], enemies: [] }, 50)
   assert.equal(last.phase, 'won')
 })
+
+test('Mike levels up as a hero: longer stun and more damage, capped at level 3', async () => {
+  const { mikePower, MIKE_MAX_LEVEL } = await import('../src/arcade/drop/engine.ts')
+  assert.deepEqual(mikePower(1), { stunMs: 2500, damage: 3 })
+  assert.deepEqual(mikePower(3), { stunMs: 4000, damage: 9 })
+  assert.deepEqual(mikePower(9), mikePower(MIKE_MAX_LEVEL))
+  let s: DropState = callWave(startDrop(createDrop()))
+  for (let i = 0; i < 40 && s.enemies.length === 0; i++) s = stepDrop(s, 100)
+  assert.ok(s.enemies.length > 0)
+  assert.equal(s.mikeLevel, 1)
+  const levels: number[] = []
+  for (let use = 0; use < 4; use++) { s = useMike({ ...s, mike: MIKE_FULL }); levels.push(s.mikeLevel) }
+  assert.deepEqual(levels, [2, 3, 3, 3])
+})
