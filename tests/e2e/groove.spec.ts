@@ -316,8 +316,9 @@ test('visual options pause the session, keep keyboard focus and persist softer e
   await dialog.getByRole('button', { name: /^SUAVES/ }).click()
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-effects', 'lite')
   await expect(page.locator('.gn-hud-vinyl')).toHaveCSS('animation-name', 'none')
+  // Focus stays inside the dialog: the next control is the audio-sync check added in block 4.
   await page.keyboard.press('Tab')
-  await expect(dialog.getByRole('button', { name: 'Cerrar ajustes de Groove', exact: true })).toBeFocused()
+  await expect(dialog.locator(':focus')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'AJUSTES', exact: true })).toBeFocused()

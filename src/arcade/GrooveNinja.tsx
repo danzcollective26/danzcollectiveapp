@@ -9,6 +9,7 @@ import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, 
 import { GrooveMusic, GROOVE_MUSIC_CHOICES, GROOVE_MUSIC_KEY, grooveSong, readGrooveMusic, type GrooveMusicStatus } from './grooveMusic'
 import { useGameScreen } from './useGameScreen'
 import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from './groovePreferences'
+import GrooveCalibration from './GrooveCalibration'
 import './groove.css'
 
 const Vinyl = memo(function Vinyl({ layer, radius = 56, special = 'normal' }: { layer: number; radius?: number; special?: GrooveSpecial }) {
@@ -88,6 +89,7 @@ function ScratchDeck({ game }: { game: GrooveState }) {
     <circle r="121" fill="none" stroke="#efc97f" strokeWidth="9" strokeDasharray={`${(1 - phase) * 760} 760`} opacity={.5 + .5 * (1 - phase)} transform="rotate(-90)"/>
     <g transform={`rotate(${scratch.pointer * .65})`}><Vinyl layer={1} radius={101}/><path d="M0-96V-66" stroke="#fff4ce" strokeWidth="6" strokeLinecap="round"/></g>
     <text y="155" textAnchor="middle" fill={game.judgement === 'PERFECTO' ? '#d9ff6b' : '#ffe0a2'} fontSize="22" fontWeight="900">{game.judgement}</text>
+    {/* Block 4: how early or late the last turn was, as in Cytus/Phigros. */}{game.lastTiming !== null && (game.judgement === 'PERFECTO' || game.judgement === 'A TIEMPO') && <text y="178" textAnchor="middle" fill="#cfc6b4" fontSize="13" fontWeight="800">{game.lastTiming > 0 ? '+' : ''}{game.lastTiming} ms</text>}
     <path d="M-100 124H100" stroke="#493a32" strokeWidth="7"/><path d={`M-100 124H${-100 + movement * 200}`} stroke="#ffacd1" strokeWidth="7"/>
     {pattern.steps.map((note, i) => {
       // Five/six-gesture phrases tighten the cards so they stay inside the cabinet rails.
@@ -133,7 +135,7 @@ const CabinetDetails = memo(function CabinetDetails() {
 
 export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () => void; autoEnter?: boolean }) {
   const [musicId, setMusicId] = useState(readGrooveMusic)
-  const [game, setGame] = useState(() => initialGroove(27, 'cut', 'katana', grooveSong(musicId)?.bpm))
+  const [game, setGame] = useState(() => initialGroove(27, 'cut', 'katana', grooveSong(musicId)?.bpm, readGroovePreferences().latency))
   const song = grooveSong(musicId)
   const musicAccess = useMusicAccess(song?.id)
   const [musicStatus, setMusicStatus] = useState<GrooveMusicStatus>('idle')
@@ -174,6 +176,8 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   }, [multicut, preferences.effects])
   useEffect(() => { setPreferences(previous => game.hits > previous.bestCuts ? { ...previous, bestCuts: game.hits } : previous) }, [game.hits])
   useEffect(() => { try { localStorage.setItem(GROOVE_PREFERENCES_KEY, JSON.stringify(preferences)) } catch { /* Local cosmetics are optional. */ } }, [preferences])
+  // A new audio calibration applies to the next phrase; never while a phrase is being judged.
+  useEffect(() => { if (current.current.latency !== preferences.latency && !current.current.scratch) commit({ ...current.current, latency: preferences.latency }) }, [preferences.latency])
   useEffect(() => { if (optionsOpen) options.current?.querySelector<HTMLButtonElement>('button')?.focus() }, [optionsOpen])
   const closeOptions = () => { setOptionsOpen(false); optionsButton.current?.focus() }
 
@@ -190,14 +194,14 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     if (id === musicId || (id !== 'practice' && !grooveSong(id))) return
     pause(); music.current?.destroy(); music.current = null; setMusicId(id as typeof musicId); setAudioIssue(false)
     const previous = current.current
-    commit(initialGroove(Date.now(), previous.mode, previous.weapon, grooveSong(id)?.bpm))
+    commit(initialGroove(Date.now(), previous.mode, previous.weapon, grooveSong(id)?.bpm, previous.latency))
     setRecord(readGrooveRecord(previous.mode, id))
     try { localStorage.setItem(GROOVE_MUSIC_KEY, id) } catch { /* Optional preference. */ }
   }
   function chooseMode(mode: GrooveMode) {
     if (mode === current.current.mode) return
     keyboardDirection.current = 'right'
-    pause(); commit(initialGroove(Date.now(), mode, current.current.weapon, song?.bpm)); setRecord(readGrooveRecord(mode, musicId))
+    pause(); commit(initialGroove(Date.now(), mode, current.current.weapon, song?.bpm, current.current.latency)); setRecord(readGrooveRecord(mode, musicId))
   }
   useEffect(() => {
     if (!song) return
@@ -208,7 +212,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     const source = song ? musicAccess.freshSource() : null
     if (song && !source) { musicAccess.prepare(); return false }
     const previous = current.current
-    const next = setGroovePlaying(previous.status === 'over' || previous.status === 'complete' ? initialGroove(Date.now(), previous.mode, previous.weapon, song?.bpm) : previous, true)
+    const next = setGroovePlaying(previous.status === 'over' || previous.status === 'complete' ? initialGroove(Date.now(), previous.mode, previous.weapon, song?.bpm, previous.latency) : previous, true)
     commit(next); screen.enter()
     setAudioIssue(false)
     if (song && musicElement.current) {
@@ -465,7 +469,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
       <h3>MÚSICA</h3><SelectionReel compact label="Música de Groove" choices={GROOVE_MUSIC_CHOICES} value={musicId} onChange={chooseMusic}/>
       {musicNotice}
       <h3>ESTILO DE CORTE</h3><div role="group" aria-label="Estilo de corte"><button type="button" aria-pressed={preferences.style === 'classic'} onClick={() => { trail.current = []; setPreferences(p => ({ ...p, style: 'classic' })) }}>CLÁSICO<small>Trazo corto y preciso</small></button><button type="button" disabled={preferences.bestCuts < CLUB_UNLOCK_CUTS} aria-pressed={preferences.style === 'club'} onClick={() => { trail.current = []; setPreferences(p => ({ ...p, style: 'club' })) }}>TRAZO CLUB<small>{preferences.bestCuts >= CLUB_UNLOCK_CUTS ? 'Estela larga · desbloqueado' : `${Math.min(preferences.bestCuts, CLUB_UNLOCK_CUTS)}/${CLUB_UNLOCK_CUTS} cortes en una sesión`}</small></button></div>
-      <h3>EFECTOS VISUALES</h3><div role="group" aria-label="Efectos visuales"><button type="button" aria-pressed={preferences.effects === 'auto'} onClick={() => setPreferences(p => ({ ...p, effects: 'auto' }))}>AUTOMÁTICOS<small>Respeta reducir movimiento</small></button><button type="button" aria-pressed={preferences.effects === 'lite'} onClick={() => setPreferences(p => ({ ...p, effects: 'lite' }))}>SUAVES<small>Sin sacudidas ni luces animadas</small></button></div><p>Trazo Club se consigue al cortar 20 vinilos en una sesión. Se guarda en este navegador. No aumenta alcance, puntos, vidas ni duración.</p></div>}
+      <h3>EFECTOS VISUALES</h3><div role="group" aria-label="Efectos visuales"><button type="button" aria-pressed={preferences.effects === 'auto'} onClick={() => setPreferences(p => ({ ...p, effects: 'auto' }))}>AUTOMÁTICOS<small>Respeta reducir movimiento</small></button><button type="button" aria-pressed={preferences.effects === 'lite'} onClick={() => setPreferences(p => ({ ...p, effects: 'lite' }))}>SUAVES<small>Sin sacudidas ni luces animadas</small></button></div><p>Trazo Club se consigue al cortar 20 vinilos en una sesión. Se guarda en este navegador. No aumenta alcance, puntos, vidas ni duración.</p><GrooveCalibration latency={preferences.latency} onChange={ms => setPreferences(p => ({ ...p, latency: ms }))} /></div>}
       <div className="gn-bottom"><span>RÉCORD LOCAL {record.toLocaleString('es-ES')}</span><button type="button" onClick={() => setShowHelp(!showHelp)} aria-expanded={showHelp}>CÓMO JUGAR {showHelp ? '−' : '+'}</button></div>
       {audioIssue && <p className="gn-audio-issue" role="status">No se pudo activar el audio. Puedes seguir jugando sin sonido o volver a pulsar SONIDO.</p>}
     </div>

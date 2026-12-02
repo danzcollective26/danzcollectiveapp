@@ -45,13 +45,24 @@ export type GrooveState = {
   scratch: GrooveScratch | null; sparks: GrooveSpark[]; seed: number; nextId: number; beat: number; message: string;
   weapon: GrooveWeapon; flightTime: number; freezeUntil: number; nextWaveAt: number; wave: number; golds: number; multiCuts: number; strokeHits: number; perfects: number; judgement: string; doubleUntil: number; strokeDoubleUntil: number;
   cutSequence: GrooveSequence | null; sequences: number; beatMs: number;
+  /** Audio output delay to compensate (ms, from the player's calibration). Scratch timing is judged against what they hear. */
+  latency: number; lastTiming: number | null;
 }
 
-export function initialGroove(seed = 27, mode: GrooveMode = 'cut', weapon: GrooveWeapon = 'katana', bpm = 120): GrooveState {
+export const GROOVE_MAX_LATENCY = 300
+/** Median of calibration tap offsets (ms), ignoring the first two taps while the player finds the pulse. */
+export function latencyFromTaps(offsets: number[]): number | null {
+  const usable = offsets.slice(2).filter(value => Number.isFinite(value) && value > -150 && value < GROOVE_MAX_LATENCY + 150)
+  if (usable.length < 4) return null
+  const sorted = [...usable].sort((a, b) => a - b), mid = sorted.length / 2
+  const median = sorted.length % 2 ? sorted[Math.floor(mid)] : (sorted[mid - 1] + sorted[mid]) / 2
+  return Math.max(0, Math.min(GROOVE_MAX_LATENCY, Math.round(median / 5) * 5))
+}
+export function initialGroove(seed = 27, mode: GrooveMode = 'cut', weapon: GrooveWeapon = 'katana', bpm = 120, latency = 0): GrooveState {
   return { status: 'ready', mode, elapsed: 0, score: 0, combo: 0, bestCombo: 0, lives: 5, hits: 0, misses: 0, scratches: 0, nextScratchAt: 0,
     discs: [], scratch: null, sparks: [], seed: Math.max(1, Math.floor(seed) % 2147483647), nextId: 1, beat: -1,
     weapon, flightTime: 0, freezeUntil: 0, nextWaveAt: 0, wave: 0, golds: 0, multiCuts: 0, strokeHits: 0, perfects: 0, judgement: '', doubleUntil: 0, strokeDoubleUntil: 0,
-    cutSequence: null, sequences: 0, beatMs: 60_000 / (Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? bpm : 120),
+    cutSequence: null, sequences: 0, latency: Number.isFinite(latency) ? Math.max(0, Math.min(GROOVE_MAX_LATENCY, Math.round(latency))) : 0, lastTiming: null, beatMs: 60_000 / (Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? bpm : 120),
     message: mode === 'cut' ? 'DORADOS ×3 · HIELO RALENTIZA · SIGUE LAS FLECHAS.' : 'SIGUE LAS FLECHAS Y TERMINA CADA GESTO EN SU PULSO.' }
 }
 export function grooveStage(time: number) { return Math.min(3, 1 + Math.floor(time / 20_000)) }
@@ -144,7 +155,7 @@ export function advanceGroove(previous: GrooveState, milliseconds: number): Groo
     state.judgement = 'PREPARA EL GESTO'
     state.message = `${SCRATCH_PATTERNS[pattern].name}: ${steps.length} GESTOS AL PULSO. CORTO O LARGO SEGÚN LA FLECHA.`
   }
-  if (state.scratch && state.elapsed > state.scratch.firstAt + scratchOffset(state, SCRATCH_PATTERNS[state.scratch.pattern].steps[state.scratch.turns].offset) + state.scratch.window) {
+  if (state.scratch && state.elapsed - state.latency > state.scratch.firstAt + scratchOffset(state, SCRATCH_PATTERNS[state.scratch.pattern].steps[state.scratch.turns].offset) + state.scratch.window) {
     state.scratch = null; state.nextScratchAt = state.elapsed + 750; state.judgement = 'FUERA DE TIEMPO'; miss(state, 'SE ESCAPÓ EL PULSO. PREPARA LA SIGUIENTE FRASE.')
   }
   if (state.status === 'playing') {
@@ -282,13 +293,14 @@ export function scratchGroove(previous: GrooveState, x: number, release = false)
   if (scratch.anchor === null) { scratch.anchor = x; return state }
   const delta = x - scratch.anchor
   const steps = SCRATCH_PATTERNS[scratch.pattern].steps, step = steps[scratch.turns]
-  const timing = state.elapsed - scratch.firstAt - scratchOffset(state, step.offset)
+  const timing = state.elapsed - state.latency - scratch.firstAt - scratchOffset(state, step.offset)
   if (Math.abs(delta) < step.distance) return state
   if (Math.sign(delta) !== step.direction) { scratch.anchor = x; state.judgement = 'AL OTRO LADO'; return state }
   if (timing < -scratch.window) { state.judgement = 'ESPERA EL PULSO'; return state }
   if (timing > scratch.window) return state
   scratch.anchor = x; scratch.turns++; scratch.direction = Math.sign(delta)
   const perfect = Math.abs(timing) <= 95
+  state.lastTiming = Math.round(timing)
   if (perfect) { scratch.perfect++; state.perfects++ }
   // Early/late feedback teaches the player which way to correct; scoring is unchanged.
   state.judgement = perfect ? 'PERFECTO' : timing < 0 ? 'A TIEMPO · PRONTO' : 'A TIEMPO · TARDE'
