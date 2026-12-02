@@ -2,8 +2,11 @@ import { extractionOpen, heistStage, type Agent, type HeistState, type LootKind 
 
 const TILE = 16
 const ROOM_TINTS = ['#ff6fa80d', '#2fd3e00d', '#d9ff6b0b', '#ba9efa0e', '#ffb6270b']
-const VIEW_W = 9
-const VIEW_H = 7
+/** Base view of 9×7 tiles; fitHeistView() stretches it to the stage shape so a portrait phone shows no empty bands. */
+const BASE_W = 9
+const BASE_H = 7
+let VIEW_W = BASE_W
+let VIEW_H = BASE_H
 const LIGHT = [4.4, 3.6, 2.9, 2.2]
 
 const INK: Record<Agent['kind'] | 'player', string> = {
@@ -13,6 +16,20 @@ const INK: Record<Agent['kind'] | 'player', string> = {
   manager: '#e6d3a1',
   bouncer: '#8aa4ff',
   hangover: '#8b9474',
+}
+
+/**
+ * Matches the view to the stage box: portrait boxes get extra rows, landscape boxes extra columns, never more than
+ * the map holds. Returns true when the view changed so the caller can resize the canvas backing store.
+ */
+export function fitHeistView(boxWidth: number, boxHeight: number, cols = 18, rows = 13) {
+  if (!(boxWidth > 0 && boxHeight > 0)) return false
+  const ratio = boxHeight / boxWidth
+  const nextW = ratio >= BASE_H / BASE_W ? BASE_W : Math.max(BASE_W, Math.min(cols, Math.round(BASE_H / ratio)))
+  const nextH = ratio >= BASE_H / BASE_W ? Math.max(BASE_H, Math.min(rows, Math.round(BASE_W * ratio))) : BASE_H
+  if (nextW === VIEW_W && nextH === VIEW_H) return false
+  VIEW_W = nextW; VIEW_H = nextH
+  return true
 }
 
 export function heistCanvasSize() {
@@ -44,8 +61,9 @@ export function drawHeist(ctx: CanvasRenderingContext2D, state: HeistState, redu
   ctx.imageSmoothingEnabled = false
   let camX = state.player.x - VIEW_W / 2
   let camY = state.player.y - VIEW_H / 2
-  camX = Math.max(0, Math.min(state.cols - VIEW_W, camX))
-  camY = Math.max(0, Math.min(state.rows - VIEW_H, camY))
+  // Follow the player inside the map; when the view is as big as the map, centre it instead.
+  camX = state.cols <= VIEW_W ? (state.cols - VIEW_W) / 2 : Math.max(0, Math.min(state.cols - VIEW_W, camX))
+  camY = state.rows <= VIEW_H ? (state.rows - VIEW_H) / 2 : Math.max(0, Math.min(state.rows - VIEW_H, camY))
   const shake = !reduced && state.elapsed < state.invulnUntil && state.elapsed > state.invulnUntil - 220
   if (shake) { camX += ((Math.floor(state.elapsed / 30) % 2) ? 0.08 : -0.08) }
   ctx.fillStyle = state.map === 'terrace' ? '#120e12' : '#100d16'

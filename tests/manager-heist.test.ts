@@ -292,3 +292,12 @@ test('the local record stays in its own key and ignores junk', () => {
     else Reflect.deleteProperty(globalThis, 'localStorage')
   }
 })
+
+test('the heist view fills portrait and landscape stages without exceeding the map', async () => {
+  const { fitHeistView, heistCanvasSize } = await import('../src/arcade/heist/render.ts')
+  fitHeistView(394, 573); assert.deepEqual(heistCanvasSize(), { width: 9 * 16, height: 13 * 16 }, 'a portrait phone shows 9×13 tiles')
+  fitHeistView(400, 2000); assert.equal(heistCanvasSize().height, 13 * 16, 'never taller than the 13-row map')
+  fitHeistView(800, 300); assert.deepEqual(heistCanvasSize(), { width: 18 * 16, height: 7 * 16 }, 'a wide stage gains columns up to the map width')
+  assert.equal(fitHeistView(0, 500), false, 'an unlaid-out canvas keeps the current view')
+  fitHeistView(900, 700); assert.deepEqual(heistCanvasSize(), { width: 9 * 16, height: 7 * 16 }, 'the base 9×7 view is kept for its own shape')
+})
