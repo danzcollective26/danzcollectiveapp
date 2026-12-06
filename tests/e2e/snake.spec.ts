@@ -4,7 +4,7 @@ import { GRID, initialGame, MAZE_STAGES, mazeWalls } from '../../src/snake'
 
 test.use({ hasTouch: true })
 async function arcade(page: Page, select = true) {
-  await page.getByRole('navigation').getByRole('button', { name: 'ARCADANZ', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'ARCADE', exact: true }).filter({ visible: true }).first().click()
   if (select) { await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click(); await finishIntro(page) }
 }
 async function finishIntro(page: Page) {
@@ -268,4 +268,14 @@ test('a cancelled secondary pointer never steals the live Snake swipe', async ({
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await cdp.detach()
   }
+})
+
+test('reto del día: se elige en el menú, marca HOY y no abre la competición', async ({ page }) => {
+  await openArcade(page)
+  await selectReel(page,'Modo de Snake','RETO DEL DÍA')
+  await expect(page.locator('.game-heading')).toContainText('HOY')
+  await expect(page.locator('.game-board > .wall')).toHaveCount(0)
+  await playSnake(page)
+  await expect(page.locator('.game-panel')).not.toHaveClass(/is-ranked/)
+  await expect(page.locator('.game-competition-status')).toHaveCount(0)
 })

@@ -1,0 +1,24 @@
+/* J1 · Jack: marquee above the board and LED dance floor. Visual only. */
+.snake-marquee{display:none}
+@media (orientation:portrait) and (min-height:700px){
+ .game-panel.is-immersive .snake-marquee+.game-board-space{place-items:start center}
+ .game-panel.is-immersive .snake-marquee{display:grid;gap:7px;flex-shrink:0;padding:10px 12px;border:1px solid #3a4a2a;border-radius:10px;background:linear-gradient(180deg,#171c18,#111412)}
+}
+.snake-marquee-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.snake-marquee-level{color:var(--acid,#d9ff6b);font-family:Impact,'Arial Narrow',Arial,sans-serif;font-size:19px;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.snake-marquee-length,.snake-marquee-caption{font-size:10px;font-weight:800;letter-spacing:.1em;color:#a7ad9c;white-space:nowrap}
+.snake-marquee-progress{display:block;height:5px;border-radius:3px;background:#2a3324;overflow:hidden}
+.snake-marquee-progress i{display:block;height:100%;background:var(--acid,#d9ff6b);border-radius:inherit;transition:width .25s ease-out}
+.snake-marquee-faces{display:flex;gap:6px}
+.snake-marquee-face{position:relative;width:28px;height:28px;border-radius:50%;overflow:hidden;background:#222a22;opacity:.45;filter:grayscale(.6)}
+.snake-marquee-face.is-live{opacity:1;filter:none;box-shadow:0 0 0 2px var(--acid,#d9ff6b)}
+.snake-marquee-face img{width:100%;height:100%;object-fit:cover}
+.snake-marquee-face .snake-face-frame img{position:absolute;left:0;top:50%;width:300%;height:auto;max-width:none;object-fit:initial}
+.snake-marquee-face .snake-art-fallback{display:grid;place-items:center;height:100%;color:#d9ff6b;font-size:14px}
+
+/* LED floor: tiles glow under the cable and a soft light follows the plug. */
+.game-panel .game-board{background-image:radial-gradient(ellipse at 25% 5%,#798b5340,transparent 65%),radial-gradient(ellipse at 90% 100%,#54747138,transparent 60%),linear-gradient(90deg,#c9ff9a0d 1px,transparent 1px),linear-gradient(0deg,#c9ff9a0d 1px,transparent 1px),linear-gradient(135deg,#26393b,#15242c);background-size:auto,auto,calc(100% / 19) calc(100% / 19),calc(100% / 19) calc(100% / 19),auto}
+.game-panel .game-board .cell.snake{background:radial-gradient(circle,#d9ff6b38 0,#d9ff6b14 55%,transparent 72%)}
+.snake-floor-layer{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
+.snake-floor-glow{position:absolute;width:30%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#d9ff6b40 0,#d9ff6b12 45%,transparent 70%);pointer-events:none;transition:left .12s linear,top .12s linear}
+@media (prefers-reduced-motion:reduce){.snake-floor-glow,.snake-marquee-progress i{transition:none}}

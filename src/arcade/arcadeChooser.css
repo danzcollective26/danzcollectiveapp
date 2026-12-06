@@ -42,3 +42,5 @@
 .arcade-yeppo-dare p{width:100%;margin:0;font-size:16px;font-weight:800}
 .arcade-yeppo-dare small{width:100%}
 @media(max-width:600px){.arcade-yeppo-challenge{padding:12px}.arcade-yeppo-challenge button{width:100%}}
+
+.arcade-choice-plain{background:linear-gradient(160deg,#241a2b,#121016)}

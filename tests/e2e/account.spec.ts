@@ -7,16 +7,13 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('danz-yeppo-enabled-v1', 'false'))
 })
 
-// Desktop has a direct tab; mobile puts Cuenta in the accessible MÁS sheet.
+// Approved 02/12: Cuenta lives under TÚ on desktop and mobile.
 // Use the public navigation rather than assuming both viewports share a menu.
 async function navigateToAccount(page: Page) {
-  const more = page.getByRole('button', { name: 'Más secciones', exact: true })
-  if (await more.isVisible()) {
-    await more.click()
-    await page.getByRole('region', { name: 'Más secciones de DANZ' }).getByRole('button', { name: /MI CUENTA/ }).click()
-  } else {
-    await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('button', { name: 'CUENTA', exact: true }).click()
-  }
+  const mobile = page.getByRole('navigation', { name: 'Navegación principal móvil' })
+  const bar = await mobile.isVisible() ? mobile : page.getByRole('navigation', { name: 'Navegación principal' })
+  await bar.getByRole('button', { name: 'TÚ', exact: true }).click()
+  await page.getByRole('region', { name: 'Tú', exact: true }).getByRole('button', { name: /^MI CUENTA/ }).click()
 }
 async function account(page: Page) {
   await page.goto('/')

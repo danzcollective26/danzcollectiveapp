@@ -18,6 +18,8 @@ import EventPassport from './events/EventPassport'
 import PwaControls from './pwa/PwaControls'
 import { captureLaunchPass, PASS_CHANGE_EVENT, PENDING_PASS_KEY, PENDING_PASSES_KEY, readPendingPasses } from './events/pass'
 import { usePendingPassRedemption } from './events/usePendingPassRedemption'
+import NightsAgenda, { NextNightCard, useNights } from './events/NightsAgenda'
+import TuHub from './ui/TuHub'
 import { useAdminAccess } from './admin/access'
 import type { AdminMfaEnrollment } from './admin/AdminMfa'
 const AdminPanel = lazy(() => import('./admin/AdminPanel'))
@@ -32,12 +34,19 @@ const ArenaDuel = lazy(() => import('./arcade/arena/ArenaDuel'))
 const YeppoChase = lazy(() => import('./arcade/chase/YeppoChase'))
 const CollectaHub = lazy(() => import('./arcade/CollectaHub'))
 const KartMini = lazy(() => import('./arcade/kart/KartMini'))
+const DropDefense = lazy(() => import('./arcade/drop/DropDefense'))
 const DanzIdleStudio = lazy(() => import('./arcade/idle/DanzIdleStudio'))
-import { gameReducer, initialGame, GRID, MAZE_STAGES, swipeDirection, gameLevel, gameTickMs, readSnakeRecord, saveSnakeRecord, type Direction } from './snake'
+const SeisGame = lazy(() => import('./arcade/seis/SeisGame'))
+import { gameReducer, initialGame, GRID, MAZE_STAGES, swipeDirection, gameLevel, gameTickMs, readSnakeRecord, saveSnakeRecord, jackDailySeed, jackDailyRandom, readJackDaily, saveJackDaily, type Direction } from './snake'
 import content from './content/collective.json'
 import { parseCollective } from './content/collective'
 import DanzMusic from './content/DanzMusic'
 import SnakeCells from './arcade/SnakeCells'
+import SnakeMarquee from './arcade/SnakeMarquee'
+import './arcade/snakeMarquee.css'
+import './arcade/snakeRevolution.css'
+/** Jack v2: one dance-floor theme per level, cycling every five levels. */
+const SNAKE_FLOORS = ['pista', 'terraza', 'backstage', 'vip', 'cierre'] as const
 import SnakeCable from './arcade/SnakeCable'
 import DanzFlower from './content/DanzFlower'
 import { readCollectaControls, saveCollectaControls } from './arcade/collectaControls'
@@ -54,36 +63,37 @@ import DanzRadio from './music/DanzRadio'
 
 const collective = parseCollective(content)
 
-type Page = 'inicio' | 'pasaporte' | 'fotos' | 'arcade' | 'danzers' | 'danzin' | 'danzflor' | 'danzpoints' | 'cuenta' | 'admin'
+type Page = 'inicio' | 'pasaporte' | 'fotos' | 'arcade' | 'danzers' | 'danzin' | 'danzflor' | 'danzpoints' | 'cuenta' | 'admin' | 'tu'
 function locationPage(): Page {
   const params = new URLSearchParams(window.location.search)
   if (params.get('panel') === 'admin') return 'admin'
   const value = params.get('seccion')
   if (value === 'musica') return 'danzin'
-  return ['inicio', 'pasaporte', 'fotos', 'arcade', 'danzers', 'danzin', 'danzflor', 'danzpoints', 'cuenta', 'admin'].includes(value ?? '') ? value as Page : 'inicio'
+  if (value === 'noches') return 'danzers'
+  return ['inicio', 'pasaporte', 'fotos', 'arcade', 'danzers', 'danzin', 'danzflor', 'danzpoints', 'cuenta', 'admin', 'tu'].includes(value ?? '') ? value as Page : 'inicio'
 }
+// Approved 02/12: five destinations. Old sections stay reachable from Tú, Noches and Inicio, and their URLs keep working.
 const pages: { id: Page; label: string }[] = [
   { id: 'inicio', label: 'INICIO' },
-  { id: 'pasaporte', label: 'PASAPORTE' },
-  { id: 'fotos', label: 'FOTOS' },
-  { id: 'arcade', label: 'ARCADANZ' },
-  { id: 'danzers', label: 'DANZERS' },
-  { id: 'danzin', label: 'DANZ IN' },
-  { id: 'danzflor', label: 'DANZFLOR' },
-  { id: 'danzpoints', label: 'DANZPOINTS' },
-  { id: 'cuenta', label: 'CUENTA' },
+  { id: 'danzers', label: 'NOCHES' },
+  { id: 'danzin', label: 'MÚSICA' },
+  { id: 'arcade', label: 'ARCADE' },
+  { id: 'tu', label: 'TÚ' },
 ]
+const TU_GROUP: Page[] = ['tu', 'pasaporte', 'danzpoints', 'cuenta', 'fotos', 'danzflor', 'admin']
+const navGroup = (page: Page): Page => TU_GROUP.includes(page) ? 'tu' : page
 
 function Arrow() { return <svg aria-hidden="true" className="arrow" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 19 19 5M5 5h14v14" /></svg> }
 const launchPass = captureLaunchPass()
 const testLab = /^\/test\/?$/.test(window.location.pathname)
-function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' | 'collecta' | 'kart' | 'idle' | null {
+function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' | 'collecta' | 'kart' | 'idle' | 'drop' | 'seis' | null {
   const value = new URLSearchParams(window.location.search).get('juego')
-  return value === 'idle-studio' ? 'idle' : value === 'kart' ? 'kart' : value === 'arena-solo' ? 'arena-solo' : value === 'collecta' ? 'collecta' : value === 'pilla-pilla' ? 'chase' : value === 'arena' ? 'arena' : value === 'groove-ninja' ? 'groove' : value === 'jack' || value === 'snake' ? 'snake' : null
+  return value === 'seis' ? 'seis' : value === 'idle-studio' ? 'idle' : value === 'drop-defense' ? 'drop' : value === 'kart' ? 'kart' : value === 'arena-solo' ? 'arena-solo' : value === 'collecta' ? 'collecta' : value === 'pilla-pilla' ? 'chase' : value === 'arena' ? 'arena' : value === 'groove-ninja' ? 'groove' : value === 'jack' || value === 'snake' ? 'snake' : null
 }
 
 export default function App() {
   const auth = useAuth()
+  const nights = useNights(auth.client)
   const [collectaControls, setCollectaControls] = useState(readCollectaControls)
   useEffect(() => saveCollectaControls(collectaControls), [collectaControls])
   const [yeppoDemo, setYeppoDemo] = useState<YeppoDemoRequest>({ id: 0, move: 'stroll' })
@@ -122,11 +132,13 @@ export default function App() {
     flushSync(()=>{ setPage('arcade'); setArcadeGame('snake'); dispatch({type:'ranked',mode,seed}) })
     gameScreen.enter()
   },()=>dispatch({type:'pause'}))
-  const turn = (direction: Direction) => {if(game.seed!==undefined&&competition.run?.status!=='active')return;dispatch({ type: 'input', direction, random: Math.random() })}
+  const turn = (direction: Direction) => {if(game.seed!==undefined&&competition.run?.status!=='active')return;dispatch({ type: 'input', direction, random: game.daily !== undefined ? jackDailyRandom(game.daily, game.steps) : Math.random() })}
   const play = () => { if(game.seed!==undefined&&competition.run?.status!=='active'){if(competition.run?.status!=='saving'&&competition.run?.status!=='error')void competition.start(game.mode);return} if (!game.running) gameScreen.enter(); dispatch({ type: game.running ? 'pause' : 'start' }) }
   useEffect(() => { if (page !== 'arcade' || arcadeGame !== 'snake') gameScreen.leave() }, [page, arcadeGame])
   const [records, setRecords] = useState(() => ({ classic: readSnakeRecord(), maze: readSnakeRecord('maze') }))
   const record = records[game.mode]
+  // Block 4: local daily challenge. Same food for everyone today; it never touches the ranked competition or points.
+  const [dailyBest, setDailyBest] = useState(() => readJackDaily(jackDailySeed()))
   const [showControls, setShowControls] = useState(() => {
     try { return localStorage.getItem('danz-snake-buttons') === 'true' } catch { return false }
   })
@@ -210,13 +222,14 @@ export default function App() {
 
   useEffect(() => {
     if (page !== 'arcade' || arcadeGame !== 'snake' || !game.running) return
-    const timer = window.setTimeout(() => dispatch({ type: 'tick', random: Math.random() }), (game.seed === undefined ? gameTickMs(game.score) : 150 - (gameLevel(game.score) - 1) * 8))
+    const timer = window.setTimeout(() => dispatch({ type: 'tick', random: game.daily !== undefined ? jackDailyRandom(game.daily, game.steps) : Math.random() }), (game.seed === undefined ? gameTickMs(game.score) : 150 - (gameLevel(game.score) - 1) * 8))
     return () => window.clearTimeout(timer)
   }, [page, arcadeGame, game.running, game.score, game.steps])
 
   useEffect(() => {
     if (game.score > record) setRecords(previous => ({ ...previous, [game.mode]: saveSnakeRecord(game.score, game.mode) }))
   }, [game.score, game.mode, record])
+  useEffect(() => { if (game.daily !== undefined && game.score > dailyBest) setDailyBest(saveJackDaily(game.daily, game.score)) }, [game.score, game.daily, dailyBest])
 
   useEffect(() => {
     if (page !== 'arcade' || arcadeGame !== 'snake') return
@@ -249,6 +262,7 @@ export default function App() {
     url.searchParams.delete('juego')
     if (destination !== 'danzflor') url.searchParams.delete('producto')
     if (destination !== 'admin' && destination !== 'fotos') url.searchParams.delete('album')
+    if (destination !== 'danzers') url.searchParams.delete('noche')
     if (destination !== 'cuenta') url.searchParams.delete('vincular')
     else if (instagramRequested) url.searchParams.set('vincular', 'instagram')
     if (destination === 'inicio') url.searchParams.delete('seccion')
@@ -291,6 +305,16 @@ export default function App() {
     requestArcadeFullscreen()
   }
 
+  const openDrop = () => {
+    cancelSectionTransition()
+    dispatch({ type: 'pause' }); gameScreen.leave()
+    const url = new URL(window.location.href)
+    url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'drop-defense')
+    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    setPage('arcade'); setArcadeGame('drop')
+    requestArcadeFullscreen()
+  }
+
   const openIdle = () => {
     cancelSectionTransition()
     dispatch({ type: 'pause' }); gameScreen.leave()
@@ -327,6 +351,14 @@ export default function App() {
     setPage('arcade'); setArcadeGame('kart'); window.scrollTo({top:0})
     requestArcadeFullscreen()
   }
+  const openSeis = () => {
+    dispatch({ type: 'pause' }); gameScreen.leave()
+    const url = new URL(window.location.href)
+    url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'seis')
+    try { window.history.pushState(window.history.state, '', url) } catch { /* La partida sigue disponible en memoria. */ }
+    setPage('arcade'); setArcadeGame('seis'); window.scrollTo({ top: 0 })
+    requestArcadeFullscreen()
+  }
   const openCollecta = () => {
     cancelSectionTransition()
     dispatch({ type: 'pause' }); gameScreen.leave()
@@ -351,13 +383,12 @@ export default function App() {
         </button>
         <nav className="desktop-nav" aria-label="Navegación principal">
           {pages.map((item) => (
-            <button key={item.id} onClick={() => go(item.id)} className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined}>
+            <button key={item.id} onClick={() => go(item.id)} className={navGroup(page) === item.id ? 'active' : ''} aria-current={navGroup(page) === item.id ? 'page' : undefined}>
               {item.label}
             </button>
           ))}
-          {admin.member && !admin.loading && <button onClick={() => go('admin')} className={page === 'admin' ? 'active' : ''}>ADMINISTRAR</button>}
         </nav>
-        <span className="build-tag"><span className="status-dot"/> {auth.user ? 'CONECTADO' : 'EN DESARROLLO'}</span>
+        {auth.user && <span className="build-tag"><span className="status-dot"/> CONECTADO</span>}
       </header>
 
       <PwaControls quiet={quickArrival || page === 'arcade'} />
@@ -368,7 +399,7 @@ export default function App() {
 
       <main className="app-main">
         {pendingPass && page !== 'danzers' && page !== 'pasaporte' && page !== 'arcade' && <div className="content pending-pass-banner"><span>{pendingPasses.length === 1 ? 'Tienes un pase de evento guardado.' : `Tienes ${pendingPasses.length} pases de evento guardados.`}</span><button className="outline-btn" onClick={() => go('danzers')}>ABRIR MI PASE ↗</button></div>}
-        {page === 'inicio' && testLab && <Suspense fallback={<p role="status">Abriendo zona de pruebas…</p>}><TestLab onKart={openKart} onCollecta={openCollecta} onJack={openSnake} onGroove={()=>openGroove(true)} onLibrary={()=>go('arcade')} onYeppo={move=>{markYeppoWelcomeDone();setYeppoEnabled(true);setYeppoDemo(previous=>({id:previous.id+1,move}))}}/></Suspense>}
+        {page === 'inicio' && testLab && <Suspense fallback={<p role="status">Abriendo zona de pruebas…</p>}><TestLab onKart={openKart} onCollecta={openCollecta} onJack={openSnake} onGroove={()=>openGroove(true)} onSeis={openSeis} onLibrary={()=>go('arcade')} onYeppo={move=>{markYeppoWelcomeDone();setYeppoEnabled(true);setYeppoDemo(previous=>({id:previous.id+1,move}))}}/></Suspense>}
         {page === 'inicio' && !testLab && (
           <>
             <section className="intro content">
@@ -380,6 +411,7 @@ export default function App() {
               </div>
             </section>
 
+            <div className="content"><NextNightCard result={nights} onOpen={slug => { const url = new URL(window.location.href); url.searchParams.set('noche', slug); try { window.history.replaceState(window.history.state, '', url) } catch { /* The agenda opens on its list. */ } go('danzers') }}/></div>
             <section className="danz-home-priority content" aria-label="Descubre DANZ">
               <button className="feature photo-feature danz-home-photo" onClick={() => go('fotos')}>
                 <span className="feature-top"><span>01 / NUESTRAS NOCHES</span><Arrow /></span>
@@ -396,7 +428,7 @@ export default function App() {
 
               <button className="feature arcade-feature danz-home-arcade" onClick={() => go('arcade')}>
                 <span className="feature-top"><span>03 / PLAY DANZ</span><Arrow /></span>
-                <GameCover className="snake-art cable-cover" decorative />
+                {/* Below the fold on phones: load it when the visitor scrolls towards it. */}<GameCover className="snake-art cable-cover" decorative lazy />
                 <span className="feature-bottom"><strong>ARCADANZ</strong><small>Juega, compite y descubre. <span aria-hidden="true">↗</span></small></span>
               </button>
             </section>
@@ -430,14 +462,16 @@ export default function App() {
 
         {page === 'arcade' && arcadeGame === null && <section className="content inner-page arcade-library" aria-label="Biblioteca ARCADANZ">
           <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>
-          <header className="arcade-library-heading"><div><span className="eyebrow">DANZ COLLECTIVE / PLAY TOGETHER</span><img src="/brand/arcadanz-wordmark-v2.webp" alt="ARCADANZ" width="2172" height="724"/><h1>TU BIBLIOTECA.</h1><p>Elige una portada. La siguiente partida es tuya.</p></div><span className="arcade-library-count">05 <small>JUEGOS DISPONIBLES</small></span></header>
-          <button type="button" className="arcade-library-upcoming" aria-label="DANZ Idle Studio" onClick={openIdle}><img src="/arcade/idle-studio-industrial.webp" alt="Taller creativo de DANZ Idle Studio" width="1200" height="900" loading="lazy"/><div><span className="eyebrow">05 / ESTUDIO</span><h2>DANZ IDLE STUDIO</h2><p>Música, moda, vídeo y el sello. El código del juego está en el repositorio.</p><small>JUGAR ↗ · src/arcade/idle</small></div></button>
-          <ArcadeChooser onSelect={choice => choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} />
+          <header className="arcade-library-heading"><div><span className="eyebrow">DANZ COLLECTIVE / PLAY TOGETHER</span><img src="/brand/arcadanz-wordmark-v2-1086.webp" srcSet="/brand/arcadanz-wordmark-v2-720.webp 720w, /brand/arcadanz-wordmark-v2-1086.webp 1086w" sizes="(max-width: 700px) 80vw, 520px" alt="ARCADANZ" width="2172" height="724"/><h1>TU BIBLIOTECA.</h1><p>Elige una portada. La siguiente partida es tuya.</p></div><span className="arcade-library-count">07 <small>JUEGOS DISPONIBLES</small></span></header>
+          <button type="button" className="arcade-library-upcoming" aria-label="DANZ Idle Studio" onClick={openIdle}><img src="/arcade/idle-studio-industrial.webp" alt="Taller creativo de DANZ Idle Studio" width="1200" height="900" loading="lazy"/><div><span className="eyebrow">07 / ESTUDIO</span><h2>DANZ IDLE STUDIO</h2><p>Música, moda, vídeo y el sello. El código del juego está en el repositorio.</p><small>JUGAR ↗ · src/arcade/idle</small></div></button>
+          <ArcadeChooser onSelect={choice => choice === 'seis' ? openSeis() : choice === 'drop' ? openDrop() : choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} />
           <SnakeCompetition key={auth.user?.id??'guest'} competition={competition} onSignIn={()=>go('cuenta')} />
         </section>}
         {page === 'arcade' && arcadeGame === 'collecta' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Collecta…</p>}><CollectaHub controls={collectaControls} onControls={setCollectaControls} onArena={() => openArena()} onSolo={() => openArena('arena-solo')} onChase={openChase} onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'idle' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Idle Studio…</p>}><DanzIdleStudio onExit={() => go('arcade')} /></Suspense>}
+        {page === 'arcade' && arcadeGame === 'drop' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DROP DEFENSE…</p>}><DropDefense onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'kart' && <Suspense fallback={<p className="arcade-loading" role="status">Preparando DANZPORTER…</p>}><KartMini onBack={() => go('arcade')}/></Suspense>}
+        {page === 'arcade' && arcadeGame === 'seis' && <Suspense fallback={<p className="arcade-loading" role="status">Barajando SEIS…</p>}><SeisGame onBack={() => go('arcade')} /></Suspense>}
         {page === 'arcade' && arcadeGame === 'chase' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Persecución…</p>}><YeppoChase controls={collectaControls} onBack={openCollecta} /></Suspense>}
         {page === 'arcade' && (arcadeGame === 'arena' || arcadeGame === 'arena-solo') && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Arena…</p>}><ArenaDuel key={arcadeGame} opponent={arcadeGame === 'arena-solo' ? 'cpu' : 'human'} controls={collectaControls} onBack={openCollecta} /></Suspense>}
         {page === 'arcade' && arcadeGame === 'groove' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo GROOVE NINJA…</p>}><GrooveNinja autoEnter={launchGroove} onBack={() => { setLaunchGroove(false); go('arcade') }} /></Suspense>}
@@ -445,7 +479,7 @@ export default function App() {
           <section className="content inner-page arcade-page">
             <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>
             <div className="arcade-intro">
-              <div className="arcadanz-brand"><img src="/brand/arcadanz-wordmark-v2.webp" alt="ARCADANZ" width="2172" height="724" decoding="async" /></div>
+              <div className="arcadanz-brand"><img src="/brand/arcadanz-wordmark-v2-1086.webp" srcSet="/brand/arcadanz-wordmark-v2-720.webp 720w, /brand/arcadanz-wordmark-v2-1086.webp 1086w" sizes="(max-width: 700px) 80vw, 520px" alt="ARCADANZ" width="2172" height="724" decoding="async" /></div>
               <div className="eyebrow">ARCADANZ / GAME 001</div>
               <h1 className="page-title arcade-game-title">LA QUE HAS<br /><em>LIAO, JACK.</em></h1>
               <p className="page-lead">Un cable suelto, las caras del colectivo y doce laberintos. Que no te pillen.</p>
@@ -453,17 +487,20 @@ export default function App() {
             </div>
             <div ref={gameScreen.panel} className={`game-panel${gameScreen.active ? ' is-immersive' : ''}${showControls ? ' has-controls' : ''}${game.seed!==undefined?' is-ranked':''}${competition.run?.status==='active'?' is-ranked-live':game.seed!==undefined?' is-ranked-result':''}`}>
               {gameScreen.active && <ArcadeLaunch game="snake" running={game.running} onPlay={play} onExit={()=>{gameScreen.leave();go('arcade')}} settings={<button type="button" aria-pressed={showControls} onClick={toggleControls}>BOTONES EN PANTALLA <b>{showControls?'ON':'OFF'}</b></button>}>
-                <SelectionReel label="Modo de Snake" choices={[{id:'classic',name:'CLÁSICO',note:'El cable crece. La crew no espera.'},{id:'maze',name:'LABERINTO',note:'Doce recorridos. Cero choques.'}]} value={game.mode} onChange={id=>{competition.clear();dispatch({type:'mode',mode:id==='maze'?'maze':'classic'})}}/>
+                <SelectionReel label="Modo de Snake" choices={[{id:'classic',name:'CLÁSICO',note:'El cable crece. La crew no espera.'},{id:'maze',name:'LABERINTO',note:'Doce recorridos. Cero choques.'},{id:'daily',name:'RETO DEL DÍA',note:'Misma comida para todos hoy. Tu mejor marca del día.'}]} value={game.daily !== undefined ? 'daily' : game.mode} onChange={id=>{competition.clear();if(id==='daily'){setDailyBest(readJackDaily(jackDailySeed()));dispatch({type:'daily',seed:jackDailySeed()})}else dispatch({type:'mode',mode:id==='maze'?'maze':'classic'})}}/>
                 {game.mode==='maze'&&<SelectionReel compact label="Recorrido del laberinto" choices={MAZE_STAGES.map((name,i)=>({id:String(i+1),name}))} value={String(game.stage)} onChange={id=>{competition.clear();dispatch({type:'maze-level',stage:Number(id)})}}/>}
               </ArcadeLaunch>}
               {gameScreen.active && <div className="game-screen-bar"><span>{GAME_SHORT_TITLE} · {GRID} × {GRID}</span><button type="button" className="outline-btn" onClick={() => { gameScreen.leave(); go('arcade') }}>SALIR DEL JUEGO ↗</button></div>}
               <div className="game-modes" role="group" aria-label="Modo de Snake">
-                <button type="button" aria-pressed={game.mode === 'classic'} onClick={() => {competition.clear();dispatch({ type: 'mode', mode: 'classic' })}}>CLÁSICO</button>
+                <button type="button" aria-pressed={game.mode === 'classic' && game.daily === undefined} onClick={() => {competition.clear();dispatch({ type: 'mode', mode: 'classic' })}}>CLÁSICO</button>
+                <button type="button" aria-pressed={game.daily !== undefined} onClick={() => {competition.clear();setDailyBest(readJackDaily(jackDailySeed()));dispatch({ type: 'daily', seed: jackDailySeed() })}}>RETO DEL DÍA <span>MISMA COMIDA PARA TODOS</span></button>
                 <button type="button" aria-pressed={game.mode === 'maze'} onClick={() => {competition.clear();dispatch({ type: 'mode', mode: 'maze' })}}>LABERINTO <span>{MAZE_STAGES.length} NIVELES</span></button>
               </div>
               {game.mode === 'maze' && <div className="maze-level-picker"><label htmlFor="maze-level">RECORRIDO</label><select id="maze-level" value={game.stage} onChange={event => {competition.clear();dispatch({ type: 'maze-level', stage: Number(event.target.value) })}}>{MAZE_STAGES.map((name, i) => <option key={name} value={i + 1}>{i + 1} · {name}</option>)}</select><span>{game.stage < MAZE_STAGES.length ? `${game.stageGoals}/5 OBJETIVOS` : 'MODO INFINITO'}</span></div>}
-              <div className="game-heading"><span>PUNTOS <strong key={game.score} className={game.score ? 'snake-score-gain' : undefined}>{String(game.score).padStart(4, '0')}</strong></span><span>RÉCORD <strong>{String(record).padStart(4, '0')}</strong></span><span className="snake-stage">NIVEL {game.mode === 'maze' ? game.stage : gameLevel(game.score)}<span className="snake-stage-progress" aria-label={game.mode === 'classic' && gameLevel(game.score) === 10 ? 'Velocidad máxima alcanzada' : game.mode === 'maze' && game.stage === MAZE_STAGES.length ? 'Laberinto infinito' : `${game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10} de 5 objetivos para el siguiente nivel`}>{Array.from({length:5},(_,i)=><i key={i} data-filled={i < (game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10)}/>)}</span></span></div>
-              <div className="game-board-space"><div className={`game-board${game.mode === 'maze' ? ' maze-board' : ''}`} style={{ gridTemplateColumns: `repeat(${GRID},1fr)`, gridTemplateRows: `repeat(${GRID},1fr)` }} onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture} role="img" aria-label={`Tablero de Snake${game.mode === 'maze' ? ` laberinto ${game.stage}` : ''}, puntuación ${game.score}`}>
+              <div className="game-heading"><span>PUNTOS <strong key={game.score} className={game.score ? 'snake-score-gain' : undefined}>{String(game.score).padStart(4, '0')}</strong></span><span>{game.daily !== undefined ? 'HOY' : 'RÉCORD'} <strong>{String(game.daily !== undefined ? dailyBest : record).padStart(4, '0')}</strong></span><span className="snake-stage">NIVEL {game.mode === 'maze' ? game.stage : gameLevel(game.score)}<span className="snake-stage-progress" aria-label={game.mode === 'classic' && gameLevel(game.score) === 10 ? 'Velocidad máxima alcanzada' : game.mode === 'maze' && game.stage === MAZE_STAGES.length ? 'Laberinto infinito' : `${game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10} de 5 objetivos para el siguiente nivel`}>{Array.from({length:5},(_,i)=><i key={i} data-filled={i < (game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10)}/>)}</span></span></div>
+              {gameScreen.active && <SnakeMarquee game={game} artwork={collective.snake} level={game.mode === 'maze' ? game.stage : gameLevel(game.score)} label={game.mode === 'maze' ? MAZE_STAGES[game.stage - 1].toUpperCase() : gameLevel(game.score) === 10 ? 'VELOCIDAD MÁX.' : 'CLÁSICO'} goals={game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10}/>}
+              <div className="game-board-space"><div className={`game-board${game.mode === 'maze' ? ' maze-board' : ''}`} data-floor={SNAKE_FLOORS[((game.mode === 'maze' ? game.stage : gameLevel(game.score)) - 1) % SNAKE_FLOORS.length]} style={{ gridTemplateColumns: `repeat(${GRID},1fr)`, gridTemplateRows: `repeat(${GRID},1fr)` }} onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture} role="img" aria-label={`Tablero de Snake${game.mode === 'maze' ? ` laberinto ${game.stage}` : ''}, puntuación ${game.score}`}>
+                {!game.over && <span className="snake-floor-layer" aria-hidden="true"><span className="snake-floor-glow" style={{ left: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].x)) + .5) * 100 / GRID}%`, top: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].y)) + .5) * 100 / GRID}%` }}/>{game.score > 0 && <span key={game.score} className="snake-eat-ring" style={{ left: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].x)) + .5) * 100 / GRID}%`, top: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].y)) + .5) * 100 / GRID}%` }}/>}</span>}
                 <SnakeCable points={game.snake} grid={GRID}/>
                 <SnakeCells game={game} artwork={collective.snake}/>
                 {!game.running && <div className="game-overlay"><span className="game-overlay-title">{game.won ? '¡COMPLETADO!' : game.over ? 'PARTY OVER' : game.levelUp ? `NIVEL ${game.stage}` : game.steps ? 'EN PAUSA' : GAME_TITLE}</span><small>{game.over ? 'OTRA PARTIDA?' : game.levelUp ? MAZE_STAGES[game.stage - 1].toUpperCase() : game.steps ? 'REANUDA CUANDO QUIERAS' : 'PULSA JUGAR'}</small></div>}
@@ -492,10 +529,12 @@ export default function App() {
         {(page === 'pasaporte' || page === 'danzers') && (
           <section className="content inner-page passport-page">
             <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>
+            {page === 'danzers' && <><div className="eyebrow">DANZERS / AGENDA</div><h1 className="page-title">NOCHES.</h1><NightsAgenda result={nights} onPass={() => go('pasaporte')} onPhotos={() => go('fotos')}/></>}
             <EventPassport key={auth.user?.id ?? 'guest'} arrival={page === 'danzers'} client={auth.client} userId={auth.user?.id ?? null} registeredAt={auth.user?.created_at ?? null} authLoading={auth.loading} pendingPass={pendingPass} pendingCount={pendingPasses.length} redemption={redemption} launchIssue={passIssue} onPendingPass={syncPasses} onSignIn={() => go('cuenta')} onContinue={() => go('inicio')} onGallery={eventId => { setGalleryEvent(eventId); setPhotoSource('attendance'); go('fotos') }} />
           </section>
         )}
 
+        {page === 'tu' && <section className="content inner-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><div className="eyebrow">DANZ COLLECTIVE / TU ESPACIO</div><h1 className="page-title">TÚ.</h1><TuHub name={auth.user ? 'DANZER' : null} adminAvailable={admin.member && !admin.loading} onOpen={go}/></section>}
         {page === 'danzpoints' && <section className="content inner-page points-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><div className="eyebrow">DANZ COLLECTIVE / RECOMPENSAS</div><h1 className="page-title">DANZ<br /><em>POINTS.</em></h1><Suspense fallback={<p role="status">Abriendo DANZPOINTS…</p>}><DanzPoints key={auth.user?.id??'guest'} onSignIn={()=>go('cuenta')} /></Suspense></section>}
 
         {page === 'danzin' && (
@@ -520,7 +559,7 @@ export default function App() {
       </main>
 
       <DanzRadio arcadeActive={page==='arcade'||page==='admin'||page==='cuenta'} />
-      <Yeppo page={page} gameActive={(page==='arcade'&&(arcadeGame==='arena'||arcadeGame==='arena-solo'||arcadeGame==='chase'||arcadeGame==='kart'))||gameScreen.active||(page==='arcade'&&arcadeGame==='groove'&&launchGroove)} onNavigate={go} demoRequest={testLab?yeppoDemo:undefined} />
+      <Yeppo page={page} gameActive={(page==='arcade'&&(arcadeGame==='arena'||arcadeGame==='arena-solo'||arcadeGame==='chase'||arcadeGame==='kart'||arcadeGame==='drop'||arcadeGame==='seis'))||gameScreen.active||(page==='arcade'&&arcadeGame==='groove'&&launchGroove)} onNavigate={go} demoRequest={testLab?yeppoDemo:undefined} />
       <MobileBottomNav page={page} navigate={go} adminAvailable={admin.member && !admin.loading} />
       <footer className="footer content"><span className="footer-brand"><DanzFlower /> DANZ COLLECTIVE © {new Date().getFullYear()}</span><span>MUSIC · PEOPLE · CULTURE</span></footer>
     </div>

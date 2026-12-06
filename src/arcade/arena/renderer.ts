@@ -8,6 +8,8 @@ const hex = (color: number) => '#' + color.toString(16).padStart(6, '0')
 
 /** Original procedural club artwork. No image requests, shaders or per-frame React renders. */
 export function createArenaRenderer(parent: HTMLElement, read: () => Arena, advance: (delta: number) => void, ready: () => void, solo = false) {
+  // C1: each Collecta mode has its own world. Arena = closing-time teal neon; solo = red alarm night.
+  const WORLD = solo ? { floorA: 0x2a1218, floorB: 0x351a22, rim: 0xff5a4a } : { floorA: 0x123430, floorB: 0x173f39, rim: 0x1fe0c1 }
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   let disposed = false, lastTick = performance.now()
   class ArenaScene extends Phaser.Scene {
@@ -44,7 +46,7 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
         bg.clear()
         state.tiles.forEach((tile, cell) => {
           const x = cell % ARENA_COLS * S, y = Math.floor(cell / ARENA_COLS) * S
-          bg.fillStyle((cell + Math.floor(cell / ARENA_COLS)) % 2 ? 0x1a2933 : 0x1d2f39, .24).fillRect(x, y, S, S)
+          bg.fillStyle((cell + Math.floor(cell / ARENA_COLS)) % 2 ? WORLD.floorA : WORLD.floorB, .34).fillRect(x, y, S, S)
           bg.lineStyle(1, 0x7894a0, .12).strokeRect(x + 2, y + 2, S - 4, S - 4)
           if (tile === 1) {
             bg.fillStyle(0x090e16, .8).fillRoundedRect(x + 7, y + 16, 60, 53, 8)
@@ -55,17 +57,27 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
             bg.fillStyle(0x283f4c).fillCircle(x + 36, y + 32, 8)
             bg.fillStyle(0xdfff78, .65).fillRoundedRect(x + 14, y + 8, 14, 3, 1)
           } else if (tile === 2) {
+            // Arena v2: three flightcase looks (DANZ, lights, vinyl) chosen by cell; same hitbox and rules.
+            const variant = (cell * 7 + Math.floor(cell / ARENA_COLS) * 3) % 3
+            const [body, lid, band] = variant === 0 ? [0x8d6249, 0xb18159, 0x453a33] : variant === 1 ? [0x4d6a78, 0x7194a3, 0x22333c] : [0x6a4d7c, 0x9474a8, 0x33243f]
             bg.fillStyle(0x050b11, .6).fillRoundedRect(x + 5, y + 14, 62, 54, 5)
-            bg.fillStyle(0x8d6249).fillRoundedRect(x + 5, y + 5, 62, 54, 5)
-            bg.fillStyle(0xb18159).fillRoundedRect(x + 8, y + 7, 56, 16, 3)
-            bg.lineStyle(3, 0x453a33).lineBetween(x + 9, y + 28, x + 63, y + 28).lineBetween(x + 9, y + 48, x + 63, y + 48)
+            bg.fillStyle(body).fillRoundedRect(x + 5, y + 5, 62, 54, 5)
+            bg.fillStyle(lid).fillRoundedRect(x + 8, y + 7, 56, 16, 3)
+            bg.lineStyle(3, band).lineBetween(x + 9, y + 28, x + 63, y + 28).lineBetween(x + 9, y + 48, x + 63, y + 48)
             bg.fillStyle(0x252e33).fillRect(x + 7, y + 5, 6, 54).fillRect(x + 59, y + 5, 6, 54)
-            bg.fillStyle(0xe9d7ac).fillRect(x+24,y+26,24,23)
-            bg.lineStyle(2,0x705539).lineBetween(x+28,y+31,x+43,y+31).lineBetween(x+28,y+36,x+39,y+36)
-            bg.lineStyle(2,0xa87148).strokeRect(x+28,y+41,15,5)
+            if (variant === 0) {
+              bg.fillStyle(0xe9d7ac).fillRect(x+24,y+26,24,23)
+              bg.lineStyle(2,0x705539).lineBetween(x+28,y+31,x+43,y+31).lineBetween(x+28,y+36,x+39,y+36)
+              bg.lineStyle(2,0xa87148).strokeRect(x+28,y+41,15,5)
+            } else if (variant === 1) {
+              for (const [dx, c] of [[22, 0xd9ff6b], [36, 0x8dd8c8], [50, 0xff789f]] as const) { bg.fillStyle(0x0d151b).fillCircle(x + dx, y + 38, 6); bg.fillStyle(c, .9).fillCircle(x + dx, y + 38, 3.5) }
+            } else {
+              bg.fillStyle(0x0b0c10).fillCircle(x + 36, y + 38, 13); bg.lineStyle(1, 0x5b5f66, .8).strokeCircle(x + 36, y + 38, 9)
+              bg.fillStyle(0xff789f).fillCircle(x + 36, y + 38, 4)
+            }
           }
         })
-        bg.lineStyle(3, 0x83aaa5, .6).strokeRoundedRect(3, 3, ARENA_COLS * S - 6, ARENA_ROWS * S - 6, 10)
+        bg.lineStyle(3, WORLD.rim, .75).strokeRoundedRect(3, 3, ARENA_COLS * S - 6, ARENA_ROWS * S - 6, 10)
       }
       g.clear()
       for (const pickup of state.pickups) {
@@ -93,6 +105,9 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
         g.fillStyle(0xffae68, alpha * .35).fillRoundedRect(x - 33, y - 33, 66, 66, 16)
         g.fillStyle(0xffcc85, alpha).fillRoundedRect(x - 28, y - 9, 56, 18, 8).fillRoundedRect(x - 9, y - 28, 18, 56, 8)
         g.fillStyle(0xfff9d3, alpha).fillCircle(x, y, 12)
+        // Arena v2 shockwave: a ring grows from each blast cell (static ring with reduced motion).
+        const grow = reduced ? .5 : 1 - Math.max(0, Math.min(1, (blast.until - state.elapsed) / BLAST_MS))
+        g.lineStyle(7 * (1 - grow) + 2, 0xfff1c4, .95 * (1 - grow) + .1).strokeCircle(x, y, 16 + grow * 40); g.lineStyle(2, 0xffae68, .7 * (1 - grow)).strokeCircle(x, y, 10 + grow * 52)
       }
       state.players.forEach((p, id) => {
         const display = this.display[id]
@@ -105,6 +120,9 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
         const walking = state.phase === 'playing' && Math.abs(display.x-p.x)+Math.abs(display.y-p.y)>.01
         const frame = !reduced && walking ? Math.floor(time/110)%2 : 0
         const bob = !reduced && walking ? Math.sin(time/90)*1.2 : 0
+        // Arena v2: a coloured ground ring makes each player readable from either end of the phone.
+        g.fillStyle(COLORS[id], .22).fillEllipse(x, y + 24, 50, 18)
+        g.lineStyle(3, COLORS[id], .9).strokeEllipse(x, y + 24, 50, 18)
         this.people[id].setVisible(p.alive).setPosition(x,y-9-bob).setTexture(`club-${id===0?'security':'yeppo'}-${frame}`)
 
       })

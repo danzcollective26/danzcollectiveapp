@@ -22,11 +22,14 @@ export type Game = {
   steps: number
   inputLocked: boolean
   seed?: number
+  /** Local daily challenge (YYYYMMDD). Food comes from this seed and the step count, never from Math.random. Not ranked. */
+  daily?: number
   replay?: string
 }
 export type GameAction =
   | { type: 'ranked'; mode: GameMode; seed: number }
   | { type: 'mode'; mode: GameMode }
+  | { type: 'daily'; seed: number }
   | { type: 'maze-level'; stage: number }
   | { type: 'start' }
   | { type: 'pause' }
@@ -103,6 +106,13 @@ export function mazeWalls(stage: number): Point[] {
 }
 export const MAX_RANKED_MOVES=20000
 export const nextSnakeSeed=(seed:number)=>(seed*48271)%2147483647
+/** Same seed for every player on the same local day. */
+export function jackDailySeed(date = new Date()): number { return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate() }
+/** Deterministic randomness for the daily challenge: depends only on the day and the move number. */
+export function jackDailyRandom(seed: number, steps: number): number { let h = (seed ^ Math.imul(steps + 1, 0x9e3779b1)) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0; h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
+const DAILY_KEY = 'danz-jack-daily-v1'
+export function readJackDaily(seed: number): number { try { const v = JSON.parse(localStorage.getItem(DAILY_KEY) ?? 'null'); return v && v.day === seed && Number.isSafeInteger(v.best) && v.best >= 0 && v.best <= GRID * GRID * 10 ? v.best : 0 } catch { return 0 } }
+export function saveJackDaily(seed: number, score: number): number { const best = Math.max(readJackDaily(seed), Number.isSafeInteger(score) && score >= 0 && score <= GRID * GRID * 10 ? score : 0); try { localStorage.setItem(DAILY_KEY, JSON.stringify({ day: seed, best })) } catch { /* Still playable. */ } return best }
 export const initialGame = (mode: GameMode = 'classic', stage = 1): Game => ({
   mode, stage: mode === 'maze' ? safeStage(stage) : 1, stageGoals: 0, levelUp: false,
   walls: mode === 'maze' ? mazeWalls(stage) : [],
@@ -159,10 +169,11 @@ export function gameReducer(game: Game, action: GameAction): Game {
   switch (action.type) {
     case 'ranked': return {...initialGame(action.mode),seed:action.seed,replay:'',running:true}
     case 'mode': return initialGame(action.mode)
+    case 'daily': return { ...initialGame('classic'), daily: action.seed }
     case 'maze-level': return initialGame('maze', action.stage)
-    case 'start': return game.over ? { ...initialGame(game.mode, game.stage), running: true } : { ...game, running: true, levelUp: false, inputLocked: false }
+    case 'start': return game.over ? { ...initialGame(game.mode, game.stage), ...(game.daily === undefined ? {} : { daily: game.daily }), running: true } : { ...game, running: true, levelUp: false, inputLocked: false }
     case 'pause': return { ...game, running: false }
-    case 'reset': return initialGame(game.mode, game.stage)
+    case 'reset': return { ...initialGame(game.mode, game.stage), ...(game.daily === undefined ? {} : { daily: game.daily }) }
     case 'turn':
       // Un único giro entre movimientos evita right → up → left en el mismo tick.
       if (game.over || game.queuedDirection || action.direction === game.direction || action.direction === opposite[game.direction]) return game

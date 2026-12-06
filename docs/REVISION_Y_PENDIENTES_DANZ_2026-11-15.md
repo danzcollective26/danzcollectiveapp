@@ -115,10 +115,10 @@ de esa versión, no pruebas nuevas de esta revisión.
 | --- | --- | --- |
 | G02 | Oleadas según BPM aproximado del tema real | Publicado PR 46: reloj del audio, oleadas y Scratch a 127 BPM aproximados. CI 235: 267 internas, 582 navegador y 16 offline correctos. Acceso privado y revisión pública comprobados. |
 | G03 | Funky Fiesta y WTHIMH para Groove | Publicado PR 46: ambos MP3 privados, sesión comprobada y enlaces de 120 s; acceso público rechazado. CI y revisión pública correctos; no hay archivos de audio en GitHub. |
-| G04 | Scratch con desafío rítmico entretenido tipo Guitar Hero | Parcial. Existen patrones temporizados; evaluar beatmap real, lectura y diversión. No declararlo acabado solo por pasar tests. |
+| G04 | Scratch con desafío rítmico entretenido tipo Guitar Hero | Parcial; mejora implementada en rama `feature/groove-rhythm-g04-g07`, no publicada (30/11/2026). Pista de notas en movimiento hacia una línea fija con 3 pulsos de anticipación, aviso «DESPUÉS: …» y juicio PRONTO/TARDE por gesto; puntuación por frase sin cambios. 294 pruebas internas, 84 de navegador de Groove/biblioteca y capturas a 375×812, 320×568 y 844×390 correctas; 8 pruebas de `groove-music.spec.ts` fallan igual en `main` en este PC (reproducción de MP3). Falta prueba táctil en móvil físico, aprobación del propietario y beatmap ligado a la canción real. |
 | G05 | Cortes dirigidos arriba/abajo y secuencias | Publicado y verificado PR 43 (2ac95f3c): cuatro sentidos reales, secuencias numeradas de dos/tres vinilos y +300 al completarlas. CI 230: 253 internas, 564 navegador y 16 offline correctas; capturas y apertura pública revisadas. T01 conserva pruebas físicas. |
 | G06 | Estilos de corte desbloqueables localmente | Trazo Club a los 20 cortes y preferencias persistentes implementados y comprobados. No modifica alcance, puntuación, vidas ni duración. Publicado y verificado, PR 30. |
-| G07 | Variación de cabina, armas y multicortes | Parcial. Cabina detallada, feedback, efectos suaves y cosméticos comprobados; música/BPM real y evaluación de diversión a lo largo de una sesión siguen pendientes. |
+| G07 | Variación de cabina, armas y multicortes | Parcial. Cabina detallada, feedback, efectos suaves y cosméticos comprobados; música/BPM real y evaluación de diversión a lo largo de una sesión siguen pendientes. Scratch (rama `feature/groove-rhythm-g04-g07`, no publicada): tres frases nuevas solo en la fase final (CHIRP RUN, SÍNCOPA, FLARE CORTO; 4–6 gestos, entradas a contratiempo) y ciclo sin repeticiones seguidas. Falta valorar la diversión en una sesión real en móvil. |
 | G08 | Ranking/competición online de Groove | Pendiente; no usar puntuación local como resultado verificado ni conceder DANZPOINTS desde el cliente. |
 
 ### Catálogo y trabajo externo
@@ -724,3 +724,26 @@ teléfono físico, GPU y FPS medidos. QR sigue aplazado.
 | V05 | Ronda 4 (01/12): el propietario aprueba las recomendadas | En ramas, no publicado: D-ART en DROP DEFENSE, con suelo, defensas y colados renderizados en Blender (#125), y SE-ART en SEIS, con tapete renderizado, dorso con la flor DANZ, avatares por personalidad y animación de reparto (#126). Las dos están en la integración #110. Propuestas sin aprobar: C2, K7 y H-ART. Escenas: `danz-blender/arcade-ronda4-arte.blend`. Siguiente acción: prueba móvil en la sesión 6. |
 | V06 | Resto de la ronda 4 (01/12: «Seguimos con C2, K7 o H-ART») | En ramas, no publicado: C2 Collecta con escenario renderizado por modo (#127, en la integración #110), K7 noche real en ÚLTIMO SERVICIO con farolas, faros y láseres (#128, en la #110), H-ART Manager Heist con personajes renderizados (#129, vista previa propia). La ronda opcional de 3 minutos de Heist queda pendiente porque cambia las reglas. Siguiente acción: prueba móvil en la sesión 7. |
 | A01 | Auditoría de app, herramientas y juegos (01/12) | Informe publicado: https://claude.ai/artifact/8xJtASG5un6oc6QLtJHycn. Medido: LCP de Inicio 4,9 s en 4G lento; error JS sin service worker (navegador de Instagram); Sentry sin SDK; páginas de prueba en `public/`; protección contra contraseñas filtradas desactivada en Supabase. Propuesto, sin implementar: bloques de estabilidad, velocidad, comunidad y juegos. Siguiente acción: el propietario aprueba el bloque 1 y activa la protección de contraseñas en el panel de Supabase. |
+| W05 | Revisión de los 30 PR abiertos (06/12) | Cerrados por estar ya en main: #112–#117, #68, #69, #79, #81, #82 (solo les quedaba un flujo de CI aislado) y #73 (sin cambios). Cerrados por estar contenidos en otro PR: #89, #90, #92, #93, #94 (en #96), #51 (en #99), #57 (en #101), #52, #124, #129 (en #140) y #83 (sustituido). #78 y #84 rescatados y adaptados en #141. Abiertos con trabajo propio y decisión del propietario: DANZPORTER #96 + #95, NomeNoConEso #101, intros #99, #97 (login en preview + kit de jugo), Groove #88 y #47, Pasaporte/socio #64, splash #55, Dependabot #74. Ramas conservadas. |
+
+## 21. SEIS — petición del propietario, 16/11
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| SE01 | Juego de cartas SEIS en ARCADANZ, contra 1-3 IA, con la regla SEIS y las especiales cerradas | Implementado en la rama de revisión. Motor puro con pruebas, mesa móvil, biblioteca, `/test` y premio validado en servidor. No publicado. Falta la revisión del PR y la prueba de teléfono físico (T01). |
+
+La práctica local no suma DANZPOINTS. El premio de 10 puntos solo sale si el
+servidor rejuega la partida. QR artísticos, música protegida, fotos y el resto
+de pendientes conservan su estado.
+
+## SEIS — mesa premium (28/11/2026, rama `claude/seis`)
+
+- Estado: implementado y probado en local (npm test 303/303; Playwright SEIS + biblioteca 30/30 en escritorio, tableta y móvil). Pendiente: prueba táctil del propietario en el móvil.
+- Integra la rama de la PR #50 y rediseña solo la interfaz; el motor no cambia.
+  - Mesa con tapete, rivales con abanico de cartas y turno iluminado.
+  - Yeppo en bocadillo y guía de turno.
+  - Montón con el color que manda.
+  - Cartas con iconos; al primer toque se explica qué hace la carta y al segundo se juega.
+  - Tutorial de 3 pasos y botón «?».
+  - Más frases de Yeppo.
+- La partida clasificatoria necesita aplicar la migración `20261116193000_danz_seis.sql` (no aplicada). La práctica funciona sin cuenta.

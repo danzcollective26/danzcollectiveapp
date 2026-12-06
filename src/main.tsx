@@ -5,7 +5,11 @@ import { AuthProvider } from './auth/AuthProvider'
 import './index.css'
 import { rememberNativePhotoLaunch } from './cloud/nativePhoto'
 import NativePhotosNotice from './cloud/NativePhotosNotice'
+import { startMonitoring } from './monitoring/sentry'
+import { startSpeedInsights } from './monitoring/speed'
 
+startMonitoring()
+startSpeedInsights()
 rememberNativePhotoLaunch()
 
 createRoot(document.getElementById('root')!).render(

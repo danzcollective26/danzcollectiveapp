@@ -15,10 +15,23 @@
     <link rel="apple-touch-icon" href="/icons/danz-flower-black-180.png" />
     <link rel="icon" type="image/png" href="/icons/danz-flower-black-192.png" />
     <meta name="description" content="DANZ Collective — música, eventos, fotografía y arcade." />
-    <title>DANZ Collective — Prototipo</title>
+    <!-- Link previews on Instagram, WhatsApp and other apps. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DANZ Collective" />
+    <meta property="og:title" content="DANZ Collective" />
+    <meta property="og:description" content="Música, noches, fotos y ARCADANZ. Tu noche no acaba cuando termina la música." />
+    <meta property="og:url" content="https://danzcollectiveapp.vercel.app/" />
+    <meta property="og:image" content="https://danzcollectiveapp.vercel.app/brand/danz-share-1200x630.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="es_ES" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>DANZ Collective</title>
+    <!-- Shown until React mounts, so a slow phone paints the brand right away instead of a blank screen. -->
+    <style>.danz-boot{min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:14px;background:#101011;color:#f3f0e8;font:700 11px/1.2 Arial,Helvetica,sans-serif;letter-spacing:.24em}.danz-boot svg{width:64px;height:64px}.danz-boot strong{font:900 30px/1 Arial Black,Arial,sans-serif;letter-spacing:.02em}@media (prefers-reduced-motion:no-preference){.danz-boot svg{animation:danz-boot 1.6s ease-in-out infinite}}@keyframes danz-boot{50%{transform:rotate(30deg);opacity:.7}}</style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="danz-boot" role="status" aria-label="Cargando DANZ Collective"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><g stroke="#d9ff6b" stroke-width="4.5"><circle cx="50" cy="20" r="17.8"/><circle cx="76" cy="35" r="17.8"/><circle cx="76" cy="65" r="17.8"/><circle cx="50" cy="80" r="17.8"/><circle cx="24" cy="65" r="17.8"/><circle cx="24" cy="35" r="17.8"/></g><circle cx="50" cy="50" r="19.2" fill="#d9ff6b"/></svg><strong>DANZ COLLECTIVE</strong><span>MUSIC · PEOPLE · CULTURE</span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

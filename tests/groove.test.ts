@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_DURATION, GROOVE_WEAPONS, SCRATCH_PATTERNS, selectGrooveWeapon, grooveStage, initialGroove, keyCutGroove, readGrooveRecord, saveGrooveRecord, scratchGroove, segmentDistance, setGroovePlaying } from '../src/arcade/groove.ts'
+import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_DURATION, GROOVE_PRECISE_RATIO, GROOVE_WEAPONS, SCRATCH_PATTERNS, selectGrooveWeapon, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, scratchPatternCount, saveGrooveRecord, scratchGroove, segmentDistance, setGroovePlaying } from '../src/arcade/groove.ts'
 
 function atVinyl() { let state = setGroovePlaying(initialGroove(), true); for (let i = 0; i < 12; i++) state = advanceGroove(state, 50); return state }
 test('a fast swipe intersects the whole segment, awards once and advances a streak', () => {
@@ -13,6 +13,18 @@ test('a fast swipe intersects the whole segment, awards once and advances a stre
   assert.deepEqual(next.sparks[0].velocity, { x: disc.drift, y: -disc.launch + 570 * (state.elapsed - disc.born) / 1000 })
   assert.equal(next.sparks[0].rotation, (state.elapsed - disc.born) * .035 + disc.spin * 40)
   assert.equal(segmentDistance({ x: 40, y: 12 }, { x: 0, y: 0 }, { x: 100, y: 0 }), 12)
+})
+test('centred cuts are marked PERFECTO visually without changing score', () => {
+  const state = atVinyl(), p = discPosition(state.discs[0], state.elapsed), r = GROOVE_WEAPONS.katana.radius
+  const centred = cutGroove(state, { x: p.x - 100, y: p.y + r * .2 }, { x: p.x + 100, y: p.y + r * .2 })
+  const edge = cutGroove(state, { x: p.x - 100, y: p.y + r * .8 }, { x: p.x + 100, y: p.y + r * .8 })
+  assert.equal(centred.sparks.at(-1)!.precise, true); assert.equal(edge.sparks.at(-1)!.precise, false)
+  assert.equal(centred.score, edge.score); assert.equal(centred.hits, edge.hits)
+  assert.ok(r * GROOVE_PRECISE_RATIO < r * .8 && r * GROOVE_PRECISE_RATIO > r * .2)
+  // A short pointer sample that stops before the centre still judges the line of the gesture.
+  const short = cutGroove(state, { x: p.x - 90, y: p.y }, { x: p.x - 30, y: p.y })
+  assert.equal(short.sparks.at(-1)!.precise, true)
+  assert.equal(keyCutGroove(state, state.discs[0].layer).sparks.at(-1)!.precise, false)
 })
 test('keyboard cuts share hit validation; a tap or invalid coordinates cannot score', () => {
   const state = atVinyl(), p = discPosition(state.discs[0], state.elapsed)
@@ -146,9 +158,33 @@ test('ice expiry splits an update between slow and ordinary flight', () => {
   assert.equal(next.elapsed - base.elapsed, 100)
   assert.equal(next.flightTime - base.flightTime, 75)
 })
-test('the four scratch patterns complete using their actual timed distances', () => {
+test('scratch phrases unlock by stage and never repeat back to back', () => {
+  assert.equal(scratchPatternCount(0), 2); assert.equal(scratchPatternCount(25000), 4); assert.equal(scratchPatternCount(45000), 7)
+  for (const time of [0, 25000, 45000]) for (let k = 0; k < 20; k++) {
+    const counters = { scratches: k, misses: 0 }
+    assert.ok(nextScratchPattern(counters, time) < scratchPatternCount(time))
+    assert.notEqual(nextScratchPattern(counters, time), nextScratchPattern(counters, time, 1))
+  }
+  // Earlier stages never surface the final-stage phrases.
+  for (let k = 0; k < 20; k++) assert.ok(nextScratchPattern({ scratches: k, misses: 3 }, 39999) < 4)
+})
+test('accepted non-perfect gestures say whether they were early or late without changing score', () => {
+  const at = (offset: number) => {
+    let state = scratchAtStart(); state = scratchGroove(state, 250)
+    const challenge = state.scratch!, step = SCRATCH_PATTERNS[challenge.pattern].steps[0]
+    return moveAt(state, challenge.firstAt + step.offset + offset, 250 + step.direction * step.distance)
+  }
+  const early = at(-150), late = at(150), perfect = at(0)
+  assert.equal(early.judgement, 'A TIEMPO · PRONTO'); assert.equal(early.scratch?.turns, 1)
+  assert.equal(late.judgement, 'A TIEMPO · TARDE'); assert.equal(late.scratch?.turns, 1)
+  assert.equal(perfect.judgement, 'PERFECTO')
+  assert.equal(early.score, 0); assert.equal(late.score, 0)
+})
+test('every scratch pattern completes using its actual timed distances', () => {
+  assert.equal(SCRATCH_PATTERNS.length, 7)
   for (let pattern = 0; pattern < SCRATCH_PATTERNS.length; pattern++) {
-    let state = advanceGroove({ ...setGroovePlaying(initialGroove(27, 'scratch'), true), elapsed: 25000, scratches: pattern }, 50)
+    // The classic four are reachable from stage 2; the final-stage phrases only from 40 s.
+    let state = advanceGroove({ ...setGroovePlaying(initialGroove(27, 'scratch'), true), elapsed: pattern < 4 ? 25000 : 41000, scratches: pattern }, 50)
     const challenge = state.scratch!
     assert.equal(challenge.pattern, pattern)
     let x = 320
@@ -242,4 +278,23 @@ test('later vinyl waves add a staggered fan and crossing pair without touching s
   assert.deepEqual(crossing.discs.map(d => d.drift), [85, -85])
   assert.equal(fan.score, base.score)
   assert.equal(crossing.lives, base.lives)
+})
+
+test('audio latency moves the scratch window later instead of punishing late taps', async () => {
+  const { latencyFromTaps } = await import('../src/arcade/groove.ts')
+  assert.equal(initialGroove(27, 'cut', 'katana', 120, 999).latency, 300)
+  assert.equal(initialGroove(27, 'cut', 'katana', 120, -5).latency, 0)
+  assert.equal(latencyFromTaps([400, 10, 150, 160, 170, 155, 165, 150]), 160)
+  assert.equal(latencyFromTaps([10, 20, 30]), null)
+  // A player who hears the pulse 200 ms late completes the phrase with every turn PERFECTO once calibrated.
+  const play = (latency: number) => {
+    let state = advanceGroove(setGroovePlaying(initialGroove(27, 'scratch', 'katana', 120, latency), true), 50), x = 250
+    state = scratchGroove(state, x)
+    const challenge = state.scratch!, steps = SCRATCH_PATTERNS[challenge.pattern].steps
+    for (const note of steps) { x += note.direction * note.distance; state = moveAt(state, challenge.firstAt + note.offset + 200, x) }
+    return state
+  }
+  const calibrated = play(200), uncalibrated = play(0)
+  assert.equal(calibrated.scratches, 1); assert.equal(calibrated.perfects, 4)
+  assert.ok(uncalibrated.perfects < 4, 'without calibration the same taps are judged late')
 })

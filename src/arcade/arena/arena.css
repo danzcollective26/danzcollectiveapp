@@ -17,3 +17,18 @@
  .arena-solo .versus-controller{width:224px;height:112px}
  .arena-solo .versus-face{width:212px;gap:7px}
 }
+
+/* A1 · Cierre de pista: the round strip reads as an invoice and the lights close in over the last 15 s. Visual only. */
+@media (orientation:portrait),(min-height:541px){
+ .arena-round{position:relative;background:#efe9d6;color:#1a1f1c;border-radius:4px 4px 0 0;padding:4px 12px 6px;box-shadow:0 3px 0 #0006}
+ .arena-round::before{content:'FACTURA · CIERRE DE PISTA';position:absolute;left:12px;top:2px;font-size:6px;font-weight:900;letter-spacing:.14em;color:#7a6a4a}
+ .arena-round::after{content:'';position:absolute;left:0;right:0;bottom:-6px;height:6px;background:linear-gradient(135deg,#efe9d6 33%,transparent 33%) 0 0/8px 6px,linear-gradient(225deg,#efe9d6 33%,transparent 33%) 0 0/8px 6px}
+ .arena-round>span{color:#3b4440}.arena-round>strong{color:#b4321f}.arena-round>strong small{color:#7a3b2f}
+ .arena-solo .arena-round>span:last-child{color:#a0365a}
+}
+.arena-closing{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent calc(52% - var(--closing) * 22%),#010307f0 100%);opacity:calc(.45 + var(--closing) * .55)}
+.arena-closing>span{position:absolute;left:50%;top:6px;transform:translateX(-50%);white-space:nowrap;font-size:9px;font-weight:900;letter-spacing:.12em;color:#f3c86b;background:#0d1210d9;border:1px solid #5a4a24;border-radius:999px;padding:3px 9px}
+.arena-closing[data-final]>span{color:#ffd9cf;border-color:#c0392b;background:#3a0f0bdd}
+.arena-closing[data-final]{animation:arena-flicker 1s steps(2,end) infinite}
+@keyframes arena-flicker{50%{filter:brightness(.82)}}
+@media (prefers-reduced-motion:reduce){.arena-closing[data-final]{animation:none}}

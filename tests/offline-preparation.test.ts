@@ -95,3 +95,12 @@ test('disposing an attempt ignores late registration, readiness and worker event
   pending.resolve(nativeRegistration(reg)); await flush(); reg.dispatchEvent(new Event('updatefound'))
   assert.deepEqual(seen.states, ['preparing']); assert.deepEqual(seen.updates, [])
 })
+
+test('a browser that resolves without a registration reports unavailable instead of throwing', async () => {
+  // In-app browsers and blocked modes can resolve ready/register with undefined (seen in production on 01/12).
+  const seen = observer()
+  const stop = prepareOffline(container(async () => undefined as unknown as ServiceWorkerRegistration, Promise.resolve(undefined as unknown as ServiceWorkerRegistration)), seen.options)
+  await flush()
+  assert.deepEqual(seen.states, ['preparing', 'unavailable'])
+  stop()
+})

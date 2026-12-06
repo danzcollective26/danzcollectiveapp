@@ -26,22 +26,43 @@ export const SCRATCH_PATTERNS = [
   { name: 'LONG PULL', steps: [{ direction: -1, distance: 100, offset: 0 }, { direction: 1, distance: 100, offset: 1000 }, { direction: -1, distance: 56, offset: 1500 }] },
   { name: 'DOUBLE TIME', steps: [{ direction: 1, distance: 56, offset: 0 }, { direction: -1, distance: 56, offset: 250 }, { direction: 1, distance: 56, offset: 1000 }, { direction: -1, distance: 56, offset: 1250 }] },
   { name: 'BOOMERANG', steps: [{ direction: 1, distance: 100, offset: 0 }, { direction: -1, distance: 56, offset: 500 }, { direction: 1, distance: 56, offset: 1000 }, { direction: -1, distance: 100, offset: 1750 }] },
+  // Final-stage phrases (from 40 s): faster runs, off-beat entries and longer sequences.
+  { name: 'CHIRP RUN', steps: [{ direction: 1, distance: 56, offset: 0 }, { direction: -1, distance: 56, offset: 250 }, { direction: 1, distance: 56, offset: 500 }, { direction: -1, distance: 56, offset: 750 }, { direction: 1, distance: 100, offset: 1500 }] },
+  { name: 'SÍNCOPA', steps: [{ direction: -1, distance: 56, offset: 250 }, { direction: 1, distance: 56, offset: 750 }, { direction: -1, distance: 100, offset: 1250 }, { direction: 1, distance: 56, offset: 1750 }] },
+  { name: 'FLARE CORTO', steps: [{ direction: 1, distance: 56, offset: 0 }, { direction: -1, distance: 56, offset: 250 }, { direction: 1, distance: 100, offset: 500 }, { direction: -1, distance: 56, offset: 1000 }, { direction: 1, distance: 56, offset: 1250 }, { direction: -1, distance: 100, offset: 1500 }] },
 ] as const
+/** Stage 1 teaches two phrases, stage 2 uses the classic four, stage 3 adds the final-stage set. */
+export function scratchPatternCount(time: number) { const stage = grooveStage(time); return stage === 1 ? 2 : stage === 2 ? 4 : SCRATCH_PATTERNS.length }
+/** Every phrase (completed or missed) advances the cycle, so a phrase never repeats back to back. */
+export function nextScratchPattern(state: Pick<GrooveState, 'scratches' | 'misses'>, time: number, ahead = 0) { return (state.scratches + state.misses + ahead) % scratchPatternCount(time) }
 export type GrooveScratch = { id: number; until: number; turns: number; direction: number; anchor: number | null; pointer: number; pattern: number; firstAt: number; window: number; perfect: number }
-export type GrooveSpark = { id: number; x: number; y: number; color: string; born: number; label: string; layer?: number; angle?: number; rotation?: number; velocity?: GroovePoint; special?: GrooveSpecial; size?: number }
+export type GrooveSpark = { id: number; x: number; y: number; color: string; born: number; label: string; layer?: number; angle?: number; rotation?: number; velocity?: GroovePoint; special?: GrooveSpecial; size?: number; precise?: boolean }
+/** A cut through the inner 30 % of the vinyl counts as centred. Visual feedback only: never changes score. */
+export const GROOVE_PRECISE_RATIO = .3
 export type GrooveState = {
   status: 'ready' | 'playing' | 'paused' | 'over' | 'complete'; mode: GrooveMode; elapsed: number; score: number; combo: number; bestCombo: number;
   lives: number; hits: number; misses: number; scratches: number; nextScratchAt: number; discs: GrooveDisc[];
   scratch: GrooveScratch | null; sparks: GrooveSpark[]; seed: number; nextId: number; beat: number; message: string;
   weapon: GrooveWeapon; flightTime: number; freezeUntil: number; nextWaveAt: number; wave: number; golds: number; multiCuts: number; strokeHits: number; perfects: number; judgement: string; doubleUntil: number; strokeDoubleUntil: number;
   cutSequence: GrooveSequence | null; sequences: number; beatMs: number;
+  /** Audio output delay to compensate (ms, from the player's calibration). Scratch timing is judged against what they hear. */
+  latency: number; lastTiming: number | null;
 }
 
-export function initialGroove(seed = 27, mode: GrooveMode = 'cut', weapon: GrooveWeapon = 'katana', bpm = 120): GrooveState {
+export const GROOVE_MAX_LATENCY = 300
+/** Median of calibration tap offsets (ms), ignoring the first two taps while the player finds the pulse. */
+export function latencyFromTaps(offsets: number[]): number | null {
+  const usable = offsets.slice(2).filter(value => Number.isFinite(value) && value > -150 && value < GROOVE_MAX_LATENCY + 150)
+  if (usable.length < 4) return null
+  const sorted = [...usable].sort((a, b) => a - b), mid = sorted.length / 2
+  const median = sorted.length % 2 ? sorted[Math.floor(mid)] : (sorted[mid - 1] + sorted[mid]) / 2
+  return Math.max(0, Math.min(GROOVE_MAX_LATENCY, Math.round(median / 5) * 5))
+}
+export function initialGroove(seed = 27, mode: GrooveMode = 'cut', weapon: GrooveWeapon = 'katana', bpm = 120, latency = 0): GrooveState {
   return { status: 'ready', mode, elapsed: 0, score: 0, combo: 0, bestCombo: 0, lives: 5, hits: 0, misses: 0, scratches: 0, nextScratchAt: 0,
     discs: [], scratch: null, sparks: [], seed: Math.max(1, Math.floor(seed) % 2147483647), nextId: 1, beat: -1,
     weapon, flightTime: 0, freezeUntil: 0, nextWaveAt: 0, wave: 0, golds: 0, multiCuts: 0, strokeHits: 0, perfects: 0, judgement: '', doubleUntil: 0, strokeDoubleUntil: 0,
-    cutSequence: null, sequences: 0, beatMs: 60_000 / (Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? bpm : 120),
+    cutSequence: null, sequences: 0, latency: Number.isFinite(latency) ? Math.max(0, Math.min(GROOVE_MAX_LATENCY, Math.round(latency))) : 0, lastTiming: null, beatMs: 60_000 / (Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? bpm : 120),
     message: mode === 'cut' ? 'DORADOS ×3 · HIELO RALENTIZA · SIGUE LAS FLECHAS.' : 'SIGUE LAS FLECHAS Y TERMINA CADA GESTO EN SU PULSO.' }
 }
 export function grooveStage(time: number) { return Math.min(3, 1 + Math.floor(time / 20_000)) }
@@ -126,7 +147,7 @@ export function advanceGroove(previous: GrooveState, milliseconds: number): Groo
   if (state.mode === 'cut' && state.elapsed >= state.nextWaveAt) spawnWave(state)
   state.beat = beat
   if (state.mode === 'scratch' && !state.scratch && state.elapsed >= state.nextScratchAt) {
-    const pattern = (state.scratches + state.misses) % (grooveStage(state.elapsed) === 1 ? 2 : 4)
+    const pattern = nextScratchPattern(state, state.elapsed)
     const firstAt = Math.ceil((state.elapsed + state.beatMs * 2) / state.beatMs) * state.beatMs
     const window = [230, 190, 160][grooveStage(state.elapsed) - 1]
     const steps = SCRATCH_PATTERNS[pattern].steps
@@ -134,7 +155,7 @@ export function advanceGroove(previous: GrooveState, milliseconds: number): Groo
     state.judgement = 'PREPARA EL GESTO'
     state.message = `${SCRATCH_PATTERNS[pattern].name}: ${steps.length} GESTOS AL PULSO. CORTO O LARGO SEGÚN LA FLECHA.`
   }
-  if (state.scratch && state.elapsed > state.scratch.firstAt + scratchOffset(state, SCRATCH_PATTERNS[state.scratch.pattern].steps[state.scratch.turns].offset) + state.scratch.window) {
+  if (state.scratch && state.elapsed - state.latency > state.scratch.firstAt + scratchOffset(state, SCRATCH_PATTERNS[state.scratch.pattern].steps[state.scratch.turns].offset) + state.scratch.window) {
     state.scratch = null; state.nextScratchAt = state.elapsed + 750; state.judgement = 'FUERA DE TIEMPO'; miss(state, 'SE ESCAPÓ EL PULSO. PREPARA LA SIGUIENTE FRASE.')
   }
   if (state.status === 'playing') {
@@ -219,6 +240,8 @@ export function cutGroove(previous: GrooveState, from: GroovePoint, to: GroovePo
       }
       spark(state, position, GROOVE_COLORS[disc.layer], `+${points}`)
       Object.assign(state.sparks.at(-1)!, {
+        // Perpendicular distance to the swipe line: pointer samples are short, so the segment itself may end before the centre.
+        precise: Math.abs((position.x - from.x) * dy - (position.y - from.y) * dx) / Math.hypot(dx, dy) <= GROOVE_WEAPONS[state.weapon].radius * (disc.size ?? 1) * GROOVE_PRECISE_RATIO,
         special: disc.special,
         size: disc.size,
         layer: disc.layer, angle: Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI,
@@ -257,7 +280,10 @@ export function keyCutGroove(previous: GrooveState, layer: number, direction: Gr
   const p = discPosition(disc, previous.flightTime)
   const state = beginGrooveCut(previous)
   const vector = GROOVE_DIRECTIONS[direction === 'x' ? 'right' : direction === 'y' ? 'down' : direction]
-  return cutGroove(state, { x: p.x - vector.x * 8, y: p.y - vector.y * 8 }, { x: p.x + vector.x * 8, y: p.y + vector.y * 8 })
+  const next = cutGroove(state, { x: p.x - vector.x * 8, y: p.y - vector.y * 8 }, { x: p.x + vector.x * 8, y: p.y + vector.y * 8 })
+  // Keyboard cuts always pass through the centre, so they never claim a PERFECTO.
+  if (next !== state) next.sparks = next.sparks.map(spark => spark.precise ? { ...spark, precise: false } : spark)
+  return next
 }
 export function scratchGroove(previous: GrooveState, x: number, release = false): GrooveState {
   if (previous.status !== 'playing' || previous.mode !== 'scratch' || !previous.scratch || !Number.isFinite(x)) return previous
@@ -267,15 +293,17 @@ export function scratchGroove(previous: GrooveState, x: number, release = false)
   if (scratch.anchor === null) { scratch.anchor = x; return state }
   const delta = x - scratch.anchor
   const steps = SCRATCH_PATTERNS[scratch.pattern].steps, step = steps[scratch.turns]
-  const timing = state.elapsed - scratch.firstAt - scratchOffset(state, step.offset)
+  const timing = state.elapsed - state.latency - scratch.firstAt - scratchOffset(state, step.offset)
   if (Math.abs(delta) < step.distance) return state
   if (Math.sign(delta) !== step.direction) { scratch.anchor = x; state.judgement = 'AL OTRO LADO'; return state }
   if (timing < -scratch.window) { state.judgement = 'ESPERA EL PULSO'; return state }
   if (timing > scratch.window) return state
   scratch.anchor = x; scratch.turns++; scratch.direction = Math.sign(delta)
   const perfect = Math.abs(timing) <= 95
+  state.lastTiming = Math.round(timing)
   if (perfect) { scratch.perfect++; state.perfects++ }
-  state.judgement = perfect ? 'PERFECTO' : 'A TIEMPO'
+  // Early/late feedback teaches the player which way to correct; scoring is unchanged.
+  state.judgement = perfect ? 'PERFECTO' : timing < 0 ? 'A TIEMPO · PRONTO' : 'A TIEMPO · TARDE'
   // Points are awarded for a complete phrase, so random partial gestures cannot farm a record.
   if (scratch.turns === steps.length) {
     const points = reward(state, 200 + scratch.perfect * 75); state.scratches++; state.scratch = null
