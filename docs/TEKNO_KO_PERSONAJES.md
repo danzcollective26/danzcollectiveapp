@@ -212,6 +212,7 @@ defensa o antiaéreo, DROP, frases y colores.
 | # | Luchador | Versión | Fecha | Notas |
 | --- | --- | --- | --- | --- |
 | 1 | JUANFRANELA | v3 (cara v2) | 06/12/2026 | 3D toon en Blender: gorro negro, chaqueta negra de cuello alto con remates azul hielo, abanico de alfileres y cinta métrica. Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`). Falta esqueleto, animaciones y el perro del DROP |
+| 2 | CHICHA-BASS | v2 | 06/12/2026 | Degradado alto, cejas gruesas, ojos azul grisáceo, cara ancha; camiseta de rombos rojos y blancos con cuello vuelto blanco y cascos de DJ al cuello; guardia de boxeo. El propietario pidió ajustar cara y cuerpo y pasar al siguiente. Falta esqueleto y animaciones |
 
 ## Estado y siguiente paso
 
