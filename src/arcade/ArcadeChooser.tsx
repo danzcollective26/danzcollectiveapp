@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis'
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash'
 const YEPPO_DARES: Record<ArcadeChoice, string[]> = {
+  clash: ['Gana una ronda golpeando AL BEAT hasta llenar el HYPE. Luego suelta el DROP.', 'Bloquea un barrido agachado y castiga con un agarre. Elegancia de guardarropa.'],
   drop: ['Supera tres oleadas sin que se cuele nadie. El aforo es sagrado.', 'Guarda a Mike para la oleada más dura y suéltalo cuando llegue la tentación.'],
   seis: ['Di SEIS con una carta y cierra la mano antes de que Yeppo te cobre las dos.', 'Gana una mesa en difícil sin callarte el grito.'],
   kart: ['Carga un derrape y suéltalo al salir de la curva. Que la crew te vea la matrícula.', 'Completa tres vueltas en Contrarreloj y guarda tu primera marca.'],
@@ -51,6 +52,9 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
     </button>
     <button type="button" className="arcade-choice arcade-choice-plain" onClick={() => onSelect('drop')}>
       <span className="arcade-choice-copy"><small>06 / TOWER DEFENSE · BETA</small><strong>DROP DEFENSE</strong><span>La culpa es de Mike <b>ABRIR PUERTAS ↗</b></span></span>
+    </button>
+    <button type="button" className="arcade-choice arcade-choice-plain arcade-choice-clash" onClick={() => onSelect('clash')}>
+      <span className="arcade-choice-copy"><small>NUEVO / LUCHA · PROTOTIPO F0</small><strong>DANZ CLASH</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>
     </button>
     <div className="arcade-yeppo-challenge">
       <div><strong>🌸 YEPPO CHALLENGE</strong><span>Un reto extra para darle salsa a la partida. No modifica puntos ni rankings.</span></div>
