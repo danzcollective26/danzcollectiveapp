@@ -182,8 +182,23 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «Hoy no.» |
 | Colores | Negro y amarillo SECURITY |
 
-## Pendientes de definir
+## 12 · ALPIXEL (Alpi)
 
-| # | Luchador | Persona |
-| --- | --- | --- |
-| 12 | ALPIXEL | Alpi |
+| Campo | Valor |
+| --- | --- |
+| Puesto | Vídeo y diseño |
+| Estilo | Glitch tramposo: ataques que engañan al rival |
+| Aspecto | Como en la foto, con gafas RGB que brillan con colores de pantalla |
+| Especial 1 · *Píxel muerto* | Deja un píxel en el suelo que explota con retraso |
+| Especial 2 · *Render* | Proyectil que se carga mientras se mantiene el botón |
+| Defensa · *Pantallazo azul* | Se congela en pantalla azul: invulnerable un instante y responde |
+| DROP · *Exportar* | Aparece una barra de progreso; al llegar al 100 % el rival sale disparado |
+| Entrada | «Esto no es un bug, es una feature.» |
+| Victoria | «Error 404: rival no encontrado.» |
+| Colores | RGB sobre negro |
+
+## Estado y siguiente paso
+
+Los 12 luchadores quedaron definidos el 06/12/2026. Nada de esto está implementado todavía.
+Siguiente paso: proponer al propietario el diseño visual de cada personaje (cartoon 2.5D a partir de
+las fotos) y la portada de grupo, antes de rehacer el arte y renombrar el juego a TEKNO K.O. en el código.
