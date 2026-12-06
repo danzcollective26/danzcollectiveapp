@@ -291,3 +291,11 @@ los `.blend` individuales aprobados no se modificaron.
 Archivos: `tekno-ko-portada-v2.png` (1536×1024) y `tekno-ko-portada-v2-vertical.png` (1080×1440).
 Siguen sin copiarse a `public/arcade` hasta la aprobación. Limitaciones: los hombros se deforman
 algo en los brazos muy levantados y MONOLITO sigue tapando parte de LEÓNIDAS.
+
+### Cambio de dirección de la portada (06/12/2026)
+
+El propietario no aprueba la portada 3D v2: la quiere como **parodia de los juegos de lucha
+arcade**, con caras reales y en el estilo pintado de las portadas aprobadas de la app. El método
+y las plantillas están en `docs/TEKNO_KO_PORTADA_PROMPTS.md`. Las portadas v1/v2 quedan solo
+como guía de composición. Pendiente: que el propietario decida quién genera las imágenes a
+partir de las fotos.
