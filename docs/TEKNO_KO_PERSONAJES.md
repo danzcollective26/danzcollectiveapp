@@ -88,11 +88,26 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «Quédese con el cambio.» |
 | Colores | Blanco y dorado |
 
+## 6 · RON007 (Roncero)
+
+| Campo | Valor |
+| --- | --- |
+| Puesto | Moda y gestión |
+| Concepto | Agente secreto |
+| Estilo | A distancia |
+| Aspecto | Pelo largo recogido y perilla, con esmoquin de agente. Cerilla gadget en la boca en lugar del cigarro |
+| Especial 1 · *Cerilla explosiva* | Lanza la cerilla gadget, que explota al tocar el suelo |
+| Especial 2 · *Dossier* | Lanza en parábola una carpeta de gestión que cae encima del rival |
+| Defensa · *Drop Confirmado* | Paraguas blindado abierto hacia arriba: bloquea saltos y proyectiles |
+| DROP · *Licencia para bailar* | Secuencia de película de espías: cámara lenta, gadgets y golpe final con explosión de confeti |
+| Entrada | «Agitado, no mezclado.» |
+| Victoria | «Archivado.» |
+| Colores | Negro esmoquin y azul |
+
 ## Pendientes de definir
 
 | # | Luchador | Persona |
 | --- | --- | --- |
-| 6 | RON007 | Roncero |
 | 7 | COSA NOSTRA | Cosa |
 | 8 | LEÓNIDAS | León |
 | 9 | BAULDOZER | Bau |
