@@ -237,7 +237,12 @@ Segunda pasada del mismo día a petición del propietario: cuello más corto, br
 abiertos, fosas nasales, comisuras de sonrisa, remate limpio del bajo de la camiseta, barba de COSA NOSTRA
 sin hueco bajo el labio y mechones peinados hacia atrás en RON007.
 
-Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`, hoja actual
-`tekno-ko-lote-4-10-v2.png`). Siguiente paso: revisión del propietario de este lote; después
+Tercera pasada: el propietario vio las caras «demasiado genéricas morfológicamente». La cabeza pasa a ser
+paramétrica (ancho, largo, cráneo, mandíbula cuadrada o afilada, pómulos, mejillas hundidas, nariz con largo,
+anchura, punta y caballete, posición y tamaño de ojos, boca y labios, mentón y orejas) y cada luchador recibe
+sus proporciones según su foto.
+
+Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`, hojas actuales
+`tekno-ko-lote-4-10-v3.png` y `tekno-ko-caras-4-10-v3.png`). Siguiente paso: revisión del propietario de este lote; después
 MONOLITO (11) y ALPIXEL (12) con sus fotos, la portada de grupo y el renombrado del juego a TEKNO K.O.
 en el código.
