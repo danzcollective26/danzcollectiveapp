@@ -136,11 +136,25 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «Esta noche cenamos en la pista.» |
 | Colores | Rojo capa y bronce |
 
+## 9 · BAULDOZER (Bau)
+
+| Campo | Valor |
+| --- | --- |
+| Puesto | Producción y montaje |
+| Estilo | Cargas: embestidas de punta a punta de la pista |
+| Aspecto | Como en la foto, con casco de obra amarillo y chaleco reflectante |
+| Especial 1 · *Carretilla* | Carga con una carretilla: recoge al rival y lo vuelca |
+| Especial 2 · *Truss* | Barrido largo con una barra de estructura de escenario |
+| Defensa · *Mesa personalizada* | Planta una mesa hecha por él; mientras el rival se para a mirarla, Bau se duplica y le golpea con una botella de whisky (cartoon, sin sangre) |
+| DROP · *Desmontaje* | Carga final tan fuerte que desmonta el escenario sobre el rival |
+| Entrada | «Esto lo monto yo.» |
+| Victoria | «Hecho a medida.» |
+| Colores | Amarillo obra y negro |
+
 ## Pendientes de definir
 
 | # | Luchador | Persona |
 | --- | --- | --- |
-| 9 | BAULDOZER | Bau |
 | 10 | TOMYHAWK | Tomy |
 | 11 | MONOLITO (jefe) | Mono |
 | 12 | ALPIXEL | Alpi |
