@@ -215,10 +215,11 @@ defensa o antiaéreo, DROP, frases y colores.
 | 2 | CHICHA-BASS | v2 | 06/12/2026 | Degradado alto, cejas gruesas, ojos azul grisáceo, cara ancha; camiseta de rombos rojos y blancos con cuello vuelto blanco y cascos de DJ al cuello; guardia de boxeo. El propietario pidió ajustar cara y cuerpo y pasar al siguiente. Falta esqueleto y animaciones |
 | 3 | JOKANNON | v1 | 06/12/2026 | Pelo oscuro despeinado en punta, gafas rectangulares, barba corta, túneles en las orejas y palillo (sin cigarro); jersey gris y pantalón oscuro; guantelete naranja impreso en 3D con líneas de capa y tuercas hexagonales. Aprobado sin cambios; pendiente opcional: antebrazo menos macizo y puño más legible de perfil. Falta esqueleto y animaciones |
 | 4–10 | LUISMÍSIL, M$M, RON007, COSA NOSTRA, LEÓNIDAS, BAULDOZER, TOMYHAWK | v1 (3.ª pasada) | 06/12/2026 | Detalle en «Estado y siguiente paso». Cabeza paramétrica con proporciones de cada foto. Falta esqueleto y animaciones |
+| 11–12 | MONOLITO, ALPIXEL | v1 | 06/12/2026 | Detalle en «Estado y siguiente paso». Aprobados sin cambios. Falta esqueleto y animaciones |
 
 ## Estado y siguiente paso
 
-Los 12 luchadores quedaron definidos el 06/12/2026. Diseños 3D aprobados: 1–10; 11 y 12 en revisión. Nada está implementado
+Los 12 luchadores quedaron definidos el 06/12/2026. Diseños 3D aprobados: los 12. Nada está implementado
 en el juego todavía.
 
 Propuestas v1 entregadas el 06/12/2026 en un solo lote (el propietario envió las 7 fotos y pidió
@@ -247,7 +248,7 @@ Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`, hojas actual
 `tekno-ko-lote-4-10-v3.png` y `tekno-ko-caras-4-10-v3.png`; scripts del generador en `tekno-ko/scripts`).
 Los 4–10 también necesitan esqueleto y animaciones.
 
-### Propuestas v1 de 11 y 12 (06/12/2026, pendientes de revisión)
+### MONOLITO y ALPIXEL v1 (aprobados el 06/12/2026 sin cambios)
 
 | # | Nombre | Rasgos del diseño |
 |---|---|---|
@@ -255,5 +256,5 @@ Los 4–10 también necesitan esqueleto y animaciones.
 | 12 | ALPIXEL | Cara suave y sonriente, pelo castaño corto con flequillo en punta, barba de pocos días; gafas deportivas envolventes con cristales RGB; camiseta negra con franjas roja, verde y azul en el pecho, suelas magenta, reloj negro y cámara compacta con estabilizador en la mano derecha (lente azul y piloto REC rojo) |
 
 Hoja: `tekno-ko-lote-11-12-v1.png`. Nuevo en el generador: opción `wrap` de `build_hair`
-para que el pelo rapado se ajuste al cráneo. Siguiente paso tras la aprobación: portada de grupo,
+para que el pelo rapado se ajuste al cráneo. Siguiente paso: portada de grupo,
 esqueletos y animaciones, exportación a sprites y renombrado del juego a TEKNO K.O. en el código.
