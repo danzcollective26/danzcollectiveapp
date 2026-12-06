@@ -118,6 +118,18 @@ pruebas de navegador del juego y capturas a 375×812 y 844×390 sin errores.
 - [ ] Ficha: entradas, Me apunto, calendario y compartir en el móvil.
 - [ ] Un enlace antiguo (?seccion=pasaporte) sigue abriendo su sección.
 
+### 11. DANZ CLASH F0 (rama `feature/danz-clash-f0`, vista previa del PR)
+
+Abrir `/test` → DANZ CLASH. Personajes provisionales (siluetas con iniciales).
+
+- [ ] Contra la máquina en horizontal: moverse, saltar, agacharse; GOLPE, adelante+GOLPE, abajo+GOLPE; ESPECIAL y sus variantes; DROP con la barra llena.
+- [ ] Bloqueo: mantener atrás para bloquear; agachado contra barridos. Se siente justo y legible.
+- [ ] AL BEAT: el metrónomo se oye; golpear a tiempo muestra «AL BEAT!» y llena más el HYPE.
+- [ ] Dos personas en el mismo móvil en horizontal: cada una su mitad; pulsar a la vez no bloquea al otro; flechas y joystick por jugador.
+- [ ] Girar el móvil, bloquearlo o cambiar de app pausa y suelta los controles; continuar funciona.
+- [ ] Fluidez (sin tirones) en una ronda completa; sin desplazamiento accidental de la página.
+- [ ] Opinión: ritmo, dificultad de la CPU (fácil/normal/difícil) y legibilidad de los golpes.
+
 ## Atasco de PR abiertos (para decidir, no para probar todavía)
 
 A 30/11/2026 hay 30 PR abiertos, la mayoría borradores. La IA no pedirá probarlos
