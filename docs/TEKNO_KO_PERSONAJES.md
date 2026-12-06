@@ -233,7 +233,11 @@ hacerlas todas y revisar después). **Pendientes de revisión, no aprobadas:**
 | 9 | BAULDOZER | Pelo con raya y degradado, bigote fino y perilla estrecha, sonrisa amplia; casco de obra amarillo, chaleco reflectante sobre polo blanco |
 | 10 | TOMYHAWK | Degradado alto con pelo de punta, corte en la ceja, barba de pocos días; camiseta verde bosque, pantalón madera, hacha de juguete |
 
-Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`, incluida la hoja
-`tekno-ko-lote-4-10-v1.png`). Siguiente paso: revisión del propietario de este lote; después
+Segunda pasada del mismo día a petición del propietario: cuello más corto, brillo en los ojos y párpados más
+abiertos, fosas nasales, comisuras de sonrisa, remate limpio del bajo de la camiseta, barba de COSA NOSTRA
+sin hueco bajo el labio y mechones peinados hacia atrás en RON007.
+
+Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`, hoja actual
+`tekno-ko-lote-4-10-v2.png`). Siguiente paso: revisión del propietario de este lote; después
 MONOLITO (11) y ALPIXEL (12) con sus fotos, la portada de grupo y el renombrado del juego a TEKNO K.O.
 en el código.
