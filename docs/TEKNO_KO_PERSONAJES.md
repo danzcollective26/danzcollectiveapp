@@ -214,14 +214,15 @@ defensa o antiaéreo, DROP, frases y colores.
 | 1 | JUANFRANELA | v3 (cara v2) | 06/12/2026 | 3D toon en Blender: gorro negro, chaqueta negra de cuello alto con remates azul hielo, abanico de alfileres y cinta métrica. Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`). Falta esqueleto, animaciones y el perro del DROP |
 | 2 | CHICHA-BASS | v2 | 06/12/2026 | Degradado alto, cejas gruesas, ojos azul grisáceo, cara ancha; camiseta de rombos rojos y blancos con cuello vuelto blanco y cascos de DJ al cuello; guardia de boxeo. El propietario pidió ajustar cara y cuerpo y pasar al siguiente. Falta esqueleto y animaciones |
 | 3 | JOKANNON | v1 | 06/12/2026 | Pelo oscuro despeinado en punta, gafas rectangulares, barba corta, túneles en las orejas y palillo (sin cigarro); jersey gris y pantalón oscuro; guantelete naranja impreso en 3D con líneas de capa y tuercas hexagonales. Aprobado sin cambios; pendiente opcional: antebrazo menos macizo y puño más legible de perfil. Falta esqueleto y animaciones |
+| 4–10 | LUISMÍSIL, M$M, RON007, COSA NOSTRA, LEÓNIDAS, BAULDOZER, TOMYHAWK | v1 (3.ª pasada) | 06/12/2026 | Detalle en «Estado y siguiente paso». Cabeza paramétrica con proporciones de cada foto. Falta esqueleto y animaciones |
 
 ## Estado y siguiente paso
 
-Los 12 luchadores quedaron definidos el 06/12/2026. Diseños 3D aprobados: 1–3. Nada está implementado
+Los 12 luchadores quedaron definidos el 06/12/2026. Diseños 3D aprobados: 1–10. Nada está implementado
 en el juego todavía.
 
 Propuestas v1 entregadas el 06/12/2026 en un solo lote (el propietario envió las 7 fotos y pidió
-hacerlas todas y revisar después). **Pendientes de revisión, no aprobadas:**
+hacerlas todas y revisar después). **Aprobadas el 06/12/2026 tras la tercera pasada («Sí, sigue»):**
 
 | # | Luchador | Rasgos modelados |
 | --- | --- | --- |
@@ -243,6 +244,6 @@ anchura, punta y caballete, posición y tamaño de ojos, boca y labios, mentón 
 sus proporciones según su foto.
 
 Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`, hojas actuales
-`tekno-ko-lote-4-10-v3.png` y `tekno-ko-caras-4-10-v3.png`). Siguiente paso: revisión del propietario de este lote; después
-MONOLITO (11) y ALPIXEL (12) con sus fotos, la portada de grupo y el renombrado del juego a TEKNO K.O.
+`tekno-ko-lote-4-10-v3.png` y `tekno-ko-caras-4-10-v3.png`; scripts del generador en `tekno-ko/scripts`).
+Los 4–10 también necesitan esqueleto y animaciones. Siguiente paso: MONOLITO (11) y ALPIXEL (12) con sus fotos, la portada de grupo y el renombrado del juego a TEKNO K.O.
 en el código.
