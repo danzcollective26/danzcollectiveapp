@@ -120,11 +120,26 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «Y… ¡corten!» |
 | Colores | Abrigo negro y dorado |
 
+## 8 · LEÓNIDAS (León)
+
+| Campo | Valor |
+| --- | --- |
+| Puesto | Música y sello |
+| Concepto | Espartano del sello discográfico |
+| Estilo | Agarres: cuerpo a cuerpo y proyecciones |
+| Aspecto | Como en la foto (gafas de sol rectangulares oscuras, gran sonrisa) con casco espartano y capa roja |
+| Especial 1 · *Fichaje* | Agarre de sello: «ficha» al rival, lo levanta y lo estampa contra el suelo |
+| Especial 2 · *¡Esto es DANZ!* | Patada frontal que empuja al rival hasta el borde de la pista |
+| Defensa · *Contrato blindado* | Atrapa a quien salta encima (antiaéreo de agarre) |
+| DROP · *Disco de oro* | Agarre final: levanta al rival y lo estampa con un disco de oro gigante |
+| Entrada | «¡Esto es DANZ!» |
+| Victoria | «Esta noche cenamos en la pista.» |
+| Colores | Rojo capa y bronce |
+
 ## Pendientes de definir
 
 | # | Luchador | Persona |
 | --- | --- | --- |
-| 8 | LEÓNIDAS | León |
 | 9 | BAULDOZER | Bau |
 | 10 | TOMYHAWK | Tomy |
 | 11 | MONOLITO (jefe) | Mono |
