@@ -256,5 +256,20 @@ Los 4–10 también necesitan esqueleto y animaciones.
 | 12 | ALPIXEL | Cara suave y sonriente, pelo castaño corto con flequillo en punta, barba de pocos días; gafas deportivas envolventes con cristales RGB; camiseta negra con franjas roja, verde y azul en el pecho, suelas magenta, reloj negro y cámara compacta con estabilizador en la mano derecha (lente azul y piloto REC rojo) |
 
 Hoja: `tekno-ko-lote-11-12-v1.png`. Nuevo en el generador: opción `wrap` de `build_hair`
-para que el pelo rapado se ajuste al cráneo. Siguiente paso: portada de grupo,
+para que el pelo rapado se ajuste al cráneo. Siguiente paso tras revisar la portada:
 esqueletos y animaciones, exportación a sprites y renombrado del juego a TEKNO K.O. en el código.
+
+### Portada de grupo v1 (06/12/2026, pendiente de revisión)
+
+Los 12 luchadores en guardia sobre un escenario de club con neones magenta y cian. MONOLITO está
+en el centro, delante, como jefe final. En primera fila (de izquierda a derecha): JUANFRANELA,
+CHICHA-BASS, MONOLITO, JOKANNON y LUISMÍSIL. En la tarima de atrás: M$M, RON007, COSA NOSTRA,
+LEÓNIDAS, BAULDOZER, TOMYHAWK y ALPIXEL. El título TEKNO K.O. y el rótulo ARCADANZ se añaden después
+del render.
+
+Archivos fuera del repositorio: `tekno-ko-portada-v1.png` (1536×1024, horizontal),
+`tekno-ko-portada-v1-vertical.png` (1080×1440, tarjeta de 3:4) y `tekno-ko-portada-v1.blend`
+(escena `TEKNO_Portada`, con instancias de colección de cada personaje). Todavía no está
+copiada en `public/arcade` ni conectada a la biblioteca: falta la aprobación del propietario.
+Limitaciones conocidas de la v1: todos tienen la misma pose de guardia, MONOLITO tapa parte del
+cuerpo de LEÓNIDAS y el perro de JUANFRANELA aún no existe.
