@@ -166,9 +166,24 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «Corte final.» |
 | Colores | Verde bosque y madera |
 
+## 11 · MONOLITO (Mono) — jefe final
+
+| Campo | Valor |
+| --- | --- |
+| Puesto | Seguridad |
+| Papel | Jefe final de la CPU y jugable desde el inicio |
+| Estilo | Portero total: agarres y expulsiones que te sacan de la pista |
+| Aspecto | Como en la foto, con traje negro de seguridad, pinganillo y linterna |
+| Especial 1 · *Derecho de admisión* | Agarre que lanza al rival al otro extremo de la pista |
+| Especial 2 · *Ensalada de yemas* | Ráfaga de toquecitos rápidos con las yemas de los dedos en el pecho que hacen retroceder al rival |
+| Defensa · *Brazos cruzados* | Armadura total un instante y responde |
+| DROP · *Lista negra* | Apunta al rival; durante unos segundos cada golpe le expulsa |
+| Entrada | «Tú no entras.» |
+| Victoria | «Hoy no.» |
+| Colores | Negro y amarillo SECURITY |
+
 ## Pendientes de definir
 
 | # | Luchador | Persona |
 | --- | --- | --- |
-| 11 | MONOLITO (jefe) | Mono |
 | 12 | ALPIXEL | Alpi |
