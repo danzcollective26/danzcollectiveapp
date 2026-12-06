@@ -57,11 +57,25 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «A la primera, sin soportes.» |
 | Colores | Guantelete naranja filamento, ropa gris oscuro |
 
+## 4 · LUISMÍSIL (Luismi)
+
+| Campo | Valor |
+| --- | --- |
+| Puesto | Música |
+| Estilo | Aéreo y explosivo: ataca desde el aire como un misil |
+| Aspecto | Como en la foto (pelo rizado, gafas de sol de aviador, pendiente de aro, camiseta de rombos negra y blanca con cuello vuelto) con zapatillas-propulsores que echan fuego al saltar |
+| Especial 1 · *Picado* | Desde el aire cae en diagonal como un misil; se bloquea de pie |
+| Especial 2 · *Misil teledirigido* | Lanza un mini misil que sigue al rival despacio |
+| Defensa · *Despegue* | Golpe ascendente con los propulsores, invulnerable al empezar (antiaéreo) |
+| DROP · *Cuenta atrás* | «3, 2, 1…»: despega fuera de la pantalla y cae como un misil con explosión |
+| Entrada | «YEEEEEPOOOO» |
+| Victoria | «Danzers is this ****KA» (tal como lo escribió el propietario) |
+| Colores | Negro y blanco con fuego rosa DANZ |
+
 ## Pendientes de definir
 
 | # | Luchador | Persona |
 | --- | --- | --- |
-| 4 | LUISMÍSIL | Luismi |
 | 5 | M$M | Mike |
 | 6 | RON007 | Roncero |
 | 7 | COSA NOSTRA | Cosa |
