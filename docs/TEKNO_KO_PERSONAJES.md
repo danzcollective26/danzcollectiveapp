@@ -207,6 +207,12 @@ defensa o antiaéreo, DROP, frases y colores.
 - Riesgos a vigilar: peso de las hojas de sprites en el móvil (atlas comprimidos, fotogramas mínimos
   por movimiento) y tiempo de modelado de 12 caras reconocibles.
 
+## Diseños aprobados
+
+| # | Luchador | Versión | Fecha | Notas |
+| --- | --- | --- | --- | --- |
+| 1 | JUANFRANELA | v3 (cara v2) | 06/12/2026 | 3D toon en Blender: gorro negro, chaqueta negra de cuello alto con remates azul hielo, abanico de alfileres y cinta métrica. Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`). Falta esqueleto, animaciones y el perro del DROP |
+
 ## Estado y siguiente paso
 
 Los 12 luchadores quedaron definidos el 06/12/2026. Nada de esto está implementado todavía.
