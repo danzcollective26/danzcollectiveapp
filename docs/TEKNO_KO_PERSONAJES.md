@@ -218,7 +218,7 @@ defensa o antiaéreo, DROP, frases y colores.
 
 ## Estado y siguiente paso
 
-Los 12 luchadores quedaron definidos el 06/12/2026. Diseños 3D aprobados: 1–10. Nada está implementado
+Los 12 luchadores quedaron definidos el 06/12/2026. Diseños 3D aprobados: 1–10; 11 y 12 en revisión. Nada está implementado
 en el juego todavía.
 
 Propuestas v1 entregadas el 06/12/2026 en un solo lote (el propietario envió las 7 fotos y pidió
@@ -245,5 +245,15 @@ sus proporciones según su foto.
 
 Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`, hojas actuales
 `tekno-ko-lote-4-10-v3.png` y `tekno-ko-caras-4-10-v3.png`; scripts del generador en `tekno-ko/scripts`).
-Los 4–10 también necesitan esqueleto y animaciones. Siguiente paso: MONOLITO (11) y ALPIXEL (12) con sus fotos, la portada de grupo y el renombrado del juego a TEKNO K.O.
-en el código.
+Los 4–10 también necesitan esqueleto y animaciones.
+
+### Propuestas v1 de 11 y 12 (06/12/2026, pendientes de revisión)
+
+| # | Nombre | Rasgos del diseño |
+|---|---|---|
+| 11 | MONOLITO | Rapado con degradado alto y línea frontal recta, cejas gruesas, mirada entornada, barba oscura poblada, cabeza grande y cuerpo voluminoso; traje negro de seguridad con «SECURITY» amarillo delante y detrás, brazalete amarillo, cuello blanco, pinganillo con cable rizado y linterna encendida en la mano izquierda |
+| 12 | ALPIXEL | Cara suave y sonriente, pelo castaño corto con flequillo en punta, barba de pocos días; gafas deportivas envolventes con cristales RGB; camiseta negra con franjas roja, verde y azul en el pecho, suelas magenta, reloj negro y cámara compacta con estabilizador en la mano derecha (lente azul y piloto REC rojo) |
+
+Hoja: `tekno-ko-lote-11-12-v1.png`. Nuevo en el generador: opción `wrap` de `build_hair`
+para que el pelo rapado se ajuste al cráneo. Siguiente paso tras la aprobación: portada de grupo,
+esqueletos y animaciones, exportación a sprites y renombrado del juego a TEKNO K.O. en el código.
