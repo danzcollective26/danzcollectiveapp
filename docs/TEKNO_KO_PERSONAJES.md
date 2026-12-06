@@ -197,8 +197,18 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «Error 404: rival no encontrado.» |
 | Colores | RGB sobre negro |
 
+## Dirección de arte (decidida el 06/12/2026)
+
+- Estilo **C · 3D toon**: personajes modelados en Blender con proporción más realista y sombreado
+  por bandas (cel), renderizados a sprites para Phaser. Se descartaron el cartoon recortable y el píxel HD.
+- Revisión **uno a uno**: cada luchador se aprueba antes de pasar al siguiente, en el orden de la plantilla.
+- El propietario reenvía la foto de cada persona cuando toca su diseño. Las fotos no se guardan en el
+  repositorio ni se envían a servicios externos.
+- Riesgos a vigilar: peso de las hojas de sprites en el móvil (atlas comprimidos, fotogramas mínimos
+  por movimiento) y tiempo de modelado de 12 caras reconocibles.
+
 ## Estado y siguiente paso
 
 Los 12 luchadores quedaron definidos el 06/12/2026. Nada de esto está implementado todavía.
-Siguiente paso: proponer al propietario el diseño visual de cada personaje (cartoon 2.5D a partir de
-las fotos) y la portada de grupo, antes de rehacer el arte y renombrar el juego a TEKNO K.O. en el código.
+Siguiente paso: modelar en Blender a JUANFRANELA (1) con su foto y presentar el render para su aprobación;
+después el resto en orden, la portada de grupo y el renombrado del juego a TEKNO K.O. en el código.
