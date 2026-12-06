@@ -151,10 +151,24 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «Hecho a medida.» |
 | Colores | Amarillo obra y negro |
 
+## 10 · TOMYHAWK (Tomy)
+
+| Campo | Valor |
+| --- | --- |
+| Puesto | Música y sello |
+| Estilo | Lanzador: controla la distancia con hachas que vuelven |
+| Aspecto | Como en la foto, con un hacha de juguete cartoon |
+| Especial 1 · *Bumerán* | Lanza el hacha recta y vuelve; puede pegar a la ida y a la vuelta |
+| Especial 2 · *Single* | Lanza un vinilo del sello como disco cortante, rápido |
+| Defensa · *Molinete* | Gira el hacha sobre la cabeza, invulnerable al empezar (antiaéreo) |
+| DROP · *Lluvia de hachas* | Decenas de hachas de juguete caen del cielo sobre el rival |
+| Entrada | «Afilando el lanzamiento.» |
+| Victoria | «Corte final.» |
+| Colores | Verde bosque y madera |
+
 ## Pendientes de definir
 
 | # | Luchador | Persona |
 | --- | --- | --- |
-| 10 | TOMYHAWK | Tomy |
 | 11 | MONOLITO (jefe) | Mono |
 | 12 | ALPIXEL | Alpi |
