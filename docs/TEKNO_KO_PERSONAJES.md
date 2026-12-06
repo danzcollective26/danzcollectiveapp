@@ -104,11 +104,26 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «Archivado.» |
 | Colores | Negro esmoquin y azul |
 
+## 7 · COSA NOSTRA (Cosa)
+
+| Campo | Valor |
+| --- | --- |
+| Puesto | Vídeo y diseño |
+| Concepto | Capo del montaje |
+| Estilo | Pesado: lento, golpes que duelen y rompen la guardia |
+| Aspecto | Como en la foto (barba larga, sudadera blanca) con abrigo largo sobre los hombros y anillos dorados |
+| Especial 1 · *Cláusula* | Puñetazo lento y brutal con los anillos de oro; rompe la guardia |
+| Especial 2 · *Fotocopa* | Brindis con flash de foto: deslumbra al rival un instante |
+| Defensa · *Toma falsa* | Contraataque: si le golpean, «esa toma no vale» y responde |
+| DROP · *AfterMovie* | «Resumen de la noche»: repite en bucle los mejores golpes de la ronda y cada uno vuelve a pegar |
+| Entrada | «Esto es cosa nuestra.» |
+| Victoria | «Y… ¡corten!» |
+| Colores | Abrigo negro y dorado |
+
 ## Pendientes de definir
 
 | # | Luchador | Persona |
 | --- | --- | --- |
-| 7 | COSA NOSTRA | Cosa |
 | 8 | LEÓNIDAS | León |
 | 9 | BAULDOZER | Bau |
 | 10 | TOMYHAWK | Tomy |
