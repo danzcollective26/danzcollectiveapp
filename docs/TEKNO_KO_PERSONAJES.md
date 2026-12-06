@@ -42,11 +42,25 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «Fuera de tempo.» |
 | Colores | Rojo y blanco |
 
+## 3 · JOKANNON (Jokano)
+
+| Campo | Valor |
+| --- | --- |
+| Puesto | Impresión 3D |
+| Estilo | Rápido y agresivo: siempre encima |
+| Aspecto | Como en la foto (gafas de pasta, pelo despeinado, dilataciones) con un guantelete enorme impreso en 3D en un brazo. Palillo en la boca en lugar del cigarro |
+| Especial 1 · *Capa a capa* | Ráfaga de puñetazos con el guantelete; cada golpe añade una capa y pega más |
+| Especial 2 · *Embestida de boquilla* | Carga hacia delante con el guantelete al rojo |
+| Defensa · *Escudo hexagonal* | Relleno en panal que bloquea y devuelve el empujón |
+| DROP · *Impresión XL* | Imprime al vuelo un puño gigante que cae sobre el rival |
+| Entrada | «Capa a capa, colega.» |
+| Victoria | «A la primera, sin soportes.» |
+| Colores | Guantelete naranja filamento, ropa gris oscuro |
+
 ## Pendientes de definir
 
 | # | Luchador | Persona |
 | --- | --- | --- |
-| 3 | JOKANNON | Jokano |
 | 4 | LUISMÍSIL | Luismi |
 | 5 | M$M | Mike |
 | 6 | RON007 | Roncero |
