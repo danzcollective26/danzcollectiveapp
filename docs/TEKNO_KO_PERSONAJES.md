@@ -72,11 +72,26 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «Danzers is this ****KA» (tal como lo escribió el propietario) |
 | Colores | Negro y blanco con fuego rosa DANZ |
 
+## 5 · M$M (Mike)
+
+| Campo | Valor |
+| --- | --- |
+| Puesto | Impresión |
+| Concepto | Dinero: imprime billetes de broma (ficción del Arcade, sin cobros ni premios reales) |
+| Estilo | Técnico y tramposo |
+| Aspecto | Como en la foto (camiseta blanca, pelo corto oscuro, barba corta, sonrisa) con cadena y reloj dorados |
+| Especial 1 · *Lluvia de billetes* | Imprime y lanza en abanico un fajo de billetes |
+| Especial 2 · *Inversión* | Gasta HYPE ahora para que su siguiente golpe valga el doble |
+| Defensa · *Cadenazo* | Gira la cadena dorada hacia arriba, invulnerable al empezar (antiaéreo) |
+| DROP · *Lo compro todo* | Compra la pista: llegan dos guardaespaldas y apalizan al rival |
+| Entrada | «¿Cuánto vale tu derrota?» |
+| Victoria | «Quédese con el cambio.» |
+| Colores | Blanco y dorado |
+
 ## Pendientes de definir
 
 | # | Luchador | Persona |
 | --- | --- | --- |
-| 5 | M$M | Mike |
 | 6 | RON007 | Roncero |
 | 7 | COSA NOSTRA | Cosa |
 | 8 | LEÓNIDAS | León |
