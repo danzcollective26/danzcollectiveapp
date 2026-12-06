@@ -218,5 +218,22 @@ defensa o antiaéreo, DROP, frases y colores.
 ## Estado y siguiente paso
 
 Los 12 luchadores quedaron definidos el 06/12/2026. Diseños 3D aprobados: 1–3. Nada está implementado
-en el juego todavía. Siguiente paso: modelar LUISMÍSIL (4) con su foto; después el resto en orden,
-la portada de grupo y el renombrado del juego a TEKNO K.O. en el código.
+en el juego todavía.
+
+Propuestas v1 entregadas el 06/12/2026 en un solo lote (el propietario envió las 7 fotos y pidió
+hacerlas todas y revisar después). **Pendientes de revisión, no aprobadas:**
+
+| # | Luchador | Rasgos modelados |
+| --- | --- | --- |
+| 4 | LUISMÍSIL | Rizos, gafas de aviador marrones, aros plateados, bigote fino y perilla; camiseta de rombos negra y blanca con cuello vuelto blanco; zapatillas con propulsores y fuego rosa |
+| 5 | M$M | Pelo corto despeinado, barba corta; camiseta blanca, vaqueros, cadena gruesa con medalla y reloj dorados |
+| 6 | RON007 | Pelo largo recogido con raya al medio y coleta, cejas marcadas, bigote y perilla; esmoquin negro con solapa y pajarita azules; cerilla gadget (sin cigarro) |
+| 7 | COSA NOSTRA | Barba larga y poblada, pelo corto; sudadera blanca, abrigo negro largo sobre los hombros con ribete dorado, anillos de oro |
+| 8 | LEÓNIDAS | Flequillo, gafas de sol rectangulares, gran sonrisa; casco espartano de bronce con cresta roja, capa roja, brazaletes y cinturón de bronce |
+| 9 | BAULDOZER | Pelo con raya y degradado, bigote fino y perilla estrecha, sonrisa amplia; casco de obra amarillo, chaleco reflectante sobre polo blanco |
+| 10 | TOMYHAWK | Degradado alto con pelo de punta, corte en la ceja, barba de pocos días; camiseta verde bosque, pantalón madera, hacha de juguete |
+
+Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`, incluida la hoja
+`tekno-ko-lote-4-10-v1.png`). Siguiente paso: revisión del propietario de este lote; después
+MONOLITO (11) y ALPIXEL (12) con sus fotos, la portada de grupo y el renombrado del juego a TEKNO K.O.
+en el código.
