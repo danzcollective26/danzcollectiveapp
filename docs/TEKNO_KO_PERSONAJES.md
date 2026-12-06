@@ -273,3 +273,21 @@ Archivos fuera del repositorio: `tekno-ko-portada-v1.png` (1536×1024, horizonta
 copiada en `public/arcade` ni conectada a la biblioteca: falta la aprobación del propietario.
 Limitaciones conocidas de la v1: todos tienen la misma pose de guardia, MONOLITO tapa parte del
 cuerpo de LEÓNIDAS y el perro de JUANFRANELA aún no existe.
+
+### Portada de grupo v2 — poses variadas (06/12/2026, pendiente de revisión)
+
+A petición del propietario, cada luchador tiene una pose propia en lugar de la guardia común:
+JUANFRANELA levanta el puño; CHICHA-BASS se lleva la mano a los cascos; JOKANNON lanza un
+puñetazo con el guantelete; LUISMÍSIL señala a cámara; M$M levanta los dos brazos; RON007 apunta
+con los dedos; COSA NOSTRA mantiene una postura fría; LEÓNIDAS levanta el puño; BAULDOZER saluda;
+TOMYHAWK alza el hacha; MONOLITO apunta con la linterna y ALPIXEL graba en alto.
+
+Para ello se creó `tekno-ko/scripts/tk_rig.py`: un esqueleto común de 11 huesos (pelvis, pecho,
+cabeza, brazos y piernas) generado a partir de las articulaciones de cada personaje, con pesos
+por distancia y accesorios ligados al hueso más cercano. Este mismo esqueleto servirá de base
+para las animaciones y los sprites. Las poses solo están aplicadas en `tekno-ko-portada-v2.blend`;
+los `.blend` individuales aprobados no se modificaron.
+
+Archivos: `tekno-ko-portada-v2.png` (1536×1024) y `tekno-ko-portada-v2-vertical.png` (1080×1440).
+Siguen sin copiarse a `public/arcade` hasta la aprobación. Limitaciones: los hombros se deforman
+algo en los brazos muy levantados y MONOLITO sigue tapando parte de LEÓNIDAS.
