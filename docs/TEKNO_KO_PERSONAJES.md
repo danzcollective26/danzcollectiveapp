@@ -213,9 +213,10 @@ defensa o antiaéreo, DROP, frases y colores.
 | --- | --- | --- | --- | --- |
 | 1 | JUANFRANELA | v3 (cara v2) | 06/12/2026 | 3D toon en Blender: gorro negro, chaqueta negra de cuello alto con remates azul hielo, abanico de alfileres y cinta métrica. Archivos fuera del repositorio (`Documentos/danz-blender/tekno-ko`). Falta esqueleto, animaciones y el perro del DROP |
 | 2 | CHICHA-BASS | v2 | 06/12/2026 | Degradado alto, cejas gruesas, ojos azul grisáceo, cara ancha; camiseta de rombos rojos y blancos con cuello vuelto blanco y cascos de DJ al cuello; guardia de boxeo. El propietario pidió ajustar cara y cuerpo y pasar al siguiente. Falta esqueleto y animaciones |
+| 3 | JOKANNON | v1 | 06/12/2026 | Pelo oscuro despeinado en punta, gafas rectangulares, barba corta, túneles en las orejas y palillo (sin cigarro); jersey gris y pantalón oscuro; guantelete naranja impreso en 3D con líneas de capa y tuercas hexagonales. Aprobado sin cambios; pendiente opcional: antebrazo menos macizo y puño más legible de perfil. Falta esqueleto y animaciones |
 
 ## Estado y siguiente paso
 
-Los 12 luchadores quedaron definidos el 06/12/2026. Nada de esto está implementado todavía.
-Siguiente paso: modelar en Blender a JUANFRANELA (1) con su foto y presentar el render para su aprobación;
-después el resto en orden, la portada de grupo y el renombrado del juego a TEKNO K.O. en el código.
+Los 12 luchadores quedaron definidos el 06/12/2026. Diseños 3D aprobados: 1–3. Nada está implementado
+en el juego todavía. Siguiente paso: modelar LUISMÍSIL (4) con su foto; después el resto en orden,
+la portada de grupo y el renombrado del juego a TEKNO K.O. en el código.
