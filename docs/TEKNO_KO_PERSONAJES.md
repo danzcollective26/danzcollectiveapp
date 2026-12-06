@@ -27,11 +27,25 @@ defensa o antiaéreo, DROP, frases y colores.
 | Victoria | «Te queda grande.» |
 | Colores | Negro y azul hielo |
 
+## 2 · CHICHA-BASS (Chicharro)
+
+| Campo | Valor |
+| --- | --- |
+| Puesto | Música |
+| Estilo | Técnico: contraataques y lectura del rival |
+| Aspecto | Como en la foto (rapado degradado, camiseta de rombos roja y blanca con cuello vuelto blanco) más cascos de DJ al cuello |
+| Especial 1 · *Contragolpe al beat* | Postura de espera: si le golpean, responde con un bajo que empuja |
+| Especial 2 · *Scratch* | Retrocede y vuelve con un golpe de ida y vuelta, como un vinilo |
+| Defensa · *Cascos sónicos* | Grito amplificado por los cascos que derriba a quien salta (antiaéreo) |
+| DROP · *HipHop Bass* | Cuenta atrás de pinchada y el bajo hace temblar la pista con varios golpes |
+| Entrada | «Sube eso.» |
+| Victoria | «Fuera de tempo.» |
+| Colores | Rojo y blanco |
+
 ## Pendientes de definir
 
 | # | Luchador | Persona |
 | --- | --- | --- |
-| 2 | CHICHA-BASS | Chicharro |
 | 3 | JOKANNON | Jokano |
 | 4 | LUISMÍSIL | Luismi |
 | 5 | M$M | Mike |
