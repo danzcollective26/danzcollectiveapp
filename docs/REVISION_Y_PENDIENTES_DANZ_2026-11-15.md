@@ -763,3 +763,10 @@ Prueba en el móvil (T01), pendiente del propietario:
 5. Bloquear y desbloquear la pantalla a mitad de partida: pausa y sin sonido.
 
 Propuestas aún abiertas: ronda de 3 minutos (requiere reescalar los tiempos del motor) y portada final aprobada (sigue el SVG provisional).
+
+## Build de integración para móvil — 07/12/2026
+
+- Rama `integration/movil-20261207` (desde `main`), con: TEKNO K.O. (F0 + renombre), Manager Heist, rescate de Yeppo en cuenta y pinball TWO HANDS JOKANO. Conflictos resueltos de forma aditiva; pinball añadido a `/test` y al service worker.
+- Verificado: `npm run build`, `npm test` (363/363), Playwright de pinball, TEKNO K.O., Heist, `/test` y biblioteca (42/42 en serie; en paralelo hay fallos intermitentes de carga en TEKNO K.O.). Preview Vercel abierta en vista móvil emulada: `/test`, pinball jugable, TEKNO K.O. y biblioteca sin errores de consola.
+- Sin probar: dispositivo físico, táctil real, FPS. No se ha tocado `main` ni fusionado PRs.
+- Siguiente acción: prueba del propietario en el móvil con la preview.
