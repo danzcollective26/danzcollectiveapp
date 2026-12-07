@@ -18,10 +18,15 @@
 .clash-field legend{padding:0 6px;font-size:12px;letter-spacing:.2em;color:#ffd23f;font-weight:900}
 .clash-field button{flex:1 1 120px;padding:8px 10px}
 .clash-field small{flex-basis:100%;color:#a99fba;font-size:12px}
-.clash-fighters button{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto auto;column-gap:10px;text-align:left;align-items:center;padding:8px}
-.clash-fighters button i{grid-row:span 2;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-family:Impact,'Arial Black',Arial,sans-serif;font-size:18px;color:#0b0b0f;background:var(--a);box-shadow:0 0 0 4px var(--c)}
+.clash-fighters{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.clash-fighters legend{grid-column:1/-1}
+.clash-fighters button{display:grid;grid-template-rows:auto auto auto;justify-items:center;text-align:center;gap:2px;padding:6px 4px 8px;background:linear-gradient(180deg,var(--c,#2a2340) 0 58%,#1b1526 58%)}
+.clash-fighters button img,.clash-fighters button i{width:72px;height:72px;border-radius:10px;object-fit:cover;background:#0b0b0f55;box-shadow:0 0 0 3px #0b0b0f}
+.clash-fighters button i{display:grid;place-items:center;font-style:normal;font-family:Impact,'Arial Black',Arial,sans-serif;font-size:34px;color:#6d6280}
+.clash-fighters button strong{font-family:Impact,'Arial Black',Arial,sans-serif;font-weight:400;font-size:15px;letter-spacing:.04em;line-height:1.1}
+.clash-fighter-locked{opacity:.55;cursor:not-allowed!important}
 .clash-fighters button small{color:inherit;opacity:.75;font-size:11px;font-weight:700;letter-spacing:.03em}
-.clash-fighters button[aria-pressed="true"]{background:var(--c);border-color:var(--c)}
+.clash-fighters button[aria-pressed="true"]{background:var(--c);border-color:#ffd23f;box-shadow:0 0 0 3px #ffd23f;color:#0b0b0f}
 .clash-help{border:1px solid #3a2e4c;border-radius:14px;padding:10px 14px;background:#15101ecc;font-size:14px;line-height:1.45}
 .clash-help summary{cursor:pointer;font-weight:900;letter-spacing:.12em;min-height:32px;display:flex;align-items:center}
 .clash-help ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
@@ -38,6 +43,8 @@
 .clash-side-0{grid-column:1;grid-row:1}.clash-side-1{grid-column:3;grid-row:1}.clash-center{grid-column:2;grid-row:1}
 .clash-side-1{text-align:right;justify-items:end}
 .clash-name{font-family:Impact,'Arial Black',Arial,sans-serif;font-size:clamp(14px,2.4vw,20px);letter-spacing:.06em;text-shadow:2px 2px 0 #0b0b0f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.clash-name img{width:1.7em;height:1.7em;border-radius:6px;vertical-align:middle;margin-right:.35em;box-shadow:0 0 0 2px #0b0b0f;background:#0b0b0f}
+.clash-side-1 .clash-name{text-align:right}
 .clash-bar{--v:1;position:relative;width:100%;height:16px;border:2px solid #0b0b0f;border-radius:4px;background:#2a1f33;overflow:hidden;box-shadow:0 2px 0 #0008}
 .clash-bar i{position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--v));background:linear-gradient(#ffe45c,#ffb020);transition:transform .12s linear}
 .clash-side-1 .clash-bar i{transform-origin:right}

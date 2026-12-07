@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BEAT_FRAMES, HYPE, HYPE_MAX, INTRO_FRAMES, KO_FRAMES, NO_INPUT, clashSignature, createClash, stepClash, type ClashInput, type ClashState, type ClashEvent } from '../src/arcade/clash/engine.ts'
 import { createCpu, cpuInput, dummyInput } from '../src/arcade/clash/ai.ts'
-import { FIGHTERS, moveLength } from '../src/arcade/clash/fighters.ts'
+import { existsSync } from 'node:fs'
+import { FIGHTERS, FIGHTER_IDS, moveLength } from '../src/arcade/clash/fighters.ts'
 
 const N = NO_INPUT
 const input = (partial: Partial<ClashInput>): ClashInput => ({ ...N, ...partial })
@@ -178,4 +179,19 @@ test('the blocking dummy blocks a low', () => {
   const events = run(s, 30, tap({ a: true, y: 1 }), () => dummyInput(s, 1, 'bloquea'))
   assert.ok(events.some(e => e.type === 'block'))
   assert.ok(!events.some(e => e.type === 'hit'))
+})
+
+test('every playable fighter has its art, face and engine-safe moves', () => {
+  for (const id of FIGHTER_IDS) {
+    for (const file of [`public/arcade/tekno-ko/${id}.webp`, `public/arcade/tekno-ko/${id}-cara.webp`]) assert.ok(existsSync(file), file)
+    const f = FIGHTERS[id]
+    assert.equal(f.id, id)
+    // Projectile damage is read from the `special` slot, so only that slot may shoot.
+    for (const slot of Object.keys(f.moves) as (keyof typeof f.moves)[]) if (slot !== 'special') assert.equal(f.moves[slot].projectile, undefined, `${id}.${slot}`)
+    // Two hard CPUs fight a full match with every fighter: no crash, sane health.
+    const s = createClash({ p1: id, p2: 'monolito' })
+    const a = createCpu(0, 'dificil', 11), b = createCpu(1, 'dificil', 29)
+    for (let i = 0; i < 6000 && !s.winner; i++) stepClash(s, [cpuInput(a, s), cpuInput(b, s)])
+    for (const f of s.fighters) assert.ok(Number.isFinite(f.hp) && Number.isFinite(f.x) && f.x >= 0 && f.x <= 1400, `${id} ${f.def}`)
+  }
 })

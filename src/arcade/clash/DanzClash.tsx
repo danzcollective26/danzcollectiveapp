@@ -3,7 +3,7 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createClashAudio, type ClashAudio } from './audio'
 import { createCpu, cpuInput, dummyInput, DIFFICULTY_LABEL, type Cpu, type Difficulty, type DummyMode } from './ai'
 import { HYPE_MAX, NO_INPUT, ROUND_FRAMES, createClash, stepClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
-import { FIGHTERS, FIGHTER_IDS, type FighterDef } from './fighters'
+import { FIGHTERS, FIGHTER_IDS, UPCOMING_FIGHTERS, fighterFace, type FighterDef } from './fighters'
 import { ClashButtons, ClashDirection, type ClashControlKind, type PadValue } from './ClashPad'
 import './clash.css'
 
@@ -215,9 +215,9 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     return <section className="clash clash-menu" aria-label="TEKNO K.O.">
       <header className="clash-menu-head">
         <button type="button" className="clash-back" onClick={onBack}>← BIBLIOTECA</button>
-        <p className="clash-kicker">NUEVO / LUCHA · PROTOTIPO F0</p>
+        <p className="clash-kicker">NUEVO / LUCHA · 7 LUCHADORES</p>
         <h1>TEKNO <span>K.O.</span></h1>
-        <p className="clash-sub">Lucha 1 contra 1 del estudio. Personajes provisionales: siluetas e iniciales mientras se termina el arte de los 12 luchadores del estudio.</p>
+        <p className="clash-sub">Lucha 1 contra 1 del estudio. 7 luchadores ya tienen su arte; los otros 5 del estudio llegan con sus retratos.</p>
       </header>
       <div className="clash-menu-grid">
         <fieldset className="clash-field"><legend>MODO</legend>
@@ -233,8 +233,9 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
         </fieldset>}
         {([0, 1] as PlayerId[]).map(player => <fieldset key={player} className="clash-field clash-fighters"><legend>{player === 0 ? 'P1' : rival}</legend>
           {FIGHTER_IDS.map(id => { const f = FIGHTERS[id]; return <button key={id} type="button" aria-pressed={setup.fighters[player] === id} style={{ '--c': f.color, '--a': f.accent } as CSSProperties} onClick={() => pickFighter(player, id)}>
-            <i aria-hidden="true">{f.initials}</i><strong>{f.name}</strong><small>{f.studio}</small>
+            <img src={fighterFace(id)} alt="" width={96} height={96} decoding="async" /><strong>{f.name}</strong><small>{f.studio}</small>
           </button> })}
+          {player === 0 && UPCOMING_FIGHTERS.map(name => <button key={name} type="button" className="clash-fighter-locked" disabled aria-label={`${name}: próximamente`}><i aria-hidden="true">?</i><strong>{name}</strong><small>Próximamente</small></button>)}
         </fieldset>)}
         {([0, 1] as PlayerId[]).filter(p => p === 0 || setup.mode === 'versus').map(player => <fieldset key={`c${player}`} className="clash-field"><legend>CONTROL P{player + 1}</legend>
           {(['arrows', 'joystick'] as ClashControlKind[]).map(k => <button key={k} type="button" aria-pressed={setup.controls[player] === k} onClick={() => pickControl(player, k)}>{k === 'arrows' ? 'FLECHAS' : 'JOYSTICK'}</button>)}
@@ -266,7 +267,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     <div className="clash-stage" ref={stage} aria-hidden="true" />
     <div className="clash-hud" ref={hud}>
       {([0, 1] as PlayerId[]).map(i => <div key={i} className={`clash-side clash-side-${i}`}>
-        <div className="clash-name">{names[i]}{i === 1 && setup.mode === 'cpu' ? ` · CPU ${DIFFICULTY_LABEL[setup.difficulty]}` : ''}</div>
+        <div className="clash-name"><img src={fighterFace(setup.fighters[i])} alt="" width={40} height={40} decoding="async" />{names[i]}{i === 1 && setup.mode === 'cpu' ? ` · CPU ${DIFFICULTY_LABEL[setup.difficulty]}` : ''}</div>
         <div className="clash-bar clash-hp" data-hp={i} role="img" aria-label={`Vida ${names[i]}`}><i /></div>
         <div className="clash-bar clash-hype" data-hype={i} role="img" aria-label={`HYPE ${names[i]}`}><i /><span>HYPE</span></div>
         <div className="clash-pips" data-rounds={i} data-won="0"><b /><b /></div>

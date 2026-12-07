@@ -1,10 +1,12 @@
 /**
- * TEKNO K.O. (antes DANZ CLASH) — Phaser renderer (F0). Draws placeholder puppets from the engine
- * state; it never changes the simulation. The fixed 60 Hz step runs here so the
+ * TEKNO K.O. (antes DANZ CLASH) — Phaser renderer. Draws the cel-shaded fighter art as
+ * cut-out sprites (squash, lean and strike trails per state) from the engine state, with the
+ * old stick puppet as a fallback if an image cannot load; it never changes the simulation. The fixed 60 Hz step runs here so the
  * game loop and the drawing share one requestAnimationFrame.
  */
 import Phaser from 'phaser'
 import { BEAT_FRAMES, BODY, STAGE, defOf, moveOf, type ClashEvent, type ClashState, type Fighter } from './engine'
+import { fighterArt } from './fighters'
 
 export interface ClashStageHooks {
   /** Advance one engine frame and return its events. */
@@ -18,6 +20,9 @@ const STEP = 1000 / 60
 const VIEW_H = 600
 const hex = (color: string) => Number.parseInt(color.slice(1), 16)
 const ease = (t: number) => 1 - (1 - t) * (1 - t)
+/** World height of a standing fighter sprite (feet to top of the head). */
+const ART_H = 300
+const DEG = Math.PI / 180
 
 interface Spark { x: number; y: number; life: number; color: number; big: boolean }
 interface Float { text: Phaser.GameObjects.Text; life: number; vy: number }
@@ -60,12 +65,19 @@ function pose(f: Fighter, time: number, reduced: boolean): Pose {
         case 'antiair': fHand = [40 + 10 * k, 205 + 140 * k]; bHand = [10, 190]; fFoot = [30, 20 * k]; break
         case 'special': {
           const alt = reduced ? 1 : Math.floor(f.frame / 3) % 2
-          if (f.def === 'chicharro') { lean = 14; fHand = [50 + (alt ? 90 : 40) * k, 200]; bHand = [40 + (alt ? 40 : 90) * k, 180] }
+          const move = moveOf(f)!
+          if ((move.hits ?? 1) > 1) { lean = 14; fHand = [50 + (alt ? 90 : 40) * k, 200]; bHand = [40 + (alt ? 40 : 90) * k, 180] }
+          else if (move.level === 'throw') { fHand = [70 + 30 * k, 200]; bHand = [62 + 30 * k, 175]; lean = 8 }
+          else if (move.level === 'high') { lean = 18 * k; fFoot = [40 + 80 * k, 60]; bFoot = [-20, 40]; fHand = [30, 210] }
           else { fHand = [40 + 80 * k, 200 + 30 * (1 - k)]; bHand = [-20, 190] }
           break
         }
         case 'special2':
-          if (f.def === 'chicharro') { lean = 24 * k; fHand = [80, 170]; bHand = [70, 150] }
+          if (moveOf(f)!.level !== 'low') {
+            const m = moveOf(f)!, alt = reduced ? 1 : Math.floor(f.frame / 3) % 2
+            const far = m.box[0] + m.box[2] - 20
+            lean = 20 * k; fHand = [50 + ((m.hits ?? 1) > 1 ? (alt ? far - 30 : far - 80) : far - 30) * k, 175]; bHand = [60, 150]
+          }
           else { hipY = 50; lean = -10; fFoot = [60 + 70 * k, 6]; bFoot = [-40, 10]; fHand = [-20, 90]; bHand = [-50, 80] }
           break
         case 'super': {
@@ -100,6 +112,8 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
     g!: Phaser.GameObjects.Graphics
     fx!: Phaser.GameObjects.Graphics
     tags: Phaser.GameObjects.Text[] = []
+    sprites: (Phaser.GameObjects.Image | null)[] = [null, null]
+    over!: Phaser.GameObjects.Graphics
     floats: Float[] = []
     sparks: Spark[] = []
     acc = 0
@@ -111,7 +125,15 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
     bg!: Phaser.GameObjects.Graphics
     pool: Phaser.GameObjects.Text[] = []
     shades = new Map<number, number>()
+    preload() {
+      for (const f of hooks.read().fighters) {
+        const key = `tk-${f.def}`
+        if (!this.textures.exists(key)) this.load.image(key, fighterArt(f.def))
+      }
+    }
     create() {
+      this.sprites = hooks.read().fighters.map(f => this.textures.exists(`tk-${f.def}`) ? this.add.image(0, 0, `tk-${f.def}`).setOrigin(0.5, 1).setDepth(1) : null)
+      this.over = this.add.graphics().setDepth(2)
       // The studio set is drawn once in world units and only moved/scaled per frame.
       this.bg = this.add.graphics().setDepth(-1)
       this.paintSet(this.bg)
@@ -195,6 +217,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
       const pulse = reduced ? 0.4 : Math.max(0, 1 - beat * 3)
       const g = this.g
       g.clear()
+      this.over.clear()
       this.bg.setPosition(W / 2 - this.camX * zoom + shakeX, ground).setScale(zoom)
       // Beat lights across the back wall
       for (let i = 0; i < 14; i++) {
@@ -213,7 +236,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
       }
       // Fighters (the one attacking is drawn on top)
       const order = a.state === 'attack' ? [1, 0] : [0, 1]
-      for (const index of order) this.drawFighter(state.fighters[index], index, sx, sy, zoom, time, reduced, state)
+      order.forEach((index, n) => { this.sprites[index]?.setDepth(1 + n * 0.1); this.drawFighter(state.fighters[index], index, sx, sy, zoom, time, reduced, state) })
       // Sparks
       const fx = this.fx
       fx.clear()
@@ -246,6 +269,17 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
       g.fillStyle(0x000000, 0.4).fillEllipse(sx(f.x), sy(0) + 6 * zoom, (110 - Math.min(60, f.y / 4)) * zoom, 18 * zoom)
       const superGlow = f.state === 'attack' && f.move === 'super'
       if (superGlow && !reduced) g.fillStyle(accent, 0.25 + 0.15 * Math.sin(time / 40)).fillCircle(X(p.hip), Y([0, p.hip[1] + 40]), 150 * zoom)
+      const sprite = this.sprites[index]
+      if (sprite) {
+        this.tags[index].setVisible(false)
+        this.drawArt(f, sprite, p, X, Y, sx, sy, zoom, time, reduced, body)
+        if (!p.lying) {
+          const top = sy(f.y + ART_H + 24)
+          g.fillStyle(index === 0 ? 0xff2f6d : 0x3fd0ff, 1).fillTriangle(sx(f.x) - 10 * zoom, top - 14 * zoom, sx(f.x) + 10 * zoom, top - 14 * zoom, sx(f.x), top)
+        }
+        this.trainingBoxes(f, state, sx, sy, zoom)
+        return
+      }
       const limb = (from: Pt, joint: Pt, to: Pt, width: number, color: number) => {
         g.lineStyle(width * zoom + 6 * zoom, dark, 1).lineBetween(X(from), Y(from), X(joint), Y(joint)).lineBetween(X(joint), Y(joint), X(to), Y(to))
         g.lineStyle(width * zoom, color, 1).lineBetween(X(from), Y(from), X(joint), Y(joint)).lineBetween(X(joint), Y(joint), X(to), Y(to))
@@ -273,6 +307,10 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
         const top = Y([0, p.head[1] + 60])
         g.fillStyle(index === 0 ? 0xff2f6d : 0x3fd0ff, 1).fillTriangle(sx(f.x) - 10 * zoom, top - 14 * zoom, sx(f.x) + 10 * zoom, top - 14 * zoom, sx(f.x), top)
       }
+      this.trainingBoxes(f, state, sx, sy, zoom)
+    }
+    trainingBoxes(f: Fighter, state: ClashState, sx: (x: number) => number, sy: (y: number) => number, zoom: number) {
+      const g = this.g
       // Training: show the active hitbox so players can learn ranges.
       if (state.training && f.state === 'attack') {
         const move = moveOf(f)!
@@ -285,6 +323,58 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
       if (state.training) {
         const h = f.state === 'crouch' ? BODY.crouch : BODY.stand
         g.lineStyle(1, 0x3fff8f, 0.5).strokeRect(sx(f.x - BODY.half), sy(f.y + h), BODY.half * 2 * zoom, h * zoom)
+      }
+    }
+    /** Cut-out sprite: the art never animates per limb, so posture reads through squash, lean and strike trails. */
+    drawArt(f: Fighter, sprite: Phaser.GameObjects.Image, p: Pose, X: (pt: Pt) => number, Y: (pt: Pt) => number, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean, body: number) {
+      const base = (ART_H * zoom) / sprite.height
+      let scaleX = 1, scaleY = 1, rot = 0, dx = 0, dy = 0
+      const k = reach(f)
+      const low = f.state === 'crouch' || (f.state === 'blockstun' && f.crouchBlock) || (f.state === 'attack' && p.hip[1] < 70)
+      if (!reduced && (f.state === 'idle' || f.state === 'walk')) scaleY = 1 + Math.sin(time / 170 + f.x) * 0.012
+      if (f.state === 'walk' && !reduced) { rot = Math.sin(f.frame / 4) * 3; dy = Math.abs(Math.sin(f.frame / 4)) * 5 }
+      if (low) { scaleY = 0.64; scaleX = 1.1 }
+      if (f.state === 'jump') { scaleY = 0.93; rot = 6 }
+      if (f.state === 'attack') {
+        rot += (f.move === 'antiair' ? -4 : 7) * k + (f.move === 'air' ? 10 : 0)
+        dx = 20 * k
+        if (f.move === 'antiair' || f.move === 'super') { scaleY *= 1 + 0.06 * k; scaleX *= 1 - 0.04 * k }
+        if (f.move === 'heavy' || f.move === 'special2') scaleX *= 1 + 0.06 * k
+      }
+      if (f.state === 'hitstun') { rot = -12; dx = -14 }
+      if (f.state === 'blockstun') { rot = -4; dx = -6 }
+      if (f.state === 'win' && !reduced) { dy = Math.abs(Math.sin(time / 160)) * 26; scaleY = 1 + Math.abs(Math.sin(time / 160)) * 0.03 }
+      if (p.lying) {
+        const rise = f.state === 'knockdown' ? Math.max(0, Math.min(1, (f.frame - 36) / 12)) : 0
+        rot = -88 * (1 - rise); scaleY = 1; scaleX = 1
+      }
+      const facing = f.facing
+      sprite.setFlipX(facing < 0)
+      sprite.setScale(base * scaleX, base * scaleY)
+      sprite.setRotation(rot * facing * DEG)
+      sprite.setPosition(sx(f.x + facing * dx), sy(f.y + dy))
+      // Phaser 4: tint colour and tint mode are separate; clearTint() restores MULTIPLY.
+      if (f.state === 'hitstun' && f.frame < 5) sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)
+      else if (f.state === 'blockstun') sprite.clearTint().setTint(0xa8d8ff)
+      else if (f.state === 'attack' && f.move === 'super' && !reduced && Math.floor(time / 60) % 2) sprite.clearTint().setTint(0xfff2a8)
+      else sprite.clearTint()
+      const o = this.over
+      // Strike trail: where the hit lands, so the attack reads even though the art is static.
+      if (f.state === 'attack' && k > 0.35) {
+        const foot = f.move === 'low' || f.move === 'air' || (f.move === 'special2' && p.hip[1] < 70)
+        const tip = foot ? p.fFoot : p.fHand
+        const from: Pt = foot ? [10, tip[1] + 10] : [20, Math.min(tip[1], ART_H * 0.62)]
+        const tx = X(tip), ty = Y(tip)
+        o.lineStyle(16 * zoom, 0xffffff, 0.35 * k).lineBetween(X(from), Y(from), tx, ty)
+        o.lineStyle(7 * zoom, body, 0.9 * k).lineBetween(X(from), Y(from), tx, ty)
+        o.fillStyle(0x0b0b0f, 1).fillCircle(tx, ty, 17 * zoom)
+        o.fillStyle(body, 1).fillCircle(tx, ty, 13 * zoom)
+        o.fillStyle(0xffffff, 0.85).fillCircle(tx - 4 * zoom * facing, ty - 4 * zoom, 4 * zoom)
+      }
+      if (f.state === 'blockstun') {
+        const cy = Y([0, f.crouchBlock ? 90 : 170])
+        const mid = facing > 0 ? 0 : Math.PI
+        o.lineStyle(6 * zoom, 0x6fd8ff, 0.8).beginPath().arc(sx(f.x + facing * 50), cy, 70 * zoom, mid - 1.1, mid + 1.1, false).strokePath()
       }
     }
   }

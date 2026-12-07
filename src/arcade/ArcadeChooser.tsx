@@ -66,7 +66,7 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
       <span className="arcade-choice-copy"><small>07 / EXTRACCIÓN · BLUFF</small><strong>MANAGER HEIST</strong><span>Entra, miente y sal vivo. <b>ENTRAR ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice arcade-choice-plain arcade-choice-clash" onClick={() => onSelect('clash')}>
-      <span className="arcade-choice-copy"><small>NUEVO / LUCHA · PROTOTIPO F0</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>
+      <span className="arcade-choice-copy"><small>NUEVO / LUCHA · 7 LUCHADORES</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>
     </button>
     <div className="arcade-yeppo-challenge">
       <div><strong>🌸 YEPPO CHALLENGE</strong><span>Un reto extra para darle salsa a la partida. No modifica puntos ni rankings.</span></div>
