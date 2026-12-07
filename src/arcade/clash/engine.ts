@@ -1,5 +1,5 @@
 /**
- * DANZ CLASH — deterministic fixed-step fight engine (F0).
+ * TEKNO K.O. (antes DANZ CLASH) — deterministic fixed-step fight engine (F0).
  *
  * Pure TypeScript: no DOM, no clocks and no Math.random. The same initial state
  * and the same per-frame inputs always produce the same states, which keeps the

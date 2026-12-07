@@ -1,5 +1,5 @@
 /**
- * DANZ CLASH — local CPU rival. It only reads what a player could see on
+ * TEKNO K.O. (antes DANZ CLASH) — local CPU rival. It only reads what a player could see on
  * screen, delayed by a human-like reaction time, and produces the same inputs a
  * person would. It never touches the engine state directly.
  */

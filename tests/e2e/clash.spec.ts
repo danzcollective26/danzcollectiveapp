@@ -7,15 +7,15 @@ const setup = async (page: Page) => page.addInitScript(() => {
 })
 const hp = (page: Page, player: 0 | 1) => page.locator(`[data-hp="${player}"]`).evaluate(el => Number((el as HTMLElement).style.getPropertyValue('--v') || '1'))
 
-test('DANZ CLASH training: walk in with the keyboard, land a hit, pause and leave', async ({ page }) => {
+test('TEKNO K.O. training: walk in with the keyboard, land a hit, pause and leave', async ({ page }) => {
   await setup(page)
   await page.goto('/test?seccion=arcade&juego=danz-clash')
-  const menu = page.getByRole('region', { name: 'DANZ CLASH' })
-  await expect(menu.getByRole('heading', { name: /DANZ\s*CLASH/ })).toBeVisible()
+  const menu = page.getByRole('region', { name: 'TEKNO K.O.' })
+  await expect(menu.getByRole('heading', { name: /TEKNO\s*K\.O\./ })).toBeVisible()
   await expect(menu.getByText(/Personajes provisionales/)).toBeVisible()
   await menu.getByRole('button', { name: 'ENTRENAMIENTO' }).click()
   await menu.getByRole('button', { name: /A PISTA/ }).click()
-  const fight = page.getByRole('region', { name: /DANZ CLASH — ENTRENAMIENTO/ })
+  const fight = page.getByRole('region', { name: /TEKNO K\.O\. — ENTRENAMIENTO/ })
   await expect(fight.locator('.clash-stage canvas')).toHaveCount(1)
   await expect(fight.locator('[data-timer]')).toHaveText('∞')
   await expect(fight.getByRole('button', { name: 'P1 GOLPE' })).toBeVisible()
@@ -35,16 +35,16 @@ test('DANZ CLASH training: walk in with the keyboard, land a hit, pause and leav
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })
 
-test('the library opens DANZ CLASH and local duel shows one control set per player', async ({ page }) => {
+test('the library opens TEKNO K.O. and local duel shows one control set per player', async ({ page }) => {
   await setup(page)
   await page.goto('/?seccion=arcade')
-  await page.locator('.arcade-choice').filter({ hasText: 'DANZ CLASH' }).click()
-  const menu = page.getByRole('region', { name: 'DANZ CLASH' })
+  await page.locator('.arcade-choice').filter({ hasText: 'TEKNO K.O.' }).click()
+  const menu = page.getByRole('region', { name: 'TEKNO K.O.' })
   await menu.getByRole('button', { name: 'DUELO LOCAL' }).click()
   await expect(menu.getByText('CONTROL P2')).toBeVisible()
   await menu.locator('fieldset').filter({ hasText: 'CONTROL P2' }).getByRole('button', { name: 'JOYSTICK' }).click()
   await menu.getByRole('button', { name: /A PISTA/ }).click()
-  const fight = page.getByRole('region', { name: /DANZ CLASH — DUELO LOCAL/ })
+  const fight = page.getByRole('region', { name: /TEKNO K\.O\. — DUELO LOCAL/ })
   await expect(fight.getByRole('button', { name: 'P1 GOLPE' })).toBeVisible()
   await expect(fight.getByRole('button', { name: 'P2 GOLPE' })).toBeVisible()
   await expect(fight.getByRole('button', { name: 'P2 Joystick' })).toBeVisible()
@@ -54,10 +54,10 @@ test('the library opens DANZ CLASH and local duel shows one control set per play
 
 test('touch buttons drive the CPU fight and the round clock runs', async ({ page }) => {
   await setup(page)
-  await page.goto('/test?seccion=arcade&juego=danz-clash')
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
   await page.getByRole('button', { name: 'CONTRA LA MÁQUINA' }).click()
   await page.getByRole('button', { name: /A PISTA/ }).click()
-  const fight = page.getByRole('region', { name: /DANZ CLASH — CONTRA LA MÁQUINA/ })
+  const fight = page.getByRole('region', { name: /TEKNO K\.O\. — CONTRA LA MÁQUINA/ })
   await expect(fight.locator('[data-timer]')).toHaveText('60')
   await expect.poll(() => fight.locator('[data-timer]').textContent(), { timeout: 8000 }).not.toBe('60')
   const golpe = fight.getByRole('button', { name: 'P1 GOLPE' })

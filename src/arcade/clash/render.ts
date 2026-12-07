@@ -1,5 +1,5 @@
 /**
- * DANZ CLASH — Phaser renderer (F0). Draws placeholder puppets from the engine
+ * TEKNO K.O. (antes DANZ CLASH) — Phaser renderer (F0). Draws placeholder puppets from the engine
  * state; it never changes the simulation. The fixed 60 Hz step runs here so the
  * game loop and the drawing share one requestAnimationFrame.
  */

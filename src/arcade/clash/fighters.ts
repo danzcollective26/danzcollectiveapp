@@ -1,5 +1,5 @@
 /**
- * DANZ CLASH — F0 placeholder fighters.
+ * TEKNO K.O. (antes DANZ CLASH) — F0 placeholder fighters.
  *
  * Names come from the studio crew already used in Idle Studio. In F0 they are
  * abstract silhouettes with colours and initials only: no likeness, photos or

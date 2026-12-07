@@ -1,5 +1,5 @@
 /**
- * DANZ CLASH — synthesized sound (F0). A 120 BPM metronome loop marks AL BEAT
+ * TEKNO K.O. (antes DANZ CLASH) — synthesized sound (F0). A 120 BPM metronome loop marks AL BEAT
  * and short noise/tone hits give feedback. No recorded or protected music is
  * used, nothing is downloaded and nothing is cached.
  */

@@ -1,4 +1,4 @@
-// DANZ CLASH mobile audit: node scripts/audit-clash-mobile.mjs <base-url> <screenshot-dir>
+// TEKNO K.O. (antes DANZ CLASH) mobile audit: node scripts/audit-clash-mobile.mjs <base-url> <screenshot-dir>
 // Emulated Pixel 7 (landscape/portrait), optional 4x CPU throttle, multi-touch input, fps/p95/long tasks.
 import { chromium, devices } from '@playwright/test'
 const base = process.argv[2], out = process.argv[3]

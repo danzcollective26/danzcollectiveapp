@@ -89,7 +89,7 @@ const launchPass = captureLaunchPass()
 const testLab = /^\/test\/?$/.test(window.location.pathname)
 function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' | 'collecta' | 'kart' | 'idle' | 'drop' | 'seis' | 'clash' | null {
   const value = new URLSearchParams(window.location.search).get('juego')
-  return value === 'danz-clash' ? 'clash' : value === 'seis' ? 'seis' : value === 'idle-studio' ? 'idle' : value === 'drop-defense' ? 'drop' : value === 'kart' ? 'kart' : value === 'arena-solo' ? 'arena-solo' : value === 'collecta' ? 'collecta' : value === 'pilla-pilla' ? 'chase' : value === 'arena' ? 'arena' : value === 'groove-ninja' ? 'groove' : value === 'jack' || value === 'snake' ? 'snake' : null
+  return value === 'tekno-ko' || value === 'danz-clash' ? 'clash' : value === 'seis' ? 'seis' : value === 'idle-studio' ? 'idle' : value === 'drop-defense' ? 'drop' : value === 'kart' ? 'kart' : value === 'arena-solo' ? 'arena-solo' : value === 'collecta' ? 'collecta' : value === 'pilla-pilla' ? 'chase' : value === 'arena' ? 'arena' : value === 'groove-ninja' ? 'groove' : value === 'jack' || value === 'snake' ? 'snake' : null
 }
 
 export default function App() {
@@ -364,7 +364,7 @@ export default function App() {
     cancelSectionTransition()
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
-    url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'danz-clash')
+    url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'tekno-ko')
     try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame('clash'); window.scrollTo({ top: 0 })
     requestArcadeFullscreen()
@@ -482,7 +482,7 @@ export default function App() {
         {page === 'arcade' && arcadeGame === 'drop' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DROP DEFENSE…</p>}><DropDefense onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'kart' && <Suspense fallback={<p className="arcade-loading" role="status">Preparando DANZPORTER…</p>}><KartMini onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'seis' && <Suspense fallback={<p className="arcade-loading" role="status">Barajando SEIS…</p>}><SeisGame onBack={() => go('arcade')} /></Suspense>}
-        {page === 'arcade' && arcadeGame === 'clash' && <Suspense fallback={<p className="arcade-loading" role="status">Montando DANZ CLASH…</p>}><DanzClash onBack={() => go('arcade')} /></Suspense>}
+        {page === 'arcade' && arcadeGame === 'clash' && <Suspense fallback={<p className="arcade-loading" role="status">Montando TEKNO K.O.…</p>}><DanzClash onBack={() => go('arcade')} /></Suspense>}
         {page === 'arcade' && arcadeGame === 'chase' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Persecución…</p>}><YeppoChase controls={collectaControls} onBack={openCollecta} /></Suspense>}
         {page === 'arcade' && (arcadeGame === 'arena' || arcadeGame === 'arena-solo') && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Arena…</p>}><ArenaDuel key={arcadeGame} opponent={arcadeGame === 'arena-solo' ? 'cpu' : 'human'} controls={collectaControls} onBack={openCollecta} /></Suspense>}
         {page === 'arcade' && arcadeGame === 'groove' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo GROOVE NINJA…</p>}><GrooveNinja autoEnter={launchGroove} onBack={() => { setLaunchGroove(false); go('arcade') }} /></Suspense>}

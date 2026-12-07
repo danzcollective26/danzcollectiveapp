@@ -212,12 +212,12 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
 
   if (screen === 'menu') {
     const rival = setup.mode === 'cpu' ? 'CPU' : setup.mode === 'training' ? 'SPARRING' : 'P2'
-    return <section className="clash clash-menu" aria-label="DANZ CLASH">
+    return <section className="clash clash-menu" aria-label="TEKNO K.O.">
       <header className="clash-menu-head">
         <button type="button" className="clash-back" onClick={onBack}>← BIBLIOTECA</button>
         <p className="clash-kicker">NUEVO / LUCHA · PROTOTIPO F0</p>
-        <h1>DANZ <span>CLASH</span></h1>
-        <p className="clash-sub">Lucha 1 contra 1 del estudio. Personajes provisionales: siluetas e iniciales, sin parecido real hasta tener fotos y permiso.</p>
+        <h1>TEKNO <span>K.O.</span></h1>
+        <p className="clash-sub">Lucha 1 contra 1 del estudio. Personajes provisionales: siluetas e iniciales mientras se termina el arte de los 12 luchadores del estudio.</p>
       </header>
       <div className="clash-menu-grid">
         <fieldset className="clash-field"><legend>MODO</legend>
@@ -262,7 +262,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const versus = setup.mode === 'versus'
   const active = !paused && !result
   const names = setup.fighters.map(id => FIGHTERS[id].name)
-  return <section className={`clash clash-fight${versus ? ' clash-versus' : ''}`} aria-label={`DANZ CLASH — ${MODE_LABEL[setup.mode]}`}>
+  return <section className={`clash clash-fight${versus ? ' clash-versus' : ''}`} aria-label={`TEKNO K.O. — ${MODE_LABEL[setup.mode]}`}>
     <div className="clash-stage" ref={stage} aria-hidden="true" />
     <div className="clash-hud" ref={hud}>
       {([0, 1] as PlayerId[]).map(i => <div key={i} className={`clash-side clash-side-${i}`}>

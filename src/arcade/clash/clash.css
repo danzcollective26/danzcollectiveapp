@@ -1,4 +1,4 @@
-/* DANZ CLASH — F0 prototype. Full-screen arcade surface, landscape first. */
+/* TEKNO K.O. (antes DANZ CLASH) — F0 prototype. Full-screen arcade surface, landscape first. */
 .clash{position:fixed;inset:0;z-index:1100;height:100dvh;box-sizing:border-box;overflow:hidden;color:#f4f0e6;background:#0d0b14;font-family:inherit;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .clash button{font-family:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1px solid #4a3a5e;background:#1b1526;color:#f4f0e6;font-weight:850;letter-spacing:.05em}
 .clash button:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
