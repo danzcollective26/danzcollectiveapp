@@ -309,3 +309,13 @@ de las fotos guardadas en `tekno-ko/fotos`, fuera del repositorio. Montaje con
 vida. Formato 720×960 más una copia @2x. Hay 3 de 12 retratos (los demás salen con «?»). Están
 pendientes de repetir MONOLITO (el modelo escribió «SECRRITY») y CHICHA-BASS (le añadió una barba
 que no tiene). Para el resto hace falta el token de Hugging Face del propietario.
+
+### Retratos arcade v2 — menos acabado de IA (07/12/2026)
+
+El propietario pidió diseños «un pelín menos IA, más estilo de lucha arcade». Se cambió el estilo
+a ilustración plana con cel-shading y sombras duras de dos tonos, tinta limpia, anatomía heroica,
+pose de combate de cuerpo entero y fondo liso del color de cada luchador. Sin nombrar ni copiar
+ningún juego existente. Generados 7 de 12 (JUANFRANELA, CHICHA-BASS, JOKANNON, LUISMÍSIL, M$M,
+RON007 y MONOLITO; hoja `retratos/hoja-7.png`). Los otros 5 (COSA NOSTRA, LEÓNIDAS, BAULDOZER,
+TOMYHAWK y ALPIXEL) están pendientes porque se agotó la cuota gratuita diaria de ZeroGPU de la cuenta
+del propietario.
