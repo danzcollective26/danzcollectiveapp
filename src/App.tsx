@@ -35,6 +35,7 @@ const YeppoChase = lazy(() => import('./arcade/chase/YeppoChase'))
 const CollectaHub = lazy(() => import('./arcade/CollectaHub'))
 const KartMini = lazy(() => import('./arcade/kart/KartMini'))
 const DropDefense = lazy(() => import('./arcade/drop/DropDefense'))
+const PinballGame = lazy(() => import('./arcade/pinball/PinballGame'))
 const DanzIdleStudio = lazy(() => import('./arcade/idle/DanzIdleStudio'))
 const ManagerHeist = lazy(() => import('./arcade/heist/ManagerHeist'))
 const SeisGame = lazy(() => import('./arcade/seis/SeisGame'))
@@ -88,9 +89,9 @@ const navGroup = (page: Page): Page => TU_GROUP.includes(page) ? 'tu' : page
 function Arrow() { return <svg aria-hidden="true" className="arrow" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 19 19 5M5 5h14v14" /></svg> }
 const launchPass = captureLaunchPass()
 const testLab = /^\/test\/?$/.test(window.location.pathname)
-function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' | 'collecta' | 'kart' | 'idle' | 'drop' | 'seis' | 'clash' | 'heist' | null {
+function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' | 'collecta' | 'kart' | 'idle' | 'drop' | 'seis' | 'clash' | 'heist' | 'pinball' | null {
   const value = new URLSearchParams(window.location.search).get('juego')
-  return value === 'manager-heist' ? 'heist' : value === 'tekno-ko' || value === 'danz-clash' ? 'clash' : value === 'seis' ? 'seis' : value === 'idle-studio' ? 'idle' : value === 'drop-defense' ? 'drop' : value === 'kart' ? 'kart' : value === 'arena-solo' ? 'arena-solo' : value === 'collecta' ? 'collecta' : value === 'pilla-pilla' ? 'chase' : value === 'arena' ? 'arena' : value === 'groove-ninja' ? 'groove' : value === 'jack' || value === 'snake' ? 'snake' : null
+  return value === 'pinball' ? 'pinball' : value === 'manager-heist' ? 'heist' : value === 'tekno-ko' || value === 'danz-clash' ? 'clash' : value === 'seis' ? 'seis' : value === 'idle-studio' ? 'idle' : value === 'drop-defense' ? 'drop' : value === 'kart' ? 'kart' : value === 'arena-solo' ? 'arena-solo' : value === 'collecta' ? 'collecta' : value === 'pilla-pilla' ? 'chase' : value === 'arena' ? 'arena' : value === 'groove-ninja' ? 'groove' : value === 'jack' || value === 'snake' ? 'snake' : null
 }
 
 export default function App() {
@@ -316,6 +317,15 @@ export default function App() {
     setPage('arcade'); setArcadeGame('drop')
     requestArcadeFullscreen()
   }
+  const openPinball = () => {
+    cancelSectionTransition()
+    dispatch({ type: 'pause' }); gameScreen.leave()
+    const url = new URL(window.location.href)
+    url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'pinball')
+    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    setPage('arcade'); setArcadeGame('pinball')
+    requestArcadeFullscreen()
+  }
 
   const openIdle = () => {
     cancelSectionTransition()
@@ -419,7 +429,7 @@ export default function App() {
 
       <main className="app-main">
         {pendingPass && page !== 'danzers' && page !== 'pasaporte' && page !== 'arcade' && <div className="content pending-pass-banner"><span>{pendingPasses.length === 1 ? 'Tienes un pase de evento guardado.' : `Tienes ${pendingPasses.length} pases de evento guardados.`}</span><button className="outline-btn" onClick={() => go('danzers')}>ABRIR MI PASE ↗</button></div>}
-        {page === 'inicio' && testLab && <Suspense fallback={<p role="status">Abriendo zona de pruebas…</p>}><TestLab onHeist={openHeist} onKart={openKart} onCollecta={openCollecta} onJack={openSnake} onGroove={()=>openGroove(true)} onSeis={openSeis} onClash={openClash} onLibrary={()=>go('arcade')} onYeppo={move=>{markYeppoWelcomeDone();setYeppoEnabled(true);setYeppoDemo(previous=>({id:previous.id+1,move}))}}/></Suspense>}
+        {page === 'inicio' && testLab && <Suspense fallback={<p role="status">Abriendo zona de pruebas…</p>}><TestLab onHeist={openHeist} onPinball={openPinball} onKart={openKart} onCollecta={openCollecta} onJack={openSnake} onGroove={()=>openGroove(true)} onSeis={openSeis} onClash={openClash} onLibrary={()=>go('arcade')} onYeppo={move=>{markYeppoWelcomeDone();setYeppoEnabled(true);setYeppoDemo(previous=>({id:previous.id+1,move}))}}/></Suspense>}
         {page === 'inicio' && !testLab && (
           <>
             <section className="intro content">
@@ -484,11 +494,12 @@ export default function App() {
           <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>
           <header className="arcade-library-heading"><div><span className="eyebrow">DANZ COLLECTIVE / PLAY TOGETHER</span><img src="/brand/arcadanz-wordmark-v2-1086.webp" srcSet="/brand/arcadanz-wordmark-v2-720.webp 720w, /brand/arcadanz-wordmark-v2-1086.webp 1086w" sizes="(max-width: 700px) 80vw, 520px" alt="ARCADANZ" width="2172" height="724"/><h1>TU BIBLIOTECA.</h1><p>Elige una portada. La siguiente partida es tuya.</p></div><span className="arcade-library-count">08 <small>JUEGOS DISPONIBLES</small></span></header>
           <button type="button" className="arcade-library-upcoming" aria-label="DANZ Idle Studio" onClick={openIdle}><img src="/arcade/idle-studio-industrial.webp" alt="Taller creativo de DANZ Idle Studio" width="1200" height="900" loading="lazy"/><div><span className="eyebrow">07 / ESTUDIO</span><h2>DANZ IDLE STUDIO</h2><p>Música, moda, vídeo y el sello. El código del juego está en el repositorio.</p><small>JUGAR ↗ · src/arcade/idle</small></div></button>
-          <ArcadeChooser onSelect={choice => choice === 'clash' ? openClash() : choice === 'heist' ? openHeist() : choice === 'seis' ? openSeis() : choice === 'drop' ? openDrop() : choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} />
+          <ArcadeChooser onSelect={choice => choice === 'pinball' ? openPinball() : choice === 'clash' ? openClash() : choice === 'heist' ? openHeist() : choice === 'seis' ? openSeis() : choice === 'drop' ? openDrop() : choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} />
           <SnakeCompetition key={auth.user?.id??'guest'} competition={competition} onSignIn={()=>go('cuenta')} />
         </section>}
         {page === 'arcade' && arcadeGame === 'collecta' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Collecta…</p>}><CollectaHub controls={collectaControls} onControls={setCollectaControls} onArena={() => openArena()} onSolo={() => openArena('arena-solo')} onChase={openChase} onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'idle' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Idle Studio…</p>}><DanzIdleStudio onExit={() => go('arcade')} /></Suspense>}
+        {page === 'arcade' && arcadeGame === 'pinball' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo TWO HANDS JOKANO…</p>}><PinballGame onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'drop' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DROP DEFENSE…</p>}><DropDefense onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'kart' && <Suspense fallback={<p className="arcade-loading" role="status">Preparando DANZPORTER…</p>}><KartMini onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'seis' && <Suspense fallback={<p className="arcade-loading" role="status">Barajando SEIS…</p>}><SeisGame onBack={() => go('arcade')} /></Suspense>}
@@ -581,7 +592,7 @@ export default function App() {
       </main>
 
       <DanzRadio arcadeActive={page==='arcade'||page==='admin'||page==='cuenta'} />
-      <Yeppo page={page} gameActive={(page==='arcade'&&(arcadeGame==='arena'||arcadeGame==='arena-solo'||arcadeGame==='chase'||arcadeGame==='kart'||arcadeGame==='drop'||arcadeGame==='seis'||arcadeGame==='clash'||arcadeGame==='heist'))||gameScreen.active||(page==='arcade'&&arcadeGame==='groove'&&launchGroove)} onNavigate={go} demoRequest={testLab?yeppoDemo:undefined} />
+      <Yeppo page={page} gameActive={(page==='arcade'&&(arcadeGame==='arena'||arcadeGame==='arena-solo'||arcadeGame==='chase'||arcadeGame==='kart'||arcadeGame==='drop'||arcadeGame==='seis'||arcadeGame==='clash'||arcadeGame==='heist'||arcadeGame==='pinball'))||gameScreen.active||(page==='arcade'&&arcadeGame==='groove'&&launchGroove)} onNavigate={go} demoRequest={testLab?yeppoDemo:undefined} />
       <MobileBottomNav page={page} navigate={go} adminAvailable={admin.member && !admin.loading} />
       <footer className="footer content"><span className="footer-brand"><DanzFlower /> DANZ COLLECTIVE © {new Date().getFullYear()}</span><span>MUSIC · PEOPLE · CULTURE</span></footer>
     </div>
