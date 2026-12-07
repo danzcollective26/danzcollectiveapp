@@ -299,3 +299,13 @@ arcade**, con caras reales y en el estilo pintado de las portadas aprobadas de l
 y las plantillas están en `docs/TEKNO_KO_PORTADA_PROMPTS.md`. Las portadas v1/v2 quedan solo
 como guía de composición. Pendiente: que el propietario decida quién genera las imágenes a
 partir de las fotos.
+
+### Portada arcade — borrador de montaje (07/12/2026)
+
+Retratos generados con el Space gratuito FLUX.2 Klein (`tekno-ko/scripts/tk_retratos.py`) a partir
+de las fotos guardadas en `tekno-ko/fotos`, fuera del repositorio. Montaje con
+`tekno-ko/scripts/tk_portada.py`: título TEKNO K.O. de neón, MONOLITO de jefe gigante al fondo,
+«VS» entre JUANFRANELA y CHICHA-BASS, rejilla «SELECCIONA LUCHADOR» con los otros nueve y barras de
+vida. Formato 720×960 más una copia @2x. Hay 3 de 12 retratos (los demás salen con «?»). Están
+pendientes de repetir MONOLITO (el modelo escribió «SECRRITY») y CHICHA-BASS (le añadió una barba
+que no tiene). Para el resto hace falta el token de Hugging Face del propietario.
