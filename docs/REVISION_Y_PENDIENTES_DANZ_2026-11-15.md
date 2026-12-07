@@ -723,3 +723,43 @@ de pendientes conservan su estado.
   - Tutorial de 3 pasos y botón «?».
   - Más frases de Yeppo.
 - La partida clasificatoria necesita aplicar la migración `20261116193000_danz_seis.sql` (no aplicada). La práctica funciona sin cuenta.
+
+## MANAGER HEIST — extracción y bluff (MH01), 16/11
+
+Implementado en `feature/manager-heist`. No está publicado. Es un MVP jugable
+dentro de ARCADANZ, no el diseño completo. Portada de marcador de posición en
+SVG, sin logo nuevo. Sin DANZPOINTS. Récord local `danz-manager-heist-record-v1`.
+
+- Hecho: vista cenital, dos afters (estudio: técnicos y crew; terraza: managers
+  y bouncers), tres botines, EXTRAER con canal interrumpible, aguante de 3,
+  PARTY OVER, alianza de 45 s, traición, bluff distinto por facción, humo,
+  resacas al bajar la música, cierre a los 6 minutos, pausa al ocultar o girar,
+  audio solo tras el gesto de entrar, controles táctiles y teclado.
+- El marcador de una extracción es botín × tiempo restante (con un extra de
+  riesgo) × pactos o traiciones. Morir o quedarse dentro no guarda récord.
+- Aplazado: PvP y modo mixto, más facciones, loot de rescate y audio logs,
+  powers hacia Vinyl Survivors, extracciones múltiples móviles salvo el taxi
+  de la terraza, arte final del propietario.
+- Siguiente: prueba en teléfono físico, arte aprobado y, si se pide, el resto
+  de facciones. No activar QR artístico en esta entrega.
+
+### MH02 — Heist integrado sobre main (02/12/2026, rama `feature/heist-integrado`)
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| MH02 | Reunir MVP, MH1 y H-ART (#52 → #124 → #129) sobre el main publicado | Integrado y probado en local. Entrada 07 de la biblioteca junto a SEIS y DROP; Idle Studio pasa a 08 y el contador a 08 juegos. El modo sin conexión guarda el arte de Heist y abre `?juego=manager-heist`. No publicado. |
+| MH03 | Mapa a pantalla completa en el móvil | Hecho. La vista ya no es fija de 9×7 casillas: en vertical crece hasta 9×13 (el mapa entero de alto) y en horizontal gana columnas, sin franjas negras. Se centra cuando la vista cubre el mapa. Reglas, radios de visión y luz sin cambios. |
+
+Evidencia local:
+- `npm run build` correcto; `npm test` 343/343.
+- Playwright: Heist, biblioteca, SEIS, DROP y clasificación 69/69 en escritorio, tableta y móvil. PWA 16/16 con 2 workers. Con más workers, dos pruebas sin conexión agotan su espera de 5 s por carga local (sin conexión con el cambio; pasan solas).
+- Auditoría `node scripts/audit-heist-mobile.mjs` (Chromium sin interfaz, Pixel 7, CPU ×4): 60 fps de media, p95 16,7 ms, 0 tareas largas, reloj y jugador avanzan, sin desbordamiento horizontal ni errores de consola. No es una medida de teléfono físico.
+
+Prueba en el móvil (T01), pendiente del propietario:
+1. ARCADE → MANAGER HEIST → ENTRAR AL AFTER. El mapa debe llenar el recuadro sin bandas negras.
+2. Mover con el joystick, coger botín y EXTRAER cuando se abra la salida.
+3. ALIAR, TRAICIÓN, BLUFF y HUMO: que respondan al toque y no hagan scroll.
+4. Girar el móvil: debe pausarse; al volver, el mapa se reajusta.
+5. Bloquear y desbloquear la pantalla a mitad de partida: pausa y sin sonido.
+
+Propuestas aún abiertas: ronda de 3 minutos (requiere reescalar los tiempos del motor) y portada final aprobada (sigue el SVG provisional).
