@@ -8,12 +8,16 @@ import Phaser from 'phaser'
 import { BEAT_FRAMES, BODY, STAGE, defOf, moveOf, type ClashEvent, type ClashState, type Fighter } from './engine'
 import { fighterArt } from './fighters'
 
+export type ClashStageName = 'pista' | 'estudio'
+
 export interface ClashStageHooks {
   /** Advance one engine frame and return its events. */
   tick(): ClashEvent[]
   read(): ClashState
   paused(): boolean
   reducedMotion: boolean
+  /** Backdrop: the club floor or the DANZ studio. */
+  stage?: ClashStageName
 }
 
 const STEP = 1000 / 60
@@ -145,20 +149,208 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
         for (let i = 0; i < 2; i++) this.pool.push(this.add.text(0, 0, label, { fontFamily: 'Impact, Arial Black, Arial', fontSize: size, color, stroke: '#0b0b0f', strokeThickness: 5 }).setOrigin(0.5).setDepth(6).setVisible(false))
       }
     }
-    /** World units: x along the stage, y downwards from the floor line. */
+    /** World units: x along the stage, y downwards from the floor line (negative is up). */
     paintSet(g: Phaser.GameObjects.Graphics) {
-      g.fillStyle(0x16121f, 1).fillRect(-1600, -1400, 4600, 1280)
-      for (let i = 0; i < 9; i++) {
-        const x = i * 175 + 40
-        g.fillStyle(0x1f1a2c, 1).fillRect(x, -520, 70, 400)
-        g.fillStyle(0x2a2340, 1).fillCircle(x + 35, -420, 24).fillCircle(x + 35, -250, 33)
-        g.fillStyle(0x0d0b14, 1).fillCircle(x + 35, -420, 9).fillCircle(x + 35, -250, 12)
-      }
-      g.fillStyle(0x221c2e, 1).fillRect(-1600, 0, 4600, 400)
-      g.lineStyle(2, 0x3a3050, 1)
-      for (let i = -2; i <= 16; i++) g.lineBetween(i * 100, 0, 700 + (i * 100 - 700) * 1.6, 70)
+      if (hooks.stage === 'estudio') this.paintStudio(g); else this.paintClub(g)
       g.fillStyle(0x000000, 0.35).fillRect(-1600, -1400, 1600 + STAGE.left - 30, 1800)
       g.fillRect(STAGE.right + 30, -1400, 1700, 1800)
+    }
+    /** DANZ night: DJ booth, speaker stacks, truss and a crowd behind the barrier. */
+    paintClub(g: Phaser.GameObjects.Graphics) {
+      g.fillStyle(0x120e1b, 1).fillRect(-1600, -1400, 4600, 1400)
+      // Back wall panels with acoustic foam
+      for (let x = -200; x < 1700; x += 120) { g.fillStyle(0x1a1526, 1).fillRect(x, -560, 112, 440); g.fillStyle(0x221b31, 1); for (let y = -540; y < -140; y += 40) g.fillTriangle(x + 8, y + 30, x + 56, y, x + 104, y + 30) }
+      // Truss with lamps
+      g.fillStyle(0x3b3448, 1).fillRect(-200, -575, 1900, 14).fillRect(-200, -540, 1900, 6)
+      g.lineStyle(3, 0x3b3448, 1); for (let x = -200; x < 1700; x += 40) g.lineBetween(x, -561, x + 20, -540).lineBetween(x + 20, -540, x + 40, -561)
+      // Speaker stacks
+      for (const x of [150, 1130]) {
+        for (let k = 0; k < 3; k++) { const y = -130 - k * 120; g.fillStyle(0x0d0b12, 1).fillRect(x, y - 110, 120, 110); g.fillStyle(0x2a2436, 1).fillCircle(x + 60, y - 62, 40); g.fillStyle(0x0d0b12, 1).fillCircle(x + 60, y - 62, 18); g.fillStyle(0x2a2436, 1).fillCircle(x + 60, y - 98, 8) }
+      }
+      // DJ booth with two decks and the DANZ sign
+      g.fillStyle(0x0d0b12, 1).fillRect(520, -250, 360, 130)
+      g.fillStyle(0xff2f6d, 1).fillRect(520, -255, 360, 8)
+      g.fillStyle(0x2a2436, 1).fillRect(540, -280, 320, 30)
+      g.fillStyle(0x15111d, 1).fillCircle(610, -268, 24).fillCircle(790, -268, 24)
+      g.fillStyle(0x3fd0ff, 1).fillRect(680, -276, 40, 16)
+      g.lineStyle(6, 0xff2f6d, 1).strokeRoundedRect(560, -470, 280, 100, 18)
+      g.lineStyle(3, 0xffd23f, 1).strokeRoundedRect(572, -458, 256, 76, 12)
+      g.fillStyle(0xffffff, 1)
+      // D A N Z in blocky strokes
+      const L = (x: number, y: number, w: number, h: number) => g.fillRect(x, y, w, h)
+      L(598, -446, 10, 52); L(598, -446, 30, 10); L(598, -404, 30, 10); L(626, -438, 10, 36)
+      L(652, -446, 10, 52); L(684, -446, 10, 52); L(652, -446, 42, 10); L(652, -422, 42, 8)
+      L(712, -446, 10, 52); L(742, -446, 10, 52); g.fillTriangle(712, -446, 724, -446, 752, -394); g.fillTriangle(712, -446, 742, -394, 752, -394)
+      L(768, -446, 38, 10); L(768, -404, 38, 10); g.fillTriangle(796, -436, 806, -436, 778, -404); g.fillTriangle(796, -436, 768, -404, 778, -404)
+      // Barrier and dance floor
+      g.fillStyle(0x0b0910, 1).fillRect(-1600, -120, 4600, 22)
+      g.fillStyle(0x2a2338, 1).fillRect(-1600, -100, 4600, 100)
+      g.fillStyle(0x1d1828, 1).fillRect(-1600, 0, 4600, 400)
+      for (let i = -2; i <= 16; i++) { g.lineStyle(2, i % 2 ? 0x3a2f50 : 0x2d2440, 1).lineBetween(i * 100, 0, 700 + (i * 100 - 700) * 1.6, 70) }
+    }
+    /** DANZ studio: music desk, fashion corner with mannequin, 3D printer shelf. */
+    paintStudio(g: Phaser.GameObjects.Graphics) {
+      g.fillStyle(0x2b2230, 1).fillRect(-1600, -1400, 4600, 1400)
+      g.fillStyle(0x342a3a, 1); for (let x = -200; x < 1700; x += 90) g.fillRect(x, -600, 4, 600)
+      // Window with city lights
+      g.fillStyle(0x0f1630, 1).fillRect(560, -520, 280, 200); g.lineStyle(10, 0x1a1420, 1).strokeRect(560, -520, 280, 200).lineBetween(700, -520, 700, -320)
+      g.fillStyle(0xffd23f, 0.8); for (let i = 0; i < 18; i++) g.fillRect(575 + ((i * 53) % 250), -350 - ((i * 37) % 120), 6, 8)
+      // Posters
+      for (const [x, c] of [[120, 0xff2f6d], [260, 0x3fd0ff], [1040, 0xc8ff3f], [1180, 0xffd23f]] as const) { g.fillStyle(c, 1).fillRect(x, -500, 100, 140); g.fillStyle(0x0b0b0f, 0.7).fillRect(x + 12, -470, 76, 50).fillRect(x + 12, -400, 50, 10) }
+      // Music desk with monitors
+      g.fillStyle(0x15101b, 1).fillRect(80, -230, 330, 22).fillRect(100, -208, 16, 208).fillRect(374, -208, 16, 208)
+      g.fillStyle(0x0b0b0f, 1).fillRect(110, -330, 120, 90).fillRect(260, -330, 120, 90)
+      g.fillStyle(0x3fd0ff, 0.6).fillRect(118, -322, 104, 74); g.fillStyle(0xff2f6d, 0.6).fillRect(268, -322, 104, 74)
+      g.fillStyle(0x2a2436, 1).fillRect(140, -252, 210, 20)
+      // Fashion corner: mannequin and rail
+      g.fillStyle(0xd9c7b0, 1).fillEllipse(1020, -300, 70, 120).fillRect(1014, -240, 12, 150).fillRect(985, -92, 70, 10)
+      g.lineStyle(8, 0x8f8f9f, 1).lineBetween(1100, -360, 1300, -360).lineBetween(1110, -360, 1110, 0).lineBetween(1290, -360, 1290, 0)
+      for (const [x, c] of [[1140, 0x1f7bff], [1190, 0x0b0b0f], [1240, 0xe8213a]] as const) g.fillStyle(c, 1).fillRect(x, -350, 40, 130)
+      // 3D printer on a shelf
+      g.fillStyle(0x15101b, 1).fillRect(470, -200, 140, 12)
+      g.lineStyle(6, 0x8f8f9f, 1).strokeRect(490, -300, 100, 100); g.fillStyle(0xff8a1f, 1).fillRect(520, -230, 40, 28)
+      // Floor: wooden boards
+      g.fillStyle(0x4a3426, 1).fillRect(-1600, 0, 4600, 400)
+      for (let i = -2; i <= 16; i++) g.lineStyle(2, 0x3a281d, 1).lineBetween(i * 100, 0, 700 + (i * 100 - 700) * 1.6, 70)
+      g.fillStyle(0x1e1622, 1).fillRect(-1600, -14, 4600, 14)
+    }
+    /** Moving parts of the set, drawn every frame behind the fighters. */
+    backdrop(state: ClashState, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean, pulse: number) {
+      const g = this.g
+      const beatIndex = Math.floor(state.frame / BEAT_FRAMES)
+      if (hooks.stage === 'estudio') {
+        // Hanging bulbs swaying a little, glowing on the beat.
+        for (let i = 0; i < 6; i++) {
+          const x = 150 + i * 220, sway = reduced ? 0 : Math.sin(time / 900 + i) * 10
+          g.lineStyle(2 * zoom, 0x0b0b0f, 1).lineBetween(sx(x), sy(620), sx(x + sway), sy(540))
+          g.fillStyle(0xffd23f, 0.15 + pulse * 0.25).fillCircle(sx(x + sway), sy(530), 34 * zoom)
+          g.fillStyle(0xfff2a8, 1).fillCircle(sx(x + sway), sy(530), 10 * zoom)
+        }
+        return
+      }
+      // Truss lamps flash in a chase pattern on the beat
+      for (let i = 0; i < 14; i++) {
+        const lit = (i + beatIndex) % 3 === 0
+        g.fillStyle(lit ? (i % 2 ? 0xff2f6d : 0x3fd0ff) : 0x2a2340, lit ? 0.5 + pulse * 0.5 : 1).fillCircle(sx(i * 100 + 50), sy(545), 9 * zoom)
+      }
+      // Sweeping light beams
+      if (!reduced) for (let i = 0; i < 4; i++) {
+        const ox = 200 + i * 340, ang = Math.sin(time / 1300 + i * 1.7) * 0.5
+        const len = 620, spread = 70
+        const tx = ox + Math.sin(ang) * len, ty = 545 - Math.cos(ang) * len
+        g.fillStyle(i % 2 ? 0xff2f6d : 0x3fd0ff, 0.07 + pulse * 0.05).fillTriangle(sx(ox), sy(545), sx(tx - spread), sy(ty), sx(tx + spread), sy(ty))
+      }
+      // Crowd behind the barrier bouncing on the beat
+      for (let i = 0; i < 26; i++) {
+        const x = -40 + i * 58 + (i % 3) * 9
+        const jump = reduced ? 0 : Math.max(0, pulse - (i % 4) * 0.15) * 16
+        const y = 118 + (i % 2) * 12 + jump
+        const tone = i % 3 === 0 ? 0x0c0a12 : i % 3 === 1 ? 0x100d18 : 0x0a080f
+        g.fillStyle(tone, 1).fillEllipse(sx(x), sy(y - 34), 46 * zoom, 64 * zoom).fillCircle(sx(x), sy(y + 16), 18 * zoom)
+        if (i % 5 === 2 && !reduced) g.lineStyle(9 * zoom, tone, 1).lineBetween(sx(x + 14), sy(y - 8), sx(x + 24 + jump), sy(y + 46 + jump))
+      }
+      g.fillStyle(0x0b0910, 1).fillRect(sx(-1600), sy(120), 4600 * zoom, 22 * zoom)
+    }
+    drawShot(p: ClashState['projectiles'][number], owner: ReturnType<typeof defOf>, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean) {
+      const o = this.over, dir = Math.sign(p.vx) || 1, x = sx(p.x), y = sy(p.y), z = zoom
+      const look = owner.moves.special.projectile?.look ?? 'tag'
+      const wob = reduced ? 0 : Math.sin(time / 50)
+      if (look === 'pins') {
+        for (const dy of [-12, 0, 12]) {
+          const tail = x - dir * 40 * z, head = x + dir * 18 * z, yy = y + dy * z + wob * dy * 0.1 * z
+          o.lineStyle(3 * z, 0xd8dde8, 1).lineBetween(tail, yy - dy * 0.3 * z, head, yy)
+          o.fillStyle(0x5fd4ff, 1).fillCircle(tail, yy - dy * 0.3 * z, 5 * z)
+        }
+      } else if (look === 'match') {
+        o.lineStyle(6 * z, 0xe9c98f, 1).lineBetween(x - dir * 24 * z, y, x + dir * 14 * z, y)
+        o.fillStyle(0xe8213a, 1).fillCircle(x + dir * 16 * z, y, 6 * z)
+        o.fillStyle(0xffb020, 0.9).fillCircle(x + dir * 22 * z, y - (3 + wob * 2) * z, (8 + wob * 2) * z)
+        o.fillStyle(0xfff2a8, 1).fillCircle(x + dir * 21 * z, y - 2 * z, 4 * z)
+      } else if (look === 'bills') {
+        for (let i = 0; i < 3; i++) {
+          const bx = x - dir * i * 18 * z, by = y + (i - 1) * 12 * z + (reduced ? 0 : Math.sin(time / 80 + i * 2) * 6 * z)
+          o.fillStyle(0x2f9e57, 1).fillRect(bx - 18 * z, by - 9 * z, 36 * z, 18 * z)
+          o.lineStyle(2 * z, 0x0b3b20, 1).strokeRect(bx - 18 * z, by - 9 * z, 36 * z, 18 * z)
+          o.fillStyle(0xc8ffd8, 1).fillCircle(bx, by, 5 * z)
+        }
+      } else if (look === 'missile') {
+        o.fillStyle(0xff4fa8, 0.5).fillTriangle(x - dir * 22 * z, y - 8 * z, x - dir * 22 * z, y + 8 * z, x - dir * (52 + wob * 8) * z, y)
+        o.fillStyle(0xd8dde8, 1).fillRect(dir > 0 ? x - 22 * z : x - 10 * z, y - 8 * z, 32 * z, 16 * z)
+        o.fillStyle(0xe8213a, 1).fillTriangle(x + dir * 10 * z, y - 8 * z, x + dir * 10 * z, y + 8 * z, x + dir * 26 * z, y)
+        o.fillStyle(0x3a3a40, 1).fillTriangle(x - dir * 22 * z, y - 8 * z, x - dir * 14 * z, y - 8 * z, x - dir * 26 * z, y - 18 * z).fillTriangle(x - dir * 22 * z, y + 8 * z, x - dir * 14 * z, y + 8 * z, x - dir * 26 * z, y + 18 * z)
+      } else {
+        o.fillStyle(hex(owner.accent), 1).fillRect(x - (p.w / 2) * z, sy(p.y + p.h / 2), p.w * z, p.h * z)
+        o.lineStyle(2 * z, hex(owner.color), 1).lineBetween(sx(p.x - p.vx * 3), y, sx(p.x - p.vx * 7), y)
+      }
+    }
+    /** Per-fighter DROP show, drawn over everything while the super is active. */
+    superFx(f: Fighter, d: Fighter, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean) {
+      const move = moveOf(f); if (!move) return
+      const t = Math.min(1, f.frame / (move.startup + move.active)), z = zoom
+      const fx = this.fx, dx = sx(d.x), dy = sy(d.y)
+      const wob = reduced ? 0 : Math.sin(time / 45)
+      switch (f.def) {
+        case 'juanfranela': {
+          // The blue-eyed dog takes the measurements, then a giant ball of yarn.
+          const ang = reduced ? 0 : time / 120
+          const hx = dx + Math.cos(ang) * 70 * z, hy = dy - (150 + Math.sin(ang) * 50) * z
+          fx.fillStyle(0x8f8f9f, 1).fillEllipse(hx, hy, 70 * z, 58 * z)
+          fx.fillStyle(0xf4f0e6, 1).fillEllipse(hx, hy + 10 * z, 44 * z, 34 * z)
+          fx.fillStyle(0x8f8f9f, 1).fillTriangle(hx - 30 * z, hy - 14 * z, hx - 18 * z, hy - 44 * z, hx - 6 * z, hy - 20 * z).fillTriangle(hx + 30 * z, hy - 14 * z, hx + 18 * z, hy - 44 * z, hx + 6 * z, hy - 20 * z)
+          fx.fillStyle(0x5fd4ff, 1).fillCircle(hx - 12 * z, hy - 4 * z, 6 * z).fillCircle(hx + 12 * z, hy - 4 * z, 6 * z)
+          fx.fillStyle(0x0b0b0f, 1).fillCircle(hx, hy + 8 * z, 6 * z)
+          fx.lineStyle(4 * z, 0xffd23f, 0.9).lineBetween(sx(f.x), sy(f.y + 160), hx, hy)
+          if (t > 0.75) { fx.fillStyle(0x5fd4ff, 1).fillCircle(dx, dy - 300 * z * (1 - (t - 0.75) * 4), 60 * z); fx.lineStyle(4 * z, 0x1f6fa8, 1).strokeCircle(dx, dy - 300 * z * (1 - (t - 0.75) * 4), 60 * z) }
+          break
+        }
+        case 'chicharro':
+          for (let i = 0; i < 4; i++) {
+            const r = ((t * 4 + i / 4) % 1) * 420 * z
+            fx.lineStyle(10 * z, i % 2 ? 0xe8213a : 0xf4f0e6, 0.8 * (1 - r / (420 * z))).strokeCircle(sx(f.x), sy(f.y + 140), r)
+          }
+          break
+        case 'jokannon': {
+          const y = dy - (700 - 560 * Math.min(1, t * 1.3)) * z
+          fx.fillStyle(0xff8a1f, 1).fillRoundedRect(dx - 90 * z, y - 140 * z, 180 * z, 140 * z, 30 * z)
+          fx.lineStyle(6 * z, 0x0b0b0f, 1).strokeRoundedRect(dx - 90 * z, y - 140 * z, 180 * z, 140 * z, 30 * z)
+          for (let i = 1; i < 4; i++) fx.lineBetween(dx - 90 * z + i * 45 * z, y - 140 * z, dx - 90 * z + i * 45 * z, y - 60 * z)
+          for (let i = 0; i < 5; i++) fx.lineStyle(2 * z, 0xffb060, 0.6).lineBetween(dx - 80 * z, y - (20 + i * 25) * z, dx + 80 * z, y - (20 + i * 25) * z)
+          break
+        }
+        case 'luismisil': {
+          if (t < 0.6) {
+            const k = t / 0.6, mx = dx + (1 - k) * 200 * z, my = dy - (900 * (1 - k) + 120) * z
+            fx.fillStyle(0xff4fa8, 0.6).fillTriangle(mx - 14 * z, my - 30 * z, mx + 14 * z, my - 30 * z, mx + 60 * z, my - 160 * z)
+            fx.fillStyle(0xd8dde8, 1).fillRect(mx - 14 * z, my - 50 * z, 28 * z, 60 * z)
+            fx.fillStyle(0xe8213a, 1).fillTriangle(mx - 14 * z, my + 10 * z, mx + 14 * z, my + 10 * z, mx, my + 34 * z)
+          } else {
+            const k = (t - 0.6) / 0.4
+            fx.fillStyle(0xffd23f, 0.8 * (1 - k)).fillCircle(dx, dy - 120 * z, (80 + 220 * k) * z)
+            fx.fillStyle(0xff4fa8, 0.7 * (1 - k)).fillCircle(dx, dy - 120 * z, (40 + 140 * k) * z)
+          }
+          break
+        }
+        case 'roncero': {
+          fx.fillStyle(0xfff2a8, 0.18).fillTriangle(sx(f.x), sy(620), sx(f.x) - 120 * z, sy(f.y), sx(f.x) + 120 * z, sy(f.y))
+          for (let i = 0; i < 30; i++) {
+            const px = dx + Math.sin(i * 12.9) * 220 * z, py = dy - ((i * 37 + t * 900) % 520) * z
+            fx.fillStyle([0xff2f6d, 0x3fd0ff, 0xffd23f, 0xc8ff3f][i % 4], 1).fillRect(px, py, 10 * z, (6 + wob * 3) * z)
+          }
+          break
+        }
+        case 'monolito': {
+          const cy = dy - 150 * z, r = (90 - 30 * Math.min(1, t * 2)) * z
+          fx.lineStyle(6 * z, 0xff2f2f, 0.95).strokeCircle(dx, cy, r).lineBetween(dx - r * 1.4, cy, dx - r * 0.5, cy).lineBetween(dx + r * 0.5, cy, dx + r * 1.4, cy).lineBetween(dx, cy - r * 1.4, dx, cy - r * 0.5).lineBetween(dx, cy + r * 0.5, dx, cy + r * 1.4)
+          fx.fillStyle(0xffd400, 0.12).fillRect(0, 0, this.scale.width, this.scale.height)
+          break
+        }
+        case 'mesm':
+          for (let i = 0; i < 24; i++) {
+            const px = dx + Math.sin(i * 7.3) * 200 * z, py = dy - (560 - ((i * 53 + t * 1100) % 560)) * z
+            fx.fillStyle(0x2f9e57, 1).fillRect(px, py, 34 * z, 16 * z)
+          }
+          break
+      }
     }
     shade(color: number) {
       let v = this.shades.get(color)
@@ -219,27 +411,18 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
       g.clear()
       this.over.clear()
       this.bg.setPosition(W / 2 - this.camX * zoom + shakeX, ground).setScale(zoom)
-      // Beat lights across the back wall
-      for (let i = 0; i < 14; i++) {
-        const lit = (i + Math.floor(state.frame / BEAT_FRAMES)) % 3 === 0
-        g.fillStyle(lit ? (i % 2 ? 0xff2f6d : 0x3fd0ff) : 0x2a2340, lit ? 0.5 + pulse * 0.5 : 1).fillCircle(sx(i * 100 + 50), ground - 545 * zoom, 7 * zoom)
-      }
+      this.backdrop(state, sx, sy, zoom, time, reduced, pulse)
       g.lineStyle(Math.max(1, 3 * zoom), 0xff2f6d, 0.25 + pulse * 0.5).lineBetween(0, ground, W, ground)
       if (this.superDim > 0) { g.fillStyle(0x000000, Math.min(0.55, this.superDim / 50)).fillRect(0, 0, W, H); this.superDim -= 1 }
-      // Projectiles
-      for (const p of state.projectiles) {
-        const owner = defOf(state.fighters[p.owner])
-        const spin = reduced ? 0 : time / 60
-        g.fillStyle(hex(owner.accent), 1).fillRect(sx(p.x) - (p.w / 2) * zoom, sy(p.y + p.h / 2), p.w * zoom, p.h * zoom)
-        g.fillStyle(0x0b0b0f, 1).fillCircle(sx(p.x) + Math.cos(spin) * 8 * zoom, sy(p.y), 5 * zoom)
-        g.lineStyle(2 * zoom, hex(owner.color), 1).lineBetween(sx(p.x - p.vx * 3), sy(p.y), sx(p.x - p.vx * 7), sy(p.y))
-      }
+      // Projectiles: each fighter throws something of their own
+      for (const p of state.projectiles) this.drawShot(p, defOf(state.fighters[p.owner]), sx, sy, zoom, time, reduced)
       // Fighters (the one attacking is drawn on top)
       const order = a.state === 'attack' ? [1, 0] : [0, 1]
       order.forEach((index, n) => { this.sprites[index]?.setDepth(1 + n * 0.1); this.drawFighter(state.fighters[index], index, sx, sy, zoom, time, reduced, state) })
       // Sparks
       const fx = this.fx
       fx.clear()
+      state.fighters.forEach((f, i) => { if (f.state === 'attack' && f.move === 'super') this.superFx(f, state.fighters[i === 0 ? 1 : 0], sx, sy, zoom, time, reduced) })
       this.sparks = this.sparks.filter(s => s.life > 0)
       for (const s of this.sparks) {
         const r = (s.big ? 46 : 30) * zoom * (1 - s.life / 16 + 0.4)

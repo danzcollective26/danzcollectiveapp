@@ -13,7 +13,9 @@
 export type HitLevel = 'high' | 'mid' | 'low' | 'throw'
 export type MoveSlot = 'jab' | 'heavy' | 'low' | 'air' | 'throw' | 'special' | 'special2' | 'antiair' | 'super'
 
-export interface ProjectileData { speed: number; w: number; h: number; y: number; life: number }
+/** Drawing used for a projectile; the hitbox stays the plain rectangle in the engine. */
+export type ShotLook = 'pins' | 'match' | 'bills' | 'missile' | 'tag'
+export interface ProjectileData { speed: number; w: number; h: number; y: number; life: number; look?: ShotLook }
 export interface MoveData {
   name: string
   startup: number
@@ -86,7 +88,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
     moves: {
       ...common,
       heavy: { name: 'Manga decisión', startup: 11, active: 4, recovery: 20, damage: 90, hitstun: 20, blockstun: 14, push: 5, box: [40, 120, 135, 36], level: 'mid' },
-      special: { name: 'Cerilla explosiva', startup: 13, active: 1, recovery: 24, damage: 70, hitstun: 18, blockstun: 12, push: 4, box: [40, 120, 40, 40], level: 'mid', projectile: { speed: 9, w: 46, h: 34, y: 130, life: 110 } },
+      special: { name: 'Cerilla explosiva', startup: 13, active: 1, recovery: 24, damage: 70, hitstun: 18, blockstun: 12, push: 4, box: [40, 120, 40, 40], level: 'mid', projectile: { speed: 9, w: 46, h: 34, y: 130, life: 110, look: 'match' } },
       special2: { name: 'Dossier', startup: 12, active: 10, recovery: 22, damage: 85, hitstun: 22, blockstun: 14, push: 5, box: [20, 0, 90, 60], level: 'low', advance: 10, knockdown: true },
       antiair: { name: 'Paraguas blindado', startup: 4, active: 8, recovery: 24, damage: 100, hitstun: 28, blockstun: 16, push: 3, box: [20, 150, 90, 130], level: 'mid', invuln: [1, 7], rise: 10, launch: 11, knockdown: true },
       super: { name: 'DROP: Licencia para bailar', startup: 6, active: 30, recovery: 28, damage: 50, hitstun: 20, blockstun: 10, push: 2, box: [10, 0, 120, 240], level: 'mid', advance: 9, hits: 5, invuln: [1, 10], knockdown: true },
@@ -100,7 +102,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
     moves: {
       ...common,
       heavy: { name: 'Pespunte', startup: 10, active: 4, recovery: 19, damage: 88, hitstun: 20, blockstun: 14, push: 5, box: [40, 120, 120, 40], level: 'mid' },
-      special: { name: 'Lluvia de alfileres', startup: 12, active: 1, recovery: 22, damage: 65, hitstun: 18, blockstun: 12, push: 4, box: [40, 130, 40, 40], level: 'mid', projectile: { speed: 11, w: 54, h: 26, y: 150, life: 100 } },
+      special: { name: 'Lluvia de alfileres', startup: 12, active: 1, recovery: 22, damage: 65, hitstun: 18, blockstun: 12, push: 4, box: [40, 130, 40, 40], level: 'mid', projectile: { speed: 11, w: 54, h: 26, y: 150, life: 100, look: 'pins' } },
       special2: { name: 'Cinta métrica', startup: 14, active: 5, recovery: 24, damage: 80, hitstun: 22, blockstun: 12, push: -6, box: [40, 110, 190, 34], level: 'mid' },
       antiair: { name: 'Planchado al vapor', startup: 4, active: 9, recovery: 25, damage: 100, hitstun: 28, blockstun: 16, push: 3, box: [10, 140, 80, 150], level: 'mid', invuln: [1, 8], rise: 10, launch: 11, knockdown: true },
       super: { name: 'DROP: Mordisco a medida', startup: 8, active: 26, recovery: 28, damage: 52, hitstun: 22, blockstun: 12, push: 2, box: [20, 0, 150, 220], level: 'mid', advance: 8, hits: 5, invuln: [1, 8], knockdown: true },
@@ -126,7 +128,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
     moves: {
       ...common,
       heavy: { name: 'Propulsor', startup: 9, active: 5, recovery: 18, damage: 90, hitstun: 20, blockstun: 14, push: 5, box: [40, 40, 110, 60], level: 'mid', advance: 2 },
-      special: { name: 'Misil teledirigido', startup: 14, active: 1, recovery: 24, damage: 75, hitstun: 20, blockstun: 12, push: 4, box: [40, 140, 40, 40], level: 'mid', projectile: { speed: 6, w: 50, h: 28, y: 170, life: 170 } },
+      special: { name: 'Misil teledirigido', startup: 14, active: 1, recovery: 24, damage: 75, hitstun: 20, blockstun: 12, push: 4, box: [40, 140, 40, 40], level: 'mid', projectile: { speed: 6, w: 50, h: 28, y: 170, life: 170, look: 'missile' } },
       special2: { name: 'Picado', startup: 9, active: 12, recovery: 20, damage: 100, hitstun: 22, blockstun: 14, push: 6, box: [20, 40, 100, 180], level: 'high', advance: 11, knockdown: true },
       antiair: { name: 'Despegue', startup: 3, active: 10, recovery: 27, damage: 115, hitstun: 30, blockstun: 18, push: 3, box: [10, 140, 70, 160], level: 'mid', invuln: [1, 9], rise: 16, launch: 13, knockdown: true },
       super: { name: 'DROP: Cuenta atrás', startup: 12, active: 18, recovery: 30, damage: 62, hitstun: 24, blockstun: 12, push: 2, box: [0, 0, 180, 300], level: 'mid', advance: 10, hits: 5, invuln: [1, 14], knockdown: true },
@@ -139,7 +141,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
     moves: {
       ...common,
       heavy: { name: 'Reloj de oro', startup: 9, active: 4, recovery: 18, damage: 94, hitstun: 20, blockstun: 14, push: 5, box: [40, 120, 100, 46], level: 'mid', advance: 2 },
-      special: { name: 'Lluvia de billetes', startup: 12, active: 1, recovery: 23, damage: 68, hitstun: 18, blockstun: 12, push: 4, box: [40, 120, 40, 40], level: 'mid', projectile: { speed: 8, w: 60, h: 34, y: 130, life: 120 } },
+      special: { name: 'Lluvia de billetes', startup: 12, active: 1, recovery: 23, damage: 68, hitstun: 18, blockstun: 12, push: 4, box: [40, 120, 40, 40], level: 'mid', projectile: { speed: 8, w: 60, h: 34, y: 130, life: 120, look: 'bills' } },
       special2: { name: 'Inversión', startup: 16, active: 5, recovery: 22, damage: 125, hitstun: 26, blockstun: 16, push: 9, box: [35, 80, 95, 100], level: 'mid', advance: 4, armor: [3, 16], knockdown: true },
       antiair: { name: 'Cadenazo', startup: 4, active: 9, recovery: 25, damage: 105, hitstun: 28, blockstun: 16, push: 3, box: [10, 140, 90, 140], level: 'mid', invuln: [1, 8], rise: 9, launch: 11, knockdown: true },
       super: { name: 'DROP: Lo compro todo', startup: 8, active: 28, recovery: 28, damage: 52, hitstun: 22, blockstun: 12, push: 2, box: [10, 0, 160, 250], level: 'mid', advance: 7, hits: 5, invuln: [1, 10], knockdown: true },
@@ -161,10 +163,16 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
 }
 
-/** Roster order of the selection screen (photo order). */
-export const FIGHTER_IDS: FighterDef['id'][] = ['juanfranela', 'chicharro', 'jokannon', 'luismisil', 'mesm', 'roncero', 'monolito']
-/** Approved fighters still waiting for their portrait. Shown locked. */
-export const UPCOMING_FIGHTERS = ['COSA NOSTRA', 'LEÓNIDAS', 'BAULDOZER', 'TOMYHAWK', 'ALPIXEL'] as const
+/** Playable fighters (they have finished art). M$M waits for a corrected portrait. */
+export const FIGHTER_IDS: FighterDef['id'][] = ['juanfranela', 'chicharro', 'jokannon', 'luismisil', 'roncero', 'monolito']
+/** The 12 approved fighters in roster (photo) order; entries without id are still locked. */
+export const ROSTER: { name: string; id?: FighterDef['id'] }[] = [
+  { name: 'JUANFRANELA', id: 'juanfranela' }, { name: 'CHICHA-BASS', id: 'chicharro' }, { name: 'JOKANNON', id: 'jokannon' },
+  { name: 'LUISMÍSIL', id: 'luismisil' }, { name: 'M$M' }, { name: 'RON007', id: 'roncero' },
+  { name: 'COSA NOSTRA' }, { name: 'LEÓNIDAS' }, { name: 'BAULDOZER' },
+  { name: 'TOMYHAWK' }, { name: 'MONOLITO', id: 'monolito' }, { name: 'ALPIXEL' },
+]
+export const UPCOMING_FIGHTERS = ROSTER.filter(r => !r.id || !FIGHTER_IDS.includes(r.id)).map(r => r.name)
 export const fighterArt = (id: FighterDef['id']) => `/arcade/tekno-ko/${id}.webp`
 export const fighterFace = (id: FighterDef['id']) => `/arcade/tekno-ko/${id}-cara.webp`
 export const moveLength = (move: MoveData) => move.startup + move.active + move.recovery
