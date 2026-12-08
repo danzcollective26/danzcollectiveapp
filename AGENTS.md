@@ -20,6 +20,9 @@ Antes de cualquier cambio, leer este archivo y la [issue #62](https://github.com
 
 - El registro general vigente es `docs/REVISION_Y_PENDIENTES_DANZ_2026-11-15.md`.
   Consultarlo junto con la hoja de ruta Arcade antes de continuar el proyecto.
+- Las ideas apartadas, retiradas o buenas pero sin usar se guardan en
+  `docs/BANCO_DE_IDEAS.md` (qué era, por qué se apartó y dónde está el código).
+  No borrar una idea sin dejar allí su ficha.
 - Incorporar cada nueva petición al registro, con identificador, estado,
   prioridad y siguiente acción. Conservar también tareas de app, música, fotos
   y materiales externos aunque el bloque activo sea Arcade.

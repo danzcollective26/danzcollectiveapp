@@ -287,6 +287,8 @@ físico.
 
 ## MANAGER HEIST — primer MVP, 16/11
 
+> **Retirado el 08/12/2026** por decisión del propietario. Ficha en `docs/BANCO_DE_IDEAS.md`; código en la rama `feature/heist-integrado`.
+
 Extracción con bluff en la biblioteca ARCADANZ (`juego=manager-heist` y `/test`).
 Partida local de 6 minutos, dos afters, botín, alianzas y PARTY OVER. Sin
 DANZPOINTS y con récord solo en el navegador. El arte es un marcador de
