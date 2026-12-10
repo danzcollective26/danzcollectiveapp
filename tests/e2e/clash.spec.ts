@@ -15,9 +15,8 @@ test('TEKNO K.O. training: walk in with the keyboard, land a hit, pause and leav
   await expect(menu.getByText(/Los 12 del estudio/)).toBeVisible()
   const roster = menu.locator('.clash-fighters')
   await expect(roster.getByRole('button')).toHaveCount(12)
-  await expect(roster.locator('button img')).toHaveCount(11)
-  await expect(roster.getByRole('button', { name: /próximamente/ })).toHaveCount(1)
-  await expect(roster.getByRole('button', { name: 'COSA NOSTRA: próximamente' })).toBeDisabled()
+  await expect(roster.locator('button img')).toHaveCount(12)
+  await expect(roster.getByRole('button', { name: /próximamente/ })).toHaveCount(0)
   // Picking: P1 first, then the rival; the VS preview follows the choice.
   await roster.getByRole('button', { name: /^CHICHA-BASS/ }).click()
   await roster.getByRole('button', { name: /^MONOLITO/ }).click()

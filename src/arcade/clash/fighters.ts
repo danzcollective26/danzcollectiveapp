@@ -45,7 +45,7 @@ export interface MoveData {
 }
 
 export interface FighterDef {
-  id: 'juanfranela' | 'chicharro' | 'jokannon' | 'luismisil' | 'mesm' | 'roncero' | 'leonidas' | 'bauldozer' | 'tomyhawk' | 'monolito' | 'alpixel'
+  id: 'juanfranela' | 'chicharro' | 'jokannon' | 'luismisil' | 'mesm' | 'roncero' | 'cosanostra' | 'leonidas' | 'bauldozer' | 'tomyhawk' | 'monolito' | 'alpixel'
   name: string
   studio: string
   initials: string
@@ -163,6 +163,20 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
       super: { name: 'DROP: Lo compro todo', startup: 8, active: 28, recovery: 28, damage: 52, hitstun: 22, blockstun: 12, push: 2, box: [10, 0, 160, 250], level: 'mid', advance: 7, hits: 5, invuln: [1, 10], knockdown: true },
     },
   },
+  cosanostra: {
+    id: 'cosanostra', name: 'COSA NOSTRA', studio: 'Vídeo y diseño · pesado', initials: 'CN', color: '#c9a227', accent: '#0b0b0f',
+    walk: 4, backWalk: 3.6, jumpVelocity: 18, jumpSpeed: 5, health: 1120,
+    quotes: { intro: 'Esto es cosa nuestra.', win: 'Y… ¡corten!', super: '¡AFTERMOVIE!' },
+    rig: { fist: [0.58, 0.25, 0.16, 0.1], hip: 0.55 },
+    moves: {
+      ...common,
+      heavy: { name: 'Anillazo', startup: 12, active: 5, recovery: 21, damage: 112, hitstun: 22, blockstun: 17, push: 6, box: [40, 120, 105, 50], level: 'mid', advance: 2 },
+      special: { name: 'Cláusula', startup: 18, active: 5, recovery: 24, damage: 140, hitstun: 26, blockstun: 24, push: 10, box: [40, 110, 110, 60], level: 'mid', advance: 4, armor: [6, 16], knockdown: true },
+      special2: { name: 'Fotocopa', startup: 10, active: 6, recovery: 22, damage: 60, hitstun: 34, blockstun: 12, push: 3, box: [40, 140, 130, 90], level: 'mid' },
+      antiair: { name: 'Toma falsa', startup: 2, active: 10, recovery: 26, damage: 110, hitstun: 28, blockstun: 16, push: 5, box: [10, 140, 90, 150], level: 'mid', armor: [1, 12], rise: 4, launch: 10, knockdown: true },
+      super: { name: 'DROP: AfterMovie', startup: 8, active: 26, recovery: 30, damage: 60, hitstun: 24, blockstun: 12, push: 3, box: [10, 0, 160, 260], level: 'mid', advance: 6, hits: 5, invuln: [1, 10], knockdown: true },
+    },
+  },
   leonidas: {
     id: 'leonidas', name: 'LEÓNIDAS', studio: 'Música y sello · agarres', initials: 'LE', color: '#d8202c', accent: '#c9923a',
     walk: 4.5, backWalk: 3.9, jumpVelocity: 19, jumpSpeed: 5.2, health: 1080,
@@ -236,13 +250,13 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
 }
 
-/** Playable fighters (they have finished art). COSA NOSTRA waits for a portrait in full-body format. */
-export const FIGHTER_IDS: FighterDef['id'][] = ['juanfranela', 'chicharro', 'jokannon', 'luismisil', 'mesm', 'roncero', 'leonidas', 'bauldozer', 'tomyhawk', 'monolito', 'alpixel']
+/** Playable fighters: the 12 of the studio, all with finished art. */
+export const FIGHTER_IDS: FighterDef['id'][] = ['juanfranela', 'chicharro', 'jokannon', 'luismisil', 'mesm', 'roncero', 'cosanostra', 'leonidas', 'bauldozer', 'tomyhawk', 'monolito', 'alpixel']
 /** The 12 approved fighters in roster (photo) order; entries without id are still locked. */
 export const ROSTER: { name: string; id?: FighterDef['id'] }[] = [
   { name: 'JUANFRANELA', id: 'juanfranela' }, { name: 'CHICHA-BASS', id: 'chicharro' }, { name: 'JOKANNON', id: 'jokannon' },
   { name: 'LUISMÍSIL', id: 'luismisil' }, { name: 'M$M', id: 'mesm' }, { name: 'RON007', id: 'roncero' },
-  { name: 'COSA NOSTRA' }, { name: 'LEÓNIDAS', id: 'leonidas' }, { name: 'BAULDOZER', id: 'bauldozer' },
+  { name: 'COSA NOSTRA', id: 'cosanostra' }, { name: 'LEÓNIDAS', id: 'leonidas' }, { name: 'BAULDOZER', id: 'bauldozer' },
   { name: 'TOMYHAWK', id: 'tomyhawk' }, { name: 'MONOLITO', id: 'monolito' }, { name: 'ALPIXEL', id: 'alpixel' },
 ]
 export const UPCOMING_FIGHTERS = ROSTER.filter(r => !r.id || !FIGHTER_IDS.includes(r.id)).map(r => r.name)

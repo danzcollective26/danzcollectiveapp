@@ -379,6 +379,17 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
           fx.fillStyle(0xffd400, 0.12).fillRect(0, 0, this.scale.width, this.scale.height)
           break
         }
+        case 'cosanostra': {
+          // AfterMovie: film frames replay the night around the rival, then the clapperboard snaps.
+          for (let i = 0; i < 5; i++) {
+            const a = (reduced ? 0 : time / 500) + i * 1.257, fx0 = dx + Math.cos(a) * 170 * z, fy0 = dy - (160 + Math.sin(a) * 90) * z
+            fx.fillStyle(0x0b0b0f, 0.9).fillRect(fx0 - 46 * z, fy0 - 32 * z, 92 * z, 64 * z)
+            fx.fillStyle(0xc9a227, 0.8).fillRect(fx0 - 38 * z, fy0 - 22 * z, 76 * z, 44 * z)
+            for (let k = 0; k < 4; k++) fx.fillStyle(0xf4f0e6, 1).fillRect(fx0 - 42 * z + k * 24 * z, fy0 - 30 * z, 8 * z, 5 * z).fillRect(fx0 - 42 * z + k * 24 * z, fy0 + 25 * z, 8 * z, 5 * z)
+          }
+          if (t > 0.8) { fx.fillStyle(0x0b0b0f, 1).fillRect(dx - 70 * z, dy - 420 * z, 140 * z, 80 * z); fx.fillStyle(0xf4f0e6, 1); for (let k = 0; k < 4; k++) fx.fillTriangle(dx - 70 * z + k * 35 * z, dy - 420 * z, dx - 52 * z + k * 35 * z, dy - 420 * z, dx - 70 * z + k * 35 * z, dy - 400 * z) }
+          break
+        }
         case 'leonidas': {
           // A giant gold record drops onto the rival.
           const y = dy - (620 - 470 * Math.min(1, t * 1.4)) * z, r = 110 * z
