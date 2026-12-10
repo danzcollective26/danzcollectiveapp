@@ -284,3 +284,13 @@ suma DANZPOINTS. El modo con premio pide semilla al servidor y solo concede 10
 puntos si la repetición confirma la victoria, con tope de 3 por semana y 20 al
 año. No está publicado: queda en revisión, sin fusión. T01 sigue en el teléfono
 físico.
+
+## MANAGER HEIST — primer MVP, 16/11
+
+> **Retirado el 08/12/2026** por decisión del propietario. Ficha en `docs/BANCO_DE_IDEAS.md`; código en la rama `feature/heist-integrado`.
+
+Extracción con bluff en la biblioteca ARCADANZ (`juego=manager-heist` y `/test`).
+Partida local de 6 minutos, dos afters, botín, alianzas y PARTY OVER. Sin
+DANZPOINTS y con récord solo en el navegador. El arte es un marcador de
+posición; el diseño completo (PvP, más facciones, powers de Vinyl Survivors)
+sigue pendiente. No está publicado.

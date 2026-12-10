@@ -120,6 +120,8 @@ de esa versión, no pruebas nuevas de esta revisión.
 | A02 | Arena online desde dos móviles | Pendiente: salas, autoridad, tick, latencia, reconexión y resultados validados. No implementar una simulación de online. |
 | J09 | Persecución de DANZ Collecta | Beta local implementada: un minuto, capturas/cambio de papeles, obstáculos y sprint. CI de juego, multitoque, orientación y offline correctos; publicado y verificado, PR 30. |
 | J10 | DANZ Kart Mini | Beta local publicada PR 34; acabado 3D publicado PR 35. Tres modos, dos circuitos. Validación WebGL/móvil en T01/T04; objetos, atajos y online posteriores. |
+| DC02 | DANZ CLASH F0 (lucha 1 vs 1 del estudio) | Implementado en la rama `feature/danz-clash-f0` (PR borrador), no publicado ni aprobado. Motor determinista a 60 Hz con datos de fotograma, bloqueo alto/bajo, agarres, proyectil, armadura, invulnerabilidad, HYPE, AL BEAT (120 BPM, solo HYPE, sin daño extra) y DROP; CPU fácil/normal/difícil que solo ve el estado visible con retardo; entrenamiento con cajas de golpe; duelo local en un móvil (una mitad por jugador, flechas o joystick por jugador); metrónomo sintetizado, sin música protegida. Personajes provisionales (Chicharro y Roncero como siluetas con iniciales, sin parecido). Pruebas: 16 unitarias del motor, 3 e2e ×3 dispositivos, auditoría emulada Pixel 7 (`scripts/audit-clash-mobile.mjs`). Sin prueba en móvil físico. Siguiente: prueba del propietario en `/test` → F1 con fotos y permiso de cada persona (DC01). |
+| TK01 | TEKNO K.O. (nuevo nombre de DANZ CLASH): plantilla de 12 personas reales del estudio | Definidos los 12 luchadores el 06/12 (puesto, estilo, aspecto, 2 especiales, defensa, DROP, frases y colores) en `docs/TEKNO_KO_PERSONAJES.md`. Permiso de todas las personas; sin cigarrillos; fotos fuera del repositorio. No implementado. | 07/12: los 12 diseños 3D aprobados; el esqueleto común está en `tekno-ko/scripts/tk_rig.py`. Juego renombrado en el código: textos visibles «TEKNO K.O.», nueva ruta `juego=tekno-ko` y la antigua `danz-clash` conservada; build, 348 pruebas unitarias y 9 Playwright correctos, sin probar en móvil. Portada: 3 retratos arcade de prueba; faltan 9 porque se agotó la cuota anónima de Hugging Face (el propietario pondrá su `HF_TOKEN`). Siguiente: retratos, fondo y montaje de la portada; después las animaciones y los sprites. |
 | E01 | Idle Studio | Externo/concepto aprobado; sigue «Próximamente». Puestos de música, moda, vídeo/diseño e impresión 3D, niveles y mejoras. Recibir proyecto de la otra IA antes de duplicarlo. El vídeo del estudio ya fue recibido como referencia privada. |
 | E02 | Plataformas desarrollado en Grok | Externo. Recibir ZIP completo; adaptación mínima, conservando arte, motor, niveles, física, controles, audio y progreso. |
 | E03 | DANZ Rush Party | Concepto histórico pendiente: exploración cenital tipo GTA 2D + pruebas tipo Mario Party. No descartarlo ni confundirlo con Arena. |
@@ -721,3 +723,85 @@ de pendientes conservan su estado.
   - Tutorial de 3 pasos y botón «?».
   - Más frases de Yeppo.
 - La partida clasificatoria necesita aplicar la migración `20261116193000_danz_seis.sql` (no aplicada). La práctica funciona sin cuenta.
+
+## MANAGER HEIST — extracción y bluff (MH01), 16/11
+
+Implementado en `feature/manager-heist`. No está publicado. Es un MVP jugable
+dentro de ARCADANZ, no el diseño completo. Portada de marcador de posición en
+SVG, sin logo nuevo. Sin DANZPOINTS. Récord local `danz-manager-heist-record-v1`.
+
+- Hecho: vista cenital, dos afters (estudio: técnicos y crew; terraza: managers
+  y bouncers), tres botines, EXTRAER con canal interrumpible, aguante de 3,
+  PARTY OVER, alianza de 45 s, traición, bluff distinto por facción, humo,
+  resacas al bajar la música, cierre a los 6 minutos, pausa al ocultar o girar,
+  audio solo tras el gesto de entrar, controles táctiles y teclado.
+- El marcador de una extracción es botín × tiempo restante (con un extra de
+  riesgo) × pactos o traiciones. Morir o quedarse dentro no guarda récord.
+- Aplazado: PvP y modo mixto, más facciones, loot de rescate y audio logs,
+  powers hacia Vinyl Survivors, extracciones múltiples móviles salvo el taxi
+  de la terraza, arte final del propietario.
+- Siguiente: prueba en teléfono físico, arte aprobado y, si se pide, el resto
+  de facciones. No activar QR artístico en esta entrega.
+
+### MH02 — Heist integrado sobre main (02/12/2026, rama `feature/heist-integrado`)
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| MH02 | Reunir MVP, MH1 y H-ART (#52 → #124 → #129) sobre el main publicado | Integrado y probado en local. Entrada 07 de la biblioteca junto a SEIS y DROP; Idle Studio pasa a 08 y el contador a 08 juegos. El modo sin conexión guarda el arte de Heist y abre `?juego=manager-heist`. No publicado. |
+| MH03 | Mapa a pantalla completa en el móvil | Hecho. La vista ya no es fija de 9×7 casillas: en vertical crece hasta 9×13 (el mapa entero de alto) y en horizontal gana columnas, sin franjas negras. Se centra cuando la vista cubre el mapa. Reglas, radios de visión y luz sin cambios. |
+
+Evidencia local:
+- `npm run build` correcto; `npm test` 343/343.
+- Playwright: Heist, biblioteca, SEIS, DROP y clasificación 69/69 en escritorio, tableta y móvil. PWA 16/16 con 2 workers. Con más workers, dos pruebas sin conexión agotan su espera de 5 s por carga local (sin conexión con el cambio; pasan solas).
+- Auditoría `node scripts/audit-heist-mobile.mjs` (Chromium sin interfaz, Pixel 7, CPU ×4): 60 fps de media, p95 16,7 ms, 0 tareas largas, reloj y jugador avanzan, sin desbordamiento horizontal ni errores de consola. No es una medida de teléfono físico.
+
+Prueba en el móvil (T01), pendiente del propietario:
+1. ARCADE → MANAGER HEIST → ENTRAR AL AFTER. El mapa debe llenar el recuadro sin bandas negras.
+2. Mover con el joystick, coger botín y EXTRAER cuando se abra la salida.
+3. ALIAR, TRAICIÓN, BLUFF y HUMO: que respondan al toque y no hagan scroll.
+4. Girar el móvil: debe pausarse; al volver, el mapa se reajusta.
+5. Bloquear y desbloquear la pantalla a mitad de partida: pausa y sin sonido.
+
+Propuestas aún abiertas: ronda de 3 minutos (requiere reescalar los tiempos del motor) y portada final aprobada (sigue el SVG provisional).
+
+## Build de integración para móvil — 07/12/2026
+
+- Rama `integration/movil-20261207` (desde `main`), con: TEKNO K.O. (F0 + renombre), Manager Heist, rescate de Yeppo en cuenta y pinball TWO HANDS JOKANO. Conflictos resueltos de forma aditiva; pinball añadido a `/test` y al service worker.
+- Verificado: `npm run build`, `npm test` (363/363), Playwright de pinball, TEKNO K.O., Heist, `/test` y biblioteca (42/42 en serie; en paralelo hay fallos intermitentes de carga en TEKNO K.O.). Preview Vercel abierta en vista móvil emulada: `/test`, pinball jugable, TEKNO K.O. y biblioteca sin errores de consola.
+- Sin probar: dispositivo físico, táctil real, FPS. No se ha tocado `main` ni fusionado PRs.
+- Siguiente acción: prueba del propietario en el móvil con la preview.
+- 07/12 (tarde): el propietario seguía viendo TEKNO K.O. con siluetas. Integrados los 7 retratos cel-shading como sprites recortados (`public/arcade/tekno-ko/`, ~40 KB cada uno) y caras en selección y marcador. Plantilla jugable con nombres aprobados: JUANFRANELA, CHICHA-BASS, JOKANNON, LUISMÍSIL, M$M, RON007 y MONOLITO, con especiales de la biblia de personajes; los otros 5 aparecen bloqueados como «Próximamente». Animación por recorte (agacharse, inclinación, estela de golpe, destello al recibir, brillo del DROP); aún no hay sprites por fotograma. Ids internos `chicharro`/`roncero` conservados. Retratos todavía pendientes de aprobación formal; equilibrio de movimientos sin revisar en partida real.
+- 08/12: el propietario detectó luchadores mezclados: la foto usada para M$M era la de BAULDOZER (y al revés). Fotos intercambiadas fuera del repositorio; M$M queda bloqueado hasta regenerar su retrato con la foto correcta (cuota ZeroGPU agotada hasta ~10:00). «Otro nivel» pedido: animaciones reales, escenarios, pantallas arcade y especiales visibles. Hecho: selección estilo arcade (12 casillas, vista VS de cuerpo entero, elegir P1/rival), pantalla VS al empezar con frase de cada luchador, corte de DROP con la cara, K.O. grande, escenarios «La noche» (cabina DANZ, focos, público que bota al ritmo) y «El estudio» (mesa de música, maniquí, impresora 3D), proyectiles propios (alfileres, cerilla, misil, billetes) y un DROP visual por luchador (perro con ovillo, ondas de bajo, puño impreso gigante, misil, confeti, mirilla de Lista negra). Pendiente: retratos de M$M, BAULDOZER, COSA NOSTRA, LEÓNIDAS, TOMYHAWK y ALPIXEL; poses dibujadas por luchador para animación real.
+
+## Peticiones del 08/12/2026 — pinball v2, duelos y Heist
+
+| ID | Petición | Estado | Siguiente acción |
+| --- | --- | --- | --- |
+| MH03 | Quitar Manager Heist de todos lados y guardarlo como idea | Hecho el 08/12: retirado de la biblioteca, `/test`, rutas, service worker, retos de Yeppo y pruebas en `integration/movil-20261207`; PR 140 cerrado sin fusionar. El código sigue en la rama `feature/heist-integrado` | Ficha en [Banco de ideas](BANCO_DE_IDEAS.md) |
+| ID01 | Guardar en un sitio las ideas posibles o buenas que no se usaron | Hecho: [Banco de ideas](BANCO_DE_IDEAS.md) | Añadir cada idea apartada allí |
+| PB02 | Pinball «de verdad»: estilo mesa clásica de PC con panel de marcador, con salas reales del colectivo | Decidido el 08/12: **una mesa por sala donde el colectivo ha hecho fiestas**. Mesa 1: «antro típico». Mesa 2: **Amazonia Club (Alcalá)**. Después, más salas. Cada mesa más grande y compleja; las siguientes se desbloquean cumpliendo objetivos cada vez más difíciles | Física con subpasos, panel DMD, misiones y progresión de desbloqueo. Pedir al propietario la lista de salas y referencias (fotos o detalles) de cada una. Mesas y arte originales |
+| DU01 | Juegos contra el rival: billar, minigolf y otras variedades agrupadas | Propuesto: entrada única «DANZ DUELOS» con billar, minigolf, air hockey y dardos; luego shuffleboard, basket, hundir la flota | Elegir orden; núcleo de física compartido; duelo en el mismo móvil por turnos o simultáneo desde extremos opuestos; online solo cuando se pruebe |
+
+## DANZ PINBALL · Mesa 1 EL ANTRO (PB02), 10/12/2026
+
+Implementado en `integration/movil-20261207`. No está publicado en `main`.
+
+- **Antes:** prototipo TWO HANDS JOKANO (Phaser + Matter, gráficos básicos, la bola podía atravesar los flippers).
+- **Ahora:** DANZ PINBALL, una mesa por sala. **Mesa 1 EL ANTRO** (un antro genérico):
+  - Arte propio en Canvas 2D: cabina, pared de ladrillo, pista de baile, barra con 4 vasos, cola del baño, guardarropa, neón DANZ y MONOLITO en la puerta.
+  - Motor de física propio con subpasos: ninguna bola ni punta de flipper avanza más de 0,3 radios por paso, así que la bola no los atraviesa.
+  - Marcador de puntos LED (128×32).
+  - Cinco misiones (LA PUERTA, LA BARRA, COLA DEL BAÑO, PIDE UN TEMA, ALTAVOCES A TOPE) con rangos de PÚBLICO a HEADLINER. Al completarlas se enciende «Cierre de pista», una multibola de 2 bolas con jackpots; después vuelve una vuelta más dura.
+  - Kickback de MONOLITO, focos que salvan la bola, cambio de calles D-A-N-Z con los flippers, empujes y TILT.
+  - 1 o 2 jugadores por turnos.
+- **Mesa 2 AMAZONIA CLUB:** aparece bloqueada con su objetivo: en EL ANTRO, llegar a BACKSTAGE (3 misiones) y 250.000 puntos en la misma partida. Cuando se desbloquea dice «en obras», porque **falta construirla**: necesita fotos y detalles reales de la sala.
+- **Progreso local:** récord y mesas desbloqueadas en `danz-pinball-progress-v1`. Sin DANZPOINTS.
+- **Verificado:**
+  - `npm run build`.
+  - `npm test`: 360/360.
+  - Playwright de pinball y biblioteca: 27/27.
+  - Auditoría con Chromium emulando un Pixel 7: unos 59 fps con la CPU ×4, p95 16,8 ms, 0 tareas largas y 0 errores en vertical, horizontal y movimiento reducido. No es un teléfono físico.
+- **Pendiente:**
+  - Prueba en el móvil (lista en `docs/PRUEBAS_MOVIL_PENDIENTES.md`).
+  - Fotos y detalles de Amazonia Club para la mesa 2, y la lista de las siguientes salas.
+  - Sonido de la mesa.
