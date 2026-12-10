@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 import content from '../src/content/collective.json' with { type: 'json' }
 import { collectiveAssets, parseCollective } from '../src/content/collective.ts'
 
+import { FIGHTER_IDS, fighterArt, fighterFace } from '../src/arcade/clash/fighters.ts'
+
 const root = resolve('dist')
 const runtime = await readFile(new URL('./service-worker.js', import.meta.url), 'utf8')
 const assets = (await readdir(resolve(root, 'assets'))).filter(name => /\.(?:js|css)$/.test(name)).map(name => `/assets/${name}`)
@@ -15,7 +17,8 @@ for (const path of artwork) {
     : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP'
   if (!valid || bytes.length > 512 * 1024) throw new Error(`Invalid or oversized public collective image: ${path}`)
 }
-const paths = ['/index.html', '/manifest.webmanifest', '/icons/danz-flower-black-180.png', '/icons/danz-flower-black-192.png', '/icons/danz-flower-black-512.png', '/icons/danz-flower-black-maskable-512.png', '/brand/danz-flower.svg', '/brand/danz-collective-wordmark.png', '/brand/arcadanz-wordmark-v2-720.webp', '/brand/arcadanz-wordmark-v2-1086.webp', '/arcade/idle-studio-industrial.webp', '/arcade/arena-danz.svg', '/arcade/kart-mini.svg', '/arcade/danzporter-cover-v1.webp', '/arcade/kart/asphalt.webp', '/arcade/kart/asphalt-normal.webp', '/arcade/chase/yeppo-face.svg', '/arcade/collecta/stage-arena.webp', '/arcade/collecta/stage-cpu.webp', '/arcade/collecta/stage-chase.webp', '/arcade/drop/floor.webp', '/arcade/drop/altavoz.webp', '/arcade/drop/estrobo.webp', '/arcade/drop/barrera.webp', '/arcade/drop/waterparty.webp', '/arcade/drop/guysong.webp', '/arcade/drop/tentacion.webp', '/arcade/drop/hippies.webp', '/arcade/drop/multipasao.webp', '/arcade/collecta-mobile-v1.webp', '/arcade/jack-approved-mobile.webp', '/arcade/groove-ninja-approved-mobile.webp', '/arcade/groove/booth-3d.webp', '/arcade/groove/vinyl-body.webp', '/arcade/seis-mark.svg', '/arcade/seis/felt.webp', '/arcade/seis/av-agresiva.webp', '/arcade/seis/av-conservadora.webp', '/arcade/seis/av-caotica.webp', ...assets, ...artwork].sort()
+const fighters = FIGHTER_IDS.flatMap(id => [fighterArt(id), fighterFace(id), `/arcade/tekno-ko/motion/${id}.webp`])
+const paths = ['/index.html', '/manifest.webmanifest', '/icons/danz-flower-black-180.png', '/icons/danz-flower-black-192.png', '/icons/danz-flower-black-512.png', '/icons/danz-flower-black-maskable-512.png', '/brand/danz-flower.svg', '/brand/danz-collective-wordmark.png', '/brand/arcadanz-wordmark-v2-720.webp', '/brand/arcadanz-wordmark-v2-1086.webp', '/arcade/idle-studio-industrial.webp', '/arcade/arena-danz.svg', '/arcade/pinball/el-antro-print.webp', '/arcade/kart-mini.svg', '/arcade/danzporter-cover-v1.webp', '/arcade/kart/asphalt.webp', '/arcade/kart/asphalt-normal.webp', '/arcade/chase/yeppo-face.svg', '/arcade/collecta/stage-arena.webp', '/arcade/collecta/stage-cpu.webp', '/arcade/collecta/stage-chase.webp', '/arcade/drop/floor.webp', '/arcade/drop/altavoz.webp', '/arcade/drop/estrobo.webp', '/arcade/drop/barrera.webp', '/arcade/drop/waterparty.webp', '/arcade/drop/guysong.webp', '/arcade/drop/tentacion.webp', '/arcade/drop/hippies.webp', '/arcade/drop/multipasao.webp', '/arcade/collecta-mobile-v1.webp', '/arcade/jack-approved-mobile.webp', '/arcade/groove-ninja-approved-mobile.webp', '/arcade/groove/booth-3d.webp', '/arcade/groove/vinyl-body.webp', '/arcade/seis-mark.svg', '/arcade/seis/felt.webp', '/arcade/seis/av-agresiva.webp', '/arcade/seis/av-conservadora.webp', '/arcade/seis/av-caotica.webp', ...assets, ...fighters, ...artwork].sort()
 const digest = createHash('sha256').update(runtime)
 for (const path of paths) {
   const bytes = await readFile(resolve(root, `.${path}`))

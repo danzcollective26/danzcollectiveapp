@@ -1,12 +1,13 @@
 /**
- * TEKNO K.O. (antes DANZ CLASH) — Phaser renderer. Draws the cel-shaded fighter art as
- * cut-out sprites (squash, lean and strike trails per state) from the engine state, with the
+ * TEKNO K.O. (antes DANZ CLASH) — Phaser renderer. Draws the cel-shaded fighter art as a
+ * cut-out rig (legs, torso, head and fist pivoting at their joints) from the engine state, with the
  * old stick puppet as a fallback if an image cannot load; it never changes the simulation. The fixed 60 Hz step runs here so the
  * game loop and the drawing share one requestAnimationFrame.
  */
 import Phaser from 'phaser'
+import { fighterMotion, MOTION_TILE, motionFrames } from './motion'
 import { BEAT_FRAMES, BODY, STAGE, defOf, moveOf, type ClashEvent, type ClashState, type Fighter } from './engine'
-import { fighterArt } from './fighters'
+import { fighterArt, rigOf, type FighterRig } from './fighters'
 
 export type ClashStageName = 'pista' | 'estudio'
 
@@ -29,6 +30,26 @@ const ART_H = 300
 const DEG = Math.PI / 180
 
 interface Spark { x: number; y: number; life: number; color: number; big: boolean }
+interface Dust { x: number; y: number; life: number; dir: number }
+
+/**
+ * The portrait cut into pieces that share one texture: back leg, front leg, torso with arms,
+ * head and the front fist. Each piece pivots at its joint (hip, waist, neck), so the fighter
+ * breathes, steps, crouches, kicks and falls instead of only leaning as one card.
+ */
+interface Rig {
+  back: Phaser.GameObjects.Image; front: Phaser.GameObjects.Image; torso: Phaser.GameObjects.Image
+  head: Phaser.GameObjects.Image; fist: Phaser.GameObjects.Image | null; ghost: Phaser.GameObjects.Image
+  w: number; h: number; data: FighterRig
+  /** Recent screen positions for the afterimage, and the landing squash timer. */
+  trail: { x: number; y: number }[]; land: number
+  /** Recent screen positions of the front foot, for the kick swoosh. */
+  feet: Pt[]
+}
+/** Joint angles in degrees: positive leans the piece forward (towards the rival). */
+interface RigPose { body: number; torso: number; head: number; back: number; front: number; legSy: number; bob: number; du: number; sx: number; sy: number; fist: number; fistReach: number; fistRise: number; ghost: boolean }
+const OVERLAP = 0.03
+
 interface Float { text: Phaser.GameObjects.Text; life: number; vy: number }
 
 type Pt = [number, number]
@@ -116,7 +137,9 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
     g!: Phaser.GameObjects.Graphics
     fx!: Phaser.GameObjects.Graphics
     tags: Phaser.GameObjects.Text[] = []
-    sprites: (Phaser.GameObjects.Image | null)[] = [null, null]
+    rigs: (Rig | null)[] = [null, null]
+    motionSprites: (Phaser.GameObjects.Image | null)[] = []
+    dust: Dust[] = []
     over!: Phaser.GameObjects.Graphics
     floats: Float[] = []
     sparks: Spark[] = []
@@ -133,10 +156,22 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
       for (const f of hooks.read().fighters) {
         const key = `tk-${f.def}`
         if (!this.textures.exists(key)) this.load.image(key, fighterArt(f.def))
+        const sheet = 'motion-' + f.def
+        if (!this.textures.exists(sheet)) this.load.image(sheet, '/arcade/tekno-ko/motion/' + f.def + '.webp')
       }
     }
     create() {
-      this.sprites = hooks.read().fighters.map(f => this.textures.exists(`tk-${f.def}`) ? this.add.image(0, 0, `tk-${f.def}`).setOrigin(0.5, 1).setDepth(1) : null)
+      this.rigs = hooks.read().fighters.map(f => this.buildRig(f))
+      this.motionSprites = hooks.read().fighters.map(f => {
+        const key = 'motion-' + f.def
+        if (!this.textures.exists(key)) return null
+        const texture = this.textures.get(key)
+        const { width, height, anchorX, baseline } = MOTION_TILE
+        motionFrames.forEach((name, i) => {
+          if (!texture.has(name)) texture.add(name, 0, (i % 3) * width, Math.floor(i / 3) * height, width, height)
+        })
+        return this.add.image(0, 0, key, 'guard').setOrigin(anchorX / width, baseline / height).setVisible(false)
+      })
       this.over = this.add.graphics().setDepth(2)
       // The studio set is drawn once in world units and only moved/scaled per frame.
       this.bg = this.add.graphics().setDepth(-1)
@@ -278,6 +313,20 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
         o.fillStyle(0xd8dde8, 1).fillRect(dir > 0 ? x - 22 * z : x - 10 * z, y - 8 * z, 32 * z, 16 * z)
         o.fillStyle(0xe8213a, 1).fillTriangle(x + dir * 10 * z, y - 8 * z, x + dir * 10 * z, y + 8 * z, x + dir * 26 * z, y)
         o.fillStyle(0x3a3a40, 1).fillTriangle(x - dir * 22 * z, y - 8 * z, x - dir * 14 * z, y - 8 * z, x - dir * 26 * z, y - 18 * z).fillTriangle(x - dir * 22 * z, y + 8 * z, x - dir * 14 * z, y + 8 * z, x - dir * 26 * z, y + 18 * z)
+      } else if (look === 'axe') {
+        // Spinning toy axe: wooden handle and a grey blade.
+        const a = reduced ? 0 : time / 40 * dir
+        const hx = Math.cos(a) * 26 * z, hy = Math.sin(a) * 26 * z
+        o.lineStyle(7 * z, 0xa8743a, 1).lineBetween(x - hx, y - hy, x + hx, y + hy)
+        o.fillStyle(0xc9ced8, 1).fillTriangle(x + hx, y + hy, x + hx * 0.4 - hy * 0.9, y + hy * 0.4 + hx * 0.9, x + hx * 0.4 + hy * 0.2, y + hy * 0.4 - hx * 0.2)
+        o.lineStyle(2 * z, 0x0b0b0f, 1).strokeTriangle(x + hx, y + hy, x + hx * 0.4 - hy * 0.9, y + hy * 0.4 + hx * 0.9, x + hx * 0.4 + hy * 0.2, y + hy * 0.4 - hx * 0.2)
+      } else if (look === 'pixel') {
+        // A dead pixel crawling on the floor, flickering through RGB before it pops.
+        const c = [0xff2f6d, 0x3fff8f, 0x3fd0ff][Math.floor(time / 90) % 3]
+        const k = reduced ? 1 : 1 + Math.sin(time / 60) * 0.12
+        o.fillStyle(0x0b0b0f, 1).fillRect(x - 20 * z * k, y - 20 * z * k, 40 * z * k, 40 * z * k)
+        o.fillStyle(c, 1).fillRect(x - 15 * z * k, y - 15 * z * k, 30 * z * k, 30 * z * k)
+        o.fillStyle(0xffffff, 0.8).fillRect(x - 15 * z * k, y - 15 * z * k, 10 * z * k, 10 * z * k)
       } else {
         o.fillStyle(hex(owner.accent), 1).fillRect(x - (p.w / 2) * z, sy(p.y + p.h / 2), p.w * z, p.h * z)
         o.lineStyle(2 * z, hex(owner.color), 1).lineBetween(sx(p.x - p.vx * 3), y, sx(p.x - p.vx * 7), y)
@@ -344,6 +393,49 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
           fx.fillStyle(0xffd400, 0.12).fillRect(0, 0, this.scale.width, this.scale.height)
           break
         }
+        case 'cosanostra': {
+          // AfterMovie: film frames replay the night around the rival, then the clapperboard snaps.
+          for (let i = 0; i < 5; i++) {
+            const a = (reduced ? 0 : time / 500) + i * 1.257, fx0 = dx + Math.cos(a) * 170 * z, fy0 = dy - (160 + Math.sin(a) * 90) * z
+            fx.fillStyle(0x0b0b0f, 0.9).fillRect(fx0 - 46 * z, fy0 - 32 * z, 92 * z, 64 * z)
+            fx.fillStyle(0xc9a227, 0.8).fillRect(fx0 - 38 * z, fy0 - 22 * z, 76 * z, 44 * z)
+            for (let k = 0; k < 4; k++) fx.fillStyle(0xf4f0e6, 1).fillRect(fx0 - 42 * z + k * 24 * z, fy0 - 30 * z, 8 * z, 5 * z).fillRect(fx0 - 42 * z + k * 24 * z, fy0 + 25 * z, 8 * z, 5 * z)
+          }
+          if (t > 0.8) { fx.fillStyle(0x0b0b0f, 1).fillRect(dx - 70 * z, dy - 420 * z, 140 * z, 80 * z); fx.fillStyle(0xf4f0e6, 1); for (let k = 0; k < 4; k++) fx.fillTriangle(dx - 70 * z + k * 35 * z, dy - 420 * z, dx - 52 * z + k * 35 * z, dy - 420 * z, dx - 70 * z + k * 35 * z, dy - 400 * z) }
+          break
+        }
+        case 'leonidas': {
+          // A giant gold record drops onto the rival.
+          const y = dy - (620 - 470 * Math.min(1, t * 1.4)) * z, r = 110 * z
+          fx.fillStyle(0xffc93f, 1).fillCircle(dx, y - r, r); fx.lineStyle(4 * z, 0x8a5a10, 1).strokeCircle(dx, y - r, r).strokeCircle(dx, y - r, r * 0.66)
+          fx.fillStyle(0xd8202c, 1).fillCircle(dx, y - r, r * 0.3); fx.fillStyle(0x0b0b0f, 1).fillCircle(dx, y - r, 6 * z)
+          fx.fillStyle(0xffffff, 0.5).fillTriangle(dx - r * 0.5, y - r * 1.6, dx - r * 0.2, y - r * 1.75, dx - r * 0.75, y - r * 1.2)
+          break
+        }
+        case 'bauldozer':
+          // The stage comes down: truss bars and boxes falling.
+          for (let i = 0; i < 6; i++) {
+            const fy = dy - (700 - ((t * 900 + i * 110) % 700)) * z, fxx = dx + (i - 2.5) * 50 * z
+            if (i % 2) fx.fillStyle(0x3b3448, 1).fillRect(fxx - 50 * z, fy - 8 * z, 100 * z, 16 * z)
+            else fx.fillStyle(0x1b1526, 1).fillRect(fxx - 26 * z, fy - 26 * z, 52 * z, 52 * z)
+            fx.lineStyle(3 * z, 0xffd21f, 1).strokeRect(fxx - 26 * z, fy - (i % 2 ? 8 : 26) * z, 52 * z, (i % 2 ? 16 : 52) * z)
+          }
+          break
+        case 'tomyhawk':
+          for (let i = 0; i < 10; i++) {
+            const ax = dx + Math.sin(i * 5.1) * 180 * z, ay = dy - (640 - ((t * 1000 + i * 70) % 640)) * z, a = (reduced ? 0 : time / 60) + i
+            fx.lineStyle(6 * z, 0xa8743a, 1).lineBetween(ax - Math.cos(a) * 22 * z, ay - Math.sin(a) * 22 * z, ax + Math.cos(a) * 22 * z, ay + Math.sin(a) * 22 * z)
+            fx.fillStyle(0xc9ced8, 1).fillCircle(ax + Math.cos(a) * 22 * z, ay + Math.sin(a) * 22 * z, 12 * z)
+          }
+          break
+        case 'alpixel': {
+          // Export progress bar; at 100 % the screen glitches.
+          const bw = 300 * z, bx = dx - bw / 2, by = dy - 340 * z
+          fx.fillStyle(0x0b0b0f, 0.9).fillRect(bx - 6 * z, by - 6 * z, bw + 12 * z, 40 * z)
+          fx.fillStyle(0x30e6ff, 1).fillRect(bx, by, bw * Math.min(1, t * 1.2), 28 * z)
+          if (t > 0.8 && !reduced) for (let i = 0; i < 8; i++) fx.fillStyle([0xff2fd6, 0x30e6ff, 0x3fff8f][i % 3], 0.35).fillRect(0, ((i * 97 + time / 3) % this.scale.height), this.scale.width, 10 * z)
+          break
+        }
         case 'mesm':
           for (let i = 0; i < 24; i++) {
             const px = dx + Math.sin(i * 7.3) * 200 * z, py = dy - (560 - ((i * 53 + t * 1100) % 560)) * z
@@ -370,6 +462,10 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
         else if (e.type === 'clash') this.sparks.push({ x: e.x, y: e.y, life: 14, color: 0xc8ff3f, big: true })
         else if (e.type === 'super') { this.superDim = 40; if (!reduced) this.flash = 10 }
         else if (e.type === 'ko' && !reduced) { this.flash = 14; this.shake = 16 }
+        else if (e.type === 'land') {
+          const rig = this.rigs[e.player]; if (rig) rig.land = 9
+          if (!reduced) this.dust.push({ x: e.x, y: 0, life: 18, dir: 1 }, { x: e.x, y: 0, life: 18, dir: -1 })
+        }
       }
     }
     floatText(text: string, x: number, y: number) {
@@ -418,7 +514,14 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
       for (const p of state.projectiles) this.drawShot(p, defOf(state.fighters[p.owner]), sx, sy, zoom, time, reduced)
       // Fighters (the one attacking is drawn on top)
       const order = a.state === 'attack' ? [1, 0] : [0, 1]
-      order.forEach((index, n) => { this.sprites[index]?.setDepth(1 + n * 0.1); this.drawFighter(state.fighters[index], index, sx, sy, zoom, time, reduced, state) })
+      order.forEach((index, n) => { this.depthRig(this.rigs[index], 1 + n * 0.1); this.drawFighter(state.fighters[index], index, sx, sy, zoom, time, reduced, state) })
+      // Landing dust
+      this.dust = this.dust.filter(d => d.life > 0)
+      for (const d of this.dust) {
+        const k = 1 - d.life / 18
+        for (let i = 0; i < 3; i++) this.over.fillStyle(0xd8d0e4, 0.35 * (1 - k)).fillCircle(sx(d.x + d.dir * (20 + i * 26) * (0.4 + k)), sy(d.y + 10 + i * 4 + k * 18), (10 + i * 4 + k * 14) * zoom)
+        d.life -= 1
+      }
       // Sparks
       const fx = this.fx
       fx.clear()
@@ -452,10 +555,34 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
       g.fillStyle(0x000000, 0.4).fillEllipse(sx(f.x), sy(0) + 6 * zoom, (110 - Math.min(60, f.y / 4)) * zoom, 18 * zoom)
       const superGlow = f.state === 'attack' && f.move === 'super'
       if (superGlow && !reduced) g.fillStyle(accent, 0.25 + 0.15 * Math.sin(time / 40)).fillCircle(X(p.hip), Y([0, p.hip[1] + 40]), 150 * zoom)
-      const sprite = this.sprites[index]
-      if (sprite) {
+      const rig = this.rigs[index]
+      const sprite = this.motionSprites[index]
+      const useSheet = sprite && !p.lying && f.state !== 'win'
+      if (useSheet) {
+        if (rig) for (const part of [rig.back, rig.front, rig.torso, rig.head, rig.fist, rig.ghost]) part?.setVisible(false)
         this.tags[index].setVisible(false)
-        this.drawArt(f, sprite, p, X, Y, sx, sy, zoom, time, reduced, body)
+        const motion = fighterMotion(f)
+        const gait = f.state === 'walk' && !reduced ? Math.sin(f.frame / 4) : 0
+        const breathe = f.state === 'idle' && !reduced ? Math.sin(f.frame / 18) * 1.4 : 0
+        const hit = f.state === 'hitstun' ? Math.max(.25, 1 - f.frame / Math.max(1, f.stun + f.frame)) : 0
+        const scale = ART_H * zoom / MOTION_TILE.standing
+        sprite.setVisible(true).setFrame(motion.frame)
+          .setDepth(rig ? rig.torso.depth : (f.state === 'attack' ? 1.15 : 1))
+          .setPosition(sx(f.x + f.facing * (motion.advance - hit * 9 + gait * 2)), sy(f.y + motion.lift + breathe + Math.abs(gait) * 4))
+          .setScale(scale * f.facing, scale)
+          .setAngle(f.facing * (motion.angle + gait * 2.5 - hit * 12))
+        if (f.state === 'hitstun' && f.frame < 4) sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)
+        else if (f.state === 'blockstun') sprite.clearTint().setTint(0xb1ddff)
+        else sprite.clearTint()
+        const marker = sy(f.y + (motion.frame === 'crouch' || motion.frame === 'sweep' ? 230 : 326))
+        g.fillStyle(index === 0 ? 0xff2f6d : 0x3fd0ff, 1).fillTriangle(sx(f.x) - 8 * zoom, marker - 10 * zoom, sx(f.x) + 8 * zoom, marker - 10 * zoom, sx(f.x), marker)
+        this.trainingBoxes(f, state, sx, sy, zoom)
+        return
+      }
+      sprite?.setVisible(false)
+      if (rig) {
+        this.tags[index].setVisible(false)
+        this.drawArt(f, rig, p, X, Y, sx, sy, zoom, time, reduced, body)
         if (!p.lying) {
           const top = sy(f.y + ART_H + 24)
           g.fillStyle(index === 0 ? 0xff2f6d : 0x3fd0ff, 1).fillTriangle(sx(f.x) - 10 * zoom, top - 14 * zoom, sx(f.x) + 10 * zoom, top - 14 * zoom, sx(f.x), top)
@@ -508,51 +635,195 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
         g.lineStyle(1, 0x3fff8f, 0.5).strokeRect(sx(f.x - BODY.half), sy(f.y + h), BODY.half * 2 * zoom, h * zoom)
       }
     }
-    /** Cut-out sprite: the art never animates per limb, so posture reads through squash, lean and strike trails. */
-    drawArt(f: Fighter, sprite: Phaser.GameObjects.Image, p: Pose, X: (pt: Pt) => number, Y: (pt: Pt) => number, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean, body: number) {
-      const base = (ART_H * zoom) / sprite.height
-      let scaleX = 1, scaleY = 1, rot = 0, dx = 0, dy = 0
+    /** Cuts the portrait texture into the rig pieces (frames of one texture, so no extra downloads). */
+    buildRig(f: Fighter): Rig | null {
+      const key = `tk-${f.def}`
+      if (!this.textures.exists(key)) return null
+      const tex = this.textures.get(key)
+      const src = tex.getSourceImage() as { width: number; height: number }
+      const W = src.width, H = src.height
+      const data = rigOf(defOf(f))
+      const px = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v * max)))
+      const frame = (name: string, x0: number, y0: number, x1: number, y1: number) => {
+        if (!tex.has(name)) tex.add(name, 0, x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0))
+        return name
+      }
+      const neckY = px(data.neck, H), hipY = px(data.hip, H), cxX = px(data.cx, W)
+      const headF = frame('head', 0, 0, W, px(data.neck + OVERLAP, H))
+      const torsoTop = px(data.neck - OVERLAP, H), torsoBot = px(data.hip + OVERLAP * 2, H)
+      const torsoF = frame('torso', 0, torsoTop, W, torsoBot)
+      const legTop = px(data.hip - OVERLAP, H)
+      const backF = frame('back', 0, legTop, cxX, H)
+      const frontF = frame('front', cxX, legTop, W, H)
+      const joint = 0.12 * W
+      const img = (name: string, ox: number, oy: number) => this.add.image(0, 0, key, name).setOrigin(ox, oy)
+      const fist = data.fist ? img(frame('fist', px(data.fist[0], W), px(data.fist[1], H), px(data.fist[0] + data.fist[2], W), px(data.fist[1] + data.fist[3], H)), 0.5, 0.5).setVisible(false) : null
+      return {
+        back: img(backF, (cxX - joint) / Math.max(1, cxX), (hipY - legTop) / (H - legTop)),
+        front: img(frontF, joint / Math.max(1, W - cxX), (hipY - legTop) / (H - legTop)),
+        torso: img(torsoF, data.cx, (hipY - torsoTop) / (torsoBot - torsoTop)),
+        head: img(headF, data.cx, neckY / px(data.neck + OVERLAP, H)),
+        fist,
+        ghost: this.add.image(0, 0, key).setOrigin(data.cx, 1).setVisible(false),
+        w: W, h: H, data, trail: [], land: 0, feet: [],
+      }
+    }
+    depthRig(rig: Rig | null, d: number) {
+      if (!rig) return
+      rig.ghost.setDepth(d - 0.05); rig.back.setDepth(d); rig.front.setDepth(d + 0.01); rig.torso.setDepth(d + 0.02); rig.head.setDepth(d + 0.03); rig.fist?.setDepth(d + 0.04)
+    }
+    /** Joint angles for the engine state. Pure function of the state and the clock: it never feeds back into the simulation. */
+    rigPose(f: Fighter, time: number, reduced: boolean): RigPose {
+      const r: RigPose = { body: 0, torso: 0, head: 0, back: 0, front: 0, legSy: 1, bob: 0, du: 0, sx: 1, sy: 1, fist: 0, fistReach: 0, fistRise: 0, ghost: false }
       const k = reach(f)
-      const low = f.state === 'crouch' || (f.state === 'blockstun' && f.crouchBlock) || (f.state === 'attack' && p.hip[1] < 70)
-      if (!reduced && (f.state === 'idle' || f.state === 'walk')) scaleY = 1 + Math.sin(time / 170 + f.x) * 0.012
-      if (f.state === 'walk' && !reduced) { rot = Math.sin(f.frame / 4) * 3; dy = Math.abs(Math.sin(f.frame / 4)) * 5 }
-      if (low) { scaleY = 0.64; scaleX = 1.1 }
-      if (f.state === 'jump') { scaleY = 0.93; rot = 6 }
-      if (f.state === 'attack') {
-        rot += (f.move === 'antiair' ? -4 : 7) * k + (f.move === 'air' ? 10 : 0)
-        dx = 20 * k
-        if (f.move === 'antiair' || f.move === 'super') { scaleY *= 1 + 0.06 * k; scaleX *= 1 - 0.04 * k }
-        if (f.move === 'heavy' || f.move === 'special2') scaleX *= 1 + 0.06 * k
+      const crouchLegs = () => { r.back = 22; r.front = -22; r.legSy = 0.8; r.torso = 8; r.head = -4 }
+      const breathe = reduced ? 0 : Math.sin(time / 420 + (f.facing > 0 ? 0 : 1.3))
+      switch (f.state) {
+        case 'idle':
+          r.torso = breathe * 1.6; r.head = -breathe * 1.4; r.sy = 1 + breathe * 0.008
+          break
+        case 'walk': {
+          const s = reduced ? 0 : Math.sin(f.frame / 4)
+          const dir = Math.sign(f.vx * f.facing) || 1
+          r.back = s * 15; r.front = -s * 15; r.bob = reduced ? 0 : Math.abs(s) * 5; r.torso = dir * 4 + s * 1.2; r.head = -dir * 2
+          break
+        }
+        case 'crouch': crouchLegs(); r.torso += breathe; break
+        case 'jump':
+          if (f.vy > 0) { r.back = 32; r.front = -48; r.legSy = 0.82; r.torso = 6; r.head = -4 }
+          else { r.back = 14; r.front = -22; r.legSy = 0.9; r.torso = 3 }
+          break
+        case 'blockstun':
+          if (f.crouchBlock) crouchLegs()
+          r.torso -= 7; r.head -= 6; r.du = -6
+          break
+        case 'hitstun': {
+          const snap = Math.max(0, 1 - f.frame / Math.max(6, f.stun + f.frame))
+          r.torso = -10 - 12 * snap; r.head = -8 - 14 * snap; r.body = -3; r.du = -14 * (0.5 + snap); r.back = -6; r.front = 10
+          break
+        }
+        case 'knockdown': case 'ko': {
+          const fall = reduced ? 1 : ease(Math.min(1, f.frame / 10))
+          const rise = f.state === 'knockdown' ? Math.max(0, Math.min(1, (f.frame - 36) / 12)) : 0
+          const down = fall * (1 - rise)
+          r.body = -88 * down; r.head = -14 * down; r.front = -26 * down; r.back = 12 * down
+          // A small bounce when the body hits the floor.
+          if (!reduced && f.frame > 9 && f.frame < 18) r.bob = Math.sin(((f.frame - 9) / 9) * Math.PI) * 10 * (1 - rise)
+          break
+        }
+        case 'win': {
+          const hop = reduced ? 0 : Math.abs(Math.sin(time / 160))
+          r.bob = hop * 26; r.torso = -6; r.head = reduced ? 0 : Math.sin(time / 240) * 8; r.back = -6 * hop; r.front = 8 * hop
+          r.fistReach = 1; r.fist = -80
+          break
+        }
+        case 'attack': {
+          const move = moveOf(f)
+          const alt = reduced ? 1 : Math.floor(f.frame / 3) % 2
+          if (move?.advance) r.ghost = k > 0.3
+          switch (f.move) {
+            case 'jab': r.torso = 8 * k; r.head = 2 * k; r.du = 10 * k; r.fistReach = k; break
+            case 'heavy': r.torso = 16 * k; r.head = 4 * k; r.du = 22 * k; r.front = -8 * k; r.back = 8 * k; r.sx = 1 + 0.04 * k; r.fistReach = k; r.ghost = k > 0.5; break
+            case 'low': crouchLegs(); r.front = -22 - 62 * k; r.torso = 4 - 12 * k; break
+            case 'air': r.back = 30; r.legSy = 0.85; r.front = -40 - 45 * k; r.torso = -8 * k; break
+            case 'throw': r.torso = 18 * k; r.du = 16 * k; r.fistReach = k; break
+            case 'antiair': r.torso = -12 * k; r.head = -10 * k; r.front = -12 * k; r.fistReach = k; r.fist = -60 * k; r.ghost = true; break
+            case 'special':
+              if ((move?.hits ?? 1) > 1) { r.torso = 10 + alt * 7; r.head = alt * 3; r.du = 10; r.fistReach = k; r.ghost = true }
+              else if (move?.level === 'throw') { r.torso = 18 * k; r.du = 16 * k; r.fistReach = k }
+              else if (move?.level === 'high') { r.front = -70 * k; r.back = 20 * k; r.torso = -10 * k; r.ghost = true }
+              else { r.torso = 12 * k; r.head = 3 * k; r.fistReach = k }
+              break
+            case 'special2':
+              if (move?.level === 'low') { r.front = -62 * k; r.back = 24; r.legSy = 0.8; r.torso = -12 * k; r.ghost = true }
+              else { r.torso = 18 * k; r.du = 24 * k; r.head = 4 * k; r.fistReach = k }
+              break
+            case 'super': r.torso = 12 + alt * 8; r.head = 4; r.du = 12; r.fistReach = k; r.ghost = true; break
+          }
+          break
+        }
       }
-      if (f.state === 'hitstun') { rot = -12; dx = -14 }
-      if (f.state === 'blockstun') { rot = -4; dx = -6 }
-      if (f.state === 'win' && !reduced) { dy = Math.abs(Math.sin(time / 160)) * 26; scaleY = 1 + Math.abs(Math.sin(time / 160)) * 0.03 }
-      if (p.lying) {
-        const rise = f.state === 'knockdown' ? Math.max(0, Math.min(1, (f.frame - 36) / 12)) : 0
-        rot = -88 * (1 - rise); scaleY = 1; scaleX = 1
-      }
+      if (reduced) r.ghost = false
+      return r
+    }
+    /** Draws the rig: hips on the floor, torso on the hips, head on the neck, legs from the hip joints. */
+    drawArt(f: Fighter, rig: Rig, p: Pose, X: (pt: Pt) => number, Y: (pt: Pt) => number, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean, body: number) {
+      const r = this.rigPose(f, time, reduced)
       const facing = f.facing
-      sprite.setFlipX(facing < 0)
-      sprite.setScale(base * scaleX, base * scaleY)
-      sprite.setRotation(rot * facing * DEG)
-      sprite.setPosition(sx(f.x + facing * dx), sy(f.y + dy))
+      const s = (ART_H * zoom) / rig.h
+      let bx = r.sx, by = r.sy
+      if (rig.land > 0) { const q = rig.land / 9; by *= 1 - 0.09 * q; bx *= 1 + 0.05 * q; rig.land -= 1 }
+      const rot = (u: number, v: number, a: number): Pt => { const c = Math.cos(a * DEG), n = Math.sin(a * DEG); return [u * c + v * n, -u * n + v * c] }
+      const rootX = sx(f.x + facing * r.du), rootY = sy(f.y + r.bob)
+      const toScreen = (pt: Pt): Pt => [rootX + facing * pt[0] * zoom, rootY - pt[1] * zoom]
+      // World units (1 = one world pixel) from here; s/zoom converts texels to world units.
+      const t = s / zoom
+      const legLen = (1 - rig.data.hip) * rig.h * t * by
+      const spread = (Math.abs(r.back) + Math.abs(r.front)) / 2
+      const airborne = f.y > 0 || f.state === 'jump'
+      const lying = f.state === 'knockdown' || f.state === 'ko'
+      const hipV = airborne || lying ? legLen : legLen * r.legSy * Math.cos(Math.min(70, spread) * DEG)
+      const waist = rot(0, hipV, r.body)
+      const torsoA = r.body + r.torso
+      const neck = ((rig.data.hip - rig.data.neck) * rig.h * t * by)
+      const neckPt = rot(0, neck, torsoA)
+      const headAt: Pt = [waist[0] + neckPt[0], waist[1] + neckPt[1]]
+      const joint = 0.12 * rig.w * t * bx
+      const place = (img: Phaser.GameObjects.Image, at: Pt, angle: number, scaleY = 1) => {
+        const [x, y] = toScreen(at)
+        img.setVisible(true).setPosition(x, y).setScale(facing * s * bx, s * by * scaleY).setRotation(facing * angle * DEG)
+      }
+      const bj = rot(-joint, 0, r.body), fj = rot(joint, 0, r.body)
+      place(rig.back, [waist[0] + bj[0], waist[1] + bj[1]], r.body + r.back, r.legSy)
+      place(rig.front, [waist[0] + fj[0], waist[1] + fj[1]], r.body + r.front, r.legSy)
+      const toe = rot(0, -legLen * r.legSy * 0.92, r.body + r.front)
+      rig.feet.push(toScreen([waist[0] + fj[0] + toe[0], waist[1] + fj[1] + toe[1]])); if (rig.feet.length > 5) rig.feet.shift()
+      place(rig.torso, waist, torsoA)
+      place(rig.head, headAt, torsoA + r.head)
+      // Afterimage of the whole portrait a few frames behind fast moves.
+      rig.trail.push({ x: rootX, y: rootY }); if (rig.trail.length > 6) rig.trail.shift()
+      if (r.ghost && rig.trail.length > 4) {
+        const old = rig.trail[0]
+        rig.ghost.setVisible(true).setPosition(old.x, old.y).setScale(facing * s * bx, s * by).setRotation(facing * torsoA * 0.5 * DEG).setAlpha(0.32).setTint(body).setTintMode(Phaser.TintModes.FILL)
+      } else rig.ghost.setVisible(false)
       // Phaser 4: tint colour and tint mode are separate; clearTint() restores MULTIPLY.
-      if (f.state === 'hitstun' && f.frame < 5) sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)
-      else if (f.state === 'blockstun') sprite.clearTint().setTint(0xa8d8ff)
-      else if (f.state === 'attack' && f.move === 'super' && !reduced && Math.floor(time / 60) % 2) sprite.clearTint().setTint(0xfff2a8)
-      else sprite.clearTint()
+      const parts = [rig.back, rig.front, rig.torso, rig.head, rig.fist].filter((x): x is Phaser.GameObjects.Image => !!x)
+      for (const part of parts) {
+        if (f.state === 'hitstun' && f.frame < 5) part.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)
+        else if (f.state === 'blockstun') part.clearTint().setTint(0xa8d8ff)
+        else if (f.state === 'attack' && f.move === 'super' && !reduced && Math.floor(time / 60) % 2) part.clearTint().setTint(0xfff2a8)
+        else part.clearTint()
+      }
       const o = this.over
-      // Strike trail: where the hit lands, so the attack reads even though the art is static.
-      if (f.state === 'attack' && k > 0.35) {
-        const foot = f.move === 'low' || f.move === 'air' || (f.move === 'special2' && p.hip[1] < 70)
-        const tip = foot ? p.fFoot : p.fHand
+      const k = reach(f)
+      // Strike: a speed trail and the fist (or foot) flying out to where the hit lands.
+      const strike = f.state === 'attack' && k > 0.35
+      const foot = f.move === 'low' || f.move === 'air' || (f.move === 'special2' && p.hip[1] < 70) || (f.move === 'special' && moveOf(f)?.level === 'high')
+      if (strike && foot && !reduced) {
+        // Swoosh along the path the real foot just travelled.
+        for (let i = 1; i < rig.feet.length; i++) {
+          const [ax, ay] = rig.feet[i - 1], [bx2, by2] = rig.feet[i]
+          o.lineStyle((6 + i * 4) * zoom, 0xffffff, 0.12 + 0.1 * i * k).lineBetween(ax, ay, bx2, by2)
+        }
+      }
+      if (strike && !foot) {
+        const tip = p.fHand
         const from: Pt = foot ? [10, tip[1] + 10] : [20, Math.min(tip[1], ART_H * 0.62)]
         const tx = X(tip), ty = Y(tip)
         o.lineStyle(16 * zoom, 0xffffff, 0.35 * k).lineBetween(X(from), Y(from), tx, ty)
         o.lineStyle(7 * zoom, body, 0.9 * k).lineBetween(X(from), Y(from), tx, ty)
-        o.fillStyle(0x0b0b0f, 1).fillCircle(tx, ty, 17 * zoom)
-        o.fillStyle(body, 1).fillCircle(tx, ty, 13 * zoom)
-        o.fillStyle(0xffffff, 0.85).fillCircle(tx - 4 * zoom * facing, ty - 4 * zoom, 4 * zoom)
+        if (!rig.fist) {
+          o.fillStyle(0x0b0b0f, 1).fillCircle(tx, ty, 17 * zoom)
+          o.fillStyle(body, 1).fillCircle(tx, ty, 13 * zoom)
+          o.fillStyle(0xffffff, 0.85).fillCircle(tx - 4 * zoom * facing, ty - 4 * zoom, 4 * zoom)
+        }
+      }
+      if (rig.fist) {
+        const show = !foot && r.fistReach > 0.35 && (strike || f.state === 'win')
+        if (show) {
+          const tip = p.fHand
+          rig.fist.setVisible(true).setPosition(X(tip), Y(tip)).setScale(facing * s * 1.2 * (0.85 + 0.15 * r.fistReach), s * 1.2 * (0.85 + 0.15 * r.fistReach)).setRotation(facing * r.fist * DEG)
+        } else rig.fist.setVisible(false)
       }
       if (f.state === 'blockstun') {
         const cy = Y([0, f.crouchBlock ? 90 : 170])

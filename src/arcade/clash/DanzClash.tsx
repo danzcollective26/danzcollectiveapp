@@ -229,7 +229,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
         <button type="button" className="clash-back" onClick={onBack}>← BIBLIOTECA</button>
         <p className="clash-kicker">NUEVO / LUCHA · 12 DEL ESTUDIO</p>
         <h1>TEKNO <span>K.O.</span></h1>
-        <p className="clash-sub">Lucha 1 contra 1 del estudio. Los 12 del estudio. Ya puedes pelear con 6; el resto llega con sus retratos.</p>
+        <p className="clash-sub">Lucha 1 contra 1 del estudio. Los 12 del estudio, todos listos para pelear.</p>
       </header>
       <div className="clash-menu-grid">
         <fieldset className="clash-field"><legend>MODO</legend>

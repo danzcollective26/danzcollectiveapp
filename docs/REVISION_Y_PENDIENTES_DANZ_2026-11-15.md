@@ -5,6 +5,15 @@
 comprobadas, lo pendiente y lo aplazado. Este es el registro general vigente;
 las especificaciones antiguas siguen siendo referencias históricas.
 
+## Revisión visual del 10 de diciembre de 2026
+
+| ID | Petición | Estado de la rama de prueba | Siguiente comprobación |
+| --- | --- | --- | --- |
+| PB-ARTE | Dar volumen y una identidad visual propia a la mesa | El Antro implementado. Se comprueban en Chromium el lanzamiento, las palas, la pausa y los turnos. | Valorar en el móvil el contraste de la bola y la lectura de las rutas. |
+| KO-POSES | Diferenciar los golpes y doblar las rodillas al agacharse | Seis poses dibujadas por luchador. Pruebas de fotogramas activos, alternancia de puños y alineación de los pies. | Valorar la lectura del directo, cruzado y barrido durante un combate en el móvil. |
+
+Las capturas y el alcance están en [la hoja de ruta de ARCADANZ](ARCADANZ_ROADMAP.md). Ambos cambios quedan pendientes de aprobación para producción.
+
 ## 1. Primero: trabajo de Arena con Gemini
 
 - [Memoria completa de Arena DANZ](https://chatgpt.com/library?file_id=libfile_453f366222a081918786ed22444eea9d&account_id=personal).
@@ -772,6 +781,7 @@ Propuestas aún abiertas: ronda de 3 minutos (requiere reescalar los tiempos del
 - Siguiente acción: prueba del propietario en el móvil con la preview.
 - 07/12 (tarde): el propietario seguía viendo TEKNO K.O. con siluetas. Integrados los 7 retratos cel-shading como sprites recortados (`public/arcade/tekno-ko/`, ~40 KB cada uno) y caras en selección y marcador. Plantilla jugable con nombres aprobados: JUANFRANELA, CHICHA-BASS, JOKANNON, LUISMÍSIL, M$M, RON007 y MONOLITO, con especiales de la biblia de personajes; los otros 5 aparecen bloqueados como «Próximamente». Animación por recorte (agacharse, inclinación, estela de golpe, destello al recibir, brillo del DROP); aún no hay sprites por fotograma. Ids internos `chicharro`/`roncero` conservados. Retratos todavía pendientes de aprobación formal; equilibrio de movimientos sin revisar en partida real.
 - 08/12: el propietario detectó luchadores mezclados: la foto usada para M$M era la de BAULDOZER (y al revés). Fotos intercambiadas fuera del repositorio; M$M queda bloqueado hasta regenerar su retrato con la foto correcta (cuota ZeroGPU agotada hasta ~10:00). «Otro nivel» pedido: animaciones reales, escenarios, pantallas arcade y especiales visibles. Hecho: selección estilo arcade (12 casillas, vista VS de cuerpo entero, elegir P1/rival), pantalla VS al empezar con frase de cada luchador, corte de DROP con la cara, K.O. grande, escenarios «La noche» (cabina DANZ, focos, público que bota al ritmo) y «El estudio» (mesa de música, maniquí, impresora 3D), proyectiles propios (alfileres, cerilla, misil, billetes) y un DROP visual por luchador (perro con ovillo, ondas de bajo, puño impreso gigante, misil, confeti, mirilla de Lista negra). Pendiente: retratos de M$M, BAULDOZER, COSA NOSTRA, LEÓNIDAS, TOMYHAWK y ALPIXEL; poses dibujadas por luchador para animación real.
+- 10/12: comprobadas las 12 fotos fuera del repositorio: `mesm.jpg` ya es Mike y `bauldozer.jpg` es Bau; los 6 retratos que había en el juego corresponden a su persona (el único mal era el antiguo de M$M, ya retirado). Generados en el PC del propietario los retratos de M$M (foto correcta), BAULDOZER, LEÓNIDAS, TOMYHAWK y ALPIXEL; recortados por el contorno blanco y añadidos como jugables con especiales de la biblia de personajes, proyectiles (hacha, píxel muerto) y DROP visual propio. CHICHA-BASS recortado de nuevo: el pantalón blanco salía transparente. COSA NOSTRA salió apaisado y sin piernas (la foto es una captura girada); repetido con `tk_cosa.py` sobre un recorte vertical (semilla 7, con zapatos) y añadido como jugable (pesado: Cláusula, Fotocopa, Toma falsa y DROP AfterMovie). Los 12 del estudio ya son jugables. Animación por piezas: cada retrato se corta en pierna trasera, pierna delantera, torso, cabeza y puño, que giran en cadera, cintura y cuello (guardia que respira, pasos alternos, agacharse abriendo piernas, salto encogido, barrido y patada con la pierna, puño que sale disparado, cabeza hacia atrás al recibir, caída con rebote, estela fantasma, polvo al aterrizar). En el menú y la VS los retratos respiran, la cara elegida rebota y un brillo cruza las tarjetas. Verificado: build, `npm test` (353/353) y Playwright de TEKNO K.O. 9/9 en escritorio, tableta y móvil emulados; sin probar en móvil real. Pendiente: aprobación de los retratos nuevos y equilibrio de los 5 luchadores nuevos en partida real.
 
 ## Peticiones del 08/12/2026 — pinball v2, duelos y Heist
 

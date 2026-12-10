@@ -1,5 +1,15 @@
 # DANZ: mejoras y próximos juegos
 
+## 10 de diciembre · El Antro y TEKNO K.O.
+
+En la rama de prueba, El Antro lleva una ilustración original serigrafiada, vinilos de rebote, guías metálicas, gomas y herrajes alineados con las colisiones. El arte fijo se dibuja al cargar y al redimensionar. Las luces, los impactos, la bola y las palas se dibujan durante la partida. Esta revisión parte de la mesa de producción. Amazonia y Jokano siguen su desarrollo en la rama de tres mesas.
+
+TEKNO K.O. incorpora la plantilla de doce personajes del PR 146. Cada uno tiene seis dibujos de cuerpo entero para guardia, agachado, directo, cruzado, gancho ascendente y barrido. El motor escoge la pose según el movimiento y sus fotogramas de contacto y recuperación. Los ataques de varios impactos alternan brazo. Los retratos, las selecciones de escenario, los controles y los datos de combate siguen disponibles. Las pruebas incluyen imágenes con ambos pies a la misma altura de referencia y el acceso sin conexión después de preparar la PWA.
+
+Capturas del juego en Chromium. [Mesa El Antro](qa/arcade-visual/el-antro.webp) · [Seis poses de Chicha-Bass](qa/arcade-visual/tekno-ko.webp).
+
+Pendiente de aprobación visual en un teléfono físico antes de pasar a producción.
+
 Actualizado: 16 de noviembre de 2026. Este documento distingue el trabajo actual de las propuestas de futuro. Las diez mejoras están aceptadas como línea de trabajo progresiva; Arena y Persecución están publicados dentro de DANZ Collecta; DANZPORTER (antes Kart Mini) tiene tres modos locales, presentación 3D, garaje mecánico, daños y boxes publicados (PR 34–38), con validación GPU pendiente.
 
 Registro general de tareas, decisiones, dependencias y evidencia vigente:
