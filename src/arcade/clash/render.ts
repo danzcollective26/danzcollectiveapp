@@ -299,6 +299,20 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
         o.fillStyle(0xd8dde8, 1).fillRect(dir > 0 ? x - 22 * z : x - 10 * z, y - 8 * z, 32 * z, 16 * z)
         o.fillStyle(0xe8213a, 1).fillTriangle(x + dir * 10 * z, y - 8 * z, x + dir * 10 * z, y + 8 * z, x + dir * 26 * z, y)
         o.fillStyle(0x3a3a40, 1).fillTriangle(x - dir * 22 * z, y - 8 * z, x - dir * 14 * z, y - 8 * z, x - dir * 26 * z, y - 18 * z).fillTriangle(x - dir * 22 * z, y + 8 * z, x - dir * 14 * z, y + 8 * z, x - dir * 26 * z, y + 18 * z)
+      } else if (look === 'axe') {
+        // Spinning toy axe: wooden handle and a grey blade.
+        const a = reduced ? 0 : time / 40 * dir
+        const hx = Math.cos(a) * 26 * z, hy = Math.sin(a) * 26 * z
+        o.lineStyle(7 * z, 0xa8743a, 1).lineBetween(x - hx, y - hy, x + hx, y + hy)
+        o.fillStyle(0xc9ced8, 1).fillTriangle(x + hx, y + hy, x + hx * 0.4 - hy * 0.9, y + hy * 0.4 + hx * 0.9, x + hx * 0.4 + hy * 0.2, y + hy * 0.4 - hx * 0.2)
+        o.lineStyle(2 * z, 0x0b0b0f, 1).strokeTriangle(x + hx, y + hy, x + hx * 0.4 - hy * 0.9, y + hy * 0.4 + hx * 0.9, x + hx * 0.4 + hy * 0.2, y + hy * 0.4 - hx * 0.2)
+      } else if (look === 'pixel') {
+        // A dead pixel crawling on the floor, flickering through RGB before it pops.
+        const c = [0xff2f6d, 0x3fff8f, 0x3fd0ff][Math.floor(time / 90) % 3]
+        const k = reduced ? 1 : 1 + Math.sin(time / 60) * 0.12
+        o.fillStyle(0x0b0b0f, 1).fillRect(x - 20 * z * k, y - 20 * z * k, 40 * z * k, 40 * z * k)
+        o.fillStyle(c, 1).fillRect(x - 15 * z * k, y - 15 * z * k, 30 * z * k, 30 * z * k)
+        o.fillStyle(0xffffff, 0.8).fillRect(x - 15 * z * k, y - 15 * z * k, 10 * z * k, 10 * z * k)
       } else {
         o.fillStyle(hex(owner.accent), 1).fillRect(x - (p.w / 2) * z, sy(p.y + p.h / 2), p.w * z, p.h * z)
         o.lineStyle(2 * z, hex(owner.color), 1).lineBetween(sx(p.x - p.vx * 3), y, sx(p.x - p.vx * 7), y)
@@ -363,6 +377,38 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
           const cy = dy - 150 * z, r = (90 - 30 * Math.min(1, t * 2)) * z
           fx.lineStyle(6 * z, 0xff2f2f, 0.95).strokeCircle(dx, cy, r).lineBetween(dx - r * 1.4, cy, dx - r * 0.5, cy).lineBetween(dx + r * 0.5, cy, dx + r * 1.4, cy).lineBetween(dx, cy - r * 1.4, dx, cy - r * 0.5).lineBetween(dx, cy + r * 0.5, dx, cy + r * 1.4)
           fx.fillStyle(0xffd400, 0.12).fillRect(0, 0, this.scale.width, this.scale.height)
+          break
+        }
+        case 'leonidas': {
+          // A giant gold record drops onto the rival.
+          const y = dy - (620 - 470 * Math.min(1, t * 1.4)) * z, r = 110 * z
+          fx.fillStyle(0xffc93f, 1).fillCircle(dx, y - r, r); fx.lineStyle(4 * z, 0x8a5a10, 1).strokeCircle(dx, y - r, r).strokeCircle(dx, y - r, r * 0.66)
+          fx.fillStyle(0xd8202c, 1).fillCircle(dx, y - r, r * 0.3); fx.fillStyle(0x0b0b0f, 1).fillCircle(dx, y - r, 6 * z)
+          fx.fillStyle(0xffffff, 0.5).fillTriangle(dx - r * 0.5, y - r * 1.6, dx - r * 0.2, y - r * 1.75, dx - r * 0.75, y - r * 1.2)
+          break
+        }
+        case 'bauldozer':
+          // The stage comes down: truss bars and boxes falling.
+          for (let i = 0; i < 6; i++) {
+            const fy = dy - (700 - ((t * 900 + i * 110) % 700)) * z, fxx = dx + (i - 2.5) * 50 * z
+            if (i % 2) fx.fillStyle(0x3b3448, 1).fillRect(fxx - 50 * z, fy - 8 * z, 100 * z, 16 * z)
+            else fx.fillStyle(0x1b1526, 1).fillRect(fxx - 26 * z, fy - 26 * z, 52 * z, 52 * z)
+            fx.lineStyle(3 * z, 0xffd21f, 1).strokeRect(fxx - 26 * z, fy - (i % 2 ? 8 : 26) * z, 52 * z, (i % 2 ? 16 : 52) * z)
+          }
+          break
+        case 'tomyhawk':
+          for (let i = 0; i < 10; i++) {
+            const ax = dx + Math.sin(i * 5.1) * 180 * z, ay = dy - (640 - ((t * 1000 + i * 70) % 640)) * z, a = (reduced ? 0 : time / 60) + i
+            fx.lineStyle(6 * z, 0xa8743a, 1).lineBetween(ax - Math.cos(a) * 22 * z, ay - Math.sin(a) * 22 * z, ax + Math.cos(a) * 22 * z, ay + Math.sin(a) * 22 * z)
+            fx.fillStyle(0xc9ced8, 1).fillCircle(ax + Math.cos(a) * 22 * z, ay + Math.sin(a) * 22 * z, 12 * z)
+          }
+          break
+        case 'alpixel': {
+          // Export progress bar; at 100 % the screen glitches.
+          const bw = 300 * z, bx = dx - bw / 2, by = dy - 340 * z
+          fx.fillStyle(0x0b0b0f, 0.9).fillRect(bx - 6 * z, by - 6 * z, bw + 12 * z, 40 * z)
+          fx.fillStyle(0x30e6ff, 1).fillRect(bx, by, bw * Math.min(1, t * 1.2), 28 * z)
+          if (t > 0.8 && !reduced) for (let i = 0; i < 8; i++) fx.fillStyle([0xff2fd6, 0x30e6ff, 0x3fff8f][i % 3], 0.35).fillRect(0, ((i * 97 + time / 3) % this.scale.height), this.scale.width, 10 * z)
           break
         }
         case 'mesm':

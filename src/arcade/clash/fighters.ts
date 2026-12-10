@@ -14,7 +14,7 @@ export type HitLevel = 'high' | 'mid' | 'low' | 'throw'
 export type MoveSlot = 'jab' | 'heavy' | 'low' | 'air' | 'throw' | 'special' | 'special2' | 'antiair' | 'super'
 
 /** Drawing used for a projectile; the hitbox stays the plain rectangle in the engine. */
-export type ShotLook = 'pins' | 'match' | 'bills' | 'missile' | 'tag'
+export type ShotLook = 'pins' | 'match' | 'bills' | 'missile' | 'axe' | 'pixel' | 'tag'
 export interface ProjectileData { speed: number; w: number; h: number; y: number; life: number; look?: ShotLook }
 export interface MoveData {
   name: string
@@ -45,7 +45,7 @@ export interface MoveData {
 }
 
 export interface FighterDef {
-  id: 'juanfranela' | 'chicharro' | 'jokannon' | 'luismisil' | 'mesm' | 'roncero' | 'monolito'
+  id: 'juanfranela' | 'chicharro' | 'jokannon' | 'luismisil' | 'mesm' | 'roncero' | 'leonidas' | 'bauldozer' | 'tomyhawk' | 'monolito' | 'alpixel'
   name: string
   studio: string
   initials: string
@@ -153,6 +153,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
     id: 'mesm', name: 'M$M', studio: 'Impresión · tramposo', initials: 'M$', color: '#f2c230', accent: '#f4f0e6',
     walk: 4.9, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.8, health: 1000,
     quotes: { intro: '¿Cuánto cuesta esta pista?', win: 'Comprado. Con factura.', super: '¡LO COMPRO TODO!' },
+    rig: { fist: [0.46, 0.33, 0.2, 0.12] },
     moves: {
       ...common,
       heavy: { name: 'Reloj de oro', startup: 9, active: 4, recovery: 18, damage: 94, hitstun: 20, blockstun: 14, push: 5, box: [40, 120, 100, 46], level: 'mid', advance: 2 },
@@ -160,6 +161,62 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
       special2: { name: 'Inversión', startup: 16, active: 5, recovery: 22, damage: 125, hitstun: 26, blockstun: 16, push: 9, box: [35, 80, 95, 100], level: 'mid', advance: 4, armor: [3, 16], knockdown: true },
       antiair: { name: 'Cadenazo', startup: 4, active: 9, recovery: 25, damage: 105, hitstun: 28, blockstun: 16, push: 3, box: [10, 140, 90, 140], level: 'mid', invuln: [1, 8], rise: 9, launch: 11, knockdown: true },
       super: { name: 'DROP: Lo compro todo', startup: 8, active: 28, recovery: 28, damage: 52, hitstun: 22, blockstun: 12, push: 2, box: [10, 0, 160, 250], level: 'mid', advance: 7, hits: 5, invuln: [1, 10], knockdown: true },
+    },
+  },
+  leonidas: {
+    id: 'leonidas', name: 'LEÓNIDAS', studio: 'Música y sello · agarres', initials: 'LE', color: '#d8202c', accent: '#c9923a',
+    walk: 4.5, backWalk: 3.9, jumpVelocity: 19, jumpSpeed: 5.2, health: 1080,
+    quotes: { intro: '¡Esto es DANZ!', win: 'Esta noche cenamos en la pista.', super: '¡DISCO DE ORO!' },
+    rig: { fist: [0.52, 0.36, 0.2, 0.12] },
+    moves: {
+      ...common,
+      heavy: { name: 'Escudazo', startup: 10, active: 4, recovery: 19, damage: 100, hitstun: 20, blockstun: 14, push: 6, box: [40, 110, 100, 60], level: 'mid', advance: 2 },
+      special: { name: 'Fichaje', startup: 7, active: 3, recovery: 30, damage: 145, hitstun: 40, blockstun: 0, push: 6, box: [30, 60, 75, 150], level: 'throw', advance: 3, knockdown: true },
+      special2: { name: '¡Esto es DANZ!', startup: 13, active: 5, recovery: 22, damage: 110, hitstun: 24, blockstun: 16, push: 16, box: [40, 40, 110, 90], level: 'mid', advance: 3, knockdown: true },
+      antiair: { name: 'Contrato blindado', startup: 4, active: 9, recovery: 26, damage: 120, hitstun: 32, blockstun: 0, push: 8, box: [10, 150, 90, 150], level: 'mid', invuln: [1, 7], rise: 8, launch: 6, knockdown: true },
+      super: { name: 'DROP: Disco de oro', startup: 6, active: 20, recovery: 32, damage: 64, hitstun: 26, blockstun: 12, push: 3, box: [20, 0, 130, 260], level: 'mid', advance: 7, hits: 5, invuln: [1, 10], knockdown: true },
+    },
+  },
+  bauldozer: {
+    id: 'bauldozer', name: 'BAULDOZER', studio: 'Producción · cargas', initials: 'BZ', color: '#ffd21f', accent: '#0b0b0f',
+    walk: 4.6, backWalk: 4, jumpVelocity: 19, jumpSpeed: 5.4, health: 1060,
+    quotes: { intro: 'Esto lo monto yo.', win: 'Hecho a medida.', super: '¡DESMONTAJE!' },
+    rig: { fist: [0.5, 0.35, 0.2, 0.12] },
+    moves: {
+      ...common,
+      heavy: { name: 'Flight case', startup: 11, active: 5, recovery: 20, damage: 104, hitstun: 22, blockstun: 15, push: 7, box: [40, 60, 105, 90], level: 'mid', advance: 2 },
+      special: { name: 'Carretilla', startup: 12, active: 14, recovery: 24, damage: 115, hitstun: 26, blockstun: 16, push: 10, box: [30, 30, 100, 130], level: 'mid', advance: 13, armor: [4, 14], knockdown: true },
+      special2: { name: 'Truss', startup: 13, active: 6, recovery: 24, damage: 90, hitstun: 22, blockstun: 12, push: 6, box: [30, 0, 200, 50], level: 'low', knockdown: true },
+      antiair: { name: 'Mesa personalizada', startup: 5, active: 10, recovery: 26, damage: 105, hitstun: 28, blockstun: 16, push: 5, box: [10, 140, 90, 140], level: 'mid', armor: [1, 9], rise: 6, launch: 10, knockdown: true },
+      super: { name: 'DROP: Desmontaje', startup: 8, active: 26, recovery: 30, damage: 58, hitstun: 24, blockstun: 12, push: 3, box: [10, 0, 170, 280], level: 'mid', advance: 12, hits: 5, invuln: [1, 10], knockdown: true },
+    },
+  },
+  tomyhawk: {
+    id: 'tomyhawk', name: 'TOMYHAWK', studio: 'Música y sello · distancia', initials: 'TH', color: '#2fbf4f', accent: '#a8743a',
+    walk: 4.9, backWalk: 4.5, jumpVelocity: 20, jumpSpeed: 5.8, health: 980,
+    quotes: { intro: 'Afilando el lanzamiento.', win: 'Corte final.', super: '¡LLUVIA DE HACHAS!' },
+    rig: { fist: [0.52, 0.37, 0.2, 0.12] },
+    moves: {
+      ...common,
+      heavy: { name: 'Hachazo', startup: 11, active: 4, recovery: 19, damage: 96, hitstun: 20, blockstun: 14, push: 5, box: [40, 120, 125, 50], level: 'mid' },
+      special: { name: 'Bumerán', startup: 13, active: 1, recovery: 24, damage: 72, hitstun: 20, blockstun: 12, push: 4, box: [40, 130, 40, 40], level: 'mid', projectile: { speed: 9, w: 54, h: 44, y: 150, life: 120, look: 'axe' } },
+      special2: { name: 'Single', startup: 9, active: 6, recovery: 20, damage: 70, hitstun: 18, blockstun: 12, push: 4, box: [40, 110, 160, 30], level: 'mid', advance: 4 },
+      antiair: { name: 'Molinete', startup: 3, active: 12, recovery: 26, damage: 104, hitstun: 28, blockstun: 16, push: 3, box: [0, 140, 110, 160], level: 'mid', invuln: [1, 8], rise: 6, launch: 11, hits: 2, knockdown: true },
+      super: { name: 'DROP: Lluvia de hachas', startup: 10, active: 24, recovery: 30, damage: 56, hitstun: 22, blockstun: 12, push: 2, box: [20, 0, 170, 300], level: 'mid', advance: 6, hits: 5, invuln: [1, 10], knockdown: true },
+    },
+  },
+  alpixel: {
+    id: 'alpixel', name: 'ALPIXEL', studio: 'Vídeo y diseño · glitch', initials: 'AP', color: '#ff2fd6', accent: '#30e6ff',
+    walk: 5.1, backWalk: 4.6, jumpVelocity: 21, jumpSpeed: 6, health: 960,
+    quotes: { intro: 'Esto no es un bug, es una feature.', win: 'Error 404: rival no encontrado.', super: '¡EXPORTANDO!' },
+    rig: { fist: [0.49, 0.35, 0.2, 0.12] },
+    moves: {
+      ...common,
+      heavy: { name: 'Gimbal', startup: 9, active: 4, recovery: 18, damage: 92, hitstun: 20, blockstun: 14, push: 5, box: [40, 120, 105, 46], level: 'mid', advance: 2 },
+      special: { name: 'Píxel muerto', startup: 11, active: 1, recovery: 22, damage: 74, hitstun: 20, blockstun: 12, push: 4, box: [40, 40, 40, 40], level: 'mid', projectile: { speed: 4, w: 40, h: 40, y: 30, life: 140, look: 'pixel' } },
+      special2: { name: 'Render', startup: 16, active: 6, recovery: 22, damage: 112, hitstun: 24, blockstun: 14, push: 8, box: [35, 90, 120, 90], level: 'mid', advance: 3, knockdown: true },
+      antiair: { name: 'Pantallazo azul', startup: 3, active: 9, recovery: 26, damage: 100, hitstun: 28, blockstun: 16, push: 3, box: [10, 140, 80, 150], level: 'mid', invuln: [1, 10], rise: 9, launch: 11, knockdown: true },
+      super: { name: 'DROP: Exportar', startup: 10, active: 24, recovery: 30, damage: 58, hitstun: 24, blockstun: 12, push: 3, box: [10, 0, 170, 280], level: 'mid', advance: 8, hits: 5, invuln: [1, 12], knockdown: true },
     },
   },
   monolito: {
@@ -179,14 +236,14 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
 }
 
-/** Playable fighters (they have finished art). M$M waits for a corrected portrait. */
-export const FIGHTER_IDS: FighterDef['id'][] = ['juanfranela', 'chicharro', 'jokannon', 'luismisil', 'roncero', 'monolito']
+/** Playable fighters (they have finished art). COSA NOSTRA waits for a portrait in full-body format. */
+export const FIGHTER_IDS: FighterDef['id'][] = ['juanfranela', 'chicharro', 'jokannon', 'luismisil', 'mesm', 'roncero', 'leonidas', 'bauldozer', 'tomyhawk', 'monolito', 'alpixel']
 /** The 12 approved fighters in roster (photo) order; entries without id are still locked. */
 export const ROSTER: { name: string; id?: FighterDef['id'] }[] = [
   { name: 'JUANFRANELA', id: 'juanfranela' }, { name: 'CHICHA-BASS', id: 'chicharro' }, { name: 'JOKANNON', id: 'jokannon' },
-  { name: 'LUISMÍSIL', id: 'luismisil' }, { name: 'M$M' }, { name: 'RON007', id: 'roncero' },
-  { name: 'COSA NOSTRA' }, { name: 'LEÓNIDAS' }, { name: 'BAULDOZER' },
-  { name: 'TOMYHAWK' }, { name: 'MONOLITO', id: 'monolito' }, { name: 'ALPIXEL' },
+  { name: 'LUISMÍSIL', id: 'luismisil' }, { name: 'M$M', id: 'mesm' }, { name: 'RON007', id: 'roncero' },
+  { name: 'COSA NOSTRA' }, { name: 'LEÓNIDAS', id: 'leonidas' }, { name: 'BAULDOZER', id: 'bauldozer' },
+  { name: 'TOMYHAWK', id: 'tomyhawk' }, { name: 'MONOLITO', id: 'monolito' }, { name: 'ALPIXEL', id: 'alpixel' },
 ]
 export const UPCOMING_FIGHTERS = ROSTER.filter(r => !r.id || !FIGHTER_IDS.includes(r.id)).map(r => r.name)
 export const fighterArt = (id: FighterDef['id']) => `/arcade/tekno-ko/${id}.webp`
