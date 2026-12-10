@@ -39,6 +39,8 @@ export type PinballState = {
   counts: Record<MissionKey, number>
   missions: Mission[]
   missionsDone: boolean[]
+  /** Multiball: balls in play besides the main one. Every point counts double while it is above 0. */
+  extraBalls: number
 }
 
 export const MISSION_BONUS = 100_000
@@ -52,7 +54,7 @@ export function multiplierFor(chain: number) { return chain >= 12 ? 5 : chain >=
 export const JOKANO_TEXT: TableText = { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'BALL SAVE. Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '' }
 
 export function createPinball(best = 0, text: TableText = JOKANO_TEXT, dropCount = 4, missions: Mission[] = []): PinballState {
-  return { counts: { letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0 }, missions, missionsDone: missions.map(() => false), phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
+  return { counts: { letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0, multiballs: 0 }, missions, missionsDone: missions.map(() => false), extraBalls: 0, phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
     jko: [false, false, false], miniLit: false, minis: 0, superLit: false, ballSaveUntil: 0, nudges: 0, rage: null, rageDone: 0,
     stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: text.idle, best }
 }
@@ -67,7 +69,7 @@ export function launch(s: PinballState, now: number): PinballState {
 
 function add(s: PinballState, base: number, now: number) {
   const rage = s.rage && s.rage.until > now ? s.rage.multiplier : 1
-  return Math.round(base * s.multiplier * rage)
+  return Math.round(base * s.multiplier * rage * (s.extraBalls > 0 ? 2 : 1))
 }
 
 export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): PinballState {
@@ -94,7 +96,11 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
   }
   if (kind === 'jko' || (kind === 'saucer' && !s.jko[index])) {
     s.jko[index] = true
-    if (s.jko.every(Boolean)) { s.jko = [false, false, false]; s.counts.letterSets++; base += 25_000; s.superLit = true; s.message = `${s.text.letters.join('-')}. Super Jackpot en el loop.` }
+    if (s.jko.every(Boolean)) {
+      s.jko = [false, false, false]; s.counts.letterSets++; base += 25_000; s.superLit = true; s.message = `${s.text.letters.join('-')}. Super Jackpot en el loop.`
+      // Every second set of letters starts a three-ball multiball (if one is not running already).
+      if (s.counts.letterSets % 2 === 0 && s.extraBalls === 0) { s.extraBalls = 2; s.counts.multiballs++; s.message = '¡MULTIBALL! Tres bolas, puntos dobles.' }
+    }
   }
   if (MAJOR.includes(kind)) {
     s.chain = now - s.lastMajorAt <= CHAIN_MS ? s.chain + 1 : 1
@@ -118,7 +124,7 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
   s.score += add(s, base, now)
   // Missions pay a flat bonus once per session.
   s.missions.forEach((m, i) => {
-    if (!s.missionsDone[i] && s.counts[m.key] >= m.target) { s.missionsDone[i] = true; s.score += MISSION_BONUS; s.message = `MISIÓN CUMPLIDA · ${m.label}` }
+    if (!s.missionsDone[i] && s.counts[m.key] >= m.target) { s.missionsDone[i] = true; s.score += MISSION_BONUS; if (!/MULTIBALL|JACKPOT|COMPLETADO/.test(s.message)) s.message = `MISIÓN CUMPLIDA · ${m.label}` }
   })
   if (s.score > s.best) s.best = s.score
   return s
@@ -139,9 +145,16 @@ export function drain(prev: PinballState, now: number): PinballState {
   if (prev.phase === 'playing' && now < prev.ballSaveUntil) return { ...prev, phase: 'launch', message: prev.text.save }
   const bonus = prev.phase === 'tilt' ? 0 : ballBonus(prev)
   const score = prev.score + bonus
-  const base = { ...prev, score, best: Math.max(prev.best, score), stats: { ramps: 0, loops: 0, drops: 0 }, rage: null, chain: 0, multiplier: 1 }
+  const base = { ...prev, score, best: Math.max(prev.best, score), stats: { ramps: 0, loops: 0, drops: 0 }, rage: null, chain: 0, multiplier: 1, extraBalls: 0 }
   if (prev.ball >= prev.balls) return { ...base, phase: 'over', message: `FIN DE LA SESIÓN · ${score.toLocaleString('es-ES')}` }
   return readyBall({ ...base, ball: prev.ball + 1, message: bonus ? `BONUS ${bonus.toLocaleString('es-ES')}` : 'TILT. Bonus perdido.' })
+}
+
+/** One ball of a multiball drained while others are still in play: no bonus, the session goes on. */
+export function drainExtra(prev: PinballState): PinballState {
+  if (prev.extraBalls <= 0) return prev
+  const extraBalls = prev.extraBalls - 1
+  return { ...prev, extraBalls, message: extraBalls ? 'Quedan dos bolas.' : 'Fin del multiball.' }
 }
 
 /** Nudge: three per ball; the third warns, the fourth tilts (flippers die, bonus lost, the game goes on). */

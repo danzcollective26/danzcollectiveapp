@@ -19,6 +19,8 @@ export type TableHooks = {
   onLaunchReady: () => void
   /** The ball is resting in the plunger lane during play (a weak launch fell back). */
   onLaneRest: () => void
+  /** One of several balls drained while others are still in play (multiball). */
+  onExtraDrain: () => void
   view: () => TableView
   reduced: boolean
 }
@@ -32,6 +34,8 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
   const def = hooks.def, L = def.layout, P = def.palette
   class TableScene extends Phaser.Scene {
     ball!: MatterJS.BodyType
+    /** Multiball: balls in play besides the main one. */
+    extras: MatterJS.BodyType[] = []
     flippers: Flipper[] = []
     drops: MatterJS.BodyType[] = []
     art!: Phaser.GameObjects.Graphics
@@ -40,7 +44,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     cooldown = new Map<string, number>()
     flash = new Map<string, number>()
     acc = 0
-    held: { until: number } | null = null
+    held: { until: number; ball: MatterJS.BodyType } | null = null
     laneRestAt = 0
     still = { x: 0, y: 0, since: 0 }
     constructor() { super('TableScene') }
@@ -88,25 +92,28 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       }
       flipper(102, 566, 1, 64, 'left'); flipper(224, 566, -1, 64, 'right')
       if (L.miniFlipper) flipper(L.miniFlipper.x, L.miniFlipper.y, L.miniFlipper.side, L.miniFlipper.len, L.miniFlipper.side === 1 ? 'left' : 'right')
-      this.ball = m.add.circle(337, 608, 9, { label: 'ball', restitution: 0.32, friction: 0.002, frictionAir: 0.0006, density: 0.004 })
+      this.ball = this.newBall(337, 608)
       m.world.on('collisionstart', (event: { pairs: { bodyA: MatterJS.BodyType; bodyB: MatterJS.BodyType }[] }) => {
         for (const pair of event.pairs) {
-          const other = pair.bodyA === this.ball ? pair.bodyB : pair.bodyB === this.ball ? pair.bodyA : null
-          if (other) this.touch(other)
+          const a = pair.bodyA.label === 'ball', b = pair.bodyB.label === 'ball'
+          if (a && !b) this.touch(pair.bodyB, pair.bodyA)
+          else if (b && !a) this.touch(pair.bodyA, pair.bodyB)
         }
       })
       this.art = this.add.graphics(); this.glow = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD); this.dyn = this.add.graphics()
       drawTableArt(this, this.art, def)
       this.drawFrame()
     }
-    vel() { return this.matter.body.getVelocity(this.ball) }
-    touch(body: MatterJS.BodyType) {
-      const [name, idx] = body.label.split('-'), index = Number(idx ?? 0), now = this.time.now, b = this.ball, v = this.vel()
+    newBall(x: number, y: number) { return this.matter.add.circle(x, y, 9, { label: 'ball', restitution: 0.32, friction: 0.002, frictionAir: 0.0006, density: 0.004 }) }
+    get allBalls() { return [this.ball, ...this.extras] }
+    vel(b = this.ball) { return this.matter.body.getVelocity(b) }
+    touch(body: MatterJS.BodyType, b: MatterJS.BodyType) {
+      const [name, idx] = body.label.split('-'), index = Number(idx ?? 0), now = this.time.now, v = this.vel(b)
       const once = (key: string, ms: number) => { if ((this.cooldown.get(key) ?? 0) > now) return false; this.cooldown.set(key, now + ms); return true }
       if (name === 'pop') {
         const dx = b.position.x - body.position.x, dy = b.position.y - body.position.y, dd = Math.hypot(dx, dy) || 1
         this.matter.body.setVelocity(b, { x: dx / dd * 9, y: dy / dd * 9 }); this.flash.set(body.label, now + 120); hooks.onHit('pop', index)
-      } else if (name === 'sling' && this.onSlingFace(index) && once(body.label, 120)) {
+      } else if (name === 'sling' && this.onSlingFace(index, b) && once(body.label, 120)) {
         this.matter.body.setVelocity(b, { x: index === 0 ? 7 : -7, y: -6 }); this.flash.set(body.label, now + 120); hooks.onHit('sling', index)
       } else if (name === 'drop' && !hooks.view().drops[index]) {
         hooks.onHit('drop', index); this.flash.set(body.label, now + 160)
@@ -114,11 +121,11 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       else if ((name === 'loop' || name === 'ramp') && v.y < -2 && once(name, 700)) { hooks.onHit(name, 0); this.flash.set(name, now + 400) }
       else if (name === 'spinner' && Math.abs(v.y) > 2 && once('spinner', 90)) hooks.onHit('spinner', 0)
       else if (name === 'inlane' && once(body.label + body.position.x, 600)) hooks.onHit('inlane', 0)
-      else if (name === 'saucer' && !this.held && once('saucer', 1800)) { this.held = { until: now + 1100 }; this.flash.set('saucer', now + 1100); hooks.onHit('saucer', 0) }
+      else if (name === 'saucer' && !this.held && once('saucer', 1800)) { this.held = { until: now + 1100, ball: b }; this.flash.set('saucer', now + 1100); hooks.onHit('saucer', 0) }
     }
     /** Slings only kick from their rubber face (the hypotenuse); from behind they are plain walls. */
-    onSlingFace(index: number) {
-      const { x, y } = this.ball.position
+    onSlingFace(index: number, b: MatterJS.BodyType) {
+      const { x, y } = b.position
       const [ax, ay, bx, by] = index === 0 ? [69, 453, 95, 505] : [258, 453, 232, 505]
       const cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
       return index === 0 ? cross < 0 : cross > 0
@@ -140,17 +147,21 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         this.acc -= SUB_MS
         this.driveFlippers(c, SUB_MS)
         if (this.held && L.saucer) {
-          if (now < this.held.until) { this.matter.body.setPosition(b, { x: L.saucer.x, y: L.saucer.y }); this.matter.body.setVelocity(b, { x: 0, y: 0 }) }
-          else { this.matter.body.setVelocity(b, L.saucer.kick); this.held = null }
+          const hb = this.held.ball
+          if (now < this.held.until) { this.matter.body.setPosition(hb, { x: L.saucer.x, y: L.saucer.y }); this.matter.body.setVelocity(hb, { x: 0, y: 0 }) }
+          else { this.matter.body.setVelocity(hb, L.saucer.kick); this.held = null }
         }
         this.matter.world.step(SUB_MS)
         // Speed cap avoids tunnelling through thin walls.
-        const v = this.vel(), s = Math.hypot(v.x, v.y)
-        if (s > MAX_SPEED) this.matter.body.setVelocity(b, { x: v.x / s * MAX_SPEED, y: v.y / s * MAX_SPEED })
+        for (const ball of this.allBalls) {
+          const v = this.vel(ball), s = Math.hypot(v.x, v.y)
+          if (s > MAX_SPEED) this.matter.body.setVelocity(ball, { x: v.x / s * MAX_SPEED, y: v.y / s * MAX_SPEED })
+        }
       }
+      this.multiball(hooks.view().extraBalls)
       const v = this.vel(), inLane = b.position.x > 322 && b.position.y > 560 && Math.hypot(v.x, v.y) < 1.2
       // The full plunger always clears the arch: the launch speed scales with the table's slope.
-      if (inLane && c.plunger > 0) { this.matter.body.setVelocity(b, { x: 0, y: -(22 + c.plunger * 3) * Math.sqrt(L.gravity / 1.5) }); this.laneRestAt = 0 }
+      if (inLane && this.extras.length) { this.autoLaunch(b) } else if (inLane && c.plunger > 0) { this.matter.body.setVelocity(b, { x: 0, y: -(22 + c.plunger * 3) * Math.sqrt(L.gravity / 1.5) }); this.laneRestAt = 0 }
       // A ball that falls back into the lane can be launched again.
       if (inLane && c.plunger === 0) { if (!this.laneRestAt) this.laneRestAt = now; else if (now - this.laneRestAt > 700) { this.laneRestAt = 0; hooks.onLaneRest() } } else if (!inLane) this.laneRestAt = 0
       // Safety net: a ball that sits still on the playfield for 3 s gets a small nudge.
@@ -158,9 +169,30 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         if (Math.hypot(b.position.x - this.still.x, b.position.y - this.still.y) > 1.5) this.still = { x: b.position.x, y: b.position.y, since: now }
         else if (now - this.still.since > 3000) { this.matter.body.setVelocity(b, { x: (b.position.x < 180 ? 2.5 : -2.5), y: -4 }); this.still.since = now }
       }
-      if (b.position.y > TABLE.h + 30) { this.held = null; hooks.onDrain(); this.placeInLane() }
+      if (b.position.y > TABLE.h + 30) {
+        if (this.held?.ball === b) this.held = null
+        if (this.extras.length) { this.matter.world.remove(b); this.ball = this.extras.shift()!; hooks.onExtraDrain() }
+        else { this.held = null; hooks.onDrain(); this.placeInLane() }
+      }
       this.drawDynamic()
     }
+    /** Spawns balls from the top of the shooter lane until the rules' count is met; drains extras that fell out. */
+    multiball(wanted: number) {
+      while (this.extras.length < wanted) {
+        const ball = this.newBall(312, 74 + this.extras.length * 4)
+        this.matter.body.setVelocity(ball, { x: -7 - this.extras.length * 1.5, y: -2 })
+        this.extras.push(ball)
+      }
+      for (const ball of [...this.extras]) {
+        const v = this.vel(ball)
+        if (ball.position.x > 322 && ball.position.y > 560 && Math.hypot(v.x, v.y) < 1.2) this.autoLaunch(ball)
+        if (ball.position.y > TABLE.h + 30) {
+          if (this.held?.ball === ball) this.held = null
+          this.matter.world.remove(ball); this.extras = this.extras.filter(e => e !== ball); hooks.onExtraDrain()
+        }
+      }
+    }
+    autoLaunch(ball: MatterJS.BodyType) { this.matter.body.setVelocity(ball, { x: 0, y: -24 * Math.sqrt(L.gravity / 1.5) }) }
     placeInLane() { this.matter.body.setPosition(this.ball, { x: 337, y: 608 }); this.matter.body.setVelocity(this.ball, { x: 0, y: 0 }); hooks.onLaunchReady() }
     nudge(dx: number) { const v = this.vel(); this.matter.body.setVelocity(this.ball, { x: v.x + dx, y: v.y - 2.5 }); if (!hooks.reduced) this.cameras.main.shake(120, 0.006) }
     drawFrame() {
@@ -199,10 +231,12 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         g.lineStyle(4, P.accent, 1).lineBetween(x - hx * 0.8, y - hy * 0.8, x + hx * 0.8, y + hy * 0.8)
         g.fillStyle(P.accent3).fillCircle(f.pivot.x, f.pivot.y, 5)
       }
-      const p = this.ball.position
-      g.fillStyle(0x000000, 0.35).fillCircle(p.x + 2, p.y + 3, 9)
-      g.fillStyle(0xd9d9de).fillCircle(p.x, p.y, 9); g.fillStyle(0xffffff, 0.85).fillCircle(p.x - 3, p.y - 3, 3)
-      g.fillStyle(0x7a7a84, 0.6).fillCircle(p.x + 2.5, p.y + 2.5, 3)
+      for (const ball of this.allBalls) {
+        const p = ball.position
+        g.fillStyle(0x000000, 0.35).fillCircle(p.x + 2, p.y + 3, 9)
+        g.fillStyle(0xd9d9de).fillCircle(p.x, p.y, 9); g.fillStyle(0xffffff, 0.85).fillCircle(p.x - 3, p.y - 3, 3)
+        g.fillStyle(0x7a7a84, 0.6).fillCircle(p.x + 2.5, p.y + 2.5, 3)
+      }
     }
   }
   const game = new Phaser.Game({
@@ -213,7 +247,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     render: { antialias: true },
   })
   const scene = () => (game.scene.getScene('TableScene') as TableScene | null) ?? null
-  if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __pinball?: () => TableScene | null }).__pinball = scene
+  if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) Object.assign(window, { __pinball: scene, __pinballHooks: hooks })
   return {
     pause(paused: boolean) { if (disposed || !game.isBooted) return; if (paused) game.loop.sleep(); else game.loop.wake() },
     nudge(dx: number) { scene()?.nudge(dx) },

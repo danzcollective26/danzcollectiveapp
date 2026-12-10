@@ -20,7 +20,7 @@ export type TableText = {
   saucer: string
 }
 
-export type MissionKey = 'letterSets' | 'banks' | 'saucers' | 'bestChain' | 'rages' | 'ragesDone' | 'supers' | 'minis'
+export type MissionKey = 'letterSets' | 'banks' | 'saucers' | 'bestChain' | 'rages' | 'ragesDone' | 'supers' | 'minis' | 'multiballs'
 export type Mission = { key: MissionKey; target: number; label: string }
 
 export type TableLayout = {

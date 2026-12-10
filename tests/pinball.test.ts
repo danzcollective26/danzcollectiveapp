@@ -70,3 +70,13 @@ test('missions pay 100.000 once per session', async () => {
   for (const i of [0, 1, 2]) s = hit(s, 'jko', 1000 + i * 10, i)
   assert.ok(s.score - after < 100_000, 'the bonus is paid once')
 })
+
+test('the second set of letters starts a three-ball multiball with double points', async () => {
+  const { drainExtra } = await import('../src/arcade/pinball/scoring.ts')
+  let s = playing()
+  for (let set = 0; set < 2; set++) for (const i of [0, 1, 2]) s = hit(s, 'jko', set * 100 + i, i)
+  assert.equal(s.extraBalls, 2); assert.match(s.message, /MULTIBALL/)
+  const before = s.score; s = hit(s, 'sling', 1000); assert.equal(s.score - before, 220, 'double points')
+  s = drainExtra(s); s = drainExtra(s); assert.equal(s.extraBalls, 0); assert.equal(s.ball, 1, 'extra drains never cost a ball')
+  assert.equal(drainExtra(s), s)
+})

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
-import { createPinball, drain, hit, launch, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
+import { createPinball, drain, drainExtra, hit, launch, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
 import type { TableControls } from './table'
 import { RANK_NAMES, TABLES, isUnlocked, rankFor, tableById, type TableDef, type TableId } from './tables'
 import { createPinballAudio, readPinballMuted, savePinballMuted, type PinballAudio } from './audio'
@@ -21,6 +21,8 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const [game, setGame] = useState<PinballState>(() => fresh(def))
   const [muted, setMuted] = useState(readPinballMuted)
   const audio = useRef<PinballAudio | null>(null)
+  /** Short haptic taps on phones that support them (Android Chrome); silent elsewhere and with reduced motion. */
+  const buzz = (ms: number | number[]) => { if (!reduced) try { navigator.vibrate?.(ms) } catch { /* Optional. */ } }
   const sound = () => (audio.current ??= createPinballAudio(readPinballMuted()))
   const state = useRef(game)
   const [paused, setPaused] = useState(false)
@@ -34,7 +36,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     if (next === state.current) return
     const prev = state.current
     state.current = next; controls.current.tilted = next.phase === 'tilt'; setGame(next)
-    if (next.message !== prev.message && /JACKPOT|COMPLETADO|BANCO COMPLETO/.test(next.message)) audio.current?.jackpot()
+    if (next.message !== prev.message && /JACKPOT|COMPLETADO|BANCO COMPLETO|MULTIBALL|MISIÓN/.test(next.message)) { audio.current?.jackpot(); buzz([30, 40, 30]) }
     audio.current?.setMode(Boolean(next.rage))
     if (next.phase === 'over') { savePinballBest(next.score, def.id); setBests(b => ({ ...b, [def.id]: Math.max(b[def.id] ?? 0, next.score) })) }
   }
@@ -48,11 +50,12 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       table.current = createPinballTable(host.current, {
         def,
         controls: () => controls.current,
-        onHit: (kind: HitKind, index: number) => { if (state.current.phase === 'playing') audio.current?.hit(kind); commit(hit(state.current, kind, performance.now(), index)) },
+        onHit: (kind: HitKind, index: number) => { if (state.current.phase === 'playing') { audio.current?.hit(kind); if (kind === 'pop' || kind === 'sling' || kind === 'saucer') buzz(12) } commit(hit(state.current, kind, performance.now(), index)) },
         onDrain: () => { audio.current?.drain(); commit(drain(state.current, performance.now())) },
         onLaunchReady: () => { controls.current.plunger = 0 },
         onLaneRest: () => { if (state.current.phase === 'playing') commit({ ...state.current, phase: 'launch', message: 'Otra vez: mantén LANZAR un poco más.' }) },
-        view: () => { const s = state.current; return { letters: s.jko, drops: s.drops, mode: Boolean(s.rage && s.rage.until > performance.now()), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier } },
+        view: () => { const s = state.current; return { letters: s.jko, drops: s.drops, mode: Boolean(s.rage && s.rage.until > performance.now()), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0 } },
+        onExtraDrain: () => commit(drainExtra(state.current)),
         reduced,
       })
     })
@@ -66,7 +69,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const toggleMute = () => { const m = !muted; setMuted(m); savePinballMuted(m); sound().setMuted(m) }
   useEffect(() => { table.current?.pause(paused || !running) }, [paused, running])
 
-  const press = (side: 'left' | 'right', down: boolean) => { if (down && !controls.current[side] && state.current.phase === 'playing') audio.current?.flipper(); controls.current[side] = down }
+  const press = (side: 'left' | 'right', down: boolean) => { if (down && !controls.current[side] && state.current.phase === 'playing') { audio.current?.flipper(); buzz(8) } controls.current[side] = down }
   const startCharge = () => { if (state.current.phase === 'launch') { chargeStart.current = performance.now(); setCharge(0.01) } }
   const releaseCharge = () => {
     if (chargeStart.current === null) return
@@ -120,6 +123,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     onPointerUp: () => press(side, false), onPointerCancel: () => press(side, false), onLostPointerCapture: () => press(side, false),
   })
   const mult = game.rage ? `×${game.multiplier} · ${game.text.mode} ×${game.rage.multiplier}` : `×${game.multiplier}`
+  const multLabel = game.extraBalls > 0 ? `${mult} · MULTIBALL ×2` : mult
   const style = { ['--pb-accent' as string]: def.palette.css }
   return <section className="pinball-game" aria-label={`${def.name}, pinball`} data-phase={game.phase} data-score={game.score} data-ball={game.ball} data-table={tableId ?? ''} style={style}>
     <header className="pinball-top">
@@ -129,7 +133,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     </header>
     <div className="pinball-dmd" aria-live="polite">
       <div className="pinball-dmd-score"><small>PUNTOS</small><b>{fmt(game.score)}</b></div>
-      <div className="pinball-dmd-side"><span>BOLA <b>{Math.min(game.ball, game.balls)}/{game.balls}</b></span><span>MULTI <b>{mult}</b></span></div>
+      <div className="pinball-dmd-side"><span>BOLA <b>{Math.min(game.ball, game.balls)}/{game.balls}</b></span><span>MULTI <b>{multLabel}</b></span></div>
       <p className="pinball-message" role="status">{game.phase === 'tilt' ? 'TILT · Los flippers se apagan hasta la siguiente bola.' : game.message}</p>
     </div>
     <div className="pinball-stage">
