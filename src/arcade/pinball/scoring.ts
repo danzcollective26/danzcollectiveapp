@@ -4,7 +4,9 @@
  * Prototype scope: scoring table, chains and multiplier, J-K-O, drop bank, Mini/Super jackpots, ball save,
  * nudges and tilt, three balls, end-of-ball bonus and Jokano Rage. Multiball, mini-playfield and 3D Chaos come later.
  */
-export type HitKind = 'sling' | 'pop' | 'spinner' | 'drop' | 'ramp' | 'loop' | 'jko' | 'inlane'
+import type { TableText } from './tables'
+
+export type HitKind = 'sling' | 'pop' | 'spinner' | 'drop' | 'ramp' | 'loop' | 'jko' | 'inlane' | 'saucer'
 export type PinballPhase = 'ready' | 'launch' | 'playing' | 'tilt' | 'over'
 export type PinballState = {
   phase: PinballPhase
@@ -29,23 +31,29 @@ export type PinballState = {
   lastLoopAt: number
   message: string
   best: number
+  /** Words of the table being played (letters, mode name, messages). */
+  text: TableText
+  /** Drop targets in this table's bank. */
+  dropCount: number
 }
 
 export const BALLS = 3, BALL_SAVE_MS = 8000, CHAIN_MS = 4000, MAX_NUDGES = 3, RAGE_MS = 60_000
-export const POINTS: Record<HitKind, number> = { sling: 110, pop: 500, spinner: 150, drop: 1000, ramp: 7500, loop: 6000, jko: 2500, inlane: 250 }
+export const POINTS: Record<HitKind, number> = { sling: 110, pop: 500, spinner: 150, drop: 1000, ramp: 7500, loop: 6000, jko: 2500, inlane: 250, saucer: 5000 }
 const MAJOR: HitKind[] = ['ramp', 'loop']
 
 export function multiplierFor(chain: number) { return chain >= 12 ? 5 : chain >= 8 ? 4 : chain >= 5 ? 3 : chain >= 3 ? 2 : 1 }
 
-export function createPinball(best = 0): PinballState {
-  return { phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: [false, false, false, false], banks: 0,
+export const JOKANO_TEXT: TableText = { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'BALL SAVE. Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '' }
+
+export function createPinball(best = 0, text: TableText = JOKANO_TEXT, dropCount = 4): PinballState {
+  return { phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
     jko: [false, false, false], miniLit: false, minis: 0, superLit: false, ballSaveUntil: 0, nudges: 0, rage: null, rageDone: 0,
-    stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: 'Tira del lanzador. La cabina sigue sonando.', best }
+    stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: text.idle, best }
 }
 
 /** A new ball sits in the plunger lane. */
 export function readyBall(s: PinballState): PinballState {
-  return { ...s, phase: 'launch', chain: 0, multiplier: 1, nudges: 0, message: s.ball === 1 ? 'BOLA 1 · Jokano a dos manos.' : `BOLA ${s.ball}` }
+  return { ...s, phase: 'launch', chain: 0, multiplier: 1, nudges: 0, message: s.ball === 1 ? s.text.first : `BOLA ${s.ball}` }
 }
 export function launch(s: PinballState, now: number): PinballState {
   return s.phase === 'launch' ? { ...s, phase: 'playing', ballSaveUntil: now + BALL_SAVE_MS } : s
@@ -59,22 +67,27 @@ function add(s: PinballState, base: number, now: number) {
 export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): PinballState {
   if (prev.phase !== 'playing') return prev
   const s: PinballState = { ...prev, drops: [...prev.drops], jko: [...prev.jko] as [boolean, boolean, boolean], stats: { ...prev.stats }, rage: prev.rage && prev.rage.until > now ? { ...prev.rage } : null }
-  if (prev.rage && prev.rage.until <= now && !s.rage) s.message = 'Se acabó la rabia. Vuelve a por ella.'
+  if (prev.rage && prev.rage.until <= now && !s.rage) s.message = `Se acabó ${s.text.mode}. Vuelve a por ella.`
   let base = POINTS[kind]
   if (kind === 'pop') { s.pops++; base = Math.min(1000, 500 + Math.floor(s.pops / 10) * 50) }
   if (kind === 'drop') {
     if (s.drops[index]) return prev
     s.drops[index] = true; s.stats.drops++
     if (s.drops.every(Boolean)) {
-      s.banks++; base += 10_000; s.drops = [false, false, false, false]
+      s.banks++; base += 10_000; s.drops = Array(s.dropCount).fill(false)
       if (s.banks % 2 === 0) s.miniLit = true
       s.message = s.miniLit ? '¡BANCO COMPLETO! Mini Jackpot en la rampa.' : '¡BANCO COMPLETO!'
       if (s.banks % 2 === 0 && !s.rage) s.rage = startRage(s, now)
     }
   }
-  if (kind === 'jko') {
+  if (kind === 'saucer') {
+    // The saucer spots the next unlit letter.
+    const next = s.jko.indexOf(false)
+    if (next >= 0) { index = next; s.message = `${s.text.saucer || 'SAUCER'} · ${s.text.letters[next]}` }
+  }
+  if (kind === 'jko' || (kind === 'saucer' && !s.jko[index])) {
     s.jko[index] = true
-    if (s.jko.every(Boolean)) { s.jko = [false, false, false]; base += 25_000; s.superLit = true; s.message = 'J-K-O. Super Jackpot en el loop.' }
+    if (s.jko.every(Boolean)) { s.jko = [false, false, false]; base += 25_000; s.superLit = true; s.message = `${s.text.letters.join('-')}. Super Jackpot en el loop.` }
   }
   if (MAJOR.includes(kind)) {
     s.chain = now - s.lastMajorAt <= CHAIN_MS ? s.chain + 1 : 1
@@ -91,7 +104,7 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
     if (s.rage) {
       s.rage.hits++
       if (s.rage.hits % 3 === 0) s.rage.multiplier = Math.min(6, s.rage.multiplier + 1)
-      if (s.rage.hits >= 6 - Math.min(2, s.rageDone)) { base += 500_000 * s.rage.multiplier; s.rage = null; s.rageDone++; s.superLit = true; s.message = '¡JOKANO RAGE COMPLETADO!' }
+      if (s.rage.hits >= 6 - Math.min(2, s.rageDone)) { base += 500_000 * s.rage.multiplier; s.rage = null; s.rageDone++; s.superLit = true; s.message = `¡${s.text.mode} COMPLETADO!` }
     }
   }
   s.score += add(s, base, now)
@@ -100,7 +113,7 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
 }
 
 function startRage(s: PinballState, now: number) {
-  s.message = '¡JOKANO RAGE! Rampas y loops, rápido.'
+  s.message = `¡${s.text.mode}! Rampas y loops, rápido.`
   return { until: now + RAGE_MS, hits: 0, multiplier: 2 }
 }
 
@@ -110,7 +123,7 @@ export function ballBonus(s: PinballState) { return (s.stats.ramps * 2000 + s.st
 /** The ball went down the drain. Ball save returns it; otherwise bonus (lost on tilt) and the next ball. */
 export function drain(prev: PinballState, now: number): PinballState {
   if (prev.phase !== 'playing' && prev.phase !== 'tilt') return prev
-  if (prev.phase === 'playing' && now < prev.ballSaveUntil) return { ...prev, phase: 'launch', message: 'BALL SAVE. Otra vez, Jokano.' }
+  if (prev.phase === 'playing' && now < prev.ballSaveUntil) return { ...prev, phase: 'launch', message: prev.text.save }
   const bonus = prev.phase === 'tilt' ? 0 : ballBonus(prev)
   const score = prev.score + bonus
   const base = { ...prev, score, best: Math.max(prev.best, score), stats: { ramps: 0, loops: 0, drops: 0 }, rage: null, chain: 0, multiplier: 1 }
@@ -126,6 +139,7 @@ export function nudge(prev: PinballState): PinballState {
   return { ...prev, nudges, message: nudges === MAX_NUDGES ? 'TILT WARNING' : prev.message }
 }
 
-const BEST_KEY = 'danz-pinball-best-v1'
-export function readPinballBest() { try { const v = Number(localStorage.getItem(BEST_KEY)); return Number.isSafeInteger(v) && v > 0 ? v : 0 } catch { return 0 } }
-export function savePinballBest(score: number) { try { if (score > readPinballBest()) localStorage.setItem(BEST_KEY, String(score)) } catch { /* Practice only. */ } }
+/** Local record per table. TWO HANDS JOKANO keeps its original key so earlier records survive. */
+const bestKey = (table = 'jokano') => table === 'jokano' ? 'danz-pinball-best-v1' : `danz-pinball-best-${table}-v1`
+export function readPinballBest(table?: string) { try { const v = Number(localStorage.getItem(bestKey(table))); return Number.isSafeInteger(v) && v > 0 ? v : 0 } catch { return 0 } }
+export function savePinballBest(score: number, table?: string) { try { if (score > readPinballBest(table)) localStorage.setItem(bestKey(table), String(score)) } catch { /* Practice only. */ } }

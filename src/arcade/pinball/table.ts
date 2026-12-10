@@ -1,40 +1,53 @@
 import Phaser from 'phaser'
 import type { HitKind } from './scoring'
+import type { TableDef } from './tables'
+import { drawLights, drawPop, drawTableArt, type TableView } from './art'
 
 /**
- * TWO HANDS JOKANO · one dense table (prototype). Phaser + Matter physics in a 360×640 world.
- * Layout from the design doc, simplified for a first playable: flippers, slings, inlanes/outlanes,
- * three pop bumpers, a bank of four drop targets, J-K-O targets, left loop with spinner and right ramp lane.
- * The physics is presentation and feel; points come from scoring.ts through onHit/onDrain.
+ * ARCADANZ PINBALL cabinet. Phaser + Matter in a 360×640 world, rendered at 2× so the art stays sharp on phones.
+ * The cabinet (frame, flippers, slings, outlanes, plunger, loop and ramp lanes) is shared; the toys come from the TableDef.
+ * Physics runs in fixed sub-steps (240 Hz) so a fast ball does not pass through the flippers or thin walls.
+ * Points come from scoring.ts through onHit/onDrain.
  */
 export const TABLE = { w: 360, h: 640 } as const
 export type TableControls = { left: boolean; right: boolean; plunger: number; tilted: boolean }
 export type TableHooks = {
+  def: TableDef
   controls: () => TableControls
   onHit: (kind: HitKind, index: number) => void
   onDrain: () => void
   onLaunchReady: () => void
-  dropsUp: () => boolean[]
-  ballInLane: () => boolean
+  /** The ball is resting in the plunger lane during play (a weak launch fell back). */
+  onLaneRest: () => void
+  view: () => TableView
   reduced: boolean
 }
 
-const LIME = 0xd9ff6b, PINK = 0xff789f, CYAN = 0x2fd3e0, CREAM = 0xf3f0e8, DIM = 0x3a3a40
+const CREAM = 0xf3f0e8, SUB_MS = 1000 / 240, BASE_MS = 1000 / 60, MAX_SPEED = 26
+
+type Flipper = { body: MatterJS.BodyType; pivot: { x: number; y: number }; rest: number; up: number; side: 1 | -1; len: number; button: 'left' | 'right' }
 
 export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
   let disposed = false
+  const def = hooks.def, L = def.layout, P = def.palette
   class TableScene extends Phaser.Scene {
     ball!: MatterJS.BodyType
-    flippers: { body: MatterJS.BodyType; pivot: { x: number; y: number }; rest: number; up: number; side: 1 | -1 }[] = []
+    flippers: Flipper[] = []
     drops: MatterJS.BodyType[] = []
     art!: Phaser.GameObjects.Graphics
+    glow!: Phaser.GameObjects.Graphics
     dyn!: Phaser.GameObjects.Graphics
     cooldown = new Map<string, number>()
     flash = new Map<string, number>()
-    laneWaiting = true
+    acc = 0
+    held: { until: number } | null = null
+    laneRestAt = 0
+    still = { x: 0, y: 0, since: 0 }
+    constructor() { super('TableScene') }
     create() {
       const m = this.matter
-      m.world.setGravity(0, 1.55)
+      m.world.setGravity(0, L.gravity)
+      this.cameras.main.setZoom(2).centerOn(TABLE.w / 2, TABLE.h / 2)
       const wall = (x1: number, y1: number, x2: number, y2: number, label = 'wall', t = 8) => m.add.rectangle((x1 + x2) / 2, (y1 + y2) / 2, Math.hypot(x2 - x1, y2 - y1), t, { isStatic: true, angle: Math.atan2(y2 - y1, x2 - x1), label, friction: 0, restitution: 0.45 })
       // Outer frame and the rounded top.
       wall(6, 120, 6, 640); wall(354, 120, 354, 640)
@@ -42,37 +55,39 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         const a1 = Math.PI + (i / 14) * Math.PI, a2 = Math.PI + ((i + 1) / 14) * Math.PI
         wall(180 + Math.cos(a1) * 174, 124 + Math.sin(a1) * 116, 180 + Math.cos(a2) * 174, 124 + Math.sin(a2) * 116)
       }
-      // Plunger lane wall and the outlane/inlane guides.
-      wall(320, 200, 320, 640)
-      // Floor of the plunger lane: the ball rests here until it is launched.
-      wall(320, 626, 354, 626)
-      wall(10, 470, 92, 560); wall(316, 470, 234, 560)
+      // Plunger lane wall and its floor: the ball rests here until it is launched.
+      wall(320, 200, 320, 640); wall(320, 626, 354, 626)
+      // Inlane guides feed the flippers; outside the inlane walls the outlanes drop straight to the drain.
+      // (The prototype's guides started at the outer wall and closed the outlanes into a pocket where the ball got stuck.)
+      wall(40, 520, 92, 560); wall(286, 520, 234, 560)
       wall(40, 440, 40, 520, 'inlane-wall', 4); wall(286, 440, 286, 520, 'inlane-wall', 4)
-      // Slingshots (convex triangles).
-      m.add.fromVertices(78, 498, [{ x: 0, y: 0 }, { x: 26, y: 52 }, { x: 0, y: 52 }], { isStatic: true, label: 'sling-0', restitution: 0.2 })
-      m.add.fromVertices(250, 498, [{ x: 26, y: 0 }, { x: 26, y: 52 }, { x: 0, y: 52 }], { isStatic: true, label: 'sling-1', restitution: 0.2 })
-      // Pop bumpers.
-      ;[[132, 250], [196, 250], [164, 300]].forEach(([x, y], i) => m.add.circle(x, y, 17, { isStatic: true, label: `pop-${i}`, restitution: 0.4 }))
-      // Drop targets on the left.
-      this.drops = [0, 1, 2, 3].map(i => m.add.rectangle(48, 320 + i * 26, 8, 20, { isStatic: true, label: `drop-${i}` }))
-      // J-K-O targets at the top centre.
-      ;[118, 164, 210].forEach((x, i) => m.add.rectangle(x, 150, 22, 7, { isStatic: true, label: `jko-${i}` }))
+      for (const [x1, y1, x2, y2] of L.guides) wall(x1, y1, x2, y2, 'wall', 5)
+      // Slingshots (convex triangles, placed by centroid: they span y 453–505, leaving the inlanes open below them).
+      m.add.fromVertices(78, 488, [{ x: 0, y: 0 }, { x: 26, y: 52 }, { x: 0, y: 52 }], { isStatic: true, label: 'sling-0', restitution: 0.2 })
+      m.add.fromVertices(250, 488, [{ x: 26, y: 0 }, { x: 26, y: 52 }, { x: 0, y: 52 }], { isStatic: true, label: 'sling-1', restitution: 0.2 })
+      L.pops.forEach((p, i) => m.add.circle(p.x, p.y, p.r, { isStatic: true, label: `pop-${i}`, restitution: 0.4 }))
+      L.posts.forEach(p => m.add.circle(p.x, p.y, p.r, { isStatic: true, label: 'post', restitution: 0.6 }))
+      const d = L.drops, vertical = d.dx === 0
+      this.drops = Array.from({ length: d.count }, (_, i) => m.add.rectangle(d.x + i * d.dx, d.y + i * d.dy, vertical ? 8 : 20, vertical ? 20 : 8, { isStatic: true, label: `drop-${i}` }))
+      // Letter targets: flat face down, peaked top so a ball can never come to rest on them.
+      L.letters.xs.forEach((x, i) => m.add.fromVertices(x, L.letters.y - 1, [{ x: -11, y: 3.5 }, { x: 11, y: 3.5 }, { x: 0, y: -8 }], { isStatic: true, label: `jko-${i}` }))
+      if (L.saucer) m.add.circle(L.saucer.x, L.saucer.y, 9, { isStatic: true, isSensor: true, label: 'saucer' })
       // Lane separators: left loop lane and right ramp lane, with sensors that count upward passes.
       wall(62, 170, 62, 300, 'wall', 5); wall(262, 170, 262, 300, 'wall', 5)
       m.add.rectangle(34, 220, 40, 10, { isStatic: true, isSensor: true, label: 'loop' })
       m.add.rectangle(34, 270, 40, 10, { isStatic: true, isSensor: true, label: 'spinner' })
       m.add.rectangle(291, 220, 40, 10, { isStatic: true, isSensor: true, label: 'ramp' })
-      m.add.rectangle(24, 470, 26, 10, { isStatic: true, isSensor: true, label: 'inlane' })
-      m.add.rectangle(302, 470, 26, 10, { isStatic: true, isSensor: true, label: 'inlane' })
-      // Flippers: dynamic bodies pinned at the pivot; their angle is driven every step.
-      const flipper = (px: number, py: number, side: 1 | -1) => {
-        const len = 64
+      m.add.rectangle(54, 470, 24, 10, { isStatic: true, isSensor: true, label: 'inlane' })
+      m.add.rectangle(272, 470, 22, 10, { isStatic: true, isSensor: true, label: 'inlane' })
+      // Flippers: dynamic bodies pinned at the pivot; their angle is driven every sub-step.
+      const flipper = (px: number, py: number, side: 1 | -1, len: number, button: 'left' | 'right') => {
         const body = m.add.rectangle(px + side * len / 2, py, len, 12, { label: 'flipper', density: 0.2, friction: 0, restitution: 0.1, chamfer: { radius: 6 } })
         m.add.worldConstraint(body, 0, 1, { pointA: { x: px, y: py }, pointB: { x: -side * len / 2, y: 0 } })
         body.collisionFilter.group = -1
-        this.flippers.push({ body, pivot: { x: px, y: py }, rest: side * 0.48, up: -side * 0.42, side })
+        this.flippers.push({ body, pivot: { x: px, y: py }, rest: side * 0.48, up: -side * 0.42, side, len, button })
       }
-      flipper(102, 566, 1); flipper(224, 566, -1)
+      flipper(102, 566, 1, 64, 'left'); flipper(224, 566, -1, 64, 'right')
+      if (L.miniFlipper) flipper(L.miniFlipper.x, L.miniFlipper.y, L.miniFlipper.side, L.miniFlipper.len, L.miniFlipper.side === 1 ? 'left' : 'right')
       this.ball = m.add.circle(337, 608, 9, { label: 'ball', restitution: 0.32, friction: 0.002, frictionAir: 0.0006, density: 0.004 })
       m.world.on('collisionstart', (event: { pairs: { bodyA: MatterJS.BodyType; bodyB: MatterJS.BodyType }[] }) => {
         for (const pair of event.pairs) {
@@ -80,92 +95,125 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
           if (other) this.touch(other)
         }
       })
-      this.art = this.add.graphics(); this.dyn = this.add.graphics()
-      this.drawStatic()
+      this.art = this.add.graphics(); this.glow = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD); this.dyn = this.add.graphics()
+      drawTableArt(this, this.art, def)
+      this.drawFrame()
     }
+    vel() { return this.matter.body.getVelocity(this.ball) }
     touch(body: MatterJS.BodyType) {
-      const [name, idx] = body.label.split('-'), index = Number(idx ?? 0), now = this.time.now, b = this.ball
+      const [name, idx] = body.label.split('-'), index = Number(idx ?? 0), now = this.time.now, b = this.ball, v = this.vel()
       const once = (key: string, ms: number) => { if ((this.cooldown.get(key) ?? 0) > now) return false; this.cooldown.set(key, now + ms); return true }
       if (name === 'pop') {
-        const dx = b.position.x - body.position.x, dy = b.position.y - body.position.y, d = Math.hypot(dx, dy) || 1
-        this.matter.body.setVelocity(b, { x: dx / d * 9, y: dy / d * 9 }); this.flash.set(body.label, now + 120); hooks.onHit('pop', index)
-      } else if (name === 'sling' && once(body.label, 120)) {
+        const dx = b.position.x - body.position.x, dy = b.position.y - body.position.y, dd = Math.hypot(dx, dy) || 1
+        this.matter.body.setVelocity(b, { x: dx / dd * 9, y: dy / dd * 9 }); this.flash.set(body.label, now + 120); hooks.onHit('pop', index)
+      } else if (name === 'sling' && this.onSlingFace(index) && once(body.label, 120)) {
         this.matter.body.setVelocity(b, { x: index === 0 ? 7 : -7, y: -6 }); this.flash.set(body.label, now + 120); hooks.onHit('sling', index)
-      } else if (name === 'drop' && hooks.dropsUp()[index]) {
+      } else if (name === 'drop' && !hooks.view().drops[index]) {
         hooks.onHit('drop', index); this.flash.set(body.label, now + 160)
       } else if (name === 'jko' && once(body.label, 300)) { hooks.onHit('jko', index); this.flash.set(body.label, now + 200) }
-      else if ((name === 'loop' || name === 'ramp') && b.velocity.y < -2 && once(name, 700)) { hooks.onHit(name, 0); this.flash.set(name, now + 400) }
-      else if (name === 'spinner' && Math.abs(b.velocity.y) > 2 && once('spinner', 90)) hooks.onHit('spinner', 0)
+      else if ((name === 'loop' || name === 'ramp') && v.y < -2 && once(name, 700)) { hooks.onHit(name, 0); this.flash.set(name, now + 400) }
+      else if (name === 'spinner' && Math.abs(v.y) > 2 && once('spinner', 90)) hooks.onHit('spinner', 0)
       else if (name === 'inlane' && once(body.label + body.position.x, 600)) hooks.onHit('inlane', 0)
+      else if (name === 'saucer' && !this.held && once('saucer', 1800)) { this.held = { until: now + 1100 }; this.flash.set('saucer', now + 1100); hooks.onHit('saucer', 0) }
+    }
+    /** Slings only kick from their rubber face (the hypotenuse); from behind they are plain walls. */
+    onSlingFace(index: number) {
+      const { x, y } = this.ball.position
+      const [ax, ay, bx, by] = index === 0 ? [69, 453, 95, 505] : [258, 453, 232, 505]
+      const cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+      return index === 0 ? cross < 0 : cross > 0
+    }
+    driveFlippers(c: TableControls, stepMs: number) {
+      const k = stepMs / BASE_MS
+      for (const f of this.flippers) {
+        const pressed = !c.tilted && c[f.button]
+        const target = pressed ? f.up : f.rest, angle = f.body.angle
+        const speed = (pressed ? 0.42 : 0.2) * k
+        const next = angle + Math.max(-speed, Math.min(speed, target - angle))
+        ;(this.matter.body.setAngle as (b: MatterJS.BodyType, a: number, updateVelocity?: boolean) => void)(f.body, next, true)
+      }
     }
     update(_: number, delta: number) {
-      const c = hooks.controls(), dt = Math.min(delta, 33) / 16.67
-      for (const f of this.flippers) {
-        const pressed = !c.tilted && (f.side === 1 ? c.left : c.right)
-        const target = pressed ? f.up : f.rest, angle = f.body.angle
-        const speed = pressed ? 0.42 : 0.2
-        const next = angle + Math.max(-speed, Math.min(speed, target - angle)) * dt
-        this.matter.body.setAngularVelocity(f.body, next - angle)
-        this.matter.body.setAngle(f.body, next)
+      const c = hooks.controls(), b = this.ball, now = this.time.now
+      this.acc = Math.min(this.acc + Math.min(delta, 50), SUB_MS * 14)
+      while (this.acc >= SUB_MS) {
+        this.acc -= SUB_MS
+        this.driveFlippers(c, SUB_MS)
+        if (this.held && L.saucer) {
+          if (now < this.held.until) { this.matter.body.setPosition(b, { x: L.saucer.x, y: L.saucer.y }); this.matter.body.setVelocity(b, { x: 0, y: 0 }) }
+          else { this.matter.body.setVelocity(b, L.saucer.kick); this.held = null }
+        }
+        this.matter.world.step(SUB_MS)
+        // Speed cap avoids tunnelling through thin walls.
+        const v = this.vel(), s = Math.hypot(v.x, v.y)
+        if (s > MAX_SPEED) this.matter.body.setVelocity(b, { x: v.x / s * MAX_SPEED, y: v.y / s * MAX_SPEED })
       }
-      // Drop targets follow the rules: knocked-down ones stop colliding.
-      const up = hooks.dropsUp()
-      this.drops.forEach((d, i) => { d.isSensor = !up[i] })
-      const b = this.ball
-      // Speed cap avoids tunnelling through thin walls.
-      const v = Math.hypot(b.velocity.x, b.velocity.y)
-      if (v > 22) this.matter.body.setVelocity(b, { x: b.velocity.x / v * 22, y: b.velocity.y / v * 22 })
-      const inLane = b.position.x > 322 && b.position.y > 560 && v < 1.2
-      
-      if (inLane && c.plunger > 0) { this.matter.body.setVelocity(b, { x: 0, y: -(10 + c.plunger * 12) }); this.laneWaiting = false }
-      if (b.position.y > TABLE.h + 30) { hooks.onDrain(); this.laneWaiting = true; this.placeInLane() }
-      this.drawDynamic(up)
+      const v = this.vel(), inLane = b.position.x > 322 && b.position.y > 560 && Math.hypot(v.x, v.y) < 1.2
+      // The full plunger always clears the arch: the launch speed scales with the table's slope.
+      if (inLane && c.plunger > 0) { this.matter.body.setVelocity(b, { x: 0, y: -(22 + c.plunger * 3) * Math.sqrt(L.gravity / 1.5) }); this.laneRestAt = 0 }
+      // A ball that falls back into the lane can be launched again.
+      if (inLane && c.plunger === 0) { if (!this.laneRestAt) this.laneRestAt = now; else if (now - this.laneRestAt > 700) { this.laneRestAt = 0; hooks.onLaneRest() } } else if (!inLane) this.laneRestAt = 0
+      // Safety net: a ball that sits still on the playfield for 3 s gets a small nudge.
+      if (!inLane && !this.held) {
+        if (Math.hypot(b.position.x - this.still.x, b.position.y - this.still.y) > 1.5) this.still = { x: b.position.x, y: b.position.y, since: now }
+        else if (now - this.still.since > 3000) { this.matter.body.setVelocity(b, { x: (b.position.x < 180 ? 2.5 : -2.5), y: -4 }); this.still.since = now }
+      }
+      if (b.position.y > TABLE.h + 30) { this.held = null; hooks.onDrain(); this.placeInLane() }
+      this.drawDynamic()
     }
     placeInLane() { this.matter.body.setPosition(this.ball, { x: 337, y: 608 }); this.matter.body.setVelocity(this.ball, { x: 0, y: 0 }); hooks.onLaunchReady() }
-    nudge(dx: number) { this.matter.body.setVelocity(this.ball, { x: this.ball.velocity.x + dx, y: this.ball.velocity.y - 2.5 }); if (!hooks.reduced) this.cameras.main.shake(120, 0.006) }
-    drawStatic() {
+    nudge(dx: number) { const v = this.vel(); this.matter.body.setVelocity(this.ball, { x: v.x + dx, y: v.y - 2.5 }); if (!hooks.reduced) this.cameras.main.shake(120, 0.006) }
+    drawFrame() {
       const g = this.art
-      g.fillStyle(0x0d0d10).fillRect(0, 0, TABLE.w, TABLE.h)
-      g.fillStyle(0x16161b).fillEllipse(180, 124, 340, 232).fillRect(10, 124, 340, 516).fillStyle(0x0d0d10).fillRect(0, 124, 6, 516)
-      g.lineStyle(3, DIM).beginPath(); for (let i = 0; i <= 28; i++) { const t = Math.PI + (i / 28) * Math.PI, x = 180 + Math.cos(t) * 174, y = 124 + Math.sin(t) * 116; if (i) g.lineTo(x, y); else g.moveTo(x, y) } g.strokePath()
-      g.lineStyle(2, 0x2a2a30)
-      for (let y = 140; y < 640; y += 40) g.lineBetween(70, y, 256, y)
-      g.lineStyle(6, DIM)
-      ;[[6, 120, 6, 640], [354, 120, 354, 640], [320, 200, 320, 640], [10, 470, 92, 560], [316, 470, 234, 560], [62, 170, 62, 300], [262, 170, 262, 300]].forEach(([a, b, c2, d]) => g.lineBetween(a, b, c2, d))
-      g.lineStyle(3, 0x2a2a30); g.lineBetween(40, 440, 40, 520); g.lineBetween(286, 440, 286, 520)
-      g.fillStyle(PINK, 0.85).fillTriangle(78 - 9, 498 - 26, 78 + 17, 498 + 26, 78 - 9, 498 + 26).fillTriangle(250 + 9, 498 - 26, 250 + 9, 498 + 26, 250 - 17, 498 + 26)
-      this.add.text(34, 196, 'LOOP', { fontFamily: 'Arial', fontSize: '9px', color: '#2fd3e0', fontStyle: 'bold' }).setOrigin(0.5)
-      this.add.text(291, 196, 'RAMPA', { fontFamily: 'Arial', fontSize: '9px', color: '#d9ff6b', fontStyle: 'bold' }).setOrigin(0.5)
-      ;['J', 'K', 'O'].forEach((l, i) => this.add.text([118, 164, 210][i], 134, l, { fontFamily: 'Impact, Arial Black, Arial', fontSize: '14px', color: '#f3f0e8' }).setOrigin(0.5))
-      this.add.text(164, 420, 'TWO HANDS\nJOKANO', { fontFamily: 'Impact, Arial Black, Arial', fontSize: '22px', color: '#26262c', align: 'center' }).setOrigin(0.5)
+      g.fillStyle(P.base).fillRect(0, 124, 6, 516)
+      g.lineStyle(3, P.rail).beginPath(); for (let i = 0; i <= 28; i++) { const t = Math.PI + (i / 28) * Math.PI, x = 180 + Math.cos(t) * 174, y = 124 + Math.sin(t) * 116; if (i) g.lineTo(x, y); else g.moveTo(x, y) } g.strokePath()
+      g.lineStyle(6, P.rail)
+      ;[[6, 120, 6, 640], [354, 120, 354, 640], [320, 200, 320, 640], [40, 520, 92, 560], [286, 520, 234, 560], [62, 170, 62, 300], [262, 170, 262, 300]].forEach(([a, b, c2, d]) => g.lineBetween(a, b, c2, d))
+      g.lineStyle(4, P.rail); for (const [x1, y1, x2, y2] of L.guides) g.lineBetween(x1, y1, x2, y2)
+      g.lineStyle(3, P.rail); g.lineBetween(40, 440, 40, 520); g.lineBetween(286, 440, 286, 520)
+      // Plunger lane.
+      g.fillStyle(0x000000, 0.35).fillRect(323, 200, 28, 426)
+      for (const p of L.posts) { g.fillStyle(0x111111).fillCircle(p.x, p.y, p.r + 1); g.fillStyle(P.accent3).fillCircle(p.x, p.y, p.r - 1.5) }
     }
-    drawDynamic(up: boolean[]) {
-      const g = this.dyn, now = this.time.now, lit = (k: string) => (this.flash.get(k) ?? 0) > now
+    drawDynamic() {
+      const g = this.dyn, now = this.time.now, lit = (k: string) => (this.flash.get(k) ?? 0) > now, view = hooks.view()
+      const beat = drawLights(this.glow, def, now, view, hooks.reduced)
       g.clear()
-      ;[[132, 250], [196, 250], [164, 300]].forEach(([x, y], i) => { g.fillStyle(lit(`pop-${i}`) ? CREAM : PINK, 1).fillCircle(x, y, 17); g.fillStyle(0x101011).fillCircle(x, y, 7) })
-      up.forEach((on, i) => { g.fillStyle(on ? LIME : 0x26262c, on ? 1 : 0.6).fillRect(44, 310 + i * 26, 8, 20) })
-      ;[118, 164, 210].forEach((x, i) => g.fillStyle(lit(`jko-${i}`) ? CREAM : CYAN, 1).fillRect(x - 11, 147, 22, 7))
-      g.fillStyle(lit('loop') ? CYAN : 0x1f3a3e, 0.8).fillRect(14, 216, 40, 8)
-      g.fillStyle(lit('ramp') ? LIME : 0x2d3a1c, 0.8).fillRect(271, 216, 40, 8)
+      // Slingshots.
+      g.fillStyle(lit('sling-0') ? 0xffffff : P.accent, 0.9).fillTriangle(69, 453, 95, 505, 69, 505)
+      g.fillStyle(lit('sling-1') ? 0xffffff : P.accent, 0.9).fillTriangle(258, 453, 258, 505, 232, 505)
+      L.pops.forEach((p, i) => drawPop(g, def, p.x, p.y, p.r, lit(`pop-${i}`), beat))
+      const d = L.drops, vertical = d.dx === 0
+      view.drops.forEach((down, i) => {
+        const x = d.x + i * d.dx, y = d.y + i * d.dy, w = vertical ? 8 : 20, h = vertical ? 20 : 8
+        g.fillStyle(down ? 0x222228 : lit(`drop-${i}`) ? 0xffffff : P.accent3, down ? 0.5 : 1).fillRect(x - w / 2, y - h / 2, w, h)
+      })
+      L.letters.xs.forEach((x, i) => g.fillStyle(lit(`jko-${i}`) ? 0xffffff : view.letters[i] ? P.accent3 : P.accent2, 1).fillRect(x - 11, L.letters.y - 3.5, 22, 7))
+      g.fillStyle(lit('loop') ? P.accent2 : P.rail, 0.8).fillRect(14, 216, 40, 8)
+      g.fillStyle(lit('ramp') ? P.accent3 : P.rail, 0.8).fillRect(271, 216, 40, 8)
+      if (L.saucer) { g.lineStyle(2, lit('saucer') ? 0xffffff : P.accent2, 0.9).strokeCircle(L.saucer.x, L.saucer.y, 11) }
       for (const f of this.flippers) {
-        const { x, y } = f.body.position, a = f.body.angle, hx = Math.cos(a) * 32, hy = Math.sin(a) * 32
+        const { x, y } = f.body.position, a = f.body.angle, hx = Math.cos(a) * f.len / 2, hy = Math.sin(a) * f.len / 2
+        g.lineStyle(13, 0x000000, 0.35).lineBetween(x - hx + 2, y - hy + 3, x + hx + 2, y + hy + 3)
         g.lineStyle(12, CREAM, 1).lineBetween(x - hx, y - hy, x + hx, y + hy)
-        g.fillStyle(LIME).fillCircle(f.pivot.x, f.pivot.y, 5)
+        g.lineStyle(4, P.accent, 1).lineBetween(x - hx * 0.8, y - hy * 0.8, x + hx * 0.8, y + hy * 0.8)
+        g.fillStyle(P.accent3).fillCircle(f.pivot.x, f.pivot.y, 5)
       }
       const p = this.ball.position
       g.fillStyle(0x000000, 0.35).fillCircle(p.x + 2, p.y + 3, 9)
-      g.fillStyle(0xd9d9de).fillCircle(p.x, p.y, 9); g.fillStyle(0xffffff, 0.8).fillCircle(p.x - 3, p.y - 3, 3)
-      g.fillStyle(0x101011).fillCircle(p.x + 1, p.y + 1, 2)
+      g.fillStyle(0xd9d9de).fillCircle(p.x, p.y, 9); g.fillStyle(0xffffff, 0.85).fillCircle(p.x - 3, p.y - 3, 3)
+      g.fillStyle(0x7a7a84, 0.6).fillCircle(p.x + 2.5, p.y + 2.5, 3)
     }
   }
   const game = new Phaser.Game({
-    type: Phaser.AUTO, parent, width: TABLE.w, height: TABLE.h, backgroundColor: '#0d0d10', banner: false, audio: { noAudio: true },
+    type: Phaser.AUTO, parent, width: TABLE.w * 2, height: TABLE.h * 2, backgroundColor: '#000000', banner: false, audio: { noAudio: true },
     input: { keyboard: false, mouse: false, touch: false },
-    physics: { default: 'matter', matter: { gravity: { x: 0, y: 1.55 }, positionIterations: 10, velocityIterations: 8, enableSleeping: false } },
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, fps: { target: 120 }, scene: TableScene,
+    physics: { default: 'matter', matter: { gravity: { x: 0, y: def.layout.gravity }, positionIterations: 10, velocityIterations: 8, enableSleeping: false, autoUpdate: false } },
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, scene: TableScene,
     render: { antialias: true },
   })
-  const scene = () => game.scene.getScene('TableScene') as TableScene | null ?? (game.scene.scenes[0] as TableScene | undefined) ?? null
+  const scene = () => (game.scene.getScene('TableScene') as TableScene | null) ?? null
+  if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __pinball?: () => TableScene | null }).__pinball = scene
   return {
     pause(paused: boolean) { if (disposed || !game.isBooted) return; if (paused) game.loop.sleep(); else game.loop.wake() },
     nudge(dx: number) { scene()?.nudge(dx) },

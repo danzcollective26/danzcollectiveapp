@@ -2,11 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createPinball, drain, hit, launch, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
 import type { TableControls } from './table'
+import { RANK_NAMES, TABLES, isUnlocked, rankFor, tableById, type TableDef, type TableId } from './tables'
 import './pinball.css'
 
-/** TWO HANDS JOKANO · first playable prototype of the approved pinball design. Local practice, no DANZPOINTS. */
+const params = () => typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search)
+/** Every table open for testing: /test or ?mesas=todas. Records stay local practice either way. */
+const openAll = () => typeof window !== 'undefined' && (/^\/test\/?$/.test(window.location.pathname) || params().get('mesas') === 'todas')
+const fresh = (def: TableDef) => createPinball(readPinballBest(def.id), def.text, def.layout.drops.count)
+const fmt = (n: number) => n.toLocaleString('es-ES')
+
+/** ARCADANZ PINBALL · one table per venue of the collective. Local practice, no DANZPOINTS. */
 export default function PinballGame({ onBack }: { onBack: () => void }) {
-  const [game, setGame] = useState<PinballState>(() => createPinball(readPinballBest()))
+  const [tableId, setTableId] = useState<TableId | null>(() => { const m = params().get('mesa'); return TABLES.some(t => t.id === m) ? m as TableId : null })
+  const def = tableById(tableId)
+  const [bests, setBests] = useState(() => Object.fromEntries(TABLES.map(t => [t.id, readPinballBest(t.id)])) as Record<TableId, number>)
+  const unlocked = (t: TableDef) => isUnlocked(t, id => bests[id] ?? 0, openAll())
+  const [game, setGame] = useState<PinballState>(() => fresh(def))
   const state = useRef(game)
   const [paused, setPaused] = useState(false)
   const [charge, setCharge] = useState(0)
@@ -15,7 +26,11 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const controls = useRef<TableControls>({ left: false, right: false, plunger: 0, tilted: false })
   const chargeStart = useRef<number | null>(null)
   const reduced = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-  const commit = (next: PinballState) => { if (next === state.current) return; state.current = next; controls.current.tilted = next.phase === 'tilt'; setGame(next); if (next.phase === 'over') savePinballBest(next.score) }
+  const commit = (next: PinballState) => {
+    if (next === state.current) return
+    state.current = next; controls.current.tilted = next.phase === 'tilt'; setGame(next)
+    if (next.phase === 'over') { savePinballBest(next.score, def.id); setBests(b => ({ ...b, [def.id]: Math.max(b[def.id] ?? 0, next.score) })) }
+  }
   const running = game.phase === 'launch' || game.phase === 'playing' || game.phase === 'tilt'
 
   useEffect(() => {
@@ -24,17 +39,20 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     void import('./table').then(({ createPinballTable }) => {
       if (cancelled || !host.current) return
       table.current = createPinballTable(host.current, {
+        def,
         controls: () => controls.current,
         onHit: (kind: HitKind, index: number) => commit(hit(state.current, kind, performance.now(), index)),
         onDrain: () => commit(drain(state.current, performance.now())),
         onLaunchReady: () => { controls.current.plunger = 0 },
-        dropsUp: () => state.current.drops.map(d => !d),
-        ballInLane: () => state.current.phase === 'launch',
+        onLaneRest: () => { if (state.current.phase === 'playing') commit({ ...state.current, phase: 'launch', message: 'Otra vez: mantén LANZAR un poco más.' }) },
+        view: () => { const s = state.current; return { letters: s.jko, drops: s.drops, mode: Boolean(s.rage && s.rage.until > performance.now()), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier } },
         reduced,
       })
     })
     return () => { cancelled = true }
-  }, [running])
+  }, [running, def])
+  // Leaving a session (game over or a table change) tears the cabinet down so the next one is built for its table.
+  useEffect(() => { if (!running) { table.current?.destroy(); table.current = null } }, [running])
   useEffect(() => () => { table.current?.destroy(); table.current = null }, [])
   useEffect(() => { table.current?.pause(paused || !running) }, [paused, running])
 
@@ -74,24 +92,36 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', blur) }
   }, [])
 
-  const start = () => { commit(readyBall(createPinball(readPinballBest()))); setPaused(false); requestArcadeFullscreen() }
+  const start = () => { commit(readyBall(fresh(def))); setPaused(false); requestArcadeFullscreen() }
+  const pick = (t: TableDef) => {
+    if (!unlocked(t)) return
+    setTableId(t.id); const next = fresh(t); state.current = next; setGame(next)
+    const url = new URL(window.location.href); url.searchParams.set('mesa', t.id); window.history.replaceState(window.history.state, '', url)
+  }
+  const toTables = () => {
+    table.current?.destroy(); table.current = null
+    setPaused(false); setTableId(null); const next = fresh(def); state.current = next; setGame(next)
+    const url = new URL(window.location.href); url.searchParams.delete('mesa'); window.history.replaceState(window.history.state, '', url)
+  }
+  const rank = rankFor(def, game.phase === 'over' ? game.score : game.best)
+  const nextTable = TABLES.find(t => t.unlock?.table === def.id)
   const flipper = (side: 'left' | 'right') => ({
     onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); press(side, true) },
     onPointerUp: () => press(side, false), onPointerCancel: () => press(side, false), onLostPointerCapture: () => press(side, false),
   })
-  const mult = game.rage ? `×${game.multiplier} · RAGE ×${game.rage.multiplier}` : `×${game.multiplier}`
-  return <section className="pinball-game" aria-label="Two Hands Jokano, pinball" data-phase={game.phase} data-score={game.score} data-ball={game.ball}>
+  const mult = game.rage ? `×${game.multiplier} · ${game.text.mode} ×${game.rage.multiplier}` : `×${game.multiplier}`
+  const style = { ['--pb-accent' as string]: def.palette.css }
+  return <section className="pinball-game" aria-label={`${def.name}, pinball`} data-phase={game.phase} data-score={game.score} data-ball={game.ball} data-table={tableId ?? ''} style={style}>
     <header className="pinball-top">
       <button type="button" onClick={onBack} aria-label="Salir del pinball">← ARCADE</button>
-      <div><strong>TWO HANDS <em>JOKANO</em></strong><span>PINBALL · PROTOTIPO</span></div>
+      <div><strong>{tableId ? def.name : 'DANZ PINBALL'}</strong><span>{tableId ? def.venue.toUpperCase() : 'SALAS DEL COLECTIVO'}</span></div>
       <button type="button" onClick={() => setPaused(p => !p)} disabled={!running}>{paused ? 'SEGUIR' : 'PAUSA'}</button>
     </header>
-    <div className="pinball-hud" aria-live="polite">
-      <span>PUNTOS<b>{game.score.toLocaleString('es-ES')}</b></span>
-      <span>BOLA<b>{Math.min(game.ball, game.balls)}/{game.balls}</b></span>
-      <span>MULTI<b>{mult}</b></span>
+    <div className="pinball-dmd" aria-live="polite">
+      <div className="pinball-dmd-score"><small>PUNTOS</small><b>{fmt(game.score)}</b></div>
+      <div className="pinball-dmd-side"><span>BOLA <b>{Math.min(game.ball, game.balls)}/{game.balls}</b></span><span>MULTI <b>{mult}</b></span></div>
+      <p className="pinball-message" role="status">{game.phase === 'tilt' ? 'TILT · Los flippers se apagan hasta la siguiente bola.' : game.message}</p>
     </div>
-    <p className="pinball-message" role="status">{game.phase === 'tilt' ? 'TILT · Los flippers se apagan hasta la siguiente bola.' : game.message}</p>
     <div className="pinball-stage">
       <div ref={host} className="pinball-canvas" aria-hidden="true"/>
       {running && <>
@@ -104,14 +134,37 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       <button type="button" className="pinball-plunger" disabled={game.phase !== 'launch'} onPointerDown={startCharge} onPointerUp={releaseCharge} onPointerCancel={releaseCharge} onKeyDown={e => { if (e.key === 'Enter') { startCharge(); setTimeout(releaseCharge, 500) } }} style={{ ['--charge' as string]: charge }}>LANZAR <small>{game.phase === 'launch' ? 'mantén y suelta' : `${3 - Math.min(3, game.nudges)} empujes`}</small></button>
       <button type="button" className="pinball-nudge" onClick={() => doNudge(3)} aria-label="Empujar a la derecha">EMPUJE ↗</button>
     </div>}
-    {(!running || paused) && <div className="pinball-overlay" role="dialog" aria-label="Menú del pinball">
+    {!tableId && !running && <div className="pinball-overlay" role="dialog" aria-label="Elegir mesa">
+      <div className="pinball-card pinball-tables">
+        <span className="pinball-kicker">ARCADANZ · PINBALL</span>
+        <h1>ELIGE SALA.</h1>
+        <p>Una mesa por cada sala donde ha sonado el colectivo. Consigue PLATA en una para abrir la siguiente.</p>
+        <div className="pinball-table-list">
+          {TABLES.map(t => {
+            const open = unlocked(t), best = bests[t.id] ?? 0, r = rankFor(t, best), req = t.unlock ? tableById(t.unlock.table) : null
+            return <button key={t.id} type="button" className="pinball-table-card" data-locked={!open || undefined} disabled={!open} onClick={() => pick(t)} style={{ ['--pb-accent' as string]: t.palette.css }}>
+              <small>{t.order < 9 ? `MESA ${t.order}` : 'EXTRA'} · {t.city.toUpperCase()}</small>
+              <strong>{t.name}</strong>
+              <span>{open ? t.tagline : `Bloqueada · ${RANK_NAMES[t.unlock!.rank]} en ${req!.name} (${fmt(req!.ranks[t.unlock!.rank])})`}</span>
+              <em>{open ? (best ? `Récord ${fmt(best)}${r >= 0 ? ` · ${RANK_NAMES[r]}` : ''}` : 'Sin récord') : '🔒'}</em>
+            </button>
+          })}
+        </div>
+        <small>Próximas salas: dinos cuáles y te montamos su mesa. Práctica local, sin DANZPOINTS.</small>
+      </div>
+    </div>}
+    {tableId && (!running || paused) && <div className="pinball-overlay" role="dialog" aria-label="Menú del pinball">
       <div className="pinball-card">
-        <span className="pinball-kicker">ARCADANZ · PINBALL · PROTOTIPO</span>
-        <h1>{game.phase === 'over' ? 'SESIÓN CERRADA.' : paused && running ? 'EN PAUSA.' : 'TWO HANDS JOKANO.'}</h1>
-        <p>{game.phase === 'over' ? `${game.score.toLocaleString('es-ES')} puntos · récord ${game.best.toLocaleString('es-ES')}` : 'Afterparty postapocalíptico: el club está destrozado, pero la cabina sigue sonando. Toca la mitad izquierda o derecha para los flippers, mantén LANZAR y suelta. Rampas y loops seguidos suben el multiplicador; dos bancos de dianas despiertan la rabia de Jokano.'}</p>
-        <small>Teclado: Z / M flippers · Espacio lanzar · X C B empujar. Práctica local, sin DANZPOINTS.</small>
+        <span className="pinball-kicker">PINBALL · {def.venue.toUpperCase()} · {def.city.toUpperCase()}</span>
+        <h1>{game.phase === 'over' ? 'SESIÓN CERRADA.' : paused && running ? 'EN PAUSA.' : `${def.name}.`}</h1>
+        {game.phase === 'over'
+          ? <p>{fmt(game.score)} puntos · {rank >= 0 ? `rango ${RANK_NAMES[rank]}` : 'sin rango'} · récord {fmt(game.best)}{nextTable && unlocked(nextTable) && !openAll() && rank >= nextTable.unlock!.rank ? ` · ¡${nextTable.name} desbloqueada!` : ''}</p>
+          : <p>{def.story}</p>}
+        <div className="pinball-ranks">{def.ranks.map((r, i) => <span key={i} data-on={(game.phase === 'over' ? rankFor(def, game.score) : rankFor(def, game.best)) >= i || undefined}>{RANK_NAMES[i]}<b>{fmt(r)}</b></span>)}</div>
+        <small>Toca la mitad izquierda o derecha para los flippers{def.layout.miniFlipper ? ' (el derecho mueve también el flipper alto)' : ''}, mantén LANZAR y suelta. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</small>
         {paused && running ? <button type="button" className="pinball-play" onClick={() => setPaused(false)}>SEGUIR LA SESIÓN</button> : <button type="button" className="pinball-play" onClick={start}>{game.phase === 'over' ? 'OTRA SESIÓN' : 'JUGAR'}</button>}
-        {game.best > 0 && game.phase !== 'over' && <small>Récord en este navegador: {game.best.toLocaleString('es-ES')}</small>}
+        {!(paused && running) && <button type="button" className="pinball-back" onClick={toTables}>← CAMBIAR DE SALA</button>}
+        {game.best > 0 && game.phase !== 'over' && <small>Récord en este navegador: {fmt(game.best)}</small>}
       </div>
     </div>}
   </section>

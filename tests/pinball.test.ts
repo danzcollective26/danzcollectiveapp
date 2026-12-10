@@ -40,3 +40,22 @@ test('ball save, bonus, tilt and three balls', () => {
   const tilted = s.score; s = drain(s, 40_000); assert.equal(s.score, tilted, 'tilt loses the bonus'); assert.equal(s.ball, 3)
   s = drain(launch(s, 50_000), 60_000); assert.equal(s.phase, 'over')
 })
+
+test('each venue table brings its own words, drop bank and unlock rule', async () => {
+  const { TABLES, tableById, isUnlocked, rankFor } = await import('../src/arcade/pinball/tables.ts')
+  const antro = tableById('antro'), amazonia = tableById('amazonia')
+  assert.deepEqual(TABLES.slice(0, 2).map(t => t.id), ['antro', 'amazonia'], 'table 1 is the antro, table 2 Amazonia')
+  assert.ok(amazonia.layout.pops.length > antro.layout.pops.length && amazonia.layout.drops.count > antro.layout.drops.count, 'Amazonia is bigger')
+  assert.equal(isUnlocked(amazonia, () => 0), false)
+  assert.equal(isUnlocked(amazonia, id => id === 'antro' ? antro.ranks[1] : 0), true, 'PLATA on the antro opens Amazonia')
+  assert.equal(isUnlocked(amazonia, () => 0, true), true, 'the test route opens every table')
+  assert.equal(rankFor(antro, antro.ranks[0] - 1), -1); assert.equal(rankFor(antro, antro.ranks[2]), 2)
+
+  let s = launch(readyBall(createPinball(0, amazonia.text, amazonia.layout.drops.count)), 0)
+  assert.equal(s.drops.length, 5)
+  for (let i = 0; i < 5; i++) s = hit(s, 'drop', 100 + i, i)
+  assert.equal(s.banks, 1, 'five targets complete the Amazonia bank')
+  s = hit(s, 'saucer', 1000); assert.deepEqual(s.jko, [true, false, false], 'the jaguar cave spots a letter')
+  s = hit(s, 'saucer', 3000); s = hit(s, 'saucer', 5000)
+  assert.equal(s.superLit, true); assert.match(s.message, /A-M-Z/)
+})

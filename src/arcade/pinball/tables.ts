@@ -1,0 +1,128 @@
+/**
+ * ARCADANZ PINBALL · one table per venue where the collective has played (owner's decision, 08/12/2026).
+ * Pure data, no Phaser: the cabinet (frame, flippers, slings, outlanes, plunger, loop and ramp lanes) is shared,
+ * and each table brings its own toys, colours, words and difficulty. Tables and art are original.
+ */
+export type TableId = 'antro' | 'amazonia' | 'jokano'
+
+export type TableText = {
+  /** Three stand-up targets at the top; completing them lights the Super Jackpot. */
+  letters: [string, string, string]
+  /** Timed mode started by two drop banks or a ramp right after a loop. */
+  mode: string
+  /** First ball message. */
+  first: string
+  /** Ball save message. */
+  save: string
+  /** Idle message before launching. */
+  idle: string
+  /** Saucer award, only on tables that have one. */
+  saucer: string
+}
+
+export type TableLayout = {
+  pops: { x: number; y: number; r: number }[]
+  /** Drop target bank: first target and step between targets; vertical banks use 8×20 targets. */
+  drops: { x: number; y: number; count: number; dx: number; dy: number }
+  letters: { xs: [number, number, number]; y: number }
+  /** Rubber posts. */
+  posts: { x: number; y: number; r: number }[]
+  /** Extra guide walls [x1, y1, x2, y2]. */
+  guides: [number, number, number, number][]
+  /** Kick-out hole that holds the ball and spots a letter. */
+  saucer?: { x: number; y: number; kick: { x: number; y: number } }
+  /** Upper flipper on the right button. Pivot and side (1 points right, -1 points left). */
+  miniFlipper?: { x: number; y: number; side: 1 | -1; len: number }
+  /** Gravity: steeper tables play faster. */
+  gravity: number
+}
+
+export type TableDef = {
+  id: TableId
+  order: number
+  name: string
+  venue: string
+  city: string
+  tagline: string
+  story: string
+  text: TableText
+  layout: TableLayout
+  /** Score thresholds for BRONCE, PLATA and ORO. */
+  ranks: [number, number, number]
+  /** The table opens once this table reaches this rank index (1 = PLATA). */
+  unlock: { table: TableId; rank: 0 | 1 | 2 } | null
+  palette: { base: number; floor: number; accent: number; accent2: number; accent3: number; rail: number; css: string }
+}
+
+export const RANK_NAMES = ['BRONCE', 'PLATA', 'ORO'] as const
+
+export const TABLES: TableDef[] = [
+  {
+    id: 'antro', order: 1, name: 'EL ANTRO', venue: 'Un antro de toda la vida', city: 'Cualquier barrio',
+    tagline: 'Techo bajo, bola de espejos y el bajo pegando en el pecho.',
+    story: 'La primera sala: barra pegajosa, humo, la cabina al fondo y la pista a reventar. Enciende B-P-M, tumba las dianas de la barra y aguanta la HORA PUNTA.',
+    text: { letters: ['B', 'P', 'M'], mode: 'HORA PUNTA', first: 'BOLA 1 · Abren puertas.', save: 'BALL SAVE. Vuelve a la pista.', idle: 'Tira del lanzador. Suena el primer tema.', saucer: '' },
+    layout: {
+      pops: [{ x: 132, y: 250, r: 17 }, { x: 196, y: 250, r: 17 }, { x: 164, y: 300, r: 17 }],
+      drops: { x: 48, y: 320, count: 4, dx: 0, dy: 26 },
+      letters: { xs: [118, 164, 210], y: 150 },
+      posts: [{ x: 164, y: 360, r: 5 }],
+      guides: [],
+      gravity: 1.5,
+    },
+    ranks: [150_000, 400_000, 1_000_000],
+    unlock: null,
+    palette: { base: 0x0e0a14, floor: 0x1a1022, accent: 0xff3d8b, accent2: 0x9b5cff, accent3: 0xffc94a, rail: 0x3b2f48, css: '#ff3d8b' },
+  },
+  {
+    id: 'amazonia', order: 2, name: 'AMAZONIA', venue: 'Amazonia Club', city: 'Alcalá de Henares',
+    tagline: 'La selva de Alcalá: lianas de neón, cascada y tótems que botan.',
+    story: 'Segunda sala, más grande y más rápida. Tótems en vez de bumpers, la cueva del jaguar que guarda la bola, un flipper alto y una cascada en la rampa. Enciende A-M-Z y desata la FIEBRE DE LA SELVA.',
+    text: { letters: ['A', 'M', 'Z'], mode: 'FIEBRE DE LA SELVA', first: 'BOLA 1 · Bienvenida a la selva.', save: 'BALL SAVE. La selva te devuelve.', idle: 'Tira del lanzador. Ruge el sistema.', saucer: 'CUEVA DEL JAGUAR' },
+    layout: {
+      pops: [{ x: 120, y: 236, r: 15 }, { x: 178, y: 220, r: 15 }, { x: 212, y: 272, r: 15 }, { x: 146, y: 290, r: 15 }],
+      drops: { x: 280, y: 330, count: 5, dx: 0, dy: 22 },
+      letters: { xs: [112, 162, 212], y: 146 },
+      posts: [{ x: 110, y: 380, r: 5 }, { x: 214, y: 392, r: 5 }],
+      guides: [[70, 330, 92, 360], [256, 300, 256, 318]],
+      saucer: { x: 40, y: 380, kick: { x: 4.5, y: -12 } },
+      miniFlipper: { x: 252, y: 432, side: -1, len: 42 },
+      gravity: 1.7,
+    },
+    ranks: [300_000, 800_000, 2_000_000],
+    unlock: { table: 'antro', rank: 1 },
+    palette: { base: 0x06120e, floor: 0x0b1f18, accent: 0x3dffb0, accent2: 0xff9d2e, accent3: 0x2fd3e0, rail: 0x234236, css: '#3dffb0' },
+  },
+  {
+    id: 'jokano', order: 9, name: 'TWO HANDS JOKANO', venue: 'Mesa extra · prototipo', city: 'Afterparty',
+    tagline: 'El primer prototipo: club destrozado, la cabina sigue sonando.',
+    story: 'Afterparty postapocalíptico. Rampas y loops seguidos suben el multiplicador; dos bancos de dianas despiertan la rabia de Jokano.',
+    text: { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'BALL SAVE. Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '' },
+    layout: {
+      pops: [{ x: 132, y: 250, r: 17 }, { x: 196, y: 250, r: 17 }, { x: 164, y: 300, r: 17 }],
+      drops: { x: 48, y: 320, count: 4, dx: 0, dy: 26 },
+      letters: { xs: [118, 164, 210], y: 150 },
+      posts: [],
+      guides: [],
+      gravity: 1.55,
+    },
+    ranks: [150_000, 400_000, 1_000_000],
+    unlock: null,
+    palette: { base: 0x0d0d10, floor: 0x16161b, accent: 0xff789f, accent2: 0x2fd3e0, accent3: 0xd9ff6b, rail: 0x3a3a40, css: '#ff789f' },
+  },
+]
+
+export const tableById = (id: string | null | undefined) => TABLES.find(t => t.id === id) ?? TABLES[0]
+
+export function rankFor(table: TableDef, score: number) {
+  let rank = -1
+  table.ranks.forEach((r, i) => { if (score >= r) rank = i })
+  return rank
+}
+
+/** Locked unless the previous table reached the rank, or every table is opened for testing. */
+export function isUnlocked(table: TableDef, bestOf: (id: TableId) => number, openAll = false) {
+  if (openAll || !table.unlock) return true
+  const prev = tableById(table.unlock.table)
+  return bestOf(prev.id) >= prev.ranks[table.unlock.rank]
+}
