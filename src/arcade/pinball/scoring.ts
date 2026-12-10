@@ -4,7 +4,7 @@
  * Prototype scope: scoring table, chains and multiplier, J-K-O, drop bank, Mini/Super jackpots, ball save,
  * nudges and tilt, three balls, end-of-ball bonus and Jokano Rage. Multiball, mini-playfield and 3D Chaos come later.
  */
-import type { TableText } from './tables'
+import type { Mission, MissionKey, TableText } from './tables'
 
 export type HitKind = 'sling' | 'pop' | 'spinner' | 'drop' | 'ramp' | 'loop' | 'jko' | 'inlane' | 'saucer'
 export type PinballPhase = 'ready' | 'launch' | 'playing' | 'tilt' | 'over'
@@ -35,7 +35,13 @@ export type PinballState = {
   text: TableText
   /** Drop targets in this table's bank. */
   dropCount: number
+  /** Session counters behind the missions. */
+  counts: Record<MissionKey, number>
+  missions: Mission[]
+  missionsDone: boolean[]
 }
+
+export const MISSION_BONUS = 100_000
 
 export const BALLS = 3, BALL_SAVE_MS = 8000, CHAIN_MS = 4000, MAX_NUDGES = 3, RAGE_MS = 60_000
 export const POINTS: Record<HitKind, number> = { sling: 110, pop: 500, spinner: 150, drop: 1000, ramp: 7500, loop: 6000, jko: 2500, inlane: 250, saucer: 5000 }
@@ -45,8 +51,8 @@ export function multiplierFor(chain: number) { return chain >= 12 ? 5 : chain >=
 
 export const JOKANO_TEXT: TableText = { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'BALL SAVE. Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '' }
 
-export function createPinball(best = 0, text: TableText = JOKANO_TEXT, dropCount = 4): PinballState {
-  return { phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
+export function createPinball(best = 0, text: TableText = JOKANO_TEXT, dropCount = 4, missions: Mission[] = []): PinballState {
+  return { counts: { letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0 }, missions, missionsDone: missions.map(() => false), phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
     jko: [false, false, false], miniLit: false, minis: 0, superLit: false, ballSaveUntil: 0, nudges: 0, rage: null, rageDone: 0,
     stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: text.idle, best }
 }
@@ -66,7 +72,7 @@ function add(s: PinballState, base: number, now: number) {
 
 export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): PinballState {
   if (prev.phase !== 'playing') return prev
-  const s: PinballState = { ...prev, drops: [...prev.drops], jko: [...prev.jko] as [boolean, boolean, boolean], stats: { ...prev.stats }, rage: prev.rage && prev.rage.until > now ? { ...prev.rage } : null }
+  const s: PinballState = { ...prev, counts: { ...prev.counts }, missionsDone: [...prev.missionsDone], drops: [...prev.drops], jko: [...prev.jko] as [boolean, boolean, boolean], stats: { ...prev.stats }, rage: prev.rage && prev.rage.until > now ? { ...prev.rage } : null }
   if (prev.rage && prev.rage.until <= now && !s.rage) s.message = `Se acabó ${s.text.mode}. Vuelve a por ella.`
   let base = POINTS[kind]
   if (kind === 'pop') { s.pops++; base = Math.min(1000, 500 + Math.floor(s.pops / 10) * 50) }
@@ -74,45 +80,52 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
     if (s.drops[index]) return prev
     s.drops[index] = true; s.stats.drops++
     if (s.drops.every(Boolean)) {
-      s.banks++; base += 10_000; s.drops = Array(s.dropCount).fill(false)
+      s.banks++; s.counts.banks++; base += 10_000; s.drops = Array(s.dropCount).fill(false)
       if (s.banks % 2 === 0) s.miniLit = true
       s.message = s.miniLit ? '¡BANCO COMPLETO! Mini Jackpot en la rampa.' : '¡BANCO COMPLETO!'
       if (s.banks % 2 === 0 && !s.rage) s.rage = startRage(s, now)
     }
   }
   if (kind === 'saucer') {
+    s.counts.saucers++
     // The saucer spots the next unlit letter.
     const next = s.jko.indexOf(false)
     if (next >= 0) { index = next; s.message = `${s.text.saucer || 'SAUCER'} · ${s.text.letters[next]}` }
   }
   if (kind === 'jko' || (kind === 'saucer' && !s.jko[index])) {
     s.jko[index] = true
-    if (s.jko.every(Boolean)) { s.jko = [false, false, false]; base += 25_000; s.superLit = true; s.message = `${s.text.letters.join('-')}. Super Jackpot en el loop.` }
+    if (s.jko.every(Boolean)) { s.jko = [false, false, false]; s.counts.letterSets++; base += 25_000; s.superLit = true; s.message = `${s.text.letters.join('-')}. Super Jackpot en el loop.` }
   }
   if (MAJOR.includes(kind)) {
     s.chain = now - s.lastMajorAt <= CHAIN_MS ? s.chain + 1 : 1
     s.lastMajorAt = now
+    s.counts.bestChain = Math.max(s.counts.bestChain, s.chain)
     s.multiplier = Math.max(s.multiplier, multiplierFor(s.chain))
     if (kind === 'ramp') {
       s.stats.ramps++
-      if (s.miniLit) { base += 50_000 + 10_000 * s.minis; s.minis++; s.miniLit = false; s.message = `MINI JACKPOT ×${s.minis}`; if (s.minis % 3 === 0) s.superLit = true }
+      if (s.miniLit) { base += 50_000 + 10_000 * s.minis; s.minis++; s.counts.minis++; s.miniLit = false; s.message = `MINI JACKPOT ×${s.minis}`; if (s.minis % 3 === 0) s.superLit = true }
       if (now - s.lastLoopAt <= 5000 && !s.rage) s.rage = startRage(s, now)
     } else {
       s.stats.loops++; s.lastLoopAt = now
-      if (s.superLit) { base += 250_000; s.superLit = false; s.message = '¡SUPER JACKPOT!' }
+      if (s.superLit) { base += 250_000; s.counts.supers++; s.superLit = false; s.message = '¡SUPER JACKPOT!' }
     }
     if (s.rage) {
       s.rage.hits++
       if (s.rage.hits % 3 === 0) s.rage.multiplier = Math.min(6, s.rage.multiplier + 1)
-      if (s.rage.hits >= 6 - Math.min(2, s.rageDone)) { base += 500_000 * s.rage.multiplier; s.rage = null; s.rageDone++; s.superLit = true; s.message = `¡${s.text.mode} COMPLETADO!` }
+      if (s.rage.hits >= 6 - Math.min(2, s.rageDone)) { base += 500_000 * s.rage.multiplier; s.rage = null; s.rageDone++; s.counts.ragesDone++; s.superLit = true; s.message = `¡${s.text.mode} COMPLETADO!` }
     }
   }
   s.score += add(s, base, now)
+  // Missions pay a flat bonus once per session.
+  s.missions.forEach((m, i) => {
+    if (!s.missionsDone[i] && s.counts[m.key] >= m.target) { s.missionsDone[i] = true; s.score += MISSION_BONUS; s.message = `MISIÓN CUMPLIDA · ${m.label}` }
+  })
   if (s.score > s.best) s.best = s.score
   return s
 }
 
 function startRage(s: PinballState, now: number) {
+  s.counts.rages++
   s.message = `¡${s.text.mode}! Rampas y loops, rápido.`
   return { until: now + RAGE_MS, hits: 0, multiplier: 2 }
 }

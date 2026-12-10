@@ -59,3 +59,14 @@ test('each venue table brings its own words, drop bank and unlock rule', async (
   s = hit(s, 'saucer', 3000); s = hit(s, 'saucer', 5000)
   assert.equal(s.superLit, true); assert.match(s.message, /A-M-Z/)
 })
+
+test('missions pay 100.000 once per session', async () => {
+  const { tableById } = await import('../src/arcade/pinball/tables.ts')
+  const antro = tableById('antro')
+  let s = launch(readyBall(createPinball(0, antro.text, antro.layout.drops.count, antro.missions)), 0)
+  for (const i of [0, 1, 2]) s = hit(s, 'jko', i * 10, i)
+  assert.equal(s.missionsDone[0], true); assert.match(s.message, /MISIÓN CUMPLIDA/)
+  const after = s.score
+  for (const i of [0, 1, 2]) s = hit(s, 'jko', 1000 + i * 10, i)
+  assert.ok(s.score - after < 100_000, 'the bonus is paid once')
+})

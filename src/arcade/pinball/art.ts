@@ -143,7 +143,7 @@ export function drawPop(g: G, def: TableDef, x: number, y: number, r: number, li
 }
 
 export function drawLights(g: G, def: TableDef, now: number, view: TableView, reduced: boolean) {
-  const p = def.palette, bpm = def.id === 'amazonia' ? 132 : 126
+  const p = def.palette, bpm = def.bpm
   const phase = (now / 60000 * bpm) % 1, beat = Math.pow(1 - phase, 3)
   g.clear()
   if (def.id === 'antro') {

@@ -20,6 +20,9 @@ export type TableText = {
   saucer: string
 }
 
+export type MissionKey = 'letterSets' | 'banks' | 'saucers' | 'bestChain' | 'rages' | 'ragesDone' | 'supers' | 'minis'
+export type Mission = { key: MissionKey; target: number; label: string }
+
 export type TableLayout = {
   pops: { x: number; y: number; r: number }[]
   /** Drop target bank: first target and step between targets; vertical banks use 8×20 targets. */
@@ -48,6 +51,10 @@ export type TableDef = {
   text: TableText
   layout: TableLayout
   /** Score thresholds for BRONCE, PLATA and ORO. */
+  /** Club beat tempo: drives the lights and the synthesized beat. */
+  bpm: number
+  /** Session missions: each pays 100.000 once per session. */
+  missions: Mission[]
   ranks: [number, number, number]
   /** The table opens once this table reaches this rank index (1 = PLATA). */
   unlock: { table: TableId; rank: 0 | 1 | 2 } | null
@@ -70,6 +77,13 @@ export const TABLES: TableDef[] = [
       guides: [],
       gravity: 1.5,
     },
+    bpm: 126,
+    missions: [
+      { key: 'letterSets', target: 1, label: 'Enciende B-P-M' },
+      { key: 'banks', target: 2, label: 'Vacía la barra dos veces' },
+      { key: 'bestChain', target: 3, label: 'Encadena 3 tiros' },
+      { key: 'rages', target: 1, label: 'Llega a la HORA PUNTA' },
+    ],
     ranks: [150_000, 400_000, 1_000_000],
     unlock: null,
     palette: { base: 0x0e0a14, floor: 0x1a1022, accent: 0xff3d8b, accent2: 0x9b5cff, accent3: 0xffc94a, rail: 0x3b2f48, css: '#ff3d8b' },
@@ -89,6 +103,13 @@ export const TABLES: TableDef[] = [
       miniFlipper: { x: 252, y: 432, side: -1, len: 42 },
       gravity: 1.7,
     },
+    bpm: 132,
+    missions: [
+      { key: 'saucers', target: 3, label: 'Visita 3 veces al jaguar' },
+      { key: 'letterSets', target: 2, label: 'Enciende A-M-Z dos veces' },
+      { key: 'bestChain', target: 5, label: 'Encadena 5 tiros' },
+      { key: 'ragesDone', target: 1, label: 'Completa la FIEBRE DE LA SELVA' },
+    ],
     ranks: [300_000, 800_000, 2_000_000],
     unlock: { table: 'antro', rank: 1 },
     palette: { base: 0x06120e, floor: 0x0b1f18, accent: 0x3dffb0, accent2: 0xff9d2e, accent3: 0x2fd3e0, rail: 0x234236, css: '#3dffb0' },
@@ -106,6 +127,8 @@ export const TABLES: TableDef[] = [
       guides: [],
       gravity: 1.55,
     },
+    bpm: 120,
+    missions: [],
     ranks: [150_000, 400_000, 1_000_000],
     unlock: null,
     palette: { base: 0x0d0d10, floor: 0x16161b, accent: 0xff789f, accent2: 0x2fd3e0, accent3: 0xd9ff6b, rail: 0x3a3a40, css: '#ff789f' },

@@ -3,12 +3,13 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createPinball, drain, hit, launch, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
 import type { TableControls } from './table'
 import { RANK_NAMES, TABLES, isUnlocked, rankFor, tableById, type TableDef, type TableId } from './tables'
+import { createPinballAudio, readPinballMuted, savePinballMuted, type PinballAudio } from './audio'
 import './pinball.css'
 
 const params = () => typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search)
 /** Every table open for testing: /test or ?mesas=todas. Records stay local practice either way. */
 const openAll = () => typeof window !== 'undefined' && (/^\/test\/?$/.test(window.location.pathname) || params().get('mesas') === 'todas')
-const fresh = (def: TableDef) => createPinball(readPinballBest(def.id), def.text, def.layout.drops.count)
+const fresh = (def: TableDef) => createPinball(readPinballBest(def.id), def.text, def.layout.drops.count, def.missions)
 const fmt = (n: number) => n.toLocaleString('es-ES')
 
 /** ARCADANZ PINBALL · one table per venue of the collective. Local practice, no DANZPOINTS. */
@@ -18,6 +19,9 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const [bests, setBests] = useState(() => Object.fromEntries(TABLES.map(t => [t.id, readPinballBest(t.id)])) as Record<TableId, number>)
   const unlocked = (t: TableDef) => isUnlocked(t, id => bests[id] ?? 0, openAll())
   const [game, setGame] = useState<PinballState>(() => fresh(def))
+  const [muted, setMuted] = useState(readPinballMuted)
+  const audio = useRef<PinballAudio | null>(null)
+  const sound = () => (audio.current ??= createPinballAudio(readPinballMuted()))
   const state = useRef(game)
   const [paused, setPaused] = useState(false)
   const [charge, setCharge] = useState(0)
@@ -28,7 +32,10 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const reduced = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   const commit = (next: PinballState) => {
     if (next === state.current) return
+    const prev = state.current
     state.current = next; controls.current.tilted = next.phase === 'tilt'; setGame(next)
+    if (next.message !== prev.message && /JACKPOT|COMPLETADO|BANCO COMPLETO/.test(next.message)) audio.current?.jackpot()
+    audio.current?.setMode(Boolean(next.rage))
     if (next.phase === 'over') { savePinballBest(next.score, def.id); setBests(b => ({ ...b, [def.id]: Math.max(b[def.id] ?? 0, next.score) })) }
   }
   const running = game.phase === 'launch' || game.phase === 'playing' || game.phase === 'tilt'
@@ -41,8 +48,8 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       table.current = createPinballTable(host.current, {
         def,
         controls: () => controls.current,
-        onHit: (kind: HitKind, index: number) => commit(hit(state.current, kind, performance.now(), index)),
-        onDrain: () => commit(drain(state.current, performance.now())),
+        onHit: (kind: HitKind, index: number) => { if (state.current.phase === 'playing') audio.current?.hit(kind); commit(hit(state.current, kind, performance.now(), index)) },
+        onDrain: () => { audio.current?.drain(); commit(drain(state.current, performance.now())) },
         onLaunchReady: () => { controls.current.plunger = 0 },
         onLaneRest: () => { if (state.current.phase === 'playing') commit({ ...state.current, phase: 'launch', message: 'Otra vez: mantén LANZAR un poco más.' }) },
         view: () => { const s = state.current; return { letters: s.jko, drops: s.drops, mode: Boolean(s.rage && s.rage.until > performance.now()), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier } },
@@ -53,16 +60,19 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   }, [running, def])
   // Leaving a session (game over or a table change) tears the cabinet down so the next one is built for its table.
   useEffect(() => { if (!running) { table.current?.destroy(); table.current = null } }, [running])
-  useEffect(() => () => { table.current?.destroy(); table.current = null }, [])
+  useEffect(() => () => { table.current?.destroy(); table.current = null; audio.current?.close(); audio.current = null }, [])
+  // The club beat plays only while a ball is in play and the game is not paused.
+  useEffect(() => { if (running && !paused) audio.current?.start(def.bpm); else audio.current?.stop() }, [running, paused, def])
+  const toggleMute = () => { const m = !muted; setMuted(m); savePinballMuted(m); sound().setMuted(m) }
   useEffect(() => { table.current?.pause(paused || !running) }, [paused, running])
 
-  const press = (side: 'left' | 'right', down: boolean) => { controls.current[side] = down }
+  const press = (side: 'left' | 'right', down: boolean) => { if (down && !controls.current[side] && state.current.phase === 'playing') audio.current?.flipper(); controls.current[side] = down }
   const startCharge = () => { if (state.current.phase === 'launch') { chargeStart.current = performance.now(); setCharge(0.01) } }
   const releaseCharge = () => {
     if (chargeStart.current === null) return
     const power = Math.min(1, (performance.now() - chargeStart.current) / 900)
     chargeStart.current = null; setCharge(0)
-    commit(launch(state.current, performance.now()))
+    commit(launch(state.current, performance.now())); audio.current?.launch()
     controls.current.plunger = Math.max(0.35, power)
     setTimeout(() => { controls.current.plunger = 0 }, 80)
   }
@@ -92,7 +102,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', blur) }
   }, [])
 
-  const start = () => { commit(readyBall(fresh(def))); setPaused(false); requestArcadeFullscreen() }
+  const start = () => { sound().start(def.bpm); commit(readyBall(fresh(def))); setPaused(false); requestArcadeFullscreen() }
   const pick = (t: TableDef) => {
     if (!unlocked(t)) return
     setTableId(t.id); const next = fresh(t); state.current = next; setGame(next)
@@ -160,9 +170,11 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         {game.phase === 'over'
           ? <p>{fmt(game.score)} puntos · {rank >= 0 ? `rango ${RANK_NAMES[rank]}` : 'sin rango'} · récord {fmt(game.best)}{nextTable && unlocked(nextTable) && !openAll() && rank >= nextTable.unlock!.rank ? ` · ¡${nextTable.name} desbloqueada!` : ''}</p>
           : <p>{def.story}</p>}
+        {def.missions.length > 0 && <ul className="pinball-missions" aria-label="Misiones">{def.missions.map((m, i) => <li key={m.label} data-done={(game.phase !== 'ready' && game.missionsDone[i]) || undefined}>{m.label}</li>)}</ul>}
         <div className="pinball-ranks">{def.ranks.map((r, i) => <span key={i} data-on={(game.phase === 'over' ? rankFor(def, game.score) : rankFor(def, game.best)) >= i || undefined}>{RANK_NAMES[i]}<b>{fmt(r)}</b></span>)}</div>
         <small>Toca la mitad izquierda o derecha para los flippers{def.layout.miniFlipper ? ' (el derecho mueve también el flipper alto)' : ''}, mantén LANZAR y suelta. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</small>
-        {paused && running ? <button type="button" className="pinball-play" onClick={() => setPaused(false)}>SEGUIR LA SESIÓN</button> : <button type="button" className="pinball-play" onClick={start}>{game.phase === 'over' ? 'OTRA SESIÓN' : 'JUGAR'}</button>}
+        <button type="button" className="pinball-back" aria-pressed={!muted} onClick={toggleMute}>{muted ? '🔇 SONIDO: NO' : '🔊 SONIDO: SÍ'}</button>
+        {paused && running ? <button type="button" className="pinball-play" onClick={() => { sound(); setPaused(false) }}>SEGUIR LA SESIÓN</button> : <button type="button" className="pinball-play" onClick={start}>{game.phase === 'over' ? 'OTRA SESIÓN' : 'JUGAR'}</button>}
         {!(paused && running) && <button type="button" className="pinball-back" onClick={toTables}>← CAMBIAR DE SALA</button>}
         {game.best > 0 && game.phase !== 'over' && <small>Récord en este navegador: {fmt(game.best)}</small>}
       </div>

@@ -21,7 +21,7 @@
 .pinball-plunger small{font-size:9px;font-weight:700;color:#bdb8ad}
 .pinball-overlay{position:fixed;inset:0;z-index:1150;display:grid;place-items:center;padding:16px;background:#0b0b0ee0}
 .pinball-card{max-width:420px;display:grid;gap:12px;padding:20px;border:1px solid #3a3a42;border-radius:14px;background:#141418}
-.pinball-kicker{font-size:10px;letter-spacing:.18em;color:#ff789f;font-weight:900}
+.pinball-kicker{font-size:10px;letter-spacing:.18em;color:var(--pb-accent,#ff789f);font-weight:900}
 .pinball-card h1{margin:0;font:400 40px/.95 Impact,'Arial Black',Arial,sans-serif}
 .pinball-card p{margin:0;color:#d6d2c8;font-size:14px;line-height:1.45}
 .pinball-card small{color:#9d98a6;font-size:11px}
@@ -49,3 +49,7 @@
 .pinball-table-card span{font-size:12px;font-weight:600;letter-spacing:0;color:#d6d2c8}
 .pinball-table-card em{font-style:normal;font-size:11px;color:#bdb8ad}
 .pinball-game .pinball-table-card[data-locked]{opacity:.55;border-style:dashed;filter:grayscale(.6)}
+.pinball-missions{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.pinball-missions li{font-size:11px;font-weight:700;color:#bdb8ad;padding:6px 8px;border-radius:8px;background:#1b1b21}
+.pinball-missions li::before{content:'○ ';color:var(--pb-accent)}
+.pinball-missions li[data-done]{color:var(--pb-accent)}.pinball-missions li[data-done]::before{content:'✓ '}
