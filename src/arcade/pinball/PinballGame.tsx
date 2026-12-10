@@ -115,7 +115,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     }
     let snapRef = snapOf(s.game, false)
     frame = requestAnimationFrame(tick)
-    return () => { cancelAnimationFrame(frame); observer.disconnect() }
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); renderer.destroy() }
   }, [running])
 
   function rescueStuck(w: World) {
