@@ -174,3 +174,23 @@
 @keyframes clash-slide-l{from{transform:translateX(-30%)}}
 .clash-select-side figcaption{z-index:1}
 @keyframes clash-slide-r{from{transform:scaleX(-1) translateX(-30%)}}
+
+/* Animated portraits (10/12): the fighters breathe in the VS preview and the intro, the picked
+   face pops and bobs, a light sweep crosses the VS cards and the DROP face shakes. Only the
+   independent `scale`/`translate` properties move, so the slide-in and mirror transforms stay. */
+.clash-select-side img{animation:clash-slide-l .35s ease-out,clash-breathe 3.2s .35s ease-in-out infinite}
+.clash-select-side-1 img{animation:clash-slide-r .35s ease-out,clash-breathe 3.4s .5s ease-in-out infinite}
+.clash-select-side img{transform-origin:50% 100%}
+.clash-select-side::after{content:'';position:absolute;inset:-20% auto -20% -60%;width:40%;background:linear-gradient(100deg,transparent,#ffffff2e,transparent);transform:skewX(-14deg);animation:clash-sweep 3.6s 1s ease-in-out infinite;pointer-events:none}
+.clash-select-side-1::after{animation-delay:2.8s}
+.clash-fighters button[aria-pressed="true"] img{animation:clash-face-pop .3s cubic-bezier(.3,1.7,.5,1),clash-face-bob 1.4s .3s ease-in-out infinite}
+.clash-fighters button:not(.clash-fighter-locked):active img{scale:.92}
+.clash-intro-side img{transform-origin:50% 100%;animation:clash-intro-zoom 1.4s cubic-bezier(.2,.9,.3,1) both}
+.clash-intro-side-1 img{animation-delay:.12s}
+.clash-cutin.on img{animation:clash-face-shake .12s 4 linear}
+@keyframes clash-breathe{0%,100%{scale:1 1}50%{scale:1.012 1.022}}
+@keyframes clash-sweep{0%{left:-60%}35%,100%{left:130%}}
+@keyframes clash-face-pop{from{scale:.7}}
+@keyframes clash-face-bob{0%,100%{translate:0 0}50%{translate:0 -3px}}
+@keyframes clash-intro-zoom{from{scale:1.25;translate:0 6%}60%{scale:1.02}to{scale:1;translate:0 0}}
+@keyframes clash-face-shake{0%,100%{translate:0 0}25%{translate:-3px 2px}75%{translate:3px -2px}}
