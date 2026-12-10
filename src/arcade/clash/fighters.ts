@@ -58,7 +58,17 @@ export interface FighterDef {
   health: number
   moves: Record<MoveSlot, MoveData>
   quotes: { intro: string; win: string; super: string }
+  /** Cut-out rig over the portrait (fractions of the image); defaults to DEFAULT_RIG. */
+  rig?: Partial<FighterRig>
 }
+
+/**
+ * Where the portrait is cut into pieces for animation, as fractions of the image: chin line,
+ * waist line, body centre and the front fist box [x, y, w, h] that flies out on punches.
+ */
+export interface FighterRig { neck: number; hip: number; cx: number; fist?: [number, number, number, number] }
+export const DEFAULT_RIG: FighterRig = { neck: 0.215, hip: 0.56, cx: 0.5 }
+export const rigOf = (def: FighterDef): FighterRig => ({ ...DEFAULT_RIG, ...def.rig })
 
 const common = {
   jab: { name: 'Corte rápido', startup: 4, active: 3, recovery: 7, damage: 40, hitstun: 14, blockstun: 9, push: 3, box: [38, 150, 70, 40], level: 'mid' },
@@ -71,6 +81,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   chicharro: {
     id: 'chicharro', name: 'CHICHA-BASS', studio: 'Música · técnico', initials: 'CB', color: '#e8213a', accent: '#f4f0e6',
     walk: 5.2, backWalk: 4.2, jumpVelocity: 21, jumpSpeed: 6, health: 1000,
+    rig: { fist: [0.47, 0.34, 0.2, 0.12] },
     quotes: { intro: 'Una más y nos vamos.', win: 'Era la última. Ahora sí.', super: '¡HIPHOP BASS!' },
     moves: {
       ...common,
@@ -84,6 +95,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   roncero: {
     id: 'roncero', name: 'RON007', studio: 'Moda y gestión · distancia', initials: 'R7', color: '#1f7bff', accent: '#9fd2ff',
     walk: 4.8, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.6, health: 1000,
+    rig: { fist: [0.52, 0.31, 0.19, 0.15] },
     quotes: { intro: 'Me llamo Ron. Ron Cero Cero Siete.', win: 'Agitado, no removido.', super: '¡LICENCIA PARA BAILAR!' },
     moves: {
       ...common,
@@ -98,6 +110,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   juanfranela: {
     id: 'juanfranela', name: 'JUANFRANELA', studio: 'Moda · distancia', initials: 'JF', color: '#5fd4ff', accent: '#0b0b0f',
     walk: 4.7, backWalk: 4.5, jumpVelocity: 20, jumpSpeed: 5.6, health: 980,
+    rig: { fist: [0.54, 0.35, 0.19, 0.12] },
     quotes: { intro: 'Te tomo medidas en un segundo.', win: 'Te queda grande.', super: '¡MORDISCO A MEDIDA!' },
     moves: {
       ...common,
@@ -111,6 +124,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   jokannon: {
     id: 'jokannon', name: 'JOKANNON', studio: 'Impresión 3D · agresivo', initials: 'JK', color: '#ff8a1f', accent: '#3a3a40',
     walk: 5.6, backWalk: 4.4, jumpVelocity: 21, jumpSpeed: 6.2, health: 960,
+    rig: { fist: [0.55, 0.3, 0.26, 0.18] },
     quotes: { intro: 'Capa a capa, como debe ser.', win: 'Impresión terminada.', super: '¡IMPRESIÓN XL!' },
     moves: {
       ...common,
@@ -124,6 +138,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   luismisil: {
     id: 'luismisil', name: 'LUISMÍSIL', studio: 'Música · aéreo', initials: 'LM', color: '#ff4fa8', accent: '#f4f0e6',
     walk: 5, backWalk: 4.4, jumpVelocity: 23, jumpSpeed: 6.6, health: 970,
+    rig: { fist: [0.52, 0.36, 0.19, 0.12] },
     quotes: { intro: 'Tres, dos, uno…', win: 'Impacto confirmado.', super: '¡CUENTA ATRÁS!' },
     moves: {
       ...common,
@@ -150,6 +165,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   monolito: {
     id: 'monolito', name: 'MONOLITO', studio: 'Seguridad · jefe final', initials: 'MO', color: '#ffd400', accent: '#0b0b0f',
     walk: 4.1, backWalk: 3.6, jumpVelocity: 18, jumpSpeed: 5, health: 1150,
+    rig: { fist: [0.5, 0.36, 0.21, 0.13] },
     quotes: { intro: 'Hoy no entras.', win: 'Fuera. Y no vuelvas.', super: '¡LISTA NEGRA!' },
     moves: {
       ...common,
