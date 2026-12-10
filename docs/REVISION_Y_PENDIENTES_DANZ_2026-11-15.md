@@ -781,3 +781,27 @@ Propuestas aún abiertas: ronda de 3 minutos (requiere reescalar los tiempos del
 | ID01 | Guardar en un sitio las ideas posibles o buenas que no se usaron | Hecho: [Banco de ideas](BANCO_DE_IDEAS.md) | Añadir cada idea apartada allí |
 | PB02 | Pinball «de verdad»: estilo mesa clásica de PC con panel de marcador, con salas reales del colectivo | Decidido el 08/12: **una mesa por sala donde el colectivo ha hecho fiestas**. Mesa 1: «antro típico». Mesa 2: **Amazonia Club (Alcalá)**. Después, más salas. Cada mesa más grande y compleja; las siguientes se desbloquean cumpliendo objetivos cada vez más difíciles | Física con subpasos, panel DMD, misiones y progresión de desbloqueo. Pedir al propietario la lista de salas y referencias (fotos o detalles) de cada una. Mesas y arte originales |
 | DU01 | Juegos contra el rival: billar, minigolf y otras variedades agrupadas | Propuesto: entrada única «DANZ DUELOS» con billar, minigolf, air hockey y dardos; luego shuffleboard, basket, hundir la flota | Elegir orden; núcleo de física compartido; duelo en el mismo móvil por turnos o simultáneo desde extremos opuestos; online solo cuando se pruebe |
+
+## DANZ PINBALL · Mesa 1 EL ANTRO (PB02), 10/12/2026
+
+Implementado en `integration/movil-20261207`. No está publicado en `main`.
+
+- **Antes:** prototipo TWO HANDS JOKANO (Phaser + Matter, gráficos básicos, la bola podía atravesar los flippers).
+- **Ahora:** DANZ PINBALL, una mesa por sala. **Mesa 1 EL ANTRO** (un antro genérico):
+  - Arte propio en Canvas 2D: cabina, pared de ladrillo, pista de baile, barra con 4 vasos, cola del baño, guardarropa, neón DANZ y MONOLITO en la puerta.
+  - Motor de física propio con subpasos: ninguna bola ni punta de flipper avanza más de 0,3 radios por paso, así que la bola no los atraviesa.
+  - Marcador de puntos LED (128×32).
+  - Cinco misiones (LA PUERTA, LA BARRA, COLA DEL BAÑO, PIDE UN TEMA, ALTAVOCES A TOPE) con rangos de PÚBLICO a HEADLINER. Al completarlas se enciende «Cierre de pista», una multibola de 2 bolas con jackpots; después vuelve una vuelta más dura.
+  - Kickback de MONOLITO, focos que salvan la bola, cambio de calles D-A-N-Z con los flippers, empujes y TILT.
+  - 1 o 2 jugadores por turnos.
+- **Mesa 2 AMAZONIA CLUB:** aparece bloqueada con su objetivo: en EL ANTRO, llegar a BACKSTAGE (3 misiones) y 250.000 puntos en la misma partida. Cuando se desbloquea dice «en obras», porque **falta construirla**: necesita fotos y detalles reales de la sala.
+- **Progreso local:** récord y mesas desbloqueadas en `danz-pinball-progress-v1`. Sin DANZPOINTS.
+- **Verificado:**
+  - `npm run build`.
+  - `npm test`: 360/360.
+  - Playwright de pinball y biblioteca: 27/27.
+  - Auditoría con Chromium emulando un Pixel 7: unos 59 fps con la CPU ×4, p95 16,8 ms, 0 tareas largas y 0 errores en vertical, horizontal y movimiento reducido. No es un teléfono físico.
+- **Pendiente:**
+  - Prueba en el móvil (lista en `docs/PRUEBAS_MOVIL_PENDIENTES.md`).
+  - Fotos y detalles de Amazonia Club para la mesa 2, y la lista de las siguientes salas.
+  - Sonido de la mesa.

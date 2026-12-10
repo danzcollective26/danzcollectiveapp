@@ -1,32 +1,60 @@
-/* TWO HANDS JOKANO · full-screen, mobile first, 44 px+ targets, no page scroll while playing. */
-.pinball-game{position:fixed;inset:0;z-index:1100;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 0,#2a1a24,#0b0b0e 70%);color:#f3f0e8;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-.pinball-game button{font-family:inherit;min-height:44px;border-radius:9px;border:1px solid #3a3a42;background:#1a1a1f;color:#f3f0e8;font-weight:850;letter-spacing:.05em;cursor:pointer}
+/* DANZ PINBALL · full-screen, mobile first, 44 px+ targets, no page scroll while playing. */
+.pinball-game{position:fixed;inset:0;z-index:1100;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 0,#2a1430,#0b0910 70%);color:#f3efe4;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pinball-game button{font-family:inherit;min-height:44px;border-radius:9px;border:1px solid #3a3446;background:#18151f;color:#f3efe4;font-weight:850;letter-spacing:.05em;cursor:pointer}
 .pinball-game button:disabled{opacity:.45;cursor:default}
 .pinball-game button:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
 .pinball-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
 .pinball-top>button{padding:8px 12px;font-size:10px}
 .pinball-top>div{display:grid;text-align:center}
-.pinball-top strong{font:400 22px/1 Impact,'Arial Black',Arial,sans-serif}.pinball-top em{font-style:normal;color:#ff789f}
-.pinball-top span{font-size:9px;letter-spacing:.18em;color:#bdb8ad;font-weight:800}
-.pinball-hud{display:grid;grid-template-columns:1.4fr .8fr 1.2fr;gap:6px;flex-shrink:0}
-.pinball-hud span{display:grid;padding:5px 8px;border-radius:8px;background:#141418;border:1px solid #2a2a31;font-size:9px;letter-spacing:.12em;font-weight:800;color:#bdb8ad;min-width:0}
-.pinball-hud b{font:400 19px/1.1 Impact,'Arial Black',Arial,sans-serif;color:#f3f0e8;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pinball-message{margin:0;min-height:16px;text-align:center;font-size:11px;font-weight:800;letter-spacing:.06em;color:#d9ff6b;flex-shrink:0}
-.pinball-stage{position:relative;flex:1;min-height:0}
-.pinball-canvas{position:absolute;inset:0}
-.pinball-canvas canvas{display:block;margin:auto}
-.pinball-zone{position:absolute;bottom:0;top:45%;width:50%;border:0!important;background:transparent!important;border-radius:0!important;display:flex;align-items:flex-end;padding-bottom:6px}
+.pinball-top strong{font:400 21px/1 Impact,'Arial Black',Arial,sans-serif;letter-spacing:.02em}.pinball-top em{font-style:normal;color:#ff5fa2}
+.pinball-top span{font-size:9px;letter-spacing:.18em;color:#bdb6c6;font-weight:800}
+.pinball-dmd{flex-shrink:0;display:grid;place-items:center;padding:5px;border-radius:10px;background:#0a0604;border:2px solid #2b2033;box-shadow:inset 0 0 18px #000,0 0 18px rgba(255,138,31,.12)}
+.pinball-dmd canvas{display:block;max-width:100%;max-height:min(84px,12dvh);object-fit:contain}
+.pinball-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pinball-players{display:flex;gap:6px;flex-shrink:0}
+.pinball-players span{flex:1;padding:4px 8px;border-radius:8px;background:#141119;border:1px solid #2a2433;font-size:10px;font-weight:800;letter-spacing:.1em;color:#9d96a8}
+.pinball-players span.is-turn{border-color:#d9ff6b;color:#f3efe4}
+.pinball-players b{font:400 15px/1 Impact,'Arial Black',sans-serif;margin-left:4px;font-variant-numeric:tabular-nums}
+.pinball-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center}
+.pinball-stage.is-shaking .pinball-canvas{animation:pinball-shake .18s linear}
+@keyframes pinball-shake{25%{transform:translateX(-4px)}50%{transform:translateX(3px)}75%{transform:translateX(-2px)}}
+.pinball-canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:14px 14px 6px 6px;box-shadow:0 0 0 2px #241d2c,0 10px 40px rgba(0,0,0,.6)}
+.pinball-zone{position:absolute;bottom:0;top:38%;width:50%;border:0!important;background:transparent!important;border-radius:0!important;display:flex;align-items:flex-end;padding-bottom:6px;-webkit-tap-highlight-color:transparent}
 .pinball-zone.is-left{left:0;justify-content:flex-start}.pinball-zone.is-right{right:0;justify-content:flex-end}
-.pinball-zone span{opacity:.35;font-size:18px;padding:0 10px}
+.pinball-zone span{opacity:.3;font-size:18px;padding:0 8px}
 .pinball-actions{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px;flex-shrink:0}
 .pinball-nudge{font-size:11px}
-.pinball-plunger{display:grid;font-size:14px;background:linear-gradient(90deg,#d9ff6b calc(var(--charge,0) * 100%),#1a1a1f 0)!important;color:#f3f0e8}
+.pinball-plunger{display:grid;font-size:14px;background:linear-gradient(90deg,#d9ff6b calc(var(--charge,0) * 100%),#18151f 0)!important;color:#f3efe4}
 .pinball-plunger:not(:disabled){border-color:#d9ff6b!important}
-.pinball-plunger small{font-size:9px;font-weight:700;color:#bdb8ad}
-.pinball-overlay{position:fixed;inset:0;z-index:1150;display:grid;place-items:center;padding:16px;background:#0b0b0ee0}
-.pinball-card{max-width:420px;display:grid;gap:12px;padding:20px;border:1px solid #3a3a42;border-radius:14px;background:#141418}
-.pinball-kicker{font-size:10px;letter-spacing:.18em;color:#ff789f;font-weight:900}
+.pinball-plunger small{font-size:9px;font-weight:700;color:#bdb6c6}
+.pinball-overlay{position:fixed;inset:0;z-index:1150;display:grid;place-items:center;padding:16px;background:#0b0910e6;overflow:auto;touch-action:pan-y}
+.pinball-card{max-width:440px;width:100%;display:grid;gap:12px;padding:20px;border:1px solid #3a3446;border-radius:14px;background:#141119}
+.pinball-kicker{font-size:10px;letter-spacing:.18em;color:#ff5fa2;font-weight:900}
 .pinball-card h1{margin:0;font:400 40px/.95 Impact,'Arial Black',Arial,sans-serif}
-.pinball-card p{margin:0;color:#d6d2c8;font-size:14px;line-height:1.45}
-.pinball-card small{color:#9d98a6;font-size:11px}
+.pinball-card p{margin:0;color:#d6d0dc;font-size:14px;line-height:1.45}
+.pinball-card small{color:#9d96a8;font-size:11px}
+.pinball-result{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:#0a0604;border:1px solid #3b2410;color:#ffb04a;font-weight:800}
+.pinball-result p{color:#ffb04a;font-weight:900}
+.pinball-unlock{color:#d9ff6b;letter-spacing:.08em}
+.pinball-tables{display:grid;gap:8px}
+.pinball-table{display:grid!important;gap:3px;text-align:left;padding:10px 12px!important}
+.pinball-table[aria-pressed=true]{border-color:#d9ff6b!important;box-shadow:0 0 0 1px #d9ff6b inset}
+.pinball-table small{color:#ff5fa2!important;font-size:9px!important;letter-spacing:.16em}
+.pinball-table strong{font:400 20px/1 Impact,'Arial Black',sans-serif}
+.pinball-table span{font-size:12px;font-weight:600;color:#bdb6c6;letter-spacing:0;line-height:1.35}
+.pinball-table em{font-style:normal;font-size:11px;color:#d9ff6b}
+.pinball-table:disabled{opacity:.7!important}
+.pinball-players-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pinball-players-pick button[aria-pressed=true]{border-color:#d9ff6b;color:#d9ff6b}
 .pinball-play{background:#d9ff6b!important;color:#101011!important;border-color:#d9ff6b!important;font-size:15px}
+/* Landscape phones: score on the left, table in the middle, plunger on the right; each screen half flips. */
+@media (orientation:landscape) and (max-height:600px){
+  .pinball-game{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:12px}
+  .pinball-top{grid-column:1/-1;position:relative;z-index:3}
+  .pinball-dmd{grid-column:1;grid-row:2;align-self:start;position:relative;z-index:3}
+  .pinball-players{grid-column:1;grid-row:3;position:relative;z-index:3}
+  .pinball-stage{grid-column:2;grid-row:2/4;width:calc((100dvh - 76px) * .5625);height:100%}
+  .pinball-actions{grid-column:3;grid-row:2/4;grid-template-columns:1fr;align-content:end;position:relative;z-index:3}
+  .pinball-zone{position:fixed;top:64px;width:50vw}
+}
+@media (prefers-reduced-motion:reduce){.pinball-stage.is-shaking .pinball-canvas{animation:none}}

@@ -30,6 +30,14 @@ Reglas:
 - **Posible reutilización:** la mecánica de pactos para un modo de DANZ DUELOS, o
   el portero/mánager como personajes de una mesa de pinball.
 
+### TWO HANDS JOKANO — primer prototipo de pinball
+
+- **Estado:** sustituido el 10/12/2026 por DANZ PINBALL (mesas por sala), según la decisión del propietario del 08/12.
+- **Qué era:** mesa única de «afterparty postapocalíptico», con el club destrozado y la cabina sonando. Tenía la rabia de Jokano (×2–×6), dianas J-K-O, Mini/Super Jackpot y un banco de 4 dianas, sobre Phaser + Matter.
+- **Por qué se apartó:** gráficos iniciales, y Matter dejaba que la bola atravesara los flippers con golpes rápidos.
+- **Dónde está:** commit `a4fa488` (rama `feature/pinball-jokano`) y el documento de diseño de Grok.
+- **Posible reutilización:** la rabia de Jokano como modo especial de una mesa futura, o JOKANNON (TEKNO K.O.) como pieza de una sala.
+
 ## Ideas buenas pendientes de su momento
 
 | Idea | Origen | Estado |
