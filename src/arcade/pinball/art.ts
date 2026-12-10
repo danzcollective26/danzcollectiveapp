@@ -82,38 +82,66 @@ export function drawTableArt(scene: Phaser.Scene, g: G, def: TableDef) {
     label(scene, 164, 506, 'ABIERTO HASTA QUE CIERRE', '#9b5cff', 6)
     crowd(g, 0x08060b, p.accent, 3)
   } else if (def.id === 'amazonia') {
-    // Jungle canopy around the arch and the walls.
-    const greens = [0x0f3b2a, 0x14513a, 0x1b6a4b, 0x0c2e21]
-    for (let i = 0; i < 26; i++) {
-      const a = Math.PI + (i / 25) * Math.PI, x = 180 + Math.cos(a) * 160, y = 124 + Math.sin(a) * 104
-      leaf(g, x, y, 34 + (i % 3) * 8, 13, a + Math.PI / 2 + ((i % 2) ? 0.5 : -0.4), greens[i % 4])
+    // Based on the owner's photos of Amazonia Club (10/12): graffiti murals of magenta and green leaves on dark walls,
+    // columns painted in neon blobs, orange spiked balls on black poles, disco balls, parquet floor,
+    // green carved relief walls and a DJ booth with an AMAZONIA LED screen between two plants under a light truss.
+    const mural = [0xe0218a, 0xff5fb8, 0x1f9d55, 0x37c26b, 0x8a1f6b, 0x14653a]
+    for (let i = 0; i < 30; i++) {
+      const a = Math.PI + (i / 29) * Math.PI, x = 180 + Math.cos(a) * 156, y = 124 + Math.sin(a) * 100
+      leaf(g, x, y, 30 + (i % 3) * 9, 14, a + Math.PI / 2 + ((i % 2) ? 0.6 : -0.5), mural[i % 6], 0.9)
     }
-    for (let y = 150; y < 560; y += 26) { leaf(g, 14, y, 30, 11, 0.4 + (y % 3) * 0.2, greens[(y / 26) % 4 | 0], 0.85); leaf(g, 316, y + 13, 28, 10, Math.PI - 0.5, greens[(y / 13) % 4 | 0], 0.85) }
-    // Lianas.
-    g.lineStyle(2, 0x2b5d2a, 0.9)
-    for (const [x0, x1, sag] of [[70, 150, 60], [190, 290, 70], [110, 240, 110]] as const) {
-      g.beginPath(); for (let i = 0; i <= 20; i++) { const t = i / 20, x = x0 + (x1 - x0) * t, y = 70 + Math.sin(t * Math.PI) * sag; if (i) g.lineTo(x, y); else g.moveTo(x, y) } g.strokePath()
-      for (let i = 2; i < 20; i += 4) { const t = i / 20; leaf(g, x0 + (x1 - x0) * t, 72 + Math.sin(t * Math.PI) * sag, 10, 5, t * 3, 0x3d8b45) }
+    for (let y = 150; y < 450; y += 24) { leaf(g, 16, y, 26, 12, 0.5 + (y % 5) * 0.2, mural[(y / 24) % 6 | 0], 0.75); leaf(g, 314, y + 12, 26, 12, Math.PI - 0.6, mural[(y / 12) % 6 | 0], 0.75) }
+    // Parquet floor on the lower playfield.
+    g.fillStyle(0x3a281a).fillRect(12, 300, 306, 300)
+    for (let y = 300; y < 600; y += 8) {
+      const off = ((y / 8) % 3) * 22
+      for (let x = 12 - off; x < 318; x += 66) {
+        g.fillStyle([0x412d1d, 0x37261a, 0x3d2a1b][((x + y) / 8) % 3 | 0]).fillRect(Math.max(12, x), y, Math.min(65, 318 - Math.max(12, x)), 7.4)
+        g.lineStyle(0.6, 0x24170e, 0.7).lineBetween(Math.max(12, x), y, Math.max(12, x), y + 7.4)
+      }
+      g.lineStyle(0.6, 0x24170e, 0.6).lineBetween(12, y + 7.7, 318, y + 7.7)
     }
-    // Waterfall channel on the ramp lane.
-    g.fillStyle(0x0b2d3a).fillRect(268, 130, 46, 170)
-    g.fillStyle(0x1d4e5c).fillEllipse(291, 302, 54, 14)
-    // Stone temple steps behind the letters.
-    for (let i = 0; i < 4; i++) g.fillStyle(0x1f2a24 + i * 0x020202).fillRect(96 + i * 8, 120 + i * 9, 136 - i * 16, 9)
-    // Jaguar cave around the saucer.
+    // Green carved relief in both lanes, with faint faces.
+    for (const [x0, w] of [[12, 48], [266, 50]] as const) {
+      g.fillStyle(0x6f9a3c).fillRect(x0, 160, w, 145)
+      g.lineStyle(2, 0x3f6420, 0.9)
+      for (let k = 0; k < 6; k++) { g.beginPath(); for (let t = 0; t <= 12; t++) { const yy = 168 + k * 24 + Math.sin(t * 0.9 + k) * 5, xx = x0 + t * w / 12; if (t) g.lineTo(xx, yy); else g.moveTo(xx, yy) } g.strokePath() }
+      g.fillStyle(0x3f6420, 0.8).fillCircle(x0 + w * 0.35, 236, 2.5).fillCircle(x0 + w * 0.65, 236, 2.5).fillRect(x0 + w * 0.35, 246, w * 0.3, 2)
+    }
+    // Light truss with moving heads (their beams are in drawLights).
+    g.lineStyle(2, 0x55555c).lineBetween(70, 40, 290, 40).lineBetween(70, 46, 290, 46)
+    for (let x = 70; x < 290; x += 10) g.lineBetween(x, 40, x + 10, 46)
+    for (const x of [90, 140, 220, 270]) g.fillStyle(0x16161a).fillRoundedRect(x - 6, 46, 12, 10, 2)
+    // DJ booth with the LED screen, between two plants.
+    g.fillStyle(0x6f9a3c).fillRoundedRect(114, 96, 100, 22, 3).lineStyle(1, 0x3f6420).strokeRoundedRect(114, 96, 100, 22, 3)
+    g.fillStyle(0x1a0820).fillRect(122, 62, 84, 30).lineStyle(2, 0x2c2c33).strokeRect(122, 62, 84, 30)
+    for (const x of [104, 224]) { g.fillStyle(0x2a2a30).fillRect(x - 6, 104, 12, 14); for (let k = 0; k < 7; k++) leaf(g, x + Math.cos(-Math.PI / 2 + (k - 3) * 0.35) * 10, 96 + Math.sin(-Math.PI / 2 + (k - 3) * 0.35) * 12, 24, 5, -Math.PI / 2 + (k - 3) * 0.35, k % 2 ? 0x2f8f3a : 0x3fae4a) }
+    // Bar with bottles behind the drop targets.
+    g.fillStyle(0x1b1b20).fillRect(292, 312, 24, 112).lineStyle(1, 0x44444c).strokeRect(292, 312, 24, 112)
+    for (let i = 0; i < 6; i++) { const y = 320 + i * 17; g.fillStyle([0x3fae5a, 0xc98a2c, 0x7ab8d9][i % 3], 0.85).fillRect(302, y, 5, 10).fillRect(303.5, y - 4, 2, 4) }
+    // Columns painted in neon blobs around the rubber posts.
+    for (const p of def.layout.posts) {
+      const blobs = [0xff3fae, 0xb6ff2e, 0xff7a1a, 0x3d8bff, 0xffe14a]
+      for (let k = 0; k < 9; k++) { const a = k * 2.4, rr = 5 + (k % 3) * 2; g.fillStyle(blobs[k % 5]).fillCircle(p.x + Math.cos(a) * 6, p.y + Math.sin(a) * 6, rr) }
+      g.lineStyle(1, 0x000000, 0.35).strokeCircle(p.x, p.y, 13)
+    }
+    // Disco balls.
+    for (const [x, y] of [[92, 330], [238, 300]] as const) {
+      g.fillStyle(0xb9b4c4).fillCircle(x, y, 7); g.lineStyle(1, 0x6d6878, 0.9)
+      for (let i = -1; i <= 1; i++) { g.lineBetween(x - 7, y + i * 3.5, x + 7, y + i * 3.5); g.lineBetween(x + i * 3.5, y - 7, x + i * 3.5, y + 7) }
+    }
+    // Carved face around the kick-out hole: the jaguar of the relief walls.
     const sx = def.layout.saucer?.x ?? 40, sy = def.layout.saucer?.y ?? 380
-    g.fillStyle(0x03070a).fillEllipse(sx, sy - 6, 40, 46).lineStyle(2, 0x3a4a3e).strokeEllipse(sx, sy - 6, 40, 46)
-    g.fillStyle(0x120d06).fillCircle(sx, sy, 11)
-    // Dance floor shaped like a river.
-    g.fillStyle(0x0d2a30, 0.9)
-    g.beginPath(); g.moveTo(96, 470); for (let i = 0; i <= 10; i++) g.lineTo(96 + i * 14, 470 - Math.sin(i * 0.8) * 8); for (let i = 10; i >= 0; i--) g.lineTo(96 + i * 14, 500 - Math.sin(i * 0.8 + 1) * 6); g.closePath(); g.fillPath()
-    label(scene, 34, 196, 'LIANA', '#3dffb0')
-    label(scene, 291, 196, 'CASCADA', '#2fd3e0')
-    label(scene, sx, sy + 26, 'JAGUAR', '#ff9d2e', 7)
-    neon(scene, 160, 440, 'AMAZONIA', '#3dffb0', 24, -4)
-    label(scene, 160, 462, 'CLUB · ALCALÁ', '#ff9d2e', 7)
-    crowd(g, 0x030806, p.accent, 5)
-    for (let i = 0; i < 8; i++) leaf(g, 20 + i * 42, 632, 30, 12, -0.6 + (i % 2) * 1.2, greens[i % 4])
+    g.fillStyle(0x6f9a3c).fillEllipse(sx, sy - 6, 42, 50).lineStyle(2, 0x3f6420).strokeEllipse(sx, sy - 6, 42, 50)
+    g.lineStyle(2, 0x3f6420, 0.9).beginPath().arc(sx, sy - 18, 14, Math.PI * 1.15, Math.PI * 1.85).strokePath()
+    g.fillStyle(0x0b0f08).fillCircle(sx, sy, 11)
+    label(scene, 34, 150, 'MURAL', '#ff3fae')
+    label(scene, 291, 150, 'RELIEVE', '#b6ff2e')
+    label(scene, sx, sy + 26, 'JAGUAR', '#ff7a1a', 7)
+    label(scene, 164, 77, 'AMAZONIA', '#ff5fb8', 12)
+    neon(scene, 160, 440, 'AMAZONIA', '#ff3fae', 24, -4)
+    label(scene, 160, 462, 'CLUB · ALCALÁ', '#b6ff2e', 7)
+    crowd(g, 0x050407, p.accent, 5)
   } else {
     // TWO HANDS JOKANO: the original prototype look.
     g.lineStyle(2, 0x2a2a30)
@@ -130,10 +158,14 @@ export function drawTableArt(scene: Phaser.Scene, g: G, def: TableDef) {
 export function drawPop(g: G, def: TableDef, x: number, y: number, r: number, lit: boolean, beat: number) {
   const p = def.palette
   if (def.id === 'amazonia') {
-    g.fillStyle(lit ? 0xfff2c4 : 0x5c5a46).fillRoundedRect(x - r, y - r, r * 2, r * 2, 5)
-    g.lineStyle(2, lit ? p.accent2 : p.accent, 0.9).strokeRoundedRect(x - r, y - r, r * 2, r * 2, 5)
-    g.fillStyle(0x1a1a12).fillRect(x - r * 0.6, y - r * 0.35, r * 0.45, r * 0.3).fillRect(x + r * 0.15, y - r * 0.35, r * 0.45, r * 0.3).fillRect(x - r * 0.45, y + r * 0.3, r * 0.9, r * 0.22)
-    if (lit || beat > 0.7) g.fillStyle(p.accent2, 0.9).fillRect(x - r * 0.5, y - r * 0.3, r * 0.25, r * 0.15).fillRect(x + r * 0.25, y - r * 0.3, r * 0.25, r * 0.15)
+    // Orange spiked ball on a black pole, as in the club.
+    for (let k = 0; k < 10; k++) {
+      const a = k / 10 * TAU + (lit ? 0.15 : 0), c = Math.cos(a), sn = Math.sin(a)
+      g.fillStyle(0x3a3a40).fillTriangle(x + c * r * 1.55, y + sn * r * 1.55, x + Math.cos(a - 0.28) * r * 0.85, y + Math.sin(a - 0.28) * r * 0.85, x + Math.cos(a + 0.28) * r * 0.85, y + Math.sin(a + 0.28) * r * 0.85)
+    }
+    g.fillStyle(lit ? 0xffe14a : p.accent2).fillCircle(x, y, r)
+    g.fillStyle(0xffffff, 0.35 + beat * 0.2).fillCircle(x - r * 0.35, y - r * 0.35, r * 0.3)
+    g.fillStyle(0x101012).fillCircle(x, y, r * 0.22)
   } else {
     g.fillStyle(lit ? 0xffffff : p.accent, 1).fillCircle(x, y, r)
     g.fillStyle(def.id === 'antro' ? p.accent2 : 0x101011, 1).fillCircle(x, y, r * 0.62)
@@ -164,11 +196,18 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
       if (on) g.fillStyle([p.accent, p.accent2, p.accent3][(r + c + step) % 3], 0.35 + beat * 0.3).fillRect(111 + c * 18, 378 + r * 18, 16, 16)
     }
   } else if (def.id === 'amazonia') {
-    // Waterfall stripes.
-    const speed = reduced ? 0 : now / 12
-    for (let i = 0; i < 7; i++) { const x = 272 + i * 6.3; for (let k = 0; k < 4; k++) { const y = 130 + ((speed * (1 + (i % 3) * 0.2) + k * 46 + i * 13) % 170); g.fillStyle(p.accent3, 0.35).fillRect(x, y, 2, 16) } }
-    // Fireflies.
-    if (!reduced) for (let i = 0; i < 14; i++) { const t = now / 2400 + i * 2.1, x = 60 + ((i * 53) % 220) + Math.sin(t * 1.7) * 14, y = 160 + ((i * 97) % 300) + Math.cos(t) * 12; g.fillStyle(0xd9ff6b, 0.3 + 0.4 * Math.max(0, Math.sin(t * 4))).fillCircle(x, y, 1.5) }
+    // Moving-head beams from the truss.
+    if (!reduced) {
+      const colors = [p.accent, p.accent3, 0x3d8bff, p.accent2]
+      ;[90, 140, 220, 270].forEach((x, i) => {
+        const a = Math.PI / 2 + Math.sin(now / (700 + i * 130) + i) * 0.7
+        g.fillStyle(colors[(i + Math.floor(now / 4000)) % 4], view.mode ? 0.16 : 0.08)
+        g.fillTriangle(x, 56, x + Math.cos(a - 0.08) * 380, 56 + Math.sin(a - 0.08) * 380, x + Math.cos(a + 0.08) * 380, 56 + Math.sin(a + 0.08) * 380)
+      })
+      for (const [x, y] of [[92, 330], [238, 300]] as const) for (let i = 0; i < 3; i++) { const t = now / 380 + i * 2 + x; g.fillStyle(0xffffff, 0.4 + 0.5 * Math.sin(t * 3)).fillCircle(x + Math.cos(t) * 5, y + Math.sin(t * 1.3) * 5, 1.3) }
+    }
+    // LED screen pulses on the beat.
+    g.fillStyle(p.accent, 0.15 + beat * 0.25).fillRect(123, 63, 82, 28)
     // Jaguar eyes blink.
     const sx = def.layout.saucer?.x ?? 40, sy = def.layout.saucer?.y ?? 380, blink = (now % 4200) < 160
     if (!blink) g.fillStyle(p.accent2, 0.9).fillEllipse(sx - 6, sy - 16, 6, 3).fillEllipse(sx + 6, sy - 16, 6, 3)

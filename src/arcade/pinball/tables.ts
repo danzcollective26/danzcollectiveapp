@@ -90,8 +90,8 @@ export const TABLES: TableDef[] = [
   },
   {
     id: 'amazonia', order: 2, name: 'AMAZONIA', venue: 'Amazonia Club', city: 'Alcalá de Henares',
-    tagline: 'La selva de Alcalá: lianas de neón, cascada y tótems que botan.',
-    story: 'Segunda sala, más grande y más rápida. Tótems en vez de bumpers, la cueva del jaguar que guarda la bola, un flipper alto y una cascada en la rampa. Enciende A-M-Z y desata la FIEBRE DE LA SELVA.',
+    tagline: 'Columnas pintadas de neón, bolas de pinchos naranjas y murales de hojas.',
+    story: 'Segunda sala, más grande y más rápida, como la de Alcalá: las bolas de pinchos naranjas hacen de bumpers, las columnas pintadas de neón rebotan, la cabina con su pantalla al fondo y el relieve verde en los carriles. El jaguar del relieve guarda la bola y enciende una letra. Enciende A-M-Z y desata la FIEBRE DE LA SELVA.',
     text: { letters: ['A', 'M', 'Z'], mode: 'FIEBRE DE LA SELVA', first: 'BOLA 1 · Bienvenida a la selva.', save: 'BALL SAVE. La selva te devuelve.', idle: 'Tira del lanzador. Ruge el sistema.', saucer: 'CUEVA DEL JAGUAR' },
     layout: {
       pops: [{ x: 120, y: 236, r: 15 }, { x: 178, y: 220, r: 15 }, { x: 212, y: 272, r: 15 }, { x: 146, y: 290, r: 15 }],
@@ -112,7 +112,7 @@ export const TABLES: TableDef[] = [
     ],
     ranks: [300_000, 800_000, 2_000_000],
     unlock: { table: 'antro', rank: 1 },
-    palette: { base: 0x06120e, floor: 0x0b1f18, accent: 0x3dffb0, accent2: 0xff9d2e, accent3: 0x2fd3e0, rail: 0x234236, css: '#3dffb0' },
+    palette: { base: 0x0b0a0e, floor: 0x141218, accent: 0xff3fae, accent2: 0xff7a1a, accent3: 0xb6ff2e, rail: 0x34323a, css: '#b6ff2e' },
   },
   {
     id: 'jokano', order: 9, name: 'TWO HANDS JOKANO', venue: 'Mesa extra · prototipo', city: 'Afterparty',
