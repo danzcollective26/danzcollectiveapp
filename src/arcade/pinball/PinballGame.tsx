@@ -70,7 +70,12 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const toggleMute = () => { const m = !muted; setMuted(m); savePinballMuted(m); sound().setMuted(m) }
   useEffect(() => { table.current?.pause(paused || !running) }, [paused, running])
 
-  const press = (side: 'left' | 'right', down: boolean) => { if (down && !controls.current[side] && state.current.phase === 'playing') { audio.current?.flipper(); buzz(8) } controls.current[side] = down }
+  const [pressed, setPressed] = useState({ left: false, right: false })
+  const press = (side: 'left' | 'right', down: boolean) => {
+    if (controls.current[side] === down) return
+    if (down && state.current.phase === 'playing') { audio.current?.flipper(); buzz(8) }
+    controls.current[side] = down; setPressed(p => ({ ...p, [side]: down }))
+  }
   const startCharge = () => { if (state.current.phase === 'launch') { chargeStart.current = performance.now(); setCharge(0.01) } }
   const releaseCharge = () => {
     if (chargeStart.current === null) return
@@ -119,14 +124,50 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   }
   const rank = rankFor(def, game.phase === 'over' ? game.score : game.best)
   const nextTable = TABLES.find(t => t.unlock?.table === def.id)
-  const flipper = (side: 'left' | 'right') => ({
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); press(side, true) },
-    onPointerUp: () => press(side, false), onPointerCancel: () => press(side, false), onLostPointerCapture: () => press(side, false),
-  })
+  // Flipper input. Touch is read with native touch events on the whole game (each finger is tracked, so both
+  // flippers work at once and a finger that slides keeps its flipper); mouse and pen use pointer events.
+  // Owner's report 11/12: on the phone the flippers did not respond to the half-screen zones.
+  const section = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = section.current; if (!el) return
+    const fingers = new Map<number, 'left' | 'right'>()
+    const sync = () => { const v = [...fingers.values()]; press('left', v.includes('left')); press('right', v.includes('right')) }
+    const sideOf = (target: EventTarget | null, x: number): 'left' | 'right' | null => {
+      const t = target as HTMLElement | null
+      const marked = t?.closest?.('[data-flip]') as HTMLElement | null
+      if (marked) return marked.dataset.flip as 'left' | 'right'
+      if (t?.closest?.('.pinball-stage')) return x < window.innerWidth / 2 ? 'left' : 'right'
+      return null
+    }
+    const start = (e: TouchEvent) => {
+      if (!['launch', 'playing', 'tilt'].includes(state.current.phase)) return
+      let handled = false
+      for (const t of Array.from(e.changedTouches)) { const side = sideOf(t.target, t.clientX); if (side) { fingers.set(t.identifier, side); handled = true } }
+      if (handled) { e.preventDefault(); sync() }
+    }
+    const end = (e: TouchEvent) => {
+      let handled = false
+      for (const t of Array.from(e.changedTouches)) if (fingers.delete(t.identifier)) handled = true
+      if (handled) { e.preventDefault(); sync() }
+    }
+    const pdown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || !['launch', 'playing', 'tilt'].includes(state.current.phase)) return
+      const side = sideOf(e.target, e.clientX); if (!side) return
+      e.preventDefault(); fingers.set(-1 - e.pointerId, side); sync()
+    }
+    const pup = (e: PointerEvent) => { if (fingers.delete(-1 - e.pointerId)) sync() }
+    const release = () => { fingers.clear(); sync() }
+    el.addEventListener('touchstart', start, { passive: false }); el.addEventListener('touchend', end, { passive: false }); el.addEventListener('touchcancel', end, { passive: false })
+    el.addEventListener('pointerdown', pdown); window.addEventListener('pointerup', pup); window.addEventListener('pointercancel', pup); window.addEventListener('blur', release)
+    return () => {
+      el.removeEventListener('touchstart', start); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end)
+      el.removeEventListener('pointerdown', pdown); window.removeEventListener('pointerup', pup); window.removeEventListener('pointercancel', pup); window.removeEventListener('blur', release)
+    }
+  }, [])
   const mult = game.rage ? `×${game.multiplier} · ${game.text.mode} ×${game.rage.multiplier}` : `×${game.multiplier}`
   const multLabel = game.extraBalls > 0 ? `${mult} · MULTIBALL ×2` : mult
   const style = { ['--pb-accent' as string]: def.palette.css }
-  return <section className="pinball-game" aria-label={`${def.name}, pinball`} data-phase={game.phase} data-score={game.score} data-ball={game.ball} data-table={tableId ?? ''} style={style}>
+  return <section ref={section} className="pinball-game" aria-label={`${def.name}, pinball`} data-phase={game.phase} data-score={game.score} data-ball={game.ball} data-table={tableId ?? ''} style={style}>
     <header className="pinball-top">
       <button type="button" onClick={onBack} aria-label="Salir del pinball">← ARCADE</button>
       <div><strong>{tableId ? def.name : 'DANZ PINBALL'}</strong><span>{tableId ? def.venue.toUpperCase() : 'SALAS DEL COLECTIVO'}</span></div>
@@ -140,14 +181,16 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     <div className="pinball-stage">
       <div ref={host} className="pinball-canvas" aria-hidden="true"/>
       {running && <>
-        <button type="button" className="pinball-zone is-left" aria-label="Flipper izquierdo" {...flipper('left')}><span>◀</span></button>
-        <button type="button" className="pinball-zone is-right" aria-label="Flipper derecho" {...flipper('right')}><span>▶</span></button>
+        <div className="pinball-zone is-left" data-flip="left" data-pressed={pressed.left || undefined} aria-hidden="true"/>
+        <div className="pinball-zone is-right" data-flip="right" data-pressed={pressed.right || undefined} aria-hidden="true"/>
       </>}
     </div>
     {running && <div className="pinball-actions">
-      <button type="button" className="pinball-nudge" onClick={() => doNudge(-3)} aria-label="Empujar a la izquierda">↖ EMPUJE</button>
-      <button type="button" className="pinball-plunger" disabled={game.phase !== 'launch'} onPointerDown={startCharge} onPointerUp={releaseCharge} onPointerCancel={releaseCharge} onKeyDown={e => { if (e.key === 'Enter') { startCharge(); setTimeout(releaseCharge, 500) } }} style={{ ['--charge' as string]: charge }}>LANZAR <small>{game.phase === 'launch' ? 'mantén y suelta' : `${3 - Math.min(3, game.nudges)} empujes`}</small></button>
-      <button type="button" className="pinball-nudge" onClick={() => doNudge(3)} aria-label="Empujar a la derecha">EMPUJE ↗</button>
+      <button type="button" className="pinball-flip" data-flip="left" data-pressed={pressed.left || undefined} aria-label="Flipper izquierdo">◀<small>FLIPPER</small></button>
+      {game.phase === 'launch'
+        ? <button type="button" className="pinball-plunger" onPointerDown={startCharge} onPointerUp={releaseCharge} onPointerCancel={releaseCharge} onKeyDown={e => { if (e.key === 'Enter') { startCharge(); setTimeout(releaseCharge, 500) } }} style={{ ['--charge' as string]: charge }}>LANZAR <small>mantén y suelta</small></button>
+        : <button type="button" className="pinball-nudge" onClick={() => doNudge(Math.random() < 0.5 ? -2.5 : 2.5)} aria-label="Empujar la mesa">EMPUJE <small>{3 - Math.min(3, game.nudges)} antes del TILT</small></button>}
+      <button type="button" className="pinball-flip" data-flip="right" data-pressed={pressed.right || undefined} aria-label="Flipper derecho">▶<small>FLIPPER</small></button>
     </div>}
     {!tableId && !running && <div className="pinball-overlay" role="dialog" aria-label="Elegir mesa">
       <div className="pinball-card pinball-tables">
@@ -177,7 +220,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
           : <p>{def.story}</p>}
         {def.missions.length > 0 && <ul className="pinball-missions" aria-label="Misiones">{def.missions.map((m, i) => <li key={m.label} data-done={(game.phase !== 'ready' && game.missionsDone[i]) || undefined}>{m.label}</li>)}</ul>}
         <div className="pinball-ranks">{def.ranks.map((r, i) => <span key={i} data-on={(game.phase === 'over' ? rankFor(def, game.score) : rankFor(def, game.best)) >= i || undefined}>{RANK_NAMES[i]}<b>{fmt(r)}</b></span>)}</div>
-        <small>Toca la mitad izquierda o derecha para los flippers{def.layout.miniFlipper ? ' (el derecho mueve también el flipper alto)' : ''}, mantén LANZAR y suelta. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</small>
+        <small>Pulsa los botones FLIPPER o toca la mitad izquierda o derecha de la mesa{def.layout.miniFlipper ? ' (el derecho mueve también el flipper alto)' : ''}, mantén LANZAR y suelta. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</small>
         <button type="button" className="pinball-back" aria-pressed={!muted} onClick={toggleMute}>{muted ? '🔇 SONIDO: NO' : '🔊 SONIDO: SÍ'}</button>
         {paused && running ? <button type="button" className="pinball-play" onClick={() => { sound(); setPaused(false) }}>SEGUIR LA SESIÓN</button> : <button type="button" className="pinball-play" onClick={start}>{game.phase === 'over' ? 'OTRA SESIÓN' : 'JUGAR'}</button>}
         {!(paused && running) && <button type="button" className="pinball-back" onClick={toTables}>← CAMBIAR DE SALA</button>}

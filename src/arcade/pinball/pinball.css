@@ -54,3 +54,11 @@
 .pinball-missions li::before{content:'○ ';color:var(--pb-accent)}
 .pinball-missions li[data-done]{color:var(--pb-accent)}.pinball-missions li[data-done]::before{content:'✓ '}
 .pinball-canvas canvas.pinball-3d{position:absolute;inset:0;width:100%;height:100%}
+.pinball-zone{pointer-events:auto}
+.pinball-zone[data-pressed]{background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--pb-accent) 22%,transparent),transparent 70%)!important}
+.pinball-actions{grid-template-columns:1fr 1.1fr 1fr}
+.pinball-game .pinball-flip{display:grid;place-items:center;min-height:64px;font-size:24px;line-height:1;border:2px solid var(--pb-accent);background:color-mix(in srgb,var(--pb-accent) 14%,#141418);touch-action:none}
+.pinball-flip small{font-size:9px;letter-spacing:.18em;color:#d6d2c8}
+.pinball-game .pinball-flip[data-pressed]{background:var(--pb-accent);color:#101011;transform:translateY(2px)}
+.pinball-game .pinball-flip[data-pressed] small{color:#101011}
+.pinball-nudge{display:grid;font-size:13px}.pinball-nudge small{font-size:9px;font-weight:700;color:#bdb8ad}
