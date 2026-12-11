@@ -1,5 +1,13 @@
 # DANZ: mejoras y próximos juegos
 
+## 11 de diciembre · Mandos, primera colección y siguiente juego
+
+El Antro permite pulsar cada mitad de la mesa y mantener las palas de forma independiente. La regresión mide en el lienzo la subida y la bajada de las palas. TEKNO K.O. abre en Combate con acceso directo a la pista. Los doce personajes, el escenario, la dificultad y la configuración de los dos mandos tienen pantallas propias.
+
+Idle Studio tiene un primer objetivo con cierre, sala por sala, y una ficha consultable durante la partida. El diseño y las comprobaciones pendientes están en [Primera colección](DANZ_IDLE_STUDIO.md). La propuesta de roguelite está en el [banco de ideas](BANCO_DE_IDEAS.md).
+
+Capturas tomadas de la versión jugable a 390 × 844. [Mandos de El Antro](qa/arcade-visual/el-antro-mandos.webp) · [Menú de TEKNO K.O.](qa/arcade-visual/tekno-ko-menu.webp) · [Taller de Música](qa/arcade-visual/idle-estudio.webp) · [Ficha de colección](qa/arcade-visual/idle-coleccion.webp).
+
 ## 10 de diciembre · El Antro y TEKNO K.O.
 
 En la rama de prueba, El Antro lleva una ilustración original serigrafiada, vinilos de rebote, guías metálicas, gomas y herrajes alineados con las colisiones. El arte fijo se dibuja al cargar y al redimensionar. Las luces, los impactos, la bola y las palas se dibujan durante la partida. Esta revisión parte de la mesa de producción. Amazonia y Jokano siguen su desarrollo en la rama de tres mesas.

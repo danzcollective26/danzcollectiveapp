@@ -44,9 +44,15 @@ Reglas:
 | --- | --- | --- |
 | Duelos extra: shuffleboard «desliza la copa», basket, hundir la flota, 4 en raya | Propuesta DU01, 08/12 | Después del primer pack de DANZ DUELOS |
 | Dardos «La diana del garito» | Propuesta DU01, 08/12 | Cuarto en el orden de duelos |
-| Poses dibujadas por luchador (animación real) en TEKNO K.O. | 08/12 | Limitado por la cuota gratuita de imágenes |
+| Poses dibujadas por luchador (animación real) en TEKNO K.O. | 08/12 | Recuperada el 10/12. Seis poses dibujadas por cada uno de los doce luchadores en el PR 147 |
 | QR artísticos | Decisión del propietario | Aplazados hasta que se pidan (ver AGENTS.md) |
-| DANZ Idle Studio | Concepto previo | Independiente; sin prioridad actual |
+| DANZ Idle Studio | Concepto previo | Recuperada. Juego integrado con campaña local de cinco encargos y nueve puestos. Diseño en DANZ_IDLE_STUDIO.md |
+
+### Roguelite de ARCADANZ
+
+El propietario propuso el género el 11/12/2026. **Último Set** es una propuesta de nombre y mecánica, pendiente de elegir dirección. Cada partida dura unos ocho minutos. Llevas el sonido de sala en sala y eliges el siguiente bolo en un cartel con dos rutas. Una cabina pequeña permite recuperar energía. En la sala grande hay más presión y una pieza mejor para el equipo.
+
+En el primer prototipo bastarían un escenario cenital, movimiento con el pulgar izquierdo y un efecto de sonido con el derecho. El bombo empuja al público, el eco repite el último pulso y el filtro abre un hueco hasta la cabina. Elige un efecto al inicio y combínalo con otro a mitad del recorrido. Si acaba el set, conservas un disco que amplía las opciones para futuras sesiones. La propuesta espera la idea del propietario antes de abrir código o añadir una tarjeta al Arcade.
 
 ## Cómo añadir una idea
 

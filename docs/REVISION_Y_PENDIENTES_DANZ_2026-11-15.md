@@ -5,6 +5,15 @@
 comprobadas, lo pendiente y lo aplazado. Este es el registro general vigente;
 las especificaciones antiguas siguen siendo referencias históricas.
 
+## Prueba jugable del 11 de diciembre de 2026
+
+| ID | Prioridad | Entrega en la rama de prueba | Pendiente |
+| --- | --- | --- | --- |
+| PB-MANDO | P0 | Botones de pala, dos zonas de toque en toda la mesa y recorrido mínimo para pulsaciones breves. | Comprobar el alcance de ambos pulgares en un teléfono físico. |
+| KO-MANDO | P1 | Menú de combate, selección y ajustes separados. Barrido directo para los dos mandos y el teclado. | Valorar la ergonomía del duelo a dos en un solo móvil. |
+| IDLE-COLECCION | P1 | Nueve puestos, ficha de cinco encargos, primera entrega por 32 Loops y cambios en las salas y la navegación. | Cronometrar la campaña en mano y terminar las variantes del avatar en movimiento. |
+| AR-ROGUE | P2 | Género propuesto por el propietario. Borrador de recorrido y controles en el banco de ideas. | Elegir la mecánica central antes del primer prototipo. |
+
 ## Revisión visual del 10 de diciembre de 2026
 
 | ID | Petición | Estado de la rama de prueba | Siguiente comprobación |

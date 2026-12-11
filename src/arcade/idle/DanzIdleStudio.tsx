@@ -15,7 +15,7 @@ import {
 import { IDLE_CONFIG, stationById } from "./idle-config.ts"
 import { DANZFLOR, euros, florByTitle, refreshDanzFlor, type FlorPiece } from "./danzflor.ts"
 import { hostLine, quipFor } from "./crew.ts"
-import { currentOrder } from "./orders.ts"
+import CollectionBook from "./CollectionBook.tsx"
 import { fashionSheet } from "./fashion-look.ts"
 import { musicSeen, musicSheet, musicSoon } from "./music-look.ts"
 import { cocinaSheet } from "./cocina-look.ts"
@@ -51,7 +51,7 @@ import {
 import { SECURITY_GEAR } from "./security-gear.ts"
 import { loadIdle, saveIdle } from "./idle-storage.ts"
 import { SPAWN, SEATS, StudioMap, canWalk } from "./studio-map.tsx"
-import { CATALOG, DEFAULT_LOADOUT, FLOOR_COLORS, FLOOR_NAMES, WALL_COLORS, WALL_NAMES, anchorOf, defaultRoomStyle, findPath, frontOf, loadFurni, loadRoomStyle, postAt, roomAt, saveFurni, saveRoomStyle, setClosedRooms, speedFactor, stationHome, tileAt, walkable, type Loadout, type RoomId, type RoomStyle, type Tile } from "./habbo-room.ts"
+import { TH, CATALOG, DEFAULT_LOADOUT, FLOOR_COLORS, FLOOR_NAMES, WALL_COLORS, WALL_NAMES, anchorOf, defaultRoomStyle, findPath, frontOf, loadFurni, loadRoomStyle, postAt, roomAt, saveFurni, saveRoomStyle, setClosedRooms, speedFactor, stationHome, tileAt, walkable, type Loadout, type RoomId, type RoomStyle, type Tile } from "./habbo-room.ts"
 import "./danz-idle.css"
 
 let sharedAudio: AudioContext | null = null
@@ -104,7 +104,7 @@ export default function DanzIdleStudio({
   const [selectedId, setSelectedId] = useState("music")
   const [notice, setNotice] = useState<string | null>(null)
   const [quip, setQuip] = useState<{ stationId: string; name: string; text: string } | null>(null)
-  const [, setWarning] = useState<string | null>(null)
+  const [warning, setWarning] = useState<string | null>(null)
   const [soundOn, setSoundOn] = useState(false)
   const [percent, setPercent] = useState(0)
   const [gain, setGain] = useState<string | null>(null)
@@ -173,7 +173,7 @@ export default function DanzIdleStudio({
       for (const id of result.filledOrders ?? []) {
         progressRef.current?.(progressReport("order-filled", playerRef.current, { stationId: id, loops: result.state.currency }))
       }
-      if ((result.filledOrders?.length ?? 0) > 0) setNotice("Encargo cerrado. El extra se avisa a la app y no se canjea aquí.")
+      if ((result.filledOrders?.length ?? 0) > 0) setNotice("Encargo entregado. Ya tienes el extra en tu saldo de Loops.")
       if ((result.state.goods?.length ?? 0) >= 30) {
         progressRef.current?.(progressReport("shelf-full", playerRef.current, { loops: result.state.currency }))
       }
@@ -323,6 +323,7 @@ export default function DanzIdleStudio({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent, down: boolean) => {
+      if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return
       const value = down ? 1 : 0
       if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") keysRef.current.x = down ? -1 : keysRef.current.x === -1 ? 0 : keysRef.current.x
       if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") keysRef.current.x = down ? 1 : keysRef.current.x === 1 ? 0 : keysRef.current.x
@@ -345,6 +346,7 @@ export default function DanzIdleStudio({
     let last = performance.now()
     let alive = true
     let path: Tile[] = []
+    let cameraPlaced = false
     const tick = (now: number) => {
       if (!alive || !cast) return
       setClosedRooms(IDLE_CONFIG.stations.filter((station) => !stateRef.current.stations[station.id]?.unlocked).map((station) => station.id))
@@ -354,7 +356,7 @@ export default function DanzIdleStudio({
       if (destRef.current) {
         const goal = destRef.current
         destRef.current = null
-        const here = tileAt(spot.current.x, spot.current.y - 18)
+        const here = tileAt(spot.current.x, spot.current.y - TH / 2)
         path = findPath(here, goal).slice(1)
       }
       let nodeAway: string | null = null
@@ -421,8 +423,9 @@ export default function DanzIdleStudio({
         const camNode = view.querySelector<HTMLElement>(".studio-cam")
         if (camNode) {
           const cam = camRef.current
-          cam.x += (x - cam.x) * 0.16
-          cam.y += (y - cam.y) * 0.16
+          cam.x = cameraPlaced ? cam.x + (x - cam.x) * 0.35 : x
+          cam.y = cameraPlaced ? cam.y + (y - cam.y) * 0.35 : y
+          cameraPlaced = true
           cam.scale = scale
           camNode.style.transform = `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.scale})`
         }
@@ -454,7 +457,7 @@ export default function DanzIdleStudio({
           setNotice(null)
         }
       }
-      const foot = tileAt(spot.current.x, spot.current.y - 18)
+      const foot = tileAt(spot.current.x, spot.current.y - TH / 2)
       const room = roomAt(foot)
       const guard = Boolean(stateRef.current.stations.seguridad?.unlocked)
       const lux = (stateRef.current.stations.sala?.level ?? 0) >= 6 && Boolean(stateRef.current.stations.sala?.unlocked)
@@ -633,7 +636,6 @@ export default function DanzIdleStudio({
       frame = window.setTimeout(() => tick(performance.now()), path.length ? 32 : 400)
     }
     tick(performance.now())
-    frame = window.setTimeout(() => tick(performance.now()), 32)
     return () => {
       alive = false
       window.clearTimeout(frame)
@@ -686,7 +688,7 @@ export default function DanzIdleStudio({
     setSelectedId(stationId)
     const seat = SEATS[stationId]
     if (!seat) return
-    destRef.current = tileAt(seat.x, seat.y)
+    destRef.current = tileAt(seat.x, seat.y - TH / 2)
   }
 
   const buyFurni = (id: string) => {
@@ -749,11 +751,11 @@ export default function DanzIdleStudio({
     return (
       <div className="cast-screen">
         <div className="cast-screen-card">
-          <p className="cast-kicker">ARCADANZ</p>
+          <div className="cast-heading"><p className="cast-kicker">DANZ · IDLE STUDIO</p><button type="button" className="danz-idle-ghost" onClick={onExit}>Salir</button></div>
           <h1>Crea tu personaje</h1>
           <div className="cast-hero">
-            <i style={{ backgroundImage: `url(${preview})` }} />
-            <b style={{ backgroundImage: `url(${TEES[look.tee]?.mark ?? TEES[0].mark})` }} />
+            <img className="cast-avatar" src={preview} alt="Vista previa del personaje"/>
+            <img className="cast-tee" src={TEES[look.tee]?.image ?? TEES[0].image} alt={TEES[look.tee]?.name ?? TEES[0].name}/>
           </div>
           <div className="gender-row">
             <button type="button" className={look.gender === 0 ? "is-on" : ""} onClick={() => paint({ gender: 0 })}>
@@ -783,7 +785,7 @@ export default function DanzIdleStudio({
               </button>
             ))}
           </div>
-          <p className="cast-note">Camiseta de danzcollective.com. Se lee igual mirando a un lado o al otro.</p>
+          <p className="cast-note">Camiseta del colectivo</p>
           <div className="tee-pick">
             {TEES.map((tee, index) => (
               <button key={tee.id} type="button" className={look.tee === index ? "tee-card is-on" : "tee-card"} aria-pressed={look.tee === index} onClick={() => paint({ tee: index })}>
@@ -799,8 +801,7 @@ export default function DanzIdleStudio({
             type="button"
             className="danz-idle-go"
             onClick={() => {
-              saveLook(localStorage, look)
-              localStorage.setItem(CAST_KEY, "1")
+              try { saveLook(localStorage, look); localStorage.setItem(CAST_KEY, "1") } catch { /* Continue the session when storage is unavailable. */ }
               setCast(true)
             }}
           >
@@ -829,10 +830,7 @@ export default function DanzIdleStudio({
           {player?.name ? <p>{player.name}</p> : null}
         </div>
         <em className="danz-idle-chip">{state.goods?.length ?? 0} en estante{shelfValue(state.goods ?? []) > 0 ? ` · ${shelfValue(state.goods ?? [])} Loops` : ""}</em>
-        {(() => {
-          const order = currentOrder(state.stations, state.ordersDone)
-          return order ? <em className="danz-idle-chip">Encargo: {order.count} {order.product} · +{order.reward}</em> : null
-        })()}
+        <CollectionBook state={state} />
         {(state.smashed?.length ?? 0) > 0 && <em className="danz-idle-chip">{state.smashed.length} rotos</em>}
         <button type="button" className="danz-idle-ghost" onClick={() => setSheetOpen(true)}>
           Catálogo
@@ -937,8 +935,15 @@ export default function DanzIdleStudio({
       )}
 
       <section className="danz-idle-bench" aria-label={lookOpen ? "Aspecto del muñeco" : selected.name}>
+        {warning && <p role="status" className="danz-idle-summary">{warning}</p>}
+        <div className="studio-travel">
+          <select aria-label="Puesto de trabajo" value={selected.id} onChange={event => setSelectedId(event.target.value)}>
+            {IDLE_CONFIG.stations.map(st => <option key={st.id} value={st.id}>{st.name}{state.stations[st.id]?.unlocked ? '' : ' · cerrado'}</option>)}
+          </select>
+          <button type="button" className="danz-idle-go" disabled={!ready || !unlocked} onClick={() => send(selected.id)}>{selected.job.verb}</button>
+        </div>
         <div className="danz-idle-balance">
-          <span>Saldo de prueba</span>
+          <span>Saldo</span>
           <strong>
             {state.currency}
             <small> {IDLE_CONFIG.currency.name}</small>
