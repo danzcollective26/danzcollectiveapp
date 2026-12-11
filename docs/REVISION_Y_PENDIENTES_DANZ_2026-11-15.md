@@ -831,3 +831,20 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Rendimiento:** los personajes y el mobiliario se pintan una vez en imágenes y después se copian; el suelo se pinta en un lienzo aparte y la noche en una capa a un tercio de la resolución. Si el móvil no llega a unos 48 fps, el juego baja solo a calidad ligera (menos píxeles, menos brillos y menos partículas).
 - **Pruebas:** `npm run build`, `npm test` (371/371) y Playwright de mike, biblioteca y `/test` en escritorio, tableta y móvil (30/30). Pixel 7 emulado con la CPU 4 veces más lenta: 59–60 fps, con la calidad ligera activada; sin limitar la CPU, 60 fps en calidad completa. Sin errores. No se ha probado en un móvil físico.
 - **Siguiente acción:** el propietario lo prueba en el móvil y dice qué ajustar.
+
+### MM03 · MIKE&MONEY · acabado premium (11/12/2026)
+
+- **Petición:** «Va cogiendo forma, dale otra mejora mucho más premium a los gráficos».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Personajes con contorno de pegatina, luz de borde cálida y sombra fría. Caminan en 8 fotogramas y se ven más grandes.
+  - Capa de resplandor fundida con el modo «screen». Las farolas se reflejan en los charcos, hay niebla nocturna y, en el aire, polvo dorado en Madrid y luciérnagas y chispas de farolillo en Pekín.
+  - Los bordes del mapa tienen tejados y fachadas con ventanas iluminadas.
+  - Los zombis salen girando al caer.
+  - HUD con el retrato de Mike y su nivel, barras con brillo, contador de dinero que salta y botón DROP que brilla cuando está listo.
+  - Se ha cambiado una mancha roja del suelo de Pekín por un motivo dorado, para que nadie la lea como sangre.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps en calidad completa.
+  - Con la CPU 4 veces más lenta: 58–59 fps, porque el juego pasa solo a calidad ligera.
+  - No se ha probado en un móvil físico.

@@ -1,6 +1,6 @@
 import { MAP, type Obstacle } from './cities.ts'
 import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
-import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSprite, waterSprite, withScale, zombiSprite, type Sprite } from './sprites.ts'
+import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSprite, waterSprite, WALK_FRAMES, withScale, zombiSprite, type Sprite } from './sprites.ts'
 
 /**
  * MIKE&MONEY · Canvas 2D renderer, cartoon by night.
@@ -21,10 +21,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   // Four stacked canvases so the browser compositor, not the main thread, blends the big full-screen layers:
   // floor (baked, moved with a CSS transform) · characters · night light map (half resolution) · speech and HUD effects.
   const layer = (z: number) => { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); c.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;z-index:${z}`; return c }
-  const groundCanvas = document.createElement('canvas'), lightCanvas = layer(2), uiCanvas = layer(3)
+  const groundCanvas = document.createElement('canvas'), lightCanvas = layer(2), bloomCanvas = layer(2), uiCanvas = layer(3)
+  bloomCanvas.style.width = '100%'; bloomCanvas.style.height = '100%'; bloomCanvas.style.mixBlendMode = 'screen'
   lightCanvas.style.width = '100%'; lightCanvas.style.height = '100%'
   canvas.style.zIndex = '1'
-  canvas.after(lightCanvas, uiCanvas)
+  canvas.after(lightCanvas, bloomCanvas, uiCanvas)
+  const bx = bloomCanvas.getContext('2d')!
   const main = canvas.getContext('2d')!, ui = uiCanvas.getContext('2d')!
   let ctx = main
   const lx = lightCanvas.getContext('2d')!, gx = groundCanvas.getContext('2d')!
@@ -35,6 +37,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   let vignette: CanvasGradient | null = null, hurtGlow: CanvasGradient | null = null
   const fx: Fx[] = [], parts: Particle[] = [], lights: Light[] = []
   let banner: { text: string; t: number } | null = null, uiUsed = true
+  // Zombis drawn last frame, so the ones that vanish can tumble away instead of popping out.
+  type Seen = { b: { canvas: HTMLCanvasElement; ax: number; ay: number }; x: number; y: number }
+  const alive = new Map<number, Seen>(), corpses: (Seen & { t: number; spin: number })[] = []
   // Adaptive quality: if a phone cannot keep up, drop to 1× pixels and fewer effects, once.
   let lowQuality = false, frameEma = 1 / 60, lastNow = 0, sampled = 0
 
@@ -55,7 +60,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const full = `${key}|${flip ? 1 : 0}`
     let b = blits.get(full)
     if (b) return b
-    const dz = dpr * zoom, px = dz * k, s = withScale(px, build)
+    const dz = dpr * zoom, px = dz * k, s = premium(withScale(px, build), Math.max(1.5, dz * 1.6), px)
     const rx = shadowR * dz * 1.15, ry = shadowR * dz * 0.5, pad = Math.ceil(Math.max(0, rx - s.canvas.width / 2) + 2)
     const canvas = document.createElement('canvas'); canvas.width = s.canvas.width + pad * 2; canvas.height = Math.ceil(Math.max(s.canvas.height, s.ay * px + ry) + 2)
     const c = canvas.getContext('2d')!, ax = pad + s.ax * px, ay = s.ay * px
@@ -65,6 +70,30 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     return b
   }
   function worldTransform() { const k = dpr * zoom; ctx.setTransform(k, 0, 0, k, dpr * (-camX * zoom + shX), dpr * (-camY * zoom + shY)) }
+  /**
+   * Premium finish for a baked character: a thick dark sticker outline, a warm rim light on the top-left
+   * edges and a cool shade on the bottom-right ones, so every figure reads as a lit, rounded toy.
+   */
+  function premium(src: Sprite, outline: number, px: number): Sprite {
+    const o = Math.ceil(outline), w = src.canvas.width + o * 2, h = src.canvas.height + o * 2
+    const tint = (color: string) => { const t = document.createElement('canvas'); t.width = w; t.height = h; const x = t.getContext('2d')!; x.drawImage(src.canvas, o, o); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, w, h); return t }
+    const out = document.createElement('canvas'); out.width = w; out.height = h
+    const c = out.getContext('2d')!
+    // Outline: the silhouette stamped in a ring around the sprite.
+    const ink = tint('#120c18')
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; c.drawImage(ink, Math.cos(a) * o, Math.sin(a) * o) }
+    c.drawImage(src.canvas, o, o)
+    // Edge bands: the sprite minus itself nudged, lit or shaded.
+    const d = Math.max(1, Math.round(outline * 0.9))
+    const band = (color: string, dx: number, dy: number, alpha: number, mode: GlobalCompositeOperation) => {
+      const t = tint(color), x = t.getContext('2d')!
+      x.globalCompositeOperation = 'destination-out'; x.drawImage(src.canvas, o + dx, o + dy)
+      c.globalAlpha = alpha; c.globalCompositeOperation = mode; c.drawImage(t, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'
+    }
+    band('#fff1c8', d, d, 0.55, 'source-atop')
+    band('#2a1a4a', -d, -d, 0.35, 'source-atop')
+    return { canvas: out, w: w / px, h: h / px, ax: src.ax + o / px, ay: src.ay + o / px }
+  }
   function blit(b: Blit, x: number, y: number) {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.drawImage(b.canvas, Math.round(((x - camX) * zoom + shX) * dpr - b.ax), Math.round(((y - camY) * zoom + shY) * dpr - b.ay))
@@ -73,12 +102,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   const bill = billSprite(), goldBill = billSprite(true), coin = coinSprite(), water = waterSprite(), printer = printerSprite()
 
   // Per-city ground pattern and decals, made once when the city changes.
-  let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = []
+  let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = [], lamps: { x: number; y: number; color: string }[] = []
   function setupCity(g: Game) {
     cityKey = g.city.id; groundDirty = true; obstacleCache.clear()
     const rnd = seeded(g.city.id === 'madrid' ? 1983 : 2008)
     groundPattern = ctx.createPattern(groundTile(g.city.id, rnd), 'repeat')
-    const kinds = g.city.id === 'madrid' ? ['alcantarilla', 'charco', 'hojas', 'hojas', 'charco', 'paso'] : ['charco', 'loto', 'hojas', 'hojas', 'charco']
+    groundPattern?.setTransform(new DOMMatrix().scaleSelf(0.62))
+    lamps = g.obstacles.filter(o => o.kind === 'circle' && (o.look === 'farola' || o.look === 'farolillo')).map(o => ({ x: o.x, y: o.y, color: o.look === 'farola' ? '#ffcf7a' : '#ff6a4a' }))
+    const kinds = g.city.id === 'madrid' ? ['alcantarilla', 'charco', 'hojas', 'hojas', 'charco', 'paso'] : ['charco', 'loto', 'hojas', 'charco', 'charco']
     decals = []
     for (let i = 0; i < 150; i++) {
       const x = 60 + rnd() * (MAP - 120), y = 60 + rnd() * (MAP - 120)
@@ -93,6 +124,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     canvas.style.width = `${cssW}px`; canvas.style.height = `${cssH}px`
     uiCanvas.width = canvas.width; uiCanvas.height = canvas.height; uiCanvas.style.width = `${cssW}px`; uiCanvas.style.height = `${cssH}px`
     lightCanvas.width = Math.max(1, Math.round(cssW / 3)); lightCanvas.height = Math.max(1, Math.round(cssH / 3))
+    bloomCanvas.width = lightCanvas.width; bloomCanvas.height = lightCanvas.height
     zoom = Math.sqrt((cssW * cssH) / 400000); groundDirty = true; blits.clear()
     const r = Math.hypot(cssW, cssH) / 2
     vignette = lx.createRadialGradient(cssW / 6, cssH / 6, r * 0.15, cssW / 6, cssH / 6, r / 3)
@@ -140,7 +172,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     if (cityKey !== g.city.id) setupCity(g)
     if (lastNow && dt > 0) {
       frameEma = frameEma * 0.95 + Math.min(0.1, (now - lastNow) / 1000) * 0.05
-      if (++sampled > 180 && !lowQuality && frameEma > 1 / 48) { lowQuality = true; canvas.dataset.quality = 'low'; resize(cssW, cssH) }
+      if (++sampled > 180 && !lowQuality && frameEma > 1 / 48) { lowQuality = true; canvas.dataset.quality = 'low'; bloomCanvas.style.display = 'none'; resize(cssW, cssH) }
     }
     lastNow = now
     const m = g.mike, anim = reduced ? 0 : now
@@ -161,6 +193,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(groundCanvas, ox, oy, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height); ctx.restore()
     }
 
+    // Lit windows along the top edge spill light onto the street.
+    if (cy < 120) for (let bxw = Math.floor(cx / 200) * 200; bxw < cx + vw; bxw += 200) if (bxw >= 0 && bxw < MAP) light(bxw + 100, -30, 170, '#ffcf7a', 0.22)
     // Danger zones on the floor.
     for (const w of g.warnings) if (inView(w.x, w.y, w.r)) {
       const k = w.t / w.total
@@ -186,12 +220,26 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       if (inView(ox, oy, r)) { obstacleLight(o, light); ds.push({ y: o.kind === 'circle' ? o.y : o.y + o.h, draw: () => bakedObstacle(o, g, anim) }) }
     }
     for (const t of g.turrets) if (inView(t.x, t.y, 30)) ds.push({ y: t.y, draw: () => { shadow(t.x, t.y + 4, 18); sprite(printer, t.x, t.y + 8, 1.1); light(t.x, t.y, 60, '#7ee08f', 0.25) } })
+    {
+      const ids = new Set(g.enemies.map(e => e.id))
+      for (const [id, v] of alive) if (!ids.has(id) && corpses.length < 40 && !reduced) corpses.push({ ...v, t: 0, spin: id % 2 ? 1 : -1 })
+      alive.clear()
+      const w0 = 1 / (dpr * zoom)
+      for (let i = corpses.length - 1; i >= 0; i--) {
+        const c = corpses[i]; c.t += dt
+        const k = c.t / 0.45
+        if (k >= 1) { corpses.splice(i, 1); continue }
+        const sc = w0 * (1 - k * 0.55), hop = Math.sin(k * Math.PI) * 16
+        ctx.save(); ctx.globalAlpha = 1 - k * k; ctx.translate(c.x, c.y - c.b.ay * w0 * 0.5 - hop); ctx.rotate(c.spin * k * 2.2)
+        ctx.drawImage(c.b.canvas, -c.b.ax * sc, -c.b.ay * sc * 0.5, c.b.canvas.width * sc, c.b.canvas.height * sc); ctx.restore()
+      }
+    }
     for (const e of g.enemies) {
       if (!inView(e.x, e.y, e.r + 60)) continue
       ds.push({ y: e.state === 'segment' ? -1e9 + e.y : e.y, draw: () => enemy(e, g, anim, light) })
     }
     for (const o of orbiters(g)) {
-      if (o.kind === 'guarda') ds.push({ y: o.y, draw: () => { const f = reduced ? 0 : Math.floor(now / 130) % 4; blit(blitFor(`g|${f}`, 0.62, o.x < m.x, 14, () => guardSprite(f)), o.x, o.y + 14) } })
+      if (o.kind === 'guarda') ds.push({ y: o.y, draw: () => { const f = reduced ? 0 : Math.floor(now / 75) % WALK_FRAMES; blit(blitFor(`g|${f}`, 0.7, o.x < m.x, 15, () => guardSprite(f)), o.x, o.y + 14) } })
     }
     ds.push({ y: m.y, draw: () => mike(g, anim, now, light) })
     ds.sort((a, b) => a.y - b.y)
@@ -231,7 +279,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       light(f.x, f.y, f.r * 1.4, f.color, 0.4 * (1 - k))
     }
 
-    lightMap(cx, cy)
+    lightMap(g, cx, cy, vw, vh, dt, anim)
 
     // Speech bubbles and big text sit above the night so they always read.
     // The top layer is only touched when something is on it.
@@ -259,7 +307,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     ctx = main
   }
 
-  function destroy() { lightCanvas.remove(); uiCanvas.remove() }
+  function destroy() { lightCanvas.remove(); bloomCanvas.remove(); uiCanvas.remove() }
 
   /* ───── helpers ───── */
   function circle(x: number, y: number, r: number) { ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2) }
@@ -285,14 +333,16 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     gx.setTransform(px, 0, 0, px, -gx0 * px, -gy0 * px)
     const prev = ctx; ctx = gx
     const inside = (x: number, y: number, r: number) => x + r > gx0 && x - r < gx0 + gw && y + r > gy0 && y - r < gy0 + gh
-    try { ground(g, gx0, gy0, gw, gh, 0, inside) } finally { ctx = prev }
+    try { ground(g, gx0, gy0, gw, gh, inside) } finally { ctx = prev }
   }
 
-  function ground(g: Game, cx: number, cy: number, vw: number, vh: number, anim: number, inView: (x: number, y: number, r: number) => boolean) {
+  function ground(g: Game, cx: number, cy: number, vw: number, vh: number, inView: (x: number, y: number, r: number) => boolean) {
     const x0 = Math.max(0, cx), y0 = Math.max(0, cy), x1 = Math.min(MAP, cx + vw), y1 = Math.min(MAP, cy + vh)
     if (groundPattern && x1 > x0 && y1 > y0) { ctx.fillStyle = groundPattern; ctx.fillRect(x0, y0, x1 - x0, y1 - y0) }
+    buildings(g, cx, cy, vw, vh)
     // Kerb around the map.
-    ctx.strokeStyle = '#4b4052'; ctx.lineWidth = 14; ctx.strokeRect(-7, -7, MAP + 14, MAP + 14)
+    ctx.strokeStyle = '#5a4e62'; ctx.lineWidth = 14; ctx.strokeRect(-7, -7, MAP + 14, MAP + 14)
+    ctx.strokeStyle = '#2a2230'; ctx.lineWidth = 3; ctx.strokeRect(-14, -14, MAP + 28, MAP + 28)
     const c = MAP / 2, madrid = g.city.id === 'madrid'
     // Central plaza.
     if (inView(c, c, 260)) {
@@ -310,16 +360,61 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
         ctx.fillStyle = '#c8352b'; circle(c, c, 26); ctx.fill(); ctx.fillStyle = '#ffd23f'; ctx.font = '900 26px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('福', c, c + 1)
       }
     }
-    for (const d of decals) if (inView(d.x, d.y, 60)) decal(d, anim)
+    for (const d of decals) if (inView(d.x, d.y, 60)) decal(d)
   }
 
-  function decal(d: Decal, anim: number) {
+  /** City blocks beyond the streets: roofs, chimneys and, along the top edge, a facade with lit windows. */
+  function buildings(g: Game, cx: number, cy: number, vw: number, vh: number) {
+    if (cx >= 0 && cy >= 0 && cx + vw <= MAP && cy + vh <= MAP) return
+    const B = 200, madrid = g.city.id === 'madrid'
+    const hash = (i: number, j: number) => { let h = (i * 374761393 + j * 668265263) ^ (madrid ? 0x5bd1e995 : 0x1b873593); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
+    const i0 = Math.floor((cx - 20) / B), i1 = Math.floor((cx + vw + 20) / B), j0 = Math.floor((cy - 20) / B), j1 = Math.floor((cy + vh + 20) / B)
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const x = i * B, y = j * B
+      if (x >= -B / 2 && x < MAP && y >= -B / 2 && y < MAP) continue
+      const r = hash(i, j), roofs = madrid ? ['#5a2f2a', '#6b3a30', '#4a3a36'] : ['#2f4a3e', '#5a2a26', '#3a3446']
+      const bx = x + 10, by = y + 10, bw = B - 20, bh = B - 20
+      rect(bx, by, bw, bh, 6, roofs[Math.floor(r * roofs.length)], 2.5)
+      ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(bx + 4, by + 4, bw - 8, 10)
+      if (madrid) { ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 2; for (let k = by + 24; k < by + bh; k += 16) { ctx.beginPath(); ctx.moveTo(bx + 6, k); ctx.lineTo(bx + bw - 6, k); ctx.stroke() } }
+      else { ctx.fillStyle = 'rgba(255,210,63,.18)'; ctx.fillRect(bx + bw / 2 - 4, by + 6, 8, bh - 12) }
+      rect(bx + 20 + r * 60, by + 30 + r * 50, 26, 20, 3, '#8a8496', 1.5)
+      rect(bx + bw - 50, by + bh - 50 - r * 40, 18, 18, 3, '#3a3540', 1.5)
+      if (r > 0.6) { ctx.fillStyle = 'rgba(255,207,122,.5)'; ctx.fillRect(bx + bw / 2 - 12, by + bh / 2 - 8, 24, 16) }
+      // Facade facing the street along the top edge, seen in 3/4.
+      if (y + B <= 0 && y + B > -B - 1 && x > -B && x < MAP) {
+        const fy = -10 - 70
+        rect(x + 4, fy, B - 8, 70, 2, madrid ? '#c9a27a' : '#8c3a30', 2)
+        for (let w = 0; w < 4; w++) for (let h = 0; h < 2; h++) {
+          const lit = hash(i * 7 + w, h + 3) > 0.45
+          ctx.fillStyle = lit ? '#ffcf7a' : '#2a2238'; ctx.fillRect(x + 22 + w * 44, fy + 10 + h * 30, 22, 20)
+          ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x + 22 + w * 44, fy + 28 + h * 30, 22, 3)
+        }
+      }
+    }
+  }
+
+  function decal(d: Decal) {
     ctx.save(); ctx.translate(d.x, d.y); ctx.scale(d.s, d.s)
     if (d.kind === 'alcantarilla') { ctx.fillStyle = '#1d1a20'; circle(0, 0, 16); ctx.fill(); ctx.strokeStyle = '#4b4552'; ctx.lineWidth = 2; for (let i = -10; i <= 10; i += 5) { ctx.beginPath(); ctx.moveTo(i, -12); ctx.lineTo(i, 12); ctx.stroke() } }
-    else if (d.kind === 'charco') { ctx.fillStyle = 'rgba(80,110,170,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 34, 14, d.rot * 0.2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(200,220,255,.18)'; ctx.beginPath(); ctx.ellipse(-8 + Math.sin(anim / 900 + d.x) * 3, -3, 12, 3, 0, 0, Math.PI * 2); ctx.fill() }
+    else if (d.kind === 'charco') {
+      ctx.beginPath(); ctx.ellipse(0, 0, 34, 14, d.rot * 0.2, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(40,60,110,.45)'; ctx.fill()
+      // Wet street: nearby lamps shine back from the puddle.
+      ctx.save(); ctx.clip()
+      for (const l of lamps) {
+        const dx = (l.x - d.x) / d.s, dy = (l.y - d.y) / d.s
+        if (dx * dx + dy * dy > 200 * 200) continue
+        const rx = clamp(dx * 0.25, -24, 24)
+        ctx.globalAlpha = 0.55; ctx.drawImage(soft(l.color, 0.3), rx - 7, -14, 14, 28)
+        ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff3d0'; ctx.fillRect(rx - 1, -6, 2, 12)
+      }
+      ctx.globalAlpha = 1; ctx.restore()
+      ctx.strokeStyle = 'rgba(200,220,255,.25)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(-6, -3, 14, 3.5, 0, Math.PI, Math.PI * 1.8); ctx.stroke()
+    }
     else if (d.kind === 'paso') { ctx.rotate(d.rot); ctx.fillStyle = 'rgba(235,230,220,.5)'; for (let i = 0; i < 5; i++) ctx.fillRect(-50 + i * 22, -26, 12, 52) }
     else if (d.kind === 'hojas') { ctx.rotate(d.rot); for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#8a5a24' : '#b8782a'; ctx.beginPath(); ctx.ellipse(i * 7 - 14, (i % 3) * 5 - 5, 5, 2.5, i, 0, Math.PI * 2); ctx.fill() } }
-    else if (d.kind === 'loto') { ctx.fillStyle = 'rgba(200,53,43,.35)'; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.ellipse(Math.cos(i) * 10, Math.sin(i) * 10, 10, 5, i, 0, Math.PI * 2); ctx.fill() } }
+    else if (d.kind === 'loto') { ctx.strokeStyle = 'rgba(255,210,63,.32)'; ctx.lineWidth = 2.5; circle(0, 0, 16); ctx.stroke(); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + d.rot; ctx.beginPath(); ctx.ellipse(Math.cos(a) * 9, Math.sin(a) * 9, 6, 2.5, a, 0, Math.PI * 2); ctx.stroke() } }
     ctx.restore()
   }
 
@@ -469,10 +564,11 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     if (e.kind === 'boss') { boss(e, g, anim, light); return }
     const vehicle = e.kind === 'patinete' || e.kind === 'timbre'
     const flip = vehicle ? e.vx < 0 : e.x > g.mike.x
-    const frame = reduced ? 0 : Math.floor(anim / 120 + e.id) % 4
-    const kind = e.kind, variant = e.id % 3, scale = (e.r / 14) * 0.72
+    const frame = reduced ? 0 : Math.floor(anim / 70 + e.id) % WALK_FRAMES
+    const kind = e.kind, variant = e.id % 3, scale = (e.r / 14) * 0.82
     const b = blitFor(`z|${kind}|${variant}|${frame}|${e.r}`, scale, flip, e.r * 0.95, () => zombiSprite(kind, variant, frame))
     blit(b, e.x, e.y + e.r * 0.7)
+    alive.set(e.id, { b, x: e.x, y: e.y + e.r * 0.7 })
     if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; blit(b, e.x, e.y + e.r * 0.7); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
     const top = e.y + e.r * 0.7 - b.ay / (dpr * zoom)
     if (e.kind === 'selfi' && e.state === 'aim') { ctx.fillStyle = '#ffffff'; circle(e.x + (flip ? -1 : 1) * e.r * 1.3, top + 4, 6 + Math.sin(anim / 50) * 2); ctx.fill(); light(e.x, top, 50, '#ffffff', 0.5) }
@@ -554,7 +650,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       if (!reduced && Math.sin(anim / 90) > 0.5) { ctx.font = '400 20px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#0b0910'; ctx.strokeText('¡PIIII!', e.x, e.y - r * 1.2); ctx.fillStyle = '#ffd23f'; ctx.fillText('¡PIIII!', e.x, e.y - r * 1.2) }
     } else {
       // Mid bosses: a giant zombi with a prop.
-      const s = zombi(e.boss === 'banderin' ? 'guia' : 'foto', e.id, reduced ? 0 : Math.floor(anim / 140) % 4), scale = (e.r / 14) * 0.8, flip = e.x > g.mike.x
+      const s = zombi(e.boss === 'banderin' ? 'guia' : 'foto', e.id, reduced ? 0 : Math.floor(anim / 85) % WALK_FRAMES), scale = (e.r / 14) * 0.8, flip = e.x > g.mike.x
       shadow(e.x, e.y + e.r * 0.6, e.r * 1.1)
       sprite(s, e.x, e.y + e.r * 0.7, scale, flip)
       if (hit) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; sprite(s, e.x, e.y + e.r * 0.7, scale, flip); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
@@ -570,14 +666,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
 
   function mike(g: Game, anim: number, now: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
     const m = g.mike, moving = Math.hypot(g.input.x, g.input.y) > 0.1 && g.phase === 'playing' && m.rooted <= 0
-    const frame = moving && !reduced ? Math.floor(now / 110) % 4 : 0
+    const frame = moving && !reduced ? Math.floor(now / 62) % WALK_FRAMES : 0
     // Money aura on the floor.
     const pulse = reduced ? 1 : 1 + Math.sin(anim / 300) * 0.08
     ctx.globalAlpha = 0.45; ctx.drawImage(soft('#ffd23f', 0.3), m.x - 40 * pulse, m.y + 10 - 18 * pulse, 80 * pulse, 36 * pulse); ctx.globalAlpha = 1
     const blink = m.invuln > 0 && !reduced && Math.floor(now / 70) % 2 === 0
     if (blink) ctx.globalAlpha = 0.45
     const ready = face.complete && face.naturalWidth > 0
-    blit(blitFor(`m|${frame}|${ready ? 1 : 0}`, 0.8, m.face < 0, 16, () => mikeSprite(frame, ready ? face : null)), m.x, m.y + 14)
+    blit(blitFor(`m|${frame}|${ready ? 1 : 0}`, 0.94, m.face < 0, 18, () => mikeSprite(frame, ready ? face : null)), m.x, m.y + 14)
     ctx.globalAlpha = 1
     light(m.x, m.y, 330, '#ffe7a8', 0.18)
     if (m.rooted > 0) { ctx.font = '400 16px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText('✦ POSANDO ✦', m.x, m.y - 56); ctx.fillStyle = '#ffffff'; ctx.fillText('✦ POSANDO ✦', m.x, m.y - 56) }
@@ -608,25 +704,50 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   }
 
   /* ───── light ───── */
-  function lightMap(cx: number, cy: number) {
-    // One low-resolution layer holds the night, the light holes, the coloured glows and the vignette,
-    // so the full screen is only blended once per frame.
+  // Ambient motes: dust in Madrid, fireflies and lantern sparks in Beijing.
+  const motes = Array.from({ length: 26 }, (_, i) => ({ x: Math.random() * 600, y: Math.random() * 900, vx: (Math.random() - 0.5) * 14, vy: -4 - Math.random() * 10, ph: i * 1.7, init: false }))
+  function lightMap(g: Game, cx: number, cy: number, vw: number, vh: number, dt: number, anim: number) {
+    // Low-resolution layers: the night (with light holes, drifting fog and vignette) darkens the scene;
+    // the bloom layer is blended with "screen", so lamps, money and sparks really glow.
     const lw = lightCanvas.width, lh = lightCanvas.height, k = (zoom * lw) / cssW
     lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = 'source-over'
     lx.clearRect(0, 0, lw, lh); lx.fillStyle = NIGHT; lx.fillRect(0, 0, lw, lh)
+    if (!lowQuality) for (let i = 0; i < 3; i++) {
+      const fx0 = ((i * 977 - cx * 0.6 + anim * 0.004 * (i + 1)) % (lw * 2) + lw * 2) % (lw * 2) - lw * 0.5, fy0 = lh * (0.2 + i * 0.3) + Math.sin(anim / 4000 + i) * 20
+      lx.globalAlpha = 0.35; lx.drawImage(soft('#2a1e48', 0.4), fx0 - lw * 0.6, fy0 - lh * 0.18, lw * 1.2, lh * 0.36)
+    }
+    lx.globalAlpha = 1
     lx.globalCompositeOperation = 'destination-out'
     for (const l of lights) {
       const x = (l.x - cx) * k, y = (l.y - cy) * k, r = l.r * k
       lx.drawImage(soft('#000000'), x - r, y - r, r * 2, r * 2)
     }
     lx.globalCompositeOperation = 'source-over'
-    for (const l of lights) {
-      if (l.glow <= 0.19 || lowQuality) continue
-      const x = (l.x - cx) * k, y = (l.y - cy) * k, r = l.r * k * 0.6
-      lx.globalAlpha = Math.min(1, l.glow * 0.75); lx.drawImage(soft(l.color, 0.35), x - r, y - r, r * 2, r * 2)
-    }
-    lx.globalAlpha = 1
     if (vignette) { lx.fillStyle = vignette; lx.fillRect(0, 0, lw, lh) }
+    if (lowQuality) {
+      for (const l of lights) if (l.glow > 0.19) { const x = (l.x - cx) * k, y = (l.y - cy) * k, r = l.r * k * 0.6; lx.globalAlpha = Math.min(1, l.glow * 0.75); lx.drawImage(soft(l.color, 0.35), x - r, y - r, r * 2, r * 2) }
+      lx.globalAlpha = 1
+      return
+    }
+    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, lw, lh)
+    for (const l of lights) {
+      if (l.glow <= 0.19) continue
+      const x = (l.x - cx) * k, y = (l.y - cy) * k, r = l.r * k * 0.55
+      bx.globalAlpha = Math.min(1, l.glow * 1.3); bx.drawImage(soft(l.color, 0.25), x - r, y - r, r * 2, r * 2)
+    }
+    if (!reduced) {
+      const pekin = g.city.id === 'pekin'
+      for (const p of motes) {
+        if (!p.init) { p.x = cx + Math.random() * vw; p.y = cy + Math.random() * vh; p.init = true }
+        p.x += p.vx * dt; p.y += p.vy * dt
+        if (p.x < cx - 40) p.x += vw + 80; else if (p.x > cx + vw + 40) p.x -= vw + 80
+        if (p.y < cy - 40) p.y += vh + 80; else if (p.y > cy + vh + 40) p.y -= vh + 80
+        const tw = 0.5 + 0.5 * Math.sin(anim / 500 + p.ph), size = (pekin ? 7 : 5) * k * 3
+        bx.globalAlpha = 0.35 + tw * 0.5
+        bx.drawImage(soft(pekin ? (p.ph % 2 > 1 ? '#ff9a4a' : '#d8ff8a') : '#ffe7a8', 0.2), (p.x - cx) * k - size / 2, (p.y - cy) * k - size / 2, size, size)
+      }
+    }
+    bx.globalAlpha = 1
   }
   // Soft round gradients are baked once and stretched, instead of building gradients every frame.
   const softCache = new Map<string, HTMLCanvasElement>()

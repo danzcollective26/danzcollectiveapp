@@ -6,6 +6,9 @@ import type { EnemyKind } from './cities.ts'
  * Every sprite faces right; the renderer mirrors it for the left.
  */
 export const SPRITE_SCALE = 1.3
+/** Eight-frame walk: a smooth stride, the body rising as the legs pass. */
+export const WALK_FRAMES = 8
+function gait(frame: number) { const step = Math.sin(((frame % WALK_FRAMES) / WALK_FRAMES) * Math.PI * 2); return { step, bob: -(1 - Math.abs(step)) * 1.6 } }
 export type Sprite = { canvas: HTMLCanvasElement; w: number; h: number; ax: number; ay: number }
 
 const INK = '#1a1220'
@@ -59,7 +62,7 @@ export function zombiSprite(kind: EnemyKind, variant: number, frame: number): Sp
   const W = 64 * s, H = 74 * s
   return make(W, H, W / 2, H - 8 * s, c => {
     c.scale(s, s)
-    const step = [0, 1, 0, -1][frame % 4], bob = Math.abs(step) * -1.5
+    const { step, bob } = gait(frame)
     if (kind === 'patinete') { rrect(c, 8, 60, 46, 5, 2, '#2b2733', undefined, 1.5); limb(c, 50, 62, 52, 34, 3, '#c9c2b2'); blob(c, 14, 66, 4, 4, '#111', undefined, 0); blob(c, 48, 66, 4, 4, '#111', undefined, 0) }
     if (kind === 'timbre') { c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.arc(14, 60, 9, 0, Math.PI * 2); c.arc(52, 60, 9, 0, Math.PI * 2); c.stroke(); limb(c, 14, 60, 34, 50, 3, '#c8352b'); limb(c, 34, 50, 52, 60, 3, '#c8352b'); limb(c, 48, 38, 52, 60, 3, '#c8352b') }
     // Legs.
@@ -68,12 +71,19 @@ export function zombiSprite(kind: EnemyKind, variant: number, frame: number): Sp
     // Back arm, body, front arm reaching forward.
     limb(c, 28, 32 + bob, 50, 30 + bob - step, 5, skinShade)
     rrect(c, 20, 28 + bob, 24, 24, 8, look.shirt, look.shirtShade)
+    c.fillStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.roundRect(22, 30 + bob, 7, 18, 4); c.fill()
+    c.strokeStyle = look.shirtShade; c.lineWidth = 1.5; c.beginPath(); c.moveTo(27, 29 + bob); c.lineTo(32, 34 + bob); c.lineTo(37, 29 + bob); c.stroke()
+    c.strokeRect(35, 38 + bob, 6, 5)
     if (kind === 'taichi') { c.strokeStyle = '#2b2733'; c.lineWidth = 3; c.beginPath(); c.moveTo(20, 42 + bob); c.lineTo(44, 42 + bob); c.stroke() }
     if (kind === 'guia') { c.fillStyle = '#ffd23f'; c.fillRect(22, 31 + bob, 20, 3) }
     limb(c, 36, 34 + bob, 56, 33 + bob + step, 5, skin)
     blob(c, 57, 33 + bob + step, 3.5, 3.5, skin, undefined, 1.5)
-    // Head.
+    // Head, lolling a little with each step.
+    c.save(); c.translate(32, 30 + bob); c.rotate(step * 0.09); c.translate(-32, -30 - bob)
     blob(c, 32, 18 + bob, 15, 14, skin, skinShade, 2.2)
+    // A rim of light on the crown and a stitched scar: cartoon, never gory.
+    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.beginPath(); c.arc(32, 18 + bob, 11.5, Math.PI * 1.1, Math.PI * 1.55); c.stroke()
+    c.strokeStyle = skinShade; c.lineWidth = 1.2; c.beginPath(); c.moveTo(22, 20 + bob); c.lineTo(27, 23 + bob); for (let i = 0; i < 3; i++) { c.moveTo(23 + i * 1.6, 20 + bob + i); c.lineTo(24.5 + i * 1.6, 23 + bob + i) } c.stroke()
     // Eyes: one big, one small, droopy lids.
     blob(c, 34, 16 + bob, 5, 5.5, '#ffffff', undefined, 1.5); blob(c, 43, 17 + bob, 3.6, 4, '#ffffff', undefined, 1.5)
     blob(c, 35.5, 17 + bob, 2, 2, INK, undefined, 0); blob(c, 44, 18 + bob, 1.5, 1.5, INK, undefined, 0)
@@ -86,6 +96,7 @@ export function zombiSprite(kind: EnemyKind, variant: number, frame: number): Sp
     if (look.hat === 'helmet') { c.fillStyle = look.hatColor!; c.beginPath(); c.ellipse(32, 10 + bob, 15, 9, 0, Math.PI, 0); c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke() }
     if (look.hat === 'band') { c.fillStyle = look.hatColor!; c.fillRect(18, 9 + bob, 28, 4) }
     if (look.hat === 'hair') { c.fillStyle = look.hatColor!; c.beginPath(); c.moveTo(22, 10 + bob); c.quadraticCurveTo(28, 0 + bob, 34, 7 + bob); c.quadraticCurveTo(38, 1 + bob, 42, 9 + bob); c.lineTo(36, 9 + bob); c.closePath(); c.fill() }
+    c.restore()
     // Props.
     if (look.prop === 'phone') { limb(c, 50, 32 + bob, 58, 14 + bob, 2, '#c9c2b2'); rrect(c, 54, 4 + bob, 9, 13, 2, '#2b2733', undefined, 1.5); c.fillStyle = '#6bd5ff'; c.fillRect(55.5, 6 + bob, 6, 8) }
     if (look.prop === 'camera') { rrect(c, 40, 34 + bob, 14, 10, 2, '#2b2733', undefined, 1.5); blob(c, 47, 39 + bob, 3, 3, '#6bd5ff', undefined, 1) }
@@ -96,7 +107,7 @@ export function zombiSprite(kind: EnemyKind, variant: number, frame: number): Sp
 /** Mike in his white tee, gold chain and watch. The face comes from his approved TEKNO K.O. portrait. */
 export function mikeSprite(frame: number, face: HTMLImageElement | null): Sprite {
   return make(64, 82, 32, 74, c => {
-    const step = [0, 1, 0, -1][frame % 4], bob = Math.abs(step) * -1.5
+    const { step, bob } = gait(frame)
     limb(c, 27, 54 + bob, 25 + step * 4, 70, 7, '#3b4a6b'); limb(c, 37, 54 + bob, 39 - step * 4, 70, 7, '#3b4a6b')
     rrect(c, 18 + step * 4, 68, 13, 6, 3, '#f3efe4', undefined, 1.5); rrect(c, 33 - step * 4, 68, 13, 6, 3, '#f3efe4', undefined, 1.5)
     limb(c, 22, 38 + bob, 18 - step * 3, 52 + bob, 6, '#d9a782')
@@ -131,7 +142,7 @@ export function waterSprite(): Sprite {
 
 export function guardSprite(frame: number): Sprite {
   return make(56, 74, 28, 66, c => {
-    const step = [0, 1, 0, -1][frame % 4]
+    const { step } = gait(frame)
     limb(c, 23, 48, 21 + step * 4, 64, 7, '#16141a'); limb(c, 33, 48, 35 - step * 4, 64, 7, '#16141a')
     rrect(c, 13, 28, 30, 26, 8, '#26222c', '#0f0d12', 2.2)
     c.fillStyle = '#f3efe4'; c.beginPath(); c.moveTo(24, 28); c.lineTo(28, 38); c.lineTo(32, 28); c.fill()
