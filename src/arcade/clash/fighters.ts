@@ -81,7 +81,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   chicharro: {
     id: 'chicharro', name: 'CHICHA-BASS', studio: 'Música · técnico', initials: 'CB', color: '#e8213a', accent: '#f4f0e6',
     walk: 5.2, backWalk: 4.2, jumpVelocity: 21, jumpSpeed: 6, health: 1000,
-    rig: { fist: [0.47, 0.34, 0.2, 0.12] },
+    rig: { fist: [0.53, 0.28, 0.2, 0.11], neck: 0.19, hip: 0.5 },
     quotes: { intro: 'Una más y nos vamos.', win: 'Era la última. Ahora sí.', super: '¡HIPHOP BASS!' },
     moves: {
       ...common,
