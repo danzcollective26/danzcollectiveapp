@@ -57,6 +57,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         view: () => { const s = state.current; return { letters: s.jko, drops: s.drops, mode: Boolean(s.rage && s.rage.until > performance.now()), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0 } },
         onExtraDrain: () => commit(drainExtra(state.current)),
         reduced,
+        use3d: params().get('vista') !== '2d',
       })
     })
     return () => { cancelled = true }

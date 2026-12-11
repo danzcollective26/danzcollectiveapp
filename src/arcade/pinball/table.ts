@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import type { HitKind } from './scoring'
 import type { TableDef } from './tables'
 import { drawLights, drawPop, drawTableArt, type TableView } from './art'
+import { createTable3D } from './table3d'
 
 /**
  * ARCADANZ PINBALL cabinet. Phaser + Matter in a 360×640 world, rendered at 2× so the art stays sharp on phones.
@@ -23,6 +24,8 @@ export type TableHooks = {
   onExtraDrain: () => void
   view: () => TableView
   reduced: boolean
+  /** Draw the cabinet in 3D with three.js (the 2D canvas becomes the playfield texture). Falls back to 2D without WebGL. */
+  use3d?: boolean
 }
 
 const CREAM = 0xf3f0e8, SUB_MS = 1000 / 240, BASE_MS = 1000 / 60, MAX_SPEED = 26
@@ -47,6 +50,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     held: { until: number; ball: MatterJS.BodyType } | null = null
     laneRestAt = 0
     still = { x: 0, y: 0, since: 0 }
+    beat = 0
     constructor() { super('TableScene') }
     create() {
       const m = this.matter
@@ -104,7 +108,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       drawTableArt(this, this.art, def)
       this.drawFrame()
       // A soft vignette frames the cabinet. WebGL only. (Full-screen bloom was tried: it darkened the table and halved the frame rate.)
-      if (this.game.renderer.type === Phaser.WEBGL && !hooks.reduced) {
+      if (!three && this.game.renderer.type === Phaser.WEBGL && !hooks.reduced) {
         try {
           this.cameras.main.filters.external.addVignette(0.5, 0.5, 1.05, 0.22)
         } catch { /* Effects are optional. */ }
@@ -205,6 +209,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       const g = this.art
       g.fillStyle(P.base).fillRect(0, 124, 6, 516)
       g.lineStyle(3, P.rail).beginPath(); for (let i = 0; i <= 28; i++) { const t = Math.PI + (i / 28) * Math.PI, x = 180 + Math.cos(t) * 174, y = 124 + Math.sin(t) * 116; if (i) g.lineTo(x, y); else g.moveTo(x, y) } g.strokePath()
+      if (three) return
       // Chrome wire rails: dark edge, steel body and a thin highlight.
       const chrome = (segs: number[][], w: number) => {
         g.lineStyle(w + 2, 0x09090b, 0.9); segs.forEach(([a, b, c2, d]) => g.lineBetween(a + 1, b + 1.5, c2 + 1, d + 1.5))
@@ -221,7 +226,15 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     drawDynamic() {
       const g = this.dyn, now = this.time.now, lit = (k: string) => (this.flash.get(k) ?? 0) > now, view = hooks.view()
       const beat = drawLights(this.glow, def, now, view, hooks.reduced)
+      this.beat = beat
       g.clear()
+      if (three) {
+        // In 3D only painted inserts stay on the playfield; the toys, flippers and balls are meshes.
+        L.letters.xs.forEach((x, i) => { if (view.letters[i]) g.fillStyle(P.accent3, 0.9).fillCircle(x, L.letters.y + 18, 4) })
+        g.fillStyle(lit('loop') ? P.accent2 : P.rail, 0.8).fillRect(14, 216, 40, 8)
+        g.fillStyle(lit('ramp') ? P.accent3 : P.rail, 0.8).fillRect(271, 216, 40, 8)
+        return
+      }
       // Slingshots.
       g.fillStyle(lit('sling-0') ? 0xffffff : P.accent, 0.9).fillTriangle(69, 453, 95, 505, 69, 505)
       g.fillStyle(lit('sling-1') ? 0xffffff : P.accent, 0.9).fillTriangle(258, 453, 258, 505, 232, 505)
@@ -257,18 +270,41 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       }
     }
   }
+  // 3D: Phaser runs the physics and paints the playfield into a hidden 2D canvas that three.js uses as a texture.
+  let three = Boolean(hooks.use3d) && webglAvailable()
+  let phaserParent = parent
+  if (three) { phaserParent = document.createElement('div'); phaserParent.style.cssText = 'position:absolute;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0;pointer-events:none'; parent.appendChild(phaserParent) }
   const game = new Phaser.Game({
-    type: Phaser.AUTO, parent, width: TABLE.w * 2, height: TABLE.h * 2, backgroundColor: '#000000', banner: false, audio: { noAudio: true },
+    type: three ? Phaser.CANVAS : Phaser.AUTO, parent: phaserParent, width: TABLE.w * 2, height: TABLE.h * 2, backgroundColor: '#000000', banner: false, audio: { noAudio: true },
     input: { keyboard: false, mouse: false, touch: false },
     physics: { default: 'matter', matter: { gravity: { x: 0, y: def.layout.gravity }, positionIterations: 10, velocityIterations: 8, enableSleeping: false, autoUpdate: false } },
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, scene: TableScene,
+    scale: three ? { mode: Phaser.Scale.NONE } : { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, scene: TableScene,
     render: { antialias: true },
   })
   const scene = () => (game.scene.getScene('TableScene') as TableScene | null) ?? null
+  let t3d: ReturnType<typeof createTable3D> | null = null
+  if (three) {
+    game.events.once(Phaser.Core.Events.READY, () => {
+      try { t3d = createTable3D(parent, def, game.canvas, hooks.reduced) } catch { three = false }
+      game.events.on(Phaser.Core.Events.POST_RENDER, () => {
+        const sc = scene(); if (!t3d || !sc || !sc.ball) return
+        const now = sc.time.now, view = hooks.view()
+        t3d.frame({
+          balls: sc.allBalls.map(b => ({ x: b.position.x, y: b.position.y })),
+          flippers: sc.flippers.map(f => ({ px: f.pivot.x, py: f.pivot.y, cx: f.body.position.x, cy: f.body.position.y, len: f.len })),
+          dropsDown: view.drops, flash: k => (sc.flash.get(k) ?? 0) > now, mode: view.mode, beat: sc.beat,
+        })
+      })
+    })
+  }
   if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) Object.assign(window, { __pinball: scene, __pinballHooks: hooks })
   return {
     pause(paused: boolean) { if (disposed || !game.isBooted) return; if (paused) game.loop.sleep(); else game.loop.wake() },
     nudge(dx: number) { scene()?.nudge(dx) },
-    destroy() { disposed = true; game.destroy(true); if (game.isBooted && !game.loop.running) game.loop.wake() },
+    destroy() { disposed = true; t3d?.destroy(); t3d = null; game.destroy(true); if (phaserParent !== parent) phaserParent.remove(); if (game.isBooted && !game.loop.running) game.loop.wake() },
   }
+}
+
+function webglAvailable() {
+  try { const c = document.createElement('canvas'); return Boolean(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false }
 }

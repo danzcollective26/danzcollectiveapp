@@ -1,0 +1,286 @@
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { TableDef } from './tables'
+
+/**
+ * DANZ PINBALL in 3D (owner's choice, 11/12/2026). The Matter physics and the painted playfield stay as they are:
+ * the 2D canvas is used as the playfield texture, and three.js draws the cabinet, rails, toys, flippers and the
+ * chrome ball on top, seen from an inclined camera like a console pinball. 1 unit = 10 px of the physics world.
+ */
+export type Sync3D = {
+  balls: { x: number; y: number }[]
+  flippers: { px: number; py: number; cx: number; cy: number; len: number }[]
+  dropsDown: boolean[]
+  flash: (key: string) => boolean
+  mode: boolean
+  beat: number
+}
+
+const W = (x: number) => (x - 180) / 10, Z = (y: number) => (y - 320) / 10
+
+export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLCanvasElement, reduced: boolean) {
+  const L = def.layout, P = def.palette
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false })
+  let dpr = Math.min(window.devicePixelRatio || 1, 2)
+  renderer.setPixelRatio(dpr)
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.toneMapping = THREE.NeutralToneMapping
+  renderer.toneMappingExposure = 1.05
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.setClearColor(0x050507)
+  renderer.domElement.className = 'pinball-3d'
+  host.appendChild(renderer.domElement)
+
+  const scene = new THREE.Scene()
+  const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment()
+  const env = pmrem.fromScene(room, 0.04); scene.environment = env.texture; scene.environmentIntensity = 0.55
+  room.dispose(); pmrem.dispose()
+
+  const disposables: { dispose(): void }[] = [env]
+  const keep = <T extends { dispose(): void }>(x: T) => { disposables.push(x); return x }
+
+  // Materials.
+  const chrome = keep(new THREE.MeshStandardMaterial({ color: 0xdfe2ea, metalness: 1, roughness: 0.16 }))
+  const blackMetal = keep(new THREE.MeshStandardMaterial({ color: 0x15151a, metalness: 0.6, roughness: 0.4 }))
+  const wood = keep(new THREE.MeshStandardMaterial({ color: 0x1a1214, metalness: 0.1, roughness: 0.55 }))
+  const plastic = keep(new THREE.MeshPhysicalMaterial({ color: 0xf6f2ea, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.15 }))
+  const rubber = keep(new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.8 }))
+  const accent = keep(new THREE.MeshStandardMaterial({ color: P.accent, emissive: P.accent, emissiveIntensity: 0.35, roughness: 0.35 }))
+  const accent3 = keep(new THREE.MeshStandardMaterial({ color: P.accent3, emissive: P.accent3, emissiveIntensity: 0.3, roughness: 0.3 }))
+
+  // Playfield: the painted 2D table as a glossy, clear-coated texture.
+  const tex = keep(new THREE.CanvasTexture(playfield))
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy()
+  const field = new THREE.Mesh(keep(new THREE.PlaneGeometry(36, 64)), keep(new THREE.MeshPhysicalMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.75, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.08 })))
+  field.rotation.x = -Math.PI / 2; field.receiveShadow = true; scene.add(field)
+
+  const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, rotY = 0) => {
+    const m = new THREE.Mesh(keep(new THREE.BoxGeometry(w, h, d)), mat); m.position.set(x, y, z); m.rotation.y = rotY; m.castShadow = true; m.receiveShadow = true; scene.add(m); return m
+  }
+  /** A wall or rail between two physics points. */
+  const rail = (x1: number, y1: number, x2: number, y2: number, mat: THREE.Material, h = 1.3, t = 0.55) => {
+    const ax = W(x1), az = Z(y1), bx = W(x2), bz = Z(y2), len = Math.hypot(bx - ax, bz - az)
+    return box(len + t * 0.6, h, t, mat, (ax + bx) / 2, h / 2, (az + bz) / 2, -Math.atan2(bz - az, bx - ax))
+  }
+
+  // Cabinet: wooden sides, arch and apron.
+  box(1.2, 3.2, 70, wood, -18.6, 1.6, 2); box(1.2, 3.2, 70, wood, 18.6, 1.6, 2)
+  for (let i = 0; i < 14; i++) {
+    const a1 = Math.PI + (i / 14) * Math.PI, a2 = Math.PI + ((i + 1) / 14) * Math.PI
+    rail(180 + Math.cos(a1) * 174, 124 + Math.sin(a1) * 116, 180 + Math.cos(a2) * 174, 124 + Math.sin(a2) * 116, chrome, 1.6, 0.6)
+  }
+  box(37.2, 1.6, 3, wood, 0, 0.8, 33.5)
+  // LED strips along the top of the side walls, in the table's colours.
+  const led = keep(new THREE.MeshBasicMaterial({ color: P.accent }))
+  const led2 = keep(new THREE.MeshBasicMaterial({ color: P.accent3 }))
+  box(0.25, 0.18, 68, led, -18.05, 3.25, 2); box(0.25, 0.18, 68, led2, 18.05, 3.25, 2)
+  // Backbox with the venue marquee, like the head of a real cabinet.
+  const marquee = (() => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 384
+    const g = c.getContext('2d')!
+    const bg = g.createLinearGradient(0, 0, 0, 384); bg.addColorStop(0, '#120a18'); bg.addColorStop(1, '#050407'); g.fillStyle = bg; g.fillRect(0, 0, 1024, 384)
+    const css = (n: number) => '#' + n.toString(16).padStart(6, '0')
+    for (let i = 0; i < 40; i++) { g.fillStyle = css([P.accent, P.accent2, P.accent3][i % 3]); g.globalAlpha = 0.18; g.beginPath(); g.ellipse((i * 263) % 1024, (i * 137) % 384, 60, 22, i, 0, Math.PI * 2); g.fill() }
+    g.globalAlpha = 1; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.font = '900 150px Impact, "Arial Black", Arial, sans-serif'; g.shadowColor = css(P.accent); g.shadowBlur = 40
+    g.lineWidth = 10; g.strokeStyle = css(P.accent); g.strokeText(def.name, 512, 165); g.fillStyle = '#fff6fb'; g.fillText(def.name, 512, 165)
+    g.shadowBlur = 16; g.shadowColor = css(P.accent3); g.font = '800 46px "Arial Black", Arial, sans-serif'; g.fillStyle = css(P.accent3)
+    const sub = `${def.venue.toUpperCase()} · ${def.city.toUpperCase()}`
+    let size = 46; do { g.font = `800 ${size}px "Arial Black", Arial, sans-serif`; size -= 2 } while (g.measureText(sub).width > 960 && size > 18)
+    g.fillText(sub, 512, 300)
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t
+  })()
+  const head = new THREE.Group()
+  const shell = new THREE.Mesh(keep(new THREE.BoxGeometry(38.4, 14.4, 3)), wood); head.add(shell)
+  const glass = new THREE.Mesh(keep(new THREE.PlaneGeometry(35.6, 12.6)), keep(new THREE.MeshBasicMaterial({ map: marquee }))); glass.position.z = 1.52; head.add(glass)
+  head.position.set(0, 7.2, -34.5); head.rotation.x = -0.12; scene.add(head)
+  // Rails and guides.
+  rail(320, 200, 320, 640, chrome); rail(40, 520, 92, 560, chrome); rail(286, 520, 234, 560, chrome)
+  rail(40, 440, 40, 520, chrome, 1.1, 0.4); rail(286, 440, 286, 520, chrome, 1.1, 0.4)
+  rail(62, 170, 62, 300, chrome); rail(262, 170, 262, 300, chrome)
+  for (const [x1, y1, x2, y2] of L.guides) rail(x1, y1, x2, y2, chrome)
+
+  // Slingshots: white plastic with a rubber band on the kicking face.
+  const sling = (pts: [number, number][], color: number) => {
+    const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(W(x), -Z(y))))
+    const g = keep(new THREE.ExtrudeGeometry(shape, { depth: 1.3, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 2 }))
+    const m = new THREE.Mesh(g, keep(new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.2, roughness: 0.3, clearcoat: 1 })))
+    m.rotation.x = -Math.PI / 2; m.castShadow = true; scene.add(m); return m
+  }
+  const slings = [sling([[69, 453], [95, 505], [69, 505]], P.accent), sling([[258, 453], [258, 505], [232, 505]], P.accent)]
+  rail(69, 453, 95, 505, rubber, 1.0, 0.35); rail(258, 453, 232, 505, rubber, 1.0, 0.35)
+
+  // Pop bumpers.
+  const pops: { cap: THREE.Mesh; mat: THREE.MeshStandardMaterial; light: THREE.PointLight | null; y: number }[] = []
+  const spikedGeo = (() => {
+    if (def.id !== 'amazonia') return null
+    const parts: THREE.BufferGeometry[] = [new THREE.SphereGeometry(1, 24, 16)]
+    const n = 22
+    for (let i = 0; i < n; i++) {
+      const yv = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - yv * yv), th = i * 2.399963
+      const dir = new THREE.Vector3(Math.cos(th) * r, yv, Math.sin(th) * r)
+      const cone = new THREE.ConeGeometry(0.2, 0.95, 8)
+      cone.translate(0, 1.25, 0)
+      cone.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir))
+      parts.push(cone)
+    }
+    const merged = mergeGeometries(parts.map(p => p.toNonIndexed()), false)!; parts.forEach(p => p.dispose()); return keep(merged)
+  })()
+  const spikeMat = keep(new THREE.MeshStandardMaterial({ color: 0x8a8c96, metalness: 0.85, roughness: 0.3 }))
+  L.pops.forEach((p, i) => {
+    const r = p.r / 10, x = W(p.x), z = Z(p.y)
+    const mat = keep(new THREE.MeshStandardMaterial({ color: def.id === 'amazonia' ? P.accent2 : P.accent, emissive: def.id === 'amazonia' ? P.accent2 : P.accent, emissiveIntensity: 0.25, roughness: 0.35, metalness: 0.1 }))
+    let cap: THREE.Mesh, capY: number
+    if (spikedGeo) {
+      // Orange spiked ball on a black pole, as in the club: dark spikes, orange shell.
+      box(0.35, 1.6, 0.35, blackMetal, x, 0.8, z)
+      const base = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 0.9, r * 1.0, 0.5, 24)), blackMetal); base.position.set(x, 0.25, z); base.castShadow = true; scene.add(base)
+      const spikes = new THREE.Mesh(spikedGeo, spikeMat); spikes.scale.setScalar(r * 0.9); spikes.position.set(x, 2.1, z); spikes.castShadow = true; scene.add(spikes)
+      cap = new THREE.Mesh(keep(new THREE.SphereGeometry(1, 28, 20)), mat); cap.scale.setScalar(r * 0.92); capY = 2.1
+    } else {
+      const skirt = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 1.15, r * 1.2, 0.3, 32)), plastic); skirt.position.set(x, 0.15, z); scene.add(skirt)
+      const body = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 0.75, r * 0.8, 1.3, 32)), chrome); body.position.set(x, 0.9, z); body.castShadow = true; scene.add(body)
+      cap = new THREE.Mesh(keep(new THREE.CylinderGeometry(r, r * 0.95, 0.6, 32)), mat); capY = 1.8
+    }
+    cap.position.set(x, capY, z); cap.castShadow = true; scene.add(cap)
+    const light = i < 3 && !reduced ? new THREE.PointLight(def.id === 'amazonia' ? P.accent2 : P.accent, 0, 9, 1.6) : null
+    if (light) { light.position.set(x, 3, z); scene.add(light) }
+    pops.push({ cap, mat, light, y: capY })
+  })
+
+  // Rubber posts: neon-painted columns on Amazonia, rubber-ringed posts elsewhere.
+  const blobTexture = (() => {
+    if (def.id !== 'amazonia') return null
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256
+    const g = c.getContext('2d')!; const cols = ['#ff3fae', '#b6ff2e', '#ff7a1a', '#3d8bff', '#ffe14a', '#ff5fb8']
+    g.fillStyle = '#ff3fae'; g.fillRect(0, 0, 128, 256)
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let i = 0; i < 70; i++) { g.fillStyle = cols[i % cols.length]; g.beginPath(); g.ellipse(rnd() * 128, rnd() * 256, 10 + rnd() * 18, 8 + rnd() * 16, rnd() * 3, 0, Math.PI * 2); g.fill() }
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t
+  })()
+  const columnMat = blobTexture ? keep(new THREE.MeshStandardMaterial({ map: blobTexture, emissiveMap: blobTexture, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.6 })) : null
+  for (const p of L.posts) {
+    if (columnMat) {
+      const col = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.25, 1.45, 3.4, 20)), columnMat); col.position.set(W(p.x), 1.7, Z(p.y)); col.castShadow = true; scene.add(col)
+    } else {
+      const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.3, 0.3, 1.4, 12)), chrome); post.position.set(W(p.x), 0.7, Z(p.y)); scene.add(post)
+      const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(0.5, 0.18, 8, 20)), rubber); ring.rotation.x = Math.PI / 2; ring.position.set(W(p.x), 0.6, Z(p.y)); scene.add(ring)
+    }
+  }
+
+  // Drop targets and letter targets.
+  const d = L.drops, vertical = d.dx === 0
+  const drops = Array.from({ length: d.count }, (_, i) => box(vertical ? 0.8 : 2, 1.5, vertical ? 2 : 0.8, accent3, W(d.x + i * d.dx), 0.75, Z(d.y + i * d.dy)))
+  const letters = L.letters.xs.map(x => box(2.2, 1.1, 0.7, accent, W(x), 0.55, Z(L.letters.y)))
+
+  // Saucer: a dark cup with a chrome ring.
+  if (L.saucer) { const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(1.15, 0.15, 10, 28)), chrome); ring.rotation.x = Math.PI / 2; ring.position.set(W(L.saucer.x), 0.1, Z(L.saucer.y)); scene.add(ring) }
+
+  // Flippers: tapered plastic bat with a coloured rubber, built along +x from the pivot.
+  const flipperGeo = (len: number) => {
+    const l = len / 10, r0 = 0.62, r1 = 0.34, s = new THREE.Shape()
+    s.absarc(0, 0, r0, Math.PI / 2, Math.PI * 1.5, false); s.lineTo(l, -r1); s.absarc(l, 0, r1, -Math.PI / 2, Math.PI / 2, false); s.lineTo(0, r0)
+    const g = keep(new THREE.ExtrudeGeometry(s, { depth: 0.9, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 }))
+    g.rotateX(-Math.PI / 2); return g
+  }
+  const flipperMeshes: THREE.Group[] = []
+  const ensureFlippers = (n: number, lens: number[]) => {
+    while (flipperMeshes.length < n) {
+      const i = flipperMeshes.length, grp = new THREE.Group()
+      const bat = new THREE.Mesh(flipperGeo(lens[i]), plastic); bat.castShadow = true; grp.add(bat)
+      const band = new THREE.Mesh(flipperGeo(lens[i]), accent); band.scale.set(1.04, 0.45, 1.12); band.position.y = 0.15; grp.add(band)
+      const pin = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.25, 0.25, 1.2, 12)), chrome); pin.position.y = 0.6; grp.add(pin)
+      scene.add(grp); flipperMeshes.push(grp)
+    }
+  }
+
+  // Balls: chrome spheres.
+  const ballGeo = keep(new THREE.SphereGeometry(0.9, 32, 24))
+  const ballMat = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.06, envMapIntensity: 1.6 }))
+  const balls: THREE.Mesh[] = []
+
+  // Mirror balls hanging over the playfield, spinning.
+  // Placed a little lower than the painted ones so that, seen from the inclined camera, they hang right above them.
+  const mirrorSpots: [number, number][] = def.id === 'amazonia' ? [[92, 352], [238, 322]] : def.id === 'antro' ? [[164, 220]] : []
+  const mirrorMat = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.12, flatShading: true }))
+  const mirrors = mirrorSpots.map(([x, y]) => {
+    const m = new THREE.Mesh(keep(new THREE.IcosahedronGeometry(def.id === 'antro' ? 1.5 : 0.9, 2)), mirrorMat)
+    m.position.set(W(x), def.id === 'antro' ? 3.8 : 4.2, Z(y)); m.castShadow = true; scene.add(m)
+    const wire = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.03, 0.03, 6, 4)), blackMetal); wire.position.set(W(x), m.position.y + 3, Z(y)); scene.add(wire)
+    return m
+  })
+  // Plunger.
+  const plunger = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.45, 0.45, 3, 16)), chrome); plunger.rotation.x = Math.PI / 2; plunger.position.set(W(337), 0.9, Z(632)); scene.add(plunger)
+
+  // Lights: a soft key light with shadows from above the players, cool fill and the table's colour wash.
+  scene.add(new THREE.HemisphereLight(0xbfc6ff, 0x20141a, 0.55))
+  const key = new THREE.DirectionalLight(0xffffff, 1.6)
+  key.position.set(-8, 40, 26); key.target.position.set(0, 0, -2); key.castShadow = true
+  key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0008
+  Object.assign(key.shadow.camera, { left: -22, right: 22, top: 38, bottom: -38, near: 5, far: 90 }); key.shadow.camera.updateProjectionMatrix()
+  scene.add(key, key.target)
+  const wash = new THREE.PointLight(P.accent, 0, 60, 1.2); wash.position.set(0, 14, -20); scene.add(wash)
+
+  // Camera: inclined behind the flippers, distance fitted so the whole table is visible on any screen shape.
+  const camera = new THREE.PerspectiveCamera(36, 1, 1, 400)
+  const pitch = 1.08 /* radians below horizontal */, target = new THREE.Vector3(0, 0, 0)
+  const corners = [new THREE.Vector3(-19.2, 0, -33), new THREE.Vector3(19.2, 0, -33), new THREE.Vector3(-19.2, 1.6, 35), new THREE.Vector3(19.2, 1.6, 35), new THREE.Vector3(-19.2, 3.2, -33), new THREE.Vector3(19.2, 3.2, -33)]
+  const place = (dist: number) => { camera.position.set(0, Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist); camera.lookAt(target); camera.updateProjectionMatrix(); camera.updateMatrixWorld() }
+  const bounds = () => corners.reduce((b, c) => { const v = c.clone().project(camera); return { x: Math.max(b.x, Math.abs(v.x)), top: Math.max(b.top, v.y), bottom: Math.min(b.bottom, v.y) } }, { x: 0, top: -9, bottom: 9 })
+  const fit = () => {
+    const w = host.clientWidth || 360, h = host.clientHeight || 640
+    renderer.setSize(w, h, false); camera.aspect = w / h
+    target.z = 0
+    // Closest distance that fits, re-centring the table vertically each time.
+    for (let dist = 30; dist < 220; dist += 0.5) {
+      for (let k = 0; k < 4; k++) { place(dist); const b = bounds(); target.z -= (b.top + b.bottom) / 2 * 6 }
+      place(dist); const b = bounds()
+      if (b.x <= 0.985 && b.top <= 0.985 && b.bottom >= -0.985) break
+    }
+  }
+  fit()
+  const ro = new ResizeObserver(fit); ro.observe(host)
+
+  // Adaptive quality: if the first seconds run slow, drop resolution and shadows.
+  let frames = 0, since = performance.now(), adapted = false, texFrame = 0
+
+  return {
+    frame(s: Sync3D) {
+      // Playfield texture follows the 2D lights at 30 Hz.
+      if ((texFrame++ & 1) === 0) tex.needsUpdate = true
+      while (balls.length < s.balls.length) { const b = new THREE.Mesh(ballGeo, ballMat); b.castShadow = true; scene.add(b); balls.push(b) }
+      balls.forEach((b, i) => { const p = s.balls[i]; b.visible = Boolean(p); if (p) b.position.set(W(p.x), 0.9, Z(p.y)) })
+      ensureFlippers(s.flippers.length, s.flippers.map(f => f.len))
+      s.flippers.forEach((f, i) => { const g = flipperMeshes[i]; g.position.set(W(f.px), 0.05, Z(f.py)); g.rotation.y = -Math.atan2(f.cy - f.py, f.cx - f.px) })
+      drops.forEach((m, i) => { const target = s.dropsDown[i] ? -0.8 : 0.75; m.position.y += (target - m.position.y) * 0.35 })
+      pops.forEach((p, i) => {
+        const lit = s.flash(`pop-${i}`)
+        p.mat.emissiveIntensity = lit ? 2.2 : 0.25 + s.beat * 0.25
+        p.cap.position.y = p.y - (lit ? 0.25 : 0)
+        if (p.light) p.light.intensity = lit ? 30 : 0
+      })
+      slings.forEach((m, i) => { (m.material as THREE.MeshPhysicalMaterial).emissiveIntensity = s.flash(`sling-${i}`) ? 1.6 : 0.2 })
+      letters.forEach((m, i) => { m.scale.y = s.flash(`jko-${i}`) ? 0.6 : 1 })
+      if (!reduced) mirrors.forEach(m => { m.rotation.y += 0.01 })
+      wash.intensity = s.mode ? 40 + s.beat * 60 : 0
+      renderer.render(scene, camera)
+      if (!adapted) {
+        frames++
+        const t = performance.now() - since
+        if (t > 3000) {
+          adapted = true
+          if (frames / (t / 1000) < 40) { dpr = 1; renderer.setPixelRatio(dpr); renderer.shadowMap.enabled = false; key.castShadow = false; fit() }
+        }
+      }
+    },
+    destroy() {
+      ro.disconnect()
+      scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
+      disposables.forEach(x => x.dispose())
+      renderer.dispose(); renderer.domElement.remove()
+    },
+  }
+}
