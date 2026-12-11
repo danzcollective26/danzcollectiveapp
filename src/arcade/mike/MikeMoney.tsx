@@ -4,6 +4,7 @@ import { joystickVector, STICK_REACH } from '../joystick'
 import { BOSS_INFO, CITIES, cityById, type CityId } from './cities.ts'
 import { bosses, choose, createGame, fireDrop, levelOf, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId } from './engine.ts'
 import { createRenderer } from './render.ts'
+import { upgradeIcon } from './sprites.ts'
 import './mike.css'
 
 /**
@@ -29,6 +30,16 @@ const hudOf = (g: Game): Hud => {
 }
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const upgradeInfo = (id: UpgradeId) => (id in WEAPONS ? WEAPONS[id as keyof typeof WEAPONS] : PASSIVES[id as keyof typeof PASSIVES])
+
+function UpgradeIcon({ id }: { id: UpgradeId }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const el = ref.current; if (!el) return
+    const src = upgradeIcon(id, 48); el.width = src.width; el.height = src.height
+    el.getContext('2d')?.drawImage(src, 0, 0)
+  }, [id])
+  return <canvas ref={ref} className="mike-icon" aria-hidden="true"/>
+}
 
 export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const [progress, setProgress] = useState<Progress>(() => readProgress())
@@ -176,7 +187,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
         <span className="mike-kicker">NIVEL {hud.level} · ELIGE UNA MEJORA</span>
         <div className="mike-choices">
           {hud.choices.map((id, i) => { const info = upgradeInfo(id), lv = game.current ? levelOf(game.current, id) : 0; return <button key={id} type="button" className="mike-choice" onClick={() => pick(id)}>
-            <small>{lv ? `NIVEL ${lv + 1}` : 'NUEVO'} · {id in WEAPONS ? 'ARMA' : 'EXTRA'} <kbd>{i + 1}</kbd></small><strong>{info.name}</strong><span>{info.text}</span>
+            <UpgradeIcon id={id}/><small>{lv ? `NIVEL ${lv + 1}` : 'NUEVO'} · {id in WEAPONS ? 'ARMA' : 'EXTRA'} <kbd>{i + 1}</kbd></small><strong>{info.name}</strong><span>{info.text}</span>
           </button> })}
         </div>
       </div>

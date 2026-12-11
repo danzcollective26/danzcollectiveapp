@@ -9,7 +9,7 @@ import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSpr
  * Only what the camera sees is drawn and every effect list is capped, so it holds 60 fps on a mid phone.
  */
 type Fx = { kind: 'text' | 'ring' | 'flash'; x: number; y: number; t: number; life: number; text?: string; color: string; r: number; big?: boolean }
-type Particle = { kind: 'smoke' | 'spark' | 'coin' | 'confetti'; x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string; rot: number; spin: number }
+type Particle = { kind: 'smoke' | 'spark' | 'coin' | 'confetti' | 'bill'; x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string; rot: number; spin: number }
 type Light = { x: number; y: number; r: number; color: string; glow: number }
 type Decal = { x: number; y: number; kind: string; rot: number; s: number }
 
@@ -55,7 +55,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   // Characters are baked at the exact screen density with their shadow, then copied 1:1: the cheapest draw there is.
   type Blit = { canvas: HTMLCanvasElement; ax: number; ay: number }
   const blits = new Map<string, Blit>()
-  let camX = 0, camY = 0, shX = 0, shY = 0
+  let camX = 0, camY = 0, shX = 0, shY = 0, leadX = 0, leadY = 0, maxShot = 0
+  const near: { x: number; y: number; color: string }[] = []
   function blitFor(key: string, k: number, flip: boolean, shadowR: number, build: () => Sprite): Blit {
     const full = `${key}|${flip ? 1 : 0}`
     let b = blits.get(full)
@@ -93,6 +94,30 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     band('#fff1c8', d, d, 0.55, 'source-atop')
     band('#2a1a4a', -d, -d, 0.35, 'source-atop')
     return { canvas: out, w: w / px, h: h / px, ax: src.ax + o / px, ay: src.ay + o / px }
+  }
+  /** Nearby street light: an elongated shadow thrown away from it and a wash of its colour on the figure. */
+  const tintCache = new WeakMap<HTMLCanvasElement, Map<string, HTMLCanvasElement>>()
+  function lit(x: number, y: number, size: number) {
+    if (lowQuality) return
+    let best: { x: number; y: number; color: string } | null = null, bd = 210 * 210
+    for (const l of near) { const d = (l.x - x) ** 2 + (l.y - y) ** 2; if (d < bd) { bd = d; best = l } }
+    if (!best) return
+    const k = 1 - Math.sqrt(bd) / 210, a = Math.atan2(y - best.y, x - best.x)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.globalAlpha = 0.45 * k
+    ctx.drawImage(soft('#000000', 0.6), -size * 0.3, -size * 0.32, size * (1.2 + k * 1.6), size * 0.64)
+    ctx.restore()
+    return { color: best.color, k }
+  }
+  function tinted(b: Blit, color: string) {
+    let m = tintCache.get(b.canvas); if (!m) { m = new Map(); tintCache.set(b.canvas, m) }
+    let t = m.get(color)
+    if (!t) { t = document.createElement('canvas'); t.width = b.canvas.width; t.height = b.canvas.height; const x = t.getContext('2d')!; x.drawImage(b.canvas, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, t.width, t.height); m.set(color, t) }
+    return t
+  }
+  function blitLit(b: Blit, x: number, y: number, size: number) {
+    const l = lit(x, y, size)
+    blit(b, x, y)
+    if (l) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.32 * l.k; blit({ canvas: tinted(b, l.color), ax: b.ax, ay: b.ay }, x, y); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over' }
   }
   function blit(b: Blit, x: number, y: number) {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -154,6 +179,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       }
       if (e.type === 'hit' && !reduced) for (let i = 0; i < 2; i++) particle('spark', e.x, e.y, 220, 0.22, 2, '#fff3b0')
       if (e.type === 'pickup') particle('coin', e.x, e.y - 6, 30, 0.45, 5, '#ffd23f', -Math.PI / 2)
+      if (e.type === 'level') {
+        fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.7, color: '#ffd23f', r: 150 })
+        if (!reduced) for (let i = 0; i < 26; i++) particle('confetti', e.x, e.y, 300, 1.1, 3.5, i % 2 ? '#ffd23f' : '#ffe27a', -Math.PI / 2 + (Math.random() - 0.5) * 2.4)
+      }
+      if (e.type === 'boom' && (e.r ?? 0) >= 60 && !reduced) {
+        for (let i = 0; i < 8; i++) particle('coin', e.x, e.y, 260, 0.6, 5, '#ffd23f')
+        for (let i = 0; i < 6; i++) particle('smoke', e.x, e.y, 120, 0.7, 14, 'rgba(255,230,170,0.6)')
+      }
       if (e.type === 'boom') {
         fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.4, color: e.color ?? '#ffd23f', r: e.r ?? 60 })
         if (!reduced) for (let i = 0; i < 10; i++) particle('spark', e.x, e.y, 320, 0.3, 2.5, e.color ?? '#ffd23f')
@@ -161,7 +194,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       if (e.type === 'hurt' && !reduced) shake = 0.18
       if (e.type === 'drop') {
         fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: reduced ? 0.25 : 0.6, color: '#ffd23f', r: 0 })
-        if (!reduced) for (let i = 0; i < 60; i++) particle('confetti', e.x, e.y, 420, 1.2, 3.5, CONFETTI[i % CONFETTI.length])
+        if (!reduced) {
+          for (let i = 0; i < 40; i++) particle('confetti', e.x, e.y, 420, 1.2, 3.5, CONFETTI[i % CONFETTI.length])
+          // Money rain: bills tumble down across the whole screen.
+          const vw = cssW / zoom, vh = cssH / zoom
+          for (let i = 0; i < 46; i++) { const p0 = parts.length; particle('bill', e.x - vw / 2 + Math.random() * vw, e.y - vh / 2 - Math.random() * vh * 0.6, 0, 1.6, 1, '#7ee08f'); const p = parts[p0]; if (p) { p.vx = (Math.random() - 0.5) * 60; p.vy = 380 + Math.random() * 260; p.life = 1.4 + Math.random() * 0.6 } }
+        }
       }
       if (e.type === 'boss') { banner = { text: e.text ?? 'JEFE', t: 0 }; if (!reduced) shake = 0.35 }
     }
@@ -179,12 +217,17 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     ctx = main
     shake = Math.max(0, shake - dt)
     const sx = shake ? (Math.random() - 0.5) * 9 : 0, sy = shake ? (Math.random() - 0.5) * 9 : 0
-    const vw = cssW / zoom, vh = cssH / zoom, cx = m.x - vw / 2, cy = m.y - vh / 2
+    // The camera leans a little towards where Mike walks.
+    if (!reduced && g.phase === 'playing') { const kk = Math.min(1, dt * 2.5); leadX += (g.input.x * 42 - leadX) * kk; leadY += (g.input.y * 42 - leadY) * kk }
+    const vw = cssW / zoom, vh = cssH / zoom, cx = m.x - vw / 2 + leadX, cy = m.y - vh / 2 + leadY
     camX = cx; camY = cy; shX = sx; shY = sy
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
     const inView = (x: number, y: number, r: number) => x + r > cx && x - r < cx + vw && y + r > cy && y - r < cy + vh
     lights.length = 0
+    near.length = 0
+    for (const l of lamps) if (inView(l.x, l.y, 240)) near.push(l)
     const light = (x: number, y: number, r: number, color: string, glow = 0.35) => { if (lights.length < MAX_LIGHTS && inView(x, y, r)) lights.push({ x, y, r, color, glow }) }
+    for (const s of g.shots) if (s.id > maxShot) { maxShot = s.id; if (s.from === 'mike' && !reduced && (s.kind === 'billete' || s.kind === 'moneda')) { particle('spark', s.x, s.y, 160, 0.16, 2, '#ffe27a', Math.atan2(s.vy, s.vx) + (Math.random() - 0.5)); light(s.x, s.y, 40, '#ffe27a', 0.3) } }
 
     if (groundDirty || cx < gx0 || cy < gy0 || cx + vw > gx0 + gw || cy + vh > gy0 + gh) bakeGround(g, cx, cy, vw, vh)
     {
@@ -261,7 +304,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.t += dt
       if (p.t >= p.life) { parts.splice(i, 1); continue }
-      const drag = p.kind === 'smoke' ? 0.9 : 0.94
+      const drag = p.kind === 'smoke' ? 0.9 : p.kind === 'bill' ? 1 : 0.94
       p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= drag; p.vy *= drag; p.rot += p.spin * dt
       if (p.kind === 'coin') p.vy -= 60 * dt
       if (!inView(p.x, p.y, 20)) continue
@@ -269,6 +312,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       if (p.kind === 'smoke') { ctx.globalAlpha = 0.7 * (1 - k); ctx.fillStyle = p.color; circle(p.x, p.y - k * 14, p.size * (0.6 + k)); ctx.fill() }
       else if (p.kind === 'spark') { ctx.globalAlpha = 1 - k; ctx.strokeStyle = p.color; ctx.lineWidth = p.size; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); ctx.stroke() }
       else if (p.kind === 'coin') { ctx.globalAlpha = 1 - k; sprite(coin, p.x, p.y, 0.8 + k * 0.4) }
+      else if (p.kind === 'bill') { ctx.globalAlpha = Math.min(1, (1 - k) * 3); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.cos(p.rot * 1.7), 1); ctx.drawImage(bill.canvas, -12, -7, 24, 14); ctx.restore() }
       else { ctx.globalAlpha = Math.min(1, (1 - k) * 2); ctx.fillStyle = p.color; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size); ctx.restore() }
     }
     ctx.globalAlpha = 1
@@ -567,7 +611,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const frame = reduced ? 0 : Math.floor(anim / 70 + e.id) % WALK_FRAMES
     const kind = e.kind, variant = e.id % 3, scale = (e.r / 14) * 0.82
     const b = blitFor(`z|${kind}|${variant}|${frame}|${e.r}`, scale, flip, e.r * 0.95, () => zombiSprite(kind, variant, frame))
-    blit(b, e.x, e.y + e.r * 0.7)
+    blitLit(b, e.x, e.y + e.r * 0.7, e.r * 2.2)
     alive.set(e.id, { b, x: e.x, y: e.y + e.r * 0.7 })
     if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; blit(b, e.x, e.y + e.r * 0.7); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
     const top = e.y + e.r * 0.7 - b.ay / (dpr * zoom)
@@ -673,7 +717,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const blink = m.invuln > 0 && !reduced && Math.floor(now / 70) % 2 === 0
     if (blink) ctx.globalAlpha = 0.45
     const ready = face.complete && face.naturalWidth > 0
-    blit(blitFor(`m|${frame}|${ready ? 1 : 0}`, 0.94, m.face < 0, 18, () => mikeSprite(frame, ready ? face : null)), m.x, m.y + 14)
+    blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}`, 0.94, m.face < 0, 18, () => mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
     ctx.globalAlpha = 1
     light(m.x, m.y, 330, '#ffe7a8', 0.18)
     if (m.rooted > 0) { ctx.font = '400 16px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText('✦ POSANDO ✦', m.x, m.y - 56); ctx.fillStyle = '#ffffff'; ctx.fillText('✦ POSANDO ✦', m.x, m.y - 56) }

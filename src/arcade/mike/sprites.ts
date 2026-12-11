@@ -184,3 +184,31 @@ export function groundTile(city: 'madrid' | 'pekin', rnd: () => number): HTMLCan
   }
   return canvas
 }
+
+/** Icons for the level-up cards, drawn in the same cartoon style as the game. */
+export function upgradeIcon(id: string, size = 56): HTMLCanvasElement {
+  const canvas = document.createElement('canvas'), k = size / 48
+  canvas.width = canvas.height = Math.round(size * 2)
+  const c = canvas.getContext('2d')!
+  c.scale(k * 2, k * 2); c.lineJoin = 'round'; c.lineCap = 'round'
+  const bg = c.createRadialGradient(18, 14, 2, 24, 24, 26); bg.addColorStop(0, '#3a2f4a'); bg.addColorStop(1, '#16111e')
+  c.fillStyle = bg; c.beginPath(); c.arc(24, 24, 22, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#ffd23f'; c.lineWidth = 2; c.stroke()
+  const bill = (x: number, y: number, a: number, gold = false) => { c.save(); c.translate(x, y); c.rotate(a); rrect(c, -10, -6, 20, 12, 2, gold ? '#ffe27a' : '#7ee08f', gold ? '#d9a521' : '#3a9a52', 1.5); c.fillStyle = gold ? '#a87a10' : '#1d5a2c'; c.font = '900 8px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('€', 0, 0.5); c.restore() }
+  const coinAt = (x: number, y: number, r: number) => { blob(c, x, y, r, r, '#ffe27a', '#d9a521', 1.5); c.fillStyle = '#a87a10'; c.font = `900 ${Math.round(r * 1.2)}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('€', x, y + 0.5) }
+  switch (id) {
+    case 'fajo': bill(24, 30, -0.1); bill(24, 25, 0.08); bill(24, 20, -0.05); c.fillStyle = '#ff5fa2'; c.fillRect(21, 13, 6, 20); break
+    case 'lluvia': bill(14, 16, -0.6); bill(32, 14, 0.5); bill(24, 28, 0.1); bill(13, 34, 0.7); bill(35, 33, -0.4); break
+    case 'cadena': for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; c.strokeStyle = '#7a5a10'; c.lineWidth = 4.5; c.beginPath(); c.ellipse(24 + Math.cos(a) * 11, 24 + Math.sin(a) * 11, 5, 3.5, a, 0, Math.PI * 2); c.stroke(); c.strokeStyle = '#ffd23f'; c.lineWidth = 2.5; c.stroke() } break
+    case 'monedas': coinAt(16, 30, 7); coinAt(30, 28, 7); coinAt(23, 17, 7); break
+    case 'impresora': rrect(c, 9, 20, 30, 15, 4, '#e8e4dc', '#b5b0a6', 1.8); rrect(c, 14, 11, 20, 11, 2, '#7ee08f', '#3a9a52', 1.5); c.fillStyle = '#2b2733'; c.fillRect(14, 27, 20, 3); blob(c, 34, 24, 2, 2, '#ff4a3d', undefined, 0); break
+    case 'maletin': rrect(c, 19, 12, 10, 6, 2, '#ffd23f', undefined, 1.5); rrect(c, 10, 17, 28, 19, 4, '#8a5a2a', '#5a3515', 1.8); c.fillStyle = '#ffd23f'; c.fillRect(22, 24, 4, 4); break
+    case 'guardas': rrect(c, 14, 24, 20, 16, 6, '#26222c', '#0f0d12', 1.8); blob(c, 24, 18, 8, 8, '#c69172', '#9a6a50', 1.8); c.fillStyle = '#0b0910'; c.fillRect(17, 15, 14, 4); break
+    case 'reloj': c.strokeStyle = '#1a1220'; c.lineWidth = 7; c.beginPath(); c.moveTo(24, 6); c.lineTo(24, 42); c.stroke(); c.strokeStyle = '#d9a521'; c.lineWidth = 4; c.stroke(); blob(c, 24, 24, 11, 11, '#ffe27a', '#d9a521', 2); blob(c, 24, 24, 8, 8, '#f3efe4', undefined, 1.2); c.strokeStyle = '#1a1220'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(24, 24); c.lineTo(24, 18); c.moveTo(24, 24); c.lineTo(28, 25); c.stroke(); break
+    case 'zapatillas': c.beginPath(); c.moveTo(9, 30); c.quadraticCurveTo(12, 18, 22, 20); c.lineTo(30, 26); c.quadraticCurveTo(40, 27, 40, 33); c.lineTo(9, 33); c.closePath(); c.fillStyle = '#f3efe4'; c.fill(); c.strokeStyle = '#1a1220'; c.lineWidth = 1.8; c.stroke(); c.fillStyle = '#ff5fa2'; c.fillRect(9, 32, 31, 4); c.strokeStyle = '#ff5fa2'; c.lineWidth = 2; c.beginPath(); c.moveTo(18, 24); c.lineTo(27, 30); c.stroke(); break
+    case 'iman': c.strokeStyle = '#1a1220'; c.lineWidth = 11; c.beginPath(); c.arc(24, 22, 11, Math.PI, 0); c.lineTo(35, 34); c.moveTo(13, 22); c.lineTo(13, 34); c.stroke(); c.strokeStyle = '#e8362b'; c.lineWidth = 7; c.stroke(); c.fillStyle = '#e8e4dc'; c.fillRect(9.5, 31, 7, 5); c.fillRect(31.5, 31, 7, 5); break
+    case 'inversion': c.strokeStyle = '#1a1220'; c.lineWidth = 6; c.beginPath(); c.moveTo(10, 34); c.lineTo(19, 25); c.lineTo(26, 30); c.lineTo(37, 15); c.stroke(); c.strokeStyle = '#9be564'; c.lineWidth = 3.5; c.stroke(); c.fillStyle = '#9be564'; c.beginPath(); c.moveTo(39, 11); c.lineTo(39, 21); c.lineTo(30, 14); c.closePath(); c.fill(); c.strokeStyle = '#1a1220'; c.lineWidth = 1.5; c.stroke(); break
+    case 'agua': rrect(c, 17, 14, 14, 24, 5, '#b5ecff', '#4aa8d8', 1.8); rrect(c, 20, 8, 8, 7, 2, '#3f6fd8', undefined, 1.5); c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(20, 18, 2.5, 14); break
+    default: coinAt(24, 24, 10)
+  }
+  return canvas
+}

@@ -848,3 +848,20 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - Pixel 7 emulado sin limitar la CPU: 60 fps en calidad completa.
   - Con la CPU 4 veces más lenta: 58–59 fps, porque el juego pasa solo a calidad ligera.
   - No se ha probado en un móvil físico.
+
+### MM04 · MIKE&MONEY · tercera mejora gráfica (11/12/2026)
+
+- **Petición:** «Vamos bien, pero se puede mejorar más».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Las farolas proyectan sombras alargadas de Mike y los zombis y les tiñen del color de su luz.
+  - La cámara se adelanta un poco hacia donde camina Mike.
+  - Al disparar sale un destello.
+  - El DROP suelta una lluvia de billetes por toda la pantalla y la explosión del maletín lanza monedas y humo.
+  - Al subir de nivel hay un anillo dorado con confeti.
+  - Las cartas de mejora llevan iconos dibujados de cada arma y extra.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps en calidad completa.
+  - Con la CPU 4 veces más lenta: 57–58 fps, en calidad ligera automática.
+  - No se ha probado en un móvil físico.
