@@ -1,5 +1,5 @@
 import { IDLE_CONFIG, stationById, type IdleConfig } from "./idle-config.ts"
-import type { Good } from "./products.ts"
+import { productName, type Good } from "./products.ts"
 
 export type StudioOrder = {
   id: string
@@ -19,23 +19,24 @@ export const STUDIO_ORDERS: StudioOrder[] = [
   { id: "single", title: "Single del sello", stationId: "sello", product: "Single", count: 4, reward: 32 },
 ]
 
-type StationSlice = Record<string, { unlocked?: boolean } | undefined>
+type StationSlice = Record<string, { unlocked?: boolean; level?: number } | undefined>
 
 export function currentOrder(stations: StationSlice, done: string[] | undefined, config: IdleConfig = IDLE_CONFIG): StudioOrder | null {
   const closed = new Set(done ?? [])
-  return (
-    STUDIO_ORDERS.find((order) => {
-      if (closed.has(order.id)) return false
-      const station = stationById(config, order.stationId)
-      return Boolean(station && stations[order.stationId]?.unlocked)
-    }) ?? null
-  )
+  const order = STUDIO_ORDERS.find((order) => {
+    if (closed.has(order.id)) return false
+    const station = stationById(config, order.stationId)
+    return Boolean(station && stations[order.stationId]?.unlocked)
+  })
+  if (!order) return null
+  return { ...order, product: productName(order.stationId, stations[order.stationId]?.level ?? 1) }
 }
 
 export function orderBonus(stations: StationSlice, done: string[] | undefined, shipped: Good[]): { id: string; reward: number; title: string } | null {
   const order = currentOrder(stations, done)
   if (!order) return null
-  const matching = shipped.filter((good) => good.stationId === order.stationId && good.name === order.product).length
+  // Every stocked piece from this workshop counts, including intermediate collections.
+  const matching = shipped.filter(good => good.stationId === order.stationId).length
   if (matching < order.count) return null
   return { id: order.id, reward: order.reward, title: order.title }
 }

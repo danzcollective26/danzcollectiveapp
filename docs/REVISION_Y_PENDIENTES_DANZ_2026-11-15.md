@@ -5,6 +5,24 @@
 comprobadas, lo pendiente y lo aplazado. Este es el registro general vigente;
 las especificaciones antiguas siguen siendo referencias históricas.
 
+## Prueba jugable del 11 de diciembre de 2026
+
+| ID | Prioridad | Entrega en la rama de prueba | Pendiente |
+| --- | --- | --- | --- |
+| PB-MANDO | P0 | Botones de pala, dos zonas de toque en toda la mesa y recorrido mínimo para pulsaciones breves. | Comprobar el alcance de ambos pulgares en un teléfono físico. |
+| KO-MANDO | P1 | Menú de combate, selección y ajustes separados. Barrido directo para los dos mandos y el teclado. | Valorar la ergonomía del duelo a dos en un solo móvil. |
+| IDLE-COLECCION | P1 | Nueve puestos, ficha de cinco encargos, primera entrega por 32 Loops y cambios en las salas y la navegación. | Cronometrar la campaña en mano y terminar las variantes del avatar en movimiento. |
+| AR-ROGUE | P2 | Género propuesto por el propietario. Borrador de recorrido y controles en el banco de ideas. | Elegir la mecánica central antes del primer prototipo. |
+
+## Revisión visual del 10 de diciembre de 2026
+
+| ID | Petición | Estado de la rama de prueba | Siguiente comprobación |
+| --- | --- | --- | --- |
+| PB-ARTE | Dar volumen y una identidad visual propia a la mesa | El Antro implementado. Se comprueban en Chromium el lanzamiento, las palas, la pausa y los turnos. | Valorar en el móvil el contraste de la bola y la lectura de las rutas. |
+| KO-POSES | Diferenciar los golpes y doblar las rodillas al agacharse | Seis poses dibujadas por luchador. Pruebas de fotogramas activos, alternancia de puños y alineación de los pies. | Valorar la lectura del directo, cruzado y barrido durante un combate en el móvil. |
+
+Las capturas y el alcance están en [la hoja de ruta de ARCADANZ](ARCADANZ_ROADMAP.md). Ambos cambios quedan pendientes de aprobación para producción.
+
 ## 1. Primero: trabajo de Arena con Gemini
 
 - [Memoria completa de Arena DANZ](https://chatgpt.com/library?file_id=libfile_453f366222a081918786ed22444eea9d&account_id=personal).

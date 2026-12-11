@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { addBall, flipperTip, step, type Ball, type World } from './engine'
+import { createFlipperInput, type Side } from './flipperInput'
 import { createDmd } from './dmd'
 import { createRenderer } from './render'
 import { BALLS, createGame, current, drain, goalsMet, hit, laneChange, launch, MISSIONS, nudge, RANKS, readProgress, readyBall, recordGame, saveProgress, takeActions, type Hit, type PinballGame as Game, type Progress } from './rules'
@@ -26,13 +27,13 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const [result, setResult] = useState<{ game: Game; unlocked: TableId[] } | null>(null)
   const stage = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), dmdRef = useRef<HTMLCanvasElement>(null)
   const sim = useRef<{ world: World; layout: AntroLayout; game: Game } | null>(null)
-  const controls = useRef({ left: false, right: false })
+  const [controls] = useState(createFlipperInput)
   const pausedRef = useRef(false)
   const chargeStart = useRef<number | null>(null)
   const reduced = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   const running = snap !== null && snap.phase !== 'over'
 
-  useEffect(() => { pausedRef.current = paused; if (paused) controls.current.left = controls.current.right = false }, [paused])
+  useEffect(() => { pausedRef.current = paused; if (paused) controls.clear() }, [paused])
 
   // Game loop: fixed 120 Hz physics, one render per animation frame.
   useEffect(() => {
@@ -93,9 +94,12 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         let steps = 0
         while (acc >= STEP && steps < 6) {
           const dead = s.game.phase === 'tilt'
-          w.flippers[0].pressed = !dead && controls.current.left
-          w.flippers[1].pressed = !dead && controls.current.right
-          for (const side of ['left', 'right'] as const) { if (controls.current[side] && !prevPressed[side]) commit(laneChange(s.game, side)); prevPressed[side] = controls.current[side] }
+          for (const [i, side] of (['left', 'right'] as const).entries()) {
+            const pressed = controls.step(side) && !dead
+            w.flippers[i].pressed = pressed
+            if (pressed && !prevPressed[side]) commit(laneChange(s.game, side))
+            prevPressed[side] = pressed
+          }
           step(w, STEP); handle(t)
           // Multiball balls launch themselves once they settle in the lane.
           launchQueue = launchQueue.filter(id => { const b = w.balls.find(x => x.id === id); if (!b) return false; if (ballInLane(b)) { b.vy = -1700; return false } return true })
@@ -115,7 +119,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     }
     let snapRef = snapOf(s.game, false)
     frame = requestAnimationFrame(tick)
-    return () => { cancelAnimationFrame(frame); observer.disconnect() }
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); renderer.destroy() }
   }, [running])
 
   function rescueStuck(w: World) {
@@ -133,7 +137,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
 
   // Pause when the page hides, the window loses focus or the phone turns; release the flippers.
   useEffect(() => {
-    const stop = () => { if (sim.current && sim.current.game.phase !== 'over') setPaused(true); controls.current.left = controls.current.right = false }
+    const stop = () => { if (sim.current && sim.current.game.phase !== 'over') setPaused(true); controls.clear() }
     const hide = () => { if (document.hidden) stop() }
     document.addEventListener('visibilitychange', hide); window.addEventListener('blur', stop); window.addEventListener('orientationchange', stop)
     return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', stop); window.removeEventListener('orientationchange', stop) }
@@ -143,6 +147,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     const { world, layout } = buildAntro()
     const game = readyBall(createGame(tableId, players), performance.now())
     addBall(world, LANE_X, LANE_REST_Y - 2)
+    controls.clear()
     sim.current = { world, layout, game }
     setResult(null); setPaused(false); setSnap(snapOf(game, false)); requestArcadeFullscreen()
   }
@@ -177,18 +182,33 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
       if (k === 'escape') { setPaused(true); return }
-      if (keys[k]) { e.preventDefault(); controls.current[keys[k]] = !pausedRef.current }
+      if (keys[k] && running && !pausedRef.current) { e.preventDefault(); if (!e.repeat) controls.press(keys[k], k) }
       if ((k === ' ' || k === 'arrowdown') && !e.repeat) { e.preventDefault(); startCharge() }
       if (!e.repeat) { if (k === 'x') doNudge(-1); if (k === 'c') doNudge(0); if (k === 'b') doNudge(1) }
     }
-    const up = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (keys[k]) controls.current[keys[k]] = false; if (k === ' ' || k === 'arrowdown') releaseCharge() }
+    const up = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (keys[k]) controls.release(keys[k], k); if (k === ' ' || k === 'arrowdown') releaseCharge() }
     window.addEventListener('keydown', down); window.addEventListener('keyup', up)
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
   })
 
-  const flipper = (side: 'left' | 'right') => ({
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId) } catch { /* Synthetic or finished pointer. */ } if (!paused) controls.current[side] = true },
-    onPointerUp: () => { controls.current[side] = false }, onPointerCancel: () => { controls.current[side] = false }, onLostPointerCapture: () => { controls.current[side] = false },
+  const flipper = (side: Side) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (pausedRef.current || e.button !== 0) return
+      e.preventDefault()
+      try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* The pointer may already have ended. */ }
+      controls.press(side, String(e.pointerId))
+    },
+    onPointerUp: (e: React.PointerEvent) => controls.release(side, String(e.pointerId)),
+    onPointerCancel: (e: React.PointerEvent) => controls.release(side, String(e.pointerId), true),
+    onLostPointerCapture: (e: React.PointerEvent<HTMLButtonElement>) => {
+      // A regular release already removed the owner. Its short-tap pulse must survive.
+      controls.release(side, String(e.pointerId), true)
+    },
+    onClick: (e: React.MouseEvent) => {
+      if (!e.detail && !pausedRef.current) {
+        controls.press(side, 'activate'); controls.release(side, 'activate')
+      }
+    },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   })
   const table = TABLES.find(t => t.id === tableId)!
@@ -197,6 +217,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     <header className="pinball-top">
       <button type="button" onClick={onBack} aria-label="Salir del pinball">← ARCADE</button>
       <div><strong>DANZ <em>PINBALL</em></strong><span>MESA {table.number} · {table.name}</span></div>
+      {running && <div className="pinball-nudges"><button type="button" className="pinball-nudge" onClick={() => doNudge(-1)} aria-label="Empujar a la izquierda">↖</button><button type="button" className="pinball-nudge" onClick={() => doNudge(1)} aria-label="Empujar a la derecha">↗</button></div>}
       <button type="button" onClick={() => setPaused(p => !p)} disabled={!running}>{paused ? 'SEGUIR' : 'PAUSA'}</button>
     </header>
     <div className="pinball-dmd"><canvas ref={dmdRef} role="img" aria-label={snap ? `Marcador: ${snap.scores[snap.turn].toLocaleString('es-ES')} puntos, bola ${Math.min(snap.ball, BALLS)}, rango ${RANKS[snap.rank]}` : 'Marcador'}/></div>
@@ -210,9 +231,9 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       </>}
     </div>
     {running && <div className="pinball-actions">
-      <button type="button" className="pinball-nudge" onClick={() => doNudge(-1)} aria-label="Empujar a la izquierda">↖ EMPUJE</button>
+      <button type="button" className="pinball-paddle" aria-label="Pala izquierda" {...flipper('left')}>◀ PALA IZQ.</button>
       <button type="button" className="pinball-plunger" disabled={!snap?.laneReady || paused} onPointerDown={startCharge} onPointerUp={releaseCharge} onPointerCancel={releaseCharge} onKeyDown={e => { if (e.key === 'Enter' && !e.repeat) { startCharge(); setTimeout(releaseCharge, 500) } }} style={{ ['--charge' as string]: charge }}>LANZAR <small>{snap?.laneReady ? 'mantén y suelta' : snap?.multiball ? 'MULTIBOLA' : `${MISSIONS.length - (snap?.done ?? 0)} misiones`}</small></button>
-      <button type="button" className="pinball-nudge" onClick={() => doNudge(1)} aria-label="Empujar a la derecha">EMPUJE ↗</button>
+      <button type="button" className="pinball-paddle" aria-label="Pala derecha" {...flipper('right')}>PALA DER. ▶</button>
     </div>}
     {(!running || paused) && <div className="pinball-overlay" role="dialog" aria-label="Menú del pinball">
       <div className="pinball-card">
@@ -244,7 +265,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
             {[1, 2].map(n => <button key={n} type="button" aria-pressed={players === n} onClick={() => setPlayers(n)}>{n === 1 ? '1 JUGADOR' : '2 · POR TURNOS'}</button>)}
           </div>
           <button type="button" className="pinball-play" onClick={start}>{result ? 'OTRA SESIÓN' : 'JUGAR'}</button>
-          <small>Toca la mitad izquierda o derecha de la mesa para los flippers. Mantén LANZAR y suelta. Teclado: Z / M flippers · Espacio lanzar · X C B empujar. Práctica local, sin DANZPOINTS.</small>
+          <small>Toca cualquier mitad de la mesa o su botón PALA. Mantén para sujetar la bola. Mantén LANZAR y suelta. Teclado: Z / M flippers · Espacio lanzar · X C B empujar. Práctica local, sin DANZPOINTS.</small>
         </>}
       </div>
     </div>}

@@ -194,3 +194,43 @@
 @keyframes clash-face-bob{0%,100%{translate:0 0}50%{translate:0 -3px}}
 @keyframes clash-intro-zoom{from{scale:1.25;translate:0 6%}60%{scale:1.02}to{scale:1;translate:0 0}}
 @keyframes clash-face-shake{0%,100%{translate:0 0}25%{translate:-3px 2px}75%{translate:3px -2px}}
+
+/* Fight card and setup share the same shell; only the selected panel is shown. */
+.clash-menu{--paper:#f5ebd7;--gold:#ffcf77;--line:#4c453c;align-items:center;gap:14px;background:radial-gradient(ellipse at 18% 0,#392824 0,transparent 58%),linear-gradient(115deg,#17191b,#101416 65%,#21191a);color:var(--paper)}
+.clash-menu>header,.clash-pages,.clash-menu-grid,.clash-menu-actions{width:min(100%,740px);box-sizing:border-box}
+.clash-menu-head{display:flex;align-items:center;justify-content:space-between;padding:4px 0 12px;border-bottom:1px solid var(--line)}
+.clash-menu-head .clash-back{background:transparent;border:0;padding:0;color:#d9ccba}
+.clash-menu h1{font-size:clamp(35px,8vw,60px);font-style:italic;letter-spacing:-.04em;text-shadow:none;color:var(--paper)}
+.clash-menu h1 span{color:var(--gold);text-shadow:none}
+.clash-pages{display:flex;padding:3px;border:1px solid var(--line);border-radius:8px;background:#0e1012}
+.clash-pages button{flex:1;background:transparent;border:0;border-radius:5px;color:#c5bcae}
+.clash-pages button[aria-pressed=true]{background:#e8d9bc;color:#191918}
+.clash-menu-grid{grid-template-columns:1fr}
+.clash-menu .clash-field{background:#1b1b1d;border-color:var(--line)}
+.clash-menu .clash-field button{background:#282726;color:#eddfce}
+.clash-menu .clash-field button[aria-pressed=true]{background:#483923;border-color:var(--gold);color:#ffdc99}
+.clash-menu .clash-field legend{color:#dacaaf}
+.clash-menu .clash-field:has(legend:first-child):first-child button{flex:1 1 88px;font-size:clamp(10px,2.4vw,14px)}
+.clash-select-vs{height:clamp(220px,41dvh,370px);border:1px solid #625541;border-radius:8px;background:repeating-linear-gradient(120deg,#171c20 0 14px,#1c2123 14px 28px)}
+.clash-select-side figcaption{bottom:12px;left:12px;color:#fff4df}
+.clash-select-side-1 figcaption{left:auto;right:12px}
+.clash-select-side img{height:117%;bottom:-25%}
+.clash-select-vs-mark{color:#ffe7b0;text-shadow:3px 4px #251917}
+.clash-menu .clash-go{background:linear-gradient(110deg,#ffdaa1,#ecb35c)!important;border-color:#ffe0ac!important;box-shadow:inset 0 1px #ffefc3;font-size:18px}
+.clash-menu-actions{margin-top:0;padding-bottom:4px}
+.clash-menu .clash-help,.clash-menu .clash-mute{background:#191b1d;border-color:var(--line)}
+.clash .clash-btn-low{grid-row:1;grid-column:1;border-color:#e4b17c;color:#ffe0bc}
+.clash-versus .clash-player-1 .clash-btn-low{grid-column:2}
+.clash-buttons .clash-btn{background:linear-gradient(145deg,#27292bee,#101417ee);box-shadow:inset 0 1px #ffffff42;letter-spacing:.025em}
+@media (orientation:portrait){
+  .clash-versus .clash-buttons,.clash-versus .clash-player-1 .clash-buttons{grid-template:repeat(2,44px)/repeat(2,60px)}
+  .clash-versus .clash-player .clash-btn{grid-column:auto;grid-row:auto!important}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .clash-menu{display:grid;grid-template-columns:minmax(178px,.56fr) minmax(0,1.44fr);grid-template-rows:auto auto 1fr;align-items:start;gap:8px 18px}
+  .clash-menu-head{grid-column:1;grid-row:1;flex-direction:column;align-items:start;gap:6px}
+  .clash-pages{grid-column:1;grid-row:2;flex-direction:column}
+  .clash-menu-actions{grid-column:1;grid-row:3}
+  .clash-menu-grid{grid-column:2;grid-row:1/4}
+  .clash-select-vs{height:clamp(139px,48dvh,235px)}
+}
