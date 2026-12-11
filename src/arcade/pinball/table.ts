@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import type { HitKind } from './scoring'
-import type { TableDef } from './tables'
+import { RETURN_GUIDES, type TableDef } from './tables'
 import { drawLights, drawPop, drawTableArt, type TableView } from './art'
 import { createTable3D } from './table3d'
 
@@ -29,6 +29,8 @@ export type TableHooks = {
 }
 
 const CREAM = 0xf3f0e8, SUB_MS = 1000 / 240, BASE_MS = 1000 / 60, MAX_SPEED = 26
+/** Game speed: the whole simulation runs a little slower than real time so the ball is easier to follow on a phone. */
+export const GAME_SPEED = 0.8
 
 type Flipper = { body: MatterJS.BodyType; pivot: { x: number; y: number }; rest: number; up: number; side: 1 | -1; len: number; button: 'left' | 'right' }
 
@@ -68,7 +70,8 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       // Inlane guides feed the flippers; outside the inlane walls the outlanes drop straight to the drain.
       // (The prototype's guides started at the outer wall and closed the outlanes into a pocket where the ball got stuck.)
       wall(40, 520, 92, 560); wall(286, 520, 234, 560)
-      wall(40, 440, 40, 520, 'inlane-wall', 4); wall(286, 440, 286, 520, 'inlane-wall', 4)
+      wall(40, 456, 40, 520, 'inlane-wall', 4); wall(286, 456, 286, 520, 'inlane-wall', 4)
+      for (const [x1, y1, x2, y2] of RETURN_GUIDES) wall(x1, y1, x2, y2)
       for (const [x1, y1, x2, y2] of L.guides) wall(x1, y1, x2, y2, 'wall', 5)
       // Slingshots (convex triangles, placed by centroid: they span y 453–505, leaving the inlanes open below them).
       m.add.fromVertices(78, 488, [{ x: 0, y: 0 }, { x: 26, y: 52 }, { x: 0, y: 52 }], { isStatic: true, label: 'sling-0', restitution: 0.2 })
@@ -92,9 +95,9 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         const body = m.add.rectangle(px + side * len / 2, py, len, 12, { label: 'flipper', density: 0.2, friction: 0, restitution: 0.1, chamfer: { radius: 6 } })
         m.add.worldConstraint(body, 0, 1, { pointA: { x: px, y: py }, pointB: { x: -side * len / 2, y: 0 } })
         body.collisionFilter.group = -1
-        this.flippers.push({ body, pivot: { x: px, y: py }, rest: side * 0.48, up: -side * 0.42, side, len, button })
+        this.flippers.push({ body, pivot: { x: px, y: py }, rest: side * 0.5, up: -side * 0.42, side, len, button })
       }
-      flipper(102, 566, 1, 64, 'left'); flipper(224, 566, -1, 64, 'right')
+      flipper(102, 566, 1, 56, 'left'); flipper(224, 566, -1, 56, 'right')
       if (L.miniFlipper) flipper(L.miniFlipper.x, L.miniFlipper.y, L.miniFlipper.side, L.miniFlipper.len, L.miniFlipper.side === 1 ? 'left' : 'right')
       this.ball = this.newBall(337, 608)
       m.world.on('collisionstart', (event: { pairs: { bodyA: MatterJS.BodyType; bodyB: MatterJS.BodyType }[] }) => {
@@ -152,10 +155,10 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     }
     update(_: number, delta: number) {
       const c = hooks.controls(), b = this.ball, now = this.time.now
-      this.acc = Math.min(this.acc + Math.min(delta, 50), SUB_MS * 14)
+      this.acc = Math.min(this.acc + Math.min(delta, 50) * GAME_SPEED, SUB_MS * 14)
       while (this.acc >= SUB_MS) {
         this.acc -= SUB_MS
-        this.driveFlippers(c, SUB_MS)
+        this.driveFlippers(c, SUB_MS / GAME_SPEED)
         if (this.held && L.saucer) {
           const hb = this.held.ball
           if (now < this.held.until) { this.matter.body.setPosition(hb, { x: L.saucer.x, y: L.saucer.y }); this.matter.body.setVelocity(hb, { x: 0, y: 0 }) }
@@ -217,8 +220,8 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         g.lineStyle(Math.max(1, w * 0.3), 0xf2f3f8, 0.9); segs.forEach(([a, b, c2, d]) => g.lineBetween(a - 0.8, b - 0.8, c2 - 0.8, d - 0.8))
       }
       chrome([[6, 120, 6, 640], [354, 120, 354, 640], [320, 200, 320, 640], [40, 520, 92, 560], [286, 520, 234, 560], [62, 170, 62, 300], [262, 170, 262, 300]], 5)
-      chrome(L.guides, 4)
-      chrome([[40, 440, 40, 520], [286, 440, 286, 520]], 3)
+      chrome(L.guides, 4); chrome(RETURN_GUIDES, 5)
+      chrome([[40, 456, 40, 520], [286, 456, 286, 520]], 3)
       // Plunger lane.
       g.fillStyle(0x000000, 0.35).fillRect(323, 200, 28, 426)
       for (const p of L.posts) { g.fillStyle(0x111111).fillCircle(p.x, p.y, p.r + 1); g.fillStyle(P.accent3).fillCircle(p.x, p.y, p.r - 1.5) }

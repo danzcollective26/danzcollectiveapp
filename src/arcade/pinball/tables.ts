@@ -149,3 +149,6 @@ export function isUnlocked(table: TableDef, bestOf: (id: TableId) => number, ope
   const prev = tableById(table.unlock.table)
   return bestOf(prev.id) >= prev.ranks[table.unlock.rank]
 }
+
+/** Return guides under the side lanes: a ball falling along the outer wall is steered into the inlane instead of the outlane. */
+export const RETURN_GUIDES: [number, number, number, number][] = [[10, 436, 42, 460], [316, 436, 284, 460]]

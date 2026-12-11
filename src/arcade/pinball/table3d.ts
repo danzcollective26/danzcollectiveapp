@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { TableDef } from './tables'
+import { RETURN_GUIDES, type TableDef } from './tables'
 
 /**
  * DANZ PINBALL in 3D (owner's choice, 11/12/2026). The Matter physics and the painted playfield stay as they are:
@@ -99,9 +99,9 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   head.position.set(0, 7.2, -34.5); head.rotation.x = -0.12; scene.add(head)
   // Rails and guides.
   rail(320, 200, 320, 640, chrome); rail(40, 520, 92, 560, chrome); rail(286, 520, 234, 560, chrome)
-  rail(40, 440, 40, 520, chrome, 1.1, 0.4); rail(286, 440, 286, 520, chrome, 1.1, 0.4)
+  rail(40, 456, 40, 520, chrome, 1.1, 0.4); rail(286, 456, 286, 520, chrome, 1.1, 0.4)
   rail(62, 170, 62, 300, chrome); rail(262, 170, 262, 300, chrome)
-  for (const [x1, y1, x2, y2] of L.guides) rail(x1, y1, x2, y2, chrome)
+  for (const [x1, y1, x2, y2] of [...L.guides, ...RETURN_GUIDES]) rail(x1, y1, x2, y2, chrome)
 
   // Slingshots: white plastic with a rubber band on the kicking face.
   const sling = (pts: [number, number][], color: number) => {
