@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
-import { createPinball, drain, drainExtra, hit, launch, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
+import { createPinball, drain, drainExtra, hit, launch, levelLine, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
 import type { TableControls } from './table'
 import { RANK_NAMES, TABLES, isUnlocked, rankFor, tableById, type TableDef, type TableId } from './tables'
 import { createPinballAudio, readPinballMuted, savePinballMuted, type PinballAudio } from './audio'
@@ -9,7 +9,9 @@ import './pinball.css'
 const params = () => typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search)
 /** Every table open for testing: /test or ?mesas=todas. Records stay local practice either way. */
 const openAll = () => typeof window !== 'undefined' && (/^\/test\/?$/.test(window.location.pathname) || params().get('mesas') === 'todas')
-const fresh = (def: TableDef) => createPinball(readPinballBest(def.id), def.text, def.layout.drops.count, def.missions)
+/** Testing only (with every table open): ?nivel=3 starts the session at that level. */
+const startLevel = () => { const n = Number(params().get('nivel')); return openAll() && n >= 1 && n <= 4 ? Math.floor(n) : 1 }
+const fresh = (def: TableDef) => ({ ...createPinball(readPinballBest(def.id), def.text, def.layout.drops.count, def.missions), level: startLevel() })
 const fmt = (n: number) => n.toLocaleString('es-ES')
 
 /** ARCADANZ PINBALL · one table per venue of the collective. Local practice, no DANZPOINTS. */
@@ -38,8 +40,11 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     state.current = next; controls.current.tilted = next.phase === 'tilt'; setGame(next)
     if (next.message !== prev.message && /JACKPOT|COMPLETADO|BANCO COMPLETO|MULTIBALL|MISIÓN/.test(next.message)) { audio.current?.jackpot(); buzz([30, 40, 30]) }
     audio.current?.setMode(Boolean(next.rage))
+    if (next.level > prev.level) { audio.current?.jackpot(); buzz([40, 50, 40, 50, 80]); setBanner({ level: next.level, line: levelLine(next.level, next.text) }) }
     if (next.phase === 'over') { savePinballBest(next.score, def.id); setBests(b => ({ ...b, [def.id]: Math.max(b[def.id] ?? 0, next.score) })) }
   }
+  const [banner, setBanner] = useState<{ level: number; line: string } | null>(null)
+  useEffect(() => { if (!banner) return; const t = window.setTimeout(() => setBanner(null), 2600); return () => window.clearTimeout(t) }, [banner])
   const running = game.phase === 'launch' || game.phase === 'playing' || game.phase === 'tilt'
 
   useEffect(() => {
@@ -50,11 +55,11 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       table.current = createPinballTable(host.current, {
         def,
         controls: () => controls.current,
-        onHit: (kind: HitKind, index: number) => { if (state.current.phase === 'playing') { audio.current?.hit(kind); if (kind === 'pop' || kind === 'sling' || kind === 'saucer') buzz(12) } commit(hit(state.current, kind, performance.now(), index)) },
+        onHit: (kind: HitKind, index: number) => { if (state.current.phase === 'playing') { audio.current?.hit(kind); if (kind === 'pop' || kind === 'sling' || kind === 'saucer' || kind === 'mover') buzz(12); if (kind === 'kickback') buzz([20, 30, 60]) } commit(hit(state.current, kind, performance.now(), index)) },
         onDrain: () => { audio.current?.drain(); commit(drain(state.current, performance.now())) },
         onLaunchReady: () => { controls.current.plunger = 0 },
         onLaneRest: () => { if (state.current.phase === 'playing') commit({ ...state.current, phase: 'launch', message: 'Otra vez: mantén LANZAR un poco más.' }) },
-        view: () => { const s = state.current; return { letters: s.jko, drops: s.drops, mode: Boolean(s.rage && s.rage.until > performance.now()), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0 } },
+        view: () => { const s = state.current; return { letters: s.jko, drops: s.drops, mode: Boolean(s.rage && s.rage.until > performance.now()), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level } },
         onExtraDrain: () => commit(drainExtra(state.current)),
         reduced,
         use3d: params().get('vista') !== '2d',
@@ -66,7 +71,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   useEffect(() => { if (!running) { table.current?.destroy(); table.current = null } }, [running])
   useEffect(() => () => { table.current?.destroy(); table.current = null; audio.current?.close(); audio.current = null }, [])
   // The club beat plays only while a ball is in play and the game is not paused.
-  useEffect(() => { if (running && !paused) audio.current?.start(def.bpm); else audio.current?.stop() }, [running, paused, def])
+  useEffect(() => { if (running && !paused) audio.current?.start(Math.round(def.bpm * (1 + 0.04 * (game.level - 1)))); else audio.current?.stop() }, [running, paused, def, game.level])
   const toggleMute = () => { const m = !muted; setMuted(m); savePinballMuted(m); sound().setMuted(m) }
   useEffect(() => { table.current?.pause(paused || !running) }, [paused, running])
 
@@ -175,7 +180,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     </header>
     <div className="pinball-dmd" aria-live="polite">
       <div className="pinball-dmd-score"><small>PUNTOS</small><b>{fmt(game.score)}</b></div>
-      <div className="pinball-dmd-side"><span>BOLA <b>{Math.min(game.ball, game.balls)}/{game.balls}</b></span><span>MULTI <b>{multLabel}</b></span></div>
+      <div className="pinball-dmd-side"><span>BOLA <b>{Math.min(game.ball, game.balls)}/{game.balls}</b></span><span>NIVEL <b>{game.level}/4</b></span><span>MULTI <b>{multLabel}</b></span></div>
       <p className="pinball-message" role="status">{game.phase === 'tilt' ? 'TILT · Los flippers se apagan hasta la siguiente bola.' : game.message}</p>
     </div>
     <div className="pinball-stage">
@@ -184,6 +189,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         <div className="pinball-zone is-left" data-flip="left" data-pressed={pressed.left || undefined} aria-hidden="true"/>
         <div className="pinball-zone is-right" data-flip="right" data-pressed={pressed.right || undefined} aria-hidden="true"/>
       </>}
+      {banner && <div key={banner.level} className="pinball-levelup" aria-hidden="true"><small>SUBES DE</small><b>NIVEL {banner.level}</b><span>{banner.line}</span></div>}
     </div>
     {running && <div className="pinball-actions">
       <button type="button" className="pinball-flip" data-flip="left" data-pressed={pressed.left || undefined} aria-label="Flipper izquierdo">◀<small>FLIPPER</small></button>

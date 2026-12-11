@@ -68,7 +68,8 @@ test('missions pay 100.000 once per session', async () => {
   assert.equal(s.missionsDone[0], true); assert.match(s.message, /MISIÓN CUMPLIDA/)
   const after = s.score
   for (const i of [0, 1, 2]) s = hit(s, 'jko', 1000 + i * 10, i)
-  assert.ok(s.score - after < 100_000, 'the bonus is paid once')
+  // The second set also starts multiball and reaches level 2 (flat 25.000 × level), but no second mission bonus.
+  assert.ok(s.score - after - 25_000 * s.level < 100_000, 'the bonus is paid once')
 })
 
 test('the second set of letters starts a three-ball multiball with double points', async () => {
@@ -76,7 +77,31 @@ test('the second set of letters starts a three-ball multiball with double points
   let s = playing()
   for (let set = 0; set < 2; set++) for (const i of [0, 1, 2]) s = hit(s, 'jko', set * 100 + i, i)
   assert.equal(s.extraBalls, 2); assert.match(s.message, /MULTIBALL/)
-  const before = s.score; s = hit(s, 'sling', 1000); assert.equal(s.score - before, 220, 'double points')
+  const before = s.score; s = hit(s, 'sling', 1000); assert.equal(s.score - before, 110 * 2 * 1.25, 'double points (the two sets also reached level 2: +25 %)')
   s = drainExtra(s); s = drainExtra(s); assert.equal(s.extraBalls, 0); assert.equal(s.ball, 1, 'extra drains never cost a ball')
   assert.equal(drainExtra(s), s)
+})
+
+test('levels rise with progress: faster game, shorter ball save, side lanes open, more points', async () => {
+  const { LEVELS, levelFor, levelInfo } = await import('../src/arcade/pinball/scoring.ts')
+  const base = { letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0, multiballs: 0 }
+  assert.equal(levelFor(base), 1)
+  assert.equal(levelFor({ ...base, letterSets: 1, banks: 1 }), 2)
+  assert.equal(levelFor({ ...base, letterSets: 2, banks: 1, ragesDone: 1 }), 3)
+  assert.equal(levelFor({ ...base, letterSets: 5, banks: 4, ragesDone: 3 }), 4)
+  for (let i = 1; i < LEVELS.length; i++) {
+    assert.ok(LEVELS[i].speed > LEVELS[i - 1].speed && LEVELS[i].saveMs <= LEVELS[i - 1].saveMs, 'each level is harder')
+  }
+  assert.equal(levelInfo(1).leftOpen || levelInfo(1).rightOpen, false, 'level 1 keeps both side lanes closed')
+  assert.ok(levelInfo(3).mover > 0 && levelInfo(2).mover === 0, 'the moving target comes out at level 3')
+
+  let s = launch(readyBall(createPinball()), 0)
+  for (let set = 0; set < 2; set++) for (const i of [0, 1, 2]) s = hit(s, 'jko', set * 1000 + i * 10, i)
+  assert.equal(s.level, 2, 'two letter sets reach level 2')
+  const before = s.score
+  s = hit(s, 'sling', 5000)
+  assert.equal(s.score - before, Math.round(110 * 1.25 * 2), 'level 2 pays 25 % more (×2 while multiball runs)')
+  s = drain(s, 99_999)
+  assert.equal(s.level, 2, 'the level stays for the rest of the session')
+  s = launch(s, 100_000); assert.equal(s.ballSaveUntil, 100_000 + LEVELS[1].saveMs)
 })

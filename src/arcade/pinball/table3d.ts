@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { RETURN_GUIDES, type TableDef } from './tables'
+import { MOVER, RETURN_GUIDES, type TableDef } from './tables'
 
 /**
  * DANZ PINBALL in 3D (owner's choice, 11/12/2026). The Matter physics and the painted playfield stay as they are:
@@ -15,6 +15,12 @@ export type Sync3D = {
   flash: (key: string) => boolean
   mode: boolean
   beat: number
+  /** Return guides still closed (level 1 keeps both; they sink into the table as the level goes up). */
+  guidesUp: boolean[]
+  /** Moving target of levels 3 and 4, or null. */
+  mover: { x: number; y: number } | null
+  /** Seconds since the last level-up (drives the burst animation). */
+  levelAge: number
 }
 
 const W = (x: number) => (x - 180) / 10, Z = (y: number) => (y - 320) / 10
@@ -101,7 +107,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   rail(320, 200, 320, 640, chrome); rail(40, 520, 92, 560, chrome); rail(286, 520, 234, 560, chrome)
   rail(40, 456, 40, 520, chrome, 1.1, 0.4); rail(286, 456, 286, 520, chrome, 1.1, 0.4)
   rail(62, 170, 62, 300, chrome); rail(262, 170, 262, 300, chrome)
-  for (const [x1, y1, x2, y2] of [...L.guides, ...RETURN_GUIDES]) rail(x1, y1, x2, y2, chrome)
+  for (const [x1, y1, x2, y2] of L.guides) rail(x1, y1, x2, y2, chrome)
+  const guideMeshes = RETURN_GUIDES.map(([x1, y1, x2, y2]) => rail(x1, y1, x2, y2, accent3, 1.3, 0.7))
 
   // Slingshots: white plastic with a rubber band on the kicking face.
   const sling = (pts: [number, number][], color: number) => {
@@ -223,6 +230,16 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   Object.assign(key.shadow.camera, { left: -22, right: 22, top: 38, bottom: -38, near: 5, far: 90 }); key.shadow.camera.updateProjectionMatrix()
   scene.add(key, key.target)
   const wash = new THREE.PointLight(P.accent, 0, 60, 1.2); wash.position.set(0, 14, -20); scene.add(wash)
+  // Moving target (levels 3-4): a chrome post with a glowing cap and a spinning ring.
+  const mover = new THREE.Group()
+  const moverBase = new THREE.Mesh(keep(new THREE.CylinderGeometry(MOVER.r / 10, MOVER.r / 10 * 1.1, 1.2, 24)), chrome); moverBase.position.y = 0.6; moverBase.castShadow = true; mover.add(moverBase)
+  const moverMat = keep(new THREE.MeshStandardMaterial({ color: P.accent2, emissive: P.accent2, emissiveIntensity: 0.8, roughness: 0.3 }))
+  const moverCap = new THREE.Mesh(keep(new THREE.SphereGeometry(MOVER.r / 10 * 0.95, 20, 12)), moverMat); moverCap.position.y = 1.3; mover.add(moverCap)
+  const moverRing = new THREE.Mesh(keep(new THREE.TorusGeometry(MOVER.r / 10 * 1.5, 0.08, 8, 32)), accent3); moverRing.position.y = 1.0; moverRing.rotation.x = Math.PI / 2; mover.add(moverRing)
+  mover.visible = false; mover.scale.setScalar(0.01); scene.add(mover)
+  // Level-up burst: a neon ring that sweeps out from the middle of the table.
+  const burstMat = keep(new THREE.MeshBasicMaterial({ color: P.accent3, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))
+  const burst = new THREE.Mesh(keep(new THREE.RingGeometry(0.9, 1.2, 64)), burstMat); burst.rotation.x = -Math.PI / 2; burst.position.set(0, 0.2, Z(400)); scene.add(burst)
 
   // Camera: inclined behind the flippers, distance fitted so the whole table is visible on any screen shape.
   const camera = new THREE.PerspectiveCamera(36, 1, 1, 400)
@@ -265,7 +282,13 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       slings.forEach((m, i) => { (m.material as THREE.MeshPhysicalMaterial).emissiveIntensity = s.flash(`sling-${i}`) ? 1.6 : 0.2 })
       letters.forEach((m, i) => { m.scale.y = s.flash(`jko-${i}`) ? 0.6 : 1 })
       if (!reduced) mirrors.forEach(m => { m.rotation.y += 0.01 })
-      wash.intensity = s.mode ? 40 + s.beat * 60 : 0
+      guideMeshes.forEach((m, i) => { const target = s.guidesUp[i] ? 0.65 : -0.9; m.position.y += (target - m.position.y) * 0.08; m.visible = m.position.y > -0.85 })
+      if (s.mover) { mover.visible = true; mover.position.set(W(s.mover.x), 0, Z(s.mover.y)); mover.scale.setScalar(Math.min(1, mover.scale.x + 0.04)) }
+      else { mover.scale.setScalar(Math.max(0.01, mover.scale.x - 0.08)); if (mover.scale.x <= 0.02) mover.visible = false }
+      if (mover.visible) { moverRing.rotation.z += reduced ? 0 : 0.08; moverRing.position.y = 1.0 + (reduced ? 0 : Math.sin(performance.now() / 180) * 0.25); moverMat.emissiveIntensity = s.flash('mover') ? 3 : 0.8 + s.beat * 0.6 }
+      const age = s.levelAge
+      if (age >= 0 && age < 1.6 && !reduced) { const k = age / 1.6; burst.scale.setScalar(1 + k * 22); burstMat.opacity = (1 - k) * 0.9 } else burstMat.opacity = 0
+      wash.intensity = s.mode ? 40 + s.beat * 60 : (age >= 0 && age < 1.2 ? (1.2 - age) * 120 : 0)
       renderer.render(scene, camera)
       if (!adapted) {
         frames++

@@ -78,6 +78,8 @@ export function createPinballAudio(initialMuted = false): PinballAudio {
       else if (kind === 'spinner') tone(1400, 1300, 0.025, 0.05)
       else if (kind === 'inlane') tone(740, 740, 0.05, 0.05, 'triangle')
       else if (kind === 'saucer') { tone(90, 50, 0.4, 0.3, 'sawtooth'); hiss(0.3, 0.08, 800) }
+      else if (kind === 'mover') { tone(1200, 600, 0.08, 0.12, 'square'); tone(600, 1200, 0.08, 0.06) }
+      else if (kind === 'kickback') { tone(80, 400, 0.18, 0.25, 'sawtooth'); hiss(0.15, 0.1, 1200) }
     },
     flipper() { tone(180, 90, 0.035, 0.08, 'square'); hiss(0.02, 0.05, 2000) },
     launch() { hiss(0.25, 0.12, 400); tone(200, 600, 0.25, 0.08, 'sawtooth') },

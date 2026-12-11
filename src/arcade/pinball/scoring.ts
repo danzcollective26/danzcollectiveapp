@@ -6,7 +6,7 @@
  */
 import type { Mission, MissionKey, TableText } from './tables'
 
-export type HitKind = 'sling' | 'pop' | 'spinner' | 'drop' | 'ramp' | 'loop' | 'jko' | 'inlane' | 'saucer'
+export type HitKind = 'sling' | 'pop' | 'spinner' | 'drop' | 'ramp' | 'loop' | 'jko' | 'inlane' | 'saucer' | 'mover' | 'kickback'
 export type PinballPhase = 'ready' | 'launch' | 'playing' | 'tilt' | 'over'
 export type PinballState = {
   phase: PinballPhase
@@ -41,20 +41,40 @@ export type PinballState = {
   missionsDone: boolean[]
   /** Multiball: balls in play besides the main one. Every point counts double while it is above 0. */
   extraBalls: number
+  /** Difficulty level of the session, 1 to 4. It goes up with progress and never down until the next game. */
+  level: number
 }
 
 export const MISSION_BONUS = 100_000
 
 export const BALLS = 3, BALL_SAVE_MS = 8000, CHAIN_MS = 4000, MAX_NUDGES = 3, RAGE_MS = 60_000
-export const POINTS: Record<HitKind, number> = { sling: 110, pop: 500, spinner: 150, drop: 1000, ramp: 7500, loop: 6000, jko: 2500, inlane: 250, saucer: 5000 }
+export const POINTS: Record<HitKind, number> = { sling: 110, pop: 500, spinner: 150, drop: 1000, ramp: 7500, loop: 6000, jko: 2500, inlane: 250, saucer: 5000, mover: 5000, kickback: 2500 }
 const MAJOR: HitKind[] = ['ramp', 'loop']
+
+/**
+ * Levels make the table harder as the session goes on (owner's request, 11/12/2026). Progress comes from letter sets,
+ * full drop banks and completed modes. Each level speeds the game up, shortens the ball save, opens the side lanes
+ * that level 1 keeps closed, and from level 3 a moving target crosses the middle of the table. Points grow with it.
+ */
+export const LEVELS = [
+  { at: 0, speed: 0.8, saveMs: 8000, leftOpen: false, rightOpen: false, mover: 0 },
+  { at: 2, speed: 0.86, saveMs: 7000, leftOpen: true, rightOpen: false, mover: 0 },
+  { at: 5, speed: 0.92, saveMs: 6000, leftOpen: true, rightOpen: true, mover: 1 },
+  { at: 9, speed: 1, saveMs: 4000, leftOpen: true, rightOpen: true, mover: 1.6 },
+] as const
+export const levelInfo = (level: number) => LEVELS[Math.max(1, Math.min(LEVELS.length, level)) - 1]
+export function levelProgress(c: Record<MissionKey, number>) { return c.letterSets + c.banks + c.ragesDone * 2 }
+export function levelFor(c: Record<MissionKey, number>) { const p = levelProgress(c); let l = 1; LEVELS.forEach((x, i) => { if (p >= x.at) l = i + 1 }); return l }
+export function levelLine(level: number, text: TableText) {
+  return ['', '', 'Se abre el pasillo izquierdo. Sube el ritmo.', `Sale ${text.mover ?? 'el portero'}. Se abren los dos pasillos.`, 'Velocidad máxima. Ball save corto.'][level] ?? ''
+}
 
 export function multiplierFor(chain: number) { return chain >= 12 ? 5 : chain >= 8 ? 4 : chain >= 5 ? 3 : chain >= 3 ? 2 : 1 }
 
 export const JOKANO_TEXT: TableText = { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'BALL SAVE. Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '' }
 
 export function createPinball(best = 0, text: TableText = JOKANO_TEXT, dropCount = 4, missions: Mission[] = []): PinballState {
-  return { counts: { letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0, multiballs: 0 }, missions, missionsDone: missions.map(() => false), extraBalls: 0, phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
+  return { counts: { letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0, multiballs: 0 }, missions, missionsDone: missions.map(() => false), extraBalls: 0, level: 1, phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
     jko: [false, false, false], miniLit: false, minis: 0, superLit: false, ballSaveUntil: 0, nudges: 0, rage: null, rageDone: 0,
     stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: text.idle, best }
 }
@@ -64,12 +84,12 @@ export function readyBall(s: PinballState): PinballState {
   return { ...s, phase: 'launch', chain: 0, multiplier: 1, nudges: 0, message: s.ball === 1 ? s.text.first : `BOLA ${s.ball}` }
 }
 export function launch(s: PinballState, now: number): PinballState {
-  return s.phase === 'launch' ? { ...s, phase: 'playing', ballSaveUntil: now + BALL_SAVE_MS } : s
+  return s.phase === 'launch' ? { ...s, phase: 'playing', ballSaveUntil: now + levelInfo(s.level).saveMs } : s
 }
 
 function add(s: PinballState, base: number, now: number) {
   const rage = s.rage && s.rage.until > now ? s.rage.multiplier : 1
-  return Math.round(base * s.multiplier * rage * (s.extraBalls > 0 ? 2 : 1))
+  return Math.round(base * s.multiplier * rage * (s.extraBalls > 0 ? 2 : 1) * (1 + 0.25 * (s.level - 1)))
 }
 
 export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): PinballState {
@@ -88,6 +108,7 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
       if (s.banks % 2 === 0 && !s.rage) s.rage = startRage(s, now)
     }
   }
+  if (kind === 'kickback') s.message = 'KICKBACK. La bola vuelve a la mesa.'
   if (kind === 'saucer') {
     s.counts.saucers++
     // The saucer spots the next unlit letter.
@@ -122,9 +143,12 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
     }
   }
   s.score += add(s, base, now)
+  const level = levelFor(s.counts)
+  // The level-up banner always shows; the message line keeps a jackpot or multiball call if this hit made one.
+  if (level > s.level) { s.level = level; s.score += 25_000 * level; if (s.message === prev.message) s.message = `NIVEL ${level} · ${levelLine(level, s.text)}` }
   // Missions pay a flat bonus once per session.
   s.missions.forEach((m, i) => {
-    if (!s.missionsDone[i] && s.counts[m.key] >= m.target) { s.missionsDone[i] = true; s.score += MISSION_BONUS; if (!/MULTIBALL|JACKPOT|COMPLETADO/.test(s.message)) s.message = `MISIÓN CUMPLIDA · ${m.label}` }
+    if (!s.missionsDone[i] && s.counts[m.key] >= m.target) { s.missionsDone[i] = true; s.score += MISSION_BONUS; if (!/MULTIBALL|JACKPOT|COMPLETADO|NIVEL/.test(s.message)) s.message = `MISIÓN CUMPLIDA · ${m.label}` }
   })
   if (s.score > s.best) s.best = s.score
   return s
