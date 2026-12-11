@@ -103,6 +103,12 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       this.art = this.add.graphics(); this.glow = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD); this.dyn = this.add.graphics()
       drawTableArt(this, this.art, def)
       this.drawFrame()
+      // A soft vignette frames the cabinet. WebGL only. (Full-screen bloom was tried: it darkened the table and halved the frame rate.)
+      if (this.game.renderer.type === Phaser.WEBGL && !hooks.reduced) {
+        try {
+          this.cameras.main.filters.external.addVignette(0.5, 0.5, 1.05, 0.22)
+        } catch { /* Effects are optional. */ }
+      }
     }
     newBall(x: number, y: number) { return this.matter.add.circle(x, y, 9, { label: 'ball', restitution: 0.32, friction: 0.002, frictionAir: 0.0006, density: 0.004 }) }
     get allBalls() { return [this.ball, ...this.extras] }
@@ -199,10 +205,15 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       const g = this.art
       g.fillStyle(P.base).fillRect(0, 124, 6, 516)
       g.lineStyle(3, P.rail).beginPath(); for (let i = 0; i <= 28; i++) { const t = Math.PI + (i / 28) * Math.PI, x = 180 + Math.cos(t) * 174, y = 124 + Math.sin(t) * 116; if (i) g.lineTo(x, y); else g.moveTo(x, y) } g.strokePath()
-      g.lineStyle(6, P.rail)
-      ;[[6, 120, 6, 640], [354, 120, 354, 640], [320, 200, 320, 640], [40, 520, 92, 560], [286, 520, 234, 560], [62, 170, 62, 300], [262, 170, 262, 300]].forEach(([a, b, c2, d]) => g.lineBetween(a, b, c2, d))
-      g.lineStyle(4, P.rail); for (const [x1, y1, x2, y2] of L.guides) g.lineBetween(x1, y1, x2, y2)
-      g.lineStyle(3, P.rail); g.lineBetween(40, 440, 40, 520); g.lineBetween(286, 440, 286, 520)
+      // Chrome wire rails: dark edge, steel body and a thin highlight.
+      const chrome = (segs: number[][], w: number) => {
+        g.lineStyle(w + 2, 0x09090b, 0.9); segs.forEach(([a, b, c2, d]) => g.lineBetween(a + 1, b + 1.5, c2 + 1, d + 1.5))
+        g.lineStyle(w, 0x8d8f9c); segs.forEach(([a, b, c2, d]) => g.lineBetween(a, b, c2, d))
+        g.lineStyle(Math.max(1, w * 0.3), 0xf2f3f8, 0.9); segs.forEach(([a, b, c2, d]) => g.lineBetween(a - 0.8, b - 0.8, c2 - 0.8, d - 0.8))
+      }
+      chrome([[6, 120, 6, 640], [354, 120, 354, 640], [320, 200, 320, 640], [40, 520, 92, 560], [286, 520, 234, 560], [62, 170, 62, 300], [262, 170, 262, 300]], 5)
+      chrome(L.guides, 4)
+      chrome([[40, 440, 40, 520], [286, 440, 286, 520]], 3)
       // Plunger lane.
       g.fillStyle(0x000000, 0.35).fillRect(323, 200, 28, 426)
       for (const p of L.posts) { g.fillStyle(0x111111).fillCircle(p.x, p.y, p.r + 1); g.fillStyle(P.accent3).fillCircle(p.x, p.y, p.r - 1.5) }
@@ -226,16 +237,23 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       if (L.saucer) { g.lineStyle(2, lit('saucer') ? 0xffffff : P.accent2, 0.9).strokeCircle(L.saucer.x, L.saucer.y, 11) }
       for (const f of this.flippers) {
         const { x, y } = f.body.position, a = f.body.angle, hx = Math.cos(a) * f.len / 2, hy = Math.sin(a) * f.len / 2
-        g.lineStyle(13, 0x000000, 0.35).lineBetween(x - hx + 2, y - hy + 3, x + hx + 2, y + hy + 3)
-        g.lineStyle(12, CREAM, 1).lineBetween(x - hx, y - hy, x + hx, y + hy)
-        g.lineStyle(4, P.accent, 1).lineBetween(x - hx * 0.8, y - hy * 0.8, x + hx * 0.8, y + hy * 0.8)
-        g.fillStyle(P.accent3).fillCircle(f.pivot.x, f.pivot.y, 5)
+        g.lineStyle(14, 0x000000, 0.4).lineBetween(x - hx + 2, y - hy + 4, x + hx + 2, y + hy + 4)
+        g.lineStyle(13, 0x15151a, 1).lineBetween(x - hx, y - hy, x + hx, y + hy)
+        g.lineStyle(11, CREAM, 1).lineBetween(x - hx, y - hy, x + hx, y + hy)
+        g.lineStyle(5, P.accent, 1).lineBetween(x - hx * 0.82, y - hy * 0.82, x + hx * 0.82, y + hy * 0.82)
+        g.lineStyle(2, 0xffffff, 0.7).lineBetween(x - hx * 0.85, y - hy * 0.85 - 3, x + hx * 0.85, y + hy * 0.85 - 3)
+        g.fillStyle(0x15151a).fillCircle(f.pivot.x, f.pivot.y, 6.5); g.fillStyle(0xb8bac6).fillCircle(f.pivot.x, f.pivot.y, 5); g.fillStyle(0xffffff, 0.8).fillCircle(f.pivot.x - 1.5, f.pivot.y - 1.5, 1.8)
       }
       for (const ball of this.allBalls) {
         const p = ball.position
-        g.fillStyle(0x000000, 0.35).fillCircle(p.x + 2, p.y + 3, 9)
-        g.fillStyle(0xd9d9de).fillCircle(p.x, p.y, 9); g.fillStyle(0xffffff, 0.85).fillCircle(p.x - 3, p.y - 3, 3)
-        g.fillStyle(0x7a7a84, 0.6).fillCircle(p.x + 2.5, p.y + 2.5, 3)
+        // Chrome ball: shadow, dark rim, steel body, reflected table colour and a hard specular point.
+        g.fillStyle(0x000000, 0.4).fillEllipse(p.x + 3, p.y + 5, 19, 15)
+        g.fillStyle(0x3c3d46).fillCircle(p.x, p.y, 9)
+        g.fillStyle(0x9fa1ae).fillCircle(p.x - 0.6, p.y - 0.6, 8)
+        g.fillStyle(0xd9dbe6).fillCircle(p.x - 1.6, p.y - 1.8, 6)
+        g.fillStyle(P.accent, 0.35).fillEllipse(p.x + 1.5, p.y + 4.5, 11, 4)
+        g.fillStyle(0xffffff, 0.95).fillCircle(p.x - 3.2, p.y - 3.4, 2.4)
+        g.fillStyle(0xffffff, 0.5).fillCircle(p.x + 3.5, p.y + 1, 1)
       }
     }
   }
