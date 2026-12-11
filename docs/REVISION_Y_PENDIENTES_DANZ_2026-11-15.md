@@ -806,3 +806,19 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
   - Prueba en el móvil (lista en `docs/PRUEBAS_MOVIL_PENDIENTES.md`).
   - Fotos y detalles de Amazonia Club para la mesa 2, y la lista de las siguientes salas.
   - Sonido de la mesa.
+
+## MIKE&MONEY · prueba jugable Madrid y Pekín (MM01), 11/12/2026
+
+Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `main`.
+
+- **Decisiones del propietario (10–11/12):** el juego se llama **MIKE&MONEY**. Es un shooter de un solo personaje con oleadas de enemigos que le rodean y atacan por los lados (tipo «rogue» de oleadas). Mike (M$M) es el protagonista y por ahora el único personaje; más adelante se desbloquearán otros. La historia: ciudades famosas del mundo invadidas por **zombis molestos**. Primero **Madrid** y luego **Pekín**. Los zombis siempre graciosos, la dificultad sube y los jefes finales son más difíciles que los normales. Las salas (El Antro, Amazonia) son solo del pinball, no de este juego.
+- **Qué hay:** motor propio en Canvas 2D (`src/arcade/mike/`), igual que el pinball: se evaluó Phaser, pero un motor propio pesa unos 47 kB, carga aparte y se puede probar en Node.
+  - Movimiento con joystick flotante (toca y arrastra en cualquier parte) o WASD/flechas. Mike dispara solo.
+  - 7 armas del mundo de M$M (fajo, lluvia de billetes, cadena dorada, monedas, impresora, maletín, guardaespaldas) y 5 extras; 6 huecos y nivel 5. Al subir de nivel se elige 1 de 3.
+  - DROP «Lo compro todo» con barra que se llena al eliminar zombis.
+  - Zombis: pesado, «¿me prestas 5 €?» (te quita dinero), del palo selfi (dispara flashes), patinete, excursión con guía, mochila gorda; en Madrid «¿me haces una foto?» (te deja posando); en Pekín ciclista del timbre y taichí. Oleadas especiales: anillo que se cierra, estampidas y excursiones.
+  - Jefes: Madrid, El Turista Perdido (2:30) y EL TAPÓN DE LA M-30 (5:00). Pekín, La Guía del Banderín (3:00) y EL DRAGÓN DE PAPEL (6:00), con cuerpo de 12 segmentos y petardos avisados en el suelo.
+  - Pekín tiene más vida, velocidad y cantidad de zombis que Madrid. En la prueba las dos ciudades están abiertas (`TEST_OPEN_ALL`); el juego final abre Pekín al ganar Madrid.
+  - Récord local en `danz-mike-money-v1`. Sin DANZPOINTS; el dinero es de broma.
+- **Verificado:** `npm run build`; `npm test` 371/371 (10 nuevas del motor, incluida una prueba de equilibrio con un bot que esquiva: gana Madrid 2 de 3 veces y aguanta menos en Pekín); Playwright de MIKE&MONEY, biblioteca, `/test` y pinball 36/36; auditoría Chromium Pixel 7 con CPU ×4: 59–60 fps, p95 16,8 ms, 0 errores. No es un teléfono físico.
+- **Pendiente:** prueba en el móvil y opinión de dificultad; sonido; lingotes y mejoras permanentes; más personajes y ciudades.

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball'
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike'
 const YEPPO_DARES: Record<ArcadeChoice, string[]> = {
+  mike: ['En MADRID, llega al jefe sin que el zombi de «¿me prestas 5 €?» te quite ni un euro.', 'Guarda el DROP para el jefe y suéltalo cuando te rodeen. Lo compras todo.'],
   clash: ['Gana una ronda golpeando AL BEAT hasta llenar el HYPE. Luego suelta el DROP.', 'Bloquea un barrido agachado y castiga con un agarre. Elegancia de guardarropa.'],
   pinball: ['En EL ANTRO, sube a la cabina y da una vuelta al baño en menos de 4 segundos.', 'Llega a VIP en EL ANTRO sin usar ni un empujón.'],
   drop: ['Supera tres oleadas sin que se cuele nadie. El aforo es sagrado.', 'Guarda a Mike para la oleada más dura y suéltalo cuando llegue la tentación.'],
@@ -56,6 +57,9 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
     </button>
     <button type="button" className="arcade-choice arcade-choice-plain" onClick={() => onSelect('pinball')}>
       <span className="arcade-choice-copy"><small>07 / PINBALL · LAS SALAS</small><strong>DANZ PINBALL</strong><span>Mesa 1: El Antro <b>JUGAR ↗</b></span></span>
+    </button>
+    <button type="button" className="arcade-choice arcade-choice-plain" onClick={() => onSelect('mike')}>
+      <span className="arcade-choice-copy"><small>NUEVO / SHOOTER · PRUEBA</small><strong>MIKE&amp;MONEY</strong><span>Zombis molestos, Mike lo paga todo <b>JUGAR ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice arcade-choice-plain arcade-choice-clash" onClick={() => onSelect('clash')}>
       <span className="arcade-choice-copy"><small>NUEVO / LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>
