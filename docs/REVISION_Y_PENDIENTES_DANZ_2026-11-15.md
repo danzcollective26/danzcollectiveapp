@@ -822,3 +822,12 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - Récord local en `danz-mike-money-v1`. Sin DANZPOINTS; el dinero es de broma.
 - **Verificado:** `npm run build`; `npm test` 371/371 (10 nuevas del motor, incluida una prueba de equilibrio con un bot que esquiva: gana Madrid 2 de 3 veces y aguanta menos en Pekín); Playwright de MIKE&MONEY, biblioteca, `/test` y pinball 36/36; auditoría Chromium Pixel 7 con CPU ×4: 59–60 fps, p95 16,8 ms, 0 errores. No es un teléfono físico.
 - **Pendiente:** prueba en el móvil y opinión de dificultad; sonido; lingotes y mejoras permanentes; más personajes y ciudades.
+
+### MM02 · MIKE&MONEY · revolución gráfica (11/12/2026)
+
+- **Petición:** «Funciona, pero vamos a por una revolución gráfica».
+- **Estado:** implementado y probado en el emulador (rama `claude/project-thread-i7xker`, PR #148). Pendiente de la aprobación del propietario en el móvil.
+- **Cambio:** personajes cartoon en vista 3/4 con paso animado (Mike con su cara aprobada de TEKNO K.O., zombis distintos por tipo, guardaespaldas), ciudad de noche con un mapa de luces (farolas, farolillos, kiosco, metro, pagoda, halo alrededor de Mike), suelos de adoquín y losas con detalles, monumentos dibujados con más detalle, estelas de billetes, chispas, humo y confeti al caer los zombis, bocadillos de cómic y un cartel de presentación de cada jefe. El Tapón y el Dragón de Papel se han redibujado.
+- **Rendimiento:** los personajes y el mobiliario se pintan una vez en imágenes y después se copian; el suelo se pinta en un lienzo aparte y la noche en una capa a un tercio de la resolución. Si el móvil no llega a unos 48 fps, el juego baja solo a calidad ligera (menos píxeles, menos brillos y menos partículas).
+- **Pruebas:** `npm run build`, `npm test` (371/371) y Playwright de mike, biblioteca y `/test` en escritorio, tableta y móvil (30/30). Pixel 7 emulado con la CPU 4 veces más lenta: 59–60 fps, con la calidad ligera activada; sin limitar la CPU, 60 fps en calidad completa. Sin errores. No se ha probado en un móvil físico.
+- **Siguiente acción:** el propietario lo prueba en el móvil y dice qué ajustar.

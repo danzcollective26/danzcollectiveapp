@@ -77,7 +77,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       }
     }
     frame = requestAnimationFrame(tick)
-    return () => { cancelAnimationFrame(frame); observer.disconnect() }
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); renderer.destroy() }
   }, [running])
 
   function finish(g: Game) {

@@ -18,6 +18,8 @@
 .mike-stats span:first-child{color:#ffd23f}
 .mike-stage{position:relative;flex:1;min-height:0;border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px #241d2c}
 .mike-canvas{position:absolute;inset:0;display:block}
+.mike-stage{background:#07050c;isolation:isolate}
+.mike-stick,.mike-hint,.mike-drop{z-index:5}
 .mike-stick{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:2px solid rgba(243,239,228,.35);background:rgba(11,9,16,.25);pointer-events:none}
 .mike-stick i{position:absolute;left:28px;top:28px;width:40px;height:40px;border-radius:50%;background:rgba(255,210,63,.75)}
 .mike-hint{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);margin:0;padding:8px 12px;border-radius:9px;background:rgba(11,9,16,.8);font-size:12px;font-weight:800;text-align:center;pointer-events:none;width:max-content;max-width:86%}
