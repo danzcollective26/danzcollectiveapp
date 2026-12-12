@@ -46,3 +46,14 @@ La idea de reconstruir lanzamientos por capas queda aparcada hasta que el usuari
 Se generó una ilustración original con la portada aprobada de Snake como referencia de estilo: 3D cartoon, estudio industrial, luz magenta/amarillo, DJ haciendo scratch, vinilo expresivo cortado por una estela musical y flor blanca. Título exacto añadido en HTML para ser legible y accesible. Asset público `public/arcade/groove-ninja-cover-v1.webp` (1200×800). Se ha generado con la herramienta integrada de imágenes y convertido/reducido a WebP; sin edición fotográfica manual.
 
 La tarjeta de ARCADANZ ahora abre la primera sesión jugable e indica que usa sonido de ensayo. El modo de reconstruir lanzamientos reales está en pausa por decisión del propietario. Idle Studio y el plataformas continúan en Grok, separados de esta implementación. Perfiles de EQUIPO siguen pendientes del usuario.
+
+## Revisión 12/12/2026 — gráficos, Scratch comprensible y Destrucción nueva
+
+Petición del propietario: «mejorar gráficamente Groove Ninja; el modo Scratch no se entiende y el modo armas es muy cutre».
+
+- **Cabina nueva en Blender** (`public/arcade/groove/booth-3d-v2.webp`): pantalla LED con degradado, aro y neón DANZ, truss con cabezas móviles y haces en niebla, torres de altavoces y cabina lacada con la flor. Sustituye a `booth-3d.webp`. Scripts reproducibles en `scripts/blender/groove/` (bpy 5.3, Cycles CPU).
+- **Scratch Session**: un único sistema de lectura. Un aro se cierra sobre el plato y llega al borde en el pulso; una flecha grande dice hacia dónde y su longitud si es CORTO o LARGO; barra de recorrido, fichas de la frase, juicio con ms y aviso del siguiente gesto. Cualquier toque en la cabina sujeta el disco. Las dos primeras frases son de **calentamiento** (ventana ±300 ms, 4 pulsos de entrada y sin perder vidas). La primera vez se abre una **práctica guiada** de tres pasos (→ corto, ← largo y dos aciertos al ritmo); se puede saltar y repetir desde «PRÁCTICA GUIADA». Se retira la línea de notas que competía con el resto.
+- **Destrucción**: escenario Blender propio, ocho armas en 3D tipo juguete renderizadas en Blender, discos lanzados en parábola desde la pista (si vuelven a caer rompen la racha), altavoces rojos de acople (−150), blindados con indicadores de vida y grietas, roturas en dos mitades, trazadores e impactos por arma, cañón que apunta y retrocede con aro de recarga, barra de armas para cambiar sin pausar, sacudida, FEVER ×4, sonidos sintetizados (respetan SONIDO OFF), resumen con medalla y estadísticas por arma.
+- **Vinyl Cut**: halo del color de cada disco para leerlos sobre el fondo, hoja de corte afilada (polígono que se estrecha) y salpicadura del color del disco al cortarlo.
+
+Sin dependencias nuevas, DANZPOINTS, pagos ni cambios en portadas aprobadas. Assets precacheados para el ensayo sin conexión (~160 KB en total).

@@ -76,6 +76,7 @@ function ScratchDeck({ game, calm }: { game: GrooveState; calm: boolean }) {
   const nextStep = pattern.steps[scratch.turns + 1]
   const judgementColor = game.judgement === 'PERFECTO' ? '#d9ff6b' : game.judgement.startsWith('A TIEMPO') ? '#9cf6ff' : '#ffb37a'
   return <g className="gn-scratch" data-turns={scratch.turns} data-pattern={scratch.pattern} data-target={target} data-distance={step.distance} data-direction={step.direction} data-live={live}>
+    <rect x="34" y="78" width="572" height="584" rx="26" fill="#07040a" opacity=".62" pointerEvents="none"/>
     <g transform="translate(320 104)">
       <rect x="-200" y="-20" width="400" height="40" rx="20" fill="#120e1b" stroke="#6b5539" strokeWidth="2" opacity=".92"/>
       <text y="7" textAnchor="middle" fill="#f3d193" fontSize="19" fontWeight="900" letterSpacing="2">{pattern.name} · {scratch.turns + 1}/{pattern.steps.length}</text>
@@ -113,6 +114,21 @@ function ScratchDeck({ game, calm }: { game: GrooveState; calm: boolean }) {
     {game.judgement && <text x="320" y="602" textAnchor="middle" fill={judgementColor} stroke="#120e1b" strokeWidth="6" paintOrder="stroke" fontSize="26" fontWeight="900">{game.judgement}{game.lastTiming !== null && (game.judgement === 'PERFECTO' || game.judgement.startsWith('A TIEMPO')) ? ` ${game.lastTiming > 0 ? '+' : ''}${game.lastTiming} ms` : ''}</text>}
     <text x="320" y="634" textAnchor="middle" fill="#a99a88" fontSize="13" fontWeight="800" letterSpacing="1.5">{nextStep ? `LUEGO ${nextStep.direction > 0 ? '→' : '←'} ${nextStep.distance > 60 ? 'LARGO' : 'CORTO'}` : `DESPUÉS: ${SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)].name}`} · {Math.round(60_000 / game.beatMs)} BPM</text>
   </g>
+}
+/** Fruit-Ninja style blade: a polygon that tapers from nothing at the tail to full width at the finger. */
+function blade(points: GroovePoint[], width: number) {
+  if (points.length < 2) return ''
+  const left: string[] = [], right: string[] = []
+  points.forEach((p, i) => {
+    const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)]
+    const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1
+    const w = width * (i / (points.length - 1)) ** .8 / 2
+    left.push(`${(p.x - dy / length * w).toFixed(1)},${(p.y + dx / length * w).toFixed(1)}`)
+    right.push(`${(p.x + dy / length * w).toFixed(1)},${(p.y - dx / length * w).toFixed(1)}`)
+  })
+  const tip = points.at(-1)!, prev = points.at(-2)!, d = Math.hypot(tip.x - prev.x, tip.y - prev.y) || 1
+  const nose = `${(tip.x + (tip.x - prev.x) / d * width * .6).toFixed(1)},${(tip.y + (tip.y - prev.y) / d * width * .6).toFixed(1)}`
+  return `M${left.join('L')}L${nose}L${right.reverse().join('L')}Z`
 }
 const STAGES = ['ABRE LA CABINA', 'SUBE LA MEZCLA', 'SUELTA EL DROP']
 /** G1 crowd: silhouettes behind the flight zone. Energy follows the combo multiplier (1–4); bounce follows the beat. */
@@ -350,6 +366,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     else if (current.current.strokeDoubleUntil) commit({ ...current.current, strokeDoubleUntil: 0 })
     gesture.current = null
   }
+  const trailPoints = trail.current.filter(p => game.elapsed - p.at < (preferences.style === 'club' ? 230 : 130))
   const path = trail.current.filter(p => game.elapsed - p.at < (preferences.style === 'club' ? 230 : 130)).map(p => `${p.x},${p.y}`).join(' ')
   const progress = Math.round(game.elapsed / GROOVE_DURATION * 100)
   const beatPhase = (game.elapsed % game.beatMs) / game.beatMs
@@ -400,6 +417,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             <linearGradient id="gn-brass"><stop stopColor="#745022"/><stop offset=".3" stopColor="#f9d992"/><stop offset=".55" stopColor="#b07a30"/><stop offset=".8" stopColor="#efd29a"/><stop offset="1" stopColor="#6c461d"/></linearGradient>
             <linearGradient id="gn-slash"><stop stopColor="#a7faff" stopOpacity="0"/><stop offset=".5" stopColor="#fff"/><stop offset="1" stopColor="#87f3ff"/></linearGradient>
             <pattern id="gn-grain" width="160" height="145" patternUnits="userSpaceOnUse"><path d="M0 1H160M0 144H160" stroke="#140b06" strokeWidth="4"/><path d="M0 5H160" stroke="#e1b27f" strokeOpacity=".17"/>{[18, 34, 63, 89, 114, 132].map((y, i) => <path key={y} d={`M-20 ${y}Q35 ${y - 12 - i} 85 ${y + 3}T180 ${y - 4}`} fill="none" stroke={i % 2 ? '#e4b781' : '#1c0d08'} strokeWidth={i % 2 ? '.7' : '1.3'} opacity=".2"/>)}<ellipse cx="93" cy="65" rx="28" ry="4" fill="none" stroke="#1a0c07" strokeOpacity=".22"/><path d="M20 5v135M22 5v135" stroke="#1d100a" strokeOpacity=".14"/></pattern>
+            {GROOVE_COLORS.map((color, i) => <radialGradient key={color} id={`gn-halo-${i}`}><stop offset=".55" stopColor={color} stopOpacity=".55"/><stop offset="1" stopColor={color} stopOpacity="0"/></radialGradient>)}<radialGradient id="gn-halo-gold"><stop offset=".55" stopColor="#ffd76a" stopOpacity=".7"/><stop offset="1" stopColor="#ffd76a" stopOpacity="0"/></radialGradient>
             <filter id="gn-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
             <clipPath id="gn-half-a"><rect x="-60" y="-60" width="120" height="60"/></clipPath>
             <clipPath id="gn-half-b"><rect x="-60" y="0" width="120" height="60"/></clipPath>
@@ -408,7 +426,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           <rect width="640" height="760" fill="#0a0608" opacity=".2"/>
           <ellipse cx="320" cy="355" rx="330" ry="280" fill={GROOVE_WEAPONS[game.weapon].color} opacity=".03"/>
           <CabinetDetails/>
-          <rect className="gn-stage-light" width="640" height="760" fill={stage === 1 ? '#c07431' : stage === 2 ? '#154d72' : '#692f65'} opacity=".14"/>
+          <rect className="gn-stage-light" width="640" height="760" fill={stage === 1 ? '#c07431' : stage === 2 ? '#154d72' : '#692f65'} opacity=".07"/>
           {stage > 1 && <g className="gn-stage-beams" opacity={stage === 3 ? .2 : .12} fill={stage === 3 ? '#f38be7' : '#71caff'}><path d="M20 0 120 0 420 650 240 650Z" transform={`rotate(${sway} 70 0)`}/><path d="M520 0 620 0 390 650 220 650Z" transform={`rotate(${-sway} 570 0)`}/></g>}
           {/* Groove v2 light show: a soft wash on every beat, stronger each stage. */}
           {running && !calm && <rect className="gn-beat-wash" width="640" height="760" fill={stage === 1 ? '#f4b650' : stage === 2 ? '#71caff' : '#f38be7'} opacity={Math.pow(1 - beatPhase, 3) * (.025 + stage * .02)} pointerEvents="none"/>}
@@ -439,7 +457,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {game.discs.map(disc => {
             const p = discPosition(disc, game.flightTime)
             return <g key={disc.id} className={`gn-target gn-${disc.kind}`} data-disc-id={disc.id} data-special={disc.special ?? 'normal'} data-axis={disc.axis} data-direction={disc.direction} data-sequence={disc.sequence} data-step={disc.step} data-layer={disc.layer} data-fragment={disc.fragment || undefined} data-x={p.x.toFixed(1)} data-y={p.y.toFixed(1)} transform={`translate(${p.x} ${p.y})`}>
-              {disc.kind === 'vinyl' ? <g transform={`scale(${disc.size ?? 1})`}><ellipse cy="15" rx="61" ry="54" fill="#050303" opacity=".4"/><g transform={`rotate(${(game.flightTime - disc.born) * .035 + disc.spin * 40})`}><Vinyl layer={disc.layer} special={disc.special}/></g><rect x="-35" y="62" width="70" height="24" rx="4" fill="#1a130e" stroke={GROOVE_COLORS[disc.layer]} strokeOpacity=".8"/><text y="79" textAnchor="middle" fill={GROOVE_COLORS[disc.layer]} fontSize="14" fontWeight="900">{disc.special === 'gold' ? 'ORO ×3' : disc.special === 'freeze' ? 'HIELO' : disc.special === 'arrow' ? `${disc.step !== undefined ? `${disc.step + 1} · ` : ''}${disc.direction ? GROOVE_DIRECTIONS[disc.direction].arrow : disc.axis === 'x' ? '↔' : '↕'} CUT ${disc.layer + 1}` : disc.special === 'combo' ? 'COMBO ×2' : disc.special === 'split' ? 'SPLIT DISC' : disc.fragment ? 'MINI BONUS' : GROOVE_VINYLS[disc.layer]}</text><DirectionCue disc={disc} game={game}/></g>
+              {disc.kind === 'vinyl' ? <g transform={`scale(${disc.size ?? 1})`}><circle className="gn-halo" r="84" fill={`url(#gn-halo-${disc.special === 'gold' ? 'gold' : disc.layer})`}/><ellipse cy="15" rx="61" ry="54" fill="#050303" opacity=".4"/><g transform={`rotate(${(game.flightTime - disc.born) * .035 + disc.spin * 40})`}><Vinyl layer={disc.layer} special={disc.special}/></g><rect x="-35" y="62" width="70" height="24" rx="4" fill="#1a130e" stroke={GROOVE_COLORS[disc.layer]} strokeOpacity=".8"/><text y="79" textAnchor="middle" fill={GROOVE_COLORS[disc.layer]} fontSize="14" fontWeight="900">{disc.special === 'gold' ? 'ORO ×3' : disc.special === 'freeze' ? 'HIELO' : disc.special === 'arrow' ? `${disc.step !== undefined ? `${disc.step + 1} · ` : ''}${disc.direction ? GROOVE_DIRECTIONS[disc.direction].arrow : disc.axis === 'x' ? '↔' : '↕'} CUT ${disc.layer + 1}` : disc.special === 'combo' ? 'COMBO ×2' : disc.special === 'split' ? 'SPLIT DISC' : disc.fragment ? 'MINI BONUS' : GROOVE_VINYLS[disc.layer]}</text><DirectionCue disc={disc} game={game}/></g>
                 : <g className="gn-feedback-speaker"><path d="M-38-48-48-35V43L-35 52H36L47 40V-36L36-48Z" fill="url(#gn-metal)" stroke="#ff645f" strokeWidth="3"/><rect x="-34" y="-38" width="68" height="80" rx="7" fill="#270c0b" stroke="#952e25"/><circle cy="9" r="26" fill="#120b09" stroke="#c54630" strokeWidth="3"/><circle cy="9" r="18" fill="#4b1712"/><circle cy="9" r="10" fill="url(#gn-brass)"/><circle cy="-23" r="7" fill="#fb6c49"/><path d="M-54-27-62-11-53-3M54-27 62-11 53-3" fill="none" stroke="#ffb775" strokeWidth="3"/><path d="M-8-64 0-79 4-68 13-82" fill="none" stroke="#f7d55e" strokeWidth="3"/><text y="77" textAnchor="middle" fill="#ff9a78" stroke="#20110a" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900">! ACOPLE</text></g>}
             </g>
           })}
@@ -449,6 +467,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             const age = seconds / .75
             return <g key={spark.id} transform={`translate(${spark.x} ${spark.y})`} opacity={1 - age}>
               {spark.precise && <g className="gn-precise" pointerEvents="none"><circle r={62 + age * 70} fill="none" stroke={spark.color} strokeWidth={6 * (1 - age)}/><circle r={40 + age * 120} fill="none" stroke="#fff4d0" strokeWidth={2.5 * (1 - age)} opacity=".7"/></g>}
+              {spark.layer !== undefined && <g className="gn-splat" pointerEvents="none" opacity={.85 * (1 - age)}>{[0, 1, 2, 3, 4, 5, 6].map(i => { const a = (spark.angle ?? 0) * Math.PI / 180 + i * 0.9, d = 18 + age * (40 + (i % 3) * 26); return <ellipse key={i} cx={Math.cos(a) * d} cy={Math.sin(a) * d + age * age * 30} rx={7 + (i % 3) * 5 + age * 10} ry={5 + (i % 2) * 4 + age * 6} transform={`rotate(${i * 50} ${Math.cos(a) * d} ${Math.sin(a) * d})`} fill={spark.special === 'gold' ? '#ffd76a' : GROOVE_COLORS[spark.layer!]}/> })}<circle r={30 + age * 70} fill="none" stroke="#fff" strokeWidth={6 * (1 - age)} opacity=".8"/></g>}
               {spark.layer !== undefined && <g className="gn-cut-pieces" transform={`translate(${(spark.velocity?.x ?? 0) * seconds} ${(spark.velocity?.y ?? -90) * seconds + 370 * seconds * seconds}) rotate(${spark.angle ?? 0}) scale(${spark.size ?? 1})`}>{[-1, 1].map(sign => <g key={sign} transform={`translate(0 ${sign * (5 + seconds * 175)}) rotate(${age * sign * 100})`}><g clipPath={`url(#gn-half-${sign < 0 ? 'a' : 'b'})`}><g transform={`rotate(${(spark.rotation ?? 0) - (spark.angle ?? 0)})`}><Vinyl layer={spark.layer!} special={spark.special}/></g></g><path d={`M-52 0H52`} stroke="#f9dc9d" strokeOpacity=".7" strokeWidth="1.5"/></g>)}</g>}
               <g className="gn-fragments">{Array.from({ length: 12 }, (_, i) => {
                 const angle = i * Math.PI / 6, distance = age * (85 + i % 3 * 36)
@@ -459,7 +478,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
               <text y={-28 - age * 55} textAnchor="middle" fill={spark.precise ? '#d9ff6b' : spark.color} stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>
             </g>
           })}
-          {path && <g className="gn-trail" fill="none" strokeLinejoin="round" strokeLinecap="round"><polyline points={path} stroke={GROOVE_WEAPONS[game.weapon].color} strokeWidth="25" opacity=".5" filter="url(#gn-glow)"/><polyline points={path} stroke={GROOVE_WEAPONS[game.weapon].color} strokeWidth={game.weapon === 'twin' ? 23 : game.weapon === 'needle' ? 5 : 14} opacity=".4"/><polyline points={path} stroke="url(#gn-slash)" strokeWidth={game.weapon === 'needle' ? 3 : 8}/>{game.weapon === 'twin' && <polyline points={path} transform="translate(9 0)" stroke="#ffc6e8" strokeWidth="4"/>}<polyline points={path} stroke="#fff" strokeWidth="3"/></g>}
+          {path && <g className="gn-trail" strokeLinejoin="round" strokeLinecap="round"><polyline points={path} fill="none" stroke={GROOVE_WEAPONS[game.weapon].color} strokeWidth={game.weapon === 'twin' ? 34 : 24} opacity=".45" filter="url(#gn-glow)"/><path d={blade(trailPoints, game.weapon === 'twin' ? 26 : game.weapon === 'needle' ? 9 : 18)} fill={GROOVE_WEAPONS[game.weapon].color} opacity=".85"/><path d={blade(trailPoints, game.weapon === 'needle' ? 3.5 : 7)} fill="#fff"/>{game.weapon === 'twin' && <path d={blade(trailPoints.map(p => ({ x: p.x + 11, y: p.y + 6 })), 8)} fill="#ffc6e8"/>}</g>}
           {path && game.mode === 'cut' && trail.current.at(-1) && <g className="gn-weapon-tip" transform={`translate(${trail.current.at(-1)!.x} ${trail.current.at(-1)!.y}) rotate(-38)`} pointerEvents="none">
             {game.weapon === 'needle' ? <><path d="M0-31 4-4 0 5-4-4Z" fill="#fff7cc" stroke="#d0a14c" strokeWidth="2"/><path d="M0 6V22" stroke="#d8a353" strokeWidth="5"/></> : <><path d="M0-44Q13-21 6 4H-3Z" fill="url(#gn-reflection)" stroke="#e8faff" strokeWidth="2"/><path d="M-11 5H14M2 9V29" stroke="#deb369" strokeWidth="5"/>{game.weapon === 'twin' && <path d="M17-38 23 3 16 3Z" fill="#ffe4f4" stroke="#fff" strokeWidth="2"/>}</>}
           </g>}

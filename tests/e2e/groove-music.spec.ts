@@ -30,6 +30,7 @@ async function open(page: Page, fixture = true) {
   await installMockSession(page)
   await useMediaFixture(page, fixture)
   await page.addInitScript(() => {
+    localStorage.setItem('danz-groove-scratch-tutorial-v1', 'done')
     localStorage.setItem('danz-yeppo-welcome-v1', 'done')
     sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done')
     Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unavailable', 'NotSupportedError'))

@@ -151,7 +151,7 @@ export function advanceGroove(previous: GrooveState, milliseconds: number): Groo
   state.beat = beat
   if (state.mode === 'scratch' && !state.scratch && state.elapsed >= state.nextScratchAt) {
     const pattern = nextScratchPattern(state, state.elapsed)
-    const firstAt = Math.ceil((state.elapsed + state.beatMs * 2) / state.beatMs) * state.beatMs
+    const firstAt = Math.ceil((state.elapsed + state.beatMs * (scratchWarmup(state) ? 4 : 2)) / state.beatMs) * state.beatMs
     // Warm-up phrases teach the reading: a wider window and no lives at stake.
     const window = scratchWarmup(state) ? 300 : [230, 190, 160][grooveStage(state.elapsed) - 1]
     const steps = SCRATCH_PATTERNS[pattern].steps

@@ -75,7 +75,7 @@ export default function ScratchTutorial({ onDone, onSkip }: { onDone: () => void
       <p>{finished ? 'En la sesión: lee la flecha, espera al aro y arrastra corto o largo. Las dos primeras frases son de calentamiento: no pierdes vidas.' : lesson.hint}</p>
       <ol aria-label="Progreso de la práctica">{STEPS.map((_, i) => <li key={i} data-done={i < step} data-current={i === step}/>)}</ol>
     </header>
-    <svg ref={svg} viewBox="0 140 640 470" className="gn-tutorial-deck" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} role="img" aria-label="Plato de práctica">
+    <svg ref={svg} viewBox="110 180 420 420" className="gn-tutorial-deck" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} role="img" aria-label="Plato de práctica">
       <defs><radialGradient id="gn-tut-vinyl"><stop stopColor="#3a3a40"/><stop offset=".3" stopColor="#0d0d10"/><stop offset=".7" stopColor="#24242a"/><stop offset="1" stopColor="#060607"/></radialGradient></defs>
       <g transform="translate(320 330)">
         <circle r={PLATTER + 14} fill="#0b0710"/>

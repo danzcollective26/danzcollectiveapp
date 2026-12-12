@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
+    localStorage.setItem('danz-groove-scratch-tutorial-v1', 'done')
     localStorage.setItem('danz-yeppo-welcome-v1', 'done')
     sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done')
     Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unavailable', 'NotSupportedError'))

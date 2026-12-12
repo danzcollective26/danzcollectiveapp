@@ -806,3 +806,5 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
   - Prueba en el móvil (lista en `docs/PRUEBAS_MOVIL_PENDIENTES.md`).
   - Fotos y detalles de Amazonia Club para la mesa 2, y la lista de las siguientes salas.
   - Sonido de la mesa.
+
+- **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).

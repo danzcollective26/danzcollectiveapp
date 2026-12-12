@@ -37,3 +37,19 @@ test('all eight weapons keep distinct equipment and shot animations after select
   await page.getByRole('button',{name:'ARSENAL / PAUSA',exact:true}).click()
  }
 })
+test('the in-game dock swaps weapons without pausing and tossed vinyls break into scored pieces',async({page})=>{
+ await open(page)
+ await page.getByRole('button',{name:'EMPEZAR DESTRUCCIÓN',exact:true}).click()
+ await expect(page.locator('.dn-page')).toHaveAttribute('data-status','playing')
+ await page.getByRole('group',{name:'Cambiar de arma sin pausar'}).getByRole('button',{name:'Cañón de graves',exact:true}).click()
+ await expect(page.locator('.dn-stage')).toHaveAttribute('data-current-weapon','cannon')
+ await expect(page.locator('.dn-page')).toHaveAttribute('data-status','playing')
+ await expect(page.locator('.dn-target:not(.dn-target-bomb)').first()).toBeVisible({timeout:5000})
+ await expect.poll(async()=>{
+  const target=page.locator('.dn-target:not(.dn-target-bomb)').first()
+  const box=await target.boundingBox().catch(()=>null)
+  if(box)await page.mouse.click(box.x+box.width/2,box.y+box.height/2)
+  await page.waitForTimeout(900)
+  return Number((await page.getByTestId('destruction-score').textContent())?.replace(/\D/g,''))
+ },{timeout:15000}).toBeGreaterThan(0)
+})

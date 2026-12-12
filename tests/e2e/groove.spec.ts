@@ -4,7 +4,7 @@ test.use({ hasTouch: true })
 // Deterministic clock scenarios exercise the offline practice loop. Real media
 // playback and its independent clock are verified in groove-music.spec.ts.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('danz-groove-music-v1', 'practice'))
+  await page.addInitScript(() => { localStorage.setItem('danz-groove-music-v1', 'practice'); localStorage.setItem('danz-groove-scratch-tutorial-v1', 'done') })
 })
 
 async function openGroove(page: Page) {
@@ -465,4 +465,26 @@ test('cancelling a secondary pointer does not pause an active Groove cut', async
   } finally {
     await page.mouse.up()
   }
+})
+
+test('first Scratch Session opens a guided practice that teaches direction and distance before play', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('danz-groove-scratch-tutorial-v1'))
+  await page.goto('/?seccion=arcade&juego=groove-ninja')
+  await selectReel(page,'Modo de Groove Ninja','SCRATCH SESSION')
+  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  const tutorial = page.getByRole('dialog', { name: /PON EL DEDO EN EL DISCO/ })
+  await expect(tutorial).toBeVisible()
+  await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'ready')
+  const deck = (await page.locator('.gn-tutorial-deck').boundingBox())!
+  const y = deck.y + deck.height * .36, x = (n: number) => deck.x + deck.width * n
+  await page.mouse.move(x(.45), y); await page.mouse.down(); await page.mouse.move(x(.62), y, { steps: 4 }); await page.mouse.up()
+  await expect(page.getByRole('dialog', { name: /A LA IZQUIERDA, LARGO/ })).toBeVisible()
+  await page.mouse.move(x(.62), y); await page.mouse.down(); await page.mouse.move(x(.30), y, { steps: 6 }); await page.mouse.up()
+  await expect(page.getByRole('dialog', { name: /CUANDO EL ARO TOQUE EL DISCO/ })).toBeVisible()
+  await page.getByRole('button', { name: 'SALTAR PRÁCTICA', exact: true }).click()
+  await expect(page.locator('.gn-tutorial')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('danz-groove-scratch-tutorial-v1'))).toBe('done')
+  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing')
+  await expect(page.locator('.gn-scratch')).toContainText('CALENTAMIENTO')
 })
