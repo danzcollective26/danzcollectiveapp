@@ -1,5 +1,6 @@
 import { MAP, type Obstacle } from './cities.ts'
 import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
+import { castReady, castSprite, loadCast } from './sprites3d.ts'
 import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSprite, waterSprite, WALK_FRAMES, withScale, zombiSprite, type Sprite } from './sprites.ts'
 
 /**
@@ -46,10 +47,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   // Sprite caches.
   const face = new Image(); face.decoding = 'async'; face.src = '/arcade/tekno-ko/mesm-cara.webp'
   face.onload = () => { blits.clear() }
+  // The 3D toon cast replaces the drawn figures as soon as its atlas arrives.
+  loadCast(() => queueMicrotask(() => blits.clear()))
+  const D3 = 0.9 // the 3D renders stand a little taller than the drawn sprites
   const zombis = new Map<string, Sprite>()
   const zombi = (kind: Enemy['kind'], variant: number, frame: number) => {
     const k = kind === 'boss' ? 'pesado' : kind, key = `${k}|${variant % 3}|${frame}`
-    let s = zombis.get(key); if (!s) { s = zombiSprite(k, variant % 3, frame); zombis.set(key, s) }
+    const key3 = castReady() ? `${key}|3` : key
+    let s = zombis.get(key3); if (!s) { s = castSprite(k, frame, D3) ?? zombiSprite(k, variant % 3, frame); zombis.set(key3, s) }
     return s
   }
   // Characters are baked at the exact screen density with their shadow, then copied 1:1: the cheapest draw there is.
@@ -61,7 +66,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const full = `${key}|${flip ? 1 : 0}`
     let b = blits.get(full)
     if (b) return b
-    const dz = dpr * zoom, px = dz * k, s = premium(withScale(px, build), Math.max(1.5, dz * 1.6), px)
+    const dz = dpr * zoom, px = dz * k, raw = withScale(px, build), s = raw.finished ? raw : premium(raw, Math.max(1.5, dz * 1.6), px)
     const rx = shadowR * dz * 1.15, ry = shadowR * dz * 0.5, pad = Math.ceil(Math.max(0, rx - s.canvas.width / 2) + 2)
     const canvas = document.createElement('canvas'); canvas.width = s.canvas.width + pad * 2; canvas.height = Math.ceil(Math.max(s.canvas.height, s.ay * px + ry) + 2)
     const c = canvas.getContext('2d')!, ax = pad + s.ax * px, ay = s.ay * px
@@ -282,7 +287,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       ds.push({ y: e.state === 'segment' ? -1e9 + e.y : e.y, draw: () => enemy(e, g, anim, light) })
     }
     for (const o of orbiters(g)) {
-      if (o.kind === 'guarda') ds.push({ y: o.y, draw: () => { const f = reduced ? 0 : Math.floor(now / 75) % WALK_FRAMES; blit(blitFor(`g|${f}`, 0.7, o.x < m.x, 15, () => guardSprite(f)), o.x, o.y + 14) } })
+      if (o.kind === 'guarda') ds.push({ y: o.y, draw: () => { const f = reduced ? 0 : Math.floor(now / 75) % WALK_FRAMES; blit(blitFor(`g|${f}|${castReady() ? 3 : 2}`, 0.7, o.x < m.x, 15, () => castSprite('guarda', f, D3) ?? guardSprite(f)), o.x, o.y + 14) } })
     }
     ds.push({ y: m.y, draw: () => mike(g, anim, now, light) })
     ds.sort((a, b) => a.y - b.y)
@@ -610,7 +615,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const flip = vehicle ? e.vx < 0 : e.x > g.mike.x
     const frame = reduced ? 0 : Math.floor(anim / 70 + e.id) % WALK_FRAMES
     const kind = e.kind, variant = e.id % 3, scale = (e.r / 14) * 0.82
-    const b = blitFor(`z|${kind}|${variant}|${frame}|${e.r}`, scale, flip, e.r * 0.95, () => zombiSprite(kind, variant, frame))
+    const d3 = castReady(), b = blitFor(`z|${kind}|${d3 ? 0 : variant}|${frame}|${e.r}|${d3 ? 3 : 2}`, scale, flip, e.r * 0.95, () => castSprite(kind, frame, D3) ?? zombiSprite(kind, variant, frame))
     blitLit(b, e.x, e.y + e.r * 0.7, e.r * 2.2)
     alive.set(e.id, { b, x: e.x, y: e.y + e.r * 0.7 })
     if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; blit(b, e.x, e.y + e.r * 0.7); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
@@ -717,7 +722,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const blink = m.invuln > 0 && !reduced && Math.floor(now / 70) % 2 === 0
     if (blink) ctx.globalAlpha = 0.45
     const ready = face.complete && face.naturalWidth > 0
-    blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}`, 0.94, m.face < 0, 18, () => mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
+    blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.94, m.face < 0, 18, () => castSprite('mike', frame, 1.05) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
     ctx.globalAlpha = 1
     light(m.x, m.y, 330, '#ffe7a8', 0.18)
     if (m.rooted > 0) { ctx.font = '400 16px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText('✦ POSANDO ✦', m.x, m.y - 56); ctx.fillStyle = '#ffffff'; ctx.fillText('✦ POSANDO ✦', m.x, m.y - 56) }

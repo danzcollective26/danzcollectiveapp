@@ -9,11 +9,13 @@ export const SPRITE_SCALE = 1.3
 /** Eight-frame walk: a smooth stride, the body rising as the legs pass. */
 export const WALK_FRAMES = 8
 function gait(frame: number) { const step = Math.sin(((frame % WALK_FRAMES) / WALK_FRAMES) * Math.PI * 2); return { step, bob: -(1 - Math.abs(step)) * 1.6 } }
-export type Sprite = { canvas: HTMLCanvasElement; w: number; h: number; ax: number; ay: number }
+/** finished: already outlined and lit (the 3D toon renders), so the renderer adds no sticker pass. */
+export type Sprite = { canvas: HTMLCanvasElement; w: number; h: number; ax: number; ay: number; finished?: boolean }
 
 const INK = '#1a1220'
 
 let bakeScale = SPRITE_SCALE
+export const currentBakeScale = () => bakeScale
 /** Bake sprites at an exact pixel density, so the renderer can copy them to the screen without resampling. */
 export function withScale<T>(scale: number, build: () => T): T { const prev = bakeScale; bakeScale = scale; try { return build() } finally { bakeScale = prev } }
 

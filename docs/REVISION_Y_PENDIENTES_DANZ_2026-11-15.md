@@ -865,3 +865,20 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - Pixel 7 emulado sin limitar la CPU: 60 fps en calidad completa.
   - Con la CPU 4 veces más lenta: 57–58 fps, en calidad ligera automática.
   - No se ha probado en un móvil físico.
+
+### MM05 · MIKE&MONEY · personajes 3D toon (12/12/2026)
+
+- **Petición:** el propietario eligió «3D toon desde Blender» en la tarjeta de estilo gráfico.
+- **Estado:** primera versión implementada y probada en el emulador (PR #148). Pendiente de que el propietario la pruebe en el móvil.
+- **Cambio:**
+  - Mike, el guardaespaldas y los 10 zombis se modelan en Blender, con `bpy` 5.3.1 y renderizado Cycles en CPU dentro del servidor. El PC del propietario no estaba conectado y no hizo falta.
+  - Sombreado toon de tres bandas con una luz fija, luz de borde cálida y contorno de casco invertido. Cada personaje tiene un paso de 8 fotogramas en vista 3/4.
+  - Los scripts están en `scripts/mike-money-3d/` (`build_sprites.py` y `pack_atlas.py`). La hoja resultante es `public/arcade/mike-money/cast-3d-v1.webp` (1024×1848, 333 KB) y está en la precaché sin conexión.
+  - El juego usa los personajes dibujados en código mientras carga la hoja y los cambia en cuanto llega.
+  - Mike sigue el diseño de M$M de TEKNO K.O. (camiseta blanca, vaqueros oscuros, cadena con medalla, reloj, pelo despeinado y barba corta), pero el modelo es nuevo: el `.blend` de M$M está en el PC del propietario.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps.
+  - Con la CPU 4 veces más lenta: 57–59 fps, en calidad ligera automática.
+  - No se ha probado en un móvil físico.
+- **Siguiente acción:** el propietario lo revisa. Si se quiere la cara exacta de M$M, hay que conectar el PC y reutilizar su modelo. Los jefes (Tapón y Dragón) siguen dibujados en código.
