@@ -6,7 +6,7 @@
  */
 import type { Mission, MissionKey, TableText } from './tables'
 
-export type HitKind = 'sling' | 'pop' | 'spinner' | 'drop' | 'ramp' | 'loop' | 'jko' | 'inlane' | 'saucer' | 'mover' | 'kickback'
+export type HitKind = 'sling' | 'pop' | 'spinner' | 'drop' | 'ramp' | 'loop' | 'jko' | 'inlane' | 'saucer' | 'mover' | 'kickback' | 'skyramp'
 export type PinballPhase = 'ready' | 'launch' | 'playing' | 'tilt' | 'over'
 export type PinballState = {
   phase: PinballPhase
@@ -48,8 +48,8 @@ export type PinballState = {
 export const MISSION_BONUS = 100_000
 
 export const BALLS = 3, BALL_SAVE_MS = 8000, CHAIN_MS = 4000, MAX_NUDGES = 3, RAGE_MS = 60_000
-export const POINTS: Record<HitKind, number> = { sling: 110, pop: 500, spinner: 150, drop: 1000, ramp: 7500, loop: 6000, jko: 2500, inlane: 250, saucer: 5000, mover: 5000, kickback: 2500 }
-const MAJOR: HitKind[] = ['ramp', 'loop']
+export const POINTS: Record<HitKind, number> = { sling: 110, pop: 500, spinner: 150, drop: 1000, ramp: 7500, loop: 6000, jko: 2500, inlane: 250, saucer: 5000, mover: 5000, kickback: 2500, skyramp: 15000 }
+const MAJOR: HitKind[] = ['ramp', 'loop', 'skyramp']
 
 /**
  * Levels make the table harder as the session goes on (owner's request, 11/12/2026). Progress comes from letter sets,
@@ -63,7 +63,7 @@ export const LEVELS = [
   { at: 9, speed: 1, saveMs: 4000, leftOpen: true, rightOpen: true, mover: 1.6 },
 ] as const
 export const levelInfo = (level: number) => LEVELS[Math.max(1, Math.min(LEVELS.length, level)) - 1]
-export function levelProgress(c: Record<MissionKey, number>) { return c.letterSets + c.banks + c.ragesDone * 2 }
+export function levelProgress(c: Record<MissionKey, number>) { return c.letterSets + c.banks + c.ragesDone * 2 + Math.floor((c.skyramps ?? 0) / 3) }
 export function levelFor(c: Record<MissionKey, number>) { const p = levelProgress(c); let l = 1; LEVELS.forEach((x, i) => { if (p >= x.at) l = i + 1 }); return l }
 export function levelLine(level: number, text: TableText) {
   return ['', '', 'Se abre el pasillo izquierdo. Sube el ritmo.', `Sale ${text.mover ?? 'el portero'}. Se abren los dos pasillos.`, 'Velocidad máxima. Ball save corto.'][level] ?? ''
@@ -74,7 +74,7 @@ export function multiplierFor(chain: number) { return chain >= 12 ? 5 : chain >=
 export const JOKANO_TEXT: TableText = { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'BALL SAVE. Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '' }
 
 export function createPinball(best = 0, text: TableText = JOKANO_TEXT, dropCount = 4, missions: Mission[] = []): PinballState {
-  return { counts: { letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0, multiballs: 0 }, missions, missionsDone: missions.map(() => false), extraBalls: 0, level: 1, phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
+  return { counts: { letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0, multiballs: 0, skyramps: 0 }, missions, missionsDone: missions.map(() => false), extraBalls: 0, level: 1, phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
     jko: [false, false, false], miniLit: false, minis: 0, superLit: false, ballSaveUntil: 0, nudges: 0, rage: null, rageDone: 0,
     stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: text.idle, best }
 }
@@ -128,7 +128,8 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
     s.lastMajorAt = now
     s.counts.bestChain = Math.max(s.counts.bestChain, s.chain)
     s.multiplier = Math.max(s.multiplier, multiplierFor(s.chain))
-    if (kind === 'ramp') {
+    if (kind === 'skyramp') { s.counts.skyramps++; s.message = `RAMPA ELEVADA ×${s.counts.skyramps}` }
+    if (kind === 'ramp' || kind === 'skyramp') {
       s.stats.ramps++
       if (s.miniLit) { base += 50_000 + 10_000 * s.minis; s.minis++; s.counts.minis++; s.miniLit = false; s.message = `MINI JACKPOT ×${s.minis}`; if (s.minis % 3 === 0) s.superLit = true }
       if (now - s.lastLoopAt <= 5000 && !s.rage) s.rage = startRage(s, now)

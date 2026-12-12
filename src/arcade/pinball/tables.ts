@@ -3,7 +3,7 @@
  * Pure data, no Phaser: the cabinet (frame, flippers, slings, outlanes, plunger, loop and ramp lanes) is shared,
  * and each table brings its own toys, colours, words and difficulty. Tables and art are original.
  */
-export type TableId = 'antro' | 'amazonia' | 'jokano'
+export type TableId = 'antro' | 'amazonia' | 'nave' | 'jokano'
 
 export type TableText = {
   /** Three stand-up targets at the top; completing them lights the Super Jackpot. */
@@ -22,7 +22,7 @@ export type TableText = {
   saucer: string
 }
 
-export type MissionKey = 'letterSets' | 'banks' | 'saucers' | 'bestChain' | 'rages' | 'ragesDone' | 'supers' | 'minis' | 'multiballs'
+export type MissionKey = 'letterSets' | 'banks' | 'saucers' | 'bestChain' | 'rages' | 'ragesDone' | 'supers' | 'minis' | 'multiballs' | 'skyramps'
 export type Mission = { key: MissionKey; target: number; label: string }
 
 export type TableLayout = {
@@ -38,6 +38,11 @@ export type TableLayout = {
   saucer?: { x: number; y: number; kick: { x: number; y: number } }
   /** Upper flipper on the right button. Pivot and side (1 points right, -1 points left). */
   miniFlipper?: { x: number; y: number; side: 1 | -1; len: number }
+  /**
+   * Raised wire ramp (3D): a ball that rolls up through the mouth at the first point rides the path above the
+   * playfield and drops out at the last point. Path in playfield pixels; height of the top in pixels.
+   */
+  ramp?: { path: [number, number][]; height: number; exit: { x: number; y: number } }
   /** Gravity: steeper tables play faster. */
   gravity: number
 }
@@ -117,6 +122,35 @@ export const TABLES: TableDef[] = [
     palette: { base: 0x0b0a0e, floor: 0x141218, accent: 0xff3fae, accent2: 0xff7a1a, accent3: 0xb6ff2e, rail: 0x34323a, css: '#b6ff2e' },
   },
   {
+    id: 'nave', order: 3, name: 'LA NAVE', venue: 'Nave industrial', city: 'Sala provisional',
+    tagline: 'Rave en una nave: hormigón, contenedores, pantalla LED y una rampa elevada de alambre.',
+    story: 'Tercera sala, provisional hasta que el colectivo elija la real: una nave de polígono con contenedores, truss de estrobos y una pared LED. La gran novedad es la RAMPA ELEVADA: sube la bola por la boca de la izquierda, da la vuelta por encima de la mesa y baja a tu flipper derecho. Enciende N-A-V y desata la RAVE TOTAL.',
+    text: { letters: ['N', 'A', 'V'], mode: 'RAVE TOTAL', first: 'BOLA 1 · Se sube la persiana.', save: 'BALL SAVE. La nave te devuelve.', idle: 'Tira del lanzador. Arranca el generador.', saucer: '', mover: 'EL SEGURATA' },
+    layout: {
+      pops: [{ x: 194, y: 232, r: 15 }, { x: 236, y: 262, r: 15 }, { x: 198, y: 292, r: 15 }],
+      drops: { x: 48, y: 330, count: 4, dx: 0, dy: 24 },
+      letters: { xs: [112, 162, 212], y: 150 },
+      posts: [{ x: 164, y: 372, r: 5 }],
+      guides: [[96, 352, 104, 338], [140, 352, 132, 338]],
+      ramp: {
+        path: [[118, 334], [117, 290], [116, 240], [120, 190], [136, 146], [168, 116], [214, 108], [256, 124], [286, 160], [300, 214], [302, 280], [298, 346], [288, 404], [276, 444]],
+        height: 30,
+        exit: { x: -0.4, y: 4.5 },
+      },
+      gravity: 1.6,
+    },
+    bpm: 136,
+    missions: [
+      { key: 'skyramps', target: 3, label: 'Sube 3 veces la rampa elevada' },
+      { key: 'letterSets', target: 2, label: 'Enciende N-A-V dos veces' },
+      { key: 'banks', target: 2, label: 'Tumba 2 bancos de dianas' },
+      { key: 'ragesDone', target: 1, label: 'Completa la RAVE TOTAL' },
+    ],
+    ranks: [400_000, 1_000_000, 2_500_000],
+    unlock: { table: 'amazonia', rank: 1 },
+    palette: { base: 0x0b0c0f, floor: 0x1a1c20, accent: 0x00e5ff, accent2: 0xff2d55, accent3: 0xf5ff3a, rail: 0x3a3d44, css: '#00e5ff' },
+  },
+  {
     id: 'jokano', order: 9, name: 'TWO HANDS JOKANO', venue: 'Mesa extra · prototipo', city: 'Afterparty',
     tagline: 'El primer prototipo: club destrozado, la cabina sigue sonando.',
     story: 'Afterparty postapocalíptico. Rampas y loops seguidos suben el multiplicador; dos bancos de dianas despiertan la rabia de Jokano.',
@@ -156,3 +190,19 @@ export function isUnlocked(table: TableDef, bestOf: (id: TableId) => number, ope
 export const RETURN_GUIDES: [number, number, number, number][] = [[10, 436, 42, 460], [316, 436, 284, 460]]
 /** The moving target of levels 3 and 4 crosses the middle of the table on this line (clear of the posts, slings and mini flipper). */
 export const MOVER = { x: 163, y: 428, r: 7, amp: 34 }
+
+/** Raised ramp geometry shared by the physics and the 3D view: point at a distance along the path and height there. */
+export function rampGeometry(ramp: NonNullable<TableLayout['ramp']>) {
+  const P = ramp.path, len: number[] = [0]
+  for (let i = 1; i < P.length; i++) len.push(len[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))
+  const total = len[len.length - 1]
+  const at = (d: number) => {
+    let i = 1
+    while (i < len.length - 1 && len[i] < d) i++
+    const k = Math.max(0, Math.min(1, (d - len[i - 1]) / ((len[i] - len[i - 1]) || 1)))
+    return { x: P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k, y: P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k }
+  }
+  /** Climbs over the first 14 % of the path, stays up, comes down over the last 16 %. */
+  const height = (d: number) => { const t = Math.max(0, Math.min(1, d / total)), sm = (x: number) => x * x * (3 - 2 * x); return ramp.height * (t < 0.14 ? sm(t / 0.14) : t > 0.84 ? sm((1 - t) / 0.16) : 1) }
+  return { total, at, height }
+}

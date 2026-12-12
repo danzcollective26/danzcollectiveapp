@@ -81,6 +81,47 @@ export function drawTableArt(scene: Phaser.Scene, g: G, def: TableDef) {
     neon(scene, 164, 482, 'EL ANTRO', '#ff3d8b', 26, -6)
     label(scene, 164, 506, 'ABIERTO HASTA QUE CIERRE', '#9b5cff', 6)
     crowd(g, 0x08060b, p.accent, 3)
+  } else if (def.id === 'nave') {
+    // Provisional third venue: a warehouse rave. Polished concrete, expansion joints, hazard stripes, shipping
+    // containers along the drop bank, a light truss with strobes and a pixel LED wall behind the letters.
+    g.fillStyle(0x1d1f23).fillRect(12, 130, 306, 480)
+    for (let i = 0; i < 420; i++) { const x = 12 + ((i * 97) % 306), y = 130 + ((i * 61) % 480); g.fillStyle(i % 3 ? 0x2a2d33 : 0x141518, 0.7).fillRect(x, y, 1.4, 1.4) }
+    g.lineStyle(1, 0x0d0e10, 0.9)
+    for (let y = 160; y < 610; y += 64) g.lineBetween(12, y, 318, y)
+    for (let x = 76; x < 318; x += 80) g.lineBetween(x, 130, x, 610)
+    // Back wall: corrugated steel under the arch.
+    for (let x = 24; x < 336; x += 6) g.fillStyle(x % 12 ? 0x23262c : 0x191b20).fillRect(x, 30, 6, 100)
+    // Truss with strobes.
+    g.lineStyle(2, 0x55585f).lineBetween(60, 40, 300, 40).lineBetween(60, 47, 300, 47)
+    for (let x = 60; x < 300; x += 10) g.lineBetween(x, 40, x + 10, 47)
+    ;[84, 132, 196, 244].forEach(x => { g.fillStyle(0x0b0b0d).fillRoundedRect(x - 7, 48, 14, 8, 2); g.fillStyle(0xdfe7ff, 0.6).fillRect(x - 5, 51, 10, 3) })
+    // LED wall (lit by drawLights) and the booth on scaffolding.
+    g.fillStyle(0x050608).fillRect(108, 60, 112, 50).lineStyle(2, 0x2d3036).strokeRect(108, 60, 112, 50)
+    g.fillStyle(0x101114).fillRect(120, 112, 88, 18).lineStyle(1, p.accent, 0.8).strokeRect(120, 112, 88, 18)
+    for (let x = 122; x < 208; x += 12) g.lineStyle(1, 0x3a3d44).lineBetween(x, 130, x + 6, 136)
+    speaker(g, 76, 72, 26, 48, p.accent); speaker(g, 226, 72, 26, 48, p.accent)
+    // Shipping containers stacked behind the drop targets.
+    const container = (x: number, y: number, w: number, h: number, c: number) => {
+      g.fillStyle(c).fillRect(x, y, w, h).lineStyle(1, 0x000000, 0.5).strokeRect(x, y, w, h)
+      for (let k = y + 4; k < y + h - 2; k += 5) g.lineStyle(1, 0x000000, 0.22).lineBetween(x + 2, k, x + w - 2, k)
+    }
+    container(12, 318, 26, 52, 0x8a2a1e); container(12, 372, 26, 52, 0x1e5a8a); container(12, 426, 22, 10, 0x3c3f45)
+    // Hazard stripes along the lower lanes and the apron.
+    const hazard = (x: number, y: number, w: number) => { g.fillStyle(0x111111).fillRect(x, y, w, 6); for (let k = 0; k < w; k += 8) g.fillStyle(p.accent3, 0.85).fillTriangle(x + k, y + 6, x + k + 4, y, x + k + 8, y + 6) }
+    hazard(96, 548, 40); hazard(196, 548, 40); hazard(110, 590, 110)
+    // Pallets and a forklift outline near the pops.
+    g.fillStyle(0x6b4a2b).fillRect(262, 330, 22, 14).fillRect(262, 350, 22, 14)
+    g.lineStyle(1, 0x3d2a17).strokeRect(262, 330, 22, 14).strokeRect(262, 350, 22, 14)
+    // Painted shadow of the raised ramp, so it reads on the 2D view too.
+    if (def.layout.ramp) { g.lineStyle(22, 0x000000, 0.22).beginPath(); def.layout.ramp.path.forEach(([x, y], i) => i ? g.lineTo(x + 3, y + 4) : g.moveTo(x + 3, y + 4)); g.strokePath() }
+    // Ramp mouth marking.
+    g.fillStyle(p.accent, 0.25).fillTriangle(104, 352, 132, 352, 118, 334)
+    label(scene, 118, 396, 'RAMPA', '#00e5ff', 7)
+    label(scene, 25, 302, 'MUELLE 3', '#f5ff3a', 6)
+    label(scene, 273, 322, 'CARGA', '#f5ff3a', 6)
+    neon(scene, 164, 480, 'LA NAVE', '#00e5ff', 28, -5)
+    label(scene, 164, 505, 'POLÍGONO · HASTA EL AMANECER', '#ff2d55', 6)
+    crowd(g, 0x07080a, p.accent, 5)
   } else if (def.id === 'amazonia') {
     // Based on the owner's photos of Amazonia Club (10/12): graffiti murals of magenta and green leaves on dark walls,
     // columns painted in neon blobs, orange spiked balls on black poles, disco balls, parquet floor,
@@ -195,6 +236,22 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
       const on = ((r * 7 + c * 3 + step) % 5) === 0 || (view.mode && (r + c + step) % 2 === 0)
       if (on) g.fillStyle([p.accent, p.accent2, p.accent3][(r + c + step) % 3], 0.35 + beat * 0.3).fillRect(111 + c * 18, 378 + r * 18, 16, 16)
     }
+  } else if (def.id === 'nave') {
+    // LED wall: a pixel equaliser that follows the beat; strobes flash on the beat in the mode.
+    const step = Math.floor(now / 60000 * bpm * 2)
+    for (let c = 0; c < 14; c++) {
+      const lvl = Math.floor(2 + 4 * Math.abs(Math.sin(c * 0.9 + step * 0.7)) * (0.5 + beat * 0.5))
+      for (let r = 0; r < lvl; r++) g.fillStyle(r > 4 ? p.accent2 : r > 2 ? p.accent3 : p.accent, 0.55).fillRect(110 + c * 8, 104 - r * 7, 6, 5)
+    }
+    if (!reduced) {
+      ;[84, 132, 196, 244].forEach((x, i) => {
+        const a = Math.PI / 2 + Math.sin(now / (800 + i * 170) + i * 2) * 0.55
+        g.fillStyle(i % 2 ? p.accent : 0xdfe7ff, view.mode ? 0.14 : 0.06).fillTriangle(x, 56, x + Math.cos(a - 0.06) * 400, 56 + Math.sin(a - 0.06) * 400, x + Math.cos(a + 0.06) * 400, 56 + Math.sin(a + 0.06) * 400)
+      })
+      if (view.mode && beat > 0.8) g.fillStyle(0xffffff, 0.1).fillRect(10, 0, 340, 640)
+    }
+    // Ramp mouth chaser.
+    for (let k = 0; k < 3; k++) { const on = (Math.floor(now / 160) % 3) === k; g.fillStyle(p.accent, on ? 0.7 : 0.15).fillTriangle(110 + k * 0, 374 - k * 10 + 10, 126, 374 - k * 10 + 10, 118, 366 - k * 10 + 10) }
   } else if (def.id === 'amazonia') {
     // Moving-head beams from the truss.
     if (!reduced) {

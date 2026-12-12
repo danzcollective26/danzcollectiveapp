@@ -105,3 +105,18 @@ test('levels rise with progress: faster game, shorter ball save, side lanes open
   assert.equal(s.level, 2, 'the level stays for the rest of the session')
   s = launch(s, 100_000); assert.equal(s.ballSaveUntil, 100_000 + LEVELS[1].saveMs)
 })
+
+test('La Nave: the raised ramp climbs, stays up, lands at its exit and scores as a ramp shot', async () => {
+  const { tableById, rampGeometry, isUnlocked } = await import('../src/arcade/pinball/tables.ts')
+  const nave = tableById('nave'), amazonia = tableById('amazonia')
+  assert.equal(nave.id, 'nave'); assert.ok(nave.layout.ramp, 'table 3 has the raised ramp')
+  assert.equal(isUnlocked(nave, id => id === 'amazonia' ? amazonia.ranks[1] : 0), true, 'PLATA on Amazonia opens La Nave')
+  assert.equal(isUnlocked(nave, () => 0), false)
+  const g = rampGeometry(nave.layout.ramp!), path = nave.layout.ramp!.path
+  assert.equal(g.height(0), 0); assert.equal(g.height(g.total), 0); assert.equal(g.height(g.total / 2), nave.layout.ramp!.height)
+  assert.deepEqual(g.at(0), { x: path[0][0], y: path[0][1] }); assert.deepEqual(g.at(g.total), { x: path.at(-1)![0], y: path.at(-1)![1] })
+  let s = launch(readyBall(createPinball(0, nave.text, nave.layout.drops.count, nave.missions)), 0)
+  for (let i = 0; i < 3; i++) s = hit(s, 'skyramp', 10_000 * (i + 1))
+  assert.equal(s.counts.skyramps, 3); assert.equal(s.stats.ramps, 3, 'it counts for the end-of-ball bonus')
+  assert.equal(s.missionsDone[0], true, 'three ramps complete the first mission')
+})

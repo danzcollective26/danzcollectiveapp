@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import type { HitKind } from './scoring'
-import { MOVER, RETURN_GUIDES, type TableDef } from './tables'
+import { MOVER, RETURN_GUIDES, rampGeometry, type TableDef } from './tables'
 import { levelInfo } from './scoring'
 import { drawLights, drawPop, drawTableArt, type TableView } from './art'
 import { createTable3D } from './table3d'
@@ -36,6 +36,8 @@ type Flipper = { body: MatterJS.BodyType; pivot: { x: number; y: number }; rest:
 export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
   let disposed = false
   const def = hooks.def, L = def.layout, P = def.palette
+  const R = L.ramp, RG = R ? rampGeometry(R) : null, rampTotal = RG?.total ?? 0, rampAt = (d: number) => RG!.at(d), rampHeight = (d: number) => RG?.height(d) ?? 0
+  const RAMP_SPEED = 0.45
   class TableScene extends Phaser.Scene {
     ball!: MatterJS.BodyType
     /** Multiball: balls in play besides the main one. */
@@ -93,6 +95,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       m.add.rectangle(34, 220, 40, 10, { isStatic: true, isSensor: true, label: 'loop' })
       m.add.rectangle(34, 270, 40, 10, { isStatic: true, isSensor: true, label: 'spinner' })
       m.add.rectangle(291, 220, 40, 10, { isStatic: true, isSensor: true, label: 'ramp' })
+      if (R) m.add.rectangle(R.path[0][0], R.path[0][1], 26, 8, { isStatic: true, isSensor: true, label: 'skyramp' })
       m.add.rectangle(24, 600, 26, 10, { isStatic: true, isSensor: true, label: 'outlane-0' })
       m.add.rectangle(302, 600, 26, 10, { isStatic: true, isSensor: true, label: 'outlane-1' })
       m.add.rectangle(54, 470, 24, 10, { isStatic: true, isSensor: true, label: 'inlane' })
@@ -146,6 +149,9 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         this.matter.body.setVelocity(b, { x: index === 0 ? 1.2 : -1.2, y: -17 * Math.sqrt(L.gravity / 1.5) }); hooks.onHit('kickback', index)
         if (!hooks.reduced) this.cameras.main.shake(140, 0.005)
       }
+      else if (name === 'skyramp' && v.y < -2.5 && !this.riders.some(r => r.ball === b)) {
+        this.riders.push({ ball: b, d: 0 }); b.collisionFilter.mask = 0; this.flash.set('skyramp', now + 400)
+      }
       else if (name === 'mover' && !body.isSensor && once('mover', 250)) {
         const dx = b.position.x - body.position.x, dy = b.position.y - body.position.y, dd = Math.hypot(dx, dy) || 1
         this.matter.body.setVelocity(b, { x: dx / dd * 8, y: dy / dd * 8 }); this.flash.set('mover', now + 200); hooks.onHit('mover', 0)
@@ -163,6 +169,9 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       if (up) { this.levelAt = this.time.now; if (!hooks.reduced) this.cameras.main.flash(380, 255, 255, 255) }
     }
     levelAt = -1e9
+    /** Balls riding the raised ramp: they do not collide while up there. */
+    riders: { ball: MatterJS.BodyType; d: number }[] = []
+    heightOf(b: MatterJS.BodyType) { const r = this.riders.find(x => x.ball === b); return r ? rampHeight(r.d) : 0 }
     /** Kickbacks in the open side lanes: lit on each level-up and by the inlane on that side, one kick each. */
     kick = [false, false]
     /** Slings only kick from their rubber face (the hypotenuse); from behind they are plain walls. */
@@ -197,6 +206,13 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
           else { this.matter.body.setVelocity(hb, L.saucer.kick); this.held = null }
         }
         this.matter.world.step(SUB_MS)
+        for (const r of [...this.riders]) {
+          r.d += RAMP_SPEED * SUB_MS
+          if (r.d >= rampTotal || !this.allBalls.includes(r.ball)) {
+            this.riders = this.riders.filter(x => x !== r); r.ball.collisionFilter.mask = 0xffffffff
+            if (this.allBalls.includes(r.ball)) { const e = R!.path[R!.path.length - 1]; this.matter.body.setPosition(r.ball, { x: e[0], y: e[1] }); this.matter.body.setVelocity(r.ball, R!.exit); this.flash.set('skyramp-out', this.time.now + 500); hooks.onHit('skyramp', 0) }
+          } else { this.matter.body.setPosition(r.ball, rampAt(r.d)); this.matter.body.setVelocity(r.ball, { x: 0, y: 0 }) }
+        }
         // Speed cap avoids tunnelling through thin walls.
         for (const ball of this.allBalls) {
           const v = this.vel(ball), s = Math.hypot(v.x, v.y)
@@ -297,10 +313,15 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         g.lineStyle(2, 0xffffff, 0.7).lineBetween(x - hx * 0.85, y - hy * 0.85 - 3, x + hx * 0.85, y + hy * 0.85 - 3)
         g.fillStyle(0x15151a).fillCircle(f.pivot.x, f.pivot.y, 6.5); g.fillStyle(0xb8bac6).fillCircle(f.pivot.x, f.pivot.y, 5); g.fillStyle(0xffffff, 0.8).fillCircle(f.pivot.x - 1.5, f.pivot.y - 1.5, 1.8)
       }
+      // Raised ramp (2D view): a translucent wire band; a riding ball is drawn lifted above its shadow.
+      if (R) {
+        g.lineStyle(20, 0xffffff, 0.08).beginPath(); R.path.forEach(([x, y], i) => i ? g.lineTo(x, y - 6) : g.moveTo(x, y - 6)); g.strokePath()
+        for (const off of [-9, 9]) { g.lineStyle(1.6, 0xd8dbe6, 0.85).beginPath(); R.path.forEach(([x, y], i) => i ? g.lineTo(x + off * 0.7, y - 6 + off * 0.3) : g.moveTo(x + off * 0.7, y - 6 + off * 0.3)); g.strokePath() }
+      }
       for (const ball of this.allBalls) {
-        const p = ball.position
+        const h = this.heightOf(ball), p = { x: ball.position.x, y: ball.position.y - h * 0.4 }
         // Chrome ball: shadow, dark rim, steel body, reflected table colour and a hard specular point.
-        g.fillStyle(0x000000, 0.4).fillEllipse(p.x + 3, p.y + 5, 19, 15)
+        g.fillStyle(0x000000, 0.4).fillEllipse(ball.position.x + 3 + h * 0.15, ball.position.y + 5, 19, 15)
         g.fillStyle(0x3c3d46).fillCircle(p.x, p.y, 9)
         g.fillStyle(0x9fa1ae).fillCircle(p.x - 0.6, p.y - 0.6, 8)
         g.fillStyle(0xd9dbe6).fillCircle(p.x - 1.6, p.y - 1.8, 6)
@@ -330,7 +351,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         const sc = scene(); if (!t3d || !sc || !sc.ball) return
         const now = sc.time.now, view = hooks.view()
         t3d.frame({
-          balls: sc.allBalls.map(b => ({ x: b.position.x, y: b.position.y })),
+          balls: sc.allBalls.map(b => ({ x: b.position.x, y: b.position.y, h: sc.heightOf(b) })),
           flippers: sc.flippers.map(f => ({ px: f.pivot.x, py: f.pivot.y, cx: f.body.position.x, cy: f.body.position.y, len: f.len })),
           dropsDown: view.drops, flash: k => (sc.flash.get(k) ?? 0) > now, mode: view.mode, beat: sc.beat,
           guidesUp: sc.guides.map(g => !g.isSensor), mover: sc.mover.isSensor ? null : { x: sc.mover.position.x, y: sc.mover.position.y }, levelAge: (now - sc.levelAt) / 1000,

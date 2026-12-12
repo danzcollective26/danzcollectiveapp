@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { MOVER, RETURN_GUIDES, type TableDef } from './tables'
+import { MOVER, RETURN_GUIDES, rampGeometry, type TableDef } from './tables'
 
 /**
  * DANZ PINBALL in 3D (owner's choice, 11/12/2026). The Matter physics and the painted playfield stay as they are:
@@ -9,7 +9,7 @@ import { MOVER, RETURN_GUIDES, type TableDef } from './tables'
  * chrome ball on top, seen from an inclined camera like a console pinball. 1 unit = 10 px of the physics world.
  */
 export type Sync3D = {
-  balls: { x: number; y: number }[]
+  balls: { x: number; y: number; h: number }[]
   flippers: { px: number; py: number; cx: number; cy: number; len: number }[]
   dropsDown: boolean[]
   flash: (key: string) => boolean
@@ -109,6 +109,35 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   rail(62, 170, 62, 300, chrome); rail(262, 170, 262, 300, chrome)
   for (const [x1, y1, x2, y2] of L.guides) rail(x1, y1, x2, y2, chrome)
   const guideMeshes = RETURN_GUIDES.map(([x1, y1, x2, y2]) => rail(x1, y1, x2, y2, accent3, 1.3, 0.7))
+  // Raised wire ramp (habitrail): four chrome wires around the ball's path, ribs, posts down to the playfield
+  // and a lit arch over the mouth. The physics moves a riding ball along the same path and height.
+  const rampArches: THREE.MeshStandardMaterial[] = []
+  if (L.ramp) {
+    const RG = rampGeometry(L.ramp), N = 140, center: THREE.Vector3[] = [], side: THREE.Vector3[] = [], tang: THREE.Vector3[] = []
+    for (let i = 0; i <= N; i++) {
+      const d = RG.total * i / N, p = RG.at(d), a = RG.at(Math.max(0, d - 3)), b = RG.at(Math.min(RG.total, d + 3))
+      const tx = b.x - a.x, ty = b.y - a.y, tl = Math.hypot(tx, ty) || 1
+      center.push(new THREE.Vector3(W(p.x), 0.9 + RG.height(d) / 10, Z(p.y)))
+      side.push(new THREE.Vector3(-ty / tl, 0, tx / tl))
+      const nh = 0.9 + RG.height(Math.min(RG.total, d + 3)) / 10, ph = 0.9 + RG.height(Math.max(0, d - 3)) / 10
+      tang.push(new THREE.Vector3(tx / 10, nh - ph, ty / 10).normalize())
+    }
+    for (const [lat, up] of [[-0.62, -0.74], [0.62, -0.74], [-1.02, 0.08], [1.02, 0.08]]) {
+      const pts = center.map((c, i) => c.clone().addScaledVector(side[i], lat).add(new THREE.Vector3(0, up, 0)))
+      const wire = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 260, 0.075, 6)), chrome); wire.castShadow = true; scene.add(wire)
+    }
+    const ribGeo = keep(new THREE.TorusGeometry(1.04, 0.055, 6, 14, Math.PI)), postGeo = keep(new THREE.CylinderGeometry(0.09, 0.12, 1, 8))
+    for (let i = 4; i < N - 2; i += 7) {
+      const rib = new THREE.Mesh(ribGeo, chrome); rib.position.copy(center[i]); rib.lookAt(center[i].clone().add(tang[i])); rib.rotateZ(Math.PI); scene.add(rib)
+      const top = center[i].y - 0.8
+      if (top > 0.9 && i % 14 === 4) { const post = new THREE.Mesh(postGeo, chrome); post.scale.y = top; post.position.set(center[i].x, top / 2, center[i].z); post.castShadow = true; scene.add(post) }
+    }
+    const archMat = keep(new THREE.MeshStandardMaterial({ color: P.accent, emissive: P.accent, emissiveIntensity: 0.6, roughness: 0.3 })); rampArches.push(archMat)
+    const arch = new THREE.Mesh(keep(new THREE.TorusGeometry(1.45, 0.16, 10, 24, Math.PI)), archMat)
+    arch.position.set(center[0].x, 0, center[0].z); arch.lookAt(center[0].x + tang[0].x, 0, center[0].z + tang[0].z); scene.add(arch)
+    const flap = new THREE.Mesh(keep(new THREE.BoxGeometry(2.4, 0.06, 1.6)), keep(new THREE.MeshPhysicalMaterial({ color: P.accent, transparent: true, opacity: 0.55, roughness: 0.15, clearcoat: 1 })))
+    flap.position.set(center[0].x, 0.3, center[0].z - 0.6); flap.rotation.x = 0.32; scene.add(flap)
+  }
 
   // Slingshots: white plastic with a rubber band on the kicking face.
   const sling = (pts: [number, number][], color: number) => {
@@ -269,7 +298,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       // Playfield texture follows the 2D lights at 30 Hz.
       if ((texFrame++ & 1) === 0) tex.needsUpdate = true
       while (balls.length < s.balls.length) { const b = new THREE.Mesh(ballGeo, ballMat); b.castShadow = true; scene.add(b); balls.push(b) }
-      balls.forEach((b, i) => { const p = s.balls[i]; b.visible = Boolean(p); if (p) b.position.set(W(p.x), 0.9, Z(p.y)) })
+      balls.forEach((b, i) => { const p = s.balls[i]; b.visible = Boolean(p); if (p) b.position.set(W(p.x), 0.9 + p.h / 10, Z(p.y)) })
       ensureFlippers(s.flippers.length, s.flippers.map(f => f.len))
       s.flippers.forEach((f, i) => { const g = flipperMeshes[i]; g.position.set(W(f.px), 0.05, Z(f.py)); g.rotation.y = -Math.atan2(f.cy - f.py, f.cx - f.px) })
       drops.forEach((m, i) => { const target = s.dropsDown[i] ? -0.8 : 0.75; m.position.y += (target - m.position.y) * 0.35 })
@@ -279,6 +308,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
         p.cap.position.y = p.y - (lit ? 0.25 : 0)
         if (p.light) p.light.intensity = lit ? 30 : 0
       })
+      rampArches.forEach(m => { m.emissiveIntensity = s.flash('skyramp') || s.flash('skyramp-out') ? 3 : 0.6 + s.beat * 0.8 })
       slings.forEach((m, i) => { (m.material as THREE.MeshPhysicalMaterial).emissiveIntensity = s.flash(`sling-${i}`) ? 1.6 : 0.2 })
       letters.forEach((m, i) => { m.scale.y = s.flash(`jko-${i}`) ? 0.6 : 1 })
       if (!reduced) mirrors.forEach(m => { m.rotation.y += 0.01 })
