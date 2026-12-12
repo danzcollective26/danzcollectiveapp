@@ -1,5 +1,9 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { TRACKS, ROAD_WIDTH, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, type Race, type Track } from './engine'
 import type { KartPreferences } from './preferences'
 import { VENUES } from './garage'
@@ -128,11 +132,72 @@ function addStageLasers(scene:THREE.Scene,at:THREE.Vector3){
   })
   scene.add(lasers);return lasers
 }
+// v4 landmarks: every circuit gets a neon arch with its name over its calmest straight, and the
+// new circuits get their own set piece in the infield. All are placed clear of the road and
+// barriers; animated parts are returned so the frame loop can spin them. Skipped in lite.
+type Landmarks={spin:THREE.Object3D[];neon:THREE.MeshBasicMaterial[]}
+function neonMaterial(hex:string,glow:number){return new THREE.MeshBasicMaterial({color:new THREE.Color(hex).multiplyScalar(glow),toneMapped:true})}
+function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
+  const spin:THREE.Object3D[]=[],neon:THREE.MeshBasicMaterial[]=[]
+  const steel=new THREE.MeshStandardMaterial({color:'#1d282d',roughness:.45,metalness:.6}),tube=neonMaterial(track.accent,glow),white=neonMaterial('#fff4dc',glow*.8)
+  neon.push(tube,white)
+  // Arch: the straightest stretch of the second half of the lap.
+  let best=.5,bestBend=Infinity
+  for(let t=.38;t<.7;t+=.005){const a=trackPoint(track,t-.01),b=trackPoint(track,t+.01),bend=Math.abs(angleBetween(a.angle,b.angle));if(bend<bestBend){bestBend=bend;best=t}}
+  const at=trackPoint(track,best),arch=new THREE.Group();arch.position.set(at.x-500,0,at.y-360);arch.rotation.y=-at.angle
+  for(const side of [-1,1]){arch.add(box(7,62,7,steel,0,31,side*66,1.5),box(2,58,2,tube,4.2,31,side*66,.4))}
+  arch.add(box(9,12,140,steel,0,66,0,1.5),box(1.6,1.6,134,tube,5,60,0,.4),box(1.6,1.6,134,tube,5,72,0,.4))
+  for(const face of [1,-1]){const sign=mesh(new THREE.PlaneGeometry(116,16),new THREE.MeshBasicMaterial({map:signTexture(track.name,'DANZPORTER · CIRCUITO OFICIAL',track.accent),side:THREE.FrontSide}),face*5.2,66,0);sign.rotation.y=face*Math.PI/2;sign.castShadow=false;arch.add(sign)}
+  scene.add(arch)
+  if(track.id==='vinilo'){
+    // A giant turntable in the infield: spinning record, glowing label and a tone arm.
+    const plinth=new THREE.MeshStandardMaterial({color:'#20292d',roughness:.35,metalness:.4}),vinyl=new THREE.MeshPhysicalMaterial({color:'#0c0f12',roughness:.28,metalness:.1,clearcoat:1,clearcoatRoughness:.15})
+    const deck=new THREE.Group();deck.position.copy(point(466,400))
+    deck.add(box(178,14,150,plinth,0,7,0,4));for(const side of [-1,1])deck.add(box(180,1.6,1.6,tube,0,13,side*75.6,.4),box(1.6,1.6,152,tube,side*89.6,13,0,.4))
+    const platter=new THREE.Group();platter.position.set(-14,15,0)
+    const grooves=canvasTexture(512,512,c=>{c.fillStyle='#0b0e10';c.fillRect(0,0,512,512);for(let r=250;r>90;r-=5){c.strokeStyle=r%15?'#1d2328':'#2c343a';c.lineWidth=2;c.beginPath();c.arc(256,256,r,0,Math.PI*2);c.stroke()}const g=c.createRadialGradient(256,256,0,256,256,92);g.addColorStop(0,'#fff4dc');g.addColorStop(.25,track.accent);g.addColorStop(1,'#7a2c52');c.fillStyle=g;c.beginPath();c.arc(256,256,90,0,Math.PI*2);c.fill();c.fillStyle='#14181b';c.font='900 40px Arial';c.textAlign='center';c.fillText('DANZ',256,250);c.font='800 18px Arial';c.fillText('33 RPM · SCRATCH',256,280);c.beginPath();c.arc(256,256,7,0,Math.PI*2);c.fill()})
+    const record=mesh(new THREE.CylinderGeometry(62,62,3,64),[vinyl,new THREE.MeshPhysicalMaterial({map:grooves,roughness:.3,clearcoat:1}),vinyl] as unknown as THREE.Material,0,1.5,0)
+    platter.add(record);deck.add(platter);spin.push(platter)
+    const arm=new THREE.Group();arm.position.set(66,16,-52);arm.add(box(10,10,10,steel,0,4,0,2),mesh(new THREE.CylinderGeometry(1.6,1.6,70,8),new THREE.MeshStandardMaterial({color:'#c9d2cc',metalness:.85,roughness:.22}),-14,12,30));(arm.children[1] as THREE.Mesh).rotation.x=Math.PI/2.4;arm.rotation.y=.35;deck.add(arm)
+    scene.add(deck)
+  }
+  if(track.id==='speedway'){
+    // Mirror ball on a lattice tower, catching the environment map as it turns.
+    const tower=new THREE.Group();tower.position.copy(point(500,420))
+    for(const [x,z] of [[-10,-10],[10,-10],[10,10],[-10,10]])tower.add(box(2.4,92,2.4,steel,x,46,z,.4))
+    for(let y=12;y<92;y+=16)tower.add(box(24,1.6,24,steel,0,y,0,.4))
+    tower.add(box(46,4,46,steel,0,2,0,1),box(48,1.2,48,tube,0,4.6,0,.3))
+    const ball=mesh(new THREE.IcosahedronGeometry(17,2),new THREE.MeshStandardMaterial({color:'#e9eef2',metalness:1,roughness:.08,flatShading:true}),0,112,0);tower.add(ball);spin.push(ball)
+    const led=mesh(new THREE.PlaneGeometry(64,18),new THREE.MeshBasicMaterial({map:signTexture('127 BPM','DROP SPEEDWAY',track.accent),side:THREE.DoubleSide}),0,80,13);led.castShadow=false;tower.add(led)
+    scene.add(tower)
+  }
+  if(track.id==='terraza'){
+    // Sunrise terrace: parasols, loungers, a small pool and festoon lights between the posts.
+    const pole=new THREE.MeshStandardMaterial({color:'#d8cdb2',roughness:.6}),cloth=['#ff6fa8','#ffb627','#ba9efa','#2fd3e0'].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.75,side:THREE.DoubleSide})),lounger=new THREE.MeshStandardMaterial({color:'#f2efe4',roughness:.7})
+    const spots:[number,number][]=[[650,175],[720,165],[790,180],[675,240],[760,236]]
+    spots.forEach(([x,z],i)=>{const g=new THREE.Group();g.position.copy(point(x,z));g.add(mesh(new THREE.CylinderGeometry(1.1,1.1,34,6),pole,0,17,0),mesh(new THREE.ConeGeometry(24,9,8,1,true),cloth[i%cloth.length],0,36,0),box(9,2.4,20,lounger,14,3,4,.8));scene.add(g)})
+    const water=canvasTexture(128,128,c=>{c.fillStyle='#38c7d6';c.fillRect(0,0,128,128);for(let n=0;n<60;n++){c.strokeStyle='#e6fbff55';c.beginPath();c.moveTo(n*37%128,n*53%128);c.quadraticCurveTo(n*37%128+6,n*53%128-4,n*37%128+14,n*53%128);c.stroke()}})
+    water.wrapS=water.wrapT=THREE.RepeatWrapping;water.repeat.set(2,1)
+    const pool=new THREE.Group();pool.position.copy(point(720,205));pool.add(box(84,4,34,lounger,0,4,0,1.2));const surface=mesh(new THREE.PlaneGeometry(76,26),new THREE.MeshStandardMaterial({map:water,roughness:.1,metalness:.2,emissive:'#1a8fa0',emissiveIntensity:.35}),0,6.3,0);surface.rotation.x=-Math.PI/2;surface.castShadow=false;pool.add(surface,box(86,.8,36,tube,0,6.2,0,.2));pool.rotation.y=.05;scene.add(pool);spin.push(surface)
+    const bulbs:THREE.Vector3[]=[];const posts=spots.map(([x,z])=>point(x,z,30))
+    for(let i=0;i<posts.length-1;i++)for(let n=0;n<=8;n++){const t=n/8,p=posts[i].clone().lerp(posts[i+1],t);p.y-=Math.sin(t*Math.PI)*5;bulbs.push(p)}
+    const string=new THREE.InstancedMesh(new THREE.SphereGeometry(1.3,6,4),white,bulbs.length),m=new THREE.Matrix4()
+    bulbs.forEach((b,i)=>{m.makeTranslation(b.x,b.y,b.z);string.setMatrixAt(i,m)});string.castShadow=false;scene.add(string)
+  }
+  return {spin,neon}
+}
+const angleBetween=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
 function addHeadlights(root:THREE.Group){
   const beam=new THREE.MeshBasicMaterial({map:glowTexture([[0,'rgba(255,244,215,0.38)'],[.6,'rgba(255,236,196,0.1)'],[1,'rgba(0,0,0,0)']]),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})
   const pool=mesh(new THREE.PlaneGeometry(104,54),beam,74,.8,0);pool.rotation.x=-Math.PI/2;pool.castShadow=pool.receiveShadow=false;pool.renderOrder=3
   const lamp=new THREE.MeshBasicMaterial({color:'#fff6d8'})
   root.add(pool,box(2,2.4,4,lamp,26,8,9,.3),box(2,2.4,4,lamp,26,8,-9,.3))
+}
+// v4: a soft contact shadow keeps every kart grounded, also in lite where real shadows are off.
+let blobMaterial:THREE.MeshBasicMaterial|null=null
+function contactShadow(){
+  blobMaterial??=new THREE.MeshBasicMaterial({map:glowTexture([[0,'rgba(0,0,0,0.55)'],[.6,'rgba(0,0,0,0.25)'],[1,'rgba(0,0,0,0)']]),transparent:true,depthWrite:false})
+  const blob=mesh(new THREE.PlaneGeometry(62,44),blobMaterial,0,.35,0);blob.rotation.x=-Math.PI/2;blob.castShadow=blob.receiveShadow=false;blob.renderOrder=1;return blob
 }
 // K6: drift smoke in each kart's colour, from a small pooled particle system.
 function createDriftSmoke(scene:THREE.Scene){
@@ -179,7 +244,7 @@ function createCelebration(scene:THREE.Scene){
     },
   }
 }
-function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shadows:boolean,venue:typeof VENUES[number]=VENUES[0]){
+function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shadows:boolean,venue:typeof VENUES[number]=VENUES[0]):{sea:THREE.Texture}{
   const groundTexture=canvasTexture(256,256,c=>{
     c.fillStyle='#aab29a';c.fillRect(0,0,256,256)
     for(let n=0;n<5200;n++){const x=n*127.31%256,y=n*73.79%256;c.fillStyle=n%3?'#28362915':'#f7e9cb28';c.fillRect(x,y,n%5?1:3,n%7?1:2)}
@@ -200,11 +265,11 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const edgePaint=new THREE.MeshBasicMaterial({color:venue.id==='night'?'#e7e9ce':'#f3eee0',transparent:true,opacity:venue.id==='night'?.9:.78,side:THREE.DoubleSide,depthWrite:false})
   const edgeOffset=ROAD_WIDTH/2-3
   scene.add(mesh(ribbon(track,-edgeOffset,-edgeOffset+1.35,5.22),edgePaint),mesh(ribbon(track,edgeOffset-1.35,edgeOffset,5.22),edgePaint))
-  const barrierGeometry=new THREE.BoxGeometry(24,8,6),total=Math.floor(track.length/32)*2,barriers=new THREE.InstancedMesh(barrierGeometry,dark,total),caps=new THREE.InstancedMesh(new THREE.BoxGeometry(20,1,6.5),lime,total)
+  const barrierGeometry=new THREE.BoxGeometry(24,8,6),total=Math.floor(track.length/32)*2,barriers=new THREE.InstancedMesh(barrierGeometry,dark,total),caps=new THREE.InstancedMesh(new THREE.BoxGeometry(20,1.4,6.5),new THREE.MeshStandardMaterial({roughness:.7}),total),capWhite=new THREE.Color('#f2efe4'),capAccent=new THREE.Color(venue.curb)
   const transform=new THREE.Object3D();let count=0
   for(const side of [-1,1])for(let distance=0;distance<track.length-32;distance+=32){
     if(side===-1&&distance/track.length>PIT_ENTRY-.01&&distance/track.length<PIT_EXIT+.01)continue
-    const p=trackPoint(track,distance/track.length),offset=side*(ROAD_WIDTH/2+13);transform.position.copy(point(p.x-Math.sin(p.angle)*offset,p.y+Math.cos(p.angle)*offset,7));transform.rotation.y=-p.angle;transform.updateMatrix();barriers.setMatrixAt(count,transform.matrix);transform.position.y=11.1;transform.updateMatrix();caps.setMatrixAt(count,transform.matrix);count++
+    const p=trackPoint(track,distance/track.length),offset=side*(ROAD_WIDTH/2+13);transform.position.copy(point(p.x-Math.sin(p.angle)*offset,p.y+Math.cos(p.angle)*offset,7));transform.rotation.y=-p.angle;transform.updateMatrix();barriers.setMatrixAt(count,transform.matrix);transform.position.y=11.1;transform.updateMatrix();caps.setMatrixAt(count,transform.matrix);caps.setColorAt(count,Math.floor(distance/32)%2?capWhite:capAccent);count++
   }
   barriers.count=caps.count=count;barriers.castShadow=shadows;barriers.receiveShadow=true;scene.add(barriers,caps)
   // Crew garage between the upper straight and the interior hairpin.
@@ -216,10 +281,11 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const sign=mesh(new THREE.PlaneGeometry(188,38),new THREE.MeshBasicMaterial({map:signTexture('DANZPORTER',venue.name,venue.curb)}),0,45,23);garage.add(sign);scene.add(garage)
   const containerMat=new THREE.MeshStandardMaterial({color:'#8c9d83',metalness:.2,roughness:.72})
   for(const [x,z,color] of [[945,250,'#768e83'],[920,600,'#bc906d'],[80,60,'#718b7b']] as const){
+    if(!clearOfRoad(track,x,z,50))continue
     const container=new THREE.Group();container.position.copy(point(x,z));const body=box(76,37,38,containerMat,0,20,0,1);body.material=(body.material as THREE.MeshStandardMaterial).clone();(body.material as THREE.MeshStandardMaterial).color.set(color);container.add(body)
     for(let i=0;i<11;i++)container.add(box(1.4,34,39,silver,-34+i*6.7,20,0,.2));scene.add(container)
   }
-  for(const [x,z,h] of [[85,125,89],[910,637,85],[310,665,74],[620,58,80],[72,590,94]])scene.add(palm(x-500,z-360,h))
+  for(const [x,z,h] of [[85,125,89],[910,637,85],[310,665,74],[620,58,80],[72,590,94]])if(clearOfRoad(track,x,z,30))scene.add(palm(x-500,z-360,h))
   // Port-side scrub and gravel stay clear of the race and service lane.
   // Instancing keeps the extra natural detail to two draw calls.
   const plants=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#5f9a4a',roughness:1,flatShading:true}),90)
@@ -236,7 +302,7 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   transform.scale.set(1,1,1)
   // Floodlights and speaker stacks give the circuit its club/paddock identity.
   const lampMat=new THREE.MeshStandardMaterial({color:'#e6d8b6',emissive:'#ffe5b1',emissiveIntensity:1.8})
-  for(const [x,z] of [[170,65],[865,65],[80,640],[935,510]]){const p=point(x,z);scene.add(mesh(new THREE.CylinderGeometry(1.5,2.3,85,8),silver,p.x,42,p.z),box(23,8,9,dark,p.x,85,p.z,1),box(20,5,.7,lampMat,p.x,85,p.z+5,.3))}
+  for(const [x,z] of [[170,65],[865,65],[80,640],[935,510]]){if(!clearOfRoad(track,x,z,20))continue;const p=point(x,z);scene.add(mesh(new THREE.CylinderGeometry(1.5,2.3,85,8),silver,p.x,42,p.z),box(23,8,9,dark,p.x,85,p.z,1),box(20,5,.7,lampMat,p.x,85,p.z+5,.3))}
   const start=trackPoint(track,0),gantry=new THREE.Group();gantry.position.copy(point(start.x,start.y));gantry.rotation.y=-start.angle
   for(const side of [-1,1])gantry.add(box(5,56,5,silver,0,29,side*56,1))
   gantry.add(box(8,7,120,dark,0,58,0,1))
@@ -247,6 +313,7 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const route=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePoints),new THREE.LineDashedMaterial({color:'#cedca5',transparent:true,opacity:.19,dashSize:7,gapSize:13}));route.computeLineDistances();scene.add(route)
   addPitLane(scene,track,lime,silver,dark)
   batchMeshes(scene)
+  return {sea:seaTex}
 }
 
 function addPitLane(scene:THREE.Scene,track:Track,accent:THREE.Material,metal:THREE.Material,dark:THREE.Material){
@@ -299,11 +366,22 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const ambient=night?new THREE.HemisphereLight('#8fa6e0','#1a2233',lite?1.35:.8):new THREE.HemisphereLight('#e9ecdb','#6d7252',1.8);scene.add(ambient)
   const sun=new THREE.DirectionalLight(night?'#a9c0ff':venue.sun,night?(lite?1.7:1.05):3);sun.position.set(-350,800,-300);sun.castShadow=shadows;sun.shadow.mapSize.set(lite?512:innerWidth<650?512:1024,lite?512:innerWidth<650?512:1024);sun.shadow.camera.left=-650;sun.shadow.camera.right=650;sun.shadow.camera.top=650;sun.shadow.camera.bottom=-650;sun.shadow.camera.far=1800;sun.shadow.normalBias=.6;sun.shadow.bias=-.0002;scene.add(sun)
   let environment:THREE.WebGLRenderTarget|null=null
+  // v4 bloom: neon tubes, signs, lamps and boost flames glow. Off in lite; dropped automatically
+  // (before any fallback to 2D) if the phone cannot hold the frame rate with it.
+  let composer:EffectComposer|null=null,renderPass:RenderPass|null=null,bloomSlow=0
+  if(!lite){
+    composer=new EffectComposer(renderer);renderPass=new RenderPass(scene,camera);composer.addPass(renderPass)
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(256,256),night?.8:.32,.5,night?.85:1.7));composer.addPass(new OutputPass())
+    parent.dataset.bloom='on'
+  }
   scene.environmentIntensity=.45
   const loader=new THREE.TextureLoader(),textures:THREE.Texture[]=[]
   const texture=(url:string,color=false)=>{const t=loader.load(url,loaded=>{if(disposed)loaded.dispose();else wake()},undefined,()=>{if(!disposed)parent.dataset.textureFallback='true'});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=lite?1:Math.min(renderer.capabilities.getMaxAnisotropy(),prefs.quality==='high'?8:4);if(color)t.colorSpace=THREE.SRGBColorSpace;textures.push(t);return t}
   const asphalt=new THREE.MeshStandardMaterial({map:texture('/arcade/kart/asphalt.webp',true),normalMap:lite?null:texture('/arcade/kart/asphalt-normal.webp'),normalScale:new THREE.Vector2(.3,.3),color:venue.road,roughness:venue.id==='night'?.4:.86,metalness:.03,side:THREE.DoubleSide})
-  addVenue(scene,TRACKS[read().track],asphalt,shadows,venue)
+  const venueArt=addVenue(scene,TRACKS[read().track],asphalt,shadows,venue)
+  // v4 sky: a vertical gradient instead of a flat clear colour (seen at the horizon and in first person).
+  const sky=canvasTexture(4,256,c=>{const g=c.createLinearGradient(0,0,0,256);g.addColorStop(0,night?'#03070f':new THREE.Color(venue.sky).multiplyScalar(.55).getStyle());g.addColorStop(.62,venue.sky);g.addColorStop(1,night?'#2a2340':venue.sun);c.fillStyle=g;c.fillRect(0,0,4,256)});scene.background=sky
+  const landmarks=lite?null:addLandmarks(scene,TRACKS[read().track],night?5:3)
   const stageTop=lite?null:addTrackside(scene,TRACKS[read().track])
   if(night&&!lite)addNightLights(scene,TRACKS[read().track])
   const lasers=night&&!lite&&stageTop?addStageLasers(scene,stageTop):null
@@ -311,7 +389,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const paddock=lite?null:addPaddock(scene),celebration=lite?null:createCelebration(scene),crowdMatrix=new THREE.Matrix4()
   let celebrated=false
   const cars=read().cars.map((car,id)=>{
-    const color=car.build.color,model=buildKart(car.build,id);if(night&&!lite)addHeadlights(model.root);scene.add(model.root)
+    const color=car.build.color,model=buildKart(car.build,id);if(night&&!lite)addHeadlights(model.root);model.root.add(contactShadow());scene.add(model.root)
     const label=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(256,64,c=>{c.fillStyle='#0b2029d9';c.fillRect(0,0,256,64);c.fillStyle=color;c.font='900 37px Arial';c.textAlign='center';c.fillText(read().mode==='race'&&id>0?`CREW ${id}`:`P${id+1}`,128,45)}),depthTest:false}));label.scale.set(39,10,1);scene.add(label)
     return {...model,label,previousAngle:car.angle,lastHealth:1,lastImpacts:0,burstAt:-10000}
   })
@@ -333,6 +411,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     if(canvasChanged){
       lastCanvasWidth=r.width;lastCanvasHeight=r.height
       renderer.setSize(r.width,r.height,false)
+      if(composer){composer.setPixelRatio(activeDpr);composer.setSize(r.width,r.height)}
       cockpitCamera.aspect=r.width/r.height
       cockpitCamera.fov=cockpitFov(cockpitCamera.aspect)
       cockpitCamera.updateProjectionMatrix()
@@ -426,6 +505,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       if(paddock.led.last!==text+sub){paddock.led.last=text+sub;paddock.led.draw(text,sub)}
     }
     smoke?.step(now)
+    if(!reduced.matches){venueArt.sea.offset.set(now*.000006,now*.000004);landmarks?.spin.forEach((o,i)=>{if(o instanceof THREE.Mesh&&o.geometry.type==='PlaneGeometry'){const map=(o.material as THREE.MeshStandardMaterial).map;map?.offset.set(now*.00004,0)}else o.rotation.y=now*(i%2?.0009:.0021)})}
     if(celebration){
       if(s.cars[0].finishedAt===null)celebrated=false
       else if(!celebrated){celebrated=true;if(!reduced.matches)celebration.fire(new THREE.Vector3(s.cars[0].x-500,5,s.cars[0].y-360),now)}
@@ -437,9 +517,12 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     const paintAt=performance.now()
     try{
       if(!environment){const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();try{environment=pmrem.fromScene(room,.04);scene.environment=environment.texture}finally{room.dispose();pmrem.dispose()}}
-      renderer.render(scene,firstPerson?cockpitCamera:camera)
+      if(composer&&renderPass){renderPass.camera=firstPerson?cockpitCamera:camera;composer.render(dt/1000)}
+      else renderer.render(scene,firstPerson?cockpitCamera:camera)
     }catch{onFailure();return}
-    slowFrames=performance.now()-paintAt>95?slowFrames+1:0
+    const paint=performance.now()-paintAt
+    if(composer){bloomSlow=dt>34||paint>30?bloomSlow+1:Math.max(0,bloomSlow-1);if(bloomSlow>45){composer.dispose();composer=null;renderPass=null;parent.dataset.bloom='dropped'}}
+    slowFrames=paint>95?slowFrames+1:0
     if(prefs.quality==='auto'&&slowFrames>=3&&['playing','countdown'].includes(s.phase)){parent.dataset.compatibleReason='slow-render';onFailure();return}
     if(now-lastReport>1000){lastReport=now;parent.dataset.drawCalls=String(renderer.info.render.calls);parent.dataset.triangles=String(renderer.info.render.triangles)}
     if(['playing','countdown'].includes(s.phase))frame=requestAnimationFrame(render)
@@ -451,6 +534,6 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     if(disposed)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost)
     const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),allTextures=new Set<THREE.Texture>(textures)
     scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Sprite){if('geometry' in o)geometries.add(o.geometry);const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){materials.add(m);for(const value of Object.values(m))if(value instanceof THREE.Texture)allTextures.add(value)}}})
-    geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());allTextures.forEach(t=>t.dispose());environment?.dispose();renderer.dispose();renderer.domElement.remove();delete parent.dataset.drawCalls;delete parent.dataset.triangles
+    geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());allTextures.forEach(t=>t.dispose());environment?.dispose();composer?.dispose();sky.dispose();renderer.dispose();renderer.domElement.remove();delete parent.dataset.drawCalls;delete parent.dataset.triangles
   }}
 }

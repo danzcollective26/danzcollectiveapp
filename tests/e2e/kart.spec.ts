@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
 })
 test('Kart opens from the library, drives, pauses and returns',async({page})=>{
   await page.goto('/test')
-  await page.getByRole('button',{name:/04 \/ NUEVO · RACING LOCAL DANZPORTER/}).click()
+  await page.getByRole('button',{name:/KARTS · 5 CIRCUITOS DANZPORTER/}).click()
   const game=page.getByRole('region',{name:'DANZPORTER',exact:true})
   await expect(game.locator('.kart-board')).toHaveAttribute('data-ready','true',{timeout:15000})
   await game.getByRole('button',{name:'SALIR A PISTA',exact:true}).click()
@@ -21,7 +21,7 @@ test('Kart opens from the library, drives, pauses and returns',async({page})=>{
   await expect(game).toHaveAttribute('data-elapsed',paused!)
   await game.getByRole('button',{name:'Salir de DANZPORTER',exact:true}).click()
   await expect(page.getByRole('region',{name:'Biblioteca ARCADANZ',exact:true})).toBeVisible()
-  await expect(page.getByRole('button',{name:/04 \/ RACING · TRES MODOS DANZPORTER/})).toBeVisible()
+  await expect(page.getByRole('button',{name:/03 \/ RACING · 5 CIRCUITOS DANZPORTER/})).toBeVisible()
 })
 test('Kart local duel exposes opposed, independent sticks and clears on rotation',async({page})=>{
   await page.setViewportSize({width:390,height:844})
@@ -150,4 +150,13 @@ test('The racing pedal stays engaged when keyboard releases but a touch-like poi
   await page.mouse.up()
   await game.getByRole('button',{name:'PAUSAR',exact:true}).click()
   await expect(game).toHaveAttribute('data-phase','paused')
+})
+test('The three new circuits load in 3D with their names',async({page})=>{
+  await page.goto('/test?seccion=arcade&juego=kart')
+  await menuTab(page,'CIRCUITO')
+  for(const [name,id] of [['DROP SPEEDWAY','speedway'],['CURVA DEL VINILO','vinilo'],['TERRAZA 6AM','terraza']]){
+    await selectReel(page,'Circuito de DANZPORTER',name)
+    await expect(page.locator('.kart-game')).toHaveAttribute('data-track',id)
+    await expect(page.locator('.kart-board')).toHaveAttribute('data-ready','true',{timeout:15000})
+  }
 })

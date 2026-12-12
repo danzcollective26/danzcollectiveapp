@@ -1,4 +1,4 @@
-import { ROAD_WIDTH, TRACKS, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race } from './engine'
+import { ROAD_WIDTH, TRACKS, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race } from './engine'
 import { driverLook, VENUES } from './garage'
 import type { KartPreferences } from './preferences'
 import { cameraPoint, clipNear, cockpitFov, cockpitPose, type CameraPoint } from './camera'
@@ -36,8 +36,9 @@ export function createCockpitRenderer(parent:HTMLElement,read:()=>Race,advance:(
   }
   for(let n=0;n<40;n++)staticFaces.push({points:quad(pitPoint(track,n/40),pitPoint(track,(n+1)/40),-20,20,5.4),color:n%2?'#626951':'#59614f'})
   staticFaces.push(...cuboid(450,200,255,35,42,'#647568'),...cuboid(450,200,267,44,5,'#a1aa93',0,47))
-  for(const [x,z,color]of [[945,250,'#768e83'],[920,600,'#bc906d'],[80,60,'#718b7b']]as const)staticFaces.push(...cuboid(x,z,76,38,37,color))
+  for(const [x,z,color]of [[945,250,'#768e83'],[920,600,'#bc906d'],[80,60,'#718b7b']]as const)if(clearOfTrack(track,x,z,50))staticFaces.push(...cuboid(x,z,76,38,37,color))
   for(const [x,z,h]of [[85,125,89],[910,637,85],[310,665,74],[620,58,80],[72,590,94]]){
+    if(!clearOfTrack(track,x,z,30))continue
     staticFaces.push(...cuboid(x,z,4,4,h,'#8a7859'))
     for(let n=0;n<6;n++){const a=n*Math.PI/3;staticFaces.push({points:[vertex(x,z,h+4),vertex(x+Math.cos(a)*30,z+Math.sin(a)*30,h-8),vertex(x+Math.cos(a+.8)*25,z+Math.sin(a+.8)*25,h-14)],color:n%2?'#66724e':'#465e47'})}
   }
