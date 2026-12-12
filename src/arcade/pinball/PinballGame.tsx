@@ -175,7 +175,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   return <section ref={section} className="pinball-game" aria-label={`${def.name}, pinball`} data-phase={game.phase} data-score={game.score} data-ball={game.ball} data-table={tableId ?? ''} style={style}>
     <header className="pinball-top">
       <button type="button" onClick={onBack} aria-label="Salir del pinball">← ARCADE</button>
-      <div><strong>{tableId ? def.name : 'JOKANO2HANDS'}</strong><span>{tableId ? def.venue.toUpperCase() : 'SALAS DEL COLECTIVO'}</span></div>
+      <div><strong>{tableId ? def.name : 'TwoHandsJokano'}</strong><span>{tableId ? def.venue.toUpperCase() : 'SALAS DEL COLECTIVO'}</span></div>
       <button type="button" onClick={() => setPaused(p => !p)} disabled={!running}>{paused ? 'SEGUIR' : 'PAUSA'}</button>
     </header>
     <div className="pinball-dmd" aria-live="polite">
@@ -200,7 +200,8 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     </div>}
     {!tableId && !running && <div className="pinball-overlay" role="dialog" aria-label="Elegir mesa">
       <div className="pinball-card pinball-tables">
-        <span className="pinball-kicker">ARCADANZ · PINBALL</span>
+        <img className="pinball-cover" src="/arcade/twohandsjokano-cover.webp" alt="Portada de TwoHandsJokano" width="1086" height="1448" decoding="async"/>
+        <span className="pinball-kicker">TWOHANDSJOKANO · PINBALL</span>
         <h1>ELIGE SALA.</h1>
         <p>Una mesa por cada sala donde ha sonado el colectivo. Consigue PLATA en una para abrir la siguiente.</p>
         <div className="pinball-table-list">

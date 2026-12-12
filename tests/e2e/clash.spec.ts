@@ -5,9 +5,14 @@ const setup = async (page: Page) => page.addInitScript(() => {
   localStorage.setItem('danz-yeppo-welcome-v1', 'done')
   Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError'))
 })
+// The fight runs a fixed 60 Hz step inside the render loop (at most 4 steps per frame), so on a
+// software-rendered 1280×900 canvas sharing the CI runner with other workers, game time runs
+// slower than wall time. These waits measure that the fight advances, not how fast the runner is.
+const FIGHT_WAIT = { timeout: 25_000 }
 const hp = (page: Page, player: 0 | 1) => page.locator(`[data-hp="${player}"]`).evaluate(el => Number((el as HTMLElement).style.getPropertyValue('--v') || '1'))
 
 test('TEKNO K.O. training: walk in with the keyboard, land a hit, pause and leave', async ({ page }) => {
+  test.setTimeout(60_000)
   await setup(page)
   await page.goto('/test?seccion=arcade&juego=danz-clash')
   const menu = page.getByRole('region', { name: 'TEKNO K.O.' })
@@ -15,9 +20,8 @@ test('TEKNO K.O. training: walk in with the keyboard, land a hit, pause and leav
   await expect(menu.getByText(/Los 12 del estudio/)).toBeVisible()
   const roster = menu.locator('.clash-fighters')
   await expect(roster.getByRole('button')).toHaveCount(12)
-  await expect(roster.locator('button img')).toHaveCount(6)
-  await expect(roster.getByRole('button', { name: /próximamente/ })).toHaveCount(6)
-  await expect(roster.getByRole('button', { name: 'M$M: próximamente' })).toBeDisabled()
+  await expect(roster.locator('button img')).toHaveCount(12)
+  await expect(roster.getByRole('button', { name: /próximamente/ })).toHaveCount(0)
   // Picking: P1 first, then the rival; the VS preview follows the choice.
   await roster.getByRole('button', { name: /^CHICHA-BASS/ }).click()
   await roster.getByRole('button', { name: /^MONOLITO/ }).click()
@@ -33,7 +37,7 @@ test('TEKNO K.O. training: walk in with the keyboard, land a hit, pause and leav
   await expect(fight.getByRole('button', { name: 'P1 GOLPE' })).toBeVisible()
   await expect(fight.getByRole('button', { name: 'P2 GOLPE' })).toHaveCount(0)
   await page.keyboard.down('KeyD')
-  await expect.poll(async () => { await page.keyboard.press('KeyF'); return hp(page, 1) }, { timeout: 8000, intervals: [120] }).toBeLessThan(1)
+  await expect.poll(async () => { await page.keyboard.press('KeyF'); return hp(page, 1) }, { ...FIGHT_WAIT, intervals: [120] }).toBeLessThan(1)
   await page.keyboard.up('KeyD')
   await fight.getByRole('button', { name: 'Pausa' }).click()
   const pause = page.getByRole('dialog', { name: 'Pausa' })
@@ -65,13 +69,14 @@ test('the library opens TEKNO K.O. and local duel shows one control set per play
 })
 
 test('touch buttons drive the CPU fight and the round clock runs', async ({ page }) => {
+  test.setTimeout(60_000)
   await setup(page)
   await page.goto('/test?seccion=arcade&juego=tekno-ko')
   await page.getByRole('button', { name: 'CONTRA LA MÁQUINA' }).click()
   await page.getByRole('button', { name: /A PISTA/ }).click()
   const fight = page.getByRole('region', { name: /TEKNO K\.O\. — CONTRA LA MÁQUINA/ })
   await expect(fight.locator('[data-timer]')).toHaveText('60')
-  await expect.poll(() => fight.locator('[data-timer]').textContent(), { timeout: 8000 }).not.toBe('60')
+  await expect.poll(() => fight.locator('[data-timer]').textContent(), FIGHT_WAIT).not.toBe('60')
   const golpe = fight.getByRole('button', { name: 'P1 GOLPE' })
   const box = (await golpe.boundingBox())!
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)

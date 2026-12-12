@@ -72,3 +72,4 @@
 @keyframes pb-levelup-glow{from{filter:brightness(1)}to{filter:brightness(1.8)}}
 @media (prefers-reduced-motion: reduce){.pinball-levelup,.pinball-levelup b{animation:pb-levelup-fade 2.6s linear both}}
 @keyframes pb-levelup-fade{0%,100%{opacity:0}10%,85%{opacity:1}}
+.pinball-cover{display:block;width:auto;max-width:100%;height:auto;max-height:26dvh;margin:0 auto 10px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.6)}

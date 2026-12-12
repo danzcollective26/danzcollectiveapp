@@ -151,7 +151,7 @@ export const TABLES: TableDef[] = [
     palette: { base: 0x0b0c0f, floor: 0x1a1c20, accent: 0x00e5ff, accent2: 0xff2d55, accent3: 0xf5ff3a, rail: 0x3a3d44, css: '#00e5ff' },
   },
   {
-    id: 'jokano', order: 9, name: 'TWO HANDS JOKANO', venue: 'Mesa extra · prototipo', city: 'Afterparty',
+    id: 'jokano', order: 9, name: 'EL AFTER', venue: 'Mesa extra de Jokano', city: 'Afterparty',
     tagline: 'El primer prototipo: club destrozado, la cabina sigue sonando.',
     story: 'Afterparty postapocalíptico. Rampas y loops seguidos suben el multiplicador; dos bancos de dianas despiertan la rabia de Jokano.',
     text: { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'BALL SAVE. Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '', mover: 'JOKANO' },

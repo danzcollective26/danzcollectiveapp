@@ -2,10 +2,10 @@ import { expect, test } from '@playwright/test'
 
 const init = async (page: import('@playwright/test').Page) => page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
 
-test('JOKANO2HANDS opens from the library on El Antro, launches a ball and pauses when hidden', async ({ page }) => {
+test('TwoHandsJokano opens from the library on El Antro, launches a ball and pauses when hidden', async ({ page }) => {
   await init(page)
   await page.goto('/?seccion=arcade')
-  await page.locator('.arcade-choice').filter({ hasText: 'JOKANO2HANDS' }).click()
+  await page.locator('.arcade-choice').filter({ hasText: 'TwoHandsJokano' }).click()
   await expect(page).toHaveURL(/juego=pinball/)
   await expect(page.locator('.pinball-table-card').filter({ hasText: 'MESA 2' })).toBeDisabled()
   await expect(page.locator('.pinball-table-card').filter({ hasText: 'MESA 3' })).toBeDisabled()
