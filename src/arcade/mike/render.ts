@@ -1,5 +1,6 @@
 import { MAP, type Obstacle } from './cities.ts'
 import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
+import { PROPS, PROPS_PX_PER_UNIT, PROPS_URL } from './props3d.ts'
 import { bossesReady, bossSprite, castReady, castSprite, loadCast, type BossSpriteName } from './sprites3d.ts'
 import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSprite, waterSprite, WALK_FRAMES, withScale, zombiSprite, type Sprite } from './sprites.ts'
 
@@ -487,7 +488,29 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   // Street furniture is drawn once into a sprite: drawing a picture is far cheaper than redrawing every path.
   const obstacleCache = new Map<string, { canvas: HTMLCanvasElement; ox: number; oy: number; w: number; h: number }>()
   const OB_SCALE = 1.5, noLight = () => {}
+  // 3D toon street furniture (scripts/mike-money-3d/build_props.py). The props were modelled at these sizes;
+  // any other size, the walls and anything missing keep the 2D drawing.
+  const propsImg = new Image(); propsImg.decoding = 'async'; propsImg.src = PROPS_URL
+  const PROP_SIZE: Record<string, string> = { farola: 'c12', farolillo: 'c12', arbol: 'c12', fuente: 'c70', estatua: 'c46', pagoda: 'c60', terraza: 'r90x60', kiosco: 'r90x60', metro: 'r160x70', puerta: 'r50x50', bicis: 'r100x36' }
+  const PROP_SHADOW: Record<string, number> = { farola: 12, farolillo: 10, arbol: 30, fuente: 76, estatua: 50, pagoda: 70, terraza: 52, kiosco: 52, metro: 86, puerta: 34, bicis: 52 }
+  function prop3d(o: Obstacle) {
+    const p = PROPS[o.look]
+    if (!p || !propsImg.complete || !propsImg.naturalWidth) return false
+    const size = o.kind === 'circle' ? `c${o.r}` : `r${o.w}x${o.h}`
+    if (PROP_SIZE[o.look] !== size) return false
+    const gx = o.kind === 'circle' ? o.x : o.x + o.w / 2, gy = o.kind === 'circle' ? o.y : o.y + o.h / 2, k = 1 / PROPS_PX_PER_UNIT
+    shadow(gx + 4, gy + 4, PROP_SHADOW[o.look] ?? 20)
+    ctx.drawImage(propsImg, p.x, p.y, p.w, p.h, gx - p.ax * k, gy - p.ay * k, p.w * k, p.h * k)
+    return true
+  }
   function bakedObstacle(o: Obstacle, g: Game, anim: number) {
+    if (prop3d(o)) {
+      if (o.look === 'fuente' && o.kind === 'circle' && !reduced) for (let i = 0; i < 2; i++) {
+        const k = ((anim / 1400 + i / 2) % 1), rr = 12 + k * (o.r - 24)
+        ctx.strokeStyle = `rgba(214,241,255,${(0.6 * (1 - k)).toFixed(2)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y + 4, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.stroke()
+      }
+      return
+    }
     const key = o.kind === 'circle' ? `${g.city.id}|${o.look}|${o.r}` : `${g.city.id}|${o.look}|${o.w}|${o.h}`
     let b = obstacleCache.get(key)
     if (!b) {

@@ -914,3 +914,19 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - Escena de jefe con la CPU 4 veces más lenta (incluye simular la partida en la página de prueba): Madrid 40 fps y Pekín 37 fps con los jefes 3D, frente a 36 y 28 fps con los jefes dibujados en código.
   - No se ha probado en un móvil físico.
 - **Cómo revertir:** volver a `cast-3d-v2.webp` y quitar las ramas `bossesReady()` de `render.ts`.
+
+### MM08 · MIKE&MONEY · ciudad en 3D toon (12/12/2026)
+- **Petición:** "Sigsmos" (seguir mejorando MIKE&MONEY).
+- **Antes:** farolas, árboles, fuente, estatua, pagoda, terrazas, quiosco, boca de metro, puerta y bicis se dibujaban con formas de código 2D.
+- **Cambio:**
+  - Modelados en Blender con el mismo estilo toon que Mike, zombis y jefes (`scripts/mike-money-3d/build_props.py`).
+  - Empaquetados en un atlas `public/arcade/mike-money/props-3d-v1.webp` (53 KB) con su manifiesto `src/arcade/mike/props3d.ts`.
+  - `render.ts` los dibuja con sombra. Se mantienen la onda del agua de la fuente y las luces de farolas y farolillos.
+  - La muralla sigue en 2D. Si el atlas no carga, se usa el dibujo anterior.
+  - El atlas se añade al precache offline.
+- **Riesgos:** las colisiones no cambian (mismos círculos y rectángulos). El tamaño visual de algunos props puede no coincidir al píxel con su caja de choque.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9).
+  - Auditoría con la CPU 4 veces más lenta: Madrid 59 fps y Pekín 59 fps, sin errores.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** quitar la llamada a `prop3d()` en `bakedObstacle` de `render.ts`.
