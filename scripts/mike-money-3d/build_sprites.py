@@ -372,6 +372,7 @@ def render_cast(name, builder):
 
 
 CAST = [('mike', build_mike), ('guarda', build_guard)] + [(k, (lambda k=k: build_zombi(k))) for k in LOOKS]
-for name, builder in CAST:
-    if ONLY and name not in ONLY: continue
-    render_cast(name, builder)
+if __name__ == '__main__':
+    for name, builder in CAST:
+        if ONLY and name not in ONLY: continue
+        render_cast(name, builder)

@@ -896,3 +896,21 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Segundo ajuste («lo más fino que puedas»):** pesos del esqueleto rehechos con el cálculo por calor de Blender, cada pierna y cada brazo solo en sus propios huesos, preservación de volumen y una subdivisión para suavizar las curvas. Zancada más larga, cuerpo más de perfil (la cara sigue mirando a cámara) y ancla de los pies fija para que la zapatilla de delante no se salga de la celda.
 - **Pruebas:** `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9). Con la CPU 4 veces más lenta: 55–56 fps. No se ha probado en un móvil físico.
 - **Cómo revertir:** volver a renderizar la fila `mike` con `build_sprites.py --only mike` y empaquetar.
+
+### MM07 · MIKE&MONEY · última vuelta: jefes 3D y Mike en reposo (12/12/2026)
+
+- **Petición:** «Dale una última vuelta pero así muchísimo mejor».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Los dos jefes de ciudad pasan a 3D toon con el mismo sombreado, contorno y cámara que el reparto (`scripts/mike-money-3d/build_bosses.py`, hoja `bosses-3d-v1.webp`, 91 KB):
+    - El Tapón de la M-30: coche amarillo con matrícula M-30 y un zombi que asoma por el techo; se vuelve rojo con faros enfadados al embestir. Las ruedas giran.
+    - El Dragón de papel: cabeza con mandíbula que se abre, bigotes y cuernos dorados; los segmentos del cuerpo son farolillos dorados y rojos con patitas que andan.
+  - Mike tiene una fila de reposo (8 fotogramas, respira y mira a cámara) cuando no se mueve, en vez de quedarse congelado a mitad de paso.
+  - La hoja del reparto pasa a `cast-3d-v3.webp` (con la fila `mikeidle`) para que el móvil no use la caché antigua. Las dos hojas están en la precaché sin conexión.
+  - Si una hoja no carga, el juego sigue dibujando los jefes y a Mike como antes.
+  - No se subió la resolución de las hojas: el lienzo del juego ya limita la densidad a 1,5 y las hojas coinciden con ella; subirla solo gastaría memoria.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9).
+  - Escena de jefe con la CPU 4 veces más lenta (incluye simular la partida en la página de prueba): Madrid 40 fps y Pekín 37 fps con los jefes 3D, frente a 36 y 28 fps con los jefes dibujados en código.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** volver a `cast-3d-v2.webp` y quitar las ramas `bossesReady()` de `render.ts`.

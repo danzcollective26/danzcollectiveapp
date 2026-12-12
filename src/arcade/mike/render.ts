@@ -1,6 +1,6 @@
 import { MAP, type Obstacle } from './cities.ts'
 import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
-import { castReady, castSprite, loadCast } from './sprites3d.ts'
+import { bossesReady, bossSprite, castReady, castSprite, loadCast, type BossSpriteName } from './sprites3d.ts'
 import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSprite, waterSprite, WALK_FRAMES, withScale, zombiSprite, type Sprite } from './sprites.ts'
 
 /**
@@ -123,6 +123,23 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const l = lit(x, y, size)
     blit(b, x, y)
     if (l) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.32 * l.k; blit({ canvas: tinted(b, l.color), ax: b.ax, ay: b.ay }, x, y); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over' }
+  }
+  function flashBlit(b: Blit, x: number, y: number) {
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; blit({ canvas: tinted(b, '#ffffff'), ax: b.ax, ay: b.ay }, x, y); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'
+  }
+  // The dragon's head turns freely, so it is drawn through the world transform from a cached bake.
+  const dragonCache = new Map<string, Sprite>()
+  function dragonSprite(frame: number, k: number): Sprite | null {
+    const dz = dpr * zoom, key = `${frame}|${k.toFixed(3)}|${dz.toFixed(3)}`
+    let s = dragonCache.get(key)
+    if (!s) {
+      const baked = withScale(dz * k, () => bossSprite('dragon', frame, 1, { x: 94, y: 51 }))
+      if (!baked) return null
+      s = { ...baked, w: baked.w * k, h: baked.h * k, ax: baked.ax * k, ay: baked.ay * k }
+      if (dragonCache.size > 24) dragonCache.clear()
+      dragonCache.set(key, s)
+    }
+    return s
   }
   function blit(b: Blit, x: number, y: number) {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -633,6 +650,13 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
 
   function boss(e: Enemy, g: Game, anim: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
     const hit = e.flash > 0
+    if (e.state === 'segment' && bossesReady()) {
+      const odd = (e.segment ?? 0) % 2, frame = reduced ? 0 : Math.floor(anim / 110 + (e.segment ?? 0)) % 4, k = e.r / 22
+      const b = blitFor(`bs|${odd}|${frame}|${e.r}`, k, false, e.r * 0.9, () => bossSprite(odd ? 'seg-b' : 'seg-a', frame, 1)!)
+      blitLit(b, e.x, e.y + e.r * 0.55, e.r)
+      if (hit) flashBlit(b, e.x, e.y + e.r * 0.55)
+      return
+    }
     if (e.state === 'segment') {
       const step = reduced ? 0 : Math.sin(anim / 90 + (e.segment ?? 0)) * 4
       shadow(e.x, e.y + e.r * 0.7, e.r)
@@ -644,7 +668,19 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       ctx.strokeStyle = odd ? '#ffd23f' : '#c8352b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(e.x, e.y - 4, e.r * 0.6, e.r * 0.5, 0, 0, Math.PI * 2); ctx.stroke()
       return
     }
-    if (e.boss === 'dragon') {
+    if (e.boss === 'dragon' && bossesReady()) {
+      // The 3D head faces screen-right; mirror it when heading left so the light stays on top.
+      const a = Math.atan2(e.vy, e.vx), r = e.r, left = Math.cos(a) < 0, frame = reduced ? 1 : Math.floor(anim / 120) % 4
+      const s = dragonSprite(frame, r / 34)
+      shadow(e.x, e.y + r * 0.6, r * 1.3)
+      if (s) {
+        ctx.save(); ctx.translate(e.x, e.y - 6); ctx.rotate(left ? a - Math.PI : a); if (left) ctx.scale(-1, 1)
+        ctx.drawImage(s.canvas, -s.ax, -s.ay, s.w, s.h)
+        if (hit) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6; ctx.drawImage(s.canvas, -s.ax, -s.ay, s.w, s.h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
+        ctx.restore()
+      }
+      light(e.x, e.y, 220, '#ff6a3a', 0.28)
+    } else if (e.boss === 'dragon') {
       const a = Math.atan2(e.vy, e.vx), r = e.r
       shadow(e.x, e.y + r * 0.6, r * 1.3)
       ctx.save(); ctx.translate(e.x, e.y - 6); ctx.rotate(a); if (Math.cos(a) < 0) ctx.scale(1, -1)
@@ -679,6 +715,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
         ctx.restore()
       }
       const face = e.vx < 0 || (aiming && (e.aimX ?? 0) < e.x)
+      if (bossesReady()) {
+        const name: BossSpriteName = charging ? 'tapon-rojo' : 'tapon', frame = reduced ? 0 : Math.floor(anim / (charging ? 45 : 130)) % 4
+        const b = blitFor(`bt|${name}|${frame}|${r}`, r / 44, face, r * 1.5, () => bossSprite(name, frame, 1)!)
+        blitLit(b, e.x, e.y + r * 0.75, r * 2)
+        if (hit) flashBlit(b, e.x, e.y + r * 0.75)
+      } else {
       shadow(e.x, e.y + r * 0.7, r * 1.4)
       ctx.save(); ctx.translate(e.x, e.y); if (face) ctx.scale(-1, 1)
       const bounce = charging && !reduced ? Math.sin(anim / 40) * 2 : 0
@@ -695,6 +737,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       ctx.fillStyle = '#1b2a6b'; ctx.font = `900 ${Math.round(r * 0.2)}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('M-30', 0, r * 0.28)
       ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.ellipse(r * 1.28, -r * 0.08, 6, 9, 0, 0, Math.PI * 2); ctx.fill()
       ctx.restore()
+      }
       light(e.x + (face ? -1 : 1) * r * 1.6, e.y, 160, '#fff3b0', 0.4)
       if (!reduced && Math.sin(anim / 90) > 0.5) { ctx.font = '400 20px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#0b0910'; ctx.strokeText('¡PIIII!', e.x, e.y - r * 1.2); ctx.fillStyle = '#ffd23f'; ctx.fillText('¡PIIII!', e.x, e.y - r * 1.2) }
     } else {
@@ -722,7 +765,10 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const blink = m.invuln > 0 && !reduced && Math.floor(now / 70) % 2 === 0
     if (blink) ctx.globalAlpha = 0.45
     const ready = face.complete && face.naturalWidth > 0
-    blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.94, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
+    // Standing still: the 3D Mike breathes and faces the camera instead of freezing mid-stride.
+    const idle = !moving && castReady(), idleFrame = reduced ? 0 : Math.floor(now / 190) % WALK_FRAMES
+    if (idle) blitLit(blitFor(`mi|${idleFrame}`, 0.94, m.face < 0, 18, () => castSprite('mikeidle', idleFrame, 1.18)!), m.x, m.y + 14, 40)
+    else blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.94, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
     ctx.globalAlpha = 1
     light(m.x, m.y, 330, '#ffe7a8', 0.18)
     if (m.rooted > 0) { ctx.font = '400 16px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText('✦ POSANDO ✦', m.x, m.y - 56); ctx.fillStyle = '#ffffff'; ctx.fillText('✦ POSANDO ✦', m.x, m.y - 56) }

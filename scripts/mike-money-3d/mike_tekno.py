@@ -9,6 +9,7 @@ enlarges the head x1.5 for readability, plants flat shoes under the ankles and r
 (relaxed arms, knee bend on the swing leg) with the same 3/4 camera as build_sprites.py.
 
 Run:  python3 scripts/mike-money-3d/mike_tekno.py --blend <path>/tekno-ko-mesm-v1.blend --out /tmp/mm3d/frames
+      (add --idle for the standing row, mikeidle-*.png)
 then  python3 scripts/mike-money-3d/pack_atlas.py
 """
 import math, os, sys
@@ -176,13 +177,37 @@ up = cam.rotation_euler.to_matrix() @ Vector((0, 1, 0)); cam.location = cam.loca
 
 os.makedirs(OUT, exist_ok=True)
 DEPTH = 0.0
+def idle(f):
+    # Standing at ease: a slow breath, weight shifting a touch, hands loose.
+    t = f / FRAMES * math.tau
+    P = {'pelvis': V(0, 0, 1), 'chest': V(0, -0.04 - 0.02 * math.sin(t), 1), 'head': V(0, -0.03, 1)}
+    for side, sgn in (('L', 1), ('R', -1)):
+        P['thigh_' + side] = V(sgn * 0.07, 0.0, -1); P['shin_' + side] = V(sgn * 0.02, 0.03, -1)
+        P['upper_' + side] = V(sgn * (0.2 + 0.015 * math.sin(t)), 0.02, -1)
+        P['fore_' + side] = V(sgn * 0.08, -0.3, -1)
+    P['tilt'] = {'chest': (0, 0, 2 * math.sin(t)), 'head': (HX + 2 * math.sin(t), 0, HZ)}
+    return P
+
+POSE, NAME = (idle, 'mikeidle') if '--idle' in ARGS else (walk, 'mike')
 for f in range(FRAMES):
-    tk_rig.pose_char('MK', walk(f)); bpy.context.window.scene = sc; root.location = (0, 0, 0); bpy.context.view_layer.update()
+    tk_rig.pose_char('MK', POSE(f)); bpy.context.window.scene = sc; root.location = (0, 0, 0); bpy.context.view_layer.update()
     aL = root.matrix_world @ arm.pose.bones['shin_L'].tail; aR = root.matrix_world @ arm.pose.bones['shin_R'].tail
     DEPTH = max(DEPTH, (aL.y + aR.y) / 2 - min(aL.y, aR.y) + 0.06)
 print('depth', DEPTH)
+def idle(f):
+    # Standing at ease: a slow breath, weight shifting a touch, hands loose.
+    t = f / FRAMES * math.tau
+    P = {'pelvis': V(0, 0, 1), 'chest': V(0, -0.04 - 0.02 * math.sin(t), 1), 'head': V(0, -0.03, 1)}
+    for side, sgn in (('L', 1), ('R', -1)):
+        P['thigh_' + side] = V(sgn * 0.07, 0.0, -1); P['shin_' + side] = V(sgn * 0.02, 0.03, -1)
+        P['upper_' + side] = V(sgn * (0.2 + 0.015 * math.sin(t)), 0.02, -1)
+        P['fore_' + side] = V(sgn * 0.08, -0.3, -1)
+    P['tilt'] = {'chest': (0, 0, 2 * math.sin(t)), 'head': (HX + 2 * math.sin(t), 0, HZ)}
+    return P
+
+POSE, NAME = (idle, 'mikeidle') if '--idle' in ARGS else (walk, 'mike')
 for f in range(FRAMES):
-    tk_rig.pose_char('MK', walk(f))
+    tk_rig.pose_char('MK', POSE(f))
     bpy.context.window.scene = sc
     place_feet()
     root.location = (0, 0, 0); bpy.context.view_layer.update()
@@ -191,7 +216,7 @@ for f in range(FRAMES):
     aL = root.matrix_world @ arm.pose.bones['shin_L'].tail; aR = root.matrix_world @ arm.pose.bones['shin_R'].tail
     hip = Vector(((aL.x + aR.x) / 2, (aL.y + aR.y) / 2 - DEPTH, 0))  # steady anchor that keeps the nearest foot in the cell
     root.location = (-hip.x, -hip.y, -z0); bpy.context.view_layer.update()
-    sc.render.filepath = os.path.join(OUT, f'mike-{f}.png')
+    sc.render.filepath = os.path.join(OUT, f'{NAME}-{f}.png')
     bpy.ops.render.render(write_still=True)
     print('frame', f, 'height', round((z1 - z0) * UPM, 1), flush=True)
 if '--save' in ARGS: bpy.ops.wm.save_as_mainfile(filepath='/tmp/mk3/mike-posed.blend')
