@@ -1,7 +1,7 @@
 import { DEFAULT_BUILD, KART_COLORS, buildKey, kartStats, normalizeBuild, type KartBuild } from './garage.ts'
 
 export type KartMode = 'race' | 'duel' | 'time'
-export type TrackId = 'dock' | 'backstage'
+export type TrackId = 'dock' | 'backstage' | 'speedway' | 'vinilo' | 'terraza'
 export type Point = { x: number; y: number }
 export type KartInput = { turn: number; drift: boolean; brake: boolean; throttle?:number; pit?:boolean; vector?: Point }
 export type Track = { id: TrackId; name: string; subtitle: string; points: Point[]; length: number; lengths: number[]; accent: string }
@@ -50,6 +50,11 @@ function makeTrack(id: TrackId, name: string, subtitle: string, accent: string, 
 export const TRACKS: Record<TrackId, Track> = {
   dock: makeTrack('dock', 'AFTERHOURS DOCK', 'El último ferry sale contigo.', '#c9f56d', [[740,625],[500,625],[220,580],[120,420],[155,235],[310,125],[570,120],[760,135],[825,175],[850,235],[825,295],[760,320],[620,275],[430,280],[365,310],[340,360],[360,415],[420,450],[500,465],[700,475],[820,475],[873,497],[895,550],[873,603],[820,625]]),
   backstage: makeTrack('backstage', 'BACKSTAGE RING', 'Flightcases fuera. Cero excusas.', '#82dadd', [[740,625],[500,625],[215,580],[120,420],[160,230],[310,120],[440,125],[560,165],[680,140],[770,130],[835,165],[865,220],[850,280],[805,320],[735,330],[620,300],[520,300],[450,295],[390,320],[365,380],[390,440],[450,465],[530,475],[740,475],[820,475],[873,497],[895,550],[873,603],[820,625]]),
+  // Circuits added in v4. Same start straight and service lane as the originals; every
+  // bend is built from arcs of radius 80+ so the kerbs never fold (see tests/kart.test.ts).
+  speedway: makeTrack('speedway', 'DROP SPEEDWAY', 'Recta a 127 BPM. Gas a fondo.', '#ffb627', [[740,625],[500,625],[260,625],[145,580],[105,470],[115,330],[150,200],[240,110],[420,95],[620,95],[780,110],[870,175],[905,290],[880,370],[850,435],[873,497],[895,550],[873,603],[820,625]]),
+  vinilo: makeTrack('vinilo', 'CURVA DEL VINILO', 'Dos eses, como un scratch.', '#ff6fa8', [[740,625],[500,625],[300,625],[180,625],[116,599],[90,535],[116,471],[180,445],[240,445],[295,422],[318,367],[295,312],[240,289],[180,289],[108,259],[78,187],[108,115],[180,85],[320,85],[480,85],[640,85],[780,85],[844,111],[870,175],[844,239],[780,265],[700,265],[640,290],[615,350],[640,410],[700,435],[800,445],[873,497],[895,550],[873,603],[820,625]]),
+  terraza: makeTrack('terraza', 'TERRAZA 6AM', 'Tres horquillas y amanece.', '#ba9efa', [[740,625],[500,625],[300,625],[170,625],[113,602],[90,545],[113,488],[170,465],[300,465],[520,470],[670,470],[727,446],[751,389],[727,332],[670,308],[560,305],[350,310],[220,295],[150,240],[150,160],[220,105],[400,95],[600,95],[780,105],[870,160],[895,260],[890,380],[890,470],[895,550],[873,603],[820,625]]),
 }
 
 export function trackPoint(track: Track, progress: number): Point & { angle: number } {
@@ -71,6 +76,8 @@ export function projectTrack(track: Track, point: Point) {
   }
   return best
 }
+/** Decor (containers, palms, floodlights) is only placed where it leaves the road and its kerbs clear. */
+export function clearOfTrack(track: Track, x: number, y: number, margin: number) { return projectTrack(track, { x, y }).distance > ROAD_WIDTH/2+margin }
 export function createRace(mode: KartMode = 'race', track: TrackId = 'dock',builds:readonly KartBuild[]=[]): Race {
   const course = TRACKS[track], count = mode === 'race' ? 4 : mode === 'duel' ? 2 : 1
   const cars = Array.from({ length: count }, (_, id): Car => {

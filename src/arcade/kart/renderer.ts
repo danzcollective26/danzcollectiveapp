@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { KART_WIDTH as W, KART_HEIGHT as H, ROAD_WIDTH, TRACKS, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race, type Track } from './engine'
+import { KART_WIDTH as W, KART_HEIGHT as H, ROAD_WIDTH, TRACKS, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race, type Track } from './engine'
 import { cabezonPose } from './bigHead'
 import { driverLook,VENUES,type KartBuild } from './garage'
 import { drawHeadArt, watchPortrait } from './head/drawHead'
@@ -43,8 +43,8 @@ function mapArt(c: CanvasRenderingContext2D, track: Track,venue:typeof VENUES[nu
   rounded(c,328,185,260,40,8,'#0006');rounded(c,322,179,260,40,8,'#18262a');rounded(c,326,183,252,31,6,venue.curb);
   c.fillStyle='#1c2c2d';c.font='900 26px Arial';c.textAlign='left';c.fillText('DANZPORTER',339,207);flower(c,551,198,13,'#273a35')
   c.fillStyle='#b9c7b8';c.font='bold 8px Arial';c.fillText(venue.name,340,219)
-  for(const [x,y] of [[660,250],[690,254],[720,258]]){rounded(c,x+5,y+6,24,45,3,'#060e15');rounded(c,x,y,24,45,3,'#53646a');for(let k=0;k<5;k++){c.fillStyle='#aebcb551';c.fillRect(x+3,y+4+k*8,18,2)}}
-  for(const [x,y] of [[75,90],[910,595],[300,650],[500,65]]){for(let j=0;j<6;j++){c.save();c.translate(x,y);c.rotate(j*Math.PI/3);c.fillStyle=j%2?'#526c48':'#3a563e';c.beginPath();c.ellipse(0,12,5,23,.2,0,Math.PI*2);c.fill();c.restore()}c.fillStyle='#8b9871';c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill()}
+  for(const [x,y] of [[660,250],[690,254],[720,258]]){if(!clearOfTrack(track,x+12,y+22,36))continue;rounded(c,x+5,y+6,24,45,3,'#060e15');rounded(c,x,y,24,45,3,'#53646a');for(let k=0;k<5;k++){c.fillStyle='#aebcb551';c.fillRect(x+3,y+4+k*8,18,2)}}
+  for(const [x,y] of [[75,90],[910,595],[300,650],[500,65]]){if(!clearOfTrack(track,x,y,8))continue;for(let j=0;j<6;j++){c.save();c.translate(x,y);c.rotate(j*Math.PI/3);c.fillStyle=j%2?'#526c48':'#3a563e';c.beginPath();c.ellipse(0,12,5,23,.2,0,Math.PI*2);c.fill();c.restore()}c.fillStyle='#8b9871';c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill()}
   // Warm floodlights with translucent pools, no realtime blur or shaders.
   for(const [x,y] of [[190,68],[760,76],[80,585],[915,480]]){const glow=c.createRadialGradient(x,y,0,x,y,86);glow.addColorStop(0,'#fae8ae18');glow.addColorStop(1,'#fae8ae00');c.fillStyle=glow;c.fillRect(x-86,y-86,172,172);rounded(c,x-14,y-3,28,6,2,'#09171b');rounded(c,x-11,y-4,22,3,1,'#ffe1a5')}
   const pit=pitPoint(track,.5);rounded(c,pit.x-62,pit.y-35,124,15,3,'#16292d');c.fillStyle='#efc76c';c.font='900 13px Arial';c.textAlign='center';c.fillText('BOXES / CREW',pit.x,pit.y-23)
