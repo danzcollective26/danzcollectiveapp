@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { MOVER, RETURN_GUIDES, rampGeometry, type TableDef } from './tables'
 
 /**
@@ -50,9 +51,18 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   // Materials.
   const chrome = keep(new THREE.MeshStandardMaterial({ color: 0xdfe2ea, metalness: 1, roughness: 0.16 }))
   const blackMetal = keep(new THREE.MeshStandardMaterial({ color: 0x15151a, metalness: 0.6, roughness: 0.4 }))
-  const wood = keep(new THREE.MeshStandardMaterial({ color: 0x1a1214, metalness: 0.1, roughness: 0.55 }))
+  // Cabinet wood: dark stained grain painted into a small canvas (no image files).
+  const woodTex = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512
+    const g = c.getContext('2d')!; g.fillStyle = '#2a1a14'; g.fillRect(0, 0, 256, 512)
+    let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let i = 0; i < 260; i++) { const x = rnd() * 256; g.strokeStyle = rnd() > 0.5 ? 'rgba(10,5,3,0.45)' : 'rgba(120,80,55,0.18)'; g.lineWidth = 0.6 + rnd() * 2; g.beginPath(); for (let y = 0; y <= 512; y += 16) g.lineTo(x + Math.sin(y / 60 + i) * 3, y); g.stroke() }
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); return t
+  })()
+  const wood = keep(new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb08a78, metalness: 0, roughness: 0.38 }))
   const plastic = keep(new THREE.MeshPhysicalMaterial({ color: 0xf6f2ea, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.15 }))
   const rubber = keep(new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.8 }))
+  const whiteRubber = keep(new THREE.MeshStandardMaterial({ color: 0xece9e2, roughness: 0.65 }))
   const accent = keep(new THREE.MeshStandardMaterial({ color: P.accent, emissive: P.accent, emissiveIntensity: 0.35, roughness: 0.35 }))
   const accent3 = keep(new THREE.MeshStandardMaterial({ color: P.accent3, emissive: P.accent3, emissiveIntensity: 0.3, roughness: 0.3 }))
 
@@ -64,7 +74,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   field.rotation.x = -Math.PI / 2; field.receiveShadow = true; scene.add(field)
 
   const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, rotY = 0) => {
-    const m = new THREE.Mesh(keep(new THREE.BoxGeometry(w, h, d)), mat); m.position.set(x, y, z); m.rotation.y = rotY; m.castShadow = true; m.receiveShadow = true; scene.add(m); return m
+    const m = new THREE.Mesh(keep(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.42)), mat); m.position.set(x, y, z); m.rotation.y = rotY; m.castShadow = true; m.receiveShadow = true; scene.add(m); return m
   }
   /** A wall or rail between two physics points. */
   const rail = (x1: number, y1: number, x2: number, y2: number, mat: THREE.Material, h = 1.3, t = 0.55) => {
@@ -74,9 +84,13 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
 
   // Cabinet: wooden sides, arch and apron.
   box(1.2, 3.2, 70, wood, -18.6, 1.6, 2); box(1.2, 3.2, 70, wood, 18.6, 1.6, 2)
-  for (let i = 0; i < 14; i++) {
-    const a1 = Math.PI + (i / 14) * Math.PI, a2 = Math.PI + ((i + 1) / 14) * Math.PI
-    rail(180 + Math.cos(a1) * 174, 124 + Math.sin(a1) * 116, 180 + Math.cos(a2) * 174, 124 + Math.sin(a2) * 116, chrome, 1.6, 0.6)
+  // Top arch: one smooth chrome band (it used to be 14 straight segments).
+  {
+    const band = new THREE.Shape(), N = 96, pt = (a: number, k: number) => new THREE.Vector2(W(180 + Math.cos(a) * (174 + k)), -Z(124 + Math.sin(a) * (116 + k)))
+    for (let i = 0; i <= N; i++) { const v = pt(Math.PI + i / N * Math.PI, 3.5); if (i) band.lineTo(v.x, v.y); else band.moveTo(v.x, v.y) }
+    for (let i = N; i >= 0; i--) { const v = pt(Math.PI + i / N * Math.PI, -3.5); band.lineTo(v.x, v.y) }
+    const g = keep(new THREE.ExtrudeGeometry(band, { depth: 1.5, steps: 1, curveSegments: 4, bevelEnabled: true, bevelSize: 0.22, bevelThickness: 0.22, bevelSegments: 4 }))
+    const m = new THREE.Mesh(g, chrome); m.rotation.x = -Math.PI / 2; m.castShadow = true; scene.add(m)
   }
   box(37.2, 1.6, 3, wood, 0, 0.8, 33.5)
   // LED strips along the top of the side walls, in the table's colours.
@@ -108,7 +122,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   rail(40, 456, 40, 520, chrome, 1.1, 0.4); rail(286, 456, 286, 520, chrome, 1.1, 0.4)
   rail(62, 170, 62, 300, chrome); rail(262, 170, 262, 300, chrome)
   for (const [x1, y1, x2, y2] of L.guides) rail(x1, y1, x2, y2, chrome)
-  const guideMeshes = RETURN_GUIDES.map(([x1, y1, x2, y2]) => rail(x1, y1, x2, y2, accent3, 1.3, 0.7))
+  const guideMeshes = RETURN_GUIDES.map(([x1, y1, x2, y2]) => rail(x1, y1, x2, y2, chrome, 1.3, 0.7))
   // Raised wire ramp (habitrail): four chrome wires around the ball's path, ribs, posts down to the playfield
   // and a lit arch over the mouth. The physics moves a riding ball along the same path and height.
   const rampArches: THREE.MeshStandardMaterial[] = []
@@ -147,7 +161,15 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     m.rotation.x = -Math.PI / 2; m.castShadow = true; scene.add(m); return m
   }
   const slings = [sling([[69, 453], [95, 505], [69, 505]], P.accent), sling([[258, 453], [258, 505], [232, 505]], P.accent)]
-  rail(69, 453, 95, 505, rubber, 1.0, 0.35); rail(258, 453, 232, 505, rubber, 1.0, 0.35)
+  // Each sling has three chrome posts with a white rubber ring stretched around them, like a real table.
+  for (const tri of [[[69, 453], [95, 505], [69, 505]], [[258, 453], [258, 505], [232, 505]]] as [number, number][][]) {
+    const cx = tri.reduce((a, q) => a + q[0], 0) / 3, cy = tri.reduce((a, q) => a + q[1], 0) / 3
+    const corners = tri.map(([x, y]) => { const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy); return [x + dx / l * 2.5, y + dy / l * 2.5] as [number, number] })
+    for (const [x, y] of corners) { const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.32, 0.32, 1.6, 14)), chrome); post.position.set(W(x), 0.8, Z(y)); post.castShadow = true; scene.add(post) }
+    const ring: THREE.Vector3[] = []
+    corners.forEach(([x, y], i) => { for (let k = 0; k < 10; k++) { const [nx, ny] = corners[(i + 1) % 3], t = k / 10; ring.push(new THREE.Vector3(W(x + (nx - x) * t), 0.7, Z(y + (ny - y) * t))) } })
+    const tube = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true, 'centripetal', 0.2), 90, 0.24, 8, true)), whiteRubber); tube.castShadow = true; scene.add(tube)
+  }
 
   // Pop bumpers.
   const pops: { cap: THREE.Mesh; mat: THREE.MeshStandardMaterial; light: THREE.PointLight | null; y: number }[] = []
@@ -165,6 +187,17 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     }
     const merged = mergeGeometries(parts.map(p => p.toNonIndexed()), false)!; parts.forEach(p => p.dispose()); return keep(merged)
   })()
+  // Pop bumper cap: a printed star over the table colour under clear plastic.
+  const capTop = (() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128
+    const g = c.getContext('2d')!, col = '#' + P.accent.toString(16).padStart(6, '0'), col2 = '#' + P.accent2.toString(16).padStart(6, '0')
+    const grad = g.createRadialGradient(54, 50, 6, 64, 64, 64); grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.3, col); grad.addColorStop(1, '#1a0a14'); g.fillStyle = grad; g.fillRect(0, 0, 128, 128)
+    g.fillStyle = col2; g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 18 : 42; g.lineTo(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr) } g.closePath(); g.fill()
+    g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 3; g.stroke()
+    g.font = '900 18px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.fillText('DANZ', 64, 71)
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
+    return keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.15, clearcoat: 1 }))
+  })()
   const spikeMat = keep(new THREE.MeshStandardMaterial({ color: 0x8a8c96, metalness: 0.85, roughness: 0.3 }))
   L.pops.forEach((p, i) => {
     const r = p.r / 10, x = W(p.x), z = Z(p.y)
@@ -179,7 +212,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     } else {
       const skirt = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 1.15, r * 1.2, 0.3, 32)), plastic); skirt.position.set(x, 0.15, z); scene.add(skirt)
       const body = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 0.75, r * 0.8, 1.3, 32)), chrome); body.position.set(x, 0.9, z); body.castShadow = true; scene.add(body)
-      cap = new THREE.Mesh(keep(new THREE.CylinderGeometry(r, r * 0.95, 0.6, 32)), mat); capY = 1.8
+      const lip = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.98, 0.07, 8, 40)), chrome); lip.rotation.x = Math.PI / 2; lip.position.set(x, 2.1, z); scene.add(lip)
+      cap = new THREE.Mesh(keep(new THREE.CylinderGeometry(r, r * 0.95, 0.6, 40)), [mat, capTop, mat]); capY = 1.8
     }
     cap.position.set(x, capY, z); cap.castShadow = true; scene.add(cap)
     const light = i < 3 && !reduced ? new THREE.PointLight(def.id === 'amazonia' ? P.accent2 : P.accent, 0, 9, 1.6) : null
@@ -210,7 +244,16 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   // Drop targets and letter targets.
   const d = L.drops, vertical = d.dx === 0
   const drops = Array.from({ length: d.count }, (_, i) => box(vertical ? 0.8 : 2, 1.5, vertical ? 2 : 0.8, accent3, W(d.x + i * d.dx), 0.75, Z(d.y + i * d.dy)))
-  const letters = L.letters.xs.map(x => box(2.2, 1.1, 0.7, accent, W(x), 0.55, Z(L.letters.y)))
+  const letters = L.letters.xs.map((x, i) => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64
+    const g = c.getContext('2d')!, col = '#' + P.accent.toString(16).padStart(6, '0')
+    const grad = g.createLinearGradient(0, 0, 0, 64); grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.15, col); grad.addColorStop(1, '#000000'); g.fillStyle = grad; g.fillRect(0, 0, 128, 64)
+    g.globalAlpha = 0.35; g.fillStyle = col; g.fillRect(0, 0, 128, 64); g.globalAlpha = 1
+    g.font = '900 50px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 4; g.fillText(def.text.letters[i], 64, 36)
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
+    const face = keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.25, clearcoat: 1 }))
+    const m = box(2.2, 1.1, 0.7, accent, W(x), 0.55, Z(L.letters.y)); (m as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>).material = [accent, accent, accent, accent, face, accent]; return m
+  })
 
   // Saucer: a dark cup with a chrome ring.
   if (L.saucer) { const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(1.15, 0.15, 10, 28)), chrome); ring.rotation.x = Math.PI / 2; ring.position.set(W(L.saucer.x), 0.1, Z(L.saucer.y)); scene.add(ring) }

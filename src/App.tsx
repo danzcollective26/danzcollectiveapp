@@ -489,7 +489,7 @@ export default function App() {
         </section>}
         {page === 'arcade' && arcadeGame === 'collecta' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Collecta…</p>}><CollectaHub controls={collectaControls} onControls={setCollectaControls} onArena={() => openArena()} onSolo={() => openArena('arena-solo')} onChase={openChase} onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'idle' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Idle Studio…</p>}><DanzIdleStudio onExit={() => go('arcade')} /></Suspense>}
-        {page === 'arcade' && arcadeGame === 'pinball' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ PINBALL…</p>}><PinballGame onBack={() => go('arcade')}/></Suspense>}
+        {page === 'arcade' && arcadeGame === 'pinball' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo JOKANO2HANDS…</p>}><PinballGame onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'drop' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DROP DEFENSE…</p>}><DropDefense onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'kart' && <Suspense fallback={<p className="arcade-loading" role="status">Preparando DANZPORTER…</p>}><KartMini onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'seis' && <Suspense fallback={<p className="arcade-loading" role="status">Barajando SEIS…</p>}><SeisGame onBack={() => go('arcade')} /></Suspense>}

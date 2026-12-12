@@ -175,7 +175,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   return <section ref={section} className="pinball-game" aria-label={`${def.name}, pinball`} data-phase={game.phase} data-score={game.score} data-ball={game.ball} data-table={tableId ?? ''} style={style}>
     <header className="pinball-top">
       <button type="button" onClick={onBack} aria-label="Salir del pinball">← ARCADE</button>
-      <div><strong>{tableId ? def.name : 'DANZ PINBALL'}</strong><span>{tableId ? def.venue.toUpperCase() : 'SALAS DEL COLECTIVO'}</span></div>
+      <div><strong>{tableId ? def.name : 'JOKANO2HANDS'}</strong><span>{tableId ? def.venue.toUpperCase() : 'SALAS DEL COLECTIVO'}</span></div>
       <button type="button" onClick={() => setPaused(p => !p)} disabled={!running}>{paused ? 'SEGUIR' : 'PAUSA'}</button>
     </header>
     <div className="pinball-dmd" aria-live="polite">

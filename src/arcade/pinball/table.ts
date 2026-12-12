@@ -2,7 +2,8 @@ import Phaser from 'phaser'
 import type { HitKind } from './scoring'
 import { MOVER, RETURN_GUIDES, rampGeometry, type TableDef } from './tables'
 import { levelInfo } from './scoring'
-import { drawLights, drawPop, drawTableArt, type TableView } from './art'
+import { drawLights, drawPop, type TableView } from './art'
+import { paintPlayfield } from './paint'
 import { createTable3D } from './table3d'
 
 /**
@@ -117,8 +118,12 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
           else if (b && !a) this.touch(pair.bodyA, pair.bodyB)
         }
       })
+      // Painted playfield (Canvas 2D, 2× resolution): gradients, soft shadows, inserts and grain.
+      const key = `playfield-${def.id}`
+      if (this.textures.exists(key)) this.textures.remove(key)
+      this.textures.addCanvas(key, paintPlayfield(def))
+      this.add.image(0, 0, key).setOrigin(0).setDisplaySize(TABLE.w, TABLE.h)
       this.art = this.add.graphics(); this.glow = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD); this.dyn = this.add.graphics()
-      drawTableArt(this, this.art, def)
       this.drawFrame()
       // A soft vignette frames the cabinet. WebGL only. (Full-screen bloom was tried: it darkened the table and halved the frame rate.)
       if (!three && this.game.renderer.type === Phaser.WEBGL && !hooks.reduced) {

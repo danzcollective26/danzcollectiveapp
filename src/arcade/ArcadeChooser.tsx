@@ -55,7 +55,7 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
       <span className="arcade-choice-copy"><small>06 / TOWER DEFENSE · BETA</small><strong>DROP DEFENSE</strong><span>La culpa es de Mike <b>ABRIR PUERTAS ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice arcade-choice-plain" onClick={() => onSelect('pinball')}>
-      <span className="arcade-choice-copy"><small>07 / PINBALL · SALAS DEL COLECTIVO</small><strong>DANZ PINBALL</strong><span>El Antro, Amazonia y más salas <b>JUGAR ↗</b></span></span>
+      <span className="arcade-choice-copy"><small>07 / PINBALL · SALAS DEL COLECTIVO</small><strong>JOKANO2HANDS</strong><span>Pinball: El Antro, Amazonia, La Nave <b>JUGAR ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice arcade-choice-plain arcade-choice-clash" onClick={() => onSelect('clash')}>
       <span className="arcade-choice-copy"><small>NUEVO / LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>

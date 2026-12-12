@@ -1,0 +1,375 @@
+import { RETURN_GUIDES, type TableDef } from './tables'
+
+/**
+ * DANZ PINBALL · painted playfields (owner, 12/12/2026: "too many joined polygons, the Windows 98 PC pinball looked
+ * like a real table"). The static art is painted once with the Canvas 2D API at twice the physics resolution, the way
+ * printed playfield art looks: gradients and airbrushed glows, soft contact shadows under every toy, glossy insert
+ * lenses, wood grain, concrete and a fine print grain. Everything is drawn in code (no image files), in each venue's
+ * own colours and motifs. The lights that move (lasers, LED wall, lit inserts) stay in art.ts `drawLights`.
+ */
+type C = CanvasRenderingContext2D
+export const PAINT_SCALE = 2
+const S = PAINT_SCALE
+const TAU = Math.PI * 2
+
+const rgb = (n: number) => [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+const css = (n: number, a = 1) => { const [r, g, b] = rgb(n); return `rgba(${r},${g},${b},${a})` }
+/** Mix a colour towards white (k > 0) or black (k < 0). */
+const tint = (n: number, k: number, a = 1) => { const t = k > 0 ? 255 : 0, m = Math.abs(k); const [r, g, b] = rgb(n).map(v => Math.round(v + (t - v) * m)); return `rgba(${r},${g},${b},${a})` }
+/** Deterministic pseudo-random numbers, so every phone paints the same table. */
+const rng = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
+
+function shadowed(c: C, draw: () => void, blur = 5, alpha = 0.6, dx = 1.5, dy = 3) {
+  c.save(); c.shadowColor = `rgba(0,0,0,${alpha})`; c.shadowBlur = blur * S; c.shadowOffsetX = dx * S; c.shadowOffsetY = dy * S; draw(); c.restore()
+}
+function glow(c: C, color: number, blur: number, draw: () => void) {
+  c.save(); c.shadowColor = css(color, 0.95); c.shadowBlur = blur * S; draw(); c.restore()
+}
+function rr(c: C, x: number, y: number, w: number, h: number, r: number) { c.beginPath(); c.roundRect(x, y, w, h, r) }
+function linear(c: C, x0: number, y0: number, x1: number, y1: number, stops: [number, string][]) { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, s]) => g.addColorStop(o, s)); return g }
+function radial(c: C, x: number, y: number, r0: number, r1: number, stops: [number, string][]) { const g = c.createRadialGradient(x, y, r0, x, y, r1); stops.forEach(([o, s]) => g.addColorStop(o, s)); return g }
+/** Airbrushed light pool. */
+function pool(c: C, x: number, y: number, r: number, color: number, a: number) { c.fillStyle = radial(c, x, y, 0, r, [[0, css(color, a)], [1, css(color, 0)]]); c.fillRect(x - r, y - r, r * 2, r * 2) }
+
+/** Glossy insert lens set into the playfield: coloured plastic, dark rim, specular highlight, chrome trim. */
+function lens(c: C, x: number, y: number, r: number, color: number) {
+  c.fillStyle = radial(c, x - r * 0.3, y - r * 0.3, 0, r * 1.2, [[0, tint(color, 0.15)], [0.55, tint(color, -0.35)], [1, tint(color, -0.75)]])
+  c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill()
+  c.strokeStyle = 'rgba(210,214,224,0.85)'; c.lineWidth = 0.9; c.stroke()
+  c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.ellipse(x - r * 0.35, y - r * 0.4, r * 0.38, r * 0.22, -0.6, 0, TAU); c.fill()
+}
+function arrowLens(c: C, x: number, y: number, w: number, h: number, color: number) {
+  c.beginPath(); c.moveTo(x, y - h / 2); c.lineTo(x + w / 2, y + h / 2); c.lineTo(x - w / 2, y + h / 2); c.closePath()
+  c.fillStyle = linear(c, x, y - h / 2, x, y + h / 2, [[0, tint(color, 0.1)], [1, tint(color, -0.7)]]); c.fill()
+  c.strokeStyle = 'rgba(210,214,224,0.8)'; c.lineWidth = 0.8; c.stroke()
+  c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.moveTo(x, y - h / 2 + 2); c.lineTo(x + w / 6, y); c.lineTo(x - w / 6, y); c.closePath(); c.fill()
+}
+
+function neonText(c: C, x: number, y: number, text: string, color: number, size: number, angle = 0, font = 'Impact, "Arial Black", Arial, sans-serif') {
+  c.save(); c.translate(x, y); c.rotate(angle * Math.PI / 180)
+  c.font = `${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'
+  // Printed drop shadow, then the glowing tube with a white-hot core.
+  c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillText(text, 1.5, 2.5)
+  glow(c, color, 14, () => { c.lineWidth = 3.2; c.strokeStyle = css(color); c.strokeText(text, 0, 0) })
+  glow(c, color, 6, () => { c.fillStyle = linear(c, 0, -size / 2, 0, size / 2, [[0, '#ffffff'], [1, tint(color, 0.55)]]); c.fillText(text, 0, 0) })
+  c.restore()
+}
+function printText(c: C, x: number, y: number, text: string, color: number, size = 9, angle = 0) {
+  c.save(); c.translate(x, y); c.rotate(angle * Math.PI / 180)
+  c.font = `bold ${size}px "Arial Black", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'
+  c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillText(text, 0.6, 0.9)
+  c.fillStyle = css(color); c.fillText(text, 0, 0)
+  c.restore()
+}
+
+/** Floor of the playfield: base colour with an arch at the top. */
+function base(c: C, def: TableDef, fill: string | CanvasGradient) {
+  c.fillStyle = css(def.palette.base); c.fillRect(0, 0, 360, 640)
+  c.save(); c.beginPath(); c.ellipse(180, 124, 170, 116, 0, Math.PI, TAU); c.rect(10, 124, 340, 516); c.clip()
+  c.fillStyle = fill; c.fillRect(0, 0, 360, 640); c.restore()
+}
+function clipField(c: C) { c.beginPath(); c.ellipse(180, 124, 170, 116, 0, Math.PI, TAU); c.rect(10, 124, 340, 516); c.clip() }
+
+function speaker(c: C, x: number, y: number, w: number, h: number, rim: number) {
+  shadowed(c, () => { rr(c, x, y, w, h, 3); c.fillStyle = linear(c, x, y, x + w, y + h, [[0, '#24242b'], [1, '#08080a']]); c.fill() }, 6)
+  c.strokeStyle = css(rim, 0.55); c.lineWidth = 1; rr(c, x, y, w, h, 3); c.stroke()
+  for (const [cy, r] of [[y + h * 0.28, w * 0.22], [y + h * 0.68, w * 0.34]]) {
+    c.fillStyle = radial(c, x + w / 2 - r * 0.2, cy - r * 0.2, r * 0.1, r, [[0, '#3a3a44'], [0.7, '#141418'], [1, '#050506']]); c.beginPath(); c.arc(x + w / 2, cy, r, 0, TAU); c.fill()
+    c.strokeStyle = 'rgba(160,160,175,0.35)'; c.lineWidth = 0.7; c.stroke()
+    c.fillStyle = radial(c, x + w / 2, cy, 0, r * 0.35, [[0, '#4a4a55'], [1, '#0c0c0f']]); c.beginPath(); c.arc(x + w / 2, cy, r * 0.35, 0, TAU); c.fill()
+  }
+}
+function discoBall(c: C, x: number, y: number, r: number) {
+  c.strokeStyle = 'rgba(150,150,160,0.8)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x, y - r - 60); c.lineTo(x, y - r); c.stroke()
+  shadowed(c, () => { c.fillStyle = radial(c, x - r * 0.35, y - r * 0.35, r * 0.1, r * 1.1, [[0, '#ffffff'], [0.35, '#c8c6d2'], [1, '#3a3842']]); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill() }, 8, 0.6, 3, 8)
+  c.save(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip()
+  const rnd = rng(x * 7 + y)
+  for (let gy = -r; gy < r; gy += 2.6) for (let gx = -r; gx < r; gx += 2.6) { c.fillStyle = `rgba(${rnd() > 0.85 ? '255,255,255,0.8' : rnd() > 0.5 ? '40,38,48,0.35' : '210,210,225,0.25'})`; c.fillRect(x + gx + 0.3, y + gy + 0.3, 2, 2) }
+  c.restore()
+}
+function crowd(c: C, rim: number, seed: number) {
+  const rnd = rng(seed)
+  for (let i = 0; i < 19; i++) {
+    const x = 10 + i * 17 + rnd() * 6, h = 6 + rnd() * 8, head = 5.5 + rnd() * 1.5
+    c.fillStyle = linear(c, 0, 600 - h, 0, 640, [[0, '#0b0b10'], [1, '#020203']])
+    c.beginPath(); c.arc(x, 612 - h, head, 0, TAU); c.fill(); rr(c, x - 9, 618 - h, 18, 30, 6); c.fill()
+    c.strokeStyle = css(rim, 0.7); c.lineWidth = 0.9; c.beginPath(); c.arc(x, 612 - h, head, Math.PI * 1.05, Math.PI * 1.95); c.stroke()
+    if (rnd() > 0.7) { c.strokeStyle = 'rgba(10,10,14,1)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + 6, 620 - h); c.lineTo(x + 12, 598 - h - rnd() * 6); c.stroke() }
+  }
+}
+function wood(c: C, x: number, y: number, w: number, h: number, baseCol: number, seed: number, vertical = false) {
+  c.save(); rr(c, x, y, w, h, 1.5); c.clip()
+  c.fillStyle = linear(c, x, y, vertical ? x + w : x, vertical ? y : y + h, [[0, tint(baseCol, 0.08)], [1, tint(baseCol, -0.25)]]); c.fillRect(x, y, w, h)
+  const rnd = rng(seed)
+  for (let i = 0; i < (vertical ? w : h) * 1.4; i++) {
+    const o = rnd() * (vertical ? w : h), wav = rnd() * 2
+    c.strokeStyle = rnd() > 0.5 ? tint(baseCol, -0.4, 0.35) : tint(baseCol, 0.2, 0.25); c.lineWidth = 0.35 + rnd() * 0.5
+    c.beginPath()
+    for (let t = 0; t <= 1; t += 0.1) { const a = (vertical ? h : w) * t, b = o + Math.sin(t * 6 + wav) * 0.8; if (vertical) c.lineTo(x + b, y + a); else c.lineTo(x + a, y + b) }
+    c.stroke()
+  }
+  c.restore()
+}
+function bottles(c: C, x: number, y0: number, n: number, step: number) {
+  const cols = [0x3fae5a, 0xc98a2c, 0x7ab8d9, 0xe04a6a]
+  for (let i = 0; i < n; i++) {
+    const y = y0 + i * step, col = cols[i % 4]
+    c.fillStyle = linear(c, x, 0, x + 6, 0, [[0, tint(col, -0.5)], [0.35, tint(col, 0.35)], [1, tint(col, -0.6)]])
+    rr(c, x, y, 6, 10, 1.5); c.fill(); c.fillRect(x + 2, y - 4, 2, 4)
+    c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(x + 1.2, y + 1.5, 0.8, 6)
+  }
+}
+
+/** Soft contact shadows under everything that stands on the playfield (posts, rails, toys), plus the lane inserts. */
+function contactShadows(c: C, def: TableDef) {
+  const L = def.layout
+  c.save(); c.filter = `blur(${2.5 * S}px)`; c.fillStyle = 'rgba(0,0,0,0.55)'; c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineCap = 'round'
+  for (const p of L.pops) { c.beginPath(); c.ellipse(p.x + 2, p.y + 4, p.r + 3, p.r + 2, 0, 0, TAU); c.fill() }
+  for (const p of L.posts) { c.beginPath(); c.arc(p.x + 1.5, p.y + 3, p.r + 2, 0, TAU); c.fill() }
+  const lines: number[][] = [[320, 200, 320, 626], [40, 520, 92, 560], [286, 520, 234, 560], [40, 456, 40, 520], [286, 456, 286, 520], [62, 170, 62, 300], [262, 170, 262, 300], ...L.guides, ...RETURN_GUIDES]
+  c.lineWidth = 7
+  for (const [a, b, d, e] of lines) { c.beginPath(); c.moveTo(a + 2, b + 3.5); c.lineTo(d + 2, e + 3.5); c.stroke() }
+  c.beginPath(); c.moveTo(71, 456); c.lineTo(98, 508); c.lineTo(71, 508); c.closePath(); c.fill()
+  c.beginPath(); c.moveTo(260, 456); c.lineTo(260, 508); c.lineTo(234, 508); c.closePath(); c.fill()
+  const d = L.drops, vertical = d.dx === 0
+  for (let i = 0; i < d.count; i++) { const x = d.x + i * d.dx, y = d.y + i * d.dy; c.fillRect(x - (vertical ? 4 : 10) + 2, y - (vertical ? 10 : 4) + 3, vertical ? 8 : 20, vertical ? 20 : 8) }
+  for (const x of L.letters.xs) c.fillRect(x - 11 + 1.5, L.letters.y - 3.5 + 3, 22, 8)
+  for (const [x, y] of [[102, 566], [224, 566]]) { c.beginPath(); c.arc(x + 2, y + 3, 8, 0, TAU); c.fill() }
+  if (L.miniFlipper) { c.beginPath(); c.arc(L.miniFlipper.x + 2, L.miniFlipper.y + 3, 7, 0, TAU); c.fill() }
+  if (L.ramp) { c.globalAlpha = 0.4; c.lineWidth = 20; c.beginPath(); L.ramp.path.forEach(([x, y], i) => i ? c.lineTo(x + 6, y + 9) : c.moveTo(x + 6, y + 9)); c.stroke() }
+  c.restore()
+  // Saucer: a real hole with a dark throat.
+  if (L.saucer) {
+    const { x, y } = L.saucer
+    c.fillStyle = radial(c, x, y, 2, 13, [[0, '#000'], [0.65, '#050505'], [0.8, 'rgba(60,60,70,0.9)'], [1, 'rgba(0,0,0,0)']]); c.beginPath(); c.arc(x, y, 13, 0, TAU); c.fill()
+  }
+}
+
+function inserts(c: C, def: TableDef) {
+  const L = def.layout, p = def.palette
+  L.letters.xs.forEach(x => lens(c, x, L.letters.y + 18, 4.2, p.accent3))
+  const d = L.drops
+  for (let i = 0; i < d.count; i++) lens(c, d.x + i * d.dx + (d.dx ? 0 : 14) * (d.x > 180 ? -1 : 1), d.y + i * d.dy, 3.2, p.accent3)
+  arrowLens(c, 291, 260, 16, 14, p.accent); arrowLens(c, 34, 260, 16, 14, p.accent2)
+  for (let i = 0; i < 4; i++) lens(c, 146 + i * 12, 536, 3.6, p.accent3)
+  // Lane rollover guides at the top of the loop and ramp lanes.
+  for (const x of [34, 291]) { c.fillStyle = linear(c, x - 20, 0, x + 20, 0, [[0, 'rgba(0,0,0,0)'], [0.5, 'rgba(255,255,255,0.06)'], [1, 'rgba(0,0,0,0)']]); c.fillRect(x - 20, 170, 40, 130) }
+}
+
+/** Final pass: soft vignette, gloss sweep of the clear coat and a fine print grain. */
+function finish(c: C, canvas: HTMLCanvasElement, seed: number) {
+  c.save(); clipField(c)
+  c.globalCompositeOperation = 'multiply'
+  c.fillStyle = radial(c, 180, 330, 120, 420, [[0, 'rgba(255,255,255,1)'], [1, 'rgba(120,115,130,1)']]); c.fillRect(0, 0, 360, 640)
+  c.globalCompositeOperation = 'screen'
+  c.fillStyle = linear(c, 0, 0, 360, 640, [[0, 'rgba(255,255,255,0)'], [0.42, 'rgba(255,255,255,0)'], [0.5, 'rgba(255,255,255,0.05)'], [0.58, 'rgba(255,255,255,0)'], [1, 'rgba(255,255,255,0)']]); c.fillRect(0, 0, 360, 640)
+  c.restore()
+  const ctx = canvas.getContext('2d')!, img = ctx.getImageData(0, 0, canvas.width, canvas.height), px = img.data, rnd = rng(seed)
+  for (let i = 0; i < px.length; i += 4) { const n = (rnd() - 0.5) * 14; px[i] += n; px[i + 1] += n; px[i + 2] += n }
+  ctx.putImageData(img, 0, 0)
+}
+
+function paintAntro(c: C, def: TableDef) {
+  const p = def.palette
+  base(c, def, linear(c, 0, 0, 0, 640, [[0, '#1d1226'], [0.5, '#170e1f'], [1, '#0d0812']]))
+  c.save(); clipField(c)
+  // Brick wall under the arch, each brick with its own shade and a mortar line.
+  const rnd = rng(11)
+  for (let y = 18; y < 142; y += 10) for (let x = (y / 10) % 2 ? -6 : 8; x < 360; x += 28) {
+    const k = rnd() * 0.25
+    c.fillStyle = linear(c, x, y, x, y + 9, [[0, tint(0x4a2232, 0.05 + k)], [1, tint(0x2a1220, -k)]]); c.fillRect(x + 1, y + 1, 26, 8.5)
+    c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(x + 1, y + 1, 26, 1)
+  }
+  c.fillStyle = linear(c, 0, 110, 0, 150, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(23,14,31,1)']]); c.fillRect(0, 110, 360, 40)
+  // Carpet-like floor texture and coloured light pools from the booth.
+  for (let i = 0; i < 2600; i++) { c.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.12)'; c.fillRect(12 + rnd() * 306, 140 + rnd() * 470, 1.2, 1.2) }
+  c.globalCompositeOperation = 'screen'
+  pool(c, 164, 210, 140, p.accent2, 0.22); pool(c, 164, 420, 110, p.accent, 0.16); pool(c, 60, 360, 70, p.accent3, 0.1)
+  c.globalCompositeOperation = 'source-over'
+  c.restore()
+  // DJ booth: brushed metal desk, two decks with vinyl grooves and a mixer.
+  shadowed(c, () => { rr(c, 112, 74, 104, 40, 5); c.fillStyle = linear(c, 0, 74, 0, 114, [[0, '#2b2a33'], [1, '#09090c']]); c.fill() }, 8)
+  c.strokeStyle = css(p.accent2, 0.9); c.lineWidth = 1.6; glow(c, p.accent2, 6, () => { rr(c, 112, 74, 104, 40, 5); c.stroke() })
+  for (const x of [136, 192]) {
+    c.fillStyle = radial(c, x - 3, 89, 1, 14, [[0, '#2d2d36'], [1, '#060608']]); c.beginPath(); c.arc(x, 92, 13, 0, TAU); c.fill()
+    for (let r = 4; r < 12; r += 1.3) { c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 0.4; c.beginPath(); c.arc(x, 92, r, 0, TAU); c.stroke() }
+    c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, 92, 10, -2.3, -1.4); c.stroke()
+    lens(c, x, 92, 2.6, p.accent)
+  }
+  c.fillStyle = linear(c, 156, 0, 172, 0, [[0, '#1a1a20'], [0.5, '#34343e'], [1, '#141418']]); c.fillRect(156, 80, 16, 26)
+  for (let i = 0; i < 3; i++) { c.fillStyle = css(p.accent3, 0.9); c.fillRect(158.5 + i * 4.5, 84 + i * 4, 2.2, 7) }
+  speaker(c, 72, 66, 30, 52, p.accent2); speaker(c, 226, 66, 30, 52, p.accent2)
+  discoBall(c, 164, 198, 13)
+  // Dance floor: glass tiles with depth, lit from below by drawLights.
+  for (let r = 0; r < 4; r++) for (let col = 0; col < 6; col++) {
+    const x = 111 + col * 18, y = 378 + r * 18
+    shadowed(c, () => { c.fillStyle = linear(c, x, y, x + 16, y + 16, [[0, '#2a1c34'], [1, '#0d0712']]); c.fillRect(x, y, 16, 16) }, 2, 0.5, 0.5, 1)
+    c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(x, y, 16, 1.2); c.fillRect(x, y, 1.2, 16)
+  }
+  // Bar along the drop targets: wooden counter with bottles behind glass.
+  shadowed(c, () => wood(c, 12, 304, 22, 110, 0x5a3418, 5, true), 6)
+  bottles(c, 16, 312, 6, 17)
+  printText(c, 34, 196, 'BAÑOS', 0xff3d8b, 9); printText(c, 291, 196, 'CABINA', 0xffc94a, 9); printText(c, 23, 430, 'BARRA', 0xc98a2c, 7, -90)
+  neonText(c, 164, 482, 'EL ANTRO', p.accent, 28, -6)
+  printText(c, 164, 506, 'ABIERTO HASTA QUE CIERRE', p.accent2, 6)
+}
+
+function leaf(c: C, x: number, y: number, len: number, w: number, angle: number, color: number, alpha = 1) {
+  c.save(); c.translate(x, y); c.rotate(angle); c.globalAlpha = alpha
+  c.beginPath(); c.moveTo(-len / 2, 0); c.quadraticCurveTo(0, -w, len / 2, 0); c.quadraticCurveTo(0, w, -len / 2, 0)
+  c.fillStyle = linear(c, 0, -w / 2, 0, w / 2, [[0, tint(color, 0.3)], [0.5, css(color)], [1, tint(color, -0.45)]]); c.fill()
+  c.strokeStyle = tint(color, -0.6, 0.6); c.lineWidth = 0.6; c.beginPath(); c.moveTo(-len / 2, 0); c.lineTo(len / 2, 0); c.stroke()
+  c.restore()
+}
+
+function paintAmazonia(c: C, def: TableDef) {
+  const p = def.palette, rnd = rng(23)
+  base(c, def, linear(c, 0, 0, 0, 640, [[0, '#121016'], [1, '#0a090d']]))
+  c.save(); clipField(c)
+  // Graffiti mural: magenta and green leaves on the dark wall under the arch and down the outer lanes.
+  const mural = [0xe0218a, 0xff5fb8, 0x1f9d55, 0x37c26b, 0x8a1f6b, 0x14653a]
+  for (let i = 0; i < 46; i++) { const a = Math.PI + (i / 45) * Math.PI, rr2 = 0.82 + rnd() * 0.18, x = 180 + Math.cos(a) * 160 * rr2, y = 124 + Math.sin(a) * 104 * rr2; leaf(c, x, y, 28 + rnd() * 16, 13, a + Math.PI / 2 + (rnd() - 0.5) * 1.4, mural[i % 6], 0.92) }
+  for (let y = 150; y < 450; y += 18) { leaf(c, 16 + rnd() * 6, y, 26, 12, 0.3 + rnd(), mural[(y / 18) % 6 | 0], 0.8); leaf(c, 312 + rnd() * 4, y + 9, 26, 12, Math.PI - 0.3 - rnd(), mural[(y / 9) % 6 | 0], 0.8) }
+  // Parquet: planks with their own tone, grain lines and a varnish sheen.
+  for (let y = 300; y < 600; y += 8) {
+    const off = ((y / 8) % 3) * 22
+    for (let x = 12 - off; x < 318; x += 66) {
+      const x0 = Math.max(12, x), w = Math.min(65, 318 - x0), tone = [0x4a3220, 0x3e2a1b, 0x45301e, 0x3a2718][Math.floor(rnd() * 4)]
+      c.fillStyle = linear(c, x0, y, x0, y + 8, [[0, tint(tone, 0.12)], [1, tint(tone, -0.2)]]); c.fillRect(x0, y, w, 7.5)
+      for (let k = 0; k < 3; k++) { c.strokeStyle = tint(tone, -0.45, 0.4); c.lineWidth = 0.3; c.beginPath(); c.moveTo(x0, y + 1.5 + k * 2.2 + rnd()); c.bezierCurveTo(x0 + w * 0.3, y + 1 + k * 2.2 + rnd() * 2, x0 + w * 0.7, y + 2 + k * 2.2, x0 + w, y + 1.5 + k * 2.2 + rnd()); c.stroke() }
+      c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x0, y, 0.6, 7.5)
+    }
+    c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(12, y + 7.5, 306, 0.6)
+  }
+  c.fillStyle = linear(c, 0, 290, 0, 312, [[0, 'rgba(18,16,22,1)'], [1, 'rgba(18,16,22,0)']]); c.fillRect(12, 290, 306, 22)
+  c.globalCompositeOperation = 'screen'
+  pool(c, 164, 160, 150, p.accent, 0.14); pool(c, 92, 352, 70, p.accent3, 0.1); pool(c, 238, 322, 70, p.accent2, 0.12); pool(c, 164, 470, 90, p.accent, 0.12)
+  c.globalCompositeOperation = 'source-over'
+  c.restore()
+  // Green carved relief in the side lanes, embossed: light from the top left, shadow bottom right.
+  for (const [x0, w] of [[12, 48], [266, 50]] as const) {
+    shadowed(c, () => { c.fillStyle = linear(c, x0, 160, x0 + w, 305, [[0, '#86b44c'], [1, '#4d7a2a']]); c.fillRect(x0, 160, w, 145) }, 5)
+    for (let k = 0; k < 6; k++) for (const [dy, col] of [[0.9, 'rgba(255,255,255,0.35)'], [-0.9, 'rgba(20,45,10,0.8)']] as const) {
+      c.strokeStyle = col; c.lineWidth = 1.6; c.beginPath()
+      for (let t = 0; t <= 24; t++) { const yy = 168 + k * 24 + Math.sin(t * 0.45 + k) * 5 + dy, xx = x0 + t * w / 24; if (t) c.lineTo(xx, yy); else c.moveTo(xx, yy) }
+      c.stroke()
+    }
+    c.fillStyle = 'rgba(20,45,10,0.85)'; c.beginPath(); c.arc(x0 + w * 0.35, 236, 2.6, 0, TAU); c.arc(x0 + w * 0.65, 236, 2.6, 0, TAU); c.fill(); c.fillRect(x0 + w * 0.35, 246, w * 0.3, 2)
+  }
+  // Light truss and moving heads.
+  c.strokeStyle = linear(c, 0, 38, 0, 48, [[0, '#9a9aa4'], [1, '#45454c']]); c.lineWidth = 2
+  c.beginPath(); c.moveTo(70, 40); c.lineTo(290, 40); c.moveTo(70, 46); c.lineTo(290, 46); for (let x = 70; x < 290; x += 10) { c.moveTo(x, 40); c.lineTo(x + 10, 46) } c.stroke()
+  for (const x of [90, 140, 220, 270]) shadowed(c, () => { rr(c, x - 6, 46, 12, 10, 2.5); c.fillStyle = linear(c, x - 6, 46, x + 6, 56, [[0, '#3a3a42'], [1, '#0b0b0e']]); c.fill() }, 3)
+  // Booth with the AMAZONIA LED screen between two plants.
+  shadowed(c, () => { rr(c, 114, 96, 100, 22, 3); c.fillStyle = linear(c, 0, 96, 0, 118, [[0, '#8cbc52'], [1, '#4d7a2a']]); c.fill() }, 6)
+  shadowed(c, () => { c.fillStyle = '#16061c'; c.fillRect(122, 62, 84, 30) }, 6)
+  c.strokeStyle = '#3a3a44'; c.lineWidth = 2; c.strokeRect(122, 62, 84, 30)
+  neonText(c, 164, 77, 'AMAZONIA', p.accent, 15, 0, '"Arial Black", Arial, sans-serif')
+  for (const x of [104, 224]) {
+    shadowed(c, () => { c.fillStyle = linear(c, x - 6, 0, x + 6, 0, [[0, '#45454e'], [1, '#18181c']]); c.fillRect(x - 6, 104, 12, 14) }, 3)
+    for (let k = 0; k < 9; k++) { const a = -Math.PI / 2 + (k - 4) * 0.3; leaf(c, x + Math.cos(a) * 10, 98 + Math.sin(a) * 12, 24, 5.5, a, k % 2 ? 0x2f8f3a : 0x4fc25a) }
+  }
+  // Bar with bottles behind the drop bank.
+  shadowed(c, () => { c.fillStyle = linear(c, 292, 0, 316, 0, [[0, '#26262d'], [1, '#0e0e12']]); c.fillRect(292, 312, 24, 112) }, 6)
+  bottles(c, 301, 320, 6, 17)
+  // Columns painted in neon blobs around the posts.
+  for (const q of def.layout.posts) {
+    const blobs = [0xff3fae, 0xb6ff2e, 0xff7a1a, 0x3d8bff, 0xffe14a]
+    shadowed(c, () => { c.fillStyle = '#111'; c.beginPath(); c.arc(q.x, q.y, 13, 0, TAU); c.fill() }, 5)
+    for (let k = 0; k < 11; k++) { const a = k * 2.4, r = 4 + (k % 3) * 2; c.fillStyle = radial(c, q.x + Math.cos(a) * 6 - 1, q.y + Math.sin(a) * 6 - 1, 0, r, [[0, tint(blobs[k % 5], 0.35)], [1, tint(blobs[k % 5], -0.3)]]); c.beginPath(); c.arc(q.x + Math.cos(a) * 6, q.y + Math.sin(a) * 6, r, 0, TAU); c.fill() }
+  }
+  // Jaguar carved around the saucer.
+  if (def.layout.saucer) {
+    const { x, y } = def.layout.saucer
+    shadowed(c, () => { c.fillStyle = radial(c, x - 6, y - 10, 2, 28, [[0, '#9ccc5c'], [1, '#3f6420']]); c.beginPath(); c.ellipse(x, y - 4, 22, 26, 0, 0, TAU); c.fill() }, 6)
+    c.fillStyle = 'rgba(20,45,10,0.9)'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * 10, y - 26); c.lineTo(x + s * 18, y - 34); c.lineTo(x + s * 19, y - 22); c.closePath(); c.fill() }
+  }
+  for (const [x, y] of [[92, 330], [238, 300]] as const) discoBall(c, x, y, 9)
+  printText(c, 36, 154, 'MURAL', p.accent, 7); printText(c, 291, 154, 'RELIEVE', p.accent3, 7); printText(c, 40, 412, 'JAGUAR', p.accent2, 6)
+  neonText(c, 164, 482, 'AMAZONIA', p.accent, 26, -5)
+  printText(c, 164, 504, 'CLUB · ALCALÁ', p.accent3, 6)
+}
+
+function paintNave(c: C, def: TableDef) {
+  const p = def.palette, rnd = rng(37)
+  base(c, def, linear(c, 0, 0, 0, 640, [[0, '#24272c'], [1, '#17191d']]))
+  c.save(); clipField(c)
+  // Polished concrete: mottled patches, aggregate specks, saw-cut joints and coloured reflections.
+  for (let i = 0; i < 160; i++) { const x = rnd() * 360, y = 120 + rnd() * 520, r = 10 + rnd() * 40; c.fillStyle = radial(c, x, y, 0, r, [[0, rnd() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.08)'], [1, 'rgba(0,0,0,0)']]); c.fillRect(x - r, y - r, r * 2, r * 2) }
+  for (let i = 0; i < 2400; i++) { c.fillStyle = rnd() > 0.5 ? 'rgba(200,205,215,0.10)' : 'rgba(0,0,0,0.22)'; c.fillRect(12 + rnd() * 306, 130 + rnd() * 480, 0.9, 0.9) }
+  for (let y = 160; y < 610; y += 64) { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(12, y, 306, 0.8); c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(12, y + 0.8, 306, 0.5) }
+  for (let x = 76; x < 318; x += 80) { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(x, 130, 0.8, 480); c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(x + 0.8, 130, 0.5, 480) }
+  // Corrugated steel back wall.
+  for (let x = 14; x < 346; x += 6) { c.fillStyle = linear(c, x, 0, x + 6, 0, [[0, '#1a1c21'], [0.45, '#40444c'], [1, '#14161a']]); c.fillRect(x, 24, 6, 108) }
+  c.fillStyle = linear(c, 0, 100, 0, 140, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(36,39,44,1)']]); c.fillRect(0, 100, 360, 40)
+  c.globalCompositeOperation = 'screen'
+  pool(c, 164, 140, 140, p.accent, 0.16); pool(c, 230, 300, 90, p.accent2, 0.09); pool(c, 164, 470, 100, p.accent, 0.12)
+  c.globalCompositeOperation = 'source-over'
+  c.restore()
+  // Truss with strobes.
+  c.strokeStyle = linear(c, 0, 38, 0, 48, [[0, '#a4a7b0'], [1, '#4a4d55']]); c.lineWidth = 2
+  c.beginPath(); c.moveTo(60, 40); c.lineTo(300, 40); c.moveTo(60, 47); c.lineTo(300, 47); for (let x = 60; x < 300; x += 10) { c.moveTo(x, 40); c.lineTo(x + 10, 47) } c.stroke()
+  for (const x of [84, 132, 196, 244]) { shadowed(c, () => { rr(c, x - 7, 48, 14, 8, 2); c.fillStyle = '#0b0b0d'; c.fill() }, 3); c.fillStyle = linear(c, 0, 51, 0, 54, [[0, '#ffffff'], [1, '#9fb0d0']]); c.fillRect(x - 5, 51, 10, 3) }
+  // LED wall frame and booth on scaffolding.
+  shadowed(c, () => { c.fillStyle = '#040507'; c.fillRect(108, 60, 112, 50) }, 8)
+  c.strokeStyle = linear(c, 108, 60, 220, 110, [[0, '#5a5e66'], [1, '#22252a']]); c.lineWidth = 2.4; c.strokeRect(108, 60, 112, 50)
+  for (let x = 110; x < 220; x += 8) for (let y = 62; y < 110; y += 7) { c.fillStyle = 'rgba(40,60,70,0.35)'; c.fillRect(x, y, 6, 5) }
+  shadowed(c, () => { c.fillStyle = linear(c, 0, 112, 0, 130, [[0, '#2a2d33'], [1, '#0d0e10']]); c.fillRect(120, 112, 88, 18) }, 5)
+  glow(c, p.accent, 5, () => { c.strokeStyle = css(p.accent, 0.9); c.lineWidth = 1; c.strokeRect(120, 112, 88, 18) })
+  c.strokeStyle = '#6a6e76'; c.lineWidth = 1; for (let x = 122; x < 208; x += 12) { c.beginPath(); c.moveTo(x, 130); c.lineTo(x + 6, 138); c.moveTo(x + 6, 130); c.lineTo(x, 138); c.stroke() }
+  speaker(c, 76, 72, 26, 48, p.accent); speaker(c, 226, 72, 26, 48, p.accent)
+  // Shipping containers behind the drop bank: corrugated, rusty edges, door bars.
+  const container = (x: number, y: number, w: number, h: number, col: number) => {
+    shadowed(c, () => { c.fillStyle = css(col); c.fillRect(x, y, w, h) }, 6)
+    for (let k = y + 1; k < y + h - 1; k += 3.5) { c.fillStyle = linear(c, 0, k, 0, k + 3.5, [[0, tint(col, 0.22)], [0.5, tint(col, -0.1)], [1, tint(col, -0.45)]]); c.fillRect(x + 1, k, w - 2, 3.5) }
+    c.strokeStyle = tint(col, -0.6); c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1)
+    for (let i = 0; i < 8; i++) { c.fillStyle = 'rgba(120,60,20,0.35)'; c.fillRect(x + rnd() * w, y + rnd() * h, 2 + rnd() * 3, 1 + rnd() * 2) }
+    c.strokeStyle = 'rgba(200,200,210,0.5)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x + w * 0.3, y + 3); c.lineTo(x + w * 0.3, y + h - 3); c.moveTo(x + w * 0.7, y + 3); c.lineTo(x + w * 0.7, y + h - 3); c.stroke()
+  }
+  container(12, 318, 26, 52, 0x8a2a1e); container(12, 372, 26, 52, 0x1e5a8a)
+  printText(c, 25, 344, 'DANZ', 0xffffff, 6, -90)
+  // Hazard stripes painted on the floor.
+  const hazard = (x: number, y: number, w: number) => {
+    c.save(); c.beginPath(); c.rect(x, y, w, 6); c.clip(); c.fillStyle = '#121212'; c.fillRect(x, y, w, 6)
+    for (let k = -6; k < w; k += 8) { c.fillStyle = css(p.accent3, 0.9); c.beginPath(); c.moveTo(x + k, y + 6); c.lineTo(x + k + 4, y); c.lineTo(x + k + 8, y); c.lineTo(x + k + 4, y + 6); c.closePath(); c.fill() }
+    c.fillStyle = 'rgba(0,0,0,0.25)'; for (let i = 0; i < w; i += 3) c.fillRect(x + i + rnd() * 2, y + rnd() * 6, 1, 1)
+    c.restore()
+  }
+  hazard(96, 548, 40); hazard(196, 548, 40); hazard(110, 590, 110)
+  // Pallets.
+  for (const y of [330, 350]) { shadowed(c, () => wood(c, 262, y, 22, 14, 0x8a6236, y, false), 3); c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(262, y + 4.5, 22, 1); c.fillRect(262, y + 9, 22, 1) }
+  // Ramp mouth marking.
+  c.fillStyle = linear(c, 0, 334, 0, 352, [[0, css(p.accent, 0.5)], [1, css(p.accent, 0.08)]]); c.beginPath(); c.moveTo(104, 352); c.lineTo(132, 352); c.lineTo(118, 334); c.closePath(); c.fill()
+  for (let k = 0; k < 3; k++) arrowLens(c, 118, 380 - k * 10, 14, 8, p.accent)
+  printText(c, 118, 396, 'RAMPA', p.accent, 7); printText(c, 25, 302, 'MUELLE 3', p.accent3, 6); printText(c, 273, 322, 'CARGA', p.accent3, 6)
+  neonText(c, 164, 480, 'LA NAVE', p.accent, 28, -5)
+  printText(c, 164, 505, 'POLÍGONO · HASTA EL AMANECER', p.accent2, 6)
+}
+
+function paintJokano(c: C, def: TableDef) {
+  const p = def.palette
+  base(c, def, linear(c, 0, 0, 0, 640, [[0, '#1b1b21'], [1, '#0e0e12']]))
+  c.save(); clipField(c)
+  c.globalCompositeOperation = 'screen'; pool(c, 164, 260, 160, p.accent2, 0.14); pool(c, 164, 470, 100, p.accent, 0.14); c.globalCompositeOperation = 'source-over'
+  c.restore()
+  neonText(c, 164, 480, 'JOKANO', p.accent, 30, -6)
+  printText(c, 164, 505, 'TWO HANDS · AFTERPARTY', p.accent2, 6)
+}
+
+/** Paints the whole static playfield of a table into a canvas (720 × 1280). */
+export function paintPlayfield(def: TableDef): HTMLCanvasElement {
+  const canvas = document.createElement('canvas'); canvas.width = 360 * S; canvas.height = 640 * S
+  const c = canvas.getContext('2d')!
+  c.scale(S, S)
+  if (def.id === 'antro') paintAntro(c, def)
+  else if (def.id === 'amazonia') paintAmazonia(c, def)
+  else if (def.id === 'nave') paintNave(c, def)
+  else paintJokano(c, def)
+  contactShadows(c, def)
+  inserts(c, def)
+  crowd(c, def.palette.accent, def.order * 7 + 3)
+  // Apron: printed instruction band under the flippers.
+  c.fillStyle = linear(c, 0, 600, 0, 640, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.7)']]); c.fillRect(0, 600, 360, 40)
+  finish(c, canvas, def.order * 101 + 7)
+  return canvas
+}
