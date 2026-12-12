@@ -63,7 +63,8 @@ function tape(ctx: Ctx, o: Pt, x0: number, y0: number, w: number, d: number) {
   for (const [x, y, ew, ed] of edges) {
     const steps = Math.round((ew > ed ? ew : ed) * 4)
     for (let i = 0; i < steps; i++) {
-      const color = i % 2 ? "#1b1b1f" : "#f2c230"
+      if (i % 2) continue
+      const color = "#c9a227"
       if (ew > ed) diamond(ctx, o, x + i / 4, y, 0.25, ed, color)
       else diamond(ctx, o, x, y + i / 4, ew, 0.25, color)
     }
@@ -186,6 +187,9 @@ export function paintRoom(levels: Record<string, number>): HTMLCanvasElement {
   wallPanel(ctx, o, "right", 0, COLS, 0, 5, "#2a2630")
   wallPanel(ctx, o, "left", 0, ROWS, 0, 5, "#2a2630")
   fillPoly(ctx, [add(o, iso(0, 0, WALL_H)), add(o, iso(COLS, 0, WALL_H)), add(o, iso(COLS, -0.25, WALL_H)), add(o, iso(-0.25, -0.25, WALL_H)), add(o, iso(-0.25, ROWS, WALL_H)), add(o, iso(0, ROWS, WALL_H))], "#3a3440")
+  // cantos de las paredes: dan grosor a la nave
+  fillPoly(ctx, [add(o, iso(COLS, 0, 0)), add(o, iso(COLS, -0.25, 0)), add(o, iso(COLS, -0.25, WALL_H)), add(o, iso(COLS, 0, WALL_H))], "#a8a196")
+  fillPoly(ctx, [add(o, iso(0, ROWS, 0)), add(o, iso(-0.25, ROWS, 0)), add(o, iso(-0.25, ROWS, WALL_H)), add(o, iso(0, ROWS, WALL_H))], "#c4bdb1")
   // franja de marca arriba
   wallPanel(ctx, o, "right", 0, COLS, WALL_H - 9, 3, "#d9ff6b")
   wallPanel(ctx, o, "left", 0, ROWS, WALL_H - 9, 3, "#d9ff6b")
@@ -209,5 +213,9 @@ export function paintRoom(levels: Record<string, number>): HTMLCanvasElement {
       deco(ctx, o, item, item.side === "right" ? zone.x : zone.y)
     }
   }
+  // sombra de las paredes sobre el suelo
+  ctx.globalAlpha = 0.18
+  fillPoly(ctx, [add(o, iso(0, 0)), add(o, iso(COLS, 0)), add(o, iso(COLS, 0.5)), add(o, iso(0.5, 0.5)), add(o, iso(0.5, ROWS)), add(o, iso(0, ROWS))], "#000000")
+  ctx.globalAlpha = 1
   return canvas
 }

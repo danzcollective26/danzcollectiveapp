@@ -404,6 +404,10 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       const job = stateRef.current.activeJob
       ctl.playerProgress = job && posted === job.stationId ? jobProgress(stateRef.current, now) : null
       ctl.crew = crewFor(stateRef.current, now)
+      const busy = new Set<string>()
+      if (job && !job.paused && posted === job.stationId) busy.add(job.stationId)
+      for (const op of stateRef.current.operatorJobs ?? []) if (!op.paused) busy.add(op.stationId)
+      ctl.working = busy
       // la rata
       if (now >= raidAt.current && !ctl.rat) {
         raidAt.current = now + RAID_EVERY_MS
@@ -597,6 +601,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                         if (apply(levelUp(before, IDLE_CONFIG, station.id), performance.now())) {
                           blip(soundRef.current, 990, 0.16)
                           ctl.float(`Nv ${level + 1}`, station.id, "#6ad7ff")
+                          ctl.particles.confetti(station.id)
                           const arrived = zoneById(station.id)?.furni.find((f) => f.lv === level + 1)
                           say(arrived ? `${station.name} sube al ${level + 1}. Llega ${arrived.label}.` : `${station.name} sube al ${level + 1}.`)
                         }

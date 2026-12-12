@@ -25,6 +25,7 @@ export const FOOT_X = 11
 export const FOOT_Y = 40
 
 const OUTLINE = "#1b1522"
+let BLINK = false
 
 /** Camisetas reales de la tienda: color de la prenda y tono de su estampado. */
 export const TEE_COLORS: Array<{ shirt: string; mark: string[] }> = [
@@ -104,6 +105,8 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
   } else {
     const hip = female ? 0 : 0
     r(ctx, 7 - hip, 24 + bob, 8 + hip * 2, 3, s.pants)
+    r(ctx, 7, 24 + bob, 8, 1, shade(s.pants, -0.35))
+    r(ctx, 9, 24 + bob, 1, 1, "#c9a227")
     // pierna izquierda (de la imagen) y derecha
     r(ctx, 7, 27 + bob, 3, 9 - Math.max(0, step), s.pants)
     r(ctx, 12, 27 + bob, 3, 9 - Math.max(0, -step), pantsD)
@@ -112,6 +115,7 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
     const ry = 36 + bob - Math.max(0, -step)
     r(ctx, 6 + (step > 0 ? -1 : 0), ly, 5, 2, s.shoes)
     r(ctx, 6 + (step > 0 ? -1 : 0), ly + 2, 5, 1, "#9a9a9a")
+    r(ctx, 8 + (step > 0 ? -1 : 0), ly, 1, 1, shade(s.shoes, -0.35))
     r(ctx, 12 + (step < 0 ? 1 : 0), ry, 5, 2, shade(s.shoes, -0.12))
     r(ctx, 12 + (step < 0 ? 1 : 0), ry + 2, 5, 1, "#8a8a8a")
   }
@@ -125,6 +129,10 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
     ctx.clearRect(6, tY + 7, 1, 3)
     ctx.clearRect(15, tY + 7, 1, 3)
   }
+  // cuello de la camiseta y bajos
+  r(ctx, 9, tY, 4, 1, shirtD)
+  r(ctx, 10, tY + 1, 2, 1, shade(s.shirt, -0.12))
+  r(ctx, 6, tY + 10, 10, 1, shirtD)
   // estampado
   const m = s.mark
   r(ctx, 11, tY + 3, 2, 1, m[0] ?? "#000")
@@ -162,10 +170,20 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
   ctx.clearRect(15, top + 9, 1, 1)
   ctx.clearRect(6, top + 9, 1, 1)
   // cara mirando a la derecha
-  r(ctx, 10, top + 5, 1, 2, "#1b1522")
-  r(ctx, 13, top + 5, 1, 2, "#1b1522")
-  r(ctx, 10, top + 5, 1, 1, "#ffffff")
-  r(ctx, 13, top + 5, 1, 1, "#ffffff")
+  if (BLINK) {
+    r(ctx, 9, top + 6, 2, 1, shade(s.skin, -0.45))
+    r(ctx, 12, top + 6, 2, 1, shade(s.skin, -0.45))
+  } else {
+    r(ctx, 10, top + 5, 1, 2, "#1b1522")
+    r(ctx, 13, top + 5, 1, 2, "#1b1522")
+    r(ctx, 10, top + 5, 1, 1, "#ffffff")
+    r(ctx, 13, top + 5, 1, 1, "#ffffff")
+  }
+  // mejillas y cejas
+  r(ctx, 9, top + 7, 1, 1, shade(s.skin, female ? -0.12 : -0.06))
+  if (female) r(ctx, 14, top + 7, 1, 1, "#e98a9a")
+  r(ctx, 10, top + 4, 1, 1, shade(s.hair, -0.1))
+  r(ctx, 13, top + 4, 1, 1, shade(s.hair, -0.1))
   if (female) {
     r(ctx, 9, top + 4, 1, 1, "#1b1522")
     r(ctx, 14, top + 4, 1, 1, "#1b1522")
@@ -176,6 +194,8 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
   r(ctx, 6, top, 10, 3, s.hair)
   r(ctx, 5, top + 1, 2, 5, s.hair)
   r(ctx, 7, top, 5, 1, hairL)
+  r(ctx, 8, top + 1, 2, 1, hairL)
+  r(ctx, 12, top + 2, 1, 1, shade(s.hair, -0.2))
   if (s.cut === 0) {
     r(ctx, 13, top + 3, 3, 1, s.hair)
   } else if (s.cut === 1) {
@@ -279,12 +299,15 @@ function outline(canvas: HTMLCanvasElement) {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (a(x, y) > 0) continue
-      if (a(x - 1, y) > 0 || a(x + 1, y) > 0 || a(x, y - 1) > 0 || a(x, y + 1) > 0) {
+      const n = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].find(([nx, ny]) => a(nx!, ny!) > 0)
+      if (n) {
+        const j = (n[1]! * w + n[0]!) * 4
         const i = (y * w + x) * 4
-        img.data[i] = 0x1b
-        img.data[i + 1] = 0x15
-        img.data[i + 2] = 0x22
-        img.data[i + 3] = 235
+        // contorno del color del borde, muy oscuro: más suave que el negro puro
+        img.data[i] = Math.round(src[j]! * 0.28 + 8)
+        img.data[i + 1] = Math.round(src[j + 1]! * 0.24 + 6)
+        img.data[i + 2] = Math.round(src[j + 2]! * 0.3 + 14)
+        img.data[i + 3] = 245
       }
     }
   }
@@ -298,9 +321,9 @@ export function specKey(s: AvatarSpec) {
 }
 
 /** Lienzo nativo del avatar. Los pies quedan en (FOOT_X, FOOT_Y). */
-export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number): HTMLCanvasElement {
+export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number, blink = false): HTMLCanvasElement {
   const f = pose === "walk" ? frame % 4 : pose === "work" ? frame % 2 : 0
-  const key = `${specKey(s)}#${dir}#${pose}#${f}`
+  const key = `${specKey(s)}#${dir}#${pose}#${f}#${blink ? 1 : 0}`
   const hit = cache.get(key)
   if (hit) return hit
   const base = makeCanvas(AVATAR_W, AVATAR_H)
@@ -310,6 +333,7 @@ export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number)
   const layer = makeCanvas(AVATAR_W, AVATAR_H)
   const lctx = layer.getContext("2d")!
   const workPose: Pose = pose === "work" && f === 1 ? "work" : pose === "work" ? "stand" : pose
+  BLINK = blink
   if (back) drawBack(lctx, s, workPose === "work" ? "work" : pose === "work" ? "work" : workPose, f)
   else drawFront(lctx, s, pose === "work" ? (f === 1 ? "work" : "work") : pose, f)
   if (pose === "work" && f === 1) {
@@ -318,6 +342,7 @@ export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number)
     lctx.clearRect(0, 0, AVATAR_W, AVATAR_H)
     lctx.putImageData(img, 0, 1)
   }
+  BLINK = false
   outline(layer)
   if (mirror) {
     ctx.translate(AVATAR_W, 0)

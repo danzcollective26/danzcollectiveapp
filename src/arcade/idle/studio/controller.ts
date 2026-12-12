@@ -6,6 +6,7 @@ import { avatarSprite, FOOT_X, FOOT_Y, ratSprite, type AvatarSpec, type Dir, typ
 import { furniSprite } from "./furni.ts"
 import { buildGrid, COLS, DOOR_TILE, dirFromDelta, findPath, isWalk, ROWS, SPAWN_TILE, visibleFurni, workTile, zoneAt, zoneById, ZONES, type Spot } from "./layout.ts"
 import { HALF_H, HALF_W } from "./pixel.ts"
+import { drawBackdrop, drawLights, furniFx, Particles, vignette } from "./fx.ts"
 import { ORIGIN, paintRoom, worldPt, WORLD_H, WORLD_W } from "./room.ts"
 
 export type CrewDraw = { name: string; zoneId: string; spot: Spot; spec: AvatarSpec; progress: number | null; tag?: string }
@@ -35,6 +36,9 @@ export class StudioController {
   playerProgress: number | null = null
   crew: CrewDraw[] = []
   smashed: string[] = []
+  /** Espacios donde alguien está trabajando ahora mismo. */
+  working = new Set<string>()
+  particles = new Particles()
   floaters: Floater[] = []
   bubbles: Bubble[] = []
   rat: (Mover & { target: string; start: number; ms: number; from: { x: number; y: number }; to: { x: number; y: number } }) | null = null
@@ -183,6 +187,8 @@ export class StudioController {
         this.cb.onRatArrive?.(target)
       }
     }
+    for (const id of this.working) this.particles.emitWork(id, dt)
+    this.particles.update(dt)
     this.floaters = this.floaters.filter((f) => now - f.born < 1800)
     this.bubbles = this.bubbles.filter((b) => now - b.born < 6500)
   }
@@ -253,11 +259,12 @@ export class StudioController {
     const camX = Math.round(this.cam.x * dpr) / dpr
     const camY = Math.round(this.cam.y * dpr) / dpr
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.fillStyle = "#121015"
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+    drawBackdrop(ctx, ctx.canvas.width, ctx.canvas.height, now)
     ctx.imageSmoothingEnabled = false
     ctx.setTransform(k, 0, 0, k, camX * dpr, camY * dpr)
     if (this.room) ctx.drawImage(this.room, 0, 0)
+    drawLights(ctx, this.levels, this.working, now)
+    ctx.imageSmoothingEnabled = false
     // marca de destino
     if (this.marker && now - this.marker.born < 900 && this.player.path.length) {
       const m = worldPt(this.marker.x + 0.5, this.marker.y + 0.5)
@@ -273,7 +280,17 @@ export class StudioController {
     const frame = Math.floor(now / 400)
     for (const zone of ZONES) {
       const level = this.levels[zone.id] ?? 0
-      if (level <= 0) continue
+      if (level <= 0) {
+        // siluetas de lo que trae el espacio al abrirse
+        for (const item of visibleFurni(zone, 1)) {
+          if (item.kind === "rug" || item.kind === "greenfloor") continue
+          const s = furniSprite(item.kind, item.w ?? 1, item.d ?? 1, item.tint, 0)
+          const at = worldPt(zone.x + item.x, zone.y + item.y)
+          list.push({ depth: -500, draw: () => { ctx.globalAlpha = 0.16; ctx.drawImage(s.canvas, at.x - s.ox, at.y - s.oy); ctx.globalAlpha = 1 } })
+        }
+        continue
+      }
+      const busy = this.working.has(zone.id)
       for (const item of visibleFurni(zone, level)) {
         const w = item.w ?? 1
         const d = item.d ?? 1
@@ -288,12 +305,14 @@ export class StudioController {
             const s = furniSprite(item.kind, w, d, item.tint, anim)
             const at = worldPt(gx, gy)
             ctx.drawImage(s.canvas, at.x - s.ox, at.y - s.oy)
+            furniFx(ctx, item.kind, gx, gy, w, d, now, busy)
           },
         })
       }
     }
     const drawAvatar = (spec: AvatarSpec, x: number, y: number, dir: Dir, pose: Pose, step: number) => {
-      const sprite = avatarSprite(spec, dir, pose, pose === "walk" ? Math.floor(step) : pose === "work" ? Math.floor(now / 260) : 0)
+      const blink = pose !== "walk" && (now + x * 977 + y * 613) % 4200 < 140
+      const sprite = avatarSprite(spec, dir, pose, pose === "walk" ? Math.floor(step) : pose === "work" ? Math.floor(now / 260) : 0, blink)
       const at = worldPt(x + 0.5, y + 0.5)
       const lift = pose === "sit" ? 7 : 0
       ctx.globalAlpha = 0.25
@@ -333,10 +352,12 @@ export class StudioController {
     }
     list.sort((a, b) => a.depth - b.depth)
     for (const item of list) item.draw()
+    this.particles.draw(ctx)
 
     // capa de interfaz en píxeles de pantalla
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.imageSmoothingEnabled = true
+    vignette(ctx, cssW, cssH)
     this.drawOverlay(ctx, scale, now)
   }
 
