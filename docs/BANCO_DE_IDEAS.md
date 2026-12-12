@@ -60,3 +60,11 @@ Copiar este bloque:
 - **Dónde está:** rama, PR, archivos o solo idea
 - **Posible reutilización:**
 ```
+
+## Idle Studio: piezas del prototipo que no pasan a la nave isométrica (12/12/2026)
+
+| Idea | Qué era | Por qué se aparta | Dónde está |
+| --- | --- | --- | --- |
+| Catálogo «Piezas 1–60» | Tienda de sillas y mesas que aceleraban el trabajo | La nave nueva trae los muebles por nivel. Las compras ya guardadas siguen acelerando igual (`speedFactor`) | `habbo-room.ts`, `DanzIdleStudioPrototipo.tsx` |
+| Colores de suelo y pared por sala, tazas | Personalizar cada sala | Pendiente de decidir si vuelve como decoración | `habbo-room.ts` |
+| Fichas por puesto (`*-look.ts`) | Láminas con lo que salía en cada nivel | Sustituidas por los muebles que aparecen en la nave | `src/arcade/idle/*-look.ts`, `public/idle/habbo` |

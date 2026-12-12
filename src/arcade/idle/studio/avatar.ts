@@ -1,0 +1,365 @@
+/** Avatares de píxel propios del estudio. Vista 3/4 delante y detrás, espejadas. */
+import { CUTS, HAIRS, SKINS, type DollLook } from "../doll-look.ts"
+import { hashString, makeCanvas, shade, type Ctx } from "./pixel.ts"
+
+export type Dir = "se" | "sw" | "ne" | "nw"
+export type Pose = "stand" | "walk" | "sit" | "work"
+export type Accessory = "cap" | "glasses" | "headphones" | "vest" | "beanie" | "apron" | "beard"
+
+export type AvatarSpec = {
+  skin: string
+  hair: string
+  cut: number
+  gender: number
+  shirt: string
+  mark: string[]
+  pants: string
+  shoes: string
+  acc?: Accessory[]
+}
+
+export const AVATAR_W = 22
+export const AVATAR_H = 42
+/** Punto de los pies dentro del lienzo del avatar. */
+export const FOOT_X = 11
+export const FOOT_Y = 40
+
+const OUTLINE = "#1b1522"
+
+/** Camisetas reales de la tienda: color de la prenda y tono de su estampado. */
+export const TEE_COLORS: Array<{ shirt: string; mark: string[] }> = [
+  { shirt: "#efe8d8", mark: ["#e2574c", "#3b8fd1", "#f2b533"] }, // Tracks & Cocktails
+  { shirt: "#1f1f22", mark: ["#f0c435", "#f0c435", "#f6e9b8"] }, // Club House
+  { shirt: "#f3eee2", mark: ["#7b4bc4", "#e94f9b", "#36b37e"] }, // Disco Culture
+]
+
+export function specFromLook(look: DollLook): AvatarSpec {
+  const tee = TEE_COLORS[look.tee] ?? TEE_COLORS[0]!
+  return {
+    skin: SKINS[look.skin] ?? SKINS[1]!,
+    hair: HAIRS[look.hair] ?? HAIRS[0]!,
+    cut: Math.max(0, Math.min(CUTS.length - 1, look.cut)),
+    gender: look.gender === 1 ? 1 : 0,
+    shirt: tee.shirt,
+    mark: tee.mark,
+    pants: "#26324f",
+    shoes: "#f4f4f0",
+  }
+}
+
+const NPC_SHIRTS = ["#d9ff6b", "#e94f6b", "#3a6ea5", "#f2b533", "#7b4bc4", "#36b37e", "#ef7d3c", "#2a2a2e", "#f3eee2"]
+const NPC_PANTS = ["#26324f", "#3a3a40", "#5a4632", "#1f2a24", "#6b6f7a"]
+
+/** Aspecto fijo de cada persona del colectivo a partir de su nombre. */
+export function specForName(name: string, extra: Partial<AvatarSpec> = {}): AvatarSpec {
+  const h = hashString(name)
+  const accs: Accessory[][] = [[], ["cap"], ["glasses"], ["headphones"], ["beanie"], [], ["beard"], ["glasses", "beard"]]
+  return {
+    skin: SKINS[h % SKINS.length]!,
+    hair: HAIRS[(h >>> 3) % HAIRS.length]!,
+    cut: (h >>> 6) % 3,
+    gender: (h >>> 9) % 2,
+    shirt: NPC_SHIRTS[(h >>> 11) % NPC_SHIRTS.length]!,
+    mark: ["#101011", "#f3eee2"],
+    pants: NPC_PANTS[(h >>> 15) % NPC_PANTS.length]!,
+    shoes: (h >>> 18) % 2 ? "#f4f4f0" : "#26262b",
+    acc: accs[(h >>> 20) % accs.length],
+    ...extra,
+  }
+}
+
+function r(ctx: Ctx, x: number, y: number, w: number, h: number, c: string) {
+  ctx.fillStyle = c
+  ctx.fillRect(x, y, w, h)
+}
+
+/** Dibuja la vista "delante" (mirando abajo a la derecha). */
+function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
+  const skinL = shade(s.skin, 0.12)
+  const skinD = shade(s.skin, -0.18)
+  const shirtL = shade(s.shirt, 0.1)
+  const shirtD = shade(s.shirt, -0.22)
+  const pantsD = shade(s.pants, -0.25)
+  const hairL = shade(s.hair, 0.22)
+  const sit = pose === "sit"
+  const dy = sit ? 6 : 0
+  const step = pose === "walk" ? (frame % 4 === 1 ? 1 : frame % 4 === 3 ? -1 : 0) : 0
+  const bob = pose === "walk" && frame % 2 === 1 ? -1 : 0
+  const top = 2 + dy + bob
+  const female = s.gender === 1
+
+  // pelo largo por detrás
+  if (s.cut === 1) {
+    r(ctx, 6, top + 4, 10, 12, s.hair)
+    r(ctx, 6, top + 4, 2, 12, hairL)
+  }
+  // piernas
+  if (sit) {
+    r(ctx, 7, 27, 9, 5, s.pants)
+    r(ctx, 7, 27, 9, 1, shade(s.pants, 0.12))
+    r(ctx, 9, 32, 3, 4, s.pants)
+    r(ctx, 13, 32, 3, 4, pantsD)
+    r(ctx, 9, 36, 4, 2, s.shoes)
+    r(ctx, 13, 36, 4, 2, shade(s.shoes, -0.15))
+  } else {
+    const hip = female ? 0 : 0
+    r(ctx, 7 - hip, 24 + bob, 8 + hip * 2, 3, s.pants)
+    // pierna izquierda (de la imagen) y derecha
+    r(ctx, 7, 27 + bob, 3, 9 - Math.max(0, step), s.pants)
+    r(ctx, 12, 27 + bob, 3, 9 - Math.max(0, -step), pantsD)
+    r(ctx, 10, 26 + bob, 2, 3, pantsD)
+    const ly = 36 + bob - Math.max(0, step)
+    const ry = 36 + bob - Math.max(0, -step)
+    r(ctx, 6 + (step > 0 ? -1 : 0), ly, 5, 2, s.shoes)
+    r(ctx, 6 + (step > 0 ? -1 : 0), ly + 2, 5, 1, "#9a9a9a")
+    r(ctx, 12 + (step < 0 ? 1 : 0), ry, 5, 2, shade(s.shoes, -0.12))
+    r(ctx, 12 + (step < 0 ? 1 : 0), ry + 2, 5, 1, "#8a8a8a")
+  }
+  // torso
+  const tY = top + 11
+  r(ctx, 6, tY, 10, 11, s.shirt)
+  r(ctx, 6, tY, 3, 11, shirtL)
+  r(ctx, 14, tY, 2, 11, shirtD)
+  if (female) {
+    r(ctx, 6, tY + 7, 1, 4, "transparent")
+    ctx.clearRect(6, tY + 7, 1, 3)
+    ctx.clearRect(15, tY + 7, 1, 3)
+  }
+  // estampado
+  const m = s.mark
+  r(ctx, 11, tY + 3, 2, 1, m[0] ?? "#000")
+  r(ctx, 11, tY + 4, 1, 1, m[1] ?? "#000")
+  r(ctx, 12, tY + 4, 1, 1, m[2] ?? "#000")
+  if (s.acc?.includes("vest")) {
+    r(ctx, 6, tY + 1, 10, 9, "#2d2f33")
+    r(ctx, 6, tY + 4, 10, 1, "#d9ff6b")
+    r(ctx, 9, tY + 1, 4, 3, "#1c1d20")
+  }
+  if (s.acc?.includes("apron")) {
+    r(ctx, 8, tY + 3, 7, 9, "#f2f0ea")
+    r(ctx, 8, tY + 3, 7, 1, "#d8d4c8")
+  }
+  // brazos
+  const work = pose === "work"
+  const swing = pose === "walk" ? step : 0
+  if (work) {
+    r(ctx, 4, tY + 1, 2, 5, shirtL)
+    r(ctx, 16, tY + 1, 2, 5, shirtD)
+    r(ctx, 5, tY + 6, 5, 2, s.skin)
+    r(ctx, 13, tY + 6, 5, 2, skinD)
+  } else {
+    r(ctx, 4, tY + 1 + swing, 2, 5, shirtL)
+    r(ctx, 4, tY + 6 + swing, 2, 4, s.skin)
+    r(ctx, 16, tY + 1 - swing, 2, 5, shirtD)
+    r(ctx, 16, tY + 6 - swing, 2, 4, skinD)
+  }
+  // cuello y cabeza
+  r(ctx, 9, top + 9, 4, 2, skinD)
+  r(ctx, 6, top + 1, 10, 9, s.skin)
+  r(ctx, 6, top + 1, 2, 9, skinL)
+  r(ctx, 15, top + 1, 1, 9, skinD)
+  ctx.clearRect(6, top + 1, 1, 1)
+  ctx.clearRect(15, top + 9, 1, 1)
+  ctx.clearRect(6, top + 9, 1, 1)
+  // cara mirando a la derecha
+  r(ctx, 10, top + 5, 1, 2, "#1b1522")
+  r(ctx, 13, top + 5, 1, 2, "#1b1522")
+  r(ctx, 10, top + 5, 1, 1, "#ffffff")
+  r(ctx, 13, top + 5, 1, 1, "#ffffff")
+  if (female) {
+    r(ctx, 9, top + 4, 1, 1, "#1b1522")
+    r(ctx, 14, top + 4, 1, 1, "#1b1522")
+  }
+  r(ctx, 11, top + 8, 2, 1, shade(s.skin, -0.35))
+  r(ctx, 15, top + 6, 1, 1, shade(s.skin, -0.3))
+  // pelo
+  r(ctx, 6, top, 10, 3, s.hair)
+  r(ctx, 5, top + 1, 2, 5, s.hair)
+  r(ctx, 7, top, 5, 1, hairL)
+  if (s.cut === 0) {
+    r(ctx, 13, top + 3, 3, 1, s.hair)
+  } else if (s.cut === 1) {
+    r(ctx, 5, top + 1, 2, 12, s.hair)
+    r(ctx, 15, top + 2, 2, 5, s.hair)
+  } else {
+    r(ctx, 8, top - 3, 5, 3, s.hair)
+    r(ctx, 9, top - 3, 2, 1, hairL)
+  }
+  // accesorios
+  const acc = s.acc ?? []
+  if (acc.includes("cap")) {
+    r(ctx, 5, top - 1, 11, 3, "#e94f6b")
+    r(ctx, 13, top + 2, 5, 1, "#b8344f")
+  }
+  if (acc.includes("beanie")) {
+    r(ctx, 5, top - 2, 11, 4, "#d9ff6b")
+    r(ctx, 5, top + 1, 11, 1, "#a9c94a")
+  }
+  if (acc.includes("glasses")) {
+    r(ctx, 9, top + 5, 3, 2, "#1b1522")
+    r(ctx, 12, top + 5, 3, 2, "#1b1522")
+    r(ctx, 10, top + 5, 1, 1, "#6ad7ff")
+    r(ctx, 13, top + 5, 1, 1, "#6ad7ff")
+  }
+  if (acc.includes("beard")) {
+    r(ctx, 9, top + 7, 7, 3, s.hair)
+    r(ctx, 11, top + 8, 2, 1, shade(s.skin, -0.35))
+  }
+  if (acc.includes("headphones")) {
+    r(ctx, 6, top - 1, 10, 1, "#2a2a2e")
+    r(ctx, 5, top + 3, 2, 4, "#e94f6b")
+    r(ctx, 15, top + 3, 2, 4, "#b8344f")
+  }
+}
+
+/** Vista "detrás" (mirando arriba a la izquierda). */
+function drawBack(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
+  const shirtL = shade(s.shirt, 0.1)
+  const shirtD = shade(s.shirt, -0.22)
+  const pantsD = shade(s.pants, -0.25)
+  const hairL = shade(s.hair, 0.22)
+  const skinD = shade(s.skin, -0.18)
+  const step = pose === "walk" ? (frame % 4 === 1 ? 1 : frame % 4 === 3 ? -1 : 0) : 0
+  const bob = pose === "walk" && frame % 2 === 1 ? -1 : 0
+  const sit = pose === "sit"
+  const top = 2 + (sit ? 6 : 0) + bob
+  if (sit) {
+    r(ctx, 7, 27, 9, 6, s.pants)
+    r(ctx, 7, 33, 4, 3, s.shoes)
+    r(ctx, 12, 33, 4, 3, shade(s.shoes, -0.12))
+  } else {
+    r(ctx, 7, 24 + bob, 8, 3, s.pants)
+    r(ctx, 7, 27 + bob, 3, 9 - Math.max(0, step), pantsD)
+    r(ctx, 12, 27 + bob, 3, 9 - Math.max(0, -step), s.pants)
+    r(ctx, 6, 36 + bob - Math.max(0, step), 5, 2, shade(s.shoes, -0.12))
+    r(ctx, 12, 36 + bob - Math.max(0, -step), 5, 2, s.shoes)
+  }
+  const tY = top + 11
+  r(ctx, 6, tY, 10, 11, s.shirt)
+  r(ctx, 6, tY, 2, 11, shirtD)
+  r(ctx, 13, tY, 3, 11, shirtL)
+  if (s.acc?.includes("vest")) {
+    r(ctx, 6, tY + 1, 10, 9, "#2d2f33")
+    r(ctx, 7, tY + 3, 8, 2, "#d9ff6b")
+  }
+  const swing = pose === "walk" ? step : 0
+  const work = pose === "work"
+  r(ctx, 4, tY + 1 - swing, 2, work ? 4 : 5, shirtD)
+  r(ctx, 16, tY + 1 + swing, 2, work ? 4 : 5, shirtL)
+  if (!work) {
+    r(ctx, 4, tY + 6 - swing, 2, 4, skinD)
+    r(ctx, 16, tY + 6 + swing, 2, 4, s.skin)
+  }
+  r(ctx, 9, top + 9, 4, 2, skinD)
+  r(ctx, 6, top + 1, 10, 9, s.skin)
+  r(ctx, 6, top, 10, 8, s.hair)
+  r(ctx, 12, top, 3, 1, hairL)
+  ctx.clearRect(6, top + 1, 1, 1)
+  r(ctx, 5, top + 4, 1, 2, skinD)
+  if (s.cut === 1) r(ctx, 6, top + 4, 10, 12, s.hair)
+  if (s.cut === 2) {
+    r(ctx, 8, top - 3, 5, 3, s.hair)
+    r(ctx, 11, top - 3, 2, 1, hairL)
+  }
+  const acc = s.acc ?? []
+  if (acc.includes("cap")) r(ctx, 5, top - 1, 11, 4, "#e94f6b")
+  if (acc.includes("beanie")) r(ctx, 5, top - 2, 11, 5, "#d9ff6b")
+  if (acc.includes("headphones")) {
+    r(ctx, 6, top - 1, 10, 1, "#2a2a2e")
+    r(ctx, 5, top + 3, 2, 4, "#b8344f")
+  }
+}
+
+function outline(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d")!
+  const { width: w, height: h } = canvas
+  const img = ctx.getImageData(0, 0, w, h)
+  const src = new Uint8ClampedArray(img.data)
+  const a = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : src[(y * w + x) * 4 + 3]!)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (a(x, y) > 0) continue
+      if (a(x - 1, y) > 0 || a(x + 1, y) > 0 || a(x, y - 1) > 0 || a(x, y + 1) > 0) {
+        const i = (y * w + x) * 4
+        img.data[i] = 0x1b
+        img.data[i + 1] = 0x15
+        img.data[i + 2] = 0x22
+        img.data[i + 3] = 235
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+}
+
+const cache = new Map<string, HTMLCanvasElement>()
+
+export function specKey(s: AvatarSpec) {
+  return [s.skin, s.hair, s.cut, s.gender, s.shirt, s.mark.join(","), s.pants, s.shoes, (s.acc ?? []).join(",")].join("|")
+}
+
+/** Lienzo nativo del avatar. Los pies quedan en (FOOT_X, FOOT_Y). */
+export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number): HTMLCanvasElement {
+  const f = pose === "walk" ? frame % 4 : pose === "work" ? frame % 2 : 0
+  const key = `${specKey(s)}#${dir}#${pose}#${f}`
+  const hit = cache.get(key)
+  if (hit) return hit
+  const base = makeCanvas(AVATAR_W, AVATAR_H)
+  const ctx = base.getContext("2d")!
+  const back = dir === "ne" || dir === "nw"
+  const mirror = dir === "sw" || dir === "ne"
+  const layer = makeCanvas(AVATAR_W, AVATAR_H)
+  const lctx = layer.getContext("2d")!
+  const workPose: Pose = pose === "work" && f === 1 ? "work" : pose === "work" ? "stand" : pose
+  if (back) drawBack(lctx, s, workPose === "work" ? "work" : pose === "work" ? "work" : workPose, f)
+  else drawFront(lctx, s, pose === "work" ? (f === 1 ? "work" : "work") : pose, f)
+  if (pose === "work" && f === 1) {
+    // pequeño golpe de tecla: las manos bajan un píxel
+    const img = lctx.getImageData(0, 0, AVATAR_W, AVATAR_H)
+    lctx.clearRect(0, 0, AVATAR_W, AVATAR_H)
+    lctx.putImageData(img, 0, 1)
+  }
+  outline(layer)
+  if (mirror) {
+    ctx.translate(AVATAR_W, 0)
+    ctx.scale(-1, 1)
+  }
+  ctx.drawImage(layer, 0, 0)
+  if (cache.size > 600) cache.clear()
+  cache.set(key, base)
+  return base
+}
+
+export const AVATAR_OUTLINE = OUTLINE
+
+/** Rata de la puerta. 2 fotogramas. */
+export function ratSprite(frame: number, flip: boolean): HTMLCanvasElement {
+  const key = `rat#${frame % 2}#${flip}`
+  const hit = cache.get(key)
+  if (hit) return hit
+  const c = makeCanvas(18, 10)
+  const ctx = c.getContext("2d")!
+  const layer = makeCanvas(18, 10)
+  const l = layer.getContext("2d")!
+  const body = "#8d8a93"
+  r(l, 4, 3, 9, 5, body)
+  r(l, 4, 3, 9, 1, "#aaa6b0")
+  r(l, 12, 4, 4, 3, body)
+  r(l, 15, 5, 1, 1, "#e98a9a")
+  r(l, 13, 4, 1, 1, "#1b1522")
+  r(l, 11, 2, 2, 2, "#c9a0aa")
+  r(l, 0, 6 + (frame % 2), 4, 1, "#e98a9a")
+  r(l, 5, 8, 2, 1, "#6d6a73")
+  r(l, 10, 8, 2, 1, "#6d6a73")
+  if (frame % 2) {
+    r(l, 6, 8, 2, 1, "#6d6a73")
+    r(l, 11, 8, 1, 1, "#6d6a73")
+  }
+  outline(layer)
+  if (flip) {
+    ctx.translate(18, 0)
+    ctx.scale(-1, 1)
+  }
+  ctx.drawImage(layer, 0, 0)
+  cache.set(key, c)
+  return c
+}
