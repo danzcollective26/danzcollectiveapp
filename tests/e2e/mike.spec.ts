@@ -1,0 +1,37 @@
+import { expect, test } from '@playwright/test'
+
+test('MIKE&MONEY opens from the library, plays Madrid with the touch stick and pauses when hidden', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
+  await page.goto('/?seccion=arcade')
+  await page.locator('.arcade-choice').filter({ hasText: 'MIKE&MONEY' }).click()
+  await expect(page).toHaveURL(/juego=mike-money/)
+  await expect(page.getByRole('button', { name: /PEKÍN/ })).toBeEnabled()
+  await page.getByRole('button', { name: 'JUGAR', exact: true }).click()
+  const game = page.locator('.mike-game')
+  await expect(game).toHaveAttribute('data-phase', 'playing')
+  await expect(game).toHaveAttribute('data-city', 'madrid')
+  await expect(page.locator('canvas.mike-canvas')).toBeVisible()
+  // Drag the floating stick.
+  const box = (await page.locator('.mike-stage').boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 4 })
+  await expect(page.locator('.mike-stick')).toBeVisible()
+  await page.mouse.up()
+  await expect(page.locator('.mike-stick')).toHaveCount(0)
+  await expect.poll(async () => Number(await game.getAttribute('data-time')), { timeout: 10000 }).toBeGreaterThanOrEqual(2)
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')) })
+  await expect(page.getByRole('button', { name: 'SEGUIR', exact: true }).last()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('Beijing can be chosen directly in the test build', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
+  await page.goto('/?seccion=arcade&juego=mike-money')
+  await page.getByRole('button', { name: /PEKÍN/ }).click()
+  await page.getByRole('button', { name: 'JUGAR', exact: true }).click()
+  await expect(page.locator('.mike-game')).toHaveAttribute('data-city', 'pekin')
+  await expect(page.locator('.mike-game')).toHaveAttribute('data-phase', 'playing')
+})

@@ -806,3 +806,127 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
   - Prueba en el móvil (lista en `docs/PRUEBAS_MOVIL_PENDIENTES.md`).
   - Fotos y detalles de Amazonia Club para la mesa 2, y la lista de las siguientes salas.
   - Sonido de la mesa.
+
+## MIKE&MONEY · prueba jugable Madrid y Pekín (MM01), 11/12/2026
+
+Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `main`.
+
+- **Decisiones del propietario (10–11/12):** el juego se llama **MIKE&MONEY**. Es un shooter de un solo personaje con oleadas de enemigos que le rodean y atacan por los lados (tipo «rogue» de oleadas). Mike (M$M) es el protagonista y por ahora el único personaje; más adelante se desbloquearán otros. La historia: ciudades famosas del mundo invadidas por **zombis molestos**. Primero **Madrid** y luego **Pekín**. Los zombis siempre graciosos, la dificultad sube y los jefes finales son más difíciles que los normales. Las salas (El Antro, Amazonia) son solo del pinball, no de este juego.
+- **Qué hay:** motor propio en Canvas 2D (`src/arcade/mike/`), igual que el pinball: se evaluó Phaser, pero un motor propio pesa unos 47 kB, carga aparte y se puede probar en Node.
+  - Movimiento con joystick flotante (toca y arrastra en cualquier parte) o WASD/flechas. Mike dispara solo.
+  - 7 armas del mundo de M$M (fajo, lluvia de billetes, cadena dorada, monedas, impresora, maletín, guardaespaldas) y 5 extras; 6 huecos y nivel 5. Al subir de nivel se elige 1 de 3.
+  - DROP «Lo compro todo» con barra que se llena al eliminar zombis.
+  - Zombis: pesado, «¿me prestas 5 €?» (te quita dinero), del palo selfi (dispara flashes), patinete, excursión con guía, mochila gorda; en Madrid «¿me haces una foto?» (te deja posando); en Pekín ciclista del timbre y taichí. Oleadas especiales: anillo que se cierra, estampidas y excursiones.
+  - Jefes: Madrid, El Turista Perdido (2:30) y EL TAPÓN DE LA M-30 (5:00). Pekín, La Guía del Banderín (3:00) y EL DRAGÓN DE PAPEL (6:00), con cuerpo de 12 segmentos y petardos avisados en el suelo.
+  - Pekín tiene más vida, velocidad y cantidad de zombis que Madrid. En la prueba las dos ciudades están abiertas (`TEST_OPEN_ALL`); el juego final abre Pekín al ganar Madrid.
+  - Récord local en `danz-mike-money-v1`. Sin DANZPOINTS; el dinero es de broma.
+- **Verificado:** `npm run build`; `npm test` 371/371 (10 nuevas del motor, incluida una prueba de equilibrio con un bot que esquiva: gana Madrid 2 de 3 veces y aguanta menos en Pekín); Playwright de MIKE&MONEY, biblioteca, `/test` y pinball 36/36; auditoría Chromium Pixel 7 con CPU ×4: 59–60 fps, p95 16,8 ms, 0 errores. No es un teléfono físico.
+- **Pendiente:** prueba en el móvil y opinión de dificultad; sonido; lingotes y mejoras permanentes; más personajes y ciudades.
+
+### MM02 · MIKE&MONEY · revolución gráfica (11/12/2026)
+
+- **Petición:** «Funciona, pero vamos a por una revolución gráfica».
+- **Estado:** implementado y probado en el emulador (rama `claude/project-thread-i7xker`, PR #148). Pendiente de la aprobación del propietario en el móvil.
+- **Cambio:** personajes cartoon en vista 3/4 con paso animado (Mike con su cara aprobada de TEKNO K.O., zombis distintos por tipo, guardaespaldas), ciudad de noche con un mapa de luces (farolas, farolillos, kiosco, metro, pagoda, halo alrededor de Mike), suelos de adoquín y losas con detalles, monumentos dibujados con más detalle, estelas de billetes, chispas, humo y confeti al caer los zombis, bocadillos de cómic y un cartel de presentación de cada jefe. El Tapón y el Dragón de Papel se han redibujado.
+- **Rendimiento:** los personajes y el mobiliario se pintan una vez en imágenes y después se copian; el suelo se pinta en un lienzo aparte y la noche en una capa a un tercio de la resolución. Si el móvil no llega a unos 48 fps, el juego baja solo a calidad ligera (menos píxeles, menos brillos y menos partículas).
+- **Pruebas:** `npm run build`, `npm test` (371/371) y Playwright de mike, biblioteca y `/test` en escritorio, tableta y móvil (30/30). Pixel 7 emulado con la CPU 4 veces más lenta: 59–60 fps, con la calidad ligera activada; sin limitar la CPU, 60 fps en calidad completa. Sin errores. No se ha probado en un móvil físico.
+- **Siguiente acción:** el propietario lo prueba en el móvil y dice qué ajustar.
+
+### MM03 · MIKE&MONEY · acabado premium (11/12/2026)
+
+- **Petición:** «Va cogiendo forma, dale otra mejora mucho más premium a los gráficos».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Personajes con contorno de pegatina, luz de borde cálida y sombra fría. Caminan en 8 fotogramas y se ven más grandes.
+  - Capa de resplandor fundida con el modo «screen». Las farolas se reflejan en los charcos, hay niebla nocturna y, en el aire, polvo dorado en Madrid y luciérnagas y chispas de farolillo en Pekín.
+  - Los bordes del mapa tienen tejados y fachadas con ventanas iluminadas.
+  - Los zombis salen girando al caer.
+  - HUD con el retrato de Mike y su nivel, barras con brillo, contador de dinero que salta y botón DROP que brilla cuando está listo.
+  - Se ha cambiado una mancha roja del suelo de Pekín por un motivo dorado, para que nadie la lea como sangre.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps en calidad completa.
+  - Con la CPU 4 veces más lenta: 58–59 fps, porque el juego pasa solo a calidad ligera.
+  - No se ha probado en un móvil físico.
+
+### MM04 · MIKE&MONEY · tercera mejora gráfica (11/12/2026)
+
+- **Petición:** «Vamos bien, pero se puede mejorar más».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Las farolas proyectan sombras alargadas de Mike y los zombis y les tiñen del color de su luz.
+  - La cámara se adelanta un poco hacia donde camina Mike.
+  - Al disparar sale un destello.
+  - El DROP suelta una lluvia de billetes por toda la pantalla y la explosión del maletín lanza monedas y humo.
+  - Al subir de nivel hay un anillo dorado con confeti.
+  - Las cartas de mejora llevan iconos dibujados de cada arma y extra.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps en calidad completa.
+  - Con la CPU 4 veces más lenta: 57–58 fps, en calidad ligera automática.
+  - No se ha probado en un móvil físico.
+
+### MM05 · MIKE&MONEY · personajes 3D toon (12/12/2026)
+
+- **Petición:** el propietario eligió «3D toon desde Blender» en la tarjeta de estilo gráfico.
+- **Estado:** primera versión implementada y probada en el emulador (PR #148). Pendiente de que el propietario la pruebe en el móvil.
+- **Cambio:**
+  - Mike, el guardaespaldas y los 10 zombis se modelan en Blender, con `bpy` 5.3.1 y renderizado Cycles en CPU dentro del servidor. El PC del propietario no estaba conectado y no hizo falta.
+  - Sombreado toon de tres bandas con una luz fija, luz de borde cálida y contorno de casco invertido. Cada personaje tiene un paso de 8 fotogramas en vista 3/4.
+  - Los scripts están en `scripts/mike-money-3d/` (`build_sprites.py` y `pack_atlas.py`). La hoja resultante es `public/arcade/mike-money/cast-3d-v1.webp` (1024×1848, 333 KB) y está en la precaché sin conexión.
+  - El juego usa los personajes dibujados en código mientras carga la hoja y los cambia en cuanto llega.
+  - Mike sigue el diseño de M$M de TEKNO K.O. (camiseta blanca, vaqueros oscuros, cadena con medalla, reloj, pelo despeinado y barba corta), pero el modelo es nuevo: el `.blend` de M$M está en el PC del propietario.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps.
+  - Con la CPU 4 veces más lenta: 57–59 fps, en calidad ligera automática.
+  - No se ha probado en un móvil físico.
+- **Siguiente acción:** el propietario lo revisa. Si se quiere la cara exacta de M$M, hay que conectar el PC y reutilizar su modelo. Los jefes (Tapón y Dragón) siguen dibujados en código.
+
+### MM06 · MIKE&MONEY · Mike con el modelo real de M$M (12/12/2026)
+
+- **Petición:** el propietario conectó su PC para usar el modelo de M$M de TEKNO K.O. como Mike.
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Se leyó en solo lectura `Documentos/danz-blender/tekno-ko/tekno-ko-mesm-v1.blend` y su `tk_rig.py`. El `.blend` no se sube al repositorio. No se copiaron fotos.
+  - `scripts/mike-money-3d/mike_tekno.py` monta el esqueleto común de TEKNO K.O., anima un paso de 8 fotogramas y lo renderiza con la misma cámara 3/4 que el resto del reparto.
+  - Para que se lea en el móvil: cabeza ×1,5, contorno más grueso y cara girada un poco hacia la cámara. El borde de la camiseta (`MK_hem`) se oculta porque dejaba manchas blancas.
+  - La hoja pasa a `cast-3d-v2.webp` para que el móvil no use la antigua guardada en caché.
+- **Ajuste del mismo día:** el propietario vio la postura rarísima y pidió que moviera las piernas. Se rehízo el paso: brazos relajados junto al cuerpo, rodilla doblada en la pierna que avanza y recta en la de apoyo, cadera y pecho que contrarrotan, zapatillas planas bajo los tobillos y cuerpo más de perfil para que se vea la zancada, con la cara girada hacia la cámara.
+- **Segundo ajuste («lo más fino que puedas»):** pesos del esqueleto rehechos con el cálculo por calor de Blender, cada pierna y cada brazo solo en sus propios huesos, preservación de volumen y una subdivisión para suavizar las curvas. Zancada más larga, cuerpo más de perfil (la cara sigue mirando a cámara) y ancla de los pies fija para que la zapatilla de delante no se salga de la celda.
+- **Pruebas:** `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9). Con la CPU 4 veces más lenta: 55–56 fps. No se ha probado en un móvil físico.
+- **Cómo revertir:** volver a renderizar la fila `mike` con `build_sprites.py --only mike` y empaquetar.
+
+### MM07 · MIKE&MONEY · última vuelta: jefes 3D y Mike en reposo (12/12/2026)
+
+- **Petición:** «Dale una última vuelta pero así muchísimo mejor».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Los dos jefes de ciudad pasan a 3D toon con el mismo sombreado, contorno y cámara que el reparto (`scripts/mike-money-3d/build_bosses.py`, hoja `bosses-3d-v1.webp`, 91 KB):
+    - El Tapón de la M-30: coche amarillo con matrícula M-30 y un zombi que asoma por el techo; se vuelve rojo con faros enfadados al embestir. Las ruedas giran.
+    - El Dragón de papel: cabeza con mandíbula que se abre, bigotes y cuernos dorados; los segmentos del cuerpo son farolillos dorados y rojos con patitas que andan.
+  - Mike tiene una fila de reposo (8 fotogramas, respira y mira a cámara) cuando no se mueve, en vez de quedarse congelado a mitad de paso.
+  - La hoja del reparto pasa a `cast-3d-v3.webp` (con la fila `mikeidle`) para que el móvil no use la caché antigua. Las dos hojas están en la precaché sin conexión.
+  - Si una hoja no carga, el juego sigue dibujando los jefes y a Mike como antes.
+  - No se subió la resolución de las hojas: el lienzo del juego ya limita la densidad a 1,5 y las hojas coinciden con ella; subirla solo gastaría memoria.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9).
+  - Escena de jefe con la CPU 4 veces más lenta (incluye simular la partida en la página de prueba): Madrid 40 fps y Pekín 37 fps con los jefes 3D, frente a 36 y 28 fps con los jefes dibujados en código.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** volver a `cast-3d-v2.webp` y quitar las ramas `bossesReady()` de `render.ts`.
+
+### MM08 · MIKE&MONEY · ciudad en 3D toon (12/12/2026)
+- **Petición:** "Sigsmos" (seguir mejorando MIKE&MONEY).
+- **Antes:** farolas, árboles, fuente, estatua, pagoda, terrazas, quiosco, boca de metro, puerta y bicis se dibujaban con formas de código 2D.
+- **Cambio:**
+  - Modelados en Blender con el mismo estilo toon que Mike, zombis y jefes (`scripts/mike-money-3d/build_props.py`).
+  - Empaquetados en un atlas `public/arcade/mike-money/props-3d-v1.webp` (53 KB) con su manifiesto `src/arcade/mike/props3d.ts`.
+  - `render.ts` los dibuja con sombra. Se mantienen la onda del agua de la fuente y las luces de farolas y farolillos.
+  - La muralla sigue en 2D. Si el atlas no carga, se usa el dibujo anterior.
+  - El atlas se añade al precache offline.
+- **Riesgos:** las colisiones no cambian (mismos círculos y rectángulos). El tamaño visual de algunos props puede no coincidir al píxel con su caja de choque.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9).
+  - Auditoría con la CPU 4 veces más lenta: Madrid 59 fps y Pekín 59 fps, sin errores.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** quitar la llamada a `prop3d()` en `bakedObstacle` de `render.ts`.

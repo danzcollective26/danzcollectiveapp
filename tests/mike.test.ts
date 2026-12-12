@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { BOSS_INFO, CITIES, cityById, QUIPS } from '../src/arcade/mike/cities.ts'
+import { bosses, choose, createGame, fireDrop, MAX_SLOTS, step, upgradeOptions, type Game } from '../src/arcade/mike/engine.ts'
+
+const run = (g: Game, seconds: number, each?: (g: Game) => void) => {
+  const end = g.time + seconds
+  while (g.time < end && (g.phase === 'playing' || g.phase === 'levelup')) {
+    if (g.phase === 'levelup') { choose(g, g.choices[0]); continue }
+    each?.(g); step(g)
+  }
+}
+const immortal = (g: Game) => { g.mike.hp = g.mike.maxHp = 1e9 }
+
+/** A simple kiting bot: steps away from nearby zombis and shots, collects bills when safe, upgrades owned weapons first. */
+function kite(g: Game) {
+  let fx = 0, fy = 0
+  for (const e of g.enemies) { const dx = g.mike.x - e.x, dy = g.mike.y - e.y, d2 = dx * dx + dy * dy + 1; if (d2 < 62500) { fx += dx / d2; fy += dy / d2 } }
+  for (const s of g.shots) if (s.from === 'zombi') { const dx = g.mike.x - s.x, dy = g.mike.y - s.y, d2 = dx * dx + dy * dy + 1; if (d2 < 14400) { fx += dx / d2 * 2; fy += dy / d2 * 2 } }
+  for (const w of g.warnings) { const dx = g.mike.x - w.x, dy = g.mike.y - w.y, d2 = dx * dx + dy * dy + 1; if (d2 < 8100) { fx += dx / d2 * 5; fy += dy / d2 * 5 } }
+  if (Math.hypot(fx, fy) < 4e-5) { let best = null, bd = 1.6e5; for (const p of g.pickups) { const d = (p.x - g.mike.x) ** 2 + (p.y - g.mike.y) ** 2; if (d < bd) { bd = d; best = p } } if (best) { fx += (best.x - g.mike.x) * 1e-6; fy += (best.y - g.mike.y) * 1e-6 } }
+  fx += (1200 - g.mike.x) * 1e-7; fy += (1200 - g.mike.y) * 1e-7
+  const l = Math.hypot(fx, fy) || 1
+  g.input = { x: fx / l - fy / l * 0.4, y: fy / l + fx / l * 0.4 }
+  if (g.drop >= 100 && g.enemies.length > 60) fireDrop(g)
+}
+function botRun(cityId: 'madrid' | 'pekin', seed: number) {
+  const g = createGame(cityId, seed)
+  while ((g.phase === 'playing' || g.phase === 'levelup') && g.time < 600) {
+    if (g.phase === 'levelup') { const owned = (id: string) => g.weapons.some(w => w.id === id); choose(g, g.choices.find(owned) ?? g.choices.find(c => c !== 'reloj' && c !== 'iman' && c !== 'zapatillas' && c !== 'inversion') ?? g.choices[0]); continue }
+    kite(g); step(g)
+  }
+  return g
+}
+
+test('the prototype has Madrid then Beijing, and Beijing is harder', () => {
+  assert.deepEqual(CITIES.map(c => c.id), ['madrid', 'pekin'])
+  const m = cityById('madrid'), p = cityById('pekin')
+  assert.ok(p.hp > m.hp && p.speed > m.speed && p.spawnBase > m.spawnBase && p.spawnRamp > m.spawnRamp)
+  assert.ok(BOSS_INFO[p.boss].hp > BOSS_INFO[m.boss].hp)
+  // Final bosses are tougher than the mid bosses of their city.
+  for (const c of CITIES) assert.ok(BOSS_INFO[c.boss].hp > BOSS_INFO[c.miniboss.id].hp * 2)
+})
+
+test('every zombi and boss has funny lines', () => {
+  for (const [kind, lines] of Object.entries(QUIPS)) assert.ok(lines.length >= 2, kind)
+})
+
+test('zombis arrive from every side, Mike shoots by himself and levels up', () => {
+  const g = createGame('madrid', 7); immortal(g)
+  const angles = new Set<number>()
+  run(g, 70, x => { kite(x); for (const e of x.enemies) angles.add(Math.floor((Math.atan2(e.y - x.mike.y, e.x - x.mike.x) + Math.PI) / (Math.PI / 2))) })
+  assert.ok(angles.size >= 4, 'zombis come from all four quarters')
+  assert.ok(g.kills > 20, `kills ${g.kills}`)
+  assert.ok(g.mike.level >= 3, `level ${g.mike.level}`)
+  assert.ok(g.weapons.length + g.passives.length >= 2)
+})
+
+test('difficulty rises: later zombis have more health and the crowd grows', () => {
+  const g = createGame('madrid', 3); immortal(g)
+  run(g, 20); const early = g.enemies.filter(e => e.kind === 'pesado').map(e => e.maxHp)
+  run(g, 200); const late = g.enemies.filter(e => e.kind === 'pesado').map(e => e.maxHp)
+  assert.ok(Math.max(...late) > Math.max(...early))
+  const a = createGame('madrid', 3), b = createGame('pekin', 3); immortal(a); immortal(b)
+  run(a, 90); run(b, 90)
+  assert.ok(b.kills + b.enemies.length > a.kills + a.enemies.length, 'Beijing sends more zombis')
+})
+
+test('a mid boss and the final boss arrive on schedule; winning needs the final boss', () => {
+  for (const c of CITIES) {
+    const g = createGame(c.id, 11); immortal(g)
+    g.time = c.miniboss.at - 0.5; run(g, 1)
+    assert.ok(bosses(g).some(b => b.boss === c.miniboss.id), `${c.id} mid boss`)
+    g.time = c.duration - 0.5; run(g, 1)
+    const boss = bosses(g).find(b => b.boss === c.boss)
+    assert.ok(boss, `${c.id} final boss`)
+    assert.equal(g.phase, 'playing')
+    boss!.hp = 1; g.weapons[0].level = 5
+    g.mike.x = boss!.x - 60; g.mike.y = boss!.y
+    run(g, 20, x => { const b = bosses(x).find(e => e.boss === c.boss); if (b) { x.mike.x = b.x - 60; x.mike.y = b.y } })
+    assert.equal(g.phase, 'won', `${c.id} can be won`)
+    assert.ok(!g.enemies.some(e => e.state === 'segment' && e.hp > 0), 'the dragon body goes with its head')
+  }
+})
+
+test('the dragon has a body that follows and hurts', () => {
+  const g = createGame('pekin', 5); immortal(g)
+  g.time = cityById('pekin').duration - 0.2; run(g, 3)
+  assert.equal(g.enemies.filter(e => e.state === 'segment').length, 12)
+})
+
+test('Mike can lose, and the DROP clears the screen', () => {
+  const g = createGame('madrid', 9)
+  run(g, 600)
+  assert.equal(g.phase, 'lost', 'standing still for 10 minutes is not enough')
+  const d = createGame('madrid', 9); immortal(d)
+  run(d, 120)
+  const before = d.enemies.filter(e => e.kind !== 'boss').length
+  assert.ok(before > 5)
+  d.drop = 99
+  assert.equal(fireDrop(d), false, 'needs a full bar')
+  d.drop = 100
+  assert.equal(fireDrop(d), true)
+  step(d)
+  assert.ok(d.enemies.filter(e => e.kind !== 'boss').length < before / 2)
+})
+
+test('upgrades respect six slots and level five', () => {
+  const g = createGame('madrid', 1)
+  for (let i = 0; i < 80; i++) {
+    const opts = upgradeOptions(g)
+    if (!opts.length) break
+    g.phase = 'levelup'; g.choices = opts.slice(0, 3); g.pendingLevels = 1
+    choose(g, opts[i % opts.length])
+  }
+  assert.ok(g.weapons.length <= MAX_SLOTS && g.passives.length <= MAX_SLOTS)
+  assert.ok([...g.weapons, ...g.passives].every(x => x.level <= 5))
+})
+
+test('the same seed plays the same game', () => {
+  const a = createGame('pekin', 42), b = createGame('pekin', 42)
+  run(a, 30, x => { x.input = { x: Math.sin(x.time), y: Math.cos(x.time) } })
+  run(b, 30, x => { x.input = { x: Math.sin(x.time), y: Math.cos(x.time) } })
+  assert.equal(a.kills, b.kills); assert.equal(a.mike.x, b.mike.x); assert.equal(a.enemies.length, b.enemies.length)
+})
+
+test('balance: a simple kiting bot reaches the Madrid boss, and Beijing is harder for it', () => {
+  const madrid = [1, 2, 3].map(s => botRun('madrid', s)), pekin = [1, 2, 3].map(s => botRun('pekin', s))
+  assert.ok(madrid.some(g => g.time >= cityById('madrid').duration), `Madrid times ${madrid.map(g => Math.round(g.time))}`)
+  const avg = (l: Game[]) => l.reduce((s, g) => s + g.time / cityById(g.city.id).duration, 0) / l.length
+  assert.ok(avg(pekin) < avg(madrid), 'Beijing lasts a smaller share of its run')
+})

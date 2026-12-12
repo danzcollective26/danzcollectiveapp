@@ -1,0 +1,928 @@
+import { MAP, type Obstacle } from './cities.ts'
+import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
+import { PROPS, PROPS_PX_PER_UNIT, PROPS_URL } from './props3d.ts'
+import { bossesReady, bossSprite, castReady, castSprite, loadCast, type BossSpriteName } from './sprites3d.ts'
+import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSprite, waterSprite, WALK_FRAMES, withScale, zombiSprite, type Sprite } from './sprites.ts'
+
+/**
+ * MIKE&MONEY · Canvas 2D renderer, cartoon by night.
+ * Characters are baked sprites (see sprites.ts); the city is lit by a half-resolution light map:
+ * a night layer with holes cut out by street lights, Mike's glow and the money, plus additive glows.
+ * Only what the camera sees is drawn and every effect list is capped, so it holds 60 fps on a mid phone.
+ */
+type Fx = { kind: 'text' | 'ring' | 'flash'; x: number; y: number; t: number; life: number; text?: string; color: string; r: number; big?: boolean }
+type Particle = { kind: 'smoke' | 'spark' | 'coin' | 'confetti' | 'bill'; x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string; rot: number; spin: number }
+type Light = { x: number; y: number; r: number; color: string; glow: number }
+type Decal = { x: number; y: number; kind: string; rot: number; s: number }
+
+const NIGHT = 'rgba(14,10,38,0.5)'
+const MAX_PARTICLES = 240, MAX_LIGHTS = 40
+const CONFETTI = ['#ffd23f', '#ff5fa2', '#6bd5ff', '#9be564', '#ffffff']
+
+export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
+  // Four stacked canvases so the browser compositor, not the main thread, blends the big full-screen layers:
+  // floor (baked, moved with a CSS transform) · characters · night light map (half resolution) · speech and HUD effects.
+  const layer = (z: number) => { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); c.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;z-index:${z}`; return c }
+  const groundCanvas = document.createElement('canvas'), lightCanvas = layer(2), bloomCanvas = layer(2), uiCanvas = layer(3)
+  bloomCanvas.style.width = '100%'; bloomCanvas.style.height = '100%'; bloomCanvas.style.mixBlendMode = 'screen'
+  lightCanvas.style.width = '100%'; lightCanvas.style.height = '100%'
+  canvas.style.zIndex = '1'
+  canvas.after(lightCanvas, bloomCanvas, uiCanvas)
+  const bx = bloomCanvas.getContext('2d')!
+  const main = canvas.getContext('2d')!, ui = uiCanvas.getContext('2d')!
+  let ctx = main
+  const lx = lightCanvas.getContext('2d')!, gx = groundCanvas.getContext('2d')!
+  // The floor is only redrawn when the camera nears the edge of what is baked.
+  let gx0 = 0, gy0 = 0, gw = 0, gh = 0, groundDirty = true
+  const GROUND_PAD = 220
+  let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0
+  let vignette: CanvasGradient | null = null, hurtGlow: CanvasGradient | null = null
+  const fx: Fx[] = [], parts: Particle[] = [], lights: Light[] = []
+  let banner: { text: string; t: number } | null = null, uiUsed = true
+  // Zombis drawn last frame, so the ones that vanish can tumble away instead of popping out.
+  type Seen = { b: { canvas: HTMLCanvasElement; ax: number; ay: number }; x: number; y: number }
+  const alive = new Map<number, Seen>(), corpses: (Seen & { t: number; spin: number })[] = []
+  // Adaptive quality: if a phone cannot keep up, drop to 1× pixels and fewer effects, once.
+  let lowQuality = false, frameEma = 1 / 60, lastNow = 0, sampled = 0
+
+  // Sprite caches.
+  const face = new Image(); face.decoding = 'async'; face.src = '/arcade/tekno-ko/mesm-cara.webp'
+  face.onload = () => { blits.clear() }
+  // The 3D toon cast replaces the drawn figures as soon as its atlas arrives.
+  loadCast(() => queueMicrotask(() => blits.clear()))
+  const D3 = 0.9 // the 3D renders stand a little taller than the drawn sprites
+  const zombis = new Map<string, Sprite>()
+  const zombi = (kind: Enemy['kind'], variant: number, frame: number) => {
+    const k = kind === 'boss' ? 'pesado' : kind, key = `${k}|${variant % 3}|${frame}`
+    const key3 = castReady() ? `${key}|3` : key
+    let s = zombis.get(key3); if (!s) { s = castSprite(k, frame, D3) ?? zombiSprite(k, variant % 3, frame); zombis.set(key3, s) }
+    return s
+  }
+  // Characters are baked at the exact screen density with their shadow, then copied 1:1: the cheapest draw there is.
+  type Blit = { canvas: HTMLCanvasElement; ax: number; ay: number }
+  const blits = new Map<string, Blit>()
+  let camX = 0, camY = 0, shX = 0, shY = 0, leadX = 0, leadY = 0, maxShot = 0
+  const near: { x: number; y: number; color: string }[] = []
+  function blitFor(key: string, k: number, flip: boolean, shadowR: number, build: () => Sprite): Blit {
+    const full = `${key}|${flip ? 1 : 0}`
+    let b = blits.get(full)
+    if (b) return b
+    const dz = dpr * zoom, px = dz * k, raw = withScale(px, build), s = raw.finished ? raw : premium(raw, Math.max(1.5, dz * 1.6), px)
+    const rx = shadowR * dz * 1.15, ry = shadowR * dz * 0.5, pad = Math.ceil(Math.max(0, rx - s.canvas.width / 2) + 2)
+    const canvas = document.createElement('canvas'); canvas.width = s.canvas.width + pad * 2; canvas.height = Math.ceil(Math.max(s.canvas.height, s.ay * px + ry) + 2)
+    const c = canvas.getContext('2d')!, ax = pad + s.ax * px, ay = s.ay * px
+    if (shadowR > 0) { c.globalAlpha = 0.5; c.drawImage(soft('#000000', 0.7), ax - rx, ay - ry, rx * 2, ry * 2); c.globalAlpha = 1 }
+    c.save(); c.translate(ax, 0); if (flip) c.scale(-1, 1); c.drawImage(s.canvas, -s.ax * px, 0); c.restore()
+    b = { canvas, ax, ay }; blits.set(full, b)
+    return b
+  }
+  function worldTransform() { const k = dpr * zoom; ctx.setTransform(k, 0, 0, k, dpr * (-camX * zoom + shX), dpr * (-camY * zoom + shY)) }
+  /**
+   * Premium finish for a baked character: a thick dark sticker outline, a warm rim light on the top-left
+   * edges and a cool shade on the bottom-right ones, so every figure reads as a lit, rounded toy.
+   */
+  function premium(src: Sprite, outline: number, px: number): Sprite {
+    const o = Math.ceil(outline), w = src.canvas.width + o * 2, h = src.canvas.height + o * 2
+    const tint = (color: string) => { const t = document.createElement('canvas'); t.width = w; t.height = h; const x = t.getContext('2d')!; x.drawImage(src.canvas, o, o); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, w, h); return t }
+    const out = document.createElement('canvas'); out.width = w; out.height = h
+    const c = out.getContext('2d')!
+    // Outline: the silhouette stamped in a ring around the sprite.
+    const ink = tint('#120c18')
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; c.drawImage(ink, Math.cos(a) * o, Math.sin(a) * o) }
+    c.drawImage(src.canvas, o, o)
+    // Edge bands: the sprite minus itself nudged, lit or shaded.
+    const d = Math.max(1, Math.round(outline * 0.9))
+    const band = (color: string, dx: number, dy: number, alpha: number, mode: GlobalCompositeOperation) => {
+      const t = tint(color), x = t.getContext('2d')!
+      x.globalCompositeOperation = 'destination-out'; x.drawImage(src.canvas, o + dx, o + dy)
+      c.globalAlpha = alpha; c.globalCompositeOperation = mode; c.drawImage(t, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'
+    }
+    band('#fff1c8', d, d, 0.55, 'source-atop')
+    band('#2a1a4a', -d, -d, 0.35, 'source-atop')
+    return { canvas: out, w: w / px, h: h / px, ax: src.ax + o / px, ay: src.ay + o / px }
+  }
+  /** Nearby street light: an elongated shadow thrown away from it and a wash of its colour on the figure. */
+  const tintCache = new WeakMap<HTMLCanvasElement, Map<string, HTMLCanvasElement>>()
+  function lit(x: number, y: number, size: number) {
+    if (lowQuality) return
+    let best: { x: number; y: number; color: string } | null = null, bd = 210 * 210
+    for (const l of near) { const d = (l.x - x) ** 2 + (l.y - y) ** 2; if (d < bd) { bd = d; best = l } }
+    if (!best) return
+    const k = 1 - Math.sqrt(bd) / 210, a = Math.atan2(y - best.y, x - best.x)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.globalAlpha = 0.45 * k
+    ctx.drawImage(soft('#000000', 0.6), -size * 0.3, -size * 0.32, size * (1.2 + k * 1.6), size * 0.64)
+    ctx.restore()
+    return { color: best.color, k }
+  }
+  function tinted(b: Blit, color: string) {
+    let m = tintCache.get(b.canvas); if (!m) { m = new Map(); tintCache.set(b.canvas, m) }
+    let t = m.get(color)
+    if (!t) { t = document.createElement('canvas'); t.width = b.canvas.width; t.height = b.canvas.height; const x = t.getContext('2d')!; x.drawImage(b.canvas, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, t.width, t.height); m.set(color, t) }
+    return t
+  }
+  function blitLit(b: Blit, x: number, y: number, size: number) {
+    const l = lit(x, y, size)
+    blit(b, x, y)
+    if (l) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.32 * l.k; blit({ canvas: tinted(b, l.color), ax: b.ax, ay: b.ay }, x, y); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over' }
+  }
+  function flashBlit(b: Blit, x: number, y: number) {
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; blit({ canvas: tinted(b, '#ffffff'), ax: b.ax, ay: b.ay }, x, y); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'
+  }
+  // The dragon's head turns freely, so it is drawn through the world transform from a cached bake.
+  const dragonCache = new Map<string, Sprite>()
+  function dragonSprite(frame: number, k: number): Sprite | null {
+    const dz = dpr * zoom, key = `${frame}|${k.toFixed(3)}|${dz.toFixed(3)}`
+    let s = dragonCache.get(key)
+    if (!s) {
+      const baked = withScale(dz * k, () => bossSprite('dragon', frame, 1, { x: 94, y: 51 }))
+      if (!baked) return null
+      s = { ...baked, w: baked.w * k, h: baked.h * k, ax: baked.ax * k, ay: baked.ay * k }
+      if (dragonCache.size > 24) dragonCache.clear()
+      dragonCache.set(key, s)
+    }
+    return s
+  }
+  function blit(b: Blit, x: number, y: number) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.drawImage(b.canvas, Math.round(((x - camX) * zoom + shX) * dpr - b.ax), Math.round(((y - camY) * zoom + shY) * dpr - b.ay))
+    worldTransform()
+  }
+  const bill = billSprite(), goldBill = billSprite(true), coin = coinSprite(), water = waterSprite(), printer = printerSprite()
+
+  // Per-city ground pattern and decals, made once when the city changes.
+  let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = [], lamps: { x: number; y: number; color: string }[] = []
+  function setupCity(g: Game) {
+    cityKey = g.city.id; groundDirty = true; obstacleCache.clear()
+    const rnd = seeded(g.city.id === 'madrid' ? 1983 : 2008)
+    groundPattern = ctx.createPattern(groundTile(g.city.id, rnd), 'repeat')
+    groundPattern?.setTransform(new DOMMatrix().scaleSelf(0.62))
+    lamps = g.obstacles.filter(o => o.kind === 'circle' && (o.look === 'farola' || o.look === 'farolillo')).map(o => ({ x: o.x, y: o.y, color: o.look === 'farola' ? '#ffcf7a' : '#ff6a4a' }))
+    const kinds = g.city.id === 'madrid' ? ['alcantarilla', 'charco', 'hojas', 'hojas', 'charco', 'paso'] : ['charco', 'loto', 'hojas', 'charco', 'charco']
+    decals = []
+    for (let i = 0; i < 150; i++) {
+      const x = 60 + rnd() * (MAP - 120), y = 60 + rnd() * (MAP - 120)
+      if (Math.hypot(x - MAP / 2, y - MAP / 2) < 250) continue
+      const kind = kinds[Math.floor(rnd() * kinds.length)]; decals.push({ x, y, kind, rot: kind === 'paso' ? (rnd() < 0.5 ? 0 : Math.PI / 2) : rnd() * Math.PI, s: kind === 'paso' ? 1 : 0.7 + rnd() * 0.6 })
+    }
+  }
+
+  function resize(w: number, h: number) {
+    cssW = Math.max(1, w); cssH = Math.max(1, h); dpr = lowQuality ? 1 : Math.min(1.5, window.devicePixelRatio || 1)
+    canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr)
+    canvas.style.width = `${cssW}px`; canvas.style.height = `${cssH}px`
+    uiCanvas.width = canvas.width; uiCanvas.height = canvas.height; uiCanvas.style.width = `${cssW}px`; uiCanvas.style.height = `${cssH}px`
+    lightCanvas.width = Math.max(1, Math.round(cssW / 3)); lightCanvas.height = Math.max(1, Math.round(cssH / 3))
+    bloomCanvas.width = lightCanvas.width; bloomCanvas.height = lightCanvas.height
+    zoom = Math.sqrt((cssW * cssH) / 400000); groundDirty = true; blits.clear()
+    const r = Math.hypot(cssW, cssH) / 2
+    vignette = lx.createRadialGradient(cssW / 6, cssH / 6, r * 0.15, cssW / 6, cssH / 6, r / 3)
+    vignette.addColorStop(0, 'rgba(5,3,12,0)'); vignette.addColorStop(1, 'rgba(5,3,12,0.55)')
+    hurtGlow = ctx.createRadialGradient(cssW / 2, cssH / 2, r * 0.5, cssW / 2, cssH / 2, r)
+    hurtGlow.addColorStop(0, 'rgba(255,40,60,0)'); hurtGlow.addColorStop(1, 'rgba(255,40,60,0.55)')
+    return { w: cssW / zoom, h: cssH / zoom }
+  }
+
+  /* ───── effects ───── */
+  function particle(kind: Particle['kind'], x: number, y: number, speed: number, life: number, size: number, color: string, angle = Math.random() * Math.PI * 2) {
+    if (parts.length >= (lowQuality ? MAX_PARTICLES / 2 : MAX_PARTICLES)) return
+    const v = speed * (0.5 + Math.random() * 0.7)
+    parts.push({ kind, x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, t: 0, life: life * (0.7 + Math.random() * 0.6), size, color, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 12 })
+  }
+
+  function consume(events: GameEvent[]) {
+    for (const e of events) {
+      if (e.type === 'quip' || e.type === 'level' || e.type === 'win' || e.type === 'lose' || e.type === 'drop') {
+        if (e.type === 'quip' && fx.filter(f => f.kind === 'text' && !f.big).length > 4) continue
+        fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: e.type === 'quip' ? 1.8 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
+      }
+      if (e.type === 'kill') {
+        const big = (e.r ?? 12) > 30
+        for (let i = 0; i < (big ? 14 : 4); i++) particle('smoke', e.x, e.y, 40, 0.6, (e.r ?? 12) * 0.5, 'rgba(190,220,170,0.7)')
+        if (!reduced) for (let i = 0; i < (big ? 30 : 3); i++) particle('confetti', e.x, e.y, big ? 260 : 120, 0.9, 3, CONFETTI[i % CONFETTI.length])
+      }
+      if (e.type === 'hit' && !reduced) for (let i = 0; i < 2; i++) particle('spark', e.x, e.y, 220, 0.22, 2, '#fff3b0')
+      if (e.type === 'pickup') particle('coin', e.x, e.y - 6, 30, 0.45, 5, '#ffd23f', -Math.PI / 2)
+      if (e.type === 'level') {
+        fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.7, color: '#ffd23f', r: 150 })
+        if (!reduced) for (let i = 0; i < 26; i++) particle('confetti', e.x, e.y, 300, 1.1, 3.5, i % 2 ? '#ffd23f' : '#ffe27a', -Math.PI / 2 + (Math.random() - 0.5) * 2.4)
+      }
+      if (e.type === 'boom' && (e.r ?? 0) >= 60 && !reduced) {
+        for (let i = 0; i < 8; i++) particle('coin', e.x, e.y, 260, 0.6, 5, '#ffd23f')
+        for (let i = 0; i < 6; i++) particle('smoke', e.x, e.y, 120, 0.7, 14, 'rgba(255,230,170,0.6)')
+      }
+      if (e.type === 'boom') {
+        fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.4, color: e.color ?? '#ffd23f', r: e.r ?? 60 })
+        if (!reduced) for (let i = 0; i < 10; i++) particle('spark', e.x, e.y, 320, 0.3, 2.5, e.color ?? '#ffd23f')
+      }
+      if (e.type === 'hurt' && !reduced) shake = 0.18
+      if (e.type === 'drop') {
+        fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: reduced ? 0.25 : 0.6, color: '#ffd23f', r: 0 })
+        if (!reduced) {
+          for (let i = 0; i < 40; i++) particle('confetti', e.x, e.y, 420, 1.2, 3.5, CONFETTI[i % CONFETTI.length])
+          // Money rain: bills tumble down across the whole screen.
+          const vw = cssW / zoom, vh = cssH / zoom
+          for (let i = 0; i < 46; i++) { const p0 = parts.length; particle('bill', e.x - vw / 2 + Math.random() * vw, e.y - vh / 2 - Math.random() * vh * 0.6, 0, 1.6, 1, '#7ee08f'); const p = parts[p0]; if (p) { p.vx = (Math.random() - 0.5) * 60; p.vy = 380 + Math.random() * 260; p.life = 1.4 + Math.random() * 0.6 } }
+        }
+      }
+      if (e.type === 'boss') { banner = { text: e.text ?? 'JEFE', t: 0 }; if (!reduced) shake = 0.35 }
+    }
+  }
+
+  /* ───── frame ───── */
+  function draw(g: Game, dt: number, now: number) {
+    if (cityKey !== g.city.id) setupCity(g)
+    if (lastNow && dt > 0) {
+      frameEma = frameEma * 0.95 + Math.min(0.1, (now - lastNow) / 1000) * 0.05
+      if (++sampled > 180 && !lowQuality && frameEma > 1 / 48) { lowQuality = true; canvas.dataset.quality = 'low'; bloomCanvas.style.display = 'none'; resize(cssW, cssH) }
+    }
+    lastNow = now
+    const m = g.mike, anim = reduced ? 0 : now
+    ctx = main
+    shake = Math.max(0, shake - dt)
+    const sx = shake ? (Math.random() - 0.5) * 9 : 0, sy = shake ? (Math.random() - 0.5) * 9 : 0
+    // The camera leans a little towards where Mike walks.
+    if (!reduced && g.phase === 'playing') { const kk = Math.min(1, dt * 2.5); leadX += (g.input.x * 42 - leadX) * kk; leadY += (g.input.y * 42 - leadY) * kk }
+    const vw = cssW / zoom, vh = cssH / zoom, cx = m.x - vw / 2 + leadX, cy = m.y - vh / 2 + leadY
+    camX = cx; camY = cy; shX = sx; shY = sy
+    ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
+    const inView = (x: number, y: number, r: number) => x + r > cx && x - r < cx + vw && y + r > cy && y - r < cy + vh
+    lights.length = 0
+    near.length = 0
+    for (const l of lamps) if (inView(l.x, l.y, 240)) near.push(l)
+    const light = (x: number, y: number, r: number, color: string, glow = 0.35) => { if (lights.length < MAX_LIGHTS && inView(x, y, r)) lights.push({ x, y, r, color, glow }) }
+    for (const s of g.shots) if (s.id > maxShot) { maxShot = s.id; if (s.from === 'mike' && !reduced && (s.kind === 'billete' || s.kind === 'moneda')) { particle('spark', s.x, s.y, 160, 0.16, 2, '#ffe27a', Math.atan2(s.vy, s.vx) + (Math.random() - 0.5)); light(s.x, s.y, 40, '#ffe27a', 0.3) } }
+
+    if (groundDirty || cx < gx0 || cy < gy0 || cx + vw > gx0 + gw || cy + vh > gy0 + gh) bakeGround(g, cx, cy, vw, vh)
+    {
+      // Copy the visible part of the baked floor pixel for pixel.
+      const ox = Math.round(((cx - gx0) * zoom - sx) * dpr), oy = Math.round(((cy - gy0) * zoom - sy) * dpr)
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(groundCanvas, ox, oy, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height); ctx.restore()
+    }
+
+    // Lit windows along the top edge spill light onto the street.
+    if (cy < 120) for (let bxw = Math.floor(cx / 200) * 200; bxw < cx + vw; bxw += 200) if (bxw >= 0 && bxw < MAP) light(bxw + 100, -30, 170, '#ffcf7a', 0.22)
+    // Danger zones on the floor.
+    for (const w of g.warnings) if (inView(w.x, w.y, w.r)) {
+      const k = w.t / w.total
+      ctx.fillStyle = `rgba(255,74,61,${0.14 + k * 0.26})`; circle(w.x, w.y, w.r); ctx.fill()
+      ctx.setLineDash([10, 8]); ctx.strokeStyle = '#ff4a3d'; ctx.lineWidth = 3; circle(w.x, w.y, w.r); ctx.stroke(); ctx.setLineDash([])
+      ctx.lineWidth = 2; circle(w.x, w.y, w.r * k); ctx.stroke()
+      light(w.x, w.y, w.r * 1.3, '#ff4a3d', 0.25)
+    }
+
+    // Pickups bob and shine.
+    for (const p of g.pickups) if (inView(p.x, p.y, 14)) {
+      const bob = Math.sin(anim / 220 + p.id) * 2.5
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 6, 8, 3, 0, 0, Math.PI * 2); ctx.fill()
+      if (p.kind === 'agua') { sprite(water, p.x, p.y + 4 + bob, 1); light(p.x, p.y, 40, '#6bd5ff', 0.3) }
+      else { sprite(p.value > 3 ? goldBill : bill, p.x, p.y - 2 + bob, 1, false, Math.sin(anim / 400 + p.id) * 0.25); if (p.value > 3 || p.id % 3 === 0) light(p.x, p.y, 34, p.value > 3 ? '#ffd23f' : '#7ee08f', 0.22) }
+    }
+
+    // Everything that stands up is drawn back to front.
+    type D = { y: number; draw: () => void }
+    const ds: D[] = []
+    for (const o of g.obstacles) {
+      const ox = o.kind === 'circle' ? o.x : o.x + o.w / 2, oy = o.kind === 'circle' ? o.y : o.y + o.h / 2, r = o.kind === 'circle' ? o.r + 90 : Math.max(o.w, o.h) + 60
+      if (inView(ox, oy, r)) { obstacleLight(o, light); ds.push({ y: o.kind === 'circle' ? o.y : o.y + o.h, draw: () => bakedObstacle(o, g, anim) }) }
+    }
+    for (const t of g.turrets) if (inView(t.x, t.y, 30)) ds.push({ y: t.y, draw: () => { shadow(t.x, t.y + 4, 18); sprite(printer, t.x, t.y + 8, 1.1); light(t.x, t.y, 60, '#7ee08f', 0.25) } })
+    {
+      const ids = new Set(g.enemies.map(e => e.id))
+      for (const [id, v] of alive) if (!ids.has(id) && corpses.length < 40 && !reduced) corpses.push({ ...v, t: 0, spin: id % 2 ? 1 : -1 })
+      alive.clear()
+      const w0 = 1 / (dpr * zoom)
+      for (let i = corpses.length - 1; i >= 0; i--) {
+        const c = corpses[i]; c.t += dt
+        const k = c.t / 0.45
+        if (k >= 1) { corpses.splice(i, 1); continue }
+        const sc = w0 * (1 - k * 0.55), hop = Math.sin(k * Math.PI) * 16
+        ctx.save(); ctx.globalAlpha = 1 - k * k; ctx.translate(c.x, c.y - c.b.ay * w0 * 0.5 - hop); ctx.rotate(c.spin * k * 2.2)
+        ctx.drawImage(c.b.canvas, -c.b.ax * sc, -c.b.ay * sc * 0.5, c.b.canvas.width * sc, c.b.canvas.height * sc); ctx.restore()
+      }
+    }
+    for (const e of g.enemies) {
+      if (!inView(e.x, e.y, e.r + 60)) continue
+      ds.push({ y: e.state === 'segment' ? -1e9 + e.y : e.y, draw: () => enemy(e, g, anim, light) })
+    }
+    for (const o of orbiters(g)) {
+      if (o.kind === 'guarda') ds.push({ y: o.y, draw: () => { const f = reduced ? 0 : Math.floor(now / 75) % WALK_FRAMES; blit(blitFor(`g|${f}|${castReady() ? 3 : 2}`, 0.7, o.x < m.x, 15, () => castSprite('guarda', f, D3) ?? guardSprite(f)), o.x, o.y + 14) } })
+    }
+    ds.push({ y: m.y, draw: () => mike(g, anim, now, light) })
+    ds.sort((a, b) => a.y - b.y)
+    for (const d of ds) d.draw()
+
+    // The gold chain orbits over everything.
+    for (const o of orbiters(g)) if (o.kind === 'cadena') {
+      ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(anim / 120)
+      ctx.strokeStyle = '#7a5a10'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(0, 0, 10, 7, 0, 0, Math.PI * 2); ctx.stroke()
+      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3.5; ctx.stroke()
+      ctx.strokeStyle = '#7a5a10'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(9, 0, 6, 9, 0, 0, Math.PI * 2); ctx.stroke()
+      ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 3; ctx.stroke()
+      ctx.restore(); light(o.x, o.y, 46, '#ffd23f', 0.35)
+    }
+
+    for (const s of g.shots) if (inView(s.x, s.y, 30)) shot(s, anim, light)
+
+    // Particles.
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.t += dt
+      if (p.t >= p.life) { parts.splice(i, 1); continue }
+      const drag = p.kind === 'smoke' ? 0.9 : p.kind === 'bill' ? 1 : 0.94
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= drag; p.vy *= drag; p.rot += p.spin * dt
+      if (p.kind === 'coin') p.vy -= 60 * dt
+      if (!inView(p.x, p.y, 20)) continue
+      const k = p.t / p.life
+      if (p.kind === 'smoke') { ctx.globalAlpha = 0.7 * (1 - k); ctx.fillStyle = p.color; circle(p.x, p.y - k * 14, p.size * (0.6 + k)); ctx.fill() }
+      else if (p.kind === 'spark') { ctx.globalAlpha = 1 - k; ctx.strokeStyle = p.color; ctx.lineWidth = p.size; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); ctx.stroke() }
+      else if (p.kind === 'coin') { ctx.globalAlpha = 1 - k; sprite(coin, p.x, p.y, 0.8 + k * 0.4) }
+      else if (p.kind === 'bill') { ctx.globalAlpha = Math.min(1, (1 - k) * 3); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.cos(p.rot * 1.7), 1); ctx.drawImage(bill.canvas, -12, -7, 24, 14); ctx.restore() }
+      else { ctx.globalAlpha = Math.min(1, (1 - k) * 2); ctx.fillStyle = p.color; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size); ctx.restore() }
+    }
+    ctx.globalAlpha = 1
+
+    for (const f of fx) if (f.kind === 'ring') {
+      const k = f.t / f.life
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.color; ctx.lineWidth = 6 * (1 - k) + 1; circle(f.x, f.y, f.r * (0.4 + k * 0.7)); ctx.stroke(); ctx.globalAlpha = 1
+      light(f.x, f.y, f.r * 1.4, f.color, 0.4 * (1 - k))
+    }
+
+    lightMap(g, cx, cy, vw, vh, dt, anim)
+
+    // Speech bubbles and big text sit above the night so they always read.
+    // The top layer is only touched when something is on it.
+    const bossOff = g.enemies.some(b => b.kind === 'boss' && b.state !== 'segment' && !inView(b.x, b.y, 0))
+    const needUi = fx.length > 0 || !!banner || bossOff || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
+    ctx = ui
+    if (uiUsed || needUi) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, uiCanvas.width, uiCanvas.height) }
+    uiUsed = needUi
+    if (!needUi) { ctx = main; return }
+    ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
+    for (const f of fx) { f.t += dt; if (f.kind === 'text') bubble(f, f.t / f.life) }
+
+    // Screen space.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    if (hurtGlow && m.hp / m.maxHp < 0.3 && g.phase === 'playing') { ctx.globalAlpha = reduced ? 0.6 : 0.45 + Math.sin(now / 180) * 0.35; ctx.fillStyle = hurtGlow; ctx.fillRect(0, 0, cssW, cssH); ctx.globalAlpha = 1 }
+    for (const b of g.enemies) {
+      if (b.kind !== 'boss' || b.state === 'segment' || inView(b.x, b.y, 0)) continue
+      const a = Math.atan2(b.y - m.y, b.x - m.x), ex = clamp(cssW / 2 + Math.cos(a) * cssW, 28, cssW - 28), ey = clamp(cssH / 2 + Math.sin(a) * cssH, 90, cssH - 120)
+      ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.scale(1 + Math.sin(anim / 140) * 0.12, 1 + Math.sin(anim / 140) * 0.12)
+      ctx.fillStyle = '#ff4a3d'; ctx.strokeStyle = '#0b0910'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -13); ctx.lineTo(-4, 0); ctx.lineTo(-10, 13); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore()
+    }
+    if (banner) bossBanner(dt)
+    for (const f of fx) if (f.kind === 'flash') { ctx.globalAlpha = Math.max(0, 0.6 * (1 - f.t / f.life)); ctx.fillStyle = f.color; ctx.fillRect(0, 0, cssW, cssH); ctx.globalAlpha = 1 }
+    for (let i = fx.length - 1; i >= 0; i--) if (fx[i].t >= fx[i].life) fx.splice(i, 1)
+    ctx = main
+  }
+
+  function destroy() { lightCanvas.remove(); bloomCanvas.remove(); uiCanvas.remove() }
+
+  /* ───── helpers ───── */
+  function circle(x: number, y: number, r: number) { ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2) }
+  function shadow(x: number, y: number, r: number) { ctx.globalAlpha = 0.5; ctx.drawImage(soft('#000000', 0.7), x - r * 1.15, y - r * 0.5, r * 2.3, r); ctx.globalAlpha = 1 }
+  function clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min(hi, v)) }
+  function sprite(s: Sprite, x: number, y: number, scale: number, flip = false, rot = 0) {
+    if (!flip && !rot) { ctx.drawImage(s.canvas, x - s.ax * scale, y - s.ay * scale, s.w * scale, s.h * scale); return }
+    ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1)
+    ctx.drawImage(s.canvas, -s.ax * scale, -s.ay * scale, s.w * scale, s.h * scale); ctx.restore()
+  }
+  function rect(x: number, y: number, w: number, h: number, r: number, fill: string | CanvasGradient, line = 2) {
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (line) { ctx.strokeStyle = '#1a1220'; ctx.lineWidth = line; ctx.stroke() }
+  }
+  function vgrad(y0: number, y1: number, a: string, b: string) { const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, a); gr.addColorStop(1, b); return gr }
+
+  /* ───── the city ───── */
+  function bakeGround(g: Game, cx: number, cy: number, vw: number, vh: number) {
+    groundDirty = false
+    gx0 = cx - GROUND_PAD; gy0 = cy - GROUND_PAD; gw = vw + GROUND_PAD * 2; gh = vh + GROUND_PAD * 2
+    const px = dpr * zoom
+    groundCanvas.width = Math.ceil(gw * px); groundCanvas.height = Math.ceil(gh * px)
+    gx.setTransform(1, 0, 0, 1, 0, 0); gx.fillStyle = '#07050c'; gx.fillRect(0, 0, groundCanvas.width, groundCanvas.height)
+    gx.setTransform(px, 0, 0, px, -gx0 * px, -gy0 * px)
+    const prev = ctx; ctx = gx
+    const inside = (x: number, y: number, r: number) => x + r > gx0 && x - r < gx0 + gw && y + r > gy0 && y - r < gy0 + gh
+    try { ground(g, gx0, gy0, gw, gh, inside) } finally { ctx = prev }
+  }
+
+  function ground(g: Game, cx: number, cy: number, vw: number, vh: number, inView: (x: number, y: number, r: number) => boolean) {
+    const x0 = Math.max(0, cx), y0 = Math.max(0, cy), x1 = Math.min(MAP, cx + vw), y1 = Math.min(MAP, cy + vh)
+    if (groundPattern && x1 > x0 && y1 > y0) { ctx.fillStyle = groundPattern; ctx.fillRect(x0, y0, x1 - x0, y1 - y0) }
+    buildings(g, cx, cy, vw, vh)
+    // Kerb around the map.
+    ctx.strokeStyle = '#5a4e62'; ctx.lineWidth = 14; ctx.strokeRect(-7, -7, MAP + 14, MAP + 14)
+    ctx.strokeStyle = '#2a2230'; ctx.lineWidth = 3; ctx.strokeRect(-14, -14, MAP + 28, MAP + 28)
+    const c = MAP / 2, madrid = g.city.id === 'madrid'
+    // Central plaza.
+    if (inView(c, c, 260)) {
+      const pg = ctx.createRadialGradient(c, c, 40, c, c, 240)
+      pg.addColorStop(0, madrid ? '#7a6656' : '#5e4e5a'); pg.addColorStop(1, madrid ? '#54443a' : '#3e3442')
+      ctx.fillStyle = pg; circle(c, c, 236); ctx.fill()
+      ctx.strokeStyle = madrid ? '#7a6656' : '#8a3a30'; ctx.lineWidth = 8; circle(c, c, 236); ctx.stroke()
+      ctx.lineWidth = 2; circle(c, c, 200); ctx.stroke()
+      if (madrid) {
+        rect(c - 46, c - 30, 92, 60, 8, '#c8b8a0', 3)
+        ctx.fillStyle = '#5a4a3e'; ctx.font = '900 26px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('KM 0', c, c + 1)
+        for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillStyle = '#6e5c4e'; circle(c + Math.cos(a) * 218, c + Math.sin(a) * 218, 5); ctx.fill() }
+      } else {
+        for (let r = 60; r < 200; r += 46) { ctx.strokeStyle = 'rgba(255,210,63,.25)'; ctx.lineWidth = 3; circle(c, c, r); ctx.stroke() }
+        ctx.fillStyle = '#c8352b'; circle(c, c, 26); ctx.fill(); ctx.fillStyle = '#ffd23f'; ctx.font = '900 26px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('福', c, c + 1)
+      }
+    }
+    for (const d of decals) if (inView(d.x, d.y, 60)) decal(d)
+  }
+
+  /** City blocks beyond the streets: roofs, chimneys and, along the top edge, a facade with lit windows. */
+  function buildings(g: Game, cx: number, cy: number, vw: number, vh: number) {
+    if (cx >= 0 && cy >= 0 && cx + vw <= MAP && cy + vh <= MAP) return
+    const B = 200, madrid = g.city.id === 'madrid'
+    const hash = (i: number, j: number) => { let h = (i * 374761393 + j * 668265263) ^ (madrid ? 0x5bd1e995 : 0x1b873593); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
+    const i0 = Math.floor((cx - 20) / B), i1 = Math.floor((cx + vw + 20) / B), j0 = Math.floor((cy - 20) / B), j1 = Math.floor((cy + vh + 20) / B)
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const x = i * B, y = j * B
+      if (x >= -B / 2 && x < MAP && y >= -B / 2 && y < MAP) continue
+      const r = hash(i, j), roofs = madrid ? ['#5a2f2a', '#6b3a30', '#4a3a36'] : ['#2f4a3e', '#5a2a26', '#3a3446']
+      const bx = x + 10, by = y + 10, bw = B - 20, bh = B - 20
+      rect(bx, by, bw, bh, 6, roofs[Math.floor(r * roofs.length)], 2.5)
+      ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(bx + 4, by + 4, bw - 8, 10)
+      if (madrid) { ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 2; for (let k = by + 24; k < by + bh; k += 16) { ctx.beginPath(); ctx.moveTo(bx + 6, k); ctx.lineTo(bx + bw - 6, k); ctx.stroke() } }
+      else { ctx.fillStyle = 'rgba(255,210,63,.18)'; ctx.fillRect(bx + bw / 2 - 4, by + 6, 8, bh - 12) }
+      rect(bx + 20 + r * 60, by + 30 + r * 50, 26, 20, 3, '#8a8496', 1.5)
+      rect(bx + bw - 50, by + bh - 50 - r * 40, 18, 18, 3, '#3a3540', 1.5)
+      if (r > 0.6) { ctx.fillStyle = 'rgba(255,207,122,.5)'; ctx.fillRect(bx + bw / 2 - 12, by + bh / 2 - 8, 24, 16) }
+      // Facade facing the street along the top edge, seen in 3/4.
+      if (y + B <= 0 && y + B > -B - 1 && x > -B && x < MAP) {
+        const fy = -10 - 70
+        rect(x + 4, fy, B - 8, 70, 2, madrid ? '#c9a27a' : '#8c3a30', 2)
+        for (let w = 0; w < 4; w++) for (let h = 0; h < 2; h++) {
+          const lit = hash(i * 7 + w, h + 3) > 0.45
+          ctx.fillStyle = lit ? '#ffcf7a' : '#2a2238'; ctx.fillRect(x + 22 + w * 44, fy + 10 + h * 30, 22, 20)
+          ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x + 22 + w * 44, fy + 28 + h * 30, 22, 3)
+        }
+      }
+    }
+  }
+
+  function decal(d: Decal) {
+    ctx.save(); ctx.translate(d.x, d.y); ctx.scale(d.s, d.s)
+    if (d.kind === 'alcantarilla') { ctx.fillStyle = '#1d1a20'; circle(0, 0, 16); ctx.fill(); ctx.strokeStyle = '#4b4552'; ctx.lineWidth = 2; for (let i = -10; i <= 10; i += 5) { ctx.beginPath(); ctx.moveTo(i, -12); ctx.lineTo(i, 12); ctx.stroke() } }
+    else if (d.kind === 'charco') {
+      ctx.beginPath(); ctx.ellipse(0, 0, 34, 14, d.rot * 0.2, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(40,60,110,.45)'; ctx.fill()
+      // Wet street: nearby lamps shine back from the puddle.
+      ctx.save(); ctx.clip()
+      for (const l of lamps) {
+        const dx = (l.x - d.x) / d.s, dy = (l.y - d.y) / d.s
+        if (dx * dx + dy * dy > 200 * 200) continue
+        const rx = clamp(dx * 0.25, -24, 24)
+        ctx.globalAlpha = 0.55; ctx.drawImage(soft(l.color, 0.3), rx - 7, -14, 14, 28)
+        ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff3d0'; ctx.fillRect(rx - 1, -6, 2, 12)
+      }
+      ctx.globalAlpha = 1; ctx.restore()
+      ctx.strokeStyle = 'rgba(200,220,255,.25)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(-6, -3, 14, 3.5, 0, Math.PI, Math.PI * 1.8); ctx.stroke()
+    }
+    else if (d.kind === 'paso') { ctx.rotate(d.rot); ctx.fillStyle = 'rgba(235,230,220,.5)'; for (let i = 0; i < 5; i++) ctx.fillRect(-50 + i * 22, -26, 12, 52) }
+    else if (d.kind === 'hojas') { ctx.rotate(d.rot); for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#8a5a24' : '#b8782a'; ctx.beginPath(); ctx.ellipse(i * 7 - 14, (i % 3) * 5 - 5, 5, 2.5, i, 0, Math.PI * 2); ctx.fill() } }
+    else if (d.kind === 'loto') { ctx.strokeStyle = 'rgba(255,210,63,.32)'; ctx.lineWidth = 2.5; circle(0, 0, 16); ctx.stroke(); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + d.rot; ctx.beginPath(); ctx.ellipse(Math.cos(a) * 9, Math.sin(a) * 9, 6, 2.5, a, 0, Math.PI * 2); ctx.stroke() } }
+    ctx.restore()
+  }
+
+  // Street furniture is drawn once into a sprite: drawing a picture is far cheaper than redrawing every path.
+  const obstacleCache = new Map<string, { canvas: HTMLCanvasElement; ox: number; oy: number; w: number; h: number }>()
+  const OB_SCALE = 1.5, noLight = () => {}
+  // 3D toon street furniture (scripts/mike-money-3d/build_props.py). The props were modelled at these sizes;
+  // any other size, the walls and anything missing keep the 2D drawing.
+  const propsImg = new Image(); propsImg.decoding = 'async'; propsImg.src = PROPS_URL
+  const PROP_SIZE: Record<string, string> = { farola: 'c12', farolillo: 'c12', arbol: 'c12', fuente: 'c70', estatua: 'c46', pagoda: 'c60', terraza: 'r90x60', kiosco: 'r90x60', metro: 'r160x70', puerta: 'r50x50', bicis: 'r100x36' }
+  const PROP_SHADOW: Record<string, number> = { farola: 12, farolillo: 10, arbol: 30, fuente: 76, estatua: 50, pagoda: 70, terraza: 52, kiosco: 52, metro: 86, puerta: 34, bicis: 52 }
+  function prop3d(o: Obstacle) {
+    const p = PROPS[o.look]
+    if (!p || !propsImg.complete || !propsImg.naturalWidth) return false
+    const size = o.kind === 'circle' ? `c${o.r}` : `r${o.w}x${o.h}`
+    if (PROP_SIZE[o.look] !== size) return false
+    const gx = o.kind === 'circle' ? o.x : o.x + o.w / 2, gy = o.kind === 'circle' ? o.y : o.y + o.h / 2, k = 1 / PROPS_PX_PER_UNIT
+    shadow(gx + 4, gy + 4, PROP_SHADOW[o.look] ?? 20)
+    ctx.drawImage(propsImg, p.x, p.y, p.w, p.h, gx - p.ax * k, gy - p.ay * k, p.w * k, p.h * k)
+    return true
+  }
+  function bakedObstacle(o: Obstacle, g: Game, anim: number) {
+    if (prop3d(o)) {
+      if (o.look === 'fuente' && o.kind === 'circle' && !reduced) for (let i = 0; i < 2; i++) {
+        const k = ((anim / 1400 + i / 2) % 1), rr = 12 + k * (o.r - 24)
+        ctx.strokeStyle = `rgba(214,241,255,${(0.6 * (1 - k)).toFixed(2)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y + 4, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.stroke()
+      }
+      return
+    }
+    const key = o.kind === 'circle' ? `${g.city.id}|${o.look}|${o.r}` : `${g.city.id}|${o.look}|${o.w}|${o.h}`
+    let b = obstacleCache.get(key)
+    if (!b) {
+      const left = o.kind === 'circle' ? o.r + 70 : 40, top = o.kind === 'circle' ? o.r + 170 : 90
+      const w = o.kind === 'circle' ? (o.r + 70) * 2 : o.w + 80, h = o.kind === 'circle' ? top + o.r + 40 : o.h + 140
+      const canvas = document.createElement('canvas'); canvas.width = Math.ceil(w * OB_SCALE); canvas.height = Math.ceil(h * OB_SCALE)
+      const c = canvas.getContext('2d')!; c.scale(OB_SCALE, OB_SCALE); c.lineJoin = 'round'; c.lineCap = 'round'
+      const local: Obstacle = o.kind === 'circle' ? { ...o, x: left, y: top } : { ...o, x: left, y: top }
+      const prev = ctx; ctx = c
+      try { obstacle(local, g, 0, noLight) } finally { ctx = prev }
+      b = { canvas, ox: left, oy: top, w, h }; obstacleCache.set(key, b)
+    }
+    ctx.drawImage(b.canvas, o.x - b.ox, o.y - b.oy, b.w, b.h)
+    if (o.look === 'fuente' && o.kind === 'circle' && !reduced) for (let i = 0; i < 2; i++) {
+      const k = ((anim / 1400 + i / 2) % 1), rr = 12 + k * (o.r - 24)
+      ctx.strokeStyle = `rgba(214,241,255,${(0.6 * (1 - k)).toFixed(2)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y, rr, rr * 0.7, 0, 0, Math.PI * 2); ctx.stroke()
+    }
+  }
+  function obstacleLight(o: Obstacle, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
+    if (o.kind === 'circle') {
+      const { x, y, r } = o
+      if (o.look === 'farola') light(x, y - 40, 150, '#ffcf7a', 0.32)
+      else if (o.look === 'farolillo') light(x, y - 40, 120, '#ff5a3a', 0.4)
+      else if (o.look === 'fuente') light(x, y - 10, r * 1.8, '#6bd5ff', 0.25)
+      else if (o.look === 'estatua') light(x, y - 30, 120, '#ffe7a8', 0.2)
+      else if (o.look === 'pagoda') light(x, y - 60, 200, '#ffb04a', 0.3)
+      return
+    }
+    const { x, y, w, h } = o
+    if (o.look === 'terraza') light(x + w / 2, y + h / 2, 90, '#ffcf7a', 0.2)
+    else if (o.look === 'kiosco') light(x + w / 2, y + 20, 110, '#ffe7a8', 0.3)
+    else if (o.look === 'metro') light(x + w / 2, y, 110, '#ff6a5a', 0.3)
+    else if (o.look === 'puerta') light(x + w / 2, y - 20, 120, '#ff6a3a', 0.3)
+  }
+
+  function obstacle(o: Obstacle, g: Game, anim: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
+    const accent = g.city.palette.accent
+    if (o.kind === 'circle') {
+      const { x, y, r } = o
+      if (o.look === 'farola') {
+        shadow(x, y + 2, 14)
+        rect(x - 3, y - 74, 6, 76, 2, '#2b2733', 1.5); rect(x - 8, y - 6, 16, 8, 3, '#2b2733', 1.5)
+        rect(x - 10, y - 92, 20, 20, 5, '#1d1a22', 2); ctx.fillStyle = '#ffe7a8'; ctx.fillRect(x - 6, y - 88, 12, 12)
+        light(x, y - 40, 150, '#ffcf7a', 0.32)
+      } else if (o.look === 'farolillo') {
+        const sway = Math.sin(anim / 600 + x) * 0.12
+        shadow(x, y + 2, 12)
+        rect(x - 2, y - 64, 4, 66, 2, '#4a2a20', 1.5)
+        ctx.save(); ctx.translate(x, y - 64); ctx.rotate(sway)
+        ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 6); ctx.stroke()
+        ctx.fillStyle = vgrad(6, 32, '#ff6a4a', '#b81f17'); ctx.beginPath(); ctx.ellipse(0, 19, 13, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+        ctx.fillStyle = '#ffd23f'; ctx.fillRect(-7, 5, 14, 3); ctx.fillRect(-7, 31, 14, 3); ctx.fillRect(-1, 34, 2, 8)
+        ctx.restore()
+        light(x, y - 40, 120, '#ff5a3a', 0.4)
+      } else if (o.look === 'arbol') {
+        const sway = Math.sin(anim / 900 + y) * 2
+        shadow(x + 6, y + 4, 34)
+        rect(x - 5, y - 30, 10, 34, 3, '#5a3a22', 1.5)
+        for (const [dx, dy, rr, col] of [[-14, -40, 22, '#2a5a32'], [14, -42, 22, '#2a5a32'], [0, -58, 26, '#3a7444'], [-6, -50, 16, '#4f9055']] as const) { ctx.fillStyle = col; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2; circle(x + dx + sway, y + dy, rr); ctx.fill() }
+        ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2; circle(x + sway, y - 58, 26); ctx.stroke()
+      } else if (o.look === 'fuente') {
+        shadow(x, y + 10, r + 6)
+        ctx.fillStyle = vgrad(y - r, y + r, '#a8acb6', '#6d717a'); ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.72, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.stroke()
+        ctx.fillStyle = '#2f7fb8'; ctx.beginPath(); ctx.ellipse(x, y, r - 10, r * 0.72 - 9, 0, 0, Math.PI * 2); ctx.fill()
+        rect(x - 7, y - 40, 14, 40, 4, '#8a8f99', 2)
+        ctx.fillStyle = '#d6f1ff'; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.ellipse(x + i * 10, y - 44 + Math.abs(i) * 8, 5, 9, i * 0.5, 0, Math.PI * 2); ctx.fill() }
+        light(x, y - 10, r * 1.8, '#6bd5ff', 0.25)
+      } else if (o.look === 'estatua') {
+        shadow(x, y + 8, r + 8)
+        rect(x - r, y - 26, r * 2, 34, 6, vgrad(y - 26, y + 8, '#a49c8c', '#6d6758'), 3)
+        ctx.fillStyle = '#3c6a52'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5
+        ctx.beginPath(); ctx.ellipse(x, y - 52, 30, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+        for (const lx2 of [-20, -8, 10, 22]) { ctx.fillRect(lx2 + x - 3, y - 44, 6, 18); ctx.strokeRect(lx2 + x - 3, y - 44, 6, 18) }
+        ctx.beginPath(); ctx.ellipse(x + 30, y - 70, 9, 16, 0.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+        circle(x - 2, y - 80, 9); ctx.fill(); ctx.stroke(); ctx.fillRect(x - 6, y - 72, 10, 16)
+        light(x, y - 30, 120, '#ffe7a8', 0.2)
+      } else if (o.look === 'pagoda') {
+        shadow(x, y + 10, r + 10)
+        for (let i = 0; i < 4; i++) {
+          const w = r * (1.05 - i * 0.2), ty = y - 18 - i * 30
+          rect(x - w * 0.7, ty - 4, w * 1.4, 26, 3, i % 2 ? '#c8352b' : '#a82a22', 2)
+          ctx.fillStyle = '#2f6b4f'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2
+          ctx.beginPath(); ctx.moveTo(x - w - 8, ty + 2); ctx.quadraticCurveTo(x, ty - 22, x + w + 8, ty + 2); ctx.lineTo(x + w * 0.7, ty - 6); ctx.lineTo(x - w * 0.7, ty - 6); ctx.closePath(); ctx.fill(); ctx.stroke()
+          ctx.fillStyle = '#ffe7a8'; ctx.fillRect(x - 4, ty + 6, 8, 10)
+        }
+        ctx.fillStyle = '#ffd23f'; circle(x, y - 140, 6); ctx.fill()
+        light(x, y - 60, 200, '#ffb04a', 0.3)
+      } else { shadow(x, y, r); ctx.fillStyle = '#55505d'; circle(x, y, r); ctx.fill() }
+      return
+    }
+    const { x, y, w, h } = o
+    if (o.look !== 'puerta' && o.look !== 'bicis') { ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.fillRect(x + 8, y + 10, w, h) }
+    else { ctx.globalAlpha = 0.5; ctx.drawImage(soft('#000000', 0.7), x - 10, y + h * 0.2, w + 20, h * 0.9); ctx.globalAlpha = 1 }
+    if (o.look === 'terraza') {
+      for (let i = 0; i < 3; i++) { const tx = x + 16 + i * 29, ty = y + h - 14; shadow(tx, ty + 6, 12); rect(tx - 10, ty - 8, 20, 10, 4, '#f3efe4', 1.5); rect(tx - 2, ty, 4, 8, 1, '#2b2733', 1) }
+      ctx.fillStyle = '#1a1220'; ctx.fillRect(x + w / 2 - 2, y - 30, 4, h + 10)
+      const stripes = 6
+      for (let i = 0; i < stripes; i++) { ctx.fillStyle = i % 2 ? '#f3efe4' : '#a8303f'; ctx.beginPath(); ctx.moveTo(x + w / 2, y - 40); ctx.lineTo(x - 6 + (w + 12) * i / stripes, y + 6); ctx.lineTo(x - 6 + (w + 12) * (i + 1) / stripes, y + 6); ctx.closePath(); ctx.fill() }
+      ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + w / 2, y - 40); ctx.lineTo(x - 6, y + 6); ctx.lineTo(x + w + 6, y + 6); ctx.closePath(); ctx.stroke()
+      light(x + w / 2, y + h / 2, 90, '#ffcf7a', 0.2)
+    } else if (o.look === 'kiosco') {
+      rect(x, y + 4, w, h - 4, 6, vgrad(y, y + h, '#3f8a64', '#245a40'), 2.5)
+      rect(x - 6, y - 14, w + 12, 20, 6, '#2f6b4f', 2.5)
+      ctx.fillStyle = '#ffe7a8'; ctx.fillRect(x + 8, y + 12, w - 16, 18)
+      for (let i = 0; i < 4; i++) { ctx.fillStyle = CONFETTI[i]; ctx.fillRect(x + 12 + i * 18, y + 15, 12, 12) }
+      ctx.fillStyle = '#ffd23f'; ctx.font = '900 11px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('PRENSA', x + w / 2, y - 4)
+      light(x + w / 2, y + 20, 110, '#ffe7a8', 0.3)
+    } else if (o.look === 'metro') {
+      rect(x, y + 10, w, h - 10, 4, '#3a3540', 2.5)
+      ctx.fillStyle = '#16131a'; ctx.fillRect(x + 12, y + 18, w - 24, h - 26)
+      for (let i = 0; i < 5; i++) { ctx.fillStyle = `rgba(200,190,170,${0.5 - i * 0.08})`; ctx.fillRect(x + 14, y + 22 + i * 8, w - 28, 4) }
+      rect(x + w / 2 - 44, y - 22, 88, 30, 6, '#c8352b', 2.5)
+      rect(x + w / 2 - 36, y - 17, 72, 20, 4, '#1b2a6b', 1.5)
+      ctx.fillStyle = '#fff'; ctx.font = '900 14px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('METRO', x + w / 2, y - 6)
+      light(x + w / 2, y, 110, '#ff6a5a', 0.3)
+    } else if (o.look === 'muralla') {
+      rect(x, y - 16, w, h + 16, 2, vgrad(y - 16, y + h, '#a28f74', '#6e5f4b'), 2.5)
+      ctx.fillStyle = '#7d6c56'; for (let i = 8; i < w - 8; i += 28) ctx.fillRect(x + i, y - 30, 16, 16)
+      ctx.strokeStyle = 'rgba(40,30,20,.35)'; ctx.lineWidth = 1.5
+      for (let row = 0; row < 3; row++) for (let i = (row % 2) * 20; i < w; i += 40) ctx.strokeRect(x + i, y - 14 + row * 18, 40, 18)
+    } else if (o.look === 'puerta') {
+      rect(x + 6, y - 50, 10, h + 50, 2, '#c8352b', 2); rect(x + w - 16, y - 50, 10, h + 50, 2, '#c8352b', 2)
+      ctx.fillStyle = '#2f6b4f'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5
+      ctx.beginPath(); ctx.moveTo(x - 16, y - 46); ctx.quadraticCurveTo(x + w / 2, y - 72, x + w + 16, y - 46); ctx.lineTo(x + w + 4, y - 36); ctx.lineTo(x - 4, y - 36); ctx.closePath(); ctx.fill(); ctx.stroke()
+      rect(x + 2, y - 36, w - 4, 10, 2, '#ffd23f', 1.5)
+      light(x + w / 2, y - 20, 120, '#ff6a3a', 0.3)
+    } else if (o.look === 'bicis') {
+      rect(x, y + h / 2 + 4, w, 5, 2, '#55505d', 1.5)
+      const cols = [accent, '#ffd23f', '#6bd5ff', '#ff5fa2']
+      for (let i = 0; i < 4; i++) {
+        const bx = x + 14 + i * 24, by = y + h / 2
+        ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5; circle(bx - 7, by + 4, 7); ctx.stroke(); circle(bx + 7, by + 4, 7); ctx.stroke()
+        ctx.strokeStyle = cols[i]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(bx - 7, by + 4); ctx.lineTo(bx, by - 6); ctx.lineTo(bx + 7, by + 4); ctx.moveTo(bx, by - 6); ctx.lineTo(bx + 5, by - 10); ctx.stroke()
+      }
+    } else rect(x, y, w, h, 4, '#55505d')
+  }
+
+  /* ───── characters ───── */
+  function enemy(e: Enemy, g: Game, anim: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
+    if (e.kind === 'boss') { boss(e, g, anim, light); return }
+    const vehicle = e.kind === 'patinete' || e.kind === 'timbre'
+    const flip = vehicle ? e.vx < 0 : e.x > g.mike.x
+    const frame = reduced ? 0 : Math.floor(anim / 70 + e.id) % WALK_FRAMES
+    const kind = e.kind, variant = e.id % 3, scale = (e.r / 14) * 0.82
+    const d3 = castReady(), b = blitFor(`z|${kind}|${d3 ? 0 : variant}|${frame}|${e.r}|${d3 ? 3 : 2}`, scale, flip, e.r * 0.95, () => castSprite(kind, frame, D3) ?? zombiSprite(kind, variant, frame))
+    blitLit(b, e.x, e.y + e.r * 0.7, e.r * 2.2)
+    alive.set(e.id, { b, x: e.x, y: e.y + e.r * 0.7 })
+    if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; blit(b, e.x, e.y + e.r * 0.7); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
+    const top = e.y + e.r * 0.7 - b.ay / (dpr * zoom)
+    if (e.kind === 'selfi' && e.state === 'aim') { ctx.fillStyle = '#ffffff'; circle(e.x + (flip ? -1 : 1) * e.r * 1.3, top + 4, 6 + Math.sin(anim / 50) * 2); ctx.fill(); light(e.x, top, 50, '#ffffff', 0.5) }
+    if (e.kind === 'prestame') { ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.font = '900 16px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const t = e.state === 'flee' ? '€' : '?'; ctx.strokeText(t, e.x, top - 8); ctx.fillText(t, e.x, top - 8) }
+    if (e.kind === 'timbre' || e.kind === 'patinete') light(e.x + Math.sign(e.vx || 1) * e.r, e.y, 70, '#fff3b0', 0.2)
+    if (e.maxHp > 40 && e.hp < e.maxHp) hpBar(e.x, top - 6, 34, e.hp / e.maxHp, '#ff5fa2')
+  }
+
+  function hpBar(x: number, y: number, w: number, k: number, color: string) {
+    rect(x - w / 2 - 1, y - 1, w + 2, 7, 3, '#0b0910', 0)
+    ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x - w / 2, y, w * Math.max(0, k), 5, 2.5); ctx.fill()
+  }
+
+  function boss(e: Enemy, g: Game, anim: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
+    const hit = e.flash > 0
+    if (e.state === 'segment' && bossesReady()) {
+      const odd = (e.segment ?? 0) % 2, frame = reduced ? 0 : Math.floor(anim / 110 + (e.segment ?? 0)) % 4, k = e.r / 22
+      const b = blitFor(`bs|${odd}|${frame}|${e.r}`, k, false, e.r * 0.9, () => bossSprite(odd ? 'seg-b' : 'seg-a', frame, 1)!)
+      blitLit(b, e.x, e.y + e.r * 0.55, e.r)
+      if (hit) flashBlit(b, e.x, e.y + e.r * 0.55)
+      return
+    }
+    if (e.state === 'segment') {
+      const step = reduced ? 0 : Math.sin(anim / 90 + (e.segment ?? 0)) * 4
+      shadow(e.x, e.y + e.r * 0.7, e.r)
+      ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(e.x - 6, e.y + e.r * 0.4); ctx.lineTo(e.x - 6 + step, e.y + e.r * 0.9); ctx.moveTo(e.x + 6, e.y + e.r * 0.4); ctx.lineTo(e.x + 6 - step, e.y + e.r * 0.9); ctx.stroke()
+      ctx.strokeStyle = '#86c06c'; ctx.lineWidth = 3; ctx.stroke()
+      const odd = (e.segment ?? 0) % 2
+      ctx.fillStyle = hit ? '#fff' : vgrad(e.y - e.r, e.y + e.r, odd ? '#ff6a4a' : '#ffe27a', odd ? '#b81f17' : '#d9a521')
+      ctx.beginPath(); ctx.ellipse(e.x, e.y - 4, e.r, e.r * 0.85, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5; ctx.stroke()
+      ctx.strokeStyle = odd ? '#ffd23f' : '#c8352b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(e.x, e.y - 4, e.r * 0.6, e.r * 0.5, 0, 0, Math.PI * 2); ctx.stroke()
+      return
+    }
+    if (e.boss === 'dragon' && bossesReady()) {
+      // The 3D head faces screen-right; mirror it when heading left so the light stays on top.
+      const a = Math.atan2(e.vy, e.vx), r = e.r, left = Math.cos(a) < 0, frame = reduced ? 1 : Math.floor(anim / 120) % 4
+      const s = dragonSprite(frame, r / 34)
+      shadow(e.x, e.y + r * 0.6, r * 1.3)
+      if (s) {
+        ctx.save(); ctx.translate(e.x, e.y - 6); ctx.rotate(left ? a - Math.PI : a); if (left) ctx.scale(-1, 1)
+        ctx.drawImage(s.canvas, -s.ax, -s.ay, s.w, s.h)
+        if (hit) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6; ctx.drawImage(s.canvas, -s.ax, -s.ay, s.w, s.h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
+        ctx.restore()
+      }
+      light(e.x, e.y, 220, '#ff6a3a', 0.28)
+    } else if (e.boss === 'dragon') {
+      const a = Math.atan2(e.vy, e.vx), r = e.r
+      shadow(e.x, e.y + r * 0.6, r * 1.3)
+      ctx.save(); ctx.translate(e.x, e.y - 6); ctx.rotate(a); if (Math.cos(a) < 0) ctx.scale(1, -1)
+      const jaw = reduced ? 0.2 : 0.2 + Math.abs(Math.sin(anim / 160)) * 0.25
+      // Horns and whiskers behind.
+      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-r * 0.3, -r * 0.6); ctx.quadraticCurveTo(-r * 0.9, -r * 1.4, -r * 1.3, -r * 1.2); ctx.moveTo(-r * 0.1, -r * 0.7); ctx.quadraticCurveTo(-r * 0.4, -r * 1.5, -r * 0.8, -r * 1.6); ctx.stroke()
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r * 1.1, r * 0.1); ctx.quadraticCurveTo(r * 1.8 + Math.sin(anim / 200) * 6, r * 0.6, r * 1.4, r * 1.1); ctx.moveTo(r * 1.1, -r * 0.1); ctx.quadraticCurveTo(r * 1.8 + Math.cos(anim / 200) * 6, -r * 0.6, r * 1.4, -r * 1.1); ctx.stroke()
+      // Lower jaw.
+      ctx.save(); ctx.rotate(jaw)
+      ctx.fillStyle = hit ? '#fff' : '#b81f17'; ctx.beginPath(); ctx.ellipse(r * 0.6, r * 0.25, r * 0.8, r * 0.35, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.stroke()
+      ctx.fillStyle = '#fff'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(r * (0.2 + i * 0.28), r * 0.05); ctx.lineTo(r * (0.32 + i * 0.28), r * 0.05); ctx.lineTo(r * (0.26 + i * 0.28), -r * 0.12); ctx.fill() }
+      ctx.restore()
+      // Head.
+      const hg = ctx.createRadialGradient(-r * 0.2, -r * 0.4, 4, 0, 0, r * 1.4); hg.addColorStop(0, hit ? '#fff' : '#ff6a4a'); hg.addColorStop(1, hit ? '#fff' : '#a81f17')
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(0, -r * 0.1, r * 1.15, r * 0.85, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3.5; ctx.stroke()
+      ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.ellipse(r * 0.75, -r * 0.05, r * 0.5, r * 0.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = '#1a1220'; circle(r * 1.05, -r * 0.2, 3); ctx.fill(); circle(r * 1.05, r * 0.1, 3); ctx.fill()
+      ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(-r * 1.1, -r * 0.3); for (let i = 0; i < 5; i++) ctx.lineTo(-r * 1.1 + i * r * 0.35, -r * (i % 2 ? 0.95 : 0.75)); ctx.lineTo(r * 0.3, -r * 0.6); ctx.closePath(); ctx.fill(); ctx.stroke()
+      // Eye: big, droopy and a bit silly.
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(r * 0.25, -r * 0.45, r * 0.3, r * 0.26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = '#1a1220'; circle(r * 0.32, -r * 0.4, r * 0.12); ctx.fill()
+      ctx.fillStyle = '#a81f17'; ctx.fillRect(r * 0.0, -r * 0.72, r * 0.55, r * 0.14)
+      ctx.restore()
+      light(e.x, e.y, 220, '#ff6a3a', 0.28)
+    } else if (e.boss === 'tapon') {
+      const r = e.r, charging = e.state === 'charge', aiming = e.state === 'aim'
+      if (aiming && e.aimX !== undefined && e.aimY !== undefined) {
+        const a = Math.atan2(e.aimY - e.y, e.aimX - e.x)
+        ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(a)
+        ctx.fillStyle = 'rgba(255,74,61,.22)'; ctx.fillRect(0, -r * 0.8, 560, r * 1.6)
+        ctx.setLineDash([16, 12]); ctx.lineDashOffset = -anim / 20; ctx.strokeStyle = '#ff4a3d'; ctx.lineWidth = 3; ctx.strokeRect(0, -r * 0.8, 560, r * 1.6); ctx.setLineDash([])
+        ctx.restore()
+      }
+      const face = e.vx < 0 || (aiming && (e.aimX ?? 0) < e.x)
+      if (bossesReady()) {
+        const name: BossSpriteName = charging ? 'tapon-rojo' : 'tapon', frame = reduced ? 0 : Math.floor(anim / (charging ? 45 : 130)) % 4
+        const b = blitFor(`bt|${name}|${frame}|${r}`, r / 44, face, r * 1.5, () => bossSprite(name, frame, 1)!)
+        blitLit(b, e.x, e.y + r * 0.75, r * 2)
+        if (hit) flashBlit(b, e.x, e.y + r * 0.75)
+      } else {
+      shadow(e.x, e.y + r * 0.7, r * 1.4)
+      ctx.save(); ctx.translate(e.x, e.y); if (face) ctx.scale(-1, 1)
+      const bounce = charging && !reduced ? Math.sin(anim / 40) * 2 : 0
+      ctx.translate(0, bounce)
+      // Body, roof, windows.
+      rect(-r * 1.35, -r * 0.35, r * 2.7, r * 0.95, 12, hit ? '#fff' : vgrad(-r * 0.4, r * 0.6, charging ? '#ff7a5a' : '#f2c230', charging ? '#c03a20' : '#b8860b'), 3)
+      rect(-r * 0.75, -r * 0.95, r * 1.45, r * 0.7, 14, hit ? '#fff' : charging ? '#e0553a' : '#e0b030', 3)
+      ctx.fillStyle = '#9fd6ff'; ctx.beginPath(); ctx.roundRect(-r * 0.62, -r * 0.85, r * 0.55, r * 0.5, 6); ctx.roundRect(r * 0.02, -r * 0.85, r * 0.55, r * 0.5, 6); ctx.fill()
+      ctx.fillStyle = '#86c06c'; circle(-r * 0.32, -r * 0.6, r * 0.2); ctx.fill()
+      ctx.fillStyle = '#fff'; circle(-r * 0.27, -r * 0.65, 4); ctx.fill(); ctx.fillStyle = '#1a1220'; circle(-r * 0.25, -r * 0.64, 2); ctx.fill()
+      // Wheels, plate, headlight.
+      for (const wx of [-r * 0.85, r * 0.85]) { ctx.fillStyle = '#1a1220'; circle(wx, r * 0.6, r * 0.28); ctx.fill(); ctx.fillStyle = '#8a8496'; circle(wx, r * 0.6, r * 0.12); ctx.fill() }
+      rect(-r * 0.3, r * 0.15, r * 0.6, r * 0.25, 2, '#f3efe4', 1.5)
+      ctx.fillStyle = '#1b2a6b'; ctx.font = `900 ${Math.round(r * 0.2)}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('M-30', 0, r * 0.28)
+      ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.ellipse(r * 1.28, -r * 0.08, 6, 9, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.restore()
+      }
+      light(e.x + (face ? -1 : 1) * r * 1.6, e.y, 160, '#fff3b0', 0.4)
+      if (!reduced && Math.sin(anim / 90) > 0.5) { ctx.font = '400 20px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#0b0910'; ctx.strokeText('¡PIIII!', e.x, e.y - r * 1.2); ctx.fillStyle = '#ffd23f'; ctx.fillText('¡PIIII!', e.x, e.y - r * 1.2) }
+    } else {
+      // Mid bosses: a giant zombi with a prop.
+      const s = zombi(e.boss === 'banderin' ? 'guia' : 'foto', e.id, reduced ? 0 : Math.floor(anim / 85) % WALK_FRAMES), scale = (e.r / 14) * 0.8, flip = e.x > g.mike.x
+      shadow(e.x, e.y + e.r * 0.6, e.r * 1.1)
+      sprite(s, e.x, e.y + e.r * 0.7, scale, flip)
+      if (hit) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; sprite(s, e.x, e.y + e.r * 0.7, scale, flip); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
+      if (e.boss === 'turista') {
+        const mx = e.x + (flip ? -1 : 1) * e.r * 0.2, my = e.y - e.r * 0.2
+        rect(mx - 22, my - 14, 44, 30, 3, '#efe6cf', 2); ctx.strokeStyle = '#ff5fa2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(mx - 16, my - 6); ctx.quadraticCurveTo(mx, my + 10, mx + 16, my - 2); ctx.stroke()
+        ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(mx - 7, my - 14); ctx.lineTo(mx - 7, my + 16); ctx.moveTo(mx + 7, my - 14); ctx.lineTo(mx + 7, my + 16); ctx.stroke()
+      }
+      light(e.x, e.y, 150, e.boss === 'banderin' ? '#ff4a3d' : '#ffd23f', 0.3)
+    }
+    if (e.state !== 'segment') hpBar(e.x, e.y - e.r * 2.3, 90, e.hp / e.maxHp, '#ffd23f')
+  }
+
+  function mike(g: Game, anim: number, now: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
+    const m = g.mike, moving = Math.hypot(g.input.x, g.input.y) > 0.1 && g.phase === 'playing' && m.rooted <= 0
+    const frame = moving && !reduced ? Math.floor(now / 62) % WALK_FRAMES : 0
+    // Money aura on the floor.
+    const pulse = reduced ? 1 : 1 + Math.sin(anim / 300) * 0.08
+    ctx.globalAlpha = 0.45; ctx.drawImage(soft('#ffd23f', 0.3), m.x - 40 * pulse, m.y + 10 - 18 * pulse, 80 * pulse, 36 * pulse); ctx.globalAlpha = 1
+    const blink = m.invuln > 0 && !reduced && Math.floor(now / 70) % 2 === 0
+    if (blink) ctx.globalAlpha = 0.45
+    const ready = face.complete && face.naturalWidth > 0
+    // Standing still: the 3D Mike breathes and faces the camera instead of freezing mid-stride.
+    const idle = !moving && castReady(), idleFrame = reduced ? 0 : Math.floor(now / 190) % WALK_FRAMES
+    if (idle) blitLit(blitFor(`mi|${idleFrame}`, 0.94, m.face < 0, 18, () => castSprite('mikeidle', idleFrame, 1.18)!), m.x, m.y + 14, 40)
+    else blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.94, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
+    ctx.globalAlpha = 1
+    light(m.x, m.y, 330, '#ffe7a8', 0.18)
+    if (m.rooted > 0) { ctx.font = '400 16px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText('✦ POSANDO ✦', m.x, m.y - 56); ctx.fillStyle = '#ffffff'; ctx.fillText('✦ POSANDO ✦', m.x, m.y - 56) }
+  }
+
+  function shot(s: Shot, anim: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
+    const { kind, x, y, vx, vy } = s
+    if (kind === 'billete') {
+      const sp = Math.hypot(vx, vy) || 1, ux = vx / sp, uy = vy / sp
+      for (let i = 2; i >= 1; i--) { ctx.globalAlpha = 0.18 * (3 - i); sprite(bill, x - ux * i * 11, y - uy * i * 11, 0.9, false, Math.atan2(vy, vx)) }
+      ctx.globalAlpha = 1; sprite(bill, x, y, 1.05, false, Math.atan2(vy, vx) + Math.sin(anim / 60 + s.id) * 0.3)
+      return
+    }
+    if (kind === 'moneda') { ctx.save(); ctx.translate(x, y); ctx.scale(Math.abs(Math.cos(anim / 70 + s.id)) * 0.8 + 0.2, 1); ctx.drawImage(coin.canvas, -9, -9, 18, 18); ctx.restore(); light(x, y, 30, '#ffd23f', 0.3); return }
+    if (kind === 'maletin') {
+      const arc = s.t && s.total ? s.t / s.total : 0, h = Math.sin(arc * Math.PI) * 60
+      shadow(x, y + 4, 10 * (1 - h / 120))
+      ctx.save(); ctx.translate(x, y - h); ctx.rotate(reduced ? 0 : arc * 6)
+      rect(-13, -9, 26, 18, 3, vgrad(-9, 9, '#8a5a2a', '#5a3515'), 2); rect(-5, -13, 10, 5, 2, '#ffd23f', 1.5); ctx.fillStyle = '#ffd23f'; ctx.fillRect(-2, -2, 4, 4)
+      ctx.restore(); return
+    }
+    if (s.from !== 'zombi') return
+    if (kind === 'flash') { ctx.fillStyle = '#ffffff'; circle(x, y, 8); ctx.fill(); ctx.fillStyle = '#6bd5ff'; circle(x, y, 4); ctx.fill(); light(x, y, 50, '#ffffff', 0.5) }
+    else if (kind === 'mapa') { ctx.save(); ctx.translate(x, y); ctx.rotate(anim / 150); rect(-8, -7, 16, 14, 2, '#efe6cf', 1.5); ctx.fillStyle = '#ff5fa2'; ctx.fillRect(-1, -7, 2, 14); ctx.restore() }
+    else if (kind === 'claxon') { ctx.lineWidth = 3; ctx.strokeStyle = '#ffd23f'; for (let i = 0; i < 3; i++) { ctx.globalAlpha = 1 - i * 0.3; ctx.beginPath(); ctx.arc(x, y, 5 + i * 5, -0.8, 0.8); ctx.stroke() } ctx.globalAlpha = 1; light(x, y, 40, '#ffd23f', 0.3) }
+    else if (kind === 'banderin') { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(vy, vx)); ctx.fillStyle = '#ff4a3d'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-8, -8); ctx.lineTo(10, 0); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); light(x, y, 36, '#ff4a3d', 0.35) }
+    else { const fl = reduced ? 1 : 1 + Math.sin(anim / 40 + s.id) * 0.2; ctx.fillStyle = '#ff8a1f'; circle(x, y, 8 * fl); ctx.fill(); ctx.fillStyle = '#ffe27a'; circle(x, y, 4 * fl); ctx.fill(); light(x, y, 60, '#ff8a1f', 0.5) }
+  }
+
+  /* ───── light ───── */
+  // Ambient motes: dust in Madrid, fireflies and lantern sparks in Beijing.
+  const motes = Array.from({ length: 26 }, (_, i) => ({ x: Math.random() * 600, y: Math.random() * 900, vx: (Math.random() - 0.5) * 14, vy: -4 - Math.random() * 10, ph: i * 1.7, init: false }))
+  function lightMap(g: Game, cx: number, cy: number, vw: number, vh: number, dt: number, anim: number) {
+    // Low-resolution layers: the night (with light holes, drifting fog and vignette) darkens the scene;
+    // the bloom layer is blended with "screen", so lamps, money and sparks really glow.
+    const lw = lightCanvas.width, lh = lightCanvas.height, k = (zoom * lw) / cssW
+    lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = 'source-over'
+    lx.clearRect(0, 0, lw, lh); lx.fillStyle = NIGHT; lx.fillRect(0, 0, lw, lh)
+    if (!lowQuality) for (let i = 0; i < 3; i++) {
+      const fx0 = ((i * 977 - cx * 0.6 + anim * 0.004 * (i + 1)) % (lw * 2) + lw * 2) % (lw * 2) - lw * 0.5, fy0 = lh * (0.2 + i * 0.3) + Math.sin(anim / 4000 + i) * 20
+      lx.globalAlpha = 0.35; lx.drawImage(soft('#2a1e48', 0.4), fx0 - lw * 0.6, fy0 - lh * 0.18, lw * 1.2, lh * 0.36)
+    }
+    lx.globalAlpha = 1
+    lx.globalCompositeOperation = 'destination-out'
+    for (const l of lights) {
+      const x = (l.x - cx) * k, y = (l.y - cy) * k, r = l.r * k
+      lx.drawImage(soft('#000000'), x - r, y - r, r * 2, r * 2)
+    }
+    lx.globalCompositeOperation = 'source-over'
+    if (vignette) { lx.fillStyle = vignette; lx.fillRect(0, 0, lw, lh) }
+    if (lowQuality) {
+      for (const l of lights) if (l.glow > 0.19) { const x = (l.x - cx) * k, y = (l.y - cy) * k, r = l.r * k * 0.6; lx.globalAlpha = Math.min(1, l.glow * 0.75); lx.drawImage(soft(l.color, 0.35), x - r, y - r, r * 2, r * 2) }
+      lx.globalAlpha = 1
+      return
+    }
+    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, lw, lh)
+    for (const l of lights) {
+      if (l.glow <= 0.19) continue
+      const x = (l.x - cx) * k, y = (l.y - cy) * k, r = l.r * k * 0.55
+      bx.globalAlpha = Math.min(1, l.glow * 1.3); bx.drawImage(soft(l.color, 0.25), x - r, y - r, r * 2, r * 2)
+    }
+    if (!reduced) {
+      const pekin = g.city.id === 'pekin'
+      for (const p of motes) {
+        if (!p.init) { p.x = cx + Math.random() * vw; p.y = cy + Math.random() * vh; p.init = true }
+        p.x += p.vx * dt; p.y += p.vy * dt
+        if (p.x < cx - 40) p.x += vw + 80; else if (p.x > cx + vw + 40) p.x -= vw + 80
+        if (p.y < cy - 40) p.y += vh + 80; else if (p.y > cy + vh + 40) p.y -= vh + 80
+        const tw = 0.5 + 0.5 * Math.sin(anim / 500 + p.ph), size = (pekin ? 7 : 5) * k * 3
+        bx.globalAlpha = 0.35 + tw * 0.5
+        bx.drawImage(soft(pekin ? (p.ph % 2 > 1 ? '#ff9a4a' : '#d8ff8a') : '#ffe7a8', 0.2), (p.x - cx) * k - size / 2, (p.y - cy) * k - size / 2, size, size)
+      }
+    }
+    bx.globalAlpha = 1
+  }
+  // Soft round gradients are baked once and stretched, instead of building gradients every frame.
+  const softCache = new Map<string, HTMLCanvasElement>()
+  function soft(color: string, mid = 0.5) {
+    const key = `${color}|${mid}`
+    let c = softCache.get(key)
+    if (!c) {
+      c = document.createElement('canvas'); c.width = c.height = 64
+      const x = c.getContext('2d')!, gr = x.createRadialGradient(32, 32, 0, 32, 32, 32)
+      gr.addColorStop(0, hexA(color, 1)); gr.addColorStop(mid, hexA(color, 0.6)); gr.addColorStop(1, hexA(color, 0))
+      x.fillStyle = gr; x.fillRect(0, 0, 64, 64); softCache.set(key, c)
+    }
+    return c
+  }
+  function hexA(hex: string, a: number) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a.toFixed(3)})` }
+
+  /* ───── text ───── */
+  function bubble(f: Fx, k: number) {
+    const pop = reduced ? 1 : Math.min(1, f.t / 0.12) * (k < 0.1 ? 1.1 : 1)
+    const y = f.y - (reduced ? 0 : k * 16)
+    ctx.globalAlpha = k > 0.78 ? (1 - k) * 4.5 : 1
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    if (f.big) {
+      ctx.save(); ctx.translate(f.x, y); ctx.scale(pop, pop)
+      ctx.font = '400 30px Impact, "Arial Black", Arial'; ctx.lineWidth = 7; ctx.strokeStyle = '#0b0910'; ctx.strokeText(f.text ?? '', 0, 0)
+      ctx.fillStyle = f.color; ctx.fillText(f.text ?? '', 0, 0); ctx.restore()
+    } else {
+      ctx.font = '800 13px Arial'
+      const w = ctx.measureText(f.text ?? '').width + 18
+      ctx.save(); ctx.translate(f.x, y); ctx.scale(pop, pop)
+      ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5
+      ctx.beginPath(); ctx.roundRect(-w / 2, -13, w, 26, 12); ctx.moveTo(-6, 12); ctx.lineTo(-2, 22); ctx.lineTo(6, 12); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = '#fffaf0'; ctx.fillRect(-5, 10, 10, 4)
+      ctx.fillStyle = '#1a1220'; ctx.fillText(f.text ?? '', 0, 1)
+      ctx.restore()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  function bossBanner(dt: number) {
+    if (!banner) return
+    banner.t += dt
+    const T = 2.8, t = banner.t
+    if (t > T) { banner = null; return }
+    const inK = Math.min(1, t / 0.3), outK = t > T - 0.35 ? (T - t) / 0.35 : 1
+    const ease = 1 - Math.pow(1 - inK, 3), y = cssH * 0.3, h = 84
+    const x = reduced ? 0 : (1 - ease) * -cssW
+    ctx.globalAlpha = outK
+    ctx.fillStyle = 'rgba(11,9,16,.88)'; ctx.fillRect(x, y - h / 2, cssW, h)
+    ctx.fillStyle = '#ff4a3d'; ctx.fillRect(x, y - h / 2, cssW, 5); ctx.fillRect(x, y + h / 2 - 5, cssW, 5)
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.font = '800 13px Arial'; ctx.fillStyle = '#ff4a3d'; ctx.fillText('⚠ JEFE ⚠', x + cssW / 2, y - 20)
+    const size = Math.min(34, (cssW - 30) / Math.max(8, banner.text.length) * 1.7)
+    ctx.font = `400 ${Math.round(size)}px Impact, "Arial Black", Arial`; ctx.lineWidth = 6; ctx.strokeStyle = '#0b0910'; ctx.strokeText(banner.text, x + cssW / 2, y + 10)
+    ctx.fillStyle = '#ffd23f'; ctx.fillText(banner.text, x + cssW / 2, y + 10)
+    ctx.globalAlpha = 1
+  }
+
+  return { resize, consume, draw, destroy }
+}
