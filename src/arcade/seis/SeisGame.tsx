@@ -6,7 +6,8 @@ import { useIdentity } from '../../auth/useIdentity'
 import { apply, cardLabel, cardOf, colorName, COLORS, createMatch, humanWon, legalPlays, needsHuman, personaOf, QUICK_MS, seatName, stepAi, timeUp, symbolName, SYMBOLS, type Level, type SeisState } from './engine.ts'
 import { chooseSeisBack, readSeisProgress, recordSeisResult, unlockedBacks } from './progress.ts'
 import YeppoMascot from '../../yeppo/YeppoMascot'
-import { SPECIAL_INFO, SymbolArt } from './cardInfo'
+import { SPECIAL_INFO } from './cardInfo'
+import { Card, ColorPip } from './cardArt'
 import './seis.css'
 
 const LENGTHS = [{ id: 'full', name: 'MESA COMPLETA', note: 'Hasta que alguien se quede sin cartas.' }, { id: 'quick', name: 'RÁPIDA · 3 MIN', note: 'Al acabar el tiempo gana quien tenga menos cartas. Solo práctica.' }]
@@ -182,11 +183,12 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     <div className="seis-yeppo" role="status"><span className="seis-yeppo-face" aria-hidden="true"><YeppoMascot expression="wink" /></span><p>{match.log.at(-1) ?? 'Yeppo baraja.'}</p></div>
     <div className="seis-board">
       <button type="button" className={`seis-deck seis-back${yourTurn && !legal.length ? ' is-next' : ''}`} disabled={!yourTurn} onClick={() => act('d')} aria-label={`Robar del mazo (${match.deck.length} cartas)`}><span>ROBAR</span><small>{match.deck.length}</small></button>
-      <div className="seis-pile" style={{ ['--pile' as string]: COLOR_HEX[match.color] }}>
+      <div className="seis-pile" data-dir={match.direction} style={{ ['--pile' as string]: COLOR_HEX[match.color] }}>
+        <svg className="seis-orbit" viewBox="0 0 200 200" aria-hidden="true"><defs><marker id="seis-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker></defs><path d="M100 12a88 88 0 0 1 76 44" markerEnd="url(#seis-arrow)" /><path d="M188 100a88 88 0 0 1-44 76" markerEnd="url(#seis-arrow)" /><path d="M100 188a88 88 0 0 1-76-44" markerEnd="url(#seis-arrow)" /><path d="M12 100a88 88 0 0 1 44-76" markerEnd="url(#seis-arrow)" /></svg>
         {match.discard[2] !== undefined && <span className="seis-under u2"><Card id={match.discard[2]} /></span>}
         {match.discard[1] !== undefined && <span className="seis-under u1"><Card id={match.discard[1]} /></span>}
         {match.discard[0] !== undefined && <span className="seis-top-card" key={match.discard[0]}><Card id={match.discard[0]} big /></span>}
-        <p className="seis-color">COLOR <b>{colorName(match.color)}</b>{match.lock ? <> · SOLO <b>{symbolName(match.lock).toUpperCase()}</b></> : null}</p>
+        <p className="seis-color"><ColorPip color={match.color} />COLOR <b>{colorName(match.color)}</b>{match.lock ? <> · SOLO <b>{symbolName(match.lock).toUpperCase()}</b></> : null}</p>
       </div>
     </div>
     {guide && <p className={`seis-guide ${guide.tone}`}>{guide.text}</p>}
@@ -207,7 +209,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
 }
 
 const RIVAL_COLOR = ['#d9ff6b', '#ff789f', '#ba9efa']
-const COLOR_HEX: Record<string, string> = { negro: '#3a3a40', lima: '#d9ff6b', rosa: '#ff789f', violeta: '#ba9efa', agua: '#8dd8c8' }
+const COLOR_HEX: Record<string, string> = { negro: '#e8c46a', lima: '#c8f04a', rosa: '#ff5c8a', violeta: '#9b7dff', agua: '#35c6d8' }
 const PHASE_HELP: Record<string, string> = {
   color: 'Elige el color que manda ahora.', demand: 'Si quieres, exige un símbolo o número (o ninguno).',
   'panas-who': '¿Con quién haces panas?', 'panas-how': '¿Protección mutua o intercambio de carta?',
@@ -221,28 +223,8 @@ const TUTORIAL = [
   { icon: '6️⃣', title: 'GRITA ¡SEIS!', text: 'Cuando te quede UNA carta, pulsa ¡SEIS! antes de que pase el turno. Si te lo callas, robas dos y Yeppo te vacila.' },
 ] as const
 
-function Card({ id, big = false }: { id: number; big?: boolean }) {
-  const card = cardOf(id)
-  const info = card.special ? SPECIAL_INFO[card.special] : null
-  return <span className={`seis-card${big ? ' big' : ''}${card.special ? ' special' : ''}`} data-color={card.color ?? 'comodin'}>
-    <small className="corner">{card.special ? info!.icon : card.symbol}</small>
-    <span className="face">{card.special ? <><span className="sp-icon">{info!.icon}</span><b className="sp-name">{specialShort(card.special)}</b></> : <SymbolArt symbol={card.symbol ?? ''} size={big ? 54 : 36} />}</span>
-    <small className="corner end">{card.color ? colorName(card.color) : 'COMODÍN'}</small>
-  </span>
-}
-function specialShort(special: string) {
-  if (special === 'flor-negra') return 'FLOR NEGRA'
-  if (special === 'flor-blanca') return 'FLOR BLANCA'
-  if (special === 'jack-cruzado') return 'JACK CRUZADO'
-  if (special === 'jack-gordo') return 'JACK GORDO'
-  if (special === 'doble-jack') return 'DOBLE JACK'
-  if (special === 'panas-fuerte') return 'PANAS FUERTE'
-  if (special === 'vinilo-rallado') return 'VINILO RALLADO'
-  if (special === 'luz-estrobo') return 'LUZ ESTROBO'
-  return special.toUpperCase()
-}
 function choices(match: SeisState, act: (action: string) => void) {
-  if (match.phase === 'color') return COLORS.map((color, index) => <button key={color} type="button" className={`seis-c-${color}`} onClick={() => act(`c${index}`)}>{colorName(color)}</button>)
+  if (match.phase === 'color') return COLORS.map((color, index) => <button key={color} type="button" className={`seis-c-${color}`} onClick={() => act(`c${index}`)}><ColorPip color={color} />{colorName(color)}</button>)
   if (match.phase === 'demand') return <>{SYMBOLS.map(symbol => <button key={symbol} type="button" onClick={() => act(`y${symbol === 'flor' ? 'f' : symbol === 'vinilo' ? 'v' : symbol === 'jack' ? 'j' : 'l'}`)}>{symbolName(symbol)}</button>)}{'0123456789'.split('').map(number => <button key={number} type="button" onClick={() => act(`y${number}`)}>{number}</button>)}<button type="button" onClick={() => act('y-')}>NINGUNO</button></>
   if (match.phase === 'panas-who') return match.players.map((_, index) => index === match.current ? null : <button key={index} type="button" onClick={() => act(`a${index}`)}>{seatName(index)}</button>)
   if (match.phase === 'panas-how') return <><button type="button" onClick={() => act('m0')}>PROTECCIÓN</button><button type="button" onClick={() => act('m1')}>INTERCAMBIAR</button></>
