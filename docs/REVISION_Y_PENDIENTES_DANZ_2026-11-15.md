@@ -733,6 +733,7 @@ de pendientes conservan su estado.
   - El valor va en una galleta de vinilo central; 6 y 9 subrayados; esquina inferior girada.
   - Especiales oscuras con borde de cinco colores e iconos propios en SVG; color por tipo (rosa ataque, lima ayuda, oro cambio de color) y brillo holográfico en la carta de la mesa.
   - Mesa: mazo apilado, órbita animada con el sentido del juego, halo del color que manda y viñeta.
+  - Marca DANZ (petición 12/12): la flor DANZ enmarca el valor de cada carta normal y el logotipo «Danz Collective» aparece en todas las caras y en el dorso.
   - Móviles bajos: el panel de información pasa a solo texto para que el tablero no se monte sobre la guía (fallo previo en 360×640).
 
 ## MANAGER HEIST — extracción y bluff (MH01), 16/11

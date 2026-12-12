@@ -42,6 +42,7 @@ export function Card({ id, big = false }: { id: number; big?: boolean }) {
       <span className="seis-corner">{short ? <b>{short}</b> : <SpecialArt special={card.special} size={big ? 16 : 13} />}</span>
       <span className="seis-medal"><SpecialArt special={card.special} size={big ? 52 : 38} /></span>
       <b className="seis-spname">{specialShort(card.special)}</b>
+      <i className="seis-brand" aria-hidden="true" />
       <span className="seis-corner end">{short ? <b>{short}</b> : <SpecialArt special={card.special} size={big ? 16 : 13} />}</span>
     </span>
   }
@@ -50,9 +51,15 @@ export function Card({ id, big = false }: { id: number; big?: boolean }) {
   const index = numeric ? <b className={symbol === '6' || symbol === '9' ? 'is-mark' : undefined}>{symbol}</b> : <SymbolArt symbol={symbol} size={big ? 16 : 13} />
   return <span className={`seis-card${big ? ' big' : ''}${numeric ? '' : ' symbol'}`} data-color={card.color ?? 'comodin'} data-value={symbol}>
     <span className="seis-corner">{index}<ColorPip color={card.color ?? ''} /></span>
-    <span className="seis-medal">{numeric ? <b className={symbol === '6' || symbol === '9' ? 'is-mark' : undefined}>{symbol}</b> : <SymbolArt symbol={symbol} size={big ? 46 : 32} />}</span>
+    <span className="seis-medal seis-flower"><FlowerArt />{numeric ? <b className={symbol === '6' || symbol === '9' ? 'is-mark' : undefined}>{symbol}</b> : <SymbolArt symbol={symbol} size={big ? 30 : 20} />}</span>
+    <i className="seis-brand" aria-hidden="true" />
     <span className="seis-corner end">{index}<ColorPip color={card.color ?? ''} /></span>
   </span>
+}
+
+/** DANZ flower (six open petals around a solid heart) that frames the value of every normal card. */
+function FlowerArt() {
+  return <svg className="seis-flower-art" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" strokeWidth="5">{[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 - Math.PI / 2; return <circle key={i} cx={50 + Math.cos(a) * 29} cy={50 + Math.sin(a) * 29} r="16.5" /> })}</g><circle className="heart" cx="50" cy="50" r="23" /></svg>
 }
 
 /** Line icons for the 14 specials (40×40, currentColor). */

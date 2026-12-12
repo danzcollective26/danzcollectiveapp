@@ -208,3 +208,27 @@
 @media(max-height:760px){.seis-table .seis-info>.seis-card{display:none}}
 @media(min-width:800px) and (min-height:760px){.seis-table .seis-hand .seis-card{width:96px;height:140px}.seis-hand .seis-card .seis-medal>b{font-size:40px}.seis-hand .seis-card .seis-corner b{font-size:21px}.seis-board{gap:80px}}
 @media(max-height:680px){.seis-pile .seis-color{position:absolute;top:calc(var(--bh) - 10px);white-space:nowrap;padding:3px 8px;font-size:10px}}
+
+/* SE-PRO · marca DANZ: flor en el centro de cada carta y «DANZ COLLECTIVE» en cartas y dorso. */
+.seis-table .seis-card .seis-medal.seis-flower{width:92%;background:none;box-shadow:none;--petal:#fbf6e9}
+.seis-card[data-color=lima] .seis-medal.seis-flower{--petal:#14200a}
+.seis-card[data-color=negro] .seis-medal.seis-flower{--petal:#e8c46a}
+.seis-flower-art{position:absolute;inset:0;width:100%!important;height:100%!important;filter:drop-shadow(0 2px 2px #0007)}
+.seis-flower-art g{stroke:var(--petal)}
+.seis-flower-art .heart{fill:#fbf6e9;stroke:var(--petal);stroke-width:2}
+.seis-medal.seis-flower>b,.seis-medal.seis-flower>svg:not(.seis-flower-art){position:relative;z-index:1}
+.seis-table .seis-card .seis-medal.seis-flower>b{font-size:22px}
+.seis-table .seis-card.big .seis-medal.seis-flower>b{font-size:31px}
+.seis-hand .seis-card .seis-medal.seis-flower>b{font-size:21px}
+.seis-card.symbol .seis-medal.seis-flower>svg:not(.seis-flower-art){width:30%;height:30%}
+.seis-brand{position:absolute;left:50%;top:5px;z-index:1;width:56%;aspect-ratio:1559/180;transform:translateX(-38%);background:var(--ink);-webkit-mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat;mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat;opacity:.9;pointer-events:none}
+.seis-card[data-color=negro] .seis-brand{background:#e8c46a}
+.seis-card.special .seis-brand{background:#fbf6e9;opacity:.75}
+.seis-card.big .seis-brand{top:7px}
+.seis-table .seis-back:after{content:'';position:absolute;left:12%;right:12%;bottom:9%;aspect-ratio:1559/180;background:var(--ba);-webkit-mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat;mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat;opacity:.85;pointer-events:none}
+.seis-table .seis-back:before{inset:14% 14% 26%}
+.seis-table .seis-deck>small{bottom:auto;top:6px}
+.seis-fan .seis-back:after{display:none}
+@media(min-width:800px) and (min-height:760px){.seis-hand .seis-card .seis-medal.seis-flower>b{font-size:29px}.seis-table .seis-card.big .seis-medal.seis-flower>b{font-size:40px}}
+.seis-card.symbol .seis-medal.seis-flower>svg:not(.seis-flower-art){width:40%;height:40%}
+.seis-brand{width:64%;transform:translateX(-40%)}
