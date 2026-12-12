@@ -4,10 +4,10 @@ MIKE&MONEY · Mike from the real M$M model of TEKNO K.O.
 Opens the owner's tekno-ko-mesm-v1.blend (kept outside the repo, in Documentos/danz-blender/tekno-ko),
 rigs the MK figure with tk_rig.py (copied from that folder), swaps the EEVEE-only Shader-to-RGB lighting
 for a fixed-light normal ramp so Cycles can render it headless, thickens the outlines for sprite size,
-enlarges the head x1.5 for readability and renders the same 8-frame walk and 3/4 camera as build_sprites.py.
+enlarges the head x1.5 for readability, plants flat shoes under the ankles and renders an 8-frame walk
+(relaxed arms, knee bend on the swing leg) with the same 3/4 camera as build_sprites.py.
 
-Run:  python3 scripts/mike-money-3d/mike_tekno.py --blend <path>/tekno-ko-mesm-v1.blend \
-          --samples 32 --head 1.5 --height 74 --hx -24 --hz -10 --out /tmp/mm3d/frames
+Run:  python3 scripts/mike-money-3d/mike_tekno.py --blend <path>/tekno-ko-mesm-v1.blend --out /tmp/mm3d/frames
 then  python3 scripts/mike-money-3d/pack_atlas.py
 """
 import math, os, sys
@@ -16,10 +16,10 @@ from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(__file__))
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 def arg(n, d=None): return ARGS[ARGS.index(n) + 1] if n in ARGS else d
-BLEND = arg('--blend'); OUT = arg('--out', '/tmp/mk3/frames'); SAMPLES = int(arg('--samples', '24'))
-HEAD = float(arg('--head', '1.25')); HEIGHT = float(arg('--height', '80')); OUTK = float(arg('--outline', '3.2'))
+BLEND = arg('--blend'); OUT = arg('--out', '/tmp/mk3/frames'); SAMPLES = int(arg('--samples', '32'))
+HEAD = float(arg('--head', '1.5')); HEIGHT = float(arg('--height', '74')); OUTK = float(arg('--outline', '3.2'))
 FRAMES = 8
-HX = float(arg('--hx', '-14')); HZ = float(arg('--hz', '0'))
+HX = float(arg('--hx', '-24')); HZ = float(arg('--hz', '-24'))
 CELL_W, CELL_H, FOOT_X, FOOT_Y, R = 80, 96, 40, 88, 1.6
 UPM = 74.0
 LIGHT = Vector((-0.45, -0.55, 0.75)).normalized()
@@ -87,23 +87,36 @@ J = {k: Vector(v) for k, v in sc['MK_joints'].items()}
 tall = (J['neckT'].z + 0.22) * 1.0
 S = HEIGHT / UPM / tall
 root.scale = (S, S, S)
-root.rotation_euler = (0, 0, math.radians(float(arg('--yaw', '34'))))
+root.rotation_euler = (0, 0, math.radians(float(arg('--yaw', '56'))))
 
 def V(x, y, z): return Vector((x, y, z)).normalized()
 def walk(f):
     ph = f / FRAMES * math.tau
-    P = {'pelvis': V(0, 0, 1), 'chest': V(0, -0.06, 1), 'head': V(0, -0.02, 1)}
+    P = {'pelvis': V(0, 0.0, 1), 'chest': V(0, -0.05, 1), 'head': V(0, -0.03, 1)}
     for side, sgn, off in (('L', 1, 0.0), ('R', -1, math.pi)):
-        p = ph + off; th = 0.42 * math.sin(p)
-        knee = 0.12 + 0.75 * max(0.0, math.sin(p - math.pi / 2)) ** 1.5
-        P['thigh_' + side] = V(sgn * 0.06, -math.sin(th), -math.cos(th))
-        P['shin_' + side] = V(sgn * 0.02, -math.sin(th - knee), -math.cos(th - knee))
-        a = -0.38 * math.sin(p)  # arms swing against the legs
-        P['upper_' + side] = V(sgn * 0.26, -math.sin(a), -math.cos(a))
-        b = a + 0.55
-        P['fore_' + side] = V(sgn * 0.12, -math.sin(b), -math.cos(b))
-    P['tilt'] = {'chest': (0, 0, 4 * math.sin(ph)), 'head': (HX, 0, HZ - 3 * math.sin(ph))}
+        p = ph + off
+        th = 0.36 * math.sin(p + 0.7)                     # thigh swing (+ = forward)
+        knee = 0.06 + 0.95 * max(0.0, math.cos(p)) ** 2  # bend on the swing leg, straight on the stance leg
+        P['thigh_' + side] = V(sgn * 0.015, -math.sin(th), -math.cos(th))
+        P['shin_' + side] = V(sgn * 0.0, -math.sin(th - knee), -math.cos(th - knee))
+        a = -0.30 * math.sin(p)  # arms swing against the legs, hanging close to the body
+        P['upper_' + side] = V(sgn * 0.16, -math.sin(a), -math.cos(a))
+        b = a + 0.32 + 0.12 * max(0.0, -math.sin(p))
+        P['fore_' + side] = V(sgn * 0.06, -math.sin(b), -math.cos(b))
+    P['tilt'] = {'pelvis': (0, 0, -5 * math.sin(ph)), 'chest': (0, 0, 6 * math.sin(ph)), 'head': (HX, 0, HZ - 4 * math.sin(ph))}
     return P
+
+# Shoes follow the ankles but stay flat and point forward (in the guard pose they were splayed).
+FEET = {}
+for side in ('L', 'R'):
+    for part, dz in (('shoe', -0.03), ('sole', -0.08)):
+        o = bpy.data.objects[f'MK_{part}_{side}']; mw = o.matrix_world.copy()
+        o.parent = root; o.parent_type = 'OBJECT'; o.matrix_parent_inverse = Matrix()
+        o.rotation_euler = (0, 0, 0); FEET[o] = (side, Vector((0, -0.06, dz)))
+def place_feet():
+    bpy.context.view_layer.update()
+    for o, (side, off) in FEET.items():
+        o.location = arm.pose.bones['shin_' + side].tail + off
 
 # Camera: same as the rest of the cast.
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = SAMPLES
@@ -123,6 +136,7 @@ os.makedirs(OUT, exist_ok=True)
 for f in range(FRAMES):
     tk_rig.pose_char('MK', walk(f))
     bpy.context.window.scene = sc
+    place_feet()
     root.location = (0, 0, 0); bpy.context.view_layer.update()
     x0, x1, y0, y1, z0, z1 = bounds()
     # Plant the lowest foot on the ground; centre the hips over the origin.

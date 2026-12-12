@@ -892,5 +892,6 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - `scripts/mike-money-3d/mike_tekno.py` monta el esqueleto común de TEKNO K.O., anima un paso de 8 fotogramas y lo renderiza con la misma cámara 3/4 que el resto del reparto.
   - Para que se lea en el móvil: cabeza ×1,5, contorno más grueso y cara girada un poco hacia la cámara. El borde de la camiseta (`MK_hem`) se oculta porque dejaba manchas blancas.
   - La hoja pasa a `cast-3d-v2.webp` para que el móvil no use la antigua guardada en caché.
+- **Ajuste del mismo día:** el propietario vio la postura rarísima y pidió que moviera las piernas. Se rehízo el paso: brazos relajados junto al cuerpo, rodilla doblada en la pierna que avanza y recta en la de apoyo, cadera y pecho que contrarrotan, zapatillas planas bajo los tobillos y cuerpo más de perfil para que se vea la zancada, con la cara girada hacia la cámara.
 - **Pruebas:** ver la PR #148.
 - **Cómo revertir:** volver a renderizar la fila `mike` con `build_sprites.py --only mike` y empaquetar.
