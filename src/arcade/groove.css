@@ -85,7 +85,27 @@
 @keyframes gn-medal-spin{from{transform:rotate(-200deg) scale(.6)}to{transform:none}}
 
 /* G3D-A · DJ booth pre-rendered in Blender, as a static background so the per-frame SVG never repaints it. */
-.gn-board{background:#07060a url(/arcade/groove/booth-3d.webp) center/100% 100% no-repeat}
+.gn-board{background:#07060a url(/arcade/groove/booth-3d-v2.webp) center/100% 100% no-repeat}
 
 /* Block 4 · audio sync for Scratch Session. */
 .gn-calibration{display:grid;gap:8px;margin-top:14px}.gn-calibration p{margin:0}.gn-calibration-row{display:flex;align-items:center;justify-content:center;gap:12px}.gn-calibration-row output{min-width:86px;text-align:center;font-weight:900}.gn-calibration-row output b{font-size:26px}.gn-calibration-row button{min-width:56px;min-height:44px}.gn-calibration-start,.gn-calibration-tap{min-height:52px}.gn-calibration-tap{background:#d9ff6b!important;color:#101011!important;font-weight:900;touch-action:manipulation}.gn-calibration small{display:block}
+
+/* Scratch v3 · one clear reading system plus a guided first practice. */
+.gn-scratch-instruction{position:relative;padding-right:118px;text-align:left}
+.gn-scratch-instruction button{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:36px;padding:0 10px;border:1px solid #ffacd1;border-radius:18px;background:#3c1d2e;color:#ffd6e7;font:900 10px/1 system-ui;letter-spacing:.06em}
+.gn-scratch-hand circle:last-child{animation:gn-hand-tap 1s ease-in-out infinite}
+.gn-tutorial-hand{animation:gn-hand-slide 1.6s ease-in-out infinite}
+@keyframes gn-hand-tap{50%{transform:scale(.82)}}
+@keyframes gn-hand-slide{0%,15%{translate:0 0;opacity:1}70%{translate:var(--gn-hand,80px) 0;opacity:1}100%{translate:var(--gn-hand,80px) 0;opacity:0}}
+.gn-approach{transition:none}
+.gn-tutorial{position:fixed;inset:0;z-index:1400;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;box-sizing:border-box;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 45%,#3a1730 0,#14091a 55%,#07040a 100%);color:#fff3db;font-family:system-ui,sans-serif;touch-action:none;overscroll-behavior:contain}
+.gn-tutorial header span{font:900 11px/1 system-ui;letter-spacing:.16em;color:#ffacd1}
+.gn-tutorial h2{margin:8px 0 6px;font:900 clamp(20px,5.6vw,30px)/1.05 system-ui;letter-spacing:-.01em}
+.gn-tutorial p{margin:0;font-size:14px;line-height:1.35;color:#d8c9b4;max-width:46ch}
+.gn-tutorial ol{display:flex;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.gn-tutorial li{flex:1;height:6px;border-radius:3px;background:#3a2a2f}
+.gn-tutorial li[data-done=true]{background:#d9ff6b}.gn-tutorial li[data-current=true]{background:#ffacd1}
+.gn-tutorial-deck{width:100%;height:100%;min-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.gn-tutorial footer{display:flex;gap:10px;justify-content:space-between}
+.gn-tutorial footer button{flex:1;min-height:48px}
+@media (prefers-reduced-motion:reduce){.gn-scratch-hand circle:last-child,.gn-tutorial-hand{animation:none}}
