@@ -6,7 +6,7 @@ import { currentBakeScale, type Sprite } from './sprites.ts'
  * (scripts/mike-money-3d) into one atlas: a row per character, 8 walk frames per row.
  * Until the atlas has loaded, the game keeps using the cartoon sprites drawn in code.
  */
-export const CAST_URL = '/arcade/mike-money/cast-3d-v1.webp'
+export const CAST_URL = '/arcade/mike-money/cast-3d-v2.webp'
 // Keep in sync with ROWS in scripts/mike-money-3d/pack_atlas.py.
 export const CAST_ROWS = ['mike', 'guarda', 'pesado', 'prestame', 'selfi', 'patinete', 'guia', 'excursion', 'mochila', 'foto', 'timbre', 'taichi'] as const
 export type CastName = (typeof CAST_ROWS)[number]

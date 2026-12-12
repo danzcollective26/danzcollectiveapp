@@ -722,7 +722,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const blink = m.invuln > 0 && !reduced && Math.floor(now / 70) % 2 === 0
     if (blink) ctx.globalAlpha = 0.45
     const ready = face.complete && face.naturalWidth > 0
-    blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.94, m.face < 0, 18, () => castSprite('mike', frame, 1.05) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
+    blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.94, m.face < 0, 18, () => castSprite('mike', frame, 1.1) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
     ctx.globalAlpha = 1
     light(m.x, m.y, 330, '#ffe7a8', 0.18)
     if (m.rooted > 0) { ctx.font = '400 16px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText('✦ POSANDO ✦', m.x, m.y - 56); ctx.fillStyle = '#ffffff'; ctx.fillText('✦ POSANDO ✦', m.x, m.y - 56) }

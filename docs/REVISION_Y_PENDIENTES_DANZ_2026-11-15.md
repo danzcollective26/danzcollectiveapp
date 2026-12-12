@@ -882,3 +882,15 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - Con la CPU 4 veces más lenta: 57–59 fps, en calidad ligera automática.
   - No se ha probado en un móvil físico.
 - **Siguiente acción:** el propietario lo revisa. Si se quiere la cara exacta de M$M, hay que conectar el PC y reutilizar su modelo. Los jefes (Tapón y Dragón) siguen dibujados en código.
+
+### MM06 · MIKE&MONEY · Mike con el modelo real de M$M (12/12/2026)
+
+- **Petición:** el propietario conectó su PC para usar el modelo de M$M de TEKNO K.O. como Mike.
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Se leyó en solo lectura `Documentos/danz-blender/tekno-ko/tekno-ko-mesm-v1.blend` y su `tk_rig.py`. El `.blend` no se sube al repositorio. No se copiaron fotos.
+  - `scripts/mike-money-3d/mike_tekno.py` monta el esqueleto común de TEKNO K.O., anima un paso de 8 fotogramas y lo renderiza con la misma cámara 3/4 que el resto del reparto.
+  - Para que se lea en el móvil: cabeza ×1,5, contorno más grueso y cara girada un poco hacia la cámara. El borde de la camiseta (`MK_hem`) se oculta porque dejaba manchas blancas.
+  - La hoja pasa a `cast-3d-v2.webp` para que el móvil no use la antigua guardada en caché.
+- **Pruebas:** ver la PR #148.
+- **Cómo revertir:** volver a renderizar la fila `mike` con `build_sprites.py --only mike` y empaquetar.
