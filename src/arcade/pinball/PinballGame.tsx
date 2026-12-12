@@ -10,13 +10,15 @@ const params = () => typeof window === 'undefined' ? new URLSearchParams() : new
 /** Every table open for testing: /test or ?mesas=todas. Records stay local practice either way. */
 const openAll = () => typeof window !== 'undefined' && (/^\/test\/?$/.test(window.location.pathname) || params().get('mesas') === 'todas')
 /** Testing only (with every table open): ?nivel=3 starts the session at that level. */
+/** Tables on show: the approved ones, plus the drafts while testing. */
+const shownTables = () => TABLES.filter(t => !t.draft || openAll())
 const startLevel = () => { const n = Number(params().get('nivel')); return openAll() && n >= 1 && n <= 4 ? Math.floor(n) : 1 }
 const fresh = (def: TableDef) => ({ ...createPinball(readPinballBest(def.id), def.text, def.layout.drops.count, def.missions), level: startLevel() })
 const fmt = (n: number) => n.toLocaleString('es-ES')
 
 /** ARCADANZ PINBALL · one table per venue of the collective. Local practice, no DANZPOINTS. */
 export default function PinballGame({ onBack }: { onBack: () => void }) {
-  const [tableId, setTableId] = useState<TableId | null>(() => { const m = params().get('mesa'); return TABLES.some(t => t.id === m) ? m as TableId : null })
+  const [tableId, setTableId] = useState<TableId | null>(() => { const m = params().get('mesa'); return shownTables().some(t => t.id === m) ? m as TableId : null })
   const def = tableById(tableId)
   const [bests, setBests] = useState(() => Object.fromEntries(TABLES.map(t => [t.id, readPinballBest(t.id)])) as Record<TableId, number>)
   const unlocked = (t: TableDef) => isUnlocked(t, id => bests[id] ?? 0, openAll())
@@ -128,7 +130,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     const url = new URL(window.location.href); url.searchParams.delete('mesa'); window.history.replaceState(window.history.state, '', url)
   }
   const rank = rankFor(def, game.phase === 'over' ? game.score : game.best)
-  const nextTable = TABLES.find(t => t.unlock?.table === def.id)
+  const nextTable = shownTables().find(t => t.unlock?.table === def.id)
   // Flipper input. Touch is read with native touch events on the whole game (each finger is tracked, so both
   // flippers work at once and a finger that slides keeps its flipper); mouse and pen use pointer events.
   // Owner's report 11/12: on the phone the flippers did not respond to the half-screen zones.
@@ -205,7 +207,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         <h1>ELIGE SALA.</h1>
         <p>Una mesa por cada sala donde ha sonado el colectivo. Consigue PLATA en una para abrir la siguiente.</p>
         <div className="pinball-table-list">
-          {TABLES.map(t => {
+          {shownTables().map(t => {
             const open = unlocked(t), best = bests[t.id] ?? 0, r = rankFor(t, best), req = t.unlock ? tableById(t.unlock.table) : null
             return <button key={t.id} type="button" className="pinball-table-card" data-locked={!open || undefined} disabled={!open} onClick={() => pick(t)} style={{ ['--pb-accent' as string]: t.palette.css }}>
               <small>{t.order < 9 ? `MESA ${t.order}` : 'EXTRA'} · {t.city.toUpperCase()}</small>

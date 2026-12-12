@@ -103,7 +103,19 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const g = c.getContext('2d')!
     const bg = g.createLinearGradient(0, 0, 0, 384); bg.addColorStop(0, '#120a18'); bg.addColorStop(1, '#050407'); g.fillStyle = bg; g.fillRect(0, 0, 1024, 384)
     const css = (n: number) => '#' + n.toString(16).padStart(6, '0')
-    for (let i = 0; i < 40; i++) { g.fillStyle = css([P.accent, P.accent2, P.accent3][i % 3]); g.globalAlpha = 0.18; g.beginPath(); g.ellipse((i * 263) % 1024, (i * 137) % 384, 60, 22, i, 0, Math.PI * 2); g.fill() }
+    // Backglass art in each venue's style.
+    if (def.id === 'antro') {
+      for (let y = 0; y < 384; y += 24) for (let x = (y / 24) % 2 ? -36 : 0; x < 1024; x += 72) { g.fillStyle = `rgba(${70 + ((x * 7 + y) % 30)},28,44,0.55)`; g.fillRect(x + 2, y + 2, 68, 20) }
+      g.globalCompositeOperation = 'lighter'
+      for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.16; g.strokeStyle = css(i % 2 ? P.accent : P.accent2); g.globalAlpha = 0.35; g.lineWidth = 3; g.beginPath(); g.moveTo(512, 400); g.lineTo(512 + Math.cos(a) * 700, 400 + Math.sin(a) * 700); g.stroke() }
+      g.globalCompositeOperation = 'source-over'
+    } else if (def.id === 'amazonia') {
+      const cols = ['#e0218a', '#ff5fb8', '#1f9d55', '#37c26b', '#8a1f6b', '#14653a']
+      for (let i = 0; i < 70; i++) { const x = (i * 263) % 1024, y = (i * 137) % 384, a = i * 1.3; g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = 0.5; g.fillStyle = cols[i % 6]; g.beginPath(); g.moveTo(-50, 0); g.quadraticCurveTo(0, -26, 50, 0); g.quadraticCurveTo(0, 26, -50, 0); g.fill(); g.restore() }
+    } else {
+      for (let i = 0; i < 40; i++) { g.fillStyle = css([P.accent, P.accent2, P.accent3][i % 3]); g.globalAlpha = 0.18; g.beginPath(); g.ellipse((i * 263) % 1024, (i * 137) % 384, 60, 22, i, 0, Math.PI * 2); g.fill() }
+    }
+    const shade = g.createLinearGradient(0, 0, 0, 384); shade.addColorStop(0, 'rgba(0,0,0,0.15)'); shade.addColorStop(0.6, 'rgba(0,0,0,0.45)'); shade.addColorStop(1, 'rgba(0,0,0,0.7)'); g.globalAlpha = 1; g.fillStyle = shade; g.fillRect(0, 0, 1024, 384)
     g.globalAlpha = 1; g.textAlign = 'center'; g.textBaseline = 'middle'
     g.font = '900 150px Impact, "Arial Black", Arial, sans-serif'; g.shadowColor = css(P.accent); g.shadowBlur = 40
     g.lineWidth = 10; g.strokeStyle = css(P.accent); g.strokeText(def.name, 512, 165); g.fillStyle = '#fff6fb'; g.fillText(def.name, 512, 165)
@@ -243,7 +255,19 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
 
   // Drop targets and letter targets.
   const d = L.drops, vertical = d.dx === 0
-  const drops = Array.from({ length: d.count }, (_, i) => box(vertical ? 0.8 : 2, 1.5, vertical ? 2 : 0.8, accent3, W(d.x + i * d.dx), 0.75, Z(d.y + i * d.dy)))
+  const dropFace = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128
+    const g = c.getContext('2d')!, col = '#' + P.accent3.toString(16).padStart(6, '0')
+    const gr = g.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, '#000'); gr.addColorStop(0.15, col); gr.addColorStop(0.85, col); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 64, 128)
+    g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(8, 20, 48, 10); g.fillStyle = '#111'; g.beginPath(); g.moveTo(32, 50); g.lineTo(50, 86); g.lineTo(14, 86); g.closePath(); g.fill()
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
+    return keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.3, clearcoat: 1 }))
+  })()
+  const drops = Array.from({ length: d.count }, (_, i) => {
+    const m = box(vertical ? 0.8 : 2, 1.5, vertical ? 2 : 0.8, accent3, W(d.x + i * d.dx), 0.75, Z(d.y + i * d.dy))
+    ;(m as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>).material = vertical ? [dropFace, dropFace, accent3, accent3, accent3, accent3] : [accent3, accent3, accent3, accent3, dropFace, accent3]
+    return m
+  })
   const letters = L.letters.xs.map((x, i) => {
     const c = document.createElement('canvas'); c.width = 128; c.height = 64
     const g = c.getContext('2d')!, col = '#' + P.accent.toString(16).padStart(6, '0')
@@ -291,6 +315,25 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const wire = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.03, 0.03, 6, 4)), blackMetal); wire.position.set(W(x), m.position.y + 3, Z(y)); scene.add(wire)
     return m
   })
+  // Apron under the flippers, like a real cabinet: printed rule cards and the crowd, and the drain goes beneath it.
+  {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 120
+    const g = c.getContext('2d')!, col = (n: number) => '#' + n.toString(16).padStart(6, '0')
+    const bg = g.createLinearGradient(0, 0, 0, 120); bg.addColorStop(0, '#2a2a31'); bg.addColorStop(0.2, '#141418'); bg.addColorStop(1, '#060607'); g.fillStyle = bg; g.fillRect(0, 0, 1024, 120)
+    for (let i = 0; i < 26; i++) { const x = 330 + i * 14 + (i % 3) * 3, h = 18 + (i * 7) % 14; g.fillStyle = '#000'; g.beginPath(); g.arc(x, 120 - h - 10, 9, 0, Math.PI * 2); g.fill(); g.fillRect(x - 12, 120 - h, 24, h); g.strokeStyle = col(P.accent); g.globalAlpha = 0.7; g.lineWidth = 2; g.beginPath(); g.arc(x, 120 - h - 10, 9, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); g.globalAlpha = 1 }
+    const card = (x: number, title: string, lines: string[]) => {
+      g.fillStyle = '#f1ece0'; g.beginPath(); g.roundRect(x, 14, 270, 92, 8); g.fill()
+      g.fillStyle = col(P.accent); g.fillRect(x, 14, 270, 24)
+      g.fillStyle = '#fff'; g.font = '900 17px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.fillText(title, x + 135, 32)
+      g.fillStyle = '#1a1a1e'; g.font = 'bold 14px Arial, sans-serif'; lines.forEach((l, i) => g.fillText(l, x + 135, 58 + i * 18))
+    }
+    card(24, 'TWOHANDSJOKANO', ['3 BOLAS · BALL SAVE AL EMPEZAR', `${def.text.letters.join('-')}: SUPER JACKPOT EN EL LOOP`, 'EMPUJA CON CUIDADO: TILT']); card(730, def.name, ['4 NIVELES: SUBE CON LETRAS Y DIANAS', `MODO: ${def.text.mode}`, 'KICKBACK EN PASILLOS ABIERTOS'])
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+    const top = keep(new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, clearcoat: 0.6 }))
+    const apron = new THREE.Mesh(keep(new THREE.BoxGeometry(W(318) - W(8), 0.55, (640 - 606) / 10)), [blackMetal, blackMetal, top, blackMetal, blackMetal, blackMetal])
+    apron.position.set((W(318) + W(8)) / 2, 0.28, Z(623)); apron.receiveShadow = true; scene.add(apron)
+    const lip = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.14, 0.14, W(318) - W(8), 12)), chrome); lip.rotation.z = Math.PI / 2; lip.position.set((W(318) + W(8)) / 2, 0.56, Z(606)); scene.add(lip)
+  }
   // Plunger.
   const plunger = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.45, 0.45, 3, 16)), chrome); plunger.rotation.x = Math.PI / 2; plunger.position.set(W(337), 0.9, Z(632)); scene.add(plunger)
 

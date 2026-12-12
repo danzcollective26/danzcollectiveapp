@@ -8,7 +8,7 @@ test('TwoHandsJokano opens from the library on El Antro, launches a ball and pau
   await page.locator('.arcade-choice').filter({ hasText: 'TwoHandsJokano' }).click()
   await expect(page).toHaveURL(/juego=pinball/)
   await expect(page.locator('.pinball-table-card').filter({ hasText: 'MESA 2' })).toBeDisabled()
-  await expect(page.locator('.pinball-table-card').filter({ hasText: 'MESA 3' })).toBeDisabled()
+  await expect(page.locator('.pinball-table-card')).toHaveCount(2)  // La Nave and El After are drafts: only on /test
   await page.locator('.pinball-table-card').filter({ hasText: 'MESA 1' }).click()
   await expect(page).toHaveURL(/mesa=antro/)
   const game = page.locator('.pinball-game')

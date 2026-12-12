@@ -56,7 +56,7 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
     </button>
     <button type="button" className="arcade-choice" onClick={() => onSelect('pinball')}>
       <img src="/arcade/twohandsjokano-cover.webp" alt="" width="1086" height="1448" decoding="async" loading="lazy" />
-      <span className="arcade-choice-copy"><small>07 / PINBALL · SALAS DEL COLECTIVO</small><strong>TwoHandsJokano</strong><span>El Antro, Amazonia, La Nave <b>JUGAR ↗</b></span></span>
+      <span className="arcade-choice-copy"><small>07 / PINBALL · SALAS DEL COLECTIVO</small><strong>TwoHandsJokano</strong><span>El Antro y Amazonia <b>JUGAR ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice arcade-choice-plain arcade-choice-clash" onClick={() => onSelect('clash')}>
       <span className="arcade-choice-copy"><small>NUEVO / LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>

@@ -65,6 +65,8 @@ export type TableDef = {
   ranks: [number, number, number]
   /** The table opens once this table reaches this rank index (1 = PLATA). */
   unlock: { table: TableId; rank: 0 | 1 | 2 } | null
+  /** Not approved yet: shown only with every table open for testing (/test or ?mesas=todas). */
+  draft?: true
   palette: { base: number; floor: number; accent: number; accent2: number; accent3: number; rail: number; css: string }
 }
 
@@ -122,7 +124,7 @@ export const TABLES: TableDef[] = [
     palette: { base: 0x0b0a0e, floor: 0x141218, accent: 0xff3fae, accent2: 0xff7a1a, accent3: 0xb6ff2e, rail: 0x34323a, css: '#b6ff2e' },
   },
   {
-    id: 'nave', order: 3, name: 'LA NAVE', venue: 'Nave industrial', city: 'Sala provisional',
+    id: 'nave', order: 3, draft: true, name: 'LA NAVE', venue: 'Nave industrial', city: 'Sala provisional',
     tagline: 'Rave en una nave: hormigón, contenedores, pantalla LED y una rampa elevada de alambre.',
     story: 'Tercera sala, provisional hasta que el colectivo elija la real: una nave de polígono con contenedores, truss de estrobos y una pared LED. La gran novedad es la RAMPA ELEVADA: sube la bola por la boca de la izquierda, da la vuelta por encima de la mesa y baja a tu flipper derecho. Enciende N-A-V y desata la RAVE TOTAL.',
     text: { letters: ['N', 'A', 'V'], mode: 'RAVE TOTAL', first: 'BOLA 1 · Se sube la persiana.', save: 'BALL SAVE. La nave te devuelve.', idle: 'Tira del lanzador. Arranca el generador.', saucer: '', mover: 'EL SEGURATA' },
@@ -151,7 +153,7 @@ export const TABLES: TableDef[] = [
     palette: { base: 0x0b0c0f, floor: 0x1a1c20, accent: 0x00e5ff, accent2: 0xff2d55, accent3: 0xf5ff3a, rail: 0x3a3d44, css: '#00e5ff' },
   },
   {
-    id: 'jokano', order: 9, name: 'EL AFTER', venue: 'Mesa extra de Jokano', city: 'Afterparty',
+    id: 'jokano', order: 9, draft: true, name: 'EL AFTER', venue: 'Mesa extra de Jokano', city: 'Afterparty',
     tagline: 'El primer prototipo: club destrozado, la cabina sigue sonando.',
     story: 'Afterparty postapocalíptico. Rampas y loops seguidos suben el multiplicador; dos bancos de dianas despiertan la rabia de Jokano.',
     text: { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'BALL SAVE. Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '', mover: 'JOKANO' },
