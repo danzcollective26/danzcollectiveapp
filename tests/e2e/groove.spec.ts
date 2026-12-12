@@ -184,7 +184,8 @@ test('a long pull needs its full distance and releasing only repositions the han
   await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '1')
   await page.mouse.up(); await page.mouse.move(x(350), y); await page.mouse.down(); await page.mouse.up()
   await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '1')
-  await page.clock.runFor(1300)
+  // Warm-up phrases keep a ±300 ms window, so the second gesture expires 1300 ms after the first pulse.
+  await page.clock.runFor(1500)
   await expect(page.getByTestId('groove-score')).toHaveText('00500')
   await expect(page.getByRole('status').filter({ hasText: 'SE ESCAPÓ EL PULSO' })).toBeVisible()
 })
