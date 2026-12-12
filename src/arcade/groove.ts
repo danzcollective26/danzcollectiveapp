@@ -35,6 +35,9 @@ export const SCRATCH_PATTERNS = [
 export function scratchPatternCount(time: number) { const stage = grooveStage(time); return stage === 1 ? 2 : stage === 2 ? 4 : SCRATCH_PATTERNS.length }
 /** Every phrase (completed or missed) advances the cycle, so a phrase never repeats back to back. */
 export function nextScratchPattern(state: Pick<GrooveState, 'scratches' | 'misses'>, time: number, ahead = 0) { return (state.scratches + state.misses + ahead) % scratchPatternCount(time) }
+/** The first phrases of a Scratch Session are a warm-up: wider timing window and missing them costs no life. */
+export const SCRATCH_WARMUP = 2
+export function scratchWarmup(state: Pick<GrooveState, 'scratches' | 'misses'>) { return state.scratches + state.misses < SCRATCH_WARMUP }
 export type GrooveScratch = { id: number; until: number; turns: number; direction: number; anchor: number | null; pointer: number; pattern: number; firstAt: number; window: number; perfect: number }
 export type GrooveSpark = { id: number; x: number; y: number; color: string; born: number; label: string; layer?: number; angle?: number; rotation?: number; velocity?: GroovePoint; special?: GrooveSpecial; size?: number; precise?: boolean }
 /** A cut through the inner 30 % of the vinyl counts as centred. Visual feedback only: never changes score. */
@@ -148,15 +151,19 @@ export function advanceGroove(previous: GrooveState, milliseconds: number): Groo
   state.beat = beat
   if (state.mode === 'scratch' && !state.scratch && state.elapsed >= state.nextScratchAt) {
     const pattern = nextScratchPattern(state, state.elapsed)
-    const firstAt = Math.ceil((state.elapsed + state.beatMs * 2) / state.beatMs) * state.beatMs
-    const window = [230, 190, 160][grooveStage(state.elapsed) - 1]
+    const firstAt = Math.ceil((state.elapsed + state.beatMs * (scratchWarmup(state) ? 4 : 2)) / state.beatMs) * state.beatMs
+    // Warm-up phrases teach the reading: a wider window and no lives at stake.
+    const window = scratchWarmup(state) ? 300 : [230, 190, 160][grooveStage(state.elapsed) - 1]
     const steps = SCRATCH_PATTERNS[pattern].steps
     state.scratch = { id: state.nextId++, until: firstAt + scratchOffset(state, steps.at(-1)!.offset) + window, turns: 0, direction: 0, anchor: null, pointer: 320, pattern, firstAt, window, perfect: 0 }
     state.judgement = 'PREPARA EL GESTO'
     state.message = `${SCRATCH_PATTERNS[pattern].name}: ${steps.length} GESTOS AL PULSO. CORTO O LARGO SEGÚN LA FLECHA.`
   }
   if (state.scratch && state.elapsed - state.latency > state.scratch.firstAt + scratchOffset(state, SCRATCH_PATTERNS[state.scratch.pattern].steps[state.scratch.turns].offset) + state.scratch.window) {
-    state.scratch = null; state.nextScratchAt = state.elapsed + 750; state.judgement = 'FUERA DE TIEMPO'; miss(state, 'SE ESCAPÓ EL PULSO. PREPARA LA SIGUIENTE FRASE.')
+    const warmup = scratchWarmup(state)
+    state.scratch = null; state.nextScratchAt = state.elapsed + 750; state.judgement = 'FUERA DE TIEMPO'
+    if (warmup) { state.misses++; state.combo = 0; state.message = 'SE ESCAPÓ EL PULSO · CALENTAMIENTO: NO PIERDES VIDA. MUEVE CUANDO EL ARO TOQUE EL DISCO.' }
+    else miss(state, 'SE ESCAPÓ EL PULSO. PREPARA LA SIGUIENTE FRASE.')
   }
   if (state.status === 'playing') {
     const remaining: GrooveDisc[] = []

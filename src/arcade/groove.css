@@ -85,7 +85,66 @@
 @keyframes gn-medal-spin{from{transform:rotate(-200deg) scale(.6)}to{transform:none}}
 
 /* G3D-A · DJ booth pre-rendered in Blender, as a static background so the per-frame SVG never repaints it. */
-.gn-board{background:#07060a url(/arcade/groove/booth-3d.webp) center/100% 100% no-repeat}
+.gn-board{background:#07060a url(/arcade/groove/booth-3d-v2.webp) center/100% 100% no-repeat}
 
 /* Block 4 · audio sync for Scratch Session. */
 .gn-calibration{display:grid;gap:8px;margin-top:14px}.gn-calibration p{margin:0}.gn-calibration-row{display:flex;align-items:center;justify-content:center;gap:12px}.gn-calibration-row output{min-width:86px;text-align:center;font-weight:900}.gn-calibration-row output b{font-size:26px}.gn-calibration-row button{min-width:56px;min-height:44px}.gn-calibration-start,.gn-calibration-tap{min-height:52px}.gn-calibration-tap{background:#d9ff6b!important;color:#101011!important;font-weight:900;touch-action:manipulation}.gn-calibration small{display:block}
+
+/* Scratch v3 · one clear reading system plus a guided first practice. */
+.gn-scratch-instruction{position:relative;padding-right:118px;text-align:left}
+.gn-scratch-instruction button{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:36px;padding:0 10px;border:1px solid #ffacd1;border-radius:18px;background:#3c1d2e;color:#ffd6e7;font:900 10px/1 system-ui;letter-spacing:.06em}
+.gn-scratch-hand circle:last-child{animation:gn-hand-tap 1s ease-in-out infinite}
+.gn-tutorial-hand{animation:gn-hand-slide 1.6s ease-in-out infinite}
+@keyframes gn-hand-tap{50%{transform:scale(.82)}}
+@keyframes gn-hand-slide{0%,15%{translate:0 0;opacity:1}70%{translate:var(--gn-hand,80px) 0;opacity:1}100%{translate:var(--gn-hand,80px) 0;opacity:0}}
+.gn-approach{transition:none}
+.gn-tutorial{position:fixed;inset:0;z-index:1400;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;box-sizing:border-box;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 45%,#3a1730 0,#14091a 55%,#07040a 100%);color:#fff3db;font-family:system-ui,sans-serif;touch-action:none;overscroll-behavior:contain}
+.gn-tutorial header span{font:900 11px/1 system-ui;letter-spacing:.16em;color:#ffacd1}
+.gn-tutorial h2{margin:8px 0 6px;font:900 clamp(20px,5.6vw,30px)/1.05 system-ui;letter-spacing:-.01em}
+.gn-tutorial p{margin:0;font-size:14px;line-height:1.35;color:#d8c9b4;max-width:46ch}
+.gn-tutorial ol{display:flex;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.gn-tutorial li{flex:1;height:6px;border-radius:3px;background:#3a2a2f}
+.gn-tutorial li[data-done=true]{background:#d9ff6b}.gn-tutorial li[data-current=true]{background:#ffacd1}
+.gn-tutorial-deck{width:100%;height:100%;min-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.gn-tutorial footer{display:flex;gap:10px;justify-content:space-between}
+.gn-tutorial footer button{flex:1;min-height:48px}
+@media (prefers-reduced-motion:reduce){.gn-scratch-hand circle:last-child,.gn-tutorial-hand{animation:none}}
+/* Vinyl Cut 12/12 visual overhaul: glass chrome in the Destrucción style */
+.gn-panel.gn-immersive{background:radial-gradient(ellipse 90% 55% at 50% 0%,#5a1747 0%,#26102e 45%,#0b0710 85%);--gn-glass:linear-gradient(180deg,#ffffff1f,#ffffff08);--gn-line:#ffffff26}
+.gn-panel.gn-immersive::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(circle at 12% 88%,#ff3d8b2e,transparent 40%),radial-gradient(circle at 90% 70%,#29d3ff24,transparent 42%)}
+.gn-immersive .gn-top{padding:0 4px 0 14px;border:1px solid var(--gn-line);border-radius:999px;background:var(--gn-glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.gn-immersive .gn-top>span{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-size:15px;letter-spacing:.04em;font-weight:400;background:linear-gradient(90deg,#fff,#ffb3d2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gn-immersive .gn-top small{font-family:Arial,sans-serif;-webkit-text-fill-color:#ff9cc4;font-weight:800;letter-spacing:.08em}
+.gn-immersive .gn-top .outline-btn{border-radius:999px;border-color:#ffffff40;background:#ffffff12;min-height:36px;font-size:9px}
+.gn-immersive .gn-hud{gap:6px}
+.gn-immersive .gn-hud>span{padding:5px 10px;border:1px solid var(--gn-line);border-radius:14px;background:var(--gn-glass);color:#d6c3e3;font-size:8px;letter-spacing:.12em}
+.gn-immersive .gn-hud strong{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;font-size:24px;letter-spacing:.02em;line-height:1;color:#fff;text-shadow:0 2px 0 #4b123c,0 0 18px #ff5ca866}
+.gn-immersive .gn-hud strong.gn-combo{color:#ffd35c;text-shadow:0 2px 0 #5a3a00,0 0 18px #ffbf3a80}
+.gn-immersive .gn-play-area{border:0;border-radius:22px;box-shadow:0 0 0 1px #ffffff1f,0 18px 50px #000a,0 0 70px #ff3d8b26;background:#0d0912}
+.gn-immersive .gn-weapons{gap:6px}
+.gn-immersive .gn-weapons button{position:relative;flex-direction:row;gap:4px;padding:2px 6px 2px 2px;border-radius:14px;border:1px solid var(--gn-line);background:var(--gn-glass);color:#e9dcf2;font-size:9px;letter-spacing:.04em;overflow:hidden;transition:transform .12s,border-color .12s,background .12s}
+.gn-immersive .gn-weapons button:active{transform:scale(.96)}
+.gn-immersive .gn-weapons button>span{text-align:left;line-height:1.1}
+.gn-immersive .gn-weapons small{color:#b9a6c8;letter-spacing:.02em}
+.gn-immersive .gn-weapons button[aria-pressed=true]{border-color:#ff8fc0;background:linear-gradient(180deg,#ff4f9a55,#ff4f9a18);color:#fff;box-shadow:0 0 0 1px #ff8fc0 inset,0 0 18px #ff4f9a66}
+.gn-immersive .gn-weapons button[aria-pressed=true] small{color:#ffd0e4}
+.gn-blade{display:block;width:46px;height:auto;flex:none;filter:drop-shadow(0 3px 4px #0009);transform:rotate(-8deg);transition:transform .15s}
+.gn-weapons button[aria-pressed=true] .gn-blade{transform:rotate(-8deg) scale(1.12);filter:drop-shadow(0 0 8px #ff8fc0aa) drop-shadow(0 3px 4px #0009)}
+.gn-immersive .gn-scratch-instruction{border-radius:14px;border-color:var(--gn-line);background:var(--gn-glass)}
+.gn-immersive .gn-flow>span{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;font-size:13px;letter-spacing:.1em;color:#fff}
+.gn-immersive .gn-flow [role=meter]{height:10px;border-radius:999px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff1f}
+.gn-immersive .gn-flow i{border-radius:999px;background:linear-gradient(90deg,#ff3d8b,#ffb347,#ffe66b);box-shadow:0 0 12px #ff6aa8aa}
+.gn-immersive .gn-flow>strong{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;font-size:17px;color:#ffd35c}
+.gn-immersive .gn-message{color:#f2dcef;letter-spacing:.06em}
+.gn-immersive .gn-actions .primary-btn{border-radius:999px;border:0;background:linear-gradient(90deg,#ff3d8b,#ff7a59);color:#fff;box-shadow:0 6px 20px #ff3d8b55;font-weight:900;letter-spacing:.06em}
+.gn-immersive .gn-actions .primary-btn:disabled{opacity:.55}
+.gn-immersive .gn-actions .outline-btn{border-radius:999px;border-color:#ffffff33;background:#ffffff10;color:#eadff2}
+.gn-immersive .gn-overlay{background:radial-gradient(ellipse at 50% 45%,#2a0f2fcc,#0b0710f0 75%)}
+.gn-immersive .gn-overlay>strong{background:linear-gradient(180deg,#fff 30%,#ff9cc4);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 4px 0 #4b123c) drop-shadow(0 0 30px #ff3d8b66)}
+.gn-immersive .gn-final-score{color:#ffd35c;font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400}
+@media(max-width:380px){.gn-blade{width:36px}.gn-immersive .gn-weapons button{font-size:8px}}
+.gn-panel[data-mode=cut] .gn-board{background-image:url(/arcade/groove/cut-stage.webp)}
+.gn-panel.gn-immersive .gn-play-slot .gn-play-area{border:0;border-radius:22px;box-shadow:0 0 0 1px #ffffff1f,0 18px 50px #000a,0 0 70px #ff3d8b26}
+.gn-panel[data-mode=cut] .gn-play-area:after{background:radial-gradient(ellipse at 50% 30%,#ff5cc014,transparent 50%)}
+.gn-panel[data-mode=cut] .gn-play-area{background:#0b0610}
+@media(orientation:landscape) and (max-height:540px) and (min-width:640px){.gn-immersive .gn-top>span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gn-immersive .gn-weapons button{flex-direction:column;gap:0;padding:2px;text-align:center}.gn-immersive .gn-weapons button>span{text-align:center}.gn-immersive .gn-weapons small{display:none}.gn-immersive .gn-blade{width:34px}}
