@@ -81,7 +81,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   chicharro: {
     id: 'chicharro', name: 'CHICHA-BASS', studio: 'Música · técnico', initials: 'CB', color: '#e8213a', accent: '#f4f0e6',
     walk: 5.2, backWalk: 4.2, jumpVelocity: 21, jumpSpeed: 6, health: 1000,
-    rig: { fist: [0.47, 0.34, 0.2, 0.12] },
+    rig: { fist: [0.53, 0.28, 0.2, 0.11], neck: 0.19, hip: 0.5 },
     quotes: { intro: 'Una más y nos vamos.', win: 'Era la última. Ahora sí.', super: '¡HIPHOP BASS!' },
     moves: {
       ...common,
@@ -153,7 +153,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
     id: 'mesm', name: 'M$M', studio: 'Impresión · tramposo', initials: 'M$', color: '#f2c230', accent: '#f4f0e6',
     walk: 4.9, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.8, health: 1000,
     quotes: { intro: '¿Cuánto cuesta esta pista?', win: 'Comprado. Con factura.', super: '¡LO COMPRO TODO!' },
-    rig: { fist: [0.46, 0.33, 0.2, 0.12] },
+    rig: { fist: [0.47, 0.27, 0.16, 0.085] },
     moves: {
       ...common,
       heavy: { name: 'Reloj de oro', startup: 9, active: 4, recovery: 18, damage: 94, hitstun: 20, blockstun: 14, push: 5, box: [40, 120, 100, 46], level: 'mid', advance: 2 },
@@ -223,7 +223,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
     id: 'alpixel', name: 'ALPIXEL', studio: 'Vídeo y diseño · glitch', initials: 'AP', color: '#ff2fd6', accent: '#30e6ff',
     walk: 5.1, backWalk: 4.6, jumpVelocity: 21, jumpSpeed: 6, health: 1010,
     quotes: { intro: 'Esto no es un bug, es una feature.', win: 'Error 404: rival no encontrado.', super: '¡EXPORTANDO!' },
-    rig: { fist: [0.49, 0.35, 0.2, 0.12] },
+    rig: { fist: [0.41, 0.28, 0.15, 0.075] },
     moves: {
       ...common,
       heavy: { name: 'Gimbal', startup: 9, active: 4, recovery: 18, damage: 92, hitstun: 20, blockstun: 14, push: 5, box: [40, 120, 105, 46], level: 'mid', advance: 2 },
