@@ -724,6 +724,17 @@ de pendientes conservan su estado.
   - Más frases de Yeppo.
 - La partida clasificatoria necesita aplicar la migración `20261116193000_danz_seis.sql` (no aplicada). La práctica funciona sin cuenta.
 
+## SEIS — cartas pro y tablero (SE-PRO, 12/12/2026)
+
+- Petición: cartas más pro y más fáciles de distinguir, tablero más atractivo.
+- Estado: implementado y probado en local (npm test 361/361; Playwright SEIS 9/9 en escritorio, tableta y móvil). Pendiente: prueba táctil del propietario en el móvil.
+- Solo cambia la interfaz; el motor, las reglas y el premio no cambian.
+  - Cada color tiene tono, forma y textura propios (negro ★ con marco dorado, lima ●, rosa ◆, violeta ▲, agua ⬢), en las esquinas y en el selector de color.
+  - El valor va en una galleta de vinilo central; 6 y 9 subrayados; esquina inferior girada.
+  - Especiales oscuras con borde de cinco colores e iconos propios en SVG; color por tipo (rosa ataque, lima ayuda, oro cambio de color) y brillo holográfico en la carta de la mesa.
+  - Mesa: mazo apilado, órbita animada con el sentido del juego, halo del color que manda y viñeta.
+  - Móviles bajos: el panel de información pasa a solo texto para que el tablero no se monte sobre la guía (fallo previo en 360×640).
+
 ## MANAGER HEIST — extracción y bluff (MH01), 16/11
 
 Implementado en `feature/manager-heist`. No está publicado. Es un MVP jugable

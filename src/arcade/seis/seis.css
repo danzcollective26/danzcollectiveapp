@@ -120,3 +120,91 @@
 .seis-rival .seis-rface{width:38px;height:38px}
 .seis-hand .seis-play{margin-left:calc(-1 * clamp(14px, calc(82px - (340px / var(--n))), 54px))}
 .seis-fan i{width:12px;height:19px;margin-left:-7px}
+
+/* SE-PRO · premium, easier-to-tell cards and a livelier table.
+   Each colour = own tone + own shape pip + own texture; specials = dark cards with a five-colour rim. */
+.seis-card[data-color=negro]{--c:#3a3a46;--c2:#121218;--ink:#f6efd9;--frame:#e8c46a;--pipc:#e8c46a;--pat:repeating-linear-gradient(45deg,#e8c46a14 0 1.5px,transparent 1.5px 7px),repeating-linear-gradient(-45deg,#e8c46a14 0 1.5px,transparent 1.5px 7px)}
+.seis-card[data-color=lima]{--c:#dcff6e;--c2:#7aa80a;--ink:#14200a;--frame:#fbf6e9;--pipc:#14200a;--pat:repeating-linear-gradient(135deg,#ffffff38 0 4px,transparent 4px 11px)}
+.seis-card[data-color=rosa]{--c:#ff7aa0;--c2:#c41f56;--ink:#fff4f7;--frame:#fbf6e9;--pipc:#fff4f7;--pat:radial-gradient(#ffffff40 1.3px,transparent 1.6px) 0 0/7px 7px}
+.seis-card[data-color=violeta]{--c:#ad93ff;--c2:#5232c8;--ink:#f7f3ff;--frame:#fbf6e9;--pipc:#f7f3ff;--pat:linear-gradient(135deg,#ffffff26 25%,transparent 25%) -5px 0/10px 10px,linear-gradient(225deg,#ffffff26 25%,transparent 25%) -5px 0/10px 10px}
+.seis-card[data-color=agua]{--c:#4fd8e6;--c2:#0b7491;--ink:#f0fdff;--frame:#fbf6e9;--pipc:#f0fdff;--pat:repeating-radial-gradient(circle at 0 100%,transparent 0 5px,#ffffff30 5px 6.5px) 0 0/14px 14px}
+.seis-table .seis-card:not(.seis-back){display:block;padding:0;border:3px solid var(--frame,#fbf6e9);background:var(--pat),linear-gradient(165deg,var(--c) 0%,var(--c) 30%,var(--c2) 100%);color:var(--ink);box-shadow:0 1px 0 1px #0005,0 8px 16px #000b}
+.seis-card:not(.seis-back):after{background:linear-gradient(150deg,#ffffff59 0,#ffffff12 26%,transparent 40%,transparent 70%,#00000033);box-shadow:inset 0 0 0 1px #0000004d}
+.seis-corner{position:absolute;top:3px;left:4px;z-index:1;display:grid;justify-items:center;gap:1px;color:var(--ink);line-height:1}
+.seis-corner b{font:900 17px/1 Impact,'Arial Narrow',sans-serif;letter-spacing:0;text-shadow:0 1px 0 #0000004d}
+.seis-corner svg{display:block}
+.seis-corner.end{top:auto;left:auto;bottom:3px;right:4px;transform:rotate(180deg)}
+.seis-card.big .seis-corner b{font-size:22px}
+.is-mark{text-decoration:underline;text-decoration-thickness:.09em;text-underline-offset:.08em}
+.seis-pip{display:block;width:8px;height:8px;background:var(--pipc,currentColor);flex:none}
+.seis-card.big .seis-pip{width:10px;height:10px}
+.seis-pip-circle{clip-path:circle(50%)}
+.seis-pip-diamond{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.seis-pip-triangle{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.seis-pip-hexagon{clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
+.seis-pip-star{clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.seis-medal{position:absolute;left:50%;top:50%;width:68%;aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#fbf6e9 0 50%,var(--c) 51% 55%,transparent 56%),repeating-radial-gradient(circle,#141419 0 1.4px,#2b2b33 1.6px 3px);box-shadow:0 0 0 1.5px #0006,0 3px 8px #0008;color:var(--c2)}
+.seis-card[data-color=negro] .seis-medal{background:radial-gradient(circle,#fbf6e9 0 50%,#e8c46a 51% 55%,transparent 56%),repeating-radial-gradient(circle,#141419 0 1.4px,#2b2b33 1.6px 3px);color:#121218}
+.seis-medal>b{font:900 30px/1 Impact,'Arial Narrow',sans-serif;transform:translateY(1px)}
+.seis-card.big .seis-medal>b{font-size:42px}
+.seis-medal svg{width:46%;height:46%}
+.seis-card.symbol .seis-medal svg{width:64%;height:64%}
+/* specials: comodín cards */
+.seis-table .seis-card.special{--ink:#fbf6e9;border:3px solid transparent;background:radial-gradient(circle at 50% 42%,#2a2a36,#0d0d12 70%) padding-box,conic-gradient(from 200deg,#c8f04a,#35c6d8,#9b7dff,#ff5c8a,#e8c46a,#c8f04a) border-box}
+.seis-card.special .seis-medal{top:44%;width:70%;background:radial-gradient(circle,#18181f 0 58%,transparent 60%),conic-gradient(from 200deg,#c8f04a,#35c6d8,#9b7dff,#ff5c8a,#e8c46a,#c8f04a);color:#fbf6e9;box-shadow:0 0 14px #9b7dff55,0 3px 8px #000a}
+.seis-card.special .seis-medal svg{width:62%;height:62%}
+.seis-card.special[data-special=doble-jack] .seis-medal,.seis-card.special[data-special=jack-gordo] .seis-medal{color:#ff7aa0}
+.seis-card.special[data-special=flor-negra] .seis-medal{color:#e8c46a}
+.seis-spname{position:absolute;left:3px;right:3px;bottom:13px;z-index:1;padding:2px 0;border-radius:3px;background:#0000008c;color:#e8c46a;font:900 7.5px/1.05 system-ui,sans-serif;letter-spacing:.06em;text-align:center}
+.seis-card.big .seis-spname{bottom:18px;font-size:10px}
+.seis-card.special .seis-corner b{font-size:13px;color:#ff7aa0}
+.seis-card.big.special .seis-corner b{font-size:17px}
+.seis-card.special .seis-corner{color:#fbf6e9}
+.seis-card.big.special{box-shadow:0 0 0 1px #0006,0 0 26px #9b7dff55,0 10px 20px #000b}
+.seis-card.big.special:after{background:linear-gradient(115deg,transparent 30%,#ffffff40 45%,#c8f04a2a 50%,#ff5c8a2a 55%,transparent 70%) 0 0/250% 100%;animation:seis-holo 3.2s ease-in-out infinite}
+@keyframes seis-holo{0%{background-position:120% 0}60%,100%{background-position:-120% 0}}
+/* hand: unplayable cards keep their colour, just dimmed */
+.seis-hand .seis-play:disabled{filter:brightness(.62) saturate(.85)}
+.seis-hand .seis-play.is-ok .seis-card{box-shadow:0 0 0 2px #fbf6e9,0 0 0 4px #c8f04a,0 0 18px #c8f04a99,0 8px 16px #000b}
+/* board: stacked deck, play-direction orbit, colour ring */
+.seis-table .seis-deck{box-shadow:inset 0 0 0 3px #0c0f0d,inset 0 0 0 4px var(--ba,#f3f0e8),3px 3px 0 #0c0f0d,4px 4px 0 #f3f0e8aa,7px 7px 0 #0c0f0d,8px 8px 0 #f3f0e866,0 14px 24px #000c}
+.seis-pile{--bh:138px;isolation:isolate}
+.seis-pile:after{top:calc(var(--bh) / 2);width:230px;height:230px;transform:translate(-50%,-50%);background:radial-gradient(circle,color-mix(in srgb,var(--pile) 55%,transparent) 0,color-mix(in srgb,var(--pile) 18%,transparent) 45%,transparent 70%)}
+.seis-orbit{position:absolute;left:50%;top:calc(var(--bh) / 2);z-index:-1;width:200px;height:200px;margin:-100px 0 0 -100px;color:var(--pile);fill:none;stroke:var(--pile);stroke-width:3.5;stroke-linecap:round;opacity:.7;animation:seis-orbit 12s linear infinite;pointer-events:none}
+.seis-pile[data-dir='-1'] .seis-orbit{animation-direction:reverse;transform:scaleX(-1)}
+.seis-pile[data-dir='-1'] .seis-orbit{animation-name:seis-orbit-r}
+@keyframes seis-orbit{to{rotate:360deg}}
+@keyframes seis-orbit-r{to{rotate:-360deg}}
+.seis-color{display:flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--pile) 60%,transparent);background:#000a;--pipc:var(--pile)}
+.seis-color .seis-pip{width:10px;height:10px}
+.seis-choices button[class^=seis-c-]{display:inline-flex;align-items:center;gap:6px;--pipc:currentColor}
+.seis-c-negro{background:#1c1c24;color:#e8c46a;border-color:#e8c46a!important}
+.seis-c-lima{background:#c8f04a;color:#14200a}
+.seis-c-rosa{background:#e6336c;color:#fff}
+.seis-c-violeta{background:#7357f0;color:#fff}
+.seis-c-agua{background:#1aa5c2;color:#fff}
+.seis-top h1{background:linear-gradient(180deg,#fbf6e9 0 50%,#c8f04a 51%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #0009)}
+.seis-table:after{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 46%,transparent 40%,#000a 100%);pointer-events:none}
+.seis-hand{position:relative}
+.seis-hand:before{content:'';position:absolute;left:4%;right:4%;bottom:-6px;height:40px;border-radius:50%;background:radial-gradient(ellipse,#000a,transparent 70%);z-index:-1}
+@media(max-height:720px){.seis-pile{--bh:118px}.seis-orbit{width:170px;height:170px;margin:-85px 0 0 -85px}.seis-medal>b{font-size:26px}.seis-card.big .seis-medal>b{font-size:36px}}
+@media(min-width:800px){.seis-table .seis-card.big{width:120px;height:176px}.seis-pile{--bh:176px}.seis-orbit{width:250px;height:250px;margin:-125px 0 0 -125px}.seis-card.big .seis-medal>b{font-size:54px}}
+@media(prefers-reduced-motion:reduce){.seis-orbit,.seis-card.big.special:after{animation:none}}
+.seis-table .seis-card b.seis-spname{font:900 7.5px/1.05 system-ui,sans-serif;letter-spacing:.06em}
+.seis-table .seis-card.big b.seis-spname{font-size:10px}
+.seis-board{gap:44px}
+.seis-card.special{--k:#c8f04a}
+.seis-card.special[data-kind=ataque]{--k:#ff5c8a}
+.seis-card.special[data-kind=color]{--k:#e8c46a}
+.seis-table .seis-card.special{background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--k) 26%,#22222c),#0d0d12 72%) padding-box,conic-gradient(from 200deg,#c8f04a,#35c6d8,#9b7dff,#ff5c8a,#e8c46a,#c8f04a) border-box}
+.seis-table .seis-card.special .seis-medal{color:var(--k);box-shadow:0 0 14px color-mix(in srgb,var(--k) 45%,transparent),0 3px 8px #000a}
+.seis-table .seis-card.special .seis-spname{color:#101011;background:var(--k)}
+.seis-table .seis-card.special .seis-corner,.seis-table .seis-card.special .seis-corner b{color:var(--k)}
+.seis-card.special[data-special=cambio] .seis-medal svg{width:70%;height:70%}
+/* SE-PRO · short phones: the lifted hand card already shows the face, so the info panel goes text-only
+   and the centre shrinks, keeping the board from sliding under the guide. */
+@media(max-height:760px){.seis-info>.seis-card{display:none}.seis-info{padding:6px 10px}.seis-info p{margin:2px 0 6px}.seis-info .seis-call{min-height:40px;font-size:15px}.seis-yeppo p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
+@media(max-height:680px){.seis-table{gap:6px}.seis-table .seis-card.big{width:74px;height:106px}.seis-pile{--bh:106px}.seis-orbit{width:140px;height:140px;margin:-70px 0 0 -70px}.seis-card.big .seis-medal>b{font-size:28px}.seis-card.big .seis-corner b{font-size:16px}.seis-table .seis-deck{width:66px;height:96px}.seis-board{gap:34px}.seis-yeppo-face{width:34px;height:34px}.seis-rival{padding:4px 8px}.seis-hand{padding-top:10px}}
+@media(max-height:760px){.seis-table .seis-info>.seis-card{display:none}}
+@media(min-width:800px) and (min-height:760px){.seis-table .seis-hand .seis-card{width:96px;height:140px}.seis-hand .seis-card .seis-medal>b{font-size:40px}.seis-hand .seis-card .seis-corner b{font-size:21px}.seis-board{gap:80px}}
+@media(max-height:680px){.seis-pile .seis-color{position:absolute;top:calc(var(--bh) - 10px);white-space:nowrap;padding:3px 8px;font-size:10px}}
