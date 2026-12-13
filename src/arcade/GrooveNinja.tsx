@@ -110,6 +110,10 @@ function blade(points: GroovePoint[], width: number) {
   const nose = `${(tip.x + (tip.x - prev.x) / d * width * .6).toFixed(1)},${(tip.y + (tip.y - prev.y) / d * width * .6).toFixed(1)}`
   return `M${left.join('L')}L${nose}L${right.reverse().join('L')}Z`
 }
+/** Blade renders: image size, the point's pixel and the blade's own angle in the picture. */
+const BLADE_SPRITES: Record<GrooveWeapon, { size: [number, number]; tip: [number, number]; angle: number }> = {
+  katana: { size: [220, 121], tip: [217, 4], angle: -27.4 }, twin: { size: [220, 132], tip: [207, 10], angle: -29.9 }, needle: { size: [220, 131], tip: [218, 1], angle: -30.3 },
+}
 const STAGES = ['ABRE LA CABINA', 'SUBE LA MEZCLA', 'SUELTA EL DROP']
 /** G1 crowd: silhouettes behind the flight zone. Energy follows the combo multiplier (1–4); bounce follows the beat. */
 
@@ -421,10 +425,9 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {flat && game.status === 'ready' && <g opacity=".45"><g transform="translate(155 325) rotate(-22)"><Vinyl layer={0} radius={74}/></g><g transform="translate(465 400) rotate(18)"><Vinyl layer={1} radius={85}/></g></g>}
           {flat && game.mode === 'cut' && <g className="gn-stains" pointerEvents="none">{stains.current.map(stain => {
             const age = (game.elapsed - stain.born) / 4500
-            return <g key={stain.id} transform={`translate(${stain.x} ${stain.y}) rotate(${stain.angle})`} opacity={.78 * (1 - age * age)} fill={stain.color}>
-              <ellipse rx="46" ry="30"/><ellipse cx="-50" cy="8" rx="16" ry="10"/><ellipse cx="56" cy="-6" rx="13" ry="8"/><circle cx="-74" cy="-14" r="7"/><circle cx="80" cy="12" r="5"/><circle cx="30" cy="34" r="8"/>
-              <path d={`M-14 24q3 ${18 + age * 60} 6 ${24 + age * 70}q3 6 6 0q2-${20 + age * 50} 4-${24 + age * 60}z`}/>
-              <ellipse rx="30" ry="18" fill="#fff" opacity=".12" cx="-8" cy="-6"/>
+            // Broken-record debris: black chips with glossy edges and a couple of label scraps.
+            return <g key={stain.id} transform={`translate(${stain.x} ${stain.y}) rotate(${stain.angle})`} opacity={.9 * (1 - age * age)}>
+              {[[-34, -10, 0], [22, 8, 1], [-6, 26, 2], [44, -18, 3], [-52, 18, 4], [8, -30, 5], [-22, 4, 6], [60, 14, 7]].map(([x, y, k]) => <polygon key={k} points="0,-9 10,4 -7,8" transform={`translate(${x} ${y}) rotate(${k * 53}) scale(${.8 + (k % 3) * .35})`} fill={k % 4 === 3 ? stain.color : '#0b0b0e'} stroke={k % 4 === 3 ? '#fff8' : '#c8c8d488'} strokeWidth="1.3"/>)}
             </g>
           })}</g>}
           {game.discs.map(disc => {
@@ -453,9 +456,15 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           })}
           {multiFlash && <g className="gn-multi-flash" pointerEvents="none"><rect width="640" height="760" fill="#fff" opacity={(calm ? .12 : .32) * (1 - (game.elapsed - multiFlash.born) / 280)}/>{!calm && [0, 1, 2].map(k => <circle key={k} cx={multiFlash.x} cy={multiFlash.y} r={40 + (game.elapsed - multiFlash.born) * (1.1 + k * .5)} fill="none" stroke={k === 1 ? '#ffd23f' : '#fff'} strokeWidth="6" opacity={1 - (game.elapsed - multiFlash.born) / 280}/>)}</g>}
           {path && <g className="gn-trail" strokeLinejoin="round" strokeLinecap="round"><polyline points={path} fill="none" stroke={GROOVE_WEAPONS[game.weapon].color} strokeWidth={game.weapon === 'twin' ? 34 : 24} opacity=".45" filter="url(#gn-glow)"/><path d={blade(trailPoints, game.weapon === 'twin' ? 26 : game.weapon === 'needle' ? 9 : 18)} fill={GROOVE_WEAPONS[game.weapon].color} opacity=".85"/><path d={blade(trailPoints, game.weapon === 'needle' ? 3.5 : 7)} fill="#fff"/>{game.weapon === 'twin' && <path d={blade(trailPoints.map(p => ({ x: p.x + 11, y: p.y + 6 })), 8)} fill="#ffc6e8"/>}</g>}
-          {path && game.mode === 'cut' && trail.current.at(-1) && <g className="gn-weapon-tip" transform={`translate(${trail.current.at(-1)!.x} ${trail.current.at(-1)!.y}) rotate(-38)`} pointerEvents="none">
-            {game.weapon === 'needle' ? <><path d="M0-31 4-4 0 5-4-4Z" fill="#fff7cc" stroke="#d0a14c" strokeWidth="2"/><path d="M0 6V22" stroke="#d8a353" strokeWidth="5"/></> : <><path d="M0-44Q13-21 6 4H-3Z" fill="url(#gn-reflection)" stroke="#e8faff" strokeWidth="2"/><path d="M-11 5H14M2 9V29" stroke="#deb369" strokeWidth="5"/>{game.weapon === 'twin' && <path d="M17-38 23 3 16 3Z" fill="#ffe4f4" stroke="#fff" strokeWidth="2"/>}</>}
-          </g>}
+          {path && game.mode === 'cut' && trail.current.at(-1) && (() => {
+            // The chosen weapon itself (Blender render) rides the finger, its point leading the swipe.
+            const tip = trail.current.at(-1)!, from = trail.current.at(-4) ?? trail.current[0]
+            const heading = Math.hypot(tip.x - from.x, tip.y - from.y) > 2 ? Math.atan2(tip.y - from.y, tip.x - from.x) * 180 / Math.PI : -45
+            const blade = BLADE_SPRITES[game.weapon]
+            return <g className="gn-weapon-tip" data-weapon={game.weapon} transform={`translate(${tip.x} ${tip.y}) rotate(${heading - blade.angle}) scale(1.1)`} pointerEvents="none">
+              <image href={`/arcade/groove/cut/blade-${game.weapon}.webp`} x={-blade.tip[0]} y={-blade.tip[1]} width={blade.size[0]} height={blade.size[1]}/>
+            </g>
+          })()}
           <text x="32" y="734" fill="#ae9cb5" fontSize="13" letterSpacing="2">{game.mode === 'scratch' ? 'DESLIZA CUANDO LA FLECHA TOQUE LA MARCA' : `${GROOVE_WEAPONS[game.weapon].name} · DESLIZA PARA CORTAR`}</text>
           <text x="608" y="734" textAnchor="end" fill="#ff789f" fontSize="17" fontWeight="900">{'♥'.repeat(game.lives)}{'♡'.repeat(5 - game.lives)}</text>
         </svg>

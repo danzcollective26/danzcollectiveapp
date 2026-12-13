@@ -11,12 +11,12 @@ const DIST = H / 2 / Math.tan(FOV * Math.PI / 360)
 const BOARD_Z = -80
 const BOARD_SCALE = (DIST - BOARD_Z) / DIST
 const R = 56, THICK = 4.2
-const CUT_LIFE = 1500, STAIN_LIFE = 4500, DROPS = 24, MAX_DROPS = 360
+const CUT_LIFE = 1500, STAIN_LIFE = 4500, SHARDS = 18, MAX_SHARDS = 300
 const GRAVITY = 900
 
 const world = (x: number, y: number, z = 0) => new THREE.Vector3(x - W / 2, H / 2 - y, z)
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
-const juice = (layer: number, special?: string) => special === 'gold' ? '#f5b82a' : special === 'freeze' ? '#bff4ff' : GROOVE_COLORS[layer] ?? GROOVE_COLORS[0]
+const chipColor = (layer: number, special?: string) => special === 'gold' ? '#f5b82a' : special === 'freeze' ? '#bff4ff' : GROOVE_COLORS[layer] ?? GROOVE_COLORS[0]
 
 type Cut = { id: number; x: number; y: number; angle: number; vx: number; vy: number; size: number; layer: number; special?: string; born: number }
 type Skin = 'v0' | 'v1' | 'v2' | 'v3' | 'gold' | 'ice'
@@ -76,27 +76,29 @@ function anisotropyMap() {
   return sharedAniso
 }
 
-/** A white paint splat (blob, streaks and droplets) tinted per material. */
-function splatTexture(seed: number) {
+/** What a broken record leaves on the board: black vinyl chips with glossy edges, a few label scraps and scuffs. */
+function debrisTexture(seed: number, label: string) {
   const S = 256, c = canvas(S), g = c.getContext('2d')!, cx = S / 2
-  g.fillStyle = '#fff'
-  g.beginPath()
-  for (let i = 0; i <= 28; i++) {
-    const a = i / 28 * Math.PI * 2, rr = S * (.2 + hash(seed + i) * .07)
-    const x = cx + Math.cos(a) * rr, y = cx + Math.sin(a) * rr
-    i ? g.lineTo(x, y) : g.moveTo(x, y)
+  g.lineCap = 'round'
+  for (let i = 0; i < 7; i++) {
+    const a = hash(seed * 5 + i) * Math.PI * 2, d = S * (.05 + hash(seed + i * 3) * .3), len = 14 + hash(seed - i) * 30
+    const x = cx + Math.cos(a) * d, y = cx + Math.sin(a) * d
+    g.strokeStyle = 'rgba(255,236,205,.22)'; g.lineWidth = 1.2
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke()
   }
-  g.fill()
-  for (let i = 0; i < 11; i++) {
-    const a = hash(seed * 3 + i) * Math.PI * 2, len = S * (.2 + hash(seed + i * 7) * .24), w = 5 + hash(seed + i * 5) * 9
-    g.save(); g.translate(cx, cx); g.rotate(a)
-    g.beginPath(); g.moveTo(S * .15, -w); g.quadraticCurveTo(S * .15 + len * .6, -w * .4, S * .15 + len, 0); g.quadraticCurveTo(S * .15 + len * .6, w * .4, S * .15, w); g.fill()
-    g.beginPath(); g.arc(S * .15 + len + 6 + hash(i + seed) * 10, 0, 2 + hash(seed - i) * 5, 0, Math.PI * 2); g.fill()
+  const chip = (x: number, y: number, size: number, rot: number, fill: string, edge: string, k: number) => {
+    g.save(); g.translate(x, y); g.rotate(rot)
+    g.beginPath()
+    const n = 3 + Math.floor(hash(k) * 2)
+    for (let j = 0; j < n; j++) { const aa = j / n * Math.PI * 2 + hash(k + j) * .9, rr = size * (.55 + hash(k * 7 + j) * .6); j ? g.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr) : g.moveTo(Math.cos(aa) * rr, Math.sin(aa) * rr) }
+    g.closePath(); g.fillStyle = 'rgba(0,0,0,.35)'; g.save(); g.translate(2, 3); g.fill(); g.restore()
+    g.fillStyle = fill; g.fill(); g.strokeStyle = edge; g.lineWidth = 1.3; g.stroke()
     g.restore()
   }
-  for (let i = 0; i < 14; i++) {
-    const a = hash(seed * 11 + i) * Math.PI * 2, d = S * (.25 + hash(seed * 13 + i) * .2)
-    g.beginPath(); g.arc(cx + Math.cos(a) * d, cx + Math.sin(a) * d, 1.5 + hash(seed + i * 17) * 4, 0, Math.PI * 2); g.fill()
+  for (let i = 0; i < 18; i++) {
+    const a = hash(seed * 11 + i) * Math.PI * 2, d = S * (.04 + Math.pow(hash(seed * 13 + i), .7) * .4)
+    const colored = i % 6 === 5
+    chip(cx + Math.cos(a) * d, cx + Math.sin(a) * d, colored ? 7 + hash(i) * 6 : 6 + hash(seed + i) * 14, hash(seed + i * 2) * 6, colored ? label : '#0b0b0e', colored ? 'rgba(255,255,255,.45)' : 'rgba(190,190,205,.55)', seed * 100 + i)
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
 }
@@ -129,9 +131,12 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
   const software = /swiftshader|llvmpipe|software|softpipe/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''))
   // Software WebGL (no GPU) is too slow for this scene: keep the SVG sprites unless forced with ?groove3d=1 for checks.
-  if (software && !new URLSearchParams(location.search).has('groove3d')) { renderer.dispose(); return null }
-  if (software) lite = true
-  renderer.setPixelRatio(software ? .75 : Math.min(window.devicePixelRatio || 1, lite ? 1.25 : 2))
+  const forced = new URLSearchParams(location.search).get('groove3d')
+  if (software && forced === null) { renderer.dispose(); return null }
+  // ?groove3d=full keeps the full GPU look on software WebGL, for reference screenshots only.
+  const cheap = software && forced !== 'full'
+  if (cheap) lite = true
+  renderer.setPixelRatio(cheap ? .75 : Math.min(window.devicePixelRatio || 1, lite ? 1.25 : 2))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
@@ -196,7 +201,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     ice: new THREE.MeshPhysicalMaterial({ color: 0xbfeeff, roughness: .1, transparent: true, opacity: .9 }),
   }
   // Software WebGL: plain PBR (no clearcoat or anisotropy layers), much cheaper per pixel.
-  if (software) [...faceMats.values(), ...Object.values(sideMats)].forEach(m => { m.clearcoat = 0; m.anisotropy = 0 })
+  if (cheap) [...faceMats.values(), ...Object.values(sideMats)].forEach(m => { m.clearcoat = 0; m.anisotropy = 0 })
   const side = (skin: Skin) => skin === 'gold' ? sideMats.gold : skin === 'ice' ? sideMats.ice : sideMats.black
   const discGeo = discShape(), halfGeo = { a: discShape('a'), b: discShape('b') }
 
@@ -230,27 +235,28 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const halves = new Map<number, THREE.Group>()
   const cuts = new Map<number, Cut>()
 
-  // Juice: instanced glossy droplets.
-  const dropMat = new THREE.MeshPhysicalMaterial({ roughness: .12, clearcoat: 1, clearcoatRoughness: .05, transmission: 0 })
-  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 10), dropMat, MAX_DROPS)
-  drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage); drops.castShadow = !lite; drops.frustumCulled = false
-  drops.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_DROPS * 3), 3)
-  scene.add(drops)
+  // Vinyl shards: little glossy black chips (and label scraps) that spin and fall.
+  const shardShape = new THREE.Shape([new THREE.Vector2(-.5, -.35), new THREE.Vector2(.55, -.15), new THREE.Vector2(-.05, .6)])
+  const shardGeo = new THREE.ExtrudeGeometry(shardShape, { depth: .22, bevelEnabled: false }); shardGeo.translate(0, 0, -.11)
+  const shardMat = new THREE.MeshPhysicalMaterial({ roughness: .22, clearcoat: cheap ? 0 : 1, clearcoatRoughness: .08 })
+  const shards = new THREE.InstancedMesh(shardGeo, shardMat, MAX_SHARDS)
+  shards.instanceMatrix.setUsage(THREE.DynamicDrawUsage); shards.castShadow = !lite; shards.frustumCulled = false
+  shards.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_SHARDS * 3), 3)
+  scene.add(shards)
 
-  // Splashes at the cut and stains left on the board.
-  const splatTex = [splatTexture(3), splatTexture(17), splatTexture(41)]
-  const splatGeo = new THREE.PlaneGeometry(1, 1)
-  const splashes = new Map<number, { splash: THREE.Mesh; stain: THREE.Mesh }>()
-  const makeSplat = (cut: Cut) => {
-    const color = new THREE.Color(juice(cut.layer, cut.special))
-    const tex = splatTex[cut.id % splatTex.length]
-    const splash = new THREE.Mesh(splatGeo, new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, depthWrite: false }))
-    const stain = new THREE.Mesh(splatGeo, new THREE.MeshBasicMaterial({ map: tex, color: color.clone().multiplyScalar(.82), transparent: true, depthWrite: false }))
-    splash.position.copy(world(cut.x, cut.y, 6)); splash.rotation.z = hash(cut.id) * Math.PI * 2
-    const p = world(cut.x, cut.y); stain.position.set(p.x * BOARD_SCALE, p.y * BOARD_SCALE, BOARD_Z + 1); stain.rotation.z = hash(cut.id + 5) * Math.PI * 2
-    stain.renderOrder = -1
-    scene.add(splash, stain)
-    return { splash, stain }
+  // Broken-record debris left on the board, fading slowly.
+  const debrisTex = new Map<string, THREE.CanvasTexture>()
+  const debrisGeo = new THREE.PlaneGeometry(1, 1)
+  const debris = new Map<number, THREE.Mesh>()
+  const makeDebris = (cut: Cut) => {
+    const key = `${cut.id % 3}|${chipColor(cut.layer, cut.special)}`
+    let tex = debrisTex.get(key)
+    if (!tex) { tex = debrisTexture(3 + (cut.id % 3) * 14, chipColor(cut.layer, cut.special)); debrisTex.set(key, tex) }
+    const mark = new THREE.Mesh(debrisGeo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }))
+    const p = world(cut.x, cut.y); mark.position.set(p.x * BOARD_SCALE, p.y * BOARD_SCALE, BOARD_Z + 1); mark.rotation.z = hash(cut.id + 5) * Math.PI * 2
+    mark.renderOrder = -1
+    scene.add(mark)
+    return mark
   }
 
   let disposed = false, frame = 0, skipped = 0
@@ -306,10 +312,10 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       if (cut.born > now || now - cut.born > STAIN_LIFE || game.mode !== 'cut') {
         cuts.delete(id)
         const h = halves.get(id); if (h) { scene.remove(h); halves.delete(id) }
-        const sp = splashes.get(id); if (sp) { scene.remove(sp.splash, sp.stain); (sp.splash.material as THREE.Material).dispose(); (sp.stain.material as THREE.Material).dispose(); splashes.delete(id) }
+        const mark = debris.get(id); if (mark) { scene.remove(mark); (mark.material as THREE.Material).dispose(); debris.delete(id) }
       }
     }
-    if (splashes.size > 12) for (const id of [...splashes.keys()].slice(0, splashes.size - 12)) { const sp = splashes.get(id)!; scene.remove(sp.splash, sp.stain); (sp.splash.material as THREE.Material).dispose(); (sp.stain.material as THREE.Material).dispose(); splashes.delete(id) }
+    if (debris.size > 12) for (const id of [...debris.keys()].slice(0, debris.size - 12)) { const mark = debris.get(id)!; scene.remove(mark); (mark.material as THREE.Material).dispose(); debris.delete(id) }
 
     let d = 0
     for (const cut of cuts.values()) {
@@ -332,38 +338,36 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
         })
       } else if (h) { scene.remove(h); halves.delete(cut.id) }
 
-      // Splash on impact, stain that slowly fades on the board.
-      let sp = splashes.get(cut.id)
-      if (!sp) { sp = makeSplat(cut); splashes.set(cut.id, sp) }
-      const burst = Math.min(1, t / .12)
-      sp.splash.scale.setScalar(R * cut.size * (1.4 + burst * 2.2))
-      ;(sp.splash.material as THREE.MeshBasicMaterial).opacity = Math.max(0, .95 * (1 - t / .45))
-      sp.splash.visible = t < .45
+      // Debris on the board, fading slowly.
+      let mark = debris.get(cut.id)
+      if (!mark) { mark = makeDebris(cut); debris.set(cut.id, mark) }
       const life = t / (STAIN_LIFE / 1000)
-      sp.stain.scale.setScalar(R * cut.size * 2.5 * BOARD_SCALE * Math.min(1, .5 + t * 6))
-      ;(sp.stain.material as THREE.MeshBasicMaterial).opacity = Math.max(0, .78 * (1 - life * life))
+      mark.scale.setScalar(R * cut.size * 2.3 * BOARD_SCALE * Math.min(1, .35 + t * 4))
+      ;(mark.material as THREE.MeshBasicMaterial).opacity = Math.max(0, .92 * (1 - life * life))
 
-      // Droplets with gravity.
-      if (t < 1.1) {
-        col.set(juice(cut.layer, cut.special))
-        const count = lite || calm ? DROPS / 2 : DROPS
-        for (let i = 0; i < count && d < MAX_DROPS; i++) {
+      // Shards burst from the cut line, spin and fall.
+      if (t < 1.3) {
+        const count = lite || calm ? SHARDS / 2 : SHARDS
+        const along = -cut.angle * Math.PI / 180
+        for (let i = 0; i < count && d < MAX_SHARDS; i++) {
           const seed = cut.id * 31 + i
-          const ang = hash(seed) * Math.PI * 2, speed = 120 + hash(seed + 1) * 460
-          const dx = Math.cos(ang) * speed + cut.vx * .4, dy = Math.sin(ang) * speed - 160
+          // Mostly thrown sideways from the cut line, like a snapped record.
+          const side = i % 2 ? 1 : -1, spread = (hash(seed) - .5) * 1.6
+          const ang = along + side * Math.PI / 2 + spread, speed = 140 + hash(seed + 1) * 360
+          const dx = Math.cos(ang) * speed + cut.vx * .4, dy = -Math.sin(ang) * speed - 120
           const px = cut.x + dx * t, py = cut.y + dy * t + GRAVITY * .5 * t * t
-          const r = (3.5 + hash(seed + 2) * 7.5) * Math.max(0, 1 - t / 1.1) * cut.size
-          v.copy(world(px, py, 10 + hash(seed + 3) * 30))
-          const stretch = 1 + Math.min(2, Math.hypot(dx, dy + GRAVITY * t) / 320)
-          e.set(0, 0, Math.atan2(-(dy + GRAVITY * t), dx)); q.setFromEuler(e)
-          s.set(r * stretch, r, r)
-          m4.compose(v, q, s); drops.setMatrixAt(d, m4); drops.setColorAt(d, col); d++
+          const size = (9 + hash(seed + 2) * 16) * cut.size * Math.min(1, (1.3 - t) / .3)
+          v.copy(world(px, py, 8 + hash(seed + 3) * 34))
+          e.set(t * (4 + hash(seed + 4) * 10), t * (3 + hash(seed + 5) * 8), hash(seed + 6) * 6 + t * 5); q.setFromEuler(e)
+          s.set(size, size, size)
+          col.set(i % 5 === 4 ? chipColor(cut.layer, cut.special) : cut.special === 'gold' ? '#c48a22' : cut.special === 'freeze' ? '#6fc0db' : '#0b0b0e')
+          m4.compose(v, q, s); shards.setMatrixAt(d, m4); shards.setColorAt(d, col); d++
         }
       }
     }
-    drops.count = d
-    drops.instanceMatrix.needsUpdate = true
-    if (drops.instanceColor) drops.instanceColor.needsUpdate = true
+    shards.count = d
+    shards.instanceMatrix.needsUpdate = true
+    if (shards.instanceColor) shards.instanceColor.needsUpdate = true
 
     // A small camera kick on multicuts.
     const kick = game.sparks.find(sp => sp.label.startsWith('MULTICORTE') && now - sp.born < 260)
@@ -373,24 +377,24 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
 
     renderer.render(scene, camera)
     // Idle menu records keep turning on a GPU; with software WebGL the menu stays a still picture.
-    if (game.status === 'ready' && game.mode === 'cut' && !software && !calm) frame = requestAnimationFrame(draw)
+    if (game.status === 'ready' && game.mode === 'cut' && !cheap && !calm) frame = requestAnimationFrame(draw)
   }
 
   return {
     render(game, calm) {
       latest = { game, calm }
       // Software WebGL: draw one game frame in three (about 20 fps) so the CPU keeps up with the game itself.
-      if (software && game.status === 'playing' && ++skipped % 3) return
+      if (cheap && game.status === 'playing' && ++skipped % 3) return
       if (!frame) frame = requestAnimationFrame(draw)
     },
     dispose() {
       if (disposed) return
       disposed = true; cancelAnimationFrame(frame); observer.disconnect(); el.removeEventListener('webglcontextlost', lost)
       scene.traverse(obj => { if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshBasicMaterial) obj.material.dispose() })
-      ;[discGeo, halfGeo.a, halfGeo.b, splatGeo, drops.geometry, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
+      ;[discGeo, halfGeo.a, halfGeo.b, debrisGeo, shardGeo, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
       faceMats.forEach(m => { m.map?.dispose(); m.roughnessMap?.dispose(); m.dispose() })
-      ;[...Object.values(sideMats), ...Object.values(speakerMats), dropMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
-      ;[...splatTex, glowTex.gold, glowTex.red].forEach(t => t.dispose()); sharedAniso?.dispose(); sharedAniso = null
+      ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
+      ;[...debrisTex.values(), glowTex.gold, glowTex.red].forEach(t => t.dispose()); sharedAniso?.dispose(); sharedAniso = null
       envTarget.dispose(); pmrem.dispose(); renderer.dispose(); el.remove()
     },
   }
