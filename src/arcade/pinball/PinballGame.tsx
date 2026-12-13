@@ -196,7 +196,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   return <section className="pinball-game" aria-label={`DANZ Pinball, mesa ${table.name}`} data-phase={snap?.phase ?? 'ready'} data-score={snap?.scores[snap.turn] ?? 0} data-ball={snap?.ball ?? 1} data-table={tableId}>
     <header className="pinball-top">
       <button type="button" onClick={onBack} aria-label="Salir del pinball">← ARCADE</button>
-      <div><strong>DANZ <em>PINBALL</em></strong><span>MESA {table.number} · {table.name}</span></div>
+      <div><strong>TwoHands<em>Jokano</em></strong><span>MESA {table.number} · {table.name}</span></div>
       <button type="button" onClick={() => setPaused(p => !p)} disabled={!running}>{paused ? 'SEGUIR' : 'PAUSA'}</button>
     </header>
     <div className="pinball-dmd"><canvas ref={dmdRef} role="img" aria-label={snap ? `Marcador: ${snap.scores[snap.turn].toLocaleString('es-ES')} puntos, bola ${Math.min(snap.ball, BALLS)}, rango ${RANKS[snap.rank]}` : 'Marcador'}/></div>
@@ -222,7 +222,8 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
           <p>Los flippers se sueltan al pausar. Sigue cuando quieras.</p>
           <button type="button" className="pinball-play" onClick={() => setPaused(false)}>SEGUIR LA SESIÓN</button>
         </> : <>
-          <h1>{result ? 'SESIÓN CERRADA.' : 'DANZ PINBALL.'}</h1>
+          <h1>{result ? 'SESIÓN CERRADA.' : 'TwoHandsJokano'}</h1>
+           {!result && <img src="/arcade/twohandsjokano-cover.webp" alt="Portada de TwoHandsJokano" width="1086" height="1448" decoding="async" style={{ display: 'block', width: 'auto', maxWidth: '100%', height: 'auto', maxHeight: '25dvh', objectFit: 'contain', margin: '0 auto', borderRadius: 8 }} />}
           {result && <div className="pinball-result">
             <p>{result.game.message}</p>
             {result.game.players.map((p, i) => <span key={i}>{result.game.players.length > 1 ? `J${i + 1} · ` : ''}{p.score.toLocaleString('es-ES')} · {RANKS[p.rank]}</span>)}
