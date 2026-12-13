@@ -40,7 +40,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
   const [best,setBest]=useState(()=>readKartBest(recordKey({track:'dock',reverse:preferences.reverse}),preferences.builds[0]))
   const duel=hud.mode==='duel',active=hud.phase==='playing',moving=active||hud.phase==='countdown'
   const camera=effectiveCamera(preferences.camera,hud.mode),cockpit=camera==='cockpit'
-  const artKey=JSON.stringify(hud.cars.map(c=>c.build))+preferences.venue+headsReady
+  const nightCup=hud.mode==='career'?nextEvent(career).venue:undefined,artKey=JSON.stringify(hud.cars.map(c=>c.build))+(nightCup??preferences.venue)+headsReady
   const clear=()=>{inputs.current=freshInputs();keys.current.clear()}
   const sync=(next:Race)=>{const reset=next.phase!==state.current.phase;state.current=next;setHud(next);renderer.current?.wake(reset)
     // No run of yours on this course yet: chase LA CREW, simulated in the background.
@@ -83,7 +83,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
         return {...input,vector,turn:firstPerson?cockpitSteering(input.vector,turn):turn,throttle:preferencesRef.current.autoThrottle||input.throttle===1||keys.current.has(id===0?'w':'ArrowUp')?1:0,drift:input.drift||keys.current.has(id===0?'f':'l'),brake:input.brake||keys.current.has(id===0?'s':'ArrowDown')}
       })
       inputs.current.forEach(input=>{input.pit=false})
-      const previous=state.current,next=stepRace(previous,control,dt);state.current=next;publish+=dt;audio.current?.tick(next,preferencesRef.current.sound)
+      const previous=state.current,next=stepRace(previous,control,dt);state.current=next;publish+=dt;if(audio.current)audio.current.musicOn=preferencesRef.current.music;audio.current?.tick(next,preferencesRef.current.sound)
       if(next.phase==='finished'&&!recorded&&next.mode==='time'&&next.cars[0].finishedAt!==null){recorded=true;if(saveKartBest(recordKey(next),next.cars[0].finishedAt,next.cars[0].build)){setBest(next.cars[0].finishedAt);setNewBest(true)}
         recorder.sample(next);if(saveGhost(recordKey(next),recorder.finish(next.cars[0].finishedAt,next.cars[0].build.color)))state.current={...state.current,ghost:readGhost(recordKey(next))}}
       if(next.mode==='time'&&next.phase==='playing')recorder.sample(next)
@@ -100,7 +100,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
         else{const names=recordResult({course,won:withCrew(next.mode)&&raceOrder(next)[0].id===0});if(names.length)setUnlocked(names)}
       }
       if(next!==previous&&(publish>=80||next.phase!==previous.phase)){publish=0;setHud(next)}
-    },()=>{booted=true;window.clearTimeout(timeout);if(alive){setReady(true);setRenderMode(parent.dataset.renderMode??'3d')}},()=>preferencesRef.current)}catch{setError('No se ha podido cargar la parrilla. Prueba otra vez.')}
+    },()=>{booted=true;window.clearTimeout(timeout);if(alive){setReady(true);setRenderMode(parent.dataset.renderMode??'3d')}},()=>{const p=preferencesRef.current,v=state.current.mode==='career'?nextEvent(careerRef.current).venue:undefined;return v?{...p,venue:v}:p})}catch{setError('No se ha podido cargar la parrilla. Prueba otra vez.')}
     return()=>{alive=false;window.clearTimeout(timeout);renderer.current?.destroy();renderer.current=null;clear()}
   },[hud.track,hud.reverse,hud.mode,retry,preferences.quality,artKey])
   useEffect(()=>{

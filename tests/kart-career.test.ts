@@ -36,3 +36,17 @@ test('The last cup is out of reach without the workshop',()=>{
     return s.cars[0].finishedAt!-Math.min(...s.cars.slice(1).map(c=>c.finishedAt??1e9))}
   const stock=run(0),full=run(4);assert.ok(full<stock-1500,`full workshop ${full} vs stock ${stock}`);assert.ok(full<0,'a maxed kart can win the final cup')
 })
+
+test('COPA DE LA NOCHE runs every race at night, after the DANZ podium',()=>{
+  const night=CUPS.findIndex(c=>c.id==='noche');assert.equal(night,CUPS.length-1)
+  assert.ok(CUPS[night].events.length===5&&CUPS[night].venue==='night')
+  assert.ok(CUPS.slice(0,night).every(c=>c.venue===undefined),'other cups keep the chosen time of day')
+  let c={...NEW_CAREER,unlocked:night-1};c=startCup(c,night-1);let last
+  for(let i=0;i<CUPS[night-1].events.length;i++){last=recordCareerRace(c,[0,1,2,3]);c=last.career}
+  assert.equal(last!.outcome.unlockedCup,'COPA DE LA NOCHE');c=startCup(c,night)
+  for(let i=0;i<5;i++){assert.equal(nextEvent(c).venue,'night');c=recordCareerRace(c,[0,1,2,3]).career}
+  assert.deepEqual(c.won,['danz','noche'])
+  const tune={engine:4,turbo:4,grip:4,armor:4};let s=startRace(createRace('career','ocho',[],false,{tune,cpuPace:CUPS[night].pace}))
+  for(let f=0;f<14000&&s.cars.some(x=>x.finishedAt===null)&&s.elapsed<170000;f++){s={...s,phase:'playing'};s=stepRace(s,s.cars.map(x=>cpuInput(s,x)),1000/60)}
+  assert.ok(s.cars[0].finishedAt!<Math.min(...s.cars.slice(1).map(x=>x.finishedAt??1e9)),'a maxed kart can win at night')
+})

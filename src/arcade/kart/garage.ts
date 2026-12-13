@@ -47,6 +47,7 @@ export const UNDERGLOWS = [
   { id:'#ff6fa8', name:'NEÓN ROSA', note:'Luz bajo el kart. Brilla de noche.' },
   { id:'#2fd3e0', name:'NEÓN CIAN', note:'Luz bajo el kart. Brilla de noche.' },
   { id:'#ba9efa', name:'NEÓN LILA', note:'Luz bajo el kart. Brilla de noche.' },
+  { id:'#ffe08a', name:'NEÓN LUNA', note:'Luz dorada de campeón nocturno. Premio de la COPA DE LA NOCHE.' },
 ] as const
 export const TRAILS = [
   { id:'fuego', name:'LLAMA', note:'La llamarada de serie del turbo.' },

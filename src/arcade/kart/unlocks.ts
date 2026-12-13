@@ -20,6 +20,7 @@ export const UNLOCK_RULES: Rule[] = [
   { part:'rims', id:'oro', how:'Gana la COPA PLATA del modo carrera.', earned: cup('plata') },
   { part:'livery', id:'tigre', how:'Gana la COPA ORO del modo carrera.', earned: cup('oro') },
   { part:'livery', id:'estrellas', how:'Gana la COPA DANZ del modo carrera.', earned: cup('danz') },
+  { part:'glow', id:'#ffe08a', how:'Gana la COPA DE LA NOCHE del modo carrera.', earned: cup('noche') },
 ]
 const list = (v: unknown) => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length < 24))] : []
 export function readProgress(): KartProgress {

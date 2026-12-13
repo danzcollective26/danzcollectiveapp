@@ -1,4 +1,5 @@
-import type { Race } from './engine.ts'
+import { RACE_LAPS, type Race } from './engine.ts'
+import { KartMusic } from './music.ts'
 import { micHornId, type HornRef } from './garage.ts'
 
 /** Recorded horns: raw bytes from this device's vault, decoded once per audio context. */
@@ -59,6 +60,9 @@ export class KartAudio {
   private inService=false
   private phase='ready'
   private timer:ReturnType<typeof setTimeout>|null=null
+  private music:KartMusic|null=null
+  /** MÚSICA in the settings: each circuit's own loop, under the engine. */
+  musicOn=true
   start(){
     if(this.timer){clearTimeout(this.timer);this.timer=null}
     if(!this.context){
@@ -73,6 +77,7 @@ export class KartAudio {
       const source=this.source=ctx.createBufferSource();source.buffer=buffer;source.loop=true
       const band=ctx.createBiquadFilter();band.type='bandpass';band.frequency.value=1700;band.Q.value=.8
       this.tires=ctx.createGain();this.tires.gain.value=0;source.connect(band);band.connect(this.tires);this.tires.connect(master);source.start()
+      this.music=new KartMusic(ctx,master,.42)
     }
     if(this.context.state==='suspended')void this.context.resume().catch(()=>{})
   }
@@ -87,6 +92,8 @@ export class KartAudio {
     const car=s.cars[0],now=ctx.currentTime,playing=s.phase==='playing'&&enabled&&car.health>0&&car.service===0&&car.tow===0
     this.engine?.frequency.setTargetAtTime(48+car.speed*.62,now,.08);this.harmonic?.frequency.setTargetAtTime(72+car.speed*.93,now,.1)
     this.motor?.gain.setTargetAtTime(playing ? .035+car.speed*.0001 : 0,now,.06);this.tires?.gain.setTargetAtTime(playing&&car.drifting ? .08 : 0,now,.035)
+    const music=this.music,wantMusic=enabled&&this.musicOn&&s.phase==='playing'
+    if(music){if(wantMusic){music.play(s.track);music.setFinal(car.laps>=RACE_LAPS-1)}else if(music.playing)music.stop()}
     const count=Math.ceil(s.countdown/1000)
     if(enabled&&s.phase==='countdown'&&count!==this.count)this.tone(270,.09)
     if(enabled&&this.phase==='countdown'&&s.phase==='playing')this.tone(810,.32)
@@ -106,8 +113,9 @@ export class KartAudio {
   horn(id:HornRef='clasica'){const ctx=this.context;if(ctx?.state==='running'&&this.master)playHorn(ctx,this.master,id)}
   pause(){
     const ctx=this.context;if(!ctx)return
+    this.music?.stop(true)
     this.motor?.gain.cancelScheduledValues(ctx.currentTime);this.motor?.gain.setValueAtTime(0,ctx.currentTime);this.tires?.gain.cancelScheduledValues(ctx.currentTime);this.tires?.gain.setValueAtTime(0,ctx.currentTime)
     if(ctx.state==='running')void ctx.suspend().catch(()=>{})
   }
-  destroy(){if(this.timer)clearTimeout(this.timer);this.engine?.stop();this.harmonic?.stop();this.source?.stop();if(this.context)void this.context.close().catch(()=>{});this.context=null}
+  destroy(){if(this.timer)clearTimeout(this.timer);this.music?.stop(true);this.music=null;this.engine?.stop();this.harmonic?.stop();this.source?.stop();if(this.context)void this.context.close().catch(()=>{});this.context=null}
 }
