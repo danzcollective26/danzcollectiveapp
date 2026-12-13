@@ -128,6 +128,8 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   // Without a GPU (software WebGL), keep the 3D but drop shadows and resolution so the game stays fluid.
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
   const software = /swiftshader|llvmpipe|software|softpipe/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''))
+  // Software WebGL (no GPU) is too slow for this scene: keep the SVG sprites unless forced with ?groove3d=1 for checks.
+  if (software && !new URLSearchParams(location.search).has('groove3d')) { renderer.dispose(); return null }
   if (software) lite = true
   renderer.setPixelRatio(software ? .75 : Math.min(window.devicePixelRatio || 1, lite ? 1.25 : 2))
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -370,7 +372,8 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     camera.lookAt(camera.position.x * .5, camera.position.y * .5, 0)
 
     renderer.render(scene, camera)
-    if (game.status === 'ready' && game.mode === 'cut') frame = requestAnimationFrame(draw)
+    // Idle menu records keep turning on a GPU; with software WebGL the menu stays a still picture.
+    if (game.status === 'ready' && game.mode === 'cut' && !software && !calm) frame = requestAnimationFrame(draw)
   }
 
   return {

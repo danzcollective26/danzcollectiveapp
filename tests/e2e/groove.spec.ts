@@ -485,3 +485,17 @@ test('first Scratch Session opens a guided practice that teaches swiping each wa
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing')
   await expect(page.locator('.gn-scratch')).toContainText('CALENTAMIENTO')
 })
+test('Vinyl Cut draws its records in 3D (WebGL) under the SVG board and cuts still score', async ({ page }) => {
+  // CI browsers have only software WebGL, where the game keeps the SVG sprites; ?groove3d=1 forces the 3D layer.
+  await page.goto('/?seccion=arcade&juego=groove-ninja&groove3d=1')
+  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
+  await expect(page.locator('.gn-play-area')).toHaveAttribute('data-3d', 'on')
+  await expect(page.locator('.gn-play-area > canvas.gn-3d')).toHaveCount(1)
+  await expect(page.locator('.gn-vinyl image')).toHaveCount(0)
+  await expect.poll(async () => page.locator('.gn-vinyl').count(), { timeout: 8000 }).toBeGreaterThan(0)
+  const layer = Number(await page.locator('.gn-vinyl').first().getAttribute('data-layer'))
+  await page.keyboard.press(`Digit${layer + 1}`)
+  await expect.poll(async () => Number(await page.getByTestId('groove-score').textContent())).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'SALIR DEL JUEGO ↗', exact: true }).click()
+  await expect(page.locator('canvas.gn-3d')).toHaveCount(0)
+})
