@@ -1,8 +1,8 @@
 import type { YeppoDemoRequest } from '../yeppo/Yeppo'
 import './testLab.css'
 
-export default function TestLab({ onCollecta, onJack, onGroove, onKart, onSeis, onClash, onPinball, onLibrary, onYeppo }: {
-  onCollecta: () => void; onJack: () => void; onGroove: () => void; onKart: () => void; onSeis: () => void; onClash: () => void; onPinball: () => void; onLibrary: () => void
+export default function TestLab({ onMike, onCollecta, onJack, onGroove, onKart, onSeis, onClash, onPinball, onLibrary, onYeppo }: {
+  onMike: () => void; onCollecta: () => void; onJack: () => void; onGroove: () => void; onKart: () => void; onSeis: () => void; onClash: () => void; onPinball: () => void; onLibrary: () => void
   onYeppo: (move: YeppoDemoRequest['move']) => void
 }) {
   return <section className="content inner-page test-lab" aria-label="Zona de pruebas DANZ">
@@ -17,6 +17,7 @@ export default function TestLab({ onCollecta, onJack, onGroove, onKart, onSeis, 
     <button className="test-lab-arena module" type="button" onClick={onSeis}><img src="/arcade/seis-mark.svg" alt="" width="600" height="800" decoding="async"/><span><small>05 / CARTAS · CONTRA LA IA</small><strong>SEIS</strong><p>De la mañana, qué jaleo. Quédate sin cartas y di SEIS a tiempo.</p><b>PROBAR SEIS ↗</b></span></button>
     <button className="test-lab-arena module test-lab-clash" type="button" onClick={onClash}><span><small>NUEVO · LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><p>Lucha 1 contra 1 del estudio: contra la máquina, duelo local en horizontal o entrenamiento. Golpea AL BEAT para llenar el HYPE y suelta el DROP. Con el arte nuevo de los luchadores del estudio.</p><b>PROBAR TEKNO K.O. ↗</b></span></button>
     <button className="test-lab-arena module test-lab-clash" type="button" onClick={onPinball}><span><small>07 / NUEVO · PINBALL · LAS SALAS</small><strong>DANZ PINBALL</strong><p>Mesa 1: EL ANTRO. Física nueva que no atraviesa los flippers, marcador de puntos LED, cinco misiones de PÚBLICO a HEADLINER y multibola. 1 o 2 jugadores por turnos. Cumple el objetivo para abrir AMAZONIA CLUB.</p><b>PROBAR PINBALL ↗</b></span></button>
+    <button className="test-lab-arena module test-lab-clash" type="button" onClick={onMike}><span><small>08 / NUEVO · SHOOTER DE OLEADAS</small><strong>MIKE&amp;MONEY</strong><p>Mike contra los zombis molestos de Madrid y Pekín. Muévete con un dedo, Mike dispara solo; sube de nivel, elige mejoras y acaba con el jefe de cada ciudad.</p><b>PROBAR MIKE&amp;MONEY ↗</b></span></button>
     <p className="test-lab-note">Prueba también al girar el móvil. MODOS vuelve a DANZ Collecta; desde allí puedes volver a la biblioteca. Los permisos de cuentas, galerías y administración son los habituales de DANZ.</p>
   </section>
 }

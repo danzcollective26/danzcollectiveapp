@@ -1,0 +1,81 @@
+/* MIKE&MONEY · full-screen, mobile first, 44 px+ targets, no page scroll while playing. */
+.mike-game{position:fixed;inset:0;z-index:1100;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:#0b0910;color:#f3efe4;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mike-game button{font-family:inherit;min-height:44px;border-radius:9px;border:1px solid #3a3446;background:#18151f;color:#f3efe4;font-weight:850;letter-spacing:.05em;cursor:pointer}
+.mike-game button:disabled{opacity:.45;cursor:default}
+.mike-game button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.mike-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
+.mike-top>button{padding:8px 12px;font-size:10px}
+.mike-top>div{display:grid;text-align:center}
+.mike-top strong{font:400 22px/1 Impact,'Arial Black',Arial,sans-serif;letter-spacing:.02em}.mike-top em{font-style:normal;color:#ffd23f}
+.mike-top span{font-size:9px;letter-spacing:.18em;color:#bdb6c6;font-weight:800}
+.mike-hud{display:grid;gap:4px;flex-shrink:0}
+.mike-bar{position:relative;height:16px;border-radius:6px;background:#1a1620;border:1px solid #2e2838;overflow:hidden}
+.mike-bar i{position:absolute;inset:0 auto 0 0;background:#ff5fa2;transition:width .15s linear}
+.mike-bar span{position:relative;display:block;padding:0 8px;font-size:10px;line-height:14px;font-weight:900;letter-spacing:.12em}
+.mike-bar.is-xp{height:6px}.mike-bar.is-xp i{background:#4fc26a}
+.mike-bar.is-boss i{background:#ffd23f}.mike-bar.is-boss span{color:#0b0910;mix-blend-mode:normal;text-shadow:0 0 3px #ffd23f}
+.mike-stats{display:flex;justify-content:space-between;gap:6px;font:400 14px/1 Impact,'Arial Black',sans-serif;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.mike-stats span:first-child{color:#ffd23f}
+.mike-stage{position:relative;flex:1;min-height:0;border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px #241d2c}
+.mike-canvas{position:absolute;inset:0;display:block}
+.mike-stage{background:#07050c;isolation:isolate}
+.mike-stick,.mike-hint,.mike-drop{z-index:5}
+.mike-stick{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:2px solid rgba(243,239,228,.35);background:rgba(11,9,16,.25);pointer-events:none}
+.mike-stick i{position:absolute;left:28px;top:28px;width:40px;height:40px;border-radius:50%;background:rgba(255,210,63,.75)}
+.mike-hint{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);margin:0;padding:8px 12px;border-radius:9px;background:rgba(11,9,16,.8);font-size:12px;font-weight:800;text-align:center;pointer-events:none;width:max-content;max-width:86%}
+.mike-drop{position:absolute;right:12px;bottom:12px;width:92px;height:92px;border-radius:50%!important;display:grid;place-content:center;font:400 22px/1 Impact,'Arial Black',sans-serif!important;background:conic-gradient(#ffd23f calc(var(--fill,0) * 360deg),#18151f 0)!important;border:3px solid #0b0910!important;box-shadow:0 0 0 2px #ffd23f}
+.mike-drop:not(:disabled){color:#0b0910;animation:mike-pulse 1s ease-in-out infinite}
+.mike-drop small{font:800 8px/1.1 Arial,sans-serif;letter-spacing:.06em}
+@keyframes mike-pulse{50%{box-shadow:0 0 0 6px rgba(255,210,63,.4)}}
+.mike-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mike-overlay{position:fixed;inset:0;z-index:1150;display:grid;place-items:center;padding:16px;background:#0b0910e0;overflow:auto;touch-action:pan-y}
+.mike-card{max-width:440px;width:100%;display:grid;gap:12px;padding:20px;border:1px solid #3a3446;border-radius:14px;background:#141119}
+.mike-kicker{font-size:10px;letter-spacing:.18em;color:#ffd23f;font-weight:900}
+.mike-card h1{margin:0;font:400 40px/.95 Impact,'Arial Black',Arial,sans-serif}
+.mike-card p{margin:0;color:#d6d0dc;font-size:14px;line-height:1.45}
+.mike-card small{color:#9d96a8;font-size:11px}
+.mike-result{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:#0a0604;border:1px solid #3b3410;color:#ffd23f;font-weight:800}
+.mike-result strong{color:#4fc26a;letter-spacing:.06em}
+.mike-cities,.mike-choices{display:grid;gap:8px}
+.mike-city,.mike-choice{display:grid!important;gap:3px;text-align:left;padding:10px 12px!important}
+.mike-city[aria-pressed=true]{border-color:#ffd23f!important;background:#221d10!important}
+.mike-city small,.mike-choice small{font-size:9px!important;letter-spacing:.14em;color:#ffd23f!important}
+.mike-city strong,.mike-choice strong{font:400 22px/1 Impact,'Arial Black',sans-serif;letter-spacing:.03em}
+.mike-city span,.mike-choice span{font-size:12px;font-weight:600;color:#d6d0dc;line-height:1.35;letter-spacing:0}
+.mike-city em{font-style:normal;font-size:11px;color:#4fc26a}
+.mike-choice{border-color:#4a4256!important}
+.mike-choice kbd{float:right;font:inherit;color:#9d96a8}
+.mike-play{background:#ffd23f!important;color:#0b0910!important;border-color:#ffd23f!important;font-size:16px}
+@media (prefers-reduced-motion:reduce){.mike-drop:not(:disabled){animation:none}.mike-bar i{transition:none}}
+
+/* Premium HUD: Mike's portrait with his level, glossy bars and chips that bump when the money changes. */
+.mike-hud-row{display:flex;align-items:center;gap:8px}
+.mike-hud-bars{flex:1;min-width:0;display:grid;gap:4px}
+.mike-face{position:relative;width:46px;height:46px;flex-shrink:0;border-radius:50%;padding:2px;background:conic-gradient(from 210deg,#ffe27a,#b8860b,#ffe27a,#d9a521,#ffe27a);box-shadow:0 0 14px #ffd23f55,0 3px 0 #0b0910}
+.mike-face img{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#2b1d16;display:block}
+.mike-face b{position:absolute;right:-4px;bottom:-4px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#0b0910;border:2px solid #ffd23f;color:#ffd23f;font:400 12px/16px Impact,'Arial Black',sans-serif;text-align:center}
+.mike-bar{border-radius:9px;background:linear-gradient(#120e18,#1e1828);border:1px solid #352d42;box-shadow:inset 0 2px 4px #0008}
+.mike-bar i{border-radius:inherit}
+.mike-bar.is-hp{height:18px}
+.mike-bar.is-hp i{background:linear-gradient(#ff8cc0,#ff5fa2 45%,#c23a76)}
+.mike-bar.is-hp.is-low i{background:linear-gradient(#ff9a8a,#ff4a3d 45%,#a81f17);animation:mike-pulse .6s ease-in-out infinite alternate}
+.mike-bar i::after{content:'';position:absolute;left:4px;right:4px;top:2px;height:35%;border-radius:6px;background:linear-gradient(#ffffff70,#ffffff00)}
+.mike-bar span{text-shadow:0 1px 0 #0009}
+.mike-bar.is-xp i{background:linear-gradient(90deg,#4fc26a,#b6f06a 70%,#ffe27a)}
+.mike-bar.is-boss{height:20px;border-color:#ff4a3d88;box-shadow:0 0 12px #ff4a3d44,inset 0 2px 4px #0008}
+.mike-bar.is-boss i{background:linear-gradient(#ffe27a,#ffd23f 45%,#d9a521)}
+.mike-stats{align-items:center}
+.mike-stats span{padding:3px 7px;border-radius:7px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff14}
+.mike-stats span.mike-sr{padding:0;box-shadow:none;background:none}
+.mike-stats .is-money{color:#9be564;animation:mike-bump .35s ease-out}
+@keyframes mike-bump{from{transform:scale(1.25);color:#ffe27a}to{transform:scale(1)}}
+@keyframes mike-pulse{from{filter:brightness(1)}to{filter:brightness(1.4)}}
+@media (prefers-reduced-motion:reduce){.mike-stats .is-money,.mike-bar.is-hp.is-low i{animation:none}}
+.mike-drop:not(:disabled){box-shadow:0 0 0 3px #ffd23f,0 0 26px #ffd23fcc,0 4px 0 #0b0910;animation:mike-ready 1s ease-in-out infinite alternate}
+@keyframes mike-ready{to{box-shadow:0 0 0 3px #ffe27a,0 0 40px #ffd23f,0 4px 0 #0b0910}}
+@media (prefers-reduced-motion:reduce){.mike-drop:not(:disabled){animation:none}}
+/* Level-up cards with a drawn icon on the left. */
+.mike-choice{grid-template-columns:52px 1fr;column-gap:12px!important;align-items:center;background:linear-gradient(135deg,#221b2c,#15111b)!important;box-shadow:inset 0 1px 0 #ffffff14,0 4px 0 #0b0910}
+.mike-choice>*:not(.mike-icon){grid-column:2}
+.mike-choice .mike-icon{grid-column:1;grid-row:1/span 3;width:52px;height:52px;filter:drop-shadow(0 0 8px #ffd23f55)}
+.mike-choice:hover,.mike-choice:focus-visible{border-color:#ffd23f!important;box-shadow:0 0 0 1px #ffd23f,0 0 18px #ffd23f44,0 4px 0 #0b0910}
