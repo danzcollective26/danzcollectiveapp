@@ -41,3 +41,5 @@
 
 .kart-cockpit{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}.kart-cockpit svg{position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);width:max(100%,460px);height:clamp(80px,24%,160px);filter:drop-shadow(0 -5px 12px #091a2866)}.kart-first-person .kart-speed{bottom:6px;background:#101f26bd;border-radius:5px;padding:5px 8px}.kart-first-person .kart-speed>strong{font-size:26px}.kart-first-person .kart-minimap{width:95px;opacity:.88}.kart-first-person .kart-service-banner{max-width:60%}
 @media(orientation:landscape){.kart-first-person .kart-cockpit svg{height:30%;min-height:80px}.kart-first-person .kart-minimap{width:86px}.kart-first-person .kart-speed>strong{font-size:21px}}
+.kart-console-direction{justify-self:center;min-height:44px;font-size:10px}.kart-console-direction b{margin-left:6px}
+.kart-preview-3d{width:min(100%,260px);aspect-ratio:16/10;max-height:150px}.kart-console-preview[data-3d=false] .kart-preview-3d{display:none}.kart-console-preview[data-3d=true] svg{display:none}@media(orientation:landscape) and (max-height:540px){.kart-preview-3d{max-height:100px}}

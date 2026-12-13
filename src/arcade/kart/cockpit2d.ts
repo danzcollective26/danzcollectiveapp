@@ -1,4 +1,4 @@
-import { ROAD_WIDTH, TRACKS, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race } from './engine'
+import { ROAD_WIDTH, courseOf, hazardState, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race } from './engine'
 import { driverLook, resolveVenue } from './garage'
 import type { KartPreferences } from './preferences'
 import { cameraPoint, clipNear, cockpitFov, cockpitPose, type CameraPoint } from './camera'
@@ -19,7 +19,7 @@ export function createCockpitRenderer(parent:HTMLElement,read:()=>Race,advance:(
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false})
   if(!ctx)throw new Error('Canvas unavailable')
   const c=ctx;canvas.style.cssText='display:block;width:100%;height:100%;touch-action:none';parent.append(canvas)
-  parent.dataset.projection='cockpit';const track=TRACKS[read().track],venue=resolveVenue(read().track,options().venue),staticFaces:Face[]=[]
+  parent.dataset.projection='cockpit';const track=courseOf(read()),venue=resolveVenue(read().track,options().venue),staticFaces:Face[]=[]
   const segmentCount=Math.ceil(track.length/11)
   for(let n=0;n<segmentCount;n++){
     const a=trackPoint(track,n/segmentCount),b=trackPoint(track,(n+1)/segmentCount)
@@ -66,6 +66,13 @@ export function createCockpitRenderer(parent:HTMLElement,read:()=>Race,advance:(
     const paint=(points:CameraPoint[],color:string)=>{if(points.length<3)return;c.beginPath();points.forEach((v,i)=>{const x=width*.5+v.x*focal/v.z,y=height*.5-v.y*focal/v.z;i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.fillStyle=color;c.fill()}
     paint(ground,venue.ground)
     const dynamic:Face[]=[]
+    for(const h of track.hazards){
+      const st=hazardState(track,h,state.elapsed)
+      if(h.kind==='forklift')dynamic.push(...cuboid(st.x,st.y,20,26,18,'#f2b632',st.angle))
+      else if(h.kind==='drone')dynamic.push(...cuboid(st.x,st.y,18,18,5,'#1b2226',st.angle,18))
+      else if(h.kind==='arm'){for(let n=0;n<=6;n++){const t=n/6;dynamic.push(...cuboid(st.ax+(st.bx-st.ax)*t,st.ay+(st.by-st.ay)*t,6,6,4,'#d3dbd6',Math.atan2(st.by-st.ay,st.bx-st.ax),14))}}
+      else if(st.active)dynamic.push(...cuboid(st.x,st.y,st.span,ROAD_WIDTH,h.kind==='co2'?40:2,h.kind==='co2'?'#e9f2f4':'#3b6f8c',st.angle))
+    }
     for(const car of state.cars.slice(1)){
       const look=driverLook(car.build.driver)
       dynamic.push(...cuboid(car.x,car.y,42,23,12,car.build.color,car.angle),...cuboid(car.x-Math.cos(car.angle)*4,car.y-Math.sin(car.angle)*4,26,26,18,look.helmet,car.angle,22))

@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { KART_WIDTH as W, KART_HEIGHT as H, ROAD_WIDTH, TRACKS, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race, type Track } from './engine'
+import { KART_WIDTH as W, KART_HEIGHT as H, ROAD_WIDTH, courseOf, hazardState, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race, type Track } from './engine'
 import { cabezonPose } from './bigHead'
 import { driverLook,resolveVenue,type KartBuild,type ResolvedVenue } from './garage'
 import { drawHeadArt, watchPortrait } from './head/drawHead'
@@ -87,7 +87,7 @@ export function createKartRenderer(parent:HTMLElement,read:()=>Race,advance:(del
     private bursts:number[]=[]
     create(){
       const state=read(),map=this.textures.createCanvas('kart-track',W,H)!
-      mapArt(map.getContext(),TRACKS[state.track],resolveVenue(state.track,options().venue));map.refresh();this.add.image(0,0,'kart-track').setOrigin(0)
+      mapArt(map.getContext(),courseOf(state),resolveVenue(state.track,options().venue));map.refresh();this.add.image(0,0,'kart-track').setOrigin(0)
       this.effects=this.add.graphics()
       state.cars.forEach((car,id)=>{
         const texture=this.textures.createCanvas(`kart-${id}`,96,96)!;kartArt(texture.getContext(),car.build);texture.refresh()
@@ -104,6 +104,16 @@ export function createKartRenderer(parent:HTMLElement,read:()=>Race,advance:(del
       if(disposed||!this.effects)return
       const now=performance.now();advance(Math.min(250,Math.max(0,now-lastTick)));lastTick=now
       const s=read();if(s===this.previous)return;this.previous=s;const g=this.effects;g.clear()
+      // Live hazards, drawn under the karts from the same state the physics reads.
+      const course=courseOf(s),quad=(x:number,y:number,angle:number,length:number,width:number)=>{const c=Math.cos(angle),n=Math.sin(angle);return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>new Phaser.Math.Vector2(x+c*a*length/2-n*b*width/2,y+n*a*length/2+c*b*width/2))}
+      for(const h of course.hazards){
+        const st=hazardState(course,h,s.elapsed)
+        if(h.kind==='forklift'){{const road=trackPoint(course,h.at);g.fillStyle(0x111111,.6).fillPoints(quad(road.x,road.y,st.angle,30,ROAD_WIDTH),true)}g.fillStyle(0xf2b632,1).fillPoints(quad(st.x,st.y,st.angle+Math.PI/2,26,20),true);g.fillStyle(0x1b2226,1).fillPoints(quad(st.x,st.y,st.angle+Math.PI/2,10,14),true)}
+        else if(h.kind==='drone'){g.fillStyle(0x000000,.3).fillCircle(st.x+4,st.y+6,11);g.fillStyle(0x1b2226,1).fillCircle(st.x,st.y,7);for(const [dx,dy] of [[-8,-8],[8,-8],[8,8],[-8,8]])g.fillStyle(0xcfe7ea,.7).fillCircle(st.x+dx,st.y+dy,5)}
+        else if(h.kind==='arm'){g.lineStyle(5,0xd3dbd6,1).lineBetween(st.ax,st.ay,st.bx,st.by);g.fillStyle(0x1b2226,1).fillCircle(st.ax,st.ay,13).fillPoints(quad(st.bx,st.by,Math.atan2(st.by-st.ay,st.bx-st.ax),16,10),true)}
+        else if(st.active)g.fillStyle(h.kind==='co2'?0xf4fbff:0x7fd6ff,h.kind==='co2'?.55:.4).fillPoints(quad(st.x,st.y,st.angle,st.span,ROAD_WIDTH+12),true)
+        else for(const side of [-1,1])g.fillStyle(h.kind==='co2'?0x1b2226:0xd3dbd6,1).fillCircle(st.x-Math.sin(st.angle)*side*(ROAD_WIDTH/2+8),st.y+Math.cos(st.angle)*side*(ROAD_WIDTH/2+8),5)
+      }
       s.cars.forEach((car,id)=>{
         const sprite=this.cars[id];sprite.setPosition(car.x,car.y).setRotation(car.angle).setAlpha(car.finishedAt===null?1:.6).setTint(Phaser.Display.Color.GetColor(255,Math.round(155+100*car.health),Math.round(140+115*car.health)))
         const pose=cabezonPose({time:now/1000,steer:car.steering,speed:car.speed,boosting:car.boosting,impactAge:(now-this.bursts[id])/1000,bump:car.drifting?.4:0,reduced:reduced.matches||s.phase!=='playing'})

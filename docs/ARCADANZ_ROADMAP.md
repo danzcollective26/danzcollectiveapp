@@ -294,3 +294,14 @@ Partida local de 6 minutos, dos afters, botín, alianzas y PARTY OVER. Sin
 DANZPOINTS y con récord solo en el navegador. El arte es un marcador de
 posición; el diseño completo (PvP, más facciones, powers de Vinyl Survivors)
 sigue pendiente. No está publicado.
+
+## DANZPORTER — circuitos con identidad propia, 13/12 (PR 152)
+
+Implementado y probado en navegador (Chromium sin GPU física), sin publicar:
+
+- Cinco circuitos fijos en la biblioteca: Afterhours Dock, Backstage Ring, Drop Speedway, Curva del Vinilo y Terraza 6AM. Cada uno con suelo, bordillos, monumento y zonas propias (turbos, charcos, arena o cableado, platos que empujan). AMBIENTE es la hora del día.
+- Peligro vivo por circuito, con la misma función pura para física, CPU y los tres renderizadores: carretilla que cruza el muelle, chorros de CO2 en el backstage, drones de cámara en el speedway, brazo del plato que barre la pista y aspersores en la terraza.
+- Sentido inverso en cada circuito (botón SENTIDO en CIRCUITO). Boxes siguen por fuera; récords separados (`dock-r`, etc.).
+- Garaje: VINILO (rayas, llamas, flor, bandera), NEÓN de bajos y kart girando en 3D con las piezas elegidas. Los rivales llevan los suyos.
+- Pruebas: `npm run build`, `npm test` 374/374, Playwright kart, kart-camera y test-lab 39/39. Sin prueba en teléfono físico ni medición de FPS en GPU real.
+- Siguiente (propuestas aceptadas el 13/12, documento «DANZPORTER: propuestas para darle más vida»): contrarreloj con fantasma, cosmética que se gana, estela y bocina, atajos, música por circuito, Copa de la noche, desniveles y dos circuitos de forma nueva.

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { MenuTabs } from '../ArcadeMenu'
 import SelectionReel, { type MenuChoice } from '../SelectionReel'
 import { CABEZON_SCALE } from './bigHead'
@@ -7,6 +7,7 @@ import { customDriverId, customDriverRef } from './head/identity'
 import { deleteHead, listHeads, portraitFor, type StoredHead } from './head/store'
 
 const HeadStudio = lazy(() => import('./head/HeadStudio'))
+const KartPreview3D = lazy(() => import('./KartPreview3D'))
 const PARTS=[{id:'chassis',label:'CHASIS'},{id:'wheels',label:'RUEDAS'},{id:'color',label:'PINTURA'},{id:'livery',label:'VINILO'},{id:'glow',label:'NEÓN'},{id:'driver',label:'PILOTO'}]
 const PAINT_NAMES=['TAXI GOLD','LIMA CLUB','PETROL RUN','CREW ROSÉ','IVORY','CORAL']
 
@@ -14,6 +15,7 @@ export default function KartGarage({builds,duel,studio,onStudio,onChange}:{build
   const [selected,setSelected]=useState<0|1>(0),[part,setPart]=useState('chassis'),[heads,setHeads]=useState<StoredHead[]>([]),[revision,setRevision]=useState(0)
   const player=duel?selected:0,build=builds[player],stats=kartStats(build),look=driverLook(build.driver),portrait=portraitFor(build.driver)
   const update=(value:Partial<KartBuild>)=>onChange(player,{...build,...value})
+  const [threeD,setThreeD]=useState(false),preview=useCallback((ok:boolean)=>setThreeD(ok),[])
   useEffect(()=>{let live=true;listHeads().then(found=>{
     if(!live)return
     setHeads(found)
@@ -29,7 +31,8 @@ export default function KartGarage({builds,duel,studio,onStudio,onChange}:{build
     {duel&&<div className="kart-console-players" role="group" aria-label="Kart que personalizas">{([0,1] as const).map(id=><button key={id} type="button" aria-pressed={player===id} onClick={()=>setSelected(id)}>P{id+1}</button>)}</div>}
     <MenuTabs label="Piezas del garaje" tabs={PARTS} value={part} onChange={setPart}/>
     <SelectionReel label={PARTS.find(p=>p.id===part)!.label} choices={choices} value={String(build[part as keyof KartBuild]??(part==='livery'?'liso':part==='glow'?'off':''))} onChange={value=>update(part==='chassis'?{chassis:value as KartBuild['chassis']}:part==='wheels'?{wheels:value as KartBuild['wheels']}:part==='driver'?{driver:value as KartBuild['driver']}:part==='livery'?{livery:value as KartBuild['livery']}:part==='glow'?{glow:value}:{color:value})}>
-      <div className="kart-console-preview" style={{color:build.color}} aria-label={`Kart P${player+1}`} data-cabezon={CABEZON_SCALE}>
+      <div className="kart-console-preview" style={{color:build.color}} aria-label={`Kart P${player+1}`} data-cabezon={CABEZON_SCALE} data-3d={threeD}>
+        <Suspense fallback={null}><KartPreview3D build={build} onReady={preview}/></Suspense>
         <svg viewBox="-16 -62 242 186" aria-hidden="true"><defs><clipPath id="cabezon-preview"><ellipse cx="107" cy="2" rx="46" ry="50"/></clipPath></defs><ellipse cx="108" cy="96" rx="79" ry="9" fill="#061820"/><g className={`kart-menu-tires wheels-${build.wheels}`} fill="#10252b" stroke="#78918a" strokeWidth="2"><rect x="37" y="48" width="24" height="32" rx="8"/><rect x="146" y="48" width="24" height="32" rx="8"/><rect x="37" y="82" width="24" height="22" rx="7"/><rect x="146" y="82" width="24" height="22" rx="7"/></g><path d={build.chassis==='sprint'?'M62 50 106 38 145 50 153 94 56 94Z':build.chassis==='hauler'?'M51 48H159V96H51Z':'M59 46Q106 32 150 46L155 95H54Z'} fill="currentColor" stroke="#c2c9a1" strokeWidth="2"/><path d="M57 90H155" stroke="#bdc8bd" strokeWidth="6"/><rect x="86" y="42" width="42" height="44" rx="14" fill={look.color}/><ellipse cx="107" cy="2" rx="50" ry="54" fill={look.helmet} stroke="#182e37" strokeWidth="4"/>{portrait&&<image href={portrait} x="58" y="-50" width="98" height="108" clipPath="url(#cabezon-preview)"/>}<path d="M78 2Q107 -16 136 2V18H78Z" fill="#112d36" opacity={portrait?0:.95}/><path d="M78 72 89 62M125 62 137 72" stroke="#e1d1a8" strokeWidth="5"/><path d="M85 74Q107 64 131 74" fill="none" stroke="#10252b" strokeWidth="5"/></svg>
       </div>
     </SelectionReel>

@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createRace, startRace, pauseRace, stepRace, cpuInput, TRACKS, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
+import { createRace, startRace, pauseRace, stepRace, cpuInput, TRACKS, REVERSE_TRACKS, courseOf, hazardState, pitPoint, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
 
 const GAS:KartInput={...NO_INPUT,throttle:1}
 function advance(s:Race,time:number,frame:number,input:KartInput=GAS){let remaining=time;while(remaining>0){const dt=Math.min(remaining,frame);s=stepRace(s,[input,input],dt);remaining-=dt}return s}
 test('Full-width roads leave clearance through bends and between separate sections',()=>{
-  for(const track of Object.values(TRACKS))for(let i=0;i<track.points.length;i++){
+  for(const track of [...Object.values(TRACKS),...Object.values(REVERSE_TRACKS)])for(let i=0;i<track.points.length;i++){
     const a=track.points[(i-1+track.points.length)%track.points.length],b=track.points[i],c=track.points[(i+1)%track.points.length]
     const cross=Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))
     if(cross>1e-8){
@@ -29,12 +29,12 @@ test('Kart physics is independent of 16, 33 and 50 ms render cadence',()=>{
   const states=[16,33,50].map(dt=>advance(startRace(createRace('time')),9000,dt))
   for(const state of states){assert.ok(Math.abs(state.elapsed-6000)<.001);assert.ok(Math.abs(state.cars[0].x-states[0].cars[0].x)<.001);assert.ok(Math.abs(state.cars[0].y-states[0].cars[0].y)<.001)}
 })
-for(const id of Object.keys(TRACKS) as TrackId[])test(`A complete three-lap race is possible on ${id}`,()=>{
-  let s=startRace(createRace('race',id)),frames=0
+for(const reverse of [false,true])for(const id of Object.keys(TRACKS) as TrackId[])test(`A complete three-lap race is possible on ${id}${reverse?' in reverse':''}`,()=>{
+  let s=startRace(createRace('race',id,[],reverse)),frames=0
   while(s.phase!=='finished'&&frames++<11000)s=stepRace(s,s.cars.map(c=>cpuInput(s,c)),1000/60)
   assert.equal(s.phase,'finished');assert.equal(s.cars[0].laps,RACE_LAPS);assert.ok(s.elapsed<90000)
   assert.ok(s.cars.slice(1).every(c=>c.laps>=1));assert.equal(raceOrder(s)[0].id,0)
-  for(const car of s.cars)assert.ok(projectTrack(TRACKS[id],car).distance<=ROAD_WIDTH/2-KART_RADIUS+.001)
+  for(const car of s.cars.filter(c=>c.pit===null))assert.ok(projectTrack(courseOf(s),car).distance<=ROAD_WIDTH/2-KART_RADIUS+.001)
 })
 test('A stationary steering input cannot farm laps or leave the road',()=>{
   const initial=createRace('time'),s=advance(startRace(initial),30000,33,NO_INPUT)
@@ -101,3 +101,38 @@ test('Turbo pads boost, sand slows, puddles cut grip and platters push the kart 
   const drift=(start:Race,end:{x:number;y:number})=>{const c=start.cars[0];return -(end.x-c.x)*Math.sin(c.angle)+(end.y-c.y)*Math.cos(c.angle)}
   assert.ok(drift(spin,moved)-drift(offPad(spin),still)>5,'the platter drags the kart across the road')
 })
+
+test('Reverse runs the same road the other way, with the service lane still outside the circuit',()=>{
+  for(const id of Object.keys(TRACKS) as TrackId[]){
+    const normal=TRACKS[id],reverse=REVERSE_TRACKS[id],start=trackPoint(reverse,0)
+    assert.ok(Math.abs(normal.length-reverse.length)<1,'same road length')
+    assert.ok(Math.cos(start.angle)>.9,`${id} reverse starts heading right along the main straight`)
+    for(const track of [normal,reverse])assert.ok(pitPoint(track,.5).y>650,`${id}${track.reverse?' reverse':''} pit lane runs below the straight`)
+    assert.equal(startRace(createRace('race',id,[],true)).reverse,true)
+  }
+})
+test('Every circuit has one live hazard of its own, in both directions',()=>{
+  const kinds=new Set<string>()
+  for(const track of [...Object.values(TRACKS),...Object.values(REVERSE_TRACKS)]){
+    assert.ok(track.hazards.length>=1,`${track.id}${track.reverse?' reverse':''} needs a hazard`)
+    for(const h of track.hazards){assert.ok(h.at>.19&&h.at<.96);for(const pad of track.pads)assert.ok(Math.abs(((h.at-pad.at+1.5)%1)-.5)>.03,'hazards never sit on a pad')}
+    kinds.add(track.hazards[0].kind)
+  }
+  assert.equal(kinds.size,5,'five circuits, five different hazards')
+  const arm=TRACKS.vinilo.hazards[0],states=Array.from({length:40},(_,n)=>hazardState(TRACKS.vinilo,arm,n*arm.period*25))
+  assert.ok(states.some(s=>s.active)&&states.some(s=>!s.active),'the tonearm sweeps in and parks again')
+})
+const atHazard=(id:TrackId,elapsed:number,lateral=0,speed=160)=>{const track=TRACKS[id],h=track.hazards[0],p=trackPoint(track,h.at-30/track.length);const s:Race={...createRace('time',id),phase:'playing',countdown:0,elapsed};s.cars[0]={...s.cars[0],x:p.x-Math.sin(p.angle)*lateral,y:p.y+Math.cos(p.angle)*lateral,angle:p.angle,progress:h.at-30/track.length,distance:h.at,speed};return s}
+test('Hazards bite: the forklift blocks, CO2 jets slow, sprinklers cut grip',()=>{
+  const fork=TRACKS.dock.hazards[0],across=fork.period*250
+  const state=hazardState(TRACKS.dock,fork,across);assert.ok(state.active&&Math.abs(state.lateral)<10,'a quarter-cycle in, the forklift is mid-road')
+  const blocked=stepRace(atHazard('dock',across,state.lateral),[GAS],400).cars[0],clear=stepRace(atHazard('dock',0,0),[GAS],400).cars[0]
+  assert.ok(blocked.speed<clear.speed-40,'hitting the forklift costs speed');assert.ok(blocked.impacts>0)
+  const jet=TRACKS.backstage.hazards[0],on=stepRace(atHazard('backstage',jet.phase<.01?0:(1-jet.phase)*jet.period*1000),[GAS],500).cars[0]
+  const off=stepRace(atHazard('backstage',(1-jet.phase+.5)%1*jet.period*1000),[GAS],500).cars[0]
+  assert.ok(on.speed<off.speed-15,'a firing CO2 jet slows the kart')
+  const water=TRACKS.terraza.hazards[0],turn={...GAS,turn:1},wet=atHazard('terraza',(1-water.phase)%1*water.period*1000+50,0,150),dry=atHazard('terraza',(1-water.phase+.6)%1*water.period*1000,0,150)
+  const turned=(s:Race)=>{const n=placedOn(s);return Math.abs(stepRace(n,[turn],150).cars[0].angle-n.cars[0].angle)}
+  assert.ok(turned(wet)<turned(dry)*.75,'a running sprinkler turns less than dry asphalt')
+})
+const placedOn=(s:Race)=>{const track=courseOf(s),h=track.hazards[0],p=trackPoint(track,h.at);return {...s,cars:[{...s.cars[0],x:p.x,y:p.y,angle:p.angle,progress:h.at}]}}
