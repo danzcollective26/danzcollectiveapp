@@ -28,7 +28,7 @@ test('Collecta has one approved complete cover and links to both local game mode
   await expect(cover).toHaveCSS('object-fit', 'contain')
   await card.click()
   await expect(page.getByRole('dialog',{name:'Menú de DANZ COLLECTA',exact:true})).toBeVisible()
-  await expect(page.getByRole('group',{name:'Modo de DANZ Collecta',exact:true})).toContainText('ARENA')
+  await expect(page.getByRole('dialog',{name:'Menú de DANZ COLLECTA',exact:true}).locator('.lobby-mode')).toContainText('ARENA')
   await launchCollecta(page,'chase')
   await expect(page.locator('.chase-board')).toHaveAttribute('data-ready', 'true', { timeout: 15000 })
   await page.getByRole('button', { name: 'Salir de Persecución', exact: true }).click()
