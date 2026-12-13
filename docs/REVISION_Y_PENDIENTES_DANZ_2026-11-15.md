@@ -808,3 +808,4 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
   - Sonido de la mesa.
 
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
+- **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.

@@ -85,7 +85,7 @@
 @keyframes gn-medal-spin{from{transform:rotate(-200deg) scale(.6)}to{transform:none}}
 
 /* G3D-A · DJ booth pre-rendered in Blender, as a static background so the per-frame SVG never repaints it. */
-.gn-board{background:#07060a url(/arcade/groove/booth-3d-v2.webp) center/100% 100% no-repeat}
+.gn-board{background:#1a0d06 url(/arcade/groove/dojo-board.webp) center/100% 100% no-repeat}
 
 /* Block 4 · audio sync for Scratch Session. */
 .gn-calibration{display:grid;gap:8px;margin-top:14px}.gn-calibration p{margin:0}.gn-calibration-row{display:flex;align-items:center;justify-content:center;gap:12px}.gn-calibration-row output{min-width:86px;text-align:center;font-weight:900}.gn-calibration-row output b{font-size:26px}.gn-calibration-row button{min-width:56px;min-height:44px}.gn-calibration-start,.gn-calibration-tap{min-height:52px}.gn-calibration-tap{background:#d9ff6b!important;color:#101011!important;font-weight:900;touch-action:manipulation}.gn-calibration small{display:block}
@@ -96,7 +96,7 @@
 .gn-scratch-hand circle:last-child{animation:gn-hand-tap 1s ease-in-out infinite}
 .gn-tutorial-hand{animation:gn-hand-slide 1.6s ease-in-out infinite}
 @keyframes gn-hand-tap{50%{transform:scale(.82)}}
-@keyframes gn-hand-slide{0%,15%{translate:0 0;opacity:1}70%{translate:var(--gn-hand,80px) 0;opacity:1}100%{translate:var(--gn-hand,80px) 0;opacity:0}}
+@keyframes gn-hand-slide{0%,15%{translate:0 0;opacity:1}70%{translate:var(--gn-hand-x,80px) var(--gn-hand-y,0px);opacity:1}100%{translate:var(--gn-hand,80px) 0;opacity:0}}
 .gn-approach{transition:none}
 .gn-tutorial{position:fixed;inset:0;z-index:1400;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;box-sizing:border-box;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 45%,#3a1730 0,#14091a 55%,#07040a 100%);color:#fff3db;font-family:system-ui,sans-serif;touch-action:none;overscroll-behavior:contain}
 .gn-tutorial header span{font:900 11px/1 system-ui;letter-spacing:.16em;color:#ffacd1}
@@ -122,7 +122,7 @@
 .gn-immersive .gn-hud small{color:#f3d9b0}
 .gn-immersive .gn-play-area,.gn-panel.gn-immersive .gn-play-slot .gn-play-area{border:0;border-radius:14px;background:#1a0d06;box-shadow:0 0 0 3px var(--gn-ink),0 0 0 5px #7a4520,0 14px 34px #000b}
 .gn-panel[data-mode=cut] .gn-board{background-image:url(/arcade/groove/dojo-board.webp)}
-.gn-panel[data-mode=cut] .gn-play-area:after{background:radial-gradient(ellipse 85% 75% at 50% 42%,transparent 45%,#0a0402b0 100%);mix-blend-mode:normal}
+.gn-panel .gn-play-area:after{background:radial-gradient(ellipse 85% 75% at 50% 42%,transparent 45%,#0a0402b0 100%);mix-blend-mode:normal}
 .gn-immersive .gn-weapons{gap:6px}
 .gn-immersive .gn-weapons button{flex-direction:row;gap:4px;padding:2px 6px 2px 2px;border-radius:12px;border:2px solid var(--gn-ink);background:#3a1c0c;color:#fff3dc;font-size:9px;box-shadow:inset 0 2px 0 #ffffff1a,0 3px 0 var(--gn-ink);transition:transform .12s}
 .gn-immersive .gn-weapons button:active{transform:translateY(2px)}
@@ -145,3 +145,9 @@
 .gn-immersive .gn-final-score{color:var(--gn-gold);font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;text-shadow:0 3px 0 var(--gn-ink),3px 0 0 var(--gn-ink),-3px 0 0 var(--gn-ink),0 -3px 0 var(--gn-ink)}
 @media(max-width:380px){.gn-blade{width:36px}.gn-immersive .gn-weapons button{font-size:8px}}
 @media(orientation:landscape) and (max-height:540px) and (min-width:640px){.gn-immersive .gn-top>span{font-size:13px}.gn-immersive .gn-weapons button{flex-direction:column;gap:0;padding:2px;text-align:center}.gn-immersive .gn-weapons button>span{text-align:center}.gn-immersive .gn-weapons small{display:none}.gn-immersive .gn-blade{width:34px}}
+.gn-tutorial{background:#1a0d06 url(/arcade/groove/dojo-board.webp) center/cover no-repeat}
+.gn-tutorial::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 45%,#1a0d0699,#0d0603e6 80%)}
+.gn-tutorial header span{color:#ffd23f}.gn-tutorial h2{color:#fff3dc;text-shadow:0 2px 0 #2a1206}
+.gn-tutorial footer .outline-btn{border-radius:14px;border:2px solid #2a1206;background:#5b2c12;color:#fff3dc}
+.gn-tutorial footer .primary-btn{border-radius:14px;border:2px solid #2a1206;background:linear-gradient(180deg,#ef5a3a,#c2301b);color:#fff}
+.gn-scratch-instruction button{border-radius:10px;border:2px solid #2a1206;background:#8a3d12;color:#fff3dc}

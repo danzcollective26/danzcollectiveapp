@@ -4,7 +4,7 @@ test.use({ hasTouch: true })
 // Deterministic clock scenarios exercise the offline practice loop. Real media
 // playback and its independent clock are verified in groove-music.spec.ts.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem('danz-groove-music-v1', 'practice'); localStorage.setItem('danz-groove-scratch-tutorial-v1', 'done') })
+  await page.addInitScript(() => { localStorage.setItem('danz-groove-music-v1', 'practice'); localStorage.setItem('danz-groove-scratch-tutorial-v2', 'done') })
 })
 
 async function openGroove(page: Page) {
@@ -141,53 +141,50 @@ async function nextScratchPulse(page: Page) {
 async function keyboardPhrase(page: Page) {
   const count = Number(await page.locator('.gn-scratch').getAttribute('data-pattern')) === 1 ? 3 : 4
   for (let i = 0; i < count; i++) {
-    const direction = Number(await page.locator('.gn-scratch').getAttribute('data-direction'))
+    const dir = await page.locator('.gn-scratch').getAttribute('data-dir')
     await nextScratchPulse(page)
-    await page.keyboard.press(direction > 0 ? 'ArrowRight' : 'ArrowLeft')
+    await page.keyboard.press(`Arrow${dir![0].toUpperCase()}${dir!.slice(1)}`)
   }
 }
-test('scratch rejects early reversals and rewards a complete rhythmic pointer phrase', async ({ page }) => {
+const SWIPE = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const
+async function swipe(page: Page, dir: keyof typeof SWIPE) {
+  const rect = (await page.locator('.gn-board').boundingBox())!
+  const sx = rect.x + rect.width / 2, sy = rect.y + rect.height * .45, [dx, dy] = SWIPE[dir], d = rect.width * .16
+  await page.mouse.move(sx, sy); await page.mouse.down(); await page.mouse.move(sx + dx * d, sy + dy * d, { steps: 3 }); await page.mouse.up()
+}
+test('scratch is a dance pad: early swipes wait, and swiping each arrow on its pulse completes the phrase', async ({ page }) => {
   await openGroove(page)
   await selectReel(page,'Modo de Groove Ninja','SCRATCH SESSION')
   await start(page)
-  const rect = await page.locator('.gn-board').boundingBox()
-  const x = (n: number) => rect!.x + n * rect!.width / 640, y = rect!.y + 355 * rect!.height / 760
-  await page.mouse.move(x(260), y); await page.mouse.down()
-  for (const n of [330, 260, 330, 260]) await page.mouse.move(x(n), y, { steps: 1 })
+  for (const dir of ['left', 'right', 'up'] as const) await swipe(page, dir)
   await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '0')
   await expect(page.getByTestId('groove-score')).toHaveText('00000')
-  await page.mouse.up(); await page.mouse.move(x(260), y); await page.mouse.down()
-  let position = 260
   for (let i = 0; i < 4; i++) {
-    const direction = Number(await page.locator('.gn-scratch').getAttribute('data-direction'))
+    const dir = await page.locator('.gn-scratch').getAttribute('data-dir') as keyof typeof SWIPE
     await nextScratchPulse(page)
-    position += direction * 70
-    await page.mouse.move(x(position), y, { steps: 1 })
+    await swipe(page, dir)
     if (i < 3) await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', String(i + 1))
   }
-  await page.mouse.up()
   await expect(page.locator('.gn-scratch')).toHaveCount(0)
   await expect(page.getByTestId('groove-score')).toHaveText('00500')
   await expect(page.getByRole('status').filter({ hasText: 'FRASE COMPLETA' })).toBeVisible()
 })
-test('a long pull needs its full distance and releasing only repositions the hand', async ({ page }) => {
+test('a wrong arrow does not advance, and a missed warm-up arrow costs no life', async ({ page }) => {
   await openGroove(page)
   await selectReel(page,'Modo de Groove Ninja','SCRATCH SESSION')
   await start(page); await keyboardPhrase(page); await page.clock.runFor(700)
   await expect(page.locator('.gn-scratch')).toHaveAttribute('data-pattern', '1')
-  const rect = await page.locator('.gn-board').boundingBox()
-  const x = (n: number) => rect!.x + n * rect!.width / 640, y = rect!.y + 355 * rect!.height / 760
-  await page.mouse.move(x(350), y); await page.mouse.down(); await nextScratchPulse(page)
-  await page.mouse.move(x(294), y)
+  const dir = await page.locator('.gn-scratch').getAttribute('data-dir') as keyof typeof SWIPE
+  await nextScratchPulse(page)
+  await swipe(page, dir === 'up' ? 'down' : 'up')
   await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '0')
-  await page.mouse.move(x(240), y)
+  await swipe(page, dir)
   await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '1')
-  await page.mouse.up(); await page.mouse.move(x(350), y); await page.mouse.down(); await page.mouse.up()
-  await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '1')
-  // Warm-up phrases keep a ±300 ms window, so the second gesture expires 1300 ms after the first pulse.
+  // Warm-up phrases keep a ±300 ms window, so the second arrow expires 800 ms after the first pulse.
   await page.clock.runFor(1500)
   await expect(page.getByTestId('groove-score')).toHaveText('00500')
-  await expect(page.getByRole('status').filter({ hasText: 'SE ESCAPÓ EL PULSO' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'SE ESCAPÓ LA FLECHA' })).toBeVisible()
+  await expect(page.locator('.gn-board')).toHaveAttribute('aria-label', /5 vidas/)
 })
 test('weapons change during play without resetting score or time', async ({ page }) => {
   await openGroove(page); await start(page); await slice(page)
@@ -468,23 +465,22 @@ test('cancelling a secondary pointer does not pause an active Groove cut', async
   }
 })
 
-test('first Scratch Session opens a guided practice that teaches direction and distance before play', async ({ page }) => {
-  await page.addInitScript(() => localStorage.removeItem('danz-groove-scratch-tutorial-v1'))
+test('first Scratch Session opens a guided practice that teaches swiping each way and on time', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('danz-groove-scratch-tutorial-v2'))
   await page.goto('/?seccion=arcade&juego=groove-ninja')
   await selectReel(page,'Modo de Groove Ninja','SCRATCH SESSION')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
-  const tutorial = page.getByRole('dialog', { name: /PON EL DEDO EN EL DISCO/ })
-  await expect(tutorial).toBeVisible()
+  await expect(page.getByRole('dialog', { name: /DESLIZA → A LA DERECHA/ })).toBeVisible()
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'ready')
   const deck = (await page.locator('.gn-tutorial-deck').boundingBox())!
-  const y = deck.y + deck.height * .36, x = (n: number) => deck.x + deck.width * n
-  await page.mouse.move(x(.45), y); await page.mouse.down(); await page.mouse.move(x(.62), y, { steps: 4 }); await page.mouse.up()
-  await expect(page.getByRole('dialog', { name: /A LA IZQUIERDA, LARGO/ })).toBeVisible()
-  await page.mouse.move(x(.62), y); await page.mouse.down(); await page.mouse.move(x(.30), y, { steps: 6 }); await page.mouse.up()
-  await expect(page.getByRole('dialog', { name: /CUANDO EL ARO TOQUE EL DISCO/ })).toBeVisible()
+  const cx = deck.x + deck.width / 2, cy = deck.y + deck.height / 2, d = deck.width * .25
+  await page.mouse.move(cx - d / 2, cy); await page.mouse.down(); await page.mouse.move(cx + d / 2, cy, { steps: 4 }); await page.mouse.up()
+  await expect(page.getByRole('dialog', { name: /AHORA ↑ HACIA ARRIBA/ })).toBeVisible()
+  await page.mouse.move(cx, cy + d / 2); await page.mouse.down(); await page.mouse.move(cx, cy - d / 2, { steps: 4 }); await page.mouse.up()
+  await expect(page.getByRole('dialog', { name: /CUANDO LA FLECHA TOQUE LA MARCA/ })).toBeVisible()
   await page.getByRole('button', { name: 'SALTAR PRÁCTICA', exact: true }).click()
   await expect(page.locator('.gn-tutorial')).toHaveCount(0)
-  expect(await page.evaluate(() => localStorage.getItem('danz-groove-scratch-tutorial-v1'))).toBe('done')
+  expect(await page.evaluate(() => localStorage.getItem('danz-groove-scratch-tutorial-v2'))).toBe('done')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing')
   await expect(page.locator('.gn-scratch')).toContainText('CALENTAMIENTO')

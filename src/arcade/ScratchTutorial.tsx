@@ -1,27 +1,36 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 
-/** First-time guided practice for Scratch Session: three untimed-to-timed steps, no score, no lives. */
-export const SCRATCH_TUTORIAL_KEY = 'danz-groove-scratch-tutorial-v1'
+/** First-time guided practice for Scratch Session (dance-pad swipes): two free swipes, then two on time. No score, no lives. */
+export const SCRATCH_TUTORIAL_KEY = 'danz-groove-scratch-tutorial-v2'
 export function scratchTutorialSeen() { try { return localStorage.getItem(SCRATCH_TUTORIAL_KEY) === 'done' } catch { return true } }
 export function markScratchTutorial() { try { localStorage.setItem(SCRATCH_TUTORIAL_KEY, 'done') } catch { /* Optional. */ } }
 
-type Step = { title: string; hint: string; direction: 1 | -1; distance: number; timed: boolean }
+type Dir = 'left' | 'down' | 'up' | 'right'
+type Step = { title: string; hint: string; dir: Dir; timed: boolean }
 const STEPS: Step[] = [
-  { title: 'PON EL DEDO EN EL DISCO Y ARRASTRA →', hint: 'Como un DJ: sujeta el vinilo y empújalo a la derecha. Sin prisa.', direction: 1, distance: 56, timed: false },
-  { title: 'AHORA ← A LA IZQUIERDA, LARGO', hint: 'La flecha larga pide más recorrido: llena la barra entera.', direction: -1, distance: 100, timed: false },
-  { title: 'AL RITMO: ARRASTRA CUANDO EL ARO TOQUE EL DISCO', hint: 'El aro se cierra con el pulso. Cuando toque el borde del disco, ¡arrastra →!', direction: 1, distance: 56, timed: true },
+  { title: 'DESLIZA → A LA DERECHA', hint: 'En cualquier parte de la pantalla: un trazo rápido hacia la derecha, como un corte.', dir: 'right', timed: false },
+  { title: 'AHORA ↑ HACIA ARRIBA', hint: 'Mismo gesto, hacia arriba. No hace falta girar ningún plato.', dir: 'up', timed: false },
+  { title: 'AL RITMO: DESLIZA ← CUANDO LA FLECHA TOQUE LA MARCA', hint: 'La flecha sube con el pulso. Cuando llegue a su marca, ¡desliza a la izquierda!', dir: 'left', timed: true },
 ]
-const BEAT = 500, LOOP = BEAT * 3, WINDOW = 260, PLATTER = 118
+const ROT: Record<Dir, number> = { up: 0, right: 90, down: 180, left: 270 }
+const NAME: Record<Dir, string> = { left: 'IZQUIERDA', down: 'ABAJO', up: 'ARRIBA', right: 'DERECHA' }
+const LOOP = 1500, WINDOW = 260, RECEPTOR = 110, SPEED = .2
+const ARROW = 'M0-40L36-4H16V38H-16V-4H-36Z'
+
+function Arrow({ dir, fill, ghost = false, size = 1 }: { dir: Dir; fill: string; ghost?: boolean; size?: number }) {
+  return <g transform={`rotate(${ROT[dir]}) scale(${size})`}>
+    {ghost ? <path d={ARROW} fill="#2a1206" fillOpacity=".55" stroke={fill} strokeWidth="5" strokeLinejoin="round"/>
+      : <><path d={ARROW} fill="#2a1206" stroke="#2a1206" strokeWidth="12" strokeLinejoin="round" transform="translate(0 4)"/><path d={ARROW} fill={fill} stroke="#2a1206" strokeWidth="6" strokeLinejoin="round"/></>}
+  </g>
+}
 
 export default function ScratchTutorial({ onDone, onSkip }: { onDone: () => void; onSkip: () => void }) {
   const [step, setStep] = useState(0)
-  const [anchor, setAnchor] = useState<number | null>(null)
-  const [pointer, setPointer] = useState(320)
   const [feedback, setFeedback] = useState('')
   const [hits, setHits] = useState(0)
   const [now, setNow] = useState(0)
   const svg = useRef<SVGSVGElement>(null)
-  const pointerId = useRef<number | null>(null)
+  const gesture = useRef<{ id: number; x: number; y: number } | null>(null)
   const start = useRef(0)
   const lesson = STEPS[step]
   const finished = step >= STEPS.length
@@ -33,76 +42,61 @@ export default function ScratchTutorial({ onDone, onSkip }: { onDone: () => void
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
   }, [step, finished])
-  const toX = (event: { clientX: number }) => {
+  const toPoint = (event: { clientX: number; clientY: number }) => {
     const rect = svg.current?.getBoundingClientRect()
-    return rect?.width ? (event.clientX - rect.left) * 640 / rect.width : 320
+    return rect?.width ? { x: (event.clientX - rect.left) * 420 / rect.width, y: (event.clientY - rect.top) * 420 / rect.height } : { x: 0, y: 0 }
   }
-  const down = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (finished || pointerId.current !== null) return
-    event.preventDefault(); pointerId.current = event.pointerId
-    event.currentTarget.setPointerCapture(event.pointerId)
-    const x = toX(event); setAnchor(x); setPointer(x)
-  }
-  const move = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (pointerId.current !== event.pointerId || anchor === null || finished) return
-    event.preventDefault()
-    const x = toX(event); setPointer(x)
-    const delta = (x - anchor) * lesson.direction
-    if (delta < -24) { setFeedback('AL OTRO LADO: SIGUE LA FLECHA'); setAnchor(x); return }
-    if (delta < lesson.distance) return
-    setAnchor(x)
+  const swipe = (dir: Dir) => {
+    if (dir !== lesson.dir) { setFeedback(`ESA ERA ${NAME[dir]}: SIGUE LA FLECHA`); return }
     if (!lesson.timed) { setFeedback('¡ESO ES!'); setStep(step + 1); return }
+    // The arrow reaches the marker at phase 0 of every loop.
     const phase = (performance.now() - start.current) % LOOP, offset = phase > LOOP / 2 ? phase - LOOP : phase
     if (Math.abs(offset) <= WINDOW) {
       const total = hits + 1; setHits(total)
       setFeedback(Math.abs(offset) <= 110 ? '¡PERFECTO!' : offset < 0 ? 'BIEN · UN PELÍN PRONTO' : 'BIEN · UN PELÍN TARDE')
       if (total >= 2) setStep(step + 1)
-    } else setFeedback(offset < 0 ? 'DEMASIADO PRONTO: ESPERA AL ARO' : 'TARDE: ARRASTRA AL TOCAR EL DISCO')
+    } else setFeedback(offset < 0 ? 'PRONTO: ESPERA A LA MARCA' : 'TARDE: DESLIZA AL TOCAR LA MARCA')
   }
-  const up = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (pointerId.current !== event.pointerId) return
-    pointerId.current = null; setAnchor(null)
+  const down = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (finished || gesture.current) return
+    event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId)
+    gesture.current = { id: event.pointerId, ...toPoint(event) }
   }
-  const phase = (now % LOOP) / LOOP, closing = lesson?.timed ? 1 - phase : 0
-  const live = lesson?.timed && (phase * LOOP <= WINDOW || LOOP - phase * LOOP <= WINDOW)
-  const movement = finished || anchor === null ? 0 : Math.max(0, Math.min(1, (pointer - anchor) * lesson.direction / lesson.distance))
-  const reach = lesson?.distance > 60 ? 92 : 58
-  const color = live ? '#d9ff6b' : '#ffacd1'
+  const move = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const active = gesture.current
+    if (!active || active.id !== event.pointerId || finished) return
+    event.preventDefault()
+    const p = toPoint(event), dx = p.x - active.x, dy = p.y - active.y
+    if (Math.hypot(dx, dy) < 34) return
+    active.x = p.x; active.y = p.y
+    swipe(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
+  }
+  const up = (event: ReactPointerEvent<SVGSVGElement>) => { if (gesture.current?.id === event.pointerId) gesture.current = null }
+  const phase = now % LOOP
+  const lead = phase === 0 ? 0 : LOOP - phase
+  const live = lesson?.timed && (phase <= WINDOW || LOOP - phase <= WINDOW)
+  const noteY = RECEPTOR + lead * SPEED
   return <div className="gn-tutorial" role="dialog" aria-modal="true" aria-labelledby="gn-tutorial-title">
     <header>
       <span>SCRATCH SESSION · PRÁCTICA GUIADA</span>
-      <h2 id="gn-tutorial-title">{finished ? '¡YA SABES HACER SCRATCH!' : `${step + 1}/3 · ${lesson.title}`}</h2>
-      <p>{finished ? 'En la sesión: lee la flecha, espera al aro y arrastra corto o largo. Las dos primeras frases son de calentamiento: no pierdes vidas.' : lesson.hint}</p>
+      <h2 id="gn-tutorial-title">{finished ? '¡YA SABES BAILAR LAS FLECHAS!' : `${step + 1}/3 · ${lesson.title}`}</h2>
+      <p>{finished ? 'En la sesión: mira qué flecha llega a su marca y desliza en esa dirección. Las dos primeras frases son de calentamiento: no pierdes vidas.' : lesson.hint}</p>
       <ol aria-label="Progreso de la práctica">{STEPS.map((_, i) => <li key={i} data-done={i < step} data-current={i === step}/>)}</ol>
     </header>
-    <svg ref={svg} viewBox="110 180 420 420" className="gn-tutorial-deck" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} role="img" aria-label="Plato de práctica">
-      <defs><radialGradient id="gn-tut-vinyl"><stop stopColor="#3a3a40"/><stop offset=".3" stopColor="#0d0d10"/><stop offset=".7" stopColor="#24242a"/><stop offset="1" stopColor="#060607"/></radialGradient></defs>
-      <g transform="translate(320 330)">
-        <circle r={PLATTER + 14} fill="#0b0710"/>
-        <circle r={PLATTER + 6} fill="none" stroke="#c89d5c" strokeWidth="6"/>
-        <g transform={`rotate(${pointer * .65})`}>
-          <circle r="100" fill="url(#gn-tut-vinyl)"/>
-          {[44, 58, 72, 86].map(r => <circle key={r} r={r} fill="none" stroke="#fff" strokeOpacity=".08"/>)}
-          <circle r="34" fill="#ff789f"/><image href="/brand/danz-flower.svg" x="-18" y="-18" width="36" height="36"/>
-          <path d="M0-95V-68" stroke="#fff4ce" strokeWidth="6" strokeLinecap="round"/>
+    <svg ref={svg} viewBox="0 0 420 420" className="gn-tutorial-deck" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} role="img" aria-label="Tapete de práctica">
+      {!finished && lesson.timed && <>
+        <g transform={`translate(210 ${RECEPTOR})`}><circle r="50" fill="#2a1206" opacity=".35"/><Arrow dir={lesson.dir} fill={live ? '#ffd23f' : '#f3d9b0'} ghost/></g>
+        {noteY < 440 && <g transform={`translate(210 ${noteY})`}><Arrow dir={lesson.dir} fill="#ff789f"/></g>}
+        <text x="210" y="400" textAnchor="middle" fill="#e0bf92" fontSize="15" fontWeight="900" letterSpacing="2">ACIERTOS {hits}/2</text>
+      </>}
+      {!finished && !lesson.timed && <g transform="translate(210 200)">
+        <Arrow dir={lesson.dir} fill="#ff789f" size={1.6}/>
+        <g className="gn-tutorial-hand" style={{ ['--gn-hand-x' as string]: `${lesson.dir === 'right' ? 90 : lesson.dir === 'left' ? -90 : 0}px`, ['--gn-hand-y' as string]: `${lesson.dir === 'up' ? -90 : lesson.dir === 'down' ? 90 : 0}px` }} pointerEvents="none">
+          <circle r="26" fill="#fff3db" opacity=".2"/><circle r="15" fill="#fff3db" stroke="#2a1206" strokeWidth="4"/>
         </g>
-        {lesson?.timed && <circle r={PLATTER + 4 + closing * 120} fill="none" stroke={color} strokeWidth={live ? 9 : 6} opacity={live ? 1 : .5}/>}
-        {!finished && <g transform={`scale(${lesson.direction} 1)`} pointerEvents="none">
-          <path d={`M${-reach} 0H${reach - 6}M${reach - 34} -30 ${reach} 0 ${reach - 34} 30`} fill="none" stroke="#120e1b" strokeWidth="30" strokeLinecap="round" strokeLinejoin="round" opacity=".85"/>
-          <path d={`M${-reach} 0H${reach - 6}M${reach - 34} -30 ${reach} 0 ${reach - 34} 30`} fill="none" stroke={color} strokeWidth="16" strokeLinecap="round" strokeLinejoin="round"/>
-        </g>}
-        {!finished && anchor === null && <g className="gn-scratch-hand gn-tutorial-hand" style={{ ['--gn-hand' as string]: `${lesson.direction * reach * 1.4}px` }} transform={`translate(${-lesson.direction * 58} -2)`} pointerEvents="none">
-          <circle r="26" fill="#fff3db" opacity=".2"/><circle r="15" fill="#fff3db" stroke="#120e1b" strokeWidth="4"/>
-        </g>}
-        {finished && <text y="10" textAnchor="middle" fill="#d9ff6b" fontSize="40" fontWeight="900">✓</text>}
-      </g>
-      {!finished && <g transform="translate(320 490)">
-        <rect x="-150" y="-6" width="300" height="14" rx="7" fill="#2a211c"/>
-        <rect x="-150" y="-6" width={300 * movement} height="14" rx="7" fill={movement >= 1 ? '#d9ff6b' : '#ffacd1'}/>
-        <path d="M150-12V14" stroke="#fff3db" strokeWidth="4"/>
-        <text y="34" textAnchor="middle" fill="#cdbfa7" fontSize="14" fontWeight="800" letterSpacing="2">{lesson.distance > 60 ? 'RECORRIDO LARGO' : 'RECORRIDO CORTO'}{lesson.timed ? ` · ACIERTOS ${hits}/2` : ''}</text>
       </g>}
-      {feedback && <text x="320" y="575" textAnchor="middle" fill={feedback.startsWith('¡') || feedback.startsWith('BIEN') ? '#d9ff6b' : '#ffb37a'} stroke="#120e1b" strokeWidth="6" paintOrder="stroke" fontSize="26" fontWeight="900">{feedback}</text>}
+      {finished && <text x="210" y="225" textAnchor="middle" fill="#d9ff6b" fontSize="64" fontWeight="900">✓</text>}
+      {feedback && <text x="210" y="330" textAnchor="middle" fill={feedback.startsWith('¡') || feedback.startsWith('BIEN') ? '#ffd23f' : '#ffb37a'} stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="19" fontWeight="900">{feedback}</text>}
     </svg>
     <footer>
       <button type="button" className="outline-btn" onClick={() => { markScratchTutorial(); onSkip() }}>{finished ? 'CERRAR' : 'SALTAR PRÁCTICA'}</button>

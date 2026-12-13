@@ -38,6 +38,13 @@ Reglas:
 - **Dónde está:** commit `a4fa488` (rama `feature/pinball-jokano`) y el documento de diseño de Grok.
 - **Posible reutilización:** la rabia de Jokano como modo especial de una mesa futura, o JOKANNON (TEKNO K.O.) como pieza de una sala.
 
+### GROOVE NINJA — Scratch con plato giratorio y cabina de neón
+
+- **Qué era:** Scratch Session se jugaba sujetando un plato y arrastrándolo a izquierda o derecha (corto o largo) cuando un aro se cerraba sobre el disco. Vinyl Cut y Scratch usaban una cabina DJ con pantalla LED y, en una vuelta intermedia, un túnel de aros de neón.
+- **Por qué se apartó o espera:** el 13/12/2026 el propietario explicó que girar el plato en el móvil es muy difícil de coordinar y que los neones no dejan ver nada. Scratch pasa a ser un tapete de baile de flechas deslizando en cuatro direcciones, y Groove adopta un estilo de juego de cortes (fondo de madera de dojo iluminado, manchas de jugo).
+- **Dónde está:** historial de la rama `claude/project-thread-ps90fd` (PR 153), commits anteriores a «Scratch as a dance pad»: `ScratchDeck` en `src/arcade/GrooveNinja.tsx`, `scratchGroove` en `src/arcade/groove.ts`, `scripts/blender/groove/booth.py` y `cut_stage.py`.
+- **Posible reutilización:** el plato con aro puede servir para una demo de DJ en tableta o con ratón; la cabina LED de `booth.py` sigue generando el escenario de Destrucción (`CHAOS=1`).
+
 ## Ideas buenas pendientes de su momento
 
 | Idea | Origen | Estado |
