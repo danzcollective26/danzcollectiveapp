@@ -29,7 +29,7 @@ const SHIRTS = [0, 172, 12, 44, 300, 110]
 const MAX_PARTICLES = 240, MAX_LIGHTS = 40
 const CONFETTI = ['#ffd23f', '#ff5fa2', '#6bd5ff', '#9be564', '#ffffff']
 
-export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
+export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHonk?: () => void) {
   // Four stacked canvases so the browser compositor, not the main thread, blends the big full-screen layers:
   // floor (baked, moved with a CSS transform) · characters · night light map (half resolution) · speech and HUD effects.
   const layer = (z: number) => { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); c.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;z-index:${z}`; return c }
@@ -352,6 +352,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     // Street life: pigeons scatter, traffic brakes and honks at Mike.
     if (street) {
       const honks = stepStreet(street, g.phase === 'playing' || g.phase === 'levelup' ? dt : 0, m.x, m.y)
+      if (honks.some(h => inView(h.x, h.y, 40))) onHonk?.()
       for (const h of honks) if (inView(h.x, h.y, 40) && fx.filter(f => f.kind === 'pow').length < 4) fx.push({ kind: 'pow', x: h.x, y: h.y - 40, t: 0, life: 0.7, text: HONKS[Math.floor(Math.random() * HONKS.length)], color: '#6bd5ff', r: -0.12, big: false })
       let shown = 0
       for (const c of street.cars) { const { x, y } = carXY(c); if (inView(x, y, 90) && (!lowQuality || shown++ < 5)) { ds.push({ y: y + 26, draw: () => car(c, g.city.id === 'madrid', anim) }); const hx = x + (c.axis === 'h' ? c.dir * 80 : 0), hy = y + (c.axis === 'v' ? c.dir * 80 : 0); if (!lowQuality) light(hx, hy, 110, '#fff1c0', 0.3) } }

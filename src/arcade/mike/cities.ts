@@ -131,7 +131,7 @@ export const QUIPS: Record<EnemyKind | BossId, string[]> = {
 
 export const BOSS_INFO: Record<BossId, { name: string; title: string; hp: number; r: number }> = {
   turista: { name: 'EL TURISTA PERDIDO', title: 'Jefe intermedio', hp: 650, r: 30 },
-  tapon: { name: 'EL TAPÓN DE LA M-30', title: 'Jefe de Madrid', hp: 2600, r: 44 },
+  tapon: { name: 'EL TAPÓN DE LA M-30', title: 'Jefe de Madrid', hp: 2100, r: 44 },
   banderin: { name: 'LA GUÍA DEL BANDERÍN', title: 'Jefe intermedio', hp: 1500, r: 28 },
   dragon: { name: 'EL DRAGÓN DE PAPEL', title: 'Jefe de Pekín', hp: 5200, r: 34 },
 }

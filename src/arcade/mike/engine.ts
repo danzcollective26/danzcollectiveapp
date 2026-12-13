@@ -68,7 +68,7 @@ export function createGame(cityId: CityId, seed = Date.now()): Game {
 const passive = (g: Game, id: PassiveId) => g.passives.find(p => p.id === id)?.level ?? 0
 const cooldownMult = (g: Game) => 1 - 0.08 * passive(g, 'reloj')
 const damageMult = (g: Game) => 1 + 0.12 * passive(g, 'inversion')
-const pickupRadius = (g: Game) => 95 * (1 + 0.3 * passive(g, 'iman'))
+const pickupRadius = (g: Game) => 135 * (1 + 0.3 * passive(g, 'iman'))
 const minuteOf = (g: Game) => g.time / 60
 
 /* ───────────── Spawning ───────────── */

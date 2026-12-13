@@ -1083,3 +1083,27 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** el texto largo de la historia pasa a la ayuda "?".
 - **Pruebas:** `npm run build`, `npm test` (373/373), Playwright de mike, `/test` y biblioteca (30/30). El e2e de Mike usa ahora JUGAR AHORA y elige Pekín desde CAMBIAR. No probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM18.
+
+### MM19 · MIKE&MONEY · vuelta a fondo (11:00): imán, jefe de Madrid y sonido (13/12/2026)
+- **Petición:** encargo programado a las 11:00: "continua mejorando todo lo que veas posible, dale una vuelta a fondo… sin mergear nada".
+- **Auditoría:** partida en móvil simulado y simulaciones del motor de 90 s y de 8 min.
+  - En Madrid los zombis mueren lejos y los billetes se quedaban en el suelo: 45 s jugando en nivel 1 y con 0 €.
+  - El jefe de Madrid duraba unos 2,5 minutos.
+  - El juego no tenía ningún sonido.
+- **Cambio:**
+  - **Imán de billetes:** base de 95 a 135. En la simulación de 90 s, Madrid pasa de nivel 1 a nivel 5-6.
+  - **El Tapón de la M-30:** vida de 2600 a 2100. Pekín (ciudad 2) se queda más difícil.
+  - **Sonido sintetizado** (`audio.ts`, sin grabaciones ni descargas):
+    - Golpes, bajas y explosiones.
+    - "Ka-ching" que sube de nota al encadenar billetes.
+    - Daño, subida de nivel, DROP, jefe, situación, leyenda, victoria y derrota.
+    - Bocinas de los coches.
+    - Bucle funky a 112 BPM (bombo, palmas, charles y bajo) que se acelera con el jefe.
+    - Se suspende en pausa o en los menús y está limitado para que una horda no sature.
+    - Interruptor SONIDO en el panel CAMBIAR y en la pausa, guardado en este navegador.
+- **Riesgos:** el sonido empieza al pulsar JUGAR AHORA, porque los navegadores móviles lo exigen. El volumen y la mezcla no se han oído en un móvil real.
+- **Pruebas:**
+  - `npm run build`, `npm test` (373/373), Playwright de mike y `/test` (9/9).
+  - Prueba en Chromium de todos los sonidos: sin errores y con un pico de 0,47 (sin saturar).
+  - No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM19.

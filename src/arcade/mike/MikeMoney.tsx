@@ -4,6 +4,7 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { joystickVector, STICK_REACH } from '../joystick'
 import { BOSS_INFO, CITIES, cityById, type CityId } from './cities.ts'
 import { bosses, choose, createGame, fireDrop, levelOf, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId } from './engine.ts'
+import { createMikeAudio, type MikeAudio } from './audio.ts'
 import { createRenderer } from './render.ts'
 import { upgradeIcon } from './sprites.ts'
 import './mike.css'
@@ -12,7 +13,7 @@ import './mike.css'
  * MIKE&MONEY · one-character wave shooter. Mike shoots by himself; you move, pick upgrades and drop.
  * Prototype: Madrid and Beijing. Local practice only: no DANZPOINTS, records stay in this browser.
  */
-const STORE = 'danz-mike-money-v1', LAST_CITY = 'danz-arcade-lobby-mike-v1'
+const STORE = 'danz-mike-money-v1', LAST_CITY = 'danz-arcade-lobby-mike-v1', MUTED = 'danz-mike-money-muted-v1'
 const THUMBS: Record<CityId, string> = { madrid: '/arcade/mike-money/thumb-madrid-v1.webp', pekin: '/arcade/mike-money/thumb-pekin-v1.webp' }
 /** Test build: every city opens so both can be tried on the phone. The final game unlocks them in order. */
 export const TEST_OPEN_ALL = true
@@ -49,6 +50,9 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const [cityId, setCityIdState] = useState<CityId>(() => { try { const saved = localStorage.getItem(LAST_CITY); return CITIES.some(c => c.id === saved) && isOpen(readProgress(), saved as CityId) ? saved as CityId : 'madrid' } catch { return 'madrid' } })
   const setCityId = (id: CityId) => { setCityIdState(id); try { localStorage.setItem(LAST_CITY, id) } catch { /* Optional preference. */ } }
   const [hud, setHud] = useState<Hud | null>(null)
+  const [muted, setMutedState] = useState(() => { try { return localStorage.getItem(MUTED) === '1' } catch { return false } })
+  const setMuted = (value: boolean) => { setMutedState(value); try { localStorage.setItem(MUTED, value ? '1' : '0') } catch { /* Optional preference. */ } }
+  const audio = useRef<MikeAudio | null>(null)
   const [paused, setPaused] = useState(false)
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
   const stage = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null)
@@ -67,7 +71,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   // Loop: fixed 60 Hz simulation, one render per animation frame.
   useEffect(() => {
     if (!running || !canvasRef.current || !stage.current || !game.current) return
-    const g = game.current, renderer = createRenderer(canvasRef.current, reduced)
+    const g = game.current, renderer = createRenderer(canvasRef.current, reduced, () => audio.current?.honk())
     const fit = () => { const box = stage.current!.getBoundingClientRect(); g.view = renderer.resize(box.width, box.height) }
     fit()
     const observer = new ResizeObserver(fit); observer.observe(stage.current)
@@ -83,7 +87,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
         while (acc >= STEP && steps < 5 && g.phase === 'playing') { step(g); acc -= STEP; steps++ }
         if (steps === 5) acc = 0
       }
-      renderer.consume(g.events); g.events.length = 0
+      audio.current?.events(g.events); renderer.consume(g.events); g.events.length = 0
       renderer.draw(g, pausedRef.current || g.phase !== 'playing' ? 0 : dt, t)
       if (t - lastHud > 150 || g.phase !== prevPhase) {
         lastHud = t; prevPhase = g.phase; setHud(hudOf(g))
@@ -94,6 +98,12 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     frame = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(frame); observer.disconnect(); renderer.destroy() }
   }, [running])
+
+  // Sound: created on the first start (a tap), silent while paused or in the menus, closed on exit.
+  useEffect(() => { audio.current?.setMuted(muted) }, [muted])
+  useEffect(() => { audio.current?.setRunning(running && !paused) }, [running, paused])
+  useEffect(() => { audio.current?.setBoss(Boolean(hud?.boss)) }, [hud?.boss])
+  useEffect(() => () => { audio.current?.close(); audio.current = null }, [])
 
   function finish(g: Game) {
     const before = readProgress(), prev = before.best[g.city.id]
@@ -127,6 +137,8 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
 
   const start = (id: CityId = cityId) => {
     game.current = createGame(id)
+    if (!audio.current) { audio.current = createMikeAudio(); audio.current.setMuted(muted) }
+    audio.current.setRunning(true)
     setCityId(id); release(); setPaused(false); setHud(hudOf(game.current)); requestArcadeFullscreen()
   }
   const drop = () => { const g = game.current; if (g && !pausedRef.current && fireDrop(g)) { setHud(hudOf(g)); if (navigator.vibrate && !reduced) navigator.vibrate(40) } }
@@ -201,7 +213,8 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
       modes={CITIES.filter(c => isOpen(progress, c.id)).map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}
-      summary={`Ciudad ${city.number} · jefe a los ${clock(city.duration)}`}
+      summary={`Ciudad ${city.number} · jefe a los ${clock(city.duration)} · sonido ${muted ? 'apagado' : 'encendido'}`}
+      settings={<button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>}
       help={<><h2>MIKE LO PAGA TODO.</h2><p>Las ciudades más famosas del mundo se han llenado de zombis molestos. Aguanta las oleadas, sube de nivel y acaba con el jefe de cada ciudad.</p><p>Toca y arrastra en cualquier parte para moverte; Mike dispara solo. DROP cuando la barra llegue al 100 %.</p><details><summary>TECLADO</summary><small>WASD o flechas para moverte, Espacio para el DROP, 1-2-3 para las mejoras. Práctica local, sin DANZPOINTS. El dinero es de broma.</small></details></>}
       action={{ label: 'JUGAR AHORA', hint: `${city.name} · ${BOSS_INFO[city.boss].name} te espera`, onClick: () => start(cityId) }}/>}
     {(paused || result) && <div className="mike-overlay" role="dialog" aria-label="Menú de MIKE&MONEY">
@@ -211,6 +224,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
           <h1>EN PAUSA.</h1>
           <p>Los zombis esperan. Mike también.</p>
           <button type="button" className="mike-play" onClick={() => setPaused(false)}>SEGUIR</button>
+          <button type="button" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>
           <button type="button" onClick={() => { setPaused(false); setHud(null); game.current = null }}>ABANDONAR LA CIUDAD</button>
         </> : <>
           <h1>{result ? result.phase === 'won' ? `¡${city.name} LIMPIA!` : 'TE HAN LIADO.' : 'MIKE&MONEY.'}</h1>
