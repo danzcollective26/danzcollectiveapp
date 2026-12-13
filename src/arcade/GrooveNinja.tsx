@@ -6,7 +6,6 @@ import { useMusicAccess } from '../music/useMusicAccess'
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { GrooveAudio } from './GrooveAudio'
 import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, SCRATCH_PATTERNS, scratchWarmup, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, saveGrooveRecord, scratchGroove, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
-import { PINBALL_INSERTS } from './pinballInserts'
 import { GrooveMusic, GROOVE_MUSIC_CHOICES, GROOVE_MUSIC_KEY, grooveSong, readGrooveMusic, type GrooveMusicStatus } from './grooveMusic'
 import { useGameScreen } from './useGameScreen'
 import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from './groovePreferences'
@@ -122,37 +121,22 @@ function blade(points: GroovePoint[], width: number) {
 }
 const STAGES = ['ABRE LA CABINA', 'SUBE LA MEZCLA', 'SUELTA EL DROP']
 /** G1 crowd: silhouettes behind the flight zone. Energy follows the combo multiplier (1–4); bounce follows the beat. */
-/* Vinyl Cut pinball table: the Blender render is the background; these are its plastic
-   inserts lit on top. Arrows climb with the combo and flash on every cut; the lamps
-   around the printed vinyl fill with the session progress and chase on the beat. */
-const ARROW_SHAPE = [[0, 0.3], [0.17, 0.04], [0.17, -0.2], [0, -0.06], [-0.17, -0.2], [-0.17, 0.04]]
-function PinballInserts({ combo, progress, beat, flash, calm }: { combo: number; progress: number; beat: number; flash: boolean; calm: boolean }) {
-  const arrows = PINBALL_INSERTS.filter(item => item.k === 'arrow')
-  const lamps = PINBALL_INSERTS.filter(item => item.k === 'lamp')
-  const litArrows = Math.min(arrows.length, Math.ceil(combo / 2))
-  const litLamps = Math.round(progress / 100 * lamps.length)
-  return <g className="gn-inserts" pointerEvents="none" data-lit-arrows={litArrows} data-lit-lamps={litLamps}>
-    {arrows.map((item, i) => {
-      const k = item.r / 0.4
-      const points = ARROW_SHAPE.map(([x, y]) => `${(x * k).toFixed(1)},${(-y * k).toFixed(1)}`).join(' ')
-      const on = flash || i < litArrows
-      return <g key={i} transform={`translate(${item.x} ${item.y}) rotate(${item.a}) scale(1 .82)`} opacity={on ? 1 : 0}>
-        <polygon points={points} fill={item.c} filter="url(#gn-glow)" opacity=".9"/>
-        <polygon points={points} fill={item.c}/><polygon points={points} fill="#fff" opacity=".45" transform="scale(.55)"/>
+const CROWD = [40, 92, 146, 198, 252, 388, 442, 494, 548, 600]
+function GrooveCrowd({ energy, phase }: { energy: number; phase: number }) {
+  const lift = Math.sin(phase * Math.PI)
+  return <g className="gn-crowd" data-energy={energy} opacity={.55 + energy * .08} pointerEvents="none">
+    {CROWD.map((x, i) => {
+      const raised = i % 4 < energy - 1 || (energy === 4)
+      const bounce = energy > 1 && (i + Math.round(phase * 2)) % 2 === 0 ? lift * (2 + energy * 2) : 0
+      const h = 48 + (i * 7) % 16
+      return <g key={x} transform={`translate(${x} ${666 - bounce})`} fill="#1f1320">
+        <circle cy={-h - 12} r="13"/><rect x="-17" y={-h} width="34" height={h + 6} rx="14"/>
+        {raised && <path d={`M${i % 2 ? 12 : -12} ${-h + 6} ${i % 2 ? 26 : -26} ${-h - 30}`} stroke="#1f1320" strokeWidth="9" strokeLinecap="round"/>}
       </g>
     })}
-    {lamps.map((item, i) => {
-      const chase = !calm && i === beat % lamps.length
-      const on = i < litLamps || chase
-      const r = item.r * 0.13 / 0.4
-      return <g key={i} transform={`translate(${item.x} ${item.y})`} opacity={on ? 1 : 0}>
-        <ellipse rx={r * 2.2} ry={r * 1.7} fill={item.c} filter="url(#gn-glow)" opacity=".85"/>
-        <ellipse rx={r} ry={r * .8} fill="#fff" opacity=".9"/>
-      </g>
-    })}
+    {energy >= 3 && <text x="320" y="600" textAnchor="middle" fill="#ff789f" stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize="15" fontWeight="900" letterSpacing="2">{energy === 4 ? '¡LA PISTA ESTÁ ON FIRE!' : '¡EL PÚBLICO SE ANIMA!'}</text>}
   </g>
 }
-
 
 export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () => void; autoEnter?: boolean }) {
   const [musicId, setMusicId] = useState(readGrooveMusic)
@@ -424,7 +408,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {stage > 1 && <g className="gn-stage-beams" opacity={stage === 3 ? .2 : .12} fill={stage === 3 ? '#f38be7' : '#71caff'}><path d="M20 0 120 0 420 650 240 650Z" transform={`rotate(${sway} 70 0)`}/><path d="M520 0 620 0 390 650 220 650Z" transform={`rotate(${-sway} 570 0)`}/></g>}
           {/* Groove v2 light show: a soft wash on every beat, stronger each stage. */}
           {running && !calm && <rect className="gn-beat-wash" width="640" height="760" fill={stage === 1 ? (game.mode === 'cut' ? '#ff5cc0' : '#f4b650') : stage === 2 ? '#71caff' : '#f38be7'} opacity={Math.pow(1 - beatPhase, 3) * (.025 + stage * .02)} pointerEvents="none"/>}
-          {running && game.mode !== 'cut' && <g className="gn-floor-lights" pointerEvents="none">{[80, 200, 320, 440, 560].map((x, i) => <ellipse key={x} cx={x} cy="636" rx="54" ry="9" fill={GROOVE_COLORS[(i + Math.floor(game.elapsed / game.beatMs)) % 4]} opacity={calm ? .12 : .08 + (i === Math.floor(game.elapsed / game.beatMs) % 5 ? .25 * (1 - beatPhase) : 0)}/>)}</g>}
+          {running && <g className="gn-floor-lights" pointerEvents="none">{[80, 200, 320, 440, 560].map((x, i) => <ellipse key={x} cx={x} cy="636" rx="54" ry="9" fill={GROOVE_COLORS[(i + Math.floor(game.elapsed / game.beatMs)) % 4]} opacity={calm ? .12 : .08 + (i === Math.floor(game.elapsed / game.beatMs) % 5 ? .25 * (1 - beatPhase) : 0)}/>)}</g>}
           {game.freezeUntil > game.elapsed && !game.cutSequence && <g className="gn-freeze-effect"><rect x="19" y="80" width="602" height="575" rx="6" fill="#94edff" opacity=".14" stroke="#9eeaff" strokeWidth="4"/><text x="320" y="111" textAnchor="middle" fill="#c6f8ff" fontSize="19" fontWeight="900">❄ CÁMARA LENTA · {Math.ceil((game.freezeUntil - game.elapsed) / 1000)}s</text></g>}
           {game.mode === 'cut' && !game.cutSequence && game.freezeUntil <= game.elapsed && <text x="320" y="108" textAnchor="middle" fill="#efcf91" fontSize="16" fontWeight="900">{game.golds >= 3 ? '✓ RETO DORADO COMPLETO +750' : `RETO: 3 DORADOS · ${game.golds}/3 · BONUS +750`}</text>}
           {game.cutSequence && <g className="gn-cut-sequence" data-next={game.cutSequence.next} data-length={game.cutSequence.directions.length}>
@@ -433,11 +417,11 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           </g>}
           <g opacity="0" aria-hidden="true" transform="translate(320 350)"><circle r="159" fill="none" stroke="#ffe0a2" strokeWidth="3"/><circle r="148" fill="none" stroke="#ffe0a2"/><image href="/brand/danz-flower.svg" x="-70" y="-70" width="140" height="140"/><text y="115" textAnchor="middle" fill="#ffe0a2" fontSize="15" fontWeight="900" letterSpacing="7">SOUND DOJO</text></g>
           {fever && <g className="gn-fever" pointerEvents="none"><rect x="9" y="9" width="622" height="742" rx="10" fill="none" stroke="#ff789f" strokeWidth="6" opacity={calm ? .7 : .4 + .55 * (1 - beatPhase)}/><text x="608" y="102" textAnchor="end" fill="#ff789f" stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900" letterSpacing="2">FEVER ×4</text></g>}
-          <rect x="24" y="20" width="592" height="52" rx="10" fill="#0a0503" opacity=".9" stroke="#8b8b96" strokeWidth="3"/>
-          <text x="50" y="45" fill="#ff8a1e" fontSize="16" fontWeight="900" letterSpacing="3" fontFamily="Courier New, monospace">{STAGES[stage - 1]}</text>
-          <text x="590" y="45" textAnchor="end" fill="#ff8a1e" fontSize="16" fontWeight="900" fontFamily="Courier New, monospace">0{stage} / 03</text>
+          <rect x="24" y="20" width="592" height="52" rx="26" fill="#0b0610" opacity=".72" stroke="#ffffff" strokeOpacity=".14"/>
+          <text x="50" y="45" fill="#fff3dc" fontSize="15" fontWeight="900" letterSpacing="3">{STAGES[stage - 1]}</text>
+          <text x="590" y="45" textAnchor="end" fill="#ff9fc8" fontSize="16" fontWeight="900">0{stage} / 03</text>
           <path d="M50 58H590" stroke="#ffffff" strokeOpacity=".14" strokeWidth="5" strokeLinecap="round"/><path d={`M50 58H${50 + progress * 5.4}`} stroke="url(#gn-progress)" strokeWidth="5" strokeLinecap="round"/>
-          {game.mode === 'cut' && <PinballInserts combo={game.combo} progress={game.status === 'ready' ? 0 : progress} beat={Math.floor(game.elapsed / game.beatMs)} flash={running && game.sparks.some(spark => game.elapsed - spark.born < 220)} calm={calm || !running}/>}
+          {game.mode === 'cut' && <GrooveCrowd energy={running ? grooveMultiplier(game.combo) : 1} phase={calm ? 0 : (game.elapsed % game.beatMs) / game.beatMs}/>}
           <rect width="640" height="760" fill="url(#gn-floor-fade)" pointerEvents="none"/>
           {game.status === 'ready' && <g opacity=".45"><g transform="translate(155 325) rotate(-22)"><Vinyl layer={0} radius={74}/></g><g transform="translate(465 400) rotate(18)"><Vinyl layer={1} radius={85}/></g></g>}
           {game.discs.map(disc => {

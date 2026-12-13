@@ -143,31 +143,8 @@
 .gn-immersive .gn-overlay>strong{background:linear-gradient(180deg,#fff 30%,#ff9cc4);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 4px 0 #4b123c) drop-shadow(0 0 30px #ff3d8b66)}
 .gn-immersive .gn-final-score{color:#ffd35c;font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400}
 @media(max-width:380px){.gn-blade{width:36px}.gn-immersive .gn-weapons button{font-size:8px}}
-.gn-panel[data-mode=cut] .gn-board{background-image:url(/arcade/groove/pinball-table.webp)}
+.gn-panel[data-mode=cut] .gn-board{background-image:url(/arcade/groove/cut-stage.webp)}
 .gn-panel.gn-immersive .gn-play-slot .gn-play-area{border:0;border-radius:22px;box-shadow:0 0 0 1px #ffffff1f,0 18px 50px #000a,0 0 70px #ff3d8b26}
 .gn-panel[data-mode=cut] .gn-play-area:after{background:radial-gradient(ellipse at 50% 30%,#ff5cc014,transparent 50%)}
 .gn-panel[data-mode=cut] .gn-play-area{background:#0b0610}
 @media(orientation:landscape) and (max-height:540px) and (min-width:640px){.gn-immersive .gn-top>span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gn-immersive .gn-weapons button{flex-direction:column;gap:0;padding:2px;text-align:center}.gn-immersive .gn-weapons button>span{text-align:center}.gn-immersive .gn-weapons small{display:none}.gn-immersive .gn-blade{width:34px}}
-/* 13/12 Vinyl Cut as a DJ pinball cabinet: chrome trims, orange dot-matrix display, arcade buttons */
-.gn-panel.gn-immersive{--gn-dmd:#ff8a1e;--gn-chrome:linear-gradient(180deg,#f4f4f8,#8b8b96 45%,#3b3b44 55%,#c9c9d2);background:linear-gradient(90deg,#2a0b22 0,#0c0710 14%,#0c0710 86%,#2a0b22 100%)}
-.gn-panel.gn-immersive::before{background:radial-gradient(ellipse 70% 30% at 50% 0,#ff7a1a22,transparent 70%),repeating-linear-gradient(90deg,transparent 0 22px,#ffffff05 22px 23px)}
-.gn-immersive .gn-top{border:0;border-radius:12px;padding:3px;background:var(--gn-chrome);box-shadow:0 4px 14px #0009}
-.gn-immersive .gn-top>span{display:block;align-self:stretch;flex:1;min-width:0;padding:5px 12px;border-radius:9px;background:#0a0503;-webkit-text-fill-color:var(--gn-dmd);color:var(--gn-dmd);font-family:'Courier New',monospace;font-weight:900;font-size:13px;letter-spacing:.14em;text-shadow:0 0 6px #ff6a0099}
-.gn-immersive .gn-top small{-webkit-text-fill-color:#c9621a;color:#c9621a;font-family:'Courier New',monospace;letter-spacing:.08em}
-.gn-immersive .gn-top .outline-btn{border-radius:9px;margin-left:3px;background:linear-gradient(180deg,#ff4d6d,#b3122f);border:0;color:#fff;box-shadow:inset 0 2px 0 #ffffff66,inset 0 -3px 0 #0005;font-weight:900}
-.gn-immersive .gn-hud>span{border:0;border-radius:10px;padding:6px 10px;background:#0a0503;box-shadow:0 0 0 2px #4b4b55,0 0 0 3px #15151a,inset 0 0 18px #ff6a0018;color:#b8561a;font-family:'Courier New',monospace;font-weight:900}
-.gn-immersive .gn-hud strong,.gn-immersive .gn-hud strong.gn-combo{font-family:'Courier New',monospace;font-weight:900;color:var(--gn-dmd);text-shadow:0 0 8px #ff6a00cc;-webkit-mask-image:radial-gradient(circle,#000 58%,transparent 64%);mask-image:radial-gradient(circle,#000 58%,transparent 64%);-webkit-mask-size:3px 3px;mask-size:3px 3px}
-.gn-immersive .gn-hud small{color:#b8561a}
-.gn-immersive .gn-play-area,.gn-panel.gn-immersive .gn-play-slot .gn-play-area{border-radius:16px;box-shadow:0 0 0 3px #c9c9d2,0 0 0 5px #3b3b44,0 0 0 6px #000,0 16px 40px #000c,0 0 60px #ff3d8b30}
-.gn-immersive .gn-weapons button{border:0;border-radius:12px;background:linear-gradient(180deg,#2b2433,#16111c);box-shadow:0 0 0 2px #5a5a66,inset 0 1px 0 #ffffff22;color:#e9dcf2}
-.gn-immersive .gn-weapons button[aria-pressed=true]{background:linear-gradient(180deg,#3d1a10,#1d0b06);box-shadow:0 0 0 2px var(--gn-dmd),0 0 16px #ff8a1e66,inset 0 1px 0 #ffffff22;color:var(--gn-dmd)}
-.gn-immersive .gn-weapons button[aria-pressed=true] small{color:#ffc08a}
-.gn-immersive .gn-flow>span,.gn-immersive .gn-flow>strong{font-family:'Courier New',monospace;font-weight:900;color:var(--gn-dmd);text-shadow:0 0 6px #ff6a0099}
-.gn-immersive .gn-flow [role=meter]{height:12px;border-radius:4px;background:#0a0503;box-shadow:0 0 0 2px #4b4b55}
-.gn-immersive .gn-flow i{border-radius:2px;background:var(--gn-dmd);box-shadow:0 0 10px #ff6a00;-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 7px,transparent 7px 9px);mask-image:repeating-linear-gradient(90deg,#000 0 7px,transparent 7px 9px)}
-.gn-immersive .gn-message{font-family:'Courier New',monospace;color:var(--gn-dmd);text-shadow:0 0 6px #ff6a0080;letter-spacing:.08em}
-.gn-immersive .gn-actions .primary-btn{border-radius:999px;background:radial-gradient(ellipse 70% 60% at 50% 25%,#ff8aa0 0,#ff2d55 45%,#a80f2c 100%);box-shadow:0 0 0 3px #c9c9d2,0 0 0 5px #3b3b44,0 6px 18px #ff2d5555,inset 0 -4px 0 #0004;color:#fff;text-shadow:0 1px 0 #0006}
-.gn-immersive .gn-actions .outline-btn{border-radius:999px;border:0;background:radial-gradient(ellipse 70% 60% at 50% 25%,#6b6b78 0,#2e2e36 60%,#18181d 100%);box-shadow:0 0 0 2px #8b8b96,inset 0 -3px 0 #0005;color:#f0f0f4}
-.gn-immersive .gn-overlay>strong{background:none;-webkit-text-fill-color:var(--gn-dmd);color:var(--gn-dmd);font-family:'Courier New',monospace;font-weight:900;filter:drop-shadow(0 0 12px #ff6a00aa)}
-.gn-immersive .gn-top>span{font-size:11px;line-height:1.15;padding:3px 10px;display:flex;flex-direction:column;justify-content:center;white-space:nowrap;overflow:hidden}
-.gn-immersive .gn-top small{font-size:8px;margin-top:1px;overflow:hidden;text-overflow:ellipsis}
