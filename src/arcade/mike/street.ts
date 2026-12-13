@@ -8,9 +8,9 @@ export type Pigeon = { x: number; y: number; hx: number; hy: number; z: number; 
 export type Car = { axis: 'h' | 'v'; line: number; dir: 1 | -1; pos: number; v: number; max: number; look: number; honk: number }
 export type Street = { pigeons: Pigeon[]; cars: Car[] }
 
-/** Lanes sit this far from the middle of the avenue; traffic keeps to the right. */
-export const LANE = 24
-const SCARE = 110, CAR_LEN = 60
+/** Lanes sit this far from the middle of the avenue; traffic keeps to the right. A car is about twice as long as Mike is tall. */
+export const LANE = 32
+const SCARE = 110, CAR_LEN = 150
 
 export function makeStreet(city: CityId, rnd: () => number): Street {
   const pigeons: Pigeon[] = []
@@ -62,14 +62,14 @@ export function stepStreet(s: Street, dt: number, mx: number, my: number): { x: 
     let target = c.max
     // Brake for Mike standing on the lane, and for the car in front.
     // Mike is drawn upwards from his feet, so on an east-west avenue a car hits him from a little lower down.
-    const inLane = c.axis === 'h' ? side > -32 && side < 58 : Math.abs(side) < 34
-    if (inLane && ahead > 0 && ahead < 120) { target = 0; if (c.honk <= 0 && c.v < 40) { honks.push({ x, y }); c.honk = 2.2 } }
-    for (const o of s.cars) if (o !== c && o.axis === c.axis && o.line === c.line) { const gap = (o.pos - c.pos) * c.dir; if (gap > 0 && gap < CAR_LEN + 30) target = Math.min(target, o.v * 0.8) }
+    const inLane = c.axis === 'h' ? side > -44 && side < 85 : Math.abs(side) < 46
+    if (inLane && ahead > 0 && ahead < 190) { target = 0; if (c.honk <= 0 && c.v < 40) { honks.push({ x, y }); c.honk = 2.2 } }
+    for (const o of s.cars) if (o !== c && o.axis === c.axis && o.line === c.line) { const gap = (o.pos - c.pos) * c.dir; if (gap > 0 && gap < CAR_LEN + 40) target = Math.min(target, o.v * 0.8) }
     c.honk -= dt
     c.v += (target - c.v) * Math.min(1, dt * (target < c.v ? 6 : 1.5))
     c.pos += c.v * c.dir * dt
-    if (c.pos > MAP + 120) c.pos = -120
-    if (c.pos < -120) c.pos = MAP + 120
+    if (c.pos > MAP + 160) c.pos = -160
+    if (c.pos < -160) c.pos = MAP + 160
   }
   return honks
 }

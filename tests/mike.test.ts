@@ -175,12 +175,12 @@ test('street life: pigeons scatter from Mike, traffic keeps to its lane, brakes 
     for (let i = 0; i < 60; i++) stepStreet(s, 1 / 60, p.hx + 30, p.hy)
     assert.ok(p.z > 50)
     // Stand on a lane in front of a car: it stops short of Mike and honks.
-    const c = s.cars[0], { x, y } = carXY(c), ahead = 100
+    const c = s.cars[0], { x, y } = carXY(c), ahead = 260
     const mx = c.axis === 'h' ? x + c.dir * ahead : x, my = c.axis === 'h' ? y : y + c.dir * ahead
     let honks = 0
     for (let i = 0; i < 180; i++) honks += stepStreet(s, 1 / 60, mx, my).length
     const d = Math.hypot(carXY(c).x - mx, carXY(c).y - my)
-    assert.ok(d > 25, `car stopped ${d.toFixed(0)} from Mike`); assert.ok(honks >= 1)
-    for (const k of s.cars) assert.ok(k.pos >= -120 && k.pos <= MAP + 120)
+    assert.ok(d > 90, `car stopped ${d.toFixed(0)} from Mike`); assert.ok(honks >= 1)
+    for (const k of s.cars) assert.ok(k.pos >= -160 && k.pos <= MAP + 160)
   }
 })

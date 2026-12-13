@@ -1058,3 +1058,14 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** los coches son lo que más cuesta. En la auditoría con la CPU 4 veces más lenta: Madrid 46-48 fps y Pekín 44-50 fps. En esta sesión la referencia sin la calle dio 49 y 47 fps, con mucha variación entre pasadas. Los zombis atraviesan los coches porque son decorado.
 - **Pruebas:** `npm run build`, `npm test` (373/373, con un test nuevo de palomas, carriles, frenada y pitido), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM16.
+
+### MM17 · MIKE&MONEY · coches a escala (13/12/2026)
+- **Petición:** "Cuida la proporción".
+- **Antes:** los coches medían 60×30 unidades, más o menos lo que mide Mike de alto (unas 85).
+- **Cambio:**
+  - Los coches miden 150×60 unidades, unas 1,8 veces la altura de Mike, y ocupan su carril (a 32 del centro de la avenida).
+  - Frenan desde más lejos, mantienen más distancia y los faros iluminan más.
+  - Palomas, farolas (unas 2 veces Mike), quioscos y puestos se han revisado con la misma regla y se quedan como estaban.
+- **Riesgos:** auditoría ruidosa en esta máquina con la CPU 4 veces más lenta: Madrid 42-53 fps y Pekín 45 fps.
+- **Pruebas:** `npm run build`, `npm test` (373/373), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM17.

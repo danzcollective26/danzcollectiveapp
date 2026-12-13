@@ -354,7 +354,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       const honks = stepStreet(street, g.phase === 'playing' || g.phase === 'levelup' ? dt : 0, m.x, m.y)
       for (const h of honks) if (inView(h.x, h.y, 40) && fx.filter(f => f.kind === 'pow').length < 4) fx.push({ kind: 'pow', x: h.x, y: h.y - 40, t: 0, life: 0.7, text: HONKS[Math.floor(Math.random() * HONKS.length)], color: '#6bd5ff', r: -0.12, big: false })
       let shown = 0
-      for (const c of street.cars) { const { x, y } = carXY(c); if (inView(x, y, 60) && (!lowQuality || shown++ < 5)) { ds.push({ y: y + 12, draw: () => car(c, g.city.id === 'madrid', anim) }); const hx = x + (c.axis === 'h' ? c.dir * 32 : 0), hy = y + (c.axis === 'v' ? c.dir * 32 : 0); if (!lowQuality) light(hx, hy, 70, '#fff1c0', 0.3) } }
+      for (const c of street.cars) { const { x, y } = carXY(c); if (inView(x, y, 90) && (!lowQuality || shown++ < 5)) { ds.push({ y: y + 26, draw: () => car(c, g.city.id === 'madrid', anim) }); const hx = x + (c.axis === 'h' ? c.dir * 80 : 0), hy = y + (c.axis === 'v' ? c.dir * 80 : 0); if (!lowQuality) light(hx, hy, 110, '#fff1c0', 0.3) } }
       for (const p of street.pigeons) if (inView(p.x, p.y - p.z, 20)) ds.push({ y: p.fly ? p.y + 400 : p.y, draw: () => pigeon(p, anim) })
     }
     for (const t of g.turrets) if (inView(t.x, t.y, 30)) ds.push({ y: t.y, draw: () => { shadow(t.x, t.y + 4, 18); sprite(printer, t.x, t.y + 8, 1.1); light(t.x, t.y, 60, '#7ee08f', 0.25) } })
@@ -488,13 +488,13 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   /** Top-down cartoon car: body, windscreen, roof, headlights. Madrid's white taxis carry the red stripe. */
   function car(c: Car, madrid: boolean, anim: number) {
     const { x, y } = carXY(c), bounce = reduced || c.v < 5 ? 0 : Math.sin(anim / 60 + c.pos) * 0.6
-    blit(baked(`car|${madrid ? 1 : 0}|${c.look}|${c.axis}|${c.dir}`, 80, 80, 38, 38, () => { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.roundRect(-30 + 4, -16 + 6, 60, 32, 12); if (c.axis === 'v') { ctx.beginPath(); ctx.roundRect(-16 + 4, -30 + 6, 32, 60, 12) } ctx.fill(); carArt(madrid, c.look, c.axis, c.dir) }), x, y + bounce)
+    blit(baked(`car|${madrid ? 1 : 0}|${c.look}|${c.axis}|${c.dir}`, 180, 180, 88, 88, () => { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); if (c.axis === 'v') ctx.roundRect(-30 + 6, -76 + 8, 60, 152, 18); else ctx.roundRect(-76 + 6, -30 + 8, 152, 60, 18); ctx.fill(); carArt(madrid, c.look, c.axis, c.dir) }), x, y + bounce)
   }
   /** Top-down cartoon car: body, windscreen, roof, headlights. Madrid's white taxis carry the red stripe. */
   function carArt(madrid: boolean, look: number, axis: 'h' | 'v', dir: number) {
     const body = madrid ? TAXI_COLORS[look] : PEKIN_COLORS[look], taxi = look < 2
-    if (axis === 'v') ctx.rotate(Math.PI / 2); if (dir < 0) ctx.scale(-1, 1); ctx.scale(1.25, 1.25)
-    ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'
+    if (axis === 'v') ctx.rotate(Math.PI / 2); if (dir < 0) ctx.scale(-1, 1); ctx.scale(3.1, 2.45)
+    ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 1.1; ctx.lineJoin = 'round'
     ctx.fillStyle = body; ctx.beginPath(); ctx.roundRect(-24, -12, 48, 24, 8); ctx.fill(); ctx.stroke()
     if (madrid && taxi) { ctx.fillStyle = '#d8312a'; ctx.beginPath(); ctx.moveTo(-6, -12); ctx.lineTo(2, -12); ctx.lineTo(-6, 12); ctx.lineTo(-14, 12); ctx.closePath(); ctx.fill() }
     if (!madrid && taxi) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(-24, -2, 48, 4) }
