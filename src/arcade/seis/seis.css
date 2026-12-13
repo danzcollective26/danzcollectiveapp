@@ -333,3 +333,17 @@
 .seis-intro-quip{font-style:italic;color:#ffd38a}
 @media(prefers-reduced-motion:reduce){.seis-awards li,.seis-intro-card,.seis-inbox{animation:none}}
 .seis-table .seis-intro{background:#0b0d0cf0}
+
+/* SE-HOUSE / SE-DAILY: reglas de casa y reto del día (13/12/2026) */
+.seis-house{display:grid;gap:8px}
+.seis-house>small{font:800 10px/1.3 system-ui,sans-serif;letter-spacing:.08em;color:#c8d6cb}
+.seis-house button{display:grid;gap:3px;text-align:left;min-height:52px;padding:10px 12px;border:1px solid #91a28e66;border-radius:8px;background:#132e37;color:#f3f1dc;cursor:pointer}
+.seis-house button b{font:900 12px/1.2 system-ui,sans-serif;letter-spacing:.05em}
+.seis-house button span{font:600 11px/1.35 system-ui,sans-serif;color:#acbfb0}
+.seis-house button[aria-pressed=true]{border-color:#c8f04a;background:#c8f04a1f;box-shadow:inset 3px 0 0 #c8f04a}
+.seis-house button:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
+.seis-daily-result{display:grid;justify-items:center;gap:6px}
+.seis-daily-result p{margin:0;font:800 13px/1.4 system-ui,sans-serif;color:#e8c46a}
+.arcade-console-menu .seis-house button{text-transform:none}
+.arcade-console-menu .seis-house button[aria-pressed=true]{background:#c8f04a1f;border-color:#c8f04a;color:#f3f1dc}
+.arcade-console-menu .seis-house button[aria-pressed=true] b{color:#d9ff6b}

@@ -66,6 +66,19 @@ export type SeisState = {
   names?: string[]
   /** Pasa el móvil: the human seat that must call SEIS in the 'seis' phase. Absent means seat 0. */
   caller?: number
+  /** House rules, only in friendly games (practice or pasa el móvil). Ranked games never set them. */
+  rules?: HouseRules
+  /** Ronda encadenada: cards the current seat must take unless it answers with another Jack attack. */
+  stack?: { count: number; skip: boolean }
+}
+export type HouseRules = { chain?: boolean; barra?: boolean }
+const STACKERS: readonly Special[] = ['doble-jack', 'jack-gordo']
+const canStack = (id: number) => STACKERS.includes(cardOf(id).special as Special)
+/** Barra libre: the most cards one draw can take before giving up. */
+export const BARRA_MAX = 12
+export function withRules(state: SeisState, rules: HouseRules) {
+  if (rules.chain || rules.barra) state.rules = { ...(rules.chain ? { chain: true } : {}), ...(rules.barra ? { barra: true } : {}) }
+  return state
 }
 export type Step = { ok: true; state: SeisState } | { ok: false; error: string }
 
@@ -190,6 +203,7 @@ function canPlayPlain(state: SeisState, id: number) {
 }
 export function canPlay(state: SeisState, id: number) {
   const card = cardOf(id)
+  if (state.stack) return canStack(id)
   if (card.special !== 'jack-gordo') return canPlayPlain(state, id)
   const hand = state.players[state.current].hand
   const emergency = !hand.some(other => other !== id && canPlayPlain(state, other))
@@ -354,6 +368,15 @@ function advance(state: SeisState) {
     if (cap(state)) return
     state.covers = state.covers.filter(cover => cover.until > state.step)
     const seat = state.players[state.current]
+    if (seat.pendingDraw > 0 && state.rules?.chain && seat.hand.some(canStack)) {
+      state.stack = { count: seat.pendingDraw, skip: seat.skip }
+      seat.pendingDraw = 0
+      seat.skip = false
+      seat.resaca = false
+      say(state, `RONDA ENCADENADA: ${nameOf(state, state.current)} puede devolver con un Jack o comerse ${state.stack.count}.`)
+      state.phase = 'play'
+      return
+    }
     if (seat.pendingDraw > 0) {
       const count = seat.pendingDraw
       seat.pendingDraw = 0
@@ -466,14 +489,17 @@ function resolve(state: SeisState, special: Special | null) {
     if (!state.strobe.length) finish(state)
     return
   }
+  const carried = state.stack?.count ?? 0
+  delete state.stack
+  if (carried) say(state, `La ronda sube: ${carried + (special === 'doble-jack' ? 2 : 4)} cartas para ${nameOf(state, nextSeat(state))}.`)
   if (special === 'doble-jack') {
-    harm(state, nextSeat(state), () => { state.players[nextSeat(state)].pendingDraw += 2 })
+    harm(state, nextSeat(state), () => { state.players[nextSeat(state)].pendingDraw += 2 + carried })
     finish(state)
     return
   }
   harm(state, nextSeat(state), () => {
     const seat = state.players[nextSeat(state)]
-    seat.pendingDraw += 4
+    seat.pendingDraw += 4 + carried
     seat.skip = true
   })
   finish(state)
@@ -495,6 +521,29 @@ function dispatch(state: SeisState, action: string) {
   if (state.phase === 'over') return 'over'
   if (/^x\d$/.test(action)) return peekFine(state, Number(action.slice(1)))
   if (state.phase === 'play') {
+    if (action === 'd' && state.stack) {
+      const { count } = state.stack
+      delete state.stack
+      draw(state, state.current, count)
+      say(state, `${nameOf(state, state.current)} se come la ronda: ${count} cartas.`)
+      state.lock = null
+      finish(state)
+      return null
+    }
+    if (action === 'd' && state.rules?.barra) {
+      for (let taken = 0; taken < BARRA_MAX; taken += 1) {
+        const got = draw(state, state.current, 1)
+        if (got[0] === undefined) break
+        if (canPlay(state, got[0])) {
+          if (taken > 0) say(state, `BARRA LIBRE: ${nameOf(state, state.current)} roba ${taken + 1} hasta poder jugar.`)
+          return playCard(state, got[0])
+        }
+      }
+      state.lock = null
+      seat.missed += 1
+      finish(state)
+      return null
+    }
     if (action === 'd') {
       const got = draw(state, state.current, 1)
       if (got[0] !== undefined && canPlay(state, got[0])) return playCard(state, got[0])

@@ -54,3 +54,29 @@ function positive(value: unknown) {
 function write(progress: SeisProgress) {
   try { localStorage.setItem(KEY, JSON.stringify(progress)) } catch { /* El marcador local es opcional. */ }
 }
+
+/** SE-DAILY: the same practice table for everyone on a given day (Madrid date), 2 rivals, normal level. */
+const DAILY_KEY = 'danz-seis-daily-v1'
+export type SeisDaily = { day: string; played: number; won: boolean; best: number | null }
+
+export function dailyDay(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+}
+export function dailySeed(day: string) {
+  let hash = 2166136261
+  for (const char of `seis:${day}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0
+  return 1 + (hash % 2147483645)
+}
+export function readDaily(day = dailyDay()): SeisDaily {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DAILY_KEY) ?? '') as Partial<SeisDaily>
+    if (saved.day === day) return { day, played: positive(saved.played), won: saved.won === true, best: Number.isSafeInteger(saved.best) && Number(saved.best) > 0 ? Number(saved.best) : null }
+  } catch { /* First try today. */ }
+  return { day, played: 0, won: false, best: null }
+}
+export function recordDaily(day: string, won: boolean, turns: number) {
+  const current = readDaily(day)
+  const next: SeisDaily = { day, played: current.played + 1, won: current.won || won, best: won ? Math.min(current.best ?? turns, turns) : current.best }
+  try { localStorage.setItem(DAILY_KEY, JSON.stringify(next)) } catch { /* Kept for this session only. */ }
+  return next
+}
