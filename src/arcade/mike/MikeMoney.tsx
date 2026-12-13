@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ArcadeLobby from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { joystickVector, STICK_REACH } from '../joystick'
 import { BOSS_INFO, CITIES, cityById, type CityId } from './cities.ts'
@@ -11,7 +12,8 @@ import './mike.css'
  * MIKE&MONEY · one-character wave shooter. Mike shoots by himself; you move, pick upgrades and drop.
  * Prototype: Madrid and Beijing. Local practice only: no DANZPOINTS, records stay in this browser.
  */
-const STORE = 'danz-mike-money-v1'
+const STORE = 'danz-mike-money-v1', LAST_CITY = 'danz-arcade-lobby-mike-v1'
+const THUMBS: Record<CityId, string> = { madrid: '/arcade/mike-money/thumb-madrid-v1.webp', pekin: '/arcade/mike-money/thumb-pekin-v1.webp' }
 /** Test build: every city opens so both can be tried on the phone. The final game unlocks them in order. */
 export const TEST_OPEN_ALL = true
 
@@ -43,7 +45,9 @@ function UpgradeIcon({ id }: { id: UpgradeId }) {
 
 export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const [progress, setProgress] = useState<Progress>(() => readProgress())
-  const [cityId, setCityId] = useState<CityId>('madrid')
+  // The lobby replays the last city played or chosen.
+  const [cityId, setCityIdState] = useState<CityId>(() => { try { const saved = localStorage.getItem(LAST_CITY); return CITIES.some(c => c.id === saved) && isOpen(readProgress(), saved as CityId) ? saved as CityId : 'madrid' } catch { return 'madrid' } })
+  const setCityId = (id: CityId) => { setCityIdState(id); try { localStorage.setItem(LAST_CITY, id) } catch { /* Optional preference. */ } }
   const [hud, setHud] = useState<Hud | null>(null)
   const [paused, setPaused] = useState(false)
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
@@ -193,7 +197,14 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       </div>
     </div>}
 
-    {(!running || paused) && <div className="mike-overlay" role="dialog" aria-label="Menú de MIKE&MONEY">
+    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" eyebrow="SHOOTER DE OLEADAS · PRUEBA" art="/arcade/mike-money/lobby-madrid-v1.webp" accent="#9be564"
+      modesLabel="Ciudad" modeName={city.name} onBack={onBack}
+      modes={CITIES.filter(c => isOpen(progress, c.id)).map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
+      mode={cityId} onMode={id => setCityId(id as CityId)}
+      summary={`Ciudad ${city.number} · jefe a los ${clock(city.duration)}`}
+      help={<><h2>MIKE LO PAGA TODO.</h2><p>Las ciudades más famosas del mundo se han llenado de zombis molestos. Aguanta las oleadas, sube de nivel y acaba con el jefe de cada ciudad.</p><p>Toca y arrastra en cualquier parte para moverte; Mike dispara solo. DROP cuando la barra llegue al 100 %.</p><details><summary>TECLADO</summary><small>WASD o flechas para moverte, Espacio para el DROP, 1-2-3 para las mejoras. Práctica local, sin DANZPOINTS. El dinero es de broma.</small></details></>}
+      action={{ label: 'JUGAR AHORA', hint: `${city.name} · ${BOSS_INFO[city.boss].name} te espera`, onClick: () => start(cityId) }}/>}
+    {(paused || result) && <div className="mike-overlay" role="dialog" aria-label="Menú de MIKE&MONEY">
       <div className="mike-card">
         <span className="mike-kicker">ARCADANZ · SHOOTER DE OLEADAS · PRUEBA</span>
         {paused && running ? <>

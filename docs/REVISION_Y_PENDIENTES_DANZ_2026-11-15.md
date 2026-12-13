@@ -1069,3 +1069,17 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** auditoría ruidosa en esta máquina con la CPU 4 veces más lenta: Madrid 42-53 fps y Pekín 45 fps.
 - **Pruebas:** `npm run build`, `npm test` (373/373), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM17.
+
+### MM18 · MIKE&MONEY · pantalla previa con el menú común de ARCADANZ (13/12/2026)
+- **Petición:** del hilo de menús. El propietario eligió un menú previo común para ARCADANZ (`ArcadeLobby`, PR 155 ya en main) y se pide usarlo en MIKE&MONEY.
+- **Antes:** una tarjeta propia de Mike con el texto, las dos ciudades como botones y JUGAR.
+- **Cambio:**
+  - Se ha mezclado main en la rama.
+  - Al entrar se ve el arte a pantalla completa (una escena de Madrid con la horda, sacada del propio juego) y un JUGAR AHORA con la última ciudad jugada o elegida (guardada en este navegador).
+  - CAMBIAR abre el panel con Madrid y Pekín: miniatura, país, lema, jefe y récord.
+  - "?" muestra cómo jugar.
+  - La pausa y la pantalla de resultado siguen como estaban.
+  - Recursos nuevos (precacheados): `lobby-madrid-v1.webp` (93 KB) y dos miniaturas de 160 px.
+- **Riesgos:** el texto largo de la historia pasa a la ayuda "?".
+- **Pruebas:** `npm run build`, `npm test` (373/373), Playwright de mike, `/test` y biblioteca (30/30). El e2e de Mike usa ahora JUGAR AHORA y elige Pekín desde CAMBIAR. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM18.
