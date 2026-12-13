@@ -564,12 +564,7 @@ export class StudioController {
       if (level <= 0) {
         if (this.door?.zoneId === zone.id) {
           pill(ctx, c.x, c.y - 8, `🔒 ${zone.name.toUpperCase()}`, "#1b1b1f", "#f2c230", 11)
-          ctx.font = "700 10px system-ui, sans-serif"
-          ctx.lineWidth = 3
-          ctx.strokeStyle = "#101011"
-          ctx.strokeText(`se abre con ${this.door.text}`, c.x, c.y + 12)
-          ctx.fillStyle = "#e9e4d8"
-          ctx.fillText(`se abre con ${this.door.text}`, c.x, c.y + 12)
+          pill(ctx, c.x, c.y + 14, `con ${this.door.text}`, "#101011e6", "#e9e4d8", 10)
         } else {
           ctx.globalAlpha = 0.55
           ctx.font = "900 10px system-ui, sans-serif"

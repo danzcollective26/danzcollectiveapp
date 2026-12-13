@@ -10,9 +10,13 @@ export type StudioGoal = {
   detail: string
   /** Espacio donde se hace: la flecha del estudio apunta ahí. */
   zoneId: string
+  /** Tipo de paso, para el icono. */
+  kind: "fix" | "shelf" | "first" | "upgrade" | "cash" | "make" | "grow" | "done"
   /** Progreso opcional (have de need). */
   have?: number
   need?: number
+  /** Cómo se lee el progreso: niveles, Loops o piezas. */
+  unit?: "nv" | "loops" | "items"
 }
 
 /** Siguiente puesto que se abre y quién lo abre. */
@@ -32,15 +36,15 @@ export function studioGoal(state: IdleState, config: IdleConfig = IDLE_CONFIG): 
   const broken = state.smashed?.[0]
   if (broken) {
     const name = stationById(config, broken)?.name ?? "El puesto"
-    return { title: `Arregla ${name}`, detail: "La rata lo ha roto. Cuesta 20 Loops y vuelve a funcionar.", zoneId: broken }
+    return { title: `Arregla ${name}`, detail: "La rata lo ha roto · cuesta 20", zoneId: broken, kind: "fix" }
   }
   const goods = state.goods?.length ?? 0
   if (goods >= SHELF_LIMIT) {
-    return { title: "Vacía el estante en Envíos", detail: "Está lleno: hasta que no empaquetes nadie puede fabricar.", zoneId: "envios", have: goods, need: SHELF_LIMIT }
+    return { title: "Vacía el estante en Envíos", detail: "Lleno: nadie fabrica hasta que lo vacíes", zoneId: "envios", have: goods, need: SHELF_LIMIT, kind: "shelf", unit: "items" }
   }
   const music = state.stations.music
   if ((music?.jobsCompleted ?? 0) === 0 && goods === 0 && state.currency === 0) {
-    return { title: "Graba tu primer USB", detail: "Toca la mesa que marca la flecha o pulsa «Ir a grabar».", zoneId: "music", have: 0, need: 1 }
+    return { title: "Graba tu primer USB", detail: "Pulsa «Ir a grabar» abajo", zoneId: "music", have: 0, need: 1, kind: "first", unit: "items" }
   }
   const door = nextDoor(state, config)
   const hostLevel = door ? state.stations[door.host.id]?.level ?? 1 : 0
@@ -51,19 +55,23 @@ export function studioGoal(state: IdleState, config: IdleConfig = IDLE_CONFIG): 
       zoneId: door.host.id,
       have: hostLevel,
       need: door.level,
+      kind: "upgrade",
+      unit: "nv",
     }
   }
   if (goods >= PACK_SIZE) {
-    return { title: "Cobra en Envíos", detail: `Tienes ${goods} en el estante. Cada ${PACK_SIZE} hacen una caja que se cambia por Loops.`, zoneId: "envios" }
+    return { title: "Cobra en Envíos", detail: `Cada ${PACK_SIZE} productos = 1 caja de Loops`, zoneId: "envios", have: goods, need: SHELF_LIMIT, kind: "cash", unit: "items" }
   }
   if (door) {
     const cost = levelCost(door.host, hostLevel)
     return {
       title: goods > 0 ? `Fabrica ${PACK_SIZE - goods} más y cobra` : "Sigue fabricando",
-      detail: `Necesitas ${cost} Loops para mejorar ${door.host.name}. Al Nv ${door.level} se abre ${door.station.name}.`,
+      detail: `Ahorra para subir ${door.host.name} · al Nv ${door.level} se abre ${door.station.name}`,
       zoneId: "music",
       have: Math.min(state.currency, cost),
       need: cost,
+      kind: "make",
+      unit: "loops",
     }
   }
   const growing = config.stations.find((station) => {
@@ -71,7 +79,7 @@ export function studioGoal(state: IdleState, config: IdleConfig = IDLE_CONFIG): 
     return progress?.unlocked && progress.level < station.maxLevel
   })
   if (growing) {
-    return { title: `Sube ${growing.name}`, detail: "Cada nivel trae mueble nuevo y, al 30 y al 60, alguien del colectivo.", zoneId: growing.id }
+    return { title: `Sube ${growing.name}`, detail: "Más rápido, muebles nuevos y gente al Nv 30 y 60", zoneId: growing.id, kind: "grow" }
   }
-  return { title: "Estudio completo", detail: "Todo está al máximo. Pásate cuando quieras.", zoneId: "sala" }
+  return { title: "Estudio completo", detail: "Todo al máximo", zoneId: "sala", kind: "done" }
 }

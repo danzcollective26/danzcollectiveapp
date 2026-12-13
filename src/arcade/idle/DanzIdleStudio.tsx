@@ -35,7 +35,7 @@ import { avatarSprite, specForName, specFromLook, TEE_COLORS, type Dir } from ".
 import { StudioController, type CrewDraw } from "./studio/controller.ts"
 import { nextFurni, zoneById, ZONES } from "./studio/layout.ts"
 import { StudioView } from "./studio/StudioView.tsx"
-import { nextDoor, studioGoal } from "./studio/goal.ts"
+import { nextDoor, studioGoal, type StudioGoal } from "./studio/goal.ts"
 import {
   allPieces,
   canTour,
@@ -59,12 +59,14 @@ import {
   type Meta,
 } from "./studio/meta.ts"
 import { StudioSound } from "./studio/sound.ts"
+import { fmt, noteFrom, PixelIcon, secs, type IconName, type Note } from "./studio/ui.tsx"
 import { nightAmount } from "./studio/fx.ts"
 import { isWalk } from "./studio/layout.ts"
 import { requestArcadeFullscreen, releaseArcadeFullscreen } from "../arcadeFullscreen.ts"
 import "./studio/studio.css"
 
 const SOUND = new StudioSound()
+const GOAL_ICON: Record<StudioGoal["kind"], IconName> = { fix: "wrench", shelf: "box", first: "star", upgrade: "up", cash: "coin", make: "bolt", grow: "up", done: "star" }
 
 
 /** El juego ocupa toda la pantalla por encima de la app (y de Yeppo). */
@@ -222,7 +224,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const [cast, setCast] = useState<"new" | "edit" | null>(null)
   const [flor, setFlor] = useState<FlorPiece[]>(DANZFLOR)
   const [selected, setSelected] = useState("music")
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Note | null>(null)
   const [sheet, setSheet] = useState<Sheet>(null)
   const [soundOn, setSoundOn] = useState(true)
   const [card, setCard] = useState(() => typeof window === "undefined" || window.innerWidth >= 900)
@@ -231,7 +233,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const [coins, setCoins] = useState<Coin[]>([])
   const [shown, setShown] = useState(0)
   const [buyMode, setBuyMode] = useState<BuyMode>(1)
-  const [party, setParty] = useState<string | null>(null)
+  const [party, setParty] = useState<{ big: string; title: string; sub: string } | null>(null)
   const [tourAsk, setTourAsk] = useState(false)
   const [, setPulse] = useState(0)
   const [warning, setWarning] = useState<string | null>(null)
@@ -283,15 +285,20 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const raidAt = useRef(0)
   const lastQuip = useRef(0)
   const noteRef = useRef<string | null>(null)
+  const noteKind = useRef<string | null>(null)
+  const lastErr = useRef<{ text: string; at: number } | null>(null)
   stateRef.current = state
   soundRef.current = soundOn
   keyRef.current = storageKey
   progressRef.current = onProgress
   playerRef.current = player
 
-  const say = (text: string | null) => {
-    noteRef.current = text
-    setNotice(text)
+  const say = (text: string | Note | null) => {
+    const note = text === null ? null : typeof text === "string" ? noteFrom(text) : text
+    noteRef.current = text === null ? null : typeof text === "string" ? text : note!.title
+    noteKind.current = note?.kind ?? null
+    setNotice(note)
+    if (note?.title === "Estante vacío") ctl.float("¡Vacío!", "envios", "#ff8a6b")
   }
 
   const save = (next: IdleState, now: number) => {
@@ -341,11 +348,11 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       }
       for (const id of result.filledOrders ?? []) {
         progressRef.current?.(progressReport("order-filled", playerRef.current, { stationId: id, loops: result.state.currency }))
-        say("Encargo cerrado. El extra se avisa a la app y no se canjea aquí.")
+        say({ kind: "good", icon: "gift", title: "Encargo entregado", sub: "El extra se apunta en la app" })
       }
       if ((result.state.goods?.length ?? 0) >= SHELF_LIMIT) progressRef.current?.(progressReport("shelf-full", playerRef.current, { loops: result.state.currency }))
     }
-    if (result.newMilestones.includes("fashion-unlocked")) say("Moda está abierta. Roncero ya ha opinado del burro.")
+    if (result.newMilestones.includes("fashion-unlocked")) say({ kind: "good", icon: "lock", title: "¡Moda abierta!", sub: "Roncero ya ha opinado del burro" })
     save(result.state, now)
     return true
   }
@@ -480,7 +487,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         ctl.say("you", "Tú", "¡Fuera de aquí, rata!")
         addLoops(prize, ctl.posted ?? "envios")
         updateMeta((m) => ({ ...progressDaily(m, "rat"), ratsStopped: m.ratsStopped + 1 }))
-        say(`La has echado tú: +${prize} Loops de premio y el puesto sigue entero.`)
+        say({ kind: "good", icon: "rat", title: "¡Rata fuera!", sub: `+${fmt(prize)} Loops de premio` })
         progressRef.current?.(progressReport("raid-stopped", playerRef.current, { loops: stateRef.current.currency }))
       },
       onCrewTap: (name, zoneId) => {
@@ -488,7 +495,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         ctl.say(name, name, line?.text ?? "¡Ey! Aquí currando.")
         const role = OPERATOR_ROSTER.find((op) => op.name === name)
         const where = stationById(IDLE_CONFIG, zoneId)?.name ?? ""
-        say(role ? `${name} lleva ${where} desde el Nv ${role.at}.` : `${name}, de ${where}.`)
+        say({ kind: "info", icon: "person", title: name, sub: role ? `${where} · desde Nv ${role.at}` : where })
       },
       onRatArrive: (target) => {
         const now = performance.now()
@@ -499,7 +506,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         if (plan.stop) {
           ctl.say("Mono", "Mono", "Fuera. Y no vuelvas.")
           updateMeta((m) => ({ ...progressDaily(m, "rat"), ratsStopped: m.ratsStopped + 1 }))
-          say("Mono la echa. El puesto sigue entero.")
+          say({ kind: "good", icon: "shield", title: "Mono echa a la rata" })
           progressRef.current?.(progressReport("raid-stopped", playerRef.current, { stationId: target, loops: current.currency }))
           return
         }
@@ -508,7 +515,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         apply(result, now)
         blip(soundRef.current, 160, 0.3)
         ctl.float(`-${stolen} Loops`, target, "#ff6b6b")
-        say(`La rata rompe ${stationById(IDLE_CONFIG, target)?.name ?? "un puesto"} y se lleva ${stolen} Loops. Arréglalo por 20.`)
+        say({ kind: "bad", icon: "rat", title: `Rata en ${stationById(IDLE_CONFIG, target)?.name ?? "un puesto"}`, sub: `−${fmt(stolen)} Loops · arreglar cuesta 20` })
       },
     }
   })
@@ -536,7 +543,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           if (taken !== current) {
             stateRef.current = taken
             setState(taken)
-            say("Te pones tú a los mandos.")
+            say({ kind: "info", icon: "person", title: "Te pones tú a los mandos" })
           }
         } else if (!current.activeJob) {
           const started = startJob(current, IDLE_CONFIG, posted, now)
@@ -546,8 +553,10 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             started.state = { ...started.state, activeJob: { ...job, durationMs, totalMs: durationMs, remainingMs: durationMs } }
             blip(soundRef.current, 330, 0.06)
             apply(started, now)
-            if (noteRef.current && !noteRef.current.startsWith("Encargo")) say(null)
-          } else if (started.error && noteRef.current !== started.error) {
+            if (noteKind.current === "bad") say(null)
+            lastErr.current = null
+          } else if (started.error && lastErr.current?.text !== started.error) {
+            lastErr.current = { text: started.error, at: now }
             say(started.error)
           }
         }
@@ -590,7 +599,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           const target = targets[Math.floor(Math.random() * targets.length)]!
           ctl.startRat(target, RAID_WALK_MS)
           blip(soundRef.current, 200, 0.25)
-          say(`¡Una rata entra por la puerta hacia ${stationById(IDLE_CONFIG, target)?.name}! Tócala antes de que llegue.`)
+          say({ kind: "rat", icon: "rat", title: "¡Rata!", sub: `Va a ${stationById(IDLE_CONFIG, target)?.name} · tócala` })
         }
       }
       // charla de la gente
@@ -653,7 +662,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
 
   useEffect(() => {
     if (!notice) return
-    const timer = window.setTimeout(() => say(null), 7000)
+    const timer = window.setTimeout(() => say(null), notice.kind === "bad" || notice.kind === "rat" ? 5000 : 3200)
     return () => window.clearTimeout(timer)
   }, [notice])
 
@@ -709,10 +718,10 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const orderHave = order ? (state.goods ?? []).filter((g) => g.stationId === order.stationId && g.name === order.product).length : 0
   const goal = studioGoal(state)
   const crewHere = OPERATOR_ROSTER.filter((op) => op.stationId === station.id)
-  const product = station.id === "envios"
-    ? `Estante: ${goods}/${SHELF_LIMIT} · vale ${shelfValue(state.goods ?? [])} Loops`
+  const product: ReactNode = station.id === "envios"
+    ? <><PixelIcon name="box" size={14} /><b>{goods}/{SHELF_LIMIT}</b> en el estante · vale <PixelIcon name="coin" size={14} /><b>{fmt(shelfValue(state.goods ?? []))}</b></>
     : PRODUCERS.has(station.id) && open
-      ? `Produce ${productName(station.id, level)} · va al estante de Envíos`
+      ? <><PixelIcon name="box" size={14} />Hace <b>{productName(station.id, level)}</b> · va al estante de Envíos</>
       : open ? station.kicker : ""
 
   const plan = (() => {
@@ -732,15 +741,15 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       total = cost
     }
     const to = level + n
-    const gains: string[] = []
+    type Gain = { icon: IconName; label: string; from?: string; to: string }
+    const gains: Gain[] = []
     const d0 = jobDuration(IDLE_CONFIG, station.id, level)
     const d1 = jobDuration(IDLE_CONFIG, station.id, to)
-    const faster = d0 > 0 ? Math.round((1 - d1 / d0) * 100) : 0
-    if (faster > 0) gains.push(`+${faster}% rapidez`)
-    if (PRODUCERS.has(station.id) && productName(station.id, level) !== productName(station.id, to)) gains.push(`hace ${productName(station.id, to)}`)
-    if (stationMultiplier(to) > stationMultiplier(level)) gains.push("ventas ×2")
-    const furni = zoneById(station.id)?.furni.find((f) => f.lv > level && f.lv <= to)
-    if (furni && gains.length < 3) gains.push(`llega ${furni.label}`)
+    if (d1 < d0) gains.push({ icon: "bolt", label: "Tiempo", from: secs(d0), to: secs(d1) })
+    if (stationMultiplier(to) > stationMultiplier(level)) gains.push({ icon: "coin", label: "Ventas", from: `×${stationMultiplier(level)}`, to: `×${stationMultiplier(to)}` })
+    if (PRODUCERS.has(station.id) && productName(station.id, level) !== productName(station.id, to)) gains.push({ icon: "box", label: "Hace", from: productName(station.id, level), to: productName(station.id, to) })
+    const furni = zoneById(station.id)?.furni.filter((f) => f.lv > level && f.lv <= to).pop()
+    if (furni) gains.push({ icon: "sofa", label: "Nuevo:", to: furni.label })
     return { n, total, to, gains }
   })()
   const milestone = open ? nextMilestone(level) : null
@@ -771,14 +780,14 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     updateMeta((m) => progressDaily(m, "upgrade", bought))
     if (stationMultiplier(reached) > stationMultiplier(level)) {
       const hit = [10, 25, 50].filter((at) => at > level && at <= reached).pop()
-      setParty(`${station.name} Nv ${hit}: ¡ventas ×2!`)
+      setParty({ big: "×2", title: `${station.name} · Nv ${hit}`, sub: "Todo lo que hace vende el doble" })
       if (soundRef.current) SOUND.fanfare()
       buzz(60)
       window.setTimeout(() => setParty(null), 3200)
       updateMeta((m) => ({ ...m, celebrated: { ...m.celebrated, [station.id]: hit ?? reached } }))
     }
     const arrived = zoneById(station.id)?.furni.filter((f) => f.lv > level && f.lv <= reached).pop()
-    say(arrived ? `${station.name} sube al ${reached}. Llega ${arrived.label}.` : `${station.name} sube al ${reached}.`)
+    say({ kind: "good", icon: "up", title: `${station.name} Nv ${reached}`, sub: arrived ? `Nuevo: ${arrived.label}` : undefined })
   }
 
   const claim = (id: string) => {
@@ -786,7 +795,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     if (!reward) return
     updateMeta(() => next)
     addLoops(reward, "envios")
-    say(`Tarea cumplida: +${reward} Loops.`)
+    say({ kind: "good", icon: "check", title: "Tarea cumplida", sub: `+${fmt(reward)} Loops` })
   }
 
   const goTour = () => {
@@ -800,7 +809,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     setSelected("music")
     if (soundRef.current) SOUND.fanfare()
     const venue = venueFor(metaRef.current.tours)
-    setParty(`¡De gira a ${venue.name}! Todo vende ×${tourMultiplier(metaRef.current.tours)}`)
+    setParty({ big: `×${String(tourMultiplier(metaRef.current.tours)).replace(".", ",")}`, title: `De gira: ${venue.name}`, sub: "Todo vende más, para siempre" })
     window.setTimeout(() => setParty(null), 3600)
   }
 
@@ -817,7 +826,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           </div>
           <div className="hs-stat" aria-label={`${state.currency} Loops`}>
             <i className="hs-coin" aria-hidden="true" />
-            <span className="hs-stat-text"><strong ref={(el) => { coinRef.current = el }}>{shown}</strong><span className="hs-stat-label">{rate > 0 ? `+${rate}/MIN` : "LOOPS"}</span></span>
+            <span className="hs-stat-text"><strong ref={(el) => { coinRef.current = el }}>{fmt(shown)}</strong><span className={`hs-stat-label ${rate > 0 ? "is-rate" : ""}`}>{rate > 0 ? `+${fmt(rate)}/min` : "LOOPS"}</span></span>
           </div>
           <div className={`hs-stat ${goods >= SHELF_LIMIT ? "is-full" : ""}`} aria-label={`Estante ${goods} de ${SHELF_LIMIT}`}>
             <i className="hs-box" aria-hidden="true" />
@@ -837,16 +846,25 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             if (canvas) ctl.lookAt(goal.zoneId, canvas.clientWidth, canvas.clientHeight)
           }}
         >
-          <span className="hs-goal-kicker">AHORA</span>
-          <strong>{goal.title}</strong>
-          <em>{goal.detail}</em>
-          {goal.need ? <i className="hs-goal-bar"><b style={{ width: `${Math.min(100, Math.round(((goal.have ?? 0) / goal.need) * 100))}%` }} /></i> : null}
+          <span className={`hs-goal-ic is-${goal.kind}`}><PixelIcon name={GOAL_ICON[goal.kind]} size={24} /></span>
+          <span className="hs-goal-main">
+            <span className="hs-goal-kicker">SIGUIENTE PASO</span>
+            <strong>{goal.title}</strong>
+            <em>{goal.detail}</em>
+            {goal.need ? (
+              <span className="hs-goal-prog">
+                <i className="hs-goal-bar"><b style={{ width: `${Math.min(100, Math.round(((goal.have ?? 0) / goal.need) * 100))}%` }} /></i>
+                <span>{goal.unit === "nv" ? `Nv ${goal.have ?? 0}/${goal.need}` : `${fmt(goal.have ?? 0)}/${fmt(goal.need)}`}</span>
+              </span>
+            ) : null}
+          </span>
           {order && (
-            <small className="hs-goal-order">
-              {orderHave >= order.count
-                ? `Encargo listo: cóbralo en Envíos · +${order.reward} Loops`
-                : `Encargo · ${order.title} · ${orderHave}/${order.count} ${order.product} · +${order.reward}`}
-            </small>
+            <span className={`hs-goal-order ${orderHave >= order.count ? "is-ready" : ""}`}>
+              <PixelIcon name="gift" size={16} />
+              <span className="hs-goal-order-t">{orderHave >= order.count ? "Encargo listo · cóbralo en Envíos" : "Encargo"}</span>
+              {orderHave < order.count && <span className="hs-goal-order-n">{Math.min(orderHave, order.count)}/{order.count} {order.product}</span>}
+              <span className="hs-goal-order-r"><PixelIcon name="coin" size={12} />{fmt(order.reward)}</span>
+            </span>
           )}
         </button>
 
@@ -857,7 +875,16 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         </div>
 
         <div className="hs-bottom">
-        {(notice || warning) && <p className="hs-toast" role="status" aria-live="polite">{notice ?? warning}</p>}
+        {(() => {
+          const n = notice ?? (warning ? noteFrom(warning) : null)
+          if (!n || (party && !sheet && n.kind === "good")) return null
+          return (
+            <p key={n.title + (n.sub ?? "")} className={`hs-toast is-${n.kind}`} role="status" aria-live="polite">
+              <span className="hs-toast-ic"><PixelIcon name={n.icon} size={22} /></span>
+              <span className="hs-toast-tx"><strong>{n.title}</strong>{n.sub ? <small>{n.sub}</small> : null}</span>
+            </p>
+          )
+        })()}
         <section className={`hs-card ${card ? "" : "is-folded"}`} aria-label={`Puesto ${station.name}`}>
           <button type="button" className="hs-card-grip" onClick={() => setCard((v) => !v)} aria-label={card ? "Plegar" : "Desplegar"}>
             <span />
@@ -869,7 +896,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             </div>
             {!card && plan && (
               <button type="button" className="hs-minibuy" disabled={state.currency < plan.total} onClick={buy} aria-label={`Mejorar a Nv ${plan.to} por ${plan.total} Loops`}>
-                ⬆ <i className="hs-coin" aria-hidden="true" />{plan.total}
+                <PixelIcon name="up" size={14} /><PixelIcon name="coin" size={14} />{fmt(plan.total)}
               </button>
             )}
             {open && !smashed && (
@@ -880,38 +907,58 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           </div>
           {card && (
             <div className="hs-card-body">
-              {!open && <p className="hs-lock">🔒 {unlockHint(IDLE_CONFIG, station)}</p>}
+              {!open && <p className="hs-lock"><PixelIcon name="lock" size={16} />{noteFrom(unlockHint(IDLE_CONFIG, station)).sub ?? unlockHint(IDLE_CONFIG, station)}</p>}
               {open && (
                 <>
-                  <p className="hs-summary">{product}</p>
+                  <p className="hs-summary hs-product">{product}</p>
                   {working && <div className="hs-bar"><i style={{ width: `${pct}%` }} /></div>}
                   {smashed ? (
-                    <button type="button" className="hs-buy is-repair" disabled={state.currency < 20} onClick={() => { if (apply(repairStation(stateRef.current, station.id), performance.now())) say(`${station.name} vuelve a funcionar.`) }}>
-                      Arreglar · 20 Loops
+                    <button type="button" className="hs-buy is-repair" disabled={state.currency < 20} onClick={() => { if (apply(repairStation(stateRef.current, station.id), performance.now())) say({ kind: "good", icon: "wrench", title: `${station.name} arreglado` }) }}>
+                      <PixelIcon name="wrench" size={18} /> Arreglar · <PixelIcon name="coin" size={16} /> 20
                     </button>
                   ) : plan ? (
                     <>
                       <button type="button" className="hs-buy" disabled={state.currency < plan.total} onClick={buy}>
-                        <span>
-                          Mejorar a Nv {plan.to}
-                          {plan.gains.length ? <small>{plan.gains.join(" · ")}</small> : null}
-                        </span>
-                        <strong><i className="hs-coin" aria-hidden="true" />{plan.total}{state.currency < plan.total ? <small> faltan {plan.total - state.currency}</small> : null}</strong>
+                        <span className="hs-buy-l"><small>MEJORAR</small>Nv {level} → {plan.to}</span>
+                        <strong><PixelIcon name="coin" size={18} />{fmt(plan.total)}{state.currency < plan.total ? <small>faltan {fmt(plan.total - state.currency)}</small> : null}</strong>
                       </button>
+                      {plan.gains.length ? (
+                        <ul className="hs-gains" aria-label="Qué ganas">
+                          {plan.gains.map((g) => (
+                            <li key={g.icon + g.to}><PixelIcon name={g.icon} size={14} /><span>{g.label}</span>{g.from ? <><s>{g.from}</s><span aria-hidden="true">→</span></> : null}<b>{g.to}</b></li>
+                          ))}
+                        </ul>
+                      ) : null}
                       <div className="hs-buymode" role="group" aria-label="Cuántos niveles">
                         {([1, 10, "max"] as BuyMode[]).map((mode) => (
                           <button key={String(mode)} type="button" className={buyMode === mode ? "is-on" : ""} onClick={() => setBuyMode(mode)}>
                             {mode === "max" ? "Máx" : `×${mode}`}
                           </button>
                         ))}
-                        {milestone ? <span>×2 ventas al Nv {milestone}</span> : <span>Ventas ×{stationMultiplier(level)}</span>}
+                        {milestone ? (() => {
+                          const prev = [0, 10, 25, 50].filter((at) => at < milestone).pop() ?? 0
+                          const fill = Math.round(((level - prev) / (milestone - prev)) * 100)
+                          return (
+                            <span className="hs-mile" title={`Ventas ×${stationMultiplier(milestone)} al Nv ${milestone}`}>
+                              <i><b style={{ width: `${fill}%` }} /></i>
+                              <em>×{stationMultiplier(milestone)}</em><small>Nv {milestone}</small>
+                            </span>
+                          )
+                        })() : <span className="hs-mile is-max"><em>×{stationMultiplier(level)}</em><small>ventas</small></span>}
                       </div>
                     </>
                   ) : null}
                   {(() => {
                     const op = crewHere.find((item) => level < item.at)
-                    const parts = [upcoming && upcoming.lv > level + 1 ? `Nv ${upcoming.lv}: ${upcoming.label}` : null, op ? `Nv ${op.at}: entra ${op.name}` : null].filter(Boolean)
-                    return parts.length ? <p className="hs-facts">{parts.join(" · ")}</p> : null
+                    const chips: { icon: IconName; lv: number; text: string }[] = []
+                    if (upcoming && upcoming.lv > (plan?.to ?? level) ) chips.push({ icon: "sofa", lv: upcoming.lv, text: upcoming.label })
+                    if (op) chips.push({ icon: "person", lv: op.at, text: `entra ${op.name}` })
+                    chips.sort((x, y) => x.lv - y.lv).splice(1)
+                    return chips.length ? (
+                      <ul className="hs-next" aria-label="Próximamente">
+                        {chips.map((c) => <li key={c.icon}><PixelIcon name={c.icon} size={14} /><b>Nv {c.lv}</b>{c.text}</li>)}
+                      </ul>
+                    ) : null
                   })()}
                 </>
               )}
@@ -976,8 +1023,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                       <li key={item.id}>
                         <img src={item.src} alt="" width="32" height="32" />
                         <span>{item.name}</span>
-                        <button type="button" disabled={owned || state.currency < item.cost} onClick={() => { if (apply(buyGear(stateRef.current, item.id), performance.now())) say(`Mono ya lleva ${item.name.toLowerCase()}.`) }}>
-                          {owned ? "Lo lleva" : <><i className="hs-coin" aria-hidden="true" />{item.cost}</>}
+                        <button type="button" disabled={owned || state.currency < item.cost} onClick={() => { if (apply(buyGear(stateRef.current, item.id), performance.now())) say({ kind: "good", icon: "shield", title: `Mono estrena ${item.name.toLowerCase()}` }) }}>
+                          {owned ? <PixelIcon name="check" size={16} /> : <><PixelIcon name="coin" size={14} />{fmt(item.cost)}</>}
                         </button>
                       </li>
                     )
@@ -1000,7 +1047,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                     <small>{t.done}/{t.target}</small>
                   </div>
                   <button type="button" disabled={t.claimed || t.done < t.target} onClick={() => claim(t.id)}>
-                    {t.claimed ? "Hecha" : <><i className="hs-coin" aria-hidden="true" />{t.reward}</>}
+                    {t.claimed ? <PixelIcon name="check" size={16} /> : <><PixelIcon name="coin" size={14} />{fmt(t.reward)}</>}
                   </button>
                 </li>
               ))}
@@ -1046,18 +1093,43 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           </div>
         )}
 
-        {welcome && (
-          <div className="hs-welcome" role="dialog" aria-label="Mientras no estabas">
-            <div>
-              <span className="hs-kicker">MIENTRAS NO ESTABAS</span>
-              <strong>+{welcome.loops} Loops</strong>
-              <p>El estudio ha seguido trabajando {welcome.minutes >= 60 ? `${Math.floor(welcome.minutes / 60)} h ${welcome.minutes % 60} min` : `${welcome.minutes} min`}.{welcome.capped ? ` Cuenta hasta ${offlineCapHours(state)} h: mejora Envíos para que cuente más.` : ""}</p>
-              <button type="button" className="hs-go" onClick={() => { addLoops(welcome.loops, "envios"); setWelcome(null) }}>Cobrar</button>
+        {welcome && (() => {
+          const cap = offlineCapHours(state)
+          const envLv = state.stations.envios?.level ?? 1
+          const nextCapLv = cap < 8 ? (Math.floor(envLv / 15) + 1) * 15 : null
+          const h = Math.floor(welcome.minutes / 60)
+          const away = h > 0 ? `${h} h ${welcome.minutes % 60} min` : `${welcome.minutes} min`
+          const fill = Math.min(100, Math.round((welcome.minutes / (cap * 60)) * 100))
+          return (
+            <div className="hs-welcome" role="dialog" aria-label="Mientras no estabas">
+              <div>
+                <PixelIcon name="moon" size={40} className="hs-welcome-ic" />
+                <span className="hs-kicker">HAS VUELTO</span>
+                <h3>El estudio siguió currando</h3>
+                <div className="hs-welcome-loot"><PixelIcon name="coin" size={34} /><strong>+{fmt(welcome.loops)}</strong></div>
+                <div className="hs-welcome-time">
+                  <span><PixelIcon name="clock" size={14} /> {away}</span>
+                  <i><b style={{ width: `${fill}%` }} /></i>
+                  <span>máx {cap} h</span>
+                </div>
+                {welcome.capped && nextCapLv ? (
+                  <p className="hs-welcome-tip"><PixelIcon name="up" size={14} /> Envíos Nv {nextCapLv} → cuenta {cap + 1} h</p>
+                ) : null}
+                <button type="button" className="hs-go" onClick={() => { addLoops(welcome.loops, "envios"); setWelcome(null) }}>
+                  Cobrar <PixelIcon name="coin" size={18} /> {fmt(welcome.loops)}
+                </button>
+              </div>
             </div>
+          )
+        })()}
+
+        {party && !sheet && (
+          <div className="hs-party" role="status">
+            <b>{party.big}</b>
+            <strong>{party.title}</strong>
+            <small>{party.sub}</small>
           </div>
         )}
-
-        {party && !sheet && <p className="hs-party" role="status">{party}</p>}
 
         <div className="hs-coins" aria-hidden="true">
           {coins.map((c) => {
