@@ -65,9 +65,11 @@ function shop(state: IdleState): IdleState {
   return state
 }
 
-export function simulate(maxMinutes = 240): SimResult {
+export type SimOptions = { tours?: number; onMinute?: (state: IdleState, minute: number) => void }
+
+export function simulate(maxMinutes = 240, options: SimOptions = {}): SimResult {
   let state = createInitialState()
-  const meta = createMeta(Date.now())
+  const meta = { ...createMeta(Date.now()), tours: options.tours ?? 0 }
   const marks: Record<string, number> = {}
   let now = 0
   let where = "envios"
@@ -77,6 +79,7 @@ export function simulate(maxMinutes = 240): SimResult {
   }
   while (now < maxMinutes * 60000) {
     now += STEP_MS
+    if (options.onMinute && now % 60000 === 0) options.onMinute(state, now / 60000)
     const before = state
     const r = settle(state, IDLE_CONFIG, now)
     if (!r.error && r.state !== state) {

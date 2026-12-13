@@ -91,3 +91,13 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
   y piden un poco más cada vez. A la app solo se avisan los 5 de historia (`order-filled`).
 - Cada local de gira tiene su fondo pixel: Ibiza (sol, mar y palmeras), Sótano (ladrillo y
   bombillas) y Azotea (ciudad con ventanas encendidas).
+
+## Revisión de robustez (diciembre 2026)
+
+- La partida ya no se pierde al pasar de mil millones de Loops (antes el guardado se daba por roto
+  y se empezaba de cero). Tope de 10^15 y números cortos: 2,5MM (mil millones) y 5B (billones).
+- `tests/idle-studio-longrun.test.ts` juega 3 giras con la simulación y comprueba cada minuto que la
+  partida se guarda y se vuelve a leer igual, y que cada gira es igual o más rápida.
+- Cocina, Sala y Seguridad ya no tienen un «trabajo» falso: su botón es «Ir a…» y su efecto va solo.
+- Al abrirse un espacio nuevo sale su aviso con lo que aporta (y gana al aviso de «Nv X»).
+- Los fondos de gira que no se mueven se pintan una vez por tamaño de pantalla.

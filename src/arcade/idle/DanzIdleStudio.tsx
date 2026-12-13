@@ -77,6 +77,16 @@ import "./studio/studio.css"
 const SOUND = new StudioSound()
 const PIECE_ICON: Record<string, IconName> = { music: "disc", fashion: "tee", video: "clap", print: "trophy", sello: "stamp" }
 const TASK_ICON: Record<string, IconName> = { make: "box", pack: "gift", rat: "rat", upgrade: "up" }
+/** Qué aporta cada espacio nuevo, en una línea. */
+const OPEN_TIP: Record<string, string> = {
+  video: "Otra mesa fabricando: graba clips",
+  print: "Otra mesa fabricando: merch para el estante",
+  sello: "Otra mesa fabricando: saca singles",
+  cocina: "Ventas +4 % por cada nivel",
+  sala: "Cada visita deja propina",
+  seguridad: "Mono vigila y la rata tarda más",
+}
+
 const GOAL_ICON: Record<StudioGoal["kind"], IconName> = { fix: "wrench", shelf: "box", first: "star", upgrade: "up", cash: "coin", make: "bolt", grow: "up", tour: "trophy", done: "star" }
 
 
@@ -103,7 +113,8 @@ type Coin = { id: number; x: number; y: number }
 let coinSeq = 0
 
 const RAID_WALK_MS = 9_000
-const NEEDS_SEAT = new Set(["music", "fashion", "video", "print", "sello", "seguridad", "cocina", "sala", "envios"])
+// Cocina, Sala y Seguridad dan su efecto solas: en ellas no se «trabaja»
+const NEEDS_SEAT = new Set(["music", "fashion", "video", "print", "sello", "envios"])
 
 function levelsOf(state: IdleState) {
   const levels: Record<string, number> = {}
@@ -255,6 +266,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   metaRef.current = meta
   const earned = useRef<Array<{ t: number; n: number }>>([])
   const nextVisit = useRef(0)
+  // si al mejorar se abre un espacio, ese aviso gana al de «Nv X»
+  const openedAt = useRef(0)
   // fan VIP: aparece a ratos; si lo tocas, todo vende ×2 un minuto
   const nextVip = useRef(0)
   const vipUntil = useRef(0)
@@ -376,7 +389,17 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       }
       if ((result.state.goods?.length ?? 0) >= SHELF_LIMIT) progressRef.current?.(progressReport("shelf-full", playerRef.current, { loops: result.state.currency }))
     }
-    if (result.newMilestones.includes("fashion-unlocked")) say({ kind: "good", icon: "lock", title: "¡Moda abierta!", sub: "Roncero ya ha opinado del burro" })
+    if (result.newMilestones.includes("fashion-unlocked")) {
+      say({ kind: "good", icon: "lock", title: "¡Moda abierta!", sub: "Roncero ya ha opinado del burro" })
+      openedAt.current = performance.now()
+    }
+    for (const st of IDLE_CONFIG.stations) {
+      if (st.id === "fashion" || before.stations[st.id]?.unlocked || !result.state.stations[st.id]?.unlocked) continue
+      say({ kind: "good", icon: "lock", title: `¡${st.name} abierto!`, sub: OPEN_TIP[st.id] })
+      openedAt.current = performance.now()
+      ctl.particles.confetti(st.id)
+      if (soundRef.current) SOUND.fanfare()
+    }
     save(result.state, now)
     return true
   }
@@ -860,7 +883,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       window.setTimeout(() => setParty(null), 3200)
     }
     const arrived = zoneById(station.id)?.furni.filter((f) => f.lv > level && f.lv <= reached).pop()
-    say({ kind: "good", icon: "up", title: `${station.name} Nv ${reached}`, sub: arrived ? `Nuevo: ${arrived.label}` : undefined })
+    if (performance.now() - openedAt.current > 1500) say({ kind: "good", icon: "up", title: `${station.name} Nv ${reached}`, sub: arrived ? `Nuevo: ${arrived.label}` : undefined })
   }
 
   const claim = (id: string) => {
@@ -1008,7 +1031,9 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             )}
             {open && !smashed && (
               <button type="button" className={`hs-work ${here ? "is-here" : ""}`} onClick={() => ctl.goWork(station.id)}>
-                {here ? (working ? `${station.job.verb}… ${pct}%` : "En tu puesto") : `Ir a ${station.job.verb.toLowerCase()}`}
+                {!NEEDS_SEAT.has(station.id)
+                  ? (here ? "Estás aquí" : `Ir a ${station.name}`)
+                  : here ? (working ? `${station.job.verb}… ${pct}%` : "En tu puesto") : `Ir a ${station.job.verb.toLowerCase()}`}
               </button>
             )}
           </div>

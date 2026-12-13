@@ -224,6 +224,8 @@ export function fmt(n: number): string {
     const s = x >= 100 ? Math.floor(x).toString() : (Math.floor(x * 10) / 10).toString()
     return `${s.replace(".", ",")}${unit}`
   }
+  if (v >= 1e12) return short(v / 1e12, "B")
+  if (v >= 1e9) return short(v / 1e9, "MM")
   if (v >= 1e6) return short(v / 1e6, "M")
   if (v >= 1e4) return short(v / 1e3, "K")
   return v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")

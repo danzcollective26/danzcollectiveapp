@@ -65,6 +65,50 @@ function hexA(hex: string, a: number) {
 /** Fondo de la pantalla: degradado nocturno con luces de ciudad desenfocadas. */
 export type Scene = "estudio" | "ibiza" | "sotano" | "azotea"
 
+let layerCache: { key: string; canvas: HTMLCanvasElement } | null = null
+
+/** Lo que no se mueve del fondo de gira se pinta una vez por tamaño de pantalla. */
+function staticLayer(w: number, h: number, scene: Scene, u: number): HTMLCanvasElement {
+  const key = `${scene}:${w}x${h}`
+  if (layerCache?.key === key) return layerCache.canvas
+  const canvas = document.createElement("canvas")
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext("2d")!
+  if (scene === "sotano") {
+    const bw = u * 8
+    const bh = u * 4
+    ctx.fillStyle = "#3d1a2c"
+    ctx.globalAlpha = 0.6
+    for (let y = 0, row = 0; y < h; y += bh, row++) {
+      for (let x = (row % 2) * -bw / 2; x < w; x += bw) ctx.fillRect(x + u / 2, y + u / 2, bw - u, bh - u)
+    }
+  } else if (scene === "azotea") {
+    const snap = (v: number) => Math.round(v / u) * u
+    let x = 0
+    let i = 0
+    while (x < w) {
+      const bw = u * (10 + ((i * 7) % 12))
+      const bh = snap(h * (0.3 + ((i * 37) % 23) / 100))
+      const top = h - bh
+      ctx.globalAlpha = 1
+      ctx.fillStyle = "#070b14"
+      ctx.fillRect(x, top, bw, bh)
+      ctx.fillStyle = "#f2c230"
+      ctx.globalAlpha = 0.55
+      for (let wy = top + u * 3; wy < h - u * 2; wy += u * 4) {
+        for (let wx = x + u * 2; wx < x + bw - u * 2; wx += u * 4) {
+          if ((Math.floor(wx / u) * 31 + Math.floor(wy / u) * 17 + i) % 5 === 0) ctx.fillRect(wx, wy, u * 2, u * 2)
+        }
+      }
+      x += bw + u
+      i++
+    }
+  }
+  layerCache = { key, canvas }
+  return canvas
+}
+
 /** Fondo de cada local de gira, en píxeles grandes y en pantalla (no se mueve con la cámara). */
 function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, now: number, scene: Scene) {
   const u = Math.max(2, Math.round(w / 180))
@@ -104,15 +148,8 @@ function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, now: num
     palm(w * 0.06, 1)
     palm(w * 0.94, -1)
   } else if (scene === "sotano") {
-    // ladrillo oscuro y bombillas colgando
-    const bw = u * 8
-    const bh = u * 4
-    ctx.fillStyle = "#3d1a2c"
-    ctx.globalAlpha = 0.6
-    for (let y = 0, row = 0; y < h; y += bh, row++) {
-      for (let x = (row % 2) * -bw / 2; x < w; x += bw) ctx.fillRect(x + u / 2, y + u / 2, bw - u, bh - u)
-    }
-    ctx.globalAlpha = 1
+    // ladrillo oscuro (en caché) y bombillas colgando
+    ctx.drawImage(staticLayer(w, h, scene, u), 0, 0)
     for (let i = 0; i < 6; i++) {
       const x = snap(w * (0.1 + i * 0.16))
       const len = snap(h * (0.3 + (i % 3) * 0.06))
@@ -131,27 +168,7 @@ function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, now: num
       ctx.fillRect(snap((i * 173) % w), snap(((i * 61) % 100) / 100 * h * 0.45), u, u)
     }
     ctx.globalAlpha = 1
-    let x = 0
-    let i = 0
-    while (x < w) {
-      const bw = u * (10 + ((i * 7) % 12))
-      const bh = snap(h * (0.3 + ((i * 37) % 23) / 100))
-      const top = h - bh
-      ctx.fillStyle = "#070b14"
-      ctx.fillRect(x, top, bw, bh)
-      for (let wy = top + u * 3; wy < h - u * 2; wy += u * 4) {
-        for (let wx = x + u * 2; wx < x + bw - u * 2; wx += u * 4) {
-          const lit = (Math.floor(wx / u) * 31 + Math.floor(wy / u) * 17 + i) % 5 === 0
-          if (!lit) continue
-          ctx.fillStyle = "#f2c230"
-          ctx.globalAlpha = 0.55
-          ctx.fillRect(wx, wy, u * 2, u * 2)
-          ctx.globalAlpha = 1
-        }
-      }
-      x += bw + u
-      i++
-    }
+    ctx.drawImage(staticLayer(w, h, scene, u), 0, 0)
   }
   ctx.restore()
 }

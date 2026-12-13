@@ -85,13 +85,15 @@ function rememberMilestones(state: IdleState): IdleState {
   return { ...state, milestonesEmitted: [...state.milestonesEmitted, ...fresh] }
 }
 
+/** Tope de Loops guardados: muy por debajo del entero seguro de JavaScript. */
+export const MAX_LOOPS = 1e15
+
 export function parseIdleState(input: unknown, config: IdleConfig = IDLE_CONFIG): IdleState | null {
   if (!isRecord(input) || input.schemaVersion !== 1) return null
   if (
     typeof input.currency !== "number" ||
-    !Number.isSafeInteger(input.currency) ||
-    input.currency < 0 ||
-    input.currency > 1_000_000_000
+    !Number.isFinite(input.currency) ||
+    input.currency < 0
   ) {
     return null
   }
@@ -166,7 +168,8 @@ export function parseIdleState(input: unknown, config: IdleConfig = IDLE_CONFIG)
 
   const normalized = recomputeUnlocks(
     {
-      schemaVersion: 1, currency: input.currency, stations, activeJob, operatorJobs, goods, gear,
+      // con varias giras los Loops pasan de mil millones: se recortan, nunca se pierde la partida
+      schemaVersion: 1, currency: Math.min(MAX_LOOPS, Math.floor(input.currency)), stations, activeJob, operatorJobs, goods, gear,
       smashed: Array.isArray(input.smashed) ? input.smashed.filter((id): id is string => typeof id === "string").slice(0, 12) : [],
       duty, ordersDone, milestonesEmitted: milestones,
       orderHave: typeof input.orderHave === "number" && Number.isFinite(input.orderHave) ? Math.max(0, Math.min(100, Math.floor(input.orderHave))) : 0,
