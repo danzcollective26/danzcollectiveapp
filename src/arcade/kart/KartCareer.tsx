@@ -14,7 +14,7 @@ export default function KartCareer({career,onAction}:{career:Career;onAction:(ac
       <strong>{track.name}{event.reverse?' · INVERSO':''}</strong>
       <ol className="kart-career-table" aria-label="Clasificación de la copa">{table.map(row=><li key={row.id} className={row.id===0?'is-you':''}><span>{names[row.id]}</span><b>{row.points} PT</b></li>)}</ol>
       <button type="button" className="kart-career-quit" onClick={()=>onAction({type:'quit'})}>ABANDONAR COPA</button>
-    </div>:<SelectionReel compact label="Copa" choices={CUPS.map((c,i)=>i<=career.unlocked?{id:c.id,name:c.name,note:`${c.note} Premio: ${c.reward}.`,badge:career.won.includes(c.id)?'GANADA':career.podiums.includes(c.id)?'PODIO':`${c.events.length} CARRERAS`}:{id:c.id,name:c.name,note:`Sube al podio en ${CUPS[i-1].name} para abrirla.`,badge:'BLOQUEADA'})} value={cup.id} onChange={id=>{const i=CUPS.findIndex(c=>c.id===id);if(i<=career.unlocked)onAction({type:'cup',cup:i})}}/>}
+    </div>:<SelectionReel label="Copa" choices={CUPS.map((c,i)=>i<=career.unlocked?{id:c.id,name:c.name,note:`${c.note} Premio: ${c.reward}.`,badge:career.won.includes(c.id)?'GANADA':career.podiums.includes(c.id)?'PODIO':`${c.events.length} CARRERAS`}:{id:c.id,name:c.name,note:`Sube al podio en ${CUPS[i-1].name} para abrirla.`,badge:'BLOQUEADA'})} value={cup.id} onChange={id=>{const i=CUPS.findIndex(c=>c.id===id);if(i<=career.unlocked)onAction({type:'cup',cup:i})}}/>}
     <div className="kart-career-shop" aria-label="Taller">
       <p className="kart-career-fichas">TALLER <b>{career.fichas} FICHAS</b></p>
       {UPGRADES.map(u=>{const cost=upgradeCost(career,u.id),level=career.tune[u.id];return <div key={u.id} className="kart-career-upgrade">
