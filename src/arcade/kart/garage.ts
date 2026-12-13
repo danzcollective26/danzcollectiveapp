@@ -128,6 +128,8 @@ export const TRACK_THEMES:Record<string,TrackTheme>={
   speedway:{ground:'#5f9440',water:'#2a7f9a',curb:'#ff5a3c',road:'#c4c6c2',style:'grass',plant:'#4e7f35',props:'Speedway: césped segado, pianos rojos y placas de turbo.'},
   vinilo:{ground:'#26212c',water:'#4a1d3a',curb:'#ff6fa8',road:'#aea3b6',style:'vinyl',plant:'#5a2f4a',props:'Vinilo: platos que giran y te arrastran en las eses.'},
   terraza:{ground:'#d9c398',water:'#2fb3c4',curb:'#ba9efa',road:'#d3cab8',style:'sand',plant:'#7a9a5a',props:'Terraza: arena en el interior de las horquillas.'},
+  ocho:{ground:'#4a5058',water:'#1c3f5e',curb:'#ff8a3d',road:'#aab1b6',style:'concrete',plant:'#596a4a',props:'El Ocho: puente de hormigón sobre la pista de abajo.'},
+  cuesta:{ground:'#6f9a4c',water:'#2a7f9a',curb:'#ffd23f',road:'#c4c2b8',style:'grass',plant:'#4f7d33',props:'La Cuesta: colinas, un barranco y una pasarela de madera.'},
 }
 const mix=(a:string,b:string,t:number)=>{const p=(h:string)=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=p(a),y=p(b);return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('')}
 /** The look a circuit is drawn with: its theme, lit by the chosen time of day. */

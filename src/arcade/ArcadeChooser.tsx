@@ -41,7 +41,7 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
     </button>
     <button type="button" className="arcade-choice" onClick={() => onSelect('kart')}>
       <img src="/arcade/danzporter-cover-v1.webp" alt="" width="600" height="800" decoding="async" />
-      <span className="arcade-choice-copy"><small>03 / RACING · 5 CIRCUITOS</small><strong>DANZPORTER</strong><span>Derrapa. Suelta. Desaparece. <b>SALIR A PISTA ↗</b></span></span>
+      <span className="arcade-choice-copy"><small>03 / RACING · 7 CIRCUITOS</small><strong>DANZPORTER</strong><span>Derrapa. Suelta. Desaparece. <b>SALIR A PISTA ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice" onClick={() => onSelect('collecta')}>
       <img src="/arcade/collecta-mobile-v1.webp" alt="" width="600" height="800" decoding="async" loading="lazy" />

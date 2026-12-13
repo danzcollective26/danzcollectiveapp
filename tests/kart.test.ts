@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createRace, startRace, pauseRace, stepRace, cpuInput, TRACKS, REVERSE_TRACKS, courseOf, hazardState, pitPoint, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
+import { createRace, locate, slopeAt, startRace, pauseRace, stepRace, cpuInput, TRACKS, REVERSE_TRACKS, courseOf, hazardState, pitPoint, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
 
 const GAS:KartInput={...NO_INPUT,throttle:1}
 function advance(s:Race,time:number,frame:number,input:KartInput=GAS){let remaining=time;while(remaining>0){const dt=Math.min(remaining,frame);s=stepRace(s,[input,input],dt);remaining-=dt}return s}
@@ -14,7 +14,8 @@ test('Full-width roads leave clearance through bends and between separate sectio
     }
     for(let j=i+1;j<track.points.length;j++){
       const arc=Math.min(track.lengths[j]-track.lengths[i],track.length-(track.lengths[j]-track.lengths[i]))
-      if(arc>ROAD_WIDTH*2)assert.ok(Math.hypot(b.x-track.points[j].x,b.y-track.points[j].y)>ROAD_WIDTH+26,`${track.id}: separate barriers must not intersect`)
+      // EL OCHO's bridge: one road passes over the other, so only same-level sections must stay apart.
+      if(arc>ROAD_WIDTH*2&&Math.abs(track.z[i]-track.z[j])<20)assert.ok(Math.hypot(b.x-track.points[j].x,b.y-track.points[j].y)>ROAD_WIDTH+26,`${track.id}: separate barriers must not intersect`)
     }
   }
 })
@@ -136,3 +137,33 @@ test('Hazards bite: the forklift blocks, CO2 jets slow, sprinklers cut grip',()=
   assert.ok(turned(wet)<turned(dry)*.75,'a running sprinkler turns less than dry asphalt')
 })
 const placedOn=(s:Race)=>{const track=courseOf(s),h=track.hazards[0],p=trackPoint(track,h.at);return {...s,cars:[{...s.cars[0],x:p.x,y:p.y,angle:p.angle,progress:h.at}]}}
+test('EL OCHO: a kart on the bridge stays on the bridge and never touches karts underneath',()=>{
+  const track=TRACKS.ocho,up=track.z.indexOf(Math.max(...track.z)),at=track.lengths[up]/track.length
+  const top=trackPoint(track,at),crossing=locate(track,top,at)
+  assert.ok(crossing.z>30,'the deck is raised');assert.ok(Math.abs(crossing.progress-at)<.01,'the hint keeps the kart on its own level')
+  const under=projectTrack(track,top,at+.5);assert.ok(Math.abs(((under.progress-at+1.5)%1)-.5)>.3,'the road below is a different part of the lap')
+  // Two karts on the same x/y but at different heights do not collide.
+  let s:Race={...createRace('duel','ocho'),phase:'playing',countdown:0}
+  const below=(at+.5)%1,low=trackPoint(track,below)
+  s.cars[0]={...s.cars[0],x:top.x,y:top.y,angle:top.angle,progress:at,z:40,speed:120};s.cars[1]={...s.cars[1],x:low.x+4,y:low.y,angle:low.angle,progress:below,z:0,speed:120}
+  s=stepRace(s,[GAS,GAS],1000/60)
+  assert.equal(s.cars[0].impacts+s.cars[1].impacts,0);assert.ok((s.cars[0].z??0)>30&&(s.cars[1].z??0)<5)
+})
+test('ATAJOS: every circuit but EL OCHO has one, gravel slows without a turbo and progress keeps counting',()=>{
+  for(const track of [...Object.values(TRACKS),...Object.values(REVERSE_TRACKS)]){
+    if(track.id==='ocho'){assert.equal(track.shortcut,null);continue}
+    const sc=track.shortcut!;assert.ok(sc,`${track.id} needs an ATAJO`);assert.ok(sc.length<sc.span*track.length*(sc.surface==='gravel'?.8:.95),`${track.id}: the ATAJO is shorter than the road it skips`)
+    const mid=sc.points[Math.floor(sc.points.length/2)],where=locate(track,mid,sc.from+sc.span/2)
+    assert.ok(where.shortcut&&where.distance<1);assert.ok(Math.abs(((where.progress-(sc.from+sc.span/2)+1.5)%1)-.5)<sc.span*.3)
+    assert.equal(where.gravel,sc.surface==='gravel')
+  }
+  const track=TRACKS.dock,sc=track.shortcut!,i=Math.floor(sc.points.length/2),a=sc.points[i],b=sc.points[i+1],angle=Math.atan2(b.y-a.y,b.x-a.x),progress=locate(track,a,sc.from+sc.span/2).progress
+  const run=(boosting:number)=>{let s:Race={...createRace('time','dock'),phase:'playing',countdown:0};s.cars[0]={...s.cars[0],x:a.x,y:a.y,angle,progress,distance:progress,speed:150,boosting};return advance(s,400,1000/120).cars[0].speed}
+  assert.ok(run(0)<run(1),'a turbo carries you over the gravel')
+})
+test('LA CUESTA: climbing costs speed and the descent gives it back',()=>{
+  const track=TRACKS.cuesta,climb=[...Array(100).keys()].map(n=>n/100).find(t=>slopeAt(track,t)>.12)!,drop=[...Array(100).keys()].map(n=>n/100).find(t=>slopeAt(track,t)<-.12)!
+  assert.ok(climb!==undefined&&drop!==undefined)
+  const top=(t:number)=>{const p=trackPoint(track,t);let s:Race={...createRace('time','cuesta'),phase:'playing',countdown:0};s.cars[0]={...s.cars[0],x:p.x,y:p.y,angle:p.angle,progress:t,distance:t,speed:150};return advance(s,250,1000/120).cars[0].speed}
+  assert.ok(top(climb)<top(drop))
+})

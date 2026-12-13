@@ -25,6 +25,9 @@ function mapArt(c: CanvasRenderingContext2D, track: Track,venue:ResolvedVenue) {
   for(let y=25;y<708;y+=62){c.beginPath();c.moveTo(43,y);c.lineTo(955,y);c.stroke()}
   const path = () => {c.beginPath();track.points.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath()}
   c.lineJoin='round';c.lineCap='round'
+  // v6 ATAJO: drawn under the main road so the lap reads first.
+  const sc=track.shortcut
+  if(sc){c.beginPath();sc.points.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.strokeStyle='#050c12';c.lineWidth=sc.width+14;c.stroke();c.strokeStyle=sc.surface==='plank'?'#9b6a3c':'#b79a6c';c.lineWidth=sc.width;c.stroke();c.strokeStyle=sc.surface==='plank'?'#5a3c22':'#8a7350';c.lineWidth=2;c.setLineDash([3,9]);c.stroke();c.setLineDash([])}
   c.save();c.translate(0,10);path();c.strokeStyle='#050c12';c.lineWidth=ROAD_WIDTH+22;c.stroke();c.restore()
   path();c.strokeStyle='#738680';c.lineWidth=ROAD_WIDTH+15;c.stroke()
   // Alternating painted curbs along both sides of the asphalt.
@@ -35,6 +38,12 @@ function mapArt(c: CanvasRenderingContext2D, track: Track,venue:ResolvedVenue) {
   path();c.lineWidth=1;c.strokeStyle='#bfc9b529';c.setLineDash([7,18]);c.stroke();c.setLineDash([])
   for(const side of [-1,1])for(let n=0;n<track.length;n+=83){if(side===-1&&n/track.length>PIT_ENTRY-.01&&n/track.length<PIT_EXIT+.01)continue;const p=trackPoint(track,n/track.length),x=p.x-Math.sin(p.angle)*side*(ROAD_WIDTH/2+12),y=p.y+Math.cos(p.angle)*side*(ROAD_WIDTH/2+12);c.save();c.translate(x,y);c.rotate(p.angle);rounded(c,-11,-4,24,10,4,'#0b151a');rounded(c,-10,-6,20,7,3,side<0?venue.curb:'#a3b6ac');c.restore()}
   c.beginPath();for(let n=0;n<=40;n++){const p=pitPoint(track,n/40);n?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y)}c.strokeStyle='#87917a';c.lineWidth=44;c.stroke();c.strokeStyle='#424d49';c.lineWidth=40;c.stroke();c.strokeStyle=venue.curb;c.lineWidth=2;c.setLineDash([9,7]);c.stroke();c.setLineDash([])
+  // v6 bridge: the raised stretch is drawn again on top, with its shadow, so the crossing reads.
+  if(track.z.some(z=>z>3)){
+    const deck=(from:number,to:number,width:number,style:string|CanvasGradient)=>{c.beginPath();for(let i=from;i<=to;i++){const p=track.points[i%track.points.length];i===from?c.moveTo(p.x,p.y):c.lineTo(p.x,p.y)}c.strokeStyle=style;c.lineWidth=width;c.stroke()}
+    let start=-1
+    for(let i=0;i<=track.points.length;i++){const up=i<track.points.length&&track.z[i]>12;if(up&&start<0)start=i;if(!up&&start>=0){c.save();c.translate(10,14);deck(start,i-1,ROAD_WIDTH+18,'#050c1288');c.restore();deck(start,i-1,ROAD_WIDTH+14,'#9aa3a5');deck(start,i-1,ROAD_WIDTH,road);start=-1}}
+  }
   // v5 pads: turbo chevrons, puddles, sand or cable mats and the vinyl platters.
   for(const pad of track.pads){
     const at=(u:number,off:number)=>{const p=trackPoint(track,pad.at+pad.span*u);return [p.x-Math.sin(p.angle)*off,p.y+Math.cos(p.angle)*off] as const}

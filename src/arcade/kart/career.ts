@@ -17,8 +17,8 @@ export type Cup = { id: string; name: string; note: string; pace: number; pay: n
 export const CUPS: Cup[] = [
   { id:'bronce', name:'COPA BRONCE', note:'La crew va suave. Aprende los circuitos.', pace:.86, pay:1, events:[['dock',false],['speedway',false],['backstage',false]], reward:'ALERÓN GT' },
   { id:'plata', name:'COPA PLATA', note:'Ya no regalan nada. Pasa por el taller.', pace:.95, pay:1.4, events:[['vinilo',false],['terraza',false],['dock',true]], reward:'LLANTAS ORO' },
-  { id:'oro', name:'COPA ORO', note:'Todo en sentido inverso y la crew a fondo.', pace:1.04, pay:1.8, events:[['backstage',true],['speedway',true],['vinilo',true]], reward:'VINILO TIGRE' },
-  { id:'danz', name:'COPA DANZ', note:'La final. Sin taller completo, ni lo intentes.', pace:1.13, pay:2.3, events:[['terraza',true],['backstage',false],['vinilo',false],['speedway',true]], reward:'VINILO ESTRELLAS' },
+  { id:'oro', name:'COPA ORO', note:'La crew a fondo, inversos y EL OCHO.', pace:1.04, pay:1.8, events:[['backstage',true],['ocho',false],['vinilo',true]], reward:'VINILO TIGRE' },
+  { id:'danz', name:'COPA DANZ', note:'La final. Sin taller completo, ni lo intentes.', pace:1.13, pay:2.3, events:[['terraza',true],['cuesta',false],['vinilo',false],['ocho',true]], reward:'VINILO ESTRELLAS' },
 ]
 export const POINTS = [10, 6, 3, 1], FICHAS = [300, 200, 120, 60]
 export type CupRun = { cup: number; event: number; points: number[] }

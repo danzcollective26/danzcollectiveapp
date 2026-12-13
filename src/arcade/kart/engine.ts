@@ -4,7 +4,7 @@ import { DEFAULT_BUILD, KART_COLORS, buildKey, kartStats, normalizeBuild, type K
 export type KartMode = 'race' | 'duel' | 'time' | 'career'
 /** Modes with three CPU rivals on the grid. */
 export const withCrew = (mode: KartMode) => mode === 'race' || mode === 'career'
-export type TrackId = 'dock' | 'backstage' | 'speedway' | 'vinilo' | 'terraza'
+export type TrackId = 'dock' | 'backstage' | 'speedway' | 'vinilo' | 'terraza' | 'ocho' | 'cuesta'
 export type Point = { x: number; y: number }
 export type KartInput = { turn: number; drift: boolean; brake: boolean; throttle?:number; pit?:boolean; vector?: Point }
 export type PadKind = 'boost' | 'slick' | 'rough' | 'spin'
@@ -14,7 +14,10 @@ export type Pad = { kind: PadKind; at: number; span: number; offset: number; wid
 export type HazardKind = 'forklift' | 'co2' | 'drone' | 'arm' | 'sprinkler'
 export type Hazard = { kind: HazardKind; at: number; period: number; phase: number; side: 1 | -1 }
 export type HazardState = { kind: HazardKind; active: boolean; solid: boolean; x: number; y: number; angle: number; ax: number; ay: number; bx: number; by: number; radius: number; lateral: number; amount: number; span: number }
-export type Track = { id: TrackId; name: string; subtitle: string; points: Point[]; length: number; lengths: number[]; accent: string; pads: Pad[]; hazards: Hazard[]; reverse: boolean }
+/** ATAJO: a narrow side road between two points of the lap. Progress along it maps onto the lap it skips. */
+export type Shortcut = { name: string; points: Point[]; lengths: number[]; length: number; from: number; span: number; width: number; surface: 'gravel' | 'plank'; z: [number, number] }
+/** z: road height per point (bridges, hills). Flat circuits are all zero. */
+export type Track = { id: TrackId; name: string; subtitle: string; points: Point[]; z: number[]; length: number; lengths: number[]; accent: string; pads: Pad[]; hazards: Hazard[]; reverse: boolean; shortcut: Shortcut | null }
 export type Car = Point & {
   id: number; angle: number; speed: number; progress: number; distance: number
   laps: number; checkpoint: number; charge: number; boosting: number
@@ -23,6 +26,8 @@ export type Car = Point & {
   pitRequested:boolean; pitHeld:boolean; pit:number|null; service:number; tow:number; stops:number
   /** Career workshop levels; absent in every other mode. */
   tune?: Tune
+  /** Height above the ground (bridges, hills); 0 when absent. */
+  z?: number
 }
 export type Race = {
   mode: KartMode; track: TrackId; phase: 'ready' | 'countdown' | 'playing' | 'paused' | 'finished'
@@ -47,24 +52,24 @@ export const angleDifference = (a: number, b: number) => Math.atan2(Math.sin(a -
 
 function makeTrack(id: TrackId, name: string, subtitle: string, accent: string, nodes: number[][], reverse = false): Track {
   if (reverse) nodes = [...nodes].reverse()
-  let points: Point[] = []
+  let points: Point[] = [], z: number[] = []
   for (let i = 0; i < nodes.length; i++) {
     const [a,b,c,d] = [-1,0,1,2].map(offset => nodes[(i + offset + nodes.length) % nodes.length])
     for (let n = 0; n < 12; n++) {
       const t = n / 12, t2 = t*t, t3 = t2*t
       // A periodic cubic B-spline keeps the full-width road smooth through bends.
-      const coord = (axis: number) => ((1-3*t+3*t2-t3)*a[axis]+(4-6*t2+3*t3)*b[axis]+(1+3*t+3*t2-3*t3)*c[axis]+t3*d[axis])/6
-      points.push({ x: coord(0), y: coord(1) })
+      const coord = (axis: number) => ((1-3*t+3*t2-t3)*(a[axis]??0)+(4-6*t2+3*t3)*(b[axis]??0)+(1+3*t+3*t2-3*t3)*(c[axis]??0)+t3*(d[axis]??0))/6
+      points.push({ x: coord(0), y: coord(1) }); z.push(coord(2))
     }
   }
   // Reverse runs the same road the other way: start mirrored on the main straight so the service lane fits before the bend.
-  if (reverse) { let start = 0; points.forEach((p, i) => { if (Math.hypot(p.x-287, p.y-625) < Math.hypot(points[start].x-287, points[start].y-625)) start = i }); points = [...points.slice(start), ...points.slice(0, start)] }
+  if (reverse) { let start = 0; points.forEach((p, i) => { if (Math.hypot(p.x-287, p.y-625) < Math.hypot(points[start].x-287, points[start].y-625)) start = i }); points = [...points.slice(start), ...points.slice(0, start)]; z = [...z.slice(start), ...z.slice(0, start)] }
   const lengths = [0]
   for (let i = 0; i < points.length; i++) {
     const a = points[i], b = points[(i+1) % points.length]
     lengths.push(lengths[i] + Math.hypot(b.x-a.x,b.y-a.y))
   }
-  return { id, name, subtitle, accent, points, lengths, length: lengths.at(-1)!, pads: [], hazards: [], reverse }
+  return { id, name, subtitle, accent, points, z, lengths, length: lengths.at(-1)!, pads: [], hazards: [], reverse, shortcut: null }
 }
 const TRACK_DATA: [TrackId, string, string, string, number[][]][] = [
   ['dock', 'AFTERHOURS DOCK', 'El último ferry sale contigo.', '#c9f56d', [[740,625],[500,625],[220,580],[120,420],[155,235],[310,125],[570,120],[760,135],[825,175],[850,235],[825,295],[760,320],[620,275],[430,280],[365,310],[340,360],[360,415],[420,450],[500,465],[700,475],[820,475],[873,497],[895,550],[873,603],[820,625]]],
@@ -74,6 +79,10 @@ const TRACK_DATA: [TrackId, string, string, string, number[][]][] = [
   ['speedway', 'DROP SPEEDWAY', 'Recta a 127 BPM. Gas a fondo.', '#ffb627', [[740,625],[500,625],[260,625],[145,580],[105,470],[115,330],[150,200],[240,110],[420,95],[620,95],[780,110],[870,175],[905,290],[880,370],[850,435],[873,497],[895,550],[873,603],[820,625]]],
   ['vinilo', 'CURVA DEL VINILO', 'Dos eses, como un scratch.', '#ff6fa8', [[740,625],[500,625],[300,625],[180,625],[116,599],[90,535],[116,471],[180,445],[240,445],[295,422],[318,367],[295,312],[240,289],[180,289],[108,259],[78,187],[108,115],[180,85],[320,85],[480,85],[640,85],[780,85],[844,111],[870,175],[844,239],[780,265],[700,265],[640,290],[615,350],[640,410],[700,435],[800,445],[873,497],[895,550],[873,603],[820,625]]],
   ['terraza', 'TERRAZA 6AM', 'Tres horquillas y amanece.', '#ba9efa', [[740,625],[500,625],[300,625],[170,625],[113,602],[90,545],[113,488],[170,465],[300,465],[520,470],[670,470],[727,446],[751,389],[727,332],[670,308],[560,305],[350,310],[220,295],[150,240],[150,160],[220,105],[400,95],[600,95],[780,105],[870,160],[895,260],[890,380],[890,470],[895,550],[873,603],[820,625]]],
+  // v6: the first circuits that leave the ground. EL OCHO crosses itself on a bridge (third value = height);
+  // LA CUESTA climbs a hill, drops into a gully and climbs again.
+  ['ocho', 'EL OCHO', 'Por arriba y por abajo.', '#ff8a3d', [[740,625],[500,625],[300,625],[170,625],[103,597],[75,530],[103,463],[170,435],[240,438],[320,420,12],[410,380,32],[500,340,40],[590,300,32],[680,260,12],[760,222],[830,232],[894,204],[920,140],[894,76],[830,48],[500,48],[170,48],[106,76],[80,140],[106,204],[170,232],[240,228],[320,260],[410,300],[500,340],[590,380],[680,420],[760,458],[820,475],[873,497],[895,550],[873,603],[820,625]]],
+  ['cuesta', 'LA CUESTA', 'Sube, cae y vuelve a subir.', '#7fe0a0', [[740,625],[500,625],[300,625,4],[180,610,14],[110,540,26],[100,440,40],[110,320,52],[140,190,58],[220,110,56],[330,95,48],[390,150,34],[410,290,14],[436,354,6],[500,380,4],[564,354,6],[590,290,14],[610,150,30],[670,95,40],[790,100,44],[870,150,40],[900,250,28],[895,360,14],[890,450,4],[873,497],[895,550],[873,603],[820,625]]],
 ]
 export const TRACKS = Object.fromEntries(TRACK_DATA.map(([id, ...rest]) => [id, makeTrack(id, ...rest)])) as Record<TrackId, Track>
 export const REVERSE_TRACKS = Object.fromEntries(TRACK_DATA.map(([id, ...rest]) => [id, makeTrack(id, ...rest, true)])) as Record<TrackId, Track>
@@ -91,11 +100,19 @@ const PAD_RULES: Record<TrackId, PadRule[]> = {
   speedway: [{ kind:'boost', where:'straight', side:'alternate', count:4, length:64, width:34 }, { kind:'boost', where:'exit', side:'outside', count:2, length:54, width:32 }],
   vinilo: [{ kind:'spin', where:'bend', side:'centre', count:2, length:110, width:84, force:46 }, { kind:'boost', where:'straight', side:'centre', count:2, length:56, width:32 }],
   terraza: [{ kind:'rough', where:'bend', side:'inside', count:3, length:95, width:44 }, { kind:'boost', where:'exit', side:'outside', count:3, length:54, width:32 }],
+  ocho: [{ kind:'boost', where:'straight', side:'alternate', count:3, length:60, width:34 }, { kind:'slick', where:'bend', side:'inside', count:2, length:80, width:40 }],
+  cuesta: [{ kind:'boost', where:'exit', side:'centre', count:3, length:56, width:34 }, { kind:'rough', where:'bend', side:'outside', count:2, length:80, width:40 }],
 }
 function bendAt(track: Track, t: number) { const a = trackPoint(track, t-.012), b = trackPoint(track, t+.012); return angleDifference(b.angle, a.angle) }
+/** True where another stretch of the lap passes close by (EL OCHO's bridge): nothing is placed there. */
+export function crowded(track: Track, t: number) {
+  const p = trackPoint(track, t), d = wrap(t)*track.length
+  return track.points.some((q, i) => { const arc = Math.abs(track.lengths[i]-d); return Math.min(arc, track.length-arc) > 320 && Math.hypot(q.x-p.x, q.y-p.y) < 150 })
+}
 function spots(track: Track, where: PadRule['where']) {
   const candidates: { t: number; score: number; bend: number }[] = []
   for (let t = .18; t < .97; t += .004) {
+    if (crowded(track, t)) continue
     const bend = bendAt(track, t), after = bendAt(track, t-.03)
     const score = where === 'straight' ? (Math.abs(bend) < .07 && Math.abs(bendAt(track, t+.03)) < .13 && Math.abs(after) < .13 ? 1-Math.abs(bend) : -1)
       : where === 'bend' ? Math.abs(bend) : (Math.abs(bend) < .12 && Math.abs(after) > .25 ? Math.abs(after) : -1)
@@ -125,13 +142,44 @@ function placePads(track: Track, rules: PadRule[]): Pad[] {
 const HAZARD_RULES: Record<TrackId, { kind: HazardKind; count: number; period: number }> = {
   dock: { kind:'forklift', count:1, period:6.5 }, backstage: { kind:'co2', count:2, period:3.6 }, speedway: { kind:'drone', count:2, period:3.8 },
   vinilo: { kind:'arm', count:1, period:7 }, terraza: { kind:'sprinkler', count:2, period:5 },
+  ocho: { kind:'drone', count:2, period:4.4 }, cuesta: { kind:'sprinkler', count:2, period:5.6 },
+}
+/**
+ * v6 ATAJOS: one risky side road per circuit (EL OCHO's trick is its bridge instead). Gravel costs speed
+ * unless you arrive with a turbo; the plank over LA CUESTA's gully is narrow and unforgiving.
+ */
+const SHORTCUTS: Partial<Record<TrackId, { name: string; nodes: number[][]; width: number; surface: Shortcut['surface'] }>> = {
+  dock: { name: 'ATAJO DEL ALMACÉN', nodes: [[575,278],[490,292],[465,370],[490,448],[575,463]], width: 78, surface: 'gravel' },
+  backstage: { name: 'PASILLO DE CARGA', nodes: [[680,137],[748,165],[768,230],[748,300],[680,316]], width: 78, surface: 'gravel' },
+  speedway: { name: 'VÍA ESTRECHA', nodes: [[106,440],[125,340],[215,225],[330,135],[480,95]], width: 62, surface: 'plank' },
+  vinilo: { name: 'CALLEJÓN DEL SCRATCH', nodes: [[150,449],[203,428],[218,367],[203,306],[150,286]], width: 76, surface: 'gravel' },
+  terraza: { name: 'PASO DE LA PISCINA', nodes: [[560,470],[635,452],[658,390],[635,326],[560,307]], width: 78, surface: 'gravel' },
+  cuesta: { name: 'LA PASARELA', nodes: [[392,160],[425,200],[500,214],[575,200],[608,160]], width: 60, surface: 'plank' },
+}
+function makeShortcut(track: Track): Shortcut | null {
+  const def = SHORTCUTS[track.id]; if (!def) return null
+  let nodes = def.nodes.map(([x, y]) => ({ x, y }))
+  const a = projectTrack(track, nodes[0]), b = projectTrack(track, nodes.at(-1)!)
+  let from = a.progress, span = wrap(b.progress-a.progress)
+  if (span > .5) { nodes = nodes.reverse(); from = b.progress; span = wrap(a.progress-b.progress) }
+  const start = trackPoint(track, from), end = trackPoint(track, from+span)
+  nodes[0] = { x: start.x, y: start.y }; nodes[nodes.length-1] = { x: end.x, y: end.y }
+  // Densify so renderers get a smooth strip and the projection stays exact.
+  const points: Point[] = []
+  for (let i = 0; i < nodes.length-1; i++) {
+    const p0 = nodes[Math.max(0, i-1)], p = nodes[i], q = nodes[i+1], q1 = nodes[Math.min(nodes.length-1, i+2)], steps = Math.max(1, Math.ceil(Math.hypot(q.x-p.x, q.y-p.y)/10))
+    for (let n = 0; n < steps; n++) { const t = n/steps, t2 = t*t, t3 = t2*t, cr = (a: number, b: number, c: number, d: number) => .5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t2+(3*b-a-3*c+d)*t3); points.push({ x: cr(p0.x, p.x, q.x, q1.x), y: cr(p0.y, p.y, q.y, q1.y) }) }
+  }
+  points.push(nodes.at(-1)!)
+  const lengths = [0]; for (let i = 1; i < points.length; i++) lengths.push(lengths[i-1]+Math.hypot(points[i].x-points[i-1].x, points[i].y-points[i-1].y))
+  return { name: def.name, points, lengths, length: lengths.at(-1)!, from, span, width: def.width, surface: def.surface, z: [heightAt(track, from), heightAt(track, from+span)] }
 }
 const ARM_PIVOT = ROAD_WIDTH/2+60, ARM_REACH = 60+ROAD_WIDTH*.72
 function placeHazards(track: Track): Hazard[] {
   const rule = HAZARD_RULES[track.id], hazards: Hazard[] = []
   // Hazards want calm road (a decision, not a wall in a blind bend), clear of every pad and of each other.
   const calm: { t: number; score: number }[] = []
-  for (let t = .2; t < .95; t += .004) { const score = Math.abs(bendAt(track, t))+Math.abs(bendAt(track, t-.02))+Math.abs(bendAt(track, t+.02)); if (score < .5) calm.push({ t, score }) }
+  for (let t = .2; t < .95; t += .004) { const score = Math.abs(bendAt(track, t))+Math.abs(bendAt(track, t-.02))+Math.abs(bendAt(track, t+.02)); if (score < .5 && !crowded(track, t)) calm.push({ t, score }) }
   calm.sort((a, b) => a.score-b.score)
   for (const c of calm) {
     if (hazards.length >= rule.count) break
@@ -144,7 +192,7 @@ function placeHazards(track: Track): Hazard[] {
   }
   return hazards.sort((a, b) => a.at-b.at)
 }
-for (const track of [...Object.values(TRACKS), ...Object.values(REVERSE_TRACKS)]) { track.pads = placePads(track, PAD_RULES[track.id]); track.hazards = placeHazards(track) }
+for (const track of [...Object.values(TRACKS), ...Object.values(REVERSE_TRACKS)]) { track.pads = placePads(track, PAD_RULES[track.id]); track.hazards = placeHazards(track); track.shortcut = makeShortcut(track) }
 const SOLID: HazardKind[] = ['forklift', 'drone', 'arm']
 /** Where a hazard is at a race time (ms). Pure, so physics, CPU and every renderer agree. */
 export function hazardState(track: Track, h: Hazard, elapsed: number): HazardState {
@@ -179,9 +227,9 @@ export function hazardZoneAt(states: HazardState[], point: Point): HazardKind | 
   return null
 }
 /** The pad under a point, if any. */
-export function padAt(track: Track, point: Point): Pad | null {
+export function padAt(track: Track, point: Point, hint?: number): Pad | null {
   if (!track.pads.length) return null
-  const projection = projectTrack(track, point), road = trackPoint(track, projection.progress)
+  const projection = projectTrack(track, point, hint), road = trackPoint(track, projection.progress)
   const lateral = -(point.x-road.x)*Math.sin(road.angle)+(point.y-road.y)*Math.cos(road.angle)
   return track.pads.find(p => Math.abs(((projection.progress-p.at+1.5)%1)-.5) <= p.span/2 && Math.abs(lateral-p.offset) <= p.width/2) ?? null
 }
@@ -193,16 +241,49 @@ export function trackPoint(track: Track, progress: number): Point & { angle: num
   const t = (distance-track.lengths[index]) / (track.lengths[index+1]-track.lengths[index])
   return { x: a.x+(b.x-a.x)*t, y: a.y+(b.y-a.y)*t, angle: Math.atan2(b.y-a.y,b.x-a.x) }
 }
-export function projectTrack(track: Track, point: Point) {
+/** Road height at a lap progress. */
+export function heightAt(track: Track, progress: number): number {
+  const distance = wrap(progress)*track.length
+  let index = 0
+  while (index < track.points.length-1 && track.lengths[index+1] < distance) index++
+  const t = (distance-track.lengths[index])/(track.lengths[index+1]-track.lengths[index])
+  return track.z[index]+(track.z[(index+1)%track.z.length]-track.z[index])*t
+}
+/** Rise per unit of road, positive uphill in the direction of travel. */
+export const slopeAt = (track: Track, progress: number) => (heightAt(track, progress+10/track.length)-heightAt(track, progress-10/track.length))/20
+/**
+ * Nearest point on the lap. With a hint (the kart's last progress) only nearby road counts, so a kart
+ * on EL OCHO's bridge never snaps to the road underneath.
+ */
+export function projectTrack(track: Track, point: Point, hint?: number): Point & { progress: number; distance: number } {
   let best = { x: 0, y: 0, progress: 0, distance: Infinity }
+  const around = hint === undefined || !Number.isFinite(hint) ? -1 : wrap(hint)*track.length, window = track.length*.12
   for (let i = 0; i < track.points.length; i++) {
+    if (around >= 0) { const arc = Math.abs(track.lengths[i]-around); if (Math.min(arc, track.length-arc) > window) continue }
     const a = track.points[i], b = track.points[(i+1) % track.points.length]
     const dx = b.x-a.x, dy = b.y-a.y, length2 = dx*dx+dy*dy
     const t = clamp(((point.x-a.x)*dx+(point.y-a.y)*dy)/length2,0,1)
     const x = a.x+dx*t, y = a.y+dy*t, distance = Math.hypot(point.x-x,point.y-y)
     if (distance < best.distance) best = { x, y, distance, progress: (track.lengths[i]+Math.sqrt(length2)*t)/track.length }
   }
-  return best
+  return best.distance === Infinity ? projectTrack(track, point) : best
+}
+export type Located = { x: number; y: number; progress: number; distance: number; edge: number; z: number; slope: number; shortcut: boolean; gravel: boolean }
+/** Where a kart is: on the lap or on the ATAJO, with the barrier distance that applies there. */
+export function locate(track: Track, point: Point, hint?: number): Located {
+  const main = projectTrack(track, point, hint), edge = ROAD_WIDTH/2-KART_RADIUS
+  const onLap: Located = { ...main, edge, z: heightAt(track, main.progress), slope: slopeAt(track, main.progress), shortcut: false, gravel: false }
+  const sc = track.shortcut
+  if (!sc || hint === undefined || wrap(hint-sc.from+.04) > sc.span+.08) return onLap
+  let near = { x: 0, y: 0, u: 0, distance: Infinity }
+  for (let i = 0; i < sc.points.length-1; i++) {
+    const a = sc.points[i], b = sc.points[i+1], dx = b.x-a.x, dy = b.y-a.y, length2 = dx*dx+dy*dy
+    const t = clamp(((point.x-a.x)*dx+(point.y-a.y)*dy)/length2, 0, 1), x = a.x+dx*t, y = a.y+dy*t, distance = Math.hypot(point.x-x, point.y-y)
+    if (distance < near.distance) near = { x, y, distance, u: (sc.lengths[i]+Math.sqrt(length2)*t)/sc.length }
+  }
+  const sideEdge = sc.width/2-KART_RADIUS
+  if (near.distance-sideEdge >= main.distance-edge) return onLap
+  return { x: near.x, y: near.y, distance: near.distance, edge: sideEdge, progress: wrap(sc.from+sc.span*near.u), z: sc.z[0]+(sc.z[1]-sc.z[0])*near.u, slope: (sc.z[1]-sc.z[0])/sc.length, shortcut: true, gravel: sc.surface === 'gravel' && main.distance > edge }
 }
 /** Decor (containers, palms, floodlights) is only placed where it leaves the road and its kerbs clear. */
 export function clearOfTrack(track: Track, x: number, y: number, margin: number) { return projectTrack(track, { x, y }).distance > ROAD_WIDTH/2+margin }
@@ -298,21 +379,21 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const wanted=aiming?clamp(angleDifference(Math.atan2(vector.y,vector.x),car.angle)*1.7,-1,1):clamp(Number.isFinite(input.turn)?input.turn:0,-1,1)
     const steering=car.steering+(wanted-car.steering)*Math.min(1,dt*11*stats.grip*(.7+car.tires*.3))
     const drifting=input.drift&&Math.abs(steering)>.18&&car.speed>80&&!input.brake
-    const pad=padAt(track,car),zone=hazardZoneAt(hazards,car),grip=pad?.kind==='slick'||zone==='sprinkler'?.5:1
+    const pad=padAt(track,car,car.progress),zone=hazardZoneAt(hazards,car),grip=pad?.kind==='slick'||zone==='sprinkler'?.5:1
     let charge=drifting?Math.min(1,car.charge+dt*.7*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
     if(pad?.kind==='boost')boosting=Math.max(boosting,.6*stats.boostTime)
     if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)]*stats.boostTime;charge=0}
     const pedal=clamp(Number.isFinite(input.throttle)?input.throttle!:0,0,1)
     // Drift also applies gas, allowing steering + drift with two thumbs.
     const throttle=input.brake?0:boosting>0||input.drift?1:pedal
-    const condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(.88+car.id*.025)*(s.cpuPace??1):1)*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*throttle
+    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(.88+car.id*.025)*(s.cpuPace??1):1)*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(ground.gravel&&boosting<=0?.8:1)*clamp(1-ground.slope*1.5,.78,1.22)*throttle
     const rate=input.brake?7:throttle>0?stats.acceleration:.38
     const speed=Math.max(0,car.speed+(target-car.speed)*Math.min(1,dt*rate))
     const angle=car.angle+steering*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
     const slip=(drifting?-steering*.28*stats.drift/stats.grip:0)+(grip<1?-steering*.18:0)
     let x=car.x+Math.cos(angle+slip)*speed*dt,y=car.y+Math.sin(angle+slip)*speed*dt,nextSpeed=speed
-    if(pad?.kind==='spin'){const road=trackPoint(track,projectTrack(track,car).progress);x+=-Math.sin(road.angle)*pad.force*dt;y+=Math.cos(road.angle)*pad.force*dt}
-    const projection=projectTrack(track,{x,y}),edge=ROAD_WIDTH/2-KART_RADIUS
+    if(pad?.kind==='spin'){const road=trackPoint(track,car.progress);x+=-Math.sin(road.angle)*pad.force*dt;y+=Math.cos(road.angle)*pad.force*dt}
+    const projection=locate(track,{x,y},car.progress),edge=projection.edge
     if(projection.distance>edge){
       const nx=(x-projection.x)/projection.distance,ny=(y-projection.y)/projection.distance
       const vx=Math.cos(angle+slip)*speed,vy=Math.sin(angle+slip)*speed
@@ -331,14 +412,14 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       // Glancing hits cost little speed; head-on impacts still slow the kart.
       nextSpeed=Math.max(16,Math.min(speed,tangentSpeed*.96+Math.min(speed*.22,16)))
       charge=0
-      return updateCheckpoint({...car,x,y,angle:correctedAngle,steering,speed:nextSpeed,drifting:false,charge,boosting,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},projectTrack(track,{x,y}).progress,elapsed)
+      return updateCheckpoint({...car,x,y,z:projection.z,angle:correctedAngle,steering,speed:nextSpeed,drifting:false,charge,boosting,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},locate(track,{x,y},car.progress).progress,elapsed)
     }
-    return updateCheckpoint({...car,x,y,angle,steering,speed:nextSpeed,drifting,charge,boosting,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},projectTrack(track,{x,y}).progress,elapsed)
+    return updateCheckpoint({...car,x,y,z:projection.z,angle,steering,speed:nextSpeed,drifting,charge,boosting,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},projection.progress,elapsed)
   })
   // Separate vehicles physically; only closing impacts cause damage, never resting contact.
   for(let a=0;a<cars.length;a++)for(let b=a+1;b<cars.length;b++){
     const first=cars[a],second=cars[b],dx=second.x-first.x,dy=second.y-first.y,d=Math.hypot(dx,dy)
-    if(first.finishedAt!==null||second.finishedAt!==null||first.pit!==null||second.pit!==null||first.tow>0||second.tow>0||d>=KART_RADIUS*2||d<.001)continue
+    if(first.finishedAt!==null||second.finishedAt!==null||first.pit!==null||second.pit!==null||first.tow>0||second.tow>0||d>=KART_RADIUS*2||d<.001||Math.abs((first.z??0)-(second.z??0))>12)continue
     const nx=dx/d,ny=dy/d,closing=Math.max(0,-((Math.cos(second.angle)*second.speed-Math.cos(first.angle)*first.speed)*nx+(Math.sin(second.angle)*second.speed-Math.sin(first.angle)*first.speed)*ny))
     const push=(KART_RADIUS*2-d)/2
     cars[a]={...hit(first,closing),x:first.x-nx*push,y:first.y-ny*push}
@@ -358,7 +439,7 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
   })
   cars=cars.map(car=>{
     if(car.pit!==null||car.tow>0)return car
-    const p=projectTrack(track,car),edge=ROAD_WIDTH/2-KART_RADIUS
+    const p=locate(track,car,car.progress),edge=p.edge
     return p.distance<=edge?car:{...car,x:p.x+(car.x-p.x)*edge/p.distance,y:p.y+(car.y-p.y)*edge/p.distance}
   })
   const ended=(withCrew(s.mode)?cars[0].finishedAt!==null:cars.some(c=>c.finishedAt!==null))||elapsed>=RACE_LIMIT

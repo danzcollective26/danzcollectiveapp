@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { withCrew, courseOf, hazardState, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, type Race, type Track } from './engine'
+import { withCrew, courseOf, hazardState, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, type Race, type Track } from './engine'
 import type { KartPreferences } from './preferences'
 import { resolveVenue, type ResolvedVenue } from './garage'
 import { cabezonPose } from './bigHead'
@@ -20,7 +20,7 @@ function ribbon(track:Track,inner:number,outer:number,height:number,colored=fals
     const i=n%track.points.length,p=track.points[i],next=track.points[(i+1)%track.points.length],previous=track.points[(i-1+track.points.length)%track.points.length]
     const a=Math.atan2(next.y-previous.y,next.x-previous.x),distance=n===track.points.length?track.length:track.lengths[i]
     const color=new THREE.Color(Math.floor(distance/19)%2?'#dce4c9':accent)
-    for(const side of [inner,outer]){positions.push(p.x-500-Math.sin(a)*side,height,p.y-360+Math.cos(a)*side);uv.push(distance/110,side/40);colors.push(color.r,color.g,color.b)}
+    for(const side of [inner,outer]){positions.push(p.x-500-Math.sin(a)*side,height+track.z[i],p.y-360+Math.cos(a)*side);uv.push(distance/110,side/40);colors.push(color.r,color.g,color.b)}
     if(n<track.points.length){const base=n*2;indices.push(base,base+2,base+1,base+2,base+3,base+1)}
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));if(colored)g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();return g
@@ -70,7 +70,7 @@ function addPaddock(scene:THREE.Scene):Paddock{
 // K6: trackside life. Billboards and a DJ stage are placed outside the road (checked against every track point),
 // light chevrons mark the straights. Purely decorative: no collision, no gameplay effect.
 const BILLBOARDS:[string,string,string][]=[['DANZ','COLLECTIVE','#d9fa69'],['DANZPORTER','RACING DEPT','#ffb627'],['FUNKY FIESTA','127 BPM','#ff6fa8'],['DANZFLOR','COLECCIÓN','#2fd3e0'],['WTHIMH','EN CABINA','#ba9efa']]
-function clearOfRoad(track:Track,x:number,y:number,margin:number){return track.points.every(p=>Math.hypot(p.x-x,p.y-y)>ROAD_WIDTH/2+margin)}
+function clearOfRoad(track:Track,x:number,y:number,margin:number){return track.points.every(p=>Math.hypot(p.x-x,p.y-y)>ROAD_WIDTH/2+margin)&&(!track.shortcut||track.shortcut.points.every(p=>Math.hypot(p.x-x,p.y-y)>track.shortcut!.width/2+margin))}
 function outside(track:Track,progress:number,offset:number){
   const p=trackPoint(track,progress)
   for(const side of [1,-1]){const x=p.x-Math.sin(p.angle)*offset*side,y=p.y+Math.cos(p.angle)*offset*side;if(clearOfRoad(track,x,y,offset-ROAD_WIDTH/2-6))return {x,y,road:p}}
@@ -144,8 +144,8 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
   neon.push(tube,white)
   // Arch: the straightest stretch of the second half of the lap.
   let best=.5,bestBend=Infinity
-  for(let t=.38;t<.7;t+=.005){const a=trackPoint(track,t-.01),b=trackPoint(track,t+.01),bend=Math.abs(angleBetween(a.angle,b.angle));if(bend<bestBend){bestBend=bend;best=t}}
-  const at=trackPoint(track,best),arch=new THREE.Group();arch.position.set(at.x-500,0,at.y-360);arch.rotation.y=-at.angle
+  for(let t=.38;t<.7;t+=.005){const a=trackPoint(track,t-.01),b=trackPoint(track,t+.01),bend=Math.abs(angleBetween(a.angle,b.angle));if(bend<bestBend&&!crowded(track,t)){bestBend=bend;best=t}}
+  const at=trackPoint(track,best),arch=new THREE.Group();arch.position.set(at.x-500,heightAt(track,best),at.y-360);arch.rotation.y=-at.angle
   for(const side of [-1,1]){arch.add(box(7,62,7,steel,0,31,side*66,1.5),box(2,58,2,tube,4.2,31,side*66,.4))}
   arch.add(box(9,12,140,steel,0,66,0,1.5),box(1.6,1.6,134,tube,5,60,0,.4),box(1.6,1.6,134,tube,5,72,0,.4))
   for(const face of [1,-1]){const sign=mesh(new THREE.PlaneGeometry(116,16),new THREE.MeshBasicMaterial({map:signTexture(track.name,'DANZPORTER · CIRCUITO OFICIAL',track.accent),side:THREE.FrontSide}),face*5.2,66,0);sign.rotation.y=face*Math.PI/2;sign.castShadow=false;arch.add(sign)}
@@ -228,8 +228,8 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
 function padPatch(track:Track,pad:Pad,height:number){
   const positions:number[]=[],uv:number[]=[],indices:number[]=[],steps=12
   for(let n=0;n<=steps;n++){
-    const p=trackPoint(track,pad.at-pad.span/2+pad.span*n/steps)
-    for(const [k,side] of [[0,pad.offset-pad.width/2],[1,pad.offset+pad.width/2]]){positions.push(p.x-500-Math.sin(p.angle)*side,height,p.y-360+Math.cos(p.angle)*side);uv.push(n/steps,k)}
+    const at=pad.at-pad.span/2+pad.span*n/steps,p=trackPoint(track,at),lift=heightAt(track,at)
+    for(const [k,side] of [[0,pad.offset-pad.width/2],[1,pad.offset+pad.width/2]]){positions.push(p.x-500-Math.sin(p.angle)*side,height+lift,p.y-360+Math.cos(p.angle)*side);uv.push(n/steps,k)}
     if(n<steps){const b=n*2;indices.push(b,b+2,b+1,b+2,b+3,b+1)}
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return g
@@ -242,7 +242,7 @@ function addPads(scene:THREE.Scene,track:Track,venue:ResolvedVenue,glow:number){
   sand.wrapS=THREE.RepeatWrapping
   for(const pad of track.pads){
     if(pad.kind==='spin'){
-      const p=trackPoint(track,pad.at),disc=new THREE.Group();disc.position.set(p.x-500-Math.sin(p.angle)*pad.offset,5.35,p.y-360+Math.cos(p.angle)*pad.offset)
+      const p=trackPoint(track,pad.at),disc=new THREE.Group();disc.position.set(p.x-500-Math.sin(p.angle)*pad.offset,5.35+heightAt(track,pad.at),p.y-360+Math.cos(p.angle)*pad.offset)
       const grooves=canvasTexture(256,256,c=>{c.fillStyle='#0b0d10';c.beginPath();c.arc(128,128,126,0,Math.PI*2);c.fill();for(let r=124;r>40;r-=4){c.strokeStyle=r%12?'#22282e':'#3a434b';c.lineWidth=1.5;c.beginPath();c.arc(128,128,r,0,Math.PI*2);c.stroke()}c.fillStyle=track.accent;c.beginPath();c.arc(128,128,38,0,Math.PI*2);c.fill();c.fillStyle='#14181b';c.font='900 22px Arial';c.textAlign='center';c.fillText('DANZ',128,136);c.fillStyle='#fff8';for(let a=0;a<6;a++){c.save();c.translate(128,128);c.rotate(a*Math.PI/3);c.fillRect(56,-3,52,6);c.restore()}})
       const record=mesh(new THREE.CircleGeometry(Math.min(pad.width,ROAD_WIDTH)/2+2,48),new THREE.MeshPhysicalMaterial({map:grooves,roughness:.25,clearcoat:1,transparent:true}),0,0,0);record.rotation.x=-Math.PI/2;record.castShadow=false;disc.add(record)
       const rim=mesh(new THREE.TorusGeometry(Math.min(pad.width,ROAD_WIDTH)/2+2,.9,6,48),neonMaterial(track.accent,glow),0,.4,0);rim.rotation.x=-Math.PI/2;rim.castShadow=false;disc.add(rim)
@@ -266,6 +266,8 @@ function addHazards(scene:THREE.Scene,track:Track,glow:number){
   const zebra=canvasTexture(128,32,c=>{c.fillStyle='#111';c.fillRect(0,0,128,32);c.fillStyle='#f2c230';for(let x=-32;x<128;x+=16){c.beginPath();c.moveTo(x,0);c.lineTo(x+8,0);c.lineTo(x+24,32);c.lineTo(x+16,32);c.fill()}})
   const updates:((elapsed:number,now:number)=>void)[]=[]
   for(const h of track.hazards){
+    // Hills: each hazard sits at the road height where it lives.
+    const layer=new THREE.Group();layer.position.y=heightAt(track,h.at);layer.add(layer)
     const road=trackPoint(track,h.at),nx=-Math.sin(road.angle),ny=Math.cos(road.angle)
     if(h.kind==='forklift'){
       const t=zebra.clone();t.wrapS=THREE.RepeatWrapping;t.repeat.set(4,1);t.needsUpdate=true
@@ -274,32 +276,32 @@ function addHazards(scene:THREE.Scene,track:Track,glow:number){
       lift.add(box(20,10,16,yellow,-2,10,0,2),box(10,12,14,dark,-6,21,0,1.5),box(2,30,2,dark,8,20,-5,.4),box(2,30,2,dark,8,20,5,.4),box(10,1.4,2,chrome,14,6,-4,.3),box(10,1.4,2,chrome,14,6,4,.3))
       lift.add(box(12,8,12,new THREE.MeshStandardMaterial({color:'#8b6a43',roughness:.9}),15,11,0,1))
       for(const [x,z] of [[-8,-8],[-8,8],[5,-8],[5,8]]){const w=mesh(new THREE.CylinderGeometry(3.4,3.4,3,12),dark,x,3.4,z);w.rotation.x=Math.PI/2;lift.add(w)}
-      const beacon=mesh(new THREE.SphereGeometry(2.4,10,8),warn,-6,29,0);lift.add(beacon);scene.add(lift)
+      const beacon=mesh(new THREE.SphereGeometry(2.4,10,8),warn,-6,29,0);lift.add(beacon);layer.add(lift)
       updates.push((elapsed,now)=>{const st=hazardState(track,h,elapsed),dir=Math.sin((elapsed/1000/h.period+h.phase)*Math.PI*2)*h.side;lift.position.set(st.x-500,5,st.y-360);lift.rotation.y=-Math.atan2(ny,nx)+(dir>0?Math.PI:0);beacon.visible=Math.floor(now/260)%2===0})
     }else if(h.kind==='drone'){
       const drone=new THREE.Group(),rotors:THREE.Object3D[]=[]
       drone.add(box(12,4,12,dark,0,0,0,1.5),box(4,3,4,cyan,6,0,0,.6),mesh(new THREE.SphereGeometry(1.6,8,6),warn,-6,2,0));drone.scale.setScalar(1.5)
       for(const [x,z] of [[-9,-9],[9,-9],[9,9],[-9,9]]){drone.add(box(10,1,1.4,dark,x/2,0,z/2,.2));const r=mesh(new THREE.CylinderGeometry(5,5,.4,12),new THREE.MeshBasicMaterial({color:'#cfe7ea',transparent:true,opacity:.45,depthWrite:false}),x,2.4,z);r.castShadow=false;drone.add(r);rotors.push(r)}
-      const blob=mesh(new THREE.CircleGeometry(12,20),new THREE.MeshBasicMaterial({color:'#000',transparent:true,opacity:.35,depthWrite:false}),0,0,0);blob.rotation.x=-Math.PI/2;blob.castShadow=false;scene.add(drone,blob)
+      const blob=mesh(new THREE.CircleGeometry(12,20),new THREE.MeshBasicMaterial({color:'#000',transparent:true,opacity:.35,depthWrite:false}),0,0,0);blob.rotation.x=-Math.PI/2;blob.castShadow=false;layer.add(drone,blob)
       updates.push((elapsed,now)=>{const st=hazardState(track,h,elapsed);drone.position.set(st.x-500,24+Math.sin(now*.006)*2,st.y-360);drone.rotation.y=-road.angle;drone.rotation.z=Math.cos((elapsed/1000/h.period+h.phase)*Math.PI*2)*.25;rotors.forEach(r=>{r.scale.setScalar(.9+Math.random()*.2)});blob.position.set(st.x-500,5.4,st.y-360)})
     }else if(h.kind==='arm'){
       const base=new THREE.Group(),first=hazardState(track,h,0)
       base.position.set(first.ax-500,5,first.ay-360);base.add(mesh(new THREE.CylinderGeometry(12,14,10,20),dark,0,5,0),mesh(new THREE.CylinderGeometry(4,4,14,10),chrome,0,14,0))
       const arm=new THREE.Group();arm.position.y=18;base.add(arm)
       const length=Math.hypot(first.bx-first.ax,first.by-first.ay),bar=mesh(new THREE.CylinderGeometry(2.2,2.2,length,10),chrome,length/2,0,0);bar.rotation.z=Math.PI/2;arm.add(bar)
-      arm.add(box(16,5,10,dark,length,-3,0,1),box(3,8,3,cyan,length+4,-8,0,.4),box(10,7,7,chrome,-8,0,0,1));scene.add(base)
+      arm.add(box(16,5,10,dark,length,-3,0,1),box(3,8,3,cyan,length+4,-8,0,.4),box(10,7,7,chrome,-8,0,0,1));layer.add(base)
       updates.push(elapsed=>{const st=hazardState(track,h,elapsed);arm.rotation.y=-Math.atan2(st.by-st.ay,st.bx-st.ax)})
     }else{
       const co2=h.kind==='co2',material=new THREE.MeshBasicMaterial({color:co2?'#f4fbff':'#7fd6ff',transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:co2?THREE.NormalBlending:THREE.AdditiveBlending})
       const plumes:THREE.Mesh[]=[]
       for(const side of [-1,1]){
         const x=road.x+nx*side*(ROAD_WIDTH/2+8),y=road.y+ny*side*(ROAD_WIDTH/2+8)
-        scene.add(box(8,co2?16:6,8,co2?dark:chrome,x-500,5+(co2?8:3),y-360,1.5),mesh(new THREE.SphereGeometry(1.8,8,6),co2?cyan:warn,x-500,co2?23:12,y-360))
+        layer.add(box(8,co2?16:6,8,co2?dark:chrome,x-500,5+(co2?8:3),y-360,1.5),mesh(new THREE.SphereGeometry(1.8,8,6),co2?cyan:warn,x-500,co2?23:12,y-360))
         for(let n=0;n<(co2?1:3);n++){
           const plume=mesh(co2?new THREE.ConeGeometry(16,80,14,1,true):new THREE.CylinderGeometry(.6,.6,ROAD_WIDTH*.62,4),material,0,0,0);plume.castShadow=false;plume.renderOrder=3
           if(co2){plume.position.set(x-500,48,y-360);plume.rotation.set(Math.PI,0,0)}
           else{const lateral=side*(ROAD_WIDTH/2-ROAD_WIDTH*.31);plume.position.set(road.x+nx*lateral-500+Math.cos(road.angle)*(n-1)*14,18,road.y+ny*lateral-360+Math.sin(road.angle)*(n-1)*14);plume.rotation.set(0,-Math.atan2(ny,nx),Math.PI/2+side*.25)}
-          scene.add(plume);plumes.push(plume)
+          layer.add(plume);plumes.push(plume)
         }
       }
       const wet=mesh(stripePatch(track,h.at,co2?46:80,5.33),new THREE.MeshStandardMaterial({color:co2?'#dfe9ec':'#0d1b26',roughness:co2?1:.04,metalness:co2?0:.4,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));wet.castShadow=false;wet.renderOrder=2;scene.add(wet)
@@ -404,7 +406,9 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const transform=new THREE.Object3D();let count=0
   for(const side of [-1,1])for(let distance=0;distance<track.length-32;distance+=32){
     if(side===-1&&distance/track.length>PIT_ENTRY-.01&&distance/track.length<PIT_EXIT+.01)continue
-    const p=trackPoint(track,distance/track.length),offset=side*(ROAD_WIDTH/2+13);transform.position.copy(point(p.x-Math.sin(p.angle)*offset,p.y+Math.cos(p.angle)*offset,7));transform.rotation.y=-p.angle;transform.updateMatrix();barriers.setMatrixAt(count,transform.matrix);transform.position.y=11.1;transform.updateMatrix();caps.setMatrixAt(count,transform.matrix);caps.setColorAt(count,Math.floor(distance/32)%2?capWhite:capAccent);count++
+    const p=trackPoint(track,distance/track.length),offset=side*(ROAD_WIDTH/2+13),bx=p.x-Math.sin(p.angle)*offset,by=p.y+Math.cos(p.angle)*offset,lift=heightAt(track,distance/track.length)
+    if(track.shortcut&&track.shortcut.points.some(q=>Math.hypot(q.x-bx,q.y-by)<track.shortcut!.width/2+16))continue
+    transform.position.copy(point(bx,by,7+lift));transform.rotation.y=-p.angle;transform.updateMatrix();barriers.setMatrixAt(count,transform.matrix);transform.position.y=11.1+lift;transform.updateMatrix();caps.setMatrixAt(count,transform.matrix);caps.setColorAt(count,Math.floor(distance/32)%2?capWhite:capAccent);count++
   }
   barriers.count=caps.count=count;barriers.castShadow=shadows;barriers.receiveShadow=true;scene.add(barriers,caps)
   // Crew garage between the upper straight and the interior hairpin.
@@ -413,7 +417,9 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const roof=new THREE.InstancedMesh(new THREE.BoxGeometry(1.3,1.4,41),dark,28)
   for(let i=0;i<28;i++){transform.position.set(-128+i*9.5,49,0);transform.rotation.set(0,0,0);transform.updateMatrix();roof.setMatrixAt(i,transform.matrix)}garage.add(roof)
   for(let i=0;i<3;i++){garage.add(box(62,28,1,concrete,-82+i*81,19,18,.3));for(let j=0;j<7;j++)garage.add(box(60,.5,1,dark,-82+i*81,7+j*3.5,19,.1))}
-  const sign=mesh(new THREE.PlaneGeometry(188,38),new THREE.MeshBasicMaterial({map:signTexture('DANZPORTER',track.name,venue.curb)}),0,45,23);garage.add(sign);scene.add(garage)
+  const sign=mesh(new THREE.PlaneGeometry(188,38),new THREE.MeshBasicMaterial({map:signTexture('DANZPORTER',track.name,venue.curb)}),0,45,23);garage.add(sign)
+  // Only where it leaves the road and any ATAJO clear (not on EL OCHO or LA CUESTA).
+  if([[322,200],[450,200],[578,200]].every(([x,z])=>clearOfRoad(track,x,z,24)))scene.add(garage)
   const containerMat=new THREE.MeshStandardMaterial({color:'#8c9d83',metalness:.2,roughness:.72})
   for(const [x,z,color] of [[945,250,'#768e83'],[920,600,'#bc906d'],[80,60,'#718b7b']] as const){
     if(!clearOfRoad(track,x,z,50))continue
@@ -444,13 +450,92 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const banner=mesh(new THREE.PlaneGeometry(105,20),new THREE.MeshBasicMaterial({map:signTexture('DANZ','START / FINISH')}),5,58,0);banner.rotation.y=Math.PI/2;gantry.add(banner);scene.add(gantry)
   const gridTexture=canvasTexture(128,128,c=>{for(let y=0;y<8;y++)for(let x=0;x<8;x++){c.fillStyle=(x+y)%2?'#12252c':'#e8edd4';c.fillRect(x*16,y*16,16,16)}})
   const grid=mesh(new THREE.PlaneGeometry(15,ROAD_WIDTH-4),new THREE.MeshStandardMaterial({map:gridTexture,roughness:.9}),0,5.15,0);grid.rotation.x=-Math.PI/2;gantry.add(grid)
-  const routePoints=[];for(let d=0;d<track.length;d+=16){const p=trackPoint(track,d/track.length);routePoints.push(point(p.x,p.y,5.12))}routePoints.push(routePoints[0].clone())
+  const routePoints=[];for(let d=0;d<track.length;d+=16){const p=trackPoint(track,d/track.length);routePoints.push(point(p.x,p.y,5.12+heightAt(track,d/track.length)))}routePoints.push(routePoints[0].clone())
   const route=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePoints),new THREE.LineDashedMaterial({color:'#cedca5',transparent:true,opacity:.19,dashSize:7,gapSize:13}));route.computeLineDistances();scene.add(route)
   addPitLane(scene,track,lime,silver,dark)
+  addElevation(scene,track,concrete,dark,silver,venue)
+  addShortcut(scene,track,venue,dark)
   batchMeshes(scene)
   return {sea:seaTex}
 }
 
+/**
+ * v6 heights: EL OCHO's deck stands on pillars with guard rails; LA CUESTA's road sits on grassy banks.
+ * Flat circuits add nothing.
+ */
+function addElevation(scene:THREE.Scene,track:Track,ground:THREE.Material,dark:THREE.Material,metal:THREE.Material,venue:ResolvedVenue){
+  if(!track.z.some(z=>z>1))return
+  const bridge=track.id==='ocho',transform=new THREE.Object3D()
+  if(!bridge){
+    // Embankment: a sloped skirt from each kerb down to the ground.
+    const positions:number[]=[],indices:number[]=[],n=track.points.length
+    for(const side of [-1,1])for(let i=0;i<=n;i++){
+      const k=i%n,p=track.points[k],next=track.points[(k+1)%n],prev=track.points[(k-1+n)%n],a=Math.atan2(next.y-prev.y,next.x-prev.x),z=track.z[k]
+      const edge=side*(ROAD_WIDTH/2+7),foot=side*(ROAD_WIDTH/2+7+z*1.6)
+      positions.push(p.x-500-Math.sin(a)*edge,4.4+z,p.y-360+Math.cos(a)*edge,p.x-500-Math.sin(a)*foot,1,p.y-360+Math.cos(a)*foot)
+      if(i<n){const b=(side<0?0:(n+1))*2+i*2;indices.push(b,b+2,b+1,b+2,b+3,b+1)}
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals()
+    const bank=mesh(g,new THREE.MeshStandardMaterial({color:new THREE.Color(venue.plant).lerp(new THREE.Color(venue.ground),.35),roughness:1,side:THREE.DoubleSide}));bank.castShadow=false;scene.add(bank)
+    return
+  }
+  // Bridge: pillars under both edges and a guard rail on the deck, never standing on the road below.
+  const below=(x:number,y:number,at:number)=>track.points.some((q,i)=>{const arc=Math.abs(track.lengths[i]-at*track.length);return Math.min(arc,track.length-arc)>200&&Math.hypot(q.x-x,q.y-y)<ROAD_WIDTH/2+10})
+  const pillars=new THREE.InstancedMesh(new THREE.BoxGeometry(7,1,7),ground,120),rails=new THREE.InstancedMesh(new THREE.BoxGeometry(16,6,3),metal,160)
+  let pc=0,rc=0
+  for(let d=0;d<track.length;d+=14){
+    const at=d/track.length,z=heightAt(track,at);if(z<5)continue
+    const p=trackPoint(track,at)
+    for(const side of [-1,1]){
+      const off=side*(ROAD_WIDTH/2+2),x=p.x-Math.sin(p.angle)*off,y=p.y+Math.cos(p.angle)*off
+      transform.position.copy(point(x,y,z+7.5));transform.rotation.set(0,-p.angle,0);transform.scale.set(1,1,1);transform.updateMatrix();if(rc<160)rails.setMatrixAt(rc++,transform.matrix)
+      if(Math.round(d/14)%4===0&&z>9&&!below(x,y,at)&&pc<120){transform.position.copy(point(x,y,(z+4)/2));transform.scale.set(1,z+4,1);transform.updateMatrix();pillars.setMatrixAt(pc++,transform.matrix)}
+    }
+  }
+  pillars.count=pc;rails.count=rc;scene.add(pillars,rails)
+  // The deck's underside, so the road below reads as a tunnel.
+  const positions:number[]=[],indices:number[]=[];let rows=0
+  for(let d=0;d<=track.length;d+=8){const at=d/track.length,z=heightAt(track,at);if(z<3){if(rows){scene.add(slab());}continue}const p=trackPoint(track,at);for(const side of [-1,1])positions.push(p.x-500-Math.sin(p.angle)*side*(ROAD_WIDTH/2+7),z+1.5,p.y-360+Math.cos(p.angle)*side*(ROAD_WIDTH/2+7));if(rows){const b=(rows-1)*2;indices.push(b,b+1,b+2,b+1,b+3,b+2)}rows++}
+  function slab(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions.splice(0),3));g.setIndex(indices.splice(0));g.computeVertexNormals();rows=0;const m=mesh(g,new THREE.MeshStandardMaterial({color:'#3a4448',roughness:.9,side:THREE.DoubleSide}));m.castShadow=true;return m}
+  if(rows)scene.add(slab())
+  void dark
+}
+/** v6 ATAJO: gravel (or a narrow plank) with tyre walls, a sign at the entry and the road it cuts. */
+function addShortcut(scene:THREE.Scene,track:Track,venue:ResolvedVenue,dark:THREE.Material){
+  const sc=track.shortcut;if(!sc)return
+  const plank=sc.surface==='plank',n=sc.points.length,positions:number[]=[],uv:number[]=[],indices:number[]=[]
+  const lift=(i:number)=>sc.z[0]+(sc.z[1]-sc.z[0])*sc.lengths[i]/sc.length
+  for(let i=0;i<n;i++){
+    const p=sc.points[i],q=sc.points[Math.min(n-1,i+1)],o=sc.points[Math.max(0,i-1)],a=Math.atan2(q.y-o.y,q.x-o.x)
+    for(const side of [-1,1]){positions.push(p.x-500-Math.sin(a)*side*sc.width/2,(plank?6.4:4.85)+lift(i),p.y-360+Math.cos(a)*side*sc.width/2);uv.push(sc.lengths[i]/(plank?14:60),side<0?0:1)}
+    if(i<n-1){const b=i*2;indices.push(b,b+2,b+1,b+2,b+3,b+1)}
+  }
+  const texture=canvasTexture(128,128,c=>{
+    if(plank){for(let y=0;y<128;y+=16){c.fillStyle=y%32?'#9b6a3c':'#8a5d33';c.fillRect(0,y,128,15);c.fillStyle='#00000040';c.fillRect(0,y+15,128,1);for(const x of [10,118]){c.fillStyle='#3b2a1a';c.fillRect(x,y+6,3,3)}}}
+    else{c.fillStyle=venue.style==='stage'?'#4a4d52':'#b79a6c';c.fillRect(0,0,128,128);for(let k=0;k<900;k++){c.fillStyle=k%3?'#5a462a55':'#f3e2bf66';c.fillRect(k*37.7%128,k*91.3%128,2+k%2,2)}}
+  });texture.wrapS=texture.wrapT=THREE.RepeatWrapping;if(plank)texture.rotation=Math.PI/2
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals()
+  const surface=mesh(g,new THREE.MeshStandardMaterial({map:texture,roughness:1,side:THREE.DoubleSide}));surface.castShadow=plank;surface.receiveShadow=true;scene.add(surface)
+  // Edges: tyre stacks on gravel, rope posts on the plank. Ends stay open where it meets the road.
+  const tyre=new THREE.InstancedMesh(plank?new THREE.CylinderGeometry(1.2,1.2,12,6):new THREE.TorusGeometry(4.2,1.9,6,12),plank?new THREE.MeshStandardMaterial({color:'#5a3c22',roughness:.9}):dark,200),t=new THREE.Object3D();let count=0
+  for(let d=24;d<sc.length-24;d+=plank?14:11)for(const side of [-1,1]){
+    let i=0;while(i<n-2&&sc.lengths[i+1]<d)i++
+    const p=sc.points[i],q=sc.points[i+1],a=Math.atan2(q.y-p.y,q.x-p.x),off=side*(sc.width/2+4),x=p.x-Math.sin(a)*off,y=p.y+Math.cos(a)*off
+    if(projectTrack(track,{x,y}).distance<ROAD_WIDTH/2+6)continue
+    t.position.copy(point(x,y,(plank?12:7)+lift(i)));t.rotation.set(plank?0:Math.PI/2,0,0);t.updateMatrix();if(count<200)tyre.setMatrixAt(count++,t.matrix)
+  }
+  tyre.count=count;scene.add(tyre)
+  if(plank){
+    // The plank hangs over the gully on two trestles.
+    for(const u of [.3,.7]){const i=Math.round(u*(n-1)),p=sc.points[i],h=lift(i)+4;scene.add(box(sc.width+6,h,6,new THREE.MeshStandardMaterial({color:'#6b4a2b',roughness:.9}),p.x-500,h/2,p.y-360,1))}
+  }
+  // Sign at the entry.
+  const entry=sc.points[Math.min(n-1,4)],sign=new THREE.Group();sign.position.copy(point(entry.x,entry.y,lift(0)));const along=Math.atan2(sc.points[Math.min(n-1,6)].y-sc.points[0].y,sc.points[Math.min(n-1,6)].x-sc.points[0].x)
+  sign.rotation.y=-along;const plate=mesh(new THREE.PlaneGeometry(56,14),new THREE.MeshBasicMaterial({map:signTexture('ATAJO',sc.name,track.accent),side:THREE.DoubleSide}),0,30,0);plate.rotation.y=-Math.PI/2;sign.add(plate)
+  for(const side of [-1,1])sign.add(box(2,30,2,dark,0,15,side*(sc.width/2+4),.4))
+  sign.add(box(2,2,sc.width+10,dark,0,30-8,0,.4))
+  scene.add(sign)
+}
 function addPitLane(scene:THREE.Scene,track:Track,accent:THREE.Material,metal:THREE.Material,dark:THREE.Material){
   const positions:number[]=[],indices:number[]=[],line:THREE.Vector3[]=[]
   for(let n=0;n<=40;n++){
@@ -523,7 +608,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const lasers=night&&!lite&&stageTop?addStageLasers(scene,stageTop):null
   const smoke=lite?null:createDriftSmoke(scene)
   const paddock=lite?null:addPaddock(scene),celebration=lite?null:createCelebration(scene),crowdMatrix=new THREE.Matrix4()
-  let celebrated=false,ghost:{run:NonNullable<Race['ghost']>;root:THREE.Group;label:THREE.Sprite;material:THREE.MeshBasicMaterial}|null=null
+  let ghostProgress=0,celebrated=false,ghost:{run:NonNullable<Race['ghost']>;root:THREE.Group;label:THREE.Sprite;material:THREE.MeshBasicMaterial}|null=null
   const cars=read().cars.map((car,id)=>{
     const color=car.build.color,model=buildKart(car.build,id);if(night&&!lite)addHeadlights(model.root);model.root.add(contactShadow());if(car.build.glow&&car.build.glow!=='off')model.root.add(underglow(car.build.glow,night));scene.add(model.root)
     const label=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(256,64,c=>{c.fillStyle='#0b2029d9';c.fillRect(0,0,256,64);c.fillStyle=color;c.font='900 37px Arial';c.textAlign='center';c.fillText(withCrew(read().mode)&&id>0?`CREW ${id}`:`P${id+1}`,128,45)}),depthTest:false}));label.scale.set(39,10,1);scene.add(label)
@@ -573,9 +658,9 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     const ratio=Math.max(.3,parent.clientWidth/Math.max(1,parent.clientHeight))
     const desired=follow?Math.max(310,Math.min(480,ratio*450)):Math.max(1180,ratio*850)
     if(Math.abs(viewWidth-desired)>.1){viewWidth=reduced.matches?desired:viewWidth+(desired-viewWidth)*Math.min(1,dt/180);resize(false)}
-    target.set(follow?p.x-500+Math.cos(p.angle)*32:0,0,follow?p.y-360+Math.sin(p.angle)*32:0)
+    target.set(follow?p.x-500+Math.cos(p.angle)*32:0,follow?(p.z??0):0,follow?p.y-360+Math.sin(p.angle)*32:0)
     if(!initialized||reduced.matches){focus.copy(target);initialized=true}else focus.lerp(target,1-Math.exp(-dt/100))
-    camera.position.set(focus.x+(follow?160:0),follow?390:1050,focus.z+(follow?260:780));look.set(focus.x,0,focus.z);camera.lookAt(look)
+    camera.position.set(focus.x+(follow?160:0),(follow?390:1050)+focus.y,focus.z+(follow?260:780));look.set(focus.x,focus.y,focus.z);camera.lookAt(look)
     if(firstPerson){
       const pose=cockpitPose(p),motion=!reduced.matches&&s.phase==='playing'
       const blend=1-Math.exp(-dt/85)
@@ -594,7 +679,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       if(Math.abs(nextFov-cockpitCamera.fov)>.005){cockpitCamera.fov=nextFov;cockpitCamera.updateProjectionMatrix()}
       const bob=motion?Math.sin(now*.022)*speed*.5:0
       const shake=motion?cockpitImpact*Math.sin(now*.11)*1.6:0
-      cockpitCamera.position.copy(point(pose.x,pose.z,pose.y+bob+shake))
+      cockpitCamera.position.copy(point(pose.x,pose.z,pose.y+bob+shake+(p.z??0)))
       look.copy(cockpitCamera.position).add(new THREE.Vector3(Math.cos(cockpitHeading)*200,-Math.tan(pose.pitch)*200+shake*.7,Math.sin(cockpitHeading)*200))
       cockpitCamera.lookAt(look)
       cockpitCamera.rotateZ(motion?(p.drifting?Math.sin(now*.007)*.012:0)+cockpitImpact*Math.sin(now*.085)*.008:0)
@@ -603,8 +688,8 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     if(parent.dataset.projection!==projection)parent.dataset.projection=projection
     s.cars.forEach((car,id)=>{
       const model=cars[id],x=car.x-500,z=car.y-360,turn=Math.atan2(Math.sin(car.angle-model.previousAngle),Math.cos(car.angle-model.previousAngle));model.previousAngle=car.angle
-      model.root.position.set(x,5,z);model.root.rotation.y=-car.angle;model.root.rotation.x=car.drifting&&!reduced.matches?Math.sin(now*.02)*.025:0
-      model.root.visible=!(firstPerson&&id===0)&&(car.finishedAt===null||s.phase==='finished');model.label.visible=model.root.visible;model.label.position.set(x,53,z)
+      const lift=car.z??0;model.root.position.set(x,5+lift,z);model.root.rotation.y=-car.angle;model.root.rotation.x=car.drifting&&!reduced.matches?Math.sin(now*.02)*.025:0;model.root.rotation.z=car.pit===null?Math.atan(slopeAt(courseOf(s),car.progress)):0
+      model.root.visible=!(firstPerson&&id===0)&&(car.finishedAt===null||s.phase==='finished');model.label.visible=model.root.visible;model.label.position.set(x,53+lift,z)
       model.wheels.forEach(w=>{w.rotation.z-=car.speed*dt/1000/6.7});model.front.forEach(w=>{w.rotation.y=-Math.max(-.38,Math.min(.38,turn*12))})
       if(model.lastHealth!==car.health){model.lastHealth=car.health;model.paint.color.set(car.build.color).lerp(new THREE.Color('#5b4b3b'),(1-car.health)*.6)}
       model.bumper.rotation.z=(1-car.health)*.25;model.bumper.position.y=5-(1-car.health)*2;model.bumper.visible=car.health>.22
@@ -656,7 +741,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       }
       const at=ghostAt(s.ghost,s.elapsed),show=Boolean(at)&&!at!.done&&['playing','countdown'].includes(s.phase)
       ghost.root.visible=ghost.label.visible=show
-      if(at&&show){ghost.root.position.set(at.x-500,5.2,at.y-360);ghost.root.rotation.y=-at.angle;ghost.label.position.set(at.x-500,50,at.y-360)}
+      if(at&&show){const g=projectTrack(courseOf(s),at,ghostProgress);ghostProgress=g.progress;const lift=heightAt(courseOf(s),g.progress);ghost.root.position.set(at.x-500,5.2+lift,at.y-360);ghost.root.rotation.y=-at.angle;ghost.label.position.set(at.x-500,50+lift,at.y-360)}
     }else if(ghost){ghost.root.visible=ghost.label.visible=false}
     if(!reduced.matches){pads.spinners.forEach(d=>{d.rotation.y=now*.0024*(d.userData.platter as number)});pads.flashes.forEach(m=>{m.map!.offset.x=-now*.0016})}
     if(!reduced.matches){venueArt.sea.offset.set(now*.000006,now*.000004);landmarks?.spin.forEach((o,i)=>{if(o instanceof THREE.Mesh&&o.geometry.type==='PlaneGeometry'){const map=(o.material as THREE.MeshStandardMaterial).map;map?.offset.set(now*.00004,0)}else if(o.userData.bob!==undefined){o.position.y=o.userData.bob+Math.sin(now*.0012)*1.6;o.rotation.x=Math.sin(now*.0009)*.012}else if(o.userData.sweep){o.rotation.y=now*.0011+i*Math.PI/2;o.rotation.z=.45+Math.sin(now*.0017+i)*.25}else o.rotation.y=now*(i%2?.0009:.0021)})}

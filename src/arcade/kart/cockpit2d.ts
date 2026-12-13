@@ -22,13 +22,18 @@ export function createCockpitRenderer(parent:HTMLElement,read:()=>Race,advance:(
   const c=ctx;canvas.style.cssText='display:block;width:100%;height:100%;touch-action:none';parent.append(canvas)
   parent.dataset.projection='cockpit';const track=courseOf(read()),venue=resolveVenue(read().track,options().venue),staticFaces:Face[]=[]
   const segmentCount=Math.ceil(track.length/11)
+  // v6 ATAJO surface (flat in this fallback view).
+  const sc=track.shortcut
+  if(sc)for(let i=0;i<sc.points.length-1;i++){const p=sc.points[i],q=sc.points[i+1],angle=Math.atan2(q.y-p.y,q.x-p.x);staticFaces.push({points:quad({...p,angle},{...q,angle},-sc.width/2,sc.width/2),color:sc.surface==='plank'?'#8a5d33':'#a88c60'})}
   for(let n=0;n<segmentCount;n++){
     const a=trackPoint(track,n/segmentCount),b=trackPoint(track,(n+1)/segmentCount)
     staticFaces.push({points:quad(a,b,-ROAD_WIDTH/2,ROAD_WIDTH/2),color:n%3?'#3b4140':'#404644'})
     for(const side of [-1,1]){
       staticFaces.push({points:quad(a,b,side*ROAD_WIDTH/2,side*(ROAD_WIDTH/2+7)),color:Math.floor(n/2)%2?'#d9d8bd':venue.curb})
       if(n%3===0&&!(side===-1&&n/segmentCount>PIT_ENTRY-.01&&n/segmentCount<PIT_EXIT+.01)){
-        const offset=side*(ROAD_WIDTH/2+13);staticFaces.push(...cuboid(a.x-Math.sin(a.angle)*offset,a.y+Math.cos(a.angle)*offset,24,6,8,venue.curb,a.angle))
+        const offset=side*(ROAD_WIDTH/2+13),bx=a.x-Math.sin(a.angle)*offset,by=a.y+Math.cos(a.angle)*offset
+        // Leave the ATAJO's mouth open.
+        if(!track.shortcut?.points.some(q=>Math.hypot(q.x-bx,q.y-by)<track.shortcut!.width/2+16))staticFaces.push(...cuboid(bx,by,24,6,8,venue.curb,a.angle))
       }
     }
     if(n%3===0)staticFaces.push({points:quad(a,b,-.55,.55,5.2),color:'#b6baa1'})

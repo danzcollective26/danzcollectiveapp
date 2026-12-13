@@ -12,7 +12,7 @@ const won = (p: KartProgress, track: string) => p.wins.some(w => w === track || 
 export const UNLOCK_RULES: Rule[] = [
   { part:'livery', id:'llamas', how:'Gana una Crew Race para desbloquearlo.', earned: p => p.wins.length > 0 },
   { part:'livery', id:'cuadros', how:'Gana a LA CREW en contrarreloj para desbloquearlo.', earned: p => p.crewBeaten.length > 0 },
-  { part:'livery', id:'flores', how:'Termina una carrera en los 5 circuitos para desbloquearlo.', earned: p => new Set(p.finishes.map(f => f.replace(/-r$/, ''))).size >= TRACK_COUNT },
+  { part:'livery', id:'flores', how:'Termina una carrera en 5 circuitos distintos para desbloquearlo.', earned: p => new Set(p.finishes.map(f => f.replace(/-r$/, ''))).size >= TRACK_COUNT },
   { part:'glow', id:'#ff6fa8', how:'Gana en la Curva del Vinilo para desbloquearlo.', earned: p => won(p, 'vinilo') },
   { part:'glow', id:'#2fd3e0', how:'Gana en el Backstage Ring para desbloquearlo.', earned: p => won(p, 'backstage') },
   { part:'glow', id:'#ba9efa', how:'Gana una carrera en sentido inverso para desbloquearlo.', earned: p => p.wins.some(w => w.endsWith('-r')) },
