@@ -362,3 +362,32 @@
 .seis-felts button[data-felt=amanecer] i{background:radial-gradient(circle at 50% 110%,#ffb38a,#ff7a8f 35%,#7a2f5c 65%,#140a18)}
 .seis-felts button b{font:900 12px/1.2 system-ui,sans-serif}
 .seis-felts button span{font:600 11px/1.3 system-ui,sans-serif;opacity:.75}
+
+/* SE-LOGROS: vitrina y dorso de oro (13/12/2026) */
+.seis-logros{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.seis-logros>p{grid-column:1/-1}
+.seis-logros>div{display:grid;justify-items:center;gap:3px;padding:10px 8px;border:1px solid #ffffff1f;border-radius:10px;background:#0b242bc9;text-align:center;opacity:.55}
+.seis-logros>div.is-got{opacity:1;border-color:#e8c46a88;background:linear-gradient(160deg,#2a2210,#14110a)}
+.seis-logros span{font-size:26px;line-height:1}
+.seis-logros b{font:900 11px/1.2 system-ui,sans-serif;letter-spacing:.05em;color:#e8c46a}
+.seis-logros small{font:600 11px/1.3 system-ui,sans-serif;color:#c8d6cb}
+.seis-fresh{list-style:none;margin:0;padding:0;display:grid;gap:6px;justify-items:center}
+.seis-fresh li{padding:6px 12px;border-radius:999px;background:linear-gradient(90deg,#e8c46a,#ffd38a);color:#1a1205;font:900 12px/1.3 system-ui,sans-serif;letter-spacing:.04em;animation:seis-pop .5s cubic-bezier(.2,1.6,.4,1) both}
+.seis-fresh li span{margin-right:6px}
+.seis-table[data-back=oro] .seis-back{--ba:#e8c46a;background:radial-gradient(circle at 50% 38%,#3a2c0e,#120d04 75%)}
+@media(prefers-reduced-motion:reduce){.seis-fresh li{animation:none}}
+
+/* SE-RIVALS: bocadillo de reacción del rival (13/12/2026) */
+.seis-rival{position:relative}
+.seis-talk{position:absolute;left:50%;top:calc(100% + 6px);z-index:8;width:max-content;max-width:min(64vw,220px);padding:6px 10px;border-radius:12px;background:var(--rc,#fbf6e9);color:#101011;font:800 12px/1.3 system-ui,sans-serif;text-align:center;quotes:none;box-shadow:0 6px 16px #000a;transform:translateX(-50%);animation:seis-talk 2.6s ease both;pointer-events:none}
+.seis-talk::before{content:"";position:absolute;left:50%;top:-5px;width:10px;height:10px;background:inherit;transform:translateX(-50%) rotate(45deg)}
+@keyframes seis-talk{0%{opacity:0;transform:translate(-50%,-6px) scale(.85)}8%,85%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.seis-talk{animation:none}}
+.seis-series{display:grid;justify-items:center;gap:6px;padding:10px;border:1px dashed #c8f04a66;border-radius:12px;width:min(100%,460px)}
+.seis-series p{margin:0;font:700 13px/1.4 system-ui,sans-serif;text-align:center}
+.seis-series-score{font:900 12px/1.4 system-ui,sans-serif!important;letter-spacing:.05em;color:#c8f04a}
+.seis-series-rules{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.seis-table>.seis-over{overflow-y:auto;align-content:start;overscroll-behavior:contain;padding-top:max(28px,env(safe-area-inset-top))}
+.seis-table>.seis-over>h2:first-child{margin-top:max(0px,calc(18dvh - 60px))}
+.seis-fresh li{padding:4px 10px;font-size:11px}
+.seis-table .seis-series-rules button{min-height:40px;padding:6px 10px;font-size:11px}

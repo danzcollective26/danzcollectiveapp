@@ -5,6 +5,7 @@ export const SEIS_BACKS = [
   { id: 'lima', name: 'LIMA', wins: 1 },
   { id: 'rosa', name: 'ROSA', wins: 3 },
   { id: 'violeta', name: 'VIOLETA', wins: 7 },
+  { id: 'oro', name: 'ORO · 6 LOGROS', wins: Number.POSITIVE_INFINITY },
 ] as const
 
 export type SeisProgress = { wins: number; streak: number; best: number; perfect: number; back: string }
@@ -28,7 +29,8 @@ export function readSeisProgress(): SeisProgress {
 }
 
 export function unlockedBacks(progress: SeisProgress) {
-  return SEIS_BACKS.filter(item => progress.wins >= item.wins)
+  const gold = readLogros().size >= GOLD_AT
+  return SEIS_BACKS.filter(item => progress.wins >= item.wins || (item.id === 'oro' && gold))
 }
 
 export function recordSeisResult(won: boolean, perfect: boolean) {
@@ -102,4 +104,56 @@ export function chooseSeisFelt(progress: SeisProgress, id: string) {
   if (!unlockedFelts(progress).some(item => item.id === id)) return readSeisFelt(progress)
   try { localStorage.setItem(FELT_KEY, id) } catch { /* Kept for this visit. */ }
   return id
+}
+
+/** SE-LOGROS: joke achievements kept in this browser. Six of them unlock the gold back. */
+export const GOLD_AT = 6
+export const LOGROS = [
+  { id: 'primera', icon: '🌸', name: 'PRIMERA MANO VACÍA', note: 'Gana tu primera partida.' },
+  { id: 'perfecto', icon: '6️⃣', name: 'SEIS DE MANUAL', note: 'Canta el SEIS y gana esa misma mano.' },
+  { id: 'sinrobar', icon: '🧘', name: 'NI UNA CARTA', note: 'Gana sin robar ni una sola carta.' },
+  { id: 'jacks', icon: '🃏', name: 'TRÍO DE JACKS', note: 'Juega tres Jacks en la misma partida.' },
+  { id: 'remontada', icon: '🧗', name: 'REMONTADA DE AFTER', note: 'Gana después de haber tenido 10 cartas o más.' },
+  { id: 'marrones', icon: '🧺', name: 'COLECCIONISTA', note: 'Cómete 10 cartas o más en una partida.' },
+  { id: 'gallo', icon: '🐓', name: 'DORMILÓN', note: 'Que te cante el gallo por callarte el SEIS.' },
+  { id: 'dj', icon: '🎨', name: 'DJ RESIDENTE', note: 'Cambia el color tres veces en una partida.' },
+  { id: 'racha', icon: '🔥', name: 'NOCHE LARGA', note: 'Tres victorias seguidas.' },
+  { id: 'reto', icon: '📅', name: 'RETO SUPERADO', note: 'Gana el reto del día.' },
+  { id: 'parejas', icon: '🤝', name: 'NOCHE DE PAREJAS', note: 'Termina una partida por parejas en pasa el móvil.' },
+  { id: 'portero', icon: '🚨', name: 'PORTERO DE DISCOTECA', note: 'Pon una multa del portero en pasa el móvil.' },
+] as const
+export type LogroId = typeof LOGROS[number]['id']
+const LOGROS_KEY = 'danz-seis-logros-v1'
+export function readLogros() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(LOGROS_KEY) ?? '[]') as unknown
+    return new Set<LogroId>(Array.isArray(ids) ? ids.filter((id): id is LogroId => LOGROS.some(item => item.id === id)) : [])
+  } catch { return new Set<LogroId>() }
+}
+/** Saves the new ones and returns only those that were not unlocked before. */
+export function unlockLogros(ids: LogroId[]) {
+  const have = readLogros()
+  const fresh = ids.filter(id => !have.has(id))
+  if (!fresh.length) return []
+  for (const id of fresh) have.add(id)
+  try { localStorage.setItem(LOGROS_KEY, JSON.stringify([...have])) } catch { /* Shown this time only. */ }
+  return fresh
+}
+export type LogroInput = { solo: boolean; won: boolean; perfect: boolean; daily: boolean; streak: number; teams: boolean; drawn: number; jacks: number; maxHand: number; forgot: number; colors: number; fines: number }
+export function earnedLogros(game: LogroInput): LogroId[] {
+  const out: LogroId[] = []
+  if (game.teams) out.push('parejas')
+  if (game.fines > 0) out.push('portero')
+  if (!game.solo) return out
+  if (game.won) out.push('primera')
+  if (game.won && game.perfect) out.push('perfecto')
+  if (game.won && game.drawn === 0) out.push('sinrobar')
+  if (game.jacks >= 3) out.push('jacks')
+  if (game.won && game.maxHand >= 10) out.push('remontada')
+  if (game.drawn >= 10) out.push('marrones')
+  if (game.forgot > 0) out.push('gallo')
+  if (game.colors >= 3) out.push('dj')
+  if (game.streak >= 3) out.push('racha')
+  if (game.won && game.daily) out.push('reto')
+  return out
 }

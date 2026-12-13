@@ -86,3 +86,29 @@ test('mesa básica keeps only the six easy specials and full hands', () => {
     assert.ok(playUntilHuman(state).step > 0)
   }
 })
+
+test('cambio de pareja: a plain 6 lets you swap whole hands, or keep yours', () => {
+  let state = withRules(scenario({ hands: [[6, 1, 2, 3], [21, 22]], top: 0, deck: Array.from({ length: 20 }, (_, i) => 30 + i) }), { swap: true })
+  state.players.forEach(seat => { seat.ai = false })
+  state = step(state, 'p6')
+  assert.equal(state.phase, 'swap')
+  assert.equal(apply(state, 'k0').ok, false)
+  state = step(state, 'k1')
+  assert.deepEqual(state.players[0].hand, [21, 22])
+  assert.deepEqual(state.players[1].hand, [1, 2, 3])
+  let keep = withRules(scenario({ hands: [[6, 1], [21, 22]], top: 0, deck: Array.from({ length: 20 }, (_, i) => 30 + i) }), { swap: true })
+  keep.players.forEach(seat => { seat.ai = false })
+  keep = step(step(keep, 'p6'), 'k-')
+  assert.deepEqual(keep.players[0].hand, [1])
+  const plain = step(scenario({ hands: [[6, 1], [21, 22]], top: 0 }), 'p6')
+  assert.notEqual(plain.phase, 'swap')
+})
+
+test('AI tables finish with every house rule on', () => {
+  for (let seed = 1; seed <= 30; seed += 1) {
+    let state = withRules(createMatch(seed, 3, 'normal'), { swap: true, chain: true, barra: true })
+    state.players[0].ai = true
+    state = playUntilHuman(state)
+    assert.equal(state.phase, 'over', `seed ${seed}`)
+  }
+})

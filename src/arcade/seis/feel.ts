@@ -96,12 +96,14 @@ export function playCue(cue: SeisCue) {
 }
 
 /** SE-SOCIAL: what each seat did during the game, for the joke awards. */
-export type SeisStats = { specials: number; drawn: number; colors: number; forgot: number; fines: number; seis: number }
-export const blankStats = (): SeisStats => ({ specials: 0, drawn: 0, colors: 0, forgot: 0, fines: 0, seis: 0 })
+export type SeisStats = { specials: number; drawn: number; colors: number; forgot: number; fines: number; seis: number; jacks: number; maxHand: number }
+export const blankStats = (): SeisStats => ({ specials: 0, drawn: 0, colors: 0, forgot: 0, fines: 0, seis: 0, jacks: 0, maxHand: 0 })
 
 export function tally(stats: SeisStats[], prev: SeisState, next: SeisState, fx: SeisFx) {
   const at = (i: number) => (stats[i] ??= blankStats())
   if (fx.from !== null && fx.cues.includes('special')) at(fx.from).specials += 1
+  if (fx.from !== null && cardOf(next.discard[0]).symbol === 'jack') at(fx.from).jacks += 1
+  next.players.forEach((seat, i) => { at(i).maxHand = Math.max(at(i).maxHand, seat.hand.length) })
   next.players.forEach((seat, i) => {
     const grew = seat.hand.length - prev.players[i].hand.length
     if (grew > 0 && i !== fx.from) at(i).drawn += grew
@@ -139,4 +141,81 @@ export function readMet() {
 }
 export function rememberMet(met: Set<string>) {
   try { localStorage.setItem(MET_KEY, JSON.stringify([...met])) } catch { /* The intro may show again. */ }
+}
+
+/** SE-RIVALS: what each rival says when something happens to them. Only the UI speaks; the engine and its replay do not change. */
+export const RIVAL_TALK: Record<string, { hit: string[]; brag: string[]; seis: string[]; rooster: string[] }> = {
+  agresiva: {
+    hit: ['¿A mí? Te vas a enterar.', 'Apuntado. Esto se devuelve.', 'Vale, ahora es personal.'],
+    brag: ['Me quedan dos. Id pidiendo la cuenta.', 'Huele a victoria y a after.', 'Esto ya está, ¿no?'],
+    seis: ['¡SEIS! Y no lo digo bajito.', '¡SEIS! A temblar.'],
+    rooster: ['No me lo puedo creer.', 'Que nadie diga nada.'],
+  },
+  conservadora: {
+    hit: ['Respira, respira…', 'Lo apunto en mi libreta.', 'Paciencia, que la noche es larga.'],
+    brag: ['Despacito y con buena letra.', 'Ya casi. Sin hacer ruido.', 'Os dije que no corría.'],
+    seis: ['Seis. Con educación.', 'Seis, por favor y gracias.'],
+    rooster: ['Me he despistado mirando el reloj.', 'Mañana madrugo, perdonad.'],
+  },
+  caotica: {
+    hit: ['¡Más cartas! ¡Más fiesta!', '¿Eso era para mí? Me encanta.', 'Colecciono, no sufro.'],
+    brag: ['No sé cómo, pero voy ganando.', '¿Me quedan dos? ¡Ni idea de cómo!', 'El caos funciona, apuntadlo.'],
+    seis: ['¡SEIS! O siete, no sé contar.', '¡SEISSSS!'],
+    rooster: ['¿Había que decir algo?', 'Estaba bailando, lo siento.'],
+  },
+}
+export type RivalMood = 'hit' | 'brag' | 'seis' | 'rooster'
+/** Which rival reacts to this table change, if any (solo only). */
+export function rivalReaction(prev: SeisState | null, next: SeisState, fx: SeisFx): { seat: number; mood: RivalMood } | null {
+  if (!prev || next.names || next.phase === 'over') return null
+  if (fx.seis !== null && fx.seis > 0) return { seat: fx.seis, mood: 'seis' }
+  if (fx.rooster !== null && fx.rooster > 0) return { seat: fx.rooster, mood: 'rooster' }
+  for (let i = 1; i < next.players.length; i += 1) if (next.players[i].hand.length - prev.players[i].hand.length >= 2) return { seat: i, mood: 'hit' }
+  for (let i = 1; i < next.players.length; i += 1) if (next.players[i].hand.length === 2 && prev.players[i].hand.length > 2) return { seat: i, mood: 'brag' }
+  return null
+}
+
+/** SE-MUSIC: a quiet house loop made in the browser (no audio files, nothing protected). Off until the player turns it on. */
+export const SEIS_MUSIC_KEY = 'danz-seis-music'
+export function musicOn() {
+  try { return localStorage.getItem(SEIS_MUSIC_KEY) === 'true' } catch { return false }
+}
+export function setMusicOn(value: boolean) {
+  try { localStorage.setItem(SEIS_MUSIC_KEY, String(value)) } catch { /* This visit only. */ }
+}
+const BPM = 118
+const CHORDS = [[220, 261.6, 329.6], [174.6, 220, 261.6], [130.8, 164.8, 196], [196, 246.9, 293.7]]
+let loop: { timer: number; master: GainNode; next: number; step: number } | null = null
+export function startMusic() {
+  if (loop || typeof window === 'undefined') return
+  const ctx = context()
+  if (!ctx) return
+  const master = ctx.createGain()
+  master.gain.value = 0.0001
+  master.gain.exponentialRampToValueAtTime(0.5, ctx.currentTime + 1.2)
+  master.connect(ctx.destination)
+  const sixteenth = 60 / BPM / 4
+  const state = { timer: 0, master, next: ctx.currentTime + 0.1, step: 0 }
+  const schedule = () => {
+    while (state.next < ctx.currentTime + 0.25) {
+      const t = state.next, s = state.step % 64
+      if (s % 4 === 0) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.18); g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); o.connect(g).connect(master); o.start(t); o.stop(t + 0.24) }
+      if (s % 4 === 2) { const len = 0.035, buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate), data = buffer.getChannelData(0); for (let i = 0; i < data.length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length); const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); src.buffer = buffer; f.type = 'highpass'; f.frequency.value = 7000; g.gain.value = 0.05; src.connect(f).connect(g).connect(master); src.start(t) }
+      if (s % 16 === 0) {
+        const chord = CHORDS[Math.floor(s / 16) % CHORDS.length], bar = sixteenth * 16
+        chord.forEach(hz => { const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = hz; f.type = 'lowpass'; f.frequency.value = 900; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.012, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + bar); o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + bar + 0.05) })
+      }
+      state.next += sixteenth; state.step += 1
+    }
+  }
+  schedule()
+  state.timer = window.setInterval(schedule, 100)
+  loop = state
+}
+export function stopMusic() {
+  if (!loop) return
+  const { timer, master } = loop
+  loop = null
+  window.clearInterval(timer)
+  try { master.gain.cancelScheduledValues(0); master.gain.setTargetAtTime(0.0001, master.context.currentTime, 0.15); window.setTimeout(() => master.disconnect(), 600) } catch { /* Already gone. */ }
 }

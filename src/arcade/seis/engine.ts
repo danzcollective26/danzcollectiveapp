@@ -38,7 +38,7 @@ const SAVE: Special[] = ['jack-gordo', 'flor-negra', 'drop', 'doble-jack']
 const STRONG: Special[] = ['jack-cruzado', 'resaca', 'flor-negra', 'jack-gordo']
 
 export type Card = { id: number; color: Color | null; symbol: string | null; special: Special | null }
-export type Phase = 'play' | 'color' | 'demand' | 'panas-who' | 'panas-how' | 'wishlist' | 'order' | 'resaca' | 'discard' | 'strobe' | 'give' | 'yeppo' | 'boon' | 'seis' | 'over'
+export type Phase = 'play' | 'swap' | 'color' | 'demand' | 'panas-who' | 'panas-how' | 'wishlist' | 'order' | 'resaca' | 'discard' | 'strobe' | 'give' | 'yeppo' | 'boon' | 'seis' | 'over'
 export type Seat = { hand: number[]; ai: boolean; shield: boolean; skip: boolean; pendingDraw: number; resaca: boolean; blind: boolean; saidSeis: boolean; missed: number }
 export type Cover = { a: number; b: number; until: number }
 export type Shown = { player: number; card: number }
@@ -73,7 +73,8 @@ export type SeisState = {
   /** Ronda encadenada: cards the current seat must take unless it answers with another Jack attack. */
   stack?: { count: number; skip: boolean }
 }
-export type HouseRules = { chain?: boolean; barra?: boolean; basic?: boolean }
+/** casa is handled by the screen (series of rounds); the engine ignores it. */
+export type HouseRules = { chain?: boolean; barra?: boolean; basic?: boolean; swap?: boolean; casa?: boolean }
 /** Mesa básica: the six specials a newcomer learns first. The rest leave the deck. */
 export const BASIC_SPECIALS: readonly Special[] = ['cambio', 'flor-blanca', 'doble-jack', 'jack-gordo', 'drop', 'jack-cruzado']
 const STACKERS: readonly Special[] = ['doble-jack', 'jack-gordo']
@@ -81,7 +82,7 @@ const canStack = (id: number) => STACKERS.includes(cardOf(id).special as Special
 /** Barra libre: the most cards one draw can take before giving up. */
 export const BARRA_MAX = 12
 export function withRules(state: SeisState, rules: HouseRules) {
-  if (rules.chain || rules.barra || rules.basic) state.rules = { ...(rules.chain ? { chain: true } : {}), ...(rules.barra ? { barra: true } : {}), ...(rules.basic ? { basic: true } : {}) }
+  if (rules.chain || rules.barra || rules.basic || rules.swap) state.rules = { ...(rules.chain ? { chain: true } : {}), ...(rules.barra ? { barra: true } : {}), ...(rules.basic ? { basic: true } : {}), ...(rules.swap ? { swap: true } : {}) }
   if (rules.basic) {
     const advanced = (id: number) => { const special = cardOf(id).special; return special !== null && !BASIC_SPECIALS.includes(special) }
     state.deck = state.deck.filter(id => !advanced(id))
@@ -300,6 +301,12 @@ export function aiAction(state: SeisState) {
     if (personaOf(state.current)?.style === 'caotica' && roll(state, 10) < 3) return `p${legal[roll(state, legal.length)]}`
     return `p${legal.reduce((best, id) => score(state, id, level) > score(state, best, level) || (score(state, id, level) === score(state, best, level) && id < best) ? id : best)}`
   }
+  if (state.phase === 'swap') {
+    const mine = state.players[state.current].hand.length
+    let best = -1
+    state.players.forEach((seat, i) => { if (i !== state.current && seat.hand.length && seat.hand.length < mine && (best < 0 || seat.hand.length < state.players[best].hand.length)) best = i })
+    return best < 0 ? 'k-' : `k${best}`
+  }
   if (state.phase === 'color') return `c${easy ? roll(state, COLORS.length) : bestColor(state)}`
   if (state.phase === 'demand') return `y${easy ? '-' : demandCode(state)}`
   if (state.phase === 'panas-who') {
@@ -448,6 +455,8 @@ function playCard(state: SeisState, id: number) {
   if (card.color) state.color = card.color
   const persona = state.players[state.current].ai ? personaOf(state.current) : null
   if (persona && card.special) say(state, `${nameOf(state, state.current)}: «${persona.lines[(state.step + state.current) % persona.lines.length]}»`)
+  // Cambio de pareja: a plain 6 lets you swap hands with anyone (or nobody). Not when it was your last card.
+  if (state.rules?.swap && !card.special && card.symbol === '6' && seat.hand.length > 0) { state.phase = 'swap'; return null }
   resolve(state, card.special)
   return null
 }
@@ -569,6 +578,21 @@ function dispatch(state: SeisState, action: string) {
     }
     const played = /^p(\d+)$/.exec(action)
     return played ? playCard(state, Number(played[1])) : 'phase'
+  }
+  if (state.phase === 'swap') {
+    const chosen = /^k(\d|-)$/.exec(action)
+    if (!chosen) return 'phase'
+    if (chosen[1] !== '-') {
+      const other = Number(chosen[1])
+      if (other === state.current || !state.players[other] || !state.players[other].hand.length) return 'phase'
+      const mine = seat.hand
+      seat.hand = state.players[other].hand
+      state.players[other].hand = mine
+      seat.saidSeis = false; state.players[other].saidSeis = false
+      say(state, `CAMBIO DE PAREJA: ${nameOf(state, state.current)} se queda las cartas de ${nameOf(state, other)}.`)
+    }
+    finish(state)
+    return null
   }
   if (state.phase === 'color') {
     const chosen = /^c([0-4])$/.exec(action)
