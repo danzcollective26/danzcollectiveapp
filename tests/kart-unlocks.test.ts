@@ -17,3 +17,14 @@ test('Racing unlocks garage cosmetics, once, and corrupt progress resets safely'
     data.set(UNLOCKS_KEY,'{bad');assert.deepEqual(readProgress(),{wins:[],finishes:[],crewBeaten:[]})
   }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
 })
+
+test('Career cup wins unlock their garage reward',async()=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage'),data=new Map<string,string>()
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>data.set(k,v)}})
+  try{
+    const { CAREER_KEY, NEW_CAREER } = await import('../src/arcade/kart/career.ts')
+    assert.ok(lockedReason('spoiler','gt'));assert.ok(lockedReason('rims','oro'));assert.equal(lockedReason('spoiler','doble'),null)
+    data.set(CAREER_KEY,JSON.stringify({...NEW_CAREER,won:['bronce','oro']}))
+    assert.equal(lockedReason('spoiler','gt'),null);assert.equal(lockedReason('livery','tigre'),null);assert.ok(lockedReason('livery','estrellas'))
+  }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
+})

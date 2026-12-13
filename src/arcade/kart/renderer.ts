@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { ghostAt } from './ghost'
-import { KART_WIDTH as W, KART_HEIGHT as H, ROAD_WIDTH, courseOf, hazardState, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race, type Track } from './engine'
+import { KART_WIDTH as W, KART_HEIGHT as H, ROAD_WIDTH, withCrew, courseOf, hazardState, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race, type Track } from './engine'
 import { cabezonPose } from './bigHead'
 import { driverLook,resolveVenue,type KartBuild,type ResolvedVenue } from './garage'
 import { drawHeadArt, watchPortrait } from './head/drawHead'
@@ -97,7 +97,7 @@ export function createKartRenderer(parent:HTMLElement,read:()=>Race,advance:(del
         paintHead();watchPortrait(car.build.driver,paintHead)
         this.cars.push(this.add.image(car.x,car.y,`kart-${id}`))
         this.heads.push(this.add.image(car.x,car.y,`kart-head-${id}`).setDepth(3))
-        this.labels.push(this.add.text(car.x,car.y-52,state.mode==='race'&&id>0?`CREW ${id}`:`P${id+1}`,{fontFamily:'Arial',fontStyle:'bold',fontSize:14,color:car.build.color,backgroundColor:'#09151cbb',padding:{x:4,y:2}}).setOrigin(.5,1).setDepth(4));this.impacts[id]=0;this.bursts[id]=-10000
+        this.labels.push(this.add.text(car.x,car.y-52,withCrew(state.mode)&&id>0?`CREW ${id}`:`P${id+1}`,{fontFamily:'Arial',fontStyle:'bold',fontSize:14,color:car.build.color,backgroundColor:'#09151cbb',padding:{x:4,y:2}}).setOrigin(.5,1).setDepth(4));this.impacts[id]=0;this.bursts[id]=-10000
       })
       if(!disposed)ready()
     }
@@ -123,7 +123,7 @@ export function createKartRenderer(parent:HTMLElement,read:()=>Race,advance:(del
         const head=this.heads[id]
         head.setPosition(car.x-Math.cos(car.angle)*4+Math.sin(car.angle)*pose.lean*18,car.y-Math.sin(car.angle)*4-Math.cos(car.angle)*pose.lean*18+pose.offsetY*8).setRotation(car.angle+pose.lean).setScale(.8*pose.squashX,.8*pose.squashY).setAlpha(sprite.alpha)
         this.labels[id].setPosition(car.x,car.y-58)
-        const label=car.service>0?'REPARANDO':car.tow>0?'GRÚA':s.mode==='race'&&id>0?`CREW ${id}`:`P${id+1}`;if(this.labels[id].text!==label)this.labels[id].setText(label)
+        const label=car.service>0?'REPARANDO':car.tow>0?'GRÚA':withCrew(s.mode)&&id>0?`CREW ${id}`:`P${id+1}`;if(this.labels[id].text!==label)this.labels[id].setText(label)
         if(car.impacts!==this.impacts[id]){this.impacts[id]=car.impacts;this.bursts[id]=now}
         if(reduced.matches||s.phase!=='playing')return
         if(car.health<.65){const x=car.x+Math.cos(car.angle)*13,y=car.y+Math.sin(car.angle)*13;g.lineStyle(2,0x38231c,.9).lineBetween(x-6,y-8,x+5,y+8).lineBetween(x-5,y+8,x+7,y-5)}

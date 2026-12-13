@@ -9,6 +9,8 @@ const rubber=new THREE.MeshStandardMaterial({color:'#141b21',roughness:.92})
 const graphite=new THREE.MeshStandardMaterial({color:'#233138',roughness:.56,metalness:.25})
 const chrome=new THREE.MeshStandardMaterial({color:'#bdc8bd',metalness:.82,roughness:.24})
 const ivory=new THREE.MeshPhysicalMaterial({color:'#eee8d5',roughness:.3,clearcoat:.7})
+const gold=new THREE.MeshStandardMaterial({color:'#e8b84a',metalness:.9,roughness:.2})
+const matte=new THREE.MeshStandardMaterial({color:'#11181c',metalness:.3,roughness:.7})
 const visor=new THREE.MeshPhysicalMaterial({color:'#122a35',roughness:.12,metalness:.5,clearcoat:1})
 
 export function mesh(geometry:THREE.BufferGeometry,material:THREE.Material,x=0,y=0,z=0){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return m}
@@ -33,6 +35,10 @@ function liveryTexture(kind:string){
     if(kind==='llamas'){for(let n=0;n<5;n++){const x=40+n*42,g=c.createLinearGradient(0,64,0,0);g.addColorStop(0,'#ff3b1f');g.addColorStop(.6,'#ffb627');g.addColorStop(1,'#fff3a0');c.fillStyle=g;c.beginPath();c.moveTo(x-30,64);c.quadraticCurveTo(x-10,30,x+34,6-n%2*4);c.quadraticCurveTo(x+4,34,x+18,64);c.fill()}c.fillStyle='#ff3b1f';c.fillRect(0,40,60,24)}
     else if(kind==='flores'){c.fillStyle='#eee8d5';for(const [x,y,r] of [[34,32,30],[112,30,20],[180,34,30],[238,22,14]]){for(let n=0;n<6;n++){const a=n*Math.PI/3;c.beginPath();c.arc(x+Math.cos(a)*r*.62,y+Math.sin(a)*r*.62,r*.5,0,Math.PI*2);c.fill()}c.fillStyle='#ffb627';c.beginPath();c.arc(x,y,r*.38,0,Math.PI*2);c.fill();c.fillStyle='#eee8d5'}}
     else if(kind==='rayas'){c.fillStyle='#eee8d5';c.fillRect(0,10,256,14);c.fillRect(0,34,256,8)}
+    else if(kind==='ondas'){c.strokeStyle='#eee8d5';c.lineWidth=5;c.beginPath();for(let x=0;x<=256;x+=2){const y=32+Math.sin(x*.09)*Math.sin(x*.021)*24;if(x)c.lineTo(x,y);else c.moveTo(x,y)}c.stroke();c.lineWidth=2;c.globalAlpha=.6;c.beginPath();for(let x=0;x<=256;x+=2){const y=32+Math.sin(x*.13+1)*12;if(x)c.lineTo(x,y);else c.moveTo(x,y)}c.stroke()}
+    else if(kind==='rayo'){c.fillStyle='#ffd23f';c.strokeStyle='#111a1f';c.lineWidth=3;c.beginPath();c.moveTo(0,22);c.lineTo(120,14);c.lineTo(108,32);c.lineTo(256,20);c.lineTo(250,30);c.lineTo(96,48);c.lineTo(110,32);c.lineTo(0,40);c.closePath();c.fill();c.stroke()}
+    else if(kind==='tigre'){c.fillStyle='#111a1f';for(let n=0;n<9;n++){const x=10+n*29;c.beginPath();c.moveTo(x,0);c.quadraticCurveTo(x+14,20,x+4,40);c.quadraticCurveTo(x+16,30,x+22,0);c.fill();c.beginPath();c.moveTo(x+8,64);c.quadraticCurveTo(x+20,48,x+12,36);c.quadraticCurveTo(x+26,50,x+26,64);c.fill()}}
+    else if(kind==='estrellas'){c.fillStyle='#152048';c.globalAlpha=.85;c.fillRect(0,0,256,64);c.globalAlpha=1;const star=(x:number,y:number,r:number,fill:string)=>{c.fillStyle=fill;c.beginPath();for(let n=0;n<10;n++){const a=n*Math.PI/5-Math.PI/2,d=n%2?r*.45:r;c.lineTo(x+Math.cos(a)*d,y+Math.sin(a)*d)}c.closePath();c.fill()};for(const [x,y,rr] of [[30,30,16],[92,18,9],[140,40,13],[200,22,17],[240,48,7],[66,50,6],[170,12,5]])star(x,y,rr,rr>10?'#ffd23f':'#f4efe0')}
     else if(kind==='cuadros'){for(let x=0;x<16;x++)for(let y=0;y<4;y++){c.fillStyle=(x+y)%2?'#111a1f':'#f4efe0';c.fillRect(x*16,y*16,16,16)}}
   })
   liveryCache.set(kind,t);return t
@@ -41,9 +47,17 @@ function liveryTexture(kind:string){
 function addLivery(root:THREE.Group,build:KartBuild,length:number){
   const kind=build.livery??'liso';if(kind==='liso')return
   if(kind==='rayas')for(const z of [-4.2,4.2])root.add(box(length-2,.6,3.4,ivory,2,10.3,z,.2),box(9,.6,3.4,ivory,18,11.3,z,.2))
-  const material=new THREE.MeshStandardMaterial({map:liveryTexture(kind),transparent:kind!=='cuadros',roughness:.35,depthWrite:kind==='cuadros',polygonOffset:true,polygonOffsetFactor:-2})
+  const material=new THREE.MeshStandardMaterial({map:liveryTexture(kind),transparent:kind!=='cuadros'&&kind!=='estrellas',roughness:.35,depthWrite:kind==='cuadros'||kind==='estrellas',polygonOffset:true,polygonOffsetFactor:-2})
   for(const side of [-1,1]){const decal=new THREE.Mesh(new THREE.PlaneGeometry(21,5.4),material);decal.position.set(-1,10,side*16.06);if(side<0)decal.rotation.y=Math.PI;root.add(decal)}
   for(const side of [-1,1]){const top=new THREE.Mesh(new THREE.PlaneGeometry(18,4.2),material);top.rotation.x=-Math.PI/2;top.position.set(-2,13.12,side*12.4);root.add(top)}
+}
+/** ALERÓN: purely cosmetic, sits over the engine bay behind the driver. */
+function addSpoiler(root:THREE.Group,build:KartBuild,paint:THREE.Material){
+  const kind=build.spoiler??'sin';if(kind==='sin')return
+  if(kind==='pato'){const lip=box(5,2.4,24,paint,-24,10.5,0,.6);lip.rotation.z=-.35;root.add(lip);return}
+  for(const side of [-1,1])root.add(box(2,kind==='doble'?15:12,1.6,graphite,-22,15+(kind==='doble'?1.5:0),side*8,.4))
+  const wing=(y:number,w:number)=>{const blade=box(7,1.4,w,paint,-23,y,0,.5);blade.rotation.z=.18;root.add(blade);for(const side of [-1,1])root.add(box(8,5,1.2,graphite,-23,y+.4,side*(w/2+.4),.3))}
+  wing(kind==='doble'?24:22,30);if(kind==='doble')wing(19,26)
 }
 export function buildKart(build:KartBuild,id:number):KartModel{
   const color=build.color,driver=driverLook(build.driver)
@@ -57,7 +71,7 @@ export function buildKart(build:KartBuild,id:number):KartModel{
     root.add(rod(new THREE.Vector3(-18,5,side*15),new THREE.Vector3(22,5,side*15),1.1,chrome))
   }
   root.add(box(build.chassis==='sprint'?13:9,6,build.chassis==='hauler'?28:26,paint,18,8,0,1.6),box(3,4,29,graphite,-23,7,0,.7))
-  addLivery(root,build,length)
+  addLivery(root,build,length);addSpoiler(root,build,paint)
   const bumper=new THREE.Group();bumper.position.set(24,5,0);bumper.add(box(3,3,32,chrome));root.add(bumper)
   if(build.chassis==='hauler')for(const side of [-1,1])root.add(rod(new THREE.Vector3(-20,8,side*12),new THREE.Vector3(-15,22,side*12),1.4,chrome))
   root.add(box(10,12,17,rubber,-9,15,0,2),box(18,3,17,rubber,-3,9,0,1.5))
@@ -70,7 +84,8 @@ export function buildKart(build:KartBuild,id:number):KartModel{
   const hubGeometry=new THREE.CylinderGeometry(1.8,1.8,5.9,8);hubGeometry.rotateX(Math.PI/2)
   for(const x of [-15,16])for(const side of [-1,1]){
     const steering=new THREE.Group(),wheel=new THREE.Group();steering.position.set(x,6.7,side*16)
-    wheel.add(mesh(tireGeometry,rubber),mesh(rimGeometry,build.wheels==='slide'?graphite:chrome),mesh(hubGeometry,paint))
+    const rim=build.rims==='oro'?gold:build.rims==='negro'?matte:build.rims==='color'?paint:build.wheels==='slide'?graphite:chrome
+    wheel.add(mesh(tireGeometry,rubber),mesh(rimGeometry,rim),mesh(hubGeometry,build.rims==='color'?chrome:build.rims==='oro'?gold:paint))
     if(build.wheels==='endurance'||build.wheels==='grip')for(let n=0;n<12;n++){const a=n*Math.PI/6,block=mesh(new THREE.BoxGeometry(2,1.1,wide+.1),rubber,Math.cos(a)*6.5,Math.sin(a)*6.5);block.rotation.z=a+Math.PI/2;wheel.add(block)}
     if(build.wheels==='slick'||build.wheels==='light'||build.wheels==='slide'){
       const ring=mesh(new THREE.TorusGeometry(build.wheels==='light'?3.8:5.6,.45,4,20),build.wheels==='slick'?ivory:paint,0,0,side*(wide/2+.1));wheel.add(ring)

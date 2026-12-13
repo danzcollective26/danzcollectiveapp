@@ -24,6 +24,22 @@ export const LIVERIES = [
   { id:'llamas', name:'LLAMAS', note:'Fuego de taller, versión DANZ.' },
   { id:'flores', name:'FLOR DANZ', note:'La flor del colectivo por todo el chasis.' },
   { id:'cuadros', name:'BANDERA', note:'Cuadros de meta en los pontones.' },
+  { id:'ondas', name:'ONDAS', note:'La forma de onda del bajo, de morro a cola.' },
+  { id:'rayo', name:'RAYO', note:'Un relámpago dorado por cada costado.' },
+  { id:'tigre', name:'TIGRE', note:'Rayas de tigre. Premio de la COPA ORO.' },
+  { id:'estrellas', name:'ESTRELLAS', note:'Cielo de campeón. Premio de la COPA DANZ.' },
+] as const
+export const SPOILERS = [
+  { id:'sin', name:'SIN ALERÓN', note:'Línea limpia, como sale de fábrica.' },
+  { id:'pato', name:'COLA DE PATO', note:'Un labio trasero discreto.' },
+  { id:'gt', name:'ALERÓN GT', note:'Ala alta sobre dos mástiles. Premio de la COPA BRONCE.' },
+  { id:'doble', name:'DOBLE PISO', note:'Dos alas apiladas. Puro escenario.' },
+] as const
+export const RIMS = [
+  { id:'serie', name:'DE SERIE', note:'Las que trae cada juego de ruedas.' },
+  { id:'negro', name:'NEGRO MATE', note:'Llanta oscura, look de noche.' },
+  { id:'color', name:'A JUEGO', note:'Llanta pintada del color del kart.' },
+  { id:'oro', name:'LLANTAS ORO', note:'Oro pulido. Premio de la COPA PLATA.' },
 ] as const
 export const UNDERGLOWS = [
   { id:'off', name:'SIN NEÓN', note:'Discreto. Se ve igual de noche.' },
@@ -43,6 +59,12 @@ export const HORNS = [
   { id:'aire', name:'AIR HORN', note:'La de cabina. Tecla H (P2: K).' },
   { id:'sirena', name:'SIRENA', note:'Sube y baja. Tecla H (P2: K).' },
   { id:'bombo', name:'BOMBO', note:'Cuatro golpes a 127 BPM. Tecla H (P2: K).' },
+  { id:'pato', name:'PATO', note:'Cuac, cuac. Con todo el respeto.' },
+  { id:'payaso', name:'PAYASO', note:'La pera de goma del circo: mec-mec.' },
+  { id:'cucaracha', name:'CUCARACHA', note:'Las siete notas de toda la vida.' },
+  { id:'laser', name:'LÁSER', note:'Pium-pium de recreativa.' },
+  { id:'tren', name:'TREN', note:'Acorde de locomotora. Ojo, que asusta.' },
+  { id:'wub', name:'WUB', note:'Un bajo que cae. Para los del drop.' },
 ] as const
 export const KART_COLORS=['#ffb627','#c6ff3d','#2fd3e0','#ff6fa8','#f4efe0','#ff5a3c'] as const
 export type ChassisId=typeof CHASSIS[number]['id']
@@ -51,12 +73,17 @@ export type DriverId=typeof DRIVERS[number]['id']
 export type LiveryId=typeof LIVERIES[number]['id']
 export type TrailId=typeof TRAILS[number]['id']
 export type HornId=typeof HORNS[number]['id']
+export type SpoilerId=typeof SPOILERS[number]['id']
+export type RimId=typeof RIMS[number]['id']
+/** A synth horn, or one you recorded with the mic (`mic:<uuid>`, kept on this device). */
+export type HornRef=HornId|`mic:${string}`
+export const micHornId=(ref:string)=>/^mic:([0-9a-f-]{36})$/.exec(ref)?.[1]??null
 export type DriverRef=DriverId | `custom:${string}`
-export type KartBuild={chassis:ChassisId;wheels:WheelId;driver:DriverRef;color:string;livery?:LiveryId;glow?:string;trail?:TrailId;horn?:HornId}
+export type KartBuild={chassis:ChassisId;wheels:WheelId;driver:DriverRef;color:string;livery?:LiveryId;glow?:string;trail?:TrailId;horn?:HornRef;spoiler?:SpoilerId;rims?:RimId}
 export function driverLook(driver:string){
   return DRIVERS.find(d=>d.id===driver)??{id:'crew' as const,name:'TU CABEZÓN',color:'#e4d1b0',helmet:'#eee8d5'}
 }
-export const DEFAULT_BUILD:KartBuild={chassis:'club',wheels:'street',driver:'crew',color:KART_COLORS[0],livery:'liso',glow:'off',trail:'fuego',horn:'clasica'}
+export const DEFAULT_BUILD:KartBuild={chassis:'club',wheels:'street',driver:'crew',color:KART_COLORS[0],livery:'liso',glow:'off',trail:'fuego',horn:'clasica',spoiler:'sin',rims:'serie'}
 export function normalizeBuild(value:unknown,fallback:KartBuild=DEFAULT_BUILD):KartBuild{
   const v=value&&typeof value==='object'?value as Record<string,unknown>:{}
   return {
@@ -67,13 +94,20 @@ export function normalizeBuild(value:unknown,fallback:KartBuild=DEFAULT_BUILD):K
     livery:LIVERIES.some(l=>l.id===v.livery)?v.livery as LiveryId:fallback.livery??'liso',
     glow:UNDERGLOWS.some(g=>g.id===v.glow)?v.glow as string:fallback.glow??'off',
     trail:TRAILS.some(t=>t.id===v.trail)?v.trail as TrailId:fallback.trail??'fuego',
-    horn:HORNS.some(h=>h.id===v.horn)?v.horn as HornId:fallback.horn??'clasica',
+    horn:HORNS.some(h=>h.id===v.horn)||typeof v.horn==='string'&&micHornId(v.horn)?v.horn as HornRef:fallback.horn??'clasica',
+    spoiler:SPOILERS.some(x=>x.id===v.spoiler)?v.spoiler as SpoilerId:fallback.spoiler??'sin',
+    rims:RIMS.some(x=>x.id===v.rims)?v.rims as RimId:fallback.rims??'serie',
   }
 }
-export function kartStats(build:KartBuild){
+/** Workshop levels (0–4) bought in MODO CARRERA. Only career races apply them. */
+export type Tune={engine:number;turbo:number;grip:number;armor:number}
+export const NO_TUNE:Tune={engine:0,turbo:0,grip:0,armor:0}
+export function kartStats(build:KartBuild,tune:Tune=NO_TUNE){
   const chassis=CHASSIS.find(c=>c.id===build.chassis)??CHASSIS[0],wheels=WHEELS.find(w=>w.id===build.wheels)??WHEELS[0]
-  return {speed:198*chassis.speed*wheels.speed,acceleration:1.6*chassis.acceleration*wheels.acceleration,
-    steering:2.65*chassis.steering,grip:wheels.grip,drift:wheels.drift,durability:chassis.durability,tireDurability:wheels.durability}
+  const level=(n:number)=>Math.max(0,Math.min(4,Math.floor(n)||0)),e=level(tune.engine),t=level(tune.turbo),g=level(tune.grip),a=level(tune.armor)
+  return {speed:198*chassis.speed*wheels.speed*(1+e*.025),acceleration:1.6*chassis.acceleration*wheels.acceleration*(1+e*.03),
+    steering:2.65*chassis.steering*(1+g*.012),grip:wheels.grip*(1+g*.03),drift:wheels.drift*(1+g*.02),durability:chassis.durability*(1+a*.15),tireDurability:wheels.durability*(1+a*.1),
+    boost:1.39+t*.03,boostTime:1+t*.1}
 }
 /** Only mechanical parts affect a time record; paint and driver are cosmetic. */
 export const buildKey=(build:KartBuild)=>`${build.chassis}:${build.wheels}`

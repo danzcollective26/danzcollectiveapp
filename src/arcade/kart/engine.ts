@@ -1,7 +1,9 @@
 import type { GhostRun } from './ghost.ts'
-import { DEFAULT_BUILD, KART_COLORS, buildKey, kartStats, normalizeBuild, type KartBuild } from './garage.ts'
+import { DEFAULT_BUILD, KART_COLORS, buildKey, kartStats, normalizeBuild, type KartBuild, type Tune } from './garage.ts'
 
-export type KartMode = 'race' | 'duel' | 'time'
+export type KartMode = 'race' | 'duel' | 'time' | 'career'
+/** Modes with three CPU rivals on the grid. */
+export const withCrew = (mode: KartMode) => mode === 'race' || mode === 'career'
 export type TrackId = 'dock' | 'backstage' | 'speedway' | 'vinilo' | 'terraza'
 export type Point = { x: number; y: number }
 export type KartInput = { turn: number; drift: boolean; brake: boolean; throttle?:number; pit?:boolean; vector?: Point }
@@ -19,12 +21,16 @@ export type Car = Point & {
   drifting: boolean; finishedAt: number | null; lapAt: number; bestLap: number | null
   build:KartBuild; steering:number; health:number; tires:number; damageCooldown:number; impacts:number
   pitRequested:boolean; pitHeld:boolean; pit:number|null; service:number; tow:number; stops:number
+  /** Career workshop levels; absent in every other mode. */
+  tune?: Tune
 }
 export type Race = {
   mode: KartMode; track: TrackId; phase: 'ready' | 'countdown' | 'playing' | 'paused' | 'finished'
   resume: 'countdown' | 'playing'; cars: Car[]; elapsed: number; countdown: number; carry: number; reverse?: boolean
   /** Time trial only: the run to chase. Never touches the simulation. */
   ghost?: GhostRun | null
+  /** Career cups make the crew faster: a multiplier on CPU top speed (1 = Crew Race). */
+  cpuPace?: number
 }
 export const KART_WIDTH = 1000, KART_HEIGHT = 720, ROAD_WIDTH = 94, KART_RADIUS = 18
 export const RACE_LAPS = 3, RACE_LIMIT = 180000, KART_RECORD_KEY = 'danzporter-best-v3'
@@ -200,18 +206,18 @@ export function projectTrack(track: Track, point: Point) {
 }
 /** Decor (containers, palms, floodlights) is only placed where it leaves the road and its kerbs clear. */
 export function clearOfTrack(track: Track, x: number, y: number, margin: number) { return projectTrack(track, { x, y }).distance > ROAD_WIDTH/2+margin }
-export function createRace(mode: KartMode = 'race', track: TrackId = 'dock',builds:readonly KartBuild[]=[],reverse=false): Race {
-  const course = courseOf({ track, reverse }), count = mode === 'race' ? 4 : mode === 'duel' ? 2 : 1
+export function createRace(mode: KartMode = 'race', track: TrackId = 'dock',builds:readonly KartBuild[]=[],reverse=false,career:{tune?:Tune;cpuPace?:number}={}): Race {
+  const course = courseOf({ track, reverse }), count = withCrew(mode) ? 4 : mode === 'duel' ? 2 : 1
   const cars = Array.from({ length: count }, (_, id): Car => {
     const progress = .02-id*.014, p = trackPoint(course, progress), side = id%2 ? -20 : 20
     const build=normalizeBuild(builds[id],{...DEFAULT_BUILD,color:KART_COLORS[id%KART_COLORS.length],chassis:id===2?'hauler':id===3?'sprint':'club',wheels:id===1?'grip':id===2?'endurance':'street',livery:id===1?'rayas':id===2?'cuadros':id===3?'llamas':'liso',glow:id===3?'#ff6fa8':id===1?'#2fd3e0':'off'})
-    return { id, x: p.x-Math.sin(p.angle)*side, y: p.y+Math.cos(p.angle)*side, angle: p.angle, speed: 0, progress: wrap(progress), distance: progress, laps: 0, checkpoint: 1, charge: 0, boosting: 0, drifting: false, finishedAt: null, lapAt: 0, bestLap: null,build,steering:0,health:1,tires:1,damageCooldown:0,impacts:0,pitRequested:false,pitHeld:false,pit:null,service:0,tow:0,stops:0 }
+    return { ...(id===0&&career.tune?{tune:career.tune}:{}), id, x: p.x-Math.sin(p.angle)*side, y: p.y+Math.cos(p.angle)*side, angle: p.angle, speed: 0, progress: wrap(progress), distance: progress, laps: 0, checkpoint: 1, charge: 0, boosting: 0, drifting: false, finishedAt: null, lapAt: 0, bestLap: null,build,steering:0,health:1,tires:1,damageCooldown:0,impacts:0,pitRequested:false,pitHeld:false,pit:null,service:0,tow:0,stops:0 }
   })
-  return { mode, track, reverse, phase: 'ready', resume: 'playing', cars, elapsed: 0, countdown: 3000, carry: 0 }
+  return { mode, track, reverse, cpuPace: career.cpuPace, phase: 'ready', resume: 'playing', cars, elapsed: 0, countdown: 3000, carry: 0 }
 }
 export function startRace(s: Race): Race {
   if (s.phase === 'paused') return { ...s, phase: s.resume, carry: 0 }
-  const fresh = createRace(s.mode, s.track,s.cars.map(c=>c.build),Boolean(s.reverse))
+  const fresh = createRace(s.mode, s.track,s.cars.map(c=>c.build),Boolean(s.reverse),{tune:s.cars[0]?.tune,cpuPace:s.cpuPace})
   return { ...fresh, ghost: s.ghost, phase: 'countdown' }
 }
 export function pauseRace(s: Race): Race {
@@ -241,7 +247,7 @@ export function pitPoint(track:Track,t:number):Point&{angle:number}{
 }
 function hit(car:Car,closingSpeed:number):Car{
   if(car.damageCooldown>0||closingSpeed<42||car.pit!==null||car.tow>0)return car
-  const stats=kartStats(car.build),severity=Math.min(.42,(closingSpeed-28)*.0017)
+  const stats=kartStats(car.build,car.tune),severity=Math.min(.42,(closingSpeed-28)*.0017)
   return {...car,health:Math.max(0,car.health-severity/stats.durability),tires:Math.max(.05,car.tires-severity*.5/stats.tireDurability),damageCooldown:.65,impacts:car.impacts+1,charge:0}
 }
 function serviceCar(car:Car,track:Track,dt:number,elapsed:number):Car{
@@ -273,7 +279,7 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
   const elapsed=s.elapsed+dt*1000,track=courseOf(s),hazards=track.hazards.map(h=>hazardState(track,h,elapsed))
   let cars=s.cars.map(previous=>{
     if(previous.finishedAt!==null)return previous
-    const cpu=s.mode==='race'&&previous.id>0,input=cpu?cpuInput(s,previous):inputs[previous.id]??NO_INPUT
+    const cpu=withCrew(s.mode)&&previous.id>0,input=cpu?cpuInput(s,previous):inputs[previous.id]??NO_INPUT
     const request=input.pit&&!previous.pitHeld?!previous.pitRequested:previous.pitRequested
     let car:Car={...previous,damageCooldown:Math.max(0,previous.damageCooldown-dt),pitHeld:Boolean(input.pit),pitRequested:request||(cpu&&(previous.health<.48||previous.tires<.4))}
     if(car.tow>0){
@@ -288,18 +294,18 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       const t=(car.progress-PIT_ENTRY)/(PIT_EXIT-PIT_ENTRY)
       return serviceCar({...car,pit:t,stops:car.stops+1,pitRequested:false},track,dt,elapsed)
     }
-    const stats=kartStats(car.build),vector=input.vector,aiming=vector&&Math.hypot(vector.x,vector.y)>.15
+    const stats=kartStats(car.build,car.tune),vector=input.vector,aiming=vector&&Math.hypot(vector.x,vector.y)>.15
     const wanted=aiming?clamp(angleDifference(Math.atan2(vector.y,vector.x),car.angle)*1.7,-1,1):clamp(Number.isFinite(input.turn)?input.turn:0,-1,1)
     const steering=car.steering+(wanted-car.steering)*Math.min(1,dt*11*stats.grip*(.7+car.tires*.3))
     const drifting=input.drift&&Math.abs(steering)>.18&&car.speed>80&&!input.brake
     const pad=padAt(track,car),zone=hazardZoneAt(hazards,car),grip=pad?.kind==='slick'||zone==='sprinkler'?.5:1
     let charge=drifting?Math.min(1,car.charge+dt*.7*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
-    if(pad?.kind==='boost')boosting=Math.max(boosting,.6)
-    if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)];charge=0}
+    if(pad?.kind==='boost')boosting=Math.max(boosting,.6*stats.boostTime)
+    if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)]*stats.boostTime;charge=0}
     const pedal=clamp(Number.isFinite(input.throttle)?input.throttle!:0,0,1)
     // Drift also applies gas, allowing steering + drift with two thumbs.
     const throttle=input.brake?0:boosting>0||input.drift?1:pedal
-    const condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?.88+car.id*.025:1)*condition*(boosting>0?1.39:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*throttle
+    const condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(.88+car.id*.025)*(s.cpuPace??1):1)*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*throttle
     const rate=input.brake?7:throttle>0?stats.acceleration:.38
     const speed=Math.max(0,car.speed+(target-car.speed)*Math.min(1,dt*rate))
     const angle=car.angle+steering*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
@@ -355,7 +361,7 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const p=projectTrack(track,car),edge=ROAD_WIDTH/2-KART_RADIUS
     return p.distance<=edge?car:{...car,x:p.x+(car.x-p.x)*edge/p.distance,y:p.y+(car.y-p.y)*edge/p.distance}
   })
-  const ended=(s.mode==='race'?cars[0].finishedAt!==null:cars.some(c=>c.finishedAt!==null))||elapsed>=RACE_LIMIT
+  const ended=(withCrew(s.mode)?cars[0].finishedAt!==null:cars.some(c=>c.finishedAt!==null))||elapsed>=RACE_LIMIT
   return {...s,elapsed,cars,phase:ended?'finished':'playing'}
 }
 /** Fixed 120 Hz physics, capped catch-up; menus never advance a race. */

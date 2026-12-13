@@ -1,8 +1,25 @@
-import type { Race } from './engine'
-import type { HornId } from './garage'
+import type { Race } from './engine.ts'
+import { micHornId, type HornRef } from './garage.ts'
 
-/** The four garage horns, synthesised (no samples). */
-export function playHorn(ctx:BaseAudioContext,destination:AudioNode,id:HornId='clasica',volume=.22){
+/** Recorded horns: raw bytes from this device's vault, decoded once per audio context. */
+const micBytes=new Map<string,ArrayBuffer>(),decoded=new WeakMap<BaseAudioContext,Map<string,Promise<{buffer:AudioBuffer;gain:number}>>>()
+export function rememberHornAudio(id:string,bytes:ArrayBuffer){micBytes.set(id,bytes)}
+export function forgetHornAudio(id:string){micBytes.delete(id)}
+function clip(ctx:BaseAudioContext,id:string){
+  let cache=decoded.get(ctx);if(!cache){cache=new Map();decoded.set(ctx,cache)}
+  let found=cache.get(id);const bytes=micBytes.get(id)
+  if(!found&&bytes){found=ctx.decodeAudioData(bytes.slice(0)).then(buffer=>{
+    // Loudness match: every recording peaks at the same level as the synth horns.
+    let peak=.01;for(let c=0;c<buffer.numberOfChannels;c++){const data=buffer.getChannelData(c);for(let i=0;i<data.length;i+=4)peak=Math.max(peak,Math.abs(data[i]))}
+    return {buffer,gain:Math.min(8,.9/peak)}});cache.set(id,found);found.catch(()=>cache.delete(id))}
+  return found
+}
+/** Decodes recorded horns ahead of the race so the first PIII is instant. */
+export function warmHorn(ctx:BaseAudioContext,ref:string|undefined){const id=ref&&micHornId(ref);if(id)void clip(ctx,id)?.catch(()=>{})}
+/** Garage horns: synthesised presets (no samples) or a clip you recorded. */
+export function playHorn(ctx:BaseAudioContext,destination:AudioNode,id:HornRef='clasica',volume=.22){
+  const mic=micHornId(id)
+  if(mic){void clip(ctx,mic)?.then(({buffer,gain})=>{const source=ctx.createBufferSource(),level=ctx.createGain();source.buffer=buffer;level.gain.value=gain*volume*3.2;source.connect(level);level.connect(destination);source.start();source.onended=()=>{source.disconnect();level.disconnect()}}).catch(()=>{});return}
   const now=ctx.currentTime
   const note=(type:OscillatorType,from:number,to:number,start:number,length:number,level=volume)=>{
     const o=ctx.createOscillator(),g=ctx.createGain(),at=now+start;o.type=type;o.frequency.setValueAtTime(from,at);o.frequency.linearRampToValueAtTime(to,at+length)
@@ -12,11 +29,17 @@ export function playHorn(ctx:BaseAudioContext,destination:AudioNode,id:HornId='c
   if(id==='clasica'){note('square',440,440,0,.18,volume*.6);note('square',554,554,0,.18,volume*.6);note('square',440,440,.22,.24,volume*.6);note('square',554,554,.22,.24,volume*.6)}
   else if(id==='aire'){for(const [start,length] of [[0,.12],[.15,.12],[.3,.12],[.45,.5]])for(const f of [466,587,698])note('sawtooth',f,f*.985,start,length,volume*.32)}
   else if(id==='sirena'){note('triangle',520,980,0,.35);note('triangle',980,520,.35,.35)}
-  else for(let n=0;n<4;n++)note('sine',150,42,n*60/127,.22,volume*1.6)
+  else if(id==='pato')for(const start of [0,.2]){note('sawtooth',430,280,start,.13,volume*.55);note('square',860,520,start,.13,volume*.18)}
+  else if(id==='payaso')for(const [start,f] of [[0,349],[.26,330]] as const){note('square',f,f*.96,start,.2,volume*.5);note('triangle',f*2,f*1.9,start,.2,volume*.3)}
+  else if(id==='cucaracha')for(const [f,start,length] of [[392,0,.09],[392,.11,.09],[392,.22,.09],[523,.33,.22],[659,.6,.38]] as const){note('square',f,f,start,length,volume*.45);note('square',f*1.26,f*1.26,start,length,volume*.22)}
+  else if(id==='laser'){note('sine',1900,180,0,.17,volume*.9);note('sine',1900,180,.21,.17,volume*.9)}
+  else if(id==='tren')for(const f of [311,370,466,622])note('sawtooth',f,f*.99,0,.95,volume*.22)
+  else if(id==='wub')for(let n=0;n<6;n++){note('sawtooth',110-n*10,96-n*10,n*.12,.1,volume*.9);note('sine',55-n*4,48-n*4,n*.12,.11,volume*1.2)}
+  else if(id==='bombo')for(let n=0;n<4;n++)note('sine',150,42,n*60/127,.22,volume*1.6)
 }
 let preview:AudioContext|null=null
 /** Garage preview: a short-lived context of its own, created on the tap that asks for it. */
-export function previewHorn(id:HornId){
+export function previewHorn(id:HornRef){
   try{preview??=new (window.AudioContext||(window as unknown as {webkitAudioContext:typeof AudioContext}).webkitAudioContext)();if(preview.state==='suspended')void preview.resume();playHorn(preview,preview.destination,id)}catch{/* No audio on this device. */}
 }
 
@@ -78,7 +101,9 @@ export class KartAudio {
     }
     this.phase=s.phase;this.count=count;this.lap=car.laps;this.boosted=car.boosting>0;this.impacts=car.impacts;this.inService=car.service>0
   }
-  horn(id:HornId='clasica'){const ctx=this.context;if(ctx?.state==='running'&&this.master)playHorn(ctx,this.master,id)}
+  /** Prepares the recorded horns of this race's karts. */
+  warm(refs:(string|undefined)[]){const ctx=this.context;if(ctx)for(const ref of refs)warmHorn(ctx,ref)}
+  horn(id:HornRef='clasica'){const ctx=this.context;if(ctx?.state==='running'&&this.master)playHorn(ctx,this.master,id)}
   pause(){
     const ctx=this.context;if(!ctx)return
     this.motor?.gain.cancelScheduledValues(ctx.currentTime);this.motor?.gain.setValueAtTime(0,ctx.currentTime);this.tires?.gain.cancelScheduledValues(ctx.currentTime);this.tires?.gain.setValueAtTime(0,ctx.currentTime)

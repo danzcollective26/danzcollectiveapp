@@ -1,10 +1,13 @@
-import { LIVERIES, UNDERGLOWS } from './garage.ts'
+import { LIVERIES, RIMS, SPOILERS, UNDERGLOWS } from './garage.ts'
+import { readCareer } from './career.ts'
 
 /** Garage cosmetics earned by racing. Local to this device; no DANZPOINTS and no effect on handling. */
 export type KartProgress = { wins: string[]; finishes: string[]; crewBeaten: string[] }
 export const UNLOCKS_KEY = 'danzporter-unlocks-v1'
 const TRACK_COUNT = 5
-type Rule = { part: 'livery' | 'glow'; id: string; how: string; earned: (p: KartProgress) => boolean }
+type Rule = { part: 'livery' | 'glow' | 'spoiler' | 'rims'; id: string; how: string; earned: (p: KartProgress) => boolean }
+/** Cup wins live in the career save; read lazily so a corrupt save only locks the reward. */
+const cup = (id: string) => () => readCareer().won.includes(id)
 const won = (p: KartProgress, track: string) => p.wins.some(w => w === track || w === `${track}-r`)
 export const UNLOCK_RULES: Rule[] = [
   { part:'livery', id:'llamas', how:'Gana una Crew Race para desbloquearlo.', earned: p => p.wins.length > 0 },
@@ -13,6 +16,10 @@ export const UNLOCK_RULES: Rule[] = [
   { part:'glow', id:'#ff6fa8', how:'Gana en la Curva del Vinilo para desbloquearlo.', earned: p => won(p, 'vinilo') },
   { part:'glow', id:'#2fd3e0', how:'Gana en el Backstage Ring para desbloquearlo.', earned: p => won(p, 'backstage') },
   { part:'glow', id:'#ba9efa', how:'Gana una carrera en sentido inverso para desbloquearlo.', earned: p => p.wins.some(w => w.endsWith('-r')) },
+  { part:'spoiler', id:'gt', how:'Gana la COPA BRONCE del modo carrera.', earned: cup('bronce') },
+  { part:'rims', id:'oro', how:'Gana la COPA PLATA del modo carrera.', earned: cup('plata') },
+  { part:'livery', id:'tigre', how:'Gana la COPA ORO del modo carrera.', earned: cup('oro') },
+  { part:'livery', id:'estrellas', how:'Gana la COPA DANZ del modo carrera.', earned: cup('danz') },
 ]
 const list = (v: unknown) => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length < 24))] : []
 export function readProgress(): KartProgress {
@@ -23,7 +30,8 @@ export function lockedReason(part: string, id: string, progress: KartProgress = 
   const rule = UNLOCK_RULES.find(r => r.part === part && r.id === id)
   return rule && !rule.earned(progress) ? rule.how : null
 }
-const nameOf = (rule: Rule) => (rule.part === 'livery' ? LIVERIES : UNDERGLOWS).find(x => x.id === rule.id)?.name ?? rule.id
+const PARTS: Record<Rule['part'], readonly { id: string; name: string }[]> = { livery: LIVERIES, glow: UNDERGLOWS, spoiler: SPOILERS, rims: RIMS }
+const nameOf = (rule: Rule) => PARTS[rule.part].find(x => x.id === rule.id)?.name ?? rule.id
 /** Records a result and returns the names of cosmetics it just unlocked. */
 export function recordResult(result: { course: string; won?: boolean; beatCrew?: boolean }): string[] {
   const before = readProgress(), after: KartProgress = {
