@@ -257,11 +257,11 @@ export class StudioController {
     return this.player.path.length > 0 && this.destZone() !== this.currentZone
   }
 
-  autoK(cssW: number, dpr: number, base: number) {
+  autoK(cssW: number, dpr: number, base: number, cssH = Infinity) {
     const traveling = this.traveling()
     const zone = traveling || !this.currentZone ? null : zoneById(this.currentZone)
     if (!zone) return Math.max(2, base - Math.max(1, Math.round(dpr / 2)))
-    const fit = (cssW * 0.85) / ((zone.w + zone.d) * 16)
+    const fit = Math.min((cssW * 0.85) / ((zone.w + zone.d) * 16), (cssH * 0.7) / ((zone.w + zone.d) * 8 + 48))
     return Math.max(base, Math.min(Math.round(3 * dpr), Math.round(fit * dpr)))
   }
 
@@ -416,12 +416,14 @@ export class StudioController {
   render(ctx: CanvasRenderingContext2D, cssW: number, cssH: number, dpr: number, now: number) {
     this.viewW = cssW
     this.viewH = cssH
-    const base = Math.max(2, Math.round((cssW < 520 ? 1.4 : 2) * dpr))
+    // en horizontal manda la altura: si no, el móvil tumbado se ve demasiado cerca
+    const short = Math.min(cssW, cssH * 1.2)
+    const base = Math.max(2, Math.round((short < 520 ? 1.4 : 2) * dpr))
     if (!this.cam.k) this.cam.k = base
     const dt = this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0
     this.lastRender = now
     if (this.cam.auto) {
-      const want = this.autoK(cssW, dpr, base)
+      const want = this.autoK(cssW, dpr, base, cssH)
       const diff = want - this.cam.k
       if (diff !== 0) {
         const next = Math.abs(diff) < 0.04 || this.reducedMotion ? want : this.cam.k + diff * Math.min(1, dt * 3.2)
