@@ -109,3 +109,11 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 - En **Estudio → Decorar** eliges sala, rincón y adorno. Hay 10 adornos de 300 a 400K Loops (planta, lámparas, vinilos, altavoz, tocadiscos, discos de oro y platino, vitrina, maniquí). Cambiarlo cuesta el precio del nuevo; quitarlo es gratis.
 - Es solo estética: no da producción. Hay un logro por decorar 6 rincones.
 - La decoración se guarda en `danz-idle-meta-v1` (`deco`) y **se conserva al irse de gira**, igual que el look y la pared.
+
+## Revisión a fondo (13 dic)
+
+- Premio de logros: como mínimo lo que da una tarea del día ahora (sube con Música y con el puesto del logro en la lista), para que no se queden en 60 Loops a media partida.
+- Con el aviso de «Has vuelto», la ventana de gira o la guía abiertos no llegan ratas ni fans VIP (antes podía romperse un puesto mientras leías el aviso).
+- Vista general (zoom alejado): sin nombres del equipo y los textos que suben no se pisan.
+- Móvil en horizontal: el zoom se calcula también por la altura.
+- Seguridad ordenada por precio; camiseta oscura con contorno en «Tú»; salas de Decorar en el mismo orden que Puestos.
