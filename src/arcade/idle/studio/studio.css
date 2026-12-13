@@ -314,3 +314,22 @@
   .hs-tabs button{min-width:0;font-size:11px;letter-spacing:0}
   .hs-tabs button:last-child{flex:0.6}
 }
+/* decorar */
+.hs-deco-zones{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hs-deco-zones button{height:32px;padding:0 10px;border-radius:10px;border:2px solid #2d2a33;background:#141217;font-size:12px;font-weight:800}
+.hs-deco-zones button.is-on{border-color:#d9ff6b;color:#d9ff6b}
+.hs-deco-spots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.hs-deco-spot{display:flex;align-items:center;gap:8px;min-height:58px;padding:6px 10px;border-radius:14px;border:2px dashed #34303b;background:#141217;text-align:left}
+.hs-deco-spot.is-on{border-style:solid;border-color:#6ad7ff}
+.hs-deco-spot img{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}
+.hs-deco-spot span{display:flex;flex-direction:column;font-size:13px;font-weight:800}
+.hs-deco-spot small{font-size:10px;color:#a6a1ad;font-weight:800}
+.hs-deco-empty{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#1f1c24;font-size:22px;color:#6ad7ff}
+.hs-deco-shop{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.hs-deco-shop li{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:8px 6px;border-radius:12px;background:#141217;border:2px solid #2d2a33}
+.hs-deco-shop img{width:40px;height:40px;object-fit:contain;image-rendering:pixelated;flex:none}
+.hs-deco-shop span{flex:1;display:flex;align-items:center;min-height:28px;font-size:12px;font-weight:800;line-height:1.15}
+.hs-deco-shop button{width:100%;justify-content:center;display:flex;align-items:center;gap:3px;height:30px;padding:0 8px;border-radius:9px;border:0;background:#6ad7ff;color:#0f1a20!important;font-size:11px;font-weight:900;white-space:nowrap}
+.hs-deco-shop button:disabled{background:#2d2a33;color:#8f8a96!important}
+.hs-deco-shop .hs-deco-clear{grid-column:1/-1;background:none;border:0;padding:0}
+.hs-deco-shop .hs-deco-clear button{width:100%;height:36px;background:none;color:#f3f0e8!important;border:2px solid #34303b}

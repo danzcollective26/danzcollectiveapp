@@ -102,3 +102,10 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 - Al abrirse un espacio nuevo sale su aviso con lo que aporta (y gana al aviso de «Nv X»).
 - Los fondos de gira que no se mueven se pintan una vez por tamaño de pantalla.
 - Revisado en iPhone SE, iPad horizontal y escritorio: en pantallas estrechas la ficha plegada y la barra de abajo ya no se cortan.
+
+## Decorar el estudio
+
+- Cada sala abierta tiene **2 rincones de adorno** (18 en total), pegados a la pared del fondo. Se calculan solos (`studio/deco.ts`): nunca tapan un puesto, un sitio del equipo o de las visitas, y se comprueba que, con todos ocupados, ninguna baldosa se queda sin camino (test `tests/idle-studio-deco.test.ts`).
+- En **Estudio → Decorar** eliges sala, rincón y adorno. Hay 10 adornos de 300 a 400K Loops (planta, lámparas, vinilos, altavoz, tocadiscos, discos de oro y platino, vitrina, maniquí). Cambiarlo cuesta el precio del nuevo; quitarlo es gratis.
+- Es solo estética: no da producción. Hay un logro por decorar 6 rincones.
+- La decoración se guarda en `danz-idle-meta-v1` (`deco`) y **se conserva al irse de gira**, igual que el look y la pared.

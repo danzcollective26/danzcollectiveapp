@@ -71,12 +71,48 @@ import { Guide } from "./studio/Guide.tsx"
 import { fmt, noteFrom, PixelIcon, secs, type IconName, type Note } from "./studio/ui.tsx"
 import { nightAmount } from "./studio/fx.ts"
 import { isWalk } from "./studio/layout.ts"
+import { DECO_ITEMS, decoItem, decoSpots, type DecoItem } from "./studio/deco.ts"
+import { furniSprite } from "./studio/furni.ts"
 import { requestArcadeFullscreen, releaseArcadeFullscreen } from "../arcadeFullscreen.ts"
 import "./studio/studio.css"
 
 const SOUND = new StudioSound()
 const PIECE_ICON: Record<string, IconName> = { music: "disc", fashion: "tee", video: "clap", print: "trophy", sello: "stamp" }
 const TASK_ICON: Record<string, IconName> = { make: "box", pack: "gift", rat: "rat", upgrade: "up" }
+const thumbs = new Map<string, string>()
+/** Miniatura del adorno a partir de su sprite. */
+function decoThumb(item: DecoItem): string {
+  const hit = thumbs.get(item.id)
+  if (hit) return hit
+  if (typeof document === "undefined") return ""
+  const src = furniSprite(item.kind, 1, 1, item.tint, 0).canvas
+  let url = src.toDataURL()
+  try {
+    // Recorta el aire transparente para que el adorno llene la miniatura.
+    const ctx = src.getContext("2d", { willReadFrequently: true })
+    if (ctx) {
+      const { data, width, height } = ctx.getImageData(0, 0, src.width, src.height)
+      let x0 = width, y0 = height, x1 = -1, y1 = -1
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        if (data[(y * width + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+      }
+      if (x1 >= x0 && y1 >= y0) {
+        const w = x1 - x0 + 1, h = y1 - y0 + 1, side = Math.max(w, h) + 4
+        const out = document.createElement("canvas")
+        out.width = side; out.height = side
+        const o = out.getContext("2d")
+        if (o) {
+          o.imageSmoothingEnabled = false
+          o.drawImage(src, x0, y0, w, h, Math.floor((side - w) / 2), Math.floor((side - h) / 2), w, h)
+          url = out.toDataURL()
+        }
+      }
+    }
+  } catch { /* miniatura sin recortar */ }
+  thumbs.set(item.id, url)
+  return url
+}
+
 /** Qué aporta cada espacio nuevo, en una línea. */
 const OPEN_TIP: Record<string, string> = {
   video: "Otra mesa fabricando: graba clips",
@@ -256,6 +292,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const [shown, setShown] = useState(0)
   const [buyMode, setBuyMode] = useState<BuyMode>(1)
   const [report, setReport] = useState(false)
+  const [decoZone, setDecoZone] = useState("music")
+  const [decoSpotId, setDecoSpotId] = useState<string | null>(null)
   const [party, setParty] = useState<{ big: string; title: string; sub: string } | null>(null)
   const [tourAsk, setTourAsk] = useState(false)
   const [, setPulse] = useState(0)
@@ -452,6 +490,9 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     ctl.scene = venue.scene
     ctl.setLevels(levelsOf(stateRef.current), stateRef.current.goods?.length ?? 0)
   }, [ctl, meta.tours, meta.wall])
+  useEffect(() => {
+    ctl.setDeco(meta.deco)
+  }, [ctl, meta.deco])
   useEffect(() => {
     SOUND.setOn(soundOn)
     if (metaRef.current.sound !== soundOn) updateMeta((m) => ({ ...m, sound: soundOn }))
@@ -914,6 +955,34 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     say({ kind: "good", icon: "star", title: "¡Fan VIP!", sub: "Todo vende ×2 durante 1 minuto" })
   }
 
+  const placeDeco = (spotId: string, itemId: string | null) => {
+    const item = itemId ? decoItem(itemId) : null
+    if (item && stateRef.current.currency < item.cost) return
+    if (item) {
+      const paid = { ...stateRef.current, currency: stateRef.current.currency - item.cost }
+      stateRef.current = paid
+      setState(paid)
+      save(paid, performance.now())
+    }
+    updateMeta((m) => {
+      const deco = { ...m.deco }
+      if (item) deco[spotId] = item.id
+      else delete deco[spotId]
+      return { ...m, deco }
+    })
+    setDecoSpotId(null)
+    const spot = decoSpots().find((sp) => sp.id === spotId)
+    if (item && spot) {
+      setSheet(null)
+      setSelected(spot.zoneId)
+      const canvas = document.querySelector<HTMLCanvasElement>(".hs-canvas")
+      if (canvas) ctl.lookAt(spot.zoneId, canvas.clientWidth, canvas.clientHeight)
+      ctl.particles.confetti(spot.zoneId)
+      blip(soundRef.current, 760, 0.12)
+      say({ kind: "good", icon: "sofa", title: `Adorno puesto: ${item.name}`, sub: stationById(IDLE_CONFIG, spot.zoneId)?.name })
+    }
+  }
+
   const goTour = () => {
     const fresh = createInitialState()
     earned.current = []
@@ -1230,6 +1299,42 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 <button key={w.name} type="button" className={meta.wall === i ? "is-on" : ""} style={{ background: `linear-gradient(90deg, ${w.left} 50%, ${w.right} 50%)` }} onClick={() => updateMeta((m) => ({ ...m, wall: i }))} aria-label={w.name} title={w.name} />
               ))}
             </div>
+            <h4 className="hs-sub">Decorar · {Object.keys(meta.deco).length}/{decoSpots().length} rincones</h4>
+            <div className="hs-deco-zones" role="group" aria-label="Espacio a decorar">
+              {ZONES.filter((z) => state.stations[z.id]?.unlocked).map((z) => (
+                <button key={z.id} type="button" className={decoZone === z.id ? "is-on" : ""} onClick={() => { setDecoZone(z.id); setDecoSpotId(null) }}>{z.name}</button>
+              ))}
+            </div>
+            <div className="hs-deco-spots">
+              {decoSpots().filter((sp) => sp.zoneId === decoZone).map((sp, i) => {
+                const item = decoItem(meta.deco[sp.id])
+                return (
+                  <button key={sp.id} type="button" className={`hs-deco-spot ${decoSpotId === sp.id ? "is-on" : ""}`} onClick={() => setDecoSpotId(decoSpotId === sp.id ? null : sp.id)}>
+                    {item ? <img src={decoThumb(item)} alt="" /> : <span className="hs-deco-empty">+</span>}
+                    <span><small>Rincón {i + 1}</small>{item ? item.name : "Vacío"}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {decoSpotId && (
+              <ul className="hs-deco-shop" aria-label="Adornos">
+                {DECO_ITEMS.map((item) => {
+                  const here = meta.deco[decoSpotId] === item.id
+                  return (
+                    <li key={item.id}>
+                      <img src={decoThumb(item)} alt="" />
+                      <span>{item.name}</span>
+                      <button type="button" disabled={here || state.currency < item.cost} onClick={() => placeDeco(decoSpotId, item.id)}>
+                        {here ? <PixelIcon name="check" size={14} /> : <><PixelIcon name="coin" size={12} />{fmt(item.cost)}</>}
+                      </button>
+                    </li>
+                  )
+                })}
+                {meta.deco[decoSpotId] ? (
+                  <li className="hs-deco-clear"><button type="button" className="hs-ghost" onClick={() => placeDeco(decoSpotId, null)}>Quitar el adorno</button></li>
+                ) : null}
+              </ul>
+            )}
             <h4 className="hs-sub">Colección · {meta.collection.length}/{pieces.length}</h4>
             <ul className="hs-collection">
               {pieces.map((piece) => {
@@ -1326,7 +1431,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                     <b><PixelIcon name="check" size={14} /> Te quedas</b>
                     <span>Colección · {meta.collection.length}</span>
                     <span>Logros · {meta.logros.length}</span>
-                    <span>Tu look y tu color de pared</span>
+                    <span>Tu look, la pared y la decoración</span>
                   </div>
                   <div>
                     <b><PixelIcon name="clock" size={14} /> Empieza de cero</b>

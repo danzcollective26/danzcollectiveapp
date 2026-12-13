@@ -5,6 +5,7 @@
 import { AVATAR_W, AVATAR_H, avatarSprite, FOOT_X, FOOT_Y, ratSprite, specForName, type AvatarSpec, type Dir, type Pose } from "./avatar.ts"
 import { furniSprite } from "./furni.ts"
 import { RES } from "./pixel.ts"
+import { blockDeco, decoItem, decoSpots } from "./deco.ts"
 import { buildGrid, COLS, DOOR_TILE, dirFromDelta, findPath, isWalk, ROWS, SPAWN_TILE, visibleFurni, workTile, zoneAt, zoneById, ZONES, type Spot } from "./layout.ts"
 import { HALF_H, HALF_W } from "./pixel.ts"
 import { drawBackdrop, drawLights, furniFx, Particles, vignette, type Scene } from "./fx.ts"
@@ -79,6 +80,16 @@ export class StudioController {
   zoomBy: (delta: number) => void = () => undefined
 
   private themeKey = ""
+  /** Adornos puestos: rincón → objeto. */
+  deco: Record<string, string> = {}
+
+  setDeco(placed: Record<string, string>) {
+    const same = JSON.stringify(placed) === JSON.stringify(this.deco)
+    if (same) return
+    this.deco = { ...placed }
+    this.grid = buildGrid(this.levels)
+    blockDeco(this.grid, this.deco)
+  }
 
   setLevels(levels: Record<string, number>, goods: number) {
     const same = ZONES.every((z) => (this.levels[z.id] ?? 0) === (levels[z.id] ?? 0))
@@ -90,6 +101,7 @@ export class StudioController {
       this.themeKey = themeKey
       this.levels = { ...levels }
       this.grid = buildGrid(this.levels)
+      blockDeco(this.grid, this.deco)
       this.room = typeof document === "undefined" ? null : paintRoom(this.levels, this.theme)
       const p = this.player
       if (!isWalk(this.grid, Math.round(p.x), Math.round(p.y))) {
@@ -464,6 +476,18 @@ export class StudioController {
           },
         })
       }
+    }
+    for (const spot of decoSpots()) {
+      const item = decoItem(this.deco[spot.id])
+      if (!item || (this.levels[spot.zoneId] ?? 0) <= 0) continue
+      list.push({
+        depth: spot.x + spot.y,
+        draw: () => {
+          const s = furniSprite(item.kind, 1, 1, item.tint, 0)
+          const at = worldPt(spot.x, spot.y)
+          ctx.drawImage(s.canvas, at.x - s.ox, at.y - s.oy, s.canvas.width / RES, s.canvas.height / RES)
+        },
+      })
     }
     const drawAvatar = (spec: AvatarSpec, x: number, y: number, dir: Dir, pose: Pose, step: number) => {
       const blink = pose !== "walk" && (now + x * 977 + y * 613) % 4200 < 140

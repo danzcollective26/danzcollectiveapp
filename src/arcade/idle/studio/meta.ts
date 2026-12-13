@@ -36,13 +36,15 @@ export type Meta = {
   stats: Stats
   /** Logros ya cobrados. */
   logros: string[]
+  /** Adornos puestos en los rincones: id del rincón → id del objeto. */
+  deco: Record<string, string>
 }
 
 export type Stats = { make: number; pack: number; rat: number; upgrade: number; tips: number; vip: number }
 const STAT_KEYS = ["make", "pack", "rat", "upgrade", "tips", "vip"] as const
 
 export function createMeta(now: number): Meta {
-  return { v: 1, lastSeen: now, tours: 0, collection: [], wall: 0, daily: { day: "", tasks: [] }, celebrated: {}, ratsStopped: 0, sound: true, guided: false, stats: { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0, vip: 0 }, logros: [] }
+  return { v: 1, lastSeen: now, tours: 0, collection: [], wall: 0, daily: { day: "", tasks: [] }, celebrated: {}, ratsStopped: 0, sound: true, guided: false, stats: { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0, vip: 0 }, logros: [], deco: {} }
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">
@@ -75,7 +77,17 @@ export function parseMeta(raw: unknown, now: number): Meta {
     guided: r.guided === true,
     stats: parseStats(r.stats),
     logros: Array.isArray(r.logros) ? r.logros.filter((x): x is string => typeof x === "string").slice(0, 60) : [],
+    deco: parseDeco(r.deco),
   }
+}
+
+function parseDeco(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!raw || typeof raw !== "object") return out
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 40)) {
+    if (typeof v === "string" && /^[a-z]+:\d$/.test(k) && v.length <= 24) out[k] = v
+  }
+  return out
 }
 
 function parseStats(raw: unknown): Stats {
@@ -245,7 +257,7 @@ export function progressDaily(meta: Meta, kind: TaskKind, amount = 1): Meta {
 
 // ---------- logros ----------
 
-export type LogroIcon = "box" | "coin" | "up" | "rat" | "person" | "star" | "trophy" | "stamp" | "disc"
+export type LogroIcon = "box" | "coin" | "up" | "rat" | "person" | "star" | "trophy" | "stamp" | "disc" | "sofa"
 export type Logro = { id: string; icon: LogroIcon; label: string; target: number; reward: number; value: (meta: Meta, state: IdleState) => number }
 
 const opened = (state: IdleState) => IDLE_CONFIG.stations.filter((st) => state.stations[st.id]?.unlocked).length
@@ -262,6 +274,7 @@ export const LOGROS: Logro[] = [
   { id: "tips-20", icon: "person", label: "Cobra 20 propinas en la Sala", target: 20, reward: 1_200, value: (m) => m.stats.tips },
   { id: "open-all", icon: "stamp", label: "Abre todo el estudio", target: IDLE_CONFIG.stations.filter((st) => st.playable).length, reward: 2_500, value: (_m, s) => opened(s) },
   { id: "vip-5", icon: "star", label: "Atiende a 5 fans VIP", target: 5, reward: 1_500, value: (m) => m.stats.vip },
+  { id: "deco-6", icon: "sofa", label: "Decora 6 rincones", target: 6, reward: 5_000, value: (m) => Object.keys(m.deco).length },
   { id: "crew-1", icon: "person", label: "Ficha a alguien (un puesto a Nv 30)", target: 30, reward: 4_000, value: (_m, s) => maxProducer(s) },
   { id: "pack-200", icon: "coin", label: "Cobra 200 cajas", target: 200, reward: 8_000, value: (m) => m.stats.pack },
   { id: "rat-30", icon: "rat", label: "Echa 30 ratas", target: 30, reward: 10_000, value: (m) => m.ratsStopped },
