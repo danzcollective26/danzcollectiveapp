@@ -59,7 +59,8 @@ test('SEIS explains the rules once and the table guides the turn', async ({ page
 test('pasa el móvil covers each hand until its owner holds the button', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?seccion=arcade&juego=seis')
-  await page.getByRole('button', { name: 'Modo: siguiente' }).click()
+  await page.locator('.lobby-mode').click()
+  await page.locator('[data-mode=movil]').click()
   await page.getByLabel('Nombre del jugador 1').fill('Ana')
   await page.getByLabel('Nombre del jugador 2').fill('Leo')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
