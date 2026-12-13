@@ -25,6 +25,8 @@ export type Sync3D = {
 }
 
 const W = (x: number) => (x - 180) / 10, Z = (y: number) => (y - 320) / 10
+/** Height of the glass over the playfield: toys stay below it. */
+const GLASS_Y = 5.8
 
 export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLCanvasElement, reduced: boolean) {
   const L = def.layout, P = def.palette
@@ -46,6 +48,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   room.dispose(); pmrem.dispose()
 
   const disposables: { dispose(): void }[] = [env]
+  let disposed = false
   const keep = <T extends { dispose(): void }>(x: T) => { disposables.push(x); return x }
 
   // Materials.
@@ -101,6 +104,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const marquee = (() => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 384
     const g = c.getContext('2d')!
+    const draw = (img: HTMLImageElement | null) => {
+    g.save(); g.clearRect(0, 0, 1024, 384)
     const bg = g.createLinearGradient(0, 0, 0, 384); bg.addColorStop(0, '#120a18'); bg.addColorStop(1, '#050407'); g.fillStyle = bg; g.fillRect(0, 0, 1024, 384)
     const css = (n: number) => '#' + n.toString(16).padStart(6, '0')
     // Backglass art in each venue's style.
@@ -116,18 +121,41 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       for (let i = 0; i < 40; i++) { g.fillStyle = css([P.accent, P.accent2, P.accent3][i % 3]); g.globalAlpha = 0.18; g.beginPath(); g.ellipse((i * 263) % 1024, (i * 137) % 384, 60, 22, i, 0, Math.PI * 2); g.fill() }
     }
     const shade = g.createLinearGradient(0, 0, 0, 384); shade.addColorStop(0, 'rgba(0,0,0,0.15)'); shade.addColorStop(0.6, 'rgba(0,0,0,0.45)'); shade.addColorStop(1, 'rgba(0,0,0,0.7)'); g.globalAlpha = 1; g.fillStyle = shade; g.fillRect(0, 0, 1024, 384)
+    // Jokano on the left of the backglass, cut from the approved cover and faded into the venue art.
+    const cx = img ? 640 : 512, maxW = img ? 700 : 960
+    if (img) {
+      g.save(); g.beginPath(); g.rect(0, 0, 400, 384); g.clip()
+      g.drawImage(img, 250, 20, 600, 576, 0, 0, 400, 384)
+      const fade = g.createLinearGradient(250, 0, 400, 0); fade.addColorStop(0, 'rgba(5,4,7,0)'); fade.addColorStop(1, 'rgba(5,4,7,1)'); g.fillStyle = fade; g.fillRect(250, 0, 150, 384)
+      g.restore()
+    }
     g.globalAlpha = 1; g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.font = '900 150px Impact, "Arial Black", Arial, sans-serif'; g.shadowColor = css(P.accent); g.shadowBlur = 40
-    g.lineWidth = 10; g.strokeStyle = css(P.accent); g.strokeText(def.name, 512, 165); g.fillStyle = '#fff6fb'; g.fillText(def.name, 512, 165)
-    g.shadowBlur = 16; g.shadowColor = css(P.accent3); g.font = '800 46px "Arial Black", Arial, sans-serif'; g.fillStyle = css(P.accent3)
+    let big = 150; do { g.font = `900 ${big}px Impact, "Arial Black", Arial, sans-serif`; big -= 6 } while (g.measureText(def.name).width > maxW && big > 60)
+    g.shadowColor = css(P.accent); g.shadowBlur = 40
+    g.lineWidth = 10; g.strokeStyle = css(P.accent); g.strokeText(def.name, cx, 165); g.fillStyle = '#fff6fb'; g.fillText(def.name, cx, 165)
+    g.shadowBlur = 16; g.shadowColor = css(P.accent3); g.fillStyle = css(P.accent3)
     const sub = `${def.venue.toUpperCase()} · ${def.city.toUpperCase()}`
-    let size = 46; do { g.font = `800 ${size}px "Arial Black", Arial, sans-serif`; size -= 2 } while (g.measureText(sub).width > 960 && size > 18)
-    g.fillText(sub, 512, 300)
-    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t
+    let size = 46; do { g.font = `800 ${size}px "Arial Black", Arial, sans-serif`; size -= 2 } while (g.measureText(sub).width > maxW && size > 18)
+    g.fillText(sub, cx, 300)
+    if (img) { g.shadowBlur = 0; g.font = '800 26px "Arial Black", Arial, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText('TWOHANDSJOKANO', cx, 50) }
+    g.restore()
+    }
+    draw(null)
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+    const img = new Image(); img.onload = () => { if (disposed) return; draw(img); t.needsUpdate = true }; img.src = '/arcade/twohandsjokano-cover.webp'
+    return t
   })()
   const head = new THREE.Group()
   const shell = new THREE.Mesh(keep(new THREE.BoxGeometry(38.4, 14.4, 3)), wood); head.add(shell)
   const glass = new THREE.Mesh(keep(new THREE.PlaneGeometry(35.6, 12.6)), keep(new THREE.MeshBasicMaterial({ map: marquee }))); glass.position.z = 1.52; head.add(glass)
+  // Chrome frame and a soft glare across the backglass.
+  for (const [w, h, x, y] of [[36.4, 0.4, 0, 6.5], [36.4, 0.4, 0, -6.5], [0.4, 13.4, -18, 0], [0.4, 13.4, 18, 0]]) { const f = new THREE.Mesh(keep(new THREE.BoxGeometry(w, h, 0.4)), chrome); f.position.set(x, y, 1.55); head.add(f) }
+  const glareTex = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d')!
+    const gr = g.createLinearGradient(0, 0, 256, 128); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.42, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.16)'); gr.addColorStop(0.56, 'rgba(255,255,255,0.03)'); gr.addColorStop(0.62, 'rgba(255,255,255,0.09)'); gr.addColorStop(0.68, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 128)
+    const t = keep(new THREE.CanvasTexture(c)); return t
+  })()
+  const glare = new THREE.Mesh(keep(new THREE.PlaneGeometry(35.6, 12.6)), keep(new THREE.MeshBasicMaterial({ map: glareTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); glare.position.z = 1.6; head.add(glare)
   head.position.set(0, 7.2, -34.5); head.rotation.x = -0.12; scene.add(head)
   // Rails and guides.
   rail(320, 200, 320, 640, chrome); rail(40, 520, 92, 560, chrome); rail(286, 520, 234, 560, chrome)
@@ -312,9 +340,83 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const mirrors = mirrorSpots.map(([x, y]) => {
     const m = new THREE.Mesh(keep(new THREE.IcosahedronGeometry(def.id === 'antro' ? 1.5 : 0.9, 2)), mirrorMat)
     m.position.set(W(x), def.id === 'antro' ? 3.8 : 4.2, Z(y)); m.castShadow = true; scene.add(m)
-    const wire = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.03, 0.03, 6, 4)), blackMetal); wire.position.set(W(x), m.position.y + 3, Z(y)); scene.add(wire)
+    // The ball hangs from a short wire that ends at the glass, like a toy fixed under it.
+    const wl = GLASS_Y - m.position.y; const wire = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.03, 0.03, wl, 4)), blackMetal); wire.position.set(W(x), m.position.y + wl / 2, Z(y)); scene.add(wire)
     return m
   })
+  // Light dots thrown by each mirror ball, turning slowly over the playfield.
+  const dotTex = (() => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d')!
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let i = 0; i < 160; i++) {
+      const a = rnd() * Math.PI * 2, r = 30 + Math.sqrt(rnd()) * 220, x = 256 + Math.cos(a) * r, y = 256 + Math.sin(a) * r, s = 2 + rnd() * 4
+      const gr = g.createRadialGradient(x, y, 0, x, y, s * 2); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - s * 2, y - s * 2, s * 4, s * 4)
+    }
+    return keep(new THREE.CanvasTexture(c))
+  })()
+  const dotMat = keep(new THREE.MeshBasicMaterial({ map: dotTex, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }))
+  const dotPlanes = mirrorSpots.map(([x, y]) => {
+    const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(def.id === 'antro' ? 30 : 18, def.id === 'antro' ? 30 : 18)), dotMat)
+    m.rotation.x = -Math.PI / 2; m.position.set(W(x), 0.04, Z(y + 30)); scene.add(m); return m
+  })
+
+  // General illumination: warm bulbs along both side walls, as in a real cabinet.
+  const bulbMat = keep(new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb45c, emissiveIntensity: 1.4, roughness: 0.2 }))
+  const bulbGeo = keep(new THREE.SphereGeometry(0.28, 12, 8))
+  for (const x of [12, 312]) for (let y = 180; y <= 560; y += 64) { const b = new THREE.Mesh(bulbGeo, bulbMat); b.position.set(W(x) + (x < 100 ? -1.3 : 1.3), 0.45, Z(y)); scene.add(b) }
+  const gi = [-1, 1].map(side => { const l = new THREE.PointLight(0xffb36b, 14, 34, 1.4); l.position.set(side * 15.5, 2.6, 2); scene.add(l); return l })
+
+  // El Antro toys: a DJ booth with spinning records, pumping speakers and lasers sweeping the floor.
+  const spinners: THREE.Object3D[] = [], pumpers: THREE.Mesh[] = [], beams: THREE.Mesh[] = [], meters: THREE.MeshStandardMaterial[] = []
+  if (def.id === 'antro') {
+    box(W(216) - W(112), 0.45, (114 - 74) / 10, blackMetal, (W(112) + W(216)) / 2, 0.22, Z(94))
+    const vinyl = (() => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d')!
+      g.fillStyle = '#08080a'; g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.fill()
+      for (let r = 40; r < 124; r += 3) { g.strokeStyle = r % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.03)'; g.lineWidth = 1.2; g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.stroke() }
+      g.fillStyle = '#' + P.accent.toString(16).padStart(6, '0'); g.beginPath(); g.arc(128, 128, 36, 0, Math.PI * 2); g.fill()
+      g.fillStyle = '#fff'; g.font = '900 22px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('DANZ', 128, 120); g.font = '700 13px Arial, sans-serif'; g.fillText('2 HANDS', 128, 142)
+      g.fillStyle = '#ddd'; g.beginPath(); g.arc(128, 128, 4, 0, Math.PI * 2); g.fill()
+      const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; return t
+    })()
+    const vinylTop = keep(new THREE.MeshPhysicalMaterial({ map: vinyl, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }))
+    for (const x of [136, 192]) {
+      const plate = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.35, 1.35, 0.12, 40)), chrome); plate.position.set(W(x), 0.5, Z(92)); scene.add(plate)
+      const rec = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.25, 1.25, 0.06, 40)), [blackMetal, vinylTop, blackMetal]); rec.position.set(W(x), 0.6, Z(92)); scene.add(rec); spinners.push(rec)
+      const arm = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.06, 1.7, 6)), chrome); arm.rotation.z = Math.PI / 2; arm.rotation.y = 0.5; arm.position.set(W(x) + 0.9, 0.75, Z(92) - 0.4); scene.add(arm)
+    }
+    for (let i = 0; i < 3; i++) {
+      const m = keep(new THREE.MeshStandardMaterial({ color: P.accent3, emissive: P.accent3, emissiveIntensity: 1, roughness: 0.4 })); meters.push(m)
+      const bar = new THREE.Mesh(keep(new THREE.BoxGeometry(0.22, 0.2, 0.7)), m); bar.position.set(W(159 + i * 4.5), 0.5, Z(92)); scene.add(bar)
+    }
+    for (const x of [87, 241]) {
+      box(3, 0.7, 5.2, blackMetal, W(x), 0.35, Z(92))
+      for (const [dy, r] of [[-12, 0.9], [12, 1.15]] as [number, number][]) {
+        const cone = new THREE.Mesh(keep(new THREE.CylinderGeometry(r, r * 0.55, 0.25, 24)), rubber); cone.position.set(W(x), 0.78, Z(92 + dy)); scene.add(cone); pumpers.push(cone)
+        const cap = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.3, 12, 8)), chrome); cap.scale.y = 0.4; cap.position.set(W(x), 0.9, Z(92 + dy)); scene.add(cap); pumpers.push(cap)
+      }
+    }
+    if (!reduced) for (let i = 0; i < 6; i++) {
+      const mat = keep(new THREE.MeshBasicMaterial({ color: i % 2 ? P.accent2 : P.accent, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }))
+      const geo = keep(new THREE.BoxGeometry(0.07, 0.07, 46)); geo.translate(0, 0, 23)
+      const beam = new THREE.Mesh(geo, mat); beam.position.set(W(164), 1.2, Z(104)); scene.add(beam); beams.push(beam)
+    }
+  }
+
+  // Glass over the playfield: it only adds reflections (the key light glare and the room), never darkens.
+  const glassTop = new THREE.Mesh(keep(new THREE.PlaneGeometry(37, 67)), keep(new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.04, metalness: 0, envMapIntensity: 0.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
+  glassTop.rotation.x = -Math.PI / 2; glassTop.position.set(0, GLASS_Y, 1.5); scene.add(glassTop)
+  const streakTex = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d')!
+    for (const [a, w, o] of [[0.3, 40, 0.07], [0.45, 14, 0.09], [0.72, 70, 0.04]]) {
+      const y = a * 512; const gr = g.createLinearGradient(0, y - w, 0, y + w); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, `rgba(255,255,255,${o})`); gr.addColorStop(1, 'rgba(255,255,255,0)')
+      g.save(); g.translate(128, y); g.rotate(-0.35); g.translate(-128, -y); g.fillStyle = gr; g.fillRect(-200, y - w, 656, w * 2); g.restore()
+    }
+    return keep(new THREE.CanvasTexture(c))
+  })()
+  const streak = new THREE.Mesh(keep(new THREE.PlaneGeometry(37, 67)), keep(new THREE.MeshBasicMaterial({ map: streakTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
+  streak.rotation.x = -Math.PI / 2; streak.position.set(0, GLASS_Y + 0.01, 1.5); scene.add(streak)
+
   // Apron under the flippers, like a real cabinet: printed rule cards and the crowd, and the drain goes beneath it.
   {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 120
@@ -359,7 +461,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   // Camera: inclined behind the flippers, distance fitted so the whole table is visible on any screen shape.
   const camera = new THREE.PerspectiveCamera(36, 1, 1, 400)
   const pitch = 1.08 /* radians below horizontal */, target = new THREE.Vector3(0, 0, 0)
-  const corners = [new THREE.Vector3(-19.2, 0, -33), new THREE.Vector3(19.2, 0, -33), new THREE.Vector3(-19.2, 1.6, 35), new THREE.Vector3(19.2, 1.6, 35), new THREE.Vector3(-19.2, 3.2, -33), new THREE.Vector3(19.2, 3.2, -33)]
+  const corners = [new THREE.Vector3(-19.2, 0, -33), new THREE.Vector3(19.2, 0, -33), new THREE.Vector3(-19.2, 1.6, 35), new THREE.Vector3(19.2, 1.6, 35), new THREE.Vector3(-19.2, 3.2, -33), new THREE.Vector3(19.2, 3.2, -33), new THREE.Vector3(-19.2, 14.2, -35.4), new THREE.Vector3(19.2, 14.2, -35.4)]
   const place = (dist: number) => { camera.position.set(0, Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist); camera.lookAt(target); camera.updateProjectionMatrix(); camera.updateMatrixWorld() }
   const bounds = () => corners.reduce((b, c) => { const v = c.clone().project(camera); return { x: Math.max(b.x, Math.abs(v.x)), top: Math.max(b.top, v.y), bottom: Math.min(b.bottom, v.y) } }, { x: 0, top: -9, bottom: 9 })
   const fit = () => {
@@ -398,6 +500,16 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       slings.forEach((m, i) => { (m.material as THREE.MeshPhysicalMaterial).emissiveIntensity = s.flash(`sling-${i}`) ? 1.6 : 0.2 })
       letters.forEach((m, i) => { m.scale.y = s.flash(`jko-${i}`) ? 0.6 : 1 })
       if (!reduced) mirrors.forEach(m => { m.rotation.y += 0.01 })
+      const tt = performance.now() / 1000
+      if (!reduced) {
+        dotPlanes.forEach(m => { m.rotation.z += 0.004 })
+        spinners.forEach(m => { m.rotation.y -= 0.09 })
+        beams.forEach((b, i) => { const a = Math.sin(tt * (0.7 + i * 0.13) + i * 1.7) * 0.55; b.rotation.set(-0.06 - (i % 3) * 0.02, Math.PI + a, 0); (b.material as THREE.MeshBasicMaterial).opacity = 0.18 + s.beat * 0.35 + (s.mode ? 0.2 : 0) })
+      }
+      dotMat.opacity = 0.22 + s.beat * 0.2 + (s.mode ? 0.25 : 0)
+      pumpers.forEach(m => { m.scale.y = (m.geometry.type === 'SphereGeometry' ? 0.4 : 1) * (1 + s.beat * 0.9) })
+      meters.forEach((m, i) => { m.emissiveIntensity = 0.4 + Math.max(0, s.beat - i * 0.25) * 3 })
+      gi.forEach(l => { l.intensity = s.mode ? 8 + s.beat * 14 : 14 })
       guideMeshes.forEach((m, i) => { const target = s.guidesUp[i] ? 0.65 : -0.9; m.position.y += (target - m.position.y) * 0.08; m.visible = m.position.y > -0.85 })
       if (s.mover) { mover.visible = true; mover.position.set(W(s.mover.x), 0, Z(s.mover.y)); mover.scale.setScalar(Math.min(1, mover.scale.x + 0.04)) }
       else { mover.scale.setScalar(Math.max(0.01, mover.scale.x - 0.08)); if (mover.scale.x <= 0.02) mover.visible = false }
@@ -411,11 +523,12 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
         const t = performance.now() - since
         if (t > 3000) {
           adapted = true
-          if (frames / (t / 1000) < 40) { dpr = 1; renderer.setPixelRatio(dpr); renderer.shadowMap.enabled = false; key.castShadow = false; fit() }
+          if (frames / (t / 1000) < 40) { dpr = 1; renderer.setPixelRatio(dpr); renderer.shadowMap.enabled = false; key.castShadow = false; glassTop.visible = false; gi.forEach(l => { l.visible = false }); fit() }
         }
       }
     },
     destroy() {
+      disposed = true
       ro.disconnect()
       scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
       disposables.forEach(x => x.dispose())
