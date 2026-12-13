@@ -91,3 +91,17 @@ test('pasa el móvil covers each hand until its owner holds the button', async (
   await expect(next).toContainText('ANA')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('online con amigos opens from the mode reel and from an invite link, and asks to sign in', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/?seccion=arcade&juego=seis')
+  for (let i = 0; i < 3; i += 1) await page.getByRole('button', { name: 'Modo: siguiente' }).click()
+  await expect(page.getByText('ONLINE CON AMIGOS · SIN DANZPOINTS')).toBeVisible()
+  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'SEIS ONLINE' })).toBeVisible()
+  await expect(page.getByText(/iniciar sesión/)).toBeVisible()
+  await page.getByRole('button', { name: 'VOLVER' }).click()
+  await expect(page.getByRole('button', { name: 'JUGAR AHORA', exact: true })).toBeVisible()
+  await page.goto('/?seccion=arcade&juego=seis&sala=K7QXP')
+  await expect(page.getByRole('heading', { name: 'SEIS ONLINE' })).toBeVisible()
+})
