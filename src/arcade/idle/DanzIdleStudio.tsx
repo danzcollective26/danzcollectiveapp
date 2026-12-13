@@ -494,6 +494,11 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     ctl.setDeco(meta.deco)
   }, [ctl, meta.deco])
   useEffect(() => {
+    // Al abrir, empiezas junto a la mesa de Música (no en la puerta de Envíos).
+    ctl.setLevels(levelsOf(stateRef.current), stateRef.current.goods?.length ?? 0)
+    ctl.standNear("music")
+  }, [ctl])
+  useEffect(() => {
     SOUND.setOn(soundOn)
     if (metaRef.current.sound !== soundOn) updateMeta((m) => ({ ...m, sound: soundOn }))
   }, [soundOn])

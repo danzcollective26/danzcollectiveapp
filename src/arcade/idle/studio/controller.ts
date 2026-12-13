@@ -112,6 +112,24 @@ export class StudioController {
     }
   }
 
+  /** Pone al personaje de pie junto a un puesto, sin caminar (al abrir el juego). */
+  standNear(zoneId: string) {
+    const spot = workTile(zoneId)
+    if (!spot || !this.grid) return
+    const p = this.player
+    for (const [dx, dy] of [[0, 2], [1, 2], [-1, 2], [2, 0], [2, 1], [0, 1], [1, 1]] as const) {
+      const x = spot.x + dx
+      const y = spot.y + dy
+      if (!isWalk(this.grid, x, y)) continue
+      p.x = x
+      p.y = y
+      p.path = []
+      p.dir = "nw"
+      this.cam.follow = true
+      return
+    }
+  }
+
   /** Lleva al personaje al puesto de un espacio. */
   goWork(zoneId: string) {
     const spot = workTile(zoneId)
