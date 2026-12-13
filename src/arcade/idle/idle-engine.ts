@@ -12,7 +12,7 @@ import {
   unlockedOperators,
   type Good,
 } from "./products.ts"
-import { orderBonus } from "./orders.ts"
+import { shipToOrder } from "./orders.ts"
 import { musicIdea } from "./music-look.ts"
 
 export type Milestone = IdleProgressEvent["milestone"]
@@ -54,8 +54,12 @@ export type IdleState = {
   smashed: string[]
   /** Encargados que deben volver cuando la mesa deje de estar rota. */
   duty?: string[]
-  /** Encargos ya cobrados. No se repiten. */
+  /** Encargos de historia ya cobrados. No se repiten. */
   ordersDone?: string[]
+  /** Piezas ya enviadas para el encargo en curso. */
+  orderHave?: number
+  /** Rondas de encargos repetibles ya cumplidas. */
+  orderRound?: number
 }
 
 export type EngineResult = {
@@ -384,6 +388,8 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
   let stations = state.stations
   let goods = state.goods ?? []
   let ordersDone = [...(state.ordersDone ?? [])]
+  let orderHave = state.orderHave ?? 0
+  let orderRound = state.orderRound ?? 0
   const filledOrders: string[] = []
   const shippedAll: Good[] = []
   let activeJob = job
@@ -400,10 +406,13 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
     if (running.stationId === "envios") {
       const shipped = goods.slice(0, running.packed || 0)
       shippedAll.push(...shipped)
-      const bonus = orderBonus(stations, ordersDone, shipped)
+      const step = shipToOrder(stations, ordersDone, orderRound, orderHave, shipped)
+      orderHave = step.have
+      const bonus = step.filled
       if (bonus) {
         currency += bonus.reward
-        ordersDone = [...ordersDone, bonus.id]
+        if (bonus.id.startsWith("ronda-")) orderRound += 1
+        else ordersDone = [...ordersDone, bonus.id]
         filledOrders.push(bonus.id)
       }
       currency += running.payout
@@ -509,7 +518,7 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
   const payout = completed.reduce((sum, item) => sum + item.payout, 0)
   const made = completed.map((item) => item.made).filter((name): name is string => Boolean(name))
   if (!changed) return unchanged(state)
-  const unlocked = recomputeUnlocks({ ...state, currency, stations, activeJob, operatorJobs, goods, ordersDone }, config)
+  const unlocked = recomputeUnlocks({ ...state, currency, stations, activeJob, operatorJobs, goods, ordersDone, orderHave, orderRound }, config)
   const flagged = applyMilestoneFlags(unlocked)
   return {
     state: flagged.state,

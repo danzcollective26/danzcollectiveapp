@@ -7,7 +7,7 @@ import { furniSprite } from "./furni.ts"
 import { RES } from "./pixel.ts"
 import { buildGrid, COLS, DOOR_TILE, dirFromDelta, findPath, isWalk, ROWS, SPAWN_TILE, visibleFurni, workTile, zoneAt, zoneById, ZONES, type Spot } from "./layout.ts"
 import { HALF_H, HALF_W } from "./pixel.ts"
-import { drawBackdrop, drawLights, furniFx, Particles, vignette } from "./fx.ts"
+import { drawBackdrop, drawLights, furniFx, Particles, vignette, type Scene } from "./fx.ts"
 import { ORIGIN, paintRoom, worldPt, WORLD_H, WORLD_W } from "./room.ts"
 
 const COURIER: AvatarSpec = { ...specForName("Repartidor"), shirt: "#f2c230", pants: "#2b2f45" }
@@ -69,6 +69,7 @@ export class StudioController {
   /** 0 de día, 1 de noche. */
   night = 0
   sky: readonly [string, string] = ["#191325", "#0d0b12"]
+  scene: Scene = "estudio"
   theme: RoomTheme = { wallR: "#ebe6dc", wallL: "#d9d3c7", stripe: "#d9ff6b" }
   /** Puestos que se pueden mejorar ya (para el mapa). */
   canUpgrade = new Set<string>()
@@ -414,7 +415,7 @@ export class StudioController {
     const camY = Math.round(this.cam.y * dpr) / dpr
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     this.lastScale = scale
-    drawBackdrop(ctx, ctx.canvas.width, ctx.canvas.height, now, this.sky, 1 - this.night)
+    drawBackdrop(ctx, ctx.canvas.width, ctx.canvas.height, now, this.sky, 1 - this.night, this.scene)
     ctx.imageSmoothingEnabled = false
     ctx.setTransform(k, 0, 0, k, camX * dpr, camY * dpr)
     if (this.room) ctx.drawImage(this.room, 0, 0, this.room.width / RES, this.room.height / RES)

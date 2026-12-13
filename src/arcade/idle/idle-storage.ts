@@ -165,7 +165,13 @@ export function parseIdleState(input: unknown, config: IdleConfig = IDLE_CONFIG)
     : []
 
   const normalized = recomputeUnlocks(
-    { schemaVersion: 1, currency: input.currency, stations, activeJob, operatorJobs, goods, gear, smashed: Array.isArray(input.smashed) ? input.smashed.filter((id): id is string => typeof id === "string").slice(0, 12) : [], duty, ordersDone, milestonesEmitted: milestones },
+    {
+      schemaVersion: 1, currency: input.currency, stations, activeJob, operatorJobs, goods, gear,
+      smashed: Array.isArray(input.smashed) ? input.smashed.filter((id): id is string => typeof id === "string").slice(0, 12) : [],
+      duty, ordersDone, milestonesEmitted: milestones,
+      orderHave: typeof input.orderHave === "number" && Number.isFinite(input.orderHave) ? Math.max(0, Math.min(100, Math.floor(input.orderHave))) : 0,
+      orderRound: typeof input.orderRound === "number" && Number.isFinite(input.orderRound) ? Math.max(0, Math.min(1e6, Math.floor(input.orderRound))) : 0,
+    },
     config,
   )
   return rememberMilestones(normalized)

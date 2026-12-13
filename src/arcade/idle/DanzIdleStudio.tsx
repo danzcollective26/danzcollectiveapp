@@ -367,8 +367,12 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         updateMeta((m) => progressDaily(collect(m, job.made!.split(" · ")[0]!), "make"))
       }
       for (const id of result.filledOrders ?? []) {
-        progressRef.current?.(progressReport("order-filled", playerRef.current, { stationId: id, loops: result.state.currency }))
-        say({ kind: "good", icon: "gift", title: "Encargo entregado", sub: "El extra se apunta en la app" })
+        const story = !id.startsWith("ronda-")
+        // a la app solo se avisan los encargos de historia, no las rondas que se repiten
+        if (story) progressRef.current?.(progressReport("order-filled", playerRef.current, { stationId: id, loops: result.state.currency }))
+        const done = currentOrder(before.stations, before.ordersDone, before.orderRound ?? 0)
+        say({ kind: "good", icon: "gift", title: `Encargo entregado${done ? `: ${done.title}` : ""}`, sub: done ? `+${fmt(done.reward)} Loops` : undefined })
+        ctl.particles.confetti("envios")
       }
       if ((result.state.goods?.length ?? 0) >= SHELF_LIMIT) progressRef.current?.(progressReport("shelf-full", playerRef.current, { loops: result.state.currency }))
     }
@@ -422,6 +426,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     const wall = WALLS[meta.wall % WALLS.length]!
     ctl.theme = { wallR: wall.right, wallL: wall.left, stripe: venue.stripe }
     ctl.sky = venue.sky
+    ctl.scene = venue.scene
     ctl.setLevels(levelsOf(stateRef.current), stateRef.current.goods?.length ?? 0)
   }, [ctl, meta.tours, meta.wall])
   useEffect(() => {
@@ -753,8 +758,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const pct = working ? Math.round(jobProgress(state, now) * 100) : 0
   const upcoming = nextFurni(zoneById(station.id), level)
   const goods = state.goods?.length ?? 0
-  const order = currentOrder(state.stations, state.ordersDone)
-  const orderHave = order ? (state.goods ?? []).filter((g) => g.stationId === order.stationId && g.name === order.product).length : 0
+  const order = currentOrder(state.stations, state.ordersDone, state.orderRound ?? 0)
+  const orderHave = order ? Math.min(order.count, state.orderHave ?? 0) : 0
   const goal = studioGoal(state)
   const crewHere = OPERATOR_ROSTER.filter((op) => op.stationId === station.id)
   const product: ReactNode = station.id === "envios"
@@ -954,8 +959,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           {order && (
             <span className={`hs-goal-order ${orderHave >= order.count ? "is-ready" : ""}`}>
               <PixelIcon name="gift" size={16} />
-              <span className="hs-goal-order-t">{orderHave >= order.count ? "Encargo listo · cóbralo en Envíos" : "Encargo"}</span>
-              {orderHave < order.count && <span className="hs-goal-order-n">{Math.min(orderHave, order.count)}/{order.count} {order.product}</span>}
+              <span className="hs-goal-order-t">Encargo</span>
+              <span className="hs-goal-order-n">{orderHave}/{order.count} {order.product}</span>
               <span className="hs-goal-order-r"><PixelIcon name="coin" size={12} />{fmt(order.reward)}</span>
             </span>
           )}

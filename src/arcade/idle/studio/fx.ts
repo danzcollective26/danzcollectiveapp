@@ -63,7 +63,100 @@ function hexA(hex: string, a: number) {
 }
 
 /** Fondo de la pantalla: degradado nocturno con luces de ciudad desenfocadas. */
-export function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, now: number, sky: readonly [string, string] = ["#191325", "#0d0b12"], day = 0) {
+export type Scene = "estudio" | "ibiza" | "sotano" | "azotea"
+
+/** Fondo de cada local de gira, en píxeles grandes y en pantalla (no se mueve con la cámara). */
+function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, now: number, scene: Scene) {
+  const u = Math.max(2, Math.round(w / 180))
+  const snap = (v: number) => Math.round(v / u) * u
+  ctx.save()
+  if (scene === "ibiza") {
+    // sol bajo, mar con brillos y palmeras a los lados
+    const hz = snap(h * 0.66)
+    const sunR = snap(w * 0.16)
+    const cx = snap(w * 0.5)
+    for (let y = -sunR; y < 0; y += u) {
+      const half = Math.sqrt(sunR * sunR - y * y)
+      ctx.fillStyle = y < -sunR * 0.5 ? "#ffb35c" : "#ff7a59"
+      ctx.globalAlpha = 0.5
+      ctx.fillRect(snap(cx - half), hz + y, snap(half * 2), u)
+    }
+    ctx.globalAlpha = 1
+    ctx.fillStyle = "#0e2a44"
+    ctx.fillRect(0, hz, w, h - hz)
+    ctx.fillStyle = "#ffb35c"
+    for (let i = 0; i < 40; i++) {
+      const y = hz + u * (1 + ((i * 7) % 18))
+      const x = snap(((i * 131 + now * 0.01 * ((i % 3) + 1)) % (w + 60)) - 30)
+      ctx.globalAlpha = 0.25 + 0.2 * Math.sin(now / 400 + i)
+      ctx.fillRect(x, y, u * (2 + (i % 4)), u)
+    }
+    ctx.globalAlpha = 0.9
+    ctx.fillStyle = "#07131f"
+    const palm = (px: number, flip: number) => {
+      for (let i = 0; i < 26; i++) ctx.fillRect(snap(px + flip * i * u * 0.35), hz - i * u * 1.4, u * 2, u * 2)
+      const tx = px + flip * 26 * u * 0.35
+      const ty = hz - 26 * u * 1.4
+      for (const [dx, dy] of [[-1, 0.2], [1, 0.3], [-0.7, -0.5], [0.8, -0.4], [0, -0.7]] as const) {
+        for (let j = 0; j < 9; j++) ctx.fillRect(snap(tx + dx * j * u * 1.3), snap(ty + dy * j * u + j * j * u * 0.12), u * 2, u)
+      }
+    }
+    palm(w * 0.06, 1)
+    palm(w * 0.94, -1)
+  } else if (scene === "sotano") {
+    // ladrillo oscuro y bombillas colgando
+    const bw = u * 8
+    const bh = u * 4
+    ctx.fillStyle = "#3d1a2c"
+    ctx.globalAlpha = 0.6
+    for (let y = 0, row = 0; y < h; y += bh, row++) {
+      for (let x = (row % 2) * -bw / 2; x < w; x += bw) ctx.fillRect(x + u / 2, y + u / 2, bw - u, bh - u)
+    }
+    ctx.globalAlpha = 1
+    for (let i = 0; i < 6; i++) {
+      const x = snap(w * (0.1 + i * 0.16))
+      const len = snap(h * (0.3 + (i % 3) * 0.06))
+      ctx.fillStyle = "#14090f"
+      ctx.fillRect(x, 0, u, len)
+      const on = Math.sin(now / 700 + i * 2) > -0.9
+      glow(ctx, x + u / 2, len + u, u * 14, "#ff6bb5", on ? 0.16 : 0.04)
+      ctx.fillStyle = on ? "#ffd1e8" : "#5a3346"
+      ctx.fillRect(x - u, len, u * 3, u * 3)
+    }
+  } else if (scene === "azotea") {
+    // estrellas arriba y ciudad con ventanas encendidas abajo
+    ctx.fillStyle = "#ffffff"
+    for (let i = 0; i < 50; i++) {
+      ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(now / 900 + i * 1.7))
+      ctx.fillRect(snap((i * 173) % w), snap(((i * 61) % 100) / 100 * h * 0.45), u, u)
+    }
+    ctx.globalAlpha = 1
+    let x = 0
+    let i = 0
+    while (x < w) {
+      const bw = u * (10 + ((i * 7) % 12))
+      const bh = snap(h * (0.3 + ((i * 37) % 23) / 100))
+      const top = h - bh
+      ctx.fillStyle = "#070b14"
+      ctx.fillRect(x, top, bw, bh)
+      for (let wy = top + u * 3; wy < h - u * 2; wy += u * 4) {
+        for (let wx = x + u * 2; wx < x + bw - u * 2; wx += u * 4) {
+          const lit = (Math.floor(wx / u) * 31 + Math.floor(wy / u) * 17 + i) % 5 === 0
+          if (!lit) continue
+          ctx.fillStyle = "#f2c230"
+          ctx.globalAlpha = 0.55
+          ctx.fillRect(wx, wy, u * 2, u * 2)
+          ctx.globalAlpha = 1
+        }
+      }
+      x += bw + u
+      i++
+    }
+  }
+  ctx.restore()
+}
+
+export function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, now: number, sky: readonly [string, string] = ["#191325", "#0d0b12"], day = 0, scene: Scene = "estudio") {
   const g = ctx.createLinearGradient(0, 0, 0, h)
   g.addColorStop(0, day > 0 ? mix(sky[0], "#3a4a78", day * 0.6) : sky[0])
   g.addColorStop(0.55, mix(sky[0], sky[1], 0.6))
@@ -78,6 +171,7 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number
     const r = (6 + (i % 5) * 5) * (w / 400)
     glow(ctx, x, y, r, PARTY[i % PARTY.length]!, 0.06 + (i % 4) * 0.015)
   }
+  if (scene !== "estudio") drawScene(ctx, w, h, now, scene)
 }
 
 /** Charco de luz de cada espacio y de sus lámparas. Se pinta sobre el suelo. */

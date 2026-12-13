@@ -82,3 +82,12 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
   12 s. Si la tocas, Envíos y propinas valen ×2 durante 1 minuto. Sin anuncios ni compras.
   Hay un logro por atender a 5.
 - En Estudio, «Tu historial» suma piezas, cajas, mejoras, ratas, propinas, fans VIP, giras y logros.
+
+## Encargos y locales de gira
+
+- Los encargos cuentan cualquier pieza del puesto pedido y suman entre cajas (antes tenía que ir
+  todo en la misma caja y con el producto de Nv 1, y al subir Música se quedaba en «0/4 USB»).
+  El premio sube con la calidad del producto. Tras los 5 de historia llegan rondas que se repiten
+  y piden un poco más cada vez. A la app solo se avisan los 5 de historia (`order-filled`).
+- Cada local de gira tiene su fondo pixel: Ibiza (sol, mar y palmeras), Sótano (ladrillo y
+  bombillas) y Azotea (ciudad con ventanas encendidas).

@@ -321,10 +321,10 @@ export function collect(meta: Meta, name: string | null): Meta {
 // ---------- giras ----------
 
 export const VENUES = [
-  { name: "Estudio", stripe: "#d9ff6b", sky: ["#191325", "#0d0b12"] },
-  { name: "Ibiza", stripe: "#6ad7ff", sky: ["#1b1f3a", "#0b1020"] },
-  { name: "Sótano", stripe: "#ff6bb5", sky: ["#1f0f18", "#0c070a"] },
-  { name: "Azotea", stripe: "#f2c230", sky: ["#152033", "#0a0f19"] },
+  { name: "Estudio", scene: "estudio", stripe: "#d9ff6b", sky: ["#191325", "#0d0b12"] },
+  { name: "Ibiza", scene: "ibiza", stripe: "#6ad7ff", sky: ["#3a1f4a", "#1a1030"] },
+  { name: "Sótano", scene: "sotano", stripe: "#ff6bb5", sky: ["#1f0f18", "#0c070a"] },
+  { name: "Azotea", scene: "azotea", stripe: "#f2c230", sky: ["#152033", "#0a0f19"] },
 ] as const
 
 export function venueFor(tours: number) {
