@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
+import ArcadeLobby from '../ArcadeLobby'
 import { createPinball, drain, drainExtra, hit, launch, levelLine, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
 import type { TableControls } from './table'
 import { RANK_NAMES, TABLES, isUnlocked, rankFor, tableById, type TableDef, type TableId } from './tables'
@@ -15,6 +16,10 @@ const shownTables = () => TABLES.filter(t => !t.draft || openAll())
 const startLevel = () => { const n = Number(params().get('nivel')); return openAll() && n >= 1 && n <= 4 ? Math.floor(n) : 1 }
 const fresh = (def: TableDef) => ({ ...createPinball(readPinballBest(def.id), def.text, def.layout.drops.count, def.missions), level: startLevel() })
 const fmt = (n: number) => n.toLocaleString('es-ES')
+const LAST_KEY = 'danz-pinball-last-table'
+const readLast = (): TableId | null => { try { return localStorage.getItem(LAST_KEY) as TableId | null } catch { return null } }
+/** Lobby thumbnails rendered from the 3D tables; drafts fall back to the cover. */
+const THUMBS: Partial<Record<TableId, string>> = { antro: '/arcade/pinball-antro.webp', amazonia: '/arcade/pinball-amazonia.webp' }
 
 /** ARCADANZ PINBALL · one table per venue of the collective. Local practice, no DANZPOINTS. */
 export default function PinballGame({ onBack }: { onBack: () => void }) {
@@ -124,6 +129,13 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     setTableId(t.id); const next = fresh(t); state.current = next; setGame(next)
     const url = new URL(window.location.href); url.searchParams.set('mesa', t.id); window.history.replaceState(window.history.state, '', url)
   }
+  /** Lobby choice: the last table played if it is still open, else the first open one. */
+  const [lobbyId, setLobbyId] = useState<TableId>(() => { const last = readLast(), list = shownTables(); return (list.find(t => t.id === last) ?? list[0]).id })
+  const playTable = (t: TableDef) => {
+    if (!unlocked(t)) return
+    try { localStorage.setItem(LAST_KEY, t.id) } catch { /* Private mode. */ }
+    pick(t); sound().start(t.bpm); const next = readyBall(fresh(t)); state.current = next; setGame(next); setPaused(false); requestArcadeFullscreen()
+  }
   const toTables = () => {
     table.current?.destroy(); table.current = null
     setPaused(false); setTableId(null); const next = fresh(def); state.current = next; setGame(next)
@@ -200,26 +212,21 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         : <button type="button" className="pinball-nudge" onClick={() => doNudge(Math.random() < 0.5 ? -2.5 : 2.5)} aria-label="Empujar la mesa">EMPUJE <small>{3 - Math.min(3, game.nudges)} antes del TILT</small></button>}
       <button type="button" className="pinball-flip" data-flip="right" data-pressed={pressed.right || undefined} aria-label="Flipper derecho">▶<small>FLIPPER</small></button>
     </div>}
-    {!tableId && !running && <div className="pinball-overlay" role="dialog" aria-label="Elegir mesa">
-      <div className="pinball-card pinball-tables">
-        <img className="pinball-cover" src="/arcade/twohandsjokano-cover.webp" alt="Portada de TwoHandsJokano" width="1086" height="1448" decoding="async"/>
-        <span className="pinball-kicker">TWOHANDSJOKANO · PINBALL</span>
-        <h1>ELIGE SALA.</h1>
-        <p>Una mesa por cada sala donde ha sonado el colectivo. Consigue PLATA en una para abrir la siguiente.</p>
-        <div className="pinball-table-list">
-          {shownTables().map(t => {
-            const open = unlocked(t), best = bests[t.id] ?? 0, r = rankFor(t, best), req = t.unlock ? tableById(t.unlock.table) : null
-            return <button key={t.id} type="button" className="pinball-table-card" data-locked={!open || undefined} disabled={!open} onClick={() => pick(t)} style={{ ['--pb-accent' as string]: t.palette.css }}>
-              <small>{t.order < 9 ? `MESA ${t.order}` : 'EXTRA'} · {t.city.toUpperCase()}</small>
-              <strong>{t.name}</strong>
-              <span>{open ? t.tagline : `Bloqueada · ${RANK_NAMES[t.unlock!.rank]} en ${req!.name} (${fmt(req!.ranks[t.unlock!.rank])})`}</span>
-              <em>{open ? (best ? `Récord ${fmt(best)}${r >= 0 ? ` · ${RANK_NAMES[r]}` : ''}` : 'Sin récord') : '🔒'}</em>
-            </button>
-          })}
-        </div>
-        <small>Próximas salas: dinos cuáles y te montamos su mesa. Práctica local, sin DANZPOINTS.</small>
-      </div>
-    </div>}
+    {!tableId && !running && (() => {
+      const choice = tableById(lobbyId)
+      return <ArcadeLobby title="PINBALL" eyebrow="TWOHANDSJOKANO · SALAS DEL COLECTIVO" art="/arcade/twohandsjokano-cover.webp" accent={choice.palette.css}
+        modesLabel="Mesa" mode={lobbyId} onMode={id => { const t = tableById(id as TableId); if (unlocked(t)) setLobbyId(t.id) }}
+        modes={shownTables().map(t => {
+          const open = unlocked(t), best = bests[t.id] ?? 0, r = rankFor(t, best), req = t.unlock ? tableById(t.unlock.table) : null
+          return { id: t.id, name: t.name, badge: `${t.order < 9 ? `MESA ${t.order}` : 'EXTRA'} · ${t.city.toUpperCase()}`, image: THUMBS[t.id] ?? '/arcade/twohandsjokano-cover.webp',
+            note: open ? t.tagline : `Bloqueada · ${RANK_NAMES[t.unlock!.rank]} en ${req!.name} (${fmt(req!.ranks[t.unlock!.rank])})`,
+            stat: open ? (best ? `${fmt(best)}${r >= 0 ? ` · ${RANK_NAMES[r]}` : ''}` : 'Sin récord') : '🔒' }
+        })}
+        summary={`${choice.venue} · récord ${fmt(bests[choice.id] ?? 0)}`}
+        settings={<button type="button" className="pinball-lobby-sound" aria-pressed={!muted} onClick={toggleMute}>{muted ? '🔇 SONIDO: NO' : '🔊 SONIDO: SÍ'}</button>}
+        help={<><p>Pulsa los botones FLIPPER o toca la mitad izquierda o derecha de la mesa. Mantén LANZAR y suelta.</p><p>Consigue PLATA en una mesa para abrir la siguiente. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</p><p>Práctica local, sin DANZPOINTS.</p></>}
+        onBack={onBack} action={{ label: 'JUGAR AHORA', hint: `${choice.name} · 3 bolas`, onClick: () => playTable(choice), disabled: !unlocked(choice) }} />
+    })()}
     {tableId && (!running || paused) && <div className="pinball-overlay" role="dialog" aria-label="Menú del pinball">
       <div className="pinball-card">
         <span className="pinball-kicker">PINBALL · {def.venue.toUpperCase()} · {def.city.toUpperCase()}</span>

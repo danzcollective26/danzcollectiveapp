@@ -73,3 +73,6 @@
 @media (prefers-reduced-motion: reduce){.pinball-levelup,.pinball-levelup b{animation:pb-levelup-fade 2.6s linear both}}
 @keyframes pb-levelup-fade{0%,100%{opacity:0}10%,85%{opacity:1}}
 .pinball-cover{display:block;width:auto;max-width:100%;height:auto;max-height:26dvh;margin:0 auto 10px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.6)}
+
+/* Sound toggle inside the shared ARCADANZ lobby panel. */
+.pinball-lobby-sound{background:transparent;color:#f6efe2;border:1px solid var(--menu-accent,#ff3d8b);font:800 13px/1 system-ui;letter-spacing:.08em}
