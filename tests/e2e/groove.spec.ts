@@ -488,6 +488,8 @@ test('first Scratch Session opens a guided practice that teaches swiping each wa
 test('Vinyl Cut draws its records in 3D (WebGL) under the SVG board and cuts still score', async ({ page }) => {
   // CI browsers have only software WebGL, where the game keeps the SVG sprites; ?groove3d=1 forces the 3D layer.
   await page.goto('/?seccion=arcade&juego=groove-ninja&groove3d=1')
+  // Some CI browsers expose no WebGL at all; the game then keeps its SVG sprites (covered by every other test).
+  test.skip(!(await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')))), 'WebGL is unavailable in this browser')
   await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
   await expect(page.locator('.gn-play-area')).toHaveAttribute('data-3d', 'on')
   await expect(page.locator('.gn-play-area > canvas.gn-3d')).toHaveCount(1)
