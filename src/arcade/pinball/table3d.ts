@@ -1,5 +1,9 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { MOVER, RETURN_GUIDES, rampGeometry, type TableDef } from './tables'
@@ -43,9 +47,18 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   host.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()
+  // Reflections: a dark club room with soft boxes in the table colours, so chrome and the ball reflect the venue.
   const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment()
-  const env = pmrem.fromScene(room, 0.04); scene.environment = env.texture; scene.environmentIntensity = 0.55
-  room.dispose(); pmrem.dispose()
+  {
+    const panel = (w: number, h: number, color: number, k: number, x: number, y: number, z: number, ry = 0) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = ry; room.add(m)
+    }
+    panel(20, 1.6, P.accent, 6, 0, 9, -13.5)                     // venue colour strips on the room walls
+    panel(1.6, 12, P.accent2, 5, -13.5, 7, 0, Math.PI / 2)
+    panel(1.6, 12, P.accent3, 3, 13.5, 7, 0, -Math.PI / 2)
+  }
+  const env = pmrem.fromScene(room, 0.04); scene.environment = env.texture; scene.environmentIntensity = 0.6
+  room.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } }); pmrem.dispose()
 
   const disposables: { dispose(): void }[] = [env]
   let disposed = false
@@ -73,7 +86,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const tex = keep(new THREE.CanvasTexture(playfield))
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy()
-  const field = new THREE.Mesh(keep(new THREE.PlaneGeometry(36, 64)), keep(new THREE.MeshPhysicalMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.75, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.08 })))
+  const field = new THREE.Mesh(keep(new THREE.PlaneGeometry(36, 64)), keep(new THREE.MeshPhysicalMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.62, roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.06 })))
   field.rotation.x = -Math.PI / 2; field.receiveShadow = true; scene.add(field)
 
   const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, rotY = 0) => {
@@ -100,6 +113,12 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const led = keep(new THREE.MeshBasicMaterial({ color: P.accent }))
   const led2 = keep(new THREE.MeshBasicMaterial({ color: P.accent3 }))
   box(0.25, 0.18, 68, led, -18.05, 3.25, 2); box(0.25, 0.18, 68, led2, 18.05, 3.25, 2)
+  // Side armour and lockdown bar in brushed steel, with bolts, like a real cabinet.
+  const steel = keep(new THREE.MeshStandardMaterial({ color: 0xc9ccd4, metalness: 1, roughness: 0.32 }))
+  box(1.5, 0.45, 70, steel, -18.6, 3.42, 2); box(1.5, 0.45, 70, steel, 18.6, 3.42, 2)
+  box(38.6, 1.1, 1.6, steel, 0, 2.1, 35.3)
+  const boltGeo = keep(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 12))
+  for (const x of [-18.6, 18.6]) for (let z = -30; z <= 34; z += 8) { const b = new THREE.Mesh(boltGeo, chrome); b.position.set(x, 3.68, z); scene.add(b) }
   // Backbox with the venue marquee, like the head of a real cabinet.
   const marquee = (() => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 384
@@ -458,8 +477,14 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const burstMat = keep(new THREE.MeshBasicMaterial({ color: P.accent3, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))
   const burst = new THREE.Mesh(keep(new THREE.RingGeometry(0.9, 1.2, 64)), burstMat); burst.rotation.x = -Math.PI / 2; burst.position.set(0, 0.2, Z(400)); scene.add(burst)
 
-  // Camera: inclined behind the flippers, distance fitted so the whole table is visible on any screen shape.
+  // Post-processing: a soft bloom on the lit parts, then tone mapping. Dropped first if the phone runs slow.
   const camera = new THREE.PerspectiveCamera(36, 1, 1, 400)
+  const composer = new EffectComposer(renderer)
+  composer.addPass(new RenderPass(scene, camera))
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.82); composer.addPass(bloom)
+  composer.addPass(new OutputPass())
+  let useBloom = true
+  // Camera: inclined behind the flippers, distance fitted so the whole table is visible on any screen shape.
   const pitch = 1.08 /* radians below horizontal */, target = new THREE.Vector3(0, 0, 0)
   const corners = [new THREE.Vector3(-19.2, 0, -33), new THREE.Vector3(19.2, 0, -33), new THREE.Vector3(-19.2, 1.6, 35), new THREE.Vector3(19.2, 1.6, 35), new THREE.Vector3(-19.2, 3.2, -33), new THREE.Vector3(19.2, 3.2, -33), new THREE.Vector3(-19.2, 14.2, -35.4), new THREE.Vector3(19.2, 14.2, -35.4)]
   const place = (dist: number) => { camera.position.set(0, Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist); camera.lookAt(target); camera.updateProjectionMatrix(); camera.updateMatrixWorld() }
@@ -467,6 +492,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const fit = () => {
     const w = host.clientWidth || 360, h = host.clientHeight || 640
     renderer.setSize(w, h, false); camera.aspect = w / h
+    composer.setPixelRatio(dpr); composer.setSize(w, h); bloom.resolution.set(w / 2, h / 2)
     target.z = 0
     // Closest distance that fits, re-centring the table vertically each time.
     for (let dist = 30; dist < 220; dist += 0.5) {
@@ -517,13 +543,15 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       const age = s.levelAge
       if (age >= 0 && age < 1.6 && !reduced) { const k = age / 1.6; burst.scale.setScalar(1 + k * 22); burstMat.opacity = (1 - k) * 0.9 } else burstMat.opacity = 0
       wash.intensity = s.mode ? 40 + s.beat * 60 : (age >= 0 && age < 1.2 ? (1.2 - age) * 120 : 0)
-      renderer.render(scene, camera)
+      if (useBloom) composer.render(); else renderer.render(scene, camera)
       if (!adapted) {
         frames++
         const t = performance.now() - since
-        if (t > 3000) {
-          adapted = true
-          if (frames / (t / 1000) < 40) { dpr = 1; renderer.setPixelRatio(dpr); renderer.shadowMap.enabled = false; key.castShadow = false; glassTop.visible = false; gi.forEach(l => { l.visible = false }); fit() }
+        if (t > 2500) {
+          // Step down one level at a time: bloom first, then resolution, shadows and extra lights.
+          if (frames / (t / 1000) >= 40) adapted = true
+          else if (useBloom) { useBloom = false; frames = 0; since = performance.now() }
+          else { adapted = true; dpr = 1; renderer.setPixelRatio(dpr); renderer.shadowMap.enabled = false; key.castShadow = false; glassTop.visible = false; gi.forEach(l => { l.visible = false }); fit() }
         }
       }
     },
@@ -532,6 +560,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       ro.disconnect()
       scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
       disposables.forEach(x => x.dispose())
+      composer.dispose(); bloom.dispose()
       renderer.dispose(); renderer.domElement.remove()
     },
   }
