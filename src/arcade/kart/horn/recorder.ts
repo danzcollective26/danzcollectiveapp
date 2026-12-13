@@ -16,6 +16,18 @@ export async function recordHorn(onTick?: (left: number) => void, ms = MAX_HORN_
     window.setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop() }, ms)
     try { await done } finally { window.clearInterval(tick) }
     const mime = (recorder.mimeType || mimeType || 'audio/webm').split(';')[0]
-    return { bytes: await new Blob(chunks, { type: mime }).arrayBuffer(), mime }
+    const bytes = await new Blob(chunks, { type: mime }).arrayBuffer()
+    // Hard limit: a clip longer than 2 s (plus a little encoder padding) is never kept.
+    const seconds = await clipSeconds(bytes)
+    if (seconds !== null && seconds > ms/1000+.15) throw new Error('El claxon dura más de 2 segundos. Repítelo.')
+    return { bytes, mime }
   } finally { for (const track of stream.getTracks()) track.stop() }
+}
+
+/** Decoded length of a clip, or null if this browser cannot decode it here. */
+export async function clipSeconds(bytes: ArrayBuffer): Promise<number | null> {
+  try {
+    const Ctx = window.OfflineAudioContext || (window as unknown as { webkitOfflineAudioContext: typeof OfflineAudioContext }).webkitOfflineAudioContext
+    const buffer = await new Ctx(1, 44100, 44100).decodeAudioData(bytes.slice(0)); return buffer.duration
+  } catch { return null }
 }

@@ -13,13 +13,13 @@ export default function HornRecorder({count,onSaved}:{count:number;onSaved:(horn
     setError('');setState('recording');setLeft(MAX_HORN_MS)
     try{const clip=await recordHorn(ms=>live.current&&setLeft(ms));if(!live.current)return
       const id=crypto.randomUUID();rememberHornAudio(id,clip.bytes);setTake({id,...clip});setState('review');previewHorn(`mic:${id}`)}
-    catch(e){if(!live.current)return;setState('idle');setError(e instanceof DOMException&&e.name==='NotAllowedError'?'Sin permiso de micrófono. Puedes darlo en los ajustes del navegador.':'No se ha podido grabar. Prueba otra vez.')}
+    catch(e){if(!live.current)return;setState('idle');setError(e instanceof DOMException&&e.name==='NotAllowedError'?'Sin permiso de micrófono. Puedes darlo en los ajustes del navegador.':e instanceof Error&&e.message.includes('2 segundos')?e.message:'No se ha podido grabar. Prueba otra vez.')}
   }
   const keep=async()=>{if(!take)return;setState('saving')
     try{const horn=await saveHorn({id:take.id,name:name||`MI CLAXON ${count+1}`,mime:take.mime,bytes:take.bytes});if(!live.current)return;setTake(null);setName('');setState('idle');onSaved(horn)}
     catch(e){if(live.current){setState('review');setError(e instanceof Error?e.message:'No se ha podido guardar.')}}}
   return <div className="kart-horn-recorder">
-    {state==='idle'&&<><button type="button" onClick={()=>void record()}>🎙 GRABA TU CLAXON</button><small>Grabamos 2 segundos con tu micro y te lo ponemos antes de guardar. Se queda en este dispositivo y, si tienes sesión, en tu cuenta. Solo lo oyes tú y quien juegue contigo en esta pantalla.</small></>}
+    {state==='idle'&&<><button type="button" onClick={()=>void record()}>🎙 GRABA TU CLAXON</button><small>Grabamos 2 segundos como máximo con tu micro y te lo ponemos antes de guardar. Se queda en este dispositivo y, si tienes sesión, en tu cuenta. Solo lo oyes tú y quien juegue contigo en esta pantalla.</small></>}
     {state==='recording'&&<p role="status" className="kart-horn-rec">GRABANDO… <b>{(left/1000).toFixed(1)} S</b></p>}
     {(state==='review'||state==='saving')&&take&&<>
       <label>NOMBRE<input value={name} maxLength={16} placeholder={`MI CLAXON ${count+1}`} onChange={e=>setName(e.target.value)}/></label>

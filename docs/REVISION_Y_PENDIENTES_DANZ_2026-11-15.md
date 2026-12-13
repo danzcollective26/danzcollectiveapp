@@ -687,7 +687,7 @@ repositorio y **no se ha aplicado** al proyecto alojado. Hasta aplicarla, no hay
 fila ni bucket `kart-heads`.
 
 Igual con `supabase/migrations/20261213120000_kart_custom_horns.sql` (claxon grabado
-con el micro en DANZPORTER): **no aplicada**. Bucket privado `kart-horns` de 160 KB por clip
+con el micro en DANZPORTER): **no aplicada**. Bucket privado `kart-horns` de 48 KB por clip (2 s)
 y tabla `kart_horns` con RLS de fila propia. Hasta aplicarla, el claxon se guarda solo en el
 dispositivo y la subida falla en silencio.
 

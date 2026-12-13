@@ -4,9 +4,9 @@
 
 begin;
 
-insert into storage.buckets (id, public, file_size_limit, allowed_mime_types)
-values ('kart-horns', false, 160000, array['audio/webm', 'audio/ogg', 'audio/mp4'])
-on conflict (id) do update set public = false, file_size_limit = 160000, allowed_mime_types = array['audio/webm', 'audio/ogg', 'audio/mp4'];
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('kart-horns', 'kart-horns', false, 48000, array['audio/webm', 'audio/ogg', 'audio/mp4'])
+on conflict (id) do update set public = false, file_size_limit = 48000, allowed_mime_types = array['audio/webm', 'audio/ogg', 'audio/mp4'];
 
 create table if not exists public.kart_horns (
   id uuid primary key,
