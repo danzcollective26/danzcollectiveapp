@@ -50,8 +50,8 @@ export function fashionProduct(level: number) {
 }
 
 export function productTier(level: number): ProductTier {
-  if (level >= 41) return 3
-  if (level >= 21) return 2
+  if (level >= 31) return 3
+  if (level >= 11) return 2
   return 1
 }
 

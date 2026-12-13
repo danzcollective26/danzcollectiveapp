@@ -259,3 +259,18 @@
 .hs-product{display:block;line-height:1.6}
 .hs-product .hs-px{margin:0 5px 0 0;vertical-align:-3px}
 .hs-product b{margin:0 2px}
+
+/* primera partida guiada */
+.hs-guide{position:absolute;inset:0;z-index:4;pointer-events:none}
+.hs-guide-ring{position:fixed;border-radius:16px;box-shadow:0 0 0 3px #f2c230,0 0 0 9999px #0006;animation:hs-ring 1.2s ease-in-out infinite}
+.hs-guide-hand{position:fixed;width:44px;height:44px;animation:hs-hand .9s ease-in-out infinite;filter:drop-shadow(0 4px 6px #000a)}
+.hs-guide-hand.is-down{transform:rotate(180deg);animation-name:hs-hand-down}
+.hs-guide-text{position:fixed;left:50%;transform:translateX(-50%);width:min(88vw,340px);margin:0;padding:10px 12px;border-radius:14px;background:#fffdf5;color:#17151b;font-size:14px;font-weight:800;line-height:1.3;text-align:center;box-shadow:0 0 0 2px #101011,0 10px 26px #0009;pointer-events:auto}
+.hs-guide-text b{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:8px;background:#f2c230;font-size:12px}
+.hs-guide-text button{display:block;margin:6px auto 0;border:0;background:none;color:#6b6672!important;font-size:12px;font-weight:700;text-decoration:underline}
+@keyframes hs-hand{50%{transform:translateY(-10px)}}
+@keyframes hs-hand-down{0%,100%{transform:rotate(180deg)}50%{transform:rotate(180deg) translateY(-10px)}}
+@keyframes hs-ring{50%{box-shadow:0 0 0 6px #f2c230,0 0 0 9999px #0006}}
+@media (prefers-reduced-motion:reduce){.hs-guide-hand,.hs-guide-ring{animation:none}}
+.hs-collection li{align-items:center;text-align:center}
+.hs-px.is-ghost{filter:brightness(0) opacity(.35)}

@@ -30,10 +30,12 @@ export type Meta = {
   celebrated: Record<string, number>
   ratsStopped: number
   sound: boolean
+  /** Ya hizo (o saltó) la primera partida guiada. */
+  guided: boolean
 }
 
 export function createMeta(now: number): Meta {
-  return { v: 1, lastSeen: now, tours: 0, collection: [], wall: 0, daily: { day: "", tasks: [] }, celebrated: {}, ratsStopped: 0, sound: true }
+  return { v: 1, lastSeen: now, tours: 0, collection: [], wall: 0, daily: { day: "", tasks: [] }, celebrated: {}, ratsStopped: 0, sound: true, guided: false }
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">
@@ -63,6 +65,7 @@ export function parseMeta(raw: unknown, now: number): Meta {
     celebrated,
     ratsStopped: isNum(r.ratsStopped, 1e6) ? Math.floor(r.ratsStopped) : 0,
     sound: r.sound === false ? false : true,
+    guided: r.guided === true,
   }
 }
 
@@ -261,4 +264,27 @@ export function raidDelay(state: IdleState, roll: number): number {
 /** Premio por echar a la rata a tiempo. */
 export function ratReward(state: IdleState): number {
   return 5 + Math.floor((state.stations.music?.level ?? 1) / 2)
+}
+
+// ---------- primera partida guiada ----------
+
+export type GuideStep = { step: 1 | 2 | 3; target: "work" | "goal" | "buy"; text: string }
+
+/**
+ * Tres pasos para quien empieza: grabar, cobrar en Envíos y mejorar.
+ * Devuelve null en cuanto el jugador ya ha mejorado algo (o lo saltó).
+ */
+export function guideStep(state: IdleState, meta: Meta, selected: string): GuideStep | null {
+  if (meta.guided) return null
+  const upgraded = Object.values(state.stations).some((p) => p.unlocked && p.level > 1)
+  if (upgraded) return null
+  const goods = state.goods?.length ?? 0
+  const packed = (state.stations.envios?.jobsCompleted ?? 0) > 0
+  if (!packed && state.currency === 0) {
+    if (goods === 0) return { step: 1, target: "work", text: "Pulsa aquí: tu personaje va a la mesa y graba" }
+    if (goods < 4) return { step: 1, target: "work", text: `Graba ${4 - goods} más: cada 4 hacen una caja` }
+    if (selected !== "envios") return { step: 2, target: "goal", text: "Ya tienes una caja. Toca aquí para ir a Envíos" }
+    return { step: 2, target: "work", text: "Empaqueta y cobra tus primeros Loops" }
+  }
+  return { step: 3, target: "buy", text: "Mejora: trabaja más rápido y gana más" }
 }

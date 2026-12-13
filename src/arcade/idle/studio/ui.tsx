@@ -14,7 +14,7 @@ export function PixelIcon({ name, size = 18, className }: { name: IconName; size
     }
   })
   return (
-    <svg className={className ?? "hs-px"} viewBox="0 0 9 9" width={size} height={size} shapeRendering="crispEdges" aria-hidden="true">
+    <svg className={className ?? "hs-px"} viewBox={`0 0 ${rows[0]!.length} ${rows.length}`} width={size} height={size} shapeRendering="crispEdges" aria-hidden="true">
       {cells}
     </svg>
   )

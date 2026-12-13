@@ -11,11 +11,11 @@ test("los números se leen de un vistazo", () => {
   assert.equal(secs(4200), "4,2 s")
 })
 
-test("los iconos pixel son de 9×9 y usan colores conocidos", () => {
+test("los iconos pixel son rejillas regulares y usan colores conocidos", () => {
   for (const [name, rows] of Object.entries(ICONS)) {
-    assert.equal(rows.length, 9, name)
+    assert.ok(rows.length >= 9, name)
     for (const row of rows) {
-      assert.equal(row.length, 9, `${name}: ${row}`)
+      assert.equal(row.length, rows[0]!.length, `${name}: ${row}`)
       for (const ch of row) assert.ok(ch === "." || ch in PAL, `${name}: ${ch}`)
     }
   }

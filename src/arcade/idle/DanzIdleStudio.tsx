@@ -47,6 +47,7 @@ import {
   offlineCapHours,
   offlineEarnings,
   packBonus,
+  guideStep,
   progressDaily,
   raidDelay,
   ratReward,
@@ -60,6 +61,7 @@ import {
 } from "./studio/meta.ts"
 import { StudioSound } from "./studio/sound.ts"
 import { ReportBug } from "./studio/ReportBug.tsx"
+import { Guide } from "./studio/Guide.tsx"
 import { fmt, noteFrom, PixelIcon, secs, type IconName, type Note } from "./studio/ui.tsx"
 import { nightAmount } from "./studio/fx.ts"
 import { isWalk } from "./studio/layout.ts"
@@ -67,6 +69,7 @@ import { requestArcadeFullscreen, releaseArcadeFullscreen } from "../arcadeFulls
 import "./studio/studio.css"
 
 const SOUND = new StudioSound()
+const PIECE_ICON: Record<string, IconName> = { music: "disc", fashion: "tee", video: "clap", print: "trophy", sello: "stamp" }
 const TASK_ICON: Record<string, IconName> = { make: "box", pack: "gift", rat: "rat", upgrade: "up" }
 const GOAL_ICON: Record<StudioGoal["kind"], IconName> = { fix: "wrench", shelf: "box", first: "star", upgrade: "up", cash: "coin", make: "bolt", grow: "up", done: "star" }
 
@@ -558,7 +561,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             apply(started, now)
             if (noteKind.current === "bad") say(null)
             lastErr.current = null
-          } else if (started.error && lastErr.current?.text !== started.error) {
+          } else if (started.error && lastErr.current?.text !== started.error && !started.error.startsWith("No hay producto")) {
             lastErr.current = { text: started.error, at: now }
             say(started.error)
           }
@@ -759,6 +762,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const rate = earned.current.reduce((sum, e) => sum + e.n, 0)
   const claimable = meta.daily.tasks.filter((t) => !t.claimed && t.done >= t.target).length
   const pieces = allPieces()
+  const guide = guideStep(state, meta, selected)
 
   const buy = () => {
     if (!plan) return
@@ -880,7 +884,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         <div className="hs-bottom">
         {(() => {
           const n = notice ?? (warning ? noteFrom(warning) : null)
-          if (!n || (party && !sheet && n.kind === "good")) return null
+          if (!n || (party && !sheet && n.kind === "good") || (guide && !sheet && n.kind !== "rat")) return null
           return (
             <p key={n.title + (n.sub ?? "")} className={`hs-toast is-${n.kind}`} role="status" aria-live="polite">
               <span className="hs-toast-ic"><PixelIcon name={n.icon} size={22} /></span>
@@ -1089,6 +1093,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 const got = meta.collection.includes(piece.name)
                 return (
                   <li key={piece.stationId + piece.name} className={got ? "is-got" : ""} data-tier={piece.tier}>
+                    <PixelIcon name={PIECE_ICON[piece.stationId] ?? "star"} size={26} className={`hs-px ${got ? "" : "is-ghost"}`} />
                     <span>{got ? piece.name : "?"}</span>
                     <small>{stationById(IDLE_CONFIG, piece.stationId)?.name}</small>
                   </li>
@@ -1150,6 +1155,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             </div>
           )
         })()}
+
+        {guide && !sheet && !welcome && !party && <Guide guide={guide} onSkip={() => updateMeta((m) => ({ ...m, guided: true }))} />}
 
         {party && !sheet && (
           <div className="hs-party" role="status">

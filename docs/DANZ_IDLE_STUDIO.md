@@ -47,3 +47,15 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 - Cámara: dentro de una sala se acerca sola para verla grande; al cruzar a otra sala se aleja y
   vuelve a acercarse al llegar. Si el jugador usa +/− o pellizca, se respeta su zoom en esa sala;
   ◎ devuelve la cámara automática.
+
+## Ritmo, primera partida y colección
+
+- Coste de subir: `0,4 × base × L × 1,05^(L−1)` (barato al principio, más caro arriba). Calidad de
+  producto: normal hasta Nv 10, buena desde 11, top desde 31. Se ajustó con
+  `node scripts/sim-idle-studio.ts`: Moda abre hacia el minuto 8, Sello hacia el 23 y la primera
+  gira llega hacia la hora y 45 de juego activo (sin contar lo ganado fuera). La prueba
+  `tests/idle-studio-pacing.test.ts` avisa si un cambio rompe ese ritmo.
+- Primera partida guiada: una mano pixel señala grabar, cobrar en Envíos y mejorar. Se puede saltar
+  y desaparece en cuanto se mejora algo.
+- La colección tiene un dibujo pixel por puesto (disco, camiseta, claqueta, trofeo, sello).
+- En Estudio, «¿Algo falla?» manda fallos o ideas a la bandeja privada de Yeppo (sección arcade).
