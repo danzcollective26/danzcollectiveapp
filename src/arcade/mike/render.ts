@@ -15,7 +15,8 @@ type Particle = { kind: 'smoke' | 'spark' | 'coin' | 'confetti' | 'bill'; x: num
 type Light = { x: number; y: number; r: number; color: string; glow: number }
 type Decal = { x: number; y: number; kind: string; rot: number; s: number }
 
-const NIGHT = 'rgba(14,10,38,0.36)'
+// Warm golden hour, not a dull night: a light violet veil keeps the lamps glowing without washing colours out.
+const NIGHT = 'rgba(70,28,56,0.14)'
 const SHIRTS = [0, 172, 12, 44]
 const MAX_PARTICLES = 240, MAX_LIGHTS = 40
 const CONFETTI = ['#ffd23f', '#ff5fa2', '#6bd5ff', '#9be564', '#ffffff']
@@ -163,12 +164,17 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const size = groundImg.naturalHeight
     GROUND_TILES.forEach((name, i) => {
       const c = document.createElement('canvas'); c.width = c.height = size
-      c.getContext('2d')!.drawImage(groundImg, i * size, 0, size, size, 0, 0, size, size)
+      const tx = c.getContext('2d')!
+      tx.drawImage(groundImg, i * size, 0, size, size, 0, 0, size, size)
+      // Golden-hour sun on the paving: warm soft light, and the asphalt lifted out of pure black.
+      tx.globalCompositeOperation = 'soft-light'; tx.fillStyle = 'rgba(255,170,96,0.55)'; tx.fillRect(0, 0, size, size)
+      tx.globalCompositeOperation = 'screen'; tx.fillStyle = name === 'asfalto' ? 'rgba(52,42,46,1)' : 'rgba(40,26,20,1)'; tx.fillRect(0, 0, size, size)
+      tx.globalCompositeOperation = 'source-over'
       const pat = ctx.createPattern(c, 'repeat'); pat?.setTransform(new DOMMatrix().scaleSelf((name === 'asfalto' ? 160 : name === 'acera' ? 120 : name === 'losa' ? 84 : 104) / size)); if (pat) tiles[name] = pat
     })
   }
   groundImg.onload = () => { makeTiles(); groundDirty = true }
-  groundImg.src = '/arcade/mike-money/ground-3d-v1.webp'
+  groundImg.src = '/arcade/mike-money/ground-3d-v2.webp'
   let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = [], lamps: { x: number; y: number; color: string }[] = []
   function setupCity(g: Game) {
     cityKey = g.city.id; groundDirty = true; obstacleCache.clear(); barrioNow = ''
@@ -196,7 +202,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     zoom = Math.sqrt((cssW * cssH) / 300000); groundDirty = true; blits.clear()
     const r = Math.hypot(cssW, cssH) / 2
     vignette = lx.createRadialGradient(cssW / 6, cssH / 6, r * 0.15, cssW / 6, cssH / 6, r / 3)
-    vignette.addColorStop(0, 'rgba(5,3,12,0)'); vignette.addColorStop(1, 'rgba(5,3,12,0.55)')
+    vignette.addColorStop(0, 'rgba(5,3,12,0)'); vignette.addColorStop(1, 'rgba(30,8,24,0.38)')
     hurtGlow = ctx.createRadialGradient(cssW / 2, cssH / 2, r * 0.5, cssW / 2, cssH / 2, r)
     hurtGlow.addColorStop(0, 'rgba(255,40,60,0)'); hurtGlow.addColorStop(1, 'rgba(255,40,60,0.55)')
     return { w: cssW / zoom, h: cssH / zoom }
@@ -330,7 +336,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       ds.push({ y: e.state === 'segment' ? -1e9 + e.y : e.y, draw: () => enemy(e, g, anim, light) })
     }
     for (const o of orbiters(g)) {
-      if (o.kind === 'guarda') ds.push({ y: o.y, draw: () => { const f = reduced ? 0 : Math.floor(now / 75) % WALK_FRAMES; blit(blitFor(`g|${f}|${castReady() ? 3 : 2}`, 0.7, o.x < m.x, 15, () => castSprite('guarda', f, D3) ?? guardSprite(f)), o.x, o.y + 14) } })
+      if (o.kind === 'guarda') ds.push({ y: o.y, draw: () => { const f = reduced ? 0 : Math.floor(now / 75) % WALK_FRAMES; blit(blitFor(`g|${f}|${castReady() ? 3 : 2}`, 0.6, o.x < m.x, 15, () => castSprite('guarda', f, D3) ?? guardSprite(f)), o.x, o.y + 14) } })
     }
     ds.push({ y: m.y, draw: () => mike(g, anim, now, light) })
     ds.sort((a, b) => a.y - b.y)
@@ -588,10 +594,13 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   function prop3d(o: Obstacle) {
     const p = PROPS[o.look]
     if (!p || !propsImg.complete || !propsImg.naturalWidth) return false
-    const size = o.kind === 'circle' ? `c${o.r}` : `r${o.w}x${o.h}`
-    if (PROP_SIZE[o.look] !== size) return false
-    const gx = o.kind === 'circle' ? o.x : o.x + o.w / 2, gy = o.kind === 'circle' ? o.y : o.y + o.h / 2, k = 1 / PROPS_PX_PER_UNIT
-    shadow(gx + 4, gy + 4, PROP_SHADOW[o.look] ?? 20)
+    // The model was rendered for its base footprint; a grown landmark is drawn bigger by the same factor.
+    const base = PROP_SIZE[o.look]
+    if (!base || (base[0] === 'c') !== (o.kind === 'circle')) return false
+    const s = o.kind === 'circle' ? o.r / Number(base.slice(1)) : o.w / Number(base.slice(1).split('x')[0])
+    if (!(s > 0.5 && s < 2.5)) return false
+    const gx = o.kind === 'circle' ? o.x : o.x + o.w / 2, gy = o.kind === 'circle' ? o.y : o.y + o.h / 2, k = s / PROPS_PX_PER_UNIT
+    shadow(gx + 4 * s, gy + 4 * s, (PROP_SHADOW[o.look] ?? 20) * s)
     ctx.drawImage(propsImg, p.x, p.y, p.w, p.h, gx - p.ax * k, gy - p.ay * k, p.w * k, p.h * k)
     return true
   }
@@ -641,8 +650,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   function obstacleLight(o: Obstacle, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
     if (o.kind === 'circle') {
       const { x, y, r } = o
-      if (o.look === 'farola') light(x, y - 40, 150, '#ffcf7a', 0.32)
-      else if (o.look === 'farolillo') light(x, y - 40, 120, '#ff5a3a', 0.4)
+      if (o.look === 'farola') light(x, y - 54, 150, '#ffcf7a', 0.32)
+      else if (o.look === 'farolillo') light(x, y - 54, 120, '#ff5a3a', 0.4)
       else if (o.look === 'fuente') light(x, y - 10, r * 1.8, '#6bd5ff', 0.25)
       else if (o.look === 'estatua') light(x, y - 30, 120, '#ffe7a8', 0.2)
       else if (o.look === 'pagoda') light(x, y - 60, 200, '#ffb04a', 0.3)
@@ -680,7 +689,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
         shadow(x, y + 2, 14)
         rect(x - 3, y - 74, 6, 76, 2, '#2b2733', 1.5); rect(x - 8, y - 6, 16, 8, 3, '#2b2733', 1.5)
         rect(x - 10, y - 92, 20, 20, 5, '#1d1a22', 2); ctx.fillStyle = '#ffe7a8'; ctx.fillRect(x - 6, y - 88, 12, 12)
-        light(x, y - 40, 150, '#ffcf7a', 0.32)
+        light(x, y - 54, 150, '#ffcf7a', 0.32)
       } else if (o.look === 'farolillo') {
         const sway = Math.sin(anim / 600 + x) * 0.12
         shadow(x, y + 2, 12)
@@ -780,7 +789,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const vehicle = e.kind === 'patinete' || e.kind === 'timbre'
     const flip = vehicle ? e.vx < 0 : e.x > g.mike.x
     const frame = reduced ? 0 : Math.floor(anim / 70 + e.id) % WALK_FRAMES
-    const kind = e.kind, variant = e.id % 3, scale = (e.r / 14) * 0.82
+    const kind = e.kind, variant = e.id % 3, scale = (e.r / 14) * 0.72
     // Common zombis wear one of four shirts so a crowd reads as people, not clones.
     const d3 = castReady(), shirt = d3 && kind === 'pesado' ? e.id % 4 : 0
     const b = blitFor(`z|${kind}|${d3 ? shirt : variant}|${frame}|${e.r}|${d3 ? 3 : 2}`, scale, flip, e.r * 0.95, () => (shirt ? reshirt(castSprite(kind, frame, D3), SHIRTS[shirt]) : castSprite(kind, frame, D3)) ?? zombiSprite(kind, variant, frame))
@@ -918,8 +927,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const ready = face.complete && face.naturalWidth > 0
     // Standing still: the 3D Mike breathes and faces the camera instead of freezing mid-stride.
     const idle = !moving && castReady(), idleFrame = reduced ? 0 : Math.floor(now / 190) % WALK_FRAMES
-    if (idle) blitLit(blitFor(`mi|${idleFrame}`, 0.94, m.face < 0, 18, () => castSprite('mikeidle', idleFrame, 1.18)!), m.x, m.y + 14, 40)
-    else blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.94, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
+    if (idle) blitLit(blitFor(`mi|${idleFrame}`, 0.8, m.face < 0, 18, () => castSprite('mikeidle', idleFrame, 1.18)!), m.x, m.y + 14, 40)
+    else blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.8, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
     ctx.globalAlpha = 1
     light(m.x, m.y, 330, '#ffe7a8', 0.18)
     if (m.rooted > 0) { ctx.font = '400 16px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText('✦ POSANDO ✦', m.x, m.y - 56); ctx.fillStyle = '#ffffff'; ctx.fillText('✦ POSANDO ✦', m.x, m.y - 56) }
@@ -960,7 +969,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     lx.clearRect(0, 0, lw, lh); lx.fillStyle = NIGHT; lx.fillRect(0, 0, lw, lh)
     if (!lowQuality) for (let i = 0; i < 3; i++) {
       const fx0 = ((i * 977 - cx * 0.6 + anim * 0.004 * (i + 1)) % (lw * 2) + lw * 2) % (lw * 2) - lw * 0.5, fy0 = lh * (0.2 + i * 0.3) + Math.sin(anim / 4000 + i) * 20
-      lx.globalAlpha = 0.35; lx.drawImage(soft('#2a1e48', 0.4), fx0 - lw * 0.6, fy0 - lh * 0.18, lw * 1.2, lh * 0.36)
+      lx.globalAlpha = 0.16; lx.drawImage(soft('#6a3050', 0.4), fx0 - lw * 0.6, fy0 - lh * 0.18, lw * 1.2, lh * 0.36)
     }
     lx.globalAlpha = 1
     lx.globalCompositeOperation = 'destination-out'

@@ -1000,3 +1000,15 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9).
   - No se ha probado en un móvil físico.
 - **Cómo revertir:** revertir el commit.
+
+### MM12 · MIKE&MONEY · escala y color: ciudad grande, Mike más pequeño, atardecer cálido (13/12/2026)
+- **Petición:** "lo sigo viendo muy cutre… un personaje con un color lavado… los edificios se ven demasiado [pequeños], el personaje se ve demasiado grande".
+- **Antes:** los monumentos medían lo mismo que su modelo base, Mike se dibujaba a 0,94, la luz era una noche violeta (36 %) con niebla oscura y los atlas salían sin corrección de color.
+- **Cambio:**
+  - **Escala:** los monumentos, edificios, puestos, farolas y árboles crecen entre 1,1 y 1,55 veces (tabla `GROW` en `cities.ts`), también en su colisión. Los que tocarían una avenida se empujan dentro de su manzana. El dibujo 3D escala con ellos.
+  - **Personajes:** Mike se dibuja a 0,8, los zombis un 12 % más pequeños y el guarda a 0,6. Las cajas de impacto no cambian.
+  - **Luz:** atardecer cálido: velo 14 %, niebla rosada suave, viñeta más ligera y el suelo con luz dorada y el asfalto menos negro.
+  - **Color:** todos los atlas se corrigen al empaquetar (`grade.py`): más saturación y contraste; Mike lleva además contorno de tinta. Nuevos nombres: `cast-3d-v4`, `bosses-3d-v2`, `props-3d-v4`, `ground-3d-v2`.
+- **Riesgos:** los mapas tienen menos hueco libre; la muralla de Pekín crece solo 1,1 para caber en su manzana.
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 52,6 fps y Pekín 52,2 fps. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM12.

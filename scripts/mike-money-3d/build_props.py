@@ -5,7 +5,7 @@ Models are built in sprite units (1 unit = one game unit; the root is scaled by 
 toon shading, outline and 28-degree camera as the cast, but facing the camera straight on. Ground depth is
 stretched by 1/sin(28°) so a footprint looks on screen as deep as the obstacle's collision box.
 Each prop renders into a 260 x 300 unit cell with its footprint centre at (130, 220); pack_props.py crops them
-into public/arcade/mike-money/props-3d-v3.webp plus src/arcade/mike/props3d.ts.
+into public/arcade/mike-money/props-3d-v4.webp plus src/arcade/mike/props3d.ts.
 
 Run:  python3 scripts/mike-money-3d/build_props.py [--only kiosco,farola] [--samples 32]
 """

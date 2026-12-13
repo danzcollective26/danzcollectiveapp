@@ -154,7 +154,7 @@ function streetLamps(out: Obstacle[], look: string) {
     for (const [x, y] of [[t, r + side * off], [r + side * off, t]]) {
       if (ROADS.some(q => Math.abs(t - q) < ROAD_HALF + WALK + 30)) continue
       if (Math.hypot(x - MAP / 2, y - MAP / 2) < 300) continue
-      if (out.every(o => o.kind === 'circle' ? Math.hypot(o.x - x, o.y - y) > o.r + 40 : x < o.x - 30 || x > o.x + o.w + 30 || y < o.y - 30 || y > o.y + o.h + 30)) out.push({ kind: 'circle', x, y, r: 12, look })
+      if (out.every(o => o.kind === 'circle' ? Math.hypot(o.x - x, o.y - y) > o.r + 40 : x < o.x - 30 || x > o.x + o.w + 30 || y < o.y - 30 || y > o.y + o.h + 30)) out.push({ kind: 'circle', x, y, r: Math.round(12 * (GROW[look] ?? 1)), look })
     }
   }
 }
@@ -181,6 +181,33 @@ export const barrioIndex = (x: number, y: number): [number, number] => [y < ROAD
 export const barrioName = (city: City, x: number, y: number) => { const [r, c] = barrioIndex(x, y); return city.barrios[r][c] }
 
 /** Seeded layout per city: a clear plaza in the middle, landmarks and street furniture around it. */
+/** How much bigger each landmark is drawn and collides than its base model, so buildings dwarf Mike. */
+export const GROW: Record<string, number> = { reloj: 1.5, chimeneas: 1.5, metro: 1.4, cristal: 1.5, alcala: 1.5, debod: 1.5, cibeles: 1.45, estanque: 1.35, estatua: 1.4, felipe: 1.5, ratonperez: 1.4, bocata: 1.3, rastro: 1.3, churreria: 1.3, muralla: 1.1, puerta: 1.5, pagoda: 1.5, tiananmen: 1.5, leon: 1.5, tambor: 1.55, houhai: 1.3, cielo: 1.4, dragones: 1.35, siheyuan: 1.5, mahjong: 1.3, tanghulu: 1.35, baozi: 1.3, terraza: 1.25, kiosco: 1.25, bicis: 1.2, rickshaw: 1.2, fuente: 1.35, farola: 1.35, farolillo: 1.35, arbol: 1.45 }
+
+/** Scales the fixed landmarks around their centre, then nudges any that now touch an avenue or the map edge back into their block. */
+function grow(list: Obstacle[]) {
+  const edge = 20, lo = (r: number) => r - ROAD_HALF - 8, hi = (r: number) => r + ROAD_HALF + 8
+  for (const o of list) {
+    const k = GROW[o.look] ?? 1
+    if (o.kind === 'circle') {
+      o.r = Math.round(o.r * k)
+      for (const r of ROADS) {
+        if (Math.abs(o.x - r) < o.r + ROAD_HALF + 8) o.x = o.x < r ? lo(r) - o.r : hi(r) + o.r
+        if (Math.abs(o.y - r) < o.r + ROAD_HALF + 8) o.y = o.y < r ? lo(r) - o.r : hi(r) + o.r
+      }
+      o.x = Math.min(MAP - edge - o.r, Math.max(edge + o.r, o.x)); o.y = Math.min(MAP - edge - o.r, Math.max(edge + o.r, o.y))
+    } else if (o.kind === 'rect') {
+      const cx = o.x + o.w / 2, cy = o.y + o.h / 2
+      o.w = Math.round(o.w * k); o.h = Math.round(o.h * k); o.x = cx - o.w / 2; o.y = cy - o.h / 2
+      for (const r of ROADS) {
+        if (o.x < hi(r) && o.x + o.w > lo(r)) o.x = cx < r ? lo(r) - o.w : hi(r)
+        if (o.y < hi(r) && o.y + o.h > lo(r)) o.y = cy < r ? lo(r) - o.h : hi(r)
+      }
+      o.x = Math.min(MAP - edge - o.w, Math.max(edge, o.x)); o.y = Math.min(MAP - edge - o.h, Math.max(edge, o.y))
+    }
+  }
+}
+
 export function buildMap(id: CityId, rnd: () => number): Obstacle[] {
   const c = MAP / 2, out: Obstacle[] = []
   const clear = (x: number, y: number, pad: number) => !onRoad(x, y, pad + 6) && Math.hypot(x - c, y - c) > 260 + pad && out.every(o => o.kind === 'circle' ? Math.hypot(o.x - x, o.y - y) > o.r + pad + 40 : x < o.x - pad - 40 || x > o.x + o.w + pad + 40 || y < o.y - pad - 40 || y > o.y + o.h + pad + 40)
@@ -188,7 +215,8 @@ export function buildMap(id: CityId, rnd: () => number): Obstacle[] {
     for (let i = 0; i < count; i++) {
       const x = 120 + rnd() * (MAP - 240), y = 120 + rnd() * (MAP - 240), [br, bc] = barrioIndex(x, y), list = FILLERS[id][br][bc], f = list[Math.floor(rnd() * list.length)]
       if (!clear(x, y, f.r ? 10 : 50)) continue
-      out.push(f.r ? { kind: 'circle', x, y, r: f.r, look: f.look } : { kind: 'rect', x: x - f.w! / 2, y: y - f.h! / 2, w: f.w!, h: f.h!, look: f.look })
+      const k = GROW[f.look] ?? 1, w = Math.round((f.w ?? 0) * k), h = Math.round((f.h ?? 0) * k)
+      out.push(f.r ? { kind: 'circle', x, y, r: Math.round(f.r * k), look: f.look } : { kind: 'rect', x: x - w / 2, y: y - h / 2, w, h, look: f.look })
     }
   }
   if (id === 'madrid') {
@@ -207,9 +235,10 @@ export function buildMap(id: CityId, rnd: () => number): Obstacle[] {
     out.push({ kind: 'rect', x: 1920, y: 1560, w: 220, h: 46, look: 'alcala' })
     out.push({ kind: 'rect', x: 180, y: 1150, w: 150, h: 44, look: 'debod' })
     out.push({ kind: 'rect', x: 1060, y: 2000, w: 90, h: 60, look: 'rastro' }, { kind: 'rect', x: 1250, y: 2000, w: 90, h: 60, look: 'rastro' }, { kind: 'rect', x: 1155, y: 2160, w: 90, h: 60, look: 'churreria' })
+    grow(out)
     fill(40)
     streetLamps(out, 'farola')
-    for (let i = 0; i < 40; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) out.push({ kind: 'circle', x, y, r: 12, look: rnd() < 0.35 ? 'farola' : 'arbol' }) }
+    for (let i = 0; i < 40; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) { const look = rnd() < 0.35 ? 'farola' : 'arbol'; out.push({ kind: 'circle', x, y, r: Math.round(12 * GROW[look]), look }) } }
   } else {
     // Stretches of the old wall on the edges of town, the red gates of Qianmen and the pagoda.
     out.push({ kind: 'rect', x: 80, y: 2180, w: 420, h: 46, look: 'muralla' }, { kind: 'rect', x: 1900, y: 180, w: 420, h: 46, look: 'muralla' }, { kind: 'rect', x: 80, y: 520 - 46 - 20, w: 300, h: 46, look: 'muralla' })
@@ -224,9 +253,10 @@ export function buildMap(id: CityId, rnd: () => number): Obstacle[] {
     out.push({ kind: 'rect', x: 1950, y: 2050, w: 230, h: 30, look: 'dragones' })
     out.push({ kind: 'rect', x: 120, y: 1900, w: 76, h: 36, look: 'siheyuan' }, { kind: 'rect', x: 330, y: 1900, w: 76, h: 36, look: 'siheyuan' }, { kind: 'circle', x: 270, y: 2040, r: 26, look: 'mahjong' })
     out.push({ kind: 'rect', x: 1980, y: 1250, w: 52, h: 28, look: 'tanghulu' }, { kind: 'rect', x: 2150, y: 1250, w: 90, h: 60, look: 'baozi' })
+    grow(out)
     fill(42)
     streetLamps(out, 'farolillo')
-    for (let i = 0; i < 42; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) out.push({ kind: 'circle', x, y, r: 12, look: rnd() < 0.35 ? 'farolillo' : 'arbol' }) }
+    for (let i = 0; i < 42; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) { const look = rnd() < 0.35 ? 'farolillo' : 'arbol'; out.push({ kind: 'circle', x, y, r: Math.round(12 * GROW[look]), look }) } }
   }
   return out
 }

@@ -3,7 +3,7 @@ MIKE&MONEY · seamless 3D floor tiles for the cities (cobbles, pavement, slabs a
 
 Each tile is real geometry (bevelled stones with a little random tilt) lit by the same key light as the cast,
 rendered straight from above. The stones repeat with the tile's period, so the rendered square tiles seamlessly.
-Output: public/arcade/mike-money/ground-3d-v1.webp, a strip of TILE px squares in the order of TILES.
+Output: public/arcade/mike-money/ground-3d-v2.webp, a strip of TILE px squares in the order of TILES.
 
 Run:  python3 scripts/mike-money-3d/build_ground.py [--samples 48]
 """
@@ -170,9 +170,10 @@ if __name__ == '__main__':
         bpy.ops.render.render(write_still=True)
         print('rendered', name, flush=True)
     from PIL import Image
-    tiles = [Image.open(os.path.join(OUT_DIR, f'{n}.png')).convert('RGB') for n in TILES]
+    from grade import grade
+    tiles = [grade(Image.open(os.path.join(OUT_DIR, f'{n}.png')), 1.2, 1.05).convert('RGB') for n in TILES]
     strip = Image.new('RGB', (T * PX * len(tiles), T * PX))
     for i, t in enumerate(tiles): strip.paste(t, (i * T * PX, 0))
-    dst = os.path.join(HERE, '../../public/arcade/mike-money/ground-3d-v1.webp')
+    dst = os.path.join(HERE, '../../public/arcade/mike-money/ground-3d-v2.webp')
     strip.save(dst, 'WEBP', quality=86, method=6)
     print(dst, strip.size, os.path.getsize(dst) // 1024, 'KB')
