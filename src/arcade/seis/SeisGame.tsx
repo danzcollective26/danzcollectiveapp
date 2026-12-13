@@ -72,6 +72,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const [music, setMusic] = useState(musicOn)
   const [talk, setTalk] = useState<{ seat: number; text: string; key: number } | null>(null)
   const talkTimer = useRef<number | null>(null)
+  const handRef = useRef<HTMLDivElement | null>(null)
   // Pasa el móvil: whose hand is on screen (null = covered at the start), who handed the phone over,
   // whether the fine can still be claimed this turn, and the hold-to-reveal progress.
   const [viewer, setViewer] = useState<number | null>(null)
@@ -149,6 +150,15 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     if (music && playing) startMusic(); else stopMusic()
   }, [music, playing])
   useEffect(() => () => stopMusic(), [])
+  // SE-AUDIT: with a long hand, bring the first playable card into view when the turn starts.
+  const turnKey = match ? `${match.step}:${match.current}:${viewer}` : ''
+  useEffect(() => {
+    const hand = handRef.current
+    if (!hand || hand.scrollWidth <= hand.clientWidth + 4) return
+    const first = hand.querySelector<HTMLElement>('.seis-play.is-ok')
+    if (!first) return
+    hand.scrollTo({ left: Math.max(0, first.offsetLeft - hand.clientWidth / 2 + first.offsetWidth / 2), behavior: reduced ? 'auto' : 'smooth' })
+  }, [turnKey, reduced])
   // SE-LOGROS: evaluated once per finished table, solo and pasa el móvil alike.
   useEffect(() => {
     if (!match || match.phase !== 'over') return
@@ -207,7 +217,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       talkTimer.current = window.setTimeout(() => setTalk(null), 2600)
     }
   }, [match, reduced])
-  useEffect(() => () => { if (momentTimer.current) window.clearTimeout(momentTimer.current); if (talkTimer.current) window.clearTimeout(talkTimer.current) }, [])
+  useEffect(() => () => { if (momentTimer.current) window.clearTimeout(momentTimer.current); if (talkTimer.current) window.clearTimeout(talkTimer.current); if (holdTimer.current) window.clearTimeout(holdTimer.current) }, [])
 
   // SE1 quick game: the countdown stops while paused, in the tutorial or once the table is over.
   useEffect(() => {
@@ -362,7 +372,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       {match.phase !== 'play' && match.phase !== 'over' && match.phase !== 'discard' && !covered && (match.phase === 'seis' || match.current === me) && <div className="seis-choices" role="group" aria-label={PHASE_HELP[match.phase] ?? 'Elige'}><p>{PHASE_HELP[match.phase] ?? 'Elige'}</p>{choices(match, act)}</div>}
       {hot && !covered && match.phase !== 'over' && <div className="seis-owner" style={{ ['--pc' as string]: seatColor(match, me) }}><b>MANO DE {nameOf(match, me)}</b>{inbox && <span className="seis-inbox" role="status">{nameOf(match, inbox.from)} te deja <i>{inbox.emoji}</i></span>}{peekOpen && passFrom !== null && !snitch && <button type="button" className="seis-snitch" onClick={() => setSnitch(true)}>🚨 ¡ME LAS HAN DESTAPADO!</button>}</div>}
       {snitch && peekOpen && <div className="seis-choices seis-fine" role="group" aria-label="¿Quién ha destapado tus cartas?"><p>¿QUIÉN HA DESTAPADO TUS CARTAS? MULTA DEL PORTERO: ROBA {PEEK_FINE} Y PIERDE SU TURNO.</p>{others.map(i => <button key={i} type="button" className={i === passFrom ? 'seis-call' : undefined} onClick={() => { act(`x${i}`); setPeekOpen(false); setSnitch(false) }}>{nameOf(match, i)}</button>)}<button type="button" onClick={() => setSnitch(false)}>NADIE, ERA BROMA</button></div>}
-      {match.phase !== 'over' && match.phase !== 'discard' && !covered && <div className="seis-hand" aria-label="Tu mano" style={{ ['--n' as string]: you.hand.length }}>{you.hand.map((id, k) => {
+      {match.phase !== 'over' && match.phase !== 'discard' && !covered && <div className="seis-hand" ref={handRef} data-wide={you.hand.length > 12 ? '' : undefined} aria-label="Tu mano" style={{ ['--n' as string]: you.hand.length }}>{you.hand.map((id, k) => {
         const ok = yourTurn && (blind || legal.includes(id))
         return <button key={id} type="button" className={`seis-play${ok ? ' is-ok' : ''}${selected === id ? ' is-sel' : ''}`} style={{ ['--k' as string]: k }} disabled={!ok} aria-label={blind ? 'Carta oculta' : cardLabel(id)} aria-pressed={selected === id} onClick={() => tapCard(id)}>{blind ? <span className="seis-card seis-back"><CardBack /></span> : <Card id={id} />}</button>
       })}</div>}
@@ -381,8 +391,8 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       <p className="seis-pass-warn">Solo {nameOf(match, controller)} pulsa. Si lo pulsa otra persona: <b>MULTA DEL PORTERO</b>, roba {PEEK_FINE} y pierde su próximo turno. Si te llega el móvil con tus cartas ya a la vista, pulsa «¡Me las han destapado!».</p>
     </div>}
     {wave > 0 && <i className="seis-wave" key={`w${wave}`} aria-hidden="true" style={{ ['--wave' as string]: COLOR_HEX[match.color] }} />}
-    {moment?.kind === 'seis' && <div className="seis-party" key={`s${moment.key}`} aria-hidden="true" style={{ ['--pc' as string]: hot ? seatColor(match, moment.who) : moment.who === 0 ? '#c8f04a' : RIVAL_COLOR[(moment.who - 1) % 3] }}><i className="seis-beams" /><img src="/brand/danz-flower.svg" alt="" /><b>¡SEIS!</b><small>{!hot && moment.who === 0 ? 'TE QUEDA UNA. QUE TIEMBLE LA MESA.' : `A ${nameOf(match, moment.who)} LE QUEDA UNA`}</small></div>}
-    {moment?.kind === 'rooster' && <div className="seis-rooster" key={`r${moment.key}`} aria-hidden="true"><span>🐓</span><b>SEIS IN THE MORNING…</b><small>{!hot && moment.who === 0 ? '…y tú dormido. +2 cartas.' : `…y ${nameOf(match, moment.who)} dormido. +2 cartas.`}</small></div>}
+    {match.phase !== 'over' && moment?.kind === 'seis' && <div className="seis-party" key={`s${moment.key}`} aria-hidden="true" style={{ ['--pc' as string]: hot ? seatColor(match, moment.who) : moment.who === 0 ? '#c8f04a' : RIVAL_COLOR[(moment.who - 1) % 3] }}><i className="seis-beams" /><img src="/brand/danz-flower.svg" alt="" /><b>¡SEIS!</b><small>{!hot && moment.who === 0 ? 'TE QUEDA UNA. QUE TIEMBLE LA MESA.' : `A ${nameOf(match, moment.who)} LE QUEDA UNA`}</small></div>}
+    {match.phase !== 'over' && moment?.kind === 'rooster' && <div className="seis-rooster" key={`r${moment.key}`} aria-hidden="true"><span>🐓</span><b>SEIS IN THE MORNING…</b><small>{!hot && moment.who === 0 ? '…y tú dormido. +2 cartas.' : `…y ${nameOf(match, moment.who)} dormido. +2 cartas.`}</small></div>}
     {intro && <div className="seis-over seis-intro" role="dialog" aria-modal="true" aria-label={`Nueva carta: ${specialName(intro)}`}><small>¡NUEVA EN LA MESA!</small><span className="seis-intro-card"><Card id={specialCard(intro)} big /></span><h2>{specialName(intro).toUpperCase()}</h2><p className="seis-intro-quip">«{SPECIAL_QUIP[intro]}»</p><p>{SPECIAL_INFO[intro].text}</p><button type="button" className="seis-call" autoFocus onClick={() => setIntro(null)}>¡ENCANTADO!</button></div>}
     {paused && match.phase !== 'over' && tutorial === null && <div className="seis-over"><h2>PAUSA</h2><p>La mesa espera. Al volver de otra aplicación también se para.</p><button type="button" className="seis-call" onClick={() => setPaused(false)}>SEGUIR</button><button type="button" onClick={onBack}>SALIR</button></div>}
     {tutorial !== null && <div className="seis-over seis-tutorial" role="dialog" aria-modal="true" aria-label="Cómo se juega"><p className="seis-tut-icon" aria-hidden="true">{TUTORIAL[tutorial].icon}</p><h2>{TUTORIAL[tutorial].title}</h2><p>{TUTORIAL[tutorial].text}</p>{tutorial < TUTORIAL.length - 1 ? <button type="button" className="seis-call" onClick={() => setTutorial(tutorial + 1)}>SIGUIENTE →</button> : <button type="button" className="seis-call" onClick={() => { closeTutorial(); setPaused(false) }}>¡A JUGAR!</button>}<button type="button" onClick={() => { closeTutorial(); setPaused(false) }}>SALTAR</button></div>}

@@ -391,3 +391,15 @@
 .seis-table>.seis-over>h2:first-child{margin-top:max(0px,calc(18dvh - 60px))}
 .seis-fresh li{padding:4px 10px;font-size:11px}
 .seis-table .seis-series-rules button{min-height:40px;padding:6px 10px;font-size:11px}
+
+/* SE-AUDIT (13/12/2026): manos grandes que caben o se deslizan, y cabecera que no se sale en móviles estrechos */
+.seis-table .seis-hand{--cw:70px;--hw:min(calc(100vw - 36px),740px);justify-content:safe center;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-top:26px;margin-top:-8px;padding-bottom:16px;margin-bottom:-12px;touch-action:pan-x;overscroll-behavior-x:contain}
+.seis-table .seis-hand::-webkit-scrollbar{display:none}
+.seis-table .seis-hand .seis-play{--rot:calc((var(--k) - (var(--n) - 1) / 2) * min(3deg, calc(30deg / var(--n))));flex:0 0 auto;margin-left:calc(-1 * clamp(10px, calc(var(--cw) - (var(--hw) - var(--cw)) / max(1, var(--n) - 1)), calc(var(--cw) - 24px)));transform:translateY(10px) rotate(var(--rot))}
+.seis-table .seis-hand .seis-play:first-child{margin-left:0}
+.seis-table .seis-hand .seis-play.is-ok{transform:translateY(-4px) rotate(var(--rot))}
+.seis-table .seis-hand .seis-play.is-sel{transform:translateY(-18px) scale(1.06);z-index:5}
+@media(max-height:720px){.seis-table .seis-hand{--cw:62px}}
+@media(min-width:800px) and (min-height:760px){.seis-table .seis-hand{--cw:96px}}
+@media(max-width:400px){.seis-top>div:first-child small{display:none}.seis-table .seis-top button{min-width:40px;padding:0 8px;font-size:11px}.seis-top div{gap:5px}.seis-top h1{font-size:24px}}
+.seis-table .seis-hand[data-wide]{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%)}

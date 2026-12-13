@@ -839,3 +839,14 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
   - Prueba en el móvil (lista en `docs/PRUEBAS_MOVIL_PENDIENTES.md`).
   - Fotos y detalles de Amazonia Club para la mesa 2, y la lista de las siguientes salas.
   - Sonido de la mesa.
+
+### SE-AUDIT: revisión móvil del SEIS (2026-12-13)
+- **Petición:** "Sigamos": revisión a fondo en móvil (pantallas pequeñas, manos grandes, rendimiento).
+- **Hecho:**
+  - Cabecera a 360 y 320 px: lema oculto y botones más pequeños, sin desbordes.
+  - Manos de más de 12 cartas: se deslizan en horizontal, el solape se calcula según el número de cartas, la rotación se limita y se centra sola en la primera carta jugable. Auditoría con manos de 27 cartas a 360×640, 320×568, 844×390 y 390×844: 0 cartas jugables inalcanzables.
+  - Pantalla final desplazable para que no se corte; fiesta del SEIS y gallo ocultos al terminar.
+  - Limpieza del temporizador de pulsación larga al salir.
+  - Rendimiento con CPU ×4 en Chromium sin pantalla: p50 16,7 ms, p95 66–83 ms, sin regresión clara. No es un teléfono físico.
+- **Pruebas:** `npm test` 381/381, `npm run build` OK, Playwright SEIS 12/12.
+- **Pendiente:** probar en un móvil real (música, vibración, compartir).
