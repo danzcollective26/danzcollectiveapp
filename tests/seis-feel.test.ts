@@ -27,3 +27,12 @@ test('a fresh game makes no noise', () => {
   const next = scenario({ hands: [[1], [3]], top: 5 })
   assert.deepEqual(diffTable(null, next).cues, [])
 })
+
+test('joke awards go to the seat that earned them', async () => {
+  const { awardsFor, blankStats } = await import('../src/arcade/seis/feel.ts')
+  const stats = [{ ...blankStats(), drawn: 5 }, { ...blankStats(), drawn: 2, forgot: 1, fines: 1 }]
+  const list = awardsFor(stats, i => ['ANA', 'LUIS'][i], false)
+  assert.deepEqual(list.map(a => a.who), ['ANA · 5', 'LUIS · 1', 'LUIS · 1'])
+  assert.equal(awardsFor(stats, () => 'X', true)[0].who, 'TÚ · 5')
+  assert.deepEqual(awardsFor([blankStats()], () => 'X', true), [])
+})

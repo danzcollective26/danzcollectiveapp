@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('danz-yeppo-welcome-v1', 'done')
-    if (!location.search.includes('tutorial=1')) localStorage.setItem('danz-seis-tutorial-v1', 'done')
+    if (!location.search.includes('tutorial=1')) { localStorage.setItem('danz-seis-tutorial-v1', 'done'); localStorage.setItem('danz-seis-met-v1', JSON.stringify(['yeppo','panas','panas-fuerte','drop','resaca','wishlist','vinilo-rallado','luz-estrobo','doble-jack','jack-cruzado','jack-gordo','flor-negra','flor-blanca','cambio'])) }
     sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done')
     Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unavailable', 'NotSupportedError'))
   })

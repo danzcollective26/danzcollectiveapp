@@ -313,3 +313,23 @@
 @keyframes seis-pop{from{transform:scale(.3) rotate(-8deg)}}
 @keyframes seis-crow{from{transform:rotate(-8deg)}to{transform:rotate(10deg) translateY(-8px) scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.seis-pile .seis-top-card,.seis-board:has(.seis-top-card.is-special),.seis-beams,.seis-party img,.seis-party b,.seis-rooster span{animation:none}.seis-wave{display:none}.seis-party,.seis-rooster{animation:none}}
+
+/* SE-SOCIAL: premios de broma, recados al pasar el móvil y presentación de especiales (13/12/2026) */
+.seis-awards{list-style:none;margin:4px 0 6px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;width:min(100%,460px)}
+.seis-awards li{display:grid;justify-items:center;gap:2px;padding:10px 8px;border:1px solid #e8c46a66;border-radius:12px;background:linear-gradient(160deg,#2a2210,#14110a);animation:seis-pop .45s cubic-bezier(.2,1.6,.4,1) both}
+.seis-awards li:nth-child(2){animation-delay:.12s}.seis-awards li:nth-child(3){animation-delay:.24s}.seis-awards li:nth-child(4){animation-delay:.36s}
+.seis-awards span{font-size:28px;line-height:1}
+.seis-awards b{font:900 11px/1.2 system-ui,sans-serif;letter-spacing:.06em;color:#e8c46a;text-align:center}
+.seis-awards small{font:800 13px/1.2 system-ui,sans-serif;color:#fbf6e9}
+.seis-notes{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+.seis-notes small{flex-basis:100%;text-align:center;font:700 12px/1.3 system-ui,sans-serif;opacity:.8}
+.seis-table .seis-notes button{font-size:22px;min-width:46px;background:#ffffff10;border-color:#ffffff22}
+.seis-table .seis-notes button[aria-pressed=true]{background:var(--fc,#c8f04a);border-color:transparent;transform:scale(1.12)}
+.seis-inbox{margin-left:8px;white-space:nowrap;padding:2px 8px;border-radius:999px;background:#ffffff18;font:800 12px/1.6 system-ui,sans-serif;animation:seis-pop .4s cubic-bezier(.2,1.6,.4,1)}
+.seis-inbox i{font-style:normal;font-size:18px;vertical-align:-2px}
+.seis-intro{z-index:40}
+.seis-intro>small{font:900 12px/1 system-ui,sans-serif;letter-spacing:.14em;color:#c8f04a}
+.seis-intro-card{display:block;animation:seis-pop .5s cubic-bezier(.2,1.6,.4,1) both}
+.seis-intro-quip{font-style:italic;color:#ffd38a}
+@media(prefers-reduced-motion:reduce){.seis-awards li,.seis-intro-card,.seis-inbox{animation:none}}
+.seis-table .seis-intro{background:#0b0d0cf0}

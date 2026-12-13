@@ -94,3 +94,49 @@ export function playCue(cue: SeisCue) {
     if (cue === 'win') [392, 523, 659, 784, 1047].forEach((hz, i) => tone(ctx, 'triangle', hz, hz, t + i * 0.09, 0.34, 0.04))
   } catch { /* Audio is optional. */ }
 }
+
+/** SE-SOCIAL: what each seat did during the game, for the joke awards. */
+export type SeisStats = { specials: number; drawn: number; colors: number; forgot: number; fines: number; seis: number }
+export const blankStats = (): SeisStats => ({ specials: 0, drawn: 0, colors: 0, forgot: 0, fines: 0, seis: 0 })
+
+export function tally(stats: SeisStats[], prev: SeisState, next: SeisState, fx: SeisFx) {
+  const at = (i: number) => (stats[i] ??= blankStats())
+  if (fx.from !== null && fx.cues.includes('special')) at(fx.from).specials += 1
+  next.players.forEach((seat, i) => {
+    const grew = seat.hand.length - prev.players[i].hand.length
+    if (grew > 0 && i !== fx.from) at(i).drawn += grew
+  })
+  if (fx.cues.includes('color')) at(prev.current).colors += 1
+  if (fx.rooster !== null) at(fx.rooster).forgot += 1
+  if (fx.seis !== null) at(fx.seis).seis += 1
+}
+
+const AWARDS: { key: keyof SeisStats; icon: string; title: string; min: number }[] = [
+  { key: 'drawn', icon: '🧺', title: 'COLECCIONISTA DE MARRONES', min: 3 },
+  { key: 'specials', icon: '🪩', title: 'ALMA DE LA FIESTA', min: 2 },
+  { key: 'colors', icon: '🎨', title: 'DJ DEL CAMBIO DE COLOR', min: 2 },
+  { key: 'forgot', icon: '🐓', title: 'SE DURMIÓ CON EL SEIS', min: 1 },
+  { key: 'fines', icon: '🚨', title: 'MULTA DEL PORTERO DEL AÑO', min: 1 },
+  { key: 'seis', icon: '6️⃣', title: 'GARGANTA DE ORO', min: 2 },
+]
+
+/** Up to four awards: the seat with the highest count wins each one; ties go to the first seat. */
+export function awardsFor(stats: SeisStats[], name: (i: number) => string, solo: boolean) {
+  const list: { icon: string; title: string; who: string }[] = []
+  for (const award of AWARDS) {
+    let best = -1, value = 0
+    stats.forEach((seat, i) => { if (seat && seat[award.key] > value) { best = i; value = seat[award.key] } })
+    if (best < 0 || value < award.min) continue
+    list.push({ icon: award.icon, title: award.title, who: `${solo && best === 0 ? 'TÚ' : name(best)} · ${value}` })
+    if (list.length === 4) break
+  }
+  return list
+}
+
+export const MET_KEY = 'danz-seis-met-v1'
+export function readMet() {
+  try { return new Set<string>(JSON.parse(localStorage.getItem(MET_KEY) ?? '[]')) } catch { return new Set<string>() }
+}
+export function rememberMet(met: Set<string>) {
+  try { localStorage.setItem(MET_KEY, JSON.stringify([...met])) } catch { /* The intro may show again. */ }
+}
