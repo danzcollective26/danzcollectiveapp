@@ -434,3 +434,13 @@
 .seis-lobby-chip{display:inline-block;margin:0;padding:6px 10px;border-radius:999px;background:#0b1f27cc;box-shadow:inset 0 0 0 1px #ffffff22;color:#f5f1df;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.04em}
 .seis-lobby-settings{display:grid;gap:10px}
 .seis-lobby-settings>h3{margin:10px 0 0}
+
+/* SE-A11Y: readable minimum text sizes and calmer toys with reduced motion. */
+.seis-rival strong{font-size:12px}
+.seis-rivals .seis-persona{font-size:11px;letter-spacing:.08em}
+.seis-rival em{font-size:11px}
+.seis-color{font-size:12px}
+@media(max-height:680px){.seis-pile .seis-color{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.seis-toys button span{animation:none!important}}
+.seis-play:focus-visible .seis-card,.seis-toys button:focus-visible{outline:3px solid #fbf6e9;outline-offset:3px}
+@media(max-height:680px){.seis-board{padding-bottom:18px}}
