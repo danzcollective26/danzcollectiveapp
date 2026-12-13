@@ -930,3 +930,21 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - Auditoría con la CPU 4 veces más lenta: Madrid 59 fps y Pekín 59 fps, sin errores.
   - No se ha probado en un móvil físico.
 - **Cómo revertir:** quitar la llamada a `prop3d()` en `bakedObstacle` de `render.ts`.
+
+### MM09 · MIKE&MONEY · calles, cámara y zombis variados (13/12/2026)
+- **Petición:** "Me siguen sin gustar mucho los graficos".
+- **Antes:**
+  - El suelo era un único patrón dibujado en código.
+  - La cámara estaba lejos y la noche oscurecía mucho la escena.
+  - Todos los zombis comunes llevaban la misma camiseta.
+- **Cambio:**
+  - Baldosas 3D renderizadas en Blender (`scripts/mike-money-3d/build_ground.py`, `ground-3d-v1.webp`, 42 KB): adoquín, acera de tacos, asfalto, losas y ladrillo.
+  - Dos avenidas en cada sentido con acera, bordillo, asfalto, líneas y pasos de cebra.
+  - Farolas y farolillos alineados en las aceras. Terrazas, quioscos, árboles y murallas ya no caen en la calzada; la boca de metro se ha movido fuera de la avenida.
+  - Cámara un 15 % más cerca, noche más clara y cuatro colores de camiseta para el zombi común.
+- **Riesgos:** cambia la colocación de obstáculos (los mapas son distintos a los anteriores).
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371), Playwright de mike y `/test`.
+  - Auditoría con la CPU 4 veces más lenta: unos 57–58 fps.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** revertir el commit. Si solo se quiere quitar el suelo nuevo, basta con no cargar `ground-3d-v1.webp`: vuelve el patrón anterior.

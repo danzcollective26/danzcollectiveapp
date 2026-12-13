@@ -1,7 +1,7 @@
-import { MAP, type Obstacle } from './cities.ts'
+import { MAP, ROADS, ROAD_HALF, WALK, type Obstacle } from './cities.ts'
 import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
 import { PROPS, PROPS_PX_PER_UNIT, PROPS_URL } from './props3d.ts'
-import { bossesReady, bossSprite, castReady, castSprite, loadCast, type BossSpriteName } from './sprites3d.ts'
+import { bossesReady, bossSprite, castReady, castSprite, loadCast, reshirt, type BossSpriteName } from './sprites3d.ts'
 import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSprite, waterSprite, WALK_FRAMES, withScale, zombiSprite, type Sprite } from './sprites.ts'
 
 /**
@@ -15,7 +15,8 @@ type Particle = { kind: 'smoke' | 'spark' | 'coin' | 'confetti' | 'bill'; x: num
 type Light = { x: number; y: number; r: number; color: string; glow: number }
 type Decal = { x: number; y: number; kind: string; rot: number; s: number }
 
-const NIGHT = 'rgba(14,10,38,0.5)'
+const NIGHT = 'rgba(14,10,38,0.36)'
+const SHIRTS = [0, 172, 12, 44]
 const MAX_PARTICLES = 240, MAX_LIGHTS = 40
 const CONFETTI = ['#ffd23f', '#ff5fa2', '#6bd5ff', '#9be564', '#ffffff']
 
@@ -150,14 +151,32 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   const bill = billSprite(), goldBill = billSprite(true), coin = coinSprite(), water = waterSprite(), printer = printerSprite()
 
   // Per-city ground pattern and decals, made once when the city changes.
+  // Floor tiles rendered in Blender (scripts/mike-money-3d/build_ground.py): a strip of 320 px squares, 160 units each.
+  const GROUND_TILES = ['adoquin', 'acera', 'asfalto', 'losa', 'ladrillo'] as const
+  type GroundTile = typeof GROUND_TILES[number]
+  const groundImg = new Image(); groundImg.decoding = 'async'
+  let tiles: Partial<Record<GroundTile, CanvasPattern>> = {}
+  function makeTiles() {
+    tiles = {}
+    if (!groundImg.complete || !groundImg.naturalWidth) return
+    const size = groundImg.naturalHeight
+    GROUND_TILES.forEach((name, i) => {
+      const c = document.createElement('canvas'); c.width = c.height = size
+      c.getContext('2d')!.drawImage(groundImg, i * size, 0, size, size, 0, 0, size, size)
+      const pat = ctx.createPattern(c, 'repeat'); pat?.setTransform(new DOMMatrix().scaleSelf((name === 'asfalto' ? 160 : name === 'acera' ? 120 : name === 'losa' ? 84 : 104) / size)); if (pat) tiles[name] = pat
+    })
+  }
+  groundImg.onload = () => { makeTiles(); groundDirty = true }
+  groundImg.src = '/arcade/mike-money/ground-3d-v1.webp'
   let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = [], lamps: { x: number; y: number; color: string }[] = []
   function setupCity(g: Game) {
     cityKey = g.city.id; groundDirty = true; obstacleCache.clear()
     const rnd = seeded(g.city.id === 'madrid' ? 1983 : 2008)
     groundPattern = ctx.createPattern(groundTile(g.city.id, rnd), 'repeat')
     groundPattern?.setTransform(new DOMMatrix().scaleSelf(0.62))
+    if (!tiles.adoquin) makeTiles()
     lamps = g.obstacles.filter(o => o.kind === 'circle' && (o.look === 'farola' || o.look === 'farolillo')).map(o => ({ x: o.x, y: o.y, color: o.look === 'farola' ? '#ffcf7a' : '#ff6a4a' }))
-    const kinds = g.city.id === 'madrid' ? ['alcantarilla', 'charco', 'hojas', 'hojas', 'charco', 'paso'] : ['charco', 'loto', 'hojas', 'charco', 'charco']
+    const kinds = g.city.id === 'madrid' ? ['alcantarilla', 'charco', 'hojas', 'hojas', 'charco'] : ['charco', 'loto', 'hojas', 'charco', 'charco']
     decals = []
     for (let i = 0; i < 150; i++) {
       const x = 60 + rnd() * (MAP - 120), y = 60 + rnd() * (MAP - 120)
@@ -173,7 +192,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     uiCanvas.width = canvas.width; uiCanvas.height = canvas.height; uiCanvas.style.width = `${cssW}px`; uiCanvas.style.height = `${cssH}px`
     lightCanvas.width = Math.max(1, Math.round(cssW / 3)); lightCanvas.height = Math.max(1, Math.round(cssH / 3))
     bloomCanvas.width = lightCanvas.width; bloomCanvas.height = lightCanvas.height
-    zoom = Math.sqrt((cssW * cssH) / 400000); groundDirty = true; blits.clear()
+    zoom = Math.sqrt((cssW * cssH) / 300000); groundDirty = true; blits.clear()
     const r = Math.hypot(cssW, cssH) / 2
     vignette = lx.createRadialGradient(cssW / 6, cssH / 6, r * 0.15, cssW / 6, cssH / 6, r / 3)
     vignette.addColorStop(0, 'rgba(5,3,12,0)'); vignette.addColorStop(1, 'rgba(5,3,12,0.55)')
@@ -405,7 +424,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
 
   function ground(g: Game, cx: number, cy: number, vw: number, vh: number, inView: (x: number, y: number, r: number) => boolean) {
     const x0 = Math.max(0, cx), y0 = Math.max(0, cy), x1 = Math.min(MAP, cx + vw), y1 = Math.min(MAP, cy + vh)
-    if (groundPattern && x1 > x0 && y1 > y0) { ctx.fillStyle = groundPattern; ctx.fillRect(x0, y0, x1 - x0, y1 - y0) }
+    const madrid0 = g.city.id === 'madrid', block = tiles[madrid0 ? 'adoquin' : 'losa']
+    if (x1 > x0 && y1 > y0) {
+      const fill = block ?? groundPattern
+      if (fill) { ctx.fillStyle = fill; ctx.fillRect(x0, y0, x1 - x0, y1 - y0) }
+      if (block) streets(g, x0, y0, x1, y1)
+    }
     buildings(g, cx, cy, vw, vh)
     // Kerb around the map.
     ctx.strokeStyle = '#5a4e62'; ctx.lineWidth = 14; ctx.strokeRect(-7, -7, MAP + 14, MAP + 14)
@@ -415,8 +439,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     if (inView(c, c, 260)) {
       const pg = ctx.createRadialGradient(c, c, 40, c, c, 240)
       pg.addColorStop(0, madrid ? '#7a6656' : '#5e4e5a'); pg.addColorStop(1, madrid ? '#54443a' : '#3e3442')
-      ctx.fillStyle = pg; circle(c, c, 236); ctx.fill()
-      ctx.strokeStyle = madrid ? '#7a6656' : '#8a3a30'; ctx.lineWidth = 8; circle(c, c, 236); ctx.stroke()
+      const paving = tiles[madrid ? 'acera' : 'ladrillo']
+      if (paving) {
+        ctx.fillStyle = paving; circle(c, c, 236); ctx.fill()
+        const sh = ctx.createRadialGradient(c, c, 60, c, c, 236); sh.addColorStop(0, 'rgba(255,230,190,.12)'); sh.addColorStop(1, 'rgba(20,10,30,.28)')
+        ctx.fillStyle = sh; circle(c, c, 236); ctx.fill()
+      } else { ctx.fillStyle = pg; circle(c, c, 236); ctx.fill() }
+      ctx.strokeStyle = '#cfc8bb'; ctx.lineWidth = 6; circle(c, c, 238); ctx.stroke()
+      ctx.strokeStyle = madrid ? '#7a6656' : '#8a3a30'; ctx.lineWidth = 8; circle(c, c, 232); ctx.stroke()
       ctx.lineWidth = 2; circle(c, c, 200); ctx.stroke()
       if (madrid) {
         rect(c - 46, c - 30, 92, 60, 8, '#c8b8a0', 3)
@@ -428,6 +458,45 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       }
     }
     for (const d of decals) if (inView(d.x, d.y, 60)) decal(d)
+  }
+
+  /** Avenues: pavement with a kerb, asphalt with lane markings, and zebra crossings at every junction. */
+  function streets(g: Game, x0: number, y0: number, x1: number, y1: number) {
+    const madrid = g.city.id === 'madrid', walk = tiles[madrid ? 'acera' : 'ladrillo']!, tar = tiles.asfalto!
+    const H = ROAD_HALF, W = WALK, span = (r: number, h: number) => [r - h, r + h] as const
+    const band = (r: number, h: number, style: CanvasPattern | string, vertical: boolean) => {
+      const [a, b] = span(r, h); ctx.fillStyle = style
+      if (vertical) { if (b > x0 && a < x1) ctx.fillRect(a, y0, b - a, y1 - y0) } else if (b > y0 && a < y1) ctx.fillRect(x0, a, x1 - x0, b - a)
+    }
+    for (const vertical of [false, true]) for (const r of ROADS) band(r, H + W, walk, vertical)
+    for (const vertical of [false, true]) for (const r of ROADS) {
+      band(r, H, tar, vertical)
+      // Kerb: a light stone edge with a dark gutter on the road side.
+    }
+    // Kerbs: a light stone edge with a dark gutter on the road side, broken where another avenue crosses.
+    const cuts = [0, ...ROADS.flatMap(q => [q - H, q + H]), MAP]
+    for (const vertical of [false, true]) for (const r of ROADS) for (const side of [-1, 1]) for (let i = 0; i < cuts.length; i += 2) {
+      const a = cuts[i], b = cuts[i + 1], e = r + side * H
+      for (const [o, h, col] of [[e + side * 2.5, 2.5, '#cfc8bb'], [e - side * 2, 2, 'rgba(0,0,0,.45)']] as const) {
+        ctx.fillStyle = col
+        if (vertical) ctx.fillRect(o - h, a, h * 2, b - a); else ctx.fillRect(a, o - h, b - a, h * 2)
+      }
+    }
+    // Lane markings and crossings are painted after every asphalt band so junctions stay clean.
+    ctx.fillStyle = madrid ? 'rgba(240,236,226,.82)' : 'rgba(255,214,90,.8)'
+    for (const r of ROADS) for (let t = Math.floor(Math.min(x0, y0) / 80) * 80; t < Math.max(x1, y1); t += 80) {
+      if (ROADS.some(q => Math.abs(t + 20 - q) < H + W + 70)) continue
+      if (t + 40 > x0 && t < x1 && r + 3 > y0 && r - 3 < y1) ctx.fillRect(t, r - 2.5, 40, 5)
+      if (t + 40 > y0 && t < y1 && r + 3 > x0 && r - 3 < x1) ctx.fillRect(r - 2.5, t, 5, 40)
+    }
+    ctx.fillStyle = 'rgba(240,236,226,.88)'
+    for (const a of ROADS) for (const b of ROADS) for (const side of [-1, 1]) {
+      const d = b + side * (H + W + 26)
+      for (let k = -H + 6; k < H - 6; k += 16) {
+        if (d > x0 - 30 && d < x1 + 30 && a + k < y1 && a + k + 9 > y0) ctx.fillRect(d - 22, a + k, 44, 9)
+        if (d > y0 - 30 && d < y1 + 30 && a + k < x1 && a + k + 9 > x0) ctx.fillRect(a + k, d - 22, 9, 44)
+      }
+    }
   }
 
   /** City blocks beyond the streets: roofs, chimneys and, along the top edge, a facade with lit windows. */
@@ -655,7 +724,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const flip = vehicle ? e.vx < 0 : e.x > g.mike.x
     const frame = reduced ? 0 : Math.floor(anim / 70 + e.id) % WALK_FRAMES
     const kind = e.kind, variant = e.id % 3, scale = (e.r / 14) * 0.82
-    const d3 = castReady(), b = blitFor(`z|${kind}|${d3 ? 0 : variant}|${frame}|${e.r}|${d3 ? 3 : 2}`, scale, flip, e.r * 0.95, () => castSprite(kind, frame, D3) ?? zombiSprite(kind, variant, frame))
+    // Common zombis wear one of four shirts so a crowd reads as people, not clones.
+    const d3 = castReady(), shirt = d3 && kind === 'pesado' ? e.id % 4 : 0
+    const b = blitFor(`z|${kind}|${d3 ? shirt : variant}|${frame}|${e.r}|${d3 ? 3 : 2}`, scale, flip, e.r * 0.95, () => (shirt ? reshirt(castSprite(kind, frame, D3), SHIRTS[shirt]) : castSprite(kind, frame, D3)) ?? zombiSprite(kind, variant, frame))
     blitLit(b, e.x, e.y + e.r * 0.7, e.r * 2.2)
     alive.set(e.id, { b, x: e.x, y: e.y + e.r * 0.7 })
     if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; blit(b, e.x, e.y + e.r * 0.7); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }

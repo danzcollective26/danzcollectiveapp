@@ -51,3 +51,28 @@ export function castSprite(name: CastName, frame: number, unitScale = 1): Sprite
 export function bossSprite(name: BossSpriteName, frame: number, unitScale = 1, anchor?: { x: number; y: number }): Sprite | null {
   return cell(bosses, BOSS_ROWS.indexOf(name), frame, unitScale, anchor?.x ?? bosses.footX, anchor?.y ?? bosses.footY)
 }
+
+/**
+ * Gives the plain grey-lilac shirt of the common zombi a new colour, so a crowd is not all clones.
+ * Only greyish-lilac mid tones change (the shirt); skin, hair, trousers, shoes and outline keep their colour.
+ */
+export function reshirt(s: Sprite | null, hue: number): Sprite | null {
+  if (!s) return s
+  const c = s.canvas.getContext('2d', { willReadFrequently: true })!, img = c.getImageData(0, 0, s.canvas.width, s.canvas.height), d = img.data
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 8) continue
+    const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, ch = max - min
+    if (l < 0.3 || l > 0.74 || ch < 0.012) continue
+    const sat = ch / (1 - Math.abs(2 * l - 1))
+    if (sat > 0.22) continue
+    let h = max === r ? ((g - b) / ch) % 6 : max === g ? (b - r) / ch + 2 : (r - g) / ch + 4
+    h *= 60; if (h < 0) h += 360
+    if (h < 215 || h > 300) continue
+    // HSL to RGB with the new hue and a livelier saturation, same lightness.
+    const S = 0.48, C = (1 - Math.abs(2 * l - 1)) * S, X = C * (1 - Math.abs(((hue / 60) % 2) - 1)), m = l - C / 2
+    const [R, G, B] = hue < 60 ? [C, X, 0] : hue < 120 ? [X, C, 0] : hue < 180 ? [0, C, X] : hue < 240 ? [0, X, C] : hue < 300 ? [X, 0, C] : [C, 0, X]
+    d[i] = (R + m) * 255; d[i + 1] = (G + m) * 255; d[i + 2] = (B + m) * 255
+  }
+  c.putImageData(img, 0, 0)
+  return s
+}

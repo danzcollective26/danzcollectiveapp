@@ -91,23 +91,44 @@ export type Obstacle = { kind: 'rect'; x: number; y: number; w: number; h: numbe
 
 export const MAP = 2400
 
+/** Streets: two avenues each way, with asphalt (ROAD_HALF either side of the line) and pavements beyond it. */
+export const ROADS = [600, 1800]
+export const ROAD_HALF = 64
+export const WALK = 38
+/** True when a point (grown by pad) touches the asphalt of any avenue. */
+export const onRoad = (x: number, y: number, pad = 0) => ROADS.some(r => Math.abs(x - r) < ROAD_HALF + pad || Math.abs(y - r) < ROAD_HALF + pad)
+
+/** Lamps every 240 units along the outer edge of each pavement, skipping crossings and the plaza. */
+function streetLamps(out: Obstacle[], look: string) {
+  const off = ROAD_HALF + WALK - 10
+  for (const r of ROADS) for (let t = 120; t < MAP; t += 240) for (const side of [-1, 1]) {
+    for (const [x, y] of [[t, r + side * off], [r + side * off, t]]) {
+      if (ROADS.some(q => Math.abs(t - q) < ROAD_HALF + WALK + 30)) continue
+      if (Math.hypot(x - MAP / 2, y - MAP / 2) < 300) continue
+      if (out.every(o => o.kind === 'circle' ? Math.hypot(o.x - x, o.y - y) > o.r + 40 : x < o.x - 30 || x > o.x + o.w + 30 || y < o.y - 30 || y > o.y + o.h + 30)) out.push({ kind: 'circle', x, y, r: 12, look })
+    }
+  }
+}
+
 /** Seeded layout per city: a clear plaza in the middle, landmarks and street furniture around it. */
 export function buildMap(id: CityId, rnd: () => number): Obstacle[] {
   const c = MAP / 2, out: Obstacle[] = []
-  const clear = (x: number, y: number, pad: number) => Math.hypot(x - c, y - c) > 260 + pad && out.every(o => o.kind === 'circle' ? Math.hypot(o.x - x, o.y - y) > o.r + pad + 40 : x < o.x - pad - 40 || x > o.x + o.w + pad + 40 || y < o.y - pad - 40 || y > o.y + o.h + pad + 40)
+  const clear = (x: number, y: number, pad: number) => !onRoad(x, y, pad) && Math.hypot(x - c, y - c) > 260 + pad && out.every(o => o.kind === 'circle' ? Math.hypot(o.x - x, o.y - y) > o.r + pad + 40 : x < o.x - pad - 40 || x > o.x + o.w + pad + 40 || y < o.y - pad - 40 || y > o.y + o.h + pad + 40)
   if (id === 'madrid') {
     out.push({ kind: 'circle', x: c, y: c - 420, r: 70, look: 'fuente' })
     out.push({ kind: 'circle', x: c + 460, y: c + 260, r: 46, look: 'estatua' })
-    out.push({ kind: 'rect', x: c - 640, y: c + 300, w: 160, h: 70, look: 'metro' })
+    out.push({ kind: 'rect', x: c - 500, y: c + 300, w: 160, h: 70, look: 'metro' })
     for (let i = 0; i < 26; i++) { const x = 120 + rnd() * (MAP - 240), y = 120 + rnd() * (MAP - 240); if (clear(x, y, 50)) out.push({ kind: 'rect', x: x - 45, y: y - 30, w: 90, h: 60, look: rnd() < 0.5 ? 'terraza' : 'kiosco' }) }
-    for (let i = 0; i < 40; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) out.push({ kind: 'circle', x, y, r: 12, look: rnd() < 0.6 ? 'farola' : 'arbol' }) }
+    streetLamps(out, 'farola')
+    for (let i = 0; i < 40; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) out.push({ kind: 'circle', x, y, r: 12, look: rnd() < 0.35 ? 'farola' : 'arbol' }) }
   } else {
     // Wall segments with gaps, a red gate and lanterns.
-    for (let i = 0; i < 6; i++) { const y = 200 + i * 400 + (rnd() - 0.5) * 80, x = 120 + rnd() * 900; if (Math.abs(y - c) > 300) out.push({ kind: 'rect', x, y, w: 380 + rnd() * 380, h: 46, look: 'muralla' }) }
+    for (let i = 0; i < 6; i++) { const y = 200 + i * 400 + (rnd() - 0.5) * 80, x = 700 + rnd() * 300; if (Math.abs(y - c) > 300 && !onRoad(-999, y, 30) && !onRoad(-999, y + 46, 30)) out.push({ kind: 'rect', x, y, w: Math.min(380 + rnd() * 380, 1700 - x), h: 46, look: 'muralla' }) }
     out.push({ kind: 'rect', x: c - 150, y: c - 470, w: 50, h: 50, look: 'puerta' }, { kind: 'rect', x: c + 100, y: c - 470, w: 50, h: 50, look: 'puerta' })
     out.push({ kind: 'circle', x: c + 480, y: c + 330, r: 60, look: 'pagoda' })
     for (let i = 0; i < 22; i++) { const x = 120 + rnd() * (MAP - 240), y = 120 + rnd() * (MAP - 240); if (clear(x, y, 50)) out.push({ kind: 'rect', x: x - 50, y: y - 18, w: 100, h: 36, look: 'bicis' }) }
-    for (let i = 0; i < 42; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) out.push({ kind: 'circle', x, y, r: 12, look: rnd() < 0.6 ? 'farolillo' : 'arbol' }) }
+    streetLamps(out, 'farolillo')
+    for (let i = 0; i < 42; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) out.push({ kind: 'circle', x, y, r: 12, look: rnd() < 0.35 ? 'farolillo' : 'arbol' }) }
   }
   return out
 }
