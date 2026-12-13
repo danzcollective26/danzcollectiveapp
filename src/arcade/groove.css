@@ -151,3 +151,8 @@
 .gn-tutorial footer .outline-btn{border-radius:14px;border:2px solid #2a1206;background:#5b2c12;color:#fff3dc}
 .gn-tutorial footer .primary-btn{border-radius:14px;border:2px solid #2a1206;background:linear-gradient(180deg,#ef5a3a,#c2301b);color:#fff}
 .gn-scratch-instruction button{border-radius:10px;border:2px solid #2a1206;background:#8a3d12;color:#fff3dc}
+/* Vinyl Cut in real 3D: the WebGL canvas sits on the wooden board, under the SVG (input, HUD, cues, blade). */
+.gn-play-area>.gn-3d{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:-1}
+.gn-play-area[data-3d=on],.gn-panel.gn-immersive .gn-play-slot .gn-play-area[data-3d=on]{background:#1a0d06 url(/arcade/groove/dojo-board.webp) center/100% 100% no-repeat}
+.gn-play-area[data-3d=on]>.gn-board{background:none}
+.gn-play-area[data-3d=on] .gn-target{filter:none}

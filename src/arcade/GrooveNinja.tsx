@@ -14,15 +14,21 @@ import ScratchTutorial, { scratchTutorialSeen } from './ScratchTutorial'
 import './groove.css'
 
 const Vinyl = memo(function Vinyl({ layer, radius = 56, special = 'normal' }: { layer: number; radius?: number; special?: GrooveSpecial }) {
-  // G3D-B: full Blender-rendered records (grooves, glossy rim, coloured label with the DANZ flower).
+  // G3D-B: full Blender-rendered records (grooves, glossy rim, coloured label with the DANZ flower). Used when WebGL is unavailable.
   const sprite = special === 'gold' ? 'gold' : special === 'freeze' ? 'ice' : `v${layer}`
   return <g transform={`scale(${radius / 56})`}>
     <image href={`/arcade/groove/cut/vinyl-${sprite}.webp`} x="-58" y="-58" width="116" height="116"/>
+    <SpecialMark special={special}/>
+  </g>
+})
+/** Markings of the special records, drawn over the vinyl (SVG sprite or the 3D record underneath). */
+function SpecialMark({ special }: { special?: GrooveSpecial }) {
+  return <>
     {special === 'freeze' && <path d="M0-49V49M-42-24 42 24M-42 24 42-24" stroke="#e9fdff" strokeWidth="2.5" opacity=".7"/>}
     {special === 'combo' && <><circle r="53" fill="none" stroke="#ffe69a" strokeWidth="5" strokeDasharray="12 5"/><text y="-30" textAnchor="middle" fill="#fff0ad" stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize="22" fontWeight="900">×2</text></>}
     {special === 'split' && <><path d="M-44-26 44 26M-44 26 44-26" stroke="#9af5d0" strokeWidth="5"/><circle r="53" fill="none" stroke="#9af5d0" strokeWidth="3"/></>}
-  </g>
-})
+  </>
+}
 function DirectionCue({ disc, game }: { disc: GrooveDisc; game: GrooveState }) {
   if (disc.special !== 'arrow') return null
   const cue = disc.direction ? GROOVE_DIRECTIONS[disc.direction] : null
@@ -129,6 +135,10 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const options = useRef<HTMLDivElement>(null), optionsButton = useRef<HTMLButtonElement>(null)
   const sound = useRef<GrooveAudio | null>(null)
   const board = useRef<SVGSVGElement>(null)
+  // Vinyl Cut is drawn in real 3D (Three.js) under the SVG board; the SVG keeps input, HUD, cues and the blade.
+  const playArea = useRef<HTMLDivElement>(null)
+  const scene3d = useRef<import('./groove3d').GrooveScene | null>(null)
+  const [threeD, setThreeD] = useState(false)
   const gesture = useRef<{ id: number; point: GroovePoint; scratch: number | null } | null>(null)
   const keyboardDirection = useRef<GrooveCutDirection>('right')
   const trail = useRef<(GroovePoint & { at: number })[]>([])
@@ -150,6 +160,20 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     const recoil = board.current?.animate([{transform:'translateX(0)'},{transform:'translateX(-2px)'},{transform:'translateX(2px)'},{transform:'translateX(0)'}],{duration:160,easing:'ease-out'})
     return () => recoil?.cancel()
   }, [multicut, preferences.effects])
+  useEffect(() => {
+    if (game.mode !== 'cut' || !playArea.current) return
+    let cancelled = false
+    const host = playArea.current, lite = preferences.effects === 'lite'
+    void import('./groove3d').then(({ createGrooveScene }) => {
+      if (cancelled) return
+      const created = createGrooveScene(host, lite, () => { scene3d.current?.dispose(); scene3d.current = null; setThreeD(false) })
+      if (!created) return
+      scene3d.current = created; setThreeD(true)
+      created.render(current.current, calm)
+    }).catch(() => setThreeD(false))
+    return () => { cancelled = true; scene3d.current?.dispose(); scene3d.current = null; setThreeD(false) }
+  }, [game.mode, preferences.effects])
+  useEffect(() => { scene3d.current?.render(game, calm) }, [game, calm, threeD])
   useEffect(() => { setPreferences(previous => game.hits > previous.bestCuts ? { ...previous, bestCuts: game.hits } : previous) }, [game.hits])
   useEffect(() => { try { localStorage.setItem(GROOVE_PREFERENCES_KEY, JSON.stringify(preferences)) } catch { /* Local cosmetics are optional. */ } }, [preferences])
   // A new audio calibration applies to the next phrase; never while a phrase is being judged.
@@ -311,6 +335,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const beatPhase = (game.elapsed % game.beatMs) / game.beatMs
   const sway = calm || !running ? 0 : Math.sin(game.elapsed / game.beatMs * Math.PI / 2) * 7
   const fever = running && grooveMultiplier(game.combo) === 4
+  const flat = !(threeD && game.mode === 'cut')
   const multiFlash = game.mode === 'cut' ? game.sparks.find(spark => spark.label.startsWith('MULTICORTE') && game.elapsed - spark.born < 280) : undefined
   // Fruit-Ninja-style juice: every cut vinyl leaves a splat of its label colour on the board that fades slowly.
   if (game.mode === 'cut') {
@@ -352,7 +377,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
         {game.mode === 'cut' ? <div className="gn-weapons" role="group" aria-label="Arma de corte">{(Object.keys(GROOVE_WEAPONS) as GrooveWeapon[]).map((key, i) => <button key={key} type="button" aria-pressed={game.weapon === key} onClick={() => { trail.current = []; commit(selectGrooveWeapon(current.current, key)) }}><img className="gn-blade" src={`/arcade/groove/cut/blade-${key}.webp`} alt="" width="64" height="36" aria-hidden="true" data-index={i}/><span>{GROOVE_WEAPONS[key].name}<small>{GROOVE_WEAPONS[key].detail}</small></span></button>)}</div>
           : <div className="gn-scratch-instruction"><strong>LA FLECHA TOCA LA MARCA → DESLIZA</strong><small>HACIA DONDE APUNTA · EN CUALQUIER PARTE</small><button type="button" onClick={() => { pause(); setTutorialOpen(true) }}>PRÁCTICA GUIADA</button></div>}
       </div>
-      <GameSurface ratio={640/760} className="gn-play-slot" enabled={screen.active}><div className="gn-play-area">
+      <GameSurface ratio={640/760} className="gn-play-slot" enabled={screen.active}><div ref={playArea} className="gn-play-area" data-3d={threeD && game.mode === 'cut' ? 'on' : undefined}>
         <svg ref={board} className="gn-board" viewBox="0 0 640 760" preserveAspectRatio="none" role="img" aria-label={`Cabina de Groove Ninja, ${game.hits} cortes, ${game.scratches} scratches, ${game.lives} vidas`} onPointerDown={start} onPointerMove={move} onPointerUp={release} onPointerCancel={event => { if (gesture.current?.id === event.pointerId) pause() }} onLostPointerCapture={release}>
           <defs>
             <radialGradient id="gn-disc" cx="32%" cy="22%" r="80%"><stop stopColor="#505258"/><stop offset=".3" stopColor="#1b1c21"/><stop offset=".66" stopColor="#303137"/><stop offset="1" stopColor="#050607"/></radialGradient>
@@ -372,7 +397,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             <clipPath id="gn-half-b"><rect x="-60" y="0" width="120" height="60"/></clipPath>
           </defs>
           {/* G3D-A: the Blender booth is the static CSS background of .gn-board (not repainted each frame); no SVG floor over it. */}
-          <rect width="640" height="760" fill="#0a0608" opacity=".2"/>
+          {flat && <rect width="640" height="760" fill="#0a0608" opacity=".2"/>}
           <ellipse cx="320" cy="355" rx="330" ry="280" fill={GROOVE_WEAPONS[game.weapon].color} opacity=".03"/>
           <rect className="gn-stage-light" width="640" height="760" fill={stage === 1 ? '#c07431' : stage === 2 ? '#154d72' : '#692f65'} opacity=".07"/>
           {stage > 1 && <g className="gn-stage-beams" opacity={stage === 3 ? .2 : .12} fill={stage === 3 ? '#f38be7' : '#71caff'}><path d="M20 0 120 0 420 650 240 650Z" transform={`rotate(${sway} 70 0)`}/><path d="M520 0 620 0 390 650 220 650Z" transform={`rotate(${-sway} 570 0)`}/></g>}
@@ -392,9 +417,9 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           <text x="590" y="45" textAnchor="end" fill="#ffd23f" fontSize="16" fontWeight="900">0{stage} / 03</text>
           <path d="M50 58H590" stroke="#ffffff" strokeOpacity=".14" strokeWidth="5" strokeLinecap="round"/><path d={`M50 58H${50 + progress * 5.4}`} stroke="url(#gn-progress)" strokeWidth="5" strokeLinecap="round"/>
           
-          <rect width="640" height="760" fill="url(#gn-floor-fade)" pointerEvents="none"/>
-          {game.status === 'ready' && <g opacity=".45"><g transform="translate(155 325) rotate(-22)"><Vinyl layer={0} radius={74}/></g><g transform="translate(465 400) rotate(18)"><Vinyl layer={1} radius={85}/></g></g>}
-          {game.mode === 'cut' && <g className="gn-stains" pointerEvents="none">{stains.current.map(stain => {
+          {flat && <rect width="640" height="760" fill="url(#gn-floor-fade)" pointerEvents="none"/>}
+          {flat && game.status === 'ready' && <g opacity=".45"><g transform="translate(155 325) rotate(-22)"><Vinyl layer={0} radius={74}/></g><g transform="translate(465 400) rotate(18)"><Vinyl layer={1} radius={85}/></g></g>}
+          {flat && game.mode === 'cut' && <g className="gn-stains" pointerEvents="none">{stains.current.map(stain => {
             const age = (game.elapsed - stain.born) / 4500
             return <g key={stain.id} transform={`translate(${stain.x} ${stain.y}) rotate(${stain.angle})`} opacity={.78 * (1 - age * age)} fill={stain.color}>
               <ellipse rx="46" ry="30"/><ellipse cx="-50" cy="8" rx="16" ry="10"/><ellipse cx="56" cy="-6" rx="13" ry="8"/><circle cx="-74" cy="-14" r="7"/><circle cx="80" cy="12" r="5"/><circle cx="30" cy="34" r="8"/>
@@ -405,8 +430,8 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {game.discs.map(disc => {
             const p = discPosition(disc, game.flightTime)
             return <g key={disc.id} className={`gn-target gn-${disc.kind}`} data-disc-id={disc.id} data-special={disc.special ?? 'normal'} data-axis={disc.axis} data-direction={disc.direction} data-sequence={disc.sequence} data-step={disc.step} data-layer={disc.layer} data-fragment={disc.fragment || undefined} data-x={p.x.toFixed(1)} data-y={p.y.toFixed(1)} transform={`translate(${p.x} ${p.y})`}>
-              {disc.kind === 'vinyl' ? <g transform={`scale(${disc.size ?? 1})`}>{disc.special === 'gold' && <circle className="gn-halo" r="84" fill="url(#gn-halo-gold)"/>}<ellipse className="gn-drop-shadow" cx="10" cy="22" rx="60" ry="56" fill="#140803" opacity=".55" filter="url(#gn-glow)"/><g transform={`rotate(${(game.flightTime - disc.born) * .035 + disc.spin * 40})`}><Vinyl layer={disc.layer} special={disc.special}/></g><rect x="-35" y="62" width="70" height="24" rx="4" fill="#1a130e" stroke={GROOVE_COLORS[disc.layer]} strokeOpacity=".8"/><text y="79" textAnchor="middle" fill={GROOVE_COLORS[disc.layer]} fontSize="14" fontWeight="900">{disc.special === 'gold' ? 'ORO ×3' : disc.special === 'freeze' ? 'HIELO' : disc.special === 'arrow' ? `${disc.step !== undefined ? `${disc.step + 1} · ` : ''}${disc.direction ? GROOVE_DIRECTIONS[disc.direction].arrow : disc.axis === 'x' ? '↔' : '↕'} CUT ${disc.layer + 1}` : disc.special === 'combo' ? 'COMBO ×2' : disc.special === 'split' ? 'SPLIT DISC' : disc.fragment ? 'MINI BONUS' : GROOVE_VINYLS[disc.layer]}</text><DirectionCue disc={disc} game={game}/></g>
-                : <g className="gn-feedback-speaker"><path d="M-38-48-48-35V43L-35 52H36L47 40V-36L36-48Z" fill="url(#gn-metal)" stroke="#ff645f" strokeWidth="3"/><rect x="-34" y="-38" width="68" height="80" rx="7" fill="#270c0b" stroke="#952e25"/><circle cy="9" r="26" fill="#120b09" stroke="#c54630" strokeWidth="3"/><circle cy="9" r="18" fill="#4b1712"/><circle cy="9" r="10" fill="url(#gn-brass)"/><circle cy="-23" r="7" fill="#fb6c49"/><path d="M-54-27-62-11-53-3M54-27 62-11 53-3" fill="none" stroke="#ffb775" strokeWidth="3"/><path d="M-8-64 0-79 4-68 13-82" fill="none" stroke="#f7d55e" strokeWidth="3"/><text y="77" textAnchor="middle" fill="#ff9a78" stroke="#20110a" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900">! ACOPLE</text></g>}
+              {disc.kind === 'vinyl' ? <g transform={`scale(${disc.size ?? 1})`}>{flat && disc.special === 'gold' && <circle className="gn-halo" r="84" fill="url(#gn-halo-gold)"/>}{flat ? <><ellipse className="gn-drop-shadow" cx="10" cy="22" rx="60" ry="56" fill="#140803" opacity=".55" filter="url(#gn-glow)"/><g transform={`rotate(${(game.flightTime - disc.born) * .035 + disc.spin * 40})`}><Vinyl layer={disc.layer} special={disc.special}/></g></> : <g transform={`rotate(${(game.flightTime - disc.born) * .035 + disc.spin * 40})`}><SpecialMark special={disc.special}/></g>}<rect x="-35" y="62" width="70" height="24" rx="4" fill="#1a130e" stroke={GROOVE_COLORS[disc.layer]} strokeOpacity=".8"/><text y="79" textAnchor="middle" fill={GROOVE_COLORS[disc.layer]} fontSize="14" fontWeight="900">{disc.special === 'gold' ? 'ORO ×3' : disc.special === 'freeze' ? 'HIELO' : disc.special === 'arrow' ? `${disc.step !== undefined ? `${disc.step + 1} · ` : ''}${disc.direction ? GROOVE_DIRECTIONS[disc.direction].arrow : disc.axis === 'x' ? '↔' : '↕'} CUT ${disc.layer + 1}` : disc.special === 'combo' ? 'COMBO ×2' : disc.special === 'split' ? 'SPLIT DISC' : disc.fragment ? 'MINI BONUS' : GROOVE_VINYLS[disc.layer]}</text><DirectionCue disc={disc} game={game}/></g>
+                : <g className="gn-feedback-speaker">{flat && <><path d="M-38-48-48-35V43L-35 52H36L47 40V-36L36-48Z" fill="url(#gn-metal)" stroke="#ff645f" strokeWidth="3"/><rect x="-34" y="-38" width="68" height="80" rx="7" fill="#270c0b" stroke="#952e25"/><circle cy="9" r="26" fill="#120b09" stroke="#c54630" strokeWidth="3"/><circle cy="9" r="18" fill="#4b1712"/><circle cy="9" r="10" fill="url(#gn-brass)"/><circle cy="-23" r="7" fill="#fb6c49"/><path d="M-54-27-62-11-53-3M54-27 62-11 53-3" fill="none" stroke="#ffb775" strokeWidth="3"/><path d="M-8-64 0-79 4-68 13-82" fill="none" stroke="#f7d55e" strokeWidth="3"/></>}<text y="77" textAnchor="middle" fill="#ff9a78" stroke="#20110a" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900">! ACOPLE</text></g>}
             </g>
           })}
           <DancePad game={game} calm={calm}/>
@@ -415,13 +440,13 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             const age = seconds / .75
             return <g key={spark.id} transform={`translate(${spark.x} ${spark.y})`} opacity={1 - age}>
               {spark.precise && <g className="gn-precise" pointerEvents="none"><circle r={62 + age * 70} fill="none" stroke={spark.color} strokeWidth={6 * (1 - age)}/><circle r={40 + age * 120} fill="none" stroke="#fff4d0" strokeWidth={2.5 * (1 - age)} opacity=".7"/></g>}
-              {spark.layer !== undefined && <g className="gn-splat" pointerEvents="none" opacity={.85 * (1 - age)}>{[0, 1, 2, 3, 4, 5, 6].map(i => { const a = (spark.angle ?? 0) * Math.PI / 180 + i * 0.9, d = 18 + age * (40 + (i % 3) * 26); return <ellipse key={i} cx={Math.cos(a) * d} cy={Math.sin(a) * d + age * age * 30} rx={7 + (i % 3) * 5 + age * 10} ry={5 + (i % 2) * 4 + age * 6} transform={`rotate(${i * 50} ${Math.cos(a) * d} ${Math.sin(a) * d})`} fill={spark.special === 'gold' ? '#ffd76a' : GROOVE_COLORS[spark.layer!]}/> })}<circle r={30 + age * 70} fill="none" stroke="#fff" strokeWidth={6 * (1 - age)} opacity=".8"/></g>}
-              {spark.layer !== undefined && <g className="gn-cut-pieces" transform={`translate(${(spark.velocity?.x ?? 0) * seconds} ${(spark.velocity?.y ?? -90) * seconds + 370 * seconds * seconds}) rotate(${spark.angle ?? 0}) scale(${spark.size ?? 1})`}>{[-1, 1].map(sign => <g key={sign} transform={`translate(0 ${sign * (5 + seconds * 175)}) rotate(${age * sign * 100})`}><g clipPath={`url(#gn-half-${sign < 0 ? 'a' : 'b'})`}><g transform={`rotate(${(spark.rotation ?? 0) - (spark.angle ?? 0)})`}><Vinyl layer={spark.layer!} special={spark.special}/></g></g><path d={`M-52 0H52`} stroke="#f9dc9d" strokeOpacity=".7" strokeWidth="1.5"/></g>)}</g>}
+              {flat && spark.layer !== undefined && <g className="gn-splat" pointerEvents="none" opacity={.85 * (1 - age)}>{[0, 1, 2, 3, 4, 5, 6].map(i => { const a = (spark.angle ?? 0) * Math.PI / 180 + i * 0.9, d = 18 + age * (40 + (i % 3) * 26); return <ellipse key={i} cx={Math.cos(a) * d} cy={Math.sin(a) * d + age * age * 30} rx={7 + (i % 3) * 5 + age * 10} ry={5 + (i % 2) * 4 + age * 6} transform={`rotate(${i * 50} ${Math.cos(a) * d} ${Math.sin(a) * d})`} fill={spark.special === 'gold' ? '#ffd76a' : GROOVE_COLORS[spark.layer!]}/> })}<circle r={30 + age * 70} fill="none" stroke="#fff" strokeWidth={6 * (1 - age)} opacity=".8"/></g>}
+              {spark.layer !== undefined && <g className="gn-cut-pieces" opacity={flat ? undefined : 0} transform={`translate(${(spark.velocity?.x ?? 0) * seconds} ${(spark.velocity?.y ?? -90) * seconds + 370 * seconds * seconds}) rotate(${spark.angle ?? 0}) scale(${spark.size ?? 1})`}>{[-1, 1].map(sign => <g key={sign} transform={`translate(0 ${sign * (5 + seconds * 175)}) rotate(${age * sign * 100})`}><g clipPath={`url(#gn-half-${sign < 0 ? 'a' : 'b'})`}><g transform={`rotate(${(spark.rotation ?? 0) - (spark.angle ?? 0)})`}><Vinyl layer={spark.layer!} special={spark.special}/></g></g><path d={`M-52 0H52`} stroke="#f9dc9d" strokeOpacity=".7" strokeWidth="1.5"/></g>)}</g>}
               <g className="gn-fragments">{Array.from({ length: 12 }, (_, i) => {
                 const angle = i * Math.PI / 6, distance = age * (85 + i % 3 * 36)
                 const x = Math.cos(angle) * distance, y = Math.sin(angle) * distance + age * age * 52
                 return i % 4 === 0 ? <text key={i} className="gn-music-note" transform={`translate(${x} ${y}) rotate(${i * 25 + age * 75})`} fill={spark.color} stroke="#1b1008" strokeWidth="2" paintOrder="stroke" fontSize="24" fontWeight="900">{i % 8 ? '♫' : '♪'}</text>
-                  : <polygon key={i} points="0,-9 7,5 -6,7" transform={`translate(${x} ${y}) rotate(${i * 47 + age * 540}) scale(${1.4 - age * .6})`} fill={i % 2 ? spark.color : '#1b1420'} stroke={i % 2 ? '#fff' : spark.color} strokeWidth="1.5"/>
+                  : flat && <polygon key={i} points="0,-9 7,5 -6,7" transform={`translate(${x} ${y}) rotate(${i * 47 + age * 540}) scale(${1.4 - age * .6})`} fill={i % 2 ? spark.color : '#1b1420'} stroke={i % 2 ? '#fff' : spark.color} strokeWidth="1.5"/>
               })}</g>
               <text y={-28 - age * 55} textAnchor="middle" fill={spark.precise ? '#d9ff6b' : spark.color} stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>
             </g>
