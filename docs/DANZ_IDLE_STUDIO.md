@@ -31,3 +31,16 @@ las partidas guardadas siguen valiendo. El prototipo anterior queda en
 `DanzIdleStudioPrototipo.tsx` sin usar, para poder volver atrás.
 
 La paleta oficial de la app sigue siendo la de ARCADANZ. Conservar la flor y el wordmark.
+
+## Capa de enganche (revisión frente a juegos del sector)
+
+Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la partida:
+
+- Ganar fuera: al volver, "Mientras no estabas" con los Loops ganados (tope 2–8 h según Envíos).
+- Monedas que vuelan al contador, contador rodante y "+X/MIN" real del último minuto.
+- Mejorar ×1 / ×10 / Máx con lo que ganas en cada compra. Hitos ×2 ventas en Nv 10, 25 y 50.
+- Sonido sintetizado propio por zona (no usa canciones del colectivo), se apaga en Tú.
+- Vida en la sala: repartidor que se lleva las cajas, visitas del equipo, paquetes entre zonas.
+- Día y noche según la hora del móvil. Tareas diarias. Colección de 19 piezas. Color de pared.
+- Gira (Nv 60 de Música): reinicia el estudio en otro sitio con +50 % para siempre.
+- Las ratas tardan más al principio y dan Loops si las echas tú.

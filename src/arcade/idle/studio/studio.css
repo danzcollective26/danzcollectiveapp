@@ -119,3 +119,53 @@
 .hs-stat-text{display:flex;flex-direction:column;gap:1px}
 @media (max-width:430px){.hs-brand span{display:none}}
 .hs-stat strong{line-height:1}
+/* mejorar varias veces */
+.hs-buy span{display:flex;flex-direction:column;gap:1px}
+.hs-buy span small{font-size:10.5px;font-weight:800;opacity:.75}
+.hs-buymode{display:flex;align-items:center;gap:6px}
+.hs-buymode button{min-width:44px;height:28px;padding:0 10px;border-radius:9px;border:2px solid #34303b;background:#141217;font-size:12px;font-weight:900}
+.hs-buymode button.is-on{border-color:#6ad7ff;color:#6ad7ff}
+.hs-buymode span{margin-left:auto;font-size:11px;font-weight:800;color:#f2c230}
+.hs-minibuy{display:flex;align-items:center;gap:5px;height:40px;padding:0 12px;border-radius:12px;border:0;background:#6ad7ff;color:#0f1a20!important;font-weight:900;font-size:14px;box-shadow:0 3px 0 #3a93b5}
+.hs-minibuy:disabled{background:#2d2a33;color:#8f8a96!important;box-shadow:none}
+.hs-card.is-folded .hs-card-head{gap:8px}
+.hs-card.is-folded .hs-card-head>div:first-child{flex:1;min-width:0}
+.hs-card.is-folded h2{font-size:17px}
+.hs-badge{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:5px;padding:0 4px;border-radius:9px;background:#d9ff6b;color:#151517;font-size:10px}
+.hs-tabs button{padding:0 4px}
+/* tareas */
+.hs-tasks{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.hs-tasks li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#141217;border:2px solid #2d2a33}
+.hs-tasks li>div{flex:1;display:flex;flex-direction:column;gap:3px}
+.hs-tasks strong{font-size:14px}
+.hs-tasks small{font-size:11px;color:#a6a1ad}
+.hs-tasks button{display:flex;align-items:center;gap:5px;height:38px;padding:0 12px;border-radius:11px;border:0;background:#d9ff6b;color:#151517!important;font-weight:900}
+.hs-tasks button:disabled{background:#2d2a33;color:#8f8a96!important}
+.hs-tasks li.is-done{opacity:.55}
+/* estudio */
+.hs-sub{margin:14px 0 6px;font-size:11px;font-weight:900;letter-spacing:.14em;color:#a6a1ad;text-transform:uppercase}
+.hs-walls{display:flex;gap:8px}
+.hs-walls button{width:44px;height:44px;border-radius:12px;border:3px solid #2d2a33}
+.hs-walls button.is-on{border-color:#d9ff6b}
+.hs-collection{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.hs-collection li{display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:11px;background:#141217;border:2px dashed #2d2a33;color:#5d5866}
+.hs-collection li span{font-size:12px;font-weight:900}
+.hs-collection li small{font-size:10px}
+.hs-collection li.is-got{border-style:solid;color:#f3f0e8}
+.hs-collection li.is-got[data-tier="2"]{border-color:#6ad7ff}
+.hs-collection li.is-got[data-tier="3"]{border-color:#f2c230;background:linear-gradient(135deg,#2a2412,#141217)}
+.hs-tour{display:flex;flex-direction:column;gap:8px}
+.hs-ghost{min-height:40px;border-radius:12px;border:2px solid #34303b;background:none;font-weight:800}
+/* bienvenida */
+.hs-welcome{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:20px;background:#0b0910b8;backdrop-filter:blur(3px)}
+.hs-welcome>div{width:min(100%,360px);padding:22px 20px 18px;border-radius:22px;background:#1c1a21;border:2px solid #d9ff6b;text-align:center;box-shadow:0 20px 60px #000c;animation:hs-pop .3s ease-out both}
+.hs-welcome strong{display:block;margin:8px 0 6px;font-size:38px;font-weight:900;color:#d9ff6b}
+.hs-welcome p{margin:0;font-size:14px;line-height:1.4;color:#c9c4cf}
+/* celebración */
+.hs-party{position:absolute;left:50%;top:24%;z-index:5;margin:0;transform:translateX(-50%);padding:12px 20px;border-radius:18px;background:#f2c230;color:#151517;font-size:18px;font-weight:900;white-space:nowrap;box-shadow:0 0 0 3px #101011,0 14px 40px #000a;animation:hs-party 3.2s ease-out both;pointer-events:none}
+@keyframes hs-party{0%{transform:translate(-50%,10px) scale(.6);opacity:0}12%{transform:translate(-50%,0) scale(1.08);opacity:1}20%{transform:translate(-50%,0) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-14px)}}
+/* monedas que vuelan */
+.hs-coins{position:absolute;inset:0;pointer-events:none;z-index:4}
+.hs-flycoin{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f4ff9e,#d9ff6b 45%,#9cbd2c);box-shadow:inset 0 0 0 2px #6f8a1c,0 0 10px #d9ff6b88;animation:hs-fly .8s cubic-bezier(.5,-.3,.7,1) forwards}
+@keyframes hs-fly{0%{transform:translate(0,0) scale(.4)}25%{transform:translate(calc(var(--tx)*.08),-28px) scale(1.15)}100%{transform:translate(var(--tx),var(--ty)) scale(.7);opacity:.9}}
+@media (prefers-reduced-motion:reduce){.hs-flycoin,.hs-party{animation:none}.hs-flycoin{display:none}}

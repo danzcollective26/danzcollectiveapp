@@ -41,17 +41,33 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
   ctx.fillRect(x - r, y - r, r * 2, r * 2)
 }
 
+function mix(a: string, b: string, t: number) {
+  const pa = parseInt(a.slice(1), 16)
+  const pb = parseInt(b.slice(1), 16)
+  const ch = (shift: number) => Math.round(((pa >> shift) & 255) * (1 - t) + ((pb >> shift) & 255) * t)
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`
+}
+
+/** 0 de día, 1 de noche cerrada, según la hora local. */
+export function nightAmount(date: Date): number {
+  const h = date.getHours() + date.getMinutes() / 60
+  if (h >= 21 || h < 6) return 1
+  if (h >= 19) return (h - 19) / 2
+  if (h < 8) return 1 - (h - 6) / 2
+  return 0
+}
+
 function hexA(hex: string, a: number) {
   const n = parseInt(hex.slice(1), 16)
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a.toFixed(3)})`
 }
 
 /** Fondo de la pantalla: degradado nocturno con luces de ciudad desenfocadas. */
-export function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, now: number) {
+export function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, now: number, sky: readonly [string, string] = ["#191325", "#0d0b12"], day = 0) {
   const g = ctx.createLinearGradient(0, 0, 0, h)
-  g.addColorStop(0, "#221836")
-  g.addColorStop(0.55, "#140f1f")
-  g.addColorStop(1, "#0b0910")
+  g.addColorStop(0, day > 0 ? mix(sky[0], "#3a4a78", day * 0.6) : sky[0])
+  g.addColorStop(0.55, mix(sky[0], sky[1], 0.6))
+  g.addColorStop(1, sky[1])
   ctx.fillStyle = g
   ctx.fillRect(0, 0, w, h)
   // bokeh lento
@@ -65,8 +81,9 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number
 }
 
 /** Charco de luz de cada espacio y de sus lámparas. Se pinta sobre el suelo. */
-export function drawLights(ctx: CanvasRenderingContext2D, levels: Record<string, number>, working: Set<string>, now: number) {
+export function drawLights(ctx: CanvasRenderingContext2D, levels: Record<string, number>, working: Set<string>, now: number, night = 0) {
   ctx.save()
+  const boost = 0.75 + night * 0.6
   ctx.globalCompositeOperation = "lighter"
   for (const zone of ZONES) {
     const level = levels[zone.id] ?? 0
@@ -74,7 +91,7 @@ export function drawLights(ctx: CanvasRenderingContext2D, levels: Record<string,
     const c = worldPt(zone.x + zone.w / 2, zone.y + zone.d / 2)
     const busy = working.has(zone.id)
     const pulse = busy ? 0.04 * Math.sin(now / 300) : 0
-    glow(ctx, c.x, c.y, 78, ZONE_LIGHT[zone.id] ?? "#ffffff", 0.1 + pulse + (busy ? 0.05 : 0))
+    glow(ctx, c.x, c.y, 78, ZONE_LIGHT[zone.id] ?? "#ffffff", (0.1 + pulse + (busy ? 0.05 : 0)) * boost)
     for (const item of visibleFurni(zone, level)) {
       const lamp = LAMPS[item.kind]
       if (!lamp) continue
@@ -88,7 +105,7 @@ export function drawLights(ctx: CanvasRenderingContext2D, levels: Record<string,
         color = PARTY[Math.floor(now / 500 + item.x) % PARTY.length]!
         alpha = 0.2 + 0.08 * Math.sin(now / 160)
       }
-      glow(ctx, p.x, p.y, lamp.r, color, alpha)
+      glow(ctx, p.x, p.y, lamp.r, color, alpha * boost)
       // focos de la bola: puntos de color que giran por la sala
       if (item.kind === "discoball") {
         for (let i = 0; i < 9; i++) {
@@ -107,7 +124,7 @@ export function drawLights(ctx: CanvasRenderingContext2D, levels: Record<string,
     const c2 = worldPt(3.4, 2.6)
     const d2 = worldPt(1.8, 2.6)
     const g = ctx.createLinearGradient(a.x, a.y, d2.x, d2.y)
-    g.addColorStop(0, "rgba(160,210,255,0.18)")
+    g.addColorStop(0, night > 0.5 ? "rgba(120,140,255,0.08)" : "rgba(255,236,190,0.22)")
     g.addColorStop(1, "rgba(160,210,255,0)")
     ctx.fillStyle = g
     ctx.beginPath()

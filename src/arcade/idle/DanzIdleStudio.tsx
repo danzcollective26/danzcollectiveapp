@@ -12,6 +12,7 @@ import {
   applyRaid,
   buyGear,
   createInitialState,
+  jobDuration,
   jobProgress,
   leaveRoom,
   levelCost,
@@ -35,10 +36,36 @@ import { StudioController, type CrewDraw } from "./studio/controller.ts"
 import { nextFurni, zoneById, ZONES } from "./studio/layout.ts"
 import { StudioView } from "./studio/StudioView.tsx"
 import { nextDoor, studioGoal } from "./studio/goal.ts"
+import {
+  allPieces,
+  canTour,
+  claimTask,
+  collect,
+  freshDaily,
+  loadMeta,
+  nextMilestone,
+  offlineCapHours,
+  offlineEarnings,
+  packBonus,
+  progressDaily,
+  raidDelay,
+  ratReward,
+  saveMeta,
+  stationMultiplier,
+  TOUR_LEVEL,
+  tourMultiplier,
+  venueFor,
+  WALLS,
+  type Meta,
+} from "./studio/meta.ts"
+import { StudioSound } from "./studio/sound.ts"
+import { nightAmount } from "./studio/fx.ts"
+import { isWalk } from "./studio/layout.ts"
 import { requestArcadeFullscreen, releaseArcadeFullscreen } from "../arcadeFullscreen.ts"
 import "./studio/studio.css"
 
-let sharedAudio: AudioContext | null = null
+const SOUND = new StudioSound()
+
 
 /** El juego ocupa toda la pantalla por encima de la app (y de Yeppo). */
 function Fullscreen({ children }: { children: ReactNode }) {
@@ -47,26 +74,21 @@ function Fullscreen({ children }: { children: ReactNode }) {
 }
 
 function blip(enabled: boolean, frequency: number, length = 0.12) {
-  if (!enabled || typeof window === "undefined") return
-  const Ctx = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!Ctx) return
-  const audio = sharedAudio ?? new Ctx()
-  sharedAudio = audio
-  if (audio.state === "suspended") void audio.resume()
-  const oscillator = audio.createOscillator()
-  const gain = audio.createGain()
-  oscillator.type = "square"
-  oscillator.frequency.value = frequency
-  gain.gain.value = 0.035
-  oscillator.connect(gain)
-  gain.connect(audio.destination)
-  oscillator.start()
-  const end = audio.currentTime + length
-  gain.gain.exponentialRampToValueAtTime(0.0001, end)
-  oscillator.stop(end)
+  if (enabled) SOUND.blip(frequency, length)
 }
 
-const RAID_EVERY_MS = 55_000
+function buzz(ms = 12) {
+  try {
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(ms)
+  } catch {
+    /* sin vibración */
+  }
+}
+
+type BuyMode = 1 | 10 | "max"
+type Coin = { id: number; x: number; y: number }
+let coinSeq = 0
+
 const RAID_WALK_MS = 9_000
 const NEEDS_SEAT = new Set(["music", "fashion", "video", "print", "sello", "seguridad", "cocina", "sala", "envios"])
 
@@ -191,7 +213,7 @@ function CastScreen({ look, onChange, flor, onDone, onExit, editing }: { look: D
   )
 }
 
-type Sheet = null | "puestos" | "mono"
+type Sheet = null | "puestos" | "mono" | "tareas" | "estudio"
 
 export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KEY, onProgress, player = null }: DanzIdleStudioProps) {
   const [state, setState] = useState<IdleState>(() => createInitialState())
@@ -202,12 +224,56 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const [selected, setSelected] = useState("music")
   const [notice, setNotice] = useState<string | null>(null)
   const [sheet, setSheet] = useState<Sheet>(null)
-  const [soundOn, setSoundOn] = useState(false)
-  const [card, setCard] = useState(true)
+  const [soundOn, setSoundOn] = useState(true)
+  const [card, setCard] = useState(() => typeof window === "undefined" || window.innerWidth >= 900)
+  const [meta, setMeta] = useState<Meta>(() => loadMeta(typeof localStorage === "undefined" ? { getItem: () => null, setItem: () => undefined } : localStorage, Date.now()))
+  const [welcome, setWelcome] = useState<{ minutes: number; loops: number; capped: boolean } | null>(null)
+  const [coins, setCoins] = useState<Coin[]>([])
+  const [shown, setShown] = useState(0)
+  const [buyMode, setBuyMode] = useState<BuyMode>(1)
+  const [party, setParty] = useState<string | null>(null)
+  const [tourAsk, setTourAsk] = useState(false)
   const [, setPulse] = useState(0)
   const [warning, setWarning] = useState<string | null>(null)
 
   const ctl = useMemo(() => new StudioController(), [])
+  const metaRef = useRef(meta)
+  metaRef.current = meta
+  const earned = useRef<Array<{ t: number; n: number }>>([])
+  const nextVisit = useRef(0)
+  const coinRef = useRef<HTMLElement | null>(null)
+
+  const updateMeta = (fn: (m: Meta) => Meta) => {
+    const next = fn(metaRef.current)
+    if (next === metaRef.current) return
+    metaRef.current = next
+    setMeta(next)
+    try {
+      saveMeta(localStorage, next)
+    } catch {
+      /* sin guardado */
+    }
+  }
+
+  const flyCoins = (zoneId: string, count: number) => {
+    const from = ctl.zoneScreen(zoneId)
+    if (!from) return
+    const n = Math.max(1, Math.min(6, count))
+    const fresh = Array.from({ length: n }, (_, i) => ({ id: ++coinSeq, x: from.x + (i - n / 2) * 6, y: from.y - i * 3 }))
+    setCoins((list) => [...list, ...fresh].slice(-18))
+    window.setTimeout(() => setCoins((list) => list.filter((c) => !fresh.includes(c))), 900)
+  }
+
+  const addLoops = (amount: number, zoneId: string | null, track = false) => {
+    if (amount <= 0) return
+    const next = { ...stateRef.current, currency: stateRef.current.currency + amount }
+    stateRef.current = next
+    setState(next)
+    if (track) earned.current.push({ t: performance.now(), n: amount })
+    if (zoneId) flyCoins(zoneId, Math.ceil(amount / 10))
+    if (soundRef.current) SOUND.coin()
+    save(next, performance.now())
+  }
   const stateRef = useRef(state)
   const soundRef = useRef(soundOn)
   const saveRef = useRef(true)
@@ -243,14 +309,36 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       return false
     }
     if (result.state === stateRef.current && result.newMilestones.length === 0 && !result.completedJob) return false
+    const before = stateRef.current
+    let extra = 0
+    if (result.completedJob?.stationId === "envios") {
+      const gone = Math.max(0, (before.goods?.length ?? 0) - (result.state.goods?.length ?? 0))
+      const packed = (before.goods ?? []).slice(0, gone)
+      extra = packBonus(packed, before, metaRef.current)
+      if (extra > 0) result = { ...result, state: { ...result.state, currency: result.state.currency + extra } }
+    }
     stateRef.current = result.state
     setState(result.state)
     for (const milestone of result.newMilestones) progressRef.current?.(progressReport(milestone, playerRef.current))
     if (result.completedJob) {
       const job = result.completedJob
       if (job.made) ctl.float(`+1 ${job.made.split(" · ")[0]}`, job.stationId, "#f3f0e8")
-      if (job.payout > 0) ctl.float(`+${job.payout} Loops`, job.stationId, "#d9ff6b")
-      blip(soundRef.current, job.payout > 0 ? 880 : 640)
+      const total = job.payout + extra
+      if (total > 0) {
+        ctl.float(`+${total} Loops`, job.stationId, "#d9ff6b")
+        earned.current.push({ t: performance.now(), n: total })
+        flyCoins(job.stationId, Math.ceil(total / 10))
+        if (soundRef.current) SOUND.coin()
+        buzz(10)
+      } else blip(soundRef.current, 640)
+      if (job.stationId === "envios") {
+        ctl.sendCourier()
+        updateMeta((m) => progressDaily(m, "pack"))
+      }
+      if (job.made) {
+        ctl.sendParcel(job.stationId)
+        updateMeta((m) => progressDaily(collect(m, job.made!.split(" · ")[0]!), "make"))
+      }
       for (const id of result.filledOrders ?? []) {
         progressRef.current?.(progressReport("order-filled", playerRef.current, { stationId: id, loops: result.state.currency }))
         say("Encargo cerrado. El extra se avisa a la app y no se canjea aquí.")
@@ -280,6 +368,15 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       castDone = false
     }
     setCast(castDone ? null : "new")
+    const nowMs = Date.now()
+    let m = freshDaily(loadMeta(localStorage, nowMs), next, nowMs)
+    const away = offlineEarnings(next, m, nowMs)
+    if (castDone && away.loops > 0) setWelcome(away)
+    m = { ...m, lastSeen: nowMs }
+    metaRef.current = m
+    setMeta(m)
+    saveMeta(localStorage, m)
+    setSoundOn(m.sound)
     setLoaded(true)
   }, [storageKey])
 
@@ -293,6 +390,44 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   useEffect(() => {
     ctl.playerSpec = specFromLook(look)
   }, [ctl, look])
+  useEffect(() => {
+    const venue = venueFor(meta.tours)
+    const wall = WALLS[meta.wall % WALLS.length]!
+    ctl.theme = { wallR: wall.right, wallL: wall.left, stripe: venue.stripe }
+    ctl.sky = venue.sky
+    ctl.setLevels(levelsOf(stateRef.current), stateRef.current.goods?.length ?? 0)
+  }, [ctl, meta.tours, meta.wall])
+  useEffect(() => {
+    SOUND.setOn(soundOn)
+    if (metaRef.current.sound !== soundOn) updateMeta((m) => ({ ...m, sound: soundOn }))
+  }, [soundOn])
+  // el sonido arranca con el primer toque
+  useEffect(() => {
+    const unlock = () => SOUND.unlock()
+    window.addEventListener("pointerdown", unlock)
+    window.addEventListener("keydown", unlock)
+    return () => {
+      window.removeEventListener("pointerdown", unlock)
+      window.removeEventListener("keydown", unlock)
+    }
+  }, [])
+  useEffect(() => () => SOUND.suspend(), [])
+  // el contador de Loops rueda hasta su valor
+  useEffect(() => {
+    let raf = 0
+    const step = () => {
+      setShown((v) => {
+        const target = stateRef.current.currency
+        if (v === target) return v
+        const diff = target - v
+        const move = Math.sign(diff) * Math.max(1, Math.ceil(Math.abs(diff) * 0.18))
+        return Math.abs(diff) <= Math.abs(move) ? target : v + move
+      })
+      raf = window.requestAnimationFrame(step)
+    }
+    raf = window.requestAnimationFrame(step)
+    return () => window.cancelAnimationFrame(raf)
+  }, [])
   useEffect(() => {
     ctl.setLevels(levelsOf(state), state.goods?.length ?? 0)
     ctl.crew = crewFor(state, performance.now())
@@ -339,10 +474,21 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       },
       onRatTap: () => {
         blip(soundRef.current, 1200, 0.2)
-        ctl.float("¡Fuera!", null, "#ff7ab8")
+        buzz(25)
+        const prize = ratReward(stateRef.current)
+        ctl.float(`¡Fuera! +${prize}`, null, "#ff7ab8")
         ctl.say("you", "Tú", "¡Fuera de aquí, rata!")
-        say("La has echado tú. El puesto sigue entero.")
+        addLoops(prize, ctl.posted ?? "envios")
+        updateMeta((m) => ({ ...progressDaily(m, "rat"), ratsStopped: m.ratsStopped + 1 }))
+        say(`La has echado tú: +${prize} Loops de premio y el puesto sigue entero.`)
         progressRef.current?.(progressReport("raid-stopped", playerRef.current, { loops: stateRef.current.currency }))
+      },
+      onCrewTap: (name, zoneId) => {
+        const line = quipFor(zoneId, name) ?? hostLine(zoneId)
+        ctl.say(name, name, line?.text ?? "¡Ey! Aquí currando.")
+        const role = OPERATOR_ROSTER.find((op) => op.name === name)
+        const where = stationById(IDLE_CONFIG, zoneId)?.name ?? ""
+        say(role ? `${name} lleva ${where} desde el Nv ${role.at}.` : `${name}, de ${where}.`)
       },
       onRatArrive: (target) => {
         const now = performance.now()
@@ -352,6 +498,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         if (!plan) return
         if (plan.stop) {
           ctl.say("Mono", "Mono", "Fuera. Y no vuelvas.")
+          updateMeta((m) => ({ ...progressDaily(m, "rat"), ratsStopped: m.ratsStopped + 1 }))
           say("Mono la echa. El puesto sigue entero.")
           progressRef.current?.(progressReport("raid-stopped", playerRef.current, { stationId: target, loops: current.currency }))
           return
@@ -369,7 +516,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   // reloj del juego
   useEffect(() => {
     if (!loaded || cast) return
-    raidAt.current = performance.now() + RAID_EVERY_MS
+    raidAt.current = performance.now() + raidDelay(stateRef.current, Math.random())
     let lastWrite = 0
     const timer = window.setInterval(() => {
       const now = performance.now()
@@ -412,9 +559,32 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       if (job && !job.paused && posted === job.stationId) busy.add(job.stationId)
       for (const op of stateRef.current.operatorJobs ?? []) if (!op.paused) busy.add(op.stationId)
       ctl.working = busy
+      // noche, sonido del espacio y mapa
+      ctl.night = nightAmount(new Date())
+      SOUND.zone = ctl.currentZone
+      const up = new Set<string>()
+      for (const st of IDLE_CONFIG.stations) {
+        const pr = stateRef.current.stations[st.id]
+        if (pr?.unlocked && pr.level < st.maxLevel && stateRef.current.currency >= levelCost(st, pr.level)) up.add(st.id)
+      }
+      ctl.canUpgrade = up
+      // visitas: fans, clientes y mensajería
+      if (now >= nextVisit.current) {
+        nextVisit.current = now + 18_000 + Math.random() * 16_000
+        const open = ZONES.filter((z) => stateRef.current.stations[z.id]?.unlocked && z.id !== "seguridad")
+        const zone = open[Math.floor(Math.random() * open.length)]
+        if (zone) {
+          const tiles: Array<{ x: number; y: number }> = []
+          for (let y = zone.y; y < zone.y + zone.d; y++) for (let x = zone.x; x < zone.x + zone.w; x++) if (isWalk(ctl.grid, x, y)) tiles.push({ x, y })
+          const tile = tiles[Math.floor(Math.random() * tiles.length)]
+          const names = ["Fan", "Clienta", "Vecino", "DJ invitada", "Mensajera", "Prima"]
+          if (tile) ctl.sendVisitor(`${names[Math.floor(Math.random() * names.length)]}${Math.floor(Math.random() * 99)}`, tile, 5000 + Math.random() * 6000)
+        }
+      }
+      earned.current = earned.current.filter((e) => now - e.t < 60_000)
       // la rata
       if (now >= raidAt.current && !ctl.rat) {
-        raidAt.current = now + RAID_EVERY_MS
+        raidAt.current = now + raidDelay(stateRef.current, Math.random())
         const targets = [...PRODUCERS].filter((id) => stateRef.current.stations[id]?.unlocked && !(stateRef.current.smashed ?? []).includes(id))
         if (stateRef.current.currency > 0 && targets.length) {
           const target = targets[Math.floor(Math.random() * targets.length)]!
@@ -436,12 +606,23 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       if (now - lastWrite > 2000) {
         lastWrite = now
         save(stateRef.current, now)
+        const prevMeta = metaRef.current
+        const fresh = freshDaily({ ...prevMeta, lastSeen: Date.now() }, stateRef.current, Date.now())
+        metaRef.current = fresh
+        try {
+          saveMeta(localStorage, fresh)
+        } catch {
+          /* sin guardado */
+        }
+        if (fresh.daily !== prevMeta.daily) setMeta(fresh)
       }
       setPulse((value) => (value + 1) % 1000)
     }, 250)
     const onVisibility = () => {
       const now = performance.now()
       if (document.hidden) {
+        SOUND.suspend()
+        saveMeta(localStorage, { ...metaRef.current, lastSeen: Date.now() })
         const settled = settle(stateRef.current, IDLE_CONFIG, now, speedFactor(loadFurni(localStorage)))
         const paused = pauseJob(settled.state, now)
         stateRef.current = paused
@@ -449,6 +630,11 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         if (saveRef.current) saveIdle(localStorage, keyRef.current, paused)
         return
       }
+      SOUND.resume()
+      const nowMs = Date.now()
+      const away = offlineEarnings(stateRef.current, metaRef.current, nowMs)
+      if (away.loops > 0) setWelcome(away)
+      updateMeta((m) => ({ ...m, lastSeen: nowMs }))
       if (stateRef.current.activeJob?.paused || stateRef.current.operatorJobs?.some((j) => j.paused)) {
         const resumed = resumeJob(stateRef.current, now)
         stateRef.current = resumed
@@ -529,6 +715,95 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       ? `Produce ${productName(station.id, level)} · va al estante de Envíos`
       : open ? station.kicker : ""
 
+  const plan = (() => {
+    if (!open || maxed || smashed) return null
+    const room = station.maxLevel - level
+    const want = buyMode === "max" ? room : Math.min(buyMode, room)
+    let n = 0
+    let total = 0
+    while (n < want) {
+      const c = levelCost(station, level + n)
+      if (buyMode === "max" && state.currency < total + c) break
+      total += c
+      n++
+    }
+    if (n === 0) {
+      n = 1
+      total = cost
+    }
+    const to = level + n
+    const gains: string[] = []
+    const d0 = jobDuration(IDLE_CONFIG, station.id, level)
+    const d1 = jobDuration(IDLE_CONFIG, station.id, to)
+    const faster = d0 > 0 ? Math.round((1 - d1 / d0) * 100) : 0
+    if (faster > 0) gains.push(`+${faster}% rapidez`)
+    if (PRODUCERS.has(station.id) && productName(station.id, level) !== productName(station.id, to)) gains.push(`hace ${productName(station.id, to)}`)
+    if (stationMultiplier(to) > stationMultiplier(level)) gains.push("ventas ×2")
+    const furni = zoneById(station.id)?.furni.find((f) => f.lv > level && f.lv <= to)
+    if (furni && gains.length < 3) gains.push(`llega ${furni.label}`)
+    return { n, total, to, gains }
+  })()
+  const milestone = open ? nextMilestone(level) : null
+  const rate = earned.current.reduce((sum, e) => sum + e.n, 0)
+  const claimable = meta.daily.tasks.filter((t) => !t.claimed && t.done >= t.target).length
+  const pieces = allPieces()
+
+  const buy = () => {
+    if (!plan) return
+    let current = stateRef.current
+    let bought = 0
+    for (let i = 0; i < plan.n; i++) {
+      const result = levelUp(current, IDLE_CONFIG, station.id)
+      if (result.error) {
+        if (bought === 0) say(result.error)
+        break
+      }
+      current = result.state
+      bought++
+      if (!apply(result, performance.now())) break
+    }
+    if (!bought) return
+    const reached = level + bought
+    blip(soundRef.current, 990, 0.16)
+    buzz(20)
+    ctl.float(`Nv ${reached}`, station.id, "#6ad7ff")
+    ctl.particles.confetti(station.id)
+    updateMeta((m) => progressDaily(m, "upgrade", bought))
+    if (stationMultiplier(reached) > stationMultiplier(level)) {
+      const hit = [10, 25, 50].filter((at) => at > level && at <= reached).pop()
+      setParty(`${station.name} Nv ${hit}: ¡ventas ×2!`)
+      if (soundRef.current) SOUND.fanfare()
+      buzz(60)
+      window.setTimeout(() => setParty(null), 3200)
+      updateMeta((m) => ({ ...m, celebrated: { ...m.celebrated, [station.id]: hit ?? reached } }))
+    }
+    const arrived = zoneById(station.id)?.furni.filter((f) => f.lv > level && f.lv <= reached).pop()
+    say(arrived ? `${station.name} sube al ${reached}. Llega ${arrived.label}.` : `${station.name} sube al ${reached}.`)
+  }
+
+  const claim = (id: string) => {
+    const { meta: next, reward } = claimTask(metaRef.current, id)
+    if (!reward) return
+    updateMeta(() => next)
+    addLoops(reward, "envios")
+    say(`Tarea cumplida: +${reward} Loops.`)
+  }
+
+  const goTour = () => {
+    const fresh = createInitialState()
+    stateRef.current = fresh
+    setState(fresh)
+    save(fresh, performance.now())
+    updateMeta((m) => ({ ...m, tours: m.tours + 1 }))
+    setTourAsk(false)
+    setSheet(null)
+    setSelected("music")
+    if (soundRef.current) SOUND.fanfare()
+    const venue = venueFor(metaRef.current.tours)
+    setParty(`¡De gira a ${venue.name}! Todo vende ×${tourMultiplier(metaRef.current.tours)}`)
+    window.setTimeout(() => setParty(null), 3600)
+  }
+
   return (
     <Fullscreen>
       <div className="hs-game">
@@ -542,7 +817,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           </div>
           <div className="hs-stat" aria-label={`${state.currency} Loops`}>
             <i className="hs-coin" aria-hidden="true" />
-            <span className="hs-stat-text"><strong>{state.currency}</strong><span className="hs-stat-label">LOOPS</span></span>
+            <span className="hs-stat-text"><strong ref={(el) => { coinRef.current = el }}>{shown}</strong><span className="hs-stat-label">{rate > 0 ? `+${rate}/MIN` : "LOOPS"}</span></span>
           </div>
           <div className={`hs-stat ${goods >= SHELF_LIMIT ? "is-full" : ""}`} aria-label={`Estante ${goods} de ${SHELF_LIMIT}`}>
             <i className="hs-box" aria-hidden="true" />
@@ -592,6 +867,11 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
               <span className="hs-kicker">{station.kicker}</span>
               <h2>{station.name}{open && <small> Nv {level}{maxed ? " · MÁX" : `/${station.maxLevel}`}</small>}</h2>
             </div>
+            {!card && plan && (
+              <button type="button" className="hs-minibuy" disabled={state.currency < plan.total} onClick={buy} aria-label={`Mejorar a Nv ${plan.to} por ${plan.total} Loops`}>
+                ⬆ <i className="hs-coin" aria-hidden="true" />{plan.total}
+              </button>
+            )}
             {open && !smashed && (
               <button type="button" className={`hs-work ${here ? "is-here" : ""}`} onClick={() => ctl.goWork(station.id)}>
                 {here ? (working ? `${station.job.verb}… ${pct}%` : "En tu puesto") : `Ir a ${station.job.verb.toLowerCase()}`}
@@ -609,25 +889,24 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                     <button type="button" className="hs-buy is-repair" disabled={state.currency < 20} onClick={() => { if (apply(repairStation(stateRef.current, station.id), performance.now())) say(`${station.name} vuelve a funcionar.`) }}>
                       Arreglar · 20 Loops
                     </button>
-                  ) : !maxed ? (
-                    <button
-                      type="button"
-                      className="hs-buy"
-                      disabled={state.currency < cost}
-                      onClick={() => {
-                        const before = stateRef.current
-                        if (apply(levelUp(before, IDLE_CONFIG, station.id), performance.now())) {
-                          blip(soundRef.current, 990, 0.16)
-                          ctl.float(`Nv ${level + 1}`, station.id, "#6ad7ff")
-                          ctl.particles.confetti(station.id)
-                          const arrived = zoneById(station.id)?.furni.find((f) => f.lv === level + 1)
-                          say(arrived ? `${station.name} sube al ${level + 1}. Llega ${arrived.label}.` : `${station.name} sube al ${level + 1}.`)
-                        }
-                      }}
-                    >
-                      <span>Mejorar a Nv {level + 1}{upcoming && upcoming.lv === level + 1 ? <small> · llega {upcoming.label}</small> : null}</span>
-                      <strong><i className="hs-coin" aria-hidden="true" />{cost}{state.currency < cost ? <small> faltan {cost - state.currency}</small> : null}</strong>
-                    </button>
+                  ) : plan ? (
+                    <>
+                      <button type="button" className="hs-buy" disabled={state.currency < plan.total} onClick={buy}>
+                        <span>
+                          Mejorar a Nv {plan.to}
+                          {plan.gains.length ? <small>{plan.gains.join(" · ")}</small> : null}
+                        </span>
+                        <strong><i className="hs-coin" aria-hidden="true" />{plan.total}{state.currency < plan.total ? <small> faltan {plan.total - state.currency}</small> : null}</strong>
+                      </button>
+                      <div className="hs-buymode" role="group" aria-label="Cuántos niveles">
+                        {([1, 10, "max"] as BuyMode[]).map((mode) => (
+                          <button key={String(mode)} type="button" className={buyMode === mode ? "is-on" : ""} onClick={() => setBuyMode(mode)}>
+                            {mode === "max" ? "Máx" : `×${mode}`}
+                          </button>
+                        ))}
+                        {milestone ? <span>×2 ventas al Nv {milestone}</span> : <span>Ventas ×{stationMultiplier(level)}</span>}
+                      </div>
+                    </>
                   ) : null}
                   {(() => {
                     const op = crewHere.find((item) => level < item.at)
@@ -643,8 +922,12 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
 
         <nav className="hs-tabs" aria-label="Menú del estudio">
           <button type="button" className={sheet === "puestos" ? "is-on" : ""} onClick={() => setSheet(sheet === "puestos" ? null : "puestos")}>Puestos</button>
+          <button type="button" className={sheet === "tareas" ? "is-on" : ""} onClick={() => setSheet(sheet === "tareas" ? null : "tareas")}>
+            Tareas{claimable ? <b className="hs-badge">{claimable}</b> : null}
+          </button>
           <button type="button" className={sheet === "mono" ? "is-on" : ""} onClick={() => setSheet(sheet === "mono" ? null : "mono")}>Seguridad</button>
-          <button type="button" onClick={() => setCast("edit")}>Tu aspecto</button>
+          <button type="button" className={sheet === "estudio" ? "is-on" : ""} onClick={() => setSheet(sheet === "estudio" ? null : "estudio")}>Estudio</button>
+          <button type="button" onClick={() => setCast("edit")}>Tú</button>
         </nav>
 
         {sheet === "puestos" && (
@@ -704,6 +987,87 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             )}
           </div>
         )}
+        {sheet === "tareas" && (
+          <div className="hs-sheet" role="dialog" aria-label="Tareas del día">
+            <header><h3>Tareas del día</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
+            <p className="hs-summary">Cambian cada día a medianoche.</p>
+            <ul className="hs-tasks">
+              {meta.daily.tasks.map((t) => (
+                <li key={t.id} className={t.claimed ? "is-done" : ""}>
+                  <div>
+                    <strong>{t.label}</strong>
+                    <i className="hs-goal-bar"><b style={{ width: `${Math.round((t.done / t.target) * 100)}%` }} /></i>
+                    <small>{t.done}/{t.target}</small>
+                  </div>
+                  <button type="button" disabled={t.claimed || t.done < t.target} onClick={() => claim(t.id)}>
+                    {t.claimed ? "Hecha" : <><i className="hs-coin" aria-hidden="true" />{t.reward}</>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {sheet === "estudio" && (
+          <div className="hs-sheet" role="dialog" aria-label="Tu estudio">
+            <header><h3>Tu estudio · {venueFor(meta.tours).name}</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
+            <h4 className="hs-sub">Color de pared</h4>
+            <div className="hs-walls" role="group" aria-label="Color de pared">
+              {WALLS.map((w, i) => (
+                <button key={w.name} type="button" className={meta.wall === i ? "is-on" : ""} style={{ background: `linear-gradient(90deg, ${w.left} 50%, ${w.right} 50%)` }} onClick={() => updateMeta((m) => ({ ...m, wall: i }))} aria-label={w.name} title={w.name} />
+              ))}
+            </div>
+            <h4 className="hs-sub">Colección · {meta.collection.length}/{pieces.length}</h4>
+            <ul className="hs-collection">
+              {pieces.map((piece) => {
+                const got = meta.collection.includes(piece.name)
+                return (
+                  <li key={piece.stationId + piece.name} className={got ? "is-got" : ""} data-tier={piece.tier}>
+                    <span>{got ? piece.name : "?"}</span>
+                    <small>{stationById(IDLE_CONFIG, piece.stationId)?.name}</small>
+                  </li>
+                )
+              })}
+            </ul>
+            <h4 className="hs-sub">Gira</h4>
+            {canTour(state) ? (
+              tourAsk ? (
+                <div className="hs-tour">
+                  <p className="hs-summary">El estudio vuelve a empezar desde cero en {venueFor(meta.tours + 1).name}. Te quedas la colección y todo venderá ×{tourMultiplier(meta.tours + 1)}.</p>
+                  <button type="button" className="hs-buy" onClick={goTour}><span>Sí, nos vamos de gira</span></button>
+                  <button type="button" className="hs-ghost" onClick={() => setTourAsk(false)}>Mejor no</button>
+                </div>
+              ) : (
+                <button type="button" className="hs-buy" onClick={() => setTourAsk(true)}><span>Irse de gira a {venueFor(meta.tours + 1).name}<small>Empiezas de nuevo con ventas ×{tourMultiplier(meta.tours + 1)}</small></span></button>
+              )
+            ) : (
+              <p className="hs-summary">Con Música al Nv {TOUR_LEVEL} podrás irte de gira: empiezas en otro local y todo vende más. Giras hechas: {meta.tours}.</p>
+            )}
+          </div>
+        )}
+
+        {welcome && (
+          <div className="hs-welcome" role="dialog" aria-label="Mientras no estabas">
+            <div>
+              <span className="hs-kicker">MIENTRAS NO ESTABAS</span>
+              <strong>+{welcome.loops} Loops</strong>
+              <p>El estudio ha seguido trabajando {welcome.minutes >= 60 ? `${Math.floor(welcome.minutes / 60)} h ${welcome.minutes % 60} min` : `${welcome.minutes} min`}.{welcome.capped ? ` Cuenta hasta ${offlineCapHours(state)} h: mejora Envíos para que cuente más.` : ""}</p>
+              <button type="button" className="hs-go" onClick={() => { addLoops(welcome.loops, "envios"); setWelcome(null) }}>Cobrar</button>
+            </div>
+          </div>
+        )}
+
+        {party && !sheet && <p className="hs-party" role="status">{party}</p>}
+
+        <div className="hs-coins" aria-hidden="true">
+          {coins.map((c) => {
+            const box = coinRef.current?.getBoundingClientRect()
+            const tx = box ? box.left - 14 : 0
+            const ty = box ? box.top + 6 : 0
+            return <i key={c.id} className="hs-flycoin" style={{ left: c.x, top: c.y, ["--tx" as string]: `${tx - c.x}px`, ["--ty" as string]: `${ty - c.y}px` }} />
+          })}
+        </div>
+
         <p className="hs-disclaimer">{IDLE_CONFIG.currency.disclaimer}</p>
       </div>
     </Fullscreen>

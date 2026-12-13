@@ -19,7 +19,7 @@ const FLOORS: Record<FloorStyle, [string, string]> = {
   carpet: ["#3b2d5c", "#43346a"],
   wood: ["#b98a57", "#a97b4b"],
   studio: ["#2f3238", "#363a41"],
-  workshop: ["#6d7178", "#64686f"],
+  workshop: ["#8a7660", "#806d58"],
   velvet: ["#5e1b2e", "#672036"],
   pink: ["#e6a2c1", "#dc94b6"],
   checker: ["#f1efe8", "#2b2b2f"],
@@ -187,15 +187,15 @@ function flowerOnWall(ctx: Ctx, c: Pt, color: string) {
 }
 
 /** levels: nivel de cada espacio. 0 = cerrado. */
-export function paintRoom(levels: Record<string, number>): HTMLCanvasElement {
+export function paintRoom(levels: Record<string, number>, theme: { wallR: string; wallL: string; stripe: string } = { wallR: "#ebe6dc", wallL: "#d9d3c7", stripe: "#d9ff6b" }): HTMLCanvasElement {
   const { canvas, ctx } = makeHD(WORLD_W, WORLD_H)
   const o = ORIGIN
   // grosor del suelo
   fillPoly(ctx, [add(o, iso(0, ROWS)), add(o, iso(COLS, ROWS)), add(o, iso(COLS, ROWS, -8)), add(o, iso(0, ROWS, -8))], "#1a1720")
   fillPoly(ctx, [add(o, iso(COLS, 0)), add(o, iso(COLS, ROWS)), add(o, iso(COLS, ROWS, -8)), add(o, iso(COLS, 0, -8))], "#121016")
   // paredes
-  const wallR = "#ebe6dc"
-  const wallL = "#d9d3c7"
+  const wallR = theme.wallR
+  const wallL = theme.wallL
   wallPanel(ctx, o, "right", 0, COLS, 0, WALL_H, wallR)
   wallPanel(ctx, o, "left", 0, ROWS, 0, WALL_H, wallL)
   for (let i = 0; i < COLS; i += 1) wallPanel(ctx, o, "right", i, 0.04, 0, WALL_H, shade(wallR, -0.04))
@@ -226,8 +226,8 @@ export function paintRoom(levels: Record<string, number>): HTMLCanvasElement {
   fillPoly(ctx, [add(o, iso(COLS, 0, 0)), add(o, iso(COLS, -0.25, 0)), add(o, iso(COLS, -0.25, WALL_H)), add(o, iso(COLS, 0, WALL_H))], "#a8a196")
   fillPoly(ctx, [add(o, iso(0, ROWS, 0)), add(o, iso(-0.25, ROWS, 0)), add(o, iso(-0.25, ROWS, WALL_H)), add(o, iso(0, ROWS, WALL_H))], "#c4bdb1")
   // franja de marca arriba
-  wallPanel(ctx, o, "right", 0, COLS, WALL_H - 9, 3, "#d9ff6b")
-  wallPanel(ctx, o, "left", 0, ROWS, WALL_H - 9, 3, "#d9ff6b")
+  wallPanel(ctx, o, "right", 0, COLS, WALL_H - 9, 3, theme.stripe)
+  wallPanel(ctx, o, "left", 0, ROWS, WALL_H - 9, 3, theme.stripe)
   for (const zone of ZONES) {
     const open = (levels[zone.id] ?? 0) > 0
     for (let y = zone.y; y < zone.y + zone.d; y++) {

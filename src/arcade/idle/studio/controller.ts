@@ -2,13 +2,15 @@
  * Estado vivo de la nave: personaje, equipo, rata, cámara y efectos.
  * La economía la lleva idle-engine; aquí solo se mueve y se pinta.
  */
-import { AVATAR_W, AVATAR_H, avatarSprite, FOOT_X, FOOT_Y, ratSprite, type AvatarSpec, type Dir, type Pose } from "./avatar.ts"
+import { AVATAR_W, AVATAR_H, avatarSprite, FOOT_X, FOOT_Y, ratSprite, specForName, type AvatarSpec, type Dir, type Pose } from "./avatar.ts"
 import { furniSprite } from "./furni.ts"
 import { RES } from "./pixel.ts"
 import { buildGrid, COLS, DOOR_TILE, dirFromDelta, findPath, isWalk, ROWS, SPAWN_TILE, visibleFurni, workTile, zoneAt, zoneById, ZONES, type Spot } from "./layout.ts"
 import { HALF_H, HALF_W } from "./pixel.ts"
 import { drawBackdrop, drawLights, furniFx, Particles, vignette } from "./fx.ts"
 import { ORIGIN, paintRoom, worldPt, WORLD_H, WORLD_W } from "./room.ts"
+
+const COURIER: AvatarSpec = { ...specForName("Repartidor"), shirt: "#f2c230", pants: "#2b2f45" }
 
 export type CrewDraw = { name: string; zoneId: string; spot: Spot; spec: AvatarSpec; progress: number | null; tag?: string }
 export type Floater = { text: string; x: number; y: number; born: number; color: string }
@@ -21,7 +23,13 @@ export type Callbacks = {
   onZoneChange?: (from: string | null, to: string | null) => void
   onRatTap?: () => void
   onRatArrive?: (zoneId: string) => void
+  onCrewTap?: (name: string, zoneId: string) => void
 }
+
+/** Alguien que cruza la nave: repartidor o visita. */
+type Walker = Mover & { spec: AvatarSpec; kind: "courier" | "visitor"; carry: boolean; wait: number; leaving: boolean; until: number }
+type Parcel = { fx: number; fy: number; tx: number; ty: number; born: number; ms: number; color: string }
+export type RoomTheme = { wallR: string; wallL: string; stripe: string }
 
 export class StudioController {
   levels: Record<string, number> = {}
@@ -50,19 +58,32 @@ export class StudioController {
   /** El siguiente espacio que se abre y con qué. */
   door: { zoneId: string; text: string } | null = null
   marker: { x: number; y: number; born: number } | null = null
+  walkers: Walker[] = []
+  parcels: Parcel[] = []
+  /** 0 de día, 1 de noche. */
+  night = 0
+  sky: readonly [string, string] = ["#191325", "#0d0b12"]
+  theme: RoomTheme = { wallR: "#ebe6dc", wallL: "#d9d3c7", stripe: "#d9ff6b" }
+  /** Puestos que se pueden mejorar ya (para el mapa). */
+  canUpgrade = new Set<string>()
+  lastScale = 1
   cb: Callbacks = {}
   /** Lo pone StudioView: acerca (+1) o aleja (-1). */
   zoomBy: (delta: number) => void = () => undefined
 
+  private themeKey = ""
+
   setLevels(levels: Record<string, number>, goods: number) {
     const same = ZONES.every((z) => (this.levels[z.id] ?? 0) === (levels[z.id] ?? 0))
     const goodsBucket = Math.min(30, goods)
-    if (same && this.room && goodsBucket === this.goods) return
+    const themeKey = `${this.theme.wallR}${this.theme.stripe}`
+    if (same && this.room && goodsBucket === this.goods && themeKey === this.themeKey) return
     this.goods = goodsBucket
-    if (!same || !this.room) {
+    if (!same || !this.room || themeKey !== this.themeKey) {
+      this.themeKey = themeKey
       this.levels = { ...levels }
       this.grid = buildGrid(this.levels)
-      this.room = typeof document === "undefined" ? null : paintRoom(this.levels)
+      this.room = typeof document === "undefined" ? null : paintRoom(this.levels, this.theme)
       const p = this.player
       if (!isWalk(this.grid, Math.round(p.x), Math.round(p.y))) {
         p.x = SPAWN_TILE.x
@@ -119,6 +140,62 @@ export class StudioController {
       from: { ...DOOR_TILE },
       to: { x: spot.x + 0.6, y: spot.y + 0.6 },
     }
+  }
+
+  /** Una pieza viaja de su puesto al estante de Envíos. */
+  sendParcel(fromZone: string, color = "#c8955a") {
+    const a = workTile(fromZone)
+    const b = workTile("envios")
+    if (!a || !b || fromZone === "envios") return
+    const ms = 900 + Math.hypot(a.x - b.x, a.y - b.y) * 90
+    this.parcels.push({ fx: a.x, fy: a.y, tx: b.x - 1, ty: b.y - 1, born: performance.now(), ms, color })
+    if (this.parcels.length > 8) this.parcels.shift()
+  }
+
+  /** El repartidor se lleva la caja por la puerta. */
+  sendCourier() {
+    const from = workTile("envios")
+    if (!from || this.walkers.filter((w) => w.kind === "courier").length >= 2) return
+    const path = findPath(this.grid, { x: from.x + 1, y: from.y }, DOOR_TILE)
+    if (!path.length) return
+    this.walkers.push({ x: from.x + 1, y: from.y, path, dir: "sw", moving: true, step: 0, spec: COURIER, kind: "courier", carry: true, wait: 0, leaving: true, until: 0 })
+  }
+
+  /** Una visita entra, se queda un rato y se va. */
+  sendVisitor(name: string, target: { x: number; y: number }, stayMs: number) {
+    if (this.walkers.filter((w) => w.kind === "visitor").length >= 3) return
+    const path = findPath(this.grid, DOOR_TILE, target)
+    if (!path.length) return
+    this.walkers.push({ x: DOOR_TILE.x, y: DOOR_TILE.y, path, dir: "se", moving: true, step: 0, spec: specForName(name), kind: "visitor", carry: false, wait: stayMs, leaving: false, until: 0 })
+  }
+
+  /** Posición en pantalla (CSS) del puesto de un espacio. */
+  zoneScreen(zoneId: string) {
+    const s = workTile(zoneId)
+    if (!s) return null
+    return this.toScreen(s.x + 0.5, s.y + 0.5, 30, this.lastScale)
+  }
+
+  private stepMover(m: Mover, dt: number, speed: number) {
+    if (!m.path.length) {
+      m.moving = false
+      return
+    }
+    const next = m.path[0]!
+    const dx = next.x - m.x
+    const dy = next.y - m.y
+    const dist = Math.hypot(dx, dy)
+    m.dir = dirFromDelta(dx, dy, m.dir)
+    if (dist <= speed * dt) {
+      m.x = next.x
+      m.y = next.y
+      m.path.shift()
+    } else {
+      m.x += (dx / dist) * speed * dt
+      m.y += (dy / dist) * speed * dt
+    }
+    m.moving = true
+    m.step += dt * 8
   }
 
   /** Vuelve a centrar en el personaje. */
@@ -192,6 +269,22 @@ export class StudioController {
         this.cb.onRatArrive?.(target)
       }
     }
+    for (const w of this.walkers) {
+      this.stepMover(w, dt, w.kind === "courier" ? 3 : 2.4)
+      if (w.moving) continue
+      if (w.leaving) {
+        w.until = -1
+        continue
+      }
+      if (!w.until) w.until = now + w.wait
+      if (now >= w.until) {
+        w.path = findPath(this.grid, { x: Math.round(w.x), y: Math.round(w.y) }, DOOR_TILE)
+        w.leaving = true
+        if (!w.path.length) w.until = -1
+      }
+    }
+    this.walkers = this.walkers.filter((w) => w.until !== -1)
+    this.parcels = this.parcels.filter((p) => now - p.born < p.ms)
     for (const id of this.working) this.particles.emitWork(id, dt)
     this.particles.update(dt)
     this.floaters = this.floaters.filter((f) => now - f.born < 1800)
@@ -232,6 +325,15 @@ export class StudioController {
         return
       }
     }
+    for (const c of this.crew) {
+      const zone = zoneById(c.zoneId)
+      if (!zone) continue
+      const s = this.toScreen(zone.x + c.spot.x + 0.5, zone.y + c.spot.y + 0.5, 22, scale)
+      if (Math.abs(s.x - sx) < 9 * scale && Math.abs(s.y - sy) < 20 * scale) {
+        this.cb.onCrewTap?.(c.name, c.zoneId)
+        return
+      }
+    }
     const t = this.toTile(sx, sy, scale)
     const tx = Math.floor(t.x)
     const ty = Math.floor(t.y)
@@ -264,11 +366,11 @@ export class StudioController {
     const camX = Math.round(this.cam.x * dpr) / dpr
     const camY = Math.round(this.cam.y * dpr) / dpr
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    drawBackdrop(ctx, ctx.canvas.width, ctx.canvas.height, now)
+    this.lastScale = scale
+    drawBackdrop(ctx, ctx.canvas.width, ctx.canvas.height, now, this.sky, 1 - this.night)
     ctx.imageSmoothingEnabled = false
     ctx.setTransform(k, 0, 0, k, camX * dpr, camY * dpr)
     if (this.room) ctx.drawImage(this.room, 0, 0, this.room.width / RES, this.room.height / RES)
-    drawLights(ctx, this.levels, this.working, now)
     ctx.imageSmoothingEnabled = false
     // marca de destino
     if (this.marker && now - this.marker.born < 900 && this.player.path.length) {
@@ -358,8 +460,57 @@ export class StudioController {
         },
       })
     }
+    for (const w of this.walkers) {
+      list.push({
+        depth: w.x + w.y + 0.5,
+        draw: () => {
+          drawAvatar(w.spec, w.x, w.y, w.dir, w.moving ? "walk" : "stand", w.step)
+          if (w.carry) {
+            const at = worldPt(w.x + 0.5, w.y + 0.5)
+            ctx.fillStyle = "#c8955a"
+            ctx.fillRect(Math.round(at.x - 5), Math.round(at.y - 26), 10, 7)
+            ctx.fillStyle = "#a87842"
+            ctx.fillRect(Math.round(at.x - 5), Math.round(at.y - 21), 10, 2)
+            ctx.fillStyle = "#e9d2a8"
+            ctx.fillRect(Math.round(at.x - 1), Math.round(at.y - 26), 2, 7)
+          }
+        },
+      })
+    }
+    for (const p of this.parcels) {
+      const t = Math.min(1, (now - p.born) / p.ms)
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+      const x = p.fx + (p.tx - p.fx) * e
+      const y = p.fy + (p.ty - p.fy) * e
+      list.push({
+        depth: 2000,
+        draw: () => {
+          const at = worldPt(x + 0.5, y + 0.5, 24 + Math.sin(t * Math.PI) * 26)
+          ctx.globalAlpha = 0.25
+          ctx.fillStyle = "#000"
+          const g = worldPt(x + 0.5, y + 0.5)
+          ctx.fillRect(Math.round(g.x - 3), Math.round(g.y - 1), 6, 2)
+          ctx.globalAlpha = 1
+          ctx.fillStyle = p.color
+          ctx.fillRect(Math.round(at.x - 3), Math.round(at.y - 3), 6, 5)
+          ctx.fillStyle = "#ffffff55"
+          ctx.fillRect(Math.round(at.x - 3), Math.round(at.y - 3), 6, 1)
+        },
+      })
+    }
     list.sort((a, b) => a.depth - b.depth)
     for (const item of list) item.draw()
+    // noche: la nave se oscurece y las luces cuentan más
+    if (this.night > 0) {
+      ctx.save()
+      ctx.globalCompositeOperation = "multiply"
+      ctx.globalAlpha = 0.55 * this.night
+      ctx.fillStyle = "#3d4a86"
+      ctx.fillRect(-WORLD_W, -WORLD_H, WORLD_W * 3, WORLD_H * 3)
+      ctx.restore()
+    }
+    drawLights(ctx, this.levels, this.working, now, this.night)
+    ctx.imageSmoothingEnabled = false
     this.particles.draw(ctx)
 
     // capa de interfaz en píxeles de pantalla
@@ -384,6 +535,28 @@ export class StudioController {
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
     ctx.lineJoin = "round"
+    const overview = scale <= 1.05
+    // vista general: estado de cada puesto
+    if (overview) {
+      for (const zone of ZONES) {
+        if ((this.levels[zone.id] ?? 0) <= 0) continue
+        const icon = this.smashed.includes(zone.id) ? "⚠" : this.canUpgrade.has(zone.id) ? "⬆" : this.working.has(zone.id) ? "♪" : null
+        if (!icon) continue
+        const c = this.toScreen(zone.x + zone.w / 2, zone.y + zone.d / 2, 40, scale)
+        const bg = icon === "⚠" ? "#e94f4f" : icon === "⬆" ? "#d9ff6b" : "#6ad7ff"
+        ctx.fillStyle = "#101011"
+        ctx.beginPath()
+        ctx.arc(c.x, c.y, 11, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = bg
+        ctx.beginPath()
+        ctx.arc(c.x, c.y, 9, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = "#101011"
+        ctx.font = "900 11px system-ui, sans-serif"
+        ctx.fillText(icon, c.x, c.y + 0.5)
+      }
+    }
     // etiquetas de los espacios cerrados y del seleccionado
     for (const zone of ZONES) {
       const level = this.levels[zone.id] ?? 0
@@ -404,7 +577,7 @@ export class StudioController {
           ctx.fillText(`🔒 ${zone.name.toUpperCase()}`, c.x, c.y)
           ctx.globalAlpha = 1
         }
-      } else {
+      } else if (overview || zone.id === this.currentZone || zone.id === this.selected) {
         const n = this.toScreen(zone.x + zone.w / 2, zone.y + zone.d - 0.35, 0, scale)
         ctx.globalAlpha = zone.id === this.currentZone ? 0.8 : 0.45
         ctx.font = "800 9px system-ui, sans-serif"
