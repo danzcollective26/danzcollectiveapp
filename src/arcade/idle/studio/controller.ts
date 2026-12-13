@@ -44,6 +44,10 @@ export class StudioController {
   rat: (Mover & { target: string; start: number; ms: number; from: { x: number; y: number }; to: { x: number; y: number } }) | null = null
   cam = { x: 0, y: 0, k: 0, follow: true }
   selected: string | null = null
+  /** Espacio del objetivo actual: ahí se dibuja la flecha. */
+  goalZone: string | null = null
+  /** El siguiente espacio que se abre y con qué. */
+  door: { zoneId: string; text: string } | null = null
   marker: { x: number; y: number; born: number } | null = null
   cb: Callbacks = {}
   /** Lo pone StudioView: acerca (+1) o aleja (-1). */
@@ -375,13 +379,40 @@ export class StudioController {
   private drawOverlay(ctx: CanvasRenderingContext2D, scale: number, now: number) {
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
+    ctx.lineJoin = "round"
     // etiquetas de los espacios cerrados y del seleccionado
     for (const zone of ZONES) {
       const level = this.levels[zone.id] ?? 0
       const c = this.toScreen(zone.x + zone.w / 2, zone.y + zone.d / 2, 0, scale)
       if (level <= 0) {
-        pill(ctx, c.x, c.y, `🔒 ${zone.name.toUpperCase()}`, "#1b1b1f", "#f2c230", 11)
-      } else if (this.smashed.includes(zone.id)) {
+        if (this.door?.zoneId === zone.id) {
+          pill(ctx, c.x, c.y - 8, `🔒 ${zone.name.toUpperCase()}`, "#1b1b1f", "#f2c230", 11)
+          ctx.font = "700 10px system-ui, sans-serif"
+          ctx.lineWidth = 3
+          ctx.strokeStyle = "#101011"
+          ctx.strokeText(`se abre con ${this.door.text}`, c.x, c.y + 12)
+          ctx.fillStyle = "#e9e4d8"
+          ctx.fillText(`se abre con ${this.door.text}`, c.x, c.y + 12)
+        } else {
+          ctx.globalAlpha = 0.55
+          ctx.font = "900 10px system-ui, sans-serif"
+          ctx.fillStyle = "#bdb7c6"
+          ctx.fillText(`🔒 ${zone.name.toUpperCase()}`, c.x, c.y)
+          ctx.globalAlpha = 1
+        }
+      } else {
+        const n = this.toScreen(zone.x + zone.w / 2, zone.y + zone.d - 0.35, 0, scale)
+        ctx.globalAlpha = zone.id === this.currentZone ? 0.8 : 0.45
+        ctx.font = "800 9px system-ui, sans-serif"
+        ctx.lineWidth = 3
+        ctx.strokeStyle = "#101011"
+        ctx.strokeText(zone.name.toUpperCase(), n.x, n.y)
+        ctx.fillStyle = "#f3f0e8"
+        ctx.fillText(zone.name.toUpperCase(), n.x, n.y)
+        ctx.globalAlpha = 1
+      }
+      if (level <= 0) continue
+      if (this.smashed.includes(zone.id)) {
         const s = workTile(zone.id)!
         const p = this.toScreen(s.x + 0.5, s.y + 0.5, 60, scale)
         pill(ctx, p.x, p.y, "ROTO · ARREGLAR", "#e94f4f", "#fff", 10)
@@ -393,6 +424,31 @@ export class StudioController {
         ctx.lineWidth = 2
         ctx.beginPath()
         ctx.ellipse(p.x, p.y, 12 * scale, 6 * scale, 0, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.globalAlpha = 1
+      }
+    }
+    // flecha del objetivo
+    if (this.goalZone && this.goalZone !== this.posted && !this.rat) {
+      const s = workTile(this.goalZone)
+      if (s && (this.levels[this.goalZone] ?? 0) > 0) {
+        const bob = Math.sin(now / 220) * 4
+        const p = this.toScreen(s.x + 0.5, s.y + 0.5, 46, scale)
+        const y = p.y + bob
+        ctx.fillStyle = "#101011"
+        ctx.beginPath()
+        ctx.moveTo(p.x - 11, y - 12); ctx.lineTo(p.x + 11, y - 12); ctx.lineTo(p.x, y + 3); ctx.closePath()
+        ctx.fill()
+        ctx.fillStyle = "#d9ff6b"
+        ctx.beginPath()
+        ctx.moveTo(p.x - 8, y - 10); ctx.lineTo(p.x + 8, y - 10); ctx.lineTo(p.x, y); ctx.closePath()
+        ctx.fill()
+        const f = this.toScreen(s.x + 0.5, s.y + 0.5, 0, scale)
+        ctx.globalAlpha = 0.35 + Math.sin(now / 220) * 0.2
+        ctx.strokeStyle = "#d9ff6b"
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.ellipse(f.x, f.y, 13 * scale, 6.5 * scale, 0, 0, Math.PI * 2)
         ctx.stroke()
         ctx.globalAlpha = 1
       }

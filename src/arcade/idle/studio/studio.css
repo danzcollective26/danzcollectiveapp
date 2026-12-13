@@ -105,3 +105,17 @@
 .hs-go{margin:14px auto 0;width:100%;max-width:460px;min-height:54px;flex:none;border:0;border-radius:16px;background:#d9ff6b;color:#151517!important;font-size:17px;font-weight:900;box-shadow:0 4px 0 #8fae2a}
 @media (min-width:900px){.hs-bottom{left:auto;right:16px;margin:0;width:380px}.hs-disclaimer{display:block}}
 @media (prefers-reduced-motion:reduce){.hs-toast{animation:none}}
+/* objetivo único: qué hacer ahora */
+.hs-goal{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 52px);left:max(10px,env(safe-area-inset-left));display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:min(70vw,290px);padding:7px 11px 8px;border-radius:14px;background:#1c1a21eb;border:2px solid #d9ff6b;box-shadow:0 8px 22px #0008;color:#f3f0e8;text-align:left;font:inherit;cursor:pointer}
+.hs-goal-kicker{font-size:9px;font-weight:900;letter-spacing:.18em;color:#d9ff6b}
+.hs-goal strong{font-size:13px;font-weight:900;line-height:1.2}
+.hs-goal em{font-style:normal;font-size:10.5px;line-height:1.3;color:#c9c4cf;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hs-goal-bar{display:block;width:100%;height:4px;margin-top:3px;border-radius:5px;background:#33303a;overflow:hidden}
+.hs-goal-bar b{display:block;height:100%;border-radius:5px;background:#d9ff6b;transition:width .3s}
+.hs-goal-order{margin-top:4px;padding-top:4px;border-top:1px solid #3a3542;width:100%;font-size:10px;font-weight:700;color:#f2c230;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs-buy strong small{margin-left:6px;font-size:10px;font-weight:700;color:#a6a1ad}
+.hs-stat{flex-direction:row}
+.hs-stat-label{display:block;font-size:8px;font-weight:900;letter-spacing:.12em;color:#8f8a98;line-height:1}
+.hs-stat-text{display:flex;flex-direction:column;gap:1px}
+@media (max-width:430px){.hs-brand span{display:none}}
+.hs-stat strong{line-height:1}

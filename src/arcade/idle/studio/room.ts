@@ -52,25 +52,6 @@ function add(a: Pt, b: Pt): Pt {
   return { x: a.x + b.x, y: a.y + b.y }
 }
 
-/** Cinta de obra en el borde de un espacio cerrado. */
-function tape(ctx: Ctx, o: Pt, x0: number, y0: number, w: number, d: number) {
-  const edges: Array<[number, number, number, number]> = [
-    [x0, y0 + d - 0.08, w, 0.08],
-    [x0 + w - 0.08, y0, 0.08, d],
-    [x0, y0, w, 0.08],
-    [x0, y0, 0.08, d],
-  ]
-  for (const [x, y, ew, ed] of edges) {
-    const steps = Math.round((ew > ed ? ew : ed) * 4)
-    for (let i = 0; i < steps; i++) {
-      if (i % 2) continue
-      const color = "#c9a227"
-      if (ew > ed) diamond(ctx, o, x + i / 4, y, 0.25, ed, color)
-      else diamond(ctx, o, x, y + i / 4, ew, 0.25, color)
-    }
-  }
-}
-
 function deco(ctx: Ctx, o: Pt, item: WallDeco, zoneStart: number) {
   const along = zoneStart + item.along
   const right = item.side === "right"
@@ -206,7 +187,6 @@ export function paintRoom(levels: Record<string, number>): HTMLCanvasElement {
         }
       }
     }
-    if (!open) tape(ctx, o, zone.x + 0.15, zone.y + 0.15, zone.w - 0.3, zone.d - 0.3)
     // pared del espacio
     for (const item of zone.walls ?? []) {
       if (item.kind !== "door" && (!open || (levels[zone.id] ?? 0) < item.lv)) continue

@@ -16,7 +16,6 @@ import {
   leaveRoom,
   levelCost,
   levelUp,
-  nextGoal,
   pauseJob,
   raidPlan,
   repairStation,
@@ -35,6 +34,7 @@ import { avatarSprite, specForName, specFromLook, TEE_COLORS, type Dir } from ".
 import { StudioController, type CrewDraw } from "./studio/controller.ts"
 import { nextFurni, zoneById, ZONES } from "./studio/layout.ts"
 import { StudioView } from "./studio/StudioView.tsx"
+import { nextDoor, studioGoal } from "./studio/goal.ts"
 import { requestArcadeFullscreen, releaseArcadeFullscreen } from "../arcadeFullscreen.ts"
 import "./studio/studio.css"
 
@@ -297,6 +297,10 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     ctl.setLevels(levelsOf(state), state.goods?.length ?? 0)
     ctl.crew = crewFor(state, performance.now())
     ctl.smashed = state.smashed ?? []
+    const target = studioGoal(state)
+    ctl.goalZone = target.zoneId
+    const door = nextDoor(state)
+    ctl.door = door ? { zoneId: door.station.id, text: `${door.host.name} Nv ${door.level}` } : null
   }, [ctl, state])
 
   // callbacks del lienzo
@@ -517,12 +521,12 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const goods = state.goods?.length ?? 0
   const order = currentOrder(state.stations, state.ordersDone)
   const orderHave = order ? (state.goods ?? []).filter((g) => g.stationId === order.stationId && g.name === order.product).length : 0
-  const goal = nextGoal(state)
+  const goal = studioGoal(state)
   const crewHere = OPERATOR_ROSTER.filter((op) => op.stationId === station.id)
   const product = station.id === "envios"
     ? `Estante: ${goods}/${SHELF_LIMIT} · vale ${shelfValue(state.goods ?? [])} Loops`
     : PRODUCERS.has(station.id) && open
-      ? `Fabrica: ${productName(station.id, level)}`
+      ? `Produce ${productName(station.id, level)} · va al estante de Envíos`
       : open ? station.kicker : ""
 
   return (
@@ -538,24 +542,38 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           </div>
           <div className="hs-stat" aria-label={`${state.currency} Loops`}>
             <i className="hs-coin" aria-hidden="true" />
-            <strong>{state.currency}</strong>
+            <span className="hs-stat-text"><strong>{state.currency}</strong><span className="hs-stat-label">LOOPS</span></span>
           </div>
           <div className={`hs-stat ${goods >= SHELF_LIMIT ? "is-full" : ""}`} aria-label={`Estante ${goods} de ${SHELF_LIMIT}`}>
             <i className="hs-box" aria-hidden="true" />
-            <strong>{goods}<small>/{SHELF_LIMIT}</small></strong>
+            <span className="hs-stat-text"><strong>{goods}<small>/{SHELF_LIMIT}</small></strong><span className="hs-stat-label">ESTANTE</span></span>
           </div>
           <button type="button" className="hs-icon" onClick={() => setSoundOn((v) => !v)} aria-pressed={soundOn} aria-label={soundOn ? "Quitar sonido" : "Poner sonido"}>{soundOn ? "♪" : "×"}</button>
         </header>
 
-        {order && (
-          <div className="hs-order" aria-label="Encargo">
-            <span>ENCARGO</span>
-            <strong>{order.title}</strong>
-            <em>{Math.min(orderHave, order.count)}/{order.count} {order.product} · +{order.reward}</em>
-          </div>
-        )}
-
-        {!(notice || warning) && goal ? <p className="hs-tip">{goal.replace(/^(Pista|Idea): /, "")}</p> : null}
+        <button
+          type="button"
+          className="hs-goal"
+          aria-label={`Objetivo: ${goal.title}. ${goal.detail}`}
+          onClick={() => {
+            setSelected(goal.zoneId)
+            setCard(true)
+            const canvas = document.querySelector<HTMLCanvasElement>(".hs-canvas")
+            if (canvas) ctl.lookAt(goal.zoneId, canvas.clientWidth, canvas.clientHeight)
+          }}
+        >
+          <span className="hs-goal-kicker">AHORA</span>
+          <strong>{goal.title}</strong>
+          <em>{goal.detail}</em>
+          {goal.need ? <i className="hs-goal-bar"><b style={{ width: `${Math.min(100, Math.round(((goal.have ?? 0) / goal.need) * 100))}%` }} /></i> : null}
+          {order && (
+            <small className="hs-goal-order">
+              {orderHave >= order.count
+                ? `Encargo listo: cóbralo en Envíos · +${order.reward} Loops`
+                : `Encargo · ${order.title} · ${orderHave}/${order.count} ${order.product} · +${order.reward}`}
+            </small>
+          )}
+        </button>
 
         <div className="hs-zoom">
           <button type="button" onClick={() => ctl.zoomBy(1)} aria-label="Acercar">+</button>
@@ -608,7 +626,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                       }}
                     >
                       <span>Mejorar a Nv {level + 1}{upcoming && upcoming.lv === level + 1 ? <small> · llega {upcoming.label}</small> : null}</span>
-                      <strong><i className="hs-coin" aria-hidden="true" />{cost}</strong>
+                      <strong><i className="hs-coin" aria-hidden="true" />{cost}{state.currency < cost ? <small> faltan {cost - state.currency}</small> : null}</strong>
                     </button>
                   ) : null}
                   {(() => {
