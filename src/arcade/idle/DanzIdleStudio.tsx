@@ -6,7 +6,7 @@ import { IDLE_CONFIG, stationById } from "./idle-config.ts"
 import { DANZFLOR, euros, florByTitle, refreshDanzFlor, type FlorPiece } from "./danzflor.ts"
 import { hostLine, quipFor } from "./crew.ts"
 import { currentOrder } from "./orders.ts"
-import { PRODUCERS, SHELF_LIMIT, OPERATOR_ROSTER, productName, shelfValue, unlockedOperators } from "./products.ts"
+import { PACK_SIZE, PRODUCERS, SHELF_LIMIT, OPERATOR_ROSTER, productName, shelfValue, unlockedOperators } from "./products.ts"
 import { CAST_KEY, TEES } from "./tees.ts"
 import {
   applyRaid,
@@ -48,6 +48,12 @@ import {
   offlineEarnings,
   packBonus,
   guideStep,
+  claimLogro,
+  LOGROS,
+  logroViews,
+  kitchenBoost,
+  ratWarnMs,
+  salaTip,
   progressDaily,
   raidDelay,
   ratReward,
@@ -324,14 +330,16 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     if (result.state === stateRef.current && result.newMilestones.length === 0 && !result.completedJob) return false
     const before = stateRef.current
     let extra = 0
-    if (result.completedJob?.stationId === "envios") {
-      const gone = Math.max(0, (before.goods?.length ?? 0) - (result.state.goods?.length ?? 0))
-      const packed = (before.goods ?? []).slice(0, gone)
-      extra = packBonus(packed, before, metaRef.current)
+    if (result.shipped?.length) {
+      extra = packBonus(result.shipped, before, metaRef.current)
       if (extra > 0) result = { ...result, state: { ...result.state, currency: result.state.currency + extra } }
     }
     stateRef.current = result.state
     setState(result.state)
+    if (result.shipped?.length) {
+      const boxes = Math.max(1, Math.ceil(result.shipped.length / PACK_SIZE))
+      updateMeta((m) => progressDaily(m, "pack", boxes))
+    }
     for (const milestone of result.newMilestones) progressRef.current?.(progressReport(milestone, playerRef.current))
     if (result.completedJob) {
       const job = result.completedJob
@@ -344,10 +352,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         if (soundRef.current) SOUND.coin()
         buzz(10)
       } else blip(soundRef.current, 640)
-      if (job.stationId === "envios") {
-        ctl.sendCourier()
-        updateMeta((m) => progressDaily(m, "pack"))
-      }
+      if (job.stationId === "envios") ctl.sendCourier()
       if (job.made) {
         ctl.sendParcel(job.stationId)
         updateMeta((m) => progressDaily(collect(m, job.made!.split(" · ")[0]!), "make"))
@@ -593,7 +598,15 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           for (let y = zone.y; y < zone.y + zone.d; y++) for (let x = zone.x; x < zone.x + zone.w; x++) if (isWalk(ctl.grid, x, y)) tiles.push({ x, y })
           const tile = tiles[Math.floor(Math.random() * tiles.length)]
           const names = ["Fan", "Clienta", "Vecino", "DJ invitada", "Mensajera", "Prima"]
-          if (tile) ctl.sendVisitor(`${names[Math.floor(Math.random() * names.length)]}${Math.floor(Math.random() * 99)}`, tile, 5000 + Math.random() * 6000)
+          if (tile) {
+            ctl.sendVisitor(`${names[Math.floor(Math.random() * names.length)]}${Math.floor(Math.random() * 99)}`, tile, 5000 + Math.random() * 6000)
+            const tip = salaTip(stateRef.current, metaRef.current)
+            if (tip > 0) {
+              addLoops(tip, zone.id, true)
+              updateMeta((m) => ({ ...m, stats: { ...m.stats, tips: m.stats.tips + 1 } }))
+              ctl.float(`+${fmt(tip)} propina`, zone.id, "#ffd36b")
+            }
+          }
         }
       }
       earned.current = earned.current.filter((e) => now - e.t < 60_000)
@@ -603,7 +616,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         const targets = [...PRODUCERS].filter((id) => stateRef.current.stations[id]?.unlocked && !(stateRef.current.smashed ?? []).includes(id))
         if (stateRef.current.currency > 0 && targets.length) {
           const target = targets[Math.floor(Math.random() * targets.length)]!
-          ctl.startRat(target, RAID_WALK_MS)
+          ctl.startRat(target, ratWarnMs(stateRef.current, RAID_WALK_MS))
           blip(soundRef.current, 200, 0.25)
           say({ kind: "rat", icon: "rat", title: "¡Rata!", sub: `Va a ${stationById(IDLE_CONFIG, target)?.name} · tócala` })
         }
@@ -728,7 +741,13 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     ? <><PixelIcon name="box" size={14} /><b>{goods}/{SHELF_LIMIT}</b> en el estante · vale <PixelIcon name="coin" size={14} /><b>{fmt(shelfValue(state.goods ?? []))}</b></>
     : PRODUCERS.has(station.id) && open
       ? <><PixelIcon name="box" size={14} />Hace <b>{productName(station.id, level)}</b> · va al estante de Envíos</>
-      : open ? station.kicker : ""
+      : open && station.id === "cocina"
+        ? <><PixelIcon name="coin" size={14} />Equipo bien comido: ventas <b>+{Math.round(kitchenBoost(level) * 100)} %</b></>
+        : open && station.id === "sala"
+          ? <><PixelIcon name="person" size={14} />Cada visita deja <PixelIcon name="coin" size={14} /><b>{fmt(salaTip(state, meta))}</b> de propina</>
+          : open && station.id === "seguridad"
+            ? <><PixelIcon name="rat" size={14} />La rata tarda <b>{secs(ratWarnMs(state, RAID_WALK_MS))}</b> en llegar: tiempo para tocarla</>
+            : open ? station.kicker : ""
 
   const plan = (() => {
     if (!open || maxed || smashed) return null
@@ -751,16 +770,28 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     const gains: Gain[] = []
     const d0 = jobDuration(IDLE_CONFIG, station.id, level)
     const d1 = jobDuration(IDLE_CONFIG, station.id, to)
-    if (d1 < d0) gains.push({ icon: "bolt", label: "Tiempo", from: secs(d0), to: secs(d1) })
-    if (stationMultiplier(to) > stationMultiplier(level)) gains.push({ icon: "coin", label: "Ventas", from: `×${stationMultiplier(level)}`, to: `×${stationMultiplier(to)}` })
+    const support = !PRODUCERS.has(station.id) && station.id !== "envios"
+    if (d1 < d0 && !support) gains.push({ icon: "bolt", label: "Tiempo", from: secs(d0), to: secs(d1) })
+    if (PRODUCERS.has(station.id) && stationMultiplier(to) > stationMultiplier(level)) gains.push({ icon: "coin", label: "Ventas", from: `×${stationMultiplier(level)}`, to: `×${stationMultiplier(to)}` })
     if (PRODUCERS.has(station.id) && productName(station.id, level) !== productName(station.id, to)) gains.push({ icon: "box", label: "Hace", from: productName(station.id, level), to: productName(station.id, to) })
     const furni = zoneById(station.id)?.furni.filter((f) => f.lv > level && f.lv <= to).pop()
+    if (station.id === "cocina") gains.push({ icon: "coin", label: "Ventas", from: `+${Math.round(kitchenBoost(level) * 100)} %`, to: `+${Math.round(kitchenBoost(to) * 100)} %` })
+    if (station.id === "sala") {
+      const next = { ...state, stations: { ...state.stations, sala: { ...state.stations.sala!, level: to } } }
+      gains.push({ icon: "person", label: "Propina", from: fmt(salaTip(state, meta)), to: fmt(salaTip(next, meta)) })
+    }
+    if (station.id === "seguridad") {
+      const next = { ...state, stations: { ...state.stations, seguridad: { ...state.stations.seguridad!, level: to } } }
+      gains.push({ icon: "clock", label: "Aviso rata", from: secs(ratWarnMs(state, RAID_WALK_MS)), to: secs(ratWarnMs(next, RAID_WALK_MS)) })
+    }
     if (furni) gains.push({ icon: "sofa", label: "Nuevo:", to: furni.label })
     return { n, total, to, gains }
   })()
-  const milestone = open ? nextMilestone(level) : null
+  // los ×2 solo cuentan en los puestos que fabrican
+  const milestone = open && PRODUCERS.has(station.id) ? nextMilestone(level) : null
   const rate = earned.current.reduce((sum, e) => sum + e.n, 0)
-  const claimable = meta.daily.tasks.filter((t) => !t.claimed && t.done >= t.target).length
+  const logros = logroViews(meta, state)
+  const claimable = meta.daily.tasks.filter((t) => !t.claimed && t.done >= t.target).length + logros.filter((l) => l.done && !l.claimed).length
   const pieces = allPieces()
   const guide = guideStep(state, meta, selected)
 
@@ -785,13 +816,23 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     ctl.float(`Nv ${reached}`, station.id, "#6ad7ff")
     ctl.particles.confetti(station.id)
     updateMeta((m) => progressDaily(m, "upgrade", bought))
-    if (stationMultiplier(reached) > stationMultiplier(level)) {
+    const hired = OPERATOR_ROSTER.find((op) => op.stationId === station.id && op.at > level && op.at <= reached)
+    if (PRODUCERS.has(station.id) && stationMultiplier(reached) > stationMultiplier(level)) {
       const hit = [10, 25, 50].filter((at) => at > level && at <= reached).pop()
       setParty({ big: "×2", title: `${station.name} · Nv ${hit}`, sub: "Todo lo que hace vende el doble" })
       if (soundRef.current) SOUND.fanfare()
       buzz(60)
       window.setTimeout(() => setParty(null), 3200)
       updateMeta((m) => ({ ...m, celebrated: { ...m.celebrated, [station.id]: hit ?? reached } }))
+    } else if (hired) {
+      setParty({
+        big: hired.name,
+        title: hired.role === "pack" ? "Llega a Envíos" : `Se une a ${station.name}`,
+        sub: hired.role === "pack" ? "Empaqueta y cobra solo cuando hay género" : "Sigue trabajando cuando tú te vas",
+      })
+      if (soundRef.current) SOUND.fanfare()
+      buzz(40)
+      window.setTimeout(() => setParty(null), 3200)
     }
     const arrived = zoneById(station.id)?.furni.filter((f) => f.lv > level && f.lv <= reached).pop()
     say({ kind: "good", icon: "up", title: `${station.name} Nv ${reached}`, sub: arrived ? `Nuevo: ${arrived.label}` : undefined })
@@ -803,6 +844,16 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     updateMeta(() => next)
     addLoops(reward, "envios")
     say({ kind: "good", icon: "check", title: "Tarea cumplida", sub: `+${fmt(reward)} Loops` })
+  }
+
+  const claimL = (id: string) => {
+    const { meta: next, reward } = claimLogro(metaRef.current, stateRef.current, id)
+    if (!reward) return
+    updateMeta(() => next)
+    addLoops(reward, "envios")
+    if (soundRef.current) SOUND.fanfare()
+    const logro = LOGROS.find((l) => l.id === id)
+    say({ kind: "good", icon: "trophy", title: `Logro: ${logro?.label ?? ""}`, sub: `+${fmt(reward)} Loops` })
   }
 
   const goTour = () => {
@@ -951,7 +1002,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                               <em>×{stationMultiplier(milestone)}</em><small>Nv {milestone}</small>
                             </span>
                           )
-                        })() : <span className="hs-mile is-max"><em>×{stationMultiplier(level)}</em><small>ventas</small></span>}
+                        })() : PRODUCERS.has(station.id) ? <span className="hs-mile is-max"><em>×{stationMultiplier(level)}</em><small>ventas</small></span> : null}
                       </div>
                     </>
                   ) : null}
@@ -1074,6 +1125,24 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                   </button>
                 </li>
               ))}
+            </ul>
+            <h4 className="hs-sub">Logros · {logros.filter((l) => l.claimed).length}/{logros.length}</h4>
+            <ul className="hs-tasks hs-logros">
+              {[...logros]
+                .sort((a, b) => Number(a.claimed) - Number(b.claimed) || Number(b.done) - Number(a.done))
+                .map((l) => (
+                  <li key={l.logro.id} className={l.claimed ? "is-done" : l.done ? "is-ready" : ""}>
+                    <span className="hs-row-ic"><PixelIcon name={l.logro.icon} size={18} /></span>
+                    <div>
+                      <strong>{l.logro.label}</strong>
+                      <i className="hs-goal-bar"><b style={{ width: `${Math.round((l.have / Math.max(1, l.target)) * 100)}%` }} /></i>
+                      <small>{fmt(l.have)}/{fmt(l.target)}</small>
+                    </div>
+                    <button type="button" disabled={l.claimed || !l.done} onClick={() => claimL(l.logro.id)}>
+                      {l.claimed ? <PixelIcon name="trophy" size={16} /> : <><PixelIcon name="coin" size={14} />{fmt(l.logro.reward)}</>}
+                    </button>
+                  </li>
+                ))}
             </ul>
           </div>
         )}

@@ -95,6 +95,7 @@ export const OPERATOR_ROSTER: OperatorDef[] = [
   { name: "Jokano", stationId: "print", role: "craft", at: 60, post: "side" },
   { name: "León", stationId: "sello", role: "craft", at: 30, post: "main" },
   { name: "Tomy", stationId: "sello", role: "craft", at: 60, post: "side" },
+  { name: "Repartidor", stationId: "envios", role: "pack", at: 25, post: "main" },
 ]
 
 export function unlockedOperators(levels: Record<string, { unlocked?: boolean; level: number } | undefined>): OperatorDef[] {

@@ -274,3 +274,7 @@
 @media (prefers-reduced-motion:reduce){.hs-guide-hand,.hs-guide-ring{animation:none}}
 .hs-collection li{align-items:center;text-align:center}
 .hs-px.is-ghost{filter:brightness(0) opacity(.35)}
+/* logros */
+.hs-logros li.is-ready{border-color:#d9ff6b;box-shadow:0 0 0 2px rgba(217,255,107,.18)}
+.hs-logros li.is-done{opacity:.6}
+.hs-logros li.is-done button:disabled{background:#3a3320;color:#ffd36b!important}

@@ -53,9 +53,22 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 - Coste de subir: `0,4 × base × L × 1,05^(L−1)` (barato al principio, más caro arriba). Calidad de
   producto: normal hasta Nv 10, buena desde 11, top desde 31. Se ajustó con
   `node scripts/sim-idle-studio.ts`: Moda abre hacia el minuto 8, Sello hacia el 23 y la primera
-  gira llega hacia la hora y 45 de juego activo (sin contar lo ganado fuera). La prueba
+  gira llega hacia la hora y media de juego activo (con Repartidor y Cocina) (sin contar lo ganado fuera). La prueba
   `tests/idle-studio-pacing.test.ts` avisa si un cambio rompe ese ritmo.
 - Primera partida guiada: una mano pixel señala grabar, cobrar en Envíos y mejorar. Se puede saltar
   y desaparece en cuanto se mejora algo.
 - La colección tiene un dibujo pixel por puesto (disco, camiseta, claqueta, trofeo, sello).
 - En Estudio, «¿Algo falla?» manda fallos o ideas a la bandeja privada de Yeppo (sección arcade).
+
+## Puestos de apoyo, Repartidor y logros
+
+- Cocina: +4 % a todo lo que se cobra en Envíos y a lo ganado fuera, por nivel (Nv 8 → +32 %).
+- Sala: cada visita que entra al estudio deja propina. Crece con el nivel de la Sala y con la
+  calidad del mejor producto.
+- Seguridad: la rata tarda 1,5 s más en llegar por nivel (9 s de base), más tiempo para tocarla.
+- La ficha de cada puesto muestra su efecto y qué gana al mejorar. Los ×2 de los hitos solo se
+  enseñan en los puestos que fabrican.
+- Repartidor: con Envíos Nv 25 llega alguien que empaqueta y cobra solo en cuanto hay 1 producto
+  en el estante. Si tú vas a Envíos, coges tú los mandos. Su llegada se celebra igual que un ×2.
+- Logros: 13 retos para siempre (fabricar, cobrar cajas, echar ratas, propinas, abrir todo, la
+  colección, la primera gira…), en la hoja Tareas. Premio en Loops del juego, nunca DANZPOINTS.

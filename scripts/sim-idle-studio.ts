@@ -81,11 +81,7 @@ export function simulate(maxMinutes = 240): SimResult {
     const r = settle(state, IDLE_CONFIG, now)
     if (!r.error && r.state !== state) {
       state = r.state
-      const job = before.activeJob
-      if (job && job.stationId === "envios" && !state.activeJob) {
-        const packed = (before.goods ?? []).slice(0, job.packed || 0)
-        state = { ...state, currency: state.currency + packBonus(packed, before, meta) }
-      }
+      if (r.shipped?.length) state = { ...state, currency: state.currency + packBonus(r.shipped, before, meta) }
     }
     for (const st of IDLE_CONFIG.stations) {
       const lv = state.stations[st.id]?.level ?? 0
@@ -99,7 +95,9 @@ export function simulate(maxMinutes = 240): SimResult {
     if (state.activeJob || now < busyUntil) continue
     state = shop(state)
     const goods = state.goods?.length ?? 0
-    const target = goods >= PACK_SIZE ? "envios" : bestProducer(state)
+    // si el Repartidor ya está empaquetando, el jugador sigue fabricando
+    const packerBusy = (state.operatorJobs ?? []).some((job) => job.stationId === "envios")
+    const target = goods >= PACK_SIZE && !packerBusy ? "envios" : bestProducer(state)
     if (!target) continue
     if (target !== where) {
       where = target

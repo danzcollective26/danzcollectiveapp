@@ -192,6 +192,7 @@ export const ZONES: ZoneDef[] = [
   {
     id: "envios", name: "Envíos", x: 6, y: 11, w: 6, d: 5, floor: "concrete",
     work: { x: 2, y: 1, dir: "se", pose: "work" },
+    crew: { main: { x: 4, y: 3, dir: "nw", pose: "work" } },
     furni: [
       { kind: "shelf", x: 0, y: 0, w: 2, lv: 1, label: "el estante" },
       { kind: "packtable", x: 3, y: 1, d: 2, lv: 1, label: "la mesa de empaquetar" },

@@ -1,6 +1,6 @@
 import { IDLE_CONFIG, stationById, type IdleConfig } from "../idle-config.ts"
 import { levelCost, type IdleState } from "../idle-engine.ts"
-import { PACK_SIZE, SHELF_LIMIT } from "../products.ts"
+import { PACK_SIZE, SHELF_LIMIT, unlockedOperators } from "../products.ts"
 
 /** Lo único que el jugador tiene que hacer ahora, en palabras sencillas. */
 export type StudioGoal = {
@@ -59,13 +59,15 @@ export function studioGoal(state: IdleState, config: IdleConfig = IDLE_CONFIG): 
       unit: "nv",
     }
   }
-  if (goods >= PACK_SIZE) {
+  // con Repartidor las cajas salen solas: el paso es fabricar y mejorar
+  const packer = unlockedOperators(state.stations).some((op) => op.role === "pack")
+  if (goods >= PACK_SIZE && !packer) {
     return { title: "Cobra en Envíos", detail: `Cada ${PACK_SIZE} productos = 1 caja de Loops`, zoneId: "envios", have: goods, need: SHELF_LIMIT, kind: "cash", unit: "items" }
   }
   if (door) {
     const cost = levelCost(door.host, hostLevel)
     return {
-      title: goods > 0 ? `Fabrica ${PACK_SIZE - goods} más y cobra` : "Sigue fabricando",
+      title: goods > 0 && !packer ? `Fabrica ${PACK_SIZE - goods} más y cobra` : "Sigue fabricando",
       detail: `Ahorra para subir ${door.host.name} · al Nv ${door.level} se abre ${door.station.name}`,
       zoneId: "music",
       have: Math.min(state.currency, cost),

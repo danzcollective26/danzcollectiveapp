@@ -64,6 +64,8 @@ export type EngineResult = {
   completedJob: { stationId: string; payout: number; made: string | null } | null
   newMilestones: Milestone[]
   filledOrders?: string[]
+  /** Piezas que han salido por Envíos en este paso (tuyas o del Repartidor). */
+  shipped?: Good[]
 }
 
 const MILESTONES: Milestone[] = ["first-upgrade", "fashion-unlocked"]
@@ -383,6 +385,7 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
   let goods = state.goods ?? []
   let ordersDone = [...(state.ordersDone ?? [])]
   const filledOrders: string[] = []
+  const shippedAll: Good[] = []
   let activeJob = job
   let changed = false
   const completed: { stationId: string; payout: number; made: string | null }[] = []
@@ -396,6 +399,7 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
     }
     if (running.stationId === "envios") {
       const shipped = goods.slice(0, running.packed || 0)
+      shippedAll.push(...shipped)
       const bonus = orderBonus(stations, ordersDone, shipped)
       if (bonus) {
         currency += bonus.reward
@@ -462,13 +466,15 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
     let spawned = false
     for (const operator of roster) {
       if (operator.post === "side") continue
-      if (!onDuty.has(operator.stationId)) continue
+      // el Repartidor no necesita que le dejes la caja: empaqueta en cuanto hay género
+      if (operator.role !== "pack" && !onDuty.has(operator.stationId)) continue
       if (busy.has(operator.stationId)) continue
       const progress = stations[operator.stationId]
       if (!progress?.unlocked || progress.level < 1) continue
       if ((state.smashed ?? []).includes(operator.stationId)) continue
       if (operator.role === "pack") {
         if (goods.length === 0) continue
+        if (operatorJobs.some((running) => running.stationId === operator.stationId)) continue
         operatorJobs.push(pace(makeJob(config, operator.stationId, progress.level, clock(operator.stationId), goods, state.smashed ?? [])))
         busy.add(operator.stationId)
         spawned = true
@@ -513,6 +519,7 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
       : null,
     newMilestones: flagged.fresh,
     filledOrders,
+    ...(shippedAll.length ? { shipped: shippedAll } : {}),
   }
 }
 
