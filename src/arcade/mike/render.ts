@@ -17,6 +17,7 @@ type Decal = { x: number; y: number; kind: string; rot: number; s: number }
 
 // Warm golden hour, not a dull night: a light violet veil keeps the lamps glowing without washing colours out.
 const NIGHT = 'rgba(70,28,56,0.14)'
+const COMBO_CHEERS: Record<number, string> = { 10: '¡EN RACHA!', 25: '¡IMPARABLE!', 50: '¡LEYENDA!', 100: '¡MIKE&MONEY!' }
 const POWS = ['¡PAF!', '¡ZAS!', '¡PUM!', '¡CHOF!', '¡BOING!', '¡ÑAM!', '¡PLOF!']
 const SHIRTS = [0, 172, 12, 44, 300, 110]
 const MAX_PARTICLES = 240, MAX_LIGHTS = 40
@@ -38,14 +39,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   // The floor is only redrawn when the camera nears the edge of what is baked.
   let gx0 = 0, gy0 = 0, gw = 0, gh = 0, groundDirty = true
   const GROUND_PAD = 220
-  let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0
+  let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0, combo = 0, comboT = 0, comboPop = 0, g0x = 0, g0y = 0, lastDust = 0
   let vignette: CanvasGradient | null = null, hurtGlow: CanvasGradient | null = null
   const fx: Fx[] = [], parts: Particle[] = [], lights: Light[] = []
   let barrioNow = '', barrioToast: { text: string; t: number } | null = null
   let banner: { text: string; t: number; kicker: string; color: string } | null = null, uiUsed = true
   // Zombis drawn last frame, so the ones that vanish can tumble away instead of popping out.
   type Seen = { b: { canvas: HTMLCanvasElement; ax: number; ay: number }; x: number; y: number }
-  const alive = new Map<number, Seen>(), corpses: (Seen & { t: number; spin: number })[] = []
+  const alive = new Map<number, Seen>(), corpses: (Seen & { t: number; spin: number; dx: number })[] = []
   // Adaptive quality: if a phone cannot keep up, drop to 1× pixels and fewer effects, once.
   let lowQuality = false, frameEma = 1 / 60, lastNow = 0, sampled = 0
 
@@ -178,7 +179,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   groundImg.src = '/arcade/mike-money/ground-3d-v2.webp'
   let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = [], lamps: { x: number; y: number; color: string }[] = []
   function setupCity(g: Game) {
-    cityKey = g.city.id; groundDirty = true; obstacleCache.clear(); barrioNow = ''
+    cityKey = g.city.id; groundDirty = true; obstacleCache.clear(); barrioNow = ''; combo = 0; comboT = 0
     const rnd = seeded(g.city.id === 'madrid' ? 1983 : 2008)
     groundPattern = ctx.createPattern(groundTile(g.city.id, rnd), 'repeat')
     groundPattern?.setTransform(new DOMMatrix().scaleSelf(0.62))
@@ -224,6 +225,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       }
       if (e.type === 'kill') {
         const big = (e.r ?? 12) > 30
+        combo = comboT > 0 ? combo + 1 : 1; comboT = 2.5; comboPop = 0
+        if (COMBO_CHEERS[combo]) fx.push({ kind: 'pow', x: g0x, y: g0y - 60, t: 0, life: 1.1, text: COMBO_CHEERS[combo], color: '#ff5fa2', r: 0, big: true })
         for (let i = 0; i < (big ? 14 : 4); i++) particle('smoke', e.x, e.y, 40, 0.6, (e.r ?? 12) * 0.5, 'rgba(190,220,170,0.7)')
         if (!reduced) for (let i = 0; i < (big ? 30 : 7); i++) particle('confetti', e.x, e.y, big ? 260 : 150, 0.9, 3, CONFETTI[i % CONFETTI.length])
         // Comic-book pop: every big one, and now and then a common one, without covering the screen.
@@ -322,16 +325,23 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     for (const t of g.turrets) if (inView(t.x, t.y, 30)) ds.push({ y: t.y, draw: () => { shadow(t.x, t.y + 4, 18); sprite(printer, t.x, t.y + 8, 1.1); light(t.x, t.y, 60, '#7ee08f', 0.25) } })
     {
       const ids = new Set(g.enemies.map(e => e.id))
-      for (const [id, v] of alive) if (!ids.has(id) && corpses.length < 40 && !reduced) corpses.push({ ...v, t: 0, spin: id % 2 ? 1 : -1 })
+      for (const [id, v] of alive) if (!ids.has(id) && corpses.length < 40 && !reduced) corpses.push({ ...v, t: 0, spin: v.x < g.mike.x ? -1 : 1, dx: (v.x < g.mike.x ? -1 : 1) * (50 + (id % 5) * 14) })
       alive.clear()
       const w0 = 1 / (dpr * zoom)
       for (let i = corpses.length - 1; i >= 0; i--) {
         const c = corpses[i]; c.t += dt
-        const k = c.t / 0.45
+        // Knocked out cartoon-style: launched away from Mike in a spinning arc, with stars around the head.
+        const k = c.t / 0.8
         if (k >= 1) { corpses.splice(i, 1); continue }
-        const sc = w0 * (1 - k * 0.55), hop = Math.sin(k * Math.PI) * 16
-        ctx.save(); ctx.globalAlpha = 1 - k * k; ctx.translate(c.x, c.y - c.b.ay * w0 * 0.5 - hop); ctx.rotate(c.spin * k * 2.2)
+        const sc = w0 * (1 - k * 0.5), hop = Math.sin(k * Math.PI) * 46, x = c.x + c.dx * k, y = c.y - c.b.ay * w0 * 0.5 - hop
+        shadow(x, c.y, 10 * (1 - k * 0.6))
+        ctx.save(); ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; ctx.translate(x, y); ctx.rotate(c.spin * k * 6.3)
         ctx.drawImage(c.b.canvas, -c.b.ax * sc, -c.b.ay * sc * 0.5, c.b.canvas.width * sc, c.b.canvas.height * sc); ctx.restore()
+        if (k < 0.75) {
+          ctx.globalAlpha = 1 - k / 0.75; ctx.fillStyle = '#ffe27a'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 1.5
+          for (let j = 0; j < 3; j++) { const a = c.t * 11 + j * 2.09; star(x + Math.cos(a) * 13, y - 16 + Math.sin(a) * 4, 4.5) }
+          ctx.globalAlpha = 1
+        }
       }
     }
     for (const e of g.enemies) {
@@ -386,7 +396,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     // The top layer is only touched when something is on it.
     { const b = barrioName(g.city, m.x, m.y); if (b !== barrioNow) { barrioToast = { text: b, t: 0 }; barrioNow = b } }
     const bossOff = g.enemies.some(b => b.kind === 'boss' && b.state !== 'segment' && !inView(b.x, b.y, 0))
-    const needUi = fx.length > 0 || !!banner || !!barrioToast || bossOff || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
+    const needUi = fx.length > 0 || (combo >= 5 && comboT > 0) || !!banner || !!barrioToast || bossOff || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
     ctx = ui
     if (uiUsed || needUi) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, uiCanvas.width, uiCanvas.height) }
     uiUsed = needUi
@@ -405,6 +415,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     }
     if (banner) bossBanner(dt)
     if (barrioToast) districtToast(dt)
+    comboMeter(dt)
     for (const f of fx) if (f.kind === 'flash') { ctx.globalAlpha = Math.max(0, 0.6 * (1 - f.t / f.life)); ctx.fillStyle = f.color; ctx.fillRect(0, 0, cssW, cssH); ctx.globalAlpha = 1 }
     for (let i = fx.length - 1; i >= 0; i--) if (fx[i].t >= fx[i].life) fx.splice(i, 1)
     ctx = main
@@ -421,6 +432,26 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     ctx.closePath(); ctx.fillStyle = f.color; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.fill(); ctx.stroke()
     ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     ctx.lineWidth = 4; ctx.strokeText(f.text!, 0, 1); ctx.fillStyle = '#ffffff'; ctx.fillText(f.text!, 0, 1)
+    ctx.restore()
+  }
+
+  function star(x: number, y: number, r: number) {
+    ctx.beginPath()
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * Math.PI * 2, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) }
+    ctx.closePath(); ctx.fill(); ctx.stroke()
+  }
+  /** Kill streak counter on the right: pops on every kill, cheers on milestones, fades when the streak breaks. */
+  function comboMeter(dt: number) {
+    comboT = Math.max(0, comboT - dt); comboPop += dt
+    if (combo < 5 || comboT <= 0) return
+    const pop = reduced ? 1 : 1 + Math.max(0, 0.35 - comboPop * 2.5), a = Math.min(1, comboT / 0.4)
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(cssW - 18, 150); ctx.rotate(-0.08); ctx.scale(pop, pop)
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
+    ctx.font = '400 34px Impact, "Arial Black", Arial'; ctx.lineWidth = 6; ctx.strokeStyle = '#1a1220'
+    const hot = combo >= 25 ? '#ff5fa2' : combo >= 10 ? '#ffb04a' : '#ffd23f'
+    ctx.strokeText(`x${combo}`, 0, 0); ctx.fillStyle = hot; ctx.fillText(`x${combo}`, 0, 0)
+    ctx.font = '400 13px Impact, "Arial Black", Arial'; ctx.lineWidth = 4; ctx.strokeText('COMBO', 0, 24); ctx.fillStyle = '#ffffff'; ctx.fillText('COMBO', 0, 24)
+    ctx.fillStyle = hot; ctx.fillRect(-60, 36, 60 * Math.min(1, comboT / 2.5), 4)
     ctx.restore()
   }
 
@@ -937,6 +968,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   function mike(g: Game, anim: number, now: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
     const m = g.mike, moving = Math.hypot(g.input.x, g.input.y) > 0.1 && g.phase === 'playing' && m.rooted <= 0
     const frame = moving && !reduced ? Math.floor(now / 62) % WALK_FRAMES : 0
+    g0x = m.x; g0y = m.y
+    // Little dust puffs at his heels while he runs.
+    if (moving && !reduced && now - lastDust > 150) { lastDust = now; particle('smoke', m.x - m.face * 6, m.y + 13, 22, 0.45, 3.5, 'rgba(236,210,170,0.6)', m.face > 0 ? Math.PI : 0) }
     // Money aura on the floor.
     const pulse = reduced ? 1 : 1 + Math.sin(anim / 300) * 0.08
     ctx.globalAlpha = 0.45; ctx.drawImage(soft('#ffd23f', 0.3), m.x - 40 * pulse, m.y + 10 - 18 * pulse, 80 * pulse, 36 * pulse); ctx.globalAlpha = 1

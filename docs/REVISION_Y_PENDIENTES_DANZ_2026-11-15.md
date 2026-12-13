@@ -1023,3 +1023,14 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** una sombra más por zombi; con el modo de movimiento reducido no hay saltitos ni animación de la viñeta.
 - **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 53-56 fps, Pekín 53 fps. No probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM13.
+
+### MM14 · MIKE&MONEY · KO cartoon, combos y polvo al correr (13/12/2026)
+- **Petición:** "sigue añadiendo cosas así porque está empezando a molar".
+- **Antes:** el zombi caído daba un saltito y desaparecía en 0,45 s; no había contador de racha; Mike corría sin polvo.
+- **Cambio:**
+  - **KO cartoon:** el zombi sale despedido lejos de Mike en arco, girando, con su sombra y tres estrellitas dando vueltas (0,8 s).
+  - **Combo:** a partir de 5 bajas seguidas (menos de 2,5 s entre una y otra) sale "x5 COMBO" a la derecha, con su barra de tiempo. A 10, 25, 50 y 100 sale una viñeta: ¡EN RACHA!, ¡IMPARABLE!, ¡LEYENDA! y ¡MIKE&MONEY!
+  - **Polvo:** nubecillas en los talones de Mike mientras corre.
+- **Riesgos:** con el modo de movimiento reducido no hay KO volando ni polvo (como antes).
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 54,8 fps, Pekín 54,6 fps. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM14.
