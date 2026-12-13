@@ -27,7 +27,10 @@ export async function selectReel(page:Page,label:string,name:string){
   const opened=await openLobbyPanel(page),group=lobby(page).getByRole('group',{name:label,exact:true})
   if(await group.locator('[data-mode]').count()){
    await group.locator('[data-mode]').filter({has:page.locator('b',{hasText:new RegExp(`^${name}$`)})}).click()
-  }else await selectClassicReel(page,label,name)
+  }else{
+   const option=group.locator('[data-choice]').filter({has:page.locator('strong',{hasText:new RegExp(`^${name}$`)})})
+   await option.click();await expect(option).toHaveAttribute('aria-pressed','true')
+  }
   if(opened)await closeLobbyPanel(page)
   return
  }

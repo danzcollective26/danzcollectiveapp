@@ -57,3 +57,21 @@
 .arcade-console-menu .lobby-close{position:absolute;top:8px;right:max(10px,env(safe-area-inset-right));width:44px;height:44px;padding:0;border-radius:50%;background:#ffffff14;font:900 16px system-ui}
 .arcade-lobby .lobby-sheet-title{padding-right:52px}
 .arcade-lobby .lobby-sheet-foot{position:sticky;bottom:calc(-1 * max(16px,env(safe-area-inset-bottom)));margin:4px -4px 0;padding:10px 4px 4px;background:linear-gradient(#0f252e00,#0f252e 30%)}
+/* Selectores dentro del panel: todas las opciones a la vista, sin flechas. */
+.selection-reel.is-list .reel-label{margin:0 0 7px;padding:0}
+.selection-reel.is-list .reel-options{display:grid;gap:7px}
+.arcade-console-menu .selection-reel.is-list .reel-options button{display:grid;gap:2px;justify-items:start;width:100%;min-height:52px;padding:9px 12px;border-radius:12px;border:2px solid #ffffff14;background:#132e38;color:#f5f1df;text-align:left}
+.arcade-console-menu .selection-reel.is-list .reel-options button[aria-pressed=true]{background:#2a2a1e;border-color:var(--menu-accent);color:#f5f1df}
+.selection-reel.is-list .reel-options small{font:900 9px system-ui;letter-spacing:.12em;color:var(--menu-accent)}
+.selection-reel.is-list .reel-options strong{font:900 17px/1.05 Impact,'Arial Narrow',system-ui,sans-serif;letter-spacing:.02em}
+.selection-reel.is-list .reel-options span{font:12px/1.35 system-ui;color:#c9d6cf}
+.selection-reel.is-list.is-compact .reel-options{display:flex;flex-wrap:wrap;gap:6px}
+.arcade-console-menu .selection-reel.is-list.is-compact .reel-options button{width:auto;min-height:44px;padding:8px 14px;border-radius:22px;justify-items:center}
+.selection-reel.is-list.is-compact .reel-options strong{font:800 12px system-ui;letter-spacing:.04em}
+.arcade-lobby .selection-reel.is-list+.selection-reel.is-list{margin-top:4px}
+.arcade-lobby .menu-controls-pickers{display:grid;gap:10px}
+.arcade-lobby .lobby-note{font:11px/1.4 system-ui;color:#acbfb0}
+/* Yeppo queda inactivo detrás del menú; no lo dibujamos encima de CAMBIAR. */
+body:has(.arcade-lobby) .yeppo-chat-launcher{display:none}
+.selection-reel.is-list .reel-options span,.selection-reel.is-list .reel-options strong{text-transform:none}
+.selection-reel.is-list .reel-options strong{text-transform:uppercase}

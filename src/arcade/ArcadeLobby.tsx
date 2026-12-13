@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { requestArcadeFullscreen } from './arcadeFullscreen'
 import { menuIndex } from './menuNavigation'
+import { ReelLayout } from './SelectionReel'
 import './arcadeMenu.css'
 import './arcadeLobby.css'
 
@@ -11,9 +12,9 @@ export type LobbyMode = { id: string; name: string; note?: string; badge?: strin
  * big start button replays the last setup, and "Cambiar" opens a single panel
  * where every mode and setting is visible at once (no one-at-a-time reels).
  */
-export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent = '#d9fa69', modesLabel, modes, mode, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', action }: {
+export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent = '#d9fa69', modesLabel = 'Modo', modes = [], mode = '', modeName, image, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', action }: {
   title: string; eyebrow?: string; art: string; accent?: string
-  modesLabel: string; modes: readonly LobbyMode[]; mode: string; onMode: (id: string) => void
+  modesLabel?: string; modes?: readonly LobbyMode[]; mode?: string; onMode?: (id: string) => void; modeName?: string; image?: string
   summary?: string; settings?: ReactNode; help?: ReactNode; notice?: ReactNode; event?: ReactNode
   onBack: () => void; backLabel?: string
   action: { label: string; hint?: string; onClick: () => void; disabled?: boolean }
@@ -21,7 +22,7 @@ export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent =
   const [sheet, setSheet] = useState<null | 'setup' | 'help'>(null)
   const menu = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null), panel = useRef<HTMLDivElement>(null)
   const hint = useId(), panelTitle = useId()
-  const current = modes.find(m => m.id === mode) ?? modes[0]
+  const current: LobbyMode = modes.find(m => m.id === mode) ?? modes[0] ?? { id: 'setup', name: modeName ?? 'PARTIDA', image }
   useEffect(() => {
     // Same contract as ArcadeMenu: the lobby is the only interactive surface.
     const saved: [HTMLElement, boolean][] = []
@@ -42,7 +43,6 @@ export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent =
   }, [sheet])
   const open = (kind: 'setup' | 'help') => { opener.current = document.activeElement as HTMLElement; setSheet(kind) }
   const close = () => { setSheet(null); requestAnimationFrame(() => opener.current?.focus({ preventScroll: true })) }
-  if (!current) return null
   // A single start button: on the dock, or at the end of the open panel.
   const play = <button type="button" className="arcade-menu-start lobby-play" disabled={action.disabled} onClick={action.onClick} aria-describedby={action.hint && !sheet ? hint : undefined}>
     <span>{action.label}</span><b aria-hidden="true">→</b>
@@ -77,19 +77,19 @@ export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent =
       <button type="button" className="lobby-close" aria-label="Cerrar" onClick={close}>✕</button>
       {sheet === 'setup' ? <>
         <h2 id={panelTitle} className="lobby-sheet-title">Modo y ajustes</h2>
-        <div className="lobby-modes" role="group" aria-label={modesLabel} onKeyDown={e => {
+        {modes.length > 0 && <div className="lobby-modes" role="group" aria-label={modesLabel} onKeyDown={e => {
           const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0
           if (!step) return
           e.preventDefault(); const i = modes.findIndex(m => m.id === mode), next = modes[menuIndex(Math.max(0, i), step, modes.length)]
-          onMode(next.id); requestAnimationFrame(() => panel.current?.querySelector<HTMLButtonElement>(`[data-mode="${next.id}"]`)?.focus())
+          onMode?.(next.id); requestAnimationFrame(() => panel.current?.querySelector<HTMLButtonElement>(`[data-mode="${next.id}"]`)?.focus())
         }}>
-          {modes.map(m => <button key={m.id} type="button" data-mode={m.id} aria-pressed={m.id === mode} onClick={() => onMode(m.id)}>
+          {modes.map(m => <button key={m.id} type="button" data-mode={m.id} aria-pressed={m.id === mode} onClick={() => onMode?.(m.id)}>
             <span className="lobby-thumb" style={m.image ? { backgroundImage: `url("${m.image}")` } : undefined} aria-hidden="true" />
             <span className="lobby-mode-text">{m.badge && <small>{m.badge}</small>}<b>{m.name}</b>{m.note && <em>{m.note}</em>}</span>
             {m.stat && <i>{m.stat}</i>}
           </button>)}
-        </div>
-        {settings && <div className="lobby-settings"><h3>Ajustes</h3>{settings}</div>}
+        </div>}
+        {settings && <div className="lobby-settings">{modes.length > 0 && <h3>Ajustes</h3>}<ReelLayout.Provider value="list">{settings}</ReelLayout.Provider></div>}
       </> : <>
         <h2 id={panelTitle} className="lobby-sheet-title">Cómo jugar</h2>
         <div className="menu-help lobby-help">{help}</div>
