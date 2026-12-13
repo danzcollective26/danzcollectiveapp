@@ -232,3 +232,58 @@
 @media(min-width:800px) and (min-height:760px){.seis-hand .seis-card .seis-medal.seis-flower>b{font-size:29px}.seis-table .seis-card.big .seis-medal.seis-flower>b{font-size:40px}}
 .seis-card.symbol .seis-medal.seis-flower>svg:not(.seis-flower-art){width:40%;height:40%}
 .seis-brand{width:64%;transform:translateX(-40%)}
+
+/* SE-FUN · dorso de marca, especiales con cara y frase, modo pasa el móvil. */
+.seis-backart{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:6%;padding:10% 9%;pointer-events:none}
+.seis-table .seis-back:has(.seis-backart):before,.seis-table .seis-back:has(.seis-backart):after{display:none}
+.seis-backflower{width:30%;fill:var(--ba);stroke:var(--ba);opacity:.9}
+.seis-backflower g{fill:none}
+.seis-backword{display:block;width:92%;aspect-ratio:1559/180;background:linear-gradient(90deg,var(--ba),#fff8e1 50%,var(--ba));-webkit-mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat;mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat}
+.seis-backart em{position:relative;padding-top:4%;color:var(--ba);font:italic 400 clamp(6px,1.9vw,9px)/1 Georgia,'Times New Roman',serif;letter-spacing:.04em;white-space:nowrap;opacity:.9}
+.seis-backart em:before{content:'';position:absolute;left:15%;right:15%;top:0;height:1px;background:var(--ba);opacity:.6}
+.seis-table .seis-back{--ba:#e8c46a}
+.seis-table .seis-deck{overflow:hidden}
+.seis-table .seis-deck>span:not(.seis-backart){position:absolute;bottom:6px;left:50%;transform:translateX(-50%);padding:2px 7px;font-size:10px;letter-spacing:.06em}
+.seis-table .seis-deck>small{top:4px;bottom:auto;left:auto;right:7px;text-align:right;font-size:10px}
+.seis-table .seis-deck .seis-backart{padding-bottom:26%}
+.seis-hand .seis-back .seis-backart em{display:none}
+/* especiales: personajes que se mueven */
+.seis-card.special .seis-medal svg.seis-sp-art{width:78%;height:78%}
+.seis-card.big.special .seis-sp-art{animation:seis-boing 1.6s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes seis-boing{0%,100%{transform:translateY(0) scale(1,1)}40%{transform:translateY(-2px) scale(.96,1.05)}60%{transform:translateY(1px) scale(1.05,.95)}}
+.seis-quip{position:absolute;left:50%;bottom:calc(100% - 4px);z-index:3;width:max-content;max-width:min(78vw,300px);margin:0;padding:7px 11px;border:2px solid #101011;border-radius:14px;background:#fbf6e9;color:#101011;font:900 12.5px/1.25 system-ui,sans-serif;text-align:center;box-shadow:0 6px 16px #000a;transform:translateX(-50%);animation:seis-quip 3.2s ease both;pointer-events:none}
+.seis-quip:after{content:'';position:absolute;left:50%;top:100%;border:7px solid transparent;border-top-color:#101011;transform:translateX(-50%)}
+@keyframes seis-quip{0%{opacity:0;transform:translate(-50%,8px) scale(.8)}10%,82%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-6px)}}
+.seis-quip-line{display:block;margin:2px 0 0;color:#efc267;font:italic 700 12.5px/1.3 system-ui,sans-serif}
+/* pasa el móvil: nombres, cortina, dueño de la mano y chivatazo */
+.seis-names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.seis-names label{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 6px 4px 4px;border:2px solid var(--pc);border-radius:10px;background:#0008}
+.seis-names span{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:var(--pc);color:#101011;font:900 12px system-ui,sans-serif}
+.seis-names input{min-width:0;width:100%;min-height:36px;border:0;background:transparent;color:#f3f0e8;font:800 14px system-ui,sans-serif;text-transform:uppercase}
+.seis-names input:focus{outline:none}.seis-names label:focus-within{box-shadow:0 0 0 3px #fbf6e955}
+.seis-pass{position:absolute;inset:0;z-index:30;display:grid;align-content:center;justify-items:center;gap:12px;padding:max(24px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--pc) 30%,#101014),#08080a 70%);text-align:center}
+.seis-pass>small{color:#d7d3c8;font:900 12px/1 system-ui,sans-serif;letter-spacing:.24em}
+.seis-pass h2{margin:0;color:var(--pc);font:900 clamp(44px,14vw,84px)/.92 Impact,'Arial Narrow',sans-serif;letter-spacing:.02em;overflow-wrap:anywhere;text-shadow:0 4px 0 #000a}
+.seis-pass p{max-width:34ch;margin:0;color:#f3f0e8;font:700 15px/1.4 system-ui,sans-serif}
+.seis-pass-route{display:flex;align-items:center;gap:10px;font:900 16px system-ui,sans-serif!important;letter-spacing:.04em}
+.seis-pass-route .from{color:var(--fc)}.seis-pass-route .to{color:var(--pc)}.seis-pass-route span{font-size:24px;animation:seis-nudge 1s ease-in-out infinite}
+@keyframes seis-nudge{50%{transform:translateX(5px)}}
+.seis-pass-log{color:#aaa9a3!important;font-size:12.5px!important}
+.seis-table .seis-hold{position:relative;display:grid;gap:4px;justify-items:center;width:min(100%,340px);min-height:96px;margin-top:6px;padding:14px;border:3px solid var(--pc);border-radius:18px;background:#0b0b0e;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.seis-hold>i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:color-mix(in srgb,var(--pc) 55%,transparent)}
+.seis-hold.is-holding>i{transform:scaleX(1);transition:transform var(--hold) linear}
+.seis-hold span{position:relative;color:var(--pc);font:900 26px/1 Impact,'Arial Narrow',sans-serif;letter-spacing:.03em}
+.seis-hold.is-holding span{color:#fff}
+.seis-hold small{position:relative;color:#d7d3c8;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.08em}
+.seis-pass-warn{font-size:12.5px!important;color:#d7d3c8!important}.seis-pass-warn b{color:#ff7aa0}
+.seis-owner{display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(100%,760px);justify-self:center}
+.seis-owner>b{padding:4px 10px;border-radius:999px;background:var(--pc);color:#101011;font:900 11px/1.2 system-ui,sans-serif;letter-spacing:.08em}
+.seis-table .seis-snitch{min-height:34px;padding:4px 10px;border-color:#ff5c8a;background:#3d0f1b;color:#ffd7e0;font-size:11px}
+.seis-fine{border-color:#ff5c8a88!important;background:#2a0b14ee!important}.seis-fine p{color:#ffb3c6!important}
+@media(prefers-reduced-motion:reduce){.seis-card.big.special .seis-sp-art,.seis-quip,.seis-pass-route span{animation:none}.seis-hold.is-holding>i{transition:none}}
+.seis-table .seis-card.special .seis-medal{width:80%}
+.seis-table .seis-card.special .seis-medal svg.seis-sp-art{width:100%;height:100%;filter:drop-shadow(0 2px 0 #000c)}
+.seis-table .seis-deck>.seis-backart{display:grid;padding:10% 9% 30%;border-radius:0;background:none}
+.seis-table .seis-deck>.seis-backart em{font-size:7px}
+.seis-table .seis-deck{border-color:var(--ba)}
+.seis-table .seis-deck .seis-backflower{width:34%}

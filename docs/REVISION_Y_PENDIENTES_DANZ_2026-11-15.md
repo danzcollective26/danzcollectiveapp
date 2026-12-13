@@ -736,6 +736,15 @@ de pendientes conservan su estado.
   - Marca DANZ (petición 12/12): la flor DANZ enmarca el valor de cada carta normal y el logotipo «Danz Collective» aparece en todas las caras y en el dorso.
   - Móviles bajos: el panel de información pasa a solo texto para que el tablero no se monte sobre la guía (fallo previo en 360×640).
 
+## SEIS — dorso, especiales con humor y pasa el móvil (SE-FUN, 13/12/2026)
+
+- Petición del propietario (13/12): dorso con «Danz Collective» entero y «Seis in the morning»; especiales con mucha más gracia; modo pasa el móvil para varios jugadores, con la mano tapada hasta que la pide su dueño y castigo para quien destape cartas ajenas. Castigo elegido: **Multa del portero** (roba 2 y pierde su próximo turno).
+- Estado: implementado y probado en local (npm test 365/365; Playwright SEIS 12/12 en escritorio, tableta y móvil). Pendiente: prueba táctil con varias personas en un móvil real.
+- Online sigue sin hacer: necesita sala en tiempo real y validación en servidor; queda como siguiente fase.
+  - Dorso: flor, logotipo completo y «Seis in the morning» en cursiva, en el color del dorso desbloqueado.
+  - Especiales: 14 personajes con cara (vasos que brindan, altavoz cabreado, resaca con bolsa de hielo, Jack gordo…), animación en la mesa y una frase con chiste cuando caen y en su ficha.
+  - Pasa el móvil (2-4 personas, sin IA ni DANZPOINTS): cortina a pantalla completa con «QUIÉN → A QUIÉN», botón «SOY …» que hay que mantener pulsado, etiqueta «MANO DE …» y botón «¡Me las han destapado!» para multar a quien miró. Motor: `createHotseat`, `nameOf`, acción `x<asiento>`; la partida en solitario y su repetición en servidor no cambian.
+
 ## MANAGER HEIST — extracción y bluff (MH01), 16/11
 
 Implementado en `feature/manager-heist`. No está publicado. Es un MVP jugable

@@ -62,6 +62,10 @@ export type SeisState = {
   perfect: boolean
   capped: boolean
   log: string[]
+  /** Pasa el móvil: names of the human seats (all seats are human). Absent in the solo game. */
+  names?: string[]
+  /** Pasa el móvil: the human seat that must call SEIS in the 'seis' phase. Absent means seat 0. */
+  caller?: number
 }
 export type Step = { ok: true; state: SeisState } | { ok: false; error: string }
 
@@ -86,6 +90,10 @@ function specialSymbol(special: Special) {
 }
 export function seatName(index: number) {
   return index === 0 ? 'TÚ' : AI_NAMES[index - 1] ?? 'CREW'
+}
+/** Seat name, using the players' own names in pasa el móvil. */
+export function nameOf(state: SeisState, index: number) {
+  return state.names?.[index] ?? seatName(index)
 }
 export function cardLabel(id: number) {
   const card = cardOf(id)
@@ -250,7 +258,7 @@ function advice(state: SeisState) {
   }
   const count = totals.get(key) ?? best
   const label = (COLORS as readonly string[]).includes(key) ? colorName(key as Color) : symbolName(key)
-  return count > 1 ? `${seatName(owner)} guarda varias de ${label}.` : `${seatName(owner)} va justo de ${label}.`
+  return count > 1 ? `${nameOf(state, owner)} guarda varias de ${label}.` : `${nameOf(state, owner)} va justo de ${label}.`
 }
 
 export function aiAction(state: SeisState) {
@@ -323,7 +331,7 @@ function claim(state: SeisState) {
   state.perfect = winner === 0 && state.players[0].saidSeis
   state.phase = 'over'
   if (winner === 0) speak(state, state.perfect ? YEPPO_LINES.perfect : YEPPO_LINES.win)
-  else say(state, `${seatName(winner)} cierra la mesa. ${yeppoLine(YEPPO_LINES.lose, state.step, winner)}`)
+  else say(state, `${nameOf(state, winner)} cierra la mesa. ${yeppoLine(YEPPO_LINES.lose, state.step, winner)}`)
   return true
 }
 function cap(state: SeisState) {
@@ -376,13 +384,15 @@ function finish(state: SeisState) {
     const sayIt = state.level !== 'facil' || roll(state, 3) !== 0
     if (sayIt) {
       seat.saidSeis = true
-      say(state, `${seatName(i)} suelta el SEIS.`)
+      say(state, `${nameOf(state, i)} suelta el SEIS.`)
     } else {
       draw(state, i, 2)
-      say(state, `${seatName(i)} se come dos cartas por callarse el SEIS.`)
+      say(state, `${nameOf(state, i)} se come dos cartas por callarse el SEIS.`)
     }
   }
-  if (state.players[0].hand.length === 1 && !state.players[0].saidSeis) {
+  const caller = state.players.findIndex(seat => !seat.ai && seat.hand.length === 1 && !seat.saidSeis)
+  if (caller >= 0) {
+    if (state.names) state.caller = caller
     state.phase = 'seis'
     speak(state, YEPPO_LINES.seis)
     return
@@ -400,7 +410,7 @@ function playCard(state: SeisState, id: number) {
   const card = cardOf(id)
   if (card.color) state.color = card.color
   const persona = state.players[state.current].ai ? personaOf(state.current) : null
-  if (persona && card.special) say(state, `${seatName(state.current)}: «${persona.lines[(state.step + state.current) % persona.lines.length]}»`)
+  if (persona && card.special) say(state, `${nameOf(state, state.current)}: «${persona.lines[(state.step + state.current) % persona.lines.length]}»`)
   resolve(state, card.special)
   return null
 }
@@ -483,6 +493,7 @@ function moveCard(state: SeisState, from: number, to: number, id: number) {
 function dispatch(state: SeisState, action: string) {
   const seat = state.players[state.current]
   if (state.phase === 'over') return 'over'
+  if (/^x\d$/.test(action)) return peekFine(state, Number(action.slice(1)))
   if (state.phase === 'play') {
     if (action === 'd') {
       const got = draw(state, state.current, 1)
@@ -617,10 +628,12 @@ function dispatch(state: SeisState, action: string) {
     if (action === 'b1') { say(state, advice(state)); finish(state); return null }
     return 'phase'
   }
-  if (action === 's') { state.players[0].saidSeis = true; advance(state); return null }
+  const who = state.caller ?? 0
+  if (action === 's') { state.players[who].saidSeis = true; delete state.caller; advance(state); return null }
   if (action === 'n') {
-    draw(state, 0, 2)
-    state.players[0].saidSeis = false
+    draw(state, who, 2)
+    state.players[who].saidSeis = false
+    delete state.caller
     speak(state, YEPPO_LINES.mock)
     advance(state)
     return null
@@ -643,6 +656,24 @@ function shell(level: Level, players: Seat[], rng: number, deck: number[], disca
     level, rng, deck, discard, players, current: 0, direction: 1, color, lock: null, covers: [], wish: [], strobe: [],
     give: null, phase: 'play', step: 0, winner: null, perfect: false, capped: false, log: [],
   }
+}
+/** Pasa el móvil · multa del portero: whoever uncovered someone else's hand draws two and skips a turn. */
+export const PEEK_FINE = 2
+function peekFine(state: SeisState, seat: number) {
+  if (!state.names || seat === state.current || !state.players[seat]) return 'fine'
+  draw(state, seat, PEEK_FINE)
+  state.players[seat].skip = true
+  state.players[seat].saidSeis = false
+  say(state, `MULTA DEL PORTERO: ${nameOf(state, seat)} ha destapado cartas ajenas. Roba ${PEEK_FINE} y se queda sin turno.`)
+  return null
+}
+/** Pasa el móvil: 2-4 people on one phone, no AI seats. */
+export function createHotseat(seed: number, names: string[]) {
+  if (names.length < 2 || names.length > 4) throw new Error('Invalid SEIS players')
+  const state = createMatch(seed, names.length - 1, 'normal')
+  for (const seat of state.players) seat.ai = false
+  state.names = names.map((name, index) => name.trim().slice(0, 14).toUpperCase() || `JUGADOR ${index + 1}`)
+  return state
 }
 export function createMatch(seed: number, opponents: number, level: Level) {
   if (!Number.isInteger(seed) || seed < 1 || seed > 2147483646 || !Number.isInteger(opponents) || opponents < 1 || opponents > 3 || !LEVELS.includes(level)) throw new Error('Invalid SEIS setup')
@@ -743,6 +774,6 @@ export function timeUp(previous: SeisState): SeisState {
   const value = (seat: number) => state.players[seat].hand.reduce((sum, id) => sum + baseValue(id), 0)
   const order = state.players.map((_, i) => i).sort((a, b) => state.players[a].hand.length - state.players[b].hand.length || value(a) - value(b) || a - b)
   state.winner = order[0]; state.perfect = false; state.phase = 'over'
-  say(state, state.winner === 0 ? '¡TIEMPO! Te quedas con menos cartas: ganas la partida rápida.' : `¡TIEMPO! ${seatName(state.winner)} se queda con menos cartas.`)
+  say(state, state.winner === 0 && !state.names ? '¡TIEMPO! Te quedas con menos cartas: ganas la partida rápida.' : `¡TIEMPO! ${nameOf(state, state.winner)} se queda con menos cartas.`)
   return state
 }
