@@ -500,9 +500,12 @@ test('Vinyl Cut draws its records in 3D (WebGL) when it can, otherwise keeps the
     await expect(page.locator('canvas.gn-3d')).toHaveCount(0)
     expect(await page.locator('.gn-vinyl image').count()).toBeGreaterThan(0)
   }
-  const layer = Number(await page.locator('.gn-vinyl').first().getAttribute('data-layer'))
-  await page.keyboard.press(`Digit${layer + 1}`)
-  await expect.poll(async () => Number(await page.getByTestId('groove-score').textContent())).toBeGreaterThan(0)
+  // Real-time play: key-cut whichever records are in reach until one scores.
+  await expect.poll(async () => {
+    const layers = await page.locator('.gn-vinyl').evaluateAll(nodes => nodes.filter(el => { const y = Number(el.getAttribute('data-y')); return y > 90 && y < 640 }).map(el => Number(el.getAttribute('data-layer'))))
+    for (const layer of layers) await page.keyboard.press(`Digit${layer + 1}`)
+    return Number(await page.getByTestId('groove-score').textContent())
+  }, { timeout: 15000 }).toBeGreaterThan(0)
   await page.getByRole('button', { name: 'SALIR DEL JUEGO ↗', exact: true }).click()
   await expect(page.locator('canvas.gn-3d')).toHaveCount(0)
 })
