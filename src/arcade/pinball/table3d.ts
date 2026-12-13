@@ -326,6 +326,20 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const m = box(2.2, 1.1, 0.7, accent, W(x), 0.55, Z(L.letters.y)); (m as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>).material = [accent, accent, accent, accent, face, accent]; return m
   })
 
+  // Amazonia: the jaguar of the relief guards the saucer. Its eyes light up and it lunges when it swallows the ball.
+  const jaguar = new THREE.Group(), jaguarEyes = keep(new THREE.MeshStandardMaterial({ color: 0xffe14a, emissive: 0xffc21a, emissiveIntensity: 0.6, roughness: 0.2 }))
+  if (def.id === 'amazonia' && L.saucer) {
+    const fur = keep(new THREE.MeshStandardMaterial({ color: 0x5fbf3a, roughness: 0.7 })), spot = keep(new THREE.MeshStandardMaterial({ color: 0x1f4d17, roughness: 0.8 }))
+    const head = new THREE.Mesh(keep(new THREE.TorusGeometry(1.75, 0.75, 14, 32)), fur); head.rotation.x = Math.PI / 2; head.scale.z = 0.7; head.position.y = 0.5; head.castShadow = true; jaguar.add(head)
+    for (const sx of [-1, 1]) {
+      const ear = new THREE.Mesh(keep(new THREE.ConeGeometry(0.6, 1.3, 12)), fur); ear.position.set(sx * 1.5, 1.2, -1.6); ear.rotation.set(-0.35, 0, sx * -0.35); ear.castShadow = true; jaguar.add(ear)
+      const eye = new THREE.Mesh(keep(new THREE.SphereGeometry(0.34, 16, 10)), jaguarEyes); eye.scale.set(1, 0.7, 1); eye.position.set(sx * 0.8, 1.05, -1.75); jaguar.add(eye)
+    }
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, d = new THREE.Mesh(keep(new THREE.SphereGeometry(0.22, 8, 6)), spot); d.position.set(Math.cos(a) * 2.05, 0.95, Math.sin(a) * 1.9); d.scale.y = 0.4; jaguar.add(d) }
+    const toothGeo = keep(new THREE.ConeGeometry(0.13, 0.45, 6))
+    for (let i = 0; i < 8; i++) { const a = Math.PI * 0.15 + i / 7 * Math.PI * 0.7, t = new THREE.Mesh(toothGeo, whiteRubber); t.position.set(Math.cos(a) * 1.15, 0.75, Math.sin(a) * 1.15); t.rotation.x = Math.PI; jaguar.add(t) }
+    jaguar.position.set(W(L.saucer.x), 0, Z(L.saucer.y)); scene.add(jaguar)
+  }
   // Saucer: a dark cup with a chrome ring.
   if (L.saucer) { const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(1.15, 0.15, 10, 28)), chrome); ring.rotation.x = Math.PI / 2; ring.position.set(W(L.saucer.x), 0.1, Z(L.saucer.y)); scene.add(ring) }
 
@@ -472,6 +486,27 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const moverMat = keep(new THREE.MeshStandardMaterial({ color: P.accent2, emissive: P.accent2, emissiveIntensity: 0.8, roughness: 0.3 }))
   const moverCap = new THREE.Mesh(keep(new THREE.SphereGeometry(MOVER.r / 10 * 0.95, 20, 12)), moverMat); moverCap.position.y = 1.3; mover.add(moverCap)
   const moverRing = new THREE.Mesh(keep(new THREE.TorusGeometry(MOVER.r / 10 * 1.5, 0.08, 8, 32)), accent3); moverRing.position.y = 1.0; moverRing.rotation.x = Math.PI / 2; mover.add(moverRing)
+  // Each venue dresses its moving target: the bouncer at El Antro, the crazy monkey at Amazonia.
+  if (def.id === 'antro' || def.id === 'amazonia') {
+    moverCap.visible = false
+    const r = MOVER.r / 10, figure = new THREE.Group(); figure.position.y = 1.1; figure.scale.setScalar(1.7)
+    if (def.id === 'antro') {
+      const suit = keep(new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.5 })), skin = keep(new THREE.MeshStandardMaterial({ color: 0xc98a62, roughness: 0.6 }))
+      const body = new THREE.Mesh(keep(new THREE.CapsuleGeometry(r * 0.75, r * 0.9, 6, 14)), suit); body.position.y = r * 0.6; figure.add(body)
+      const head = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.5, 16, 12)), skin); head.position.y = r * 1.75; figure.add(head)
+      const shades = new THREE.Mesh(keep(new THREE.BoxGeometry(r * 0.9, r * 0.18, r * 0.2)), blackMetal); shades.position.set(0, r * 1.8, r * 0.42); figure.add(shades)
+      const badge = new THREE.Mesh(keep(new THREE.BoxGeometry(r * 0.4, r * 0.18, 0.05)), moverMat); badge.position.set(-r * 0.3, r * 0.9, r * 0.74); figure.add(badge)
+    } else {
+      const fur = keep(new THREE.MeshStandardMaterial({ color: 0x6b3f1f, roughness: 0.8 })), face = keep(new THREE.MeshStandardMaterial({ color: 0xe0b48a, roughness: 0.7 }))
+      const head = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.85, 18, 14)), fur); head.position.y = r * 0.9; figure.add(head)
+      const muzzle = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.55, 14, 10)), face); muzzle.scale.set(1, 0.75, 0.6); muzzle.position.set(0, r * 0.75, r * 0.55); figure.add(muzzle)
+      for (const sx of [-1, 1]) {
+        const ear = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.32, 12, 8)), face); ear.scale.z = 0.4; ear.position.set(sx * r * 0.88, r * 1.05, 0); figure.add(ear)
+        const eye = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.12, 8, 6)), moverMat); eye.position.set(sx * r * 0.28, r * 1.15, r * 0.72); figure.add(eye)
+      }
+    }
+    figure.traverse(o => { o.castShadow = true }); mover.add(figure)
+  }
   mover.visible = false; mover.scale.setScalar(0.01); scene.add(mover)
   // Level-up burst: a neon ring that sweeps out from the middle of the table.
   const burstMat = keep(new THREE.MeshBasicMaterial({ color: P.accent3, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))
@@ -487,7 +522,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   // Camera: inclined behind the flippers, distance fitted so the whole table is visible on any screen shape.
   const pitch = 1.08 /* radians below horizontal */, target = new THREE.Vector3(0, 0, 0)
   const corners = [new THREE.Vector3(-19.2, 0, -33), new THREE.Vector3(19.2, 0, -33), new THREE.Vector3(-19.2, 1.6, 35), new THREE.Vector3(19.2, 1.6, 35), new THREE.Vector3(-19.2, 3.2, -33), new THREE.Vector3(19.2, 3.2, -33), new THREE.Vector3(-19.2, 14.2, -35.4), new THREE.Vector3(19.2, 14.2, -35.4)]
-  const place = (dist: number) => { camera.position.set(0, Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist); camera.lookAt(target); camera.updateProjectionMatrix(); camera.updateMatrixWorld() }
+  const camBase = new THREE.Vector3()
+  const place = (dist: number) => { camera.position.set(0, Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist); camBase.copy(camera.position); camera.lookAt(target); camera.updateProjectionMatrix(); camera.updateMatrixWorld() }
   const bounds = () => corners.reduce((b, c) => { const v = c.clone().project(camera); return { x: Math.max(b.x, Math.abs(v.x)), top: Math.max(b.top, v.y), bottom: Math.min(b.bottom, v.y) } }, { x: 0, top: -9, bottom: 9 })
   const fit = () => {
     const w = host.clientWidth || 360, h = host.clientHeight || 640
@@ -503,6 +539,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   }
   fit()
   const ro = new ResizeObserver(fit); ro.observe(host)
+  let shake = 0, wasHit = false
 
   // Adaptive quality: if the first seconds run slow, drop resolution and shadows.
   let frames = 0, since = performance.now(), adapted = false, texFrame = 0
@@ -540,6 +577,19 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       if (s.mover) { mover.visible = true; mover.position.set(W(s.mover.x), 0, Z(s.mover.y)); mover.scale.setScalar(Math.min(1, mover.scale.x + 0.04)) }
       else { mover.scale.setScalar(Math.max(0.01, mover.scale.x - 0.08)); if (mover.scale.x <= 0.02) mover.visible = false }
       if (mover.visible) { moverRing.rotation.z += reduced ? 0 : 0.08; moverRing.position.y = 1.0 + (reduced ? 0 : Math.sin(performance.now() / 180) * 0.25); moverMat.emissiveIntensity = s.flash('mover') ? 3 : 0.8 + s.beat * 0.6 }
+      if (jaguar.children.length) {
+        const ate = s.flash('saucer')
+        jaguarEyes.emissiveIntensity = ate ? 4 : 0.5 + s.beat * 0.6
+        const k = ate && !reduced ? 1 + Math.sin(performance.now() / 60) * 0.06 : 1; jaguar.scale.set(k, k, k)
+      }
+      // A small kick of the camera on strong hits, like the cabinet shaking.
+      let hitNow = false
+      for (let i = 0; i < pops.length; i++) if (s.flash(`pop-${i}`)) hitNow = true
+      if (s.flash('sling-0') || s.flash('sling-1') || s.flash('kickback')) hitNow = true
+      if (hitNow && !wasHit && !reduced) shake = Math.max(shake, s.flash('kickback') ? 0.35 : 0.14)
+      wasHit = hitNow
+      if (shake > 0.002) { camera.position.copy(camBase).add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake * 0.5, (Math.random() - 0.5) * shake)); shake *= 0.82 }
+      else if (shake) { shake = 0; camera.position.copy(camBase) }
       const age = s.levelAge
       if (age >= 0 && age < 1.6 && !reduced) { const k = age / 1.6; burst.scale.setScalar(1 + k * 22); burstMat.opacity = (1 - k) * 0.9 } else burstMat.opacity = 0
       wash.intensity = s.mode ? 40 + s.beat * 60 : (age >= 0 && age < 1.2 ? (1.2 - age) * 120 : 0)

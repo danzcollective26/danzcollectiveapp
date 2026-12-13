@@ -76,3 +76,14 @@
 
 /* Sound toggle inside the shared ARCADANZ lobby panel. */
 .pinball-lobby-sound{background:transparent;color:#f6efe2;border:1px solid var(--menu-accent,#ff3d8b);font:800 13px/1 system-ui;letter-spacing:.08em}
+
+/* Table menu (pause / end of session) in the shared ARCADANZ lobby style: a bottom sheet over the table,
+   so the 3D table stays visible behind it. */
+.pinball-overlay:not(:has(.pinball-tables)){place-items:end center;padding:0;background:linear-gradient(180deg,#0000 0%,#0006 40%,#000c 100%)}
+.pinball-overlay .pinball-card:not(.pinball-tables){width:min(100%,520px);max-width:none;max-height:86%;overflow-y:auto;padding:16px max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));border:0;border-radius:22px 22px 0 0;background:#0f252e;box-shadow:0 -14px 40px #000a;animation:pb-sheet-up .28s ease-out}
+.pinball-overlay .pinball-card:not(.pinball-tables) h1{font:900 30px/1 Impact,'Arial Narrow',system-ui,sans-serif;letter-spacing:.02em;color:#f5f1df}
+.pinball-overlay .pinball-card:not(.pinball-tables) .pinball-play{background:var(--pb-accent,#ff3d8b)!important;border-color:var(--pb-accent,#ff3d8b)!important;color:#0b2028!important;min-height:52px;font:900 17px/1 system-ui;box-shadow:0 4px 0 #0005}
+.pinball-overlay .pinball-card:not(.pinball-tables) .pinball-missions li{background:#14323d}
+.pinball-overlay .pinball-card:not(.pinball-tables) .pinball-ranks span{border-color:#24505f}
+@keyframes pb-sheet-up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pinball-overlay .pinball-card{animation:none}}
