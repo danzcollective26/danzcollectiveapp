@@ -65,3 +65,12 @@ test("los logros se cobran una vez y cuentan para siempre", () => {
   assert.deepEqual(back.logros, ["make-10"])
   assert.equal(back.stats.make, 10)
 })
+
+test("los premios de logros crecen con la partida y nunca bajan del mínimo", () => {
+  const meta = { ...createMeta(0), stats: { ...createMeta(0).stats, make: 20 } }
+  const early = logroViews(meta, createInitialState()).find((v) => v.logro.id === "make-10")!
+  assert.equal(early.reward, Math.max(early.logro.reward, early.reward))
+  const late = logroViews(meta, withStation(createInitialState(), "music", 40)).find((v) => v.logro.id === "make-10")!
+  assert.ok(late.reward > early.reward)
+  assert.equal(claimLogro(meta, withStation(createInitialState(), "music", 40), "make-10").reward, late.reward)
+})

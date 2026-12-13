@@ -226,9 +226,11 @@ const POOL: Array<{ kind: TaskKind; label: (n: number) => string; base: number }
 ]
 
 export function dailyTasks(day: string, state: IdleState, config: IdleConfig = IDLE_CONFIG): DailyTask[] {
-  const music = config.stations.find((s) => s.id === "music")
   const level = state.stations.music?.level ?? 1
-  const reward = music ? Math.max(20, Math.round(levelCost(music, level) * 0.9)) : 20
+  const reward = config === IDLE_CONFIG ? dailyBase(state) : (() => {
+    const music = config.stations.find((s) => s.id === "music")
+    return music ? Math.max(20, Math.round(levelCost(music, level) * 0.9)) : 20
+  })()
   const seed = hashString(day)
   const order = [...POOL].sort((a, b) => ((hashString(a.kind + seed) % 97) - (hashString(b.kind + seed) % 97)))
   return order.slice(0, 3).map((item, i) => {
@@ -282,7 +284,20 @@ export const LOGROS: Logro[] = [
   { id: "tour-1", icon: "trophy", label: "Sal de gira", target: 1, reward: 25_000, value: (m) => m.tours },
 ]
 
-export type LogroView = { logro: Logro; have: number; target: number; done: boolean; claimed: boolean }
+export type LogroView = { logro: Logro; have: number; target: number; done: boolean; claimed: boolean; reward: number }
+
+/** Lo que vale una tarea del día ahora mismo (sigue el precio de mejorar Música). */
+function dailyBase(state: IdleState): number {
+  const music = IDLE_CONFIG.stations.find((s) => s.id === "music")
+  const level = state.stations.music?.level ?? 1
+  return music ? Math.max(20, Math.round(levelCost(music, level) * 0.9)) : 20
+}
+
+/** El premio de un logro nunca se queda corto: como mínimo, lo que dan unas tareas del día. */
+export function logroReward(logro: Logro, state: IdleState): number {
+  const rank = Math.max(0, LOGROS.indexOf(logro))
+  return Math.max(logro.reward, Math.round(dailyBase(state) * (1 + rank * 0.25)))
+}
 
 export function logroViews(meta: Meta, state: IdleState): LogroView[] {
   const pieces = allPieces().length
@@ -290,14 +305,14 @@ export function logroViews(meta: Meta, state: IdleState): LogroView[] {
     const target = logro.id === "pieces-all" ? pieces : logro.target
     const have = Math.min(target, logro.value(meta, state))
     const claimed = meta.logros.includes(logro.id)
-    return { logro, have, target, done: have >= target, claimed }
+    return { logro, have, target, done: have >= target, claimed, reward: logroReward(logro, state) }
   })
 }
 
 export function claimLogro(meta: Meta, state: IdleState, id: string): { meta: Meta; reward: number } {
   const view = logroViews(meta, state).find((v) => v.logro.id === id)
   if (!view || view.claimed || !view.done) return { meta, reward: 0 }
-  return { meta: { ...meta, logros: [...meta.logros, id] }, reward: view.logro.reward }
+  return { meta: { ...meta, logros: [...meta.logros, id] }, reward: view.reward }
 }
 
 export function claimTask(meta: Meta, id: string): { meta: Meta; reward: number } {

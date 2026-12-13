@@ -14,7 +14,7 @@ import { ORIGIN, paintRoom, worldPt, WORLD_H, WORLD_W } from "./room.ts"
 const COURIER: AvatarSpec = { ...specForName("Repartidor"), shirt: "#f2c230", pants: "#2b2f45" }
 
 export type CrewDraw = { name: string; zoneId: string; spot: Spot; spec: AvatarSpec; progress: number | null; tag?: string }
-export type Floater = { text: string; x: number; y: number; born: number; color: string }
+export type Floater = { text: string; x: number; y: number; born: number; color: string; lift?: number }
 export type Bubble = { name: string; text: string; born: number; who: string }
 
 type Mover = { x: number; y: number; path: Array<{ x: number; y: number }>; dir: Dir; moving: boolean; step: number }
@@ -157,7 +157,10 @@ export class StudioController {
     const spot = zoneId ? workTile(zoneId) : null
     const x = spot ? spot.x : this.player.x
     const y = spot ? spot.y : this.player.y
-    this.floaters.push({ text, x, y, born: performance.now(), color })
+    const now = performance.now()
+    // si ya sube otro texto en el mismo sitio, este sale un poco más arriba (no se pisan)
+    const near = this.floaters.filter((f) => f.x === x && f.y === y && now - f.born < 900).length
+    this.floaters.push({ text, x, y, born: now, color, lift: near * 16 })
     if (this.floaters.length > 6) this.floaters.shift()
   }
 
@@ -731,7 +734,7 @@ export class StudioController {
       const s = this.toScreen(zone.x + c.spot.x + 0.5, zone.y + c.spot.y + 0.5, 48, scale)
       if (this.posted === c.zoneId && zone.work.x === c.spot.x && zone.work.y === c.spot.y) continue
       if (c.progress !== null) bar(s.x, s.y - 6, c.progress, "#6ad7ff")
-      if (c.tag && (c.zoneId === this.currentZone || c.zoneId === this.selected)) {
+      if (c.tag && !overview && (c.zoneId === this.currentZone || c.zoneId === this.selected)) {
         ctx.font = "700 10px system-ui, sans-serif"
         ctx.fillStyle = "#f3f0e8"
         ctx.strokeStyle = "#101011"
@@ -748,8 +751,9 @@ export class StudioController {
     for (const f of this.floaters) {
       const t = (now - f.born) / 1800
       const p = this.toScreen(f.x + 0.5, f.y + 0.5, 44 + t * 22, scale)
+      p.y -= f.lift ?? 0
       ctx.globalAlpha = 1 - t * t
-      ctx.font = "900 12px system-ui, sans-serif"
+      ctx.font = overview ? "900 10px system-ui, sans-serif" : "900 12px system-ui, sans-serif"
       ctx.lineWidth = 4
       ctx.strokeStyle = "#101011"
       ctx.strokeText(f.text, p.x, p.y)

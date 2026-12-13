@@ -259,7 +259,7 @@ function CastScreen({ look, onChange, flor, onDone, onExit, editing }: { look: D
         <div className="hs-tees" role="group" aria-label="Camiseta">
           {TEES.map((item, i) => (
             <button key={item.id} type="button" className={look.tee === i ? "is-on" : ""} onClick={() => onChange({ ...look, tee: i })}>
-              <i style={{ background: TEE_COLORS[i]!.shirt }}><b style={{ background: TEE_COLORS[i]!.mark[0] }} /></i>
+              <span className="hs-tee-ic" aria-hidden="true"><i style={{ background: TEE_COLORS[i]!.shirt }}><b style={{ background: TEE_COLORS[i]!.mark[0] }} /></i></span>
               <span>{item.name}</span>
             </button>
           ))}
@@ -1238,7 +1238,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
               <>
                 <p className="hs-summary hs-product"><PixelIcon name="shield" size={16} />Cada pieza: Mono echa más ratas solo · ratas echadas: <b>{meta.ratsStopped}</b></p>
                 <ul className="hs-gear">
-                  {SECURITY_GEAR.map((item) => {
+                  {[...SECURITY_GEAR].sort((a, b) => a.cost - b.cost).map((item) => {
                     const owned = (state.gear ?? []).includes(item.id)
                     return (
                       <li key={item.id}>
@@ -1287,7 +1287,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                       <small>{fmt(l.have)}/{fmt(l.target)}</small>
                     </div>
                     <button type="button" disabled={l.claimed || !l.done} onClick={() => claimL(l.logro.id)}>
-                      {l.claimed ? <PixelIcon name="trophy" size={16} /> : <><PixelIcon name="coin" size={14} />{fmt(l.logro.reward)}</>}
+                      {l.claimed ? <PixelIcon name="trophy" size={16} /> : <><PixelIcon name="coin" size={14} />{fmt(l.reward)}</>}
                     </button>
                   </li>
                 ))}
@@ -1297,7 +1297,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
 
         {sheet === "estudio" && (
           <div className="hs-sheet" role="dialog" aria-label="Tu estudio">
-            <header><h3>Tu estudio · {venueFor(meta.tours).name}</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
+            <header><h3>{meta.tours ? `De gira · ${venueFor(meta.tours).name}` : "Tu estudio"}</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
             <h4 className="hs-sub">Color de pared</h4>
             <div className="hs-walls" role="group" aria-label="Color de pared">
               {WALLS.map((w, i) => (
@@ -1306,7 +1306,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             </div>
             <h4 className="hs-sub">Decorar · {Object.keys(meta.deco).length}/{decoSpots().length} rincones</h4>
             <div className="hs-deco-zones" role="group" aria-label="Espacio a decorar">
-              {ZONES.filter((z) => state.stations[z.id]?.unlocked).map((z) => (
+              {IDLE_CONFIG.stations.map((st) => ZONES.find((z) => z.id === st.id)).filter((z): z is (typeof ZONES)[number] => !!z && !!state.stations[z.id]?.unlocked).map((z) => (
                 <button key={z.id} type="button" className={decoZone === z.id ? "is-on" : ""} onClick={() => { setDecoZone(z.id); setDecoSpotId(null) }}>{z.name}</button>
               ))}
             </div>
