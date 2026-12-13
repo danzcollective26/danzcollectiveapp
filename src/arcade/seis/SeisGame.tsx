@@ -8,6 +8,7 @@ import { chooseSeisBack, readSeisProgress, recordSeisResult, unlockedBacks } fro
 import YeppoMascot from '../../yeppo/YeppoMascot'
 import { SPECIAL_INFO } from './cardInfo'
 import { Card, CardBack, ColorPip, SPECIAL_QUIP } from './cardArt'
+import { diffTable, playCue, seisMuted, setSeisMuted } from './feel.ts'
 import './seis.css'
 
 const LENGTHS = [{ id: 'full', name: 'MESA COMPLETA', note: 'Hasta que alguien se quede sin cartas.' }, { id: 'quick', name: 'RÁPIDA · 3 MIN', note: 'Al acabar el tiempo gana quien tenga menos cartas. Solo práctica.' }]
@@ -71,6 +72,13 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const live = useRef<SeisState | null>(null)
   const alive = useRef(true)
   live.current = match
+  // SE-JUICE: sound, vibration and the SEIS / rooster moments come from diffing each table change.
+  const [muted, setMuted] = useState(seisMuted)
+  const [moment, setMoment] = useState<{ kind: 'seis' | 'rooster'; who: number; key: number } | null>(null)
+  const [wave, setWave] = useState(0)
+  const [landFrom, setLandFrom] = useState<'me' | 'rival'>('rival')
+  const seen = useRef<SeisState | null>(null)
+  const momentTimer = useRef<number | null>(null)
 
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   useEffect(() => {
@@ -114,6 +122,23 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     })()
     return () => abort.abort()
   }, [match, auth.client])
+
+  useEffect(() => {
+    const prev = seen.current
+    seen.current = match
+    if (!match) return
+    const fx = diffTable(prev, match)
+    if (fx.from !== null) setLandFrom(match.names ? 'me' : fx.from === 0 ? 'me' : 'rival')
+    if (fx.cues.includes('color')) setWave(w => w + 1)
+    const who = fx.seis ?? fx.rooster
+    if (who !== null) {
+      setMoment({ kind: fx.seis !== null ? 'seis' : 'rooster', who, key: match.step })
+      if (momentTimer.current) window.clearTimeout(momentTimer.current)
+      momentTimer.current = window.setTimeout(() => setMoment(null), reduced ? 1200 : 1700)
+    }
+    fx.cues.forEach(cue => playCue(cue))
+  }, [match, reduced])
+  useEffect(() => () => { if (momentTimer.current) window.clearTimeout(momentTimer.current) }, [])
 
   // SE1 quick game: the countdown stops while paused, in the tutorial or once the table is over.
   useEffect(() => {
@@ -220,8 +245,8 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   }
   const startHold = () => { setHolding(true); if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = window.setTimeout(reveal, reduced ? 0 : HOLD_MS) }
   const stopHold = () => { setHolding(false); if (holdTimer.current) { window.clearTimeout(holdTimer.current); holdTimer.current = null } }
-  return <section className="seis-table" data-back={progress.back} aria-label="Partida de SEIS" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setPaused(true) } }}>
-    <header className="seis-top"><div><small>DE LA MAÑANA, QUÉ JALEO</small><h1>SEIS</h1></div>{quickLeft !== null && <span className={`seis-clock${quickLeft <= 30000 ? ' is-low' : ''}`} aria-label="Tiempo de la partida rápida">{Math.floor(Math.ceil(quickLeft / 1000) / 60)}:{String(Math.ceil(quickLeft / 1000) % 60).padStart(2, '0')}</span>}<div><button type="button" aria-label="Cómo se juega" onClick={() => { setPaused(true); setTutorial(0) }}>?</button><button type="button" onClick={() => setPaused(true)}>PAUSA</button><button type="button" onClick={onBack}>SALIR</button></div></header>
+  return <section className="seis-table" data-back={progress.back} style={{ ['--tint' as string]: COLOR_HEX[match.color] }} aria-label="Partida de SEIS" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setPaused(true) } }}>
+    <header className="seis-top"><div><small>DE LA MAÑANA, QUÉ JALEO</small><h1>SEIS</h1></div>{quickLeft !== null && <span className={`seis-clock${quickLeft <= 30000 ? ' is-low' : ''}`} aria-label="Tiempo de la partida rápida">{Math.floor(Math.ceil(quickLeft / 1000) / 60)}:{String(Math.ceil(quickLeft / 1000) % 60).padStart(2, '0')}</span>}<div><button type="button" className="seis-mute" aria-pressed={muted} aria-label={muted ? 'Activar sonido y vibración' : 'Silenciar sonido y vibración'} onClick={() => { setSeisMuted(!muted); setMuted(!muted) }}>{muted ? '🔇' : '🔊'}</button><button type="button" aria-label="Cómo se juega" onClick={() => { setPaused(true); setTutorial(0) }}>?</button><button type="button" onClick={() => setPaused(true)}>PAUSA</button><button type="button" onClick={onBack}>SALIR</button></div></header>
     <div className="seis-rivals">{others.map((seatIndex, index) => {
       const seat = match.players[seatIndex], active = match.current === seatIndex && match.phase !== 'over'
       const persona = hot ? null : personaOf(seatIndex)
@@ -234,11 +259,11 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     <div className="seis-yeppo" role="status"><span className="seis-yeppo-face" aria-hidden="true"><YeppoMascot expression="wink" /></span><p>{match.log.at(-1) ?? 'Yeppo baraja.'}</p></div>
     <div className="seis-board">
       <button type="button" className={`seis-deck seis-back${yourTurn && !legal.length ? ' is-next' : ''}`} disabled={!yourTurn} onClick={() => act('d')} aria-label={`Robar del mazo (${match.deck.length} cartas)`}><CardBack /><span>ROBAR</span><small>{match.deck.length}</small></button>
-      <div className="seis-pile" data-dir={match.direction} style={{ ['--pile' as string]: COLOR_HEX[match.color] }}>
+      <div className="seis-pile" data-dir={match.direction} data-from={landFrom} style={{ ['--pile' as string]: COLOR_HEX[match.color] }}>
         <svg className="seis-orbit" viewBox="0 0 200 200" aria-hidden="true"><defs><marker id="seis-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker></defs><path d="M100 12a88 88 0 0 1 76 44" markerEnd="url(#seis-arrow)" /><path d="M188 100a88 88 0 0 1-44 76" markerEnd="url(#seis-arrow)" /><path d="M100 188a88 88 0 0 1-76-44" markerEnd="url(#seis-arrow)" /><path d="M12 100a88 88 0 0 1 44-76" markerEnd="url(#seis-arrow)" /></svg>
         {match.discard[2] !== undefined && <span className="seis-under u2"><Card id={match.discard[2]} /></span>}
         {match.discard[1] !== undefined && <span className="seis-under u1"><Card id={match.discard[1]} /></span>}
-        {match.discard[0] !== undefined && <span className="seis-top-card" key={match.discard[0]}><Card id={match.discard[0]} big /></span>}
+        {match.discard[0] !== undefined && <span className={`seis-top-card${cardOf(match.discard[0]).special ? ' is-special' : ''}`} key={match.discard[0]} style={{ ['--tilt' as string]: `${(match.discard[0] * 37) % 7 - 3}deg` }}><Card id={match.discard[0]} big /></span>}
         {match.discard[0] !== undefined && cardOf(match.discard[0]).special && match.discard.length > 1 && <p className="seis-quip" key={`q${match.discard[0]}-${match.step}`} aria-hidden="true">{SPECIAL_QUIP[cardOf(match.discard[0]).special!]}</p>}
         <p className="seis-color"><ColorPip color={match.color} />COLOR <b>{colorName(match.color)}</b>{match.lock ? <> · SOLO <b>{symbolName(match.lock).toUpperCase()}</b></> : null}</p>
       </div>
@@ -266,6 +291,9 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       <button type="button" className={`seis-hold${holding ? ' is-holding' : ''}`} style={{ ['--hold' as string]: `${HOLD_MS}ms` }} onPointerDown={startHold} onPointerUp={stopHold} onPointerLeave={stopHold} onPointerCancel={stopHold} onContextMenu={event => event.preventDefault()} onClick={event => { if (event.detail === 0) reveal() }}><i aria-hidden="true" /><span>SOY {nameOf(match, controller)}</span><small>MANTÉN PULSADO PARA VER MIS CARTAS</small></button>
       <p className="seis-pass-warn">Solo {nameOf(match, controller)} pulsa. Si lo pulsa otra persona: <b>MULTA DEL PORTERO</b>, roba {PEEK_FINE} y pierde su próximo turno. Si te llega el móvil con tus cartas ya a la vista, pulsa «¡Me las han destapado!».</p>
     </div>}
+    {wave > 0 && <i className="seis-wave" key={`w${wave}`} aria-hidden="true" style={{ ['--wave' as string]: COLOR_HEX[match.color] }} />}
+    {moment?.kind === 'seis' && <div className="seis-party" key={`s${moment.key}`} aria-hidden="true" style={{ ['--pc' as string]: hot ? PLAYER_COLOR[moment.who] : moment.who === 0 ? '#c8f04a' : RIVAL_COLOR[(moment.who - 1) % 3] }}><i className="seis-beams" /><img src="/brand/danz-flower.svg" alt="" /><b>¡SEIS!</b><small>{!hot && moment.who === 0 ? 'TE QUEDA UNA. QUE TIEMBLE LA MESA.' : `A ${nameOf(match, moment.who)} LE QUEDA UNA`}</small></div>}
+    {moment?.kind === 'rooster' && <div className="seis-rooster" key={`r${moment.key}`} aria-hidden="true"><span>🐓</span><b>SEIS IN THE MORNING…</b><small>{!hot && moment.who === 0 ? '…y tú dormido. +2 cartas.' : `…y ${nameOf(match, moment.who)} dormido. +2 cartas.`}</small></div>}
     {paused && match.phase !== 'over' && tutorial === null && <div className="seis-over"><h2>PAUSA</h2><p>La mesa espera. Al volver de otra aplicación también se para.</p><button type="button" className="seis-call" onClick={() => setPaused(false)}>SEGUIR</button><button type="button" onClick={onBack}>SALIR</button></div>}
     {tutorial !== null && <div className="seis-over seis-tutorial" role="dialog" aria-modal="true" aria-label="Cómo se juega"><p className="seis-tut-icon" aria-hidden="true">{TUTORIAL[tutorial].icon}</p><h2>{TUTORIAL[tutorial].title}</h2><p>{TUTORIAL[tutorial].text}</p>{tutorial < TUTORIAL.length - 1 ? <button type="button" className="seis-call" onClick={() => setTutorial(tutorial + 1)}>SIGUIENTE →</button> : <button type="button" className="seis-call" onClick={() => { closeTutorial(); setPaused(false) }}>¡A JUGAR!</button>}<button type="button" onClick={() => { closeTutorial(); setPaused(false) }}>SALTAR</button></div>}
   </section>

@@ -745,6 +745,13 @@ de pendientes conservan su estado.
   - Especiales: 14 personajes con cara (vasos que brindan, altavoz cabreado, resaca con bolsa de hielo, Jack gordo…), animación en la mesa y una frase con chiste cuando caen y en su ficha.
   - Pasa el móvil (2-4 personas, sin IA ni DANZPOINTS): cortina a pantalla completa con «QUIÉN → A QUIÉN», botón «SOY …» que hay que mantener pulsado, etiqueta «MANO DE …» y botón «¡Me las han destapado!» para multar a quien miró. Motor: `createHotseat`, `nameOf`, acción `x<asiento>`; la partida en solitario y su repetición en servidor no cambian.
 
+## SEIS — revisión del sector y sensación al jugar (SE-JUICE, 13/12/2026)
+
+- Petición del propietario (13/12): revisión a fondo comparando con juegos de cartas de móvil y de mesa, opinión y propuestas. Entregada como documento «SEIS: revisión a fondo y propuestas de mejora» (Claude Docs). No tocar la portada: la hace el propietario con otra herramienta.
+- Implementado ahora (prioridades 1-3 del documento): sonido generado en el navegador y vibración por jugada (carta, especial, robar, cambio de color, SEIS, olvido y victoria) con botón 🔊/🔇 en la mesa (`danz-seis-muted`, respeta también el silencio general); carta que vuela al montón desde tu mano o desde arriba con giro propio y temblor en las especiales; onda y tinte del tapete al cambiar de color; pantalla «¡SEIS!» con flor y luces de cinco colores; gallo «SEIS IN THE MORNING… y tú dormido» al callarse el SEIS. Lógica en `src/arcade/seis/feel.ts` (`diffTable`), sin cambiar el motor ni la repetición en servidor.
+- Estado: probado en local (npm test 368/368; Playwright SEIS 12/12; build correcto; capturas de fiesta, gallo y onda). Pendiente: comprobar sonido y vibración en un móvil real (no probado en dispositivo).
+- Propuesto y sin hacer: modo básico con presentación de personajes, reglas de casa solo en amistosas, premios de broma al final, reacciones en pasa el móvil, reto diario, logros con dorsos y tapetes desbloqueables, parejas 2 contra 2.
+
 ## MANAGER HEIST — extracción y bluff (MH01), 16/11
 
 Implementado en `feature/manager-heist`. No está publicado. Es un MVP jugable
