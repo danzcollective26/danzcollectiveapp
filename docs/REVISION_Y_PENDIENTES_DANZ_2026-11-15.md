@@ -850,3 +850,14 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
   - Rendimiento con CPU ×4 en Chromium sin pantalla: p50 16,7 ms, p95 66–83 ms, sin regresión clara. No es un teléfono físico.
 - **Pruebas:** `npm test` 381/381, `npm run build` OK, Playwright SEIS 12/12.
 - **Pendiente:** probar en un móvil real (música, vibración, compartir).
+
+### SE-TOYS: últimas propuestas de la revisión (2026-12-13)
+- **Petición:** "Sigamos": terminar lo que quedaba del documento de revisión.
+- **Hecho:**
+  - Reloj de turno opcional (10 s) en pasa el móvil, `danz-seis-clock-v1`. Empieza cuando la persona ve sus cartas y se reinicia tras una pausa. Al acabarse: en juego roba, en el SEIS se lo calla (gallo) y en otras elecciones decide la IA. Avisa con un tic en los 3 últimos segundos.
+  - Grito del SEIS personalizable en ESTILO, `danz-seis-shout-v1`. Hay 6 frases, desbloqueadas por victorias, SEIS perfecto y logros. Sale en la fiesta del SEIS y en el botón de cantar.
+  - Juguetes en el tapete: vinilo con scratch, vaso que tintinea y bola de discoteca. Solo hacen sonido y animación, nunca tocan la partida. Se ocultan en pantallas de menos de 700 px de alto.
+  - Especiales holográficos: más o menos 1 de cada 6 especiales sale con brillo; es solo estético y cambia en cada partida.
+  - Nada de esto se aplica a la partida con premio ni a su repetición en el servidor.
+- **Pruebas:** `npm test` 382/382, build correcto, Playwright SEIS 12/12. Con un script de navegador se comprobó que el reloj pasa el turno al llegar a 0 (390×844, 360×740, 320×568).
+- **Pendiente:** probar sonidos y juguetes en un móvil real.

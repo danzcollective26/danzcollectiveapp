@@ -157,3 +157,27 @@ export function earnedLogros(game: LogroInput): LogroId[] {
   if (game.won && game.daily) out.push('reto')
   return out
 }
+
+/** SE-TOYS: SEIS shouts, unlocked by playing. Purely cosmetic. */
+export const SHOUTS = [
+  { id: 'seis', text: '¡SEIS!', need: 'Siempre disponible.', open: () => true },
+  { id: 'morning', text: '¡SEIS IN THE MORNING!', need: 'Gana 1 partida.', open: (p: SeisProgress) => p.wins >= 1 },
+  { id: 'flor', text: '¡FLOR Y FUERA!', need: 'Gana con un SEIS perfecto.', open: (p: SeisProgress) => p.perfect >= 1 },
+  { id: 'tiembla', text: '¡QUE TIEMBLE LA MESA!', need: 'Gana 3 partidas.', open: (p: SeisProgress) => p.wins >= 3 },
+  { id: 'portero', text: '¡ABRE EL PORTERO!', need: 'Consigue 3 logros.', open: (_: SeisProgress, logros: number) => logros >= 3 },
+  { id: 'after', text: '¡ESTO NO ACABA AQUÍ!', need: 'Consigue 6 logros.', open: (_: SeisProgress, logros: number) => logros >= 6 },
+] as const
+const SHOUT_KEY = 'danz-seis-shout-v1'
+export function readShout(progress: SeisProgress, logros: number): string {
+  let id = 'seis'
+  try { id = localStorage.getItem(SHOUT_KEY) ?? 'seis' } catch { /* optional */ }
+  const item = SHOUTS.find(shout => shout.id === id)
+  return item && item.open(progress, logros) ? item.id : 'seis'
+}
+export function chooseShout(progress: SeisProgress, logros: number, id: string) {
+  const item = SHOUTS.find(shout => shout.id === id)
+  if (!item || !item.open(progress, logros)) return readShout(progress, logros)
+  try { localStorage.setItem(SHOUT_KEY, id) } catch { /* optional */ }
+  return id
+}
+export const shoutText = (id: string) => SHOUTS.find(shout => shout.id === id)?.text ?? '¡SEIS!'

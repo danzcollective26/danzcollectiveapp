@@ -403,3 +403,29 @@
 @media(min-width:800px) and (min-height:760px){.seis-table .seis-hand{--cw:96px}}
 @media(max-width:400px){.seis-top>div:first-child small{display:none}.seis-table .seis-top button{min-width:40px;padding:0 8px;font-size:11px}.seis-top div{gap:5px}.seis-top h1{font-size:24px}}
 .seis-table .seis-hand[data-wide]{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%)}
+
+/* SE-TOYS: turn clock, SEIS shouts, table toys and holographic specials. */
+.seis-turnclock{position:relative;margin-left:auto;display:inline-grid;place-items:center;min-width:58px;padding:4px 10px 6px;border-radius:999px;border:2px solid var(--pc,#c8f04a);background:#000b;color:#fbf6e9;font:900 14px/1 system-ui,sans-serif;overflow:hidden}
+.seis-turnclock::after{content:'';position:absolute;left:0;bottom:0;height:3px;width:calc(var(--left) * 100%);background:var(--pc,#c8f04a)}
+.seis-turnclock.is-low{border-color:#ff3d6e;color:#ff8aa6;animation:seis-tick .5s ease-in-out infinite alternate}.seis-turnclock.is-low::after{background:#ff3d6e}
+@keyframes seis-tick{to{transform:scale(1.08)}}
+.seis-party b[data-long]{font-size:clamp(30px,9vw,64px);max-width:92vw;text-align:center}
+.seis-shouts{display:grid;gap:8px;margin-top:14px}
+.seis-shouts>small{font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.08em;opacity:.8}
+.seis-shouts button{display:grid;gap:2px;text-align:left;text-transform:none}
+.seis-shouts button b{font:900 13px/1.2 system-ui,sans-serif}
+.seis-shouts button span{font:600 11px/1.3 system-ui,sans-serif;opacity:.75}
+.seis-board{position:relative}
+.seis-toys{position:absolute;right:0;bottom:0;display:flex;flex-direction:column;gap:4px;z-index:3}
+.seis-toys button{width:34px;height:34px;padding:0;border:0;border-radius:50%;background:#0007;box-shadow:inset 0 0 0 1px #fbf6e933;font-size:18px;line-height:34px;cursor:pointer}
+.seis-toys button span{display:inline-block}
+.seis-toys button[data-on][data-toy=vinyl] span{animation:seis-toy-spin .5s cubic-bezier(.3,1.5,.5,1)}
+.seis-toys button[data-on][data-toy=glass] span{animation:seis-toy-clink .45s ease}
+.seis-toys button[data-on][data-toy=ball] span{animation:seis-toy-ball .8s ease}
+@keyframes seis-toy-spin{0%{transform:rotate(0)}45%{transform:rotate(-200deg)}100%{transform:rotate(360deg)}}
+@keyframes seis-toy-clink{0%,100%{transform:rotate(0)}30%{transform:rotate(-18deg) scale(1.15)}60%{transform:rotate(10deg)}}
+@keyframes seis-toy-ball{0%{transform:scale(1);filter:none}40%{transform:scale(1.3) rotate(20deg);filter:drop-shadow(0 0 8px #fff) drop-shadow(0 0 16px #ff5c8a)}100%{transform:scale(1);filter:none}}
+[data-holo] .seis-card::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 15%,#ff78c8b0 30%,#fff6 38%,#78f0ffb0 46%,#dcff78b0 60%,transparent 78%),repeating-linear-gradient(45deg,#fff1 0 2px,transparent 2px 6px);background-size:300% 100%,auto;mix-blend-mode:hard-light;opacity:.7;animation:seis-foil 2.6s ease-in-out infinite alternate}
+@keyframes seis-foil{0%{background-position:0 0,0 0}100%{background-position:100% 0,0 0}}
+@media(prefers-reduced-motion:reduce){[data-holo] .seis-card::after{animation:none;background-position:50% 0}.seis-turnclock.is-low{animation:none}}
+@media(max-height:700px){.seis-toys{display:none}}

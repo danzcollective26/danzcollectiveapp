@@ -2,7 +2,7 @@ import { delightMuted } from '../../feel/sounds.ts'
 import { cardOf, type SeisState } from './engine.ts'
 
 /** SE-JUICE: how a table change should feel. Pure, so the tests can check it without a browser. */
-export type SeisCue = 'card' | 'special' | 'draw' | 'color' | 'seis' | 'rooster' | 'win'
+export type SeisCue = 'card' | 'special' | 'draw' | 'color' | 'seis' | 'rooster' | 'win' | 'tick'
 export type SeisFx = { cues: SeisCue[]; seis: number | null; rooster: number | null; from: number | null }
 
 export function diffTable(prev: SeisState | null, next: SeisState): SeisFx {
@@ -35,7 +35,7 @@ export function setSeisMuted(value: boolean) {
 }
 
 const PULSES: Partial<Record<SeisCue, number | number[]>> = {
-  card: 8, special: [14, 30, 26], color: 10, seis: [30, 40, 30, 40, 90], rooster: [90, 60, 90], win: [20, 40, 20, 40, 120],
+  card: 8, tick: 6, special: [14, 30, 26], color: 10, seis: [30, 40, 30, 40, 90], rooster: [90, 60, 90], win: [20, 40, 20, 40, 120],
 }
 
 let audio: AudioContext | null = null
@@ -91,7 +91,25 @@ export function playCue(cue: SeisCue) {
     if (cue === 'rooster') {
       ;[[700, 900, 0, 0.09], [900, 1250, 0.11, 0.09], [1250, 1150, 0.22, 0.12], [1150, 620, 0.36, 0.34]].forEach(([a, b, at, len]) => tone(ctx, 'sawtooth', a, b, t + at, len, 0.022))
     }
+    if (cue === 'tick') tone(ctx, 'square', 1400, 1400, t, 0.04, 0.02)
     if (cue === 'win') [392, 523, 659, 784, 1047].forEach((hz, i) => tone(ctx, 'triangle', hz, hz, t + i * 0.09, 0.34, 0.04))
+  } catch { /* Audio is optional. */ }
+}
+
+/** SE-TOYS: the table toys (vinyl scratch, glass clink, disco ball sparkle). Sound only, never the game. */
+export type SeisToy = 'vinyl' | 'glass' | 'ball'
+export function playToy(toy: SeisToy) {
+  if (seisMuted()) return
+  try {
+    const ctx = context()
+    if (!ctx) return
+    const t = ctx.currentTime + 0.01
+    if (toy === 'vinyl') {
+      noise(ctx, t, 0.12, 0.45, 1800); noise(ctx, t + 0.13, 0.1, 0.4, 900)
+      tone(ctx, 'sawtooth', 220, 620, t, 0.12, 0.03); tone(ctx, 'sawtooth', 620, 180, t + 0.13, 0.11, 0.03)
+    }
+    if (toy === 'glass') { tone(ctx, 'sine', 2350, 2330, t, 0.9, 0.05); tone(ctx, 'sine', 3520, 3500, t, 0.6, 0.025); tone(ctx, 'sine', 5150, 5100, t, 0.35, 0.012) }
+    if (toy === 'ball') [1568, 2093, 2637, 3136].forEach((hz, i) => tone(ctx, 'triangle', hz, hz * 1.01, t + i * 0.06, 0.22, 0.018))
   } catch { /* Audio is optional. */ }
 }
 
