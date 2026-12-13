@@ -184,6 +184,43 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
     const string=new THREE.InstancedMesh(new THREE.SphereGeometry(1.3,6,4),white,bulbs.length),m=new THREE.Matrix4()
     bulbs.forEach((b,i)=>{m.makeTranslation(b.x,b.y,b.z);string.setMatrixAt(i,m)});string.castShadow=false;scene.add(string)
   }
+  if(track.id==='dock'){
+    // The last ferry, moored past the north stand, and a container crane on its own pier.
+    const hull=new THREE.MeshStandardMaterial({color:'#e9e4d6',roughness:.5}),stripe=new THREE.MeshStandardMaterial({color:'#1d3c4a',roughness:.6}),glass=neonMaterial('#ffd9a0',glow*.5)
+    const ferry=new THREE.Group();ferry.position.set(-120,-26,-585)
+    ferry.add(box(380,22,70,stripe,0,8,0,8),box(372,10,66,hull,0,22,0,4),box(250,18,56,hull,-20,36,0,4),box(160,14,46,hull,-30,52,0,4),box(60,26,14,stripe,40,70,0,3))
+    for(const y of [36,52])for(const side of [-1,1])ferry.add(box(y===36?230:140,3,1,glass,-25,y+2,side*(y===36?28.4:23.4),.3))
+    const funnel=mesh(new THREE.PlaneGeometry(56,18),new THREE.MeshBasicMaterial({map:signTexture('ÚLTIMO FERRY','DANZ · 06:00',track.accent),side:THREE.DoubleSide}),40,72,7.2);funnel.castShadow=false;ferry.add(funnel)
+    ferry.userData.bob=ferry.position.y;scene.add(ferry);spin.push(ferry)
+    const crane=new THREE.Group();crane.position.set(660,-26,-330);crane.rotation.y=Math.PI/4
+    const yellow=new THREE.MeshStandardMaterial({color:'#f2b632',roughness:.55,metalness:.3})
+    crane.add(box(90,8,140,stripe,0,4,0,2))
+    for(const [x,z] of [[-30,-50],[30,-50],[-30,50],[30,50]])crane.add(box(6,150,6,yellow,x,82,z,1))
+    crane.add(box(70,8,110,yellow,0,150,0,1),box(260,8,10,yellow,-60,162,0,1),box(10,30,10,yellow,0,180,0,1))
+    const beacon=mesh(new THREE.SphereGeometry(3,8,6),neonMaterial('#ff4b4b',glow),-188,166,0);crane.add(beacon);scene.add(crane)
+  }
+  if(track.id==='backstage'){
+    // A lighting truss with four moving heads sweeping the infield, and stacks of flightcases.
+    const spot=[[650,240],[680,230],[600,250],[700,260]].find(([x,z])=>clearOfRoad(track,x,z,60))
+    if(spot){
+      const rig=new THREE.Group();rig.position.copy(point(spot[0],spot[1]))
+      for(const [x,z] of [[-22,-22],[22,-22],[22,22],[-22,22]])rig.add(box(3,70,3,steel,x,35,z,.4))
+      for(const side of [-1,1])rig.add(box(50,3,3,steel,0,70,side*22,.4),box(3,3,50,steel,side*22,70,0,.4))
+      const beam=new THREE.MeshBasicMaterial({map:glowTexture([[0,'rgba(255,255,255,0.5)'],[.5,'rgba(255,255,255,0.12)'],[1,'rgba(0,0,0,0)']]),color:track.accent,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide})
+      for(const [x,z] of [[-22,-22],[22,-22],[22,22],[-22,22]]){
+        const head=new THREE.Group();head.position.set(x,66,z);head.add(box(7,7,7,steel,0,0,0,1.5))
+        const cone=mesh(new THREE.ConeGeometry(26,110,16,1,true),beam,0,-55,0);cone.castShadow=cone.receiveShadow=false;head.add(cone);head.rotation.z=.5;head.userData.sweep=true;rig.add(head);spin.push(head)
+      }
+      scene.add(rig)
+    }
+    const caseMat=new THREE.MeshStandardMaterial({color:'#15191c',roughness:.55}),edge=new THREE.MeshStandardMaterial({color:'#b7c0bb',metalness:.85,roughness:.25})
+    for(const [x,z] of [[560,250],[760,245],[420,250],[230,330]]){
+      if(!clearOfRoad(track,x,z,40))continue
+      const stack=new THREE.Group();stack.position.copy(point(x,z))
+      for(let n=0;n<3;n++){stack.add(box(26,12,18,caseMat,(n%2)*5,6+n*12,0,1.2),box(27,1.2,19,edge,(n%2)*5,12+n*12,0,.3))}
+      const label=mesh(new THREE.PlaneGeometry(22,7),new THREE.MeshBasicMaterial({map:signTexture('DANZ','FRÁGIL',track.accent)}),0,18,9.2);label.castShadow=false;stack.add(label);scene.add(stack)
+    }
+  }
   return {spin,neon}
 }
 const angleBetween=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
@@ -505,7 +542,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       if(paddock.led.last!==text+sub){paddock.led.last=text+sub;paddock.led.draw(text,sub)}
     }
     smoke?.step(now)
-    if(!reduced.matches){venueArt.sea.offset.set(now*.000006,now*.000004);landmarks?.spin.forEach((o,i)=>{if(o instanceof THREE.Mesh&&o.geometry.type==='PlaneGeometry'){const map=(o.material as THREE.MeshStandardMaterial).map;map?.offset.set(now*.00004,0)}else o.rotation.y=now*(i%2?.0009:.0021)})}
+    if(!reduced.matches){venueArt.sea.offset.set(now*.000006,now*.000004);landmarks?.spin.forEach((o,i)=>{if(o instanceof THREE.Mesh&&o.geometry.type==='PlaneGeometry'){const map=(o.material as THREE.MeshStandardMaterial).map;map?.offset.set(now*.00004,0)}else if(o.userData.bob!==undefined){o.position.y=o.userData.bob+Math.sin(now*.0012)*1.6;o.rotation.x=Math.sin(now*.0009)*.012}else if(o.userData.sweep){o.rotation.y=now*.0011+i*Math.PI/2;o.rotation.z=.45+Math.sin(now*.0017+i)*.25}else o.rotation.y=now*(i%2?.0009:.0021)})}
     if(celebration){
       if(s.cars[0].finishedAt===null)celebrated=false
       else if(!celebrated){celebrated=true;if(!reduced.matches)celebration.fire(new THREE.Vector3(s.cars[0].x-500,5,s.cars[0].y-360),now)}
