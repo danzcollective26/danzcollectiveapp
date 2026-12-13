@@ -1,5 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { IDLE_CONFIG } from "../src/arcade/idle/idle-config.ts"
 import { createInitialState } from "../src/arcade/idle/idle-engine.ts"
 import { studioGoal, nextDoor } from "../src/arcade/idle/studio/goal.ts"
 
@@ -33,4 +34,15 @@ test("un puesto roto va primero", () => {
 test("el estante lleno manda a Envíos", () => {
   const state = { ...createInitialState(), goods: Array.from({ length: 30 }, () => good) }
   assert.equal(studioGoal(state).zoneId, "envios")
+})
+
+test("con Música Nv 60 el objetivo es la gira y antes se apunta a ella", () => {
+  const base = createInitialState()
+  const all = Object.fromEntries(IDLE_CONFIG.stations.map((st) => [st.id, { ...base.stations[st.id]!, unlocked: st.playable, level: 40, jobsCompleted: 3 }]))
+  const late = { ...base, currency: 0, stations: all }
+  const before = studioGoal(late)
+  assert.equal(before.kind, "grow")
+  assert.equal(before.need, 60)
+  const ready = { ...late, stations: { ...all, music: { ...all.music!, level: 60 } } }
+  assert.equal(studioGoal(ready).kind, "tour")
 })

@@ -6,7 +6,7 @@ import { IDLE_CONFIG, stationById } from "./idle-config.ts"
 import { DANZFLOR, euros, florByTitle, refreshDanzFlor, type FlorPiece } from "./danzflor.ts"
 import { hostLine, quipFor } from "./crew.ts"
 import { currentOrder } from "./orders.ts"
-import { PACK_SIZE, PRODUCERS, SHELF_LIMIT, OPERATOR_ROSTER, productName, shelfValue, unlockedOperators } from "./products.ts"
+import { PACK_SIZE, PRODUCERS, SHELF_LIMIT, OPERATOR_ROSTER, productName, productValue, shelfValue, unlockedOperators } from "./products.ts"
 import { CAST_KEY, TEES } from "./tees.ts"
 import {
   applyRaid,
@@ -77,7 +77,7 @@ import "./studio/studio.css"
 const SOUND = new StudioSound()
 const PIECE_ICON: Record<string, IconName> = { music: "disc", fashion: "tee", video: "clap", print: "trophy", sello: "stamp" }
 const TASK_ICON: Record<string, IconName> = { make: "box", pack: "gift", rat: "rat", upgrade: "up" }
-const GOAL_ICON: Record<StudioGoal["kind"], IconName> = { fix: "wrench", shelf: "box", first: "star", upgrade: "up", cash: "coin", make: "bolt", grow: "up", done: "star" }
+const GOAL_ICON: Record<StudioGoal["kind"], IconName> = { fix: "wrench", shelf: "box", first: "star", upgrade: "up", cash: "coin", make: "bolt", grow: "up", tour: "trophy", done: "star" }
 
 
 /** El juego ocupa toda la pantalla por encima de la app (y de Yeppo). */
@@ -255,6 +255,11 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   metaRef.current = meta
   const earned = useRef<Array<{ t: number; n: number }>>([])
   const nextVisit = useRef(0)
+  // fan VIP: aparece a ratos; si lo tocas, todo vende ×2 un minuto
+  const nextVip = useRef(0)
+  const vipUntil = useRef(0)
+  const [vipOffer, setVipOffer] = useState<number | null>(null)
+  const [vipLeft, setVipLeft] = useState(0)
   const coinRef = useRef<HTMLElement | null>(null)
 
   const updateMeta = (fn: (m: Meta) => Meta) => {
@@ -332,6 +337,10 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     let extra = 0
     if (result.shipped?.length) {
       extra = packBonus(result.shipped, before, metaRef.current)
+      if (performance.now() < vipUntil.current) {
+        const base = result.shipped.reduce((sum, g) => sum + productValue(g.tier), 0)
+        extra += base + extra
+      }
       if (extra > 0) result = { ...result, state: { ...result.state, currency: result.state.currency + extra } }
     }
     stateRef.current = result.state
@@ -600,7 +609,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           const names = ["Fan", "Clienta", "Vecino", "DJ invitada", "Mensajera", "Prima"]
           if (tile) {
             ctl.sendVisitor(`${names[Math.floor(Math.random() * names.length)]}${Math.floor(Math.random() * 99)}`, tile, 5000 + Math.random() * 6000)
-            const tip = salaTip(stateRef.current, metaRef.current)
+            const tip = salaTip(stateRef.current, metaRef.current) * (now < vipUntil.current ? 2 : 1)
             if (tip > 0) {
               addLoops(tip, zone.id, true)
               updateMeta((m) => ({ ...m, stats: { ...m.stats, tips: m.stats.tips + 1 } }))
@@ -610,6 +619,17 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         }
       }
       earned.current = earned.current.filter((e) => now - e.t < 60_000)
+      // fan VIP
+      if (!nextVip.current) nextVip.current = now + 100_000 + Math.random() * 60_000
+      if (now >= nextVip.current && now >= vipUntil.current) {
+        nextVip.current = now + 150_000 + Math.random() * 120_000
+        if (stateRef.current.stations.fashion?.unlocked) {
+          setVipOffer(now + 12_000)
+          blip(soundRef.current, 880, 0.12)
+        }
+      }
+      setVipOffer((offer) => (offer && now > offer ? null : offer))
+      setVipLeft(now < vipUntil.current ? Math.ceil((vipUntil.current - now) / 1000) : 0)
       // la rata
       if (now >= raidAt.current && !ctl.rat) {
         raidAt.current = now + raidDelay(stateRef.current, Math.random())
@@ -856,8 +876,19 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     say({ kind: "good", icon: "trophy", title: `Logro: ${logro?.label ?? ""}`, sub: `+${fmt(reward)} Loops` })
   }
 
+  const takeVip = () => {
+    vipUntil.current = performance.now() + 60_000
+    setVipOffer(null)
+    setVipLeft(60)
+    if (soundRef.current) SOUND.fanfare()
+    buzz(30)
+    updateMeta((m) => ({ ...m, stats: { ...m.stats, vip: m.stats.vip + 1 } }))
+    say({ kind: "good", icon: "star", title: "¡Fan VIP!", sub: "Todo vende ×2 durante 1 minuto" })
+  }
+
   const goTour = () => {
     const fresh = createInitialState()
+    earned.current = []
     stateRef.current = fresh
     setState(fresh)
     save(fresh, performance.now())
@@ -898,6 +929,10 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           className="hs-goal"
           aria-label={`Objetivo: ${goal.title}. ${goal.detail}`}
           onClick={() => {
+            if (goal.kind === "tour") {
+              setTourAsk(true)
+              return
+            }
             setSelected(goal.zoneId)
             setCard(true)
             const canvas = document.querySelector<HTMLCanvasElement>(".hs-canvas")
@@ -926,6 +961,15 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           )}
         </button>
 
+        {sheet || welcome || tourAsk ? null : vipLeft > 0 ? (
+          <div className="hs-vip is-on" role="status" aria-label={`Ventas por dos, quedan ${vipLeft} segundos`}>
+            <PixelIcon name="star" size={22} /><b>×2</b><small>{vipLeft} s</small>
+          </div>
+        ) : vipOffer ? (
+          <button type="button" className="hs-vip" onClick={takeVip} aria-label="Fan VIP: tócalo y todo vende por dos un minuto">
+            <PixelIcon name="star" size={26} /><b>VIP</b><small>tócame</small>
+          </button>
+        ) : null}
         <div className="hs-zoom">
           <button type="button" onClick={() => ctl.zoomBy(1)} aria-label="Acercar">+</button>
           <button type="button" onClick={() => ctl.zoomBy(-1)} aria-label="Alejar">−</button>
@@ -1169,19 +1213,30 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 )
               })}
             </ul>
+            <h4 className="hs-sub">Tu historial</h4>
+            <ul className="hs-statgrid">
+              {([
+                ["box", "Piezas", meta.stats.make],
+                ["coin", "Cajas", meta.stats.pack],
+                ["up", "Mejoras", meta.stats.upgrade],
+                ["rat", "Ratas fuera", meta.ratsStopped],
+                ["person", "Propinas", meta.stats.tips],
+                ["star", "Fans VIP", meta.stats.vip],
+                ["trophy", "Giras", meta.tours],
+                ["stamp", "Logros", meta.logros.length],
+              ] as Array<[IconName, string, number]>).map(([icon, label, n]) => (
+                <li key={label}><PixelIcon name={icon} size={16} /><b>{fmt(n)}</b><small>{label}</small></li>
+              ))}
+            </ul>
             <h4 className="hs-sub">Gira</h4>
             {canTour(state) ? (
-              tourAsk ? (
-                <div className="hs-tour">
-                  <p className="hs-summary">El estudio vuelve a empezar desde cero en {venueFor(meta.tours + 1).name}. Te quedas la colección y todo venderá ×{tourMultiplier(meta.tours + 1)}.</p>
-                  <button type="button" className="hs-buy" onClick={goTour}><span>Sí, nos vamos de gira</span></button>
-                  <button type="button" className="hs-ghost" onClick={() => setTourAsk(false)}>Mejor no</button>
-                </div>
-              ) : (
-                <button type="button" className="hs-buy" onClick={() => setTourAsk(true)}><span>Irse de gira a {venueFor(meta.tours + 1).name}<small>Empiezas de nuevo con ventas ×{tourMultiplier(meta.tours + 1)}</small></span></button>
-              )
+              <button type="button" className="hs-buy" onClick={() => setTourAsk(true)}><span>Irse de gira a {venueFor(meta.tours + 1).name}<small>Empiezas de nuevo con ventas ×{String(tourMultiplier(meta.tours + 1)).replace(".", ",")}</small></span></button>
             ) : (
-              <p className="hs-summary hs-product"><PixelIcon name="lock" size={14} />Música Nv {TOUR_LEVEL} · empiezas en otro local y todo vende más · giras: <b>{meta.tours}</b></p>
+              <div className="hs-tour-prog">
+                <p className="hs-summary hs-product"><PixelIcon name="trophy" size={14} />Con Música Nv {TOUR_LEVEL} te vas de gira: otro local y todo vende más · giras: <b>{meta.tours}</b></p>
+                <i className="hs-goal-bar"><b style={{ width: `${Math.round(((state.stations.music?.level ?? 0) / TOUR_LEVEL) * 100)}%` }} /></i>
+                <small>Música Nv {state.stations.music?.level ?? 0}/{TOUR_LEVEL}</small>
+              </div>
             )}
             <h4 className="hs-sub">¿Algo falla?</h4>
             {report ? (
@@ -1220,6 +1275,38 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 <button type="button" className="hs-go" onClick={() => { addLoops(welcome.loops, "envios"); setWelcome(null) }}>
                   Cobrar <PixelIcon name="coin" size={18} /> {fmt(welcome.loops)}
                 </button>
+              </div>
+            </div>
+          )
+        })()}
+
+        {tourAsk && canTour(state) && (() => {
+          const next = venueFor(meta.tours + 1)
+          const mult = String(tourMultiplier(meta.tours + 1)).replace(".", ",")
+          return (
+            <div className="hs-welcome hs-tourmodal" role="dialog" aria-label="Irse de gira">
+              <div style={{ borderColor: next.stripe }}>
+                <PixelIcon name="trophy" size={40} className="hs-welcome-ic" />
+                <span className="hs-kicker">GIRA {meta.tours + 1}</span>
+                <h3>Os vais a {next.name}</h3>
+                <div className="hs-welcome-loot"><strong style={{ color: next.stripe }}>×{mult}</strong></div>
+                <p>Todo lo que vendáis valdrá ×{mult}, para siempre.</p>
+                <div className="hs-tour-lists">
+                  <div>
+                    <b><PixelIcon name="check" size={14} /> Te quedas</b>
+                    <span>Colección · {meta.collection.length}</span>
+                    <span>Logros · {meta.logros.length}</span>
+                    <span>Tu look y tu color de pared</span>
+                  </div>
+                  <div>
+                    <b><PixelIcon name="clock" size={14} /> Empieza de cero</b>
+                    <span>Loops · {fmt(state.currency)}</span>
+                    <span>Niveles de los puestos</span>
+                    <span>Estante y encargos</span>
+                  </div>
+                </div>
+                <button type="button" className="hs-go" onClick={goTour}>Nos vamos de gira</button>
+                <button type="button" className="hs-ghost" onClick={() => setTourAsk(false)}>Todavía no</button>
               </div>
             </div>
           )

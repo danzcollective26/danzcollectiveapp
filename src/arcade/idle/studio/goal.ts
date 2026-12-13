@@ -2,6 +2,9 @@ import { IDLE_CONFIG, stationById, type IdleConfig } from "../idle-config.ts"
 import { levelCost, type IdleState } from "../idle-engine.ts"
 import { PACK_SIZE, SHELF_LIMIT, unlockedOperators } from "../products.ts"
 
+/** Nivel de Música con el que se puede salir de gira (igual que TOUR_LEVEL en meta). */
+const TOUR_AT = 60
+
 /** Lo único que el jugador tiene que hacer ahora, en palabras sencillas. */
 export type StudioGoal = {
   /** Frase corta con un verbo: «Graba en Música». */
@@ -11,7 +14,7 @@ export type StudioGoal = {
   /** Espacio donde se hace: la flecha del estudio apunta ahí. */
   zoneId: string
   /** Tipo de paso, para el icono. */
-  kind: "fix" | "shelf" | "first" | "upgrade" | "cash" | "make" | "grow" | "done"
+  kind: "fix" | "shelf" | "first" | "upgrade" | "cash" | "make" | "grow" | "tour" | "done"
   /** Progreso opcional (have de need). */
   have?: number
   need?: number
@@ -43,6 +46,9 @@ export function studioGoal(state: IdleState, config: IdleConfig = IDLE_CONFIG): 
     return { title: "Vacía el estante en Envíos", detail: "Lleno: nadie fabrica hasta que lo vacíes", zoneId: "envios", have: goods, need: SHELF_LIMIT, kind: "shelf", unit: "items" }
   }
   const music = state.stations.music
+  if ((music?.level ?? 0) >= TOUR_AT) {
+    return { title: "¡Gira lista!", detail: "Toca aquí: otro local y todo vende más", zoneId: "music", kind: "tour" }
+  }
   if ((music?.jobsCompleted ?? 0) === 0 && goods === 0 && state.currency === 0) {
     return { title: "Graba tu primer USB", detail: "Pulsa «Ir a grabar» abajo", zoneId: "music", have: 0, need: 1, kind: "first", unit: "items" }
   }
@@ -75,6 +81,10 @@ export function studioGoal(state: IdleState, config: IdleConfig = IDLE_CONFIG): 
       kind: "make",
       unit: "loops",
     }
+  }
+  if (music?.unlocked) {
+    const level = music.level
+    return { title: `Sube Música a Nv ${TOUR_AT}`, detail: "Al llegar te vas de gira: todo vende más", zoneId: "music", have: level, need: TOUR_AT, kind: "grow", unit: "nv" }
   }
   const growing = config.stations.find((station) => {
     const progress = state.stations[station.id]

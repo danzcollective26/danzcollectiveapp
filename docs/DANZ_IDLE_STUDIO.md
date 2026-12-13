@@ -72,3 +72,13 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
   en el estante. Si tú vas a Envíos, coges tú los mandos. Su llegada se celebra igual que un ×2.
 - Logros: 13 retos para siempre (fabricar, cobrar cajas, echar ratas, propinas, abrir todo, la
   colección, la primera gira…), en la hoja Tareas. Premio en Loops del juego, nunca DANZPOINTS.
+
+## Gira, fan VIP e historial
+
+- Cuando se abre todo, el panel «Siguiente paso» apunta a la gira (Música Nv 60). Al llegar dice
+  «¡Gira lista!» y al tocarlo sale una pantalla con el local nuevo, el multiplicador y qué te quedas
+  (colección, logros, look, pared) y qué empieza de cero (Loops, niveles, estante).
+- Fan VIP: desde que Moda está abierta, cada 2,5–4,5 min aparece una estrella «VIP · tócame» durante
+  12 s. Si la tocas, Envíos y propinas valen ×2 durante 1 minuto. Sin anuncios ni compras.
+  Hay un logro por atender a 5.
+- En Estudio, «Tu historial» suma piezas, cajas, mejoras, ratas, propinas, fans VIP, giras y logros.

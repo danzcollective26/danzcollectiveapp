@@ -38,11 +38,11 @@ export type Meta = {
   logros: string[]
 }
 
-export type Stats = { make: number; pack: number; rat: number; upgrade: number; tips: number }
-const STAT_KEYS = ["make", "pack", "rat", "upgrade", "tips"] as const
+export type Stats = { make: number; pack: number; rat: number; upgrade: number; tips: number; vip: number }
+const STAT_KEYS = ["make", "pack", "rat", "upgrade", "tips", "vip"] as const
 
 export function createMeta(now: number): Meta {
-  return { v: 1, lastSeen: now, tours: 0, collection: [], wall: 0, daily: { day: "", tasks: [] }, celebrated: {}, ratsStopped: 0, sound: true, guided: false, stats: { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0 }, logros: [] }
+  return { v: 1, lastSeen: now, tours: 0, collection: [], wall: 0, daily: { day: "", tasks: [] }, celebrated: {}, ratsStopped: 0, sound: true, guided: false, stats: { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0, vip: 0 }, logros: [] }
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">
@@ -79,7 +79,7 @@ export function parseMeta(raw: unknown, now: number): Meta {
 }
 
 function parseStats(raw: unknown): Stats {
-  const out: Stats = { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0 }
+  const out: Stats = { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0, vip: 0 }
   if (!raw || typeof raw !== "object") return out
   const r = raw as Record<string, unknown>
   for (const k of STAT_KEYS) {
@@ -261,6 +261,7 @@ export const LOGROS: Logro[] = [
   { id: "make-150", icon: "box", label: "Fabrica 150 piezas", target: 150, reward: 900, value: (m) => m.stats.make },
   { id: "tips-20", icon: "person", label: "Cobra 20 propinas en la Sala", target: 20, reward: 1_200, value: (m) => m.stats.tips },
   { id: "open-all", icon: "stamp", label: "Abre todo el estudio", target: IDLE_CONFIG.stations.filter((st) => st.playable).length, reward: 2_500, value: (_m, s) => opened(s) },
+  { id: "vip-5", icon: "star", label: "Atiende a 5 fans VIP", target: 5, reward: 1_500, value: (m) => m.stats.vip },
   { id: "crew-1", icon: "person", label: "Ficha a alguien (un puesto a Nv 30)", target: 30, reward: 4_000, value: (_m, s) => maxProducer(s) },
   { id: "pack-200", icon: "coin", label: "Cobra 200 cajas", target: 200, reward: 8_000, value: (m) => m.stats.pack },
   { id: "rat-30", icon: "rat", label: "Echa 30 ratas", target: 30, reward: 10_000, value: (m) => m.ratsStopped },
