@@ -1,4 +1,4 @@
-import { MAP, ROADS, ROAD_HALF, WALK, type Obstacle } from './cities.ts'
+import { barrioName, MAP, ROADS, ROAD_HALF, WALK, type Obstacle } from './cities.ts'
 import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
 import { PROPS, PROPS_PX_PER_UNIT, PROPS_URL } from './props3d.ts'
 import { bossesReady, bossSprite, castReady, castSprite, loadCast, reshirt, type BossSpriteName } from './sprites3d.ts'
@@ -39,6 +39,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0
   let vignette: CanvasGradient | null = null, hurtGlow: CanvasGradient | null = null
   const fx: Fx[] = [], parts: Particle[] = [], lights: Light[] = []
+  let barrioNow = '', barrioToast: { text: string; t: number } | null = null
   let banner: { text: string; t: number; kicker: string; color: string } | null = null, uiUsed = true
   // Zombis drawn last frame, so the ones that vanish can tumble away instead of popping out.
   type Seen = { b: { canvas: HTMLCanvasElement; ax: number; ay: number }; x: number; y: number }
@@ -170,7 +171,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   groundImg.src = '/arcade/mike-money/ground-3d-v1.webp'
   let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = [], lamps: { x: number; y: number; color: string }[] = []
   function setupCity(g: Game) {
-    cityKey = g.city.id; groundDirty = true; obstacleCache.clear()
+    cityKey = g.city.id; groundDirty = true; obstacleCache.clear(); barrioNow = ''
     const rnd = seeded(g.city.id === 'madrid' ? 1983 : 2008)
     groundPattern = ctx.createPattern(groundTile(g.city.id, rnd), 'repeat')
     groundPattern?.setTransform(new DOMMatrix().scaleSelf(0.62))
@@ -374,8 +375,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
 
     // Speech bubbles and big text sit above the night so they always read.
     // The top layer is only touched when something is on it.
+    { const b = barrioName(g.city, m.x, m.y); if (b !== barrioNow) { barrioToast = { text: b, t: 0 }; barrioNow = b } }
     const bossOff = g.enemies.some(b => b.kind === 'boss' && b.state !== 'segment' && !inView(b.x, b.y, 0))
-    const needUi = fx.length > 0 || !!banner || bossOff || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
+    const needUi = fx.length > 0 || !!banner || !!barrioToast || bossOff || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
     ctx = ui
     if (uiUsed || needUi) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, uiCanvas.width, uiCanvas.height) }
     uiUsed = needUi
@@ -393,6 +395,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       ctx.fillStyle = '#ff4a3d'; ctx.strokeStyle = '#0b0910'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -13); ctx.lineTo(-4, 0); ctx.lineTo(-10, 13); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore()
     }
     if (banner) bossBanner(dt)
+    if (barrioToast) districtToast(dt)
     for (const f of fx) if (f.kind === 'flash') { ctx.globalAlpha = Math.max(0, 0.6 * (1 - f.t / f.life)); ctx.fillStyle = f.color; ctx.fillRect(0, 0, cssW, cssH); ctx.globalAlpha = 1 }
     for (let i = fx.length - 1; i >= 0; i--) if (fx[i].t >= fx[i].life) fx.splice(i, 1)
     ctx = main
@@ -433,7 +436,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     if (x1 > x0 && y1 > y0) {
       const fill = block ?? groundPattern
       if (fill) { ctx.fillStyle = fill; ctx.fillRect(x0, y0, x1 - x0, y1 - y0) }
-      if (block) streets(g, x0, y0, x1, y1)
+      if (block) { streets(g, x0, y0, x1, y1); streetNames(g, x0, y0, x1, y1) }
     }
     buildings(g, cx, cy, vw, vh)
     // Kerb around the map.
@@ -504,6 +507,21 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     }
   }
 
+  /** Street names painted on the asphalt, between junctions, like road markings. */
+  function streetNames(g: Game, x0: number, y0: number, x1: number, y1: number) {
+    ctx.save(); ctx.fillStyle = 'rgba(240,236,226,.42)'; ctx.font = '900 20px "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ROADS.forEach((r, i) => {
+      for (let t = 300; t < MAP; t += 600) {
+        if (ROADS.some(q => Math.abs(t - q) < 200)) continue
+        const yy = r + ROAD_HALF / 2
+        if (t + 160 > x0 && t - 160 < x1 && yy + 20 > y0 && yy - 20 < y1) ctx.fillText(g.city.streets.h[i], t, yy)
+        const xx = r - ROAD_HALF / 2
+        if (t + 160 > y0 && t - 160 < y1 && xx + 20 > x0 && xx - 20 < x1) { ctx.save(); ctx.translate(xx, t); ctx.rotate(-Math.PI / 2); ctx.fillText(g.city.streets.v[i], 0, 0); ctx.restore() }
+      }
+    })
+    ctx.restore()
+  }
+
   /** City blocks beyond the streets: roofs, chimneys and, along the top edge, a facade with lit windows. */
   function buildings(g: Game, cx: number, cy: number, vw: number, vh: number) {
     if (cx >= 0 && cy >= 0 && cx + vw <= MAP && cy + vh <= MAP) return
@@ -565,8 +583,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   // 3D toon street furniture (scripts/mike-money-3d/build_props.py). The props were modelled at these sizes;
   // any other size, the walls and anything missing keep the 2D drawing.
   const propsImg = new Image(); propsImg.decoding = 'async'; propsImg.src = PROPS_URL
-  const PROP_SIZE: Record<string, string> = { farola: 'c12', farolillo: 'c12', arbol: 'c12', fuente: 'c70', estatua: 'c46', pagoda: 'c60', terraza: 'r90x60', kiosco: 'r90x60', metro: 'r160x70', puerta: 'r50x50', bicis: 'r100x36', alcala: 'r220x46', cibeles: 'c70', churreria: 'r90x60', ratonperez: 'r60x40', chimeneas: 'r140x56', cielo: 'c92', leon: 'c16', baozi: 'r90x60', dragones: 'r230x30' }
-  const PROP_SHADOW: Record<string, number> = { farola: 12, farolillo: 10, arbol: 30, fuente: 76, estatua: 50, pagoda: 70, terraza: 52, kiosco: 52, metro: 86, puerta: 34, bicis: 52, alcala: 120, cibeles: 76, churreria: 52, ratonperez: 34, chimeneas: 80, cielo: 98, leon: 18, baozi: 52, dragones: 120 }
+  const PROP_SIZE: Record<string, string> = { farola: 'c12', farolillo: 'c12', arbol: 'c12', fuente: 'c70', estatua: 'c46', pagoda: 'c60', terraza: 'r90x60', kiosco: 'r90x60', metro: 'r160x70', puerta: 'r50x50', bicis: 'r100x36', alcala: 'r220x46', cibeles: 'c70', churreria: 'r90x60', ratonperez: 'r60x40', chimeneas: 'r140x56', cielo: 'c92', leon: 'c16', baozi: 'r90x60', dragones: 'r230x30', reloj: 'r216x44', estanque: 'c100', cristal: 'r130x76', debod: 'r150x44', felipe: 'c20', bocata: 'r90x60', rastro: 'r90x60', tiananmen: 'r216x44', tambor: 'r100x52', houhai: 'c90', siheyuan: 'r76x36', mahjong: 'c26', tanghulu: 'r52x28', rickshaw: 'r56x30' }
+  const PROP_SHADOW: Record<string, number> = { farola: 12, farolillo: 10, arbol: 30, fuente: 76, estatua: 50, pagoda: 70, terraza: 52, kiosco: 52, metro: 86, puerta: 34, bicis: 52, alcala: 120, cibeles: 76, churreria: 52, ratonperez: 34, chimeneas: 80, cielo: 98, leon: 18, baozi: 52, dragones: 120, reloj: 118, estanque: 104, cristal: 74, debod: 80, felipe: 22, bocata: 52, rastro: 52, tiananmen: 118, tambor: 60, houhai: 94, siheyuan: 42, mahjong: 28, tanghulu: 30, rickshaw: 30 }
   function prop3d(o: Obstacle) {
     const p = PROPS[o.look]
     if (!p || !propsImg.complete || !propsImg.naturalWidth) return false
@@ -630,6 +648,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       else if (o.look === 'pagoda') light(x, y - 60, 200, '#ffb04a', 0.3)
       else if (o.look === 'cibeles') light(x, y - 30, 170, '#bfe6ff', 0.3)
       else if (o.look === 'cielo') light(x, y - 60, 220, '#ffd23f', 0.32)
+      else if (o.look === 'estanque' || o.look === 'houhai') light(x, y, r * 1.2, '#6bd5ff', 0.18)
+      else if (o.look === 'mahjong') light(x, y, 60, '#ffe7a8', 0.3)
       return
     }
     const { x, y, w, h } = o
@@ -640,6 +660,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     else if (o.look === 'ratonperez') light(x + w / 2, y + h / 2, 80, '#ffcf7a', 0.35)
     else if (o.look === 'chimeneas') light(x + w / 2, y + h / 2, 130, '#ffcf7a', 0.2)
     else if (o.look === 'baozi') light(x + w / 2, y + h / 2, 110, '#ff6a4a', 0.35)
+    else if (o.look === 'reloj') light(x + w / 2, y - 60, 200, '#ffe2a0', 0.35)
+    else if (o.look === 'cristal') light(x + w / 2, y, 150, '#d6f1ff', 0.35)
+    else if (o.look === 'debod') light(x + w / 2, y, 150, '#ffb04a', 0.3)
+    else if (o.look === 'bocata' || o.look === 'rastro') light(x + w / 2, y + h / 2, 100, '#ffcf7a', 0.25)
+    else if (o.look === 'tiananmen') light(x + w / 2, y - 40, 240, '#ff8a4a', 0.32)
+    else if (o.look === 'tambor') light(x + w / 2, y - 40, 150, '#ff8a4a', 0.28)
+    else if (o.look === 'siheyuan') light(x + w / 2, y + h / 2, 90, '#ff5a3a', 0.35)
+    else if (o.look === 'tanghulu') light(x + w / 2, y + h / 2, 70, '#ff5a3a', 0.3)
     else if (o.look === 'metro') light(x + w / 2, y, 110, '#ff6a5a', 0.3)
     else if (o.look === 'puerta') light(x + w / 2, y - 20, 120, '#ff6a3a', 0.3)
   }
@@ -1003,6 +1031,23 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       ctx.restore()
     }
     ctx.globalAlpha = 1
+  }
+
+  /** A small sign at the top when Mike walks into another neighbourhood. */
+  function districtToast(dt: number) {
+    if (!barrioToast) return
+    barrioToast.t += dt
+    const T = 2.4, t = barrioToast.t
+    if (t > T) { barrioToast = null; return }
+    const a = Math.min(1, t / 0.25, (T - t) / 0.4), y = 96 + (reduced ? 0 : (1 - Math.min(1, t / 0.25)) * -20)
+    ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.font = '400 22px Impact, "Arial Black", Arial'
+    const w = Math.max(150, ctx.measureText(barrioToast.text).width + 40)
+    ctx.fillStyle = 'rgba(11,9,16,.78)'; ctx.beginPath(); ctx.roundRect(cssW / 2 - w / 2, y - 24, w, 50, 12); ctx.fill()
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1.5; ctx.stroke()
+    ctx.font = '800 10px Arial'; ctx.fillStyle = '#bfe6ff'; ctx.fillText('📍 BARRIO', cssW / 2, y - 11)
+    ctx.font = '400 22px Impact, "Arial Black", Arial'; ctx.fillStyle = '#ffffff'; ctx.fillText(barrioToast.text, cssW / 2, y + 9)
+    ctx.restore()
   }
 
   function bossBanner(dt: number) {

@@ -975,3 +975,28 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9) y auditoría sin errores.
   - No se ha probado en un móvil físico.
 - **Cómo revertir:** revertir el commit.
+
+### MM11 · MIKE&MONEY · pasear por la ciudad: barrios, calles y más lugares (13/12/2026)
+- **Petición:** "mete todo lo que puedas para que se sienta como moverse por esa ciudad en parte".
+- **Cambio:**
+  - **Barrios:** cada ciudad tiene 9 barrios con nombre y un cartel al entrar.
+    - Madrid: Malasaña, Gran Vía, Salamanca, Palacio y Debod, Puerta del Sol, El Retiro, Lavapiés, La Latina · El Rastro y Atocha.
+    - Pekín: Torre del Tambor, Tiananmén, Sanlitun, Houhai, Qianmen, Wangfujing, Hutongs, Templo del Cielo y Parque Beihai.
+  - **Calles:** nombres pintados en las avenidas.
+    - Madrid: Gran Vía, Calle de Toledo, Calle de Bailén y Paseo del Prado.
+    - Pekín: Chang'an Jie, Qianmen Dajie, Gulou Dajie y Wangfujing Dajie.
+  - **Lugares 3D nuevos:**
+    - Madrid: reloj de la Puerta del Sol, estanque del Retiro con barcas, Palacio de Cristal, Templo de Debod, Felipe III, bar de bocatas de calamares y puestos del Rastro.
+    - Pekín: Puerta de Tiananmén (sin retratos), Torre del Tambor, lago Houhai, portones de hutong, mesas de mahjong, carro de tanghulu y rickshaws.
+    - Atlas `props-3d-v3.webp` (228 KB).
+  - **Mapa:**
+    - Cada barrio pone sus propios puestos y mobiliario.
+    - Los lugares se han recolocado por barrio: la Puerta de Alcalá junto al Retiro, la Cibeles más al este, el Templo del Cielo al sur y la muralla en los bordes.
+  - **Leyendas nuevas:** campanadas de Sol, el caimán del estanque, los huesos del caballo de Felipe III, el Rastro, Debod, el tambor, Houhai, el mahjong, el tanghulu y los patios de hutong.
+- **Riesgos:**
+  - Los mapas cambian por completo de distribución.
+  - En la auditoría con la CPU 4 veces más lenta: Madrid entre 49 y 56 fps y Pekín 51 fps, con variación entre pasadas.
+- **Pruebas:**
+  - `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9).
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** revertir el commit.

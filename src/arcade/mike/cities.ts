@@ -30,6 +30,10 @@ export type City = {
   boss: BossId
   palette: { ground: string; groundAlt: string; line: string; accent: string; sky: string }
   legends: Legend[]
+  /** Neighbourhood names on the 3 x 3 grid the avenues cut the map into, row by row from the top. */
+  barrios: [string, string, string][]
+  /** Street names painted on the avenues: the two horizontal ones (top, bottom), then the two vertical ones (left, right). */
+  streets: { h: [string, string]; v: [string, string] }
 }
 
 export const CITIES: City[] = [
@@ -51,7 +55,16 @@ export const CITIES: City[] = [
     ],
     miniboss: { at: 150, id: 'turista' }, boss: 'tapon',
     palette: { ground: '#4a3b33', groundAlt: '#54443a', line: '#6b574a', accent: '#ff5fa2', sky: '#1a1220' },
+    barrios: [['MALASAÑA', 'GRAN VÍA', 'SALAMANCA'], ['PALACIO Y DEBOD', 'PUERTA DEL SOL', 'EL RETIRO'], ['LAVAPIÉS', 'LA LATINA · EL RASTRO', 'ATOCHA']],
+    streets: { h: ['GRAN VÍA', 'CALLE DE TOLEDO'], v: ['CALLE DE BAILÉN', 'PASEO DEL PRADO'] },
     legends: [
+      { look: 'reloj', radius: 160, cooldown: 50, lines: ['Aquí se toman las uvas en Nochevieja', 'Din, don… ¡las campanadas!'] },
+      { look: 'estanque', radius: 160, cooldown: 50, gift: 'heal', lines: ['Un paseo en barca por el Retiro', 'Dicen que en el estanque vive un caimán…'] },
+      { look: 'cristal', radius: 150, cooldown: 50, lines: ['El Palacio de Cristal: un invernadero para presumir'] },
+      { look: 'debod', radius: 160, cooldown: 50, lines: ['Un templo egipcio en Madrid: regalo de Egipto', 'El mejor atardecer de Madrid'] },
+      { look: 'felipe', radius: 110, cooldown: 50, lines: ['Dentro del caballo de Felipe III aparecieron mil huesos de pajarillos', 'Plaza Mayor: el caballo tenía la boca abierta… por algo'] },
+      { look: 'bocata', radius: 110, cooldown: 35, gift: 'heal', lines: ['¡Un bocata de calamares, por favor!', 'Bocadillo de calamares: el desayuno de campeones'] },
+      { look: 'rastro', radius: 110, cooldown: 40, gift: 'coin', lines: ['¡En el Rastro hay de todo!', 'Regateo del bueno: ¡te llevas billetes!'] },
       { look: 'ratonperez', radius: 120, cooldown: 45, gift: 'coin', lines: ['¡El Ratoncito Pérez te ha dejado algo!', 'Un diente por un billete, trato hecho', 'Calle del Arenal, 8: aquí vive el ratón'] },
       { look: 'chimeneas', radius: 170, cooldown: 30, lines: ['¿Has visto a la dama del tejado?', 'Siete chimeneas… y un fantasma', '¡Uuuh! La dama de blanco ronda la casa'] },
       { look: 'estatua', radius: 130, cooldown: 40, lines: ['El oso no se come el madroño, tranqui', 'Tócale la pata al oso: da suerte'] },
@@ -78,7 +91,15 @@ export const CITIES: City[] = [
     ],
     miniboss: { at: 180, id: 'banderin' }, boss: 'dragon',
     palette: { ground: '#3d3a40', groundAlt: '#45414a', line: '#5d5660', accent: '#ff4a3d', sky: '#140f14' },
+    barrios: [['TORRE DEL TAMBOR', 'TIANANMÉN', 'SANLITUN'], ['HOUHAI', 'QIANMEN', 'WANGFUJING'], ['HUTONGS', 'TEMPLO DEL CIELO', 'PARQUE BEIHAI']],
+    streets: { h: ["CHANG'AN JIE", 'QIANMEN DAJIE'], v: ['GULOU DAJIE', 'WANGFUJING DAJIE'] },
     legends: [
+      { look: 'tiananmen', radius: 200, cooldown: 50, lines: ['La Puerta de la Paz Celestial', 'Cinco arcos y un tejado dorado'] },
+      { look: 'tambor', radius: 150, cooldown: 45, lines: ['¡BOM! El tambor marcaba la hora de la ciudad', 'La Torre del Tambor despertaba a Pekín'] },
+      { look: 'houhai', radius: 170, cooldown: 50, gift: 'heal', lines: ['Houhai: barquitas a pedales y sauces', 'En invierno, aquí se patina sobre el lago'] },
+      { look: 'mahjong', radius: 70, cooldown: 40, gift: 'coin', lines: ['¡Mahjong! El abuelo te deja la partida', '¡Pung! Has ganado la mano'] },
+      { look: 'tanghulu', radius: 80, cooldown: 35, gift: 'heal', lines: ['¡Tanghulu! Fruta con caramelo crujiente'] },
+      { look: 'siheyuan', radius: 90, cooldown: 60, lines: ['Un patio de hutong: cuatro casas y un árbol', 'Llama con la aldaba de bronce'] },
       { look: 'leon', radius: 90, cooldown: 60, gift: 'heal', lines: ['Los leones guardianes te protegen', 'Frótale la bola al león: buena suerte'] },
       { look: 'dragones', radius: 190, cooldown: 40, lines: ['Uno de los nueve dragones es de madera… ¿cuál?', 'Nueve dragones y ni uno te ayuda'] },
       { look: 'cielo', radius: 190, cooldown: 45, gift: 'coin', lines: ['Muro del Eco: susurra y te oirán al otro lado', 'El Templo del Cielo trae buena cosecha… de billetes'] },
@@ -138,29 +159,72 @@ function streetLamps(out: Obstacle[], look: string) {
   }
 }
 
+type Filler = { look: string; w?: number; h?: number; r?: number }
+const RECT = (look: string, w: number, h: number): Filler => ({ look, w, h })
+const ROUND = (look: string, r: number): Filler => ({ look, r })
+/** What each neighbourhood puts on its streets, row by row as in City.barrios. */
+const FILLERS: Record<CityId, Filler[][][]> = {
+  madrid: [
+    [[RECT('terraza', 90, 60), RECT('kiosco', 90, 60), RECT('churreria', 90, 60), RECT('rastro', 90, 60)], [RECT('kiosco', 90, 60), RECT('bocata', 90, 60), RECT('terraza', 90, 60)], [RECT('terraza', 90, 60), RECT('kiosco', 90, 60)]],
+    [[RECT('terraza', 90, 60), ROUND('arbol', 12)], [RECT('churreria', 90, 60), RECT('bocata', 90, 60), RECT('kiosco', 90, 60)], [RECT('kiosco', 90, 60), RECT('churreria', 90, 60)]],
+    [[RECT('bocata', 90, 60), RECT('terraza', 90, 60), RECT('rastro', 90, 60)], [RECT('rastro', 90, 60), RECT('rastro', 90, 60), RECT('churreria', 90, 60)], [RECT('kiosco', 90, 60), RECT('terraza', 90, 60)]],
+  ],
+  pekin: [
+    [[RECT('siheyuan', 76, 36), ROUND('mahjong', 26), RECT('bicis', 100, 36)], [RECT('bicis', 100, 36), RECT('rickshaw', 56, 30)], [RECT('bicis', 100, 36), RECT('baozi', 90, 60), RECT('rickshaw', 56, 30)]],
+    [[ROUND('mahjong', 26), RECT('siheyuan', 76, 36), RECT('tanghulu', 52, 28)], [RECT('baozi', 90, 60), RECT('bicis', 100, 36), RECT('rickshaw', 56, 30)], [RECT('baozi', 90, 60), RECT('tanghulu', 52, 28), RECT('rickshaw', 56, 30)]],
+    [[RECT('siheyuan', 76, 36), ROUND('mahjong', 26), RECT('bicis', 100, 36)], [RECT('tanghulu', 52, 28), RECT('bicis', 100, 36)], [RECT('baozi', 90, 60), ROUND('mahjong', 26), RECT('bicis', 100, 36)]],
+  ],
+}
+
+/** Which of the 3 x 3 neighbourhoods a point is in: [row, column]. */
+export const barrioIndex = (x: number, y: number): [number, number] => [y < ROADS[0] ? 0 : y < ROADS[1] ? 1 : 2, x < ROADS[0] ? 0 : x < ROADS[1] ? 1 : 2]
+export const barrioName = (city: City, x: number, y: number) => { const [r, c] = barrioIndex(x, y); return city.barrios[r][c] }
+
 /** Seeded layout per city: a clear plaza in the middle, landmarks and street furniture around it. */
 export function buildMap(id: CityId, rnd: () => number): Obstacle[] {
   const c = MAP / 2, out: Obstacle[] = []
-  const clear = (x: number, y: number, pad: number) => !onRoad(x, y, pad) && Math.hypot(x - c, y - c) > 260 + pad && out.every(o => o.kind === 'circle' ? Math.hypot(o.x - x, o.y - y) > o.r + pad + 40 : x < o.x - pad - 40 || x > o.x + o.w + pad + 40 || y < o.y - pad - 40 || y > o.y + o.h + pad + 40)
+  const clear = (x: number, y: number, pad: number) => !onRoad(x, y, pad + 6) && Math.hypot(x - c, y - c) > 260 + pad && out.every(o => o.kind === 'circle' ? Math.hypot(o.x - x, o.y - y) > o.r + pad + 40 : x < o.x - pad - 40 || x > o.x + o.w + pad + 40 || y < o.y - pad - 40 || y > o.y + o.h + pad + 40)
+  const fill = (count: number) => {
+    for (let i = 0; i < count; i++) {
+      const x = 120 + rnd() * (MAP - 240), y = 120 + rnd() * (MAP - 240), [br, bc] = barrioIndex(x, y), list = FILLERS[id][br][bc], f = list[Math.floor(rnd() * list.length)]
+      if (!clear(x, y, f.r ? 10 : 50)) continue
+      out.push(f.r ? { kind: 'circle', x, y, r: f.r, look: f.look } : { kind: 'rect', x: x - f.w! / 2, y: y - f.h! / 2, w: f.w!, h: f.h!, look: f.look })
+    }
+  }
   if (id === 'madrid') {
-    out.push({ kind: 'circle', x: c, y: c - 420, r: 70, look: 'cibeles' })
-    out.push({ kind: 'rect', x: c - 110, y: c + 430, w: 220, h: 46, look: 'alcala' })
-    out.push({ kind: 'rect', x: c + 380, y: c - 420, w: 140, h: 56, look: 'chimeneas' })
+    // Puerta del Sol and around: the clock, Plaza Mayor, the Ratoncito Pérez, Cibeles, the bear.
+    out.push({ kind: 'rect', x: c - 108, y: c - 330, w: 216, h: 44, look: 'reloj' })
     out.push({ kind: 'rect', x: c - 450, y: c - 330, w: 60, h: 40, look: 'ratonperez' })
+    out.push({ kind: 'circle', x: c - 380, y: c + 150, r: 20, look: 'felipe' })
+    out.push({ kind: 'rect', x: c - 330, y: c + 330, w: 90, h: 60, look: 'bocata' })
+    out.push({ kind: 'circle', x: c + 330, y: c - 130, r: 70, look: 'cibeles' })
+    out.push({ kind: 'rect', x: c + 380, y: c - 420, w: 140, h: 56, look: 'chimeneas' })
     out.push({ kind: 'circle', x: c + 460, y: c + 260, r: 46, look: 'estatua' })
-    out.push({ kind: 'rect', x: c - 500, y: c + 300, w: 160, h: 70, look: 'metro' })
-    for (let i = 0; i < 26; i++) { const x = 120 + rnd() * (MAP - 240), y = 120 + rnd() * (MAP - 240); if (clear(x, y, 50)) { const k = rnd(); out.push({ kind: 'rect', x: x - 45, y: y - 30, w: 90, h: 60, look: k < 0.25 ? 'churreria' : k < 0.62 ? 'terraza' : 'kiosco' }) } }
+    // Gran Vía, El Retiro and Debod.
+    out.push({ kind: 'rect', x: 1100, y: 300, w: 160, h: 70, look: 'metro' })
+    out.push({ kind: 'circle', x: 2110, y: 1150, r: 100, look: 'estanque' })
+    out.push({ kind: 'rect', x: 1950, y: 820, w: 130, h: 76, look: 'cristal' })
+    out.push({ kind: 'rect', x: 1920, y: 1560, w: 220, h: 46, look: 'alcala' })
+    out.push({ kind: 'rect', x: 180, y: 1150, w: 150, h: 44, look: 'debod' })
+    out.push({ kind: 'rect', x: 1060, y: 2000, w: 90, h: 60, look: 'rastro' }, { kind: 'rect', x: 1250, y: 2000, w: 90, h: 60, look: 'rastro' }, { kind: 'rect', x: 1155, y: 2160, w: 90, h: 60, look: 'churreria' })
+    fill(40)
     streetLamps(out, 'farola')
     for (let i = 0; i < 40; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) out.push({ kind: 'circle', x, y, r: 12, look: rnd() < 0.35 ? 'farola' : 'arbol' }) }
   } else {
-    // Wall segments with gaps, a red gate and lanterns.
-    for (let i = 0; i < 6; i++) { const y = 200 + i * 400 + (rnd() - 0.5) * 80, x = 700 + rnd() * 300; if (Math.abs(y - c) > 300 && !onRoad(-999, y, 30) && !onRoad(-999, y + 46, 30)) out.push({ kind: 'rect', x, y, w: Math.min(380 + rnd() * 380, 1700 - x), h: 46, look: 'muralla' }) }
+    // Stretches of the old wall on the edges of town, the red gates of Qianmen and the pagoda.
+    out.push({ kind: 'rect', x: 80, y: 2180, w: 420, h: 46, look: 'muralla' }, { kind: 'rect', x: 1900, y: 180, w: 420, h: 46, look: 'muralla' }, { kind: 'rect', x: 80, y: 520 - 46 - 20, w: 300, h: 46, look: 'muralla' })
     out.push({ kind: 'rect', x: c - 150, y: c - 470, w: 50, h: 50, look: 'puerta' }, { kind: 'rect', x: c + 100, y: c - 470, w: 50, h: 50, look: 'puerta' })
     out.push({ kind: 'circle', x: c + 440, y: c + 330, r: 60, look: 'pagoda' })
-    out.push({ kind: 'circle', x: c - 440, y: c - 380, r: 92, look: 'cielo' })
-    out.push({ kind: 'rect', x: c - 115, y: c + 420, w: 230, h: 30, look: 'dragones' })
-    out.push({ kind: 'circle', x: c - 190, y: c - 430, r: 16, look: 'leon' }, { kind: 'circle', x: c + 190, y: c - 430, r: 16, look: 'leon' })
-    for (let i = 0; i < 22; i++) { const x = 120 + rnd() * (MAP - 240), y = 120 + rnd() * (MAP - 240); if (clear(x, y, 50)) out.push(rnd() < 0.35 ? { kind: 'rect', x: x - 45, y: y - 30, w: 90, h: 60, look: 'baozi' } : { kind: 'rect', x: x - 50, y: y - 18, w: 100, h: 36, look: 'bicis' }) }
+    // Tiananmen with its guardian lions, the Drum Tower, Houhai, the Temple of Heaven and the Nine-Dragon Wall.
+    out.push({ kind: 'rect', x: 1092, y: 300, w: 216, h: 44, look: 'tiananmen' })
+    out.push({ kind: 'circle', x: 1050, y: 390, r: 16, look: 'leon' }, { kind: 'circle', x: 1350, y: 390, r: 16, look: 'leon' })
+    out.push({ kind: 'rect', x: 230, y: 260, w: 100, h: 52, look: 'tambor' })
+    out.push({ kind: 'circle', x: 300, y: 1150, r: 90, look: 'houhai' })
+    out.push({ kind: 'circle', x: 1200, y: 2120, r: 92, look: 'cielo' })
+    out.push({ kind: 'rect', x: 1950, y: 2050, w: 230, h: 30, look: 'dragones' })
+    out.push({ kind: 'rect', x: 120, y: 1900, w: 76, h: 36, look: 'siheyuan' }, { kind: 'rect', x: 330, y: 1900, w: 76, h: 36, look: 'siheyuan' }, { kind: 'circle', x: 270, y: 2040, r: 26, look: 'mahjong' })
+    out.push({ kind: 'rect', x: 1980, y: 1250, w: 52, h: 28, look: 'tanghulu' }, { kind: 'rect', x: 2150, y: 1250, w: 90, h: 60, look: 'baozi' })
+    fill(42)
     streetLamps(out, 'farolillo')
     for (let i = 0; i < 42; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) out.push({ kind: 'circle', x, y, r: 12, look: rnd() < 0.35 ? 'farolillo' : 'arbol' }) }
   }

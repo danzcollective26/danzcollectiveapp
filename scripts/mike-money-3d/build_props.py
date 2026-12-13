@@ -5,7 +5,7 @@ Models are built in sprite units (1 unit = one game unit; the root is scaled by 
 toon shading, outline and 28-degree camera as the cast, but facing the camera straight on. Ground depth is
 stretched by 1/sin(28°) so a footprint looks on screen as deep as the obstacle's collision box.
 Each prop renders into a 260 x 300 unit cell with its footprint centre at (130, 220); pack_props.py crops them
-into public/arcade/mike-money/props-3d-v2.webp plus src/arcade/mike/props3d.ts.
+into public/arcade/mike-money/props-3d-v3.webp plus src/arcade/mike/props3d.ts.
 
 Run:  python3 scripts/mike-money-3d/build_props.py [--only kiosco,farola] [--samples 32]
 """
@@ -398,6 +398,231 @@ def dragones():
 
 SET += [('alcala', alcala), ('cibeles', cibeles), ('churreria', churreria), ('ratonperez', ratonperez), ('chimeneas', chimeneas),
         ('cielo', cielo), ('leon', leon), ('baozi', baozi), ('dragones', dragones)]
+
+
+BRICK = ('#c0603a', '#7a3420', '#e88a60'); WATER = ('#2f7fb8', '#1c5a8a', '#6bd5ff'); GLASS = ('#bfe6ff', '#7aa8c8', '#ffffff')
+YELLOW = ('#f2c230', '#9a6a10', '#fff0a0'); GREY = ('#8a8496', '#55505d', '#b8b2c4')
+
+
+def prism(x, y, z, half_w, depth, height, mat, **kw):
+    """A gabled roof: a triangular prism along x, apex up."""
+    kw.setdefault('outline', 1.2)
+    return P('cyl', x, y, z, height, depth, half_w, mat, vertices=3, rot=(0, -math.pi / 2, 0), subdiv=0, **kw)
+
+
+def reloj():
+    """Real Casa de Correos, Puerta del Sol: brick and stone facade with the New Year clock tower and its ball."""
+    root()
+    w, d = 108, 22
+    P('cube', 0, 0, 34, w, d, 34, BRICK, bevel=1, subdiv=0, outline=1.5)
+    P('cube', 0, 0, 2, w + 2, d + 2, 2, GRANITE, subdiv=0, outline=1.0)
+    for x in range(-90, 91, 20):
+        for z in (20, 50):
+            P('cube', x, -d - 0.5, z, 5, 0.6, 8, NAVY, subdiv=0, outline=0.5)
+            P('cube', x, -d - 1.2, z - 9, 6.5, 1.4, 1, GRANITE, subdiv=0, outline=0.4)
+    P('cube', 0, -d - 1, 24, 14, 1, 22, GRANITE, subdiv=0, outline=0.8)
+    P('cube', 0, 0, 70, w + 3, d + 3, 2.5, GRANITE, subdiv=0, outline=1.2)
+    # Clock tower.
+    P('cube', 0, 0, 84, 14, 12, 12, GRANITE, bevel=1, subdiv=0, outline=1.2)
+    P('cyl', 0, -12.5, 86, 8, 0.6, 8, CREAM, rot=(math.pi / 2, 0, 0), vertices=32, subdiv=0, outline=0.8)
+    P('cube', 0, -13.4, 88, 0.8, 0.3, 5, NAVY, subdiv=0, outline=0); P('cube', 2, -13.4, 86, 3.5, 0.3, 0.8, NAVY, subdiv=0, outline=0)
+    P('cube', 0, 0, 100, 10, 9, 4, GRANITE, subdiv=0, outline=1.0)
+    for s in (-1, 1): P('cyl', s * 7, 0, 108, 0.8, 0.8, 6, DARK, subdiv=0, outline=0.4)
+    P('cyl', 0, 0, 116, 0.8, 0.8, 4, DARK, subdiv=0, outline=0.4)
+    P('sphere', 0, 0, 120, 4.5, 4.5, 4.5, GOLD, subdiv=1, outline=0.8)
+    for s in (-1, 1): prism(s * 70, 0, 74, 30, d, 8, ('#5a5560', '#35303d', '#7a7580'))
+
+
+def estanque():
+    """El Retiro: the big pond with rowing boats and the Alfonso XII colonnade behind."""
+    root()
+    r = 100
+    P('cyl', 0, 0, 3, r, r * 0.6, 3, GRANITE, vertices=56, subdiv=0, outline=1.4)
+    P('cyl', 0, 0, 5, r - 5, (r - 5) * 0.6, 2, WATER, vertices=56, subdiv=0, outline=0)
+    # Colonnade with the horseman on top, at the back of the pond.
+    P('cube', 0, 64, 22, 60, 6, 18, GRANITE, bevel=1, subdiv=0, outline=1.2)
+    for x in range(-50, 51, 12): P('cyl', x, 57, 22, 2.2, 2.2, 17, GRANITE, subdiv=0, outline=0.8)
+    P('cube', 0, 62, 50, 14, 8, 10, GRANITE, subdiv=0, outline=1.0)
+    P('sphere', 0, 62, 66, 8, 4, 6, BRONZE, outline=1.0); P('sphere', 2, 62, 76, 3, 3, 4, BRONZE, outline=0.8)
+    # Rowing boats.
+    for x, y, c in [(-50, -10, RED), (30, -24, CREAM), (-10, 14, ('#3f6fd8', '#23408a', '#7aa0f0')), (56, 8, GOLD)]:
+        P('sphere', x, y, 7, 12, 5, 3, c, outline=1.0)
+        P('sphere', x, y, 11, 3, 3, 4, ('#ff8a1f', '#a8500a', '#ffc070'), subdiv=1, outline=0.6)
+        P('cyl', x, y, 9, 0.6, 0.6, 10, WOOD, rot=(0, 1.2, 0.4), subdiv=0, outline=0.3)
+
+
+def cristal():
+    """Palacio de Cristal del Retiro: an iron and glass hall with a domed centre."""
+    root()
+    w, d = 60, 34
+    P('cube', 0, 0, 4, w + 4, d + 4, 4, GRANITE, subdiv=0, outline=1.2)
+    P('cube', 0, 0, 22, w, d, 14, GLASS, bevel=1, subdiv=0, outline=1.3)
+    for x in range(-56, 57, 10): P('cube', x, -d - 0.3, 22, 0.6, 0.6, 14, DARK, subdiv=0, outline=0)
+    P('cube', 0, -d - 4, 18, 12, 4, 12, GLASS, subdiv=0, outline=1.0)
+    P('cyl', 0, 0, 42, 22, 16, 8, GLASS, vertices=32, subdiv=0, outline=1.2)
+    P('sphere', 0, 0, 52, 22, 16, 16, GLASS, outline=1.3)
+    for a in range(8): P('cube', math.cos(a / 8 * math.tau) * 11, math.sin(a / 8 * math.tau) * 8 - 4, 60, 0.5, 0.5, 6, DARK, subdiv=0, outline=0)
+    P('sphere', 0, 0, 70, 2, 2, 2, GOLD, subdiv=0, outline=0.5)
+
+
+def debod():
+    """Templo de Debod: the Egyptian temple, with its pylon gates in a line."""
+    root()
+    sand = ('#e2c48a', '#a8885a', '#fbe4b0')
+    for x, h in [(-48, 30), (-20, 26)]:
+        P('cube', x, 0, h / 2 + 4, 8, 8, h / 2, sand, subdiv=0, outline=1.2)
+        P('cube', x + 14, 0, h / 2 + 4, 8, 8, h / 2, sand, subdiv=0, outline=1.2)
+        P('cube', x + 7, 0, h + 6, 18, 9, 3, sand, subdiv=0, outline=1.0)
+    P('cube', 34, 0, 22, 28, 18, 18, sand, bevel=1, subdiv=0, outline=1.4)
+    P('cube', 34, 0, 42, 30, 20, 2.5, sand, subdiv=0, outline=1.0)
+    P('cube', 34, -18.5, 18, 8, 0.6, 12, NAVY, subdiv=0, outline=0.5)
+    P('cube', 34, -19, 34, 14, 0.6, 1.4, ('#3f6fd8', '#23408a', '#7aa0f0'), subdiv=0, outline=0)
+    P('cube', 0, 0, 2, 70, 22, 2, ('#2f7fb8', '#1c5a8a', '#6bd5ff'), subdiv=0, outline=0.8)
+
+
+def felipe():
+    """Plaza Mayor: Felipe III on horseback over a stone pedestal."""
+    root()
+    P('cube', 0, 0, 12, 18, 12, 12, GRANITE, bevel=2, subdiv=1, outline=1.3)
+    P('sphere', 0, 0, 34, 14, 6, 8, BRONZE, outline=1.1)
+    P('sphere', 12, 0, 44, 4, 3, 7, BRONZE, rot=(0, 0.5, 0), outline=0.9)
+    P('sphere', 15, 0, 50, 3.5, 2.5, 3, BRONZE, outline=0.8)
+    for x, y in [(-9, -4), (-9, 4), (8, -4), (8, 4)]: P('cyl', x, y, 25, 1.6, 1.6, 6, BRONZE, subdiv=0, outline=0.6)
+    P('sphere', -1, 0, 46, 4, 3.5, 6, BRONZE, outline=0.8); P('sphere', -1, 0, 56, 2.6, 2.6, 2.8, BRONZE, outline=0.6)
+    P('cyl', -1, 0, 59, 3.4, 3.4, 0.8, BRONZE, subdiv=0, outline=0.4)
+
+
+def bocata():
+    """A bar of squid sandwiches: zinc counter, hanging legs of ham and a chalk board."""
+    root()
+    w, d = 45, 26
+    P('cube', 0, 0, 22, w, d, 22, ('#2f6b4f', '#1c4a33', '#4f9a74'), bevel=1, subdiv=0, outline=1.4)
+    P('cube', 0, -d - 0.5, 22, w - 6, 0.6, 14, ('#ffcf7a', '#c89040', '#fff0c0'), subdiv=0, outline=0.6)
+    for x in (-24, -8, 8, 24): P('sphere', x, -d - 2, 32, 3.2, 2, 6, ('#a8402a', '#6a2010', '#d87050'), subdiv=1, outline=0.6)
+    P('cube', 0, -d - 3, 14, w - 2, 3, 2, ('#b8b8c0', '#7a7a84', '#e8e8f0'), subdiv=0, outline=0.8)
+    for i, x in enumerate((-28, -10, 10, 28)):
+        P('cyl', x, -d - 4, 19, 5, 2.2, 1.6, ('#e8c070', '#a8803a', '#fff0b0'), rot=(0, 0, 0), subdiv=0, outline=0.5)
+    P('cube', 0, 0, 48, w + 3, d + 3, 3, ('#1c4a33', '#123022', '#2f6b4f'), subdiv=0, outline=1.2)
+    P('cube', 0, -d - 1, 54, 30, 1, 6, ('#ffd23f', '#a88a10', '#fff0a0'), subdiv=0, outline=0.8)
+    t = text('CALAMARES', (0, (-d - 2) * D, 54 * H), 6.5, '#2b2733', B.ROOT); t.scale = (1, 1, H)
+    P('cube', 44, -d - 6, 12, 7, 1, 10, ('#2b2733', '#16131a', '#4a4555'), subdiv=0, outline=0.8)
+
+
+def rastro():
+    """A Sunday flea-market stall from El Rastro: a canvas awning over boxes of odds and ends."""
+    root()
+    w, d = 45, 26
+    P('cube', 0, 0, 10, w, d, 10, WOOD, subdiv=0, outline=1.2)
+    cols = ['#ff5fa2', '#6bd5ff', '#ffd23f', '#7ee08f', '#ff8a1f', '#c8b8e8']
+    for i in range(6):
+        x = -36 + i * 14.5
+        P('cube', x, -6, 23, 6, 8, 3 + (i % 3) * 2, cols[i], bevel=1, subdiv=0, outline=0.6)
+    P('sphere', -30, -10, 30, 4, 4, 4, GOLD, subdiv=1, outline=0.6)
+    P('cyl', 22, -10, 32, 3, 3, 6, ('#3a3540', '#24202a', '#5a5560'), subdiv=0, outline=0.6)
+    for s in (-1, 1): P('cyl', s * (w - 2), -d + 2, 26, 1, 1, 26, WOOD, subdiv=0, outline=0.5)
+    P('cube', 0, -4, 52, w + 4, d + 4, 1.2, ('#e8e0cc', '#a89c80', '#fff8e8'), rot=(-0.2, 0, 0), subdiv=0, outline=1.0)
+
+
+def tiananmen():
+    """The gate of Tiananmen, drawn our way: red wall with five arches, white bridges and a double yellow roof."""
+    root()
+    w, d = 108, 22
+    P('cube', 0, 0, 22, w, d, 22, RED, bevel=1, subdiv=0, outline=1.5)
+    for x in (-60, -30, 0, 30, 60):
+        hg = 14 if x == 0 else 11
+        P('cube', x, -d - 0.5, 4 + hg / 2, 5 if x else 6, 0.6, hg / 2, NAVY, subdiv=0, outline=0)
+        P('cyl', x, -d - 0.5, 4 + hg, 5 if x else 6, 0.6, 5 if x else 6, NAVY, rot=(math.pi / 2, 0, 0), vertices=20, subdiv=0, outline=0)
+    P('cube', 0, -d - 14, 3, w - 10, 6, 3, MARBLE, subdiv=0, outline=1.0)
+    P('cube', 0, 0, 46, w * 0.78, d * 0.7, 2, MARBLE, subdiv=0, outline=0.8)
+    P('cube', 0, 0, 58, w * 0.7, d * 0.55, 10, RED, subdiv=0, outline=1.2)
+    for x in range(-70, 71, 14): P('cyl', x, -d * 0.55 - 1, 58, 1.6, 1.6, 10, RED, subdiv=0, outline=0.6)
+    P('cube', 0, 0, 72, w * 0.86, d * 0.8, 3, YELLOW, bevel=1, subdiv=0, outline=1.2)
+    P('cube', 0, 0, 80, w * 0.68, d * 0.55, 6, RED, subdiv=0, outline=1.0)
+    prism(0, 0, 88, w * 0.72, d * 0.7, 8, YELLOW)
+    for s in (-1, 1):
+        P('cone', s * w * 0.86, 0, 75, 2, 2, 5, GOLD, rot=(0, s * 0.6, 0), subdiv=0, outline=0.5)
+        P('sphere', s * 92, -d - 8, 12, 5, 5, 8, RED, outline=1.0)
+
+
+def tambor():
+    """The Drum Tower: a tall grey brick base with an arch and a red two-roof pavilion holding the drums."""
+    root()
+    P('cube', 0, 0, 22, 50, 26, 22, ('#7a7884', '#4a4854', '#a8a6b4'), bevel=1, subdiv=0, outline=1.5)
+    P('cube', 0, -26.5, 14, 8, 0.6, 9, NAVY, subdiv=0, outline=0); P('cyl', 0, -26.5, 23, 8, 0.6, 8, NAVY, rot=(math.pi / 2, 0, 0), vertices=20, subdiv=0, outline=0)
+    P('cube', 0, 0, 56, 40, 20, 12, RED, subdiv=0, outline=1.3)
+    for x in range(-36, 37, 9): P('cyl', x, -21, 56, 1.4, 1.4, 12, RED, subdiv=0, outline=0.5)
+    for x in (-18, 0, 18): P('cyl', x, -21.5, 56, 6, 1.4, 6, ('#c8352b', '#8a1a14', '#ff8a6a'), rot=(math.pi / 2, 0, 0), vertices=20, subdiv=0, outline=0.6)
+    P('cube', 0, 0, 70, 48, 26, 2.5, ('#2f4a3e', '#1c2e26', '#4f7a64'), bevel=1, subdiv=0, outline=1.2)
+    P('cube', 0, 0, 78, 34, 16, 6, RED, subdiv=0, outline=1.0)
+    prism(0, 0, 86, 40, 20, 8, ('#2f4a3e', '#1c2e26', '#4f7a64'))
+
+
+def houhai():
+    """Houhai lake: willows on the bank and little pedal boats."""
+    root()
+    r = 90
+    P('cyl', 0, 0, 3, r, r * 0.6, 3, ('#bdb6aa', '#7d766a', '#e0dace'), vertices=56, subdiv=0, outline=1.4)
+    P('cyl', 0, 0, 5, r - 5, (r - 5) * 0.6, 2, ('#2f8a8a', '#1c5a5a', '#6ad0d0'), vertices=56, subdiv=0, outline=0)
+    for x, y, c in [(-36, -6, RED), (20, -20, YELLOW), (40, 16, JADE)]:
+        P('cube', x, y, 8, 9, 6, 3, c, bevel=2, subdiv=1, outline=0.8)
+        P('sphere', x + 3, y, 14, 5, 4, 4, c, outline=0.8)
+    for a in (2.3, 0.8):
+        x, y = math.cos(a) * 80, math.sin(a) * 48 + 8
+        P('cyl', x, y, 18, 2.5, 2.5, 18, WOOD, subdiv=0, outline=0.8)
+        for k in range(5):
+            P('sphere', x - 10 + k * 5, y - 2, 30 - abs(k - 2) * 2, 4, 3, 14, ('#7ac060', '#3a7a30', '#b0e890'), outline=0.6)
+
+
+def siheyuan():
+    """A hutong courtyard gate: grey brick, a red door with brass knockers and a small tiled roof."""
+    root()
+    P('cube', 0, 0, 20, 38, 18, 20, ('#6a6874', '#45434e', '#8e8c98'), subdiv=0, outline=1.4)
+    P('cube', 0, -18.5, 15, 10, 0.8, 15, RED, subdiv=0, outline=0.8)
+    for s in (-1, 1): P('sphere', s * 3, -19.6, 16, 1.5, 0.6, 1.5, GOLD, subdiv=0, outline=0.3)
+    P('cube', 0, -19, 34, 8, 0.6, 2.4, ('#2f4a3e', '#1c2e26', '#4f7a64'), subdiv=0, outline=0.4)
+    for s in (-1, 1): P('cube', s * 16, -20, 4, 3, 3, 4, ('#bdb6aa', '#7d766a', '#e0dace'), subdiv=0, outline=0.6)
+    prism(0, 0, 41, 42, 21, 7, ('#3a3846', '#22202c', '#5a5866'))
+    for s in (-1, 1): P('sphere', s * 28, -22, 34, 4.5, 4.5, 5, RED, outline=0.8)
+
+
+def mahjong():
+    """A folding table of mahjong in the street, with two stools."""
+    root()
+    P('cube', 0, 0, 14, 18, 14, 1.4, ('#2f8a5a', '#1c5a3a', '#5fc090'), subdiv=0, outline=0.9)
+    for x in (-14, 14):
+        for y in (-10, 10): P('cyl', x, y, 6, 0.8, 0.8, 7, DARK, subdiv=0, outline=0)
+    for i in range(10): P('cube', -12 + i * 2.7, -9, 16.5, 1.1, 1.6, 1.4, CREAM, subdiv=0, outline=0.3)
+    for i in range(8): P('cube', -9 + i * 2.7, 9, 16.5, 1.1, 1.6, 1.4, CREAM, subdiv=0, outline=0.3)
+    for x in (-24, 24): P('cyl', x, 0, 5, 5, 5, 5, RED, subdiv=0, outline=0.7)
+
+
+def tanghulu():
+    """A cart of tanghulu: candied hawthorn skewers stuck in a straw post."""
+    root()
+    P('cube', 0, 0, 10, 26, 14, 10, WOOD, subdiv=0, outline=1.2)
+    for s in (-1, 1): P('cyl', s * 24, -14, 6, 6, 1.5, 6, DARK, rot=(math.pi / 2, 0, 0), vertices=16, subdiv=0, outline=0.6)
+    P('cyl', 0, 0, 36, 6, 6, 18, ('#e8c070', '#a8803a', '#fff0b0'), subdiv=0, outline=0.8)
+    for k in range(10):
+        a = k / 10 * math.tau
+        x, y = math.cos(a) * 8, math.sin(a) * 6
+        P('cyl', x * 1.6, y * 1.6, 44 + (k % 3) * 4, 0.4, 0.4, 8, WOOD, rot=(y * 0.06, -x * 0.06, 0), subdiv=0, outline=0)
+        for j in range(3): P('sphere', x * (1.7 + j * 0.25), y * (1.7 + j * 0.25), 46 + (k % 3) * 4 + j * 3.4, 2, 2, 2, ('#e8362b', '#8a1a14', '#ff9a7a'), subdiv=0, outline=0.3)
+
+
+def rickshaw():
+    """A red pedal rickshaw with a canopy."""
+    root()
+    P('cyl', -14, 0, 9, 9, 2, 9, DARK, rot=(math.pi / 2, 0, 0), vertices=20, subdiv=0, outline=0.8)
+    P('cyl', 16, -10, 6, 6, 1.6, 6, DARK, rot=(math.pi / 2, 0, 0), vertices=16, subdiv=0, outline=0.6)
+    P('cube', -14, 0, 20, 10, 12, 6, RED, bevel=2, subdiv=1, outline=1.0)
+    P('cube', -18, 0, 28, 4, 12, 8, RED, bevel=1, subdiv=0, outline=0.8)
+    P('cube', -12, 0, 42, 14, 14, 1.2, YELLOW, rot=(0, -0.2, 0), subdiv=0, outline=0.9)
+    curve([(-4, 0, 16 * H), (12, -6, 14 * H), (16, -10, 6 * H)], 1.2, '#2b2733', B.ROOT)
+    P('cube', 8, -6, 22, 3, 2, 1, DARK, subdiv=0, outline=0.4)
+
+
+SET += [('reloj', reloj), ('estanque', estanque), ('cristal', cristal), ('debod', debod), ('felipe', felipe), ('bocata', bocata), ('rastro', rastro),
+        ('tiananmen', tiananmen), ('tambor', tambor), ('houhai', houhai), ('siheyuan', siheyuan), ('mahjong', mahjong), ('tanghulu', tanghulu), ('rickshaw', rickshaw)]
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
