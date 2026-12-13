@@ -4,9 +4,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { TRACKS, ROAD_WIDTH, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, type Race, type Track } from './engine'
+import { TRACKS, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, type Race, type Track } from './engine'
 import type { KartPreferences } from './preferences'
-import { VENUES } from './garage'
+import { resolveVenue, type ResolvedVenue } from './garage'
 import { cabezonPose } from './bigHead'
 import { mesh, box, buildKart, palm, canvasTexture, signTexture } from './models3d'
 import { batchMeshes } from './batch3d'
@@ -223,6 +223,40 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
   }
   return {spin,neon}
 }
+// v5: the pads the physics uses are painted on the road, each with its own look per kind.
+function padPatch(track:Track,pad:Pad,height:number){
+  const positions:number[]=[],uv:number[]=[],indices:number[]=[],steps=12
+  for(let n=0;n<=steps;n++){
+    const p=trackPoint(track,pad.at-pad.span/2+pad.span*n/steps)
+    for(const [k,side] of [[0,pad.offset-pad.width/2],[1,pad.offset+pad.width/2]]){positions.push(p.x-500-Math.sin(p.angle)*side,height,p.y-360+Math.cos(p.angle)*side);uv.push(n/steps,k)}
+    if(n<steps){const b=n*2;indices.push(b,b+2,b+1,b+2,b+3,b+1)}
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return g
+}
+function addPads(scene:THREE.Scene,track:Track,venue:ResolvedVenue,glow:number){
+  const spinners:THREE.Object3D[]=[],flashes:THREE.MeshBasicMaterial[]=[]
+  const chevrons=canvasTexture(256,64,c=>{c.fillStyle='#000';c.fillRect(0,0,256,64);for(let i=0;i<4;i++){c.fillStyle='#fff';c.beginPath();const x=i*64+14;c.moveTo(x,6);c.lineTo(x+30,32);c.lineTo(x,58);c.lineTo(x+14,58);c.lineTo(x+44,32);c.lineTo(x+14,6);c.closePath();c.fill()}})
+  const puddle=canvasTexture(128,128,c=>{const g=c.createRadialGradient(64,64,8,64,64,62);g.addColorStop(0,'#fff');g.addColorStop(.7,'#fff');g.addColorStop(1,'#000');c.fillStyle=g;c.fillRect(0,0,128,128)})
+  const sand=canvasTexture(128,64,c=>{c.fillStyle=venue.style==='stage'?'#15181b':'#e8cf98';c.fillRect(0,0,128,64);if(venue.style==='stage'){for(let x=-64;x<128;x+=20){c.fillStyle='#f2c230';c.beginPath();c.moveTo(x,0);c.lineTo(x+10,0);c.lineTo(x+42,64);c.lineTo(x+32,64);c.fill()}c.fillStyle='#0008';for(let y=10;y<64;y+=14)c.fillRect(0,y,128,4)}else for(let n=0;n<900;n++){c.fillStyle=n%2?'#b48a4a55':'#fff4';c.fillRect(n*37%128,n*53%64,2,1)}})
+  sand.wrapS=THREE.RepeatWrapping
+  for(const pad of track.pads){
+    if(pad.kind==='spin'){
+      const p=trackPoint(track,pad.at),disc=new THREE.Group();disc.position.set(p.x-500-Math.sin(p.angle)*pad.offset,5.35,p.y-360+Math.cos(p.angle)*pad.offset)
+      const grooves=canvasTexture(256,256,c=>{c.fillStyle='#0b0d10';c.beginPath();c.arc(128,128,126,0,Math.PI*2);c.fill();for(let r=124;r>40;r-=4){c.strokeStyle=r%12?'#22282e':'#3a434b';c.lineWidth=1.5;c.beginPath();c.arc(128,128,r,0,Math.PI*2);c.stroke()}c.fillStyle=track.accent;c.beginPath();c.arc(128,128,38,0,Math.PI*2);c.fill();c.fillStyle='#14181b';c.font='900 22px Arial';c.textAlign='center';c.fillText('DANZ',128,136);c.fillStyle='#fff8';for(let a=0;a<6;a++){c.save();c.translate(128,128);c.rotate(a*Math.PI/3);c.fillRect(56,-3,52,6);c.restore()}})
+      const record=mesh(new THREE.CircleGeometry(Math.min(pad.width,ROAD_WIDTH)/2+2,48),new THREE.MeshPhysicalMaterial({map:grooves,roughness:.25,clearcoat:1,transparent:true}),0,0,0);record.rotation.x=-Math.PI/2;record.castShadow=false;disc.add(record)
+      const rim=mesh(new THREE.TorusGeometry(Math.min(pad.width,ROAD_WIDTH)/2+2,.9,6,48),neonMaterial(track.accent,glow),0,.4,0);rim.rotation.x=-Math.PI/2;rim.castShadow=false;disc.add(rim)
+      disc.userData.platter=Math.sign(pad.force)||1;scene.add(disc);spinners.push(disc);continue
+    }
+    const material=pad.kind==='boost'?new THREE.MeshBasicMaterial({map:chevrons,color:new THREE.Color('#ffb627').multiplyScalar(glow*.7),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})
+      :pad.kind==='slick'?new THREE.MeshStandardMaterial({color:'#0d1b26',roughness:.04,metalness:.4,transparent:true,opacity:.85,alphaMap:puddle,depthWrite:false,side:THREE.DoubleSide})
+      :new THREE.MeshStandardMaterial({map:sand,roughness:1,transparent:true,alphaMap:puddle,depthWrite:false,side:THREE.DoubleSide})
+    if(pad.kind==='rough'){const m=material as THREE.MeshStandardMaterial;m.map=sand.clone();m.map.repeat.set(Math.max(1,pad.span*track.length/40),1);m.map.needsUpdate=true}
+    if(pad.kind==='boost'){chevrons.wrapS=THREE.RepeatWrapping;const t=chevrons.clone();t.wrapS=THREE.RepeatWrapping;t.repeat.set(Math.max(1,pad.span*track.length/pad.width),1);t.needsUpdate=true;(material as THREE.MeshBasicMaterial).map=t;flashes.push(material as THREE.MeshBasicMaterial)}
+    const patch=mesh(padPatch(track,pad,5.3+(pad.kind==='rough'?.15:0)),material);patch.castShadow=false;patch.renderOrder=2;scene.add(patch)
+    if(pad.kind==='boost'){const frame=mesh(padPatch(track,{...pad,width:pad.width+3},5.28),new THREE.MeshBasicMaterial({color:'#1a1408',side:THREE.DoubleSide}));frame.castShadow=false;frame.renderOrder=1;scene.add(frame)}
+  }
+  return {spinners,flashes}
+}
 const angleBetween=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
 function addHeadlights(root:THREE.Group){
   const beam=new THREE.MeshBasicMaterial({map:glowTexture([[0,'rgba(255,244,215,0.38)'],[.6,'rgba(255,236,196,0.1)'],[1,'rgba(0,0,0,0)']]),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})
@@ -235,6 +269,13 @@ let blobMaterial:THREE.MeshBasicMaterial|null=null
 function contactShadow(){
   blobMaterial??=new THREE.MeshBasicMaterial({map:glowTexture([[0,'rgba(0,0,0,0.55)'],[.6,'rgba(0,0,0,0.25)'],[1,'rgba(0,0,0,0)']]),transparent:true,depthWrite:false})
   const blob=mesh(new THREE.PlaneGeometry(62,44),blobMaterial,0,.35,0);blob.rotation.x=-Math.PI/2;blob.castShadow=blob.receiveShadow=false;blob.renderOrder=1;return blob
+}
+// NEÓN: underglow pool in the chosen colour, stronger at night so it reads under bloom.
+function underglow(color:string,night:boolean){
+  const material=new THREE.MeshBasicMaterial({map:glowTexture([[0,'rgba(255,255,255,0.95)'],[.45,'rgba(255,255,255,0.45)'],[1,'rgba(255,255,255,0)']]),color:new THREE.Color(color).multiplyScalar(night?1.6:.9),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})
+  const pool=mesh(new THREE.PlaneGeometry(74,52),material,0,.5,0);pool.rotation.x=-Math.PI/2;pool.castShadow=pool.receiveShadow=false;pool.renderOrder=2
+  const tube=new THREE.MeshBasicMaterial({color:new THREE.Color(color).multiplyScalar(night?2.4:1.4)})
+  const group=new THREE.Group();group.add(pool);for(const side of [-1,1])group.add(mesh(new THREE.BoxGeometry(30,.6,.6),tube,0,3.2,side*11.5));return group
 }
 // K6: drift smoke in each kart's colour, from a small pooled particle system.
 function createDriftSmoke(scene:THREE.Scene){
@@ -281,19 +322,25 @@ function createCelebration(scene:THREE.Scene){
     },
   }
 }
-function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shadows:boolean,venue:typeof VENUES[number]=VENUES[0]):{sea:THREE.Texture}{
+function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shadows:boolean,venue:ResolvedVenue):{sea:THREE.Texture}{
+  // v5: every circuit paints its own ground (port concrete, stage floor, mown grass, vinyl grooves or sand).
   const groundTexture=canvasTexture(256,256,c=>{
-    c.fillStyle='#aab29a';c.fillRect(0,0,256,256)
-    for(let n=0;n<5200;n++){const x=n*127.31%256,y=n*73.79%256;c.fillStyle=n%3?'#28362915':'#f7e9cb28';c.fillRect(x,y,n%5?1:3,n%7?1:2)}
-    for(let n=0;n<28;n++){const x=n*41.71%256,y=n*79.31%256,g=c.createRadialGradient(x,y,1,x,y,28);g.addColorStop(0,n%2?'#66784430':'#cebb8c30');g.addColorStop(1,'#0000');c.fillStyle=g;c.fillRect(x-28,y-28,56,56)}
-  });groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(7,5)
-  const concrete=new THREE.MeshStandardMaterial({color:venue.ground,map:groundTexture,roughness:1}),dark=new THREE.MeshStandardMaterial({color:'#253a3e',roughness:.82,metalness:.16}),silver=new THREE.MeshStandardMaterial({color:'#b3bdb1',roughness:.58,metalness:.45}),lime=new THREE.MeshStandardMaterial({color:venue.curb,roughness:.85})
+    const style=venue.style
+    c.fillStyle=style==='stage'?'#8a8f98':style==='grass'?'#b9cf9a':style==='vinyl'?'#6b6474':style==='sand'?'#f4e6c8':'#aab29a';c.fillRect(0,0,256,256)
+    if(style==='grass'){for(let x=0;x<256;x+=32){c.fillStyle=(x/32)%2?'#ffffff14':'#00000012';c.fillRect(x,0,32,256)}for(let n=0;n<2600;n++){c.fillStyle=n%2?'#2b4a1c22':'#e6f4c522';c.fillRect(n*127.31%256,n*73.79%256,1,2+n%3)}}
+    else if(style==='stage'){for(let n=0;n<9;n++){c.strokeStyle=n%3?'#00000022':'#ffffff10';c.lineWidth=1;c.beginPath();c.moveTo(0,n*32);c.lineTo(256,n*32);c.stroke()}for(let n=0;n<10;n++){const x=n*71%230+10,y=n*113%230+10;c.fillStyle=n%2?'#f2d24a88':'#f5f5f088';c.fillRect(x,y,18,3);c.fillRect(x+7.5,y-7.5,3,18)}}
+    else if(style==='vinyl'){for(let r=4;r<190;r+=3){c.strokeStyle=r%9?'#00000020':'#ffffff12';c.beginPath();c.arc(128,128,r,0,Math.PI*2);c.stroke()}}
+    else if(style==='sand'){for(let n=0;n<4200;n++){c.fillStyle=n%3?'#a8874f1c':'#ffffff26';c.fillRect(n*127.31%256,n*73.79%256,1+n%2,1)}for(let y=0;y<256;y+=22){c.strokeStyle='#b0905a18';c.lineWidth=3;c.beginPath();for(let x=0;x<=256;x+=16)c.lineTo(x,y+Math.sin(x*.05+y)*5);c.stroke()}}
+    else{for(let n=0;n<5200;n++){const x=n*127.31%256,y=n*73.79%256;c.fillStyle=n%3?'#28362915':'#f7e9cb28';c.fillRect(x,y,n%5?1:3,n%7?1:2)}
+      for(let n=0;n<28;n++){const x=n*41.71%256,y=n*79.31%256,g=c.createRadialGradient(x,y,1,x,y,28);g.addColorStop(0,n%2?'#66784430':'#cebb8c30');g.addColorStop(1,'#0000');c.fillStyle=g;c.fillRect(x-28,y-28,56,56)}}
+  });groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(venue.style==='vinyl'?3:7,venue.style==='vinyl'?2:5)
+  const concrete=new THREE.MeshStandardMaterial({color:venue.ground,map:groundTexture,roughness:venue.style==='vinyl'?.35:venue.style==='stage'?.7:1,metalness:venue.style==='vinyl'?.25:0}),dark=new THREE.MeshStandardMaterial({color:'#253a3e',roughness:.82,metalness:.16}),silver=new THREE.MeshStandardMaterial({color:'#b3bdb1',roughness:.58,metalness:.45}),lime=new THREE.MeshStandardMaterial({color:venue.curb,roughness:.85})
   const seaTex=canvasTexture(256,256,c=>{c.fillStyle=venue.water;c.fillRect(0,0,256,256);for(let n=0;n<100;n++){c.strokeStyle=n%2?'#2a4c561a':'#accdc41b';c.beginPath();c.moveTo(n*61%256,n*73%256);c.lineTo(n*61%256+40,n*73%256-5);c.stroke()}});seaTex.wrapS=seaTex.wrapT=THREE.RepeatWrapping;seaTex.repeat.set(18,18)
   const sea=mesh(new THREE.PlaneGeometry(7000,7000),new THREE.MeshStandardMaterial({color:'#698c90',map:seaTex,roughness:.28,metalness:.28}),0,-27,0);sea.rotation.x=-Math.PI/2;sea.castShadow=false;scene.add(sea)
   scene.add(box(1055,25,741,concrete,0,-11,0,15))
   const joints=new THREE.Group(),lineMat=new THREE.LineBasicMaterial({color:'#8d9a85',transparent:true,opacity:.12})
   for(let x=-500;x<=500;x+=65){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,2,-350),new THREE.Vector3(x,2,350)]);joints.add(new THREE.Line(g,lineMat))}
-  for(let z=-325;z<=325;z+=65){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-510,2,z),new THREE.Vector3(510,2,z)]);joints.add(new THREE.Line(g,lineMat))}scene.add(joints)
+  for(let z=-325;z<=325;z+=65){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-510,2,z),new THREE.Vector3(510,2,z)]);joints.add(new THREE.Line(g,lineMat))}if(venue.style==='concrete')scene.add(joints)
   const curbMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,side:THREE.DoubleSide})
   scene.add(mesh(ribbon(track,-ROAD_WIDTH/2-7,-ROAD_WIDTH/2,4.5,true,venue.curb),curbMat),mesh(ribbon(track,ROAD_WIDTH/2,ROAD_WIDTH/2+7,4.5,true,venue.curb),curbMat))
   const road=mesh(ribbon(track,-ROAD_WIDTH/2,ROAD_WIDTH/2,5),roadMaterial);road.castShadow=false;scene.add(road)
@@ -315,7 +362,7 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const roof=new THREE.InstancedMesh(new THREE.BoxGeometry(1.3,1.4,41),dark,28)
   for(let i=0;i<28;i++){transform.position.set(-128+i*9.5,49,0);transform.rotation.set(0,0,0);transform.updateMatrix();roof.setMatrixAt(i,transform.matrix)}garage.add(roof)
   for(let i=0;i<3;i++){garage.add(box(62,28,1,concrete,-82+i*81,19,18,.3));for(let j=0;j<7;j++)garage.add(box(60,.5,1,dark,-82+i*81,7+j*3.5,19,.1))}
-  const sign=mesh(new THREE.PlaneGeometry(188,38),new THREE.MeshBasicMaterial({map:signTexture('DANZPORTER',venue.name,venue.curb)}),0,45,23);garage.add(sign);scene.add(garage)
+  const sign=mesh(new THREE.PlaneGeometry(188,38),new THREE.MeshBasicMaterial({map:signTexture('DANZPORTER',track.name,venue.curb)}),0,45,23);garage.add(sign);scene.add(garage)
   const containerMat=new THREE.MeshStandardMaterial({color:'#8c9d83',metalness:.2,roughness:.72})
   for(const [x,z,color] of [[945,250,'#768e83'],[920,600,'#bc906d'],[80,60,'#718b7b']] as const){
     if(!clearOfRoad(track,x,z,50))continue
@@ -325,14 +372,14 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   for(const [x,z,h] of [[85,125,89],[910,637,85],[310,665,74],[620,58,80],[72,590,94]])if(clearOfRoad(track,x,z,30))scene.add(palm(x-500,z-360,h))
   // Port-side scrub and gravel stay clear of the race and service lane.
   // Instancing keeps the extra natural detail to two draw calls.
-  const plants=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#5f9a4a',roughness:1,flatShading:true}),90)
+  const plants=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1,flatShading:true}),90)
   const stones=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#9d9b82',roughness:1,flatShading:true}),60)
   const servicePoints=Array.from({length:21},(_,n)=>pitPoint(track,n/20));let plantCount=0,stoneCount=0
   for(let n=0;n<180;n++){
     const x=55+(n*137.23%890),z=45+(n*91.37%630)
     if(projectTrack(track,{x,y:z}).distance<ROAD_WIDTH/2+26||servicePoints.some(p=>Math.hypot(p.x-x,p.y-z)<35)||(x>300&&x<600&&z>165&&z<235))continue
     transform.position.copy(point(x,z,5));transform.rotation.set(0,n*1.79,0)
-    if(plantCount<90){transform.scale.set(8+n%9,4+n%7,6+n%9);transform.updateMatrix();plants.setMatrixAt(plantCount,transform.matrix);plants.setColorAt(plantCount,new THREE.Color(n%3?'#687852':'#8a9164'));plantCount++}
+    if(plantCount<(venue.style==='grass'?90:venue.style==='stage'||venue.style==='vinyl'?0:45)){transform.scale.set(8+n%9,4+n%7,6+n%9);transform.updateMatrix();plants.setMatrixAt(plantCount,transform.matrix);plants.setColorAt(plantCount,new THREE.Color(venue.plant).offsetHSL(0,0,n%3?0:.08));plantCount++}
     if(stoneCount<60){transform.position.x+=15;transform.position.y=3;transform.scale.set(3+n%4,2+n%2,4+n%3);transform.updateMatrix();stones.setMatrixAt(stoneCount++,transform.matrix)}
   }
   plants.count=plantCount;stones.count=stoneCount;plants.castShadow=shadows;plants.receiveShadow=stones.receiveShadow=true;scene.add(plants,stones)
@@ -378,7 +425,7 @@ function addPitLane(scene:THREE.Scene,track:Track,accent:THREE.Material,metal:TH
 /** Actual 3D presentation over the same deterministic, tested race simulation. */
 export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advance:(dt:number)=>void,ready:()=>void,options:()=>KartPreferences,onFailure:()=>void){
   let disposed=false,frame=0,last=performance.now(),lastReport=last,lastRaf=last,budget=0,slowFrames=0
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)'),prefs=options(),lite=prefs.quality==='lite',shadows=!lite,venue=VENUES.find(v=>v.id===prefs.venue)??VENUES[0]
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)'),prefs=options(),lite=prefs.quality==='lite',shadows=!lite,venue=resolveVenue(read().track,prefs.venue)
   const renderer=new THREE.WebGLRenderer({antialias:!lite,powerPreference:'high-performance',alpha:false})
   // Cap the total pixel workload on large/high-DPR phones without forcing
   // the cockpit down to a blurry 1x canvas on ordinary devices.
@@ -419,6 +466,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   // v4 sky: a vertical gradient instead of a flat clear colour (seen at the horizon and in first person).
   const sky=canvasTexture(4,256,c=>{const g=c.createLinearGradient(0,0,0,256);g.addColorStop(0,night?'#03070f':new THREE.Color(venue.sky).multiplyScalar(.55).getStyle());g.addColorStop(.62,venue.sky);g.addColorStop(1,night?'#2a2340':venue.sun);c.fillStyle=g;c.fillRect(0,0,4,256)});scene.background=sky
   const landmarks=lite?null:addLandmarks(scene,TRACKS[read().track],night?5:3)
+  const pads=addPads(scene,TRACKS[read().track],venue,lite?1:night?4:2.4)
   const stageTop=lite?null:addTrackside(scene,TRACKS[read().track])
   if(night&&!lite)addNightLights(scene,TRACKS[read().track])
   const lasers=night&&!lite&&stageTop?addStageLasers(scene,stageTop):null
@@ -426,7 +474,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const paddock=lite?null:addPaddock(scene),celebration=lite?null:createCelebration(scene),crowdMatrix=new THREE.Matrix4()
   let celebrated=false
   const cars=read().cars.map((car,id)=>{
-    const color=car.build.color,model=buildKart(car.build,id);if(night&&!lite)addHeadlights(model.root);model.root.add(contactShadow());scene.add(model.root)
+    const color=car.build.color,model=buildKart(car.build,id);if(night&&!lite)addHeadlights(model.root);model.root.add(contactShadow());if(car.build.glow&&car.build.glow!=='off')model.root.add(underglow(car.build.glow,night));scene.add(model.root)
     const label=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(256,64,c=>{c.fillStyle='#0b2029d9';c.fillRect(0,0,256,64);c.fillStyle=color;c.font='900 37px Arial';c.textAlign='center';c.fillText(read().mode==='race'&&id>0?`CREW ${id}`:`P${id+1}`,128,45)}),depthTest:false}));label.scale.set(39,10,1);scene.add(label)
     return {...model,label,previousAngle:car.angle,lastHealth:1,lastImpacts:0,burstAt:-10000}
   })
@@ -542,6 +590,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       if(paddock.led.last!==text+sub){paddock.led.last=text+sub;paddock.led.draw(text,sub)}
     }
     smoke?.step(now)
+    if(!reduced.matches){pads.spinners.forEach(d=>{d.rotation.y=now*.0024*(d.userData.platter as number)});pads.flashes.forEach(m=>{m.map!.offset.x=-now*.0016})}
     if(!reduced.matches){venueArt.sea.offset.set(now*.000006,now*.000004);landmarks?.spin.forEach((o,i)=>{if(o instanceof THREE.Mesh&&o.geometry.type==='PlaneGeometry'){const map=(o.material as THREE.MeshStandardMaterial).map;map?.offset.set(now*.00004,0)}else if(o.userData.bob!==undefined){o.position.y=o.userData.bob+Math.sin(now*.0012)*1.6;o.rotation.x=Math.sin(now*.0009)*.012}else if(o.userData.sweep){o.rotation.y=now*.0011+i*Math.PI/2;o.rotation.z=.45+Math.sin(now*.0017+i)*.25}else o.rotation.y=now*(i%2?.0009:.0021)})}
     if(celebration){
       if(s.cars[0].finishedAt===null)celebrated=false

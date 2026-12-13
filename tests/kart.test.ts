@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createRace, startRace, pauseRace, stepRace, cpuInput, TRACKS, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
+import { createRace, startRace, pauseRace, stepRace, cpuInput, TRACKS, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
 
 const GAS:KartInput={...NO_INPUT,throttle:1}
 function advance(s:Race,time:number,frame:number,input:KartInput=GAS){let remaining=time;while(remaining>0){const dt=Math.min(remaining,frame);s=stepRace(s,[input,input],dt);remaining-=dt}return s}
@@ -77,4 +77,27 @@ test('Drift tiers: a longer charge gives a longer boost (blue < orange < purple)
   const [blue, orange, purple] = [boostAfter(.4), boostAfter(.8), boostAfter(1)]
   assert.ok(blue > .5 && orange > blue && purple > orange, `boosts ${blue} ${orange} ${purple}`)
   assert.equal(boostAfter(.2), 0)
+})
+const onPad=(id:TrackId,kind:string)=>{const track=TRACKS[id],pad=track.pads.find(p=>p.kind===kind)!,p=trackPoint(track,pad.at);return {pad,x:p.x-Math.sin(p.angle)*pad.offset,y:p.y+Math.cos(p.angle)*pad.offset,angle:p.angle}}
+const placed=(id:TrackId,kind:string,speed=150)=>{const s:Race={...createRace('time',id),phase:'playing',countdown:0},{pad,...at}=onPad(id,kind);s.cars[0]={...s.cars[0],...at,progress:pad.at,distance:pad.at,speed};return s}
+test('Every circuit has its own signature pads, away from the start grid and pit lane',()=>{
+  const signatures=new Set<string>()
+  for(const track of Object.values(TRACKS)){
+    assert.ok(track.pads.length>=3,`${track.id} needs pads`);signatures.add(track.pads.map(p=>p.kind).sort().join())
+    for(const pad of track.pads){assert.ok(pad.at>.17&&pad.at<.98);assert.ok(Math.abs(pad.offset)+pad.width/2<=ROAD_WIDTH/2+.001)}
+  }
+  assert.ok(signatures.size>=4,'circuits must not share the same mix of pads')
+})
+test('Turbo pads boost, sand slows, puddles cut grip and platters push the kart sideways',()=>{
+  assert.equal(padAt(TRACKS.speedway,onPad('speedway','boost'))?.kind,'boost')
+  assert.ok(stepRace(placed('speedway','boost'),[GAS],100).cars[0].boosting>0)
+  const offPad=(s:Race)=>{const c=s.cars[0],p=trackPoint(TRACKS[s.track],c.progress+.03);return {...s,cars:[{...c,x:p.x,y:p.y,angle:p.angle,progress:c.progress+.03}]}}
+  const sand=placed('terraza','rough',190)
+  assert.ok(stepRace(sand,[GAS],300).cars[0].speed<stepRace(offPad(sand),[GAS],300).cars[0].speed-10,'sand drags the kart')
+  const turn={...GAS,turn:1},wet=placed('dock','slick'),dry=offPad(wet)
+  const turned=(s:Race)=>Math.abs(stepRace(s,[turn],150).cars[0].angle-s.cars[0].angle)
+  assert.ok(turned(wet)<turned(dry)*.75,'a puddle turns less than dry asphalt')
+  const spin=placed('vinilo','spin'),moved=stepRace(spin,[GAS],300).cars[0],still=stepRace(offPad(spin),[GAS],300).cars[0]
+  const drift=(start:Race,end:{x:number;y:number})=>{const c=start.cars[0];return -(end.x-c.x)*Math.sin(c.angle)+(end.y-c.y)*Math.cos(c.angle)}
+  assert.ok(drift(spin,moved)-drift(offPad(spin),still)>5,'the platter drags the kart across the road')
 })

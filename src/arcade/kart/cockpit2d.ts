@@ -1,5 +1,5 @@
 import { ROAD_WIDTH, TRACKS, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race } from './engine'
-import { driverLook, VENUES } from './garage'
+import { driverLook, resolveVenue } from './garage'
 import type { KartPreferences } from './preferences'
 import { cameraPoint, clipNear, cockpitFov, cockpitPose, type CameraPoint } from './camera'
 
@@ -19,7 +19,7 @@ export function createCockpitRenderer(parent:HTMLElement,read:()=>Race,advance:(
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false})
   if(!ctx)throw new Error('Canvas unavailable')
   const c=ctx;canvas.style.cssText='display:block;width:100%;height:100%;touch-action:none';parent.append(canvas)
-  parent.dataset.projection='cockpit';const track=TRACKS[read().track],venue=VENUES.find(v=>v.id===options().venue)??VENUES[0],staticFaces:Face[]=[]
+  parent.dataset.projection='cockpit';const track=TRACKS[read().track],venue=resolveVenue(read().track,options().venue),staticFaces:Face[]=[]
   const segmentCount=Math.ceil(track.length/11)
   for(let n=0;n<segmentCount;n++){
     const a=trackPoint(track,n/segmentCount),b=trackPoint(track,(n+1)/segmentCount)

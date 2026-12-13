@@ -4,7 +4,10 @@ export type KartMode = 'race' | 'duel' | 'time'
 export type TrackId = 'dock' | 'backstage' | 'speedway' | 'vinilo' | 'terraza'
 export type Point = { x: number; y: number }
 export type KartInput = { turn: number; drift: boolean; brake: boolean; throttle?:number; pit?:boolean; vector?: Point }
-export type Track = { id: TrackId; name: string; subtitle: string; points: Point[]; length: number; lengths: number[]; accent: string }
+export type PadKind = 'boost' | 'slick' | 'rough' | 'spin'
+/** A patch of road with its own physics: at/span in lap progress, offset/width across the road (left is negative). */
+export type Pad = { kind: PadKind; at: number; span: number; offset: number; width: number; force: number }
+export type Track = { id: TrackId; name: string; subtitle: string; points: Point[]; length: number; lengths: number[]; accent: string; pads: Pad[] }
 export type Car = Point & {
   id: number; angle: number; speed: number; progress: number; distance: number
   laps: number; checkpoint: number; charge: number; boosting: number
@@ -45,7 +48,7 @@ function makeTrack(id: TrackId, name: string, subtitle: string, accent: string, 
     const a = points[i], b = points[(i+1) % points.length]
     lengths.push(lengths[i] + Math.hypot(b.x-a.x,b.y-a.y))
   }
-  return { id, name, subtitle, accent, points, lengths, length: lengths.at(-1)! }
+  return { id, name, subtitle, accent, points, lengths, length: lengths.at(-1)!, pads: [] }
 }
 export const TRACKS: Record<TrackId, Track> = {
   dock: makeTrack('dock', 'AFTERHOURS DOCK', 'El último ferry sale contigo.', '#c9f56d', [[740,625],[500,625],[220,580],[120,420],[155,235],[310,125],[570,120],[760,135],[825,175],[850,235],[825,295],[760,320],[620,275],[430,280],[365,310],[340,360],[360,415],[420,450],[500,465],[700,475],[820,475],[873,497],[895,550],[873,603],[820,625]]),
@@ -57,6 +60,49 @@ export const TRACKS: Record<TrackId, Track> = {
   terraza: makeTrack('terraza', 'TERRAZA 6AM', 'Tres horquillas y amanece.', '#ba9efa', [[740,625],[500,625],[300,625],[170,625],[113,602],[90,545],[113,488],[170,465],[300,465],[520,470],[670,470],[727,446],[751,389],[727,332],[670,308],[560,305],[350,310],[220,295],[150,240],[150,160],[220,105],[400,95],[600,95],[780,105],[870,160],[895,260],[890,380],[890,470],[895,550],[873,603],[820,625]]),
 }
 
+// v5 signature features: each circuit places its own pads from where its straights and bends are,
+// so the same rules (turbo on straights, puddles on the outside, sand on the inside, spinning platters
+// in the esses) give every layout a different rhythm and racing line.
+type PadRule = { kind: PadKind; where: 'straight' | 'bend' | 'exit'; side: 'centre' | 'inside' | 'outside' | 'alternate'; count: number; length: number; width: number; force?: number }
+const PAD_RULES: Record<TrackId, PadRule[]> = {
+  dock: [{ kind:'boost', where:'straight', side:'centre', count:2, length:60, width:34 }, { kind:'slick', where:'bend', side:'outside', count:3, length:80, width:42 }],
+  backstage: [{ kind:'boost', where:'exit', side:'outside', count:3, length:54, width:32 }, { kind:'rough', where:'straight', side:'alternate', count:3, length:40, width:46 }],
+  speedway: [{ kind:'boost', where:'straight', side:'alternate', count:4, length:64, width:34 }, { kind:'boost', where:'exit', side:'outside', count:2, length:54, width:32 }],
+  vinilo: [{ kind:'spin', where:'bend', side:'centre', count:2, length:110, width:84, force:46 }, { kind:'boost', where:'straight', side:'centre', count:2, length:56, width:32 }],
+  terraza: [{ kind:'rough', where:'bend', side:'inside', count:3, length:95, width:44 }, { kind:'boost', where:'exit', side:'outside', count:3, length:54, width:32 }],
+}
+function bendAt(track: Track, t: number) { const a = trackPoint(track, t-.012), b = trackPoint(track, t+.012); return angleDifference(b.angle, a.angle) }
+function placePads(track: Track, rules: PadRule[]): Pad[] {
+  const pads: Pad[] = [], taken: number[] = []
+  const free = (t: number) => taken.every(u => Math.abs(((t-u+1.5)%1)-.5) > .05)
+  for (const rule of rules) {
+    const candidates: { t: number; score: number; bend: number }[] = []
+    for (let t = .18; t < .97; t += .004) {
+      const bend = bendAt(track, t), after = bendAt(track, t-.03)
+      const score = rule.where === 'straight' ? (Math.abs(bend) < .07 && Math.abs(bendAt(track, t+.03)) < .13 && Math.abs(after) < .13 ? 1-Math.abs(bend) : -1)
+        : rule.where === 'bend' ? Math.abs(bend) : (Math.abs(bend) < .12 && Math.abs(after) > .25 ? Math.abs(after) : -1)
+      if (score > 0) candidates.push({ t, score, bend: rule.where === 'exit' ? after : bend })
+    }
+    candidates.sort((a, b) => b.score-a.score)
+    let placed = 0
+    for (const c of candidates) {
+      if (placed >= rule.count) break
+      if (!free(c.t)) continue
+      const room = ROAD_WIDTH/2-rule.width/2-2, turn = Math.sign(c.bend) || 1
+      const offset = rule.side === 'centre' ? 0 : rule.side === 'inside' ? turn*room : rule.side === 'outside' ? -turn*room : (placed%2 ? 1 : -1)*room
+      pads.push({ kind: rule.kind, at: c.t, span: rule.length/track.length, offset, width: rule.width, force: rule.force ?? 0 }); taken.push(c.t); placed++
+    }
+  }
+  return pads.sort((a, b) => a.at-b.at)
+}
+for (const track of Object.values(TRACKS)) track.pads = placePads(track, PAD_RULES[track.id])
+/** The pad under a point, if any. */
+export function padAt(track: Track, point: Point): Pad | null {
+  if (!track.pads.length) return null
+  const projection = projectTrack(track, point), road = trackPoint(track, projection.progress)
+  const lateral = -(point.x-road.x)*Math.sin(road.angle)+(point.y-road.y)*Math.cos(road.angle)
+  return track.pads.find(p => Math.abs(((projection.progress-p.at+1.5)%1)-.5) <= p.span/2 && Math.abs(lateral-p.offset) <= p.width/2) ?? null
+}
 export function trackPoint(track: Track, progress: number): Point & { angle: number } {
   const distance = wrap(progress) * track.length
   let index = 0
@@ -82,7 +128,7 @@ export function createRace(mode: KartMode = 'race', track: TrackId = 'dock',buil
   const course = TRACKS[track], count = mode === 'race' ? 4 : mode === 'duel' ? 2 : 1
   const cars = Array.from({ length: count }, (_, id): Car => {
     const progress = .02-id*.014, p = trackPoint(course, progress), side = id%2 ? -20 : 20
-    const build=normalizeBuild(builds[id],{...DEFAULT_BUILD,color:KART_COLORS[id%KART_COLORS.length],chassis:id===2?'hauler':id===3?'sprint':'club',wheels:id===1?'grip':id===2?'endurance':'street'})
+    const build=normalizeBuild(builds[id],{...DEFAULT_BUILD,color:KART_COLORS[id%KART_COLORS.length],chassis:id===2?'hauler':id===3?'sprint':'club',wheels:id===1?'grip':id===2?'endurance':'street',livery:id===1?'rayas':id===2?'cuadros':id===3?'llamas':'liso',glow:id===3?'#ff6fa8':id===1?'#2fd3e0':'off'})
     return { id, x: p.x-Math.sin(p.angle)*side, y: p.y+Math.cos(p.angle)*side, angle: p.angle, speed: 0, progress: wrap(progress), distance: progress, laps: 0, checkpoint: 1, charge: 0, boosting: 0, drifting: false, finishedAt: null, lapAt: 0, bestLap: null,build,steering:0,health:1,tires:1,damageCooldown:0,impacts:0,pitRequested:false,pitHeld:false,pit:null,service:0,tow:0,stops:0 }
   })
   return { mode, track, phase: 'ready', resume: 'playing', cars, elapsed: 0, countdown: 3000, carry: 0 }
@@ -99,9 +145,13 @@ export function raceOrder(s: Race): Car[] {
   return [...s.cars].sort((a,b) => a.finishedAt !== null ? b.finishedAt !== null ? a.finishedAt-b.finishedAt : -1 : b.finishedAt !== null ? 1 : b.distance-a.distance)
 }
 export function cpuInput(s: Race, car: Car): KartInput {
-  const track = TRACKS[s.track], point = trackPoint(track, car.progress + (46+car.speed*.15)/track.length)
+  const track = TRACKS[s.track], ahead = car.progress + (46+car.speed*.15)/track.length, road = trackPoint(track, ahead)
+  // The crew reads the circuit: it lines up with turbo pads and steers around puddles and sand.
+  const pad = track.pads.find(p => Math.abs(((ahead-p.at+1.5)%1)-.5) <= p.span/2+.025)
+  const lane = !pad || pad.kind === 'spin' ? 0 : pad.kind === 'boost' ? pad.offset : pad.offset === 0 ? 24 : -Math.sign(pad.offset)*Math.min(20, Math.abs(pad.offset))
+  const point = { x: road.x-Math.sin(road.angle)*lane, y: road.y+Math.cos(road.angle)*lane }
   const difference = angleDifference(Math.atan2(point.y-car.y,point.x-car.x),car.angle)
-  return { turn: clamp(difference*1.85,-1,1), drift: false, brake: Math.abs(difference) > .85,throttle:1 }
+  return { turn: clamp(difference*1.85,-1,1), drift: false, brake: Math.abs(difference) > .85 && car.speed > 60,throttle:1 }
 }
 
 /** A separate, guided service lane rejoins the same ordered race checkpoints. */
@@ -163,17 +213,20 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const wanted=aiming?clamp(angleDifference(Math.atan2(vector.y,vector.x),car.angle)*1.7,-1,1):clamp(Number.isFinite(input.turn)?input.turn:0,-1,1)
     const steering=car.steering+(wanted-car.steering)*Math.min(1,dt*11*stats.grip*(.7+car.tires*.3))
     const drifting=input.drift&&Math.abs(steering)>.18&&car.speed>80&&!input.brake
+    const pad=padAt(track,car),grip=pad?.kind==='slick'?.5:1
     let charge=drifting?Math.min(1,car.charge+dt*.7*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
+    if(pad?.kind==='boost')boosting=Math.max(boosting,.6)
     if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)];charge=0}
     const pedal=clamp(Number.isFinite(input.throttle)?input.throttle!:0,0,1)
     // Drift also applies gas, allowing steering + drift with two thumbs.
     const throttle=input.brake?0:boosting>0||input.drift?1:pedal
-    const condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?.88+car.id*.025:1)*condition*(boosting>0?1.39:1)*throttle
+    const condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?.88+car.id*.025:1)*condition*(boosting>0?1.39:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*throttle
     const rate=input.brake?7:throttle>0?stats.acceleration:.38
     const speed=Math.max(0,car.speed+(target-car.speed)*Math.min(1,dt*rate))
-    const angle=car.angle+steering*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)
-    const slip=drifting?-steering*.28*stats.drift/stats.grip:0
+    const angle=car.angle+steering*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
+    const slip=(drifting?-steering*.28*stats.drift/stats.grip:0)+(grip<1?-steering*.18:0)
     let x=car.x+Math.cos(angle+slip)*speed*dt,y=car.y+Math.sin(angle+slip)*speed*dt,nextSpeed=speed
+    if(pad?.kind==='spin'){const road=trackPoint(track,projectTrack(track,car).progress);x+=-Math.sin(road.angle)*pad.force*dt;y+=Math.cos(road.angle)*pad.force*dt}
     const projection=projectTrack(track,{x,y}),edge=ROAD_WIDTH/2-KART_RADIUS
     if(projection.distance>edge){
       const nx=(x-projection.x)/projection.distance,ny=(y-projection.y)/projection.distance

@@ -26,6 +26,25 @@ function portraitTexture(url:string){
   image.onload=()=>{texture.needsUpdate=true};image.src=url
   return texture
 }
+const liveryCache=new Map<string,THREE.Texture>()
+function liveryTexture(kind:string){
+  let t=liveryCache.get(kind);if(t)return t
+  t=canvasTexture(256,64,c=>{
+    if(kind==='llamas'){for(let n=0;n<5;n++){const x=40+n*42,g=c.createLinearGradient(0,64,0,0);g.addColorStop(0,'#ff3b1f');g.addColorStop(.6,'#ffb627');g.addColorStop(1,'#fff3a0');c.fillStyle=g;c.beginPath();c.moveTo(x-30,64);c.quadraticCurveTo(x-10,30,x+34,6-n%2*4);c.quadraticCurveTo(x+4,34,x+18,64);c.fill()}c.fillStyle='#ff3b1f';c.fillRect(0,40,60,24)}
+    else if(kind==='flores'){c.fillStyle='#eee8d5';for(const [x,y,r] of [[34,32,30],[112,30,20],[180,34,30],[238,22,14]]){for(let n=0;n<6;n++){const a=n*Math.PI/3;c.beginPath();c.arc(x+Math.cos(a)*r*.62,y+Math.sin(a)*r*.62,r*.5,0,Math.PI*2);c.fill()}c.fillStyle='#ffb627';c.beginPath();c.arc(x,y,r*.38,0,Math.PI*2);c.fill();c.fillStyle='#eee8d5'}}
+    else if(kind==='rayas'){c.fillStyle='#eee8d5';c.fillRect(0,10,256,14);c.fillRect(0,34,256,8)}
+    else if(kind==='cuadros'){for(let x=0;x<16;x++)for(let y=0;y<4;y++){c.fillStyle=(x+y)%2?'#111a1f':'#f4efe0';c.fillRect(x*16,y*16,16,16)}}
+  })
+  liveryCache.set(kind,t);return t
+}
+/** VINILO: decals over the body so every livery reads at race distance without touching the paint colour. */
+function addLivery(root:THREE.Group,build:KartBuild,length:number){
+  const kind=build.livery??'liso';if(kind==='liso')return
+  if(kind==='rayas')for(const z of [-4.2,4.2])root.add(box(length-2,.6,3.4,ivory,2,10.3,z,.2),box(9,.6,3.4,ivory,18,11.3,z,.2))
+  const material=new THREE.MeshStandardMaterial({map:liveryTexture(kind),transparent:kind!=='cuadros',roughness:.35,depthWrite:kind==='cuadros',polygonOffset:true,polygonOffsetFactor:-2})
+  for(const side of [-1,1]){const decal=new THREE.Mesh(new THREE.PlaneGeometry(21,5.4),material);decal.position.set(-1,10,side*16.06);if(side<0)decal.rotation.y=Math.PI;root.add(decal)}
+  for(const side of [-1,1]){const top=new THREE.Mesh(new THREE.PlaneGeometry(18,4.2),material);top.rotation.x=-Math.PI/2;top.position.set(-2,13.12,side*12.4);root.add(top)}
+}
 export function buildKart(build:KartBuild,id:number):KartModel{
   const color=build.color,driver=driverLook(build.driver)
   const suit=new THREE.MeshStandardMaterial({color:driver.color,roughness:.8}),helmet=ivory.clone();helmet.color.set(driver.helmet)
@@ -38,6 +57,7 @@ export function buildKart(build:KartBuild,id:number):KartModel{
     root.add(rod(new THREE.Vector3(-18,5,side*15),new THREE.Vector3(22,5,side*15),1.1,chrome))
   }
   root.add(box(build.chassis==='sprint'?13:9,6,build.chassis==='hauler'?28:26,paint,18,8,0,1.6),box(3,4,29,graphite,-23,7,0,.7))
+  addLivery(root,build,length)
   const bumper=new THREE.Group();bumper.position.set(24,5,0);bumper.add(box(3,3,32,chrome));root.add(bumper)
   if(build.chassis==='hauler')for(const side of [-1,1])root.add(rod(new THREE.Vector3(-20,8,side*12),new THREE.Vector3(-15,22,side*12),1.4,chrome))
   root.add(box(10,12,17,rubber,-9,15,0,2),box(18,3,17,rubber,-3,9,0,1.5))

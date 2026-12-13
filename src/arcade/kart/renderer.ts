@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { KART_WIDTH as W, KART_HEIGHT as H, ROAD_WIDTH, TRACKS, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race, type Track } from './engine'
 import { cabezonPose } from './bigHead'
-import { driverLook,VENUES,type KartBuild } from './garage'
+import { driverLook,resolveVenue,type KartBuild,type ResolvedVenue } from './garage'
 import { drawHeadArt, watchPortrait } from './head/drawHead'
 import type { KartPreferences } from './preferences'
 
@@ -13,12 +13,12 @@ function flower(c: CanvasRenderingContext2D,x:number,y:number,r:number,color:str
   for(let i=0;i<6;i++){const a=i*Math.PI/3;c.beginPath();c.arc(x+Math.cos(a)*r*.6,y+Math.sin(a)*r*.6,r*.43,0,Math.PI*2);c.fill()}
   c.beginPath();c.arc(x,y,r*.5,0,Math.PI*2);c.fill()
 }
-function mapArt(c: CanvasRenderingContext2D, track: Track,venue:typeof VENUES[number]) {
+function mapArt(c: CanvasRenderingContext2D, track: Track,venue:ResolvedVenue) {
   const bg=c.createLinearGradient(0,0,W,H);bg.addColorStop(0,venue.water);bg.addColorStop(.5,venue.sky);bg.addColorStop(1,'#0a151f');c.fillStyle=bg;c.fillRect(0,0,W,H)
   // Water, loading bays and concrete joints are baked once per circuit.
   c.strokeStyle='#54777622';c.lineWidth=2
   for(let y=20;y<H;y+=24){c.beginPath();for(let x=0;x<W;x+=12){const yy=y+Math.sin(x*.016+y)*3;x?c.lineTo(x,yy):c.moveTo(x,yy)}c.stroke()}
-  rounded(c,44,28,920,690,44,'#0007');rounded(c,38,20,924,696,44,venue.ground);rounded(c,43,24,914,688,40,venue.id==='paddock'?'#777b68':'#2c3938')
+  rounded(c,44,28,920,690,44,'#0007');rounded(c,38,20,924,696,44,venue.ground);rounded(c,43,24,914,688,40,venue.ground)
   c.strokeStyle='#7b8a7520';c.lineWidth=1
   for(let x=55;x<950;x+=62){c.beginPath();c.moveTo(x,25);c.lineTo(x,708);c.stroke()}
   for(let y=25;y<708;y+=62){c.beginPath();c.moveTo(43,y);c.lineTo(955,y);c.stroke()}
@@ -34,6 +34,14 @@ function mapArt(c: CanvasRenderingContext2D, track: Track,venue:typeof VENUES[nu
   path();c.lineWidth=1;c.strokeStyle='#bfc9b529';c.setLineDash([7,18]);c.stroke();c.setLineDash([])
   for(const side of [-1,1])for(let n=0;n<track.length;n+=83){if(side===-1&&n/track.length>PIT_ENTRY-.01&&n/track.length<PIT_EXIT+.01)continue;const p=trackPoint(track,n/track.length),x=p.x-Math.sin(p.angle)*side*(ROAD_WIDTH/2+12),y=p.y+Math.cos(p.angle)*side*(ROAD_WIDTH/2+12);c.save();c.translate(x,y);c.rotate(p.angle);rounded(c,-11,-4,24,10,4,'#0b151a');rounded(c,-10,-6,20,7,3,side<0?venue.curb:'#a3b6ac');c.restore()}
   c.beginPath();for(let n=0;n<=40;n++){const p=pitPoint(track,n/40);n?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y)}c.strokeStyle='#87917a';c.lineWidth=44;c.stroke();c.strokeStyle='#424d49';c.lineWidth=40;c.stroke();c.strokeStyle=venue.curb;c.lineWidth=2;c.setLineDash([9,7]);c.stroke();c.setLineDash([])
+  // v5 pads: turbo chevrons, puddles, sand or cable mats and the vinyl platters.
+  for(const pad of track.pads){
+    const at=(u:number,off:number)=>{const p=trackPoint(track,pad.at+pad.span*u);return [p.x-Math.sin(p.angle)*off,p.y+Math.cos(p.angle)*off] as const}
+    if(pad.kind==='spin'){const [x,y]=at(0,pad.offset),r=pad.width/2;c.fillStyle='#0b0d10';c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();c.strokeStyle='#2c343a';for(let k=r-4;k>12;k-=5){c.beginPath();c.arc(x,y,k,0,Math.PI*2);c.stroke()}c.fillStyle=track.accent;c.beginPath();c.arc(x,y,11,0,Math.PI*2);c.fill();continue}
+    c.beginPath();for(let n=0;n<=8;n++){const [x,y]=at(n/8-.5,pad.offset-pad.width/2);n?c.lineTo(x,y):c.moveTo(x,y)}for(let n=8;n>=0;n--){const [x,y]=at(n/8-.5,pad.offset+pad.width/2);c.lineTo(x,y)}c.closePath()
+    c.fillStyle=pad.kind==='boost'?'#ffb627':pad.kind==='slick'?'#0b1822d0':venue.style==='stage'?'#15181b':'#e2c58c';c.fill()
+    if(pad.kind==='boost'){c.strokeStyle='#3a2606';c.lineWidth=3;for(let n=0;n<3;n++){const u=n/3-.33;const [ax,ay]=at(u,pad.offset-pad.width/2+5),[bx,by]=at(u+.12,pad.offset),[cx,cy]=at(u,pad.offset+pad.width/2-5);c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.lineTo(cx,cy);c.stroke()}}
+  }
   // Marked grid and checkerboard finish line, perpendicular to the route.
   const start=trackPoint(track,0);c.save();c.translate(start.x,start.y);c.rotate(start.angle)
   for(let row=0;row<2;row++)for(let n=0;n<10;n++){c.fillStyle=(row+n)%2?'#eef1dd':'#111d23';c.fillRect(row*7-7,n*8-40,7,8)}
@@ -42,7 +50,7 @@ function mapArt(c: CanvasRenderingContext2D, track: Track,venue:typeof VENUES[nu
   // Center paddock, speakers, shipping containers and leaf clusters.
   rounded(c,328,185,260,40,8,'#0006');rounded(c,322,179,260,40,8,'#18262a');rounded(c,326,183,252,31,6,venue.curb);
   c.fillStyle='#1c2c2d';c.font='900 26px Arial';c.textAlign='left';c.fillText('DANZPORTER',339,207);flower(c,551,198,13,'#273a35')
-  c.fillStyle='#b9c7b8';c.font='bold 8px Arial';c.fillText(venue.name,340,219)
+  c.fillStyle='#b9c7b8';c.font='bold 8px Arial';c.fillText(track.name,340,219)
   for(const [x,y] of [[660,250],[690,254],[720,258]]){if(!clearOfTrack(track,x+12,y+22,36))continue;rounded(c,x+5,y+6,24,45,3,'#060e15');rounded(c,x,y,24,45,3,'#53646a');for(let k=0;k<5;k++){c.fillStyle='#aebcb551';c.fillRect(x+3,y+4+k*8,18,2)}}
   for(const [x,y] of [[75,90],[910,595],[300,650],[500,65]]){if(!clearOfTrack(track,x,y,8))continue;for(let j=0;j<6;j++){c.save();c.translate(x,y);c.rotate(j*Math.PI/3);c.fillStyle=j%2?'#526c48':'#3a563e';c.beginPath();c.ellipse(0,12,5,23,.2,0,Math.PI*2);c.fill();c.restore()}c.fillStyle='#8b9871';c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill()}
   // Warm floodlights with translucent pools, no realtime blur or shaders.
@@ -79,7 +87,7 @@ export function createKartRenderer(parent:HTMLElement,read:()=>Race,advance:(del
     private bursts:number[]=[]
     create(){
       const state=read(),map=this.textures.createCanvas('kart-track',W,H)!
-      mapArt(map.getContext(),TRACKS[state.track],VENUES.find(v=>v.id===options().venue)??VENUES[0]);map.refresh();this.add.image(0,0,'kart-track').setOrigin(0)
+      mapArt(map.getContext(),TRACKS[state.track],resolveVenue(state.track,options().venue));map.refresh();this.add.image(0,0,'kart-track').setOrigin(0)
       this.effects=this.add.graphics()
       state.cars.forEach((car,id)=>{
         const texture=this.textures.createCanvas(`kart-${id}`,96,96)!;kartArt(texture.getContext(),car.build);texture.refresh()
