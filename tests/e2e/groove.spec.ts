@@ -7,10 +7,10 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('danz-groove-music-v1', 'practice'); localStorage.setItem('danz-groove-scratch-tutorial-v2', 'done') })
 })
 
-async function openGroove(page: Page) {
+async function openGroove(page: Page, query = '') {
   await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
   await page.clock.install({ time: new Date('2026-11-12T15:00:00Z') })
-  await page.goto('/?seccion=arcade&juego=groove-ninja')
+  await page.goto(`/?seccion=arcade&juego=groove-ninja${query}`)
   await expect(page.getByRole('dialog',{name:'Menú de GROOVE NINJA',exact:true})).toBeVisible()
   // React's lazy boundary must finish before freezing timers for input checks.
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000))
@@ -488,10 +488,9 @@ test('first Scratch Session opens a guided practice that teaches swiping each wa
 test('Vinyl Cut draws its records in 3D (WebGL) when it can, otherwise keeps the SVG records, and cuts still score', async ({ page }) => {
   // ?groove3d=1 asks for the 3D layer even on software WebGL. Where the browser cannot build it (no or limited
   // WebGL, as on some CI machines) the game must fall back to the Blender SVG records without breaking play.
-  await page.goto('/?seccion=arcade&juego=groove-ninja&groove3d=1')
-  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
-  await expect.poll(async () => page.locator('.gn-vinyl').count(), { timeout: 10000 }).toBeGreaterThan(0)
-  await page.waitForTimeout(1500)
+  // The game clock is controlled, as in the other tests, so the cut is deterministic.
+  await openGroove(page, '&groove3d=1'); await start(page)
+  await expect.poll(async () => page.locator('.gn-play-area').getAttribute('data-3d'), { timeout: 5000 }).toBe('on').catch(() => {})
   const threeD = await page.locator('.gn-play-area').getAttribute('data-3d') === 'on'
   if (threeD) {
     await expect(page.locator('.gn-play-area > canvas.gn-3d')).toHaveCount(1)
@@ -500,12 +499,8 @@ test('Vinyl Cut draws its records in 3D (WebGL) when it can, otherwise keeps the
     await expect(page.locator('canvas.gn-3d')).toHaveCount(0)
     expect(await page.locator('.gn-vinyl image').count()).toBeGreaterThan(0)
   }
-  // Real-time play: key-cut whichever records are in reach until one scores.
-  await expect.poll(async () => {
-    const layers = await page.locator('.gn-vinyl').evaluateAll(nodes => nodes.filter(el => { const y = Number(el.getAttribute('data-y')); return y > 90 && y < 640 }).map(el => Number(el.getAttribute('data-layer'))))
-    for (const layer of layers) await page.keyboard.press(`Digit${layer + 1}`)
-    return Number(await page.getByTestId('groove-score').textContent())
-  }, { timeout: 15000 }).toBeGreaterThan(0)
+  await slice(page)
+  await expect(page.getByTestId('groove-score')).toHaveText('00100')
   await page.getByRole('button', { name: 'SALIR DEL JUEGO ↗', exact: true }).click()
   await expect(page.locator('canvas.gn-3d')).toHaveCount(0)
 })
