@@ -53,6 +53,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const [muted, setMutedState] = useState(() => { try { return localStorage.getItem(MUTED) === '1' } catch { return false } })
   const setMuted = (value: boolean) => { setMutedState(value); try { localStorage.setItem(MUTED, value ? '1' : '0') } catch { /* Optional preference. */ } }
   const audio = useRef<MikeAudio | null>(null)
+  const [chest, setChest] = useState<{ key: number; text: string; items: UpgradeId[] } | null>(null)
   const [paused, setPaused] = useState(false)
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
   const stage = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null)
@@ -87,6 +88,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
         while (acc >= STEP && steps < 5 && g.phase === 'playing') { step(g); acc -= STEP; steps++ }
         if (steps === 5) acc = 0
       }
+      for (const e of g.events) if (e.type === 'chest') setChest({ key: t, text: e.text ?? '¡PREMIO!', items: e.items ?? [] })
       audio.current?.events(g.events); renderer.consume(g.events); g.events.length = 0
       renderer.draw(g, pausedRef.current || g.phase !== 'playing' ? 0 : dt, t)
       if (t - lastHud > 150 || g.phase !== prevPhase) {
@@ -98,6 +100,8 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     frame = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(frame); observer.disconnect(); renderer.destroy() }
   }, [running])
+
+  useEffect(() => { if (!chest) return; const id = window.setTimeout(() => setChest(null), 3400); return () => window.clearTimeout(id) }, [chest])
 
   // Sound: created on the first start (a tap), silent while paused or in the menus, closed on exit.
   useEffect(() => { audio.current?.setMuted(muted) }, [muted])
@@ -198,6 +202,14 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     </div>
     <p className="mike-sr" role="status" aria-live="polite">{hud?.boss ? `Jefe: ${hud.boss.name}` : ''}</p>
 
+    {chest && running && <div key={chest.key} className="mike-chest" role="status" aria-label={`Caja fuerte: ${chest.text} ${chest.items.map(id => upgradeInfo(id).name).join(', ')}`}>
+      <small>CAJA FUERTE</small>
+      <strong>{chest.text}</strong>
+      <div className="mike-slots">{chest.items.map((id, i) => <div key={i} className="mike-slot" style={{ '--i': i } as React.CSSProperties}>
+        <span className="mike-reel" aria-hidden="true"><b>💵</b><b>⭐</b><b>💰</b><b>🍀</b><b>💵</b></span>
+        <span className="mike-prize"><UpgradeIcon id={id}/><em>{upgradeInfo(id).name}</em></span>
+      </div>)}</div>
+    </div>}
     {hud?.phase === 'levelup' && !paused && <div className="mike-overlay" role="dialog" aria-label="Sube de nivel">
       <div className="mike-card">
         <span className="mike-kicker">NIVEL {hud.level} · ELIGE UNA MEJORA</span>

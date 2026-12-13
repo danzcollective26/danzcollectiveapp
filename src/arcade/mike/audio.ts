@@ -88,6 +88,13 @@ export function createMikeAudio(): MikeAudio {
         case 'boss': [0, 0.28].forEach(at => tone(440, 330, 0.24, 0.22, 'sawtooth', at)); break
         case 'situation': tone(660, 660, 0.1, 0.12, 'square'); tone(990, 990, 0.14, 0.12, 'square', 0.1); break
         case 'legend': [0, 5, 9].forEach((s, i) => tone(660 * 2 ** (s / 12), 660 * 2 ** (s / 12), 0.3, 0.08, 'sine', i * 0.09)); break
+        case 'chest': {
+          // Slot machine: reels tick, then a jingle, bigger for a jackpot.
+          for (let i = 0; i < 10; i++) burst(0.02, 0.18, 3200, i * 0.06)
+          const n = e.items?.length ?? 1
+          ;[0, 4, 7, 12, 16, 19].slice(0, 2 + n).forEach((st, i) => tone(523 * 2 ** (st / 12), 523 * 2 ** (st / 12), 0.2, 0.2, 'square', 0.65 + i * 0.08))
+          break
+        }
         case 'win': [0, 4, 7, 12, 16].forEach((s, i) => tone(392 * 2 ** (s / 12), 392 * 2 ** (s / 12), 0.25, 0.22, 'square', i * 0.11)); break
         case 'lose': [0, -3, -6, -10].forEach((s, i) => tone(330 * 2 ** (s / 12), 300 * 2 ** (s / 12), 0.3, 0.2, 'triangle', i * 0.16)); break
       }

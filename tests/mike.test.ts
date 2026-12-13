@@ -184,3 +184,16 @@ test('street life: pigeons scatter from Mike, traffic keeps to its lane, brakes 
     for (const k of s.cars) assert.ok(k.pos >= -160 && k.pos <= MAP + 160)
   }
 })
+
+test('an intermediate boss leaves a safe that grants one to three free upgrades without pausing the game', () => {
+  const g = createGame('madrid', 3)
+  const before = g.weapons.reduce((n, w) => n + w.level, 0) + g.passives.reduce((n, p) => n + p.level, 0)
+  g.pickups.push({ id: 9999, kind: 'caja', x: g.mike.x + 5, y: g.mike.y, value: 1 })
+  step(g)
+  const chest = g.events.find(e => e.type === 'chest')
+  assert.ok(chest && chest.items && chest.items.length >= 1 && chest.items.length <= 3)
+  const after = g.weapons.reduce((n, w) => n + w.level, 0) + g.passives.reduce((n, p) => n + p.level, 0)
+  assert.equal(after - before, chest!.items!.length)
+  assert.equal(g.phase, 'playing')
+  assert.ok(!g.pickups.some(p => p.kind === 'caja'))
+})

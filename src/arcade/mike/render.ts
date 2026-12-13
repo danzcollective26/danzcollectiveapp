@@ -261,6 +261,11 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         else if (fx.filter(f => f.kind === 'cash').length < 3) fx.push({ kind: 'cash', x: g0x, y: g0y - 52, t: 0, life: 0.9, text: `+${e.r ?? 1} €`, color: '#7ee08f', r: e.r ?? 1 })
       }
       if (e.type === 'hurt' && now0 - lastOuch > 1400 && fx.filter(f => f.kind === 'pow').length < 4) { lastOuch = now0; fx.push({ kind: 'pow', x: g0x + 18, y: g0y - 58, t: 0, life: 0.6, text: OUCH[Math.floor(Math.random() * OUCH.length)], color: '#ff4a3d', r: 0.15, big: false }) }
+      if (e.type === 'chest' && !reduced) {
+        fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.8, color: '#ffd23f', r: 160 })
+        for (let i = 0; i < 30; i++) particle('coin', e.x, e.y - 10, 280, 0.9, 5, '#ffd23f', -Math.PI / 2 + (Math.random() - 0.5) * 2.6)
+        for (let i = 0; i < 24; i++) particle('confetti', e.x, e.y - 10, 300, 1.1, 3.5, CONFETTI[i % CONFETTI.length], -Math.PI / 2 + (Math.random() - 0.5) * 2.4)
+      }
       if (e.type === 'level') {
         fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.7, color: '#ffd23f', r: 150 })
         if (!reduced) for (let i = 0; i < 26; i++) particle('confetti', e.x, e.y, 300, 1.1, 3.5, i % 2 ? '#ffd23f' : '#ffe27a', -Math.PI / 2 + (Math.random() - 0.5) * 2.4)
@@ -336,9 +341,11 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
 
     // Pickups bob and shine.
     for (const p of g.pickups) if (inView(p.x, p.y, 14)) {
+      if (p.kind === 'caja') light(p.x, p.y - 10, 90, '#ffd23f', 0.5)
       const bob = Math.sin(anim / 220 + p.id) * 2.5
       ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 6, 8, 3, 0, 0, Math.PI * 2); ctx.fill()
-      if (p.kind === 'agua') { sprite(water, p.x, p.y + 4 + bob, 1); light(p.x, p.y, 40, '#6bd5ff', 0.3) }
+      if (p.kind === 'caja') safeBox(p.x, p.y - 4 + bob * 1.4, anim)
+      else if (p.kind === 'agua') { sprite(water, p.x, p.y + 4 + bob, 1); light(p.x, p.y, 40, '#6bd5ff', 0.3) }
       else { sprite(p.value > 3 ? goldBill : bill, p.x, p.y - 2 + bob, 1, false, Math.sin(anim / 400 + p.id) * 0.25); glint(p.x + 7, p.y - 7 + bob, anim / 1000 + p.id * 0.37); if (p.value > 3 || p.id % 3 === 0) light(p.x, p.y, 34, p.value > 3 ? '#ffd23f' : '#7ee08f', 0.22) }
     }
 
@@ -471,6 +478,21 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx.restore()
   }
 
+  /** The safe: steel box, gold trim and a dial, with a soft gold halo so it is spotted from afar. */
+  function safeBox(x: number, y: number, anim: number) {
+    blit(baked('safe', 60, 60, 30, 40, () => {
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(0, -10, 26, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(0, 12, 16, 5, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'
+      ctx.fillStyle = '#5d6b7a'; ctx.beginPath(); ctx.roundRect(-15, -26, 30, 36, 5); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = '#7d8c9c'; ctx.fillRect(-12, -23, 24, 4)
+      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.strokeRect(-11, -18, 22, 24)
+      ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -6, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4, -9); ctx.stroke()
+      ctx.fillStyle = '#1a1220'; ctx.fillRect(9, -12, 3, 9)
+    }), x, y)
+    glint(x + 10, y - 24, anim / 700)
+  }
   /** A brief four-point twinkle every couple of seconds, so money on the floor catches the eye. */
   function glint(x: number, y: number, t: number) {
     const k = (t % 2.2) / 0.35

@@ -1107,3 +1107,15 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - Prueba en Chromium de todos los sonidos: sin errores y con un pico de 0,47 (sin saturar).
   - No probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM19.
+
+### MM20 · MIKE&MONEY · caja fuerte con tragaperras (13/12/2026)
+- **Petición:** la misma vuelta a fondo (ideas nuevas).
+- **Antes:** los jefes intermedios solo soltaban billetes y agua.
+- **Cambio:**
+  - Los jefes intermedios (El Turista Perdido y La Guía del Banderín) sueltan una caja fuerte. El zombi mochilero la suelta a veces (8 %).
+  - Al cogerla te da 1, 2 o 3 mejoras gratis (¡PREMIO!, ¡DOBLE!, ¡JACKPOT!) sin parar la partida.
+  - Un cartel tipo tragaperras gira y se para rodillo a rodillo mostrando cada mejora, con lluvia de monedas, confeti y sonido de máquina.
+  - Si ya no quedan mejoras, cura 25 de vida.
+- **Riesgos:** con dos cajas a la vez solo se ve el cartel de la última, aunque se aplican las dos.
+- **Pruebas:** `npm run build`, `npm test` (374/374, con un test nuevo de la caja), Playwright de mike y `/test` (9/9). Captura con una caja forzada solo para la prueba; ese cambio no está en el código. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM20.

@@ -36,10 +36,10 @@ export type Enemy = {
   leader?: number; aimX?: number; aimY?: number; hits: Record<string, number>; value: number; segment?: number; flash: number
 }
 export type Shot = { id: number; from: 'mike' | 'zombi'; kind: string; x: number; y: number; vx: number; vy: number; r: number; dmg: number; life: number; pierce: number; bounces: number; hit: number[]; tx?: number; ty?: number; t?: number; total?: number; radius?: number }
-export type Pickup = { id: number; kind: 'billete' | 'agua'; x: number; y: number; value: number }
+export type Pickup = { id: number; kind: 'billete' | 'agua' | 'caja'; x: number; y: number; value: number }
 export type Turret = { x: number; y: number; life: number; cd: number }
 export type Warning = { x: number; y: number; r: number; t: number; total: number; dmg: number }
-export type GameEvent = { type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'situation' | 'legend' | 'level' | 'drop' | 'boom' | 'pickup' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number }
+export type GameEvent = { type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'situation' | 'legend' | 'level' | 'drop' | 'boom' | 'pickup' | 'chest' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number; items?: UpgradeId[] }
 
 export type Game = {
   city: City; rnd: () => number; time: number; phase: 'playing' | 'levelup' | 'won' | 'lost'
@@ -304,12 +304,15 @@ function kill(g: Game, e: Enemy) {
   if (e.kind === 'boss') {
     for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; g.pickups.push({ id: g.nextId++, kind: 'billete', x: e.x + Math.cos(a) * 40, y: e.y + Math.sin(a) * 40, value: 4 }) }
     g.pickups.push({ id: g.nextId++, kind: 'agua', x: e.x, y: e.y, value: 40 })
+    // Intermediate bosses leave a safe full of upgrades.
+    if (e.boss !== g.city.boss) g.pickups.push({ id: g.nextId++, kind: 'caja', x: e.x, y: e.y + 30, value: 1 })
     if (e.boss === 'dragon') for (const s of g.enemies) if (s.leader === e.id && s.state === 'segment') s.hp = 0
     if (e.boss === g.city.boss) { g.bossAlive = false; g.phase = 'won'; g.events.push({ type: 'win', x: e.x, y: e.y, text: `¡${g.city.name} LIMPIA!` }) }
     return
   }
   g.pickups.push({ id: g.nextId++, kind: 'billete', x: e.x, y: e.y, value })
   if (e.kind === 'mochila' && g.rnd() < 0.25) g.pickups.push({ id: g.nextId++, kind: 'agua', x: e.x + 10, y: e.y, value: 20 })
+  else if (e.kind === 'mochila' && g.rnd() < 0.08) g.pickups.push({ id: g.nextId++, kind: 'caja', x: e.x + 10, y: e.y, value: 1 })
   if (e.kind === 'guia') for (const f of g.enemies) if (f.leader === e.id) f.leader = undefined
 }
 
@@ -492,7 +495,8 @@ export function step(g: Game, dt = STEP) {
     if (d < pr) { const s = Math.max(260, 900 - d * 4) * dt; p.x += (m.x - p.x) / (d || 1) * s; p.y += (m.y - p.y) / (d || 1) * s }
     if (d < m.r + 8) {
       p.value = -p.value
-      if (p.kind === 'agua') { m.hp = Math.min(m.maxHp, m.hp - p.value); g.events.push({ type: 'quip', x: m.x, y: m.y - 30, text: '¡Hidratado!', color: '#6bd5ff' }) }
+      if (p.kind === 'caja') openChest(g, p.x, p.y)
+      else if (p.kind === 'agua') { m.hp = Math.min(m.maxHp, m.hp - p.value); g.events.push({ type: 'quip', x: m.x, y: m.y - 30, text: '¡Hidratado!', color: '#6bd5ff' }) }
       else { m.xp -= p.value; m.money -= p.value; g.events.push({ type: 'pickup', x: p.x, y: p.y, r: p.value }) }
     }
   }
@@ -582,15 +586,31 @@ function openLevelUp(g: Game) {
   g.events.push({ type: 'level', x: g.mike.x, y: g.mike.y, text: `NIVEL ${g.mike.level}` })
 }
 
-export function levelOf(g: Game, id: UpgradeId) { return g.weapons.find(w => w.id === id)?.level ?? g.passives.find(p => p.id === id)?.level ?? 0 }
+/** A safe: one, two or (rarely) three free upgrades, rolled like a slot machine. */
+function openChest(g: Game, x: number, y: number) {
+  const n = g.rnd() < 0.1 ? 3 : g.rnd() < 0.35 ? 2 : 1, items: UpgradeId[] = []
+  for (let i = 0; i < n; i++) {
+    const pool = upgradeOptions(g)
+    if (!pool.length) { g.mike.hp = Math.min(g.mike.maxHp, g.mike.hp + 25); continue }
+    const id = pool[Math.floor(g.rnd() * pool.length)]
+    applyUpgrade(g, id); items.push(id)
+  }
+  g.events.push({ type: 'chest', x, y, items, text: n === 3 ? '¡JACKPOT!' : n === 2 ? '¡DOBLE!' : '¡PREMIO!' })
+}
 
-export function choose(g: Game, id: UpgradeId) {
-  if (g.phase !== 'levelup' || !g.choices.includes(id)) return
+function applyUpgrade(g: Game, id: UpgradeId) {
   if (id in WEAPONS) { const w = g.weapons.find(x => x.id === id); if (w) w.level++; else g.weapons.push({ id: id as WeaponId, level: 1, cd: 0.2 }) }
   else {
     const p = g.passives.find(x => x.id === id); if (p) p.level++; else g.passives.push({ id: id as PassiveId, level: 1 })
     if (id === 'agua') { g.mike.maxHp += 20; g.mike.hp = Math.min(g.mike.maxHp, g.mike.hp + 30) }
   }
+}
+
+export function levelOf(g: Game, id: UpgradeId) { return g.weapons.find(w => w.id === id)?.level ?? g.passives.find(p => p.id === id)?.level ?? 0 }
+
+export function choose(g: Game, id: UpgradeId) {
+  if (g.phase !== 'levelup' || !g.choices.includes(id)) return
+  applyUpgrade(g, id)
   g.pendingLevels--; g.choices = []; g.phase = 'playing'
   if (g.pendingLevels > 0) openLevelUp(g)
 }
