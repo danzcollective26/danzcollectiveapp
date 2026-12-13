@@ -80,3 +80,26 @@ export function recordDaily(day: string, won: boolean, turns: number) {
   try { localStorage.setItem(DAILY_KEY, JSON.stringify(next)) } catch { /* Kept for this session only. */ }
   return next
 }
+
+/** SE-FELT: three table felts, «hora de la noche», unlocked by local wins. Purely visual. */
+export const SEIS_FELTS = [
+  { id: 'previa', name: 'PREVIA', wins: 0, note: 'Luz cálida de casa antes de salir.' },
+  { id: 'pista', name: 'PISTA', wins: 2, note: 'Luces de club sobre la mesa.' },
+  { id: 'amanecer', name: 'SEIS IN THE MORNING', wins: 5, note: 'Amanecer rosa: la fiesta no se acaba.' },
+] as const
+const FELT_KEY = 'danz-seis-felt-v1'
+export function unlockedFelts(progress: SeisProgress) {
+  return SEIS_FELTS.filter(item => progress.wins >= item.wins)
+}
+export function readSeisFelt(progress: SeisProgress) {
+  try {
+    const saved = localStorage.getItem(FELT_KEY)
+    if (unlockedFelts(progress).some(item => item.id === saved)) return saved as string
+  } catch { /* Default felt. */ }
+  return 'previa'
+}
+export function chooseSeisFelt(progress: SeisProgress, id: string) {
+  if (!unlockedFelts(progress).some(item => item.id === id)) return readSeisFelt(progress)
+  try { localStorage.setItem(FELT_KEY, id) } catch { /* Kept for this visit. */ }
+  return id
+}

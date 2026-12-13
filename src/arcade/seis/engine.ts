@@ -71,13 +71,24 @@ export type SeisState = {
   /** Ronda encadenada: cards the current seat must take unless it answers with another Jack attack. */
   stack?: { count: number; skip: boolean }
 }
-export type HouseRules = { chain?: boolean; barra?: boolean }
+export type HouseRules = { chain?: boolean; barra?: boolean; basic?: boolean }
+/** Mesa básica: the six specials a newcomer learns first. The rest leave the deck. */
+export const BASIC_SPECIALS: readonly Special[] = ['cambio', 'flor-blanca', 'doble-jack', 'jack-gordo', 'drop', 'jack-cruzado']
 const STACKERS: readonly Special[] = ['doble-jack', 'jack-gordo']
 const canStack = (id: number) => STACKERS.includes(cardOf(id).special as Special)
 /** Barra libre: the most cards one draw can take before giving up. */
 export const BARRA_MAX = 12
 export function withRules(state: SeisState, rules: HouseRules) {
-  if (rules.chain || rules.barra) state.rules = { ...(rules.chain ? { chain: true } : {}), ...(rules.barra ? { barra: true } : {}) }
+  if (rules.chain || rules.barra || rules.basic) state.rules = { ...(rules.chain ? { chain: true } : {}), ...(rules.barra ? { barra: true } : {}), ...(rules.basic ? { basic: true } : {}) }
+  if (rules.basic) {
+    const advanced = (id: number) => { const special = cardOf(id).special; return special !== null && !BASIC_SPECIALS.includes(special) }
+    state.deck = state.deck.filter(id => !advanced(id))
+    for (const seat of state.players) seat.hand = seat.hand.map(id => {
+      if (!advanced(id)) return id
+      for (let index = state.deck.length - 1; index >= 0; index -= 1) if (!cardOf(state.deck[index]).special) return state.deck.splice(index, 1)[0]
+      return id
+    })
+  }
   return state
 }
 export type Step = { ok: true; state: SeisState } | { ok: false; error: string }

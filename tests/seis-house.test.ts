@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { apply, cardOf, createMatch, fingerprint, playUntilHuman, replay, scenario, SPECIALS, withRules, legalPlays } from '../src/arcade/seis/engine.ts'
+import { apply, BASIC_SPECIALS, cardOf, createMatch, fingerprint, playUntilHuman, replay, scenario, SPECIALS, withRules, legalPlays } from '../src/arcade/seis/engine.ts'
 import { dailyDay, dailySeed } from '../src/arcade/seis/progress.ts'
 
 const DJ = 70 + SPECIALS.indexOf('doble-jack')
@@ -73,4 +73,16 @@ test('the daily seed is the same all day and changes the next day', () => {
   assert.notEqual(dailySeed('2026-12-13'), dailySeed('2026-12-14'))
   assert.equal(dailyDay(new Date('2026-12-13T23:30:00Z')), '2026-12-14')
   const seed = dailySeed('2026-12-13'); assert.ok(seed >= 1 && seed <= 2147483646)
+})
+
+test('mesa básica keeps only the six easy specials and full hands', () => {
+  for (let seed = 1; seed <= 30; seed += 1) {
+    const state = withRules(createMatch(seed, 3, 'normal'), { basic: true })
+    const all = [...state.deck, ...state.discard, ...state.players.flatMap(seat => seat.hand)]
+    assert.ok(all.every(id => { const special = cardOf(id).special; return special === null || BASIC_SPECIALS.includes(special) }), `seed ${seed}`)
+    assert.equal(new Set(all).size, all.length)
+    for (const seat of state.players) assert.equal(seat.hand.length, createMatch(seed, 3, 'normal').players[0].hand.length)
+    state.players[0].ai = true
+    assert.ok(playUntilHuman(state).step > 0)
+  }
 })
