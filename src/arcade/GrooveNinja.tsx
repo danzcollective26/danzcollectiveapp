@@ -142,6 +142,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const playArea = useRef<HTMLDivElement>(null)
   const scene3d = useRef<import('./groove3d').GrooveScene | null>(null)
   const [threeD, setThreeD] = useState(false)
+  const hurt = useRef<{ lives: number; at: number | null }>({ lives: 5, at: null })
   const gesture = useRef<{ id: number; point: GroovePoint; scratch: number | null } | null>(null)
   const keyboardDirection = useRef<GrooveCutDirection>('right')
   const trail = useRef<(GroovePoint & { at: number })[]>([])
@@ -339,6 +340,10 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const sway = calm || !running ? 0 : Math.sin(game.elapsed / game.beatMs * Math.PI / 2) * 7
   const fever = running && grooveMultiplier(game.combo) === 4
   const flat = !threeD
+  // A life lost flashes the board's edges red for a moment (Fruit Ninja's dropped-fruit cue, without the X).
+  if (game.lives < hurt.current.lives && game.status !== 'ready') hurt.current.at = game.elapsed
+  hurt.current.lives = game.lives
+  const hurtFade = hurt.current.at !== null && game.elapsed >= hurt.current.at && game.elapsed - hurt.current.at < 450 ? 1 - (game.elapsed - hurt.current.at) / 450 : 0
   const multiFlash = game.mode === 'cut' ? game.sparks.find(spark => spark.label.startsWith('MULTICORTE') && game.elapsed - spark.born < 280) : undefined
   // Fruit-Ninja-style juice: every cut vinyl leaves a splat of its label colour on the board that fades slowly.
   if (game.mode === 'cut') {
@@ -395,6 +400,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             {GROOVE_COLORS.map((color, i) => <radialGradient key={color} id={`gn-halo-${i}`}><stop offset=".55" stopColor={color} stopOpacity=".55"/><stop offset="1" stopColor={color} stopOpacity="0"/></radialGradient>)}<radialGradient id="gn-halo-gold"><stop offset=".55" stopColor="#ffd76a" stopOpacity=".7"/><stop offset="1" stopColor="#ffd76a" stopOpacity="0"/></radialGradient>
             <linearGradient id="gn-progress"><stop stopColor="#ffe27a"/><stop offset="1" stopColor="#ff9a2e"/></linearGradient>
             <linearGradient id="gn-floor-fade" x1="0" y1="0" x2="0" y2="1"><stop offset=".7" stopColor="#07040b" stopOpacity="0"/><stop offset="1" stopColor="#07040b" stopOpacity=".85"/></linearGradient>
+            <radialGradient id="gn-hurt" cx="50%" cy="50%" r="75%"><stop offset=".68" stopColor="#b3121a" stopOpacity="0"/><stop offset="1" stopColor="#b3121a" stopOpacity=".75"/></radialGradient>
             <filter id="gn-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
             <clipPath id="gn-half-a"><rect x="-60" y="-60" width="120" height="60"/></clipPath>
             <clipPath id="gn-half-b"><rect x="-60" y="0" width="120" height="60"/></clipPath>
@@ -453,6 +459,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
               <text y={-28 - age * 55} textAnchor="middle" fill={spark.precise ? '#d9ff6b' : spark.color} stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>
             </g>
           })}
+          {hurtFade > 0 && <rect className="gn-hurt" width="640" height="760" fill="url(#gn-hurt)" opacity={(calm ? .4 : .8) * hurtFade} pointerEvents="none"/>}
           {multiFlash && <g className="gn-multi-flash" pointerEvents="none"><rect width="640" height="760" fill="#fff" opacity={(calm ? .12 : .32) * (1 - (game.elapsed - multiFlash.born) / 280)}/>{!calm && [0, 1, 2].map(k => <circle key={k} cx={multiFlash.x} cy={multiFlash.y} r={40 + (game.elapsed - multiFlash.born) * (1.1 + k * .5)} fill="none" stroke={k === 1 ? '#ffd23f' : '#fff'} strokeWidth="6" opacity={1 - (game.elapsed - multiFlash.born) / 280}/>)}</g>}
           {path && <g className="gn-trail" strokeLinejoin="round" strokeLinecap="round"><polyline points={path} fill="none" stroke={GROOVE_WEAPONS[game.weapon].color} strokeWidth={game.weapon === 'twin' ? 34 : 24} opacity=".45" filter="url(#gn-glow)"/><path d={blade(trailPoints, game.weapon === 'twin' ? 26 : game.weapon === 'needle' ? 9 : 18)} fill={GROOVE_WEAPONS[game.weapon].color} opacity=".85"/><path d={blade(trailPoints, game.weapon === 'needle' ? 3.5 : 7)} fill="#fff"/>{game.weapon === 'twin' && <path d={blade(trailPoints.map(p => ({ x: p.x + 11, y: p.y + 6 })), 8)} fill="#ffc6e8"/>}</g>}
           {path && game.mode === 'cut' && trail.current.at(-1) && (() => {
@@ -465,7 +472,15 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             </g>
           })()}
           <text x="32" y="734" fill="#ae9cb5" fontSize="13" letterSpacing="2">{game.mode === 'scratch' ? 'DESLIZA CUANDO LA FLECHA TOQUE LA MARCA' : `${GROOVE_WEAPONS[game.weapon].name} · DESLIZA PARA CORTAR`}</text>
-          <text x="608" y="734" textAnchor="end" fill="#ff789f" fontSize="17" fontWeight="900">{'♥'.repeat(game.lives)}{'♡'.repeat(5 - game.lives)}</text>
+          <g className="gn-lives" aria-hidden="true" data-lives={game.lives}>{[0, 1, 2, 3, 4].map(i => {
+            // Lives as five little records; a lost one is greyed with a red X (the dropped-fruit cross).
+            const alive = i < game.lives, fresh = !alive && i === game.lives && hurtFade > 0
+            return <g key={i} transform={`translate(${504 + i * 26} 729) scale(${fresh && !calm ? 1 + hurtFade * .5 : 1})`}>
+              <circle r="11" fill={alive ? '#111014' : '#3b2a20'} stroke={alive ? '#f3d9b0' : '#6b4a33'} strokeWidth="1.5" opacity={alive ? 1 : .7}/>
+              {alive ? <><circle r="7.5" fill="none" stroke="#ffffff22"/><circle r="4" fill={GROOVE_COLORS[i % GROOVE_COLORS.length]}/><circle r="1" fill="#111014"/></>
+                : <path d="M-7-7 7 7M7-7-7 7" stroke="#e5342a" strokeWidth="3.6" strokeLinecap="round"/>}
+            </g>
+          })}</g>
         </svg>
         {!running && <div className={`gn-overlay${ended ? ' gn-result' : ''}`}>
           {game.status === 'ready' && screen.active && <div className="gn-quick-modes" role="group" aria-label="Elegir modo antes de jugar"><button type="button" aria-pressed={game.mode === 'cut'} onClick={() => chooseMode('cut')}>VINYL CUT</button><button type="button" aria-pressed={game.mode === 'scratch'} onClick={() => chooseMode('scratch')}>SCRATCH SESSION</button></div>}

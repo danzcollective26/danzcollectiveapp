@@ -111,6 +111,20 @@ function glowTexture(color: string) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
 }
 
+// A thin warm-white streak: the blade's glint along the cut line, like a sword flash.
+function streakTexture() {
+  const W2 = 256, H2 = 32, c = document.createElement('canvas'); c.width = W2; c.height = H2
+  const g = c.getContext('2d')!
+  const across = g.createLinearGradient(0, 0, 0, H2)
+  across.addColorStop(0, 'rgba(255,240,210,0)'); across.addColorStop(.5, 'rgba(255,250,235,1)'); across.addColorStop(1, 'rgba(255,240,210,0)')
+  g.fillStyle = across; g.fillRect(0, 0, W2, H2)
+  g.globalCompositeOperation = 'destination-in'
+  const along = g.createLinearGradient(0, 0, W2, 0)
+  along.addColorStop(0, 'rgba(0,0,0,0)'); along.addColorStop(.25, 'rgba(0,0,0,1)'); along.addColorStop(.75, 'rgba(0,0,0,1)'); along.addColorStop(1, 'rgba(0,0,0,0)')
+  g.fillStyle = along; g.fillRect(0, 0, W2, H2)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
+}
+
 function discShape(half?: 'a' | 'b') {
   const s = new THREE.Shape()
   if (!half) s.absarc(0, 0, R, 0, Math.PI * 2, false)
@@ -119,6 +133,8 @@ function discShape(half?: 'a' | 'b') {
   geo.translate(0, 0, -THICK / 2)
   return geo
 }
+
+const GLINT_MS = 200
 
 export type GrooveScene = { render: (game: GrooveState, calm: boolean) => void; dispose: () => void }
 
@@ -259,6 +275,19 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     return mark
   }
 
+  // Blade glint on every cut: a short warm-white flash along the cut line.
+  const streakTex = streakTexture(), streakGeo = new THREE.PlaneGeometry(1, 1)
+  const streakMat = new THREE.MeshBasicMaterial({ map: streakTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff1d6 })
+  const glints = new Map<number, THREE.Mesh>()
+
+  // Dust in the booth light: a few warm motes drifting slowly between board and records (GPU only).
+  const MOTES = 70, moteGeo = new THREE.BufferGeometry(), motePos = new Float32Array(MOTES * 3)
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3))
+  const moteCol = new Float32Array(MOTES * 3); moteGeo.setAttribute('color', new THREE.BufferAttribute(moteCol, 3))
+  const moteMat = new THREE.PointsMaterial({ map: glowTexture('#ffd9a0'), size: 6 * renderer.getPixelRatio(), sizeAttenuation: false, transparent: true, opacity: .8, vertexColors: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  const motes = new THREE.Points(moteGeo, moteMat); motes.frustumCulled = false; motes.visible = !lite
+  scene.add(motes)
+
   // Scratch Session dance pad: chunky glossy arrows climbing to four carved receptor plates.
   const arrowShape = new THREE.Shape()
   ;[[0, 40], [36, 4], [16, 4], [16, -38], [-16, -38], [-16, 4], [-36, 4]].forEach(([x, y], i) => i ? arrowShape.lineTo(x, y) : arrowShape.moveTo(x, y))
@@ -271,8 +300,9 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const rimMat = new THREE.MeshStandardMaterial({ color: 0xc9953f, roughness: .3, metalness: .85 })
   const ghostMat = new THREE.MeshStandardMaterial({ color: 0x1a0c05, roughness: .7 })
   const hotMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb000, emissiveIntensity: .9, roughness: .3 })
+  const missMat = new THREE.MeshStandardMaterial({ color: 0xe5342a, emissive: 0xb3121a, emissiveIntensity: .8, roughness: .35 })
   const ARROW_TURN: Record<SwipeDirection, number> = { up: 0, right: -Math.PI / 2, down: Math.PI, left: Math.PI / 2 }
-  const receptors = new Map<SwipeDirection, { group: THREE.Group; ghost: THREE.Mesh }>()
+  const receptors = new Map<SwipeDirection, { group: THREE.Group; ghost: THREE.Mesh; rim: THREE.Mesh }>()
   const padGroup = new THREE.Group(); padGroup.visible = false; scene.add(padGroup)
   for (const dir of SWIPE_DIRECTIONS) {
     const group = new THREE.Group()
@@ -280,7 +310,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     const rim = new THREE.Mesh(rimGeo, rimMat); rim.position.z = 5
     const ghost = new THREE.Mesh(arrowGeo, ghostMat); ghost.scale.set(.82, .82, .35); ghost.position.z = 6; ghost.rotation.z = ARROW_TURN[dir]
     group.add(plate, rim, ghost); group.position.copy(world(SWIPE_COLUMNS[dir], SWIPE_RECEPTOR_Y, -14))
-    padGroup.add(group); receptors.set(dir, { group, ghost })
+    padGroup.add(group); receptors.set(dir, { group, ghost, rim })
   }
   const notes: THREE.Mesh[] = []
   const outlineMat = new THREE.MeshStandardMaterial({ color: 0x2a1206, roughness: .6 })
@@ -289,6 +319,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
 
   let disposed = false, frame = 0, skipped = 0
   let latest: { game: GrooveState; calm: boolean } | null = null
+  let lastLives = 5, hurtAt: number | null = null, missAt: number | null = null, missDir: SwipeDirection = 'up', lastJudgement: string | undefined
   const resize = () => {
     const rect = host.getBoundingClientRect()
     if (!rect.width || !rect.height) return
@@ -333,6 +364,9 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     }
     for (const [id, entry] of live) if (!seen.has(id)) { scene.remove(entry.obj); live.delete(id) }
 
+    if (game.lives < lastLives && game.status !== 'ready') hurtAt = now
+    lastLives = game.lives
+
     // Dance pad.
     const scratch = game.mode === 'scratch' ? game.scratch : null
     padGroup.visible = Boolean(scratch)
@@ -342,11 +376,18 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       const judged = game.elapsed - game.latency
       const left = scratch.firstAt + scratchOffset(game, step.offset) - judged, live = Math.abs(left) <= scratch.window
       const pulse = calm ? 0 : Math.pow(1 - (game.elapsed % game.beatMs) / game.beatMs, 3)
+      // A wrong arrow or a lost pulse: the expected plate flashes red and shakes, so the player sees which one it was.
+      if (game.judgement !== lastJudgement && game.judgement.startsWith('FLECHA EQUIVOCADA')) { missAt = now; missDir = step.dir }
+      if (hurtAt === now) { missAt = now; missDir = step.dir }
+      const miss = missAt !== null && now >= missAt && now - missAt < 320 ? 1 - (now - missAt) / 320 : 0
       for (const [dir, r] of receptors) {
-        const hot = live && dir === step.dir
+        const hot = live && dir === step.dir, wrong = miss > 0 && dir === missDir
         r.group.scale.setScalar(1 + pulse * .07)
-        r.ghost.material = hot ? hotMat : ghostMat
+        r.ghost.material = wrong ? missMat : hot ? hotMat : ghostMat
+        r.rim.material = wrong ? missMat : rimMat
+        r.group.position.copy(world(SWIPE_COLUMNS[dir] + (wrong && !calm ? Math.sin(now * .09) * 9 * miss : 0), SWIPE_RECEPTOR_Y, -14))
       }
+      lastJudgement = game.judgement
       pattern.steps.forEach((note, i) => {
         if (i < scratch.turns) return
         const t = scratch.firstAt + scratchOffset(game, note.offset) - judged
@@ -426,13 +467,44 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
         }
       }
     }
+    // Glints: a quick flash along each cut (records only), stretched out over 160 ms.
+    for (const [id, g] of glints) if (!cuts.has(id) || now - cuts.get(id)!.born > GLINT_MS) { scene.remove(g); (g.material as THREE.Material).dispose(); glints.delete(id) }
+    for (const cut of cuts.values()) {
+      const t = now - cut.born
+      if (cut.burst || t < 0 || t > GLINT_MS) continue
+      let g = glints.get(cut.id)
+      if (!g) { g = new THREE.Mesh(streakGeo, streakMat.clone()); g.renderOrder = 5; scene.add(g); glints.set(cut.id, g) }
+      const f = t / GLINT_MS
+      g.position.copy(world(cut.x, cut.y, 46)); g.rotation.set(0, 0, -cut.angle * Math.PI / 180)
+      g.scale.set(R * cut.size * (3.2 + f * 2), (calm ? 14 : 30) * (1 - f * .5), 1)
+      ;(g.material as THREE.MeshBasicMaterial).opacity = (calm ? .5 : 1) * (1 - f)
+    }
+
+    // Motes drift on the game clock, so they freeze in pause.
+    motes.visible = !lite && !calm && game.mode === 'cut'
+    if (motes.visible) {
+      const tt = (game.status === 'ready' ? idle * 1000 : now) / 1000
+      for (let i = 0; i < MOTES; i++) {
+        const x = (hash(i) * 700 + Math.sin(tt * .3 + i) * 30 + tt * 6 * (hash(i + 9) - .5)) % 700 - 30
+        const y = ((hash(i + 3) * 820 - tt * (8 + hash(i + 7) * 14)) % 820 + 820) % 820 - 30
+        const p = world(x, y, -60 + hash(i + 5) * 110); motePos[i * 3] = p.x; motePos[i * 3 + 1] = p.y; motePos[i * 3 + 2] = p.z
+        // Brightest in the lamp's cone over the middle of the board, twinkling slowly.
+        const lit = Math.max(0, 1 - Math.abs(x - 320) / (150 + y * .25)) * (.55 + .45 * Math.sin(tt * 1.3 + i * 2.1))
+        moteCol[i * 3] = moteCol[i * 3 + 1] = moteCol[i * 3 + 2] = .08 + lit * .92
+      }
+      moteGeo.attributes.position.needsUpdate = true; moteGeo.attributes.color.needsUpdate = true
+    }
+
     shards.count = d
     shards.instanceMatrix.needsUpdate = true
     if (shards.instanceColor) shards.instanceColor.needsUpdate = true
 
     // A small camera kick on multicuts.
     const kick = game.sparks.find(sp => sp.label.startsWith('MULTICORTE') && now - sp.born < 260)
-    if (kick && !calm) { const f = 1 - (now - kick.born) / 260; camera.position.set(Math.sin(now * .09) * 7 * f, Math.cos(now * .11) * 6 * f, DIST) }
+    // Losing a life: a short sideways jolt (like a dropped record hitting the floor).
+    const hurt = hurtAt !== null && now - hurtAt < 300 && now >= hurtAt ? 1 - (now - hurtAt) / 300 : 0
+    if (hurt && !calm) camera.position.set(Math.sin(now * .12) * 9 * hurt, 0, DIST)
+    else if (kick && !calm) { const f = 1 - (now - kick.born) / 260; camera.position.set(Math.sin(now * .09) * 7 * f, Math.cos(now * .11) * 6 * f, DIST) }
     else camera.position.set(0, 0, DIST)
     camera.lookAt(camera.position.x * .5, camera.position.y * .5, 0)
 
@@ -452,10 +524,10 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       if (disposed) return
       disposed = true; cancelAnimationFrame(frame); observer.disconnect(); el.removeEventListener('webglcontextlost', lost)
       scene.traverse(obj => { if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshBasicMaterial) obj.material.dispose() })
-      ;[arrowGeo, plateGeo, rimGeo, discGeo, halfGeo.a, halfGeo.b, debrisGeo, shardGeo, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
+      ;[arrowGeo, plateGeo, rimGeo, discGeo, halfGeo.a, halfGeo.b, debrisGeo, shardGeo, streakGeo, moteGeo, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
       faceMats.forEach(m => { m.map?.dispose(); m.roughnessMap?.dispose(); m.dispose() })
-      ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, ...arrowMats.values(), outlineMat, plateMat, rimMat, ghostMat, hotMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
-      ;[...debrisTex.values(), glowTex.gold, glowTex.red].forEach(t => t.dispose()); sharedAniso?.dispose(); sharedAniso = null
+      ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, streakMat, moteMat, ...[...glints.values()].map(g => g.material as THREE.Material), ...arrowMats.values(), outlineMat, plateMat, rimMat, ghostMat, hotMat, missMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
+      ;[...debrisTex.values(), glowTex.gold, glowTex.red, streakTex, moteMat.map!].forEach(t => t.dispose()); sharedAniso?.dispose(); sharedAniso = null
       envTarget.dispose(); pmrem.dispose(); renderer.dispose(); el.remove()
     },
   }
