@@ -54,8 +54,9 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
     <button type="button" className="arcade-choice arcade-choice-plain" onClick={() => onSelect('drop')}>
       <span className="arcade-choice-copy"><small>06 / TOWER DEFENSE · BETA</small><strong>DROP DEFENSE</strong><span>La culpa es de Mike <b>ABRIR PUERTAS ↗</b></span></span>
     </button>
-    <button type="button" className="arcade-choice arcade-choice-plain" onClick={() => onSelect('pinball')}>
-      <span className="arcade-choice-copy"><small>07 / PINBALL · LAS SALAS</small><strong>DANZ PINBALL</strong><span>Mesa 1: El Antro <b>JUGAR ↗</b></span></span>
+    <button type="button" className="arcade-choice" onClick={() => onSelect('pinball')}>
+      <img src="/arcade/twohandsjokano-cover.webp" alt="" width="1086" height="1448" decoding="async" loading="lazy" />
+      <span className="arcade-choice-copy"><small>07 / PINBALL · LAS SALAS</small><strong>TwoHandsJokano</strong><span>Mesa 1: El Antro <b>JUGAR ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice arcade-choice-plain arcade-choice-clash" onClick={() => onSelect('clash')}>
       <span className="arcade-choice-copy"><small>NUEVO / LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>
