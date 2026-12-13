@@ -1,7 +1,7 @@
 /** Muebles del estudio dibujados a mano en píxeles. Ningún recurso externo. */
 import { TEE_COLORS } from "./avatar.ts"
 import { pixelText } from "./font.ts"
-import { box, boxColors, diamond, fillPoly, HALF_H, HALF_W, iso, line, makeCanvas, px, shade, type Ctx, type Pt } from "./pixel.ts"
+import { box, boxColors, diamond, fillPoly, HALF_H, HALF_W, iso, line, makeHD, px, shade, type Ctx, type Pt } from "./pixel.ts"
 import type { FurniKind } from "./layout.ts"
 
 export const FURNI_H = 96
@@ -18,9 +18,13 @@ const WOOD = "#8a5a36"
 const DARK = "#26232c"
 const METAL = "#8e939c"
 
+/** Sombra suave: varias capas que se van cerrando hacia la base. */
 function shadow(ctx: Ctx, o: Pt, x: number, y: number, w: number, d: number) {
-  ctx.globalAlpha = 0.22
-  diamond(ctx, o, x - 0.05, y - 0.05, w + 0.1, d + 0.1, "#000000")
+  const steps = [0.22, 0.14, 0.07, 0.0]
+  steps.forEach((grow, i) => {
+    ctx.globalAlpha = 0.09 + i * 0.03
+    diamond(ctx, o, x - grow + 0.04, y - grow + 0.1, w + grow * 2, d + grow * 2, "#000000")
+  })
   ctx.globalAlpha = 1
 }
 
@@ -425,8 +429,7 @@ export function furniSprite(kind: FurniKind, w: number, d: number, tint: string 
   if (hit) return hit
   const cw = (w + d) * HALF_W + 4
   const ch = (w + d) * HALF_H + FURNI_H + 4
-  const canvas = makeCanvas(cw, ch)
-  const ctx = canvas.getContext("2d")!
+  const { canvas, ctx } = makeHD(cw, ch)
   const o = { x: d * HALF_W + 2, y: FURNI_H + 2 }
   painters[kind]?.(ctx, o, w, d, tint, extra)
   const out = { canvas, ox: o.x, oy: o.y }

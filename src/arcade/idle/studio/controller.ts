@@ -2,8 +2,9 @@
  * Estado vivo de la nave: personaje, equipo, rata, cámara y efectos.
  * La economía la lleva idle-engine; aquí solo se mueve y se pinta.
  */
-import { avatarSprite, FOOT_X, FOOT_Y, ratSprite, type AvatarSpec, type Dir, type Pose } from "./avatar.ts"
+import { AVATAR_W, AVATAR_H, avatarSprite, FOOT_X, FOOT_Y, ratSprite, type AvatarSpec, type Dir, type Pose } from "./avatar.ts"
 import { furniSprite } from "./furni.ts"
+import { RES } from "./pixel.ts"
 import { buildGrid, COLS, DOOR_TILE, dirFromDelta, findPath, isWalk, ROWS, SPAWN_TILE, visibleFurni, workTile, zoneAt, zoneById, ZONES, type Spot } from "./layout.ts"
 import { HALF_H, HALF_W } from "./pixel.ts"
 import { drawBackdrop, drawLights, furniFx, Particles, vignette } from "./fx.ts"
@@ -266,7 +267,7 @@ export class StudioController {
     drawBackdrop(ctx, ctx.canvas.width, ctx.canvas.height, now)
     ctx.imageSmoothingEnabled = false
     ctx.setTransform(k, 0, 0, k, camX * dpr, camY * dpr)
-    if (this.room) ctx.drawImage(this.room, 0, 0)
+    if (this.room) ctx.drawImage(this.room, 0, 0, this.room.width / RES, this.room.height / RES)
     drawLights(ctx, this.levels, this.working, now)
     ctx.imageSmoothingEnabled = false
     // marca de destino
@@ -290,7 +291,7 @@ export class StudioController {
           if (item.kind === "rug" || item.kind === "greenfloor") continue
           const s = furniSprite(item.kind, item.w ?? 1, item.d ?? 1, item.tint, 0)
           const at = worldPt(zone.x + item.x, zone.y + item.y)
-          list.push({ depth: -500, draw: () => { ctx.globalAlpha = 0.16; ctx.drawImage(s.canvas, at.x - s.ox, at.y - s.oy); ctx.globalAlpha = 1 } })
+          list.push({ depth: -500, draw: () => { ctx.globalAlpha = 0.16; ctx.drawImage(s.canvas, at.x - s.ox, at.y - s.oy, s.canvas.width / RES, s.canvas.height / RES); ctx.globalAlpha = 1 } })
         }
         continue
       }
@@ -308,7 +309,7 @@ export class StudioController {
           draw: () => {
             const s = furniSprite(item.kind, w, d, item.tint, anim)
             const at = worldPt(gx, gy)
-            ctx.drawImage(s.canvas, at.x - s.ox, at.y - s.oy)
+            ctx.drawImage(s.canvas, at.x - s.ox, at.y - s.oy, s.canvas.width / RES, s.canvas.height / RES)
             furniFx(ctx, item.kind, gx, gy, w, d, now, busy)
           },
         })
@@ -319,12 +320,15 @@ export class StudioController {
       const sprite = avatarSprite(spec, dir, pose, pose === "walk" ? Math.floor(step) : pose === "work" ? Math.floor(now / 260) : 0, blink)
       const at = worldPt(x + 0.5, y + 0.5)
       const lift = pose === "sit" ? 7 : 0
-      ctx.globalAlpha = 0.25
       ctx.fillStyle = "#000"
-      ctx.fillRect(Math.round(at.x - 6), Math.round(at.y - 1), 12, 3)
-      ctx.fillRect(Math.round(at.x - 4), Math.round(at.y - 2), 8, 5)
+      for (const [rx, ry, a] of [[8, 3.6, 0.1], [6.5, 2.9, 0.12], [4.8, 2.1, 0.14]] as const) {
+        ctx.globalAlpha = a
+        ctx.beginPath()
+        ctx.ellipse(at.x, at.y + 0.5, rx, ry, 0, 0, Math.PI * 2)
+        ctx.fill()
+      }
       ctx.globalAlpha = 1
-      ctx.drawImage(sprite, Math.round(at.x - FOOT_X), Math.round(at.y - FOOT_Y - lift))
+      ctx.drawImage(sprite, Math.round(at.x - FOOT_X), Math.round(at.y - FOOT_Y - lift), AVATAR_W, AVATAR_H)
     }
     for (const c of this.crew) {
       const zone = zoneById(c.zoneId)
@@ -350,7 +354,7 @@ export class StudioController {
         draw: () => {
           const s = ratSprite(Math.floor(r.step), r.dir === "sw" || r.dir === "nw")
           const at = worldPt(r.x + 0.5, r.y + 0.5)
-          ctx.drawImage(s, Math.round(at.x - 9), Math.round(at.y - 9))
+          ctx.drawImage(s, Math.round(at.x - 9), Math.round(at.y - 9), 18, 10)
         },
       })
     }
@@ -487,7 +491,7 @@ export class StudioController {
       const t = (now - f.born) / 1800
       const p = this.toScreen(f.x + 0.5, f.y + 0.5, 44 + t * 22, scale)
       ctx.globalAlpha = 1 - t * t
-      ctx.font = "900 14px system-ui, sans-serif"
+      ctx.font = "900 12px system-ui, sans-serif"
       ctx.lineWidth = 4
       ctx.strokeStyle = "#101011"
       ctx.strokeText(f.text, p.x, p.y)

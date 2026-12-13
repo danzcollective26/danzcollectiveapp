@@ -1,7 +1,7 @@
 /** Suelo, paredes y carteles de la nave, pintados una vez por cambio de nivel. */
 import { pixelText, textWidth } from "./font.ts"
 import { COLS, ROWS, ZONES, type FloorStyle, type WallDeco } from "./layout.ts"
-import { diamond, fillPoly, HALF_H, HALF_W, iso, line, makeCanvas, px, shade, wallPanel, type Ctx, type Pt } from "./pixel.ts"
+import { diamond, dot, fillPoly, hair, HALF_H, HALF_W, hashString, iso, makeHD, px, shade, wallPanel, type Ctx, type Pt } from "./pixel.ts"
 
 export const WALL_H = 72
 export const MARGIN = 24
@@ -30,21 +30,58 @@ const FLOORS: Record<FloorStyle, [string, string]> = {
 function tile(ctx: Ctx, o: Pt, x: number, y: number, style: FloorStyle) {
   const [a, b] = FLOORS[style]
   const alt = (x + y) % 2 === 0
-  const base = style === "checker" ? (alt ? a : b) : alt ? a : b
-  diamond(ctx, o, x, y, 1, 1, shade(base, -0.12))
-  diamond(ctx, o, x + 0.04, y + 0.04, 0.92, 0.92, base)
+  const h = hashString(`${x}:${y}`)
+  const rnd = (i: number) => ((Math.imul(h ^ (i * 2654435761), 1597334677) >>> 0) % 1000) / 1000
+  let base = alt ? a : b
+  if (style !== "checker") base = shade(base, (rnd(0) - 0.5) * 0.06)
+  const Q = (u: number, v: number) => add(o, iso(x + u, y + v))
+  diamond(ctx, o, x, y, 1, 1, base)
   if (style === "wood") {
-    for (let i = 1; i < 4; i++) line(ctx, add(o, iso(x + i / 4, y + 0.05)), add(o, iso(x + i / 4, y + 0.95)), shade(a, -0.2))
+    // tablas a lo largo de x, con veta y juntas alternas
+    for (let i = 0; i < 4; i++) {
+      const v0 = i / 4
+      const tone = shade(base, (rnd(i + 1) - 0.5) * 0.12)
+      diamond(ctx, o, x, y + v0, 1, 0.25, tone)
+      for (let g = 0; g < 2; g++) {
+        const v = v0 + 0.07 + g * 0.1 + rnd(i * 3 + g) * 0.03
+        const u0 = rnd(i * 5 + g) * 0.4
+        hair(ctx, Q(u0, v), Q(u0 + 0.35 + rnd(g + i) * 0.2, v), shade(tone, -0.1))
+      }
+      hair(ctx, Q(0, v0), Q(1, v0), shade(base, -0.28))
+      const joint = (i % 2 ? 0.35 : 0.8) + (x % 2) * 0.1
+      hair(ctx, Q(joint, v0), Q(joint, v0 + 0.25), shade(base, -0.24))
+      hair(ctx, Q(0, v0 + 0.02), Q(1, v0 + 0.02), shade(tone, 0.08))
+    }
+    return
+  }
+  if (style === "checker") {
+    hair(ctx, Q(0.04, 0.04), Q(0.96, 0.04), shade(base, alt ? -0.06 : 0.12))
+    hair(ctx, Q(0.04, 0.04), Q(0.04, 0.96), shade(base, alt ? -0.06 : 0.12))
+    if (!alt) for (let i = 0; i < 3; i++) dot(ctx, Q(0.2 + rnd(i) * 0.6, 0.2 + rnd(i + 7) * 0.6).x, Q(0.2 + rnd(i) * 0.6, 0.2 + rnd(i + 7) * 0.6).y, shade(base, 0.1))
+    return
   }
   if (style === "carpet" || style === "velvet" || style === "pink") {
-    for (let i = 0; i < 4; i++) {
-      const p = add(o, iso(x + 0.2 + ((i * 0.37 + x * 0.13) % 0.6), y + 0.2 + ((i * 0.53 + y * 0.29) % 0.6)))
-      px(ctx, p.x, p.y, shade(base, 0.12))
+    for (let i = 0; i < 22; i++) {
+      const p = Q(0.05 + rnd(i) * 0.9, 0.05 + rnd(i + 40) * 0.9)
+      dot(ctx, p.x, p.y, shade(base, i % 3 === 0 ? -0.12 : 0.1))
     }
+    return
   }
-  if (style === "workshop" || style === "concrete") {
-    const p = add(o, iso(x + 0.3 + ((x * 7 + y * 3) % 5) / 10, y + 0.5))
-    px(ctx, p.x, p.y, shade(base, -0.18), 2, 1)
+  // baldosa, hormigón, taller y plató: junta, bisel y motas
+  hair(ctx, Q(0, 0), Q(1, 0), shade(base, -0.26))
+  hair(ctx, Q(0, 0), Q(0, 1), shade(base, -0.26))
+  hair(ctx, Q(0.06, 0.05), Q(0.95, 0.05), shade(base, 0.09))
+  hair(ctx, Q(0.05, 0.06), Q(0.05, 0.95), shade(base, 0.06))
+  const specks = style === "concrete" || style === "workshop" ? 9 : 4
+  for (let i = 0; i < specks; i++) {
+    const p = Q(0.12 + rnd(i) * 0.76, 0.12 + rnd(i + 20) * 0.76)
+    dot(ctx, p.x, p.y, shade(base, i % 2 ? -0.14 : 0.08))
+  }
+  if (style === "workshop" && rnd(99) > 0.7) {
+    const p = Q(0.3 + rnd(98) * 0.4, 0.3 + rnd(97) * 0.4)
+    ctx.globalAlpha = 0.25
+    px(ctx, p.x - 2, p.y - 1, "#2a2a2e", 4, 2)
+    ctx.globalAlpha = 1
   }
 }
 
@@ -151,8 +188,7 @@ function flowerOnWall(ctx: Ctx, c: Pt, color: string) {
 
 /** levels: nivel de cada espacio. 0 = cerrado. */
 export function paintRoom(levels: Record<string, number>): HTMLCanvasElement {
-  const canvas = makeCanvas(WORLD_W, WORLD_H)
-  const ctx = canvas.getContext("2d")!
+  const { canvas, ctx } = makeHD(WORLD_W, WORLD_H)
   const o = ORIGIN
   // grosor del suelo
   fillPoly(ctx, [add(o, iso(0, ROWS)), add(o, iso(COLS, ROWS)), add(o, iso(COLS, ROWS, -8)), add(o, iso(0, ROWS, -8))], "#1a1720")
@@ -164,9 +200,27 @@ export function paintRoom(levels: Record<string, number>): HTMLCanvasElement {
   wallPanel(ctx, o, "left", 0, ROWS, 0, WALL_H, wallL)
   for (let i = 0; i < COLS; i += 1) wallPanel(ctx, o, "right", i, 0.04, 0, WALL_H, shade(wallR, -0.04))
   for (let i = 0; i < ROWS; i += 1) wallPanel(ctx, o, "left", i, 0.04, 0, WALL_H, shade(wallL, -0.04))
+  // friso bajo con moldura
+  wallPanel(ctx, o, "right", 0, COLS, 5, 17, shade(wallR, -0.07))
+  wallPanel(ctx, o, "left", 0, ROWS, 5, 17, shade(wallL, -0.07))
+  wallPanel(ctx, o, "right", 0, COLS, 21, 1, shade(wallR, 0.12))
+  wallPanel(ctx, o, "left", 0, ROWS, 21, 1, shade(wallL, 0.12))
+  wallPanel(ctx, o, "right", 0, COLS, 20, 1, shade(wallR, -0.2))
+  wallPanel(ctx, o, "left", 0, ROWS, 20, 1, shade(wallL, -0.2))
+  // luz del techo: la pared se oscurece hacia arriba y abajo
+  for (let i = 0; i < 6; i++) {
+    ctx.globalAlpha = 0.035
+    wallPanel(ctx, o, "right", 0, COLS, WALL_H - 12 + i * 2, 12 - i * 2, "#000000")
+    wallPanel(ctx, o, "left", 0, ROWS, WALL_H - 12 + i * 2, 12 - i * 2, "#000000")
+    wallPanel(ctx, o, "right", 0, COLS, 0, 14 - i * 2, "#000000")
+    wallPanel(ctx, o, "left", 0, ROWS, 0, 14 - i * 2, "#000000")
+  }
+  ctx.globalAlpha = 1
   // zócalo y remate
   wallPanel(ctx, o, "right", 0, COLS, 0, 5, "#2a2630")
   wallPanel(ctx, o, "left", 0, ROWS, 0, 5, "#2a2630")
+  wallPanel(ctx, o, "right", 0, COLS, 5, 0.5, "#4a4452")
+  wallPanel(ctx, o, "left", 0, ROWS, 5, 0.5, "#4a4452")
   fillPoly(ctx, [add(o, iso(0, 0, WALL_H)), add(o, iso(COLS, 0, WALL_H)), add(o, iso(COLS, -0.25, WALL_H)), add(o, iso(-0.25, -0.25, WALL_H)), add(o, iso(-0.25, ROWS, WALL_H)), add(o, iso(0, ROWS, WALL_H))], "#3a3440")
   // cantos de las paredes: dan grosor a la nave
   fillPoly(ctx, [add(o, iso(COLS, 0, 0)), add(o, iso(COLS, -0.25, 0)), add(o, iso(COLS, -0.25, WALL_H)), add(o, iso(COLS, 0, WALL_H))], "#a8a196")
@@ -193,9 +247,11 @@ export function paintRoom(levels: Record<string, number>): HTMLCanvasElement {
       deco(ctx, o, item, item.side === "right" ? zone.x : zone.y)
     }
   }
-  // sombra de las paredes sobre el suelo
-  ctx.globalAlpha = 0.18
-  fillPoly(ctx, [add(o, iso(0, 0)), add(o, iso(COLS, 0)), add(o, iso(COLS, 0.5)), add(o, iso(0.5, 0.5)), add(o, iso(0.5, ROWS)), add(o, iso(0, ROWS))], "#000000")
+  // sombra de las paredes sobre el suelo, que se difumina
+  for (const t of [0.7, 0.45, 0.25, 0.1]) {
+    ctx.globalAlpha = 0.06
+    fillPoly(ctx, [add(o, iso(0, 0)), add(o, iso(COLS, 0)), add(o, iso(COLS, t)), add(o, iso(t, t)), add(o, iso(t, ROWS)), add(o, iso(0, ROWS))], "#000000")
+  }
   ctx.globalAlpha = 1
   return canvas
 }

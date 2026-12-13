@@ -5,6 +5,60 @@
 export type Pt = { x: number; y: number }
 export type Ctx = CanvasRenderingContext2D
 
+/** Resolución de los lienzos HD (suelo, paredes y muebles): 2 píxeles por píxel lógico. */
+export const RES = 2
+const HD = new WeakMap<Ctx, number>()
+
+/** Lienzo HD: se dibuja en coordenadas lógicas y se rasteriza al doble. */
+export function makeHD(w: number, h: number): { canvas: HTMLCanvasElement; ctx: Ctx } {
+  const canvas = makeCanvas(w * RES, h * RES)
+  const ctx = canvas.getContext("2d")!
+  ctx.setTransform(RES, 0, 0, RES, 0, 0)
+  ctx.imageSmoothingEnabled = false
+  HD.set(ctx, RES)
+  return { canvas, ctx }
+}
+
+/** Píxeles de dispositivo por píxel lógico (1 en lienzos normales). */
+export function resOf(ctx: Ctx): number {
+  return HD.get(ctx) ?? 1
+}
+
+/** Un punto fino (1 píxel real en HD). */
+export function dot(ctx: Ctx, x: number, y: number, color: string) {
+  const r = resOf(ctx)
+  ctx.fillStyle = color
+  ctx.fillRect(Math.round(x * r) / r, Math.round(y * r) / r, 1 / r, 1 / r)
+}
+
+/** Línea fina de 1 píxel real (en HD, la mitad de un píxel lógico). */
+export function hair(ctx: Ctx, a: Pt, b: Pt, color: string) {
+  const r = resOf(ctx)
+  ctx.fillStyle = color
+  let x0 = Math.round(a.x * r)
+  let y0 = Math.round(a.y * r)
+  const x1 = Math.round(b.x * r)
+  const y1 = Math.round(b.y * r)
+  const dx = Math.abs(x1 - x0)
+  const dy = -Math.abs(y1 - y0)
+  const sx = x0 < x1 ? 1 : -1
+  const sy = y0 < y1 ? 1 : -1
+  let err = dx + dy
+  for (let guard = 0; guard < 8000; guard++) {
+    ctx.fillRect(x0 / r, y0 / r, 1 / r, 1 / r)
+    if (x0 === x1 && y0 === y1) break
+    const e2 = 2 * err
+    if (e2 >= dy) {
+      err += dy
+      x0 += sx
+    }
+    if (e2 <= dx) {
+      err += dx
+      y0 += sy
+    }
+  }
+}
+
 export const TILE_W = 32
 export const TILE_H = 16
 export const HALF_W = TILE_W / 2
@@ -16,9 +70,11 @@ export function iso(x: number, y: number, z = 0): Pt {
 }
 
 /** Rellena un polígono convexo con muestreo en el centro del píxel. */
-export function fillPoly(ctx: Ctx, pts: Pt[], color: string) {
+export function fillPoly(ctx: Ctx, pts: Pt[], color: string | CanvasGradient) {
   if (pts.length < 3) return
   ctx.fillStyle = color
+  const r = resOf(ctx)
+  if (r !== 1) pts = pts.map((p) => ({ x: p.x * r, y: p.y * r }))
   let minY = Infinity
   let maxY = -Infinity
   for (const p of pts) {
@@ -44,7 +100,7 @@ export function fillPoly(ctx: Ctx, pts: Pt[], color: string) {
     if (lo === Infinity) continue
     const x0 = Math.ceil(lo - 0.5)
     const x1 = Math.floor(hi - 0.5)
-    if (x1 >= x0) ctx.fillRect(x0, py, x1 - x0 + 1, 1)
+    if (x1 >= x0) ctx.fillRect(x0 / r, py / r, (x1 - x0 + 1) / r, 1 / r)
   }
 }
 
@@ -114,15 +170,40 @@ export function box(ctx: Ctx, origin: Pt, x: number, y: number, z: number, w: nu
   }
   const x1 = x + w
   const y1 = y + d
+  const hd = resOf(ctx) > 1 && h >= 3
+  // en HD las caras llevan degradado: más luz arriba, más sombra abajo
+  const face = (color: string, top: Pt, bottom: Pt): string | CanvasGradient => {
+    if (!hd) return color
+    const g = ctx.createLinearGradient(top.x, top.y, bottom.x, bottom.y)
+    g.addColorStop(0, shade(color, 0.07))
+    g.addColorStop(0.55, color)
+    g.addColorStop(1, shade(color, -0.16))
+    return g
+  }
   // cara izquierda (y = y1)
-  fillPoly(ctx, [P(x, y1, z), P(x1, y1, z), P(x1, y1, z + h), P(x, y1, z + h)], colors.left)
+  fillPoly(ctx, [P(x, y1, z), P(x1, y1, z), P(x1, y1, z + h), P(x, y1, z + h)], face(colors.left, P(x1, y1, z + h), P(x1, y1, z)))
   // cara derecha (x = x1)
-  fillPoly(ctx, [P(x1, y, z), P(x1, y1, z), P(x1, y1, z + h), P(x1, y, z + h)], colors.right)
+  fillPoly(ctx, [P(x1, y, z), P(x1, y1, z), P(x1, y1, z + h), P(x1, y, z + h)], face(colors.right, P(x1, y1, z + h), P(x1, y1, z)))
   // tapa
   fillPoly(ctx, [P(x, y, z + h), P(x1, y, z + h), P(x1, y1, z + h), P(x, y1, z + h)], colors.top)
+  if (hd) {
+    // arista vertical delantera con brillo y contacto con el suelo
+    hair(ctx, P(x1, y1, z + 1), P(x1, y1, z + h - 1), shade(colors.left, 0.16))
+    if (z === 0) {
+      hair(ctx, P(x, y1, 0), P(x1, y1, 0), shade(colors.right, -0.35))
+      hair(ctx, P(x1, y, 0), P(x1, y1, 0), shade(colors.right, -0.35))
+    }
+  }
   if (colors.edge) {
-    line(ctx, P(x, y1, z + h), P(x1, y1, z + h), colors.edge)
-    line(ctx, P(x1, y, z + h), P(x1, y1, z + h), colors.edge)
+    if (hd) {
+      hair(ctx, P(x, y1, z + h), P(x1, y1, z + h), colors.edge)
+      hair(ctx, P(x1, y, z + h), P(x1, y1, z + h), colors.edge)
+      hair(ctx, P(x, y, z + h), P(x1, y, z + h), shade(colors.top, 0.1))
+      hair(ctx, P(x, y, z + h), P(x, y1, z + h), shade(colors.top, 0.1))
+    } else {
+      line(ctx, P(x, y1, z + h), P(x1, y1, z + h), colors.edge)
+      line(ctx, P(x1, y, z + h), P(x1, y1, z + h), colors.edge)
+    }
   }
 }
 
@@ -163,4 +244,37 @@ export function hashString(value: string): number {
     h = Math.imul(h, 16777619)
   }
   return h >>> 0
+}
+
+/**
+ * Escalado 2x de pixel art que suaviza las diagonales (EPX / Scale2x):
+ * mantiene los colores originales y redondea los escalones.
+ */
+export function scale2x(src: HTMLCanvasElement): HTMLCanvasElement {
+  const w = src.width
+  const h = src.height
+  const out = makeCanvas(w * 2, h * 2)
+  const sctx = src.getContext("2d")
+  const octx = out.getContext("2d")
+  if (!sctx || !octx) return src
+  const s = new Uint32Array(sctx.getImageData(0, 0, w, h).data.buffer.slice(0))
+  const img = octx.createImageData(w * 2, h * 2)
+  const o = new Uint32Array(img.data.buffer)
+  const at = (x: number, y: number) => s[Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))]!
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const P = at(x, y)
+      const A = at(x, y - 1)
+      const B = at(x + 1, y)
+      const C = at(x - 1, y)
+      const D = at(x, y + 1)
+      const i = y * 2 * w * 2 + x * 2
+      o[i] = C === A && C !== D && A !== B ? A : P
+      o[i + 1] = A === B && A !== C && B !== D ? B : P
+      o[i + w * 2] = D === C && D !== B && C !== A ? C : P
+      o[i + w * 2 + 1] = B === D && B !== A && D !== C ? D : P
+    }
+  }
+  octx.putImageData(img, 0, 0)
+  return out
 }

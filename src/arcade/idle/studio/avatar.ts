@@ -1,6 +1,6 @@
 /** Avatares de píxel propios del estudio. Vista 3/4 delante y detrás, espejadas. */
 import { CUTS, HAIRS, SKINS, type DollLook } from "../doll-look.ts"
-import { hashString, makeCanvas, shade, type Ctx } from "./pixel.ts"
+import { hashString, makeCanvas, scale2x, shade, type Ctx } from "./pixel.ts"
 
 export type Dir = "se" | "sw" | "ne" | "nw"
 export type Pose = "stand" | "walk" | "sit" | "work"
@@ -320,7 +320,7 @@ export function specKey(s: AvatarSpec) {
   return [s.skin, s.hair, s.cut, s.gender, s.shirt, s.mark.join(","), s.pants, s.shoes, (s.acc ?? []).join(",")].join("|")
 }
 
-/** Lienzo nativo del avatar. Los pies quedan en (FOOT_X, FOOT_Y). */
+/** Lienzo del avatar al doble (HD). Se dibuja a AVATAR_W x AVATAR_H; los pies quedan en (FOOT_X, FOOT_Y). */
 export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number, blink = false): HTMLCanvasElement {
   const f = pose === "walk" ? frame % 4 : pose === "work" ? frame % 2 : 0
   const key = `${specKey(s)}#${dir}#${pose}#${f}#${blink ? 1 : 0}`
@@ -349,9 +349,25 @@ export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number,
     ctx.scale(-1, 1)
   }
   ctx.drawImage(layer, 0, 0)
+  const hd = scale2x(base)
+  light(hd)
   if (cache.size > 600) cache.clear()
-  cache.set(key, base)
-  return base
+  cache.set(key, hd)
+  return hd
+}
+
+/** Luz suave encima del personaje: más claro arriba a la izquierda, sombra abajo. */
+function light(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d")
+  if (!ctx) return
+  ctx.globalCompositeOperation = "source-atop"
+  const g = ctx.createLinearGradient(0, 0, canvas.width * 0.6, canvas.height)
+  g.addColorStop(0, "rgba(255,248,235,0.14)")
+  g.addColorStop(0.5, "rgba(255,255,255,0)")
+  g.addColorStop(1, "rgba(10,6,20,0.18)")
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.globalCompositeOperation = "source-over"
 }
 
 export const AVATAR_OUTLINE = OUTLINE
@@ -385,6 +401,7 @@ export function ratSprite(frame: number, flip: boolean): HTMLCanvasElement {
     ctx.scale(-1, 1)
   }
   ctx.drawImage(layer, 0, 0)
-  cache.set(key, c)
-  return c
+  const hd = scale2x(c)
+  cache.set(key, hd)
+  return hd
 }
