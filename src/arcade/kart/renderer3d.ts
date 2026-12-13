@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { withCrew, courseOf, hazardState, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, type Race, type Track } from './engine'
 import type { KartPreferences } from './preferences'
 import { resolveVenue, type ResolvedVenue } from './garage'
@@ -14,6 +15,11 @@ import { batchMeshes } from './batch3d'
 import { cockpitFov, cockpitPose, effectiveCamera } from './camera'
 
 const point=(x:number,z:number,y=0)=>new THREE.Vector3(x-500,y,z-360)
+/** Signs are read from both sides: two front faces back to back, so the text is never mirrored. */
+function signPlane(width:number,height:number){
+  const front=new THREE.PlaneGeometry(width,height),back=front.clone().rotateY(Math.PI)
+  return mergeGeometries([front,back])??front
+}
 function ribbon(track:Track,inner:number,outer:number,height:number,colored=false,accent='#b6d374'){
   const positions:number[]=[],uv:number[]=[],colors:number[]=[],indices:number[]=[]
   for(let n=0;n<=track.points.length;n++){
@@ -43,7 +49,7 @@ function addPaddock(scene:THREE.Scene):Paddock{
     centers.push(new THREE.Vector3(x,0,z))
     const width=Math.abs(x)>0?520:820,stand=new THREE.Group();stand.position.set(x,-14,z);stand.rotation.y=rot
     for(let row=0;row<3;row++)stand.add(box(width,6,14,row%2?step:deck,0,row*6,row*14,1))
-    const banner=mesh(new THREE.PlaneGeometry(Math.min(260,width*.4),22),new THREE.MeshBasicMaterial({map:signTexture('DANZ COLLECTIVE','RACING DEPARTMENT'),side:THREE.DoubleSide}),0,8,-8);banner.rotation.y=Math.PI;stand.add(banner)
+    const banner=mesh(signPlane(Math.min(260,width*.4),22),new THREE.MeshBasicMaterial({map:signTexture('DANZ COLLECTIVE','RACING DEPARTMENT')}),0,8,-8);banner.rotation.y=Math.PI;stand.add(banner)
     stand.updateMatrixWorld(true);scene.add(stand)
     for(let i=0;i<perStand;i++){
       const row=i%3,col=Math.floor(i/3),spread=width-40,local=new THREE.Vector3(-spread/2+col*spread/(perStand/3-1),row*6+10,row*14+3)
@@ -63,7 +69,7 @@ function addPaddock(scene:THREE.Scene):Paddock{
   const ledCtx=ledCanvas.getContext('2d')!,ledTexture=new THREE.CanvasTexture(ledCanvas);ledTexture.colorSpace=THREE.SRGBColorSpace
   const draw=(text:string,sub:string)=>{ledCtx.fillStyle='#07100f';ledCtx.fillRect(0,0,512,128);ledCtx.strokeStyle='#d9ff6b';ledCtx.lineWidth=6;ledCtx.strokeRect(3,3,506,122);ledCtx.fillStyle='#d9ff6b';ledCtx.font='900 64px Arial';ledCtx.textAlign='center';ledCtx.fillText(text,256,74);ledCtx.fillStyle='#ff789f';ledCtx.font='800 24px Arial';ledCtx.fillText(sub,256,110);ledTexture.needsUpdate=true}
   draw('DANZPORTER','EN DIRECTO')
-  const screen=mesh(new THREE.PlaneGeometry(120,30),new THREE.MeshBasicMaterial({map:ledTexture,side:THREE.DoubleSide}),0,38,392);screen.rotation.y=Math.PI;screen.castShadow=false;scene.add(screen)
+  const screen=mesh(signPlane(120,30),new THREE.MeshBasicMaterial({map:ledTexture}),0,38,392);screen.rotation.y=Math.PI;screen.castShadow=false;scene.add(screen)
   scene.add(box(124,3,3,deck,0,22,394,1))
   return {crowd,base,stand:standOf,centers,led:{draw,last:''}}
 }
@@ -82,7 +88,7 @@ function addTrackside(scene:THREE.Scene,track:Track):THREE.Vector3|null{
     const spot=outside(track,.1+i*.18,ROAD_WIDTH/2+38);if(!spot)return
     const g=new THREE.Group();g.position.set(spot.x-500,0,spot.y-360)
     g.add(box(3,40,3,pole,-30,20,0,.5),box(3,40,3,pole,30,20,0,.5))
-    const board=mesh(new THREE.PlaneGeometry(72,22),new THREE.MeshBasicMaterial({map:signTexture(title,sub,color),side:THREE.DoubleSide}),0,36,1.6);board.castShadow=false;g.add(board,box(76,26,2,pole,0,36,0,.6))
+    const board=mesh(signPlane(72,22),new THREE.MeshBasicMaterial({map:signTexture(title,sub,color)}),0,36,1.6);board.castShadow=false;g.add(board,box(76,26,2,pole,0,36,0,.6))
     g.lookAt(spot.road.x-500,0,spot.road.y-360);scene.add(g)
   })
   // Light chevrons on the straights, pointing in the racing direction.
@@ -102,7 +108,7 @@ function addTrackside(scene:THREE.Scene,track:Track):THREE.Vector3|null{
     const deck=new THREE.MeshStandardMaterial({color:'#1b2226',roughness:.5,metalness:.3}),glowPink=new THREE.MeshBasicMaterial({color:'#ff6fa8'}),glowLime=new THREE.MeshBasicMaterial({color:'#d9ff6b'})
     g.add(box(64,6,36,deck,0,3,0,1),box(30,12,8,deck,0,12,-4,1),box(30,1.2,1,glowLime,0,18.4,0,.2),box(64,1.2,1,glowPink,0,6.4,18,.2))
     for(const s of [-1,1])g.add(box(12,24,10,deck,s*28,18,-6,1))
-    const led=mesh(new THREE.PlaneGeometry(56,20),new THREE.MeshBasicMaterial({map:signTexture('DANZ','DJ BOOTH · EN VIVO','#ff6fa8'),side:THREE.DoubleSide}),0,34,-12);led.castShadow=false;g.add(led)
+    const led=mesh(signPlane(56,20),new THREE.MeshBasicMaterial({map:signTexture('DANZ','DJ BOOTH · EN VIVO','#ff6fa8')}),0,34,-12);led.castShadow=false;g.add(led)
     g.lookAt(stage.road.x-500,0,stage.road.y-360);scene.add(g)
     return new THREE.Vector3(stage.x-500,34,stage.y-360)
   }
@@ -169,7 +175,7 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
     for(let y=12;y<92;y+=16)tower.add(box(24,1.6,24,steel,0,y,0,.4))
     tower.add(box(46,4,46,steel,0,2,0,1),box(48,1.2,48,tube,0,4.6,0,.3))
     const ball=mesh(new THREE.IcosahedronGeometry(17,2),new THREE.MeshStandardMaterial({color:'#e9eef2',metalness:1,roughness:.08,flatShading:true}),0,112,0);tower.add(ball);spin.push(ball)
-    const led=mesh(new THREE.PlaneGeometry(64,18),new THREE.MeshBasicMaterial({map:signTexture('127 BPM','DROP SPEEDWAY',track.accent),side:THREE.DoubleSide}),0,80,13);led.castShadow=false;tower.add(led)
+    const led=mesh(signPlane(64,18),new THREE.MeshBasicMaterial({map:signTexture('127 BPM','DROP SPEEDWAY',track.accent)}),0,80,13);led.castShadow=false;tower.add(led)
     scene.add(tower)
   }
   if(track.id==='terraza'){
@@ -191,7 +197,7 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
     const ferry=new THREE.Group();ferry.position.set(-120,-26,-585)
     ferry.add(box(380,22,70,stripe,0,8,0,8),box(372,10,66,hull,0,22,0,4),box(250,18,56,hull,-20,36,0,4),box(160,14,46,hull,-30,52,0,4),box(60,26,14,stripe,40,70,0,3))
     for(const y of [36,52])for(const side of [-1,1])ferry.add(box(y===36?230:140,3,1,glass,-25,y+2,side*(y===36?28.4:23.4),.3))
-    const funnel=mesh(new THREE.PlaneGeometry(56,18),new THREE.MeshBasicMaterial({map:signTexture('ÚLTIMO FERRY','DANZ · 06:00',track.accent),side:THREE.DoubleSide}),40,72,7.2);funnel.castShadow=false;ferry.add(funnel)
+    const funnel=mesh(signPlane(56,18),new THREE.MeshBasicMaterial({map:signTexture('ÚLTIMO FERRY','DANZ · 06:00',track.accent)}),40,72,7.2);funnel.castShadow=false;ferry.add(funnel)
     ferry.userData.bob=ferry.position.y;scene.add(ferry);spin.push(ferry)
     const crane=new THREE.Group();crane.position.set(660,-26,-330);crane.rotation.y=Math.PI/4
     const yellow=new THREE.MeshStandardMaterial({color:'#f2b632',roughness:.55,metalness:.3})
@@ -531,7 +537,7 @@ function addShortcut(scene:THREE.Scene,track:Track,venue:ResolvedVenue,dark:THRE
   }
   // Sign at the entry.
   const entry=sc.points[Math.min(n-1,4)],sign=new THREE.Group();sign.position.copy(point(entry.x,entry.y,lift(0)));const along=Math.atan2(sc.points[Math.min(n-1,6)].y-sc.points[0].y,sc.points[Math.min(n-1,6)].x-sc.points[0].x)
-  sign.rotation.y=-along;const plate=mesh(new THREE.PlaneGeometry(56,14),new THREE.MeshBasicMaterial({map:signTexture('ATAJO',sc.name,track.accent),side:THREE.DoubleSide}),0,30,0);plate.rotation.y=-Math.PI/2;sign.add(plate)
+  sign.rotation.y=-along;const plate=mesh(signPlane(56,14),new THREE.MeshBasicMaterial({map:signTexture('ATAJO',sc.name,track.accent)}),0,30,0);plate.rotation.y=-Math.PI/2;sign.add(plate)
   for(const side of [-1,1])sign.add(box(2,30,2,dark,0,15,side*(sc.width/2+4),.4))
   sign.add(box(2,2,sc.width+10,dark,0,30-8,0,.4))
   scene.add(sign)

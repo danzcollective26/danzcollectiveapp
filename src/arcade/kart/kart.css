@@ -66,3 +66,14 @@
 .kart-lobby-results .kart-podium{max-height:120px}
 .kart-lobby-error{margin:0;padding:8px 10px;border-radius:10px;background:#5a1d24;color:#ffe2e2;font:700 12px system-ui}
 @media (orientation:landscape) and (min-width:600px){.arcade-lobby .lobby-event .kart-lobby-results{width:min(380px,48vw);max-height:calc(100vh - 250px)}}
+/* Auditoría 13/12: en vertical la fila de bocina + pedales medía 152 px y se salía 16 px del mando, tapando el pie. */
+@media(orientation:portrait){.kart-game .kart-layout{grid-template-rows:minmax(0,1fr) 164px}.kart-game .kart-controller{height:164px}.kart-game .kart-controller .versus-face{height:152px}}
+@media(orientation:portrait) and (min-height:720px){.kart-game.kart-duel .kart-layout{grid-template-rows:164px minmax(0,1fr) 164px}}
+@media(orientation:portrait) and (max-height:719px){.kart-game.kart-duel .kart-layout{grid-template-rows:148px minmax(0,1fr) 148px}.kart-game.kart-duel .kart-controller{height:148px}.kart-game.kart-duel .kart-controller .versus-face{height:140px}.kart-game.kart-duel .kart-control-meta{gap:2px}}
+/* Salida perfecta y última vuelta: aviso breve sobre la pista. */
+.kart-launch{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:4;pointer-events:none;padding:8px 16px;border-radius:8px;background:#0b1f27e6;font:900 clamp(18px,5vw,30px)/1 Impact,'Arial Narrow',system-ui,sans-serif;letter-spacing:.04em;white-space:nowrap;animation:kart-launch .5s ease-out}
+.kart-launch.is-perfect{color:#d9fa69;box-shadow:0 0 0 2px #d9fa69,0 0 28px #d9fa6988}
+.kart-launch.is-early{color:#ffb4a8;box-shadow:0 0 0 2px #ff6f5e}
+.kart-launch.is-final{color:#ffd23f;box-shadow:0 0 0 2px #ffd23f}
+@keyframes kart-launch{from{transform:translateX(-50%) scale(1.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.kart-launch{animation:none}}

@@ -167,3 +167,14 @@ test('LA CUESTA: climbing costs speed and the descent gives it back',()=>{
   const top=(t:number)=>{const p=trackPoint(track,t);let s:Race={...createRace('time','cuesta'),phase:'playing',countdown:0};s.cars[0]={...s.cars[0],x:p.x,y:p.y,angle:p.angle,progress:t,distance:t,speed:150};return advance(s,250,1000/120).cars[0].speed}
   assert.ok(top(climb)<top(drop))
 })
+
+test('SALIDA PERFECTA: gas just before green boosts, too early does not',async()=>{
+  const { createRace, startRace, stepRace, NO_INPUT, LAUNCH_WINDOW } = await import('../src/arcade/kart/engine.ts')
+  const run=(pressAt:number)=>{let s=startRace(createRace('time','dock',[],false));const t=1000/60
+    while(s.phase==='countdown'){const gas=s.countdown<=pressAt;s=stepRace(s,[{...NO_INPUT,throttle:gas?1:0}],t)}
+    return s.cars[0]}
+  const perfect=run(LAUNCH_WINDOW-100),early=run(2800),none=run(-1)
+  assert.equal(perfect.launch,'perfect');assert.ok(perfect.boosting>0)
+  assert.equal(early.launch,'early');assert.equal(early.boosting,0)
+  assert.equal(none.launch,undefined)
+})

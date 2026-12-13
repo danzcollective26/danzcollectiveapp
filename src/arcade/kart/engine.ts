@@ -28,16 +28,21 @@ export type Car = Point & {
   tune?: Tune
   /** Height above the ground (bridges, hills); 0 when absent. */
   z?: number
+  /** SALIDA PERFECTA: gas pressed in the last half second of the countdown. */
+  launch?: 'perfect' | 'early'
 }
 export type Race = {
   mode: KartMode; track: TrackId; phase: 'ready' | 'countdown' | 'playing' | 'paused' | 'finished'
   resume: 'countdown' | 'playing'; cars: Car[]; elapsed: number; countdown: number; carry: number; reverse?: boolean
+  /** Countdown left when each human first pressed gas (null: not pressed yet). */
+  revs?: (number | null)[]
   /** Time trial only: the run to chase. Never touches the simulation. */
   ghost?: GhostRun | null
   /** Career cups make the crew faster: a multiplier on CPU top speed (1 = Crew Race). */
   cpuPace?: number
 }
 export const KART_WIDTH = 1000, KART_HEIGHT = 720, ROAD_WIDTH = 94, KART_RADIUS = 18
+export const LAUNCH_WINDOW = 500, EARLY_REV = 1500
 export const RACE_LAPS = 3, RACE_LIMIT = 180000, KART_RECORD_KEY = 'danzporter-best-v3'
 export const PIT_ENTRY=.015,PIT_EXIT=.15,SERVICE_MS=3500,TOW_MS=3000
 /** Drift charge tiers, as in the genre: blue (short), orange (medium) and purple (long) release boosts. */
@@ -451,8 +456,14 @@ export function stepRace(s: Race, inputs: readonly KartInput[], delta: number): 
   let remaining = Math.min(delta,250)
   if (s.phase === 'countdown') {
     const countdown = Math.max(0,s.countdown-remaining)
-    if (countdown > 0) return { ...s, countdown }
-    remaining = Math.max(0,remaining-s.countdown); s = { ...s, phase:'playing', countdown:0 }
+    // Gas held through the lights: the moment it went down decides the launch. Letting go resets it.
+    const revs = inputs.map((input, i) => (input.throttle ?? 0) > 0 ? (s.revs?.[i] ?? s.countdown) : null)
+    if (countdown > 0) return { ...s, countdown, revs }
+    remaining = Math.max(0,remaining-s.countdown)
+    const cars = s.cars.map(car => { const at = revs[car.id]; if (at === undefined || at === null) return car
+      if (at <= LAUNCH_WINDOW) return { ...car, launch: 'perfect' as const, boosting: Math.max(car.boosting, .9*kartStats(car.build,car.tune).boostTime), speed: Math.max(car.speed, 40) }
+      return at >= EARLY_REV ? { ...car, launch: 'early' as const } : car })
+    s = { ...s, phase:'playing', countdown:0, cars, revs: undefined }
   }
   let next = s, carry = s.carry+remaining
   while (carry+1e-9 >= STEP && next.phase === 'playing') { next = integrate(next,inputs,STEP/1000); carry -= STEP }
