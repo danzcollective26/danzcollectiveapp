@@ -304,6 +304,14 @@ export type Database = {
       danz_snake_submit: { Args: {p_id:string;p_moves:string}; Returns:Json }
       danz_seis_start: { Args: { p_id: string; p_opponents: number; p_level: string; p_alias: string }; Returns: Json }
       danz_seis_submit: { Args: { p_id: string; p_actions: string }; Returns: Json }
+      danz_room_create: { Args: { p_game: string; p_seats: number; p_bots: boolean; p_alias: string }; Returns: Json }
+      danz_room_join: { Args: { p_code: string; p_alias: string }; Returns: Json }
+      danz_room_start: { Args: { p_room: string }; Returns: Json }
+      danz_room_act: { Args: { p_room: string; p_version: number; p_action: string }; Returns: Json }
+      danz_room_nudge: { Args: { p_room: string }; Returns: Json }
+      danz_room_leave: { Args: { p_room: string }; Returns: undefined }
+      danz_room_view: { Args: { p_room: string }; Returns: Json }
+      danz_room_mine: { Args: Record<string, never>; Returns: Json }
       danz_snake_board: { Args: {p_mode:string;p_period:string}; Returns:Json }
       danz_points_summary: { Args: Record<string, never>; Returns: Json }
       danz_points_suggest: { Args: { p_id: string; p_kind: string; p_body: string }; Returns: string }
