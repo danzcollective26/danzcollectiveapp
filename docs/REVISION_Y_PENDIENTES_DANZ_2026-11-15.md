@@ -1012,3 +1012,14 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** los mapas tienen menos hueco libre; la muralla de Pekín crece solo 1,1 para caber en su manzana.
 - **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 52,6 fps y Pekín 52,2 fps. No probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM12.
+
+### MM13 · MIKE&MONEY · más simpático: rebote, viñetas cómic y más camisetas (13/12/2026)
+- **Petición:** "Ahí mucho mejor. Sigamos" (seguir con lo de que no era llamativo ni simpático).
+- **Antes:** los zombis se deslizaban sin rebote, las bajas normales soltaban 3 confetis y los zombis comunes tenían 4 camisetas.
+- **Cambio:**
+  - Los zombis andan dando saltitos; la sombra se queda en el suelo y se encoge con el salto.
+  - Al caer un zombi a veces sale una viñeta cómic (¡PAF!, ¡ZAS!, ¡PUM!, ¡BOING!…), siempre en los grandes; como mucho 2 a la vez (4 con jefes).
+  - Más confeti en cada baja (7) y 6 colores de camiseta.
+- **Riesgos:** una sombra más por zombi; con el modo de movimiento reducido no hay saltitos ni animación de la viñeta.
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 53-56 fps, Pekín 53 fps. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM13.

@@ -10,14 +10,15 @@ import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSpr
  * a night layer with holes cut out by street lights, Mike's glow and the money, plus additive glows.
  * Only what the camera sees is drawn and every effect list is capped, so it holds 60 fps on a mid phone.
  */
-type Fx = { kind: 'text' | 'ring' | 'flash'; x: number; y: number; t: number; life: number; text?: string; color: string; r: number; big?: boolean }
+type Fx = { kind: 'text' | 'ring' | 'flash' | 'pow'; x: number; y: number; t: number; life: number; text?: string; color: string; r: number; big?: boolean }
 type Particle = { kind: 'smoke' | 'spark' | 'coin' | 'confetti' | 'bill'; x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string; rot: number; spin: number }
 type Light = { x: number; y: number; r: number; color: string; glow: number }
 type Decal = { x: number; y: number; kind: string; rot: number; s: number }
 
 // Warm golden hour, not a dull night: a light violet veil keeps the lamps glowing without washing colours out.
 const NIGHT = 'rgba(70,28,56,0.14)'
-const SHIRTS = [0, 172, 12, 44]
+const POWS = ['¡PAF!', '¡ZAS!', '¡PUM!', '¡CHOF!', '¡BOING!', '¡ÑAM!', '¡PLOF!']
+const SHIRTS = [0, 172, 12, 44, 300, 110]
 const MAX_PARTICLES = 240, MAX_LIGHTS = 40
 const CONFETTI = ['#ffd23f', '#ff5fa2', '#6bd5ff', '#9be564', '#ffffff']
 
@@ -224,7 +225,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       if (e.type === 'kill') {
         const big = (e.r ?? 12) > 30
         for (let i = 0; i < (big ? 14 : 4); i++) particle('smoke', e.x, e.y, 40, 0.6, (e.r ?? 12) * 0.5, 'rgba(190,220,170,0.7)')
-        if (!reduced) for (let i = 0; i < (big ? 30 : 3); i++) particle('confetti', e.x, e.y, big ? 260 : 120, 0.9, 3, CONFETTI[i % CONFETTI.length])
+        if (!reduced) for (let i = 0; i < (big ? 30 : 7); i++) particle('confetti', e.x, e.y, big ? 260 : 150, 0.9, 3, CONFETTI[i % CONFETTI.length])
+        // Comic-book pop: every big one, and now and then a common one, without covering the screen.
+        if ((big || Math.random() < 0.3) && fx.filter(f => f.kind === 'pow').length < (big ? 4 : 2)) fx.push({ kind: 'pow', x: e.x, y: e.y - (e.r ?? 12) - 10, t: 0, life: reduced ? 0.5 : 0.75, text: POWS[Math.floor(Math.random() * POWS.length)], color: CONFETTI[Math.floor(Math.random() * 4)], r: Math.random() * 0.5 - 0.25, big })
       }
       if (e.type === 'hit' && !reduced) for (let i = 0; i < 2; i++) particle('spark', e.x, e.y, 220, 0.22, 2, '#fff3b0')
       if (e.type === 'pickup') particle('coin', e.x, e.y - 6, 30, 0.45, 5, '#ffd23f', -Math.PI / 2)
@@ -389,7 +392,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     uiUsed = needUi
     if (!needUi) { ctx = main; return }
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
-    for (const f of fx) { f.t += dt; if (f.kind === 'text') bubble(f, f.t / f.life) }
+    for (const f of fx) { f.t += dt; if (f.kind === 'text') bubble(f, f.t / f.life); else if (f.kind === 'pow') pow(f, f.t / f.life) }
 
     // Screen space.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -408,6 +411,18 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   }
 
   function destroy() { lightCanvas.remove(); bloomCanvas.remove(); uiCanvas.remove() }
+
+  /** A star burst with a sound word, popping in with an overshoot and fading out. */
+  function pow(f: Fx, k: number) {
+    const pop = reduced ? 1 : k < 0.18 ? (k / 0.18) * 1.25 : k < 0.3 ? 1.25 - ((k - 0.18) / 0.12) * 0.25 : 1, size = (f.big ? 1.5 : 1) * Math.max(0.05, pop)
+    ctx.save(); ctx.translate(f.x, f.y - k * 16); ctx.rotate(f.r); ctx.scale(size, size); ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1
+    ctx.beginPath()
+    for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2, rr = i % 2 ? 15 : 26; ctx.lineTo(Math.cos(a) * rr * 1.35, Math.sin(a) * rr) }
+    ctx.closePath(); ctx.fillStyle = f.color; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.fill(); ctx.stroke()
+    ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.lineWidth = 4; ctx.strokeText(f.text!, 0, 1); ctx.fillStyle = '#ffffff'; ctx.fillText(f.text!, 0, 1)
+    ctx.restore()
+  }
 
   /* ───── helpers ───── */
   function circle(x: number, y: number, r: number) { ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2) }
@@ -791,12 +806,15 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const frame = reduced ? 0 : Math.floor(anim / 70 + e.id) % WALK_FRAMES
     const kind = e.kind, variant = e.id % 3, scale = (e.r / 14) * 0.72
     // Common zombis wear one of four shirts so a crowd reads as people, not clones.
-    const d3 = castReady(), shirt = d3 && kind === 'pesado' ? e.id % 4 : 0
-    const b = blitFor(`z|${kind}|${d3 ? shirt : variant}|${frame}|${e.r}|${d3 ? 3 : 2}`, scale, flip, e.r * 0.95, () => (shirt ? reshirt(castSprite(kind, frame, D3), SHIRTS[shirt]) : castSprite(kind, frame, D3)) ?? zombiSprite(kind, variant, frame))
-    blitLit(b, e.x, e.y + e.r * 0.7, e.r * 2.2)
-    alive.set(e.id, { b, x: e.x, y: e.y + e.r * 0.7 })
-    if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; blit(b, e.x, e.y + e.r * 0.7); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
-    const top = e.y + e.r * 0.7 - b.ay / (dpr * zoom)
+    const d3 = castReady(), shirt = d3 && kind === 'pesado' ? e.id % SHIRTS.length : 0
+    const b = blitFor(`z0|${kind}|${d3 ? shirt : variant}|${frame}|${e.r}|${d3 ? 3 : 2}`, scale, flip, 0, () => (shirt ? reshirt(castSprite(kind, frame, D3), SHIRTS[shirt]) : castSprite(kind, frame, D3)) ?? zombiSprite(kind, variant, frame))
+    // A goofy little hop on every step so the crowd bounces instead of sliding.
+    const hop = reduced || vehicle ? 0 : Math.abs(Math.sin(anim / 130 + e.id * 1.7)) * e.r * 0.22, fy = e.y + e.r * 0.7 - hop
+    shadow(e.x, e.y + e.r * 0.7, e.r * 0.95 * (1 - hop / (e.r * 1.2)))
+    blitLit(b, e.x, fy, e.r * 2.2)
+    alive.set(e.id, { b, x: e.x, y: fy })
+    if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; blit(b, e.x, fy); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
+    const top = fy - b.ay / (dpr * zoom)
     if (e.kind === 'selfi' && e.state === 'aim') { ctx.fillStyle = '#ffffff'; circle(e.x + (flip ? -1 : 1) * e.r * 1.3, top + 4, 6 + Math.sin(anim / 50) * 2); ctx.fill(); light(e.x, top, 50, '#ffffff', 0.5) }
     if (e.kind === 'prestame') { ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.font = '900 16px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const t = e.state === 'flee' ? '€' : '?'; ctx.strokeText(t, e.x, top - 8); ctx.fillText(t, e.x, top - 8) }
     if (e.kind === 'timbre' || e.kind === 'patinete') light(e.x + Math.sign(e.vx || 1) * e.r, e.y, 70, '#fff3b0', 0.2)
