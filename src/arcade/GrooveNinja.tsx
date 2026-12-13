@@ -5,7 +5,7 @@ import SelectionReel from './SelectionReel'
 import { useMusicAccess } from '../music/useMusicAccess'
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { GrooveAudio } from './GrooveAudio'
-import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, SCRATCH_PATTERNS, scratchWarmup, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, saveGrooveRecord, swipeGroove, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_ARROWS, SWIPE_NAMES, SWIPE_RECEPTOR_Y, type SwipeDirection, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
+import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, SCRATCH_PATTERNS, scratchWarmup, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, saveGrooveRecord, swipeGroove, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_ARROWS, SWIPE_NAMES, SWIPE_RECEPTOR_Y, PAD_SPEED, type SwipeDirection, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
 import { GrooveMusic, GROOVE_MUSIC_CHOICES, GROOVE_MUSIC_KEY, grooveSong, readGrooveMusic, type GrooveMusicStatus } from './grooveMusic'
 import { useGameScreen } from './useGameScreen'
 import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from './groovePreferences'
@@ -44,7 +44,6 @@ function DirectionCue({ disc, game }: { disc: GrooveDisc; game: GrooveState }) {
   </g>
 }
 /** Scratch Session as an arcade dance pad: arrows climb to the marker row and you swipe their way on the pulse. */
-const PAD_SPEED = .26 // board px per ms of lead time
 const ARROW_ROT: Record<SwipeDirection, number> = { up: 0, right: 90, down: 180, left: 270 }
 function PadArrow({ dir, size = 1, fill, outline = '#2a1206', ghost = false }: { dir: SwipeDirection; size?: number; fill: string; outline?: string; ghost?: boolean }) {
   const d = 'M0-40L36-4H16V38H-16V-4H-36Z'
@@ -53,7 +52,7 @@ function PadArrow({ dir, size = 1, fill, outline = '#2a1206', ghost = false }: {
       : <><path d={d} fill={outline} stroke={outline} strokeWidth="12" strokeLinejoin="round" transform="translate(0 4)"/><path d={d} fill={fill} stroke={outline} strokeWidth="6" strokeLinejoin="round"/><path d="M0-30L22-8H8V-2" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/></>}
   </g>
 }
-function DancePad({ game, calm }: { game: GrooveState; calm: boolean }) {
+function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: boolean; solid?: boolean }) {
   const scratch = game.scratch
   if (!scratch) return null
   const pattern = SCRATCH_PATTERNS[scratch.pattern], step = pattern.steps[scratch.turns]
@@ -72,8 +71,8 @@ function DancePad({ game, calm }: { game: GrooveState; calm: boolean }) {
     </g>
     {/* receptor row: carved markers that breathe with the beat */}
     {SWIPE_DIRECTIONS.map(dir => <g key={dir} className="gn-receptor" transform={`translate(${SWIPE_COLUMNS[dir]} ${SWIPE_RECEPTOR_Y}) scale(${1 + beatPulse * .06})`}>
-      <circle r="52" fill="#2a1206" opacity=".35"/>
-      <PadArrow dir={dir} size={1.05} fill={dir === step.dir && live ? '#ffd23f' : '#f3d9b0'} ghost/>
+      {!solid && <><circle r="52" fill="#2a1206" opacity=".35"/>
+      <PadArrow dir={dir} size={1.05} fill={dir === step.dir && live ? '#ffd23f' : '#f3d9b0'} ghost/></>}
     </g>)}
     {/* arrows of the phrase still to play, climbing toward the markers */}
     {pattern.steps.map((note, i) => {
@@ -83,7 +82,7 @@ function DancePad({ game, calm }: { game: GrooveState; calm: boolean }) {
       if (y > 800 || y < SWIPE_RECEPTOR_Y - 70) return null
       const current = i === scratch.turns
       return <g key={i} className="gn-pad-note" data-current={current} transform={`translate(${SWIPE_COLUMNS[note.dir]} ${y})`} opacity={current ? 1 : .88}>
-        <PadArrow dir={note.dir} size={current ? 1.12 : 1} fill={color(note.dir)}/>
+        {!solid && <PadArrow dir={note.dir} size={current ? 1.12 : 1} fill={color(note.dir)}/>}
       </g>
     })}
     {/* reading at the bottom, away from the climbing arrows: which way, and when */}
@@ -165,7 +164,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     return () => recoil?.cancel()
   }, [multicut, preferences.effects])
   useEffect(() => {
-    if (game.mode !== 'cut' || !playArea.current) return
+    if (!playArea.current) return
     let cancelled = false
     const host = playArea.current, lite = preferences.effects === 'lite'
     void import('./groove3d').then(({ createGrooveScene }) => {
@@ -176,7 +175,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
       created.render(current.current, calm)
     }).catch(() => setThreeD(false))
     return () => { cancelled = true; scene3d.current?.dispose(); scene3d.current = null; setThreeD(false) }
-  }, [game.mode, preferences.effects])
+  }, [preferences.effects])
   useEffect(() => { scene3d.current?.render(game, calm) }, [game, calm, threeD])
   useEffect(() => { setPreferences(previous => game.hits > previous.bestCuts ? { ...previous, bestCuts: game.hits } : previous) }, [game.hits])
   useEffect(() => { try { localStorage.setItem(GROOVE_PREFERENCES_KEY, JSON.stringify(preferences)) } catch { /* Local cosmetics are optional. */ } }, [preferences])
@@ -339,7 +338,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const beatPhase = (game.elapsed % game.beatMs) / game.beatMs
   const sway = calm || !running ? 0 : Math.sin(game.elapsed / game.beatMs * Math.PI / 2) * 7
   const fever = running && grooveMultiplier(game.combo) === 4
-  const flat = !(threeD && game.mode === 'cut')
+  const flat = !threeD
   const multiFlash = game.mode === 'cut' ? game.sparks.find(spark => spark.label.startsWith('MULTICORTE') && game.elapsed - spark.born < 280) : undefined
   // Fruit-Ninja-style juice: every cut vinyl leaves a splat of its label colour on the board that fades slowly.
   if (game.mode === 'cut') {
@@ -381,7 +380,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
         {game.mode === 'cut' ? <div className="gn-weapons" role="group" aria-label="Arma de corte">{(Object.keys(GROOVE_WEAPONS) as GrooveWeapon[]).map((key, i) => <button key={key} type="button" aria-pressed={game.weapon === key} onClick={() => { trail.current = []; commit(selectGrooveWeapon(current.current, key)) }}><img className="gn-blade" src={`/arcade/groove/cut/blade-${key}.webp`} alt="" width="64" height="36" aria-hidden="true" data-index={i}/><span>{GROOVE_WEAPONS[key].name}<small>{GROOVE_WEAPONS[key].detail}</small></span></button>)}</div>
           : <div className="gn-scratch-instruction"><strong>LA FLECHA TOCA LA MARCA → DESLIZA</strong><small>HACIA DONDE APUNTA · EN CUALQUIER PARTE</small><button type="button" onClick={() => { pause(); setTutorialOpen(true) }}>PRÁCTICA GUIADA</button></div>}
       </div>
-      <GameSurface ratio={640/760} className="gn-play-slot" enabled={screen.active}><div ref={playArea} className="gn-play-area" data-3d={threeD && game.mode === 'cut' ? 'on' : undefined}>
+      <GameSurface ratio={640/760} className="gn-play-slot" enabled={screen.active}><div ref={playArea} className="gn-play-area" data-3d={threeD ? 'on' : undefined}>
         <svg ref={board} className="gn-board" viewBox="0 0 640 760" preserveAspectRatio="none" role="img" aria-label={`Cabina de Groove Ninja, ${game.hits} cortes, ${game.scratches} scratches, ${game.lives} vidas`} onPointerDown={start} onPointerMove={move} onPointerUp={release} onPointerCancel={event => { if (gesture.current?.id === event.pointerId) pause() }} onLostPointerCapture={release}>
           <defs>
             <radialGradient id="gn-disc" cx="32%" cy="22%" r="80%"><stop stopColor="#505258"/><stop offset=".3" stopColor="#1b1c21"/><stop offset=".66" stopColor="#303137"/><stop offset="1" stopColor="#050607"/></radialGradient>
@@ -407,7 +406,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {stage > 1 && <g className="gn-stage-beams" opacity={stage === 3 ? .2 : .12} fill={stage === 3 ? '#f38be7' : '#71caff'}><path d="M20 0 120 0 420 650 240 650Z" transform={`rotate(${sway} 70 0)`}/><path d="M520 0 620 0 390 650 220 650Z" transform={`rotate(${-sway} 570 0)`}/></g>}
           {/* Groove v2 light show: a soft wash on every beat, stronger each stage. */}
           {running && !calm && <rect className="gn-beat-wash" width="640" height="760" fill={stage === 1 ? '#f4b650' : stage === 2 ? '#71caff' : '#f38be7'} opacity={Math.pow(1 - beatPhase, 3) * (.025 + stage * .02)} pointerEvents="none"/>}
-          {running && game.mode !== 'cut' && <g className="gn-floor-lights" pointerEvents="none">{[80, 200, 320, 440, 560].map((x, i) => <ellipse key={x} cx={x} cy="636" rx="54" ry="9" fill={GROOVE_COLORS[(i + Math.floor(game.elapsed / game.beatMs)) % 4]} opacity={calm ? .12 : .08 + (i === Math.floor(game.elapsed / game.beatMs) % 5 ? .25 * (1 - beatPhase) : 0)}/>)}</g>}
+          {flat && running && game.mode !== 'cut' && <g className="gn-floor-lights" pointerEvents="none">{[80, 200, 320, 440, 560].map((x, i) => <ellipse key={x} cx={x} cy="636" rx="54" ry="9" fill={GROOVE_COLORS[(i + Math.floor(game.elapsed / game.beatMs)) % 4]} opacity={calm ? .12 : .08 + (i === Math.floor(game.elapsed / game.beatMs) % 5 ? .25 * (1 - beatPhase) : 0)}/>)}</g>}
           {game.freezeUntil > game.elapsed && !game.cutSequence && <g className="gn-freeze-effect"><rect x="19" y="80" width="602" height="575" rx="6" fill="#94edff" opacity=".14" stroke="#9eeaff" strokeWidth="4"/><text x="320" y="111" textAnchor="middle" fill="#c6f8ff" fontSize="19" fontWeight="900">❄ CÁMARA LENTA · {Math.ceil((game.freezeUntil - game.elapsed) / 1000)}s</text></g>}
           {game.mode === 'cut' && !game.cutSequence && game.freezeUntil <= game.elapsed && <text x="320" y="108" textAnchor="middle" fill="#efcf91" fontSize="16" fontWeight="900">{game.golds >= 3 ? '✓ RETO DORADO COMPLETO +750' : `RETO: 3 DORADOS · ${game.golds}/3 · BONUS +750`}</text>}
           {game.cutSequence && <g className="gn-cut-sequence" data-next={game.cutSequence.next} data-length={game.cutSequence.directions.length}>
@@ -437,7 +436,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
                 : <g className="gn-feedback-speaker">{flat && <><path d="M-38-48-48-35V43L-35 52H36L47 40V-36L36-48Z" fill="url(#gn-metal)" stroke="#ff645f" strokeWidth="3"/><rect x="-34" y="-38" width="68" height="80" rx="7" fill="#270c0b" stroke="#952e25"/><circle cy="9" r="26" fill="#120b09" stroke="#c54630" strokeWidth="3"/><circle cy="9" r="18" fill="#4b1712"/><circle cy="9" r="10" fill="url(#gn-brass)"/><circle cy="-23" r="7" fill="#fb6c49"/><path d="M-54-27-62-11-53-3M54-27 62-11 53-3" fill="none" stroke="#ffb775" strokeWidth="3"/><path d="M-8-64 0-79 4-68 13-82" fill="none" stroke="#f7d55e" strokeWidth="3"/></>}<text y="77" textAnchor="middle" fill="#ff9a78" stroke="#20110a" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900">! ACOPLE</text></g>}
             </g>
           })}
-          <DancePad game={game} calm={calm}/>
+          <DancePad game={game} calm={calm} solid={threeD}/>
           {game.sparks.map(spark => {
             const seconds = (game.elapsed - spark.born) / 1000
             const age = seconds / .75

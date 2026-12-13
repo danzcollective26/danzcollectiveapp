@@ -301,6 +301,8 @@ export function keyCutGroove(previous: GrooveState, layer: number, direction: Gr
 /** Swipe columns, dance-pad order. Used for feedback position only. */
 export const SWIPE_COLUMNS: Record<SwipeDirection, number> = { left: 140, down: 260, up: 380, right: 500 }
 export const SWIPE_RECEPTOR_Y = 205
+/** Dance-pad arrows climb this many board px per ms of lead time. */
+export const PAD_SPEED = .26
 /** A completed swipe in one of four directions, judged against the current arrow of the phrase. */
 export function swipeGroove(previous: GrooveState, dir: SwipeDirection): GrooveState {
   if (previous.status !== 'playing' || previous.mode !== 'scratch' || !previous.scratch || !SWIPE_DIRECTIONS.includes(dir)) return previous

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { discPosition, GROOVE_COLORS, type GrooveState } from './groove'
+import { discPosition, GROOVE_COLORS, PAD_SPEED, SCRATCH_PATTERNS, scratchOffset, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_RECEPTOR_Y, type GrooveState, type SwipeDirection } from './groove'
 
 /**
  * Vinyl Cut in real 3D (Three.js), drawn under the SVG board that keeps input, HUD, arrows and the blade trail.
@@ -18,7 +18,7 @@ const world = (x: number, y: number, z = 0) => new THREE.Vector3(x - W / 2, H / 
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
 const chipColor = (layer: number, special?: string) => special === 'gold' ? '#f5b82a' : special === 'freeze' ? '#bff4ff' : GROOVE_COLORS[layer] ?? GROOVE_COLORS[0]
 
-type Cut = { id: number; x: number; y: number; angle: number; vx: number; vy: number; size: number; layer: number; special?: string; born: number }
+type Cut = { id: number; x: number; y: number; angle: number; vx: number; vy: number; size: number; layer: number; special?: string; born: number; burst?: boolean }
 type Skin = 'v0' | 'v1' | 'v2' | 'v3' | 'gold' | 'ice'
 
 function canvas(size: number) { const c = document.createElement('canvas'); c.width = c.height = size; return c }
@@ -259,6 +259,34 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     return mark
   }
 
+  // Scratch Session dance pad: chunky glossy arrows climbing to four carved receptor plates.
+  const arrowShape = new THREE.Shape()
+  ;[[0, 40], [36, 4], [16, 4], [16, -38], [-16, -38], [-16, 4], [-36, 4]].forEach(([x, y], i) => i ? arrowShape.lineTo(x, y) : arrowShape.moveTo(x, y))
+  arrowShape.closePath()
+  const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, { depth: 12, bevelEnabled: true, bevelThickness: 3, bevelSize: 3, bevelSegments: 3 }); arrowGeo.translate(0, 0, -6)
+  const arrowMats = new Map<SwipeDirection, THREE.MeshPhysicalMaterial>(SWIPE_DIRECTIONS.map((dir, i) => [dir, new THREE.MeshPhysicalMaterial({ color: new THREE.Color(GROOVE_COLORS[i]).multiplyScalar(.85), roughness: .28, clearcoat: cheap ? 0 : 1, clearcoatRoughness: .1 })]))
+  const plateGeo = new THREE.CylinderGeometry(50, 54, 10, 48); plateGeo.rotateX(Math.PI / 2)
+  const plateMat = new THREE.MeshStandardMaterial({ color: 0x3a1d0c, roughness: .55, metalness: .1 })
+  const rimGeo = new THREE.TorusGeometry(51, 3.5, 10, 56)
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xc9953f, roughness: .3, metalness: .85 })
+  const ghostMat = new THREE.MeshStandardMaterial({ color: 0x1a0c05, roughness: .7 })
+  const hotMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb000, emissiveIntensity: .9, roughness: .3 })
+  const ARROW_TURN: Record<SwipeDirection, number> = { up: 0, right: -Math.PI / 2, down: Math.PI, left: Math.PI / 2 }
+  const receptors = new Map<SwipeDirection, { group: THREE.Group; ghost: THREE.Mesh }>()
+  const padGroup = new THREE.Group(); padGroup.visible = false; scene.add(padGroup)
+  for (const dir of SWIPE_DIRECTIONS) {
+    const group = new THREE.Group()
+    const plate = new THREE.Mesh(plateGeo, plateMat); plate.receiveShadow = true; plate.castShadow = true
+    const rim = new THREE.Mesh(rimGeo, rimMat); rim.position.z = 5
+    const ghost = new THREE.Mesh(arrowGeo, ghostMat); ghost.scale.set(.82, .82, .35); ghost.position.z = 6; ghost.rotation.z = ARROW_TURN[dir]
+    group.add(plate, rim, ghost); group.position.copy(world(SWIPE_COLUMNS[dir], SWIPE_RECEPTOR_Y, -14))
+    padGroup.add(group); receptors.set(dir, { group, ghost })
+  }
+  const notes: THREE.Mesh[] = []
+  const outlineMat = new THREE.MeshStandardMaterial({ color: 0x2a1206, roughness: .6 })
+  // Each note has a dark backing a little larger than itself: a cartoon outline that keeps pastel arrows readable on wood.
+  const noteMesh = (i: number) => { while (notes.length <= i) { const m = new THREE.Mesh(arrowGeo, arrowMats.get('up')!); m.castShadow = true; const back = new THREE.Mesh(arrowGeo, outlineMat); back.scale.set(1.2, 1.17, .6); back.position.set(0, -1, -7); m.add(back); padGroup.add(m); notes.push(m) } return notes[i] }
+
   let disposed = false, frame = 0, skipped = 0
   let latest: { game: GrooveState; calm: boolean } | null = null
   const resize = () => {
@@ -305,11 +333,42 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     }
     for (const [id, entry] of live) if (!seen.has(id)) { scene.remove(entry.obj); live.delete(id) }
 
+    // Dance pad.
+    const scratch = game.mode === 'scratch' ? game.scratch : null
+    padGroup.visible = Boolean(scratch)
+    notes.forEach(n => { n.visible = false })
+    if (scratch) {
+      const pattern = SCRATCH_PATTERNS[scratch.pattern], step = pattern.steps[scratch.turns]
+      const judged = game.elapsed - game.latency
+      const left = scratch.firstAt + scratchOffset(game, step.offset) - judged, live = Math.abs(left) <= scratch.window
+      const pulse = calm ? 0 : Math.pow(1 - (game.elapsed % game.beatMs) / game.beatMs, 3)
+      for (const [dir, r] of receptors) {
+        const hot = live && dir === step.dir
+        r.group.scale.setScalar(1 + pulse * .07)
+        r.ghost.material = hot ? hotMat : ghostMat
+      }
+      pattern.steps.forEach((note, i) => {
+        if (i < scratch.turns) return
+        const t = scratch.firstAt + scratchOffset(game, note.offset) - judged
+        const y = SWIPE_RECEPTOR_Y + t * PAD_SPEED
+        if (y > 800 || y < SWIPE_RECEPTOR_Y - 70) return
+        const m = noteMesh(i), current = i === scratch.turns
+        m.visible = true; m.material = arrowMats.get(note.dir)!
+        m.position.copy(world(SWIPE_COLUMNS[note.dir], y, 8))
+        const wob = calm ? 0 : Math.sin(game.elapsed / 180 + i) * .12
+        m.rotation.set(.18 + wob * .5, wob, ARROW_TURN[note.dir])
+        m.scale.setScalar(current ? 1.12 : 1)
+      })
+    }
+
     // Cut events, remembered past the spark's own lifetime so halves can fall off screen.
+    // Scratch hits burst into chips of the arrow's colour (no halves, no debris on the board).
+    if (game.mode === 'scratch') for (const spark of game.sparks) if ((spark.label === 'PERFECTO' || spark.label === 'BIEN') && !cuts.has(spark.id) && now - spark.born < CUT_LIFE)
+      cuts.set(spark.id, { id: spark.id, x: spark.x, y: spark.y, angle: 0, vx: 0, vy: -200, size: spark.label === 'PERFECTO' ? 1.2 : .8, layer: GROOVE_COLORS.indexOf(spark.color as typeof GROOVE_COLORS[number]), born: spark.born, burst: true })
     for (const spark of game.sparks) if (spark.layer !== undefined && !cuts.has(spark.id) && now - spark.born < CUT_LIFE)
       cuts.set(spark.id, { id: spark.id, x: spark.x, y: spark.y, angle: spark.angle ?? 0, vx: spark.velocity?.x ?? 0, vy: spark.velocity?.y ?? -90, size: spark.size ?? 1, layer: spark.layer, special: spark.special, born: spark.born })
     for (const [id, cut] of cuts) {
-      if (cut.born > now || now - cut.born > STAIN_LIFE || game.mode !== 'cut') {
+      if (cut.born > now || now - cut.born > (cut.burst ? CUT_LIFE : STAIN_LIFE)) {
         cuts.delete(id)
         const h = halves.get(id); if (h) { scene.remove(h); halves.delete(id) }
         const mark = debris.get(id); if (mark) { scene.remove(mark); (mark.material as THREE.Material).dispose(); debris.delete(id) }
@@ -323,7 +382,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       const skin = skinOf(cut.layer, cut.special)
       // Halves: fly apart across the cut line, tumble about it to show their thickness, then fall.
       let h = halves.get(cut.id)
-      if (t < CUT_LIFE / 1000) {
+      if (t < CUT_LIFE / 1000 && !cut.burst) {
         if (!h) {
           h = new THREE.Group()
           for (const half of ['a', 'b'] as const) { const m = new THREE.Mesh(halfGeo[half], [faceMats.get(skin)!, side(skin)]); m.castShadow = true; m.name = half; h.add(m) }
@@ -339,11 +398,13 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       } else if (h) { scene.remove(h); halves.delete(cut.id) }
 
       // Debris on the board, fading slowly.
-      let mark = debris.get(cut.id)
-      if (!mark) { mark = makeDebris(cut); debris.set(cut.id, mark) }
-      const life = t / (STAIN_LIFE / 1000)
-      mark.scale.setScalar(R * cut.size * 2.3 * BOARD_SCALE * Math.min(1, .35 + t * 4))
-      ;(mark.material as THREE.MeshBasicMaterial).opacity = Math.max(0, .92 * (1 - life * life))
+      if (!cut.burst) {
+        let mark = debris.get(cut.id)
+        if (!mark) { mark = makeDebris(cut); debris.set(cut.id, mark) }
+        const life = t / (STAIN_LIFE / 1000)
+        mark.scale.setScalar(R * cut.size * 2.3 * BOARD_SCALE * Math.min(1, .35 + t * 4))
+        ;(mark.material as THREE.MeshBasicMaterial).opacity = Math.max(0, .92 * (1 - life * life))
+      }
 
       // Shards burst from the cut line, spin and fall.
       if (t < 1.3) {
@@ -360,7 +421,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
           v.copy(world(px, py, 8 + hash(seed + 3) * 34))
           e.set(t * (4 + hash(seed + 4) * 10), t * (3 + hash(seed + 5) * 8), hash(seed + 6) * 6 + t * 5); q.setFromEuler(e)
           s.set(size, size, size)
-          col.set(i % 5 === 4 ? chipColor(cut.layer, cut.special) : cut.special === 'gold' ? '#c48a22' : cut.special === 'freeze' ? '#6fc0db' : '#0b0b0e')
+          col.set(cut.burst || i % 5 === 4 ? chipColor(cut.layer, cut.special) : cut.special === 'gold' ? '#c48a22' : cut.special === 'freeze' ? '#6fc0db' : '#0b0b0e')
           m4.compose(v, q, s); shards.setMatrixAt(d, m4); shards.setColorAt(d, col); d++
         }
       }
@@ -391,9 +452,9 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       if (disposed) return
       disposed = true; cancelAnimationFrame(frame); observer.disconnect(); el.removeEventListener('webglcontextlost', lost)
       scene.traverse(obj => { if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshBasicMaterial) obj.material.dispose() })
-      ;[discGeo, halfGeo.a, halfGeo.b, debrisGeo, shardGeo, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
+      ;[arrowGeo, plateGeo, rimGeo, discGeo, halfGeo.a, halfGeo.b, debrisGeo, shardGeo, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
       faceMats.forEach(m => { m.map?.dispose(); m.roughnessMap?.dispose(); m.dispose() })
-      ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
+      ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, ...arrowMats.values(), outlineMat, plateMat, rimMat, ghostMat, hotMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
       ;[...debrisTex.values(), glowTex.gold, glowTex.red].forEach(t => t.dispose()); sharedAniso?.dispose(); sharedAniso = null
       envTarget.dispose(); pmrem.dispose(); renderer.dispose(); el.remove()
     },
