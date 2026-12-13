@@ -68,6 +68,8 @@ export type SeisState = {
   caller?: number
   /** House rules, only in friendly games (practice or pasa el móvil). Ranked games never set them. */
   rules?: HouseRules
+  /** Pasa el móvil a 4: seats 0 y 2 contra 1 y 3. The pair of whoever empties a hand wins. */
+  teams?: boolean
   /** Ronda encadenada: cards the current seat must take unless it answers with another Jack attack. */
   stack?: { count: number; skip: boolean }
 }
@@ -357,6 +359,7 @@ function claim(state: SeisState) {
   state.phase = 'over'
   if (winner === 0) speak(state, state.perfect ? YEPPO_LINES.perfect : YEPPO_LINES.win)
   else say(state, `${nameOf(state, winner)} cierra la mesa. ${yeppoLine(YEPPO_LINES.lose, state.step, winner)}`)
+  if (state.teams) say(state, `¡Gana la pareja ${pairName(state, winner)}!`)
   return true
 }
 function cap(state: SeisState) {
@@ -727,12 +730,19 @@ function peekFine(state: SeisState, seat: number) {
   say(state, `MULTA DEL PORTERO: ${nameOf(state, seat)} ha destapado cartas ajenas. Roba ${PEEK_FINE} y se queda sin turno.`)
   return null
 }
-/** Pasa el móvil: 2-4 people on one phone, no AI seats. */
-export function createHotseat(seed: number, names: string[]) {
-  if (names.length < 2 || names.length > 4) throw new Error('Invalid SEIS players')
+/** Parejas: the seat's partner sits across the table. */
+export const partnerOf = (seat: number) => (seat + 2) % 4
+export function pairName(state: SeisState, seat: number) {
+  const first = seat % 2
+  return `${nameOf(state, first)} Y ${nameOf(state, first + 2)}`
+}
+/** Pasa el móvil: 2-4 people on one phone, no AI seats. With teams, exactly 4 in two pairs. */
+export function createHotseat(seed: number, names: string[], teams = false) {
+  if (names.length < 2 || names.length > 4 || (teams && names.length !== 4)) throw new Error('Invalid SEIS players')
   const state = createMatch(seed, names.length - 1, 'normal')
   for (const seat of state.players) seat.ai = false
   state.names = names.map((name, index) => name.trim().slice(0, 14).toUpperCase() || `JUGADOR ${index + 1}`)
+  if (teams) state.teams = true
   return state
 }
 export function createMatch(seed: number, opponents: number, level: Level) {
@@ -834,6 +844,13 @@ export function timeUp(previous: SeisState): SeisState {
   const value = (seat: number) => state.players[seat].hand.reduce((sum, id) => sum + baseValue(id), 0)
   const order = state.players.map((_, i) => i).sort((a, b) => state.players[a].hand.length - state.players[b].hand.length || value(a) - value(b) || a - b)
   state.winner = order[0]; state.perfect = false; state.phase = 'over'
+  if (state.teams) {
+    const total = (pair: number) => state.players[pair].hand.length + state.players[pair + 2].hand.length
+    const pair = total(0) < total(1) || (total(0) === total(1) && value(0) + value(2) <= value(1) + value(3)) ? 0 : 1
+    state.winner = order.find(seat => seat % 2 === pair) ?? pair
+    say(state, `¡TIEMPO! La pareja ${pairName(state, pair)} arrastra menos cartas y gana.`)
+    return state
+  }
   say(state, state.winner === 0 && !state.names ? '¡TIEMPO! Te quedas con menos cartas: ganas la partida rápida.' : `¡TIEMPO! ${nameOf(state, state.winner)} se queda con menos cartas.`)
   return state
 }

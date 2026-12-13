@@ -52,3 +52,26 @@ test('the solo game keeps seat 0 as the only caller', () => {
   assert.equal(called.players[0].saidSeis, true)
   assert.equal(called.caller, undefined)
 })
+
+test('parejas: four seats in two pairs, and the pair of whoever empties a hand wins', async () => {
+  const { createHotseat, partnerOf, pairName, timeUp, apply, legalPlays, needsHuman } = await import('../src/arcade/seis/engine.ts')
+  assert.throws(() => createHotseat(5, ['A', 'B', 'C'], true))
+  const start = createHotseat(5, ['ana', 'bea', 'cris', 'dani'], true)
+  assert.equal(start.teams, true)
+  assert.equal(partnerOf(0), 2); assert.equal(partnerOf(3), 1)
+  assert.equal(pairName(start, 3), 'BEA Y DANI')
+  for (let seed = 1; seed <= 15; seed += 1) {
+    let state = createHotseat(seed, ['a', 'b', 'c', 'd'], true)
+    for (let guard = 0; guard < 3000 && state.phase !== 'over'; guard += 1) {
+      assert.ok(needsHuman(state))
+      const options = state.phase === 'seis' ? ['s'] : state.phase === 'play' ? [...legalPlays(state).map(id => `p${id}`), 'd'] : ['c0', 'y-', 'a0', 'a1', 'a2', 'a3', 'm0', 'w0', 'o0', 'r0', 'l0', 'g-', 'e0', 'b0', `q${state.players[state.current].hand[0]}`]
+      const next = options.map(action => apply(state, action)).find(step => step.ok)
+      assert.ok(next && next.ok, `seed ${seed} stuck in ${state.phase}`)
+      state = next.state
+    }
+    assert.equal(state.phase, 'over')
+    assert.ok(state.log.some(line => line.includes('Gana la pareja')) || state.capped, `seed ${seed}`)
+  }
+  const late = timeUp(createHotseat(9, ['a', 'b', 'c', 'd'], true))
+  assert.ok(late.log.at(-1)!.includes('pareja'))
+})
