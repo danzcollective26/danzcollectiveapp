@@ -159,3 +159,28 @@ test('each city has its landmarks, situations and legends; walking up to a legen
   g.events.length = 0; step(g)
   assert.ok(!g.events.some(e => e.type === 'legend'), 'and then it rests')
 })
+
+test('street life: pigeons scatter from Mike, traffic keeps to its lane, brakes and honks when he stands in it', async () => {
+  const { makeStreet, stepStreet, carXY, LANE } = await import('../src/arcade/mike/street.ts')
+  const { seeded } = await import('../src/arcade/mike/engine.ts')
+  const { ROADS, MAP } = await import('../src/arcade/mike/cities.ts')
+  for (const city of ['madrid', 'pekin'] as const) {
+    const s = makeStreet(city, seeded(5))
+    assert.ok(s.pigeons.length >= 40 && s.cars.length === 24)
+    for (const c of s.cars) assert.ok(ROADS.some(r => Math.abs(c.line - r) === LANE), 'every car drives on an avenue lane')
+    // Walk up to a flock: the near birds take off and climb.
+    const p = s.pigeons[0]
+    stepStreet(s, 1 / 60, p.x + 30, p.y)
+    assert.ok(p.fly)
+    for (let i = 0; i < 60; i++) stepStreet(s, 1 / 60, p.hx + 30, p.hy)
+    assert.ok(p.z > 50)
+    // Stand on a lane in front of a car: it stops short of Mike and honks.
+    const c = s.cars[0], { x, y } = carXY(c), ahead = 100
+    const mx = c.axis === 'h' ? x + c.dir * ahead : x, my = c.axis === 'h' ? y : y + c.dir * ahead
+    let honks = 0
+    for (let i = 0; i < 180; i++) honks += stepStreet(s, 1 / 60, mx, my).length
+    const d = Math.hypot(carXY(c).x - mx, carXY(c).y - my)
+    assert.ok(d > 25, `car stopped ${d.toFixed(0)} from Mike`); assert.ok(honks >= 1)
+    for (const k of s.cars) assert.ok(k.pos >= -120 && k.pos <= MAP + 120)
+  }
+})

@@ -1046,3 +1046,15 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** más dibujo en la capa de interfaz. Auditoría con la CPU 4 veces más lenta en dos pasadas: Madrid 52-55 fps, Pekín 50 fps (antes del cambio, 52 y 52 en la misma máquina).
 - **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM15.
+
+### MM16 · MIKE&MONEY · calle viva: palomas y tráfico (13/12/2026)
+- **Petición:** "Adelante" (la tanda propuesta: gente de la calle, palomas o coches).
+- **Antes:** las avenidas y plazas estaban vacías salvo zombis y mobiliario.
+- **Cambio:**
+  - Nuevo `src/arcade/mike/street.ts`, solo decorativo: no toca el estado del juego ni el daño.
+  - **Palomas:** 16 bandadas por ciudad que picotean. Al acercarse Mike salen volando lejos de él y vuelven a su sitio cuando se ha ido.
+  - **Tráfico:** 3 coches por carril en las 8 calzadas, circulando por la derecha. En Madrid, taxis blancos con franja roja y coches de colores; en Pekín, taxis rojos y amarillos. Frenan si Mike está en su carril o tienen otro coche delante, y pitan con una viñeta (¡PIII!, ¡MEEEC!, ¡PI-PI!, ¡APARTA!).
+  - Coches y palomas se dibujan una vez y se reutilizan; en calidad baja hay como mucho 5 coches en pantalla y sin luz de faros.
+- **Riesgos:** los coches son lo que más cuesta. En la auditoría con la CPU 4 veces más lenta: Madrid 46-48 fps y Pekín 44-50 fps. En esta sesión la referencia sin la calle dio 49 y 47 fps, con mucha variación entre pasadas. Los zombis atraviesan los coches porque son decorado.
+- **Pruebas:** `npm run build`, `npm test` (373/373, con un test nuevo de palomas, carriles, frenada y pitido), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM16.

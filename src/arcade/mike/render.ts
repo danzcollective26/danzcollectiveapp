@@ -1,6 +1,7 @@
 import { barrioName, MAP, ROADS, ROAD_HALF, WALK, type Obstacle } from './cities.ts'
 import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
 import { PROPS, PROPS_PX_PER_UNIT, PROPS_URL } from './props3d.ts'
+import { carXY, makeStreet, stepStreet, type Car, type Pigeon, type Street } from './street.ts'
 import { bossesReady, bossSprite, castReady, castSprite, loadCast, reshirt, type BossSpriteName } from './sprites3d.ts'
 import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSprite, waterSprite, WALK_FRAMES, withScale, zombiSprite, type Sprite } from './sprites.ts'
 
@@ -19,6 +20,10 @@ type Decal = { x: number; y: number; kind: string; rot: number; s: number }
 const NIGHT = 'rgba(70,28,56,0.14)'
 const COMBO_CHEERS: Record<number, string> = { 10: '¡EN RACHA!', 25: '¡IMPARABLE!', 50: '¡LEYENDA!', 100: '¡MIKE&MONEY!' }
 const OUCH = ['¡AY!', '¡UF!', '¡EH!', '¡OYE!']
+const HONKS = ['¡PIII!', '¡MEEEC!', '¡PI-PI!', '¡APARTA!']
+const TAXI_COLORS = ['#f4f1ea', '#f4f1ea', '#3a7bd5', '#e8443a', '#ffd23f']
+const PEKIN_COLORS = ['#e8443a', '#ffd23f', '#2fb37a', '#f4f1ea']
+const PIGEON_TONES = ['#8b8f9c', '#a3a6b0', '#6e7280']
 const POWS = ['¡PAF!', '¡ZAS!', '¡PUM!', '¡CHOF!', '¡BOING!', '¡ÑAM!', '¡PLOF!']
 const SHIRTS = [0, 172, 12, 44, 300, 110]
 const MAX_PARTICLES = 240, MAX_LIGHTS = 40
@@ -40,7 +45,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   // The floor is only redrawn when the camera nears the edge of what is baked.
   let gx0 = 0, gy0 = 0, gw = 0, gh = 0, groundDirty = true
   const GROUND_PAD = 220
-  let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0, combo = 0, comboT = 0, comboPop = 0, g0x = 0, g0y = 0, lastDust = 0, lastOuch = -1e9, now0 = 0
+  let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0, combo = 0, comboT = 0, comboPop = 0, g0x = 0, g0y = 0, lastDust = 0, lastOuch = -1e9, now0 = 0, street: Street | null = null
   let vignette: CanvasGradient | null = null, hurtGlow: CanvasGradient | null = null
   const fx: Fx[] = [], parts: Particle[] = [], lights: Light[] = []
   let barrioNow = '', barrioToast: { text: string; t: number } | null = null
@@ -148,6 +153,19 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     }
     return s
   }
+  /** Draws a little vector picture once, at screen resolution, and reuses it until the zoom changes. */
+  const bakedArt = new Map<string, Blit>()
+  function baked(key: string, w: number, h: number, ax: number, ay: number, paint: () => void): Blit {
+    const k = dpr * zoom, full = `${key}|${k.toFixed(3)}`
+    let b = bakedArt.get(full)
+    if (!b) {
+      if (bakedArt.size > 400) bakedArt.clear()
+      const c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k)
+      const saved = ctx; ctx = c.getContext('2d')!; ctx.setTransform(k, 0, 0, k, ax * k, ay * k); paint(); ctx = saved
+      b = { canvas: c, ax: ax * k, ay: ay * k }; bakedArt.set(full, b)
+    }
+    return b
+  }
   function blit(b: Blit, x: number, y: number) {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.drawImage(b.canvas, Math.round(((x - camX) * zoom + shX) * dpr - b.ax), Math.round(((y - camY) * zoom + shY) * dpr - b.ay))
@@ -181,6 +199,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = [], lamps: { x: number; y: number; color: string }[] = []
   function setupCity(g: Game) {
     cityKey = g.city.id; groundDirty = true; obstacleCache.clear(); barrioNow = ''; combo = 0; comboT = 0
+    street = makeStreet(g.city.id, seeded(g.city.id === 'madrid' ? 77 : 88))
     const rnd = seeded(g.city.id === 'madrid' ? 1983 : 2008)
     groundPattern = ctx.createPattern(groundTile(g.city.id, rnd), 'repeat')
     groundPattern?.setTransform(new DOMMatrix().scaleSelf(0.62))
@@ -330,6 +349,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       const ox = o.kind === 'circle' ? o.x : o.x + o.w / 2, oy = o.kind === 'circle' ? o.y : o.y + o.h / 2, r = o.kind === 'circle' ? o.r + 90 : Math.max(o.w, o.h) + 60
       if (inView(ox, oy, r)) { obstacleLight(o, light); ds.push({ y: o.kind === 'circle' ? o.y : o.y + o.h, draw: () => bakedObstacle(o, g, anim) }) }
     }
+    // Street life: pigeons scatter, traffic brakes and honks at Mike.
+    if (street) {
+      const honks = stepStreet(street, g.phase === 'playing' || g.phase === 'levelup' ? dt : 0, m.x, m.y)
+      for (const h of honks) if (inView(h.x, h.y, 40) && fx.filter(f => f.kind === 'pow').length < 4) fx.push({ kind: 'pow', x: h.x, y: h.y - 40, t: 0, life: 0.7, text: HONKS[Math.floor(Math.random() * HONKS.length)], color: '#6bd5ff', r: -0.12, big: false })
+      let shown = 0
+      for (const c of street.cars) { const { x, y } = carXY(c); if (inView(x, y, 60) && (!lowQuality || shown++ < 5)) { ds.push({ y: y + 12, draw: () => car(c, g.city.id === 'madrid', anim) }); const hx = x + (c.axis === 'h' ? c.dir * 32 : 0), hy = y + (c.axis === 'v' ? c.dir * 32 : 0); if (!lowQuality) light(hx, hy, 70, '#fff1c0', 0.3) } }
+      for (const p of street.pigeons) if (inView(p.x, p.y - p.z, 20)) ds.push({ y: p.fly ? p.y + 400 : p.y, draw: () => pigeon(p, anim) })
+    }
     for (const t of g.turrets) if (inView(t.x, t.y, 30)) ds.push({ y: t.y, draw: () => { shadow(t.x, t.y + 4, 18); sprite(printer, t.x, t.y + 8, 1.1); light(t.x, t.y, 60, '#7ee08f', 0.25) } })
     {
       const ids = new Set(g.enemies.map(e => e.id))
@@ -457,6 +484,53 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     ctx.font = '400 17px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
     ctx.lineWidth = 5; ctx.strokeStyle = '#123018'; ctx.strokeText(f.text!, 0, 0); ctx.fillStyle = f.r >= 10 ? '#ffd23f' : f.color; ctx.fillText(f.text!, 0, 0)
     ctx.restore()
+  }
+  /** Top-down cartoon car: body, windscreen, roof, headlights. Madrid's white taxis carry the red stripe. */
+  function car(c: Car, madrid: boolean, anim: number) {
+    const { x, y } = carXY(c), bounce = reduced || c.v < 5 ? 0 : Math.sin(anim / 60 + c.pos) * 0.6
+    blit(baked(`car|${madrid ? 1 : 0}|${c.look}|${c.axis}|${c.dir}`, 80, 80, 38, 38, () => { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.roundRect(-30 + 4, -16 + 6, 60, 32, 12); if (c.axis === 'v') { ctx.beginPath(); ctx.roundRect(-16 + 4, -30 + 6, 32, 60, 12) } ctx.fill(); carArt(madrid, c.look, c.axis, c.dir) }), x, y + bounce)
+  }
+  /** Top-down cartoon car: body, windscreen, roof, headlights. Madrid's white taxis carry the red stripe. */
+  function carArt(madrid: boolean, look: number, axis: 'h' | 'v', dir: number) {
+    const body = madrid ? TAXI_COLORS[look] : PEKIN_COLORS[look], taxi = look < 2
+    if (axis === 'v') ctx.rotate(Math.PI / 2); if (dir < 0) ctx.scale(-1, 1); ctx.scale(1.25, 1.25)
+    ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'
+    ctx.fillStyle = body; ctx.beginPath(); ctx.roundRect(-24, -12, 48, 24, 8); ctx.fill(); ctx.stroke()
+    if (madrid && taxi) { ctx.fillStyle = '#d8312a'; ctx.beginPath(); ctx.moveTo(-6, -12); ctx.lineTo(2, -12); ctx.lineTo(-6, 12); ctx.lineTo(-14, 12); ctx.closePath(); ctx.fill() }
+    if (!madrid && taxi) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(-24, -2, 48, 4) }
+    ctx.fillStyle = '#2b3550'; ctx.beginPath(); ctx.roundRect(4, -10, 9, 20, 3); ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(6, -8, 2, 7)
+    ctx.fillStyle = shade(body); ctx.beginPath(); ctx.roundRect(-12, -9, 16, 18, 4); ctx.fill(); ctx.stroke()
+    if (taxi) { ctx.fillStyle = madrid ? '#7ee08f' : '#ff5a3a'; ctx.beginPath(); ctx.roundRect(-7, -3, 6, 6, 2); ctx.fill() }
+    ctx.fillStyle = '#fff1c0'; ctx.fillRect(21, -10, 3, 5); ctx.fillRect(21, 5, 3, 5)
+    ctx.fillStyle = '#ff4a3d'; ctx.fillRect(-24, -10, 2, 5); ctx.fillRect(-24, 5, 2, 5)
+  }
+  function shade(hex: string) {
+    const n = parseInt(hex.slice(1), 16), f = 0.82
+    return `rgb(${Math.round((n >> 16) * f)},${Math.round(((n >> 8) & 255) * f)},${Math.round((n & 255) * f)})`
+  }
+  /** A plump pigeon: bobs and pecks on the ground, flaps away when scared. */
+  function pigeon(p: Pigeon, anim: number) {
+    if (p.z < 60) { ctx.globalAlpha = 0.35 * (1 - p.z / 60); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1 }
+    const f = p.fly ? (reduced ? 2 : Math.floor((Math.sin(anim / 45 + p.ph) * 0.5 + 0.5) * 3.99)) : (reduced ? 0 : Math.round(Math.max(0, Math.sin(anim / 180 + p.ph * 3)) ** 6 * 2))
+    blit(baked(`pg|${p.tone}|${p.fly ? 1 : 0}|${f}|${p.face}`, 34, 30, 17, 22, () => pigeonArt(p.tone, p.fly, f, p.face)), p.x, p.y - p.z)
+  }
+  function pigeonArt(toneIx: number, fly: boolean, f: number, face: number) {
+    const tone = PIGEON_TONES[toneIx]
+    ctx.scale(face, 1); ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 1.5
+    if (!fly) {
+      const peck = f * 2
+      ctx.fillStyle = tone; ctx.beginPath(); ctx.ellipse(0, -5, 7, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.beginPath(); ctx.arc(6, -9 + peck, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = '#5fc08a'; ctx.fillRect(3, -7 + peck * 0.5, 3, 2)
+      ctx.fillStyle = '#ffb04a'; ctx.beginPath(); ctx.moveTo(9, -9 + peck); ctx.lineTo(12, -8 + peck); ctx.lineTo(9, -7 + peck); ctx.fill()
+      ctx.fillStyle = '#1a1220'; ctx.fillRect(6.5, -10.5 + peck, 1.4, 1.4)
+    } else {
+      const flap = f / 3
+      ctx.fillStyle = tone; ctx.beginPath(); ctx.ellipse(0, -5, 7, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(-2, -6); ctx.quadraticCurveTo(-4, -6 - 12 * flap, -12, -4 - 14 * flap); ctx.quadraticCurveTo(-4, -2, 2, -4); ctx.closePath(); ctx.fill(); ctx.stroke()
+      ctx.beginPath(); ctx.arc(7, -7, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+    }
   }
   function star(x: number, y: number, r: number) {
     ctx.beginPath()
