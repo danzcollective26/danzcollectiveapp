@@ -27,7 +27,7 @@ test('classic selectors wrap with keys, swipe and retain garage changes across m
  await page.goto('/test?seccion=arcade&juego=kart')
  const mode=page.getByRole('group',{name:'Modo de DANZPORTER',exact:true}).locator('.reel-card')
  await mode.press('ArrowLeft')
- await expect(page.locator('.kart-game')).toHaveAttribute('data-mode','duel')
+ await expect(page.locator('.kart-game')).toHaveAttribute('data-mode','career')
  const box=(await mode.boundingBox())!
  await page.mouse.move(box.x+box.width*.8,box.y+box.height*.6);await page.mouse.down();await page.mouse.move(box.x+box.width*.2,box.y+box.height*.6);await page.mouse.up()
  await expect(page.locator('.kart-game')).toHaveAttribute('data-mode','race')
