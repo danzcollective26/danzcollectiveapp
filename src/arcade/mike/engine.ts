@@ -39,14 +39,14 @@ export type Shot = { id: number; from: 'mike' | 'zombi'; kind: string; x: number
 export type Pickup = { id: number; kind: 'billete' | 'agua'; x: number; y: number; value: number }
 export type Turret = { x: number; y: number; life: number; cd: number }
 export type Warning = { x: number; y: number; r: number; t: number; total: number; dmg: number }
-export type GameEvent = { type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'level' | 'drop' | 'boom' | 'pickup' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number }
+export type GameEvent = { type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'situation' | 'legend' | 'level' | 'drop' | 'boom' | 'pickup' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number }
 
 export type Game = {
   city: City; rnd: () => number; time: number; phase: 'playing' | 'levelup' | 'won' | 'lost'
   mike: Mike; enemies: Enemy[]; shots: Shot[]; pickups: Pickup[]; turrets: Turret[]; warnings: Warning[]; obstacles: Obstacle[]
   weapons: { id: WeaponId; level: number; cd: number }[]; passives: { id: PassiveId; level: number }[]
   choices: UpgradeId[]; pendingLevels: number; drop: number; kills: number; nextId: number; spawnAcc: number
-  patternsDone: number; minibossSpawned: boolean; bossSpawned: boolean; bossAlive: boolean; events: GameEvent[]
+  patternsDone: number; legendCd: Record<number, number>; minibossSpawned: boolean; bossSpawned: boolean; bossAlive: boolean; events: GameEvent[]
   view: { w: number; h: number }; input: { x: number; y: number }; quipCd: number; chainAngle: number; guardAngle: number
   dragonPath: { x: number; y: number }[]
 }
@@ -60,7 +60,7 @@ export function createGame(cityId: CityId, seed = Date.now()): Game {
     mike: { x: MAP / 2, y: MAP / 2, r: 16, hp: 100, maxHp: 100, speed: 178, invuln: 0, rooted: 0, rootImmune: 0, level: 1, xp: 0, xpNext: 5, money: 0, face: 1 },
     enemies: [], shots: [], pickups: [], turrets: [], warnings: [], obstacles: buildMap(cityId, rnd),
     weapons: [{ id: 'fajo', level: 1, cd: 0.3 }], passives: [], choices: [], pendingLevels: 0, drop: 0, kills: 0, nextId: 1, spawnAcc: 0,
-    patternsDone: 0, minibossSpawned: false, bossSpawned: false, bossAlive: false, events: [],
+    patternsDone: 0, legendCd: {}, minibossSpawned: false, bossSpawned: false, bossAlive: false, events: [],
     view: { w: 560, h: 900 }, input: { x: 0, y: 0 }, quipCd: 2, chainAngle: 0, guardAngle: 0, dragonPath: [],
   }
 }
@@ -128,6 +128,7 @@ function runPatterns(g: Game) {
   const list = g.city.patterns
   while (g.patternsDone < list.length && g.time >= list[g.patternsDone].at) {
     const p = list[g.patternsDone++]
+    if (p.label) g.events.push({ type: 'situation', x: g.mike.x, y: g.mike.y, text: p.label, color: g.city.palette.accent })
     if (p.type === 'ring') {
       const radius = Math.min(g.view.w, g.view.h) * 0.62 + 40
       for (let i = 0; i < p.count; i++) { const a = (i / p.count) * Math.PI * 2, x = clamp(g.mike.x + Math.cos(a) * radius, 30, MAP - 30), y = clamp(g.mike.y + Math.sin(a) * radius, 30, MAP - 30); addEnemy(g, p.kind, x, y) }
@@ -159,8 +160,25 @@ function addEnemySegment(g: Game, head: Enemy, index: number): Enemy {
   return s
 }
 
+/** City legends: walking up to a landmark tells its story, and some leave a small gift. */
+function legends(g: Game, dt: number) {
+  for (const k in g.legendCd) g.legendCd[k] = Math.max(0, g.legendCd[k] - dt)
+  g.obstacles.forEach((o, i) => {
+    const lg = g.city.legends.find(l => l.look === o.look)
+    if (!lg || (g.legendCd[i] ?? 0) > 0) return
+    const ox = o.kind === 'circle' ? o.x : o.x + o.w / 2, oy = o.kind === 'circle' ? o.y : o.y + o.h / 2
+    if (Math.hypot(g.mike.x - ox, g.mike.y - oy) > lg.radius + (o.kind === 'circle' ? o.r : Math.max(o.w, o.h) / 2)) return
+    g.legendCd[i] = lg.cooldown
+    const n = Math.floor(g.rnd() * lg.lines.length)
+    g.events.push({ type: 'legend', x: ox, y: oy - 60, text: lg.lines[n], color: '#bfe6ff' })
+    if (lg.gift === 'coin') for (let j = 0; j < 5; j++) { const a = (j / 5) * Math.PI * 2; g.pickups.push({ id: g.nextId++, kind: 'billete', x: g.mike.x + Math.cos(a) * 34, y: g.mike.y + Math.sin(a) * 34, value: 4 }) }
+    if (lg.gift === 'heal') g.mike.hp = Math.min(g.mike.maxHp, g.mike.hp + 15)
+  })
+}
+
 function director(g: Game, dt: number) {
   runPatterns(g)
+  legends(g, dt)
   if (!g.minibossSpawned && g.time >= g.city.miniboss.at) { g.minibossSpawned = true; spawnBoss(g, g.city.miniboss.id) }
   if (!g.bossSpawned && g.time >= g.city.duration) { g.bossSpawned = true; g.bossAlive = true; spawnBoss(g, g.city.boss) }
   const living = g.enemies.length

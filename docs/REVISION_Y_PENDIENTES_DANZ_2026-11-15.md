@@ -948,3 +948,30 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - Auditoría con la CPU 4 veces más lenta: unos 57–58 fps.
   - No se ha probado en un móvil físico.
 - **Cómo revertir:** revertir el commit. Si solo se quiere quitar el suelo nuevo, basta con no cargar `ground-3d-v1.webp`: vuelve el patrón anterior.
+
+### MM10 · MIKE&MONEY · lugares, situaciones y leyendas de cada ciudad (13/12/2026)
+- **Petición:**
+  - "Mete cosas icónicas de cada ciudad"
+  - "Mete bastantes cosas, situaciones, lugares y leyendas urbanas de la ciudad"
+- **Cambio:**
+  - **Lugares 3D de Madrid:** Puerta de Alcalá, Cibeles (sustituye a la fuente genérica), churrerías, casa del Ratoncito Pérez y Casa de las Siete Chimeneas.
+  - **Lugares 3D de Pekín:** Templo del Cielo, leones guardianes junto a las puertas rojas, puestos de baozi y Muro de los Nueve Dragones. El atlas pasa a `props-3d-v2.webp` (135 KB).
+  - **Situaciones:** cada oleada especial tiene nombre y cartel.
+    - Madrid: Rebajas en Preciados, Selfis en la Plaza Mayor, Excursión al Prado, Patinetes por la Gran Vía, Cola de churros en San Ginés, Ruta de leyendas y Atasco en la Castellana.
+    - Pekín: Hora punta en el metro, Ciudad Prohibida, Tai chi al amanecer, Hora punta en bici, Gran Muralla, Año Nuevo Chino y Repartidores.
+    - Se añade una oleada nueva en Madrid (Plaza Mayor, segundo 110).
+  - **Leyendas:** al acercarse a un lugar aparece su historia.
+    - Ratoncito Pérez: deja billetes.
+    - Cibeles, los leones y el baozi: curan un poco.
+    - Templo del Cielo: muro del eco y billetes.
+    - Nueve Dragones: el dragón de madera.
+    - Oso y Madroño y Puerta de Alcalá: frases propias.
+    - La dama de blanco flota sobre el tejado de las Siete Chimeneas.
+  - Nuevo test de lugares, leyendas y obstáculos fuera de la calzada. Al pasarlo se movió la pagoda, que pisaba la avenida.
+- **Riesgos:**
+  - La oleada nueva de Madrid y los regalos de las leyendas cambian algo el equilibrio.
+  - En la auditoría con la CPU 4 veces más lenta los fps bajaron a unos 50–53 (antes 57–58), con mucha variación entre pasadas.
+- **Pruebas:**
+  - `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9) y auditoría sin errores.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** revertir el commit.

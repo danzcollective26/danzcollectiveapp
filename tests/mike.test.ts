@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BOSS_INFO, CITIES, cityById, QUIPS } from '../src/arcade/mike/cities.ts'
+import { BOSS_INFO, CITIES, cityById, QUIPS, ROAD_HALF, ROADS } from '../src/arcade/mike/cities.ts'
 import { bosses, choose, createGame, fireDrop, MAX_SLOTS, step, upgradeOptions, type Game } from '../src/arcade/mike/engine.ts'
 
 const run = (g: Game, seconds: number, each?: (g: Game) => void) => {
@@ -129,4 +129,33 @@ test('balance: a simple kiting bot reaches the Madrid boss, and Beijing is harde
   assert.ok(madrid.some(g => g.time >= cityById('madrid').duration), `Madrid times ${madrid.map(g => Math.round(g.time))}`)
   const avg = (l: Game[]) => l.reduce((s, g) => s + g.time / cityById(g.city.id).duration, 0) / l.length
   assert.ok(avg(pekin) < avg(madrid), 'Beijing lasts a smaller share of its run')
+})
+
+test('each city has its landmarks, situations and legends; walking up to a legend tells it and leaves its gift', () => {
+  for (const city of CITIES) {
+    const g = createGame(city.id, 7)
+    const looks = new Set(g.obstacles.map(o => o.look))
+    const landmarks = city.id === 'madrid' ? ['alcala', 'cibeles', 'chimeneas', 'ratonperez'] : ['cielo', 'dragones', 'leon']
+    for (const l of landmarks) assert.ok(looks.has(l), `${city.id} has ${l}`)
+    assert.ok(city.patterns.every(p => p.label), `${city.id} names every situation`)
+    for (const lg of city.legends) assert.ok(looks.has(lg.look) && lg.lines.length > 0, `${city.id} legend ${lg.look} has a place and a story`)
+    // No landmark or stall stands on the asphalt.
+    const hits = (a0: number, a1: number) => ROADS.some(r => a0 < r + ROAD_HALF && a1 > r - ROAD_HALF)
+    for (const o of g.obstacles) {
+      const [x0, x1, y0, y1] = o.kind === 'rect' ? [o.x, o.x + o.w, o.y, o.y + o.h] : [o.x - o.r, o.x + o.r, o.y - o.r, o.y + o.r]
+      assert.ok(!hits(x0, x1) && !hits(y0, y1), `${o.look} at ${x0},${y0} stays off the asphalt`)
+    }
+  }
+  const g = createGame('madrid', 3); immortal(g)
+  const house = g.obstacles.find(o => o.look === 'ratonperez')!
+  assert.equal(house.kind, 'rect')
+  if (house.kind !== 'rect') return
+  g.enemies.length = 0
+  g.mike.x = house.x + house.w / 2; g.mike.y = house.y + house.h + 40
+  const bills = g.pickups.length
+  g.input = { x: 0, y: 0 }; step(g)
+  assert.ok(g.events.some(e => e.type === 'legend'), 'the legend is told')
+  assert.ok(g.pickups.length >= bills + 5, 'the Ratoncito Pérez leaves bills')
+  g.events.length = 0; step(g)
+  assert.ok(!g.events.some(e => e.type === 'legend'), 'and then it rests')
 })

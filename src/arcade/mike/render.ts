@@ -39,7 +39,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0
   let vignette: CanvasGradient | null = null, hurtGlow: CanvasGradient | null = null
   const fx: Fx[] = [], parts: Particle[] = [], lights: Light[] = []
-  let banner: { text: string; t: number } | null = null, uiUsed = true
+  let banner: { text: string; t: number; kicker: string; color: string } | null = null, uiUsed = true
   // Zombis drawn last frame, so the ones that vanish can tumble away instead of popping out.
   type Seen = { b: { canvas: HTMLCanvasElement; ax: number; ay: number }; x: number; y: number }
   const alive = new Map<number, Seen>(), corpses: (Seen & { t: number; spin: number })[] = []
@@ -243,7 +243,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
           for (let i = 0; i < 46; i++) { const p0 = parts.length; particle('bill', e.x - vw / 2 + Math.random() * vw, e.y - vh / 2 - Math.random() * vh * 0.6, 0, 1.6, 1, '#7ee08f'); const p = parts[p0]; if (p) { p.vx = (Math.random() - 0.5) * 60; p.vy = 380 + Math.random() * 260; p.life = 1.4 + Math.random() * 0.6 } }
         }
       }
-      if (e.type === 'boss') { banner = { text: e.text ?? 'JEFE', t: 0 }; if (!reduced) shake = 0.35 }
+      if (e.type === 'boss') { banner = { text: e.text ?? 'JEFE', t: 0, kicker: '⚠ JEFE ⚠', color: '#ff4a3d' }; if (!reduced) shake = 0.35 }
+      if (e.type === 'situation' && !banner) banner = { text: e.text ?? '', t: 0, kicker: '📍 SITUACIÓN', color: e.color ?? '#ffd23f' }
+      if (e.type === 'legend') {
+        fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 3, text: e.text ?? '', color: e.color ?? '#bfe6ff', r: 0, big: false })
+        if (!reduced) for (let i = 0; i < 14; i++) particle('spark', e.x, e.y + 40, 120, 0.6, 2, '#bfe6ff')
+      }
     }
   }
 
@@ -560,8 +565,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   // 3D toon street furniture (scripts/mike-money-3d/build_props.py). The props were modelled at these sizes;
   // any other size, the walls and anything missing keep the 2D drawing.
   const propsImg = new Image(); propsImg.decoding = 'async'; propsImg.src = PROPS_URL
-  const PROP_SIZE: Record<string, string> = { farola: 'c12', farolillo: 'c12', arbol: 'c12', fuente: 'c70', estatua: 'c46', pagoda: 'c60', terraza: 'r90x60', kiosco: 'r90x60', metro: 'r160x70', puerta: 'r50x50', bicis: 'r100x36' }
-  const PROP_SHADOW: Record<string, number> = { farola: 12, farolillo: 10, arbol: 30, fuente: 76, estatua: 50, pagoda: 70, terraza: 52, kiosco: 52, metro: 86, puerta: 34, bicis: 52 }
+  const PROP_SIZE: Record<string, string> = { farola: 'c12', farolillo: 'c12', arbol: 'c12', fuente: 'c70', estatua: 'c46', pagoda: 'c60', terraza: 'r90x60', kiosco: 'r90x60', metro: 'r160x70', puerta: 'r50x50', bicis: 'r100x36', alcala: 'r220x46', cibeles: 'c70', churreria: 'r90x60', ratonperez: 'r60x40', chimeneas: 'r140x56', cielo: 'c92', leon: 'c16', baozi: 'r90x60', dragones: 'r230x30' }
+  const PROP_SHADOW: Record<string, number> = { farola: 12, farolillo: 10, arbol: 30, fuente: 76, estatua: 50, pagoda: 70, terraza: 52, kiosco: 52, metro: 86, puerta: 34, bicis: 52, alcala: 120, cibeles: 76, churreria: 52, ratonperez: 34, chimeneas: 80, cielo: 98, leon: 18, baozi: 52, dragones: 120 }
   function prop3d(o: Obstacle) {
     const p = PROPS[o.look]
     if (!p || !propsImg.complete || !propsImg.naturalWidth) return false
@@ -572,12 +577,29 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     ctx.drawImage(propsImg, p.x, p.y, p.w, p.h, gx - p.ax * k, gy - p.ay * k, p.w * k, p.h * k)
     return true
   }
+  /** The lady in white of the Casa de las Siete Chimeneas drifts over the roof now and then. */
+  function ghost(o: Extract<Obstacle, { kind: 'rect' }>, anim: number) {
+    const t = (anim / 1000) % 14
+    if (t > 7 && !reduced) return
+    const k = reduced ? 0.5 : t / 7, alpha = reduced ? 0.6 : Math.sin(k * Math.PI) * 0.8
+    const x = o.x + 14 + k * (o.w - 28), y = o.y - 118 + Math.sin(anim / 380) * 6
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y)
+    ctx.fillStyle = '#f4f8ff'; ctx.strokeStyle = 'rgba(140,170,220,.9)'; ctx.lineWidth = 1.5
+    ctx.beginPath(); ctx.arc(0, -10, 11, Math.PI, 0)
+    for (let i = 0; i <= 4; i++) ctx.lineTo(11 - i * 5.5, 12 + (i % 2 ? -4 : 0) + Math.sin(anim / 160 + i) * 1.5)
+    ctx.closePath(); ctx.fill(); ctx.stroke()
+    ctx.fillStyle = '#2a2238'; ctx.beginPath(); ctx.ellipse(-4, -10, 2, 3, 0, 0, Math.PI * 2); ctx.ellipse(4, -10, 2, 3, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.ellipse(0, -3, 2.2, 2.8, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+  }
+
   function bakedObstacle(o: Obstacle, g: Game, anim: number) {
     if (prop3d(o)) {
-      if (o.look === 'fuente' && o.kind === 'circle' && !reduced) for (let i = 0; i < 2; i++) {
+      if ((o.look === 'fuente' || o.look === 'cibeles') && o.kind === 'circle' && !reduced) for (let i = 0; i < 2; i++) {
         const k = ((anim / 1400 + i / 2) % 1), rr = 12 + k * (o.r - 24)
         ctx.strokeStyle = `rgba(214,241,255,${(0.6 * (1 - k)).toFixed(2)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y + 4, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.stroke()
       }
+      if (o.look === 'chimeneas' && o.kind === 'rect') ghost(o, anim)
       return
     }
     const key = o.kind === 'circle' ? `${g.city.id}|${o.look}|${o.r}` : `${g.city.id}|${o.look}|${o.w}|${o.h}`
@@ -593,7 +615,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       b = { canvas, ox: left, oy: top, w, h }; obstacleCache.set(key, b)
     }
     ctx.drawImage(b.canvas, o.x - b.ox, o.y - b.oy, b.w, b.h)
-    if (o.look === 'fuente' && o.kind === 'circle' && !reduced) for (let i = 0; i < 2; i++) {
+    if ((o.look === 'fuente' || o.look === 'cibeles') && o.kind === 'circle' && !reduced) for (let i = 0; i < 2; i++) {
       const k = ((anim / 1400 + i / 2) % 1), rr = 12 + k * (o.r - 24)
       ctx.strokeStyle = `rgba(214,241,255,${(0.6 * (1 - k)).toFixed(2)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y, rr, rr * 0.7, 0, 0, Math.PI * 2); ctx.stroke()
     }
@@ -606,11 +628,18 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       else if (o.look === 'fuente') light(x, y - 10, r * 1.8, '#6bd5ff', 0.25)
       else if (o.look === 'estatua') light(x, y - 30, 120, '#ffe7a8', 0.2)
       else if (o.look === 'pagoda') light(x, y - 60, 200, '#ffb04a', 0.3)
+      else if (o.look === 'cibeles') light(x, y - 30, 170, '#bfe6ff', 0.3)
+      else if (o.look === 'cielo') light(x, y - 60, 220, '#ffd23f', 0.32)
       return
     }
     const { x, y, w, h } = o
     if (o.look === 'terraza') light(x + w / 2, y + h / 2, 90, '#ffcf7a', 0.2)
     else if (o.look === 'kiosco') light(x + w / 2, y + 20, 110, '#ffe7a8', 0.3)
+    else if (o.look === 'alcala') light(x + w / 2, y - 40, 240, '#ffe2a0', 0.3)
+    else if (o.look === 'churreria') light(x + w / 2, y + h / 2, 110, '#ffcf7a', 0.3)
+    else if (o.look === 'ratonperez') light(x + w / 2, y + h / 2, 80, '#ffcf7a', 0.35)
+    else if (o.look === 'chimeneas') light(x + w / 2, y + h / 2, 130, '#ffcf7a', 0.2)
+    else if (o.look === 'baozi') light(x + w / 2, y + h / 2, 110, '#ff6a4a', 0.35)
     else if (o.look === 'metro') light(x + w / 2, y, 110, '#ff6a5a', 0.3)
     else if (o.look === 'puerta') light(x + w / 2, y - 20, 120, '#ff6a3a', 0.3)
   }
@@ -986,9 +1015,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     const x = reduced ? 0 : (1 - ease) * -cssW
     ctx.globalAlpha = outK
     ctx.fillStyle = 'rgba(11,9,16,.88)'; ctx.fillRect(x, y - h / 2, cssW, h)
-    ctx.fillStyle = '#ff4a3d'; ctx.fillRect(x, y - h / 2, cssW, 5); ctx.fillRect(x, y + h / 2 - 5, cssW, 5)
+    ctx.fillStyle = banner.color; ctx.fillRect(x, y - h / 2, cssW, 5); ctx.fillRect(x, y + h / 2 - 5, cssW, 5)
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.font = '800 13px Arial'; ctx.fillStyle = '#ff4a3d'; ctx.fillText('⚠ JEFE ⚠', x + cssW / 2, y - 20)
+    ctx.font = '800 13px Arial'; ctx.fillStyle = banner.color; ctx.fillText(banner.kicker, x + cssW / 2, y - 20)
     const size = Math.min(34, (cssW - 30) / Math.max(8, banner.text.length) * 1.7)
     ctx.font = `400 ${Math.round(size)}px Impact, "Arial Black", Arial`; ctx.lineWidth = 6; ctx.strokeStyle = '#0b0910'; ctx.strokeText(banner.text, x + cssW / 2, y + 10)
     ctx.fillStyle = '#ffd23f'; ctx.fillText(banner.text, x + cssW / 2, y + 10)
