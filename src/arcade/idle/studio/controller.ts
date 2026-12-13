@@ -51,7 +51,10 @@ export class StudioController {
   floaters: Floater[] = []
   bubbles: Bubble[] = []
   rat: (Mover & { target: string; start: number; ms: number; from: { x: number; y: number }; to: { x: number; y: number } }) | null = null
-  cam = { x: 0, y: 0, k: 0, follow: true }
+  cam = { x: 0, y: 0, k: 0, follow: true, auto: true }
+  /** Sala donde el jugador tocó el zoom a mano: ahí se respeta su zoom. */
+  manualZone: string | null = null
+  private lastRender = 0
   selected: string | null = null
   /** Espacio del objetivo actual: ahí se dibuja la flecha. */
   goalZone: string | null = null
@@ -201,6 +204,19 @@ export class StudioController {
   /** Vuelve a centrar en el personaje. */
   recenter() {
     this.cam.follow = true
+    this.cam.auto = true
+  }
+
+  /** Zoom que pide la cámara sola: cerca dentro de una sala, más lejos al cruzar. */
+  autoK(cssW: number, dpr: number, base: number) {
+    const p = this.player
+    const dest = p.path.length ? p.path[p.path.length - 1]! : null
+    const destZone = dest ? zoneAt(dest.x + 0.0001, dest.y + 0.0001)?.id ?? null : this.currentZone
+    const traveling = p.path.length > 0 && destZone !== this.currentZone
+    const zone = traveling || !this.currentZone ? null : zoneById(this.currentZone)
+    if (!zone) return Math.max(2, base - Math.max(1, Math.round(dpr / 2)))
+    const fit = (cssW * 0.85) / ((zone.w + zone.d) * 16)
+    return Math.max(base, Math.min(Math.round(3 * dpr), Math.round(fit * dpr)))
   }
 
   /** Mira un espacio sin mover al personaje. */
@@ -246,6 +262,7 @@ export class StudioController {
       this.cb.onZoneChange?.(from, zid)
     }
     // ¿en su puesto?
+    if (!p.moving && !this.cam.auto && this.currentZone && this.currentZone !== this.manualZone) this.cam.auto = true
     if (!p.moving) {
       const here = zone ? workTile(zone.id) : null
       if (here && Math.round(p.x) === here.x && Math.round(p.y) === here.y && (this.levels[zone!.id] ?? 0) > 0) {
@@ -351,8 +368,24 @@ export class StudioController {
   }
 
   render(ctx: CanvasRenderingContext2D, cssW: number, cssH: number, dpr: number, now: number) {
-    const k = this.cam.k || Math.max(2, Math.round(1.4 * dpr))
-    this.cam.k = k
+    const base = Math.max(2, Math.round((cssW < 520 ? 1.4 : 2) * dpr))
+    if (!this.cam.k) this.cam.k = base
+    const dt = this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0
+    this.lastRender = now
+    if (this.cam.auto) {
+      const want = this.autoK(cssW, dpr, base)
+      const diff = want - this.cam.k
+      if (diff !== 0) {
+        const next = Math.abs(diff) < 0.04 ? want : this.cam.k + diff * Math.min(1, dt * 3.2)
+        const before = this.cam.k / dpr
+        const after = next / dpr
+        const anchor = this.cam.follow ? this.toScreen(this.player.x + 0.5, this.player.y + 0.5, 20, before) : { x: cssW / 2, y: cssH * 0.4 }
+        this.cam.x = anchor.x - ((anchor.x - this.cam.x) / before) * after
+        this.cam.y = anchor.y - ((anchor.y - this.cam.y) / before) * after
+        this.cam.k = next
+      }
+    }
+    const k = this.cam.k
     const scale = k / dpr
     // cámara
     if (this.cam.follow) {

@@ -44,3 +44,6 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 - Día y noche según la hora del móvil. Tareas diarias. Colección de 19 piezas. Color de pared.
 - Gira (Nv 60 de Música): reinicia el estudio en otro sitio con +50 % para siempre.
 - Las ratas tardan más al principio y dan Loops si las echas tú.
+- Cámara: dentro de una sala se acerca sola para verla grande; al cruzar a otra sala se aleja y
+  vuelve a acercarse al llegar. Si el jugador usa +/− o pellizca, se respeta su zoom en esa sala;
+  ◎ devuelve la cámara automática.

@@ -99,6 +99,8 @@ export function StudioView({ ctl, onFrame }: Props) {
       const min = Math.max(1, Math.round(1 * dpr))
       const max = Math.round(4 * dpr)
       const next = Math.max(min, Math.min(max, k))
+      ctl.cam.auto = false
+      ctl.manualZone = ctl.currentZone
       if (next === ctl.cam.k) return
       const before = ctl.cam.k / dpr
       const after = next / dpr
@@ -109,9 +111,9 @@ export function StudioView({ ctl, onFrame }: Props) {
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       const p = { x: e.offsetX, y: e.offsetY }
-      zoomTo(ctl.cam.k + (e.deltaY < 0 ? 1 : -1), p.x, p.y)
+      zoomTo(Math.round(ctl.cam.k) + (e.deltaY < 0 ? 1 : -1), p.x, p.y)
     }
-    ctl.zoomBy = (d: number) => zoomTo(ctl.cam.k + d * Math.max(1, Math.round(dpr / 2)), cssW / 2, cssH / 2)
+    ctl.zoomBy = (d: number) => zoomTo(Math.round(ctl.cam.k) + d * Math.max(1, Math.round(dpr / 2)), cssW / 2, cssH / 2)
     canvas.addEventListener("pointerdown", down)
     canvas.addEventListener("pointermove", move)
     canvas.addEventListener("pointerup", up)
