@@ -301,3 +301,16 @@
 .hs-statgrid li{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;background:#141217;border:2px solid #2d2a33}
 .hs-statgrid b{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}
 .hs-statgrid small{font-size:10px;font-weight:800;color:#a6a1ad;text-align:center}
+/* móviles estrechos (iPhone SE y similares) */
+.hs-kicker,.hs-card h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs-card h2 small{white-space:nowrap}
+@media (max-width:389px){
+  .hs-card.is-folded .hs-kicker{display:none}
+  .hs-card.is-folded h2{font-size:16px}
+  .hs-card.is-folded h2 small{display:block;font-size:11px}
+  .hs-minibuy{height:38px;padding:0 9px;font-size:13px}
+  .hs-work{padding:0 11px;font-size:12px}
+  .hs-tabs{gap:4px;padding-left:6px;padding-right:6px}
+  .hs-tabs button{min-width:0;font-size:11px;letter-spacing:0}
+  .hs-tabs button:last-child{flex:0.6}
+}

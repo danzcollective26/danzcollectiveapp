@@ -101,3 +101,4 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 - Cocina, Sala y Seguridad ya no tienen un «trabajo» falso: su botón es «Ir a…» y su efecto va solo.
 - Al abrirse un espacio nuevo sale su aviso con lo que aporta (y gana al aviso de «Nv X»).
 - Los fondos de gira que no se mueven se pintan una vez por tamaño de pantalla.
+- Revisado en iPhone SE, iPad horizontal y escritorio: en pantallas estrechas la ficha plegada y la barra de abajo ya no se cortan.
