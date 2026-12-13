@@ -349,6 +349,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const beatPhase = (game.elapsed % game.beatMs) / game.beatMs
   const sway = calm || !running ? 0 : Math.sin(game.elapsed / game.beatMs * Math.PI / 2) * 7
   const fever = running && grooveMultiplier(game.combo) === 4
+  const multiFlash = game.mode === 'cut' ? game.sparks.find(spark => spark.label.startsWith('MULTICORTE') && game.elapsed - spark.born < 280) : undefined
   // Result vinyl: cosmetic tier from the local score only; no prizes, points or ranking.
   const medal = game.score >= (game.mode === 'cut' ? 8000 : 14000) ? 'ORO' : game.score >= (game.mode === 'cut' ? 4000 : 8000) ? 'PLATA' : game.score >= (game.mode === 'cut' ? 1500 : 3000) ? 'BRONCE' : null
   const musicNotice = song && musicAccess.status !== 'ready' ? <div className="gn-music-access" role="status">
@@ -407,6 +408,10 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           <rect className="gn-stage-light" width="640" height="760" fill={stage === 1 ? (game.mode === 'cut' ? '#7a1d6a' : '#c07431') : stage === 2 ? '#154d72' : '#692f65'} opacity=".07"/>
           {stage > 1 && <g className="gn-stage-beams" opacity={stage === 3 ? .2 : .12} fill={stage === 3 ? '#f38be7' : '#71caff'}><path d="M20 0 120 0 420 650 240 650Z" transform={`rotate(${sway} 70 0)`}/><path d="M520 0 620 0 390 650 220 650Z" transform={`rotate(${-sway} 570 0)`}/></g>}
           {/* Groove v2 light show: a soft wash on every beat, stronger each stage. */}
+          {game.mode === 'cut' && running && !calm && <g className="gn-tunnel-pulse" pointerEvents="none" style={{ mixBlendMode: 'screen' }}>
+            <circle cx="320" cy="350" r={70 + 30 * Math.pow(1 - beatPhase, 2)} fill="url(#gn-halo-gold)" opacity={.35 * Math.pow(1 - beatPhase, 2)}/>
+            {[0, 1].map(k => { const t = (beatPhase + k) / 2; return <ellipse key={k} cx="320" cy={350 + t * 40} rx={40 + t * t * 330} ry={(40 + t * t * 330) * .96} fill="none" stroke={GROOVE_COLORS[(Math.floor(game.elapsed / game.beatMs) + k) % 4]} strokeWidth={2 + t * 10} opacity={.75 * (1 - t)}/> })}
+          </g>}
           {running && !calm && <rect className="gn-beat-wash" width="640" height="760" fill={stage === 1 ? (game.mode === 'cut' ? '#ff5cc0' : '#f4b650') : stage === 2 ? '#71caff' : '#f38be7'} opacity={Math.pow(1 - beatPhase, 3) * (.025 + stage * .02)} pointerEvents="none"/>}
           {running && <g className="gn-floor-lights" pointerEvents="none">{[80, 200, 320, 440, 560].map((x, i) => <ellipse key={x} cx={x} cy="636" rx="54" ry="9" fill={GROOVE_COLORS[(i + Math.floor(game.elapsed / game.beatMs)) % 4]} opacity={calm ? .12 : .08 + (i === Math.floor(game.elapsed / game.beatMs) % 5 ? .25 * (1 - beatPhase) : 0)}/>)}</g>}
           {game.freezeUntil > game.elapsed && !game.cutSequence && <g className="gn-freeze-effect"><rect x="19" y="80" width="602" height="575" rx="6" fill="#94edff" opacity=".14" stroke="#9eeaff" strokeWidth="4"/><text x="320" y="111" textAnchor="middle" fill="#c6f8ff" fontSize="19" fontWeight="900">❄ CÁMARA LENTA · {Math.ceil((game.freezeUntil - game.elapsed) / 1000)}s</text></g>}
@@ -443,11 +448,12 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
                 const angle = i * Math.PI / 6, distance = age * (85 + i % 3 * 36)
                 const x = Math.cos(angle) * distance, y = Math.sin(angle) * distance + age * age * 52
                 return i % 4 === 0 ? <text key={i} className="gn-music-note" transform={`translate(${x} ${y}) rotate(${i * 25 + age * 75})`} fill={spark.color} stroke="#1b1008" strokeWidth="2" paintOrder="stroke" fontSize="24" fontWeight="900">{i % 8 ? '♫' : '♪'}</text>
-                  : <path key={i} d={`M${x} ${y}l${Math.cos(angle) * 12} ${Math.sin(angle) * 12}`} stroke={i % 2 ? spark.color : '#ffe6a9'} strokeWidth={5 * (1 - age)} strokeLinecap="round"/>
+                  : <polygon key={i} points="0,-9 7,5 -6,7" transform={`translate(${x} ${y}) rotate(${i * 47 + age * 540}) scale(${1.4 - age * .6})`} fill={i % 2 ? spark.color : '#1b1420'} stroke={i % 2 ? '#fff' : spark.color} strokeWidth="1.5"/>
               })}</g>
               <text y={-28 - age * 55} textAnchor="middle" fill={spark.precise ? '#d9ff6b' : spark.color} stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>
             </g>
           })}
+          {multiFlash && <g className="gn-multi-flash" pointerEvents="none"><rect width="640" height="760" fill="#fff" opacity={(calm ? .12 : .32) * (1 - (game.elapsed - multiFlash.born) / 280)}/>{!calm && [0, 1, 2].map(k => <circle key={k} cx={multiFlash.x} cy={multiFlash.y} r={40 + (game.elapsed - multiFlash.born) * (1.1 + k * .5)} fill="none" stroke={GROOVE_COLORS[k]} strokeWidth="5" opacity={1 - (game.elapsed - multiFlash.born) / 280}/>)}</g>}
           {path && <g className="gn-trail" strokeLinejoin="round" strokeLinecap="round"><polyline points={path} fill="none" stroke={GROOVE_WEAPONS[game.weapon].color} strokeWidth={game.weapon === 'twin' ? 34 : 24} opacity=".45" filter="url(#gn-glow)"/><path d={blade(trailPoints, game.weapon === 'twin' ? 26 : game.weapon === 'needle' ? 9 : 18)} fill={GROOVE_WEAPONS[game.weapon].color} opacity=".85"/><path d={blade(trailPoints, game.weapon === 'needle' ? 3.5 : 7)} fill="#fff"/>{game.weapon === 'twin' && <path d={blade(trailPoints.map(p => ({ x: p.x + 11, y: p.y + 6 })), 8)} fill="#ffc6e8"/>}</g>}
           {path && game.mode === 'cut' && trail.current.at(-1) && <g className="gn-weapon-tip" transform={`translate(${trail.current.at(-1)!.x} ${trail.current.at(-1)!.y}) rotate(-38)`} pointerEvents="none">
             {game.weapon === 'needle' ? <><path d="M0-31 4-4 0 5-4-4Z" fill="#fff7cc" stroke="#d0a14c" strokeWidth="2"/><path d="M0 6V22" stroke="#d8a353" strokeWidth="5"/></> : <><path d="M0-44Q13-21 6 4H-3Z" fill="url(#gn-reflection)" stroke="#e8faff" strokeWidth="2"/><path d="M-11 5H14M2 9V29" stroke="#deb369" strokeWidth="5"/>{game.weapon === 'twin' && <path d="M17-38 23 3 16 3Z" fill="#ffe4f4" stroke="#fff" strokeWidth="2"/>}</>}
