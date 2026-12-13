@@ -1034,3 +1034,15 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** con el modo de movimiento reducido no hay KO volando ni polvo (como antes).
 - **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 54,8 fps, Pekín 54,6 fps. No probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM14.
+
+### MM15 · MIKE&MONEY · billetes jugosos y reacciones de Mike (13/12/2026)
+- **Petición:** la misma ("sigue añadiendo cosas así").
+- **Antes:** los billetes del suelo solo flotaban; al cogerlos salía una moneda; Mike no reaccionaba a los golpes.
+- **Cambio:**
+  - Los billetes del suelo destellan cada 2 s (no en calidad baja).
+  - Al recogerlos sale "+N €" sobre Mike; los que coges seguidos se suman en un único número (dorado desde 10 €). Es dinero ficticio del arcade.
+  - Al recibir un golpe Mike suelta una viñeta (¡AY!, ¡UF!, ¡EH!, ¡OYE!), como mucho una cada 1,4 s; con menos del 30 % de vida le saltan gotas de sudor.
+  - El evento `pickup` del motor lleva ahora el valor del billete.
+- **Riesgos:** más dibujo en la capa de interfaz. Auditoría con la CPU 4 veces más lenta en dos pasadas: Madrid 52-55 fps, Pekín 50 fps (antes del cambio, 52 y 52 en la misma máquina).
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM15.

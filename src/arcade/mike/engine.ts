@@ -493,7 +493,7 @@ export function step(g: Game, dt = STEP) {
     if (d < m.r + 8) {
       p.value = -p.value
       if (p.kind === 'agua') { m.hp = Math.min(m.maxHp, m.hp - p.value); g.events.push({ type: 'quip', x: m.x, y: m.y - 30, text: '¡Hidratado!', color: '#6bd5ff' }) }
-      else { m.xp -= p.value; m.money -= p.value; g.events.push({ type: 'pickup', x: p.x, y: p.y }) }
+      else { m.xp -= p.value; m.money -= p.value; g.events.push({ type: 'pickup', x: p.x, y: p.y, r: p.value }) }
     }
   }
   g.pickups = g.pickups.filter(p => p.value > 0)

@@ -10,7 +10,7 @@ import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSpr
  * a night layer with holes cut out by street lights, Mike's glow and the money, plus additive glows.
  * Only what the camera sees is drawn and every effect list is capped, so it holds 60 fps on a mid phone.
  */
-type Fx = { kind: 'text' | 'ring' | 'flash' | 'pow'; x: number; y: number; t: number; life: number; text?: string; color: string; r: number; big?: boolean }
+type Fx = { kind: 'text' | 'ring' | 'flash' | 'pow' | 'cash'; x: number; y: number; t: number; life: number; text?: string; color: string; r: number; big?: boolean }
 type Particle = { kind: 'smoke' | 'spark' | 'coin' | 'confetti' | 'bill'; x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string; rot: number; spin: number }
 type Light = { x: number; y: number; r: number; color: string; glow: number }
 type Decal = { x: number; y: number; kind: string; rot: number; s: number }
@@ -18,6 +18,7 @@ type Decal = { x: number; y: number; kind: string; rot: number; s: number }
 // Warm golden hour, not a dull night: a light violet veil keeps the lamps glowing without washing colours out.
 const NIGHT = 'rgba(70,28,56,0.14)'
 const COMBO_CHEERS: Record<number, string> = { 10: '¡EN RACHA!', 25: '¡IMPARABLE!', 50: '¡LEYENDA!', 100: '¡MIKE&MONEY!' }
+const OUCH = ['¡AY!', '¡UF!', '¡EH!', '¡OYE!']
 const POWS = ['¡PAF!', '¡ZAS!', '¡PUM!', '¡CHOF!', '¡BOING!', '¡ÑAM!', '¡PLOF!']
 const SHIRTS = [0, 172, 12, 44, 300, 110]
 const MAX_PARTICLES = 240, MAX_LIGHTS = 40
@@ -39,7 +40,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   // The floor is only redrawn when the camera nears the edge of what is baked.
   let gx0 = 0, gy0 = 0, gw = 0, gh = 0, groundDirty = true
   const GROUND_PAD = 220
-  let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0, combo = 0, comboT = 0, comboPop = 0, g0x = 0, g0y = 0, lastDust = 0
+  let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0, combo = 0, comboT = 0, comboPop = 0, g0x = 0, g0y = 0, lastDust = 0, lastOuch = -1e9, now0 = 0
   let vignette: CanvasGradient | null = null, hurtGlow: CanvasGradient | null = null
   const fx: Fx[] = [], parts: Particle[] = [], lights: Light[] = []
   let barrioNow = '', barrioToast: { text: string; t: number } | null = null
@@ -233,7 +234,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
         if ((big || Math.random() < 0.3) && fx.filter(f => f.kind === 'pow').length < (big ? 4 : 2)) fx.push({ kind: 'pow', x: e.x, y: e.y - (e.r ?? 12) - 10, t: 0, life: reduced ? 0.5 : 0.75, text: POWS[Math.floor(Math.random() * POWS.length)], color: CONFETTI[Math.floor(Math.random() * 4)], r: Math.random() * 0.5 - 0.25, big })
       }
       if (e.type === 'hit' && !reduced) for (let i = 0; i < 2; i++) particle('spark', e.x, e.y, 220, 0.22, 2, '#fff3b0')
-      if (e.type === 'pickup') particle('coin', e.x, e.y - 6, 30, 0.45, 5, '#ffd23f', -Math.PI / 2)
+      if (e.type === 'pickup') {
+        particle('coin', e.x, e.y - 6, 30, 0.45, 5, '#ffd23f', -Math.PI / 2)
+        // Bills picked up close together add up into one floating "+N" over Mike.
+        const last = fx.find(f => f.kind === 'cash' && f.t < 0.35)
+        if (last) { last.r += e.r ?? 1; last.t = 0; last.text = `+${last.r} €` }
+        else if (fx.filter(f => f.kind === 'cash').length < 3) fx.push({ kind: 'cash', x: g0x, y: g0y - 52, t: 0, life: 0.9, text: `+${e.r ?? 1} €`, color: '#7ee08f', r: e.r ?? 1 })
+      }
+      if (e.type === 'hurt' && now0 - lastOuch > 1400 && fx.filter(f => f.kind === 'pow').length < 4) { lastOuch = now0; fx.push({ kind: 'pow', x: g0x + 18, y: g0y - 58, t: 0, life: 0.6, text: OUCH[Math.floor(Math.random() * OUCH.length)], color: '#ff4a3d', r: 0.15, big: false }) }
       if (e.type === 'level') {
         fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.7, color: '#ffd23f', r: 150 })
         if (!reduced) for (let i = 0; i < 26; i++) particle('confetti', e.x, e.y, 300, 1.1, 3.5, i % 2 ? '#ffd23f' : '#ffe27a', -Math.PI / 2 + (Math.random() - 0.5) * 2.4)
@@ -312,7 +320,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       const bob = Math.sin(anim / 220 + p.id) * 2.5
       ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 6, 8, 3, 0, 0, Math.PI * 2); ctx.fill()
       if (p.kind === 'agua') { sprite(water, p.x, p.y + 4 + bob, 1); light(p.x, p.y, 40, '#6bd5ff', 0.3) }
-      else { sprite(p.value > 3 ? goldBill : bill, p.x, p.y - 2 + bob, 1, false, Math.sin(anim / 400 + p.id) * 0.25); if (p.value > 3 || p.id % 3 === 0) light(p.x, p.y, 34, p.value > 3 ? '#ffd23f' : '#7ee08f', 0.22) }
+      else { sprite(p.value > 3 ? goldBill : bill, p.x, p.y - 2 + bob, 1, false, Math.sin(anim / 400 + p.id) * 0.25); glint(p.x + 7, p.y - 7 + bob, anim / 1000 + p.id * 0.37); if (p.value > 3 || p.id % 3 === 0) light(p.x, p.y, 34, p.value > 3 ? '#ffd23f' : '#7ee08f', 0.22) }
     }
 
     // Everything that stands up is drawn back to front.
@@ -402,7 +410,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     uiUsed = needUi
     if (!needUi) { ctx = main; return }
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
-    for (const f of fx) { f.t += dt; if (f.kind === 'text') bubble(f, f.t / f.life); else if (f.kind === 'pow') pow(f, f.t / f.life) }
+    for (const f of fx) { f.t += dt; if (f.kind === 'text') bubble(f, f.t / f.life); else if (f.kind === 'pow') pow(f, f.t / f.life); else if (f.kind === 'cash') cash(f, f.t / f.life) }
 
     // Screen space.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -435,6 +443,21 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     ctx.restore()
   }
 
+  /** A brief four-point twinkle every couple of seconds, so money on the floor catches the eye. */
+  function glint(x: number, y: number, t: number) {
+    const k = (t % 2.2) / 0.35
+    if (reduced || lowQuality || k > 1) return
+    const r = Math.sin(k * Math.PI) * 6
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.22, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.22, y); ctx.closePath(); ctx.fill()
+    ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x, y + r * 0.22); ctx.lineTo(x + r, y); ctx.lineTo(x, y - r * 0.22); ctx.closePath(); ctx.fill()
+  }
+  function cash(f: Fx, k: number) {
+    const pop = reduced ? 1 : 1 + Math.max(0, 0.4 - f.t * 3)
+    ctx.save(); ctx.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1; ctx.translate(f.x, f.y - k * 26); ctx.scale(pop, pop)
+    ctx.font = '400 17px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
+    ctx.lineWidth = 5; ctx.strokeStyle = '#123018'; ctx.strokeText(f.text!, 0, 0); ctx.fillStyle = f.r >= 10 ? '#ffd23f' : f.color; ctx.fillText(f.text!, 0, 0)
+    ctx.restore()
+  }
   function star(x: number, y: number, r: number) {
     ctx.beginPath()
     for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * Math.PI * 2, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) }
@@ -968,7 +991,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   function mike(g: Game, anim: number, now: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
     const m = g.mike, moving = Math.hypot(g.input.x, g.input.y) > 0.1 && g.phase === 'playing' && m.rooted <= 0
     const frame = moving && !reduced ? Math.floor(now / 62) % WALK_FRAMES : 0
-    g0x = m.x; g0y = m.y
+    g0x = m.x; g0y = m.y; now0 = now
+    // In trouble: sweat drops fly off his head.
+    if (!reduced && m.hp / m.maxHp < 0.3 && g.phase === 'playing' && Math.random() < 0.06) particle('spark', m.x + (Math.random() - 0.5) * 14, m.y - 40, 70, 0.4, 2.5, '#8fd8ff', -Math.PI / 2 + (Math.random() - 0.5) * 1.6)
     // Little dust puffs at his heels while he runs.
     if (moving && !reduced && now - lastDust > 150) { lastDust = now; particle('smoke', m.x - m.face * 6, m.y + 13, 22, 0.45, 3.5, 'rgba(236,210,170,0.6)', m.face > 0 ? Math.PI : 0) }
     // Money aura on the floor.
