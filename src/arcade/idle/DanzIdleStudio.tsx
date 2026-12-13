@@ -296,6 +296,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const [decoSpotId, setDecoSpotId] = useState<string | null>(null)
   const [party, setParty] = useState<{ big: string; title: string; sub: string } | null>(null)
   const [tourAsk, setTourAsk] = useState(false)
+  const calm = useRef(false)
   const [, setPulse] = useState(0)
   const [warning, setWarning] = useState<string | null>(null)
 
@@ -693,6 +694,10 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         }
       }
       earned.current = earned.current.filter((e) => now - e.t < 60_000)
+      if (calm.current) {
+        raidAt.current = Math.max(raidAt.current, now + 15_000)
+        if (nextVip.current) nextVip.current = Math.max(nextVip.current, now + 30_000)
+      }
       // fan VIP
       if (!nextVip.current) nextVip.current = now + 100_000 + Math.random() * 60_000
       if (now >= nextVip.current && now >= vipUntil.current) {
@@ -888,6 +893,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const claimable = meta.daily.tasks.filter((t) => !t.claimed && t.done >= t.target).length + logros.filter((l) => l.done && !l.claimed).length
   const pieces = allPieces()
   const guide = guideStep(state, meta, selected)
+  // con un aviso a pantalla completa (o la guía) abierto no llegan ratas ni fans VIP
+  calm.current = !!welcome || tourAsk || !!guide
 
   const buy = () => {
     if (!plan) return
