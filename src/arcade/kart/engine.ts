@@ -1,3 +1,4 @@
+import type { GhostRun } from './ghost.ts'
 import { DEFAULT_BUILD, KART_COLORS, buildKey, kartStats, normalizeBuild, type KartBuild } from './garage.ts'
 
 export type KartMode = 'race' | 'duel' | 'time'
@@ -22,6 +23,8 @@ export type Car = Point & {
 export type Race = {
   mode: KartMode; track: TrackId; phase: 'ready' | 'countdown' | 'playing' | 'paused' | 'finished'
   resume: 'countdown' | 'playing'; cars: Car[]; elapsed: number; countdown: number; carry: number; reverse?: boolean
+  /** Time trial only: the run to chase. Never touches the simulation. */
+  ghost?: GhostRun | null
 }
 export const KART_WIDTH = 1000, KART_HEIGHT = 720, ROAD_WIDTH = 94, KART_RADIUS = 18
 export const RACE_LAPS = 3, RACE_LIMIT = 180000, KART_RECORD_KEY = 'danzporter-best-v3'
@@ -209,7 +212,7 @@ export function createRace(mode: KartMode = 'race', track: TrackId = 'dock',buil
 export function startRace(s: Race): Race {
   if (s.phase === 'paused') return { ...s, phase: s.resume, carry: 0 }
   const fresh = createRace(s.mode, s.track,s.cars.map(c=>c.build),Boolean(s.reverse))
-  return { ...fresh, phase: 'countdown' }
+  return { ...fresh, ghost: s.ghost, phase: 'countdown' }
 }
 export function pauseRace(s: Race): Race {
   return s.phase === 'playing' || s.phase === 'countdown' ? { ...s, phase: 'paused', resume: s.phase, carry: 0 } : s

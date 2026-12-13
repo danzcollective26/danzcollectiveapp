@@ -8,6 +8,7 @@ import { courseOf, hazardState, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_
 import type { KartPreferences } from './preferences'
 import { resolveVenue, type ResolvedVenue } from './garage'
 import { cabezonPose } from './bigHead'
+import { ghostAt } from './ghost'
 import { mesh, box, buildKart, palm, canvasTexture, signTexture } from './models3d'
 import { batchMeshes } from './batch3d'
 import { cockpitFov, cockpitPose, effectiveCamera } from './camera'
@@ -522,7 +523,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const lasers=night&&!lite&&stageTop?addStageLasers(scene,stageTop):null
   const smoke=lite?null:createDriftSmoke(scene)
   const paddock=lite?null:addPaddock(scene),celebration=lite?null:createCelebration(scene),crowdMatrix=new THREE.Matrix4()
-  let celebrated=false
+  let celebrated=false,ghost:{run:NonNullable<Race['ghost']>;root:THREE.Group;label:THREE.Sprite;material:THREE.MeshBasicMaterial}|null=null
   const cars=read().cars.map((car,id)=>{
     const color=car.build.color,model=buildKart(car.build,id);if(night&&!lite)addHeadlights(model.root);model.root.add(contactShadow());if(car.build.glow&&car.build.glow!=='off')model.root.add(underglow(car.build.glow,night));scene.add(model.root)
     const label=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(256,64,c=>{c.fillStyle='#0b2029d9';c.fillRect(0,0,256,64);c.fillStyle=color;c.font='900 37px Arial';c.textAlign='center';c.fillText(read().mode==='race'&&id>0?`CREW ${id}`:`P${id+1}`,128,45)}),depthTest:false}));label.scale.set(39,10,1);scene.add(label)
@@ -613,6 +614,9 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       const burst=(now-model.burstAt)/1000
       model.fragment.visible=burst<.65&&!reduced.matches
       if(model.fragment.visible){model.fragment.position.set(24+burst*28,5+burst*30-burst*burst*42,burst*20);model.fragment.rotation.set(burst*8,burst*5,burst*7)}
+      // ESTELA: the garage trail rides the drift-smoke particles while the turbo is on.
+      const trail=car.build.trail??'fuego'
+      if(trail!=='fuego'&&car.boosting>0&&!reduced.matches&&s.phase==='playing'){const color=trail==='humo'?'#e8eef0':trail==='chispas'?(Math.random()<.5?'#ffd36b':'#ff9a3c'):car.build.color;for(let n=0;n<(trail==='humo'?1:2);n++)smoke?.emit(x-Math.cos(car.angle)*(22+n*6)+(Math.random()-.5)*8,z-Math.sin(car.angle)*(22+n*6)+(Math.random()-.5)*8,color,now)}
       model.flame.visible=car.boosting>0&&!reduced.matches;model.flame.scale.set(1+Math.sin(now*.035)*.12,1,1)
       const pose=cabezonPose({time:now/1000,steer:car.steering,speed:car.speed,boosting:car.boosting,impactAge:(now-model.burstAt)/1000,bump:Math.min(1,Math.abs(turn)*6+(car.drifting?.35:0)),reduced:reduced.matches||!['playing','countdown'].includes(s.phase)})
       model.head.position.y=model.headRestY+pose.offsetY;model.head.rotation.z=pose.lean;model.head.rotation.x=pose.pitch;model.head.scale.set(pose.squashX,pose.squashY,pose.squashZ)
@@ -641,6 +645,19 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     }
     smoke?.step(now)
     hazards(s.elapsed,now)
+    // Time trial: a see-through kart replays the run to beat.
+    if(s.ghost&&s.mode==='time'){
+      if(!ghost||ghost.run!==s.ghost){
+        if(ghost){scene.remove(ghost.root,ghost.label);ghost.material.dispose()}
+        const material=new THREE.MeshBasicMaterial({color:s.ghost.color,transparent:true,opacity:.34,depthWrite:false}),model=buildKart({...s.cars[0].build,color:s.ghost.color,glow:'off'},7)
+        model.root.traverse(o=>{if(o instanceof THREE.Mesh){o.material=material;o.castShadow=false}})
+        const label=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(256,64,c=>{c.fillStyle='#0b2029aa';c.fillRect(0,0,256,64);c.fillStyle=s.ghost!.color;c.font='900 30px Arial';c.textAlign='center';c.fillText(s.ghost!.label,128,43)}),depthTest:false,transparent:true,opacity:.8}));label.scale.set(44,11,1)
+        scene.add(model.root,label);ghost={run:s.ghost,root:model.root,label,material}
+      }
+      const at=ghostAt(s.ghost,s.elapsed),show=Boolean(at)&&!at!.done&&['playing','countdown'].includes(s.phase)
+      ghost.root.visible=ghost.label.visible=show
+      if(at&&show){ghost.root.position.set(at.x-500,5.2,at.y-360);ghost.root.rotation.y=-at.angle;ghost.label.position.set(at.x-500,50,at.y-360)}
+    }else if(ghost){ghost.root.visible=ghost.label.visible=false}
     if(!reduced.matches){pads.spinners.forEach(d=>{d.rotation.y=now*.0024*(d.userData.platter as number)});pads.flashes.forEach(m=>{m.map!.offset.x=-now*.0016})}
     if(!reduced.matches){venueArt.sea.offset.set(now*.000006,now*.000004);landmarks?.spin.forEach((o,i)=>{if(o instanceof THREE.Mesh&&o.geometry.type==='PlaneGeometry'){const map=(o.material as THREE.MeshStandardMaterial).map;map?.offset.set(now*.00004,0)}else if(o.userData.bob!==undefined){o.position.y=o.userData.bob+Math.sin(now*.0012)*1.6;o.rotation.x=Math.sin(now*.0009)*.012}else if(o.userData.sweep){o.rotation.y=now*.0011+i*Math.PI/2;o.rotation.z=.45+Math.sin(now*.0017+i)*.25}else o.rotation.y=now*(i%2?.0009:.0021)})}
     if(celebration){

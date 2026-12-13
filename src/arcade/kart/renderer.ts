@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { ghostAt } from './ghost'
 import { KART_WIDTH as W, KART_HEIGHT as H, ROAD_WIDTH, courseOf, hazardState, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race, type Track } from './engine'
 import { cabezonPose } from './bigHead'
 import { driverLook,resolveVenue,type KartBuild,type ResolvedVenue } from './garage'
@@ -114,6 +115,8 @@ export function createKartRenderer(parent:HTMLElement,read:()=>Race,advance:(del
         else if(st.active)g.fillStyle(h.kind==='co2'?0xf4fbff:0x7fd6ff,h.kind==='co2'?.55:.4).fillPoints(quad(st.x,st.y,st.angle,st.span,ROAD_WIDTH+12),true)
         else for(const side of [-1,1])g.fillStyle(h.kind==='co2'?0x1b2226:0xd3dbd6,1).fillCircle(st.x-Math.sin(st.angle)*side*(ROAD_WIDTH/2+8),st.y+Math.cos(st.angle)*side*(ROAD_WIDTH/2+8),5)
       }
+      const ghost=s.ghost&&s.mode==='time'?ghostAt(s.ghost,s.elapsed):null
+      if(ghost&&!ghost.done){const color=Phaser.Display.Color.HexStringToColor(s.ghost!.color).color;g.fillStyle(color,.3).fillPoints(quad(ghost.x,ghost.y,ghost.angle,44,26),true);g.lineStyle(2,color,.6).strokePoints(quad(ghost.x,ghost.y,ghost.angle,44,26),true)}
       s.cars.forEach((car,id)=>{
         const sprite=this.cars[id];sprite.setPosition(car.x,car.y).setRotation(car.angle).setAlpha(car.finishedAt===null?1:.6).setTint(Phaser.Display.Color.GetColor(255,Math.round(155+100*car.health),Math.round(140+115*car.health)))
         const pose=cabezonPose({time:now/1000,steer:car.steering,speed:car.speed,boosting:car.boosting,impactAge:(now-this.bursts[id])/1000,bump:car.drifting?.4:0,reduced:reduced.matches||s.phase!=='playing'})
@@ -131,11 +134,12 @@ export function createKartRenderer(parent:HTMLElement,read:()=>Race,advance:(del
           // Lightweight speed trails in the compatible 2D renderer. No gameplay changes.
           const forwardX=Math.cos(car.angle),forwardY=Math.sin(car.angle)
           const sideX=-forwardY,sideY=forwardX
-          g.fillStyle(0xc9ff7b,.3).fillEllipse(car.x-forwardX*30,car.y-forwardY*30,45,25)
+          const trail=car.build.trail??'fuego',tint=trail==='neon'?Phaser.Display.Color.HexStringToColor(car.build.color).color:trail==='humo'?0xe8eef0:trail==='chispas'?0xffc04d:0xc9ff7b
+          g.fillStyle(tint,.3).fillEllipse(car.x-forwardX*30,car.y-forwardY*30,45,25)
           g.lineStyle(5,0xf8f4b9,.8).lineBetween(car.x-forwardX*21,car.y-forwardY*21,car.x-forwardX*44,car.y-forwardY*44)
           for(const side of [-1,1]){
             const x=car.x-forwardX*25+sideX*side*14,y=car.y-forwardY*25+sideY*side*14
-            g.lineStyle(2,0xc9ff7b,.48).lineBetween(x,y,x-forwardX*24,y-forwardY*24)
+            g.lineStyle(2,tint,.48).lineBetween(x,y,x-forwardX*24,y-forwardY*24)
           }
         }
       })

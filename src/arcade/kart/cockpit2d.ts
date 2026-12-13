@@ -1,3 +1,4 @@
+import { ghostAt } from './ghost'
 import { ROAD_WIDTH, courseOf, hazardState, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race } from './engine'
 import { driverLook, resolveVenue } from './garage'
 import type { KartPreferences } from './preferences'
@@ -73,6 +74,8 @@ export function createCockpitRenderer(parent:HTMLElement,read:()=>Race,advance:(
       else if(h.kind==='arm'){for(let n=0;n<=6;n++){const t=n/6;dynamic.push(...cuboid(st.ax+(st.bx-st.ax)*t,st.ay+(st.by-st.ay)*t,6,6,4,'#d3dbd6',Math.atan2(st.by-st.ay,st.bx-st.ax),14))}}
       else if(st.active)dynamic.push(...cuboid(st.x,st.y,st.span,ROAD_WIDTH,h.kind==='co2'?40:2,h.kind==='co2'?'#e9f2f4':'#3b6f8c',st.angle))
     }
+    const ghost=state.ghost&&state.mode==='time'?ghostAt(state.ghost,state.elapsed):null
+    if(ghost&&!ghost.done&&Math.hypot(ghost.x-p.x,ghost.y-p.y)>24)dynamic.push(...cuboid(ghost.x,ghost.y,42,23,12,'#bfefff',ghost.angle))
     for(const car of state.cars.slice(1)){
       const look=driverLook(car.build.driver)
       dynamic.push(...cuboid(car.x,car.y,42,23,12,car.build.color,car.angle),...cuboid(car.x-Math.cos(car.angle)*4,car.y-Math.sin(car.angle)*4,26,26,18,look.helmet,car.angle,22))

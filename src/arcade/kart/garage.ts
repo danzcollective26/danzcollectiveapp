@@ -32,17 +32,31 @@ export const UNDERGLOWS = [
   { id:'#2fd3e0', name:'NEÓN CIAN', note:'Luz bajo el kart. Brilla de noche.' },
   { id:'#ba9efa', name:'NEÓN LILA', note:'Luz bajo el kart. Brilla de noche.' },
 ] as const
+export const TRAILS = [
+  { id:'fuego', name:'LLAMA', note:'La llamarada de serie del turbo.' },
+  { id:'humo', name:'HUMO BLANCO', note:'Nube de pista al soltar el turbo.' },
+  { id:'neon', name:'RASTRO NEÓN', note:'Tu color pintando el asfalto en cada turbo.' },
+  { id:'chispas', name:'CHISPAS', note:'Lluvia dorada detrás del kart.' },
+] as const
+export const HORNS = [
+  { id:'clasica', name:'CLÁSICA', note:'Dos tonos de toda la vida. Tecla H (P2: K).' },
+  { id:'aire', name:'AIR HORN', note:'La de cabina. Tecla H (P2: K).' },
+  { id:'sirena', name:'SIRENA', note:'Sube y baja. Tecla H (P2: K).' },
+  { id:'bombo', name:'BOMBO', note:'Cuatro golpes a 127 BPM. Tecla H (P2: K).' },
+] as const
 export const KART_COLORS=['#ffb627','#c6ff3d','#2fd3e0','#ff6fa8','#f4efe0','#ff5a3c'] as const
 export type ChassisId=typeof CHASSIS[number]['id']
 export type WheelId=typeof WHEELS[number]['id']
 export type DriverId=typeof DRIVERS[number]['id']
 export type LiveryId=typeof LIVERIES[number]['id']
+export type TrailId=typeof TRAILS[number]['id']
+export type HornId=typeof HORNS[number]['id']
 export type DriverRef=DriverId | `custom:${string}`
-export type KartBuild={chassis:ChassisId;wheels:WheelId;driver:DriverRef;color:string;livery?:LiveryId;glow?:string}
+export type KartBuild={chassis:ChassisId;wheels:WheelId;driver:DriverRef;color:string;livery?:LiveryId;glow?:string;trail?:TrailId;horn?:HornId}
 export function driverLook(driver:string){
   return DRIVERS.find(d=>d.id===driver)??{id:'crew' as const,name:'TU CABEZÓN',color:'#e4d1b0',helmet:'#eee8d5'}
 }
-export const DEFAULT_BUILD:KartBuild={chassis:'club',wheels:'street',driver:'crew',color:KART_COLORS[0],livery:'liso',glow:'off'}
+export const DEFAULT_BUILD:KartBuild={chassis:'club',wheels:'street',driver:'crew',color:KART_COLORS[0],livery:'liso',glow:'off',trail:'fuego',horn:'clasica'}
 export function normalizeBuild(value:unknown,fallback:KartBuild=DEFAULT_BUILD):KartBuild{
   const v=value&&typeof value==='object'?value as Record<string,unknown>:{}
   return {
@@ -52,6 +66,8 @@ export function normalizeBuild(value:unknown,fallback:KartBuild=DEFAULT_BUILD):K
     color:typeof v.color==='string'&&/^#[0-9a-f]{6}$/i.test(v.color)?v.color:fallback.color,
     livery:LIVERIES.some(l=>l.id===v.livery)?v.livery as LiveryId:fallback.livery??'liso',
     glow:UNDERGLOWS.some(g=>g.id===v.glow)?v.glow as string:fallback.glow??'off',
+    trail:TRAILS.some(t=>t.id===v.trail)?v.trail as TrailId:fallback.trail??'fuego',
+    horn:HORNS.some(h=>h.id===v.horn)?v.horn as HornId:fallback.horn??'clasica',
   }
 }
 export function kartStats(build:KartBuild){

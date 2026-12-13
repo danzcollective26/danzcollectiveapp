@@ -1,4 +1,24 @@
 import type { Race } from './engine'
+import type { HornId } from './garage'
+
+/** The four garage horns, synthesised (no samples). */
+export function playHorn(ctx:BaseAudioContext,destination:AudioNode,id:HornId='clasica',volume=.22){
+  const now=ctx.currentTime
+  const note=(type:OscillatorType,from:number,to:number,start:number,length:number,level=volume)=>{
+    const o=ctx.createOscillator(),g=ctx.createGain(),at=now+start;o.type=type;o.frequency.setValueAtTime(from,at);o.frequency.linearRampToValueAtTime(to,at+length)
+    g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(level,at+.015);g.gain.setValueAtTime(level,at+length*.8);g.gain.exponentialRampToValueAtTime(.001,at+length)
+    o.connect(g);g.connect(destination);o.start(at);o.stop(at+length+.02);o.onended=()=>{g.disconnect();o.disconnect()}
+  }
+  if(id==='clasica'){note('square',440,440,0,.18,volume*.6);note('square',554,554,0,.18,volume*.6);note('square',440,440,.22,.24,volume*.6);note('square',554,554,.22,.24,volume*.6)}
+  else if(id==='aire'){for(const [start,length] of [[0,.12],[.15,.12],[.3,.12],[.45,.5]])for(const f of [466,587,698])note('sawtooth',f,f*.985,start,length,volume*.32)}
+  else if(id==='sirena'){note('triangle',520,980,0,.35);note('triangle',980,520,.35,.35)}
+  else for(let n=0;n<4;n++)note('sine',150,42,n*60/127,.22,volume*1.6)
+}
+let preview:AudioContext|null=null
+/** Garage preview: a short-lived context of its own, created on the tap that asks for it. */
+export function previewHorn(id:HornId){
+  try{preview??=new (window.AudioContext||(window as unknown as {webkitAudioContext:typeof AudioContext}).webkitAudioContext)();if(preview.state==='suspended')void preview.resume();playHorn(preview,preview.destination,id)}catch{/* No audio on this device. */}
+}
 
 /** Original synthesis: engine, tire noise, start lights, boost and lap cues. */
 export class KartAudio {
@@ -58,6 +78,7 @@ export class KartAudio {
     }
     this.phase=s.phase;this.count=count;this.lap=car.laps;this.boosted=car.boosting>0;this.impacts=car.impacts;this.inService=car.service>0
   }
+  horn(id:HornId='clasica'){const ctx=this.context;if(ctx?.state==='running'&&this.master)playHorn(ctx,this.master,id)}
   pause(){
     const ctx=this.context;if(!ctx)return
     this.motor?.gain.cancelScheduledValues(ctx.currentTime);this.motor?.gain.setValueAtTime(0,ctx.currentTime);this.tires?.gain.cancelScheduledValues(ctx.currentTime);this.tires?.gain.setValueAtTime(0,ctx.currentTime)
