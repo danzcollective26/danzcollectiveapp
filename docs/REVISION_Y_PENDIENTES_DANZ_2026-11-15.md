@@ -1119,3 +1119,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** con dos cajas a la vez solo se ve el cartel de la última, aunque se aplican las dos.
 - **Pruebas:** `npm run build`, `npm test` (374/374, con un test nuevo de la caja), Playwright de mike y `/test` (9/9). Captura con una caja forzada solo para la prueba; ese cambio no está en el código. No probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM20.
+
+### MM21 · MIKE&MONEY · pantalla de resultado nueva (13/12/2026)
+- **Petición:** la misma vuelta a fondo (menús más claros y con gracia).
+- **Antes:** al acabar salía la tarjeta antigua: una línea de datos, el párrafo de historia, la lista de ciudades y el texto largo de controles.
+- **Cambio:** cuatro casillas grandes (tiempo, nivel, zombis, € de broma), una frase graciosa según ganes o pierdas, cinta «¡NUEVO RÉCORD!» (con el récord anterior) o «PRIMER RÉCORD», iconos de las armas usadas y botones OTRA VEZ / IR A siguiente ciudad / REPETIR / MENÚ (vuelve al lobby). La historia y las ciudades ya están en el lobby.
+- **Riesgos:** ninguno en la partida; solo cambia la vista de resultado. La pausa queda igual.
+- **Pruebas:** build, `npm test` 374/374, Playwright mike + test-lab 9/9, captura móvil 390×844 con una derrota forzada temporalmente (ya quitada). Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM21.

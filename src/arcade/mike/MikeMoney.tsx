@@ -34,6 +34,9 @@ const hudOf = (g: Game): Hud => {
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const upgradeInfo = (id: UpgradeId) => (id in WEAPONS ? WEAPONS[id as keyof typeof WEAPONS] : PASSIVES[id as keyof typeof PASSIVES])
 
+const LOSE_LINES = ['Los zombis no aceptan Bizum.', 'Mike pidió la cuenta antes de tiempo.', 'Te han cobrado hasta el IVA.', 'Ni con propina te dejan escapar.', 'Hoy pagan ellos. Mañana, Mike.']
+const WIN_LINES = ['La ciudad respira. Mike invita.', 'Ni un zombi sin su factura.', 'Cuenta saldada. Ronda para todos.', 'El jefe ha pagado a escote.']
+
 function UpgradeIcon({ id }: { id: UpgradeId }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -55,6 +58,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const audio = useRef<MikeAudio | null>(null)
   const [chest, setChest] = useState<{ key: number; text: string; items: UpgradeId[] } | null>(null)
   const [paused, setPaused] = useState(false)
+  const [recap, setRecap] = useState<{ record: 'first' | 'new' | null; prev?: number; weapons: UpgradeId[]; line: string } | null>(null)
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
   const stage = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
@@ -114,6 +118,8 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     const best = !prev || (g.phase === 'won' && !prev.won) || (g.phase === 'won') === prev.won && (g.phase === 'won' ? g.time < prev.time : g.time > prev.time) ? { time: Math.round(g.time), kills: g.kills, won: g.phase === 'won' } : prev
     const next: Progress = { beaten: g.phase === 'won' && !before.beaten.includes(g.city.id) ? [...before.beaten, g.city.id] : before.beaten, best: { ...before.best, [g.city.id]: best } }
     saveProgress(next); setProgress(next)
+    const won = g.phase === 'won', lines = won ? WIN_LINES : LOSE_LINES
+    setRecap({ record: !prev ? 'first' : best !== prev ? 'new' : null, prev: prev && prev.won === won ? prev.time : undefined, weapons: g.weapons.map(w => w.id), line: lines[(g.kills + Math.round(g.time)) % lines.length] })
   }
 
   // Pause when the page hides, the window loses focus or the phone turns; release the stick.
@@ -238,25 +244,20 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
           <button type="button" className="mike-play" onClick={() => setPaused(false)}>SEGUIR</button>
           <button type="button" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>
           <button type="button" onClick={() => { setPaused(false); setHud(null); game.current = null }}>ABANDONAR LA CIUDAD</button>
-        </> : <>
-          <h1>{result ? result.phase === 'won' ? `¡${city.name} LIMPIA!` : 'TE HAN LIADO.' : 'MIKE&MONEY.'}</h1>
-          {result && <div className="mike-result">
-            <span>{clock(result.time)} aguantando · nivel {result.level}</span>
-            <span>{result.kills} zombis · {result.money} € recogidos</span>
-            {next && <strong>Siguiente ciudad: {next.name}</strong>}
-          </div>}
-          <p>Las ciudades más famosas del mundo se han llenado de zombis molestos. Mike lo paga todo: aguanta las oleadas, sube de nivel y acaba con el jefe de cada ciudad.</p>
-          <div className="mike-cities" role="group" aria-label="Ciudad">
-            {CITIES.map(c => { const open = isOpen(progress, c.id), best = progress.best[c.id]; return <button key={c.id} type="button" className="mike-city" aria-pressed={cityId === c.id} disabled={!open} onClick={() => setCityId(c.id)}>
-              <small>CIUDAD {c.number} · {c.country.toUpperCase()}{!open ? ' · BLOQUEADA' : ''}{TEST_OPEN_ALL && c.number > 1 && !progress.beaten.includes(CITIES[c.number - 2].id) ? ' · ABIERTA PARA LA PRUEBA' : ''}</small>
-              <strong>{c.name}</strong>
-              <span>{c.tagline} Jefe a los {clock(c.duration)}: {BOSS_INFO[c.boss].name}.</span>
-              {best && <em>{best.won ? `Limpia en ${clock(best.time)}` : `Récord: ${clock(best.time)}`} · {best.kills} zombis</em>}
-            </button> })}
+        </> : result && <>
+          <h1>{result.phase === 'won' ? `¡${city.name} LIMPIA!` : 'TE HAN LIADO.'}</h1>
+          {recap && <p className="mike-line">{recap.line}</p>}
+          {recap?.record && <span className="mike-record">{recap.record === 'new' ? '¡NUEVO RÉCORD!' : 'PRIMER RÉCORD'}{recap.record === 'new' && recap.prev !== undefined ? ` · antes ${clock(recap.prev)}` : ''}</span>}
+          <div className="mike-stats">
+            <div><strong>{clock(result.time)}</strong><small>{result.phase === 'won' ? 'TIEMPO' : 'AGUANTANDO'}</small></div>
+            <div><strong>{result.level}</strong><small>NIVEL</small></div>
+            <div><strong>{result.kills}</strong><small>ZOMBIS</small></div>
+            <div><strong>{result.money} €</strong><small>DE BROMA</small></div>
           </div>
-          <button type="button" className="mike-play" onClick={() => start(next && result ? next.id : cityId)}>{next && result ? `IR A ${next.name}` : result ? 'OTRA VEZ' : 'JUGAR'}</button>
-          {next && result && <button type="button" onClick={() => start(cityId)}>REPETIR {city.name}</button>}
-          <small>Toca y arrastra en cualquier parte para moverte; Mike dispara solo. DROP cuando la barra llegue al 100 %. Teclado: WASD o flechas, Espacio DROP, 1-2-3 mejoras. Práctica local, sin DANZPOINTS. El dinero es de broma.</small>
+          {recap && recap.weapons.length > 0 && <div className="mike-used" aria-label="Armas usadas">{recap.weapons.map(id => <span key={id} title={upgradeInfo(id).name}><UpgradeIcon id={id}/></span>)}</div>}
+          <button type="button" className="mike-play" onClick={() => start(next ? next.id : cityId)}>{next ? `IR A ${next.name}` : 'OTRA VEZ'}</button>
+          {next && <button type="button" onClick={() => start(cityId)}>REPETIR {city.name}</button>}
+          <button type="button" onClick={() => { setHud(null); setRecap(null); game.current = null }}>MENÚ</button>
         </>}
       </div>
     </div>}

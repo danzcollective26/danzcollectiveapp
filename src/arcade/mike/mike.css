@@ -96,3 +96,15 @@
 @keyframes mike-chest-in{from{opacity:0;transform:translateX(-50%) scale(.5)}to{opacity:1;transform:translateX(-50%) scale(1)}}
 @keyframes mike-chest-out{to{opacity:0;transform:translateX(-50%) translateY(-20px)}}
 @media (prefers-reduced-motion:reduce){.mike-chest,.mike-reel,.mike-prize{animation:none}.mike-reel{display:none}.mike-prize{opacity:1}}
+/* Result screen: punchy tiles, record ribbon, weapons used. */
+.mike-line{color:#ffd23f!important;font-weight:800;font-size:15px!important}
+.mike-record{justify-self:start;padding:5px 12px;border-radius:999px;background:#ff3d7f;color:#fff;font:800 13px/1.2 system-ui,sans-serif;letter-spacing:.06em;transform:rotate(-2deg);animation:mike-ribbon .5s cubic-bezier(.3,1.6,.5,1) both}
+.mike-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mike-stats div{display:grid;gap:2px;place-items:center;padding:10px 4px;border-radius:10px;background:#0a0604;border:1px solid #3b3410}
+.mike-stats strong{color:#ffd23f;font:400 24px/1 Impact,'Arial Black',Arial,sans-serif}
+.mike-stats small{color:#9d96a8;font-size:10px;letter-spacing:.08em}
+.mike-used{display:flex;flex-wrap:wrap;gap:6px}
+.mike-used span{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#221d10;border:1px solid #3b3410}
+@keyframes mike-ribbon{from{transform:scale(.4) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(-2deg);opacity:1}}
+@media (prefers-reduced-motion:reduce){.mike-record{animation:none}}
+.mike-used canvas{width:28px!important;height:28px!important;position:static!important}
