@@ -151,7 +151,8 @@ test('ocultar la pestaña pausa y no reanuda automáticamente', async ({ page })
 test('doce laberintos seleccionables conservan el recorrido al reiniciar', async ({ page }) => {
   await openArcade(page)
   await selectReel(page,'Modo de Snake','LABERINTO')
-  await expect(page.getByRole('group',{name:'Recorrido del laberinto',exact:true})).toContainText('01 / 12')
+  await menuTab(page,'AJUSTES')
+  await expect(page.getByRole('group',{name:'Recorrido del laberinto',exact:true}).locator('[aria-pressed=true]')).toContainText(MAZE_STAGES[0])
   for (let stage = 1; stage <= MAZE_STAGES.length; stage++) {
     await selectReel(page,'Recorrido del laberinto',MAZE_STAGES[stage-1])
     await expect(page.locator('.game-board > .wall')).toHaveCount(mazeWalls(stage).length)

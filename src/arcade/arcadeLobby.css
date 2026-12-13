@@ -1,0 +1,77 @@
+/* Lobby + panel pre-game menu (propuesta E, con el estilo inclinado de la D). */
+.arcade-console-menu.arcade-lobby{display:block;padding:0;background:#07181f}
+.arcade-lobby .lobby-art{position:absolute;inset:0;z-index:-1;background:var(--menu-art) center 22%/cover no-repeat}
+.arcade-lobby .lobby-art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#07181fd9 0%,#07181f14 20%,#07181f00 42%,#07181fe8 70%,#07181f 100%)}
+.arcade-lobby .lobby-header{position:absolute;top:0;left:0;right:0;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+.arcade-lobby .lobby-header h1{text-shadow:0 2px 0 #0008}
+.arcade-console-menu .lobby-icon{width:44px;height:44px;padding:0;font:900 18px system-ui;flex-shrink:0;border-radius:12px;background:#0b1f27cc}
+.arcade-console-menu.arcade-lobby .arcade-menu-back,.arcade-console-menu.arcade-lobby .arcade-menu-fullscreen{border-radius:12px;background:#0b1f27cc;height:44px}
+.arcade-lobby .arcade-menu-fullscreen{margin-left:0}
+.arcade-lobby .lobby-event{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 58px);left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+.arcade-lobby .lobby-dock{position:absolute;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:grid;gap:9px;width:auto;max-width:520px;margin:0 auto}
+.arcade-console-menu .lobby-mode{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:11px;align-items:center;width:100%;padding:8px;border-radius:14px;border:1px solid #ffffff33;background:#0b1f27ee;text-align:left;box-shadow:0 10px 30px #0007}
+.arcade-lobby .lobby-thumb{width:58px;height:58px;border-radius:10px;background:#183640 center/cover no-repeat;box-shadow:inset 0 0 0 1px #ffffff22}
+.arcade-lobby .lobby-mode-text{display:grid;gap:2px;min-width:0}
+.arcade-lobby .lobby-mode-text small{font:900 9px system-ui;letter-spacing:.14em;color:var(--menu-accent)}
+.arcade-lobby .lobby-mode-text b{font:900 22px/1 Impact,'Arial Narrow',system-ui,sans-serif;letter-spacing:.02em;color:#f7f4dc;overflow-wrap:anywhere}
+.arcade-lobby .lobby-mode-text em{font:700 11px/1.3 system-ui;font-style:normal;color:#c9d6cf;text-transform:none;letter-spacing:0}
+.arcade-lobby .lobby-change{font:900 11px system-ui;letter-spacing:.06em;padding:9px 10px;border-radius:9px;background:#ffffff1c;color:#f5f1df}
+/* Botón de juego con la inclinación y sombra rosa de la propuesta D. */
+.arcade-console-menu .arcade-menu-start.lobby-play{min-height:62px;border-radius:6px;transform:skewX(-6deg);box-shadow:6px 6px 0 #ff5d73;font:900 22px/1 Impact,'Arial Narrow',system-ui,sans-serif;letter-spacing:.04em}
+.arcade-console-menu .lobby-play>*{transform:skewX(6deg)}
+.arcade-lobby .lobby-hint{display:block;text-align:center;font:700 10px system-ui;color:#c9d6cf;letter-spacing:.05em;margin-top:2px}
+.arcade-lobby .lobby-veil{position:absolute;inset:0;z-index:2;background:#000a;opacity:0;pointer-events:none;transition:opacity .25s}
+.arcade-lobby.is-sheet-open .lobby-veil{opacity:1;pointer-events:auto}
+.arcade-lobby .lobby-sheet{position:absolute;left:0;right:0;bottom:0;z-index:3;max-height:84%;overflow-y:auto;overscroll-behavior:contain;padding:10px max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:#0f252e;border-radius:22px 22px 0 0;box-shadow:0 -14px 40px #000a;animation:lobby-up .28s ease-out;display:grid;gap:10px;align-content:start}
+@keyframes lobby-up{from{transform:translateY(100%)}}
+@keyframes lobby-side{from{transform:translateX(100%)}}
+.arcade-lobby .lobby-grab{width:44px;height:5px;border-radius:3px;background:#ffffff44;margin:0 auto 2px}
+.arcade-lobby .lobby-sheet-title{margin:0;font:900 22px/1 Impact,'Arial Narrow',system-ui,sans-serif;letter-spacing:.03em;color:#f5f1df}
+.arcade-lobby .lobby-sheet h3{margin:6px 0 2px;font:900 11px system-ui;letter-spacing:.14em;color:#c9d6cf;text-transform:uppercase}
+.arcade-lobby .lobby-modes{display:grid;gap:8px}
+.arcade-console-menu .lobby-modes button{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:11px;align-items:center;width:100%;min-height:68px;padding:7px;border-radius:13px;border:2px solid #ffffff14;background:#132e38;color:#f5f1df;text-align:left}
+.arcade-console-menu .lobby-modes button[aria-pressed=true]{background:#2a2a1e;border-color:var(--menu-accent);color:#f5f1df}
+.arcade-lobby .lobby-modes .lobby-thumb{width:52px;height:52px}
+.arcade-lobby .lobby-modes .lobby-mode-text b{font-size:18px}
+.arcade-lobby .lobby-modes i{font:800 10px/1.3 system-ui;font-style:normal;color:var(--menu-accent);text-align:right;max-width:9ch}
+.arcade-lobby .lobby-settings{display:grid;gap:10px}
+.arcade-lobby .lobby-settings>button,.arcade-lobby .lobby-settings .outline-btn{min-height:46px;border-radius:12px}
+.arcade-lobby .lobby-settings .selection-reel{margin-top:2px}
+.arcade-lobby .lobby-help{padding:12px;border-radius:12px}
+@media (prefers-reduced-motion:reduce){.arcade-lobby .lobby-sheet{animation:none}.arcade-lobby .lobby-veil{transition:none}}
+/* Móvil en horizontal y escritorio: el panel entra por la derecha y el bloque de juego queda a la izquierda. */
+@media (orientation:landscape) and (min-width:600px){
+  .arcade-lobby .lobby-art{background-position:center 30%}
+  .arcade-lobby .lobby-art::after{background:linear-gradient(90deg,#07181fe6 0%,#07181f99 35%,#07181f00 60%),linear-gradient(180deg,#07181fcc 0%,#07181f00 25%)}
+  .arcade-lobby .lobby-dock{right:auto;width:min(380px,48vw);margin:0}
+  .arcade-lobby .lobby-sheet{left:auto;top:0;width:min(400px,52vw);max-height:none;border-radius:22px 0 0 22px;padding-top:max(14px,env(safe-area-inset-top));animation-name:lobby-side}
+  .arcade-lobby .lobby-grab{display:none}
+}
+@media (orientation:landscape) and (max-height:430px){
+  .arcade-console-menu .lobby-mode{padding:6px;grid-template-columns:46px minmax(0,1fr) auto}
+  .arcade-lobby .lobby-dock>.lobby-mode .lobby-thumb{width:46px;height:46px}
+  .arcade-console-menu .arcade-menu-start.lobby-play{min-height:52px}
+  .arcade-lobby .lobby-hint{display:none}
+}
+.arcade-lobby .lobby-sheet{position:absolute}
+.arcade-console-menu .lobby-close{position:absolute;top:8px;right:max(10px,env(safe-area-inset-right));width:44px;height:44px;padding:0;border-radius:50%;background:#ffffff14;font:900 16px system-ui}
+.arcade-lobby .lobby-sheet-title{padding-right:52px}
+.arcade-lobby .lobby-sheet-foot{position:sticky;bottom:calc(-1 * max(16px,env(safe-area-inset-bottom)));margin:4px -4px 0;padding:10px 4px 4px;background:linear-gradient(#0f252e00,#0f252e 30%)}
+/* Selectores dentro del panel: todas las opciones a la vista, sin flechas. */
+.selection-reel.is-list .reel-label{margin:0 0 7px;padding:0}
+.selection-reel.is-list .reel-options{display:grid;gap:7px}
+.arcade-console-menu .selection-reel.is-list .reel-options button{display:grid;gap:2px;justify-items:start;width:100%;min-height:52px;padding:9px 12px;border-radius:12px;border:2px solid #ffffff14;background:#132e38;color:#f5f1df;text-align:left}
+.arcade-console-menu .selection-reel.is-list .reel-options button[aria-pressed=true]{background:#2a2a1e;border-color:var(--menu-accent);color:#f5f1df}
+.selection-reel.is-list .reel-options small{font:900 9px system-ui;letter-spacing:.12em;color:var(--menu-accent)}
+.selection-reel.is-list .reel-options strong{font:900 17px/1.05 Impact,'Arial Narrow',system-ui,sans-serif;letter-spacing:.02em}
+.selection-reel.is-list .reel-options span{font:12px/1.35 system-ui;color:#c9d6cf}
+.selection-reel.is-list.is-compact .reel-options{display:flex;flex-wrap:wrap;gap:6px}
+.arcade-console-menu .selection-reel.is-list.is-compact .reel-options button{width:auto;min-height:44px;padding:8px 14px;border-radius:22px;justify-items:center}
+.selection-reel.is-list.is-compact .reel-options strong{font:800 12px system-ui;letter-spacing:.04em}
+.arcade-lobby .selection-reel.is-list+.selection-reel.is-list{margin-top:4px}
+.arcade-lobby .menu-controls-pickers{display:grid;gap:10px}
+.arcade-lobby .lobby-note{font:11px/1.4 system-ui;color:#acbfb0}
+/* Yeppo queda inactivo detrás del menú; no lo dibujamos encima de CAMBIAR. */
+body:has(.arcade-lobby) .yeppo-chat-launcher{display:none}
+.selection-reel.is-list .reel-options span,.selection-reel.is-list .reel-options strong{text-transform:none}
+.selection-reel.is-list .reel-options strong{text-transform:uppercase}
