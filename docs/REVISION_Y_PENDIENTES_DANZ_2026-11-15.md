@@ -861,3 +861,18 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
   - Nada de esto se aplica a la partida con premio ni a su repetición en el servidor.
 - **Pruebas:** `npm test` 382/382, build correcto, Playwright SEIS 12/12. Con un script de navegador se comprobó que el reloj pasa el turno al llegar a 0 (390×844, 360×740, 320×568).
 - **Pendiente:** probar sonidos y juguetes en un móvil real.
+
+### SE-LOBBY, SE-A11Y y SE-LEARN (2026-12-13)
+- **Petición:** «Haz las otras dos y después fusiona» (accesibilidad y tutorial jugable). El hilo de menús pidió además pasar el menú previo del SEIS al `ArcadeLobby` común (PR 155, ya en main).
+- **Menú:** el SEIS usa `ArcadeLobby`. La portada muestra JUGAR AHORA con la última configuración y el botón CAMBIAR abre un panel con los modos (Contra la IA, Pasa el móvil, Aprende con Yeppo, Reto del día) y todos los ajustes: rivales, nivel, premio, jugadores, parejas, reloj, reglas de casa, duración, estilo y logros. No se tocó `ArcadeMenu` ni la portada.
+- **Accesibilidad:**
+  - axe-core en el menú, el panel, la mesa, la pantalla de pasa el móvil y la mano: 0 fallos. Quedan comprobaciones de contraste sin resolver por los degradados, que se revisaron a ojo en las capturas.
+  - Texto mínimo de 11 a 12 px en rivales, estado y color de la mesa.
+  - Roles correctos en la mano y en los abanicos de cartas.
+  - El aviso del turno se anuncia al lector de pantalla.
+  - Foco visible en cartas y juguetes.
+  - Movimiento reducido también en los juguetes.
+  - El color de la mesa ya no tapa la guía en pantallas bajas.
+  - Los colores ya iban con forma propia (pip), así que no dependen solo del color.
+- **Aprende con Yeppo:** es una partida guiada contra 1 rival fácil con la mesa básica. Yeppo da 8 pistas según lo que pasa: jugar, confirmar, robar, especiales, cambio de color, turno del rival, dos cartas y el SEIS. Cada pista se retira al hacerla. Es el modo por defecto para quien no ha jugado nunca, y la presentación de diapositivas sigue en el botón «?».
+- **Pruebas:** `npm test` 382/382, build correcto, Playwright SEIS 12/12 y biblioteca ARCADANZ. Una partida guiada completa jugada por script terminó en victoria, con las 7 pistas vistas.

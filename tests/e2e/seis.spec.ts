@@ -41,19 +41,22 @@ test('the mobile lab opens the real SEIS table', async ({ page }) => {
   await expect(page.locator('.seis-play')).toHaveCount(7)
 })
 
-test('SEIS explains the rules once and the table guides the turn', async ({ page }) => {
+test('newcomers start with a guided game and can still open the rules', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?seccion=arcade&juego=seis&tutorial=1')
+  await expect(page.locator('.lobby-mode b')).toHaveText('APRENDE CON YEPPO')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  const table = page.getByRole('region', { name: 'Partida de SEIS', exact: true })
+  await expect(table.locator('.seis-play')).toHaveCount(7)
+  await expect(page.getByRole('dialog', { name: 'Cómo se juega' })).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('danz-seis-tutorial-v1'))).toBeTruthy()
+  await expect(table.locator('.seis-coach')).toContainText('YEPPO TE ENSEÑA')
+  await expect(table.locator('.seis-pile .seis-color')).toContainText('COLOR')
+  await table.getByRole('button', { name: 'Cómo se juega', exact: true }).click()
   const tut = page.getByRole('dialog', { name: 'Cómo se juega' })
   await expect(tut).toBeVisible()
-  await tut.getByRole('button', { name: /SIGUIENTE/ }).click()
   await tut.getByRole('button', { name: 'SALTAR' }).click()
   await expect(tut).toBeHidden()
-  expect(await page.evaluate(() => localStorage.getItem('danz-seis-tutorial-v1'))).toBeTruthy()
-  const table = page.getByRole('region', { name: 'Partida de SEIS', exact: true })
-  await expect(table.locator('.seis-guide')).not.toHaveText('')
-  await expect(table.locator('.seis-pile .seis-color')).toContainText('COLOR')
 })
 
 test('pasa el móvil covers each hand until its owner holds the button', async ({ page }) => {
