@@ -59,6 +59,7 @@ import {
   type Meta,
 } from "./studio/meta.ts"
 import { StudioSound } from "./studio/sound.ts"
+import { ReportBug } from "./studio/ReportBug.tsx"
 import { fmt, noteFrom, PixelIcon, secs, type IconName, type Note } from "./studio/ui.tsx"
 import { nightAmount } from "./studio/fx.ts"
 import { isWalk } from "./studio/layout.ts"
@@ -66,6 +67,7 @@ import { requestArcadeFullscreen, releaseArcadeFullscreen } from "../arcadeFulls
 import "./studio/studio.css"
 
 const SOUND = new StudioSound()
+const TASK_ICON: Record<string, IconName> = { make: "box", pack: "gift", rat: "rat", upgrade: "up" }
 const GOAL_ICON: Record<StudioGoal["kind"], IconName> = { fix: "wrench", shelf: "box", first: "star", upgrade: "up", cash: "coin", make: "bolt", grow: "up", done: "star" }
 
 
@@ -233,6 +235,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const [coins, setCoins] = useState<Coin[]>([])
   const [shown, setShown] = useState(0)
   const [buyMode, setBuyMode] = useState<BuyMode>(1)
+  const [report, setReport] = useState(false)
   const [party, setParty] = useState<{ big: string; title: string; sub: string } | null>(null)
   const [tourAsk, setTourAsk] = useState(false)
   const [, setPulse] = useState(0)
@@ -469,7 +472,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           if (pass.notice) say(pass.notice)
         }
         if (to) {
-          setSelected(to)
+          if (!ctl.traveling()) setSelected(to)
           const mates = crewFor(stateRef.current, now).filter((c) => c.zoneId === to)
           const mate = mates[Math.floor(Math.random() * mates.length)]
           const line = mate ? quipFor(to, mate.name) ?? hostLine(to) : null
@@ -985,6 +988,12 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 const p = state.stations[item.id]
                 const isOpen = Boolean(p?.unlocked)
                 const busy = state.activeJob?.stationId === item.id || state.operatorJobs?.some((j) => j.stationId === item.id)
+                const broken = (state.smashed ?? []).includes(item.id)
+                const lv = p?.level ?? 0
+                const top = lv >= item.maxLevel
+                const price = isOpen && !top ? levelCost(item, lv) : 0
+                const ready = isOpen && !top && !broken && state.currency >= price
+                const icon: IconName = !isOpen ? "lock" : broken ? "wrench" : ready ? "up" : busy ? "bolt" : "star"
                 return (
                   <li key={item.id}>
                     <button
@@ -998,8 +1007,17 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                         if (canvas) ctl.lookAt(item.id, canvas.clientWidth, canvas.clientHeight)
                       }}
                     >
-                      <strong>{item.name}</strong>
-                      <span>{isOpen ? `Nv ${p?.level}/${item.maxLevel}${busy ? " · trabajando" : ""}${(state.smashed ?? []).includes(item.id) ? " · roto" : ""}` : unlockHint(IDLE_CONFIG, item)}</span>
+                      <span className={`hs-row-ic is-${icon}`}><PixelIcon name={icon} size={18} /></span>
+                      <span className="hs-row-main">
+                        <strong>{item.name}{isOpen ? <small> Nv {lv}/{item.maxLevel}</small> : null}</strong>
+                        {isOpen ? (
+                          <i className="hs-goal-bar"><b style={{ width: `${Math.round((lv / item.maxLevel) * 100)}%` }} /></i>
+                        ) : (
+                          <span>{noteFrom(unlockHint(IDLE_CONFIG, item)).sub ?? unlockHint(IDLE_CONFIG, item)}</span>
+                        )}
+                        {broken ? <span className="is-bad">Roto · arreglar 20</span> : busy ? <span className="is-busy">Trabajando</span> : null}
+                      </span>
+                      {isOpen ? <span className={`hs-row-cost ${ready ? "is-ready" : ""}`}>{top ? "MÁX" : <><PixelIcon name="coin" size={13} />{fmt(price)}</>}</span> : null}
                     </button>
                   </li>
                 )
@@ -1012,10 +1030,10 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           <div className="hs-sheet" role="dialog" aria-label="Seguridad">
             <header><h3>Seguridad</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
             {!state.stations.seguridad?.unlocked ? (
-              <p className="hs-summary">La rata entra desde el principio: tócala antes de que llegue a un puesto. Mono se contrata cuando Música llega al 12 y luego le compras el equipo.</p>
+              <p className="hs-summary hs-product"><PixelIcon name="rat" size={16} />Toca la rata antes de que llegue a un puesto · <PixelIcon name="shield" size={16} />Mono llega con Música Nv 12</p>
             ) : (
               <>
-                <p className="hs-summary">Cada pieza que lleva Mono sube la probabilidad de echar a la rata él solo. Tú puedes seguir tocándola.</p>
+                <p className="hs-summary hs-product"><PixelIcon name="shield" size={16} />Cada pieza: Mono echa más ratas solo · ratas echadas: <b>{meta.ratsStopped}</b></p>
                 <ul className="hs-gear">
                   {SECURITY_GEAR.map((item) => {
                     const owned = (state.gear ?? []).includes(item.id)
@@ -1037,10 +1055,11 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         {sheet === "tareas" && (
           <div className="hs-sheet" role="dialog" aria-label="Tareas del día">
             <header><h3>Tareas del día</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
-            <p className="hs-summary">Cambian cada día a medianoche.</p>
+            <p className="hs-summary hs-product"><PixelIcon name="clock" size={14} />Nuevas cada día a medianoche</p>
             <ul className="hs-tasks">
               {meta.daily.tasks.map((t) => (
                 <li key={t.id} className={t.claimed ? "is-done" : ""}>
+                  <span className="hs-row-ic"><PixelIcon name={TASK_ICON[t.kind]} size={18} /></span>
                   <div>
                     <strong>{t.label}</strong>
                     <i className="hs-goal-bar"><b style={{ width: `${Math.round((t.done / t.target) * 100)}%` }} /></i>
@@ -1088,7 +1107,16 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 <button type="button" className="hs-buy" onClick={() => setTourAsk(true)}><span>Irse de gira a {venueFor(meta.tours + 1).name}<small>Empiezas de nuevo con ventas ×{tourMultiplier(meta.tours + 1)}</small></span></button>
               )
             ) : (
-              <p className="hs-summary">Con Música al Nv {TOUR_LEVEL} podrás irte de gira: empiezas en otro local y todo vende más. Giras hechas: {meta.tours}.</p>
+              <p className="hs-summary hs-product"><PixelIcon name="lock" size={14} />Música Nv {TOUR_LEVEL} · empiezas en otro local y todo vende más · giras: <b>{meta.tours}</b></p>
+            )}
+            <h4 className="hs-sub">¿Algo falla?</h4>
+            {report ? (
+              <ReportBug
+                context={`${venueFor(meta.tours).name} · ${fmt(state.currency)} Loops · ${IDLE_CONFIG.stations.filter((st) => state.stations[st.id]?.unlocked).map((st) => `${st.name} ${state.stations[st.id]?.level}`).join(", ")} · pantalla ${typeof window === "undefined" ? "" : `${window.innerWidth}×${window.innerHeight}`}`}
+                onClose={() => setReport(false)}
+              />
+            ) : (
+              <button type="button" className="hs-ghost hs-report-open" onClick={() => setReport(true)}><PixelIcon name="alert" size={16} /> Avisar de un fallo o mandar una idea</button>
             )}
           </div>
         )}

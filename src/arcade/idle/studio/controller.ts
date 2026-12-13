@@ -55,6 +55,9 @@ export class StudioController {
   /** Sala donde el jugador tocó el zoom a mano: ahí se respeta su zoom. */
   manualZone: string | null = null
   private lastRender = 0
+  reducedMotion = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+  viewW = 390
+  viewH = 844
   selected: string | null = null
   /** Espacio del objetivo actual: ahí se dibuja la flecha. */
   goalZone: string | null = null
@@ -208,11 +211,20 @@ export class StudioController {
   }
 
   /** Zoom que pide la cámara sola: cerca dentro de una sala, más lejos al cruzar. */
-  autoK(cssW: number, dpr: number, base: number) {
+  /** Espacio al que va el personaje (o en el que está si no camina). */
+  destZone() {
     const p = this.player
     const dest = p.path.length ? p.path[p.path.length - 1]! : null
-    const destZone = dest ? zoneAt(dest.x + 0.0001, dest.y + 0.0001)?.id ?? null : this.currentZone
-    const traveling = p.path.length > 0 && destZone !== this.currentZone
+    return dest ? zoneAt(dest.x + 0.0001, dest.y + 0.0001)?.id ?? null : this.currentZone
+  }
+
+  /** Va de camino a otro espacio. */
+  traveling() {
+    return this.player.path.length > 0 && this.destZone() !== this.currentZone
+  }
+
+  autoK(cssW: number, dpr: number, base: number) {
+    const traveling = this.traveling()
     const zone = traveling || !this.currentZone ? null : zoneById(this.currentZone)
     if (!zone) return Math.max(2, base - Math.max(1, Math.round(dpr / 2)))
     const fit = (cssW * 0.85) / ((zone.w + zone.d) * 16)
@@ -368,6 +380,8 @@ export class StudioController {
   }
 
   render(ctx: CanvasRenderingContext2D, cssW: number, cssH: number, dpr: number, now: number) {
+    this.viewW = cssW
+    this.viewH = cssH
     const base = Math.max(2, Math.round((cssW < 520 ? 1.4 : 2) * dpr))
     if (!this.cam.k) this.cam.k = base
     const dt = this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0
@@ -376,7 +390,7 @@ export class StudioController {
       const want = this.autoK(cssW, dpr, base)
       const diff = want - this.cam.k
       if (diff !== 0) {
-        const next = Math.abs(diff) < 0.04 ? want : this.cam.k + diff * Math.min(1, dt * 3.2)
+        const next = Math.abs(diff) < 0.04 || this.reducedMotion ? want : this.cam.k + diff * Math.min(1, dt * 3.2)
         const before = this.cam.k / dpr
         const after = next / dpr
         const anchor = this.cam.follow ? this.toScreen(this.player.x + 0.5, this.player.y + 0.5, 20, before) : { x: cssW / 2, y: cssH * 0.4 }
@@ -705,9 +719,10 @@ export class StudioController {
       const pos = this.whoPos(b.who)
       if (!pos) continue
       const s = this.toScreen(pos.x + 0.5, pos.y + 0.5, 56, scale)
+      if (s.x < 0 || s.x > this.viewW || s.y < 60 || s.y > this.viewH) continue
       const age = now - b.born
       ctx.globalAlpha = age > 5800 ? Math.max(0, 1 - (age - 5800) / 700) : 1
-      bubble(ctx, s.x, s.y - 12, b.name, b.text)
+      bubble(ctx, s.x, s.y - 12, b.name, b.text, this.viewW)
       ctx.globalAlpha = 1
     }
     if (this.rat) {
@@ -771,12 +786,12 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number) {
 }
 
 /** Bocadillo blanco con nombre en negrita, como en un chat de hotel. */
-function bubble(ctx: CanvasRenderingContext2D, x: number, y: number, name: string, text: string) {
+function bubble(ctx: CanvasRenderingContext2D, x: number, y: number, name: string, text: string, viewW = Infinity) {
   ctx.font = "600 12px system-ui, sans-serif"
   const lines = wrap(ctx, `${name}: ${text}`, 170)
   const w = Math.min(190, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 18)
   const h = lines.length * 15 + 10
-  const bx = Math.round(x - w / 2)
+  const bx = Math.round(Math.max(8, Math.min(viewW - w - 8, x - w / 2)))
   const by = Math.round(y - h)
   ctx.fillStyle = "#101011"
   roundRect(ctx, bx - 2, by - 2, w + 4, h + 4, 9)
