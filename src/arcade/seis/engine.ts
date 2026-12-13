@@ -80,7 +80,7 @@ export const BASIC_SPECIALS: readonly Special[] = ['cambio', 'flor-blanca', 'dob
 const STACKERS: readonly Special[] = ['doble-jack', 'jack-gordo']
 const canStack = (id: number) => STACKERS.includes(cardOf(id).special as Special)
 /** Barra libre: the most cards one draw can take before giving up. */
-export const BARRA_MAX = 12
+export const BARRA_MAX = 6
 export function withRules(state: SeisState, rules: HouseRules) {
   if (rules.chain || rules.barra || rules.basic || rules.swap) state.rules = { ...(rules.chain ? { chain: true } : {}), ...(rules.barra ? { barra: true } : {}), ...(rules.basic ? { basic: true } : {}), ...(rules.swap ? { swap: true } : {}) }
   if (rules.basic) {
