@@ -1,3 +1,4 @@
+import { RoomShell } from './RoomShell'
 import { IDLE_CONFIG } from "./idle-config.ts"
 import type { DollLook } from "./doll-look.ts"
 import { HAIRS, SHIRTS, SKINS } from "./doll-look.ts"
@@ -23,7 +24,6 @@ import {
   anchorOf,
   canWalk,
   frontOf,
-  roomPolys,
   type Loadout,
   type RoomId,
   type RoomStyle,
@@ -116,20 +116,9 @@ export function StudioMap({
   const videoOn = activeId === "video"
   const deskSrc = musicLevel >= 2 || loadout.desk === "desk-studio" ? "/idle/habbo/desk-pro.png" : "/idle/habbo/desk.png"
   const chairSrc = loadout.chair === "chair-club" ? "/idle/habbo/chair-club.png" : "/idle/habbo/chair.png"
-  const plan = roomPolys(rooms)
   return (
     <div className={`studio-world is-pixel${activeId ? ` is-live is-${activeId}` : ""}`} style={{ width: WORLD_W, height: WORLD_H }}>
-      <svg className="hb-rooms" viewBox={`0 0 ${WORLD_W} ${WORLD_H}`}>
-        {plan.floors.map((poly) => (
-          <polygon key={poly.id} points={poly.points} fill={poly.fill} />
-        ))}
-        {plan.walls.map((poly) => (
-          <polygon key={poly.id} points={poly.points} fill={poly.fill} />
-        ))}
-        {plan.trim.map((poly) => (
-          <polygon key={poly.id} points={poly.points} fill={poly.fill} />
-        ))}
-      </svg>
+      <RoomShell rooms={rooms}/>
       <img
         className={`hb-sprite hb-desk${musicOn ? " is-on" : ""}${smashed.includes("music") ? " is-wreck" : ""}`}
         src={deskSrc}

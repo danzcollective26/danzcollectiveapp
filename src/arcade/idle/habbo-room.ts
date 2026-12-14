@@ -280,8 +280,9 @@ function shift(hex: string, amount: number) {
 
 export type RoomPoly = { id: string; points: string; fill: string }
 
-export function roomPolys(style: Record<RoomId, RoomStyle>): { floors: RoomPoly[]; walls: RoomPoly[]; trim: RoomPoly[] } {
+export function roomPolys(style: Record<RoomId, RoomStyle>): { floors: RoomPoly[]; floorTrim: RoomPoly[]; walls: RoomPoly[]; trim: RoomPoly[] } {
   const floors: RoomPoly[] = []
+  const floorTrim: RoomPoly[] = []
   const walls: RoomPoly[] = []
   const trim: RoomPoly[] = []
   const height = 96
@@ -298,7 +299,7 @@ export function roomPolys(style: Record<RoomId, RoomStyle>): { floors: RoomPoly[
       const clamped = Math.max(0.12, Math.min(0.88, v))
       const half = clamped <= 0.5 ? (clamped / 0.5) * hw : ((1 - clamped) / 0.5) * hw
       const yy = y + clamped * TH
-      trim.push({
+      floorTrim.push({
         id: `${id}:${name}`,
         points: `${x - half + 4},${yy} ${x + half - 4},${yy} ${x + half - 4},${yy + thick} ${x - half + 4},${yy + thick}`,
         fill,
@@ -310,7 +311,7 @@ export function roomPolys(style: Record<RoomId, RoomStyle>): { floors: RoomPoly[
       band(0.72, 2, shift(floor, -24), "p2")
     }
     if (pattern === 1) {
-      trim.push({
+      floorTrim.push({
         id: `${id}:grout`,
         points: `${x},${y + 6} ${x + hw - 8},${y + hh} ${x},${y + TH - 6} ${x - hw + 8},${y + hh}`,
         fill: shift(floor, -30),
@@ -370,7 +371,7 @@ export function roomPolys(style: Record<RoomId, RoomStyle>): { floors: RoomPoly[
     post(-30, "l")
     post(30, "r")
   }
-  return { floors, walls, trim }
+  return { floors, floorTrim, walls, trim }
 }
 
 function move(point: string | undefined, dx: number, dy: number) {

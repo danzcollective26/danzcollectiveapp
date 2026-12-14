@@ -414,3 +414,52 @@
   padding: 0 4px;
   pointer-events: none;
 }
+
+/* The studio owns its viewport so the catalogue, cash and exit stay within reach on phones. */
+.cast-screen,.danz-idle{position:fixed;inset:0;z-index:1100;min-height:0;height:100dvh;color:#f5ebd6;font-family:inherit}
+.cast-screen{display:block;overflow:auto;background:linear-gradient(110deg,#121a19e8,#151d1bae),url('/arcade/idle-studio-industrial.webp') center/cover}
+.cast-screen-card{margin:auto;padding:16px clamp(15px,3vw,26px) 20px;width:min(460px,100%);background:#121d1bef;border:1px solid #536054;border-radius:12px}
+.cast-heading{display:flex;align-items:center;justify-content:space-between}
+.cast-kicker{color:#daca9c;font-weight:800;letter-spacing:.13em}
+.cast-screen-card h1{font-size:clamp(25px,6vw,36px);line-height:1.04;margin:8px 0 12px}
+.cast-hero{position:relative;background:linear-gradient(125deg,#141c18aa,#1826219c),url('/arcade/idle-studio-industrial.webp') 50% 58%/cover;border-radius:8px;display:flex;justify-content:center;align-items:end;gap:14px;height:clamp(90px,18dvh,155px);overflow:hidden}
+.cast-avatar{height:92%;width:auto;object-fit:contain;image-rendering:pixelated}
+.cast-tee{width:49px;height:49px;object-fit:contain;align-self:center;background:#33413c;border-radius:5px}
+.cast-screen-card .danz-idle-go{width:100%;margin-top:12px}
+.cast-screen .swatch{width:32px;height:32px}
+.cast-screen .is-on{outline:2px solid #e5cf93;outline-offset:1px}
+.danz-idle{background:#121b1b}
+.danz-idle-top{display:grid;grid-template-columns:auto minmax(0,1fr) repeat(3,auto);gap:5px 7px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 7px max(8px,env(safe-area-inset-left));background:linear-gradient(105deg,#172624,#222823);border-bottom:1px solid #655d4d}
+.danz-idle-title h1{color:#f3dfb2;background:transparent;padding:0}
+.danz-idle-top .danz-idle-chip{grid-row:2;margin:0;font:650 11px/1.35 system-ui;color:#d4be91;align-self:center}
+.danz-idle-top .danz-idle-chip:first-of-type{grid-column:1/3}
+.danz-idle-top .danz-idle-chip:nth-of-type(2){grid-row:3;grid-column:1/-1;color:#ffb598}
+.danz-idle-top>button{grid-row:1;min-height:42px}
+.danz-idle-ghost{background:#273331;border:1px solid #49554c;border-radius:7px}
+.studio-view{min-height:0;background:radial-gradient(ellipse at 48% 48%,#3e453c,#222d2b 63%,#152022)}
+.danz-idle-bench{flex:0 1 clamp(148px,27dvh,235px);min-height:100px;border-top:2px solid #897b5e;background:#182321;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.danz-idle-balance{color:#d2c8af}
+.danz-idle-balance strong{color:#f4d18c}
+
+.studio-travel{display:flex;align-items:stretch;gap:6px;margin-bottom:8px}
+.studio-travel select{flex:1;min-width:0;background:#101b1a;border:1px solid #536054;border-radius:6px;color:#f5ebd6;padding:6px 10px;font:inherit}
+.studio-travel .danz-idle-go{margin:0;min-height:44px;width:auto;min-width:108px;padding:8px 13px}
+.danz-idle-top>.danz-idle-flower{grid-area:1/1}
+.danz-idle-top>.danz-idle-title{grid-area:1/2}
+.danz-idle-top>button:nth-last-child(3){grid-column:3}
+.danz-idle-top>button:nth-last-child(2){grid-column:4}
+.danz-idle-top>button:last-child{grid-column:5}
+
+.danz-idle-top>.studio-order-link{grid-area:2/3/3/6;justify-self:end;min-height:32px;background:transparent;color:#ead19d;border:0;text-align:right;font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.studio-book{width:min(440px,calc(100% - 24px));max-height:85dvh;overflow:auto;margin:auto;padding:20px;border:1px solid #857759;border-radius:12px;background:#192522;color:#f2e9d8;box-shadow:0 12px 50px #000a}
+.studio-book::backdrop{background:#080e0edf}
+.studio-book header,.studio-book li{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.studio-book header small,.studio-book li b{font-size:11px;color:#dac394}
+.studio-book h2{margin:2px 0;font-size:26px}
+.studio-book header button{background:#34413b;color:#f2e9d8;border:1px solid #606b5e;border-radius:6px;padding:8px 12px}
+.studio-book p,.studio-book li span{color:#c3ccbf;font-size:13px;line-height:1.45}
+.studio-book ol{margin:0;padding:0;list-style:none}
+.studio-book li{padding:10px 0;border-top:1px solid #3e4c42}
+.studio-book li strong,.studio-book li span{display:block}
+.studio-book li[data-active=true] strong{color:#e9cf87}
+.studio-book li b{white-space:nowrap}

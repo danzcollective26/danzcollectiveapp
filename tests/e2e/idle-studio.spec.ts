@@ -1,0 +1,28 @@
+import { expect, test } from '@playwright/test'
+
+test('fresh studio produces four USBs, ships the first commission and restores the balance', async ({ page }) => {
+  test.setTimeout(110_000)
+  await page.addInitScript(() => localStorage.setItem('danz-yeppo-welcome-v1','done'))
+  await page.goto('/test?seccion=arcade&juego=idle-studio')
+  await page.getByRole('button', { name: 'Entrar al estudio' }).click()
+  await page.getByRole('button', { name: /Encargo 1\/5/ }).click()
+  const book = page.getByRole('dialog', { name: 'Primera colección' })
+  await expect(book.getByRole('listitem')).toHaveCount(5)
+  await expect(book).toContainText('Maqueta para el sello')
+  await book.getByRole('button', { name: 'Cerrar' }).click()
+  const station = page.getByRole('combobox', { name: 'Puesto de trabajo' })
+  await station.selectOption('music')
+  await page.getByRole('button', { name: 'Grabar', exact: true }).click()
+  const stock = () => page.evaluate(() => JSON.parse(localStorage.getItem('danz-idle-prototype-v1') || '{}'))
+  await expect.poll(async () => (await stock()).goods?.length ?? 0, { timeout: 60_000 }).toBeGreaterThanOrEqual(4)
+  await station.selectOption('envios')
+  await page.getByRole('button', { name: 'Empaquetar', exact: true }).click()
+  await expect.poll(async () => (await stock()).ordersDone ?? [], { timeout: 25_000 }).toContain('maqueta')
+  await page.getByRole('button', { name: /Colección · 1\/5/ }).click()
+  await expect(book).toContainText('Entregado')
+  await book.getByRole('button', { name: 'Cerrar' }).click()
+  const balance = (await stock()).currency
+  expect(balance).toBeGreaterThanOrEqual(32)
+  await page.reload()
+  await expect(page.locator('.danz-idle-balance strong')).toContainText(String(balance))
+})

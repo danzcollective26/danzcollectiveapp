@@ -219,3 +219,14 @@ test('balance: no playable fighter wins under 40% or over 60% of CPU-vs-CPU matc
     }
   }
 })
+
+test('direct sweep works while retreating and selects an air kick once airborne', () => {
+  const match = createClash({ p1: 'chicharro', p2: 'mesm', training: true })
+  const f = match.fighters[0]
+  stepClash(match, [{ ...NO_INPUT, x: -1, low: true }, NO_INPUT])
+  assert.equal(f.move, 'low')
+  const air = createClash({ p1: 'chicharro', p2: 'mesm', training: true })
+  stepClash(air, [{ ...NO_INPUT, y: -1 }, NO_INPUT])
+  stepClash(air, [{ ...NO_INPUT, low: true }, NO_INPUT])
+  assert.equal(air.fighters[0].move, 'air')
+})

@@ -1,5 +1,9 @@
 import { IDLE_CONFIG, stationById, type IdleConfig } from "./idle-config.ts"
+<<<<<<< HEAD
 import { PRODUCERS, productName, productTier, productValue, type Good } from "./products.ts"
+=======
+import { productName, type Good } from "./products.ts"
+>>>>>>> origin/feature/arcade-arte-movimiento
 
 export type StudioOrder = {
   id: string
@@ -22,6 +26,7 @@ export const STUDIO_ORDERS: StoryOrder[] = [
   { id: "single", title: "Single del sello", stationId: "sello", count: 4, reward: 32 },
 ]
 
+<<<<<<< HEAD
 /** Encargos que se repiten cuando ya no quedan de historia. */
 const ROUND_TITLES: Record<string, string> = {
   music: "Sesión para una fiesta",
@@ -30,6 +35,9 @@ const ROUND_TITLES: Record<string, string> = {
   print: "Merch para un bolo",
   sello: "Lanzamiento del mes",
 }
+=======
+type StationSlice = Record<string, { unlocked?: boolean; level?: number } | undefined>
+>>>>>>> origin/feature/arcade-arte-movimiento
 
 type StationSlice = Record<string, { unlocked?: boolean; level?: number } | undefined>
 
@@ -41,6 +49,7 @@ function pieceValue(stations: StationSlice, stationId: string): { name: string; 
 /** El encargo que toca ahora: primero los de historia, luego rondas que se repiten. */
 export function currentOrder(stations: StationSlice, done: string[] | undefined, round = 0, config: IdleConfig = IDLE_CONFIG): StudioOrder | null {
   const closed = new Set(done ?? [])
+<<<<<<< HEAD
   const story = STUDIO_ORDERS.find((order) => !closed.has(order.id) && stationById(config, order.stationId) && stations[order.stationId]?.unlocked)
   if (story) {
     const piece = pieceValue(stations, story.stationId)
@@ -71,4 +80,22 @@ export function shipToOrder(
   const next = have + shipped.filter((good) => good.stationId === order.stationId).length
   if (next < order.count) return { have: next, filled: null }
   return { have: 0, filled: order }
+=======
+  const order = STUDIO_ORDERS.find((order) => {
+    if (closed.has(order.id)) return false
+    const station = stationById(config, order.stationId)
+    return Boolean(station && stations[order.stationId]?.unlocked)
+  })
+  if (!order) return null
+  return { ...order, product: productName(order.stationId, stations[order.stationId]?.level ?? 1) }
+}
+
+export function orderBonus(stations: StationSlice, done: string[] | undefined, shipped: Good[]): { id: string; reward: number; title: string } | null {
+  const order = currentOrder(stations, done)
+  if (!order) return null
+  // Every stocked piece from this workshop counts, including intermediate collections.
+  const matching = shipped.filter(good => good.stationId === order.stationId).length
+  if (matching < order.count) return null
+  return { id: order.id, reward: order.reward, title: order.title }
+>>>>>>> origin/feature/arcade-arte-movimiento
 }
