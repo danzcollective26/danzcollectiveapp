@@ -10,7 +10,7 @@ export type StationConfig = {
   playable: boolean
   startsUnlocked: boolean
   maxLevel: number
-  /** Coste de pasar del nivel L al L+1: baseCost × L. Crece en cada nivel. */
+  /** Base del coste de subir: ver levelCost (0,4 × base × L × 1,05^(L−1)). */
   baseCost: number
   payout: number
   payoutPerLevel: number

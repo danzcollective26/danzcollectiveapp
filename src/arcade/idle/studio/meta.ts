@@ -1,0 +1,412 @@
+/**
+ * Capa de «meta-juego» del estudio: ganar fuera, hitos ×2, tareas del día,
+ * colección, giras (prestigio) y color de pared. Se guarda aparte de la
+ * partida para no tocar el formato ya probado de idle-storage.
+ */
+import { IDLE_CONFIG, type IdleConfig } from "../idle-config.ts"
+import { jobDuration, levelCost, type IdleState } from "../idle-engine.ts"
+import { PRODUCERS, productName, productTier, productValue, unlockedOperators, type Good } from "../products.ts"
+import { hashString } from "./pixel.ts"
+
+export const META_KEY = "danz-idle-meta-v1"
+export const MILESTONE_LEVELS = [10, 25, 50] as const
+export const TOUR_LEVEL = 60
+
+export type TaskKind = "make" | "pack" | "rat" | "upgrade"
+export type DailyTask = { id: string; kind: TaskKind; target: number; done: number; reward: number; claimed: boolean; label: string }
+
+export type Meta = {
+  v: 1
+  /** Última vez que se vio el estudio (reloj del sistema, ms). */
+  lastSeen: number
+  /** Giras hechas: cada una multiplica lo que se cobra. */
+  tours: number
+  /** Piezas fabricadas alguna vez. */
+  collection: string[]
+  /** Color de pared elegido. */
+  wall: number
+  daily: { day: string; tasks: DailyTask[] }
+  /** Hitos ya celebrados: id del puesto → nivel. */
+  celebrated: Record<string, number>
+  ratsStopped: number
+  sound: boolean
+  /** Ya hizo (o saltó) la primera partida guiada. */
+  guided: boolean
+  /** Contadores de toda la vida (no se borran con la gira). */
+  stats: Stats
+  /** Logros ya cobrados. */
+  logros: string[]
+  /** Adornos puestos en los rincones: id del rincón → id del objeto. */
+  deco: Record<string, string>
+}
+
+export type Stats = { make: number; pack: number; rat: number; upgrade: number; tips: number; vip: number }
+const STAT_KEYS = ["make", "pack", "rat", "upgrade", "tips", "vip"] as const
+
+export function createMeta(now: number): Meta {
+  return { v: 1, lastSeen: now, tours: 0, collection: [], wall: 0, daily: { day: "", tasks: [] }, celebrated: {}, ratsStopped: 0, sound: true, guided: false, stats: { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0, vip: 0 }, logros: [], deco: {} }
+}
+
+type Store = Pick<Storage, "getItem" | "setItem">
+
+const isNum = (v: unknown, max = 1e15): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max
+
+export function parseMeta(raw: unknown, now: number): Meta {
+  const base = createMeta(now)
+  if (!raw || typeof raw !== "object") return base
+  const r = raw as Record<string, unknown>
+  const tasks = Array.isArray((r.daily as Record<string, unknown> | undefined)?.tasks)
+    ? ((r.daily as { tasks: unknown[] }).tasks.filter((t) => t && typeof t === "object") as DailyTask[])
+        .filter((t) => typeof t.id === "string" && isNum(t.target, 1e6) && isNum(t.done, 1e6) && isNum(t.reward, 1e9) && typeof t.label === "string")
+        .slice(0, 3)
+    : []
+  const celebrated: Record<string, number> = {}
+  if (r.celebrated && typeof r.celebrated === "object") {
+    for (const [k, v] of Object.entries(r.celebrated as Record<string, unknown>)) if (isNum(v, 100)) celebrated[k.slice(0, 24)] = v
+  }
+  return {
+    v: 1,
+    lastSeen: isNum(r.lastSeen) ? r.lastSeen : now,
+    tours: isNum(r.tours, 99) ? Math.floor(r.tours) : 0,
+    collection: Array.isArray(r.collection) ? r.collection.filter((x): x is string => typeof x === "string").slice(0, 200) : [],
+    wall: isNum(r.wall, 20) ? Math.floor(r.wall) : 0,
+    daily: { day: typeof (r.daily as Record<string, unknown> | undefined)?.day === "string" ? String((r.daily as { day: string }).day).slice(0, 12) : "", tasks },
+    celebrated,
+    ratsStopped: isNum(r.ratsStopped, 1e6) ? Math.floor(r.ratsStopped) : 0,
+    sound: r.sound === false ? false : true,
+    guided: r.guided === true,
+    stats: parseStats(r.stats),
+    logros: Array.isArray(r.logros) ? r.logros.filter((x): x is string => typeof x === "string").slice(0, 60) : [],
+    deco: parseDeco(r.deco),
+  }
+}
+
+function parseDeco(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!raw || typeof raw !== "object") return out
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 40)) {
+    if (typeof v === "string" && /^[a-z]+:\d$/.test(k) && v.length <= 24) out[k] = v
+  }
+  return out
+}
+
+function parseStats(raw: unknown): Stats {
+  const out: Stats = { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0, vip: 0 }
+  if (!raw || typeof raw !== "object") return out
+  const r = raw as Record<string, unknown>
+  for (const k of STAT_KEYS) {
+    const v = r[k]
+    if (isNum(v, 1e9)) out[k] = Math.floor(v)
+  }
+  return out
+}
+
+export function loadMeta(storage: Store, now: number): Meta {
+  try {
+    const raw = storage.getItem(META_KEY)
+    return parseMeta(raw ? JSON.parse(raw) : null, now)
+  } catch {
+    return createMeta(now)
+  }
+}
+
+export function saveMeta(storage: Store, meta: Meta) {
+  try {
+    storage.setItem(META_KEY, JSON.stringify(meta))
+  } catch {
+    /* sin guardado */
+  }
+}
+
+// ---------- multiplicadores ----------
+
+/** ×2 por cada hito (10, 25, 50) que el puesto ya ha pasado. */
+export function stationMultiplier(level: number): number {
+  return MILESTONE_LEVELS.reduce((m, at) => (level >= at ? m * 2 : m), 1)
+}
+
+export function tourMultiplier(tours: number): number {
+  return 1 + tours * 0.5
+}
+
+/** Siguiente hito ×2 de un puesto, o null si ya los tiene todos. */
+export function nextMilestone(level: number): number | null {
+  return MILESTONE_LEVELS.find((at) => level < at) ?? null
+}
+
+// ---------- puestos de apoyo: Cocina, Sala y Seguridad ----------
+
+function supportLevel(state: IdleState, id: string): number {
+  const p = state.stations[id]
+  return p?.unlocked ? Math.max(0, p.level) : 0
+}
+
+/** Cocina: el equipo come bien y vende más. +4 % por nivel (Nv 8 → +32 %). */
+export function kitchenBoost(level: number): number {
+  return Math.max(0, level) * 0.04
+}
+
+/** Sala: cada visita deja propina. Crece con el nivel de la Sala y con tu mejor producto. */
+export function salaTip(state: IdleState, meta: Meta): number {
+  const sala = supportLevel(state, "sala")
+  if (sala <= 0) return 0
+  let best = 1
+  for (const id of PRODUCERS) {
+    const p = state.stations[id]
+    if (p?.unlocked) best = Math.max(best, productTier(p.level))
+  }
+  return Math.round(sala * productValue(best as 1 | 2 | 3) * 0.6 * tourMultiplier(meta.tours))
+}
+
+/** Seguridad: cámaras y timbre. La rata tarda más en llegar: +1,5 s por nivel. */
+export function ratWarnMs(state: IdleState, base = 9_000): number {
+  return base + supportLevel(state, "seguridad") * 1_500
+}
+
+/** Loops extra al vender en Envíos: el ×2 del puesto de cada pieza, la Cocina y la gira. */
+export function packBonus(packed: Good[], state: IdleState, meta: Meta): number {
+  const boost = tourMultiplier(meta.tours) * (1 + kitchenBoost(supportLevel(state, "cocina")))
+  let extra = 0
+  for (const good of packed) {
+    const level = state.stations[good.stationId]?.level ?? 1
+    const value = productValue(good.tier)
+    extra += value * stationMultiplier(level) * boost - value
+  }
+  return Math.round(extra)
+}
+
+// ---------- ganar fuera ----------
+
+/** Horas máximas que cuenta el estudio mientras no estás. Envíos las amplía. */
+export function offlineCapHours(state: IdleState): number {
+  const envios = state.stations.envios?.level ?? 1
+  return Math.min(8, 2 + Math.floor(envios / 15))
+}
+
+/** Loops por minuto que hace el estudio solo (fuera de la app). */
+export function offlineRate(state: IdleState, meta: Meta, config: IdleConfig = IDLE_CONFIG): number {
+  const crewed = new Set(unlockedOperators(state.stations).map((op) => op.stationId))
+  // fuera solo trabaja de verdad quien lleva el puesto; tu mesa favorita avanza poco
+  let best = 0
+  let rate = 0
+  for (const id of PRODUCERS) {
+    const p = state.stations[id]
+    if (!p?.unlocked || p.level < 1) continue
+    if ((state.smashed ?? []).includes(id)) continue
+    const perJob = productValue(productTier(p.level)) * stationMultiplier(p.level)
+    const full = perJob * (60_000 / Math.max(500, jobDuration(config, id, p.level)))
+    if (crewed.has(id)) rate += full * 0.06
+    best = Math.max(best, full)
+  }
+  rate += best * 0.015
+  return rate * tourMultiplier(meta.tours) * (1 + kitchenBoost(supportLevel(state, "cocina")))
+}
+
+export function offlineEarnings(state: IdleState, meta: Meta, now: number, config: IdleConfig = IDLE_CONFIG): { minutes: number; loops: number; capped: boolean } {
+  const away = Math.max(0, now - meta.lastSeen)
+  if (away < 90_000) return { minutes: 0, loops: 0, capped: false }
+  const capMs = offlineCapHours(state) * 3_600_000
+  const counted = Math.min(away, capMs)
+  const minutes = Math.floor(counted / 60_000)
+  return { minutes, loops: Math.floor(offlineRate(state, meta, config) * minutes), capped: away > capMs }
+}
+
+// ---------- tareas del día ----------
+
+export function dayKey(now: number): string {
+  const d = new Date(now)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
+const POOL: Array<{ kind: TaskKind; label: (n: number) => string; base: number }> = [
+  { kind: "make", label: (n) => `Fabrica ${n} piezas`, base: 12 },
+  { kind: "pack", label: (n) => `Cobra ${n} cajas en Envíos`, base: 4 },
+  { kind: "rat", label: (n) => (n === 1 ? "Echa a la rata 1 vez" : `Echa a la rata ${n} veces`), base: 2 },
+  { kind: "upgrade", label: (n) => `Mejora puestos ${n} veces`, base: 3 },
+]
+
+export function dailyTasks(day: string, state: IdleState, config: IdleConfig = IDLE_CONFIG): DailyTask[] {
+  const level = state.stations.music?.level ?? 1
+  const reward = config === IDLE_CONFIG ? dailyBase(state) : (() => {
+    const music = config.stations.find((s) => s.id === "music")
+    return music ? Math.max(20, Math.round(levelCost(music, level) * 0.9)) : 20
+  })()
+  const seed = hashString(day)
+  const order = [...POOL].sort((a, b) => ((hashString(a.kind + seed) % 97) - (hashString(b.kind + seed) % 97)))
+  return order.slice(0, 3).map((item, i) => {
+    const target = item.base + (seed % 3) * (item.kind === "rat" ? 0 : 1) + Math.floor(level / 20)
+    return { id: `${day}:${item.kind}`, kind: item.kind, target, done: 0, reward: reward + i * 5, claimed: false, label: item.label(target) }
+  })
+}
+
+/** Renueva las tareas si ha cambiado el día. */
+export function freshDaily(meta: Meta, state: IdleState, now: number): Meta {
+  const day = dayKey(now)
+  if (meta.daily.day === day && meta.daily.tasks.length) return meta
+  return { ...meta, daily: { day, tasks: dailyTasks(day, state) } }
+}
+
+export function progressDaily(meta: Meta, kind: TaskKind, amount = 1): Meta {
+  meta = { ...meta, stats: { ...meta.stats, [kind]: meta.stats[kind] + amount } }
+  let changed = false
+  const tasks = meta.daily.tasks.map((t) => {
+    if (t.kind !== kind || t.done >= t.target) return t
+    changed = true
+    return { ...t, done: Math.min(t.target, t.done + amount) }
+  })
+  return changed ? { ...meta, daily: { ...meta.daily, tasks } } : meta
+}
+
+// ---------- logros ----------
+
+export type LogroIcon = "box" | "coin" | "up" | "rat" | "person" | "star" | "trophy" | "stamp" | "disc" | "sofa"
+export type Logro = { id: string; icon: LogroIcon; label: string; target: number; reward: number; value: (meta: Meta, state: IdleState) => number }
+
+const opened = (state: IdleState) => IDLE_CONFIG.stations.filter((st) => state.stations[st.id]?.unlocked).length
+const maxProducer = (state: IdleState) => Math.max(0, ...[...PRODUCERS].map((id) => state.stations[id]?.level ?? 0))
+
+/** Logros para siempre: cada uno se cobra una vez. Premios en Loops del juego, nunca DANZPOINTS. */
+export const LOGROS: Logro[] = [
+  { id: "make-10", icon: "box", label: "Fabrica 10 piezas", target: 10, reward: 60, value: (m) => m.stats.make },
+  { id: "pack-10", icon: "coin", label: "Cobra 10 cajas en Envíos", target: 10, reward: 120, value: (m) => m.stats.pack },
+  { id: "open-4", icon: "star", label: "Abre 4 espacios", target: 4, reward: 200, value: (_m, s) => opened(s) },
+  { id: "rat-5", icon: "rat", label: "Echa 5 ratas", target: 5, reward: 300, value: (m) => m.ratsStopped },
+  { id: "up-50", icon: "up", label: "Compra 50 mejoras", target: 50, reward: 500, value: (m) => m.stats.upgrade },
+  { id: "make-150", icon: "box", label: "Fabrica 150 piezas", target: 150, reward: 900, value: (m) => m.stats.make },
+  { id: "tips-20", icon: "person", label: "Cobra 20 propinas en la Sala", target: 20, reward: 1_200, value: (m) => m.stats.tips },
+  { id: "open-all", icon: "stamp", label: "Abre todo el estudio", target: IDLE_CONFIG.stations.filter((st) => st.playable).length, reward: 2_500, value: (_m, s) => opened(s) },
+  { id: "vip-5", icon: "star", label: "Atiende a 5 fans VIP", target: 5, reward: 1_500, value: (m) => m.stats.vip },
+  { id: "deco-6", icon: "sofa", label: "Decora 6 rincones", target: 6, reward: 5_000, value: (m) => Object.keys(m.deco).length },
+  { id: "crew-1", icon: "person", label: "Ficha a alguien (un puesto a Nv 30)", target: 30, reward: 4_000, value: (_m, s) => maxProducer(s) },
+  { id: "pack-200", icon: "coin", label: "Cobra 200 cajas", target: 200, reward: 8_000, value: (m) => m.stats.pack },
+  { id: "rat-30", icon: "rat", label: "Echa 30 ratas", target: 30, reward: 10_000, value: (m) => m.ratsStopped },
+  { id: "pieces-all", icon: "disc", label: "Completa la colección", target: 0, reward: 20_000, value: (m) => m.collection.length },
+  { id: "tour-1", icon: "trophy", label: "Sal de gira", target: 1, reward: 25_000, value: (m) => m.tours },
+]
+
+export type LogroView = { logro: Logro; have: number; target: number; done: boolean; claimed: boolean; reward: number }
+
+/** Lo que vale una tarea del día ahora mismo (sigue el precio de mejorar Música). */
+function dailyBase(state: IdleState): number {
+  const music = IDLE_CONFIG.stations.find((s) => s.id === "music")
+  const level = state.stations.music?.level ?? 1
+  return music ? Math.max(20, Math.round(levelCost(music, level) * 0.9)) : 20
+}
+
+/** El premio de un logro nunca se queda corto: como mínimo, lo que dan unas tareas del día. */
+export function logroReward(logro: Logro, state: IdleState): number {
+  const rank = Math.max(0, LOGROS.indexOf(logro))
+  return Math.max(logro.reward, Math.round(dailyBase(state) * (1 + rank * 0.25)))
+}
+
+export function logroViews(meta: Meta, state: IdleState): LogroView[] {
+  const pieces = allPieces().length
+  return LOGROS.map((logro) => {
+    const target = logro.id === "pieces-all" ? pieces : logro.target
+    const have = Math.min(target, logro.value(meta, state))
+    const claimed = meta.logros.includes(logro.id)
+    return { logro, have, target, done: have >= target, claimed, reward: logroReward(logro, state) }
+  })
+}
+
+export function claimLogro(meta: Meta, state: IdleState, id: string): { meta: Meta; reward: number } {
+  const view = logroViews(meta, state).find((v) => v.logro.id === id)
+  if (!view || view.claimed || !view.done) return { meta, reward: 0 }
+  return { meta: { ...meta, logros: [...meta.logros, id] }, reward: view.reward }
+}
+
+export function claimTask(meta: Meta, id: string): { meta: Meta; reward: number } {
+  const task = meta.daily.tasks.find((t) => t.id === id)
+  if (!task || task.claimed || task.done < task.target) return { meta, reward: 0 }
+  const tasks = meta.daily.tasks.map((t) => (t.id === id ? { ...t, claimed: true } : t))
+  return { meta: { ...meta, daily: { ...meta.daily, tasks } }, reward: task.reward }
+}
+
+// ---------- colección ----------
+
+export type CollectionItem = { stationId: string; name: string; tier: 1 | 2 | 3 }
+
+/** Todas las piezas que se pueden fabricar, por puesto. */
+export function allPieces(): CollectionItem[] {
+  const out: CollectionItem[] = []
+  for (const id of PRODUCERS) {
+    const seen = new Set<string>()
+    for (let level = 1; level <= 60; level++) {
+      const name = productName(id, level)
+      if (seen.has(name)) continue
+      seen.add(name)
+      out.push({ stationId: id, name, tier: productTier(level) })
+    }
+  }
+  return out
+}
+
+export function collect(meta: Meta, name: string | null): Meta {
+  if (!name || meta.collection.includes(name)) return meta
+  return { ...meta, collection: [...meta.collection, name] }
+}
+
+// ---------- giras ----------
+
+export const VENUES = [
+  { name: "Estudio", scene: "estudio", stripe: "#d9ff6b", sky: ["#191325", "#0d0b12"] },
+  { name: "Ibiza", scene: "ibiza", stripe: "#6ad7ff", sky: ["#3a1f4a", "#1a1030"] },
+  { name: "Sótano", scene: "sotano", stripe: "#ff6bb5", sky: ["#1f0f18", "#0c070a"] },
+  { name: "Azotea", scene: "azotea", stripe: "#f2c230", sky: ["#152033", "#0a0f19"] },
+] as const
+
+export function venueFor(tours: number) {
+  return VENUES[tours % VENUES.length]!
+}
+
+export function canTour(state: IdleState): boolean {
+  return (state.stations.music?.level ?? 0) >= TOUR_LEVEL
+}
+
+// ---------- pared ----------
+
+export const WALLS = [
+  { name: "Crema", right: "#ebe6dc", left: "#d9d3c7" },
+  { name: "Lila", right: "#d8cfe8", left: "#c6bcda" },
+  { name: "Menta", right: "#d3e8dc", left: "#bfd8ca" },
+  { name: "Rosa", right: "#f0d6df", left: "#e2c2ce" },
+  { name: "Noche", right: "#4a4658", left: "#3d394a" },
+] as const
+
+// ---------- rata ----------
+
+/** Espera hasta la siguiente rata: más tranquila al principio. */
+export function raidDelay(state: IdleState, roll: number): number {
+  const level = state.stations.music?.level ?? 1
+  if (level < 5) return 150_000 + roll * 60_000
+  if (level < 15) return 100_000 + roll * 40_000
+  return 60_000 + roll * 30_000
+}
+
+/** Premio por echar a la rata a tiempo. */
+export function ratReward(state: IdleState): number {
+  return 5 + Math.floor((state.stations.music?.level ?? 1) / 2)
+}
+
+// ---------- primera partida guiada ----------
+
+export type GuideStep = { step: 1 | 2 | 3; target: "work" | "goal" | "buy"; text: string }
+
+/**
+ * Tres pasos para quien empieza: grabar, cobrar en Envíos y mejorar.
+ * Devuelve null en cuanto el jugador ya ha mejorado algo (o lo saltó).
+ */
+export function guideStep(state: IdleState, meta: Meta, selected: string): GuideStep | null {
+  if (meta.guided) return null
+  const upgraded = Object.values(state.stations).some((p) => p.unlocked && p.level > 1)
+  if (upgraded) return null
+  const goods = state.goods?.length ?? 0
+  const packed = (state.stations.envios?.jobsCompleted ?? 0) > 0
+  if (!packed && state.currency === 0) {
+    if (goods === 0) return { step: 1, target: "work", text: "Pulsa aquí: tu personaje va a la mesa y graba" }
+    if (goods < 4) return { step: 1, target: "work", text: `Graba ${4 - goods} más: cada 4 hacen una caja` }
+    if (selected !== "envios") return { step: 2, target: "goal", text: "Ya tienes una caja. Toca aquí para ir a Envíos" }
+    return { step: 2, target: "work", text: "Empaqueta y cobra tus primeros Loops" }
+  }
+  return { step: 3, target: "buy", text: "Mejora: trabaja más rápido y gana más" }
+}
