@@ -109,6 +109,46 @@ for o in col.all_objects:
         if md.type == 'SOLIDIFY' and md.use_flip_normals:
             md.thickness *= (1.6 if any(k in o.name for k in FINE) else OUTK)
 
+# Arcade look (--style plain keeps the original model's colours): purple tee, black denim, red trainers,
+# shadows tinted violet instead of grey, and black sunglasses with a gold rim.
+STYLE = arg('--style', 'cool')
+def set_base(name, rgb):
+    for n in bpy.data.materials[name].node_tree.nodes:
+        if n.type == 'MIX' and n.blend_type == 'MULTIPLY':
+            a = next(i for i in n.inputs if i.name == 'A' and i.enabled); a.default_value = (*rgb, 1)
+def tint_shadows(name, dark, mid):
+    for n in bpy.data.materials[name].node_tree.nodes:
+        if n.type == 'VALTORGB':
+            e = n.color_ramp.elements; e[0].color = (*dark, 1); e[1].color = (*mid, 1)
+def flat_mat(name, rgb):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+    o = nt.nodes.new('ShaderNodeOutputMaterial'); em = nt.nodes.new('ShaderNodeEmission'); em.inputs['Color'].default_value = (*rgb, 1)
+    nt.links.new(em.outputs[0], o.inputs['Surface']); return m
+if STYLE == 'cool':
+    for name, rgb in (('TK_tee_mk', (0.24, 0.08, 0.60)), ('TK_jeans_mk', (0.07, 0.07, 0.11)), ('TK_shoe_mk', (0.95, 0.12, 0.18)), ('TK_sole_mk', (1.0, 1.0, 1.0))):
+        set_base(name, rgb)
+    for name in ('TK_tee_mk', 'TK_jeans_mk', 'TK_shoe_mk', 'TK_sole_mk', 'TK_skin_mk', 'TK_hand_mk', 'TK_hair_mk', 'TK_gold'):
+        tint_shadows(name, (0.36, 0.28, 0.52), (0.62, 0.56, 0.72))
+    hr0 = bpy.data.objects['MK_head_rig']; outline = bpy.data.materials['TK_outline']
+    lens, rim = flat_mat('MM_lens', (0.015, 0.012, 0.03)), flat_mat('MM_rim', (1.0, 0.72, 0.12))
+    glint = flat_mat('MM_glint', (0.85, 0.95, 1.0))
+    def part(name, loc, size, mat, outl=True, prim='cube'):
+        if prim == 'cube': bpy.ops.mesh.primitive_cube_add(size=1)
+        else: bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.5)
+        o = bpy.context.active_object; o.name = name; o.scale = size; bpy.ops.object.transform_apply(scale=True)
+        o.data.materials.append(mat)
+        if prim != 'cube': bpy.ops.object.shade_smooth()
+        if outl:
+            o.data.materials.append(outline)
+            sd = o.modifiers.new('Outline', 'SOLIDIFY'); sd.thickness = 0.004; sd.use_flip_normals = True; sd.material_offset = 1; sd.offset = 1
+        for c in o.users_collection: c.objects.unlink(o)
+        col.objects.link(o); o.parent = hr0; o.location = loc; return o
+    for sx in (1, -1):
+        part(f'MM_lens_{sx}', (sx * 0.039, -0.090, 0.162), (0.078, 0.024, 0.050), lens, prim='sphere')
+        part(f'MM_glint_{sx}', (sx * 0.039 - 0.016, -0.1035, 0.174), (0.020, 0.003, 0.006), glint, outl=False, prim='sphere')
+        part(f'MM_arm_{sx}', (sx * 0.084, -0.045, 0.168), (0.006, 0.09, 0.008), rim)
+    part('MM_bridge', (0, -0.094, 0.171), (0.020, 0.008, 0.008), rim)
+
 # Height of the model in its guard rest pose.
 bpy.context.view_layer.update()
 def bounds():

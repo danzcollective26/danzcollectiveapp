@@ -1127,3 +1127,17 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** ninguno en la partida; solo cambia la vista de resultado. La pausa queda igual.
 - **Pruebas:** build, `npm test` 374/374, Playwright mike + test-lab 9/9, captura móvil 390×844 con una derrota forzada temporalmente (ya quitada). Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM21.
+
+### MM22 · MIKE&MONEY · Mike con estilo, más gracia y cosas típicas (14/12/2026)
+- **Petición:** «Más gracias y cosas típicas estarían bien, y que el muñeco tenga un estilo molón así se ve un poco cutre».
+- **Antes:** Mike llevaba sudadera blanca, vaqueros y zapatillas blancas con sombras grises (se veía lavado). Los zombis tenían frases genéricas y Mike no hablaba.
+- **Cambio:**
+  - Mike (mismo modelo TEKNO K.O., se renderiza con `mike_tekno.py --style cool`): gafas de sol negras con montura dorada y brillo, sudadera morada, pantalón negro, zapatillas rojas con suela blanca y sombras teñidas de violeta. Conserva barba, pelo y cadena de oro. `--style plain` vuelve al look original.
+  - Frases de zombi propias de cada ciudad (`CITY_QUIPS`, 35 % de las veces): caña, Bonometro, Bernabéu, «en mis tiempos esto era campo»; en Pekín «¡Ni hao!», pato laqueado, pagar con QR…
+  - Mike también habla (`MIKE_LINES`, máximo una frase cada 7 s): al subir de nivel, cada 60 € recogidos y con poca vida.
+  - Puestos típicos con su frase: churrería (cura), terraza y quiosco en Madrid; rickshaw y bicis compartidas en Pekín. Comparten una pausa de 18 s para no saturar.
+  - Situaciones nuevas: «TERRACEO: ¿ME INVITAS A UNA CAÑA?», «SAN ISIDRO: ¡TODOS DE CHULAPOS!», «INFLUENCERS EN WANGFUJING» y «MERCADO NOCTURNO: ¡REGATEA!».
+  - Portada del menú regenerada con el Mike nuevo (`lobby-madrid-v2.webp`).
+- **Riesgos:** más oleadas en momentos concretos (dos situaciones extra por ciudad). Sin cambios en vida, daño ni jefes.
+- **Pruebas:** build, `npm test` (nuevo test de frases y de la pausa entre puestos), Playwright mike + test-lab 9/9, capturas en vivo 390×844 y simulación de 150 s por ciudad. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM22 (o volver a renderizar con `--style plain`).

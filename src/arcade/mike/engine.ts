@@ -1,4 +1,4 @@
-import { BOSS_INFO, buildMap, cityById, MAP, QUIPS, type BossId, type City, type CityId, type EnemyKind, type Obstacle } from './cities.ts'
+import { BOSS_INFO, buildMap, CITY_QUIPS, cityById, MAP, MIKE_LINES, QUIPS, type BossId, type City, type CityId, type EnemyKind, type Obstacle } from './cities.ts'
 
 /**
  * MIKE&MONEY · engine. Pure, seeded and fixed-step so it runs the same in the browser and in tests.
@@ -48,6 +48,8 @@ export type Game = {
   choices: UpgradeId[]; pendingLevels: number; drop: number; kills: number; nextId: number; spawnAcc: number
   patternsDone: number; legendCd: Record<number, number>; minibossSpawned: boolean; bossSpawned: boolean; bossAlive: boolean; events: GameEvent[]
   view: { w: number; h: number }; input: { x: number; y: number }; quipCd: number; chainAngle: number; guardAngle: number
+  /** Mike's own lines: cooldown, next money milestone, and the shared gap for street-stall legends. */
+  mikeCd: number; moneyMark: number; minorGap: number
   dragonPath: { x: number; y: number }[]
 }
 
@@ -61,7 +63,7 @@ export function createGame(cityId: CityId, seed = Date.now()): Game {
     enemies: [], shots: [], pickups: [], turrets: [], warnings: [], obstacles: buildMap(cityId, rnd),
     weapons: [{ id: 'fajo', level: 1, cd: 0.3 }], passives: [], choices: [], pendingLevels: 0, drop: 0, kills: 0, nextId: 1, spawnAcc: 0,
     patternsDone: 0, legendCd: {}, minibossSpawned: false, bossSpawned: false, bossAlive: false, events: [],
-    view: { w: 560, h: 900 }, input: { x: 0, y: 0 }, quipCd: 2, chainAngle: 0, guardAngle: 0, dragonPath: [],
+    view: { w: 560, h: 900 }, input: { x: 0, y: 0 }, quipCd: 2, chainAngle: 0, guardAngle: 0, dragonPath: [], mikeCd: 4, moneyMark: 40, minorGap: 0,
   }
 }
 
@@ -163,12 +165,14 @@ function addEnemySegment(g: Game, head: Enemy, index: number): Enemy {
 /** City legends: walking up to a landmark tells its story, and some leave a small gift. */
 function legends(g: Game, dt: number) {
   for (const k in g.legendCd) g.legendCd[k] = Math.max(0, g.legendCd[k] - dt)
+  g.minorGap = Math.max(0, g.minorGap - dt)
   g.obstacles.forEach((o, i) => {
     const lg = g.city.legends.find(l => l.look === o.look)
-    if (!lg || (g.legendCd[i] ?? 0) > 0) return
+    if (!lg || (g.legendCd[i] ?? 0) > 0 || (lg.minor && g.minorGap > 0)) return
     const ox = o.kind === 'circle' ? o.x : o.x + o.w / 2, oy = o.kind === 'circle' ? o.y : o.y + o.h / 2
     if (Math.hypot(g.mike.x - ox, g.mike.y - oy) > lg.radius + (o.kind === 'circle' ? o.r : Math.max(o.w, o.h) / 2)) return
     g.legendCd[i] = lg.cooldown
+    if (lg.minor) g.minorGap = 18
     const n = Math.floor(g.rnd() * lg.lines.length)
     g.events.push({ type: 'legend', x: ox, y: oy - 60, text: lg.lines[n], color: '#bfe6ff' })
     if (lg.gift === 'coin') for (let j = 0; j < 5; j++) { const a = (j / 5) * Math.PI * 2; g.pickups.push({ id: g.nextId++, kind: 'billete', x: g.mike.x + Math.cos(a) * 34, y: g.mike.y + Math.sin(a) * 34, value: 4 }) }
@@ -321,6 +325,7 @@ function hurtMike(g: Game, amount: number, x: number, y: number) {
   if (m.invuln > 0 || amount <= 0 || g.phase !== 'playing') return
   m.hp -= amount; m.invuln = 0.8
   g.events.push({ type: 'hurt', x, y })
+  if (m.hp > 0 && m.hp < m.maxHp * 0.35) mikeSays(g, MIKE_LINES.hurt, 0.5)
   if (m.hp <= 0) { m.hp = 0; g.phase = 'lost'; g.events.push({ type: 'lose', x: m.x, y: m.y, text: '¡Te han liado!' }) }
 }
 
@@ -341,7 +346,7 @@ function ring(g: Game, e: Enemy, n: number, speed: number, kind: string, dmg: nu
 
 function quip(g: Game, e: Enemy, chance = 1) {
   if (g.quipCd > 0 || g.rnd() > chance) return
-  const lines = QUIPS[e.boss ?? (e.kind as EnemyKind)]
+  const lines = e.kind !== 'boss' && g.rnd() < 0.35 ? CITY_QUIPS[g.city.id] : QUIPS[e.boss ?? (e.kind as EnemyKind)]
   if (!lines) return
   g.quipCd = e.kind === 'boss' ? 1.5 : 2.4
   g.events.push({ type: 'quip', x: e.x, y: e.y - e.r - 14, text: lines[Math.floor(g.rnd() * lines.length)], color: e.kind === 'boss' ? '#ffd23f' : '#f3efe4' })
@@ -455,7 +460,8 @@ function updateBoss(g: Game, e: Enemy, dist: number, byId: Map<number, Enemy>) {
 export function step(g: Game, dt = STEP) {
   if (g.phase !== 'playing') return
   const m = g.mike
-  g.time += dt; g.quipCd -= dt
+  g.time += dt; g.quipCd -= dt; g.mikeCd -= dt
+  if (g.mike.money >= g.moneyMark) { g.moneyMark += 60; mikeSays(g, MIKE_LINES.money) }
   m.hp = Math.min(m.maxHp, m.hp + dt * (0.4 + 0.3 * passive(g, 'agua')))
   m.invuln = Math.max(0, m.invuln - dt); m.rooted = Math.max(0, m.rooted - dt); m.rootImmune = Math.max(0, m.rootImmune - dt)
   // Movement.
@@ -584,6 +590,14 @@ function openLevelUp(g: Game) {
   while (picks.length < 3 && pool.length) { const i = Math.floor(g.rnd() * pool.length); picks.push(pool.splice(i, 1)[0]) }
   g.choices = picks; g.phase = 'levelup'
   g.events.push({ type: 'level', x: g.mike.x, y: g.mike.y, text: `NIVEL ${g.mike.level}` })
+  mikeSays(g, MIKE_LINES.level, 0.6)
+}
+
+/** Mike talks too, but rarely: one line every few seconds at most. */
+function mikeSays(g: Game, lines: string[], chance = 1) {
+  if (g.mikeCd > 0 || g.rnd() > chance) return
+  g.mikeCd = 7
+  g.events.push({ type: 'quip', x: g.mike.x, y: g.mike.y - 70, text: lines[Math.floor(g.rnd() * lines.length)], color: '#d9b8ff' })
 }
 
 /** A safe: one, two or (rarely) three free upgrades, rolled like a slot machine. */

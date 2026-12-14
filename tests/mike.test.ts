@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BOSS_INFO, CITIES, cityById, QUIPS, ROAD_HALF, ROADS } from '../src/arcade/mike/cities.ts'
+import { BOSS_INFO, CITIES, CITY_QUIPS, cityById, MIKE_LINES, QUIPS, ROAD_HALF, ROADS } from '../src/arcade/mike/cities.ts'
 import { bosses, choose, createGame, fireDrop, MAX_SLOTS, step, upgradeOptions, type Game } from '../src/arcade/mike/engine.ts'
 
 const run = (g: Game, seconds: number, each?: (g: Game) => void) => {
@@ -196,4 +196,21 @@ test('an intermediate boss leaves a safe that grants one to three free upgrades 
   assert.equal(after - before, chest!.items!.length)
   assert.equal(g.phase, 'playing')
   assert.ok(!g.pickups.some(p => p.kind === 'caja'))
+})
+
+test('city flavour: local zombie lines, Mike lines and time-ordered situations', () => {
+  for (const c of CITIES) {
+    assert.ok(CITY_QUIPS[c.id].length >= 6)
+    for (let i = 1; i < c.patterns.length; i++) assert.ok(c.patterns[i].at >= c.patterns[i - 1].at, `${c.id} patterns in order`)
+  }
+  for (const k of ['level', 'money', 'hurt'] as const) assert.ok(MIKE_LINES[k].length >= 3)
+  // Street stalls repeat around the map: one stall line, then a shared pause before the next.
+  const g = createGame('madrid', 3); const stall = g.obstacles.findIndex(o => o.look === 'churreria')
+  assert.ok(stall >= 0)
+  const minor = new Set(g.city.legends.filter(l => l.minor).flatMap(l => l.lines)); let lines = 0
+  for (const o of g.obstacles.filter(o => ['churreria', 'terraza', 'kiosco'].includes(o.look))) {
+    g.mike.x = o.kind === 'circle' ? o.x : o.x + o.w / 2; g.mike.y = (o.kind === 'circle' ? o.y : o.y + o.h / 2) + 40
+    g.events.length = 0; step(g); lines += g.events.filter(e => e.type === 'legend' && minor.has(e.text ?? '')).length
+  }
+  assert.ok(lines <= 2, `stall lines ${lines}`)
 })

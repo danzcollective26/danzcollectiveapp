@@ -15,7 +15,8 @@ export type Pattern = { at: number; type: 'ring' | 'stampede' | 'excursion'; kin
  * A city legend tied to a landmark: walking close triggers a line and, sometimes, a small gift.
  * coin drops gold bills, heal gives back a little health. Each legend rests `cooldown` seconds.
  */
-export type Legend = { look: string; radius: number; cooldown: number; lines: string[]; gift?: 'coin' | 'heal' }
+/** minor: a street stall repeated around the map; these share one gap so they don't chatter. */
+export type Legend = { look: string; radius: number; cooldown: number; lines: string[]; gift?: 'coin' | 'heal'; minor?: boolean }
 
 export type City = {
   id: CityId; number: number; name: string; country: string; tagline: string
@@ -45,10 +46,12 @@ export const CITIES: City[] = [
       { at: 105, kind: 'foto', weight: 3 }, { at: 170, kind: 'patinete', weight: 3 }, { at: 200, kind: 'mochila', weight: 2 },
     ],
     patterns: [
+      { at: 30, type: 'ring', kind: 'prestame', count: 10, label: 'TERRACEO: ¿ME INVITAS A UNA CAÑA?' },
       { at: 60, type: 'ring', kind: 'pesado', count: 22, label: 'REBAJAS EN PRECIADOS' },
       { at: 110, type: 'ring', kind: 'selfi', count: 12, label: 'SELFIS EN LA PLAZA MAYOR' },
       { at: 140, type: 'excursion', kind: 'excursion', count: 7, label: 'EXCURSIÓN AL PRADO' },
       { at: 185, type: 'stampede', kind: 'patinete', count: 9, label: 'PATINETES POR LA GRAN VÍA' },
+      { at: 210, type: 'excursion', kind: 'excursion', count: 8, label: 'SAN ISIDRO: ¡TODOS DE CHULAPOS!' },
       { at: 230, type: 'ring', kind: 'pesado', count: 30, label: 'COLA DE CHURROS EN SAN GINÉS' },
       { at: 260, type: 'excursion', kind: 'excursion', count: 9, label: 'RUTA DE LEYENDAS DE MADRID' },
       { at: 280, type: 'stampede', kind: 'patinete', count: 12, label: 'ATASCO EN LA CASTELLANA' },
@@ -70,6 +73,9 @@ export const CITIES: City[] = [
       { look: 'estatua', radius: 130, cooldown: 40, lines: ['El oso no se come el madroño, tranqui', 'Tócale la pata al oso: da suerte'] },
       { look: 'alcala', radius: 200, cooldown: 40, lines: ['Ahí está, ahí está… la Puerta de Alcalá', 'Mírala, mírala: sigue en pie'] },
       { look: 'cibeles', radius: 170, cooldown: 50, gift: 'heal', lines: ['Cibeles te refresca', 'Aquí se celebran los títulos… y tú, la vida'] },
+      { look: 'churreria', radius: 80, cooldown: 60, gift: 'heal', minor: true, lines: ['Chocolate con churros: medicina madrileña', '¿Churros o porras? Las dos, que invita Mike', 'San Ginés abre hasta que cierran los zombis'] },
+      { look: 'terraza', radius: 80, cooldown: 60, minor: true, lines: ['Una caña y su tapa, que aquí es gratis', '¿Mesa para uno? Mike siempre pide para todos', 'Terraceo en diciembre: con estufa y bufanda'] },
+      { look: 'kiosco', radius: 80, cooldown: 60, minor: true, lines: ['¿Has visto el periódico? Sales tú', 'Cromos, pipas y un mapa de Madrid'] },
     ],
   },
   {
@@ -82,9 +88,11 @@ export const CITIES: City[] = [
     ],
     patterns: [
       { at: 45, type: 'ring', kind: 'pesado', count: 26, label: 'HORA PUNTA EN EL METRO' },
+      { at: 70, type: 'ring', kind: 'selfi', count: 14, label: 'INFLUENCERS EN WANGFUJING' },
       { at: 100, type: 'excursion', kind: 'excursion', count: 9, label: 'EXCURSIÓN A LA CIUDAD PROHIBIDA' },
       { at: 150, type: 'ring', kind: 'taichi', count: 18, label: 'TAI CHI AL AMANECER' },
       { at: 205, type: 'stampede', kind: 'timbre', count: 12, label: 'HORA PUNTA EN BICI' },
+      { at: 228, type: 'ring', kind: 'prestame', count: 14, label: 'MERCADO NOCTURNO: ¡REGATEA!' },
       { at: 250, type: 'excursion', kind: 'excursion', count: 12, label: 'SUBIDA A LA GRAN MURALLA' },
       { at: 290, type: 'ring', kind: 'pesado', count: 36, label: 'AÑO NUEVO CHINO: ¡TODOS A LA CALLE!' },
       { at: 330, type: 'stampede', kind: 'patinete', count: 14, label: 'REPARTIDORES A TODA PRISA' },
@@ -105,6 +113,8 @@ export const CITIES: City[] = [
       { look: 'cielo', radius: 190, cooldown: 45, gift: 'coin', lines: ['Muro del Eco: susurra y te oirán al otro lado', 'El Templo del Cielo trae buena cosecha… de billetes'] },
       { look: 'baozi', radius: 100, cooldown: 35, gift: 'heal', lines: ['¡Baozi calentito!', 'Un bollo al vapor y a seguir'] },
       { look: 'pagoda', radius: 150, cooldown: 50, lines: ['Dicen que la pagoda vigila el barrio'] },
+      { look: 'rickshaw', radius: 70, cooldown: 60, minor: true, lines: ['¡Rickshaw! Paseo por los hutongs… previo pago', 'El conductor cobra en billetes de Mike'] },
+      { look: 'bicis', radius: 80, cooldown: 60, minor: true, lines: ['Nueve millones de bicis en Pekín… y ni una libre', 'Bici compartida: escanea y pedalea'] },
     ],
   },
 ]
@@ -127,6 +137,19 @@ export const QUIPS: Record<EnemyKind | BossId, string[]> = {
   tapon: ['¡PIIIII!', '¡Que no avanza!', '¡Muévete, hombre!'],
   banderin: ['¡Grupo, a por él!', '¡Seguid el banderín!'],
   dragon: ['¡GRRR… de papel!', '¡Petardos!', '¡Año nuevo, rival nuevo!'],
+}
+
+/** City flavour for the zombies' lines, mixed with QUIPS. */
+export const CITY_QUIPS: Record<CityId, string[]> = {
+  madrid: ['¿Me pones una caña?', 'En mis tiempos esto era campo', '¡Que me deje el Bonometro!', '¿Vas al Bernabéu o al Metropolitano?', '¡Agua, agua fresquita!', 'Esto a las tres de la mañana se pone bueno', '¿El último del metro? ¡Yo!', 'Chulapo de toda la vida', 'Un bocata y me voy, de verdad'],
+  pekin: ['¡Ni hao!', '¿Pagas con el móvil?', '¡Pato laqueado para todos!', '¿Dónde está la muralla?', 'Escanea el QR, anda', '¡Feliz año del zombi!', 'Un té y te dejo en paz', '¡Gan bei! ¡Salud!'],
+}
+
+/** Mike's own lines: he pays for everything and keeps the swagger. */
+export const MIKE_LINES = {
+  level: ['Esto lo pago yo', 'Ponme otra, que invito', 'Mike no se cansa, se recarga', 'Gafas puestas, problema resuelto', 'Más nivel que un rascacielos', 'Subidón'],
+  money: ['¡Ronda para todos!', 'Con esto pago la cena', 'Billetes calentitos', 'Hoy cobro yo', 'La cartera ya no cierra'],
+  hurt: ['Esto me sale caro', '¡Que alguien me pida un taxi!', 'Ay, mi sudadera nueva', 'Sin prisa, sin prisa…'],
 }
 
 export const BOSS_INFO: Record<BossId, { name: string; title: string; hp: number; r: number }> = {
