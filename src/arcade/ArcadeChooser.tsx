@@ -48,7 +48,7 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
       <span className="arcade-choice-copy"><small>04 / RACING · TRES MODOS</small><strong>DANZPORTER</strong><span>Derrapa. Suelta. Desaparece. <b>SALIR A PISTA ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice" onClick={() => onSelect('seis')}>
-      <img src="/arcade/seis-mark.svg" alt="" width="600" height="800" decoding="async"/>
+      <img src="/arcade/seis-cover-v1.webp" alt="" width="800" height="1200" decoding="async"/>
       <span className="arcade-choice-copy"><small>05 / ARCADE · CARTAS</small><strong>SEIS</strong><span>(de la mañana, qué jaleo) <b>JUGAR ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice arcade-choice-plain" onClick={() => onSelect('drop')}>

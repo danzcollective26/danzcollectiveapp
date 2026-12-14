@@ -41,7 +41,7 @@ const SEATS = [
   { id: '3', name: '3 JUGADORES', note: 'Trío de madrugada.' },
   { id: '4', name: '4 JUGADORES', note: 'La mesa llena.' },
 ]
-const MODE_ART: Record<string, string> = { aprende: '/arcade/seis/av-conservadora.webp', ia: '/arcade/seis/av-agresiva.webp', movil: '/arcade/seis/felt.webp', reto: '/arcade/seis-mark.svg' }
+const MODE_ART: Record<string, string> = { aprende: '/arcade/seis/av-conservadora.webp', ia: '/arcade/seis/av-agresiva.webp', movil: '/arcade/seis/felt.webp', reto: '/arcade/seis-cover-v1.webp' }
 const HOLD_MS = 650
 const TURN_MS = 10000
 const TOYS: { id: SeisToy; icon: string; label: string }[] = [{ id: 'vinyl', icon: '💿', label: 'Vinilo: haz scratch' }, { id: 'glass', icon: '🥂', label: 'Vaso: brindis' }, { id: 'ball', icon: '🪩', label: 'Bola de discoteca' }]
@@ -343,7 +343,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       : mode === 'movil' ? `${seats} jugadores${teams && seats === '4' ? ' · parejas' : ''}${turnClock ? ' · reloj 10 s' : ''}${rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
       : `${rivals} rival${rivals === '1' ? '' : 'es'} · ${LEVELS.find(item => item.id === level)?.name.toLowerCase()} · ${prize === 'ranked' ? 'con premio' : 'práctica'}${friendly && rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
     const modes = MODES.map(item => ({ ...item, image: MODE_ART[item.id], stat: item.id === 'reto' ? (daily.best ? `Mejor ${daily.best}` : daily.played ? 'Jugado' : 'Hoy') : item.id === 'ia' ? `${progress.wins} victorias` : undefined }))
-    return <ArcadeLobby title="SEIS" eyebrow="DE LA MAÑANA, QUÉ JALEO" art="/arcade/seis-mark.svg" accent="#d9ff6b" modesLabel="Modo de SEIS" modes={modes} mode={mode} onMode={setMode} summary={summary}
+    return <ArcadeLobby title="SEIS" eyebrow="DE LA MAÑANA, QUÉ JALEO" art="/arcade/seis-cover-v1.webp" accent="#d9ff6b" modesLabel="Modo de SEIS" modes={modes} mode={mode} onMode={setMode} summary={summary}
       event={<p className="seis-lobby-chip">🏆 {logros.size}/{LOGROS.length} logros{logros.size < GOLD_AT ? ` · ${GOLD_AT - logros.size} para el dorso de ORO` : ' · dorso de ORO listo'}</p>}
       notice={notice ? <p role="alert" className="seis-note">{notice}</p> : undefined}
       onBack={onBack}
