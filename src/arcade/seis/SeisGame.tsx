@@ -10,6 +10,7 @@ import { SPECIAL_INFO } from './cardInfo'
 import { Card, CardBack, ColorPip, SPECIAL_QUIP } from './cardArt'
 import { playToy, type SeisToy, musicOn, setMusicOn, startMusic, stopMusic, RIVAL_TALK, rivalReaction, awardsFor, blankStats, diffTable, playCue, readMet, rememberMet, seisMuted, setSeisMuted, tally, type SeisStats } from './feel.ts'
 import { shareResult } from './share.ts'
+import { COLOR_HEX, PHASE_HELP } from './tableParts'
 import SeisOnline from './SeisOnline'
 import './seis.css'
 
