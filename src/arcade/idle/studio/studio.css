@@ -337,3 +337,5 @@
 .hs-deco-shop button:disabled{background:#2d2a33;color:#8f8a96!important}
 .hs-deco-shop .hs-deco-clear{grid-column:1/-1;background:none;border:0;padding:0}
 .hs-deco-shop .hs-deco-clear button{width:100%;height:36px;background:none;color:#f3f0e8!important;border:2px solid #34303b}
+
+.hs-share{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:44px;margin-top:12px;border-radius:12px;border:2px solid #d9ff6b;background:#1c1a21;color:#d9ff6b;font-size:13px;font-weight:900}

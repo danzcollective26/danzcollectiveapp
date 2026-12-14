@@ -29,6 +29,7 @@ import {
   type IdleState,
 } from "./idle-engine.ts"
 import { SECURITY_GEAR } from "./security-gear.ts"
+import { drawPostcard, sharePostcard } from "./studio/postcard.ts"
 import { loadIdle, saveIdle } from "./idle-storage.ts"
 import { loadFurni, speedFactor, stationHome } from "./habbo-room.ts"
 import { avatarSprite, specForName, specFromLook, TEE_COLORS, type Dir } from "./studio/avatar.ts"
@@ -907,6 +908,22 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   // con un aviso a pantalla completa (o la guía) abierto no llegan ratas ni fans VIP
   calm.current = !!welcome || tourAsk || !!guide
 
+  const sharePhoto = async () => {
+    const view = document.querySelector<HTMLCanvasElement>(".hs-canvas")
+    if (!view) return
+    const opened = IDLE_CONFIG.stations.filter((st) => state.stations[st.id]?.unlocked).length
+    const card = drawPostcard(view, {
+      title: meta.tours ? `De gira · ${venueFor(meta.tours).name}` : "Mi estudio DANZ",
+      lines: [
+        [`Nv ${state.stations.music?.level ?? 0}`, "Música"],
+        [`${opened}`, "Espacios"],
+        [`${meta.collection.length}/${pieces.length}`, "Piezas"],
+      ],
+    })
+    const done = await sharePostcard(card)
+    if (done === "saved") say({ kind: "good", icon: "star", title: "Foto guardada", sub: "Súbela a stories o mándala a quien quieras" })
+  }
+
   const buy = () => {
     if (!plan) return
     let current = stateRef.current
@@ -1376,6 +1393,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 )
               })}
             </ul>
+            <button type="button" className="hs-share" onClick={sharePhoto}><PixelIcon name="star" size={16} />Compartir foto de tu estudio</button>
             <h4 className="hs-sub">Tu historial</h4>
             <ul className="hs-statgrid">
               {([

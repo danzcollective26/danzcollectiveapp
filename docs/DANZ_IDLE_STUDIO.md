@@ -117,3 +117,8 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 - Vista general (zoom alejado): sin nombres del equipo y los textos que suben no se pisan.
 - Móvil en horizontal: el zoom se calcula también por la altura.
 - Seguridad ordenada por precio; camiseta oscura con contorno en «Tú»; salas de Decorar en el mismo orden que Puestos.
+
+## Finde DANZ y foto para compartir
+
+- **Finde DANZ** (`isFinde`/`findeExtra` en `studio/meta.ts`): del viernes a las 18:00 al domingo a medianoche, con la hora del móvil, lo que se cobra en Envíos y las propinas suben un 50 %. Se ve una chapa rosa «FINDE ×1,5» y un aviso al entrar. No da DANZPOINTS.
+- **Compartir foto** (Estudio → «Compartir foto de tu estudio», `studio/postcard.ts`): hace una postal 1080×1350 con lo que se ve del estudio, nivel de Música, espacios y piezas. En el móvil abre el menú de compartir del sistema; donde no se puede, la descarga. No sube nada a ningún sitio por su cuenta.
