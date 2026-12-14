@@ -327,6 +327,12 @@ export function swipeGroove(previous: GrooveState, dir: SwipeDirection): GrooveS
   }
   return state
 }
+export type GrooveMedal = 'ORO' | 'PLATA' | 'BRONCE'
+/** End-of-session medal: thresholds per mode (Scratch scores run higher). */
+export function grooveMedal(state: Pick<GrooveState, 'score' | 'mode'>): GrooveMedal | null {
+  const [gold, silver, bronze] = state.mode === 'cut' ? [8000, 4000, 1500] : [14000, 8000, 3000]
+  return state.score >= gold ? 'ORO' : state.score >= silver ? 'PLATA' : state.score >= bronze ? 'BRONCE' : null
+}
 export function selectGrooveWeapon(state: GrooveState, weapon: GrooveWeapon): GrooveState { return state.mode === 'cut' && weapon in GROOVE_WEAPONS ? { ...state, weapon } : state }
 export function setGroovePlaying(state: GrooveState, playing: boolean): GrooveState {
   if (playing && (state.status === 'ready' || state.status === 'paused')) return { ...state, status: 'playing' }

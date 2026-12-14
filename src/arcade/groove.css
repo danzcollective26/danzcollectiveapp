@@ -156,3 +156,9 @@
 .gn-play-area[data-3d=on],.gn-panel.gn-immersive .gn-play-slot .gn-play-area[data-3d=on]{background:#1a0d06 url(/arcade/groove/dojo-board.webp) center/100% 100% no-repeat}
 .gn-play-area[data-3d=on]>.gn-board{background:none}
 .gn-play-area[data-3d=on] .gn-target{filter:none}
+/* 3D result: the medal is a spinning metal record drawn by the 3D layer in the upper half; the text sits below it. */
+.gn-play-area[data-3d=on] .gn-result[data-medal]{justify-content:flex-end;padding-bottom:9%;background:radial-gradient(ellipse 75% 42% at 50% 32%,#2a120600,#0d0603cc 85%)}
+.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal svg{display:none}
+.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal b{font-size:14px;letter-spacing:.2em;text-shadow:0 2px 0 #2a1206,2px 0 0 #2a1206,-2px 0 0 #2a1206}
+.gn-play-area[data-3d=on]:has(.gn-result[data-medal]) .gn-board>:not(defs){visibility:hidden}
+.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal{margin-top:18px}

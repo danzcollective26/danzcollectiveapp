@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { discPosition, GROOVE_COLORS, PAD_SPEED, SCRATCH_PATTERNS, scratchOffset, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_RECEPTOR_Y, type GrooveState, type SwipeDirection } from './groove'
+import { discPosition, GROOVE_COLORS, grooveMedal, PAD_SPEED, SCRATCH_PATTERNS, scratchOffset, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_RECEPTOR_Y, type GrooveState, type SwipeDirection } from './groove'
 
 /**
  * Vinyl Cut in real 3D (Three.js), drawn under the SVG board that keeps input, HUD, arrows and the blade trail.
@@ -19,29 +19,35 @@ const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453
 const chipColor = (layer: number, special?: string) => special === 'gold' ? '#f5b82a' : special === 'freeze' ? '#bff4ff' : GROOVE_COLORS[layer] ?? GROOVE_COLORS[0]
 
 type Cut = { id: number; x: number; y: number; angle: number; vx: number; vy: number; size: number; layer: number; special?: string; born: number; burst?: boolean }
-type Skin = 'v0' | 'v1' | 'v2' | 'v3' | 'gold' | 'ice'
+type Skin = 'v0' | 'v1' | 'v2' | 'v3' | 'gold' | 'ice' | 'silver' | 'bronze'
+// Metal records: the in-game gold disc and the end-of-session medals.
+const METAL: Partial<Record<Skin, { base: string; label: string; gap: string; shine: string; lip: string; side: number; name: string }>> = {
+  gold: { base: '#6b4a12', label: '#ffd76a', gap: '#3d2806', shine: '255,220,140', lip: '#a77a26', side: 0xd9a136, name: 'GOLD' },
+  silver: { base: '#5d636b', label: '#eef2f6', gap: '#2a2e33', shine: '235,240,250', lip: '#a9b0b9', side: 0xc4ccd5, name: 'PLATA' },
+  bronze: { base: '#5a2f16', label: '#f0b98a', gap: '#2e1608', shine: '250,190,140', lip: '#9a5a30', side: 0xb8703f, name: 'BRONCE' },
+}
 
 function canvas(size: number) { const c = document.createElement('canvas'); c.width = c.height = size; return c }
 
 /** Record face: fine grooves, two track gaps, a coloured label with the DANZ flower. Plus a roughness map (grooves glossy, label paper). */
 function recordTextures(skin: Skin, flower: HTMLImageElement | null) {
   const S = 512, c = canvas(S), g = c.getContext('2d')!, rough = canvas(S), r = rough.getContext('2d')!
-  const gold = skin === 'gold', ice = skin === 'ice'
-  const base = gold ? '#6b4a12' : ice ? '#4fa6c4' : '#060607'
-  const label = gold ? '#ffd76a' : ice ? '#eafcff' : GROOVE_COLORS[Number(skin.slice(1))]
+  const metal = METAL[skin], ice = skin === 'ice'
+  const base = metal ? metal.base : ice ? '#4fa6c4' : '#060607'
+  const label = metal ? metal.label : ice ? '#eafcff' : GROOVE_COLORS[Number(skin.slice(1))]
   g.fillStyle = base; g.fillRect(0, 0, S, S)
   r.fillStyle = '#3a3a3a'; r.fillRect(0, 0, S, S)
   const cx = S / 2
   for (let ring = S * .49; ring > S * .175; ring -= 1.6) {
     const gap = Math.abs(ring - S * .38) < 3 || Math.abs(ring - S * .29) < 3
-    g.strokeStyle = gap ? (gold ? '#3d2806' : ice ? '#7fc0d4' : '#050506') : (gold ? `rgba(255,220,140,${.08 + hash(ring) * .12})` : ice ? `rgba(255,255,255,${.06 + hash(ring) * .1})` : `rgba(150,150,170,${.05 + hash(ring) * .09})`)
+    g.strokeStyle = gap ? (metal ? metal.gap : ice ? '#7fc0d4' : '#050506') : (metal ? `rgba(${metal.shine},${.08 + hash(ring) * .12})` : ice ? `rgba(255,255,255,${.06 + hash(ring) * .1})` : `rgba(150,150,170,${.05 + hash(ring) * .09})`)
     g.lineWidth = gap ? 5 : .8
     g.beginPath(); g.arc(cx, cx, ring, 0, Math.PI * 2); g.stroke()
     r.strokeStyle = gap ? '#1a1a1a' : `rgb(0,${70 + hash(ring + 9) * 60},0)`; r.lineWidth = gap ? 5 : .8
     r.beginPath(); r.arc(cx, cx, ring, 0, Math.PI * 2); r.stroke()
   }
   // Outer lip slightly raised and smooth.
-  g.strokeStyle = gold ? '#a77a26' : ice ? '#c7f1fb' : '#1c1c22'; g.lineWidth = 6; g.beginPath(); g.arc(cx, cx, S * .49, 0, Math.PI * 2); g.stroke()
+  g.strokeStyle = metal ? metal.lip : ice ? '#c7f1fb' : '#1c1c22'; g.lineWidth = 6; g.beginPath(); g.arc(cx, cx, S * .49, 0, Math.PI * 2); g.stroke()
   // Label.
   const lr = S * .17
   const grad = g.createRadialGradient(cx - lr * .3, cx - lr * .4, lr * .1, cx, cx, lr)
@@ -50,7 +56,7 @@ function recordTextures(skin: Skin, flower: HTMLImageElement | null) {
   g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cx, lr - 6, 0, Math.PI * 2); g.stroke()
   if (flower) { g.globalAlpha = .9; g.drawImage(flower, cx - lr * .62, cx - lr * .62, lr * 1.24, lr * 1.24); g.globalAlpha = 1 }
   g.fillStyle = '#1a0d06'; g.font = `900 ${Math.round(S * .03)}px Arial, sans-serif`; g.textAlign = 'center'
-  g.fillText('DANZ', cx, cx - lr * .68); g.fillText(gold ? 'GOLD' : ice ? 'ICE' : `CUT 0${Number(skin.slice(1)) + 1}`, cx, cx + lr * .8)
+  g.fillText('DANZ', cx, cx - lr * .68); g.fillText(metal ? metal.name : ice ? 'ICE' : `CUT 0${Number(skin.slice(1)) + 1}`, cx, cx + lr * .8)
   g.fillStyle = '#050505'; g.beginPath(); g.arc(cx, cx, S * .012, 0, Math.PI * 2); g.fill()
   r.fillStyle = '#d8d8d8'; r.beginPath(); r.arc(cx, cx, lr, 0, Math.PI * 2); r.fill()
   const map = new THREE.CanvasTexture(c), roughnessMap = new THREE.CanvasTexture(rough)
@@ -199,26 +205,28 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
 
   // Materials.
   const flower = new Image()
-  const skins: Skin[] = ['v0', 'v1', 'v2', 'v3', 'gold', 'ice']
+  const skins: Skin[] = ['v0', 'v1', 'v2', 'v3', 'gold', 'ice', 'silver', 'bronze']
   const faceMats = new Map<Skin, THREE.MeshPhysicalMaterial>()
   const paintFaces = (img: HTMLImageElement | null) => skins.forEach(skin => {
     const { map, roughnessMap } = recordTextures(skin, img)
     const old = faceMats.get(skin)
     if (old) { old.map?.dispose(); old.roughnessMap?.dispose(); old.map = map; old.roughnessMap = roughnessMap; old.needsUpdate = true; return }
-    faceMats.set(skin, new THREE.MeshPhysicalMaterial({ map, roughnessMap, roughness: 1, anisotropy: skin === 'ice' ? 0 : .5, anisotropyMap: anisotropyMap(), metalness: skin === 'gold' ? .85 : 0,
-      clearcoat: skin === 'gold' ? .4 : .75, clearcoatRoughness: .18, transparent: skin === 'ice', opacity: skin === 'ice' ? .92 : 1 }))
+    faceMats.set(skin, new THREE.MeshPhysicalMaterial({ map, roughnessMap, roughness: 1, anisotropy: skin === 'ice' ? 0 : .5, anisotropyMap: anisotropyMap(), metalness: METAL[skin] ? .85 : 0,
+      clearcoat: METAL[skin] ? .4 : .75, clearcoatRoughness: .18, transparent: skin === 'ice', opacity: skin === 'ice' ? .92 : 1 }))
   })
   paintFaces(null)
   flower.onload = () => { if (!disposed) paintFaces(flower) }
   flower.src = '/brand/danz-flower.svg'
-  const sideMats: Record<'black' | 'gold' | 'ice', THREE.MeshPhysicalMaterial> = {
+  const sideMats: Record<'black' | 'gold' | 'ice' | 'silver' | 'bronze', THREE.MeshPhysicalMaterial> = {
     black: new THREE.MeshPhysicalMaterial({ color: 0x0b0b0e, roughness: .28, clearcoat: 1, clearcoatRoughness: .1 }),
     gold: new THREE.MeshPhysicalMaterial({ color: 0xd9a136, roughness: .25, metalness: .9 }),
     ice: new THREE.MeshPhysicalMaterial({ color: 0xbfeeff, roughness: .1, transparent: true, opacity: .9 }),
+    silver: new THREE.MeshPhysicalMaterial({ color: METAL.silver!.side, roughness: .22, metalness: .95 }),
+    bronze: new THREE.MeshPhysicalMaterial({ color: METAL.bronze!.side, roughness: .3, metalness: .9 }),
   }
   // Software WebGL: plain PBR (no clearcoat or anisotropy layers), much cheaper per pixel.
   if (cheap) [...faceMats.values(), ...Object.values(sideMats)].forEach(m => { m.clearcoat = 0; m.anisotropy = 0 })
-  const side = (skin: Skin) => skin === 'gold' ? sideMats.gold : skin === 'ice' ? sideMats.ice : sideMats.black
+  const side = (skin: Skin) => skin === 'gold' || skin === 'ice' || skin === 'silver' || skin === 'bronze' ? sideMats[skin] : sideMats.black
   const discGeo = discShape(), halfGeo = { a: discShape('a'), b: discShape('b') }
 
   // Feedback speaker: a dark cabinet with a red-lit cone.
@@ -304,6 +312,18 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const ARROW_TURN: Record<SwipeDirection, number> = { up: 0, right: -Math.PI / 2, down: Math.PI, left: Math.PI / 2 }
   const receptors = new Map<SwipeDirection, { group: THREE.Group; ghost: THREE.Mesh; rim: THREE.Mesh }>()
   const padGroup = new THREE.Group(); padGroup.visible = false; scene.add(padGroup)
+
+  // End of session: the medal is a big metal record that flies up spinning, then keeps turning like on a deck.
+  const MEDAL_SKIN = { ORO: 'gold', PLATA: 'silver', BRONCE: 'bronze' } as const
+  const medalTex = { gold: glowTexture('#ffd76a'), silver: glowTexture('#dfe8f2'), bronze: glowTexture('#f0a86a') }
+  const medalGlowMat = new THREE.SpriteMaterial({ blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .85 })
+  const medalGroup = new THREE.Group(); medalGroup.visible = false; scene.add(medalGroup)
+  const medalDisc = new THREE.Mesh(discGeo, [faceMats.get('gold')!, sideMats.gold]); medalDisc.castShadow = true
+  const medalGlow = new THREE.Sprite(medalGlowMat); medalGlow.scale.setScalar(R * 4.2); medalGlow.position.z = -40
+  medalGroup.add(medalGlow, medalDisc)
+  // A warm key light just for the medal, so metal reads bright under the result text.
+  const medalLight = new THREE.PointLight(0xfff0d8, 2.4, 0, 0); medalLight.position.set(-140, 260, 420); medalLight.visible = false; scene.add(medalLight)
+  let endedAt: number | null = null
   for (const dir of SWIPE_DIRECTIONS) {
     const group = new THREE.Group()
     const plate = new THREE.Mesh(plateGeo, plateMat); plate.receiveShadow = true; plate.castShadow = true
@@ -335,6 +355,11 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     frame = 0
     if (disposed || !latest) return
     const { game, calm } = latest
+    // Result screen: everything else steps aside for the medal.
+    const ended = game.status === 'over' || game.status === 'complete'
+    const medal = ended ? grooveMedal(game) : null
+    if (!ended) endedAt = null
+    else if (endedAt === null) endedAt = performance.now()
     const now = game.elapsed, idle = performance.now() / 1000
     const seen = new Set<number>()
 
@@ -363,13 +388,14 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       else o.rotation.set(.42 * Math.sin(a * 1.9 + k), .38 * Math.cos(a * 1.4 + k * 2), -(a * 2.3 + k * .7))
     }
     for (const [id, entry] of live) if (!seen.has(id)) { scene.remove(entry.obj); live.delete(id) }
+    for (const entry of live.values()) entry.obj.visible = !ended
 
     if (game.lives < lastLives && game.status !== 'ready') hurtAt = now
     lastLives = game.lives
 
     // Dance pad.
     const scratch = game.mode === 'scratch' ? game.scratch : null
-    padGroup.visible = Boolean(scratch)
+    padGroup.visible = Boolean(scratch) && !ended
     notes.forEach(n => { n.visible = false })
     if (scratch) {
       const pattern = SCRATCH_PATTERNS[scratch.pattern], step = pattern.steps[scratch.turns]
@@ -481,9 +507,9 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     }
 
     // Motes drift on the game clock, so they freeze in pause.
-    motes.visible = !lite && !calm && game.mode === 'cut'
+    motes.visible = !lite && !calm && (game.mode === 'cut' || Boolean(medal))
     if (motes.visible) {
-      const tt = (game.status === 'ready' ? idle * 1000 : now) / 1000
+      const tt = (game.status === 'ready' || ended ? idle * 1000 : now) / 1000
       for (let i = 0; i < MOTES; i++) {
         const x = (hash(i) * 700 + Math.sin(tt * .3 + i) * 30 + tt * 6 * (hash(i + 9) - .5)) % 700 - 30
         const y = ((hash(i + 3) * 820 - tt * (8 + hash(i + 7) * 14)) % 820 + 820) % 820 - 30
@@ -495,7 +521,26 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       moteGeo.attributes.position.needsUpdate = true; moteGeo.attributes.color.needsUpdate = true
     }
 
-    shards.count = d
+    shards.count = ended ? 0 : d
+    halves.forEach(h => { h.visible = !ended }); debris.forEach(m => { m.visible = !ended }); glints.forEach(g => { g.visible = !ended })
+
+    medalGroup.visible = medalLight.visible = Boolean(medal)
+    if (medal) {
+      const skin = MEDAL_SKIN[medal]
+      medalDisc.material = [faceMats.get(skin)!, sideMats[skin]]
+      medalGlowMat.map = medalTex[skin]; medalGlowMat.needsUpdate = true
+      const t = (performance.now() - (endedAt ?? 0)) / 1000
+      if (calm) { medalGroup.position.copy(world(320, 250, 60)); medalDisc.rotation.set(.35, -.25, 0); medalGroup.scale.setScalar(2.2) }
+      else {
+        // Fly in from below with a fast spin that settles (ease-out-back), then turn at deck speed with a slow sway.
+        const k = Math.min(1, t / .9), ease = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2)
+        medalGroup.position.copy(world(320, 820 - (820 - 250) * ease, 60))
+        medalGroup.scale.setScalar(2.2 * (.5 + .5 * Math.min(1, k * 1.4)))
+        const spin = k < 1 ? (1 - k) * (1 - k) * 14 : 0
+        medalDisc.rotation.set(.35 + .12 * Math.sin(t * 1.1), -.25 + .2 * Math.sin(t * .7), -(t * .9 + spin))
+      }
+      medalGlowMat.opacity = .55 + (calm ? 0 : .3 * Math.sin(performance.now() / 500))
+    }
     shards.instanceMatrix.needsUpdate = true
     if (shards.instanceColor) shards.instanceColor.needsUpdate = true
 
@@ -510,7 +555,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
 
     renderer.render(scene, camera)
     // Idle menu records keep turning on a GPU; with software WebGL the menu stays a still picture.
-    if (game.status === 'ready' && game.mode === 'cut' && !cheap && !calm) frame = requestAnimationFrame(draw)
+    if (((game.status === 'ready' && game.mode === 'cut') || medal) && !cheap && !calm) frame = requestAnimationFrame(draw)
   }
 
   return {
@@ -526,8 +571,8 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       scene.traverse(obj => { if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshBasicMaterial) obj.material.dispose() })
       ;[arrowGeo, plateGeo, rimGeo, discGeo, halfGeo.a, halfGeo.b, debrisGeo, shardGeo, streakGeo, moteGeo, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
       faceMats.forEach(m => { m.map?.dispose(); m.roughnessMap?.dispose(); m.dispose() })
-      ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, streakMat, moteMat, ...[...glints.values()].map(g => g.material as THREE.Material), ...arrowMats.values(), outlineMat, plateMat, rimMat, ghostMat, hotMat, missMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
-      ;[...debrisTex.values(), glowTex.gold, glowTex.red, streakTex, moteMat.map!].forEach(t => t.dispose()); sharedAniso?.dispose(); sharedAniso = null
+      ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, streakMat, moteMat, ...[...glints.values()].map(g => g.material as THREE.Material), ...arrowMats.values(), outlineMat, plateMat, rimMat, ghostMat, hotMat, missMat, medalGlowMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
+      ;[...debrisTex.values(), glowTex.gold, glowTex.red, ...Object.values(medalTex), streakTex, moteMat.map!].forEach(t => t.dispose()); sharedAniso?.dispose(); sharedAniso = null
       envTarget.dispose(); pmrem.dispose(); renderer.dispose(); el.remove()
     },
   }
