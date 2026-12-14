@@ -181,3 +181,24 @@ export function chooseShout(progress: SeisProgress, logros: number, id: string) 
   return id
 }
 export const shoutText = (id: string) => SHOUTS.find(shout => shout.id === id)?.text ?? '¡SEIS!'
+
+/** SE-STATS: lifetime numbers for this browser. Only looks back, never changes rules or points. */
+export type SeisLifetime = { played: number; won: number; hot: number; fastest: number; seis: number; specials: number; drawn: number; colors: number }
+const STATS_KEY = 'danz-seis-stats-v1'
+const blankLifetime = (): SeisLifetime => ({ played: 0, won: 0, hot: 0, fastest: 0, seis: 0, specials: 0, drawn: 0, colors: 0 })
+export function readLifetime(): SeisLifetime {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STATS_KEY) ?? '{}') as Partial<SeisLifetime>
+    const base = blankLifetime()
+    for (const key of Object.keys(base) as (keyof SeisLifetime)[]) { const value = Number(raw[key]); if (Number.isSafeInteger(value) && value >= 0) base[key] = value }
+    return base
+  } catch { return blankLifetime() }
+}
+export function recordLifetime(game: { hot: boolean; won: boolean; steps: number; seis: number; specials: number; drawn: number; colors: number }) {
+  const current = readLifetime()
+  const next: SeisLifetime = game.hot
+    ? { ...current, hot: current.hot + 1 }
+    : { ...current, played: current.played + 1, won: current.won + (game.won ? 1 : 0), fastest: game.won && (!current.fastest || game.steps < current.fastest) ? game.steps : current.fastest, seis: current.seis + game.seis, specials: current.specials + game.specials, drawn: current.drawn + game.drawn, colors: current.colors + game.colors }
+  try { localStorage.setItem(STATS_KEY, JSON.stringify(next)) } catch { /* optional */ }
+  return next
+}
