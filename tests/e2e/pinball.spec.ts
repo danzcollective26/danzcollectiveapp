@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('DANZ PINBALL opens El Antro from the library, launches a ball and pauses when hidden', async ({ page }) => {
+test('TwoHandsJokano pinball opens El Antro from the library, launches a ball and pauses when hidden', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', e => errors.push(String(e)))
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
