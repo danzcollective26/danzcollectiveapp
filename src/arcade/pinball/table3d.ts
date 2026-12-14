@@ -329,15 +329,29 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   // Amazonia: the jaguar of the relief guards the saucer. Its eyes light up and it lunges when it swallows the ball.
   const jaguar = new THREE.Group(), jaguarEyes = keep(new THREE.MeshStandardMaterial({ color: 0xffe14a, emissive: 0xffc21a, emissiveIntensity: 0.6, roughness: 0.2 }))
   if (def.id === 'amazonia' && L.saucer) {
-    const fur = keep(new THREE.MeshStandardMaterial({ color: 0x5fbf3a, roughness: 0.7 })), spot = keep(new THREE.MeshStandardMaterial({ color: 0x1f4d17, roughness: 0.8 }))
-    const head = new THREE.Mesh(keep(new THREE.TorusGeometry(1.75, 0.75, 14, 32)), fur); head.rotation.x = Math.PI / 2; head.scale.z = 0.7; head.position.y = 0.5; head.castShadow = true; jaguar.add(head)
+    // Head rises behind the saucer and the open jaws ring the hole, facing the player.
+    const fur = keep(new THREE.MeshStandardMaterial({ color: 0x5fbf3a, roughness: 0.65 })), spot = keep(new THREE.MeshStandardMaterial({ color: 0x173d12, roughness: 0.8 }))
+    const pale = keep(new THREE.MeshStandardMaterial({ color: 0xd8f0a8, roughness: 0.7 })), dark = keep(new THREE.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.3 }))
+    const jaw = new THREE.Mesh(keep(new THREE.TorusGeometry(1.7, 0.62, 16, 36)), fur); jaw.rotation.x = Math.PI / 2; jaw.scale.z = 0.75; jaw.position.y = 0.45; jaw.castShadow = true; jaguar.add(jaw)
+    const lip = new THREE.Mesh(keep(new THREE.TorusGeometry(1.2, 0.16, 10, 36)), keep(new THREE.MeshStandardMaterial({ color: 0x8a1f3a, roughness: 0.5 }))); lip.rotation.x = Math.PI / 2; lip.position.y = 0.62; jaguar.add(lip)
+    const dome = new THREE.Mesh(keep(new THREE.SphereGeometry(1.7, 28, 20)), fur); dome.scale.set(1.05, 0.8, 0.75); dome.position.set(0, 1.25, -2.2); dome.castShadow = true; jaguar.add(dome)
+    const muzzle = new THREE.Mesh(keep(new THREE.SphereGeometry(0.8, 20, 14)), pale); muzzle.scale.set(1.15, 0.6, 0.7); muzzle.position.set(0, 1.1, -1.25); jaguar.add(muzzle)
+    const nose = new THREE.Mesh(keep(new THREE.SphereGeometry(0.26, 12, 8)), dark); nose.scale.set(1.3, 0.6, 0.8); nose.position.set(0, 1.42, -0.95); jaguar.add(nose)
+    const whiskerGeo = keep(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 4))
     for (const sx of [-1, 1]) {
-      const ear = new THREE.Mesh(keep(new THREE.ConeGeometry(0.6, 1.3, 12)), fur); ear.position.set(sx * 1.5, 1.2, -1.6); ear.rotation.set(-0.35, 0, sx * -0.35); ear.castShadow = true; jaguar.add(ear)
-      const eye = new THREE.Mesh(keep(new THREE.SphereGeometry(0.34, 16, 10)), jaguarEyes); eye.scale.set(1, 0.7, 1); eye.position.set(sx * 0.8, 1.05, -1.75); jaguar.add(eye)
+      const ear = new THREE.Mesh(keep(new THREE.ConeGeometry(0.55, 1.1, 14)), fur); ear.position.set(sx * 1.15, 2.35, -2.6); ear.rotation.set(-0.25, 0, sx * -0.45); ear.castShadow = true; jaguar.add(ear)
+      const inner = new THREE.Mesh(keep(new THREE.ConeGeometry(0.3, 0.7, 10)), pale); inner.position.set(sx * 1.12, 2.3, -2.38); inner.rotation.set(-0.25, 0, sx * -0.45); jaguar.add(inner)
+      const eye = new THREE.Mesh(keep(new THREE.SphereGeometry(0.36, 18, 12)), jaguarEyes); eye.scale.set(1.15, 0.75, 0.6); eye.position.set(sx * 0.72, 1.85, -1.3); jaguar.add(eye)
+      const pupil = new THREE.Mesh(keep(new THREE.BoxGeometry(0.09, 0.4, 0.05)), dark); pupil.position.set(sx * 0.72, 1.85, -1.08); jaguar.add(pupil)
+      for (const k of [-1, 0, 1]) { const w = new THREE.Mesh(whiskerGeo, pale); w.rotation.z = Math.PI / 2 + k * 0.18 * sx; w.position.set(sx * 1.3, 1.15 + k * 0.12, -1.05); jaguar.add(w) }
+      const fang = new THREE.Mesh(keep(new THREE.ConeGeometry(0.16, 0.6, 8)), whiteRubber); fang.position.set(sx * 0.5, 0.75, -0.95); fang.rotation.x = Math.PI; jaguar.add(fang)
     }
-    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, d = new THREE.Mesh(keep(new THREE.SphereGeometry(0.22, 8, 6)), spot); d.position.set(Math.cos(a) * 2.05, 0.95, Math.sin(a) * 1.9); d.scale.y = 0.4; jaguar.add(d) }
-    const toothGeo = keep(new THREE.ConeGeometry(0.13, 0.45, 6))
-    for (let i = 0; i < 8; i++) { const a = Math.PI * 0.15 + i / 7 * Math.PI * 0.7, t = new THREE.Mesh(toothGeo, whiteRubber); t.position.set(Math.cos(a) * 1.15, 0.75, Math.sin(a) * 1.15); t.rotation.x = Math.PI; jaguar.add(t) }
+    // Rosettes: dark rings with a centre spot over jaws and head.
+    const ros = keep(new THREE.TorusGeometry(0.2, 0.06, 6, 14)), dot = keep(new THREE.SphereGeometry(0.08, 6, 4))
+    const rosettes: [number, number, number][] = [[-1.9, 0.95, 0.3], [1.9, 0.95, 0.2], [-1.4, 0.95, 1.1], [1.3, 0.95, 1.15], [0, 0.95, 1.55], [-0.9, 2.15, -2.3], [0.9, 2.2, -2.4], [0, 2.3, -2.7], [-1.55, 1.7, -1.9], [1.55, 1.7, -1.95]]
+    for (const [x, y, z] of rosettes) { const r = new THREE.Mesh(ros, spot); r.position.set(x, y, z); r.rotation.x = Math.PI / 2; jaguar.add(r); const d = new THREE.Mesh(dot, spot); d.position.set(x, y + 0.02, z); d.scale.y = 0.4; jaguar.add(d) }
+    const toothGeo = keep(new THREE.ConeGeometry(0.12, 0.38, 6))
+    for (let i = 0; i < 10; i++) { const a = Math.PI * 0.12 + i / 9 * Math.PI * 0.76, t = new THREE.Mesh(toothGeo, whiteRubber); t.position.set(Math.cos(a) * 1.18, 0.72, Math.sin(a) * 1.18); t.rotation.x = Math.PI; jaguar.add(t) }
     jaguar.position.set(W(L.saucer.x), 0, Z(L.saucer.y)); scene.add(jaguar)
   }
   // Saucer: a dark cup with a chrome ring.
@@ -489,21 +503,31 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   // Each venue dresses its moving target: the bouncer at El Antro, the crazy monkey at Amazonia.
   if (def.id === 'antro' || def.id === 'amazonia') {
     moverCap.visible = false
-    const r = MOVER.r / 10, figure = new THREE.Group(); figure.position.y = 1.1; figure.scale.setScalar(1.7)
+    const r = MOVER.r / 10, figure = new THREE.Group(); figure.position.y = 1.1; figure.scale.setScalar(2.1); figure.rotation.x = -0.6 // leans back so the face reads from the player's camera
     if (def.id === 'antro') {
       const suit = keep(new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.5 })), skin = keep(new THREE.MeshStandardMaterial({ color: 0xc98a62, roughness: 0.6 }))
       const body = new THREE.Mesh(keep(new THREE.CapsuleGeometry(r * 0.75, r * 0.9, 6, 14)), suit); body.position.y = r * 0.6; figure.add(body)
-      const head = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.5, 16, 12)), skin); head.position.y = r * 1.75; figure.add(head)
-      const shades = new THREE.Mesh(keep(new THREE.BoxGeometry(r * 0.9, r * 0.18, r * 0.2)), blackMetal); shades.position.set(0, r * 1.8, r * 0.42); figure.add(shades)
+      const head = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.62, 16, 12)), skin); head.position.y = r * 1.8; figure.add(head)
+      const shades = new THREE.Mesh(keep(new THREE.BoxGeometry(r * 1.05, r * 0.22, r * 0.2)), blackMetal); shades.position.set(0, r * 1.88, r * 0.52); figure.add(shades)
       const badge = new THREE.Mesh(keep(new THREE.BoxGeometry(r * 0.4, r * 0.18, 0.05)), moverMat); badge.position.set(-r * 0.3, r * 0.9, r * 0.74); figure.add(badge)
+      // Crossed arms, white collar and an earpiece: the classic door face.
+      const arms = new THREE.Mesh(keep(new THREE.CapsuleGeometry(r * 0.22, r * 1.1, 4, 10)), suit); arms.rotation.z = Math.PI / 2; arms.position.set(0, r * 0.75, r * 0.62); figure.add(arms)
+      const collar = new THREE.Mesh(keep(new THREE.ConeGeometry(r * 0.28, r * 0.35, 3)), whiteRubber); collar.rotation.x = Math.PI; collar.position.set(0, r * 1.25, r * 0.6); figure.add(collar)
+      const ear = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.12, r * 0.03, 6, 12, Math.PI * 1.3)), whiteRubber); ear.position.set(r * 0.5, r * 1.7, 0); ear.rotation.y = Math.PI / 2; figure.add(ear)
     } else {
       const fur = keep(new THREE.MeshStandardMaterial({ color: 0x6b3f1f, roughness: 0.8 })), face = keep(new THREE.MeshStandardMaterial({ color: 0xe0b48a, roughness: 0.7 }))
       const head = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.85, 18, 14)), fur); head.position.y = r * 0.9; figure.add(head)
       const muzzle = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.55, 14, 10)), face); muzzle.scale.set(1, 0.75, 0.6); muzzle.position.set(0, r * 0.75, r * 0.55); figure.add(muzzle)
       for (const sx of [-1, 1]) {
         const ear = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.32, 12, 8)), face); ear.scale.z = 0.4; ear.position.set(sx * r * 0.88, r * 1.05, 0); figure.add(ear)
-        const eye = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.12, 8, 6)), moverMat); eye.position.set(sx * r * 0.28, r * 1.15, r * 0.72); figure.add(eye)
+        const eye = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.16, 10, 8)), whiteRubber); eye.position.set(sx * r * 0.28, r * 1.18, r * 0.7); figure.add(eye)
+        const pupil = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.08, 8, 6)), blackMetal); pupil.position.set(sx * r * 0.3, r * 1.2, r * 0.83); figure.add(pupil)
+        // Arms thrown up, like it is dancing on the floor.
+        const arm = new THREE.Mesh(keep(new THREE.CapsuleGeometry(r * 0.13, r * 0.8, 4, 8)), fur); arm.position.set(sx * r * 0.95, r * 1.45, 0); arm.rotation.z = sx * -0.6; figure.add(arm)
+        const hand = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.17, 10, 8)), face); hand.position.set(sx * r * 1.25, r * 1.9, 0); figure.add(hand)
       }
+      const grin = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.22, r * 0.04, 6, 14, Math.PI)), blackMetal); grin.rotation.z = Math.PI; grin.position.set(0, r * 0.75, r * 0.88); figure.add(grin)
+      const tail = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.5, r * 0.07, 6, 18, Math.PI * 1.4)), fur); tail.position.set(r * 0.6, r * 0.3, -r * 0.6); tail.rotation.y = 0.8; figure.add(tail)
     }
     figure.traverse(o => { o.castShadow = true }); mover.add(figure)
   }
@@ -576,7 +600,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       guideMeshes.forEach((m, i) => { const target = s.guidesUp[i] ? 0.65 : -0.9; m.position.y += (target - m.position.y) * 0.08; m.visible = m.position.y > -0.85 })
       if (s.mover) { mover.visible = true; mover.position.set(W(s.mover.x), 0, Z(s.mover.y)); mover.scale.setScalar(Math.min(1, mover.scale.x + 0.04)) }
       else { mover.scale.setScalar(Math.max(0.01, mover.scale.x - 0.08)); if (mover.scale.x <= 0.02) mover.visible = false }
-      if (mover.visible) { moverRing.rotation.z += reduced ? 0 : 0.08; moverRing.position.y = 1.0 + (reduced ? 0 : Math.sin(performance.now() / 180) * 0.25); moverMat.emissiveIntensity = s.flash('mover') ? 3 : 0.8 + s.beat * 0.6 }
+      if (mover.visible) { moverRing.rotation.z += reduced ? 0 : 0.08; moverRing.position.y = 1.0 + (reduced ? 0 : Math.sin(performance.now() / 180) * 0.25); moverMat.emissiveIntensity = s.flash('mover') ? 3 : 0.8 + s.beat * 0.6; if (!reduced) mover.rotation.y = Math.sin(performance.now() / 300) * 0.45 }
       if (jaguar.children.length) {
         const ate = s.flash('saucer')
         jaguarEyes.emissiveIntensity = ate ? 4 : 0.5 + s.beat * 0.6
