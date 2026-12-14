@@ -691,6 +691,12 @@ con el micro en DANZPORTER): **no aplicada**. Bucket privado `kart-horns` de 48 
 y tabla `kart_horns` con RLS de fila propia. Hasta aplicarla, el claxon se guarda solo en el
 dispositivo y la subida falla en silencio.
 
+Igual con `supabase/migrations/20261214120000_kart_ghost_shares.sql` (fantasmas de amigos en
+contrarreloj): **no aplicada**. Tabla `danz_private.kart_ghost_shares` sin acceso directo y cuatro
+funciones (`kart_ghost_share`, `kart_ghost_fetch`, `kart_ghost_mine`, `kart_ghost_unshare`). Se guarda
+solo trayectoria, tiempo, color y un alias escrito por la persona; código de 6 letras, sin listado,
+caduca a 30 días y se borra con la cuenta. Hasta aplicarla, el panel avisa de que aún no está activo.
+
 Secreto del estudio, solo en la Edge Function `generate-kart-head`, nunca en Vite:
 
 - `KART_HEAD_API_KEY`

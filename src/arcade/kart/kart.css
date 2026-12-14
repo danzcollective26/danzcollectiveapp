@@ -80,3 +80,16 @@
 /* Auditoría 13/12, horizontal: los pedales necesitan 152 px y el mando medía 128; se salían por abajo. */
 @media(orientation:landscape){.kart-game.kart-solo .kart-layout{grid-template-columns:minmax(0,1fr) 240px}.kart-game.kart-solo .kart-controller{width:240px;height:168px}.kart-game.kart-solo .kart-controller .versus-face{width:228px;height:156px}
 .kart-game.kart-duel .kart-layout{grid-template-columns:168px minmax(0,1fr) 168px}.kart-game.kart-duel .kart-controller{width:168px;height:240px}.kart-game.kart-duel .kart-controller .versus-face{width:228px;height:156px}}
+/* v7 FANTASMAS DE AMIGOS (contrarreloj) */
+.kart-ghost-share{display:grid;gap:8px;padding:10px;border:1px solid #82dadd55;border-radius:10px;background:#0a1c2499}
+.kart-ghost-share h3{margin:0;font-size:11px;letter-spacing:.12em;color:#82dadd}
+.kart-ghost-row{display:flex;gap:8px;flex-wrap:wrap}
+.kart-ghost-share input[type=text],.kart-ghost-share input:not([type]){flex:1;min-width:0;min-height:44px;padding:0 10px;font:inherit;font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:#fff;background:#06141a;border:1px solid #82dadd66;border-radius:8px}
+.kart-ghost-share button{min-height:44px;padding:0 12px;font-size:11px}
+.kart-ghost-mine{display:grid;gap:8px}
+.kart-ghost-mine p,.kart-ghost-now{margin:0;font-size:12px}
+.kart-ghost-code{font-size:16px;letter-spacing:.18em;color:#edc45e}
+.kart-ghost-small{margin:0;font-size:11px;opacity:.8}
+.kart-ghost-consent{display:flex;gap:8px;align-items:flex-start;font-size:11px;line-height:1.35}
+.kart-ghost-consent input{width:20px;height:20px;flex:none;margin:0}
+.kart-ghost-now button{margin-left:6px;min-height:32px}

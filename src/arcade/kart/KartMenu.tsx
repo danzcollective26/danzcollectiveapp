@@ -3,11 +3,13 @@ import ArcadeLobby from '../ArcadeLobby'
 import { MenuTabs } from '../ArcadeMenu'
 import SelectionReel, { ReelLayout } from '../SelectionReel'
 import KartGarage from './KartGarage'
+import KartGhostShare from './KartGhostShare'
+import type { FriendGhost } from './ghostShare'
 import KartCareer, { CareerResult, type CareerAction } from './KartCareer'
 import { CUPS, nextEvent, type Career, type CareerOutcome } from './career'
 import { VENUES, type KartBuild } from './garage'
 import { songFor } from './music'
-import { TRACKS, withCrew, courseOf, formatRaceTime, raceOrder, type Race, type KartMode, type TrackId, type Track } from './engine'
+import { TRACKS, recordKey, withCrew, courseOf, formatRaceTime, raceOrder, type Race, type KartMode, type TrackId, type Track } from './engine'
 import type { KartPreferences, KartQuality, KartCamera } from './preferences'
 
 const MODES=[{id:'race',name:'CREW RACE',note:'Tú contra tres pilotos de la crew.',badge:'PARRILLA DE CUATRO'},{id:'time',name:'CONTRARRELOJ',note:'Tu kart. Tu mejor marca.',badge:'EN SOLITARIO'},{id:'duel',name:'DUELO LOCAL',note:'Uno a cada extremo del móvil.',badge:'DOS JUGADORES'},{id:'career',name:'MODO CARRERA',note:'Copas, fichas y taller. Cada copa aprieta más.',badge:'TEMPORADA'}]
@@ -19,8 +21,8 @@ function thumb(track:Track,color:string){
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 720"><rect width="1000" height="720" fill="#10282f"/><polygon points="${pts}" fill="none" stroke="#06161b" stroke-width="110" stroke-linejoin="round"/><polygon points="${pts}" fill="none" stroke="${color}" stroke-width="40" stroke-linejoin="round"/></svg>`
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
-export default function KartMenu({race,prefs,ready,error,renderMode,newBest,unlocked=[],career,outcome,onCareer,showSettings,studio,onPlay,onExit,onRetry,onChoose,onBuild,onPreferences,onReset,onStudio}:{
-  race:Race;prefs:KartPreferences;ready:boolean;error:string;renderMode:string;newBest:boolean;unlocked?:string[];career:Career;outcome:CareerOutcome|null;onCareer:(action:CareerAction)=>void;showSettings:boolean;studio:boolean;onPlay:()=>void;onExit:()=>void;onRetry:()=>void;onChoose:(mode:KartMode,track:TrackId)=>void;onBuild:(id:0|1,build:KartBuild)=>void;onPreferences:(change:Partial<KartPreferences>)=>void;onReset:()=>void;onStudio:(open:boolean)=>void
+export default function KartMenu({race,prefs,ready,error,renderMode,newBest,unlocked=[],career,outcome,onCareer,showSettings,studio,onPlay,onExit,onRetry,onChoose,onBuild,onPreferences,onReset,onStudio,onFriend}:{
+  race:Race;prefs:KartPreferences;ready:boolean;error:string;renderMode:string;newBest:boolean;unlocked?:string[];career:Career;outcome:CareerOutcome|null;onCareer:(action:CareerAction)=>void;showSettings:boolean;studio:boolean;onPlay:()=>void;onExit:()=>void;onRetry:()=>void;onChoose:(mode:KartMode,track:TrackId)=>void;onBuild:(id:0|1,build:KartBuild)=>void;onPreferences:(change:Partial<KartPreferences>)=>void;onReset:()=>void;onStudio:(open:boolean)=>void;onFriend:(friend:FriendGhost|null)=>void
 }){
   const careerMode=race.mode==='career',paused=race.phase==='paused',finished=race.phase==='finished',order=raceOrder(race),p1=race.cars[0]
   const [section,setSection]=useState(studio?'garage':showSettings||paused?'settings':'track')
@@ -40,6 +42,7 @@ export default function KartMenu({race,prefs,ready,error,renderMode,newBest,unlo
       <SelectionReel label="Circuito de DANZPORTER" choices={Object.values(TRACKS).map(t=>({id:t.id,name:t.name,note:`${t.subtitle} Música: ${songFor(t.id).name}.`}))} value={race.track} onChange={id=>onChoose(race.mode,id as TrackId)}/>
       <button type="button" className="kart-console-direction" aria-pressed={prefs.reverse} onClick={()=>onPreferences({reverse:!prefs.reverse})}>SENTIDO <b>{prefs.reverse?'INVERSO':'NORMAL'}</b></button>
       <SelectionReel compact label="Ambiente" choices={VENUES} value={prefs.venue} onChange={id=>onPreferences({venue:id as KartPreferences['venue']})}/>
+      {race.mode==='time'&&<KartGhostShare course={recordKey(race)} onFriend={onFriend}/>}
     </div>)}
     {shown==='garage'&&<ReelLayout.Provider value="reel"><KartGarage builds={prefs.builds} duel={race.mode==='duel'} studio={studio} onStudio={onStudio} onChange={onBuild}/></ReelLayout.Provider>}
     {shown==='settings'&&<div className="menu-settings"><SelectionReel compact label="Gráficos" choices={QUALITY} value={prefs.quality} onChange={id=>onPreferences({quality:id as KartQuality})}/><SelectionReel compact label="Cámara" choices={race.mode==='duel'?[{id:prefs.camera,name:'PISTA COMPARTIDA',note:'La misma vista para ambos jugadores.'}]:renderMode==='2d'?[{id:prefs.camera==='track'?'track':'follow',name:'PISTA COMPLETA'},{id:'cockpit',name:'PRIMERA PERSONA',note:'Al volante. Joystick a izquierda o derecha.'}]:[{id:'follow',name:'RALLY ISOMÉTRICA',note:'Cámara cercana con horizonte fijo.'},{id:'track',name:'PISTA COMPLETA'},{id:'cockpit',name:'PRIMERA PERSONA',note:'Al volante. Joystick a izquierda o derecha.'}]} value={prefs.camera} onChange={id=>onPreferences({camera:id as KartCamera})}/><button type="button" aria-pressed={prefs.autoThrottle} onClick={()=>onPreferences({autoThrottle:!prefs.autoThrottle})}>ACELERACIÓN <b>{prefs.autoThrottle?'AUTOMÁTICA':'MANUAL'}</b></button><button type="button" aria-pressed={prefs.sound} onClick={()=>onPreferences({sound:!prefs.sound})}>SONIDO <b>{prefs.sound?'ON':'OFF'}</b></button><button type="button" aria-pressed={prefs.sound&&prefs.music} disabled={!prefs.sound} onClick={()=>onPreferences({music:!prefs.music})}>MÚSICA <b>{prefs.sound&&prefs.music?'ON':'OFF'}</b></button>{renderMode==='2d'&&<small>Vista 2D compatible activa.</small>}{paused&&<button type="button" onClick={onReset}>MODOS Y CIRCUITOS</button>}</div>}
