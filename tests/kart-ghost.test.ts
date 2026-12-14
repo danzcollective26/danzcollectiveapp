@@ -22,7 +22,7 @@ test('Only the fastest run per course is kept, and corrupt ghosts are ignored',(
     const run=(ms:number)=>({ms,color:'#2fd3e0',label:'x',samples:[1,2,0,3,4,0]})
     assert.equal(saveGhost('dock',run(50000)),true);assert.equal(saveGhost('dock',run(52000)),false);assert.equal(saveGhost('dock',run(48000)),true)
     assert.equal(readGhost('dock')!.ms,48000);assert.equal(readGhost('dock-r'),null)
-    data.set('danzporter-ghosts-v1',JSON.stringify({dock:{ms:-1,color:'red',samples:[1]}}));assert.equal(readGhost('dock'),null)
+    data.set('danzporter-ghosts-v2',JSON.stringify({dock:{ms:-1,color:'red',samples:[1]}}));assert.equal(readGhost('dock'),null)
   }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
 })
 test('LA CREW sets a finishing ghost on every course direction',async()=>{

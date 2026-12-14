@@ -41,10 +41,10 @@ export type Race = {
   /** Career cups make the crew faster: a multiplier on CPU top speed (1 = Crew Race). */
   cpuPace?: number
 }
-export const KART_WIDTH = 1000, KART_HEIGHT = 720, ROAD_WIDTH = 94, KART_RADIUS = 18
+export const KART_WIDTH = 1000, KART_HEIGHT = 720, ROAD_WIDTH = 116, KART_RADIUS = 18
 export const LAUNCH_WINDOW = 500, EARLY_REV = 1500
-export const RACE_LAPS = 3, RACE_LIMIT = 180000, KART_RECORD_KEY = 'danzporter-best-v3'
-export const PIT_ENTRY=.015,PIT_EXIT=.15,SERVICE_MS=3500,TOW_MS=3000
+export const RACE_LAPS = 3, RACE_LIMIT = 180000, KART_RECORD_KEY = 'danzporter-best-v4'
+export const PIT_ENTRY=.015,PIT_EXIT=.15,PIT_OFFSET=ROAD_WIDTH/2+32,SERVICE_MS=3500,TOW_MS=3000
 /** Drift charge tiers, as in the genre: blue (short), orange (medium) and purple (long) release boosts. */
 export const DRIFT_TIERS = [.35, .7, 1] as const
 const DRIFT_BOOST = [0, .8, 1.1, 1.45]
@@ -67,8 +67,8 @@ function makeTrack(id: TrackId, name: string, subtitle: string, accent: string, 
       points.push({ x: coord(0), y: coord(1) }); z.push(coord(2))
     }
   }
-  // Reverse runs the same road the other way: start mirrored on the main straight so the service lane fits before the bend.
-  if (reverse) { let start = 0; points.forEach((p, i) => { if (Math.hypot(p.x-287, p.y-625) < Math.hypot(points[start].x-287, points[start].y-625)) start = i }); points = [...points.slice(start), ...points.slice(0, start)]; z = [...z.slice(start), ...z.slice(0, start)] }
+  // Reverse runs the same road the other way: start at the far end of the main straight so the service lane fits before the bend.
+  if (reverse) { const s0 = nodes.at(-1)!, line = nodes.filter(n => Math.abs(n[1]-s0[1]) < 1), from = { x: Math.min(...line.map(n => n[0]))+30, y: s0[1] }; let start = 0; points.forEach((p, i) => { if (Math.hypot(p.x-from.x, p.y-from.y) < Math.hypot(points[start].x-from.x, points[start].y-from.y)) start = i }); points = [...points.slice(start), ...points.slice(0, start)]; z = [...z.slice(start), ...z.slice(0, start)] }
   const lengths = [0]
   for (let i = 0; i < points.length; i++) {
     const a = points[i], b = points[(i+1) % points.length]
@@ -77,17 +77,16 @@ function makeTrack(id: TrackId, name: string, subtitle: string, accent: string, 
   return { id, name, subtitle, accent, points, z, lengths, length: lengths.at(-1)!, pads: [], hazards: [], reverse, shortcut: null }
 }
 const TRACK_DATA: [TrackId, string, string, string, number[][]][] = [
-  ['dock', 'AFTERHOURS DOCK', 'El último ferry sale contigo.', '#c9f56d', [[740,625],[500,625],[220,580],[120,420],[155,235],[310,125],[570,120],[760,135],[825,175],[850,235],[825,295],[760,320],[620,275],[430,280],[365,310],[340,360],[360,415],[420,450],[500,465],[700,475],[820,475],[873,497],[895,550],[873,603],[820,625]]],
-  ['backstage', 'BACKSTAGE RING', 'Flightcases fuera. Cero excusas.', '#82dadd', [[740,625],[500,625],[215,580],[120,420],[160,230],[310,120],[440,125],[560,165],[680,140],[770,130],[835,165],[865,220],[850,280],[805,320],[735,330],[620,300],[520,300],[450,295],[390,320],[365,380],[390,440],[450,465],[530,475],[740,475],[820,475],[873,497],[895,550],[873,603],[820,625]]],
-  // Circuits added in v4. Same start straight and service lane as the originals; every
-  // bend is built from arcs of radius 80+ so the kerbs never fold (see tests/kart.test.ts).
-  ['speedway', 'DROP SPEEDWAY', 'Recta a 127 BPM. Gas a fondo.', '#ffb627', [[740,625],[500,625],[260,625],[145,580],[105,470],[115,330],[150,200],[240,110],[420,95],[620,95],[780,110],[870,175],[905,290],[880,370],[850,435],[873,497],[895,550],[873,603],[820,625]]],
-  ['vinilo', 'CURVA DEL VINILO', 'Dos eses, como un scratch.', '#ff6fa8', [[740,625],[500,625],[300,625],[180,625],[116,599],[90,535],[116,471],[180,445],[240,445],[295,422],[318,367],[295,312],[240,289],[180,289],[108,259],[78,187],[108,115],[180,85],[320,85],[480,85],[640,85],[780,85],[844,111],[870,175],[844,239],[780,265],[700,265],[640,290],[615,350],[640,410],[700,435],[800,445],[873,497],[895,550],[873,603],[820,625]]],
-  ['terraza', 'TERRAZA 6AM', 'Tres horquillas y amanece.', '#ba9efa', [[740,625],[500,625],[300,625],[170,625],[113,602],[90,545],[113,488],[170,465],[300,465],[520,470],[670,470],[727,446],[751,389],[727,332],[670,308],[560,305],[350,310],[220,295],[150,240],[150,160],[220,105],[400,95],[600,95],[780,105],[870,160],[895,260],[890,380],[890,470],[895,550],[873,603],[820,625]]],
-  // v6: the first circuits that leave the ground. EL OCHO crosses itself on a bridge (third value = height);
-  // LA CUESTA climbs a hill, drops into a gully and climbs again.
-  ['ocho', 'EL OCHO', 'Por arriba y por abajo.', '#ff8a3d', [[740,625],[500,625],[300,625],[170,625],[103,597],[75,530],[103,463],[170,435],[240,438],[320,420,12],[410,380,32],[500,340,40],[590,300,32],[680,260,12],[760,222],[830,232],[894,204],[920,140],[894,76],[830,48],[500,48],[170,48],[106,76],[80,140],[106,204],[170,232],[240,228],[320,260],[410,300],[500,340],[590,380],[680,420],[760,458],[820,475],[873,497],[895,550],[873,603],[820,625]]],
-  ['cuesta', 'LA CUESTA', 'Sube, cae y vuelve a subir.', '#7fe0a0', [[740,625],[500,625],[300,625,4],[180,610,14],[110,540,26],[100,440,40],[110,320,52],[140,190,58],[220,110,56],[330,95,48],[390,150,34],[410,290,14],[436,354,6],[500,380,4],[564,354,6],[590,290,14],[610,150,30],[670,95,40],[790,100,44],[870,150,40],[900,250,28],[895,360,14],[890,450,4],[873,497],[895,550],[873,603],[820,625]]],
+  // v7: seven genuinely different layouts on a wider road (ROAD_WIDTH 116). They share only the start
+  // straight along the bottom (the service lane runs below it); everything else is its own shape. Built
+  // from straight lines with filleted corners of radius 72+ (see tests/kart.test.ts). Third value = height.
+  ['dock', 'AFTERHOURS DOCK', 'Muelles en escalera y una ese junto al agua.', '#c9f56d', [[735,625],[695,625],[654,625],[614,625],[574,625],[533,625],[493,625],[452,625],[412,625],[372,625],[331,625],[291,625],[250,625],[210,625],[171,615],[142,587],[130,549],[130,509],[130,469],[136,429],[161,397],[197,381],[237,380],[278,380],[318,380],[357,371],[387,344],[400,306],[400,266],[400,225],[400,185],[413,147],[442,120],[481,110],[521,110],[561,110],[602,110],[642,110],[683,110],[723,110],[763,110],[804,111],[840,128],[864,160],[870,199],[867,240],[848,275],[815,296],[775,300],[734,300],[694,304],[661,326],[642,362],[643,402],[663,436],[697,457],[737,460],[778,460],[818,465],[850,488],[868,524],[868,564],[849,599],[815,621],[775,625]]],
+  ['backstage', 'BACKSTAGE RING', 'Serpentina entre flightcases. Cero excusas.', '#82dadd', [[733,625],[693,625],[653,625],[613,625],[573,625],[533,625],[493,625],[453,625],[412,625],[372,625],[332,625],[292,625],[252,625],[212,625],[173,615],[144,589],[131,551],[136,512],[159,480],[194,462],[234,460],[274,460],[315,460],[355,460],[395,460],[435,460],[475,460],[515,460],[555,460],[595,460],[635,458],[671,441],[694,408],[699,369],[686,332],[657,305],[619,295],[578,295],[538,295],[498,295],[458,295],[418,295],[378,295],[338,295],[298,294],[262,277],[237,246],[230,207],[242,169],[270,142],[308,130],[349,130],[389,130],[429,130],[469,130],[509,130],[549,130],[589,130],[629,130],[669,130],[709,130],[750,130],[790,130],[828,141],[857,168],[869,205],[870,245],[870,285],[870,325],[870,366],[870,406],[870,446],[870,486],[870,526],[867,566],[847,600],[813,621],[773,625]]],
+  ['speedway', 'DROP SPEEDWAY', 'Triángulo a 127 BPM. Gas a fondo.', '#ffb627', [[739,625],[699,625],[658,625],[618,625],[577,625],[537,625],[496,625],[456,625],[415,625],[375,625],[334,625],[294,625],[253,625],[213,625],[174,616],[143,591],[125,555],[125,515],[143,478],[168,446],[192,414],[217,382],[242,350],[266,318],[291,286],[316,254],[341,222],[365,190],[390,158],[415,126],[446,100],[484,87],[524,88],[561,104],[590,132],[615,164],[639,196],[664,228],[689,260],[713,292],[738,324],[763,356],[787,388],[812,420],[837,452],[861,484],[876,522],[873,562],[853,596],[819,619],[780,625]]],
+  ['vinilo', 'CURVA DEL VINILO', 'Un peine de horquillas, como un scratch.', '#ff6fa8', [[760,625],[719,625],[679,625],[639,625],[598,625],[558,625],[518,625],[477,625],[437,625],[397,625],[356,625],[316,625],[276,625],[235,625],[195,625],[156,615],[126,589],[111,552],[110,512],[110,472],[110,431],[110,391],[110,351],[110,310],[110,270],[110,230],[110,189],[118,150],[142,119],[178,102],[218,103],[253,123],[275,157],[280,196],[280,237],[280,277],[280,317],[291,356],[318,385],[355,399],[395,394],[428,372],[447,337],[450,297],[450,257],[450,216],[451,176],[464,138],[493,111],[532,100],[571,108],[602,133],[618,169],[620,210],[620,250],[620,290],[622,330],[638,367],[669,392],[708,400],[749,400],[789,400],[828,407],[860,431],[878,467],[880,507],[879,547],[867,585],[838,613],[800,625]]],
+  ['terraza', 'TERRAZA 6AM', 'Una M con bajada a la piscina.', '#ba9efa', [[734,625],[694,625],[653,625],[613,625],[573,625],[532,625],[492,625],[452,625],[411,625],[371,625],[331,625],[291,625],[250,625],[210,625],[171,616],[140,591],[123,555],[120,515],[120,475],[120,434],[120,394],[120,354],[120,314],[120,273],[120,233],[120,193],[128,154],[152,122],[187,103],[227,100],[267,100],[307,106],[340,128],[362,162],[380,198],[399,234],[417,269],[437,304],[469,329],[508,335],[545,321],[572,291],[590,255],[608,219],[627,184],[645,148],[672,118],[708,102],[748,100],[789,100],[828,108],[859,133],[877,169],[880,209],[880,249],[880,289],[880,330],[880,370],[880,410],[880,450],[880,491],[880,531],[873,570],[849,603],[814,622],[774,625]]],
+  ['ocho', 'EL OCHO', 'Por arriba y por abajo.', '#ff8a3d', [[749,625],[709,625],[669,625],[629,625],[589,625],[549,625],[508,625],[468,625],[428,625],[388,625],[348,625],[308,625],[268,625],[228,625,3],[188,625,6],[150,615,9],[121,587,12],[110,549,15],[110,509,18],[116,470,21],[139,438,24],[175,421,26],[213,410,27],[252,398,29],[290,387,30],[329,376,32],[367,364,33],[405,353,35],[444,342,36],[482,330,38],[521,319,36],[559,308,35],[598,296,33],[636,285,32],[674,274,30],[713,262,29],[751,251,27],[790,240,26],[828,228,24],[863,210,21],[886,177,18],[890,138,15],[886,98,12],[864,65,9],[829,47,6],[789,45,3],[749,45],[709,45],[669,45],[629,45],[589,45],[549,45],[508,45],[468,45],[428,45],[388,45],[348,45],[308,45],[268,45],[228,45],[188,45],[150,55],[121,83],[110,121],[111,161],[125,198],[156,223],[194,235],[232,246],[271,257],[309,269],[348,280],[386,291],[425,303],[463,314],[501,325],[540,337],[578,348],[617,359],[655,371],[694,382],[732,393],[770,405],[809,416],[847,429],[877,455],[890,492],[890,532],[886,572],[864,605],[829,623],[789,625]]],
+  ['cuesta', 'LA CUESTA', 'Un caracol que sube y baja en espiral.', '#7fe0a0', [[636,625],[596,625],[556,625],[515,625],[475,625],[434,625],[394,625],[354,625],[313,625],[273,625],[232,625],[192,625],[153,615],[124,588],[111,550,6],[110,510,12],[110,470,18],[110,429,24],[110,389,30],[110,348,36],[110,308,37],[110,268,38],[110,227,40],[110,187,41],[114,147,42],[135,113,44],[170,93,45],[210,90,46],[250,90,47],[291,90,48],[331,90,50],[372,90,51],[412,90,52],[452,90,54],[493,90,55],[533,90,56],[574,90,55],[614,90,54],[655,90,53],[695,90,52],[735,90,51],[776,90,50],[816,90,49],[857,90,48],[895,102,47],[923,130,46],[935,168,39],[935,208,33],[935,249,26],[935,289,20],[935,330,13],[932,370,7],[912,405],[878,426],[838,430],[798,430],[758,430],[717,430],[677,430],[636,430],[596,430],[556,430],[515,430],[475,430],[434,430],[394,430],[354,428],[318,410],[295,377,3],[290,337,5],[302,299,8],[331,271,10],[369,260,11],[410,260,13],[450,260,15],[491,260,16],[531,260,18],[571,260,20],[612,260,21],[652,260,23],[693,260,25],[732,268,26],[763,293,28],[779,329,33],[780,370,39],[780,410,44],[780,450,39],[780,491,34],[780,531,28],[775,571,23],[752,604,15],[717,623,8],[677,625]]],
 ]
 export const TRACKS = Object.fromEntries(TRACK_DATA.map(([id, ...rest]) => [id, makeTrack(id, ...rest)])) as Record<TrackId, Track>
 export const REVERSE_TRACKS = Object.fromEntries(TRACK_DATA.map(([id, ...rest]) => [id, makeTrack(id, ...rest, true)])) as Record<TrackId, Track>
@@ -151,15 +150,16 @@ const HAZARD_RULES: Record<TrackId, { kind: HazardKind; count: number; period: n
 }
 /**
  * v6 ATAJOS: one risky side road per circuit (EL OCHO's trick is its bridge instead). Gravel costs speed
- * unless you arrive with a turbo; the plank over LA CUESTA's gully is narrow and unforgiving.
+ * unless you arrive with a turbo; the planks (speedway, terrace pool, LA CUESTA) are narrow and unforgiving.
  */
 const SHORTCUTS: Partial<Record<TrackId, { name: string; nodes: number[][]; width: number; surface: Shortcut['surface'] }>> = {
-  dock: { name: 'ATAJO DEL ALMACÉN', nodes: [[575,278],[490,292],[465,370],[490,448],[575,463]], width: 78, surface: 'gravel' },
-  backstage: { name: 'PASILLO DE CARGA', nodes: [[680,137],[748,165],[768,230],[748,300],[680,316]], width: 78, surface: 'gravel' },
-  speedway: { name: 'VÍA ESTRECHA', nodes: [[106,440],[125,340],[215,225],[330,135],[480,95]], width: 62, surface: 'plank' },
-  vinilo: { name: 'CALLEJÓN DEL SCRATCH', nodes: [[150,449],[203,428],[218,367],[203,306],[150,286]], width: 76, surface: 'gravel' },
-  terraza: { name: 'PASO DE LA PISCINA', nodes: [[560,470],[635,452],[658,390],[635,326],[560,307]], width: 78, surface: 'gravel' },
-  cuesta: { name: 'LA PASARELA', nodes: [[392,160],[425,200],[500,214],[575,200],[608,160]], width: 60, surface: 'plank' },
+  // v7: rebuilt for the new layouts. Each one skips a single feature of its circuit.
+  dock: { name: 'MUELLE EXTERIOR', nodes: [[872,215],[930,285],[945,380],[930,475],[872,545]], width: 74, surface: 'gravel' },
+  backstage: { name: 'PASILLO DE CARGA', nodes: [[330,295],[330,250],[330,212],[330,175],[330,130]], width: 74, surface: 'gravel' },
+  speedway: { name: 'VÍA ESTRECHA', nodes: [[289,300],[400,282],[508,276],[616,282],[725,300]], width: 62, surface: 'plank' },
+  vinilo: { name: 'CALLEJÓN DEL SCRATCH', nodes: [[280,250],[322,250],[365,250],[408,250],[450,250]], width: 74, surface: 'gravel' },
+  terraza: { name: 'PASO DE LA PISCINA', nodes: [[381,200],[440,192],[500,190],[560,192],[619,200]], width: 60, surface: 'plank' },
+  cuesta: { name: 'LA PASARELA', nodes: [[420,430],[420,388],[420,345],[420,302],[420,260]], width: 60, surface: 'plank' },
 }
 function makeShortcut(track: Track): Shortcut | null {
   const def = SHORTCUTS[track.id]; if (!def) return null
@@ -327,13 +327,14 @@ export function cpuInput(s: Race, car: Car): KartInput {
 
 /** A separate, guided service lane rejoins the same ordered race checkpoints. */
 export function pitPoint(track:Track,t:number):Point&{angle:number}{
-  const at=(u:number)=>{const p=trackPoint(track,PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*clamp(u,0,1)),offset=(track.reverse?78:-78)*Math.sin(Math.PI*clamp(u,0,1));return{x:p.x-Math.sin(p.angle)*offset,y:p.y+Math.cos(p.angle)*offset}}
+  const at=(u:number)=>{const p=trackPoint(track,PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*clamp(u,0,1)),offset=(track.reverse?PIT_OFFSET:-PIT_OFFSET)*Math.sin(Math.PI*clamp(u,0,1));return{x:p.x-Math.sin(p.angle)*offset,y:p.y+Math.cos(p.angle)*offset}}
   const p=at(t),before=at(t-.001),after=at(t+.001)
   return {...p,angle:Math.atan2(after.y-before.y,after.x-before.x)}
 }
 function hit(car:Car,closingSpeed:number):Car{
-  if(car.damageCooldown>0||closingSpeed<42||car.pit!==null||car.tow>0)return car
-  const stats=kartStats(car.build,car.tune),severity=Math.min(.42,(closingSpeed-28)*.0017)
+  // v7: karts are tougher. Taps under 48 are free and a hard hit costs about half of what it did.
+  if(car.damageCooldown>0||closingSpeed<48||car.pit!==null||car.tow>0)return car
+  const stats=kartStats(car.build,car.tune),severity=Math.min(.22,(closingSpeed-40)*.0009)
   return {...car,health:Math.max(0,car.health-severity/stats.durability),tires:Math.max(.05,car.tires-severity*.5/stats.tireDurability),damageCooldown:.65,impacts:car.impacts+1,charge:0}
 }
 function serviceCar(car:Car,track:Track,dt:number,elapsed:number):Car{

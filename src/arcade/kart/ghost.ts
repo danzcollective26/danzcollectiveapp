@@ -2,7 +2,7 @@ import { createRace, cpuInput, stepRace, startRace, angleDifference, type Race, 
 
 /** A recorded run: one sample every GHOST_STEP ms of race time, as [x, y, angle]. Presentation only. */
 export type GhostRun = { ms: number; color: string; label: string; samples: number[] }
-export const GHOST_STEP = 100, GHOST_KEY = 'danzporter-ghosts-v1'
+export const GHOST_STEP = 100, GHOST_KEY = 'danzporter-ghosts-v2'
 const MAX_SAMPLES = 1900
 
 export function ghostAt(ghost: GhostRun, elapsed: number) {

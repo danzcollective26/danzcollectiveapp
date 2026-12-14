@@ -159,7 +159,7 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
   if(track.id==='vinilo'){
     // A giant turntable in the infield: spinning record, glowing label and a tone arm.
     const plinth=new THREE.MeshStandardMaterial({color:'#20292d',roughness:.35,metalness:.4}),vinyl=new THREE.MeshPhysicalMaterial({color:'#0c0f12',roughness:.28,metalness:.1,clearcoat:1,clearcoatRoughness:.15})
-    const deck=new THREE.Group();deck.position.copy(point(466,400))
+    const deck=new THREE.Group();deck.position.copy(point(830,190))
     deck.add(box(178,14,150,plinth,0,7,0,4));for(const side of [-1,1])deck.add(box(180,1.6,1.6,tube,0,13,side*75.6,.4),box(1.6,1.6,152,tube,side*89.6,13,0,.4))
     const platter=new THREE.Group();platter.position.set(-14,15,0)
     const grooves=canvasTexture(512,512,c=>{c.fillStyle='#0b0e10';c.fillRect(0,0,512,512);for(let r=250;r>90;r-=5){c.strokeStyle=r%15?'#1d2328':'#2c343a';c.lineWidth=2;c.beginPath();c.arc(256,256,r,0,Math.PI*2);c.stroke()}const g=c.createRadialGradient(256,256,0,256,256,92);g.addColorStop(0,'#fff4dc');g.addColorStop(.25,track.accent);g.addColorStop(1,'#7a2c52');c.fillStyle=g;c.beginPath();c.arc(256,256,90,0,Math.PI*2);c.fill();c.fillStyle='#14181b';c.font='900 40px Arial';c.textAlign='center';c.fillText('DANZ',256,250);c.font='800 18px Arial';c.fillText('33 RPM · SCRATCH',256,280);c.beginPath();c.arc(256,256,7,0,Math.PI*2);c.fill()})
@@ -181,11 +181,11 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
   if(track.id==='terraza'){
     // Sunrise terrace: parasols, loungers, a small pool and festoon lights between the posts.
     const pole=new THREE.MeshStandardMaterial({color:'#d8cdb2',roughness:.6}),cloth=['#ff6fa8','#ffb627','#ba9efa','#2fd3e0'].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.75,side:THREE.DoubleSide})),lounger=new THREE.MeshStandardMaterial({color:'#f2efe4',roughness:.7})
-    const spots:[number,number][]=[[650,175],[720,165],[790,180],[675,240],[760,236]]
+    const spots:[number,number][]=[[700,262],[782,240],[792,340],[704,362],[622,452]]
     spots.forEach(([x,z],i)=>{const g=new THREE.Group();g.position.copy(point(x,z));g.add(mesh(new THREE.CylinderGeometry(1.1,1.1,34,6),pole,0,17,0),mesh(new THREE.ConeGeometry(24,9,8,1,true),cloth[i%cloth.length],0,36,0),box(9,2.4,20,lounger,14,3,4,.8));scene.add(g)})
     const water=canvasTexture(128,128,c=>{c.fillStyle='#38c7d6';c.fillRect(0,0,128,128);for(let n=0;n<60;n++){c.strokeStyle='#e6fbff55';c.beginPath();c.moveTo(n*37%128,n*53%128);c.quadraticCurveTo(n*37%128+6,n*53%128-4,n*37%128+14,n*53%128);c.stroke()}})
     water.wrapS=water.wrapT=THREE.RepeatWrapping;water.repeat.set(2,1)
-    const pool=new THREE.Group();pool.position.copy(point(720,205));pool.add(box(84,4,34,lounger,0,4,0,1.2));const surface=mesh(new THREE.PlaneGeometry(76,26),new THREE.MeshStandardMaterial({map:water,roughness:.1,metalness:.2,emissive:'#1a8fa0',emissiveIntensity:.35}),0,6.3,0);surface.rotation.x=-Math.PI/2;surface.castShadow=false;pool.add(surface,box(86,.8,36,tube,0,6.2,0,.2));pool.rotation.y=.05;scene.add(pool);spin.push(surface)
+    const pool=new THREE.Group();pool.position.copy(point(750,470));pool.add(box(84,4,34,lounger,0,4,0,1.2));const surface=mesh(new THREE.PlaneGeometry(76,26),new THREE.MeshStandardMaterial({map:water,roughness:.1,metalness:.2,emissive:'#1a8fa0',emissiveIntensity:.35}),0,6.3,0);surface.rotation.x=-Math.PI/2;surface.castShadow=false;pool.add(surface,box(86,.8,36,tube,0,6.2,0,.2));pool.rotation.y=.05;scene.add(pool);spin.push(surface)
     const bulbs:THREE.Vector3[]=[];const posts=spots.map(([x,z])=>point(x,z,30))
     for(let i=0;i<posts.length-1;i++)for(let n=0;n<=8;n++){const t=n/8,p=posts[i].clone().lerp(posts[i+1],t);p.y-=Math.sin(t*Math.PI)*5;bulbs.push(p)}
     const string=new THREE.InstancedMesh(new THREE.SphereGeometry(1.3,6,4),white,bulbs.length),m=new THREE.Matrix4()
@@ -208,7 +208,7 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
   }
   if(track.id==='backstage'){
     // A lighting truss with four moving heads sweeping the infield, and stacks of flightcases.
-    const spot=[[650,240],[680,230],[600,250],[700,260]].find(([x,z])=>clearOfRoad(track,x,z,60))
+    const spot=[[90,180],[85,250]].find(([x,z])=>clearOfRoad(track,x,z,60))
     if(spot){
       const rig=new THREE.Group();rig.position.copy(point(spot[0],spot[1]))
       for(const [x,z] of [[-22,-22],[22,-22],[22,22],[-22,22]])rig.add(box(3,70,3,steel,x,35,z,.4))
@@ -221,7 +221,7 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
       scene.add(rig)
     }
     const caseMat=new THREE.MeshStandardMaterial({color:'#15191c',roughness:.55}),edge=new THREE.MeshStandardMaterial({color:'#b7c0bb',metalness:.85,roughness:.25})
-    for(const [x,z] of [[560,250],[760,245],[420,250],[230,330]]){
+    for(const [x,z] of [[110,320],[975,260],[975,470],[600,25]]){
       if(!clearOfRoad(track,x,z,40))continue
       const stack=new THREE.Group();stack.position.copy(point(x,z))
       for(let n=0;n<3;n++){stack.add(box(26,12,18,caseMat,(n%2)*5,6+n*12,0,1.2),box(27,1.2,19,edge,(n%2)*5,12+n*12,0,.3))}
