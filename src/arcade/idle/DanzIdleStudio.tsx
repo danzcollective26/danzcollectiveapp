@@ -54,6 +54,8 @@ import {
   kitchenBoost,
   ratWarnMs,
   salaTip,
+  findeExtra,
+  isFinde,
   progressDaily,
   raidDelay,
   ratReward,
@@ -312,6 +314,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const vipUntil = useRef(0)
   const [vipOffer, setVipOffer] = useState<number | null>(null)
   const [vipLeft, setVipLeft] = useState(0)
+  const [finde, setFinde] = useState(() => isFinde(new Date()))
   const coinRef = useRef<HTMLElement | null>(null)
 
   const updateMeta = (fn: (m: Meta) => Meta) => {
@@ -389,10 +392,10 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     let extra = 0
     if (result.shipped?.length) {
       extra = packBonus(result.shipped, before, metaRef.current)
-      if (performance.now() < vipUntil.current) {
-        const base = result.shipped.reduce((sum, g) => sum + productValue(g.tier), 0)
-        extra += base + extra
-      }
+      const base = result.shipped.reduce((sum, g) => sum + productValue(g.tier), 0)
+      // Finde DANZ: +50 % sobre lo que se cobra en Envíos
+      extra += findeExtra(base + extra, new Date())
+      if (performance.now() < vipUntil.current) extra += base + extra
       if (extra > 0) result = { ...result, state: { ...result.state, currency: result.state.currency + extra } }
     }
     stateRef.current = result.state
@@ -494,6 +497,12 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   useEffect(() => {
     ctl.setDeco(meta.deco)
   }, [ctl, meta.deco])
+  const findeSaid = useRef(false)
+  useEffect(() => {
+    if (!finde || welcome || !meta.guided || findeSaid.current) return
+    findeSaid.current = true
+    say({ kind: "good", icon: "disc", title: "Es Finde DANZ", sub: "Hasta el domingo por la noche todo vende un 50 % más" })
+  }, [finde, welcome, meta.guided])
   useEffect(() => {
     // Al abrir, empiezas junto a la mesa de Música (no en la puerta de Envíos).
     ctl.setLevels(levelsOf(stateRef.current), stateRef.current.goods?.length ?? 0)
@@ -684,7 +693,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           const names = ["Fan", "Clienta", "Vecino", "DJ invitada", "Mensajera", "Prima"]
           if (tile) {
             ctl.sendVisitor(`${names[Math.floor(Math.random() * names.length)]}${Math.floor(Math.random() * 99)}`, tile, 5000 + Math.random() * 6000)
-            const tip = salaTip(stateRef.current, metaRef.current) * (now < vipUntil.current ? 2 : 1)
+            const plainTip = salaTip(stateRef.current, metaRef.current)
+            const tip = (plainTip + findeExtra(plainTip, new Date())) * (now < vipUntil.current ? 2 : 1)
             if (tip > 0) {
               addLoops(tip, zone.id, true)
               updateMeta((m) => ({ ...m, stats: { ...m.stats, tips: m.stats.tips + 1 } }))
@@ -709,6 +719,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       }
       setVipOffer((offer) => (offer && now > offer ? null : offer))
       setVipLeft(now < vipUntil.current ? Math.ceil((vipUntil.current - now) / 1000) : 0)
+      setFinde(isFinde(new Date()))
       // la rata
       if (now >= raidAt.current && !ctl.rat) {
         raidAt.current = now + raidDelay(stateRef.current, Math.random())
@@ -1079,6 +1090,11 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             <PixelIcon name="star" size={26} /><b>VIP</b><small>tócame</small>
           </button>
         ) : null}
+        {finde && !sheet && !welcome && !tourAsk && (
+          <div className="hs-finde" role="status" aria-label="Finde DANZ: todo vende un 50 % más hasta el domingo por la noche">
+            <PixelIcon name="disc" size={18} /><b>FINDE</b><small>×1,5</small>
+          </div>
+        )}
         <div className="hs-zoom">
           <button type="button" onClick={() => ctl.zoomBy(1)} aria-label="Acercar">+</button>
           <button type="button" onClick={() => ctl.zoomBy(-1)} aria-label="Alejar">−</button>

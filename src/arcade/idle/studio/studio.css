@@ -297,6 +297,9 @@
 .hs-vip.is-on b{font-size:18px}
 @keyframes hs-vip{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-4px) rotate(4deg)}}
 @media (prefers-reduced-motion:reduce){.hs-vip{animation:none}}
+.hs-finde{position:absolute;z-index:3;right:max(8px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 268px);display:flex;flex-direction:column;align-items:center;gap:1px;width:58px;padding:6px 0 5px;border-radius:14px;border:2px solid #ff6bb5;background:#1c1a21eb;color:#ff6bb5;box-shadow:0 8px 22px #0008;pointer-events:none}
+.hs-finde b{font-size:10px;font-weight:900;letter-spacing:.04em;line-height:1}
+.hs-finde small{font-size:12px;font-weight:900;line-height:1.1;color:#f3f0e8}
 /* historial */
 .hs-statgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .hs-statgrid li{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;background:#141217;border:2px solid #2d2a33}

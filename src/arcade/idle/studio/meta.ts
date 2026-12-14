@@ -410,3 +410,18 @@ export function guideStep(state: IdleState, meta: Meta, selected: string): Guide
   }
   return { step: 3, target: "buy", text: "Mejora: trabaja más rápido y gana más" }
 }
+
+// ---------- Finde DANZ ----------
+
+/** Del viernes a las 18:00 al domingo a medianoche (hora del móvil) todo vende un 50 % más. */
+export const FINDE_BOOST = 0.5
+
+export function isFinde(date: Date): boolean {
+  const day = date.getDay()
+  return day === 6 || day === 0 || (day === 5 && date.getHours() >= 18)
+}
+
+/** Lo que suma el Finde a una venta (0 entre semana). */
+export function findeExtra(base: number, date: Date): number {
+  return isFinde(date) ? Math.round(base * FINDE_BOOST) : 0
+}
