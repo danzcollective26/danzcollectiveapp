@@ -84,6 +84,7 @@ test("la primera partida guiada: grabar, cobrar y mejorar, y luego desaparece", 
   assert.equal(guideStep(four, meta, "envios")?.target, "work")
   const paid = { ...fresh, currency: 20, stations: { ...fresh.stations, envios: { ...fresh.stations.envios!, jobsCompleted: 1 } } }
   assert.equal(guideStep(paid, meta, "music")?.target, "buy")
+  assert.equal(guideStep(paid, meta, "envios")?.target, "goal")
   const grown = { ...paid, stations: { ...paid.stations, music: { ...paid.stations.music!, level: 2 } } }
   assert.equal(guideStep(grown, meta, "music"), null)
   assert.equal(guideStep(fresh, { ...meta, guided: true }, "music"), null)

@@ -413,7 +413,9 @@ export function guideStep(state: IdleState, meta: Meta, selected: string): Guide
     if (selected !== "envios") return { step: 2, target: "goal", text: "Ya tienes una caja. Toca aquí para ir a Envíos" }
     return { step: 2, target: "work", text: "Empaqueta y cobra tus primeros Loops" }
   }
-  return { step: 3, target: "buy", text: "Mejora: trabaja más rápido y gana más" }
+  // la mejora que pide el objetivo es la de Música: primero se vuelve allí
+  if (selected !== "music") return { step: 3, target: "goal", text: "Con tus Loops, vuelve a Música: toca aquí" }
+  return { step: 3, target: "buy", text: "Mejora Música: trabaja más rápido y gana más" }
 }
 
 // ---------- Finde DANZ ----------
