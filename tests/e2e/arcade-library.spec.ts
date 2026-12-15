@@ -77,7 +77,8 @@ test('Yeppo hand reaches a real card, reacts in sync and cancels when the page s
     const r = el.getBoundingClientRect()
     return r.width > 70 && r.right > 200 && Math.min(r.bottom, innerHeight - 76) - Math.max(r.top, 125) > 48
   })).toBe(true)
-  await page.getByRole('button', { name: 'Hablar con Yeppo', exact: true }).click()
+  await page.getByRole('button', { name: 'Yeppo: hablar o silenciar', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'HABLAR CON YEPPO' }).click()
   await page.getByRole('button', { name: /VER A YEPPO PASEARSE/ }).click()
   const stage = page.locator('.yeppo-visiting-card')
   await expect(stage).toBeAttached()
@@ -110,7 +111,8 @@ test('Yeppo hand reaches a real card, reacts in sync and cancels when the page s
 test('reduced motion keeps Yeppo stationary without highlighting cards', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Hablar con Yeppo', exact: true }).click()
+  await page.getByRole('button', { name: 'Yeppo: hablar o silenciar', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'HABLAR CON YEPPO' }).click()
   await page.getByRole('button', { name: /VER A YEPPO PASEARSE/ }).click()
   await expect(page.locator('.yeppo-roam-stage')).toHaveCSS('animation-name', 'none')
   await expect(page.locator('.yeppo-playful-tap')).toHaveCount(0)
