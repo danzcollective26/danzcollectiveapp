@@ -46,16 +46,16 @@ export function ClashDirection({ player, kind, active, onChange }: { player: 0 |
   return <ArrowPad player={player} active={active} onChange={onChange} />
 }
 
-type Button = 'a' | 'b' | 'c'
-const LABEL: Record<Button, string> = { a: 'GOLPE', b: 'ESPECIAL', c: 'DROP' }
+type Button = 'a' | 'b' | 'c' | 'low'
+const LABEL: Record<Button, string> = { a: 'GOLPE', b: 'ESPECIAL', c: 'DROP', low: 'BARRIDO' }
 
 /** Hold buttons: each owns its finger; release, cancel or losing capture lets go. */
 export function ClashButtons({ player, active, onChange }: { player: 0 | 1; active: boolean; onChange: (button: Button, held: boolean) => void }) {
-  const owners = useRef<Record<Button, number | null>>({ a: null, b: null, c: null })
+  const owners = useRef<Record<Button, number | null>>({ a: null, b: null, c: null, low: null })
   const change = useRef(onChange); change.current = onChange
   useEffect(() => {
     if (active) return
-    for (const key of ['a', 'b', 'c'] as Button[]) { owners.current[key] = null; change.current(key, false) }
+    for (const key of ['a', 'b', 'c', 'low'] as Button[]) { owners.current[key] = null; change.current(key, false) }
   }, [active])
   const handlers = (key: Button) => ({
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
@@ -66,6 +66,7 @@ export function ClashButtons({ player, active, onChange }: { player: 0 | 1; acti
     onPointerUp: (e: PointerEvent<HTMLButtonElement>) => release(e, key),
     onPointerCancel: (e: PointerEvent<HTMLButtonElement>) => release(e, key),
     onLostPointerCapture: (e: PointerEvent<HTMLButtonElement>) => release(e, key),
+    onClick: (e: MouseEvent) => { if (!e.detail && active) { change.current(key, true); change.current(key, false) } },
     onContextMenu: (e: MouseEvent) => e.preventDefault(),
   })
   const release = (e: PointerEvent<HTMLButtonElement>, key: Button) => {
@@ -73,6 +74,6 @@ export function ClashButtons({ player, active, onChange }: { player: 0 | 1; acti
     owners.current[key] = null; e.currentTarget.dataset.held = 'false'; change.current(key, false)
   }
   return <div className="clash-buttons" role="group" aria-label={`P${player + 1} botones`}>
-    {(['c', 'b', 'a'] as Button[]).map(key => <button key={key} type="button" className={`clash-btn clash-btn-${key}`} data-player={player} disabled={!active} aria-label={`P${player + 1} ${LABEL[key]}`} {...handlers(key)}>{LABEL[key]}</button>)}
+    {(['c', 'low', 'b', 'a'] as Button[]).map(key => <button key={key} type="button" className={`clash-btn clash-btn-${key}`} data-player={player} disabled={!active} aria-label={`P${player + 1} ${LABEL[key]}`} {...handlers(key)}>{LABEL[key]}</button>)}
   </div>
 }
