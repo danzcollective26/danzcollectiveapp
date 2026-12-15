@@ -120,3 +120,344 @@
 .seis-rival .seis-rface{width:38px;height:38px}
 .seis-hand .seis-play{margin-left:calc(-1 * clamp(14px, calc(82px - (340px / var(--n))), 54px))}
 .seis-fan i{width:12px;height:19px;margin-left:-7px}
+
+/* SE-PRO · premium, easier-to-tell cards and a livelier table.
+   Each colour = own tone + own shape pip + own texture; specials = dark cards with a five-colour rim. */
+.seis-card[data-color=negro]{--c:#3a3a46;--c2:#121218;--ink:#f6efd9;--frame:#e8c46a;--pipc:#e8c46a;--pat:repeating-linear-gradient(45deg,#e8c46a14 0 1.5px,transparent 1.5px 7px),repeating-linear-gradient(-45deg,#e8c46a14 0 1.5px,transparent 1.5px 7px)}
+.seis-card[data-color=lima]{--c:#dcff6e;--c2:#7aa80a;--ink:#14200a;--frame:#fbf6e9;--pipc:#14200a;--pat:repeating-linear-gradient(135deg,#ffffff38 0 4px,transparent 4px 11px)}
+.seis-card[data-color=rosa]{--c:#ff7aa0;--c2:#c41f56;--ink:#fff4f7;--frame:#fbf6e9;--pipc:#fff4f7;--pat:radial-gradient(#ffffff40 1.3px,transparent 1.6px) 0 0/7px 7px}
+.seis-card[data-color=violeta]{--c:#ad93ff;--c2:#5232c8;--ink:#f7f3ff;--frame:#fbf6e9;--pipc:#f7f3ff;--pat:linear-gradient(135deg,#ffffff26 25%,transparent 25%) -5px 0/10px 10px,linear-gradient(225deg,#ffffff26 25%,transparent 25%) -5px 0/10px 10px}
+.seis-card[data-color=agua]{--c:#4fd8e6;--c2:#0b7491;--ink:#f0fdff;--frame:#fbf6e9;--pipc:#f0fdff;--pat:repeating-radial-gradient(circle at 0 100%,transparent 0 5px,#ffffff30 5px 6.5px) 0 0/14px 14px}
+.seis-table .seis-card:not(.seis-back){display:block;padding:0;border:3px solid var(--frame,#fbf6e9);background:var(--pat),linear-gradient(165deg,var(--c) 0%,var(--c) 30%,var(--c2) 100%);color:var(--ink);box-shadow:0 1px 0 1px #0005,0 8px 16px #000b}
+.seis-card:not(.seis-back):after{background:linear-gradient(150deg,#ffffff59 0,#ffffff12 26%,transparent 40%,transparent 70%,#00000033);box-shadow:inset 0 0 0 1px #0000004d}
+.seis-corner{position:absolute;top:3px;left:4px;z-index:1;display:grid;justify-items:center;gap:1px;color:var(--ink);line-height:1}
+.seis-corner b{font:900 17px/1 Impact,'Arial Narrow',sans-serif;letter-spacing:0;text-shadow:0 1px 0 #0000004d}
+.seis-corner svg{display:block}
+.seis-corner.end{top:auto;left:auto;bottom:3px;right:4px;transform:rotate(180deg)}
+.seis-card.big .seis-corner b{font-size:22px}
+.is-mark{text-decoration:underline;text-decoration-thickness:.09em;text-underline-offset:.08em}
+.seis-pip{display:block;width:8px;height:8px;background:var(--pipc,currentColor);flex:none}
+.seis-card.big .seis-pip{width:10px;height:10px}
+.seis-pip-circle{clip-path:circle(50%)}
+.seis-pip-diamond{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.seis-pip-triangle{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.seis-pip-hexagon{clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
+.seis-pip-star{clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.seis-medal{position:absolute;left:50%;top:50%;width:68%;aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#fbf6e9 0 50%,var(--c) 51% 55%,transparent 56%),repeating-radial-gradient(circle,#141419 0 1.4px,#2b2b33 1.6px 3px);box-shadow:0 0 0 1.5px #0006,0 3px 8px #0008;color:var(--c2)}
+.seis-card[data-color=negro] .seis-medal{background:radial-gradient(circle,#fbf6e9 0 50%,#e8c46a 51% 55%,transparent 56%),repeating-radial-gradient(circle,#141419 0 1.4px,#2b2b33 1.6px 3px);color:#121218}
+.seis-medal>b{font:900 30px/1 Impact,'Arial Narrow',sans-serif;transform:translateY(1px)}
+.seis-card.big .seis-medal>b{font-size:42px}
+.seis-medal svg{width:46%;height:46%}
+.seis-card.symbol .seis-medal svg{width:64%;height:64%}
+/* specials: comodín cards */
+.seis-table .seis-card.special{--ink:#fbf6e9;border:3px solid transparent;background:radial-gradient(circle at 50% 42%,#2a2a36,#0d0d12 70%) padding-box,conic-gradient(from 200deg,#c8f04a,#35c6d8,#9b7dff,#ff5c8a,#e8c46a,#c8f04a) border-box}
+.seis-card.special .seis-medal{top:44%;width:70%;background:radial-gradient(circle,#18181f 0 58%,transparent 60%),conic-gradient(from 200deg,#c8f04a,#35c6d8,#9b7dff,#ff5c8a,#e8c46a,#c8f04a);color:#fbf6e9;box-shadow:0 0 14px #9b7dff55,0 3px 8px #000a}
+.seis-card.special .seis-medal svg{width:62%;height:62%}
+.seis-card.special[data-special=doble-jack] .seis-medal,.seis-card.special[data-special=jack-gordo] .seis-medal{color:#ff7aa0}
+.seis-card.special[data-special=flor-negra] .seis-medal{color:#e8c46a}
+.seis-spname{position:absolute;left:3px;right:3px;bottom:13px;z-index:1;padding:2px 0;border-radius:3px;background:#0000008c;color:#e8c46a;font:900 7.5px/1.05 system-ui,sans-serif;letter-spacing:.06em;text-align:center}
+.seis-card.big .seis-spname{bottom:18px;font-size:10px}
+.seis-card.special .seis-corner b{font-size:13px;color:#ff7aa0}
+.seis-card.big.special .seis-corner b{font-size:17px}
+.seis-card.special .seis-corner{color:#fbf6e9}
+.seis-card.big.special{box-shadow:0 0 0 1px #0006,0 0 26px #9b7dff55,0 10px 20px #000b}
+.seis-card.big.special:after{background:linear-gradient(115deg,transparent 30%,#ffffff40 45%,#c8f04a2a 50%,#ff5c8a2a 55%,transparent 70%) 0 0/250% 100%;animation:seis-holo 3.2s ease-in-out infinite}
+@keyframes seis-holo{0%{background-position:120% 0}60%,100%{background-position:-120% 0}}
+/* hand: unplayable cards keep their colour, just dimmed */
+.seis-hand .seis-play:disabled{filter:brightness(.62) saturate(.85)}
+.seis-hand .seis-play.is-ok .seis-card{box-shadow:0 0 0 2px #fbf6e9,0 0 0 4px #c8f04a,0 0 18px #c8f04a99,0 8px 16px #000b}
+/* board: stacked deck, play-direction orbit, colour ring */
+.seis-table .seis-deck{box-shadow:inset 0 0 0 3px #0c0f0d,inset 0 0 0 4px var(--ba,#f3f0e8),3px 3px 0 #0c0f0d,4px 4px 0 #f3f0e8aa,7px 7px 0 #0c0f0d,8px 8px 0 #f3f0e866,0 14px 24px #000c}
+.seis-pile{--bh:138px;isolation:isolate}
+.seis-pile:after{top:calc(var(--bh) / 2);width:230px;height:230px;transform:translate(-50%,-50%);background:radial-gradient(circle,color-mix(in srgb,var(--pile) 55%,transparent) 0,color-mix(in srgb,var(--pile) 18%,transparent) 45%,transparent 70%)}
+.seis-orbit{position:absolute;left:50%;top:calc(var(--bh) / 2);z-index:-1;width:200px;height:200px;margin:-100px 0 0 -100px;color:var(--pile);fill:none;stroke:var(--pile);stroke-width:3.5;stroke-linecap:round;opacity:.7;animation:seis-orbit 12s linear infinite;pointer-events:none}
+.seis-pile[data-dir='-1'] .seis-orbit{animation-direction:reverse;transform:scaleX(-1)}
+.seis-pile[data-dir='-1'] .seis-orbit{animation-name:seis-orbit-r}
+@keyframes seis-orbit{to{rotate:360deg}}
+@keyframes seis-orbit-r{to{rotate:-360deg}}
+.seis-color{display:flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--pile) 60%,transparent);background:#000a;--pipc:var(--pile)}
+.seis-color .seis-pip{width:10px;height:10px}
+.seis-choices button[class^=seis-c-]{display:inline-flex;align-items:center;gap:6px;--pipc:currentColor}
+.seis-c-negro{background:#1c1c24;color:#e8c46a;border-color:#e8c46a!important}
+.seis-c-lima{background:#c8f04a;color:#14200a}
+.seis-c-rosa{background:#e6336c;color:#fff}
+.seis-c-violeta{background:#7357f0;color:#fff}
+.seis-c-agua{background:#1aa5c2;color:#fff}
+.seis-top h1{background:linear-gradient(180deg,#fbf6e9 0 50%,#c8f04a 51%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #0009)}
+.seis-table:after{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 46%,transparent 40%,#000a 100%);pointer-events:none}
+.seis-hand{position:relative}
+.seis-hand:before{content:'';position:absolute;left:4%;right:4%;bottom:-6px;height:40px;border-radius:50%;background:radial-gradient(ellipse,#000a,transparent 70%);z-index:-1}
+@media(max-height:720px){.seis-pile{--bh:118px}.seis-orbit{width:170px;height:170px;margin:-85px 0 0 -85px}.seis-medal>b{font-size:26px}.seis-card.big .seis-medal>b{font-size:36px}}
+@media(min-width:800px){.seis-table .seis-card.big{width:120px;height:176px}.seis-pile{--bh:176px}.seis-orbit{width:250px;height:250px;margin:-125px 0 0 -125px}.seis-card.big .seis-medal>b{font-size:54px}}
+@media(prefers-reduced-motion:reduce){.seis-orbit,.seis-card.big.special:after{animation:none}}
+.seis-table .seis-card b.seis-spname{font:900 7.5px/1.05 system-ui,sans-serif;letter-spacing:.06em}
+.seis-table .seis-card.big b.seis-spname{font-size:10px}
+.seis-board{gap:44px}
+.seis-card.special{--k:#c8f04a}
+.seis-card.special[data-kind=ataque]{--k:#ff5c8a}
+.seis-card.special[data-kind=color]{--k:#e8c46a}
+.seis-table .seis-card.special{background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--k) 26%,#22222c),#0d0d12 72%) padding-box,conic-gradient(from 200deg,#c8f04a,#35c6d8,#9b7dff,#ff5c8a,#e8c46a,#c8f04a) border-box}
+.seis-table .seis-card.special .seis-medal{color:var(--k);box-shadow:0 0 14px color-mix(in srgb,var(--k) 45%,transparent),0 3px 8px #000a}
+.seis-table .seis-card.special .seis-spname{color:#101011;background:var(--k)}
+.seis-table .seis-card.special .seis-corner,.seis-table .seis-card.special .seis-corner b{color:var(--k)}
+.seis-card.special[data-special=cambio] .seis-medal svg{width:70%;height:70%}
+/* SE-PRO · short phones: the lifted hand card already shows the face, so the info panel goes text-only
+   and the centre shrinks, keeping the board from sliding under the guide. */
+@media(max-height:760px){.seis-info>.seis-card{display:none}.seis-info{padding:6px 10px}.seis-info p{margin:2px 0 6px}.seis-info .seis-call{min-height:40px;font-size:15px}.seis-yeppo p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
+@media(max-height:680px){.seis-table{gap:6px}.seis-table .seis-card.big{width:74px;height:106px}.seis-pile{--bh:106px}.seis-orbit{width:140px;height:140px;margin:-70px 0 0 -70px}.seis-card.big .seis-medal>b{font-size:28px}.seis-card.big .seis-corner b{font-size:16px}.seis-table .seis-deck{width:66px;height:96px}.seis-board{gap:34px}.seis-yeppo-face{width:34px;height:34px}.seis-rival{padding:4px 8px}.seis-hand{padding-top:10px}}
+@media(max-height:760px){.seis-table .seis-info>.seis-card{display:none}}
+@media(min-width:800px) and (min-height:760px){.seis-table .seis-hand .seis-card{width:96px;height:140px}.seis-hand .seis-card .seis-medal>b{font-size:40px}.seis-hand .seis-card .seis-corner b{font-size:21px}.seis-board{gap:80px}}
+@media(max-height:680px){.seis-pile .seis-color{position:absolute;top:calc(var(--bh) - 10px);white-space:nowrap;padding:3px 8px;font-size:10px}}
+
+/* SE-PRO · marca DANZ: flor en el centro de cada carta y «DANZ COLLECTIVE» en cartas y dorso. */
+.seis-table .seis-card .seis-medal.seis-flower{width:92%;background:none;box-shadow:none;--petal:#fbf6e9}
+.seis-card[data-color=lima] .seis-medal.seis-flower{--petal:#14200a}
+.seis-card[data-color=negro] .seis-medal.seis-flower{--petal:#e8c46a}
+.seis-flower-art{position:absolute;inset:0;width:100%!important;height:100%!important;filter:drop-shadow(0 2px 2px #0007)}
+.seis-flower-art g{stroke:var(--petal)}
+.seis-flower-art .heart{fill:#fbf6e9;stroke:var(--petal);stroke-width:2}
+.seis-medal.seis-flower>b,.seis-medal.seis-flower>svg:not(.seis-flower-art){position:relative;z-index:1}
+.seis-table .seis-card .seis-medal.seis-flower>b{font-size:22px}
+.seis-table .seis-card.big .seis-medal.seis-flower>b{font-size:31px}
+.seis-hand .seis-card .seis-medal.seis-flower>b{font-size:21px}
+.seis-card.symbol .seis-medal.seis-flower>svg:not(.seis-flower-art){width:30%;height:30%}
+.seis-brand{position:absolute;left:50%;top:5px;z-index:1;width:56%;aspect-ratio:1559/180;transform:translateX(-38%);background:var(--ink);-webkit-mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat;mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat;opacity:.9;pointer-events:none}
+.seis-card[data-color=negro] .seis-brand{background:#e8c46a}
+.seis-card.special .seis-brand{background:#fbf6e9;opacity:.75}
+.seis-card.big .seis-brand{top:7px}
+.seis-table .seis-back:after{content:'';position:absolute;left:12%;right:12%;bottom:9%;aspect-ratio:1559/180;background:var(--ba);-webkit-mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat;mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat;opacity:.85;pointer-events:none}
+.seis-table .seis-back:before{inset:14% 14% 26%}
+.seis-table .seis-deck>small{bottom:auto;top:6px}
+.seis-fan .seis-back:after{display:none}
+@media(min-width:800px) and (min-height:760px){.seis-hand .seis-card .seis-medal.seis-flower>b{font-size:29px}.seis-table .seis-card.big .seis-medal.seis-flower>b{font-size:40px}}
+.seis-card.symbol .seis-medal.seis-flower>svg:not(.seis-flower-art){width:40%;height:40%}
+.seis-brand{width:64%;transform:translateX(-40%)}
+
+/* SE-FUN · dorso de marca, especiales con cara y frase, modo pasa el móvil. */
+.seis-backart{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:6%;padding:10% 9%;pointer-events:none}
+.seis-table .seis-back:has(.seis-backart):before,.seis-table .seis-back:has(.seis-backart):after{display:none}
+.seis-backflower{width:30%;fill:var(--ba);stroke:var(--ba);opacity:.9}
+.seis-backflower g{fill:none}
+.seis-backword{display:block;width:92%;aspect-ratio:1559/180;background:linear-gradient(90deg,var(--ba),#fff8e1 50%,var(--ba));-webkit-mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat;mask:url(/brand/danz-collective-wordmark.png) center/contain no-repeat}
+.seis-backart em{position:relative;padding-top:4%;color:var(--ba);font:italic 400 clamp(6px,1.9vw,9px)/1 Georgia,'Times New Roman',serif;letter-spacing:.04em;white-space:nowrap;opacity:.9}
+.seis-backart em:before{content:'';position:absolute;left:15%;right:15%;top:0;height:1px;background:var(--ba);opacity:.6}
+.seis-table .seis-back{--ba:#e8c46a}
+.seis-table .seis-deck{overflow:hidden}
+.seis-table .seis-deck>span:not(.seis-backart){position:absolute;bottom:6px;left:50%;transform:translateX(-50%);padding:2px 7px;font-size:10px;letter-spacing:.06em}
+.seis-table .seis-deck>small{top:4px;bottom:auto;left:auto;right:7px;text-align:right;font-size:10px}
+.seis-table .seis-deck .seis-backart{padding-bottom:26%}
+.seis-hand .seis-back .seis-backart em{display:none}
+/* especiales: personajes que se mueven */
+.seis-card.special .seis-medal svg.seis-sp-art{width:78%;height:78%}
+.seis-card.big.special .seis-sp-art{animation:seis-boing 1.6s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes seis-boing{0%,100%{transform:translateY(0) scale(1,1)}40%{transform:translateY(-2px) scale(.96,1.05)}60%{transform:translateY(1px) scale(1.05,.95)}}
+.seis-quip{position:absolute;left:50%;bottom:calc(100% - 4px);z-index:3;width:max-content;max-width:min(78vw,300px);margin:0;padding:7px 11px;border:2px solid #101011;border-radius:14px;background:#fbf6e9;color:#101011;font:900 12.5px/1.25 system-ui,sans-serif;text-align:center;box-shadow:0 6px 16px #000a;transform:translateX(-50%);animation:seis-quip 3.2s ease both;pointer-events:none}
+.seis-quip:after{content:'';position:absolute;left:50%;top:100%;border:7px solid transparent;border-top-color:#101011;transform:translateX(-50%)}
+@keyframes seis-quip{0%{opacity:0;transform:translate(-50%,8px) scale(.8)}10%,82%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-6px)}}
+.seis-quip-line{display:block;margin:2px 0 0;color:#efc267;font:italic 700 12.5px/1.3 system-ui,sans-serif}
+/* pasa el móvil: nombres, cortina, dueño de la mano y chivatazo */
+.seis-names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.seis-names label{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 6px 4px 4px;border:2px solid var(--pc);border-radius:10px;background:#0008}
+.seis-names span{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:var(--pc);color:#101011;font:900 12px system-ui,sans-serif}
+.seis-names input{min-width:0;width:100%;min-height:36px;border:0;background:transparent;color:#f3f0e8;font:800 14px system-ui,sans-serif;text-transform:uppercase}
+.seis-names input:focus{outline:none}.seis-names label:focus-within{box-shadow:0 0 0 3px #fbf6e955}
+.seis-pass{position:absolute;inset:0;z-index:30;display:grid;align-content:center;justify-items:center;gap:12px;padding:max(24px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--pc) 30%,#101014),#08080a 70%);text-align:center}
+.seis-pass>small{color:#d7d3c8;font:900 12px/1 system-ui,sans-serif;letter-spacing:.24em}
+.seis-pass h2{margin:0;color:var(--pc);font:900 clamp(44px,14vw,84px)/.92 Impact,'Arial Narrow',sans-serif;letter-spacing:.02em;overflow-wrap:anywhere;text-shadow:0 4px 0 #000a}
+.seis-pass p{max-width:34ch;margin:0;color:#f3f0e8;font:700 15px/1.4 system-ui,sans-serif}
+.seis-pass-route{display:flex;align-items:center;gap:10px;font:900 16px system-ui,sans-serif!important;letter-spacing:.04em}
+.seis-pass-route .from{color:var(--fc)}.seis-pass-route .to{color:var(--pc)}.seis-pass-route span{font-size:24px;animation:seis-nudge 1s ease-in-out infinite}
+@keyframes seis-nudge{50%{transform:translateX(5px)}}
+.seis-pass-log{color:#aaa9a3!important;font-size:12.5px!important}
+.seis-table .seis-hold{position:relative;display:grid;gap:4px;justify-items:center;width:min(100%,340px);min-height:96px;margin-top:6px;padding:14px;border:3px solid var(--pc);border-radius:18px;background:#0b0b0e;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.seis-hold>i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:color-mix(in srgb,var(--pc) 55%,transparent)}
+.seis-hold.is-holding>i{transform:scaleX(1);transition:transform var(--hold) linear}
+.seis-hold span{position:relative;color:var(--pc);font:900 26px/1 Impact,'Arial Narrow',sans-serif;letter-spacing:.03em}
+.seis-hold.is-holding span{color:#fff}
+.seis-hold small{position:relative;color:#d7d3c8;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.08em}
+.seis-pass-warn{font-size:12.5px!important;color:#d7d3c8!important}.seis-pass-warn b{color:#ff7aa0}
+.seis-owner{display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(100%,760px);justify-self:center}
+.seis-owner>b{padding:4px 10px;border-radius:999px;background:var(--pc);color:#101011;font:900 11px/1.2 system-ui,sans-serif;letter-spacing:.08em}
+.seis-table .seis-snitch{min-height:34px;padding:4px 10px;border-color:#ff5c8a;background:#3d0f1b;color:#ffd7e0;font-size:11px}
+.seis-fine{border-color:#ff5c8a88!important;background:#2a0b14ee!important}.seis-fine p{color:#ffb3c6!important}
+@media(prefers-reduced-motion:reduce){.seis-card.big.special .seis-sp-art,.seis-quip,.seis-pass-route span{animation:none}.seis-hold.is-holding>i{transition:none}}
+.seis-table .seis-card.special .seis-medal{width:80%}
+.seis-table .seis-card.special .seis-medal svg.seis-sp-art{width:100%;height:100%;filter:drop-shadow(0 2px 0 #000c)}
+.seis-table .seis-deck>.seis-backart{display:grid;padding:10% 9% 30%;border-radius:0;background:none}
+.seis-table .seis-deck>.seis-backart em{font-size:7px}
+.seis-table .seis-deck{border-color:var(--ba)}
+.seis-table .seis-deck .seis-backflower{width:34%}
+
+/* SE-JUICE: carta que vuela, onda de color, fiesta del SEIS y gallo (13/12/2026) */
+.seis-top .seis-mute{font-size:16px}
+.seis-pile .seis-top-card{rotate:var(--tilt,0deg);animation:seis-fly-r .42s cubic-bezier(.2,1.3,.4,1) both}
+.seis-pile[data-from=me] .seis-top-card{animation-name:seis-fly-me}
+.seis-pile .seis-top-card.is-special{animation-duration:.5s}
+@keyframes seis-fly-me{0%{transform:translate(-30px,46vh) rotate(-20deg) scale(.75);opacity:.2}70%{transform:translateY(-6px) scale(1.06);opacity:1}100%{transform:none}}
+@keyframes seis-fly-r{0%{transform:translate(20px,-34vh) rotate(24deg) scale(.7);opacity:.2}70%{transform:translateY(4px) scale(1.05);opacity:1}100%{transform:none}}
+.seis-board:has(.seis-top-card.is-special){animation:seis-shake .32s .38s}
+@keyframes seis-shake{20%{transform:translate(-3px,1px)}40%{transform:translate(3px,-2px)}60%{transform:translate(-2px,2px)}80%{transform:translate(2px,-1px)}}
+.seis-wave{position:absolute;left:50%;top:44%;width:30vmax;height:30vmax;margin:-15vmax 0 0 -15vmax;border-radius:50%;pointer-events:none;z-index:0;background:radial-gradient(circle,transparent 40%,var(--wave) 62%,transparent 72%);opacity:0;animation:seis-wave .9s ease-out}
+@keyframes seis-wave{0%{transform:scale(.15);opacity:.9}100%{transform:scale(3.2);opacity:0}}
+.seis-table::before{content:"";display:block;position:absolute;z-index:-1;inset:0;width:auto;aspect-ratio:auto;transform:none;border-radius:0;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,var(--tint,transparent) 0%,transparent 60%);opacity:.16;transition:background .6s}
+.seis-party,.seis-rooster{position:absolute;inset:0;z-index:30;display:grid;place-content:center;justify-items:center;gap:6px;pointer-events:none;text-align:center;animation:seis-moment 1.6s ease both}
+.seis-party{background:radial-gradient(circle at 50% 45%,#000a 0%,#000d 70%)}
+.seis-beams{position:absolute;inset:-50%;background:repeating-conic-gradient(from 0deg,#c8f04a55 0 8deg,transparent 8deg 24deg,#ff5c8a55 24deg 32deg,transparent 32deg 48deg,#9b7dff55 48deg 56deg,transparent 56deg 72deg,#35c6d855 72deg 80deg,transparent 80deg 96deg,#e8c46a55 96deg 104deg,transparent 104deg 120deg);animation:seis-orbit 3s linear infinite;mask:radial-gradient(circle,#000 0 30%,transparent 62%)}
+.seis-party img{position:relative;width:min(34vw,150px);height:auto;animation:seis-orbit 1.6s cubic-bezier(.3,1.4,.5,1);filter:drop-shadow(0 0 24px var(--pc))}
+.seis-party b{position:relative;font:900 clamp(56px,18vw,120px)/.9 system-ui,sans-serif;letter-spacing:-.02em;color:var(--pc);text-shadow:0 0 30px var(--pc),0 4px 0 #000;animation:seis-pop .5s cubic-bezier(.2,1.6,.4,1) both}
+.seis-party small,.seis-rooster small{position:relative;font:800 14px/1.3 system-ui,sans-serif;letter-spacing:.06em;color:#fbf6e9}
+.seis-rooster{background:linear-gradient(180deg,#ffb38a55,#ff5c8a33 40%,#000c 75%)}
+.seis-rooster span{font-size:clamp(70px,22vw,130px);line-height:1;animation:seis-crow .5s ease-in-out 2 alternate}
+.seis-rooster b{font:900 clamp(24px,7vw,40px)/1 system-ui,sans-serif;color:#ffd38a;text-shadow:0 3px 0 #000}
+@keyframes seis-moment{0%{opacity:0}10%,78%{opacity:1}100%{opacity:0}}
+@keyframes seis-pop{from{transform:scale(.3) rotate(-8deg)}}
+@keyframes seis-crow{from{transform:rotate(-8deg)}to{transform:rotate(10deg) translateY(-8px) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.seis-pile .seis-top-card,.seis-board:has(.seis-top-card.is-special),.seis-beams,.seis-party img,.seis-party b,.seis-rooster span{animation:none}.seis-wave{display:none}.seis-party,.seis-rooster{animation:none}}
+
+/* SE-SOCIAL: premios de broma, recados al pasar el móvil y presentación de especiales (13/12/2026) */
+.seis-awards{list-style:none;margin:4px 0 6px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;width:min(100%,460px)}
+.seis-awards li{display:grid;justify-items:center;gap:2px;padding:10px 8px;border:1px solid #e8c46a66;border-radius:12px;background:linear-gradient(160deg,#2a2210,#14110a);animation:seis-pop .45s cubic-bezier(.2,1.6,.4,1) both}
+.seis-awards li:nth-child(2){animation-delay:.12s}.seis-awards li:nth-child(3){animation-delay:.24s}.seis-awards li:nth-child(4){animation-delay:.36s}
+.seis-awards span{font-size:28px;line-height:1}
+.seis-awards b{font:900 11px/1.2 system-ui,sans-serif;letter-spacing:.06em;color:#e8c46a;text-align:center}
+.seis-awards small{font:800 13px/1.2 system-ui,sans-serif;color:#fbf6e9}
+.seis-notes{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+.seis-notes small{flex-basis:100%;text-align:center;font:700 12px/1.3 system-ui,sans-serif;opacity:.8}
+.seis-table .seis-notes button{font-size:22px;min-width:46px;background:#ffffff10;border-color:#ffffff22}
+.seis-table .seis-notes button[aria-pressed=true]{background:var(--fc,#c8f04a);border-color:transparent;transform:scale(1.12)}
+.seis-inbox{margin-left:8px;white-space:nowrap;padding:2px 8px;border-radius:999px;background:#ffffff18;font:800 12px/1.6 system-ui,sans-serif;animation:seis-pop .4s cubic-bezier(.2,1.6,.4,1)}
+.seis-inbox i{font-style:normal;font-size:18px;vertical-align:-2px}
+.seis-intro{z-index:40}
+.seis-intro>small{font:900 12px/1 system-ui,sans-serif;letter-spacing:.14em;color:#c8f04a}
+.seis-intro-card{display:block;animation:seis-pop .5s cubic-bezier(.2,1.6,.4,1) both}
+.seis-intro-quip{font-style:italic;color:#ffd38a}
+@media(prefers-reduced-motion:reduce){.seis-awards li,.seis-intro-card,.seis-inbox{animation:none}}
+.seis-table .seis-intro{background:#0b0d0cf0}
+
+/* SE-HOUSE / SE-DAILY: reglas de casa y reto del día (13/12/2026) */
+.seis-house{display:grid;gap:8px}
+.seis-house>small{font:800 10px/1.3 system-ui,sans-serif;letter-spacing:.08em;color:#c8d6cb}
+.seis-house button{display:grid;gap:3px;text-align:left;min-height:52px;padding:10px 12px;border:1px solid #91a28e66;border-radius:8px;background:#132e37;color:#f3f1dc;cursor:pointer}
+.seis-house button b{font:900 12px/1.2 system-ui,sans-serif;letter-spacing:.05em}
+.seis-house button span{font:600 11px/1.35 system-ui,sans-serif;color:#acbfb0}
+.seis-house button[aria-pressed=true]{border-color:#c8f04a;background:#c8f04a1f;box-shadow:inset 3px 0 0 #c8f04a}
+.seis-house button:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
+.seis-daily-result{display:grid;justify-items:center;gap:6px}
+.seis-daily-result p{margin:0;font:800 13px/1.4 system-ui,sans-serif;color:#e8c46a}
+.arcade-console-menu .seis-house button{text-transform:none}
+.arcade-console-menu .seis-house button[aria-pressed=true]{background:#c8f04a1f;border-color:#c8f04a;color:#f3f1dc}
+.arcade-console-menu .seis-house button[aria-pressed=true] b{color:#d9ff6b}
+
+/* SE-FELT: tapetes Previa / Pista / Seis in the morning (13/12/2026) */
+.seis-table[data-felt=pista]{background:radial-gradient(ellipse at 50% 42%,#2a1748 0%,#1a0f30 45%,#0c0816 80%,#07050c 100%)}
+.seis-table[data-felt=pista]::after{content:"";position:absolute;z-index:-1;inset:-20% -20% auto;height:70%;pointer-events:none;background:conic-gradient(from 160deg at 50% 0%,transparent 0 10deg,#ff5c8a1c 10deg 16deg,transparent 16deg 30deg,#35c6d81c 30deg 36deg,transparent 36deg 50deg,#c8f04a1a 50deg 56deg,transparent 56deg);animation:seis-sweep 9s ease-in-out infinite alternate;transform-origin:50% 0}
+@keyframes seis-sweep{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+.seis-table[data-felt=amanecer]{background:radial-gradient(ellipse at 50% 108%,#ffb38a 0%,#ff7a8f 22%,#7a2f5c 52%,#2a1430 78%,#140a18 100%)}
+.seis-table[data-felt=amanecer] .seis-guide,.seis-table[data-felt=amanecer] .seis-yeppo p{backdrop-filter:blur(2px)}
+@media(prefers-reduced-motion:reduce){.seis-table[data-felt=pista]::after{animation:none}}
+.seis-felts{display:grid;gap:8px;margin-top:6px}
+.seis-felts button{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;text-transform:none}
+.seis-felts button i{grid-row:1/3;width:44px;height:44px;border-radius:8px;border:1px solid #ffffff33;background:radial-gradient(circle at 50% 40%,#1d3a2c,#0b0f0d)}
+.seis-felts button[data-felt=pista] i{background:radial-gradient(circle at 50% 40%,#2a1748,#07050c),conic-gradient(#ff5c8a 0 10%,#35c6d8 0 20%,#c8f04a 0 30%,transparent 0)}
+.seis-felts button[data-felt=amanecer] i{background:radial-gradient(circle at 50% 110%,#ffb38a,#ff7a8f 35%,#7a2f5c 65%,#140a18)}
+.seis-felts button b{font:900 12px/1.2 system-ui,sans-serif}
+.seis-felts button span{font:600 11px/1.3 system-ui,sans-serif;opacity:.75}
+
+/* SE-LOGROS: vitrina y dorso de oro (13/12/2026) */
+.seis-logros{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.seis-logros>p{grid-column:1/-1}
+.seis-logros>div{display:grid;justify-items:center;gap:3px;padding:10px 8px;border:1px solid #ffffff1f;border-radius:10px;background:#0b242bc9;text-align:center;opacity:.55}
+.seis-logros>div.is-got{opacity:1;border-color:#e8c46a88;background:linear-gradient(160deg,#2a2210,#14110a)}
+.seis-logros span{font-size:26px;line-height:1}
+.seis-logros b{font:900 11px/1.2 system-ui,sans-serif;letter-spacing:.05em;color:#e8c46a}
+.seis-logros small{font:600 11px/1.3 system-ui,sans-serif;color:#c8d6cb}
+.seis-fresh{list-style:none;margin:0;padding:0;display:grid;gap:6px;justify-items:center}
+.seis-fresh li{padding:6px 12px;border-radius:999px;background:linear-gradient(90deg,#e8c46a,#ffd38a);color:#1a1205;font:900 12px/1.3 system-ui,sans-serif;letter-spacing:.04em;animation:seis-pop .5s cubic-bezier(.2,1.6,.4,1) both}
+.seis-fresh li span{margin-right:6px}
+.seis-table[data-back=oro] .seis-back{--ba:#e8c46a;background:radial-gradient(circle at 50% 38%,#3a2c0e,#120d04 75%)}
+@media(prefers-reduced-motion:reduce){.seis-fresh li{animation:none}}
+
+/* SE-RIVALS: bocadillo de reacción del rival (13/12/2026) */
+.seis-rival{position:relative}
+.seis-talk{position:absolute;left:50%;top:calc(100% + 6px);z-index:8;width:max-content;max-width:min(64vw,220px);padding:6px 10px;border-radius:12px;background:var(--rc,#fbf6e9);color:#101011;font:800 12px/1.3 system-ui,sans-serif;text-align:center;quotes:none;box-shadow:0 6px 16px #000a;transform:translateX(-50%);animation:seis-talk 2.6s ease both;pointer-events:none}
+.seis-talk::before{content:"";position:absolute;left:50%;top:-5px;width:10px;height:10px;background:inherit;transform:translateX(-50%) rotate(45deg)}
+@keyframes seis-talk{0%{opacity:0;transform:translate(-50%,-6px) scale(.85)}8%,85%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.seis-talk{animation:none}}
+.seis-series{display:grid;justify-items:center;gap:6px;padding:10px;border:1px dashed #c8f04a66;border-radius:12px;width:min(100%,460px)}
+.seis-series p{margin:0;font:700 13px/1.4 system-ui,sans-serif;text-align:center}
+.seis-series-score{font:900 12px/1.4 system-ui,sans-serif!important;letter-spacing:.05em;color:#c8f04a}
+.seis-series-rules{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.seis-table>.seis-over{overflow-y:auto;align-content:start;overscroll-behavior:contain;padding-top:max(28px,env(safe-area-inset-top))}
+.seis-table>.seis-over>h2:first-child{margin-top:max(0px,calc(18dvh - 60px))}
+.seis-fresh li{padding:4px 10px;font-size:11px}
+.seis-table .seis-series-rules button{min-height:40px;padding:6px 10px;font-size:11px}
+
+/* SE-AUDIT (13/12/2026): manos grandes que caben o se deslizan, y cabecera que no se sale en móviles estrechos */
+.seis-table .seis-hand{--cw:70px;--hw:min(calc(100vw - 36px),740px);justify-content:safe center;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-top:26px;margin-top:-8px;padding-bottom:16px;margin-bottom:-12px;touch-action:pan-x;overscroll-behavior-x:contain}
+.seis-table .seis-hand::-webkit-scrollbar{display:none}
+.seis-table .seis-hand .seis-play{--rot:calc((var(--k) - (var(--n) - 1) / 2) * min(3deg, calc(30deg / var(--n))));flex:0 0 auto;margin-left:calc(-1 * clamp(10px, calc(var(--cw) - (var(--hw) - var(--cw)) / max(1, var(--n) - 1)), calc(var(--cw) - 24px)));transform:translateY(10px) rotate(var(--rot))}
+.seis-table .seis-hand .seis-play:first-child{margin-left:0}
+.seis-table .seis-hand .seis-play.is-ok{transform:translateY(-4px) rotate(var(--rot))}
+.seis-table .seis-hand .seis-play.is-sel{transform:translateY(-18px) scale(1.06);z-index:5}
+@media(max-height:720px){.seis-table .seis-hand{--cw:62px}}
+@media(min-width:800px) and (min-height:760px){.seis-table .seis-hand{--cw:96px}}
+@media(max-width:400px){.seis-top>div:first-child small{display:none}.seis-table .seis-top button{min-width:40px;padding:0 8px;font-size:11px}.seis-top div{gap:5px}.seis-top h1{font-size:24px}}
+.seis-table .seis-hand[data-wide]{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%)}
+
+/* SE-TOYS: turn clock, SEIS shouts, table toys and holographic specials. */
+.seis-turnclock{position:relative;margin-left:auto;display:inline-grid;place-items:center;min-width:58px;padding:4px 10px 6px;border-radius:999px;border:2px solid var(--pc,#c8f04a);background:#000b;color:#fbf6e9;font:900 14px/1 system-ui,sans-serif;overflow:hidden}
+.seis-turnclock::after{content:'';position:absolute;left:0;bottom:0;height:3px;width:calc(var(--left) * 100%);background:var(--pc,#c8f04a)}
+.seis-turnclock.is-low{border-color:#ff3d6e;color:#ff8aa6;animation:seis-tick .5s ease-in-out infinite alternate}.seis-turnclock.is-low::after{background:#ff3d6e}
+@keyframes seis-tick{to{transform:scale(1.08)}}
+.seis-party b[data-long]{font-size:clamp(30px,9vw,64px);max-width:92vw;text-align:center}
+.seis-shouts{display:grid;gap:8px;margin-top:14px}
+.seis-shouts>small{font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.08em;opacity:.8}
+.seis-shouts button{display:grid;gap:2px;text-align:left;text-transform:none}
+.seis-shouts button b{font:900 13px/1.2 system-ui,sans-serif}
+.seis-shouts button span{font:600 11px/1.3 system-ui,sans-serif;opacity:.75}
+.seis-board{position:relative}
+.seis-toys{position:absolute;right:0;bottom:0;display:flex;flex-direction:column;gap:4px;z-index:3}
+.seis-toys button{width:34px;height:34px;padding:0;border:0;border-radius:50%;background:#0007;box-shadow:inset 0 0 0 1px #fbf6e933;font-size:18px;line-height:34px;cursor:pointer}
+.seis-toys button span{display:inline-block}
+.seis-toys button[data-on][data-toy=vinyl] span{animation:seis-toy-spin .5s cubic-bezier(.3,1.5,.5,1)}
+.seis-toys button[data-on][data-toy=glass] span{animation:seis-toy-clink .45s ease}
+.seis-toys button[data-on][data-toy=ball] span{animation:seis-toy-ball .8s ease}
+@keyframes seis-toy-spin{0%{transform:rotate(0)}45%{transform:rotate(-200deg)}100%{transform:rotate(360deg)}}
+@keyframes seis-toy-clink{0%,100%{transform:rotate(0)}30%{transform:rotate(-18deg) scale(1.15)}60%{transform:rotate(10deg)}}
+@keyframes seis-toy-ball{0%{transform:scale(1);filter:none}40%{transform:scale(1.3) rotate(20deg);filter:drop-shadow(0 0 8px #fff) drop-shadow(0 0 16px #ff5c8a)}100%{transform:scale(1);filter:none}}
+[data-holo] .seis-card::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 15%,#ff78c8b0 30%,#fff6 38%,#78f0ffb0 46%,#dcff78b0 60%,transparent 78%),repeating-linear-gradient(45deg,#fff1 0 2px,transparent 2px 6px);background-size:300% 100%,auto;mix-blend-mode:hard-light;opacity:.7;animation:seis-foil 2.6s ease-in-out infinite alternate}
+@keyframes seis-foil{0%{background-position:0 0,0 0}100%{background-position:100% 0,0 0}}
+@media(prefers-reduced-motion:reduce){[data-holo] .seis-card::after{animation:none;background-position:50% 0}.seis-turnclock.is-low{animation:none}}
+@media(max-height:700px){.seis-toys{display:none}}
+
+/* SE-LOBBY: SEIS on the shared ArcadeLobby. */
+.seis-lobby-chip{display:inline-block;margin:0;padding:6px 10px;border-radius:999px;background:#0b1f27cc;box-shadow:inset 0 0 0 1px #ffffff22;color:#f5f1df;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.04em}
+.seis-lobby-settings{display:grid;gap:10px}
+.seis-lobby-settings>h3{margin:10px 0 0}
+
+/* SE-A11Y: readable minimum text sizes and calmer toys with reduced motion. */
+.seis-rival strong{font-size:12px}
+.seis-rivals .seis-persona{font-size:11px;letter-spacing:.08em}
+.seis-rival em{font-size:11px}
+.seis-color{font-size:12px}
+@media(max-height:680px){.seis-pile .seis-color{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.seis-toys button span{animation:none!important}}
+.seis-play:focus-visible .seis-card,.seis-toys button:focus-visible{outline:3px solid #fbf6e9;outline-offset:3px}
+@media(max-height:680px){.seis-board{padding-bottom:18px}}
+
+/* SE-LEARN: Yeppo's coach bubble in the guided first game. */
+.seis-coach{width:min(100%,760px);justify-self:center;margin:0;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;padding:9px 12px;border-radius:12px;background:#fbf6e9;color:#14120c;font:700 13px/1.35 system-ui,sans-serif;box-shadow:0 0 0 2px #c8f04a,0 8px 20px #0008;animation:seis-coach .35s cubic-bezier(.2,1.4,.4,1) both}
+.seis-coach>span{grid-row:1/3;font-size:24px}
+.seis-coach b{font:900 10px/1.2 system-ui,sans-serif;letter-spacing:.12em;color:#4d6b00}
+@keyframes seis-coach{from{transform:translateY(8px) scale(.96);opacity:0}}
+@media(prefers-reduced-motion:reduce){.seis-coach{animation:none}}
+
+/* SE-STATS: lifetime numbers in the lobby panel. */
+.seis-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.seis-stats>div{padding:10px 12px;border-radius:12px;background:#132e38;box-shadow:inset 0 0 0 1px #ffffff14}
+.seis-stats dt{font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.04em;color:#c9d6cf}
+.seis-stats dd{margin:4px 0 0;font:900 20px/1 Impact,'Arial Narrow',system-ui,sans-serif;color:#f5f1df}
+
+/* SE-VUELTA: overlays sit above the table toys, bubbles and the colour wave; the main action stands out. */
+.seis-table .seis-over{z-index:20}
+.seis-table .seis-over .seis-call{background:#d9ff6b;border-color:#d9ff6b;color:#101011;font-size:15px;min-width:min(100%,220px)}

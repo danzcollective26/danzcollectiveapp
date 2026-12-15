@@ -738,6 +738,39 @@ de pendientes conservan su estado.
   - Más frases de Yeppo.
 - La partida clasificatoria necesita aplicar la migración `20261116193000_danz_seis.sql` (no aplicada). La práctica funciona sin cuenta.
 
+## SEIS — cartas pro y tablero (SE-PRO, 12/12/2026)
+
+- Petición: cartas más pro y más fáciles de distinguir, tablero más atractivo.
+- Estado: implementado y probado en local (npm test 361/361; Playwright SEIS 9/9 en escritorio, tableta y móvil). Pendiente: prueba táctil del propietario en el móvil.
+- Solo cambia la interfaz; el motor, las reglas y el premio no cambian.
+  - Cada color tiene tono, forma y textura propios (negro ★ con marco dorado, lima ●, rosa ◆, violeta ▲, agua ⬢), en las esquinas y en el selector de color.
+  - El valor va en una galleta de vinilo central; 6 y 9 subrayados; esquina inferior girada.
+  - Especiales oscuras con borde de cinco colores e iconos propios en SVG; color por tipo (rosa ataque, lima ayuda, oro cambio de color) y brillo holográfico en la carta de la mesa.
+  - Mesa: mazo apilado, órbita animada con el sentido del juego, halo del color que manda y viñeta.
+  - Marca DANZ (petición 12/12): la flor DANZ enmarca el valor de cada carta normal y el logotipo «Danz Collective» aparece en todas las caras y en el dorso.
+  - Móviles bajos: el panel de información pasa a solo texto para que el tablero no se monte sobre la guía (fallo previo en 360×640).
+
+## SEIS — dorso, especiales con humor y pasa el móvil (SE-FUN, 13/12/2026)
+
+- Petición del propietario (13/12): dorso con «Danz Collective» entero y «Seis in the morning»; especiales con mucha más gracia; modo pasa el móvil para varios jugadores, con la mano tapada hasta que la pide su dueño y castigo para quien destape cartas ajenas. Castigo elegido: **Multa del portero** (roba 2 y pierde su próximo turno).
+- Estado: implementado y probado en local (npm test 365/365; Playwright SEIS 12/12 en escritorio, tableta y móvil). Pendiente: prueba táctil con varias personas en un móvil real.
+- Online sigue sin hacer: necesita sala en tiempo real y validación en servidor; queda como siguiente fase.
+  - Dorso: flor, logotipo completo y «Seis in the morning» en cursiva, en el color del dorso desbloqueado.
+  - Especiales: 14 personajes con cara (vasos que brindan, altavoz cabreado, resaca con bolsa de hielo, Jack gordo…), animación en la mesa y una frase con chiste cuando caen y en su ficha.
+  - Pasa el móvil (2-4 personas, sin IA ni DANZPOINTS): cortina a pantalla completa con «QUIÉN → A QUIÉN», botón «SOY …» que hay que mantener pulsado, etiqueta «MANO DE …» y botón «¡Me las han destapado!» para multar a quien miró. Motor: `createHotseat`, `nameOf`, acción `x<asiento>`; la partida en solitario y su repetición en servidor no cambian.
+
+## SEIS — revisión del sector y sensación al jugar (SE-JUICE, 13/12/2026)
+
+- Petición del propietario (13/12): revisión a fondo comparando con juegos de cartas de móvil y de mesa, opinión y propuestas. Entregada como documento «SEIS: revisión a fondo y propuestas de mejora» (Claude Docs). No tocar la portada: la hace el propietario con otra herramienta.
+- Implementado ahora (prioridades 1-3 del documento): sonido generado en el navegador y vibración por jugada (carta, especial, robar, cambio de color, SEIS, olvido y victoria) con botón 🔊/🔇 en la mesa (`danz-seis-muted`, respeta también el silencio general); carta que vuela al montón desde tu mano o desde arriba con giro propio y temblor en las especiales; onda y tinte del tapete al cambiar de color; pantalla «¡SEIS!» con flor y luces de cinco colores; gallo «SEIS IN THE MORNING… y tú dormido» al callarse el SEIS. Lógica en `src/arcade/seis/feel.ts` (`diffTable`), sin cambiar el motor ni la repetición en servidor.
+- Estado: probado en local (npm test 368/368; Playwright SEIS 12/12; build correcto; capturas de fiesta, gallo y onda). Pendiente: comprobar sonido y vibración en un móvil real (no probado en dispositivo).
+- SE-SOCIAL (13/12, «Sigamos»): premios de broma en la pantalla final (Coleccionista de marrones, Alma de la fiesta, DJ del cambio de color, Se durmió con el SEIS, Multa del portero del año, Garganta de oro); recados con emoji al pasar el móvil que ve quien recibe; presentación de cada especial la primera vez que cae en este navegador (`danz-seis-met-v1`), que pausa la mesa hasta pulsar «¡Encantado!». Probado en local (npm test 369/369; Playwright SEIS 12/12; build correcto).
+- SE-HOUSE y SE-DAILY (13/12, «Adelante»): reglas de casa activables solo en práctica y pasa el móvil (`withRules`, `state.rules`; la partida con premio y su repetición en servidor no las usan). «Ronda encadenada»: un Doble Jack o Jack Gordo se puede devolver con otro y la ronda se suma; robar se come la ronda. «Barra libre»: robar hasta poder jugar (máx. 12). «Me cuelo» se descartó porque todas las cartas son únicas y en pasa el móvil obligaría a quitar el móvil fuera de turno. Reto del día: misma semilla para todo el mundo según la fecha de Madrid, 2 rivales, nivel normal, sin reglas de casa; guarda intentos y mejor victoria (`danz-seis-daily-v1`) y permite copiar el resultado. Probado en local (npm test 375/375; Playwright SEIS 12/12; build correcto).
+- SE-FELT (13/12, «Sigamos, me parece bien todo»): «Mesa básica» como regla de casa (solo cambio, flor blanca, doble Jack, Jack Gordo, Drop y Jack cruzado; las demás especiales salen del mazo y se reponen las manos con cartas normales). Tapetes Previa, Pista (luces de club) y Seis in the morning (amanecer rosa) desbloqueables a las 0, 2 y 5 victorias, en la pestaña ESTILO (antes DORSO), clave `danz-seis-felt-v1`. Los menús generales se corrigen en otro hilo; aquí no se tocó ArcadeMenu. Probado en local (npm test 376/376; Playwright SEIS 12/12; build correcto).
+- SE-PAIRS (13/12, «sigamos»): parejas 2 contra 2 en pasa el móvil con 4 jugadores (J1+J3 lima contra J2+J4 rosa, sentados en frente; gana la pareja de quien vacía la mano; en partida rápida gana la pareja con menos cartas). Etiquetas «TU PAREJA / RIVAL» en la mesa. Motor: `createHotseat(seed, names, teams)`, `partnerOf`, `pairName`; sin efecto en solitario ni en el servidor. Probado en local (npm test 377/377; Playwright SEIS 12/12; build correcto).
+- SE-TANDA (13/12, «Haz las 2, 3 y 4 y luego las demás»): vitrina de 12 logros de broma en la pestaña LOGROS (`danz-seis-logros-v1`; con 6 se desbloquea el dorso ORO); los rivales de la IA reaccionan con bocadillo propio según su carácter (cuando les atacan, cuando les quedan dos, al cantar SEIS o al dormirse; solo pantalla, el motor y la repetición no cambian); reglas de casa «Cambio de pareja» (un 6 normal permite cambiar la mano entera con otra persona; fase `swap`, acción `k<asiento>`/`k-`) y «La casa elige» (rondas con marcador; quien gana elige la regla de la siguiente); música de fondo generada en el navegador (sin audios ni temas protegidos), apagada por defecto, con un único botón que alterna solo sonido / sonido y música / silencio; botón «📸 COMPARTIR» que crea una imagen 1080×1350 con el resultado y los premios (compartir del móvil o descarga). Pantalla final con desplazamiento para que quepa todo. Probado en local (npm test 381/381; Playwright SEIS 12/12; build correcto; imagen generada en navegador sin cabeza). Pendiente: probar música, vibración y compartir en un móvil real.
+- Pendiente aparte: online con amigos (sala en tiempo real con código y validación en servidor). Propuesto como bloque propio.
+
 ## MANAGER HEIST — extracción y bluff (MH01), 16/11
 
 Implementado en `feature/manager-heist`. No está publicado. Es un MVP jugable
@@ -820,3 +853,51 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
   - Prueba en el móvil (lista en `docs/PRUEBAS_MOVIL_PENDIENTES.md`).
   - Fotos y detalles de Amazonia Club para la mesa 2, y la lista de las siguientes salas.
   - Sonido de la mesa.
+
+### SE-AUDIT: revisión móvil del SEIS (2026-12-13)
+- **Petición:** "Sigamos": revisión a fondo en móvil (pantallas pequeñas, manos grandes, rendimiento).
+- **Hecho:**
+  - Cabecera a 360 y 320 px: lema oculto y botones más pequeños, sin desbordes.
+  - Manos de más de 12 cartas: se deslizan en horizontal, el solape se calcula según el número de cartas, la rotación se limita y se centra sola en la primera carta jugable. Auditoría con manos de 27 cartas a 360×640, 320×568, 844×390 y 390×844: 0 cartas jugables inalcanzables.
+  - Pantalla final desplazable para que no se corte; fiesta del SEIS y gallo ocultos al terminar.
+  - Limpieza del temporizador de pulsación larga al salir.
+  - Rendimiento con CPU ×4 en Chromium sin pantalla: p50 16,7 ms, p95 66–83 ms, sin regresión clara. No es un teléfono físico.
+- **Pruebas:** `npm test` 381/381, `npm run build` OK, Playwright SEIS 12/12.
+- **Pendiente:** probar en un móvil real (música, vibración, compartir).
+
+### SE-TOYS: últimas propuestas de la revisión (2026-12-13)
+- **Petición:** "Sigamos": terminar lo que quedaba del documento de revisión.
+- **Hecho:**
+  - Reloj de turno opcional (10 s) en pasa el móvil, `danz-seis-clock-v1`. Empieza cuando la persona ve sus cartas y se reinicia tras una pausa. Al acabarse: en juego roba, en el SEIS se lo calla (gallo) y en otras elecciones decide la IA. Avisa con un tic en los 3 últimos segundos.
+  - Grito del SEIS personalizable en ESTILO, `danz-seis-shout-v1`. Hay 6 frases, desbloqueadas por victorias, SEIS perfecto y logros. Sale en la fiesta del SEIS y en el botón de cantar.
+  - Juguetes en el tapete: vinilo con scratch, vaso que tintinea y bola de discoteca. Solo hacen sonido y animación, nunca tocan la partida. Se ocultan en pantallas de menos de 700 px de alto.
+  - Especiales holográficos: más o menos 1 de cada 6 especiales sale con brillo; es solo estético y cambia en cada partida.
+  - Nada de esto se aplica a la partida con premio ni a su repetición en el servidor.
+- **Pruebas:** `npm test` 382/382, build correcto, Playwright SEIS 12/12. Con un script de navegador se comprobó que el reloj pasa el turno al llegar a 0 (390×844, 360×740, 320×568).
+- **Pendiente:** probar sonidos y juguetes en un móvil real.
+
+### SE-LOBBY, SE-A11Y y SE-LEARN (2026-12-13)
+- **Petición:** «Haz las otras dos y después fusiona» (accesibilidad y tutorial jugable). El hilo de menús pidió además pasar el menú previo del SEIS al `ArcadeLobby` común (PR 155, ya en main).
+- **Menú:** el SEIS usa `ArcadeLobby`. La portada muestra JUGAR AHORA con la última configuración y el botón CAMBIAR abre un panel con los modos (Contra la IA, Pasa el móvil, Aprende con Yeppo, Reto del día) y todos los ajustes: rivales, nivel, premio, jugadores, parejas, reloj, reglas de casa, duración, estilo y logros. No se tocó `ArcadeMenu` ni la portada.
+- **Accesibilidad:**
+  - axe-core en el menú, el panel, la mesa, la pantalla de pasa el móvil y la mano: 0 fallos. Quedan comprobaciones de contraste sin resolver por los degradados, que se revisaron a ojo en las capturas.
+  - Texto mínimo de 11 a 12 px en rivales, estado y color de la mesa.
+  - Roles correctos en la mano y en los abanicos de cartas.
+  - El aviso del turno se anuncia al lector de pantalla.
+  - Foco visible en cartas y juguetes.
+  - Movimiento reducido también en los juguetes.
+  - El color de la mesa ya no tapa la guía en pantallas bajas.
+  - Los colores ya iban con forma propia (pip), así que no dependen solo del color.
+- **Aprende con Yeppo:** es una partida guiada contra 1 rival fácil con la mesa básica. Yeppo da 8 pistas según lo que pasa: jugar, confirmar, robar, especiales, cambio de color, turno del rival, dos cartas y el SEIS. Cada pista se retira al hacerla. Es el modo por defecto para quien no ha jugado nunca, y la presentación de diapositivas sigue en el botón «?».
+- **Pruebas:** `npm test` 382/382, build correcto, Playwright SEIS 12/12 y biblioteca ARCADANZ. Una partida guiada completa jugada por script terminó en victoria, con las 7 pistas vistas.
+
+### SE-VUELTA: vuelta a fondo programada (2026-12-13, 11:00, sin fusionar)
+- **Petición:** «continua mejorando todo lo que veas posible… déjame para aprobar las propuestas… sin mergear nada».
+- **Prueba de estrés:** 3.000 partidas automáticas (solitario, pasa el móvil y parejas, con todas las combinaciones de reglas de casa). Ninguna se bloquea, ninguna acción se rechaza y no se duplica ninguna carta. Se añade `tests/seis-fuzz.test.ts`, con 210 mesas en cada `npm test`.
+- **Hallazgo:** «Barra libre» no acortaba las partidas, las alargaba: la mediana pasaba de 49 a 97 turnos y algunas llegaban al tope de 500. Ahora roba como mucho 6 cartas (antes 12) y el texto dice «partidas más largas y más crueles». Con 6, la mediana es de 80 turnos. Pendiente de aprobación de la persona.
+- **Fallo corregido:** cuando un rival de la IA tenía que descartar, sus cartas se veían un instante en la zona de elección y tu mano desaparecía. Ahora solo se muestran cuando te toca a ti.
+- **Menú:** recuerda la última configuración (modo, rivales, nivel, premio, duración, jugadores, nombres y parejas) en `danz-seis-setup-v1`. «Aprende con Yeppo» no se recuerda.
+- **Final de partida:** botones REVANCHA (o «Revancha · misma gente» o «Repetir el reto») y CAMBIAR MESA. Si la revancha con premio no se puede preparar, vuelve al menú con el aviso.
+- **Estadísticas** en el panel (`danz-seis-stats-v1`): partidas, victorias y porcentaje, mejor racha, victoria más rápida, SEIS cantados, especiales jugadas, cartas robadas y mesas en pasa el móvil.
+- **Pulido:** las pantallas superpuestas quedan por encima de los juguetes, los bocadillos y la onda de color, y el botón principal de esas pantallas destaca en lima.
+- **Pruebas:** `npm test` 383/383, build correcto, Playwright SEIS y biblioteca 33/33. Una partida completa por script con revancha, sin errores en la consola.
