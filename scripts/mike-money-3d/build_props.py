@@ -5,7 +5,7 @@ Models are built in sprite units (1 unit = one game unit; the root is scaled by 
 toon shading, outline and 28-degree camera as the cast, but facing the camera straight on. Ground depth is
 stretched by 1/sin(28°) so a footprint looks on screen as deep as the obstacle's collision box.
 Each prop renders into a 260 x 300 unit cell with its footprint centre at (130, 220); pack_props.py crops them
-into public/arcade/mike-money/props-3d-v5.webp plus src/arcade/mike/props3d.ts.
+into public/arcade/mike-money/props-3d-v6.webp plus src/arcade/mike/props3d.ts.
 
 Run:  python3 scripts/mike-money-3d/build_props.py [--only kiosco,farola] [--samples 32]
 """
@@ -694,6 +694,52 @@ def casa_p3(): pekin_house(('#a8a0b0', '#6a6270', '#d0c8d8'), ('#2c4a8a', '#1a2c
 
 
 SET += [('casa_m1', casa_m1), ('casa_m2', casa_m2), ('casa_m3', casa_m3), ('casa_p1', casa_p1), ('casa_p2', casa_p2), ('casa_p3', casa_p3)]
+
+
+# ── Pickups and gadgets, so money, water, the printer and the safe share the cast's toon look. ──
+CASH = ('#5fc46a', '#2f7a3a', '#c8f5b0'); STEEL = ('#6a7888', '#3a4450', '#a8b8c8'); WATER = ('#7fd4ff', '#2f86c0', '#e0f6ff')
+
+
+def bill(col):
+    """A small fan of three bills, tilted up so the camera reads the face."""
+    root()
+    for i, (dx, rz) in enumerate(((-3, 0.35), (0, 0), (3, -0.35))):
+        P('cube', dx, -i * 0.6, 6 + i * 0.3, 9, 4.5, 0.5, col, rot=(0.9, 0, rz), subdiv=0, outline=0.7)
+    P('cyl', 0, -2.0, 7.4, 2.2, 2.2, 0.4, ('#ffffff', '#cfe8cf', '#ffffff'), rot=(0.9, 0, 0), vertices=16, subdiv=0, outline=0.3)
+
+
+def billete(): bill(CASH)
+def billete_oro(): bill(GOLD)
+
+
+def agua():
+    root()
+    P('cyl', 0, 0, 9, 4.5, 4.5, 9, WATER, vertices=20, subdiv=0, outline=0.9)
+    P('cyl', 0, 0, 10, 4.7, 4.7, 3, ('#ffffff', '#c8d8e8', '#ffffff'), vertices=20, subdiv=0, outline=0.4)
+    P('sphere', 0, 0, 18, 4.5, 4.5, 3, WATER, subdiv=0, outline=0.7)
+    P('cyl', 0, 0, 21, 2, 2, 1.5, WATER, vertices=16, subdiv=0, outline=0.5)
+    P('cyl', 0, 0, 23.5, 2.2, 2.2, 1.4, ('#2c5fb8', '#183a7a', '#6a9aef'), vertices=16, subdiv=0, outline=0.6)
+
+
+def impresora():
+    root()
+    P('cube', 0, 0, 7, 13, 9, 7, ('#e8e4ee', '#a8a2b4', '#ffffff'), bevel=1.5, subdiv=1, outline=1.1)
+    P('cube', 0, -2, 15, 9, 5, 1.6, DARK, subdiv=0, outline=0.7)
+    P('cube', 0, 2, 19, 7, 0.4, 5, CASH, rot=(-0.3, 0, 0), subdiv=0, outline=0.5)
+    P('cube', 0, -9.5, 4, 8, 0.6, 1.2, CASH, subdiv=0, outline=0.4)
+    P('sphere', 9, -9, 11, 1.4, 1.4, 1.4, ('#7ee08f', '#2f7a3a', '#ffffff'), subdiv=0, outline=0.3)
+
+
+def caja():
+    root()
+    P('cube', 0, 0, 13, 14, 11, 13, STEEL, bevel=1.5, subdiv=1, outline=1.3)
+    P('cube', 0, -11.2, 13, 11, 0.6, 10, ('#7d8c9c', '#4a5664', '#b8c8d8'), subdiv=0, outline=0.6)
+    P('cyl', -1, -12.4, 14, 4.2, 4.2, 1, GOLD, rot=(math.pi / 2, 0, 0), vertices=20, subdiv=0, outline=0.6)
+    P('cube', 8, -12.4, 14, 1.2, 1, 4.5, DARK, subdiv=0, outline=0.4)
+    for x in (-10, 10): P('cyl', x, 0, 1, 2, 2, 1, DARK, vertices=12, subdiv=0, outline=0.4)
+
+
+SET += [('billete', billete), ('billete_oro', billete_oro), ('agua', agua), ('impresora', impresora), ('caja', caja)]
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)

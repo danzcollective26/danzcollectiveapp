@@ -45,6 +45,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   // The floor is only redrawn when the camera nears the edge of what is baked.
   let gx0 = 0, gy0 = 0, gw = 0, gh = 0, groundDirty = true
   const GROUND_PAD = 220
+  const sectors = new Uint16Array(8)
   let skyKey = '', skyGrad: CanvasGradient | null = null
   let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0, combo = 0, comboT = 0, comboPop = 0, g0x = 0, g0y = 0, lastDust = 0, lastOuch = -1e9, now0 = 0, street: Street | null = null
   let vignette: CanvasGradient | null = null, hurtGlow: CanvasGradient | null = null
@@ -348,14 +349,15 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       if (p.kind === 'caja') light(p.x, p.y - 10, 90, '#ffd23f', 0.5)
       const bob = Math.sin(anim / 220 + p.id) * 2.5
       ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 6, 8, 3, 0, 0, Math.PI * 2); ctx.fill()
-      if (p.kind === 'caja') safeBox(p.x, p.y - 4 + bob * 1.4, anim)
-      else if (p.kind === 'agua') { sprite(water, p.x, p.y + 4 + bob, 1); light(p.x, p.y, 40, '#6bd5ff', 0.3) }
+      if (p.kind === 'caja') { if (!item3d('caja', p.x, p.y + 8 + bob * 1.4, 34)) safeBox(p.x, p.y - 4 + bob * 1.4, anim); else glint(p.x + 10, p.y - 24 + bob * 1.4, anim / 700) }
+      else if (p.kind === 'agua') { if (!item3d('agua', p.x, p.y + 4 + bob, 13)) sprite(water, p.x, p.y + 4 + bob, 1); light(p.x, p.y, 40, '#6bd5ff', 0.3) }
       else {
         // A soft white ring that breathes, so money reads against any floor.
         const pulse = 0.5 + 0.5 * Math.sin(anim / 260 + p.id)
         ctx.strokeStyle = p.value > 3 ? 'rgba(255,226,120,.85)' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.6
         ctx.globalAlpha = 0.35 + 0.45 * pulse; ctx.beginPath(); ctx.ellipse(p.x, p.y + 5, 10 + pulse * 3, 4 + pulse, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1
-        sprite(p.value > 3 ? goldBill : bill, p.x, p.y - 2 + bob, 1, false, Math.sin(anim / 400 + p.id) * 0.25); glint(p.x + 7, p.y - 7 + bob, anim / 1000 + p.id * 0.37); if (p.value > 3 || p.id % 3 === 0) light(p.x, p.y, 34, p.value > 3 ? '#ffd23f' : '#7ee08f', 0.22) }
+        const tilt = Math.sin(anim / 400 + p.id) * 0.25
+        if (!item3d(p.value > 3 ? 'billete_oro' : 'billete', p.x, p.y + 2 + bob, 30, tilt)) sprite(p.value > 3 ? goldBill : bill, p.x, p.y - 2 + bob, 1, false, tilt); glint(p.x + 7, p.y - 7 + bob, anim / 1000 + p.id * 0.37); if (p.value > 3 || p.id % 3 === 0) light(p.x, p.y, 34, p.value > 3 ? '#ffd23f' : '#7ee08f', 0.22) }
     }
 
     // Everything that stands up is drawn back to front.
@@ -374,7 +376,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       for (const c of street.cars) { const { x, y } = carXY(c); if (inView(x, y, 90) && (!lowQuality || shown++ < 5)) { ds.push({ y: y + 26, draw: () => car(c, g.city.id === 'madrid', anim) }); const hx = x + (c.axis === 'h' ? c.dir * 80 : 0), hy = y + (c.axis === 'v' ? c.dir * 80 : 0); if (!lowQuality) light(hx, hy, 110, '#fff1c0', 0.3) } }
       for (const p of street.pigeons) if (inView(p.x, p.y - p.z, 20)) ds.push({ y: p.fly ? p.y + 400 : p.y, draw: () => pigeon(p, anim) })
     }
-    for (const t of g.turrets) if (inView(t.x, t.y, 30)) ds.push({ y: t.y, draw: () => { shadow(t.x, t.y + 4, 18); sprite(printer, t.x, t.y + 8, 1.1); light(t.x, t.y, 60, '#7ee08f', 0.25) } })
+    for (const t of g.turrets) if (inView(t.x, t.y, 30)) ds.push({ y: t.y, draw: () => { shadow(t.x, t.y + 4, 18); if (!item3d('impresora', t.x, t.y + 8, 42)) sprite(printer, t.x, t.y + 8, 1.1); light(t.x, t.y, 60, '#7ee08f', 0.25) } })
     {
       const ids = new Set(g.enemies.map(e => e.id))
       for (const [id, v] of alive) if (!ids.has(id) && corpses.length < 40 && !reduced) corpses.push({ ...v, t: 0, spin: v.x < g.mike.x ? -1 : 1, dx: (v.x < g.mike.x ? -1 : 1) * (50 + (id % 5) * 14) })
@@ -448,7 +450,16 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     // The top layer is only touched when something is on it.
     { const b = barrioName(g.city, m.x, m.y); if (b !== barrioNow) { barrioToast = { text: b, t: 0 }; barrioNow = b } }
     const bossOff = g.enemies.some(b => b.kind === 'boss' && b.state !== 'segment' && !inView(b.x, b.y, 0))
-    const needUi = fx.length > 0 || (combo >= 5 && comboT > 0) || !!banner || !!barrioToast || bossOff || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
+    // Packs of zombis just outside the screen: counted in 8 directions for a small edge arrow.
+    sectors.fill(0)
+    if (g.phase === 'playing') for (const e of g.enemies) {
+      if (e.kind === 'boss' || inView(e.x, e.y, 0)) continue
+      const dx = e.x - m.x, dy = e.y - m.y
+      if (dx * dx + dy * dy > 900 * 900) continue
+      sectors[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8]++
+    }
+    const packOff = sectors.some(n => n >= 4)
+    const needUi = packOff || fx.length > 0 || (combo >= 5 && comboT > 0) || !!banner || !!barrioToast || bossOff || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
     ctx = ui
     if (uiUsed || needUi) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, uiCanvas.width, uiCanvas.height) }
     uiUsed = needUi
@@ -465,6 +476,15 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       const a = Math.atan2(b.y - m.y, b.x - m.x), ex = clamp(cssW / 2 + Math.cos(a) * cssW, 28, cssW - 28), ey = clamp(cssH / 2 + Math.sin(a) * cssH, 90, cssH - 120)
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.scale(1 + Math.sin(anim / 140) * 0.12, 1 + Math.sin(anim / 140) * 0.12)
       ctx.fillStyle = '#ff4a3d'; ctx.strokeStyle = '#0b0910'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -13); ctx.lineTo(-4, 0); ctx.lineTo(-10, 13); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore()
+    }
+    if (packOff && !reduced) for (let i = 0; i < 8; i++) {
+      const n = sectors[i]; if (n < 4) continue
+      const a = i * Math.PI / 4, c = Math.cos(a), s2 = Math.sin(a)
+      const t = Math.min(Math.abs(c) > 0.01 ? (cssW / 2 - 22) / Math.abs(c) : Infinity, Math.abs(s2) > 0.01 ? (cssH / 2 - 70) / Math.abs(s2) : Infinity)
+      const ex = cssW / 2 + c * t, ey = clamp(cssH / 2 + s2 * t, 150, cssH - 110), size = Math.min(1.5, 0.8 + n / 20)
+      ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.scale(size, size); ctx.globalAlpha = 0.55 + 0.25 * Math.sin(anim / 200 + i)
+      ctx.fillStyle = '#9be06a'; ctx.strokeStyle = '#0b0910'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'
+      ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -9); ctx.lineTo(-2, 0); ctx.lineTo(-6, 9); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore()
     }
     if (banner) bossBanner(dt)
     if (barrioToast) districtToast(dt)
@@ -800,6 +820,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     shadow(gx + 4 * s, gy + 4 * s, (PROP_SHADOW[o.look] ?? 20) * s)
     ctx.drawImage(propsImg, p.x, p.y, p.w, p.h, gx - p.ax * k, gy - p.ay * k, p.w * k, p.h * k)
     return true
+  }
+  /** A small 3D item from the props atlas, `w` game units wide, anchored at its base. False until the atlas loads. */
+  function item3d(name: string, x: number, y: number, w: number, rot = 0) {
+    const p = PROPS[name]
+    if (!p || !propsImg.complete || !propsImg.naturalWidth) return false
+    const k = w / p.w
+    if (!rot) { ctx.drawImage(propsImg, p.x, p.y, p.w, p.h, x - p.ax * k, y - p.ay * k, p.w * k, p.h * k); return true }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(propsImg, p.x, p.y, p.w, p.h, -p.ax * k, -p.ay * k, p.w * k, p.h * k); ctx.restore(); return true
   }
   /** The lady in white of the Casa de las Siete Chimeneas drifts over the roof now and then. */
   function ghost(o: Extract<Obstacle, { kind: 'rect' }>, anim: number) {

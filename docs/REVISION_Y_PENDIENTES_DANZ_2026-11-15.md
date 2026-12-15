@@ -1193,3 +1193,14 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** ninguno de jugabilidad; solo textos y dibujo.
 - **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría CPU ×4 (Madrid ~56 fps, Pekín ~51 fps, con ruido) y capturas de subida de nivel y partida. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM26.
+
+### MM27 · MIKE&MONEY · flechas de grupos fuera de pantalla y objetos en 3D toon (15/12/2026)
+- **Petición:** «Hazlo» (sobre lo que quedaba del informe del experto: flechas fuera de pantalla y unificar el estilo gráfico).
+- **Antes:** solo el jefe tenía flecha en el borde; los billetes, el billete dorado, el agua, la impresora y la caja fuerte eran dibujos planos de canvas, con un estilo distinto al reparto 3D.
+- **Cambio:**
+  - Flecha verde en el borde cuando hay 4 o más zombis fuera de pantalla en una de 8 direcciones (a menos de 900 unidades); crece con el número. Se desactiva con movimiento reducido.
+  - Cinco objetos nuevos modelados en Blender con el mismo sombreado toon y contorno (`build_props.py`: billete, billete_oro, agua, impresora, caja), empaquetados en `props-3d-v6.webp`. Si el atlas no carga, se dibujan los planos de antes.
+- **No incluido:** la dirección gráfica general sigue pendiente de la tarjeta de decisión.
+- **Riesgos:** atlas de objetos algo mayor (320 KB). Fps parecidos (Madrid ~48, Pekín ~46 con CPU ×4).
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps y capturas de billetes. Las flechas no salieron en las capturas (no se formó un grupo de 4 fuera de pantalla); la lógica está revisada pero no vista en pantalla. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM27.
