@@ -11,6 +11,7 @@ import { CAST_KEY, TEES } from "./tees.ts"
 import {
   applyRaid,
   buyGear,
+  gearCost,
   createInitialState,
   jobDuration,
   jobProgress,
@@ -527,7 +528,14 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   // el contador de Loops rueda hasta su valor
   useEffect(() => {
     let raf = 0
+    let tick = 0
     const step = () => {
+      // los bocadillos no se meten bajo el panel de «Siguiente paso»
+      if (tick++ % 15 === 0) {
+        const canvas = document.querySelector<HTMLCanvasElement>(".hs-canvas")
+        const goal = document.querySelector<HTMLElement>(".hs-goal")
+        ctl.topSafe = canvas && goal ? Math.max(0, goal.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top) : 60
+      }
       setShown((v) => {
         const target = stateRef.current.currency
         if (v === target) return v
@@ -1282,16 +1290,17 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
               <p className="hs-summary hs-product"><PixelIcon name="rat" size={16} />Toca la rata antes de que llegue a un puesto · <PixelIcon name="shield" size={16} />Mono llega con Música Nv 12</p>
             ) : (
               <>
-                <p className="hs-summary hs-product"><PixelIcon name="shield" size={16} />Cada pieza: Mono echa más ratas solo · ratas echadas: <b>{meta.ratsStopped}</b></p>
+                <p className="hs-summary hs-product"><PixelIcon name="shield" size={16} />Mono es el vigilante. Cada pieza le da +8 % de echar a la rata él solo (ahora {Math.round(Math.min(0.9, 0.35 + (state.gear ?? []).length * 0.08) * 100)} %) · ratas echadas: <b>{meta.ratsStopped}</b></p>
                 <ul className="hs-gear">
                   {[...SECURITY_GEAR].sort((a, b) => a.cost - b.cost).map((item) => {
                     const owned = (state.gear ?? []).includes(item.id)
+                    const cost = gearCost(state, item)
                     return (
                       <li key={item.id}>
                         <img src={item.src} alt="" width="32" height="32" />
                         <span>{item.name}</span>
-                        <button type="button" disabled={owned || state.currency < item.cost} onClick={() => { if (apply(buyGear(stateRef.current, item.id), performance.now())) say({ kind: "good", icon: "shield", title: `Mono estrena ${item.name.toLowerCase()}` }) }}>
-                          {owned ? <PixelIcon name="check" size={16} /> : <><PixelIcon name="coin" size={14} />{fmt(item.cost)}</>}
+                        <button type="button" disabled={owned || state.currency < cost} onClick={() => { if (apply(buyGear(stateRef.current, item.id), performance.now())) say({ kind: "good", icon: "shield", title: `Mono estrena ${item.name.toLowerCase()}` }) }}>
+                          {owned ? <PixelIcon name="check" size={16} /> : <><PixelIcon name="coin" size={14} />{fmt(cost)}</>}
                         </button>
                       </li>
                     )

@@ -238,8 +238,16 @@ export function dailyTasks(day: string, state: IdleState, config: IdleConfig = I
   const order = [...POOL].sort((a, b) => ((hashString(a.kind + seed) % 97) - (hashString(b.kind + seed) % 97)))
   return order.slice(0, 3).map((item, i) => {
     const target = item.base + (seed % 3) * (item.kind === "rat" ? 0 : 1) + Math.floor(level / 20)
-    return { id: `${day}:${item.kind}`, kind: item.kind, target, done: 0, reward: reward + i * 5, claimed: false, label: item.label(target) }
+    // la tercera paga el doble que la primera: así cada premio se nota distinto
+    return { id: `${day}:${item.kind}`, kind: item.kind, target, done: 0, reward: niceRound(reward * (1 + i * 0.5)), claimed: false, label: item.label(target) }
   })
+}
+
+/** Redondea a una cifra limpia (dos dígitos significativos): 523 → 520, 1.046 → 1.000. */
+export function niceRound(n: number): number {
+  if (n < 100) return Math.max(1, Math.round(n / 5) * 5)
+  const step = Math.pow(10, Math.floor(Math.log10(n)) - 1)
+  return Math.round(n / step) * step
 }
 
 /** Renueva las tareas si ha cambiado el día. */
@@ -301,7 +309,7 @@ function dailyBase(state: IdleState): number {
 /** El premio de un logro nunca se queda corto: como mínimo, lo que dan unas tareas del día. */
 export function logroReward(logro: Logro, state: IdleState): number {
   const rank = Math.max(0, LOGROS.indexOf(logro))
-  return Math.max(logro.reward, Math.round(dailyBase(state) * (1 + rank * 0.25)))
+  return Math.max(logro.reward, niceRound(dailyBase(state) * (1 + rank * 0.25)))
 }
 
 export function logroViews(meta: Meta, state: IdleState): LogroView[] {

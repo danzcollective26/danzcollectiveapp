@@ -560,14 +560,24 @@ export function repairStation(state: IdleState, stationId: string): EngineResult
   }
 }
 
+/** El equipo de Mono sube de precio con el estudio: siempre cuesta algo de verdad. */
+export function gearCost(state: IdleState, item: { cost: number }): number {
+  const music = IDLE_CONFIG.stations.find((station) => station.id === "music")
+  const scale = music ? levelCost(music, state.stations.music?.level ?? 1) / 10 : 1
+  const raw = item.cost * Math.max(1, scale)
+  const step = Math.pow(10, Math.max(0, Math.floor(Math.log10(raw)) - 1))
+  return Math.max(item.cost, Math.round(raw / step) * step)
+}
+
 export function buyGear(state: IdleState, id: string): EngineResult {
   const item = SECURITY_GEAR.find((piece) => piece.id === id)
   if (!item) return unchanged(state, "Eso no está en la tienda.")
+  const cost = gearCost(state, item)
   if (!state.stations.seguridad?.unlocked) return unchanged(state, "Primero contrata a Mono.")
   if ((state.gear ?? []).includes(id)) return unchanged(state, "Mono ya lo lleva.")
-  if (state.currency < item.cost) return unchanged(state, `No llegan los ${IDLE_CONFIG.currency.name}.`)
+  if (state.currency < cost) return unchanged(state, `No llegan los ${IDLE_CONFIG.currency.name}.`)
   return {
-    state: { ...state, currency: state.currency - item.cost, gear: [...(state.gear ?? []), id] },
+    state: { ...state, currency: state.currency - cost, gear: [...(state.gear ?? []), id] },
     error: null,
     completedJob: null,
     newMilestones: [],

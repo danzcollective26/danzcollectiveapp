@@ -61,6 +61,8 @@ export class StudioController {
   private lastRender = 0
   reducedMotion = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
   viewW = 390
+  /** Alto (CSS) que tapa el panel de arriba: los bocadillos van por debajo. */
+  topSafe = 60
   viewH = 844
   selected: string | null = null
   /** Espacio del objetivo actual: ahí se dibuja la flecha. */
@@ -864,10 +866,10 @@ export class StudioController {
       const pos = this.whoPos(b.who)
       if (!pos) continue
       const s = this.toScreen(pos.x + 0.5, pos.y + 0.5, DOG_NAMES[b.name] ? 38 : 56, scale)
-      if (s.x < 0 || s.x > this.viewW || s.y < 60 || s.y > this.viewH) continue
+      if (s.x < 0 || s.x > this.viewW || s.y < this.topSafe + 20 || s.y > this.viewH) continue
       const age = now - b.born
       ctx.globalAlpha = age > 5800 ? Math.max(0, 1 - (age - 5800) / 700) : 1
-      bubble(ctx, s.x, s.y - 12, b.name, b.text, this.viewW)
+      bubble(ctx, s.x, s.y - 12, b.name, b.text, this.viewW, this.topSafe + 6)
       ctx.globalAlpha = 1
     }
     if (this.rat) {
@@ -929,13 +931,13 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number) {
 }
 
 /** Bocadillo blanco con nombre en negrita, como en un chat de hotel. */
-function bubble(ctx: CanvasRenderingContext2D, x: number, y: number, name: string, text: string, viewW = Infinity) {
+function bubble(ctx: CanvasRenderingContext2D, x: number, y: number, name: string, text: string, viewW = Infinity, minY = 0) {
   ctx.font = "600 12px system-ui, sans-serif"
   const lines = wrap(ctx, `${name}: ${text}`, 170)
   const w = Math.min(190, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 18)
   const h = lines.length * 15 + 10
   const bx = Math.round(Math.max(8, Math.min(viewW - w - 8, x - w / 2)))
-  const by = Math.round(y - h)
+  const by = Math.round(Math.max(minY, y - h))
   ctx.fillStyle = "#101011"
   roundRect(ctx, bx - 2, by - 2, w + 4, h + 4, 9)
   ctx.fill()
