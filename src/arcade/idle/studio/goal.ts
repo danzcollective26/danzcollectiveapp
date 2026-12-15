@@ -47,7 +47,9 @@ export function studioGoal(state: IdleState, config: IdleConfig = IDLE_CONFIG): 
   }
   const music = state.stations.music
   if ((music?.level ?? 0) >= TOUR_AT) {
-    return { title: "¡Gira lista!", detail: "Toca aquí: otro local y todo vende más", zoneId: "music", kind: "tour" }
+    const closed = config.stations.filter((st) => st.playable && !state.stations[st.id]?.unlocked)
+    const detail = closed.length ? `Toca aquí para irte, o quédate y abre ${closed.map((st) => st.name).join(" y ")} antes` : "Toca aquí: otro local y todo vende más"
+    return { title: "¡Gira lista!", detail, zoneId: "music", kind: "tour" }
   }
   if ((music?.jobsCompleted ?? 0) === 0 && goods === 0 && state.currency === 0) {
     return { title: "Graba tu primer USB", detail: "Pulsa «Ir a grabar» abajo", zoneId: "music", have: 0, need: 1, kind: "first", unit: "items" }
@@ -68,7 +70,8 @@ export function studioGoal(state: IdleState, config: IdleConfig = IDLE_CONFIG): 
   // con Repartidor las cajas salen solas: el paso es fabricar y mejorar
   const packer = unlockedOperators(state.stations).some((op) => op.role === "pack")
   if (goods >= PACK_SIZE && !packer) {
-    return { title: "Cobra en Envíos", detail: `Cada ${PACK_SIZE} productos = 1 caja de Loops`, zoneId: "envios", have: goods, need: SHELF_LIMIT, kind: "cash", unit: "items" }
+    const boxes = Math.floor(goods / PACK_SIZE)
+    return { title: "Cobra en Envíos", detail: `${boxes} ${boxes === 1 ? "caja lista" : "cajas listas"} (${PACK_SIZE} productos = 1 caja) · toca para ir`, zoneId: "envios", kind: "cash" }
   }
   if (door) {
     const cost = levelCost(door.host, hostLevel)

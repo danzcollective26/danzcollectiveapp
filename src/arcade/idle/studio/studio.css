@@ -63,7 +63,7 @@
 .hs-tabs{position:absolute;left:0;right:0;bottom:0;display:flex;gap:6px;justify-content:center;padding:6px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#121015}
 .hs-tabs button{flex:1;max-width:170px;min-height:40px;border-radius:12px;border:2px solid #2d2a33;background:#1c1a21;font-size:12px;font-weight:900;letter-spacing:.04em}
 .hs-tabs button.is-on{border-color:#d9ff6b;color:#d9ff6b}
-.hs-disclaimer{position:absolute;left:0;right:0;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 40px);margin:0;text-align:center;font-size:9px;color:#6d6874;pointer-events:none;display:none}
+.hs-disclaimer{position:absolute;left:0;right:0;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 56px);margin:0;text-align:center;font-size:9px;color:#6d6874;pointer-events:none;display:none}
 
 /* hojas */
 .hs-sheet{position:absolute;left:0;right:0;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 46px);max-height:62vh;overflow:auto;margin:0 auto;max-width:560px;padding:12px 14px 16px;border-radius:20px 20px 0 0;background:#1c1a21;border:2px solid #34303b;border-bottom:0;box-shadow:0 -14px 40px #000b;z-index:3;touch-action:pan-y}
@@ -340,3 +340,10 @@
 
 .hs-share{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:44px;margin-top:12px;border-radius:12px;border:2px solid #d9ff6b;background:#1c1a21;color:#d9ff6b;font-size:13px;font-weight:900}
 .hs-deco-merch{position:absolute;top:5px;right:5px;padding:1px 5px;border-radius:6px;background:#ff6bb5;color:#151517;font-size:9px;font-style:normal;font-weight:900;letter-spacing:.02em}
+/* barra de abajo con icono encima del texto */
+.hs-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1}
+.hs-tabs button svg,.hs-tabs button canvas,.hs-tabs button img{flex:none;opacity:.85}
+.hs-tabs button.is-on svg,.hs-tabs button.is-on canvas,.hs-tabs button.is-on img{opacity:1}
+/* panel plegado: solo el paso y su barra */
+.hs-goal.is-compact .hs-goal-kicker,.hs-goal.is-compact em{display:none}
+.hs-goal.is-compact{padding-top:6px;padding-bottom:6px}

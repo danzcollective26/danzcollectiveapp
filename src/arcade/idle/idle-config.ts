@@ -35,7 +35,7 @@ export const IDLE_CONFIG: IdleConfig = {
   currency: {
     id: "loops",
     name: "Loops",
-    disclaimer: "Moneda ficticia de prototipo. Sin valor real y sin canje.",
+    disclaimer: "Loops: moneda del juego. Sin valor real y sin canje.",
   },
   hiddenProduction: "paused",
   minimumJobMs: 1400,

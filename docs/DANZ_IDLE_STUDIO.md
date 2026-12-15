@@ -130,3 +130,16 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 - **Amanda** (bajita) aparece en la Sala desde el Nv 6 y termina la toma que dejas a medias.
 - Taro pasea por el estudio: va a verte, saluda al equipo y vuelve al sofá. Si lo tocas le das un mimo (corazón y sonido). Hay logro por mimarlos 10 veces y otro por poner 3 piezas de merch real.
 - Los perros se dibujan a mano en píxel a partir de fotos (las fotos no se suben al repo). Llevan collar del colectivo.
+
+## Revisión experta externa (dic 2026)
+
+Se pasó el juego a un revisor simulado (diseñador de apps y de juegos idle). Aplicado:
+- Guía: el paso 3/3 lleva primero a Música (antes mostraba la mejora de Envíos y no cumplía el objetivo).
+- Los bocadillos ya no se meten bajo el panel de «Siguiente paso».
+- El equipo de Seguridad sube de precio con el estudio y el texto explica qué hace Mono (+8 % por pieza).
+- Premios de tareas y logros con cifras redondas; la tercera tarea del día paga el doble que la primera.
+- «Cobra en Envíos» dice cuántas cajas tienes en vez de una barra «4/30» que parecía una meta.
+- «¡Gira lista!» avisa si queda algún espacio sin abrir.
+- El panel de «Siguiente paso» se pliega a título y barra tras 8 s sin cambios.
+- Barra de abajo con iconos; el «+X/min» es la media de 3 minutos; miniaturas de merch enseñan la prenda.
+Pendiente de decidir (ideas de retención): encargos diarios de un miembro del colectivo con plazo, piezas de colección propias de cada local de gira y racha semanal que sube el Finde DANZ.

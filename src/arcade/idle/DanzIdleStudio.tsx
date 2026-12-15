@@ -101,7 +101,8 @@ function decoThumb(item: DecoItem): string {
         if (data[(y * width + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
       }
       if (x1 >= x0 && y1 >= y0) {
-        const w = x1 - x0 + 1, h = y1 - y0 + 1, side = Math.max(w, h) + 4
+        // en el merch se enseña la prenda (arriba), no el soporte
+        const w = x1 - x0 + 1, h = Math.round((y1 - y0 + 1) * (item.merch ? 0.55 : 1)), side = Math.max(w, h) + 4
         const out = document.createElement("canvas")
         out.width = side; out.height = side
         const o = out.getContext("2d")
@@ -718,7 +719,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           }
         }
       }
-      earned.current = earned.current.filter((e) => now - e.t < 60_000)
+      earned.current = earned.current.filter((e) => now - e.t < 180_000)
       if (calm.current) {
         raidAt.current = Math.max(raidAt.current, now + 15_000)
         if (nextVip.current) nextVip.current = Math.max(nextVip.current, now + 30_000)
@@ -835,6 +836,14 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     setCast(null)
   }
 
+  // el panel de «Siguiente paso» se pliega a lo justo si el objetivo no cambia en un rato
+  const goalTitle = studioGoal(state).title
+  const [goalCompact, setGoalCompact] = useState(false)
+  useEffect(() => {
+    setGoalCompact(false)
+    const timer = window.setTimeout(() => setGoalCompact(true), 8000)
+    return () => window.clearTimeout(timer)
+  }, [goalTitle])
   if (!loaded) return <Fullscreen><p role="status" className="hs-loading">Abriendo el estudio…</p></Fullscreen>
 
   if (cast) {
@@ -914,7 +923,9 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   })()
   // los ×2 solo cuentan en los puestos que fabrican
   const milestone = open && PRODUCERS.has(station.id) ? nextMilestone(level) : null
-  const rate = earned.current.reduce((sum, e) => sum + e.n, 0)
+  // media de los últimos 3 minutos: así el «+X/min» no da saltos
+  const rateSpan = Math.min(3, Math.max(1, (performance.now() - (earned.current[0]?.t ?? performance.now())) / 60_000))
+  const rate = Math.round(earned.current.reduce((sum, e) => sum + e.n, 0) / rateSpan)
   const logros = logroViews(meta, state)
   const claimable = meta.daily.tasks.filter((t) => !t.claimed && t.done >= t.target).length + logros.filter((l) => l.done && !l.claimed).length
   const pieces = allPieces()
@@ -1077,7 +1088,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
 
         <button
           type="button"
-          className="hs-goal"
+          className={`hs-goal ${goalCompact && !guide ? "is-compact" : ""}`}
           aria-label={`Objetivo: ${goal.title}. ${goal.detail}`}
           onClick={() => {
             if (goal.kind === "tour") {
@@ -1228,13 +1239,13 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         </div>
 
         <nav className="hs-tabs" aria-label="Menú del estudio">
-          <button type="button" className={sheet === "puestos" ? "is-on" : ""} onClick={() => setSheet(sheet === "puestos" ? null : "puestos")}>Puestos</button>
+          <button type="button" className={sheet === "puestos" ? "is-on" : ""} onClick={() => setSheet(sheet === "puestos" ? null : "puestos")}><PixelIcon name="up" size={14} />Puestos</button>
           <button type="button" className={sheet === "tareas" ? "is-on" : ""} onClick={() => setSheet(sheet === "tareas" ? null : "tareas")}>
-            Tareas{claimable ? <b className="hs-badge">{claimable}</b> : null}
+            <PixelIcon name="check" size={14} />Tareas{claimable ? <b className="hs-badge">{claimable}</b> : null}
           </button>
-          <button type="button" className={sheet === "mono" ? "is-on" : ""} onClick={() => setSheet(sheet === "mono" ? null : "mono")}>Seguridad</button>
-          <button type="button" className={sheet === "estudio" ? "is-on" : ""} onClick={() => setSheet(sheet === "estudio" ? null : "estudio")}>Estudio</button>
-          <button type="button" onClick={() => setCast("edit")}>Tú</button>
+          <button type="button" className={sheet === "mono" ? "is-on" : ""} onClick={() => setSheet(sheet === "mono" ? null : "mono")}><PixelIcon name="shield" size={14} />Seguridad</button>
+          <button type="button" className={sheet === "estudio" ? "is-on" : ""} onClick={() => setSheet(sheet === "estudio" ? null : "estudio")}><PixelIcon name="star" size={14} />Estudio</button>
+          <button type="button" onClick={() => setCast("edit")}><PixelIcon name="person" size={14} />Tú</button>
         </nav>
 
         {sheet === "puestos" && (
