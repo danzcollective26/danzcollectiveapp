@@ -186,14 +186,14 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     </header>
     {hud && <div className="mike-hud">
       <div className="mike-hud-row">
-        <div className="mike-face" aria-hidden="true"><img src="/arcade/tekno-ko/mesm-cara.webp" alt="" decoding="async"/><b>{hud.level}</b></div>
+        <div className="mike-face" aria-hidden="true"><img src="/arcade/mike-money/face-v1.webp" alt="" decoding="async"/><b>{hud.level}</b></div>
         <div className="mike-hud-bars">
           <div className={`mike-bar is-hp${hud.hp / hud.maxHp < 0.3 ? ' is-low' : ''}`} role="meter" aria-label="Vida" aria-valuemin={0} aria-valuemax={hud.maxHp} aria-valuenow={hud.hp}><i style={{ width: `${(hud.hp / hud.maxHp) * 100}%` }}/><span>VIDA {hud.hp}</span></div>
           <div className="mike-bar is-xp" aria-hidden="true"><i style={{ width: `${(hud.xp / hud.xpNext) * 100}%` }}/></div>
           <div className="mike-stats">
             <span className="is-clock">{hud.boss && hud.time >= city.duration ? 'JEFE' : clock(Math.max(0, city.duration - hud.time))}</span>
             <span className="mike-sr">NV {hud.level}</span>
-            <span className="is-kills">{hud.kills} ZOMBIS</span>
+            <span className="is-kills">{hud.kills}<small> ZOMBIS</small></span>
             <span className="is-money" key={hud.money}>{hud.money} €</span>
           </div>
         </div>

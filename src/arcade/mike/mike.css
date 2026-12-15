@@ -108,3 +108,4 @@
 @keyframes mike-ribbon{from{transform:scale(.4) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(-2deg);opacity:1}}
 @media (prefers-reduced-motion:reduce){.mike-record{animation:none}}
 .mike-used canvas{width:28px!important;height:28px!important;position:static!important}
+.mike-stats span{white-space:nowrap}.mike-stats small{font-size:10px;opacity:.7}.mike-face img{background:radial-gradient(circle at 50% 35%,#5a2fb0,#1c1030)!important}

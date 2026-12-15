@@ -214,3 +214,11 @@ test('city flavour: local zombie lines, Mike lines and time-ordered situations',
   }
   assert.ok(lines <= 2, `stall lines ${lines}`)
 })
+
+test('picking up a bill reports its positive value for the "+N €" text', () => {
+  const g = createGame('madrid', 1)
+  g.pickups.push({ id: 999, kind: 'billete', x: g.mike.x + 5, y: g.mike.y, value: 3 })
+  step(g)
+  assert.deepEqual(g.events.filter(e => e.type === 'pickup').map(e => e.r), [3])
+  assert.equal(g.mike.money, 3)
+})

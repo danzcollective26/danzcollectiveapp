@@ -49,7 +49,7 @@ export type Game = {
   patternsDone: number; legendCd: Record<number, number>; minibossSpawned: boolean; bossSpawned: boolean; bossAlive: boolean; events: GameEvent[]
   view: { w: number; h: number }; input: { x: number; y: number }; quipCd: number; chainAngle: number; guardAngle: number
   /** Mike's own lines: cooldown, next money milestone, and the shared gap for street-stall legends. */
-  mikeCd: number; moneyMark: number; minorGap: number
+  mikeCd: number; moneyMark: number; minorGap: number; legendGap: number
   dragonPath: { x: number; y: number }[]
 }
 
@@ -63,7 +63,7 @@ export function createGame(cityId: CityId, seed = Date.now()): Game {
     enemies: [], shots: [], pickups: [], turrets: [], warnings: [], obstacles: buildMap(cityId, rnd),
     weapons: [{ id: 'fajo', level: 1, cd: 0.3 }], passives: [], choices: [], pendingLevels: 0, drop: 0, kills: 0, nextId: 1, spawnAcc: 0,
     patternsDone: 0, legendCd: {}, minibossSpawned: false, bossSpawned: false, bossAlive: false, events: [],
-    view: { w: 560, h: 900 }, input: { x: 0, y: 0 }, quipCd: 2, chainAngle: 0, guardAngle: 0, dragonPath: [], mikeCd: 4, moneyMark: 40, minorGap: 0,
+    view: { w: 560, h: 900 }, input: { x: 0, y: 0 }, quipCd: 2, chainAngle: 0, guardAngle: 0, dragonPath: [], mikeCd: 4, moneyMark: 40, minorGap: 0, legendGap: 0,
   }
 }
 
@@ -165,14 +165,15 @@ function addEnemySegment(g: Game, head: Enemy, index: number): Enemy {
 /** City legends: walking up to a landmark tells its story, and some leave a small gift. */
 function legends(g: Game, dt: number) {
   for (const k in g.legendCd) g.legendCd[k] = Math.max(0, g.legendCd[k] - dt)
-  g.minorGap = Math.max(0, g.minorGap - dt)
+  g.minorGap = Math.max(0, g.minorGap - dt); g.legendGap = Math.max(0, g.legendGap - dt)
   g.obstacles.forEach((o, i) => {
     const lg = g.city.legends.find(l => l.look === o.look)
-    if (!lg || (g.legendCd[i] ?? 0) > 0 || (lg.minor && g.minorGap > 0)) return
+    if (!lg || g.legendGap > 0 || (g.legendCd[i] ?? 0) > 0 || (lg.minor && g.minorGap > 0)) return
     const ox = o.kind === 'circle' ? o.x : o.x + o.w / 2, oy = o.kind === 'circle' ? o.y : o.y + o.h / 2
     if (Math.hypot(g.mike.x - ox, g.mike.y - oy) > lg.radius + (o.kind === 'circle' ? o.r : Math.max(o.w, o.h) / 2)) return
     g.legendCd[i] = lg.cooldown
     if (lg.minor) g.minorGap = 18
+    g.legendGap = 4  // one story at a time, so the bubbles don't pile up
     const n = Math.floor(g.rnd() * lg.lines.length)
     g.events.push({ type: 'legend', x: ox, y: oy - 60, text: lg.lines[n], color: '#bfe6ff' })
     if (lg.gift === 'coin') for (let j = 0; j < 5; j++) { const a = (j / 5) * Math.PI * 2; g.pickups.push({ id: g.nextId++, kind: 'billete', x: g.mike.x + Math.cos(a) * 34, y: g.mike.y + Math.sin(a) * 34, value: 4 }) }
@@ -503,7 +504,7 @@ export function step(g: Game, dt = STEP) {
       p.value = -p.value
       if (p.kind === 'caja') openChest(g, p.x, p.y)
       else if (p.kind === 'agua') { m.hp = Math.min(m.maxHp, m.hp - p.value); g.events.push({ type: 'quip', x: m.x, y: m.y - 30, text: '¡Hidratado!', color: '#6bd5ff' }) }
-      else { m.xp -= p.value; m.money -= p.value; g.events.push({ type: 'pickup', x: p.x, y: p.y, r: p.value }) }
+      else { m.xp -= p.value; m.money -= p.value; g.events.push({ type: 'pickup', x: p.x, y: p.y, r: -p.value }) }
     }
   }
   g.pickups = g.pickups.filter(p => p.value > 0)

@@ -445,6 +445,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     uiUsed = needUi
     if (!needUi) { ctx = main; return }
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
+    viewL = cx - sx / zoom; viewR = cx + (cssW - sx) / zoom
     for (const f of fx) { f.t += dt; if (f.kind === 'text') bubble(f, f.t / f.life); else if (f.kind === 'pow') pow(f, f.t / f.life); else if (f.kind === 'cash') cash(f, f.t / f.life) }
 
     // Screen space.
@@ -1194,6 +1195,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   function hexA(hex: string, a: number) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a.toFixed(3)})` }
 
   /* ───── text ───── */
+  let viewL = -Infinity, viewR = Infinity
+  /** Splits a line in two at the space nearest the middle when it is wider than max. */
+  function wrap(text: string, max: number) {
+    if (ctx.measureText(text).width <= max) return [text]
+    const mid = text.length / 2; let best = -1
+    for (let i = 0; i < text.length; i++) if (text[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i
+    return best < 0 ? [text] : [text.slice(0, best), text.slice(best + 1)]
+  }
   function bubble(f: Fx, k: number) {
     const pop = reduced ? 1 : Math.min(1, f.t / 0.12) * (k < 0.1 ? 1.1 : 1)
     const y = f.y - (reduced ? 0 : k * 16)
@@ -1204,13 +1213,15 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       ctx.font = '400 30px Impact, "Arial Black", Arial'; ctx.lineWidth = 7; ctx.strokeStyle = '#0b0910'; ctx.strokeText(f.text ?? '', 0, 0)
       ctx.fillStyle = f.color; ctx.fillText(f.text ?? '', 0, 0); ctx.restore()
     } else {
+      // Long lines (legends) wrap onto two rows and the bubble stays inside the screen.
       ctx.font = '800 13px Arial'
-      const w = ctx.measureText(f.text ?? '').width + 18
-      ctx.save(); ctx.translate(f.x, y); ctx.scale(pop, pop)
+      const lines = wrap(f.text ?? '', 230), w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18, h = 12 + lines.length * 15
+      const half = w / 2 * pop, x = Math.min(Math.max(f.x, viewL + half + 6), viewR - half - 6), tail = Math.max(-w / 2 + 14, Math.min(w / 2 - 14, f.x - x))
+      ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop)
       ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5
-      ctx.beginPath(); ctx.roundRect(-w / 2, -13, w, 26, 12); ctx.moveTo(-6, 12); ctx.lineTo(-2, 22); ctx.lineTo(6, 12); ctx.fill(); ctx.stroke()
-      ctx.fillStyle = '#fffaf0'; ctx.fillRect(-5, 10, 10, 4)
-      ctx.fillStyle = '#1a1220'; ctx.fillText(f.text ?? '', 0, 1)
+      ctx.beginPath(); ctx.roundRect(-w / 2, 13 - h, w, h, 12); ctx.moveTo(tail - 6, 12); ctx.lineTo(tail - 2, 22); ctx.lineTo(tail + 6, 12); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = '#fffaf0'; ctx.fillRect(tail - 5, 10, 10, 4)
+      ctx.fillStyle = '#1a1220'; lines.forEach((l, i) => ctx.fillText(l, 0, 1 - (lines.length - 1 - i) * 15))
       ctx.restore()
     }
     ctx.globalAlpha = 1

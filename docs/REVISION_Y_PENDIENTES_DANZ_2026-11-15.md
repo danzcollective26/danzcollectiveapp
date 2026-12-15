@@ -1141,3 +1141,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** más oleadas en momentos concretos (dos situaciones extra por ciudad). Sin cambios en vida, daño ni jefes.
 - **Pruebas:** build, `npm test` (nuevo test de frases y de la pausa entre puestos), Playwright mike + test-lab 9/9, capturas en vivo 390×844 y simulación de 150 s por ciudad. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM22 (o volver a renderizar con `--style plain`).
+
+### MM23 · MIKE&MONEY · marcador, bocadillos y billetes (15/12/2026)
+- **Petición:** «Mejor así. Sigamos viendo qué mejorar».
+- **Antes:** el marcador usaba la cara antigua de TEKNO K.O.; «N ZOMBIS» se partía en dos líneas; al recoger billetes podía salir «+-2 €» (el evento llevaba el valor en negativo); las leyendas largas se salían de la pantalla y varias salían a la vez.
+- **Cambio:** cara nueva de Mike para el marcador (`face-v1.webp`, renderizada con `mike_tekno.py --portrait`), contadores en una sola línea, el evento de recogida lleva el valor positivo, los bocadillos se parten en dos líneas y no se salen de la pantalla, y entre dos leyendas pasan al menos 4 s. La cara de TEKNO K.O. no se toca.
+- **Riesgos:** ninguno en reglas; solo menos leyendas seguidas.
+- **Pruebas:** build, `npm test` 376/376 (nuevo test del valor de recogida), Playwright mike + test-lab 9/9, capturas de Madrid, Pekín y los jefes. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM23.

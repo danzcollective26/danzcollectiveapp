@@ -260,3 +260,17 @@ for f in range(FRAMES):
     bpy.ops.render.render(write_still=True)
     print('frame', f, 'height', round((z1 - z0) * UPM, 1), flush=True)
 if '--save' in ARGS: bpy.ops.wm.save_as_mainfile(filepath='/tmp/mk3/mike-posed.blend')
+
+# --portrait: one square close-up of the head for the HUD badge (face-v1.webp), same look as the sprites.
+if '--portrait' in ARGS:
+    tk_rig.pose_char('MK', idle(0)); place_feet(); root.location = (0, 0, 0); bpy.context.view_layer.update()
+    head = bpy.data.objects['MK_head'].matrix_world.translation.copy()
+    sc.render.resolution_x = sc.render.resolution_y = 192
+    sc.cycles.samples = max(SAMPLES, 64)
+    cam.data.ortho_scale = float(arg('--zoom', '0.55'))
+    pel = math.radians(8)
+    cam.rotation_euler = (math.pi / 2 - pel, 0, 0)
+    cam.location = head + Vector((0, -10 * math.cos(pel), 10 * math.sin(pel))) + Vector((0, 0, float(arg('--lift', '0.0'))))
+    sc.render.filepath = os.path.join(OUT, 'mike-face.png')
+    bpy.ops.render.render(write_still=True)
+    print('portrait', head, flush=True)
