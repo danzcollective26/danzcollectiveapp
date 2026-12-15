@@ -89,6 +89,8 @@ necesite y la solicite; no dedicarle trabajo ni activarla en esta entrega.
   Movimientos coherentes, frases breves e ingeniosas, brazos que se estiran para
   jugar con la app y respeto a la preferencia de movimiento reducido. Al tocarlo
   ofrece hablar, silenciar (15 min, 1 h, 8 h, hasta mañana) o apagarlo.
+  Ese diseño es solo para el asistente de la app: los juegos (SEIS, Persecución,
+  Arena) conservan el Yeppo clásico (`YeppoMascotClassic`, sprites de `clubArtwork`).
 
 ## Música protegida — decisión del propietario, 16/11
 
