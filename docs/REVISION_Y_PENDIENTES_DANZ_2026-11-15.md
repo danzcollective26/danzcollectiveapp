@@ -882,3 +882,14 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
   - Los colores ya iban con forma propia (pip), así que no dependen solo del color.
 - **Aprende con Yeppo:** es una partida guiada contra 1 rival fácil con la mesa básica. Yeppo da 8 pistas según lo que pasa: jugar, confirmar, robar, especiales, cambio de color, turno del rival, dos cartas y el SEIS. Cada pista se retira al hacerla. Es el modo por defecto para quien no ha jugado nunca, y la presentación de diapositivas sigue en el botón «?».
 - **Pruebas:** `npm test` 382/382, build correcto, Playwright SEIS 12/12 y biblioteca ARCADANZ. Una partida guiada completa jugada por script terminó en victoria, con las 7 pistas vistas.
+
+### SE-VUELTA: vuelta a fondo programada (2026-12-13, 11:00, sin fusionar)
+- **Petición:** «continua mejorando todo lo que veas posible… déjame para aprobar las propuestas… sin mergear nada».
+- **Prueba de estrés:** 3.000 partidas automáticas (solitario, pasa el móvil y parejas, con todas las combinaciones de reglas de casa). Ninguna se bloquea, ninguna acción se rechaza y no se duplica ninguna carta. Se añade `tests/seis-fuzz.test.ts`, con 210 mesas en cada `npm test`.
+- **Hallazgo:** «Barra libre» no acortaba las partidas, las alargaba: la mediana pasaba de 49 a 97 turnos y algunas llegaban al tope de 500. Ahora roba como mucho 6 cartas (antes 12) y el texto dice «partidas más largas y más crueles». Con 6, la mediana es de 80 turnos. Pendiente de aprobación de la persona.
+- **Fallo corregido:** cuando un rival de la IA tenía que descartar, sus cartas se veían un instante en la zona de elección y tu mano desaparecía. Ahora solo se muestran cuando te toca a ti.
+- **Menú:** recuerda la última configuración (modo, rivales, nivel, premio, duración, jugadores, nombres y parejas) en `danz-seis-setup-v1`. «Aprende con Yeppo» no se recuerda.
+- **Final de partida:** botones REVANCHA (o «Revancha · misma gente» o «Repetir el reto») y CAMBIAR MESA. Si la revancha con premio no se puede preparar, vuelve al menú con el aviso.
+- **Estadísticas** en el panel (`danz-seis-stats-v1`): partidas, victorias y porcentaje, mejor racha, victoria más rápida, SEIS cantados, especiales jugadas, cartas robadas y mesas en pasa el móvil.
+- **Pulido:** las pantallas superpuestas quedan por encima de los juguetes, los bocadillos y la onda de color, y el botón principal de esas pantallas destaca en lima.
+- **Pruebas:** `npm test` 383/383, build correcto, Playwright SEIS y biblioteca 33/33. Una partida completa por script con revancha, sin errores en la consola.
