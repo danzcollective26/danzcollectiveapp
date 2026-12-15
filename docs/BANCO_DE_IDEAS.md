@@ -45,6 +45,13 @@ Reglas:
 - **Dónde está:** historial de la rama `claude/project-thread-ps90fd` (PR 153), commits anteriores a «Scratch as a dance pad»: `ScratchDeck` en `src/arcade/GrooveNinja.tsx`, `scratchGroove` en `src/arcade/groove.ts`, `scripts/blender/groove/booth.py` y `cut_stage.py`.
 - **Posible reutilización:** el plato con aro puede servir para una demo de DJ en tableta o con ratón; la cabina LED de `booth.py` sigue generando el escenario de Destrucción (`CHAOS=1`).
 
+### GROOVE NINJA — Destrucción con escenario de neón morado
+- **Estado:** apartada (15/12/2026)
+- **Qué era:** el escenario de Destrucción con pantalla LED morada y rosa, tiras de neón, acentos cian y rosa, y armas cian (Bláster), morada (Cañón de graves) y rosa (Rayo continuo).
+- **Por qué se apartó:** el propietario eligió quitar el neón de Groove; Destrucción pasa a tonos cálidos de madera, ámbar y cobre como Vinyl Cut.
+- **Dónde está:** `public/arcade/groove/destruction-stage.webp` se conserva en el repositorio (ya no se precachea); las armas y colores originales están en el historial de la PR 153, antes del commit «Destrucción: estilo cálido sin neón».
+- **Posible reutilización:** un evento o tema nocturno puntual, si algún día se quiere.
+
 ## Ideas buenas pendientes de su momento
 
 | Idea | Origen | Estado |

@@ -15,11 +15,11 @@ export type DestructionShot={x:number;y:number;fromX:number;fromY:number;born:nu
 type Debris={id:number;x:number;y:number;vx:number;vy:number;angle:number;spin:number;born:number;layer:number;kind:DestructionKind;radius:number;side:1|-1}
 type Popup={id:number;x:number;y:number;text:string;color:string;born:number;big:boolean}
 export const DESTRUCTION_WEAPONS:Record<DestructionWeapon,{name:string;icon:string;description:string;damage:number;radius:number;cooldown:number;color:string}>={
- blaster:{name:'Bláster',icon:'✦',description:'Rápido y preciso',damage:1,radius:62,cooldown:160,color:'#8cf9ea'},
+ blaster:{name:'Bláster',icon:'✦',description:'Rápido y preciso',damage:1,radius:62,cooldown:160,color:'#f3a13e'},
  scatter:{name:'Escopeta disco',icon:'≋',description:'Abanico de bolas de espejo',damage:1,radius:115,cooldown:520,color:'#ffdb7c'},
- laser:{name:'Rayo continuo',icon:'⚡',description:'Columna que perfora blindajes',damage:3,radius:33,cooldown:440,color:'#fa7a86'},
- paint:{name:'Pistola de pintura',icon:'◉',description:'Salpicadura gigante',damage:1,radius:140,cooldown:750,color:'#8eed79'},
- cannon:{name:'Cañón de graves',icon:'♬',description:'Onda expansiva de subgraves',damage:2,radius:120,cooldown:850,color:'#d5a9ff'},
+ laser:{name:'Rayo continuo',icon:'⚡',description:'Columna que perfora blindajes',damage:3,radius:33,cooldown:440,color:'#e8553f'},
+ paint:{name:'Pistola de pintura',icon:'◉',description:'Salpicadura gigante',damage:1,radius:140,cooldown:750,color:'#a6d86e'},
+ cannon:{name:'Cañón de graves',icon:'♬',description:'Onda expansiva de subgraves',damage:2,radius:120,cooldown:850,color:'#e3a383'},
  boomerang:{name:'Vinilo bumerán',icon:'↝',description:'Rebota al disco de al lado',damage:2,radius:83,cooldown:610,color:'#ffa970'},
  flower:{name:'Lanzaflores',icon:'✿',description:'Una explosión de pétalos',damage:2,radius:108,cooldown:680,color:'#fff2b9'},
  yeppo:{name:'Guante de Yeppo',icon:'☝',description:'¡PUM! Sin pedir permiso',damage:3,radius:94,cooldown:930,color:'#c8f879'},
@@ -167,7 +167,7 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
     return false
    }
    t.hp-=w.damage;t.flash=s.elapsed
-   if(t.hp>0){armour=true;s.popups.push({id:++s.id,x:t.x,y:t.y-t.radius,text:`BLINDAJE ${t.hp}`,color:'#a7e5ff',born:s.elapsed,big:false});return true}
+   if(t.hp>0){armour=true;s.popups.push({id:++s.id,x:t.x,y:t.y-t.radius,text:`BLINDAJE ${t.hp}`,color:'#dfe4e8',born:s.elapsed,big:false});return true}
    broken++;s.destroyed++;s.combo++;s.best=Math.max(s.best,s.combo)
    const points=destructionScore(t.kind,s.combo);earned+=points
    s.popups.push({id:++s.id,x:t.x,y:t.y,text:`+${points}`,color:t.kind==='gold'?'#ffd76a':LABELS[t.layer],born:s.elapsed,big:t.kind!=='vinyl'})
@@ -206,8 +206,8 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
    <GameSurface ratio={640/760} className="dn-play-slot"><div ref={wrap} data-3d={threeD?'on':undefined} className={`dn-board-wrap${shake&&!reduced?' dn-shake':''}`}>
     <svg ref={board} onPointerDown={fire} viewBox="0 0 640 760" className="dn-board" role="img" aria-label="Vinilos lanzados al aire para disparar" style={{touchAction:'none'}}>
      <defs>
-      <radialGradient id="dn-vignette" cx="50%" cy="45%" r="70%"><stop offset=".55" stopColor="#000" stopOpacity="0"/><stop offset="1" stopColor="#05020a" stopOpacity=".75"/></radialGradient>
-      <linearGradient id="dn-floor-fade" x1="0" y1="0" x2="0" y2="1"><stop offset=".72" stopColor="#05020a" stopOpacity="0"/><stop offset="1" stopColor="#05020a" stopOpacity=".9"/></linearGradient>
+      <radialGradient id="dn-vignette" cx="50%" cy="45%" r="70%"><stop offset=".55" stopColor="#000" stopOpacity="0"/><stop offset="1" stopColor="#0a0503" stopOpacity=".75"/></radialGradient>
+      <linearGradient id="dn-floor-fade" x1="0" y1="0" x2="0" y2="1"><stop offset=".72" stopColor="#0a0503" stopOpacity="0"/><stop offset="1" stopColor="#0a0503" stopOpacity=".9"/></linearGradient>
       <linearGradient id="dn-brass" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff1a8"/><stop offset=".45" stopColor="#d79a35"/><stop offset="1" stopColor="#7a4c13"/></linearGradient>
       <linearGradient id="dn-steel" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#e9f7ff"/><stop offset=".5" stopColor="#7ea2b4"/><stop offset="1" stopColor="#30495a"/></linearGradient>
       <clipPath id="dn-half-a"><rect x="-70" y="-70" width="140" height="70"/></clipPath>
@@ -216,13 +216,13 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
      </defs>
      <rect width="640" height="760" fill="url(#dn-vignette)"/>
      <rect width="640" height="760" fill="url(#dn-floor-fade)"/>
-     {fever&&!reduced&&<rect className="dn-fever-frame" x="6" y="6" width="628" height="748" rx="14" fill="none" stroke="#ff6fb1" strokeWidth="8"/>}
+     {fever&&!reduced&&<rect className="dn-fever-frame" x="6" y="6" width="628" height="748" rx="14" fill="none" stroke="#f0a64a" strokeWidth="8"/>}
      {s.targets.map(t=><g key={t.id} className={`dn-target dn-target-${t.kind}`} data-kind={t.kind} transform={`translate(${t.x} ${t.y})`}>
       {!threeD&&<ellipse cy={t.radius*.95} rx={t.radius*.85} ry={t.radius*.22} fill="#000" opacity=".35"/>}
-      {t.kind!=='bomb'&&!threeD&&<circle r={t.radius+9} fill={t.kind==='gold'?'#ffd76a':t.kind==='shield'?'#8fe3ff':LABELS[t.layer]} opacity=".35" filter="url(#dn-glow)"/>}
+      {t.kind!=='bomb'&&!threeD&&<circle r={t.radius+9} fill={t.kind==='gold'?'#ffd76a':t.kind==='shield'?'#cfd6dc':LABELS[t.layer]} opacity=".35" filter="url(#dn-glow)"/>}
       {threeD&&<circle className="dn-target-hitbox" r={t.radius} fill="transparent" pointerEvents="none"/>}
       {!threeD&&<g transform={`rotate(${t.spin}) scale(${t.radius/56})`}>{t.kind==='bomb'?<DnSpeaker/>:<DnVinyl layer={t.layer} kind={t.kind}/>}</g>}
-      {t.kind==='shield'&&<g>{!threeD&&<circle r={t.radius+5} fill="none" stroke="url(#dn-steel)" strokeWidth="9"/>}{Array.from({length:t.maxHp},(_,i)=><circle key={i} cx={(i-(t.maxHp-1)/2)*16} cy={-t.radius-17} r="6" fill={i<t.hp?'#a7e5ff':'#24343c'} stroke="#0b1418" strokeWidth="2"/>)}{t.hp<t.maxHp&&<path d={`M${-t.radius*.5} ${-t.radius*.2}l${t.radius*.3} ${t.radius*.15}l-6 ${t.radius*.35}l${t.radius*.4} ${t.radius*.1}`} fill="none" stroke="#e9f7ff" strokeWidth="3"/>}</g>}
+      {t.kind==='shield'&&<g>{!threeD&&<circle r={t.radius+5} fill="none" stroke="url(#dn-steel)" strokeWidth="9"/>}{Array.from({length:t.maxHp},(_,i)=><circle key={i} cx={(i-(t.maxHp-1)/2)*16} cy={-t.radius-17} r="6" fill={i<t.hp?'#dfe4e8':'#3a2a20'} stroke="#0b1418" strokeWidth="2"/>)}{t.hp<t.maxHp&&<path d={`M${-t.radius*.5} ${-t.radius*.2}l${t.radius*.3} ${t.radius*.15}l-6 ${t.radius*.35}l${t.radius*.4} ${t.radius*.1}`} fill="none" stroke="#e9f7ff" strokeWidth="3"/>}</g>}
       {elapsed-t.flash<90&&<circle r={t.radius+4} fill="#fff" opacity=".7"/>}
      </g>)}
      {!threeD&&s.debris.map(d=>{const t=(elapsed-d.born)/1000,age=t/1.1,x=d.x+d.vx*t,y=d.y+d.vy*t+.5*GRAVITY*t*t
@@ -248,7 +248,7 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
    </div>
    <div className="dn-footer"><span role="status">{message}</span><span className="dn-escaped">ESCAPADOS {s.missed}</span></div>
   </div>
-  {menuOpen&&<ArcadeMenu title="DESTRUCCIÓN" eyebrow="GROOVE NINJA / ARSENAL DEL CAOS" art="/arcade/groove/destruction-stage.webp" accent={DESTRUCTION_WEAPONS[weapon].color} tabs={[{id:'weapon',label:'ARSENAL'},{id:'help',label:'CÓMO JUGAR'}]} page={menuPage} onPage={setMenuPage} onBack={leave} backLabel="Volver a Groove Ninja" action={{label:elapsed>0&&elapsed<DESTRUCTION_DURATION?'VOLVER A LA CABINA':elapsed>=DESTRUCTION_DURATION?'OTRA DESTRUCCIÓN':'EMPEZAR DESTRUCCIÓN',onClick:elapsed>0&&elapsed<DESTRUCTION_DURATION?resume:reset}} footer="60 SEGUNDOS · PUNTUACIÓN LOCAL">
+  {menuOpen&&<ArcadeMenu title="DESTRUCCIÓN" eyebrow="GROOVE NINJA / ARSENAL DEL CAOS" art="/arcade/groove/destruction-stage-warm.webp" accent={DESTRUCTION_WEAPONS[weapon].color} tabs={[{id:'weapon',label:'ARSENAL'},{id:'help',label:'CÓMO JUGAR'}]} page={menuPage} onPage={setMenuPage} onBack={leave} backLabel="Volver a Groove Ninja" action={{label:elapsed>0&&elapsed<DESTRUCTION_DURATION?'VOLVER A LA CABINA':elapsed>=DESTRUCTION_DURATION?'OTRA DESTRUCCIÓN':'EMPEZAR DESTRUCCIÓN',onClick:elapsed>0&&elapsed<DESTRUCTION_DURATION?resume:reset}} footer="60 SEGUNDOS · PUNTUACIÓN LOCAL">
    {menuPage==='weapon'&&<>{elapsed>=DESTRUCTION_DURATION&&<p className="menu-state dn-result">{medal&&<b className={`dn-medal dn-medal-${medal.toLowerCase()}`}>VINILO DE {medal}</b>}SESIÓN COMPLETA · {s.score.toLocaleString('es-ES')} PUNTOS <small>{s.destroyed} DISCOS ROTOS · {s.best} MEJOR RACHA · {s.missed} ESCAPADOS · {s.bombs} ACOPLES</small></p>}<SelectionReel label="Arma de destrucción" choices={keys.map(id=>({id,name:DESTRUCTION_WEAPONS[id].name,note:DESTRUCTION_WEAPONS[id].description}))} value={weapon} onChange={id=>setWeapon(id as DestructionWeapon)}><div className="dn-reel-art"><img src={`/arcade/groove/weapons/${weapon}.webp`} alt="" width="150" height="110"/></div></SelectionReel><dl className="dn-stats"><div><dt>DAÑO</dt><dd>{'■'.repeat(DESTRUCTION_WEAPONS[weapon].damage)}{'□'.repeat(3-DESTRUCTION_WEAPONS[weapon].damage)}</dd></div><div><dt>ALCANCE</dt><dd>{'■'.repeat(Math.round(DESTRUCTION_WEAPONS[weapon].radius/35))}</dd></div><div><dt>CADENCIA</dt><dd>{'■'.repeat(Math.max(1,5-Math.round(DESTRUCTION_WEAPONS[weapon].cooldown/220)))}</dd></div></dl></>}
    {menuPage==='help'&&<div className="menu-help"><h2>HAZ TRIZAS LA CABINA.</h2><p>Los vinilos salen disparados desde la pista. Toca donde quieras disparar: cada arma tiene su alcance, daño y recarga (el aro del cañón muestra cuándo está lista).</p><p>Cambia de arma en plena partida con la barra inferior. Los <b>dorados</b> puntúan el triple. Los <b>blindados</b> aguantan varios impactos: el rayo y el guante los rompen antes. Los <b>altavoces rojos</b> son acoples: si les das, −150 y racha a cero.</p><p>Cada cinco roturas seguidas sube el multiplicador hasta ×4. Un disco que vuelve a caer rompe la racha.</p><small>Sesión local de 60 segundos, sin afectar los récords competitivos ni DANZPOINTS.</small></div>}
   </ArcadeMenu>}
@@ -258,7 +258,7 @@ function DnVinyl({layer,kind}:{layer:number;kind:DestructionKind}){
  return <g>
   <image href="/arcade/groove/vinyl-body.webp" x="-56" y="-56" width="112" height="112"/>
   {kind==='gold'&&<circle r="54" fill="none" stroke="url(#dn-brass)" strokeWidth="7"/>}
-  <circle r="24" fill={kind==='gold'?'#ffd76a':kind==='shield'?'#8fe3ff':LABELS[layer]} stroke="#fff2c0" strokeOpacity=".7" strokeWidth="2"/>
+  <circle r="24" fill={kind==='gold'?'#ffd76a':kind==='shield'?'#cfd6dc':LABELS[layer]} stroke="#fff2c0" strokeOpacity=".7" strokeWidth="2"/>
   <image href="/brand/danz-flower.svg" x="-11" y="-11" width="22" height="22"/>
   <circle r="2.8" fill="#120e14"/>
   <path d="M-48-20A52 52 0 0 1 22-48" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="5" strokeLinecap="round"/>
