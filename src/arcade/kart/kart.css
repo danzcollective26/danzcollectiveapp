@@ -124,3 +124,4 @@
 .kart-game .kart-foot{font-size:10px;letter-spacing:.06em}.kart-game .kart-foot>span{font-size:10px}
 .kart-game .kart-countdown small{font-size:13px;letter-spacing:.14em;padding:6px 12px;border-radius:6px;background:#0b1f27d9;text-shadow:none}
 @media(max-width:360px){.kart-game .kart-top small{display:none}}
+.kart-tutorial{top:16%;border:1px solid #edc45e;color:#ffe6a0}

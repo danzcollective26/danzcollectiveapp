@@ -120,7 +120,7 @@ export const VENUES=[
   {id:'night',name:'NOCHE',note:'Farolas, faros y láseres.',ground:'#2b3b4a',water:'#0f3a57',curb:'#ffb347',sky:'#0b1a2e',sun:'#ffd28c',road:'#87959f'},
   {id:'paddock',name:'ATARDECER',note:'Luz cálida y sombras largas.',ground:'#a2996a',water:'#2f8f90',curb:'#e6f27a',sky:'#3d6e6e',sun:'#ffc98a',road:'#c7c5b3'},
 ] as const
-export type GroundStyle='concrete'|'stage'|'grass'|'vinyl'|'sand'
+export type GroundStyle='concrete'|'stage'|'grass'|'vinyl'|'sand'|'tile'
 export type TrackTheme={ground:string;water:string;curb:string;road:string;style:GroundStyle;plant:string;props:string}
 /** Each circuit has its own surface, kerbs and water, so no two feel alike whatever the time of day. */
 export const TRACK_THEMES:Record<string,TrackTheme>={
@@ -128,7 +128,7 @@ export const TRACK_THEMES:Record<string,TrackTheme>={
   backstage:{ground:'#1d2025',water:'#2b2547',curb:'#82dadd',road:'#e3e9ee',style:'stage',plant:'#4b5560',props:'Backstage: suelo de escenario, mangueras de cable y focos.'},
   speedway:{ground:'#5f9440',water:'#2a7f9a',curb:'#ff5a3c',road:'#c4c6c2',style:'grass',plant:'#4e7f35',props:'Speedway: césped segado, pianos rojos y placas de turbo.'},
   vinilo:{ground:'#17131c',water:'#4a1d3a',curb:'#ff6fa8',road:'#e6dcec',style:'vinyl',plant:'#5a2f4a',props:'Vinilo: platos que giran y te arrastran en las eses.'},
-  terraza:{ground:'#d9c398',water:'#2fb3c4',curb:'#ba9efa',road:'#d3cab8',style:'sand',plant:'#7a9a5a',props:'Terraza: arena en el interior de las horquillas.'},
+  terraza:{ground:'#d6dcdc',water:'#2fb3c4',curb:'#ba9efa',road:'#c9c0ae',style:'tile',plant:'#7a9a5a',props:'Terraza: azotea de baldosa con piscina y la ciudad alrededor.'},
   ocho:{ground:'#2f343a',water:'#1c3f5e',curb:'#ff8a3d',road:'#e2e8ec',style:'concrete',plant:'#596a4a',props:'El Ocho: puente de hormigón sobre la pista de abajo.'},
   cuesta:{ground:'#6f9a4c',water:'#2a7f9a',curb:'#ffd23f',road:'#c4c2b8',style:'grass',plant:'#4f7d33',props:'La Cuesta: colinas, un barranco y una pasarela de madera.'},
 }

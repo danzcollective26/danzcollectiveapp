@@ -17,3 +17,12 @@ test('Callouts: items, CHARCOS and overtakes with the rival line',()=>{
   assert.equal(raceCallout({...ahead,elapsed:2000},{...behind,elapsed:2000}),null,'no overtake chatter in the first seconds')
   const duel=playing('duel');assert.equal(raceCallout(duel,withCar(duel,0,{spun:1,spunBy:1})),'CHARCO DE P2')
 })
+test('TUTORIAL: four short lines in the first 16 s, adapted to steering, gas and items, then silence',async()=>{
+  const { tutorialHint, TUTORIAL_MS } = await import('../src/arcade/kart/callouts.ts')
+  const o={items:true,relative:false,auto:false}
+  assert.match(tutorialHint(0,o)!,/APUNTA/);assert.match(tutorialHint(0,{...o,relative:true})!,/IZQUIERDA O DERECHA/)
+  assert.match(tutorialHint(4500,{...o,auto:true})!,/GAS VA SOLO/);assert.match(tutorialHint(9000,o)!,/DERRAPE/)
+  assert.match(tutorialHint(13000,o)!,/CAJAS/);assert.doesNotMatch(tutorialHint(13000,{...o,items:false})!,/CAJAS/)
+  assert.equal(tutorialHint(TUTORIAL_MS,o),null)
+  for(let t=0;t<TUTORIAL_MS;t+=500)assert.ok(tutorialHint(t,o)!.length<=48,'one short line')
+})

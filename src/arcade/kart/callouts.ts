@@ -18,3 +18,16 @@ export function raceCallout(prev: Race, next: Race): string | null {
   if (after < before) { const rival = raceOrder(next)[after+1]; if (rival && rival.id > 0) return `ADELANTAS A ${racerName(next.mode, rival.id)}` }
   return null
 }
+
+/** v8 first race: four short coach lines in the first 16 s, once per device (TUTORIAL_KEY). */
+export const TUTORIAL_KEY = 'danzporter-tutorial-v1', TUTORIAL_MS = 16000
+export function tutorialHint(elapsed: number, opts: { items: boolean; relative: boolean; auto: boolean }): string | null {
+  const steps: [number, string][] = [
+    [0, opts.relative ? 'JOYSTICK A IZQUIERDA O DERECHA PARA GIRAR' : 'APUNTA EL JOYSTICK HACIA DONDE QUIERES IR'],
+    [4000, opts.auto ? 'EL GAS VA SOLO · FRENO PARA LAS CURVAS CERRADAS' : 'MANTÉN GAS · FRENO PARA LAS CURVAS CERRADAS'],
+    [8000, 'DERRAPE EN LA CURVA, SUELTA AL SALIR: TURBO'],
+    [12000, opts.items ? 'CAJAS DORADAS: OBJETO EN EL BOTÓN DE BOXES' : 'TOCAR LOS MUROS DAÑA EL KART · BOXES REPARA'],
+  ]
+  if (elapsed < 0 || elapsed >= TUTORIAL_MS) return null
+  return [...steps].reverse().find(([at]) => elapsed >= at)![1]
+}
