@@ -76,7 +76,8 @@ test('Yeppo yields to typing and hidden tabs, while intentional reactions respec
   await expect(chat.locator('.yeppo-chat-presence')).toBeVisible()
   await testInfo.attach('yeppo-intencion',{body:await page.screenshot({type:'jpeg',quality:75}),contentType:'image/jpeg'})
   await page.emulateMedia({reducedMotion:'reduce'})
-  expect(await chat.locator('.yeppo-chat-presence').evaluate(el=>getComputedStyle(el).animationName)).toBe('none')
+  // The presence remounts when Yeppo's reply arrives, so poll instead of reading a node that may be replaced mid-read.
+  await expect.poll(()=>chat.locator('.yeppo-chat-presence').evaluate(el=>el.isConnected?getComputedStyle(el).animationName:'detached')).toBe('none')
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))})
   await expect(page.locator('.yeppo')).toHaveCount(0)
 })
