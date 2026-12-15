@@ -52,6 +52,11 @@ function leaves(ctx: Ctx, c: Pt, seed: number) {
   }
 }
 
+/** Rectángulo pintado sobre la cara delantera izquierda (y fija) de un mueble. */
+function faceRect(ctx: Ctx, o: Pt, x0: number, x1: number, y: number, z0: number, z1: number, color: string) {
+  fillPoly(ctx, [P(o, x0, y, z0), P(o, x1, y, z0), P(o, x1, y, z1), P(o, x0, y, z1)], color)
+}
+
 const painters: Partial<Record<FurniKind, Painter>> = {
   rug(ctx, o, w, d, tint = "#2b2140") {
     diamond(ctx, o, 0.08, 0.08, w - 0.16, d - 0.16, shade(tint, 0.25))
@@ -273,6 +278,99 @@ const painters: Partial<Record<FurniKind, Painter>> = {
     px(ctx, x0 + 9, y0 + 11, seaD, 6, 1)
     // olas y flores
     for (const [dx, dy, color] of [[2, 4, "#f3eee2"], [3, 3, "#f3eee2"], [4, 4, "#f3eee2"], [10, 5, "#f3eee2"], [11, 4, "#f3eee2"], [12, 5, "#f3eee2"], [2, 9, "#d9ff6b"], [11, 8, "#e94f9b"], [12, 9, "#e94f9b"]] as const) px(ctx, x0 + dx, y0 + dy, color)
+  },
+  dogbed(ctx, o, _w, _d, tint = "#e94f6b") {
+    // cama de perro: borde blando y cojín
+    shadow(ctx, o, 0.12, 0.12, 0.76, 0.76)
+    box(ctx, o, 0.12, 0.12, 0, 0.76, 0.76, 3, C(shade(tint, -0.15)))
+    box(ctx, o, 0.12, 0.12, 3, 0.76, 0.16, 4, C(tint))
+    box(ctx, o, 0.12, 0.28, 3, 0.16, 0.6, 4, C(tint))
+    box(ctx, o, 0.28, 0.28, 3, 0.6, 0.6, 1, C("#f3eee2", false))
+    const b = P(o, 0.55, 0.55, 5)
+    for (const [dx, dy] of [[-3, 0], [-2, -1], [2, -1], [3, 0], [-2, 1], [2, 1]] as const) px(ctx, b.x + dx, b.y + dy, "#e3d6bd")
+    px(ctx, b.x - 2, b.y, "#e3d6bd", 5, 1)
+  },
+  dogbowl(ctx, o) {
+    // cuenco y hueso
+    shadow(ctx, o, 0.25, 0.3, 0.5, 0.4)
+    box(ctx, o, 0.28, 0.32, 0, 0.32, 0.32, 3, C("#3b8fd1"))
+    diamond(ctx, o, 0.32, 0.36, 0.24, 0.24, "#8a5a36", 3)
+    const b = P(o, 0.68, 0.62, 1)
+    px(ctx, b.x - 3, b.y, "#f3eee2", 7, 1)
+    px(ctx, b.x - 4, b.y - 1, "#f3eee2", 2, 3)
+    px(ctx, b.x + 3, b.y - 1, "#f3eee2", 2, 3)
+  },
+  neon(ctx, o) {
+    // letrero de neón DANZ sobre peana
+    shadow(ctx, o, 0.2, 0.3, 0.6, 0.4)
+    box(ctx, o, 0.2, 0.4, 0, 0.6, 0.2, 4, C(DARK))
+    box(ctx, o, 0.2, 0.46, 4, 0.6, 0.08, 18, C("#17131c"))
+    ctx.globalAlpha = 0.4
+    faceRect(ctx, o, 0.22, 0.78, 0.54, 6, 21, "#ff7ab8")
+    ctx.globalAlpha = 1
+    const c = P(o, 0.5, 0.54, 13)
+    for (const [dx, dy] of [[0, -3], [3, -1], [3, 2], [0, 3], [-3, 2], [-3, -1]] as const) px(ctx, c.x + dx - 1, c.y + dy - 1, "#ffd1ea", 2, 2)
+    px(ctx, c.x - 1, c.y - 1, "#d9ff6b", 2, 2)
+  },
+  arcade(ctx, o) {
+    // máquina recreativa
+    shadow(ctx, o, 0.18, 0.18, 0.64, 0.64)
+    box(ctx, o, 0.2, 0.2, 0, 0.6, 0.6, 40, C("#3a2a6e"))
+    box(ctx, o, 0.2, 0.2, 40, 0.6, 0.6, 4, C("#e94f9b"))
+    faceRect(ctx, o, 0.26, 0.74, 0.8, 24, 37, "#101011")
+    faceRect(ctx, o, 0.3, 0.7, 0.8, 26, 35, "#36b3c9")
+    faceRect(ctx, o, 0.42, 0.5, 0.8, 29, 32, "#d9ff6b")
+    faceRect(ctx, o, 0.2, 0.8, 0.8, 18, 21, "#26232c")
+    for (const [x, color] of [[0.3, "#e94f4f"], [0.48, "#f2b533"], [0.62, "#3b8fd1"]] as const) faceRect(ctx, o, x, x + 0.07, 0.8, 19, 21, color)
+  },
+  pouf(ctx, o, _w, _d, tint = "#d9ff6b") {
+    shadow(ctx, o, 0.2, 0.2, 0.6, 0.6)
+    box(ctx, o, 0.22, 0.22, 0, 0.56, 0.56, 9, C(tint))
+    box(ctx, o, 0.28, 0.28, 9, 0.44, 0.44, 1, C(shade(tint, 0.12), false))
+    px(ctx, P(o, 0.5, 0.5, 10).x, P(o, 0.5, 0.5, 10).y, shade(tint, -0.3))
+  },
+  palm(ctx, o) {
+    shadow(ctx, o, 0.25, 0.25, 0.5, 0.5)
+    box(ctx, o, 0.3, 0.3, 0, 0.4, 0.4, 8, C("#f3eee2"))
+    box(ctx, o, 0.47, 0.47, 8, 0.06, 0.06, 22, C("#8a5a36", false))
+    const top = P(o, 0.5, 0.5, 31)
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1]] as const) {
+      for (let i = 1; i < 9; i++) px(ctx, top.x + dx * i, top.y + dy * i + Math.floor((i * i) / 9), i % 2 ? "#3fae5e" : "#2f8f4e", 2, 2)
+    }
+    for (let i = 1; i < 7; i++) {
+      px(ctx, top.x - i, top.y - i + Math.floor((i * i) / 6), "#62c977", 2, 1)
+      px(ctx, top.x + i, top.y - i + Math.floor((i * i) / 6), "#62c977", 2, 1)
+    }
+  },
+  synth(ctx, o) {
+    // sintetizador en soporte de tijera
+    shadow(ctx, o, 0.15, 0.3, 0.7, 0.4)
+    line(ctx, P(o, 0.25, 0.4, 0), P(o, 0.75, 0.6, 14), "#55555c")
+    line(ctx, P(o, 0.75, 0.4, 0), P(o, 0.25, 0.6, 14), "#55555c")
+    box(ctx, o, 0.15, 0.35, 14, 0.7, 0.3, 3, C("#26232c"))
+    for (let i = 0; i < 9; i++) {
+      const k = P(o, 0.2 + i * 0.07, 0.64, 17)
+      px(ctx, k.x, k.y, i % 3 === 1 ? "#101011" : "#f3eee2", 1, 2)
+    }
+    const kn = P(o, 0.3, 0.42, 17)
+    px(ctx, kn.x, kn.y, "#f2b533")
+    px(ctx, kn.x + 3, kn.y + 1, "#e94f6b")
+  },
+  jukebox(ctx, o) {
+    shadow(ctx, o, 0.18, 0.18, 0.64, 0.64)
+    box(ctx, o, 0.2, 0.25, 0, 0.6, 0.5, 30, C("#8a3a2a"))
+    box(ctx, o, 0.25, 0.3, 30, 0.5, 0.4, 5, C("#f2b533"))
+    faceRect(ctx, o, 0.26, 0.74, 0.75, 20, 28, "#fff2c2")
+    ;["#e94f9b", "#36b3c9", "#d9ff6b", "#f2b533"].forEach((color, i) => faceRect(ctx, o, 0.3 + i * 0.11, 0.36 + i * 0.11, 0.75, 21, 27, color))
+    faceRect(ctx, o, 0.24, 0.76, 0.75, 14, 15, "#d9ff6b")
+    faceRect(ctx, o, 0.24, 0.76, 0.75, 8, 9, "#e94f9b")
+  },
+  pizza(ctx, o) {
+    // cajas de pizza apiladas
+    shadow(ctx, o, 0.15, 0.15, 0.7, 0.7)
+    for (let i = 0; i < 3; i++) box(ctx, o, 0.15 + (i % 2) * 0.04, 0.15, i * 3, 0.66, 0.66, 3, C(i === 2 ? "#e9d9b4" : "#d8c39a"))
+    const t = P(o, 0.5, 0.5, 9)
+    px(ctx, t.x - 2, t.y - 1, "#e94f4f", 5, 2)
   },
   sewing(ctx, o, w) {
     shadow(ctx, o, 0.05, 0.1, w - 0.1, 0.8)

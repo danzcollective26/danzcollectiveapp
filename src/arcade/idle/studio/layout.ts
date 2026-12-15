@@ -13,6 +13,7 @@ export type FurniKind =
   | "rug" | "console" | "chair" | "lamp" | "speaker" | "mic" | "onair" | "keys" | "crate" | "plant" | "goldstand" | "platinum"
   | "shelf" | "packtable" | "boxes" | "cart" | "pallet"
   | "rack" | "cuttable" | "mannequin" | "sewing" | "tees" | "display" | "merchbag" | "merchshort"
+  | "dogbed" | "dogbowl" | "neon" | "arcade" | "pouf" | "palm" | "synth" | "jukebox" | "pizza"
   | "greenfloor" | "tripod" | "softbox" | "editdesk" | "monitors"
   | "printer" | "spools" | "counter" | "trophies"
   | "execdesk" | "sofa" | "recordshelf" | "turntable" | "safe"

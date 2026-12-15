@@ -6,23 +6,32 @@ import { buildGrid, COLS, ROWS, SPAWN_TILE, ZONES, type FurniKind } from "./layo
 
 export type DecoItem = { id: string; kind: FurniKind; name: string; cost: number; tint?: string; extra?: number; merch?: boolean }
 
-export const DECO_ITEMS: DecoItem[] = [
+export const DECO_ITEMS: DecoItem[] = ([
   { id: "plant", kind: "plant", name: "Planta", cost: 300 },
   { id: "lamp-pink", kind: "lamp", name: "Lámpara rosa", cost: 800, tint: "#ff7ab8" },
   { id: "lamp-lime", kind: "lamp", name: "Lámpara lima", cost: 800, tint: "#d9ff6b" },
+  { id: "bowl", kind: "dogbowl", name: "Cuenco y hueso", cost: 500 },
+  { id: "pouf", kind: "pouf", name: "Puf lima", cost: 1_200, tint: "#d9ff6b" },
   { id: "crate", kind: "crate", name: "Caja de vinilos", cost: 1_500 },
+  { id: "pizza", kind: "pizza", name: "Cajas de pizza", cost: 2_000 },
+  { id: "dogbed", kind: "dogbed", name: "Cama de Taro y Bhanba", cost: 2_500 },
   { id: "speaker", kind: "speaker", name: "Altavoz", cost: 3_000 },
+  { id: "palm", kind: "palm", name: "Palmera", cost: 5_000 },
   { id: "turntable", kind: "turntable", name: "Tocadiscos", cost: 8_000 },
+  { id: "synth", kind: "synth", name: "Sintetizador", cost: 12_000 },
   { id: "gold", kind: "goldstand", name: "Disco de oro", cost: 20_000 },
   { id: "tee-tc", kind: "mannequin", name: "Tracks & Cocktails Tee", cost: 40_000, extra: 1, merch: true },
+  { id: "neon", kind: "neon", name: "Neón flor DANZ", cost: 30_000 },
   { id: "trophies", kind: "trophies", name: "Vitrina de trofeos", cost: 60_000 },
   { id: "tee-ch", kind: "mannequin", name: "Club House Tee", cost: 90_000, extra: 2, merch: true },
+  { id: "arcade", kind: "arcade", name: "Máquina arcade", cost: 75_000 },
   { id: "yepo-bag", kind: "merchbag", name: "Yepo Bag", cost: 120_000, merch: true },
   { id: "platinum", kind: "platinum", name: "Disco de platino", cost: 150_000 },
+  { id: "jukebox", kind: "jukebox", name: "Jukebox", cost: 200_000 },
   { id: "tee-dc", kind: "mannequin", name: "Disco Culture Tee", cost: 250_000, extra: 3, merch: true },
   { id: "yepo-short", kind: "merchshort", name: "Yepo Swim Short", cost: 320_000, merch: true },
   { id: "mannequin", kind: "mannequin", name: "Maniquí", cost: 400_000 },
-]
+] satisfies DecoItem[]).sort((a, b) => a.cost - b.cost)
 
 export type DecoSpot = { id: string; zoneId: string; x: number; y: number }
 
