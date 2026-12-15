@@ -105,3 +105,35 @@ test('upgrade branches: the first upgrade picks a path, later ones keep it, and 
   // Tapping again without choosing (old behaviour) still upgrades along branch a.
   assert.equal(buildDefense(built('luz'), 0, 'luz').defenses[0].branch, 'a')
 })
+
+test('lobby modes: normal keeps the original tuning, the quiet night is softer and the full house is harder', async () => {
+  const { DIFFICULTIES } = await import('../src/arcade/drop/engine.ts')
+  const normal = startDrop(createDrop())
+  assert.equal(normal.difficulty, 'normal'); assert.equal(normal.lives, START_LIVES); assert.equal(normal.money, START_MONEY); assert.equal(normal.buildEndsAt, BUILD_MS)
+  const easy = startDrop(createDrop(), 'tranquila'), hard = startDrop(createDrop(), 'lleno')
+  assert.equal(easy.lives, DIFFICULTIES.tranquila.lives); assert.equal(hard.lives, DIFFICULTIES.lleno.lives)
+  assert.ok(easy.lives > normal.lives && normal.lives > hard.lives)
+  assert.ok(easy.money > normal.money && easy.buildEndsAt > hard.buildEndsAt)
+  const hpOf = (s: DropState) => { s = callWave(s); for (let i = 0; i < 40 && !s.enemies.length; i++) s = stepDrop(s, 100); return s.enemies[0].maxHp }
+  assert.ok(hpOf(easy) < hpOf(normal) && hpOf(normal) < hpOf(hard))
+  // Replaying from a finished night keeps its mode; a paused night resumes as it was.
+  assert.equal(startDrop({ ...hard, phase: 'lost' }).difficulty, 'lleno')
+  assert.equal(startDrop(pauseDrop(hard), 'tranquila').lives, hard.lives)
+})
+
+test('the same steady player saves the quiet night, scrapes through Saturday and loses the full house', async () => {
+  const { upgradeDefense } = await import('../src/arcade/drop/engine.ts')
+  const plan = [[1, 'altavoz'], [3, 'luz'], [5, 'altavoz'], [0, 'barrera'], [6, 'luz'], [2, 'altavoz'], [8, 'altavoz'], [9, 'barrera']] as const
+  const night = (mode: 'tranquila' | 'normal' | 'lleno') => {
+    let s = startDrop(createDrop(mode), mode)
+    for (let t = 0; t < 30 * 60000 && (s.phase === 'build' || s.phase === 'wave'); t += 50) {
+      const next = plan.find(([pad]) => !s.defenses.some(d => d.pad === pad)); if (next) s = buildDefense(s, next[0], next[1])
+      for (const d of s.defenses) if (d.level < 2) s = upgradeDefense(s, d.pad, d.type === 'barrera' ? 'b' : 'a')
+      s = stepDrop(s, 50)
+    }
+    return s
+  }
+  const easy = night('tranquila'), normal = night('normal'), hard = night('lleno')
+  assert.equal(easy.phase, 'won'); assert.equal(normal.phase, 'won'); assert.equal(hard.phase, 'lost')
+  assert.ok(easy.lives / 20 > normal.lives / 15, 'more aforo left on the quiet night')
+})

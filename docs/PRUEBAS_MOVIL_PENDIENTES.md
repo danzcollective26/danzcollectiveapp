@@ -161,6 +161,13 @@ A 30/11/2026 hay 30 PR abiertos, la mayoría borradores. La IA no pedirá probar
 uno a uno; propone agruparlos así y solo traer a esta lista los grupos ya
 integrados y en verde:
 
+### 12. DROP DEFENSE: menú común y tres noches (vista previa del PR)
+
+- [ ] Al abrir DROP DEFENSE sale el menú común con la portada; CAMBIAR deja elegir NOCHE TRANQUILA, NOCHE DE SÁBADO o LLENO TOTAL y se recuerda al volver.
+- [ ] NOCHE TRANQUILA se gana con holgura; LLENO TOTAL pide mejorar casi todo. El récord de cada noche aparece en el menú.
+- [ ] Tocar placas pequeñas en el móvil acierta a la primera (zona de toque más grande).
+- [ ] ← MENÚ y Esc pausan; desde la pausa se puede volver al menú o seguir.
+
 | Grupo | PR | Estado CI | Propuesta |
 | --- | --- | --- | --- |
 | Groove | #103, #47, #69, #88 | #103 y #88 en verde; #47 y #69 con fallos | #47 se solapa con #103 (notas anticipadas): cerrar #47 si se aprueba #103. Integrar #88/#69 en una sola rama probada. |
