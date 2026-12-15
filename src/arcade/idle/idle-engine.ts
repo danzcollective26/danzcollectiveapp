@@ -12,7 +12,7 @@ import {
   unlockedOperators,
   type Good,
 } from "./products.ts"
-import { orderBonus } from "./orders.ts"
+import { shipToOrder } from "./orders.ts"
 import { musicIdea } from "./music-look.ts"
 
 export type Milestone = IdleProgressEvent["milestone"]
@@ -54,8 +54,12 @@ export type IdleState = {
   smashed: string[]
   /** Encargados que deben volver cuando la mesa deje de estar rota. */
   duty?: string[]
-  /** Encargos ya cobrados. No se repiten. */
+  /** Encargos de historia ya cobrados. No se repiten. */
   ordersDone?: string[]
+  /** Piezas ya enviadas para el encargo en curso. */
+  orderHave?: number
+  /** Rondas de encargos repetibles ya cumplidas. */
+  orderRound?: number
 }
 
 export type EngineResult = {
@@ -64,6 +68,8 @@ export type EngineResult = {
   completedJob: { stationId: string; payout: number; made: string | null } | null
   newMilestones: Milestone[]
   filledOrders?: string[]
+  /** Piezas que han salido por Envíos en este paso (tuyas o del Repartidor). */
+  shipped?: Good[]
 }
 
 const MILESTONES: Milestone[] = ["first-upgrade", "fashion-unlocked"]
@@ -134,7 +140,10 @@ export function createInitialState(config: IdleConfig = IDLE_CONFIG): IdleState 
 }
 
 export function levelCost(station: StationConfig, level: number): number {
-  return station.baseCost * Math.max(1, level)
+  // Barato al principio y cada vez más caro (×1,05 por nivel), como los idle del sector:
+  // ajustado con scripts/sim-idle-studio.ts para que la primera gira llegue hacia la hora y media.
+  const lv = Math.max(1, level)
+  return Math.max(1, Math.round(station.baseCost * 0.4 * lv * Math.pow(1.05, lv - 1)))
 }
 
 export function jobPayout(config: IdleConfig, stationId: string, level: number): number {
@@ -265,7 +274,7 @@ export function handoff(state: IdleState, stationId: string): { covered: boolean
       : ""
     return { covered: true, slot: "main", notice: `${lead.name} se queda a los mandos.${extra}` }
   }
-  if (lux) return { covered: true, slot: "cover", notice: "Lux termina esta toma." }
+  if (lux) return { covered: true, slot: "cover", notice: "Amanda termina esta toma." }
   return { covered: false, slot: "main", notice: "Sales de la sala. La mesa para." }
 }
 
@@ -379,7 +388,10 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
   let stations = state.stations
   let goods = state.goods ?? []
   let ordersDone = [...(state.ordersDone ?? [])]
+  let orderHave = state.orderHave ?? 0
+  let orderRound = state.orderRound ?? 0
   const filledOrders: string[] = []
+  const shippedAll: Good[] = []
   let activeJob = job
   let changed = false
   const completed: { stationId: string; payout: number; made: string | null }[] = []
@@ -393,10 +405,14 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
     }
     if (running.stationId === "envios") {
       const shipped = goods.slice(0, running.packed || 0)
-      const bonus = orderBonus(stations, ordersDone, shipped)
+      shippedAll.push(...shipped)
+      const step = shipToOrder(stations, ordersDone, orderRound, orderHave, shipped)
+      orderHave = step.have
+      const bonus = step.filled
       if (bonus) {
         currency += bonus.reward
-        ordersDone = [...ordersDone, bonus.id]
+        if (bonus.id.startsWith("ronda-")) orderRound += 1
+        else ordersDone = [...ordersDone, bonus.id]
         filledOrders.push(bonus.id)
       }
       currency += running.payout
@@ -459,13 +475,15 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
     let spawned = false
     for (const operator of roster) {
       if (operator.post === "side") continue
-      if (!onDuty.has(operator.stationId)) continue
+      // el Repartidor no necesita que le dejes la caja: empaqueta en cuanto hay género
+      if (operator.role !== "pack" && !onDuty.has(operator.stationId)) continue
       if (busy.has(operator.stationId)) continue
       const progress = stations[operator.stationId]
       if (!progress?.unlocked || progress.level < 1) continue
       if ((state.smashed ?? []).includes(operator.stationId)) continue
       if (operator.role === "pack") {
         if (goods.length === 0) continue
+        if (operatorJobs.some((running) => running.stationId === operator.stationId)) continue
         operatorJobs.push(pace(makeJob(config, operator.stationId, progress.level, clock(operator.stationId), goods, state.smashed ?? [])))
         busy.add(operator.stationId)
         spawned = true
@@ -500,7 +518,7 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
   const payout = completed.reduce((sum, item) => sum + item.payout, 0)
   const made = completed.map((item) => item.made).filter((name): name is string => Boolean(name))
   if (!changed) return unchanged(state)
-  const unlocked = recomputeUnlocks({ ...state, currency, stations, activeJob, operatorJobs, goods, ordersDone }, config)
+  const unlocked = recomputeUnlocks({ ...state, currency, stations, activeJob, operatorJobs, goods, ordersDone, orderHave, orderRound }, config)
   const flagged = applyMilestoneFlags(unlocked)
   return {
     state: flagged.state,
@@ -510,6 +528,7 @@ export function settle(state: IdleState, config: IdleConfig, now: number, speed 
       : null,
     newMilestones: flagged.fresh,
     filledOrders,
+    ...(shippedAll.length ? { shipped: shippedAll } : {}),
   }
 }
 
@@ -541,14 +560,24 @@ export function repairStation(state: IdleState, stationId: string): EngineResult
   }
 }
 
+/** El equipo de Mono sube de precio con el estudio: siempre cuesta algo de verdad. */
+export function gearCost(state: IdleState, item: { cost: number }): number {
+  const music = IDLE_CONFIG.stations.find((station) => station.id === "music")
+  const scale = music ? levelCost(music, state.stations.music?.level ?? 1) / 10 : 1
+  const raw = item.cost * Math.max(1, scale)
+  const step = Math.pow(10, Math.max(0, Math.floor(Math.log10(raw)) - 1))
+  return Math.max(item.cost, Math.round(raw / step) * step)
+}
+
 export function buyGear(state: IdleState, id: string): EngineResult {
   const item = SECURITY_GEAR.find((piece) => piece.id === id)
   if (!item) return unchanged(state, "Eso no está en la tienda.")
+  const cost = gearCost(state, item)
   if (!state.stations.seguridad?.unlocked) return unchanged(state, "Primero contrata a Mono.")
   if ((state.gear ?? []).includes(id)) return unchanged(state, "Mono ya lo lleva.")
-  if (state.currency < item.cost) return unchanged(state, `No llegan los ${IDLE_CONFIG.currency.name}.`)
+  if (state.currency < cost) return unchanged(state, `No llegan los ${IDLE_CONFIG.currency.name}.`)
   return {
-    state: { ...state, currency: state.currency - item.cost, gear: [...(state.gear ?? []), id] },
+    state: { ...state, currency: state.currency - cost, gear: [...(state.gear ?? []), id] },
     error: null,
     completedJob: null,
     newMilestones: [],

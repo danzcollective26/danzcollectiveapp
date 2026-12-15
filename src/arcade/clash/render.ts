@@ -5,6 +5,7 @@
  * game loop and the drawing share one requestAnimationFrame.
  */
 import Phaser from 'phaser'
+import { fighterMotion, MOTION_TILE, motionFrames } from './motion'
 import { BEAT_FRAMES, BODY, STAGE, defOf, moveOf, type ClashEvent, type ClashState, type Fighter } from './engine'
 import { fighterArt, rigOf, type FighterRig } from './fighters'
 
@@ -137,6 +138,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
     fx!: Phaser.GameObjects.Graphics
     tags: Phaser.GameObjects.Text[] = []
     rigs: (Rig | null)[] = [null, null]
+    motionSprites: (Phaser.GameObjects.Image | null)[] = []
     dust: Dust[] = []
     over!: Phaser.GameObjects.Graphics
     floats: Float[] = []
@@ -154,10 +156,22 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
       for (const f of hooks.read().fighters) {
         const key = `tk-${f.def}`
         if (!this.textures.exists(key)) this.load.image(key, fighterArt(f.def))
+        const sheet = 'motion-' + f.def
+        if (!this.textures.exists(sheet)) this.load.image(sheet, '/arcade/tekno-ko/motion/' + f.def + '.webp')
       }
     }
     create() {
       this.rigs = hooks.read().fighters.map(f => this.buildRig(f))
+      this.motionSprites = hooks.read().fighters.map(f => {
+        const key = 'motion-' + f.def
+        if (!this.textures.exists(key)) return null
+        const texture = this.textures.get(key)
+        const { width, height, anchorX, baseline } = MOTION_TILE
+        motionFrames.forEach((name, i) => {
+          if (!texture.has(name)) texture.add(name, 0, (i % 3) * width, Math.floor(i / 3) * height, width, height)
+        })
+        return this.add.image(0, 0, key, 'guard').setOrigin(anchorX / width, baseline / height).setVisible(false)
+      })
       this.over = this.add.graphics().setDepth(2)
       // The studio set is drawn once in world units and only moved/scaled per frame.
       this.bg = this.add.graphics().setDepth(-1)
@@ -542,6 +556,30 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
       const superGlow = f.state === 'attack' && f.move === 'super'
       if (superGlow && !reduced) g.fillStyle(accent, 0.25 + 0.15 * Math.sin(time / 40)).fillCircle(X(p.hip), Y([0, p.hip[1] + 40]), 150 * zoom)
       const rig = this.rigs[index]
+      const sprite = this.motionSprites[index]
+      const useSheet = sprite && !p.lying && f.state !== 'win'
+      if (useSheet) {
+        if (rig) for (const part of [rig.back, rig.front, rig.torso, rig.head, rig.fist, rig.ghost]) part?.setVisible(false)
+        this.tags[index].setVisible(false)
+        const motion = fighterMotion(f)
+        const gait = f.state === 'walk' && !reduced ? Math.sin(f.frame / 4) : 0
+        const breathe = f.state === 'idle' && !reduced ? Math.sin(f.frame / 18) * 1.4 : 0
+        const hit = f.state === 'hitstun' ? Math.max(.25, 1 - f.frame / Math.max(1, f.stun + f.frame)) : 0
+        const scale = ART_H * zoom / MOTION_TILE.standing
+        sprite.setVisible(true).setFrame(motion.frame)
+          .setDepth(rig ? rig.torso.depth : (f.state === 'attack' ? 1.15 : 1))
+          .setPosition(sx(f.x + f.facing * (motion.advance - hit * 9 + gait * 2)), sy(f.y + motion.lift + breathe + Math.abs(gait) * 4))
+          .setScale(scale * f.facing, scale)
+          .setAngle(f.facing * (motion.angle + gait * 2.5 - hit * 12))
+        if (f.state === 'hitstun' && f.frame < 4) sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)
+        else if (f.state === 'blockstun') sprite.clearTint().setTint(0xb1ddff)
+        else sprite.clearTint()
+        const marker = sy(f.y + (motion.frame === 'crouch' || motion.frame === 'sweep' ? 230 : 326))
+        g.fillStyle(index === 0 ? 0xff2f6d : 0x3fd0ff, 1).fillTriangle(sx(f.x) - 8 * zoom, marker - 10 * zoom, sx(f.x) + 8 * zoom, marker - 10 * zoom, sx(f.x), marker)
+        this.trainingBoxes(f, state, sx, sy, zoom)
+        return
+      }
+      sprite?.setVisible(false)
       if (rig) {
         this.tags[index].setVisible(false)
         this.drawArt(f, rig, p, X, Y, sx, sy, zoom, time, reduced, body)

@@ -18,6 +18,12 @@ export function createRenderer(canvas: HTMLCanvasElement, layout: AntroLayout, r
   const sparks: Spark[] = []
   const flashes = new Map<string, number>()
 
+  const print = new Image()
+  let printReady = false
+  const repaint = () => paintArt(art.getContext('2d')!, scale, layout, printReady ? print : undefined)
+  print.onload = () => { printReady = true; repaint() }
+  print.src = '/arcade/pinball/el-antro-print.webp'
+
   function resize(boxW: number, boxH: number) {
     const cssW = Math.max(120, Math.min(boxW, boxH * W / H)), cssH = cssW * H / W
     dpr = Math.min(2.5, window.devicePixelRatio || 1)
@@ -25,7 +31,7 @@ export function createRenderer(canvas: HTMLCanvasElement, layout: AntroLayout, r
     canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr)
     scale = canvas.width / W
     art.width = canvas.width; art.height = canvas.height
-    paintArt(art.getContext('2d')!, scale)
+    repaint()
   }
 
   function flash(id: string, now: number, x?: number, y?: number, color = CREAM) {
@@ -70,10 +76,11 @@ export function createRenderer(canvas: HTMLCanvasElement, layout: AntroLayout, r
     // Speaker pop bumpers, pulsing on the beat.
     layout.pops.forEach(b => {
       const hot = lit(b.id, now)
-      ctx.fillStyle = '#111018'; circle(ctx, b.x, b.y, b.r + 3); ctx.fill()
-      ctx.strokeStyle = hot ? CREAM : PINK; ctx.lineWidth = 3; circle(ctx, b.x, b.y, b.r); ctx.stroke()
-      ctx.fillStyle = '#26202e'; circle(ctx, b.x, b.y, b.r - 4); ctx.fill()
-      ctx.fillStyle = hot ? CREAM : `rgba(255,95,162,${0.35 + beat * 0.5})`; circle(ctx, b.x, b.y, 5 + beat * 2.5); ctx.fill()
+      // The record, chrome cup and acrylic cap are static. Only the insert pulses.
+      lamp(ctx, b.x, b.y, 3.8, hot ? '#fff8d8' : '#f68638', hot)
+      ctx.strokeStyle = hot ? '#fff7b2' : `rgba(255,154,60,${0.18 + 0.38 * beat})`
+      ctx.lineWidth = hot ? 2 : 1
+      circle(ctx, b.x, b.y, b.r - 3); ctx.stroke()
     })
     // Slingshots.
     layout.slings.forEach(s => { ctx.strokeStyle = lit(s.id, now) ? LIME : CREAM; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(s.ax, s.ay); ctx.lineTo(s.bx, s.by); ctx.stroke() })
@@ -103,7 +110,7 @@ export function createRenderer(canvas: HTMLCanvasElement, layout: AntroLayout, r
     if (game.phase === 'tilt') { ctx.fillStyle = 'rgba(255,40,80,.18)'; ctx.fillRect(0, 0, W, H) }
   }
 
-  return { resize, draw, flash }
+  return { resize, draw, flash, destroy() { print.onload = null } }
 }
 
 function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2) }
@@ -129,8 +136,17 @@ function drawFlipper(ctx: CanvasRenderingContext2D, f: Flipper, dead: boolean) {
   const g = ctx.createLinearGradient(f.px, f.py - f.r0, f.px, f.py + f.r0)
   g.addColorStop(0, dead ? '#6a6670' : '#fffaf0'); g.addColorStop(1, dead ? '#3d3a42' : '#cfc8b6')
   ctx.fillStyle = g; capsulePath(ctx, f.px, f.py, tip.x, tip.y, f.r0, f.r1, a); ctx.fill()
-  ctx.strokeStyle = dead ? '#55505c' : PINK; ctx.lineWidth = 2; ctx.stroke()
-  ctx.fillStyle = dead ? '#3d3a42' : LIME; circle(ctx, f.px, f.py, 3.5); ctx.fill()
+  ctx.strokeStyle = dead ? '#55505c' : '#c8462c'; ctx.lineWidth = 2; ctx.stroke()
+  ctx.save(); ctx.translate(f.px, f.py); ctx.rotate(a)
+  ctx.strokeStyle = dead ? '#69686a' : '#b83b22'; ctx.lineWidth = 1.5
+  ctx.beginPath(); ctx.moveTo(6, -1.6); ctx.lineTo(f.len * .78, -1.6); ctx.stroke(); ctx.restore()
+  screw(ctx, f.px, f.py, 3.6)
+}
+function screw(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.fillStyle = '#443e31'; circle(ctx, x, y + .7, r); ctx.fill()
+  ctx.fillStyle = '#e4d7b6'; circle(ctx, x, y - .4, r * .8); ctx.fill()
+  ctx.strokeStyle = '#565249'; ctx.lineWidth = .9
+  ctx.beginPath(); ctx.moveTo(x - r * .5, y + r * .3); ctx.lineTo(x + r * .5, y - r * .3); ctx.stroke()
 }
 function capsulePath(ctx: CanvasRenderingContext2D, ax: number, ay: number, bx: number, by: number, r0: number, r1: number, a: number) {
   ctx.beginPath(); ctx.arc(ax, ay, r0, a + Math.PI / 2, a - Math.PI / 2); ctx.arc(bx, by, r1, a - Math.PI / 2, a + Math.PI / 2); ctx.closePath()
@@ -145,7 +161,7 @@ function neon(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
 }
 
 /** The static playfield: painted once per resize. */
-function paintArt(ctx: CanvasRenderingContext2D, s: number) {
+function paintArt(ctx: CanvasRenderingContext2D, s: number, layout: AntroLayout, illustration?: HTMLImageElement) {
   ctx.setTransform(s, 0, 0, s, 0, 0)
   // Cabinet wood around the playfield and the playfield floor.
   ctx.fillStyle = '#07060a'; ctx.fillRect(0, 0, W, H)
@@ -155,35 +171,49 @@ function paintArt(ctx: CanvasRenderingContext2D, s: number) {
   const floor = ctx.createLinearGradient(0, 0, 0, H)
   floor.addColorStop(0, '#1b1026'); floor.addColorStop(0.45, '#140d1c'); floor.addColorStop(1, '#0c0911')
   ctx.fillStyle = floor; ctx.fillRect(0, 0, W, H)
-  // Brick wall behind the DJ booth.
-  ctx.strokeStyle = 'rgba(255,255,255,.045)'; ctx.lineWidth = 1
-  for (let y = 22; y < 120; y += 10) for (let x = (y / 10) % 2 ? 0 : 12; x < W; x += 24) ctx.strokeRect(x, y, 24, 10)
-  // Dance floor tiles under the speakers.
-  for (let y = 120; y < 236; y += 18) for (let x = 104; x < 248; x += 18) {
-    const k = ((x - 104) / 18 + (y - 120) / 18) % 2
-    ctx.fillStyle = k ? 'rgba(155,107,255,.10)' : 'rgba(47,230,240,.06)'; ctx.fillRect(x, y, 18, 18)
+  if (illustration) {
+    ctx.drawImage(illustration, 12, 14, W - 24, H - 12)
+    const varnish = ctx.createLinearGradient(0, 0, W, H)
+    varnish.addColorStop(0, 'rgba(0,12,15,.22)')
+    varnish.addColorStop(.58, 'rgba(0,14,18,.13)')
+    varnish.addColorStop(1, 'rgba(1,13,16,.47)')
+    ctx.fillStyle = varnish; ctx.fillRect(0, 0, W, H)
+  } else {
+    // Brick wall behind the DJ booth.
+    ctx.strokeStyle = 'rgba(255,255,255,.045)'; ctx.lineWidth = 1
+    for (let y = 22; y < 120; y += 10) for (let x = (y / 10) % 2 ? 0 : 12; x < W; x += 24) ctx.strokeRect(x, y, 24, 10)
+    // Dance floor tiles under the speakers.
+    for (let y = 120; y < 236; y += 18) for (let x = 104; x < 248; x += 18) {
+      const k = ((x - 104) / 18 + (y - 120) / 18) % 2
+      ctx.fillStyle = k ? 'rgba(155,107,255,.10)' : 'rgba(47,230,240,.06)'; ctx.fillRect(x, y, 18, 18)
+    }
+    // Light beams from the booth.
+    ctx.globalCompositeOperation = 'lighter'
+    for (const [x, c] of [[120, 'rgba(255,95,162,.07)'], [180, 'rgba(47,230,240,.06)'], [240, 'rgba(217,255,107,.05)']] as [number, string][]) {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(180, 40); ctx.lineTo(x - 40, 420); ctx.lineTo(x + 40, 420); ctx.closePath(); ctx.fill()
+    }
+    ctx.globalCompositeOperation = 'source-over'
+    // Sticky floor: faint stains and specks.
+    ctx.fillStyle = 'rgba(255,179,71,.035)'
+    for (const [x, y, r] of [[90, 520, 28], [250, 470, 22], [160, 610, 30], [70, 300, 18], [230, 340, 20]]) { circle(ctx, x, y, r); ctx.fill() }
+    ctx.fillStyle = 'rgba(255,255,255,.05)'
+    for (let i = 0; i < 260; i++) { const x = (i * 97) % 336 + 12, y = (i * 211) % 600 + 30; ctx.fillRect(x, y, 1, 1) }
+    // DJ booth at the top.
+    ctx.fillStyle = '#0d0b12'; ctx.strokeStyle = 'rgba(217,255,107,.6)'; ctx.lineWidth = 1.5
+    ctx.beginPath(); ctx.roundRect(128, 32, 104, 26, 5); ctx.fill(); ctx.stroke()
+    for (const x of [150, 210]) { ctx.fillStyle = '#1e1b26'; circle(ctx, x, 45, 9); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.stroke(); ctx.fillStyle = PINK; circle(ctx, x, 45, 2); ctx.fill() }
+    ctx.fillStyle = 'rgba(217,255,107,.8)'; for (let i = 0; i < 6; i++) ctx.fillRect(170 + i * 4, 40 + (i % 3) * 3, 2, 8 - (i % 3) * 3)
   }
-  // Light beams from the booth.
-  ctx.globalCompositeOperation = 'lighter'
-  for (const [x, c] of [[120, 'rgba(255,95,162,.07)'], [180, 'rgba(47,230,240,.06)'], [240, 'rgba(217,255,107,.05)']] as [number, string][]) {
-    ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(180, 40); ctx.lineTo(x - 40, 420); ctx.lineTo(x + 40, 420); ctx.closePath(); ctx.fill()
-  }
-  ctx.globalCompositeOperation = 'source-over'
-  // Sticky floor: faint stains and specks.
-  ctx.fillStyle = 'rgba(255,179,71,.035)'
-  for (const [x, y, r] of [[90, 520, 28], [250, 470, 22], [160, 610, 30], [70, 300, 18], [230, 340, 20]]) { circle(ctx, x, y, r); ctx.fill() }
-  ctx.fillStyle = 'rgba(255,255,255,.05)'
-  for (let i = 0; i < 260; i++) { const x = (i * 97) % 336 + 12, y = (i * 211) % 600 + 30; ctx.fillRect(x, y, 1, 1) }
-  // DJ booth at the top.
-  ctx.fillStyle = '#0d0b12'; ctx.strokeStyle = 'rgba(217,255,107,.6)'; ctx.lineWidth = 1.5
-  ctx.beginPath(); ctx.roundRect(128, 32, 104, 26, 5); ctx.fill(); ctx.stroke()
-  for (const x of [150, 210]) { ctx.fillStyle = '#1e1b26'; circle(ctx, x, 45, 9); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.stroke(); ctx.fillStyle = PINK; circle(ctx, x, 45, 2); ctx.fill() }
-  ctx.fillStyle = 'rgba(217,255,107,.8)'; for (let i = 0; i < 6; i++) ctx.fillRect(170 + i * 4, 40 + (i % 3) * 3, 2, 8 - (i % 3) * 3)
   // Orbit lanes: the toilet queue on the left, the booth ramp on the right (translucent ramp plastic).
-  ctx.fillStyle = 'rgba(47,230,240,.07)'; ctx.fillRect(14, 160, 37, 190)
-  ctx.fillStyle = 'rgba(217,255,107,.06)'; ctx.fillRect(284, 200, 37, 170)
-  ctx.strokeStyle = 'rgba(217,255,107,.18)'; ctx.lineWidth = 1
-  for (let y = 210; y < 370; y += 12) { ctx.beginPath(); ctx.moveTo(286, y); ctx.lineTo(320, y - 6); ctx.stroke() }
+  for (const [left, top, bottom] of [[15, 151, 357], [285, 202, 371]]) {
+    const polish = ctx.createLinearGradient(left, 0, left + 35, 0)
+    polish.addColorStop(0, '#0b171bcc'); polish.addColorStop(.14, '#6d99956e')
+    polish.addColorStop(.28, '#1525289c'); polish.addColorStop(.8, '#17282ab0'); polish.addColorStop(1, '#c7ccc37a')
+    ctx.fillStyle = polish; roundRect(ctx, left, top, 34, bottom - top, 7); ctx.fill()
+    for (let y = top + 14; y < bottom - 6; y += 14) {
+      ctx.strokeStyle = '#d9ecde50'; ctx.lineWidth = .65; ctx.beginPath(); ctx.moveTo(left + 3, y); ctx.lineTo(left + 30, y - 5); ctx.stroke()
+    }
+  }
   neon(ctx, 'WC', 32, 205, 12, CYAN, -Math.PI / 2)
   neon(ctx, 'BAÑO', 32, 300, 7, CYAN, -Math.PI / 2)
   neon(ctx, 'CABINA', 302, 300, 7, LIME, -Math.PI / 2)
@@ -191,13 +221,19 @@ function paintArt(ctx: CanvasRenderingContext2D, s: number) {
   ctx.fillStyle = '#2a1a12'; ctx.save(); ctx.translate(166, 300); ctx.rotate(Math.atan(0.25)); ctx.fillRect(-56, 6, 112, 9); ctx.fillStyle = 'rgba(255,179,71,.35)'; ctx.fillRect(-56, 6, 112, 2); ctx.restore()
   neon(ctx, 'BAR', 212, 270, 10, AMBER)
   // Cloakroom.
-  ctx.fillStyle = '#100c15'; ctx.strokeStyle = 'rgba(255,179,71,.55)'; ctx.lineWidth = 1.5
-  circle(ctx, 88, 232, 13); ctx.fill(); ctx.stroke()
-  ctx.fillStyle = '#000'; circle(ctx, 88, 232, 8); ctx.fill()
+  const well = ctx.createLinearGradient(75, 217, 96, 245)
+  well.addColorStop(0, '#eff2d5'); well.addColorStop(.32, '#959782'); well.addColorStop(.62, '#3a3127'); well.addColorStop(1, '#f4c578')
+  ctx.fillStyle = '#080f0e'; circle(ctx, 89.5, 235, 13.5); ctx.fill()
+  ctx.fillStyle = well; circle(ctx, 88, 232, 13); ctx.fill()
+  ctx.fillStyle = '#050a0b'; circle(ctx, 88, 232, 10.1); ctx.fill()
+  ctx.strokeStyle = '#bf794c'; ctx.lineWidth = .85; ctx.beginPath(); ctx.arc(88, 232.5, 8.6, .35, 2.8); ctx.stroke()
   neon(ctx, 'GUARDARROPA', 88, 212, 5.5, AMBER)
   // Centre: the club name in neon and the mission ladder.
-  neon(ctx, 'DANZ', 167, 395, 30, PINK)
-  ctx.fillStyle = 'rgba(243,239,228,.55)'; ctx.font = '800 6px system-ui, sans-serif'; ctx.textAlign = 'center'
+  if (!illustration) neon(ctx, 'DANZ', 167, 395, 30, PINK)
+  ctx.fillStyle = 'rgba(8,21,23,.88)'
+  roundRect(ctx, 110, 425, 114, 64, 9); ctx.fill()
+  ctx.strokeStyle = '#9b8361'; ctx.lineWidth = 1; ctx.stroke()
+  ctx.fillStyle = '#ead9ad'; ctx.font = '800 6px system-ui, sans-serif'; ctx.textAlign = 'center'
   ctx.fillText('MISIONES · DE PÚBLICO A HEADLINER', 167, 432)
   ctx.fillText('BONUS ×', 167, 484)
   // MONOLITO at the door (left outlane): a silhouette in shades.
@@ -214,24 +250,55 @@ function paintArt(ctx: CanvasRenderingContext2D, s: number) {
   ctx.restore()
   // Walls: metal rails with a neon edge.
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-  const rail = (pts: [number, number][], color = '#4a4458', width = 6) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke() }
+  const rail = (pts: [number, number][], color = '#b1b8ae', width = 5) => {
+    const path = new Path2D()
+    pts.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y))
+    ctx.save(); ctx.translate(2, 3); ctx.lineWidth = width + 3
+    ctx.strokeStyle = '#070c0dc4'; ctx.stroke(path); ctx.restore()
+    ctx.lineWidth = width + 1; ctx.strokeStyle = '#343a35'; ctx.stroke(path)
+    ctx.lineWidth = width - 1; ctx.strokeStyle = color; ctx.stroke(path)
+    ctx.save(); ctx.translate(-.7, -.8); ctx.lineWidth = 1; ctx.strokeStyle = '#fff2cd'; ctx.stroke(path); ctx.restore()
+  }
   const arc: [number, number][] = []; for (let i = 0; i <= 40; i++) arc.push(arcPoint(i / 40))
-  rail([[12, H], [12, 150], ...arc, [348, 150], [348, H]], '#2c2836', 8)
-  rail([[12, H], [12, 150], ...arc, [348, 150], [348, H]], 'rgba(155,107,255,.55)', 1.5)
+  rail([[12, H], [12, 150], ...arc, [348, 150], [348, H]], '#987c58', 8)
   rail([[322, H], [322, 214]]); rail([[52, 170], [52, 330]]); rail([[282, 204], [282, 360]])
   rail([[12, 368], [46, 404]]); rail([[322, 368], [288, 404]])
   rail([[36, 430], [36, 500], [96, 556]]); rail([[298, 430], [298, 500], [238, 556]])
   rail([[322, 626], [348, 626]])
-  for (const x of [110, 145, 180, 215, 250]) rail([[x, 64], [x, 96]], '#6b6478', 6)
+  for (const x of [110, 145, 180, 215, 250]) rail([[x, 64], [x, 96]], '#898a76', 5)
   ctx.strokeStyle = 'rgba(217,255,107,.7)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(348, 186); ctx.lineTo(322, 208); ctx.stroke()
   // Sling plastics.
   for (const m of [1, -1]) {
     const x = (v: number) => m === 1 ? v : 334 - v
-    ctx.fillStyle = 'rgba(255,95,162,.85)'; ctx.beginPath(); ctx.moveTo(x(62), 425); ctx.lineTo(x(62), 485); ctx.lineTo(x(94), 507); ctx.closePath(); ctx.fill()
-    ctx.strokeStyle = '#2c2836'; ctx.lineWidth = 6; ctx.stroke()
+    const enamel = ctx.createLinearGradient(x(60), 430, x(91), 506)
+    enamel.addColorStop(0, '#ffcf83'); enamel.addColorStop(.15, '#cf4026'); enamel.addColorStop(.64, '#861f18'); enamel.addColorStop(1, '#e58a4c')
+    ctx.fillStyle = enamel; ctx.beginPath(); ctx.moveTo(x(62), 425); ctx.lineTo(x(62), 485); ctx.lineTo(x(94), 507); ctx.closePath(); ctx.fill()
+    ctx.strokeStyle = '#301e16'; ctx.lineWidth = 4; ctx.stroke()
+    ctx.strokeStyle = '#e8b477'; ctx.lineWidth = 1; ctx.stroke()
+    for (const [px, py] of [[65, 446], [67, 482], [85, 496]]) screw(ctx, x(px), py, 2.4)
+  }
+  // The stationary bumper assemblies can be painted at device resolution once per resize.
+  // Positions come from the collision layout.
+  for (const bumper of layout.pops) {
+    const { x, y, r } = bumper
+    ctx.fillStyle = '#07100eca'; circle(ctx, x + 2, y + 4, r + 4); ctx.fill()
+    const rim = ctx.createLinearGradient(x - r, y - r, x + r, y + r)
+    for (const [at, color] of [[0,'#383c34'], [.19,'#fff2bf'], [.38,'#83795b'], [.55,'#302d25'], [.77,'#f8eaca'], [1,'#655337']] as const) rim.addColorStop(at, color)
+    ctx.fillStyle = rim; circle(ctx, x, y, r + 2); ctx.fill()
+    ctx.fillStyle = '#152321'; circle(ctx, x, y, r - 1); ctx.fill()
+    for (let groove = 7; groove < r - 2; groove += 2) {
+      ctx.lineWidth = .65; ctx.strokeStyle = '#59645b'; circle(ctx, x, y, groove); ctx.stroke()
+      ctx.strokeStyle = '#afa981'; ctx.beginPath(); ctx.arc(x, y, groove, 3.6, 4.5); ctx.stroke()
+    }
+    ctx.fillStyle = '#d45e31'; circle(ctx, x, y, 6); ctx.fill()
   }
   // Plunger lane: spring and label.
-  ctx.fillStyle = '#16131c'; ctx.fillRect(325, 214, 20, 412)
-  ctx.strokeStyle = 'rgba(255,255,255,.18)'; for (let y = 628; y < 640; y += 3) { ctx.beginPath(); ctx.moveTo(327, y); ctx.lineTo(343, y); ctx.stroke() }
+  const chute = ctx.createLinearGradient(324, 0, 346, 0)
+  chute.addColorStop(0, '#172322'); chute.addColorStop(.17, '#415151'); chute.addColorStop(.31, '#253130')
+  chute.addColorStop(.73, '#101e20'); chute.addColorStop(1, '#69726b')
+  ctx.fillStyle = chute; ctx.fillRect(325, 214, 20, 412)
+  for (let y = 629; y < 641; y += 3) {
+    ctx.strokeStyle = '#c9c3aa'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(328, y + 1); ctx.lineTo(342, y - 2); ctx.stroke()
+  }
   neon(ctx, 'LANZA', 335, 560, 6, LIME, -Math.PI / 2)
 }

@@ -5,11 +5,13 @@ import { useAuth } from '../../auth/AuthProvider'
 import { useIdentity } from '../../auth/useIdentity'
 import { aiAction, apply, cardLabel, cardOf, pairName, partnerOf, specialName, SPECIALS, colorName, COLORS, createHotseat, createMatch, humanWon, nameOf, PEEK_FINE, legalPlays, needsHuman, personaOf, QUICK_MS, seatName, stepAi, timeUp, symbolName, SYMBOLS, type Level, type SeisState, type Special, withRules, type HouseRules } from './engine.ts'
 import { earnedLogros, GOLD_AT, LOGROS, readLogros, unlockLogros, type LogroId, chooseSeisBack, chooseSeisFelt, readSeisFelt, unlockedFelts, SEIS_FELTS, dailyDay, dailySeed, readDaily, readSeisProgress, recordDaily, recordSeisResult, unlockedBacks, type SeisDaily, readLifetime, recordLifetime, SHOUTS, readShout, chooseShout, shoutText } from './progress.ts'
-import YeppoMascot from '../../yeppo/YeppoMascot'
+import YeppoMascot from '../../yeppo/YeppoMascotClassic'
 import { SPECIAL_INFO } from './cardInfo'
 import { Card, CardBack, ColorPip, SPECIAL_QUIP } from './cardArt'
 import { playToy, type SeisToy, musicOn, setMusicOn, startMusic, stopMusic, RIVAL_TALK, rivalReaction, awardsFor, blankStats, diffTable, playCue, readMet, rememberMet, seisMuted, setSeisMuted, tally, type SeisStats } from './feel.ts'
 import { shareResult } from './share.ts'
+import { COLOR_HEX, PHASE_HELP } from './tableParts'
+import SeisOnline, { INVITE_KEY } from './SeisOnline'
 import './seis.css'
 
 const LENGTHS = [{ id: 'full', name: 'MESA COMPLETA', note: 'Hasta que alguien se quede sin cartas.' }, { id: 'quick', name: 'RÁPIDA · 3 MIN', note: 'Al acabar el tiempo gana quien tenga menos cartas. Solo práctica.' }]
@@ -28,6 +30,7 @@ const MODES = [
   { id: 'movil', name: 'PASA EL MÓVIL', note: '2-4 personas, un solo móvil. Tus cartas solo se ven cuando tú lo pides.' },
   { id: 'aprende', name: 'APRENDE CON YEPPO', note: 'Primera partida guiada: 1 rival fácil, mesa básica. Yeppo te va diciendo qué hacer.' },
   { id: 'reto', name: 'RETO DEL DÍA', note: 'La misma mesa para todo el mundo hoy: 2 rivales, nivel normal. Compara con tus amigos.' },
+  { id: 'online', name: 'ONLINE CON AMIGOS', note: 'Cada uno en su móvil, desde donde esté. Crea una mesa y comparte el código.' },
 ]
 const HOUSE: { id: keyof HouseRules; name: string; note: string }[] = [
   { id: 'basic', name: 'MESA BÁSICA', note: 'Solo 6 especiales fáciles (cambios de color, Jacks, Drop y cambio de sentido). Ideal para quien empieza.' },
@@ -41,7 +44,7 @@ const SEATS = [
   { id: '3', name: '3 JUGADORES', note: 'Trío de madrugada.' },
   { id: '4', name: '4 JUGADORES', note: 'La mesa llena.' },
 ]
-const MODE_ART: Record<string, string> = { aprende: '/arcade/seis/av-conservadora.webp', ia: '/arcade/seis/av-agresiva.webp', movil: '/arcade/seis/felt.webp', reto: '/arcade/seis-cover-v1.webp' }
+const MODE_ART: Record<string, string> = { aprende: '/arcade/seis/av-conservadora.webp', ia: '/arcade/seis/av-agresiva.webp', movil: '/arcade/seis/felt.webp', reto: '/arcade/seis-cover-v1.webp', online: '/arcade/seis/av-agresiva.webp' }
 const SETUP_KEY = 'danz-seis-setup-v1'
 function readSetup() {
   const fallback = { rivals: '1', level: 'normal' as Level, prize: 'local', length: 'full', mode: 'ia', seats: '3', names: ['', '', '', ''], teams: false }
@@ -72,7 +75,10 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const [level, setLevel] = useState<Level>(saved.level)
   const [prize, setPrize] = useState(saved.prize)
   const [length, setLength] = useState(saved.length)
-  const [mode, setMode] = useState(() => { try { return localStorage.getItem('danz-seis-tutorial-v1') ? saved.mode : 'aprende' } catch { return saved.mode } })
+  // Enlace de invitación (?sala=CODIGO): abre directamente la mesa online.
+  const [invite] = useState(() => { try { return new URLSearchParams(window.location.search).get('sala') ?? localStorage.getItem(INVITE_KEY) ?? '' } catch { return '' } })
+  const [mode, setMode] = useState(() => { if (invite) return 'online'; try { return localStorage.getItem('danz-seis-tutorial-v1') ? saved.mode : 'aprende' } catch { return saved.mode } })
+  const [online, setOnline] = useState(Boolean(invite))
   const [seats, setSeats] = useState(saved.seats)
   const [names, setNames] = useState(saved.names)
   const [house, setHouse] = useState<HouseRules>(() => { try { return JSON.parse(localStorage.getItem('danz-seis-house-v1') ?? '{}') as HouseRules } catch { return {} } })
@@ -263,6 +269,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   }, [match?.phase, quickLeft === null, paused, tutorial, intro])
 
   async function start(round?: HouseRules) {
+    if (mode === 'online' && !round) { setOnline(true); return }
     const opponents = Number(rivals)
     const rules = round ?? house
     const friendly = mode === 'movil' || (mode === 'ia' && prize === 'local')
@@ -356,10 +363,11 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clockOn, turnKey])
 
+  if (online) return <SeisOnline initialCode={invite} onBack={() => setOnline(false)} />
   if (!match) {
     const friendly = (mode === 'ia' && prize === 'local') || mode === 'movil'
     const rulesOn = HOUSE.filter(rule => house[rule.id]).map(rule => rule.name.toLowerCase())
-    const summary = mode === 'aprende' ? '1 rival fácil · mesa básica · con pistas' : mode === 'reto' ? `Reto del ${dailyLabel(daily.day)} · ${daily.played ? `jugado ${daily.played}×` : 'sin jugar'}`
+    const summary = mode === 'online' ? '2-4 personas · cada uno en su móvil · con código' : mode === 'aprende' ? '1 rival fácil · mesa básica · con pistas' : mode === 'reto' ? `Reto del ${dailyLabel(daily.day)} · ${daily.played ? `jugado ${daily.played}×` : 'sin jugar'}`
       : mode === 'movil' ? `${seats} jugadores${teams && seats === '4' ? ' · parejas' : ''}${turnClock ? ' · reloj 10 s' : ''}${rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
       : `${rivals} rival${rivals === '1' ? '' : 'es'} · ${LEVELS.find(item => item.id === level)?.name.toLowerCase()} · ${prize === 'ranked' ? 'con premio' : 'práctica'}${friendly && rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
     const modes = MODES.map(item => ({ ...item, image: MODE_ART[item.id], stat: item.id === 'reto' ? (daily.best ? `Mejor ${daily.best}` : daily.played ? 'Jugado' : 'Hoy') : item.id === 'ia' ? `${progress.wins} victorias` : undefined }))
@@ -367,10 +375,10 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       event={<p className="seis-lobby-chip">🏆 {logros.size}/{LOGROS.length} logros{logros.size < GOLD_AT ? ` · ${GOLD_AT - logros.size} para el dorso de ORO` : ' · dorso de ORO listo'}</p>}
       notice={notice ? <p role="alert" className="seis-note">{notice}</p> : undefined}
       onBack={onBack}
-      action={{ label: 'JUGAR AHORA', hint: mode === 'aprende' ? 'PARTIDA GUIADA · SIN DANZPOINTS' : mode === 'reto' ? 'RETO DEL DÍA · SIN DANZPOINTS' : mode === 'movil' ? 'PASA EL MÓVIL · SIN DANZPOINTS' : prize === 'ranked' ? '10 PUNTOS SI EL SERVIDOR VALIDA LA VICTORIA' : 'PRÁCTICA LOCAL · SIN DANZPOINTS', onClick: () => void start() }}
+      action={{ label: 'JUGAR AHORA', hint: mode === 'online' ? 'ONLINE CON AMIGOS · SIN DANZPOINTS' : mode === 'aprende' ? 'PARTIDA GUIADA · SIN DANZPOINTS' : mode === 'reto' ? 'RETO DEL DÍA · SIN DANZPOINTS' : mode === 'movil' ? 'PASA EL MÓVIL · SIN DANZPOINTS' : prize === 'ranked' ? '10 PUNTOS SI EL SERVIDOR VALIDA LA VICTORIA' : 'PRÁCTICA LOCAL · SIN DANZPOINTS', onClick: () => void start() }}
       help={<><h2>QUÉDATE SIN CARTAS.</h2><p>Juega una carta del mismo color o del mismo símbolo. Si no puedes, roba una: si encaja, sale sola.</p><p>Con una carta hay que decir <b>SEIS</b> antes del turno siguiente. Si no, robas dos.</p><p>Las especiales salen sobre cualquier color, menos Jack gordo: solo sobre un Jack o si no tienes otra jugada.</p><small>Yeppo vacila y, a veces, tapa un marrón. La práctica no suma DANZPOINTS. En el modo con premio el servidor reparte la semilla y rejuega tus decisiones.</small></>}
       settings={<div className="menu-setup-stack seis-lobby-settings">
-      {mode === 'aprende' ? <p className="seis-note">Una partida de práctica para aprender jugando: Yeppo te dice qué hacer en cada momento (jugar, robar, especiales y el grito del SEIS). Sin reglas de casa y sin DANZPOINTS.</p> : mode === 'reto' ? <p className="seis-note seis-daily-note">Reto del {dailyLabel(daily.day)}. {daily.played ? `Lo has jugado ${daily.played} ${daily.played === 1 ? 'vez' : 'veces'}${daily.best ? `; tu mejor victoria: ${daily.best} turnos de mesa` : ''}.` : 'Aún no lo has jugado.'} Sin reglas de casa, sin DANZPOINTS. Mañana, mesa nueva.</p> : mode === 'ia' ? <>
+      {mode === 'online' ? <p className="seis-note">Crea una mesa de 2 a 4 sitios, comparte el código o el enlace y jugad cada uno en su móvil. El servidor reparte y comprueba cada jugada, y nadie ve las cartas de los demás. Hace falta iniciar sesión. Sin DANZPOINTS.</p> : mode === 'aprende' ? <p className="seis-note">Una partida de práctica para aprender jugando: Yeppo te dice qué hacer en cada momento (jugar, robar, especiales y el grito del SEIS). Sin reglas de casa y sin DANZPOINTS.</p> : mode === 'reto' ? <p className="seis-note seis-daily-note">Reto del {dailyLabel(daily.day)}. {daily.played ? `Lo has jugado ${daily.played} ${daily.played === 1 ? 'vez' : 'veces'}${daily.best ? `; tu mejor victoria: ${daily.best} turnos de mesa` : ''}.` : 'Aún no lo has jugado.'} Sin reglas de casa, sin DANZPOINTS. Mañana, mesa nueva.</p> : mode === 'ia' ? <>
         <SelectionReel label="Rivales" choices={RIVALS} value={rivals} onChange={setRivals} />
         <SelectionReel label="Nivel de la IA" choices={LEVELS} value={level} onChange={id => setLevel(id as Level)} />
         <SelectionReel label="Premio" choices={PRIZES} value={prize} onChange={setPrize} />
@@ -533,15 +541,6 @@ const RIVAL_COLOR = ['#d9ff6b', '#ff789f', '#ba9efa']
 const PLAYER_COLOR = ['#c8f04a', '#ff5c8a', '#9b7dff', '#35c6d8']
 /** Parejas: lima for J1+J3, rosa for J2+J4. */
 const seatColor = (match: SeisState, seat: number) => match.teams ? (seat % 2 ? '#ff5c8a' : '#c8f04a') : PLAYER_COLOR[seat]
-const COLOR_HEX: Record<string, string> = { negro: '#e8c46a', lima: '#c8f04a', rosa: '#ff5c8a', violeta: '#9b7dff', agua: '#35c6d8' }
-const PHASE_HELP: Record<string, string> = {
-  swap: 'Cambio de pareja: ¿con quién cambias tu mano entera?',
-  color: 'Elige el color que manda ahora.', demand: 'Si quieres, exige un símbolo o número (o ninguno).',
-  'panas-who': '¿Con quién haces panas?', 'panas-how': '¿Protección mutua o intercambio de carta?',
-  wishlist: 'Wishlist: quédate una de estas tres.', order: 'Ordena las que vuelven al mazo.',
-  resaca: 'Estás de resaca: elige cómo pasarla.', discard: 'Descarta una carta.', strobe: 'Luz estrobo: quédate con una de las enseñadas.',
-  give: '¿Te la quedas o se la das a alguien?', yeppo: 'Yeppo te ayuda: ¿escudo o robar y jugar?', boon: 'Flor negra: ¿escudo o consejo?',
-}
 const TUTORIAL = [
   { icon: '🃏', title: 'QUÉDATE SIN CARTAS', text: 'Juega una carta del mismo COLOR o del mismo SÍMBOLO que la de la mesa. Las que puedes jugar salen resaltadas. Si no tienes ninguna, ROBA.' },
   { icon: '✨', title: 'LAS ESPECIALES LA LÍAN', text: 'Toca una carta para ver qué hace y vuelve a tocarla para jugarla. Panas, Drop, Resaca, Vinilo rallado… cada una tiene su truco.' },

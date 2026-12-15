@@ -1,5 +1,23 @@
 # DANZ: mejoras y próximos juegos
 
+## 11 de diciembre · Mandos, primera colección y siguiente juego
+
+El Antro permite pulsar cada mitad de la mesa y mantener las palas de forma independiente. La regresión mide en el lienzo la subida y la bajada de las palas. TEKNO K.O. abre en Combate con acceso directo a la pista. Los doce personajes, el escenario, la dificultad y la configuración de los dos mandos tienen pantallas propias.
+
+Idle Studio tiene un primer objetivo con cierre, sala por sala, y una ficha consultable durante la partida. El diseño y las comprobaciones pendientes están en [Primera colección](DANZ_IDLE_STUDIO.md). La propuesta de roguelite está en el [banco de ideas](BANCO_DE_IDEAS.md).
+
+Capturas tomadas de la versión jugable a 390 × 844. [Mandos de El Antro](qa/arcade-visual/el-antro-mandos.webp) · [Menú de TEKNO K.O.](qa/arcade-visual/tekno-ko-menu.webp) · [Taller de Música](qa/arcade-visual/idle-estudio.webp) · [Ficha de colección](qa/arcade-visual/idle-coleccion.webp).
+
+## 10 de diciembre · El Antro y TEKNO K.O.
+
+En la rama de prueba, El Antro lleva una ilustración original serigrafiada, vinilos de rebote, guías metálicas, gomas y herrajes alineados con las colisiones. El arte fijo se dibuja al cargar y al redimensionar. Las luces, los impactos, la bola y las palas se dibujan durante la partida. Esta revisión parte de la mesa de producción. Amazonia y Jokano siguen su desarrollo en la rama de tres mesas.
+
+TEKNO K.O. incorpora la plantilla de doce personajes del PR 146. Cada uno tiene seis dibujos de cuerpo entero para guardia, agachado, directo, cruzado, gancho ascendente y barrido. El motor escoge la pose según el movimiento y sus fotogramas de contacto y recuperación. Los ataques de varios impactos alternan brazo. Los retratos, las selecciones de escenario, los controles y los datos de combate siguen disponibles. Las pruebas incluyen imágenes con ambos pies a la misma altura de referencia y el acceso sin conexión después de preparar la PWA.
+
+Capturas del juego en Chromium. [Mesa El Antro](qa/arcade-visual/el-antro.webp) · [Seis poses de Chicha-Bass](qa/arcade-visual/tekno-ko.webp).
+
+Pendiente de aprobación visual en un teléfono físico antes de pasar a producción.
+
 Actualizado: 16 de noviembre de 2026. Este documento distingue el trabajo actual de las propuestas de futuro. Las diez mejoras están aceptadas como línea de trabajo progresiva; Arena y Persecución están publicados dentro de DANZ Collecta; DANZPORTER (antes Kart Mini) tiene tres modos locales, presentación 3D, garaje mecánico, daños y boxes publicados (PR 34–38), con validación GPU pendiente.
 
 Registro general de tareas, decisiones, dependencias y evidencia vigente:

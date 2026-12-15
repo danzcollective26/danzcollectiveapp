@@ -85,7 +85,111 @@
 @keyframes gn-medal-spin{from{transform:rotate(-200deg) scale(.6)}to{transform:none}}
 
 /* G3D-A · DJ booth pre-rendered in Blender, as a static background so the per-frame SVG never repaints it. */
-.gn-board{background:#07060a url(/arcade/groove/booth-3d.webp) center/100% 100% no-repeat}
+.gn-board{background:#1a0d06 url(/arcade/groove/dojo-board.webp) center/100% 100% no-repeat}
 
 /* Block 4 · audio sync for Scratch Session. */
 .gn-calibration{display:grid;gap:8px;margin-top:14px}.gn-calibration p{margin:0}.gn-calibration-row{display:flex;align-items:center;justify-content:center;gap:12px}.gn-calibration-row output{min-width:86px;text-align:center;font-weight:900}.gn-calibration-row output b{font-size:26px}.gn-calibration-row button{min-width:56px;min-height:44px}.gn-calibration-start,.gn-calibration-tap{min-height:52px}.gn-calibration-tap{background:#d9ff6b!important;color:#101011!important;font-weight:900;touch-action:manipulation}.gn-calibration small{display:block}
+
+/* Scratch v3 · one clear reading system plus a guided first practice. */
+.gn-scratch-instruction{position:relative;padding-right:118px;text-align:left}
+.gn-scratch-instruction button{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:36px;padding:0 10px;border:1px solid #ffacd1;border-radius:18px;background:#3c1d2e;color:#ffd6e7;font:900 10px/1 system-ui;letter-spacing:.06em}
+.gn-scratch-hand circle:last-child{animation:gn-hand-tap 1s ease-in-out infinite}
+.gn-tutorial-hand{animation:gn-hand-slide 1.6s ease-in-out infinite}
+@keyframes gn-hand-tap{50%{transform:scale(.82)}}
+@keyframes gn-hand-slide{0%,15%{translate:0 0;opacity:1}70%{translate:var(--gn-hand-x,80px) var(--gn-hand-y,0px);opacity:1}100%{translate:var(--gn-hand,80px) 0;opacity:0}}
+.gn-approach{transition:none}
+.gn-tutorial{position:fixed;inset:0;z-index:1400;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;box-sizing:border-box;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 45%,#3a1730 0,#14091a 55%,#07040a 100%);color:#fff3db;font-family:system-ui,sans-serif;touch-action:none;overscroll-behavior:contain}
+.gn-tutorial header span{font:900 11px/1 system-ui;letter-spacing:.16em;color:#ffacd1}
+.gn-tutorial h2{margin:8px 0 6px;font:900 clamp(20px,5.6vw,30px)/1.05 system-ui;letter-spacing:-.01em}
+.gn-tutorial p{margin:0;font-size:14px;line-height:1.35;color:#d8c9b4;max-width:46ch}
+.gn-tutorial ol{display:flex;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.gn-tutorial li{flex:1;height:6px;border-radius:3px;background:#3a2a2f}
+.gn-tutorial li[data-done=true]{background:#d9ff6b}.gn-tutorial li[data-current=true]{background:#ffacd1}
+.gn-tutorial-deck{width:100%;height:100%;min-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.gn-tutorial footer{display:flex;gap:10px;justify-content:space-between}
+.gn-tutorial footer button{flex:1;min-height:48px}
+@media (prefers-reduced-motion:reduce){.gn-scratch-hand circle:last-child,.gn-tutorial-hand{animation:none}}
+/* 13/12 Vinyl Cut in the slicing-game tradition (Fruit Ninja-like): a lit wooden dojo board,
+   juicy splats, big outlined arcade numbers. No neon, no glass. */
+.gn-panel.gn-immersive{--gn-ink:#2a1206;--gn-gold:#ffd23f;background:#1a0d06 url(/arcade/groove/dojo-board.webp) center/cover no-repeat}
+.gn-panel.gn-immersive::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse 80% 70% at 50% 45%,transparent 30%,#0a0402d9 100%)}
+.gn-immersive .gn-top>span{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;font-size:17px;letter-spacing:.03em;color:#fff3dc;text-shadow:0 2px 0 var(--gn-ink),2px 0 0 var(--gn-ink),-2px 0 0 var(--gn-ink),0 -2px 0 var(--gn-ink);white-space:nowrap;overflow:hidden}
+.gn-immersive .gn-top small{font-family:Arial,sans-serif;font-weight:900;color:var(--gn-gold);letter-spacing:.06em;text-shadow:0 1px 0 var(--gn-ink),1px 0 0 var(--gn-ink),-1px 0 0 var(--gn-ink)}
+.gn-immersive .gn-top .outline-btn{border-radius:10px;border:2px solid var(--gn-ink);background:#5b2c12;color:#fff3dc;box-shadow:inset 0 2px 0 #ffffff26,0 3px 0 var(--gn-ink);min-height:36px;font-size:9px;font-weight:900}
+.gn-immersive .gn-hud>span{border:0;background:none;padding:0 4px;color:#f3d9b0;font-size:8px;letter-spacing:.12em;font-weight:900;text-shadow:0 1px 0 var(--gn-ink),1px 0 0 var(--gn-ink),-1px 0 0 var(--gn-ink)}
+.gn-immersive .gn-hud strong{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;font-size:30px;line-height:1;color:var(--gn-gold);text-shadow:0 3px 0 var(--gn-ink),3px 0 0 var(--gn-ink),-3px 0 0 var(--gn-ink),0 -3px 0 var(--gn-ink),2px 2px 0 var(--gn-ink),-2px 2px 0 var(--gn-ink),0 6px 8px #0008}
+.gn-immersive .gn-hud strong.gn-combo{color:#ff9a2e}
+.gn-immersive .gn-hud small{color:#f3d9b0}
+.gn-immersive .gn-play-area,.gn-panel.gn-immersive .gn-play-slot .gn-play-area{border:0;border-radius:14px;background:#1a0d06;box-shadow:0 0 0 3px var(--gn-ink),0 0 0 5px #7a4520,0 14px 34px #000b}
+.gn-panel[data-mode=cut] .gn-board{background-image:url(/arcade/groove/dojo-board.webp)}
+.gn-panel .gn-play-area:after{background:radial-gradient(ellipse 85% 75% at 50% 42%,transparent 45%,#0a0402b0 100%);mix-blend-mode:normal}
+.gn-immersive .gn-weapons{gap:6px}
+.gn-immersive .gn-weapons button{flex-direction:row;gap:4px;padding:2px 6px 2px 2px;border-radius:12px;border:2px solid var(--gn-ink);background:#3a1c0c;color:#fff3dc;font-size:9px;box-shadow:inset 0 2px 0 #ffffff1a,0 3px 0 var(--gn-ink);transition:transform .12s}
+.gn-immersive .gn-weapons button:active{transform:translateY(2px)}
+.gn-immersive .gn-weapons button>span{text-align:left;line-height:1.1}
+.gn-immersive .gn-weapons small{color:#e0bf92}
+.gn-immersive .gn-weapons button[aria-pressed=true]{background:#8a3d12;border-color:var(--gn-gold);color:#fff;box-shadow:inset 0 2px 0 #ffffff33,0 3px 0 var(--gn-ink),0 0 0 2px var(--gn-ink)}
+.gn-immersive .gn-weapons button[aria-pressed=true] small{color:#ffe3a0}
+.gn-blade{display:block;width:46px;height:auto;flex:none;filter:drop-shadow(0 3px 3px #000a);transform:rotate(-8deg);transition:transform .15s}
+.gn-weapons button[aria-pressed=true] .gn-blade{transform:rotate(-8deg) scale(1.12)}
+.gn-immersive .gn-scratch-instruction{border-radius:12px;border:2px solid var(--gn-ink);background:#3a1c0c}
+.gn-immersive .gn-flow>span,.gn-immersive .gn-flow>strong{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;letter-spacing:.06em;color:var(--gn-gold);font-size:16px;text-shadow:0 2px 0 var(--gn-ink),2px 0 0 var(--gn-ink),-2px 0 0 var(--gn-ink),0 -2px 0 var(--gn-ink)}
+.gn-immersive .gn-flow [role=meter]{height:12px;border-radius:999px;background:#2a1206;box-shadow:0 0 0 2px var(--gn-ink),inset 0 2px 0 #0006}
+.gn-immersive .gn-flow i{border-radius:999px;background:linear-gradient(180deg,#ffe27a,#ff9a2e);box-shadow:inset 0 2px 0 #fff8}
+.gn-immersive .gn-message{color:#fff3dc;letter-spacing:.05em;text-shadow:0 1px 0 var(--gn-ink),1px 0 0 var(--gn-ink),-1px 0 0 var(--gn-ink)}
+.gn-immersive .gn-actions .primary-btn{border-radius:14px;border:2px solid var(--gn-ink);background:linear-gradient(180deg,#ef5a3a,#c2301b);color:#fff;font-weight:900;letter-spacing:.05em;box-shadow:inset 0 2px 0 #ffffff55,0 4px 0 var(--gn-ink);text-shadow:0 1px 0 #0006}
+.gn-immersive .gn-actions .primary-btn:disabled{opacity:.55}
+.gn-immersive .gn-actions .outline-btn{border-radius:14px;border:2px solid var(--gn-ink);background:#5b2c12;color:#fff3dc;box-shadow:inset 0 2px 0 #ffffff26,0 4px 0 var(--gn-ink)}
+.gn-immersive .gn-overlay{background:radial-gradient(ellipse at 50% 45%,#2a1206b3,#0d0603eb 75%)}
+.gn-immersive .gn-overlay>strong{color:var(--gn-gold);text-shadow:0 4px 0 var(--gn-ink),4px 0 0 var(--gn-ink),-4px 0 0 var(--gn-ink),0 -4px 0 var(--gn-ink),0 10px 16px #000a}
+.gn-immersive .gn-final-score{color:var(--gn-gold);font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;text-shadow:0 3px 0 var(--gn-ink),3px 0 0 var(--gn-ink),-3px 0 0 var(--gn-ink),0 -3px 0 var(--gn-ink)}
+@media(max-width:380px){.gn-blade{width:36px}.gn-immersive .gn-weapons button{font-size:8px}}
+@media(orientation:landscape) and (max-height:540px) and (min-width:640px){.gn-immersive .gn-top>span{font-size:13px}.gn-immersive .gn-weapons button{flex-direction:column;gap:0;padding:2px;text-align:center}.gn-immersive .gn-weapons button>span{text-align:center}.gn-immersive .gn-weapons small{display:none}.gn-immersive .gn-blade{width:34px}}
+.gn-tutorial{background:#1a0d06 url(/arcade/groove/dojo-board.webp) center/cover no-repeat}
+.gn-tutorial::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 45%,#1a0d0699,#0d0603e6 80%)}
+.gn-tutorial header span{color:#ffd23f}.gn-tutorial h2{color:#fff3dc;text-shadow:0 2px 0 #2a1206}
+.gn-tutorial footer .outline-btn{border-radius:14px;border:2px solid #2a1206;background:#5b2c12;color:#fff3dc}
+.gn-tutorial footer .primary-btn{border-radius:14px;border:2px solid #2a1206;background:linear-gradient(180deg,#ef5a3a,#c2301b);color:#fff}
+.gn-scratch-instruction button{border-radius:10px;border:2px solid #2a1206;background:#8a3d12;color:#fff3dc}
+/* Vinyl Cut in real 3D: the WebGL canvas sits on the wooden board, under the SVG (input, HUD, cues, blade). */
+.gn-play-area>.gn-3d{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:-1}
+.gn-play-area[data-3d=on],.gn-panel.gn-immersive .gn-play-slot .gn-play-area[data-3d=on]{background:#1a0d06 url(/arcade/groove/dojo-board.webp) center/100% 100% no-repeat}
+.gn-play-area[data-3d=on]>.gn-board{background:none}
+.gn-play-area[data-3d=on] .gn-target{filter:none}
+/* 3D result: the medal is a spinning metal record drawn by the 3D layer in the upper half; the text sits below it. */
+.gn-play-area[data-3d=on] .gn-result[data-medal]{justify-content:flex-end;padding-bottom:9%;background:radial-gradient(ellipse 75% 42% at 50% 32%,#2a120600,#0d0603cc 85%)}
+.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal svg{display:none}
+.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal b{font-size:14px;letter-spacing:.2em;text-shadow:0 2px 0 #2a1206,2px 0 0 #2a1206,-2px 0 0 #2a1206}
+.gn-play-area[data-3d=on]:has(.gn-result[data-medal]) .gn-board>:not(defs){visibility:hidden}
+.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal{margin-top:18px}
+@media(orientation:landscape) and (max-height:540px) and (min-width:640px){.gn-play-area[data-3d=on] .gn-result[data-medal]{padding-bottom:3%}.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-overlay-kicker{display:none}.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal{margin-top:8px}.gn-play-area[data-3d=on] .gn-result[data-medal]>strong{font-size:32px}}
+/* Readability on phones (external review, 15/12): status line and weapon notes were 7-8 px; the pause veil let live text through. */
+.gn-immersive .gn-message{font-size:10px}.gn-immersive .gn-weapons small{font-size:8px}
+.gn-immersive[data-status=paused] .gn-overlay{background:radial-gradient(ellipse at 50% 45%,#1a0b04f2,#0d0603fa 75%)}
+/* Result: how this session compares with the previous record. */
+.gn-result-record{margin-top:8px;padding:4px 12px;border-radius:12px;background:#2a1206cc;color:#f3d9b0;font-size:11px;font-weight:900;letter-spacing:.08em}
+.gn-result-record[data-new]{background:linear-gradient(90deg,#f9d992,#d79a35);color:#2a1206}
+/* Landscape: the right column used to leave a gap under the weapons; centre the bar and give the weapons room. */
+@media(orientation:landscape) and (max-height:540px) and (min-width:640px){
+.gn-immersive .gn-challenge-bar{grid-row:3/5;align-self:center}
+.gn-immersive .gn-weapons button{min-height:86px;gap:4px;padding:6px 4px}
+.gn-immersive .gn-weapons .gn-blade{width:72px;height:40px}
+.gn-immersive .gn-weapons button>span{font-size:10px}
+.gn-immersive .gn-weapons small{display:block;margin-top:2px;font-size:8px;font-weight:700;opacity:.85}
+.gn-immersive .gn-scratch-instruction{padding:12px 10px;padding-right:118px}
+}
+/* Graphics review (15/12): the ↗ glyph stays for screen readers but no longer pokes out of the button; while
+   playing, PAUSAR is dark wood instead of the loudest red on screen; the result hides the mode bar. */
+.gn-immersive .gn-actions .primary-btn>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.gn-immersive .gn-actions .primary-btn{justify-content:center}
+.gn-immersive[data-status=playing] .gn-actions .primary-btn{background:#5a2a10;border-color:#2a1206;color:#f3d9b0;box-shadow:inset 0 2px 0 #ffffff22,0 3px 0 #2a1206}
+.gn-immersive:is([data-status=complete],[data-status=over]) .gn-challenge-bar{visibility:hidden}
+/* HUD pass (15/12): two typefaces only (Impact-style display for title, numbers and big calls; Arial for labels),
+   score on a brass plate, and no link-style arrows on in-game buttons (kept only for screen readers). */
+.gn-immersive,.gn-immersive button{font-family:Arial,Helvetica,sans-serif}
+.gn-immersive .gn-top>span:first-child,.gn-immersive .gn-hud strong,.gn-immersive .gn-flow>span,.gn-immersive .gn-flow>strong{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;letter-spacing:.03em}
+.gn-immersive .gn-top>span:first-child small{font-family:Arial,Helvetica,sans-serif;font-weight:800;letter-spacing:.06em}
+.gn-immersive .gn-board text{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;letter-spacing:.02em}
+.gn-immersive .gn-score>span{padding:2px 10px 3px;border-radius:8px;background:linear-gradient(#6b3c14,#3d1f0a);box-shadow:inset 0 1px 0 #f9d99244,0 2px 0 #1a0c05;border:1px solid #b07a30}
+.gn-immersive .gn-arrow-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-overlay-kicker{display:none!important}

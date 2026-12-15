@@ -1,0 +1,270 @@
+import { useEffect, useRef, useState } from 'react'
+import ArcadeLobby from '../ArcadeLobby'
+import { requestArcadeFullscreen } from '../arcadeFullscreen'
+import { joystickVector, STICK_REACH } from '../joystick'
+import { BOSS_INFO, CITIES, cityById, type CityId } from './cities.ts'
+import { bosses, choose, createGame, fireDrop, levelOf, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId } from './engine.ts'
+import { createMikeAudio, type MikeAudio } from './audio.ts'
+import { createRenderer } from './render.ts'
+import { upgradeIcon } from './sprites.ts'
+import './mike.css'
+
+/**
+ * MIKE&MONEY · one-character wave shooter. Mike shoots by himself; you move, pick upgrades and drop.
+ * Prototype: Madrid and Beijing. Local practice only: no DANZPOINTS, records stay in this browser.
+ */
+const STORE = 'danz-mike-money-v1', LAST_CITY = 'danz-arcade-lobby-mike-v1', MUTED = 'danz-mike-money-muted-v1'
+const THUMBS: Record<CityId, string> = { madrid: '/arcade/mike-money/thumb-madrid-v1.webp', pekin: '/arcade/mike-money/thumb-pekin-v1.webp' }
+/** Test build: every city opens so both can be tried on the phone. The final game unlocks them in order. */
+export const TEST_OPEN_ALL = true
+
+type Progress = { beaten: CityId[]; best: Partial<Record<CityId, { time: number; kills: number; won: boolean }>> }
+export function readProgress(): Progress {
+  try { const v = JSON.parse(localStorage.getItem(STORE) ?? 'null'); if (v && Array.isArray(v.beaten)) return { beaten: v.beaten, best: v.best ?? {} } } catch { /* Corrupt or blocked storage. */ }
+  return { beaten: [], best: {} }
+}
+function saveProgress(p: Progress) { try { localStorage.setItem(STORE, JSON.stringify(p)) } catch { /* Private mode: keep playing. */ } }
+export const isOpen = (p: Progress, id: CityId) => TEST_OPEN_ALL || cityById(id).number === 1 || p.beaten.includes(CITIES[cityById(id).number - 2].id)
+
+type Hud = { phase: Game['phase']; hp: number; maxHp: number; level: number; xp: number; xpNext: number; time: number; kills: number; money: number; drop: number; boss: { name: string; hp: number } | null; choices: UpgradeId[] }
+const hudOf = (g: Game): Hud => {
+  const b = bosses(g).sort((a, c) => c.maxHp - a.maxHp)[0]
+  return { phase: g.phase, hp: Math.ceil(g.mike.hp), maxHp: g.mike.maxHp, level: g.mike.level, xp: g.mike.xp, xpNext: g.mike.xpNext, time: g.time, kills: g.kills, money: g.mike.money, drop: Math.floor(g.drop), boss: b?.boss ? { name: BOSS_INFO[b.boss].name, hp: b.hp / b.maxHp } : null, choices: g.choices }
+}
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const upgradeInfo = (id: UpgradeId) => (id in WEAPONS ? WEAPONS[id as keyof typeof WEAPONS] : PASSIVES[id as keyof typeof PASSIVES])
+
+const LOSE_LINES = ['Los zombis no aceptan Bizum.', 'Mike pidió la cuenta antes de tiempo.', 'Te han cobrado hasta el IVA.', 'Ni con propina te dejan escapar.', 'Hoy pagan ellos. Mañana, Mike.']
+const WIN_LINES = ['La ciudad respira. Mike invita.', 'Ni un zombi sin su factura.', 'Cuenta saldada. Ronda para todos.', 'El jefe ha pagado a escote.']
+
+function UpgradeIcon({ id }: { id: UpgradeId }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const el = ref.current; if (!el) return
+    const src = upgradeIcon(id, 48); el.width = src.width; el.height = src.height
+    el.getContext('2d')?.drawImage(src, 0, 0)
+  }, [id])
+  return <canvas ref={ref} className="mike-icon" aria-hidden="true"/>
+}
+
+export default function MikeMoney({ onBack }: { onBack: () => void }) {
+  const [progress, setProgress] = useState<Progress>(() => readProgress())
+  // The lobby replays the last city played or chosen.
+  const [cityId, setCityIdState] = useState<CityId>(() => { try { const saved = localStorage.getItem(LAST_CITY); return CITIES.some(c => c.id === saved) && isOpen(readProgress(), saved as CityId) ? saved as CityId : 'madrid' } catch { return 'madrid' } })
+  const setCityId = (id: CityId) => { setCityIdState(id); try { localStorage.setItem(LAST_CITY, id) } catch { /* Optional preference. */ } }
+  const [hud, setHud] = useState<Hud | null>(null)
+  const [muted, setMutedState] = useState(() => { try { return localStorage.getItem(MUTED) === '1' } catch { return false } })
+  const setMuted = (value: boolean) => { setMutedState(value); try { localStorage.setItem(MUTED, value ? '1' : '0') } catch { /* Optional preference. */ } }
+  const audio = useRef<MikeAudio | null>(null)
+  const [chest, setChest] = useState<{ key: number; text: string; items: UpgradeId[] } | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [quitArmed, setQuitArmed] = useState(false)
+  const levelAt = useRef(0)
+  const [recap, setRecap] = useState<{ record: 'first' | 'new' | null; prev?: number; weapons: UpgradeId[]; line: string } | null>(null)
+  const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
+  const stage = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null)
+  const game = useRef<Game | null>(null)
+  const pausedRef = useRef(false)
+  const keys = useRef(new Set<string>())
+  const touch = useRef<{ id: number; x: number; y: number } | null>(null)
+  const touchVec = useRef({ x: 0, y: 0 })
+  const reduced = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  const running = hud !== null && (hud.phase === 'playing' || hud.phase === 'levelup')
+  const city = cityById(cityId)
+
+  const release = () => { touch.current = null; touchVec.current = { x: 0, y: 0 }; keys.current.clear(); setStick(null); if (game.current) game.current.input = { x: 0, y: 0 } }
+  useEffect(() => { pausedRef.current = paused; if (paused) release(); else setQuitArmed(false) }, [paused])
+  // Level-up cards ignore taps for 350 ms, so a movement tap in a panic can't pick one by accident.
+  useEffect(() => { if (hud?.phase === 'levelup') levelAt.current = performance.now() }, [hud?.phase])
+
+  // Loop: fixed 60 Hz simulation, one render per animation frame.
+  useEffect(() => {
+    if (!running || !canvasRef.current || !stage.current || !game.current) return
+    const g = game.current, renderer = createRenderer(canvasRef.current, reduced, () => audio.current?.honk())
+    const fit = () => { const box = stage.current!.getBoundingClientRect(); g.view = renderer.resize(box.width, box.height) }
+    fit()
+    const observer = new ResizeObserver(fit); observer.observe(stage.current)
+    let frame = 0, last = performance.now(), acc = 0, lastHud = 0, prevPhase = g.phase
+    const tick = (t: number) => {
+      frame = requestAnimationFrame(tick)
+      const dt = Math.min(0.05, (t - last) / 1000); last = t
+      if (!pausedRef.current && g.phase === 'playing') {
+        const k = keys.current, kx = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0), ky = (k.has('down') ? 1 : 0) - (k.has('up') ? 1 : 0)
+        g.input = kx || ky ? { x: kx, y: ky } : touchVec.current
+        acc += dt
+        let steps = 0
+        while (acc >= STEP && steps < 5 && g.phase === 'playing') { step(g); acc -= STEP; steps++ }
+        if (steps === 5) acc = 0
+      }
+      for (const e of g.events) if (e.type === 'chest') setChest({ key: t, text: e.text ?? '¡PREMIO!', items: e.items ?? [] })
+      audio.current?.events(g.events); renderer.consume(g.events); g.events.length = 0
+      renderer.draw(g, pausedRef.current || g.phase !== 'playing' ? 0 : dt, t)
+      if (t - lastHud > 150 || g.phase !== prevPhase) {
+        lastHud = t; prevPhase = g.phase; setHud(hudOf(g))
+        if (g.phase === 'won' || g.phase === 'lost') finish(g)
+        if (g.phase === 'levelup') release()
+      }
+    }
+    frame = requestAnimationFrame(tick)
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); renderer.destroy() }
+  }, [running])
+
+  useEffect(() => { if (!chest) return; const id = window.setTimeout(() => setChest(null), 3400); return () => window.clearTimeout(id) }, [chest])
+
+  // Sound: created on the first start (a tap), silent while paused or in the menus, closed on exit.
+  useEffect(() => { audio.current?.setMuted(muted) }, [muted])
+  useEffect(() => { audio.current?.setRunning(running && !paused) }, [running, paused])
+  useEffect(() => { audio.current?.setBoss(Boolean(hud?.boss)) }, [hud?.boss])
+  useEffect(() => () => { audio.current?.close(); audio.current = null }, [])
+
+  function finish(g: Game) {
+    const before = readProgress(), prev = before.best[g.city.id]
+    const best = !prev || (g.phase === 'won' && !prev.won) || (g.phase === 'won') === prev.won && (g.phase === 'won' ? g.time < prev.time : g.time > prev.time) ? { time: Math.round(g.time), kills: g.kills, won: g.phase === 'won' } : prev
+    const next: Progress = { beaten: g.phase === 'won' && !before.beaten.includes(g.city.id) ? [...before.beaten, g.city.id] : before.beaten, best: { ...before.best, [g.city.id]: best } }
+    saveProgress(next); setProgress(next)
+    const won = g.phase === 'won', lines = won ? WIN_LINES : LOSE_LINES
+    setRecap({ record: !prev ? 'first' : best !== prev ? 'new' : null, prev: prev && prev.won === won ? prev.time : undefined, weapons: g.weapons.map(w => w.id), line: lines[(g.kills + Math.round(g.time)) % lines.length] })
+  }
+
+  // Pause when the page hides, the window loses focus or the phone turns; release the stick.
+  useEffect(() => {
+    const stop = () => { if (game.current && game.current.phase === 'playing') setPaused(true); release() }
+    const hide = () => { if (document.hidden) stop() }
+    document.addEventListener('visibilitychange', hide); window.addEventListener('blur', stop); window.addEventListener('orientationchange', stop)
+    return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', stop); window.removeEventListener('orientationchange', stop) }
+  }, [])
+
+  useEffect(() => {
+    const map: Record<string, string> = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down' }
+    const down = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase(), g = game.current
+      if (!g) return
+      if (k === 'escape' && g.phase === 'playing') { setPaused(true); return }
+      if (g.phase === 'levelup' && ['1', '2', '3'].includes(k)) { const id = g.choices[Number(k) - 1]; if (id) { choose(g, id); setHud(hudOf(g)) } return }
+      if (map[k] && !pausedRef.current) { e.preventDefault(); keys.current.add(map[k]) }
+      if (k === ' ' && !e.repeat) { e.preventDefault(); drop() }
+    }
+    const up = (e: KeyboardEvent) => { const k = map[e.key.toLowerCase()]; if (k) keys.current.delete(k) }
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up)
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
+  }, [])
+
+  const start = (id: CityId = cityId) => {
+    game.current = createGame(id)
+    if (!audio.current) { audio.current = createMikeAudio(); audio.current.setMuted(muted) }
+    audio.current.setRunning(true)
+    setCityId(id); release(); setPaused(false); setHud(hudOf(game.current)); requestArcadeFullscreen()
+  }
+  const drop = () => { const g = game.current; if (g && !pausedRef.current && fireDrop(g)) { setHud(hudOf(g)); if (navigator.vibrate && !reduced) navigator.vibrate(40) } }
+  const pick = (id: UpgradeId) => { const g = game.current; if (!g) return; choose(g, id); setHud(hudOf(g)) }
+
+  // Floating joystick: touch anywhere on the street, drag to move, let go to stop.
+  const stickHandlers = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (!running || paused || touch.current || hud?.phase !== 'playing') return
+      e.preventDefault()
+      try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId) } catch { /* Synthetic or finished pointer. */ }
+      const box = stage.current!.getBoundingClientRect()
+      touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+      setStick({ x: e.clientX - box.left, y: e.clientY - box.top, dx: 0, dy: 0 })
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const t = touch.current; if (!t || t.id !== e.pointerId) return
+      const dx = e.clientX - t.x, dy = e.clientY - t.y
+      touchVec.current = joystickVector(dx, dy)
+      const len = Math.hypot(dx, dy), k = len > STICK_REACH ? STICK_REACH / len : 1
+      setStick(s => s && { ...s, dx: dx * k, dy: dy * k })
+    },
+    onPointerUp: release, onPointerCancel: release, onLostPointerCapture: release,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  }
+
+  const result = hud && (hud.phase === 'won' || hud.phase === 'lost') ? hud : null
+  const next = result?.phase === 'won' ? CITIES.find(c => c.number === city.number + 1) : undefined
+
+  return <section className="mike-game" aria-label={`MIKE&MONEY, ${city.name}`} data-phase={hud?.phase ?? 'menu'} data-city={cityId} data-time={hud ? Math.floor(hud.time) : 0} data-level={hud?.level ?? 1}>
+    <header className="mike-top">
+      <button type="button" onClick={() => running ? setPaused(true) : onBack()} aria-label="Salir de MIKE&MONEY">← ARCADE</button>
+      <div><strong>MIKE<em>&amp;</em>MONEY</strong><span>{city.number} · {city.name}</span></div>
+      <button type="button" onClick={() => setPaused(p => !p)} disabled={!running || hud?.phase !== 'playing'}>{paused ? 'SEGUIR' : 'PAUSA'}</button>
+    </header>
+    {hud && <div className="mike-hud">
+      <div className="mike-hud-row">
+        <div className="mike-face" aria-hidden="true"><img src="/arcade/mike-money/face-v1.webp" alt="" decoding="async"/><b>{hud.level}</b></div>
+        <div className="mike-hud-bars">
+          <div className={`mike-bar is-hp${hud.hp / hud.maxHp < 0.3 ? ' is-low' : ''}`} role="meter" aria-label="Vida" aria-valuemin={0} aria-valuemax={hud.maxHp} aria-valuenow={hud.hp}><i style={{ width: `${(hud.hp / hud.maxHp) * 100}%` }}/><span>VIDA {hud.hp}</span></div>
+          <div className="mike-bar is-xp" aria-hidden="true"><i style={{ width: `${(hud.xp / hud.xpNext) * 100}%` }}/></div>
+          <div className="mike-stats">
+            <span className="is-clock">{hud.boss && hud.time >= city.duration ? '¡JEFE!' : <><small>JEFE </small>{clock(Math.max(0, city.duration - hud.time))}</>}</span>
+            <span className="mike-sr">NV {hud.level}</span>
+            <span className="is-kills">{hud.kills}<small> ZOMBIS</small></span>
+            <span className="is-money" key={hud.money}>{hud.money} €</span>
+          </div>
+        </div>
+      </div>
+      {hud.boss && <div className="mike-bar is-boss" role="meter" aria-label={hud.boss.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hud.boss.hp * 100)}><i style={{ width: `${hud.boss.hp * 100}%` }}/><span>☠ {hud.boss.name}</span></div>}
+    </div>}
+    <div className="mike-stage" ref={stage} {...stickHandlers}>
+      <canvas ref={canvasRef} className="mike-canvas" aria-hidden="true"/>
+      {stick && <div className="mike-stick" style={{ left: stick.x, top: stick.y }} aria-hidden="true"><i style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }}/></div>}
+      {running && !stick && hud?.phase === 'playing' && hud.time < 6 && <p className="mike-hint">Toca y arrastra para moverte. Mike dispara solo.</p>}
+      {running && <button type="button" className="mike-drop" disabled={(hud?.drop ?? 0) < 100 || paused} onPointerDown={e => e.stopPropagation()} onClick={drop} style={{ ['--fill' as string]: (hud?.drop ?? 0) / 100 }} aria-label={`DROP, ${hud?.drop ?? 0} por ciento`}>DROP<small>{(hud?.drop ?? 0) >= 100 ? 'LO COMPRO TODO' : `${hud?.drop ?? 0}%`}</small></button>}
+    </div>
+    <p className="mike-sr" role="status" aria-live="polite">{hud?.boss ? `Jefe: ${hud.boss.name}` : ''}</p>
+
+    {chest && running && <div key={chest.key} className="mike-chest" role="status" aria-label={`Caja fuerte: ${chest.text} ${chest.items.map(id => upgradeInfo(id).name).join(', ')}`}>
+      <small>CAJA FUERTE</small>
+      <strong>{chest.text}</strong>
+      <div className="mike-slots">{chest.items.map((id, i) => <div key={i} className="mike-slot" style={{ '--i': i } as React.CSSProperties}>
+        <span className="mike-reel" aria-hidden="true"><b>💵</b><b>⭐</b><b>💰</b><b>🍀</b><b>💵</b></span>
+        <span className="mike-prize"><UpgradeIcon id={id}/><em>{upgradeInfo(id).name}</em></span>
+      </div>)}</div>
+    </div>}
+    {hud?.phase === 'levelup' && !paused && <div className="mike-overlay" role="dialog" aria-label="Sube de nivel">
+      <div className="mike-card">
+        <span className="mike-kicker">NIVEL {hud.level} · ELIGE UNA MEJORA</span>
+        <div className="mike-choices">
+          {hud.choices.map((id, i) => { const info = upgradeInfo(id), lv = game.current ? levelOf(game.current, id) : 0; return <button key={id} type="button" className="mike-choice" onClick={() => { if (performance.now() - levelAt.current > 350) pick(id) }}>
+            <UpgradeIcon id={id}/><small>{lv ? `NIVEL ${lv + 1}` : 'NUEVO'} · {id in WEAPONS ? 'ARMA' : 'EXTRA'} <kbd>{i + 1}</kbd></small><strong>{info.name}</strong><span>{info.text}</span>
+          </button> })}
+        </div>
+      </div>
+    </div>}
+
+    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" eyebrow="SHOOTER DE OLEADAS · PRUEBA" art="/arcade/mike-money/lobby-madrid-v2.webp" accent="#ffd23f"
+      modesLabel="Ciudad" modeName={city.name} onBack={onBack}
+      modes={CITIES.filter(c => isOpen(progress, c.id)).map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
+      mode={cityId} onMode={id => setCityId(id as CityId)}
+      summary={`Ciudad ${city.number} · jefe a los ${clock(city.duration)} · sonido ${muted ? 'apagado' : 'encendido'}`}
+      settings={<button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>}
+      help={<><h2>MIKE LO PAGA TODO.</h2><p>Las ciudades más famosas del mundo se han llenado de zombis molestos. Aguanta las oleadas, sube de nivel y acaba con el jefe de cada ciudad.</p><p>Toca y arrastra en cualquier parte para moverte; Mike dispara solo. DROP cuando la barra llegue al 100 %.</p><details><summary>TECLADO</summary><small>WASD o flechas para moverte, Espacio para el DROP, 1-2-3 para las mejoras. Práctica local, sin DANZPOINTS. El dinero es de broma.</small></details></>}
+      action={{ label: 'JUGAR AHORA', hint: `${city.name} · ${BOSS_INFO[city.boss].name} te espera`, onClick: () => start(cityId) }}/>}
+    {(paused || result) && <div className="mike-overlay" role="dialog" aria-label="Menú de MIKE&MONEY">
+      <div className="mike-card">
+        <span className="mike-kicker">{city.name} · {clock(hud?.time ?? 0)}{hud ? ` · NIVEL ${hud.level}` : ''}</span>
+        {paused && running ? <>
+          <h1>EN PAUSA.</h1>
+          <p>Los zombis esperan. Mike también.</p>
+          <button type="button" className="mike-play" onClick={() => setPaused(false)}>SEGUIR</button>
+          <button type="button" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>
+          <button type="button" className={quitArmed ? 'is-danger' : undefined} onClick={() => { if (!quitArmed) { setQuitArmed(true); return } setQuitArmed(false); setPaused(false); setHud(null); game.current = null }}>{quitArmed ? '¿SEGURO? TOCA OTRA VEZ PARA SALIR' : 'ABANDONAR LA CIUDAD'}</button>
+        </> : result && <>
+          <h1>{result.phase === 'won' ? `¡${city.name} LIMPIA!` : 'TE HAN LIADO.'}</h1>
+          {recap && <p className="mike-line">{recap.line}</p>}
+          {result.phase === 'lost' && result.time < city.duration && <p className="mike-close">Te faltaban {clock(city.duration - result.time)} para el jefe.</p>}
+          {recap?.record && <span className="mike-record">{recap.record === 'new' ? '¡NUEVO RÉCORD!' : 'PRIMER RÉCORD'}{recap.record === 'new' && recap.prev !== undefined ? ` · antes ${clock(recap.prev)}` : ''}</span>}
+          <div className="mike-recap-stats">
+            <div><strong>{clock(result.time)}</strong><small>{result.phase === 'won' ? 'TIEMPO' : 'AGUANTANDO'}</small></div>
+            <div><strong>{result.level}</strong><small>NIVEL</small></div>
+            <div><strong>{result.kills}</strong><small>ZOMBIS</small></div>
+            <div><strong>{result.money} €</strong><small>DE BROMA</small></div>
+          </div>
+          {recap && recap.weapons.length > 0 && <div className="mike-used" aria-label="Armas usadas">{recap.weapons.map(id => <span key={id} title={upgradeInfo(id).name}><UpgradeIcon id={id}/></span>)}</div>}
+          <button type="button" className="mike-play" onClick={() => start(next ? next.id : cityId)}>{next ? `IR A ${next.name}` : 'OTRA VEZ'}</button>
+          {next && <button type="button" onClick={() => start(cityId)}>REPETIR {city.name}</button>}
+          <button type="button" onClick={() => { setHud(null); setRecap(null); game.current = null }}>MENÚ</button>
+        </>}
+      </div>
+    </div>}
+  </section>
+}

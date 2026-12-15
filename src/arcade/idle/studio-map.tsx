@@ -319,7 +319,7 @@ export function StudioMap({
         <em className="mate-tag">Rata</em>
       </div>
       <div className="danz-idle-worker hb-avatar hb-roamer" data-who="lux" data-pose="stand" data-tee="1" data-moving="false" data-step="0" data-away="0" style={{ display: "none" }}>
-        <em className="mate-tag">Lux</em>
+        <em className="mate-tag">Amanda</em>
       </div>
       <span className="ship-spot" style={{ left: anchorOf("envios").x, top: anchorOf("envios").y }} />
       {goods.length > 0 && (

@@ -28,7 +28,7 @@ const KNOCKDOWN_FRAMES = 48
 
 export type PlayerId = 0 | 1
 export type Axis = -1 | 0 | 1
-export interface ClashInput { x: Axis; y: Axis; a: boolean; b: boolean; c: boolean }
+export interface ClashInput { low?: boolean; x: Axis; y: Axis; a: boolean; b: boolean; c: boolean }
 export const NO_INPUT: Readonly<ClashInput> = Object.freeze({ x: 0, y: 0, a: false, b: false, c: false })
 
 export type FighterState = 'idle' | 'walk' | 'crouch' | 'jump' | 'attack' | 'hitstun' | 'blockstun' | 'knockdown' | 'ko' | 'win'
@@ -53,7 +53,7 @@ export interface Fighter {
   comboDamage: number
   rounds: number
   calm: number
-  buffer: { a: number; b: number; c: number }
+  buffer: { a: number; b: number; c: number; low: number }
   prev: ClashInput
 }
 export interface Projectile { owner: PlayerId; x: number; y: number; vx: number; w: number; h: number; life: number; onBeat: boolean }
@@ -83,7 +83,7 @@ function makeFighter(def: FighterDef['id'], player: PlayerId): Fighter {
   return {
     def, x: player === 0 ? 480 : 920, y: 0, vx: 0, vy: 0, facing: player === 0 ? 1 : -1, hp: FIGHTERS[def].health, hype: 0,
     state: 'idle', frame: 0, stun: 0, move: null, moveHits: 0, moveOnBeat: false, armorUsed: false, airUsed: false, crouchBlock: false,
-    pushVx: 0, pushFrames: 0, combo: 0, comboDamage: 0, rounds: 0, calm: 0, buffer: { a: 0, b: 0, c: 0 }, prev: { ...NO_INPUT },
+    pushVx: 0, pushFrames: 0, combo: 0, comboDamage: 0, rounds: 0, calm: 0, buffer: { a: 0, b: 0, c: 0, low: 0 }, prev: { ...NO_INPUT },
   }
 }
 
@@ -151,6 +151,7 @@ function setIdle(f: Fighter, input: ClashInput) {
 }
 
 function readActions(f: Fighter, input: ClashInput) {
+  if (input.low && !f.prev.low) f.buffer.low = BUFFER_FRAMES
   if (input.a && !f.prev.a) f.buffer.a = BUFFER_FRAMES
   if (input.b && !f.prev.b) f.buffer.b = BUFFER_FRAMES
   if (input.c && !f.prev.c) f.buffer.c = BUFFER_FRAMES
@@ -167,11 +168,13 @@ function act(state: ClashState, f: Fighter, opp: Fighter, input: ClashInput, pla
     if (slot === 'special' && defOf(f).moves.special.projectile && mine) return false
     startMove(state, f, slot, player); return true
   }
-  if (f.buffer.a) {
+  if (f.buffer.a || f.buffer.low) {
+    const sweep = f.buffer.low > 0
+    f.buffer.low = 0
     f.buffer.a = 0
     if (airborne) { if (f.airUsed) return false; startMove(state, f, 'air', player); return true }
     const near = Math.abs(opp.x - f.x) < THROW_RANGE && grounded(opp) && !['hitstun', 'blockstun', 'knockdown', 'ko'].includes(opp.state)
-    startMove(state, f, input.y === 1 ? 'low' : forward && near ? 'throw' : forward ? 'heavy' : 'jab', player)
+    startMove(state, f, sweep || input.y === 1 ? 'low' : forward && near ? 'throw' : forward ? 'heavy' : 'jab', player)
     return true
   }
   return false
@@ -222,7 +225,7 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
       f.state = 'idle'; f.vx = 0
     }
   }
-  for (const key of ['a', 'b', 'c'] as const) if (f.buffer[key] > 0) f.buffer[key] -= 1
+  for (const key of ['a', 'b', 'c', 'low'] as const) if (f.buffer[key] > 0) f.buffer[key] -= 1
   f.prev = { ...input }
 }
 
@@ -396,7 +399,7 @@ function checkRoundEnd(state: ClashState) {
   state.phase = 'ko'; state.phaseFrame = 0; state.roundWinner = winner; state.projectiles = []
   for (const [index, f] of state.fighters.entries()) {
     if (f.hp <= 0) { f.state = 'ko'; f.frame = 0; f.vy = Math.max(f.vy, 9); f.y = Math.max(1, f.y); f.vx = 0 }
-    else if (winner === index) f.buffer = { a: 0, b: 0, c: 0 }
+    else if (winner === index) f.buffer = { a: 0, b: 0, c: 0, low: 0 }
   }
   if (winner !== 'draw') state.fighters[winner].rounds += 1
   state.events.push({ type: 'ko', player: winner === 'draw' ? 0 : winner, x: 700, y: 200, value: winner === 'draw' ? -1 : winner })
