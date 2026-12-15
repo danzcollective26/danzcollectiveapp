@@ -4,6 +4,8 @@ import GameSurface from './GameSurface'
 import { requestArcadeFullscreen } from './arcadeFullscreen'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { DestructionFx, DestructionWeaponPreview, DestructionSfx } from './DestructionEffects'
+import { readGroovePreferences } from './groovePreferences'
+import type { GrooveScene } from './groove3d'
 import './destruction.css'
 
 export type DestructionWeapon='blaster'|'scatter'|'laser'|'paint'|'cannon'|'boomerang'|'flower'|'yeppo'
@@ -58,6 +60,22 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
  const selected=useRef(weapon)
  selected.current=weapon
  const reduced=typeof window!=='undefined'&&Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+ // The same 3D engine as Vinyl Cut draws the discs, speakers and breaks; the SVG keeps aim, weapons, effects and text.
+ const wrap=useRef<HTMLDivElement>(null),scene3d=useRef<GrooveScene|null>(null),[threeD,setThreeD]=useState(false)
+ const lite=readGroovePreferences().effects==='lite',calm=reduced||lite
+ useEffect(()=>{
+  if(!wrap.current)return
+  let cancelled=false
+  const host=wrap.current
+  void import('./groove3d').then(({createGrooveScene})=>{
+   if(cancelled)return
+   const created=createGrooveScene(host,lite,()=>{scene3d.current?.dispose();scene3d.current=null;setThreeD(false)})
+   if(!created)return
+   scene3d.current=created;setThreeD(true)
+  }).catch(()=>setThreeD(false))
+  return()=>{cancelled=true;scene3d.current?.dispose();scene3d.current=null;setThreeD(false)}
+ },[lite])
+ useEffect(()=>{const s=g.current;scene3d.current?.renderDestruction({elapsed:s.elapsed,targets:s.targets,debris:s.debris},calm)})
  useEffect(()=>()=>{sfx.current?.destroy();sfx.current=null},[])
  const reset=()=>{
   requestArcadeFullscreen();setMenuOpen(false)
@@ -185,7 +203,7 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
     <div className="dn-timer"><i style={{width:`${100-elapsed/DESTRUCTION_DURATION*100}%`}}/><strong>{Math.ceil((DESTRUCTION_DURATION-elapsed)/1000)}s</strong></div>
     <div className="dn-combo" data-multiplier={multiplier}>COMBO <strong>×{multiplier}</strong><small>{s.combo} seguidos</small></div>
    </div>
-   <GameSurface ratio={640/760} className="dn-play-slot"><div className={`dn-board-wrap${shake&&!reduced?' dn-shake':''}`}>
+   <GameSurface ratio={640/760} className="dn-play-slot"><div ref={wrap} data-3d={threeD?'on':undefined} className={`dn-board-wrap${shake&&!reduced?' dn-shake':''}`}>
     <svg ref={board} onPointerDown={fire} viewBox="0 0 640 760" className="dn-board" role="img" aria-label="Vinilos lanzados al aire para disparar" style={{touchAction:'none'}}>
      <defs>
       <radialGradient id="dn-vignette" cx="50%" cy="45%" r="70%"><stop offset=".55" stopColor="#000" stopOpacity="0"/><stop offset="1" stopColor="#05020a" stopOpacity=".75"/></radialGradient>
@@ -200,13 +218,14 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
      <rect width="640" height="760" fill="url(#dn-floor-fade)"/>
      {fever&&!reduced&&<rect className="dn-fever-frame" x="6" y="6" width="628" height="748" rx="14" fill="none" stroke="#ff6fb1" strokeWidth="8"/>}
      {s.targets.map(t=><g key={t.id} className={`dn-target dn-target-${t.kind}`} data-kind={t.kind} transform={`translate(${t.x} ${t.y})`}>
-      <ellipse cy={t.radius*.95} rx={t.radius*.85} ry={t.radius*.22} fill="#000" opacity=".35"/>
-      {t.kind!=='bomb'&&<circle r={t.radius+9} fill={t.kind==='gold'?'#ffd76a':t.kind==='shield'?'#8fe3ff':LABELS[t.layer]} opacity=".35" filter="url(#dn-glow)"/>}
-      <g transform={`rotate(${t.spin}) scale(${t.radius/56})`}>{t.kind==='bomb'?<DnSpeaker/>:<DnVinyl layer={t.layer} kind={t.kind}/>}</g>
-      {t.kind==='shield'&&<g><circle r={t.radius+5} fill="none" stroke="url(#dn-steel)" strokeWidth="9"/>{Array.from({length:t.maxHp},(_,i)=><circle key={i} cx={(i-(t.maxHp-1)/2)*16} cy={-t.radius-17} r="6" fill={i<t.hp?'#a7e5ff':'#24343c'} stroke="#0b1418" strokeWidth="2"/>)}{t.hp<t.maxHp&&<path d={`M${-t.radius*.5} ${-t.radius*.2}l${t.radius*.3} ${t.radius*.15}l-6 ${t.radius*.35}l${t.radius*.4} ${t.radius*.1}`} fill="none" stroke="#e9f7ff" strokeWidth="3"/>}</g>}
+      {!threeD&&<ellipse cy={t.radius*.95} rx={t.radius*.85} ry={t.radius*.22} fill="#000" opacity=".35"/>}
+      {t.kind!=='bomb'&&!threeD&&<circle r={t.radius+9} fill={t.kind==='gold'?'#ffd76a':t.kind==='shield'?'#8fe3ff':LABELS[t.layer]} opacity=".35" filter="url(#dn-glow)"/>}
+      {threeD&&<circle className="dn-target-hitbox" r={t.radius} fill="transparent" pointerEvents="none"/>}
+      {!threeD&&<g transform={`rotate(${t.spin}) scale(${t.radius/56})`}>{t.kind==='bomb'?<DnSpeaker/>:<DnVinyl layer={t.layer} kind={t.kind}/>}</g>}
+      {t.kind==='shield'&&<g>{!threeD&&<circle r={t.radius+5} fill="none" stroke="url(#dn-steel)" strokeWidth="9"/>}{Array.from({length:t.maxHp},(_,i)=><circle key={i} cx={(i-(t.maxHp-1)/2)*16} cy={-t.radius-17} r="6" fill={i<t.hp?'#a7e5ff':'#24343c'} stroke="#0b1418" strokeWidth="2"/>)}{t.hp<t.maxHp&&<path d={`M${-t.radius*.5} ${-t.radius*.2}l${t.radius*.3} ${t.radius*.15}l-6 ${t.radius*.35}l${t.radius*.4} ${t.radius*.1}`} fill="none" stroke="#e9f7ff" strokeWidth="3"/>}</g>}
       {elapsed-t.flash<90&&<circle r={t.radius+4} fill="#fff" opacity=".7"/>}
      </g>)}
-     {s.debris.map(d=>{const t=(elapsed-d.born)/1000,age=t/1.1,x=d.x+d.vx*t,y=d.y+d.vy*t+.5*GRAVITY*t*t
+     {!threeD&&s.debris.map(d=>{const t=(elapsed-d.born)/1000,age=t/1.1,x=d.x+d.vx*t,y=d.y+d.vy*t+.5*GRAVITY*t*t
       return <g key={d.id} className="dn-debris" opacity={1-age*age} transform={`translate(${x} ${y}) rotate(${d.angle+d.spin*t}) scale(${d.radius/56})`}>
        <g clipPath={`url(#dn-half-${d.side<0?'a':'b'})`}>{d.kind==='bomb'?<DnSpeaker/>:<DnVinyl layer={d.layer} kind={d.kind}/>}</g>
        <path d="M-56 0H56" stroke="#fff3cf" strokeWidth="3" opacity={1-age}/>

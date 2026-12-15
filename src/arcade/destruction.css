@@ -64,3 +64,7 @@
 .dn-medal-oro{background:linear-gradient(90deg,#fff1a8,#d79a35)}.dn-medal-plata{background:linear-gradient(90deg,#f6f7fb,#9aa6b2)}.dn-medal-bronce{background:linear-gradient(90deg,#ffc79a,#a8622f)}
 @media(orientation:landscape) and (min-width:640px){.dn-stage{grid-template-columns:minmax(0,1fr) 250px;grid-template-rows:auto minmax(0,1fr) auto;column-gap:12px}.dn-play-slot{grid-column:1;grid-row:1/4}.dn-hud{grid-column:2;grid-row:1;grid-template-columns:1fr}.dn-dock{grid-column:2;grid-row:2;grid-template-columns:repeat(4,1fr);align-content:center}.dn-footer{grid-column:2;grid-row:3;display:grid}}
 @media(prefers-reduced-motion:reduce){.dn-shake,.dn-target-bomb,.dn-fever-frame{animation:none}}
+/* 3D layer (shared with Vinyl Cut): the canvas sits under the SVG, so the stage art moves to the wrapper. */
+.dn-board-wrap[data-3d=on]{isolation:isolate;background:#0b0610 url(/arcade/groove/destruction-stage.webp) center/100% 100% no-repeat}
+.dn-board-wrap[data-3d=on]>.dn-board{background:none}
+.dn-board-wrap>.gn-3d{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:-1}

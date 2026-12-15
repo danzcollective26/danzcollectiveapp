@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { discPosition, GROOVE_COLORS, grooveMedal, PAD_SPEED, SCRATCH_PATTERNS, scratchOffset, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_RECEPTOR_Y, type GrooveState, type SwipeDirection } from './groove'
+import { discPosition, GROOVE_COLORS, grooveMedal, initialGroove, PAD_SPEED, SCRATCH_PATTERNS, scratchOffset, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_RECEPTOR_Y, type GrooveState, type SwipeDirection } from './groove'
 
 /**
  * Vinyl Cut in real 3D (Three.js), drawn under the SVG board that keeps input, HUD, arrows and the blade trail.
@@ -16,7 +16,7 @@ const GRAVITY = 900
 
 const world = (x: number, y: number, z = 0) => new THREE.Vector3(x - W / 2, H / 2 - y, z)
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
-const chipColor = (layer: number, special?: string) => special === 'gold' ? '#f5b82a' : special === 'freeze' ? '#bff4ff' : GROOVE_COLORS[layer] ?? GROOVE_COLORS[0]
+const chipColor = (layer: number, special?: string) => special === 'gold' ? '#f5b82a' : special === 'freeze' ? '#bff4ff' : special === 'bomb' ? '#ff3b2f' : GROOVE_COLORS[layer] ?? GROOVE_COLORS[0]
 
 type Cut = { id: number; x: number; y: number; angle: number; vx: number; vy: number; size: number; layer: number; special?: string; born: number; burst?: boolean }
 type Skin = 'v0' | 'v1' | 'v2' | 'v3' | 'gold' | 'ice' | 'silver' | 'bronze'
@@ -142,7 +142,13 @@ function discShape(half?: 'a' | 'b') {
 
 const GLINT_MS = 200
 
-export type GrooveScene = { render: (game: GrooveState, calm: boolean) => void; dispose: () => void }
+/** What Destrucción hands the 3D layer each frame (its own state, read only). Angles in degrees, board coordinates. */
+export type DestructionView = {
+  elapsed: number
+  targets: { id: number; x: number; y: number; radius: number; kind: 'vinyl' | 'gold' | 'shield' | 'bomb'; layer: number; spin: number }[]
+  debris: { id: number; x: number; y: number; angle: number; born: number; side: 1 | -1; kind: 'vinyl' | 'gold' | 'shield' | 'bomb'; layer: number; radius: number }[]
+}
+export type GrooveScene = { render: (game: GrooveState, calm: boolean) => void; renderDestruction: (view: DestructionView, calm: boolean) => void; dispose: () => void }
 
 export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: () => void): GrooveScene | null {
   let renderer: THREE.WebGLRenderer
@@ -228,6 +234,8 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   if (cheap) [...faceMats.values(), ...Object.values(sideMats)].forEach(m => { m.clearcoat = 0; m.anisotropy = 0 })
   const side = (skin: Skin) => skin === 'gold' || skin === 'ice' || skin === 'silver' || skin === 'bronze' ? sideMats[skin] : sideMats.black
   const discGeo = discShape(), halfGeo = { a: discShape('a'), b: discShape('b') }
+  // Armoured records (Destrucción): a steel ring round the edge.
+  const shieldGeo = new THREE.TorusGeometry(R + 4, 5, 12, 64)
 
   // Feedback speaker: a dark cabinet with a red-lit cone.
   const speakerGeo = { box: new THREE.BoxGeometry(92, 104, 44), cone: new THREE.CylinderGeometry(30, 18, 10, 40), dust: new THREE.CylinderGeometry(9, 9, 12, 24), ring: new THREE.TorusGeometry(32, 3.2, 10, 48) }
@@ -338,7 +346,8 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const noteMesh = (i: number) => { while (notes.length <= i) { const m = new THREE.Mesh(arrowGeo, arrowMats.get('up')!); m.castShadow = true; const back = new THREE.Mesh(arrowGeo, outlineMat); back.scale.set(1.2, 1.17, .6); back.position.set(0, -1, -7); m.add(back); padGroup.add(m); notes.push(m) } return notes[i] }
 
   let disposed = false, frame = 0, skipped = 0
-  let latest: { game: GrooveState; calm: boolean } | null = null
+  let latest: { game: GrooveState; calm: boolean; dest?: DestructionView } | null = null
+  const destGame: GrooveState = { ...initialGroove(), status: 'playing' }
   let lastLives = 5, hurtAt: number | null = null, missAt: number | null = null, missDir: SwipeDirection = 'up', lastJudgement: string | undefined
   const resize = () => {
     const rect = host.getBoundingClientRect()
@@ -354,7 +363,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   function draw() {
     frame = 0
     if (disposed || !latest) return
-    const { game, calm } = latest
+    const { game, calm, dest } = latest
     // Result screen: everything else steps aside for the medal.
     const ended = game.status === 'over' || game.status === 'complete'
     const medal = ended ? grooveMedal(game) : null
@@ -364,12 +373,14 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     const seen = new Set<number>()
 
     // Flying objects.
-    const items: { id: number; x: number; y: number; age: number; layer: number; special?: string; kind: string; spin: number; size: number }[] = []
+    const items: { id: number; x: number; y: number; age: number; layer: number; special?: string; kind: string; spin: number; size: number; rot?: number }[] = []
     if (game.mode === 'cut') {
       for (const disc of game.discs) {
         const p = discPosition(disc, game.flightTime)
         items.push({ id: disc.id, x: p.x, y: p.y, age: (game.flightTime - disc.born) / 1000, layer: disc.layer, special: disc.special, kind: disc.kind === 'feedback' ? 'speaker' : skinOf(disc.layer, disc.special), spin: disc.spin, size: disc.size ?? 1 })
       }
+      // Destrucción: its own discs, gold, armoured records and red speakers, at the size the game gives them.
+      if (dest) for (const t of dest.targets) items.push({ id: t.id, x: t.x, y: t.y, age: dest.elapsed / 1000 + t.id, layer: t.layer, kind: t.kind === 'bomb' ? 'speaker' : t.kind === 'gold' ? 'gold' : t.kind === 'shield' ? `v${t.layer % 4}+shield` : `v${t.layer % 4}`, spin: t.spin, size: t.kind === 'bomb' ? t.radius / 56 : t.radius / (R * 1.12), rot: t.spin })
       if (game.status === 'ready') {
         items.push({ id: -1, x: 160, y: 330, age: idle, layer: 0, kind: 'v0', spin: 1, size: 1.3 }, { id: -2, x: 470, y: 420, age: idle + 2, layer: 1, kind: 'v1', spin: 3, size: 1.5 })
       }
@@ -378,13 +389,14 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       seen.add(item.id)
       let entry = live.get(item.id)
       if (entry && entry.kind !== item.kind) { scene.remove(entry.obj); entry = undefined }
-      if (!entry) { entry = { obj: item.kind === 'speaker' ? makeSpeaker() : makeDisc(item.kind as Skin), kind: item.kind }; if (item.kind === 'speaker') { const glow = new THREE.Sprite(glowMats.red); glow.scale.setScalar(200); glow.position.z = -30; entry.obj.add(glow) }; scene.add(entry.obj); live.set(item.id, entry) }
+      if (!entry) { entry = { obj: item.kind === 'speaker' ? makeSpeaker() : makeDisc(item.kind.split('+')[0] as Skin), kind: item.kind }; if (item.kind.endsWith('+shield')) { const ring = new THREE.Mesh(shieldGeo, sideMats.silver); ring.castShadow = true; entry.obj.add(ring) }; if (item.kind === 'speaker') { const glow = new THREE.Sprite(glowMats.red); glow.scale.setScalar(200); glow.position.z = -30; entry.obj.add(glow) }; scene.add(entry.obj); live.set(item.id, entry) }
       const o = entry.obj
       o.position.copy(world(item.x, item.y, 0))
       o.scale.setScalar(item.size * (item.kind === 'speaker' ? 1 : 1.12))
       const a = calm ? item.age * .4 : item.age, k = item.spin
       if (item.kind === 'speaker') o.rotation.set(.25 * Math.sin(a * 2.1), .5 * Math.sin(a * 1.6 + 1), .18 * Math.sin(a * 3))
       // Records tumble like thrown fruit: always readable, never edge-on.
+      else if (item.rot !== undefined) o.rotation.set(.38 * Math.sin(a * 1.7), .34 * Math.cos(a * 1.3), -item.rot * Math.PI / 180)
       else o.rotation.set(.42 * Math.sin(a * 1.9 + k), .38 * Math.cos(a * 1.4 + k * 2), -(a * 2.3 + k * .7))
     }
     for (const [id, entry] of live) if (!seen.has(id)) { scene.remove(entry.obj); live.delete(id) }
@@ -432,6 +444,9 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     // Scratch hits burst into chips of the arrow's colour (no halves, no debris on the board).
     if (game.mode === 'scratch') for (const spark of game.sparks) if ((spark.label === 'PERFECTO' || spark.label === 'BIEN') && !cuts.has(spark.id) && now - spark.born < CUT_LIFE)
       cuts.set(spark.id, { id: spark.id, x: spark.x, y: spark.y, angle: 0, vx: 0, vy: -200, size: spark.label === 'PERFECTO' ? 1.2 : .8, layer: GROOVE_COLORS.indexOf(spark.color as typeof GROOVE_COLORS[number]), born: spark.born, burst: true })
+    // Destrucción: each broken disc (one debris pair) splits like a cut record along the shot; speakers burst into red chips.
+    if (dest) for (const d of dest.debris) if (d.side === 1 && !cuts.has(d.id) && now - d.born < CUT_LIFE)
+      cuts.set(d.id, { id: d.id, x: d.x, y: d.y, angle: d.angle, vx: 0, vy: -90, size: d.radius / R, layer: d.layer, special: d.kind === 'gold' ? 'gold' : d.kind === 'bomb' ? 'bomb' : undefined, born: d.born, burst: d.kind === 'bomb' })
     for (const spark of game.sparks) if (spark.layer !== undefined && !cuts.has(spark.id) && now - spark.born < CUT_LIFE)
       cuts.set(spark.id, { id: spark.id, x: spark.x, y: spark.y, angle: spark.angle ?? 0, vx: spark.velocity?.x ?? 0, vy: spark.velocity?.y ?? -90, size: spark.size ?? 1, layer: spark.layer, special: spark.special, born: spark.born })
     for (const [id, cut] of cuts) {
@@ -559,6 +574,12 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   }
 
   return {
+    renderDestruction(view, calm) {
+      destGame.elapsed = view.elapsed
+      latest = { game: destGame, calm, dest: view }
+      if (cheap && ++skipped % 3) return
+      if (!frame) frame = requestAnimationFrame(draw)
+    },
     render(game, calm) {
       latest = { game, calm }
       // Software WebGL: draw one game frame in three (about 20 fps) so the CPU keeps up with the game itself.
@@ -569,7 +590,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       if (disposed) return
       disposed = true; cancelAnimationFrame(frame); observer.disconnect(); el.removeEventListener('webglcontextlost', lost)
       scene.traverse(obj => { if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshBasicMaterial) obj.material.dispose() })
-      ;[arrowGeo, plateGeo, rimGeo, discGeo, halfGeo.a, halfGeo.b, debrisGeo, shardGeo, streakGeo, moteGeo, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
+      ;[shieldGeo, arrowGeo, plateGeo, rimGeo, discGeo, halfGeo.a, halfGeo.b, debrisGeo, shardGeo, streakGeo, moteGeo, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
       faceMats.forEach(m => { m.map?.dispose(); m.roughnessMap?.dispose(); m.dispose() })
       ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, streakMat, moteMat, ...[...glints.values()].map(g => g.material as THREE.Material), ...arrowMats.values(), outlineMat, plateMat, rimMat, ghostMat, hotMat, missMat, medalGlowMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
       ;[...debrisTex.values(), glowTex.gold, glowTex.red, ...Object.values(medalTex), streakTex, moteMat.map!].forEach(t => t.dispose()); sharedAniso?.dispose(); sharedAniso = null
