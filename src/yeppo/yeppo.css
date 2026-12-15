@@ -516,3 +516,19 @@
 .yeppo-character.yeppo-bust .yeppo-left-leg,.yeppo-character.yeppo-bust .yeppo-right-leg,.yeppo-character.yeppo-bust .yeppo-left-foot,.yeppo-character.yeppo-bust .yeppo-right-foot{display:none}
 .yeppo-available .yeppo-chat-launcher .yeppo-character.yeppo-bust{width:78px;height:64px;margin:2px 14px 0 0}
 .yeppo-flower.yeppo-character.yeppo-classic{color:#ffe071;filter:drop-shadow(0 3px 0 #34292a) drop-shadow(0 8px 9px #0008)}
+
+/* v3: tickles, drag, voice toggle and AI tag */
+.yeppo-chat-header .yeppo-chat-presence{padding:0;min-width:44px;min-height:44px;width:44px;height:44px;display:grid;place-items:center;font-size:inherit;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.yeppo-chat-header .yeppo-chat-presence:focus-visible{outline:2px solid #dfff79;outline-offset:2px}
+.yeppo-chat-presence.yeppo-tickled .yeppo-character{animation:yeppo-tickle .9s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes yeppo-tickle{0%{transform:rotate(0) scale(1)}15%{transform:rotate(-14deg) scale(1.12,.9)}30%{transform:rotate(12deg) scale(.92,1.1)}45%{transform:rotate(-9deg) scale(1.06)}60%{transform:rotate(7deg)}80%{transform:rotate(-3deg)}100%{transform:rotate(0) scale(1)}}
+.yeppo-ai-tag{display:inline-block;margin-top:4px;font-size:9px;letter-spacing:.1em;font-weight:900;color:#dfff79;opacity:.75}
+.yeppo-options-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.yeppo-options-row>button:only-child{grid-column:1/-1}
+.yeppo-options-hint{margin:0 2px;font-size:10px;line-height:1.35;color:#fff9;font-style:italic}
+.yeppo-available .yeppo-chat-launcher{touch-action:none;-webkit-user-select:none;user-select:none}
+.yeppo-available.yeppo-dragging{z-index:120}
+.yeppo-available.yeppo-dragging .yeppo-chat-launcher{cursor:grabbing;transform:scale(1.12) rotate(-6deg);box-shadow:0 14px 30px #000a,0 0 0 3px #dfff7955;transition:transform .15s}
+.yeppo-available.yeppo-dragging .yeppo-chat-launcher svg{animation:none!important}
+.yeppo-available:not(.yeppo-dragging) .yeppo-chat-launcher{transition:transform .3s cubic-bezier(.3,1.7,.5,1)}
+@media(prefers-reduced-motion:reduce){.yeppo-chat-presence.yeppo-tickled .yeppo-character{animation:none}.yeppo-available.yeppo-dragging .yeppo-chat-launcher{transform:none}}

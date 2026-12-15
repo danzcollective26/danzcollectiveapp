@@ -74,7 +74,7 @@ test('Yeppo offers optional guided conversation and navigates to photos without 
  await page.getByRole('menuitem',{name:'HABLAR CON YEPPO'}).click()
  const dialogue=page.getByRole('dialog',{name:'Hablar con Yeppo'})
  await expect(dialogue).toBeVisible()
- await expect(dialogue.getByText(/no soy una IA generativa/i)).toBeVisible()
+ await expect(dialogue.getByText(/si mi cerebro de IA está despierto/i)).toBeVisible()
  await dialogue.getByRole('button',{name:'¿Dónde están mis fotos?'}).click()
  await expect(dialogue.getByRole('button',{name:/IR A FOTOS/})).toBeVisible()
  await dialogue.getByRole('button',{name:/IR A FOTOS/}).click()

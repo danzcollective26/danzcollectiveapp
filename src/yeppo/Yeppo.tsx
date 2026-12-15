@@ -8,6 +8,9 @@ import YeppoMenu from './YeppoMenu'
 import YeppoSays from './YeppoSays'
 import YeppoArms,{pickArmTargets} from './YeppoArms'
 import {saveYeppoPreference} from './YeppoToggle'
+import {unlockYeppoVoice,yeppoBoing,yeppoGiggle,yeppoPop} from './voice'
+import {askYeppoBrain,type BrainInvoke} from './brain'
+import {useYeppoDrag} from './useYeppoDrag'
 import {useAuth} from '../auth/AuthProvider'
 import './yeppo.css'
 import { haptic } from '../ui/haptics'
@@ -19,6 +22,7 @@ const roamMoves:readonly RoamMove[]=['stroll','sneak','dash']
 const expressions:Expression[]=['neutral','smirk','wink','surprised','sleepy','eyebrow']
 const NO_EVENTS:YeppoEvent[]=[]
 type Welcome='off'|'wait'|'arrive'|'block'|'intro'
+const TICKLE_LINES=['¡Jiji! ¡Ahí no!','¡Que me deshojo de la risa!','¡Para, para, que me salen pétalos!','¡Jajaja! ¡Eres lo peor! Otra vez.','¡Basta! Me rindo. Tú ganas, criatura.']
 const BLOCK_LINES=['¡Quieto ahí! Aquí nadie toca nada sin presentarse.','¡Ja! Manos de flor, reflejos de portero.','Que no. Primero di «hola». Educación, criatura.','Vaaale, pesadete. Pasa, pasa.']
 const reducedMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false
 const INTRO_KEY='danz-yeppo-welcome-v1'
@@ -43,6 +47,18 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
  const [thinking,setThinking]=useState(false)
  const thinkTimer=useRef(0)
  useEffect(()=>()=>window.clearTimeout(thinkTimer.current),[])
+ const askTicket=useRef(0)
+ const [tickles,setTickles]=useState(0)
+ const [tickled,setTickled]=useState(false)
+ const tickleTimer=useRef(0)
+ useEffect(()=>()=>window.clearTimeout(tickleTimer.current),[])
+ const drag=useYeppoDrag({onPick:()=>{haptic('selection');yeppoGiggle()},onDrop:()=>{haptic('tap');yeppoBoing()}})
+ // Browsers only allow sound after a tap, so the first touch on Yeppo wakes his voice.
+ useEffect(()=>{
+  const wake=(event:PointerEvent)=>{const el=event.target as Element|null;if(el?.closest?.('.yeppo,.yeppo-arm-blocker'))unlockYeppoVoice()}
+  document.addEventListener('pointerdown',wake,true)
+  return()=>document.removeEventListener('pointerdown',wake,true)
+ },[])
  // Yeppo's eyes follow the finger or the mouse, then drift back to the centre.
  useEffect(()=>{
   if(!enabled||reducedMotion())return
@@ -79,7 +95,7 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
  const [feedbackOpen,setFeedbackOpen]=useState(false)
  const [feedbackDraft,setFeedbackDraft]=useState<{category:'error'|'sugerencia'|'ayuda'|'yeppo';message:string}>({category:'sugerencia',message:''})
  const [question,setQuestion]=useState('')
- const [chat,setChat]=useState<Array<{from:'yeppo'|'visitor';text:string;destination?:YeppoDestination;label?:string;feedbackCategory?:'error'|'sugerencia'|'ayuda'|'yeppo';feedbackDraft?:string}>>([{from:'yeppo',text:'¡Epa! Soy Yeppo. Pregúntame por fotos, sellos, juegos o ropa. No soy una IA generativa todavía, pero conozco DANZ.'}])
+ const [chat,setChat]=useState<Array<{from:'yeppo'|'visitor';text:string;ai?:boolean;destination?:YeppoDestination;label?:string;feedbackCategory?:'error'|'sugerencia'|'ayuda'|'yeppo';feedbackDraft?:string}>>([{from:'yeppo',text:'¡Epa! Soy Yeppo. Pregúntame por fotos, sellos, juegos o ropa. Me sé DANZ de memoria y, si mi cerebro de IA está despierto, charlamos de lo que quieras.'}])
  const [visible,setVisible]=useState(false)
  const [roaming,setRoaming]=useState(false)
  const [roamReaction,setRoamReaction]=useState(0)
@@ -199,16 +215,37 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
   const phrase=value.trim().slice(0,300)
   if(!phrase)return
   const reply:GuideReply=yeppoGuide(phrase)
+  const history=[...chat.slice(-5).map(m=>({from:m.from,text:m.text})),{from:'visitor' as const,text:phrase}]
   setChat(previous=>[...previous.slice(-8),{from:'visitor',text:phrase}])
   setQuestion('');setThinking(true);setExpression('eyebrow')
   haptic('selection')
-  // A short "thinking" beat before answering, like a real chat partner.
   window.clearTimeout(thinkTimer.current)
-  thinkTimer.current=window.setTimeout(()=>{
+  const ticket=++askTicket.current
+  const beat=reducedMotion()?0:550
+  const deliver=(answer:GuideReply&{ai?:boolean})=>{
+   if(ticket!==askTicket.current)return
    setThinking(false)
-   setChat(previous=>[...previous,{from:'yeppo',...reply}])
-   setExpression(reply.feedbackCategory==='error'?'eyebrow':'wink')
-  },reducedMotion()?0:550)
+   setChat(previous=>[...previous,{from:'yeppo',...answer}])
+   setExpression(answer.feedbackCategory==='error'?'eyebrow':'wink')
+   yeppoPop()
+  }
+  // Sections, reports and help stay on the device. Free chat may use the AI brain.
+  const invoke:BrainInvoke|null=client&&user?(name,options)=>client.functions.invoke(name,options):null
+  if(reply.destination||reply.feedbackCategory||!invoke){thinkTimer.current=window.setTimeout(()=>deliver(reply),beat);return}
+  const started=Date.now()
+  void askYeppoBrain(invoke,history).then(text=>{
+   if(ticket!==askTicket.current)return
+   thinkTimer.current=window.setTimeout(()=>deliver(text?{text,ai:true}:reply),Math.max(0,beat-(Date.now()-started)))
+  })
+ }
+ const tickle=()=>{
+  haptic('selection');yeppoGiggle()
+  setTickled(false);window.clearTimeout(tickleTimer.current)
+  requestAnimationFrame(()=>setTickled(true))
+  tickleTimer.current=window.setTimeout(()=>setTickled(false),900)
+  setExpression(tickles%2?'wink':'surprised')
+  setChat(previous=>[...previous.slice(-8),{from:'yeppo',text:TICKLE_LINES[Math.min(tickles,TICKLE_LINES.length-1)]}])
+  setTickles(n=>n>=TICKLE_LINES.length-1?0:n+1)
  }
  const submitQuestion=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();talk(question)}
  const openChat=()=>{haptic('tap');setExpression('smirk');setChatOpen(true);setVisible(false);setRoaming(false);setRoamDemo(false);setMenu(false);setPokeTargets([])}
@@ -259,15 +296,16 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
    </aside>
  </>
  const silenced=silencedUntil>now
- if(!visible&&!chatOpen)return <aside className={`yeppo yeppo-available${silenced?' yeppo-silenced':''}${menu?' yeppo-menu-open':''}`} aria-label="Yeppo">
-   <button type="button" className="yeppo-chat-launcher" onClick={()=>{haptic('tap');setMenu(x=>!x)}} aria-label="Yeppo: hablar o silenciar" aria-expanded={menu} aria-haspopup="menu"><YeppoMascot expression={silenced?'sleepy':'smirk'} framing="bust"/>{silenced&&<span className="yeppo-zzz" aria-hidden="true">z<i>z</i><b>z</b></span>}</button>
-   {menu&&<YeppoMenu onTalk={openChat} onTurnOff={turnOff} onClose={closeMenu}/>}
+ if(!visible&&!chatOpen)return <aside ref={drag.ref} style={drag.style} className={`yeppo yeppo-available${silenced?' yeppo-silenced':''}${menu?' yeppo-menu-open':''}${drag.dragging?' yeppo-dragging':''}${drag.moved?' yeppo-moved':''}`} aria-label="Yeppo">
+   <button type="button" className="yeppo-chat-launcher" {...drag.bind} onClick={()=>{haptic('tap');setMenu(x=>!x)}} aria-label="Yeppo: hablar o silenciar" aria-expanded={menu} aria-haspopup="menu"><YeppoMascot expression={silenced?'sleepy':'smirk'} framing="bust"/>{silenced&&<span className="yeppo-zzz" aria-hidden="true">z<i>z</i><b>z</b></span>}</button>
+   {menu&&<YeppoMenu onTalk={openChat} onTurnOff={turnOff} onClose={closeMenu} drag={{moved:drag.moved,goHome:drag.reset}}/>}
  </aside>
  if(chatOpen)return <aside className="yeppo yeppo-chat-shell" aria-label="Charla con Yeppo">
    <section className="yeppo-chat-dialog" role="dialog" aria-label="Hablar con Yeppo">
-    <header className="yeppo-chat-header"><span className="yeppo-chat-presence" key={chat.length}><YeppoMascot expression={expression} talking={talking}/></span><span>YEPPO <small>GUÍA DE DANZ · SIN IA GENERATIVA</small></span><button type="button" onClick={()=>setChatOpen(false)} aria-label="Cerrar charla con Yeppo">×</button></header>
+    <header className="yeppo-chat-header"><button type="button" className={`yeppo-chat-presence${tickled?' yeppo-tickled':''}`} key={chat.length} onClick={tickle} aria-label="Hacer cosquillas a Yeppo" title="Hazme cosquillas"><YeppoMascot expression={expression} talking={talking}/></button><span>YEPPO <small>GUÍA DE DANZ · TÓCAME LA CARA</small></span><button type="button" onClick={()=>setChatOpen(false)} aria-label="Cerrar charla con Yeppo">×</button></header>
     {feedbackOpen?<YeppoFeedback page={page==='tu'?'cuenta':page} initialCategory={feedbackDraft.category} initialMessage={feedbackDraft.message} onClose={()=>setFeedbackOpen(false)}/>:<div className="yeppo-chat-messages" role="log" aria-live="polite">{chat.map((message,i)=><div key={i} className={message.from==='yeppo'?'yeppo-chat-reply':'yeppo-chat-question'}>
       <p>{message.from==='yeppo'&&i>0&&i===chat.length-1?<YeppoSays key={i} text={message.text} onTalking={setTalking} speed={16}/>:message.text}</p>
+      {message.ai&&<small className="yeppo-ai-tag" title="Respuesta generada por una IA abierta">✨ IA</small>}
       {message.destination&&<span className="yeppo-reply-point" aria-hidden="true"><YeppoMascot expression="wink" pose="point"/></span>}
       {message.destination&&onNavigate&&<button type="button" onClick={()=>{setChatOpen(false);onNavigate(message.destination!)}}>{message.label??'IR A SECCIÓN'} ↗</button>}
       {message.feedbackCategory&&<button type="button" onClick={()=>{setFeedbackDraft({category:message.feedbackCategory!,message:message.feedbackDraft??''});setFeedbackOpen(true)}}>REGISTRAR {message.feedbackCategory==='sugerencia'?'SUGERENCIA':'INCIDENCIA'} ↗</button>}
@@ -276,7 +314,7 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
     {!feedbackOpen&&<form className="yeppo-chat-form" onSubmit={submitQuestion}><label htmlFor="yeppo-question">Pregúntale algo a Yeppo</label><div><input id="yeppo-question" value={question} maxLength={300} autoComplete="off" onChange={e=>setQuestion(e.target.value)} placeholder="Fotos, juegos, sellos…" /><button type="submit" disabled={!question.trim()}>ENVIAR</button></div></form>}
     <button type="button" className="yeppo-walk-demo-launch" onClick={()=>previewWalk()}>🌸 VER A YEPPO PASEARSE ↗</button>
     <button type="button" className="yeppo-feedback-open" onClick={()=>{setFeedbackDraft({category:'sugerencia',message:''});setFeedbackOpen(x=>!x)}}>{feedbackOpen?'VOLVER A HABLAR CON YEPPO':'¿UN PROBLEMA O UNA IDEA? CUÉNTAMELO ↗'}</button>
-    <small className="yeppo-chat-disclaimer">Respuestas guiadas en este dispositivo. No escribas datos privados. Para información de fiestas, consulta la publicación oficial.</small>
+    <small className="yeppo-chat-disclaimer">Secciones y avisos se responden en este dispositivo; la charla libre puede usar una IA abierta (marcada ✨ IA). No escribas datos privados. Para información de fiestas, consulta la publicación oficial.</small>
    </section>
  </aside>
  if(visible&&roaming)return <aside className="yeppo yeppo-walkabout" data-testid="yeppo-walkabout" aria-label="Yeppo paseando por DANZ">

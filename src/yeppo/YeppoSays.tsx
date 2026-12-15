@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import {isVowel,yeppoBlip} from './voice'
 
 const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false
 
@@ -13,6 +14,8 @@ export default function YeppoSays({text,onTalking,speed=26}:{text:string;onTalki
   const id=window.setInterval(()=>{
    i=Math.min(text.length,i+1)
    setShown(i)
+   const char=text[i-1]??''
+   if(isVowel(char))yeppoBlip(char)
    if(i>=text.length){window.clearInterval(id);onTalking?.(false)}
   },speed)
   return()=>{window.clearInterval(id);onTalking?.(false)}

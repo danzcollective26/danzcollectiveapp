@@ -89,6 +89,9 @@ necesite y la solicite; no dedicarle trabajo ni activarla en esta entrega.
   Movimientos coherentes, frases breves e ingeniosas, brazos que se estiran para
   jugar con la app y respeto a la preferencia de movimiento reducido. Al tocarlo
   ofrece hablar, silenciar (15 min, 1 h, 8 h, hasta mañana) o apagarlo.
+  Se puede arrastrar, tiene voz sintetizada (sin archivos; se apaga en su menú),
+  ríe con cosquillas y, si existe `HF_TOKEN` en la función `yeppo-chat`, responde
+  la charla libre con un modelo abierto; secciones y avisos siguen siendo locales.
   Ese diseño es solo para el asistente de la app: los juegos (SEIS, Persecución,
   Arena) conservan el Yeppo clásico (`YeppoMascotClassic`, sprites de `clubArtwork`).
 

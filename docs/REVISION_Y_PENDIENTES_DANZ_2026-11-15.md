@@ -49,6 +49,7 @@ con CI 239 correcto, separado de esta rama.
 | J10 | DANZPORTER (antes DANZ Kart Mini) | Carrera local, conducción y cámaras publicadas, PR 35–41 | Tres modos, dos circuitos, piezas, daños, boxes, vista Rally y primera persona. CI 225: 246 internas, 552 de navegador y 16 offline correctas. GPU y móvil físico en T01; online y contenidos adicionales separados. |
 | PF01 | Sensación de app instalada, galería y Yeppo | Implementado en rama, no publicado | Ver sección 23. Falta prueba en teléfono físico. No cierra M02, M03, M08 ni M10. |
 | Y01 | Nuevo Yeppo (15/12/2026): flor verde de anillos, brazos que juegan con la app, presentación con broma tapando botones y menú para silenciar/apagar desde el propio Yeppo | Implementado en rama `claude/project-thread-ji9n04`, no publicado | Build, 383 internas y pruebas de navegador de Yeppo correctas. Falta prueba en teléfono físico y aprobación del propietario. Los Yeppo dibujados en canvas de Persecución/Arena siguen con el diseño anterior. |
+| Y02 | Yeppo asistente (15/12/2026): voz sintetizada al hablar (se apaga desde su menú), arrastrarlo por la pantalla, cosquillas en la charla y cerebro de IA abierta (Hugging Face) para la charla libre | Implementado en rama `claude/project-thread-ji9n04`, no publicado. La IA necesita desplegar la función `yeppo-chat` y el secreto `HF_TOKEN` | Build, 389 internas y 84 pruebas de navegador de Yeppo correctas. Sin token responde la guía local. Falta prueba en teléfono físico, despliegue de la función y aprobación del propietario. |
 
 ## 4. Lo ya publicado que debe conservarse
 
