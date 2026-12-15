@@ -2,6 +2,7 @@
  * Estado vivo de la nave: personaje, equipo, rata, cámara y efectos.
  * La economía la lleva idle-engine; aquí solo se mueve y se pinta.
  */
+import { DOG_LINES } from "../crew.ts"
 import { AVATAR_W, AVATAR_H, avatarSprite, DOG_NAMES, FOOT_X, FOOT_Y, ratSprite, specForName, type AvatarSpec, type Dir, type Pose } from "./avatar.ts"
 import { furniSprite } from "./furni.ts"
 import { RES } from "./pixel.ts"
@@ -28,6 +29,8 @@ export type Callbacks = {
 }
 
 /** Alguien que cruza la nave: repartidor o visita. */
+/** Perro que pasea: sale de su sitio, va a ver a alguien y vuelve. */
+type Pet = Mover & { name: string; zoneId: string; home: Spot; until: number; home_: boolean; met: string | null }
 type Walker = Mover & { spec: AvatarSpec; kind: "courier" | "visitor"; carry: boolean; wait: number; leaving: boolean; until: number }
 type Parcel = { fx: number; fy: number; tx: number; ty: number; born: number; ms: number; color: string }
 export type RoomTheme = { wallR: string; wallL: string; stripe: string }
@@ -66,6 +69,7 @@ export class StudioController {
   door: { zoneId: string; text: string } | null = null
   marker: { x: number; y: number; born: number } | null = null
   walkers: Walker[] = []
+  pets = new Map<string, Pet>()
   parcels: Parcel[] = []
   /** 0 de día, 1 de noche. */
   night = 0
@@ -238,6 +242,88 @@ export class StudioController {
     m.step += dt * 8
   }
 
+  /** Dónde está ahora alguien del equipo (los perros se mueven). */
+  crewPos(c: CrewDraw): { x: number; y: number } | null {
+    const pet = this.pets.get(c.name)
+    if (pet) return { x: pet.x, y: pet.y }
+    const zone = zoneById(c.zoneId)
+    return zone ? { x: zone.x + c.spot.x, y: zone.y + c.spot.y } : null
+  }
+
+  private updatePets(dt: number, now: number) {
+    const dogs = this.crew.filter((c) => c.spec.dog)
+    for (const name of [...this.pets.keys()]) if (!dogs.some((c) => c.name === name)) this.pets.delete(name)
+    for (const c of dogs) {
+      let pet = this.pets.get(c.name)
+      const zone = zoneById(c.zoneId)
+      if (!zone) continue
+      if (!pet) {
+        pet = { name: c.name, zoneId: c.zoneId, home: c.spot, x: zone.x + c.spot.x, y: zone.y + c.spot.y, path: [], dir: c.spot.dir, moving: false, step: 0, until: now + 4000 + Math.random() * 6000, home_: true, met: null }
+        this.pets.set(c.name, pet)
+      }
+      const was = pet.moving
+      this.stepMover(pet, dt, 1.7)
+      if (pet.moving) continue
+      if (was) this.petArrive(pet, now)
+      if (now < pet.until || this.reducedMotion) continue
+      this.petPlan(pet, zone.x, zone.y)
+      pet.until = now + 6000 + Math.random() * 7000
+    }
+  }
+
+  /** Elige a dónde va el perro: a ver al jugador, al otro perro, a dar una vuelta o a su sitio. */
+  private petPlan(pet: Pet, zx: number, zy: number) {
+    const from = { x: Math.round(pet.x), y: Math.round(pet.y) }
+    const other = [...this.pets.values()].find((p) => p !== pet)
+    const roll = Math.random()
+    let to: { x: number; y: number } | null = null
+    pet.met = null
+    if (!pet.home_ && roll < 0.3) to = { x: zx + pet.home.x, y: zy + pet.home.y }
+    else if (roll < 0.6 && this.currentZone) {
+      to = { x: Math.round(this.player.x), y: Math.round(this.player.y) }
+      pet.met = "you"
+    } else if (roll < 0.75 && other) {
+      to = { x: Math.round(other.x), y: Math.round(other.y) }
+      pet.met = other.name
+    } else {
+      const zone = zoneById(pet.zoneId)!
+      for (let i = 0; i < 8 && !to; i++) {
+        const tx = zone.x + Math.floor(Math.random() * zone.w)
+        const ty = zone.y + Math.floor(Math.random() * zone.d)
+        if (isWalk(this.grid, tx, ty)) to = { x: tx, y: ty }
+      }
+    }
+    if (!to || (to.x === from.x && to.y === from.y)) return
+    const path = findPath(this.grid, from, to)
+    // a quien va a ver no lo pisa: se para al lado
+    if (pet.met && path.length) path.pop()
+    if (path.length > 22) return
+    pet.path = path
+  }
+
+  private petArrive(pet: Pet, now: number) {
+    const zone = zoneById(pet.zoneId)
+    pet.home_ = Boolean(zone && Math.round(pet.x) === zone.x + pet.home.x && Math.round(pet.y) === zone.y + pet.home.y)
+    if (pet.home_) pet.dir = pet.home.dir
+    const lines = DOG_LINES[pet.name]
+    if (!lines) return
+    if (pet.met === "you" && Math.hypot(this.player.x - pet.x, this.player.y - pet.y) < 2) {
+      this.say(pet.name, pet.name, lines.player[Math.floor(Math.random() * lines.player.length)]!)
+      this.float("♥", this.currentZone, "#ff7ab8")
+    } else if (pet.met && this.pets.get(pet.met)) {
+      const other = this.pets.get(pet.met)!
+      if (Math.hypot(other.x - pet.x, other.y - pet.y) < 2) this.say(pet.name, pet.name, lines.dog[Math.floor(Math.random() * lines.dog.length)]!)
+    } else if (!pet.home_) {
+      // si pasa al lado de alguien del equipo, le saluda
+      const mate = this.crew.find((c) => !c.spec.dog && (() => {
+        const at = this.crewPos(c)
+        return at ? Math.hypot(at.x - pet.x, at.y - pet.y) < 2.2 : false
+      })())
+      if (mate && now - (this.bubbles.at(-1)?.born ?? 0) > 3000) this.say(mate.name, mate.name, `¡Hola, ${pet.name}!`)
+    }
+    pet.met = null
+  }
+
   /** Vuelve a centrar en el personaje. */
   recenter() {
     this.cam.follow = true
@@ -332,6 +418,7 @@ export class StudioController {
         this.cb.onRatArrive?.(target)
       }
     }
+    this.updatePets(dt, now)
     for (const w of this.walkers) {
       this.stepMover(w, dt, w.kind === "courier" ? 3 : 2.4)
       if (w.moving) continue
@@ -389,9 +476,9 @@ export class StudioController {
       }
     }
     for (const c of this.crew) {
-      const zone = zoneById(c.zoneId)
-      if (!zone) continue
-      const s = this.toScreen(zone.x + c.spot.x + 0.5, zone.y + c.spot.y + 0.5, 22, scale)
+      const at = this.crewPos(c)
+      if (!at) continue
+      const s = this.toScreen(at.x + 0.5, at.y + 0.5, c.spec.dog ? 12 : 22, scale)
       if (Math.abs(s.x - sx) < 9 * scale && Math.abs(s.y - sy) < 20 * scale) {
         this.cb.onCrewTap?.(c.name, c.zoneId)
         return
@@ -533,6 +620,14 @@ export class StudioController {
       if (this.posted === c.zoneId) {
         const spot = zone.work
         if (spot.x === c.spot.x && spot.y === c.spot.y) continue
+      }
+      const pet = this.pets.get(c.name)
+      if (pet) {
+        const pose: Pose = pet.moving ? "walk" : pet.home_ ? c.spot.pose : "sit"
+        const px_ = pet.x
+        const py_ = pet.y
+        list.push({ depth: px_ + py_ + 0.5, draw: () => drawAvatar(c.spec, px_, py_, pet.dir, pose, pet.step) })
+        continue
       }
       const x = zone.x + c.spot.x
       const y = zone.y + c.spot.y
@@ -733,7 +828,8 @@ export class StudioController {
     for (const c of this.crew) {
       const zone = zoneById(c.zoneId)
       if (!zone) continue
-      const s = this.toScreen(zone.x + c.spot.x + 0.5, zone.y + c.spot.y + 0.5, c.spec.dog ? 30 : 48, scale)
+      const at = this.crewPos(c)!
+      const s = this.toScreen(at.x + 0.5, at.y + 0.5, c.spec.dog ? 30 : 48, scale)
       if (this.posted === c.zoneId && zone.work.x === c.spot.x && zone.work.y === c.spot.y) continue
       if (c.progress !== null) bar(s.x, s.y - 6, c.progress, "#6ad7ff")
       if (c.tag && !overview && (c.zoneId === this.currentZone || c.zoneId === this.selected)) {
@@ -790,9 +886,7 @@ export class StudioController {
   private whoPos(who: string) {
     if (who === "you") return { x: this.player.x, y: this.player.y }
     const c = this.crew.find((m) => m.name === who)
-    const zone = c ? zoneById(c.zoneId) : null
-    if (c && zone) return { x: zone.x + c.spot.x, y: zone.y + c.spot.y }
-    return null
+    return c ? this.crewPos(c) : null
   }
 }
 

@@ -18,6 +18,8 @@ export type AvatarSpec = {
   acc?: Accessory[]
   /** Perros del colectivo: se dibujan en vez de una persona. */
   dog?: DogId
+  /** Persona bajita: el cuerpo se dibuja unos píxeles más corto. */
+  small?: boolean
 }
 
 export type DogId = "taro" | "bhanba"
@@ -61,7 +63,7 @@ export const DOG_NAMES: Record<string, DogId> = { Taro: "taro", Bhanba: "bhanba"
 
 /** Aspecto fijado a mano (provisional hasta tener descripción). */
 const NAMED_LOOKS: Record<string, Partial<AvatarSpec>> = {
-  Amanda: { gender: 1, cut: 1, acc: [], shirt: "#e94f6b" },
+  Amanda: { gender: 1, cut: 1, acc: [], shirt: "#e94f6b", small: true },
 }
 
 export function specForName(name: string, extra: Partial<AvatarSpec> = {}): AvatarSpec {
@@ -410,6 +412,17 @@ function drawDog(ctx: Ctx, id: DogId, pose: Pose, frame: number) {
   r(ctx, 7, cy - 1, 9, 1, id === "taro" ? "#e94f6b" : "#d9ff6b")
 }
 
+/** Quita filas del tronco y las piernas para que el personaje sea más bajito (pies en su sitio). */
+function shorten(ctx: Ctx) {
+  const top = ctx.getImageData(0, 0, AVATAR_W, 18)
+  const mid = ctx.getImageData(0, 20, AVATAR_W, 10)
+  const low = ctx.getImageData(0, 32, AVATAR_W, AVATAR_H - 32)
+  ctx.clearRect(0, 0, AVATAR_W, AVATAR_H)
+  ctx.putImageData(top, 0, 4)
+  ctx.putImageData(mid, 0, 22)
+  ctx.putImageData(low, 0, 32)
+}
+
 function outline(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d")!
   const { width: w, height: h } = canvas
@@ -437,7 +450,7 @@ function outline(canvas: HTMLCanvasElement) {
 const cache = new Map<string, HTMLCanvasElement>()
 
 export function specKey(s: AvatarSpec) {
-  return [s.skin, s.hair, s.cut, s.gender, s.shirt, s.mark.join(","), s.pants, s.shoes, (s.acc ?? []).join(","), s.dog ?? ""].join("|")
+  return [s.skin, s.hair, s.cut, s.gender, s.shirt, s.mark.join(","), s.pants, s.shoes, (s.acc ?? []).join(","), s.dog ?? "", s.small ? 1 : 0].join("|")
 }
 
 /** Lienzo del avatar al doble (HD). Se dibuja a AVATAR_W x AVATAR_H; los pies quedan en (FOOT_X, FOOT_Y). */
@@ -464,6 +477,7 @@ export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number,
     lctx.putImageData(img, 0, 1)
   }
   BLINK = false
+  if (s.small && !s.dog && pose !== "sit") shorten(lctx)
   outline(layer)
   if (mirror) {
     ctx.translate(AVATAR_W, 0)

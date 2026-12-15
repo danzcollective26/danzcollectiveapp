@@ -242,7 +242,7 @@ const painters: Partial<Record<FurniKind, Painter>> = {
       px(ctx, hx + 3, y0 - 5, "#b59c6e", 1, 5)
     }
     // bolsa de tela con su franja de colores
-    px(ctx, x0, y0, "#efe4cc", 13, 13)
+    px(ctx, x0, y0, "#e6dcc6", 13, 13)
     px(ctx, x0, y0, "#d6c6a3", 1, 13)
     px(ctx, x0 + 12, y0, "#f9f2e2", 1, 13)
     px(ctx, x0, y0 + 12, "#cdbb95", 13, 1)
@@ -259,8 +259,8 @@ const painters: Partial<Record<FurniKind, Painter>> = {
     px(ctx, t.x - 1, t.y - 1, METAL, 3, 2)
     const x0 = Math.round(t.x - 7)
     const y0 = Math.round(t.y + 2)
-    const sea = "#2fa7c4"
-    const seaD = "#1f7f99"
+    const sea = "#1f1f22"
+    const seaD = "#0f0f12"
     // cintura con cordón
     px(ctx, x0, y0, "#f3eee2", 15, 2)
     px(ctx, x0 + 6, y0 + 2, "#f3eee2", 1, 3)
@@ -273,7 +273,7 @@ const painters: Partial<Record<FurniKind, Painter>> = {
     px(ctx, x0 + 6, y0 + 6, seaD, 3, 1)
     px(ctx, x0, y0 + 2, seaD, 1, 10)
     px(ctx, x0 + 5, y0 + 7, seaD, 1, 5)
-    px(ctx, x0 + 14, y0 + 2, "#5cc6de", 1, 10)
+    px(ctx, x0 + 14, y0 + 2, "#3a3a40", 1, 10)
     px(ctx, x0, y0 + 11, seaD, 6, 1)
     px(ctx, x0 + 9, y0 + 11, seaD, 6, 1)
     // olas y flores
