@@ -37,6 +37,8 @@ export type Car = Point & {
   launch?: 'perfect' | 'early'
   /** OBJETOS: the item you carry, seconds of shield left, and whether the item button is still held. */
   item?: ItemKind | null; shield?: number; itemHeld?: boolean
+  /** Race time and owner of the last CHARCO that spun this kart. */
+  spun?: number; spunBy?: number
 }
 export type Race = {
   mode: KartMode; track: TrackId; phase: 'ready' | 'countdown' | 'playing' | 'paused' | 'finished'
@@ -528,9 +530,10 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       if(!car.item)track.boxes.forEach((box,i)=>{if(car.item||boxes![i]>elapsed)return;const b=boxPoint(track,box);if(Math.hypot(b.x-car.x,b.y-car.y)<KART_RADIUS+14&&Math.abs((car.z??0)-b.z)<12){boxes![i]=elapsed+BOX_RESPAWN;car={...car,item:rollItem(order.indexOf(car.id),cars.length,Math.floor(elapsed/50)*7+car.id*131+i*17)}}})
       const hitAt=drops!.findIndex(d=>Math.hypot(d.x-car.x,d.y-car.y)<KART_RADIUS+10&&Math.abs((car.z??0)-d.z)<12&&!(d.owner===car.id&&d.until-elapsed>CHARCO_MS-900))
       if(hitAt<0)return car
+      const hitOwner=drops![hitAt].owner
       drops!.splice(hitAt,1)
       if((car.shield??0)>0)return {...car,shield:0}
-      return {...car,speed:car.speed*.45,angle:car.angle+(car.id%2?.9:-.9),steering:0,drifting:false,charge:0,boosting:0}
+      return {...car,speed:car.speed*.45,angle:car.angle+(car.id%2?.9:-.9),steering:0,drifting:false,charge:0,boosting:0,spun:elapsed,spunBy:hitOwner}
     })
   }
   cars=cars.map(car=>{

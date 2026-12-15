@@ -17,6 +17,7 @@ import { createRace, startRace, pauseRace, stepRace, raceOrder, withCrew, TRACKS
 import '../versusControls.css'
 import { recordResult } from './unlocks'
 import { createGhostRecorder, crewGhost, readGhost, saveGhost } from './ghost'
+import { raceCallout } from './callouts'
 import { friendGhostFor, setFriendGhost, type FriendGhost } from './ghostShare'
 import { CUPS, buyUpgrade, nextEvent, readCareer, recordCareerRace, saveCareer, startCup, type Career, type CareerOutcome } from './career'
 import type { CareerAction } from './KartCareer'
@@ -35,9 +36,12 @@ export default function KartMini({onBack}:{onBack:()=>void}){
   const inputs=useRef(freshInputs()),keys=useRef(new Set<string>()),audio=useRef<KartAudio|null>(null)
   const [settingsOpen,setSettingsOpen]=useState(false),[newBest,setNewBest]=useState(false),[unlocked,setUnlocked]=useState<string[]>([]),[renderMode,setRenderMode]=useState('3d')
   const renderer=useRef<ReturnType<typeof createKartRenderer>|null>(null),host=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null)
+  const callout=useRef({text:'',until:0})
   const [ready,setReady]=useState(false),[error,setError]=useState(''),[retry,setRetry]=useState(0),[headsReady,setHeadsReady]=useState(0)
   const [studio,setStudioState]=useState(()=>new URLSearchParams(window.location.search).get('estudio')==='cabezon')
   const setStudio=(open:boolean)=>{const url=new URL(window.location.href);if(open)url.searchParams.set('estudio','cabezon');else url.searchParams.delete('estudio');try{window.history.replaceState(window.history.state,'',url)}catch{/* The screen still opens. */}setStudioState(open)}
+  const [crewMs,setCrewMs]=useState<number|null>(null)
+  useEffect(()=>{let live=true;setCrewMs(null);if(hud.mode==='time')void crewGhost(hud.track,Boolean(hud.reverse)).then(g=>{if(live)setCrewMs(g.ms)});return()=>{live=false}},[hud.mode,hud.track,hud.reverse])
   const [best,setBest]=useState(()=>readKartBest(recordKey({track:'dock',reverse:preferences.reverse}),preferences.builds[0]))
   const duel=hud.mode==='duel',active=hud.phase==='playing',moving=active||hud.phase==='countdown'
   const camera=effectiveCamera(preferences.camera,hud.mode),cockpit=camera==='cockpit'
@@ -89,7 +93,11 @@ export default function KartMini({onBack}:{onBack:()=>void}){
         return {...input,vector,turn:firstPerson?cockpitSteering(input.vector,turn):turn,throttle:preferencesRef.current.autoThrottle||input.throttle===1||keys.current.has(id===0?'w':'ArrowUp')?1:0,drift:input.drift||keys.current.has(id===0?'f':'l'),brake:input.brake||keys.current.has(id===0?'s':'ArrowDown')}
       })
       inputs.current.forEach(input=>{input.pit=false;input.item=false})
-      const previous=state.current,next=stepRace(previous,control,dt);state.current=next;publish+=dt;if(audio.current)audio.current.musicOn=preferencesRef.current.music;audio.current?.tick(next,preferencesRef.current.sound)
+      const previous=state.current,next=stepRace(previous,control,dt);state.current=next
+      // One short line at a time: CHARCOS and items always, overtakes only when the last line has gone.
+      const call=raceCallout(previous,next);if(call&&(call.includes('CHARCO')||call.startsWith('TIENES')||next.elapsed>callout.current.until+600))callout.current={text:call,until:next.elapsed+2200}
+      if(next.phase==='countdown')callout.current={text:'',until:0}
+      publish+=dt;if(audio.current)audio.current.musicOn=preferencesRef.current.music;audio.current?.tick(next,preferencesRef.current.sound)
       if(next.phase==='finished'&&!recorded&&next.mode==='time'&&next.cars[0].finishedAt!==null){recorded=true;if(saveKartBest(recordKey(next),next.cars[0].finishedAt,next.cars[0].build)){setBest(next.cars[0].finishedAt);setNewBest(true)}
         recorder.sample(next);if(saveGhost(recordKey(next),recorder.finish(next.cars[0].finishedAt,next.cars[0].build.color)))state.current={...state.current,ghost:readGhost(recordKey(next))}}
       if(next.mode==='time'&&next.phase==='playing')recorder.sample(next)
@@ -145,8 +153,9 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       {hud.phase==='countdown'&&<div className="kart-countdown" role="status">{Math.max(1,Math.ceil(hud.countdown/1000))}<small>{preferences.autoThrottle?'AL VERDE, SALIMOS.':'PISA GAS JUSTO ANTES DEL VERDE.'}</small></div>}
       {hud.phase==='playing'&&hud.elapsed<1600&&p1.launch&&!(p1.launch==='early'&&preferences.autoThrottle)&&<div className={`kart-launch is-${p1.launch}`} role="status">{p1.launch==='perfect'?'¡SALIDA PERFECTA!':'DEMASIADO PRONTO'}</div>}
       {hud.phase==='playing'&&lastLapBanner&&<div className="kart-launch is-final" role="status">ÚLTIMA VUELTA</div>}
+      {hud.phase==='playing'&&!lastLapBanner&&callout.current.until>hud.elapsed&&<div className="kart-callout" role="status">{callout.current.text}</div>}
     </GameSurface>{controller(0)}</div>
     <footer className="kart-foot" aria-hidden={!moving}>{hud.mode==='time'?`CONTRARRELOJ · ${buildName(p1.build)}`:hud.mode==='career'?`MODO CARRERA · ${CUPS[nextEvent(career).cup].name}`:'CARRERA LOCAL · SIN DANZPOINTS'}<span>GAS acelera · FRENO detiene · DERRAPE también da gas · BOXES repara</span></footer>
-    {!moving&&<KartMenu race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);if('reverse' in change||'items' in change)choose(hud.mode,hud.track)}} onReset={()=>choose(hud.mode,hud.track)} onStudio={setStudio} onFriend={friend}/>}
+    {!moving&&<KartMenu race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);if('reverse' in change||'items' in change)choose(hud.mode,hud.track)}} onReset={()=>choose(hud.mode,hud.track)} onStudio={setStudio} onFriend={friend} medals={{crewMs,best}}/>}
   </section>
 }

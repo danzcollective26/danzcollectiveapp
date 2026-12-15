@@ -30,3 +30,8 @@ test('LA CREW sets a finishing ghost on every course direction',async()=>{
   assert.equal(ghost.label,'LA CREW');assert.ok(ghost.ms>20000&&ghost.ms<90000);assert.ok(ghost.samples.length/3>=Math.floor(ghost.ms/GHOST_STEP))
   assert.equal(await crewGhost('speedway',true),ghost,'simulated once per course')
 })
+test('MEDALLAS: bronze beats LA CREW, silver 5% faster, gold 10% faster',async()=>{
+  const { medalFor, medalTimes } = await import('../src/arcade/kart/ghost.ts')
+  assert.deepEqual(medalTimes(40000).map(m=>m.ms),[36000,38000,40000])
+  assert.equal(medalFor(35999,40000),'oro');assert.equal(medalFor(37000,40000),'plata');assert.equal(medalFor(40000,40000),'bronce');assert.equal(medalFor(40010,40000),null);assert.equal(medalFor(null,40000),null)
+})

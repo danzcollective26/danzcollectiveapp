@@ -59,3 +59,12 @@ export function crewGhost(track: TrackId, reverse: boolean, slice = 6): Promise<
   })
   crewCache.set(key, run); return run
 }
+
+/** v8 MEDALLAS (contrarreloj): beat LA CREW for bronze, 5% faster for silver, 10% faster for gold. */
+export type Medal = 'oro' | 'plata' | 'bronce'
+export const MEDAL_CUTS: [Medal, number][] = [['oro', .9], ['plata', .95], ['bronce', 1]]
+export function medalTimes(crewMs: number) { return MEDAL_CUTS.map(([medal, cut]) => ({ medal, ms: Math.floor(crewMs*cut/10)*10 })) }
+export function medalFor(ms: number | null, crewMs: number | null): Medal | null {
+  if (ms === null || crewMs === null) return null
+  return medalTimes(crewMs).find(m => ms <= m.ms)?.medal ?? null
+}

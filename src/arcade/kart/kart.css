@@ -100,3 +100,13 @@
 .kart-game .kart-control-meta>.item-escudo{background:#82dadd}
 @media (prefers-reduced-motion:no-preference){.kart-game .kart-control-meta>.kart-item{animation:kart-item-pulse .9s ease-in-out infinite alternate}}
 @keyframes kart-item-pulse{to{filter:brightness(1.25)}}
+/* v8 callouts: items, CHARCOS and rivals' lines, under the launch banners */
+.kart-callout{position:absolute;left:50%;top:34%;transform:translateX(-50%);z-index:4;pointer-events:none;max-width:92%;padding:6px 12px;border-radius:8px;background:#0b1f27d9;color:#fff4dc;font:900 clamp(12px,3.4vw,18px)/1.15 system-ui,sans-serif;letter-spacing:.04em;text-align:center}
+@media (prefers-reduced-motion:no-preference){.kart-callout{animation:kart-launch .35s ease-out}}
+/* v8 MEDALLAS */
+.kart-medals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kart-medals span{display:grid;gap:2px;padding:6px;border-radius:8px;border:1px solid #ffffff22;text-align:center;font-size:12px;opacity:.7}
+.kart-medals b{font-size:10px;letter-spacing:.1em}
+.kart-medals .medal-oro b{color:#f3c64b}.kart-medals .medal-plata b{color:#cfd8dc}.kart-medals .medal-bronce b{color:#d28b54}
+.kart-medals span.is-won{opacity:1;border-color:currentColor;background:#ffffff10}
+.kart-medal-result{margin:4px 0;font:900 13px system-ui;letter-spacing:.06em;color:#f3c64b}
