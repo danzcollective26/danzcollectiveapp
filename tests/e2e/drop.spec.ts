@@ -51,7 +51,7 @@ test('the first upgrade of a tower offers two branches and the level dots take t
   await page.locator('.drop-pad').first().click()
   await expect(game).toHaveAttribute('data-money', '60')
   await page.locator('.drop-pad').first().click()
-  const picker = page.getByRole('dialog', { name: 'Mejorar ALTAVOZ' })
+  const picker = page.getByRole('dialog', { name: 'Mejorar CAÑÓN BAFLE' })
   await expect(picker.getByRole('button', { name: /SUBWOOFER/ })).toBeVisible()
   await picker.getByRole('button', { name: /LINE ARRAY/ }).click()
   await expect(picker).toHaveCount(0)

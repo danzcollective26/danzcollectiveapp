@@ -34,9 +34,9 @@ export const PADS: Point[] = [
   { x: 330, y: 585 }, { x: 600, y: 585 }, { x: 420, y: 760 }, { x: 100, y: 745 }, { x: 380, y: 880 }, { x: 610, y: 330 },
 ]
 export const DEFENSES: Record<DefenseType, { name: string; cost: number; range: number; damage: number; cooldown: number; note: string }> = {
-  altavoz: { name: 'ALTAVOZ', cost: 50, range: 125, damage: 2.2, cooldown: 800, note: 'Un objetivo, mucho daño' },
-  luz: { name: 'LUZ ESTROBO', cost: 70, range: 95, damage: .85, cooldown: 1000, note: 'Daña a todos en su radio' },
-  barrera: { name: 'BARRERA', cost: 40, range: 90, damage: 0, cooldown: 0, note: 'Frena a la mitad' },
+  altavoz: { name: 'CAÑÓN BAFLE', cost: 50, range: 125, damage: 2.2, cooldown: 800, note: 'Dispara por el woofer: un objetivo, mucho daño' },
+  luz: { name: 'MORTERO BOMBO', cost: 70, range: 95, damage: .85, cooldown: 1000, note: 'Cada golpe de bombo es una onda que daña a todos en su radio' },
+  barrera: { name: 'AMPLI ALAMBRADA', cost: 40, range: 90, damage: 0, cooldown: 0, note: 'Amplis con alambre de cuerdas de guitarra: frena a la mitad' },
 }
 export const ENEMIES: Record<EnemyType, { name: string; hp: number; speed: number; reward: number }> = {
   waterparty: { name: 'WATER PARTY', hp: 6, speed: 46, reward: 8 },
@@ -76,8 +76,8 @@ const hpFor = (type: EnemyType, wave: number, difficulty: DropDifficulty = 'norm
 /** Upgrade paths (block 4, as in Bloons TD 6): from level 2 each defense follows one of two branches. */
 export const BRANCHES: Record<DefenseType, Record<DefenseBranch, { name: string; note: string }>> = {
   altavoz: { a: { name: 'SUBWOOFER', note: 'Más daño por golpe' }, b: { name: 'LINE ARRAY', note: 'Más alcance y cadencia' } },
-  luz: { a: { name: 'ESTROBO BLANCO', note: 'Más daño en el área' }, b: { name: 'LÁSER', note: 'Más alcance y cadencia' } },
-  barrera: { a: { name: 'VALLA DOBLE', note: 'Frena todavía más' }, b: { name: 'CORDÓN VIP', note: 'Cubre más pista' } },
+  luz: { a: { name: 'DOBLE BOMBO', note: 'Más daño en el área' }, b: { name: 'GONG DE ASEDIO', note: 'Más alcance y cadencia' } },
+  barrera: { a: { name: 'CUERDAS DE ACERO', note: 'Frena todavía más' }, b: { name: 'MURO DE AMPLIS', note: 'Cubre más pista' } },
 }
 export const defenseStats = (d: Defense) => {
   const base = DEFENSES[d.type], n = d.level - 1

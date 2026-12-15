@@ -101,7 +101,7 @@ test('upgrade branches: the first upgrade picks a path, later ones keep it, and 
   assert.ok(sa.damage > sb.damage, 'SUBWOOFER hits harder'); assert.ok(sb.range > sa.range && sb.cooldown < sa.cooldown, 'LINE ARRAY reaches further and fires faster')
   const wa = defenseStats(upgradeDefense(upgradeDefense(built('barrera'), 0, 'a'), 0, 'a').defenses[0]), wb = defenseStats(upgradeDefense(upgradeDefense(built('barrera'), 0, 'b'), 0, 'b').defenses[0])
   assert.ok(wa.slow < wb.slow && wb.range > wa.range)
-  assert.equal(BRANCHES.luz.b.name, 'LÁSER')
+  assert.equal(BRANCHES.luz.b.name, 'GONG DE ASEDIO')
   // Tapping again without choosing (old behaviour) still upgrades along branch a.
   assert.equal(buildDefense(built('luz'), 0, 'luz').defenses[0].branch, 'a')
 })

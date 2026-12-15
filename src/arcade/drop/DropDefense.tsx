@@ -18,7 +18,7 @@ const better = (a: DropRecord, b?: DropRecord) => !b || (a.won !== b.won ? a.won
 function readRecords(): Partial<Record<DropDifficulty, DropRecord>> { try { return JSON.parse(localStorage.getItem(RECORDS) ?? '{}') ?? {} } catch { return {} } }
 function readMode(): DropDifficulty { try { const saved = localStorage.getItem(LAST_MODE); return saved === 'tranquila' || saved === 'lleno' ? saved : 'normal' } catch { return 'normal' } }
 const recordLabel = (r?: DropRecord) => !r ? 'Sin jugar' : r.won ? `Récord ${r.lives} de aforo` : `Hasta oleada ${r.wave}`
-const ENEMY_SIZE: Record<EnemyType, number> = { waterparty: 15, guysong: 15, tentacion: 20, hippies: 12, multipasao: 15 }
+const ENEMY_SIZE: Record<EnemyType, number> = { waterparty: 15, guysong: 14, tentacion: 19, hippies: 12, multipasao: 16 }
 
 /** DROP DEFENSE: la culpa es de Mike. Tap a pad to build the selected defense or upgrade it. */
 export default function DropDefense({ onBack }: { onBack: () => void }) {
@@ -103,7 +103,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       help={<><h2>EL AFORO ES SAGRADO.</h2>
         <p>Los colados entran por la <b>PUERTA</b> y van a por la <b>ZONA VIP</b>. Cada uno que llega te quita uno de aforo. Si llega a cero, se acabó la noche.</p>
         <p>Elige abajo una defensa y toca una placa para montarla. Toca otra vez para mejorarla: la primera mejora te deja elegir entre dos ramas.</p>
-        <p><b>ALTAVOZ:</b> mucho daño a uno. <b>LUZ ESTROBO:</b> daña a todos en su radio. <b>BARRERA:</b> no daña, frena.</p>
+        <p><b>CAÑÓN BAFLE:</b> un bafle convertido en cañón, mucho daño a uno. <b>MORTERO BOMBO:</b> cada golpe es una onda que daña a todos en su radio. <b>AMPLI ALAMBRADA:</b> no daña, pero frena a todo el que pasa.</p>
         <p>Cada colado frenado carga a <b>MIKE</b>. Suéltalo y lo para todo unos segundos; cada vez que lo usas sube de nivel.</p>
         <p>El <b>MULTIPASAO</b> se parte en dos hippies al caer. La <b>TENTACIÓN</b> es lenta, pero aguanta mucho.</p>
         <details><summary>TECLADO</summary><small>1, 2 y 3 eligen defensa · N llama la siguiente oleada · M suelta a Mike · F cambia a ×2 · Espacio pausa · Esc pausa y vuelve al menú.</small></details></>}/>
@@ -136,7 +136,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
           return <line key={`shot-${d.pad}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="drop-shot"/>
         })}
         {game.enemies.map(e => {
-          const p = pointAt(e.distance), big = ENEMY_SIZE[e.type], size = big * 3.4, top = big * 1.1 - size
+          const p = pointAt(e.distance), big = ENEMY_SIZE[e.type], size = big * 5, top = big * 1.2 - size
           return <g key={e.id} transform={`translate(${p.x} ${p.y})`} className={`drop-enemy drop-enemy-${e.type}${e.stunUntil > game.elapsed ? ' is-stunned' : ''}`}>
             <ellipse cy={big * .8} rx={big} ry={big * .35} fill="#0009"/>
             {e.stunUntil > game.elapsed && <ellipse cy={big * .8} rx={big * 1.25} ry={big * .5} className="drop-stun"/>}
@@ -149,7 +149,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     </GameSurface>
     <p className="drop-message" role="status">{game.phase === 'build' ? `${game.message} · Siguiente oleada en ${Math.ceil((game.buildEndsAt - game.elapsed) / 1000)} s` : game.message}</p>
     <div className="drop-controls">
-      <div className="drop-picker" role="group" aria-label="Defensa a montar">{TYPES.map((t, i) => <button key={t} type="button" aria-pressed={selected === t} onClick={() => setSelected(t)}><svg viewBox="-40 -52 80 80" aria-hidden="true"><DefenseArt type={t} level={0} firing={false}/></svg><span>{DEFENSES[t].name}<small>{DEFENSES[t].cost} · {i + 1}</small></span></button>)}</div>
+      <div className="drop-picker" role="group" aria-label="Defensa a montar">{TYPES.map((t, i) => <button key={t} type="button" aria-pressed={selected === t} onClick={() => setSelected(t)}><svg viewBox="-50 -66 100 100" aria-hidden="true"><DefenseArt type={t} level={0} firing={false}/></svg><span>{DEFENSES[t].name}<small>{DEFENSES[t].cost} · {i + 1}</small></span></button>)}</div>
       <div className="drop-actions">
         <button type="button" className="drop-fast" aria-pressed={fast} onClick={() => setFast(value => !value)} aria-label={fast ? 'Velocidad normal' : 'Acelerar a doble velocidad'}>{fast ? '×2' : '×1'}</button>
         <button type="button" className="drop-next" disabled={game.phase !== 'build'} onClick={() => commit(callWave(state.current))}>SIGUIENTE OLEADA</button>
@@ -178,7 +178,7 @@ function DefenseArt({ type, level, firing, branch }: { type: DefenseType; level:
   return <g className={`drop-art drop-art-${type}${firing ? ' is-firing' : ''}`}>
     {firing && type === 'luz' && <circle r="34" fill="#ffd0e4" opacity=".4"/>}
     {firing && type === 'altavoz' && <circle r="30" className="drop-pulse"/>}
-    <image href={`${ART}${DEFENSE_ART[type]}.webp`} x="-42" y="-54" width="84" height="84"/>
+    <image href={`${ART}${DEFENSE_ART[type]}.webp`} x="-55" y="-72" width="110" height="110"/>
     <Level n={level} color={branch === 'b' ? '#2fd3e0' : '#d9ff6b'}/>
   </g>
 }

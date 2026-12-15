@@ -82,3 +82,5 @@
 .drop-lobby-settings{display:grid;gap:10px}
 .drop-lobby-note{margin:0;font-size:13px;line-height:1.4}
 .drop-menu{background:transparent!important;font-size:11px!important}
+/* D-ART v2 names are longer: let them wrap inside the picker. */
+.drop-picker button span{font-size:9px;overflow-wrap:anywhere}
