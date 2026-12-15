@@ -65,9 +65,14 @@ export default function KartMini({onBack}:{onBack:()=>void}){
   const actions=useRef({pause,exit,honk});actions.current={pause,exit,honk}
   const choose=(mode:KartMode,track:TrackId)=>{clear();sync(grid(mode,track,preferencesRef.current,careerRef.current));setBest(readKartBest(recordKey({track,reverse:preferencesRef.current.reverse}),preferencesRef.current.builds[0]))}
   // A friend's ghost (by code) takes over CONTRARRELOJ on its own circuit and direction, for this session only.
-  const friend=(f:FriendGhost|null)=>{setFriendGhost(f);if(!f){choose('time',state.current.track);return}
+  // The friend's direction is borrowed, not kept: dropping the ghost puts your own SENTIDO back.
+  const ownReverse=useRef<boolean|null>(null)
+  const setReverse=(reverse:boolean)=>{if(reverse!==preferencesRef.current.reverse){const next={...preferencesRef.current,reverse};preferencesRef.current=next;setPreferences(next)}}
+  const friend=(f:FriendGhost|null)=>{setFriendGhost(f)
+    if(!f){if(ownReverse.current!==null){setReverse(ownReverse.current);ownReverse.current=null}choose('time',state.current.track);return}
     const reverse=f.course.endsWith('-r'),track=f.course.replace(/-r$/,'') as TrackId
-    if(reverse!==preferencesRef.current.reverse){const next={...preferencesRef.current,reverse};preferencesRef.current=next;setPreferences(next)}
+    if(ownReverse.current===null)ownReverse.current=preferencesRef.current.reverse
+    setReverse(reverse)
     choose('time',track)}
   const configure=(player:0|1,build:KartBuild)=>{
     const builds:[KartBuild,KartBuild]=[...preferencesRef.current.builds];builds[player]=build
@@ -92,14 +97,15 @@ export default function KartMini({onBack}:{onBack:()=>void}){
         const vector=firstPerson?undefined:input.vector&&(view.current.duel?worldVector(input.vector,id as 0|1,view.current.landscape):input.vector)
         return {...input,vector,turn:firstPerson?cockpitSteering(input.vector,turn):turn,throttle:preferencesRef.current.autoThrottle||input.throttle===1||keys.current.has(id===0?'w':'ArrowUp')?1:0,drift:input.drift||keys.current.has(id===0?'f':'l'),brake:input.brake||keys.current.has(id===0?'s':'ArrowDown')}
       })
-      inputs.current.forEach(input=>{input.pit=false;input.item=false})
       const previous=state.current,next=stepRace(previous,control,dt);state.current=next
+      // Edge presses (boxes, item) live until a physics step has read them: a frame with no step keeps them.
+      if(next.elapsed!==previous.elapsed||next.phase!=='playing')inputs.current.forEach(input=>{input.pit=false;input.item=false})
       // One short line at a time: CHARCOS and items always, overtakes only when the last line has gone.
       const call=raceCallout(previous,next);if(call&&(call.includes('CHARCO')||call.startsWith('TIENES')||next.elapsed>callout.current.until+600))callout.current={text:call,until:next.elapsed+2200}
       if(next.phase==='countdown')callout.current={text:'',until:0}
       publish+=dt;if(audio.current)audio.current.musicOn=preferencesRef.current.music;audio.current?.tick(next,preferencesRef.current.sound)
       if(next.phase==='finished'&&!recorded&&next.mode==='time'&&next.cars[0].finishedAt!==null){recorded=true;if(saveKartBest(recordKey(next),next.cars[0].finishedAt,next.cars[0].build)){setBest(next.cars[0].finishedAt);setNewBest(true)}
-        recorder.sample(next);if(saveGhost(recordKey(next),recorder.finish(next.cars[0].finishedAt,next.cars[0].build.color)))state.current={...state.current,ghost:readGhost(recordKey(next))}}
+        recorder.sample(next);if(saveGhost(recordKey(next),recorder.finish(next.cars[0].finishedAt,next.cars[0].build.color)))state.current={...state.current,ghost:friendGhostFor(recordKey(next))??readGhost(recordKey(next))}}
       if(next.mode==='time'&&next.phase==='playing')recorder.sample(next)
       if(next.phase==='countdown'){recorded=false;counted=false;recorder.reset()}
       // Results unlock garage cosmetics (local only, no DANZPOINTS).
@@ -156,6 +162,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       {hud.phase==='playing'&&!lastLapBanner&&callout.current.until>hud.elapsed&&<div className="kart-callout" role="status">{callout.current.text}</div>}
     </GameSurface>{controller(0)}</div>
     <footer className="kart-foot" aria-hidden={!moving}>{hud.mode==='time'?`CONTRARRELOJ · ${buildName(p1.build)}`:hud.mode==='career'?`MODO CARRERA · ${CUPS[nextEvent(career).cup].name}`:'CARRERA LOCAL · SIN DANZPOINTS'}<span>GAS acelera · FRENO detiene · DERRAPE también da gas · BOXES repara</span></footer>
-    {!moving&&<KartMenu race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);if('reverse' in change||'items' in change)choose(hud.mode,hud.track)}} onReset={()=>choose(hud.mode,hud.track)} onStudio={setStudio} onFriend={friend} medals={{crewMs,best}}/>}
+    {!moving&&<KartMenu race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);// Paused: never wipe the race in progress; the change applies to the next one.
+      if(('reverse' in change||'items' in change)&&hud.phase!=='paused')choose(hud.mode,hud.track)}} onReset={()=>choose(hud.mode,hud.track)} onStudio={setStudio} onFriend={friend} medals={{crewMs,best}}/>}
   </section>
 }

@@ -257,7 +257,7 @@ function addItems(scene:THREE.Scene,track:Track,karts:THREE.Object3D[],reduced:b
   const bubbleMaterial=new THREE.MeshBasicMaterial({color:'#82dadd',transparent:true,opacity:.22,depthWrite:false})
   const bubbles=karts.map(k=>{const m=mesh(new THREE.SphereGeometry(26,16,12),bubbleMaterial,0,10,0);m.castShadow=false;m.visible=false;k.add(m);return m})
   return (s:Race,now:number)=>{
-    boxes.forEach((m,i)=>{m.visible=(s.boxes?.[i]??0)<=s.elapsed;if(!reduced){m.rotation.y=now*.002+i;m.rotation.x=.4;m.position.y=boxPoint(track,track.boxes[i]).z+16+Math.sin(now*.004+i)*2}})
+    boxes.forEach((m,i)=>{m.visible=Boolean(s.items)&&(s.boxes?.[i]??Infinity)<=s.elapsed;if(!reduced){m.rotation.y=now*.002+i;m.rotation.x=.4;m.position.y=boxPoint(track,track.boxes[i]).z+16+Math.sin(now*.004+i)*2}})
     drops.forEach((m,i)=>{const d=s.drops?.[i];m.visible=Boolean(d);if(d)m.position.set(d.x-500,d.z+5.5,d.y-360)})
     bubbles.forEach((m,i)=>{const on=(s.cars[i]?.shield??0)>0;m.visible=on;if(on&&!reduced)m.scale.setScalar(1+Math.sin(now*.01)*.05)})
   }
@@ -652,7 +652,8 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     const label=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(256,64,c=>{c.fillStyle='#0b2029d9';c.fillRect(0,0,256,64);c.fillStyle=color;c.font='900 37px Arial';c.textAlign='center';c.fillText(racerName(read().mode,id),128,45)}),depthTest:false}));label.scale.set(39,10,1);scene.add(label)
     return {...model,label,previousAngle:car.angle,lastHealth:1,lastImpacts:0,burstAt:-10000}
   })
-  const items=read().items?addItems(scene,course,cars.map(c=>c.root),reduced.matches):null
+  // Always built: the race state (s.items) decides visibility, so toggling OBJETOS needs no rebuild.
+  const items=addItems(scene,course,cars.map(c=>c.root),reduced.matches)
   const marks=new Float32Array(256*6),markGeometry=new THREE.BufferGeometry();markGeometry.setAttribute('position',new THREE.BufferAttribute(marks,3));markGeometry.setDrawRange(0,0)
   const skid=new THREE.LineSegments(markGeometry,new THREE.LineBasicMaterial({color:'#111b23',transparent:true,opacity:.55,depthWrite:false}));skid.frustumCulled=false;scene.add(skid)
   let markIndex=0,markCount=0;const lastMarks:(THREE.Vector3|null)[]=read().cars.map(()=>null)

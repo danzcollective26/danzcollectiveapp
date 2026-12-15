@@ -199,6 +199,7 @@ test('OBJETOS: boxes give an item, TURBO boosts, ESCUDO soaks a hit and a CHARCO
   // The leader rarely gets a turbo, last place mostly does.
   const share=(rank:number)=>[...Array(400).keys()].filter(n=>rollItem(rank,4,n)==='turbo').length
   assert.ok(share(3)>share(0)+100)
+  assert.ok([...Array(400).keys()].filter(n=>rollItem(0,4,n)==='escudo').length<120,'the leader seldom gets a shield')
   const track=TRACKS.dock,box=track.boxes[1],p=boxPoint(track,box),t=box.at
   let s:Race={...createRace('race','dock'),phase:'playing',countdown:0}
   const pose=(extra:object)=>({...s.cars[0],x:p.x,y:p.y,angle:trackPoint(track,t).angle,progress:t,distance:t,speed:100,...extra})

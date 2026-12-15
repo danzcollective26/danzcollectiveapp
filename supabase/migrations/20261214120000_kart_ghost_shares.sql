@@ -11,6 +11,8 @@
 
 begin;
 
+create extension if not exists pgcrypto with schema extensions;
+
 create table if not exists danz_private.kart_ghost_shares (
   code text primary key check (code ~ '^[A-HJ-NP-Z2-9]{6}$'),
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -39,14 +41,21 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare u uuid := danz_private.kart_member(); c text; alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; tries integer := 0; row danz_private.kart_ghost_shares;
 begin
   if u is null then raise exception 'Sign in to share' using errcode = '42501'; end if;
-  if p_samples is null or jsonb_typeof(p_samples) <> 'array'
-     or exists (select 1 from jsonb_array_elements(p_samples) e where jsonb_typeof(e) <> 'number' or abs((e #>> '{}')::numeric) > 100000)
+  if p_course is null or p_course !~ '^(dock|backstage|speedway|vinilo|terraza|ocho|cuesta)(-r)?$'
+     or p_ms is null or p_ms not between 10000 and 600000
+  then raise exception 'Invalid course or time' using errcode = '22023'; end if;
+  -- One [x, y, angle] sample every 100 ms of race time (capped at 1900): the run must match its time.
+  if p_samples is null or jsonb_typeof(p_samples) <> 'array' or pg_column_size(p_samples) > 200000
+     or jsonb_array_length(p_samples) % 3 <> 0
+     or abs(jsonb_array_length(p_samples) / 3 - least(1900, p_ms / 100)) > 20
+     or exists (select 1 from jsonb_array_elements(p_samples) e where jsonb_typeof(e) <> 'number' or abs((e #>> '{}')::numeric) > 5000)
   then raise exception 'Invalid ghost' using errcode = '22023'; end if;
   delete from danz_private.kart_ghost_shares where expires_at < clock_timestamp();
   select code into c from danz_private.kart_ghost_shares where user_id = u and course = p_course;
   if c is null then
     loop
-      c := (select string_agg(substr(alphabet, 1 + floor(random() * 32)::integer, 1), '') from generate_series(1, 6));
+      -- Cryptographic randomness (pgcrypto lives in the extensions schema on Supabase); 256 % 32 = 0, so no bias.
+      c := (select string_agg(substr(alphabet, 1 + get_byte(b, i) % 32, 1), '' order by i) from (select extensions.gen_random_bytes(6) as b) r, generate_series(0, 5) i);
       exit when not exists (select 1 from danz_private.kart_ghost_shares where code = c);
       tries := tries + 1; if tries > 8 then raise exception 'Try again' using errcode = '40001'; end if;
     end loop;

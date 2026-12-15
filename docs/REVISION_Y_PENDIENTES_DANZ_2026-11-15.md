@@ -696,6 +696,9 @@ contrarreloj): **no aplicada**. Tabla `danz_private.kart_ghost_shares` sin acces
 funciones (`kart_ghost_share`, `kart_ghost_fetch`, `kart_ghost_mine`, `kart_ghost_unshare`). Se guarda
 solo trayectoria, tiempo, color y un alias escrito por la persona; código de 6 letras, sin listado,
 caduca a 30 días y se borra con la cuenta. Hasta aplicarla, el panel avisa de que aún no está activo.
+Revisada el 15/12: el código sale de `extensions.gen_random_bytes` (crea `pgcrypto` si falta), valida
+circuito y tiempo con error 22023, exige unas muestras acordes al tiempo y limita el tamaño a 200 KB.
+Probada en un Postgres 16 local con un esquema `auth` simulado; sigue **sin aplicar** en el proyecto alojado.
 
 Secreto del estudio, solo en la Edge Function `generate-kart-head`, nunca en Vite:
 

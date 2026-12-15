@@ -20,7 +20,7 @@ export type HazardKind = 'forklift' | 'co2' | 'drone' | 'arm' | 'sprinkler'
 export type Hazard = { kind: HazardKind; at: number; period: number; phase: number; side: 1 | -1 }
 export type HazardState = { kind: HazardKind; active: boolean; solid: boolean; x: number; y: number; angle: number; ax: number; ay: number; bx: number; by: number; radius: number; lateral: number; amount: number; span: number }
 /** ATAJO: a narrow side road between two points of the lap. Progress along it maps onto the lap it skips. */
-export type Shortcut = { name: string; points: Point[]; lengths: number[]; length: number; from: number; span: number; width: number; surface: 'gravel' | 'plank'; z: [number, number] }
+export type Shortcut = { name: string; points: Point[]; lengths: number[]; length: number; from: number; span: number; width: number; surface: 'gravel' | 'plank'; z: [number, number]; drag: number }
 /** z: road height per point (bridges, hills). Flat circuits are all zero. */
 export type Track = { id: TrackId; name: string; subtitle: string; points: Point[]; z: number[]; length: number; lengths: number[]; accent: string; pads: Pad[]; hazards: Hazard[]; reverse: boolean; shortcut: Shortcut | null; boxes: ItemBox[] }
 export type Car = Point & {
@@ -188,7 +188,11 @@ function makeShortcut(track: Track): Shortcut | null {
   }
   points.push(nodes.at(-1)!)
   const lengths = [0]; for (let i = 1; i < points.length; i++) lengths.push(lengths[i-1]+Math.hypot(points[i].x-points[i-1].x, points[i].y-points[i-1].y))
-  return { name: def.name, points, lengths, length: lengths.at(-1)!, from, span, width: def.width, surface: def.surface, z: [heightAt(track, from), heightAt(track, from+span)] }
+  // Without a turbo the side road only saves ~2% of a lap on paper (the bends it skips add a little more);
+  // with a turbo it runs at full speed and pays off. Planks are narrow, so they drag a touch less.
+  const length = lengths.at(-1)!, skipped = span*track.length
+  const drag = clamp(length/Math.max(length, skipped-.02*track.length)+(def.surface === 'plank' ? .06 : 0), .5, .95)
+  return { name: def.name, points, lengths, length, from, span, width: def.width, surface: def.surface, z: [heightAt(track, from), heightAt(track, from+span)], drag }
 }
 const ARM_PIVOT = ROAD_WIDTH/2+60, ARM_REACH = 60+ROAD_WIDTH*.72
 function placeHazards(track: Track): Hazard[] {
@@ -213,10 +217,14 @@ function placeBoxes(track: Track): ItemBox[] {
   const rows: number[] = []
   for (const want of [.3, .7]) {
     let best = -1, score = Infinity
-    for (let t = want-.12; t < want+.12; t += .004) {
-      const calm = Math.abs(bendAt(track, t))+Math.abs(bendAt(track, t+.02))
-      const clear = !crowded(track, t) && apart(t, track.pads.map(p => p.at), .04) && apart(t, track.hazards.map(h => h.at), .05) && apart(t, rows, .2) && (!track.shortcut || apart(t, [track.shortcut.from, track.shortcut.from+track.shortcut.span], .04))
-      if (clear && calm < score) { score = calm; best = t }
+    // Second pass for crowded layouts (LA CUESTA): a wider window and a little less room around pads.
+    for (const [reach, gap] of [[.12, .04], [.25, .025]]) {
+      if (best >= 0) break
+      for (let t = want-reach; t < want+reach; t += .004) {
+        const calm = Math.abs(bendAt(track, t))+Math.abs(bendAt(track, t+.02))
+        const clear = !crowded(track, t) && apart(t, track.pads.map(p => p.at), gap) && apart(t, track.hazards.map(h => h.at), gap+.01) && apart(t, rows, .2) && (!track.shortcut || apart(t, [track.shortcut.from, track.shortcut.from+track.shortcut.span], gap))
+        if (clear && calm < score) { score = calm; best = t }
+      }
     }
     if (best >= 0) rows.push(wrap(best))
   }
@@ -227,7 +235,8 @@ export function boxPoint(track: Track, box: ItemBox): Point & { z: number } { co
 /** The box picks for you, by position: the leader gets defence, the back of the pack gets speed. Deterministic per race time. */
 export function rollItem(rank: number, field: number, seed: number): ItemKind {
   const roll = ((seed*2654435761) >>> 0) % 100, back = field > 1 ? rank/(field-1) : 0
-  const turbo = 20+back*55, escudo = 40-back*25
+  // The leader mostly gets CHARCOS (defence that costs a line) and few shields; the back of the pack gets turbos.
+  const turbo = 15+back*60, escudo = 20-back*5
   return roll < turbo ? 'turbo' : roll < turbo+escudo ? 'escudo' : 'charco'
 }
 for (const track of [...Object.values(TRACKS), ...Object.values(REVERSE_TRACKS)]) { track.pads = placePads(track, PAD_RULES[track.id]); track.hazards = placeHazards(track); track.shortcut = makeShortcut(track); track.boxes = placeBoxes(track) }
@@ -306,11 +315,11 @@ export function projectTrack(track: Track, point: Point, hint?: number): Point &
   }
   return best.distance === Infinity ? projectTrack(track, point) : best
 }
-export type Located = { x: number; y: number; progress: number; distance: number; edge: number; z: number; slope: number; shortcut: boolean; gravel: boolean }
+export type Located = { x: number; y: number; progress: number; distance: number; edge: number; z: number; slope: number; shortcut: boolean; gravel: boolean; drag: number }
 /** Where a kart is: on the lap or on the ATAJO, with the barrier distance that applies there. */
 export function locate(track: Track, point: Point, hint?: number): Located {
   const main = projectTrack(track, point, hint), edge = ROAD_WIDTH/2-KART_RADIUS
-  const onLap: Located = { ...main, edge, z: heightAt(track, main.progress), slope: slopeAt(track, main.progress), shortcut: false, gravel: false }
+  const onLap: Located = { ...main, edge, z: heightAt(track, main.progress), slope: slopeAt(track, main.progress), shortcut: false, gravel: false, drag: 1 }
   const sc = track.shortcut
   if (!sc || hint === undefined || wrap(hint-sc.from+.04) > sc.span+.08) return onLap
   let near = { x: 0, y: 0, u: 0, distance: Infinity }
@@ -321,7 +330,7 @@ export function locate(track: Track, point: Point, hint?: number): Located {
   }
   const sideEdge = sc.width/2-KART_RADIUS
   if (near.distance-sideEdge >= main.distance-edge) return onLap
-  return { x: near.x, y: near.y, distance: near.distance, edge: sideEdge, progress: wrap(sc.from+sc.span*near.u), z: sc.z[0]+(sc.z[1]-sc.z[0])*near.u, slope: (sc.z[1]-sc.z[0])/sc.length, shortcut: true, gravel: sc.surface === 'gravel' && main.distance > edge }
+  return { x: near.x, y: near.y, distance: near.distance, edge: sideEdge, progress: wrap(sc.from+sc.span*near.u), z: sc.z[0]+(sc.z[1]-sc.z[0])*near.u, slope: (sc.z[1]-sc.z[0])/sc.length, shortcut: true, gravel: sc.surface === 'gravel' && main.distance > edge, drag: main.distance > edge ? sc.drag : 1 }
 }
 /** Decor (containers, palms, floodlights) is only placed where it leaves the road and its kerbs clear. */
 export function clearOfTrack(track: Track, x: number, y: number, margin: number) { return projectTrack(track, { x, y }).distance > ROAD_WIDTH/2+margin }
@@ -361,6 +370,11 @@ export const RIVALS = [
 const PLAIN: RivalStyle = { inside: 0, drift: false, brakeAt: .85, shortcut: false, look: 1 }
 /** Name on labels and results: your P1/P2, or the crew driver's name. */
 export function racerName(mode: KartMode, id: number) { return withCrew(mode) && id > 0 ? RIVALS[(id-1) % RIVALS.length].name : `P${id+1}` }
+/** Mild, honest catch-up: a rival a third of a lap behind P1 drives 4% harder, one ahead eases off 4%. Never more. */
+export function crewBand(s: Race, car: Car): number {
+  const p1 = s.cars[0]; if (!p1 || p1.finishedAt !== null) return 1
+  return clamp(1+(p1.distance-car.distance)*.12, .96, 1.04)
+}
 export function cpuInput(s: Race, car: Car): KartInput {
   const track = courseOf(s), style: RivalStyle = withCrew(s.mode) && car.id > 0 ? RIVALS[(car.id-1) % RIVALS.length].style : PLAIN
   const ahead = car.progress + (46+car.speed*.15*style.look)/track.length, road = trackPoint(track, ahead), bend = bendAt(track, ahead)
@@ -440,10 +454,12 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     if(car.tow>0){
       const tow=Math.max(0,car.tow-dt*1000)
       if(tow>0)return {...car,tow,speed:0}
+      // Far from the pits the crane patches you up by the road (same total wait, no lap thrown away).
+      if(car.progress>.25){const back=wrap(car.progress-.01),p=trackPoint(track,back);return {...car,x:p.x,y:p.y,angle:p.angle,tow:0,speed:0,health:1,tires:1,stops:car.stops+1,progress:back,distance:car.distance-.01,damageCooldown:1.5}}
       const p=pitPoint(track,.5)
       return {...car,...p,tow:0,pit:.5,service:SERVICE_MS,speed:0,stops:car.stops+1,checkpoint:1,progress:PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*.5,distance:car.laps+PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*.5}
     }
-    if(car.health<=0&&car.pit===null)return {...car,tow:TOW_MS,speed:0,boosting:0,drifting:false,charge:0,pitRequested:false}
+    if(car.health<=0&&car.pit===null)return {...car,tow:car.progress>.25?TOW_MS+SERVICE_MS:TOW_MS,speed:0,boosting:0,drifting:false,charge:0,pitRequested:false}
     if(car.pit!==null)return serviceCar(car,track,dt,elapsed)
     if(car.pitRequested&&car.progress>=PIT_ENTRY&&car.progress<=PIT_ENTRY+.025){
       const t=(car.progress-PIT_ENTRY)/(PIT_EXIT-PIT_ENTRY)
@@ -462,14 +478,14 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const wanted=aiming?clamp(angleDifference(Math.atan2(vector.y,vector.x),car.angle)*1.7,-1,1):clamp(Number.isFinite(input.turn)?input.turn:0,-1,1)
     const steering=car.steering+(wanted-car.steering)*Math.min(1,dt*11*stats.grip*(.7+car.tires*.3))
     const drifting=input.drift&&Math.abs(steering)>.18&&car.speed>80&&!input.brake
-    const pad=padAt(track,car,car.progress),zone=hazardZoneAt(hazards,car),grip=pad?.kind==='slick'||zone==='sprinkler'?.5:1
+    const pad=padAt(track,car,car.progress),zone=(car.shield??0)>0?null:hazardZoneAt(hazards,car),grip=pad?.kind==='slick'||zone==='sprinkler'?.5:1
     let charge=drifting?Math.min(1,car.charge+dt*.7*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
     if(pad?.kind==='boost')boosting=Math.max(boosting,.6*stats.boostTime)
     if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)]*stats.boostTime;charge=0}
     const pedal=clamp(Number.isFinite(input.throttle)?input.throttle!:0,0,1)
     // Drift also applies gas, allowing steering + drift with two thumbs.
     const throttle=input.brake?0:boosting>0||input.drift?1:pedal
-    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(.88+car.id*.025)*(s.cpuPace??1):1)*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(ground.gravel&&boosting<=0?.8:1)*clamp(1-ground.slope*1.5,.78,1.22)*throttle
+    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(.88+car.id*.025)*(s.cpuPace??1)*crewBand(s,car):1)*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*throttle
     const rate=input.brake?7:throttle>0?stats.acceleration:.38
     const speed=Math.max(0,car.speed+(target-car.speed)*Math.min(1,dt*rate))
     const angle=car.angle+steering*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
@@ -523,7 +539,7 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
   // OBJETOS: drive through a box to take an item (one at a time); a CHARCO spins whoever hits it, unless shielded.
   let boxes=s.boxes,drops=s.drops
   if(s.items&&boxes&&drops){
-    boxes=[...boxes];drops=[...drops.filter(d=>d.until>elapsed),...dropped]
+    boxes=[...boxes];drops=[...drops.filter(d=>d.until>elapsed),...dropped].slice(-10)
     const order=[...cars].sort((a,b)=>b.distance-a.distance).map(c=>c.id)
     cars=cars.map(car=>{
       if(car.pit!==null||car.tow>0||car.finishedAt!==null)return car
@@ -551,7 +567,7 @@ export function stepRace(s: Race, inputs: readonly KartInput[], delta: number): 
   if (s.phase === 'countdown') {
     const countdown = Math.max(0,s.countdown-remaining)
     // Gas held through the lights: the moment it went down decides the launch. Letting go resets it.
-    const revs = inputs.map((input, i) => (input.throttle ?? 0) > 0 ? (s.revs?.[i] ?? s.countdown) : null)
+    const revs = inputs.map((input, i) => (input.throttle ?? 0) > 0 && !(withCrew(s.mode) && i > 0) ? (s.revs?.[i] ?? s.countdown) : null)
     if (countdown > 0) return { ...s, countdown, revs }
     remaining = Math.max(0,remaining-s.countdown)
     const cars = s.cars.map(car => { const at = revs[car.id]; if (at === undefined || at === null) return car
