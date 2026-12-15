@@ -63,6 +63,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   face.onload = () => { blits.clear() }
   // The 3D toon cast replaces the drawn figures as soon as its atlas arrives.
   loadCast(() => queueMicrotask(() => blits.clear()))
+  /** Characters are drawn 20 % larger than their first size (owner's choice, MM30); collisions do not change. */
+  const CHAR = 1.2
   const D3 = 0.9 // the 3D renders stand a little taller than the drawn sprites
   const zombis = new Map<string, Sprite>()
   const zombi = (kind: Enemy['kind'], variant: number, frame: number) => {
@@ -278,7 +280,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         if (e.type === 'quip' && fx.filter(f => f.kind === 'text' && !f.big).length > 4) continue
         // Lines said next to Mike float above his head instead of covering him.
         const nearMike = e.type === 'quip' && Math.abs(e.x - g0x) < 70 && Math.abs(e.y - g0y) < 70
-        fx.push({ kind: 'text', x: e.x, y: nearMike ? Math.min(e.y, g0y - 84) : e.y, t: 0, life: e.type === 'quip' ? 1.8 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
+        fx.push({ kind: 'text', x: e.x, y: nearMike ? Math.min(e.y, g0y - 98) : e.y, t: 0, life: e.type === 'quip' ? 1.8 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
       }
       if (e.type === 'kill') {
         const big = (e.r ?? 12) > 30
@@ -436,7 +438,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       ds.push({ y: e.boss === 'dragon' ? (e.state === 'segment' ? 1e9 - (e.segment ?? 0) : 2e9) : e.y, draw: () => enemy(e, g, anim, light) })
     }
     for (const o of orbiters(g)) {
-      if (o.kind === 'guarda') ds.push({ y: o.y, draw: () => { const f = reduced ? 0 : Math.floor(now / 75) % WALK_FRAMES; blit(blitFor(`g|${f}|${castReady() ? 3 : 2}`, 0.6, o.x < m.x, 15, () => castSprite('guarda', f, D3) ?? guardSprite(f)), o.x, o.y + 14) } })
+      if (o.kind === 'guarda') ds.push({ y: o.y, draw: () => { const f = reduced ? 0 : Math.floor(now / 75) % WALK_FRAMES; blit(blitFor(`g|${f}|${castReady() ? 3 : 2}`, 0.6 * CHAR, o.x < m.x, 15, () => castSprite('guarda', f, D3) ?? guardSprite(f)), o.x, o.y + 14) } })
     }
     ds.push({ y: m.y, draw: () => mike(g, anim, now, light) })
     ds.sort((a, b) => a.y - b.y)
@@ -1048,7 +1050,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const vehicle = e.kind === 'patinete' || e.kind === 'timbre'
     const flip = vehicle ? e.vx < 0 : e.x > g.mike.x
     const frame = reduced ? 0 : Math.floor(anim / 70 + e.id) % WALK_FRAMES
-    const kind = e.kind, variant = e.id % 3, scale = (e.r / 14) * 0.72
+    const kind = e.kind, variant = e.id % 3, scale = (e.r / 14) * 0.72 * CHAR
     // Common zombis wear one of four shirts so a crowd reads as people, not clones.
     const d3 = castReady(), shirt = d3 && kind === 'pesado' ? e.id % SHIRTS.length : 0
     const b = blitFor(`z0|${kind}|${d3 ? shirt : variant}|${frame}|${e.r}|${d3 ? 3 : 2}`, scale, flip, 0, () => (shirt ? reshirt(castSprite(kind, frame, D3), SHIRTS[shirt]) : castSprite(kind, frame, D3)) ?? zombiSprite(kind, variant, frame))
@@ -1170,7 +1172,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       if (!reduced && Math.sin(anim / 90) > 0.5) { ctx.font = '400 20px "MM Display", Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#0b0910'; ctx.strokeText('¡PIIII!', e.x, e.y - r * 1.2); ctx.fillStyle = '#ffd23f'; ctx.fillText('¡PIIII!', e.x, e.y - r * 1.2) }
     } else {
       // Mid bosses: a giant zombi with a prop.
-      const s = zombi(e.boss === 'banderin' ? 'guia' : 'foto', e.id, reduced ? 0 : Math.floor(anim / 85) % WALK_FRAMES), scale = (e.r / 14) * 0.8, flip = e.x > g.mike.x
+      const s = zombi(e.boss === 'banderin' ? 'guia' : 'foto', e.id, reduced ? 0 : Math.floor(anim / 85) % WALK_FRAMES), scale = (e.r / 14) * 0.8 * CHAR, flip = e.x > g.mike.x
       shadow(e.x, e.y + e.r * 0.6, e.r * 1.1)
       sprite(s, e.x, e.y + e.r * 0.7, scale, flip)
       if (hit) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; sprite(s, e.x, e.y + e.r * 0.7, scale, flip); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
@@ -1203,8 +1205,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const ready = face.complete && face.naturalWidth > 0
     // Standing still: the 3D Mike breathes and faces the camera instead of freezing mid-stride.
     const idle = !moving && castReady(), idleFrame = reduced ? 0 : Math.floor(now / 190) % WALK_FRAMES
-    if (idle) blitLit(blitFor(`mi|${idleFrame}`, 0.8, m.face < 0, 18, () => castSprite('mikeidle', idleFrame, 1.18)!), m.x, m.y + 14, 40)
-    else blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.8, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
+    if (idle) blitLit(blitFor(`mi|${idleFrame}`, 0.8 * CHAR, m.face < 0, 18, () => castSprite('mikeidle', idleFrame, 1.18)!), m.x, m.y + 14, 40)
+    else blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.8 * CHAR, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
     ctx.globalAlpha = 1
     light(m.x, m.y, 330, '#ffe7a8', 0.18)
     if (m.rooted > 0) { ctx.font = '400 16px "MM Display", Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText('✦ POSANDO ✦', m.x, m.y - 56); ctx.fillStyle = '#ffffff'; ctx.fillText('✦ POSANDO ✦', m.x, m.y - 56) }

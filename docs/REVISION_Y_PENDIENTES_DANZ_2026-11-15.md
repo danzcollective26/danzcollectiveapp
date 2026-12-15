@@ -1232,3 +1232,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **No aplicado:** agrandar a Mike (se pidió cuidar la proporción) y volver a renderizar los coches en Blender (trabajo grande; propuesto).
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid ~48 fps, Pekín ~52 fps; una primera medida dio 40/42 por ruido) y capturas del dragón y de Pekín. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM29.
+
+### MM30 · MIKE&MONEY · personajes un 20 % más grandes (15/12/2026)
+- **Petición:** elegido en la tarjeta «¿Hacemos a Mike y los zombis un 20 % más grandes, como pide el experto?» → «Un 20 % más grandes».
+- **Antes:** Mike a escala 0,8, zombis a (r/14)·0,72, escoltas a 0,6.
+- **Cambio:** constante `CHAR = 1.2` en `render.ts` que multiplica el dibujo de Mike, zombis, escoltas y turistas de los jefes. Las colisiones y radios del motor no cambian. Las frases que salen junto a Mike suben a 98 unidades sobre él para no taparle la cabeza.
+- **Riesgos:** se ve algo más lleno; el área de golpe es la misma que antes, así que un zombi puede parecer que roza a Mike sin hacerle daño.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid ~54 fps, Pekín ~56 fps) y captura antes/después. Sin prueba en móvil físico.
+- **Revertir:** poner `CHAR = 1` o deshacer el commit de MM30.
