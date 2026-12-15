@@ -11,7 +11,7 @@ const DIST = H / 2 / Math.tan(FOV * Math.PI / 360)
 const BOARD_Z = -80
 const BOARD_SCALE = (DIST - BOARD_Z) / DIST
 const R = 56, THICK = 4.2
-const CUT_LIFE = 1500, STAIN_LIFE = 4500, SHARDS = 18, MAX_SHARDS = 300
+const CUT_LIFE = 1500, STAIN_LIFE = 4500, SHARDS = 18, MAX_SHARDS = 300, SHARD_LIFE = .9, HIT_STOP = .045
 const GRAVITY = 900
 
 const world = (x: number, y: number, z = 0) => new THREE.Vector3(x - W / 2, H / 2 - y, z)
@@ -268,8 +268,12 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const cuts = new Map<number, Cut>()
 
   // Vinyl shards: little glossy black chips (and label scraps) that spin and fall.
-  const shardShape = new THREE.Shape([new THREE.Vector2(-.5, -.35), new THREE.Vector2(.55, -.15), new THREE.Vector2(-.05, .6)])
-  const shardGeo = new THREE.ExtrudeGeometry(shardShape, { depth: .22, bevelEnabled: false }); shardGeo.translate(0, 0, -.11)
+  // Each chip is a curved sliver of the record (a piece of the groove ring with jagged ends), about 3:1.
+  const shardShape = new THREE.Shape()
+  shardShape.moveTo(Math.cos(-.42), Math.sin(-.42)); shardShape.absarc(0, 0, 1, -.42, .42, false)
+  shardShape.lineTo(.8 * Math.cos(.47), .8 * Math.sin(.47)); shardShape.lineTo(.7 * Math.cos(.38), .7 * Math.sin(.38))
+  shardShape.absarc(0, 0, .7, .38, -.36, true); shardShape.lineTo(.86 * Math.cos(-.5), .86 * Math.sin(-.5)); shardShape.closePath()
+  const shardGeo = new THREE.ExtrudeGeometry(shardShape, { depth: .16, bevelEnabled: false, curveSegments: 6 }); shardGeo.translate(-.85, 0, -.08)
   const shardMat = new THREE.MeshPhysicalMaterial({ roughness: .22, clearcoat: cheap ? 0 : 1, clearcoatRoughness: .08 })
   const shards = new THREE.InstancedMesh(shardGeo, shardMat, MAX_SHARDS)
   shards.instanceMatrix.setUsage(THREE.DynamicDrawUsage); shards.castShadow = !lite; shards.frustumCulled = false
@@ -484,7 +488,9 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
 
     let d = 0
     for (const cut of cuts.values()) {
-      const t = (now - cut.born) / 1000
+      // Hit-stop: the struck record holds still for ~45 ms while the glint flashes, then snaps apart.
+      // Only the broken pieces wait; the game clock, music and the other records keep running.
+      const t = Math.max(0, (now - cut.born) / 1000 - (calm || cut.burst ? 0 : HIT_STOP))
       const skin = skinOf(cut.layer, cut.special)
       // Halves: fly apart across the cut line, tumble about it to show their thickness, then fall.
       let h = halves.get(cut.id)
@@ -515,7 +521,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       }
 
       // Shards burst from the cut line, spin and fall.
-      if (t < 1.3) {
+      if (t < SHARD_LIFE) {
         const count = lite || calm ? SHARDS / 2 : SHARDS
         const along = -cut.angle * Math.PI / 180
         for (let i = 0; i < count && d < MAX_SHARDS; i++) {
@@ -525,10 +531,13 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
           const ang = along + side * Math.PI / 2 + spread, speed = 140 + hash(seed + 1) * 360
           const dx = Math.cos(ang) * speed + cut.vx * .4, dy = -Math.sin(ang) * speed - 120
           const px = cut.x + dx * t, py = cut.y + dy * t + GRAVITY * .5 * t * t
-          const size = (9 + hash(seed + 2) * 16) * cut.size * Math.min(1, (1.3 - t) / .3)
-          v.copy(world(px, py, 8 + hash(seed + 3) * 34))
-          e.set(t * (4 + hash(seed + 4) * 10), t * (3 + hash(seed + 5) * 8), hash(seed + 6) * 6 + t * 5); q.setFromEuler(e)
-          s.set(size, size, size)
+          // Label scraps are paper: flatter, slower spin, a little flutter; vinyl slivers spin fast and catch the light.
+          const paper = !cut.burst && i % 5 === 4
+          const size = (10 + hash(seed + 2) * 20) * cut.size * Math.min(1, (SHARD_LIFE - t) / .25)
+          v.copy(world(px + (paper ? Math.sin(t * 14 + i) * 10 : 0), py, 8 + hash(seed + 3) * 34))
+          const spin = paper ? .4 : 1
+          e.set(t * (4 + hash(seed + 4) * 10) * spin, t * (3 + hash(seed + 5) * 8) * spin, hash(seed + 6) * 6 + t * 5 * spin); q.setFromEuler(e)
+          s.set(size, size * (paper ? 1.3 : 1), paper ? size * .25 : size)
           col.set(cut.burst || i % 5 === 4 ? chipColor(cut.layer, cut.special) : cut.special === 'gold' ? '#c48a22' : cut.special === 'freeze' ? '#6fc0db' : '#0b0b0e')
           m4.compose(v, q, s); shards.setMatrixAt(d, m4); shards.setColorAt(d, col); d++
         }

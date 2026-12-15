@@ -95,6 +95,8 @@ function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: bool
   </g>
 }
 /** Fruit-Ninja style blade: a polygon that tapers from nothing at the tail to full width at the finger. */
+/** Warm blade trails (amber, copper, brass): no cold neon streaks. */
+const TRAIL_COLORS: Record<GrooveWeapon, string> = { katana: '#e8a13a', twin: '#d9824a', needle: '#f0c86a' }
 function blade(points: GroovePoint[], width: number) {
   if (points.length < 2) return ''
   const left: string[] = [], right: string[] = []
@@ -347,6 +349,11 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   // A life lost flashes the board's edges red for a moment (Fruit Ninja's dropped-fruit cue, without the X).
   if (game.lives < hurt.current.lives && game.status !== 'ready') hurt.current.at = game.elapsed
   hurt.current.lives = game.lives
+  // Impact shake: a short decaying jolt of the whole board (3D and SVG together) on every record cut, stronger on PERFECTO.
+  const lastCut = game.mode === 'cut' && !calm ? game.sparks.filter(spark => spark.layer !== undefined).at(-1) : undefined
+  const shakeAge = lastCut ? game.elapsed - lastCut.born : Infinity
+  const shakeAmp = shakeAge >= 0 && shakeAge < 130 ? (lastCut!.precise ? 6 : 3.5) * (1 - shakeAge / 130) : 0
+  const shake = shakeAmp ? { transform: `translate(${(shakeAmp * Math.sin(shakeAge * .42)).toFixed(1)}px, ${(shakeAmp * Math.cos(shakeAge * .55)).toFixed(1)}px)` } : undefined
   const hurtFade = hurt.current.at !== null && game.elapsed >= hurt.current.at && game.elapsed - hurt.current.at < 450 ? 1 - (game.elapsed - hurt.current.at) / 450 : 0
   const multiFlash = game.mode === 'cut' ? game.sparks.find(spark => spark.label.startsWith('MULTICORTE') && game.elapsed - spark.born < 280) : undefined
   // Fruit-Ninja-style juice: every cut vinyl leaves a splat of its label colour on the board that fades slowly.
@@ -379,7 +386,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     <div ref={screen.panel} data-weapon={game.weapon} data-stage={stage} data-effects={preferences.effects} data-style={preferences.style} className={`gn-panel${screen.active ? ' gn-immersive' : ''}`} data-status={game.status} data-mode={game.mode} data-elapsed={game.elapsed.toFixed(1)}>
       <audio ref={musicElement} className="gn-music-audio" preload="none" controlsList="nodownload noremoteplayback" hidden />
       {screen.active && <ArcadeLaunch game="groove" mode={game.mode} running={running} onPlay={play} startDisabled={Boolean(song && musicAccess.status !== 'ready')} notice={musicNotice} onExit={()=>{screen.leave();onBack()}} onModeChange={chooseMode} onDestruction={()=>{pause();setDestructionOpen(true);screen.leave()}}><button type="button" className="outline-btn" onClick={toggleSound} aria-pressed={!muted}>{muted?'SONIDO OFF':'SONIDO ON'}</button><SelectionReel compact label="Música de Groove" choices={GROOVE_MUSIC_CHOICES} value={musicId} onChange={chooseMusic}/><p className="gn-music-note">Los temas necesitan sesión e Internet. Ensayo funciona sin conexión. Cambiar de tema inicia otra sesión.</p></ArcadeLaunch>}
-      <div className="gn-top"><span>GROOVE NINJA <small>{game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'}</small><small className="gn-track-name" aria-label="Música de la sesión" title={song?.artist} data-track={musicId}>{song?.title ?? 'ENSAYO'} · {Math.round(60_000 / game.beatMs)} BPM{muted ? ' · MUDO' : ''}</small></span>{screen.active && <button type="button" onClick={() => { screen.leave(); onBack() }} className="outline-btn">SALIR DEL JUEGO ↗</button>}</div>
+      <div className="gn-top"><span>GROOVE NINJA <small>{game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'}</small><small className="gn-track-name" aria-label="Música de la sesión" title={song?.artist} data-track={musicId}>{song?.title ?? 'ENSAYO'} · {Math.round(60_000 / game.beatMs)} BPM{muted ? ' · MUDO' : ''}</small></span>{screen.active && <button type="button" onClick={() => { screen.leave(); onBack() }} className="outline-btn">SALIR DEL JUEGO <span className="gn-arrow-sr">↗</span></button>}</div>
       <div className="gn-hud" aria-label="Marcador de Groove Ninja">
         <span className="gn-score"><i className="gn-hud-vinyl" aria-hidden="true"/><span>PUNTUACIÓN<strong data-testid="groove-score">{String(game.score).padStart(5, '0')}</strong></span></span>
         <span>COMBO<strong className="gn-combo">×{grooveMultiplier(game.combo)} <small>{game.doubleUntil > game.elapsed ? `×2 LISTO · ${Math.ceil((game.doubleUntil-game.elapsed)/1000)}s` : game.strokeDoubleUntil > game.elapsed ? 'CORTE ×2' : `${game.combo} SEGUIDOS`}</small></strong></span>
@@ -389,7 +396,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
         {game.mode === 'cut' ? <div className="gn-weapons" role="group" aria-label="Arma de corte">{(Object.keys(GROOVE_WEAPONS) as GrooveWeapon[]).map((key, i) => <button key={key} type="button" aria-pressed={game.weapon === key} onClick={() => { trail.current = []; commit(selectGrooveWeapon(current.current, key)) }}><img className="gn-blade" src={`/arcade/groove/cut/blade-${key}.webp`} alt="" width="64" height="36" aria-hidden="true" data-index={i}/><span>{GROOVE_WEAPONS[key].name}<small>{GROOVE_WEAPONS[key].detail}</small></span></button>)}</div>
           : <div className="gn-scratch-instruction"><strong>FLECHA EN LA MARCA → DESLIZA</strong><small>EN CUALQUIER PARTE</small><button type="button" onClick={() => { pause(); setTutorialOpen(true) }}>PRÁCTICA GUIADA</button></div>}
       </div>
-      <GameSurface ratio={640/760} className="gn-play-slot" enabled={screen.active}><div ref={playArea} className="gn-play-area" data-3d={threeD ? 'on' : undefined}>
+      <GameSurface ratio={640/760} className="gn-play-slot" enabled={screen.active}><div ref={playArea} className="gn-play-area" data-3d={threeD ? 'on' : undefined} style={shake}>
         <svg ref={board} className="gn-board" viewBox="0 0 640 760" preserveAspectRatio="none" role="img" aria-label={`Cabina de Groove Ninja, ${game.hits} cortes, ${game.scratches} scratches, ${game.lives} vidas`} onPointerDown={start} onPointerMove={move} onPointerUp={release} onPointerCancel={event => { if (gesture.current?.id === event.pointerId) pause() }} onLostPointerCapture={release}>
           <defs>
             <radialGradient id="gn-disc" cx="32%" cy="22%" r="80%"><stop stopColor="#505258"/><stop offset=".3" stopColor="#1b1c21"/><stop offset=".66" stopColor="#303137"/><stop offset="1" stopColor="#050607"/></radialGradient>
@@ -465,7 +472,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           })}
           {hurtFade > 0 && <rect className="gn-hurt" width="640" height="760" fill="url(#gn-hurt)" opacity={(calm ? .4 : .8) * hurtFade} pointerEvents="none"/>}
           {multiFlash && <g className="gn-multi-flash" pointerEvents="none"><rect width="640" height="760" fill="#fff" opacity={(calm ? .12 : .32) * (1 - (game.elapsed - multiFlash.born) / 280)}/>{!calm && [0, 1, 2].map(k => <circle key={k} cx={multiFlash.x} cy={multiFlash.y} r={40 + (game.elapsed - multiFlash.born) * (1.1 + k * .5)} fill="none" stroke={k === 1 ? '#ffd23f' : '#fff'} strokeWidth="6" opacity={1 - (game.elapsed - multiFlash.born) / 280}/>)}</g>}
-          {path && <g className="gn-trail" strokeLinejoin="round" strokeLinecap="round"><polyline points={path} fill="none" stroke={GROOVE_WEAPONS[game.weapon].color} strokeWidth={game.weapon === 'twin' ? 34 : 24} opacity=".45" filter="url(#gn-glow)"/><path d={blade(trailPoints, game.weapon === 'twin' ? 26 : game.weapon === 'needle' ? 9 : 18)} fill={GROOVE_WEAPONS[game.weapon].color} opacity=".85"/><path d={blade(trailPoints, game.weapon === 'needle' ? 3.5 : 7)} fill="#fff"/>{game.weapon === 'twin' && <path d={blade(trailPoints.map(p => ({ x: p.x + 11, y: p.y + 6 })), 8)} fill="#ffc6e8"/>}</g>}
+          {path && <g className="gn-trail" strokeLinejoin="round" strokeLinecap="round"><polyline points={path} fill="none" stroke={TRAIL_COLORS[game.weapon]} strokeWidth={game.weapon === 'twin' ? 34 : 24} opacity=".45" filter="url(#gn-glow)"/><path d={blade(trailPoints, game.weapon === 'twin' ? 26 : game.weapon === 'needle' ? 9 : 18)} fill={TRAIL_COLORS[game.weapon]} opacity=".85"/><path d={blade(trailPoints, game.weapon === 'needle' ? 3.5 : 7)} fill="#fff6e0"/>{game.weapon === 'twin' && <path d={blade(trailPoints.map(p => ({ x: p.x + 11, y: p.y + 6 })), 8)} fill="#ffd9a8"/>}</g>}
           {path && game.mode === 'cut' && trail.current.at(-1) && (() => {
             // The chosen weapon itself (Blender render) rides the finger, its point leading the swipe.
             const tip = trail.current.at(-1)!, from = trail.current.at(-4) ?? trail.current[0]
