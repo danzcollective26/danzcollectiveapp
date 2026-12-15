@@ -16,7 +16,11 @@ export type AvatarSpec = {
   pants: string
   shoes: string
   acc?: Accessory[]
+  /** Perros del colectivo: se dibujan en vez de una persona. */
+  dog?: DogId
 }
+
+export type DogId = "taro" | "bamba"
 
 export const AVATAR_W = 22
 export const AVATAR_H = 42
@@ -52,8 +56,18 @@ const NPC_SHIRTS = ["#d9ff6b", "#e94f6b", "#3a6ea5", "#f2b533", "#7b4bc4", "#36b
 const NPC_PANTS = ["#26324f", "#3a3a40", "#5a4632", "#1f2a24", "#6b6f7a"]
 
 /** Aspecto fijo de cada persona del colectivo a partir de su nombre. */
+/** Nombres que son perros (Taro, American Bully; Bamba, pitbull blue). */
+export const DOG_NAMES: Record<string, DogId> = { Taro: "taro", Bamba: "bamba" }
+
+/** Aspecto fijado a mano (provisional hasta tener descripción). */
+const NAMED_LOOKS: Record<string, Partial<AvatarSpec>> = {
+  Amanda: { gender: 1, cut: 1, acc: [], shirt: "#e94f6b" },
+}
+
 export function specForName(name: string, extra: Partial<AvatarSpec> = {}): AvatarSpec {
   const h = hashString(name)
+  const dog = DOG_NAMES[name]
+  const named = NAMED_LOOKS[name] ?? {}
   const accs: Accessory[][] = [[], ["cap"], ["glasses"], ["headphones"], ["beanie"], [], ["beard"], ["glasses", "beard"]]
   return {
     skin: SKINS[h % SKINS.length]!,
@@ -65,6 +79,8 @@ export function specForName(name: string, extra: Partial<AvatarSpec> = {}): Avat
     pants: NPC_PANTS[(h >>> 15) % NPC_PANTS.length]!,
     shoes: (h >>> 18) % 2 ? "#f4f4f0" : "#26262b",
     acc: accs[(h >>> 20) % accs.length],
+    ...(dog ? { dog } : {}),
+    ...named,
     ...extra,
   }
 }
@@ -290,6 +306,110 @@ function drawBack(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
   }
 }
 
+type DogLook = {
+  body: string
+  dark: string
+  light: string
+  white: string
+  muzzle: string
+  nose: string
+  eye: string
+  ear: string
+  /** Taro tiene las orejas cortadas y en punta; Bamba, dobladas. */
+  pointy: boolean
+  blaze: boolean
+}
+
+const DOG_LOOKS: Record<DogId, DogLook> = {
+  // Taro: American Bully color crema, mancha blanca en la cara, pecho y patas blancos, nariz rosa
+  taro: { body: "#d4a062", dark: "#a8763f", light: "#e8c187", white: "#f4eee2", muzzle: "#f4eee2", nose: "#d98a86", eye: "#9fae6e", ear: "#e3a89c", pointy: true, blaze: true },
+  // Bamba: pitbull blue, gris azulado, hocico canoso, ojos marrones
+  bamba: { body: "#555a66", dark: "#3c4049", light: "#6d7380", white: "#c9cacf", muzzle: "#8e9199", nose: "#202127", eye: "#7a4a26", ear: "#454952", pointy: false, blaze: false },
+}
+
+/** Perro sentado (o de pie) mirando delante; mismo lienzo y pies que una persona. */
+function drawDog(ctx: Ctx, id: DogId, pose: Pose, frame: number) {
+  const d = DOG_LOOKS[id]
+  const stand = pose === "stand" || pose === "walk"
+  const bob = pose === "walk" && frame % 2 === 1 ? -1 : 0
+  const hy = (stand ? 18 : 20) + bob
+  if (stand) {
+    // lomo y patas de atrás, más lejos (arriba a la izquierda)
+    r(ctx, 3, hy + 9, 9, 6, d.body)
+    r(ctx, 3, hy + 9, 9, 1, d.light)
+    r(ctx, 3, hy + 15, 2, 6, d.dark)
+    r(ctx, 8, hy + 15, 2, 5, d.dark)
+    r(ctx, 1, hy + 7, 2, 1, d.body) // cola
+    r(ctx, 2, hy + 8, 2, 2, d.body)
+  } else {
+    // ancas a los lados
+    r(ctx, 4, 32, 4, 7, d.body)
+    r(ctx, 4, 32, 2, 7, d.dark)
+    r(ctx, 15, 32, 4, 7, d.body)
+    r(ctx, 17, 32, 2, 7, d.dark)
+    r(ctx, 3, 38, 5, 2, d.blaze ? d.white : d.dark)
+    r(ctx, 15, 38, 5, 2, d.blaze ? d.white : d.dark)
+  }
+  // pecho ancho y patas delanteras
+  const cy = hy + 10
+  r(ctx, 7, cy, 9, 7, d.body)
+  r(ctx, 7, cy, 1, 7, d.dark)
+  r(ctx, 15, cy, 1, 7, d.dark)
+  r(ctx, 9, cy + 1, 5, d.blaze ? 6 : 3, d.white)
+  const ly = cy + 7
+  r(ctx, 8, ly, 3, 40 - ly, d.body)
+  r(ctx, 12, ly, 3, 40 - ly, d.body)
+  r(ctx, 8, ly, 1, 40 - ly, d.dark)
+  r(ctx, 14, ly, 1, 40 - ly, d.dark)
+  const paw = d.blaze ? d.white : d.light
+  r(ctx, 7, 39, 4, 1, paw)
+  r(ctx, 12, 39, 4, 1, paw)
+  // orejas
+  if (d.pointy) {
+    r(ctx, 6, hy - 3, 1, 3, d.body)
+    r(ctx, 7, hy - 2, 1, 2, d.body)
+    r(ctx, 15, hy - 3, 1, 3, d.body)
+    r(ctx, 14, hy - 2, 1, 2, d.body)
+    r(ctx, 7, hy - 1, 1, 1, d.ear)
+    r(ctx, 14, hy - 1, 1, 1, d.ear)
+  } else {
+    r(ctx, 4, hy + 1, 3, 2, d.ear)
+    r(ctx, 5, hy + 3, 1, 1, d.ear)
+    r(ctx, 16, hy + 1, 3, 2, d.ear)
+    r(ctx, 17, hy + 3, 1, 1, d.ear)
+  }
+  // cabeza ancha de bully
+  r(ctx, 6, hy, 11, 7, d.body)
+  r(ctx, 7, hy - 1, 9, 1, d.body)
+  r(ctx, 7, hy - 1, 9, 1, d.light)
+  r(ctx, 6, hy, 1, 7, d.dark)
+  r(ctx, 16, hy, 1, 7, d.dark)
+  // mejillas y hocico
+  r(ctx, 8, hy + 5, 7, 4, d.muzzle)
+  r(ctx, 8, hy + 8, 7, 1, shade(d.muzzle, -0.15))
+  if (d.blaze) r(ctx, 11, hy - 1, 1, 6, d.white)
+  else r(ctx, 9, hy + 4, 5, 1, shade(d.muzzle, -0.1))
+  // nariz
+  r(ctx, 10, hy + 5, 3, 2, d.nose)
+  r(ctx, 10, hy + 5, 1, 1, shade(d.nose, 0.25))
+  // boca
+  r(ctx, 11, hy + 7, 1, 1, shade(d.muzzle, -0.35))
+  // ojos
+  if (BLINK) {
+    r(ctx, 8, hy + 3, 2, 1, d.dark)
+    r(ctx, 13, hy + 3, 2, 1, d.dark)
+  } else {
+    r(ctx, 8, hy + 2, 2, 2, d.eye)
+    r(ctx, 13, hy + 2, 2, 2, d.eye)
+    r(ctx, 9, hy + 3, 1, 1, "#17131c")
+    r(ctx, 14, hy + 3, 1, 1, "#17131c")
+    r(ctx, 8, hy + 2, 1, 1, "#ffffff")
+    r(ctx, 13, hy + 2, 1, 1, "#ffffff")
+  }
+  // collar del colectivo
+  r(ctx, 7, cy - 1, 9, 1, id === "taro" ? "#e94f6b" : "#d9ff6b")
+}
+
 function outline(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d")!
   const { width: w, height: h } = canvas
@@ -317,7 +437,7 @@ function outline(canvas: HTMLCanvasElement) {
 const cache = new Map<string, HTMLCanvasElement>()
 
 export function specKey(s: AvatarSpec) {
-  return [s.skin, s.hair, s.cut, s.gender, s.shirt, s.mark.join(","), s.pants, s.shoes, (s.acc ?? []).join(",")].join("|")
+  return [s.skin, s.hair, s.cut, s.gender, s.shirt, s.mark.join(","), s.pants, s.shoes, (s.acc ?? []).join(","), s.dog ?? ""].join("|")
 }
 
 /** Lienzo del avatar al doble (HD). Se dibuja a AVATAR_W x AVATAR_H; los pies quedan en (FOOT_X, FOOT_Y). */
@@ -334,9 +454,10 @@ export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number,
   const lctx = layer.getContext("2d")!
   const workPose: Pose = pose === "work" && f === 1 ? "work" : pose === "work" ? "stand" : pose
   BLINK = blink
-  if (back) drawBack(lctx, s, workPose === "work" ? "work" : pose === "work" ? "work" : workPose, f)
+  if (s.dog) drawDog(lctx, s.dog, pose, f)
+  else if (back) drawBack(lctx, s, workPose === "work" ? "work" : pose === "work" ? "work" : workPose, f)
   else drawFront(lctx, s, pose === "work" ? (f === 1 ? "work" : "work") : pose, f)
-  if (pose === "work" && f === 1) {
+  if (!s.dog && pose === "work" && f === 1) {
     // pequeño golpe de tecla: las manos bajan un píxel
     const img = lctx.getImageData(0, 0, AVATAR_W, AVATAR_H)
     lctx.clearRect(0, 0, AVATAR_W, AVATAR_H)

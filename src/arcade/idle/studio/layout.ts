@@ -12,7 +12,7 @@ export type FloorStyle = "carpet" | "wood" | "studio" | "workshop" | "velvet" | 
 export type FurniKind =
   | "rug" | "console" | "chair" | "lamp" | "speaker" | "mic" | "onair" | "keys" | "crate" | "plant" | "goldstand" | "platinum"
   | "shelf" | "packtable" | "boxes" | "cart" | "pallet"
-  | "rack" | "cuttable" | "mannequin" | "sewing" | "tees" | "display"
+  | "rack" | "cuttable" | "mannequin" | "sewing" | "tees" | "display" | "merchbag" | "merchshort"
   | "greenfloor" | "tripod" | "softbox" | "editdesk" | "monitors"
   | "printer" | "spools" | "counter" | "trophies"
   | "execdesk" | "sofa" | "recordshelf" | "turntable" | "safe"
@@ -68,7 +68,7 @@ export const ZONES: ZoneDef[] = [
       { kind: "speaker", x: 5, y: 4, lv: 7, label: "otro altavoz" },
       { kind: "lamp", x: 0, y: 4, lv: 9, label: "la lámpara rosa", tint: "#ff7ab8" },
     ],
-    hosts: [{ name: "Vero", spot: { x: 2, y: 2, dir: "sw", pose: "sit" } }, { name: "Lux", spot: { x: 4, y: 3, dir: "sw", pose: "stand" } }],
+    hosts: [{ name: "Taro", spot: { x: 2, y: 2, dir: "sw", pose: "sit" } }, { name: "Amanda", spot: { x: 4, y: 3, dir: "sw", pose: "stand" } }],
     walls: [
       { side: "right", along: 1, kind: "window", lv: 1 },
       { side: "right", along: 3.6, kind: "neon", lv: 6, tint: "#ff7ab8", text: "LOVE" },
@@ -213,7 +213,7 @@ export const ZONES: ZoneDef[] = [
       { kind: "coffee", x: 5, y: 2, lv: 6, label: "la cafetera" },
       { kind: "plant", x: 5, y: 4, lv: 8, label: "una planta" },
     ],
-    hosts: [{ name: "Sol", spot: { x: 4, y: 3, dir: "sw", pose: "stand" } }, { name: "Pepe", spot: { x: 1, y: 4, dir: "ne", pose: "sit" } }],
+    hosts: [{ name: "Sol", spot: { x: 4, y: 3, dir: "sw", pose: "stand" } }, { name: "Bamba", spot: { x: 0, y: 2, dir: "se", pose: "sit" } }],
   },
 ]
 
@@ -233,6 +233,15 @@ export function zoneAt(x: number, y: number): ZoneDef | null {
   const tx = Math.floor(x)
   const ty = Math.floor(y)
   return ZONES.find((z) => tx >= z.x && tx < z.x + z.w && ty >= z.y && ty < z.y + z.d) ?? null
+}
+
+/** Hay asiento (silla, sofá, taburete) en esta baldosa del mapa. */
+export function seatAt(x: number, y: number): boolean {
+  const zone = zoneAt(x, y)
+  if (!zone) return false
+  const tx = Math.floor(x) - zone.x
+  const ty = Math.floor(y) - zone.y
+  return zone.furni.some((f) => SEATS.has(f.kind) && tx >= f.x && tx < f.x + (f.w ?? 1) && ty >= f.y && ty < f.y + (f.d ?? 1))
 }
 
 export function visibleFurni(zone: ZoneDef, level: number) {

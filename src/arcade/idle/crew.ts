@@ -33,11 +33,11 @@ export const CREW: Record<string, CrewMate[]> = {
   ],
   cocina: [
     { name: "Sol", dx: -36, dy: 6, lines: ["El microondas es un instrumento.", "Eso no se come, se referencia.", "Hay que calentar el loop."] },
-    { name: "Pepe", dx: 40, dy: 16, lines: ["La taza es un premio.", "No es sopa. Es concepto.", "Si pita, ya está masterizado."] },
+    { name: "Bamba", dx: 40, dy: 16, lines: ["Guau. (Traducción: esa tostada es mía.)", "Bamba vigila la nevera. Siempre.", "Ronquido grave en Do menor."] },
   ],
   sala: [
-    { name: "Vero", dx: -38, dy: 4, lines: ["Silencio, que aquí se piensa en rosa.", "Esa luz no se toca.", "Siéntate. O flota. Tú verás."] },
-    { name: "Lux", dx: 42, dy: 18, lines: ["El sofá es un cargo.", "Esto es la sala buena.", "Aplaude bajito."] },
+    { name: "Taro", dx: -38, dy: 4, lines: ["Guau grave. Aprueba el bajo.", "El sofá es de Taro. Tú estás de visita.", "Si suena pizza, Taro lo oye antes."] },
+    { name: "Amanda", dx: 42, dy: 18, lines: ["Esa toma la cierro yo.", "Taro, baja del sofá. Bueno, quédate.", "Esto es la sala buena."] },
   ],
 }
 

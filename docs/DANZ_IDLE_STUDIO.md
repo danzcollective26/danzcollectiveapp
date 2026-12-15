@@ -19,8 +19,8 @@ La parte gráfica se ha rehecho desde cero como un «hotel de píxeles» para el
 - Tocas un puesto y tu personaje camina hasta él y trabaja solo. Si sales del espacio, la mesa
   para (o sigue el encargado si ya lo hay). Cada nivel trae muebles nuevos (`studio/layout.ts`).
 - El equipo del colectivo aparece en su puesto al 30 y al 60 (Luitzmi, Chicharro, Roncero,
-  Juanfran, Cosa, Alpi, Mike, Jokano, León, Tomy) y habla con bocadillos. Sol y Pepe viven en la
-  Cocina, Vero y Lux en la Sala, Mono en Seguridad.
+  Juanfran, Cosa, Alpi, Mike, Jokano, León, Tomy) y habla con bocadillos. Sol y Bamba (pitbull blue) viven en la
+  Cocina, Taro (American Bully) y Amanda en la Sala, Mono en Seguridad. Amanda termina la toma que dejas a medias desde Sala Nv6.
 - La rata entra por la puerta de Seguridad cada minuto. Si la tocas antes de que llegue, la echas;
   si no, Mono (con su equipo) tiene la probabilidad de siempre de pararla.
 - Pantalla completa propia (por encima de Yeppo), cámara que sigue al personaje, arrastrar para
@@ -106,7 +106,7 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 ## Decorar el estudio
 
 - Cada sala abierta tiene **2 rincones de adorno** (18 en total), pegados a la pared del fondo. Se calculan solos (`studio/deco.ts`): nunca tapan un puesto, un sitio del equipo o de las visitas, y se comprueba que, con todos ocupados, ninguna baldosa se queda sin camino (test `tests/idle-studio-deco.test.ts`).
-- En **Estudio → Decorar** eliges sala, rincón y adorno. Hay 13 adornos de 300 a 400K Loops (planta, lámparas, vinilos, altavoz, tocadiscos, discos de oro y platino, vitrina, maniquí y 3 maniquís con las camisetas reales Tracks & Cocktails, Club House y Disco Culture, marcados «Merch real»). Cambiarlo cuesta el precio del nuevo; quitarlo es gratis.
+- En **Estudio → Decorar** eliges sala, rincón y adorno. Hay 15 adornos de 300 a 400K Loops (planta, lámparas, vinilos, altavoz, tocadiscos, discos de oro y platino, vitrina, maniquí, 3 maniquís con las camisetas reales Tracks & Cocktails, Club House y Disco Culture, la Yepo Bag en su perchero y el Yepo Swim Short en su percha, marcados «Merch real»). Los colores de la bolsa y el bañador son provisionales hasta tener fotos de las prendas. Cambiarlo cuesta el precio del nuevo; quitarlo es gratis.
 - Es solo estética: no da producción. Hay un logro por decorar 6 rincones.
 - La decoración se guarda en `danz-idle-meta-v1` (`deco`) y **se conserva al irse de gira**, igual que el look y la pared.
 
@@ -122,3 +122,11 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 
 - **Finde DANZ** (`isFinde`/`findeExtra` en `studio/meta.ts`): del viernes a las 18:00 al domingo a medianoche, con la hora del móvil, lo que se cobra en Envíos y las propinas suben un 50 %. Se ve una chapa rosa «FINDE ×1,5» y un aviso al entrar. No da DANZPOINTS.
 - **Compartir foto** (Estudio → «Compartir foto de tu estudio», `studio/postcard.ts`): hace una postal 1080×1350 con lo que se ve del estudio, nivel de Música, espacios y piezas. En el móvil abre el menú de compartir del sistema; donde no se puede, la descarga. No sube nada a ningún sitio por su cuenta.
+
+## Reparto (dic 2026)
+
+- Vero, Lux y Pepe se van. Entran **Amanda**, **Taro** y **Bamba**.
+- **Taro** (American Bully color crema, mancha blanca en la cara, pecho y patas blancos, orejas cortadas) vive en el sofá de la Sala.
+- **Bamba** (pitbull blue, gris azulado, hocico canoso, orejas dobladas) se sienta en el suelo de la Cocina, junto a Sol.
+- **Amanda** aparece en la Sala desde el Nv 6 y termina la toma que dejas a medias. Su aspecto es provisional hasta que nos la describan.
+- Los perros se dibujan a mano en píxel a partir de fotos (las fotos no se suben al repo). Llevan collar del colectivo.

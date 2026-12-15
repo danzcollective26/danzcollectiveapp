@@ -2,11 +2,11 @@
  * Estado vivo de la nave: personaje, equipo, rata, cámara y efectos.
  * La economía la lleva idle-engine; aquí solo se mueve y se pinta.
  */
-import { AVATAR_W, AVATAR_H, avatarSprite, FOOT_X, FOOT_Y, ratSprite, specForName, type AvatarSpec, type Dir, type Pose } from "./avatar.ts"
+import { AVATAR_W, AVATAR_H, avatarSprite, DOG_NAMES, FOOT_X, FOOT_Y, ratSprite, specForName, type AvatarSpec, type Dir, type Pose } from "./avatar.ts"
 import { furniSprite } from "./furni.ts"
 import { RES } from "./pixel.ts"
 import { blockDeco, decoItem, decoSpots } from "./deco.ts"
-import { buildGrid, COLS, DOOR_TILE, dirFromDelta, findPath, isWalk, ROWS, SPAWN_TILE, visibleFurni, workTile, zoneAt, zoneById, ZONES, type Spot } from "./layout.ts"
+import { buildGrid, COLS, DOOR_TILE, dirFromDelta, findPath, isWalk, ROWS, seatAt, SPAWN_TILE, visibleFurni, workTile, zoneAt, zoneById, ZONES, type Spot } from "./layout.ts"
 import { HALF_H, HALF_W } from "./pixel.ts"
 import { drawBackdrop, drawLights, furniFx, Particles, vignette, type Scene } from "./fx.ts"
 import { ORIGIN, paintRoom, worldPt, WORLD_H, WORLD_W } from "./room.ts"
@@ -516,7 +516,7 @@ export class StudioController {
       const blink = pose !== "walk" && (now + x * 977 + y * 613) % 4200 < 140
       const sprite = avatarSprite(spec, dir, pose, pose === "walk" ? Math.floor(step) : pose === "work" ? Math.floor(now / 260) : 0, blink)
       const at = worldPt(x + 0.5, y + 0.5)
-      const lift = pose === "sit" ? 7 : 0
+      const lift = pose === "sit" && (!spec.dog || seatAt(x, y)) ? 7 : 0
       ctx.fillStyle = "#000"
       for (const [rx, ry, a] of [[8, 3.6, 0.1], [6.5, 2.9, 0.12], [4.8, 2.1, 0.14]] as const) {
         ctx.globalAlpha = a
@@ -733,7 +733,7 @@ export class StudioController {
     for (const c of this.crew) {
       const zone = zoneById(c.zoneId)
       if (!zone) continue
-      const s = this.toScreen(zone.x + c.spot.x + 0.5, zone.y + c.spot.y + 0.5, 48, scale)
+      const s = this.toScreen(zone.x + c.spot.x + 0.5, zone.y + c.spot.y + 0.5, c.spec.dog ? 30 : 48, scale)
       if (this.posted === c.zoneId && zone.work.x === c.spot.x && zone.work.y === c.spot.y) continue
       if (c.progress !== null) bar(s.x, s.y - 6, c.progress, "#6ad7ff")
       if (c.tag && !overview && (c.zoneId === this.currentZone || c.zoneId === this.selected)) {
@@ -767,7 +767,7 @@ export class StudioController {
     for (const b of this.bubbles) {
       const pos = this.whoPos(b.who)
       if (!pos) continue
-      const s = this.toScreen(pos.x + 0.5, pos.y + 0.5, 56, scale)
+      const s = this.toScreen(pos.x + 0.5, pos.y + 0.5, DOG_NAMES[b.name] ? 38 : 56, scale)
       if (s.x < 0 || s.x > this.viewW || s.y < 60 || s.y > this.viewH) continue
       const age = now - b.born
       ctx.globalAlpha = age > 5800 ? Math.max(0, 1 - (age - 5800) / 700) : 1

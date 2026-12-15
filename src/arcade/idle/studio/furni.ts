@@ -221,6 +221,59 @@ const painters: Partial<Record<FurniKind, Painter>> = {
       tee.mark.forEach((color, i) => px(ctx, m.x - 1 + i, m.y, color))
     } else flowerMark(ctx, P(o, 0.52, 0.62, 22), "#1b1522")
   },
+  merchbag(ctx, o) {
+    // Yepo Bag colgada de un perchero de pie
+    shadow(ctx, o, 0.25, 0.3, 0.5, 0.4)
+    box(ctx, o, 0.38, 0.4, 0, 0.24, 0.24, 2, C(DARK))
+    box(ctx, o, 0.48, 0.48, 2, 0.04, 0.04, 34, C(METAL, false))
+    const t = P(o, 0.5, 0.5, 34)
+    px(ctx, t.x - 1, t.y - 1, METAL, 3, 2)
+    // asas
+    const x0 = Math.round(t.x - 6)
+    const y0 = Math.round(t.y + 7)
+    for (const hx of [x0 + 2, x0 + 8]) {
+      px(ctx, hx, y0 - 5, "#b59c6e", 1, 5)
+      px(ctx, hx + 1, y0 - 6, "#b59c6e", 2, 1)
+      px(ctx, hx + 3, y0 - 5, "#b59c6e", 1, 5)
+    }
+    // bolsa de tela con su franja de colores
+    px(ctx, x0, y0, "#efe4cc", 13, 13)
+    px(ctx, x0, y0, "#d6c6a3", 1, 13)
+    px(ctx, x0 + 12, y0, "#f9f2e2", 1, 13)
+    px(ctx, x0, y0 + 12, "#cdbb95", 13, 1)
+    px(ctx, x0 + 1, y0, "#f9f2e2", 11, 1)
+    ;["#e94f9b", "#d9ff6b", "#3b8fd1", "#f2b533"].forEach((color, i) => px(ctx, x0 + 3 + i * 2, y0 + 6, color, 2, 2))
+  },
+  merchshort(ctx, o) {
+    // YEPO SWIM SHORT en una percha de pie
+    shadow(ctx, o, 0.25, 0.3, 0.5, 0.4)
+    box(ctx, o, 0.38, 0.4, 0, 0.24, 0.24, 2, C(DARK))
+    box(ctx, o, 0.48, 0.48, 2, 0.04, 0.04, 34, C(METAL, false))
+    const t = P(o, 0.5, 0.5, 34)
+    px(ctx, t.x - 8, t.y + 1, METAL, 17, 1)
+    px(ctx, t.x - 1, t.y - 1, METAL, 3, 2)
+    const x0 = Math.round(t.x - 7)
+    const y0 = Math.round(t.y + 2)
+    const sea = "#2fa7c4"
+    const seaD = "#1f7f99"
+    // cintura con cordón
+    px(ctx, x0, y0, "#f3eee2", 15, 2)
+    px(ctx, x0 + 6, y0 + 2, "#f3eee2", 1, 3)
+    px(ctx, x0 + 8, y0 + 2, "#f3eee2", 1, 2)
+    // cuerpo y perneras
+    px(ctx, x0, y0 + 2, sea, 15, 4)
+    px(ctx, x0 + 1, y0 + 6, sea, 13, 1)
+    px(ctx, x0, y0 + 6, sea, 6, 6)
+    px(ctx, x0 + 9, y0 + 6, sea, 6, 6)
+    px(ctx, x0 + 6, y0 + 6, seaD, 3, 1)
+    px(ctx, x0, y0 + 2, seaD, 1, 10)
+    px(ctx, x0 + 5, y0 + 7, seaD, 1, 5)
+    px(ctx, x0 + 14, y0 + 2, "#5cc6de", 1, 10)
+    px(ctx, x0, y0 + 11, seaD, 6, 1)
+    px(ctx, x0 + 9, y0 + 11, seaD, 6, 1)
+    // olas y flores
+    for (const [dx, dy, color] of [[2, 4, "#f3eee2"], [3, 3, "#f3eee2"], [4, 4, "#f3eee2"], [10, 5, "#f3eee2"], [11, 4, "#f3eee2"], [12, 5, "#f3eee2"], [2, 9, "#d9ff6b"], [11, 8, "#e94f9b"], [12, 9, "#e94f9b"]] as const) px(ctx, x0 + dx, y0 + dy, color)
+  },
   sewing(ctx, o, w) {
     shadow(ctx, o, 0.05, 0.1, w - 0.1, 0.8)
     for (const x of [0.1, w - 0.2]) box(ctx, o, x, 0.15, 0, 0.1, 0.7, 12, C(WOOD, false))

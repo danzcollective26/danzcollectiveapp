@@ -274,7 +274,7 @@ export function handoff(state: IdleState, stationId: string): { covered: boolean
       : ""
     return { covered: true, slot: "main", notice: `${lead.name} se queda a los mandos.${extra}` }
   }
-  if (lux) return { covered: true, slot: "cover", notice: "Lux termina esta toma." }
+  if (lux) return { covered: true, slot: "cover", notice: "Amanda termina esta toma." }
   return { covered: false, slot: "main", notice: "Sales de la sala. La mesa para." }
 }
 

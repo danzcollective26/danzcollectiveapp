@@ -250,7 +250,7 @@ export function noteFrom(text: string): Note {
   if (t.startsWith("Termina el trabajo")) return { kind: "info", icon: "clock", title: "Ya estás trabajando", sub: "Termina esta toma primero" }
   if (t.startsWith("Sales de la sala")) return { kind: "info", icon: "clock", title: "La mesa se para", sub: "Vuelve para seguir" }
   if (t.startsWith("La caja termina sola")) return { kind: "info", icon: "box", title: "La caja termina sola" }
-  if (t.startsWith("Lux termina")) return { kind: "info", icon: "person", title: "Lux termina la toma" }
+  if (t.startsWith("Amanda termina")) return { kind: "info", icon: "person", title: "Amanda termina la toma" }
   const sigue = /^(.+?) sigue grabando/.exec(t)
   if (sigue) return { kind: "info", icon: "person", title: `${sigue[1]} sigue grabando` }
   const mandos = /^(.+?) se queda a los mandos/.exec(t)

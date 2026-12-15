@@ -17,8 +17,10 @@ export const DECO_ITEMS: DecoItem[] = [
   { id: "tee-tc", kind: "mannequin", name: "Tracks & Cocktails Tee", cost: 40_000, extra: 1, merch: true },
   { id: "trophies", kind: "trophies", name: "Vitrina de trofeos", cost: 60_000 },
   { id: "tee-ch", kind: "mannequin", name: "Club House Tee", cost: 90_000, extra: 2, merch: true },
+  { id: "yepo-bag", kind: "merchbag", name: "Yepo Bag", cost: 120_000, merch: true },
   { id: "platinum", kind: "platinum", name: "Disco de platino", cost: 150_000 },
   { id: "tee-dc", kind: "mannequin", name: "Disco Culture Tee", cost: 250_000, extra: 3, merch: true },
+  { id: "yepo-short", kind: "merchshort", name: "Yepo Swim Short", cost: 320_000, merch: true },
   { id: "mannequin", kind: "mannequin", name: "Maniquí", cost: 400_000 },
 ]
 

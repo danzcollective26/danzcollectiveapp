@@ -1112,7 +1112,7 @@ export default function DanzIdleStudio({
             )}
             {unlocked && selected.id === "sala" && (
               <p className="danz-idle-summary">
-                Diez niveles. Sofá, pista y consola. Al 6, Lux sale de la sala y termina la toma que dejas a medias.
+                Diez niveles. Sofá, pista y consola. Al 6, Amanda sale de la sala y termina la toma que dejas a medias.
               </p>
             )}
             {unlocked && selected.id === "sello" && (

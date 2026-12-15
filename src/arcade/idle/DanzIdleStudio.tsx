@@ -179,7 +179,7 @@ function crewFor(state: IdleState, now: number): CrewDraw[] {
   for (const zone of ZONES) {
     if (!state.stations[zone.id]?.unlocked) continue
     for (const host of zone.hosts ?? []) {
-      if (host.name === "Lux" && (state.stations.sala?.level ?? 0) < 6) continue
+      if (host.name === "Amanda" && (state.stations.sala?.level ?? 0) < 6) continue
       const extra = host.name === "Mono" ? { acc: (state.gear ?? []).includes("vest") ? ["vest" as const, "cap" as const] : ["cap" as const], shirt: "#1f1f22", skin: SKINS[2]! } : {}
       out.push({ name: host.name, zoneId: zone.id, spot: host.spot, spec: specForName(host.name, extra), progress: null, tag: host.name })
     }
