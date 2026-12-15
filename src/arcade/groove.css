@@ -166,3 +166,15 @@
 /* Readability on phones (external review, 15/12): status line and weapon notes were 7-8 px; the pause veil let live text through. */
 .gn-immersive .gn-message{font-size:10px}.gn-immersive .gn-weapons small{font-size:8px}
 .gn-immersive[data-status=paused] .gn-overlay{background:radial-gradient(ellipse at 50% 45%,#1a0b04f2,#0d0603fa 75%)}
+/* Result: how this session compares with the previous record. */
+.gn-result-record{margin-top:8px;padding:4px 12px;border-radius:12px;background:#2a1206cc;color:#f3d9b0;font-size:11px;font-weight:900;letter-spacing:.08em}
+.gn-result-record[data-new]{background:linear-gradient(90deg,#f9d992,#d79a35);color:#2a1206}
+/* Landscape: the right column used to leave a gap under the weapons; centre the bar and give the weapons room. */
+@media(orientation:landscape) and (max-height:540px) and (min-width:640px){
+.gn-immersive .gn-challenge-bar{grid-row:3/5;align-self:center}
+.gn-immersive .gn-weapons button{min-height:86px;gap:4px;padding:6px 4px}
+.gn-immersive .gn-weapons .gn-blade{width:72px;height:40px}
+.gn-immersive .gn-weapons button>span{font-size:10px}
+.gn-immersive .gn-weapons small{display:block;margin-top:2px;font-size:8px;font-weight:700;opacity:.85}
+.gn-immersive .gn-scratch-instruction{padding:12px 10px;padding-right:118px}
+}

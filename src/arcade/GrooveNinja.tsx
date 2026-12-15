@@ -91,7 +91,7 @@ function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: bool
       <text y="22" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize="18" fontWeight="900" letterSpacing="2">DESLIZA {SWIPE_NAMES[step.dir]}</text>
     </g>
     {game.judgement && <text x="320" y={SWIPE_RECEPTOR_Y + 82} textAnchor="middle" fill={judgementColor} stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="26" fontWeight="900">{game.judgement}</text>}
-    <text x="320" y="652" textAnchor="middle" fill="#e0bf92" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="13" fontWeight="800" letterSpacing="1.5">EN CUALQUIER PARTE DE LA PANTALLA · DESPUÉS: {SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)].name}</text>
+    <text x="320" y="652" textAnchor="middle" fill="#e0bf92" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="13" fontWeight="800" letterSpacing="1.5">SIGUIENTE: {SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)].name}</text>
   </g>
 }
 /** Fruit-Ninja style blade: a polygon that tapers from nothing at the tail to full width at the finger. */
@@ -241,6 +241,10 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     }
   }
   useEffect(() => { heading.current?.focus({ preventScroll: true }); return () => { sound.current?.destroy(); sound.current = null; music.current?.destroy(); music.current = null } }, [])
+  // Record before this session started, so the result can say whether it was beaten.
+  const recordAtStart = useRef(record)
+  const fresh0 = game.elapsed === 0
+  useEffect(() => { if (fresh0) recordAtStart.current = record }, [fresh0, record])
   useEffect(() => {
     if (game.score > record) setRecord(saveGrooveRecord(game.score, game.mode, musicId))
   }, [game.score, game.mode, record, musicId])
@@ -383,7 +387,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
       </div>
       <div className="gn-challenge-bar">
         {game.mode === 'cut' ? <div className="gn-weapons" role="group" aria-label="Arma de corte">{(Object.keys(GROOVE_WEAPONS) as GrooveWeapon[]).map((key, i) => <button key={key} type="button" aria-pressed={game.weapon === key} onClick={() => { trail.current = []; commit(selectGrooveWeapon(current.current, key)) }}><img className="gn-blade" src={`/arcade/groove/cut/blade-${key}.webp`} alt="" width="64" height="36" aria-hidden="true" data-index={i}/><span>{GROOVE_WEAPONS[key].name}<small>{GROOVE_WEAPONS[key].detail}</small></span></button>)}</div>
-          : <div className="gn-scratch-instruction"><strong>LA FLECHA TOCA LA MARCA → DESLIZA</strong><small>HACIA DONDE APUNTA · EN CUALQUIER PARTE</small><button type="button" onClick={() => { pause(); setTutorialOpen(true) }}>PRÁCTICA GUIADA</button></div>}
+          : <div className="gn-scratch-instruction"><strong>FLECHA EN LA MARCA → DESLIZA</strong><small>EN CUALQUIER PARTE</small><button type="button" onClick={() => { pause(); setTutorialOpen(true) }}>PRÁCTICA GUIADA</button></div>}
       </div>
       <GameSurface ratio={640/760} className="gn-play-slot" enabled={screen.active}><div ref={playArea} className="gn-play-area" data-3d={threeD ? 'on' : undefined}>
         <svg ref={board} className="gn-board" viewBox="0 0 640 760" preserveAspectRatio="none" role="img" aria-label={`Cabina de Groove Ninja, ${game.hits} cortes, ${game.scratches} scratches, ${game.lives} vidas`} onPointerDown={start} onPointerMove={move} onPointerUp={release} onPointerCancel={event => { if (gesture.current?.id === event.pointerId) pause() }} onLostPointerCapture={release}>
@@ -471,7 +475,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
               <image href={`/arcade/groove/cut/blade-${game.weapon}.webp`} x={-blade.tip[0]} y={-blade.tip[1]} width={blade.size[0]} height={blade.size[1]}/>
             </g>
           })()}
-          <text x="28" y="736" fill="#f3d9b0" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="19" fontWeight="900" letterSpacing="1.5">{game.mode === 'scratch' ? 'DESLIZA AL TOCAR LA MARCA' : `${GROOVE_WEAPONS[game.weapon].name} · DESLIZA PARA CORTAR`}</text>
+          <text x="28" y="736" fill="#f3d9b0" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="19" fontWeight="900" letterSpacing="1.5">{game.mode === 'scratch' ? '' : `${GROOVE_WEAPONS[game.weapon].name} · DESLIZA PARA CORTAR`}</text>
           <g className="gn-lives" aria-hidden="true" data-lives={game.lives}>{[0, 1, 2, 3, 4].map(i => {
             // Lives as five little records; a lost one is greyed with a red X (the dropped-fruit cross).
             const alive = i < game.lives, fresh = !alive && i === game.lives && hurtFade > 0
@@ -486,7 +490,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {game.status === 'ready' && screen.active && <div className="gn-quick-modes" role="group" aria-label="Elegir modo antes de jugar"><button type="button" aria-pressed={game.mode === 'cut'} onClick={() => chooseMode('cut')}>VINYL CUT</button><button type="button" aria-pressed={game.mode === 'scratch'} onClick={() => chooseMode('scratch')}>SCRATCH SESSION</button></div>}
           <span className="gn-overlay-kicker">{ended ? 'TU SESIÓN' : game.status === 'paused' ? 'LA CABINA TE ESPERA' : `${game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'} / 60 SEGUNDOS`}</span>
           <strong>{game.status === 'over' ? 'PARTY OVER' : game.status === 'complete' ? 'BUENA SESIÓN.' : game.status === 'paused' ? 'EN PAUSA.' : game.mode === 'cut' ? <>CORTA<br/>EL GROOVE.</> : <>DALE<br/>AL SCRATCH.</>}</strong>
-          {ended ? <>{medal && <span className={`gn-medal gn-medal-${medal.toLowerCase()}`} aria-label={`Vinilo de ${medal.toLowerCase()}`}><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" className="gn-medal-disc"/>{[40, 33, 26].map(r => <circle key={r} r={r} fill="none" stroke="#0006" strokeWidth="1.2"/>)}<circle r="16" className="gn-medal-label"/><circle r="3" fill="#120e1b"/></svg><b>VINILO DE {medal}</b></span>}<span className="gn-final-score">{game.score.toLocaleString('es-ES')}</span><span className="gn-result-details">{game.mode === 'cut' ? `${game.hits} CORTES · ${game.multiCuts} MULTICORTES · ${game.sequences} SECUENCIAS · ${game.golds} DORADOS` : `${game.scratches} FRASES · ${game.perfects} GESTOS PERFECTOS`} · COMBO {game.bestCombo}</span></>
+          {ended ? <>{medal && <span className={`gn-medal gn-medal-${medal.toLowerCase()}`} aria-label={`Vinilo de ${medal.toLowerCase()}`}><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" className="gn-medal-disc"/>{[40, 33, 26].map(r => <circle key={r} r={r} fill="none" stroke="#0006" strokeWidth="1.2"/>)}<circle r="16" className="gn-medal-label"/><circle r="3" fill="#120e1b"/></svg><b>VINILO DE {medal}</b></span>}<span className="gn-final-score">{game.score.toLocaleString('es-ES')}</span><span className="gn-result-details">{game.mode === 'cut' ? `${game.hits} CORTES · ${game.multiCuts} MULTICORTES · ${game.sequences} SECUENCIAS · ${game.golds} DORADOS` : `${game.scratches} FRASES · ${game.perfects} GESTOS PERFECTOS`} · COMBO {game.bestCombo}</span>{game.score > 0 && <span className="gn-result-record" data-new={game.score > recordAtStart.current || undefined}>{game.score > recordAtStart.current ? (recordAtStart.current > 0 ? `¡NUEVO RÉCORD! · ANTES ${recordAtStart.current.toLocaleString('es-ES')}` : '¡PRIMER RÉCORD!') : `RÉCORD ${record.toLocaleString('es-ES')} · TE FALTARON ${(record - game.score).toLocaleString('es-ES')}`}</span>}</>
             : <p>{game.status === 'paused' ? 'Reanuda cuando quieras.' : game.mode === 'cut' ? 'Desliza sobre los vinilos al vuelo. Corta varios en una pasada y esquiva los acoples rojos.' : 'Como en un tapete de baile: las flechas suben hasta la marca. Cuando lleguen, desliza el dedo en su dirección, en cualquier parte de la pantalla. Las dos primeras frases son de calentamiento y no quitan vidas.'}</p>}
           {musicStatus === 'error' && <div className="gn-music-error" role="alert"><p>No se pudo reproducir el tema. Reintenta con REANUDAR o empieza otra sesión con ENSAYO.</p><button type="button" onClick={() => chooseMusic('practice')}>USAR ENSAYO</button></div>}
           {!optionsOpen && musicNotice}

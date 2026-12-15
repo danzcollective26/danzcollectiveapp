@@ -163,7 +163,7 @@ export function advanceGroove(previous: GrooveState, milliseconds: number): Groo
     const steps = SCRATCH_PATTERNS[pattern].steps
     state.scratch = { id: state.nextId++, until: firstAt + scratchOffset(state, steps.at(-1)!.offset) + window, turns: 0, pattern, firstAt, window, perfect: 0 }
     state.judgement = 'PREPÁRATE'
-    state.message = `${SCRATCH_PATTERNS[pattern].name}: ${steps.length} FLECHAS. DESLIZA HACIA DONDE APUNTA CUANDO LLEGUE A LA MARCA.`
+    state.message = `${SCRATCH_PATTERNS[pattern].name}: ${steps.length} FLECHAS AL PULSO.`
   }
   if (state.scratch && state.elapsed - state.latency > state.scratch.firstAt + scratchOffset(state, SCRATCH_PATTERNS[state.scratch.pattern].steps[state.scratch.turns].offset) + state.scratch.window) {
     const warmup = scratchWarmup(state)
