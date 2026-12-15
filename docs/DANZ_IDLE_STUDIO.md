@@ -142,7 +142,7 @@ Se pasó el juego a un revisor simulado (diseñador de apps y de juegos idle). A
 - «¡Gira lista!» avisa si queda algún espacio sin abrir.
 - El panel de «Siguiente paso» se pliega a título y barra tras 8 s sin cambios.
 - Barra de abajo con iconos; el «+X/min» es la media de 3 minutos; miniaturas de merch enseñan la prenda.
-Pendiente de decidir (ideas de retención): encargos diarios de un miembro del colectivo con plazo, piezas de colección propias de cada local de gira y racha semanal que sube el Finde DANZ.
+Ideas de retención: la racha semanal ya está hecha (ver abajo). Pendiente de decidir: encargos diarios de un miembro del colectivo con plazo y piezas de colección propias de cada local de gira.
 
 ## Revisión gráfica experta (dic 2026)
 
@@ -168,3 +168,6 @@ El experto no recomienda agrandar las salas: el agobio venía del zoom, de las s
 - Un solo bocadillo a la vez; el nombre de la sala en la que estás ya no se pinta.
 - El hueco de paso de cada tabique se coloca en baldosas sin muebles.
 - Luces al 65 % de intensidad.
+
+### Racha semanal (dic 2026)
+Cada día de lunes a viernes que se abre el estudio suma +10 % al Finde DANZ (base +50 %, máximo +100 %). Se ve en Tareas (L M X J V) y en la chapa FINDE. La semana empieza el lunes (hora del móvil) y se guarda en la meta (`week`). Solo afecta a Loops del juego, nunca a DANZPOINTS. En la vista general ya no se pinta el icono ♪ de los puestos que trabajan: solo ⬆ (mejora pagable) y ⚠ (roto).

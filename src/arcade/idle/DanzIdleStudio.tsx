@@ -56,7 +56,10 @@ import {
   kitchenBoost,
   ratWarnMs,
   salaTip,
+  findeBoost,
   findeExtra,
+  markVisit,
+  streakDays,
   isFinde,
   progressDaily,
   raidDelay,
@@ -396,8 +399,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     if (result.shipped?.length) {
       extra = packBonus(result.shipped, before, metaRef.current)
       const base = result.shipped.reduce((sum, g) => sum + productValue(g.tier), 0)
-      // Finde DANZ: +50 % sobre lo que se cobra en Envíos
-      extra += findeExtra(base + extra, new Date())
+      // Finde DANZ: +50 % (más la racha semanal) sobre lo que se cobra en Envíos
+      extra += findeExtra(base + extra, new Date(), metaRef.current)
       if (performance.now() < vipUntil.current) extra += base + extra
       if (extra > 0) result = { ...result, state: { ...result.state, currency: result.state.currency + extra } }
     }
@@ -471,7 +474,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     let m = freshDaily(loadMeta(localStorage, nowMs), next, nowMs)
     const away = offlineEarnings(next, m, nowMs)
     if (castDone && away.loops > 0) setWelcome(away)
-    m = { ...m, lastSeen: nowMs }
+    m = markVisit({ ...m, lastSeen: nowMs }, new Date(nowMs))
     metaRef.current = m
     setMeta(m)
     saveMeta(localStorage, m)
@@ -504,7 +507,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   useEffect(() => {
     if (!finde || welcome || !meta.guided || findeSaid.current) return
     findeSaid.current = true
-    say({ kind: "good", icon: "disc", title: "Es Finde DANZ", sub: "Hasta el domingo por la noche todo vende un 50 % más" })
+    say({ kind: "good", icon: "disc", title: "Es Finde DANZ", sub: `Hasta el domingo por la noche todo vende un ${Math.round(findeBoost(metaRef.current, new Date()) * 100)} % más` })
   }, [finde, welcome, meta.guided])
   useEffect(() => {
     // Al abrir, empiezas junto a la mesa de Música (no en la puerta de Envíos).
@@ -710,7 +713,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           if (tile) {
             ctl.sendVisitor(`${names[Math.floor(Math.random() * names.length)]}${Math.floor(Math.random() * 99)}`, tile, 5000 + Math.random() * 6000)
             const plainTip = salaTip(stateRef.current, metaRef.current)
-            const tip = (plainTip + findeExtra(plainTip, new Date())) * (now < vipUntil.current ? 2 : 1)
+            const tip = (plainTip + findeExtra(plainTip, new Date(), metaRef.current)) * (now < vipUntil.current ? 2 : 1)
             if (tip > 0) {
               addLoops(tip, zone.id, true)
               updateMeta((m) => ({ ...m, stats: { ...m.stats, tips: m.stats.tips + 1 } }))
@@ -761,14 +764,14 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         lastWrite = now
         save(stateRef.current, now)
         const prevMeta = metaRef.current
-        const fresh = freshDaily({ ...prevMeta, lastSeen: Date.now() }, stateRef.current, Date.now())
+        const fresh = markVisit(freshDaily({ ...prevMeta, lastSeen: Date.now() }, stateRef.current, Date.now()), new Date())
         metaRef.current = fresh
         try {
           saveMeta(localStorage, fresh)
         } catch {
           /* sin guardado */
         }
-        if (fresh.daily !== prevMeta.daily) setMeta(fresh)
+        if (fresh.daily !== prevMeta.daily || fresh.week !== prevMeta.week) setMeta(fresh)
       }
       setPulse((value) => (value + 1) % 1000)
     }, 250)
@@ -1133,8 +1136,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           </button>
         ) : null}
         {finde && !sheet && !welcome && !tourAsk && (
-          <div className="hs-finde" role="status" aria-label="Finde DANZ: todo vende un 50 % más hasta el domingo por la noche">
-            <PixelIcon name="disc" size={18} /><b>FINDE</b><small>×1,5</small>
+          <div className="hs-finde" role="status" aria-label={`Finde DANZ: todo vende un ${Math.round(findeBoost(meta, new Date()) * 100)} % más hasta el domingo por la noche`}>
+            <PixelIcon name="disc" size={18} /><b>FINDE</b><small>×{(1 + findeBoost(meta, new Date())).toFixed(1).replace(".", ",")}</small>
           </div>
         )}
         <div className="hs-zoom">
@@ -1325,6 +1328,17 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           <div className="hs-sheet" role="dialog" aria-label="Tareas del día">
             <header><h3>Tareas del día</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
             <p className="hs-summary hs-product"><PixelIcon name="clock" size={14} />Nuevas cada día a medianoche</p>
+            {(() => {
+              const days = streakDays(meta, new Date())
+              // lunes = 0 … viernes = 4, según las fechas guardadas de esta semana
+              const visited = new Set(days ? meta.week.days.map((d) => (new Date(`${d}T12:00:00`).getDay() + 6) % 7) : [])
+              return (
+                <p className="hs-streak" aria-label={`Racha de la semana: ${days} de 5 días. El Finde venderá un ${Math.round(findeBoost(meta, new Date()) * 100)} % más`}>
+                  <span className="hs-streak-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={visited.has(i) ? "is-on" : ""}>{"LMXJV"[i]}</i>)}</span>
+                  <small>Racha: el Finde vende <b>+{Math.round(findeBoost(meta, new Date()) * 100)} %</b>. Cada día de lunes a viernes que entras suma 10.</small>
+                </p>
+              )
+            })()}
             <ul className="hs-tasks">
               {meta.daily.tasks.map((t) => (
                 <li key={t.id} className={t.claimed ? "is-done" : ""}>

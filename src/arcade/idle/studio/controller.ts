@@ -763,7 +763,7 @@ export class StudioController {
     if (overview) {
       for (const zone of ZONES) {
         if ((this.levels[zone.id] ?? 0) <= 0) continue
-        const icon = this.smashed.includes(zone.id) ? "⚠" : this.canUpgrade.has(zone.id) ? "⬆" : this.working.has(zone.id) ? "♪" : null
+        const icon = this.smashed.includes(zone.id) ? "⚠" : this.canUpgrade.has(zone.id) ? "⬆" : null
         if (!icon) continue
         const c = this.toScreen(zone.x + zone.w / 2, zone.y + zone.d / 2, 40, scale)
         const bg = icon === "⚠" ? "#e94f4f" : icon === "⬆" ? "#d9ff6b" : "#6ad7ff"

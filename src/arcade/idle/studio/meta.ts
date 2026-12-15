@@ -41,13 +41,15 @@ export type Meta = {
   logros: string[]
   /** Adornos puestos en los rincones: id del rincón → id del objeto. */
   deco: Record<string, string>
+  /** Racha de la semana: lunes de la semana y días laborables en que se abrió el estudio. */
+  week: { id: string; days: string[] }
 }
 
 export type Stats = { make: number; pack: number; rat: number; upgrade: number; tips: number; vip: number; pet: number }
 const STAT_KEYS = ["make", "pack", "rat", "upgrade", "tips", "vip", "pet"] as const
 
 export function createMeta(now: number): Meta {
-  return { v: 1, lastSeen: now, tours: 0, collection: [], wall: 0, daily: { day: "", tasks: [] }, celebrated: {}, ratsStopped: 0, sound: true, guided: false, stats: { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0, vip: 0, pet: 0 }, logros: [], deco: {} }
+  return { v: 1, lastSeen: now, tours: 0, collection: [], wall: 0, daily: { day: "", tasks: [] }, celebrated: {}, ratsStopped: 0, sound: true, guided: false, stats: { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0, vip: 0, pet: 0 }, logros: [], deco: {}, week: { id: "", days: [] } }
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">
@@ -81,7 +83,16 @@ export function parseMeta(raw: unknown, now: number): Meta {
     stats: parseStats(r.stats),
     logros: Array.isArray(r.logros) ? r.logros.filter((x): x is string => typeof x === "string").slice(0, 60) : [],
     deco: parseDeco(r.deco),
+    week: parseWeek(r.week),
   }
+}
+
+function parseWeek(raw: unknown): { id: string; days: string[] } {
+  if (!raw || typeof raw !== "object") return { id: "", days: [] }
+  const r = raw as Record<string, unknown>
+  const id = typeof r.id === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.id) ? r.id : ""
+  const days = Array.isArray(r.days) ? [...new Set(r.days.filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)))].slice(0, 5) : []
+  return { id, days: id ? days : [] }
 }
 
 function parseDeco(raw: unknown): Record<string, string> {
@@ -436,7 +447,37 @@ export function isFinde(date: Date): boolean {
   return day === 6 || day === 0 || (day === 5 && date.getHours() >= 18)
 }
 
+/** Cada día laborable (lunes a viernes) que abres el estudio suma esto al Finde. */
+export const STREAK_STEP = 0.1
+
+/** Lunes de la semana de esa fecha (hora del móvil), como AAAA-MM-DD. */
+export function weekId(date: Date): string {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return dayKey(d.getTime())
+}
+
+/** Apunta la visita de hoy en la racha si es de lunes a viernes. Devuelve la misma meta si no cambia. */
+export function markVisit(meta: Meta, date: Date): Meta {
+  const id = weekId(date)
+  const days = meta.week.id === id ? meta.week.days : []
+  const wd = date.getDay()
+  const today = dayKey(date.getTime())
+  if (wd === 0 || wd === 6 || days.includes(today)) return meta.week.id === id ? meta : { ...meta, week: { id, days } }
+  return { ...meta, week: { id, days: [...days, today].slice(0, 5) } }
+}
+
+/** Días laborables de esta semana con visita (0–5). */
+export function streakDays(meta: Meta, date: Date): number {
+  return meta.week.id === weekId(date) ? Math.min(5, meta.week.days.length) : 0
+}
+
+/** Extra del Finde con la racha: 50 % de base y +10 % por día laborable (máximo +100 %). */
+export function findeBoost(meta: Meta | null, date: Date): number {
+  return FINDE_BOOST + (meta ? streakDays(meta, date) * STREAK_STEP : 0)
+}
+
 /** Lo que suma el Finde a una venta (0 entre semana). */
-export function findeExtra(base: number, date: Date): number {
-  return isFinde(date) ? Math.round(base * FINDE_BOOST) : 0
+export function findeExtra(base: number, date: Date, meta: Meta | null = null): number {
+  return isFinde(date) ? Math.round(base * findeBoost(meta, date)) : 0
 }
