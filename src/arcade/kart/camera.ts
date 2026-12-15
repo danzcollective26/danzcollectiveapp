@@ -6,7 +6,7 @@ export type CockpitPose = CameraPoint & { heading:number; pitch:number }
 export const CAMERA_NEAR = 2
 export const effectiveCamera = (camera:KartCamera,mode:KartMode):KartCamera => mode==='duel'?'track':camera
 export const cockpitFov = (aspect:number) => Math.min(94,Math.max(56,2*Math.atan(Math.tan(43*Math.PI/180)/Math.max(.2,aspect))*180/Math.PI))
-export const cockpitPose = (car:Pick<Car,'x'|'y'|'angle'>):CockpitPose => ({x:car.x+Math.cos(car.angle)*7,y:32,z:car.y+Math.sin(car.angle)*7,heading:car.angle,pitch:.065})
+export const cockpitPose = (car:Pick<Car,'x'|'y'|'angle'>):CockpitPose => ({x:car.x+Math.cos(car.angle)*7,y:39,z:car.y+Math.sin(car.angle)*7,heading:car.angle,pitch:.085})
 
 /** Camera coordinates shared by the compatible perspective and its clipping tests. */
 export function cameraPoint(p:CameraPoint,camera:CockpitPose):CameraPoint {

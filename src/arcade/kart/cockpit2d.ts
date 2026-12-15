@@ -1,5 +1,6 @@
-import { ROAD_WIDTH, TRACKS, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race } from './engine'
-import { driverLook, VENUES } from './garage'
+import { ghostAt } from './ghost'
+import { ROAD_WIDTH, boxPoint, courseOf, hazardState, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race } from './engine'
+import { driverLook, resolveVenue } from './garage'
 import type { KartPreferences } from './preferences'
 import { cameraPoint, clipNear, cockpitFov, cockpitPose, type CameraPoint } from './camera'
 
@@ -19,15 +20,20 @@ export function createCockpitRenderer(parent:HTMLElement,read:()=>Race,advance:(
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false})
   if(!ctx)throw new Error('Canvas unavailable')
   const c=ctx;canvas.style.cssText='display:block;width:100%;height:100%;touch-action:none';parent.append(canvas)
-  parent.dataset.projection='cockpit';const track=TRACKS[read().track],venue=VENUES.find(v=>v.id===options().venue)??VENUES[0],staticFaces:Face[]=[]
+  parent.dataset.projection='cockpit';const track=courseOf(read()),venue=resolveVenue(read().track,options().venue),staticFaces:Face[]=[]
   const segmentCount=Math.ceil(track.length/11)
+  // v6 ATAJO surface (flat in this fallback view).
+  const sc=track.shortcut
+  if(sc)for(let i=0;i<sc.points.length-1;i++){const p=sc.points[i],q=sc.points[i+1],angle=Math.atan2(q.y-p.y,q.x-p.x);staticFaces.push({points:quad({...p,angle},{...q,angle},-sc.width/2,sc.width/2),color:sc.surface==='plank'?'#8a5d33':'#a88c60'})}
   for(let n=0;n<segmentCount;n++){
     const a=trackPoint(track,n/segmentCount),b=trackPoint(track,(n+1)/segmentCount)
     staticFaces.push({points:quad(a,b,-ROAD_WIDTH/2,ROAD_WIDTH/2),color:n%3?'#3b4140':'#404644'})
     for(const side of [-1,1]){
       staticFaces.push({points:quad(a,b,side*ROAD_WIDTH/2,side*(ROAD_WIDTH/2+7)),color:Math.floor(n/2)%2?'#d9d8bd':venue.curb})
       if(n%3===0&&!(side===-1&&n/segmentCount>PIT_ENTRY-.01&&n/segmentCount<PIT_EXIT+.01)){
-        const offset=side*(ROAD_WIDTH/2+13);staticFaces.push(...cuboid(a.x-Math.sin(a.angle)*offset,a.y+Math.cos(a.angle)*offset,24,6,8,venue.curb,a.angle))
+        const offset=side*(ROAD_WIDTH/2+13),bx=a.x-Math.sin(a.angle)*offset,by=a.y+Math.cos(a.angle)*offset
+        // Leave the ATAJO's mouth open.
+        if(!track.shortcut?.points.some(q=>Math.hypot(q.x-bx,q.y-by)<track.shortcut!.width/2+16))staticFaces.push(...cuboid(bx,by,24,6,8,venue.curb,a.angle))
       }
     }
     if(n%3===0)staticFaces.push({points:quad(a,b,-.55,.55,5.2),color:'#b6baa1'})
@@ -36,8 +42,9 @@ export function createCockpitRenderer(parent:HTMLElement,read:()=>Race,advance:(
   }
   for(let n=0;n<40;n++)staticFaces.push({points:quad(pitPoint(track,n/40),pitPoint(track,(n+1)/40),-20,20,5.4),color:n%2?'#626951':'#59614f'})
   staticFaces.push(...cuboid(450,200,255,35,42,'#647568'),...cuboid(450,200,267,44,5,'#a1aa93',0,47))
-  for(const [x,z,color]of [[945,250,'#768e83'],[920,600,'#bc906d'],[80,60,'#718b7b']]as const)staticFaces.push(...cuboid(x,z,76,38,37,color))
+  for(const [x,z,color]of [[945,250,'#768e83'],[920,600,'#bc906d'],[80,60,'#718b7b']]as const)if(clearOfTrack(track,x,z,50))staticFaces.push(...cuboid(x,z,76,38,37,color))
   for(const [x,z,h]of [[85,125,89],[910,637,85],[310,665,74],[620,58,80],[72,590,94]]){
+    if(!clearOfTrack(track,x,z,30))continue
     staticFaces.push(...cuboid(x,z,4,4,h,'#8a7859'))
     for(let n=0;n<6;n++){const a=n*Math.PI/3;staticFaces.push({points:[vertex(x,z,h+4),vertex(x+Math.cos(a)*30,z+Math.sin(a)*30,h-8),vertex(x+Math.cos(a+.8)*25,z+Math.sin(a+.8)*25,h-14)],color:n%2?'#66724e':'#465e47'})}
   }
@@ -65,6 +72,16 @@ export function createCockpitRenderer(parent:HTMLElement,read:()=>Race,advance:(
     const paint=(points:CameraPoint[],color:string)=>{if(points.length<3)return;c.beginPath();points.forEach((v,i)=>{const x=width*.5+v.x*focal/v.z,y=height*.5-v.y*focal/v.z;i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.fillStyle=color;c.fill()}
     paint(ground,venue.ground)
     const dynamic:Face[]=[]
+    for(const h of track.hazards){
+      const st=hazardState(track,h,state.elapsed)
+      if(h.kind==='forklift')dynamic.push(...cuboid(st.x,st.y,20,26,18,'#f2b632',st.angle))
+      else if(h.kind==='drone')dynamic.push(...cuboid(st.x,st.y,18,18,5,'#1b2226',st.angle,18))
+      else if(h.kind==='arm'){for(let n=0;n<=6;n++){const t=n/6;dynamic.push(...cuboid(st.ax+(st.bx-st.ax)*t,st.ay+(st.by-st.ay)*t,6,6,4,'#d3dbd6',Math.atan2(st.by-st.ay,st.bx-st.ax),14))}}
+      else if(st.active)dynamic.push(...cuboid(st.x,st.y,st.span,ROAD_WIDTH,h.kind==='co2'?40:2,h.kind==='co2'?'#e9f2f4':'#3b6f8c',st.angle))
+    }
+    if(state.items){track.boxes.forEach((b,i)=>{if((state.boxes?.[i]??0)>state.elapsed)return;const q=boxPoint(track,b);dynamic.push(...cuboid(q.x,q.y,18,18,18,'#ffd23f',state.elapsed*.003+i,10))});for(const d of state.drops??[])dynamic.push(...cuboid(d.x,d.y,30,30,.6,'#11161a',0))}
+    const ghost=state.ghost&&state.mode==='time'?ghostAt(state.ghost,state.elapsed):null
+    if(ghost&&!ghost.done&&Math.hypot(ghost.x-p.x,ghost.y-p.y)>24)dynamic.push(...cuboid(ghost.x,ghost.y,42,23,12,'#bfefff',ghost.angle))
     for(const car of state.cars.slice(1)){
       const look=driverLook(car.build.driver)
       dynamic.push(...cuboid(car.x,car.y,42,23,12,car.build.color,car.angle),...cuboid(car.x-Math.cos(car.angle)*4,car.y-Math.sin(car.angle)*4,26,26,18,look.helmet,car.angle,22))

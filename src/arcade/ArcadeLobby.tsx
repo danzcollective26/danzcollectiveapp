@@ -12,14 +12,16 @@ export type LobbyMode = { id: string; name: string; note?: string; badge?: strin
  * big start button replays the last setup, and "Cambiar" opens a single panel
  * where every mode and setting is visible at once (no one-at-a-time reels).
  */
-export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent = '#d9fa69', modesLabel = 'Modo', modes = [], mode = '', modeName, image, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', action }: {
+export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent = '#d9fa69', modesLabel = 'Modo', modes = [], mode = '', modeName, image, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', action, initialSheet = null }: {
   title: string; eyebrow?: string; art: string; accent?: string
   modesLabel?: string; modes?: readonly LobbyMode[]; mode?: string; onMode?: (id: string) => void; modeName?: string; image?: string
   summary?: string; settings?: ReactNode; help?: ReactNode; notice?: ReactNode; event?: ReactNode
   onBack: () => void; backLabel?: string
   action: { label: string; hint?: string; onClick: () => void; disabled?: boolean }
+  /** Opens straight on the panel, e.g. from an in-game settings button. */
+  initialSheet?: null | 'setup' | 'help'
 }) {
-  const [sheet, setSheet] = useState<null | 'setup' | 'help'>(null)
+  const [sheet, setSheet] = useState<null | 'setup' | 'help'>(initialSheet)
   const menu = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null), panel = useRef<HTMLDivElement>(null)
   const hint = useId(), panelTitle = useId()
   const current: LobbyMode = modes.find(m => m.id === mode) ?? modes[0] ?? { id: 'setup', name: modeName ?? 'PARTIDA', image }
