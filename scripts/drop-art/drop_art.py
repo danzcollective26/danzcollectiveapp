@@ -117,10 +117,10 @@ def group(objs, loc=(0, 0, 0), rot_z=0.0, scale=1.0):
 def stage(kind):
     """Camera and club lighting shared by every sprite, so they all match on the floor."""
     s = bpy.context.scene
-    cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'; cam.ortho_scale = 3.8 if kind == 'tower' else 3.4
+    cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'; cam.ortho_scale = 4.1 if kind == 'tower' else 3.4
     co = bpy.data.objects.new('cam', cam); s.collection.objects.link(co); s.camera = co
     elev = math.radians(33 if kind == 'enemy' else 44); dist = 20; az = math.radians(-90)
-    target = Vector((0, 0, 1.0 if kind == 'tower' else 1.25))
+    target = Vector((0, 0, 1.2 if kind == 'tower' else 1.25))
     co.location = target + Vector((math.cos(az) * math.cos(elev) * dist, math.sin(az) * math.cos(elev) * dist, math.sin(elev) * dist))
     co.rotation_euler = (target - co.location).to_track_quat('-Z', 'Y').to_euler()
 
@@ -485,6 +485,34 @@ def pedestal(accent):
     return objs
 
 
+BRANCH_GLOW = {'a': (0.85, 1.0, 0.3), 'b': (0.2, 0.9, 1.0)}
+
+
+def tier(v):
+    """'1', '2a', '2b', '3a', '3b' -> (level, branch)."""
+    return int(v[0]), v[1:]
+
+
+def upgrade_base(level, branch):
+    """Level 2 adds an armoured outer deck with a branch-coloured light strip; level 3 adds
+    four pylons with glowing caps, so an upgraded tower reads as heavier at a glance."""
+    if level < 2: return []
+    c = BRANCH_GLOW[branch]
+    deck = mat('deck2', (0.05, 0.05, 0.06), 0.45, 0.6); strip = mat('strip_' + branch, c, 0.3, emit=7, emit_color=c)
+    steel = M('steel', color=(0.16, 0.16, 0.19), rough=0.35, metal=1.0)
+    objs = [cyl((0, 0, 0.06), 1.38, 0.12, deck, verts=8, bevel=0.02, smooth=False), torus((0, 0, 0.13), 1.3, 0.03, strip)]
+    if level >= 3:
+        for k in range(4):
+            a = k / 4 * math.tau + math.pi / 4; x, y = math.cos(a) * 1.25, math.sin(a) * 1.25
+            objs.append(cube((x, y, 0.45), (0.22, 0.22, 0.8), steel, rot=(0, 0, a), bevel=0.03))
+            objs.append(sphere((x, y, 0.92), 0.13, strip))
+    return objs
+
+
+def art_name(base, v):
+    return base if v == '1' else f'{base}-{v}'
+
+
 def speaker_cone(center, r, normal, m_cone, m_cap, m_ring):
     """Woofer: surround ring, cone and dust cap facing `normal`."""
     n = Vector(normal).normalized(); q = n.to_track_quat('Z', 'Y').to_euler()
@@ -495,11 +523,13 @@ def speaker_cone(center, r, normal, m_cone, m_cap, m_ring):
     return objs
 
 
-def canon_bafle():
-    """ALTAVOZ → CAÑÓN BAFLE: a PA cabinet turned into an anti-tank cannon firing from the woofer."""
-    reset()
+def canon_bafle(v='1'):
+    """ALTAVOZ → CAÑÓN BAFLE: a PA cabinet turned into an anti-tank cannon firing from the woofer.
+    SUBWOOFER (a) grows a heavier gun, then triple barrels and an ammo box; LINE ARRAY (b) hangs
+    line-array boxes over it, then a tall array mast and a rotary multi-barrel."""
+    reset(); level, br = tier(v)
     amber = (1.0, 0.55, 0.05)
-    objs = pedestal(amber)
+    objs = pedestal(amber) + upgrade_base(level, br)
     gm = M('gunmetal', **GUNMETAL); chrome = M('chrome', **CHROME); brass = M('brass', **BRASS)
     cab = mat('cabinet', (0.03, 0.03, 0.035), 0.55, 0.0, coat=0.3)
     grille = mat('grille', (0.05, 0.05, 0.06), 0.4, 0.8)
@@ -520,7 +550,7 @@ def canon_bafle():
         for z in (0.62, 1.68): turret.append(cube((x, -0.36, z), (0.14, 0.14, 0.14), chrome, bevel=0.03))
     turret += speaker_cone(Vector((0, -0.42, 1.08)), 0.46, (0, -1, 0), cone, cap, gm)
     # the barrel comes straight out of the dust cap, with a muzzle brake and cooling rings
-    turret.append(limb((0, -0.4, 1.08), (0, -1.75, 1.08), 0.13, gm))
+    turret.append(limb((0, -0.4, 1.08), (0, -1.75, 1.08), 0.17 if br == 'a' else 0.13, gm))
     for k in range(4): turret.append(cyl((0, -0.75 - k * 0.18, 1.08), 0.17, 0.06, chrome, rot=(math.pi / 2, 0, 0)))
     turret.append(cyl((0, -1.82, 1.08), 0.2, 0.3, gm, rot=(math.pi / 2, 0, 0), bevel=0.02))
     for side in (-1, 1): turret.append(cube((side * 0.2, -1.82, 1.08), (0.05, 0.2, 0.12), gm))
@@ -532,16 +562,50 @@ def canon_bafle():
     for k in range(7): turret.append(cube((-0.45 + k * 0.15, -0.38, 0.6), (0.1, 0.02, 0.05), vu if k < 5 else mat('vured', (1, 0.05, 0.05), 0.3, emit=8, emit_color=(1, 0.05, 0.05)), bevel=0))
     for k in range(6):
         turret.append(cyl((0.64 + 0.02 * k, 0.3 - k * 0.12, 0.62 + k * 0.03), 0.05, 0.22, brass, rot=(0, math.pi / 2, 0)))
+    if br:
+        bc = BRANCH_GLOW[br]; bglow = mat('bglow_' + br, bc, 0.3, emit=8, emit_color=bc)
+        turret.append(cyl((0, -1.99, 1.08), 0.12, 0.02, bglow, rot=(math.pi / 2, 0, 0)))
+    if br == 'a':
+        # side armour plates and, at level 3, two extra barrels and a brass ammo box with a belt
+        for side in (-1, 1): turret.append(cube((side * 0.7, 0.1, 1.15), (0.08, 1.1, 1.2), gm, bevel=0.03))
+        turret.append(cyl((0, -1.9, 1.08), 0.3, 0.42, gm, rot=(math.pi / 2, 0, 0), bevel=0.03))
+        for k in range(3): turret.append(cube((0, -1.9 + (k - 1) * 0.13, 1.39), (0.5, 0.06, 0.1), chrome, bevel=0.01))
+        turret.append(cube((0, 0.2, 1.88), (0.9, 0.7, 0.3), gm, bevel=0.04))
+        if level >= 3:
+            for side in (-1, 1):
+                turret.append(limb((side * 0.42, -0.4, 0.72), (side * 0.42, -1.45, 0.72), 0.11, gm))
+                turret.append(cyl((side * 0.42, -1.5, 0.72), 0.15, 0.2, chrome, rot=(math.pi / 2, 0, 0)))
+                turret.append(cyl((side * 0.42, -1.61, 0.72), 0.08, 0.02, bglow, rot=(math.pi / 2, 0, 0)))
+            turret.append(cube((0.95, 0.35, 1.25), (0.45, 0.7, 0.55), M('ammo', color=(0.2, 0.25, 0.12), rough=0.6, metal=0.2), bevel=0.04))
+            for k in range(8): turret.append(cyl((0.75 - k * 0.04, 0.0 - k * 0.1, 1.45 - k * 0.07), 0.05, 0.24, brass, rot=(0, math.pi / 2, 0)))
+    if br == 'b':
+        # hanging line-array boxes in a curve above the cabinet, with a scope; more at level 3
+        n = 3 if level == 2 else 5
+        boxm = mat('arraybox', (0.04, 0.04, 0.05), 0.5, coat=0.3)
+        for k in range(n):
+            z = 1.95 + k * 0.24; y = 0.15 - k * 0.04
+            turret.append(cube((0, y, z), (1.2 - k * 0.06, 0.55, 0.2), boxm, rot=(math.radians(-6 * k), 0, 0), bevel=0.03))
+            turret.append(cube((0, y - 0.28, z), (1.05 - k * 0.06, 0.02, 0.12), bglow, bevel=0))
+        turret.append(limb((0, 0.5, 1.7), (0, 0.5, 1.95 + n * 0.24), 0.04, chrome))
+        turret.append(limb((0.5, -0.2, 1.85), (0.5, -0.9, 1.85), 0.07, gm)); turret.append(cyl((0.5, -0.92, 1.85), 0.06, 0.02, bglow, rot=(math.pi / 2, 0, 0)))
+        if level >= 3:
+            # rotary barrel cluster around the main gun
+            for k in range(6):
+                a = k / 6 * math.tau
+                turret.append(limb((math.cos(a) * 0.22, -0.5, 1.08 + math.sin(a) * 0.22), (math.cos(a) * 0.22, -1.9, 1.08 + math.sin(a) * 0.22), 0.06, chrome))
+            turret.append(cyl((0, -1.2, 1.08), 0.34, 0.1, gm, rot=(math.pi / 2, 0, 0)))
     t = group(turret); t.rotation_euler = (-tilt, 0, 0); t.location = (0, 0, -0.2)
     group(objs + [t], rot_z=math.radians(-35))
-    render('altavoz', 'tower')
+    render(art_name('altavoz', v), 'tower')
 
 
-def mortero_bombo():
-    """LUZ → MORTERO BOMBO: a kick drum turned into a mortar on a cymbal-armoured tripod."""
-    reset()
+def mortero_bombo(v='1'):
+    """LUZ → MORTERO BOMBO: a kick drum turned into a mortar on a cymbal-armoured tripod.
+    DOBLE BOMBO (a) adds a second tube, then a second drum; GONG DE ASEDIO (b) mounts a siege
+    gong behind it, then a giant glowing gong on a frame."""
+    reset(); level, br = tier(v)
     pink = (1.0, 0.2, 0.6)
-    objs = pedestal(pink)
+    objs = pedestal(pink) + upgrade_base(level, br)
     chrome = M('chrome', **CHROME); gm = M('gunmetal', **GUNMETAL); brass = M('brass', **BRASS)
     shell = mat('drumshell', (0.75, 0.02, 0.25), 0.15, 0.7, coat=1.0)
     head_m = mat('drumhead', (0.95, 0.93, 0.88), 0.45)
@@ -565,7 +629,32 @@ def mortero_bombo():
     drum.append(cyl((0, 0, 1.38), 0.28, 0.1, chrome))
     drum.append(cyl((0, 0, 1.44), 0.17, 0.03, mat('mortarglow', pink, 0.3, emit=12, emit_color=pink)))
     for z in (0.55, 0.75, 1.0): drum.append(torus((0, 0, z), 0.23, 0.025, brass))
+    if br == 'a' and level == 2:
+        drum.append(cyl((0.42, 0.25, 0.75), 0.15, 0.9, gm, bevel=0.01)); drum.append(cyl((0.42, 0.25, 1.22), 0.2, 0.08, chrome))
+        drum.append(cyl((0.42, 0.25, 1.27), 0.12, 0.03, mat('bglow_a', BRANCH_GLOW['a'], 0.3, emit=10, emit_color=BRANCH_GLOW['a'])))
+    if br:
+        drum.append(torus((0, 0, -0.43), 0.45, 0.04, mat('bglow_' + br, BRANCH_GLOW[br], 0.3, emit=8, emit_color=BRANCH_GLOW[br])))
     d = group(drum); d.rotation_euler = (math.radians(-35), 0, 0); d.location = (0, 0.15, 1.35)
+    if br == 'a' and level >= 3:
+        # double kick: the whole drum mortar twice, side by side
+        d.location = (-0.5, 0.15, 1.3); d.scale = (0.85,) * 3
+        twin = []
+        for o in drum:
+            c = o.copy(); c.data = o.data; c.parent = None; bpy.context.collection.objects.link(c); twin.append(c)
+        d2 = group(twin); d2.rotation_euler = (math.radians(-35), 0, 0); d2.location = (0.5, 0.15, 1.3); d2.scale = (0.85,) * 3
+        objs.append(d2)
+    if br == 'b':
+        # siege gong behind the drum on a chrome frame, with a felt mallet
+        gold = M('gong', color=(0.95, 0.68, 0.2), rough=0.22, metal=1.0)
+        R = 0.7 if level == 2 else 1.0; gz = 1.55 if level == 2 else 1.75
+        objs.append(cyl((0, 0.95, gz), R, 0.05, gold, rot=(math.pi / 2, 0, 0), verts=64))
+        objs.append(torus((0, 0.92, gz), R * 0.55, 0.02, gold, rot=(math.pi / 2, 0, 0)))
+        for side in (-1, 1): objs.append(limb((side * (R + 0.15), 0.95, 0.3), (side * (R + 0.15), 0.95, gz + R + 0.1), 0.05, chrome))
+        objs.append(limb((-(R + 0.15), 0.95, gz + R + 0.1), ((R + 0.15), 0.95, gz + R + 0.1), 0.05, chrome))
+        objs.append(limb((R * 0.4, 0.75, gz + 0.9), (R * 0.1, 0.8, gz + 0.1), 0.03, mat('stick', (0.85, 0.65, 0.4), 0.5)))
+        objs.append(sphere((R * 0.08, 0.78, gz + 0.05), 0.12, mat('felt', (0.9, 0.15, 0.4), 0.9)))
+        if level >= 3:
+            objs.append(torus((0, 0.9, gz), R + 0.02, 0.04, mat('bglow_b', BRANCH_GLOW['b'], 0.3, emit=8, emit_color=BRANCH_GLOW['b']), rot=(math.pi / 2, 0, 0)))
     # cymbals as armour plates on both sides
     cym = M('cymbal', color=(0.95, 0.7, 0.25), rough=0.25, metal=1.0)
     for side in (-1, 1):
@@ -577,14 +666,16 @@ def mortero_bombo():
     objs.append(limb((-0.55, -0.85, 0.36), (0.55, -0.55, 0.42), 0.04, wood, r2=0.025))
     objs.append(limb((0.55, -0.85, 0.36), (-0.55, -0.55, 0.42), 0.04, wood, r2=0.025))
     group(objs + [d], rot_z=math.radians(20))
-    render('estrobo', 'tower')
+    render(art_name('estrobo', v), 'tower')
 
 
-def ampli_alambrada():
-    """BARRERA → AMPLI ALAMBRADA: a guitar amp stack fortified with razor wire made of strings."""
-    reset()
+def ampli_alambrada(v='1'):
+    """BARRERA → AMPLI ALAMBRADA: a guitar amp stack fortified with razor wire made of strings.
+    CUERDAS DE ACERO (a) adds more coils, then electrified wire and a tesla coil; MURO DE AMPLIS (b)
+    adds side stacks, then a full wall of amps with horns on top."""
+    reset(); level, br = tier(v)
     cyan = (0.1, 0.9, 1.0)
-    objs = pedestal(cyan)
+    objs = pedestal(cyan) + upgrade_base(level, br)
     tolex = mat('tolex', (0.03, 0.03, 0.03), 0.75)
     cloth = mat('grillecloth', (0.55, 0.47, 0.35), 0.9)
     piping = M('piping', **BRASS); chrome = M('chrome', **CHROME)
@@ -606,6 +697,7 @@ def ampli_alambrada():
     objs.append(sphere((0.52, -0.1, 1.98), 0.05, led))
     # razor wire coil (guitar strings) along the top and in front
     wire = M('wire', color=(0.85, 0.85, 0.9), rough=0.15, metal=1.0)
+    if br == 'a' and level >= 3: wire = mat('livewire', (0.6, 1.0, 0.4), 0.2, emit=5, emit_color=BRANCH_GLOW['a'])
     def coil(y, z, x0, x1, R, turns):
         pts = []
         n = turns * 10
@@ -619,6 +711,35 @@ def ampli_alambrada():
         return [o] + barbs
     objs += coil(0.25, 2.3, -0.7, 0.7, 0.16, 9)
     objs += coil(-0.95, 0.75, -0.95, 0.95, 0.22, 11)
+    if br == 'a':
+        objs += coil(-0.6, 1.25, -0.8, 0.8, 0.18, 10)
+        steel_spike = M('spike', color=(0.75, 0.75, 0.8), rough=0.2, metal=1.0)
+        for k in range(7):
+            x = -1.05 + k * 0.35
+            objs.append(cyl((x, -1.25, 0.5), 0.07, 0.6, steel_spike, rot=(math.radians(-35), 0, 0), r2=0.0))
+        objs.append(cube((0, -1.12, 0.3), (2.3, 0.12, 0.12), M('gunmetal', **GUNMETAL), bevel=0.02))
+        if level >= 3:
+            # tesla coil on the amp head, throwing little arcs
+            objs.append(cyl((0, 0.25, 2.45), 0.12, 0.5, M('coilbody', color=(0.6, 0.35, 0.15), rough=0.4, metal=1.0)))
+            objs.append(torus((0, 0.25, 2.75), 0.25, 0.08, M('chrome', **CHROME)))
+            spark = mat('arc', (0.85, 1.0, 0.4), 0.2, emit=14, emit_color=(0.85, 1.0, 0.4))
+            for k in range(5):
+                a = k / 5 * math.tau
+                objs.append(tube([Vector((math.cos(a) * 0.3, 0.25 + math.sin(a) * 0.3, 2.78)), Vector((math.cos(a + .3) * 0.55, 0.25 + math.sin(a + .3) * 0.55, 2.9)), Vector((math.cos(a) * 0.8, 0.25 + math.sin(a) * 0.8, 2.75))], 0.012, spark, 'arc'))
+    if br == 'b':
+        # side stacks turn the amp into a wall; level 3 doubles them and adds PA horns on top
+        hb = mat('bglow_b', BRANCH_GLOW['b'], 0.3, emit=8, emit_color=BRANCH_GLOW['b'])
+        for side in (-1, 1):
+            x = side * 1.22
+            for i in range(1 if level == 2 else 2):
+                z = 0.72 + i * 0.6
+                objs.append(cube((x, 0.45, z), (0.95, 0.65, 0.58), tolex, bevel=0.04))
+                objs.append(cube((x, 0.11, z), (0.8, 0.03, 0.46), cloth, bevel=0.01))
+                objs.append(cube((x, 0.1, z + 0.25), (0.82, 0.02, 0.03), hb, bevel=0))
+            if level >= 3:
+                objs.append(cube((x, 0.45, 1.88), (0.6, 0.45, 0.3), tolex, bevel=0.03))
+                objs.append(cyl((x, 0.0, 1.88), 0.1, 0.5, M('chrome', **CHROME), rot=(math.pi / 2, 0, 0), r2=0.3))
+                objs.append(torus((x, -0.25, 1.88), 0.3, 0.025, hb, rot=(math.pi / 2, 0, 0)))
     # mic stands as spiked posts holding the wire
     for x in (-0.95, 0.95):
         objs.append(limb((x, -0.95, 0.3), (x, -0.95, 1.05), 0.03, chrome))
@@ -628,7 +749,7 @@ def ampli_alambrada():
     for k in range(2):
         objs.append(torus((0, -0.15, 1.2), 0.95 + k * 0.2, 0.008, shield, rot=(math.pi / 2, 0, 0), scale=(1, 1, 1)))
     group(objs, rot_z=math.radians(20))
-    render('barrera', 'tower')
+    render(art_name('barrera', v), 'tower')
 
 
 def mike():
@@ -661,6 +782,8 @@ def mike():
 
 ALL = dict(waterparty=waterparty, guysong=guysong, tentacion=tentacion, hippies=hippies, multipasao=multipasao,
            altavoz=canon_bafle, estrobo=mortero_bombo, barrera=ampli_alambrada, mike=mike)
+for _base, _fn in (('altavoz', canon_bafle), ('estrobo', mortero_bombo), ('barrera', ampli_alambrada)):
+    for _v in ('2a', '2b', '3a', '3b'): ALL[f'{_base}-{_v}'] = (lambda f, v: lambda: f(v))(_fn, _v)
 for name, fn in ALL.items():
     if ONLY and name not in ONLY.split(','): continue
     fn()

@@ -194,3 +194,4 @@
 .drop-mike-art{transform-box:fill-box;transform-origin:50% 100%;animation:dropMikeIn 1.4s cubic-bezier(.2,1.2,.5,1) both}
 @keyframes dropMikeIn{0%{transform:translateY(60%) scale(.6);opacity:0}25%{transform:none;opacity:1}75%{transform:none;opacity:1}100%{transform:translateY(20%);opacity:0}}
 @media (prefers-reduced-motion:reduce){.drop-mike-art{animation:none}}
+.drop-sheet-preview{width:72px;height:72px;justify-self:center;margin:-6px 0 -4px;filter:drop-shadow(0 4px 8px #0008)}

@@ -6,6 +6,8 @@ from PIL import Image, ImageFilter
 
 src, dst = sys.argv[1], sys.argv[2]
 SIZES = {'altavoz': 256, 'estrobo': 256, 'barrera': 256, 'waterparty': 192, 'guysong': 192, 'tentacion': 192, 'hippies': 192, 'multipasao': 192, 'mike': 256}
+for _b in ('altavoz', 'estrobo', 'barrera'):
+    for _v in ('2a', '2b', '3a', '3b'): SIZES[f'{_b}-{_v}'] = 256
 # The game draws its own contact shadow (an SVG ellipse), so the faint Cycles shadow-catcher
 # haze is cut: below this alpha it read as a dirty box on light floors (art review P0).
 HAZE = 45

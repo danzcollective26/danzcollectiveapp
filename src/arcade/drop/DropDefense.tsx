@@ -287,7 +287,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       {preview.length > 0 && <div className="drop-preview" aria-label={`Próxima oleada: ${preview.map(t => ENEMIES[t].name).join(', ')}`}><small>LLEGAN</small>{preview.map(t => <img key={t} src={`${ART}${t}.webp`} alt="" width="26" height="26"/>)}</div>}
     </div>
     <div className="drop-controls">
-      <div className="drop-picker" role="group" aria-label="Defensa a montar">{TYPES.map((t, i) => <button key={t} type="button" aria-pressed={selected === t} disabled={game.money < DEFENSES[t].cost && selected !== t ? false : undefined} className={game.money < DEFENSES[t].cost ? 'is-short' : undefined} onClick={() => setSelected(t)}><svg viewBox="-60 -80 120 116" aria-hidden="true"><DefenseArt type={t} level={0} firing={false}/></svg><span>{DEFENSES[t].name}<small><i className="drop-coin" aria-hidden="true"/>{DEFENSES[t].cost}<kbd> · {i + 1}</kbd></small></span></button>)}</div>
+      <div className="drop-picker" role="group" aria-label="Defensa a montar">{TYPES.map((t, i) => <button key={t} type="button" aria-pressed={selected === t} disabled={game.money < DEFENSES[t].cost && selected !== t ? false : undefined} className={game.money < DEFENSES[t].cost ? 'is-short' : undefined} onClick={() => setSelected(t)}><svg viewBox="-66 -90 132 132" aria-hidden="true"><DefenseArt type={t} level={0} firing={false}/></svg><span>{DEFENSES[t].name}<small><i className="drop-coin" aria-hidden="true"/>{DEFENSES[t].cost}<kbd> · {i + 1}</kbd></small></span></button>)}</div>
       <div className="drop-actions">
         <button type="button" className="drop-fast" aria-pressed={fast} onClick={() => setFast(value => !value)} aria-label={fast ? 'Velocidad normal' : 'Acelerar a doble velocidad'}>{fast ? '×2' : '×1'}</button>
         <button type="button" className="drop-next" disabled={game.phase !== 'build' || firstTower} onClick={() => commit(callWave(state.current))} aria-label={bonus ? `Siguiente oleada, más ${bonus} de caja` : 'Siguiente oleada'}>SIGUIENTE OLEADA{bonus ? <b> +{bonus}</b> : null}</button>
@@ -328,6 +328,7 @@ function TowerSheet({ tower, money, low, onUpgrade, onSell, onClose }: { tower: 
       : <div className="drop-sheet-branches">{branches.map(b => {
         const next = { ...tower, level: (tower.level + 1) as 2 | 3, branch: b }
         return <button key={b} type="button" className={`drop-branch-${b}`} disabled={money < cost} onClick={() => onUpgrade(b)}>
+          <img className="drop-sheet-preview" src={`${ART}${DEFENSE_ART[tower.type]}-${tower.level + 1}${b}.webp`} alt="" width="72" height="72"/>
           <b>{BRANCHES[tower.type][b].name}</b><small>{BRANCHES[tower.type][b].note}</small>
           <span className="drop-stats">{statLines(tower, next).map(([k, v, w]) => <span key={k}><span>{k}</span><span>{v} → <em>{w}</em></span></span>)}</span>
           <span className="drop-sheet-cost"><i className="drop-coin" aria-hidden="true"/>{cost}{money < cost ? ` · faltan ${cost - money}` : ''}</span>
@@ -341,14 +342,13 @@ function TowerSheet({ tower, money, low, onUpgrade, onSell, onClose }: { tower: 
 }
 
 function DefenseArt({ type, level, firing, branch }: { type: DefenseType; level: number; firing: boolean; branch?: DefenseBranch }) {
-  // Upgrades read on the board (art review P1): a glowing stage ring in the branch colour,
-  // a second ring and a bigger rig at level 3, instead of tiny dots only.
-  const color = branch === 'b' ? '#2fd3e0' : '#d9ff6b', grow = 1 + Math.max(0, level - 1) * .09
+  // Each level and branch has its own Blender render (art review P1 + owner request): the rig
+  // itself grows heavier, with a glow in the branch colour, not just a ring.
+  const color = branch === 'b' ? '#2fd3e0' : '#d9ff6b'
+  const file = level >= 2 && branch ? `${DEFENSE_ART[type]}-${level}${branch}` : DEFENSE_ART[type]
   return <g className={`drop-art drop-art-${type}${firing ? ' is-firing' : ''}${level > 1 ? ` is-lv${level}` : ''}`}>
-    {level >= 2 && <ellipse cy="16" rx="50" ry="19" className="drop-stage" style={{ stroke: color, color }}/>}
-    {level >= 3 && <ellipse cy="16" rx="60" ry="23" className="drop-stage is-outer" style={{ stroke: color, color }}/>}
     {firing && type === 'altavoz' && <circle r="30" className="drop-pulse"/>}
-    <g transform={grow > 1 ? `scale(${grow})` : undefined}><image href={`${ART}${DEFENSE_ART[type]}.webp`} x="-62" y="-82" width="124" height="124"/></g>
+    <image href={`${ART}${file}.webp`} x="-68" y="-92" width="136" height="136"/>
     <Level n={level} color={color}/>
   </g>
 }
