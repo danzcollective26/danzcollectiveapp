@@ -90,7 +90,7 @@ function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: bool
       <text y="-8" textAnchor="middle" fill={live ? '#ffd23f' : '#fff3dc'} stroke="#2a1206" strokeWidth="7" paintOrder="stroke" fontSize={live ? 34 : 24} fontWeight="900">{live ? `¡AHORA! ${SWIPE_ARROWS[step.dir]}` : left > 0 ? 'ESPERA A LA MARCA' : 'TARDE'}</text>
       <text y="22" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize="18" fontWeight="900" letterSpacing="2">DESLIZA {SWIPE_NAMES[step.dir]}</text>
     </g>
-    {game.judgement && <text x="320" y={SWIPE_RECEPTOR_Y + 82} textAnchor="middle" fill={judgementColor} stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="26" fontWeight="900">{game.judgement}{game.lastTiming !== null && (game.judgement === 'PERFECTO' || game.judgement.startsWith('BIEN')) ? ` ${game.lastTiming > 0 ? '+' : ''}${game.lastTiming} ms` : ''}</text>}
+    {game.judgement && <text x="320" y={SWIPE_RECEPTOR_Y + 82} textAnchor="middle" fill={judgementColor} stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="26" fontWeight="900">{game.judgement}</text>}
     <text x="320" y="652" textAnchor="middle" fill="#e0bf92" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="13" fontWeight="800" letterSpacing="1.5">EN CUALQUIER PARTE DE LA PANTALLA · DESPUÉS: {SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)].name}</text>
   </g>
 }
@@ -471,11 +471,11 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
               <image href={`/arcade/groove/cut/blade-${game.weapon}.webp`} x={-blade.tip[0]} y={-blade.tip[1]} width={blade.size[0]} height={blade.size[1]}/>
             </g>
           })()}
-          <text x="32" y="734" fill="#ae9cb5" fontSize="13" letterSpacing="2">{game.mode === 'scratch' ? 'DESLIZA CUANDO LA FLECHA TOQUE LA MARCA' : `${GROOVE_WEAPONS[game.weapon].name} · DESLIZA PARA CORTAR`}</text>
+          <text x="28" y="736" fill="#f3d9b0" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="19" fontWeight="900" letterSpacing="1.5">{game.mode === 'scratch' ? 'DESLIZA AL TOCAR LA MARCA' : `${GROOVE_WEAPONS[game.weapon].name} · DESLIZA PARA CORTAR`}</text>
           <g className="gn-lives" aria-hidden="true" data-lives={game.lives}>{[0, 1, 2, 3, 4].map(i => {
             // Lives as five little records; a lost one is greyed with a red X (the dropped-fruit cross).
             const alive = i < game.lives, fresh = !alive && i === game.lives && hurtFade > 0
-            return <g key={i} transform={`translate(${504 + i * 26} 729) scale(${fresh && !calm ? 1 + hurtFade * .5 : 1})`}>
+            return <g key={i} transform={`translate(${476 + i * 33} 729) scale(${1.35 * (fresh && !calm ? 1 + hurtFade * .5 : 1)})`}>
               <circle r="11" fill={alive ? '#111014' : '#3b2a20'} stroke={alive ? '#f3d9b0' : '#6b4a33'} strokeWidth="1.5" opacity={alive ? 1 : .7}/>
               {alive ? <><circle r="7.5" fill="none" stroke="#ffffff22"/><circle r="4" fill={GROOVE_COLORS[i % GROOVE_COLORS.length]}/><circle r="1" fill="#111014"/></>
                 : <path d="M-7-7 7 7M7-7-7 7" stroke="#e5342a" strokeWidth="3.6" strokeLinecap="round"/>}

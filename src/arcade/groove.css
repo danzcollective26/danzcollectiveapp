@@ -163,3 +163,6 @@
 .gn-play-area[data-3d=on]:has(.gn-result[data-medal]) .gn-board>:not(defs){visibility:hidden}
 .gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal{margin-top:18px}
 @media(orientation:landscape) and (max-height:540px) and (min-width:640px){.gn-play-area[data-3d=on] .gn-result[data-medal]{padding-bottom:3%}.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-overlay-kicker{display:none}.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal{margin-top:8px}.gn-play-area[data-3d=on] .gn-result[data-medal]>strong{font-size:32px}}
+/* Readability on phones (external review, 15/12): status line and weapon notes were 7-8 px; the pause veil let live text through. */
+.gn-immersive .gn-message{font-size:10px}.gn-immersive .gn-weapons small{font-size:8px}
+.gn-immersive[data-status=paused] .gn-overlay{background:radial-gradient(ellipse at 50% 45%,#1a0b04f2,#0d0603fa 75%)}
