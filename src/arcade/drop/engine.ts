@@ -8,7 +8,7 @@ export type EnemyType = 'waterparty' | 'guysong' | 'tentacion' | 'hippies' | 'mu
 export type Point = { x: number; y: number }
 export type DefenseBranch = 'a' | 'b'
 export type Defense = { pad: number; type: DefenseType; level: 1 | 2 | 3; cooldown: number; shotAt: number; target: number | null; branch?: DefenseBranch }
-export type Enemy = { id: number; type: EnemyType; distance: number; hp: number; maxHp: number; slowUntil: number; stunUntil: number }
+export type Enemy = { id: number; type: EnemyType; lane?: number; distance: number; hp: number; maxHp: number; slowUntil: number; stunUntil: number }
 /** Lobby modes: how busy the night is. Normal keeps the original tuning. */
 export type DropDifficulty = 'tranquila' | 'normal' | 'lleno'
 export const DIFFICULTIES: Record<DropDifficulty, { name: string; badge: string; note: string; lives: number; money: number; hp: number; buildMs: number; bonus: number }> = {
@@ -46,17 +46,52 @@ export const ENEMIES: Record<EnemyType, { name: string; hp: number; speed: numbe
   multipasao: { name: 'MULTIPASAO', hp: 11, speed: 42, reward: 12 },
 }
 export const WAVES = 10, START_LIVES = 15, START_MONEY = 110, BUILD_MS = 7000, MIKE_FULL = 12, MIKE_MS = 2500
-const SEGMENTS = PATH.slice(1).map((p, i) => Math.hypot(p.x - PATH[i].x, p.y - PATH[i].y))
-export const PATH_LENGTH = SEGMENTS.reduce((a, b) => a + b, 0)
+export const pathLength = (path: readonly Point[]) => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0)
+export const PATH_LENGTH = pathLength(PATH)
 
-export function pointAt(distance: number): Point {
+/** Point at `distance` along a path (the club path by default). */
+export function pointAt(distance: number, path: readonly Point[] = PATH): Point {
   let d = Math.max(0, distance)
-  for (let i = 0; i < SEGMENTS.length; i++) {
-    if (d <= SEGMENTS[i]) { const a = PATH[i], b = PATH[i + 1], t = d / SEGMENTS[i]; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t } }
-    d -= SEGMENTS[i]
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i], b = path[i + 1], len = Math.hypot(b.x - a.x, b.y - a.y)
+    if (d <= len) { const t = len ? d / len : 0; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t } }
+    d -= len
   }
-  return { ...PATH[PATH.length - 1] }
+  return { ...path[path.length - 1] }
 }
+
+/**
+ * Each night has its own venue: the quiet night is a long spiral boardwalk on a beach terrace,
+ * Saturday is the club, and the full house is a warehouse rave with two doors whose queues
+ * merge halfway. Floors are rendered from the same coordinates (scripts/drop-art).
+ */
+export type DropMap = { name: string; note: string; floor: string; lanes: Point[][]; pads: Point[]; doors: Point[]; vip: Point }
+const pts = (list: [number, number][]) => list.map(([x, y]) => ({ x, y }))
+const NAVE_SHARED: [number, number][] = [[320, 420], [320, 560], [120, 560], [120, 720], [520, 720], [520, 830], [320, 830], [320, 940]]
+export const MAPS: Record<DropDifficulty, DropMap> = {
+  tranquila: {
+    name: 'LA TERRAZA', note: 'Pasarela en espiral hasta la cabaña VIP: largo camino, mucho tiempo para frenarlos.', floor: 'floor-terraza',
+    lanes: [pts([[-30, 90], [580, 90], [580, 820], [70, 820], [70, 240], [440, 240], [440, 670], [210, 670], [210, 400], [320, 400]])],
+    pads: pts([[160, 590], [160, 490], [530, 600], [530, 370], [490, 490], [530, 720], [530, 190], [370, 720], [120, 720], [490, 280], [390, 340], [370, 190]]),
+    doors: pts([[60, 56]]), vip: { x: 320, y: 380 },
+  },
+  normal: {
+    name: 'EL CLUB', note: 'La alfombra roja de siempre, de la puerta a la zona VIP.', floor: 'floor',
+    lanes: [PATH], pads: PADS, doors: pts([[90, 44]]), vip: { x: 560, y: 838 },
+  },
+  lleno: {
+    name: 'LA NAVE', note: 'Dos puertas a la vez: las colas se juntan a mitad de la nave.', floor: 'floor-nave',
+    lanes: [pts([[-30, 100], [250, 100], [250, 250], [80, 250], [80, 420], ...NAVE_SHARED]), pts([[670, 100], [390, 100], [390, 250], [560, 250], [560, 420], ...NAVE_SHARED])],
+    pads: pts([[420, 780], [210, 630], [240, 510], [320, 770], [370, 500], [300, 670], [140, 510], [70, 650], [480, 190], [170, 200], [570, 790], [510, 330]]),
+    doors: pts([[70, 66], [570, 66]]), vip: { x: 320, y: 880 },
+  },
+}
+export const mapOf = (s: Pick<DropState, 'difficulty'>) => MAPS[s.difficulty ?? 'normal']
+export const laneOf = (s: Pick<DropState, 'difficulty'>, e: Pick<Enemy, 'lane'>) => { const lanes = mapOf(s).lanes; return lanes[(e.lane ?? 0) % lanes.length] }
+/** Where an enemy is drawn and targeted. */
+export const enemyPoint = (s: Pick<DropState, 'difficulty'>, e: Pick<Enemy, 'lane' | 'distance'>) => pointAt(e.distance, laneOf(s, e))
+const LENGTHS = new Map<Point[], number>()
+const laneLength = (lane: Point[]) => { let v = LENGTHS.get(lane); if (v === undefined) { v = pathLength(lane); LENGTHS.set(lane, v) } return v }
 /** Deterministic wave composition: the mix grows harder each wave. */
 export function waveQueue(wave: number): { type: EnemyType; at: number }[] {
   const order: EnemyType[] = []
@@ -103,7 +138,7 @@ export function pauseDrop(s: DropState): DropState {
   return s.phase === 'build' || s.phase === 'wave' ? { ...s, phase: 'paused', resumePhase: s.phase } : s
 }
 export function buildDefense(s: DropState, pad: number, type: DefenseType): DropState {
-  if (!['build', 'wave'].includes(s.phase) || !PADS[pad]) return s
+  if (!['build', 'wave'].includes(s.phase) || !mapOf(s).pads[pad]) return s
   const existing = s.defenses.find(d => d.pad === pad)
   if (existing) {
     if (existing.level >= 3) return { ...s, message: 'Esa defensa ya está al máximo.' }
@@ -150,7 +185,7 @@ function settle(s: DropState): DropState {
     if (e.hp > 0) { survivors.push(e); continue }
     money += ENEMIES[e.type].reward; kills++; mike = Math.min(MIKE_FULL, mike + 1)
     // A multipasao splits into two hippies where it falls.
-    if (e.type === 'multipasao') for (const offset of [-10, 10]) survivors.push({ id: nextId++, type: 'hippies', distance: Math.max(0, e.distance + offset), hp: hpFor('hippies', s.wave, s.difficulty), maxHp: hpFor('hippies', s.wave, s.difficulty), slowUntil: 0, stunUntil: e.stunUntil })
+    if (e.type === 'multipasao') for (const offset of [-10, 10]) survivors.push({ id: nextId++, type: 'hippies', lane: e.lane, distance: Math.max(0, e.distance + offset), hp: hpFor('hippies', s.wave, s.difficulty), maxHp: hpFor('hippies', s.wave, s.difficulty), slowUntil: 0, stunUntil: e.stunUntil })
   }
   return { ...s, enemies: survivors, money, kills, mike, nextId }
 }
@@ -163,20 +198,21 @@ export function stepDrop(previous: DropState, ms: number): DropState {
   const due = s.queue.filter(q => s.elapsed - s.waveStartedAt >= q.at)
   if (due.length) {
     let nextId = s.nextId
-    s = { ...s, queue: s.queue.filter(q => !due.includes(q)), enemies: [...s.enemies, ...due.map(q => ({ id: nextId++, type: q.type, distance: 0, hp: hpFor(q.type, s.wave, s.difficulty), maxHp: hpFor(q.type, s.wave, s.difficulty), slowUntil: 0, stunUntil: 0 }))] }
+    const lanes = mapOf(s).lanes.length
+    s = { ...s, queue: s.queue.filter(q => !due.includes(q)), enemies: [...s.enemies, ...due.map(q => ({ id: nextId, lane: nextId++ % lanes, type: q.type, distance: 0, hp: hpFor(q.type, s.wave, s.difficulty), maxHp: hpFor(q.type, s.wave, s.difficulty), slowUntil: 0, stunUntil: 0 }))] }
     s.nextId = nextId
   }
   // Move enemies (barriers slow, Mike stuns).
   const slowAt = (e: Enemy) => {
-    const p = pointAt(e.distance)
-    return s.defenses.filter(d => d.type === 'barrera').reduce((m, d) => Math.hypot(PADS[d.pad].x - p.x, PADS[d.pad].y - p.y) <= defenseStats(d).range ? Math.min(m, defenseStats(d).slow) : m, 1)
+    const p = enemyPoint(s, e), pads = mapOf(s).pads
+    return s.defenses.filter(d => d.type === 'barrera').reduce((m, d) => Math.hypot(pads[d.pad].x - p.x, pads[d.pad].y - p.y) <= defenseStats(d).range ? Math.min(m, defenseStats(d).slow) : m, 1)
   }
   let lives = s.lives, leaked = s.leaked
   const moved: Enemy[] = []
   for (const e of s.enemies) {
     const factor = e.stunUntil > s.elapsed ? 0 : slowAt(e)
     const distance = e.distance + ENEMIES[e.type].speed * factor * dt / 1000
-    if (distance >= PATH_LENGTH) { lives--; leaked++; continue }
+    if (distance >= laneLength(laneOf(s, e))) { lives--; leaked++; continue }
     moved.push({ ...e, distance })
   }
   s = { ...s, enemies: moved, lives, leaked, message: leaked > previous.leaked ? '¡SE HA COLADO! Mira el aforo.' : s.message }
@@ -185,8 +221,8 @@ export function stepDrop(previous: DropState, ms: number): DropState {
   let enemies = s.enemies.map(e => ({ ...e }))
   for (const d of defenses) {
     if (d.type === 'barrera' || d.cooldown > 0) continue
-    const st = defenseStats(d), pad = PADS[d.pad]
-    const inRange = enemies.filter(e => { const p = pointAt(e.distance); return e.hp > 0 && Math.hypot(pad.x - p.x, pad.y - p.y) <= st.range })
+    const st = defenseStats(d), pad = mapOf(s).pads[d.pad]
+    const inRange = enemies.filter(e => { const p = enemyPoint(s, e); return e.hp > 0 && Math.hypot(pad.x - p.x, pad.y - p.y) <= st.range })
     if (!inRange.length) { d.target = null; continue }
     if (d.type === 'altavoz') { const front = inRange.reduce((a, b) => b.distance > a.distance ? b : a); front.hp -= st.damage; d.target = front.id }
     else { inRange.forEach(e => { e.hp -= st.damage }); d.target = null }

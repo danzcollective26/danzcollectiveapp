@@ -181,13 +181,25 @@ def body(skin, shirt, pants, shoes, h=1.0, wide=1.0, stride=0.0, lean=0.0, arms=
     hands = arms or [Vector((-0.6 * wide, -0.15, hip + 0.2)), Vector((0.6 * wide, -0.15, hip + 0.2))]
     for sh_, hd in zip(shoulders, hands):
         objs.append(limb(sh_, hd, 0.1 * wide, sh))
-        objs.append(sphere(hd, 0.11, sk))
+        objs.append(sphere(hd, 0.17, sk, scale=(1, 0.8, 1.1)))
     return objs, head, hands
 
 
-def face(head, kind='shades', mouth='grin', skin=None):
+def brows(f, mood):
+    """Thick eyebrows sell the attitude at sprite size (happy, sly, angry, worried)."""
+    m = mat('brow', (0.06, 0.035, 0.02), 0.6)
+    tilt = dict(happy=0.25, sly=-0.35, angry=-0.5, worried=0.5).get(mood, 0)
+    out = []
+    for side in (-1, 1):
+        c = f + Vector((side * 0.19, -0.02, 0.27 + (0.03 if mood == 'happy' else 0)))
+        out.append(cube(c, (0.2, 0.06, 0.055), m, rot=(0, side * tilt, 0), bevel=0.025))
+    return out
+
+
+def face(head, kind='shades', mouth='grin', skin=None, mood=None):
     objs = []
     f = head + Vector((0, -0.47, 0))
+    if mood: objs += brows(f, mood)
     if kind == 'shades':
         lens = mat('shades', (0.02, 0.02, 0.03), 0.05, 0.3, coat=1)
         for side in (-1, 1): objs.append(sphere(f + Vector((side * 0.19, 0, 0.06)), 0.15, lens, scale=(1.1, 0.35, 0.75)))
@@ -206,14 +218,34 @@ def face(head, kind='shades', mouth='grin', skin=None):
             objs.append(sphere(c, 0.13, white, scale=(1, 0.4, 1)))
             pts = [c + Vector((math.cos(t) * 0.012 * t, -0.06, math.sin(t) * 0.012 * t)) for t in [i * 0.9 for i in range(1, 11)]]
             objs.append(tube(pts, 0.012, sw, 'swirl'))
-    else:  # eyes
+    elif kind == 'closed':  # blissful, singing
+        m = mat('lash', BLACK, 0.4)
+        for side in (-1, 1):
+            c = f + Vector((side * 0.18, -0.02, 0.08))
+            objs.append(tube([c + Vector((-0.09, 0, -0.02)), c + Vector((0, -0.01, 0.04)), c + Vector((0.09, 0, -0.02))], 0.022, m, 'lid'))
+    elif kind == 'sleepy':  # half-closed lids
+        white = mat('eyewhite', (1, 1, 1), 0.3); black = mat('pupil', BLACK, 0.2); lid = mat('lid', (0.85, 0.55, 0.42), 0.5)
+        for side in (-1, 1):
+            c = f + Vector((side * 0.18, 0.02, 0.07))
+            objs.append(sphere(c, 0.13, white, scale=(1, 0.45, 1.05)))
+            objs.append(sphere(c + Vector((0, -0.05, -0.03)), 0.06, black, scale=(1, 0.5, 1)))
+            objs.append(sphere(c + Vector((0, -0.01, 0.045)), 0.135, lid, scale=(1.05, 0.5, 0.6)))
+    else:  # big cartoon eyes with a highlight
         black = mat('pupil', BLACK, 0.2)
         white = mat('eyewhite', (1, 1, 1), 0.3)
+        shine = mat('shine', (1, 1, 1), 0.2, emit=2, emit_color=(1, 1, 1))
         for side in (-1, 1):
-            objs.append(sphere(f + Vector((side * 0.17, 0.02, 0.07)), 0.1, white, scale=(1, 0.5, 1.2)))
-            objs.append(sphere(f + Vector((side * 0.17, -0.03, 0.06)), 0.055, black, scale=(1, 0.5, 1.2)))
+            c = f + Vector((side * 0.19, 0.02, 0.08))
+            objs.append(sphere(c, 0.15, white, scale=(1, 0.45, 1.25)))
+            objs.append(sphere(c + Vector((side * -0.02, -0.06, -0.02)), 0.075, black, scale=(1, 0.5, 1.2)))
+            objs.append(sphere(c + Vector((side * -0.04, -0.1, 0.04)), 0.025, shine))
     mouth_m = mat('mouth', (0.35, 0.03, 0.05), 0.4)
-    if mouth == 'grin':
+    if mouth == 'open':  # big laughing mouth: dark inside, teeth, tongue
+        inside = mat('mouthin', (0.22, 0.02, 0.04), 0.5); teeth = mat('teeth', (1, 1, 0.97), 0.3); tongue = mat('tongue', (1.0, 0.35, 0.4), 0.4)
+        objs.append(sphere(f + Vector((0, 0.0, -0.2)), 0.17, inside, scale=(1.15, 0.35, 0.75)))
+        objs.append(cube(f + Vector((0, -0.05, -0.12)), (0.26, 0.03, 0.05), teeth, bevel=0.02))
+        objs.append(sphere(f + Vector((0.02, -0.05, -0.27)), 0.07, tongue, scale=(1.3, 0.5, 0.6)))
+    elif mouth == 'grin':
         objs.append(tube([f + Vector((-0.15, 0.02, -0.17)), f + Vector((0, -0.01, -0.24)), f + Vector((0.15, 0.02, -0.17))], 0.035, mouth_m, 'mouth'))
     elif mouth == 'o':
         objs.append(sphere(f + Vector((0, 0, -0.2)), 0.07, mouth_m, scale=(1, 0.4, 1.2)))
@@ -222,8 +254,25 @@ def face(head, kind='shades', mouth='grin', skin=None):
     return objs
 
 
-def hippie_head(head, hair_col, band_col, eyes='round'):
-    hair = mat('hair_h', hair_col, 0.75)
+def hippie_head(head, hair_col, band_col, eyes='round', afro=False, mood='happy'):
+    hair = mat('hair_h', hair_col, 0.85)
+    if afro:
+        # oversized afro with flowers stuck in it: the silhouette alone says hippie
+        objs = [sphere(head + Vector((0, 0.25, 0.35)), 0.85, hair, scale=(1.15, 0.95, 0.95))]
+        for k in range(9):
+            a = k / 9 * math.tau
+            objs.append(sphere(head + Vector((math.cos(a) * 0.85, 0.25 + math.sin(a) * 0.2, 0.35 + math.sin(a) * 0.65)), 0.32, hair))
+        cols = [(1.0, 0.85, 0.15), (1.0, 0.35, 0.65), (0.4, 0.85, 1.0)]
+        for k, (x, z) in enumerate([(-0.7, 0.75), (0.15, 1.05), (0.75, 0.55), (-0.35, 1.0)]):
+            pc = mat('petal%d' % (k % 3), cols[k % 3], 0.5); fc = head + Vector((x, -0.35, z))
+            for j in range(5):
+                a = j / 5 * math.tau
+                objs.append(sphere(fc + Vector((math.cos(a) * 0.1, 0, math.sin(a) * 0.1)), 0.07, pc, scale=(1, 0.5, 1)))
+            objs.append(sphere(fc + Vector((0, -0.03, 0)), 0.055, mat('flowercore', (1.0, 0.95, 0.4), 0.4)))
+        band = mat('band', band_col, 0.5)
+        objs.append(torus(head + Vector((0, 0, 0.3)), 0.53, 0.05, band, scale=(1, 0.97, 0.55)))
+        objs += face(head, eyes, 'grin', mood=mood)
+        return objs
     objs = [sphere(head + Vector((0, 0.2, 0.16)), 0.56, hair, scale=(1.06, 0.9, 0.92))]
     # long locks falling to the shoulders, leaving the face open
     for i, x in enumerate([-0.5, -0.42, 0.42, 0.5, -0.25, 0.0, 0.25]):
@@ -237,7 +286,7 @@ def hippie_head(head, hair_col, band_col, eyes='round'):
         a = k / 5 * math.tau
         objs.append(sphere(fc + Vector((math.cos(a) * 0.09, -0.03, math.sin(a) * 0.09)), 0.06, petal, scale=(1, 0.5, 1)))
     objs.append(sphere(fc + Vector((0, -0.06, 0)), 0.05, core))
-    objs += face(head, eyes, 'grin')
+    objs += face(head, eyes, 'grin', mood=mood)
     return objs
 
 
@@ -249,12 +298,16 @@ def waterparty():
     trunks = mat('trunks', (0.05, 0.75, 0.85), 0.5)
     objs.append(cyl((0, 0, 0.52), 0.4, 0.28, trunks))
     pink = mat('flamingo', (1.0, 0.32, 0.6), 0.25, coat=1.0)
-    objs.append(torus((0, 0, 0.72), 0.55, 0.17, pink))
-    objs.append(tube([(0.5, -0.25, 0.78), (0.78, -0.35, 1.25), (0.68, -0.38, 1.7), (0.5, -0.42, 1.75)], 0.08, pink, 'neck'))
-    objs.append(sphere((0.5, -0.43, 1.75), 0.13, pink))
-    objs.append(limb((0.4, -0.46, 1.74), (0.28, -0.5, 1.65), 0.05, mat('beak', BLACK, 0.3), r2=0.01))
+    objs.append(torus((0, 0, 0.72), 0.66, 0.23, pink))
+    objs.append(tube([(0.6, -0.35, 0.8), (0.95, -0.45, 1.3), (0.85, -0.5, 1.85), (0.66, -0.55, 1.9)], 0.1, pink, 'neck'))
+    objs.append(sphere((0.66, -0.56, 1.9), 0.17, pink))
+    objs.append(limb((0.52, -0.6, 1.88), (0.36, -0.66, 1.76), 0.07, mat('beak', BLACK, 0.3), r2=0.015))
+    fw = mat('eyewhite', (1, 1, 1), 0.3); fp = mat('pupil', BLACK, 0.2)
+    objs.append(sphere((0.6, -0.7, 1.96), 0.06, fw)); objs.append(sphere((0.59, -0.75, 1.96), 0.03, fp))
     # snorkel mask on the forehead, shades on the eyes
-    objs += face(head, 'shades', 'grin')
+    objs += face(head, 'shades', 'open', mood='happy')
+    burn = mat('sunburn', (1.0, 0.35, 0.3), 0.5)
+    objs.append(sphere((0, -0.22, 1.0), 0.24, burn, scale=(1.1, 0.5, 0.8)))
     mask = mat('mask', (1.0, 0.55, 0.0), 0.3, coat=1)
     objs.append(torus(head + Vector((0, 0.02, 0.05)), 0.53, 0.04, mask, scale=(1, 1, 0.35)))
     objs.append(tube([head + Vector((0.45, 0, 0.3)), head + Vector((0.62, 0.05, 0.7)), head + Vector((0.55, 0.05, 0.95))], 0.045, mask, 'snorkel'))
@@ -276,7 +329,7 @@ def guysong():
     hoodie = mat('hoodie', (1.0, 0.78, 0.05), 0.65)
     objs, head, hands = body(skin, None, (0.08, 0.08, 0.12), (0.95, 0.95, 0.95), stride=0.28, lean=-0.12,
                              torso_mat=hoodie, arms=[Vector((-0.55, 0.3, 0.75)), Vector((0.5, -0.45, 1.05))])
-    objs += face(head, 'eyes', 'o')
+    objs += face(head, 'closed', 'open', mood='happy')
     # backwards cap
     cap = mat('cap', (0.9, 0.08, 0.2), 0.5)
     objs.append(sphere(head + Vector((0, 0.02, 0.22)), 0.53, cap, scale=(1, 1, 0.6)))
@@ -289,10 +342,10 @@ def guysong():
         objs.append(cyl(head + Vector((side * 0.58, 0, -0.04)), 0.22, 0.16, band, rot=(0, math.pi / 2, 0)))
         objs.append(cyl(head + Vector((side * 0.67, 0, -0.04)), 0.15, 0.03, glow, rot=(0, math.pi / 2, 0)))
     # phone held up, screen glowing, music notes flying
-    phone = mat('phone', BLACK, 0.2, 0.5); screen = mat('screen', (1.0, 0.3, 0.8), 0.2, emit=5, emit_color=(1, 0.3, 0.8))
     p = hands[1]
-    objs.append(cube(p + Vector((0, -0.08, 0.15)), (0.2, 0.04, 0.36), phone, bevel=0.02))
-    objs.append(cube(p + Vector((0, -0.105, 0.15)), (0.16, 0.01, 0.3), screen, bevel=0))
+    micbody = mat('micbody', BLACK, 0.25, 0.6); micgr = mat('micgr', (0.75, 0.75, 0.8), 0.3, 1.0)
+    objs.append(limb(p, p + Vector((-0.2, -0.15, 0.35)), 0.06, micbody, r2=0.08))
+    objs.append(sphere(p + Vector((-0.24, -0.18, 0.43)), 0.13, micgr))
     note = mat('note', (1.0, 0.3, 0.8), 0.3, emit=3, emit_color=(1, 0.3, 0.8))
     for k, off in enumerate([Vector((0.3, -0.2, 0.55)), Vector((0.55, -0.1, 0.9))]):
         c = p + off; objs.append(sphere(c, 0.07, note, scale=(1.2, 0.6, 0.9)))
@@ -321,7 +374,7 @@ def tentacion():
         objs.append(tube([head + Vector((side * 0.3, 0.05, 0.42)), head + Vector((side * 0.5, 0.02, 0.7)), head + Vector((side * 0.42, 0.0, 0.95))], 0.07, horn, 'horn'))
     gold = M('gold', **BRASS)
     for side in (-1, 1): objs.append(torus(head + Vector((side * 0.5, -0.05, -0.3)), 0.1, 0.02, gold, rot=(math.pi / 2, 0, math.pi / 2)))
-    objs += face(head, 'eyes', 'smirk')
+    objs += face(head, 'eyes', 'smirk', mood='sly')
     lips = mat('lips', (0.9, 0.0, 0.1), 0.2, coat=1)
     objs.append(sphere(head + Vector((0, -0.48, -0.2)), 0.08, lips, scale=(1.4, 0.5, 0.7)))
     # tray of glowing shots held high
@@ -335,6 +388,9 @@ def tentacion():
         c = t + Vector((math.cos(a) * 0.25, math.sin(a) * 0.25, 0.1))
         objs.append(cyl(c, 0.075, 0.16, glass, r2=0.09))
         objs.append(cyl(c + Vector((0, 0, 0.02)), 0.065, 0.1, liquid))
+        if k % 2 == 0:
+            objs.append(cyl(c + Vector((0, 0, 0.18)), 0.075, 0.16, glass, r2=0.09))
+            objs.append(cyl(c + Vector((0, 0, 0.2)), 0.065, 0.1, liquid))
     # gold chain belt and a heart-shaped bag
     objs.append(torus((0, 0, 1.0), 0.5, 0.035, gold, scale=(1, 1, 1)))
     bag = mat('bag', (0.1, 0.02, 0.05), 0.25, coat=1)
@@ -352,7 +408,7 @@ def hippies():
     cols = [(0.95, 0.35, 0.1), (1.0, 0.8, 0.1), (0.2, 0.75, 0.4), (0.85, 0.2, 0.5)]
     for k, c in enumerate(cols):
         objs.append(cyl((0, 0, 1.05 - k * 0.13), 0.42 + k * 0.08, 0.14, mat('poncho%d' % k, c, 0.8), r2=0.4 + k * 0.08))
-    objs += hippie_head(head, (0.4, 0.22, 0.1), (0.85, 0.2, 0.5))
+    objs += hippie_head(head, (0.3, 0.16, 0.07), (0.85, 0.2, 0.5), afro=True)
     # peace sign, raised fingers
     gold = M('gold', **BRASS)
     objs.append(torus((0, -0.42, 0.95), 0.1, 0.02, gold, rot=(math.pi / 2, 0, 0)))
@@ -365,7 +421,7 @@ def hippies():
     for k in range(5):
         a = k / 5 * math.tau
         objs.append(cyl(t + Vector((math.cos(a) * 0.2, -0.04, math.sin(a) * 0.2)), 0.05, 0.02, jingle, rot=(math.pi / 2.4, 0, 0)))
-    group(objs, rot_z=math.radians(-20))
+    group(objs, rot_z=math.radians(-20), scale=0.85)
     render('hippies', 'enemy')
 
 
@@ -393,16 +449,15 @@ def multipasao():
     for side in (-1, 1):
         objs.append(limb((side * 0.48, 0, 1.75), (side * 0.7, -0.25, 1.1), 0.12, coat))
         objs.append(sphere((side * 0.72, -0.3, 1.05), 0.11, sk))
-    peek = Vector((0.05, -0.52, 1.3))
-    objs += [sphere(peek + Vector((0, 0.1, 0)), 0.17, sk, scale=(1, 0.6, 1))]
-    white = mat('eyewhite', (1, 1, 1), 0.3); pupil = mat('pupil', BLACK, 0.2)
-    for side in (-1, 1):
-        objs.append(sphere(peek + Vector((side * 0.06, 0.02, 0.03)), 0.04, white))
-        objs.append(sphere(peek + Vector((side * 0.06, -0.01, 0.03)), 0.022, pupil))
+    peek = Vector((0.12, -0.42, 1.28))
+    objs.append(sphere(peek, 0.3, sk, scale=(1, 0.9, 0.95)))
+    objs += hippie_head(peek, (0.45, 0.25, 0.1), (1.0, 0.85, 0.1), eyes='eyes', mood='worried')
+    # a tiny hand waving out of the coat
+    objs.append(sphere((-0.3, -0.5, 1.05), 0.1, sk))
     # top hippie head
     head = Vector((0, 0, 2.4))
     objs.append(sphere(head, 0.52, sk, scale=(1, 0.95, 0.98)))
-    objs += hippie_head(head, (0.08, 0.05, 0.04), (0.2, 0.8, 1.0), eyes='swirl')
+    objs += hippie_head(head, (0.08, 0.05, 0.04), (0.2, 0.8, 1.0), eyes='swirl', mood='happy')
     # glow-stick necklaces
     for k, c in enumerate([(0.2, 1.0, 0.4), (1.0, 0.2, 0.8), (0.3, 0.7, 1.0)]):
         g = mat('glow%d' % k, c, 0.3, emit=5, emit_color=c)

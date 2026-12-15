@@ -13,6 +13,33 @@ function distanceToPath(x: number, y: number) {
   return min
 }
 
+test('every night has its own venue: pads beside every lane, apart from each other, inside the board', async () => {
+  const { MAPS, pathLength } = await import('../src/arcade/drop/engine.ts')
+  const near = (x: number, y: number, path: typeof PATH) => { let min = Infinity; for (let i = 0; i < path.length - 1; i++) { const a = path[i], b = path[i + 1], dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy))); min = Math.min(min, Math.hypot(x - a.x - t * dx, y - a.y - t * dy)) } return min }
+  const shapes = new Set<string>()
+  for (const map of Object.values(MAPS)) {
+    assert.ok(map.pads.length >= 12, `${map.name} has enough pads`)
+    for (const p of map.pads) {
+      for (const lane of map.lanes) assert.ok(near(p.x, p.y, lane) > 30, `${map.name}: pad ${p.x},${p.y} too close to the path`)
+      assert.ok(p.x > 0 && p.x < BOARD.w && p.y > 0 && p.y < BOARD.h)
+      for (const q of map.pads) if (q !== p) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= 80, `${map.name}: pads overlap`)
+    }
+    for (const lane of map.lanes) assert.ok(pathLength(lane) > 1800, `${map.name}: lane long enough to defend`)
+    shapes.add(JSON.stringify(map.lanes))
+  }
+  assert.equal(shapes.size, 3, 'three different layouts')
+  assert.equal(MAPS.lleno.lanes.length, 2, 'the full house opens two doors')
+})
+
+test('on the two-door night enemies alternate doors and a fallen multipasao splits on its own lane', () => {
+  let s = callWave(startDrop(createDrop('lleno'), 'lleno'))
+  for (let i = 0; i < 80 && s.enemies.length < 2; i++) s = stepDrop(s, 100)
+  assert.deepEqual(new Set(s.enemies.map(e => e.lane)), new Set([0, 1]))
+  const crash: DropState = { ...s, queue: [{ type: 'hippies', at: 999999 }], defenses: [{ pad: 11, type: 'altavoz', level: 3, cooldown: 0, shotAt: 0, target: null }], enemies: [{ id: 50, type: 'multipasao', lane: 1, distance: 700, hp: .5, maxHp: 11, slowUntil: 0, stunUntil: 0 }] }
+  const after = stepDrop(crash, 50)
+  assert.ok(after.enemies.length === 2 && after.enemies.every(e => e.lane === 1))
+})
+
 test('build pads sit beside the path and inside the board', () => {
   for (const p of PADS) {
     assert.ok(distanceToPath(p.x, p.y) > 30, `pad ${p.x},${p.y} too close to the path`)

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import ArcadeLobby from '../ArcadeLobby'
 import GameSurface from '../GameSurface'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
-import { BOARD, DEFENSES, DIFFICULTIES, ENEMIES, MIKE_FULL, PADS, WAVES, BRANCHES, buildDefense, callWave, upgradeDefense, createDrop, defenseStats, pauseDrop, pointAt, startDrop, stepDrop, upgradeCost, useMike, type DefenseBranch, type DefenseType, type DropDifficulty, type DropState, type EnemyType } from './engine'
+import { BOARD, DEFENSES, DIFFICULTIES, ENEMIES, MAPS, MIKE_FULL, WAVES, BRANCHES, enemyPoint, mapOf, buildDefense, callWave, upgradeDefense, createDrop, defenseStats, pauseDrop, startDrop, stepDrop, upgradeCost, useMike, type DefenseBranch, type DefenseType, type DropDifficulty, type DropState, type EnemyType } from './engine'
 import './drop.css'
 
 const TYPES: DefenseType[] = ['altavoz', 'luz', 'barrera']
@@ -87,9 +87,9 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const branchTower = branchPad === null ? undefined : game.defenses.find(d => d.pad === branchPad)
   const mikeOn = game.mikeUntil > game.elapsed
   const over = game.phase === 'won' || game.phase === 'lost'
-  const level = DIFFICULTIES[game.difficulty]
+  const level = DIFFICULTIES[game.difficulty], map = mapOf(game)
   if (game.phase === 'ready') {
-    const modes = MODE_ORDER.map(id => ({ id, name: DIFFICULTIES[id].name, badge: DIFFICULTIES[id].badge, note: DIFFICULTIES[id].note, image: MODE_ART[id], stat: recordLabel(records[id]) }))
+    const modes = MODE_ORDER.map(id => ({ id, name: DIFFICULTIES[id].name, badge: DIFFICULTIES[id].badge, note: `${MAPS[id].name} · ${DIFFICULTIES[id].note}`, image: MODE_ART[id], stat: recordLabel(records[id]) }))
     const d = DIFFICULTIES[mode], wins = MODE_ORDER.filter(id => records[id]?.won).length
     return <ArcadeLobby title="DROP DEFENSE" eyebrow="LA CULPA ES DE MIKE / TOWER DEFENSE" art={`${ART}cover.webp`} accent="#ff6fa8" modesLabel="Noche de DROP DEFENSE" modes={modes} mode={mode} onMode={setMode}
       summary={`${WAVES} oleadas · aforo ${d.lives} · caja ${d.money} · montaje ${d.buildMs / 1000} s`}
@@ -97,6 +97,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       action={{ label: 'ABRIR PUERTAS', hint: `${d.name} · práctica local, sin DANZPOINTS`, onClick: start }}
       settings={<div className="drop-lobby-settings">
+        <p className="drop-lobby-note"><b>{MAPS[mode].name}.</b> {MAPS[mode].note}</p>
         <p className="drop-lobby-note">Tu récord en esta noche: <b>{recordLabel(records[mode]).toLowerCase()}</b>.</p>
         <ul className="drop-legend" aria-label="Colados">{(Object.keys(ENEMIES) as EnemyType[]).map(t => <li key={t}><img src={`${ART}${t}.webp`} alt="" width="28" height="28"/>{ENEMIES[t].name}</li>)}</ul>
       </div>}
@@ -118,11 +119,11 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     </div>
     <GameSurface ratio={BOARD.w / BOARD.h} className="drop-board-slot">
       <svg className="drop-board" viewBox={`0 0 ${BOARD.w} ${BOARD.h}`} role="img" aria-label={`Pista con ${game.defenses.length} defensas y ${game.enemies.length} colados`}>
-        <image href={`${ART}floor.webp`} width={BOARD.w} height={BOARD.h} preserveAspectRatio="none"/>
+        <image href={`${ART}${map.floor}.webp`} width={BOARD.w} height={BOARD.h} preserveAspectRatio="none"/>
         {/* Gatecrashers walk the rendered red carpet from the door to the VIP booth (PATH in engine.ts). */}
-        <text x="90" y="44" textAnchor="middle" className="drop-sign">PUERTA</text>
-        <text x="560" y="838" textAnchor="middle" className="drop-sign drop-sign-vip">ZONA VIP</text>
-        {PADS.map((p, i) => {
+        {map.doors.map((d, i) => <text key={i} x={d.x} y={d.y} textAnchor="middle" className="drop-sign">{map.doors.length > 1 ? `PUERTA ${i + 1}` : 'PUERTA'}</text>)}
+        <text x={map.vip.x} y={map.vip.y} textAnchor="middle" className="drop-sign drop-sign-vip">ZONA VIP</text>
+        {map.pads.map((p, i) => {
           const d = game.defenses.find(x => x.pad === i)
           return <g key={i} className={`drop-pad${d ? ' is-built' : ''}`} transform={`translate(${p.x} ${p.y})`} role="button" tabIndex={running ? 0 : -1} aria-label={d ? `${DEFENSES[d.type].name} nivel ${d.level}${d.level < 3 ? `, mejorar por ${upgradeCost(d)}` : ''}` : `Placa ${i + 1}: montar ${DEFENSES[selected].name} por ${DEFENSES[selected].cost}`} onClick={() => tap(i)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(i) } }}>
             <circle r="40" className="drop-pad-hit"/>
@@ -132,15 +133,15 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
         })}
         {game.defenses.filter(d => d.type === 'altavoz' && d.target !== null && game.elapsed - d.shotAt < 140).map(d => {
           const target = game.enemies.find(e => e.id === d.target); if (!target) return null
-          const a = PADS[d.pad], b = pointAt(target.distance)
+          const a = map.pads[d.pad], b = enemyPoint(game, target)
           return <line key={`shot-${d.pad}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="drop-shot"/>
         })}
         {game.enemies.map(e => {
-          const p = pointAt(e.distance), big = ENEMY_SIZE[e.type], size = big * 5, top = big * 1.2 - size
+          const p = enemyPoint(game, e), big = ENEMY_SIZE[e.type], size = big * 5, top = big * 1.2 - size
           return <g key={e.id} transform={`translate(${p.x} ${p.y})`} className={`drop-enemy drop-enemy-${e.type}${e.stunUntil > game.elapsed ? ' is-stunned' : ''}`}>
             <ellipse cy={big * .8} rx={big} ry={big * .35} fill="#0009"/>
             {e.stunUntil > game.elapsed && <ellipse cy={big * .8} rx={big * 1.25} ry={big * .5} className="drop-stun"/>}
-            <image href={`${ART}${e.type}.webp`} x={-size / 2} y={top} width={size} height={size}/>
+            <g className="drop-walker" style={{ animationDelay: `${-(e.id % 7) * 90}ms` }}><image href={`${ART}${e.type}.webp`} x={-size / 2} y={top} width={size} height={size}/></g>
             <rect x={-big} y={top - 2} width={big * 2} height="4" rx="2" fill="#0009"/><rect x={-big} y={top - 2} width={big * 2 * Math.max(0, e.hp / e.maxHp)} height="4" rx="2" fill="#d9ff6b"/>
           </g>
         })}

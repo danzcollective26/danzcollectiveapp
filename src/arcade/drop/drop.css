@@ -83,4 +83,14 @@
 .drop-lobby-note{margin:0;font-size:13px;line-height:1.4}
 .drop-menu{background:transparent!important;font-size:11px!important}
 /* D-ART v2 names are longer: let them wrap inside the picker. */
-.drop-picker button span{font-size:9px;overflow-wrap:anywhere}
+.drop-picker button span{font-size:8.5px;overflow-wrap:normal;word-break:keep-all}
+@media (orientation:portrait){.drop-picker button{gap:4px;padding:4px 6px}.drop-picker button svg{width:32px;height:32px}}
+/* Gatecrashers waddle (Fall Guys style low-hip wobble); Guy Song hurries, Tentación struts, stunned ones freeze. */
+.drop-walker{transform-box:fill-box;transform-origin:50% 92%;animation:dropWaddle .52s ease-in-out infinite alternate}
+.drop-enemy-guysong .drop-walker{animation-duration:.3s}
+.drop-enemy-tentacion .drop-walker{animation-duration:.8s}
+.drop-enemy-multipasao .drop-walker{animation-name:dropWobble;animation-duration:.7s}
+.drop-enemy.is-stunned .drop-walker{animation:none;transform:rotate(-10deg) scale(1.04,.92)}
+@keyframes dropWaddle{0%{transform:rotate(-7deg) translateY(0)}50%{transform:rotate(0) translateY(-6%)}100%{transform:rotate(7deg) translateY(0)}}
+@keyframes dropWobble{0%{transform:rotate(-11deg) scaleY(1.03)}100%{transform:rotate(9deg) scaleY(.97)}}
+@media (prefers-reduced-motion:reduce){.drop-walker{animation:none}}

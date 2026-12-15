@@ -16,3 +16,11 @@ for name, size in SIZES.items():
     out = out.resize((size, size), Image.LANCZOS)
     out.save(f'{dst}/{name}.webp', quality=88, method=6)
     print(name, size)
+
+# Boards for the other nights (drop_floors.py), if they were rendered into the same folder.
+import os
+for name in ('floor-terraza', 'floor-nave'):
+    path = f'{src}/{name}.png'
+    if os.path.exists(path):
+        Image.open(path).convert('RGB').save(f'{dst}/{name}.webp', quality=80, method=6)
+        print(name)
