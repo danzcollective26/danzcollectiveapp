@@ -45,6 +45,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   // The floor is only redrawn when the camera nears the edge of what is baked.
   let gx0 = 0, gy0 = 0, gw = 0, gh = 0, groundDirty = true
   const GROUND_PAD = 220
+  let skyKey = '', skyGrad: CanvasGradient | null = null
   let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0, combo = 0, comboT = 0, comboPop = 0, g0x = 0, g0y = 0, lastDust = 0, lastOuch = -1e9, now0 = 0, street: Street | null = null
   let vignette: CanvasGradient | null = null, hurtGlow: CanvasGradient | null = null
   const fx: Fx[] = [], parts: Particle[] = [], lights: Light[] = []
@@ -242,7 +243,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     for (const e of events) {
       if (e.type === 'quip' || e.type === 'level' || e.type === 'win' || e.type === 'lose' || e.type === 'drop') {
         if (e.type === 'quip' && fx.filter(f => f.kind === 'text' && !f.big).length > 4) continue
-        fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: e.type === 'quip' ? 1.8 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
+        // Lines said next to Mike float above his head instead of covering him.
+        const nearMike = e.type === 'quip' && Math.abs(e.x - g0x) < 70 && Math.abs(e.y - g0y) < 70
+        fx.push({ kind: 'text', x: e.x, y: nearMike ? Math.min(e.y, g0y - 84) : e.y, t: 0, life: e.type === 'quip' ? 1.8 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
       }
       if (e.type === 'kill') {
         const big = (e.r ?? 12) > 30
@@ -347,7 +350,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 6, 8, 3, 0, 0, Math.PI * 2); ctx.fill()
       if (p.kind === 'caja') safeBox(p.x, p.y - 4 + bob * 1.4, anim)
       else if (p.kind === 'agua') { sprite(water, p.x, p.y + 4 + bob, 1); light(p.x, p.y, 40, '#6bd5ff', 0.3) }
-      else { sprite(p.value > 3 ? goldBill : bill, p.x, p.y - 2 + bob, 1, false, Math.sin(anim / 400 + p.id) * 0.25); glint(p.x + 7, p.y - 7 + bob, anim / 1000 + p.id * 0.37); if (p.value > 3 || p.id % 3 === 0) light(p.x, p.y, 34, p.value > 3 ? '#ffd23f' : '#7ee08f', 0.22) }
+      else {
+        // A soft white ring that breathes, so money reads against any floor.
+        const pulse = 0.5 + 0.5 * Math.sin(anim / 260 + p.id)
+        ctx.strokeStyle = p.value > 3 ? 'rgba(255,226,120,.85)' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.6
+        ctx.globalAlpha = 0.35 + 0.45 * pulse; ctx.beginPath(); ctx.ellipse(p.x, p.y + 5, 10 + pulse * 3, 4 + pulse, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1
+        sprite(p.value > 3 ? goldBill : bill, p.x, p.y - 2 + bob, 1, false, Math.sin(anim / 400 + p.id) * 0.25); glint(p.x + 7, p.y - 7 + bob, anim / 1000 + p.id * 0.37); if (p.value > 3 || p.id % 3 === 0) light(p.x, p.y, 34, p.value > 3 ? '#ffd23f' : '#7ee08f', 0.22) }
     }
 
     // Everything that stands up is drawn back to front.
@@ -1193,9 +1201,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       bx.globalAlpha = Math.min(1, l.glow * 1.3); bx.drawImage(soft(l.color, 0.25), x - r, y - r, r * 2, r * 2)
     }
     // Sky: golden-hour sun from the top left in Madrid, a cold blue winter dusk in Beijing.
-    { const pek = g.city.id === 'pekin', sky = bx.createLinearGradient(0, 0, lw * 0.7, lh)
-      sky.addColorStop(0, pek ? 'rgba(120,160,255,0.22)' : 'rgba(255,150,60,0.30)'); sky.addColorStop(0.55, 'rgba(0,0,0,0)')
-      bx.globalAlpha = 1; bx.fillStyle = sky; bx.fillRect(0, 0, lw, lh) }
+    { const pek = g.city.id === 'pekin', key = `${lw}x${lh}${pek}`
+      if (skyKey !== key) { skyKey = key; skyGrad = bx.createLinearGradient(0, 0, lw * 0.7, lh); skyGrad.addColorStop(0, pek ? 'rgba(120,160,255,0.22)' : 'rgba(255,150,60,0.30)'); skyGrad.addColorStop(0.55, 'rgba(0,0,0,0)') }
+      bx.globalAlpha = 1; bx.fillStyle = skyGrad!; bx.fillRect(0, 0, lw, lh) }
     if (!reduced) {
       const pekin = g.city.id === 'pekin'
       for (const p of motes) {

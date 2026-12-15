@@ -1179,3 +1179,17 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** con la cámara más alejada se ve más mapa y hay más que dibujar; medido igual que antes (Madrid ~49 fps, Pekín ~44 fps con CPU ×4, servidor de desarrollo, con ruido).
 - **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps, capturas antes/después de partida, pausa y jefes. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM25.
+
+### MM26 · MIKE&MONEY · segunda tanda del informe del experto (15/12/2026)
+- **Petición:** la misma que MM25 («asegúrate de que no hay nada que mejorar…»), siguiendo con lo que quedó propuesto.
+- **Antes:** los billetes del suelo se confundían con el adoquín; las frases dichas junto a Mike tapaban al personaje; «VIDA 100» se leía mal sobre la barra rosa; las mejoras pasivas no decían cuánto mejoraban; el degradado del cielo se creaba en cada fotograma.
+- **Cambio:**
+  - Aro blanco que respira bajo cada billete (dorado en los grandes).
+  - Las frases que salen a menos de 70 px de Mike suben por encima de su cabeza.
+  - Texto de vida en blanco con contorno oscuro.
+  - Mejoras con números: reloj +8 % cadencia, zapatillas +8 % velocidad, imán +30 % alcance, inversión +12 % daño, agua +20 vida máxima y cura 30 (son los valores reales del motor).
+  - El degradado del cielo se guarda y solo se rehace al cambiar tamaño o ciudad.
+- **No aplicado:** ocultar el título durante la partida (la cabecera la marcan los botones y no ganaba espacio), flechas fuera de pantalla y nombres de armas en el resultado; quedan en el informe.
+- **Riesgos:** ninguno de jugabilidad; solo textos y dibujo.
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría CPU ×4 (Madrid ~56 fps, Pekín ~51 fps, con ruido) y capturas de subida de nivel y partida. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM26.

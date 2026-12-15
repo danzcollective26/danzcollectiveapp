@@ -118,3 +118,5 @@
 .mike-close{color:#bfe6ff!important;font-weight:700}
 .mike-overlay .mike-choices{animation:mike-fade .15s ease-out both}
 @keyframes mike-fade{from{opacity:0}to{opacity:1}}
+/* MM25 · the HP label stays readable over the pink bar */
+.mike-bar.is-hp span{color:#fff;text-shadow:0 0 2px #2a0716,0 1px 0 #2a0716,1px 0 0 #2a0716,-1px 0 0 #2a0716,0 -1px 0 #2a0716}

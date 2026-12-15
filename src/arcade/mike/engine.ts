@@ -22,11 +22,11 @@ export const WEAPONS: Record<WeaponId, { name: string; text: string }> = {
   guardas: { name: 'Guardaespaldas', text: 'Escoltas que dan vueltas y apartan zombis.' },
 }
 export const PASSIVES: Record<PassiveId, { name: string; text: string }> = {
-  reloj: { name: 'Reloj dorado', text: 'Todas las armas disparan más a menudo.' },
-  zapatillas: { name: 'Zapatillas nuevas', text: 'Mike corre más.' },
-  iman: { name: 'Imán', text: 'Recoges billetes desde más lejos.' },
-  inversion: { name: 'Inversión', text: 'Todas las armas pegan más.' },
-  agua: { name: 'Agua', text: 'Más vida máxima, te curas un poco y recuperas vida más rápido.' },
+  reloj: { name: 'Reloj dorado', text: 'Todas las armas disparan un 8 % más rápido.' },
+  zapatillas: { name: 'Zapatillas nuevas', text: 'Mike corre un 8 % más.' },
+  iman: { name: 'Imán', text: 'Recoges billetes un 30 % más lejos.' },
+  inversion: { name: 'Inversión', text: 'Todas las armas pegan un 12 % más.' },
+  agua: { name: 'Agua', text: '+20 de vida máxima, te curas 30 y recuperas vida más rápido.' },
 }
 
 export type Mike = { x: number; y: number; r: number; hp: number; maxHp: number; speed: number; invuln: number; rooted: number; rootImmune: number; level: number; xp: number; xpNext: number; money: number; face: number }
