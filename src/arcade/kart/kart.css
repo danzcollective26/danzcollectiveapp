@@ -110,3 +110,17 @@
 .kart-medals .medal-oro b{color:#f3c64b}.kart-medals .medal-plata b{color:#cfd8dc}.kart-medals .medal-bronce b{color:#d28b54}
 .kart-medals span.is-won{opacity:1;border-color:currentColor;background:#ffffff10}
 .kart-medal-result{margin:4px 0;font:900 13px system-ui;letter-spacing:.06em;color:#f3c64b}
+/* v8 revisión gráfica: en horizontal (un jugador) el volante va a la izquierda y los pedales a la derecha, uno por pulgar. */
+@media(orientation:landscape){.kart-game.kart-solo .kart-layout{grid-template-columns:148px minmax(0,1fr) 148px;align-items:center}
+.kart-game.kart-solo .kart-controller,.kart-game.kart-solo .kart-controller .versus-face{display:contents}
+.kart-game.kart-solo .kart-board-slot{grid-column:2;grid-row:1}
+.kart-game.kart-solo .kart-controller .versus-stick-wrap{grid-column:1;grid-row:1;justify-self:center;width:136px}
+.kart-game.kart-solo .kart-controller .versus-stick{width:132px;height:132px;min-width:132px;min-height:132px}
+.kart-game.kart-solo .kart-control-meta{grid-column:3;grid-row:1;align-self:center;width:144px;padding:6px;border:1px solid #c4caae33;border-radius:10px;background:#0b1f27cc}}
+/* v8 revisión gráfica: textos de carrera legibles en un teléfono (mínimo 10–11 px) y aviso de salida con fondo propio. */
+.kart-game .kart-hud>span{font-size:10px;letter-spacing:.08em}.kart-game .kart-hud b{font-size:16px}
+.kart-game .kart-top small{font-size:10px;letter-spacing:.08em}
+.kart-game .kart-control-meta small{font-size:10px}
+.kart-game .kart-foot{font-size:10px;letter-spacing:.06em}.kart-game .kart-foot>span{font-size:10px}
+.kart-game .kart-countdown small{font-size:13px;letter-spacing:.14em;padding:6px 12px;border-radius:6px;background:#0b1f27d9;text-shadow:none}
+@media(max-width:360px){.kart-game .kart-top small{display:none}}

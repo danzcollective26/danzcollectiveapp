@@ -369,7 +369,8 @@ export const RIVALS = [
 ] as const
 const PLAIN: RivalStyle = { inside: 0, drift: false, brakeAt: .85, shortcut: false, look: 1 }
 /** Name on labels and results: your P1/P2, or the crew driver's name. */
-export function racerName(mode: KartMode, id: number) { return withCrew(mode) && id > 0 ? RIVALS[(id-1) % RIVALS.length].name : `P${id+1}` }
+/** Solo, the player is TÚ (P1/P2 also reads like a race position); in DUELO both stay P1 and P2. */
+export function racerName(mode: KartMode, id: number) { return withCrew(mode) && id > 0 ? RIVALS[(id-1) % RIVALS.length].name : mode !== 'duel' && id === 0 ? 'TÚ' : `P${id+1}` }
 /** Mild, honest catch-up: a rival a third of a lap behind P1 drives 4% harder, one ahead eases off 4%. Never more. */
 export function crewBand(s: Race, car: Car): number {
   const p1 = s.cars[0]; if (!p1 || p1.finishedAt !== null) return 1

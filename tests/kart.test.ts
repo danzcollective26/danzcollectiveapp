@@ -182,7 +182,7 @@ test('SALIDA PERFECTA: gas just before green boosts, too early does not',async()
 
 test('RIVALES: each crew driver has a name and a style of their own',async()=>{
   const { RIVALS, racerName } = await import('../src/arcade/kart/engine.ts')
-  assert.deepEqual(RIVALS.map(r=>r.name),['MOMO','TITO PIT','LA ZURDA']);assert.equal(racerName('race',2),'TITO PIT');assert.equal(racerName('duel',1),'P2');assert.equal(racerName('race',0),'P1')
+  assert.deepEqual(RIVALS.map(r=>r.name),['MOMO','TITO PIT','LA ZURDA']);assert.equal(racerName('race',2),'TITO PIT');assert.equal(racerName('duel',1),'P2');assert.equal(racerName('race',0),'TÚ');assert.equal(racerName('duel',0),'P1')
   // MOMO drifts a big bend; TITO PIT keeps the inside line; LA ZURDA dives into the ATAJO with a turbo.
   const track=TRACKS.dock;let t=0;for(let u=.2;u<.95;u+=.002){const a=trackPoint(track,u-.012),b=trackPoint(track,u+.012);if(Math.abs(Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle)))>.4){t=u-.03;break}}
   const at=(id:number,extra:object={})=>{const s=createRace('race','dock'),p=trackPoint(track,t);s.cars[id]={...s.cars[id],x:p.x,y:p.y,angle:p.angle,progress:t,speed:150,...extra};return cpuInput({...s,phase:'playing'},s.cars[id])}

@@ -248,10 +248,11 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
 }
 // v8 OBJETOS: spinning DANZ boxes (hidden while they respawn), CHARCOS on the road and a shield bubble.
 function addItems(scene:THREE.Scene,track:Track,karts:THREE.Object3D[],reduced:boolean){
-  const face=canvasTexture(128,128,c=>{const g=c.createLinearGradient(0,0,128,128);g.addColorStop(0,'#ff6fa8');g.addColorStop(1,'#ffb627');c.fillStyle=g;c.fillRect(0,0,128,128);c.strokeStyle='#fff4dc';c.lineWidth=10;c.strokeRect(5,5,118,118);c.fillStyle='#16282b';c.font='900 76px Arial';c.textAlign='center';c.fillText('?',64,92)})
-  const boxMaterial=new THREE.MeshStandardMaterial({map:face,emissive:'#ff6fa8',emissiveIntensity:.35,roughness:.4,transparent:true,opacity:.92})
-  const geometry=new THREE.BoxGeometry(14,14,14)
-  const boxes=track.boxes.map(b=>{const p=boxPoint(track,b),m=mesh(geometry,boxMaterial,p.x-500,p.z+16,p.y-360);m.castShadow=false;scene.add(m);return m})
+  // Gold, not pink: a box must never be mistaken for a kart (LA ZURDA is pink).
+  const face=canvasTexture(128,128,c=>{const g=c.createLinearGradient(0,0,128,128);g.addColorStop(0,'#fff1a8');g.addColorStop(1,'#ffc93c');c.fillStyle=g;c.fillRect(0,0,128,128);c.strokeStyle='#16282b';c.lineWidth=10;c.strokeRect(5,5,118,118);c.fillStyle='#16282b';c.font='900 76px Arial';c.textAlign='center';c.fillText('?',64,92)})
+  const boxMaterial=new THREE.MeshStandardMaterial({map:face,emissive:'#ffd23f',emissiveIntensity:.3,roughness:.4,transparent:true,opacity:.92})
+  const geometry=new THREE.BoxGeometry(18,18,18),glow=new THREE.SpriteMaterial({map:glowTexture([[0,'rgba(255,226,122,0.7)'],[.5,'rgba(255,200,80,0.2)'],[1,'rgba(0,0,0,0)']]),depthWrite:false,blending:THREE.AdditiveBlending})
+  const boxes=track.boxes.map(b=>{const p=boxPoint(track,b),m=mesh(geometry,boxMaterial,p.x-500,p.z+16,p.y-360),halo=new THREE.Sprite(glow);halo.scale.set(34,34,1);m.add(halo);m.castShadow=false;scene.add(m);return m})
   const oil=new THREE.MeshStandardMaterial({color:'#11161a',roughness:.08,metalness:.6,transparent:true,opacity:.86,depthWrite:false})
   const drops=Array.from({length:10},()=>{const m=mesh(new THREE.CircleGeometry(17,20),oil,0,0,0);m.rotation.x=-Math.PI/2;m.visible=false;m.castShadow=false;m.renderOrder=3;scene.add(m);return m})
   const bubbleMaterial=new THREE.MeshBasicMaterial({color:'#82dadd',transparent:true,opacity:.22,depthWrite:false})
@@ -437,9 +438,9 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const road=mesh(ribbon(track,-ROAD_WIDTH/2,ROAD_WIDTH/2,5),roadMaterial);road.castShadow=false;scene.add(road)
   // Thin continuous lane-edge markings improve readability at cockpit height.
   // Lift slightly above the asphalt to avoid depth flicker; no extra physics.
-  const edgePaint=new THREE.MeshBasicMaterial({color:venue.id==='night'?'#e7e9ce':'#f3eee0',transparent:true,opacity:venue.id==='night'?.9:.78,side:THREE.DoubleSide,depthWrite:false})
+  const edgePaint=new THREE.MeshBasicMaterial({color:venue.id==='night'?'#e7e9ce':'#f3eee0',transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false})
   const edgeOffset=ROAD_WIDTH/2-3
-  scene.add(mesh(ribbon(track,-edgeOffset,-edgeOffset+1.35,5.22),edgePaint),mesh(ribbon(track,edgeOffset-1.35,edgeOffset,5.22),edgePaint))
+  scene.add(mesh(ribbon(track,-edgeOffset,-edgeOffset+2.2,5.22),edgePaint),mesh(ribbon(track,edgeOffset-2.2,edgeOffset,5.22),edgePaint))
   const barrierGeometry=new THREE.BoxGeometry(24,8,6),total=Math.floor(track.length/32)*2,barriers=new THREE.InstancedMesh(barrierGeometry,dark,total),caps=new THREE.InstancedMesh(new THREE.BoxGeometry(20,1.4,6.5),new THREE.MeshStandardMaterial({roughness:.7}),total),capWhite=new THREE.Color('#f2efe4'),capAccent=new THREE.Color(venue.curb)
   const transform=new THREE.Object3D();let count=0
   for(const side of [-1,1])for(let distance=0;distance<track.length-32;distance+=32){
@@ -650,6 +651,8 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const cars=read().cars.map((car,id)=>{
     const color=car.build.color,model=buildKart(car.build,id);if(night&&!lite)addHeadlights(model.root);model.root.add(contactShadow());if(car.build.glow&&car.build.glow!=='off')model.root.add(underglow(car.build.glow,night));scene.add(model.root)
     const label=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(256,64,c=>{c.fillStyle='#0b2029d9';c.fillRect(0,0,256,64);c.fillStyle=color;c.font='900 37px Arial';c.textAlign='center';c.fillText(racerName(read().mode,id),128,45)}),depthTest:false}));label.scale.set(39,10,1);scene.add(label)
+    // Your kart wears a ring in its colour on the road, so you find yourself at a glance in the pack.
+    if(id===0||read().mode==='duel'){const ring=mesh(new THREE.RingGeometry(23,27,40),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.55,depthWrite:false}),0,.6,0);ring.rotation.x=-Math.PI/2;ring.castShadow=false;ring.renderOrder=3;model.root.add(ring)}
     return {...model,label,previousAngle:car.angle,lastHealth:1,lastImpacts:0,burstAt:-10000}
   })
   // Always built: the race state (s.items) decides visibility, so toggling OBJETOS needs no rebuild.
@@ -698,8 +701,11 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     const ratio=Math.max(.3,parent.clientWidth/Math.max(1,parent.clientHeight))
     const desired=follow?Math.max(310,Math.min(480,ratio*450)):Math.max(1180,ratio*850)
     if(Math.abs(viewWidth-desired)>.1){viewWidth=reduced.matches?desired:viewWidth+(desired-viewWidth)*Math.min(1,dt/180);resize(false)}
-    target.set(follow?p.x-500+Math.cos(p.angle)*32:0,follow?(p.z??0):0,follow?p.y-360+Math.sin(p.angle)*32:0)
+    // Look further ahead the faster you go (presentation only); reduced motion keeps a fixed lead.
+    const lead=reduced.matches?70:40+Math.min(230,Math.abs(p.speed))*.45
+    target.set(follow?p.x-500+Math.cos(p.angle)*lead:0,follow?(p.z??0):0,follow?p.y-360+Math.sin(p.angle)*lead:0)
     if(!initialized||reduced.matches){focus.copy(target);initialized=true}else focus.lerp(target,1-Math.exp(-dt/100))
+    const fog=scene.fog as THREE.Fog,fogNear=follow?700:1400,fogFar=follow?1700:3500;if(fog.near!==fogNear){fog.near=fogNear;fog.far=fogFar}
     camera.position.set(focus.x+(follow?160:0),(follow?390:1050)+focus.y,focus.z+(follow?260:780));look.set(focus.x,focus.y,focus.z);camera.lookAt(look)
     if(firstPerson){
       const pose=cockpitPose(p),motion=!reduced.matches&&s.phase==='playing'
@@ -729,7 +735,9 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     s.cars.forEach((car,id)=>{
       const model=cars[id],x=car.x-500,z=car.y-360,turn=Math.atan2(Math.sin(car.angle-model.previousAngle),Math.cos(car.angle-model.previousAngle));model.previousAngle=car.angle
       const lift=car.z??0;model.root.position.set(x,5+lift,z);model.root.rotation.y=-car.angle;model.root.rotation.x=car.drifting&&!reduced.matches?Math.sin(now*.02)*.025:0;model.root.rotation.z=car.pit===null?Math.atan(slopeAt(courseOf(s),car.progress)):0
-      model.root.visible=!(firstPerson&&id===0)&&(car.finishedAt===null||s.phase==='finished');model.label.visible=model.root.visible;model.label.position.set(x,53+lift,z)
+      model.root.visible=!(firstPerson&&id===0)&&(car.finishedAt===null||s.phase==='finished');model.label.position.set(x,53+lift,z)
+      // At the wheel, names shrink with distance and vanish up close so they never cover the road.
+      if(firstPerson){const d=cockpitCamera.position.distanceTo(model.label.position),k=Math.min(1,Math.max(.35,d/400));model.label.visible=model.root.visible&&d>90&&d<900;model.label.scale.set(39*k,10*k,1);model.head.visible=d>70}else{model.label.visible=model.root.visible;model.label.scale.set(39,10,1);model.head.visible=true}
       model.wheels.forEach(w=>{w.rotation.z-=car.speed*dt/1000/6.7});model.front.forEach(w=>{w.rotation.y=-Math.max(-.38,Math.min(.38,turn*12))})
       if(model.lastHealth!==car.health){model.lastHealth=car.health;model.paint.color.set(car.build.color).lerp(new THREE.Color('#5b4b3b'),(1-car.health)*.6)}
       model.bumper.rotation.z=(1-car.health)*.25;model.bumper.position.y=5-(1-car.health)*2;model.bumper.visible=car.health>.22
