@@ -11,7 +11,7 @@ import { Card, CardBack, ColorPip, SPECIAL_QUIP } from './cardArt'
 import { musicOn, setMusicOn, startMusic, stopMusic, RIVAL_TALK, rivalReaction, awardsFor, blankStats, diffTable, playCue, readMet, rememberMet, seisMuted, setSeisMuted, tally, type SeisStats } from './feel.ts'
 import { shareResult } from './share.ts'
 import { choices, COLOR_HEX, PHASE_HELP } from './tableParts'
-import SeisOnline from './SeisOnline'
+import SeisOnline, { INVITE_KEY } from './SeisOnline'
 import './seis.css'
 
 const LENGTHS = [{ id: 'full', name: 'MESA COMPLETA', note: 'Hasta que alguien se quede sin cartas.' }, { id: 'quick', name: 'RÁPIDA · 3 MIN', note: 'Al acabar el tiempo gana quien tenga menos cartas. Solo práctica.' }]
@@ -58,7 +58,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const [prize, setPrize] = useState('local')
   const [length, setLength] = useState('full')
   // Enlace de invitación (?sala=CODIGO): abre directamente la mesa online.
-  const [invite] = useState(() => { try { return new URLSearchParams(window.location.search).get('sala') ?? '' } catch { return '' } })
+  const [invite] = useState(() => { try { return new URLSearchParams(window.location.search).get('sala') ?? localStorage.getItem(INVITE_KEY) ?? '' } catch { return '' } })
   const [mode, setMode] = useState(invite ? 'online' : 'ia')
   const [online, setOnline] = useState(Boolean(invite))
   const [seats, setSeats] = useState('3')

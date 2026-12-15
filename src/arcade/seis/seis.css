@@ -397,7 +397,7 @@
 .seis-online>*{width:min(100%,460px)}
 .seis-online h1{margin:0;font:900 34px/1 Impact,'Arial Narrow',sans-serif;letter-spacing:.04em;text-align:center}
 .seis-online h2{margin:0 0 4px;font:900 13px/1.2 system-ui,sans-serif;letter-spacing:.08em;color:#d9ff6b}
-.seis-online small{font:800 11px/1.3 system-ui,sans-serif;letter-spacing:.1em;color:#aaa9a3;text-align:center}
+.seis-online small{font:800 12px/1.3 system-ui,sans-serif;letter-spacing:.1em;color:#aaa9a3;text-align:center}
 .seis-online button{box-sizing:border-box;min-height:46px;padding:10px 14px;border:1px solid #38383c;border-radius:8px;background:#19191a;color:#f3f0e8;font:800 13px/1.2 system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;touch-action:manipulation}
 .seis-online button:focus-visible,.seis-online input:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
 .seis-online button:disabled{opacity:.4}
@@ -421,3 +421,9 @@
 .seis-online-log{margin:0;padding-left:18px;text-align:left;font:600 12px/1.45 system-ui,sans-serif;color:#cfcdc6}
 .seis-online-table .seis-rface{display:grid;place-items:center;font:900 14px system-ui,sans-serif}
 .seis-online-table .seis-over p{font:600 14px/1.45 system-ui,sans-serif}
+.seis-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.seis-online-offline{margin:0;padding:8px 10px;border-radius:8px;background:#3d0f1b;color:#ffd7e0;font:800 12.5px/1.35 system-ui,sans-serif;text-align:center}
+.seis-online .seis-online-quick{font-size:15px}
+.seis-online-score{margin:0;padding:6px 10px;border-radius:8px;background:#ffffff10;font:800 13px/1.4 system-ui,sans-serif;letter-spacing:.04em;color:#e7ffb0}
+.seis-guide.is-late{background:#3d0f1b;color:#ffd7e0;animation:seis-hot .8s ease-in-out infinite alternate}
+@media(prefers-reduced-motion:reduce){.seis-guide.is-late{animation:none}}

@@ -11,8 +11,8 @@ const C = '10000000-0000-4000-8000-000000000003'
 const read = (path: string) => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
 
 type Seat = { seat: number; bot: boolean; cards: number }
-type Game = { phase: string; actor: number | null; hand: number[]; legal: number[]; wish: number[]; strobe: unknown[]; seats: Seat[]; winner: number | null; current: number; log: { seat: number; a: string }[] }
-type Room = { id: string; code: string; status: string; version: number; me: number | null; host: boolean; players: { alias: string; seat: number | null; me: boolean }[]; game_state: Game | null }
+type Game = { phase: string; actor: number | null; hand: number[]; legal: number[]; wish: number[]; strobe: unknown[]; seats: Seat[]; winner: number | null; current: number; log: { n: number; seat: number; a: string; top: number; color: number; cards: number[] }[] }
+type Room = { id: string; code: string; status: string; version: number; me: number | null; host: boolean; players: { alias: string; seat: number | null; me: boolean; host: boolean; wins: number; left: boolean }[]; game_state: Game | null }
 
 before(async () => {
   await db.exec(await read('supabase/tests/platform.sql'))
@@ -31,6 +31,7 @@ before(async () => {
   await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_snake_podium_identity.sql'))}`))
   await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_seis.sql'))}`))
   await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_game_rooms.sql'))}`))
+  await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_game_rooms_polish.sql'))}`))
 })
 beforeEach(async () => { await db.exec('begin') })
 afterEach(async () => { await db.exec('rollback') })
@@ -121,6 +122,10 @@ test('two people play a whole SEIS table online until someone empties the hand',
   assert.equal(end.game_state!.seats[2].bot, true)
   assert.notEqual(end.game_state!.winner, null)
   assert.ok(end.game_state!.log.length > 0)
+  const log = end.game_state!.log
+  assert.ok(log.every((entry, k) => k === 0 || entry.n === log[k - 1].n + 1), 'registro numerado sin huecos')
+  assert.ok(log.every(entry => entry.cards.length === 3 && Number.isInteger(entry.top)), 'cada jugada lleva su foto de la mesa')
+  assert.equal(end.players.reduce((sum, player) => sum + player.wins, 0), end.game_state!.seats[end.game_state!.winner!].bot ? 0 : 1, 'marcador de la sala')
   // Revancha: empieza otra persona.
   const again = await one<Room>(A, 'select public.danz_room_start($1) v', [room.id])
   assert.equal(again.status, 'playing')
@@ -139,7 +144,8 @@ test('a late player is played for by the server, and leaving hands the seat to Y
   assert.equal(nudged.game_state!.log[0].seat, before.game_state!.actor)
   await as(B, () => db.query('select public.danz_room_leave($1)', [room.id]))
   const after = await view(A, room.id)
-  assert.equal(after.players.length, 1)
+  assert.equal(after.players.filter(player => !player.left).length, 1)
+  assert.deepEqual(after.players.filter(player => player.left).map(player => player.alias), ['BEA'], 'se recuerda quién se sentaba ahí')
   assert.equal(after.status, 'over')
   await fails(B, 'select public.danz_room_view($1)', [room.id], '42501')
 })
@@ -155,4 +161,65 @@ test('a full room and a started room refuse newcomers', async () => {
   await fails(C, 'select public.danz_room_join($1,$2)', [big.code, 'Cris'], '55000')
   const rooms = await one<{ code: string }[]>(B, 'select public.danz_room_mine() v')
   assert.equal(rooms.length, 2)
+})
+
+async function lateTurn(room: string) {
+  await db.query("update danz_private.game_rooms set deadline = clock_timestamp() - interval '1 second' where id=$1", [room])
+  await db.query('update danz_private.game_room_players set strikes = 0 where room_id=$1 and user_id=$2', [room, B])
+  return one<Room>(B, 'select public.danz_room_nudge($1) v', [room])
+}
+async function stateOf(room: string) {
+  return (await db.query<{ phase: string; current: number; give: number | null }>('select (state).phase, (state).current, (state).give from danz_private.seis_room_states where room_id=$1', [room])).rows[0]
+}
+
+test('a missing player loses a whole turn in one nudge, even after a colour card, and the host role moves on', async () => {
+  const room = await openTable()
+  await one<Room>(A, 'select public.danz_room_start($1) v', [room.id])
+  // Le toca a la persona ausente con un Cambio de color en la mano: la mesa juega color y exigencia de una vez.
+  await db.query(`update danz_private.seis_room_states set state = danz_private.seis_put(state, (state).current, row(array[81, 1, 2, 3], false, false, false, 0, false, false, false, 0)::danz_private.seis_seat) where room_id=$1`, [room.id])
+  await db.query("update danz_private.seis_room_states set state.lock = null, state.phase = 'play' where room_id=$1", [room.id])
+  const before = await stateOf(room.id)
+  const nudged = await lateTurn(room.id)
+  const after = await stateOf(room.id)
+  assert.notEqual(after.current, before.current, 'el turno ha pasado entero')
+  assert.ok(['play', 'seis', 'over', 'resaca'].includes(after.phase))
+  assert.ok(nudged.game_state!.log.some(entry => entry.a === 'p81'))
+  const strikes = (await db.query<{ strikes: number }>('select strikes from danz_private.game_room_players where room_id=$1 and seat=$2', [room.id, before.current])).rows[0].strikes
+  assert.equal(strikes, 1, 'un solo aviso por turno')
+  // El anfitrión no responde tres veces: pasa a Yeppo y la sala la hereda la otra persona.
+  await db.query("update danz_private.game_room_players set strikes = 2 where room_id=$1 and user_id=$2", [room.id, A])
+  const hostSeat = (await db.query<{ seat: number }>('select seat from danz_private.game_room_players where room_id=$1 and user_id=$2', [room.id, A])).rows[0].seat
+  for (let i = 0; i < 6 && (await stateOf(room.id)).current !== hostSeat; i += 1) await lateTurn(room.id)
+  if ((await stateOf(room.id)).current === hostSeat) {
+    await lateTurn(room.id)
+    const left = await view(B, room.id)
+    assert.equal(left.host, true, 'B hereda la sala')
+    assert.equal(left.status, 'over')
+    // A vuelve con el código: puede entrar en la mesa terminada para la revancha.
+    await one(A, 'select public.danz_room_join($1,$2) v', [room.code, 'Ana'])
+    assert.equal((await view(A, room.id)).players.filter(player => !player.left).length, 2)
+  }
+})
+
+test('whoever leaves mid-game gets the seat back with the code, and a bot never stalls on SEIS', async () => {
+  const made = await one<{ id: string; code: string }>(A, 'select public.danz_room_create($1,$2,$3,$4) v', ['seis', 3, false, 'Ana'])
+  await one(B, 'select public.danz_room_join($1,$2) v', [made.code, 'Bea'])
+  await one(C, 'select public.danz_room_join($1,$2) v', [made.code, 'Cris'])
+  await one<Room>(A, 'select public.danz_room_start($1) v', [made.id])
+  const cSeat = (await view(C, made.id)).me!
+  // C tiene que cantar SEIS y se va: Yeppo lo canta por C y la mesa sigue.
+  await db.query(`update danz_private.seis_room_states set state = danz_private.seis_put(state, $2, row(array[5], false, false, false, 0, false, false, false, 0)::danz_private.seis_seat) where room_id=$1`, [made.id, cSeat])
+  await db.query("update danz_private.seis_room_states set state.phase = 'seis', state.give = $2 where room_id=$1", [made.id, cSeat])
+  await as(C, () => db.query('select public.danz_room_leave($1)', [made.id]))
+  const after = await stateOf(made.id)
+  assert.notEqual(after.phase, 'seis')
+  const seen = await view(A, made.id)
+  assert.equal(seen.status, 'playing')
+  assert.equal(seen.game_state!.seats[cSeat].bot, true)
+  // C vuelve con el código y recupera su asiento con sus cartas.
+  await one(C, 'select public.danz_room_join($1,$2) v', [made.code, 'Cris'])
+  const back = await view(C, made.id)
+  assert.equal(back.me, cSeat)
+  assert.equal(back.game_state!.seats[cSeat].bot, false)
+  assert.equal(back.game_state!.strobe.length, 0)
 })
