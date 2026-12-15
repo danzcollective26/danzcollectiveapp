@@ -19,7 +19,7 @@ La parte gráfica se ha rehecho desde cero como un «hotel de píxeles» para el
 - Tocas un puesto y tu personaje camina hasta él y trabaja solo. Si sales del espacio, la mesa
   para (o sigue el encargado si ya lo hay). Cada nivel trae muebles nuevos (`studio/layout.ts`).
 - El equipo del colectivo aparece en su puesto al 30 y al 60 (Luitzmi, Chicharro, Roncero,
-  Juanfran, Cosa, Alpi, Mike, Jokano, León, Tomy) y habla con bocadillos. Sol y Bamba (pitbull blue) viven en la
+  Juanfran, Cosa, Alpi, Mike, Jokano, León, Tomy) y habla con bocadillos. Sol y Bhanba (pitbull blue) viven en la
   Cocina, Taro (American Bully) y Amanda en la Sala, Mono en Seguridad. Amanda termina la toma que dejas a medias desde Sala Nv6.
 - La rata entra por la puerta de Seguridad cada minuto. Si la tocas antes de que llegue, la echas;
   si no, Mono (con su equipo) tiene la probabilidad de siempre de pararla.
@@ -125,8 +125,8 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 
 ## Reparto (dic 2026)
 
-- Vero, Lux y Pepe se van. Entran **Amanda**, **Taro** y **Bamba**.
+- Vero, Lux y Pepe se van. Entran **Amanda**, **Taro** y **Bhanba**.
 - **Taro** (American Bully color crema, mancha blanca en la cara, pecho y patas blancos, orejas cortadas) vive en el sofá de la Sala.
-- **Bamba** (pitbull blue, gris azulado, hocico canoso, orejas dobladas) se sienta en el suelo de la Cocina, junto a Sol.
+- **Bhanba** (pitbull blue, gris azulado, hocico canoso, orejas dobladas) se sienta en el suelo de la Cocina, junto a Sol.
 - **Amanda** aparece en la Sala desde el Nv 6 y termina la toma que dejas a medias. Su aspecto es provisional hasta que nos la describan.
 - Los perros se dibujan a mano en píxel a partir de fotos (las fotos no se suben al repo). Llevan collar del colectivo.

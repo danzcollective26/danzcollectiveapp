@@ -5,24 +5,24 @@ import { DECO_ITEMS } from "../src/arcade/idle/studio/deco.ts"
 import { seatAt, ZONES, zoneById } from "../src/arcade/idle/studio/layout.ts"
 import { CREW } from "../src/arcade/idle/crew.ts"
 
-test("el reparto del estudio es Amanda, Taro y Bamba", () => {
+test("el reparto del estudio es Amanda, Taro y Bhanba", () => {
   const hosts = ZONES.flatMap((zone) => (zone.hosts ?? []).map((host) => host.name))
-  for (const name of ["Amanda", "Taro", "Bamba"]) assert.ok(hosts.includes(name), name)
+  for (const name of ["Amanda", "Taro", "Bhanba"]) assert.ok(hosts.includes(name), name)
   for (const name of ["Vero", "Lux", "Pepe"]) assert.ok(!hosts.includes(name), name)
   const quips = Object.values(CREW).flat().map((mate) => mate.name)
-  for (const name of ["Amanda", "Taro", "Bamba"]) assert.ok(quips.includes(name), name)
+  for (const name of ["Amanda", "Taro", "Bhanba"]) assert.ok(quips.includes(name), name)
 })
 
-test("Taro y Bamba se dibujan como perros; Amanda como persona", () => {
+test("Taro y Bhanba se dibujan como perros; Amanda como persona", () => {
   assert.equal(specForName("Taro").dog, "taro")
-  assert.equal(specForName("Bamba").dog, "bamba")
+  assert.equal(specForName("Bhanba").dog, "bhanba")
   assert.equal(specForName("Amanda").dog, undefined)
 })
 
-test("Bamba se sienta en el suelo de la cocina y Taro en el sofá", () => {
+test("Bhanba se sienta en el suelo de la cocina y Taro en el sofá", () => {
   const cocina = zoneById("cocina")!
-  const bamba = cocina.hosts!.find((host) => host.name === "Bamba")!
-  assert.equal(seatAt(cocina.x + bamba.spot.x, cocina.y + bamba.spot.y), false)
+  const bhanba = cocina.hosts!.find((host) => host.name === "Bhanba")!
+  assert.equal(seatAt(cocina.x + bhanba.spot.x, cocina.y + bhanba.spot.y), false)
   const sala = zoneById("sala")!
   const taro = sala.hosts!.find((host) => host.name === "Taro")!
   assert.equal(seatAt(sala.x + taro.spot.x, sala.y + taro.spot.y), true)

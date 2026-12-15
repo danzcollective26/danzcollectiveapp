@@ -20,7 +20,7 @@ export type AvatarSpec = {
   dog?: DogId
 }
 
-export type DogId = "taro" | "bamba"
+export type DogId = "taro" | "bhanba"
 
 export const AVATAR_W = 22
 export const AVATAR_H = 42
@@ -56,8 +56,8 @@ const NPC_SHIRTS = ["#d9ff6b", "#e94f6b", "#3a6ea5", "#f2b533", "#7b4bc4", "#36b
 const NPC_PANTS = ["#26324f", "#3a3a40", "#5a4632", "#1f2a24", "#6b6f7a"]
 
 /** Aspecto fijo de cada persona del colectivo a partir de su nombre. */
-/** Nombres que son perros (Taro, American Bully; Bamba, pitbull blue). */
-export const DOG_NAMES: Record<string, DogId> = { Taro: "taro", Bamba: "bamba" }
+/** Nombres que son perros (Taro, American Bully; Bhanba, pitbull blue). */
+export const DOG_NAMES: Record<string, DogId> = { Taro: "taro", Bhanba: "bhanba" }
 
 /** Aspecto fijado a mano (provisional hasta tener descripción). */
 const NAMED_LOOKS: Record<string, Partial<AvatarSpec>> = {
@@ -315,7 +315,7 @@ type DogLook = {
   nose: string
   eye: string
   ear: string
-  /** Taro tiene las orejas cortadas y en punta; Bamba, dobladas. */
+  /** Taro tiene las orejas cortadas y en punta; Bhanba, dobladas. */
   pointy: boolean
   blaze: boolean
 }
@@ -323,8 +323,8 @@ type DogLook = {
 const DOG_LOOKS: Record<DogId, DogLook> = {
   // Taro: American Bully color crema, mancha blanca en la cara, pecho y patas blancos, nariz rosa
   taro: { body: "#d4a062", dark: "#a8763f", light: "#e8c187", white: "#f4eee2", muzzle: "#f4eee2", nose: "#d98a86", eye: "#9fae6e", ear: "#e3a89c", pointy: true, blaze: true },
-  // Bamba: pitbull blue, gris azulado, hocico canoso, ojos marrones
-  bamba: { body: "#555a66", dark: "#3c4049", light: "#6d7380", white: "#c9cacf", muzzle: "#8e9199", nose: "#202127", eye: "#7a4a26", ear: "#454952", pointy: false, blaze: false },
+  // Bhanba: pitbull blue, gris azulado, hocico canoso, ojos marrones
+  bhanba: { body: "#555a66", dark: "#3c4049", light: "#6d7380", white: "#c9cacf", muzzle: "#8e9199", nose: "#202127", eye: "#7a4a26", ear: "#454952", pointy: false, blaze: false },
 }
 
 /** Perro sentado (o de pie) mirando delante; mismo lienzo y pies que una persona. */
