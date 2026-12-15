@@ -5,7 +5,7 @@
 import { DOG_LINES } from "../crew.ts"
 import { AVATAR_W, AVATAR_H, avatarSprite, DOG_NAMES, FOOT_X, FOOT_Y, ratSprite, specForName, type AvatarSpec, type Dir, type Pose } from "./avatar.ts"
 import { furniSprite } from "./furni.ts"
-import { RES } from "./pixel.ts"
+import { RES, silhouette } from "./pixel.ts"
 import { blockDeco, decoItem, decoSpots } from "./deco.ts"
 import { buildGrid, COLS, DOOR_TILE, dirFromDelta, findPath, isWalk, ROWS, seatAt, SPAWN_TILE, visibleFurni, workTile, zoneAt, zoneById, ZONES, type Spot } from "./layout.ts"
 import { HALF_H, HALF_W } from "./pixel.ts"
@@ -345,6 +345,13 @@ export class StudioController {
     return this.player.path.length > 0 && this.destZone() !== this.currentZone
   }
 
+  /** Centro vertical de la zona libre: entre el panel de meta y la barra de pestañas. */
+  midY(cssH: number) {
+    const top = Math.min(this.topSafe, cssH * 0.4)
+    // un poco por encima del centro: las paredes suben y el suelo baja
+    return Math.round((top + cssH - 76) / 2 - 36)
+  }
+
   autoK(cssW: number, dpr: number, base: number, cssH = Infinity) {
     const traveling = this.traveling()
     const zone = traveling || !this.currentZone ? null : zoneById(this.currentZone)
@@ -361,7 +368,7 @@ export class StudioController {
     const c = worldPt(zone.x + zone.w / 2, zone.y + zone.d / 2, 10)
     this.cam.follow = false
     this.cam.x = cssW / 2 - c.x * scale
-    this.cam.y = cssH / 2 - c.y * scale
+    this.cam.y = this.midY(cssH) - c.y * scale
     this.selected = zoneId
   }
 
@@ -518,7 +525,7 @@ export class StudioController {
         const next = Math.abs(diff) < 0.04 || this.reducedMotion ? want : this.cam.k + diff * Math.min(1, dt * 3.2)
         const before = this.cam.k / dpr
         const after = next / dpr
-        const anchor = this.cam.follow ? this.toScreen(this.player.x + 0.5, this.player.y + 0.5, 20, before) : { x: cssW / 2, y: cssH * 0.4 }
+        const anchor = this.cam.follow ? this.toScreen(this.player.x + 0.5, this.player.y + 0.5, 20, before) : { x: cssW / 2, y: this.midY(cssH) }
         this.cam.x = anchor.x - ((anchor.x - this.cam.x) / before) * after
         this.cam.y = anchor.y - ((anchor.y - this.cam.y) / before) * after
         this.cam.k = next
@@ -530,7 +537,7 @@ export class StudioController {
     if (this.cam.follow) {
       const target = worldPt(this.player.x + 0.5, this.player.y + 0.5, 20)
       const tx = cssW / 2 - target.x * scale
-      const ty = cssH * 0.4 - target.y * scale
+      const ty = this.midY(cssH) + 20 - target.y * scale
       this.cam.x += (tx - this.cam.x) * 0.12
       this.cam.y += (ty - this.cam.y) * 0.12
     }
@@ -565,7 +572,8 @@ export class StudioController {
           if (item.kind === "rug" || item.kind === "greenfloor") continue
           const s = furniSprite(item.kind, item.w ?? 1, item.d ?? 1, item.tint, 0)
           const at = worldPt(zone.x + item.x, zone.y + item.y)
-          list.push({ depth: -500, draw: () => { ctx.globalAlpha = 0.16; ctx.drawImage(s.canvas, at.x - s.ox, at.y - s.oy, s.canvas.width / RES, s.canvas.height / RES); ctx.globalAlpha = 1 } })
+          const sil = silhouette(s.canvas)
+          list.push({ depth: -500, draw: () => { ctx.globalAlpha = 0.9; ctx.drawImage(sil, at.x - s.ox, at.y - s.oy, s.canvas.width / RES, s.canvas.height / RES); ctx.globalAlpha = 1 } })
         }
         continue
       }

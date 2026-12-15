@@ -171,19 +171,20 @@ export function box(ctx: Ctx, origin: Pt, x: number, y: number, z: number, w: nu
   const x1 = x + w
   const y1 = y + d
   const hd = resOf(ctx) > 1 && h >= 3
-  // en HD las caras llevan degradado: más luz arriba, más sombra abajo
-  const face = (color: string, top: Pt, bottom: Pt): string | CanvasGradient => {
-    if (!hd) return color
-    const g = ctx.createLinearGradient(top.x, top.y, bottom.x, bottom.y)
-    g.addColorStop(0, shade(color, 0.07))
-    g.addColorStop(0.55, color)
-    g.addColorStop(1, shade(color, -0.16))
-    return g
-  }
-  // cara izquierda (y = y1)
-  fillPoly(ctx, [P(x, y1, z), P(x1, y1, z), P(x1, y1, z + h), P(x, y1, z + h)], face(colors.left, P(x1, y1, z + h), P(x1, y1, z)))
-  // cara derecha (x = x1)
-  fillPoly(ctx, [P(x1, y, z), P(x1, y1, z), P(x1, y1, z + h), P(x1, y, z + h)], face(colors.right, P(x1, y1, z + h), P(x1, y1, z)))
+  // en HD las caras son planas por bandas (estilo pixel): color base y una
+  // franja más oscura junto al suelo, sin degradados suaves
+  const band = Math.max(1, Math.round(h * 0.28))
+  const faces: [Pt, Pt, Pt, Pt, string][] = [
+    [P(x, y1, z), P(x1, y1, z), P(x1, y1, z + h), P(x, y1, z + h), colors.left],
+    [P(x1, y, z), P(x1, y1, z), P(x1, y1, z + h), P(x1, y, z + h), colors.right],
+  ]
+  faces.forEach(([a, b, c, d, color], i) => {
+    fillPoly(ctx, [a, b, c, d], color)
+    if (hd && h >= 6) {
+      const lift = (p: Pt): Pt => ({ x: p.x, y: p.y - band })
+      fillPoly(ctx, [a, b, lift(b), lift(a)], shade(color, i === 0 ? -0.12 : -0.1))
+    }
+  })
   // tapa
   fillPoly(ctx, [P(x, y, z + h), P(x1, y, z + h), P(x1, y1, z + h), P(x, y1, z + h)], colors.top)
   if (hd) {
@@ -307,4 +308,22 @@ export function outlineSolid(canvas: HTMLCanvasElement, solid = 140) {
     }
   }
   ctx.putImageData(img, 0, 0)
+}
+
+const silCache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
+
+/** Silueta de un solo color de un sprite (objetos de un espacio aún cerrado). */
+export function silhouette(src: HTMLCanvasElement, color = "#2c2637"): HTMLCanvasElement {
+  const hit = silCache.get(src)
+  if (hit) return hit
+  const out = document.createElement("canvas")
+  out.width = src.width
+  out.height = src.height
+  const c = out.getContext("2d")!
+  c.drawImage(src, 0, 0)
+  c.globalCompositeOperation = "source-in"
+  c.fillStyle = color
+  c.fillRect(0, 0, out.width, out.height)
+  silCache.set(src, out)
+  return out
 }

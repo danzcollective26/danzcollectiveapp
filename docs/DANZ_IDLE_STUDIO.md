@@ -150,4 +150,13 @@ Informe completo en la carpeta del proyecto (revision-grafica-experta.md). Aplic
 - Zoom con píxeles enteros (múltiplo de 2 cuando el cambio es pequeño): los píxeles ya no tiemblan.
 - Contorno oscuro de 1 px en todos los muebles, como en los personajes.
 - Luz pixelada: charcos de luz en 3 escalones con borde duro, aplastados como el suelo y recortados a su sala.
-Pendiente (por orden): caras de muebles sin degradado, tabiques bajos entre salas, hojas de planta de verdad, sombras duras, más detalle en muebles clave, paredes con rodapié y paneles, menos fondo negro, siluetas bloqueadas de un color y partículas con colores de marca.
+Segunda tanda aplicada (dic 2026), toda la lista:
+- Caras de muebles planas por bandas (color base y franja oscura junto al suelo), sin degradados.
+- Tabiques bajos entre espacios con un hueco de paso en medio de cada tramo.
+- Plantas y palmera con hojas dibujadas (mitad clara, mitad oscura y nervio).
+- Sombra de contacto dura: un rombo plano semitransparente.
+- Más detalle en altavoz (patas, woofer con anillos, tweeter, puerto), puf (tambor y capitoné), vitrina (postes, tapa y reflejo) y sofá (patas, cojines separados y cojín lima).
+- Pilastras en la pared donde empieza cada espacio y luz del techo en dos bandas planas.
+- Forjado grueso con franja de marca; la cámara centra la nave entre el panel de meta y las pestañas.
+- Objetos de un espacio cerrado como silueta de un solo color.
+- Partículas con la paleta de la marca (lima dominante, rosa DANZ, hueso y violeta).

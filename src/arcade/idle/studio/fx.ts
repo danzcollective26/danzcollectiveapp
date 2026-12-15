@@ -31,7 +31,8 @@ const LAMPS: Partial<Record<FurniKind, { color: string; r: number; z: number; fl
   printer: { color: "#d9ff6b", r: 22, z: 18 },
 }
 
-const PARTY = ["#e94f9b", "#6ad7ff", "#d9ff6b", "#f2b533", "#7b4bc4"]
+// paleta de la marca: lima dominante, rosa DANZ, hueso y violeta
+const PARTY = ["#d9ff6b", "#e94f6b", "#d9ff6b", "#f3f0e8", "#7b4bc4"]
 
 function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, alpha: number) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r)
@@ -350,11 +351,11 @@ export class Particles {
       if (zoneId === "music" || zoneId === "sello" || zoneId === "sala") {
         this.list.push({ x: base.x + j() * 10, y: base.y, vx: j() * 6, vy: -14 - Math.random() * 6, life: 0, max: 1.8, color: PARTY[Math.floor(Math.random() * PARTY.length)]!, kind: "note" })
       } else if (zoneId === "print") {
-        this.list.push({ x: base.x, y: base.y + 2, vx: j() * 30, vy: -18 - Math.random() * 14, life: 0, max: 0.5, color: Math.random() > 0.5 ? "#ffd27a" : "#ffffff", kind: "spark" })
+        this.list.push({ x: base.x, y: base.y + 2, vx: j() * 30, vy: -18 - Math.random() * 14, life: 0, max: 0.5, color: Math.random() > 0.5 ? "#d9ff6b" : "#f3f0e8", kind: "spark" })
       } else if (zoneId === "cocina") {
         this.list.push({ x: base.x + j() * 6, y: base.y - 2, vx: j() * 3, vy: -9, life: 0, max: 1.6, color: "#f3f0e8", kind: "steam" })
       } else if (zoneId === "fashion") {
-        this.list.push({ x: base.x + j() * 10, y: base.y + 4, vx: j() * 8, vy: -6, life: 0, max: 1.1, color: Math.random() > 0.5 ? "#e94f9b" : "#f3f0e8", kind: "thread" })
+        this.list.push({ x: base.x + j() * 10, y: base.y + 4, vx: j() * 8, vy: -6, life: 0, max: 1.1, color: Math.random() > 0.5 ? "#e94f6b" : "#f3f0e8", kind: "thread" })
       } else if (zoneId === "video") {
         this.list.push({ x: base.x - 10, y: base.y - 4, vx: 0, vy: 0, life: 0, max: 0.18, color: "#ffffff", kind: "flash" })
       } else {

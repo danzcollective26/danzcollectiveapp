@@ -21,13 +21,10 @@ const WOOD = "#8a5a36"
 const DARK = "#26232c"
 const METAL = "#8e939c"
 
-/** Sombra suave: varias capas que se van cerrando hacia la base. */
+/** Sombra de contacto dura: un rombo plano semitransparente, sin difuminar. */
 function shadow(ctx: Ctx, o: Pt, x: number, y: number, w: number, d: number) {
-  const steps = [0.22, 0.14, 0.07, 0.0]
-  steps.forEach((grow, i) => {
-    ctx.globalAlpha = 0.09 + i * 0.03
-    diamond(ctx, o, x - grow + 0.04, y - grow + 0.1, w + grow * 2, d + grow * 2, "#000000")
-  })
+  ctx.globalAlpha = 0.26
+  diamond(ctx, o, x - 0.04, y + 0.02, w + 0.12, d + 0.1, "#0b0614")
   ctx.globalAlpha = 1
 }
 
@@ -44,15 +41,34 @@ function flowerMark(ctx: Ctx, c: Pt, color: string) {
   px(ctx, c.x, c.y, color)
 }
 
+/** Una hoja: rombo alargado con mitad clara, mitad oscura y nervio central. */
+function leaf(ctx: Ctx, base: Pt, ang: number, len: number, wid: number, color: string) {
+  const dx = Math.cos(ang)
+  const dy = Math.sin(ang)
+  const tip = { x: base.x + dx * len, y: base.y + dy * len }
+  const mid = { x: base.x + dx * len * 0.45, y: base.y + dy * len * 0.45 }
+  const l = { x: mid.x - dy * wid, y: mid.y + dx * wid }
+  const r = { x: mid.x + dy * wid, y: mid.y - dx * wid }
+  fillPoly(ctx, [base, l, tip, r], shade(color, -0.18))
+  fillPoly(ctx, [base, dy > 0 ? r : l, tip], color)
+  line(ctx, base, { x: base.x + dx * len * 0.8, y: base.y + dy * len * 0.8 }, shade(color, -0.32))
+}
+
+/** Planta de hojas reales: abanico de hojas, las de atrás primero. */
 function leaves(ctx: Ctx, c: Pt, seed: number) {
-  const greens = ["#2f8f4e", "#3fae5e", "#62c977", "#257a40"]
-  for (let i = 0; i < 46; i++) {
-    const a = (i * 2.399 + seed) % (Math.PI * 2)
-    const rr = 1 + ((i * 7) % 9)
-    const x = Math.round(c.x + Math.cos(a) * rr * 0.9)
-    const y = Math.round(c.y + Math.sin(a) * rr * 0.75 - i * 0.18)
-    px(ctx, x, y, greens[i % greens.length]!, 2, 2)
-  }
+  const greens = ["#2f8f4e", "#3fae5e", "#4fbf6b", "#62c977"]
+  const n = 11
+  const list = Array.from({ length: n }, (_, i) => {
+    const ang = -Math.PI * (0.08 + 0.84 * (i / (n - 1))) + Math.sin(i * 3.1 + seed) * 0.12
+    const len = 9 + ((i * 5 + Math.round(seed * 3)) % 5)
+    return { ang, len, wid: 2.2 + (i % 2) * 0.6, color: greens[(i + Math.round(seed)) % greens.length]! }
+  })
+  // primero las más verticales (al fondo), después las que caen a los lados
+  list.sort((p, q) => Math.abs(Math.sin(q.ang)) - Math.abs(Math.sin(p.ang)))
+  for (const f of list) leaf(ctx, { x: c.x, y: c.y + 4 }, f.ang, f.len, f.wid, f.color)
+  // dos hojas delanteras que caen sobre la maceta
+  leaf(ctx, { x: c.x, y: c.y + 4 }, Math.PI * 0.18, 7, 2, greens[2]!)
+  leaf(ctx, { x: c.x, y: c.y + 4 }, Math.PI * 0.82, 7, 2, greens[1]!)
 }
 
 /** Rectángulo pintado sobre la cara delantera izquierda (y fija) de un mueble. */
@@ -100,9 +116,19 @@ const painters: Partial<Record<FurniKind, Painter>> = {
   },
   speaker(ctx, o) {
     shadow(ctx, o, 0.22, 0.22, 0.56, 0.56)
-    box(ctx, o, 0.22, 0.22, 0, 0.56, 0.56, 24, C("#1d1d21"))
-    disc(ctx, P(o, 0.5, 0.78, 8), 3, "#3a3a42", "#d9ff6b")
-    disc(ctx, P(o, 0.5, 0.78, 17), 2, "#3a3a42", "#111")
+    // patas, caja, bisel de la tapa y rejilla
+    for (const [fx, fy] of [[0.25, 0.7], [0.68, 0.7], [0.68, 0.26]]) box(ctx, o, fx!, fy!, 0, 0.06, 0.06, 2, C("#0e0e10", false))
+    box(ctx, o, 0.22, 0.22, 2, 0.56, 0.56, 24, C("#1d1d21"))
+    box(ctx, o, 0.26, 0.26, 26, 0.48, 0.48, 1, C("#2a2a30", false))
+    faceRect(ctx, o, 0.26, 0.74, 0.78, 4, 24, "#16161a")
+    // woofer con anillos, tweeter y puerto reflex
+    const wc = P(o, 0.5, 0.78, 10)
+    disc(ctx, wc, 4, "#2e2e36")
+    disc(ctx, wc, 3, "#3a3a42")
+    disc(ctx, wc, 1, "#55555f", "#d9ff6b")
+    disc(ctx, P(o, 0.5, 0.78, 19), 2, "#3a3a42", "#e9e4da")
+    faceRect(ctx, o, 0.36, 0.64, 0.78, 4.5, 5.5, "#050506")
+    flowerMark(ctx, P(o, 0.66, 0.78, 23), "#3a3a44")
   },
   mic(ctx, o) {
     box(ctx, o, 0.4, 0.4, 0, 0.2, 0.2, 1, C(DARK, false))
@@ -328,22 +354,25 @@ const painters: Partial<Record<FurniKind, Painter>> = {
   },
   pouf(ctx, o, _w, _d, tint = "#d9ff6b") {
     shadow(ctx, o, 0.2, 0.2, 0.6, 0.6)
-    box(ctx, o, 0.22, 0.22, 0, 0.56, 0.56, 9, C(tint))
-    box(ctx, o, 0.28, 0.28, 9, 0.44, 0.44, 1, C(shade(tint, 0.12), false))
-    px(ctx, P(o, 0.5, 0.5, 10).x, P(o, 0.5, 0.5, 10).y, shade(tint, -0.3))
+    // tambor redondeado: base estrecha, cuerpo y almohadón abombado
+    box(ctx, o, 0.26, 0.26, 0, 0.48, 0.48, 2, C(shade(tint, -0.35), false))
+    box(ctx, o, 0.2, 0.2, 2, 0.6, 0.6, 7, C(tint))
+    box(ctx, o, 0.24, 0.24, 9, 0.52, 0.52, 2, C(shade(tint, 0.1), false))
+    // costura y botones del capitoné
+    faceRect(ctx, o, 0.22, 0.78, 0.8, 5, 5.6, shade(tint, -0.25))
+    for (const [bx, by] of [[0.38, 0.38], [0.62, 0.38], [0.38, 0.62], [0.62, 0.62], [0.5, 0.5]]) {
+      const b = P(o, bx!, by!, 11)
+      px(ctx, b.x, b.y, shade(tint, -0.35))
+    }
   },
   palm(ctx, o) {
     shadow(ctx, o, 0.25, 0.25, 0.5, 0.5)
     box(ctx, o, 0.3, 0.3, 0, 0.4, 0.4, 8, C("#f3eee2"))
     box(ctx, o, 0.47, 0.47, 8, 0.06, 0.06, 22, C("#8a5a36", false))
     const top = P(o, 0.5, 0.5, 31)
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1]] as const) {
-      for (let i = 1; i < 9; i++) px(ctx, top.x + dx * i, top.y + dy * i + Math.floor((i * i) / 9), i % 2 ? "#3fae5e" : "#2f8f4e", 2, 2)
-    }
-    for (let i = 1; i < 7; i++) {
-      px(ctx, top.x - i, top.y - i + Math.floor((i * i) / 6), "#62c977", 2, 1)
-      px(ctx, top.x + i, top.y - i + Math.floor((i * i) / 6), "#62c977", 2, 1)
-    }
+    const fronds: [number, string][] = [[-1.75, "#2f8f4e"], [-1.2, "#3fae5e"], [-2.3, "#3fae5e"], [-0.35, "#4fbf6b"], [-2.8, "#4fbf6b"], [0.25, "#62c977"], [2.9, "#62c977"]]
+    for (const [ang, color] of fronds) leaf(ctx, top, ang, 13, 2.6, color)
+    disc(ctx, top, 1, "#6b4426")
   },
   synth(ctx, o) {
     // sintetizador en soporte de tijera
@@ -391,10 +420,15 @@ const painters: Partial<Record<FurniKind, Painter>> = {
   display(ctx, o, w) {
     shadow(ctx, o, 0.05, 0.15, w - 0.1, 0.7)
     box(ctx, o, 0.05, 0.15, 0, w - 0.1, 0.7, 10, C("#f3f0e8"))
-    ctx.globalAlpha = 0.45
-    box(ctx, o, 0.05, 0.15, 10, w - 0.1, 0.7, 10, C("#bfe9ff", false))
-    ctx.globalAlpha = 1
+    faceRect(ctx, o, 0.15, w - 0.15, 0.85, 3, 7, "#e2ddd1")
     for (let i = 0; i < 3; i++) box(ctx, o, 0.3 + i * 0.5, 0.35, 10, 0.3, 0.3, 4, C(TEE_COLORS[i]!.shirt, false))
+    // vitrina: cristal, postes de canto y reflejo en diagonal
+    ctx.globalAlpha = 0.3
+    box(ctx, o, 0.05, 0.15, 10, w - 0.1, 0.7, 12, C("#bfe9ff", false))
+    ctx.globalAlpha = 1
+    for (const [cx, cy] of [[0.05, 0.85], [w - 0.09, 0.85], [w - 0.09, 0.15]]) box(ctx, o, cx!, cy! - 0.04, 10, 0.04, 0.04, 12, C("#c9c9d1", false))
+    box(ctx, o, 0.05, 0.15, 22, w - 0.1, 0.7, 1, C("#e9e4da", false))
+    for (let k = 0; k < 2; k++) line(ctx, P(o, 0.3 + k * 0.9, 0.85, 12), P(o, 0.5 + k * 0.9, 0.85, 20), "#f4fbff")
   },
   greenfloor(ctx, o, w, d) {
     diamond(ctx, o, 0, 0, w, d, "#2fbf5b")
@@ -480,11 +514,17 @@ const painters: Partial<Record<FurniKind, Painter>> = {
   },
   sofa(ctx, o, w, d, tint = "#e94f9b") {
     shadow(ctx, o, 0.05, 0.05, w - 0.1, d - 0.1)
-    box(ctx, o, 0.05, 0.05, 0, w - 0.1, d - 0.1, 8, C(shade(tint, -0.15)))
-    box(ctx, o, 0.08, 0.1, 8, w - 0.16, d - 0.2, 3, C(tint))
+    for (const [lx, ly] of [[0.1, d - 0.16], [w - 0.16, d - 0.16], [w - 0.16, 0.1]]) box(ctx, o, lx!, ly!, 0, 0.06, 0.06, 2, C("#2a1d16", false))
+    box(ctx, o, 0.05, 0.05, 2, w - 0.1, d - 0.1, 6, C(shade(tint, -0.15)))
+    // cojines del asiento separados
+    const n = Math.max(1, Math.round(w))
+    const cw = (w - 0.4) / n
+    for (let i = 0; i < n; i++) box(ctx, o, 0.2 + i * cw + 0.02, 0.24, 8, cw - 0.04, d - 0.34, 3, C(tint))
     box(ctx, o, 0.05, 0.05, 8, w - 0.1, 0.18, 14, C(shade(tint, -0.05)))
     box(ctx, o, 0.05, 0.05, 8, 0.16, d - 0.1, 8, C(shade(tint, -0.1)))
     box(ctx, o, w - 0.21, 0.05, 8, 0.16, d - 0.1, 8, C(shade(tint, -0.1)))
+    // un cojín suelto en lima, la marca
+    box(ctx, o, 0.26, 0.25, 11, 0.3, 0.12, 7, C("#d9ff6b", false))
   },
   recordshelf(ctx, o) {
     box(ctx, o, 0.12, 0.2, 0, 0.76, 0.6, 36, C("#3a2a22"))
