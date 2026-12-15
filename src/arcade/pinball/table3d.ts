@@ -443,13 +443,28 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const g = keep(new THREE.ExtrudeGeometry(s, { depth: 0.9, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 }))
     g.rotateX(-Math.PI / 2); return g
   }
+  // Printed flipper top: white plastic with the venue stripe and three lenses (symmetric, so it reads on both sides).
+  const flipperTops = new Map<number, THREE.Material>()
+  const flipperTop = (len: number) => {
+    const have = flipperTops.get(len); if (have) return have
+    const l = len / 10, c = document.createElement('canvas'); c.width = 256; c.height = 64
+    const g = c.getContext('2d')!, col = '#' + P.accent.toString(16).padStart(6, '0'), col2 = '#' + P.accent2.toString(16).padStart(6, '0')
+    g.fillStyle = '#f6f2ea'; g.fillRect(0, 0, 256, 64)
+    const gr = g.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, col2); gr.addColorStop(1, col); g.fillStyle = gr; g.fillRect(0, 17, 256, 30)
+    g.fillStyle = '#fff'; for (const x of [96, 128, 160]) { g.beginPath(); g.arc(x, 32, 7, 0, Math.PI * 2); g.fill() }
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+    // Cap UVs are the shape coordinates: x from about -0.62 to l + 0.34, y from -0.62 to 0.62.
+    t.repeat.set(1 / (l + 1), 1 / 1.24); t.offset.set(0.62 / (l + 1), 0.5)
+    const m = keep(new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 })); flipperTops.set(len, m); return m
+  }
   const flipperMeshes: THREE.Group[] = []
   const ensureFlippers = (n: number, lens: number[]) => {
     while (flipperMeshes.length < n) {
       const i = flipperMeshes.length, grp = new THREE.Group()
-      const bat = new THREE.Mesh(flipperGeo(lens[i]), plastic); bat.castShadow = true; grp.add(bat)
+      const bat = new THREE.Mesh(flipperGeo(lens[i]), [flipperTop(lens[i]), plastic]); bat.castShadow = true; grp.add(bat)
       const band = new THREE.Mesh(flipperGeo(lens[i]), accent); band.scale.set(1.04, 0.45, 1.12); band.position.y = 0.15; grp.add(band)
       const pin = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.25, 0.25, 1.2, 12)), chrome); pin.position.y = 0.6; grp.add(pin)
+      const capNut = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.4, 0.4, 0.16, 6)), chrome); capNut.position.y = 1.08; grp.add(capNut)
       scene.add(grp); flipperMeshes.push(grp)
     }
   }
@@ -543,6 +558,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const streak = new THREE.Mesh(keep(new THREE.PlaneGeometry(37, 67)), keep(new THREE.MeshBasicMaterial({ map: streakTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
   streak.rotation.x = -Math.PI / 2; streak.position.set(0, GLASS_Y + 0.01, 1.5); scene.add(streak)
 
+  let apronStripe: THREE.MeshBasicMaterial | null = null
   // Apron under the flippers, like a real cabinet: printed rule cards and the crowd, and the drain goes beneath it.
   {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 120
@@ -555,12 +571,25 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       g.fillStyle = '#fff'; g.font = '900 17px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.fillText(title, x + 135, 32)
       g.fillStyle = '#1a1a1e'; g.font = 'bold 14px Arial, sans-serif'; lines.forEach((l, i) => g.fillText(l, x + 135, 58 + i * 18))
     }
+    // Centre plate: the game logo in neon on a dark printed panel, between the two rule cards.
+    {
+      const pg = g.createLinearGradient(0, 18, 0, 104); pg.addColorStop(0, col(P.accent2)); pg.addColorStop(1, '#120a18')
+      g.fillStyle = pg; g.beginPath(); g.roundRect(322, 18, 380, 86, 14); g.fill(); g.lineWidth = 4; g.strokeStyle = '#050307'; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke()
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 40px Impact, "Arial Black", Arial, sans-serif'
+      g.shadowColor = col(P.accent); g.shadowBlur = 18; g.lineWidth = 6; g.strokeStyle = col(P.accent); g.strokeText('TWOHANDSJOKANO', 512, 56); g.fillStyle = '#fff6fb'; g.fillText('TWOHANDSJOKANO', 512, 56); g.shadowBlur = 0
+      g.font = '800 15px "Arial Black", Arial, sans-serif'; g.fillStyle = col(P.accent3); g.fillText(`${def.name} · DANZ COLLECTIVE`, 512, 88)
+    }
     card(24, 'TWOHANDSJOKANO', ['3 BOLAS · BALL SAVE AL EMPEZAR', `${def.text.letters.join('-')}: SUPER JACKPOT EN EL LOOP`, 'EMPUJA CON CUIDADO: TILT']); card(730, def.name, ['4 NIVELES: SUBE CON LETRAS Y DIANAS', `MODO: ${def.text.mode}`, 'KICKBACK EN PASILLOS ABIERTOS'])
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
     const top = keep(new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, clearcoat: 0.6 }))
-    const apron = new THREE.Mesh(keep(new THREE.BoxGeometry(W(318) - W(8), 0.55, (640 - 606) / 10)), [blackMetal, blackMetal, top, blackMetal, blackMetal, blackMetal])
-    apron.position.set((W(318) + W(8)) / 2, 0.28, Z(623)); apron.receiveShadow = true; scene.add(apron)
-    const lip = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.14, 0.14, W(318) - W(8), 12)), chrome); lip.rotation.z = Math.PI / 2; lip.position.set((W(318) + W(8)) / 2, 0.56, Z(606)); scene.add(lip)
+    const aw = W(318) - W(8), ax = (W(318) + W(8)) / 2
+    const apronSide = keep(new THREE.MeshPhysicalMaterial({ color: P.accent2, emissive: P.accent2, emissiveIntensity: 0.25, roughness: 0.3, clearcoat: 1 }))
+    const apron = new THREE.Mesh(keep(new THREE.BoxGeometry(aw, 1.1, (640 - 606) / 10)), [blackMetal, blackMetal, top, blackMetal, apronSide, blackMetal])
+    apron.position.set(ax, 0.55, Z(623)); apron.receiveShadow = true; apron.castShadow = true; scene.add(apron)
+    const lip = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.16, 0.16, aw, 12)), chrome); lip.rotation.z = Math.PI / 2; lip.position.set(ax, 1.1, Z(606)); scene.add(lip)
+    // Lit stripe along the front face of the apron and chrome screws on its top.
+    const stripe = new THREE.Mesh(keep(new THREE.BoxGeometry(aw - 1, 0.12, 0.06)), keep(new THREE.MeshBasicMaterial({ color: P.accent }))); stripe.position.set(ax, 0.85, Z(606) - 0.02); scene.add(stripe); apronStripe = stripe.material as THREE.MeshBasicMaterial
+    for (const x of [14, 163, 312]) for (const y of [610, 636]) { const h = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 10)), chrome); h.position.set(W(x), 1.12, Z(y)); scene.add(h) }
   }
   // Plunger.
   const plunger = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.45, 0.45, 3, 16)), chrome); plunger.rotation.x = Math.PI / 2; plunger.position.set(W(337), 0.9, Z(632)); scene.add(plunger)
@@ -665,6 +694,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       rampArches.forEach(m => { m.emissiveIntensity = s.flash('skyramp') || s.flash('skyramp-out') ? 3 : 0.6 + s.beat * 0.8 })
       slings.forEach((m, i) => { (m.material as THREE.MeshPhysicalMaterial).emissiveIntensity = s.flash(`sling-${i}`) ? 1.6 : 0.2 })
       letters.forEach((m, i) => { m.scale.y = s.flash(`jko-${i}`) ? 0.6 : 1 })
+      if (apronStripe) apronStripe.color.setHex(s.mode && s.beat > 0.5 ? 0xffffff : P.accent)
       flashers.forEach(f => { f.mat.emissiveIntensity = f.keys.some(k => s.flash(k)) ? 6 : s.mode ? (s.beat > 0.5 ? 3.5 : 0.4) : 0.9 + s.beat * 0.5 })
       if (!reduced) mirrors.forEach(m => { m.rotation.y += 0.01 })
       const tt = performance.now() / 1000
