@@ -63,6 +63,9 @@ export class StudioController {
   viewW = 390
   /** Alto (CSS) que tapa el panel de arriba: los bocadillos van por debajo. */
   topSafe = 60
+  /** Velo sobre las salas vecinas (0–1) y la sala que queda despejada. */
+  private veil = 0
+  private veilZone: string | null = null
   viewH = 844
   selected: string | null = null
   /** Espacio del objetivo actual: ahí se dibuja la flecha. */
@@ -356,8 +359,9 @@ export class StudioController {
     const traveling = this.traveling()
     const zone = traveling || !this.currentZone ? null : zoneById(this.currentZone)
     if (!zone) return snapK(Math.max(2, base - Math.max(1, Math.round(dpr / 2))))
-    const fit = Math.min((cssW * 0.85) / ((zone.w + zone.d) * 16), (cssH * 0.7) / ((zone.w + zone.d) * 8 + 48))
-    return snapK(Math.max(base, Math.min(Math.round(3 * dpr), Math.round(fit * dpr))))
+    // con aire alrededor: la sala entera, sus paredes y un poco de las vecinas (veladas)
+    const fit = Math.min((cssW * 0.72) / ((zone.w + zone.d) * 16), (cssH * 0.6) / ((zone.w + zone.d) * 8 + 72))
+    return snapK(Math.max(base, Math.min(Math.round(2.2 * dpr), Math.round(fit * dpr))))
   }
 
   /** Mira un espacio sin mover al personaje. */
@@ -710,6 +714,25 @@ export class StudioController {
       ctx.restore()
     }
     drawLights(ctx, this.levels, this.working, now, this.night)
+    // dentro de una sala, las vecinas se velan para que no compitan
+    const inside = !this.traveling() && this.currentZone && scale > 1.05 ? zoneById(this.currentZone) : null
+    this.veil += ((inside ? 1 : 0) - this.veil) * Math.min(1, dt * 4)
+    if (inside) this.veilZone = inside.id
+    const vz = this.veilZone ? zoneById(this.veilZone) : null
+    if (vz && this.veil > 0.02) {
+      const H = 110
+      const pts = [worldPt(vz.x, vz.y, H), worldPt(vz.x + vz.w, vz.y, H), worldPt(vz.x + vz.w, vz.y, 0), worldPt(vz.x + vz.w, vz.y + vz.d, 0), worldPt(vz.x, vz.y + vz.d, 0), worldPt(vz.x, vz.y + vz.d, H)]
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(-WORLD_W, -WORLD_H, WORLD_W * 3, WORLD_H * 3)
+      ctx.moveTo(pts[0]!.x, pts[0]!.y)
+      for (const q of pts.slice(1)) ctx.lineTo(q.x, q.y)
+      ctx.closePath()
+      ctx.globalAlpha = 0.45 * this.veil
+      ctx.fillStyle = "#0b0812"
+      ctx.fill("evenodd")
+      ctx.restore()
+    }
     ctx.imageSmoothingEnabled = false
     this.particles.draw(ctx)
 
@@ -772,7 +795,7 @@ export class StudioController {
           ctx.fillText(`🔒 ${zone.name.toUpperCase()}`, c.x, c.y)
           ctx.globalAlpha = 1
         }
-      } else if (overview || zone.id === this.currentZone || zone.id === this.selected) {
+      } else if (overview || (zone.id === this.selected && zone.id !== this.currentZone)) {
         const n = this.toScreen(zone.x + zone.w / 2, zone.y + zone.d - 0.35, 0, scale)
         ctx.globalAlpha = zone.id === this.currentZone ? 0.8 : 0.45
         ctx.font = "800 9px system-ui, sans-serif"
@@ -870,7 +893,8 @@ export class StudioController {
       ctx.globalAlpha = 1
     }
     // bocadillos
-    for (const b of this.bubbles) {
+    // un solo bocadillo a la vez: el más reciente
+    for (const b of this.bubbles.slice(-1)) {
       const pos = this.whoPos(b.who)
       if (!pos) continue
       const s = this.toScreen(pos.x + 0.5, pos.y + 0.5, DOG_NAMES[b.name] ? 38 : 56, scale)

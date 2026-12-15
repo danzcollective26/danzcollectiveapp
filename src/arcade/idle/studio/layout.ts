@@ -365,3 +365,38 @@ export function dirFromDelta(dx: number, dy: number, fallback: Dir): Dir {
   if (sy >= 0) return sx >= 0 ? "se" : "sw"
   return sx >= 0 ? "ne" : "nw"
 }
+
+/** Tramo de tabique entre dos espacios con su hueco de paso de 2 baldosas. */
+export type Partition = { x: number; y: number; w: number; d: number; gap: number }
+
+const FLAT_FURNI = new Set<FurniKind>(["rug", "greenfloor", "dancefloor", "discoball"])
+
+/**
+ * Tabiques bajos entre espacios. El hueco de paso va lo más cerca posible del
+ * centro de cada tramo, en baldosas sin muebles a ninguno de los dos lados.
+ */
+export function partitions(): Partition[] {
+  const busy = new Set<string>()
+  for (const z of ZONES) for (const f of z.furni) {
+    if (FLAT_FURNI.has(f.kind)) continue
+    for (let i = 0; i < (f.w ?? 1); i++) for (let j = 0; j < (f.d ?? 1); j++) busy.add(`${z.x + f.x + i}:${z.y + f.y + j}`)
+  }
+  const out: Partition[] = []
+  for (const z of ZONES) {
+    const segs: Array<[number, number, number, number]> = []
+    if (z.x + z.w < COLS) segs.push([z.x + z.w, z.y, 0, z.d])
+    if (z.y + z.d < ROWS) segs.push([z.x, z.y + z.d, z.w, 0])
+    for (const [x, y, w, d] of segs) {
+      const len = w || d
+      const free = (k: number) => [k, k + 1].every((t) => {
+        const a = w ? `${x + t}:${y - 1}` : `${x - 1}:${y + t}`
+        const b = w ? `${x + t}:${y}` : `${x}:${y + t}`
+        return !busy.has(a) && !busy.has(b)
+      })
+      const mid = Math.floor(len / 2) - 1
+      const order = Array.from({ length: len - 1 }, (_, i) => i).sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid))
+      out.push({ x, y, w, d, gap: order.find(free) ?? mid })
+    }
+  }
+  return out
+}

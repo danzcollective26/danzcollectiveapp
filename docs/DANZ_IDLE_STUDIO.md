@@ -160,3 +160,11 @@ Segunda tanda aplicada (dic 2026), toda la lista:
 - Forjado grueso con franja de marca; la cámara centra la nave entre el panel de meta y las pestañas.
 - Objetos de un espacio cerrado como silueta de un solo color.
 - Partículas con la paleta de la marca (lima dominante, rosa DANZ, hueso y violeta).
+
+### Consulta: ¿salas más grandes? (dic 2026)
+El experto no recomienda agrandar las salas: el agobio venía del zoom, de las salas vecinas compitiendo, del texto encima y de las luces. Aplicado:
+- Dentro de una sala, velo oscuro (45 %) sobre todo lo de fuera.
+- Zoom de sala con más aire (máx. 2,2× dpr, encuadre al 72 % del ancho).
+- Un solo bocadillo a la vez; el nombre de la sala en la que estás ya no se pinta.
+- El hueco de paso de cada tabique se coloca en baldosas sin muebles.
+- Luces al 65 % de intensidad.

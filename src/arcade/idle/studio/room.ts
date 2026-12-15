@@ -1,6 +1,6 @@
 /** Suelo, paredes y carteles de la nave, pintados una vez por cambio de nivel. */
 import { pixelText, textWidth } from "./font.ts"
-import { COLS, ROWS, ZONES, type FloorStyle, type WallDeco } from "./layout.ts"
+import { COLS, partitions, ROWS, ZONES, type FloorStyle, type WallDeco } from "./layout.ts"
 import { box, boxColors, diamond, dot, fillPoly, hair, HALF_H, HALF_W, hashString, iso, makeHD, px, shade, wallPanel, type Ctx, type Pt } from "./pixel.ts"
 
 export const WALL_H = 72
@@ -264,14 +264,8 @@ export function paintRoom(levels: Record<string, number>, theme: { wallR: string
   }
   // tabiques bajos entre espacios, con un hueco de paso en medio de cada tramo
   const kerb = boxColors("#4a4452")
-  const segs: Array<[number, number, number, number]> = []
-  for (const zone of ZONES) {
-    if (zone.x + zone.w < COLS) segs.push([zone.x + zone.w, zone.y, 0, zone.d])
-    if (zone.y + zone.d < ROWS) segs.push([zone.x, zone.y + zone.d, zone.w, 0])
-  }
-  for (const [sx, sy, w, d] of segs) {
+  for (const { x: sx, y: sy, w, d, gap: gap0 } of partitions()) {
     const len = w || d
-    const gap0 = Math.floor(len / 2) - 1
     for (const [a, b] of [[0, gap0], [gap0 + 2, len]] as const) {
       if (b <= a) continue
       if (w) box(ctx, o, sx + a + 0.06, sy - 0.07, 0, b - a - 0.12, 0.14, 7, kerb)
