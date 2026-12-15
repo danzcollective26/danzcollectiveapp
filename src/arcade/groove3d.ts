@@ -11,6 +11,8 @@ const DIST = H / 2 / Math.tan(FOV * Math.PI / 360)
 const BOARD_Z = -80
 const BOARD_SCALE = (DIST - BOARD_Z) / DIST
 const R = 56, THICK = 4.2
+/** Scratch arrows: warm enamel per direction, set in a brass edge like the markers (no pastel/neon). */
+const ARROW_ENAMEL: Record<SwipeDirection, string> = { left: '#e39a2e', down: '#b5482f', up: '#efe2c0', right: '#8c9a3a' }
 const CUT_LIFE = 1500, STAIN_LIFE = 4500, SHARDS = 18, MAX_SHARDS = 300, SHARD_LIFE = .9, HIT_STOP = .045
 const GRAVITY = 900
 
@@ -313,7 +315,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   ;[[0, 40], [36, 4], [16, 4], [16, -38], [-16, -38], [-16, 4], [-36, 4]].forEach(([x, y], i) => i ? arrowShape.lineTo(x, y) : arrowShape.moveTo(x, y))
   arrowShape.closePath()
   const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, { depth: 12, bevelEnabled: true, bevelThickness: 3, bevelSize: 3, bevelSegments: 3 }); arrowGeo.translate(0, 0, -6)
-  const arrowMats = new Map<SwipeDirection, THREE.MeshPhysicalMaterial>(SWIPE_DIRECTIONS.map((dir, i) => [dir, new THREE.MeshPhysicalMaterial({ color: new THREE.Color(GROOVE_COLORS[i]).multiplyScalar(.85), roughness: .28, clearcoat: cheap ? 0 : 1, clearcoatRoughness: .1 })]))
+  const arrowMats = new Map<SwipeDirection, THREE.MeshPhysicalMaterial>(SWIPE_DIRECTIONS.map(dir => [dir, new THREE.MeshPhysicalMaterial({ color: ARROW_ENAMEL[dir], roughness: .28, clearcoat: cheap ? 0 : 1, clearcoatRoughness: .1 })]))
   const plateGeo = new THREE.CylinderGeometry(50, 54, 10, 48); plateGeo.rotateX(Math.PI / 2)
   const plateMat = new THREE.MeshStandardMaterial({ color: 0x3a1d0c, roughness: .55, metalness: .1 })
   const rimGeo = new THREE.TorusGeometry(51, 3.5, 10, 56)
@@ -345,7 +347,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     padGroup.add(group); receptors.set(dir, { group, ghost, rim })
   }
   const notes: THREE.Mesh[] = []
-  const outlineMat = new THREE.MeshStandardMaterial({ color: 0x2a1206, roughness: .6 })
+  const outlineMat = new THREE.MeshStandardMaterial({ color: 0xb07a30, metalness: cheap ? .3 : .75, roughness: .35 })
   // Each note has a dark backing a little larger than itself: a cartoon outline that keeps pastel arrows readable on wood.
   const noteMesh = (i: number) => { while (notes.length <= i) { const m = new THREE.Mesh(arrowGeo, arrowMats.get('up')!); m.castShadow = true; const back = new THREE.Mesh(arrowGeo, outlineMat); back.scale.set(1.2, 1.17, .6); back.position.set(0, -1, -7); m.add(back); padGroup.add(m); notes.push(m) } return notes[i] }
 
