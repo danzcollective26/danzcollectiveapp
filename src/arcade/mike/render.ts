@@ -192,10 +192,39 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       // Golden-hour sun on the paving: warm soft light, and the asphalt lifted out of pure black.
       tx.globalCompositeOperation = 'soft-light'; tx.fillStyle = 'rgba(255,170,96,0.55)'; tx.fillRect(0, 0, size, size)
       tx.globalCompositeOperation = 'screen'; tx.fillStyle = name === 'asfalto' ? 'rgba(52,42,46,1)' : 'rgba(40,26,20,1)'; tx.fillRect(0, 0, size, size)
+      // Paving is a backdrop, not the star: halve its contrast towards its own mean and take some colour out.
+      if (name !== 'asfalto' && name !== 'cesped') {
+        const px = tx.getImageData(0, 0, size, size), d = px.data
+        let r = 0, gg = 0, b = 0
+        for (let k = 0; k < d.length; k += 4) { r += d[k]; gg += d[k + 1]; b += d[k + 2] }
+        const n = d.length / 4; r /= n; gg /= n; b /= n
+        for (let k = 0; k < d.length; k += 4) {
+          let R = r + (d[k] - r) * 0.55, G = gg + (d[k + 1] - gg) * 0.55, B = b + (d[k + 2] - b) * 0.55
+          const l = 0.3 * R + 0.59 * G + 0.11 * B
+          d[k] = l + (R - l) * 0.72; d[k + 1] = l + (G - l) * 0.72; d[k + 2] = l + (B - l) * 0.72
+        }
+        tx.putImageData(px, 0, 0)
+      }
       tx.globalCompositeOperation = 'source-over'
       const pat = ctx.createPattern(c, 'repeat'); pat?.setTransform(new DOMMatrix().scaleSelf((name === 'asfalto' ? 160 : name === 'acera' ? 120 : name === 'losa' ? 84 : name === 'cesped' ? 150 : name === 'albero' ? 130 : 104) / size)); if (pat) tiles[name] = pat
     })
   }
+  /** Big soft stains and sun patches, repeating every ~1400 units, so the paving never reads as one tile. */
+  const macro = (() => {
+    const S = 512, c = document.createElement('canvas'); c.width = c.height = S
+    const x = c.getContext('2d')!, rnd = seeded(7)
+    for (let i = 0; i < 22; i++) {
+      const bx = rnd() * S, by = rnd() * S, r = 40 + rnd() * 110, dark = i % 3 !== 0
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+        const gr = x.createRadialGradient(bx + ox, by + oy, 0, bx + ox, by + oy, r)
+        gr.addColorStop(0, dark ? 'rgba(40,22,30,0.22)' : 'rgba(255,236,200,0.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)')
+        x.fillStyle = gr; x.fillRect(bx + ox - r, by + oy - r, r * 2, r * 2)
+      }
+    }
+    const pat = ctx.createPattern(c, 'repeat'); pat?.setTransform(new DOMMatrix().scaleSelf(2.7)); return pat
+  })()
+  // The display face is drawn into cached canvases too, so refresh them once it arrives.
+  document.fonts?.load('400 20px "MM Display"').then(() => { groundDirty = true; blits.clear() }).catch(() => {})
   groundImg.onload = () => { makeTiles(); groundDirty = true }
   groundImg.src = '/arcade/mike-money/ground-3d-v3.webp'
   let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = [], lamps: { x: number; y: number; color: string }[] = []
@@ -250,7 +279,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       }
       if (e.type === 'kill') {
         const big = (e.r ?? 12) > 30
-        combo = comboT > 0 ? combo + 1 : 1; comboT = 2.5; comboPop = 0
+        combo = comboT > 0 ? combo + 1 : 1; comboT = 2.5; comboPop = 0; if (combo % 10 === 0 && !reduced) shake = Math.max(shake, 0.1)
         if (COMBO_CHEERS[combo]) fx.push({ kind: 'pow', x: g0x, y: g0y - 60, t: 0, life: 1.1, text: COMBO_CHEERS[combo], color: '#ff5fa2', r: 0, big: true })
         for (let i = 0; i < (big ? 14 : 4); i++) particle('smoke', e.x, e.y, 40, 0.6, (e.r ?? 12) * 0.5, 'rgba(190,220,170,0.7)')
         if (!reduced) for (let i = 0; i < (big ? 30 : 7); i++) particle('confetti', e.x, e.y, big ? 260 : 150, 0.9, 3, CONFETTI[i % CONFETTI.length])
@@ -534,7 +563,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   function cash(f: Fx, k: number) {
     const pop = reduced ? 1 : 1 + Math.max(0, 0.4 - f.t * 3)
     ctx.save(); ctx.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1; ctx.translate(f.x, f.y - k * 26); ctx.scale(pop, pop)
-    ctx.font = '400 17px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
+    ctx.font = '400 17px "MM Display", Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
     ctx.lineWidth = 5; ctx.strokeStyle = '#123018'; ctx.strokeText(f.text!, 0, 0); ctx.fillStyle = f.r >= 10 ? '#ffd23f' : f.color; ctx.fillText(f.text!, 0, 0)
     ctx.restore()
   }
@@ -597,10 +626,10 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const pop = reduced ? 1 : 1 + Math.max(0, 0.35 - comboPop * 2.5), a = Math.min(1, comboT / 0.4)
     ctx.save(); ctx.globalAlpha = a; ctx.translate(cssW - 18, 150); ctx.rotate(-0.08); ctx.scale(pop, pop)
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
-    ctx.font = '400 34px Impact, "Arial Black", Arial'; ctx.lineWidth = 6; ctx.strokeStyle = '#1a1220'
+    ctx.font = '400 34px "MM Display", Impact, "Arial Black", Arial'; ctx.lineWidth = 6; ctx.strokeStyle = '#1a1220'
     const hot = combo >= 25 ? '#ff5fa2' : combo >= 10 ? '#ffb04a' : '#ffd23f'
     ctx.strokeText(`x${combo}`, 0, 0); ctx.fillStyle = hot; ctx.fillText(`x${combo}`, 0, 0)
-    ctx.font = '400 13px Impact, "Arial Black", Arial'; ctx.lineWidth = 4; ctx.strokeText('COMBO', 0, 24); ctx.fillStyle = '#ffffff'; ctx.fillText('COMBO', 0, 24)
+    ctx.font = '400 13px "MM Display", Impact, "Arial Black", Arial'; ctx.lineWidth = 4; ctx.strokeText('COMBO', 0, 24); ctx.fillStyle = '#ffffff'; ctx.fillText('COMBO', 0, 24)
     ctx.fillStyle = hot; ctx.fillRect(-60, 36, 60 * Math.min(1, comboT / 2.5), 4)
     ctx.restore()
   }
@@ -640,6 +669,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       if (fill) { ctx.fillStyle = fill; ctx.fillRect(x0, y0, x1 - x0, y1 - y0) }
       parks(g, x0, y0, x1, y1)
       if (block) { streets(g, x0, y0, x1, y1); streetNames(g, x0, y0, x1, y1) }
+      if (macro) { ctx.fillStyle = macro; ctx.fillRect(x0, y0, x1 - x0, y1 - y0) }
     }
     buildings(g, cx, cy, vw, vh)
     // Kerb around the map.
@@ -661,7 +691,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       ctx.lineWidth = 2; circle(c, c, 200); ctx.stroke()
       if (madrid) {
         rect(c - 46, c - 30, 92, 60, 8, '#c8b8a0', 3)
-        ctx.fillStyle = '#5a4a3e'; ctx.font = '900 26px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('KM 0', c, c + 1)
+        ctx.fillStyle = '#5a4a3e'; ctx.font = '900 26px "MM Display", Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('KM 0', c, c + 1)
         for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillStyle = '#6e5c4e'; circle(c + Math.cos(a) * 218, c + Math.sin(a) * 218, 5); ctx.fill() }
       } else {
         for (let r = 60; r < 200; r += 46) { ctx.strokeStyle = 'rgba(255,210,63,.25)'; ctx.lineWidth = 3; circle(c, c, r); ctx.stroke() }
@@ -1023,7 +1053,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     shadow(e.x, e.y + e.r * 0.7, e.r * 0.95 * (1 - hop / (e.r * 1.2)))
     blitLit(b, e.x, fy, e.r * 2.2)
     alive.set(e.id, { b, x: e.x, y: fy })
-    if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; blit(b, e.x, fy); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
+    if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; blit(b, e.x, fy); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
     const top = fy - b.ay / (dpr * zoom)
     if (e.kind === 'selfi' && e.state === 'aim') { ctx.fillStyle = '#ffffff'; circle(e.x + (flip ? -1 : 1) * e.r * 1.3, top + 4, 6 + Math.sin(anim / 50) * 2); ctx.fill(); light(e.x, top, 50, '#ffffff', 0.5) }
     if (e.kind === 'prestame') { ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.font = '900 16px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const t = e.state === 'flee' ? '€' : '?'; ctx.strokeText(t, e.x, top - 8); ctx.fillText(t, e.x, top - 8) }
@@ -1132,7 +1162,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       ctx.restore()
       }
       light(e.x + (face ? -1 : 1) * r * 1.6, e.y, 160, '#fff3b0', 0.4)
-      if (!reduced && Math.sin(anim / 90) > 0.5) { ctx.font = '400 20px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#0b0910'; ctx.strokeText('¡PIIII!', e.x, e.y - r * 1.2); ctx.fillStyle = '#ffd23f'; ctx.fillText('¡PIIII!', e.x, e.y - r * 1.2) }
+      if (!reduced && Math.sin(anim / 90) > 0.5) { ctx.font = '400 20px "MM Display", Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#0b0910'; ctx.strokeText('¡PIIII!', e.x, e.y - r * 1.2); ctx.fillStyle = '#ffd23f'; ctx.fillText('¡PIIII!', e.x, e.y - r * 1.2) }
     } else {
       // Mid bosses: a giant zombi with a prop.
       const s = zombi(e.boss === 'banderin' ? 'guia' : 'foto', e.id, reduced ? 0 : Math.floor(anim / 85) % WALK_FRAMES), scale = (e.r / 14) * 0.8, flip = e.x > g.mike.x
@@ -1160,6 +1190,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     // Money aura on the floor.
     const pulse = reduced ? 1 : 1 + Math.sin(anim / 300) * 0.08
     ctx.globalAlpha = 0.45; ctx.drawImage(soft('#ffd23f', 0.3), m.x - 40 * pulse, m.y + 10 - 18 * pulse, 80 * pulse, 36 * pulse); ctx.globalAlpha = 1
+    // Hero marker: a crisp purple ring on the floor, so Mike is the first thing the eye finds.
+    ctx.fillStyle = 'rgba(10,6,16,.45)'; ctx.beginPath(); ctx.ellipse(m.x, m.y + 12, 15, 5.5, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = 'rgba(176,110,255,.9)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.ellipse(m.x, m.y + 12, 21 * pulse, 8 * pulse, 0, 0, Math.PI * 2); ctx.stroke()
     const blink = m.invuln > 0 && !reduced && Math.floor(now / 70) % 2 === 0
     if (blink) ctx.globalAlpha = 0.45
     const ready = face.complete && face.naturalWidth > 0
@@ -1169,7 +1202,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     else blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.8, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
     ctx.globalAlpha = 1
     light(m.x, m.y, 330, '#ffe7a8', 0.18)
-    if (m.rooted > 0) { ctx.font = '400 16px Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText('✦ POSANDO ✦', m.x, m.y - 56); ctx.fillStyle = '#ffffff'; ctx.fillText('✦ POSANDO ✦', m.x, m.y - 56) }
+    if (m.rooted > 0) { ctx.font = '400 16px "MM Display", Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText('✦ POSANDO ✦', m.x, m.y - 56); ctx.fillStyle = '#ffffff'; ctx.fillText('✦ POSANDO ✦', m.x, m.y - 56) }
   }
 
   function shot(s: Shot, anim: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
@@ -1239,8 +1272,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         if (pekin) { p.x += (p.vx * 0.6 + Math.sin(anim / 900 + p.ph) * 14) * dt; p.y += (34 + (p.ph % 3) * 10) * dt } else { p.x += p.vx * dt; p.y += p.vy * dt }
         if (p.x < cx - 40) p.x += vw + 80; else if (p.x > cx + vw + 40) p.x -= vw + 80
         if (p.y < cy - 40) p.y += vh + 80; else if (p.y > cy + vh + 40) p.y -= vh + 80
-        const tw = 0.5 + 0.5 * Math.sin(anim / 500 + p.ph), size = (pekin ? 4 + (p.ph % 3) * 1.5 : 5) * k * 3
-        bx.globalAlpha = pekin ? 0.55 + tw * 0.3 : 0.35 + tw * 0.5
+        const tw = 0.5 + 0.5 * Math.sin(anim / 500 + p.ph), size = (pekin ? 2.6 + (p.ph % 3) : 4) * k * 3
+        bx.globalAlpha = pekin ? 0.35 + tw * 0.2 : 0.12 + tw * 0.25
         bx.drawImage(soft(pekin ? '#f4f8ff' : '#ffe7a8', pekin ? 0.55 : 0.2), (p.x - cx) * k - size / 2, (p.y - cy) * k - size / 2, size, size)
       }
     }
@@ -1277,11 +1310,11 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     if (f.big) {
       ctx.save(); ctx.translate(f.x, y); ctx.scale(pop, pop)
-      ctx.font = '400 30px Impact, "Arial Black", Arial'; ctx.lineWidth = 7; ctx.strokeStyle = '#0b0910'; ctx.strokeText(f.text ?? '', 0, 0)
+      ctx.font = '400 30px "MM Display", Impact, "Arial Black", Arial'; ctx.lineWidth = 7; ctx.strokeStyle = '#0b0910'; ctx.strokeText(f.text ?? '', 0, 0)
       ctx.fillStyle = f.color; ctx.fillText(f.text ?? '', 0, 0); ctx.restore()
     } else {
       // Long lines (legends) wrap onto two rows and the bubble stays inside the screen.
-      ctx.font = '800 13px Arial'
+      ctx.font = '400 14px "MM Display", Arial'
       const lines = wrap(f.text ?? '', 230), w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18, h = 12 + lines.length * 15
       const half = w / 2 * pop, x = Math.min(Math.max(f.x, viewL + half + 6), viewR - half - 6), tail = Math.max(-w / 2 + 14, Math.min(w / 2 - 14, f.x - x))
       ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop)
@@ -1302,31 +1335,32 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (t > T) { barrioToast = null; return }
     const a = Math.min(1, t / 0.25, (T - t) / 0.4), y = 96 + (reduced ? 0 : (1 - Math.min(1, t / 0.25)) * -20)
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.font = '400 22px Impact, "Arial Black", Arial'
+    ctx.font = '400 22px "MM Display", Impact, "Arial Black", Arial'
     const w = Math.max(150, ctx.measureText(barrioToast.text).width + 40)
     ctx.fillStyle = 'rgba(11,9,16,.78)'; ctx.beginPath(); ctx.roundRect(cssW / 2 - w / 2, y - 24, w, 50, 12); ctx.fill()
     ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1.5; ctx.stroke()
     ctx.font = '800 10px Arial'; ctx.fillStyle = '#bfe6ff'; ctx.fillText('📍 BARRIO', cssW / 2, y - 11)
-    ctx.font = '400 22px Impact, "Arial Black", Arial'; ctx.fillStyle = '#ffffff'; ctx.fillText(barrioToast.text, cssW / 2, y + 9)
+    ctx.font = '400 22px "MM Display", Impact, "Arial Black", Arial'; ctx.fillStyle = '#ffffff'; ctx.fillText(barrioToast.text, cssW / 2, y + 9)
     ctx.restore()
   }
 
   function bossBanner(dt: number) {
     if (!banner) return
     banner.t += dt
-    const T = 2.8, t = banner.t
+    const T = 2.6, t = banner.t
     if (t > T) { banner = null; return }
-    const inK = Math.min(1, t / 0.3), outK = t > T - 0.35 ? (T - t) / 0.35 : 1
-    const ease = 1 - Math.pow(1 - inK, 3), y = cssH * 0.3, h = 84
-    const x = reduced ? 0 : (1 - ease) * -cssW
+    // A pill that drops in at the top of the play area and leaves the centre free.
+    const inK = Math.min(1, t / 0.25), outK = t > T - 0.3 ? (T - t) / 0.3 : 1
+    const ease = 1 - Math.pow(1 - inK, 3), w = Math.min(cssW - 24, 360), h = 50, x = (cssW - w) / 2
+    const y = reduced ? 12 : -h + ease * (h + 12)
     ctx.globalAlpha = outK
-    ctx.fillStyle = 'rgba(11,9,16,.88)'; ctx.fillRect(x, y - h / 2, cssW, h)
-    ctx.fillStyle = banner.color; ctx.fillRect(x, y - h / 2, cssW, 5); ctx.fillRect(x, y + h / 2 - 5, cssW, 5)
+    ctx.fillStyle = 'rgba(14,10,20,.92)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill()
+    ctx.strokeStyle = banner.color; ctx.lineWidth = 2.5; ctx.stroke()
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.font = '800 13px Arial'; ctx.fillStyle = banner.color; ctx.fillText(banner.kicker, x + cssW / 2, y - 20)
-    const size = Math.min(34, (cssW - 30) / Math.max(8, banner.text.length) * 1.7)
-    ctx.font = `400 ${Math.round(size)}px Impact, "Arial Black", Arial`; ctx.lineWidth = 6; ctx.strokeStyle = '#0b0910'; ctx.strokeText(banner.text, x + cssW / 2, y + 10)
-    ctx.fillStyle = '#ffd23f'; ctx.fillText(banner.text, x + cssW / 2, y + 10)
+    ctx.font = '400 11px "MM Display", Arial'; ctx.fillStyle = banner.color; ctx.fillText(banner.kicker, cssW / 2, y + 14)
+    const size = Math.min(22, (w - 30) / Math.max(8, banner.text.length) * 1.8)
+    ctx.font = `400 ${Math.round(size)}px "MM Display", Impact, "Arial Black", Arial`; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText(banner.text, cssW / 2, y + 33)
+    ctx.fillStyle = '#ffd23f'; ctx.fillText(banner.text, cssW / 2, y + 33)
     ctx.globalAlpha = 1
   }
 

@@ -1204,3 +1204,19 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** atlas de objetos algo mayor (320 KB). Fps parecidos (Madrid ~48, Pekín ~46 con CPU ×4).
 - **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps y capturas de billetes. Las flechas no salieron en las capturas (no se formó un grupo de 4 fuera de pantalla); la lógica está revisada pero no vista en pantalla. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM27.
+
+### MM28 · MIKE&MONEY · opinión gráfica sincera del experto (5/10) y sus mejoras (15/12/2026)
+- **Petición:** «Sigue con lo siguiente. Pregúntale al experto si a nivel gráfico le gusta de verdad».
+- **Veredicto del experto (simulado):** 5/10 global; el suelo de ladrillo es el protagonista, el banner tapa el centro, los impactos se ven poco, el HUD parece una web y hay varias tipografías. Informe en `/mnt/project-files/mike-money/opinion-grafica-experto.md`.
+- **Antes:** losetas con mucho contraste y repetición visible; banner de situación/jefe como franja negra en el centro; Impact/Arial mezcladas (Impact no existe en Android); campo de juego en un marco con bordes; nieve y motas muy visibles.
+- **Cambio:**
+  - Losetas de pavimento con el contraste a ~55 % y la saturación a ~72 %, más una capa de manchas grandes y claros de sol que rompe la repetición (asfalto y césped sin tocar).
+  - Aro morado y sombra de contacto bajo Mike (mismo tamaño, por la proporción pedida antes).
+  - Destello de golpe más fuerte (0,55 → 0,85) y pequeño temblor de pantalla en cada combo múltiplo de 10.
+  - Banner de situación y de jefe como píldora arriba del campo de juego (2,6 s).
+  - Tipografía única: Lilita One (SIL OFL 1.1, gratuita, subconjunto latino de 10 KB autoalojado en `public/fonts/`, licencia incluida) en HUD, cartas, combos, bocadillos y banners.
+  - Campo de juego de borde a borde, sin marco; botones superiores en píldora translúcida.
+  - Nieve de Pekín y motas de Madrid más pequeñas y suaves.
+- **Riesgos:** la fuente nueva añade 10 KB al precache; en el primer arranque sin caché se ve la fuente de reserva hasta que carga.
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría CPU ×4 (Madrid ~54 fps, Pekín ~54 fps, con ruido) y capturas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM28.
