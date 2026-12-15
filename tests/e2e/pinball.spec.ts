@@ -5,7 +5,7 @@ test('DANZ PINBALL opens El Antro from the library, launches a ball and pauses w
   page.on('pageerror', e => errors.push(String(e)))
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
   await page.goto('/?seccion=arcade')
-  await page.locator('.arcade-choice').filter({ hasText: 'DANZ PINBALL' }).click()
+  await page.locator('.arcade-choice').filter({ hasText: 'Mesa 1: El Antro' }).click()
   await expect(page).toHaveURL(/juego=pinball/)
   const amazonia = page.getByRole('button', { name: /AMAZONIA CLUB/ })
   await expect(amazonia).toBeDisabled()
