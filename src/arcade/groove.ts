@@ -117,14 +117,17 @@ function spawnWave(state: GrooveState) {
     // Both preserve the existing timing, scoring and hit geometry.
     const x = layout === 5 ? 155 + i * 165 : layout === 6 ? (i ? 495 : 145)
       : count === 1 ? 105 + Math.floor(random(state) * 4) * 140
-      : center + (i - (count - 1) / 2) * (layout === 1 ? 96 : 145)
+      : center + (i - (count - 1) / 2) * (layout === 1 ? 124 : 145)
     const special: GrooveSpecial = wave === 0 ? 'normal' : i === 0 && wave % 8 === 5 ? 'combo' : i === 0 && wave % 8 === 1 ? 'split' : i === 0 && wave % 4 === 2 ? 'gold' : i === 0 && wave % 9 === 4 ? 'freeze' : 'normal'
     state.discs.push({ id: state.nextId++, kind: 'vinyl', special, axis: wave % 2 ? 'y' : 'x', layer: Math.floor(random(state) * 4),
       born: state.flightTime, x, drift: layout === 5 ? (1 - i) * 55 : layout === 6 ? (i ? -85 : 85) : (320 - x) * (layout === 4 ? .38 : .12),
       launch: 665 + random(state) * 80 + (layout === 2 ? i * 35 : layout === 5 ? i * 26 : 0), spin: random(state) * 5 })
   }
   if (wave >= 5 && wave % (stage === 1 ? 5 : 3) === 0) {
-    const x = center > 320 ? 115 : 525
+    // The red feedback disc goes on the side farthest from this wave's records, so it never spawns on top of one.
+    const waveXs = state.discs.filter(disc => disc.born === state.flightTime && disc.kind === 'vinyl').map(disc => disc.x)
+    const gap = (x: number) => Math.min(...waveXs.map(w => Math.abs(w - x)), 999)
+    const x = [center > 320 ? 115 : 525, center > 320 ? 525 : 115, 80, 560].reduce((best, x) => gap(x) >= 118 && gap(best) < 118 ? x : best)
     state.discs.push({ id: state.nextId++, kind: 'feedback', layer: 0, born: state.flightTime, x, drift: 0, launch: 720, spin: 0 })
   }
   state.nextWaveAt = nextWave(state, stage, layout === 3)
