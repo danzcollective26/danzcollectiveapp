@@ -506,7 +506,7 @@ export class StudioController {
       list.push({
         depth: spot.x + spot.y,
         draw: () => {
-          const s = furniSprite(item.kind, 1, 1, item.tint, 0)
+          const s = furniSprite(item.kind, 1, 1, item.tint, item.extra ?? 0)
           const at = worldPt(spot.x, spot.y)
           ctx.drawImage(s.canvas, at.x - s.ox, at.y - s.oy, s.canvas.width / RES, s.canvas.height / RES)
         },

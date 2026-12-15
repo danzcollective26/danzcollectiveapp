@@ -330,7 +330,7 @@
 .hs-deco-spot small{font-size:10px;color:#a6a1ad;font-weight:800}
 .hs-deco-empty{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#1f1c24;font-size:22px;color:#6ad7ff}
 .hs-deco-shop{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.hs-deco-shop li{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:8px 6px;border-radius:12px;background:#141217;border:2px solid #2d2a33}
+.hs-deco-shop li{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:8px 6px;border-radius:12px;background:#141217;border:2px solid #2d2a33}
 .hs-deco-shop img{width:40px;height:40px;object-fit:contain;image-rendering:pixelated;flex:none}
 .hs-deco-shop span{flex:1;display:flex;align-items:center;min-height:28px;font-size:12px;font-weight:800;line-height:1.15}
 .hs-deco-shop button{width:100%;justify-content:center;display:flex;align-items:center;gap:3px;height:30px;padding:0 8px;border-radius:9px;border:0;background:#6ad7ff;color:#0f1a20!important;font-size:11px;font-weight:900;white-space:nowrap}
@@ -339,3 +339,4 @@
 .hs-deco-shop .hs-deco-clear button{width:100%;height:36px;background:none;color:#f3f0e8!important;border:2px solid #34303b}
 
 .hs-share{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:44px;margin-top:12px;border-radius:12px;border:2px solid #d9ff6b;background:#1c1a21;color:#d9ff6b;font-size:13px;font-weight:900}
+.hs-deco-merch{position:absolute;top:5px;right:5px;padding:1px 5px;border-radius:6px;background:#ff6bb5;color:#151517;font-size:9px;font-style:normal;font-weight:900;letter-spacing:.02em}

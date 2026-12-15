@@ -209,12 +209,17 @@ const painters: Partial<Record<FurniKind, Painter>> = {
     line(ctx, P(o, 0.3, 1.6, 17), P(o, 0.55, 1.75, 17), "#cfd3db")
     line(ctx, P(o, 0.35, 1.55, 17), P(o, 0.6, 1.8, 17), "#cfd3db")
   },
-  mannequin(ctx, o) {
+  mannequin(ctx, o, _w, _d, _tint, extra = 0) {
+    // extra 1..3: lleva una camiseta real del colectivo (TEE_COLORS)
+    const tee = extra > 0 ? TEE_COLORS[(extra - 1) % TEE_COLORS.length] : undefined
     box(ctx, o, 0.35, 0.35, 0, 0.3, 0.3, 2, C(DARK))
     box(ctx, o, 0.48, 0.48, 2, 0.04, 0.04, 12, C("#3a3a40", false))
-    box(ctx, o, 0.32, 0.38, 14, 0.36, 0.24, 16, C("#d9ff6b"))
+    box(ctx, o, 0.32, 0.38, 14, 0.36, 0.24, 16, C(tee?.shirt ?? "#d9ff6b"))
     box(ctx, o, 0.42, 0.44, 30, 0.16, 0.12, 4, C("#e9d9c4"))
-    flowerMark(ctx, P(o, 0.52, 0.62, 22), "#1b1522")
+    if (tee) {
+      const m = P(o, 0.52, 0.62, 22)
+      tee.mark.forEach((color, i) => px(ctx, m.x - 1 + i, m.y, color))
+    } else flowerMark(ctx, P(o, 0.52, 0.62, 22), "#1b1522")
   },
   sewing(ctx, o, w) {
     shadow(ctx, o, 0.05, 0.1, w - 0.1, 0.8)

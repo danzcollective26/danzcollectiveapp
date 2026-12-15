@@ -106,7 +106,7 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 ## Decorar el estudio
 
 - Cada sala abierta tiene **2 rincones de adorno** (18 en total), pegados a la pared del fondo. Se calculan solos (`studio/deco.ts`): nunca tapan un puesto, un sitio del equipo o de las visitas, y se comprueba que, con todos ocupados, ninguna baldosa se queda sin camino (test `tests/idle-studio-deco.test.ts`).
-- En **Estudio → Decorar** eliges sala, rincón y adorno. Hay 10 adornos de 300 a 400K Loops (planta, lámparas, vinilos, altavoz, tocadiscos, discos de oro y platino, vitrina, maniquí). Cambiarlo cuesta el precio del nuevo; quitarlo es gratis.
+- En **Estudio → Decorar** eliges sala, rincón y adorno. Hay 13 adornos de 300 a 400K Loops (planta, lámparas, vinilos, altavoz, tocadiscos, discos de oro y platino, vitrina, maniquí y 3 maniquís con las camisetas reales Tracks & Cocktails, Club House y Disco Culture, marcados «Merch real»). Cambiarlo cuesta el precio del nuevo; quitarlo es gratis.
 - Es solo estética: no da producción. Hay un logro por decorar 6 rincones.
 - La decoración se guarda en `danz-idle-meta-v1` (`deco`) y **se conserva al irse de gira**, igual que el look y la pared.
 

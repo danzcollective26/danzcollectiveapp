@@ -88,7 +88,7 @@ function decoThumb(item: DecoItem): string {
   const hit = thumbs.get(item.id)
   if (hit) return hit
   if (typeof document === "undefined") return ""
-  const src = furniSprite(item.kind, 1, 1, item.tint, 0).canvas
+  const src = furniSprite(item.kind, 1, 1, item.tint, item.extra ?? 0).canvas
   let url = src.toDataURL()
   try {
     // Recorta el aire transparente para que el adorno llene la miniatura.
@@ -1369,6 +1369,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                     <li key={item.id}>
                       <img src={decoThumb(item)} alt="" />
                       <span>{item.name}</span>
+                      {item.merch && <em className="hs-deco-merch">Merch real</em>}
                       <button type="button" disabled={here || state.currency < item.cost} onClick={() => placeDeco(decoSpotId, item.id)}>
                         {here ? <PixelIcon name="check" size={14} /> : <><PixelIcon name="coin" size={12} />{fmt(item.cost)}</>}
                       </button>

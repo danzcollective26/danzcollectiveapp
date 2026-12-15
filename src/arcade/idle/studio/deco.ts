@@ -4,7 +4,7 @@
  */
 import { buildGrid, COLS, ROWS, SPAWN_TILE, ZONES, type FurniKind } from "./layout.ts"
 
-export type DecoItem = { id: string; kind: FurniKind; name: string; cost: number; tint?: string }
+export type DecoItem = { id: string; kind: FurniKind; name: string; cost: number; tint?: string; extra?: number; merch?: boolean }
 
 export const DECO_ITEMS: DecoItem[] = [
   { id: "plant", kind: "plant", name: "Planta", cost: 300 },
@@ -14,8 +14,11 @@ export const DECO_ITEMS: DecoItem[] = [
   { id: "speaker", kind: "speaker", name: "Altavoz", cost: 3_000 },
   { id: "turntable", kind: "turntable", name: "Tocadiscos", cost: 8_000 },
   { id: "gold", kind: "goldstand", name: "Disco de oro", cost: 20_000 },
+  { id: "tee-tc", kind: "mannequin", name: "Tracks & Cocktails Tee", cost: 40_000, extra: 1, merch: true },
   { id: "trophies", kind: "trophies", name: "Vitrina de trofeos", cost: 60_000 },
+  { id: "tee-ch", kind: "mannequin", name: "Club House Tee", cost: 90_000, extra: 2, merch: true },
   { id: "platinum", kind: "platinum", name: "Disco de platino", cost: 150_000 },
+  { id: "tee-dc", kind: "mannequin", name: "Disco Culture Tee", cost: 250_000, extra: 3, merch: true },
   { id: "mannequin", kind: "mannequin", name: "Maniquí", cost: 400_000 },
 ]
 
