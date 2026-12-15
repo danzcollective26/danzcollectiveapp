@@ -9,16 +9,16 @@ export function bakeClubPeople(scene:Phaser.Scene,accent:string){
     const texture=scene.textures.createCanvas(`club-${role}-${frame}`,96,112)!,c=texture.getContext(),step=frame?3:-3
     c.translate(48,48)
     c.fillStyle='#0007';c.beginPath();c.ellipse(0,43,25,8,0,0,Math.PI*2);c.fill()
-    if(role==='security'){
     box(c,-14,19,12,24+step,4,'#0d1b25');box(c,3,19,12,24-step,4,'#172a34')
     box(c,-17,39+step,18,8,3,'#a8b3a3');box(c,3,39-step,18,8,3,'#bac5af');box(c,-16,43+step,17,3,1,'#101c24');box(c,4,43-step,17,3,1,'#101c24')
-    const cloth=c.createLinearGradient(-25,-7,25,30);cloth.addColorStop(0,'#5a6459');cloth.addColorStop(.45,'#303e3e');cloth.addColorStop(1,'#15272d')
+    const cloth=c.createLinearGradient(-25,-7,25,30);cloth.addColorStop(0,role==='security'?'#5a6459':'#65847d');cloth.addColorStop(.45,role==='security'?'#303e3e':'#314c50');cloth.addColorStop(1,'#15272d')
     box(c,-23,-6,46,36,9,cloth)
     box(c,-31,-3,12,29+step,5,'#24373c');box(c,19,-3,12,29-step,5,'#405449')
     circle(c,-25,25+step,6,'#c3916c');circle(c,25,25-step,6,'#d6a37a')
     box(c,-30,7,10,5,1,accent);box(c,20,7,10,5,1,accent)
-    box(c,-9,6,18,7,1,'#cfdbc0');c.fillStyle='#263b32';c.font='bold 4px Arial';c.textAlign='center';c.fillText('SECURITY',0,11)
+    box(c,-9,6,18,7,1,'#cfdbc0');c.fillStyle='#263b32';c.font='bold 4px Arial';c.textAlign='center';c.fillText(role==='security'?'SECURITY':'CREW',0,11)
     box(c,-21,25,42,5,2,'#10232b');box(c,-4,25,8,5,1,'#9eac93')
+    if(role==='security'){
       circle(c,0,-17,21,'#141e24');const skin=c.createLinearGradient(-18,-35,18,5);skin.addColorStop(0,'#e2b58d');skin.addColorStop(.5,'#ce976e');skin.addColorStop(1,'#986346');box(c,-18,-33,36,42,14,skin)
       circle(c,-18,-13,4,'#be885f');circle(c,18,-13,4,'#be885f')
       c.fillStyle='#282825';c.beginPath();c.ellipse(0,-28,18,10,0,Math.PI,Math.PI*2);c.fill();box(c,-17,-31,34,7,4,'#252b29')
@@ -28,23 +28,8 @@ export function bakeClubPeople(scene:Phaser.Scene,accent:string){
       c.strokeStyle='#d2d7b1';c.lineWidth=1;c.beginPath();c.moveTo(-9,2);c.lineTo(9,2);c.stroke()
       box(c,21,13,15,22,2,'#e9dab5');c.fillStyle='#7d7359';c.fillRect(24,18,9,1);c.fillRect(24,22,6,1);c.strokeStyle='#a45e4d';c.strokeRect(24,27,9,4)
     }else{
-      // Yeppo as approved on 15/12/2026: lime ring petals, pearly face, tube limbs, white gloves.
-      const lime=c.createLinearGradient(-30,-45,30,30);lime.addColorStop(0,'#efffa8');lime.addColorStop(.5,'#d4f56a');lime.addColorStop(1,'#a9d84a')
-      const pearl=c.createRadialGradient(-4,-22,2,0,-17,13);pearl.addColorStop(0,'#ffffff');pearl.addColorStop(.65,'#f2f1ea');pearl.addColorStop(1,'#cfcfc4')
-      c.lineCap='round';c.lineJoin='round';c.strokeStyle=lime;c.lineWidth=5
-      c.beginPath();c.moveTo(-5,8);c.quadraticCurveTo(-9,24,-11-step,38);c.moveTo(5,8);c.quadraticCurveTo(9,24,11-step,38);c.stroke()
-      c.beginPath();c.moveTo(-13,0);c.quadraticCurveTo(-26,4,-27,15+step);c.moveTo(13,0);c.quadraticCurveTo(26,4,27,15-step);c.stroke()
-      for(const [x,y,r] of [[-27,17+step,5.5],[27,17-step,5.5]] as const){circle(c,x,y,r,pearl);c.lineWidth=1.6;c.strokeStyle='#b9e35a';c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke()}
-      for(const [x,y] of [[-13-step,41],[13-step,41]] as const){c.fillStyle=pearl;c.beginPath();c.ellipse(x,y,8,4.2,0,0,Math.PI*2);c.fill();c.lineWidth=1.6;c.strokeStyle='#b9e35a';c.stroke()}
-      c.save();c.shadowColor='#d4f56a';c.shadowBlur=8;c.strokeStyle=lime;c.lineWidth=4.6
-      for(let n=0;n<6;n++){const a=n*Math.PI/3-Math.PI/2;c.beginPath();c.arc(Math.cos(a)*15,-17+Math.sin(a)*15,11,0,Math.PI*2);c.stroke()}
-      c.restore()
-      circle(c,0,-17,12.5,pearl)
-      c.fillStyle='#ffffffd9';c.beginPath();c.ellipse(-5,-23,4,2.4,-.5,0,Math.PI*2);c.fill()
-      c.fillStyle='#c8ef6a99';c.beginPath();c.ellipse(-8.5,-13,2.6,1.8,0,0,Math.PI*2);c.ellipse(8.5,-13,2.6,1.8,0,0,Math.PI*2);c.fill()
-      c.fillStyle='#121212';c.beginPath();c.ellipse(-4.3,-19,1.8,2.7,0,0,Math.PI*2);c.ellipse(4.3,-19,1.8,2.7,0,0,Math.PI*2);c.fill()
-      circle(c,-3.6,-20.2,.75,'#fff');circle(c,5,-20.2,.75,'#fff')
-      c.strokeStyle='#121212';c.lineWidth=1.6;c.beginPath();c.moveTo(-4.5,-12.5);c.quadraticCurveTo(0,-8.5,4.5,-12.5);c.stroke()
+      for(let n=0;n<6;n++){const a=n*Math.PI/3;circle(c,Math.cos(a)*18,-15+Math.sin(a)*18,13,'#11282d');circle(c,Math.cos(a)*17,-17+Math.sin(a)*17,11,accent)}
+      circle(c,0,-17,19,accent);box(c,-15,-25,30,14,6,'#19333b');box(c,-10,-22,5,6,1,'#e9ffdf');box(c,5,-22,5,6,1,'#e9ffdf');c.strokeStyle='#284135';c.lineWidth=2;c.beginPath();c.moveTo(-6,-5);c.quadraticCurveTo(0,0,7,-5);c.stroke()
     }
     texture.refresh()
   }
