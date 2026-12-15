@@ -26,7 +26,7 @@ function SpecialMark({ special }: { special?: GrooveSpecial }) {
   return <>
     {special === 'freeze' && <path d="M0-49V49M-42-24 42 24M-42 24 42-24" stroke="#e9fdff" strokeWidth="2.5" opacity=".7"/>}
     {special === 'combo' && <><circle r="53" fill="none" stroke="#ffe69a" strokeWidth="5" strokeDasharray="12 5"/><text y="-30" textAnchor="middle" fill="#fff0ad" stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize="22" fontWeight="900">×2</text></>}
-    {special === 'split' && <><path d="M-44-26 44 26M-44 26 44-26" stroke="#9af5d0" strokeWidth="5"/><circle r="53" fill="none" stroke="#9af5d0" strokeWidth="3"/></>}
+    {special === 'split' && <><path d="M-44-26 44 26M-44 26 44-26" stroke="#f3c46a" strokeWidth="5"/><circle r="53" fill="none" stroke="#f3c46a" strokeWidth="3"/></>}
   </>
 }
 function DirectionCue({ disc, game }: { disc: GrooveDisc; game: GrooveState }) {
@@ -62,7 +62,7 @@ function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: bool
   const left = target - now, live = Math.abs(left) <= scratch.window
   const warmup = scratchWarmup(game)
   const beatPulse = calm ? 0 : Math.pow(1 - (game.elapsed % game.beatMs) / game.beatMs, 3)
-  const judgementColor = game.judgement === 'PERFECTO' ? '#ffd23f' : game.judgement.startsWith('BIEN') ? '#9ff0ff' : '#ffb37a'
+  const judgementColor = game.judgement === 'PERFECTO' ? '#ffd27a' : game.judgement.startsWith('BIEN') ? '#f3e6c8' : '#e07a52'
   const color = (dir: SwipeDirection) => GROOVE_COLORS[SWIPE_DIRECTIONS.indexOf(dir)]
   return <g className="gn-scratch gn-pad" data-turns={scratch.turns} data-pattern={scratch.pattern} data-target={target} data-dir={step.dir} data-live={live}>
     <g transform="translate(320 100)">
@@ -379,7 +379,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     <div ref={screen.panel} data-weapon={game.weapon} data-stage={stage} data-effects={preferences.effects} data-style={preferences.style} className={`gn-panel${screen.active ? ' gn-immersive' : ''}`} data-status={game.status} data-mode={game.mode} data-elapsed={game.elapsed.toFixed(1)}>
       <audio ref={musicElement} className="gn-music-audio" preload="none" controlsList="nodownload noremoteplayback" hidden />
       {screen.active && <ArcadeLaunch game="groove" mode={game.mode} running={running} onPlay={play} startDisabled={Boolean(song && musicAccess.status !== 'ready')} notice={musicNotice} onExit={()=>{screen.leave();onBack()}} onModeChange={chooseMode} onDestruction={()=>{pause();setDestructionOpen(true);screen.leave()}}><button type="button" className="outline-btn" onClick={toggleSound} aria-pressed={!muted}>{muted?'SONIDO OFF':'SONIDO ON'}</button><SelectionReel compact label="Música de Groove" choices={GROOVE_MUSIC_CHOICES} value={musicId} onChange={chooseMusic}/><p className="gn-music-note">Los temas necesitan sesión e Internet. Ensayo funciona sin conexión. Cambiar de tema inicia otra sesión.</p></ArcadeLaunch>}
-      <div className="gn-top"><span>GROOVE NINJA <small>{game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'}</small><small className="gn-track-name" aria-label="Música de la sesión" title={song?.artist} data-track={musicId}>{song?.title ?? 'ENSAYO'} · {Math.round(60_000 / game.beatMs)} BPM{muted ? ' · SILENCIO' : ''}</small></span>{screen.active && <button type="button" onClick={() => { screen.leave(); onBack() }} className="outline-btn">SALIR DEL JUEGO ↗</button>}</div>
+      <div className="gn-top"><span>GROOVE NINJA <small>{game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'}</small><small className="gn-track-name" aria-label="Música de la sesión" title={song?.artist} data-track={musicId}>{song?.title ?? 'ENSAYO'} · {Math.round(60_000 / game.beatMs)} BPM{muted ? ' · MUDO' : ''}</small></span>{screen.active && <button type="button" onClick={() => { screen.leave(); onBack() }} className="outline-btn">SALIR DEL JUEGO ↗</button>}</div>
       <div className="gn-hud" aria-label="Marcador de Groove Ninja">
         <span className="gn-score"><i className="gn-hud-vinyl" aria-hidden="true"/><span>PUNTUACIÓN<strong data-testid="groove-score">{String(game.score).padStart(5, '0')}</strong></span></span>
         <span>COMBO<strong className="gn-combo">×{grooveMultiplier(game.combo)} <small>{game.doubleUntil > game.elapsed ? `×2 LISTO · ${Math.ceil((game.doubleUntil-game.elapsed)/1000)}s` : game.strokeDoubleUntil > game.elapsed ? 'CORTE ×2' : `${game.combo} SEGUIDOS`}</small></strong></span>
@@ -460,7 +460,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
                 return i % 4 === 0 ? <text key={i} className="gn-music-note" transform={`translate(${x} ${y}) rotate(${i * 25 + age * 75})`} fill={spark.color} stroke="#1b1008" strokeWidth="2" paintOrder="stroke" fontSize="24" fontWeight="900">{i % 8 ? '♫' : '♪'}</text>
                   : flat && <polygon key={i} points="0,-9 7,5 -6,7" transform={`translate(${x} ${y}) rotate(${i * 47 + age * 540}) scale(${1.4 - age * .6})`} fill={i % 2 ? spark.color : '#1b1420'} stroke={i % 2 ? '#fff' : spark.color} strokeWidth="1.5"/>
               })}</g>
-              <text y={-28 - age * 55} textAnchor="middle" fill={spark.precise ? '#d9ff6b' : spark.color} stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>
+              <text y={-52 - age * 70} transform={calm ? undefined : `scale(${1 + .35 * Math.max(0, 1 - age * 6)})`} textAnchor="middle" fill={spark.precise ? '#ffd27a' : spark.color} stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>
             </g>
           })}
           {hurtFade > 0 && <rect className="gn-hurt" width="640" height="760" fill="url(#gn-hurt)" opacity={(calm ? .4 : .8) * hurtFade} pointerEvents="none"/>}

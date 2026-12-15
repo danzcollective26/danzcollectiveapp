@@ -170,7 +170,7 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
    if(t.hp>0){armour=true;s.popups.push({id:++s.id,x:t.x,y:t.y-t.radius,text:`BLINDAJE ${t.hp}`,color:'#dfe4e8',born:s.elapsed,big:false});return true}
    broken++;s.destroyed++;s.combo++;s.best=Math.max(s.best,s.combo)
    const points=destructionScore(t.kind,s.combo);earned+=points
-   s.popups.push({id:++s.id,x:t.x,y:t.y,text:`+${points}`,color:t.kind==='gold'?'#ffd76a':LABELS[t.layer],born:s.elapsed,big:t.kind!=='vinyl'})
+   s.popups.push({id:++s.id,x:t.x,y:t.y,text:`+${points}`,color:t.kind==='gold'?'#ffe9a8':'#ffd27a',born:s.elapsed,big:t.kind!=='vinyl'})
    // Two halves fly apart across the shot direction, keeping the disc's own momentum.
    const across=aim+Math.PI/2,push=170
    for(const side of [-1,1] as const)s.debris.push({id:++s.id,x:t.x,y:t.y,vx:t.vx*.4+Math.cos(across)*push*side,vy:Math.min(t.vy,0)*.3-160+Math.sin(across)*push*side,angle:aim*180/Math.PI,spin:t.spinV+side*260,born:s.elapsed,layer:t.layer,kind:t.kind,radius:t.radius,side})

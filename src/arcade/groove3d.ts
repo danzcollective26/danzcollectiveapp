@@ -498,8 +498,10 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
         h.position.copy(world(x, y, 0)); h.rotation.set(0, 0, -cut.angle * Math.PI / 180); h.scale.setScalar(cut.size)
         h.children.forEach(m => {
           const sign = m.name === 'a' ? 1 : -1
-          m.position.set(sign * 30 * t, sign * (4 + t * 210), sign * 24 * t)
-          m.rotation.set(sign * t * 3.4, sign * t * 1.2, sign * t * 1.6)
+          // A snap: most of the gap opens in the first ~60 ms, then the halves keep drifting and tumbling.
+          const snap = calm ? t * 4 : 1 - Math.exp(-t * 14)
+          m.position.set(sign * (30 * t + 10 * snap), sign * (4 + 90 * snap + 150 * t), sign * (24 * t + 12 * snap))
+          m.rotation.set(sign * (1.1 * snap + t * 3), sign * (.4 * snap + t * 1.2), sign * (.5 * snap + t * 1.6))
         })
       } else if (h) { scene.remove(h); halves.delete(cut.id) }
 
@@ -541,7 +543,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       if (!g) { g = new THREE.Mesh(streakGeo, streakMat.clone()); g.renderOrder = 5; scene.add(g); glints.set(cut.id, g) }
       const f = t / GLINT_MS
       g.position.copy(world(cut.x, cut.y, 46)); g.rotation.set(0, 0, -cut.angle * Math.PI / 180)
-      g.scale.set(R * cut.size * (3.2 + f * 2), (calm ? 14 : 30) * (1 - f * .5), 1)
+      g.scale.set(R * cut.size * (3.6 + f * 2.4), (calm ? 8 : 14) * (1 - f * .6), 1)
       ;(g.material as THREE.MeshBasicMaterial).opacity = (calm ? .5 : 1) * (1 - f)
     }
 
