@@ -206,6 +206,22 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
     crane.add(box(70,8,110,yellow,0,150,0,1),box(260,8,10,yellow,-60,162,0,1),box(10,30,10,yellow,0,180,0,1))
     const beacon=mesh(new THREE.SphereGeometry(3,8,6),neonMaterial('#ff4b4b',glow),-188,166,0);crane.add(beacon);scene.add(crane)
   }
+  if(track.id==='ocho'&&clearOfRoad(track,500,495,40)){
+    // A giant neon 8 in the lower lobe, turning slowly over the crossing.
+    const eight=new THREE.Group();eight.position.copy(point(500,495))
+    eight.add(box(30,6,30,steel,0,3,0,1.5),mesh(new THREE.CylinderGeometry(2,2,40,8),steel,0,20,0))
+    const sign=new THREE.Group();sign.position.y=78
+    for(const [y,r] of [[-19,20],[19,16]] as const){const ring=mesh(new THREE.TorusGeometry(r,3.2,10,40),tube,0,y,0);ring.castShadow=false;sign.add(ring)}
+    eight.add(sign);spin.push(sign);scene.add(eight)
+  }
+  if(track.id==='cuesta'&&clearOfRoad(track,905,560,30)){
+    // A wind turbine on the hill corner; its rotor turns (still with reduced motion off).
+    const white=new THREE.MeshStandardMaterial({color:'#eef1ec',roughness:.5}),turbine=new THREE.Group();turbine.position.copy(point(905,560))
+    turbine.add(mesh(new THREE.CylinderGeometry(2.4,4.2,130,10),white,0,65,0),box(14,9,9,white,0,132,0,2))
+    const rotor=new THREE.Group();rotor.position.set(8,132,0);rotor.rotation.y=Math.PI/2;rotor.userData.rotor=true
+    for(let n=0;n<3;n++){const blade=box(3,48,1.4,white,0,24,0,.6),arm=new THREE.Group();arm.rotation.z=n*Math.PI*2/3;arm.add(blade);rotor.add(arm)}
+    rotor.add(mesh(new THREE.SphereGeometry(3.6,10,8),tube,0,0,0));turbine.add(rotor);spin.push(rotor);scene.add(turbine)
+  }
   if(track.id==='backstage'){
     // A lighting truss with four moving heads sweeping the infield, and stacks of flightcases.
     const spot=[[90,180],[85,250]].find(([x,z])=>clearOfRoad(track,x,z,60))
@@ -768,7 +784,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       if(at&&show){const g=projectTrack(courseOf(s),at,ghostProgress);ghostProgress=g.progress;const lift=heightAt(courseOf(s),g.progress);ghost.root.position.set(at.x-500,5.2+lift,at.y-360);ghost.root.rotation.y=-at.angle;ghost.label.position.set(at.x-500,50+lift,at.y-360)}
     }else if(ghost){ghost.root.visible=ghost.label.visible=false}
     if(!reduced.matches){pads.spinners.forEach(d=>{d.rotation.y=now*.0024*(d.userData.platter as number)});pads.flashes.forEach(m=>{m.map!.offset.x=-now*.0016})}
-    if(!reduced.matches){venueArt.sea.offset.set(now*.000006,now*.000004);landmarks?.spin.forEach((o,i)=>{if(o instanceof THREE.Mesh&&o.geometry.type==='PlaneGeometry'){const map=(o.material as THREE.MeshStandardMaterial).map;map?.offset.set(now*.00004,0)}else if(o.userData.bob!==undefined){o.position.y=o.userData.bob+Math.sin(now*.0012)*1.6;o.rotation.x=Math.sin(now*.0009)*.012}else if(o.userData.sweep){o.rotation.y=now*.0011+i*Math.PI/2;o.rotation.z=.45+Math.sin(now*.0017+i)*.25}else o.rotation.y=now*(i%2?.0009:.0021)})}
+    if(!reduced.matches){venueArt.sea.offset.set(now*.000006,now*.000004);landmarks?.spin.forEach((o,i)=>{if(o instanceof THREE.Mesh&&o.geometry.type==='PlaneGeometry'){const map=(o.material as THREE.MeshStandardMaterial).map;map?.offset.set(now*.00004,0)}else if(o.userData.bob!==undefined){o.position.y=o.userData.bob+Math.sin(now*.0012)*1.6;o.rotation.x=Math.sin(now*.0009)*.012}else if(o.userData.rotor){o.rotation.z=now*.0016}else if(o.userData.sweep){o.rotation.y=now*.0011+i*Math.PI/2;o.rotation.z=.45+Math.sin(now*.0017+i)*.25}else o.rotation.y=now*(i%2?.0009:.0021)})}
     if(celebration){
       if(s.cars[0].finishedAt===null)celebrated=false
       else if(!celebrated){celebrated=true;if(!reduced.matches)celebration.fire(new THREE.Vector3(s.cars[0].x-500,5,s.cars[0].y-360),now)}
