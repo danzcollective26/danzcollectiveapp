@@ -1220,3 +1220,15 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** la fuente nueva añade 10 KB al precache; en el primer arranque sin caché se ve la fuente de reserva hasta que carga.
 - **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría CPU ×4 (Madrid ~54 fps, Pekín ~54 fps, con ruido) y capturas. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM28.
+
+### MM29 · MIKE&MONEY · dragón legible, Pekín cálido y segunda opinión del experto (15/12/2026)
+- **Petición:** «Mola, sigamos».
+- **Antes:** el dragón jefe de Pekín se dibujaba bajo los edificios, con el cuerpo amontonado; Pekín se veía gris sobre gris; los bocadillos eran anchos y el cartel de barrio podía pisar el de situación.
+- **Cambio:**
+  - Dragón: vuela por encima de tejados y personajes (cuerpo y luego cabeza), un 30 % más grande, sombra desplazada en el suelo y cuerpo que sigue a la cabeza por distancia (cada 7 unidades), así no se amontona al girar.
+  - Pekín: losas y ladrillo con tinte rojo cálido y más color; brillo de cielo rojizo en vez de azul.
+  - Bocadillos con ancho máximo 180 (antes 230); el cartel de barrio espera a que se vaya el de situación o jefe.
+- **Segunda opinión del experto (simulado):** global 6/10 (antes 5). Interfaz 7, efectos 6, personajes 6,5. Sigue señalando la perspectiva mezclada (coches vectoriales vistos desde arriba y fachadas de frente) y el tamaño de los personajes.
+- **No aplicado:** agrandar a Mike (se pidió cuidar la proporción) y volver a renderizar los coches en Blender (trabajo grande; propuesto).
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid ~48 fps, Pekín ~52 fps; una primera medida dio 40/42 por ruido) y capturas del dragón y de Pekín. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM29.

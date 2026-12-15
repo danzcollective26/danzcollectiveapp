@@ -191,6 +191,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       tx.drawImage(groundImg, i * size, 0, size, size, 0, 0, size, size)
       // Golden-hour sun on the paving: warm soft light, and the asphalt lifted out of pure black.
       tx.globalCompositeOperation = 'soft-light'; tx.fillStyle = 'rgba(255,170,96,0.55)'; tx.fillRect(0, 0, size, size)
+      // Beijing paving leans warm red and gold instead of grey.
+      if (name === 'losa' || name === 'ladrillo') { tx.fillStyle = 'rgba(210,70,48,0.45)'; tx.fillRect(0, 0, size, size) }
       tx.globalCompositeOperation = 'screen'; tx.fillStyle = name === 'asfalto' ? 'rgba(52,42,46,1)' : 'rgba(40,26,20,1)'; tx.fillRect(0, 0, size, size)
       // Paving is a backdrop, not the star: halve its contrast towards its own mean and take some colour out.
       if (name !== 'asfalto' && name !== 'cesped') {
@@ -201,7 +203,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         for (let k = 0; k < d.length; k += 4) {
           let R = r + (d[k] - r) * 0.55, G = gg + (d[k + 1] - gg) * 0.55, B = b + (d[k + 2] - b) * 0.55
           const l = 0.3 * R + 0.59 * G + 0.11 * B
-          d[k] = l + (R - l) * 0.72; d[k + 1] = l + (G - l) * 0.72; d[k + 2] = l + (B - l) * 0.72
+          const sat = name === 'losa' || name === 'ladrillo' ? 0.95 : 0.72
+          d[k] = l + (R - l) * sat; d[k + 1] = l + (G - l) * sat; d[k + 2] = l + (B - l) * sat
         }
         tx.putImageData(px, 0, 0)
       }
@@ -429,7 +432,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     }
     for (const e of g.enemies) {
       if (!inView(e.x, e.y, e.r + 60)) continue
-      ds.push({ y: e.state === 'segment' ? -1e9 + e.y : e.y, draw: () => enemy(e, g, anim, light) })
+      // The dragon flies: its body and head are drawn over the rooftops, head last.
+      ds.push({ y: e.boss === 'dragon' ? (e.state === 'segment' ? 1e9 - (e.segment ?? 0) : 2e9) : e.y, draw: () => enemy(e, g, anim, light) })
     }
     for (const o of orbiters(g)) {
       if (o.kind === 'guarda') ds.push({ y: o.y, draw: () => { const f = reduced ? 0 : Math.floor(now / 75) % WALK_FRAMES; blit(blitFor(`g|${f}|${castReady() ? 3 : 2}`, 0.6, o.x < m.x, 15, () => castSprite('guarda', f, D3) ?? guardSprite(f)), o.x, o.y + 14) } })
@@ -516,7 +520,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -9); ctx.lineTo(-2, 0); ctx.lineTo(-6, 9); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore()
     }
     if (banner) bossBanner(dt)
-    if (barrioToast) districtToast(dt)
+    if (barrioToast && !banner) districtToast(dt)
     comboMeter(dt)
     for (const f of fx) if (f.kind === 'flash') { ctx.globalAlpha = Math.max(0, 0.6 * (1 - f.t / f.life)); ctx.fillStyle = f.color; ctx.fillRect(0, 0, cssW, cssH); ctx.globalAlpha = 1 }
     for (let i = fx.length - 1; i >= 0; i--) if (fx[i].t >= fx[i].life) fx.splice(i, 1)
@@ -1069,8 +1073,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   function boss(e: Enemy, g: Game, anim: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
     const hit = e.flash > 0
     if (e.state === 'segment' && bossesReady()) {
-      const odd = (e.segment ?? 0) % 2, frame = reduced ? 0 : Math.floor(anim / 110 + (e.segment ?? 0)) % 4, k = e.r / 22
+      const odd = (e.segment ?? 0) % 2, frame = reduced ? 0 : Math.floor(anim / 110 + (e.segment ?? 0)) % 4, k = e.r / 22 * 1.3
       const b = blitFor(`bs|${odd}|${frame}|${e.r}`, k, false, e.r * 0.9, () => bossSprite(odd ? 'seg-b' : 'seg-a', frame, 1)!)
+      ctx.globalAlpha = 0.35; ctx.drawImage(soft('#000000', 0.7), e.x - e.r * 1.2, e.y + e.r * 1.6, e.r * 2.4, e.r * 0.9); ctx.globalAlpha = 1
       blitLit(b, e.x, e.y + e.r * 0.55, e.r)
       if (hit) flashBlit(b, e.x, e.y + e.r * 0.55)
       return
@@ -1093,8 +1098,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (e.boss === 'dragon' && bossesReady()) {
       // The 3D head faces screen-right; mirror it when heading left so the light stays on top.
       const a = Math.atan2(e.vy, e.vx), r = e.r, left = Math.cos(a) < 0, frame = reduced ? 1 : Math.floor(anim / 120) % 4
-      const s = dragonSprite(frame, r / 34)
-      shadow(e.x, e.y + r * 0.6, r * 1.3)
+      const s = dragonSprite(frame, r / 34 * 1.3)
+      ctx.globalAlpha = 0.4; ctx.drawImage(soft('#000000', 0.7), e.x - r * 1.5, e.y + r * 1.5, r * 3, r * 1.1); ctx.globalAlpha = 1
       if (s) {
         ctx.save(); ctx.translate(e.x, e.y - 6); ctx.rotate(left ? a - Math.PI : a); if (left) ctx.scale(-1, 1)
         ctx.drawImage(s.canvas, -s.ax, -s.ay, s.w, s.h)
@@ -1263,7 +1268,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     }
     // Sky: golden-hour sun from the top left in Madrid, a cold blue winter dusk in Beijing.
     { const pek = g.city.id === 'pekin', key = `${lw}x${lh}${pek}`
-      if (skyKey !== key) { skyKey = key; skyGrad = bx.createLinearGradient(0, 0, lw * 0.7, lh); skyGrad.addColorStop(0, pek ? 'rgba(120,160,255,0.22)' : 'rgba(255,150,60,0.30)'); skyGrad.addColorStop(0.55, 'rgba(0,0,0,0)') }
+      if (skyKey !== key) { skyKey = key; skyGrad = bx.createLinearGradient(0, 0, lw * 0.7, lh); skyGrad.addColorStop(0, pek ? 'rgba(255,96,64,0.22)' : 'rgba(255,150,60,0.30)'); skyGrad.addColorStop(0.55, 'rgba(0,0,0,0)') }
       bx.globalAlpha = 1; bx.fillStyle = skyGrad!; bx.fillRect(0, 0, lw, lh) }
     if (!reduced) {
       const pekin = g.city.id === 'pekin'
@@ -1315,7 +1320,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     } else {
       // Long lines (legends) wrap onto two rows and the bubble stays inside the screen.
       ctx.font = '400 14px "MM Display", Arial'
-      const lines = wrap(f.text ?? '', 230), w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18, h = 12 + lines.length * 15
+      const lines = wrap(f.text ?? '', 180), w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18, h = 12 + lines.length * 15
       const half = w / 2 * pop, x = Math.min(Math.max(f.x, viewL + half + 6), viewR - half - 6), tail = Math.max(-w / 2 + 14, Math.min(w / 2 - 14, f.x - x))
       ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop)
       ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5

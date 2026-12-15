@@ -417,7 +417,7 @@ function updateBoss(g: Game, e: Enemy, dist: number, byId: Map<number, Enemy>) {
   if (e.state === 'segment') {
     const head = e.leader ? byId.get(e.leader) : undefined
     if (!head || head.hp <= 0) { e.hp = 0; return }
-    const p = g.dragonPath[Math.min(g.dragonPath.length - 1, (e.segment ?? 1) * 7)]
+    const p = g.dragonPath[Math.min(g.dragonPath.length - 1, (e.segment ?? 1) * 4)]
     e.x = p.x; e.y = p.y
     return
   }
@@ -448,7 +448,8 @@ function updateBoss(g: Game, e: Enemy, dist: number, byId: Map<number, Enemy>) {
     const speed = angry ? 205 : 150, a = Math.atan2(m.y - e.y, m.x - e.x) + Math.sin(e.age * 2.2) * 0.8
     e.vx = Math.cos(a) * speed; e.vy = Math.sin(a) * speed
     e.x = clamp(e.x, 40, MAP - 40); e.y = clamp(e.y, 40, MAP - 40)
-    g.dragonPath.unshift({ x: e.x, y: e.y }); g.dragonPath.length = 200
+    // The body follows by distance, not by time, so it stays stretched out even when the head slows or turns.
+    { const last = g.dragonPath[0]; if (!last || Math.hypot(e.x - last.x, e.y - last.y) >= 7) { g.dragonPath.unshift({ x: e.x, y: e.y }); g.dragonPath.length = 200 } }
     if (e.cd <= 0) {
       e.cd = angry ? 2.6 : 3.4
       const n = angry ? 8 : 5
