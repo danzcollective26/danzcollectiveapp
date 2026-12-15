@@ -5,7 +5,7 @@ import {useId} from 'react'
 export type YeppoMood='neutral'|'smirk'|'wink'|'surprised'|'sleepy'|'eyebrow'
 const CX=97,CY=66,PETAL_R=18.5,PETAL_D=25
 const petals=Array.from({length:6},(_,i)=>{const a=(i*60-90)*Math.PI/180;return{x:+(CX+PETAL_D*Math.cos(a)).toFixed(2),y:+(CY+PETAL_D*Math.sin(a)).toFixed(2)}})
-export default function YeppoMascot({expression='smirk',interacting=false,pose='idle'}:{expression?:YeppoMood;interacting?:boolean;pose?:'idle'|'point'}){
+export default function YeppoMascot({expression='smirk',interacting=false,pose='idle',talking=false,framing='full'}:{expression?:YeppoMood;interacting?:boolean;pose?:'idle'|'point';talking?:boolean;framing?:'full'|'bust'}){
  const wink=expression==='wink'
  const sleepy=expression==='sleepy'
  const surprised=expression==='surprised'
@@ -15,7 +15,7 @@ export default function YeppoMascot({expression='smirk',interacting=false,pose='
  const lime=`yeppo-lime-${uid}`,pearl=`yeppo-pearl-${uid}`,glow=`yeppo-glow-${uid}`
  const limb={fill:'none',stroke:`url(#${lime})`,strokeWidth:9,strokeLinecap:'round' as const,strokeLinejoin:'round' as const}
  const glove={fill:`url(#${pearl})`,stroke:'#b9e35a',strokeWidth:3.2,strokeLinejoin:'round' as const}
- return <svg className={`yeppo-flower yeppo-character yeppo-expression-${expression}${pose==='point'?' yeppo-pose-point':''}`} viewBox="0 0 174 192" aria-hidden="true" focusable="false">
+ return <svg className={`yeppo-flower yeppo-character yeppo-expression-${expression}${pose==='point'?' yeppo-pose-point':''}${talking?' yeppo-talking':''}${framing==='bust'?' yeppo-bust':''}`} viewBox={framing==='bust'?'14 4 150 124':'0 0 174 192'} aria-hidden="true" focusable="false">
   <defs>
    <linearGradient id={lime} x1="0" y1="0" x2=".6" y2="1">
     <stop stopColor="#efffa8"/><stop offset=".45" stopColor="#d4f56a"/><stop offset="1" stopColor="#a9d84a"/>
@@ -51,15 +51,21 @@ export default function YeppoMascot({expression='smirk',interacting=false,pose='
    <g className="yeppo-petals" fill="none" stroke={`url(#${lime})`} strokeWidth="6.2">
     {petals.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={PETAL_R}/>)}
    </g>
-   <circle className="yeppo-face-core" cx={CX} cy={CY} r="20.5" fill={`url(#${pearl})`}/>
-   <g className="yeppo-cheeks" fill="#c8ef6a" opacity=".55"><ellipse cx={CX-14} cy={CY+6} rx="4" ry="3"/><ellipse cx={CX+14} cy={CY+6} rx="4" ry="3"/></g>
+   <circle className="yeppo-face-core" cx={CX} cy={CY} r="20.5" fill={`url(#${pearl})`} stroke="#e9f7c4" strokeWidth="1.2"/>
+   <ellipse className="yeppo-face-shine" cx={CX-8} cy={CY-10} rx="7" ry="4.2" fill="#fff" opacity=".9" transform={`rotate(-28 ${CX-8} ${CY-10})`}/>
+   <g className="yeppo-look">
+   <g className="yeppo-cheeks" fill="#c8ef6a" opacity=".6"><ellipse cx={CX-14} cy={CY+6} rx="4" ry="3"/><ellipse cx={CX+14} cy={CY+6} rx="4" ry="3"/></g>
+   <g className="yeppo-features" fill="#121212" stroke="#121212" strokeWidth="2.6" strokeLinecap="round">
+    {brow&&<path d="M83 53l9-4" fill="none"/>}
+    <g className="yeppo-eyes">{sleepy?<g fill="none"><path d="M85 62q4 3 8 0"/><path d="M101 62q4 3 8 0"/></g>
+     :<>{wink?<path d="M85 63q4 3 8 -1" fill="none"/>:<g className="yeppo-eye"><ellipse cx="89" cy="61.5" rx="2.9" ry="4.3" stroke="none"/><circle cx="90.1" cy="59.6" r="1.15" fill="#fff" stroke="none"/></g>}
+      <g className="yeppo-eye"><ellipse cx="105" cy="61.5" rx="2.9" ry="4.3" stroke="none"/><circle cx="106.1" cy="59.6" r="1.15" fill="#fff" stroke="none"/></g></>}</g>
+    <g className="yeppo-mouth">{surprised?<ellipse cx={CX} cy="74" rx="3" ry="4.2" fill="none"/>
+     :talking?<path d="M89.5 70.5q7.5 9 15 0Z" strokeWidth="1.6" strokeLinejoin="round"/>
+     :<path d={smirk||brow?'M90 71q8 7 15 -1':'M89 71q8 8 16 0'} fill="none"/>}</g>
+   </g>
+   {wink&&!talking&&<g className="yeppo-tongue"><path d="M98 75q5 1 5 5q-2 5-6 1Z" fill="#ff8f8f" stroke="#121212" strokeWidth="1.4"/></g>}
+   </g>
   </g>
-  <g className="yeppo-features" fill="#121212" stroke="#121212" strokeWidth="2.6" strokeLinecap="round">
-   {brow&&<path d="M83 53l9-4" fill="none"/>}
-   <g className="yeppo-eyes">{sleepy?<g fill="none"><path d="M85 62q4 3 8 0"/><path d="M101 62q4 3 8 0"/></g>
-    :<>{wink?<path d="M85 63q4 3 8 -1" fill="none"/>:<ellipse cx="89" cy="61.5" rx="2.6" ry="4" stroke="none"/>}<ellipse cx="105" cy="61.5" rx="2.6" ry="4" stroke="none"/></>}</g>
-   {surprised?<ellipse cx={CX} cy="74" rx="3" ry="4.2" fill="none"/>:<path d={smirk||brow?'M90 71q8 7 15 -1':'M89 71q8 8 16 0'} fill="none"/>}
-  </g>
-  {wink&&<g className="yeppo-tongue"><path d="M98 75q5 1 5 5q-2 5-6 1Z" fill="#ff8f8f" stroke="#121212" strokeWidth="1.4"/></g>}
  </svg>
 }

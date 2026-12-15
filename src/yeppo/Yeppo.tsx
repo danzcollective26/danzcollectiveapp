@@ -5,6 +5,7 @@ import {readYeppoEnabled,readYeppoSilencedUntil,YEPPO_PREFERENCE_EVENT} from './
 import YeppoFeedback from './YeppoFeedback'
 import YeppoMascot,{type YeppoMood} from './YeppoMascot'
 import YeppoMenu from './YeppoMenu'
+import YeppoSays from './YeppoSays'
 import YeppoArms,{pickArmTargets} from './YeppoArms'
 import {saveYeppoPreference} from './YeppoToggle'
 import {useAuth} from '../auth/AuthProvider'
@@ -38,6 +39,31 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
  const arrivalRef=useCallback((el:HTMLDivElement|null)=>setArrivalSvg(el?.querySelector('svg')??null),[])
  const avatarRef=useCallback((el:HTMLButtonElement|null)=>setAvatarSvg(el?.querySelector('svg')??null),[])
  const endPoke=useCallback(()=>setPokeTargets([]),[])
+ const [talking,setTalking]=useState(false)
+ const [thinking,setThinking]=useState(false)
+ const thinkTimer=useRef(0)
+ useEffect(()=>()=>window.clearTimeout(thinkTimer.current),[])
+ // Yeppo's eyes follow the finger or the mouse, then drift back to the centre.
+ useEffect(()=>{
+  if(!enabled||reducedMotion())return
+  const root=document.documentElement
+  let frame=0,back=0
+  const look=(event:PointerEvent)=>{
+   cancelAnimationFrame(frame)
+   frame=requestAnimationFrame(()=>{
+    const face=document.querySelector('.yeppo .yeppo-face-core')
+    if(!face)return
+    const box=face.getBoundingClientRect(),dx=event.clientX-(box.left+box.width/2),dy=event.clientY-(box.top+box.height/2)
+    const len=Math.hypot(dx,dy)||1,reach=Math.min(1,len/160)
+    root.style.setProperty('--yeppo-look-x',(dx/len*reach).toFixed(2))
+    root.style.setProperty('--yeppo-look-y',(dy/len*reach).toFixed(2))
+   })
+   window.clearTimeout(back)
+   back=window.setTimeout(()=>{root.style.setProperty('--yeppo-look-x','0');root.style.setProperty('--yeppo-look-y','0')},event.pointerType==='mouse'?4000:1600)
+  }
+  window.addEventListener('pointermove',look,{passive:true});window.addEventListener('pointerdown',look,{passive:true})
+  return()=>{cancelAnimationFrame(frame);window.clearTimeout(back);window.removeEventListener('pointermove',look);window.removeEventListener('pointerdown',look);root.style.removeProperty('--yeppo-look-x');root.style.removeProperty('--yeppo-look-y')}
+ },[enabled])
  const [tabVisible,setTabVisible]=useState(()=>!document.hidden)
  const [typingElsewhere,setTypingElsewhere]=useState(false)
  useEffect(()=>{
@@ -173,10 +199,16 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
   const phrase=value.trim().slice(0,300)
   if(!phrase)return
   const reply:GuideReply=yeppoGuide(phrase)
-  setChat(previous=>[...previous.slice(-8),{from:'visitor',text:phrase},{from:'yeppo',...reply}])
-  setQuestion('')
-  setExpression(reply.feedbackCategory==='error'?'eyebrow':'wink')
+  setChat(previous=>[...previous.slice(-8),{from:'visitor',text:phrase}])
+  setQuestion('');setThinking(true);setExpression('eyebrow')
   haptic('selection')
+  // A short "thinking" beat before answering, like a real chat partner.
+  window.clearTimeout(thinkTimer.current)
+  thinkTimer.current=window.setTimeout(()=>{
+   setThinking(false)
+   setChat(previous=>[...previous,{from:'yeppo',...reply}])
+   setExpression(reply.feedbackCategory==='error'?'eyebrow':'wink')
+  },reducedMotion()?0:550)
  }
  const submitQuestion=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();talk(question)}
  const openChat=()=>{haptic('tap');setExpression('smirk');setChatOpen(true);setVisible(false);setRoaming(false);setRoamDemo(false);setMenu(false);setPokeTargets([])}
@@ -200,10 +232,10 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
  if((welcome==='arrive'||welcome==='block')&&page==='inicio')return <>
    <aside className={`yeppo yeppo-arrival yeppo-arrival-${welcome}`} aria-label="Yeppo se presenta">
      <div className="yeppo-arrival-bubble" role="status" aria-live="polite">
-       <span key={`${welcome}-${blockTaps}`}>{welcome==='arrive'?'Ejem… ¿se puede? Hola. Soy Yeppo.':BLOCK_LINES[Math.min(blockTaps,BLOCK_LINES.length-1)]}</span>
+       <span key={`${welcome}-${blockTaps}`}><YeppoSays text={welcome==='arrive'?'Ejem… ¿se puede? Hola. Soy Yeppo.':BLOCK_LINES[Math.min(blockTaps,BLOCK_LINES.length-1)]} onTalking={setTalking}/></span>
        {welcome==='block'&&<div className="yeppo-arrival-actions"><button type="button" className="yeppo-arrival-hello" onClick={sayHello}>¡HOLA, YEPPO! 👋</button><button type="button" className="yeppo-arrival-skip" onClick={()=>setWelcome('off')}>Saltar</button></div>}
      </div>
-     <div ref={arrivalRef} className="yeppo-arrival-mascot"><YeppoMascot expression={welcome==='arrive'?'smirk':expression}/></div>
+     <div ref={arrivalRef} className="yeppo-arrival-mascot"><YeppoMascot expression={welcome==='arrive'?'smirk':expression} talking={talking}/></div>
    </aside>
    {welcome==='block'&&<YeppoArms mascot={arrivalSvg} targets={blockTargets} mode="block" onHandTap={tapHand} shake={blockTaps}/>}
  </>
@@ -228,18 +260,18 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
  </>
  const silenced=silencedUntil>now
  if(!visible&&!chatOpen)return <aside className={`yeppo yeppo-available${silenced?' yeppo-silenced':''}${menu?' yeppo-menu-open':''}`} aria-label="Yeppo">
-   <button type="button" className="yeppo-chat-launcher" onClick={()=>{haptic('tap');setMenu(x=>!x)}} aria-label="Yeppo: hablar o silenciar" aria-expanded={menu} aria-haspopup="menu"><YeppoMascot expression={silenced?'sleepy':'smirk'}/><span>{silenced?'ZZZ…':'YEPPO'}</span></button>
+   <button type="button" className="yeppo-chat-launcher" onClick={()=>{haptic('tap');setMenu(x=>!x)}} aria-label="Yeppo: hablar o silenciar" aria-expanded={menu} aria-haspopup="menu"><YeppoMascot expression={silenced?'sleepy':'smirk'} framing="bust"/>{silenced&&<span className="yeppo-zzz" aria-hidden="true">z<i>z</i><b>z</b></span>}</button>
    {menu&&<YeppoMenu onTalk={openChat} onTurnOff={turnOff} onClose={closeMenu}/>}
  </aside>
  if(chatOpen)return <aside className="yeppo yeppo-chat-shell" aria-label="Charla con Yeppo">
    <section className="yeppo-chat-dialog" role="dialog" aria-label="Hablar con Yeppo">
-    <header className="yeppo-chat-header"><span className="yeppo-chat-presence" key={chat.length}><YeppoMascot expression={expression}/></span><span>YEPPO <small>GUÍA DE DANZ · SIN IA GENERATIVA</small></span><button type="button" onClick={()=>setChatOpen(false)} aria-label="Cerrar charla con Yeppo">×</button></header>
+    <header className="yeppo-chat-header"><span className="yeppo-chat-presence" key={chat.length}><YeppoMascot expression={expression} talking={talking}/></span><span>YEPPO <small>GUÍA DE DANZ · SIN IA GENERATIVA</small></span><button type="button" onClick={()=>setChatOpen(false)} aria-label="Cerrar charla con Yeppo">×</button></header>
     {feedbackOpen?<YeppoFeedback page={page==='tu'?'cuenta':page} initialCategory={feedbackDraft.category} initialMessage={feedbackDraft.message} onClose={()=>setFeedbackOpen(false)}/>:<div className="yeppo-chat-messages" role="log" aria-live="polite">{chat.map((message,i)=><div key={i} className={message.from==='yeppo'?'yeppo-chat-reply':'yeppo-chat-question'}>
-      <p>{message.text}</p>
+      <p>{message.from==='yeppo'&&i>0&&i===chat.length-1?<YeppoSays key={i} text={message.text} onTalking={setTalking} speed={16}/>:message.text}</p>
       {message.destination&&<span className="yeppo-reply-point" aria-hidden="true"><YeppoMascot expression="wink" pose="point"/></span>}
       {message.destination&&onNavigate&&<button type="button" onClick={()=>{setChatOpen(false);onNavigate(message.destination!)}}>{message.label??'IR A SECCIÓN'} ↗</button>}
       {message.feedbackCategory&&<button type="button" onClick={()=>{setFeedbackDraft({category:message.feedbackCategory!,message:message.feedbackDraft??''});setFeedbackOpen(true)}}>REGISTRAR {message.feedbackCategory==='sugerencia'?'SUGERENCIA':'INCIDENCIA'} ↗</button>}
-    </div>)}</div>}
+    </div>)}{thinking&&<div className="yeppo-chat-reply yeppo-chat-thinking" aria-label="Yeppo está escribiendo"><span/><span/><span/></div>}</div>}
     {!feedbackOpen&&<div className="yeppo-chat-suggestions">{YEPPO_SUGGESTIONS.map(s=><button key={s} type="button" onClick={()=>talk(s)}>{s}</button>)}</div>}
     {!feedbackOpen&&<form className="yeppo-chat-form" onSubmit={submitQuestion}><label htmlFor="yeppo-question">Pregúntale algo a Yeppo</label><div><input id="yeppo-question" value={question} maxLength={300} autoComplete="off" onChange={e=>setQuestion(e.target.value)} placeholder="Fotos, juegos, sellos…" /><button type="submit" disabled={!question.trim()}>ENVIAR</button></div></form>}
     <button type="button" className="yeppo-walk-demo-launch" onClick={()=>previewWalk()}>🌸 VER A YEPPO PASEARSE ↗</button>
@@ -260,8 +292,8 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
    </div>
   </aside>
  return <><aside className={`yeppo${pokeTargets.length?' yeppo-poking':''}`} aria-label="Yeppo, la flor de DANZ">
-   <div className="yeppo-bubble"><span>{line}</span><button type="button" aria-label="Cerrar Yeppo" onClick={close}>×</button><button type="button" className="yeppo-bubble-talk" onClick={openChat}>PREGÚNTAME ↗</button></div>
-   <button ref={avatarRef} type="button" className="yeppo-avatar" aria-label="Opciones de Yeppo" aria-expanded={menu} aria-haspopup="menu" onClick={()=>{setMenu(x=>!x);setPokeTargets([])}}><YeppoMascot expression={expression}/><span>YEPPO</span></button>
+   <div className="yeppo-bubble"><span><YeppoSays text={line} onTalking={setTalking}/></span><button type="button" aria-label="Cerrar Yeppo" onClick={close}>×</button><button type="button" className="yeppo-bubble-talk" onClick={openChat}>PREGÚNTAME ↗</button></div>
+   <button ref={avatarRef} type="button" className="yeppo-avatar" aria-label="Opciones de Yeppo" aria-expanded={menu} aria-haspopup="menu" onClick={()=>{setMenu(x=>!x);setPokeTargets([])}}><YeppoMascot expression={expression} talking={talking}/><span>YEPPO</span></button>
    {menu&&<YeppoMenu onTalk={openChat} onTurnOff={turnOff} onClose={closeMenu}/>}
  </aside>
  {pokeTargets.length>0&&!menu&&<YeppoArms mascot={avatarSvg} targets={pokeTargets} mode="poke" onDone={endPoke}/>}
