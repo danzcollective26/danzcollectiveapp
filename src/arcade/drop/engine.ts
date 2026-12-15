@@ -7,20 +7,22 @@ export type DefenseType = 'altavoz' | 'luz' | 'barrera'
 export type EnemyType = 'waterparty' | 'guysong' | 'tentacion' | 'hippies' | 'multipasao'
 export type Point = { x: number; y: number }
 export type DefenseBranch = 'a' | 'b'
-export type Defense = { pad: number; type: DefenseType; level: 1 | 2 | 3; cooldown: number; shotAt: number; target: number | null; branch?: DefenseBranch }
+export type Defense = { spent?: number; pad: number; type: DefenseType; level: 1 | 2 | 3; cooldown: number; shotAt: number; target: number | null; branch?: DefenseBranch }
 export type Enemy = { id: number; type: EnemyType; lane?: number; distance: number; hp: number; maxHp: number; slowUntil: number; stunUntil: number }
 /** Lobby modes: how busy the night is. Normal keeps the original tuning. */
 export type DropDifficulty = 'tranquila' | 'normal' | 'lleno'
-export const DIFFICULTIES: Record<DropDifficulty, { name: string; badge: string; note: string; lives: number; money: number; hp: number; buildMs: number; bonus: number }> = {
-  tranquila: { name: 'NOCHE TRANQUILA', badge: 'PARA EMPEZAR', note: 'Más aforo, más caja y colados más blandos.', lives: 20, money: 140, hp: .8, buildMs: 9000, bonus: 1.2 },
-  normal: { name: 'NOCHE DE SÁBADO', badge: 'LA DE SIEMPRE', note: 'El aforo justo y diez oleadas que aprietan.', lives: 15, money: 110, hp: 1, buildMs: 7000, bonus: 1 },
-  lleno: { name: 'LLENO TOTAL', badge: 'SOLO PARA PORTEROS', note: 'Menos aforo, menos montaje y colados duros.', lives: 10, money: 100, hp: 1.25, buildMs: 6000, bonus: .9 },
+export const DIFFICULTIES: Record<DropDifficulty, { name: string; badge: string; note: string; lives: number; money: number; hp: number; buildMs: number; bonus: number; speed: number }> = {
+  tranquila: { name: 'NOCHE TRANQUILA', badge: 'PARA EMPEZAR', note: 'Más aforo, más caja y colados más blandos.', lives: 20, money: 140, hp: .8, buildMs: 9000, bonus: 1.2, speed: 1.35 },
+  normal: { name: 'NOCHE DE SÁBADO', badge: 'LA DE SIEMPRE', note: 'El aforo justo y diez oleadas que aprietan.', lives: 15, money: 110, hp: .92, buildMs: 7000, bonus: 1, speed: 1 },
+  lleno: { name: 'LLENO TOTAL', badge: 'SOLO PARA PORTEROS', note: 'Menos aforo, menos montaje y colados duros.', lives: 10, money: 110, hp: 1.45, buildMs: 6000, bonus: .9, speed: 1 },
 }
+/** One-frame notifications for juice (floaters, flashes, sounds). Not part of the rules. */
+export type DropEvent = { kind: 'kill'; x: number; y: number; amount: number } | { kind: 'leak' } | { kind: 'wave'; wave: number } | { kind: 'clear'; bonus: number } | { kind: 'won' } | { kind: 'lost' } | { kind: 'mike' }
 export type DropPhase = 'ready' | 'build' | 'wave' | 'paused' | 'won' | 'lost'
 export type DropState = {
   difficulty: DropDifficulty; phase: DropPhase; resumePhase: 'build' | 'wave'; elapsed: number; wave: number; money: number; lives: number
   defenses: Defense[]; enemies: Enemy[]; queue: { type: EnemyType; at: number }[]; waveStartedAt: number
-  nextId: number; mike: number; mikeUntil: number; mikeLevel: number; kills: number; leaked: number; message: string; buildEndsAt: number
+  nextId: number; events?: DropEvent[]; mike: number; mikeUntil: number; mikeLevel: number; kills: number; leaked: number; message: string; buildEndsAt: number
 }
 
 export const BOARD = { w: 640, h: 900 } as const
@@ -30,20 +32,23 @@ export const PATH: Point[] = [
 ]
 /** Build pads beside the path, never on it. */
 export const PADS: Point[] = [
-  { x: 200, y: 75 }, { x: 250, y: 235 }, { x: 470, y: 235 }, { x: 250, y: 410 }, { x: 40, y: 410 }, { x: 330, y: 410 },
-  { x: 330, y: 585 }, { x: 600, y: 585 }, { x: 420, y: 760 }, { x: 100, y: 745 }, { x: 380, y: 880 }, { x: 610, y: 330 },
+  { x: 150, y: 90 }, { x: 250, y: 235 }, { x: 410, y: 260 }, { x: 190, y: 440 }, { x: 460, y: 450 }, { x: 330, y: 585 },
+  { x: 460, y: 610 }, { x: 570, y: 610 }, { x: 420, y: 760 }, { x: 250, y: 750 }, { x: 380, y: 880 }, { x: 510, y: 750 },
 ]
 export const DEFENSES: Record<DefenseType, { name: string; cost: number; range: number; damage: number; cooldown: number; note: string }> = {
   altavoz: { name: 'CAÑÓN BAFLE', cost: 50, range: 125, damage: 2.2, cooldown: 800, note: 'Dispara por el woofer: un objetivo, mucho daño' },
-  luz: { name: 'MORTERO BOMBO', cost: 70, range: 95, damage: .85, cooldown: 1000, note: 'Cada golpe de bombo es una onda que daña a todos en su radio' },
+  luz: { name: 'MORTERO BOMBO', cost: 60, range: 95, damage: 1.1, cooldown: 1000, note: 'Cada golpe de bombo es una onda que daña a todos en su radio' },
   barrera: { name: 'AMPLI ALAMBRADA', cost: 40, range: 90, damage: 0, cooldown: 0, note: 'Amplis con alambre de cuerdas de guitarra: frena a la mitad' },
 }
-export const ENEMIES: Record<EnemyType, { name: string; hp: number; speed: number; reward: number }> = {
-  waterparty: { name: 'WATER PARTY', hp: 6, speed: 46, reward: 8 },
-  guysong: { name: 'GUY SONG', hp: 4, speed: 80, reward: 9 },
-  tentacion: { name: 'TENTACIÓN', hp: 18, speed: 30, reward: 16 },
-  hippies: { name: 'HIPPIES', hp: 3, speed: 56, reward: 5 },
-  multipasao: { name: 'MULTIPASAO', hp: 11, speed: 42, reward: 12 },
+/** Balance knobs, checked by the bot simulations in tests/drop.test.ts. */
+export const TUNE = { hpGrowth: .45, hpCompound: 1.03, deflect: .4, afro: .5, waveBonus: 14, sellBack: .7, swarmFrom: 5, swarmPerWave: 3, swarmGap: 140 }
+/** deflect: share of single-target (CAÑÓN BAFLE) damage that gets through; the sequins of Tentación bounce half. */
+export const ENEMIES: Record<EnemyType, { name: string; hp: number; speed: number; reward: number; deflect: number; trait: string }> = {
+  waterparty: { name: 'WATER PARTY', hp: 6, speed: 46, reward: 6, deflect: 1, trait: 'El de siempre. Aguanta poco.' },
+  guysong: { name: 'GUY SONG', hp: 4, speed: 80, reward: 6, deflect: 1, trait: 'Rapidísimo. Frénalo con amplis.' },
+  tentacion: { name: 'TENTACIÓN', hp: 18, speed: 30, reward: 11, deflect: TUNE.deflect, trait: 'Lenta y dura. Las lentejuelas rebotan medio cañonazo.' },
+  hippies: { name: 'HIPPIES', hp: 3, speed: 56, reward: 3, deflect: TUNE.afro, trait: 'Vienen en manada y el afro amortigua el cañón. Mejor el bombo.' },
+  multipasao: { name: 'MULTIPASAO', hp: 11, speed: 42, reward: 8, deflect: 1, trait: 'Al caer se parte en dos hippies.' },
 }
 export const WAVES = 10, START_LIVES = 15, START_MONEY = 110, BUILD_MS = 7000, MIKE_FULL = 12, MIKE_MS = 2500
 export const pathLength = (path: readonly Point[]) => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0)
@@ -105,9 +110,12 @@ export function waveQueue(wave: number): { type: EnemyType; at: number }[] {
   const groups = [...new Set(order)].map(type => order.filter(t => t === type)), mixed: EnemyType[] = []
   while (groups.some(g => g.length)) for (const g of groups) { const next = g.shift(); if (next) mixed.push(next) }
   const gap = Math.max(380, 900 - wave * 45)
-  return mixed.map((type, i) => ({ type, at: i * gap }))
+  const queue = mixed.map((type, i) => ({ type, at: i * gap }))
+  // From wave 5 a hippie stampede closes the wave: too many at once for single-target guns, made for the bombo.
+  if (wave >= TUNE.swarmFrom) { const start = queue.at(-1)!.at + 1200; for (let i = 0; i < wave * TUNE.swarmPerWave; i++) queue.push({ type: 'hippies', at: start + i * TUNE.swarmGap }) }
+  return queue
 }
-const hpFor = (type: EnemyType, wave: number, difficulty: DropDifficulty = 'normal') => ENEMIES[type].hp * (1 + (wave - 1) * 0.5) * DIFFICULTIES[difficulty].hp
+export const hpFor = (type: EnemyType, wave: number, difficulty: DropDifficulty = 'normal') => ENEMIES[type].hp * (1 + (wave - 1) * TUNE.hpGrowth) * TUNE.hpCompound ** (wave - 1) * DIFFICULTIES[difficulty].hp
 /** Upgrade paths (block 4, as in Bloons TD 6): from level 2 each defense follows one of two branches. */
 export const BRANCHES: Record<DefenseType, Record<DefenseBranch, { name: string; note: string }>> = {
   altavoz: { a: { name: 'SUBWOOFER', note: 'Más daño por golpe' }, b: { name: 'LINE ARRAY', note: 'Más alcance y cadencia' } },
@@ -148,7 +156,7 @@ export function buildDefense(s: DropState, pad: number, type: DefenseType): Drop
   }
   const cost = DEFENSES[type].cost
   if (s.money < cost) return { ...s, message: `Faltan ${cost - s.money} de caja.` }
-  return { ...s, money: s.money - cost, defenses: [...s.defenses, { pad, type, level: 1, cooldown: 0, shotAt: -1e9, target: null }], message: `${DEFENSES[type].name} montado.` }
+  return { ...s, money: s.money - cost, defenses: [...s.defenses, { pad, type, level: 1, cooldown: 0, shotAt: -1e9, target: null, spent: cost }], message: `${DEFENSES[type].name} montado.` }
 }
 /** Upgrades a built defense; the first upgrade fixes its branch, later ones keep it. */
 export function upgradeDefense(s: DropState, pad: number, branch: DefenseBranch): DropState {
@@ -159,41 +167,63 @@ export function upgradeDefense(s: DropState, pad: number, branch: DefenseBranch)
   const cost = upgradeCost(existing)
   if (s.money < cost) return { ...s, message: `Faltan ${cost - s.money} de caja para mejorarla.` }
   const chosen = existing.branch ?? branch
-  return { ...s, money: s.money - cost, defenses: s.defenses.map(d => d === existing ? { ...d, level: (d.level + 1) as 2 | 3, branch: chosen } : d), message: `${BRANCHES[existing.type][chosen].name} · nivel ${existing.level + 1}.` }
+  return { ...s, money: s.money - cost, defenses: s.defenses.map(d => d === existing ? { ...d, level: (d.level + 1) as 2 | 3, branch: chosen, spent: (d.spent ?? DEFENSES[d.type].cost) + cost } : d), message: `${BRANCHES[existing.type][chosen].name} · nivel ${existing.level + 1}.` }
 }
+export const sellValue = (d: Defense) => Math.floor((d.spent ?? DEFENSES[d.type].cost) * TUNE.sellBack)
+/** Sell a defense for 70% of everything spent on it, freeing the pad. */
+export function sellDefense(s: DropState, pad: number): DropState {
+  if (!['build', 'wave'].includes(s.phase)) return s
+  const d = s.defenses.find(x => x.pad === pad); if (!d) return s
+  const back = sellValue(d)
+  return { ...s, money: s.money + back, defenses: s.defenses.filter(x => x !== d), message: `${DEFENSES[d.type].name} vendido por ${back}.` }
+}
+/** Seconds left on the build clock that calling early would skip; they are paid in caja. */
+export const earlyBonus = (s: DropState) => s.phase === 'build' && s.defenses.length ? Math.max(0, Math.ceil((s.buildEndsAt - s.elapsed) / 1000)) : 0
 export function callWave(s: DropState): DropState {
-  return s.phase === 'build' ? beginWave(s) : s
+  if (s.phase !== 'build') return s
+  const bonus = earlyBonus(s), next = beginWave({ ...s, money: s.money + bonus })
+  return bonus ? { ...next, message: `${next.message} · +${bonus} por adelantarte` } : next
 }
 function beginWave(s: DropState): DropState {
   const wave = s.wave + 1
-  return { ...s, phase: 'wave', wave, queue: waveQueue(wave), waveStartedAt: s.elapsed, message: `OLEADA ${wave} DE ${WAVES}` }
+  return { ...s, phase: 'wave', wave, queue: waveQueue(wave), waveStartedAt: s.elapsed, message: `OLEADA ${wave} DE ${WAVES}`, events: [...(s.events ?? []), { kind: 'wave', wave }] }
 }
 /** Mike as a hero (block 4): every use levels him up to 3. Level n stuns for 2.5 s + 0.75 s per extra level and hits for 3n. */
 export const MIKE_MAX_LEVEL = 3
-export function mikePower(level: number) { const n = Math.max(1, Math.min(MIKE_MAX_LEVEL, level)); return { stunMs: MIKE_MS + (n - 1) * 750, damage: 3 * n } }
+export function mikePower(level: number) { const n = Math.max(1, Math.min(MIKE_MAX_LEVEL, level)); return { stunMs: MIKE_MS + (n - 1) * 750, damage: 3 * n, share: .15 + (n - 1) * .1, push: 90 + (n - 1) * 40 } }
+/** Charge Mike needs at each level: 12, 18, 24 colados. */
+export const mikeNeed = (level: number) => MIKE_FULL + (Math.max(1, Math.min(MIKE_MAX_LEVEL, level)) - 1) * 6
 export function useMike(s: DropState): DropState {
-  if (s.phase !== 'wave' || s.mike < MIKE_FULL) return s
-  const { stunMs, damage } = mikePower(s.mikeLevel)
-  const enemies = s.enemies.map(e => ({ ...e, hp: e.hp - damage, stunUntil: s.elapsed + stunMs }))
+  if (s.phase !== 'wave' || s.mike < mikeNeed(s.mikeLevel)) return s
+  const { stunMs, damage, share, push } = mikePower(s.mikeLevel)
+  // Mike knocks everyone back towards the door, stuns them and takes a share of their max health.
+  const enemies = s.enemies.map(e => ({ ...e, hp: e.hp - damage - e.maxHp * share, distance: Math.max(0, e.distance - push), stunUntil: s.elapsed + stunMs }))
   const mikeLevel = Math.min(MIKE_MAX_LEVEL, s.mikeLevel + 1)
-  return settle({ ...s, mike: 0, mikeUntil: s.elapsed + stunMs, mikeLevel, enemies, message: mikeLevel > s.mikeLevel ? `¡MIKE LO PARA TODO! Sube a nivel ${mikeLevel}.` : '¡MIKE LO PARA TODO!' })
+  return settle({ ...s, events: [...(s.events ?? []), { kind: 'mike' }], mike: 0, mikeUntil: s.elapsed + stunMs, mikeLevel, enemies, message: mikeLevel > s.mikeLevel ? `¡MIKE LO PARA TODO! Sube a nivel ${mikeLevel}.` : '¡MIKE LO PARA TODO!' })
 }
 function settle(s: DropState): DropState {
   let { money, kills, mike, nextId } = s
-  const survivors: Enemy[] = []
+  const survivors: Enemy[] = [], events = [...(s.events ?? [])]
   for (const e of s.enemies) {
     if (e.hp > 0) { survivors.push(e); continue }
-    money += ENEMIES[e.type].reward; kills++; mike = Math.min(MIKE_FULL, mike + 1)
+    const reward = Math.max(1, Math.round(ENEMIES[e.type].reward * DIFFICULTIES[s.difficulty ?? 'normal'].bonus))
+    const at = enemyPoint(s, e)
+    money += reward; kills++; mike = Math.min(mikeNeed(s.mikeLevel), mike + 1)
+    events.push({ kind: 'kill', x: at.x, y: at.y, amount: reward })
     // A multipasao splits into two hippies where it falls.
     if (e.type === 'multipasao') for (const offset of [-10, 10]) survivors.push({ id: nextId++, type: 'hippies', lane: e.lane, distance: Math.max(0, e.distance + offset), hp: hpFor('hippies', s.wave, s.difficulty), maxHp: hpFor('hippies', s.wave, s.difficulty), slowUntil: 0, stunUntil: e.stunUntil })
   }
-  return { ...s, enemies: survivors, money, kills, mike, nextId }
+  return { ...s, enemies: survivors, money, kills, mike, nextId, events }
 }
 export function stepDrop(previous: DropState, ms: number): DropState {
   if (!['build', 'wave'].includes(previous.phase) || !Number.isFinite(ms) || ms <= 0) return previous
   const dt = Math.min(100, ms)
-  let s: DropState = { ...previous, elapsed: previous.elapsed + dt }
-  if (s.phase === 'build') return s.elapsed >= s.buildEndsAt ? beginWave(s) : s
+  let s: DropState = { ...previous, elapsed: previous.elapsed + dt, events: [] }
+  if (s.phase === 'build') {
+    // The very first build waits until the first defense is placed: nobody starts the night unprotected by accident.
+    if (s.wave === 0 && !s.defenses.length) return { ...s, buildEndsAt: s.buildEndsAt + dt }
+    return s.elapsed >= s.buildEndsAt ? beginWave(s) : s
+  }
   // Spawn due enemies.
   const due = s.queue.filter(q => s.elapsed - s.waveStartedAt >= q.at)
   if (due.length) {
@@ -208,14 +238,15 @@ export function stepDrop(previous: DropState, ms: number): DropState {
     return s.defenses.filter(d => d.type === 'barrera').reduce((m, d) => Math.hypot(pads[d.pad].x - p.x, pads[d.pad].y - p.y) <= defenseStats(d).range ? Math.min(m, defenseStats(d).slow) : m, 1)
   }
   let lives = s.lives, leaked = s.leaked
+  const speed = DIFFICULTIES[s.difficulty ?? 'normal'].speed, events = [...(s.events ?? [])]
   const moved: Enemy[] = []
   for (const e of s.enemies) {
     const factor = e.stunUntil > s.elapsed ? 0 : slowAt(e)
-    const distance = e.distance + ENEMIES[e.type].speed * factor * dt / 1000
-    if (distance >= laneLength(laneOf(s, e))) { lives--; leaked++; continue }
+    const distance = e.distance + ENEMIES[e.type].speed * speed * factor * dt / 1000
+    if (distance >= laneLength(laneOf(s, e))) { lives--; leaked++; events.push({ kind: 'leak' }); continue }
     moved.push({ ...e, distance })
   }
-  s = { ...s, enemies: moved, lives, leaked, message: leaked > previous.leaked ? '¡SE HA COLADO! Mira el aforo.' : s.message }
+  s = { ...s, enemies: moved, lives, leaked, events, message: leaked > previous.leaked ? '¡SE HA COLADO! Mira el aforo.' : s.message }
   // Defenses fire.
   const defenses = s.defenses.map(d => ({ ...d, cooldown: Math.max(0, d.cooldown - dt) }))
   let enemies = s.enemies.map(e => ({ ...e }))
@@ -224,16 +255,16 @@ export function stepDrop(previous: DropState, ms: number): DropState {
     const st = defenseStats(d), pad = mapOf(s).pads[d.pad]
     const inRange = enemies.filter(e => { const p = enemyPoint(s, e); return e.hp > 0 && Math.hypot(pad.x - p.x, pad.y - p.y) <= st.range })
     if (!inRange.length) { d.target = null; continue }
-    if (d.type === 'altavoz') { const front = inRange.reduce((a, b) => b.distance > a.distance ? b : a); front.hp -= st.damage; d.target = front.id }
+    if (d.type === 'altavoz') { const front = inRange.reduce((a, b) => b.distance > a.distance ? b : a); front.hp -= st.damage * ENEMIES[front.type].deflect; d.target = front.id }
     else { inRange.forEach(e => { e.hp -= st.damage }); d.target = null }
     d.cooldown = st.cooldown; d.shotAt = s.elapsed
   }
   s = settle({ ...s, defenses, enemies })
-  if (s.lives <= 0) return { ...s, lives: 0, phase: 'lost', enemies: [], queue: [], message: 'AFORO DESBORDADO. La culpa, de Mike.' }
+  if (s.lives <= 0) return { ...s, lives: 0, phase: 'lost', queue: [], events: [...(s.events ?? []), { kind: 'lost' }], message: 'AFORO DESBORDADO. La culpa, de Mike.' }
   if (!s.queue.length && !s.enemies.length) {
-    if (s.wave >= WAVES) return { ...s, phase: 'won', message: '¡NOCHE SALVADA! Mike invita a la última.' }
-    const d = DIFFICULTIES[s.difficulty ?? 'normal'], bonus = Math.round((15 + s.wave * 2) * d.bonus)
-    return { ...s, phase: 'build', buildEndsAt: s.elapsed + d.buildMs, money: s.money + bonus, message: `Oleada ${s.wave} superada. +${bonus} de caja.` }
+    if (s.wave >= WAVES) return { ...s, phase: 'won', events: [...(s.events ?? []), { kind: 'won' }], message: '¡NOCHE SALVADA! Mike invita a la última.' }
+    const d = DIFFICULTIES[s.difficulty ?? 'normal'], bonus = Math.round((TUNE.waveBonus + s.wave) * d.bonus)
+    return { ...s, phase: 'build', buildEndsAt: s.elapsed + d.buildMs, money: s.money + bonus, events: [...(s.events ?? []), { kind: 'clear', bonus }], message: `Oleada ${s.wave} superada. +${bonus} de caja.` }
   }
   return s
 }

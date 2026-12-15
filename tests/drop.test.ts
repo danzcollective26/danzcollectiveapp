@@ -68,8 +68,10 @@ test('waves are deterministic, mixed and grow harder', () => {
 
 test('build phase ends into a wave; undefended enemies leak and cost lives', () => {
   let s = startDrop(createDrop())
+  s = run(s, BUILD_MS + 100); assert.equal(s.phase, 'build', 'the first build waits for the first defense')
+  s = buildDefense(s, 0, 'barrera')
   s = run(s, BUILD_MS + 100); assert.equal(s.phase, 'wave'); assert.equal(s.wave, 1)
-  s = run(s, 60000)
+  s = run(s, 120000)
   assert.ok(s.leaked > 0); assert.equal(s.lives, START_LIVES - s.leaked)
 })
 
@@ -82,8 +84,9 @@ test('defenses kill enemies, earn money and charge Mike; Mike stuns and damages'
   assert.ok(s.kills > 0); assert.ok(s.money > moneyAfterBuild || s.phase === 'build')
   let charged: DropState = { ...startDrop(createDrop()), phase: 'wave', wave: 1, mike: MIKE_FULL, enemies: [{ id: 1, type: 'tentacion', distance: 100, hp: 20, maxHp: 20, slowUntil: 0, stunUntil: 0 }] }
   charged = useMike(charged)
-  assert.equal(charged.mike, 0); assert.equal(charged.enemies[0].hp, 17)
-  const frozen = stepDrop(charged, 100); assert.equal(frozen.enemies[0].distance, 100)
+  assert.equal(charged.mike, 0); assert.equal(charged.enemies[0].hp, 20 - 3 - 20 * .15, 'flat hit plus a share of max health')
+  assert.equal(charged.enemies[0].distance, 10, 'knocked back towards the door')
+  const frozen = stepDrop(charged, 100); assert.equal(frozen.enemies[0].distance, 10)
   const weak = { ...charged, mike: 3 }; assert.equal(useMike(weak), weak)
 })
 
@@ -104,16 +107,18 @@ test('a multipasao splits into two hippies; pause freezes; ten cleared waves win
 })
 
 test('Mike levels up as a hero: longer stun and more damage, capped at level 3', async () => {
-  const { mikePower, MIKE_MAX_LEVEL } = await import('../src/arcade/drop/engine.ts')
-  assert.deepEqual(mikePower(1), { stunMs: 2500, damage: 3 })
-  assert.deepEqual(mikePower(3), { stunMs: 4000, damage: 9 })
+  const { mikePower, mikeNeed, MIKE_MAX_LEVEL } = await import('../src/arcade/drop/engine.ts')
+  assert.equal(mikePower(1).stunMs, 2500); assert.equal(mikePower(3).stunMs, 4000)
+  assert.ok(mikePower(3).share > mikePower(1).share && mikePower(3).push > mikePower(1).push)
+  assert.deepEqual([1, 2, 3].map(mikeNeed), [12, 18, 24])
   assert.deepEqual(mikePower(9), mikePower(MIKE_MAX_LEVEL))
   let s: DropState = callWave(startDrop(createDrop()))
   for (let i = 0; i < 40 && s.enemies.length === 0; i++) s = stepDrop(s, 100)
   assert.ok(s.enemies.length > 0)
   assert.equal(s.mikeLevel, 1)
   const levels: number[] = []
-  for (let use = 0; use < 4; use++) { s = useMike({ ...s, mike: MIKE_FULL }); levels.push(s.mikeLevel) }
+  for (let use = 0; use < 4; use++) { s = useMike({ ...s, mike: mikeNeed(s.mikeLevel) }); levels.push(s.mikeLevel) }
+  assert.equal(useMike({ ...s, mike: MIKE_FULL }).mike, MIKE_FULL, 'a level 3 Mike needs more than the first charge')
   assert.deepEqual(levels, [2, 3, 3, 3])
 })
 
@@ -148,19 +153,41 @@ test('lobby modes: normal keeps the original tuning, the quiet night is softer a
   assert.equal(startDrop(pauseDrop(hard), 'tranquila').lives, hard.lives)
 })
 
-test('the same steady player saves the quiet night, scrapes through Saturday and loses the full house', async () => {
-  const { upgradeDefense } = await import('../src/arcade/drop/engine.ts')
-  const plan = [[1, 'altavoz'], [3, 'luz'], [5, 'altavoz'], [0, 'barrera'], [6, 'luz'], [2, 'altavoz'], [8, 'altavoz'], [9, 'barrera']] as const
-  const night = (mode: 'tranquila' | 'normal' | 'lleno') => {
+test('balance: spamming one tower is not enough on the full house, a varied defense wins every night, a lazy one loses', async () => {
+  const { MAPS, mikeNeed, upgradeDefense, pathLength } = await import('../src/arcade/drop/engine.ts')
+  type T = 'altavoz' | 'luz' | 'barrera'
+  const mixed: T[] = ['altavoz', 'luz', 'barrera', 'altavoz', 'luz', 'altavoz', 'altavoz', 'luz', 'barrera', 'altavoz', 'luz', 'altavoz']
+  const night = (mode: 'tranquila' | 'normal' | 'lleno', pick: (i: number) => T, max: number, level: number) => {
+    const map = MAPS[mode]
+    // Like a player: the pads that see the most path first.
+    const seen = (p: { x: number; y: number }) => map.lanes.reduce((n, lane) => { let c = 0; for (let d = 0; d < pathLength(lane); d += 10) { const q = pointAt(d, lane); if (Math.hypot(q.x - p.x, q.y - p.y) < 110) c++ } return n + c }, 0)
+    const order = map.pads.map((p, i) => [seen(p), i]).sort((a, b) => b[0] - a[0]).map(x => x[1])
     let s = startDrop(createDrop(mode), mode)
-    for (let t = 0; t < 30 * 60000 && (s.phase === 'build' || s.phase === 'wave'); t += 50) {
-      const next = plan.find(([pad]) => !s.defenses.some(d => d.pad === pad)); if (next) s = buildDefense(s, next[0], next[1])
-      for (const d of s.defenses) if (d.level < 2) s = upgradeDefense(s, d.pad, d.type === 'barrera' ? 'b' : 'a')
+    for (let t = 0; t < 40 * 60000 && (s.phase === 'build' || s.phase === 'wave'); t += 50) {
+      if (s.defenses.length < max) s = buildDefense(s, order.find(p => !s.defenses.some(d => d.pad === p))!, pick(s.defenses.length))
+      for (const d of s.defenses) if (d.level < level) s = upgradeDefense(s, d.pad, d.type === 'barrera' ? 'b' : 'a')
+      if (s.mike >= mikeNeed(s.mikeLevel) && s.enemies.length > 5) s = useMike(s)
       s = stepDrop(s, 50)
     }
     return s
   }
-  const easy = night('tranquila'), normal = night('normal'), hard = night('lleno')
-  assert.equal(easy.phase, 'won'); assert.equal(normal.phase, 'won'); assert.equal(hard.phase, 'lost')
-  assert.ok(easy.lives / 20 > normal.lives / 15, 'more aforo left on the quiet night')
+  for (const mode of ['tranquila', 'normal', 'lleno'] as const) {
+    assert.equal(night(mode, i => mixed[i], 12, 3).phase, 'won', `varied defense wins ${mode}`)
+    assert.equal(night(mode, i => mixed[i], 5, 1).phase, 'lost', `lazy defense loses ${mode}`)
+  }
+  assert.equal(night('lleno', () => 'altavoz', 12, 3).phase, 'lost', 'cannon spam loses the full house')
+  assert.equal(night('tranquila', i => mixed[i], 8, 2).phase, 'won', 'an average player saves the quiet night')
+})
+
+test('selling refunds 70% of everything spent; calling a wave early pays the skipped seconds', async () => {
+  const { sellDefense, sellValue, upgradeDefense, earlyBonus } = await import('../src/arcade/drop/engine.ts')
+  let s = buildDefense({ ...startDrop(createDrop()), money: 1000 }, 0, 'altavoz')
+  s = upgradeDefense(s, 0, 'a')
+  const spent = 1000 - s.money
+  assert.equal(sellValue(s.defenses[0]), Math.floor(spent * .7))
+  const sold = sellDefense(s, 0)
+  assert.equal(sold.defenses.length, 0); assert.equal(sold.money, s.money + Math.floor(spent * .7))
+  const early = { ...s, elapsed: 1000, buildEndsAt: 7000 }
+  assert.equal(earlyBonus(early), 6)
+  assert.equal(callWave(early).money, s.money + 6)
 })

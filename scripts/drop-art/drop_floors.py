@@ -162,9 +162,7 @@ def nave():
     for x, y in [(320, 240), (200, 880)]:
         cube(W(x, y, 0.5), (0.8, 0.55, 1.0), box, bevel=0.03)
         cyl(W(x, y, 1.02), 0.22, 0.04, cone)
-    # laser beams and fog glows across the hall
-    for k, (a, b, c) in enumerate([((0, 300), (640, 470), (0.2, 1.0, 0.3)), ((640, 300), (0, 640), (0.3, 0.7, 1.0)), ((0, 780), (640, 600), (1.0, 0.2, 0.6))]):
-        limb(W(*a, 2.2), W(*b, 2.2), 0.006, mat('laser%d' % k, c, 0.3, emit=6, emit_color=c))
+    # No laser beams: at phone size they read as part of the path (expert review).
     pad_spots(PADS['nave'], mat('padspot', (0.06, 0.065, 0.08), 0.8))
     lamp('top', (0, 0, 12), 550, (0.65, 0.75, 1.0), size=9)
     lamp('pinkL', (-3, -1, 3), 500, (1.0, 0.2, 0.7), size=2)
