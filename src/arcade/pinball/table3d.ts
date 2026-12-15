@@ -17,6 +17,8 @@ export type Sync3D = {
   balls: { x: number; y: number; h: number }[]
   flippers: { px: number; py: number; cx: number; cy: number; len: number }[]
   dropsDown: boolean[]
+  /** Letter lanes lit so far (B-P-M, A-M-Z…). */
+  letters: boolean[]
   flash: (key: string) => boolean
   mode: boolean
   beat: number
@@ -76,7 +78,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); return t
   })()
   const wood = keep(new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb08a78, metalness: 0, roughness: 0.38 }))
-  const plastic = keep(new THREE.MeshPhysicalMaterial({ color: 0xf6f2ea, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.15 }))
+  const plastic = keep(new THREE.MeshPhysicalMaterial({ color: 0xf6f2ea, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.3, sheenColor: 0xffffff }))
   const rubber = keep(new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.8 }))
   const whiteRubber = keep(new THREE.MeshStandardMaterial({ color: 0xece9e2, roughness: 0.65 }))
   const accent = keep(new THREE.MeshStandardMaterial({ color: P.accent, emissive: P.accent, emissiveIntensity: 0.35, roughness: 0.35 }))
@@ -216,7 +218,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const sling = (pts: [number, number][], color: number) => {
     const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(W(x), -Z(y))))
     const g = keep(new THREE.ExtrudeGeometry(shape, { depth: 1.3, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 2 }))
-    const m = new THREE.Mesh(g, keep(new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.2, roughness: 0.3, clearcoat: 1 })))
+    const m = new THREE.Mesh(g, keep(new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.2, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.86, sheen: 0.4, sheenColor: 0xffffff })))
     m.rotation.x = -Math.PI / 2; m.castShadow = true; scene.add(m); return m
   }
   const slings = [sling([[69, 453], [95, 505], [69, 505]], P.accent), sling([[258, 453], [258, 505], [232, 505]], P.accent)]
@@ -257,6 +259,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
     return keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.15, clearcoat: 1 }))
   })()
+  const skirtMat = keep(new THREE.MeshPhysicalMaterial({ color: P.accent2, emissive: P.accent2, emissiveIntensity: 0.25, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.75 }))
   const spikeMat = keep(new THREE.MeshStandardMaterial({ color: 0x8a8c96, metalness: 0.85, roughness: 0.3 }))
   L.pops.forEach((p, i) => {
     const r = p.r / 10, x = W(p.x), z = Z(p.y)
@@ -269,7 +272,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       const spikes = new THREE.Mesh(spikedGeo, spikeMat); spikes.scale.setScalar(r * 0.9); spikes.position.set(x, 2.1, z); spikes.castShadow = true; scene.add(spikes)
       cap = new THREE.Mesh(keep(new THREE.SphereGeometry(1, 28, 20)), mat); cap.scale.setScalar(r * 0.92); capY = 2.1
     } else {
-      const skirt = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 1.15, r * 1.2, 0.3, 32)), plastic); skirt.position.set(x, 0.15, z); scene.add(skirt)
+      const skirt = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 1.15, r * 1.2, 0.3, 32)), skirtMat); skirt.position.set(x, 0.15, z); scene.add(skirt)
       const body = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 0.75, r * 0.8, 1.3, 32)), chrome); body.position.set(x, 0.9, z); body.castShadow = true; scene.add(body)
       const lip = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.98, 0.07, 8, 40)), chrome); lip.rotation.x = Math.PI / 2; lip.position.set(x, 2.1, z); scene.add(lip)
       cap = new THREE.Mesh(keep(new THREE.CylinderGeometry(r, r * 0.95, 0.6, 40)), [mat, capTop, mat]); capY = 1.8
@@ -353,6 +356,26 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const toothGeo = keep(new THREE.ConeGeometry(0.12, 0.38, 6))
     for (let i = 0; i < 10; i++) { const a = Math.PI * 0.12 + i / 9 * Math.PI * 0.76, t = new THREE.Mesh(toothGeo, whiteRubber); t.position.set(Math.cos(a) * 1.18, 0.72, Math.sin(a) * 1.18); t.rotation.x = Math.PI; jaguar.add(t) }
     jaguar.position.set(W(L.saucer.x), 0, Z(L.saucer.y)); scene.add(jaguar)
+  }
+  // Inserts: clear domed plastic over the painted lenses, lit from below when their feature is lit.
+  const inserts: { mat: THREE.MeshPhysicalMaterial; kind: 'letter' | 'drop' | 'beat'; i: number }[] = []
+  {
+    const domeGeo = keep(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)), bezelGeo = keep(new THREE.TorusGeometry(1, 0.08, 6, 24))
+    const add = (x: number, y: number, r: number, color: number, kind: 'letter' | 'drop' | 'beat', i: number) => {
+      const mat = keep(new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.15, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.88 }))
+      const d = new THREE.Mesh(domeGeo, mat); d.scale.set(r / 10, r / 30, r / 10); d.position.set(W(x), 0.02, Z(y)); scene.add(d)
+      const b = new THREE.Mesh(bezelGeo, chrome); b.scale.set(r / 10, r / 10, 1); b.rotation.x = Math.PI / 2; b.position.set(W(x), 0.03, Z(y)); scene.add(b)
+      inserts.push({ mat, kind, i })
+    }
+    L.letters.xs.forEach((x, i) => add(x, L.letters.y + 18, 4.2, P.accent3, 'letter', i))
+    for (let i = 0; i < d.count; i++) add(d.x + i * d.dx + (d.dx ? 0 : 14) * (d.x > 180 ? -1 : 1), d.y + i * d.dy, 3.2, P.accent3, 'drop', i)
+    for (let i = 0; i < 4; i++) add(146 + i * 12, 536, 3.6, P.accent3, 'beat', i)
+  }
+  // El Antro dance floor: thick glass tiles over the lit squares, so the colours glow from inside.
+  if (def.id === 'antro') {
+    const tileMat = keep(new THREE.MeshPhysicalMaterial({ color: 0x140d1c, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.12, envMapIntensity: 0.35, depthWrite: false }))
+    const tileGeo = keep(new RoundedBoxGeometry(1.6, 0.16, 1.6, 2, 0.05))
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) { const t = new THREE.Mesh(tileGeo, tileMat); t.position.set(W(119 + c * 18), 0.08, Z(386 + r * 18)); scene.add(t) }
   }
   // Saucer: a dark cup with a chrome ring.
   if (L.saucer) { const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(1.15, 0.15, 10, 28)), chrome); ring.rotation.x = Math.PI / 2; ring.position.set(W(L.saucer.x), 0.1, Z(L.saucer.y)); scene.add(ring) }
@@ -487,7 +510,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const plunger = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.45, 0.45, 3, 16)), chrome); plunger.rotation.x = Math.PI / 2; plunger.position.set(W(337), 0.9, Z(632)); scene.add(plunger)
 
   // Lights: a soft key light with shadows from above the players, cool fill and the table's colour wash.
-  scene.add(new THREE.HemisphereLight(0xbfc6ff, 0x20141a, 0.55))
+  const hemi = new THREE.HemisphereLight(0xbfc6ff, 0x20141a, 0.55); scene.add(hemi)
   const key = new THREE.DirectionalLight(0xffffff, 1.6)
   key.position.set(-8, 40, 26); key.target.position.set(0, 0, -2); key.castShadow = true
   key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0008
@@ -563,7 +586,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   }
   fit()
   const ro = new ResizeObserver(fit); ro.observe(host)
-  let shake = 0, wasHit = false
+  let shake = 0, wasHit = false, modeMix = 0
 
   // Adaptive quality: if the first seconds run slow, drop resolution and shadows.
   let frames = 0, since = performance.now(), adapted = false, texFrame = 0
@@ -596,11 +619,22 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       dotMat.opacity = 0.22 + s.beat * 0.2 + (s.mode ? 0.25 : 0)
       pumpers.forEach(m => { m.scale.y = (m.geometry.type === 'SphereGeometry' ? 0.4 : 1) * (1 + s.beat * 0.9) })
       meters.forEach((m, i) => { m.emissiveIntensity = 0.4 + Math.max(0, s.beat - i * 0.25) * 3 })
-      gi.forEach(l => { l.intensity = s.mode ? 8 + s.beat * 14 : 14 })
+      // Modes take over the room: white light drops, the venue colours pump on the beat, LED strips flash.
+      const m = modeMix += ((s.mode ? 1 : 0) - modeMix) * 0.06
+      gi.forEach(l => { l.intensity = 14 * (1 - m) + m * s.beat * 18; l.color.setHex(m > 0.5 ? P.accent : 0xffb36b) })
+      key.intensity = 1.6 - m * 0.9; hemi.intensity = 0.55 - m * 0.3
+      bulbMat.emissiveIntensity = 1.4 * (1 - m) + m * (s.beat > 0.5 ? 2.2 : 0.1)
+      field.material.emissiveIntensity = 0.62 + m * (0.1 + s.beat * 0.25)
+      led.color.setHex(m > 0.5 && s.beat > 0.5 ? 0xffffff : P.accent); led2.color.setHex(m > 0.5 && s.beat > 0.5 ? P.accent : P.accent3)
       guideMeshes.forEach((m, i) => { const target = s.guidesUp[i] ? 0.65 : -0.9; m.position.y += (target - m.position.y) * 0.08; m.visible = m.position.y > -0.85 })
       if (s.mover) { mover.visible = true; mover.position.set(W(s.mover.x), 0, Z(s.mover.y)); mover.scale.setScalar(Math.min(1, mover.scale.x + 0.04)) }
       else { mover.scale.setScalar(Math.max(0.01, mover.scale.x - 0.08)); if (mover.scale.x <= 0.02) mover.visible = false }
       if (mover.visible) { moverRing.rotation.z += reduced ? 0 : 0.08; moverRing.position.y = 1.0 + (reduced ? 0 : Math.sin(performance.now() / 180) * 0.25); moverMat.emissiveIntensity = s.flash('mover') ? 3 : 0.8 + s.beat * 0.6; if (!reduced) mover.rotation.y = Math.sin(performance.now() / 300) * 0.45 }
+      const step = Math.floor(performance.now() / 60000 * def.bpm)
+      inserts.forEach(n => {
+        const on = n.kind === 'letter' ? s.letters[n.i] : n.kind === 'drop' ? s.dropsDown[n.i] : (step % 4) === n.i
+        n.mat.emissiveIntensity = on ? 2.4 + s.beat * 0.8 : 0.12
+      })
       if (jaguar.children.length) {
         const ate = s.flash('saucer')
         jaguarEyes.emissiveIntensity = ate ? 4 : 0.5 + s.beat * 0.6

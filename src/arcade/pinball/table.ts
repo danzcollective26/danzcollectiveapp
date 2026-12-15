@@ -358,7 +358,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         t3d.frame({
           balls: sc.allBalls.map(b => ({ x: b.position.x, y: b.position.y, h: sc.heightOf(b) })),
           flippers: sc.flippers.map(f => ({ px: f.pivot.x, py: f.pivot.y, cx: f.body.position.x, cy: f.body.position.y, len: f.len })),
-          dropsDown: view.drops, flash: k => (sc.flash.get(k) ?? 0) > now, mode: view.mode, beat: sc.beat,
+          dropsDown: view.drops, letters: view.letters, flash: k => (sc.flash.get(k) ?? 0) > now, mode: view.mode, beat: sc.beat,
           guidesUp: sc.guides.map(g => !g.isSensor), mover: sc.mover.isSensor ? null : { x: sc.mover.position.x, y: sc.mover.position.y }, levelAge: (now - sc.levelAt) / 1000,
         })
       })
