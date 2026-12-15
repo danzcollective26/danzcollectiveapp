@@ -155,7 +155,7 @@ export const IDLE_CONFIG: IdleConfig = {
       id: "cocina",
       name: "Cocina",
       kicker: "Office",
-      summary: "Un rincón. Ocho niveles y una taza. Bhanba dice que con eso basta, si cae algo.",
+      summary: "Un rincón. Ocho niveles y una taza. Sol dice que con eso basta.",
       playable: true,
       startsUnlocked: false,
       maxLevel: 8,

@@ -14,7 +14,7 @@ export const DECO_ITEMS: DecoItem[] = ([
   { id: "pouf", kind: "pouf", name: "Puf lima", cost: 1_200, tint: "#d9ff6b" },
   { id: "crate", kind: "crate", name: "Caja de vinilos", cost: 1_500 },
   { id: "pizza", kind: "pizza", name: "Cajas de pizza", cost: 2_000 },
-  { id: "dogbed", kind: "dogbed", name: "Cama de Taro y Bhanba", cost: 2_500 },
+  { id: "dogbed", kind: "dogbed", name: "Cama de Taro", cost: 2_500 },
   { id: "speaker", kind: "speaker", name: "Altavoz", cost: 3_000 },
   { id: "palm", kind: "palm", name: "Palmera", cost: 5_000 },
   { id: "turntable", kind: "turntable", name: "Tocadiscos", cost: 8_000 },

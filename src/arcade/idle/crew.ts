@@ -33,7 +33,6 @@ export const CREW: Record<string, CrewMate[]> = {
   ],
   cocina: [
     { name: "Sol", dx: -36, dy: 6, lines: ["El microondas es un instrumento.", "Eso no se come, se referencia.", "Hay que calentar el loop."] },
-    { name: "Bhanba", dx: 40, dy: 16, lines: ["Guau. (Traducción: esa tostada es mía.)", "*Vigila la nevera. Siempre.*", "Ronquido grave en Do menor."] },
   ],
   sala: [
     { name: "Taro", dx: -38, dy: 4, lines: ["Guau grave. Aprueba el bajo.", "Guau. (El sofá es mío. Tú estás de visita.)", "*Levanta una oreja. Huele a pizza.*"] },
@@ -56,14 +55,10 @@ export function quipFor(stationId: string, name: string) {
   return { stationId, name: person.name, text }
 }
 
-/** Lo que dicen Taro y Bhanba cuando van a verte o se cruzan entre ellos. */
+/** Lo que dice Taro cuando va a verte. */
 export const DOG_LINES: Record<string, { player: string[]; dog: string[] }> = {
   Taro: {
     player: ["Guau. (Traducción: ¿y esos Loops para chuches?)", "*Te trae la pelota. Bueno, la mira.*", "Guau grave. Quiere mimos."],
-    dog: ["*Olfatea a Bhanba. Todo en orden.*", "Guau. (Bhanba, el sofá es mío.)"],
-  },
-  Bhanba: {
-    player: ["*Se sienta en tu pie. Es un honor.*", "Guau suave. (¿Tienes algo de comer?)", "*Te mira fijo. Quiere mimos.*"],
-    dog: ["*Le da un lametón a Taro.*", "*Ignora a Taro con elegancia.*"],
+    dog: [],
   },
 }

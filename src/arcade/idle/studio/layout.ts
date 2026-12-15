@@ -214,7 +214,7 @@ export const ZONES: ZoneDef[] = [
       { kind: "coffee", x: 5, y: 2, lv: 6, label: "la cafetera" },
       { kind: "plant", x: 5, y: 4, lv: 8, label: "una planta" },
     ],
-    hosts: [{ name: "Sol", spot: { x: 4, y: 3, dir: "sw", pose: "stand" } }, { name: "Bhanba", spot: { x: 0, y: 2, dir: "se", pose: "sit" } }],
+    hosts: [{ name: "Sol", spot: { x: 4, y: 3, dir: "sw", pose: "stand" } }],
   },
 ]
 

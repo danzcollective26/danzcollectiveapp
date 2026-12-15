@@ -277,7 +277,7 @@ export const LOGROS: Logro[] = [
   { id: "up-50", icon: "up", label: "Compra 50 mejoras", target: 50, reward: 500, value: (m) => m.stats.upgrade },
   { id: "make-150", icon: "box", label: "Fabrica 150 piezas", target: 150, reward: 900, value: (m) => m.stats.make },
   { id: "tips-20", icon: "person", label: "Cobra 20 propinas en la Sala", target: 20, reward: 1_200, value: (m) => m.stats.tips },
-  { id: "pet-10", icon: "person", label: "Mima 10 veces a Taro o a Bhanba", target: 10, reward: 1_000, value: (m) => m.stats.pet },
+  { id: "pet-10", icon: "person", label: "Mima 10 veces a Taro", target: 10, reward: 1_000, value: (m) => m.stats.pet },
   { id: "open-all", icon: "stamp", label: "Abre todo el estudio", target: IDLE_CONFIG.stations.filter((st) => st.playable).length, reward: 2_500, value: (_m, s) => opened(s) },
   { id: "vip-5", icon: "star", label: "Atiende a 5 fans VIP", target: 5, reward: 1_500, value: (m) => m.stats.vip },
   { id: "deco-6", icon: "sofa", label: "Decora 6 rincones", target: 6, reward: 5_000, value: (m) => Object.keys(m.deco).length },
