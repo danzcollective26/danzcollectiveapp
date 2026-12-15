@@ -14,7 +14,7 @@ test('the mobile test route exposes three Yeppo walks and the four available gam
     await dismiss.click()
     await expect(page.getByTestId('yeppo-walkabout')).toHaveCount(0)
   }
-  const mascot = await page.getByRole('button', { name: 'Hablar con Yeppo', exact: true }).boundingBox()
+  const mascot = await page.getByRole('button', { name: 'Yeppo: hablar o silenciar', exact: true }).boundingBox()
   const radio = await page.getByRole('button', { name: 'Abrir hilo musical', exact: true }).boundingBox()
   expect(mascot!.y + mascot!.height).toBeLessThanOrEqual(radio!.y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

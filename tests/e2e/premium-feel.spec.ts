@@ -63,13 +63,14 @@ test('gallery and passport show bounded skeletons while their authorized reads a
 
 test('Yeppo yields to typing and hidden tabs, while intentional reactions respect reduced motion', async ({ page }, testInfo) => {
   await mockSupabase(page); await page.goto('/?seccion=pasaporte')
-  const launcher=page.getByRole('button',{name:'Hablar con Yeppo',exact:true})
+  const launcher=page.getByRole('button',{name:'Yeppo: hablar o silenciar',exact:true})
   await expect(launcher).toBeVisible()
   await page.getByLabel('CÓDIGO DEL EVENTO',{exact:true}).fill('DANZTEST123456')
   await expect(launcher).toHaveCount(0)
   await page.getByRole('heading',{name:/TU PASAPORTE/}).click()
   await expect(launcher).toBeVisible()
   await launcher.click()
+  await page.getByRole('menuitem',{name:'HABLAR CON YEPPO'}).click()
   const chat=page.getByRole('dialog',{name:'Hablar con Yeppo',exact:true})
   await chat.getByRole('button',{name:'¿Dónde están mis fotos?'}).click()
   await expect(chat.locator('.yeppo-chat-presence')).toBeVisible()

@@ -1,9 +1,13 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState, type FormEvent} from 'react'
 import {yeppoGuide,YEPPO_SUGGESTIONS,type GuideReply,type YeppoDestination} from './guide'
 import {mayAppear,readLedger,writeLedger,dismissed,messageHasFacts,nextPhrase,type YeppoEvent} from './rules'
-import {readYeppoEnabled,setYeppoEnabled,readYeppoSilencedUntil,silenceYeppoForOneHour,YEPPO_PREFERENCE_EVENT} from './settings'
+import {readYeppoEnabled,readYeppoSilencedUntil,YEPPO_PREFERENCE_EVENT} from './settings'
 import YeppoFeedback from './YeppoFeedback'
 import YeppoMascot,{type YeppoMood} from './YeppoMascot'
+import YeppoMenu from './YeppoMenu'
+import YeppoArms,{pickArmTargets} from './YeppoArms'
+import {saveYeppoPreference} from './YeppoToggle'
+import {useAuth} from '../auth/AuthProvider'
 import './yeppo.css'
 import { haptic } from '../ui/haptics'
 type Page='inicio'|'pasaporte'|'fotos'|'arcade'|'danzers'|'danzin'|'danzflor'|'danzpoints'|'cuenta'|'admin'|'tu'
@@ -13,13 +17,27 @@ export type YeppoDemoRequest={id:number;move:RoamMove}
 const roamMoves:readonly RoamMove[]=['stroll','sneak','dash']
 const expressions:Expression[]=['neutral','smirk','wink','surprised','sleepy','eyebrow']
 const NO_EVENTS:YeppoEvent[]=[]
+type Welcome='off'|'wait'|'arrive'|'block'|'intro'
+const BLOCK_LINES=['¡Quieto ahí! Aquí nadie toca nada sin presentarse.','¡Ja! Manos de flor, reflejos de portero.','Que no. Primero di «hola». Educación, criatura.','Vaaale, pesadete. Pasa, pasa.']
+const reducedMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false
 const INTRO_KEY='danz-yeppo-welcome-v1'
 const VISIT_KEY='danz-yeppo-visit-peek-v1'
 function visitPeekAvailable(){try{return !sessionStorage.getItem(VISIT_KEY)}catch{return false}}
 export const yeppoWelcomePending=()=>{try{return localStorage.getItem(INTRO_KEY)!=='done'}catch{return false}}
 export const markYeppoWelcomeDone=()=>{try{localStorage.setItem(INTRO_KEY,'done')}catch{/* Private browsing may disable storage. */}}
 export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate,demoRequest}:{page:Page;gameActive?:boolean;events?:YeppoEvent[];onNavigate?:(page:YeppoDestination)=>void;demoRequest?:YeppoDemoRequest}){
+ const {client,user}=useAuth()
  const [enabled,setEnabled]=useState(readYeppoEnabled)
+ const [silencedUntil,setSilencedUntil]=useState(readYeppoSilencedUntil)
+ const [now,setNow]=useState(Date.now)
+ const [blockTaps,setBlockTaps]=useState(0)
+ const [blockTargets,setBlockTargets]=useState<HTMLElement[]>([])
+ const [pokeTargets,setPokeTargets]=useState<HTMLElement[]>([])
+ const [arrivalSvg,setArrivalSvg]=useState<Element|null>(null)
+ const [avatarSvg,setAvatarSvg]=useState<Element|null>(null)
+ const arrivalRef=useCallback((el:HTMLDivElement|null)=>setArrivalSvg(el?.querySelector('svg')??null),[])
+ const avatarRef=useCallback((el:HTMLButtonElement|null)=>setAvatarSvg(el?.querySelector('svg')??null),[])
+ const endPoke=useCallback(()=>setPokeTargets([]),[])
  const [tabVisible,setTabVisible]=useState(()=>!document.hidden)
  const [typingElsewhere,setTypingElsewhere]=useState(false)
  useEffect(()=>{
@@ -46,44 +64,44 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
  const [line,setLine]=useState('')
  const [expression,setExpression]=useState<Expression>('smirk')
  const [menu,setMenu]=useState(false)
- const [welcome,setWelcome]=useState<'off'|'peek'|'intro'>(()=>{
-  return readYeppoEnabled()&&page==='inicio'&&yeppoWelcomePending()?'peek':'off'
+ const [welcome,setWelcome]=useState<Welcome>(()=>{
+  return readYeppoEnabled()&&page==='inicio'&&yeppoWelcomePending()?'wait':'off'
  })
  const welcomeUsed=useRef(!yeppoWelcomePending())
  const active=useRef(0),lastActivity=useRef(Date.now()),lastTick=useRef(Date.now()),sectionAt=useRef(Date.now()),previousPage=useRef(page)
  useEffect(()=>{if(typingElsewhere){setVisible(false);setRoaming(false);setMenu(false)}},[typingElsewhere])
  const until=useRef(0)
  const roamStage=useRef<HTMLDivElement>(null)
- useEffect(()=>{if(previousPage.current!==page){previousPage.current=page;sectionAt.current=Date.now();setVisitPeek(false);setVisible(false);setRoaming(false);setMenu(false);setChatOpen(false)}},[page])
+ useEffect(()=>{if(previousPage.current!==page){previousPage.current=page;sectionAt.current=Date.now();setVisitPeek(false);setVisible(false);setRoaming(false);setMenu(false);setChatOpen(false);setPokeTargets([]);setWelcome(w=>{if(w!=='off'){welcomeUsed.current=true;markYeppoWelcomeDone()}return 'off'})}},[page])
  useEffect(()=>{if(!visitPeek)return;try{sessionStorage.setItem(VISIT_KEY,'done')}catch{}const timer=window.setTimeout(()=>setVisitPeek(false),4500);return()=>window.clearTimeout(timer)},[visitPeek])
  useEffect(()=>{
-  const refresh=()=>{const next=readYeppoEnabled();setEnabled(next);if(!next){setVisible(false);setRoaming(false);setRoamDemo(false);setWelcome('off');setVisitPeek(false);setChatOpen(false);setFeedbackOpen(false)}}
+  const refresh=()=>{const next=readYeppoEnabled();setEnabled(next);setSilencedUntil(readYeppoSilencedUntil());setNow(Date.now());if(!next){setMenu(false);setPokeTargets([]);setVisible(false);setRoaming(false);setRoamDemo(false);setWelcome('off');setVisitPeek(false);setChatOpen(false);setFeedbackOpen(false)}}
   window.addEventListener(YEPPO_PREFERENCE_EVENT,refresh);window.addEventListener('storage',refresh)
   return()=>{window.removeEventListener(YEPPO_PREFERENCE_EVENT,refresh);window.removeEventListener('storage',refresh)}
  },[])
+ // First visit: Yeppo waits a moment, climbs in slowly, then covers a couple of real
+ // buttons with his gloves as a joke. Saying hello (or insisting) opens the short tour.
  useEffect(()=>{
-  if(!enabled||welcomeUsed.current||welcome!=='peek'||page!=='inicio'||gameActive)return
-  const firstTap=(event:PointerEvent)=>{
-   if(!event.isPrimary||document.querySelector('[aria-modal="true"]'))return
-   const target=event.target
-   if(!(target instanceof Element))return
-   const control=target.closest<HTMLElement>('nav button,.feature,.module,.passport-home-link')
-   if(!control||control.closest('.yeppo'))return
-   welcomeUsed.current=true
-   markYeppoWelcomeDone()
-   setWelcome('intro');setExpression('wink');setMenu(false);setVisible(false)
-   const ledger=readLedger()
-   writeLedger({...ledger,lastAt:Date.now(),count:Math.min(5,ledger.count+1)})
-   active.current=0
-  }
-  window.addEventListener('pointerdown',firstTap,true)
-  return()=>window.removeEventListener('pointerdown',firstTap,true)
- },[enabled,welcome,page,gameActive])
+  if(!enabled||gameActive||page!=='inicio')return
+  if(welcome==='wait'){const t=window.setTimeout(()=>setWelcome('arrive'),1400);return()=>window.clearTimeout(t)}
+  if(welcome==='arrive'){const t=window.setTimeout(()=>{
+   welcomeUsed.current=true;markYeppoWelcomeDone()
+   const ledger=readLedger();writeLedger({...ledger,lastAt:Date.now(),count:Math.min(5,ledger.count+1)});active.current=0
+   const targets=pickArmTargets(2)
+   if(targets.length){setBlockTargets(targets);setBlockTaps(0);setExpression('smirk');setWelcome('block')}else{setExpression('wink');setWelcome('intro')}
+  },reducedMotion()?900:2800);return()=>window.clearTimeout(t)}
+  if(welcome==='block'){const t=window.setTimeout(()=>setWelcome('intro'),25000);return()=>window.clearTimeout(t)}
+ },[enabled,gameActive,page,welcome])
  useEffect(()=>{
   if(welcome!=='intro')return
-  const timer=window.setTimeout(()=>setWelcome('off'),8000)
+  const timer=window.setTimeout(()=>setWelcome('off'),16000)
   return()=>window.clearTimeout(timer)
  },[welcome])
+ useEffect(()=>{
+  if(silencedUntil<=now)return
+  const t=window.setTimeout(()=>setNow(Date.now()),Math.min(2**31-1,silencedUntil-now+50))
+  return()=>window.clearTimeout(t)
+ },[silencedUntil,now])
  useEffect(()=>{
   if(!tabVisible)return
   const activity=()=>{lastActivity.current=Date.now()}
@@ -100,7 +118,7 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
    if(messageHasFacts(category)&&!verified)category='seccion'
    const phrase=nextPhrase(category,verified?.variables,ledger.count+Math.floor(now/60000)%9)
    if(!phrase)return
-   setLine(phrase);setExpression(expressions[(ledger.count+Math.floor(now/1000))%expressions.length]);setRoaming(false);setRoamMove(roamMoves[ledger.count%roamMoves.length]);setRoamDemo(false);setRoamReaction(0);setVisible(true);setMenu(false)
+   setLine(phrase);setExpression(expressions[(ledger.count+Math.floor(now/1000))%expressions.length]);setPokeTargets(!reducedMotion()&&ledger.count%2===0?pickArmTargets(1,'.feature,.module,.passport-home-link,.arcade-choice'):[]);setRoaming(false);setRoamMove(roamMoves[ledger.count%roamMoves.length]);setRoamDemo(false);setRoamReaction(0);setVisible(true);setMenu(false)
    writeLedger({...ledger,count:ledger.count+1,lastAt:now});active.current=0
    until.current=now+5500
   },1000)
@@ -161,38 +179,57 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
   haptic('selection')
  }
  const submitQuestion=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();talk(question)}
- const openChat=()=>{haptic('tap');setExpression('smirk');setChatOpen(true);setVisible(false);setRoaming(false);setRoamDemo(false);setMenu(false)}
+ const openChat=()=>{haptic('tap');setExpression('smirk');setChatOpen(true);setVisible(false);setRoaming(false);setRoamDemo(false);setMenu(false);setPokeTargets([])}
+ const closeMenu=useCallback(()=>setMenu(false),[])
+ const turnOff=()=>{haptic('tap');setMenu(false);setVisible(false);void saveYeppoPreference(client,user,false)}
+ const turnOn=()=>{haptic('tap');setMenu(false);void saveYeppoPreference(client,user,true)}
+ const tapHand=()=>{haptic('tap');setExpression(blockTaps%2?'wink':'eyebrow');setBlockTaps(n=>n+1);if(blockTaps+1>=BLOCK_LINES.length-1)window.setTimeout(()=>setWelcome('intro'),1300)}
+ const sayHello=()=>{haptic('selection');setExpression('wink');setWelcome('intro')}
  const previewWalk=useCallback((requested?:RoamMove)=>{const move=requested??roamMoves[roamSequence%roamMoves.length];setRoamMove(move);setChatOpen(false);setFeedbackOpen(false);setWelcome('off');setVisitPeek(false);setRoaming(true);setRoamDemo(true);setRoamSequence(n=>n+1);setRoamReaction(0);setLine(['Voy de paseo. No me sigas.','Shhh. No me has visto.','¡Voy, voy! ¡Que llego tarde!'][roamMoves.indexOf(move)]);setExpression('wink');setVisible(true);setMenu(false)},[roamSequence])
  const lastDemo=useRef(0)
  useEffect(()=>{if(!demoRequest||demoRequest.id<=lastDemo.current||!enabled||gameActive)return;lastDemo.current=demoRequest.id;previewWalk(demoRequest.move)},[demoRequest,enabled,gameActive,previewWalk])
- const close=()=>{writeLedger(dismissed(readLedger(),Date.now()));setVisible(false);setRoaming(false);setMenu(false)}
+ const close=()=>{writeLedger(dismissed(readLedger(),Date.now()));setVisible(false);setRoaming(false);setMenu(false);setPokeTargets([])}
  const leaveWelcome=()=>{setWelcome('off')}
  // Account forms must never be covered by an unsolicited welcome or visit (rescued from #78).
- if(!enabled||gameActive||page==='admin'||page==='cuenta'||!tabVisible||(typingElsewhere&&!chatOpen))return null
- if(welcome==='peek'&&page==='inicio')return <aside className="yeppo yeppo-first-peek" aria-label="Yeppo asomándose">
-   <div className="yeppo-peek-text">Psst… ¿a dónde vas, figura?</div>
-   <div className="yeppo-peek-avatar"><YeppoMascot expression="smirk"/><span>YEPPO</span></div>
+ if(gameActive||page==='admin'||page==='cuenta'||!tabVisible||(typingElsewhere&&!chatOpen))return null
+ if(!enabled)return <aside className="yeppo yeppo-off" aria-label="Yeppo apagado">
+   <button type="button" className="yeppo-off-bud" onClick={()=>setMenu(x=>!x)} aria-label="Yeppo está apagado. Tocar para encenderlo" aria-expanded={menu} aria-haspopup="menu"><YeppoMascot expression="sleepy"/></button>
+   {menu&&<div className="yeppo-menu yeppo-options" role="menu" aria-label="Encender Yeppo"><p className="yeppo-options-title">Zzz… estoy durmiendo.</p><button type="button" role="menuitem" className="yeppo-options-talk" onClick={turnOn}>ENCENDER YEPPO</button></div>}
  </aside>
+ if(welcome==='wait'&&page==='inicio')return null
+ if((welcome==='arrive'||welcome==='block')&&page==='inicio')return <>
+   <aside className={`yeppo yeppo-arrival yeppo-arrival-${welcome}`} aria-label="Yeppo se presenta">
+     <div className="yeppo-arrival-bubble" role="status" aria-live="polite">
+       <span key={`${welcome}-${blockTaps}`}>{welcome==='arrive'?'Ejem… ¿se puede? Hola. Soy Yeppo.':BLOCK_LINES[Math.min(blockTaps,BLOCK_LINES.length-1)]}</span>
+       {welcome==='block'&&<div className="yeppo-arrival-actions"><button type="button" className="yeppo-arrival-hello" onClick={sayHello}>¡HOLA, YEPPO! 👋</button><button type="button" className="yeppo-arrival-skip" onClick={()=>setWelcome('off')}>Saltar</button></div>}
+     </div>
+     <div ref={arrivalRef} className="yeppo-arrival-mascot"><YeppoMascot expression={welcome==='arrive'?'smirk':expression}/></div>
+   </aside>
+   {welcome==='block'&&<YeppoArms mascot={arrivalSvg} targets={blockTargets} mode="block" onHandTap={tapHand} shake={blockTaps}/>}
+ </>
  if(visitPeek&&page==='inicio'&&welcome==='off')return <aside className="yeppo yeppo-visit-peek" aria-label="Yeppo te saluda">
    <div className="yeppo-visit-line">¡Epa! Vuelves a DANZ. Yo vigilo el cotarro.</div>
    <div className="yeppo-peek-avatar"><YeppoMascot expression="wink"/><span>YEPPO</span></div>
  </aside>
  if(welcome==='intro')return <>
    <aside className="yeppo yeppo-welcome" role="region" aria-label="Yeppo te presenta DANZ">
-     <div className="yeppo-welcome-copy"><small>EH, EH… UN MOMENTO.</small><strong>SOY YEPPO. <span>LA FLOR MÁS PESADA DE DANZ.</span></strong>
+     <div className="yeppo-welcome-copy"><small>VALE, VALE… YA TE DEJO.</small><strong>SOY YEPPO. <span>LA FLOR MÁS PESADA DE DANZ.</span></strong>
        <p>Te cuento el mapa, que luego te pierdes.</p>
        <dl><div><dt>FOTOS</dt><dd>Recuerdos de las fiestas; las privadas, con tu sello.</dd></div>
        <div><dt>PASAPORTE</dt><dd>Guarda tu asistencia y desbloquea galerías.</dd></div>
-       <div><dt>ARCADANZ</dt><dd>Snake y Groove. Dale caña a los récords.</dd></div>
+       <div><dt>ARCADANZ</dt><dd>Juegos y récords. Dale caña.</dd></div>
        <div><dt>DANZFLOR</dt><dd>Ropa y colecciones del colectivo.</dd></div></dl>
+       <p>Tócame cuando quieras: hablamos, me callo un rato o me apagas.</p>
        <button className="yeppo-welcome-continue" onClick={leaveWelcome}>VALE, YEPPO. DÉJAME VIVIR ↗</button>
        <small>Tranquilo, solo hago esto una vez.</small>
      </div>
      <div className="yeppo-welcome-face"><YeppoMascot expression="wink"/><span className="yeppo-welcome-stars" aria-hidden="true">✦ ✧</span></div>
    </aside>
  </>
- if(!visible&&!chatOpen)return <aside className="yeppo yeppo-available" aria-label="Hablar con Yeppo">
-   <button type="button" className="yeppo-chat-launcher" onClick={openChat} aria-label="Hablar con Yeppo"><YeppoMascot expression="smirk"/><span>HABLA CONMIGO</span></button>
+ const silenced=silencedUntil>now
+ if(!visible&&!chatOpen)return <aside className={`yeppo yeppo-available${silenced?' yeppo-silenced':''}${menu?' yeppo-menu-open':''}`} aria-label="Yeppo">
+   <button type="button" className="yeppo-chat-launcher" onClick={()=>{haptic('tap');setMenu(x=>!x)}} aria-label="Yeppo: hablar o silenciar" aria-expanded={menu} aria-haspopup="menu"><YeppoMascot expression={silenced?'sleepy':'smirk'}/><span>{silenced?'ZZZ…':'YEPPO'}</span></button>
+   {menu&&<YeppoMenu onTalk={openChat} onTurnOff={turnOff} onClose={closeMenu}/>}
  </aside>
  if(chatOpen)return <aside className="yeppo yeppo-chat-shell" aria-label="Charla con Yeppo">
    <section className="yeppo-chat-dialog" role="dialog" aria-label="Hablar con Yeppo">
@@ -222,9 +259,11 @@ export default function Yeppo({page,gameActive=false,events=NO_EVENTS,onNavigate
     </button>
    </div>
   </aside>
- return <aside className="yeppo" aria-label="Yeppo, la flor de DANZ">
+ return <><aside className={`yeppo${pokeTargets.length?' yeppo-poking':''}`} aria-label="Yeppo, la flor de DANZ">
    <div className="yeppo-bubble"><span>{line}</span><button type="button" aria-label="Cerrar Yeppo" onClick={close}>×</button><button type="button" className="yeppo-bubble-talk" onClick={openChat}>PREGÚNTAME ↗</button></div>
-   <button type="button" className="yeppo-avatar" aria-label="Opciones de Yeppo" onClick={()=>setMenu(x=>!x)}><YeppoMascot expression={expression}/><span>YEPPO</span></button>
-   {menu&&<div className="yeppo-menu"><button onClick={()=>{silenceYeppoForOneHour();setVisible(false)}}>Callar 1 hora</button><button onClick={()=>{setYeppoEnabled(false);setVisible(false)}}>Desactivar</button></div>}
+   <button ref={avatarRef} type="button" className="yeppo-avatar" aria-label="Opciones de Yeppo" aria-expanded={menu} aria-haspopup="menu" onClick={()=>{setMenu(x=>!x);setPokeTargets([])}}><YeppoMascot expression={expression}/><span>YEPPO</span></button>
+   {menu&&<YeppoMenu onTalk={openChat} onTurnOff={turnOff} onClose={closeMenu}/>}
  </aside>
+ {pokeTargets.length>0&&!menu&&<YeppoArms mascot={avatarSvg} targets={pokeTargets} mode="poke" onDone={endPoke}/>}
+ </>
 }

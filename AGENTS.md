@@ -84,8 +84,11 @@ necesite y la solicite; no dedicarle trabajo ni activarla en esta entrega.
 - Tres juegos aprobados para desarrollar: una arena original inspirada en
   Bomberman, Yeppo Pilla-Pilla y DANZ Kart Mini. Prioridad a duelos 1vs1 en el mismo
   móvil y después online; no presentar el modo online como terminado sin probarlo.
-- Yeppo conserva la identidad de la flor de la bolsa. Movimientos coherentes,
-  frases breves e ingeniosas y respeto a la preferencia de movimiento reducido.
+- Yeppo es la flor de seis anillos verde lima con cara blanca perlada que eligió
+  el propietario el 15/12/2026 (sustituye a la flor mostaza de la bolsa).
+  Movimientos coherentes, frases breves e ingeniosas, brazos que se estiran para
+  jugar con la app y respeto a la preferencia de movimiento reducido. Al tocarlo
+  ofrece hablar, silenciar (15 min, 1 h, 8 h, hasta mañana) o apagarlo.
 
 ## Música protegida — decisión del propietario, 16/11
 

@@ -1,55 +1,65 @@
-/** Yeppo is DANZFLOR's walking six-petal flower, inspired by the approved bag motif.
- * Vector drawing, with real limbs and facial moods; not a person or an Arcade avatar.
+/** Yeppo: six lime petal rings around a pearly face, chosen by the owner on 15/12/2026.
+ * Vector drawing with real limbs and facial moods; not a person or an Arcade avatar.
  */
+import {useId} from 'react'
 export type YeppoMood='neutral'|'smirk'|'wink'|'surprised'|'sleepy'|'eyebrow'
+const CX=97,CY=66,PETAL_R=18.5,PETAL_D=25
+const petals=Array.from({length:6},(_,i)=>{const a=(i*60-90)*Math.PI/180;return{x:+(CX+PETAL_D*Math.cos(a)).toFixed(2),y:+(CY+PETAL_D*Math.sin(a)).toFixed(2)}})
 export default function YeppoMascot({expression='smirk',interacting=false,pose='idle'}:{expression?:YeppoMood;interacting?:boolean;pose?:'idle'|'point'}){
  const wink=expression==='wink'
  const sleepy=expression==='sleepy'
  const surprised=expression==='surprised'
  const brow=expression==='eyebrow'
  const smirk=expression==='smirk'
+ const uid=useId().replace(/:/g,'')
+ const lime=`yeppo-lime-${uid}`,pearl=`yeppo-pearl-${uid}`,glow=`yeppo-glow-${uid}`
+ const limb={fill:'none',stroke:`url(#${lime})`,strokeWidth:9,strokeLinecap:'round' as const,strokeLinejoin:'round' as const}
+ const glove={fill:`url(#${pearl})`,stroke:'#b9e35a',strokeWidth:3.2,strokeLinejoin:'round' as const}
  return <svg className={`yeppo-flower yeppo-character yeppo-expression-${expression}${pose==='point'?' yeppo-pose-point':''}`} viewBox="0 0 174 192" aria-hidden="true" focusable="false">
   <defs>
-   <linearGradient id="yeppo-yellow" x1="0" y1="0" x2=".7" y2="1">
-    <stop stopColor="#ffe98c"/><stop offset=".8" stopColor="#ffd268"/><stop offset="1" stopColor="#f8c85f"/>
+   <linearGradient id={lime} x1="0" y1="0" x2=".6" y2="1">
+    <stop stopColor="#efffa8"/><stop offset=".45" stopColor="#d4f56a"/><stop offset="1" stopColor="#a9d84a"/>
    </linearGradient>
+   <radialGradient id={pearl} cx=".38" cy=".3" r=".8">
+    <stop stopColor="#ffffff"/><stop offset=".6" stopColor="#f3f2ec"/><stop offset="1" stopColor="#cfcfc6"/>
+   </radialGradient>
+   <radialGradient id={glow} cx=".5" cy=".5" r=".5">
+    <stop stopColor="#d4f56a" stopOpacity=".26"/><stop offset="1" stopColor="#d4f56a" stopOpacity="0"/>
+   </radialGradient>
   </defs>
-  <g className="yeppo-sparkles" fill="#ffdf7b"><path d="M145 11l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M30 33l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/></g>
-  <g className="yeppo-limbs" fill="none" stroke="#4b3338" strokeWidth="20" strokeLinecap="round" strokeLinejoin="round">
-   <path className="yeppo-left-arm" d="M77 97Q43 101 29 77T22 36"/>
-   <path className="yeppo-right-arm" d="M112 94Q155 93 149 126"/>
-   <path className="yeppo-left-leg" d="M83 104Q63 135 53 162"/>
-   <path className="yeppo-right-leg" d="M109 104Q116 132 131 163"/>
+  <circle className="yeppo-aura" cx={CX} cy={CY} r="60" fill={`url(#${glow})`}/>
+  <g className="yeppo-sparkles" fill="#e6ff8f"><path d="M150 11l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M30 25l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/></g>
+  <g className="yeppo-limbs" {...limb}>
+   <path className="yeppo-left-arm" d="M76 92Q43 101 29 77T22 38"/>
+   <path className="yeppo-right-arm" d="M118 92Q155 93 149 124"/>
+   <path className="yeppo-left-leg" d="M88 108Q66 135 54 160"/>
+   <path className="yeppo-right-leg" d="M106 108Q116 132 131 160"/>
   </g>
-  <g className="yeppo-limbs-fill" fill="none" stroke="url(#yeppo-yellow)" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round">
-   <path className="yeppo-left-arm" d="M77 97Q43 101 29 77T22 36"/>
-   <path className="yeppo-right-arm" d="M112 94Q155 93 149 126"/>
-   <path className="yeppo-left-leg" d="M83 104Q63 135 53 162"/>
-   <path className="yeppo-right-leg" d="M109 104Q116 132 131 163"/>
+  <g {...glove}>
+   <path className="yeppo-left-hand" d="M13 40Q4 36 8 27L13 21Q18 17 20 23Q18 11 25 11Q32 12 29 21Q38 16 40 25Q41 33 30 37L25 44Q18 46 13 40Z"/>
+   <path className="yeppo-right-hand" d="M140 127Q133 120 139 115Q144 110 148 115Q149 107 157 112Q163 116 160 121Q169 120 168 129Q166 140 155 140L147 139Q140 139 140 127Z"/>
+   <path className="yeppo-left-foot" d="M38 157Q30 164 31 171Q33 178 51 179Q75 182 73 171Q72 161 60 157Z"/>
+   <path className="yeppo-right-foot" d="M120 158Q116 168 122 175Q131 180 150 178Q161 177 156 169Q149 156 133 156Z"/>
   </g>
-  <g stroke="#4b3338" strokeWidth="6" strokeLinejoin="round" fill="url(#yeppo-yellow)">
-   <path className="yeppo-left-hand" d="M12 41Q2 37 7 27L12 20Q17 16 19 22Q17 9 25 10Q32 11 29 21Q39 15 41 25Q42 34 30 37L25 45Q18 47 12 41Z"/>
-   <path className="yeppo-right-hand" d="M139 128Q132 121 138 116Q143 111 147 116Q148 108 156 113Q162 117 159 122Q168 121 168 130Q166 141 155 141L146 140Q139 140 139 128Z"/>
-   <path className="yeppo-left-foot" d="M37 159Q29 166 30 173Q31 180 51 181Q77 185 75 173Q74 163 60 159Z"/>
-   <path className="yeppo-right-foot" d="M119 160Q115 170 121 177Q130 182 151 180Q162 179 157 171Q150 158 133 158Z"/>
-  </g>
-  {interacting&&<g className="yeppo-contact-arm" stroke="#4b3338" strokeLinecap="round" strokeLinejoin="round" fill="none">
-   <path d="M112 94Q138 104 150 91" strokeWidth="20"/>
-   <path d="M112 94Q138 104 150 91" stroke="url(#yeppo-yellow)" strokeWidth="13"/>
-   <path d="M145 99Q136 94 140 88Q144 83 149 88L158 81Q164 77 166 82Q168 86 163 90Q173 87 171 94Q169 102 158 103Z" strokeWidth="5" fill="url(#yeppo-yellow)"/>
+  {interacting&&<g className="yeppo-contact-arm" strokeLinecap="round" strokeLinejoin="round" fill="none">
+   <path d="M118 92Q138 104 150 91" stroke={`url(#${lime})`} strokeWidth="9"/>
+   <path d="M145 99Q136 94 140 88Q144 83 149 88L158 81Q164 77 166 82Q168 86 163 90Q173 87 171 94Q169 102 158 103Z" {...glove}/>
    <circle className="yeppo-contact-point" cx="166" cy="84" r="1" stroke="none" opacity="0"/>
-   <path className="yeppo-contact-spark" d="M171 78l2-5m2 12h6m-9 8l4 4" stroke="#ffe783" strokeWidth="3"/>
+   <path className="yeppo-contact-spark" d="M171 78l2-5m2 12h6m-9 8l4 4" stroke="#e6ff8f" strokeWidth="3"/>
   </g>}
-  <g className="yeppo-head" transform="translate(0 0)" fill="url(#yeppo-yellow)" stroke="#4b3338" strokeWidth="5.2">
-   {Array.from({length:6},(_,i)=><ellipse key={i} cx="97" cy="39" rx="15.8" ry="24" transform={`rotate(${i*60} 97 70)`}/>)}
-   <ellipse cx="97" cy="70" rx="25" ry="23" strokeWidth="4.8"/>
+  <g className="yeppo-head">
+   <g className="yeppo-petals" fill="none" stroke={`url(#${lime})`} strokeWidth="6.2">
+    {petals.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={PETAL_R}/>)}
+   </g>
+   <circle className="yeppo-face-core" cx={CX} cy={CY} r="20.5" fill={`url(#${pearl})`}/>
+   <g className="yeppo-cheeks" fill="#c8ef6a" opacity=".55"><ellipse cx={CX-14} cy={CY+6} rx="4" ry="3"/><ellipse cx={CX+14} cy={CY+6} rx="4" ry="3"/></g>
   </g>
-  <g className="yeppo-features" fill="none" stroke="#4b3338" strokeWidth="4" strokeLinecap="round">
-   {brow&&<path d="M82 56l11-5"/>}
-   <g className="yeppo-eyes">{sleepy?<><path d="M80 69q7 5 13 0"/><path d="M104 69q7 5 13 0"/></>
-    :<><path d={wink?'M80 71q7 4 13-1':'M86 65v7'}/><path d="M108 65v7"/></>}</g>
-   {surprised?<ellipse cx="98" cy="83" rx="4.5" ry="7.5"/>:<path d={smirk||brow?'M88 83q11 10 22-1':'M87 82q11 13 23 0'}/>}
+  <g className="yeppo-features" fill="#121212" stroke="#121212" strokeWidth="2.6" strokeLinecap="round">
+   {brow&&<path d="M83 53l9-4" fill="none"/>}
+   <g className="yeppo-eyes">{sleepy?<g fill="none"><path d="M85 62q4 3 8 0"/><path d="M101 62q4 3 8 0"/></g>
+    :<>{wink?<path d="M85 63q4 3 8 -1" fill="none"/>:<ellipse cx="89" cy="61.5" rx="2.6" ry="4" stroke="none"/>}<ellipse cx="105" cy="61.5" rx="2.6" ry="4" stroke="none"/></>}</g>
+   {surprised?<ellipse cx={CX} cy="74" rx="3" ry="4.2" fill="none"/>:<path d={smirk||brow?'M90 71q8 7 15 -1':'M89 71q8 8 16 0'} fill="none"/>}
   </g>
-  {wink&&<g className="yeppo-tongue"><path d="M96 89q7 2 7 8q-3 7-8 1Z" fill="#e97b7b" stroke="#4b3338" strokeWidth="2"/></g>}
+  {wink&&<g className="yeppo-tongue"><path d="M98 75q5 1 5 5q-2 5-6 1Z" fill="#ff8f8f" stroke="#121212" strokeWidth="1.4"/></g>}
  </svg>
 }
