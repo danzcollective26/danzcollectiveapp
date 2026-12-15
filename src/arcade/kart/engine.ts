@@ -312,17 +312,46 @@ export function pauseRace(s: Race): Race {
 export function raceOrder(s: Race): Car[] {
   return [...s.cars].sort((a,b) => a.finishedAt !== null ? b.finishedAt !== null ? a.finishedAt-b.finishedAt : -1 : b.finishedAt !== null ? 1 : b.distance-a.distance)
 }
+/**
+ * v8 RIVALES: the three crew drivers have a name and a way of driving. Same physics and pace as before,
+ * only the line they pick changes: MOMO drifts every big bend for the turbo, TITO PIT hugs the inside
+ * and never lifts, LA ZURDA brakes late and dives into the ATAJO whenever she carries a turbo.
+ */
+export type RivalStyle = { inside: number; drift: boolean; brakeAt: number; shortcut: boolean; look: number }
+export const RIVALS = [
+  { name: 'MOMO', tag: 'LA DERRAPES', line: 'Cada curva es un turbo.', style: { inside: 8, drift: true, brakeAt: .85, shortcut: false, look: 1 } },
+  { name: 'TITO PIT', tag: 'EL TANQUE', line: 'Por dentro y sin frenar.', style: { inside: 26, drift: false, brakeAt: 1.15, shortcut: false, look: .9 } },
+  { name: 'LA ZURDA', tag: 'LA AFILADA', line: 'Frena tarde y conoce el atajo.', style: { inside: 14, drift: false, brakeAt: 1, shortcut: true, look: 1.2 } },
+] as const
+const PLAIN: RivalStyle = { inside: 0, drift: false, brakeAt: .85, shortcut: false, look: 1 }
+/** Name on labels and results: your P1/P2, or the crew driver's name. */
+export function racerName(mode: KartMode, id: number) { return withCrew(mode) && id > 0 ? RIVALS[(id-1) % RIVALS.length].name : `P${id+1}` }
 export function cpuInput(s: Race, car: Car): KartInput {
-  const track = courseOf(s), ahead = car.progress + (46+car.speed*.15)/track.length, road = trackPoint(track, ahead)
+  const track = courseOf(s), style: RivalStyle = withCrew(s.mode) && car.id > 0 ? RIVALS[(car.id-1) % RIVALS.length].style : PLAIN
+  const ahead = car.progress + (46+car.speed*.15*style.look)/track.length, road = trackPoint(track, ahead), bend = bendAt(track, ahead)
+  // LA ZURDA: with a turbo in hand, the ATAJO. She aims down its middle and the lap keeps counting.
+  const sc = track.shortcut
+  if (style.shortcut && sc && car.boosting > .25) {
+    const into = wrap(car.progress-sc.from)
+    if (into < sc.span*.9 || wrap(sc.from-car.progress) < .012) {
+      let near = 0; sc.points.forEach((p, i) => { if (Math.hypot(p.x-car.x, p.y-car.y) < Math.hypot(sc.points[near].x-car.x, sc.points[near].y-car.y)) near = i })
+      if (Math.hypot(sc.points[near].x-car.x, sc.points[near].y-car.y) < sc.width) {
+        const target = sc.points[Math.min(sc.points.length-1, near+6)], diff = angleDifference(Math.atan2(target.y-car.y, target.x-car.x), car.angle)
+        return { turn: clamp(diff*2.2, -1, 1), drift: false, brake: false, throttle: 1 }
+      }
+    }
+  }
   // The crew reads the circuit: it lines up with turbo pads and steers around puddles and sand.
   const pad = track.pads.find(p => Math.abs(((ahead-p.at+1.5)%1)-.5) <= p.span/2+.025)
-  let lane = !pad || pad.kind === 'spin' ? 0 : pad.kind === 'boost' ? pad.offset : pad.offset === 0 ? 24 : -Math.sign(pad.offset)*Math.min(20, Math.abs(pad.offset))
+  let lane = !pad || pad.kind === 'spin' ? Math.sign(bend)*Math.min(style.inside, Math.abs(bend)*90) : pad.kind === 'boost' ? pad.offset : pad.offset === 0 ? 24 : -Math.sign(pad.offset)*Math.min(20, Math.abs(pad.offset))
   // ...and it dodges whatever moves: the far side from a forklift, drone or tonearm.
   const hazard = track.hazards.find(h => SOLID.includes(h.kind) && ((h.at-car.progress+1.5)%1)-.5 > 0 && ((h.at-car.progress+1.5)%1)-.5 < .05)
   if (hazard) { const eta = (((hazard.at-car.progress+1.5)%1)-.5)*track.length/Math.max(60, car.speed), state = hazardState(track, hazard, s.elapsed+eta*1000); if (state.active || hazard.kind === 'arm') lane = hazard.kind === 'arm' ? -hazard.side*30 : -Math.sign(state.lateral || 1)*28 }
   const point = { x: road.x-Math.sin(road.angle)*lane, y: road.y+Math.cos(road.angle)*lane }
   const difference = angleDifference(Math.atan2(point.y-car.y,point.x-car.x),car.angle)
-  return { turn: clamp(difference*1.85,-1,1), drift: false, brake: Math.abs(difference) > .85 && car.speed > 60,throttle:1 }
+  // MOMO holds a drift through every big bend and lets go on the exit for the boost.
+  const drift = style.drift && car.speed > 95 && (Math.abs(bend) > .3 || (car.drifting && Math.abs(bend) > .12))
+  return { turn: clamp(difference*1.85,-1,1), drift, brake: Math.abs(difference) > style.brakeAt && car.speed > 60, throttle: 1 }
 }
 
 /** A separate, guided service lane rejoins the same ordered race checkpoints. */

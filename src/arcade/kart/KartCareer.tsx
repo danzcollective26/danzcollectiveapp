@@ -1,13 +1,13 @@
 import SelectionReel from '../SelectionReel'
 import { CUPS, UPGRADES, nextEvent, upgradeCost, type Career, type CareerOutcome, type UpgradeId } from './career'
-import { TRACKS } from './engine'
+import { TRACKS, RIVALS } from './engine'
 
 export type CareerAction = { type:'cup'; cup:number } | { type:'buy'; id:UpgradeId } | { type:'quit' }
 
 /** Career hub on the CORRER page: cup, standings, FICHAS and the workshop. */
 export default function KartCareer({career,onAction}:{career:Career;onAction:(action:CareerAction)=>void}){
   const event=nextEvent(career),cup=CUPS[event.cup],track=TRACKS[event.track]
-  const names=['TÚ','CREW 1','CREW 2','CREW 3'],table=event.points.map((points,id)=>({id,points})).sort((a,b)=>b.points-a.points||a.id-b.id)
+  const names=['TÚ',...RIVALS.map(r=>r.name)],table=event.points.map((points,id)=>({id,points})).sort((a,b)=>b.points-a.points||a.id-b.id)
   return <div className="kart-career">
     {career.active?<div className="kart-career-cup" aria-label="Copa en juego">
       <small>{cup.name} · CARRERA {event.event+1}/{event.total}</small>

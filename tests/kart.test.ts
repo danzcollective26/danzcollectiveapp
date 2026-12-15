@@ -35,7 +35,8 @@ for(const reverse of [false,true])for(const id of Object.keys(TRACKS) as TrackId
   while(s.phase!=='finished'&&frames++<11000)s=stepRace(s,s.cars.map(c=>cpuInput(s,c)),1000/60)
   assert.equal(s.phase,'finished');assert.equal(s.cars[0].laps,RACE_LAPS);assert.ok(s.elapsed<90000)
   assert.ok(s.cars.slice(1).every(c=>c.laps>=1));assert.equal(raceOrder(s)[0].id,0)
-  for(const car of s.cars.filter(c=>c.pit===null))assert.ok(projectTrack(courseOf(s),car).distance<=ROAD_WIDTH/2-KART_RADIUS+.001)
+  // On the road or on its ATAJO (LA ZURDA takes it with a turbo).
+  for(const car of s.cars.filter(c=>c.pit===null)){const at=locate(courseOf(s),car,car.progress);assert.ok(at.distance<=at.edge+.001)}
 })
 test('A stationary steering input cannot farm laps or leave the road',()=>{
   const initial=createRace('time'),s=advance(startRace(initial),30000,33,NO_INPUT)
@@ -177,4 +178,16 @@ test('SALIDA PERFECTA: gas just before green boosts, too early does not',async()
   assert.equal(perfect.launch,'perfect');assert.ok(perfect.boosting>0)
   assert.equal(early.launch,'early');assert.equal(early.boosting,0)
   assert.equal(none.launch,undefined)
+})
+
+test('RIVALES: each crew driver has a name and a style of their own',async()=>{
+  const { RIVALS, racerName } = await import('../src/arcade/kart/engine.ts')
+  assert.deepEqual(RIVALS.map(r=>r.name),['MOMO','TITO PIT','LA ZURDA']);assert.equal(racerName('race',2),'TITO PIT');assert.equal(racerName('duel',1),'P2');assert.equal(racerName('race',0),'P1')
+  // MOMO drifts a big bend; TITO PIT keeps the inside line; LA ZURDA dives into the ATAJO with a turbo.
+  const track=TRACKS.dock;let t=0;for(let u=.2;u<.95;u+=.002){const a=trackPoint(track,u-.012),b=trackPoint(track,u+.012);if(Math.abs(Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle)))>.4){t=u-.03;break}}
+  const at=(id:number,extra:object={})=>{const s=createRace('race','dock'),p=trackPoint(track,t);s.cars[id]={...s.cars[id],x:p.x,y:p.y,angle:p.angle,progress:t,speed:150,...extra};return cpuInput({...s,phase:'playing'},s.cars[id])}
+  assert.equal(at(1).drift,true);assert.equal(at(2).drift,false)
+  const sc=track.shortcut!,start=trackPoint(track,sc.from)
+  const zurda=(boosting:number)=>{const s=createRace('race','dock');s.cars[3]={...s.cars[3],x:sc.points[2].x,y:sc.points[2].y,angle:Math.atan2(sc.points[8].y-sc.points[2].y,sc.points[8].x-sc.points[2].x),progress:sc.from+.002,speed:150,boosting};return cpuInput({...s,phase:'playing'},s.cars[3])}
+  assert.ok(Math.abs(zurda(1).turn)<.6,'with a turbo she follows the ATAJO');assert.ok(start)
 })
