@@ -17,7 +17,7 @@ export const DIFFICULTIES: Record<DropDifficulty, { name: string; badge: string;
   lleno: { name: 'LLENO TOTAL', badge: 'SOLO PARA PORTEROS', note: 'Menos aforo, menos montaje y colados duros.', lives: 10, money: 110, hp: 1.45, buildMs: 6000, bonus: .9, speed: 1 },
 }
 /** One-frame notifications for juice (floaters, flashes, sounds). Not part of the rules. */
-export type DropEvent = { kind: 'kill'; x: number; y: number; amount: number } | { kind: 'leak' } | { kind: 'wave'; wave: number } | { kind: 'clear'; bonus: number } | { kind: 'won' } | { kind: 'lost' } | { kind: 'mike' }
+export type DropEvent = { kind: 'kill'; x: number; y: number; amount: number; type: EnemyType } | { kind: 'leak' } | { kind: 'wave'; wave: number } | { kind: 'clear'; bonus: number } | { kind: 'won' } | { kind: 'lost' } | { kind: 'mike' }
 export type DropPhase = 'ready' | 'build' | 'wave' | 'paused' | 'won' | 'lost'
 export type DropState = {
   difficulty: DropDifficulty; phase: DropPhase; resumePhase: 'build' | 'wave'; elapsed: number; wave: number; money: number; lives: number
@@ -209,7 +209,7 @@ function settle(s: DropState): DropState {
     const reward = Math.max(1, Math.round(ENEMIES[e.type].reward * DIFFICULTIES[s.difficulty ?? 'normal'].bonus))
     const at = enemyPoint(s, e)
     money += reward; kills++; mike = Math.min(mikeNeed(s.mikeLevel), mike + 1)
-    events.push({ kind: 'kill', x: at.x, y: at.y, amount: reward })
+    events.push({ kind: 'kill', x: at.x, y: at.y, amount: reward, type: e.type })
     // A multipasao splits into two hippies where it falls.
     if (e.type === 'multipasao') for (const offset of [-10, 10]) survivors.push({ id: nextId++, type: 'hippies', lane: e.lane, distance: Math.max(0, e.distance + offset), hp: hpFor('hippies', s.wave, s.difficulty), maxHp: hpFor('hippies', s.wave, s.difficulty), slowUntil: 0, stunUntil: e.stunUntil })
   }

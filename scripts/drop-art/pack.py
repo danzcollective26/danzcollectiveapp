@@ -5,22 +5,30 @@ import sys
 from PIL import Image, ImageFilter
 
 src, dst = sys.argv[1], sys.argv[2]
-SIZES = {'altavoz': 256, 'estrobo': 256, 'barrera': 256, 'waterparty': 192, 'guysong': 192, 'tentacion': 192, 'hippies': 192, 'multipasao': 192}
+SIZES = {'altavoz': 256, 'estrobo': 256, 'barrera': 256, 'waterparty': 192, 'guysong': 192, 'tentacion': 192, 'hippies': 192, 'multipasao': 192, 'mike': 256}
+# The game draws its own contact shadow (an SVG ellipse), so the faint Cycles shadow-catcher
+# haze is cut: below this alpha it read as a dirty box on light floors (art review P0).
+HAZE = 45
+# Frame padding so the outline is never clipped at the canvas edge; the game scales by 576/512.
+PAD = 32
 for name, size in SIZES.items():
     im = Image.open(f'{src}/{name}.png').convert('RGBA')
-    a = im.getchannel('A')
-    solid = a.point(lambda v: 255 if v > 90 else 0)
-    ring = solid.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1.2))
-    outline = Image.new('RGBA', im.size, (13, 9, 18, 0)); outline.putalpha(ring)
-    out = Image.alpha_composite(outline, im)
-    out = out.resize((size, size), Image.LANCZOS)
-    out.save(f'{dst}/{name}.webp', quality=88, method=6)
+    im.putalpha(im.getchannel('A').point(lambda v: 0 if v < HAZE else v))
+    framed = Image.new('RGBA', (im.width + 2 * PAD, im.height + 2 * PAD), (0, 0, 0, 0)); framed.paste(im, (PAD, PAD))
+    # Outline after downscaling, so it stays about 1 CSS px thick at phone size (review P1).
+    small = framed.resize((size, size), Image.LANCZOS)
+    solid = small.getchannel('A').point(lambda v: 255 if v > 110 else 0)
+    width = 9 if size == 192 else 11
+    ring = solid.filter(ImageFilter.MaxFilter(width)).filter(ImageFilter.GaussianBlur(0.8))
+    outline = Image.new('RGBA', small.size, (13, 9, 18, 0)); outline.putalpha(ring)
+    out = Image.alpha_composite(outline, small)
+    out.save(f'{dst}/{name}.webp', quality=90, method=6)
     print(name, size)
 
 # Boards for the other nights (drop_floors.py), if they were rendered into the same folder.
 import os
-for name in ('floor-terraza', 'floor-nave'):
+for name, out in (('floor-terraza', 'floor-terraza'), ('floor-club', 'floor'), ('floor-nave', 'floor-nave')):
     path = f'{src}/{name}.png'
     if os.path.exists(path):
-        Image.open(path).convert('RGB').save(f'{dst}/{name}.webp', quality=80, method=6)
+        Image.open(path).convert('RGB').save(f'{dst}/{out}.webp', quality=80, method=6)
         print(name)

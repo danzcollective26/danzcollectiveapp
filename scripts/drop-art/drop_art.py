@@ -117,9 +117,9 @@ def group(objs, loc=(0, 0, 0), rot_z=0.0, scale=1.0):
 def stage(kind):
     """Camera and club lighting shared by every sprite, so they all match on the floor."""
     s = bpy.context.scene
-    cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'; cam.ortho_scale = 4.2 if kind == 'tower' else 3.4
+    cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'; cam.ortho_scale = 3.8 if kind == 'tower' else 3.4
     co = bpy.data.objects.new('cam', cam); s.collection.objects.link(co); s.camera = co
-    elev = math.radians(30 if kind == 'enemy' else 36); dist = 20; az = math.radians(-90)
+    elev = math.radians(33 if kind == 'enemy' else 44); dist = 20; az = math.radians(-90)
     target = Vector((0, 0, 1.0 if kind == 'tower' else 1.25))
     co.location = target + Vector((math.cos(az) * math.cos(elev) * dist, math.sin(az) * math.cos(elev) * dist, math.sin(elev) * dist))
     co.rotation_euler = (target - co.location).to_track_quat('-Z', 'Y').to_euler()
@@ -133,9 +133,8 @@ def stage(kind):
     light('fill', 'AREA', (6, -4, 3), 220, (0.45, 0.85, 1.0), 3)
     light('rimL', 'AREA', (-5, 5, 4), 650, (1.0, 0.3, 0.7), 2)
     light('rimR', 'AREA', (5, 5, 4), 500, (0.25, 0.9, 1.0), 2)
-    # Contact shadow catcher: the floor art already has shadows, so keep only a soft one.
-    bpy.ops.mesh.primitive_plane_add(size=12, location=(0, 0, 0))
-    g = bpy.context.object; g.is_shadow_catcher = True
+    # No shadow catcher: the game draws its own contact shadow under each sprite, and the
+    # Cycles one left a dirty box and a cast blob that fought every floor (art review P0).
 
 
 def render(name, kind):
@@ -632,8 +631,36 @@ def ampli_alambrada():
     render('barrera', 'tower')
 
 
+def mike():
+    """MIKE, the one everybody blames: a big friendly staff guy shouting through a neon megaphone."""
+    reset(); skin = SKIN[0]
+    tee = mat('staff', (0.03, 0.03, 0.04), 0.7)
+    objs, head, hands = body(skin, None, (0.12, 0.13, 0.2), (0.9, 0.9, 0.92), wide=1.3, stride=0.18,
+                             torso_mat=tee, arms=[Vector((-0.8, -0.1, 1.6)), Vector((0.45, -0.55, 1.5))])
+    objs += face(head, 'shades', 'open', mood='angry')
+    # beard and a backwards lime staff cap
+    beard = mat('beard', (0.25, 0.13, 0.06), 0.8)
+    objs.append(sphere(head + Vector((0, -0.3, -0.32)), 0.34, beard, scale=(1.05, 0.6, 0.55)))
+    cap = mat('mikecap', (0.85, 1.0, 0.42), 0.5)
+    objs.append(sphere(head + Vector((0, 0.02, 0.24)), 0.54, cap, scale=(1, 1, 0.55)))
+    objs.append(cube(head + Vector((0, 0.58, 0.2)), (0.45, 0.35, 0.04), cap, bevel=0.03))
+    # STAFF band on the chest
+    band = mat('staffband', (1.0, 0.43, 0.66), 0.4, emit=1.5, emit_color=(1.0, 0.43, 0.66))
+    objs.append(cube((0, -0.36, 0.98), (0.55, 0.04, 0.12), band, bevel=0.02))
+    # neon megaphone from the mouth out to his left (screen right), with shout rings
+    horn = mat('horn', (0.95, 0.95, 0.97), 0.25); rim = mat('hornrim', (0.18, 0.9, 1.0), 0.3, emit=5, emit_color=(0.18, 0.9, 1.0))
+    d = Vector((1, -0.45, 0.05)).normalized(); rot = (0, math.pi / 2, -0.42)
+    mouth = head + Vector((0.2, -0.45, -0.18))
+    objs.append(cyl(mouth + d * 0.35, 0.09, 0.6, horn, rot=rot, r2=0.3))
+    objs.append(torus(mouth + d * 0.65, 0.3, 0.03, rim, rot=rot))
+    for k in range(2):
+        objs.append(torus(mouth + d * (0.95 + k * 0.3), 0.4 + k * 0.14, 0.025, rim, rot=rot))
+    group(objs, rot_z=math.radians(-12))
+    render('mike', 'enemy')
+
+
 ALL = dict(waterparty=waterparty, guysong=guysong, tentacion=tentacion, hippies=hippies, multipasao=multipasao,
-           altavoz=canon_bafle, estrobo=mortero_bombo, barrera=ampli_alambrada)
+           altavoz=canon_bafle, estrobo=mortero_bombo, barrera=ampli_alambrada, mike=mike)
 for name, fn in ALL.items():
     if ONLY and name not in ONLY.split(','): continue
     fn()
