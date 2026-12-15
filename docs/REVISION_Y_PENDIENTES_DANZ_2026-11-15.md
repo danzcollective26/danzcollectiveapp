@@ -904,3 +904,416 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 - **Estadísticas** en el panel (`danz-seis-stats-v1`): partidas, victorias y porcentaje, mejor racha, victoria más rápida, SEIS cantados, especiales jugadas, cartas robadas y mesas en pasa el móvil.
 - **Pulido:** las pantallas superpuestas quedan por encima de los juguetes, los bocadillos y la onda de color, y el botón principal de esas pantallas destaca en lima.
 - **Pruebas:** `npm test` 383/383, build correcto, Playwright SEIS y biblioteca 33/33. Una partida completa por script con revancha, sin errores en la consola.
+## MIKE&MONEY · prueba jugable Madrid y Pekín (MM01), 11/12/2026
+
+Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `main`.
+
+- **Decisiones del propietario (10–11/12):** el juego se llama **MIKE&MONEY**. Es un shooter de un solo personaje con oleadas de enemigos que le rodean y atacan por los lados (tipo «rogue» de oleadas). Mike (M$M) es el protagonista y por ahora el único personaje; más adelante se desbloquearán otros. La historia: ciudades famosas del mundo invadidas por **zombis molestos**. Primero **Madrid** y luego **Pekín**. Los zombis siempre graciosos, la dificultad sube y los jefes finales son más difíciles que los normales. Las salas (El Antro, Amazonia) son solo del pinball, no de este juego.
+- **Qué hay:** motor propio en Canvas 2D (`src/arcade/mike/`), igual que el pinball: se evaluó Phaser, pero un motor propio pesa unos 47 kB, carga aparte y se puede probar en Node.
+  - Movimiento con joystick flotante (toca y arrastra en cualquier parte) o WASD/flechas. Mike dispara solo.
+  - 7 armas del mundo de M$M (fajo, lluvia de billetes, cadena dorada, monedas, impresora, maletín, guardaespaldas) y 5 extras; 6 huecos y nivel 5. Al subir de nivel se elige 1 de 3.
+  - DROP «Lo compro todo» con barra que se llena al eliminar zombis.
+  - Zombis: pesado, «¿me prestas 5 €?» (te quita dinero), del palo selfi (dispara flashes), patinete, excursión con guía, mochila gorda; en Madrid «¿me haces una foto?» (te deja posando); en Pekín ciclista del timbre y taichí. Oleadas especiales: anillo que se cierra, estampidas y excursiones.
+  - Jefes: Madrid, El Turista Perdido (2:30) y EL TAPÓN DE LA M-30 (5:00). Pekín, La Guía del Banderín (3:00) y EL DRAGÓN DE PAPEL (6:00), con cuerpo de 12 segmentos y petardos avisados en el suelo.
+  - Pekín tiene más vida, velocidad y cantidad de zombis que Madrid. En la prueba las dos ciudades están abiertas (`TEST_OPEN_ALL`); el juego final abre Pekín al ganar Madrid.
+  - Récord local en `danz-mike-money-v1`. Sin DANZPOINTS; el dinero es de broma.
+- **Verificado:** `npm run build`; `npm test` 371/371 (10 nuevas del motor, incluida una prueba de equilibrio con un bot que esquiva: gana Madrid 2 de 3 veces y aguanta menos en Pekín); Playwright de MIKE&MONEY, biblioteca, `/test` y pinball 36/36; auditoría Chromium Pixel 7 con CPU ×4: 59–60 fps, p95 16,8 ms, 0 errores. No es un teléfono físico.
+- **Pendiente:** prueba en el móvil y opinión de dificultad; sonido; lingotes y mejoras permanentes; más personajes y ciudades.
+
+### MM02 · MIKE&MONEY · revolución gráfica (11/12/2026)
+
+- **Petición:** «Funciona, pero vamos a por una revolución gráfica».
+- **Estado:** implementado y probado en el emulador (rama `claude/project-thread-i7xker`, PR #148). Pendiente de la aprobación del propietario en el móvil.
+- **Cambio:** personajes cartoon en vista 3/4 con paso animado (Mike con su cara aprobada de TEKNO K.O., zombis distintos por tipo, guardaespaldas), ciudad de noche con un mapa de luces (farolas, farolillos, kiosco, metro, pagoda, halo alrededor de Mike), suelos de adoquín y losas con detalles, monumentos dibujados con más detalle, estelas de billetes, chispas, humo y confeti al caer los zombis, bocadillos de cómic y un cartel de presentación de cada jefe. El Tapón y el Dragón de Papel se han redibujado.
+- **Rendimiento:** los personajes y el mobiliario se pintan una vez en imágenes y después se copian; el suelo se pinta en un lienzo aparte y la noche en una capa a un tercio de la resolución. Si el móvil no llega a unos 48 fps, el juego baja solo a calidad ligera (menos píxeles, menos brillos y menos partículas).
+- **Pruebas:** `npm run build`, `npm test` (371/371) y Playwright de mike, biblioteca y `/test` en escritorio, tableta y móvil (30/30). Pixel 7 emulado con la CPU 4 veces más lenta: 59–60 fps, con la calidad ligera activada; sin limitar la CPU, 60 fps en calidad completa. Sin errores. No se ha probado en un móvil físico.
+- **Siguiente acción:** el propietario lo prueba en el móvil y dice qué ajustar.
+
+### MM03 · MIKE&MONEY · acabado premium (11/12/2026)
+
+- **Petición:** «Va cogiendo forma, dale otra mejora mucho más premium a los gráficos».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Personajes con contorno de pegatina, luz de borde cálida y sombra fría. Caminan en 8 fotogramas y se ven más grandes.
+  - Capa de resplandor fundida con el modo «screen». Las farolas se reflejan en los charcos, hay niebla nocturna y, en el aire, polvo dorado en Madrid y luciérnagas y chispas de farolillo en Pekín.
+  - Los bordes del mapa tienen tejados y fachadas con ventanas iluminadas.
+  - Los zombis salen girando al caer.
+  - HUD con el retrato de Mike y su nivel, barras con brillo, contador de dinero que salta y botón DROP que brilla cuando está listo.
+  - Se ha cambiado una mancha roja del suelo de Pekín por un motivo dorado, para que nadie la lea como sangre.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps en calidad completa.
+  - Con la CPU 4 veces más lenta: 58–59 fps, porque el juego pasa solo a calidad ligera.
+  - No se ha probado en un móvil físico.
+
+### MM04 · MIKE&MONEY · tercera mejora gráfica (11/12/2026)
+
+- **Petición:** «Vamos bien, pero se puede mejorar más».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Las farolas proyectan sombras alargadas de Mike y los zombis y les tiñen del color de su luz.
+  - La cámara se adelanta un poco hacia donde camina Mike.
+  - Al disparar sale un destello.
+  - El DROP suelta una lluvia de billetes por toda la pantalla y la explosión del maletín lanza monedas y humo.
+  - Al subir de nivel hay un anillo dorado con confeti.
+  - Las cartas de mejora llevan iconos dibujados de cada arma y extra.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps en calidad completa.
+  - Con la CPU 4 veces más lenta: 57–58 fps, en calidad ligera automática.
+  - No se ha probado en un móvil físico.
+
+### MM05 · MIKE&MONEY · personajes 3D toon (12/12/2026)
+
+- **Petición:** el propietario eligió «3D toon desde Blender» en la tarjeta de estilo gráfico.
+- **Estado:** primera versión implementada y probada en el emulador (PR #148). Pendiente de que el propietario la pruebe en el móvil.
+- **Cambio:**
+  - Mike, el guardaespaldas y los 10 zombis se modelan en Blender, con `bpy` 5.3.1 y renderizado Cycles en CPU dentro del servidor. El PC del propietario no estaba conectado y no hizo falta.
+  - Sombreado toon de tres bandas con una luz fija, luz de borde cálida y contorno de casco invertido. Cada personaje tiene un paso de 8 fotogramas en vista 3/4.
+  - Los scripts están en `scripts/mike-money-3d/` (`build_sprites.py` y `pack_atlas.py`). La hoja resultante es `public/arcade/mike-money/cast-3d-v1.webp` (1024×1848, 333 KB) y está en la precaché sin conexión.
+  - El juego usa los personajes dibujados en código mientras carga la hoja y los cambia en cuanto llega.
+  - Mike sigue el diseño de M$M de TEKNO K.O. (camiseta blanca, vaqueros oscuros, cadena con medalla, reloj, pelo despeinado y barba corta), pero el modelo es nuevo: el `.blend` de M$M está en el PC del propietario.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps.
+  - Con la CPU 4 veces más lenta: 57–59 fps, en calidad ligera automática.
+  - No se ha probado en un móvil físico.
+- **Siguiente acción:** el propietario lo revisa. Si se quiere la cara exacta de M$M, hay que conectar el PC y reutilizar su modelo. Los jefes (Tapón y Dragón) siguen dibujados en código.
+
+### MM06 · MIKE&MONEY · Mike con el modelo real de M$M (12/12/2026)
+
+- **Petición:** el propietario conectó su PC para usar el modelo de M$M de TEKNO K.O. como Mike.
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Se leyó en solo lectura `Documentos/danz-blender/tekno-ko/tekno-ko-mesm-v1.blend` y su `tk_rig.py`. El `.blend` no se sube al repositorio. No se copiaron fotos.
+  - `scripts/mike-money-3d/mike_tekno.py` monta el esqueleto común de TEKNO K.O., anima un paso de 8 fotogramas y lo renderiza con la misma cámara 3/4 que el resto del reparto.
+  - Para que se lea en el móvil: cabeza ×1,5, contorno más grueso y cara girada un poco hacia la cámara. El borde de la camiseta (`MK_hem`) se oculta porque dejaba manchas blancas.
+  - La hoja pasa a `cast-3d-v2.webp` para que el móvil no use la antigua guardada en caché.
+- **Ajuste del mismo día:** el propietario vio la postura rarísima y pidió que moviera las piernas. Se rehízo el paso: brazos relajados junto al cuerpo, rodilla doblada en la pierna que avanza y recta en la de apoyo, cadera y pecho que contrarrotan, zapatillas planas bajo los tobillos y cuerpo más de perfil para que se vea la zancada, con la cara girada hacia la cámara.
+- **Segundo ajuste («lo más fino que puedas»):** pesos del esqueleto rehechos con el cálculo por calor de Blender, cada pierna y cada brazo solo en sus propios huesos, preservación de volumen y una subdivisión para suavizar las curvas. Zancada más larga, cuerpo más de perfil (la cara sigue mirando a cámara) y ancla de los pies fija para que la zapatilla de delante no se salga de la celda.
+- **Pruebas:** `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9). Con la CPU 4 veces más lenta: 55–56 fps. No se ha probado en un móvil físico.
+- **Cómo revertir:** volver a renderizar la fila `mike` con `build_sprites.py --only mike` y empaquetar.
+
+### MM07 · MIKE&MONEY · última vuelta: jefes 3D y Mike en reposo (12/12/2026)
+
+- **Petición:** «Dale una última vuelta pero así muchísimo mejor».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Los dos jefes de ciudad pasan a 3D toon con el mismo sombreado, contorno y cámara que el reparto (`scripts/mike-money-3d/build_bosses.py`, hoja `bosses-3d-v1.webp`, 91 KB):
+    - El Tapón de la M-30: coche amarillo con matrícula M-30 y un zombi que asoma por el techo; se vuelve rojo con faros enfadados al embestir. Las ruedas giran.
+    - El Dragón de papel: cabeza con mandíbula que se abre, bigotes y cuernos dorados; los segmentos del cuerpo son farolillos dorados y rojos con patitas que andan.
+  - Mike tiene una fila de reposo (8 fotogramas, respira y mira a cámara) cuando no se mueve, en vez de quedarse congelado a mitad de paso.
+  - La hoja del reparto pasa a `cast-3d-v3.webp` (con la fila `mikeidle`) para que el móvil no use la caché antigua. Las dos hojas están en la precaché sin conexión.
+  - Si una hoja no carga, el juego sigue dibujando los jefes y a Mike como antes.
+  - No se subió la resolución de las hojas: el lienzo del juego ya limita la densidad a 1,5 y las hojas coinciden con ella; subirla solo gastaría memoria.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9).
+  - Escena de jefe con la CPU 4 veces más lenta (incluye simular la partida en la página de prueba): Madrid 40 fps y Pekín 37 fps con los jefes 3D, frente a 36 y 28 fps con los jefes dibujados en código.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** volver a `cast-3d-v2.webp` y quitar las ramas `bossesReady()` de `render.ts`.
+
+### MM08 · MIKE&MONEY · ciudad en 3D toon (12/12/2026)
+- **Petición:** "Sigsmos" (seguir mejorando MIKE&MONEY).
+- **Antes:** farolas, árboles, fuente, estatua, pagoda, terrazas, quiosco, boca de metro, puerta y bicis se dibujaban con formas de código 2D.
+- **Cambio:**
+  - Modelados en Blender con el mismo estilo toon que Mike, zombis y jefes (`scripts/mike-money-3d/build_props.py`).
+  - Empaquetados en un atlas `public/arcade/mike-money/props-3d-v1.webp` (53 KB) con su manifiesto `src/arcade/mike/props3d.ts`.
+  - `render.ts` los dibuja con sombra. Se mantienen la onda del agua de la fuente y las luces de farolas y farolillos.
+  - La muralla sigue en 2D. Si el atlas no carga, se usa el dibujo anterior.
+  - El atlas se añade al precache offline.
+- **Riesgos:** las colisiones no cambian (mismos círculos y rectángulos). El tamaño visual de algunos props puede no coincidir al píxel con su caja de choque.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9).
+  - Auditoría con la CPU 4 veces más lenta: Madrid 59 fps y Pekín 59 fps, sin errores.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** quitar la llamada a `prop3d()` en `bakedObstacle` de `render.ts`.
+
+### MM09 · MIKE&MONEY · calles, cámara y zombis variados (13/12/2026)
+- **Petición:** "Me siguen sin gustar mucho los graficos".
+- **Antes:**
+  - El suelo era un único patrón dibujado en código.
+  - La cámara estaba lejos y la noche oscurecía mucho la escena.
+  - Todos los zombis comunes llevaban la misma camiseta.
+- **Cambio:**
+  - Baldosas 3D renderizadas en Blender (`scripts/mike-money-3d/build_ground.py`, `ground-3d-v1.webp`, 42 KB): adoquín, acera de tacos, asfalto, losas y ladrillo.
+  - Dos avenidas en cada sentido con acera, bordillo, asfalto, líneas y pasos de cebra.
+  - Farolas y farolillos alineados en las aceras. Terrazas, quioscos, árboles y murallas ya no caen en la calzada; la boca de metro se ha movido fuera de la avenida.
+  - Cámara un 15 % más cerca, noche más clara y cuatro colores de camiseta para el zombi común.
+- **Riesgos:** cambia la colocación de obstáculos (los mapas son distintos a los anteriores).
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371), Playwright de mike y `/test`.
+  - Auditoría con la CPU 4 veces más lenta: unos 57–58 fps.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** revertir el commit. Si solo se quiere quitar el suelo nuevo, basta con no cargar `ground-3d-v1.webp`: vuelve el patrón anterior.
+
+### MM10 · MIKE&MONEY · lugares, situaciones y leyendas de cada ciudad (13/12/2026)
+- **Petición:**
+  - "Mete cosas icónicas de cada ciudad"
+  - "Mete bastantes cosas, situaciones, lugares y leyendas urbanas de la ciudad"
+- **Cambio:**
+  - **Lugares 3D de Madrid:** Puerta de Alcalá, Cibeles (sustituye a la fuente genérica), churrerías, casa del Ratoncito Pérez y Casa de las Siete Chimeneas.
+  - **Lugares 3D de Pekín:** Templo del Cielo, leones guardianes junto a las puertas rojas, puestos de baozi y Muro de los Nueve Dragones. El atlas pasa a `props-3d-v2.webp` (135 KB).
+  - **Situaciones:** cada oleada especial tiene nombre y cartel.
+    - Madrid: Rebajas en Preciados, Selfis en la Plaza Mayor, Excursión al Prado, Patinetes por la Gran Vía, Cola de churros en San Ginés, Ruta de leyendas y Atasco en la Castellana.
+    - Pekín: Hora punta en el metro, Ciudad Prohibida, Tai chi al amanecer, Hora punta en bici, Gran Muralla, Año Nuevo Chino y Repartidores.
+    - Se añade una oleada nueva en Madrid (Plaza Mayor, segundo 110).
+  - **Leyendas:** al acercarse a un lugar aparece su historia.
+    - Ratoncito Pérez: deja billetes.
+    - Cibeles, los leones y el baozi: curan un poco.
+    - Templo del Cielo: muro del eco y billetes.
+    - Nueve Dragones: el dragón de madera.
+    - Oso y Madroño y Puerta de Alcalá: frases propias.
+    - La dama de blanco flota sobre el tejado de las Siete Chimeneas.
+  - Nuevo test de lugares, leyendas y obstáculos fuera de la calzada. Al pasarlo se movió la pagoda, que pisaba la avenida.
+- **Riesgos:**
+  - La oleada nueva de Madrid y los regalos de las leyendas cambian algo el equilibrio.
+  - En la auditoría con la CPU 4 veces más lenta los fps bajaron a unos 50–53 (antes 57–58), con mucha variación entre pasadas.
+- **Pruebas:**
+  - `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9) y auditoría sin errores.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** revertir el commit.
+
+### MM11 · MIKE&MONEY · pasear por la ciudad: barrios, calles y más lugares (13/12/2026)
+- **Petición:** "mete todo lo que puedas para que se sienta como moverse por esa ciudad en parte".
+- **Cambio:**
+  - **Barrios:** cada ciudad tiene 9 barrios con nombre y un cartel al entrar.
+    - Madrid: Malasaña, Gran Vía, Salamanca, Palacio y Debod, Puerta del Sol, El Retiro, Lavapiés, La Latina · El Rastro y Atocha.
+    - Pekín: Torre del Tambor, Tiananmén, Sanlitun, Houhai, Qianmen, Wangfujing, Hutongs, Templo del Cielo y Parque Beihai.
+  - **Calles:** nombres pintados en las avenidas.
+    - Madrid: Gran Vía, Calle de Toledo, Calle de Bailén y Paseo del Prado.
+    - Pekín: Chang'an Jie, Qianmen Dajie, Gulou Dajie y Wangfujing Dajie.
+  - **Lugares 3D nuevos:**
+    - Madrid: reloj de la Puerta del Sol, estanque del Retiro con barcas, Palacio de Cristal, Templo de Debod, Felipe III, bar de bocatas de calamares y puestos del Rastro.
+    - Pekín: Puerta de Tiananmén (sin retratos), Torre del Tambor, lago Houhai, portones de hutong, mesas de mahjong, carro de tanghulu y rickshaws.
+    - Atlas `props-3d-v3.webp` (228 KB).
+  - **Mapa:**
+    - Cada barrio pone sus propios puestos y mobiliario.
+    - Los lugares se han recolocado por barrio: la Puerta de Alcalá junto al Retiro, la Cibeles más al este, el Templo del Cielo al sur y la muralla en los bordes.
+  - **Leyendas nuevas:** campanadas de Sol, el caimán del estanque, los huesos del caballo de Felipe III, el Rastro, Debod, el tambor, Houhai, el mahjong, el tanghulu y los patios de hutong.
+- **Riesgos:**
+  - Los mapas cambian por completo de distribución.
+  - En la auditoría con la CPU 4 veces más lenta: Madrid entre 49 y 56 fps y Pekín 51 fps, con variación entre pasadas.
+- **Pruebas:**
+  - `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9).
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** revertir el commit.
+
+### MM12 · MIKE&MONEY · escala y color: ciudad grande, Mike más pequeño, atardecer cálido (13/12/2026)
+- **Petición:** "lo sigo viendo muy cutre… un personaje con un color lavado… los edificios se ven demasiado [pequeños], el personaje se ve demasiado grande".
+- **Antes:** los monumentos medían lo mismo que su modelo base, Mike se dibujaba a 0,94, la luz era una noche violeta (36 %) con niebla oscura y los atlas salían sin corrección de color.
+- **Cambio:**
+  - **Escala:** los monumentos, edificios, puestos, farolas y árboles crecen entre 1,1 y 1,55 veces (tabla `GROW` en `cities.ts`), también en su colisión. Los que tocarían una avenida se empujan dentro de su manzana. El dibujo 3D escala con ellos.
+  - **Personajes:** Mike se dibuja a 0,8, los zombis un 12 % más pequeños y el guarda a 0,6. Las cajas de impacto no cambian.
+  - **Luz:** atardecer cálido: velo 14 %, niebla rosada suave, viñeta más ligera y el suelo con luz dorada y el asfalto menos negro.
+  - **Color:** todos los atlas se corrigen al empaquetar (`grade.py`): más saturación y contraste; Mike lleva además contorno de tinta. Nuevos nombres: `cast-3d-v4`, `bosses-3d-v2`, `props-3d-v4`, `ground-3d-v2`.
+- **Riesgos:** los mapas tienen menos hueco libre; la muralla de Pekín crece solo 1,1 para caber en su manzana.
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 52,6 fps y Pekín 52,2 fps. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM12.
+
+### MM13 · MIKE&MONEY · más simpático: rebote, viñetas cómic y más camisetas (13/12/2026)
+- **Petición:** "Ahí mucho mejor. Sigamos" (seguir con lo de que no era llamativo ni simpático).
+- **Antes:** los zombis se deslizaban sin rebote, las bajas normales soltaban 3 confetis y los zombis comunes tenían 4 camisetas.
+- **Cambio:**
+  - Los zombis andan dando saltitos; la sombra se queda en el suelo y se encoge con el salto.
+  - Al caer un zombi a veces sale una viñeta cómic (¡PAF!, ¡ZAS!, ¡PUM!, ¡BOING!…), siempre en los grandes; como mucho 2 a la vez (4 con jefes).
+  - Más confeti en cada baja (7) y 6 colores de camiseta.
+- **Riesgos:** una sombra más por zombi; con el modo de movimiento reducido no hay saltitos ni animación de la viñeta.
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 53-56 fps, Pekín 53 fps. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM13.
+
+### MM14 · MIKE&MONEY · KO cartoon, combos y polvo al correr (13/12/2026)
+- **Petición:** "sigue añadiendo cosas así porque está empezando a molar".
+- **Antes:** el zombi caído daba un saltito y desaparecía en 0,45 s; no había contador de racha; Mike corría sin polvo.
+- **Cambio:**
+  - **KO cartoon:** el zombi sale despedido lejos de Mike en arco, girando, con su sombra y tres estrellitas dando vueltas (0,8 s).
+  - **Combo:** a partir de 5 bajas seguidas (menos de 2,5 s entre una y otra) sale "x5 COMBO" a la derecha, con su barra de tiempo. A 10, 25, 50 y 100 sale una viñeta: ¡EN RACHA!, ¡IMPARABLE!, ¡LEYENDA! y ¡MIKE&MONEY!
+  - **Polvo:** nubecillas en los talones de Mike mientras corre.
+- **Riesgos:** con el modo de movimiento reducido no hay KO volando ni polvo (como antes).
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 54,8 fps, Pekín 54,6 fps. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM14.
+
+### MM15 · MIKE&MONEY · billetes jugosos y reacciones de Mike (13/12/2026)
+- **Petición:** la misma ("sigue añadiendo cosas así").
+- **Antes:** los billetes del suelo solo flotaban; al cogerlos salía una moneda; Mike no reaccionaba a los golpes.
+- **Cambio:**
+  - Los billetes del suelo destellan cada 2 s (no en calidad baja).
+  - Al recogerlos sale "+N €" sobre Mike; los que coges seguidos se suman en un único número (dorado desde 10 €). Es dinero ficticio del arcade.
+  - Al recibir un golpe Mike suelta una viñeta (¡AY!, ¡UF!, ¡EH!, ¡OYE!), como mucho una cada 1,4 s; con menos del 30 % de vida le saltan gotas de sudor.
+  - El evento `pickup` del motor lleva ahora el valor del billete.
+- **Riesgos:** más dibujo en la capa de interfaz. Auditoría con la CPU 4 veces más lenta en dos pasadas: Madrid 52-55 fps, Pekín 50 fps (antes del cambio, 52 y 52 en la misma máquina).
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM15.
+
+### MM16 · MIKE&MONEY · calle viva: palomas y tráfico (13/12/2026)
+- **Petición:** "Adelante" (la tanda propuesta: gente de la calle, palomas o coches).
+- **Antes:** las avenidas y plazas estaban vacías salvo zombis y mobiliario.
+- **Cambio:**
+  - Nuevo `src/arcade/mike/street.ts`, solo decorativo: no toca el estado del juego ni el daño.
+  - **Palomas:** 16 bandadas por ciudad que picotean. Al acercarse Mike salen volando lejos de él y vuelven a su sitio cuando se ha ido.
+  - **Tráfico:** 3 coches por carril en las 8 calzadas, circulando por la derecha. En Madrid, taxis blancos con franja roja y coches de colores; en Pekín, taxis rojos y amarillos. Frenan si Mike está en su carril o tienen otro coche delante, y pitan con una viñeta (¡PIII!, ¡MEEEC!, ¡PI-PI!, ¡APARTA!).
+  - Coches y palomas se dibujan una vez y se reutilizan; en calidad baja hay como mucho 5 coches en pantalla y sin luz de faros.
+- **Riesgos:** los coches son lo que más cuesta. En la auditoría con la CPU 4 veces más lenta: Madrid 46-48 fps y Pekín 44-50 fps. En esta sesión la referencia sin la calle dio 49 y 47 fps, con mucha variación entre pasadas. Los zombis atraviesan los coches porque son decorado.
+- **Pruebas:** `npm run build`, `npm test` (373/373, con un test nuevo de palomas, carriles, frenada y pitido), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM16.
+
+### MM17 · MIKE&MONEY · coches a escala (13/12/2026)
+- **Petición:** "Cuida la proporción".
+- **Antes:** los coches medían 60×30 unidades, más o menos lo que mide Mike de alto (unas 85).
+- **Cambio:**
+  - Los coches miden 150×60 unidades, unas 1,8 veces la altura de Mike, y ocupan su carril (a 32 del centro de la avenida).
+  - Frenan desde más lejos, mantienen más distancia y los faros iluminan más.
+  - Palomas, farolas (unas 2 veces Mike), quioscos y puestos se han revisado con la misma regla y se quedan como estaban.
+- **Riesgos:** auditoría ruidosa en esta máquina con la CPU 4 veces más lenta: Madrid 42-53 fps y Pekín 45 fps.
+- **Pruebas:** `npm run build`, `npm test` (373/373), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM17.
+
+### MM18 · MIKE&MONEY · pantalla previa con el menú común de ARCADANZ (13/12/2026)
+- **Petición:** del hilo de menús. El propietario eligió un menú previo común para ARCADANZ (`ArcadeLobby`, PR 155 ya en main) y se pide usarlo en MIKE&MONEY.
+- **Antes:** una tarjeta propia de Mike con el texto, las dos ciudades como botones y JUGAR.
+- **Cambio:**
+  - Se ha mezclado main en la rama.
+  - Al entrar se ve el arte a pantalla completa (una escena de Madrid con la horda, sacada del propio juego) y un JUGAR AHORA con la última ciudad jugada o elegida (guardada en este navegador).
+  - CAMBIAR abre el panel con Madrid y Pekín: miniatura, país, lema, jefe y récord.
+  - "?" muestra cómo jugar.
+  - La pausa y la pantalla de resultado siguen como estaban.
+  - Recursos nuevos (precacheados): `lobby-madrid-v1.webp` (93 KB) y dos miniaturas de 160 px.
+- **Riesgos:** el texto largo de la historia pasa a la ayuda "?".
+- **Pruebas:** `npm run build`, `npm test` (373/373), Playwright de mike, `/test` y biblioteca (30/30). El e2e de Mike usa ahora JUGAR AHORA y elige Pekín desde CAMBIAR. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM18.
+
+### MM19 · MIKE&MONEY · vuelta a fondo (11:00): imán, jefe de Madrid y sonido (13/12/2026)
+- **Petición:** encargo programado a las 11:00: "continua mejorando todo lo que veas posible, dale una vuelta a fondo… sin mergear nada".
+- **Auditoría:** partida en móvil simulado y simulaciones del motor de 90 s y de 8 min.
+  - En Madrid los zombis mueren lejos y los billetes se quedaban en el suelo: 45 s jugando en nivel 1 y con 0 €.
+  - El jefe de Madrid duraba unos 2,5 minutos.
+  - El juego no tenía ningún sonido.
+- **Cambio:**
+  - **Imán de billetes:** base de 95 a 135. En la simulación de 90 s, Madrid pasa de nivel 1 a nivel 5-6.
+  - **El Tapón de la M-30:** vida de 2600 a 2100. Pekín (ciudad 2) se queda más difícil.
+  - **Sonido sintetizado** (`audio.ts`, sin grabaciones ni descargas):
+    - Golpes, bajas y explosiones.
+    - "Ka-ching" que sube de nota al encadenar billetes.
+    - Daño, subida de nivel, DROP, jefe, situación, leyenda, victoria y derrota.
+    - Bocinas de los coches.
+    - Bucle funky a 112 BPM (bombo, palmas, charles y bajo) que se acelera con el jefe.
+    - Se suspende en pausa o en los menús y está limitado para que una horda no sature.
+    - Interruptor SONIDO en el panel CAMBIAR y en la pausa, guardado en este navegador.
+- **Riesgos:** el sonido empieza al pulsar JUGAR AHORA, porque los navegadores móviles lo exigen. El volumen y la mezcla no se han oído en un móvil real.
+- **Pruebas:**
+  - `npm run build`, `npm test` (373/373), Playwright de mike y `/test` (9/9).
+  - Prueba en Chromium de todos los sonidos: sin errores y con un pico de 0,47 (sin saturar).
+  - No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM19.
+
+### MM20 · MIKE&MONEY · caja fuerte con tragaperras (13/12/2026)
+- **Petición:** la misma vuelta a fondo (ideas nuevas).
+- **Antes:** los jefes intermedios solo soltaban billetes y agua.
+- **Cambio:**
+  - Los jefes intermedios (El Turista Perdido y La Guía del Banderín) sueltan una caja fuerte. El zombi mochilero la suelta a veces (8 %).
+  - Al cogerla te da 1, 2 o 3 mejoras gratis (¡PREMIO!, ¡DOBLE!, ¡JACKPOT!) sin parar la partida.
+  - Un cartel tipo tragaperras gira y se para rodillo a rodillo mostrando cada mejora, con lluvia de monedas, confeti y sonido de máquina.
+  - Si ya no quedan mejoras, cura 25 de vida.
+- **Riesgos:** con dos cajas a la vez solo se ve el cartel de la última, aunque se aplican las dos.
+- **Pruebas:** `npm run build`, `npm test` (374/374, con un test nuevo de la caja), Playwright de mike y `/test` (9/9). Captura con una caja forzada solo para la prueba; ese cambio no está en el código. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM20.
+
+### MM21 · MIKE&MONEY · pantalla de resultado nueva (13/12/2026)
+- **Petición:** la misma vuelta a fondo (menús más claros y con gracia).
+- **Antes:** al acabar salía la tarjeta antigua: una línea de datos, el párrafo de historia, la lista de ciudades y el texto largo de controles.
+- **Cambio:** cuatro casillas grandes (tiempo, nivel, zombis, € de broma), una frase graciosa según ganes o pierdas, cinta «¡NUEVO RÉCORD!» (con el récord anterior) o «PRIMER RÉCORD», iconos de las armas usadas y botones OTRA VEZ / IR A siguiente ciudad / REPETIR / MENÚ (vuelve al lobby). La historia y las ciudades ya están en el lobby.
+- **Riesgos:** ninguno en la partida; solo cambia la vista de resultado. La pausa queda igual.
+- **Pruebas:** build, `npm test` 374/374, Playwright mike + test-lab 9/9, captura móvil 390×844 con una derrota forzada temporalmente (ya quitada). Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM21.
+
+### MM22 · MIKE&MONEY · Mike con estilo, más gracia y cosas típicas (14/12/2026)
+- **Petición:** «Más gracias y cosas típicas estarían bien, y que el muñeco tenga un estilo molón así se ve un poco cutre».
+- **Antes:** Mike llevaba sudadera blanca, vaqueros y zapatillas blancas con sombras grises (se veía lavado). Los zombis tenían frases genéricas y Mike no hablaba.
+- **Cambio:**
+  - Mike (mismo modelo TEKNO K.O., se renderiza con `mike_tekno.py --style cool`): gafas de sol negras con montura dorada y brillo, sudadera morada, pantalón negro, zapatillas rojas con suela blanca y sombras teñidas de violeta. Conserva barba, pelo y cadena de oro. `--style plain` vuelve al look original.
+  - Frases de zombi propias de cada ciudad (`CITY_QUIPS`, 35 % de las veces): caña, Bonometro, Bernabéu, «en mis tiempos esto era campo»; en Pekín «¡Ni hao!», pato laqueado, pagar con QR…
+  - Mike también habla (`MIKE_LINES`, máximo una frase cada 7 s): al subir de nivel, cada 60 € recogidos y con poca vida.
+  - Puestos típicos con su frase: churrería (cura), terraza y quiosco en Madrid; rickshaw y bicis compartidas en Pekín. Comparten una pausa de 18 s para no saturar.
+  - Situaciones nuevas: «TERRACEO: ¿ME INVITAS A UNA CAÑA?», «SAN ISIDRO: ¡TODOS DE CHULAPOS!», «INFLUENCERS EN WANGFUJING» y «MERCADO NOCTURNO: ¡REGATEA!».
+  - Portada del menú regenerada con el Mike nuevo (`lobby-madrid-v2.webp`).
+- **Riesgos:** más oleadas en momentos concretos (dos situaciones extra por ciudad). Sin cambios en vida, daño ni jefes.
+- **Pruebas:** build, `npm test` (nuevo test de frases y de la pausa entre puestos), Playwright mike + test-lab 9/9, capturas en vivo 390×844 y simulación de 150 s por ciudad. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM22 (o volver a renderizar con `--style plain`).
+
+### MM23 · MIKE&MONEY · marcador, bocadillos y billetes (15/12/2026)
+- **Petición:** «Mejor así. Sigamos viendo qué mejorar».
+- **Antes:** el marcador usaba la cara antigua de TEKNO K.O.; «N ZOMBIS» se partía en dos líneas; al recoger billetes podía salir «+-2 €» (el evento llevaba el valor en negativo); las leyendas largas se salían de la pantalla y varias salían a la vez.
+- **Cambio:** cara nueva de Mike para el marcador (`face-v1.webp`, renderizada con `mike_tekno.py --portrait`), contadores en una sola línea, el evento de recogida lleva el valor positivo, los bocadillos se parten en dos líneas y no se salen de la pantalla, y entre dos leyendas pasan al menos 4 s. La cara de TEKNO K.O. no se toca.
+- **Riesgos:** ninguno en reglas; solo menos leyendas seguidas.
+- **Pruebas:** build, `npm test` 376/376 (nuevo test del valor de recogida), Playwright mike + test-lab 9/9, capturas de Madrid, Pekín y los jefes. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM23.
+
+### MM24 · MIKE&MONEY · mapa más grande y primera tanda de la revolución gráfica (15/12/2026)
+- **Petición:** «Haz más grande el mapa para que esté más repartido todo pero me gusta. Quiero una revolución gráfica».
+- **Antes:** mapa de 2400 con avenidas en 600/1800; todo el suelo era adoquín o losa; sin edificios en las manzanas; luciérnagas en Pekín.
+- **Cambio:**
+  - Mapa de 3600 (×1,5) con avenidas en 900/2700. Los monumentos mantienen su sitio relativo (`spread()`), y hay más puestos, árboles, farolas, charcos, palomas y coches para llenar el espacio.
+  - Parques: El Retiro y Debod (Madrid), Houhai y Beihai (Pekín) son césped con seto, caminos de arena y una arboleda. Losetas nuevas `cesped` y `albero` renderizadas en Blender (`ground-3d-v3.webp`).
+  - Filas de casas 3D en el lado norte de cada avenida y en el borde superior, con la fachada a la calle: en Madrid bar, churrería y farmacia con contraventanas verdes y balcones; en Pekín casas de ladrillo gris con columnas rojas, puertas con clavos dorados, aleros y farolillos (`props-3d-v5.webp`).
+  - Luz: resplandor de atardecer dorado en Madrid y anochecer azul con nevada suave en Pekín.
+- **Pendiente de decisión:** la tarjeta pregunta si seguir por este camino, pasar a 3D real (Three.js) o a pixel art. Este bloque es la opción recomendada.
+- **Riesgos:** las filas de casas son obstáculos (se pasa por los huecos). Rendimiento con CPU ×4 parecido al anterior (Madrid ~48 fps, Pekín ~43 fps, con ruido entre ejecuciones).
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps y capturas de parques, casas y nieve. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM24.
+
+### MM25 · MIKE&MONEY · revisión de un experto externo simulado y mejoras aplicadas (15/12/2026)
+- **Petición:** «asegúrate de que no hay nada que mejorar, preséntalo ante un analista experto externo simulado, un verdadero diseñador app y de videojuegos con conocimientos expertos».
+- **Antes:** la regla `.mike-stats` de la pantalla de resultado (MM21) también se aplicaba al marcador y lo partía en cuatro columnas; «← ARCADE» sacaba de la partida de un toque; las tarjetas de subida de nivel aceptaban el toque que venía del joystick; el jefe se veía pequeño; solo Mike tenía contorno de tinta; los primeros segundos estaban vacíos.
+- **Cambio:**
+  - Revisión independiente (simulada) sobre 14 capturas; informe en `/mnt/project-files/mike-money/informe-experto-mm25.md`.
+  - Marcador arreglado (la rejilla del resultado pasa a `.mike-recap-stats`). Reloj «JEFE 4:58» / «¡JEFE!».
+  - «← ARCADE» durante la partida abre la pausa; «ABANDONAR LA CIUDAD» pide un segundo toque.
+  - Las tarjetas de nivel ignoran toques durante 350 ms; sin atajos de teclado en pantallas táctiles.
+  - Cámara algo más alejada (divisor 300000 → 340000; 380000 bajaba Madrid a ~37 fps con CPU ×4).
+  - Contorno de tinta en todo el reparto (`cast-3d-v5.webp`, `bosses-3d-v3.webp`); charcos y motas más suaves; billetes disparados más grandes y con estela.
+  - Jefes más grandes con anillo rojo pulsante; el taxi del Tapón un 45 % mayor.
+  - DROP más pequeño y translúcido mientras carga; Mike aparece fuera de la placa del KM 0 y hay 3 zombis desde el inicio.
+  - Pausa con ciudad, tiempo y nivel; el resultado dice cuánto faltaba para el jefe.
+- **Riesgos:** con la cámara más alejada se ve más mapa y hay más que dibujar; medido igual que antes (Madrid ~49 fps, Pekín ~44 fps con CPU ×4, servidor de desarrollo, con ruido).
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps, capturas antes/después de partida, pausa y jefes. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM25.
+
+### MM26 · MIKE&MONEY · segunda tanda del informe del experto (15/12/2026)
+- **Petición:** la misma que MM25 («asegúrate de que no hay nada que mejorar…»), siguiendo con lo que quedó propuesto.
+- **Antes:** los billetes del suelo se confundían con el adoquín; las frases dichas junto a Mike tapaban al personaje; «VIDA 100» se leía mal sobre la barra rosa; las mejoras pasivas no decían cuánto mejoraban; el degradado del cielo se creaba en cada fotograma.
+- **Cambio:**
+  - Aro blanco que respira bajo cada billete (dorado en los grandes).
+  - Las frases que salen a menos de 70 px de Mike suben por encima de su cabeza.
+  - Texto de vida en blanco con contorno oscuro.
+  - Mejoras con números: reloj +8 % cadencia, zapatillas +8 % velocidad, imán +30 % alcance, inversión +12 % daño, agua +20 vida máxima y cura 30 (son los valores reales del motor).
+  - El degradado del cielo se guarda y solo se rehace al cambiar tamaño o ciudad.
+- **No aplicado:** ocultar el título durante la partida (la cabecera la marcan los botones y no ganaba espacio), flechas fuera de pantalla y nombres de armas en el resultado; quedan en el informe.
+- **Riesgos:** ninguno de jugabilidad; solo textos y dibujo.
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría CPU ×4 (Madrid ~56 fps, Pekín ~51 fps, con ruido) y capturas de subida de nivel y partida. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM26.
+
+### MM27 · MIKE&MONEY · flechas de grupos fuera de pantalla y objetos en 3D toon (15/12/2026)
+- **Petición:** «Hazlo» (sobre lo que quedaba del informe del experto: flechas fuera de pantalla y unificar el estilo gráfico).
+- **Antes:** solo el jefe tenía flecha en el borde; los billetes, el billete dorado, el agua, la impresora y la caja fuerte eran dibujos planos de canvas, con un estilo distinto al reparto 3D.
+- **Cambio:**
+  - Flecha verde en el borde cuando hay 4 o más zombis fuera de pantalla en una de 8 direcciones (a menos de 900 unidades); crece con el número. Se desactiva con movimiento reducido.
+  - Cinco objetos nuevos modelados en Blender con el mismo sombreado toon y contorno (`build_props.py`: billete, billete_oro, agua, impresora, caja), empaquetados en `props-3d-v6.webp`. Si el atlas no carga, se dibujan los planos de antes.
+- **No incluido:** la dirección gráfica general sigue pendiente de la tarjeta de decisión.
+- **Riesgos:** atlas de objetos algo mayor (320 KB). Fps parecidos (Madrid ~48, Pekín ~46 con CPU ×4).
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps y capturas de billetes. Las flechas no salieron en las capturas (no se formó un grupo de 4 fuera de pantalla); la lógica está revisada pero no vista en pantalla. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM27.
+
+### MM28 · MIKE&MONEY · opinión gráfica sincera del experto (5/10) y sus mejoras (15/12/2026)
+- **Petición:** «Sigue con lo siguiente. Pregúntale al experto si a nivel gráfico le gusta de verdad».
+- **Veredicto del experto (simulado):** 5/10 global; el suelo de ladrillo es el protagonista, el banner tapa el centro, los impactos se ven poco, el HUD parece una web y hay varias tipografías. Informe en `/mnt/project-files/mike-money/opinion-grafica-experto.md`.
+- **Antes:** losetas con mucho contraste y repetición visible; banner de situación/jefe como franja negra en el centro; Impact/Arial mezcladas (Impact no existe en Android); campo de juego en un marco con bordes; nieve y motas muy visibles.
+- **Cambio:**
+  - Losetas de pavimento con el contraste a ~55 % y la saturación a ~72 %, más una capa de manchas grandes y claros de sol que rompe la repetición (asfalto y césped sin tocar).
+  - Aro morado y sombra de contacto bajo Mike (mismo tamaño, por la proporción pedida antes).
+  - Destello de golpe más fuerte (0,55 → 0,85) y pequeño temblor de pantalla en cada combo múltiplo de 10.
+  - Banner de situación y de jefe como píldora arriba del campo de juego (2,6 s).
+  - Tipografía única: Lilita One (SIL OFL 1.1, gratuita, subconjunto latino de 10 KB autoalojado en `public/fonts/`, licencia incluida) en HUD, cartas, combos, bocadillos y banners.
+  - Campo de juego de borde a borde, sin marco; botones superiores en píldora translúcida.
+  - Nieve de Pekín y motas de Madrid más pequeñas y suaves.
+- **Riesgos:** la fuente nueva añade 10 KB al precache; en el primer arranque sin caché se ve la fuente de reserva hasta que carga.
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría CPU ×4 (Madrid ~54 fps, Pekín ~54 fps, con ruido) y capturas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM28.
