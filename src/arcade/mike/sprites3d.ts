@@ -6,8 +6,8 @@ import { currentBakeScale, type Sprite } from './sprites.ts'
  * are modelled and rendered in Blender (scripts/mike-money-3d) into two atlases.
  * Until an atlas has loaded, the game keeps using the cartoon sprites drawn in code.
  */
-export const CAST_URL = '/arcade/mike-money/cast-3d-v4.webp'
-export const BOSSES_URL = '/arcade/mike-money/bosses-3d-v2.webp'
+export const CAST_URL = '/arcade/mike-money/cast-3d-v5.webp'
+export const BOSSES_URL = '/arcade/mike-money/bosses-3d-v3.webp'
 // Keep in sync with CAST and BOSSES in scripts/mike-money-3d/pack_atlas.py.
 export const CAST_ROWS = ['mike', 'guarda', 'pesado', 'prestame', 'selfi', 'patinete', 'guia', 'excursion', 'mochila', 'foto', 'timbre', 'taichi', 'mikeidle'] as const
 export const BOSS_ROWS = ['tapon', 'tapon-rojo', 'dragon', 'seg-a', 'seg-b'] as const

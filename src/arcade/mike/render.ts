@@ -222,7 +222,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     uiCanvas.width = canvas.width; uiCanvas.height = canvas.height; uiCanvas.style.width = `${cssW}px`; uiCanvas.style.height = `${cssH}px`
     lightCanvas.width = Math.max(1, Math.round(cssW / 3)); lightCanvas.height = Math.max(1, Math.round(cssH / 3))
     bloomCanvas.width = lightCanvas.width; bloomCanvas.height = lightCanvas.height
-    zoom = Math.sqrt((cssW * cssH) / 300000); groundDirty = true; blits.clear()
+    zoom = Math.sqrt((cssW * cssH) / 340000); groundDirty = true; blits.clear()
     const r = Math.hypot(cssW, cssH) / 2
     vignette = lx.createRadialGradient(cssW / 6, cssH / 6, r * 0.15, cssW / 6, cssH / 6, r / 3)
     vignette.addColorStop(0, 'rgba(5,3,12,0)'); vignette.addColorStop(1, 'rgba(30,8,24,0.38)')
@@ -753,7 +753,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (d.kind === 'alcantarilla') { ctx.fillStyle = '#1d1a20'; circle(0, 0, 16); ctx.fill(); ctx.strokeStyle = '#4b4552'; ctx.lineWidth = 2; for (let i = -10; i <= 10; i += 5) { ctx.beginPath(); ctx.moveTo(i, -12); ctx.lineTo(i, 12); ctx.stroke() } }
     else if (d.kind === 'charco') {
       ctx.beginPath(); ctx.ellipse(0, 0, 34, 14, d.rot * 0.2, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(40,60,110,.45)'; ctx.fill()
+      ctx.fillStyle = 'rgba(40,60,110,.22)'; ctx.fill()
       // Wet street: nearby lamps shine back from the puddle.
       ctx.save(); ctx.clip()
       for (const l of lamps) {
@@ -1020,6 +1020,10 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       ctx.strokeStyle = odd ? '#ffd23f' : '#c8352b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(e.x, e.y - 4, e.r * 0.6, e.r * 0.5, 0, 0, Math.PI * 2); ctx.stroke()
       return
     }
+    // Every boss stands on a pulsing red ring, so it reads as the threat at a glance.
+    { const p = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(anim / 220), rr = e.r * (1.5 + p * 0.15)
+      ctx.strokeStyle = `rgba(255,74,61,${(0.45 + p * 0.35).toFixed(2)})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 0.7, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.stroke()
+      ctx.fillStyle = 'rgba(255,74,61,0.12)'; ctx.fill() }
     if (e.boss === 'dragon' && bossesReady()) {
       // The 3D head faces screen-right; mirror it when heading left so the light stays on top.
       const a = Math.atan2(e.vy, e.vx), r = e.r, left = Math.cos(a) < 0, frame = reduced ? 1 : Math.floor(anim / 120) % 4
@@ -1069,8 +1073,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       const face = e.vx < 0 || (aiming && (e.aimX ?? 0) < e.x)
       if (bossesReady()) {
         const name: BossSpriteName = charging ? 'tapon-rojo' : 'tapon', frame = reduced ? 0 : Math.floor(anim / (charging ? 45 : 130)) % 4
-        const b = blitFor(`bt|${name}|${frame}|${r}`, r / 44, face, r * 1.5, () => bossSprite(name, frame, 1)!)
-        blitLit(b, e.x, e.y + r * 0.75, r * 2)
+        // Drawn 1.45x its hit box so the jam reads as a boss next to the ordinary traffic.
+        const b = blitFor(`bt|${name}|${frame}|${r}`, (r / 44) * 1.45, face, r * 1.5, () => bossSprite(name, frame, 1)!)
+        blitLit(b, e.x, e.y + r * 0.75, r * 2.6)
         if (hit) flashBlit(b, e.x, e.y + r * 0.75)
       } else {
       shadow(e.x, e.y + r * 0.7, r * 1.4)
@@ -1135,8 +1140,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const { kind, x, y, vx, vy } = s
     if (kind === 'billete') {
       const sp = Math.hypot(vx, vy) || 1, ux = vx / sp, uy = vy / sp
-      for (let i = 2; i >= 1; i--) { ctx.globalAlpha = 0.18 * (3 - i); sprite(bill, x - ux * i * 11, y - uy * i * 11, 0.9, false, Math.atan2(vy, vx)) }
-      ctx.globalAlpha = 1; sprite(bill, x, y, 1.05, false, Math.atan2(vy, vx) + Math.sin(anim / 60 + s.id) * 0.3)
+      for (let i = 3; i >= 1; i--) { ctx.globalAlpha = 0.16 * (4 - i); sprite(bill, x - ux * i * 12, y - uy * i * 12, 1.1, false, Math.atan2(vy, vx)) }
+      ctx.globalAlpha = 1; sprite(bill, x, y, 1.35, false, Math.atan2(vy, vx) + Math.sin(anim / 60 + s.id) * 0.3)
       return
     }
     if (kind === 'moneda') { ctx.save(); ctx.translate(x, y); ctx.scale(Math.abs(Math.cos(anim / 70 + s.id)) * 0.8 + 0.2, 1); ctx.drawImage(coin.canvas, -9, -9, 18, 18); ctx.restore(); light(x, y, 30, '#ffd23f', 0.3); return }
@@ -1157,7 +1162,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
 
   /* ───── light ───── */
   // Ambient motes: dust in Madrid, a light snowfall in Beijing.
-  const motes = Array.from({ length: 40 }, (_, i) => ({ x: Math.random() * 600, y: Math.random() * 900, vx: (Math.random() - 0.5) * 14, vy: -4 - Math.random() * 10, ph: i * 1.7, init: false }))
+  const motes = Array.from({ length: 26 }, (_, i) => ({ x: Math.random() * 600, y: Math.random() * 900, vx: (Math.random() - 0.5) * 14, vy: -4 - Math.random() * 10, ph: i * 1.7, init: false }))
   function lightMap(g: Game, cx: number, cy: number, vw: number, vh: number, dt: number, anim: number) {
     // Low-resolution layers: the night (with light holes, drifting fog and vignette) darkens the scene;
     // the bloom layer is blended with "screen", so lamps, money and sparks really glow.

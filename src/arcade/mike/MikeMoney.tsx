@@ -58,6 +58,8 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const audio = useRef<MikeAudio | null>(null)
   const [chest, setChest] = useState<{ key: number; text: string; items: UpgradeId[] } | null>(null)
   const [paused, setPaused] = useState(false)
+  const [quitArmed, setQuitArmed] = useState(false)
+  const levelAt = useRef(0)
   const [recap, setRecap] = useState<{ record: 'first' | 'new' | null; prev?: number; weapons: UpgradeId[]; line: string } | null>(null)
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
   const stage = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null)
@@ -71,7 +73,9 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const city = cityById(cityId)
 
   const release = () => { touch.current = null; touchVec.current = { x: 0, y: 0 }; keys.current.clear(); setStick(null); if (game.current) game.current.input = { x: 0, y: 0 } }
-  useEffect(() => { pausedRef.current = paused; if (paused) release() }, [paused])
+  useEffect(() => { pausedRef.current = paused; if (paused) release(); else setQuitArmed(false) }, [paused])
+  // Level-up cards ignore taps for 350 ms, so a movement tap in a panic can't pick one by accident.
+  useEffect(() => { if (hud?.phase === 'levelup') levelAt.current = performance.now() }, [hud?.phase])
 
   // Loop: fixed 60 Hz simulation, one render per animation frame.
   useEffect(() => {
@@ -180,7 +184,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
 
   return <section className="mike-game" aria-label={`MIKE&MONEY, ${city.name}`} data-phase={hud?.phase ?? 'menu'} data-city={cityId} data-time={hud ? Math.floor(hud.time) : 0} data-level={hud?.level ?? 1}>
     <header className="mike-top">
-      <button type="button" onClick={onBack} aria-label="Salir de MIKE&MONEY">← ARCADE</button>
+      <button type="button" onClick={() => running ? setPaused(true) : onBack()} aria-label="Salir de MIKE&MONEY">← ARCADE</button>
       <div><strong>MIKE<em>&amp;</em>MONEY</strong><span>{city.number} · {city.name}</span></div>
       <button type="button" onClick={() => setPaused(p => !p)} disabled={!running || hud?.phase !== 'playing'}>{paused ? 'SEGUIR' : 'PAUSA'}</button>
     </header>
@@ -191,7 +195,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
           <div className={`mike-bar is-hp${hud.hp / hud.maxHp < 0.3 ? ' is-low' : ''}`} role="meter" aria-label="Vida" aria-valuemin={0} aria-valuemax={hud.maxHp} aria-valuenow={hud.hp}><i style={{ width: `${(hud.hp / hud.maxHp) * 100}%` }}/><span>VIDA {hud.hp}</span></div>
           <div className="mike-bar is-xp" aria-hidden="true"><i style={{ width: `${(hud.xp / hud.xpNext) * 100}%` }}/></div>
           <div className="mike-stats">
-            <span className="is-clock">{hud.boss && hud.time >= city.duration ? 'JEFE' : clock(Math.max(0, city.duration - hud.time))}</span>
+            <span className="is-clock">{hud.boss && hud.time >= city.duration ? '¡JEFE!' : <><small>JEFE </small>{clock(Math.max(0, city.duration - hud.time))}</>}</span>
             <span className="mike-sr">NV {hud.level}</span>
             <span className="is-kills">{hud.kills}<small> ZOMBIS</small></span>
             <span className="is-money" key={hud.money}>{hud.money} €</span>
@@ -220,14 +224,14 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       <div className="mike-card">
         <span className="mike-kicker">NIVEL {hud.level} · ELIGE UNA MEJORA</span>
         <div className="mike-choices">
-          {hud.choices.map((id, i) => { const info = upgradeInfo(id), lv = game.current ? levelOf(game.current, id) : 0; return <button key={id} type="button" className="mike-choice" onClick={() => pick(id)}>
+          {hud.choices.map((id, i) => { const info = upgradeInfo(id), lv = game.current ? levelOf(game.current, id) : 0; return <button key={id} type="button" className="mike-choice" onClick={() => { if (performance.now() - levelAt.current > 350) pick(id) }}>
             <UpgradeIcon id={id}/><small>{lv ? `NIVEL ${lv + 1}` : 'NUEVO'} · {id in WEAPONS ? 'ARMA' : 'EXTRA'} <kbd>{i + 1}</kbd></small><strong>{info.name}</strong><span>{info.text}</span>
           </button> })}
         </div>
       </div>
     </div>}
 
-    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" eyebrow="SHOOTER DE OLEADAS · PRUEBA" art="/arcade/mike-money/lobby-madrid-v2.webp" accent="#9be564"
+    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" eyebrow="SHOOTER DE OLEADAS · PRUEBA" art="/arcade/mike-money/lobby-madrid-v2.webp" accent="#ffd23f"
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
       modes={CITIES.filter(c => isOpen(progress, c.id)).map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}
@@ -237,18 +241,19 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       action={{ label: 'JUGAR AHORA', hint: `${city.name} · ${BOSS_INFO[city.boss].name} te espera`, onClick: () => start(cityId) }}/>}
     {(paused || result) && <div className="mike-overlay" role="dialog" aria-label="Menú de MIKE&MONEY">
       <div className="mike-card">
-        <span className="mike-kicker">ARCADANZ · SHOOTER DE OLEADAS · PRUEBA</span>
+        <span className="mike-kicker">{city.name} · {clock(hud?.time ?? 0)}{hud ? ` · NIVEL ${hud.level}` : ''}</span>
         {paused && running ? <>
           <h1>EN PAUSA.</h1>
           <p>Los zombis esperan. Mike también.</p>
           <button type="button" className="mike-play" onClick={() => setPaused(false)}>SEGUIR</button>
           <button type="button" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>
-          <button type="button" onClick={() => { setPaused(false); setHud(null); game.current = null }}>ABANDONAR LA CIUDAD</button>
+          <button type="button" className={quitArmed ? 'is-danger' : undefined} onClick={() => { if (!quitArmed) { setQuitArmed(true); return } setQuitArmed(false); setPaused(false); setHud(null); game.current = null }}>{quitArmed ? '¿SEGURO? TOCA OTRA VEZ PARA SALIR' : 'ABANDONAR LA CIUDAD'}</button>
         </> : result && <>
           <h1>{result.phase === 'won' ? `¡${city.name} LIMPIA!` : 'TE HAN LIADO.'}</h1>
           {recap && <p className="mike-line">{recap.line}</p>}
+          {result.phase === 'lost' && result.time < city.duration && <p className="mike-close">Te faltaban {clock(city.duration - result.time)} para el jefe.</p>}
           {recap?.record && <span className="mike-record">{recap.record === 'new' ? '¡NUEVO RÉCORD!' : 'PRIMER RÉCORD'}{recap.record === 'new' && recap.prev !== undefined ? ` · antes ${clock(recap.prev)}` : ''}</span>}
-          <div className="mike-stats">
+          <div className="mike-recap-stats">
             <div><strong>{clock(result.time)}</strong><small>{result.phase === 'won' ? 'TIEMPO' : 'AGUANTANDO'}</small></div>
             <div><strong>{result.level}</strong><small>NIVEL</small></div>
             <div><strong>{result.kills}</strong><small>ZOMBIS</small></div>

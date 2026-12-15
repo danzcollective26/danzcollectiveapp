@@ -57,14 +57,17 @@ export function seeded(seed: number) { let s = (seed >>> 0) || 1; return () => (
 
 export function createGame(cityId: CityId, seed = Date.now()): Game {
   const rnd = seeded(seed), city = cityById(cityId)
-  return {
+  const g: Game = {
     city, rnd, time: 0, phase: 'playing',
-    mike: { x: MAP / 2, y: MAP / 2, r: 16, hp: 100, maxHp: 100, speed: 178, invuln: 0, rooted: 0, rootImmune: 0, level: 1, xp: 0, xpNext: 5, money: 0, face: 1 },
+    mike: { x: MAP / 2, y: MAP / 2 + 70, r: 16, hp: 100, maxHp: 100, speed: 178, invuln: 0, rooted: 0, rootImmune: 0, level: 1, xp: 0, xpNext: 5, money: 0, face: 1 },
     enemies: [], shots: [], pickups: [], turrets: [], warnings: [], obstacles: buildMap(cityId, rnd),
     weapons: [{ id: 'fajo', level: 1, cd: 0.3 }], passives: [], choices: [], pendingLevels: 0, drop: 0, kills: 0, nextId: 1, spawnAcc: 0,
     patternsDone: 0, legendCd: {}, minibossSpawned: false, bossSpawned: false, bossAlive: false, events: [],
     view: { w: 560, h: 900 }, input: { x: 0, y: 0 }, quipCd: 2, chainAngle: 0, guardAngle: 0, dragonPath: [], mikeCd: 4, moneyMark: 40, minorGap: 0, legendGap: 0,
   }
+  // Three slow pesados walk in straight away, so the first seconds are not empty.
+  for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i - 1) * 0.7; addEnemy(g, 'pesado', g.mike.x + Math.cos(a) * 330, g.mike.y + Math.sin(a) * 330) }
+  return g
 }
 
 const passive = (g: Game, id: PassiveId) => g.passives.find(p => p.id === id)?.level ?? 0

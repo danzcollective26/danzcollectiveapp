@@ -99,13 +99,22 @@
 /* Result screen: punchy tiles, record ribbon, weapons used. */
 .mike-line{color:#ffd23f!important;font-weight:800;font-size:15px!important}
 .mike-record{justify-self:start;padding:5px 12px;border-radius:999px;background:#ff3d7f;color:#fff;font:800 13px/1.2 system-ui,sans-serif;letter-spacing:.06em;transform:rotate(-2deg);animation:mike-ribbon .5s cubic-bezier(.3,1.6,.5,1) both}
-.mike-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.mike-stats div{display:grid;gap:2px;place-items:center;padding:10px 4px;border-radius:10px;background:#0a0604;border:1px solid #3b3410}
-.mike-stats strong{color:#ffd23f;font:400 24px/1 Impact,'Arial Black',Arial,sans-serif}
-.mike-stats small{color:#9d96a8;font-size:10px;letter-spacing:.08em}
+.mike-recap-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mike-recap-stats div{display:grid;gap:2px;place-items:center;padding:10px 4px;border-radius:10px;background:#0a0604;border:1px solid #3b3410}
+.mike-recap-stats strong{color:#ffd23f;font:400 24px/1 Impact,'Arial Black',Arial,sans-serif}
+.mike-recap-stats small{color:#9d96a8;font-size:10px;letter-spacing:.08em}
 .mike-used{display:flex;flex-wrap:wrap;gap:6px}
 .mike-used span{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#221d10;border:1px solid #3b3410}
 @keyframes mike-ribbon{from{transform:scale(.4) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(-2deg);opacity:1}}
 @media (prefers-reduced-motion:reduce){.mike-record{animation:none}}
 .mike-used canvas{width:28px!important;height:28px!important;position:static!important}
 .mike-stats span{white-space:nowrap}.mike-stats small{font-size:10px;opacity:.7}.mike-face img{background:radial-gradient(circle at 50% 35%,#5a2fb0,#1c1030)!important}
+
+/* External review fixes: quiet DROP while charging, no keyboard hints on touch, confirm-to-quit, "how close" line. */
+.mike-drop:disabled{transform:scale(.72);transform-origin:100% 100%;opacity:.7;transition:transform .25s,opacity .25s}
+.mike-drop:not(:disabled){transform:none;opacity:1}
+@media (hover:none){.mike-choice kbd{display:none}}
+.mike-card button.is-danger{border-color:#ff4a3d!important;color:#ff8a7a!important}
+.mike-close{color:#bfe6ff!important;font-weight:700}
+.mike-overlay .mike-choices{animation:mike-fade .15s ease-out both}
+@keyframes mike-fade{from{opacity:0}to{opacity:1}}

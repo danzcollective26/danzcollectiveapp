@@ -1162,3 +1162,20 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** las filas de casas son obstáculos (se pasa por los huecos). Rendimiento con CPU ×4 parecido al anterior (Madrid ~48 fps, Pekín ~43 fps, con ruido entre ejecuciones).
 - **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps y capturas de parques, casas y nieve. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM24.
+
+### MM25 · MIKE&MONEY · revisión de un experto externo simulado y mejoras aplicadas (15/12/2026)
+- **Petición:** «asegúrate de que no hay nada que mejorar, preséntalo ante un analista experto externo simulado, un verdadero diseñador app y de videojuegos con conocimientos expertos».
+- **Antes:** la regla `.mike-stats` de la pantalla de resultado (MM21) también se aplicaba al marcador y lo partía en cuatro columnas; «← ARCADE» sacaba de la partida de un toque; las tarjetas de subida de nivel aceptaban el toque que venía del joystick; el jefe se veía pequeño; solo Mike tenía contorno de tinta; los primeros segundos estaban vacíos.
+- **Cambio:**
+  - Revisión independiente (simulada) sobre 14 capturas; informe en `/mnt/project-files/mike-money/informe-experto-mm25.md`.
+  - Marcador arreglado (la rejilla del resultado pasa a `.mike-recap-stats`). Reloj «JEFE 4:58» / «¡JEFE!».
+  - «← ARCADE» durante la partida abre la pausa; «ABANDONAR LA CIUDAD» pide un segundo toque.
+  - Las tarjetas de nivel ignoran toques durante 350 ms; sin atajos de teclado en pantallas táctiles.
+  - Cámara algo más alejada (divisor 300000 → 340000; 380000 bajaba Madrid a ~37 fps con CPU ×4).
+  - Contorno de tinta en todo el reparto (`cast-3d-v5.webp`, `bosses-3d-v3.webp`); charcos y motas más suaves; billetes disparados más grandes y con estela.
+  - Jefes más grandes con anillo rojo pulsante; el taxi del Tapón un 45 % mayor.
+  - DROP más pequeño y translúcido mientras carga; Mike aparece fuera de la placa del KM 0 y hay 3 zombis desde el inicio.
+  - Pausa con ciudad, tiempo y nivel; el resultado dice cuánto faltaba para el jefe.
+- **Riesgos:** con la cámara más alejada se ve más mapa y hay más que dibujar; medido igual que antes (Madrid ~49 fps, Pekín ~44 fps con CPU ×4, servidor de desarrollo, con ruido).
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps, capturas antes/después de partida, pausa y jefes. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM25.
