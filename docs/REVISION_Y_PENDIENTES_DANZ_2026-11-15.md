@@ -48,7 +48,7 @@ con CI 239 correcto, separado de esta rama.
 | J09 | Persecución, dentro de DANZ Collecta | Beta local implementada y validada en CI 180; publicado y verificado, PR 30 | Captura/cambio de roles, obstáculos, sprint y dos mandos enfrentados. Mantener el arte de personajes beta separado del acabado definitivo. |
 | J10 | DANZPORTER (antes DANZ Kart Mini) | Carrera local, conducción y cámaras publicadas, PR 35–41 | Tres modos, dos circuitos, piezas, daños, boxes, vista Rally y primera persona. CI 225: 246 internas, 552 de navegador y 16 offline correctas. GPU y móvil físico en T01; online y contenidos adicionales separados. |
 | PF01 | Sensación de app instalada, galería y Yeppo | Implementado en rama, no publicado | Ver sección 23. Falta prueba en teléfono físico. No cierra M02, M03, M08 ni M10. |
-| Y01 | Nuevo Yeppo (15/12/2026): flor verde de anillos, brazos que juegan con la app, presentación con broma tapando botones y menú para silenciar/apagar desde el propio Yeppo | Implementado en rama `claude/project-thread-ji9n04`, no publicado | Build, 383 internas y pruebas de navegador de Yeppo correctas. Falta prueba en teléfono físico y aprobación del propietario. Los Yeppo dibujados en canvas de Persecución/Arena siguen con el diseño anterior. |
+| Y01 | Nuevo Yeppo (15/12/2026): flor verde de anillos, brazos que juegan con la app, presentación con broma tapando botones y menú para silenciar/apagar desde el propio Yeppo | Implementado en rama `claude/project-thread-ji9n04`, no publicado | Build, 383 internas y pruebas de navegador de Yeppo correctas. Falta prueba en teléfono físico y aprobación del propietario. El Yeppo de Persecución y Arena ya usa el diseño nuevo. |
 
 ## 4. Lo ya publicado que debe conservarse
 
