@@ -232,6 +232,62 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const tube = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true, 'centripetal', 0.2), 90, 0.24, 8, true)), whiteRubber); tube.castShadow = true; scene.add(tube)
   }
 
+  // Raised printed plastics on chrome standoffs, the signature of a real table: one over each sling and a strip
+  // on top of each upper lane guide. Translucent, with the venue art, a black keyline and screw heads.
+  const flashers: { mat: THREE.MeshPhysicalMaterial; keys: string[] }[] = []
+  const hex = (n: number) => '#' + n.toString(16).padStart(6, '0')
+  const plasticPiece = (pts: [number, number][], y: number, label: string, tilt = 0) => {
+    const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0
+    const S = 8, c = document.createElement('canvas'); c.width = Math.ceil(w * S); c.height = Math.ceil(h * S)
+    const g = c.getContext('2d')!; g.scale(S, S); g.translate(-x0, -y0)
+    const path = () => { g.beginPath(); pts.forEach(([x, yy], i) => i ? g.lineTo(x, yy) : g.moveTo(x, yy)); g.closePath() }
+    const gr = g.createLinearGradient(x0, y0, x0 + w, y0 + h); gr.addColorStop(0, hex(P.accent2)); gr.addColorStop(0.55, hex(P.accent)); gr.addColorStop(1, hex(P.base)); path(); g.fillStyle = gr; g.fill()
+    g.save(); path(); g.clip()
+    // Halftone and diagonal stripes printed on the plastic.
+    g.fillStyle = 'rgba(255,255,255,0.22)'; for (let yy = y0; yy < y0 + h; yy += 3) for (let x = x0 + ((yy - y0) / 3 % 2) * 1.5; x < x0 + w; x += 3) { g.beginPath(); g.arc(x, yy, 0.35 + (yy - y0) / h * 0.6, 0, Math.PI * 2); g.fill() }
+    g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = 1.6; for (let k = -h; k < w + h; k += 6) { g.beginPath(); g.moveTo(x0 + k, y0); g.lineTo(x0 + k - h, y0 + h); g.stroke() }
+    const hl = g.createLinearGradient(x0, y0, x0, y0 + h); hl.addColorStop(0, 'rgba(255,255,255,0.45)'); hl.addColorStop(0.25, 'rgba(255,255,255,0)'); g.fillStyle = hl; g.fillRect(x0, y0, w, h)
+    if (label) {
+      g.save(); const cx = xs.reduce((a, v) => a + v, 0) / xs.length, cy = ys.reduce((a, v) => a + v, 0) / ys.length; g.translate(cx, cy); g.rotate(tilt)
+      let fs = Math.min(w, h) * 0.5; do { g.font = `900 ${fs}px Impact, "Arial Black", Arial, sans-serif`; fs -= 0.5 } while (g.measureText(label).width > Math.max(w, h) * (tilt && Math.abs(tilt) < 1.5 ? 0.46 : 0.72) && fs > 3); g.textAlign = 'center'; g.textBaseline = 'middle'
+      g.lineWidth = fs * 0.22; g.strokeStyle = '#000'; g.strokeText(label, 0, 0); g.fillStyle = '#fff'; g.fillText(label, 0, 0); g.restore()
+    }
+    g.restore()
+    path(); g.lineWidth = 1.6; g.strokeStyle = '#050307'; g.stroke(); path(); g.lineWidth = 0.5; g.strokeStyle = 'rgba(255,255,255,0.8)'; g.stroke()
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+    t.repeat.set(1 / (w / 10), 1 / (h / 10)); t.offset.set(-W(x0) / (w / 10), 1 + Z(y0) / (h / 10))
+    const mat = keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.32, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.9, side: THREE.DoubleSide }))
+    const shape = new THREE.Shape(pts.map(([x, yy]) => new THREE.Vector2(W(x), -Z(yy))))
+    const m = new THREE.Mesh(keep(new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.04, bevelSegments: 1 })), mat)
+    m.rotation.x = -Math.PI / 2; m.position.y = y; m.castShadow = true; scene.add(m)
+    return mat
+  }
+  const standoffGeo = keep(new THREE.CylinderGeometry(0.17, 0.17, 1, 6)), screwGeo = keep(new THREE.SphereGeometry(0.2, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2))
+  const standoff = (x: number, y: number, top: number) => {
+    const s = new THREE.Mesh(standoffGeo, chrome); s.scale.y = top; s.position.set(W(x), top / 2, Z(y)); s.castShadow = true; scene.add(s)
+    const h = new THREE.Mesh(screwGeo, chrome); h.position.set(W(x), top + 0.18, Z(y)); scene.add(h)
+  }
+  const flasher = (x: number, y: number, base: number, color: number, keys: string[]) => {
+    const cup = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.78, 0.86, 0.25, 20)), blackMetal); cup.position.set(W(x), base + 0.12, Z(y)); scene.add(cup)
+    const mat = keep(new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.4, roughness: 0.1, clearcoat: 1, transmission: 0, transparent: true, opacity: 0.88 }))
+    const dome = new THREE.Mesh(keep(new THREE.SphereGeometry(0.74, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2)), mat); dome.scale.y = 1.3; dome.position.set(W(x), base + 0.24, Z(y)); scene.add(dome)
+    flashers.push({ mat, keys })
+  }
+  if (def.id === 'antro' || def.id === 'amazonia') {
+    const PY = 1.95, mx = (x: number) => 327 - x
+    const left: [number, number][] = [[63, 443], [73, 443], [103, 501], [100, 513], [63, 513]]
+    const word = def.id === 'antro' ? 'DANZ' : 'SELVA'
+    plasticPiece(left, PY, word, -1.1); plasticPiece(left.map(([x, y]) => [mx(x), y] as [number, number]).reverse(), PY, word, 1.1)
+    for (const [x, y] of [[66, 447], [66, 509], [96, 509]] as [number, number][]) { standoff(x, y, PY); standoff(mx(x), y, PY) }
+    flasher(70, 470, PY + 0.16, P.accent2, ['sling-0', 'pop-0', 'kickback']); flasher(mx(70), 470, PY + 0.16, P.accent2, ['sling-1', 'pop-1', 'kickback'])
+    // Lane guide toppers.
+    const strip = (x: number): [number, number][] => [[x - 6, 178], [x + 6, 178], [x + 6, 292], [x, 300], [x - 6, 292]]
+    const lab = def.id === 'antro' ? ['BAÑOS', 'CABINA'] : ['RÍO', 'COPAS']
+    plasticPiece(strip(62), PY, lab[0], -Math.PI / 2); plasticPiece(strip(262), PY, lab[1], Math.PI / 2)
+    for (const x of [62, 262]) { standoff(x, 184, PY); standoff(x, 292, PY) }
+    flasher(62, 196, PY + 0.16, P.accent3, ['pop-2', 'skyramp', 'saucer']); flasher(262, 196, PY + 0.16, P.accent3, ['pop-2', 'skyramp', 'saucer'])
+  }
+
   // Pop bumpers.
   const pops: { cap: THREE.Mesh; mat: THREE.MeshStandardMaterial; light: THREE.PointLight | null; y: number }[] = []
   const spikedGeo = (() => {
@@ -609,6 +665,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       rampArches.forEach(m => { m.emissiveIntensity = s.flash('skyramp') || s.flash('skyramp-out') ? 3 : 0.6 + s.beat * 0.8 })
       slings.forEach((m, i) => { (m.material as THREE.MeshPhysicalMaterial).emissiveIntensity = s.flash(`sling-${i}`) ? 1.6 : 0.2 })
       letters.forEach((m, i) => { m.scale.y = s.flash(`jko-${i}`) ? 0.6 : 1 })
+      flashers.forEach(f => { f.mat.emissiveIntensity = f.keys.some(k => s.flash(k)) ? 6 : s.mode ? (s.beat > 0.5 ? 3.5 : 0.4) : 0.9 + s.beat * 0.5 })
       if (!reduced) mirrors.forEach(m => { m.rotation.y += 0.01 })
       const tt = performance.now() / 1000
       if (!reduced) {
