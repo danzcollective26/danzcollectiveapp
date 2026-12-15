@@ -32,7 +32,7 @@ import { SECURITY_GEAR } from "./security-gear.ts"
 import { drawPostcard, sharePostcard } from "./studio/postcard.ts"
 import { loadIdle, saveIdle } from "./idle-storage.ts"
 import { loadFurni, speedFactor, stationHome } from "./habbo-room.ts"
-import { avatarSprite, specForName, specFromLook, TEE_COLORS, type Dir } from "./studio/avatar.ts"
+import { avatarSprite, DOG_NAMES, specForName, specFromLook, TEE_COLORS, type Dir } from "./studio/avatar.ts"
 import { StudioController, type CrewDraw } from "./studio/controller.ts"
 import { nextFurni, zoneById, ZONES } from "./studio/layout.ts"
 import { StudioView } from "./studio/StudioView.tsx"
@@ -596,6 +596,12 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         progressRef.current?.(progressReport("raid-stopped", playerRef.current, { loops: stateRef.current.currency }))
       },
       onCrewTap: (name, zoneId) => {
+        if (DOG_NAMES[name]) {
+          blip(soundRef.current, 520, 0.12)
+          buzz(15)
+          ctl.float("♥", zoneId, "#ff7ab8")
+          updateMeta((m) => ({ ...m, stats: { ...m.stats, pet: m.stats.pet + 1 } }))
+        }
         const line = quipFor(zoneId, name) ?? hostLine(zoneId)
         ctl.say(name, name, line?.text ?? "¡Ey! Aquí currando.")
         const role = OPERATOR_ROSTER.find((op) => op.name === name)

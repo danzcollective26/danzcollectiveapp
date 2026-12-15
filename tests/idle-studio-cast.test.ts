@@ -34,3 +34,13 @@ test("la Yepo Bag y el bañador Yepo están en la tienda de adornos como merch r
     assert.ok(item?.merch, id)
   }
 })
+
+test("los logros nuevos cuentan mimos a los perros y piezas de merch puestas", async () => {
+  const { LOGROS, createMeta, parseMeta } = await import("../src/arcade/idle/studio/meta.ts")
+  const meta = { ...createMeta(0), stats: { ...createMeta(0).stats, pet: 4 }, deco: { "sala:0": "yepo-bag", "music:0": "tee-tc", "music:1": "plant" } }
+  const state = { stations: {} } as never
+  assert.equal(LOGROS.find((l) => l.id === "pet-10")!.value(meta, state), 4)
+  assert.equal(LOGROS.find((l) => l.id === "merch-3")!.value(meta, state), 2)
+  const back = parseMeta(JSON.parse(JSON.stringify(meta)), 0)
+  assert.equal(back.stats.pet, 4)
+})

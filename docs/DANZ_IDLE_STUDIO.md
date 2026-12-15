@@ -106,7 +106,7 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 ## Decorar el estudio
 
 - Cada sala abierta tiene **2 rincones de adorno** (18 en total), pegados a la pared del fondo. Se calculan solos (`studio/deco.ts`): nunca tapan un puesto, un sitio del equipo o de las visitas, y se comprueba que, con todos ocupados, ninguna baldosa se queda sin camino (test `tests/idle-studio-deco.test.ts`).
-- En **Estudio → Decorar** eliges sala, rincón y adorno. Hay 15 adornos de 300 a 400K Loops (planta, lámparas, vinilos, altavoz, tocadiscos, discos de oro y platino, vitrina, maniquí, 3 maniquís con las camisetas reales Tracks & Cocktails, Club House y Disco Culture, la Yepo Bag en su perchero y el Yepo Swim Short en su percha, marcados «Merch real»). Los colores de la bolsa y el bañador son provisionales hasta tener fotos de las prendas. Cambiarlo cuesta el precio del nuevo; quitarlo es gratis.
+- En **Estudio → Decorar** eliges sala, rincón y adorno. Hay 24 adornos de 300 a 400K Loops (planta, cuenco y cama de los perros, puf, cajas de pizza, palmera, sintetizador, neón flor DANZ, máquina arcade, jukebox, lámparas, vinilos, altavoz, tocadiscos, discos de oro y platino, vitrina, maniquí, 3 maniquís con las camisetas reales Tracks & Cocktails, Club House y Disco Culture, la Yepo Bag en su perchero y el Yepo Swim Short en su percha, marcados «Merch real»). Los colores de la bolsa y el bañador son provisionales hasta tener fotos de las prendas. Cambiarlo cuesta el precio del nuevo; quitarlo es gratis.
 - Es solo estética: no da producción. Hay un logro por decorar 6 rincones.
 - La decoración se guarda en `danz-idle-meta-v1` (`deco`) y **se conserva al irse de gira**, igual que el look y la pared.
 
@@ -129,4 +129,5 @@ Va en una clave aparte (`danz-idle-meta-v1`, `studio/meta.ts`) para no tocar la 
 - **Taro** (American Bully color crema, mancha blanca en la cara, pecho y patas blancos, orejas cortadas) vive en el sofá de la Sala.
 - **Bhanba** (pitbull blue, gris azulado, hocico canoso, orejas dobladas) se sienta en el suelo de la Cocina, junto a Sol.
 - **Amanda** aparece en la Sala desde el Nv 6 y termina la toma que dejas a medias. Su aspecto es provisional hasta que nos la describan.
+- Si tocas a Taro o a Bhanba les das un mimo (corazón y sonido). Hay logro por mimarlos 10 veces y otro por poner 3 piezas de merch real.
 - Los perros se dibujan a mano en píxel a partir de fotos (las fotos no se suben al repo). Llevan collar del colectivo.
