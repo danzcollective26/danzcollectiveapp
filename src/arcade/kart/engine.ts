@@ -6,7 +6,12 @@ export type KartMode = 'race' | 'duel' | 'time' | 'career'
 export const withCrew = (mode: KartMode) => mode === 'race' || mode === 'career'
 export type TrackId = 'dock' | 'backstage' | 'speedway' | 'vinilo' | 'terraza' | 'ocho' | 'cuesta'
 export type Point = { x: number; y: number }
-export type KartInput = { turn: number; drift: boolean; brake: boolean; throttle?:number; pit?:boolean; vector?: Point }
+export type KartInput = { turn: number; drift: boolean; brake: boolean; throttle?:number; pit?:boolean; item?:boolean; vector?: Point }
+/** v8 OBJETOS: what a DANZ box gives you. TURBO now, a CHARCO (oil) dropped behind, or an ESCUDO that soaks one hit. */
+export type ItemKind = 'turbo' | 'charco' | 'escudo'
+/** A row of boxes across the road: at in lap progress, offsets across it. */
+export type ItemBox = { at: number; offset: number }
+export type Drop = { x: number; y: number; z: number; until: number; owner: number }
 export type PadKind = 'boost' | 'slick' | 'rough' | 'spin'
 /** A patch of road with its own physics: at/span in lap progress, offset/width across the road (left is negative). */
 export type Pad = { kind: PadKind; at: number; span: number; offset: number; width: number; force: number }
@@ -17,7 +22,7 @@ export type HazardState = { kind: HazardKind; active: boolean; solid: boolean; x
 /** ATAJO: a narrow side road between two points of the lap. Progress along it maps onto the lap it skips. */
 export type Shortcut = { name: string; points: Point[]; lengths: number[]; length: number; from: number; span: number; width: number; surface: 'gravel' | 'plank'; z: [number, number] }
 /** z: road height per point (bridges, hills). Flat circuits are all zero. */
-export type Track = { id: TrackId; name: string; subtitle: string; points: Point[]; z: number[]; length: number; lengths: number[]; accent: string; pads: Pad[]; hazards: Hazard[]; reverse: boolean; shortcut: Shortcut | null }
+export type Track = { id: TrackId; name: string; subtitle: string; points: Point[]; z: number[]; length: number; lengths: number[]; accent: string; pads: Pad[]; hazards: Hazard[]; reverse: boolean; shortcut: Shortcut | null; boxes: ItemBox[] }
 export type Car = Point & {
   id: number; angle: number; speed: number; progress: number; distance: number
   laps: number; checkpoint: number; charge: number; boosting: number
@@ -30,6 +35,8 @@ export type Car = Point & {
   z?: number
   /** SALIDA PERFECTA: gas pressed in the last half second of the countdown. */
   launch?: 'perfect' | 'early'
+  /** OBJETOS: the item you carry, seconds of shield left, and whether the item button is still held. */
+  item?: ItemKind | null; shield?: number; itemHeld?: boolean
 }
 export type Race = {
   mode: KartMode; track: TrackId; phase: 'ready' | 'countdown' | 'playing' | 'paused' | 'finished'
@@ -38,6 +45,8 @@ export type Race = {
   revs?: (number | null)[]
   /** Time trial only: the run to chase. Never touches the simulation. */
   ghost?: GhostRun | null
+  /** OBJETOS on (Crew Race and duel): when each box is back (race ms), and the CHARCOS on the road. */
+  items?: boolean; boxes?: number[]; drops?: Drop[]
   /** Career cups make the crew faster: a multiplier on CPU top speed (1 = Crew Race). */
   cpuPace?: number
 }
@@ -74,7 +83,7 @@ function makeTrack(id: TrackId, name: string, subtitle: string, accent: string, 
     const a = points[i], b = points[(i+1) % points.length]
     lengths.push(lengths[i] + Math.hypot(b.x-a.x,b.y-a.y))
   }
-  return { id, name, subtitle, accent, points, z, lengths, length: lengths.at(-1)!, pads: [], hazards: [], reverse, shortcut: null }
+  return { id, name, subtitle, accent, points, z, lengths, length: lengths.at(-1)!, pads: [], hazards: [], reverse, shortcut: null, boxes: [] }
 }
 const TRACK_DATA: [TrackId, string, string, string, number[][]][] = [
   // v7: seven genuinely different layouts on a wider road (ROAD_WIDTH 116). They share only the start
@@ -197,7 +206,29 @@ function placeHazards(track: Track): Hazard[] {
   }
   return hazards.sort((a, b) => a.at-b.at)
 }
-for (const track of [...Object.values(TRACKS), ...Object.values(REVERSE_TRACKS)]) { track.pads = placePads(track, PAD_RULES[track.id]); track.hazards = placeHazards(track); track.shortcut = makeShortcut(track) }
+/** OBJETOS: two rows of three DANZ boxes on calm road, clear of pads, hazards, the ATAJO and the pit lane. */
+function placeBoxes(track: Track): ItemBox[] {
+  const rows: number[] = []
+  for (const want of [.3, .7]) {
+    let best = -1, score = Infinity
+    for (let t = want-.12; t < want+.12; t += .004) {
+      const calm = Math.abs(bendAt(track, t))+Math.abs(bendAt(track, t+.02))
+      const clear = !crowded(track, t) && apart(t, track.pads.map(p => p.at), .04) && apart(t, track.hazards.map(h => h.at), .05) && apart(t, rows, .2) && (!track.shortcut || apart(t, [track.shortcut.from, track.shortcut.from+track.shortcut.span], .04))
+      if (clear && calm < score) { score = calm; best = t }
+    }
+    if (best >= 0) rows.push(wrap(best))
+  }
+  return rows.flatMap(at => [-1, 0, 1].map(k => ({ at, offset: k*ROAD_WIDTH*.28 })))
+}
+export const BOX_RESPAWN = 3500, CHARCO_MS = 12000, SHIELD_S = 6
+export function boxPoint(track: Track, box: ItemBox): Point & { z: number } { const p = trackPoint(track, box.at); return { x: p.x-Math.sin(p.angle)*box.offset, y: p.y+Math.cos(p.angle)*box.offset, z: heightAt(track, box.at) } }
+/** The box picks for you, by position: the leader gets defence, the back of the pack gets speed. Deterministic per race time. */
+export function rollItem(rank: number, field: number, seed: number): ItemKind {
+  const roll = ((seed*2654435761) >>> 0) % 100, back = field > 1 ? rank/(field-1) : 0
+  const turbo = 20+back*55, escudo = 40-back*25
+  return roll < turbo ? 'turbo' : roll < turbo+escudo ? 'escudo' : 'charco'
+}
+for (const track of [...Object.values(TRACKS), ...Object.values(REVERSE_TRACKS)]) { track.pads = placePads(track, PAD_RULES[track.id]); track.hazards = placeHazards(track); track.shortcut = makeShortcut(track); track.boxes = placeBoxes(track) }
 const SOLID: HazardKind[] = ['forklift', 'drone', 'arm']
 /** Where a hazard is at a race time (ms). Pure, so physics, CPU and every renderer agree. */
 export function hazardState(track: Track, h: Hazard, elapsed: number): HazardState {
@@ -299,12 +330,14 @@ export function createRace(mode: KartMode = 'race', track: TrackId = 'dock',buil
     const build=normalizeBuild(builds[id],{...DEFAULT_BUILD,color:KART_COLORS[id%KART_COLORS.length],chassis:id===2?'hauler':id===3?'sprint':'club',wheels:id===1?'grip':id===2?'endurance':'street',livery:id===1?'rayas':id===2?'cuadros':id===3?'llamas':'liso',glow:id===3?'#ff6fa8':id===1?'#2fd3e0':'off'})
     return { ...(id===0&&career.tune?{tune:career.tune}:{}), id, x: p.x-Math.sin(p.angle)*side, y: p.y+Math.cos(p.angle)*side, angle: p.angle, speed: 0, progress: wrap(progress), distance: progress, laps: 0, checkpoint: 1, charge: 0, boosting: 0, drifting: false, finishedAt: null, lapAt: 0, bestLap: null,build,steering:0,health:1,tires:1,damageCooldown:0,impacts:0,pitRequested:false,pitHeld:false,pit:null,service:0,tow:0,stops:0 }
   })
-  return { mode, track, reverse, cpuPace: career.cpuPace, phase: 'ready', resume: 'playing', cars, elapsed: 0, countdown: 3000, carry: 0 }
+  const items = mode === 'race' || mode === 'duel'
+  return { mode, track, reverse, cpuPace: career.cpuPace, phase: 'ready', resume: 'playing', cars, elapsed: 0, countdown: 3000, carry: 0, ...(items ? { items, boxes: course.boxes.map(() => 0), drops: [] } : {}) }
 }
 export function startRace(s: Race): Race {
   if (s.phase === 'paused') return { ...s, phase: s.resume, carry: 0 }
   const fresh = createRace(s.mode, s.track,s.cars.map(c=>c.build),Boolean(s.reverse),{tune:s.cars[0]?.tune,cpuPace:s.cpuPace})
-  return { ...fresh, ghost: s.ghost, phase: 'countdown' }
+  // OBJETOS switched off in AJUSTES stays off for the restart.
+  return { ...fresh, ...(s.items === false ? { items: false, boxes: undefined, drops: undefined } : {}), ghost: s.ghost, phase: 'countdown' }
 }
 export function pauseRace(s: Race): Race {
   return s.phase === 'playing' || s.phase === 'countdown' ? { ...s, phase: 'paused', resume: s.phase, carry: 0 } : s
@@ -351,7 +384,9 @@ export function cpuInput(s: Race, car: Car): KartInput {
   const difference = angleDifference(Math.atan2(point.y-car.y,point.x-car.x),car.angle)
   // MOMO holds a drift through every big bend and lets go on the exit for the boost.
   const drift = style.drift && car.speed > 95 && (Math.abs(bend) > .3 || (car.drifting && Math.abs(bend) > .12))
-  return { turn: clamp(difference*1.85,-1,1), drift, brake: Math.abs(difference) > style.brakeAt && car.speed > 60, throttle: 1 }
+  // OBJETOS: shield at once, turbo on a straight, oil when someone is right behind.
+  const item = !car.itemHeld && Boolean(car.item) && (car.item === 'escudo' || (car.item === 'turbo' && Math.abs(bend) < .1) || (car.item === 'charco' && s.cars.some(o => o.id !== car.id && car.distance-o.distance > 0 && car.distance-o.distance < 140/track.length)))
+  return { turn: clamp(difference*1.85,-1,1), drift, brake: Math.abs(difference) > style.brakeAt && car.speed > 60, throttle: 1, item }
 }
 
 /** A separate, guided service lane rejoins the same ordered race checkpoints. */
@@ -361,6 +396,7 @@ export function pitPoint(track:Track,t:number):Point&{angle:number}{
   return {...p,angle:Math.atan2(after.y-before.y,after.x-before.x)}
 }
 function hit(car:Car,closingSpeed:number):Car{
+  if((car.shield??0)>0)return car
   // v7: karts are tougher. Taps under 48 are free and a hard hit costs about half of what it did.
   if(car.damageCooldown>0||closingSpeed<48||car.pit!==null||car.tow>0)return car
   const stats=kartStats(car.build,car.tune),severity=Math.min(.22,(closingSpeed-40)*.0009)
@@ -393,6 +429,7 @@ export function updateCheckpoint(car: Car, progress: number, elapsed: number): C
 }
 function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
   const elapsed=s.elapsed+dt*1000,track=courseOf(s),hazards=track.hazards.map(h=>hazardState(track,h,elapsed))
+  const dropped:Drop[]=[]
   let cars=s.cars.map(previous=>{
     if(previous.finishedAt!==null)return previous
     const cpu=withCrew(s.mode)&&previous.id>0,input=cpu?cpuInput(s,previous):inputs[previous.id]??NO_INPUT
@@ -410,6 +447,15 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       const t=(car.progress-PIT_ENTRY)/(PIT_EXIT-PIT_ENTRY)
       return serviceCar({...car,pit:t,stops:car.stops+1,pitRequested:false},track,dt,elapsed)
     }
+    // OBJETOS: a fresh press uses what you carry.
+    if(car.shield)car={...car,shield:Math.max(0,car.shield-dt)}
+    if(s.items&&car.item&&input.item&&!car.itemHeld){
+      const kind=car.item;car={...car,item:null}
+      if(kind==='turbo')car={...car,boosting:Math.max(car.boosting,1.2*kartStats(car.build,car.tune).boostTime),speed:Math.max(car.speed,70)}
+      else if(kind==='escudo')car={...car,shield:SHIELD_S}
+      else dropped.push({x:car.x-Math.cos(car.angle)*(KART_RADIUS*2+6),y:car.y-Math.sin(car.angle)*(KART_RADIUS*2+6),z:car.z??0,until:elapsed+CHARCO_MS,owner:car.id})
+    }
+    car={...car,itemHeld:Boolean(input.item)}
     const stats=kartStats(car.build,car.tune),vector=input.vector,aiming=vector&&Math.hypot(vector.x,vector.y)>.15
     const wanted=aiming?clamp(angleDifference(Math.atan2(vector.y,vector.x),car.angle)*1.7,-1,1):clamp(Number.isFinite(input.turn)?input.turn:0,-1,1)
     const steering=car.steering+(wanted-car.steering)*Math.min(1,dt*11*stats.grip*(.7+car.tires*.3))
@@ -472,13 +518,28 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     }
     return car
   })
+  // OBJETOS: drive through a box to take an item (one at a time); a CHARCO spins whoever hits it, unless shielded.
+  let boxes=s.boxes,drops=s.drops
+  if(s.items&&boxes&&drops){
+    boxes=[...boxes];drops=[...drops.filter(d=>d.until>elapsed),...dropped]
+    const order=[...cars].sort((a,b)=>b.distance-a.distance).map(c=>c.id)
+    cars=cars.map(car=>{
+      if(car.pit!==null||car.tow>0||car.finishedAt!==null)return car
+      if(!car.item)track.boxes.forEach((box,i)=>{if(car.item||boxes![i]>elapsed)return;const b=boxPoint(track,box);if(Math.hypot(b.x-car.x,b.y-car.y)<KART_RADIUS+14&&Math.abs((car.z??0)-b.z)<12){boxes![i]=elapsed+BOX_RESPAWN;car={...car,item:rollItem(order.indexOf(car.id),cars.length,Math.floor(elapsed/50)*7+car.id*131+i*17)}}})
+      const hitAt=drops!.findIndex(d=>Math.hypot(d.x-car.x,d.y-car.y)<KART_RADIUS+10&&Math.abs((car.z??0)-d.z)<12&&!(d.owner===car.id&&d.until-elapsed>CHARCO_MS-900))
+      if(hitAt<0)return car
+      drops!.splice(hitAt,1)
+      if((car.shield??0)>0)return {...car,shield:0}
+      return {...car,speed:car.speed*.45,angle:car.angle+(car.id%2?.9:-.9),steering:0,drifting:false,charge:0,boosting:0}
+    })
+  }
   cars=cars.map(car=>{
     if(car.pit!==null||car.tow>0)return car
     const p=locate(track,car,car.progress),edge=p.edge
     return p.distance<=edge?car:{...car,x:p.x+(car.x-p.x)*edge/p.distance,y:p.y+(car.y-p.y)*edge/p.distance}
   })
   const ended=(withCrew(s.mode)?cars[0].finishedAt!==null:cars.some(c=>c.finishedAt!==null))||elapsed>=RACE_LIMIT
-  return {...s,elapsed,cars,phase:ended?'finished':'playing'}
+  return {...s,elapsed,cars,...(boxes?{boxes,drops}:{}),phase:ended?'finished':'playing'}
 }
 /** Fixed 120 Hz physics, capped catch-up; menus never advance a race. */
 export function stepRace(s: Race, inputs: readonly KartInput[], delta: number): Race {

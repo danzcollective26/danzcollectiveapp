@@ -93,3 +93,10 @@
 .kart-ghost-consent{display:flex;gap:8px;align-items:flex-start;font-size:11px;line-height:1.35}
 .kart-ghost-consent input{width:20px;height:20px;flex:none;margin:0}
 .kart-ghost-now button{margin-left:6px;min-height:32px}
+/* v8 OBJETOS: the BOXES slot becomes the item button while you carry one */
+.kart-game .kart-control-meta>.kart-item{color:#16282b;border-color:transparent;font-weight:900;letter-spacing:.06em}
+.kart-game .kart-control-meta>.item-turbo{background:#ff8a3d}
+.kart-game .kart-control-meta>.item-charco{background:#9bb0b8}
+.kart-game .kart-control-meta>.item-escudo{background:#82dadd}
+@media (prefers-reduced-motion:no-preference){.kart-game .kart-control-meta>.kart-item{animation:kart-item-pulse .9s ease-in-out infinite alternate}}
+@keyframes kart-item-pulse{to{filter:brightness(1.25)}}

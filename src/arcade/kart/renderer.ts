@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { ghostAt } from './ghost'
-import { KART_WIDTH as W, KART_HEIGHT as H, ROAD_WIDTH, withCrew, racerName, courseOf, hazardState, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race, type Track } from './engine'
+import { KART_WIDTH as W, KART_HEIGHT as H, ROAD_WIDTH, racerName, boxPoint, courseOf, hazardState, clearOfTrack, PIT_ENTRY, PIT_EXIT, pitPoint, trackPoint, type Race, type Track } from './engine'
 import { cabezonPose } from './bigHead'
 import { driverLook,resolveVenue,type KartBuild,type ResolvedVenue } from './garage'
 import { drawHeadArt, watchPortrait } from './head/drawHead'
@@ -124,6 +124,8 @@ export function createKartRenderer(parent:HTMLElement,read:()=>Race,advance:(del
         else if(st.active)g.fillStyle(h.kind==='co2'?0xf4fbff:0x7fd6ff,h.kind==='co2'?.55:.4).fillPoints(quad(st.x,st.y,st.angle,st.span,ROAD_WIDTH+12),true)
         else for(const side of [-1,1])g.fillStyle(h.kind==='co2'?0x1b2226:0xd3dbd6,1).fillCircle(st.x-Math.sin(st.angle)*side*(ROAD_WIDTH/2+8),st.y+Math.cos(st.angle)*side*(ROAD_WIDTH/2+8),5)
       }
+      // OBJETOS: boxes, CHARCOS and shields.
+      if(s.items){course.boxes.forEach((b,i)=>{if((s.boxes?.[i]??0)>s.elapsed)return;const p=boxPoint(course,b);g.fillStyle(0xff6fa8,1).fillPoints(quad(p.x,p.y,s.elapsed*.003+i,14,14),true);g.lineStyle(2,0xfff4dc,1).strokePoints(quad(p.x,p.y,s.elapsed*.003+i,14,14),true)});for(const d of s.drops??[])g.fillStyle(0x11161a,.85).fillCircle(d.x,d.y,17);for(const car of s.cars)if((car.shield??0)>0)g.lineStyle(3,0x82dadd,.8).strokeCircle(car.x,car.y,26)}
       const ghost=s.ghost&&s.mode==='time'?ghostAt(s.ghost,s.elapsed):null
       if(ghost&&!ghost.done){const color=Phaser.Display.Color.HexStringToColor(s.ghost!.color).color;g.fillStyle(color,.3).fillPoints(quad(ghost.x,ghost.y,ghost.angle,44,26),true);g.lineStyle(2,color,.6).strokePoints(quad(ghost.x,ghost.y,ghost.angle,44,26),true)}
       s.cars.forEach((car,id)=>{

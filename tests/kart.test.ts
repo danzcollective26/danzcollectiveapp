@@ -191,3 +191,23 @@ test('RIVALES: each crew driver has a name and a style of their own',async()=>{
   const zurda=(boosting:number)=>{const s=createRace('race','dock');s.cars[3]={...s.cars[3],x:sc.points[2].x,y:sc.points[2].y,angle:Math.atan2(sc.points[8].y-sc.points[2].y,sc.points[8].x-sc.points[2].x),progress:sc.from+.002,speed:150,boosting};return cpuInput({...s,phase:'playing'},s.cars[3])}
   assert.ok(Math.abs(zurda(1).turn)<.6,'with a turbo she follows the ATAJO');assert.ok(start)
 })
+test('OBJETOS: boxes give an item, TURBO boosts, ESCUDO soaks a hit and a CHARCO spins the next kart',async()=>{
+  const { boxPoint, rollItem } = await import('../src/arcade/kart/engine.ts')
+  for(const track of [...Object.values(TRACKS),...Object.values(REVERSE_TRACKS)]){assert.ok(track.boxes.length>=3,`${track.id} has boxes`);for(const b of track.boxes){const p=boxPoint(track,b);assert.ok(projectTrack(track,p).distance<ROAD_WIDTH/2)}}
+  assert.equal(createRace('time','dock').items,undefined);assert.equal(createRace('career','dock').items,undefined);assert.equal(createRace('race','dock').items,true)
+  assert.equal(startRace({...createRace('race','dock'),items:false}).items,false,'switched off stays off')
+  // The leader rarely gets a turbo, last place mostly does.
+  const share=(rank:number)=>[...Array(400).keys()].filter(n=>rollItem(rank,4,n)==='turbo').length
+  assert.ok(share(3)>share(0)+100)
+  const track=TRACKS.dock,box=track.boxes[1],p=boxPoint(track,box),t=box.at
+  let s:Race={...createRace('race','dock'),phase:'playing',countdown:0}
+  const pose=(extra:object)=>({...s.cars[0],x:p.x,y:p.y,angle:trackPoint(track,t).angle,progress:t,distance:t,speed:100,...extra})
+  s.cars=[pose({}),...s.cars.slice(1).map(c=>({...c,finishedAt:1}))]
+  s=stepRace(s,[NO_INPUT],10);assert.ok(s.cars[0].item,'driving through a box gives an item');assert.ok(s.boxes![1]>s.elapsed,'the box respawns later')
+  const use=(item:'turbo'|'escudo'|'charco')=>{let r:Race={...s,cars:[{...s.cars[0],item,itemHeld:false,boosting:0},...s.cars.slice(1)]};r=stepRace(r,[{...NO_INPUT,item:true}],10);return r}
+  assert.ok(use('turbo').cars[0].boosting>.5);assert.ok((use('escudo').cars[0].shield??0)>5)
+  const oiled=use('charco');assert.equal(oiled.drops!.length,1)
+  const victim=(shield:number)=>{const d=oiled.drops![0];const r:Race={...oiled,cars:[oiled.cars[0],{...oiled.cars[1],finishedAt:null,x:d.x,y:d.y,speed:150,shield,progress:t,distance:t},...oiled.cars.slice(2)]};return stepRace(r,[NO_INPUT],10)}
+  const hit=victim(0);assert.ok(hit.cars[1].speed<90,'the CHARCO spins you');assert.equal(hit.drops!.length,0)
+  const safe=victim(3);assert.ok(safe.cars[1].speed>120,'a shield soaks it');assert.equal(safe.cars[1].shield,0)
+})

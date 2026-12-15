@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { withCrew, racerName, courseOf, hazardState, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, type Race, type Track } from './engine'
+import { racerName, boxPoint, courseOf, hazardState, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, type Race, type Track } from './engine'
 import type { KartPreferences } from './preferences'
 import { resolveVenue, type ResolvedVenue } from './garage'
 import { cabezonPose } from './bigHead'
@@ -229,6 +229,22 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
     }
   }
   return {spin,neon}
+}
+// v8 OBJETOS: spinning DANZ boxes (hidden while they respawn), CHARCOS on the road and a shield bubble.
+function addItems(scene:THREE.Scene,track:Track,karts:THREE.Object3D[],reduced:boolean){
+  const face=canvasTexture(128,128,c=>{const g=c.createLinearGradient(0,0,128,128);g.addColorStop(0,'#ff6fa8');g.addColorStop(1,'#ffb627');c.fillStyle=g;c.fillRect(0,0,128,128);c.strokeStyle='#fff4dc';c.lineWidth=10;c.strokeRect(5,5,118,118);c.fillStyle='#16282b';c.font='900 76px Arial';c.textAlign='center';c.fillText('?',64,92)})
+  const boxMaterial=new THREE.MeshStandardMaterial({map:face,emissive:'#ff6fa8',emissiveIntensity:.35,roughness:.4,transparent:true,opacity:.92})
+  const geometry=new THREE.BoxGeometry(14,14,14)
+  const boxes=track.boxes.map(b=>{const p=boxPoint(track,b),m=mesh(geometry,boxMaterial,p.x-500,p.z+16,p.y-360);m.castShadow=false;scene.add(m);return m})
+  const oil=new THREE.MeshStandardMaterial({color:'#11161a',roughness:.08,metalness:.6,transparent:true,opacity:.86,depthWrite:false})
+  const drops=Array.from({length:10},()=>{const m=mesh(new THREE.CircleGeometry(17,20),oil,0,0,0);m.rotation.x=-Math.PI/2;m.visible=false;m.castShadow=false;m.renderOrder=3;scene.add(m);return m})
+  const bubbleMaterial=new THREE.MeshBasicMaterial({color:'#82dadd',transparent:true,opacity:.22,depthWrite:false})
+  const bubbles=karts.map(k=>{const m=mesh(new THREE.SphereGeometry(26,16,12),bubbleMaterial,0,10,0);m.castShadow=false;m.visible=false;k.add(m);return m})
+  return (s:Race,now:number)=>{
+    boxes.forEach((m,i)=>{m.visible=(s.boxes?.[i]??0)<=s.elapsed;if(!reduced){m.rotation.y=now*.002+i;m.rotation.x=.4;m.position.y=boxPoint(track,track.boxes[i]).z+16+Math.sin(now*.004+i)*2}})
+    drops.forEach((m,i)=>{const d=s.drops?.[i];m.visible=Boolean(d);if(d)m.position.set(d.x-500,d.z+5.5,d.y-360)})
+    bubbles.forEach((m,i)=>{const on=(s.cars[i]?.shield??0)>0;m.visible=on;if(on&&!reduced)m.scale.setScalar(1+Math.sin(now*.01)*.05)})
+  }
 }
 // v5: the pads the physics uses are painted on the road, each with its own look per kind.
 function padPatch(track:Track,pad:Pad,height:number){
@@ -620,6 +636,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     const label=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(256,64,c=>{c.fillStyle='#0b2029d9';c.fillRect(0,0,256,64);c.fillStyle=color;c.font='900 37px Arial';c.textAlign='center';c.fillText(racerName(read().mode,id),128,45)}),depthTest:false}));label.scale.set(39,10,1);scene.add(label)
     return {...model,label,previousAngle:car.angle,lastHealth:1,lastImpacts:0,burstAt:-10000}
   })
+  const items=read().items?addItems(scene,course,cars.map(c=>c.root),reduced.matches):null
   const marks=new Float32Array(256*6),markGeometry=new THREE.BufferGeometry();markGeometry.setAttribute('position',new THREE.BufferAttribute(marks,3));markGeometry.setDrawRange(0,0)
   const skid=new THREE.LineSegments(markGeometry,new THREE.LineBasicMaterial({color:'#111b23',transparent:true,opacity:.55,depthWrite:false}));skid.frustumCulled=false;scene.add(skid)
   let markIndex=0,markCount=0;const lastMarks:(THREE.Vector3|null)[]=read().cars.map(()=>null)
@@ -736,6 +753,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     }
     smoke?.step(now)
     hazards(s.elapsed,now)
+    items?.(s,now)
     // Time trial: a see-through kart replays the run to beat.
     if(s.ghost&&s.mode==='time'){
       if(!ghost||ghost.run!==s.ghost){
