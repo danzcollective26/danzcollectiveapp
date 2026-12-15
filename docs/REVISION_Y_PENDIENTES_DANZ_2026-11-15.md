@@ -686,6 +686,20 @@ La migración `supabase/migrations/20261117120000_kart_custom_heads.sql` está e
 repositorio y **no se ha aplicado** al proyecto alojado. Hasta aplicarla, no hay
 fila ni bucket `kart-heads`.
 
+Igual con `supabase/migrations/20261213120000_kart_custom_horns.sql` (claxon grabado
+con el micro en DANZPORTER): **no aplicada**. Bucket privado `kart-horns` de 48 KB por clip (2 s)
+y tabla `kart_horns` con RLS de fila propia. Hasta aplicarla, el claxon se guarda solo en el
+dispositivo y la subida falla en silencio.
+
+Igual con `supabase/migrations/20261214120000_kart_ghost_shares.sql` (fantasmas de amigos en
+contrarreloj): **no aplicada**. Tabla `danz_private.kart_ghost_shares` sin acceso directo y cuatro
+funciones (`kart_ghost_share`, `kart_ghost_fetch`, `kart_ghost_mine`, `kart_ghost_unshare`). Se guarda
+solo trayectoria, tiempo, color y un alias escrito por la persona; código de 6 letras, sin listado,
+caduca a 30 días y se borra con la cuenta. Hasta aplicarla, el panel avisa de que aún no está activo.
+Revisada el 15/12: el código sale de `extensions.gen_random_bytes` (crea `pgcrypto` si falta), valida
+circuito y tiempo con error 22023, exige unas muestras acordes al tiempo y limita el tamaño a 200 KB.
+Probada en un Postgres 16 local con un esquema `auth` simulado; sigue **sin aplicar** en el proyecto alojado.
+
 Secreto del estudio, solo en la Edge Function `generate-kart-head`, nunca en Vite:
 
 - `KART_HEAD_API_KEY`

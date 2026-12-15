@@ -18,13 +18,18 @@ export async function menuTab(page:Page,name:string){
  if(await isLobby(page)){
   if(name==='JUGAR')return closeLobbyPanel(page)
   if(name==='CÓMO JUGAR'){await closeLobbyPanel(page);return lobby(page).getByRole('button',{name:'Cómo jugar',exact:true}).click()}
-  await openLobbyPanel(page);return
+  await openLobbyPanel(page)
+  // Games with sections inside the panel (DANZPORTER: CIRCUITO, GARAJE, AJUSTES) show them as tabs.
+  const inner=lobby(page).locator('.lobby-sheet .arcade-menu-tabs').getByRole('button',{name,exact:true})
+  if(await inner.count())await inner.click()
+  return
  }
  await page.locator('.arcade-menu-body > .arcade-menu-tabs').getByRole('button',{name,exact:true}).click()
 }
 export async function selectReel(page:Page,label:string,name:string){
  if(await isLobby(page,label)){
   const opened=await openLobbyPanel(page),group=lobby(page).getByRole('group',{name:label,exact:true})
+  if(await group.locator('.reel-card').count()){await selectClassicReel(page,label,name);if(opened)await closeLobbyPanel(page);return}
   if(await group.locator('[data-mode]').count()){
    await group.locator('[data-mode]').filter({has:page.locator('b',{hasText:new RegExp(`^${name}$`)})}).click()
   }else{
