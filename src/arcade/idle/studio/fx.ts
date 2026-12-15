@@ -41,6 +41,26 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
   ctx.fillRect(x - r, y - r, r * 2, r * 2)
 }
 
+/**
+ * Charco de luz en lenguaje píxel: tres anillos planos y escalonados, aplastados
+ * como el suelo isométrico (en vez de una mancha difuminada).
+ */
+function pool(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, alpha: number) {
+  const steps = [[1, 0.22], [0.68, 0.3], [0.38, 0.42]] as const
+  ctx.fillStyle = hexA(color, 1)
+  for (const [k, a] of steps) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha * a))
+    const rx = Math.max(2, Math.round(r * k))
+    const ry = Math.max(1, Math.round(r * k * 0.5))
+    // rombo con escalones de 2 px: borde duro y pixelado
+    for (let dy = -ry; dy <= ry; dy += 2) {
+      const half = Math.round(rx * Math.sqrt(1 - (dy / (ry + 1)) ** 2))
+      ctx.fillRect(Math.round(x - half), Math.round(y + dy), half * 2, 2)
+    }
+  }
+  ctx.globalAlpha = 1
+}
+
 function mix(a: string, b: string, t: number) {
   const pa = parseInt(a.slice(1), 16)
   const pb = parseInt(b.slice(1), 16)
@@ -200,9 +220,18 @@ export function drawLights(ctx: CanvasRenderingContext2D, levels: Record<string,
     const level = levels[zone.id] ?? 0
     if (level <= 0) continue
     const c = worldPt(zone.x + zone.w / 2, zone.y + zone.d / 2)
+    // la luz se queda en el suelo de su sala: no se sale al vacío
+    ctx.save()
+    ctx.beginPath()
+    for (const [cx, cy] of [[zone.x, zone.y], [zone.x + zone.w, zone.y], [zone.x + zone.w, zone.y + zone.d], [zone.x, zone.y + zone.d]] as const) {
+      const q = worldPt(cx, cy)
+      ctx.lineTo(q.x, q.y)
+    }
+    ctx.closePath()
+    ctx.clip()
     const busy = working.has(zone.id)
     const pulse = busy ? 0.04 * Math.sin(now / 300) : 0
-    glow(ctx, c.x, c.y, 78, ZONE_LIGHT[zone.id] ?? "#ffffff", (0.1 + pulse + (busy ? 0.05 : 0)) * boost)
+    pool(ctx, c.x, c.y, 84, ZONE_LIGHT[zone.id] ?? "#ffffff", (0.1 + pulse + (busy ? 0.05 : 0)) * boost * 0.8)
     for (const item of visibleFurni(zone, level)) {
       const lamp = LAMPS[item.kind]
       if (!lamp) continue
@@ -216,16 +245,17 @@ export function drawLights(ctx: CanvasRenderingContext2D, levels: Record<string,
         color = PARTY[Math.floor(now / 500 + item.x) % PARTY.length]!
         alpha = 0.2 + 0.08 * Math.sin(now / 160)
       }
-      glow(ctx, p.x, p.y, lamp.r, color, alpha * boost)
+      pool(ctx, p.x, p.y + 4, lamp.r * 1.1, color, alpha * boost * 0.9)
       // focos de la bola: puntos de color que giran por la sala
       if (item.kind === "discoball") {
         for (let i = 0; i < 9; i++) {
           const a = now / 1400 + (i / 9) * Math.PI * 2
           const q = worldPt(zone.x + item.x + 0.5 + Math.cos(a) * 1.8, zone.y + item.y + 0.5 + Math.sin(a) * 1.6)
-          glow(ctx, q.x, q.y, 6, PARTY[i % PARTY.length]!, 0.55)
+          pool(ctx, q.x, q.y, 6, PARTY[i % PARTY.length]!, 0.9)
         }
       }
     }
+    ctx.restore()
   }
   // luz de la ventana de la Sala
   if ((levels.sala ?? 0) > 0) {

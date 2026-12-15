@@ -278,3 +278,33 @@ export function scale2x(src: HTMLCanvasElement): HTMLCanvasElement {
   octx.putImageData(img, 0, 0)
   return out
 }
+
+/**
+ * Contorno oscuro de 1 px alrededor de lo opaco (como los avatares).
+ * Lo semitransparente (sombras, halos) no cuenta como sólido.
+ */
+export function outlineSolid(canvas: HTMLCanvasElement, solid = 140) {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })
+  if (!ctx) return
+  const { width: w, height: h } = canvas
+  const img = ctx.getImageData(0, 0, w, h)
+  const src = new Uint8ClampedArray(img.data)
+  const a = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : src[(y * w + x) * 4 + 3]!)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (a(x, y) >= solid) continue
+      let j = -1
+      if (a(x - 1, y) >= solid) j = (y * w + x - 1) * 4
+      else if (a(x + 1, y) >= solid) j = (y * w + x + 1) * 4
+      else if (a(x, y - 1) >= solid) j = ((y - 1) * w + x) * 4
+      else if (a(x, y + 1) >= solid) j = ((y + 1) * w + x) * 4
+      if (j < 0) continue
+      const i = (y * w + x) * 4
+      img.data[i] = Math.round(src[j]! * 0.28 + 8)
+      img.data[i + 1] = Math.round(src[j + 1]! * 0.24 + 6)
+      img.data[i + 2] = Math.round(src[j + 2]! * 0.3 + 14)
+      img.data[i + 3] = 235
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+}

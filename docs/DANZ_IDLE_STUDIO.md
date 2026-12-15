@@ -143,3 +143,11 @@ Se pasó el juego a un revisor simulado (diseñador de apps y de juegos idle). A
 - El panel de «Siguiente paso» se pliega a título y barra tras 8 s sin cambios.
 - Barra de abajo con iconos; el «+X/min» es la media de 3 minutos; miniaturas de merch enseñan la prenda.
 Pendiente de decidir (ideas de retención): encargos diarios de un miembro del colectivo con plazo, piezas de colección propias de cada local de gira y racha semanal que sube el Finde DANZ.
+
+## Revisión gráfica experta (dic 2026)
+
+Informe completo en la carpeta del proyecto (revision-grafica-experta.md). Aplicado ya (las 3 de "un día"):
+- Zoom con píxeles enteros (múltiplo de 2 cuando el cambio es pequeño): los píxeles ya no tiemblan.
+- Contorno oscuro de 1 px en todos los muebles, como en los personajes.
+- Luz pixelada: charcos de luz en 3 escalones con borde duro, aplastados como el suelo y recortados a su sala.
+Pendiente (por orden): caras de muebles sin degradado, tabiques bajos entre salas, hojas de planta de verdad, sombras duras, más detalle en muebles clave, paredes con rodapié y paneles, menos fondo negro, siluetas bloqueadas de un color y partículas con colores de marca.

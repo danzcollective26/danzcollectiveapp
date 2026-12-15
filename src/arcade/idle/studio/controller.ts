@@ -348,9 +348,9 @@ export class StudioController {
   autoK(cssW: number, dpr: number, base: number, cssH = Infinity) {
     const traveling = this.traveling()
     const zone = traveling || !this.currentZone ? null : zoneById(this.currentZone)
-    if (!zone) return Math.max(2, base - Math.max(1, Math.round(dpr / 2)))
+    if (!zone) return snapK(Math.max(2, base - Math.max(1, Math.round(dpr / 2))))
     const fit = Math.min((cssW * 0.85) / ((zone.w + zone.d) * 16), (cssH * 0.7) / ((zone.w + zone.d) * 8 + 48))
-    return Math.max(base, Math.min(Math.round(3 * dpr), Math.round(fit * dpr)))
+    return snapK(Math.max(base, Math.min(Math.round(3 * dpr), Math.round(fit * dpr))))
   }
 
   /** Mira un espacio sin mover al personaje. */
@@ -507,7 +507,7 @@ export class StudioController {
     this.viewH = cssH
     // en horizontal manda la altura: si no, el móvil tumbado se ve demasiado cerca
     const short = Math.min(cssW, cssH * 1.2)
-    const base = Math.max(2, Math.round((short < 520 ? 1.4 : 2) * dpr))
+    const base = snapK(Math.max(2, Math.round((short < 520 ? 1.4 : 2) * dpr)))
     if (!this.cam.k) this.cam.k = base
     const dt = this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0
     this.lastRender = now
@@ -890,6 +890,16 @@ export class StudioController {
     const c = this.crew.find((m) => m.name === who)
     return c ? this.crewPos(c) : null
   }
+}
+
+/**
+ * Zoom con píxeles enteros: los sprites están a ×2 (RES), así que con un zoom par
+ * cada píxel del dibujo ocupa los mismos píxeles de pantalla y no «tiembla».
+ * Solo se ajusta si el cambio es pequeño (≤25 %).
+ */
+export function snapK(k: number): number {
+  const even = Math.max(RES, Math.round(k / RES) * RES)
+  return Math.abs(even - k) / k <= 0.25 ? even : Math.round(k)
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

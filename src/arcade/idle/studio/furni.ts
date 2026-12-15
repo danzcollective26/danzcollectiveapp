@@ -1,10 +1,13 @@
 /** Muebles del estudio dibujados a mano en píxeles. Ningún recurso externo. */
 import { TEE_COLORS } from "./avatar.ts"
 import { pixelText } from "./font.ts"
-import { box, boxColors, diamond, fillPoly, HALF_H, HALF_W, iso, line, makeHD, px, shade, type Ctx, type Pt } from "./pixel.ts"
+import { box, boxColors, outlineSolid, diamond, fillPoly, HALF_H, HALF_W, iso, line, makeHD, px, shade, type Ctx, type Pt } from "./pixel.ts"
 import type { FurniKind } from "./layout.ts"
 
 export const FURNI_H = 96
+
+/** Planos o casi transparentes: sin contorno. */
+const FLAT_KINDS = new Set<FurniKind>(["rug", "greenfloor", "dancefloor", "discoball"])
 
 type Painter = (ctx: Ctx, o: Pt, w: number, d: number, tint: string | undefined, extra: number) => void
 
@@ -588,6 +591,8 @@ export function furniSprite(kind: FurniKind, w: number, d: number, tint: string 
   const { canvas, ctx } = makeHD(cw, ch)
   const o = { x: d * HALF_W + 2, y: FURNI_H + 2 }
   painters[kind]?.(ctx, o, w, d, tint, extra)
+  // contorno como los personajes: muebles y gente hablan el mismo idioma
+  if (!FLAT_KINDS.has(kind)) outlineSolid(canvas)
   const out = { canvas, ox: o.x, oy: o.y }
   if (cache.size > 400) cache.clear()
   cache.set(key, out)
