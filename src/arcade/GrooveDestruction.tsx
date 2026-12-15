@@ -52,6 +52,8 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
  const [running,setRunning]=useState(false)
  const [,setFrame]=useState(0)
  const [shot,setShot]=useState<DestructionShot|null>(null)
+ // Clear each shot's effect after it has played: with reduced motion its CSS fades are off, so it would stay on the board.
+ useEffect(()=>{if(!shot)return;const t=window.setTimeout(()=>setShot(c=>c===shot?null:c),reduced?400:700);return()=>window.clearTimeout(t)},[shot])
  const [message,setMessage]=useState('¡Elige tu arma, apunta y dispara!')
  const [shake,setShake]=useState(0)
  const board=useRef<SVGSVGElement>(null)

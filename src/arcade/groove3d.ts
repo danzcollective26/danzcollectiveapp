@@ -268,6 +268,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const live = new Map<number, { obj: THREE.Group; kind: string }>()
   const halves = new Map<number, THREE.Group>()
   const cuts = new Map<number, Cut>()
+  const evicted = new Set<number>()
 
   // Vinyl shards: little glossy black chips (and label scraps) that spin and fall.
   // Each chip is a curved sliver of the record (a piece of the groove ring with jagged ends), about 3:1.
@@ -481,12 +482,13 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       cuts.set(spark.id, { id: spark.id, x: spark.x, y: spark.y, angle: spark.angle ?? 0, vx: spark.velocity?.x ?? 0, vy: spark.velocity?.y ?? -90, size: spark.size ?? 1, layer: spark.layer, special: spark.special, born: spark.born })
     for (const [id, cut] of cuts) {
       if (cut.born > now || now - cut.born > (cut.burst ? CUT_LIFE : STAIN_LIFE)) {
-        cuts.delete(id)
+        cuts.delete(id); evicted.delete(id)
         const h = halves.get(id); if (h) { scene.remove(h); halves.delete(id) }
         const mark = debris.get(id); if (mark) { scene.remove(mark); (mark.material as THREE.Material).dispose(); debris.delete(id) }
       }
     }
-    if (debris.size > 12) for (const id of [...debris.keys()].slice(0, debris.size - 12)) { const mark = debris.get(id)!; scene.remove(mark); (mark.material as THREE.Material).dispose(); debris.delete(id) }
+    // Keep at most 12 marks on the board; an evicted cut is remembered so its mark is not rebuilt next frame.
+    if (debris.size > 12) for (const id of [...debris.keys()].slice(0, debris.size - 12)) { const mark = debris.get(id)!; scene.remove(mark); (mark.material as THREE.Material).dispose(); debris.delete(id); evicted.add(id) }
 
     let d = 0
     for (const cut of cuts.values()) {
@@ -514,7 +516,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       } else if (h) { scene.remove(h); halves.delete(cut.id) }
 
       // Debris on the board, fading slowly.
-      if (!cut.burst) {
+      if (!cut.burst && !evicted.has(cut.id)) {
         let mark = debris.get(cut.id)
         if (!mark) { mark = makeDebris(cut); debris.set(cut.id, mark) }
         const life = t / (STAIN_LIFE / 1000)

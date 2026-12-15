@@ -145,7 +145,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const scene3d = useRef<import('./groove3d').GrooveScene | null>(null)
   const [threeD, setThreeD] = useState(false)
   const hurt = useRef<{ lives: number; at: number | null }>({ lives: 5, at: null })
-  const gesture = useRef<{ id: number; point: GroovePoint; scratch: number | null } | null>(null)
+  const gesture = useRef<{ id: number; point: GroovePoint; scratch: number | null; swiped?: { dir: SwipeDirection; at: number } } | null>(null)
   const keyboardDirection = useRef<GrooveCutDirection>('right')
   const trail = useRef<(GroovePoint & { at: number })[]>([])
   const stains = useRef<{ id: number; x: number; y: number; color: string; born: number; angle: number }[]>([])
@@ -166,8 +166,9 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     const recoil = board.current?.animate([{transform:'translateX(0)'},{transform:'translateX(-2px)'},{transform:'translateX(2px)'},{transform:'translateX(0)'}],{duration:160,easing:'ease-out'})
     return () => recoil?.cancel()
   }, [multicut, preferences.effects])
+  // Rebuilt when Destrucción closes: the play area remounts, so the old canvas would be detached.
   useEffect(() => {
-    if (!playArea.current) return
+    if (destructionOpen || !playArea.current) return
     let cancelled = false
     const host = playArea.current, lite = preferences.effects === 'lite'
     void import('./groove3d').then(({ createGrooveScene }) => {
@@ -178,7 +179,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
       created.render(current.current, calm)
     }).catch(() => setThreeD(false))
     return () => { cancelled = true; scene3d.current?.dispose(); scene3d.current = null; setThreeD(false) }
-  }, [preferences.effects])
+  }, [preferences.effects, destructionOpen])
   useEffect(() => { scene3d.current?.render(game, calm) }, [game, calm, threeD])
   useEffect(() => { setPreferences(previous => game.hits > previous.bestCuts ? { ...previous, bestCuts: game.hits } : previous) }, [game.hits])
   useEffect(() => { try { localStorage.setItem(GROOVE_PREFERENCES_KEY, JSON.stringify(preferences)) } catch { /* Local cosmetics are optional. */ } }, [preferences])
@@ -324,6 +325,9 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
         const dx = p.x - active.point.x, dy = p.y - active.point.y
         if (Math.hypot(dx, dy) < 46) continue
         const dir: SwipeDirection = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')
+        // One long stroke is one swipe: the same direction only counts again after 200 ms (a change of direction counts at once).
+        if (active.swiped?.dir === dir && current.current.elapsed - active.swiped.at < 200) { active.point = p; continue }
+        active.swiped = { dir, at: current.current.elapsed }
         if (current.current.scratch) { sound.current?.scratch(dir === 'left' || dir === 'down' ? -1 : 1); commit(swipeGroove(current.current, dir)) }
       } else if (!current.current.scratch) {
         // Keep the anchor until there is enough travel, including slow/coalesced input.
