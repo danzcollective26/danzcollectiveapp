@@ -468,7 +468,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     }
     if (!reduced) for (let i = 0; i < 6; i++) {
       const mat = keep(new THREE.MeshBasicMaterial({ color: i % 2 ? P.accent2 : P.accent, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }))
-      const geo = keep(new THREE.BoxGeometry(0.07, 0.07, 46)); geo.translate(0, 0, 23)
+      const geo = keep(new THREE.BoxGeometry(0.07, 0.07, 36)); geo.translate(0, 0, 18)
       const beam = new THREE.Mesh(geo, mat); beam.position.set(W(164), 1.2, Z(104)); scene.add(beam); beams.push(beam)
     }
   }
@@ -567,7 +567,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   composer.addPass(new OutputPass())
   let useBloom = true
   // Camera: inclined behind the flippers, distance fitted so the whole table is visible on any screen shape.
-  const pitch = 1.08 /* radians below horizontal */, target = new THREE.Vector3(0, 0, 0)
+  const pitch = 0.96 /* radians below horizontal: lower than top-down so the toys read in 3D */, target = new THREE.Vector3(0, 0, 0)
   const corners = [new THREE.Vector3(-19.2, 0, -33), new THREE.Vector3(19.2, 0, -33), new THREE.Vector3(-19.2, 1.6, 35), new THREE.Vector3(19.2, 1.6, 35), new THREE.Vector3(-19.2, 3.2, -33), new THREE.Vector3(19.2, 3.2, -33), new THREE.Vector3(-19.2, 14.2, -35.4), new THREE.Vector3(19.2, 14.2, -35.4)]
   const camBase = new THREE.Vector3()
   const place = (dist: number) => { camera.position.set(0, Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist); camBase.copy(camera.position); camera.lookAt(target); camera.updateProjectionMatrix(); camera.updateMatrixWorld() }
@@ -614,7 +614,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       if (!reduced) {
         dotPlanes.forEach(m => { m.rotation.z += 0.004 })
         spinners.forEach(m => { m.rotation.y -= 0.09 })
-        beams.forEach((b, i) => { const a = Math.sin(tt * (0.7 + i * 0.13) + i * 1.7) * 0.55; b.rotation.set(-0.06 - (i % 3) * 0.02, Math.PI + a, 0); (b.material as THREE.MeshBasicMaterial).opacity = 0.18 + s.beat * 0.35 + (s.mode ? 0.2 : 0) })
+        beams.forEach((b, i) => { const a = Math.sin(tt * (0.7 + i * 0.13) + i * 1.7) * 0.38; b.rotation.set(0.026 + (i % 3) * 0.006, a, 0); (b.material as THREE.MeshBasicMaterial).opacity = 0.18 + s.beat * 0.35 + (s.mode ? 0.2 : 0) })
       }
       dotMat.opacity = 0.22 + s.beat * 0.2 + (s.mode ? 0.25 : 0)
       pumpers.forEach(m => { m.scale.y = (m.geometry.type === 'SphereGeometry' ? 0.4 : 1) * (1 + s.beat * 0.9) })

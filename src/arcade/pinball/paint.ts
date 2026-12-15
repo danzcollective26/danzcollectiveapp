@@ -156,6 +156,71 @@ function inserts(c: C, def: TableDef) {
   for (const x of [34, 291]) { c.fillStyle = linear(c, x - 20, 0, x + 20, 0, [[0, 'rgba(0,0,0,0)'], [0.5, 'rgba(255,255,255,0.06)'], [1, 'rgba(0,0,0,0)']]); c.fillRect(x - 20, 170, 40, 130) }
 }
 
+/** Chevron insert pointing at a shot: coloured plastic, keyline, chrome trim and a highlight. */
+function chevron(c: C, x: number, y: number, angle: number, size: number, color: number) {
+  c.save(); c.translate(x, y); c.rotate(angle)
+  const path = () => { c.beginPath(); c.moveTo(0, -size); c.lineTo(size * 0.9, size * 0.55); c.lineTo(0, size * 0.1); c.lineTo(-size * 0.9, size * 0.55); c.closePath() }
+  path(); c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.85)'; c.stroke()
+  c.fillStyle = linear(c, 0, -size, 0, size, [[0, tint(color, 0.35)], [0.5, css(color)], [1, tint(color, -0.6)]]); c.fill()
+  c.lineWidth = 0.9; c.strokeStyle = 'rgba(225,228,236,0.9)'; c.stroke()
+  c.fillStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.moveTo(0, -size + 2); c.lineTo(size * 0.35, 0); c.lineTo(0, -size * 0.2); c.closePath(); c.fill()
+  c.restore()
+}
+/** Painted band with a black keyline and a thin white inline, the way playfield lanes are screen-printed. */
+function band(c: C, pts: [number, number][], color: number, color2: number) {
+  const ys = pts.map(q => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys)
+  c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath()
+  c.fillStyle = linear(c, 0, y0, 0, y1, [[0, css(color, 0.95)], [1, css(color2, 0.95)]]); c.fill()
+  c.lineWidth = 2.6; c.strokeStyle = 'rgba(0,0,0,0.9)'; c.stroke()
+  c.save(); c.clip(); c.lineWidth = 0.8; c.strokeStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.translate(0, 0); c.stroke(); c.restore()
+}
+/** Bold, full-coverage playfield art for the approved tables: colour everywhere, lane bands, shot arrows, a stage
+ *  ring behind the bumpers and halftone. Real playfields are packed edge to edge; empty dark floor reads as cheap. */
+function proArt(c: C, def: TableDef) {
+  const p = def.palette, L = def.layout, m = (x: number) => 326 - x
+  const cx = L.pops.reduce((a, q) => a + q.x, 0) / L.pops.length, cy = L.pops.reduce((a, q) => a + q.y, 0) / L.pops.length
+  c.save(); clipField(c)
+  // Sunburst from the stage, filling the floor with colour.
+  c.globalCompositeOperation = 'screen'
+  const rays = 28
+  for (let i = 0; i < rays; i++) {
+    const a0 = i / rays * TAU, a1 = (i + 0.5) / rays * TAU
+    c.fillStyle = css(i % 2 ? p.accent : p.accent2, def.id === 'amazonia' ? 0.07 : 0.11)
+    c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a0) * 700, cy + Math.sin(a0) * 700); c.lineTo(cx + Math.cos(a1) * 700, cy + Math.sin(a1) * 700); c.closePath(); c.fill()
+  }
+  // Halftone dots that grow towards the edges, like a printed poster.
+  for (let y = 150; y < 600; y += 7) for (let x = 14; x < 318; x += 7) {
+    const d = Math.hypot(x - cx, y - cy) / 260, r = Math.min(2.6, d * 2.2)
+    if (r < 0.5) continue
+    c.fillStyle = css((x + y) % 14 ? p.accent2 : p.accent, 0.12); c.beginPath(); c.arc(x + ((y / 7) % 2 ? 3.5 : 0), y, r, 0, TAU); c.fill()
+  }
+  c.globalCompositeOperation = 'source-over'
+  // Stage ring behind the bumpers.
+  const R = 58
+  c.lineWidth = 9; c.strokeStyle = 'rgba(0,0,0,0.85)'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke()
+  c.lineWidth = 6; c.strokeStyle = linear(c, cx - R, cy - R, cx + R, cy + R, [[0, css(p.accent)], [0.5, css(p.accent3)], [1, css(p.accent2)]]); c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke()
+  c.lineWidth = 0.8; c.strokeStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.arc(cx, cy, R - 2, 0, TAU); c.stroke()
+  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; lens(c, cx + Math.cos(a) * R, cy + Math.sin(a) * R, 2.2, i % 2 ? p.accent3 : 0xffffff) }
+  c.restore()
+  // Outlane and inlane bands with their rollover lights.
+  const out: [number, number][] = [[13, 440], [37, 440], [37, 604], [13, 604]]
+  const inl: [number, number][] = [[43, 452], [64, 452], [64, 470], [100, 540], [92, 552], [43, 506]]
+  for (const flip of [false, true]) {
+    const f = (pts: [number, number][]) => pts.map(([x, y]) => [flip ? m(x) : x, y] as [number, number])
+    band(c, f(out), p.accent2, p.base)
+    band(c, f(inl), p.accent, p.accent2)
+  }
+  for (const flip of [false, true]) {
+    const X = (x: number) => flip ? m(x) : x
+    lens(c, X(25), 500, 4.6, p.accent3); lens(c, X(25), 560, 4.6, 0xffffff)
+    lens(c, X(54), 474, 4.2, p.accent3)
+    printText(c, X(25), 532, 'KICK', 0xffffff, 5.5, flip ? 90 : -90)
+  }
+  // Shot arrows: three chevrons leading to each lane.
+  const sh = def.id === 'amazonia' ? [[262, 300, 0.75], [92, 280, -0.8]] : [[246, 352, 0.6], [100, 300, -0.75]]
+  for (const [x, y, a] of sh) for (let k = 0; k < 3; k++) chevron(c, x + Math.sin(a) * k * 15, y - Math.cos(a) * k * 15, a, 6.5, [p.accent3, p.accent, p.accent2][k])
+}
+
 /** Final pass: soft vignette, gloss sweep of the clear coat and a fine print grain. */
 function finish(c: C, canvas: HTMLCanvasElement, seed: number) {
   c.save(); clipField(c)
@@ -385,6 +450,7 @@ export function paintPlayfield(def: TableDef): HTMLCanvasElement {
   else if (def.id === 'amazonia') paintAmazonia(c, def)
   else if (def.id === 'nave') paintNave(c, def)
   else paintJokano(c, def)
+  if (def.id === 'antro' || def.id === 'amazonia') proArt(c, def)
   contactShadows(c, def)
   inserts(c, def)
   crowd(c, def.palette.accent, def.order * 7 + 3)
