@@ -14,7 +14,7 @@ const SCARE = 110, CAR_LEN = 150
 
 export function makeStreet(city: CityId, rnd: () => number): Street {
   const pigeons: Pigeon[] = []
-  for (let f = 0, tries = 0; f < 16 && tries < 400; tries++) {
+  for (let f = 0, tries = 0; f < Math.round(16 * (MAP / 2400) ** 2) && tries < 900; tries++) {
     const hx = 150 + rnd() * (MAP - 300), hy = 150 + rnd() * (MAP - 300)
     if (onRoad(hx, hy, 40) || Math.hypot(hx - MAP / 2, hy - MAP / 2) < 300) continue
     f++
@@ -28,9 +28,10 @@ export function makeStreet(city: CityId, rnd: () => number): Street {
   for (const r of ROADS) for (const axis of ['h', 'v'] as const) for (const dir of [1, -1] as const) {
     // Right-hand traffic: heading east or south keeps to the south or west side of the avenue.
     const line = axis === 'h' ? r + dir * LANE : r - dir * LANE
-    for (let i = 0; i < 3; i++) {
+    const per = Math.round(3 * MAP / 2400)
+    for (let i = 0; i < per; i++) {
       const max = 120 + rnd() * 60
-      cars.push({ axis, line, dir, pos: (i / 3 + rnd() * 0.2) * MAP, v: max, max, look: Math.floor(rnd() * (city === 'madrid' ? 5 : 4)), honk: 0 })
+      cars.push({ axis, line, dir, pos: (i / per + rnd() * 0.2) * MAP, v: max, max, look: Math.floor(rnd() * (city === 'madrid' ? 5 : 4)), honk: 0 })
     }
   }
   return { pigeons, cars }

@@ -166,7 +166,7 @@ test('street life: pigeons scatter from Mike, traffic keeps to its lane, brakes 
   const { ROADS, MAP } = await import('../src/arcade/mike/cities.ts')
   for (const city of ['madrid', 'pekin'] as const) {
     const s = makeStreet(city, seeded(5))
-    assert.ok(s.pigeons.length >= 40 && s.cars.length === 24)
+    assert.ok(s.pigeons.length >= 40 && s.cars.length === ROADS.length * 4 * Math.round(3 * MAP / 2400))
     for (const c of s.cars) assert.ok(ROADS.some(r => Math.abs(c.line - r) === LANE), 'every car drives on an avenue lane')
     // Walk up to a flock: the near birds take off and climb.
     const p = s.pigeons[0]

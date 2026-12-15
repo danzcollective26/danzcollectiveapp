@@ -161,10 +161,12 @@ export const BOSS_INFO: Record<BossId, { name: string; title: string; hp: number
 
 export type Obstacle = { kind: 'rect'; x: number; y: number; w: number; h: number; look: string } | { kind: 'circle'; x: number; y: number; r: number; look: string }
 
-export const MAP = 2400
+/** Map side. The hand-placed landmarks are written for a 2400 map and spread out by MAP / 2400. */
+export const MAP = 3600
+const SPREAD = MAP / 2400
 
 /** Streets: two avenues each way, with asphalt (ROAD_HALF either side of the line) and pavements beyond it. */
-export const ROADS = [600, 1800]
+export const ROADS = [900, 2700]
 export const ROAD_HALF = 64
 export const WALK = 38
 /** True when a point (grown by pad) touches the asphalt of any avenue. */
@@ -199,6 +201,10 @@ const FILLERS: Record<CityId, Filler[][][]> = {
   ],
 }
 
+/** Park neighbourhoods [row, column]: lawn and sand paths instead of paving, and more trees. */
+export const PARKS: Record<CityId, [number, number][]> = { madrid: [[1, 2], [1, 0]], pekin: [[1, 0], [2, 2]] }
+export const inPark = (id: CityId, x: number, y: number) => { const [r, c] = barrioIndex(x, y); return PARKS[id].some(p => p[0] === r && p[1] === c) }
+
 /** Which of the 3 x 3 neighbourhoods a point is in: [row, column]. */
 export const barrioIndex = (x: number, y: number): [number, number] => [y < ROADS[0] ? 0 : y < ROADS[1] ? 1 : 2, x < ROADS[0] ? 0 : x < ROADS[1] ? 1 : 2]
 export const barrioName = (city: City, x: number, y: number) => { const [r, c] = barrioIndex(x, y); return city.barrios[r][c] }
@@ -231,9 +237,30 @@ function grow(list: Obstacle[]) {
   }
 }
 
+/** Moves each hand-placed landmark (written for a 2400 map) to the same spot on the bigger map, keeping its size. */
+function spread(list: Obstacle[]) {
+  for (const o of list) {
+    if (o.kind === 'circle') { o.x *= SPREAD; o.y *= SPREAD }
+    else { const cx = o.x + o.w / 2, cy = o.y + o.h / 2; o.x = cx * SPREAD - o.w / 2; o.y = cy * SPREAD - o.h / 2 }
+  }
+}
+
+/** Rows of houses on the north side of each east-west avenue and along the top edge, facades to the street. */
+const HOUSES: Record<CityId, string[]> = { madrid: ['casa_m1', 'casa_m2', 'casa_m3'], pekin: ['casa_p1', 'casa_p2', 'casa_p3'] }
+function houseRows(id: CityId, out: Obstacle[], rnd: () => number) {
+  const W = 170, Hh = 50, gap = 120, kerb = ROAD_HALF + WALK + 14
+  const free = (x: number, y: number) => !ROADS.some(r => x < r + kerb + 10 && x + W > r - kerb - 10) && Math.hypot(x + W / 2 - MAP / 2, y + Hh / 2 - MAP / 2) > 320
+    && out.every(o => o.kind === 'circle' ? (o.x + o.r + 30 < x || o.x - o.r - 30 > x + W || o.y + o.r + 30 < y || o.y - o.r - 30 > y + Hh) : (o.x + o.w + 30 < x || o.x - 30 > x + W || o.y + o.h + 30 < y || o.y - 30 > y + Hh))
+  for (const y of [30, ...ROADS.map(r => r - kerb - Hh)]) {
+    for (let x = 40 + rnd() * 60; x + W < MAP - 30; x += W + gap * (0.7 + rnd() * 0.6)) {
+      if (free(x, y)) out.push({ kind: 'rect', x, y, w: W, h: Hh, look: HOUSES[id][Math.floor(rnd() * 3)] })
+    }
+  }
+}
+
 export function buildMap(id: CityId, rnd: () => number): Obstacle[] {
-  const c = MAP / 2, out: Obstacle[] = []
-  const clear = (x: number, y: number, pad: number) => !onRoad(x, y, pad + 6) && Math.hypot(x - c, y - c) > 260 + pad && out.every(o => o.kind === 'circle' ? Math.hypot(o.x - x, o.y - y) > o.r + pad + 40 : x < o.x - pad - 40 || x > o.x + o.w + pad + 40 || y < o.y - pad - 40 || y > o.y + o.h + pad + 40)
+  const c = 1200, out: Obstacle[] = []  // landmarks below are placed on the 2400 layout, then spread()
+  const clear = (x: number, y: number, pad: number) => !onRoad(x, y, pad + 6) && Math.hypot(x - MAP / 2, y - MAP / 2) > 260 + pad && out.every(o => o.kind === 'circle' ? Math.hypot(o.x - x, o.y - y) > o.r + pad + 40 : x < o.x - pad - 40 || x > o.x + o.w + pad + 40 || y < o.y - pad - 40 || y > o.y + o.h + pad + 40)
   const fill = (count: number) => {
     for (let i = 0; i < count; i++) {
       const x = 120 + rnd() * (MAP - 240), y = 120 + rnd() * (MAP - 240), [br, bc] = barrioIndex(x, y), list = FILLERS[id][br][bc], f = list[Math.floor(rnd() * list.length)]
@@ -258,10 +285,10 @@ export function buildMap(id: CityId, rnd: () => number): Obstacle[] {
     out.push({ kind: 'rect', x: 1920, y: 1560, w: 220, h: 46, look: 'alcala' })
     out.push({ kind: 'rect', x: 180, y: 1150, w: 150, h: 44, look: 'debod' })
     out.push({ kind: 'rect', x: 1060, y: 2000, w: 90, h: 60, look: 'rastro' }, { kind: 'rect', x: 1250, y: 2000, w: 90, h: 60, look: 'rastro' }, { kind: 'rect', x: 1155, y: 2160, w: 90, h: 60, look: 'churreria' })
-    grow(out)
-    fill(40)
+    spread(out); grow(out); houseRows(id, out, rnd)
+    fill(90)
     streetLamps(out, 'farola')
-    for (let i = 0; i < 40; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) { const look = rnd() < 0.35 ? 'farola' : 'arbol'; out.push({ kind: 'circle', x, y, r: Math.round(12 * GROW[look]), look }) } }
+    for (let i = 0; i < 90; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 24)) { const look = rnd() < 0.35 ? 'farola' : 'arbol'; out.push({ kind: 'circle', x, y, r: Math.round(12 * GROW[look]), look }) } }
   } else {
     // Stretches of the old wall on the edges of town, the red gates of Qianmen and the pagoda.
     out.push({ kind: 'rect', x: 80, y: 2180, w: 420, h: 46, look: 'muralla' }, { kind: 'rect', x: 1900, y: 180, w: 420, h: 46, look: 'muralla' }, { kind: 'rect', x: 80, y: 520 - 46 - 20, w: 300, h: 46, look: 'muralla' })
@@ -276,10 +303,12 @@ export function buildMap(id: CityId, rnd: () => number): Obstacle[] {
     out.push({ kind: 'rect', x: 1950, y: 2050, w: 230, h: 30, look: 'dragones' })
     out.push({ kind: 'rect', x: 120, y: 1900, w: 76, h: 36, look: 'siheyuan' }, { kind: 'rect', x: 330, y: 1900, w: 76, h: 36, look: 'siheyuan' }, { kind: 'circle', x: 270, y: 2040, r: 26, look: 'mahjong' })
     out.push({ kind: 'rect', x: 1980, y: 1250, w: 52, h: 28, look: 'tanghulu' }, { kind: 'rect', x: 2150, y: 1250, w: 90, h: 60, look: 'baozi' })
-    grow(out)
-    fill(42)
+    spread(out); grow(out); houseRows(id, out, rnd)
+    fill(95)
     streetLamps(out, 'farolillo')
-    for (let i = 0; i < 42; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 10)) { const look = rnd() < 0.35 ? 'farolillo' : 'arbol'; out.push({ kind: 'circle', x, y, r: Math.round(12 * GROW[look]), look }) } }
+    for (let i = 0; i < 95; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (clear(x, y, 24)) { const look = rnd() < 0.35 ? 'farolillo' : 'arbol'; out.push({ kind: 'circle', x, y, r: Math.round(12 * GROW[look]), look }) } }
   }
+  // Parks get a proper grove.
+  for (let i = 0, n = 0; i < 400 && n < 40; i++) { const x = 80 + rnd() * (MAP - 160), y = 80 + rnd() * (MAP - 160); if (inPark(id, x, y) && clear(x, y, 24)) { out.push({ kind: 'circle', x, y, r: Math.round(12 * GROW.arbol), look: 'arbol' }); n++ } }
   return out
 }

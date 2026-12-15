@@ -1,4 +1,4 @@
-import { barrioName, MAP, ROADS, ROAD_HALF, WALK, type Obstacle } from './cities.ts'
+import { barrioName, inPark, MAP, PARKS, ROADS, ROAD_HALF, WALK, type Obstacle } from './cities.ts'
 import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
 import { PROPS, PROPS_PX_PER_UNIT, PROPS_URL } from './props3d.ts'
 import { carXY, makeStreet, stepStreet, type Car, type Pigeon, type Street } from './street.ts'
@@ -175,7 +175,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
 
   // Per-city ground pattern and decals, made once when the city changes.
   // Floor tiles rendered in Blender (scripts/mike-money-3d/build_ground.py): a strip of 320 px squares, 160 units each.
-  const GROUND_TILES = ['adoquin', 'acera', 'asfalto', 'losa', 'ladrillo'] as const
+  const GROUND_TILES = ['adoquin', 'acera', 'asfalto', 'losa', 'ladrillo', 'cesped', 'albero'] as const
   type GroundTile = typeof GROUND_TILES[number]
   const groundImg = new Image(); groundImg.decoding = 'async'
   let tiles: Partial<Record<GroundTile, CanvasPattern>> = {}
@@ -191,11 +191,11 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       tx.globalCompositeOperation = 'soft-light'; tx.fillStyle = 'rgba(255,170,96,0.55)'; tx.fillRect(0, 0, size, size)
       tx.globalCompositeOperation = 'screen'; tx.fillStyle = name === 'asfalto' ? 'rgba(52,42,46,1)' : 'rgba(40,26,20,1)'; tx.fillRect(0, 0, size, size)
       tx.globalCompositeOperation = 'source-over'
-      const pat = ctx.createPattern(c, 'repeat'); pat?.setTransform(new DOMMatrix().scaleSelf((name === 'asfalto' ? 160 : name === 'acera' ? 120 : name === 'losa' ? 84 : 104) / size)); if (pat) tiles[name] = pat
+      const pat = ctx.createPattern(c, 'repeat'); pat?.setTransform(new DOMMatrix().scaleSelf((name === 'asfalto' ? 160 : name === 'acera' ? 120 : name === 'losa' ? 84 : name === 'cesped' ? 150 : name === 'albero' ? 130 : 104) / size)); if (pat) tiles[name] = pat
     })
   }
   groundImg.onload = () => { makeTiles(); groundDirty = true }
-  groundImg.src = '/arcade/mike-money/ground-3d-v2.webp'
+  groundImg.src = '/arcade/mike-money/ground-3d-v3.webp'
   let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = [], lamps: { x: number; y: number; color: string }[] = []
   function setupCity(g: Game) {
     cityKey = g.city.id; groundDirty = true; obstacleCache.clear(); barrioNow = ''; combo = 0; comboT = 0
@@ -207,9 +207,10 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     lamps = g.obstacles.filter(o => o.kind === 'circle' && (o.look === 'farola' || o.look === 'farolillo')).map(o => ({ x: o.x, y: o.y, color: o.look === 'farola' ? '#ffcf7a' : '#ff6a4a' }))
     const kinds = g.city.id === 'madrid' ? ['alcantarilla', 'charco', 'hojas', 'hojas', 'charco'] : ['charco', 'loto', 'hojas', 'charco', 'charco']
     decals = []
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < Math.round(150 * (MAP / 2400) ** 2); i++) {
       const x = 60 + rnd() * (MAP - 120), y = 60 + rnd() * (MAP - 120)
       if (Math.hypot(x - MAP / 2, y - MAP / 2) < 250) continue
+      if (inPark(g.city.id, x, y)) { if (rnd() < 0.5) decals.push({ x, y, kind: 'hojas', rot: rnd() * Math.PI, s: 0.8 + rnd() * 0.5 }); continue }
       const kind = kinds[Math.floor(rnd() * kinds.length)]; decals.push({ x, y, kind, rot: kind === 'paso' ? (rnd() < 0.5 ? 0 : Math.PI / 2) : rnd() * Math.PI, s: kind === 'paso' ? 1 : 0.7 + rnd() * 0.6 })
     }
   }
@@ -609,6 +610,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (x1 > x0 && y1 > y0) {
       const fill = block ?? groundPattern
       if (fill) { ctx.fillStyle = fill; ctx.fillRect(x0, y0, x1 - x0, y1 - y0) }
+      parks(g, x0, y0, x1, y1)
       if (block) { streets(g, x0, y0, x1, y1); streetNames(g, x0, y0, x1, y1) }
     }
     buildings(g, cx, cy, vw, vh)
@@ -696,6 +698,26 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   }
 
   /** City blocks beyond the streets: roofs, chimneys and, along the top edge, a facade with lit windows. */
+  /** Park neighbourhoods (El Retiro, Debod, Houhai, Beihai) are lawn with sand paths instead of paving. */
+  function parks(g: Game, x0: number, y0: number, x1: number, y1: number) {
+    const grass = tiles.cesped, sand = tiles.albero
+    if (!grass || !sand) return
+    const edges = [0, ...ROADS, MAP], pad = ROAD_HALF + WALK
+    for (const [r, c] of PARKS[g.city.id]) {
+      const bx0 = edges[c] + (c ? pad : 0), bx1 = edges[c + 1] - (c < 2 ? pad : 0), by0 = edges[r] + (r ? pad : 0), by1 = edges[r + 1] - (r < 2 ? pad : 0)
+      if (bx1 < x0 || bx0 > x1 || by1 < y0 || by0 > y1) continue
+      ctx.fillStyle = grass; ctx.beginPath(); ctx.roundRect(bx0 + 14, by0 + 14, bx1 - bx0 - 28, by1 - by0 - 28, 40); ctx.fill()
+      // Box hedge border and two crossing sand paths with a round meeting point.
+      ctx.strokeStyle = '#2d5a26'; ctx.lineWidth = 12; ctx.stroke()
+      ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 3; ctx.stroke()
+      const mx = (bx0 + bx1) / 2, my = (by0 + by1) / 2
+      ctx.fillStyle = sand
+      ctx.fillRect(mx - 34, by0 + 20, 68, by1 - by0 - 40); ctx.fillRect(bx0 + 20, my - 34, bx1 - bx0 - 40, 68)
+      ctx.beginPath(); ctx.arc(mx, my, 110, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = 'rgba(90,60,30,.35)'; ctx.lineWidth = 3; ctx.stroke()
+    }
+  }
+
   function buildings(g: Game, cx: number, cy: number, vw: number, vh: number) {
     if (cx >= 0 && cy >= 0 && cx + vw <= MAP && cy + vh <= MAP) return
     const B = 200, madrid = g.city.id === 'madrid'
@@ -756,8 +778,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   // 3D toon street furniture (scripts/mike-money-3d/build_props.py). The props were modelled at these sizes;
   // any other size, the walls and anything missing keep the 2D drawing.
   const propsImg = new Image(); propsImg.decoding = 'async'; propsImg.src = PROPS_URL
-  const PROP_SIZE: Record<string, string> = { farola: 'c12', farolillo: 'c12', arbol: 'c12', fuente: 'c70', estatua: 'c46', pagoda: 'c60', terraza: 'r90x60', kiosco: 'r90x60', metro: 'r160x70', puerta: 'r50x50', bicis: 'r100x36', alcala: 'r220x46', cibeles: 'c70', churreria: 'r90x60', ratonperez: 'r60x40', chimeneas: 'r140x56', cielo: 'c92', leon: 'c16', baozi: 'r90x60', dragones: 'r230x30', reloj: 'r216x44', estanque: 'c100', cristal: 'r130x76', debod: 'r150x44', felipe: 'c20', bocata: 'r90x60', rastro: 'r90x60', tiananmen: 'r216x44', tambor: 'r100x52', houhai: 'c90', siheyuan: 'r76x36', mahjong: 'c26', tanghulu: 'r52x28', rickshaw: 'r56x30' }
-  const PROP_SHADOW: Record<string, number> = { farola: 12, farolillo: 10, arbol: 30, fuente: 76, estatua: 50, pagoda: 70, terraza: 52, kiosco: 52, metro: 86, puerta: 34, bicis: 52, alcala: 120, cibeles: 76, churreria: 52, ratonperez: 34, chimeneas: 80, cielo: 98, leon: 18, baozi: 52, dragones: 120, reloj: 118, estanque: 104, cristal: 74, debod: 80, felipe: 22, bocata: 52, rastro: 52, tiananmen: 118, tambor: 60, houhai: 94, siheyuan: 42, mahjong: 28, tanghulu: 30, rickshaw: 30 }
+  const PROP_SIZE: Record<string, string> = { farola: 'c12', farolillo: 'c12', arbol: 'c12', fuente: 'c70', estatua: 'c46', pagoda: 'c60', terraza: 'r90x60', kiosco: 'r90x60', metro: 'r160x70', puerta: 'r50x50', bicis: 'r100x36', alcala: 'r220x46', cibeles: 'c70', churreria: 'r90x60', ratonperez: 'r60x40', chimeneas: 'r140x56', cielo: 'c92', leon: 'c16', baozi: 'r90x60', dragones: 'r230x30', reloj: 'r216x44', estanque: 'c100', cristal: 'r130x76', debod: 'r150x44', felipe: 'c20', bocata: 'r90x60', rastro: 'r90x60', tiananmen: 'r216x44', tambor: 'r100x52', houhai: 'c90', siheyuan: 'r76x36', mahjong: 'c26', tanghulu: 'r52x28', rickshaw: 'r56x30', casa_m1: 'r170x50', casa_m2: 'r170x50', casa_m3: 'r170x50', casa_p1: 'r170x50', casa_p2: 'r170x50', casa_p3: 'r170x50' }
+  const PROP_SHADOW: Record<string, number> = { farola: 12, farolillo: 10, arbol: 30, fuente: 76, estatua: 50, pagoda: 70, terraza: 52, kiosco: 52, metro: 86, puerta: 34, bicis: 52, alcala: 120, cibeles: 76, churreria: 52, ratonperez: 34, chimeneas: 80, cielo: 98, leon: 18, baozi: 52, dragones: 120, reloj: 118, estanque: 104, cristal: 74, debod: 80, felipe: 22, bocata: 52, rastro: 52, tiananmen: 118, tambor: 60, houhai: 94, siheyuan: 42, mahjong: 28, tanghulu: 30, rickshaw: 30, casa_m1: 100, casa_m2: 100, casa_m3: 100, casa_p1: 100, casa_p2: 100, casa_p3: 100 }
   function prop3d(o: Obstacle) {
     const p = PROPS[o.look]
     if (!p || !propsImg.complete || !propsImg.naturalWidth) return false
@@ -1134,8 +1156,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   }
 
   /* ───── light ───── */
-  // Ambient motes: dust in Madrid, fireflies and lantern sparks in Beijing.
-  const motes = Array.from({ length: 26 }, (_, i) => ({ x: Math.random() * 600, y: Math.random() * 900, vx: (Math.random() - 0.5) * 14, vy: -4 - Math.random() * 10, ph: i * 1.7, init: false }))
+  // Ambient motes: dust in Madrid, a light snowfall in Beijing.
+  const motes = Array.from({ length: 40 }, (_, i) => ({ x: Math.random() * 600, y: Math.random() * 900, vx: (Math.random() - 0.5) * 14, vy: -4 - Math.random() * 10, ph: i * 1.7, init: false }))
   function lightMap(g: Game, cx: number, cy: number, vw: number, vh: number, dt: number, anim: number) {
     // Low-resolution layers: the night (with light holes, drifting fog and vignette) darkens the scene;
     // the bloom layer is blended with "screen", so lamps, money and sparks really glow.
@@ -1165,16 +1187,20 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       const x = (l.x - cx) * k, y = (l.y - cy) * k, r = l.r * k * 0.55
       bx.globalAlpha = Math.min(1, l.glow * 1.3); bx.drawImage(soft(l.color, 0.25), x - r, y - r, r * 2, r * 2)
     }
+    // Sky: golden-hour sun from the top left in Madrid, a cold blue winter dusk in Beijing.
+    { const pek = g.city.id === 'pekin', sky = bx.createLinearGradient(0, 0, lw * 0.7, lh)
+      sky.addColorStop(0, pek ? 'rgba(120,160,255,0.22)' : 'rgba(255,150,60,0.30)'); sky.addColorStop(0.55, 'rgba(0,0,0,0)')
+      bx.globalAlpha = 1; bx.fillStyle = sky; bx.fillRect(0, 0, lw, lh) }
     if (!reduced) {
       const pekin = g.city.id === 'pekin'
       for (const p of motes) {
         if (!p.init) { p.x = cx + Math.random() * vw; p.y = cy + Math.random() * vh; p.init = true }
-        p.x += p.vx * dt; p.y += p.vy * dt
+        if (pekin) { p.x += (p.vx * 0.6 + Math.sin(anim / 900 + p.ph) * 14) * dt; p.y += (34 + (p.ph % 3) * 10) * dt } else { p.x += p.vx * dt; p.y += p.vy * dt }
         if (p.x < cx - 40) p.x += vw + 80; else if (p.x > cx + vw + 40) p.x -= vw + 80
         if (p.y < cy - 40) p.y += vh + 80; else if (p.y > cy + vh + 40) p.y -= vh + 80
-        const tw = 0.5 + 0.5 * Math.sin(anim / 500 + p.ph), size = (pekin ? 7 : 5) * k * 3
-        bx.globalAlpha = 0.35 + tw * 0.5
-        bx.drawImage(soft(pekin ? (p.ph % 2 > 1 ? '#ff9a4a' : '#d8ff8a') : '#ffe7a8', 0.2), (p.x - cx) * k - size / 2, (p.y - cy) * k - size / 2, size, size)
+        const tw = 0.5 + 0.5 * Math.sin(anim / 500 + p.ph), size = (pekin ? 4 + (p.ph % 3) * 1.5 : 5) * k * 3
+        bx.globalAlpha = pekin ? 0.55 + tw * 0.3 : 0.35 + tw * 0.5
+        bx.drawImage(soft(pekin ? '#f4f8ff' : '#ffe7a8', pekin ? 0.55 : 0.2), (p.x - cx) * k - size / 2, (p.y - cy) * k - size / 2, size, size)
       }
     }
     bx.globalAlpha = 1

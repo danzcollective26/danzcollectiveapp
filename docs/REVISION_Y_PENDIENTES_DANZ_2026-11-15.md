@@ -1149,3 +1149,16 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** ninguno en reglas; solo menos leyendas seguidas.
 - **Pruebas:** build, `npm test` 376/376 (nuevo test del valor de recogida), Playwright mike + test-lab 9/9, capturas de Madrid, Pekín y los jefes. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM23.
+
+### MM24 · MIKE&MONEY · mapa más grande y primera tanda de la revolución gráfica (15/12/2026)
+- **Petición:** «Haz más grande el mapa para que esté más repartido todo pero me gusta. Quiero una revolución gráfica».
+- **Antes:** mapa de 2400 con avenidas en 600/1800; todo el suelo era adoquín o losa; sin edificios en las manzanas; luciérnagas en Pekín.
+- **Cambio:**
+  - Mapa de 3600 (×1,5) con avenidas en 900/2700. Los monumentos mantienen su sitio relativo (`spread()`), y hay más puestos, árboles, farolas, charcos, palomas y coches para llenar el espacio.
+  - Parques: El Retiro y Debod (Madrid), Houhai y Beihai (Pekín) son césped con seto, caminos de arena y una arboleda. Losetas nuevas `cesped` y `albero` renderizadas en Blender (`ground-3d-v3.webp`).
+  - Filas de casas 3D en el lado norte de cada avenida y en el borde superior, con la fachada a la calle: en Madrid bar, churrería y farmacia con contraventanas verdes y balcones; en Pekín casas de ladrillo gris con columnas rojas, puertas con clavos dorados, aleros y farolillos (`props-3d-v5.webp`).
+  - Luz: resplandor de atardecer dorado en Madrid y anochecer azul con nevada suave en Pekín.
+- **Pendiente de decisión:** la tarjeta pregunta si seguir por este camino, pasar a 3D real (Three.js) o a pixel art. Este bloque es la opción recomendada.
+- **Riesgos:** las filas de casas son obstáculos (se pasa por los huecos). Rendimiento con CPU ×4 parecido al anterior (Madrid ~48 fps, Pekín ~43 fps, con ruido entre ejecuciones).
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps y capturas de parques, casas y nieve. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM24.

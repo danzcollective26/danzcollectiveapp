@@ -3,7 +3,7 @@ MIKE&MONEY · seamless 3D floor tiles for the cities (cobbles, pavement, slabs a
 
 Each tile is real geometry (bevelled stones with a little random tilt) lit by the same key light as the cast,
 rendered straight from above. The stones repeat with the tile's period, so the rendered square tiles seamlessly.
-Output: public/arcade/mike-money/ground-3d-v2.webp, a strip of TILE px squares in the order of TILES.
+Output: public/arcade/mike-money/ground-3d-v3.webp, a strip of TILE px squares in the order of TILES.
 
 Run:  python3 scripts/mike-money-3d/build_ground.py [--samples 48]
 """
@@ -18,7 +18,7 @@ PX = 2             # pixels per unit in the atlas
 SAMPLES = int(arg('--samples', '48'))
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = '/tmp/mm3d/ground'
-TILES = ['adoquin', 'acera', 'asfalto', 'losa', 'ladrillo']
+TILES = ['adoquin', 'acera', 'asfalto', 'losa', 'ladrillo', 'cesped', 'albero']
 
 
 def scene():
@@ -106,7 +106,7 @@ def acera(rnd):
                     bb = o.modifiers.new('b', 'BEVEL'); bb.width = 0.5; bb.segments = 2
 
 
-def asfalto(rnd):
+def asfalto(rnd, dark='#2a2a30', light='#4a4a52', scale=9, bumpk=0.35):
     """Asphalt: a plane with fine bumps; colour noise comes from a tiling 4D noise."""
     bpy.ops.mesh.primitive_plane_add(size=T, location=(T / 2, T / 2, 0))
     o = bpy.context.active_object
@@ -121,14 +121,36 @@ def asfalto(rnd):
     comb = n.new('ShaderNodeCombineXYZ')
     l.new(trig(sep.outputs['X'], 'COSINE'), comb.inputs['X']); l.new(trig(sep.outputs['X'], 'SINE'), comb.inputs['Y']); l.new(trig(sep.outputs['Y'], 'COSINE'), comb.inputs['Z'])
     w4 = trig(sep.outputs['Y'], 'SINE')
-    noise = n.new('ShaderNodeTexNoise'); noise.noise_dimensions = '4D'; noise.inputs['Scale'].default_value = 9; noise.inputs['Detail'].default_value = 8
+    noise = n.new('ShaderNodeTexNoise'); noise.noise_dimensions = '4D'; noise.inputs['Scale'].default_value = scale; noise.inputs['Detail'].default_value = 8
     l.new(comb.outputs[0], noise.inputs['Vector']); l.new(w4, noise.inputs['W'])
     ramp = n.new('ShaderNodeValToRGB'); e = ramp.color_ramp.elements
-    e[0].position = 0.35; e[0].color = hexrgb('#2a2a30'); e[1].position = 0.65; e[1].color = hexrgb('#4a4a52')
+    e[0].position = 0.35; e[0].color = hexrgb(dark); e[1].position = 0.65; e[1].color = hexrgb(light)
     l.new(noise.outputs['Fac'], ramp.inputs['Fac']); l.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])
-    bump = n.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.35
+    bump = n.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = bumpk
     l.new(noise.outputs['Fac'], bump.inputs['Height']); l.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
     o.data.materials.append(m)
+
+
+def cesped(rnd):
+    """Park lawn (El Retiro, Beihai): mottled grass with tufts and a few daisies, all wrapping."""
+    asfalto(rnd, '#2f6a2a', '#5f9a3a', 14, 0.8)
+    blade = mat('tuft', '#4f8f34', 0.25, 0.95); flower = mat('daisy', '#f4efe0', 0.05, 0.6); heart = mat('heart', '#f2c230', 0.05, 0.6)
+    for _ in range(70):
+        x, y = rnd.random() * T, rnd.random() * T
+        for k in range(3):
+            stone(x + (rnd.random() - 0.5) * 4, y + (rnd.random() - 0.5) * 4, 0.9, 0.9, 3 + rnd.random() * 3, blade, 0.3, rnd, 0.9, rnd.random() * 3)
+    for _ in range(9):
+        x, y = rnd.random() * T, rnd.random() * T
+        stone(x, y, 3.2, 3.2, 1.2, flower, 1.2, rnd, 0.05)
+        stone(x, y, 1.4, 1.4, 1.8, heart, 0.6, rnd, 0.0)
+
+
+def albero(rnd):
+    """Park paths: packed sand with fine gravel."""
+    asfalto(rnd, '#9a7a4e', '#c9a46a', 22, 0.5)
+    pebble = mat('pebble', '#8a7058', 0.2, 0.9)
+    for _ in range(60):
+        stone(rnd.random() * T, rnd.random() * T, 1.6 + rnd.random() * 1.6, 1.4 + rnd.random() * 1.4, 0.9, pebble, 0.6, rnd, 0.2, rnd.random() * 3)
 
 
 def losa(rnd):
@@ -174,6 +196,6 @@ if __name__ == '__main__':
     tiles = [grade(Image.open(os.path.join(OUT_DIR, f'{n}.png')), 1.2, 1.05).convert('RGB') for n in TILES]
     strip = Image.new('RGB', (T * PX * len(tiles), T * PX))
     for i, t in enumerate(tiles): strip.paste(t, (i * T * PX, 0))
-    dst = os.path.join(HERE, '../../public/arcade/mike-money/ground-3d-v2.webp')
+    dst = os.path.join(HERE, '../../public/arcade/mike-money/ground-3d-v3.webp')
     strip.save(dst, 'WEBP', quality=86, method=6)
     print(dst, strip.size, os.path.getsize(dst) // 1024, 'KB')

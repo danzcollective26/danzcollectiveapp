@@ -5,7 +5,7 @@ Models are built in sprite units (1 unit = one game unit; the root is scaled by 
 toon shading, outline and 28-degree camera as the cast, but facing the camera straight on. Ground depth is
 stretched by 1/sin(28°) so a footprint looks on screen as deep as the obstacle's collision box.
 Each prop renders into a 260 x 300 unit cell with its footprint centre at (130, 220); pack_props.py crops them
-into public/arcade/mike-money/props-3d-v4.webp plus src/arcade/mike/props3d.ts.
+into public/arcade/mike-money/props-3d-v5.webp plus src/arcade/mike/props3d.ts.
 
 Run:  python3 scripts/mike-money-3d/build_props.py [--only kiosco,farola] [--samples 32]
 """
@@ -623,6 +623,77 @@ def rickshaw():
 
 SET += [('reloj', reloj), ('estanque', estanque), ('cristal', cristal), ('debod', debod), ('felipe', felipe), ('bocata', bocata), ('rastro', rastro),
         ('tiananmen', tiananmen), ('tambor', tambor), ('houhai', houhai), ('siheyuan', siheyuan), ('mahjong', mahjong), ('tanghulu', tanghulu), ('rickshaw', rickshaw)]
+
+
+# ── City blocks: rows of houses along the avenues (facade to the street and the camera), 200 x 50 units. ──
+OCHRE = ('#e3a95c', '#a8683a', '#ffd49a'); SHUTTER = ('#2f7a54', '#1c4a33', '#5fb07f'); IRON = ('#1d1a22', '#0e0c12', '#3a3542')
+TERRA = ('#b8553a', '#7a2f1e', '#e08060'); PLUM = ('#7a3a5a', '#4a1e34', '#a85a80'); TILE = ('#4a4a58', '#2a2a34', '#6a6a7a')
+
+
+def madrid_house(body, trim, awning, sign, sign_col):
+    """A three-storey Madrid corrala: shutters, iron balconies, a shop with an awning and a sign."""
+    root()
+    w, d = 85, 25
+    P('cube', 0, 0, 50, w, d, 50, body, bevel=1, subdiv=0, outline=1.5)
+    P('cube', 0, 0, 2, w + 1, d + 1, 2, GRANITE, subdiv=0, outline=1.0)
+    for x in (-60, -30, 0, 30, 60):
+        for z in (58, 86):
+            P('cube', x, -d - 0.5, z, 6, 0.6, 9, ('#2a2238', '#16121e', '#3a3250'), subdiv=0, outline=0.5)
+            for sx in (-1, 1): P('cube', x + sx * 8.5, -d - 0.8, z, 2.6, 0.6, 9, SHUTTER, subdiv=0, outline=0.4)
+            P('cube', x, -d - 4, z - 9.5, 11, 4, 0.8, trim, subdiv=0, outline=0.4)
+            P('cube', x, -d - 7.6, z - 5, 11, 0.5, 4, IRON, subdiv=0, outline=0.3)
+    # Shop on the ground floor: window, door, awning and sign.
+    P('cube', -26, -d - 0.5, 16, 28, 0.6, 12, ('#ffe7a8', '#d9b870', '#fff8dc'), subdiv=0, outline=0.6)
+    P('cube', 36, -d - 0.6, 14, 9, 0.6, 14, WOOD, subdiv=0, outline=0.6)
+    P('cube', -26, -d - 9, 30, 32, 10, 1.4, awning, rot=(-0.45, 0, 0), subdiv=0, outline=0.8)
+    P('cube', 0, -d - 1, 36, 30, 1, 6, ('#1d1a2c', '#100e1a', '#2f2b44'), subdiv=0, outline=0.6)
+    t = text(sign, (0, (-d - 2.2) * D, 37 * H), 8, sign_col, B.ROOT); t.scale = (1, 1, H)
+    # Cornice and terracotta roof.
+    P('cube', 0, 0, 101, w + 3, d + 3, 2, trim, subdiv=0, outline=1.2)
+    P('cyl', 0, 0, 103, 12, d + 2, w + 2, TERRA, vertices=3, rot=(0, -math.pi / 2, 0), subdiv=0, outline=1.2)
+    for x in (-50, 45): P('cube', x, 6, 118, 4, 4, 8, ('#c88a5a', '#8a5a34', '#e8b080'), subdiv=0, outline=0.6)
+
+
+def casa_m1(): madrid_house(OCHRE, CREAM, ('#d23a2c', '#8a1a14', '#ff8a6a'), 'BAR', '#ffd23f')
+def casa_m2(): madrid_house(('#c46a4a', '#7a3a24', '#f09a78'), CREAM, ('#2f7a54', '#1c4a33', '#5fb07f'), 'CHURROS', '#fff3b0')
+def casa_m3(): madrid_house(('#e6d6b4', '#a8946e', '#fff4dc'), ('#c46a4a', '#7a3a24', '#f09a78'), ('#2c5fb8', '#183a7a', '#6a9aef'), 'FARMACIA', '#5fe08f')
+
+
+def pekin_house(body, roof, two):
+    """Pekín: grey-brick shop houses with red columns and doors, curved tiled eaves and lanterns."""
+    root()
+    w, d = 85, 25
+    h = 50 if two else 30
+    P('cube', 0, 0, h, w, d, h, body, bevel=1, subdiv=0, outline=1.5)
+    P('cube', 0, 0, 2, w + 1, d + 1, 2, ('#8a8496', '#55505d', '#b8b2c4'), subdiv=0, outline=1.0)
+    for x in (-80, -40, 0, 40, 80): P('cyl', x, -d - 2, h, 2.4, 2.4, h, RED, subdiv=0, outline=0.6)
+    P('cube', -22, -d - 0.6, 18, 14, 0.6, 18, RED, subdiv=0, outline=0.6)
+    for k in range(3):
+        for j in range(3): P('sphere', -28 + k * 6, -d - 1.2, 10 + j * 8, 0.9, 0.9, 0.9, GOLD, subdiv=0, outline=0)
+    for x in (-58, 20, 58):
+        P('cube', x, -d - 0.5, 20, 12, 0.6, 9, ('#ffe7a8', '#d9b870', '#fff8dc'), subdiv=0, outline=0.5)
+        for k in range(-2, 3): P('cube', x + k * 4.5, -d - 0.9, 20, 0.5, 0.4, 9, WOOD, subdiv=0, outline=0)
+    if two:
+        for x in (-54, -18, 18, 54): P('cube', x, -d - 0.5, 72, 8, 0.6, 9, ('#2a2238', '#16121e', '#3a3250'), subdiv=0, outline=0.5)
+        P('cube', 0, -d - 3, 52, w + 2, 3, 1.5, roof, subdiv=0, outline=0.8)
+    top = h * 2
+    P('cube', 0, 0, top + 1, w + 6, d + 8, 2, roof, subdiv=0, outline=1.2)
+    P('cyl', 0, 0, top + 3, 16, d + 6, w + 4, roof, vertices=3, rot=(0, -math.pi / 2, 0), subdiv=0, outline=1.2)
+    for sx in (-1, 1): P('cone', sx * (w + 6), -d - 6, top + 7, 3.5, 3.5, 8, roof, rot=(0, sx * 0.9, 0), subdiv=0, outline=0.8)
+    P('cube', 34, -d - 1.2, top - 10, 20, 1, 5, GOLD, subdiv=0, outline=0.6)
+    P('cube', 34, -d - 1.8, top - 10, 17, 0.6, 3.5, RED, subdiv=0, outline=0)
+    for x in (-50, 50):
+        P('cyl', x, -d - 8, top - 6, 0.4, 0.4, 3, DARK, subdiv=0, outline=0)
+        P('sphere', x, -d - 8, top - 14, 5.5, 5.5, 6.5, RED, outline=1.0)
+        P('cyl', x, -d - 8, top - 8.5, 3.4, 3.4, 0.9, GOLD, subdiv=0, outline=0.4)
+
+
+def casa_p1(): pekin_house(('#8a8496', '#55505d', '#b8b2c4'), TILE, False)
+def casa_p2(): pekin_house(('#9a5a4a', '#5a2a20', '#c88070'), ('#2f6a5a', '#1c4038', '#4f9a84'), True)
+def casa_p3(): pekin_house(('#a8a0b0', '#6a6270', '#d0c8d8'), ('#2c4a8a', '#1a2c5a', '#5a7ac8'), True)
+
+
+SET += [('casa_m1', casa_m1), ('casa_m2', casa_m2), ('casa_m3', casa_m3), ('casa_p1', casa_p1), ('casa_p2', casa_p2), ('casa_p3', casa_p3)]
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
