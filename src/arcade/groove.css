@@ -162,3 +162,4 @@
 .gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal b{font-size:14px;letter-spacing:.2em;text-shadow:0 2px 0 #2a1206,2px 0 0 #2a1206,-2px 0 0 #2a1206}
 .gn-play-area[data-3d=on]:has(.gn-result[data-medal]) .gn-board>:not(defs){visibility:hidden}
 .gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal{margin-top:18px}
+@media(orientation:landscape) and (max-height:540px) and (min-width:640px){.gn-play-area[data-3d=on] .gn-result[data-medal]{padding-bottom:3%}.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-overlay-kicker{display:none}.gn-play-area[data-3d=on] .gn-result[data-medal] .gn-medal{margin-top:8px}.gn-play-area[data-3d=on] .gn-result[data-medal]>strong{font-size:32px}}

@@ -23,7 +23,7 @@ type Skin = 'v0' | 'v1' | 'v2' | 'v3' | 'gold' | 'ice' | 'silver' | 'bronze'
 // Metal records: the in-game gold disc and the end-of-session medals.
 const METAL: Partial<Record<Skin, { base: string; label: string; gap: string; shine: string; lip: string; side: number; name: string }>> = {
   gold: { base: '#6b4a12', label: '#ffd76a', gap: '#3d2806', shine: '255,220,140', lip: '#a77a26', side: 0xd9a136, name: 'GOLD' },
-  silver: { base: '#5d636b', label: '#eef2f6', gap: '#2a2e33', shine: '235,240,250', lip: '#a9b0b9', side: 0xc4ccd5, name: 'PLATA' },
+  silver: { base: '#a3acb6', label: '#f4f7fa', gap: '#59606a', shine: '235,240,250', lip: '#a9b0b9', side: 0xc4ccd5, name: 'PLATA' },
   bronze: { base: '#5a2f16', label: '#f0b98a', gap: '#2e1608', shine: '250,190,140', lip: '#9a5a30', side: 0xb8703f, name: 'BRONCE' },
 }
 
@@ -360,6 +360,30 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color()
 
+  // Automatic quality: if most frames in two seconds of play take over 40 ms (below 25 fps; a 30 fps power-saving
+  // cap is left alone), step down: no shadows and fewer chips, then lower resolution twice. Never steps back up
+  // in a session, so the picture does not flicker between levels. The current level is in data-quality.
+  let quality = lite ? 1 : 0, lastDraw = 0, slowFrames = 0, sampled = 0, windowStart = 0
+  el.dataset.quality = String(quality)
+  const degrade = () => {
+    quality++
+    el.dataset.quality = String(quality)
+    if (quality === 1) {
+      lite = true; renderer.shadowMap.enabled = false; sun.castShadow = false; motes.visible = false
+      scene.traverse(o => { if (o instanceof THREE.Mesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true }) })
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 1 ? 1.25 : quality === 2 ? 1 : .8))
+    resize()
+  }
+  const watch = (playing: boolean) => {
+    const t = performance.now(), gap = t - lastDraw
+    lastDraw = t
+    if (!playing || cheap || quality >= 3 || gap > 1000) { slowFrames = sampled = 0; windowStart = t; return }
+    sampled++; if (gap > 40) slowFrames++
+    if (t - windowStart >= 2000) { if (sampled >= 20 && slowFrames > sampled * .6) degrade(); slowFrames = sampled = 0; windowStart = t }
+  }
+
+
   function draw() {
     frame = 0
     if (disposed || !latest) return
@@ -545,12 +569,14 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       medalDisc.material = [faceMats.get(skin)!, sideMats[skin]]
       medalGlowMat.map = medalTex[skin]; medalGlowMat.needsUpdate = true
       const t = (performance.now() - (endedAt ?? 0)) / 1000
-      if (calm) { medalGroup.position.copy(world(320, 250, 60)); medalDisc.rotation.set(.35, -.25, 0); medalGroup.scale.setScalar(2.2) }
+      // Short boards (phone in landscape): the result text takes more of the height, so the medal sits higher and smaller.
+      const short = host.clientHeight > 0 && host.clientHeight < 480, my = short ? 175 : 250, ms = short ? 1.55 : 2.2
+      if (calm) { medalGroup.position.copy(world(320, my, 60)); medalDisc.rotation.set(.35, -.25, 0); medalGroup.scale.setScalar(ms) }
       else {
         // Fly in from below with a fast spin that settles (ease-out-back), then turn at deck speed with a slow sway.
         const k = Math.min(1, t / .9), ease = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2)
-        medalGroup.position.copy(world(320, 820 - (820 - 250) * ease, 60))
-        medalGroup.scale.setScalar(2.2 * (.5 + .5 * Math.min(1, k * 1.4)))
+        medalGroup.position.copy(world(320, 820 - (820 - my) * ease, 60))
+        medalGroup.scale.setScalar(ms * (.5 + .5 * Math.min(1, k * 1.4)))
         const spin = k < 1 ? (1 - k) * (1 - k) * 14 : 0
         medalDisc.rotation.set(.35 + .12 * Math.sin(t * 1.1), -.25 + .2 * Math.sin(t * .7), -(t * .9 + spin))
       }
@@ -568,6 +594,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     else camera.position.set(0, 0, DIST)
     camera.lookAt(camera.position.x * .5, camera.position.y * .5, 0)
 
+    watch(game.status === 'playing')
     renderer.render(scene, camera)
     // Idle menu records keep turning on a GPU; with software WebGL the menu stays a still picture.
     if (((game.status === 'ready' && game.mode === 'cut') || medal) && !cheap && !calm) frame = requestAnimationFrame(draw)
