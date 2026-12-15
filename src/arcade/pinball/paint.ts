@@ -163,6 +163,17 @@ function finish(c: C, canvas: HTMLCanvasElement, seed: number) {
   c.fillStyle = radial(c, 180, 330, 120, 420, [[0, 'rgba(255,255,255,1)'], [1, 'rgba(120,115,130,1)']]); c.fillRect(0, 0, 360, 640)
   c.globalCompositeOperation = 'screen'
   c.fillStyle = linear(c, 0, 0, 360, 640, [[0, 'rgba(255,255,255,0)'], [0.42, 'rgba(255,255,255,0)'], [0.5, 'rgba(255,255,255,0.05)'], [0.58, 'rgba(255,255,255,0)'], [1, 'rgba(255,255,255,0)']]); c.fillRect(0, 0, 360, 640)
+  // Ball wear: the clear coat dulls where the ball rolls most (in front of the flippers, the inlanes, the centre
+  // shot and the top orbit), like a table that has been played.
+  c.globalCompositeOperation = 'screen'; c.lineCap = 'round'
+  const wear = (w: number, a: number, path: (c: C) => void) => { c.save(); c.filter = 'blur(6px)'; c.strokeStyle = `rgba(220,215,230,${a})`; c.lineWidth = w; c.beginPath(); path(c); c.stroke(); c.restore() }
+  wear(34, 0.05, k => { k.moveTo(120, 566); k.quadraticCurveTo(164, 590, 208, 566) })
+  wear(14, 0.045, k => { k.moveTo(56, 470); k.lineTo(118, 556) }); wear(14, 0.045, k => { k.moveTo(272, 470); k.lineTo(210, 556) })
+  wear(18, 0.035, k => { k.moveTo(164, 560); k.lineTo(164, 330) })
+  wear(12, 0.03, k => { k.ellipse(180, 124, 150, 98, 0, Math.PI * 1.05, Math.PI * 1.95) })
+  // Fine scratches in the clear coat.
+  const sr = rng(seed + 5)
+  for (let i = 0; i < 70; i++) { const x = 30 + sr() * 300, y = 160 + sr() * 420, l = 6 + sr() * 18, a = sr() * Math.PI; c.strokeStyle = `rgba(255,255,255,${0.02 + sr() * 0.03})`; c.lineWidth = 0.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke() }
   c.restore()
   const ctx = canvas.getContext('2d')!, img = ctx.getImageData(0, 0, canvas.width, canvas.height), px = img.data, rnd = rng(seed)
   for (let i = 0; i < px.length; i += 4) { const n = (rnd() - 0.5) * 14; px[i] += n; px[i + 1] += n; px[i + 2] += n }
@@ -187,6 +198,11 @@ function paintAntro(c: C, def: TableDef) {
   pool(c, 164, 210, 140, p.accent2, 0.22); pool(c, 164, 420, 110, p.accent, 0.16); pool(c, 60, 360, 70, p.accent3, 0.1)
   c.globalCompositeOperation = 'source-over'
   c.restore()
+  // Worn floor stencil of the collective, gaffer tape holding cables and drink rings by the bar.
+  c.save(); c.globalAlpha = 0.07; c.font = '900 54px Impact, "Arial Black", Arial, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.translate(164, 345); c.rotate(-0.08); c.fillText('DANZ', 0, 0); c.restore()
+  for (const [x, y, a] of [[70, 300, 0.5], [250, 330, -0.4], [200, 470, 0.1]] as [number, number, number][]) { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = 'rgba(40,40,44,0.85)'; c.fillRect(-14, -3, 28, 6); c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(-14, -3, 28, 1); c.restore() }
+  c.strokeStyle = 'rgba(10,6,14,0.5)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(70, 300); c.bezierCurveTo(120, 250, 210, 360, 250, 330); c.stroke()
+  for (const [x, y, r] of [[48, 440, 5], [54, 448, 4.2], [40, 452, 4.6]] as [number, number, number][]) { c.strokeStyle = 'rgba(201,138,44,0.18)'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, r, 0.3, TAU - 0.4); c.stroke() }
   // DJ booth: brushed metal desk, two decks with vinyl grooves and a mixer.
   shadowed(c, () => { rr(c, 112, 74, 104, 40, 5); c.fillStyle = linear(c, 0, 74, 0, 114, [[0, '#2b2a33'], [1, '#09090c']]); c.fill() }, 8)
   c.strokeStyle = css(p.accent2, 0.9); c.lineWidth = 1.6; glow(c, p.accent2, 6, () => { rr(c, 112, 74, 104, 40, 5); c.stroke() })
@@ -245,6 +261,10 @@ function paintAmazonia(c: C, def: TableDef) {
   c.globalCompositeOperation = 'screen'
   pool(c, 164, 160, 150, p.accent, 0.14); pool(c, 92, 352, 70, p.accent3, 0.1); pool(c, 238, 322, 70, p.accent2, 0.12); pool(c, 164, 470, 90, p.accent, 0.12)
   c.globalCompositeOperation = 'source-over'
+  // Leaf shadows from the plants over the dance floor, soft and dark.
+  c.save(); c.filter = 'blur(3px)'; c.globalCompositeOperation = 'multiply'
+  for (let k = 0; k < 18; k++) { const x = k % 2 ? 30 + rnd() * 60 : 240 + rnd() * 70, y = 310 + rnd() * 250; leaf(c, x, y, 30 + rnd() * 20, 12, rnd() * Math.PI, 0x2a2a2a, 0.35) }
+  c.restore()
   c.restore()
   // Green carved relief in the side lanes, embossed: light from the top left, shadow bottom right.
   for (const [x0, w] of [[12, 48], [266, 50]] as const) {
