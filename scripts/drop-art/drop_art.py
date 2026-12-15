@@ -117,10 +117,12 @@ def group(objs, loc=(0, 0, 0), rot_z=0.0, scale=1.0):
 def stage(kind):
     """Camera and club lighting shared by every sprite, so they all match on the floor."""
     s = bpy.context.scene
-    cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'; cam.ortho_scale = 4.1 if kind == 'tower' else 3.4
+    # Towers grow up to 1.34x at level 3, so they get a wider frame at a higher resolution.
+    s.render.resolution_x = s.render.resolution_y = 768 if kind == 'tower' else 512
+    cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'; cam.ortho_scale = 6.7 if kind == 'tower' else 3.4
     co = bpy.data.objects.new('cam', cam); s.collection.objects.link(co); s.camera = co
     elev = math.radians(33 if kind == 'enemy' else 44); dist = 20; az = math.radians(-90)
-    target = Vector((0, 0, 1.2 if kind == 'tower' else 1.25))
+    target = Vector((0, 0, 2.1 if kind == 'tower' else 1.25))
     co.location = target + Vector((math.cos(az) * math.cos(elev) * dist, math.sin(az) * math.cos(elev) * dist, math.sin(elev) * dist))
     co.rotation_euler = (target - co.location).to_track_quat('-Z', 'Y').to_euler()
 
@@ -509,6 +511,39 @@ def upgrade_base(level, branch):
     return objs
 
 
+# Each tier is a different machine (owner request: "que cambien más"): it grows, changes its paint
+# job and gains a new silhouette. Level 2 a: olive army green, b: midnight blue; level 3 a: gold
+# plate, b: pearl white with cyan.
+TIER_SCALE = {1: 1.0, 2: 1.16, 3: 1.34}
+TIER_PAINT = {'2a': dict(color=(0.13, 0.16, 0.05), rough=0.55, metal=0.3), '2b': dict(color=(0.02, 0.05, 0.13), rough=0.35, metal=0.4),
+              '3a': dict(color=(0.95, 0.66, 0.18), rough=0.22, metal=1.0), '3b': dict(color=(0.86, 0.9, 0.95), rough=0.25, metal=0.0)}
+
+
+def repaint(v, names):
+    """Recolour the main body materials of a tower for its tier."""
+    paint = TIER_PAINT.get(v)
+    if not paint: return
+    for m in bpy.data.materials:
+        if m.name.split('.')[0] in names:
+            b = m.node_tree.nodes['Principled BSDF']
+            b.inputs['Base Color'].default_value = (*paint['color'], 1)
+            b.inputs['Roughness'].default_value = paint['rough']; b.inputs['Metallic'].default_value = paint['metal']
+
+
+def treads(width=1.0):
+    """Tank tracks on both sides of the base: the SUBWOOFER line turns the cannon into a tank."""
+    rub = mat('tread', (0.03, 0.03, 0.03), 0.8); hub = M('chrome', **CHROME)
+    objs = []
+    for side in (-1, 1):
+        x = side * 1.35 * width
+        objs.append(cube((x, 0, 0.3), (0.42, 2.5, 0.55), rub, bevel=0.2))
+        for k in range(5):
+            objs.append(cyl((x + side * 0.22, -0.9 + k * 0.45, 0.3), 0.2, 0.06, hub, rot=(0, math.pi / 2, 0)))
+        for k in range(12):
+            objs.append(cube((x, -1.15 + k * 0.21, 0.59), (0.44, 0.06, 0.04), mat('cleat', (0.12, 0.12, 0.13), 0.5, 0.6), bevel=0))
+    return objs
+
+
 def art_name(base, v):
     return base if v == '1' else f'{base}-{v}'
 
@@ -594,8 +629,15 @@ def canon_bafle(v='1'):
                 a = k / 6 * math.tau
                 turret.append(limb((math.cos(a) * 0.22, -0.5, 1.08 + math.sin(a) * 0.22), (math.cos(a) * 0.22, -1.9, 1.08 + math.sin(a) * 0.22), 0.06, chrome))
             turret.append(cyl((0, -1.2, 1.08), 0.34, 0.1, gm, rot=(math.pi / 2, 0, 0)))
+    if br == 'a': objs += treads()
+    if br == 'b' and level >= 3:
+        # radar dish on top of the array mast
+        dish = M('dish', color=(0.9, 0.92, 0.95), rough=0.3, metal=0.2)
+        turret.append(cyl((0, 0.3, 3.35), 0.12, 0.35, dish, rot=(math.radians(-60), 0, 0), r2=0.75))
+        turret.append(sphere((0, 0.05, 3.5), 0.08, mat('bglow_b', BRANCH_GLOW['b'], 0.3, emit=8, emit_color=BRANCH_GLOW['b'])))
+    repaint(v, ('cabinet', 'gunmetal'))
     t = group(turret); t.rotation_euler = (-tilt, 0, 0); t.location = (0, 0, -0.2)
-    group(objs + [t], rot_z=math.radians(-35))
+    group(objs + [t], rot_z=math.radians(-35), scale=TIER_SCALE[level])
     render(art_name('altavoz', v), 'tower')
 
 
@@ -665,7 +707,22 @@ def mortero_bombo(v='1'):
     wood = mat('stick', (0.85, 0.65, 0.4), 0.5)
     objs.append(limb((-0.55, -0.85, 0.36), (0.55, -0.55, 0.42), 0.04, wood, r2=0.025))
     objs.append(limb((0.55, -0.85, 0.36), (-0.55, -0.55, 0.42), 0.04, wood, r2=0.025))
-    group(objs + [d], rot_z=math.radians(20))
+    if br == 'a' and level >= 2:
+        # rocket pods on both flanks: a drum-kit multiple launcher
+        pod = M('pod', color=(0.1, 0.1, 0.11), rough=0.4, metal=0.8); tip = mat('rocket', (1.0, 0.3, 0.1), 0.4, emit=3, emit_color=(1.0, 0.35, 0.1))
+        for side in (-1, 1):
+            cx = side * (1.25 if level >= 3 else 1.1)
+            objs.append(cube((cx, 0.1, 1.0), (0.5, 0.6, 0.55), pod, rot=(math.radians(-30), 0, 0), bevel=0.05))
+            for i in range(2):
+                for j in range(2):
+                    objs.append(cyl((cx - 0.11 + i * 0.22, -0.18, 1.12 - j * 0.2 + 0.1), 0.07, 0.12, tip, rot=(math.radians(60), 0, 0)))
+    if br == 'b' and level >= 3:
+        # pagoda roof over the siege gong
+        roof = mat('roof', (0.75, 0.05, 0.15), 0.4, coat=0.6)
+        objs.append(cyl((0, 0.6, 3.05), 1.3, 0.35, roof, verts=4, r2=0.25, rot=(0, 0, math.pi / 4), smooth=False))
+        objs.append(sphere((0, 0.6, 3.3), 0.14, mat('bglow_b', BRANCH_GLOW['b'], 0.3, emit=8, emit_color=BRANCH_GLOW['b'])))
+    repaint(v, ('drumshell', 'pedestal'))
+    group(objs + [d], rot_z=math.radians(20), scale=TIER_SCALE[level])
     render(art_name('estrobo', v), 'tower')
 
 
@@ -720,12 +777,16 @@ def ampli_alambrada(v='1'):
         objs.append(cube((0, -1.12, 0.3), (2.3, 0.12, 0.12), M('gunmetal', **GUNMETAL), bevel=0.02))
         if level >= 3:
             # tesla coil on the amp head, throwing little arcs
-            objs.append(cyl((0, 0.25, 2.45), 0.12, 0.5, M('coilbody', color=(0.6, 0.35, 0.15), rough=0.4, metal=1.0)))
-            objs.append(torus((0, 0.25, 2.75), 0.25, 0.08, M('chrome', **CHROME)))
+            # a real tesla tower on the amp head, crackling with arcs
+            cu = M('coilbody', color=(0.75, 0.42, 0.15), rough=0.3, metal=1.0)
+            objs.append(cyl((0, 0.25, 2.75), 0.16, 1.1, cu))
+            for k in range(6): objs.append(torus((0, 0.25, 2.3 + k * 0.17), 0.2, 0.03, cu))
+            objs.append(torus((0, 0.25, 3.4), 0.45, 0.14, M('chrome', **CHROME)))
+            objs.append(sphere((0, 0.25, 3.4), 0.22, mat('arc', (0.85, 1.0, 0.4), 0.2, emit=14, emit_color=(0.85, 1.0, 0.4))))
             spark = mat('arc', (0.85, 1.0, 0.4), 0.2, emit=14, emit_color=(0.85, 1.0, 0.4))
-            for k in range(5):
-                a = k / 5 * math.tau
-                objs.append(tube([Vector((math.cos(a) * 0.3, 0.25 + math.sin(a) * 0.3, 2.78)), Vector((math.cos(a + .3) * 0.55, 0.25 + math.sin(a + .3) * 0.55, 2.9)), Vector((math.cos(a) * 0.8, 0.25 + math.sin(a) * 0.8, 2.75))], 0.012, spark, 'arc'))
+            for k in range(7):
+                a = k / 7 * math.tau
+                objs.append(tube([Vector((math.cos(a) * 0.5, 0.25 + math.sin(a) * 0.5, 3.4)), Vector((math.cos(a + .35) * 0.95, 0.25 + math.sin(a + .35) * 0.95, 3.6)), Vector((math.cos(a - .1) * 1.35, 0.25 + math.sin(a - .1) * 1.35, 3.1))], 0.018, spark, 'arc'))
     if br == 'b':
         # side stacks turn the amp into a wall; level 3 doubles them and adds PA horns on top
         hb = mat('bglow_b', BRANCH_GLOW['b'], 0.3, emit=8, emit_color=BRANCH_GLOW['b'])
@@ -748,7 +809,17 @@ def ampli_alambrada(v='1'):
     shield = mat('shield', cyan, 0.2, emit=2, emit_color=cyan)
     for k in range(2):
         objs.append(torus((0, -0.15, 1.2), 0.95 + k * 0.2, 0.008, shield, rot=(math.pi / 2, 0, 0), scale=(1, 1, 1)))
-    group(objs, rot_z=math.radians(20))
+    if br == 'a' and level == 2:
+        # a small coil already crackles on top at level 2
+        cu = M('coilbody', color=(0.75, 0.42, 0.15), rough=0.3, metal=1.0)
+        objs.append(cyl((0, 0.25, 2.45), 0.1, 0.5, cu)); objs.append(sphere((0, 0.25, 2.75), 0.15, mat('arc', (0.85, 1.0, 0.4), 0.2, emit=10, emit_color=(0.85, 1.0, 0.4))))
+    if br == 'b' and level >= 3:
+        # a third row on top of the wall: the centre stack gets a big PA horn cluster
+        for x in (-0.45, 0.45):
+            objs.append(cyl((x, -0.05, 2.45), 0.12, 0.6, M('chrome', **CHROME), rot=(math.pi / 2, 0, 0), r2=0.4))
+            objs.append(torus((x, -0.35, 2.45), 0.4, 0.03, mat('bglow_b', BRANCH_GLOW['b'], 0.3, emit=8, emit_color=BRANCH_GLOW['b']), rot=(math.pi / 2, 0, 0)))
+    repaint(v, ('tolex', 'pedestal'))
+    group(objs, rot_z=math.radians(20), scale=TIER_SCALE[level])
     render(art_name('barrera', v), 'tower')
 
 

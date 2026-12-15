@@ -287,7 +287,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       {preview.length > 0 && <div className="drop-preview" aria-label={`Próxima oleada: ${preview.map(t => ENEMIES[t].name).join(', ')}`}><small>LLEGAN</small>{preview.map(t => <img key={t} src={`${ART}${t}.webp`} alt="" width="26" height="26"/>)}</div>}
     </div>
     <div className="drop-controls">
-      <div className="drop-picker" role="group" aria-label="Defensa a montar">{TYPES.map((t, i) => <button key={t} type="button" aria-pressed={selected === t} disabled={game.money < DEFENSES[t].cost && selected !== t ? false : undefined} className={game.money < DEFENSES[t].cost ? 'is-short' : undefined} onClick={() => setSelected(t)}><svg viewBox="-66 -90 132 132" aria-hidden="true"><DefenseArt type={t} level={0} firing={false}/></svg><span>{DEFENSES[t].name}<small><i className="drop-coin" aria-hidden="true"/>{DEFENSES[t].cost}<kbd> · {i + 1}</kbd></small></span></button>)}</div>
+      <div className="drop-picker" role="group" aria-label="Defensa a montar">{TYPES.map((t, i) => <button key={t} type="button" aria-pressed={selected === t} disabled={game.money < DEFENSES[t].cost && selected !== t ? false : undefined} className={game.money < DEFENSES[t].cost ? 'is-short' : undefined} onClick={() => setSelected(t)}><svg viewBox="-50 -72 100 100" aria-hidden="true"><DefenseArt type={t} level={0} firing={false}/></svg><span>{DEFENSES[t].name}<small><i className="drop-coin" aria-hidden="true"/>{DEFENSES[t].cost}<kbd> · {i + 1}</kbd></small></span></button>)}</div>
       <div className="drop-actions">
         <button type="button" className="drop-fast" aria-pressed={fast} onClick={() => setFast(value => !value)} aria-label={fast ? 'Velocidad normal' : 'Acelerar a doble velocidad'}>{fast ? '×2' : '×1'}</button>
         <button type="button" className="drop-next" disabled={game.phase !== 'build' || firstTower} onClick={() => commit(callWave(state.current))} aria-label={bonus ? `Siguiente oleada, más ${bonus} de caja` : 'Siguiente oleada'}>SIGUIENTE OLEADA{bonus ? <b> +{bonus}</b> : null}</button>
@@ -328,7 +328,7 @@ function TowerSheet({ tower, money, low, onUpgrade, onSell, onClose }: { tower: 
       : <div className="drop-sheet-branches">{branches.map(b => {
         const next = { ...tower, level: (tower.level + 1) as 2 | 3, branch: b }
         return <button key={b} type="button" className={`drop-branch-${b}`} disabled={money < cost} onClick={() => onUpgrade(b)}>
-          <img className="drop-sheet-preview" src={`${ART}${DEFENSE_ART[tower.type]}-${tower.level + 1}${b}.webp`} alt="" width="72" height="72"/>
+          <span className="drop-sheet-preview"><img src={`${ART}${DEFENSE_ART[tower.type]}-${tower.level + 1}${b}.webp`} alt="" width="160" height="160"/></span>
           <b>{BRANCHES[tower.type][b].name}</b><small>{BRANCHES[tower.type][b].note}</small>
           <span className="drop-stats">{statLines(tower, next).map(([k, v, w]) => <span key={k}><span>{k}</span><span>{v} → <em>{w}</em></span></span>)}</span>
           <span className="drop-sheet-cost"><i className="drop-coin" aria-hidden="true"/>{cost}{money < cost ? ` · faltan ${cost - money}` : ''}</span>
@@ -348,7 +348,7 @@ function DefenseArt({ type, level, firing, branch }: { type: DefenseType; level:
   const file = level >= 2 && branch ? `${DEFENSE_ART[type]}-${level}${branch}` : DEFENSE_ART[type]
   return <g className={`drop-art drop-art-${type}${firing ? ' is-firing' : ''}${level > 1 ? ` is-lv${level}` : ''}`}>
     {firing && type === 'altavoz' && <circle r="30" className="drop-pulse"/>}
-    <image href={`${ART}${file}.webp`} x="-68" y="-92" width="136" height="136"/>
+    <image href={`${ART}${file}.webp`} x="-126" y="-179" width="252" height="252"/>
     <Level n={level} color={color}/>
   </g>
 }
