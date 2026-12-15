@@ -6,9 +6,11 @@ export type RoomGame = {
   phase: Phase; current: number; actor: number | null; direction: 1 | -1; color: number; lock: string | null
   discard: number[]; deck: number; step: number; winner: number | null; capped: boolean
   seats: RoomSeat[]; hand: number[]; legal: number[]; wish: number[]; strobe: Shown[]; give: number | null
-  log: { seat: number; a: string }[]
+  log: RoomEntry[]
 }
-export type RoomPlayer = { alias: string; seat: number | null; me: boolean; host: boolean }
+/** Una jugada del registro, con la foto pública de la mesa justo después. */
+export type RoomEntry = { n: number; seat: number; a: string; top: number; color: number; cards: number[] }
+export type RoomPlayer = { alias: string; seat: number | null; me: boolean; host: boolean; wins: number; left: boolean }
 export type RoomView = {
   id: string; code: string; game: 'seis'; status: 'lobby' | 'playing' | 'over' | 'closed'; seats: number; bots: boolean
   version: number; round: number; deadline: string | null; now: string; host: boolean; me: number | null
@@ -21,16 +23,32 @@ export const validCode = (value: string) => CODE.test(value)
 export const cleanAlias = (value: string) => value.replace(/[@<>\p{Cc}]/gu, '').trim().toUpperCase().slice(0, 14)
 export const roomLink = (origin: string, code: string) => `${origin}/?seccion=arcade&juego=seis&sala=${code}`
 
-/** Nombres por asiento: alias de quien se sienta ahí; Yeppo pone a sus bots. */
+/** Nombres por asiento: alias de quien se sienta ahí; si se fue, «ALIAS (YEPPO)»; los bots de relleno, por asiento. */
 export function seatNames(view: RoomView) {
   const game = view.game_state
   if (!game) return []
-  let bot = 0
   return game.seats.map(seat => {
     const person = view.players.find(player => player.seat === seat.seat)
-    if (person && !seat.bot) return person.alias
-    return AI_NAMES[bot++ % AI_NAMES.length]
+    if (person && !seat.bot && !person.left) return person.alias
+    if (person) return `${person.alias} (YEPPO)`
+    return AI_NAMES[seat.seat % AI_NAMES.length]
   })
+}
+/** Personas que siguen en la sala (las que se fueron solo dan nombre a su asiento). */
+export const present = (view: RoomView) => view.players.filter(player => !player.left)
+/** Jugadas nuevas desde la última que se vio, sin contar las propias (esas ya se vieron al tocar). */
+export function freshEntries(log: RoomEntry[], seen: number, me: number | null) {
+  return log.filter(entry => entry.n > seen && entry.seat !== me)
+}
+/** Sonido de cada jugada reproducida. */
+export function entryCue(entry: RoomEntry): 'card' | 'special' | 'draw' | 'color' | 'seis' | 'rooster' {
+  const kind = entry.a[0]
+  if (kind === 'p') return Number(entry.a.slice(1)) >= 70 ? 'special' : 'card'
+  if (kind === 'd' || kind === 'r') return 'draw'
+  if (kind === 'c') return 'color'
+  if (kind === 's') return 'seis'
+  if (kind === 'n') return 'rooster'
+  return 'card'
 }
 
 /** La vista del servidor como una mesa del motor: las manos ajenas son solo dorsos (-1). */
@@ -85,7 +103,8 @@ export function secondsLeft(view: RoomView, clientNow: number, fetchedAt: number
 export function roomError(code: string | undefined, message = '') {
   if (code === 'P0002') return 'No hay ninguna mesa con ese código.'
   if (code === '53400') return 'Esa mesa ya está llena.'
-  if (code === '55000') return /playing/i.test(message) ? 'Esa mesa ya ha empezado.' : 'La mesa no está lista para eso.'
+  if (code === '55000') return /not playing/i.test(message) ? 'La partida ya ha terminado.' : /playing/i.test(message) ? 'Esa mesa ya ha empezado.' : 'La mesa está ocupada; prueba en un momento.'
+  if (code === '40001') return 'La mesa ha cambiado mientras jugabas. Mírala y vuelve a tocar.'
   if (code === '54000') return 'Demasiadas mesas en una hora. Prueba en un rato.'
   if (code === '42501') return 'Inicia sesión para jugar online.'
   if (code === '22023') return /alias/i.test(message) ? 'Pon un nombre de 2 a 14 letras.' : /two/i.test(message) ? 'Hacen falta al menos dos personas.' : 'Esa jugada no vale ahora.'
