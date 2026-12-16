@@ -1240,3 +1240,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** se ve algo más lleno; el área de golpe es la misma que antes, así que un zombi puede parecer que roza a Mike sin hacerle daño.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid ~54 fps, Pekín ~56 fps) y captura antes/después. Sin prueba en móvil físico.
 - **Revertir:** poner `CHAR = 1` o deshacer el commit de MM30.
+
+### MM31 · MIKE&MONEY · coches en 3D toon (16/12/2026)
+- **Petición:** «Sigamos» (siguiente punto del experto: perspectiva mixta por los coches vectoriales planos).
+- **Antes:** coches dibujados en canvas vistos desde arriba, sin el sombreado ni el contorno del resto.
+- **Cambio:** 8 coches modelados en Blender (`build_props.py`, `car_model`): taxi blanco con franja roja y luz verde y tres particulares en Madrid; taxis rojo y amarillo y dos particulares en Pekín. Tres vistas cada uno: lateral (se refleja al ir a la izquierda), de frente y de espaldas, con la misma cámara de 28°, sombreado toon y contorno. Atlas `props-3d-v7.webp` (412 KB). Si el atlas no carga, se dibujan los coches planos de antes.
+- **Riesgos:** atlas de objetos 92 KB mayor. Rendimiento con CPU ×4 dentro del ruido habitual (Madrid 35–48 fps, Pekín 42–43 fps en dos medidas).
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría de fps y capturas de avenidas en Madrid y Pekín. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM31.

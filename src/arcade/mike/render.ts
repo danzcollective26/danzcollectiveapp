@@ -576,6 +576,16 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   /** Top-down cartoon car: body, windscreen, roof, headlights. Madrid's white taxis carry the red stripe. */
   function car(c: Car, madrid: boolean, anim: number) {
     const { x, y } = carXY(c), bounce = reduced || c.v < 5 ? 0 : Math.sin(anim / 60 + c.pos) * 0.6
+    // 3D toon cars from the props atlas: side view (mirrored when driving left), front or back on the vertical avenues.
+    const look = madrid ? `m${c.look < 2 ? 0 : c.look}` : `p${c.look}`, orient = c.axis === 'h' ? 'side' : c.dir > 0 ? 'front' : 'back'
+    const p = PROPS[`car_${look}_${orient}`]
+    if (p && propsImg.complete && propsImg.naturalWidth) {
+      const k = 1 / PROPS_PX_PER_UNIT
+      ctx.globalAlpha = 0.3; ctx.drawImage(soft('#000000', 0.7), x - (c.axis === 'h' ? 80 : 36), y - (c.axis === 'h' ? 14 : 70), c.axis === 'h' ? 160 : 72, c.axis === 'h' ? 48 : 150); ctx.globalAlpha = 1
+      ctx.save(); ctx.translate(x, y + bounce); if (c.axis === 'h' && c.dir < 0) ctx.scale(-1, 1)
+      ctx.drawImage(propsImg, p.x, p.y, p.w, p.h, -p.ax * k, -p.ay * k, p.w * k, p.h * k); ctx.restore()
+      return
+    }
     blit(baked(`car|${madrid ? 1 : 0}|${c.look}|${c.axis}|${c.dir}`, 180, 180, 88, 88, () => { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); if (c.axis === 'v') ctx.roundRect(-30 + 6, -76 + 8, 60, 152, 18); else ctx.roundRect(-76 + 6, -30 + 8, 152, 60, 18); ctx.fill(); carArt(madrid, c.look, c.axis, c.dir) }), x, y + bounce)
   }
   /** Top-down cartoon car: body, windscreen, roof, headlights. Madrid's white taxis carry the red stripe. */

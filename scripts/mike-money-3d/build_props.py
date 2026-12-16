@@ -5,7 +5,7 @@ Models are built in sprite units (1 unit = one game unit; the root is scaled by 
 toon shading, outline and 28-degree camera as the cast, but facing the camera straight on. Ground depth is
 stretched by 1/sin(28°) so a footprint looks on screen as deep as the obstacle's collision box.
 Each prop renders into a 260 x 300 unit cell with its footprint centre at (130, 220); pack_props.py crops them
-into public/arcade/mike-money/props-3d-v6.webp plus src/arcade/mike/props3d.ts.
+into public/arcade/mike-money/props-3d-v7.webp plus src/arcade/mike/props3d.ts.
 
 Run:  python3 scripts/mike-money-3d/build_props.py [--only kiosco,farola] [--samples 32]
 """
@@ -740,6 +740,53 @@ def caja():
 
 
 SET += [('billete', billete), ('billete_oro', billete_oro), ('agua', agua), ('impresora', impresora), ('caja', caja)]
+
+
+# ── Street cars in the same toon look: side view (screen-right; left is mirrored in game), front (coming down) and back. ──
+GLASS = ('#2b3550', '#161c2c', '#6a7aa0'); TYRE = ('#1d1a22', '#0e0c12', '#3a3542'); LAMP = ('#fff1c0', '#ffe7a8', '#ffffff'); BRAKE = ('#ff4a3d', '#a81f17', '#ff9a8a')
+STEER = 1.45   # vertical cars: stretched in depth so they read about as long as the lane footprint
+
+
+def hexmat(h):
+    n = int(h[1:], 16); r, g, b = n >> 16, (n >> 8) & 255, n & 255
+    d = lambda f: '#%02x%02x%02x' % tuple(max(0, min(255, int(c * f))) for c in (r, g, b))
+    return (h, d(0.62), d(1.25))
+
+
+def car_model(body_hex, stripe, sign, orient):
+    """orient: 'side' (nose to +x), 'front' (nose to the camera), 'back' (nose away)."""
+    root(); body = hexmat(body_hex)
+    if orient == 'side':
+        M = lambda a, c, z, sa, sc, sz: (a, c, z, sa, sc, sz)          # along = x, across = y
+    else:
+        sgn = -1 if orient == 'front' else 1                               # front: nose towards the camera (-y)
+        M = lambda a, c, z, sa, sc, sz: (c, a * sgn * STEER, z, sc, sa * STEER, sz)
+    def Q(kind, a, c, z, sa, sc, sz, mat, **kw):
+        x, y, zz, sx, sy, sz2 = M(a, c, z, sa, sc, sz)
+        return part(kind, (x, y, zz * H), (sx, sy, sz2 * H), mat, B.ROOT, outline=kw.pop('outline', 1.2), **kw)
+    for a in (-46, 46):
+        for c in (-26, 26):
+            x, y, z, sx, sy, sz = M(a, c, 9, 9, 4, 9)
+            part('sphere', (x, y, z * H), (sx, sy, sz * H), TYRE, B.ROOT, subdiv=0, outline=0.8)
+    Q('cube', 0, 0, 16, 72, 28, 9, body, bevel=4, subdiv=1)
+    Q('cube', -6, 0, 31, 30, 24, 8, body, bevel=4, subdiv=1)
+    Q('cube', -6, 0, 30, 26, 24.8, 5, GLASS, subdiv=0, outline=0.5)            # side windows
+    Q('cube', 26, 0, 29, 4, 21, 6, GLASS, subdiv=0, outline=0.6)               # windscreen
+    Q('cube', -38, 0, 29, 4, 21, 5.5, GLASS, subdiv=0, outline=0.6)            # rear window
+    for c in (-20, 20):
+        Q('cube', 72, c, 17, 1.5, 5, 3, LAMP, subdiv=0, outline=0.4)
+        Q('cube', -72, c, 17, 1.5, 5, 3, BRAKE, subdiv=0, outline=0.4)
+    if stripe:
+        Q('cube', 0, 0, 16, 73, 28.6, 2.2, hexmat(stripe), subdiv=0, outline=0.3)
+    if sign:
+        Q('cube', -6, 0, 41, 6, 9, 2.5, hexmat(sign), subdiv=0, outline=0.5)
+
+
+CAR_LOOKS = {'m0': ('#f4f1ea', '#d8312a', '#7ee08f'), 'm2': ('#3a7bd5', None, None), 'm3': ('#e8443a', None, None), 'm4': ('#ffd23f', None, None),
+             'p0': ('#e8443a', '#ffd23f', '#ff5a3a'), 'p1': ('#ffd23f', '#e8443a', '#ff5a3a'), 'p2': ('#2fb37a', None, None), 'p3': ('#f4f1ea', None, None)}
+for _k, (_b, _s, _g) in CAR_LOOKS.items():
+    for _o in ('side', 'front', 'back'):
+        SET.append((f'car_{_k}_{_o}', (lambda b=_b, s=_s, g=_g, o=_o: car_model(b, s, g, o))))
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
