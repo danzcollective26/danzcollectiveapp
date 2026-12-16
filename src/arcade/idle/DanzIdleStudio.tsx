@@ -43,7 +43,14 @@ import {
   canTour,
   claimTask,
   collect,
+  acceptAsk,
+  allSouvenirs,
+  ASK_MINUTES,
+  claimAsk,
+  earnSouvenir,
+  freshAsk,
   freshDaily,
+  progressAsk,
   loadMeta,
   nextMilestone,
   offlineCapHours,
@@ -408,7 +415,14 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     setState(result.state)
     if (result.shipped?.length) {
       const boxes = Math.max(1, Math.ceil(result.shipped.length / PACK_SIZE))
-      updateMeta((m) => progressDaily(m, "pack", boxes))
+      const shipped = result.shipped
+      updateMeta((m) => {
+        const after = progressAsk(progressDaily(m, "pack", boxes), shipped, Date.now())
+        if (after.ask?.state === "done" && m.ask?.state === "active") {
+          say({ kind: "good", icon: "check", title: `Pedido de ${after.ask.who} listo`, sub: "Cóbralo en Tareas" })
+        }
+        return after
+      })
     }
     for (const milestone of result.newMilestones) progressRef.current?.(progressReport(milestone, playerRef.current))
     if (result.completedJob) {
@@ -471,7 +485,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     }
     setCast(castDone ? null : "new")
     const nowMs = Date.now()
-    let m = freshDaily(loadMeta(localStorage, nowMs), next, nowMs)
+    let m = freshAsk(freshDaily(loadMeta(localStorage, nowMs), next, nowMs), next, nowMs)
     const away = offlineEarnings(next, m, nowMs)
     if (castDone && away.loops > 0) setWelcome(away)
     m = markVisit({ ...m, lastSeen: nowMs }, new Date(nowMs))
@@ -764,14 +778,14 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         lastWrite = now
         save(stateRef.current, now)
         const prevMeta = metaRef.current
-        const fresh = markVisit(freshDaily({ ...prevMeta, lastSeen: Date.now() }, stateRef.current, Date.now()), new Date())
+        const fresh = markVisit(freshAsk(freshDaily({ ...prevMeta, lastSeen: Date.now() }, stateRef.current, Date.now()), stateRef.current, Date.now()), new Date())
         metaRef.current = fresh
         try {
           saveMeta(localStorage, fresh)
         } catch {
           /* sin guardado */
         }
-        if (fresh.daily !== prevMeta.daily || fresh.week !== prevMeta.week) setMeta(fresh)
+        if (fresh.daily !== prevMeta.daily || fresh.week !== prevMeta.week || fresh.ask !== prevMeta.ask) setMeta(fresh)
       }
       setPulse((value) => (value + 1) % 1000)
     }, 250)
@@ -930,7 +944,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const rateSpan = Math.min(3, Math.max(1, (performance.now() - (earned.current[0]?.t ?? performance.now())) / 60_000))
   const rate = Math.round(earned.current.reduce((sum, e) => sum + e.n, 0) / rateSpan)
   const logros = logroViews(meta, state)
-  const claimable = meta.daily.tasks.filter((t) => !t.claimed && t.done >= t.target).length + logros.filter((l) => l.done && !l.claimed).length
+  const claimable = (meta.ask?.state === "done" ? 1 : 0) + meta.daily.tasks.filter((t) => !t.claimed && t.done >= t.target).length + logros.filter((l) => l.done && !l.claimed).length
   const pieces = allPieces()
   const guide = guideStep(state, meta, selected)
   // con un aviso a pantalla completa (o la guía) abierto no llegan ratas ni fans VIP
@@ -981,6 +995,14 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       buzz(60)
       window.setTimeout(() => setParty(null), 3200)
       updateMeta((m) => ({ ...m, celebrated: { ...m.celebrated, [station.id]: hit ?? reached } }))
+      if (hit) {
+        const won = earnSouvenir(metaRef.current, hit)
+        if (won.souvenir) {
+          updateMeta(() => won.meta)
+          const souvenir = won.souvenir
+          window.setTimeout(() => say({ kind: "good", icon: souvenir.icon, title: `Recuerdo de ${souvenir.venue}: ${souvenir.name}`, sub: "Lo tienes en Estudio · Recuerdos de gira" }), 3400)
+        }
+      }
     } else if (hired) {
       setParty({
         big: hired.name,
@@ -1001,6 +1023,15 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     updateMeta(() => next)
     addLoops(reward, "envios")
     say({ kind: "good", icon: "check", title: "Tarea cumplida", sub: `+${fmt(reward)} Loops` })
+  }
+
+  const claimA = () => {
+    const { meta: next, reward } = claimAsk(metaRef.current)
+    if (!reward) return
+    updateMeta(() => next)
+    addLoops(reward, "envios")
+    if (soundRef.current) SOUND.fanfare()
+    say({ kind: "good", icon: "gift", title: `Pedido de ${next.ask?.who ?? "el equipo"} cumplido`, sub: `+${fmt(reward)} Loops` })
   }
 
   const claimL = (id: string) => {
@@ -1339,6 +1370,32 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 </p>
               )
             })()}
+            {meta.ask && (() => {
+              const ask = meta.ask
+              const where = stationById(IDLE_CONFIG, ask.stationId)?.name ?? ask.stationId
+              const left = Math.max(0, ask.until - Date.now())
+              const mm = Math.floor(left / 60000)
+              const ss = Math.floor((left % 60000) / 1000)
+              return (
+                <div className={`hs-ask is-${ask.state}`} role="group" aria-label={`Pedido de ${ask.who}`}>
+                  <span className="hs-row-ic"><PixelIcon name="gift" size={20} /></span>
+                  <div>
+                    <small className="hs-ask-kicker">Pedido de {ask.who}</small>
+                    <strong>{ask.target} piezas de {where}</strong>
+                    {ask.state === "offer" && <small>Tienes {ASK_MINUTES} min desde que aceptas. Cuentan las que cobras en Envíos.</small>}
+                    {ask.state === "active" && <><i className="hs-goal-bar"><b style={{ width: `${Math.round((ask.done / ask.target) * 100)}%` }} /></i><small>{ask.done}/{ask.target} · quedan {mm}:{String(ss).padStart(2, "0")}</small></>}
+                    {ask.state === "failed" && <small>Se acabó el plazo. Mañana hay otro.</small>}
+                    {ask.state === "claimed" && <small>Hecho. Mañana hay otro.</small>}
+                    {ask.state === "done" && <small>¡Listo! Cóbralo.</small>}
+                  </div>
+                  {ask.state === "offer" && <button type="button" onClick={() => updateMeta((m) => acceptAsk(m, Date.now()))}>Aceptar</button>}
+                  {(ask.state === "active" || ask.state === "done") && (
+                    <button type="button" disabled={ask.state !== "done"} onClick={claimA}><PixelIcon name="coin" size={14} />{fmt(ask.reward)}</button>
+                  )}
+                  {(ask.state === "claimed" || ask.state === "failed") && <span className="hs-ask-end"><PixelIcon name={ask.state === "claimed" ? "check" : "clock"} size={16} /></span>}
+                </div>
+              )
+            })()}
             <ul className="hs-tasks">
               {meta.daily.tasks.map((t) => (
                 <li key={t.id} className={t.claimed ? "is-done" : ""}>
@@ -1430,6 +1487,20 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                     <PixelIcon name={PIECE_ICON[piece.stationId] ?? "star"} size={26} className={`hs-px ${got ? "" : "is-ghost"}`} />
                     <span>{got ? piece.name : "?"}</span>
                     <small>{stationById(IDLE_CONFIG, piece.stationId)?.name}</small>
+                  </li>
+                )
+              })}
+            </ul>
+            <h4 className="hs-sub">Recuerdos de gira · {meta.souvenirs.length}/{allSouvenirs().length}</h4>
+            <p className="hs-summary">Uno por local al llegar a Nv 10, 25 y 50 en cualquier puesto. Sal de gira para cambiar de local.</p>
+            <ul className="hs-collection">
+              {allSouvenirs().map((item) => {
+                const got = meta.souvenirs.includes(item.id)
+                return (
+                  <li key={item.id} className={got ? "is-got" : ""}>
+                    <PixelIcon name={item.icon} size={26} className={`hs-px ${got ? "" : "is-ghost"}`} />
+                    <span>{got ? item.name : "?"}</span>
+                    <small>{item.venue}</small>
                   </li>
                 )
               })}

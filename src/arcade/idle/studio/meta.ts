@@ -43,13 +43,20 @@ export type Meta = {
   deco: Record<string, string>
   /** Racha de la semana: lunes de la semana y días laborables en que se abrió el estudio. */
   week: { id: string; days: string[] }
+  /** Pedido del día de alguien del equipo, con plazo. */
+  ask: CrewAsk | null
+  /** Recuerdos de gira conseguidos: «escena:índice». */
+  souvenirs: string[]
 }
+
+export type AskState = "offer" | "active" | "done" | "failed" | "claimed"
+export type CrewAsk = { day: string; who: string; stationId: string; target: number; done: number; until: number; reward: number; state: AskState }
 
 export type Stats = { make: number; pack: number; rat: number; upgrade: number; tips: number; vip: number; pet: number }
 const STAT_KEYS = ["make", "pack", "rat", "upgrade", "tips", "vip", "pet"] as const
 
 export function createMeta(now: number): Meta {
-  return { v: 1, lastSeen: now, tours: 0, collection: [], wall: 0, daily: { day: "", tasks: [] }, celebrated: {}, ratsStopped: 0, sound: true, guided: false, stats: { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0, vip: 0, pet: 0 }, logros: [], deco: {}, week: { id: "", days: [] } }
+  return { v: 1, lastSeen: now, tours: 0, collection: [], wall: 0, daily: { day: "", tasks: [] }, celebrated: {}, ratsStopped: 0, sound: true, guided: false, stats: { make: 0, pack: 0, rat: 0, upgrade: 0, tips: 0, vip: 0, pet: 0 }, logros: [], deco: {}, week: { id: "", days: [] }, ask: null, souvenirs: [] }
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">
@@ -84,7 +91,20 @@ export function parseMeta(raw: unknown, now: number): Meta {
     logros: Array.isArray(r.logros) ? r.logros.filter((x): x is string => typeof x === "string").slice(0, 60) : [],
     deco: parseDeco(r.deco),
     week: parseWeek(r.week),
+    ask: parseAsk(r.ask),
+    souvenirs: Array.isArray(r.souvenirs) ? [...new Set(r.souvenirs.filter((x): x is string => typeof x === "string" && /^[a-z]+:\d$/.test(x)))].slice(0, 40) : [],
   }
+}
+
+const ASK_STATES: AskState[] = ["offer", "active", "done", "failed", "claimed"]
+
+function parseAsk(raw: unknown): CrewAsk | null {
+  if (!raw || typeof raw !== "object") return null
+  const r = raw as Record<string, unknown>
+  if (typeof r.day !== "string" || typeof r.who !== "string" || typeof r.stationId !== "string") return null
+  if (!isNum(r.target, 1e4) || !isNum(r.done, 1e4) || !isNum(r.until) || !isNum(r.reward, 1e15)) return null
+  if (!ASK_STATES.includes(r.state as AskState)) return null
+  return { day: r.day.slice(0, 12), who: r.who.slice(0, 24), stationId: r.stationId.slice(0, 24), target: r.target, done: r.done, until: r.until, reward: r.reward, state: r.state as AskState }
 }
 
 function parseWeek(raw: unknown): { id: string; days: string[] } {
@@ -306,6 +326,7 @@ export const LOGROS: Logro[] = [
   { id: "rat-30", icon: "rat", label: "Echa 30 ratas", target: 30, reward: 10_000, value: (m) => m.ratsStopped },
   { id: "pieces-all", icon: "disc", label: "Completa la colección", target: 0, reward: 20_000, value: (m) => m.collection.length },
   { id: "tour-1", icon: "trophy", label: "Sal de gira", target: 1, reward: 25_000, value: (m) => m.tours },
+  { id: "souv-4", icon: "trophy", label: "Consigue 4 recuerdos de gira", target: 4, reward: 30_000, value: (m) => m.souvenirs.length },
 ]
 
 export type LogroView = { logro: Logro; have: number; target: number; done: boolean; claimed: boolean; reward: number }
@@ -480,4 +501,85 @@ export function findeBoost(meta: Meta | null, date: Date): number {
 /** Lo que suma el Finde a una venta (0 entre semana). */
 export function findeExtra(base: number, date: Date, meta: Meta | null = null): number {
   return isFinde(date) ? Math.round(base * findeBoost(meta, date)) : 0
+}
+
+// ---------- pedido del día ----------
+
+/** Minutos que da el equipo para cumplir el pedido una vez aceptado. */
+export const ASK_MINUTES = 20
+
+/** Quién pide en cada puesto (el primero del equipo de ese espacio). */
+const ASKERS: Record<string, string> = { music: "Luitzmi", fashion: "Roncero", video: "Cosa", print: "Mike", sello: "León" }
+
+/** Un pedido nuevo cada día: alguien del equipo quiere piezas de su puesto, con plazo. */
+export function dailyAsk(day: string, state: IdleState): CrewAsk | null {
+  const open = [...PRODUCERS].filter((id) => state.stations[id]?.unlocked)
+  if (!open.length) return null
+  const seed = hashString(`ask:${day}`)
+  const stationId = open[seed % open.length]!
+  const level = state.stations[stationId]?.level ?? 1
+  const target = 6 + (seed % 3) * 2 + Math.min(6, Math.floor(level / 15))
+  return { day, who: ASKERS[stationId] ?? "El equipo", stationId, target, done: 0, until: 0, reward: niceRound(dailyBase(state) * 3), state: "offer" }
+}
+
+/** Renueva el pedido al cambiar de día y da por perdido el que se pasa de plazo. */
+export function freshAsk(meta: Meta, state: IdleState, now: number): Meta {
+  const day = dayKey(now)
+  const ask = meta.ask
+  if (!ask || ask.day !== day) {
+    const next = dailyAsk(day, state)
+    return next || ask ? { ...meta, ask: next } : meta
+  }
+  if (ask.state === "active" && now > ask.until) return { ...meta, ask: { ...ask, state: "failed" } }
+  return meta
+}
+
+export function acceptAsk(meta: Meta, now: number): Meta {
+  if (meta.ask?.state !== "offer") return meta
+  return { ...meta, ask: { ...meta.ask, state: "active", until: now + ASK_MINUTES * 60_000 } }
+}
+
+/** Cuenta las piezas de ese puesto que salen por Envíos mientras el pedido está activo. */
+export function progressAsk(meta: Meta, shipped: readonly Good[], now: number): Meta {
+  const ask = meta.ask
+  if (!ask || ask.state !== "active") return meta
+  if (now > ask.until) return { ...meta, ask: { ...ask, state: "failed" } }
+  const n = shipped.filter((g) => g.stationId === ask.stationId).length
+  if (!n) return meta
+  const done = Math.min(ask.target, ask.done + n)
+  return { ...meta, ask: { ...ask, done, state: done >= ask.target ? "done" : "active" } }
+}
+
+export function claimAsk(meta: Meta): { meta: Meta; reward: number } {
+  if (meta.ask?.state !== "done") return { meta, reward: 0 }
+  return { meta: { ...meta, ask: { ...meta.ask, state: "claimed" } }, reward: meta.ask.reward }
+}
+
+// ---------- recuerdos de gira ----------
+
+export type Souvenir = { id: string; venue: string; name: string; icon: "disc" | "star" | "trophy" | "stamp" | "tee" | "gift" | "moon" | "bolt" | "clap" | "sofa" | "coin" | "box" }
+
+/** Tres recuerdos por local: se ganan al llegar a Nv 10, 25 y 50 en cualquier puesto durante esa gira. */
+export const SOUVENIRS: Record<string, Array<Pick<Souvenir, "name" | "icon">>> = {
+  estudio: [{ name: "Púa de plata", icon: "star" }, { name: "Primera maqueta", icon: "disc" }, { name: "Llave del local", icon: "box" }],
+  ibiza: [{ name: "Toalla lima", icon: "tee" }, { name: "Pulsera de terraza", icon: "gift" }, { name: "Atardecer en vinilo", icon: "disc" }],
+  sotano: [{ name: "Entrada arrugada", icon: "stamp" }, { name: "Sello en la muñeca", icon: "clap" }, { name: "Bombilla roja", icon: "bolt" }],
+  azotea: [{ name: "Antena doblada", icon: "bolt" }, { name: "Gafas de noche", icon: "moon" }, { name: "Foto del amanecer", icon: "trophy" }],
+}
+
+export const SOUVENIR_LEVELS = [10, 25, 50] as const
+
+export function allSouvenirs(): Souvenir[] {
+  return VENUES.flatMap((v) => (SOUVENIRS[v.scene] ?? []).map((item, i) => ({ id: `${v.scene}:${i}`, venue: v.name, ...item })))
+}
+
+/** Apunta el recuerdo del local actual al cruzar un hito. Devuelve el nuevo (o null). */
+export function earnSouvenir(meta: Meta, level: number): { meta: Meta; souvenir: Souvenir | null } {
+  const i = SOUVENIR_LEVELS.indexOf(level as (typeof SOUVENIR_LEVELS)[number])
+  if (i < 0) return { meta, souvenir: null }
+  const venue = venueFor(meta.tours)
+  const id = `${venue.scene}:${i}`
+  if (meta.souvenirs.includes(id)) return { meta, souvenir: null }
+  const souvenir = allSouvenirs().find((x) => x.id === id) ?? null
+  return souvenir ? { meta: { ...meta, souvenirs: [...meta.souvenirs, id] }, souvenir } : { meta, souvenir: null }
 }

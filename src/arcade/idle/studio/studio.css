@@ -355,3 +355,14 @@
 .hs-streak-dots i.is-on { color: #101011; background: #d9ff6b; }
 .hs-streak small { color: #cfc9d6; font-size: 12px; line-height: 1.3; }
 .hs-streak b { color: #d9ff6b; }
+
+/* pedido del día del equipo */
+.hs-ask{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 12px;border-radius:14px;background:#1d1a12;border:2px solid #f2c230}
+.hs-ask>div{flex:1;display:flex;flex-direction:column;gap:3px}
+.hs-ask strong{font-size:14px}
+.hs-ask small{font-size:11px;color:#c9c2a8}
+.hs-ask .hs-ask-kicker{font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#f2c230}
+.hs-ask button{display:flex;align-items:center;gap:5px;height:38px;padding:0 12px;border-radius:11px;border:0;background:#f2c230;color:#151517!important;font-weight:900}
+.hs-ask button:disabled{background:#2d2a33;color:#8f8a96!important}
+.hs-ask.is-claimed,.hs-ask.is-failed{opacity:.55;border-color:#2d2a33;background:#141217}
+.hs-ask-end{color:#a6a1ad}

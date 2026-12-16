@@ -89,3 +89,51 @@ test("la primera partida guiada: grabar, cobrar y mejorar, y luego desaparece", 
   assert.equal(guideStep(grown, meta, "music"), null)
   assert.equal(guideStep(fresh, { ...meta, guided: true }, "music"), null)
 })
+
+test("pedido del día: se acepta, cuenta lo enviado del puesto y caduca", async () => {
+  const { acceptAsk, claimAsk, createMeta, dailyAsk, freshAsk, parseMeta, progressAsk, ASK_MINUTES } = await import("../src/arcade/idle/studio/meta.ts")
+  const { createInitialState } = await import("../src/arcade/idle/idle-engine.ts")
+  const state = createInitialState()
+  const t0 = new Date(2026, 11, 16, 10).getTime()
+  const day = "2026-12-16"
+  const ask = dailyAsk(day, state)!
+  assert.ok(ask, "con Música abierta siempre hay pedido")
+  assert.equal(ask.stationId, "music")
+  assert.equal(ask.state, "offer")
+  let m = freshAsk(createMeta(t0), state, t0)
+  assert.deepEqual(m.ask, ask)
+  m = acceptAsk(m, t0)
+  assert.equal(m.ask!.state, "active")
+  assert.equal(m.ask!.until, t0 + ASK_MINUTES * 60_000)
+  const good = (stationId: string) => ({ stationId, tier: 1 as const, name: "x" })
+  m = progressAsk(m, [good("fashion"), good("music")], t0 + 1000)
+  assert.equal(m.ask!.done, 1)
+  assert.equal(claimAsk(m).reward, 0, "no se cobra a medias")
+  m = progressAsk(m, Array.from({ length: 40 }, () => good("music")), t0 + 2000)
+  assert.equal(m.ask!.state, "done")
+  const paid = claimAsk(m)
+  assert.equal(paid.reward, ask.reward)
+  assert.equal(paid.meta.ask!.state, "claimed")
+  // se guarda y se lee
+  assert.deepEqual(parseMeta(JSON.parse(JSON.stringify(paid.meta)), 0).ask, paid.meta.ask)
+  // caduca si pasa el plazo
+  let late = acceptAsk(freshAsk(createMeta(t0), state, t0), t0)
+  late = freshAsk(late, state, t0 + (ASK_MINUTES + 1) * 60_000)
+  assert.equal(late.ask!.state, "failed")
+  // al día siguiente hay otro
+  assert.equal(freshAsk(late, state, t0 + 24 * 3600_000).ask!.state, "offer")
+})
+
+test("recuerdos de gira: uno por local y por hito, sin repetir", async () => {
+  const { allSouvenirs, createMeta, earnSouvenir, parseMeta } = await import("../src/arcade/idle/studio/meta.ts")
+  assert.equal(allSouvenirs().length, 12)
+  let m = createMeta(0)
+  const a = earnSouvenir(m, 10)
+  assert.equal(a.souvenir!.id, "estudio:0")
+  m = a.meta
+  assert.equal(earnSouvenir(m, 10).souvenir, null, "no se repite")
+  assert.equal(earnSouvenir(m, 11).souvenir, null, "solo en los hitos")
+  m = { ...m, tours: 1 }
+  assert.equal(earnSouvenir(m, 50).souvenir!.id, "ibiza:2")
+  assert.deepEqual(parseMeta({ souvenirs: ["estudio:0", "mal", "estudio:0"] }, 0).souvenirs, ["estudio:0"])
+})

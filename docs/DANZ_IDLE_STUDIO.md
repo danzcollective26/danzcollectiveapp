@@ -142,7 +142,7 @@ Se pasó el juego a un revisor simulado (diseñador de apps y de juegos idle). A
 - «¡Gira lista!» avisa si queda algún espacio sin abrir.
 - El panel de «Siguiente paso» se pliega a título y barra tras 8 s sin cambios.
 - Barra de abajo con iconos; el «+X/min» es la media de 3 minutos; miniaturas de merch enseñan la prenda.
-Ideas de retención: la racha semanal ya está hecha (ver abajo). Pendiente de decidir: encargos diarios de un miembro del colectivo con plazo y piezas de colección propias de cada local de gira.
+Ideas de retención: la racha semanal ya está hecha (ver abajo). Las tres ideas de retención están hechas (ver abajo).
 
 ## Revisión gráfica experta (dic 2026)
 
@@ -171,3 +171,8 @@ El experto no recomienda agrandar las salas: el agobio venía del zoom, de las s
 
 ### Racha semanal (dic 2026)
 Cada día de lunes a viernes que se abre el estudio suma +10 % al Finde DANZ (base +50 %, máximo +100 %). Se ve en Tareas (L M X J V) y en la chapa FINDE. La semana empieza el lunes (hora del móvil) y se guarda en la meta (`week`). Solo afecta a Loops del juego, nunca a DANZPOINTS. En la vista general ya no se pinta el icono ♪ de los puestos que trabajan: solo ⬆ (mejora pagable) y ⚠ (roto).
+
+### Pedido del día y recuerdos de gira (dic 2026)
+- **Pedido del día:** cada día alguien del equipo (Luitzmi en Música, Roncero en Moda, Cosa en Vídeo, Mike en Los Primos, León en Sello) pide de 6 a 16 piezas de su puesto. Se acepta en Tareas y desde ese momento hay 20 minutos; cuentan las piezas de ese puesto que se cobran en Envíos. Premio: tres veces una tarea del día, en Loops. Si se pasa el plazo, se pierde y al día siguiente hay otro.
+- **Recuerdos de gira:** tres por local (Estudio, Ibiza, Sótano, Azotea), 12 en total. Se ganan al llegar a Nv 10, 25 y 50 en cualquier puesto mientras estás en ese local. Se ven en Estudio, debajo de la colección. Logro nuevo: «Consigue 4 recuerdos de gira» (obliga a salir de gira al menos una vez).
+- Nada de esto da DANZPOINTS.
