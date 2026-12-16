@@ -10,7 +10,7 @@ const W = 640, H = 760, FOV = 30
 const DIST = H / 2 / Math.tan(FOV * Math.PI / 360)
 const BOARD_Z = -80
 const BOARD_SCALE = (DIST - BOARD_Z) / DIST
-const R = 56, THICK = 4.2
+const R = 56, THICK = 1.6
 /** Scratch arrows: warm enamel per direction, set in a brass edge like the markers (no pastel/neon). */
 const ARROW_ENAMEL: Record<SwipeDirection, string> = { left: '#e39a2e', down: '#b5482f', up: '#efe2c0', right: '#8c9a3a' }
 const CUT_LIFE = 1500, STAIN_LIFE = 4500, SHARDS = 18, MAX_SHARDS = 300, SHARD_LIFE = .9, HIT_STOP = .045
@@ -52,9 +52,8 @@ function recordTextures(skin: Skin, flower: HTMLImageElement | null) {
   g.strokeStyle = metal ? metal.lip : ice ? '#c7f1fb' : '#1c1c22'; g.lineWidth = 6; g.beginPath(); g.arc(cx, cx, S * .49, 0, Math.PI * 2); g.stroke()
   // Label.
   const lr = S * .17
-  const grad = g.createRadialGradient(cx - lr * .3, cx - lr * .4, lr * .1, cx, cx, lr)
-  grad.addColorStop(0, '#ffffff'); grad.addColorStop(.18, label); grad.addColorStop(1, label)
-  g.fillStyle = grad; g.beginPath(); g.arc(cx, cx, lr, 0, Math.PI * 2); g.fill()
+  // Flat printed paper: a white hotspot here read as a bulging dome, so the label stays one flat colour.
+  g.fillStyle = label; g.beginPath(); g.arc(cx, cx, lr, 0, Math.PI * 2); g.fill()
   g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cx, lr - 6, 0, Math.PI * 2); g.stroke()
   if (flower) { g.globalAlpha = .9; g.drawImage(flower, cx - lr * .62, cx - lr * .62, lr * 1.24, lr * 1.24); g.globalAlpha = 1 }
   g.fillStyle = '#1a0d06'; g.font = `900 ${Math.round(S * .03)}px Arial, sans-serif`; g.textAlign = 'center'
@@ -137,7 +136,7 @@ function discShape(half?: 'a' | 'b') {
   const s = new THREE.Shape()
   if (!half) s.absarc(0, 0, R, 0, Math.PI * 2, false)
   else { const from = half === 'a' ? 0 : Math.PI; s.moveTo(Math.cos(from) * R, Math.sin(from) * R); s.absarc(0, 0, R, from, from + Math.PI, false); s.closePath() }
-  const geo = new THREE.ExtrudeGeometry(s, { depth: THICK, bevelEnabled: true, bevelThickness: 1, bevelSize: 1.1, bevelSegments: 2, curveSegments: half ? 40 : 72 })
+  const geo = new THREE.ExtrudeGeometry(s, { depth: THICK, bevelEnabled: true, bevelThickness: .35, bevelSize: .5, bevelSegments: 1, curveSegments: half ? 40 : 72 })
   geo.translate(0, 0, -THICK / 2)
   return geo
 }
@@ -427,8 +426,8 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       const a = calm ? item.age * .4 : item.age, k = item.spin
       if (item.kind === 'speaker') o.rotation.set(.25 * Math.sin(a * 2.1), .5 * Math.sin(a * 1.6 + 1), .18 * Math.sin(a * 3))
       // Records tumble like thrown fruit: always readable, never edge-on.
-      else if (item.rot !== undefined) o.rotation.set(.38 * Math.sin(a * 1.7), .34 * Math.cos(a * 1.3), -item.rot * Math.PI / 180)
-      else o.rotation.set(.42 * Math.sin(a * 1.9 + k), .38 * Math.cos(a * 1.4 + k * 2), -(a * 2.3 + k * .7))
+      else if (item.rot !== undefined) o.rotation.set(.24 * Math.sin(a * 1.7), .22 * Math.cos(a * 1.3), -item.rot * Math.PI / 180)
+      else o.rotation.set(.26 * Math.sin(a * 1.9 + k), .24 * Math.cos(a * 1.4 + k * 2), -(a * 2.3 + k * .7))
     }
     for (const [id, entry] of live) if (!seen.has(id)) { scene.remove(entry.obj); live.delete(id) }
     for (const entry of live.values()) entry.obj.visible = !ended
