@@ -17,7 +17,7 @@ type Light = { x: number; y: number; r: number; color: string; glow: number }
 type Decal = { x: number; y: number; kind: string; rot: number; s: number }
 
 // Warm golden hour, not a dull night: a light violet veil keeps the lamps glowing without washing colours out.
-const NIGHT = 'rgba(70,28,56,0.14)'
+const NIGHT = 'rgba(70,28,56,0)' // no flat veil: it greyed every colour (MM33)
 const COMBO_CHEERS: Record<number, string> = { 10: '¡EN RACHA!', 25: '¡IMPARABLE!', 50: '¡LEYENDA!', 100: '¡MIKE&MONEY!' }
 const OUCH = ['¡AY!', '¡UF!', '¡EH!', '¡OYE!']
 const HONKS = ['¡PIII!', '¡MEEEC!', '¡PI-PI!', '¡APARTA!']
@@ -209,7 +209,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         for (let k = 0; k < d.length; k += 4) { r += d[k]; gg += d[k + 1]; b += d[k + 2] }
         const n = d.length / 4; r /= n; gg /= n; b /= n
         for (let k = 0; k < d.length; k += 4) {
-          let R = r + (d[k] - r) * 0.55, G = gg + (d[k + 1] - gg) * 0.55, B = b + (d[k + 2] - b) * 0.55
+          let R = r + (d[k] - r) * 0.4, G = gg + (d[k + 1] - gg) * 0.4, B = b + (d[k + 2] - b) * 0.4
           const l = 0.3 * R + 0.59 * G + 0.11 * B
           const sat = name === 'losa' || name === 'ladrillo' ? 0.95 : 0.72
           d[k] = l + (R - l) * sat; d[k + 1] = l + (G - l) * sat; d[k + 2] = l + (B - l) * sat
@@ -593,7 +593,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       const k = 1 / PROPS_PX_PER_UNIT
       ctx.globalAlpha = 0.3; ctx.drawImage(soft('#000000', 0.7), x - (c.axis === 'h' ? 80 : 36), y - (c.axis === 'h' ? 14 : 70), c.axis === 'h' ? 160 : 72, c.axis === 'h' ? 48 : 150); ctx.globalAlpha = 1
       ctx.save(); ctx.translate(x, y + bounce); if (c.axis === 'h' && c.dir < 0) ctx.scale(-1, 1)
-      ctx.drawImage(propsImg, p.x, p.y, p.w, p.h, -p.ax * k, -p.ay * k, p.w * k, p.h * k); ctx.restore()
+      ctx.drawImage(propsEnv, p.x, p.y, p.w, p.h, -p.ax * k, -p.ay * k, p.w * k, p.h * k); ctx.restore()
       return
     }
     blit(baked(`car|${madrid ? 1 : 0}|${c.look}|${c.axis}|${c.dir}`, 180, 180, 88, 88, () => { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); if (c.axis === 'v') ctx.roundRect(-30 + 6, -76 + 8, 60, 152, 18); else ctx.roundRect(-76 + 6, -30 + 8, 152, 60, 18); ctx.fill(); carArt(madrid, c.look, c.axis, c.dir) }), x, y + bounce)
@@ -696,6 +696,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       parks(g, x0, y0, x1, y1)
       if (block) { streets(g, x0, y0, x1, y1); streetNames(g, x0, y0, x1, y1) }
       if (macro) { ctx.fillStyle = macro; ctx.fillRect(x0, y0, x1 - x0, y1 - y0) }
+      // Cool, quiet backdrop: a plum multiply pushes the paving back so characters carry the colour.
+      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = madrid0 ? 'rgba(120,104,140,0.38)' : 'rgba(110,100,130,0.42)'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalCompositeOperation = 'source-over'
     }
     buildings(g, cx, cy, vw, vh)
     // Kerb around the map.
@@ -862,6 +864,22 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   // 3D toon street furniture (scripts/mike-money-3d/build_props.py). The props were modelled at these sizes;
   // any other size, the walls and anything missing keep the 2D drawing.
   const propsImg = new Image(); propsImg.decoding = 'async'; propsImg.src = PROPS_URL
+  // Scenery budget: buildings, stalls and cars are drawn from a calmer copy (less saturation, a touch darker),
+  // so full colour is kept for Mike, the zombis and the money. Built once when the atlas loads.
+  let propsEnv: HTMLImageElement | HTMLCanvasElement = propsImg
+  propsImg.addEventListener('load', () => {
+    try {
+      const c = document.createElement('canvas'); c.width = propsImg.naturalWidth; c.height = propsImg.naturalHeight
+      const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(propsImg, 0, 0)
+      const px = x.getImageData(0, 0, c.width, c.height), d = px.data
+      for (let i = 0; i < d.length; i += 4) {
+        if (!d[i + 3]) continue
+        const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]
+        d[i] = (l + (d[i] - l) * 0.62) * 0.94; d[i + 1] = (l + (d[i + 1] - l) * 0.62) * 0.94; d[i + 2] = (l + (d[i + 2] - l) * 0.62) * 0.97
+      }
+      x.putImageData(px, 0, 0); propsEnv = c; groundDirty = true
+    } catch { propsEnv = propsImg }
+  })
   const PROP_SIZE: Record<string, string> = { farola: 'c12', farolillo: 'c12', arbol: 'c12', fuente: 'c70', estatua: 'c46', pagoda: 'c60', terraza: 'r90x60', kiosco: 'r90x60', metro: 'r160x70', puerta: 'r50x50', bicis: 'r100x36', alcala: 'r220x46', cibeles: 'c70', churreria: 'r90x60', ratonperez: 'r60x40', chimeneas: 'r140x56', cielo: 'c92', leon: 'c16', baozi: 'r90x60', dragones: 'r230x30', reloj: 'r216x44', estanque: 'c100', cristal: 'r130x76', debod: 'r150x44', felipe: 'c20', bocata: 'r90x60', rastro: 'r90x60', tiananmen: 'r216x44', tambor: 'r100x52', houhai: 'c90', siheyuan: 'r76x36', mahjong: 'c26', tanghulu: 'r52x28', rickshaw: 'r56x30', casa_m1: 'r170x50', casa_m2: 'r170x50', casa_m3: 'r170x50', casa_p1: 'r170x50', casa_p2: 'r170x50', casa_p3: 'r170x50' }
   const PROP_SHADOW: Record<string, number> = { farola: 12, farolillo: 10, arbol: 30, fuente: 76, estatua: 50, pagoda: 70, terraza: 52, kiosco: 52, metro: 86, puerta: 34, bicis: 52, alcala: 120, cibeles: 76, churreria: 52, ratonperez: 34, chimeneas: 80, cielo: 98, leon: 18, baozi: 52, dragones: 120, reloj: 118, estanque: 104, cristal: 74, debod: 80, felipe: 22, bocata: 52, rastro: 52, tiananmen: 118, tambor: 60, houhai: 94, siheyuan: 42, mahjong: 28, tanghulu: 30, rickshaw: 30, casa_m1: 100, casa_m2: 100, casa_m3: 100, casa_p1: 100, casa_p2: 100, casa_p3: 100 }
   function prop3d(o: Obstacle) {
@@ -874,7 +892,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (!(s > 0.5 && s < 2.5)) return false
     const gx = o.kind === 'circle' ? o.x : o.x + o.w / 2, gy = o.kind === 'circle' ? o.y : o.y + o.h / 2, k = s / PROPS_PX_PER_UNIT
     shadow(gx + 4 * s, gy + 4 * s, (PROP_SHADOW[o.look] ?? 20) * s)
-    ctx.drawImage(propsImg, p.x, p.y, p.w, p.h, gx - p.ax * k, gy - p.ay * k, p.w * k, p.h * k)
+    ctx.drawImage(propsEnv, p.x, p.y, p.w, p.h, gx - p.ax * k, gy - p.ay * k, p.w * k, p.h * k)
     return true
   }
   /** A small 3D item from the props atlas, `w` game units wide, anchored at its base. False until the atlas loads. */

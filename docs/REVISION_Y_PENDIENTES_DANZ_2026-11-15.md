@@ -1260,3 +1260,15 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** botones superiores de 40 px (por debajo de los 44 recomendados para dedo, por encima de 36).
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, capturas antes/después. Auditoría CPU ×4: Madrid 41–45 fps, Pekín 43–46 fps; la versión anterior medida en el mismo momento dio 45/46, así que la diferencia entra en el ruido. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM32.
+
+### MM33 · MIKE&MONEY · tres revisores sobre la "elegancia" y paso 1: etalonaje y suelo (19/12/2026)
+- **Petición:** «Me preocupa la parte gráfica. Como que no lo veo elegante… Pásaselo a 3 diseñadores gráficos y ingenieros de desarrollo gráfico simulados profesionales y externos y dime qué podemos mejorar».
+- **Revisión:** director de arte, diseñador de UI/marca e ingeniero de gráficos (simulados, por separado). Coinciden en: suelo dominante, demasiados colores con la misma fuerza, sin jerarquía de valores (velo violeta), estilos de contorno mezclados y tipografía/HUD con aire de web. Informe y plan en `/mnt/project-files/mike-money/elegancia-3-revisores.md`.
+- **Antes:** capa de noche plana `rgba(70,28,56,0.14)` sobre toda la imagen; pavimento al 55 % de contraste; decorado y coches con la misma saturación que los personajes.
+- **Cambio (paso 1 del plan):**
+  - Sin velo plano de noche (las luces, la viñeta y el bloom siguen).
+  - Pavimento al 40 % de contraste y una capa ciruela en `multiply` que lo empuja hacia atrás.
+  - Copia "calmada" del atlas de decorado (saturación 62 %, algo más oscura) para edificios, puestos, monumentos y coches; billetes, agua, caja y personajes conservan su color.
+- **Riesgos:** la copia calmada se genera al cargar (una vez, ~3 Mpx); si falla, se usa el atlas original.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid ~55 fps, Pekín ~52 fps) y capturas antes/después. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM33.
