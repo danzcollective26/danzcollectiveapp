@@ -70,5 +70,6 @@ Petición del propietario: «mejorar gráficamente Groove Ninja; el modo Scratch
 - **Scratch en esmalte (15/12)**: las flechas que suben dejan los pasteles de etiqueta y pasan a esmalte cálido por dirección (← ámbar, ↓ ladrillo, ↑ crema, → oliva) con canto de latón, en 3D y en SVG; los textos PERFECTO y BIEN salen en latón y crema.
 - **Discos y etiquetas (15/12)**: la oleada de pareja estrecha separa los discos 124 (antes 96, se solapaban); el acople rojo elige el lado sin discos de esa oleada. Las etiquetas bajo cada disco son plaquitas de latón: los normales solo llevan su número (1–4, el del teclado) y los especiales una palabra corta (ORO ×3, HIELO, SPLIT DISC…). El cruce de dos discos de la oleada 6 sigue siendo intencionado.
 - **Discos planos (16/12)**: canto del vinilo 1,6 (antes 4,2) con bisel mínimo, inclinación máxima ~15° (antes ~24°) y etiqueta sin brillo blanco; ya no parecen abombados.
+- **Tablero plano (19/12)**: fondo `dojo-board-flat.webp` con tablas rectas (antes en abanico) y luz pareja; viñeteado más suave.
 
 Sin dependencias nuevas, DANZPOINTS, pagos ni cambios en portadas aprobadas. Assets precacheados para el ensayo sin conexión (~400 KB en total).
