@@ -1,8 +1,17 @@
-import { ARENA_COLS, ARENA_ROWS, ROUND_MS, cellAt, placeBomb, stepArena, type Arena, type Direction } from './engine.ts'
+import { ARENA_COLS, ARENA_ROWS, cellAt, closingAt, doorClosed, ghostLanding, isSolid, onRing, placeBomb, roundMsOf, stepArena, type Arena, type Direction } from './engine.ts'
 
-export type ArenaBot = { nextThink: number }
-export type BotDecision = { brain: ArenaBot; direction: Direction | null; drop: boolean }
-export const createArenaBot = (): ArenaBot => ({ nextThink: 0 })
+export type BotLevel = 'easy' | 'normal' | 'hard'
+export type ArenaBot = { nextThink: number; level?: BotLevel }
+/** drop places a disc; act asks the action button for a ghost throw or a remote detonation. */
+export type BotDecision = { brain: ArenaBot; direction: Direction | null; drop: boolean; act?: 'throw' | 'detonate' }
+export const createArenaBot = (level: BotLevel = 'normal'): ArenaBot => level === 'normal' ? { nextThink: 0 } : { nextThink: 0, level }
+export const BOT_LEVELS: { id: BotLevel; name: string; note: string }[] = [
+  { id: 'easy', name: 'BECARIO', note: 'Piensa despacio y a veces se le olvida el disco.' },
+  { id: 'normal', name: 'ENCARGADO', note: 'La crew de siempre: prudente y con ganas.' },
+  { id: 'hard', name: 'JEFE DE SALA', note: 'Reacciona rápido, persigue y usa el mando.' },
+]
+const THINK: Record<BotLevel, number> = { easy: 380, normal: 140, hard: 90 }
+const AGGRESSION: Record<BotLevel, number> = { easy: 1, normal: 3, hard: 4.5 }
 const HORIZON = 2800, MOVE = 180, MARGIN = 100
 const moves: [Direction | null, number, number][] = [['left', -1, 0], ['up', 0, -1], ['right', 1, 0], ['down', 0, 1], [null, 0, 0]]
 type Forecast = { frames: { time: number; state: Arena }[]; danger: number[][]; end: number }
@@ -12,12 +21,15 @@ type Route = { cell: number; tick: number; first: Direction | null }
  * Spectators sit on indestructible corner speakers so a simulated death cannot
  * stop the projection. Their positions do not change the field's physics. */
 function forecast(state: Arena): Forecast {
-  let future: Arena = { ...state, players: [{ ...state.players[0], x: 0, y: 0, alive: true }, { ...state.players[1], x: ARENA_COLS - 1, y: ARENA_ROWS - 1, alive: true }] }
+  const spectator = (id: 0 | 1, x: number, y: number) => ({ ...state.players[id], x, y, alive: true, ghost: false, curse: null, slide: null })
+  let future: Arena = { ...state, players: [spectator(0, 0, 0), spectator(1, ARENA_COLS - 1, ARENA_ROWS - 1)] }
   const frames = [{ time: state.elapsed, state: future }]
   const danger: number[][] = Array.from({ length: ARENA_COLS * ARENA_ROWS }, () => [])
   const record = () => { for (const blast of future.blasts) danger[blast.cell]?.push(future.elapsed) }
   record()
-  const end = Math.min(state.elapsed + HORIZON, ROUND_MS)
+  const end = Math.min(state.elapsed + HORIZON, roundMsOf(state))
+  // Cells the cleaning crew will close inside the horizon are lethal from that moment on.
+  for (let cell = 0; cell < danger.length; cell++) { const at = closingAt(state, cell); if (at <= end + 400) for (let t = Math.max(at, state.elapsed); t <= end + 400; t += 200) danger[cell].push(t) }
   while (future.phase === 'playing' && future.elapsed < end) {
     future = stepArena(future, [null, null], Math.min(100, end - future.elapsed))
     frames.push({ time: future.elapsed, state: future }); record()
@@ -48,11 +60,25 @@ function routes(state: Arena, f: Forecast): Route[] {
       const cell = cellAt(x, y), tick = node.tick + 1, time = state.elapsed + tick * MOVE, field = at(f, time)
       const key = tick * ARENA_COLS * ARENA_ROWS + cell
       if (settled.has(key) || cell === rival || field.tiles[cell] !== 0) continue
+      // Lockers and closed doors make a one-cell route a lie; plan around them.
+      if (cell !== start && (state.features?.[cell]?.kind === 'tele' || doorClosed(field, cell, time) || doorClosed(field, cell, time + MOVE))) continue
       if (field.bombs.some(b => cellAt(b.x, b.y) === cell) && !(cell === node.cell && cell === start)) continue
       // The next movement happens now; it cannot enter a currently blocked tile.
       if (node.tick === 0 && cell !== start && (state.tiles[cell] !== 0 || state.bombs.some(b => cellAt(b.x, b.y) === cell))) continue
       if (!safe(f, cell, node.tick === 0 ? state.elapsed : time - MOVE, time + MOVE)) continue
-      settled.add(key); queue.push({ cell, tick, first: node.tick === 0 ? direction : node.first })
+      // Wet floor: entering it means sliding on until something stops you, so plan the whole slide.
+      let end = cell, slideSafe = true
+      if (direction && state.features?.[cell]?.kind === 'ice') for (let guard = 0; guard < 10; guard++) {
+        const nx = end % ARENA_COLS + dx, ny = Math.floor(end / ARENA_COLS) + dy, n = cellAt(nx, ny)
+        if (nx < 0 || ny < 0 || nx >= ARENA_COLS || ny >= ARENA_ROWS || field.tiles[n] !== 0 || n === rival || field.bombs.some(b => cellAt(b.x, b.y) === n)) break
+        if (!safe(f, n, time - MOVE, time + MOVE)) { slideSafe = false; break }
+        end = n
+        if (state.features?.[n]?.kind !== 'ice') break
+      }
+      if (!slideSafe) continue
+      const endKey = tick * ARENA_COLS * ARENA_ROWS + end
+      if (end !== cell && settled.has(endKey)) continue
+      settled.add(key); settled.add(endKey); queue.push({ cell: end, tick, first: node.tick === 0 ? direction : node.first })
     }
   }
   return result
@@ -62,37 +88,72 @@ function usefulDisc(state: Arena) {
   const p = state.players[1], rival = state.players[0]
   for (const [, dx, dy] of moves.slice(0, 4)) for (let d = 1; d <= p.range; d++) {
     const x = p.x + dx * d, y = p.y + dy * d, tile = state.tiles[cellAt(x, y)]
-    if (x < 0 || y < 0 || x >= ARENA_COLS || y >= ARENA_ROWS || tile === 1) break
+    if (x < 0 || y < 0 || x >= ARENA_COLS || y >= ARENA_ROWS || isSolid(tile)) break
     if (tile === 2 || (rival.x === x && rival.y === y)) return true
     if (state.bombs.some(b => b.x === x && b.y === y)) break
   }
   return false
 }
 
-function routeValue(state: Arena, route: Route) {
+function routeValue(state: Arena, route: Route, aggression = 3) {
   const x = route.cell % ARENA_COLS, y = Math.floor(route.cell / ARENA_COLS), rival = state.players[0]
   const crates = moves.slice(0, 4).filter(([, dx, dy]) => state.tiles[cellAt(x + dx, y + dy)] === 2).length
   const pickup = state.pickups.some(p => p.cell === route.cell && p.readyAt <= state.elapsed + route.tick * MOVE)
-  return -3 * (Math.abs(x - rival.x) + Math.abs(y - rival.y)) + crates * 5 + (pickup ? 18 : 0) - route.tick * 1.2
+  const target = rival.alive ? rival : { x: 5, y: 4 }
+  return -aggression * (Math.abs(x - target.x) + Math.abs(y - target.y)) + crates * 5 + (pickup ? 18 : 0) - route.tick * 1.2
 }
 
 /** Local deterministic opponent: no network, hidden inputs or special physics.
  * Re-plan at movement cadence; never run a path search every rendered frame. */
 export function thinkArenaBot(state: Arena, brain: ArenaBot, delta = 0): BotDecision {
   const idle = { brain, direction: null, drop: false }
-  if (state.phase !== 'playing' || !state.players[1].alive || state.elapsed < brain.nextThink || state.elapsed + delta < state.players[1].nextMove) return idle
-  const next = { nextThink: state.elapsed + 140 }
-  const f = forecast(state), p = state.players[1], cell = cellAt(p.x, p.y), choices = routes(state, f)
+  const p = state.players[1], level = brain.level ?? 'normal'
+  if (state.phase !== 'playing' || state.elapsed < brain.nextThink || state.elapsed + delta < p.nextMove) return idle
+  if (p.ghost) return ghostThink(state, brain, level)
+  if (!p.alive) return idle
+  const next: ArenaBot = level === 'normal' ? { nextThink: state.elapsed + THINK.normal } : { nextThink: state.elapsed + THINK[level], level }
+  // A hangover that inverts the controls is answered by inverting the plan.
+  const steer = (direction: Direction | null) => direction && p.curse?.kind === 'invert' && state.features?.[cellAt(p.x, p.y)]?.kind !== 'ice' ? ({ up: 'down', down: 'up', left: 'right', right: 'left' } as const)[direction] : direction
+  const f = forecast(state), cell = cellAt(p.x, p.y), choices = routes(state, f)
   // Escape takes priority over attacking or collecting an upgrade.
-  if (!safe(f, cell, state.elapsed, f.end)) return { brain: next, direction: choices[0]?.first ?? null, drop: false }
-  if (usefulDisc(state)) {
+  if (!safe(f, cell, state.elapsed, f.end)) return { brain: next, direction: steer(choices[0]?.first ?? null), drop: false }
+  if (level !== 'easy' && p.remote && state.bombs.some(b => b.owner === 1 && b.remote)) {
+    const fired: Arena = { ...state, bombs: state.bombs.map(b => b.owner === 1 && b.remote ? { ...b, due: state.elapsed } : b) }
+    const ff = forecast(fired), rival = state.players[0]
+    if (safe(ff, cell, state.elapsed, ff.end) && rival.alive && !safe(ff, cellAt(rival.x, rival.y), state.elapsed, state.elapsed + 700)) return { brain: next, direction: null, drop: false, act: 'detonate' }
+  }
+  const forgetful = level === 'easy' && Math.floor(state.elapsed / 400) % 3 === 0
+  if (!forgetful && usefulDisc(state)) {
     const armed = placeBomb(state, 1)
     if (armed !== state) {
       const escape = routes(armed, forecast(armed)).find(r => r.first !== null && r.tick * MOVE < 1600)
-      if (escape) return { brain: next, direction: escape.first, drop: true }
+      if (escape) return { brain: next, direction: steer(escape.first), drop: true }
     }
   }
   let best = choices[0]
-  for (const choice of choices) if (!best || routeValue(state, choice) > routeValue(state, best)) best = choice
-  return { brain: next, direction: best?.first ?? null, drop: false }
+  for (const choice of choices) if (!best || routeValue(state, choice, AGGRESSION[level]) > routeValue(state, best, AGGRESSION[level])) best = choice
+  return { brain: next, direction: steer(best?.first ?? null), drop: false }
+}
+
+/** From the stands: walk the border to the seat whose throw lands nearest the rival, then throw. */
+function ghostThink(state: Arena, brain: ArenaBot, level: BotLevel): BotDecision {
+  const p = state.players[1], rival = state.players[0]
+  const next: ArenaBot = level === 'normal' ? { nextThink: state.elapsed + THINK.normal } : { nextThink: state.elapsed + THINK[level], level }
+  const start = cellAt(p.x, p.y), dist = new Map([[start, 0]]), from = new Map<number, Direction | null>([[start, null]]), queue = [start]
+  const steps: [Direction, number, number][] = [['left', -1, 0], ['up', 0, -1], ['right', 1, 0], ['down', 0, 1]]
+  while (queue.length) {
+    const c = queue.shift()!, x = c % ARENA_COLS, y = Math.floor(c / ARENA_COLS)
+    for (const [d, dx, dy] of steps) { const n = cellAt(x + dx, y + dy); if (onRing(x + dx, y + dy) && !dist.has(n)) { dist.set(n, dist.get(c)! + 1); from.set(n, from.get(c) ?? d); queue.push(n) } }
+  }
+  let best: { cell: number; score: number } | null = null
+  for (const [cell, d] of dist) {
+    const seat: Arena = { ...state, players: [rival, { ...p, x: cell % ARENA_COLS, y: Math.floor(cell / ARENA_COLS) }] }
+    const land = ghostLanding(seat, 1)
+    if (land === null) continue
+    const score = (Math.abs(land % ARENA_COLS - rival.x) + Math.abs(Math.floor(land / ARENA_COLS) - rival.y)) * 4 + d
+    if (!best || score < best.score) best = { cell, score }
+  }
+  if (!best) return { brain: next, direction: null, drop: false }
+  if (best.cell === start) return state.bombs.some(b => b.owner === 1) ? { brain: next, direction: null, drop: false } : { brain: next, direction: null, drop: false, act: 'throw' }
+  return { brain: next, direction: from.get(best.cell) ?? null, drop: false }
 }
