@@ -366,3 +366,11 @@
 .hs-ask button:disabled{background:#2d2a33;color:#8f8a96!important}
 .hs-ask.is-claimed,.hs-ask.is-failed{opacity:.55;border-color:#2d2a33;background:#141217}
 .hs-ask-end{color:#a6a1ad}
+
+/* puestos: icono propio del espacio y estado en una chapita */
+.hs-row-ic{position:relative}
+.hs-row-badge{position:absolute;right:-5px;bottom:-5px;display:grid;place-items:center;width:18px;height:18px;border-radius:6px;background:#d9ff6b;box-shadow:0 0 0 2px #141217;font-style:normal}
+.hs-row-ic.is-wrench .hs-row-badge{background:#ff6b6b}
+.hs-row-ic.is-bolt .hs-row-badge{background:#6ad7ff}
+/* cabeceras de las hojas con icono */
+.hs-sheet header h3{display:flex;align-items:center;gap:8px}

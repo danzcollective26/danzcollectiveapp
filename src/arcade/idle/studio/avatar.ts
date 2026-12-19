@@ -73,7 +73,8 @@ export function specForName(name: string, extra: Partial<AvatarSpec> = {}): Avat
   const accs: Accessory[][] = [[], ["cap"], ["glasses"], ["headphones"], ["beanie"], [], ["beard"], ["glasses", "beard"]]
   return {
     skin: SKINS[h % SKINS.length]!,
-    hair: HAIRS[(h >>> 3) % HAIRS.length]!,
+    // el equipo sale de los 5 primeros tonos: así no cambia su aspecto si se añaden colores
+    hair: HAIRS[(h >>> 3) % 5]!,
     cut: (h >>> 6) % 3,
     gender: (h >>> 9) % 2,
     shirt: NPC_SHIRTS[(h >>> 11) % NPC_SHIRTS.length]!,

@@ -176,3 +176,9 @@ Cada día de lunes a viernes que se abre el estudio suma +10 % al Finde DANZ (ba
 - **Pedido del día:** cada día alguien del equipo (Luitzmi en Música, Roncero en Moda, Cosa en Vídeo, Mike en Los Primos, León en Sello) pide de 6 a 16 piezas de su puesto. Se acepta en Tareas y desde ese momento hay 20 minutos; cuentan las piezas de ese puesto que se cobran en Envíos. Premio: tres veces una tarea del día, en Loops. Si se pasa el plazo, se pierde y al día siguiente hay otro.
 - **Recuerdos de gira:** tres por local (Estudio, Ibiza, Sótano, Azotea), 12 en total. Se ganan al llegar a Nv 10, 25 y 50 en cualquier puesto mientras estás en ese local. Se ven en Estudio, debajo de la colección. Logro nuevo: «Consigue 4 recuerdos de gira» (obliga a salir de gira al menos una vez).
 - Nada de esto da DANZPOINTS.
+
+### Repaso de diseño (dic 2026)
+- Puestos: cada espacio lleva su propio icono (disco, camiseta, claqueta, trofeo, sello, sofá, escudo, caja, regalo) y el estado va en una chapita (⬆ mejora pagable, llave roto, rayo trabajando).
+- Cabeceras de las hojas con icono.
+- Candado dibujado en píxeles en vez de emoji en las etiquetas de espacios cerrados; las píldoras ya no se salen por el borde de la pantalla.
+- Pelo: nuevo tono platino. El equipo sigue usando los 5 tonos de siempre.

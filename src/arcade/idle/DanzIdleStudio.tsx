@@ -92,6 +92,8 @@ import "./studio/studio.css"
 
 const SOUND = new StudioSound()
 const PIECE_ICON: Record<string, IconName> = { music: "disc", fashion: "tee", video: "clap", print: "trophy", sello: "stamp" }
+/** Icono propio de cada espacio en la lista de Puestos. */
+const STATION_ICON: Record<string, IconName> = { ...PIECE_ICON, sala: "sofa", seguridad: "shield", envios: "box", cocina: "gift" }
 const TASK_ICON: Record<string, IconName> = { make: "box", pack: "gift", rat: "rat", upgrade: "up" }
 const thumbs = new Map<string, string>()
 /** Miniatura del adorno a partir de su sprite. */
@@ -1284,7 +1286,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
 
         {sheet === "puestos" && (
           <div className="hs-sheet" role="dialog" aria-label="Puestos del estudio">
-            <header><h3>Puestos</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
+            <header><h3><PixelIcon name="up" size={20} />Puestos</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
             <ul className="hs-list">
               {IDLE_CONFIG.stations.map((item) => {
                 const p = state.stations[item.id]
@@ -1295,7 +1297,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 const top = lv >= item.maxLevel
                 const price = isOpen && !top ? levelCost(item, lv) : 0
                 const ready = isOpen && !top && !broken && state.currency >= price
-                const icon: IconName = !isOpen ? "lock" : broken ? "wrench" : ready ? "up" : busy ? "bolt" : "star"
+                const icon: IconName = !isOpen ? "lock" : STATION_ICON[item.id] ?? "star"
+                const badge: IconName | null = !isOpen ? null : broken ? "wrench" : ready ? "up" : busy ? "bolt" : null
                 return (
                   <li key={item.id}>
                     <button
@@ -1309,7 +1312,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                         if (canvas) ctl.lookAt(item.id, canvas.clientWidth, canvas.clientHeight)
                       }}
                     >
-                      <span className={`hs-row-ic is-${icon}`}><PixelIcon name={icon} size={18} /></span>
+                      <span className={`hs-row-ic ${badge ? `is-${badge}` : ""}`}><PixelIcon name={icon} size={20} />{badge ? <i className="hs-row-badge"><PixelIcon name={badge} size={11} /></i> : null}</span>
                       <span className="hs-row-main">
                         <strong>{item.name}{isOpen ? <small> Nv {lv}/{item.maxLevel}</small> : null}</strong>
                         {isOpen ? (
@@ -1330,7 +1333,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
 
         {sheet === "mono" && (
           <div className="hs-sheet" role="dialog" aria-label="Seguridad">
-            <header><h3>Seguridad</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
+            <header><h3><PixelIcon name="shield" size={20} />Seguridad</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
             {!state.stations.seguridad?.unlocked ? (
               <p className="hs-summary hs-product"><PixelIcon name="rat" size={16} />Toca la rata antes de que llegue a un puesto · <PixelIcon name="shield" size={16} />Mono llega con Música Nv 12</p>
             ) : (
@@ -1357,7 +1360,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         )}
         {sheet === "tareas" && (
           <div className="hs-sheet" role="dialog" aria-label="Tareas del día">
-            <header><h3>Tareas del día</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
+            <header><h3><PixelIcon name="check" size={20} />Tareas del día</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
             <p className="hs-summary hs-product"><PixelIcon name="clock" size={14} />Nuevas cada día a medianoche</p>
             {(() => {
               const days = streakDays(meta, new Date())
@@ -1434,7 +1437,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
 
         {sheet === "estudio" && (
           <div className="hs-sheet" role="dialog" aria-label="Tu estudio">
-            <header><h3>{meta.tours ? `De gira · ${venueFor(meta.tours).name}` : "Tu estudio"}</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
+            <header><h3><PixelIcon name="star" size={20} />{meta.tours ? `De gira · ${venueFor(meta.tours).name}` : "Tu estudio"}</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
             <h4 className="hs-sub">Color de pared</h4>
             <div className="hs-walls" role="group" aria-label="Color de pared">
               {WALLS.map((w, i) => (

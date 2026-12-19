@@ -786,13 +786,17 @@ export class StudioController {
       const c = this.toScreen(zone.x + zone.w / 2, zone.y + zone.d / 2, 0, scale)
       if (level <= 0) {
         if (this.door?.zoneId === zone.id) {
-          pill(ctx, c.x, c.y - 8, `🔒 ${zone.name.toUpperCase()}`, "#1b1b1f", "#f2c230", 11)
+          pill(ctx, c.x, c.y - 8, zone.name.toUpperCase(), "#1b1b1f", "#f2c230", 11, true)
           pill(ctx, c.x, c.y + 14, `con ${this.door.text}`, "#101011e6", "#e9e4d8", 10)
         } else {
           ctx.globalAlpha = 0.55
           ctx.font = "900 10px system-ui, sans-serif"
           ctx.fillStyle = "#bdb7c6"
-          ctx.fillText(`🔒 ${zone.name.toUpperCase()}`, c.x, c.y)
+          const label = zone.name.toUpperCase()
+          const lw = ctx.measureText(label).width
+          lockIcon(ctx, c.x - lw / 2 - 6, c.y, "#bdb7c6")
+          ctx.fillStyle = "#bdb7c6"
+          ctx.fillText(label, c.x + 4, c.y)
           ctx.globalAlpha = 1
         }
       } else if (overview || (zone.id === this.selected && zone.id !== this.currentZone)) {
@@ -944,9 +948,26 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath()
 }
 
-function pill(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, bg: string, fg: string, size: number) {
+/** Candado pixel de 7×8, centrado en (x, y). */
+function lockIcon(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
+  const l = Math.round(x - 3.5)
+  const t = Math.round(y - 4)
+  ctx.fillStyle = color
+  ctx.fillRect(l + 1, t, 5, 1)
+  ctx.fillRect(l + 1, t, 1, 4)
+  ctx.fillRect(l + 5, t, 1, 4)
+  ctx.fillRect(l, t + 3, 7, 5)
+  ctx.fillStyle = "#101011"
+  ctx.fillRect(l + 3, t + 5, 1, 2)
+}
+
+/** Píldora de texto; no se sale de la pantalla aunque el espacio quede en el borde. */
+function pill(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, bg: string, fg: string, size: number, lock = false) {
   ctx.font = `900 ${size}px system-ui, sans-serif`
-  const w = ctx.measureText(text).width + 14
+  const extra = lock ? 12 : 0
+  const w = ctx.measureText(text).width + 14 + extra
+  const vw = ctx.canvas.clientWidth || Infinity
+  x = Math.max(w / 2 + 6, Math.min(vw - w / 2 - 6, x))
   ctx.fillStyle = bg
   roundRect(ctx, x - w / 2, y - size * 0.9, w, size * 1.8, size * 0.9)
   ctx.fill()
@@ -954,7 +975,9 @@ function pill(ctx: CanvasRenderingContext2D, x: number, y: number, text: string,
   ctx.lineWidth = 1.5
   ctx.stroke()
   ctx.fillStyle = fg
-  ctx.fillText(text, x, y + 0.5)
+  if (lock) lockIcon(ctx, x - w / 2 + 12, y, fg)
+  ctx.fillStyle = fg
+  ctx.fillText(text, x + extra / 2, y + 0.5)
 }
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number) {
