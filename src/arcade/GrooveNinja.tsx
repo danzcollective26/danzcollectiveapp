@@ -35,12 +35,12 @@ function DirectionCue({ disc, game }: { disc: GrooveDisc; game: GrooveState }) {
   const next = disc.sequence === game.cutSequence?.id && disc.step === game.cutSequence?.next
   return <g className="gn-direction-cue" data-next={next}>
     <title>{`Disco ${(disc.step ?? 0) + 1}: cortar hacia ${cue?.label ?? 'la flecha'}${next ? ', siguiente' : ''}`}</title>
-    <circle r="60" fill="none" stroke={next ? '#e8ff93' : '#fff2cc'} strokeWidth={next ? 5 : 2} strokeDasharray={next ? undefined : '4 6'}/>
+    <circle r="60" fill="none" stroke={next ? '#ffd27a' : '#fff2cc'} strokeWidth={next ? 5 : 2} strokeDasharray={next ? undefined : '4 6'}/>
     <g transform={`rotate(${cue?.angle ?? (disc.axis === 'x' ? 0 : 90)})`}>
       <path d="M-35 0H35M16-18 35 0 16 18" fill="none" stroke="#151b18" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round"/>
       <path d="M-35 0H35M16-18 35 0 16 18" fill="none" stroke="#fff4d0" strokeWidth="7" strokeLinejoin="round" strokeLinecap="round"/>
     </g>
-    {disc.step !== undefined && <g transform="translate(-43 -43)"><circle r="19" fill={next ? '#e8ff93' : '#e9debf'} stroke="#15211b" strokeWidth="3"/><text y="7" textAnchor="middle" fill="#15211b" fontSize="23" fontWeight="900">{disc.step + 1}</text></g>}
+    {disc.step !== undefined && <g transform="translate(-43 -43)"><circle r="19" fill={next ? '#ffd27a' : '#e9debf'} stroke="#2a1206" strokeWidth="3"/><text y="7" textAnchor="middle" fill="#2a1206" fontSize="23" fontWeight="900">{disc.step + 1}</text></g>}
   </g>
 }
 /** Scratch Session as an arcade dance pad: arrows climb to the marker row and you swipe their way on the pulse. */
@@ -67,7 +67,7 @@ function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: bool
   return <g className="gn-scratch gn-pad" data-turns={scratch.turns} data-pattern={scratch.pattern} data-target={target} data-dir={step.dir} data-live={live}>
     <g transform="translate(320 100)">
       <text y="7" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="22" fontWeight="900" letterSpacing="2">{pattern.name} · {scratch.turns + 1}/{pattern.steps.length}</text>
-      {warmup && <g transform="translate(0 30)"><rect x="-118" y="-13" width="236" height="26" rx="13" fill="#2c4a1c" stroke="#2a1206" strokeWidth="3"/><text y="5" textAnchor="middle" fill="#d9ff6b" fontSize="13" fontWeight="900" letterSpacing="1.5">CALENTAMIENTO · SIN PERDER VIDAS</text></g>}
+      {warmup && <g transform="translate(0 30)"><rect x="-118" y="-13" width="236" height="26" rx="13" fill="#5a2a10" stroke="#c89a4a" strokeWidth="3"/><text y="5" textAnchor="middle" fill="#ffd27a" fontSize="13" fontWeight="900" letterSpacing="1.5">CALENTAMIENTO · SIN PERDER VIDAS</text></g>}
     </g>
     {/* receptor row: carved markers that breathe with the beat */}
     {SWIPE_DIRECTIONS.map(dir => <g key={dir} className="gn-receptor" transform={`translate(${SWIPE_COLUMNS[dir]} ${SWIPE_RECEPTOR_Y}) scale(${1 + beatPulse * .06})`}>
@@ -410,7 +410,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             <radialGradient id="gn-light"><stop stopColor="#f4b650" stopOpacity=".18"/><stop offset="1" stopColor="#130a05" stopOpacity=".6"/></radialGradient>
             <linearGradient id="gn-metal" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#68655b"/><stop offset=".1" stopColor="#373932"/><stop offset=".18" stopColor="#181a18"/><stop offset="1" stopColor="#070b0a"/></linearGradient>
             <linearGradient id="gn-brass"><stop stopColor="#745022"/><stop offset=".3" stopColor="#f9d992"/><stop offset=".55" stopColor="#b07a30"/><stop offset=".8" stopColor="#efd29a"/><stop offset="1" stopColor="#6c461d"/></linearGradient>
-            <linearGradient id="gn-slash"><stop stopColor="#a7faff" stopOpacity="0"/><stop offset=".5" stopColor="#fff"/><stop offset="1" stopColor="#87f3ff"/></linearGradient>
+            <linearGradient id="gn-slash"><stop stopColor="#ffd9a8" stopOpacity="0"/><stop offset=".5" stopColor="#fff"/><stop offset="1" stopColor="#f0c86a"/></linearGradient>
             <pattern id="gn-grain" width="160" height="145" patternUnits="userSpaceOnUse"><path d="M0 1H160M0 144H160" stroke="#140b06" strokeWidth="4"/><path d="M0 5H160" stroke="#e1b27f" strokeOpacity=".17"/>{[18, 34, 63, 89, 114, 132].map((y, i) => <path key={y} d={`M-20 ${y}Q35 ${y - 12 - i} 85 ${y + 3}T180 ${y - 4}`} fill="none" stroke={i % 2 ? '#e4b781' : '#1c0d08'} strokeWidth={i % 2 ? '.7' : '1.3'} opacity=".2"/>)}<ellipse cx="93" cy="65" rx="28" ry="4" fill="none" stroke="#1a0c07" strokeOpacity=".22"/><path d="M20 5v135M22 5v135" stroke="#1d100a" strokeOpacity=".14"/></pattern>
             {GROOVE_COLORS.map((color, i) => <radialGradient key={color} id={`gn-halo-${i}`}><stop offset=".55" stopColor={color} stopOpacity=".55"/><stop offset="1" stopColor={color} stopOpacity="0"/></radialGradient>)}<radialGradient id="gn-halo-gold"><stop offset=".55" stopColor="#ffd76a" stopOpacity=".7"/><stop offset="1" stopColor="#ffd76a" stopOpacity="0"/></radialGradient>
             <linearGradient id="gn-progress"><stop stopColor="#ffe27a"/><stop offset="1" stopColor="#ff9a2e"/></linearGradient>
@@ -423,19 +423,19 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {/* G3D-A: the Blender booth is the static CSS background of .gn-board (not repainted each frame); no SVG floor over it. */}
           {flat && <rect width="640" height="760" fill="#0a0608" opacity=".2"/>}
           <ellipse cx="320" cy="355" rx="330" ry="280" fill={GROOVE_WEAPONS[game.weapon].color} opacity=".03"/>
-          <rect className="gn-stage-light" width="640" height="760" fill={stage === 1 ? '#c07431' : stage === 2 ? '#154d72' : '#692f65'} opacity=".07"/>
-          {stage > 1 && <g className="gn-stage-beams" opacity={stage === 3 ? .2 : .12} fill={stage === 3 ? '#f38be7' : '#71caff'}><path d="M20 0 120 0 420 650 240 650Z" transform={`rotate(${sway} 70 0)`}/><path d="M520 0 620 0 390 650 220 650Z" transform={`rotate(${-sway} 570 0)`}/></g>}
+          <rect className="gn-stage-light" width="640" height="760" fill={stage === 1 ? '#c07431' : stage === 2 ? '#a8551f' : '#8a2f1c'} opacity=".07"/>
+          {stage > 1 && <g className="gn-stage-beams" opacity={stage === 3 ? .2 : .12} fill={stage === 3 ? '#ff9a5a' : '#ffcf7a'}><path d="M20 0 120 0 420 650 240 650Z" transform={`rotate(${sway} 70 0)`}/><path d="M520 0 620 0 390 650 220 650Z" transform={`rotate(${-sway} 570 0)`}/></g>}
           {/* Groove v2 light show: a soft wash on every beat, stronger each stage. */}
-          {running && !calm && <rect className="gn-beat-wash" width="640" height="760" fill={stage === 1 ? '#f4b650' : stage === 2 ? '#71caff' : '#f38be7'} opacity={Math.pow(1 - beatPhase, 3) * (.025 + stage * .02)} pointerEvents="none"/>}
+          {running && !calm && <rect className="gn-beat-wash" width="640" height="760" fill={stage === 1 ? '#f4b650' : stage === 2 ? '#ffcf7a' : '#ff9a5a'} opacity={Math.pow(1 - beatPhase, 3) * (.025 + stage * .02)} pointerEvents="none"/>}
           {flat && running && game.mode !== 'cut' && <g className="gn-floor-lights" pointerEvents="none">{[80, 200, 320, 440, 560].map((x, i) => <ellipse key={x} cx={x} cy="636" rx="54" ry="9" fill={GROOVE_COLORS[(i + Math.floor(game.elapsed / game.beatMs)) % 4]} opacity={calm ? .12 : .08 + (i === Math.floor(game.elapsed / game.beatMs) % 5 ? .25 * (1 - beatPhase) : 0)}/>)}</g>}
           {game.freezeUntil > game.elapsed && !game.cutSequence && <g className="gn-freeze-effect"><rect x="19" y="80" width="602" height="575" rx="6" fill="#94edff" opacity=".14" stroke="#9eeaff" strokeWidth="4"/><text x="320" y="111" textAnchor="middle" fill="#c6f8ff" fontSize="19" fontWeight="900">❄ CÁMARA LENTA · {Math.ceil((game.freezeUntil - game.elapsed) / 1000)}s</text></g>}
           {game.mode === 'cut' && !game.cutSequence && game.freezeUntil <= game.elapsed && <text x="320" y="108" textAnchor="middle" fill="#efcf91" fontSize="16" fontWeight="900">{game.golds >= 3 ? '✓ RETO DORADO COMPLETO +750' : `RETO: 3 DORADOS · ${game.golds}/3 · BONUS +750`}</text>}
           {game.cutSequence && <g className="gn-cut-sequence" data-next={game.cutSequence.next} data-length={game.cutSequence.directions.length}>
-            <rect x="113" y="85" width="414" height="41" rx="7" fill="#12201d" stroke="#b9d67e"/>
-            <text x="320" y="113" textAnchor="middle" fill="#e8ff93" fontSize="23" fontWeight="900">{`EN ORDEN ${game.cutSequence.next + 1}/${game.cutSequence.directions.length} · ${game.cutSequence.directions.map((d, i) => i < game.cutSequence!.next ? '✓' : GROOVE_DIRECTIONS[d].arrow).join('  ')}`}</text>
+            <rect x="113" y="85" width="414" height="41" rx="7" fill="#2a1206" stroke="#c89a4a" strokeWidth="2"/>
+            <text x="320" y="113" textAnchor="middle" fill="#ffd27a" fontSize="23" fontWeight="900">{`EN ORDEN ${game.cutSequence.next + 1}/${game.cutSequence.directions.length} · ${game.cutSequence.directions.map((d, i) => i < game.cutSequence!.next ? '✓' : GROOVE_DIRECTIONS[d].arrow).join('  ')}`}</text>
           </g>}
           <g opacity="0" aria-hidden="true" transform="translate(320 350)"><circle r="159" fill="none" stroke="#ffe0a2" strokeWidth="3"/><circle r="148" fill="none" stroke="#ffe0a2"/><image href="/brand/danz-flower.svg" x="-70" y="-70" width="140" height="140"/><text y="115" textAnchor="middle" fill="#ffe0a2" fontSize="15" fontWeight="900" letterSpacing="7">SOUND DOJO</text></g>
-          {fever && <g className="gn-fever" pointerEvents="none"><rect x="9" y="9" width="622" height="742" rx="10" fill="none" stroke="#ff789f" strokeWidth="6" opacity={calm ? .7 : .4 + .55 * (1 - beatPhase)}/><text x="608" y="102" textAnchor="end" fill="#ff789f" stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900" letterSpacing="2">FEVER ×4</text></g>}
+          {fever && <g className="gn-fever" pointerEvents="none"><rect x="9" y="9" width="622" height="742" rx="10" fill="none" stroke="#f0a64a" strokeWidth="6" opacity={calm ? .7 : .4 + .55 * (1 - beatPhase)}/><text x="608" y="102" textAnchor="end" fill="#ffd27a" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900" letterSpacing="2">FEVER ×4</text></g>}
           <rect x="24" y="20" width="592" height="52" rx="14" fill="#2a1206" opacity=".78" stroke="#7a4520" strokeWidth="2"/>
           <text x="50" y="45" fill="#fff3dc" fontSize="15" fontWeight="900" letterSpacing="3">{STAGES[stage - 1]}</text>
           <text x="590" y="45" textAnchor="end" fill="#ffd23f" fontSize="16" fontWeight="900">0{stage} / 03</text>
@@ -474,7 +474,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
                 return i % 4 === 0 ? <text key={i} className="gn-music-note" transform={`translate(${x} ${y}) rotate(${i * 25 + age * 75})`} fill={spark.color} stroke="#1b1008" strokeWidth="2" paintOrder="stroke" fontSize="24" fontWeight="900">{i % 8 ? '♫' : '♪'}</text>
                   : flat && <polygon key={i} points="0,-9 7,5 -6,7" transform={`translate(${x} ${y}) rotate(${i * 47 + age * 540}) scale(${1.4 - age * .6})`} fill={i % 2 ? spark.color : '#1b1420'} stroke={i % 2 ? '#fff' : spark.color} strokeWidth="1.5"/>
               })}</g>
-              <text y={-52 - age * 70} transform={calm ? undefined : `scale(${1 + .35 * Math.max(0, 1 - age * 6)})`} textAnchor="middle" fill={spark.precise || spark.label === 'PERFECTO' ? '#ffd27a' : game.mode === 'scratch' && spark.label.startsWith('BIEN') ? '#f3e6c8' : spark.color} stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>
+              <text y={game.mode === 'scratch' && spark.y < 300 ? -40 - age * 24 : -52 - age * 70} transform={calm ? undefined : `scale(${1 + .35 * Math.max(0, 1 - age * 6)})`} textAnchor="middle" fill={spark.precise || spark.label === 'PERFECTO' ? '#ffd27a' : game.mode === 'scratch' && spark.label.startsWith('BIEN') ? '#f3e6c8' : spark.color} stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>
             </g>
           })}
           {hurtFade > 0 && <rect className="gn-hurt" width="640" height="760" fill="url(#gn-hurt)" opacity={(calm ? .4 : .8) * hurtFade} pointerEvents="none"/>}

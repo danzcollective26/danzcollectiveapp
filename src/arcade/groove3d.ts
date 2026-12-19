@@ -219,7 +219,9 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     const old = faceMats.get(skin)
     if (old) { old.map?.dispose(); old.roughnessMap?.dispose(); old.map = map; old.roughnessMap = roughnessMap; old.needsUpdate = true; return }
     faceMats.set(skin, new THREE.MeshPhysicalMaterial({ map, roughnessMap, roughness: 1, anisotropy: skin === 'ice' ? 0 : .5, anisotropyMap: anisotropyMap(), metalness: METAL[skin] ? .85 : 0,
-      clearcoat: METAL[skin] ? .4 : .75, clearcoatRoughness: .18, transparent: skin === 'ice', opacity: skin === 'ice' ? .92 : 1 }))
+      clearcoat: METAL[skin] ? .4 : .15, clearcoatRoughness: .18, specularIntensity: METAL[skin] ? 1 : .12,
+      // Black vinyl facing the key strip mirrored it whole and turned white: keep the studio as a sheen, not a mirror.
+      envMapIntensity: METAL[skin] ? 1 : .4, transparent: skin === 'ice', opacity: skin === 'ice' ? .92 : 1 }))
   })
   paintFaces(null)
   flower.onload = () => { if (!disposed) paintFaces(flower) }
