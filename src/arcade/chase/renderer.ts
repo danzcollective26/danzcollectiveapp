@@ -5,6 +5,13 @@ import { bakeCollectaCrew, skinTexture, type CollectaLook } from '../arena/crew'
 
 const DEFAULT_COLORS = [0xffd36e, 0x86e4dc]
 const color = (n: number) => '#' + n.toString(16).padStart(6, '0')
+/** Collecta 2.1: every chase map has its own floor, light and corner signs. */
+const MAP_LOOKS: Record<string, { tint: number; tintAlpha: number; rim: number; beam: number; zone: number; zoneLine: number; zoneText: string }> = {
+  club: { tint: 0x6a4418, tintAlpha: .3, rim: 0xf3c86b, beam: 0xf3c86b, zone: 0x3d2340, zoneLine: 0xd7a9e0, zoneText: 'VIP' },
+  ropero: { tint: 0x2a0710, tintAlpha: .6, rim: 0xd9a84a, beam: 0xffd98a, zone: 0x1a0509, zoneLine: 0xd9a84a, zoneText: 'TICKETS' },
+  cocina: { tint: 0x1d2326, tintAlpha: .6, rim: 0xff6a4a, beam: 0xdff6ff, zone: 0x5a1a14, zoneLine: 0xff9a7a, zoneText: 'OFFICE' },
+  parking: { tint: 0x101215, tintAlpha: .7, rim: 0xf2c94c, beam: 0x9fd8ff, zone: 0x1d3a5a, zoneLine: 0x9fd8ff, zoneText: 'P · CARGA' },
+}
 /** Static floor, cached head sprites and two moving graphics layers. */
 export function createChaseRenderer(parent: HTMLElement, read: () => Chase, advance: (dt: number) => void, ready: () => void, look?: CollectaLook) {
   let disposed = false, lastTick = performance.now()
@@ -27,18 +34,44 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
       bakeCollectaCrew(this)
       const map = chaseMapOf(read())
       const g = this.add.graphics()
-      g.fillStyle(0x6a4418,.3).fillRoundedRect(0, 0, W, H, 20) // C1: warm back-office tint over the club floor
+      const look = MAP_LOOKS[map.id] ?? MAP_LOOKS.club
+      g.fillStyle(look.tint, look.tintAlpha).fillRoundedRect(0, 0, W, H, 20)
+      // Each map has its own floor on the shared 60 px grid (the trail tiles light the same grid).
       for (let x = 20; x < W; x += 60) for (let y = 20; y < H; y += 60) {
-        g.fillStyle((x + y) % 120 ? 0x3a2716 : 0x45301b,.34).fillRoundedRect(x, y, 57, 57, 4)
-        g.lineStyle(1, 0x8caa9e, .08).lineBetween(x + 3, y + 2, x + 54, y + 2)
+        const odd = ((x + y) / 60) % 2 === 1
+        if (map.id === 'ropero') {
+          g.fillStyle(odd ? 0x4a1622 : 0x531a27, .8).fillRect(x - 1, y - 1, 61, 61)
+          g.lineStyle(1, 0xd9a84a, .18).lineBetween(x + 30, y + 6, x + 54, y + 30).lineBetween(x + 54, y + 30, x + 30, y + 54).lineBetween(x + 30, y + 54, x + 6, y + 30).lineBetween(x + 6, y + 30, x + 30, y + 6)
+        } else if (map.id === 'cocina') {
+          g.fillStyle(odd ? 0x50585c : 0x3c4346, .85).fillRect(x, y, 30, 30).fillRect(x + 30, y + 30, 30, 30)
+          g.fillStyle(odd ? 0x3c4346 : 0x50585c, .85).fillRect(x + 30, y, 30, 30).fillRect(x, y + 30, 30, 30)
+        } else if (map.id === 'parking') {
+          g.fillStyle(odd ? 0x26292d : 0x2a2d31, .9).fillRect(x - 1, y - 1, 61, 61)
+          if (((x * 7 + y * 13) / 60) % 5 === 0) g.fillStyle(0x0a0b0d, .5).fillEllipse(x + 30, y + 34, 34, 18)
+        } else {
+          g.fillStyle(odd ? 0x45301b : 0x3a2716, .34).fillRoundedRect(x, y, 57, 57, 4)
+          g.lineStyle(1, 0x8caa9e, .08).lineBetween(x + 3, y + 2, x + 54, y + 2)
+        }
       }
-      // P1 venue dressing: flat floor marks only (no collision, nothing that reads as furniture).
+      if (map.id === 'parking') {
+        // Painted bays, lane arrows and the exit ramp markings.
+        g.lineStyle(3, 0xf2c94c, .55)
+        for (let x = 200; x <= W - 200; x += 80) { g.lineBetween(x, 20, x, 120); g.lineBetween(x, H - 120, x, H - 20) }
+        for (const [ax, dir] of [[300, 1], [W - 300, -1]] as const) { g.fillStyle(0xe8e8e8, .35).fillTriangle(ax + dir * 26, 300, ax - dir * 10, 284, ax - dir * 10, 316).fillRect(ax - dir * 40 - (dir < 0 ? 30 : 0), 295, 30, 10) }
+      } else if (map.id === 'cocina') {
+        for (const [dx, dy] of [[W / 2, 150], [W / 2, H - 150]] as const) { g.fillStyle(0x1b1f21).fillCircle(dx, dy, 14); for (let n = -2; n <= 2; n++) g.lineStyle(2, 0x6b7478).lineBetween(dx - 10, dy + n * 4, dx + 10, dy + n * 4) }
+        g.lineStyle(2, 0xff3b3b, .35).strokeRect(24, 24, W - 48, H - 48)
+      } else if (map.id === 'ropero') {
+        g.fillStyle(0xd9a84a, .12).fillRect(20, H / 2 - 40, W - 40, 80)
+        g.lineStyle(2, 0xd9a84a, .4).lineBetween(20, H / 2 - 40, W - 20, H / 2 - 40).lineBetween(20, H / 2 + 40, W - 20, H / 2 + 40)
+      }
+      // Corner zones dress the venue: no collision, nothing that reads as furniture.
       for (const [vx, vy, vw, vh] of [[34, 34, 118, 74], [W - 152, H - 108, 118, 74]] as const) {
-        g.fillStyle(0x3d2340, .32).fillRoundedRect(vx, vy, vw, vh, 18)
-        g.lineStyle(2, 0xd7a9e0, .28).strokeRoundedRect(vx + 4, vy + 4, vw - 8, vh - 8, 15)
+        g.fillStyle(look.zone, .32).fillRoundedRect(vx, vy, vw, vh, 18)
+        g.lineStyle(2, look.zoneLine, .28).strokeRoundedRect(vx + 4, vy + 4, vw - 8, vh - 8, 15)
       }
-      g.fillStyle(0xf3c86b, .045).fillTriangle(250, 10, 330, 10, 440, H - 10).fillTriangle(W - 250, 10, W - 330, 10, 440, H - 10)
-      g.lineStyle(3, 0xf3c86b, .75).strokeRoundedRect(10, 10, W - 20, H - 20, 17)
+      g.fillStyle(look.beam, .045).fillTriangle(250, 10, 330, 10, 440, H - 10).fillTriangle(W - 250, 10, W - 330, 10, 440, H - 10)
+      g.lineStyle(3, look.rim, .75).strokeRoundedRect(10, 10, W - 20, H - 20, 17)
       for (let id = 0; id < 2; id++) {
         const x = id ? W - 36 : 26
         g.fillStyle(COLORS[id], .7).fillRoundedRect(x, H / 2 - 62, 10, 124, 4)
@@ -57,7 +90,7 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
           for (const x of [r.x + 34, r.x + r.w - 34]) { g.fillStyle(0x101c24).fillCircle(x, r.y + 31, 23); g.lineStyle(2, 0x6c8589).strokeCircle(x, r.y + 31, 16); g.fillStyle(0x263c45).fillCircle(x, r.y + 31, 7) }
         }
       }
-      for (const [vx, vy] of [[93, 71], [W - 93, H - 71]] as const) this.add.text(vx, vy, 'VIP', { fontFamily: 'Arial', fontSize: 14, fontStyle: 'bold', color: '#c69bd0', letterSpacing: 4 }).setOrigin(.5).setAlpha(.55)
+      for (const [vx, vy] of [[93, 71], [W - 93, H - 71]] as const) this.add.text(vx, vy, look.zoneText, { fontFamily: 'Arial', fontSize: 14, fontStyle: 'bold', color: '#' + look.zoneLine.toString(16).padStart(6, '0'), letterSpacing: 4 }).setOrigin(.5).setAlpha(.55)
       if (map.tunnel) for (const tx of [0, W - 16]) { g.fillStyle(0x05070a).fillRoundedRect(tx, 255, 16, 90, 4); g.lineStyle(2, 0xf2c94c, .8).strokeRoundedRect(tx + 1, 255, 14, 90, 4) }
       this.add.text(W / 2, 40, `COLLECTA / ${read().config?.mode === 'hot' ? 'MARRÓN CALIENTE' : 'PASA EL MARRÓN'} · ${map.name}`, { fontFamily: 'Arial', fontSize: 16, fontStyle: 'bold', color: '#d9c5a0', letterSpacing: 4 }).setOrigin(.5)
       this.add.text(W / 2, H - 35, 'PILLA · PASA LA FACTURA · ESCAQUÉATE', { fontFamily: 'Arial', fontSize: 13, color: '#92a7a5', letterSpacing: 5 }).setOrigin(.5)

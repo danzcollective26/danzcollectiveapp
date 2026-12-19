@@ -3,7 +3,7 @@ import ArcadeLobby from './ArcadeLobby'
 import { MenuTabs } from './ArcadeMenu'
 import SelectionReel from './SelectionReel'
 import type { CollectaControls } from './collectaControls'
-import { MECHANIC_NAMES, STAGES, type ArenaRules, type Mechanic, type PowerupSet } from './arena/engine'
+import { LAYOUT_IDS, MECHANIC_NAMES, STAGES, type ArenaRules, type Mechanic, type PowerupSet } from './arena/engine'
 import { BOT_LEVELS, type BotLevel } from './arena/bot'
 import { CAMPAIGN, campaignSetup, campaignUnlocked, dailySetup, parseStageCode, readCampaign, readChasePrefs, readDaily, readPrefs, saveChasePrefs, savePrefs, setPendingSetup, stageCode } from './arena/collectaSession'
 import { DANCES, LOOK_COLORS, SKINS, readLook, saveLook, type CollectaLook, type CollectaSkin } from './arena/crew'
@@ -85,11 +85,12 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
       : <>
         <SelectionReel label="Pista de Arena" choices={STAGE_CHOICES} value={rules.stage} onChange={id => id === 'custom' ? setCustom({}) : setRules({ stage: id as ArenaRules['stage'] })}/>
         {rules.stage === 'custom' && <div className="collecta-editor">
+          <Chips label="Plano" options={LAYOUT_IDS.map(id => ({ value: id, name: STAGES.find(st => st.id === id)?.name ?? id }))} value={custom.layout ?? 'club' as const} onChange={layout => setCustom({ layout })}/>
           <Chips label="Flightcases" options={[0, 1, 2, 3, 4, 5].map(n => ({ value: n, name: n === 0 ? 'NINGUNA' : String(n) }))} value={custom.crates} onChange={crates => setCustom({ crates })}/>
           <div className="collecta-chips" role="group" aria-label="Mecánicas"><span>Mecánicas</span><div>{ALL_MECHANICS.map(m => <button key={m} type="button" aria-pressed={custom.mechanics.includes(m)} onClick={() => setCustom({ mechanics: custom.mechanics.includes(m) ? custom.mechanics.filter(x => x !== m) : [...custom.mechanics, m] })}>{MECHANIC_NAMES[m]}</button>)}</div></div>
           <p className="collecta-code">Código de tu pista: <b>{stageCode(custom)}</b> <button type="button" onClick={() => { void navigator.clipboard?.writeText(stageCode(custom)).then(() => setCodeNote('Código copiado.'), () => setCodeNote('Cópialo a mano: ' + stageCode(custom))) }}>COPIAR</button></p>
-          <form className="collecta-code-form" onSubmit={e => { e.preventDefault(); const parsed = parseStageCode(code); if (parsed) { setCustom({ crates: parsed.crates, mechanics: parsed.mechanics }); setCodeNote('Pista cargada.') } else setCodeNote('Ese código no vale. Ejemplo: DZ-3-CF') }}>
-            <label>Cargar código de otra persona <input value={code} onChange={e => setCode(e.target.value)} placeholder="DZ-3-CF" maxLength={12} autoCapitalize="characters" spellCheck={false}/></label><button type="submit">CARGAR</button>
+          <form className="collecta-code-form" onSubmit={e => { e.preventDefault(); const parsed = parseStageCode(code); if (parsed) { setCustom({ crates: parsed.crates, mechanics: parsed.mechanics, layout: parsed.layout }); setCodeNote('Pista cargada.') } else setCodeNote('Ese código no vale. Ejemplo: DZ-3-CF-4') }}>
+            <label>Cargar código de otra persona <input value={code} onChange={e => setCode(e.target.value)} placeholder="DZ-3-CF-4" maxLength={14} autoCapitalize="characters" spellCheck={false}/></label><button type="submit">CARGAR</button>
           </form>
           {codeNote && <small role="status">{codeNote}</small>}
         </div>}

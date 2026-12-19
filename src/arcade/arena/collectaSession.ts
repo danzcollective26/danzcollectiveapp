@@ -1,6 +1,6 @@
-import { DEFAULT_RULES, ROTATION, STAGES, type ArenaRules, type Mechanic, type StageDef, type StageId, type Arena } from './engine'
-import type { BotLevel } from './bot'
-import type { ChaseConfig } from '../chase/engine'
+import { DEFAULT_RULES, LAYOUT_IDS, ROTATION, STAGES, type ArenaRules, type Mechanic, type StageDef, type StageId, type Arena } from './engine.ts'
+import type { BotLevel } from './bot.ts'
+import type { ChaseConfig } from '../chase/engine.ts'
 
 /** What the next Arena match plays: free rules, a campaign level or today's challenge. All local. */
 export type ArenaSetup = {
@@ -44,17 +44,19 @@ export function takeSetup(solo: boolean): ArenaSetup {
   return { kind: 'free', rules: prefs.rules, botLevel: prefs.botLevel, seed: 426 + Math.floor(Math.random() * 1000) }
 }
 
-/** Pista propia: a short code anyone can type, e.g. DZ-3-BIL (crates 0–5, mechanic letters). */
+/** Pista propia: a short code anyone can type, e.g. DZ-3-CF-4 (crates 0–5, mechanic letters, floor plan 1–7). */
 const LETTER: Record<Mechanic, string> = { belts: 'C', ring: 'A', ice: 'M', tele: 'T', doors: 'P', lights: 'F' }
-export function stageCode(stage: Pick<StageDef, 'crates' | 'mechanics'>): string {
-  return `DZ-${Math.max(0, Math.min(5, Math.round(stage.crates)))}-${MECHANICS.filter(m => stage.mechanics.includes(m)).map(m => LETTER[m]).join('') || 'X'}`
+export function stageCode(stage: Pick<StageDef, 'crates' | 'mechanics' | 'layout'>): string {
+  const index = stage.layout ? LAYOUT_IDS.indexOf(stage.layout) : -1, plan = index > 0 ? `-${index + 1}` : ''
+  return `DZ-${Math.max(0, Math.min(5, Math.round(stage.crates)))}-${MECHANICS.filter(m => stage.mechanics.includes(m)).map(m => LETTER[m]).join('') || 'X'}${plan}`
 }
 export function parseStageCode(code: string): StageDef | null {
-  const match = /^DZ-([0-5])-([CAMTPFX]{1,6})$/i.exec(code.trim())
+  const match = /^DZ-([0-5])-([CAMTPFX]{1,6})(?:-([1-7]))?$/i.exec(code.trim())
   if (!match) return null
   const letters = match[2].toUpperCase()
   const mechanics = MECHANICS.filter(m => letters.includes(LETTER[m]))
-  return { id: 'custom', name: 'PISTA PROPIA', tagline: `Código ${stageCode({ crates: Number(match[1]), mechanics })}`, crates: Number(match[1]), mechanics }
+  const layout = LAYOUT_IDS[Number(match[3] ?? 1) - 1]
+  return { id: 'custom', name: 'PISTA PROPIA', tagline: `Código ${stageCode({ crates: Number(match[1]), mechanics, layout })}`, crates: Number(match[1]), mechanics, layout }
 }
 
 /** Turno de noche: five venues, four nights each; the fourth is the venue's boss. */
@@ -64,17 +66,17 @@ export const CAMPAIGN: CampaignLevel[] = [
   { id: '1-2', venue: 'EL ANTRO', title: 'Cajas por todas partes', stage: 'club', bot: 'easy', wins: 1, note: 'Ahora con zapatillas, patada y guante.', crateGoal: 10, rules: { revenge: false } },
   { id: '1-3', venue: 'EL ANTRO', title: 'La grada mira', stage: 'club', bot: 'normal', wins: 2, note: 'Si caes, vengas desde la grada.', crateGoal: 10 },
   { id: '1-4', venue: 'EL ANTRO', title: 'JEFE · Paco el de la puerta', stage: 'club', bot: 'normal', wins: 2, note: 'Paco empieza con alcance 3.', boss: 'PACO EL DE LA PUERTA', boost: { range: 3 }, crateGoal: 12 },
-  { id: '2-1', venue: 'NAVE 9', title: 'Carga y descarga', stage: 'almacen', bot: 'easy', wins: 1, note: 'Las cintas llevan tus discos. Úsalas.', crateGoal: 8 },
+  { id: '2-1', venue: 'NAVE 9', title: 'Carga y descarga', stage: 'almacen', bot: 'easy', wins: 1, note: 'Las cintas llevan tus discos. Úsalas.', crateGoal: 3 },
   { id: '2-2', venue: 'NAVE 9', title: 'Taquillas del personal', stage: 'taquillas', bot: 'normal', wins: 2, note: 'Entra por una, sal por la de enfrente.', crateGoal: 10 },
-  { id: '2-3', venue: 'NAVE 9', title: 'Turno doble', stage: 'almacen', bot: 'normal', wins: 2, note: 'Cintas y muerte súbita a los 45 s.', crateGoal: 12 },
-  { id: '2-4', venue: 'NAVE 9', title: 'JEFE · La Carretillera', stage: 'almacen', bot: 'hard', wins: 2, note: 'Empieza con zapatillas y tres discos.', boss: 'LA CARRETILLERA', boost: { speed: 1, capacity: 3 }, crateGoal: 12 },
+  { id: '2-3', venue: 'NAVE 9', title: 'Turno doble', stage: 'almacen', bot: 'normal', wins: 2, note: 'Cintas y muerte súbita a los 45 s.', crateGoal: 5 },
+  { id: '2-4', venue: 'NAVE 9', title: 'JEFE · La Carretillera', stage: 'almacen', bot: 'hard', wins: 2, note: 'Empieza con zapatillas y tres discos.', boss: 'LA CARRETILLERA', boost: { speed: 1, capacity: 3 }, crateGoal: 5 },
   { id: '3-1', venue: 'SALA AZUL', title: 'Suelo mojado', stage: 'barra', bot: 'easy', wins: 1, note: 'Si pisas el centro, resbalas hasta chocar.', crateGoal: 8 },
   { id: '3-2', venue: 'SALA AZUL', title: 'Barra libre', stage: 'barra', bot: 'normal', wins: 2, note: 'Usa el resbalón para escapar de tu onda.', crateGoal: 10 },
   { id: '3-3', venue: 'SALA AZUL', title: 'Cristales', stage: 'escenario', bot: 'normal', wins: 2, note: 'Caen focos. Mira el aviso rosa.', crateGoal: 10 },
   { id: '3-4', venue: 'SALA AZUL', title: 'JEFE · El Barman', stage: 'barra', bot: 'hard', wins: 2, note: 'Alcance 3 y zapatillas.', boss: 'EL BARMAN', boost: { range: 3, speed: 1 }, crateGoal: 12 },
-  { id: '4-1', venue: 'BACKSTAGE', title: 'Puertas giratorias', stage: 'backstage', bot: 'normal', wins: 1, note: 'Las puertas cambian cada 4 segundos.', crateGoal: 8 },
+  { id: '4-1', venue: 'BACKSTAGE', title: 'Puertas giratorias', stage: 'backstage', bot: 'normal', wins: 1, note: 'Las puertas cambian cada 4 segundos.', crateGoal: 5 },
   { id: '4-2', venue: 'BACKSTAGE', title: 'Prueba de sonido', stage: 'cabina', bot: 'normal', wins: 2, note: 'El anillo gira y cambia de sentido.', crateGoal: 10 },
-  { id: '4-3', venue: 'BACKSTAGE', title: 'Camerinos', stage: 'backstage', bot: 'hard', wins: 2, note: 'La crew ya no se despista.', crateGoal: 12 },
+  { id: '4-3', venue: 'BACKSTAGE', title: 'Camerinos', stage: 'backstage', bot: 'hard', wins: 2, note: 'La crew ya no se despista.', crateGoal: 7 },
   { id: '4-4', venue: 'BACKSTAGE', title: 'JEFE · La Road Manager', stage: 'cabina', bot: 'hard', wins: 3, note: 'Tres discos y alcance 3 desde el principio.', boss: 'LA ROAD MANAGER', boost: { range: 3, capacity: 3 }, crateGoal: 14 },
   { id: '5-1', venue: 'EL FESTIVAL', title: 'Montaje', stage: 'escenario', bot: 'normal', wins: 2, note: 'Focos y prisas.', crateGoal: 10 },
   { id: '5-2', venue: 'EL FESTIVAL', title: 'Gira', stage: 'rotation', bot: 'hard', wins: 3, note: 'Cada ronda, una pista distinta.', crateGoal: 14 },

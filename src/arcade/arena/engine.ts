@@ -33,7 +33,8 @@ export type Blast = { cell: number; until: number }
 export type Pickup = { cell: number; kind: PickupKind; readyAt: number }
 export type Mechanic = 'belts' | 'ring' | 'ice' | 'tele' | 'doors' | 'lights'
 export type StageId = 'club' | 'almacen' | 'cabina' | 'barra' | 'taquillas' | 'backstage' | 'escenario' | 'custom'
-export type StageDef = { id: StageId; name: string; tagline: string; crates: number; mechanics: Mechanic[] }
+export type LayoutId = Exclude<StageId, 'custom'>
+export type StageDef = { id: StageId; name: string; tagline: string; crates: number; mechanics: Mechanic[]; layout?: LayoutId }
 export type Feature = null | { kind: 'belt'; dir: Direction; ring?: boolean } | { kind: 'ice' } | { kind: 'tele'; to: number } | { kind: 'door'; group: 0 | 1 }
 export type PowerupSet = 'classic' | 'all' | 'none'
 export type ArenaRules = { stage: StageId | 'rotation'; custom?: StageDef; wins: number; roundMs: number; suddenDeath: boolean; revenge: boolean; powerups: PowerupSet }
@@ -55,14 +56,30 @@ export const CLASSIC_RULES: ArenaRules = { stage: 'club', wins: 3, roundMs: ROUN
 export const DEFAULT_RULES: ArenaRules = { stage: 'rotation', wins: 3, roundMs: ROUND_MS, suddenDeath: true, revenge: true, powerups: 'all' }
 
 export const STAGES: readonly StageDef[] = [
-  { id: 'club', name: 'PISTA PRINCIPAL', tagline: 'El clásico: altavoces, flightcases y nada más.', crates: 4, mechanics: [] },
-  { id: 'almacen', name: 'ALMACÉN', tagline: 'Dos cintas arrastran discos y gente de un lado a otro.', crates: 3, mechanics: ['belts'] },
-  { id: 'cabina', name: 'CABINA DJ', tagline: 'Un anillo gira alrededor de la cabina y cambia de sentido.', crates: 3, mechanics: ['ring'] },
-  { id: 'barra', name: 'BARRA MOJADA', tagline: 'El centro resbala: si entras, no paras hasta chocar.', crates: 3, mechanics: ['ice'] },
-  { id: 'taquillas', name: 'TAQUILLAS', tagline: 'Entra en una taquilla y sal por la de enfrente.', crates: 4, mechanics: ['tele'] },
-  { id: 'backstage', name: 'BACKSTAGE', tagline: 'Las puertas se abren y se cierran cada 4 segundos.', crates: 3, mechanics: ['doors'] },
-  { id: 'escenario', name: 'ESCENARIO', tagline: 'Los focos caen del techo. Mira el aviso y apártate.', crates: 3, mechanics: ['lights'] },
+  { id: 'club', name: 'PISTA PRINCIPAL', tagline: 'El clásico: rejilla de altavoces y flightcases.', crates: 4, mechanics: [] },
+  { id: 'almacen', name: 'ALMACÉN', tagline: 'Estanterías largas y dos cintas que arrastran discos y gente.', crates: 5, mechanics: ['belts'] },
+  { id: 'cabina', name: 'CABINA DJ', tagline: 'Pista abierta. Un anillo gira alrededor de la cabina y cambia de sentido.', crates: 3, mechanics: ['ring'] },
+  { id: 'barra', name: 'BARRA MOJADA', tagline: 'Una barra larga parte el local y el suelo resbala: si entras, no paras.', crates: 3, mechanics: ['ice'] },
+  { id: 'taquillas', name: 'TAQUILLAS', tagline: 'Pasillos de taquillas. Entra en una y sal por la de enfrente.', crates: 4, mechanics: ['tele'] },
+  { id: 'backstage', name: 'BACKSTAGE', tagline: 'Pasillos y camerinos: las puertas se abren y cierran cada 4 segundos.', crates: 3, mechanics: ['doors'] },
+  { id: 'escenario', name: 'ESCENARIO', tagline: 'Torres de truss en diagonal. Los focos caen: mira el aviso y apártate.', crates: 3, mechanics: ['lights'] },
 ]
+/**
+ * Collecta 2.1: each venue has its own floor plan (# = fixed piece). All plans are
+ * point-symmetric, keep both spawn corners and the outer lanes open, and leave
+ * every mechanic cell free. The club plan is the original pillar grid.
+ */
+export const LAYOUTS: Record<LayoutId, readonly string[]> = {
+  club: ['###########', '#.........#', '#.#.#.#.#.#', '#.........#', '#.#.#.#.#.#', '#.........#', '#.#.#.#.#.#', '#.........#', '###########'],
+  almacen: ['###########', '#.........#', '#.###.###.#', '#.........#', '#.##.#.##.#', '#.........#', '#.###.###.#', '#.........#', '###########'],
+  cabina: ['###########', '#.........#', '#.#.....#.#', '#.........#', '#.#.###.#.#', '#.........#', '#.#.....#.#', '#.........#', '###########'],
+  barra: ['###########', '#.........#', '#..#...#..#', '#.........#', '#..#####..#', '#.........#', '#..#...#..#', '#.........#', '###########'],
+  taquillas: ['###########', '#.........#', '#..#.#.#..#', '#..#...#..#', '#.........#', '#..#...#..#', '#..#.#.#..#', '#.........#', '###########'],
+  backstage: ['###########', '#.........#', '#.#.#.#.#.#', '#.........#', '#..##.##..#', '#.........#', '#.#.#.#.#.#', '#.........#', '###########'],
+  escenario: ['###########', '#.........#', '#...#.#...#', '#.#.....#.#', '#...#.#...#', '#.#.....#.#', '#...#.#...#', '#.........#', '###########'],
+}
+export const LAYOUT_IDS = Object.keys(LAYOUTS) as LayoutId[]
+export const layoutOf = (stage?: StageDef): LayoutId => stage?.layout ?? (stage && stage.id !== 'custom' ? stage.id : 'club')
 export const ROTATION: readonly StageId[] = ['club', 'almacen', 'cabina', 'barra', 'taquillas', 'backstage', 'escenario']
 export const MECHANIC_NAMES: Record<Mechanic, string> = { belts: 'CINTAS', ring: 'ANILLO', ice: 'SUELO MOJADO', tele: 'TAQUILLAS', doors: 'PUERTAS', lights: 'FOCOS' }
 
@@ -73,7 +90,7 @@ const same = (a: { x: number; y: number }, b: { x: number; y: number }) => a.x =
 const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < ARENA_COLS && y < ARENA_ROWS
 export const mirrorCell = (cell: number) => ARENA_COLS * ARENA_ROWS - 1 - cell
 export const hash = (seed: number, n: number) => { let x = (seed ^ Math.imul(n + 1, 0x45d9f3b)) >>> 0; x = Math.imul(x ^ x >>> 16, 0x45d9f3b); return (x ^ x >>> 16) >>> 0 }
-const pillar = (x: number, y: number) => x === 0 || y === 0 || x === ARENA_COLS - 1 || y === ARENA_ROWS - 1 || (x % 2 === 0 && y % 2 === 0)
+const planSolid = (layout: LayoutId, x: number, y: number) => LAYOUTS[layout][y]?.[x] !== '.'
 export const isSolid = (tile: Tile) => tile === 1 || tile === 3
 export const onRing = (x: number, y: number) => inside(x, y) && (x === 0 || y === 0 || x === ARENA_COLS - 1 || y === ARENA_ROWS - 1)
 
@@ -88,8 +105,7 @@ export function stageFor(rules: ArenaRules, seed: number, round: number): StageD
 /** Features never sit on spawns or their escape lanes; every layout is point-symmetric. */
 function buildFeatures(stage: StageDef): Feature[] {
   const features: Feature[] = Array(ARENA_COLS * ARENA_ROWS).fill(null)
-  const m = new Set(stage.mechanics)
-  if (m.has('ice')) for (let y = 1; y < ARENA_ROWS - 1; y++) for (let x = 3; x <= 7; x++) if (!pillar(x, y)) features[cellAt(x, y)] = { kind: 'ice' }
+  const m = new Set(stage.mechanics), layout = layoutOf(stage)
   if (m.has('belts')) for (let x = 2; x <= 8; x++) { features[cellAt(x, 3)] = { kind: 'belt', dir: 'right' }; features[cellAt(10 - x, 5)] = { kind: 'belt', dir: 'left' } }
   if (m.has('ring')) for (let y = 3; y <= 5; y++) for (let x = 3; x <= 7; x++) {
     if (x === 5 && y === 4) continue
@@ -99,14 +115,23 @@ function buildFeatures(stage: StageDef): Feature[] {
   }
   if (m.has('tele')) for (const [a, b] of [[cellAt(1, 4), cellAt(9, 4)], [cellAt(5, 1), cellAt(5, 7)]]) { features[a] = { kind: 'tele', to: b }; features[b] = { kind: 'tele', to: a } }
   if (m.has('doors')) for (const [x, y, group] of [[3, 2, 0], [7, 6, 0], [5, 2, 0], [5, 6, 0], [7, 2, 1], [3, 6, 1]] as const) features[cellAt(x, y)] = { kind: 'door', group }
+  // Wet floor covers the open middle of whatever plan the stage uses.
+  if (m.has('ice')) for (let y = 1; y < ARENA_ROWS - 1; y++) for (let x = 3; x <= 7; x++) if (!features[cellAt(x, y)] && !planSolid(layout, x, y) && !(m.has('ring') && x === 5 && y === 4)) features[cellAt(x, y)] = { kind: 'ice' }
   return features
+}
+/** Fixed pieces of a stage: its plan minus any mechanic cell, plus the DJ booth for the ring. */
+export function stageSolid(stage: StageDef, features: Feature[], x: number, y: number): boolean {
+  if (onRing(x, y)) return true
+  if (stage.mechanics.includes('ring') && x === 5 && y === 4) return true
+  if (features[cellAt(x, y)]) return false
+  return planSolid(layoutOf(stage), x, y)
 }
 
 export function createArena(seed = 1, round = 1, scores: [number, number] = [0, 0], rules: ArenaRules = CLASSIC_RULES, stats?: [PlayerStats, PlayerStats]): Arena {
-  const stage = stageFor(rules, seed, round), features = buildFeatures(stage), ring = stage.mechanics.includes('ring')
+  const stage = stageFor(rules, seed, round), features = buildFeatures(stage)
   const tiles: Tile[] = Array.from({ length: ARENA_COLS * ARENA_ROWS }, (_, i) => {
     const x = i % ARENA_COLS, y = Math.floor(i / ARENA_COLS)
-    if (pillar(x, y) || (ring && x === 5 && y === 4)) return 1
+    if (stageSolid(stage, features, x, y)) return 1
     // Symmetric cover and open perimeter lanes give both players an escape.
     if (x === 1 || x === 9 || y === 1 || y === 7) return 0
     const f = features[i]
@@ -143,8 +168,11 @@ export function beltDirection(state: Arena, cell: number, time = state.elapsed):
   return f.ring && Math.floor(time / RING_FLIP_MS) % 2 === 1 ? opposite[f.dir] : f.dir
 }
 
-/** Sudden death closes point-symmetric pairs of cells in a spiral, outside in. */
-const SPIRAL: number[][] = (() => {
+/** Sudden death closes point-symmetric pairs of cells in a spiral, outside in, over the stage's open cells. */
+const spiralCache = new Map<string, number[][]>()
+function spiralFor(tiles: Tile[], key: string): number[][] {
+  const cached = spiralCache.get(key)
+  if (cached) return cached
   const order: number[] = []
   let left = 1, top = 1, right = ARENA_COLS - 2, bottom = ARENA_ROWS - 2
   while (left <= right && top <= bottom) {
@@ -156,28 +184,41 @@ const SPIRAL: number[][] = (() => {
   }
   const seen = new Set<number>(), groups: number[][] = []
   for (const cell of order) {
-    const x = cell % ARENA_COLS, y = Math.floor(cell / ARENA_COLS)
-    if (seen.has(cell) || pillar(x, y)) continue
+    if (seen.has(cell) || tiles[cell] === 1) continue
     const pair = mirrorCell(cell); seen.add(cell); seen.add(pair)
     groups.push(pair === cell ? [cell] : [cell, pair])
   }
+  spiralCache.set(key, groups)
   return groups
-})()
+}
+/** The spiral is fixed per stage plan, so it is computed from the round's starting pieces. */
+const SPIRAL = (state: Arena) => {
+  const stage = state.stage
+  const base = stage ? createBasePlan(stage) : null
+  return base ? spiralFor(base.tiles, base.key) : spiralFor(state.tiles.map(t => t === 3 ? 0 : t === 2 ? 0 : t) as Tile[], 'state')
+}
+function createBasePlan(stage: StageDef) {
+  const key = `${layoutOf(stage)}:${[...stage.mechanics].sort().join(',')}`
+  if (spiralCache.has(key)) return { key, tiles: [] as Tile[] }
+  const features = buildFeatures(stage)
+  const tiles = Array.from({ length: ARENA_COLS * ARENA_ROWS }, (_, i) => stageSolid(stage, features, i % ARENA_COLS, Math.floor(i / ARENA_COLS)) ? 1 : 0) as Tile[]
+  return { key, tiles }
+}
 export function suddenStart(state: Arena) { return rulesOf(state).suddenDeath ? roundMsOf(state) - SUDDEN_MS : Infinity }
-const suddenStep = () => SUDDEN_MS / SPIRAL.length
 /** When a cell will be closed by the cleaning crew (Infinity if never this round). */
 export function closingAt(state: Arena, cell: number): number {
   const start = suddenStart(state)
   if (!Number.isFinite(start)) return Infinity
-  const index = SPIRAL.findIndex(group => group.includes(cell))
-  return index < 0 ? Infinity : start + index * suddenStep()
+  const spiral = SPIRAL(state), index = spiral.findIndex(group => group.includes(cell))
+  return index < 0 ? Infinity : start + index * (SUDDEN_MS / spiral.length)
 }
-export const CLOSING_TIMES = (state: Arena) => SPIRAL.map((group, index) => ({ cells: group, at: suddenStart(state) + index * suddenStep() }))
+export const CLOSING_TIMES = (state: Arena) => { const spiral = SPIRAL(state); return spiral.map((group, index) => ({ cells: group, at: suddenStart(state) + index * (SUDDEN_MS / spiral.length) })) }
 
 /** Falling stage lights: warnings start every 5 s, the strike lands 1.5 s later. */
 function lightCells(state: Arena, k: number): number[] {
   const candidates: number[] = []
-  for (let y = 1; y < ARENA_ROWS - 1; y++) for (let x = 1; x < ARENA_COLS - 1; x++) if (!pillar(x, y) && !(x === 1 && y === 1) && !(x === 9 && y === 7)) candidates.push(cellAt(x, y))
+  const features = state.features ?? [], stage = state.stage ?? STAGES[0]
+  for (let y = 1; y < ARENA_ROWS - 1; y++) for (let x = 1; x < ARENA_COLS - 1; x++) if (!stageSolid(stage, features, x, y) && !(x === 1 && y === 1) && !(x === 9 && y === 7)) candidates.push(cellAt(x, y))
   const cell = candidates[hash(state.seed * 31 + state.round, k) % candidates.length]
   return cell === mirrorCell(cell) ? [cell] : [cell, mirrorCell(cell)]
 }

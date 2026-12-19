@@ -12,7 +12,7 @@ export const BOT_LEVELS: { id: BotLevel; name: string; note: string }[] = [
 ]
 const THINK: Record<BotLevel, number> = { easy: 380, normal: 140, hard: 90 }
 const AGGRESSION: Record<BotLevel, number> = { easy: 1, normal: 3, hard: 4.5 }
-const HORIZON = 2800, MOVE = 180, MARGIN = 100
+const HORIZON = 2800, MOVE = 180, MARGIN = 100, SLIDE = 100
 const moves: [Direction | null, number, number][] = [['left', -1, 0], ['up', 0, -1], ['right', 1, 0], ['down', 0, 1], [null, 0, 0]]
 type Forecast = { frames: { time: number; state: Arena }[]; danger: number[][]; end: number }
 type Route = { cell: number; tick: number; first: Direction | null }
@@ -52,7 +52,8 @@ function routes(state: Arena, f: Forecast): Route[] {
   const result: Route[] = [], maxTick = Math.ceil((f.end - state.elapsed) / MOVE)
   for (let i = 0; i < queue.length; i++) {
     const node = queue[i], arrival = state.elapsed + node.tick * MOVE
-    if (safe(f, node.cell, arrival, f.end)) result.push(node)
+    // Belts and the ring carry whoever stands on them, so they are never a place to wait.
+    if (safe(f, node.cell, arrival, f.end) && state.features?.[node.cell]?.kind !== 'belt') result.push(node)
     if (node.tick >= maxTick) continue
     for (const [direction, dx, dy] of moves) {
       const x = node.cell % ARENA_COLS + dx, y = Math.floor(node.cell / ARENA_COLS) + dy
@@ -67,15 +68,25 @@ function routes(state: Arena, f: Forecast): Route[] {
       if (node.tick === 0 && cell !== start && (state.tiles[cell] !== 0 || state.bombs.some(b => cellAt(b.x, b.y) === cell))) continue
       if (!safe(f, cell, node.tick === 0 ? state.elapsed : time - MOVE, time + MOVE)) continue
       // Wet floor: entering it means sliding on until something stops you, so plan the whole slide.
-      let end = cell, slideSafe = true
+      // Each slid cell takes SLIDE ms, so later cells are checked at the time the bot really reaches them.
+      let end = cell, slideSafe = true, slid = 0
       if (direction && state.features?.[cell]?.kind === 'ice') for (let guard = 0; guard < 10; guard++) {
         const nx = end % ARENA_COLS + dx, ny = Math.floor(end / ARENA_COLS) + dy, n = cellAt(nx, ny)
         if (nx < 0 || ny < 0 || nx >= ARENA_COLS || ny >= ARENA_ROWS || field.tiles[n] !== 0 || n === rival || field.bombs.some(b => cellAt(b.x, b.y) === n)) break
-        if (!safe(f, n, time - MOVE, time + MOVE)) { slideSafe = false; break }
+        slid++
+        if (!safe(f, n, time - MOVE + (slid - 1) * SLIDE, time + MOVE + slid * SLIDE)) { slideSafe = false; break }
         end = n
         if (state.features?.[n]?.kind !== 'ice') break
       }
       if (!slideSafe) continue
+      if (slid) {
+        const endTick = tick + Math.ceil(slid * SLIDE / MOVE)
+        if (endTick > maxTick) continue
+        const endKey = endTick * ARENA_COLS * ARENA_ROWS + end
+        if (settled.has(endKey)) continue
+        settled.add(key); settled.add(endKey); queue.push({ cell: end, tick: endTick, first: node.tick === 0 ? direction : node.first })
+        continue
+      }
       const endKey = tick * ARENA_COLS * ARENA_ROWS + end
       if (end !== cell && settled.has(endKey)) continue
       settled.add(key); settled.add(endKey); queue.push({ cell: end, tick, first: node.tick === 0 ? direction : node.first })
@@ -123,7 +134,8 @@ export function thinkArenaBot(state: Arena, brain: ArenaBot, delta = 0): BotDeci
     if (safe(ff, cell, state.elapsed, ff.end) && rival.alive && !safe(ff, cellAt(rival.x, rival.y), state.elapsed, state.elapsed + 700)) return { brain: next, direction: null, drop: false, act: 'detonate' }
   }
   const forgetful = level === 'easy' && Math.floor(state.elapsed / 400) % 3 === 0
-  if (!forgetful && usefulDisc(state)) {
+  // Mid-slide on wet floor the next cells are not ours to choose, so never drop a disc there.
+  if (!forgetful && !p.slide && usefulDisc(state)) {
     const armed = placeBomb(state, 1)
     if (armed !== state) {
       const escape = routes(armed, forecast(armed)).find(r => r.first !== null && r.tick * MOVE < 1600)
