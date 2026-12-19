@@ -10,7 +10,7 @@ export type StationConfig = {
   playable: boolean
   startsUnlocked: boolean
   maxLevel: number
-  /** Coste de pasar del nivel L al L+1: baseCost × L. Crece en cada nivel. */
+  /** Base del coste de subir: ver levelCost (0,4 × base × L × 1,05^(L−1)). */
   baseCost: number
   payout: number
   payoutPerLevel: number
@@ -35,7 +35,7 @@ export const IDLE_CONFIG: IdleConfig = {
   currency: {
     id: "loops",
     name: "Loops",
-    disclaimer: "Moneda ficticia de prototipo. Sin valor real y sin canje.",
+    disclaimer: "Loops: moneda del juego. Sin valor real y sin canje.",
   },
   hiddenProduction: "paused",
   minimumJobMs: 1400,
@@ -155,7 +155,7 @@ export const IDLE_CONFIG: IdleConfig = {
       id: "cocina",
       name: "Cocina",
       kicker: "Office",
-      summary: "Un rincón. Ocho niveles y una taza. Pepe dice que con eso basta.",
+      summary: "Un rincón. Ocho niveles y una taza. Sol dice que con eso basta.",
       playable: true,
       startsUnlocked: false,
       maxLevel: 8,
@@ -173,7 +173,7 @@ export const IDLE_CONFIG: IdleConfig = {
       id: "sala",
       name: "Sala",
       kicker: "Rincón",
-      summary: "Diez niveles. Un sofá, una pista y una consola. Vero dice que con eso se puede invitar a alguien.",
+      summary: "Diez niveles. Un sofá, una pista y una consola. Taro ya ha elegido su sitio en el sofá.",
       playable: true,
       startsUnlocked: false,
       maxLevel: 10,

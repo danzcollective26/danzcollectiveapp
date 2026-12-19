@@ -33,11 +33,10 @@ export const CREW: Record<string, CrewMate[]> = {
   ],
   cocina: [
     { name: "Sol", dx: -36, dy: 6, lines: ["El microondas es un instrumento.", "Eso no se come, se referencia.", "Hay que calentar el loop."] },
-    { name: "Pepe", dx: 40, dy: 16, lines: ["La taza es un premio.", "No es sopa. Es concepto.", "Si pita, ya está masterizado."] },
   ],
   sala: [
-    { name: "Vero", dx: -38, dy: 4, lines: ["Silencio, que aquí se piensa en rosa.", "Esa luz no se toca.", "Siéntate. O flota. Tú verás."] },
-    { name: "Lux", dx: 42, dy: 18, lines: ["El sofá es un cargo.", "Esto es la sala buena.", "Aplaude bajito."] },
+    { name: "Taro", dx: -38, dy: 4, lines: ["Guau grave. Aprueba el bajo.", "Guau. (El sofá es mío. Tú estás de visita.)", "*Levanta una oreja. Huele a pizza.*"] },
+    { name: "Amanda", dx: 42, dy: 18, lines: ["Esa toma la cierro yo.", "Taro, baja del sofá. Bueno, quédate.", "Esto es la sala buena."] },
   ],
 }
 
@@ -54,4 +53,12 @@ export function quipFor(stationId: string, name: string) {
   if (!person) return null
   const text = person.lines[Math.floor(Math.random() * person.lines.length)]!
   return { stationId, name: person.name, text }
+}
+
+/** Lo que dice Taro cuando va a verte. */
+export const DOG_LINES: Record<string, { player: string[]; dog: string[] }> = {
+  Taro: {
+    player: ["Guau. (Traducción: ¿y esos Loops para chuches?)", "*Te trae la pelota. Bueno, la mira.*", "Guau grave. Quiere mimos."],
+    dog: [],
+  },
 }
