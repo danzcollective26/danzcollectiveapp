@@ -30,6 +30,7 @@ async function open(page: Page, fixture = true) {
   await installMockSession(page)
   await useMediaFixture(page, fixture)
   await page.addInitScript(() => {
+    localStorage.setItem('danz-groove-scratch-tutorial-v2', 'done')
     localStorage.setItem('danz-yeppo-welcome-v1', 'done')
     sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done')
     Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unavailable', 'NotSupportedError'))
@@ -91,7 +92,7 @@ test('WTHIMH selection persists and decoded media clocks the first Scratch gestu
       if (!scratch) { reject(new Error(`The Scratch phrase expired before its first pulse (elapsed ${panel.getAttribute('data-elapsed')})`)); return }
       const time = Number(panel.getAttribute('data-elapsed')), target = Number(scratch.getAttribute('data-target'))
       if (time >= target - 20 && time <= target + 90) {
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: scratch.getAttribute('data-direction') === '1' ? 'ArrowRight' : 'ArrowLeft', bubbles: true }))
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: ({ left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' } as Record<string, string>)[scratch.getAttribute('data-dir') ?? 'left'], bubbles: true }))
         resolve(); return
       }
       if (performance.now() >= end) { reject(new Error('The first music pulse did not arrive')); return }
