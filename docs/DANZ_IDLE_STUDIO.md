@@ -182,3 +182,12 @@ Cada día de lunes a viernes que se abre el estudio suma +10 % al Finde DANZ (ba
 - Cabeceras de las hojas con icono.
 - Candado dibujado en píxeles en vez de emoji en las etiquetas de espacios cerrados; las píldoras ya no se salen por el borde de la pantalla.
 - Pelo: nuevo tono platino. El equipo sigue usando los 5 tonos de siempre.
+
+### Segunda revisión experta del juego entero (dic 2026, nota 7/10)
+Diagnóstico: la escena funciona; resta el HUD (tapaba ~45 % de la pantalla), varios objetivos compitiendo y textos que se pisaban. Aplicado:
+- El panel «Siguiente paso» se pliega a una línea a los 4 s (el encargo queda como chip a la derecha); tocarlo plegado lo despliega. Se oculta mientras hay una hoja abierta.
+- La chapa FINDE pasa a ser una etiqueta bajo el contador de Loops, fuera de la escena.
+- Textos flotantes: sin duplicados, como mucho tres a la vez y nunca por encima del panel.
+- Racha: el día de hoy lleva borde y el texto dice «+10 % al Finde por cada día… Ahora: +X %».
+- Puestos: el espacio del objetivo se marca en ámbar.
+Pendiente (de su lista): ingreso por minuto en cada puesto y en el botón de mejora, «Tienes» en Seguridad, pistas en la colección y saltar al rincón desde Estudio. Descartado por ahora: renombrar «Él / Ella».

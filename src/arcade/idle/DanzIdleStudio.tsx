@@ -860,7 +860,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const [goalCompact, setGoalCompact] = useState(false)
   useEffect(() => {
     setGoalCompact(false)
-    const timer = window.setTimeout(() => setGoalCompact(true), 8000)
+    const timer = window.setTimeout(() => setGoalCompact(true), 4000)
     return () => window.clearTimeout(timer)
   }, [goalTitle])
   if (!loaded) return <Fullscreen><p role="status" className="hs-loading">Abriendo el estudio…</p></Fullscreen>
@@ -1112,6 +1112,11 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             <span>IDLE STUDIO</span>
           </div>
           <div className="hs-stat" aria-label={`${state.currency} Loops`}>
+            {finde && (
+              <span className="hs-finde-chip" role="status" aria-label={`Finde DANZ: todo vende un ${Math.round(findeBoost(meta, new Date()) * 100)} % más hasta el domingo por la noche`}>
+                FINDE ×{(1 + findeBoost(meta, new Date())).toFixed(1).replace(".", ",")}
+              </span>
+            )}
             <i className="hs-coin" aria-hidden="true" />
             <span className="hs-stat-text"><strong ref={(el) => { coinRef.current = el }}>{fmt(shown)}</strong><span className={`hs-stat-label ${rate > 0 ? "is-rate" : ""}`}>{rate > 0 ? `+${fmt(rate)}/min` : "LOOPS"}</span></span>
           </div>
@@ -1124,9 +1129,13 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
 
         <button
           type="button"
-          className={`hs-goal ${goalCompact && !guide ? "is-compact" : ""}`}
+          className={`hs-goal ${goalCompact && !guide ? "is-compact" : ""} ${sheet ? "is-hidden" : ""}`}
           aria-label={`Objetivo: ${goal.title}. ${goal.detail}`}
           onClick={() => {
+            if (goalCompact && !guide) {
+              setGoalCompact(false)
+              return
+            }
             if (goal.kind === "tour") {
               setTourAsk(true)
               return
@@ -1168,11 +1177,6 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             <PixelIcon name="star" size={26} /><b>VIP</b><small>tócame</small>
           </button>
         ) : null}
-        {finde && !sheet && !welcome && !tourAsk && (
-          <div className="hs-finde" role="status" aria-label={`Finde DANZ: todo vende un ${Math.round(findeBoost(meta, new Date()) * 100)} % más hasta el domingo por la noche`}>
-            <PixelIcon name="disc" size={18} /><b>FINDE</b><small>×{(1 + findeBoost(meta, new Date())).toFixed(1).replace(".", ",")}</small>
-          </div>
-        )}
         <div className="hs-zoom">
           <button type="button" onClick={() => ctl.zoomBy(1)} aria-label="Acercar">+</button>
           <button type="button" onClick={() => ctl.zoomBy(-1)} aria-label="Alejar">−</button>
@@ -1303,7 +1307,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                   <li key={item.id}>
                     <button
                       type="button"
-                      className={`${isOpen ? "" : "is-locked"} ${selected === item.id ? "is-on" : ""}`}
+                      className={`${isOpen ? "" : "is-locked"} ${selected === item.id ? "is-on" : ""} ${goal.zoneId === item.id ? "is-goal" : ""}`}
                       onClick={() => {
                         setSelected(item.id)
                         setCard(true)
@@ -1368,8 +1372,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
               const visited = new Set(days ? meta.week.days.map((d) => (new Date(`${d}T12:00:00`).getDay() + 6) % 7) : [])
               return (
                 <p className="hs-streak" aria-label={`Racha de la semana: ${days} de 5 días. El Finde venderá un ${Math.round(findeBoost(meta, new Date()) * 100)} % más`}>
-                  <span className="hs-streak-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={visited.has(i) ? "is-on" : ""}>{"LMXJV"[i]}</i>)}</span>
-                  <small>Racha: el Finde vende <b>+{Math.round(findeBoost(meta, new Date()) * 100)} %</b>. Cada día de lunes a viernes que entras suma 10.</small>
+                  <span className="hs-streak-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={`${visited.has(i) ? "is-on" : ""} ${(new Date().getDay() + 6) % 7 === i ? "is-today" : ""}`}>{"LMXJV"[i]}</i>)}</span>
+                  <small>+10 % al Finde por cada día de lunes a viernes que entres. Ahora: <b>+{Math.round(findeBoost(meta, new Date()) * 100)} %</b></small>
                 </p>
               )
             })()}

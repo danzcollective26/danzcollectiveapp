@@ -168,9 +168,12 @@ export class StudioController {
     const y = spot ? spot.y : this.player.y
     const now = performance.now()
     // si ya sube otro texto en el mismo sitio, este sale un poco más arriba (no se pisan)
+    // el mismo texto en el mismo sitio no se repite
+    if (this.floaters.some((f) => f.text === text && f.x === x && f.y === y && now - f.born < 700)) return
     const near = this.floaters.filter((f) => f.x === x && f.y === y && now - f.born < 900).length
-    this.floaters.push({ text, x, y, born: now, color, lift: near * 16 })
-    if (this.floaters.length > 6) this.floaters.shift()
+    this.floaters.push({ text, x, y, born: now, color, lift: Math.min(1, near) * 16 })
+    // como mucho tres a la vez: si no, se pisan con el panel y entre ellos
+    if (this.floaters.length > 3) this.floaters.shift()
   }
 
   startRat(target: string, ms: number) {
@@ -887,6 +890,7 @@ export class StudioController {
       const t = (now - f.born) / 1800
       const p = this.toScreen(f.x + 0.5, f.y + 0.5, 44 + t * 22, scale)
       p.y -= f.lift ?? 0
+      if (p.y < this.topSafe + 14) continue
       ctx.globalAlpha = 1 - t * t
       ctx.font = overview ? "900 10px system-ui, sans-serif" : "900 12px system-ui, sans-serif"
       ctx.lineWidth = 4

@@ -374,3 +374,18 @@
 .hs-row-ic.is-bolt .hs-row-badge{background:#6ad7ff}
 /* cabeceras de las hojas con icono */
 .hs-sheet header h3{display:flex;align-items:center;gap:8px}
+
+/* revisión experta: un solo objetivo arriba */
+.hs-goal.is-hidden{display:none}
+.hs-goal.is-compact .hs-goal-ic{width:30px;height:30px}
+.hs-goal.is-compact .hs-goal-order{flex-basis:auto;margin:0 0 0 auto;padding:0;border-top:0;gap:4px}
+.hs-goal.is-compact .hs-goal-order-t,.hs-goal.is-compact .hs-goal-order-r{display:none}
+.hs-goal.is-compact{flex-wrap:nowrap}
+/* Finde como chapita en el contador de Loops */
+.hs-stat{position:relative}
+.hs-finde-chip{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);padding:1px 6px;border-radius:7px;background:#ff6bb5;color:#151517;font-size:9px;font-weight:900;letter-spacing:.04em;white-space:nowrap;box-shadow:0 0 0 2px #121016;pointer-events:none}
+/* racha: hoy con borde */
+.hs-streak-dots i.is-today{box-shadow:inset 0 0 0 2px #d9ff6b}
+.hs-streak-dots i.is-today.is-on{box-shadow:inset 0 0 0 2px #151517}
+/* Puestos: el del objetivo */
+.hs-rows button.is-goal,.hs-list button.is-goal{box-shadow:0 0 0 2px #f2c230}
