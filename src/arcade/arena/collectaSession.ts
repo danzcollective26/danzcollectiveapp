@@ -1,0 +1,125 @@
+import { DEFAULT_RULES, ROTATION, STAGES, type ArenaRules, type Mechanic, type StageDef, type StageId, type Arena } from './engine'
+import type { BotLevel } from './bot'
+import type { ChaseConfig } from '../chase/engine'
+
+/** What the next Arena match plays: free rules, a campaign level or today's challenge. All local. */
+export type ArenaSetup = {
+  kind: 'free' | 'campaign' | 'daily'; rules: ArenaRules; botLevel: BotLevel; seed: number
+  levelId?: string; title?: string; objective?: string; boost?: { range?: number; capacity?: number; speed?: number }; crateGoal?: number
+}
+export type CollectaPrefs = { rules: ArenaRules; botLevel: BotLevel }
+const PREFS_KEY = 'danz-collecta-prefs-v1', PENDING_KEY = 'danz-collecta-pending-v1', CAMPAIGN_KEY = 'danz-collecta-campaign-v1', DAILY_KEY = 'danz-collecta-daily-v1'
+const store = { get(key: string, session = false) { try { return (session ? sessionStorage : localStorage).getItem(key) } catch { return null } }, set(key: string, value: string | null, session = false) { try { const s = session ? sessionStorage : localStorage; if (value === null) s.removeItem(key); else s.setItem(key, value) } catch { /* memory only */ } } }
+
+const LEVELS: BotLevel[] = ['easy', 'normal', 'hard']
+const MECHANICS: Mechanic[] = ['belts', 'ring', 'ice', 'tele', 'doors', 'lights']
+export function parseRules(raw: unknown): ArenaRules {
+  const data = (raw ?? {}) as Partial<ArenaRules>
+  const stage = data.stage === 'rotation' || data.stage === 'custom' || STAGES.some(s => s.id === data.stage) ? data.stage! : DEFAULT_RULES.stage
+  const custom = data.custom ? parseStageCode(stageCode(data.custom)) ?? undefined : undefined
+  return {
+    stage: stage === 'custom' && !custom ? 'rotation' : stage, ...(custom ? { custom } : {}),
+    wins: [1, 3, 5].includes(Number(data.wins)) ? Number(data.wins) : DEFAULT_RULES.wins,
+    roundMs: [60_000, 90_000, 120_000].includes(Number(data.roundMs)) ? Number(data.roundMs) : DEFAULT_RULES.roundMs,
+    suddenDeath: typeof data.suddenDeath === 'boolean' ? data.suddenDeath : DEFAULT_RULES.suddenDeath,
+    revenge: typeof data.revenge === 'boolean' ? data.revenge : DEFAULT_RULES.revenge,
+    powerups: data.powerups === 'classic' || data.powerups === 'none' || data.powerups === 'all' ? data.powerups : DEFAULT_RULES.powerups,
+  }
+}
+export function readPrefs(): CollectaPrefs {
+  try { const data = JSON.parse(store.get(PREFS_KEY) ?? 'null'); return { rules: parseRules(data?.rules), botLevel: LEVELS.includes(data?.botLevel) ? data.botLevel : 'normal' } }
+  catch { return { rules: DEFAULT_RULES, botLevel: 'normal' } }
+}
+export const savePrefs = (prefs: CollectaPrefs) => store.set(PREFS_KEY, JSON.stringify(prefs))
+export const setPendingSetup = (setup: ArenaSetup | null) => store.set(PENDING_KEY, setup ? JSON.stringify(setup) : null, true)
+/** The direct routes keep working: without a pending campaign or daily match, the saved free rules apply. */
+export function takeSetup(solo: boolean): ArenaSetup {
+  const raw = store.get(PENDING_KEY, true)
+  store.set(PENDING_KEY, null, true)
+  try {
+    const data = JSON.parse(raw ?? 'null') as ArenaSetup | null
+    if (data && (data.kind === 'campaign' || data.kind === 'daily') && solo) return { ...data, rules: parseRules(data.rules) }
+  } catch { /* fall back to free play */ }
+  const prefs = readPrefs()
+  return { kind: 'free', rules: prefs.rules, botLevel: prefs.botLevel, seed: 426 + Math.floor(Math.random() * 1000) }
+}
+
+/** Pista propia: a short code anyone can type, e.g. DZ-3-BIL (crates 0–5, mechanic letters). */
+const LETTER: Record<Mechanic, string> = { belts: 'C', ring: 'A', ice: 'M', tele: 'T', doors: 'P', lights: 'F' }
+export function stageCode(stage: Pick<StageDef, 'crates' | 'mechanics'>): string {
+  return `DZ-${Math.max(0, Math.min(5, Math.round(stage.crates)))}-${MECHANICS.filter(m => stage.mechanics.includes(m)).map(m => LETTER[m]).join('') || 'X'}`
+}
+export function parseStageCode(code: string): StageDef | null {
+  const match = /^DZ-([0-5])-([CAMTPFX]{1,6})$/i.exec(code.trim())
+  if (!match) return null
+  const letters = match[2].toUpperCase()
+  const mechanics = MECHANICS.filter(m => letters.includes(LETTER[m]))
+  return { id: 'custom', name: 'PISTA PROPIA', tagline: `Código ${stageCode({ crates: Number(match[1]), mechanics })}`, crates: Number(match[1]), mechanics }
+}
+
+/** Turno de noche: five venues, four nights each; the fourth is the venue's boss. */
+export type CampaignLevel = { id: string; venue: string; title: string; stage: StageId | 'rotation'; bot: BotLevel; wins: number; note: string; boss?: string; boost?: ArenaSetup['boost']; crateGoal: number; rules?: Partial<ArenaRules> }
+export const CAMPAIGN: CampaignLevel[] = [
+  { id: '1-1', venue: 'EL ANTRO', title: 'Primera noche', stage: 'club', bot: 'easy', wins: 1, note: 'Aprende a cerrar: discos, cajas y salida.', crateGoal: 6, rules: { revenge: false, suddenDeath: false, powerups: 'classic' } },
+  { id: '1-2', venue: 'EL ANTRO', title: 'Cajas por todas partes', stage: 'club', bot: 'easy', wins: 1, note: 'Ahora con zapatillas, patada y guante.', crateGoal: 10, rules: { revenge: false } },
+  { id: '1-3', venue: 'EL ANTRO', title: 'La grada mira', stage: 'club', bot: 'normal', wins: 2, note: 'Si caes, vengas desde la grada.', crateGoal: 10 },
+  { id: '1-4', venue: 'EL ANTRO', title: 'JEFE · Paco el de la puerta', stage: 'club', bot: 'normal', wins: 2, note: 'Paco empieza con alcance 3.', boss: 'PACO EL DE LA PUERTA', boost: { range: 3 }, crateGoal: 12 },
+  { id: '2-1', venue: 'NAVE 9', title: 'Carga y descarga', stage: 'almacen', bot: 'easy', wins: 1, note: 'Las cintas llevan tus discos. Úsalas.', crateGoal: 8 },
+  { id: '2-2', venue: 'NAVE 9', title: 'Taquillas del personal', stage: 'taquillas', bot: 'normal', wins: 2, note: 'Entra por una, sal por la de enfrente.', crateGoal: 10 },
+  { id: '2-3', venue: 'NAVE 9', title: 'Turno doble', stage: 'almacen', bot: 'normal', wins: 2, note: 'Cintas y muerte súbita a los 45 s.', crateGoal: 12 },
+  { id: '2-4', venue: 'NAVE 9', title: 'JEFE · La Carretillera', stage: 'almacen', bot: 'hard', wins: 2, note: 'Empieza con zapatillas y tres discos.', boss: 'LA CARRETILLERA', boost: { speed: 1, capacity: 3 }, crateGoal: 12 },
+  { id: '3-1', venue: 'SALA AZUL', title: 'Suelo mojado', stage: 'barra', bot: 'easy', wins: 1, note: 'Si pisas el centro, resbalas hasta chocar.', crateGoal: 8 },
+  { id: '3-2', venue: 'SALA AZUL', title: 'Barra libre', stage: 'barra', bot: 'normal', wins: 2, note: 'Usa el resbalón para escapar de tu onda.', crateGoal: 10 },
+  { id: '3-3', venue: 'SALA AZUL', title: 'Cristales', stage: 'escenario', bot: 'normal', wins: 2, note: 'Caen focos. Mira el aviso rosa.', crateGoal: 10 },
+  { id: '3-4', venue: 'SALA AZUL', title: 'JEFE · El Barman', stage: 'barra', bot: 'hard', wins: 2, note: 'Alcance 3 y zapatillas.', boss: 'EL BARMAN', boost: { range: 3, speed: 1 }, crateGoal: 12 },
+  { id: '4-1', venue: 'BACKSTAGE', title: 'Puertas giratorias', stage: 'backstage', bot: 'normal', wins: 1, note: 'Las puertas cambian cada 4 segundos.', crateGoal: 8 },
+  { id: '4-2', venue: 'BACKSTAGE', title: 'Prueba de sonido', stage: 'cabina', bot: 'normal', wins: 2, note: 'El anillo gira y cambia de sentido.', crateGoal: 10 },
+  { id: '4-3', venue: 'BACKSTAGE', title: 'Camerinos', stage: 'backstage', bot: 'hard', wins: 2, note: 'La crew ya no se despista.', crateGoal: 12 },
+  { id: '4-4', venue: 'BACKSTAGE', title: 'JEFE · La Road Manager', stage: 'cabina', bot: 'hard', wins: 3, note: 'Tres discos y alcance 3 desde el principio.', boss: 'LA ROAD MANAGER', boost: { range: 3, capacity: 3 }, crateGoal: 14 },
+  { id: '5-1', venue: 'EL FESTIVAL', title: 'Montaje', stage: 'escenario', bot: 'normal', wins: 2, note: 'Focos y prisas.', crateGoal: 10 },
+  { id: '5-2', venue: 'EL FESTIVAL', title: 'Gira', stage: 'rotation', bot: 'hard', wins: 3, note: 'Cada ronda, una pista distinta.', crateGoal: 14 },
+  { id: '5-3', venue: 'EL FESTIVAL', title: 'Cierre general', stage: 'taquillas', bot: 'hard', wins: 3, note: 'Muerte súbita sin revancha.', crateGoal: 14, rules: { revenge: false } },
+  { id: '5-4', venue: 'EL FESTIVAL', title: 'JEFE FINAL · El Promotor', stage: 'escenario', bot: 'hard', wins: 3, note: 'Lo tiene todo: alcance, discos, zapatillas.', boss: 'EL PROMOTOR', boost: { range: 4, capacity: 3, speed: 1 }, crateGoal: 16 },
+]
+export function campaignSetup(level: CampaignLevel): ArenaSetup {
+  const rules: ArenaRules = { ...DEFAULT_RULES, stage: level.stage, wins: level.wins, ...level.rules }
+  return { kind: 'campaign', rules, botLevel: level.bot, seed: 1000 + CAMPAIGN.indexOf(level) * 37, levelId: level.id, title: level.title, objective: `★ Gana · ★ Sin perder ninguna ronda · ★ Rompe ${level.crateGoal} flightcases`, boost: level.boost, crateGoal: level.crateGoal }
+}
+export function readCampaign(): Record<string, number> { try { const data = JSON.parse(store.get(CAMPAIGN_KEY) ?? '{}'); return data && typeof data === 'object' ? data : {} } catch { return {} } }
+export const campaignUnlocked = (progress: Record<string, number>, index: number) => index === 0 || (progress[CAMPAIGN[index - 1].id] ?? 0) > 0
+/** Stars: win, win without losing a round, break the level's crate goal (only counts with a win). */
+export function starsFor(state: Arena, crateGoal = 10): number {
+  if (state.winner !== 0 || state.phase !== 'match-over') return 0
+  return 1 + (state.scores[1] === 0 ? 1 : 0) + ((state.stats?.[0].crates ?? 0) >= crateGoal ? 1 : 0)
+}
+export function saveCampaignResult(levelId: string, stars: number) {
+  const progress = readCampaign()
+  if (stars > (progress[levelId] ?? 0)) { progress[levelId] = stars; store.set(CAMPAIGN_KEY, JSON.stringify(progress)) }
+  return progress
+}
+
+/** Reto diario: same stage, seed and rival for everyone on this phone today. */
+export const dayKey = (date = new Date()) => date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate()
+export function dailySetup(date = new Date()): ArenaSetup {
+  const seed = dayKey(date), stage = ROTATION[seed % ROTATION.length]
+  return { kind: 'daily', rules: { ...DEFAULT_RULES, stage, wins: 2 }, botLevel: 'hard', seed, title: `RETO DEL ${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`, objective: 'Gana a la crew en el menor tiempo posible.', crateGoal: 12 }
+}
+export type DailyRecord = { day: number; won: boolean; seconds: number; stars: number; tries: number }
+export function readDaily(): DailyRecord | null { try { const data = JSON.parse(store.get(DAILY_KEY) ?? 'null'); return data && data.day === dayKey() ? data : null } catch { return null } }
+export function saveDailyResult(state: Arena, seconds: number): DailyRecord {
+  const old = readDaily(), won = state.winner === 0, stars = starsFor(state, 12)
+  const better = !old || (won && (!old.won || seconds < old.seconds))
+  const record: DailyRecord = better ? { day: dayKey(), won, seconds, stars, tries: (old?.tries ?? 0) + 1 } : { ...old!, tries: old!.tries + 1 }
+  store.set(DAILY_KEY, JSON.stringify(record)); return record
+}
+
+/** Persecución preferences: map, plain tag or Marrón caliente, and items. */
+const CHASE_KEY = 'danz-collecta-chase-v1'
+export const DEFAULT_CHASE: ChaseConfig = { map: 'club', mode: 'tag', items: true }
+export function readChasePrefs(): ChaseConfig {
+  try {
+    const data = JSON.parse(store.get(CHASE_KEY) ?? 'null')
+    return { map: ['club', 'ropero', 'cocina', 'parking'].includes(data?.map) ? data.map : 'club', mode: data?.mode === 'hot' ? 'hot' : 'tag', items: typeof data?.items === 'boolean' ? data.items : true }
+  } catch { return DEFAULT_CHASE }
+}
+export const saveChasePrefs = (config: ChaseConfig) => store.set(CHASE_KEY, JSON.stringify(config))

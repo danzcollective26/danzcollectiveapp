@@ -1,12 +1,15 @@
 import Phaser from 'phaser'
 import { bakeClubFloor, bakeClubPeople } from '../clubArtwork'
-import { CHASE_WIDTH as W, CHASE_HEIGHT as H, CHASE_OBSTACLES, CHASE_RADIUS, type Chase } from './engine'
+import { CHASE_WIDTH as W, CHASE_HEIGHT as H, CHASE_RADIUS, CONE_SIZE, ITEM_NAMES, chaseMapOf, doorShut, type Chase, type Obstacle } from './engine'
+import { bakeCollectaCrew, skinTexture, type CollectaLook } from '../arena/crew'
 
-const COLORS = [0xffd36e, 0x86e4dc]
+const DEFAULT_COLORS = [0xffd36e, 0x86e4dc]
 const color = (n: number) => '#' + n.toString(16).padStart(6, '0')
 /** Static floor, cached head sprites and two moving graphics layers. */
-export function createChaseRenderer(parent: HTMLElement, read: () => Chase, advance: (dt: number) => void, ready: () => void) {
+export function createChaseRenderer(parent: HTMLElement, read: () => Chase, advance: (dt: number) => void, ready: () => void, look?: CollectaLook) {
   let disposed = false, lastTick = performance.now()
+  const COLORS = look ? look.colors : DEFAULT_COLORS
+  const texture = (id: number, frame: number) => look ? skinTexture(look.skins[id], frame) : `club-${id === 0 ? 'security' : 'yeppo'}-${frame}`
   const media = window.matchMedia('(prefers-reduced-motion: reduce)')
   class ChaseScene extends Phaser.Scene {
     private moving!: Phaser.GameObjects.Graphics
@@ -15,10 +18,14 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
     private stamp!: Phaser.GameObjects.Text
     private previous: Chase | null = null
     private trails: { tx: number; ty: number; at: number }[][] = [[], []]
+    private itemLabels = new Map<number, Phaser.GameObjects.Text>()
+    private fuse!: Phaser.GameObjects.Text
 
     create() {
       bakeClubFloor(this,'chase-material',W,H)
       bakeClubPeople(this,'#e5c488')
+      bakeCollectaCrew(this)
+      const map = chaseMapOf(read())
       const g = this.add.graphics()
       g.fillStyle(0x6a4418,.3).fillRoundedRect(0, 0, W, H, 20) // C1: warm back-office tint over the club floor
       for (let x = 20; x < W; x += 60) for (let y = 20; y < H; y += 60) {
@@ -37,7 +44,8 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
         g.fillStyle(COLORS[id], .7).fillRoundedRect(x, H / 2 - 62, 10, 124, 4)
         g.fillStyle(COLORS[id], .07).fillCircle(id ? W - 110 : 110, 300, 62)
       }
-      for (const r of CHASE_OBSTACLES) {
+      for (const r of map.obstacles) {
+        if (r.kind !== 'booth' && r.kind !== 'speaker') { if (r.kind !== 'door') drawPiece(g, r); continue }
         g.fillStyle(0x000000, .45).fillRoundedRect(r.x + 6, r.y + 10, r.w, r.h, 10)
         g.fillStyle(r.kind === 'booth' ? 0x896245 : 0x34454b).fillRoundedRect(r.x, r.y, r.w, r.h, 8)
         g.lineStyle(2, r.kind === 'booth' ? 0xc69c6c : 0x6a898b).strokeRoundedRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4, 8)
@@ -50,12 +58,14 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
         }
       }
       for (const [vx, vy] of [[93, 71], [W - 93, H - 71]] as const) this.add.text(vx, vy, 'VIP', { fontFamily: 'Arial', fontSize: 14, fontStyle: 'bold', color: '#c69bd0', letterSpacing: 4 }).setOrigin(.5).setAlpha(.55)
-      this.add.text(W / 2, 40, 'COLLECTA / PASA EL MARRÓN', { fontFamily: 'Arial', fontSize: 16, fontStyle: 'bold', color: '#d9c5a0', letterSpacing: 4 }).setOrigin(.5)
+      if (map.tunnel) for (const tx of [0, W - 16]) { g.fillStyle(0x05070a).fillRoundedRect(tx, 255, 16, 90, 4); g.lineStyle(2, 0xf2c94c, .8).strokeRoundedRect(tx + 1, 255, 14, 90, 4) }
+      this.add.text(W / 2, 40, `COLLECTA / ${read().config?.mode === 'hot' ? 'MARRÓN CALIENTE' : 'PASA EL MARRÓN'} · ${map.name}`, { fontFamily: 'Arial', fontSize: 16, fontStyle: 'bold', color: '#d9c5a0', letterSpacing: 4 }).setOrigin(.5)
       this.add.text(W / 2, H - 35, 'PILLA · PASA LA FACTURA · ESCAQUÉATE', { fontFamily: 'Arial', fontSize: 13, color: '#92a7a5', letterSpacing: 5 }).setOrigin(.5)
       this.moving = this.add.graphics()
-      this.heads = [0, 1].map(id => this.add.image(0, 0, `club-${id===0?'security':'yeppo'}-0`).setDisplaySize(76,89))
+      this.heads = [0, 1].map(id => this.add.image(0, 0, texture(id, 0)).setDisplaySize(76,89))
       this.labels = [0, 1].map(id => this.add.text(0, 0, `P${id + 1}`, { fontFamily: 'Arial', fontSize: 18, fontStyle: 'bold', color: color(COLORS[id]), backgroundColor: '#0d1822', padding: { x: 7, y: 3 } }).setOrigin(.5, 1))
       this.stamp = this.add.text(W/2,H/2+94,'TRÁMITE CERRADO', {fontFamily:'Arial',fontSize:18,fontStyle:'bold',color:'#22443c',backgroundColor:'#f2dba8',padding:{x:16,y:8}}).setOrigin(.5).setVisible(false)
+      this.fuse = this.add.text(0, 0, '', { fontFamily: 'Impact, Arial Narrow, sans-serif', fontSize: 18, color: '#ffd36e', stroke: '#0b1016', strokeThickness: 4 }).setOrigin(.5, 0).setVisible(false)
       if (!disposed) ready()
     }
     update(time: number) {
@@ -96,6 +106,34 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
         const p = s.players[s.lastCatcher ?? 0]
         g.lineStyle(3, 0xfff0bc, media.matches ? .6 : 1 - (s.elapsed - s.lastTagAt) / 500).strokeCircle(p.x, p.y, 32 + (media.matches ? 0 : (s.elapsed - s.lastTagAt) * .07))
       }
+      // Collecta 2.0 moving scenery: swinging doors, cones and items.
+      for (const r of chaseMapOf(s).obstacles) if (r.kind === 'door') {
+        const shut = doorShut(r, s.elapsed)
+        if (shut) { g.fillStyle(0x6b4a2f).fillRoundedRect(r.x, r.y, r.w, r.h, 4); g.lineStyle(2, 0xffb347).strokeRoundedRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 4) }
+        else { g.lineStyle(2, 0xffb347, .35).strokeRoundedRect(r.x, r.y, r.w, r.h, 4) }
+      }
+      for (const c of s.cones ?? []) if (c.until > s.elapsed) {
+        g.fillStyle(0x000000, .35).fillEllipse(c.x + 3, c.y + 14, CONE_SIZE, 12)
+        g.fillStyle(0xff7a2f).fillTriangle(c.x - 14, c.y + 14, c.x + 14, c.y + 14, c.x, c.y - 18)
+        g.fillStyle(0xf2f2f2).fillRect(c.x - 7, c.y - 2, 14, 5)
+      }
+      for (const item of s.items ?? []) {
+        const bob = media.matches ? 0 : Math.sin(time / 200 + item.id) * 3
+        g.fillStyle(item.kind === 'cono' ? 0xff7a2f : item.kind === 'vip' ? 0xc69bd0 : 0xfff3c4).fillRoundedRect(item.x - 16, item.y - 16 + bob, 32, 32, 8)
+        g.lineStyle(2, 0x19252c).strokeRoundedRect(item.x - 16, item.y - 16 + bob, 32, 32, 8)
+        if (!this.itemLabels.has(item.id)) this.itemLabels.set(item.id, this.add.text(item.x, item.y - 26, ITEM_NAMES[item.kind], { fontFamily: 'Arial', fontSize: 11, fontStyle: 'bold', color: '#f3dfb5', backgroundColor: '#0d1822', padding: { x: 4, y: 2 } }).setOrigin(.5, 1))
+      }
+      for (const [id, label] of this.itemLabels) if (!(s.items ?? []).some(i => i.id === id)) { label.destroy(); this.itemLabels.delete(id) }
+      if (s.config?.mode === 'hot' && s.hotUntil !== undefined && (s.phase === 'playing' || s.phase === 'paused')) {
+        const holder = s.players[s.hunter], left = Math.max(0, s.hotUntil - s.elapsed), urgent = left < 3000
+        g.lineStyle(5, urgent ? 0xff5a4a : 0xffd36e, urgent && !media.matches ? .5 + .5 * Math.sin(time / 60) : .9).beginPath().arc(holder.x, holder.y + 4, CHASE_RADIUS + 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, left / 18000)).strokePath()
+        this.fuse.setVisible(true).setPosition(holder.x, holder.y + 46).setText(`${(left / 1000).toFixed(1)} s`).setColor(urgent ? '#ff8a7a' : '#ffd36e')
+      } else this.fuse.setVisible(false)
+      if (s.lastBoomAt !== undefined && s.elapsed - s.lastBoomAt < 700 && !media.matches) {
+        const t = (s.elapsed - s.lastBoomAt) / 700
+        g.fillStyle(0xffae68, .5 * (1 - t)).fillCircle(W / 2, H / 2, 60 + t * 420)
+      }
+      s.players.forEach(p => { if ((p.slowUntil ?? 0) > s.elapsed) g.lineStyle(3, 0xfff3c4, .8).strokeEllipse(p.x, p.y + 24, 70, 22) })
       s.players.forEach((p, id) => {
         const running = s.phase === 'playing' && (p.moving || p.dashUntil > s.elapsed)
         const step = !media.matches && running ? Math.sin(time / 75 + id * Math.PI) * 6 : 0
@@ -118,7 +156,7 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
         }
         if (s.elapsed < s.protectedUntil && id !== s.hunter) g.lineStyle(2, 0xffffff, .65).strokeCircle(p.x, p.y + 4, CHASE_RADIUS + 12)
         const frame = !media.matches && running ? Math.floor(time/110)%2 : 0
-        this.heads[id].setPosition(p.x,p.y-10-bob).setTexture(`club-${id===0?'security':'yeppo'}-${frame}`)
+        this.heads[id].setPosition(p.x,p.y-10-bob).setTexture(texture(id, frame)).setAlpha((p.hiddenUntil ?? 0) > s.elapsed ? (id === s.hunter ? .55 : .18) : 1)
         if (id === s.hunter) {
           // P1: the invoice is bigger and, right after a tag, flies from the catcher to the new holder.
           const flying = !media.matches && s.lastCatcher !== null && s.elapsed - s.lastTagAt < 450
@@ -144,4 +182,22 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
   game.events.on(Phaser.Core.Events.POST_RENDER, idle)
   const resize = new ResizeObserver(() => { if (!disposed && game.isBooted) { game.scale.refresh(); wake() } }); resize.observe(parent)
   return { wake, destroy() { disposed = true; resize.disconnect(); game.events.off(Phaser.Core.Events.POST_RENDER, idle); game.destroy(true); if (game.isBooted && !game.loop.running) game.loop.wake() } }
+}
+
+/** Static pieces for the new maps: coat racks, steel counters, columns and parked cars. */
+function drawPiece(g: Phaser.GameObjects.Graphics, r: Obstacle) {
+  g.fillStyle(0x000000, .45).fillRoundedRect(r.x + 5, r.y + 8, r.w, r.h, 6)
+  if (r.kind === 'rack') {
+    g.fillStyle(0x2a2a30).fillRoundedRect(r.x, r.y, r.w, r.h, 6)
+    const vertical = r.h > r.w
+    for (let n = 6; n < (vertical ? r.h : r.w) - 6; n += 14) { const c = [0x7b3b4e, 0x34506a, 0x5e6b3a, 0x8a6a3a][Math.floor(n / 14) % 4]; if (vertical) g.fillStyle(c).fillRoundedRect(r.x - 6, r.y + n, r.w + 12, 11, 3); else g.fillStyle(c).fillRoundedRect(r.x + n, r.y - 6, 11, r.h + 12, 3) }
+  } else if (r.kind === 'counter') {
+    g.fillStyle(0x8e9aa3).fillRoundedRect(r.x, r.y, r.w, r.h, 6); g.fillStyle(0xc9d3d9).fillRoundedRect(r.x + 4, r.y + 4, r.w - 8, Math.min(14, r.h - 8), 4)
+    g.lineStyle(1, 0x5c666d).strokeRoundedRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 6)
+  } else if (r.kind === 'column') {
+    g.fillStyle(0x6f757a).fillRect(r.x, r.y, r.w, r.h); g.fillStyle(0xf2c94c).fillRect(r.x, r.y + r.h - 10, r.w, 5); g.fillStyle(0x16181b).fillRect(r.x + 6, r.y + r.h - 10, 6, 5).fillRect(r.x + 20, r.y + r.h - 10, 6, 5)
+  } else if (r.kind === 'car') {
+    g.fillStyle(0x3a4f6a).fillRoundedRect(r.x, r.y, r.w, r.h, 12); g.fillStyle(0x9cc6e0, .7).fillRoundedRect(r.x + r.w * .18, r.y + r.h * .18, r.w * .64, r.h * .64, 8)
+    g.fillStyle(0xfff3c4).fillCircle(r.x + 8, r.y + 8, 4).fillCircle(r.x + r.w - 8, r.y + 8, 4)
+  }
 }

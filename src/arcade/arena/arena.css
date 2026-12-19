@@ -32,3 +32,7 @@
 .arena-closing[data-final]{animation:arena-flicker 1s steps(2,end) infinite}
 @keyframes arena-flicker{50%{filter:brightness(.82)}}
 @media (prefers-reduced-motion:reduce){.arena-closing[data-final]{animation:none}}
+/* Collecta 2.0: with sudden death the board must stay readable, so the vignette is softer. */
+.arena-closing[data-sudden]{background:radial-gradient(ellipse at 50% 50%,transparent 60%,#01030799 100%);opacity:1;animation:none}
+.arena-closing[data-sudden]>span{color:#16181b;background:#f2c94c;border-color:#16181b}
+.arena-drop[data-action=LANZAR],.arena-drop[data-action=DETONAR]{background:#f2f2f2;box-shadow:inset 0 0 0 3px var(--player)}

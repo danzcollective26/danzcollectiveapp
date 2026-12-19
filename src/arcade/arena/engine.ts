@@ -181,7 +181,7 @@ function lightCells(state: Arena, k: number): number[] {
   const cell = candidates[hash(state.seed * 31 + state.round, k) % candidates.length]
   return cell === mirrorCell(cell) ? [cell] : [cell, mirrorCell(cell)]
 }
-function strikeCells(state: Arena, tiles: Tile[], centre: number): number[] {
+function strikeCells(tiles: Tile[], centre: number): number[] {
   const out = [centre], x0 = centre % ARENA_COLS, y0 = Math.floor(centre / ARENA_COLS)
   for (const [dx, dy] of Object.values(offsets)) { const x = x0 + dx, y = y0 + dy; if (inside(x, y) && !isSolid(tiles[cellAt(x, y)])) out.push(cellAt(x, y)) }
   return out
@@ -193,7 +193,7 @@ export function lightWarnings(state: Arena): { cells: number[]; strikeAt: number
   for (const n of [k, k + 1]) {
     if (n < 0) continue
     const start = LIGHT_EVERY + n * LIGHT_EVERY, strikeAt = start + LIGHT_WARN
-    if (state.elapsed >= start && state.elapsed < strikeAt) out.push({ cells: lightCells(state, n).flatMap(c => strikeCells(state, state.tiles, c)), strikeAt })
+    if (state.elapsed >= start && state.elapsed < strikeAt) out.push({ cells: lightCells(state, n).flatMap(c => strikeCells(state.tiles, c)), strikeAt })
   }
   return out
 }
@@ -413,7 +413,7 @@ export function stepArena(state: Arena, input: ArenaInput, delta: number): Arena
       const strike = LIGHT_EVERY + k * LIGHT_EVERY + LIGHT_WARN
       if (strike > elapsed) break
       if (strike <= before) continue
-      for (const centre of lightCells(state, k)) for (const cell of strikeCells(state, tiles, centre)) {
+      for (const centre of lightCells(state, k)) for (const cell of strikeCells(tiles, centre)) {
         if (tiles[cell] === 2) editTiles()[cell] = 0
         lit.add(cell); blasts.push({ cell, until: elapsed + BLAST_MS })
         pickups = pickups.filter(p => p.cell !== cell)

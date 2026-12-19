@@ -109,7 +109,7 @@ export function thinkArenaBot(state: Arena, brain: ArenaBot, delta = 0): BotDeci
   const idle = { brain, direction: null, drop: false }
   const p = state.players[1], level = brain.level ?? 'normal'
   if (state.phase !== 'playing' || state.elapsed < brain.nextThink || state.elapsed + delta < p.nextMove) return idle
-  if (p.ghost) return ghostThink(state, brain, level)
+  if (p.ghost) return ghostThink(state, level)
   if (!p.alive) return idle
   const next: ArenaBot = level === 'normal' ? { nextThink: state.elapsed + THINK.normal } : { nextThink: state.elapsed + THINK[level], level }
   // A hangover that inverts the controls is answered by inverting the plan.
@@ -136,7 +136,7 @@ export function thinkArenaBot(state: Arena, brain: ArenaBot, delta = 0): BotDeci
 }
 
 /** From the stands: walk the border to the seat whose throw lands nearest the rival, then throw. */
-function ghostThink(state: Arena, brain: ArenaBot, level: BotLevel): BotDecision {
+function ghostThink(state: Arena, level: BotLevel): BotDecision {
   const p = state.players[1], rival = state.players[0]
   const next: ArenaBot = level === 'normal' ? { nextThink: state.elapsed + THINK.normal } : { nextThink: state.elapsed + THINK[level], level }
   const start = cellAt(p.x, p.y), dist = new Map([[start, 0]]), from = new Map<number, Direction | null>([[start, null]]), queue = [start]
