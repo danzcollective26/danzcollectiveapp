@@ -1248,3 +1248,15 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** atlas de objetos 92 KB mayor. Rendimiento con CPU ×4 dentro del ruido habitual (Madrid 35–48 fps, Pekín 42–43 fps en dos medidas).
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría de fps y capturas de avenidas en Madrid y Pekín. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM31.
+
+### MM32 · MIKE&MONEY · barra superior compacta y golpes con más impacto (19/12/2026)
+- **Petición:** «Sigamos» (siguientes puntos del experto: la barra superior ocupaba ~14 % de la pantalla y los impactos se notaban poco).
+- **Antes:** durante la partida, cabecera con título de 22 px, subtítulo de ciudad y botones de 44 px; retrato de 46 px. Al golpear, solo un destello; al morir, humo y confeti.
+- **Cambio:**
+  - Mientras juegas (y en la subida de nivel): título a 18 px, sin subtítulo (la ciudad sigue en la pausa), botones de 40 px, retrato de 40 px y menos separación. Menú, pausa y resultado no cambian.
+  - Golpe: el zombi se aplasta (1,15 × 0,86) durante el destello. Con movimiento reducido se mantiene el destello sin aplastar.
+  - Muerte: aro blanco rápido y dos billetes que saltan, además del humo y el confeti.
+  - Los aros se dibujan en la capa del mundo y ya no obligan a redibujar la capa de interfaz.
+- **Riesgos:** botones superiores de 40 px (por debajo de los 44 recomendados para dedo, por encima de 36).
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, capturas antes/después. Auditoría CPU ×4: Madrid 41–45 fps, Pekín 43–46 fps; la versión anterior medida en el mismo momento dio 45/46, así que la diferencia entra en el ruido. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM32.

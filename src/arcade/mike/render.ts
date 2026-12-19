@@ -170,6 +170,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     }
     return b
   }
+  /** A blit squashed around its anchor (feet), for the hit pop. */
+  function blitSquash(b: Blit, x: number, y: number, sx: number, sy: number) {
+    ctx.setTransform(sx, 0, 0, sy, Math.round(((x - camX) * zoom + shX) * dpr), Math.round(((y - camY) * zoom + shY) * dpr))
+    ctx.drawImage(b.canvas, -b.ax, -b.ay)
+    worldTransform()
+  }
   function blit(b: Blit, x: number, y: number) {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.drawImage(b.canvas, Math.round(((x - camX) * zoom + shX) * dpr - b.ax), Math.round(((y - camY) * zoom + shY) * dpr - b.ay))
@@ -287,6 +293,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         combo = comboT > 0 ? combo + 1 : 1; comboT = 2.5; comboPop = 0; if (combo % 10 === 0 && !reduced) shake = Math.max(shake, 0.1)
         if (COMBO_CHEERS[combo]) fx.push({ kind: 'pow', x: g0x, y: g0y - 60, t: 0, life: 1.1, text: COMBO_CHEERS[combo], color: '#ff5fa2', r: 0, big: true })
         for (let i = 0; i < (big ? 14 : 4); i++) particle('smoke', e.x, e.y, 40, 0.6, (e.r ?? 12) * 0.5, 'rgba(190,220,170,0.7)')
+        // Poof: a quick white ring and a couple of bills jumping out.
+        if (!reduced && fx.filter(f => f.kind === 'ring').length < 6) fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.28, color: '#ffffff', r: (e.r ?? 12) * 1.8 })
+        if (!reduced) for (let i = 0; i < 2; i++) particle('bill', e.x, e.y - 6, 160, 0.7, 5, '#7ee08f', -Math.PI / 2 + (Math.random() - 0.5) * 1.8)
         if (!reduced) for (let i = 0; i < (big ? 30 : 7); i++) particle('confetti', e.x, e.y, big ? 260 : 150, 0.9, 3, CONFETTI[i % CONFETTI.length])
         // Comic-book pop: every big one, and now and then a common one, without covering the screen.
         if ((big || Math.random() < 0.3) && fx.filter(f => f.kind === 'pow').length < (big ? 4 : 2)) fx.push({ kind: 'pow', x: e.x, y: e.y - (e.r ?? 12) - 10, t: 0, life: reduced ? 0.5 : 0.75, text: POWS[Math.floor(Math.random() * POWS.length)], color: CONFETTI[Math.floor(Math.random() * 4)], r: Math.random() * 0.5 - 0.25, big })
@@ -494,11 +503,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       sectors[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8]++
     }
     const packOff = sectors.some(n => n >= 4)
-    const needUi = packOff || fx.length > 0 || (combo >= 5 && comboT > 0) || !!banner || !!barrioToast || bossOff || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
+    const needUi = packOff || fx.some(f => f.kind !== 'ring') || (combo >= 5 && comboT > 0) || !!banner || !!barrioToast || bossOff || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
     ctx = ui
     if (uiUsed || needUi) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, uiCanvas.width, uiCanvas.height) }
     uiUsed = needUi
-    if (!needUi) { ctx = main; return }
+    // Rings are drawn in the world pass; with nothing else on the top layer they just age here.
+    if (!needUi) { for (let i = fx.length - 1; i >= 0; i--) { fx[i].t += dt; if (fx[i].t >= fx[i].life) fx.splice(i, 1) } ctx = main; return }
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
     viewL = cx - sx / zoom; viewR = cx + (cssW - sx) / zoom
     for (const f of fx) { f.t += dt; if (f.kind === 'text') bubble(f, f.t / f.life); else if (f.kind === 'pow') pow(f, f.t / f.life); else if (f.kind === 'cash') cash(f, f.t / f.life) }
@@ -1067,9 +1077,15 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     // A goofy little hop on every step so the crowd bounces instead of sliding.
     const hop = reduced || vehicle ? 0 : Math.abs(Math.sin(anim / 130 + e.id * 1.7)) * e.r * 0.22, fy = e.y + e.r * 0.7 - hop
     shadow(e.x, e.y + e.r * 0.7, e.r * 0.95 * (1 - hop / (e.r * 1.2)))
-    blitLit(b, e.x, fy, e.r * 2.2)
     alive.set(e.id, { b, x: e.x, y: fy })
-    if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; blit(b, e.x, fy); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
+    if (e.flash > 0 && !reduced) {
+      // Hit pop: squash wide and short for the flash, then a white burst on top.
+      blitSquash(b, e.x, fy, 1.15, 0.86)
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; blitSquash(b, e.x, fy, 1.15, 0.86); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1
+    } else {
+      blitLit(b, e.x, fy, e.r * 2.2)
+      if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; blit(b, e.x, fy); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
+    }
     const top = fy - b.ay / (dpr * zoom)
     if (e.kind === 'selfi' && e.state === 'aim') { ctx.fillStyle = '#ffffff'; circle(e.x + (flip ? -1 : 1) * e.r * 1.3, top + 4, 6 + Math.sin(anim / 50) * 2); ctx.fill(); light(e.x, top, 50, '#ffffff', 0.5) }
     if (e.kind === 'prestame') { ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.font = '900 16px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const t = e.state === 'flee' ? '€' : '?'; ctx.strokeText(t, e.x, top - 8); ctx.fillText(t, e.x, top - 8) }

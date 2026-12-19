@@ -126,3 +126,10 @@
 .mike-stage{border-radius:0;box-shadow:none;margin:0 calc(-1 * max(10px,env(safe-area-inset-right))) calc(-1 * max(8px,env(safe-area-inset-bottom))) calc(-1 * max(10px,env(safe-area-inset-left)))}
 .mike-top>button{background:#ffffff12;border-color:#ffffff22;border-radius:999px}
 .mike-game .mike-drop{bottom:calc(12px + env(safe-area-inset-bottom))}
+/* MM32 · compact top bar while a run is on: more screen for the city */
+.mike-game:is([data-phase="playing"],[data-phase="levelup"]){gap:4px}
+.mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-top>button{min-height:40px;padding:4px 12px}
+.mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-top strong{font-size:18px}
+.mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-top span{display:none}
+.mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-face{width:40px;height:40px}
+.mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-hud-bars{gap:3px}
