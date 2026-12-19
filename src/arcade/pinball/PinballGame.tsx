@@ -57,7 +57,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (!running || !host.current || table.current) return
     let cancelled = false
-    void import('./table').then(({ createPinballTable }) => {
+    void Promise.all([import('./table'), import('./fonts').then(f => f.loadTableFonts(def.id))]).then(([{ createPinballTable }]) => {
       if (cancelled || !host.current) return
       table.current = createPinballTable(host.current, {
         def,
@@ -187,16 +187,16 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const multLabel = game.extraBalls > 0 ? `${mult} · MULTIBALL ×2` : mult
   const style = { ['--pb-accent' as string]: def.palette.css }
   return <section ref={section} className="pinball-game" aria-label={`${def.name}, pinball`} data-phase={game.phase} data-score={game.score} data-ball={game.ball} data-table={tableId ?? ''} style={style}>
+    {/* One compact row (exit, score display, pause) so the table gets almost the whole screen. */}
     <header className="pinball-top">
-      <button type="button" onClick={onBack} aria-label="Salir del pinball">← ARCADE</button>
-      <div><strong>{tableId ? def.name : 'TwoHandsJokano'}</strong><span>{tableId ? def.venue.toUpperCase() : 'SALAS DEL COLECTIVO'}</span></div>
-      <button type="button" onClick={() => setPaused(p => !p)} disabled={!running}>{paused ? 'SEGUIR' : 'PAUSA'}</button>
+      <button type="button" onClick={onBack} aria-label="Salir del pinball">←</button>
+      <div className="pinball-dmd" aria-live="polite">
+        <div className="pinball-dmd-score"><small>{def.name}</small><b>{fmt(game.score)}</b></div>
+        <div className="pinball-dmd-side"><span>BOLA <b>{Math.min(game.ball, game.balls)}/{game.balls}</b></span><span>NIV <b>{game.level}/4</b></span><span>{multLabel}</span></div>
+        <p className="pinball-message" role="status">{game.phase === 'tilt' ? 'TILT · Los flippers se apagan hasta la siguiente bola.' : game.message}</p>
+      </div>
+      <button type="button" onClick={() => setPaused(p => !p)} disabled={!running} aria-label={paused ? 'Seguir' : 'Pausa'}>{paused ? '▶' : 'II'}</button>
     </header>
-    <div className="pinball-dmd" aria-live="polite">
-      <div className="pinball-dmd-score"><small>PUNTOS</small><b>{fmt(game.score)}</b></div>
-      <div className="pinball-dmd-side"><span>BOLA <b>{Math.min(game.ball, game.balls)}/{game.balls}</b></span><span>NIVEL <b>{game.level}/4</b></span><span>MULTI <b>{multLabel}</b></span></div>
-      <p className="pinball-message" role="status">{game.phase === 'tilt' ? 'TILT · Los flippers se apagan hasta la siguiente bola.' : game.message}</p>
-    </div>
     <div className="pinball-stage">
       <div ref={host} className="pinball-canvas" aria-hidden="true"/>
       {running && <>

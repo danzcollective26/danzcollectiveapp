@@ -147,7 +147,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         hooks.onHit('drop', index); this.flash.set(body.label, now + 160)
       } else if (name === 'jko' && once(body.label, 300)) { hooks.onHit('jko', index); this.flash.set(body.label, now + 200) }
       else if ((name === 'loop' || name === 'ramp') && v.y < -2 && once(name, 700)) { hooks.onHit(name, 0); this.flash.set(name, now + 400) }
-      else if (name === 'spinner' && Math.abs(v.y) > 2 && once('spinner', 90)) hooks.onHit('spinner', 0)
+      else if (name === 'spinner' && Math.abs(v.y) > 2 && once('spinner', 90)) { hooks.onHit('spinner', 0); this.flash.set('spinner', now + 150) }
       else if (name === 'inlane' && once(body.label + body.position.x, 600)) { hooks.onHit('inlane', 0); const side = body.position.x < 180 ? 0 : 1; if (this.guides[side]?.isSensor) this.kick[side] = true }
       else if (name === 'outlane' && this.kick[index] && v.y > 0) {
         this.kick[index] = false; this.flash.set(`kick-${index}`, now + 700)

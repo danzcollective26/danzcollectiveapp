@@ -1,3 +1,4 @@
+import { fontsFor } from './fonts'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
@@ -68,7 +69,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
 
   // Each venue is its own machine: El Antro is a black club cabinet in chrome and neon, Amazonia a green jungle
   // cabinet in brass with vines and leaves.
-  const jungle = def.id === 'amazonia', club = def.id === 'antro'
+  const jungle = def.id === 'amazonia', club = def.id === 'antro', FT = fontsFor(def.id)
   // Materials.
   const chrome = keep(new THREE.MeshStandardMaterial({ color: jungle ? 0xe6b65c : 0xdfe2ea, metalness: 1, roughness: jungle ? 0.24 : 0.16 }))
   const blackMetal = keep(new THREE.MeshStandardMaterial({ color: 0x15151a, metalness: 0.6, roughness: 0.4 }))
@@ -216,7 +217,9 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const mats = [0x1f9d55, 0x37c26b, P.accent, 0x14653a, P.accent2].map(c => keep(new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.25, roughness: 0.5, side: THREE.DoubleSide })))
     for (let i = 0; i < 13; i++) { const a = (i - 6) * 0.2, lf = new THREE.Mesh(g, mats[i % 5]); lf.position.set((i - 6) * 2.6, 6.6, 0.4 - (i % 2) * 0.6); lf.rotation.z = -a * 1.4; lf.scale.setScalar(0.42 + ((i * 7) % 5) * 0.04); head.add(lf) }
   }
-  head.position.set(0, 7.2, -34.5); head.rotation.x = -0.12; scene.add(head)
+  // The backbox is built but not shown: the owner wants the playfield to fill the screen (the venue name is
+  // already printed on the playfield and the apron).
+  head.position.set(0, 7.2, -34.5); head.rotation.x = -0.12
   // Rails and guides.
   rail(320, 200, 320, 640, chrome); rail(40, 520, 92, 560, chrome); rail(286, 520, 234, 560, chrome)
   rail(40, 456, 40, 520, chrome, 1.1, 0.4); rail(286, 456, 286, 520, chrome, 1.1, 0.4)
@@ -251,6 +254,14 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     arch.position.set(center[0].x, 0, center[0].z); arch.lookAt(center[0].x + tang[0].x, 0, center[0].z + tang[0].z); scene.add(arch)
     const flap = new THREE.Mesh(keep(new THREE.BoxGeometry(2.4, 0.06, 1.6)), keep(new THREE.MeshPhysicalMaterial({ color: P.accent, transparent: true, opacity: 0.55, roughness: 0.15, clearcoat: 1 })))
     flap.position.set(center[0].x, 0.3, center[0].z - 0.6); flap.rotation.x = 0.32; scene.add(flap)
+    // Amazonia's ramp is the liana: a green vine coils round the wires and leaves hang from it.
+    if (jungle) {
+      const coil = center.map((c, i) => { const a = i * 0.55, up = new THREE.Vector3(0, 1, 0); return c.clone().addScaledVector(side[i], Math.cos(a) * 1.15).addScaledVector(up, Math.sin(a) * 0.9 - 0.2) })
+      const vine = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 400, 0.13, 6)), keep(new THREE.MeshStandardMaterial({ color: 0x2f7a32, roughness: 0.7 }))); vine.castShadow = true; scene.add(vine)
+      const ls = new THREE.Shape(); ls.moveTo(0, 0); ls.quadraticCurveTo(0.5, 0.42, 1.3, 0); ls.quadraticCurveTo(0.5, -0.42, 0, 0)
+      const lg = keep(new THREE.ShapeGeometry(ls, 5)), lm = [0x37c26b, 0x1f9d55, P.accent].map(c => keep(new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.2, roughness: 0.5, side: THREE.DoubleSide })))
+      for (let i = 3; i < N; i += 5) { const lf = new THREE.Mesh(lg, lm[i % 3]); lf.position.copy(coil[i]); lf.rotation.set(-0.9 + (i % 4) * 0.3, i * 1.7, 0.4); lf.castShadow = true; scene.add(lf) }
+    }
   }
 
   // Slingshots: white plastic with a rubber band on the kicking face.
@@ -289,7 +300,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const hl = g.createLinearGradient(x0, y0, x0, y0 + h); hl.addColorStop(0, 'rgba(255,255,255,0.45)'); hl.addColorStop(0.25, 'rgba(255,255,255,0)'); g.fillStyle = hl; g.fillRect(x0, y0, w, h)
     if (label) {
       g.save(); const cx = xs.reduce((a, v) => a + v, 0) / xs.length, cy = ys.reduce((a, v) => a + v, 0) / ys.length; g.translate(cx, cy); g.rotate(tilt)
-      let fs = Math.min(w, h) * 0.5; do { g.font = `900 ${fs}px Impact, "Arial Black", Arial, sans-serif`; fs -= 0.5 } while (g.measureText(label).width > Math.max(w, h) * (tilt && Math.abs(tilt) < 1.5 ? 0.46 : 0.72) && fs > 3); g.textAlign = 'center'; g.textBaseline = 'middle'
+      let fs = Math.min(w, h) * 0.5; do { g.font = `${FT.labelWeight} ${fs}px ${FT.label}`; fs -= 0.5 } while (g.measureText(label).width > Math.max(w, h) * (tilt && Math.abs(tilt) < 1.5 ? 0.46 : 0.72) && fs > 3); g.textAlign = 'center'; g.textBaseline = 'middle'
       g.lineWidth = fs * 0.22; g.strokeStyle = '#000'; g.strokeText(label, 0, 0); g.fillStyle = '#fff'; g.fillText(label, 0, 0); g.restore()
     }
     g.restore()
@@ -351,7 +362,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const grad = g.createRadialGradient(54, 50, 6, 64, 64, 64); grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.3, col); grad.addColorStop(1, '#1a0a14'); g.fillStyle = grad; g.fillRect(0, 0, 128, 128)
     g.fillStyle = col2; g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 18 : 42; g.lineTo(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr) } g.closePath(); g.fill()
     g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 3; g.stroke()
-    g.font = '900 18px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.fillText('DANZ', 64, 71)
+    g.font = `${FT.labelWeight} 20px ${FT.label}`; g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.fillText('DANZ', 64, 71)
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
     return keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.15, clearcoat: 1 }))
   })()
@@ -419,7 +430,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const g = c.getContext('2d')!, col = '#' + P.accent.toString(16).padStart(6, '0')
     const grad = g.createLinearGradient(0, 0, 0, 64); grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.15, col); grad.addColorStop(1, '#000000'); g.fillStyle = grad; g.fillRect(0, 0, 128, 64)
     g.globalAlpha = 0.35; g.fillStyle = col; g.fillRect(0, 0, 128, 64); g.globalAlpha = 1
-    g.font = '900 50px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 4; g.fillText(def.text.letters[i], 64, 36)
+    g.font = `${FT.labelWeight} 52px ${FT.label}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 4; g.fillText(def.text.letters[i], 64, 36)
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
     const face = keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.25, clearcoat: 1 }))
     const m = box(2.2, 1.1, 0.7, accent, W(x), 0.55, Z(L.letters.y)); (m as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>).material = [accent, accent, accent, accent, face, accent]; return m
@@ -475,6 +486,33 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   }
   // Saucer: a dark cup with a chrome ring.
   if (L.saucer) { const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(1.15, 0.15, 10, 28)), chrome); ring.rotation.x = Math.PI / 2; ring.position.set(W(L.saucer.x), 0.1, Z(L.saucer.y)); scene.add(ring) }
+  // El Antro's scoop is the DJ booth: a lit hood behind the hole with a small CABINA sign that flashes when it holds the ball.
+  let boothMat: THREE.MeshStandardMaterial | null = null
+  if (club && L.saucer) {
+    const x = W(L.saucer.x), z = Z(L.saucer.y)
+    box(3.6, 1.3, 0.7, blackMetal, x, 0.65, z - 1.5); box(3.6, 0.14, 0.75, accent, x, 1.35, z - 1.5)
+    const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d')!
+    g.fillStyle = '#0a0610'; g.fillRect(0, 0, 256, 96); g.strokeStyle = hex(P.accent); g.lineWidth = 6; g.strokeRect(4, 4, 248, 88)
+    g.font = `${FT.displayWeight} 46px ${FT.display}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = hex(P.accent); g.shadowColor = hex(P.accent); g.shadowBlur = 12; g.fillText('CABINA', 128, 50)
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
+    boothMat = keep(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.4 }))
+    const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(4, 1.5)), boothMat); sign.position.set(x, 2.5, z - 1.6); sign.rotation.x = -0.85; scene.add(sign)
+    for (const dx of [-1.3, 1.3]) { const leg = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6)), chrome); leg.position.set(x + dx, 1.9, z - 1.75); scene.add(leg) }
+  }
+  // Spinner across the left orbit lane: a printed flag on a wire that spins when the ball goes through.
+  const spinner = new THREE.Group()
+  {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d')!
+    const gr = g.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, hex(jungle ? 0x1f9d55 : P.accent2)); gr.addColorStop(1, hex(P.accent)); g.fillStyle = gr; g.fillRect(0, 0, 256, 64)
+    g.font = `${FT.labelWeight} 40px ${FT.label}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('SPIN', 128, 34)
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
+    const flag = new THREE.Mesh(keep(new THREE.BoxGeometry(4.2, 1.5, 0.06)), [chrome, chrome, chrome, chrome, keep(new THREE.MeshStandardMaterial({ map: t, metalness: 0.3, roughness: 0.35 })), keep(new THREE.MeshStandardMaterial({ map: t, metalness: 0.3, roughness: 0.35 }))])
+    flag.position.y = -0.8; spinner.add(flag)
+    const axle = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.06, 4.8, 6)), chrome); axle.rotation.z = Math.PI / 2; spinner.add(axle)
+    for (const dx of [-2.4, 2.4]) { const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.1, 0.1, 1.8, 6)), chrome); post.position.set(dx, -0.9, 0); spinner.add(post) }
+    spinner.position.set(W(34), 1.9, Z(270)); spinner.rotation.x = -0.7; scene.add(spinner)
+  }
+  let spin = 0
 
   // Flippers: tapered plastic bat with a coloured rubber, built along +x from the pivot.
   const flipperGeo = (len: number) => {
@@ -558,7 +596,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       g.fillStyle = '#08080a'; g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.fill()
       for (let r = 40; r < 124; r += 3) { g.strokeStyle = r % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.03)'; g.lineWidth = 1.2; g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.stroke() }
       g.fillStyle = '#' + P.accent.toString(16).padStart(6, '0'); g.beginPath(); g.arc(128, 128, 36, 0, Math.PI * 2); g.fill()
-      g.fillStyle = '#fff'; g.font = '900 22px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('DANZ', 128, 120); g.font = '700 13px Arial, sans-serif'; g.fillText('2 HANDS', 128, 142)
+      g.fillStyle = '#fff'; g.font = `${FT.labelWeight} 24px ${FT.label}`; g.textAlign = 'center'; g.fillText('DANZ', 128, 120); g.font = '700 13px Arial, sans-serif'; g.fillText('2 HANDS', 128, 142)
       g.fillStyle = '#ddd'; g.beginPath(); g.arc(128, 128, 4, 0, Math.PI * 2); g.fill()
       const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; return t
     })()
@@ -610,16 +648,16 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const card = (x: number, title: string, lines: string[]) => {
       g.fillStyle = '#f1ece0'; g.beginPath(); g.roundRect(x, 14, 270, 92, 8); g.fill()
       g.fillStyle = col(P.accent); g.fillRect(x, 14, 270, 24)
-      g.fillStyle = '#fff'; g.font = '900 17px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.fillText(title, x + 135, 32)
+      g.fillStyle = '#fff'; g.font = `${FT.labelWeight} 19px ${FT.label}`; g.textAlign = 'center'; g.fillText(title, x + 135, 32)
       g.fillStyle = '#1a1a1e'; g.font = 'bold 14px Arial, sans-serif'; lines.forEach((l, i) => g.fillText(l, x + 135, 58 + i * 18))
     }
     // Centre plate: the game logo in neon on a dark printed panel, between the two rule cards.
     {
       const pg = g.createLinearGradient(0, 18, 0, 104); pg.addColorStop(0, col(P.accent2)); pg.addColorStop(1, '#120a18')
       g.fillStyle = pg; g.beginPath(); g.roundRect(322, 18, 380, 86, 14); g.fill(); g.lineWidth = 4; g.strokeStyle = '#050307'; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke()
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 40px Impact, "Arial Black", Arial, sans-serif'
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${FT.displayWeight} ${club ? 30 : 40}px ${FT.display}`
       g.shadowColor = col(P.accent); g.shadowBlur = 18; g.lineWidth = 6; g.strokeStyle = col(P.accent); g.strokeText('TWOHANDSJOKANO', 512, 56); g.fillStyle = '#fff6fb'; g.fillText('TWOHANDSJOKANO', 512, 56); g.shadowBlur = 0
-      g.font = '800 15px "Arial Black", Arial, sans-serif'; g.fillStyle = col(P.accent3); g.fillText(`${def.name} · DANZ COLLECTIVE`, 512, 88)
+      g.font = `${FT.labelWeight} 17px ${FT.label}`; g.fillStyle = col(P.accent3); g.fillText(`${def.name} · DANZ COLLECTIVE`, 512, 88)
     }
     card(24, 'TWOHANDSJOKANO', ['3 BOLAS · BALL SAVE AL EMPEZAR', `${def.text.letters.join('-')}: SUPER JACKPOT EN EL LOOP`, 'EMPUJA CON CUIDADO: TILT']); card(730, def.name, ['4 NIVELES: SUBE CON LETRAS Y DIANAS', `MODO: ${def.text.mode}`, 'KICKBACK EN PASILLOS ABIERTOS'])
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
@@ -694,8 +732,10 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   composer.addPass(new OutputPass())
   let useBloom = true
   // Camera: inclined behind the flippers, distance fitted so the whole table is visible on any screen shape.
-  const pitch = 0.96 /* radians below horizontal: lower than top-down so the toys read in 3D */, target = new THREE.Vector3(0, 0, 0)
-  const corners = [new THREE.Vector3(-19.2, 0, -33), new THREE.Vector3(19.2, 0, -33), new THREE.Vector3(-19.2, 1.6, 35), new THREE.Vector3(19.2, 1.6, 35), new THREE.Vector3(-19.2, 3.2, -33), new THREE.Vector3(19.2, 3.2, -33), new THREE.Vector3(-19.2, 14.2, -35.4), new THREE.Vector3(19.2, 14.2, -35.4), ...(club || jungle ? [new THREE.Vector3(-17.5, 17.2, -36), new THREE.Vector3(17.5, 17.2, -36)] : [])]
+  // Pitch in radians below horizontal: as low as 0.96 so the toys read in 3D, steeper on tall screens so the
+  // table fills the height instead of leaving empty bands above and below.
+  let pitch = 0.96; const target = new THREE.Vector3(0, 0, 0)
+  const corners = [new THREE.Vector3(-19.2, 0, -33), new THREE.Vector3(19.2, 0, -33), new THREE.Vector3(-19.2, 1.6, 35), new THREE.Vector3(19.2, 1.6, 35), new THREE.Vector3(-19.2, 3.2, -33), new THREE.Vector3(19.2, 3.2, -33), new THREE.Vector3(-19.2, 3.6, -34), new THREE.Vector3(19.2, 3.6, -34)]
   const camBase = new THREE.Vector3()
   const place = (dist: number) => { camera.position.set(0, Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist); camBase.copy(camera.position); camera.lookAt(target); camera.updateProjectionMatrix(); camera.updateMatrixWorld() }
   const bounds = () => corners.reduce((b, c) => { const v = c.clone().project(camera); return { x: Math.max(b.x, Math.abs(v.x)), top: Math.max(b.top, v.y), bottom: Math.min(b.bottom, v.y) } }, { x: 0, top: -9, bottom: 9 })
@@ -703,13 +743,17 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const w = host.clientWidth || 360, h = host.clientHeight || 640
     renderer.setSize(w, h, false); camera.aspect = w / h
     composer.setPixelRatio(dpr); composer.setSize(w, h); bloom.resolution.set(w / 2, h / 2)
-    target.z = 0
     // Closest distance that fits, re-centring the table vertically each time.
-    for (let dist = 30; dist < 220; dist += 0.5) {
-      for (let k = 0; k < 4; k++) { place(dist); const b = bounds(); target.z -= (b.top + b.bottom) / 2 * 6 }
-      place(dist); const b = bounds()
-      if (b.x <= 0.985 && b.top <= 0.985 && b.bottom >= -0.985) break
+    const fitDist = () => {
+      target.z = 0
+      for (let dist = 30; dist < 220; dist += 0.5) {
+        for (let k = 0; k < 4; k++) { place(dist); const b = bounds(); target.z -= (b.top + b.bottom) / 2 * 6 }
+        place(dist); const b = bounds()
+        if (b.x <= 0.985 && b.top <= 0.985 && b.bottom >= -0.985) return b.top - b.bottom
+      }
+      return 2
     }
+    for (pitch = 0.96; pitch < 1.3; pitch += 0.03) if (fitDist() >= 1.93) break
   }
   fit()
   const ro = new ResizeObserver(fit); ro.observe(host)
@@ -738,6 +782,9 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       letters.forEach((m, i) => { m.scale.y = s.flash(`jko-${i}`) ? 0.6 : 1 })
       archNeon.forEach(n => n.color.setHex(modeMix > 0.5 && s.beat > 0.5 ? 0xffffff : s.beat > 0.6 ? P.accent2 : P.accent))
       if (apronStripe) apronStripe.color.setHex(s.mode && s.beat > 0.5 ? 0xffffff : P.accent)
+      if (s.flash('spinner')) spin = Math.max(spin, 0.6)
+      if (spin > 0.003) { spinner.rotation.x += spin; spin *= 0.97 } else { spinner.rotation.x += (Math.round((spinner.rotation.x + 0.7) / Math.PI) * Math.PI - 0.7 - spinner.rotation.x) * 0.1; spin = 0 }
+      if (boothMat) boothMat.emissiveIntensity = s.flash('saucer') ? 2.5 : 0.6 + s.beat * 0.5
       flashers.forEach(f => { f.mat.emissiveIntensity = f.keys.some(k => s.flash(k)) ? 6 : s.mode ? (s.beat > 0.5 ? 3.5 : 0.4) : 0.9 + s.beat * 0.5 })
       if (!reduced) mirrors.forEach(m => { m.rotation.y += 0.01 })
       const tt = performance.now() / 1000

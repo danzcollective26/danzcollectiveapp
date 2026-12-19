@@ -1,3 +1,4 @@
+import { fontsFor, type TableFonts } from './fonts'
 import { RETURN_GUIDES, type TableDef } from './tables'
 
 /**
@@ -45,9 +46,11 @@ function arrowLens(c: C, x: number, y: number, w: number, h: number, color: numb
   c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.moveTo(x, y - h / 2 + 2); c.lineTo(x + w / 6, y); c.lineTo(x - w / 6, y); c.closePath(); c.fill()
 }
 
-function neonText(c: C, x: number, y: number, text: string, color: number, size: number, angle = 0, font = 'Impact, "Arial Black", Arial, sans-serif') {
+/** Lettering of the table being painted (set by paintPlayfield). */
+let F: TableFonts = fontsFor('nave')
+function neonText(c: C, x: number, y: number, text: string, color: number, size: number, angle = 0, font = F.display) {
   c.save(); c.translate(x, y); c.rotate(angle * Math.PI / 180)
-  c.font = `${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'
+  c.font = `${font === F.display ? F.displayWeight : ''} ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'
   // Printed drop shadow, then the glowing tube with a white-hot core.
   c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillText(text, 1.5, 2.5)
   glow(c, color, 14, () => { c.lineWidth = 3.2; c.strokeStyle = css(color); c.strokeText(text, 0, 0) })
@@ -56,7 +59,7 @@ function neonText(c: C, x: number, y: number, text: string, color: number, size:
 }
 function printText(c: C, x: number, y: number, text: string, color: number, size = 9, angle = 0) {
   c.save(); c.translate(x, y); c.rotate(angle * Math.PI / 180)
-  c.font = `bold ${size}px "Arial Black", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'
+  c.font = `${F.labelWeight} ${size * (F.label.startsWith('"Bebas') ? 1.35 : 1)}px ${F.label}`; c.textAlign = 'center'; c.textBaseline = 'middle'
   c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillText(text, 0.6, 0.9)
   c.fillStyle = css(color); c.fillText(text, 0, 0)
   c.restore()
@@ -278,6 +281,7 @@ function jungleArt(c: C, def: TableDef, cx: number, cy: number) {
     lens(c, X(54), 474, 4.2, p.accent3)
     printText(c, X(25), 532, 'KICK', 0xffffff, 5.5, flip ? 90 : -90)
   }
+  printText(c, 118, 350, 'LIANA', p.accent3, 8)
   // Shot arrows as leaves pointing up each lane.
   for (const [x, y, a] of [[262, 300, 0.75], [92, 280, -0.8]] as [number, number, number][]) for (let k = 0; k < 3; k++) {
     const px = x + Math.sin(a) * k * 15, py = y - Math.cos(a) * k * 15
@@ -328,7 +332,7 @@ function paintAntro(c: C, def: TableDef) {
   c.globalCompositeOperation = 'source-over'
   c.restore()
   // Worn floor stencil of the collective, gaffer tape holding cables and drink rings by the bar.
-  c.save(); c.globalAlpha = 0.07; c.font = '900 54px Impact, "Arial Black", Arial, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.translate(164, 345); c.rotate(-0.08); c.fillText('DANZ', 0, 0); c.restore()
+  c.save(); c.globalAlpha = 0.07; c.font = `${F.displayWeight} 40px ${F.display}`; c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.translate(164, 345); c.rotate(-0.08); c.fillText('DANZ', 0, 0); c.restore()
   for (const [x, y, a] of [[70, 300, 0.5], [250, 330, -0.4], [200, 470, 0.1]] as [number, number, number][]) { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = 'rgba(40,40,44,0.85)'; c.fillRect(-14, -3, 28, 6); c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(-14, -3, 28, 1); c.restore() }
   c.strokeStyle = 'rgba(10,6,14,0.5)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(70, 300); c.bezierCurveTo(120, 250, 210, 360, 250, 330); c.stroke()
   for (const [x, y, r] of [[48, 440, 5], [54, 448, 4.2], [40, 452, 4.6]] as [number, number, number][]) { c.strokeStyle = 'rgba(201,138,44,0.18)'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, r, 0.3, TAU - 0.4); c.stroke() }
@@ -355,7 +359,7 @@ function paintAntro(c: C, def: TableDef) {
   shadowed(c, () => wood(c, 12, 304, 22, 110, 0x5a3418, 5, true), 6)
   bottles(c, 16, 312, 6, 17)
   printText(c, 34, 196, 'BAÑOS', 0xff3d8b, 9); printText(c, 291, 196, 'CABINA', 0xffc94a, 9); printText(c, 23, 430, 'BARRA', 0xc98a2c, 7, -90)
-  neonText(c, 164, 482, 'EL ANTRO', p.accent, 28, -6)
+  neonText(c, 164, 482, 'EL ANTRO', p.accent, 21, -6)
   printText(c, 164, 506, 'ABIERTO HASTA QUE CIERRE', p.accent2, 6)
 }
 
@@ -413,7 +417,7 @@ function paintAmazonia(c: C, def: TableDef) {
   shadowed(c, () => { rr(c, 114, 96, 100, 22, 3); c.fillStyle = linear(c, 0, 96, 0, 118, [[0, '#8cbc52'], [1, '#4d7a2a']]); c.fill() }, 6)
   shadowed(c, () => { c.fillStyle = '#16061c'; c.fillRect(122, 62, 84, 30) }, 6)
   c.strokeStyle = '#3a3a44'; c.lineWidth = 2; c.strokeRect(122, 62, 84, 30)
-  neonText(c, 164, 77, 'AMAZONIA', p.accent, 15, 0, '"Arial Black", Arial, sans-serif')
+  neonText(c, 164, 77, 'AMAZONIA', p.accent, 15, 0)
   for (const x of [104, 224]) {
     shadowed(c, () => { c.fillStyle = linear(c, x - 6, 0, x + 6, 0, [[0, '#45454e'], [1, '#18181c']]); c.fillRect(x - 6, 104, 12, 14) }, 3)
     for (let k = 0; k < 9; k++) { const a = -Math.PI / 2 + (k - 4) * 0.3; leaf(c, x + Math.cos(a) * 10, 98 + Math.sin(a) * 12, 24, 5.5, a, k % 2 ? 0x2f8f3a : 0x4fc25a) }
@@ -507,6 +511,7 @@ function paintJokano(c: C, def: TableDef) {
 
 /** Paints the whole static playfield of a table into a canvas (720 × 1280). */
 export function paintPlayfield(def: TableDef): HTMLCanvasElement {
+  F = fontsFor(def.id)
   const canvas = document.createElement('canvas'); canvas.width = 360 * S; canvas.height = 640 * S
   const c = canvas.getContext('2d')!
   c.scale(S, S)
