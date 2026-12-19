@@ -901,3 +901,15 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 - **Estadísticas** en el panel (`danz-seis-stats-v1`): partidas, victorias y porcentaje, mejor racha, victoria más rápida, SEIS cantados, especiales jugadas, cartas robadas y mesas en pasa el móvil.
 - **Pulido:** las pantallas superpuestas quedan por encima de los juguetes, los bocadillos y la onda de color, y el botón principal de esas pantallas destaca en lima.
 - **Pruebas:** `npm test` 383/383, build correcto, Playwright SEIS y biblioteca 33/33. Una partida completa por script con revancha, sin errores en la consola.
+
+## AFTERDANZ — juego de cartas coleccionables (AD01), 19/12/2026
+
+| ID | Petición | Estado | Siguiente acción |
+| --- | --- | --- | --- |
+| AD01 | Juego de cartas coleccionables propio, estilo Pokémon/Magic, con universo grande tipo Warhammer, cartas premium, bucle diario y sorteos de cartas especiales | Diseño revisado por un panel de expertos simulado (documento «Afterworld premium», 19/12). Nombre elegido por el propietario: **AFTERDANZ**. Prototipo jugable implementado en la rama `claude/project-thread-p2ud7q`, sin publicar | Prueba táctil del propietario en el móvil; decidir si se amplía a 5 facciones, sobres y colección |
+
+- **Qué hay:** `src/arcade/afterdanz/` (motor puro `engine.ts`, 30 cartas en `cards.ts`, IA en `ai.ts`, mesa `Afterdanz.tsx`). Los Graves (Líder Mamut) contra La Flor (Líder Madre Raíz). Escaramuza (~4 min) y Batalla (~10 min), rival normal o difícil. Eco que sube solo, Pinchar una carta por turno, 5 huecos de pista, Guardia, Prisa, Arrollar, Regenera, Florecer, Drop del Líder y marea del Silencio (Mudo en las rondas 4, 7, 10…).
+- **Dónde:** `/test` (tarjeta AFTERDANZ) y `?seccion=arcade&juego=afterdanz`. No tiene tarjeta en la biblioteca hasta que haya portada aprobada.
+- **Arte:** provisional. Los Líderes usan ilustraciones de IA generadas en Canva (miniaturas ampliadas, se ven blandas). Las demás cartas usan un icono SVG por carta sobre una escena de facción.
+- **Pruebas:** `npm test` 445/445 (14 nuevas de AFTERDANZ, incluido equilibrio IA contra IA: Graves 47–52 % de victorias en 200 partidas por modo). Build correcto. Playwright `afterdanz.spec.ts` 6/6 y `/test` en móvil 24/24.
+- **Sin probar:** teléfono físico, rendimiento real en gama baja, sonido (no tiene), online.
