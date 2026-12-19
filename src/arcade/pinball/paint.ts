@@ -179,13 +179,14 @@ function band(c: C, pts: [number, number][], color: number, color2: number) {
 function proArt(c: C, def: TableDef) {
   const p = def.palette, L = def.layout, m = (x: number) => 326 - x
   const cx = L.pops.reduce((a, q) => a + q.x, 0) / L.pops.length, cy = L.pops.reduce((a, q) => a + q.y, 0) / L.pops.length
+  if (def.id === 'amazonia') { jungleArt(c, def, cx, cy); return }
   c.save(); clipField(c)
   // Sunburst from the stage, filling the floor with colour.
   c.globalCompositeOperation = 'screen'
   const rays = 28
   for (let i = 0; i < rays; i++) {
     const a0 = i / rays * TAU, a1 = (i + 0.5) / rays * TAU
-    c.fillStyle = css(i % 2 ? p.accent : p.accent2, def.id === 'amazonia' ? 0.07 : 0.11)
+    c.fillStyle = css(i % 2 ? p.accent : p.accent2, 0.11)
     c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a0) * 700, cy + Math.sin(a0) * 700); c.lineTo(cx + Math.cos(a1) * 700, cy + Math.sin(a1) * 700); c.closePath(); c.fill()
   }
   // Halftone dots that grow towards the edges, like a printed poster.
@@ -217,8 +218,71 @@ function proArt(c: C, def: TableDef) {
     printText(c, X(25), 532, 'KICK', 0xffffff, 5.5, flip ? 90 : -90)
   }
   // Shot arrows: three chevrons leading to each lane.
-  const sh = def.id === 'amazonia' ? [[262, 300, 0.75], [92, 280, -0.8]] : [[246, 352, 0.6], [100, 300, -0.75]]
+  const sh = [[246, 352, 0.6], [100, 300, -0.75]]
   for (const [x, y, a] of sh) for (let k = 0; k < 3; k++) chevron(c, x + Math.sin(a) * k * 15, y - Math.cos(a) * k * 15, a, 6.5, [p.accent3, p.accent, p.accent2][k])
+}
+
+/** A pointed leaf with a midrib, drawn from its stem along angle a. */
+function frond(c: C, x: number, y: number, len: number, wid: number, a: number, fill: string, rib = 'rgba(0,0,0,0.35)') {
+  c.save(); c.translate(x, y); c.rotate(a)
+  c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(len * 0.45, -wid, len, 0); c.quadraticCurveTo(len * 0.45, wid, 0, 0); c.closePath()
+  c.fillStyle = fill; c.fill(); c.lineWidth = 1.4; c.strokeStyle = 'rgba(0,0,0,0.7)'; c.stroke()
+  c.strokeStyle = rib; c.lineWidth = 0.9; c.beginPath(); c.moveTo(0, 0); c.lineTo(len * 0.92, 0); c.stroke()
+  for (let k = 1; k < 6; k++) { const t = k / 6 * len; c.beginPath(); c.moveTo(t, 0); c.lineTo(t + len * 0.1, -wid * 0.55 * Math.sin(Math.PI * k / 6)); c.moveTo(t, 0); c.lineTo(t + len * 0.1, wid * 0.55 * Math.sin(Math.PI * k / 6)); c.stroke() }
+  c.restore()
+}
+
+/** Amazonia's own printed art: jungle fronds instead of the club sunburst, a vine ring round the totems,
+ *  leaf-green lanes and leaf arrows, so it reads as a different machine from El Antro. */
+function jungleArt(c: C, def: TableDef, cx: number, cy: number) {
+  const p = def.palette, m = (x: number) => 326 - x
+  c.save(); clipField(c)
+  // Big fronds growing in from both sides and the bottom corners.
+  const greens = ['#1f9d55', '#14653a', '#37c26b', '#0f4d2c']
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  c.globalAlpha = 0.5
+  for (let i = 0; i < 26; i++) {
+    const left = i % 2 === 0, y = 170 + rnd() * 400, x = left ? 6 + rnd() * 20 : 320 - rnd() * 20
+    const a = (left ? 0 : Math.PI) + (rnd() - 0.5) * 1.1, len = 50 + rnd() * 50
+    frond(c, x, y, len, len * 0.32, a, i % 5 === 0 ? css(p.accent, 0.9) : greens[i % 4])
+  }
+  c.globalAlpha = 0.28
+  for (let i = 0; i < 12; i++) { const a = -Math.PI / 2 + (i - 5.5) * 0.24; frond(c, 164, 600, 120 + (i % 3) * 30, 26, a, greens[i % 4]) }
+  c.globalAlpha = 1
+  // Lianas: thick green curves hanging from the top arch.
+  c.lineCap = 'round'
+  for (const [x0, x1, sag] of [[30, 140, 70], [190, 300, 60], [90, 240, 110]] as [number, number, number][]) {
+    c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.beginPath(); c.moveTo(x0, 150); c.quadraticCurveTo((x0 + x1) / 2, 150 + sag, x1, 150); c.stroke()
+    c.lineWidth = 3.5; c.strokeStyle = '#2f8a3e'; c.stroke()
+    for (let k = 1; k < 6; k++) { const t = k / 6, x = x0 + (x1 - x0) * t, y = 150 + sag * 2 * t * (1 - t); frond(c, x, y, 14, 5, Math.PI / 2 + (k % 2 ? 0.5 : -0.5), k % 2 ? '#37c26b' : css(p.accent)) }
+  }
+  // Vine ring round the totems with small leaves and lenses.
+  const R = 62
+  c.lineWidth = 10; c.strokeStyle = 'rgba(0,0,0,0.85)'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke()
+  c.lineWidth = 5; c.strokeStyle = '#3f7d2a'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke()
+  c.lineWidth = 2; c.strokeStyle = '#8bd14a'; c.beginPath(); for (let i = 0; i <= 120; i++) { const a = i / 120 * TAU, r = R + Math.sin(a * 14) * 2.5; c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) } c.stroke()
+  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; frond(c, cx + Math.cos(a) * R, cy + Math.sin(a) * R, 12, 4.5, a + (i % 2 ? 0.8 : -0.8), i % 3 ? '#37c26b' : css(p.accent2)) }
+  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU; lens(c, cx + Math.cos(a) * R, cy + Math.sin(a) * R, 2.2, i % 2 ? p.accent3 : p.accent) }
+  c.restore()
+  // Outlanes and inlanes in leaf green and orange, with rollover lights.
+  const out: [number, number][] = [[13, 440], [37, 440], [37, 604], [13, 604]]
+  const inl: [number, number][] = [[43, 452], [64, 452], [64, 470], [100, 540], [92, 552], [43, 506]]
+  for (const flip of [false, true]) {
+    const f = (pts: [number, number][]) => pts.map(([x, y]) => [flip ? m(x) : x, y] as [number, number])
+    band(c, f(out), 0x14653a, p.base)
+    band(c, f(inl), p.accent2, 0x1f9d55)
+  }
+  for (const flip of [false, true]) {
+    const X = (x: number) => flip ? m(x) : x
+    lens(c, X(25), 500, 4.6, p.accent3); lens(c, X(25), 560, 4.6, p.accent)
+    lens(c, X(54), 474, 4.2, p.accent3)
+    printText(c, X(25), 532, 'KICK', 0xffffff, 5.5, flip ? 90 : -90)
+  }
+  // Shot arrows as leaves pointing up each lane.
+  for (const [x, y, a] of [[262, 300, 0.75], [92, 280, -0.8]] as [number, number, number][]) for (let k = 0; k < 3; k++) {
+    const px = x + Math.sin(a) * k * 15, py = y - Math.cos(a) * k * 15
+    frond(c, px - Math.sin(a) * 7, py + Math.cos(a) * 7, 15, 6, a - Math.PI / 2, [css(p.accent3), css(p.accent), css(p.accent2)][k])
+  }
 }
 
 /** Final pass: soft vignette, gloss sweep of the clear coat and a fine print grain. */
