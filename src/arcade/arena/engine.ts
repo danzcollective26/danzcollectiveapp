@@ -224,7 +224,8 @@ export function ghostLanding(state: Arena, id: PlayerId): number | null {
   for (let d = 2; d < Math.max(ARENA_COLS, ARENA_ROWS) - 1; d++) {
     const x = p.x + dx * d, y = p.y + dy * d
     if (!inside(x, y) || onRing(x, y)) break
-    if (free(state, state.tiles, state.bombs, state.players, cellAt(x, y), state.elapsed)) return cellAt(x, y)
+    // Never land in flames that are still burning: the disc would go off in the ghost's hand.
+    if (free(state, state.tiles, state.bombs, state.players, cellAt(x, y), state.elapsed) && !state.blasts.some(b => b.cell === cellAt(x, y) && b.until > state.elapsed)) return cellAt(x, y)
   }
   return null
 }

@@ -901,3 +901,18 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 - **Estadísticas** en el panel (`danz-seis-stats-v1`): partidas, victorias y porcentaje, mejor racha, victoria más rápida, SEIS cantados, especiales jugadas, cartas robadas y mesas en pasa el móvil.
 - **Pulido:** las pantallas superpuestas quedan por encima de los juguetes, los bocadillos y la onda de color, y el botón principal de esas pantallas destaca en lima.
 - **Pruebas:** `npm test` 383/383, build correcto, Playwright SEIS y biblioteca 33/33. Una partida completa por script con revancha, sin errores en la consola.
+
+### CO-2: DANZ Collecta 2.0 (2026-12-19, rama `claude/project-thread-522408`, sin fusionar)
+- **Petición:** «En el danzcollecta está de locos… dale una vuelta, revisa los juegos similares del sector y sácame una batería de propuestas» y, tras ver las 16 propuestas, «Hazlas».
+- **Arena (motor):** siete pistas simétricas con mecánica propia (Pista principal, Almacén con cintas, Cabina DJ con anillo que cambia de sentido, Barra mojada que resbala, Taquillas que teletransportan, Backstage con puertas cada 4 s, Escenario con focos que caen tras aviso). Rotación por ronda o pista fija.
+- **Mejoras nuevas:** zapatillas, patada, guante (lanzar disco), mando (detonar) y la maldición «resaca» (mandos al revés, pies de plomo, se te caen los discos u onda corta), que se pasa al rival por contacto.
+- **Muerte súbita:** en los últimos 15 s la limpieza cierra la pista en espiral por parejas simétricas. **Revancha:** quien cae lanza discos desde la grada 10 s; si el otro cae, vuelve a pista (una vez por ronda).
+- **Reglas a medida:** rondas 1/3/5, 60/90/120 s, mejoras todas/clásicas/ninguna, muerte súbita y revancha. Las reglas clásicas siguen siendo el valor por defecto del motor; el menú propone las nuevas.
+- **Contra la máquina:** tres dificultades (Becario, Encargado, Jefe de sala). El bot planifica el resbalón, evita taquillas y puertas cerradas, ve venir el cierre, usa el mando y juega desde la grada.
+- **Turno de noche:** 20 noches en 5 locales con un jefe que empieza con mejoras; 3 estrellas por noche (ganar, sin perder ronda, cajas). **Reto diario:** pista, semilla y rival iguales todo el día; mejor tiempo local.
+- **Look:** seis personajes (Seguridad, Yeppo y cuatro nuevos dibujados por código: Camarera, DJ, Técnico de luces, Relaciones públicas), seis colores y tres bailes de victoria. **Editor:** pista propia con código para compartir (p. ej. `DZ-3-CF`).
+- **Sensación:** bucle de club sintetizado (Web Audio, sin archivos) que acelera con el cierre, efectos, rótulos flotantes, vibración de cámara al caer y zoom al ganador; estadísticas al final (discos, cajas, mejoras, cadena, vueltas desde la grada). Respeta movimiento reducido.
+- **Persecución:** cuatro mapas (Club, Ropero con cortinas, Cocina con puertas de vaivén, Parking con túnel), objetos (cono, pase VIP, foco) y la variante «Marrón caliente».
+- **Menú:** se conserva el lobby aprobado; se añaden los modos Turno de noche y Reto diario y las secciones Pista/Mapa, Reglas, Look y Mandos en «Modo y ajustes».
+- **No hecho:** 4 jugadores (en un móvil con un jugador en cada extremo no caben cuatro mandos; necesita tablet o mandos físicos) y la voz de presentador (se usan rótulos en pantalla). Quedan en `BANCO_DE_IDEAS.md`.
+- **Pruebas:** `npm test` (incluye 14 nuevas de pistas y 6 de mapas de Persecución), build correcto y Playwright de Collecta, biblioteca y solitario en móvil, tablet y escritorio. Sin prueba en dispositivo físico ni medición de FPS real.

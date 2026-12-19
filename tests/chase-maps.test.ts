@@ -55,3 +55,9 @@ test('swinging doors block while shut and never trap someone standing in them', 
   const out = stepChase(inside, [{ x: 0, y: 1 }, { x: 0, y: 0 }], 200)
   assert.ok(out.players[0].y > inside.players[0].y)
 })
+test('items only appear on open floor on every map', () => {
+  for (const map of CHASE_MAPS) {
+    let s = begin({ map: map.id, items: true })
+    for (let n = 0; n < 8; n++) { s = run(s, 7000); for (const item of s.items ?? []) assert.equal(chaseBlocked(item, map.obstacles), false, `${map.id} item`); s = { ...s, items: [] } }
+  }
+})

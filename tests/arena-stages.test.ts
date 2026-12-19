@@ -133,3 +133,11 @@ test('stats count discs, crates and chains across rounds', () => {
   s = time(s, FUSE_MS)
   assert.equal(s.stats![0].discs, 1); assert.equal(s.stats![0].crates, 1); assert.equal(s.stats![0].chain, 1)
 })
+test('a ghost never throws into flames that are still burning', () => {
+  let s = open('club', { revenge: true })
+  s = time(placeBomb(s, 0), FUSE_MS)
+  assert.equal(s.players[0].ghost, true)
+  const thrown = actArena(s, 0)
+  assert.ok(thrown.bombs.length === 1)
+  assert.ok(!s.blasts.some(b => b.cell === cellAt(thrown.bombs[0].x, thrown.bombs[0].y) && b.until > s.elapsed))
+})

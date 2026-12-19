@@ -134,7 +134,9 @@ export function stepChase(previous: Chase, input: [Vector, Vector], delta: numbe
     if (config.items && state.items) {
       const slot = Math.floor(state.elapsed / 7000)
       if (slot > 0 && Math.floor(before / 7000) !== slot && state.items.length < 2) {
-        const spot = ITEM_SPOTS[hashN(state.match, slot) % ITEM_SPOTS.length], kinds: ChaseItemKind[] = ['cono', 'vip', 'foco']
+        // Only spots that are open floor on this map (and stay open when doors shut).
+        const spots = ITEM_SPOTS.filter(at => !chaseBlocked(at, map.obstacles))
+        const spot = spots[hashN(state.match, slot) % spots.length], kinds: ChaseItemKind[] = ['cono', 'vip', 'foco']
         const kind = kinds[hashN(state.match * 7, slot) % 3]
         for (const at of [spot, { x: CHASE_WIDTH - spot.x, y: CHASE_HEIGHT - spot.y }]) if (!state.items.some(i => Math.hypot(i.x - at.x, i.y - at.y) < 10)) state.items.push({ ...at, kind, id: (state.nextItem = (state.nextItem ?? 1) + 1) })
       }

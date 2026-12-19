@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
-import ArcadeMenu from './ArcadeMenu'
+import { useMemo, useState, type CSSProperties } from 'react'
+import ArcadeLobby from './ArcadeLobby'
+import { MenuTabs } from './ArcadeMenu'
 import SelectionReel from './SelectionReel'
 import type { CollectaControls } from './collectaControls'
 import { MECHANIC_NAMES, STAGES, type ArenaRules, type Mechanic, type PowerupSet } from './arena/engine'
@@ -11,13 +12,13 @@ import { CHASE_MAPS, type ChaseConfig } from './chase/engine'
 import './collecta.css'
 
 const MODES = [
-  { id: 'arena', name: 'ARENA', badge: 'CIERRE DE PISTA · 1 VS 1', note: 'Siete pistas, mejoras, muerte súbita y venganza desde la grada.' },
-  { id: 'chase', name: 'PERSECUCIÓN', badge: 'PASA EL MARRÓN · 1 VS 1', note: 'Cuatro mapas, objetos y el modo Marrón caliente.' },
-  { id: 'solo', name: 'CONTRA LA MÁQUINA', badge: 'ÚLTIMO TURNO · 1 JUGADOR', note: 'Tú cierras. La crew automática se resiste. Tres dificultades.' },
-  { id: 'campaign', name: 'TURNO DE NOCHE', badge: 'CAMPAÑA · 1 JUGADOR', note: 'Cinco locales, veinte noches y un jefe al final de cada local.' },
-  { id: 'daily', name: 'RETO DIARIO', badge: 'UNA PISTA AL DÍA · 1 JUGADOR', note: 'La misma pista y el mismo rival para todo el día. Bate tu tiempo.' },
+  { id: 'arena', name: 'ARENA', badge: 'CIERRE DE PISTA · 1 VS 1', note: 'Siete pistas, mejoras, muerte súbita y venganza desde la grada.', image: '/arcade/collecta/stage-arena.webp', stat: '2 jugadores' },
+  { id: 'chase', name: 'PERSECUCIÓN', badge: 'PASA EL MARRÓN · 1 VS 1', note: 'Cuatro mapas, objetos y el modo Marrón caliente.', image: '/arcade/collecta/stage-chase.webp', stat: '2 jugadores' },
+  { id: 'solo', name: 'CONTRA LA MÁQUINA', badge: 'ÚLTIMO TURNO · 1 JUGADOR', note: 'Tú cierras. La crew automática se resiste. Tres dificultades.', image: '/arcade/collecta/stage-cpu.webp', stat: '1 jugador' },
+  { id: 'campaign', name: 'TURNO DE NOCHE', badge: 'CAMPAÑA · 1 JUGADOR', note: 'Cinco locales, veinte noches y un jefe al final de cada local.', image: '/arcade/collecta/stage-cpu.webp', stat: '1 jugador' },
+  { id: 'daily', name: 'RETO DIARIO', badge: 'UNA PISTA AL DÍA · 1 JUGADOR', note: 'La misma pista y el mismo rival todo el día. Bate tu tiempo.', image: '/arcade/collecta/stage-arena.webp', stat: '1 jugador' },
 ]
-const TABS = [{ id: 'play', label: 'JUGAR' }, { id: 'stage', label: 'PISTA' }, { id: 'rules', label: 'REGLAS' }, { id: 'look', label: 'LOOK' }, { id: 'controls', label: 'MANDOS' }, { id: 'help', label: 'CÓMO JUGAR' }]
+const LAST_MODE = 'danz-arcade-lobby-collecta-v1'
 const CONTROLS = [{ id: 'arrows', name: 'FLECHAS', note: 'Cuatro direcciones a tu lado.' }, { id: 'joystick', name: 'JOYSTICK', note: 'Arrastra y suelta para centrar.' }]
 const STAGE_CHOICES = [{ id: 'rotation', name: 'ROTACIÓN', badge: 'UNA PISTA DISTINTA CADA RONDA', note: 'Las siete pistas, en orden, ronda a ronda.' }, ...STAGES.map(s => ({ id: s.id, name: s.name, badge: s.mechanics.length ? s.mechanics.map(m => MECHANIC_NAMES[m]).join(' · ') : 'SIN TRUCOS', note: s.tagline })), { id: 'custom', name: 'PISTA PROPIA', badge: 'EDITOR', note: 'Mezcla mecánicas, elige cuántas cajas y comparte el código.' }]
 const ALL_MECHANICS: Mechanic[] = ['belts', 'ring', 'ice', 'tele', 'doors', 'lights']
@@ -27,7 +28,9 @@ function Chips<T extends string | number | boolean>({ label, options, value, onC
 }
 
 export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls, onControls }: { onArena: () => void; onSolo: () => void; onChase: () => void; onBack: () => void; controls: CollectaControls; onControls: (value: CollectaControls) => void }) {
-  const [page, setPage] = useState('play'), [mode, setMode] = useState('arena')
+  const [mode, setModeState] = useState(() => { try { const saved = localStorage.getItem(LAST_MODE); return MODES.some(m => m.id === saved) ? saved! : 'arena' } catch { return 'arena' } })
+  const setMode = (id: string) => { setModeState(id); try { localStorage.setItem(LAST_MODE, id) } catch { /* Optional preference. */ } }
+  const [page, setPage] = useState('stage')
   const [prefs, setPrefsState] = useState(readPrefs), [chase, setChaseState] = useState<ChaseConfig>(readChasePrefs)
   const [look, setLookState] = useState<CollectaLook>(readLook), [sound, setSoundState] = useState(readSound)
   const [progress] = useState(readCampaign), daily = useMemo(() => readDaily(), [])
@@ -56,18 +59,28 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
   const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n)
   const totalStars = Object.values(progress).reduce((a, b) => a + b, 0)
 
-  return <ArcadeMenu title="DANZ COLLECTA" eyebrow="DÍA DE COBRO / EL ENCARGADO" art="/arcade/collecta-mobile-v1.webp" accent="#efc267" tabs={TABS} page={page} onPage={setPage} onBack={onBack}
-    action={{ label: actionLabel, onClick: start, disabled: mode === 'campaign' && !campaignUnlocked(progress, levelIndex) }}
-    footer={mode === 'chase' || mode === 'arena' ? 'UNO A CADA EXTREMO · DUELO LOCAL' : mode === 'campaign' ? `TURNO DE NOCHE · ${totalStars}/60 ★` : mode === 'daily' ? 'RETO DIARIO · SOLO EN ESTE MÓVIL' : 'ÚLTIMO TURNO · RIVAL AUTOMÁTICO'}>
-    {page === 'play' && <>
-      <SelectionReel label="Modo de DANZ Collecta" choices={MODES} value={mode} onChange={setMode}><div className="console-mode-icon">{mode === 'arena' ? '◎' : mode === 'chase' ? '↔' : mode === 'solo' ? '✦' : mode === 'campaign' ? '☾' : '◷'}</div></SelectionReel>
-      {mode === 'campaign' && <div className="collecta-campaign" role="group" aria-label="Noches de la campaña">
+  const sections = [...(mode === 'campaign' ? [{ id: 'nights', label: 'NOCHES' }] : mode === 'daily' ? [{ id: 'today', label: 'HOY' }] : [{ id: 'stage', label: mode === 'chase' ? 'MAPA' : 'PISTA' }, { id: 'rules', label: 'REGLAS' }]), { id: 'look', label: 'LOOK' }, { id: 'controls', label: 'MANDOS' }]
+  const shown = sections.some(t => t.id === page) ? page : sections[0].id
+  const name = (id: string) => CONTROLS.find(c => c.id === id)?.name.toLowerCase() ?? id
+  const stageName = rules.stage === 'rotation' ? 'rotación de pistas' : rules.stage === 'custom' ? `pista propia ${stageCode(custom)}` : STAGES.find(st => st.id === rules.stage)?.name.toLowerCase()
+  const summary = mode === 'campaign' ? `Noche ${current.id} · ${current.title} · ${totalStars}/60 ★` : mode === 'daily' ? `${today.title} · ${STAGES.find(st => st.id === today.rules.stage)?.name.toLowerCase()}${daily?.won ? ` · mejor ${daily.seconds} s` : ''}`
+    : mode === 'chase' ? `${CHASE_MAPS.find(m => m.id === chase.map)?.name.toLowerCase()} · ${chase.mode === 'hot' ? 'marrón caliente' : 'pasa el marrón'}${chase.items ? ' · objetos' : ''} · P1 ${name(controls[0])} · P2 ${name(controls[1])}`
+    : mode === 'solo' ? `${stageName} · crew ${BOT_LEVELS.find(b => b.id === prefs.botLevel)?.name.toLowerCase()} · mando ${name(controls[0])}` : `${stageName} · a ${rules.wins} · P1 ${name(controls[0])} · P2 ${name(controls[1])}`
+  const page_ = (id: string) => shown === id
+  return <ArcadeLobby title="DANZ COLLECTA" eyebrow="DÍA DE COBRO / EL ENCARGADO" art="/arcade/collecta-mobile-v1.webp" accent="#efc267" modesLabel="Modo de DANZ Collecta" modes={MODES} mode={mode} onMode={setMode} summary={summary} onBack={onBack}
+    action={{ label: actionLabel, hint: mode === 'chase' || mode === 'arena' ? 'Uno a cada extremo · duelo local' : mode === 'campaign' ? `Turno de noche · ${current.venue.toLowerCase()}` : mode === 'daily' ? 'Reto diario · solo en este móvil' : 'Último turno · rival automático', onClick: start, disabled: mode === 'campaign' && !campaignUnlocked(progress, levelIndex) }}
+    settings={<div className="collecta-settings">
+      <MenuTabs label="Secciones de DANZ Collecta" tabs={sections} value={shown} onChange={setPage}/>
+      {page_('nights') && <>
+      <div className="collecta-campaign" role="group" aria-label="Noches de la campaña">
         {['EL ANTRO', 'NAVE 9', 'SALA AZUL', 'BACKSTAGE', 'EL FESTIVAL'].map(venue => <section key={venue}><h3>{venue}</h3><div>{CAMPAIGN.map((l, i) => l.venue !== venue ? null : <button key={l.id} type="button" disabled={!campaignUnlocked(progress, i)} aria-pressed={level === l.id} onClick={() => setLevel(l.id)} data-boss={l.boss ? true : undefined}><small>{l.id}</small><strong>{l.boss ? 'JEFE' : l.title}</strong><span aria-label={`${progress[l.id] ?? 0} estrellas`}>{campaignUnlocked(progress, i) ? stars(progress[l.id] ?? 0) : 'CERRADO'}</span></button>)}</div></section>)}
         <p className="collecta-level-note"><b>{current.title}</b> · {current.note} <small>{campaignSetup(current).objective}</small></p>
-      </div>}
-      {mode === 'daily' && <div className="collecta-daily"><h3>{today.title}</h3><p>Pista: <b>{STAGES.find(s => s.id === today.rules.stage)?.name}</b> · Rival: <b>JEFE DE SALA</b> · Gana 2 rondas.</p><p>{daily ? (daily.won ? `Hoy: superado en ${daily.seconds} s ${stars(daily.stars)} · ${daily.tries} intentos` : `Hoy: ${daily.tries} intentos sin ganar todavía`) : 'Hoy aún no lo has intentado.'}</p><small>El récord se guarda solo en este móvil.</small></div>}
-    </>}
-    {page === 'stage' && (fixed ? <div className="menu-help"><h2>PISTA FIJADA.</h2><p>{mode === 'campaign' ? 'Cada noche de la campaña tiene su pista y sus reglas.' : 'El reto diario usa la pista del día para todos.'}</p></div>
+      </div>
+      </>}
+      {page_('today') && <>
+      <div className="collecta-daily"><h3>{today.title}</h3><p>Pista: <b>{STAGES.find(s => s.id === today.rules.stage)?.name}</b> · Rival: <b>JEFE DE SALA</b> · Gana 2 rondas.</p><p>{daily ? (daily.won ? `Hoy: superado en ${daily.seconds} s ${stars(daily.stars)} · ${daily.tries} intentos` : `Hoy: ${daily.tries} intentos sin ganar todavía`) : 'Hoy aún no lo has intentado.'}</p><small>El récord se guarda solo en este móvil.</small></div>
+      </>}
+      {page_('stage') && (fixed ? <div className="menu-help"><h2>PISTA FIJADA.</h2><p>{mode === 'campaign' ? 'Cada noche de la campaña tiene su pista y sus reglas.' : 'El reto diario usa la pista del día para todos.'}</p></div>
       : mode === 'chase' ? <SelectionReel label="Mapa de Persecución" choices={CHASE_MAPS.map(m => ({ id: m.id, name: m.name, note: m.note }))} value={chase.map} onChange={id => setChase({ map: id as ChaseConfig['map'] })}/>
       : <>
         <SelectionReel label="Pista de Arena" choices={STAGE_CHOICES} value={rules.stage} onChange={id => id === 'custom' ? setCustom({}) : setRules({ stage: id as ArenaRules['stage'] })}/>
@@ -81,7 +94,7 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
           {codeNote && <small role="status">{codeNote}</small>}
         </div>}
       </>)}
-    {page === 'rules' && (fixed ? <div className="menu-help"><h2>REGLAS DE LA NOCHE.</h2><p>{mode === 'campaign' ? `${current.title}: gana ${current.wins} ronda${current.wins > 1 ? 's' : ''}. ${current.note}` : 'Reto diario: gana 2 rondas con todas las mejoras, muerte súbita y revancha.'}</p><Chips label="Sonido" options={[{ value: true, name: 'CON SONIDO' }, { value: false, name: 'SIN SONIDO' }]} value={sound} onChange={v => { setSoundState(v); saveSound(v) }}/></div>
+      {page_('rules') && (fixed ? <div className="menu-help"><h2>REGLAS DE LA NOCHE.</h2><p>{mode === 'campaign' ? `${current.title}: gana ${current.wins} ronda${current.wins > 1 ? 's' : ''}. ${current.note}` : 'Reto diario: gana 2 rondas con todas las mejoras, muerte súbita y revancha.'}</p><Chips label="Sonido" options={[{ value: true, name: 'CON SONIDO' }, { value: false, name: 'SIN SONIDO' }]} value={sound} onChange={v => { setSoundState(v); saveSound(v) }}/></div>
       : mode === 'chase' ? <div className="collecta-rules">
         <Chips label="Variante" options={[{ value: 'tag', name: 'PASA EL MARRÓN' }, { value: 'hot', name: 'MARRÓN CALIENTE' }]} value={chase.mode} onChange={v => setChase({ mode: v as ChaseConfig['mode'] })}/>
         <Chips label="Objetos" options={[{ value: true, name: 'CONO · VIP · FOCO' }, { value: false, name: 'SIN OBJETOS' }]} value={chase.items} onChange={v => setChase({ items: v })}/>
@@ -97,21 +110,21 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
         <Chips label="Sonido" options={[{ value: true, name: 'CON SONIDO' }, { value: false, name: 'SIN SONIDO' }]} value={sound} onChange={v => { setSoundState(v); saveSound(v) }}/>
         <button type="button" className="collecta-reset" onClick={() => setRules({ wins: 3, roundMs: 60_000, powerups: 'all', suddenDeath: true, revenge: true })}>VOLVER A LAS REGLAS DE COLLECTA</button>
       </div>)}
-    {page === 'look' && <div className="collecta-look">
-      {([0, 1] as const).map(id => <section key={id} style={{ '--look': '#' + look.colors[id].toString(16).padStart(6, '0') } as React.CSSProperties}>
+      {page_('look') && <div className="collecta-look">
+      {([0, 1] as const).map(id => <section key={id} style={{ '--look': '#' + look.colors[id].toString(16).padStart(6, '0') } as CSSProperties}>
         <SelectionReel compact label={`Personaje P${id + 1}${id === 1 ? ' / crew' : ''}`} choices={SKINS} value={look.skins[id]} onChange={skin => { const skins: CollectaLook['skins'] = [...look.skins]; skins[id] = skin as CollectaSkin; setLook({ ...look, skins }) }}/>
         <Chips label={`Color P${id + 1}`} options={LOOK_COLORS.map(c => ({ value: c.value, name: c.name }))} value={look.colors[id]} onChange={v => { const colors: CollectaLook['colors'] = [...look.colors]; colors[id] = v; setLook({ ...look, colors }) }}/>
         <Chips label={`Baile de victoria P${id + 1}`} options={DANCES.map(d => ({ value: d.id, name: d.name }))} value={look.dance[id]} onChange={v => { const dance: CollectaLook['dance'] = [...look.dance]; dance[id] = v; setLook({ ...look, dance }) }}/>
       </section>)}
       <small>El look se guarda en este móvil. Sirve para Arena, Persecución y el modo solitario.</small>
     </div>}
-    {page === 'controls' && <div className="menu-controls-pickers"><SelectionReel compact label="Mando P1" choices={CONTROLS} value={controls[0]} onChange={id => update(0, id)}/>{(mode === 'arena' || mode === 'chase') && <SelectionReel compact label="Mando P2" choices={CONTROLS} value={controls[1]} onChange={id => update(1, id)}/>}</div>}
-    {page === 'help' && <div className="menu-help"><h2>EL CIERRE ES TUYO.</h2>
+      {page_('controls') && <div className="menu-controls-pickers"><SelectionReel compact label="Mando P1" choices={CONTROLS} value={controls[0]} onChange={id => update(0, id)}/>{(mode === 'arena' || mode === 'chase') && <SelectionReel compact label="Mando P2" choices={CONTROLS} value={controls[1]} onChange={id => update(1, id)}/>}</div>}
+    </div>}
+    help={<><h2>EL CIERRE ES TUYO.</h2><h2>EL CIERRE ES TUYO.</h2>
       <p><b>ARENA:</b> abre camino con discos y escapa de tu propia onda. Cada pista tiene su truco: cintas, anillo giratorio, suelo mojado, taquillas, puertas y focos.</p>
       <p><b>MEJORAS:</b> + alcance, + disco, zapatillas (más rápido), patada (empuja discos), guante (pulsa DISCO encima de un disco para lanzarlo), mando (el siguiente toque detona tus discos) y resaca: una maldición que se pasa al rival si te pegas a él.</p>
       <p><b>MUERTE SÚBITA:</b> en los últimos 15 s la limpieza cierra la pista en espiral. <b>REVANCHA:</b> si caes, lanzas discos desde la grada 10 s; si aciertas, vuelves a la pista.</p>
       <p><b>PERSECUCIÓN:</b> cada captura pasa la factura y suma un punto. En <b>MARRÓN CALIENTE</b> la factura explota: quien la lleve regala el punto. Objetos: cono, pase VIP (casi invisible) y foco (frena al rival).</p>
       <p><b>TURNO DE NOCHE:</b> 20 noches con tres estrellas cada una: ganar, no perder ninguna ronda y romper las cajas que pide la noche. <b>RETO DIARIO:</b> una pista al día; guarda tu mejor tiempo.</p>
-      <details><summary>MANDOS Y TECLADO</summary><p>En duelo, cada mando mira hacia su jugador. Arena usa casillas; Persecución admite diagonales.</p><small>P1: WASD + F · P2: flechas + L. Al girar se pausa. Práctica local; sin premios competitivos ni salas online.</small></details></div>}
-  </ArcadeMenu>
+      <details><summary>MANDOS Y TECLADO</summary><p>En duelo, cada mando mira hacia su jugador. Arena usa casillas; Persecución admite diagonales.</p><small>P1: WASD + F · P2: flechas + L. Al girar se pausa. Práctica local; sin premios competitivos ni salas online.</small></details></>}/>
 }
