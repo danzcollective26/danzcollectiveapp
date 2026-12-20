@@ -89,6 +89,7 @@ export function createPinballAudio(initialMuted = false): PinballAudio {
       else if (kind === 'ramp' || kind === 'loop') { whoosh(0.5, 0.18, kind === 'loop' ? 400 : 300, kind === 'loop' ? 2600 : 1800); arp(kind === 'ramp' ? [392, 523, 659, 784] : [440, 554, 659], 0.05, 0.08) }
       else if (kind === 'spinner') tone(1400, 1300, 0.025, 0.05)
       else if (kind === 'inlane') tone(740, 740, 0.05, 0.05, 'triangle')
+      else if (kind === 'toplane') tone(990, 1320, 0.05, 0.07, 'triangle')
       else if (kind === 'saucer') { coil(0.35); tone(90, 50, 0.4, 0.3, 'sawtooth'); hiss(0.3, 0.08, 800) }
       else if (kind === 'mover') { tone(1200, 600, 0.08, 0.12, 'square'); tone(600, 1200, 0.08, 0.06) }
       else if (kind === 'skyramp') { whoosh(0.9, 0.2, 250, 3000); arp([392, 523, 659, 784, 1046], 0.06, 0.1) }

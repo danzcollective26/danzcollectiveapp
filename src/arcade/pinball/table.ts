@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import type { HitKind } from './scoring'
-import { MOVER, RETURN_GUIDES, rampGeometry, type TableDef } from './tables'
+import { MOVER, RETURN_GUIDES, rampGeometry, sideLanes, topLaneGuides, type TableDef } from './tables'
 import { levelInfo } from './scoring'
 import { drawLights, drawPop, type TableView } from './art'
 import { paintPlayfield } from './paint'
@@ -39,6 +39,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
   const def = hooks.def, L = def.layout, P = def.palette
   const R = L.ramp, RG = R ? rampGeometry(R) : null, rampTotal = RG?.total ?? 0, rampAt = (d: number) => RG!.at(d), rampHeight = (d: number) => RG?.height(d) ?? 0
   const RAMP_SPEED = 0.45
+  const SL = sideLanes(L), TL = topLaneGuides(L)
   class TableScene extends Phaser.Scene {
     ball!: MatterJS.BodyType
     /** Multiball: balls in play besides the main one. */
@@ -91,11 +92,17 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       // Letter targets: flat face down, peaked top so a ball can never come to rest on them.
       L.letters.xs.forEach((x, i) => m.add.fromVertices(x, L.letters.y - 1, [{ x: -11, y: 3.5 }, { x: 11, y: 3.5 }, { x: 0, y: -8 }], { isStatic: true, label: `jko-${i}` }))
       if (L.saucer) m.add.circle(L.saucer.x, L.saucer.y, 9, { isStatic: true, isSensor: true, label: 'saucer' })
-      // Lane separators: left loop lane and right ramp lane, with sensors that count upward passes.
-      wall(62, 170, 62, 300, 'wall', 5); wall(262, 170, 262, 300, 'wall', 5)
-      m.add.rectangle(34, 220, 40, 10, { isStatic: true, isSensor: true, label: 'loop' })
-      m.add.rectangle(34, 270, 40, 10, { isStatic: true, isSensor: true, label: 'spinner' })
-      m.add.rectangle(291, 220, 40, 10, { isStatic: true, isSensor: true, label: 'ramp' })
+      // Side lanes (per table): the orbit on the left with the loop and spinner, the ramp lane on the right.
+      // Sensors count upward passes.
+      if (SL.left) {
+        const l = SL.left; wall(l.x, l.top, l.x, l.bottom, 'wall', 5)
+        m.add.rectangle(l.cx, l.top + 50, l.x - 22, 10, { isStatic: true, isSensor: true, label: 'loop' })
+        m.add.rectangle(l.cx, l.top + 100, l.x - 22, 10, { isStatic: true, isSensor: true, label: 'spinner' })
+      }
+      if (SL.right) { const r = SL.right; wall(r.x, r.top, r.x, r.bottom, 'wall', 5); m.add.rectangle(r.cx, r.top + 50, 298 - r.x, 10, { isStatic: true, isSensor: true, label: 'ramp' }) }
+      // Top rollover lanes: short guides with rounded ends, a sensor in each lane.
+      for (const [x, y1, , y2] of TL) m.add.rectangle(x, (y1 + y2) / 2, 4, y2 - y1, { isStatic: true, label: 'wall', chamfer: { radius: 2 }, friction: 0, restitution: 0.45 })
+      L.topLanes?.xs.forEach((x, i) => m.add.rectangle(x, L.topLanes!.y, 14, 8, { isStatic: true, isSensor: true, label: `toplane-${i}` }))
       if (R) m.add.rectangle(R.path[0][0], R.path[0][1], 26, 8, { isStatic: true, isSensor: true, label: 'skyramp' })
       m.add.rectangle(24, 600, 26, 10, { isStatic: true, isSensor: true, label: 'outlane-0' })
       m.add.rectangle(302, 600, 26, 10, { isStatic: true, isSensor: true, label: 'outlane-1' })
@@ -147,6 +154,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         hooks.onHit('drop', index); this.flash.set(body.label, now + 160)
       } else if (name === 'jko' && once(body.label, 300)) { hooks.onHit('jko', index); this.flash.set(body.label, now + 200) }
       else if ((name === 'loop' || name === 'ramp') && v.y < -2 && once(name, 700)) { hooks.onHit(name, 0); this.flash.set(name, now + 400) }
+      else if (name === 'toplane' && v.y > 0 && once(body.label, 500)) { hooks.onHit('toplane', index); this.flash.set(body.label, now + 300) }
       else if (name === 'spinner' && Math.abs(v.y) > 2 && once('spinner', 90)) { hooks.onHit('spinner', 0); this.flash.set('spinner', now + 150) }
       else if (name === 'inlane' && once(body.label + body.position.x, 600)) { hooks.onHit('inlane', 0); const side = body.position.x < 180 ? 0 : 1; if (this.guides[side]?.isSensor) this.kick[side] = true }
       else if (name === 'outlane' && this.kick[index] && v.y > 0) {
@@ -272,12 +280,21 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         g.lineStyle(w, 0x8d8f9c); segs.forEach(([a, b, c2, d]) => g.lineBetween(a, b, c2, d))
         g.lineStyle(Math.max(1, w * 0.3), 0xf2f3f8, 0.9); segs.forEach(([a, b, c2, d]) => g.lineBetween(a - 0.8, b - 0.8, c2 - 0.8, d - 0.8))
       }
-      chrome([[6, 120, 6, 640], [354, 120, 354, 640], [320, 200, 320, 640], [40, 520, 92, 560], [286, 520, 234, 560], [62, 170, 62, 300], [262, 170, 262, 300]], 5)
+      const lanes = [SL.left, SL.right].flatMap(l => l ? [[l.x, l.top, l.x, l.bottom]] : [])
+      chrome([[6, 120, 6, 640], [354, 120, 354, 640], [320, 200, 320, 640], [40, 520, 92, 560], [286, 520, 234, 560], ...lanes], 5)
+      chrome(TL, 3)
       chrome(L.guides, 4)
       chrome([[40, 456, 40, 520], [286, 456, 286, 520]], 3)
       // Plunger lane.
       g.fillStyle(0x000000, 0.35).fillRect(323, 200, 28, 426)
       for (const p of L.posts) { g.fillStyle(0x111111).fillCircle(p.x, p.y, p.r + 1); g.fillStyle(P.accent3).fillCircle(p.x, p.y, p.r - 1.5) }
+    }
+    /** Loop and ramp gates light on a pass; top lane inserts light while lit by the rules. */
+    laneMarks(g: Phaser.GameObjects.Graphics, lit: (k: string) => boolean) {
+      if (SL.left) g.fillStyle(lit('loop') ? P.accent2 : P.rail, 0.8).fillRect(SL.left.cx - (SL.left.x - 22) / 2, SL.left.top + 46, SL.left.x - 22, 8)
+      if (SL.right) g.fillStyle(lit('ramp') ? P.accent3 : P.rail, 0.8).fillRect(SL.right.cx - (298 - SL.right.x) / 2, SL.right.top + 46, 298 - SL.right.x, 8)
+      const tops = hooks.view().topLanes
+      L.topLanes?.xs.forEach((x, i) => { const on = tops?.[i], f = lit(`toplane-${i}`); if (on || f) g.fillStyle(f ? 0xffffff : P.accent3, 0.9).fillCircle(x, L.topLanes!.y + 2, 5) })
     }
     drawDynamic() {
       const g = this.dyn, now = this.time.now, lit = (k: string) => (this.flash.get(k) ?? 0) > now, view = hooks.view()
@@ -289,8 +306,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       if (three) {
         // In 3D only painted inserts stay on the playfield; the toys, flippers and balls are meshes.
         L.letters.xs.forEach((x, i) => { if (view.letters[i]) g.fillStyle(P.accent3, 0.9).fillCircle(x, L.letters.y + 18, 4) })
-        g.fillStyle(lit('loop') ? P.accent2 : P.rail, 0.8).fillRect(14, 216, 40, 8)
-        g.fillStyle(lit('ramp') ? P.accent3 : P.rail, 0.8).fillRect(271, 216, 40, 8)
+        this.laneMarks(g, lit)
         return
       }
       // Return guides (only while closed) and the moving target.
@@ -306,8 +322,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         g.fillStyle(down ? 0x222228 : lit(`drop-${i}`) ? 0xffffff : P.accent3, down ? 0.5 : 1).fillRect(x - w / 2, y - h / 2, w, h)
       })
       L.letters.xs.forEach((x, i) => g.fillStyle(lit(`jko-${i}`) ? 0xffffff : view.letters[i] ? P.accent3 : P.accent2, 1).fillRect(x - 11, L.letters.y - 3.5, 22, 7))
-      g.fillStyle(lit('loop') ? P.accent2 : P.rail, 0.8).fillRect(14, 216, 40, 8)
-      g.fillStyle(lit('ramp') ? P.accent3 : P.rail, 0.8).fillRect(271, 216, 40, 8)
+      this.laneMarks(g, lit)
       if (L.saucer) { g.lineStyle(2, lit('saucer') ? 0xffffff : P.accent2, 0.9).strokeCircle(L.saucer.x, L.saucer.y, 11) }
       for (const f of this.flippers) {
         const { x, y } = f.body.position, a = f.body.angle, hx = Math.cos(a) * f.len / 2, hy = Math.sin(a) * f.len / 2

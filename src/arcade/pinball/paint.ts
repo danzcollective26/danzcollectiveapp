@@ -1,5 +1,5 @@
 import { fontsFor, type TableFonts } from './fonts'
-import { RETURN_GUIDES, type TableDef } from './tables'
+import { RETURN_GUIDES, sideLanes, topLaneGuides, type TableDef } from './tables'
 
 /**
  * DANZ PINBALL · painted playfields (owner, 12/12/2026: "too many joined polygons, the Windows 98 PC pinball looked
@@ -129,7 +129,7 @@ function contactShadows(c: C, def: TableDef) {
   c.save(); c.filter = `blur(${2.5 * S}px)`; c.fillStyle = 'rgba(0,0,0,0.55)'; c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineCap = 'round'
   for (const p of L.pops) { c.beginPath(); c.ellipse(p.x + 2, p.y + 4, p.r + 3, p.r + 2, 0, 0, TAU); c.fill() }
   for (const p of L.posts) { c.beginPath(); c.arc(p.x + 1.5, p.y + 3, p.r + 2, 0, TAU); c.fill() }
-  const lines: number[][] = [[320, 200, 320, 626], [40, 520, 92, 560], [286, 520, 234, 560], [40, 456, 40, 520], [286, 456, 286, 520], [62, 170, 62, 300], [262, 170, 262, 300], ...L.guides, ...RETURN_GUIDES]
+  const lines: number[][] = [[320, 200, 320, 626], [40, 520, 92, 560], [286, 520, 234, 560], [40, 456, 40, 520], [286, 456, 286, 520], ...laneRails(def), ...L.guides, ...RETURN_GUIDES]
   c.lineWidth = 7
   for (const [a, b, d, e] of lines) { c.beginPath(); c.moveTo(a + 2, b + 3.5); c.lineTo(d + 2, e + 3.5); c.stroke() }
   c.beginPath(); c.moveTo(71, 456); c.lineTo(98, 508); c.lineTo(71, 508); c.closePath(); c.fill()
@@ -153,10 +153,27 @@ function inserts(c: C, def: TableDef) {
   L.letters.xs.forEach(x => lens(c, x, L.letters.y + 18, 4.2, p.accent3))
   const d = L.drops
   for (let i = 0; i < d.count; i++) lens(c, d.x + i * d.dx + (d.dx ? 0 : 14) * (d.x > 180 ? -1 : 1), d.y + i * d.dy, 3.2, p.accent3)
-  arrowLens(c, 291, 260, 16, 14, p.accent); arrowLens(c, 34, 260, 16, 14, p.accent2)
+  const SL = sideLanes(L)
+  if (SL.right) arrowLens(c, SL.right.cx, SL.right.top + 90, 16, 14, p.accent)
+  if (SL.left) arrowLens(c, SL.left.cx, SL.left.top + 90, 16, 14, p.accent2)
   for (let i = 0; i < 4; i++) lens(c, 146 + i * 12, 536, 3.6, p.accent3)
-  // Lane rollover guides at the top of the loop and ramp lanes.
-  for (const x of [34, 291]) { c.fillStyle = linear(c, x - 20, 0, x + 20, 0, [[0, 'rgba(0,0,0,0)'], [0.5, 'rgba(255,255,255,0.06)'], [1, 'rgba(0,0,0,0)']]); c.fillRect(x - 20, 170, 40, 130) }
+  // A soft sheen down each side lane.
+  for (const l of [SL.left, SL.right]) if (l) { const x = l.cx; c.fillStyle = linear(c, x - 20, 0, x + 20, 0, [[0, 'rgba(0,0,0,0)'], [0.5, 'rgba(255,255,255,0.06)'], [1, 'rgba(0,0,0,0)']]); c.fillRect(x - 20, l.top, 40, l.bottom - l.top) }
+  // Top rollover lanes: a dark channel per lane, a round insert and the lane's letter above it.
+  if (L.topLanes) {
+    const { xs, y } = L.topLanes, w = xs[1] - xs[0] - 6
+    xs.forEach((x, i) => {
+      c.fillStyle = linear(c, x - w / 2, 0, x + w / 2, 0, [[0, 'rgba(0,0,0,0.05)'], [0.5, 'rgba(0,0,0,0.45)'], [1, 'rgba(0,0,0,0.05)']]); c.fillRect(x - w / 2, y - 14, w, 30)
+      lens(c, x, y + 2, 5, p.accent3)
+      printText(c, x, y - 7, def.text.lanes?.[i] ?? String(i + 1), 0xf3f0e8, 8)
+    })
+  }
+}
+
+/** Chrome rails of the side lanes and the top lane guides, as [x1, y1, x2, y2]. */
+function laneRails(def: TableDef): number[][] {
+  const SL = sideLanes(def.layout)
+  return [...[SL.left, SL.right].flatMap(l => l ? [[l.x, l.top, l.x, l.bottom]] : []), ...topLaneGuides(def.layout)]
 }
 
 /** Chevron insert pointing at a shot: coloured plastic, keyline, chrome trim and a highlight. */
@@ -360,7 +377,8 @@ function paintAntro(c: C, def: TableDef) {
   // Bar along the drop targets: wooden counter with bottles behind glass.
   shadowed(c, () => wood(c, 12, 304, 22, 110, 0x5a3418, 5, true), 6)
   bottles(c, 16, 312, 6, 17)
-  printText(c, 34, 196, 'BAÑOS', 0xff3d8b, 9); printText(c, 291, 196, 'CABINA', 0xffc94a, 9); printText(c, 23, 430, 'BARRA', 0xc98a2c, 7, -90)
+  { const SL = sideLanes(def.layout), n = def.text.sideNames ?? ['', '']; if (SL.left && n[0]) printText(c, SL.left.cx, SL.left.top + 26, n[0], 0xff3d8b, 9); if (SL.right && n[1]) printText(c, SL.right.cx, SL.right.top + 26, n[1], 0xffc94a, 8) }
+  printText(c, 23, 430, 'BARRA', 0xc98a2c, 7, -90)
   neonText(c, 164, 482, 'EL ANTRO', p.accent, 21, -6)
   printText(c, 164, 506, 'ABIERTO HASTA QUE CIERRE', p.accent2, 6)
 }

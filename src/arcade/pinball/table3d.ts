@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { MOVER, RETURN_GUIDES, rampGeometry, type TableDef } from './tables'
+import { MOVER, RETURN_GUIDES, rampGeometry, sideLanes, topLaneGuides, type TableDef } from './tables'
 
 /**
  * DANZ PINBALL in 3D (owner's choice, 11/12/2026). The Matter physics and the painted playfield stay as they are:
@@ -225,7 +225,13 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   // Rails and guides.
   rail(320, 200, 320, 640, chrome); rail(40, 520, 92, 560, chrome); rail(286, 520, 234, 560, chrome)
   rail(40, 456, 40, 520, chrome, 1.1, 0.4); rail(286, 456, 286, 520, chrome, 1.1, 0.4)
-  rail(62, 170, 62, 300, chrome); rail(262, 170, 262, 300, chrome)
+  const SL = sideLanes(L)
+  for (const l of [SL.left, SL.right]) if (l) rail(l.x, l.top, l.x, l.bottom, chrome)
+  // Top lane guides: short chrome rails with a rubber cap at each end.
+  for (const [x, y1, , y2] of topLaneGuides(L)) {
+    rail(x, y1, x, y2, chrome, 1.1, 0.35)
+    for (const y of [y1, y2]) { const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(0.32, 0.14, 8, 16)), whiteRubber); ring.rotation.x = Math.PI / 2; ring.position.set(W(x), 0.55, Z(y)); scene.add(ring) }
+  }
   for (const [x1, y1, x2, y2] of L.guides) rail(x1, y1, x2, y2, chrome)
   const guideMeshes = RETURN_GUIDES.map(([x1, y1, x2, y2]) => rail(x1, y1, x2, y2, chrome, 1.3, 0.7))
   // Raised wire ramp (habitrail): four chrome wires around the ball's path, ribs, posts down to the playfield
@@ -334,10 +340,10 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     for (const [x, y] of [[66, 447], [66, 509], [96, 509]] as [number, number][]) { standoff(x, y, PY); standoff(mx(x), y, PY) }
     flasher(70, 470, PY + 0.16, P.accent2, ['sling-0', 'pop-0', 'kickback']); flasher(mx(70), 470, PY + 0.16, P.accent2, ['sling-1', 'pop-1', 'kickback'])
     // Lane guide toppers.
-    const strip = (x: number): [number, number][] => [[x - 6, 178], [x + 6, 178], [x + 6, 292], [x, 300], [x - 6, 292]]
-    const lab = def.id === 'antro' ? ['BAÑOS', 'CABINA'] : ['RÍO', 'COPAS']
-    plasticPiece(strip(62), PY, lab[0], -Math.PI / 2); plasticPiece(strip(262), PY, lab[1], Math.PI / 2)
-    for (const x of [62, 262]) { standoff(x, 184, PY); standoff(x, 292, PY) }
+    const strip = (l: { x: number; top: number; bottom: number }): [number, number][] => [[l.x - 6, l.top + 8], [l.x + 6, l.top + 8], [l.x + 6, l.bottom - 8], [l.x, l.bottom], [l.x - 6, l.bottom - 8]]
+    const lab = def.text.sideNames ?? ['', '']
+    if (SL.left) { plasticPiece(strip(SL.left), PY, lab[0], -Math.PI / 2); standoff(SL.left.x, SL.left.top + 14, PY); standoff(SL.left.x, SL.left.bottom - 8, PY) }
+    if (SL.right) { plasticPiece(strip(SL.right), PY, lab[1], Math.PI / 2); standoff(SL.right.x, SL.right.top + 14, PY); standoff(SL.right.x, SL.right.bottom - 8, PY) }
   }
 
   // Pop bumpers.
@@ -513,7 +519,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     flag.position.y = -0.8; spinner.add(flag)
     const axle = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.06, 4.8, 6)), chrome); axle.rotation.z = Math.PI / 2; spinner.add(axle)
     for (const dx of [-2.4, 2.4]) { const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.1, 0.1, 1.8, 6)), chrome); post.position.set(dx, -0.9, 0); spinner.add(post) }
-    spinner.position.set(W(34), 1.9, Z(270)); spinner.rotation.x = -0.7; scene.add(spinner)
+    spinner.position.set(W(SL.left?.cx ?? 34), 1.9, Z((SL.left?.top ?? 170) + 100)); spinner.rotation.x = -0.7; spinner.visible = Boolean(SL.left); scene.add(spinner)
   }
   let spin = 0
 

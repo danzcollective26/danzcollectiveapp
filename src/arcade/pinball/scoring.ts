@@ -6,7 +6,7 @@
  */
 import type { Mission, MissionKey, TableText } from './tables'
 
-export type HitKind = 'sling' | 'pop' | 'spinner' | 'drop' | 'ramp' | 'loop' | 'jko' | 'inlane' | 'saucer' | 'mover' | 'kickback' | 'skyramp'
+export type HitKind = 'sling' | 'pop' | 'spinner' | 'drop' | 'ramp' | 'loop' | 'jko' | 'inlane' | 'saucer' | 'mover' | 'kickback' | 'skyramp' | 'toplane'
 export type PinballPhase = 'ready' | 'launch' | 'playing' | 'tilt' | 'over'
 export type PinballState = {
   phase: PinballPhase
@@ -58,6 +58,10 @@ export type PinballState = {
   wizardDone: number
   /** The ball in the lane was given back by the ball save: it relaunches by itself with a short save. */
   shootAgain: boolean
+  /** Top rollover lanes lit this ball; the flippers move the lit lanes (lane change). */
+  topLanes: [boolean, boolean, boolean]
+  /** End-of-ball bonus multiplier, raised by completing the top lanes (up to ×5). */
+  bonusX: number
 }
 
 export const SKILL_POINTS = 75_000, JACKPOT = 100_000, WIZARD_MS = 45_000
@@ -65,7 +69,7 @@ export const SKILL_POINTS = 75_000, JACKPOT = 100_000, WIZARD_MS = 45_000
 export const MISSION_BONUS = 100_000
 
 export const BALLS = 3, BALL_SAVE_MS = 8000, CHAIN_MS = 4000, MAX_NUDGES = 3, RAGE_MS = 60_000
-export const POINTS: Record<HitKind, number> = { sling: 110, pop: 500, spinner: 150, drop: 1000, ramp: 7500, loop: 6000, jko: 2500, inlane: 250, saucer: 5000, mover: 5000, kickback: 2500, skyramp: 15000 }
+export const POINTS: Record<HitKind, number> = { sling: 110, pop: 500, spinner: 150, drop: 1000, ramp: 7500, loop: 6000, jko: 2500, inlane: 250, saucer: 5000, mover: 5000, kickback: 2500, skyramp: 15000, toplane: 1000 }
 const MAJOR: HitKind[] = ['ramp', 'loop', 'skyramp']
 
 /**
@@ -96,7 +100,7 @@ export function createPinball(best = 0, text: TableText = JOKANO_TEXT, dropCount
   return { counts: { letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0, multiballs: 0, skyramps: 0 }, missions, missionsDone: missions.map(() => false), extraBalls: 0, level: 1, phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
     jko: [false, false, false], miniLit: false, minis: 0, superLit: false, ballSaveUntil: 0, nudges: 0, rage: null, rageDone: 0,
     stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: text.idle, best,
-    skill: 0, skillUntil: 0, lockLit: false, locks: 0, jackpots: 0, extraGiven: false, wizard: null, wizardDone: 0, shootAgain: false }
+    skill: 0, skillUntil: 0, lockLit: false, locks: 0, jackpots: 0, extraGiven: false, wizard: null, wizardDone: 0, shootAgain: false, topLanes: [false, false, false], bonusX: 1 }
 }
 
 /** A new ball sits in the plunger lane. */
@@ -134,6 +138,17 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
       if (s.banks % 2 === 0) s.miniLit = true
       s.message = s.miniLit ? '¡BANCO COMPLETO! Mini Jackpot en la rampa.' : '¡BANCO COMPLETO!'
       if (s.banks % 2 === 0 && !s.rage) s.rage = startRage(s, now)
+    }
+  }
+  if (kind === 'toplane') {
+    if (s.topLanes[index]) base = 250
+    else {
+      s.topLanes = [...s.topLanes] as [boolean, boolean, boolean]; s.topLanes[index] = true
+      if (s.topLanes.every(Boolean)) {
+        s.topLanes = [false, false, false]; base += 20_000
+        if (s.bonusX < 5) s.bonusX++
+        s.message = `${(s.text.lanes ?? ['1', '2', '3']).join('-')} · BONUS ×${s.bonusX}`
+      }
     }
   }
   if (kind === 'kickback') s.message = 'KICKBACK. La bola vuelve a la mesa.'
@@ -207,7 +222,14 @@ function startRage(s: PinballState, now: number) {
 }
 
 /** End-of-ball bonus, as in the design doc: (ramps × 2.000 + loops × 1.500 + drops × 500) × multiplier. */
-export function ballBonus(s: PinballState) { return (s.stats.ramps * 2000 + s.stats.loops * 1500 + s.stats.drops * 500) * s.multiplier }
+export function ballBonus(s: PinballState) { return (s.stats.ramps * 2000 + s.stats.loops * 1500 + s.stats.drops * 500) * s.multiplier * (s.bonusX ?? 1) }
+
+/** Lane change: a flipper press moves the lit top lanes one step (left button to the left, right to the right). */
+export function laneChange(s: PinballState, dir: -1 | 1): PinballState {
+  if (s.phase !== 'playing' || !s.topLanes || s.topLanes.every(l => l === s.topLanes[0])) return s
+  const t = s.topLanes, next: [boolean, boolean, boolean] = dir > 0 ? [t[2], t[0], t[1]] : [t[1], t[2], t[0]]
+  return { ...s, topLanes: next }
+}
 
 /** The ball went down the drain. Ball save returns it; otherwise bonus (lost on tilt) and the next ball. */
 export function drain(prev: PinballState, now: number): PinballState {
@@ -215,7 +237,7 @@ export function drain(prev: PinballState, now: number): PinballState {
   if (prev.phase === 'playing' && now < prev.ballSaveUntil) return { ...prev, phase: 'launch', message: `SHOOT AGAIN · ${prev.text.save}`, shootAgain: true }
   const bonus = prev.phase === 'tilt' ? 0 : ballBonus(prev)
   const score = prev.score + bonus
-  const base = { ...prev, score, best: Math.max(prev.best, score), stats: { ramps: 0, loops: 0, drops: 0 }, rage: null, chain: 0, multiplier: 1, extraBalls: 0, wizard: null, wizardDone: prev.wizard ? prev.wizardDone + 1 : prev.wizardDone, ballSaveUntil: 0, shootAgain: false }
+  const base = { ...prev, score, best: Math.max(prev.best, score), stats: { ramps: 0, loops: 0, drops: 0 }, rage: null, chain: 0, multiplier: 1, bonusX: 1, topLanes: [false, false, false] as [boolean, boolean, boolean], extraBalls: 0, wizard: null, wizardDone: prev.wizard ? prev.wizardDone + 1 : prev.wizardDone, ballSaveUntil: 0, shootAgain: false }
   if (prev.ball >= prev.balls) return { ...base, phase: 'over', message: `FIN DE LA SESIÓN · ${score.toLocaleString('es-ES')}` }
   return readyBall({ ...base, ball: prev.ball + 1, message: bonus ? `BONUS ${bonus.toLocaleString('es-ES')}` : 'TILT. Bonus perdido.' })
 }

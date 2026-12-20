@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BALL_SAVE_MS, ballBonus, createPinball, drain, hit, launch, multiplierFor, nudge, readyBall } from '../src/arcade/pinball/scoring.ts'
+import { BALL_SAVE_MS, ballBonus, createPinball, drain, hit, laneChange, launch, multiplierFor, nudge, readyBall } from '../src/arcade/pinball/scoring.ts'
 
 const playing = (now = 0) => launch(readyBall(createPinball()), now)
 
@@ -150,4 +150,22 @@ test('deeper rules: skill shot, ball lock to multiball with jackpots, extra ball
   let e = launch(readyBall(createPinball(0, antro.text, 4, antro.missions)), 0)
   e = { ...e, missionsDone: [true, true, false, false], counts: { ...e.counts, rages: 1 } }
   e = hit(e, 'sling', 100); assert.equal(e.balls, 4); assert.equal(e.extraGiven, true)
+})
+
+test('top lanes: lane change moves the lit lanes and completing them raises the bonus multiplier', () => {
+  let s = playing()
+  s = hit(s, 'toplane', 10, 0)
+  assert.deepEqual(s.topLanes, [true, false, false])
+  s = laneChange(s, 1)
+  assert.deepEqual(s.topLanes, [false, true, false])
+  s = laneChange(s, -1); s = laneChange(s, -1)
+  assert.deepEqual(s.topLanes, [false, false, true])
+  s = hit(s, 'toplane', 20, 0); s = hit(s, 'toplane', 30, 1)
+  assert.deepEqual(s.topLanes, [false, false, false])
+  assert.equal(s.bonusX, 2)
+  s = hit(s, 'loop', 40)
+  const bonus = ballBonus(s)
+  assert.equal(bonus, ballBonus({ ...s, bonusX: 1 }) * 2)
+  const next = drain({ ...s, ballSaveUntil: 0 }, 50)
+  assert.equal(next.bonusX, 1)
 })

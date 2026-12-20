@@ -1,11 +1,11 @@
 import Phaser from 'phaser'
-import type { TableDef } from './tables'
+import { sideLanes, type TableDef } from './tables'
 
 /**
  * Painted playfields, drawn with vector graphics so they stay sharp on phones and weigh nothing to download.
  * Static art is drawn once; `drawLights` runs every frame on an additive layer (lasers, beat, waterfall, eyes).
  */
-export type TableView = { letters: boolean[]; drops: boolean[]; mode: boolean; superLit: boolean; miniLit: boolean; multiplier: number; extraBalls: number; level: number }
+export type TableView = { letters: boolean[]; drops: boolean[]; mode: boolean; superLit: boolean; miniLit: boolean; multiplier: number; extraBalls: number; level: number; topLanes?: boolean[] }
 
 type G = Phaser.GameObjects.Graphics
 const TAU = Math.PI * 2
@@ -276,8 +276,10 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
   def.layout.letters.xs.forEach((x, i) => g.fillStyle(view.letters[i] ? p.accent3 : p.rail, view.letters[i] ? 0.55 + beat * 0.3 : 0.3).fillCircle(x, def.layout.letters.y + 18, 4))
   const d = def.layout.drops
   view.drops.forEach((down, i) => { if (down) g.fillStyle(p.accent3, 0.45).fillCircle(d.x + i * d.dx + (d.dx ? 0 : 14) * (d.x > 180 ? -1 : 1), d.y + i * d.dy, 3) })
-  g.fillStyle(view.miniLit ? p.accent : p.rail, view.miniLit ? 0.5 + beat * 0.5 : 0.25).fillTriangle(291, 252, 283, 266, 299, 266)
-  g.fillStyle(view.superLit ? p.accent2 : p.rail, view.superLit ? 0.5 + beat * 0.5 : 0.25).fillTriangle(34, 252, 26, 266, 42, 266)
+  // Mini jackpot arrow at the ramp (the right lane, or the raised ramp's mouth); Super at the loop.
+  const SL = sideLanes(def.layout), mini = SL.right ? { x: SL.right.cx, y: SL.right.top + 82 } : def.layout.ramp ? { x: def.layout.ramp.path[0][0], y: def.layout.ramp.path[0][1] + 22 } : null
+  if (mini) g.fillStyle(view.miniLit ? p.accent : p.rail, view.miniLit ? 0.5 + beat * 0.5 : 0.25).fillTriangle(mini.x, mini.y, mini.x - 8, mini.y + 14, mini.x + 8, mini.y + 14)
+  if (SL.left) { const x = SL.left.cx, y = SL.left.top + 82; g.fillStyle(view.superLit ? p.accent2 : p.rail, view.superLit ? 0.5 + beat * 0.5 : 0.25).fillTriangle(x, y, x - 8, y + 14, x + 8, y + 14) }
   for (let i = 0; i < 4; i++) g.fillStyle(view.multiplier >= i + 2 ? p.accent3 : p.rail, view.multiplier >= i + 2 ? 0.8 : 0.3).fillCircle(146 + i * 12, 536, 3.2)
   return beat
 }

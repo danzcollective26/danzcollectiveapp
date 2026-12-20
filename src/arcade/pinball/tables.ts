@@ -22,7 +22,14 @@ export type TableText = {
   saucer: string
   /** Final (wizard) mode, reached after a multiball, a completed mode and three letter sets. */
   wizard?: string
+  /** Words on the three top rollover lanes (tables with top lanes). */
+  lanes?: [string, string, string]
+  /** Names printed on the side lanes (left, right). */
+  sideNames?: [string, string]
 }
+
+/** A side lane: the guide rail at x from top to bottom; the lane runs between the rail and the outer wall. */
+export type SideLane = { x: number; top: number; bottom: number }
 
 export type MissionKey = 'letterSets' | 'banks' | 'saucers' | 'bestChain' | 'rages' | 'ragesDone' | 'supers' | 'minis' | 'multiballs' | 'skyramps'
 export type Mission = { key: MissionKey; target: number; label: string }
@@ -45,8 +52,31 @@ export type TableLayout = {
    * playfield and drops out at the last point. Path in playfield pixels; height of the top in pixels.
    */
   ramp?: { path: [number, number][]; height: number; exit: { x: number; y: number } }
+  /**
+   * Side lanes. Left: the orbit lane with the loop and spinner. Right: the ramp lane. Leave one out (null) to open
+   * that side of the table. Undefined keeps the classic pair.
+   */
+  lanes?: { left: SideLane | null; right: SideLane | null }
+  /** Three rollover lanes at the top, separated by short guides. Rolling all three raises the bonus multiplier. */
+  topLanes?: { xs: [number, number, number]; y: number }
   /** Gravity: steeper tables play faster. */
   gravity: number
+}
+
+const CLASSIC_LANES = { left: { x: 62, top: 170, bottom: 300 }, right: { x: 262, top: 170, bottom: 300 } }
+/** The side lanes of a layout, with the sensor centre of each (between the rail and the outer wall). */
+export function sideLanes(L: TableLayout) {
+  const l = L.lanes ?? CLASSIC_LANES
+  return {
+    left: l.left ? { ...l.left, cx: (6 + l.left.x) / 2 } : null,
+    right: l.right ? { ...l.right, cx: (l.right.x + 320) / 2 } : null,
+  }
+}
+/** Guides of the top lanes: one between each pair of lanes and one outside each end, 22 px long. */
+export function topLaneGuides(L: TableLayout): [number, number, number, number][] {
+  if (!L.topLanes) return []
+  const { xs, y } = L.topLanes, g = (xs[1] - xs[0]) / 2
+  return [xs[0] - g, (xs[0] + xs[1]) / 2, (xs[1] + xs[2]) / 2, xs[2] + g].map(x => [x, y - 11, x, y + 11])
 }
 
 export type TableDef = {
@@ -79,13 +109,17 @@ export const TABLES: TableDef[] = [
     id: 'antro', order: 1, name: 'EL ANTRO', venue: 'Un antro de toda la vida', city: 'Cualquier barrio',
     tagline: 'Techo bajo, bola de espejos y el bajo pegando en el pecho.',
     story: 'La primera sala: barra pegajosa, humo, la cabina al fondo y la pista a reventar. Enciende B-P-M, tumba las dianas de la barra y aguanta la HORA PUNTA.',
-    text: { letters: ['B', 'P', 'M'], mode: 'HORA PUNTA', first: 'BOLA 1 · Abren puertas.', save: 'BALL SAVE. Vuelve a la pista.', idle: 'Tira del lanzador. Suena el primer tema.', saucer: 'CABINA DEL DJ', mover: 'EL PORTERO', wizard: 'AFTER HASTA EL AMANECER' },
+    text: { letters: ['B', 'P', 'M'], mode: 'HORA PUNTA', first: 'BOLA 1 · Abren puertas.', save: 'BALL SAVE. Vuelve a la pista.', idle: 'Tira del lanzador. Suena el primer tema.', saucer: 'CABINA DEL DJ', mover: 'EL PORTERO', wizard: 'AFTER HASTA EL AMANECER', lanes: ['V', 'I', 'P'], sideNames: ['BAÑOS', 'TERRAZA'] },
     layout: {
       pops: [{ x: 132, y: 250, r: 17 }, { x: 196, y: 250, r: 17 }, { x: 164, y: 300, r: 17 }],
       drops: { x: 48, y: 320, count: 4, dx: 0, dy: 26 },
-      letters: { xs: [118, 164, 210], y: 150 },
+      letters: { xs: [118, 164, 210], y: 162 },
       posts: [{ x: 164, y: 360, r: 5 }],
       guides: [],
+      // Both side lanes: the orbit on the left (loop and spinner) and the terrace lane on the right.
+      lanes: { left: { x: 62, top: 160, bottom: 300 }, right: { x: 262, top: 180, bottom: 300 } },
+      // V-I-P rollovers under the DJ booth, right above the letters.
+      topLanes: { xs: [118, 164, 210], y: 112 },
       // The DJ booth scoop on the right and a small flipper on the left button under the bar.
       saucer: { x: 226, y: 386, kick: { x: -5, y: -12 } },
       miniFlipper: { x: 72, y: 426, side: 1, len: 40 },
@@ -106,13 +140,17 @@ export const TABLES: TableDef[] = [
     id: 'amazonia', order: 2, name: 'AMAZONIA', venue: 'Amazonia Club', city: 'Alcalá de Henares',
     tagline: 'Columnas pintadas de neón, bolas de pinchos naranjas y murales de hojas.',
     story: 'Segunda sala, más grande y más rápida, como la de Alcalá: las bolas de pinchos naranjas hacen de bumpers, las columnas pintadas de neón rebotan, la cabina con su pantalla al fondo y el relieve verde en los carriles. El jaguar del relieve guarda la bola y enciende una letra. Enciende A-M-Z y desata la FIEBRE DE LA SELVA.',
-    text: { letters: ['A', 'M', 'Z'], mode: 'FIEBRE DE LA SELVA', first: 'BOLA 1 · Bienvenida a la selva.', save: 'BALL SAVE. La selva te devuelve.', idle: 'Tira del lanzador. Ruge el sistema.', saucer: 'CUEVA DEL JAGUAR', mover: 'EL MONO LOCO', wizard: 'LA SELVA ARDE' },
+    text: { letters: ['A', 'M', 'Z'], mode: 'FIEBRE DE LA SELVA', first: 'BOLA 1 · Bienvenida a la selva.', save: 'BALL SAVE. La selva te devuelve.', idle: 'Tira del lanzador. Ruge el sistema.', saucer: 'CUEVA DEL JAGUAR', mover: 'EL MONO LOCO', wizard: 'LA SELVA ARDE', lanes: ['S', 'O', 'L'], sideNames: ['RÍO', ''] },
     layout: {
       pops: [{ x: 120, y: 236, r: 15 }, { x: 178, y: 220, r: 15 }, { x: 212, y: 272, r: 15 }, { x: 146, y: 290, r: 15 }],
       drops: { x: 280, y: 330, count: 5, dx: 0, dy: 22 },
       letters: { xs: [112, 162, 212], y: 146 },
       posts: [{ x: 110, y: 380, r: 5 }, { x: 214, y: 392, r: 5 }],
       guides: [[70, 330, 92, 360], [256, 300, 256, 318]],
+      // Only the river orbit on the left: the right side stays open for the liana's way down and the drop wall.
+      lanes: { left: { x: 62, top: 176, bottom: 296 }, right: null },
+      // S-O-L rollovers, offset from the letters so a ball out of a lane drops between them.
+      topLanes: { xs: [138, 186, 234], y: 124 },
       saucer: { x: 40, y: 380, kick: { x: 4.5, y: -12 } },
       miniFlipper: { x: 252, y: 432, side: -1, len: 42 },
       // The liana: a raised ramp from the middle-left, over the top and down to the right flipper.

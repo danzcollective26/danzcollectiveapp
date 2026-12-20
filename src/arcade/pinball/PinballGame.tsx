@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import ArcadeLobby from '../ArcadeLobby'
-import { createPinball, cycleSkill, drain, drainExtra, hit, launch, levelLine, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
+import { createPinball, cycleSkill, drain, drainExtra, hit, laneChange, launch, levelLine, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
 import type { TableControls } from './table'
 import { RANK_NAMES, TABLES, isUnlocked, rankFor, tableById, type TableDef, type TableId } from './tables'
 import { createPinballAudio, readPinballMuted, savePinballMuted, type PinballAudio } from './audio'
@@ -68,7 +68,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         onDrain: () => { audio.current?.drain(); buzz(state.current.ballSaveUntil > performance.now() ? [15, 40, 15] : 120); commit(drain(state.current, performance.now())) },
         onLaunchReady: () => { controls.current.plunger = 0 },
         onLaneRest: () => { if (state.current.phase === 'playing') commit({ ...state.current, phase: 'launch', message: 'Otra vez: mantén LANZAR un poco más.' }) },
-        view: () => { const s = state.current, now = performance.now(); return { letters: s.phase === 'launch' && !s.shootAgain ? s.jko.map((on, i) => on || (i === s.skill && Math.floor(now / 160) % 2 === 0)) as [boolean, boolean, boolean] : s.jko, drops: s.drops, mode: Boolean((s.rage && s.rage.until > now) || (s.wizard && s.wizard.until > now)), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level } },
+        view: () => { const s = state.current, now = performance.now(); return { letters: s.phase === 'launch' && !s.shootAgain ? s.jko.map((on, i) => on || (i === s.skill && Math.floor(now / 160) % 2 === 0)) as [boolean, boolean, boolean] : s.jko, drops: s.drops, mode: Boolean((s.rage && s.rage.until > now) || (s.wizard && s.wizard.until > now)), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level, topLanes: s.topLanes } },
         onExtraDrain: () => commit(drainExtra(state.current)),
         reduced,
         use3d: params().get('vista') !== '2d',
@@ -87,7 +87,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const [pressed, setPressed] = useState({ left: false, right: false })
   const press = (side: 'left' | 'right', down: boolean) => {
     if (controls.current[side] === down) return
-    if (down && state.current.phase === 'playing') { audio.current?.flipper(); buzz(8) }
+    if (down && state.current.phase === 'playing') { audio.current?.flipper(); buzz(8); commit(laneChange(state.current, side === 'left' ? -1 : 1)) }
     controls.current[side] = down; setPressed(p => ({ ...p, [side]: down }))
   }
   const startCharge = () => { if (state.current.phase === 'launch') { chargeStart.current = performance.now(); setCharge(0.01) } }
