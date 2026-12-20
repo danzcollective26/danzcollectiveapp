@@ -190,9 +190,17 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   const GROUND_TILES = ['adoquin', 'acera', 'asfalto', 'losa', 'ladrillo', 'cesped', 'albero'] as const
   type GroundTile = typeof GROUND_TILES[number]
   const groundImg = new Image(); groundImg.decoding = 'async'
-  let tiles: Partial<Record<GroundTile, CanvasPattern>> = {}
-  function makeTiles() {
-    tiles = {}
+  let tiles: Partial<Record<GroundTile, CanvasPattern>> = {}, tilesCity = ''
+  // MM43 (expert phase 3): each city owns its open floor. Madrid is warm granite cobbles, Beijing cool grey hutong slab
+  // (its red lacquer stays on the pavements and the plaza). Targets are the on-screen colours, so they are divided by
+  // the plum multiply that ground() lays on top (0.62 + 0.38 x its colour).
+  const FLOOR: Record<string, { tile: GroundTile; rgb: [number, number, number] }> = {
+    madrid: { tile: 'adoquin', rgb: [0xb9, 0xa8, 0x8e] },
+    pekin: { tile: 'losa', rgb: [0x6e, 0x6a, 0x70] },
+  }
+  function makeTiles(city = tilesCity) {
+    tiles = {}; tilesCity = city
+    const floor = FLOOR[city], plum = city === 'madrid' ? [120, 104, 140] : [110, 100, 130], a = city === 'madrid' ? 0.38 : 0.42
     if (!groundImg.complete || !groundImg.naturalWidth) return
     const size = groundImg.naturalHeight
     GROUND_TILES.forEach((name, i) => {
@@ -202,7 +210,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       // Golden-hour sun on the paving: warm soft light, and the asphalt lifted out of pure black.
       tx.globalCompositeOperation = 'soft-light'; tx.fillStyle = 'rgba(255,170,96,0.55)'; tx.fillRect(0, 0, size, size)
       // Beijing paving leans warm red and gold instead of grey.
-      if (name === 'losa' || name === 'ladrillo') { tx.fillStyle = 'rgba(210,70,48,0.45)'; tx.fillRect(0, 0, size, size) }
+      if ((name === 'losa' && floor?.tile !== 'losa') || name === 'ladrillo') { tx.fillStyle = 'rgba(210,70,48,0.45)'; tx.fillRect(0, 0, size, size) }
       tx.globalCompositeOperation = 'screen'; tx.fillStyle = name === 'asfalto' ? 'rgba(52,42,46,1)' : 'rgba(40,26,20,1)'; tx.fillRect(0, 0, size, size)
       // Paving is a backdrop, not the star: halve its contrast towards its own mean and take some colour out.
       if (name !== 'asfalto' && name !== 'cesped') {
@@ -217,6 +225,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
           const l = 0.3 * R + 0.59 * G + 0.11 * B
           const sat = name === 'losa' || name === 'ladrillo' ? 0.95 : 0.72
           d[k] = l + (R - l) * sat; d[k + 1] = l + (G - l) * sat; d[k + 2] = l + (B - l) * sat
+        }
+        if (floor?.tile === name) {
+          // Move the tile's average onto the city's colour and keep its own texture around it.
+          let mr = 0, mg = 0, mb = 0
+          for (let k = 0; k < d.length; k += 4) { mr += d[k]; mg += d[k + 1]; mb += d[k + 2] }
+          mr /= n; mg /= n; mb /= n
+          const t = floor.rgb.map((v, i) => v / (1 - a + a * plum[i] / 255)), dr = t[0] - mr, dg = t[1] - mg, db = t[2] - mb
+          for (let k = 0; k < d.length; k += 4) { d[k] += dr; d[k + 1] += dg; d[k + 2] += db }
         }
         tx.putImageData(px, 0, 0)
       }
@@ -254,7 +270,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const rnd = seeded(g.city.id === 'madrid' ? 1983 : 2008)
     groundPattern = ctx.createPattern(groundTile(g.city.id, rnd), 'repeat')
     groundPattern?.setTransform(new DOMMatrix().scaleSelf(0.62, 0.62 * FORE))
-    if (!tiles.adoquin) makeTiles()
+    if (!tiles.adoquin || tilesCity !== g.city.id) makeTiles(g.city.id)
     lamps = g.obstacles.filter(o => o.kind === 'circle' && (o.look === 'farola' || o.look === 'farolillo')).map(o => ({ x: o.x, y: o.y, color: o.look === 'farola' ? '#ffcf7a' : '#ff6a4a' }))
     const kinds = g.city.id === 'madrid' ? ['alcantarilla', 'charco', 'hojas', 'hojas', 'charco'] : ['charco', 'loto', 'hojas', 'charco', 'charco']
     decals = []

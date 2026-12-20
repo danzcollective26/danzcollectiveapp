@@ -1403,3 +1403,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** los jefes son algo más fáciles de alcanzar (hitbox mayor) y el Dragón ocupa más pantalla; la pelea final dura 1,2 s más.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 comparada con la versión anterior en el mismo momento (33/30 fps frente a 24/35: dentro del ruido). Capturas de entrada, fase 2, jefes y barra. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM43.
+
+### MM44 · MIKE&MONEY · fase 3 del experto, parte 1: cada ciudad con su suelo (20/12/2026)
+- **Petición:** la misma que MM43.
+- **Antes:** Madrid y Pekín tenían casi el mismo suelo marrón rojizo oscuro; en una captura sin carteles no se sabía en qué ciudad estabas.
+- **Cambio:** el suelo abierto de cada ciudad se lleva a su color de pantalla, manteniendo su textura: Madrid adoquín de granito cálido (#B9A88E) y Pekín losa gris de hutong (#6E6A70). El rojo laca de Pekín se queda en aceras y plaza. Los colores se calculan contando con el velo malva que va encima, así que en pantalla salen como pidió el experto.
+- **Riesgos:** Madrid se ve bastante más claro y diurno; los bocadillos blancos destacan algo menos sobre el granito (siguen con borde de tinta).
+- **Pruebas:** build, `npm test` 376/376, Playwright de MIKE&MONEY 6/6. Capturas de las dos ciudades. Rendimiento sin cambio esperado (las texturas se preparan una vez por ciudad). Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM44.
