@@ -1,0 +1,56 @@
+/* MONTAJE · full screen, mobile first, 44 px+ targets, no page scroll or text selection while playing. */
+.montaje-game{position:fixed;inset:0;z-index:1100;height:100dvh;box-sizing:border-box;display:grid;grid-template-rows:auto auto 1fr auto;gap:6px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 0,#2a1430,#0b0910 70%);color:#f3efe4;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.montaje-game button{font-family:inherit;min-height:44px;border-radius:10px;border:1px solid #3a3446;background:#18151f;color:#f3efe4;font-weight:850;letter-spacing:.06em;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.montaje-game button:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
+.montaje-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.montaje-top>button{padding:8px 12px;font-size:10px}
+.montaje-score{display:flex;align-items:baseline;gap:6px}
+.montaje-score b{font:400 28px/1 Impact,'Arial Black',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.montaje-score em{font-style:normal;font:400 16px/1 Impact,'Arial Black',sans-serif;color:#d9ff6b}
+.montaje-hud{display:flex;justify-content:space-between;gap:6px;font-size:10px;font-weight:850;letter-spacing:.14em;color:#bdb6c6}
+.montaje-hud b{font:400 15px/1 Impact,'Arial Black',sans-serif;color:#f3efe4;letter-spacing:.02em;margin-left:3px;font-variant-numeric:tabular-nums}
+.montaje-hud .is-low b{color:#ff5f5f}
+.montaje-lives{color:#ff5fa2;font-size:14px;letter-spacing:.1em}
+.montaje-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.montaje-stage{position:relative;min-height:0;display:grid;place-items:center}
+.montaje-canvas{display:block;border-radius:12px;box-shadow:0 0 0 2px #241d2c,0 10px 40px rgba(0,0,0,.6);image-rendering:auto}
+.montaje-banner{position:absolute;left:50%;top:10%;transform:translateX(-50%);margin:0;padding:6px 12px;border-radius:999px;background:#0b0910d9;border:1px solid #ffb627;color:#ffb627;font:400 14px/1.1 Impact,'Arial Black',sans-serif;letter-spacing:.04em;text-align:center;max-width:90%;pointer-events:none;animation:montaje-banner 2.6s ease forwards}
+@keyframes montaje-banner{0%{opacity:0;transform:translate(-50%,6px)}10%,75%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,0)}}
+.montaje-controls{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:2px}
+.montaje-pad{position:relative;width:min(40vw,150px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#1d1926 0 30%,#141119 31% 100%);border:1px solid #3a3446;touch-action:none;flex-shrink:0}
+.montaje-pad span{position:absolute;display:grid;place-items:center;width:34%;height:34%;font-size:18px;color:#8f879b;transition:color .08s}
+.montaje-pad .is-up{left:33%;top:2%}.montaje-pad .is-down{left:33%;bottom:2%}.montaje-pad .is-left{left:2%;top:33%}.montaje-pad .is-right{right:2%;top:33%}
+.montaje-pad[data-dir~=up] .is-up,.montaje-pad[data-dir~=down] .is-down,.montaje-pad[data-dir~=left] .is-left,.montaje-pad[data-dir~=right] .is-right{color:#d9ff6b}
+.montaje-actions{display:flex;align-items:flex-end;gap:10px}
+.montaje-jump{width:min(30vw,112px);aspect-ratio:1;border-radius:50%!important;background:#ffb627!important;color:#101011!important;border-color:#ffb627!important;font:400 17px/1 Impact,'Arial Black',sans-serif!important;letter-spacing:.04em!important;box-shadow:0 6px 0 #9b6a0d}
+.montaje-jump:active{transform:translateY(3px);box-shadow:0 3px 0 #9b6a0d}
+.montaje-jump.is-locked{background:#d8dde4!important;border-color:#d8dde4!important;box-shadow:0 6px 0 #6f7886}
+.montaje-drop{width:min(19vw,72px);aspect-ratio:1;border-radius:50%!important;font-size:10px!important;background:conic-gradient(#d9ff6b calc(var(--fill,0)*360deg),#18151f 0)!important;color:#f3efe4;position:relative}
+.montaje-drop::before{content:'';position:absolute;inset:5px;border-radius:50%;background:#141119}
+.montaje-drop{isolation:isolate}.montaje-drop::before{z-index:-1}
+.montaje-drop:disabled{opacity:.6;cursor:default}
+.montaje-drop:not(:disabled){box-shadow:0 0 14px #d9ff6b80}
+.montaje-overlay{position:fixed;inset:0;z-index:1150;display:grid;place-items:center;padding:16px;background:#0b0910e6;touch-action:pan-y}
+.montaje-card{max-width:380px;width:100%;display:grid;gap:10px;padding:20px;border:1px solid #3a3446;border-radius:14px;background:#141119}
+.montaje-card span{font-size:10px;letter-spacing:.18em;color:#ffb627;font-weight:900}
+.montaje-card h1{margin:0;font:400 40px/.95 Impact,'Arial Black',sans-serif}
+.montaje-card p{margin:0;color:#d6d0dc;font-size:14px}
+.montaje-play{background:#ffb627!important;color:#101011!important;border-color:#ffb627!important;font-size:15px}
+.montaje-result{margin:0;padding:6px 12px;border-radius:999px;background:#0b0910d9;border:1px solid #ffb627;color:#ffb627;font-weight:900;letter-spacing:.08em;font-size:12px}
+.montaje-settings{display:grid;gap:10px}
+.montaje-settings label{display:flex;gap:10px;align-items:center;font-size:14px;min-height:44px}
+.montaje-settings input{width:22px;height:22px;accent-color:#ffb627}
+.montaje-settings p{margin:0;font-size:12px;color:#9d96a8}
+/* Landscape phones: scaffold in the middle, the pad under the left thumb and the jump under the right. */
+@media (orientation:landscape) and (max-height:560px){
+  .montaje-game{grid-template-columns:minmax(150px,1fr) auto minmax(150px,1fr);grid-template-rows:auto 1fr;column-gap:12px}
+  .montaje-top{grid-column:1/-1}
+  .montaje-hud{grid-column:1;grid-row:2;flex-direction:column;justify-content:flex-start;align-self:start}
+  .montaje-stage{grid-column:2;grid-row:2}
+  .montaje-controls{display:contents}
+  .montaje-pad{grid-column:1;grid-row:2;align-self:end;justify-self:start;width:min(30vh,140px)}
+  .montaje-actions{grid-column:3;grid-row:2;align-self:end;justify-self:end;flex-direction:column;align-items:flex-end}
+  .montaje-jump{width:min(28vh,104px)}
+  .montaje-drop{width:min(18vh,64px)}
+}
+@media (prefers-reduced-motion:reduce){.montaje-banner{animation-duration:3.2s}.montaje-jump:active{transform:none}}
