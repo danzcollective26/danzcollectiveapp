@@ -1318,3 +1318,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** coste solo al crear la caché de cada tipo (límite 1,2 Mpx por imagen).
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 43 fps, Pekín 45 fps) y capturas antes/después. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM37.
+
+### MM38 · MIKE&MONEY · vuelta a fondo 1: portada, KM 0 y suelo (20/12/2026)
+- **Petición:** la misma que MM34 (seguir mejorando sin mergear).
+- **Antes:** la portada del menú (`lobby-madrid-v2.webp`) mostraba el aspecto antiguo (zombis verde chillón, velo violeta); Mike aparecía de pie encima del texto de la placa del KM 0; ladrillo, losas y adoquines tenían el 40 % de contraste.
+- **Cambio:** portada nueva `lobby-madrid-v3.webp` sacada del juego actual; la placa del KM 0 se mueve justo al sur del punto de salida, para que se lea; ladrillo, losas y adoquines bajan al 28 % de contraste (las aceras siguen en el 40 %).
+- **Riesgos:** ninguno conocido; la portada nueva pesa 83 KB.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 41 fps, Pekín 44 fps) y capturas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM38.

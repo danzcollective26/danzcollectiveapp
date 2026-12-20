@@ -212,8 +212,10 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         let r = 0, gg = 0, b = 0
         for (let k = 0; k < d.length; k += 4) { r += d[k]; gg += d[k + 1]; b += d[k + 2] }
         const n = d.length / 4; r /= n; gg /= n; b /= n
+        // MM38: brick, slabs and cobbles (the big open floors) are calmer still; pavements keep a little more texture.
+        const FC = name === 'ladrillo' || name === 'losa' || name === 'adoquin' ? 0.28 : 0.4
         for (let k = 0; k < d.length; k += 4) {
-          let R = r + (d[k] - r) * 0.4, G = gg + (d[k + 1] - gg) * 0.4, B = b + (d[k + 2] - b) * 0.4
+          let R = r + (d[k] - r) * FC, G = gg + (d[k + 1] - gg) * FC, B = b + (d[k + 2] - b) * FC
           const l = 0.3 * R + 0.59 * G + 0.11 * B
           const sat = name === 'losa' || name === 'ladrillo' ? 0.95 : 0.72
           d[k] = l + (R - l) * sat; d[k + 1] = l + (G - l) * sat; d[k + 2] = l + (B - l) * sat
@@ -741,8 +743,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       ctx.strokeStyle = madrid ? '#7a6656' : '#8a3a30'; ctx.lineWidth = 8; circle(c, c, 232); ctx.stroke()
       ctx.lineWidth = 2; circle(c, c, 200); ctx.stroke()
       if (madrid) {
-        rect(c - 46, c - 30, 92, 60, 8, '#c8b8a0', 3)
-        ctx.fillStyle = '#5a4a3e'; ctx.font = DISPLAY(26); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('KM 0', c, c + 1)
+        // The KM 0 plaque sits just south of the spawn point, so Mike does not stand on its text (MM38).
+        rect(c - 46, c + 36, 92, 60, 8, '#c8b8a0', 3)
+        ctx.fillStyle = '#5a4a3e'; ctx.font = DISPLAY(26); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('KM 0', c, c + 67)
         for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillStyle = '#6e5c4e'; circle(c + Math.cos(a) * 218, c + Math.sin(a) * 218, 5); ctx.fill() }
       } else {
         for (let r = 60; r < 200; r += 46) { ctx.strokeStyle = 'rgba(255,210,63,.25)'; ctx.lineWidth = 3; circle(c, c, r); ctx.stroke() }
