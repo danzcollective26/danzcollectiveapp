@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import ArcadeLobby from './ArcadeLobby'
+import ArcadeLobby, { type LobbyMode } from './ArcadeLobby'
 import { readGrooveRecord } from './groove'
 import { GROOVE_MUSIC_CHOICES, readGrooveMusic } from './grooveMusic'
 import { requestArcadeFullscreen } from './arcadeFullscreen'
@@ -8,7 +8,7 @@ const MODES=[{id:'cut',name:'VINYL CUT',badge:'CORTES AL VUELO',note:'Desliza, c
 const JACK_HELP=<><h2>QUE NO TE PILLEN.</h2><p>Recoge las caras de la crew, haz crecer el cable y esquiva paredes y tu propia cola.</p><p><b>CLÁSICO:</b> sobrevive. <b>LABERINTO:</b> abre paso por doce recorridos. <b>RETO DEL DÍA:</b> la misma comida para todos hoy.</p><small>Flechas o WASD, botones o gestos. Los récords competitivos se gestionan desde la biblioteca.</small></>
 const LAST_GROOVE_MODE='danz-arcade-lobby-groove-v1'
 const GROOVE_HELP=<><h2>CORTA. MEZCLA. REPITE.</h2><p><b>VINYL CUT:</b> desliza sobre los discos. Sigue el sentido de la flecha. Corta los discos numerados en orden: +300 por secuencia.</p><p><b>SCRATCH:</b> mueve el plato en la dirección y el momento marcados.</p><p><b>DESTRUCCIÓN:</b> elige arma y toca los vinilos para disparar.</p><small>Teclado: flecha para elegir sentido y 1–4 para cortar el número CUT. Práctica local sin DANZPOINTS.</small></>
-export default function ArcadeLaunch({game,mode,running,onPlay,onExit,onModeChange,onDestruction,children,settings,notice,startDisabled=false,modeName}:{game:'snake'|'groove';mode?:string;modeName?:string;running:boolean;onPlay:()=>void|boolean;onExit?:()=>void;onModeChange?:(mode:'cut'|'scratch')=>void;onDestruction?:()=>void;children?:ReactNode;settings?:ReactNode;notice?:ReactNode;startDisabled?:boolean}){
+export default function ArcadeLaunch({game,mode,running,onPlay,onExit,onModeChange,onDestruction,children,settings,notice,startDisabled=false,modeName,modes,onMode}:{game:'snake'|'groove';modes?:readonly LobbyMode[];onMode?:(id:string)=>void;mode?:string;modeName?:string;running:boolean;onPlay:()=>void|boolean;onExit?:()=>void;onModeChange?:(mode:'cut'|'scratch')=>void;onDestruction?:()=>void;children?:ReactNode;settings?:ReactNode;notice?:ReactNode;startDisabled?:boolean}){
   const [launched,setLaunched]=useState(running),[destruction,setDestruction]=useState(false)
   useEffect(()=>{if(running)setLaunched(true)},[running])
   const groove=game==='groove'
@@ -22,9 +22,9 @@ export default function ArcadeLaunch({game,mode,running,onPlay,onExit,onModeChan
     const pick=(id:string)=>{try{localStorage.setItem(LAST_GROOVE_MODE,id)}catch{/* Optional preference. */}setDestruction(id==='destruction');if(id!=='destruction')onModeChange?.(id as 'cut'|'scratch')}
     const record=(id:'cut'|'scratch')=>{const value=readGrooveRecord(id,music);return value?`Récord ${value.toLocaleString('es-ES')}`:'Sin récord'}
     const modes=(onDestruction?MODES:MODES.slice(0,2)).map(m=>({...m,stat:m.id==='destruction'?'8 armas':record(m.id as 'cut'|'scratch')}))
-    const summary=current==='destruction'?'Ocho armas · sin récord local':`${record(current as 'cut'|'scratch')} · Música: ${musicName.charAt(0)+musicName.slice(1).toLowerCase()}`
-    return <ArcadeLobby title="GROOVE NINJA" eyebrow="DANZ / ANALOG SESSIONS" art="/arcade/groove-ninja-approved-mobile.webp" accent="#e9b975" modesLabel="Modo de Groove Ninja" modes={modes} mode={current} onMode={pick} summary={summary} settings={children} help={GROOVE_HELP} notice={notice} onBack={onExit??(()=>{})} action={{label:'JUGAR AHORA',hint:'60 segundos · la cabina es tuya',onClick:start,disabled:!destruction&&startDisabled}}/>
+    const summary=current==='destruction'?'60 segundos · sin récord local':`Música: ${musicName.charAt(0)+musicName.slice(1).toLowerCase()}`
+    return <ArcadeLobby title="GROOVE NINJA" artTitle eyebrow="DANZ / ANALOG SESSIONS" art="/arcade/groove-ninja-approved-mobile.webp" accent="#e9b975" modesLabel="Modo de Groove Ninja" modes={modes} mode={current} onMode={pick} summary={summary} settings={children} help={GROOVE_HELP} notice={notice} onBack={onExit??(()=>{})} action={{label:'JUGAR AHORA',hint:'60 segundos · la cabina es tuya',onClick:start,disabled:!destruction&&startDisabled}}/>
   }
-  if(snake)return <ArcadeLobby title="LIAO, JACK" eyebrow="LA QUE HAS LIAO / EL CABLE NO PERDONA" art="/arcade/jack-approved-mobile.webp" accent="#d9fa69" modeName={modeName??'CLÁSICO'} image="/arcade/jack-approved-mobile.webp" summary="Modo, recorrido y botones en pantalla" settings={<>{children}{settings}<small className="lobby-note">También puedes deslizar sobre el tablero para girar.</small></>} help={JACK_HELP} notice={notice} onBack={onExit??(()=>{})} action={{label:'JUGAR AHORA',hint:'Practica a tu ritmo',onClick:start,disabled:startDisabled}}/>
+  if(snake)return <ArcadeLobby title="LIAO, JACK" eyebrow="LA QUE HAS LIAO / EL CABLE NO PERDONA" art="/arcade/jack-approved-mobile.webp" accent="#d9fa69" modesLabel="Modo de Snake" modes={modes} mode={mode} onMode={onMode} modeName={modeName??'CLÁSICO'} image="/arcade/jack/mode-classic.svg" artTitle summary={modeName?.split(' · ')[1]?`Recorrido: ${modeName.split(' · ')[1]}`:'Gira deslizando o con botones'} settings={<>{children}{settings}<small className="lobby-note">También puedes deslizar sobre el tablero para girar.</small></>} help={JACK_HELP} notice={notice} onBack={onExit??(()=>{})} action={{label:'JUGAR AHORA',hint:'Practica a tu ritmo',onClick:start,disabled:startDisabled}}/>
   return null
 }

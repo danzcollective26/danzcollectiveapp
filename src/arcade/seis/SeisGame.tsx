@@ -363,7 +363,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       : mode === 'movil' ? `${seats} jugadores${teams && seats === '4' ? ' · parejas' : ''}${turnClock ? ' · reloj 10 s' : ''}${rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
       : `${rivals} rival${rivals === '1' ? '' : 'es'} · ${LEVELS.find(item => item.id === level)?.name.toLowerCase()} · ${prize === 'ranked' ? 'con premio' : 'práctica'}${friendly && rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
     const modes = MODES.map(item => ({ ...item, image: MODE_ART[item.id], stat: item.id === 'reto' ? (daily.best ? `Mejor ${daily.best}` : daily.played ? 'Jugado' : 'Hoy') : item.id === 'ia' ? `${progress.wins} victorias` : undefined }))
-    return <ArcadeLobby title="SEIS" eyebrow="DE LA MAÑANA, QUÉ JALEO" art="/arcade/seis-cover-v1.webp" accent="#d9ff6b" modesLabel="Modo de SEIS" modes={modes} mode={mode} onMode={setMode} summary={summary}
+    return <ArcadeLobby title="SEIS" artTitle eyebrow="DE LA MAÑANA, QUÉ JALEO" art="/arcade/seis-cover-v1.webp" accent="#d9ff6b" modesLabel="Modo de SEIS" modes={modes} mode={mode} onMode={setMode} summary={summary}
       event={<p className="seis-lobby-chip">🏆 {logros.size}/{LOGROS.length} logros{logros.size < GOLD_AT ? ` · ${GOLD_AT - logros.size} para el dorso de ORO` : ' · dorso de ORO listo'}</p>}
       notice={notice ? <p role="alert" className="seis-note">{notice}</p> : undefined}
       onBack={onBack}
@@ -391,8 +391,8 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
           ['Partidas', lifetime.played], ['Victorias', lifetime.played ? `${lifetime.won} · ${Math.round(lifetime.won * 100 / lifetime.played)}%` : 0], ['Mejor racha', progress.best], ['Victoria más rápida', lifetime.fastest ? `${lifetime.fastest} turnos` : '—'],
           ['SEIS cantados', lifetime.seis], ['Especiales jugadas', lifetime.specials], ['Cartas robadas', lifetime.drawn], ['Mesas en pasa el móvil', lifetime.hot],
         ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        <h3>Logros</h3>
-        <div className="seis-logros" role="list" aria-label="Logros de SEIS"><p className="seis-note">{logros.size >= GOLD_AT ? '¡Dorso de ORO desbloqueado! Elígelo arriba, en Estilo.' : `Consigue ${GOLD_AT} logros para desbloquear el dorso de ORO (${logros.size}/${GOLD_AT}).`}</p>{LOGROS.map(item => { const got = logros.has(item.id); return <div key={item.id} role="listitem" className={got ? 'is-got' : undefined}><span aria-hidden="true">{got ? item.icon : '🔒'}</span><b>{item.name}</b><small>{item.note}</small></div> })}</div>
+        <details className="lobby-fold"><summary>Logros · {logros.size}/{LOGROS.length}</summary>
+        <div className="seis-logros" role="list" aria-label="Logros de SEIS"><p className="seis-note">{logros.size >= GOLD_AT ? '¡Dorso de ORO desbloqueado! Elígelo arriba, en Estilo.' : `Consigue ${GOLD_AT} logros para desbloquear el dorso de ORO (${logros.size}/${GOLD_AT}).`}</p>{LOGROS.map(item => { const got = logros.has(item.id); return <div key={item.id} role="listitem" className={got ? 'is-got' : undefined}><span aria-hidden="true">{got ? item.icon : '🔒'}</span><b>{item.name}</b><small>{item.note}</small></div> })}</div></details>
       </div>} />
   }
 
