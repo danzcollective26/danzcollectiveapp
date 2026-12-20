@@ -298,6 +298,9 @@ test('a cut on the beat (±80 ms of what the player hears) scores ×1,5 and is c
   assert.equal(next.score, 150); assert.equal(next.onBeats, 1); assert.ok(next.sparks.at(-1)!.label.startsWith('AL BEAT'))
   const late = cutGroove({ ...state, latency: 200 }, { x: p.x - 100, y: p.y }, { x: p.x + 100, y: p.y })
   assert.equal(late.score, 100); assert.equal(late.onBeats, 0)
+  const song = cutGroove({ ...state, exactBeat: false }, { x: p.x - 100, y: p.y }, { x: p.x + 100, y: p.y })
+  assert.equal(song.score, 100, 'real songs have an approximate BPM: no AL BEAT bonus there'); assert.equal(song.onBeats, 0)
+  assert.equal(initialGroove(27, 'cut', 'katana', 127, 0, false).exactBeat, false)
 })
 test('the DROP (last 10 s) doubles points and an escaped record costs no life', () => {
   let state = { ...atVinyl(), elapsed: 50_100, nextWaveAt: 1e9 }

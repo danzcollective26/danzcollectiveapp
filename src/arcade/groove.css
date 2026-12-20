@@ -204,3 +204,23 @@
 @keyframes gn-score-bump{0%{transform:scale(1.15);color:#fff3dc}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.gn-score-bump{animation:none}}
 .gn-overlay>strong{font-weight:400;letter-spacing:.01em;padding:0 .08em}
+/* One HUD strip while playing (portrait and desktop): title hidden, SALIR becomes a small ✕ on the score row,
+   combo/time without their sub-labels and the weapons without their detail line. The board gains about 60 px. */
+@media not ((orientation:landscape) and (max-height:540px) and (min-width:640px)){
+.gn-panel.gn-immersive[data-status=playing]{grid-template-rows:46px 40px minmax(0,1fr) 22px 22px 44px}
+.gn-immersive[data-status=playing] .gn-top{grid-row:1;grid-column:1;justify-self:end;align-self:center;z-index:2;min-height:0}
+.gn-immersive[data-status=playing] .gn-top>span{display:none}
+.gn-immersive[data-status=playing] .gn-top .outline-btn{position:relative;font-size:0;width:44px;min-height:40px;padding:0}
+.gn-immersive[data-status=playing] .gn-top .outline-btn:before{content:'✕' / '';font-size:16px;line-height:1}
+.gn-immersive[data-status=playing] .gn-hud{grid-row:1;grid-column:1;align-self:center;padding-right:52px;box-sizing:border-box;max-width:620px;align-items:center}
+.gn-immersive[data-status=playing] .gn-hud>span{font-size:7px}
+.gn-immersive[data-status=playing] .gn-hud strong{font-size:26px;margin-top:1px}
+.gn-immersive[data-status=playing] .gn-hud .gn-combo small{display:none}
+.gn-immersive[data-status=playing] .gn-hud-vinyl{width:24px;height:24px}
+.gn-immersive[data-status=playing] .gn-challenge-bar{grid-row:2;min-height:0}
+.gn-immersive[data-status=playing] .gn-weapons button{min-height:40px;padding:1px 6px 1px 2px}
+.gn-immersive[data-status=playing] .gn-weapons small{display:none}
+.gn-immersive[data-status=playing] .gn-weapons .gn-blade{width:44px;height:25px}
+.gn-immersive[data-status=playing] .gn-scratch-instruction{min-height:40px;padding:4px 8px}
+.gn-immersive[data-status=playing] .gn-scratch-instruction small{display:none}
+}

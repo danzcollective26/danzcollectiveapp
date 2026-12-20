@@ -124,7 +124,7 @@ function CountUp({ value, calm, className }: { value: number; calm: boolean; cla
 function resultStats(game: GrooveState): [string, string][] {
   const tries = game.hits + game.misses
   const accuracy = game.mode === 'cut' ? (tries ? Math.round(game.hits / tries * 100) : 0) : (game.scratches + game.misses ? Math.round(game.scratches / (game.scratches + game.misses) * 100) : 0)
-  return [['PRECISIÓN', `${accuracy}%`], ['MEJOR COMBO', `${game.bestCombo}`], game.mode === 'cut' ? ['AL BEAT', `${game.hits ? Math.round(game.onBeats / game.hits * 100) : 0}%`] : ['PERFECTOS', `${game.perfects}`]]
+  return [['PRECISIÓN', `${accuracy}%`], ['MEJOR COMBO', `${game.bestCombo}`], game.mode === 'cut' && !game.exactBeat ? ['DORADOS', `${game.golds}`] : game.mode === 'cut' ? ['AL BEAT', `${game.hits ? Math.round(game.onBeats / game.hits * 100) : 0}%`] : ['PERFECTOS', `${game.perfects}`]]
 }
 /** One concrete next target, so the player wants another run. */
 function nextGoal(game: GrooveState) {
@@ -162,7 +162,7 @@ const STAGES = ['ABRE LA CABINA', 'SUBE LA MEZCLA', 'SUELTA EL DROP']
 
 export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () => void; autoEnter?: boolean }) {
   const [musicId, setMusicId] = useState(readGrooveMusic)
-  const [game, setGame] = useState(() => initialGroove(27, 'cut', 'katana', grooveSong(musicId)?.bpm, readGroovePreferences().latency))
+  const [game, setGame] = useState(() => initialGroove(27, 'cut', 'katana', grooveSong(musicId)?.bpm, readGroovePreferences().latency, !grooveSong(musicId)))
   const song = grooveSong(musicId)
   const musicAccess = useMusicAccess(song?.id)
   const [musicStatus, setMusicStatus] = useState<GrooveMusicStatus>('idle')
@@ -184,6 +184,8 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const options = useRef<HTMLDivElement>(null), optionsButton = useRef<HTMLButtonElement>(null)
   const sound = useRef<GrooveAudio | null>(null)
   const board = useRef<SVGSVGElement>(null)
+  // Where the score sits, in board coordinates: flying points head there (top-left in portrait, beside the board in landscape).
+  const [scoreTarget, setScoreTarget] = useState({ x: 60, y: -40 })
   // Vinyl Cut is drawn in real 3D (Three.js) under the SVG board; the SVG keeps input, HUD, cues and the blade.
   const playArea = useRef<HTMLDivElement>(null)
   const scene3d = useRef<import('./groove3d').GrooveScene | null>(null)
@@ -195,6 +197,15 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const stains = useRef<{ id: number; x: number; y: number; color: string; born: number; angle: number }[]>([])
   const heading = useRef<HTMLHeadingElement>(null)
   const screen = useGameScreen(pause)
+  useEffect(() => {
+    const measure = () => {
+      const b = board.current?.getBoundingClientRect(), score = document.querySelector('[data-testid="groove-score"]')?.getBoundingClientRect()
+      if (!b || !score || !b.width || !b.height) return
+      setScoreTarget({ x: (score.left + score.width / 2 - b.left) * 640 / b.width, y: (score.top + score.height / 2 - b.top) * 760 / b.height })
+    }
+    measure(); window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [game.status, screen.active])
   useEffect(() => { if (autoEnter) screen.enter() }, [autoEnter])
   const wasImmersive = useRef(false)
   useEffect(() => {
@@ -237,10 +248,16 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     if (next === previous) return
     current.current = next; setGame(next)
     if (next.hits > previous.hits) { const last = next.sparks.at(-1); sound.current?.slice(next.combo, { perfect: last?.precise, onBeat: last?.onBeat, multi: next.hits - previous.hits }) }
-    else if (next.mode === 'scratch' && next.perfects > previous.perfects) sound.current?.slice(next.combo, { perfect: true })
+    else if (next.mode === 'scratch' && next.combo > previous.combo) sound.current?.slice(next.combo, { perfect: next.perfects > previous.perfects })
     if (next.status === 'playing' && grooveMultiplier(next.combo) > grooveMultiplier(previous.combo)) sound.current?.level(grooveMultiplier(next.combo))
     if (next.status === 'playing' && grooveDrop(next) && !grooveDrop(previous)) sound.current?.level(4)
     if (next.misses > previous.misses) sound.current?.stumble()
+    // Haptics (where the phone supports it): a tick per cut, a firmer one for PERFECTO / AL BEAT, a double knock on a miss. Off with soft effects.
+    if (!calm && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      const last = next.sparks.at(-1)
+      if (next.misses > previous.misses || next.lives < previous.lives) navigator.vibrate([30, 40, 30])
+      else if (next.hits > previous.hits || (next.mode === 'scratch' && next.combo > previous.combo)) navigator.vibrate(last?.precise || last?.onBeat || next.perfects > previous.perfects ? 25 : 10)
+    }
     if (next.status !== 'playing') { gesture.current = null; trail.current = []; sound.current?.pause(); music.current?.pause() }
   }
   function pause() { gesture.current = null; trail.current = []; commit(setGroovePlaying(current.current, false)); sound.current?.pause(); music.current?.pause(); setMusicStatus('idle') }
@@ -248,14 +265,14 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     if (id === musicId || (id !== 'practice' && !grooveSong(id))) return
     pause(); music.current?.destroy(); music.current = null; setMusicId(id as typeof musicId); setAudioIssue(false)
     const previous = current.current
-    commit(initialGroove(Date.now(), previous.mode, previous.weapon, grooveSong(id)?.bpm, previous.latency))
+    commit(initialGroove(Date.now(), previous.mode, previous.weapon, grooveSong(id)?.bpm, previous.latency, !grooveSong(id)))
     setRecord(readGrooveRecord(previous.mode, id))
     try { localStorage.setItem(GROOVE_MUSIC_KEY, id) } catch { /* Optional preference. */ }
   }
   function chooseMode(mode: GrooveMode) {
     if (mode === current.current.mode) return
     keyboardDirection.current = 'right'
-    pause(); commit(initialGroove(Date.now(), mode, current.current.weapon, song?.bpm, current.current.latency)); setRecord(readGrooveRecord(mode, musicId))
+    pause(); commit(initialGroove(Date.now(), mode, current.current.weapon, song?.bpm, current.current.latency, !song)); setRecord(readGrooveRecord(mode, musicId))
   }
   useEffect(() => {
     if (!song) return
@@ -268,7 +285,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     const source = song ? musicAccess.freshSource() : null
     if (song && !source) { musicAccess.prepare(); return false }
     const previous = current.current
-    const next = setGroovePlaying(previous.status === 'over' || previous.status === 'complete' ? initialGroove(Date.now(), previous.mode, previous.weapon, song?.bpm, previous.latency) : previous, true)
+    const next = setGroovePlaying(previous.status === 'over' || previous.status === 'complete' ? initialGroove(Date.now(), previous.mode, previous.weapon, song?.bpm, previous.latency, !song) : previous, true)
     commit(next); screen.enter()
     setAudioIssue(false)
     if (song && musicElement.current) {
@@ -534,7 +551,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
                   : flat && <polygon key={i} points="0,-9 7,5 -6,7" transform={`translate(${x} ${y}) rotate(${i * 47 + age * 540}) scale(${1.4 - age * .6})`} fill={i % 2 ? spark.color : '#1b1420'} stroke={i % 2 ? '#fff' : spark.color} strokeWidth="1.5"/>
               })}</g>
               {/* Scratch judges once, under the markers: the spark keeps only phrase bonuses (PASO +200). */}
-              {!(game.mode === 'scratch' && /^(BIEN|PERFECTO)/.test(spark.label)) && <text y={-52 - age * 70} transform={calm ? undefined : `${game.mode === 'cut' && age > .45 ? `translate(${(60 - spark.x) * Math.pow((age - .45) / .55, 2)} ${(-40 - spark.y) * Math.pow((age - .45) / .55, 2)}) ` : ''}scale(${1 + .35 * Math.max(0, 1 - age * 6)})`} textAnchor="middle" fill={spark.precise || spark.onBeat || spark.label === 'PERFECTO' ? '#ffd27a' : game.mode === 'scratch' && spark.label.startsWith('BIEN') ? '#f3e6c8' : spark.color} stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>}
+              {!(game.mode === 'scratch' && /^(BIEN|PERFECTO)/.test(spark.label)) && <text y={-52 - age * 70} transform={calm ? undefined : `${game.mode === 'cut' && age > .45 ? `translate(${(scoreTarget.x - spark.x) * Math.pow((age - .45) / .55, 2)} ${(scoreTarget.y + 52 - spark.y) * Math.pow((age - .45) / .55, 2)}) ` : ''}scale(${1 + .35 * Math.max(0, 1 - age * 6)})`} textAnchor="middle" fill={spark.precise || spark.onBeat || spark.label === 'PERFECTO' ? '#ffd27a' : game.mode === 'scratch' && spark.label.startsWith('BIEN') ? '#f3e6c8' : spark.color} stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>}
             </g>
           })}
           {hurtFade > 0 && <rect className="gn-hurt" width="640" height="760" fill="url(#gn-hurt)" opacity={(calm ? .4 : .8) * hurtFade} pointerEvents="none"/>}
@@ -564,7 +581,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {game.status === 'ready' && screen.active && <div className="gn-quick-modes" role="group" aria-label="Elegir modo antes de jugar"><button type="button" aria-pressed={game.mode === 'cut'} onClick={() => chooseMode('cut')}>VINYL CUT</button><button type="button" aria-pressed={game.mode === 'scratch'} onClick={() => chooseMode('scratch')}>SCRATCH SESSION</button></div>}
           <span className="gn-overlay-kicker">{ended ? 'TU SESIÓN' : game.status === 'paused' ? 'LA CABINA TE ESPERA' : `${game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'} / 60 SEGUNDOS`}</span>
           <strong>{game.status === 'over' ? 'PARTY OVER' : game.status === 'complete' ? 'BUENA SESIÓN.' : game.status === 'paused' ? 'EN PAUSA.' : game.mode === 'cut' ? <>CORTA<br/>EL GROOVE.</> : <>DALE<br/>AL SCRATCH.</>}</strong>
-          {ended ? <>{medal && <span className={`gn-medal gn-medal-${medal.toLowerCase()}`} aria-label={`Vinilo de ${medal.toLowerCase()}`}><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" className="gn-medal-disc"/>{[40, 33, 26].map(r => <circle key={r} r={r} fill="none" stroke="#0006" strokeWidth="1.2"/>)}<circle r="16" className="gn-medal-label"/><circle r="3" fill="#120e1b"/></svg><b>VINILO DE {medal}</b></span>}<CountUp className="gn-final-score" value={game.score} calm={calm}/><span className="gn-result-stats">{resultStats(game).map(([label, value]) => <span key={label}><b>{value}</b>{label}</span>)}</span><span className="gn-result-details">{game.mode === 'cut' ? `${game.hits} CORTES · ${game.multiCuts} MULTICORTES · ${game.sequences} SECUENCIAS · ${game.golds} DORADOS` : `${game.scratches} FRASES · ${game.perfects} GESTOS PERFECTOS`} · COMBO {game.bestCombo}</span><span className="gn-result-goal">{nextGoal(game)}</span>{game.score > 0 && <span className="gn-result-record" data-new={game.score > recordAtStart.current || undefined}>{game.score > recordAtStart.current ? (recordAtStart.current > 0 ? `¡NUEVO RÉCORD! · ANTES ${recordAtStart.current.toLocaleString('es-ES')}` : '¡PRIMER RÉCORD!') : `RÉCORD ${record.toLocaleString('es-ES')} · TE FALTARON ${(record - game.score).toLocaleString('es-ES')}`}</span>}</>
+          {ended ? <>{medal && <span className={`gn-medal gn-medal-${medal.toLowerCase()}`} aria-label={`Vinilo de ${medal.toLowerCase()}`}><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" className="gn-medal-disc"/>{[40, 33, 26].map(r => <circle key={r} r={r} fill="none" stroke="#0006" strokeWidth="1.2"/>)}<circle r="16" className="gn-medal-label"/><circle r="3" fill="#120e1b"/></svg><b>VINILO DE {medal}</b></span>}<CountUp className="gn-final-score" value={game.score} calm={calm}/><span className="gn-result-stats">{resultStats(game).map(([label, value]) => <span key={label}><b>{value}</b>{label}</span>)}</span><span className="gn-result-details">{game.mode === 'cut' ? `${game.hits} CORTES · ${game.multiCuts} MULTICORTES · ${game.sequences} SECUENCIAS · ${game.golds} DORADOS` : `${game.scratches} FRASES COMPLETAS`}</span>{!(game.score > recordAtStart.current && nextGoal(game).endsWith('RÉCORD')) && <span className="gn-result-goal">{nextGoal(game)}</span>}{game.score > 0 && <span className="gn-result-record" data-new={game.score > recordAtStart.current || undefined}>{game.score > recordAtStart.current ? (recordAtStart.current > 0 ? `¡NUEVO RÉCORD! · ANTES ${recordAtStart.current.toLocaleString('es-ES')}` : '¡PRIMER RÉCORD!') : `RÉCORD ${record.toLocaleString('es-ES')} · TE FALTARON ${(record - game.score).toLocaleString('es-ES')}`}</span>}</>
             : <p>{game.status === 'paused' ? 'Reanuda cuando quieras.' : game.mode === 'cut' ? 'Desliza sobre los vinilos al vuelo. Corta varios en una pasada y esquiva los acoples rojos.' : 'Como en un tapete de baile: las flechas suben hasta la marca. Cuando lleguen, desliza el dedo en su dirección, en cualquier parte de la pantalla. Las dos primeras frases son de calentamiento y no quitan vidas.'}</p>}
           {musicStatus === 'error' && <div className="gn-music-error" role="alert"><p>No se pudo reproducir el tema. Reintenta con REANUDAR o empieza otra sesión con ENSAYO.</p><button type="button" onClick={() => chooseMusic('practice')}>USAR ENSAYO</button></div>}
           {!optionsOpen && musicNotice}
@@ -586,6 +603,6 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
       {tutorialOpen && <ScratchTutorial onDone={() => { setTutorialOpen(false); play() }} onSkip={() => setTutorialOpen(false)}/>}
       {audioIssue && <p className="gn-audio-issue" role="status">No se pudo activar el audio. Puedes seguir jugando sin sonido o volver a pulsar SONIDO.</p>}
     </div>
-    {showHelp && <div className="gn-help"><h2>LA CABINA ES TUYA.</h2><p>VINYL CUT: elige Katana (100 puntos), Doble Filo (80, más alcance y más riesgo de acoples) o Aguja (125, exige precisión). Cambia de arma durante la partida. Los dorados valen el triple: corta tres para un bonus de 750. El hielo ralentiza el vuelo tres segundos. Los discos con flecha exigen el sentido exacto: arriba, abajo, izquierda o derecha, y valen el doble. Corta los vinilos numerados en orden para ganar un bonus de 300. Un gesto incorrecto permite reintentar; perder la secuencia cuesta una vida en total. Combo Disc prepara una pasada ×2 durante cuatro segundos; un gesto sin aciertos no lo consume. Split Disc se divide en dos minivinilos de bonus que también puedes cortar; dejarlos caer no resta vidas. Cortar varios de una pasada da bonus. Los acoples rojos y los discos perdidos cuestan una vida.</p><p>SCRATCH SESSION: funciona como un tapete de baile de recreativa. Las flechas (←, ↓, ↑, →) suben hasta la fila de marcas; cuando una toque su marca, desliza el dedo en esa dirección en cualquier parte de la pantalla (con teclado, las flechas). No hace falta girar ningún plato. PERFECTO premia la precisión y verás si fuiste pronto o tarde; una flecha equivocada rompe la racha. La puntuación llega al completar la frase. Las dos primeras frases son de calentamiento, con más margen y sin perder vidas; después, un pulso perdido cuesta una vida. La práctica guiada se abre la primera vez y desde el botón PRÁCTICA GUIADA. Primero practicas dos pasos, luego entran cuatro y al final los rápidos, con menos margen de tiempo.</p><p>Cada cinco aciertos seguidos sube el multiplicador, hasta ×4. Tienes cinco vidas y un minuto en cada modo, con récords separados por tema y modo.</p><p>En teclado: Q/W/E cambian de arma; elige el sentido con ↑/↓/←/→ y pulsa 1–4 para cortar el vinilo CUT de ese número (Mayús + 1–4 corta hacia abajo); ← y → ejecutan el gesto de scratch al pulso; espacio pausa; Esc sale de pantalla completa.</p><p>Funky Fiesta y WTHIMH usan su audio real y un pulso aproximado de 127 BPM: las oleadas y los patrones siguen el reloj de la canción. Si el audio carga, la sesión espera. Pausar conserva el punto del tema. El ensayo original funciona sin conexión a 120 BPM. Cambiar de tema empieza otra sesión. La música es continua y no depende de los aciertos. Tus resultados se guardan solo en este navegador y no suman DANZPOINTS.</p></div>}
+    {showHelp && <div className="gn-help"><h2>LA CABINA ES TUYA.</h2><p>VINYL CUT: elige Katana (100 puntos), Doble Filo (80, más alcance y más riesgo de acoples) o Aguja (125, exige precisión). Cambia de arma durante la partida. Los dorados valen el triple: corta tres para un bonus de 750. El hielo ralentiza el vuelo tres segundos. Los discos con flecha exigen el sentido exacto: arriba, abajo, izquierda o derecha, y valen el doble. Corta los vinilos numerados en orden para ganar un bonus de 300. Un gesto incorrecto permite reintentar; perder la secuencia cuesta una vida en total. Combo Disc prepara una pasada ×2 durante cuatro segundos; un gesto sin aciertos no lo consume. Split Disc se divide en dos minivinilos de bonus que también puedes cortar; dejarlos caer no resta vidas. Cortar varios de una pasada da bonus. Los acoples rojos y los discos perdidos cuestan una vida. En el ensayo de 120 BPM, cortar justo en el pulso (AL BEAT) vale ×1,5; con los temas reales el pulso es aproximado y no se aplica.</p><p>SCRATCH SESSION: funciona como un tapete de baile de recreativa. Las flechas (←, ↓, ↑, →) suben hasta la fila de marcas; cuando una toque su marca, desliza el dedo en esa dirección en cualquier parte de la pantalla (con teclado, las flechas). No hace falta girar ningún plato. PERFECTO premia la precisión y verás si fuiste pronto o tarde; una flecha equivocada rompe la racha. Cada flecha puntúa (100 si es PERFECTO, 50 si es BIEN) y completar la frase da un bonus; la siguiente frase ya sube mientras acabas la actual. Las dos primeras frases son de calentamiento, con más margen y sin perder vidas; después, un pulso perdido cuesta una vida. La práctica guiada se abre la primera vez y desde el botón PRÁCTICA GUIADA. Primero practicas dos pasos, luego entran cuatro y al final los rápidos, con menos margen de tiempo.</p><p>Cada cinco aciertos seguidos sube el multiplicador, hasta ×4. Tienes cinco vidas y un minuto en cada modo, con récords separados por tema y modo. Los últimos 10 segundos son el DROP: todo puntúa doble y ya no pierdes vidas.</p><p>En teclado: Q/W/E cambian de arma; elige el sentido con ↑/↓/←/→ y pulsa 1–4 para cortar el vinilo CUT de ese número (Mayús + 1–4 corta hacia abajo); ← y → ejecutan el gesto de scratch al pulso; espacio pausa; Esc sale de pantalla completa.</p><p>Funky Fiesta y WTHIMH usan su audio real y un pulso aproximado de 127 BPM: las oleadas y los patrones siguen el reloj de la canción. Si el audio carga, la sesión espera. Pausar conserva el punto del tema. El ensayo original funciona sin conexión a 120 BPM. Cambiar de tema empieza otra sesión. La música es continua y no depende de los aciertos. Tus resultados se guardan solo en este navegador y no suman DANZPOINTS.</p></div>}
   </section>
 }

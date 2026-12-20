@@ -61,6 +61,8 @@ export type GrooveState = {
   cutSequence: GrooveSequence | null; sequences: number; beatMs: number;
   /** Cuts landed on the beat (±80 ms): worth ×1,5. */
   onBeats: number;
+  /** AL BEAT only counts where the pulse is exact (the 120 BPM rehearsal). Real songs use an approximate BPM, so it stays off there. */
+  exactBeat: boolean;
   /** Next Scratch phrase, already climbing while the current one ends: no silent gaps between phrases. */
   scratchQueue: { at: number; pattern: number } | null;
   /** Audio output delay to compensate (ms, from the player's calibration). Scratch timing is judged against what they hear. */
@@ -76,11 +78,11 @@ export function latencyFromTaps(offsets: number[]): number | null {
   const median = sorted.length % 2 ? sorted[Math.floor(mid)] : (sorted[mid - 1] + sorted[mid]) / 2
   return Math.max(0, Math.min(GROOVE_MAX_LATENCY, Math.round(median / 5) * 5))
 }
-export function initialGroove(seed = 27, mode: GrooveMode = 'cut', weapon: GrooveWeapon = 'katana', bpm = 120, latency = 0): GrooveState {
+export function initialGroove(seed = 27, mode: GrooveMode = 'cut', weapon: GrooveWeapon = 'katana', bpm = 120, latency = 0, exactBeat = true): GrooveState {
   return { status: 'ready', mode, elapsed: 0, score: 0, combo: 0, bestCombo: 0, lives: 5, hits: 0, misses: 0, scratches: 0, nextScratchAt: 0,
     discs: [], scratch: null, sparks: [], seed: Math.max(1, Math.floor(seed) % 2147483647), nextId: 1, beat: -1,
     weapon, flightTime: 0, freezeUntil: 0, nextWaveAt: 0, wave: 0, golds: 0, multiCuts: 0, strokeHits: 0, perfects: 0, judgement: '', doubleUntil: 0, strokeDoubleUntil: 0,
-    cutSequence: null, sequences: 0, onBeats: 0, scratchQueue: null, latency: Number.isFinite(latency) ? Math.max(0, Math.min(GROOVE_MAX_LATENCY, Math.round(latency))) : 0, lastTiming: null, beatMs: 60_000 / (Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? bpm : 120),
+    cutSequence: null, sequences: 0, onBeats: 0, exactBeat, scratchQueue: null, latency: Number.isFinite(latency) ? Math.max(0, Math.min(GROOVE_MAX_LATENCY, Math.round(latency))) : 0, lastTiming: null, beatMs: 60_000 / (Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? bpm : 120),
     message: mode === 'cut' ? 'DORADOS ×3 · HIELO RALENTIZA · SIGUE LAS FLECHAS.' : 'SIGUE LAS FLECHAS Y TERMINA CADA GESTO EN SU PULSO.' }
 }
 /** The last 10 seconds are the DROP: denser waves, no red speakers, double points and no lives lost to escaped records. */
@@ -199,6 +201,7 @@ export function advanceGroove(previous: GrooveState, milliseconds: number): Groo
     const warmup = scratchWarmup(state)
     state.scratch = null; state.scratchQueue = null; state.nextScratchAt = state.elapsed + 750; state.judgement = 'FUERA DE TIEMPO'
     if (warmup) { state.misses++; state.combo = 0; state.message = 'SE ESCAPÓ LA FLECHA · CALENTAMIENTO: NO PIERDES VIDA. DESLIZA CUANDO TOQUE LA MARCA.' }
+    else if (grooveDrop(state)) state.combo = 0
     else miss(state, 'SE ESCAPÓ LA FLECHA. PREPARA LA SIGUIENTE FRASE.')
   }
   if (state.status === 'playing') {
@@ -206,7 +209,8 @@ export function advanceGroove(previous: GrooveState, milliseconds: number): Groo
     const expiredSequence = state.cutSequence ? state.discs.find(disc => disc.sequence === state.cutSequence!.id && state.flightTime - disc.born > 450 && discPosition(disc, state.flightTime).y > 860)?.sequence : undefined
     if (expiredSequence !== undefined) {
       state.cutSequence = null
-      miss(state, 'SECUENCIA FUERA. RECUPERA EL FLOW EN LA SIGUIENTE.')
+      if (grooveDrop(state)) state.combo = 0
+      else miss(state, 'SECUENCIA FUERA. RECUPERA EL FLOW EN LA SIGUIENTE.')
     }
     for (const disc of state.discs) {
       if (state.status !== 'playing') break
@@ -263,7 +267,7 @@ export function cutGroove(previous: GrooveState, from: GroovePoint, to: GroovePo
       if (boost === 2 && !boostConsumed) { state.doubleUntil = 0; boostConsumed = true }
       // A cut that lands on the beat (what the player hears, ±80 ms) is worth ×1,5: the groove in Groove Ninja.
       const phase = ((state.elapsed - state.latency) % state.beatMs + state.beatMs) % state.beatMs
-      const onBeat = !disc.fragment && Math.min(phase, state.beatMs - phase) <= GROOVE_ON_BEAT
+      const onBeat = state.exactBeat && !disc.fragment && Math.min(phase, state.beatMs - phase) <= GROOVE_ON_BEAT
       if (onBeat) state.onBeats++
       const points = reward(state, Math.round(GROOVE_WEAPONS[state.weapon].points * (disc.fragment ? .5 : disc.special === 'gold' ? 3 : disc.special === 'arrow' ? 2 : 1) * (onBeat ? 1.5 : 1)) * boost); state.hits++
       state.message = disc.special === 'gold' ? '¡DORADO! TRIPLE PUNTUACIÓN.' : disc.special === 'freeze' ? '¡HIELO! VUELO A CÁMARA LENTA DURANTE 3 SEGUNDOS.' : disc.special === 'arrow' ? '¡CORTE DE PRECISIÓN! DOBLE PUNTUACIÓN.' : 'CORTE LIMPIO. BUSCA UN DOBLE CORTE.'
@@ -306,7 +310,8 @@ export function cutGroove(previous: GrooveState, from: GroovePoint, to: GroovePo
       state.score += bonus
       if (previous.strokeHits < 2) state.multiCuts++
       if (!caught.some(disc => disc.sequence !== undefined)) state.message = `¡${state.strokeHits} DE UNA PASADA! BONUS +${bonus}`
-      spark(state, to, GROOVE_WEAPONS[state.weapon].color, `MULTICORTE +${bonus}`)
+      // Above the cut, clear of the per-record +N labels.
+      spark(state, { x: Math.max(120, Math.min(520, to.x)), y: Math.max(150, to.y - 90) }, GROOVE_WEAPONS[state.weapon].color, `MULTICORTE +${bonus}`)
     }
   }
   return state
@@ -357,7 +362,7 @@ export function swipeGroove(previous: GrooveState, dir: SwipeDirection): GrooveS
   reward(state, perfect ? 100 : 50)
   spark(state, { x: SWIPE_COLUMNS[dir], y: SWIPE_RECEPTOR_Y }, SCRATCH_ENAMEL[dir], perfect ? 'PERFECTO' : 'BIEN')
   if (scratch.turns === steps.length) {
-    const bonus = (100 + scratch.perfect * 50) * grooveMultiplier(state.combo)
+    const bonus = (100 + scratch.perfect * 50) * grooveMultiplier(state.combo) * (grooveDrop(state) ? 2 : 1)
     state.score += bonus; state.scratches++; state.scratch = null
     // The next phrase is already on its way: it starts two beats after this phrase's last mark.
     const lastTarget = scratch.firstAt + scratchOffset(state, step.offset)

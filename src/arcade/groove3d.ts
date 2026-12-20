@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { discPosition, GROOVE_COLORS, grooveMedal, initialGroove, PAD_SPEED, SCRATCH_PATTERNS, scratchNextFirst, nextScratchPattern, scratchOffset, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_RECEPTOR_Y, type GrooveState, type SwipeDirection } from './groove'
+import { discPosition, GROOVE_COLORS, grooveDrop, grooveMedal, grooveStage, initialGroove, PAD_SPEED, SCRATCH_PATTERNS, scratchNextFirst, nextScratchPattern, scratchOffset, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_RECEPTOR_Y, type GrooveState, type SwipeDirection } from './groove'
 
 /**
  * Vinyl Cut in real 3D (Three.js), drawn under the SVG board that keeps input, HUD, arrows and the blade trail.
@@ -279,6 +279,21 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const skinOf = (layer: number, special?: string): Skin => special === 'gold' ? 'gold' : special === 'freeze' ? 'ice' : (`v${layer % 4}` as Skin)
 
   const live = new Map<number, { obj: THREE.Group; kind: string }>()
+  // Contact shadow: a soft dark blot on the boards under each record, so it reads as floating just above the floor
+  // (also on phones where the real shadow map is off).
+  const blotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(.55, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)')
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })()
+  const blotMat = new THREE.MeshBasicMaterial({ map: blotTex, transparent: true, depthWrite: false, opacity: .4 }), blotGeo = new THREE.PlaneGeometry(1, 1)
+  const blots: THREE.Mesh[] = []
+  const blot = (i: number) => { while (blots.length <= i) { const m = new THREE.Mesh(blotGeo, blotMat); m.renderOrder = -1; scene.add(m); blots.push(m) } return blots[i] }
+  // Stage spotlights: warm beams from the top that sway with the beat, from stage 2 on and stronger in the DROP.
+  const beamTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d')!
+    const v = x.createLinearGradient(0, 0, 0, 256); v.addColorStop(0, 'rgba(255,214,150,.9)'); v.addColorStop(1, 'rgba(255,190,110,0)')
+    x.filter = 'blur(7px)'; x.fillStyle = v; x.beginPath(); x.moveTo(26, 0); x.lineTo(38, 0); x.lineTo(56, 256); x.lineTo(8, 256); x.closePath(); x.fill()
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t })()
+  const beams = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }))
+    m.scale.set(260, 620, 1); m.visible = false; m.userData.x = [140, 320, 500][i]; scene.add(m); return m })
   const halves = new Map<number, THREE.Group>()
   const cuts = new Map<number, Cut>()
   const evicted = new Set<number>()
@@ -445,6 +460,25 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     }
     for (const [id, entry] of live) if (!seen.has(id)) { scene.remove(entry.obj); live.delete(id) }
     for (const entry of live.values()) entry.obj.visible = !ended
+    let blots_ = 0
+    if (!ended) for (const item of items) {
+      if (item.kind === 'speaker') continue
+      const b = blot(blots_++), p = world(item.x + 10, item.y + 14, BOARD_Z + 1)
+      b.position.set(p.x * BOARD_SCALE, p.y * BOARD_SCALE, p.z); b.scale.setScalar(R * 2.5 * item.size * BOARD_SCALE); b.visible = true
+    }
+    for (let i = blots_; i < blots.length; i++) blots[i].visible = false
+    const stageNow = game.status === 'ready' ? 1 : grooveStage(game.elapsed), drop = game.status === 'playing' && grooveDrop(game)
+    const beamOn = !ended && game.status !== 'ready' && (stageNow >= 2 || drop)
+    beams.forEach((m, i) => {
+      m.visible = beamOn && (i !== 1 || drop || stageNow === 3)
+      if (!m.visible) return
+      const beat = calm ? .5 : Math.pow(1 - (game.elapsed % game.beatMs) / game.beatMs, 2)
+      const sway = calm ? 0 : Math.sin(game.elapsed / 1400 + i * 2.1) * .22
+      const top = world(m.userData.x as number, -40, BOARD_Z + 4)
+      m.rotation.z = sway + (i - 1) * -.18
+      m.position.set(top.x * BOARD_SCALE + Math.sin(m.rotation.z) * 310 * BOARD_SCALE, top.y * BOARD_SCALE - Math.cos(m.rotation.z) * 310 * BOARD_SCALE, top.z)
+      ;(m.material as THREE.MeshBasicMaterial).opacity = (drop ? .12 : .07) + beat * (drop ? .08 : .04)
+    })
 
     if (game.lives < lastLives && game.status !== 'ready') hurtAt = now
     lastLives = game.lives
