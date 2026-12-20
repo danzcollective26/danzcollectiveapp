@@ -735,7 +735,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   // Pitch in radians below horizontal: as low as 0.96 so the toys read in 3D, steeper on tall screens so the
   // table fills the height instead of leaving empty bands above and below.
   let pitch = 0.96; const target = new THREE.Vector3(0, 0, 0)
-  const corners = [new THREE.Vector3(-19.2, 0, -33), new THREE.Vector3(19.2, 0, -33), new THREE.Vector3(-19.2, 1.6, 35), new THREE.Vector3(19.2, 1.6, 35), new THREE.Vector3(-19.2, 3.2, -33), new THREE.Vector3(19.2, 3.2, -33), new THREE.Vector3(-19.2, 3.6, -34), new THREE.Vector3(19.2, 3.6, -34)]
+  // The playfield and the inner edge of the cabinet must fit; the outer steel rails may be cut by the screen edge.
+  const corners = [new THREE.Vector3(-18.4, 0, -33), new THREE.Vector3(18.4, 0, -33), new THREE.Vector3(-18.4, 1.6, 35), new THREE.Vector3(18.4, 1.6, 35), new THREE.Vector3(-18.4, 3.2, -33), new THREE.Vector3(18.4, 3.2, -33)]
   const camBase = new THREE.Vector3()
   const place = (dist: number) => { camera.position.set(0, Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist); camBase.copy(camera.position); camera.lookAt(target); camera.updateProjectionMatrix(); camera.updateMatrixWorld() }
   const bounds = () => corners.reduce((b, c) => { const v = c.clone().project(camera); return { x: Math.max(b.x, Math.abs(v.x)), top: Math.max(b.top, v.y), bottom: Math.min(b.bottom, v.y) } }, { x: 0, top: -9, bottom: 9 })
@@ -753,7 +754,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       }
       return 2
     }
-    for (pitch = 0.96; pitch < 1.3; pitch += 0.03) if (fitDist() >= 1.93) break
+    for (pitch = 0.96; pitch < 1.42; pitch += 0.03) if (fitDist() >= 1.95) break
   }
   fit()
   const ro = new ResizeObserver(fit); ro.observe(host)

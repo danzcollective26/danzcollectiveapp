@@ -43,7 +43,24 @@ export type PinballState = {
   extraBalls: number
   /** Difficulty level of the session, 1 to 4. It goes up with progress and never down until the next game. */
   level: number
+  /** Skill shot: the lit letter while the ball waits in the lane; hitting it right after the launch pays. */
+  skill: number
+  skillUntil: number
+  /** Ball lock (tables with a saucer): letters light the lock, the saucer locks, the second lock starts multiball. */
+  lockLit: boolean
+  locks: number
+  /** Jackpots scored in the current multiball. */
+  jackpots: number
+  /** Extra ball already given this session (three missions). */
+  extraGiven: boolean
+  /** Final mode: every point ×3 and each major shot pays a big jackpot until it runs out. */
+  wizard: { until: number } | null
+  wizardDone: number
+  /** The ball in the lane was given back by the ball save: it relaunches by itself with a short save. */
+  shootAgain: boolean
 }
+
+export const SKILL_POINTS = 75_000, JACKPOT = 100_000, WIZARD_MS = 45_000
 
 export const MISSION_BONUS = 100_000
 
@@ -71,12 +88,15 @@ export function levelLine(level: number, text: TableText) {
 
 export function multiplierFor(chain: number) { return chain >= 12 ? 5 : chain >= 8 ? 4 : chain >= 5 ? 3 : chain >= 3 ? 2 : 1 }
 
+/** Wizard mode opens after one multiball, one completed timed mode and three letter sets (once per session at first). */
+const wizardReady = (s: PinballState) => !s.wizard && s.counts.multiballs > s.wizardDone && s.counts.ragesDone > s.wizardDone && s.counts.letterSets >= 3 * (s.wizardDone + 1)
 export const JOKANO_TEXT: TableText = { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'BALL SAVE. Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '' }
 
 export function createPinball(best = 0, text: TableText = JOKANO_TEXT, dropCount = 4, missions: Mission[] = []): PinballState {
   return { counts: { letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0, multiballs: 0, skyramps: 0 }, missions, missionsDone: missions.map(() => false), extraBalls: 0, level: 1, phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
     jko: [false, false, false], miniLit: false, minis: 0, superLit: false, ballSaveUntil: 0, nudges: 0, rage: null, rageDone: 0,
-    stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: text.idle, best }
+    stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: text.idle, best,
+    skill: 0, skillUntil: 0, lockLit: false, locks: 0, jackpots: 0, extraGiven: false, wizard: null, wizardDone: 0, shootAgain: false }
 }
 
 /** A new ball sits in the plunger lane. */
@@ -84,19 +104,27 @@ export function readyBall(s: PinballState): PinballState {
   return { ...s, phase: 'launch', chain: 0, multiplier: 1, nudges: 0, message: s.ball === 1 ? s.text.first : `BOLA ${s.ball}` }
 }
 export function launch(s: PinballState, now: number): PinballState {
-  return s.phase === 'launch' ? { ...s, phase: 'playing', ballSaveUntil: now + levelInfo(s.level).saveMs } : s
+  return s.phase === 'launch' ? { ...s, phase: 'playing', ballSaveUntil: now + (s.shootAgain ? 3000 : levelInfo(s.level).saveMs), skillUntil: s.shootAgain ? 0 : now + 5000, shootAgain: false } : s
+}
+/** While the ball waits in the lane the skill-shot letter moves on (the game calls this every 0,7 s). */
+export function cycleSkill(s: PinballState): PinballState {
+  return s.phase === 'launch' && !s.shootAgain ? { ...s, skill: (s.skill + 1) % 3 } : s
 }
 
 function add(s: PinballState, base: number, now: number) {
-  const rage = s.rage && s.rage.until > now ? s.rage.multiplier : 1
-  return Math.round(base * s.multiplier * rage * (s.extraBalls > 0 ? 2 : 1) * (1 + 0.25 * (s.level - 1)))
+  const rage = s.rage && s.rage.until > now ? s.rage.multiplier : 1, wiz = s.wizard && s.wizard.until > now ? 3 : 1
+  return Math.round(base * s.multiplier * rage * wiz * (s.extraBalls > 0 ? 2 : 1) * (1 + 0.25 * (s.level - 1)))
 }
 
 export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): PinballState {
   if (prev.phase !== 'playing') return prev
   const s: PinballState = { ...prev, counts: { ...prev.counts }, missionsDone: [...prev.missionsDone], drops: [...prev.drops], jko: [...prev.jko] as [boolean, boolean, boolean], stats: { ...prev.stats }, rage: prev.rage && prev.rage.until > now ? { ...prev.rage } : null }
   if (prev.rage && prev.rage.until <= now && !s.rage) s.message = `Se acabó ${s.text.mode}. Vuelve a por ella.`
+  if (s.wizard && s.wizard.until <= now) { s.wizard = null; s.wizardDone++; s.message = `${s.text.wizard ?? 'MODO FINAL'} TERMINADO` }
   let base = POINTS[kind]
+  // Skill shot: the lit letter hit within 5 s of the launch.
+  if (kind === 'jko' && now <= s.skillUntil && index === s.skill) { base += SKILL_POINTS; s.skillUntil = 0; s.message = `¡SKILL SHOT! ${s.text.letters[index]}` }
+  if (kind !== 'jko' && kind !== 'sling' && kind !== 'pop' && kind !== 'inlane' && kind !== 'spinner') s.skillUntil = 0
   if (kind === 'pop') { s.pops++; base = Math.min(1000, 500 + Math.floor(s.pops / 10) * 50) }
   if (kind === 'drop') {
     if (s.drops[index]) return prev
@@ -109,18 +137,25 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
     }
   }
   if (kind === 'kickback') s.message = 'KICKBACK. La bola vuelve a la mesa.'
+  const lockTable = Boolean(s.text.saucer)
+  if (kind === 'saucer' && lockTable && s.lockLit && s.extraBalls === 0) {
+    s.locks++; s.lockLit = false
+    if (s.locks >= 2) { s.locks = 0; s.extraBalls = 2; s.jackpots = 0; s.counts.multiballs++; s.message = '¡MULTIBALL! Jackpots en todos los tiros.' }
+    else s.message = `BOLA ${s.locks} BLOQUEADA · ${s.text.saucer}`
+  }
   if (kind === 'saucer') {
     s.counts.saucers++
     // The saucer spots the next unlit letter.
     const next = s.jko.indexOf(false)
-    if (next >= 0) { index = next; s.message = `${s.text.saucer || 'SAUCER'} · ${s.text.letters[next]}` }
+    if (next >= 0) { index = next; if (!/MULTIBALL|BLOQUEADA/.test(s.message)) s.message = `${s.text.saucer || 'SAUCER'} · ${s.text.letters[next]}` }
   }
   if (kind === 'jko' || (kind === 'saucer' && !s.jko[index])) {
     s.jko[index] = true
     if (s.jko.every(Boolean)) {
       s.jko = [false, false, false]; s.counts.letterSets++; base += 25_000; s.superLit = true; s.message = `${s.text.letters.join('-')}. Super Jackpot en el loop.`
-      // Every second set of letters starts a three-ball multiball (if one is not running already).
-      if (s.counts.letterSets % 2 === 0 && s.extraBalls === 0) { s.extraBalls = 2; s.counts.multiballs++; s.message = '¡MULTIBALL! Tres bolas, puntos dobles.' }
+      // Tables with a saucer light the lock; the others start a three-ball multiball every second set.
+      if (lockTable) { if (s.extraBalls === 0) { s.lockLit = true; s.message = `${s.text.letters.join('-')} · LOCK ENCENDIDO en ${s.text.saucer}` } }
+      else if (s.counts.letterSets % 2 === 0 && s.extraBalls === 0) { s.extraBalls = 2; s.counts.multiballs++; s.message = '¡MULTIBALL! Tres bolas, puntos dobles.' }
     }
   }
   if (MAJOR.includes(kind)) {
@@ -143,6 +178,14 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
       if (s.rage.hits >= 6 - Math.min(2, s.rageDone)) { base += 500_000 * s.rage.multiplier; s.rage = null; s.rageDone++; s.counts.ragesDone++; s.superLit = true; s.message = `¡${s.text.mode} COMPLETADO!` }
     }
   }
+  // Multiball: every major shot and the saucer pay a jackpot that grows; the third lights the Super Jackpot.
+  if (s.extraBalls > 0 && (MAJOR.includes(kind) || kind === 'saucer') && !/MULTIBALL/.test(s.message)) {
+    s.jackpots++; base += JACKPOT + 25_000 * (s.jackpots - 1); s.message = `¡JACKPOT ×${s.jackpots}!`
+    if (s.jackpots % 3 === 0) { s.superLit = true; s.message = `¡JACKPOT ×${s.jackpots}! Super Jackpot en el loop.` }
+  }
+  // Wizard mode: every major shot pays big while it lasts.
+  if (s.wizard && (MAJOR.includes(kind) || kind === 'saucer')) { base += 250_000; s.message = `${s.text.wizard ?? 'MODO FINAL'} · +250.000` }
+  if (wizardReady(s)) { s.wizard = { until: now + WIZARD_MS }; s.message = `¡${s.text.wizard ?? 'MODO FINAL'}! Todo ×3 durante 45 s.` }
   s.score += add(s, base, now)
   const level = levelFor(s.counts)
   // The level-up banner always shows; the message line keeps a jackpot or multiball call if this hit made one.
@@ -151,6 +194,8 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
   s.missions.forEach((m, i) => {
     if (!s.missionsDone[i] && s.counts[m.key] >= m.target) { s.missionsDone[i] = true; s.score += MISSION_BONUS; if (!/MULTIBALL|JACKPOT|COMPLETADO|NIVEL/.test(s.message)) s.message = `MISIÓN CUMPLIDA · ${m.label}` }
   })
+  // Three missions give one extra ball per session.
+  if (!s.extraGiven && s.missionsDone.filter(Boolean).length >= 3) { s.extraGiven = true; s.balls++; s.message = '¡BOLA EXTRA!' }
   if (s.score > s.best) s.best = s.score
   return s
 }
@@ -167,10 +212,10 @@ export function ballBonus(s: PinballState) { return (s.stats.ramps * 2000 + s.st
 /** The ball went down the drain. Ball save returns it; otherwise bonus (lost on tilt) and the next ball. */
 export function drain(prev: PinballState, now: number): PinballState {
   if (prev.phase !== 'playing' && prev.phase !== 'tilt') return prev
-  if (prev.phase === 'playing' && now < prev.ballSaveUntil) return { ...prev, phase: 'launch', message: prev.text.save }
+  if (prev.phase === 'playing' && now < prev.ballSaveUntil) return { ...prev, phase: 'launch', message: `SHOOT AGAIN · ${prev.text.save}`, shootAgain: true }
   const bonus = prev.phase === 'tilt' ? 0 : ballBonus(prev)
   const score = prev.score + bonus
-  const base = { ...prev, score, best: Math.max(prev.best, score), stats: { ramps: 0, loops: 0, drops: 0 }, rage: null, chain: 0, multiplier: 1, extraBalls: 0 }
+  const base = { ...prev, score, best: Math.max(prev.best, score), stats: { ramps: 0, loops: 0, drops: 0 }, rage: null, chain: 0, multiplier: 1, extraBalls: 0, wizard: null, wizardDone: prev.wizard ? prev.wizardDone + 1 : prev.wizardDone, ballSaveUntil: 0, shootAgain: false }
   if (prev.ball >= prev.balls) return { ...base, phase: 'over', message: `FIN DE LA SESIÓN · ${score.toLocaleString('es-ES')}` }
   return readyBall({ ...base, ball: prev.ball + 1, message: bonus ? `BONUS ${bonus.toLocaleString('es-ES')}` : 'TILT. Bonus perdido.' })
 }

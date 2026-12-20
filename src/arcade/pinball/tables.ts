@@ -18,8 +18,10 @@ export type TableText = {
   idle: string
   /** Name of the moving target that comes out from level 3. */
   mover?: string
-  /** Saucer award, only on tables that have one. */
+  /** Saucer award, only on tables that have one. A table with a saucer locks balls there for multiball. */
   saucer: string
+  /** Final (wizard) mode, reached after a multiball, a completed mode and three letter sets. */
+  wizard?: string
 }
 
 export type MissionKey = 'letterSets' | 'banks' | 'saucers' | 'bestChain' | 'rages' | 'ragesDone' | 'supers' | 'minis' | 'multiballs' | 'skyramps'
@@ -77,7 +79,7 @@ export const TABLES: TableDef[] = [
     id: 'antro', order: 1, name: 'EL ANTRO', venue: 'Un antro de toda la vida', city: 'Cualquier barrio',
     tagline: 'Techo bajo, bola de espejos y el bajo pegando en el pecho.',
     story: 'La primera sala: barra pegajosa, humo, la cabina al fondo y la pista a reventar. Enciende B-P-M, tumba las dianas de la barra y aguanta la HORA PUNTA.',
-    text: { letters: ['B', 'P', 'M'], mode: 'HORA PUNTA', first: 'BOLA 1 · Abren puertas.', save: 'BALL SAVE. Vuelve a la pista.', idle: 'Tira del lanzador. Suena el primer tema.', saucer: 'CABINA DEL DJ', mover: 'EL PORTERO' },
+    text: { letters: ['B', 'P', 'M'], mode: 'HORA PUNTA', first: 'BOLA 1 · Abren puertas.', save: 'BALL SAVE. Vuelve a la pista.', idle: 'Tira del lanzador. Suena el primer tema.', saucer: 'CABINA DEL DJ', mover: 'EL PORTERO', wizard: 'AFTER HASTA EL AMANECER' },
     layout: {
       pops: [{ x: 132, y: 250, r: 17 }, { x: 196, y: 250, r: 17 }, { x: 164, y: 300, r: 17 }],
       drops: { x: 48, y: 320, count: 4, dx: 0, dy: 26 },
@@ -104,7 +106,7 @@ export const TABLES: TableDef[] = [
     id: 'amazonia', order: 2, name: 'AMAZONIA', venue: 'Amazonia Club', city: 'Alcalá de Henares',
     tagline: 'Columnas pintadas de neón, bolas de pinchos naranjas y murales de hojas.',
     story: 'Segunda sala, más grande y más rápida, como la de Alcalá: las bolas de pinchos naranjas hacen de bumpers, las columnas pintadas de neón rebotan, la cabina con su pantalla al fondo y el relieve verde en los carriles. El jaguar del relieve guarda la bola y enciende una letra. Enciende A-M-Z y desata la FIEBRE DE LA SELVA.',
-    text: { letters: ['A', 'M', 'Z'], mode: 'FIEBRE DE LA SELVA', first: 'BOLA 1 · Bienvenida a la selva.', save: 'BALL SAVE. La selva te devuelve.', idle: 'Tira del lanzador. Ruge el sistema.', saucer: 'CUEVA DEL JAGUAR', mover: 'EL MONO LOCO' },
+    text: { letters: ['A', 'M', 'Z'], mode: 'FIEBRE DE LA SELVA', first: 'BOLA 1 · Bienvenida a la selva.', save: 'BALL SAVE. La selva te devuelve.', idle: 'Tira del lanzador. Ruge el sistema.', saucer: 'CUEVA DEL JAGUAR', mover: 'EL MONO LOCO', wizard: 'LA SELVA ARDE' },
     layout: {
       pops: [{ x: 120, y: 236, r: 15 }, { x: 178, y: 220, r: 15 }, { x: 212, y: 272, r: 15 }, { x: 146, y: 290, r: 15 }],
       drops: { x: 280, y: 330, count: 5, dx: 0, dy: 22 },

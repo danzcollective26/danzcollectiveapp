@@ -120,3 +120,34 @@ test('La Nave: the raised ramp climbs, stays up, lands at its exit and scores as
   assert.equal(s.counts.skyramps, 3); assert.equal(s.stats.ramps, 3, 'it counts for the end-of-ball bonus')
   assert.equal(s.missionsDone[0], true, 'three ramps complete the first mission')
 })
+
+test('deeper rules: skill shot, ball lock to multiball with jackpots, extra ball and the wizard mode', async () => {
+  const { tableById } = await import('../src/arcade/pinball/tables.ts')
+  const { cycleSkill, SKILL_POINTS, JACKPOT, WIZARD_MS } = await import('../src/arcade/pinball/scoring.ts')
+  const antro = tableById('antro')
+  // Skill shot: the letter lit when the ball is launched pays if it is hit within 5 s.
+  let s = readyBall(createPinball(0, antro.text, antro.layout.drops.count, antro.missions))
+  s = cycleSkill(s); assert.equal(s.skill, 1)
+  s = launch(s, 0)
+  let before = s.score; s = hit(s, 'jko', 1000, 1)
+  assert.ok(s.score - before >= SKILL_POINTS, 'skill shot paid'); assert.match(s.message, /SKILL SHOT/)
+  // Lock: a letter set lights it, two saucer visits lock two balls and start multiball.
+  for (const i of [0, 2]) s = hit(s, 'jko', 2000 + i, i)
+  assert.equal(s.lockLit, true); assert.equal(s.extraBalls, 0, 'tables with a saucer do not start multiball from letters alone')
+  s = hit(s, 'saucer', 4000); assert.equal(s.locks, 1); assert.match(s.message, /BLOQUEADA/)
+  for (const i of [0, 1, 2]) s = hit(s, 'jko', 5000 + i, i)
+  s = hit(s, 'saucer', 9000); assert.equal(s.extraBalls, 2); assert.match(s.message, /MULTIBALL/)
+  before = s.score; s = hit(s, 'loop', 10_000)
+  assert.ok(s.score - before >= JACKPOT, 'major shots pay jackpots during multiball'); assert.match(s.message, /JACKPOT/)
+  // Ball save gives the ball back once, with a short save after the automatic relaunch.
+  let b = launch(readyBall(createPinball(0, antro.text)), 0)
+  b = drain(b, 1000); assert.equal(b.phase, 'launch'); assert.equal(b.shootAgain, true); assert.match(b.message, /SHOOT AGAIN/)
+  b = launch(b, 2000); assert.equal(b.ballSaveUntil, 5000)
+  // Wizard: one multiball, one completed mode and three letter sets.
+  let w = { ...s, counts: { ...s.counts, ragesDone: 1, letterSets: 3 } }
+  w = hit(w, 'sling', 20_000); assert.ok(w.wizard && w.wizard.until === 20_000 + WIZARD_MS); assert.match(w.message, /AFTER HASTA EL AMANECER/)
+  // Extra ball after three missions, once.
+  let e = launch(readyBall(createPinball(0, antro.text, 4, antro.missions)), 0)
+  e = { ...e, missionsDone: [true, true, false, false], counts: { ...e.counts, rages: 1 } }
+  e = hit(e, 'sling', 100); assert.equal(e.balls, 4); assert.equal(e.extraGiven, true)
+})

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import ArcadeLobby from '../ArcadeLobby'
-import { createPinball, drain, drainExtra, hit, launch, levelLine, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
+import { createPinball, cycleSkill, drain, drainExtra, hit, launch, levelLine, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
 import type { TableControls } from './table'
 import { RANK_NAMES, TABLES, isUnlocked, rankFor, tableById, type TableDef, type TableId } from './tables'
 import { createPinballAudio, readPinballMuted, savePinballMuted, type PinballAudio } from './audio'
+import Dmd from './Dmd'
 import './pinball.css'
 
 const params = () => typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search)
@@ -45,7 +46,8 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     if (next === state.current) return
     const prev = state.current
     state.current = next; controls.current.tilted = next.phase === 'tilt'; setGame(next)
-    if (next.message !== prev.message && /JACKPOT|COMPLETADO|BANCO COMPLETO|MULTIBALL|MISIÓN/.test(next.message)) { audio.current?.jackpot(); buzz([30, 40, 30]) }
+    if (next.message !== prev.message && /JACKPOT|COMPLETADO|BANCO COMPLETO|MULTIBALL|MISIÓN|SKILL SHOT|BOLA EXTRA|AMANECER|ARDE/.test(next.message)) { audio.current?.jackpot(); buzz(/MULTIBALL|SUPER|AMANECER|ARDE/.test(next.message) ? [40, 40, 40, 40, 120] : [30, 40, 30]) }
+    if (next.phase === 'tilt' && prev.phase !== 'tilt') buzz(300)
     audio.current?.setMode(Boolean(next.rage))
     if (next.level > prev.level) { audio.current?.jackpot(); buzz([40, 50, 40, 50, 80]); setBanner({ level: next.level, line: levelLine(next.level, next.text) }) }
     if (next.phase === 'over') { savePinballBest(next.score, def.id); setBests(b => ({ ...b, [def.id]: Math.max(b[def.id] ?? 0, next.score) })) }
@@ -62,11 +64,11 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       table.current = createPinballTable(host.current, {
         def,
         controls: () => controls.current,
-        onHit: (kind: HitKind, index: number) => { if (state.current.phase === 'playing') { audio.current?.hit(kind); if (kind === 'pop' || kind === 'sling' || kind === 'saucer' || kind === 'mover') buzz(12); if (kind === 'kickback') buzz([20, 30, 60]) } commit(hit(state.current, kind, performance.now(), index)) },
-        onDrain: () => { audio.current?.drain(); commit(drain(state.current, performance.now())) },
+        onHit: (kind: HitKind, index: number) => { if (state.current.phase === 'playing') { audio.current?.hit(kind); if (kind === 'sling') buzz(10); if (kind === 'pop') buzz(14); if (kind === 'saucer' || kind === 'mover') buzz([18, 30, 18]); if (kind === 'skyramp' || kind === 'ramp' || kind === 'loop') buzz(25); if (kind === 'kickback') buzz([20, 30, 60]) } commit(hit(state.current, kind, performance.now(), index)) },
+        onDrain: () => { audio.current?.drain(); buzz(state.current.ballSaveUntil > performance.now() ? [15, 40, 15] : 120); commit(drain(state.current, performance.now())) },
         onLaunchReady: () => { controls.current.plunger = 0 },
         onLaneRest: () => { if (state.current.phase === 'playing') commit({ ...state.current, phase: 'launch', message: 'Otra vez: mantén LANZAR un poco más.' }) },
-        view: () => { const s = state.current; return { letters: s.jko, drops: s.drops, mode: Boolean(s.rage && s.rage.until > performance.now()), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level } },
+        view: () => { const s = state.current, now = performance.now(); return { letters: s.phase === 'launch' && !s.shootAgain ? s.jko.map((on, i) => on || (i === s.skill && Math.floor(now / 160) % 2 === 0)) as [boolean, boolean, boolean] : s.jko, drops: s.drops, mode: Boolean((s.rage && s.rage.until > now) || (s.wizard && s.wizard.until > now)), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level } },
         onExtraDrain: () => commit(drainExtra(state.current)),
         reduced,
         use3d: params().get('vista') !== '2d',
@@ -104,6 +106,18 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
   }, [charge > 0])
+  // Ball save: the ball goes back to the lane and relaunches by itself (SHOOT AGAIN), as on a real machine.
+  useEffect(() => {
+    if (game.phase !== 'launch' || !game.shootAgain || paused) return
+    const t = window.setTimeout(() => { commit(launch(state.current, performance.now())); audio.current?.launch(); controls.current.plunger = 0.85; setTimeout(() => { controls.current.plunger = 0 }, 80) }, 900)
+    return () => window.clearTimeout(t)
+  }, [game.phase, game.shootAgain, paused])
+  // Skill shot: the lit letter moves on while the ball waits in the lane.
+  useEffect(() => {
+    if (game.phase !== 'launch' || game.shootAgain || paused) return
+    const t = window.setInterval(() => commit(cycleSkill(state.current)), 700)
+    return () => window.clearInterval(t)
+  }, [game.phase, game.shootAgain, paused])
   const doNudge = (dx: number) => { const next = nudge(state.current); commit(next); if (next.phase === 'playing' || next.phase === 'tilt') table.current?.nudge(dx) }
 
   useEffect(() => {
@@ -191,9 +205,9 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     <header className="pinball-top">
       <button type="button" onClick={onBack} aria-label="Salir del pinball">←</button>
       <div className="pinball-dmd" aria-live="polite">
-        <div className="pinball-dmd-score"><small>{def.name}</small><b>{fmt(game.score)}</b></div>
-        <div className="pinball-dmd-side"><span>BOLA <b>{Math.min(game.ball, game.balls)}/{game.balls}</b></span><span>NIV <b>{game.level}/4</b></span><span>{multLabel}</span></div>
-        <p className="pinball-message" role="status">{game.phase === 'tilt' ? 'TILT · Los flippers se apagan hasta la siguiente bola.' : game.message}</p>
+        <Dmd score={game.score} ball={Math.min(game.ball, game.balls)} balls={game.balls} level={game.level} mult={game.wizard ? '×3' : `×${game.multiplier}${game.extraBalls > 0 ? ' MB' : ''}`} name={def.name} message={game.phase === 'tilt' ? 'TILT · Los flippers se apagan hasta la siguiente bola.' : game.message} skill={game.phase === 'launch' && !game.shootAgain ? game.text.letters[game.skill] : null}/>
+        <div className="pinball-sr"><span>{def.name} · PUNTOS {fmt(game.score)}</span><span>BOLA {Math.min(game.ball, game.balls)}/{game.balls} · NIVEL {game.level}/4 · {multLabel}</span></div>
+        <p className="pinball-message pinball-sr" role="status">{game.phase === 'tilt' ? 'TILT · Los flippers se apagan hasta la siguiente bola.' : game.message}</p>
       </div>
       <button type="button" onClick={() => setPaused(p => !p)} disabled={!running} aria-label={paused ? 'Seguir' : 'Pausa'}>{paused ? '▶' : 'II'}</button>
     </header>
@@ -209,7 +223,11 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       <button type="button" className="pinball-flip" data-flip="left" data-pressed={pressed.left || undefined} aria-label="Flipper izquierdo">◀<small>FLIPPER</small></button>
       {game.phase === 'launch'
         ? <button type="button" className="pinball-plunger" onPointerDown={startCharge} onPointerUp={releaseCharge} onPointerCancel={releaseCharge} onKeyDown={e => { if (e.key === 'Enter') { startCharge(); setTimeout(releaseCharge, 500) } }} style={{ ['--charge' as string]: charge }}>LANZAR <small>mantén y suelta</small></button>
-        : <button type="button" className="pinball-nudge" onClick={() => doNudge(Math.random() < 0.5 ? -2.5 : 2.5)} aria-label="Empujar la mesa">EMPUJE <small>{3 - Math.min(3, game.nudges)} antes del TILT</small></button>}
+        : <div className="pinball-nudge" role="group" aria-label="Empujar la mesa">
+            <button type="button" onClick={() => doNudge(-2.5)} aria-label="Empujar a la izquierda">◀</button>
+            <span>EMPUJE<small>{3 - Math.min(3, game.nudges)} antes del TILT</small></span>
+            <button type="button" onClick={() => doNudge(2.5)} aria-label="Empujar a la derecha">▶</button>
+          </div>}
       <button type="button" className="pinball-flip" data-flip="right" data-pressed={pressed.right || undefined} aria-label="Flipper derecho">▶<small>FLIPPER</small></button>
     </div>}
     {!tableId && !running && (() => {
