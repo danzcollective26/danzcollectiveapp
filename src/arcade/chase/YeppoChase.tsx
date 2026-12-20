@@ -7,6 +7,7 @@ import { createChase, startChase, pauseChase, dashChase, stepChase, chaseMapOf, 
 import { readChasePrefs } from '../arena/collectaSession'
 import { readLook, type CollectaLook } from '../arena/crew'
 import { createCollectaAudio } from '../arena/collectaAudio'
+import { buzz } from '../arena/haptics'
 import { createChaseRenderer } from './renderer'
 import { useVersusView } from '../useVersusView'
 import { directionVector, worldDirection, worldVector, type LocalDirection } from '../versusView'
@@ -66,8 +67,9 @@ export default function YeppoChase({ onBack, controls = DEFAULT_COLLECTA_CONTROL
         state.current = next; publishIn += dt
         const a = audio.current
         if (a) {
+          a.setTheme(next.config?.map === 'club' || !next.config ? 'club' : next.config.map)
           a.setIntensity(next.elapsed / CHASE_DURATION)
-          for (const e of next.events ?? []) { if (e.id <= lastCue.current) continue; lastCue.current = e.id; a.sfx(e.kind === 'boom' ? 'blast' : e.kind === 'item' ? 'pickup' : 'tag') }
+          for (const e of next.events ?? []) { if (e.id <= lastCue.current) continue; lastCue.current = e.id; buzz(e.kind === 'tag' ? [30, 30, 30] : e.kind === 'boom' ? 60 : 12); a.sfx(e.kind === 'boom' ? 'blast' : e.kind === 'item' ? 'pickup' : 'tag') }
           if (!next.events && next.tags !== previous.tags) a.sfx('tag')
           if (next.phase === 'over' && previous.phase === 'playing') { a.stop(); a.sfx('win') }
         }

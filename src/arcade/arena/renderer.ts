@@ -232,6 +232,8 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
     private labels!: Phaser.GameObjects.Text[]
     private stageLabel!: Phaser.GameObjects.Text
     private previousTiles: Arena['tiles'] | null = null
+    private baseKey = ''
+    private base!: Phaser.GameObjects.Graphics
     private previousState: Arena | null = null
     private lastEvent = 0
     private display = [{ x: 1, y: 1 }, { x: 9, y: 7 }]
@@ -239,6 +241,7 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
       bakeClubFloor(this, 'arena-material', ARENA_COLS * S, ARENA_ROWS * S)
       bakeClubPeople(this, '#edbf86')
       bakeCollectaCrew(this)
+      this.base = this.add.graphics()
       this.floor = this.add.graphics()
       this.moving = this.add.graphics()
       this.people = [0, 1].map(id => this.add.image(0, 0, skinTexture(look.skins[id], 0)).setDisplaySize(65, 76))
@@ -289,14 +292,21 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
       if (this.previousTiles !== state.tiles) {
         this.previousTiles = state.tiles
         this.stageLabel.setText(`COLLECTA / ${state.stage?.name ?? palette.label}`)
-        const bg = this.floor, style = layoutOf(state.stage)
-        bg.clear()
+        // Performance: floor, walls, fixed pieces and mechanic bases are drawn once per round;
+        // only breakables and the cleaning barriers are redrawn when a tile changes.
+        const style = layoutOf(state.stage), key = `${state.seed}:${state.round}:${stage}:${style}:${solo}`
+        const fresh = key !== this.baseKey, dyn = this.floor
+        if (fresh) { this.baseKey = key; this.base.clear() }
+        dyn.clear()
         state.tiles.forEach((tile, cell) => {
           const x = cell % ARENA_COLS * S, y = Math.floor(cell / ARENA_COLS) * S
           const feature = state.features?.[cell]
+          if (!fresh && tile !== 2 && tile !== 3) return
           const cx = cell % ARENA_COLS, cy = Math.floor(cell / ARENA_COLS)
+          let bg = this.base
+          if (fresh) {
           if (!(tile === 1 && onRing(cx, cy) && style !== 'club')) drawFloor(bg, style, cell, x, y, palette)
-          if (feature?.kind === 'ice' && tile !== 3) {
+          if (feature?.kind === 'ice') {
             bg.fillStyle(0x8fd8ff, .2).fillRect(x + 1, y + 1, S - 2, S - 2)
             bg.lineStyle(2, 0xd9f4ff, .28).lineBetween(x + 12, y + 50, x + 30, y + 30).lineBetween(x + 40, y + 60, x + 58, y + 40)
           } else if (feature?.kind === 'belt') {
@@ -312,9 +322,11 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
             bg.fillStyle(0x0b0f12).fillRect(x + 2, y + 2, 8, S - 4).fillRect(x + S - 10, y + 2, 8, S - 4)
             bg.fillStyle(feature.group ? 0x6fd3ff : 0xff7a4a, .8).fillRect(x + 4, y + 6, 4, 8).fillRect(x + S - 8, y + 6, 4, 8)
           }
-          if (tile === 1 && onRing(cx, cy) && style !== 'club') { drawWall(bg, style, x, y, cell)
-          } else if (tile === 1) { drawPiece(bg, style, x, y, cell, (dx, dy) => { const nx = cx + dx, ny = cy + dy; return nx > 0 && ny > 0 && nx < ARENA_COLS - 1 && ny < ARENA_ROWS - 1 && state.tiles[ny * ARENA_COLS + nx] === 1 }, !!state.stage?.mechanics.includes('ring') && cx === 5 && cy === 4)
-          } else if (tile === 3) {
+          if (tile === 1 && onRing(cx, cy) && style !== 'club') drawWall(bg, style, x, y, cell)
+          else if (tile === 1) drawPiece(bg, style, x, y, cell, (dx, dy) => { const nx = cx + dx, ny = cy + dy; return nx > 0 && ny > 0 && nx < ARENA_COLS - 1 && ny < ARENA_ROWS - 1 && state.tiles[ny * ARENA_COLS + nx] === 1 }, !!state.stage?.mechanics.includes('ring') && cx === 5 && cy === 4)
+          }
+          bg = dyn
+          if (tile === 3) {
             // Sudden death: the cleaning crew's yellow barriers.
             bg.fillStyle(0x050b11, .7).fillRoundedRect(x + 4, y + 12, 64, 56, 5)
             bg.fillStyle(0xf2c94c).fillRoundedRect(x + 4, y + 6, 64, 56, 5)
@@ -344,7 +356,7 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
             }
           }
         })
-        bg.lineStyle(3, rim, .75).strokeRoundedRect(3, 3, ARENA_COLS * S - 6, ARENA_ROWS * S - 6, 10)
+        if (fresh) this.base.lineStyle(3, rim, .75).strokeRoundedRect(3, 3, ARENA_COLS * S - 6, ARENA_ROWS * S - 6, 10)
       }
       g.clear()
       // Moving stage parts: belt chevrons, door panels, light warnings and the closing spiral's next cells.
@@ -395,6 +407,19 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
         else if (pickup.kind === 'glove') { g.fillStyle(0x17222c).fillCircle(x, y + 3, 7); for (const dx of [-5, -1, 3]) g.fillRoundedRect(x + dx, y - 9, 3, 9, 1); g.fillRoundedRect(x + 6, y - 2, 6, 3, 1) }
         else if (pickup.kind === 'remote') { g.fillStyle(0x17222c).fillRoundedRect(x - 6, y - 4, 12, 14, 2); g.lineStyle(2, 0x17222c).lineBetween(x, y - 4, x + 5, y - 11); g.fillStyle(0xff5a4a).fillCircle(x, y + 2, 2.5) }
         else { g.fillStyle(0x17222c).fillRoundedRect(x - 5, y - 4, 10, 14, 3).fillRect(x - 2, y - 10, 4, 6); g.lineStyle(2, 0x7fdc6a).lineBetween(x - 3, y + 1, x + 3, y + 7).lineBetween(x + 3, y + 1, x - 3, y + 7) }
+      }
+      // Readability: in its last 700 ms a disc paints the cells its blast will reach.
+      for (const b of state.bombs) {
+        if (b.remote || b.slide || b.due - state.elapsed > 700) continue
+        const strength = reduced ? .22 : .14 + .14 * (1 - (b.due - state.elapsed) / 700)
+        const paint = (cx: number, cy: number) => g.fillStyle(COLORS[b.owner], strength).fillRect(cx * S + 6, cy * S + 6, S - 12, S - 12)
+        paint(b.x, b.y)
+        for (const [dx, dy] of Object.values(vec)) for (let d = 1; d <= b.range; d++) {
+          const cx = b.x + dx * d, cy = b.y + dy * d, tile = state.tiles[cy * ARENA_COLS + cx]
+          if (cx < 0 || cy < 0 || cx >= ARENA_COLS || cy >= ARENA_ROWS || tile === 1 || tile === 3 || doorClosed(state, cy * ARENA_COLS + cx)) break
+          paint(cx, cy)
+          if (tile === 2) break
+        }
       }
       for (const b of state.bombs) {
         let bx = b.x, by = b.y, lift = 0

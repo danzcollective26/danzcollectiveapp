@@ -6,6 +6,7 @@
 /* Collecta 2.0: match card extras */
 .collecta-match-card .collecta-match-stage{display:block;font:850 9px system-ui;letter-spacing:.14em;color:#9fc3bd;margin-top:6px}
 .collecta-match-card .collecta-match-result{display:block;margin:8px 0;padding:8px 10px;background:#efc267;color:#17232a;font:950 11px system-ui;letter-spacing:.06em}
+.collecta-match-card .collecta-share{display:flex;flex-direction:column;gap:4px;margin:0 0 8px}.collecta-match-card .collecta-share button{min-height:44px;border:2px solid #efc267;background:transparent;color:#efc267;font:950 11px system-ui;letter-spacing:.08em;cursor:pointer}.collecta-match-card .collecta-share small{color:#d9e2df;font:700 11px system-ui;overflow-wrap:anywhere}
 .collecta-match-card .collecta-match-objective{display:block;font:700 10px/1.5 system-ui;color:#e6d6a6;margin-top:6px}
 .collecta-stats{width:100%;max-width:340px;margin:10px auto 4px;border-collapse:collapse;font:700 11px system-ui;color:#dfe6d8}
 .collecta-stats caption{font:900 8px system-ui;letter-spacing:.16em;color:#a9b7a6;margin-bottom:4px}

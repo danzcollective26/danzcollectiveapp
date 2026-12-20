@@ -3,9 +3,10 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import GameSurface from '../GameSurface'
 import ModeStinger from '../ModeStinger'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { actArena, actionLabel, createArena, pauseArena, placeBomb, startArena, stepArena, suddenStart, CURSE_NAMES, type Arena, type Direction, type PlayerId } from './engine'
+import { actArena, actionLabel, createArena, layoutOf, pauseArena, placeBomb, startArena, stepArena, suddenStart, CURSE_NAMES, type Arena, type Direction, type PlayerId } from './engine'
 import { readLook, type CollectaLook } from './crew'
 import { createCollectaAudio } from './collectaAudio'
+import { buzz } from './haptics'
 import { takeSetup, starsFor, saveCampaignResult, saveDailyResult, type ArenaSetup } from './collectaSession'
 import { createArenaRenderer } from './renderer'
 import { createArenaBot, thinkArenaBot } from './bot'
@@ -26,7 +27,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   const [setup] = useState<ArenaSetup>(() => given ?? takeSetup(solo))
   const [look] = useState<CollectaLook>(() => givenLook ?? readLook())
   const audio = useRef<ReturnType<typeof createCollectaAudio> | null>(null)
-  const [result, setResult] = useState<{ stars: number; note: string } | null>(null)
+  const [result, setResult] = useState<{ stars: number; note: string; share?: string } | null>(null)
   const [finale, setFinale] = useState(false)
   const totalMs = useRef(0)
   const roundMs = setup.rules.roundMs, winsNeeded = setup.rules.wins
@@ -55,12 +56,14 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
     const a = audio.current
     if (a) {
       const start = suddenStart(next)
+      a.setTheme(layoutOf(next.stage))
       a.setIntensity(Number.isFinite(start) ? (next.elapsed - start + 10_000) / 25_000 : (next.elapsed - (roundMs - 15_000)) / 15_000)
       if (next.bombs.length > previous.bombs.length) a.sfx('drop')
       if (next.blasts.length > previous.blasts.filter(b => b.until > next.elapsed).length) a.sfx('blast')
       for (const e of next.events ?? []) {
         if (e.id <= lastCue.current) continue
         lastCue.current = e.id
+        buzz(e.kind === 'death' ? [40, 40, 90] : e.kind === 'pickup' && (e.player === 0 || !solo) ? 18 : e.kind === 'revive' ? [20, 30, 20] : 0)
         a.sfx(e.kind === 'pickup' ? (e.detail && e.detail in CURSE_NAMES ? 'curse' : 'pickup') : e.kind === 'curse' ? 'curse' : e.kind === 'death' ? 'death' : e.kind === 'tele' ? 'tele' : e.kind === 'throw' ? 'throw' : e.kind === 'closing' ? 'closing' : e.kind === 'revive' ? 'revive' : 'drop')
       }
     }
@@ -73,7 +76,9 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
         setResult({ stars, note: stars ? `NOCHE SUPERADA · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : 'LA CREW GANA ESTA NOCHE · INTÉNTALO OTRA VEZ' })
       } else if (next.phase === 'match-over' && setup.kind === 'daily') {
         const seconds = Math.round(totalMs.current / 1000), record = saveDailyResult(next, seconds)
-        setResult({ stars: starsFor(next, 12), note: next.winner === 0 ? `RETO SUPERADO EN ${seconds} s · MEJOR DE HOY: ${record.won ? `${record.seconds} s` : '—'}` : `RETO FALLIDO · INTENTO ${record.tries}` })
+        const dailyStars = starsFor(next, 12), mark = '★'.repeat(dailyStars) + '☆'.repeat(3 - dailyStars)
+        setResult({ stars: dailyStars, note: next.winner === 0 ? `RETO SUPERADO EN ${seconds} s · MEJOR DE HOY: ${record.won ? `${record.seconds} s` : '—'}` : `RETO FALLIDO · INTENTO ${record.tries}`,
+          share: `DANZ Collecta · ${setup.title ?? 'Reto diario'} · ${next.winner === 0 ? `${seconds} s ${mark}` : 'la crew me ganó'} · intento ${record.tries}. ¿Lo mejoras?` })
       }
     }
   }
@@ -199,6 +204,6 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
 
     </GameSurface>{!solo && controller(1)}</div>
     <footer className="arena-note">{solo ? 'PRÁCTICA LOCAL · RIVAL AUTOMÁTICO' : 'PRÁCTICA LOCAL'} <span>{setup.rules.powerups === 'all' ? 'Mejoras: alcance, disco, zapatillas, patada, guante, mando y resaca' : 'Disco de aviso: 1,9 s · + alcance / ◉ disco extra'}{setup.rules.revenge ? ' · Si caes, venganza desde la grada' : ''}</span></footer>
-    {(error||(!active&&!finale))&&<CollectaMatchMenu game="arena" title={setup.kind !== 'free' && hud.phase === 'ready' ? setup.title ?? title : title} phase={hud.phase} solo={solo} stats={hud.phase === 'match-over' ? hud.stats : undefined} result={result?.note} objective={hud.phase === 'ready' ? setup.objective : undefined} stage={hud.phase === 'ready' || over ? stage?.name : undefined} score={`P1 ${hud.scores[0]} · ${hud.scores[1]} ${solo?'CREW':'P2'}`} disabled={!error&&!ready} error={error} onBack={exit} onPlay={error?()=>setRetry(n=>n+1):play} action={error?'VOLVER A CARGAR':!ready?'ABRIENDO LA PISTA…':hud.phase==='paused'?solo?'SEGUIR EL TURNO':'SEGUIR EL DUELO':hud.phase==='match-over'?(setup.kind==='campaign'&&result?.stars?'REPETIR LA NOCHE':'REVANCHA'):over?'SIGUIENTE RONDA':solo?'EMPEZAR TURNO':'EMPEZAR DUELO'}/>}
+    {(error||(!active&&!finale))&&<CollectaMatchMenu game="arena" title={setup.kind !== 'free' && hud.phase === 'ready' ? setup.title ?? title : title} phase={hud.phase} solo={solo} stats={hud.phase === 'match-over' ? hud.stats : undefined} result={result?.note} share={result?.share} objective={hud.phase === 'ready' ? setup.objective : undefined} stage={hud.phase === 'ready' || over ? stage?.name : undefined} score={`P1 ${hud.scores[0]} · ${hud.scores[1]} ${solo?'CREW':'P2'}`} disabled={!error&&!ready} error={error} onBack={exit} onPlay={error?()=>setRetry(n=>n+1):play} action={error?'VOLVER A CARGAR':!ready?'ABRIENDO LA PISTA…':hud.phase==='paused'?solo?'SEGUIR EL TURNO':'SEGUIR EL DUELO':hud.phase==='match-over'?(setup.kind==='campaign'&&result?.stars?'REPETIR LA NOCHE':'REVANCHA'):over?'SIGUIENTE RONDA':solo?'EMPEZAR TURNO':'EMPEZAR DUELO'}/>}
   </section>
 }

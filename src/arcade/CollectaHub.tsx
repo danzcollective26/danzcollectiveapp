@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import ArcadeLobby from './ArcadeLobby'
+import { readHaptics, saveHaptics } from './arena/haptics'
 import { MenuTabs } from './ArcadeMenu'
 import SelectionReel from './SelectionReel'
 import type { CollectaControls } from './collectaControls'
@@ -33,6 +34,7 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
   const [page, setPage] = useState('stage')
   const [prefs, setPrefsState] = useState(readPrefs), [chase, setChaseState] = useState<ChaseConfig>(readChasePrefs)
   const [look, setLookState] = useState<CollectaLook>(readLook), [sound, setSoundState] = useState(readSound)
+  const [haptics, setHapticsState] = useState(readHaptics)
   const [progress] = useState(readCampaign), daily = useMemo(() => readDaily(), [])
   const firstOpen = CAMPAIGN.findIndex((_, i) => campaignUnlocked(progress, i) && !progress[CAMPAIGN[i].id])
   const [level, setLevel] = useState(CAMPAIGN[Math.max(0, firstOpen)].id)
@@ -95,11 +97,11 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
           {codeNote && <small role="status">{codeNote}</small>}
         </div>}
       </>)}
-      {page_('rules') && (fixed ? <div className="menu-help"><h2>REGLAS DE LA NOCHE.</h2><p>{mode === 'campaign' ? `${current.title}: gana ${current.wins} ronda${current.wins > 1 ? 's' : ''}. ${current.note}` : 'Reto diario: gana 2 rondas con todas las mejoras, muerte súbita y revancha.'}</p><Chips label="Sonido" options={[{ value: true, name: 'CON SONIDO' }, { value: false, name: 'SIN SONIDO' }]} value={sound} onChange={v => { setSoundState(v); saveSound(v) }}/></div>
+      {page_('rules') && (fixed ? <div className="menu-help"><h2>REGLAS DE LA NOCHE.</h2><p>{mode === 'campaign' ? `${current.title}: gana ${current.wins} ronda${current.wins > 1 ? 's' : ''}. ${current.note}` : 'Reto diario: gana 2 rondas con todas las mejoras, muerte súbita y revancha.'}</p><Chips label="Sonido" options={[{ value: true, name: 'CON SONIDO' }, { value: false, name: 'SIN SONIDO' }]} value={sound} onChange={v => { setSoundState(v); saveSound(v) }}/><Chips label="Vibración" options={[{ value: true, name: 'CON VIBRACIÓN' }, { value: false, name: 'SIN VIBRACIÓN' }]} value={haptics} onChange={v => { setHapticsState(v); saveHaptics(v) }}/></div>
       : mode === 'chase' ? <div className="collecta-rules">
         <Chips label="Variante" options={[{ value: 'tag', name: 'PASA EL MARRÓN' }, { value: 'hot', name: 'MARRÓN CALIENTE' }]} value={chase.mode} onChange={v => setChase({ mode: v as ChaseConfig['mode'] })}/>
         <Chips label="Objetos" options={[{ value: true, name: 'CONO · VIP · FOCO' }, { value: false, name: 'SIN OBJETOS' }]} value={chase.items} onChange={v => setChase({ items: v })}/>
-        <Chips label="Sonido" options={[{ value: true, name: 'CON SONIDO' }, { value: false, name: 'SIN SONIDO' }]} value={sound} onChange={v => { setSoundState(v); saveSound(v) }}/>
+        <Chips label="Sonido" options={[{ value: true, name: 'CON SONIDO' }, { value: false, name: 'SIN SONIDO' }]} value={sound} onChange={v => { setSoundState(v); saveSound(v) }}/><Chips label="Vibración" options={[{ value: true, name: 'CON VIBRACIÓN' }, { value: false, name: 'SIN VIBRACIÓN' }]} value={haptics} onChange={v => { setHapticsState(v); saveHaptics(v) }}/>
       </div>
       : <div className="collecta-rules">
         <Chips label="Rondas para ganar" options={[1, 3, 5].map(n => ({ value: n, name: String(n) }))} value={rules.wins} onChange={wins => setRules({ wins })}/>
@@ -108,7 +110,7 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
         <Chips label="Muerte súbita (últimos 15 s)" options={[{ value: true, name: 'SÍ' }, { value: false, name: 'NO' }]} value={rules.suddenDeath} onChange={suddenDeath => setRules({ suddenDeath })}/>
         <Chips label="Revancha desde la grada" options={[{ value: true, name: 'SÍ' }, { value: false, name: 'NO' }]} value={rules.revenge} onChange={revenge => setRules({ revenge })}/>
         {mode === 'solo' && <Chips label="Dificultad de la crew" options={BOT_LEVELS.map(b => ({ value: b.id, name: b.name }))} value={prefs.botLevel} onChange={setBot}/>}
-        <Chips label="Sonido" options={[{ value: true, name: 'CON SONIDO' }, { value: false, name: 'SIN SONIDO' }]} value={sound} onChange={v => { setSoundState(v); saveSound(v) }}/>
+        <Chips label="Sonido" options={[{ value: true, name: 'CON SONIDO' }, { value: false, name: 'SIN SONIDO' }]} value={sound} onChange={v => { setSoundState(v); saveSound(v) }}/><Chips label="Vibración" options={[{ value: true, name: 'CON VIBRACIÓN' }, { value: false, name: 'SIN VIBRACIÓN' }]} value={haptics} onChange={v => { setHapticsState(v); saveHaptics(v) }}/>
         <button type="button" className="collecta-reset" onClick={() => setRules({ wins: 3, roundMs: 60_000, powerups: 'all', suddenDeath: true, revenge: true })}>VOLVER A LAS REGLAS DE COLLECTA</button>
       </div>)}
       {page_('look') && <div className="collecta-look">
