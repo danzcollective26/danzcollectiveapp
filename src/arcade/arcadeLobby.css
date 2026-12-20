@@ -75,3 +75,17 @@
 body:has(.arcade-lobby) .yeppo-chat-launcher{display:none}
 .selection-reel.is-list .reel-options span,.selection-reel.is-list .reel-options strong{text-transform:none}
 .selection-reel.is-list .reel-options strong{text-transform:uppercase}
+
+/* Mode grid: every option is a picture tile, two per row, so the whole choice reads at a glance. */
+.arcade-lobby .lobby-sheet{max-height:76%}
+.arcade-lobby .lobby-modes{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.arcade-console-menu .lobby-modes button{position:relative;grid-template-columns:1fr;grid-template-rows:auto auto;align-items:start;gap:6px;min-height:0;padding:6px 6px 9px;border-radius:15px}
+.arcade-lobby .lobby-modes .lobby-thumb{width:100%;height:auto;aspect-ratio:4/3;border-radius:10px;background-color:#0b1c22}
+.arcade-lobby .lobby-modes .lobby-mode-text{padding:0 3px}
+.arcade-lobby .lobby-modes .lobby-mode-text b{font-size:17px;line-height:1.02}
+.arcade-lobby .lobby-modes .lobby-mode-text em{font-size:11px}
+.arcade-lobby .lobby-modes i{position:absolute;top:11px;right:11px;max-width:none;padding:3px 7px;border-radius:999px;background:#0b1c22e6;text-align:center}
+.arcade-console-menu .lobby-modes button[aria-pressed=true]{box-shadow:0 0 0 2px var(--menu-accent),0 8px 20px #0007}
+.arcade-console-menu .lobby-modes button[aria-pressed=true]::after{content:'✓';position:absolute;top:11px;left:11px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--menu-accent);color:#10232b;font:900 13px system-ui}
+.arcade-lobby .lobby-modes:has(>button:only-child) {grid-template-columns:1fr}
+@media (orientation:landscape) and (max-height:560px){.arcade-lobby .lobby-modes .lobby-thumb{aspect-ratio:16/9}}
