@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { racerName, boxPoint, courseOf, hazardState, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, type Race, type Track } from './engine'
+import { racerName, boxPoint, driftTier, courseOf, hazardState, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, type Race, type Track } from './engine'
 import type { KartPreferences } from './preferences'
 import { resolveVenue, type ResolvedVenue } from './garage'
 import { cabezonPose } from './bigHead'
@@ -253,10 +253,14 @@ function addItems(scene:THREE.Scene,track:Track,karts:THREE.Object3D[],reduced:b
   const drops=Array.from({length:10},()=>{const m=mesh(new THREE.CircleGeometry(17,20),oil,0,0,0);m.rotation.x=-Math.PI/2;m.visible=false;m.castShadow=false;m.renderOrder=3;scene.add(m);return m})
   const bubbleMaterial=new THREE.MeshBasicMaterial({color:'#82dadd',transparent:true,opacity:.22,depthWrite:false})
   const bubbles=karts.map(k=>{const m=mesh(new THREE.SphereGeometry(26,16,12),bubbleMaterial,0,10,0);m.castShadow=false;m.visible=false;k.add(m);return m})
+  // ONDA: a violet ring of bass that swells off the kart it hits.
+  const ringMaterial=new THREE.MeshBasicMaterial({color:'#ba9efa',transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending})
+  const rings=karts.map(k=>{const m=mesh(new THREE.RingGeometry(20,26,32),ringMaterial.clone(),0,6,0);m.rotation.x=-Math.PI/2;m.castShadow=false;m.visible=false;k.add(m);return m})
   return (s:Race,now:number)=>{
     boxes.forEach((m,i)=>{m.visible=Boolean(s.items)&&(s.boxes?.[i]??Infinity)<=s.elapsed;if(!reduced){m.rotation.y=now*.002+i;m.rotation.x=.4;m.position.y=boxPoint(track,track.boxes[i]).z+16+Math.sin(now*.004+i)*2}})
     drops.forEach((m,i)=>{const d=s.drops?.[i];m.visible=Boolean(d);if(d)m.position.set(d.x-500,d.z+5.5,d.y-360)})
     bubbles.forEach((m,i)=>{const on=(s.cars[i]?.shield??0)>0;m.visible=on;if(on&&!reduced)m.scale.setScalar(1+Math.sin(now*.01)*.05)})
+    rings.forEach((m,i)=>{const at=s.cars[i]?.waved,age=at===undefined?1:(s.elapsed-at)/650;m.visible=age>=0&&age<1;if(m.visible){m.scale.setScalar(reduced?1.3:1+age*1.8);(m.material as THREE.MeshBasicMaterial).opacity=.85*(1-age)}})
   }
 }
 // v5: the pads the physics uses are painted on the road, each with its own look per kind.
@@ -366,8 +370,9 @@ function underglow(color:string,night:boolean){
   const group=new THREE.Group();group.add(pool);for(const side of [-1,1])group.add(mesh(new THREE.BoxGeometry(30,.6,.6),tube,0,3.2,side*11.5));return group
 }
 // K6: drift smoke in each kart's colour, from a small pooled particle system.
+const SPARK_TIERS=['#ffffff','#5ac8ff','#ff9a3c','#c77dff']
 function createDriftSmoke(scene:THREE.Scene){
-  const count=240,positions=new Float32Array(count*3),colors=new Float32Array(count*3),born=new Float32Array(count).fill(-1e9),tint=new Float32Array(count*3)
+  const count=480,positions=new Float32Array(count*3),colors=new Float32Array(count*3),born=new Float32Array(count).fill(-1e9),tint=new Float32Array(count*3)
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
   const points=new THREE.Points(geometry,new THREE.PointsMaterial({size:9,vertexColors:true,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending}))
   points.frustumCulled=false;scene.add(points)
@@ -827,6 +832,8 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       model.head.position.y=model.headRestY+pose.offsetY;model.head.rotation.z=pose.lean;model.head.rotation.x=pose.pitch;model.head.scale.set(pose.squashX,pose.squashY,pose.squashZ)
       if(car.drifting&&!reduced.matches&&s.phase==='playing'){
         smoke?.emit(x-Math.cos(car.angle)*18,z-Math.sin(car.angle)*18,car.build.color,now)
+        // Turbo tiers show at the rear wheels: blue, orange, then purple sparks.
+        const tier=driftTier(car.charge);if(tier>0)for(const side of [-1,1])smoke?.emit(x-Math.cos(car.angle)*16-Math.sin(car.angle)*side*11,z-Math.sin(car.angle)*16+Math.cos(car.angle)*side*11,SPARK_TIERS[tier],now)
         skidPosition.set(x-Math.cos(car.angle)*16,5.2,z-Math.sin(car.angle)*16)
         const previous=lastMarks[id]
         if(previous&&previous.distanceToSquared(skidPosition)>1){const i=markIndex*6;marks.set([previous.x,previous.y,previous.z,skidPosition.x,skidPosition.y,skidPosition.z],i);markIndex=(markIndex+1)%256;markCount=Math.min(256,markCount+1);markGeometry.attributes.position.needsUpdate=true;markGeometry.setDrawRange(0,markCount*2)}

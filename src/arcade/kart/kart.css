@@ -98,6 +98,7 @@
 .kart-game .kart-control-meta>.item-turbo{background:#ff8a3d}
 .kart-game .kart-control-meta>.item-charco{background:#9bb0b8}
 .kart-game .kart-control-meta>.item-escudo{background:#82dadd}
+.kart-game .kart-control-meta>.item-onda{background:#ba9efa}
 @media (prefers-reduced-motion:no-preference){.kart-game .kart-control-meta>.kart-item{animation:kart-item-pulse .9s ease-in-out infinite alternate}}
 @keyframes kart-item-pulse{to{filter:brightness(1.25)}}
 /* v8 callouts: items, CHARCOS and rivals' lines, under the launch banners */
