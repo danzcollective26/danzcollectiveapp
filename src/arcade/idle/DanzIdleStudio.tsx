@@ -557,6 +557,14 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         const canvas = document.querySelector<HTMLCanvasElement>(".hs-canvas")
         const goal = document.querySelector<HTMLElement>(".hs-goal")
         ctl.topSafe = canvas && goal ? Math.max(0, goal.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top) : 60
+        // y las etiquetas del mundo no se transparentan por la hoja o la ficha
+        const box = canvas?.getBoundingClientRect()
+        ctl.covers = box
+          ? [...document.querySelectorAll<HTMLElement>(document.querySelector(".hs-sheet") ? ".hs-sheet" : ".hs-card, .hs-toast")].map((el) => {
+              const r = el.getBoundingClientRect()
+              return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height }
+            }).filter((r) => r.w > 0 && r.h > 0)
+          : []
       }
       setShown((v) => {
         const target = stateRef.current.currency
@@ -1258,7 +1266,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                           return (
                             <span className="hs-mile" title={`Ventas ×${stationMultiplier(milestone)} al Nv ${milestone}`}>
                               <i><b style={{ width: `${fill}%` }} /></i>
-                              <em>×{stationMultiplier(milestone)}</em><small>Nv {milestone}</small>
+                              <em>×{stationMultiplier(milestone)}</em><small>faltan {milestone - level}</small>
                             </span>
                           )
                         })() : PRODUCERS.has(station.id) ? <span className="hs-mile is-max"><em>×{stationMultiplier(level)}</em><small>ventas</small></span> : null}
@@ -1330,7 +1338,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                         ) : (
                           <span>{noteFrom(unlockHint(IDLE_CONFIG, item)).sub ?? unlockHint(IDLE_CONFIG, item)}</span>
                         )}
-                        {broken ? <span className="is-bad">Roto · arreglar 20</span> : busy ? <span className="is-busy">Trabajando</span> : isOpen && PRODUCERS.has(item.id) ? <span className="hs-row-rate"><PixelIcon name="coin" size={11} />{fmt(stationRate(state, meta, item.id, lv))}/min</span> : null}
+                        {broken ? <span className="is-bad">Roto · arreglar 20</span> : busy ? <span className="is-busy">Trabajando</span> : isOpen && PRODUCERS.has(item.id) ? <span className="hs-row-rate"><PixelIcon name="coin" size={11} />{fmt(stationRate(state, meta, item.id, lv))}/min{(() => { const at = nextMilestone(lv); return at && at - lv <= 3 ? <em className="hs-row-mile">×2 en {at - lv} {at - lv === 1 ? "nivel" : "niveles"}</em> : null })()}</span> : null}
                       </span>
                       {isOpen ? <span className={`hs-row-cost ${ready ? "is-ready" : ""}`}>{top ? "MÁX" : <><PixelIcon name="coin" size={13} />{fmt(price)}</>}</span> : null}
                     </button>

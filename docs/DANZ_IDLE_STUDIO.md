@@ -200,3 +200,18 @@ Pendiente (de su lista): ingreso por minuto en cada puesto y en el botón de mej
 - Colección y recuerdos: en vez de «?», cada hueco dice el nivel que lo desbloquea.
 - Decorar: al elegir un rincón la cámara va a ese espacio.
 - Objetivo plegado: ya no se parte el texto cuando hay encargo activo.
+
+## Tercera revisión experta (7,5/10) y economía
+
+El experto dice que la interfaz ya no frena; lo que falta es la economía. Aplicado:
+
+- **Niveles que siempre suman.** `saleMultiplier(level)` = hitos ×2 × (1 + 2 % por nivel). La duración de cada trabajo baja hasta el suelo de 1,4 s hacia el Nv 40 (antes en el Nv 15–20). Así cada mejora sube el «Al minuto».
+- **Coste por nivel ×1,06** (antes ×1,05) para compensar. Simulación (ahora también compra Cocina): primera gira a los 84 min, Sello abre a los 18 min.
+- **Puestos nuevos con nivel.** Un puesto que fabrica nace al 40 % de tu mejor puesto (con Música Nv 25, Moda abre en Nv 10).
+- **Seguridad con precio real.** El equipo de Mono escala con el coste de Música (≈ 2–8 min de ingreso), y al principio cuesta lo de siempre.
+- **Objetivo con alcance.** «Sube Vídeo a Nv 8 y abre Los Primos» si te llega; si no, hasta donde llegas.
+- **Hitos legibles.** La barra del hito dice «faltan N» y en Puestos sale «×2 en N niveles» cuando faltan 3 o menos.
+- **Etiquetas del mundo** ya no se ven a través de la hoja, la ficha ni los avisos (recorte en `controller.ts`, `covers`).
+- Tests nuevos: `tests/idle-studio-economy.test.ts`.
+
+Descartado a propósito: agrandar salas, más pestañas o monedas, más sistemas de retención, bajar el suelo de 1,4 s, hitos ×3.

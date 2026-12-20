@@ -57,8 +57,12 @@ export function studioGoal(state: IdleState, config: IdleConfig = IDLE_CONFIG): 
   const door = nextDoor(state, config)
   const hostLevel = door ? state.stations[door.host.id]?.level ?? 1 : 0
   if (door && state.currency >= levelCost(door.host, hostLevel)) {
+    // hasta dónde llegas con lo que tienes, sin pasarte del nivel que abre la puerta
+    let to = hostLevel
+    let spent = 0
+    while (to < door.level && spent + levelCost(door.host, to) <= state.currency) spent += levelCost(door.host, to++)
     return {
-      title: `Mejora ${door.host.name} a Nv ${hostLevel + 1}`,
+      title: to >= door.level ? `Sube ${door.host.name} a Nv ${to} y abre ${door.station.name}` : `Sube ${door.host.name} a Nv ${to}`,
       detail: `Al Nv ${door.level} se abre ${door.station.name}.`,
       zoneId: door.host.id,
       have: hostLevel,

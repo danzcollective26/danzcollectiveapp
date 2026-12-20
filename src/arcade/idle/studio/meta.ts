@@ -159,6 +159,11 @@ export function stationMultiplier(level: number): number {
   return MILESTONE_LEVELS.reduce((m, at) => (level >= at ? m * 2 : m), 1)
 }
 
+/** Lo que vende cada pieza de un puesto: los ×2 de hito y un +2 % por cada nivel, para que toda mejora se note. */
+export function saleMultiplier(level: number): number {
+  return stationMultiplier(level) * (1 + 0.02 * Math.max(0, level - 1))
+}
+
 export function tourMultiplier(tours: number): number {
   return 1 + tours * 0.5
 }
@@ -204,7 +209,7 @@ export function packBonus(packed: Good[], state: IdleState, meta: Meta): number 
   for (const good of packed) {
     const level = state.stations[good.stationId]?.level ?? 1
     const value = productValue(good.tier)
-    extra += value * stationMultiplier(level) * boost - value
+    extra += value * saleMultiplier(level) * boost - value
   }
   return Math.round(extra)
 }
@@ -220,7 +225,7 @@ export function offlineCapHours(state: IdleState): number {
 /** Loops por minuto que da un puesto trabajando sin parar a ese nivel (gira y Cocina incluidas). */
 export function stationRate(state: IdleState, meta: Meta, stationId: string, level: number, config: IdleConfig = IDLE_CONFIG): number {
   if (!PRODUCERS.has(stationId) || level < 1) return 0
-  const perJob = productValue(productTier(level)) * stationMultiplier(level)
+  const perJob = productValue(productTier(level)) * saleMultiplier(level)
   const perMin = perJob * (60_000 / Math.max(500, jobDuration(config, stationId, level)))
   return perMin * tourMultiplier(meta.tours) * (1 + kitchenBoost(supportLevel(state, "cocina")))
 }
@@ -235,7 +240,7 @@ export function offlineRate(state: IdleState, meta: Meta, config: IdleConfig = I
     const p = state.stations[id]
     if (!p?.unlocked || p.level < 1) continue
     if ((state.smashed ?? []).includes(id)) continue
-    const perJob = productValue(productTier(p.level)) * stationMultiplier(p.level)
+    const perJob = productValue(productTier(p.level)) * saleMultiplier(p.level)
     const full = perJob * (60_000 / Math.max(500, jobDuration(config, id, p.level)))
     if (crewed.has(id)) rate += full * 0.06
     best = Math.max(best, full)

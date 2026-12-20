@@ -63,6 +63,8 @@ export class StudioController {
   viewW = 390
   /** Alto (CSS) que tapa el panel de arriba: los bocadillos van por debajo. */
   topSafe = 60
+  /** Rectángulos de la interfaz (hojas, ficha, avisos) en px CSS del lienzo: ahí no se pintan etiquetas del mundo. */
+  covers: Array<{ x: number; y: number; w: number; h: number }> = []
   /** Velo sobre las salas vecinas (0–1) y la sala que queda despejada. */
   private veil = 0
   private veilZone: string | null = null
@@ -743,7 +745,15 @@ export class StudioController {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.imageSmoothingEnabled = true
     vignette(ctx, cssW, cssH)
+    // etiquetas y bocadillos solo en la franja libre entre el objetivo y la hoja de abajo
+    ctx.save()
+    const clipTop = Math.max(0, Math.min(this.topSafe, cssH * 0.4) - 4)
+    ctx.beginPath()
+    ctx.rect(0, clipTop, cssW, cssH - clipTop)
+    for (const r of this.covers) ctx.rect(r.x, r.y, r.w, r.h)
+    ctx.clip("evenodd")
     this.drawOverlay(ctx, scale, now)
+    ctx.restore()
   }
 
   private clampCam(cssW: number, cssH: number, scale: number) {

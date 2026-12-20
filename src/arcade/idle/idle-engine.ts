@@ -95,16 +95,24 @@ export function isStationUnlocked(_config: IdleConfig, state: IdleState, station
   return station.unlock.every((rule) => ruleMet(state, rule))
 }
 
+function bestProducerLevel(state: IdleState): number {
+  let best = 0
+  for (const id of PRODUCERS) best = Math.max(best, state.stations[id]?.unlocked ? state.stations[id]!.level : 0)
+  return best
+}
+
 export function recomputeUnlocks(state: IdleState, config: IdleConfig = IDLE_CONFIG): IdleState {
   const stations: Record<string, StationProgress> = {}
   for (const station of config.stations) {
     const current = state.stations[station.id]
     if (!current) continue
     const unlocked = isStationUnlocked(config, state, station)
+    // un puesto que fabrica nace al 40 % del mejor que ya tienes: así abrirlo se nota desde el primer minuto
+    const opening = unlocked && !current.unlocked && PRODUCERS.has(station.id) ? Math.floor(bestProducerLevel(state) * 0.4) : 0
     stations[station.id] = {
       jobsCompleted: current.jobsCompleted,
       unlocked,
-      level: unlocked ? Math.max(1, Math.min(station.maxLevel, current.level)) : 0,
+      level: unlocked ? Math.max(1, opening, Math.min(station.maxLevel, current.level)) : 0,
     }
   }
   let activeJob = state.activeJob
@@ -140,10 +148,10 @@ export function createInitialState(config: IdleConfig = IDLE_CONFIG): IdleState 
 }
 
 export function levelCost(station: StationConfig, level: number): number {
-  // Barato al principio y cada vez más caro (×1,05 por nivel), como los idle del sector:
+  // Barato al principio y cada vez más caro (×1,06 por nivel), como los idle del sector:
   // ajustado con scripts/sim-idle-studio.ts para que la primera gira llegue hacia la hora y media.
   const lv = Math.max(1, level)
-  return Math.max(1, Math.round(station.baseCost * 0.4 * lv * Math.pow(1.05, lv - 1)))
+  return Math.max(1, Math.round(station.baseCost * 0.4 * lv * Math.pow(1.06, lv - 1)))
 }
 
 export function jobPayout(config: IdleConfig, stationId: string, level: number): number {
@@ -563,7 +571,7 @@ export function repairStation(state: IdleState, stationId: string): EngineResult
 /** El equipo de Mono sube de precio con el estudio: siempre cuesta algo de verdad. */
 export function gearCost(state: IdleState, item: { cost: number }): number {
   const music = IDLE_CONFIG.stations.find((station) => station.id === "music")
-  const scale = music ? levelCost(music, state.stations.music?.level ?? 1) / 10 : 1
+  const scale = music ? (levelCost(music, state.stations.music?.level ?? 1) - 10) / 2 : 1
   const raw = item.cost * Math.max(1, scale)
   const step = Math.pow(10, Math.max(0, Math.floor(Math.log10(raw)) - 1))
   return Math.max(item.cost, Math.round(raw / step) * step)

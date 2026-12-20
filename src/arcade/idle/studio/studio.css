@@ -398,3 +398,4 @@
 .hs-goal.is-compact{flex-wrap:nowrap}
 .hs-goal.is-compact .hs-goal-main strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hs-goal.is-compact .hs-goal-order{flex:none;width:auto}
+.hs-row-mile{margin-left:6px;padding:0 5px;border-radius:5px;background:#f2c230;color:#151517;font-style:normal;font-size:10px;font-weight:900}

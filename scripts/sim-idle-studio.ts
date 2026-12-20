@@ -6,7 +6,7 @@
 import { IDLE_CONFIG, stationById } from "../src/arcade/idle/idle-config.ts"
 import { createInitialState, levelCost, levelUp, settle, startJob, type IdleState } from "../src/arcade/idle/idle-engine.ts"
 import { PACK_SIZE, PRODUCERS, OPERATOR_ROSTER, productTier, productValue } from "../src/arcade/idle/products.ts"
-import { createMeta, packBonus, stationMultiplier, TOUR_LEVEL } from "../src/arcade/idle/studio/meta.ts"
+import { createMeta, packBonus, saleMultiplier, TOUR_LEVEL } from "../src/arcade/idle/studio/meta.ts"
 
 export type SimResult = { marks: Record<string, number>; state: IdleState; minutes: number }
 
@@ -23,7 +23,7 @@ function bestProducer(state: IdleState): string | null {
     if (state.duty?.includes(st.id)) continue
     const lv = p.level
     const dur = Math.max(IDLE_CONFIG.minimumJobMs, st.durationMs - (lv - 1) * st.durationCutMs)
-    const value = productValue(productTier(lv)) * stationMultiplier(lv)
+    const value = productValue(productTier(lv)) * saleMultiplier(lv)
     const s = value / dur
     if (s > score) {
       score = s
@@ -47,7 +47,7 @@ function shop(state: IdleState): IdleState {
     const door = nextDoorHost(state)
     const options = IDLE_CONFIG.stations.filter((st) => {
       const p = state.stations[st.id]
-      return p?.unlocked && p.level < st.maxLevel && (PRODUCERS.has(st.id) || st.id === "envios" || st.id === door)
+      return p?.unlocked && p.level < st.maxLevel && (PRODUCERS.has(st.id) || st.id === "envios" || st.id === "cocina" || st.id === door)
     })
     if (!options.length) return state
     const pick = options

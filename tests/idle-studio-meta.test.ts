@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createInitialState } from "../src/arcade/idle/idle-engine.ts"
 import {
-  allPieces, claimTask, collect, createMeta, dailyTasks, freshDaily, offlineEarnings, packBonus, parseMeta,
+  allPieces, claimTask, collect, createMeta, dailyTasks, freshDaily, offlineEarnings, packBonus, parseMeta, saleMultiplier,
   progressDaily, raidDelay, stationMultiplier, tourMultiplier,
 } from "../src/arcade/idle/studio/meta.ts"
 
@@ -24,12 +24,14 @@ test("fuera se gana algo y con tope de horas", () => {
   assert.equal(offlineEarnings(state, meta, 30_000).loops, 0)
 })
 
-test("vender en Envíos suma el ×2 y la gira", () => {
+test("vender en Envíos suma el ×2, el +2 % por nivel y la gira", () => {
   const state = createInitialState()
   state.stations.music!.level = 10
   const goods = [{ stationId: "music", tier: 1 as const, name: "USB" }]
-  assert.equal(packBonus(goods, state, createMeta(0)), 5)
-  assert.equal(packBonus(goods, state, { ...createMeta(0), tours: 2 }), 15)
+  // USB vale 5: ×2 del hito 10 y +18 % por los 9 niveles → 11,8, es decir 7 de extra
+  assert.equal(saleMultiplier(10), 2 * 1.18)
+  assert.equal(packBonus(goods, state, createMeta(0)), 7)
+  assert.equal(packBonus(goods, state, { ...createMeta(0), tours: 2 }), 19)
   assert.equal(tourMultiplier(2), 2)
 })
 
