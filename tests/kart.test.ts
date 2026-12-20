@@ -245,3 +245,14 @@ test('A jumped start stalls the engine for a moment, then you can go',async()=>{
   for(let i=0;i<60;i++)s=stepRace(s,[GAS],1000/60);assert.equal(s.cars[0].stall,0);assert.ok(s.cars[0].speed>40)
   assert.ok(LAUNCH_WINDOW<1500)
 })
+test('RETO DEL DÍA: one setup per local day, stable, and today keeps only its own best',async()=>{
+  const { dailyChallenge, isDaily, saveDailyBest, readDailyBest } = await import('../src/arcade/kart/daily.ts')
+  const a=dailyChallenge(new Date(2026,11,20,9)),b=dailyChallenge(new Date(2026,11,20,23)),days=[...Array(30).keys()].map(n=>dailyChallenge(new Date(2026,0,1+n)))
+  assert.deepEqual(a,b);assert.equal(a.key,'2026-12-20');assert.ok(TRACKS[a.track])
+  assert.ok(new Set(days.map(d=>d.track)).size>=4,'the circuits rotate');assert.ok(days.some(d=>d.reverse)&&days.some(d=>!d.reverse))
+  assert.ok(isDaily(a,{mode:'time',track:a.track,reverse:a.reverse},a.venue));assert.ok(!isDaily(a,{mode:'race',track:a.track,reverse:a.reverse},a.venue))
+  const store=new Map<string,string>();(globalThis as {localStorage?:unknown}).localStorage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>store.set(k,v)}
+  assert.equal(readDailyBest(a.key),null);assert.ok(saveDailyBest(a.key,50000));assert.ok(!saveDailyBest(a.key,51000));assert.ok(saveDailyBest(a.key,48000))
+  assert.equal(readDailyBest(a.key),48000);assert.equal(readDailyBest('2026-12-21'),null,'a new day starts clean')
+  delete (globalThis as {localStorage?:unknown}).localStorage
+})

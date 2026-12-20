@@ -13,6 +13,7 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { buildKey, buildName, type KartBuild } from './garage'
 import { listHeads, rememberPortrait } from './head/store'
 import { readKartPreferences, saveKartPreferences, type KartPreferences } from './preferences'
+import { dailyChallenge, isDaily, saveDailyBest } from './daily'
 import { createRace, startRace, pauseRace, stepRace, raceOrder, withCrew, TRACKS, RACE_LAPS, formatRaceTime, readKartBest, recordKey, saveKartBest, NO_INPUT, driftTier, type Race, type KartMode, type TrackId, type KartInput } from './engine'
 import '../versusControls.css'
 import { recordResult } from './unlocks'
@@ -76,6 +77,8 @@ export default function KartMini({onBack}:{onBack:()=>void}){
     if(ownReverse.current===null)ownReverse.current=preferencesRef.current.reverse
     setReverse(reverse)
     choose('time',track)}
+  // RETO DEL DÍA: today's circuit, direction and time of day in CONTRARRELOJ.
+  const daily=()=>{const d=dailyChallenge();setReverse(d.reverse);if(preferencesRef.current.venue!==d.venue){const next={...preferencesRef.current,venue:d.venue};preferencesRef.current=next;setPreferences(next)}choose('time',d.track)}
   const configure=(player:0|1,build:KartBuild)=>{
     const builds:[KartBuild,KartBuild]=[...preferencesRef.current.builds];builds[player]=build
     const next={...preferencesRef.current,builds};preferencesRef.current=next;setPreferences(next)
@@ -107,7 +110,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       const call=raceCallout(previous,next);if(call&&(call.includes('CHARCO')||call.includes('ONDA')||call.startsWith('TIENES')||next.elapsed>callout.current.until+600))callout.current={text:call,until:next.elapsed+2200}
       if(next.phase==='countdown')callout.current={text:'',until:0}
       publish+=dt;if(audio.current)audio.current.musicOn=preferencesRef.current.music;audio.current?.tick(next,preferencesRef.current.sound)
-      if(next.phase==='finished'&&!recorded&&next.mode==='time'&&next.cars[0].finishedAt!==null){recorded=true;if(saveKartBest(recordKey(next),next.cars[0].finishedAt,next.cars[0].build)){setBest(next.cars[0].finishedAt);setNewBest(true)}
+      if(next.phase==='finished'&&!recorded&&next.mode==='time'&&next.cars[0].finishedAt!==null){recorded=true;{const d=dailyChallenge();if(isDaily(d,next,preferencesRef.current.venue))saveDailyBest(d.key,next.cars[0].finishedAt)}if(saveKartBest(recordKey(next),next.cars[0].finishedAt,next.cars[0].build)){setBest(next.cars[0].finishedAt);setNewBest(true)}
         recorder.sample(next);if(saveGhost(recordKey(next),recorder.finish(next.cars[0].finishedAt,next.cars[0].build.color)))state.current={...state.current,ghost:friendGhostFor(recordKey(next))??readGhost(recordKey(next))}}
       if(next.mode==='time'&&next.phase==='playing')recorder.sample(next)
       if(next.phase==='countdown'){recorded=false;counted=false;recorder.reset()}
@@ -167,7 +170,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       {tutorialText?<div className="kart-callout kart-tutorial" role="status">{tutorialText}</div>:hud.phase==='playing'&&!lastLapBanner&&callout.current.until>hud.elapsed&&<div className="kart-callout" role="status">{callout.current.text}</div>}
     </GameSurface>{controller(0)}</div>
     <footer className="kart-foot" aria-hidden={!moving}>{hud.mode==='time'?`CONTRARRELOJ · ${buildName(p1.build)}`:hud.mode==='career'?`MODO CARRERA · ${CUPS[nextEvent(career).cup].name}`:'CARRERA LOCAL · SIN DANZPOINTS'}<span>GAS acelera · FRENO detiene · DERRAPE también da gas · BOXES repara</span></footer>
-    {!moving&&<KartMenu race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);// Paused: never wipe the race in progress; the change applies to the next one.
+    {!moving&&<KartMenu race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onDaily={daily} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);// Paused: never wipe the race in progress; the change applies to the next one.
       if(('reverse' in change||'items' in change)&&hud.phase!=='paused')choose(hud.mode,hud.track)}} onReset={()=>choose(hud.mode,hud.track)} onStudio={setStudio} onFriend={friend} medals={{crewMs,best}}/>}
   </section>
 }

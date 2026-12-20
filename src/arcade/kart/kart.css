@@ -126,3 +126,11 @@
 .kart-game .kart-countdown small{font-size:13px;letter-spacing:.14em;padding:6px 12px;border-radius:6px;background:#0b1f27d9;text-shadow:none}
 @media(max-width:360px){.kart-game .kart-top small{display:none}}
 .kart-tutorial{top:16%;border:1px solid #edc45e;color:#ffe6a0}
+/* v9 RETO DEL DÍA */
+.kart-daily{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px dashed #edc45e88;background:#edc45e12}
+.kart-daily p{margin:0;flex:1;display:grid;gap:2px;font-size:12px}
+.kart-daily p b{font-size:10px;letter-spacing:.12em;color:#edc45e}
+.kart-daily small{font-size:11px;opacity:.75}
+.kart-daily button{min-height:44px;padding:0 12px;font-size:11px}
+.kart-daily.is-on{border-style:solid;border-color:#edc45e}
+.kart-daily-on{font-size:10px;letter-spacing:.12em;color:#edc45e}
