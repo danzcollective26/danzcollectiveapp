@@ -1380,3 +1380,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - Zombis eliminados en 30 s: de 39 a 72 en la primera prueba y 40 con el ajuste final en el simulador.
   - Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM41.
+
+### MM42 · MIKE&MONEY · fase 2 del experto, parte 1: el suelo con la misma perspectiva que los personajes (20/12/2026)
+- **Petición:** la misma que MM41.
+- **Antes:** el suelo y la plaza se dibujaban como vistos desde arriba (círculos perfectos y ladrillos cuadrados), mientras los personajes, coches y casi todo el mobiliario se renderizan en Blender con cámara 3/4 de 28°. El experto lo señalaba como el principal freno de la elegancia: «parecen dos juegos pegados». Ya solo un objeto (`muralla`) seguía siendo vectorial.
+- **Cambio:** el suelo se aplasta en vertical (`FORE = 0,56`) como lo vería esa cámara: ladrillo, losas, aceras, asfalto, manchas del suelo y la textura de base. La plaza central, sus anillos, los remaches, el medallón de Pekín, las alcantarillas y los lotos son elipses. La placa del KM 0 se adapta. La colisión no cambia.
+- **Riesgos:** ninguno en el juego (solo dibujo). La plaza ocupa menos altura en pantalla.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (35/35 fps) y sin ralentizar (58/57 fps, ambas ciudades vivas a los 42 s). Capturas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM42.

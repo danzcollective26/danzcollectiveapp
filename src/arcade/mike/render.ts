@@ -25,6 +25,8 @@ const SHIRTS = [0, 190, 12, 44, 345, 218] // MM35: no greens (money) and no purp
 const MAX_PARTICLES = 240, MAX_LIGHTS = 40
 /** Type system (MM34): Lilita One for titles and numbers, Nunito ExtraBold for words; one ink colour for outlines. */
 const INK = '#0b0910'
+/** Ground foreshortening (MM42): the floor is seen by the same 3/4 camera as the Blender sprites, so it is squashed vertically. */
+const FORE = 0.56
 const DISPLAY = (px: number) => `400 ${px}px "MM Display", Impact, "Arial Black", sans-serif`
 const BODY = (px: number) => `800 ${px}px "MM Body", system-ui, sans-serif`
 const CONFETTI = ['#ffd23f', '#ff5fa2', '#6bd5ff', '#9be564', '#ffffff']
@@ -219,7 +221,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         tx.putImageData(px, 0, 0)
       }
       tx.globalCompositeOperation = 'source-over'
-      const pat = ctx.createPattern(c, 'repeat'); pat?.setTransform(new DOMMatrix().scaleSelf((name === 'asfalto' ? 160 : name === 'acera' ? 120 : name === 'losa' ? 84 : name === 'cesped' ? 150 : name === 'albero' ? 130 : 104) / size)); if (pat) tiles[name] = pat
+      const pat = ctx.createPattern(c, 'repeat'); { const k = (name === 'asfalto' ? 160 : name === 'acera' ? 120 : name === 'losa' ? 84 : name === 'cesped' ? 150 : name === 'albero' ? 130 : 104) / size; pat?.setTransform(new DOMMatrix().scaleSelf(k, k * FORE)) }; if (pat) tiles[name] = pat
     })
   }
   /** Big soft stains and sun patches, repeating every ~1400 units, so the paving never reads as one tile. */
@@ -234,7 +236,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         x.fillStyle = gr; x.fillRect(bx + ox - r, by + oy - r, r * 2, r * 2)
       }
     }
-    const pat = ctx.createPattern(c, 'repeat'); pat?.setTransform(new DOMMatrix().scaleSelf(2.7)); return pat
+    const pat = ctx.createPattern(c, 'repeat'); pat?.setTransform(new DOMMatrix().scaleSelf(2.7, 2.7 * FORE)); return pat
   })()
   // The display face is drawn into cached canvases too, so refresh them once it arrives.
   // Lilita One for titles and numbers, Nunito ExtraBold for everything else (MM34).
@@ -251,7 +253,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     street = makeStreet(g.city.id, seeded(g.city.id === 'madrid' ? 77 : 88))
     const rnd = seeded(g.city.id === 'madrid' ? 1983 : 2008)
     groundPattern = ctx.createPattern(groundTile(g.city.id, rnd), 'repeat')
-    groundPattern?.setTransform(new DOMMatrix().scaleSelf(0.62))
+    groundPattern?.setTransform(new DOMMatrix().scaleSelf(0.62, 0.62 * FORE))
     if (!tiles.adoquin) makeTiles()
     lamps = g.obstacles.filter(o => o.kind === 'circle' && (o.look === 'farola' || o.look === 'farolillo')).map(o => ({ x: o.x, y: o.y, color: o.look === 'farola' ? '#ffcf7a' : '#ff6a4a' }))
     const kinds = g.city.id === 'madrid' ? ['alcantarilla', 'charco', 'hojas', 'hojas', 'charco'] : ['charco', 'loto', 'hojas', 'charco', 'charco']
@@ -675,6 +677,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
 
   /* ───── helpers ───── */
   function circle(x: number, y: number, r: number) { ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2) }
+  /** A circle lying on the ground, as the 3/4 camera sees it: squashed by FORE. */
+  function ell(x: number, y: number, r: number) { ctx.beginPath(); ctx.ellipse(x, y, r, r * FORE, 0, 0, Math.PI * 2) }
   function shadow(x: number, y: number, r: number) { ctx.globalAlpha = 0.5; ctx.drawImage(soft('#000000', 0.7), x - r * 1.15, y - r * 0.5, r * 2.3, r); ctx.globalAlpha = 1 }
   function clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min(hi, v)) }
   function sprite(s: Sprite, x: number, y: number, scale: number, flip = false, rot = 0) {
@@ -720,24 +724,25 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     // Central plaza.
     if (inView(c, c, 260)) {
       const pg = ctx.createRadialGradient(c, c, 40, c, c, 240)
+      // MM42: the plaza lies on the ground, so it is foreshortened like everything the 3/4 camera sees.
       pg.addColorStop(0, madrid ? '#7a6656' : '#5e4e5a'); pg.addColorStop(1, madrid ? '#54443a' : '#3e3442')
       const paving = tiles[madrid ? 'acera' : 'ladrillo']
       if (paving) {
-        ctx.fillStyle = paving; circle(c, c, 236); ctx.fill()
+        ctx.fillStyle = paving; ell(c, c, 236); ctx.fill()
         const sh = ctx.createRadialGradient(c, c, 60, c, c, 236); sh.addColorStop(0, 'rgba(255,230,190,.12)'); sh.addColorStop(1, 'rgba(20,10,30,.28)')
-        ctx.fillStyle = sh; circle(c, c, 236); ctx.fill()
-      } else { ctx.fillStyle = pg; circle(c, c, 236); ctx.fill() }
-      ctx.strokeStyle = '#cfc8bb'; ctx.lineWidth = 6; circle(c, c, 238); ctx.stroke()
-      ctx.strokeStyle = madrid ? '#7a6656' : '#8a3a30'; ctx.lineWidth = 8; circle(c, c, 232); ctx.stroke()
-      ctx.lineWidth = 2; circle(c, c, 200); ctx.stroke()
+        ctx.fillStyle = sh; ell(c, c, 236); ctx.fill()
+      } else { ctx.fillStyle = pg; ell(c, c, 236); ctx.fill() }
+      ctx.strokeStyle = '#cfc8bb'; ctx.lineWidth = 6; ell(c, c, 238); ctx.stroke()
+      ctx.strokeStyle = madrid ? '#7a6656' : '#8a3a30'; ctx.lineWidth = 8; ell(c, c, 232); ctx.stroke()
+      ctx.lineWidth = 2; ell(c, c, 200); ctx.stroke()
       if (madrid) {
         // The KM 0 plaque sits just south of the spawn point, so Mike does not stand on its text (MM38).
-        rect(c - 46, c + 36, 92, 60, 8, '#c8b8a0', 3)
-        ctx.fillStyle = '#5a4a3e'; ctx.font = DISPLAY(26); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('KM 0', c, c + 67)
-        for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillStyle = '#6e5c4e'; circle(c + Math.cos(a) * 218, c + Math.sin(a) * 218, 5); ctx.fill() }
+        rect(c - 46, c + 30, 92, 40, 8, '#c8b8a0', 3)
+        ctx.fillStyle = '#5a4a3e'; ctx.font = DISPLAY(26); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('KM 0', c, c + 51)
+        for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillStyle = '#6e5c4e'; ell(c + Math.cos(a) * 218, c + Math.sin(a) * 218 * FORE, 5); ctx.fill() }
       } else {
-        for (let r = 60; r < 200; r += 46) { ctx.strokeStyle = 'rgba(255,210,63,.25)'; ctx.lineWidth = 3; circle(c, c, r); ctx.stroke() }
-        ctx.fillStyle = '#c8352b'; circle(c, c, 26); ctx.fill(); ctx.fillStyle = '#ffd23f'; ctx.font = '900 26px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('福', c, c + 1)
+        for (let r = 60; r < 200; r += 46) { ctx.strokeStyle = 'rgba(255,210,63,.25)'; ctx.lineWidth = 3; ell(c, c, r); ctx.stroke() }
+        ctx.fillStyle = '#c8352b'; ell(c, c, 26); ctx.fill(); ctx.fillStyle = '#ffd23f'; ctx.font = '900 26px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('福', c, c + 1)
       }
     }
     for (const d of decals) if (inView(d.x, d.y, 60)) decal(d)
@@ -850,6 +855,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
 
   function decal(d: Decal) {
     ctx.save(); ctx.translate(d.x, d.y); ctx.scale(d.s, d.s)
+    if (d.kind === 'alcantarilla' || d.kind === 'loto') ctx.scale(1, FORE) // round things on the ground are foreshortened (MM42)
     if (d.kind === 'alcantarilla') { ctx.fillStyle = '#1d1a20'; circle(0, 0, 16); ctx.fill(); ctx.strokeStyle = '#4b4552'; ctx.lineWidth = 2; for (let i = -10; i <= 10; i += 5) { ctx.beginPath(); ctx.moveTo(i, -12); ctx.lineTo(i, 12); ctx.stroke() } }
     else if (d.kind === 'charco') {
       ctx.beginPath(); ctx.ellipse(0, 0, 34, 14, d.rot * 0.2, 0, Math.PI * 2)
