@@ -60,7 +60,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   type Seen = { b: { canvas: HTMLCanvasElement; ax: number; ay: number }; x: number; y: number }
   const alive = new Map<number, Seen>(), corpses: (Seen & { t: number; spin: number; dx: number })[] = []
   // Adaptive quality: if a phone cannot keep up, drop to 1× pixels and fewer effects, once.
-  let lowQuality = false, frameEma = 1 / 60, lastNow = 0, sampled = 0
+  let lowQuality = false, sharp = true, frameEma = 1 / 60, lastNow = 0, sampled = 0 // sampled: seconds of play measured at this quality
 
   // Sprite caches.
   const face = new Image(); face.decoding = 'async'; face.src = '/arcade/tekno-ko/mesm-cara.webp'
@@ -267,7 +267,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   }
 
   function resize(w: number, h: number) {
-    cssW = Math.max(1, w); cssH = Math.max(1, h); dpr = lowQuality ? 1 : Math.min(1.5, window.devicePixelRatio || 1)
+    cssW = Math.max(1, w); cssH = Math.max(1, h); dpr = lowQuality ? 1 : Math.min(sharp ? 2 : 1.5, window.devicePixelRatio || 1)
     canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr)
     canvas.style.width = `${cssW}px`; canvas.style.height = `${cssH}px`
     uiCanvas.width = canvas.width; uiCanvas.height = canvas.height; uiCanvas.style.width = `${cssW}px`; uiCanvas.style.height = `${cssH}px`
@@ -360,9 +360,15 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   /* ───── frame ───── */
   function draw(g: Game, dt: number, now: number) {
     if (cityKey !== g.city.id) setupCity(g)
-    if (lastNow && dt > 0) {
-      frameEma = frameEma * 0.95 + Math.min(0.1, (now - lastNow) / 1000) * 0.05
-      if (++sampled > 180 && !lowQuality && frameEma > 1 / 48) { lowQuality = true; canvas.dataset.quality = 'low'; bloomCanvas.style.display = 'none'; resize(cssW, cssH) }
+    // A gap over 250 ms is a pause, a level-up card or a hidden tab, not a slow frame: it must not
+    // push a fast phone into the low mode (MM36; before, every level-up could trip it).
+    if (lastNow && dt > 0 && now - lastNow < 250) {
+      // A ~50-frame average where one hitch (garbage collection, an image decode, a notification) counts as two
+      // frames at most: a short burst no longer drops quality for the rest of the run, steady slowness still does.
+      frameEma = frameEma * 0.98 + Math.min(0.034, (now - lastNow) / 1000) * 0.02; sampled += (now - lastNow) / 1000
+      // Quality ladder (MM36): start sharp (up to 2x pixels); below ~52 fps drop to 1.5x, below 48 fps to the low mode.
+      if (sampled > 3 && sharp && frameEma > 1 / 52) { sharp = false; sampled = 0; frameEma = 1 / 60; canvas.dataset.quality = 'mid'; resize(cssW, cssH) }
+      else if (sampled > 3 && !sharp && !lowQuality && frameEma > 1 / 48) { lowQuality = true; canvas.dataset.quality = 'low'; bloomCanvas.style.display = 'none'; resize(cssW, cssH) }
     }
     lastNow = now
     const m = g.mike, anim = reduced ? 0 : now

@@ -21,7 +21,8 @@ ONLY = set(arg('--only', '').split(',')) - {''}
 SAMPLES = int(arg('--samples', '24'))
 FRAMES = 8
 # A cell is 80 x 96 sprite units; the feet sit at (40, 88). R pixels per unit.
-CELL_W, CELL_H, FOOT_X, FOOT_Y, R = 80, 96, 40, 88, 1.6
+CELL_W, CELL_H, FOOT_X, FOOT_Y = 80, 96, 40, 88
+R = float(arg('--r', '2.4'))  # MM36: 2.4 px per unit (was 1.6), sharp at 2x screens
 UNITS_PER_METRE = 74.0  # Mike's 1.24 m chibi body is about 77 units tall.
 
 LIGHT = Vector((-0.45, -0.55, 0.75)).normalized()
@@ -221,7 +222,7 @@ def face_zombi(h, c):
 
 # ───────────── cast ─────────────
 
-ZOMBI_SKIN = ('#a9c46c', '#6b7f3e')  # MM34: olive, bright green is for money only
+ZOMBI_SKIN = ('#98ad6a', '#5e703e')  # MM34: olive, bright green is for money only
 LOOKS = {
     'pesado':    dict(shirt='#8a8496', pants='#3a3550', hat='hair', hair='#4a3a2a', scale=1.0),
     'prestame':  dict(shirt='#7b4fd0', pants='#2b2440', hat='cap', hat_color='#ffd23f', scale=0.92),

@@ -6,7 +6,7 @@ import { currentBakeScale, type Sprite } from './sprites.ts'
  * are modelled and rendered in Blender (scripts/mike-money-3d) into two atlases.
  * Until an atlas has loaded, the game keeps using the cartoon sprites drawn in code.
  */
-export const CAST_URL = '/arcade/mike-money/cast-3d-v6.webp'
+export const CAST_URL = '/arcade/mike-money/cast-3d-v7.webp'
 export const BOSSES_URL = '/arcade/mike-money/bosses-3d-v3.webp'
 // Keep in sync with CAST and BOSSES in scripts/mike-money-3d/pack_atlas.py.
 export const CAST_ROWS = ['mike', 'guarda', 'pesado', 'prestame', 'selfi', 'patinete', 'guia', 'excursion', 'mochila', 'foto', 'timbre', 'taichi', 'mikeidle'] as const
@@ -15,7 +15,7 @@ export type CastName = (typeof CAST_ROWS)[number]
 export type BossSpriteName = (typeof BOSS_ROWS)[number]
 
 type Sheet = { url: string; rows: readonly string[]; frames: number; cellW: number; cellH: number; footX: number; footY: number; pxW: number; pxH: number; img: HTMLImageElement | null; ready: boolean }
-const cast: Sheet = { url: CAST_URL, rows: CAST_ROWS, frames: 8, cellW: 80, cellH: 96, footX: 40, footY: 88, pxW: 128, pxH: 154, img: null, ready: false }
+const cast: Sheet = { url: CAST_URL, rows: CAST_ROWS, frames: 8, cellW: 80, cellH: 96, footX: 40, footY: 88, pxW: 192, pxH: 230, img: null, ready: false }
 const bosses: Sheet = { url: BOSSES_URL, rows: BOSS_ROWS, frames: 4, cellW: 160, cellH: 128, footX: 80, footY: 100, pxW: 256, pxH: 205, img: null, ready: false }
 
 function load(sheet: Sheet, onReady: () => void) {

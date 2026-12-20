@@ -22,7 +22,8 @@ BLEND = arg('--blend'); OUT = arg('--out', '/tmp/mk3/frames'); SAMPLES = int(arg
 HEAD = float(arg('--head', '1.5')); HEIGHT = float(arg('--height', '68')); OUTK = float(arg('--outline', '3.2'))
 FRAMES = 8
 HX = float(arg('--hx', '-22')); HZ = float(arg('--hz', '-34'))
-CELL_W, CELL_H, FOOT_X, FOOT_Y, R = 80, 96, 40, 88, 1.6
+CELL_W, CELL_H, FOOT_X, FOOT_Y = 80, 96, 40, 88
+R = float(arg('--r', '2.4'))  # MM36: 2.4 px per unit (was 1.6)
 UPM = 74.0
 LIGHT = Vector((-0.45, -0.55, 0.75)).normalized()
 

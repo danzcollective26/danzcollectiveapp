@@ -1277,7 +1277,7 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Petición:** «Primero corrige o soluciona todo lo que dijiste antes, después… continua mejorando todo lo que veas posibles… sin mergear… Exponlo ante el expertos en videojuegos perfecto».
 - **Antes:** zombis en verde chillón `#9fd27a`, el mismo verde que los billetes y las flechas de horda; bocadillos en Lilita/Arial; antetítulos con emojis (📍, ⚠); cada texto flotante (+€, combo, NIVEL, ¡PIIII!) con su propio trazo; hasta 5 bocadillos a la vez y encimados; «PRUEBA» en el lobby y números de tecla en las cartas.
 - **Cambio:**
-  - Zombis en verde oliva (`#a9c46c`): el atlas `cast-3d-v6.webp` sale de `scripts/mike-money-3d/olive_skin.py` (solo filas zombi) y `build_sprites.py` ya usa ese tono para futuros renders.
+  - Zombis en verde oliva (`#a9c46c`): el atlas `cast-3d-v6.webp` salía de un recoloreado de las filas zombi (sustituido en MM36 por un render nuevo).
   - El verde menta `#5ef2a0` queda solo para el dinero: anillo y brillo de los billetes, «+€» y lluvia de billetes. Flechas de horda en oliva.
   - Nunito ExtraBold (OFL, autoalojada en `public/fonts/` con su licencia y en la caché offline) para bocadillos, antetítulos, carteles y la interfaz; Lilita para títulos y números. Las dos se registran también desde el canvas.
   - Antetítulos sin emojis y espaciados; un único estilo de texto flotante (Lilita con tinta al ~22 % del tamaño).
@@ -1299,3 +1299,14 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** el canvas es ~13 % más grande; medido sin pérdida apreciable.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (tres tandas, ruidosas: Madrid 40–46 fps, Pekín 34–37; la base sin el cambio, medida a la vez, dio 32/39) y capturas del flujo completo. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM35.
+
+### MM36 · MIKE&MONEY · plan de elegancia, paso 5: nitidez (20/12/2026)
+- **Petición:** la misma que MM34.
+- **Antes:** el canvas se limitaba a 1,5x de densidad y los personajes se horneaban a 1,6 px por unidad, así que en móviles de 2x–3x se veían blandos. Además había un fallo: cualquier tirón corto (una pausa, una carta de nivel, una captura, una notificación) hacía que la media de fotogramas superase el umbral y el juego se quedaba en calidad baja el resto de la partida, también en móviles rápidos. En la prueba sin ralentizar, el juego acababa en calidad baja a 59 fps.
+- **Cambio:**
+  - Todo el reparto (Mike desde el modelo M$M del dueño y los 10 zombis) re-renderizado en Blender a 2,4 px por unidad con contorno de 3 px: `cast-3d-v7.webp` (1536×2990, 499 KB). Los zombis salen ya en oliva desde Blender (`ZOMBI_SKIN = #98ad6a`).
+  - Escalera de calidad: empieza a 2x, baja a 1,5x si va por debajo de ~52 fps y a la calidad baja (1x, sin bloom) por debajo de 48 fps.
+  - La medición ignora huecos de más de 250 ms (pausas, cartas), cuenta un tirón como dos fotogramas como mucho, usa una media de ~50 fotogramas y decide tras 3 s de juego (antes, 180 fotogramas).
+- **Riesgos:** +180 KB en el atlas del reparto (en la caché offline). En móviles lentos los primeros 3–6 s van a más resolución hasta que baja la calidad.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9. Auditoría sin ralentizar: 57 fps y se mantiene en calidad alta (antes caía a baja). Con CPU ×4: Madrid 35 fps, Pekín 36 fps, igual que la base, bajando a 1,5x a los 2 s. Capturas comparadas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM36.

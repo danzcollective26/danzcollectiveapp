@@ -1,6 +1,6 @@
 """Packs the rendered frames into WebP atlases: a row per character, one frame per column.
 
-  python3 pack_atlas.py            cast  (/tmp/mm3d/frames  -> cast-3d-v6.webp, 8 frames, 128x154 cells)
+  python3 pack_atlas.py            cast  (/tmp/mm3d/frames24 -> cast-3d-v7.webp, 8 frames, 192x230 cells, 2.4 px per unit)
   python3 pack_atlas.py --bosses   bosses (/tmp/mm3d/bosses -> bosses-3d-v3.webp, 4 frames, 256x205 cells)
 """
 import os, sys
@@ -15,7 +15,7 @@ CAST = ['mike', 'guarda', 'pesado', 'prestame', 'selfi', 'patinete', 'guia', 'ex
 BOSSES = ['tapon', 'tapon-rojo', 'dragon', 'seg-a', 'seg-b']
 
 
-def pack(frames_dir, rows, frames, out):
+def pack(frames_dir, rows, frames, out, ink=2):
     w, h = Image.open(os.path.join(frames_dir, f'{rows[0]}-0.png')).size
     atlas = Image.new('RGBA', (w * frames, h * len(rows)), (0, 0, 0, 0))
     for r, name in enumerate(rows):
@@ -23,7 +23,7 @@ def pack(frames_dir, rows, frames, out):
             im = Image.open(os.path.join(frames_dir, f'{name}-{f}.png')).convert('RGBA')
             # Mike's own model is paler and has no ink line: give him deeper colour and the cast's outline.
             # Everyone gets the same dark ink line as Mike, so the 3D cast reads as one style and pops off the ground.
-            im = ink_outline(grade(im, 1.5, 1.15, 1.15), 2) if name.startswith('mike') else ink_outline(grade(im), 2)
+            im = ink_outline(grade(im, 1.5, 1.15, 1.15), ink) if name.startswith('mike') else ink_outline(grade(im), ink)
             atlas.alpha_composite(im, (f * w, r * h))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     atlas.save(out, 'WEBP', quality=90, method=6)
@@ -33,4 +33,5 @@ def pack(frames_dir, rows, frames, out):
 if '--bosses' in sys.argv:
     pack('/tmp/mm3d/bosses', BOSSES, 4, os.path.join(PUBLIC, 'bosses-3d-v3.webp'))
 else:
-    pack('/tmp/mm3d/frames', CAST, 8, os.path.join(PUBLIC, 'cast-3d-v6.webp'))
+    # MM36: rendered at 2.4 px per unit (1.5x the old 1.6) with a 3 px ink line to keep the same look.
+    pack('/tmp/mm3d/frames24', CAST, 8, os.path.join(PUBLIC, 'cast-3d-v7.webp'), ink=3)
