@@ -40,7 +40,7 @@ export type City = {
 export const CITIES: City[] = [
   {
     id: 'madrid', number: 1, name: 'MADRID', country: 'España', tagline: 'Plazas, terrazas y un atasco que no se mueve.',
-    duration: 300, hp: 1, speed: 1, spawnBase: 1.6, spawnRamp: 0.6, cap: 200,
+    duration: 300, hp: 1.3, speed: 1, spawnBase: 1.75, spawnRamp: 0.7, cap: 200,
     waves: [
       { at: 0, kind: 'pesado', weight: 10 }, { at: 35, kind: 'prestame', weight: 4 }, { at: 75, kind: 'selfi', weight: 3 },
       { at: 105, kind: 'foto', weight: 3 }, { at: 170, kind: 'patinete', weight: 3 }, { at: 200, kind: 'mochila', weight: 2 },

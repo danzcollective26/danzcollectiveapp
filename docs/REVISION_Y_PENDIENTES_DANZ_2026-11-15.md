@@ -1419,3 +1419,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** quien no conozca el juego pierde las palabras «JEFE» y «ZOMBIS»; los iconos lo sustituyen.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, recorrido real de la interfaz (inicio, subida de nivel, partida a 30 s y pausa). Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM45.
+
+### MM46 · MIKE&MONEY · más multitud en Madrid (20/12/2026)
+- **Petición:** la misma que MM43 (punto 4 de la revisión del experto tras MM45).
+- **Antes:** en Madrid Mike mataba tan rápido que casi nunca había más de 4 zombis en pantalla.
+- **Cambio:** en Madrid los zombis tienen un 30 % más de vida (`hp` 1 → 1,3), y salen algo más al principio (1,6 → 1,75 por segundo) y al avanzar (0,6 → 0,7). Pekín sigue siendo más dura en todo.
+- **Riesgos:** Madrid es algo más difícil al principio.
+- **Pruebas:** `npm test` 376/376 (incluye que Pekín sea más dura y que la dificultad suba). Simulación: a los 60 s hay 44 zombis vivos frente a 20 antes. Partida automática en el navegador sin ralentizar: Madrid a 57 fps y viva a los 44 s. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM46.
