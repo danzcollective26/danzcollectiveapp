@@ -73,6 +73,8 @@ import {
   ratReward,
   saveMeta,
   stationMultiplier,
+  stationRate,
+  SOUVENIR_LEVELS,
   TOUR_LEVEL,
   tourMultiplier,
   venueFor,
@@ -924,7 +926,11 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     const d0 = jobDuration(IDLE_CONFIG, station.id, level)
     const d1 = jobDuration(IDLE_CONFIG, station.id, to)
     const support = !PRODUCERS.has(station.id) && station.id !== "envios"
-    if (d1 < d0 && !support) gains.push({ icon: "bolt", label: "Tiempo", from: secs(d0), to: secs(d1) })
+    const r0 = PRODUCERS.has(station.id) ? stationRate(state, meta, station.id, level) : 0
+    const r1 = PRODUCERS.has(station.id) ? stationRate(state, meta, station.id, to) : 0
+    if (r1 > r0) gains.push({ icon: "coin", label: "Al minuto", from: fmt(r0), to: fmt(r1) })
+    // en los que fabrican, el ritmo ya incluye el tiempo; si no sube, lo que cuenta es el siguiente hito
+    else if (!PRODUCERS.has(station.id) && d1 < d0 && !support) gains.push({ icon: "bolt", label: "Tiempo", from: secs(d0), to: secs(d1) })
     if (PRODUCERS.has(station.id) && stationMultiplier(to) > stationMultiplier(level)) gains.push({ icon: "coin", label: "Ventas", from: `×${stationMultiplier(level)}`, to: `×${stationMultiplier(to)}` })
     if (PRODUCERS.has(station.id) && productName(station.id, level) !== productName(station.id, to)) gains.push({ icon: "box", label: "Hace", from: productName(station.id, level), to: productName(station.id, to) })
     const furni = zoneById(station.id)?.furni.filter((f) => f.lv > level && f.lv <= to).pop()
@@ -1324,7 +1330,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                         ) : (
                           <span>{noteFrom(unlockHint(IDLE_CONFIG, item)).sub ?? unlockHint(IDLE_CONFIG, item)}</span>
                         )}
-                        {broken ? <span className="is-bad">Roto · arreglar 20</span> : busy ? <span className="is-busy">Trabajando</span> : null}
+                        {broken ? <span className="is-bad">Roto · arreglar 20</span> : busy ? <span className="is-busy">Trabajando</span> : isOpen && PRODUCERS.has(item.id) ? <span className="hs-row-rate"><PixelIcon name="coin" size={11} />{fmt(stationRate(state, meta, item.id, lv))}/min</span> : null}
                       </span>
                       {isOpen ? <span className={`hs-row-cost ${ready ? "is-ready" : ""}`}>{top ? "MÁX" : <><PixelIcon name="coin" size={13} />{fmt(price)}</>}</span> : null}
                     </button>
@@ -1348,9 +1354,9 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                     const owned = (state.gear ?? []).includes(item.id)
                     const cost = gearCost(state, item)
                     return (
-                      <li key={item.id}>
+                      <li key={item.id} className={owned ? "is-owned" : state.currency < cost ? "is-far" : ""}>
                         <img src={item.src} alt="" width="32" height="32" />
-                        <span>{item.name}</span>
+                        <span>{item.name}{owned ? <small>La lleva Mono</small> : state.currency < cost ? <small>faltan {fmt(cost - state.currency)}</small> : null}</span>
                         <button type="button" disabled={owned || state.currency < cost} onClick={() => { if (apply(buyGear(stateRef.current, item.id), performance.now())) say({ kind: "good", icon: "shield", title: `Mono estrena ${item.name.toLowerCase()}` }) }}>
                           {owned ? <PixelIcon name="check" size={16} /> : <><PixelIcon name="coin" size={14} />{fmt(cost)}</>}
                         </button>
@@ -1458,7 +1464,12 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
               {decoSpots().filter((sp) => sp.zoneId === decoZone).map((sp, i) => {
                 const item = decoItem(meta.deco[sp.id])
                 return (
-                  <button key={sp.id} type="button" className={`hs-deco-spot ${decoSpotId === sp.id ? "is-on" : ""}`} onClick={() => setDecoSpotId(decoSpotId === sp.id ? null : sp.id)}>
+                  <button key={sp.id} type="button" className={`hs-deco-spot ${decoSpotId === sp.id ? "is-on" : ""}`} onClick={() => {
+                    const next = decoSpotId === sp.id ? null : sp.id
+                    setDecoSpotId(next)
+                    const canvas = document.querySelector<HTMLCanvasElement>(".hs-canvas")
+                    if (next && canvas) ctl.lookAt(sp.zoneId, canvas.clientWidth, canvas.clientHeight)
+                  }}>
                     {item ? <img src={decoThumb(item)} alt="" /> : <span className="hs-deco-empty">+</span>}
                     <span><small>Rincón {i + 1}</small>{item ? item.name : "Vacío"}</span>
                   </button>
@@ -1492,7 +1503,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 return (
                   <li key={piece.stationId + piece.name} className={got ? "is-got" : ""} data-tier={piece.tier}>
                     <PixelIcon name={PIECE_ICON[piece.stationId] ?? "star"} size={26} className={`hs-px ${got ? "" : "is-ghost"}`} />
-                    <span>{got ? piece.name : "?"}</span>
+                    <span>{got ? piece.name : `Nv ${piece.level}`}</span>
                     <small>{stationById(IDLE_CONFIG, piece.stationId)?.name}</small>
                   </li>
                 )
@@ -1506,7 +1517,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 return (
                   <li key={item.id} className={got ? "is-got" : ""}>
                     <PixelIcon name={item.icon} size={26} className={`hs-px ${got ? "" : "is-ghost"}`} />
-                    <span>{got ? item.name : "?"}</span>
+                    <span>{got ? item.name : `Nv ${SOUVENIR_LEVELS[Number(item.id.split(":")[1])] ?? "?"}`}</span>
                     <small>{item.venue}</small>
                   </li>
                 )

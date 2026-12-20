@@ -389,3 +389,12 @@
 .hs-streak-dots i.is-today.is-on{box-shadow:inset 0 0 0 2px #151517}
 /* Puestos: el del objetivo */
 .hs-rows button.is-goal,.hs-list button.is-goal{box-shadow:0 0 0 2px #f2c230}
+.hs-row-rate{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:800;color:#d9ff6b}
+.hs-gear span small{display:block;font-size:11px;font-weight:700;color:#8f8a96}
+.hs-gear li.is-owned{background:#1f2a17;box-shadow:inset 0 0 0 1px #d9ff6b55}
+.hs-gear li.is-owned small{color:#d9ff6b}
+.hs-gear li.is-far img{filter:grayscale(1) brightness(.7)}
+.hs-collection li:not(.is-got) span{color:#8f8a96;font-weight:700}
+.hs-goal.is-compact{flex-wrap:nowrap}
+.hs-goal.is-compact .hs-goal-main strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs-goal.is-compact .hs-goal-order{flex:none;width:auto}

@@ -217,6 +217,14 @@ export function offlineCapHours(state: IdleState): number {
   return Math.min(8, 2 + Math.floor(envios / 15))
 }
 
+/** Loops por minuto que da un puesto trabajando sin parar a ese nivel (gira y Cocina incluidas). */
+export function stationRate(state: IdleState, meta: Meta, stationId: string, level: number, config: IdleConfig = IDLE_CONFIG): number {
+  if (!PRODUCERS.has(stationId) || level < 1) return 0
+  const perJob = productValue(productTier(level)) * stationMultiplier(level)
+  const perMin = perJob * (60_000 / Math.max(500, jobDuration(config, stationId, level)))
+  return perMin * tourMultiplier(meta.tours) * (1 + kitchenBoost(supportLevel(state, "cocina")))
+}
+
 /** Loops por minuto que hace el estudio solo (fuera de la app). */
 export function offlineRate(state: IdleState, meta: Meta, config: IdleConfig = IDLE_CONFIG): number {
   const crewed = new Set(unlockedOperators(state.stations).map((op) => op.stationId))
@@ -369,7 +377,7 @@ export function claimTask(meta: Meta, id: string): { meta: Meta; reward: number 
 
 // ---------- colección ----------
 
-export type CollectionItem = { stationId: string; name: string; tier: 1 | 2 | 3 }
+export type CollectionItem = { stationId: string; name: string; tier: 1 | 2 | 3; level: number }
 
 /** Todas las piezas que se pueden fabricar, por puesto. */
 export function allPieces(): CollectionItem[] {
@@ -380,7 +388,7 @@ export function allPieces(): CollectionItem[] {
       const name = productName(id, level)
       if (seen.has(name)) continue
       seen.add(name)
-      out.push({ stationId: id, name, tier: productTier(level) })
+      out.push({ stationId: id, name, tier: productTier(level), level })
     }
   }
   return out

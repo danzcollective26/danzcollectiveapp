@@ -191,3 +191,12 @@ Diagnóstico: la escena funciona; resta el HUD (tapaba ~45 % de la pantalla), va
 - Racha: el día de hoy lleva borde y el texto dice «+10 % al Finde por cada día… Ahora: +X %».
 - Puestos: el espacio del objetivo se marca en ámbar.
 Pendiente (de su lista): ingreso por minuto en cada puesto y en el botón de mejora, «Tienes» en Seguridad, pistas en la colección y saltar al rincón desde Estudio. Descartado por ahora: renombrar «Él / Ella».
+
+## Remate de la segunda revisión (ingreso por minuto y pistas)
+
+- Puestos: cada puesto que fabrica muestra sus Loops por minuto a ritmo completo (gira y Cocina incluidas, `stationRate` en `studio/meta.ts`).
+- Mejorar: la lista «Qué ganas» enseña «Al minuto X → Y» cuando la mejora lo sube. Si el ritmo ya está al tope, no se muestra y manda el siguiente hito ×2.
+- Seguridad: las piezas que lleva Mono salen marcadas y las que no alcanzas, en gris con «faltan X».
+- Colección y recuerdos: en vez de «?», cada hueco dice el nivel que lo desbloquea.
+- Decorar: al elegir un rincón la cámara va a ese espacio.
+- Objetivo plegado: ya no se parte el texto cuando hay encargo activo.
