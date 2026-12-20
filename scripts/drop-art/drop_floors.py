@@ -18,13 +18,11 @@ exec(_src, _g)
 sys.argv = _saved
 reset, mat, sphere, cyl, cube, torus, tube, limb = (_g[k] for k in ('reset', 'mat', 'sphere', 'cyl', 'cube', 'torus', 'tube', 'limb'))
 
-TERRAZA = [[(-30, 90), (580, 90), (580, 820), (70, 820), (70, 240), (440, 240), (440, 670), (210, 670), (210, 400), (320, 400)]]
-NAVE = [[(-30, 100), (250, 100), (250, 250), (80, 250), (80, 420), (320, 420), (320, 560), (120, 560), (120, 720), (520, 720), (520, 830), (320, 830), (320, 940)],
-        [(670, 100), (390, 100), (390, 250), (560, 250), (560, 420), (320, 420)]]
-PADS = {
-    'terraza': [(160, 590), (160, 490), (530, 600), (530, 370), (490, 490), (530, 720), (530, 190), (370, 720), (120, 720), (490, 280), (390, 340), (370, 190)],
-    'nave': [(420, 780), (210, 630), (240, 510), (320, 770), (370, 500), (300, 670), (140, 510), (70, 650), (480, 190), (170, 200), (570, 790), (510, 330)],
-}
+# Lanes and pads come straight from the engine (rounded corners included), so floors never drift.
+import json, subprocess
+_maps = json.loads(subprocess.check_output(['node', os.path.join(_here, 'export-maps.ts')], text=True))
+TERRAZA, CLUB, NAVE = _maps['terraza']['lanes'], _maps['club']['lanes'], _maps['nave']['lanes']
+PADS = {k: [tuple(p) for p in v['pads']] for k, v in _maps.items()}
 
 
 def W(x, y, z=0.0):
@@ -66,6 +64,96 @@ def path_strip(lanes, width, m, z, name):
     for p in corners: cube(W(*p, z), (width, width, 0.04), m, bevel=0)
 
 
+def walk(lane, step, offset=0.0):
+    """Points every `step` px along a lane (board px), with the unit tangent there."""
+    seg = [(a, b, math.dist(a, b)) for a, b in zip(lane, lane[1:]) if math.dist(a, b) > 0.01]
+    total = sum(L for _, _, L in seg); d = offset
+    while d < total:
+        rest = d
+        for a, b, L in seg:
+            if rest <= L:
+                t = rest / L; yield (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), ((b[0] - a[0]) / L, (b[1] - a[1]) / L); break
+            rest -= L
+        d += step
+
+
+def ribbon(lanes, width, m, z, name, side=None):
+    """Flat ribbon following each (rounded) lane: one clean mesh, mitred at the bends.
+    side=-1/1 gives a thin strip on one edge only (borders, hazard lines)."""
+    for k, lane in enumerate(lanes):
+        pts = [p for i, p in enumerate(lane) if i == 0 or math.dist(p, lane[i - 1]) > 0.5]
+        verts, faces = [], []
+        for i, p in enumerate(pts):
+            a = pts[max(0, i - 1)]; b = pts[min(len(pts) - 1, i + 1)]
+            tx, ty = b[0] - a[0], b[1] - a[1]; L = math.hypot(tx, ty) or 1; tx, ty = tx / L, ty / L
+            nx, ny = -ty, tx
+            lo, hi = (-width / 2, width / 2) if side is None else ((width / 2 - 7, width / 2) if side > 0 else (-width / 2, -width / 2 + 7))
+            for o in (lo, hi):
+                v = W(p[0] + nx * o, p[1] + ny * o, z + k * 0.002); verts.append((v.x, v.y, v.z))
+            if i: faces.append((2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i))
+        me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
+        o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); me.materials.append(m)
+
+
+def noisy(name, c1, c2, scale=8.0, rough=0.6, detail=6.0, coat=0.0, emit=0.0):
+    """Material with a noise texture between two colours: wood grain, carpet pile, asphalt."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    tex = nt.nodes.new('ShaderNodeTexNoise'); tex.inputs['Scale'].default_value = scale; tex.inputs['Detail'].default_value = detail
+    ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = (*c1, 1); ramp.color_ramp.elements[1].color = (*c2, 1)
+    nt.links.new(tex.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = rough
+    if coat: b.inputs['Coat Weight'].default_value = coat
+    if emit: nt.links.new(ramp.outputs['Color'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = emit
+    return m
+
+
+def ground(m):
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0)); g = bpy.context.object; g.scale = (6.6, 9.2, 1); g.data.materials.append(m)
+
+
+def along(lane, step, offset, fn, straight=False, skip=None):
+    for p, (tx, ty) in walk(lane, step, offset):
+        if skip and skip(p): continue
+        if straight and not straight_at(lane, p): continue
+        fn(p, tx, ty, math.atan2(-ty, tx))
+
+
+def straight_at(lane, p, r=22):
+    """True when the lane runs straight within r px of p (no bend nearby)."""
+    for a, b, c in zip(lane, lane[1:], lane[2:]):
+        if math.dist(b, p) < r:
+            u = (b[0] - a[0], b[1] - a[1]); v = (c[0] - b[0], c[1] - b[1])
+            lu, lv = math.hypot(*u) or 1, math.hypot(*v) or 1
+            if (u[0] * v[0] + u[1] * v[1]) / (lu * lv) < 0.999: return False
+    return True
+
+
+def on_lane(lane, p, tol=3):
+    for a, b in zip(lane, lane[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]; L2 = dx * dx + dy * dy or 1
+        t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
+        if math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) < tol: return True
+    return False
+
+
+def rope_line(lanes, step, off, post_m, rope_m, post_r=0.035, post_h=0.4, sag=0.08, lamp_m=None, lamp_every=0):
+    """Posts on both edges of a walk with a sagging rope between them (stanchions, beach rope)."""
+    for lane in lanes:
+        for side in (-1, 1):
+            prev = None; k = 0
+            for p, (tx, ty) in walk(lane, step, step / 2):
+                q = (p[0] - ty * off * side, p[1] + tx * off * side)
+                top = W(q[0], q[1], post_h)
+                cyl(W(q[0], q[1], post_h / 2), post_r, post_h, post_m, verts=16)
+                sphere(top, post_r * 1.5, post_m, seg=12)
+                if lamp_m and lamp_every and k % lamp_every == 0: sphere(top + Vector((0, 0, post_r * 2)), post_r * 1.6, lamp_m, seg=12)
+                if prev is not None and (top - prev).length < step / 100 * 1.15 and straight_at(lane, p, step):
+                    mid = (top + prev) / 2 - Vector((0, 0, sag))
+                    tube([prev - Vector((0, 0, 0.03)), mid, top - Vector((0, 0, 0.03))], 0.014, rope_m, 'rope')
+                prev = top; k += 1
+
+
 def pad_spots(pads, m):
     for p in pads: cyl(W(*p, 0.07), 0.22, 0.02, m, verts=40, smooth=False)
 
@@ -92,10 +180,16 @@ def terraza():
     for k in range(28): cube(W(320, 50 + k * 30, 0.012), (6.0, 0.015, 0.005), seam, bevel=0)
     # Night boardwalk (art review P0): the walk is the one light, warm surface on the board,
     # edged with a pink neon rope like the other nights' emissive borders.
-    rope = mat('rope', (1.0, 0.25, 0.55), 0.4, emit=4, emit_color=(1.0, 0.25, 0.55))
-    planks = mat('planks', (0.82, 0.58, 0.32), 0.55)
-    path_strip(TERRAZA, 0.68, rope, 0.02, 'edge')
-    path_strip(TERRAZA, 0.58, planks, 0.035, 'walk')
+    # Boardwalk: real planks across the walk (three timber tones, small gaps), on dark joists,
+    # with a rope rail on wooden posts and a warm lamp every few posts.
+    joist = mat('joist', (0.035, 0.022, 0.014), 0.8)
+    ribbon(TERRAZA, 64, joist, 0.02, 'joists')
+    woods = [noisy('plank%d' % k, c1, c2, scale=40, rough=0.55) for k, (c1, c2) in enumerate([((0.62, 0.4, 0.2), (0.78, 0.55, 0.3)), ((0.55, 0.34, 0.17), (0.7, 0.47, 0.25)), ((0.7, 0.48, 0.26), (0.85, 0.63, 0.38))])]
+    for lane in TERRAZA:
+        along(lane, 12.5, 6, lambda p, tx, ty, a: cube(W(p[0], p[1], 0.045), (0.105, 0.6, 0.03), random.choice(woods), rot=(0, 0, a + random.uniform(-0.03, 0.03)), bevel=0.006))
+    post = mat('post', (0.3, 0.19, 0.1), 0.7); rope = mat('rope', (0.85, 0.75, 0.55), 0.8)
+    lantern = mat('lantern', (1.0, 0.7, 0.35), 0.3, emit=14, emit_color=(1.0, 0.68, 0.32))
+    rope_line(TERRAZA, 70, 37, post, rope, post_r=0.04, post_h=0.35, sag=0.07, lamp_m=lantern, lamp_every=4)
     # pool in the top-left pocket and a small one by the VIP cabana
     water = mat('pool', (0.0, 0.45, 0.7), 0.05, emit=1.5, emit_color=(0.0, 0.55, 0.8))
     tile = mat('pooltile', (0.85, 0.9, 0.9), 0.3)
@@ -139,30 +233,39 @@ def nave():
     seam = mat('slab', (0.04, 0.04, 0.05), 0.9)
     for k in range(1, 7): cube(W(k * 100 - 30, 450, 0.003), (0.02, 9.2, 0.004), seam, bevel=0)
     for k in range(1, 10): cube(W(320, k * 100 - 20, 0.003), (6.6, 0.02, 0.004), seam, bevel=0)
-    # path: hazard-striped edges with a magenta neon walkway
-    hazard_y = mat('hz_y', (1.0, 0.72, 0.0), 0.6); hazard_k = mat('hz_k', (0.02, 0.02, 0.02), 0.6)
-    path_strip(NAVE, 0.7, hazard_y, 0.01, 'edge')
-    walk = mat('walk', (0.25, 0.03, 0.2), 0.5)
-    path_strip(NAVE, 0.56, walk, 0.03, 'walk')
-    neon = mat('neon', (1.0, 0.1, 0.7), 0.3, emit=6, emit_color=(1.0, 0.1, 0.7))
-    path_strip(NAVE, 0.06, neon, 0.05, 'line')
-    # black hazard dashes on the yellow edge
-    for lane in NAVE:
-        for a, b in zip(lane, lane[1:]):
-            n = int(math.dist(a, b) // 28)
-            for i in range(n):
-                t = (i + 0.5) / n; x = a[0] + (b[0] - a[0]) * t; y = a[1] + (b[1] - a[1]) * t
-                cube(W(x, y, 0.02), (0.08, 0.08, 0.02), hazard_k, rot=(0, 0, math.pi / 4), bevel=0)
+    # Painted warehouse lanes: worn asphalt, black-and-yellow hazard edges and yellow chevrons
+    # that point the way. The two queues cut across in an X and share the zigzag to the VIP.
+    asphalt = noisy('asphalt', (0.06, 0.06, 0.07), (0.13, 0.13, 0.15), scale=60, rough=0.85)
+    ribbon(NAVE, 62, asphalt, 0.02, 'lane')
+    yellow = mat('hz_y', (1.0, 0.7, 0.0), 0.55); black = mat('hz_k', (0.02, 0.02, 0.02), 0.6)
+    paint = mat('paint', (1.0, 0.78, 0.1), 0.5, emit=0.6, emit_color=(1.0, 0.78, 0.1))
+    for side in (-1, 1): ribbon(NAVE, 64, yellow, 0.03, 'hazard', side=side)
+    for li, lane in enumerate(NAVE):
+        shared = (lambda p: on_lane(NAVE[0], p)) if li else None
+        for side in (-1, 1):
+            def dash(p, tx, ty, a, side=side):
+                q = (p[0] - ty * 28.5 * side, p[1] + tx * 28.5 * side)
+                cube(W(q[0], q[1], 0.045), (0.07, 0.075, 0.012), black, rot=(0, 0, a + 0.6), bevel=0)
+            along(lane, 16, 8, dash, straight=True, skip=shared)
+        def chevron(p, tx, ty, a):
+            for sgn in (-1, 1):
+                q = (p[0] - tx * 6 + (-ty) * 9 * sgn, p[1] - ty * 6 + tx * 9 * sgn)
+                cube(W(q[0], q[1], 0.05), (0.2, 0.05, 0.01), paint, rot=(0, 0, a + sgn * 0.7), bevel=0)
+        along(lane, 130, 60, chevron, skip=(lambda p: on_lane(NAVE[0], p)) if lane is not NAVE[0] else None)
+    # oil stains and tyre marks on the concrete
+    oil = mat('oil', (0.035, 0.035, 0.04), 0.5)
+    for x, y in [(610, 380), (30, 330), (470, 880), (40, 420), (600, 760), (330, 110)]:
+        cyl(W(x, y, 0.006), random.uniform(0.15, 0.3), 0.004, oil, verts=32)
     # two roller doors at the top, crates and speaker stacks
     door = mat('door', (0.3, 0.32, 0.36), 0.4, 0.8)
     for x in (40, 600):
         cube(W(x, 40, 0.5), (1.4, 0.3, 1.0), door, bevel=0.02)
         for k in range(6): cube(W(x, 40, 0.15 + k * 0.15), (1.42, 0.32, 0.02), seam, bevel=0)
     crate = mat('crate', (0.35, 0.25, 0.12), 0.7); crate2 = mat('crate2', (0.1, 0.35, 0.45), 0.5, 0.4)
-    for (x, y, m, h) in [(40, 860, crate, 0.6), (95, 870, crate2, 0.45), (610, 600, crate, 0.5), (610, 660, crate2, 0.7), (450, 400, crate, 0.4), (620, 880, crate2, 0.6)]:
+    for (x, y, m, h) in [(30, 880, crate, 0.6), (85, 885, crate2, 0.45), (615, 470, crate, 0.5), (615, 530, crate2, 0.7), (25, 560, crate, 0.4), (610, 880, crate2, 0.6), (560, 880, crate, 0.4)]:
         cube(W(x, y, h / 2), (0.5, 0.5, h), m, rot=(0, 0, random.uniform(-0.3, 0.3)), bevel=0.03)
     box = mat('stack', (0.03, 0.03, 0.035), 0.5); cone = mat('stackcone', (0.12, 0.12, 0.13), 0.4, 0.5)
-    for x, y in [(320, 240), (200, 880)]:
+    for x, y in [(30, 230), (610, 230)]:
         cube(W(x, y, 0.5), (0.8, 0.55, 1.0), box, bevel=0.03)
         cyl(W(x, y, 1.02), 0.22, 0.04, cone)
     # No laser beams: at phone size they read as part of the path (expert review).
@@ -175,8 +278,6 @@ def nave():
     bpy.ops.render.render(write_still=True); print('wrote nave')
 
 
-CLUB = [[(90, -30), (90, 150), (360, 150), (360, 320), (130, 320), (130, 500), (520, 500), (520, 670), (200, 670), (200, 820), (560, 820), (560, 940)]]
-PADS['club'] = [(150, 90), (250, 235), (410, 260), (190, 440), (460, 450), (330, 585), (460, 610), (570, 610), (420, 760), (250, 750), (380, 880), (510, 750)]
 
 
 def club():
@@ -189,19 +290,20 @@ def club():
     seam = mat('clubseam', (0.015, 0.012, 0.02), 0.8)
     for k in range(1, 9): cube(W(k * 80 - 20, 450, 0.003), (0.012, 9.2, 0.004), seam, bevel=0)
     for k in range(1, 12): cube(W(320, k * 80 - 10, 0.003), (6.6, 0.012, 0.004), seam, bevel=0)
-    gold = mat('stanchion', (1.0, 0.7, 0.15), 0.3, emit=3.5, emit_color=(1.0, 0.68, 0.15))
-    carpet = mat('carpet', (0.62, 0.04, 0.12), 0.85)
-    path_strip(CLUB, 0.68, gold, 0.01, 'edge')
-    path_strip(CLUB, 0.58, carpet, 0.03, 'walk')
-    # brass posts with velvet rope along the outer side of the carpet every so often
-    post = mat('post', (0.95, 0.62, 0.22), 0.18, 1.0)
-    for lane in CLUB:
-        for a, b in zip(lane, lane[1:]):
-            n = int(math.dist(a, b) // 90)
-            for i in range(1, n):
-                t = i / n; x = a[0] + (b[0] - a[0]) * t; y = a[1] + (b[1] - a[1]) * t
-                dx, dy = (0, 36) if abs(b[0] - a[0]) > abs(b[1] - a[1]) else (36, 0)
-                for sgn in (-1, 1): cyl(W(x + dx * sgn, y + dy * sgn, 0.25), 0.035, 0.5, post)
+    # Dance floor: dim LED tiles in club colours under everything.
+    for gx in range(8):
+        for gy in range(12):
+            if random.random() < 0.3:
+                c = random.choice([(1.0, 0.2, 0.6), (0.2, 0.8, 1.0), (0.6, 0.3, 1.0)])
+                dark = tuple(v * 0.08 for v in c)
+                cube(W(gx * 80 + 20, gy * 80 + 30, 0.004), (0.72, 0.72, 0.004), mat('led%d%d' % (gx, gy), dark, 0.35, emit=random.choice([0.08, 0.15]), emit_color=c), bevel=0)
+    # Red carpet with real pile, a brass trim on both edges and stanchions with velvet rope.
+    carpet = noisy('carpet', (0.42, 0.015, 0.06), (0.66, 0.05, 0.12), scale=90, rough=0.9, detail=8)
+    ribbon(CLUB, 54, carpet, 0.03, 'carpet')
+    brass = mat('brass', (0.95, 0.66, 0.25), 0.25, 1.0)
+    for side in (-1, 1): ribbon(CLUB, 62, brass, 0.032, 'trim', side=side)
+    post = mat('post', (0.95, 0.66, 0.25), 0.15, 1.0); velvet = mat('velvet', (0.5, 0.0, 0.08), 0.6)
+    rope_line(CLUB, 80, 40, post, velvet, post_r=0.03, post_h=0.45, sag=0.1)
     # DJ booth top right: deck with two glowing platters and a mixer
     booth = mat('booth', (0.06, 0.06, 0.08), 0.4, 0.3); plat = mat('platter', (0.02, 0.02, 0.02), 0.2)
     ring = mat('platring', (0.2, 0.9, 1.0), 0.3, emit=6, emit_color=(0.2, 0.9, 1.0))

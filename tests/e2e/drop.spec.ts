@@ -104,7 +104,7 @@ test('the common lobby picks the night, the game uses it and the menu comes back
   const game = page.locator('.drop-game')
   await expect(game).toHaveAttribute('data-phase', 'build')
   await expect(game).toHaveAttribute('data-lives', '10')
-  await expect(game).toHaveAttribute('data-money', '110')
+  await expect(game).toHaveAttribute('data-money', '200')
   await page.keyboard.press('Escape')
   await expect(game).toHaveAttribute('data-phase', 'paused')
   await page.getByRole('button', { name: 'DEJAR LA NOCHE Y VOLVER AL MENÚ' }).click()

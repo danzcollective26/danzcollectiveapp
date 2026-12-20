@@ -15,7 +15,7 @@ export type DropDifficulty = 'tranquila' | 'normal' | 'lleno'
 export const DIFFICULTIES: Record<DropDifficulty, { name: string; badge: string; note: string; lives: number; money: number; hp: number; buildMs: number; bonus: number; speed: number }> = {
   tranquila: { name: 'NOCHE TRANQUILA', badge: 'PARA EMPEZAR', note: 'Más aforo, más caja y colados más blandos.', lives: 20, money: 140, hp: .8, buildMs: 9000, bonus: 1.2, speed: 1.35 },
   normal: { name: 'NOCHE DE SÁBADO', badge: 'LA DE SIEMPRE', note: 'El aforo justo y diez oleadas que aprietan.', lives: 15, money: 110, hp: .92, buildMs: 7000, bonus: 1, speed: 1 },
-  lleno: { name: 'LLENO TOTAL', badge: 'SOLO PARA PORTEROS', note: 'Menos aforo, menos montaje y colados duros.', lives: 10, money: 110, hp: 1.45, buildMs: 6000, bonus: .9, speed: 1 },
+  lleno: { name: 'LLENO TOTAL', badge: 'SOLO PARA PORTEROS', note: 'Menos aforo, menos montaje y colados duros.', lives: 10, money: 200, hp: 1.25, buildMs: 6000, bonus: .9, speed: 1 },
 }
 /** One-frame notifications for juice (floaters, flashes, sounds). Not part of the rules. */
 export type DropEvent = { kind: 'kill'; x: number; y: number; amount: number; type: EnemyType } | { kind: 'leak'; bite: number } | { kind: 'wave'; wave: number } | { kind: 'clear'; bonus: number } | { kind: 'won' } | { kind: 'lost' } | { kind: 'mike' } | { kind: 'boss' }
@@ -85,22 +85,41 @@ export function pointAt(distance: number, path: readonly Point[] = PATH): Point 
  */
 export type DropMap = { name: string; note: string; floor: string; lanes: Point[][]; pads: Point[]; doors: Point[]; vip: Point }
 const pts = (list: [number, number][]) => list.map(([x, y]) => ({ x, y }))
-const NAVE_SHARED: [number, number][] = [[320, 420], [320, 560], [120, 560], [120, 720], [520, 720], [520, 830], [320, 830], [320, 940]]
+/**
+ * Rounds every corner of a lane with a short arc (radius r, 6 steps), so the walk reads as a
+ * real path and enemies glide round bends instead of snapping 90°. The floors are rendered
+ * from these same rounded lanes (scripts/drop-art/drop_floors.py reads them as JSON).
+ */
+export function rounded(points: Point[], r = 46): Point[] {
+  const out: Point[] = [points[0]]
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i - 1], p = points[i], b = points[i + 1]
+    const la = Math.hypot(p.x - a.x, p.y - a.y), lb = Math.hypot(b.x - p.x, b.y - p.y)
+    const k = Math.min(r, la / 2, lb / 2)
+    const s = { x: p.x + (a.x - p.x) * k / la, y: p.y + (a.y - p.y) * k / la }, e = { x: p.x + (b.x - p.x) * k / lb, y: p.y + (b.y - p.y) * k / lb }
+    for (let t = 0; t <= 6; t++) { const u = t / 6, v = 1 - u; out.push({ x: v * v * s.x + 2 * v * u * p.x + u * u * e.x, y: v * v * s.y + 2 * v * u * p.y + u * u * e.y }) }
+  }
+  out.push(points[points.length - 1])
+  return out.filter((q, i) => i === 0 || Math.hypot(q.x - out[i - 1].x, q.y - out[i - 1].y) > .01)
+}
+const lane = (list: [number, number][]) => rounded(pts(list))
+// LA NAVE: two queues cut diagonally across the warehouse, cross in an X, meet again and zigzag to the VIP.
+const NAVE_SHARED: [number, number][] = [[320, 420], [320, 490], [90, 490], [90, 600], [550, 600], [550, 710], [90, 710], [90, 820], [320, 820], [320, 940]]
 export const MAPS: Record<DropDifficulty, DropMap> = {
   tranquila: {
     name: 'LA TERRAZA', note: 'Pasarela en espiral hasta la cabaña VIP: largo camino, mucho tiempo para frenarlos.', floor: 'floor-terraza',
-    lanes: [pts([[-30, 90], [580, 90], [580, 820], [70, 820], [70, 240], [440, 240], [440, 670], [210, 670], [210, 400], [320, 400]])],
+    lanes: [lane([[-30, 90], [580, 90], [580, 820], [70, 820], [70, 240], [440, 240], [440, 670], [210, 670], [210, 400], [320, 400]])],
     pads: pts([[160, 590], [160, 490], [530, 600], [530, 370], [490, 490], [530, 720], [530, 190], [370, 720], [120, 720], [490, 280], [390, 340], [370, 190]]),
     doors: pts([[60, 56]]), vip: { x: 320, y: 380 },
   },
   normal: {
     name: 'EL CLUB', note: 'La alfombra roja de siempre, de la puerta a la zona VIP.', floor: 'floor',
-    lanes: [PATH], pads: PADS, doors: pts([[90, 44]]), vip: { x: 560, y: 838 },
+    lanes: [rounded(PATH)], pads: PADS, doors: pts([[90, 44]]), vip: { x: 560, y: 838 },
   },
   lleno: {
-    name: 'LA NAVE', note: 'Dos puertas a la vez: las colas se juntan a mitad de la nave.', floor: 'floor-nave',
-    lanes: [pts([[-30, 100], [250, 100], [250, 250], [80, 250], [80, 420], ...NAVE_SHARED]), pts([[670, 100], [390, 100], [390, 250], [560, 250], [560, 420], ...NAVE_SHARED])],
-    pads: pts([[420, 780], [210, 630], [240, 510], [320, 770], [370, 500], [300, 670], [140, 510], [70, 650], [480, 190], [170, 200], [570, 790], [510, 330]]),
+    name: 'LA NAVE', note: 'Dos puertas a la vez: las colas cruzan la nave en diagonal, se cortan en X y se juntan antes de la zona VIP.', floor: 'floor-nave',
+    lanes: [lane([[-30, 75], [110, 75], [110, 150], [530, 330], [530, 400], ...NAVE_SHARED]), lane([[670, 75], [530, 75], [530, 150], [110, 330], [110, 400], ...NAVE_SHARED])],
+    pads: pts([[190, 545], [430, 545], [200, 655], [440, 655], [190, 765], [430, 765], [320, 190], [320, 300], [210, 880], [400, 875], [200, 125], [440, 125]]),
     doors: pts([[70, 66], [570, 66]]), vip: { x: 320, y: 880 },
   },
 }
@@ -229,7 +248,7 @@ function beginWave(s: DropState): DropState {
 }
 /** Mike as a hero (block 4): every use levels him up to 3. Level n stuns for 2.5 s + 0.75 s per extra level and hits for 3n. */
 export const MIKE_MAX_LEVEL = 3
-export function mikePower(level: number) { const n = Math.max(1, Math.min(MIKE_MAX_LEVEL, level)); return { stunMs: MIKE_MS + (n - 1) * 750, damage: 3 * n, share: .1 + (n - 1) * .05, push: 70 + (n - 1) * 25 } }
+export function mikePower(level: number) { const n = Math.max(1, Math.min(MIKE_MAX_LEVEL, level)); return { stunMs: MIKE_MS + (n - 1) * 500, damage: 3 * n, share: .1 + (n - 1) * .05, push: 50 + (n - 1) * 20 } }
 /** Charge Mike needs at each level: 15, 25, 40 (a hippie charges half). Late Mikes are rare and earned. */
 const MIKE_NEEDS = [MIKE_FULL, 30, 50]
 export const mikeNeed = (level: number) => MIKE_NEEDS[Math.max(1, Math.min(MIKE_MAX_LEVEL, level)) - 1]
