@@ -5,7 +5,7 @@ import SelectionReel from './SelectionReel'
 import { useMusicAccess } from '../music/useMusicAccess'
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { GrooveAudio } from './GrooveAudio'
-import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, GROOVE_DROP, grooveDrop, grooveMedal, SCRATCH_PATTERNS, scratchNextFirst, scratchWarmup, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, saveGrooveRecord, swipeGroove, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_ARROWS, SWIPE_NAMES, SWIPE_RECEPTOR_Y, PAD_SPEED, type SwipeDirection, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
+import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, GROOVE_DROP, GROOVE_MEDALS, grooveDrop, grooveMedal, SCRATCH_PATTERNS, scratchNextFirst, scratchWarmup, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, saveGrooveRecord, swipeGroove, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_ARROWS, SWIPE_NAMES, SWIPE_RECEPTOR_Y, PAD_SPEED, type SwipeDirection, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
 import { GrooveMusic, GROOVE_MUSIC_CHOICES, GROOVE_MUSIC_KEY, grooveSong, readGrooveMusic, type GrooveMusicStatus } from './grooveMusic'
 import { useGameScreen } from './useGameScreen'
 import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from './groovePreferences'
@@ -128,7 +128,7 @@ function resultStats(game: GrooveState): [string, string][] {
 }
 /** One concrete next target, so the player wants another run. */
 function nextGoal(game: GrooveState) {
-  const [gold, silver, bronze] = game.mode === 'cut' ? [8000, 4000, 1500] : [14000, 8000, 3000]
+  const [gold, silver, bronze] = GROOVE_MEDALS[game.mode]
   const missing = (target: number, name: string) => `TE FALTAN ${(target - game.score).toLocaleString('es-ES')} PARA ${name}`
   if (game.score < bronze) return missing(bronze, 'BRONCE')
   if (game.score < silver) return missing(silver, 'PLATA')
@@ -496,7 +496,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {fever && <g className="gn-fever" pointerEvents="none"><rect x="9" y="9" width="622" height="742" rx="10" fill="none" stroke="#f0a64a" strokeWidth="6" opacity={calm ? .7 : .4 + .55 * (1 - beatPhase)}/><text x="608" y="102" textAnchor="end" fill="#ffd27a" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900" letterSpacing="2">FEVER ×4</text></g>}
           {/* One slim brass strip: phase name, session progress with the three phase marks, and the lives on the right. */}
           <rect x="24" y="18" width="592" height="44" rx="12" fill="#2a1206" opacity=".78" stroke="#7a4520" strokeWidth="2"/>
-          <text x="46" y="40" fill="#fff3dc" fontSize="14" fontWeight="900" letterSpacing="3">{STAGES[stage - 1]}</text>
+          <text x="46" y="42" fill="#fff3dc" fontSize="19" fontWeight="900" letterSpacing="2">{STAGES[stage - 1]}</text>
           <path d="M46 52H440" stroke="#ffffff" strokeOpacity=".14" strokeWidth="4" strokeLinecap="round"/><path d={`M46 52H${46 + progress * 3.94}`} stroke="url(#gn-progress)" strokeWidth="4" strokeLinecap="round"/>
           {[1, 2].map(k => <rect key={k} x={46 + k * 131.3 - 1.5} y="47" width="3" height="10" rx="1.5" fill={stage > k ? '#ffd27a' : '#7a4520'}/>)}
           

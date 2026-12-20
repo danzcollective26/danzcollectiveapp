@@ -166,7 +166,7 @@ test('scratch is a dance pad: early swipes wait, and swiping each arrow on its p
     if (i < 3) await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', String(i + 1))
   }
   await expect(page.locator('.gn-scratch')).toHaveCount(0)
-  await expect(page.getByTestId('groove-score')).toHaveText('00500')
+  await expect(page.getByTestId('groove-score')).toHaveText('00700')
   await expect(page.getByRole('status').filter({ hasText: 'FRASE COMPLETA' })).toBeVisible()
 })
 test('a wrong arrow does not advance, and a missed warm-up arrow costs no life', async ({ page }) => {
@@ -181,8 +181,9 @@ test('a wrong arrow does not advance, and a missed warm-up arrow costs no life',
   await swipe(page, dir)
   await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '1')
   // Warm-up phrases keep a ±300 ms window, so the second arrow expires 800 ms after the first pulse.
+  // Score: first phrase 700 (4 arrows × 100 + bonus 300) plus the one arrow of this phrase (100).
   await page.clock.runFor(1500)
-  await expect(page.getByTestId('groove-score')).toHaveText('00500')
+  await expect(page.getByTestId('groove-score')).toHaveText('00800')
   await expect(page.getByRole('status').filter({ hasText: 'SE ESCAPÓ LA FLECHA' })).toBeVisible()
   await expect(page.locator('.gn-board')).toHaveAttribute('aria-label', /5 vidas/)
 })
@@ -291,7 +292,7 @@ test('changing modes starts the selected challenge and keeps each local record s
   await start(page)
   await expect(page.locator('.gn-vinyl')).toHaveCount(0)
   await keyboardPhrase(page)
-  await expect(page.getByTestId('groove-score')).toHaveText('00500')
+  await expect(page.getByTestId('groove-score')).toHaveText('00700')
   await page.getByRole('button', { name: 'SALIR DEL JUEGO ↗', exact: true }).click()
   await page.locator('.arcade-choice').filter({hasText:'GROOVE NINJA'}).click()
   await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()

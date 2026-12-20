@@ -203,3 +203,4 @@
 .gn-score-bump{display:inline-block;animation:gn-score-bump .25s ease-out}
 @keyframes gn-score-bump{0%{transform:scale(1.15);color:#fff3dc}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.gn-score-bump{animation:none}}
+.gn-overlay>strong{font-weight:400;letter-spacing:.01em;padding:0 .08em}

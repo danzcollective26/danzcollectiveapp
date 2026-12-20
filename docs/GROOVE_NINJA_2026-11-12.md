@@ -73,5 +73,6 @@ Petición del propietario: «mejorar gráficamente Groove Ninja; el modo Scratch
 - **Tablero plano (19/12)**: fondo `dojo-board-flat.webp` con tablas rectas (antes en abanico) y luz pareja; viñeteado más suave.
 - **Sin neón y discos sin lavado (19/12)**: secuencias, fases 2–3, fever y calentamiento en latón, ámbar y cobre; textos de Scratch sin pisar el título; vinilo negro con brillo suave en vez de reflejo blanco.
 - **Vuelta con experto (20/12)**: discos que giran planos, sin restos fríos (armas, aro, confeti, luces), marcas de Scratch fijas entre frases, un solo juicio, textos de ayuda solo al aprender, rotura en gris cálido, esquirlas en el modo sin 3D y Destrucción sin BOOM encima de los puntos.
+- **Plan 8–9 (20/12)**: paleta cálida completa, corte hasta abajo, AL BEAT ×1,5, Scratch por flecha y sin huecos, sonido en capas, DROP final, resultado con objetivos, Anton, franja de fase con vidas, rotura en zigzag, puntos que vuelan y bombillas al beat. Medallas Scratch 32k/18k/7k.
 
 Sin dependencias nuevas, DANZPOINTS, pagos ni cambios en portadas aprobadas. Assets precacheados para el ensayo sin conexión (~400 KB en total).
