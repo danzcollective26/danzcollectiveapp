@@ -165,7 +165,7 @@ export function saleMultiplier(level: number): number {
 }
 
 export function tourMultiplier(tours: number): number {
-  return 1 + tours * 0.3
+  return 1 + tours * 0.25
 }
 
 /** Siguiente hito ×2 de un puesto, o null si ya los tiene todos. */
@@ -499,7 +499,7 @@ export function guideStep(state: IdleState, meta: Meta, selected: string): Guide
   const upgraded = Object.values(state.stations).some((p) => p.unlocked && p.level > 1)
   if (upgraded) {
     // último paso, sin tapar nada: la primera puerta
-    if (!state.stations.fashion?.unlocked && (state.stations.music?.level ?? 0) < 8) return { step: 4, target: "goal", text: "Sube Música a Nv 8: se abre Moda" }
+    if (!state.stations.fashion?.unlocked && (state.stations.music?.level ?? 0) < 6) return { step: 4, target: "goal", text: "Sube Música a Nv 6: se abre Moda" }
     return null
   }
   const goods = state.goods?.length ?? 0

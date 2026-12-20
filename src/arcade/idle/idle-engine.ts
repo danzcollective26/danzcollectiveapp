@@ -148,10 +148,10 @@ export function createInitialState(config: IdleConfig = IDLE_CONFIG): IdleState 
 }
 
 export function levelCost(station: StationConfig, level: number): number {
-  // Barato al principio y cada vez más caro (×1,075 por nivel), como los idle del sector:
+  // Barato al principio y cada vez más caro (×1,076 por nivel), como los idle del sector:
   // ajustado con scripts/sim-idle-studio.ts para que la primera gira llegue hacia la hora y media.
   const lv = Math.max(1, level)
-  return Math.max(1, Math.round(station.baseCost * 0.4 * lv * Math.pow(1.075, lv - 1)))
+  return Math.max(1, Math.round(station.baseCost * 0.4 * lv * Math.pow(1.076, lv - 1)))
 }
 
 export function jobPayout(config: IdleConfig, stationId: string, level: number): number {

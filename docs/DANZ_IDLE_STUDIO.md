@@ -228,3 +228,11 @@ Lista del experto para pasar de 7,5 a 8,5–9, toda aplicada:
 6. **Gira clara.** El objetivo dice «A N niveles de la gira» desde el Nv 50; el modal enseña ventas antes → después, la regla del local y que Música arranca en Nv 6.
 7. **Primeros minutos.** Paso 4/4 de la guía: «Sube Música a Nv 8: se abre Moda» (sin bloquear avisos). La primera rata de tu vida llega a los 3 minutos.
 8. **Lectura.** Más contraste en la colección y en los puestos cerrados; etiquetas del mundo que no se cortan bajo paneles.
+
+### Ajustes tras la nota 8,3
+
+- Puertas más seguidas: Moda abre con Música Nv 6 (min 3), Vídeo con Moda Nv 6, Los Primos con Vídeo Nv 6 y Sello con Los Primos Nv 6. Coste ×1,076; gira +0,25 por vuelta. Simulación: gira 1 en 68 min (hueco máx. 5 min), gira 2 en 46, gira 4 en 38. Test: Moda ≤ 5 min y gira 2 en 45–60.
+- Ficha plegada en móvil: sin rótulo y con el nivel debajo del nombre, sin cortes; objetivo plegado a dos líneas en pantallas de 360.
+- Las cifras por puesto dicen «/min a tope» y la del HUD explica que es la media de los últimos 3 minutos.
+- Bocadillos de Taro sin asteriscos.
+- Rendimiento (Chromium sin GPU, 360×640 a 2×): el trabajo de dibujo en JS es ~1,3 ms por fotograma; los ~49 fps vienen del rasterizado por software del contenedor. Falta medirlo en un móvil real.

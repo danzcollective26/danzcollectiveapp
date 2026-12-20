@@ -955,7 +955,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     const support = !PRODUCERS.has(station.id) && station.id !== "envios"
     const r0 = PRODUCERS.has(station.id) ? stationRate(state, meta, station.id, level) : 0
     const r1 = PRODUCERS.has(station.id) ? stationRate(state, meta, station.id, to) : 0
-    if (r1 > r0) gains.push({ icon: "coin", label: "Al minuto", from: fmt(r0), to: fmt(r1) })
+    if (r1 > r0) gains.push({ icon: "coin", label: "A tope/min", from: fmt(r0), to: fmt(r1) })
     // en los que fabrican, el ritmo ya incluye el tiempo; si no sube, lo que cuenta es el siguiente hito
     else if (!PRODUCERS.has(station.id) && d1 < d0 && !support) gains.push({ icon: "bolt", label: "Tiempo", from: secs(d0), to: secs(d1) })
     if (PRODUCERS.has(station.id) && stationMultiplier(to) > stationMultiplier(level)) gains.push({ icon: "coin", label: "Ventas", from: `×${stationMultiplier(level)}`, to: `×${stationMultiplier(to)}` })
@@ -1178,7 +1178,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
               </span>
             )}
             <i className="hs-coin" aria-hidden="true" />
-            <span className="hs-stat-text"><strong ref={(el) => { coinRef.current = el }}>{fmt(shown)}</strong><span className={`hs-stat-label ${rate > 0 ? "is-rate" : ""}`}>{rate > 0 ? `+${fmt(rate)}/min` : "LOOPS"}</span></span>
+            <span className="hs-stat-text"><strong ref={(el) => { coinRef.current = el }}>{fmt(shown)}</strong><span className={`hs-stat-label ${rate > 0 ? "is-rate" : ""}`} title={rate > 0 ? "Lo que has ganado de media en los últimos 3 minutos" : undefined}>{rate > 0 ? `+${fmt(rate)}/min` : "LOOPS"}</span></span>
           </div>
           <div className={`hs-stat ${goods >= SHELF_LIMIT ? "is-full" : ""}`} aria-label={`Estante ${goods} de ${SHELF_LIMIT}`}>
             <i className="hs-box" aria-hidden="true" />
@@ -1399,7 +1399,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                         ) : (
                           <span>{noteFrom(unlockHint(IDLE_CONFIG, item)).sub ?? unlockHint(IDLE_CONFIG, item)}</span>
                         )}
-                        {broken ? <span className="is-bad">Roto · arreglar 20</span> : busy ? <span className="is-busy">Trabajando</span> : isOpen && PRODUCERS.has(item.id) ? <span className="hs-row-rate"><PixelIcon name="coin" size={11} />{fmt(stationRate(state, meta, item.id, lv))}/min{(() => { const at = nextMilestone(lv); return at && at - lv <= 3 ? <em className="hs-row-mile">×2 en {at - lv} {at - lv === 1 ? "nivel" : "niveles"}</em> : null })()}</span> : null}
+                        {broken ? <span className="is-bad">Roto · arreglar 20</span> : busy ? <span className="is-busy">Trabajando</span> : isOpen && PRODUCERS.has(item.id) ? <span className="hs-row-rate"><PixelIcon name="coin" size={11} />{fmt(stationRate(state, meta, item.id, lv))}/min a tope{(() => { const at = nextMilestone(lv); return at && at - lv <= 3 ? <em className="hs-row-mile">×2 en {at - lv} {at - lv === 1 ? "nivel" : "niveles"}</em> : null })()}</span> : null}
                       </span>
                       {isOpen ? <span className={`hs-row-cost ${ready ? "is-ready" : ""}`}>{top ? "MÁX" : <><PixelIcon name="coin" size={13} />{fmt(price)}</>}</span> : null}
                     </button>

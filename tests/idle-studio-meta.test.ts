@@ -31,8 +31,8 @@ test("vender en Envíos suma el ×2, el +2 % por nivel y la gira", () => {
   // USB vale 5: ×2 del hito 10 y +18 % por los 9 niveles → 11,8, es decir 7 de extra
   assert.equal(saleMultiplier(10), 2 * 1.18)
   assert.equal(packBonus(goods, state, createMeta(0)), 7)
-  assert.equal(packBonus(goods, state, { ...createMeta(0), tours: 2 }), 14)
-  assert.equal(tourMultiplier(2), 1.6)
+  assert.equal(packBonus(goods, state, { ...createMeta(0), tours: 2 }), 13)
+  assert.equal(tourMultiplier(2), 1.5)
 })
 
 test("tareas del día: tres, se avanzan y se cobran una vez", () => {
@@ -89,7 +89,7 @@ test("la primera partida guiada: grabar, cobrar, mejorar, abrir Moda y luego des
   assert.equal(guideStep(paid, meta, "envios")?.target, "goal")
   const grown = { ...paid, stations: { ...paid.stations, music: { ...paid.stations.music!, level: 2 } } }
   assert.equal(guideStep(grown, meta, "music")?.step, 4)
-  const moda = { ...grown, stations: { ...grown.stations, music: { ...grown.stations.music!, level: 8 }, fashion: { ...grown.stations.fashion!, unlocked: true, level: 3 } } }
+  const moda = { ...grown, stations: { ...grown.stations, music: { ...grown.stations.music!, level: 6 }, fashion: { ...grown.stations.fashion!, unlocked: true, level: 3 } } }
   assert.equal(guideStep(moda, meta, "music"), null)
   assert.equal(guideStep(fresh, { ...meta, guided: true }, "music"), null)
 })

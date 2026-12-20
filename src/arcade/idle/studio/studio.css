@@ -417,3 +417,13 @@
 .hs-collection li small{font-size:11px}
 .hs-list button.is-locked strong{color:#c9c4cf}
 .hs-list button.is-locked span{color:#a29dab}
+/* ficha plegada: nombre y nivel en dos líneas, sin cortar, en cualquier ancho de móvil */
+@media (max-width:520px){
+  .hs-card.is-folded .hs-kicker{display:none}
+  .hs-card.is-folded h2{font-size:17px;white-space:normal}
+  .hs-card.is-folded h2 small{display:block;font-size:12px}
+}
+/* objetivo plegado en pantallas estrechas: hasta dos líneas antes de cortar */
+@media (max-width:380px){
+  .hs-goal.is-compact .hs-goal-main strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:12px}
+}

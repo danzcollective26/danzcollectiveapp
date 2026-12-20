@@ -63,9 +63,11 @@ test("cada local cambia una regla y las giras siguen un ritmo razonable", async 
   const second = simulate(300, { tours: 1 }).marks.GIRA ?? Infinity
   const fourth = simulate(300, { tours: 3 }).marks.GIRA ?? Infinity
   assert.ok(first >= 60 && first <= 85, `gira 1: ${first} min`)
-  assert.ok(second >= 40 && second <= 60, `gira 2: ${second} min`)
+  assert.ok(second >= 45 && second <= 60, `gira 2: ${second} min`)
   assert.ok(fourth >= 25, `gira 4: ${fourth} min`)
-  assert.ok(simulate(300).longestGap <= 5, "ningún hueco de más de 5 min sin nada nuevo")
+  const run = simulate(300)
+  assert.ok(run.longestGap <= 5, "ningún hueco de más de 5 min sin nada nuevo")
+  assert.ok((run.marks["abre Moda"] ?? Infinity) <= 5, `Moda abre a los ${run.marks["abre Moda"]} min`)
 })
 
 test("ruta de giras: 4 locales sellados y 12 recuerdos dan la pared de oro", async () => {
