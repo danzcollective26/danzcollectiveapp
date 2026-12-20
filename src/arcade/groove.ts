@@ -2,12 +2,14 @@ export const GROOVE_DURATION = 60_000
 export const GROOVE_BEAT = 500
 export const GROOVE_VINYLS = ['CUT 01', 'CUT 02', 'CUT 03', 'CUT 04'] as const
 export const GROOVE_COLORS = ['#d9ff6b', '#ff789f', '#ba9efa', '#8dd8c8'] as const
+/** Warm enamel per pad direction (matches the 3D arrows): Scratch sparks use these, never the label pastels. */
+export const SCRATCH_ENAMEL = { left: '#e39a2e', down: '#b5482f', up: '#efe2c0', right: '#8c9a3a' } as const
 export type GrooveMode = 'cut' | 'scratch'
 export type GrooveWeapon = 'katana' | 'twin' | 'needle'
 export const GROOVE_WEAPONS = {
-  katana: { name: 'KATANA', detail: 'EQUILIBRADA', radius: 61, hazard: 45, points: 100, color: '#9cf6ff' },
-  twin: { name: 'DOBLE FILO', detail: 'MÁS ALCANCE', radius: 84, hazard: 68, points: 80, color: '#ffafdc' },
-  needle: { name: 'AGUJA', detail: 'PRECISIÓN +25%', radius: 43, hazard: 36, points: 125, color: '#f7da81' },
+  katana: { name: 'KATANA', detail: 'EQUILIBRADA', radius: 61, hazard: 45, points: 100, color: '#e8a13a' },
+  twin: { name: 'DOBLE FILO', detail: 'MÁS ALCANCE', radius: 84, hazard: 68, points: 80, color: '#d9824a' },
+  needle: { name: 'AGUJA', detail: 'PRECISIÓN +25%', radius: 43, hazard: 36, points: 125, color: '#f0c86a' },
 } as const
 export type GrooveSpecial = 'normal' | 'gold' | 'freeze' | 'arrow' | 'combo' | 'split'
 export type GroovePoint = { x: number; y: number }
@@ -321,7 +323,7 @@ export function swipeGroove(previous: GrooveState, dir: SwipeDirection): GrooveS
   if (perfect) { scratch.perfect++; state.perfects++ }
   // Early/late feedback teaches the player which way to correct; scoring is unchanged.
   state.judgement = perfect ? 'PERFECTO' : timing < 0 ? 'BIEN · PRONTO' : 'BIEN · TARDE'
-  spark(state, { x: SWIPE_COLUMNS[dir], y: SWIPE_RECEPTOR_Y }, GROOVE_COLORS[SWIPE_DIRECTIONS.indexOf(dir)], perfect ? 'PERFECTO' : 'BIEN')
+  spark(state, { x: SWIPE_COLUMNS[dir], y: SWIPE_RECEPTOR_Y }, SCRATCH_ENAMEL[dir], perfect ? 'PERFECTO' : 'BIEN')
   // Points are awarded for a complete phrase, so random partial gestures cannot farm a record.
   if (scratch.turns === steps.length) {
     const points = reward(state, 200 + scratch.perfect * 75); state.scratches++; state.scratch = null

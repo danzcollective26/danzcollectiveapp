@@ -189,7 +189,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   }
   strip(0xffe6c4, 2.6, -4, 6, 7, 9, 2.2)
   strip(0xfff4e6, 1.6, 7, 2, 6, 1.4, 8)
-  strip(0x9fd4ff, 1.2, 3, -6, 5, 8, 1.2)
+  strip(0xffc890, .6, 3, -6, 5, 8, 1.2)
   strip(0xffb36b, .35, 0, 0, -8, 14, 14)
   const envTarget = pmrem.fromScene(studio, .02)
   scene.environment = envTarget.texture
@@ -204,7 +204,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   Object.assign(sun.shadow.camera, { left: -520, right: 520, top: 560, bottom: -560, near: 200, far: 2200 })
   sun.shadow.radius = 6; sun.shadow.bias = -.0015
   scene.add(sun, sun.target)
-  const rim = new THREE.DirectionalLight(0xa8d8ff, .9); rim.position.set(380, -200, 300); scene.add(rim)
+  const rim = new THREE.DirectionalLight(0xffd2a0, .4); rim.position.set(380, -200, 300); scene.add(rim)
 
   // Shadows fall on the wooden board (drawn by CSS behind the canvas).
   const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, H * 2), new THREE.ShadowMaterial({ opacity: .42 }))
@@ -218,8 +218,8 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     const { map, roughnessMap } = recordTextures(skin, img)
     const old = faceMats.get(skin)
     if (old) { old.map?.dispose(); old.roughnessMap?.dispose(); old.map = map; old.roughnessMap = roughnessMap; old.needsUpdate = true; return }
-    faceMats.set(skin, new THREE.MeshPhysicalMaterial({ map, roughnessMap, roughness: 1, anisotropy: skin === 'ice' ? 0 : .5, anisotropyMap: anisotropyMap(), metalness: METAL[skin] ? .85 : 0,
-      clearcoat: METAL[skin] ? .4 : .15, clearcoatRoughness: .18, specularIntensity: METAL[skin] ? 1 : .12,
+    faceMats.set(skin, new THREE.MeshPhysicalMaterial({ map, roughnessMap, roughness: 1, anisotropy: skin === 'ice' ? 0 : .2, anisotropyMap: anisotropyMap(), metalness: METAL[skin] ? .85 : 0,
+      clearcoat: METAL[skin] ? .4 : .08, clearcoatRoughness: .18, specularIntensity: METAL[skin] ? 1 : .12,
       // Black vinyl facing the key strip mirrored it whole and turned white: keep the studio as a sheen, not a mirror.
       envMapIntensity: METAL[skin] ? 1 : .4, transparent: skin === 'ice', opacity: skin === 'ice' ? .92 : 1 }))
   })
@@ -235,6 +235,8 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   }
   // Software WebGL: plain PBR (no clearcoat or anisotropy layers), much cheaper per pixel.
   if (cheap) [...faceMats.values(), ...Object.values(sideMats)].forEach(m => { m.clearcoat = 0; m.anisotropy = 0 })
+  // A snapped record shows its raw core: a warm grey break so the halves read against the dark wood.
+  const brokenMat = new THREE.MeshPhysicalMaterial({ color: 0x4a3c32, roughness: .55, clearcoat: cheap ? 0 : .3, clearcoatRoughness: .3 })
   const side = (skin: Skin) => skin === 'gold' || skin === 'ice' || skin === 'silver' || skin === 'bronze' ? sideMats[skin] : sideMats.black
   const discGeo = discShape(), halfGeo = { a: discShape('a'), b: discShape('b') }
   // Armoured records (Destrucción): a steel ring round the edge.
@@ -427,9 +429,9 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       o.scale.setScalar(item.size * (item.kind === 'speaker' ? 1 : 1.12))
       const a = calm ? item.age * .4 : item.age, k = item.spin
       if (item.kind === 'speaker') o.rotation.set(.25 * Math.sin(a * 2.1), .5 * Math.sin(a * 1.6 + 1), .18 * Math.sin(a * 3))
-      // Records tumble like thrown fruit: always readable, never edge-on.
-      else if (item.rot !== undefined) o.rotation.set(.24 * Math.sin(a * 1.7), .22 * Math.cos(a * 1.3), -item.rot * Math.PI / 180)
-      else o.rotation.set(.26 * Math.sin(a * 1.9 + k), .24 * Math.cos(a * 1.4 + k * 2), -(a * 2.3 + k * .7))
+      // Records spin flat, facing the player with a slight fixed lean: a wobbling tilt made them read as domes.
+      else if (item.rot !== undefined) o.rotation.set(-.1 + .04 * Math.sin(a * 1.7), .04 * Math.cos(a * 1.3), -item.rot * Math.PI / 180)
+      else o.rotation.set(-.1 + .04 * Math.sin(a * 1.9 + k), .04 * Math.cos(a * 1.4 + k * 2), -(a * 2.3 + k * .7))
     }
     for (const [id, entry] of live) if (!seen.has(id)) { scene.remove(entry.obj); live.delete(id) }
     for (const entry of live.values()) entry.obj.visible = !ended
@@ -439,8 +441,13 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
 
     // Dance pad.
     const scratch = game.mode === 'scratch' ? game.scratch : null
-    padGroup.visible = Boolean(scratch) && !ended
+    // The markers stay on the floor between phrases (a dance pad never vanishes); they just breathe with the beat.
+    padGroup.visible = game.mode === 'scratch' && game.status !== 'ready' && !ended
     notes.forEach(n => { n.visible = false })
+    if (!scratch && padGroup.visible) {
+      const pulse = calm ? 0 : Math.pow(1 - (game.elapsed % game.beatMs) / game.beatMs, 3)
+      for (const [dir, r] of receptors) { r.group.scale.setScalar(1 + pulse * .05); r.ghost.material = ghostMat; r.rim.material = rimMat; r.group.position.copy(world(SWIPE_COLUMNS[dir], SWIPE_RECEPTOR_Y, -14)) }
+    }
     if (scratch) {
       const pattern = SCRATCH_PATTERNS[scratch.pattern], step = pattern.steps[scratch.turns]
       const judged = game.elapsed - game.latency
@@ -502,7 +509,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       if (t < CUT_LIFE / 1000 && !cut.burst) {
         if (!h) {
           h = new THREE.Group()
-          for (const half of ['a', 'b'] as const) { const m = new THREE.Mesh(halfGeo[half], [faceMats.get(skin)!, side(skin)]); m.castShadow = true; m.name = half; h.add(m) }
+          for (const half of ['a', 'b'] as const) { const m = new THREE.Mesh(halfGeo[half], [faceMats.get(skin)!, side(skin) === sideMats.black ? brokenMat : side(skin)]); m.castShadow = true; m.name = half; h.add(m) }
           scene.add(h); halves.set(cut.id, h)
         }
         const x = cut.x + cut.vx * .6 * t, y = cut.y + (cut.vy * .4 - 140) * t + GRAVITY * .55 * t * t
@@ -537,13 +544,13 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
           const dx = Math.cos(ang) * speed + cut.vx * .4, dy = -Math.sin(ang) * speed - 120
           const px = cut.x + dx * t, py = cut.y + dy * t + GRAVITY * .5 * t * t
           // Label scraps are paper: flatter, slower spin, a little flutter; vinyl slivers spin fast and catch the light.
-          const paper = !cut.burst && i % 5 === 4
+          const paper = !cut.burst && i % 3 === 2
           const size = (10 + hash(seed + 2) * 20) * cut.size * Math.min(1, (SHARD_LIFE - t) / .25)
           v.copy(world(px + (paper ? Math.sin(t * 14 + i) * 10 : 0), py, 8 + hash(seed + 3) * 34))
           const spin = paper ? .4 : 1
           e.set(t * (4 + hash(seed + 4) * 10) * spin, t * (3 + hash(seed + 5) * 8) * spin, hash(seed + 6) * 6 + t * 5 * spin); q.setFromEuler(e)
           s.set(size, size * (paper ? 1.3 : 1), paper ? size * .25 : size)
-          col.set(cut.burst || i % 5 === 4 ? chipColor(cut.layer, cut.special) : cut.special === 'gold' ? '#c48a22' : cut.special === 'freeze' ? '#6fc0db' : '#0b0b0e')
+          col.set(cut.burst || i % 3 === 2 ? chipColor(cut.layer, cut.special) : cut.special === 'gold' ? '#c48a22' : cut.special === 'freeze' ? '#6fc0db' : '#0b0b0e')
           m4.compose(v, q, s); shards.setMatrixAt(d, m4); shards.setColorAt(d, col); d++
         }
       }
@@ -635,7 +642,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       scene.traverse(obj => { if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshBasicMaterial) obj.material.dispose() })
       ;[shieldGeo, arrowGeo, plateGeo, rimGeo, discGeo, halfGeo.a, halfGeo.b, debrisGeo, shardGeo, streakGeo, moteGeo, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
       faceMats.forEach(m => { m.map?.dispose(); m.roughnessMap?.dispose(); m.dispose() })
-      ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, streakMat, moteMat, ...[...glints.values()].map(g => g.material as THREE.Material), ...arrowMats.values(), outlineMat, plateMat, rimMat, ghostMat, hotMat, missMat, medalGlowMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
+      ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, streakMat, moteMat, ...[...glints.values()].map(g => g.material as THREE.Material), ...arrowMats.values(), outlineMat, brokenMat, plateMat, rimMat, ghostMat, hotMat, missMat, medalGlowMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
       ;[...debrisTex.values(), glowTex.gold, glowTex.red, ...Object.values(medalTex), streakTex, moteMat.map!].forEach(t => t.dispose()); sharedAniso?.dispose(); sharedAniso = null
       envTarget.dispose(); pmrem.dispose(); renderer.dispose(); el.remove()
     },

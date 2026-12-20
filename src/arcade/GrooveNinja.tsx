@@ -54,7 +54,13 @@ function PadArrow({ dir, size = 1, fill, outline = '#2a1206', ghost = false }: {
 }
 function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: boolean; solid?: boolean }) {
   const scratch = game.scratch
-  if (!scratch) return null
+  if (!scratch) {
+    // Between phrases the markers stay put and breathe with the beat, like a pad that is always on the floor.
+    if (game.mode !== 'scratch' || game.status === 'ready' || game.status === 'over' || game.status === 'complete' || solid) return null
+    const idle = calm ? 0 : Math.pow(1 - (game.elapsed % game.beatMs) / game.beatMs, 3)
+    return <g className="gn-pad-idle" pointerEvents="none">{SWIPE_DIRECTIONS.map(dir => <g key={dir} className="gn-receptor" transform={`translate(${SWIPE_COLUMNS[dir]} ${SWIPE_RECEPTOR_Y}) scale(${1 + idle * .05})`}>
+      <circle r="52" fill="#2a1206" opacity=".35"/><PadArrow dir={dir} size={1.05} fill="#f3d9b0" ghost/></g>)}</g>
+  }
   const pattern = SCRATCH_PATTERNS[scratch.pattern], step = pattern.steps[scratch.turns]
   const target = scratch.firstAt + scratchOffset(game, step.offset)
   // Judging uses elapsed − latency, so arrows land when the player hears the pulse.
@@ -85,13 +91,13 @@ function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: bool
         {!solid && <PadArrow dir={note.dir} size={current ? 1.12 : 1} fill={color(note.dir)}/>}
       </g>
     })}
-    {/* reading at the bottom, away from the climbing arrows: which way, and when */}
-    <g transform="translate(320 600)">
+    {/* reading at the bottom while learning (warm-up phrases); afterwards the lanes stay clear and the lit marker says when */}
+    {warmup && <g transform="translate(320 600)">
       <text y="-8" textAnchor="middle" fill={live ? '#ffd23f' : '#fff3dc'} stroke="#2a1206" strokeWidth="7" paintOrder="stroke" fontSize={live ? 34 : 24} fontWeight="900">{live ? `¡AHORA! ${SWIPE_ARROWS[step.dir]}` : left > 0 ? 'ESPERA A LA MARCA' : 'TARDE'}</text>
       <text y="22" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize="18" fontWeight="900" letterSpacing="2">DESLIZA {SWIPE_NAMES[step.dir]}</text>
-    </g>
+    </g>}
     {game.judgement && <text x="320" y={SWIPE_RECEPTOR_Y + 82} textAnchor="middle" fill={judgementColor} stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="26" fontWeight="900">{game.judgement}</text>}
-    <text x="320" y="652" textAnchor="middle" fill="#e0bf92" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="13" fontWeight="800" letterSpacing="1.5">SIGUIENTE: {SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)].name}</text>
+    {warmup && <text x="320" y="652" textAnchor="middle" fill="#e0bf92" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="13" fontWeight="800" letterSpacing="1.5">SIGUIENTE: {SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)].name}</text>}
   </g>
 }
 /** Fruit-Ninja style blade: a polygon that tapers from nothing at the tail to full width at the finger. */
@@ -427,7 +433,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {stage > 1 && <g className="gn-stage-beams" opacity={stage === 3 ? .2 : .12} fill={stage === 3 ? '#ff9a5a' : '#ffcf7a'}><path d="M20 0 120 0 420 650 240 650Z" transform={`rotate(${sway} 70 0)`}/><path d="M520 0 620 0 390 650 220 650Z" transform={`rotate(${-sway} 570 0)`}/></g>}
           {/* Groove v2 light show: a soft wash on every beat, stronger each stage. */}
           {running && !calm && <rect className="gn-beat-wash" width="640" height="760" fill={stage === 1 ? '#f4b650' : stage === 2 ? '#ffcf7a' : '#ff9a5a'} opacity={Math.pow(1 - beatPhase, 3) * (.025 + stage * .02)} pointerEvents="none"/>}
-          {flat && running && game.mode !== 'cut' && <g className="gn-floor-lights" pointerEvents="none">{[80, 200, 320, 440, 560].map((x, i) => <ellipse key={x} cx={x} cy="636" rx="54" ry="9" fill={GROOVE_COLORS[(i + Math.floor(game.elapsed / game.beatMs)) % 4]} opacity={calm ? .12 : .08 + (i === Math.floor(game.elapsed / game.beatMs) % 5 ? .25 * (1 - beatPhase) : 0)}/>)}</g>}
+          {flat && running && game.mode !== 'cut' && <g className="gn-floor-lights" pointerEvents="none">{[80, 200, 320, 440, 560].map((x, i) => <ellipse key={x} cx={x} cy="636" rx="54" ry="9" fill="#f0a64a" opacity={calm ? .12 : .08 + (i === Math.floor(game.elapsed / game.beatMs) % 5 ? .25 * (1 - beatPhase) : 0)}/>)}</g>}
           {game.freezeUntil > game.elapsed && !game.cutSequence && <g className="gn-freeze-effect"><rect x="19" y="80" width="602" height="575" rx="6" fill="#94edff" opacity=".14" stroke="#9eeaff" strokeWidth="4"/><text x="320" y="111" textAnchor="middle" fill="#c6f8ff" fontSize="19" fontWeight="900">❄ CÁMARA LENTA · {Math.ceil((game.freezeUntil - game.elapsed) / 1000)}s</text></g>}
           {game.mode === 'cut' && !game.cutSequence && game.freezeUntil <= game.elapsed && <text x="320" y="108" textAnchor="middle" fill="#efcf91" fontSize="16" fontWeight="900">{game.golds >= 3 ? '✓ RETO DORADO COMPLETO +750' : `RETO: 3 DORADOS · ${game.golds}/3 · BONUS +750`}</text>}
           {game.cutSequence && <g className="gn-cut-sequence" data-next={game.cutSequence.next} data-length={game.cutSequence.directions.length}>
@@ -465,8 +471,8 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             const seconds = (game.elapsed - spark.born) / 1000
             const age = seconds / .75
             return <g key={spark.id} transform={`translate(${spark.x} ${spark.y})`} opacity={1 - age}>
-              {spark.precise && <g className="gn-precise" pointerEvents="none"><circle r={62 + age * 70} fill="none" stroke={spark.color} strokeWidth={6 * (1 - age)}/><circle r={40 + age * 120} fill="none" stroke="#fff4d0" strokeWidth={2.5 * (1 - age)} opacity=".7"/></g>}
-              {flat && spark.layer !== undefined && <g className="gn-splat" pointerEvents="none" opacity={.85 * (1 - age)}>{[0, 1, 2, 3, 4, 5, 6].map(i => { const a = (spark.angle ?? 0) * Math.PI / 180 + i * 0.9, d = 18 + age * (40 + (i % 3) * 26); return <ellipse key={i} cx={Math.cos(a) * d} cy={Math.sin(a) * d + age * age * 30} rx={7 + (i % 3) * 5 + age * 10} ry={5 + (i % 2) * 4 + age * 6} transform={`rotate(${i * 50} ${Math.cos(a) * d} ${Math.sin(a) * d})`} fill={spark.special === 'gold' ? '#ffd76a' : GROOVE_COLORS[spark.layer!]}/> })}<circle r={30 + age * 70} fill="none" stroke="#fff" strokeWidth={6 * (1 - age)} opacity=".8"/></g>}
+              {spark.precise && <g className="gn-precise" pointerEvents="none"><circle r={62 + age * 70} fill="none" stroke="#ffd27a" strokeWidth={6 * (1 - age)}/><circle r={40 + age * 120} fill="none" stroke="#fff4d0" strokeWidth={2.5 * (1 - age)} opacity=".7"/></g>}
+              {flat && spark.layer !== undefined && <g className="gn-splat" pointerEvents="none" opacity={.85 * (1 - age)}>{[0, 1, 2, 3, 4, 5, 6].map(i => { const a = (spark.angle ?? 0) * Math.PI / 180 + i * 0.9, d = 18 + age * (40 + (i % 3) * 26); return <polygon key={i} points={i % 2 ? '-11,-4 9,-7 12,2 -8,6' : '-8,-6 10,-2 -2,8'} transform={`translate(${Math.cos(a) * d} ${Math.sin(a) * d + age * age * 60}) rotate(${i * 50 + age * 400 * (i % 2 ? 1 : -1)}) scale(${1 + (i % 3) * .35})`} fill={i % 3 === 2 ? (spark.special === 'gold' ? '#ffd76a' : GROOVE_COLORS[spark.layer!]) : spark.special === 'gold' ? '#c48a22' : '#141010'} stroke="#6b5646" strokeWidth="1.5"/> })}<circle r={30 + age * 70} fill="none" stroke="#fff" strokeWidth={6 * (1 - age)} opacity=".8"/></g>}
               {spark.layer !== undefined && <g className="gn-cut-pieces" opacity={flat ? undefined : 0} transform={`translate(${(spark.velocity?.x ?? 0) * seconds} ${(spark.velocity?.y ?? -90) * seconds + 370 * seconds * seconds}) rotate(${spark.angle ?? 0}) scale(${spark.size ?? 1})`}>{[-1, 1].map(sign => <g key={sign} transform={`translate(0 ${sign * (5 + seconds * 175)}) rotate(${age * sign * 100})`}><g clipPath={`url(#gn-half-${sign < 0 ? 'a' : 'b'})`}><g transform={`rotate(${(spark.rotation ?? 0) - (spark.angle ?? 0)})`}><Vinyl layer={spark.layer!} special={spark.special}/></g></g><path d={`M-52 0H52`} stroke="#f9dc9d" strokeOpacity=".7" strokeWidth="1.5"/></g>)}</g>}
               <g className="gn-fragments">{Array.from({ length: 12 }, (_, i) => {
                 const angle = i * Math.PI / 6, distance = age * (85 + i % 3 * 36)
@@ -474,7 +480,8 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
                 return i % 4 === 0 ? <text key={i} className="gn-music-note" transform={`translate(${x} ${y}) rotate(${i * 25 + age * 75})`} fill={spark.color} stroke="#1b1008" strokeWidth="2" paintOrder="stroke" fontSize="24" fontWeight="900">{i % 8 ? '♫' : '♪'}</text>
                   : flat && <polygon key={i} points="0,-9 7,5 -6,7" transform={`translate(${x} ${y}) rotate(${i * 47 + age * 540}) scale(${1.4 - age * .6})`} fill={i % 2 ? spark.color : '#1b1420'} stroke={i % 2 ? '#fff' : spark.color} strokeWidth="1.5"/>
               })}</g>
-              <text y={game.mode === 'scratch' && spark.y < 300 ? -40 - age * 24 : -52 - age * 70} transform={calm ? undefined : `scale(${1 + .35 * Math.max(0, 1 - age * 6)})`} textAnchor="middle" fill={spark.precise || spark.label === 'PERFECTO' ? '#ffd27a' : game.mode === 'scratch' && spark.label.startsWith('BIEN') ? '#f3e6c8' : spark.color} stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>
+              {/* Scratch judges once, under the markers: the spark keeps only phrase bonuses (PASO +200). */}
+              {!(game.mode === 'scratch' && /^(BIEN|PERFECTO)/.test(spark.label)) && <text y={-52 - age * 70} transform={calm ? undefined : `scale(${1 + .35 * Math.max(0, 1 - age * 6)})`} textAnchor="middle" fill={spark.precise || spark.label === 'PERFECTO' ? '#ffd27a' : game.mode === 'scratch' && spark.label.startsWith('BIEN') ? '#f3e6c8' : spark.color} stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>}
             </g>
           })}
           {hurtFade > 0 && <rect className="gn-hurt" width="640" height="760" fill="url(#gn-hurt)" opacity={(calm ? .4 : .8) * hurtFade} pointerEvents="none"/>}
@@ -489,7 +496,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
               <image href={`/arcade/groove/cut/blade-${game.weapon}.webp`} x={-blade.tip[0]} y={-blade.tip[1]} width={blade.size[0]} height={blade.size[1]}/>
             </g>
           })()}
-          <text x="28" y="736" fill="#f3d9b0" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="19" fontWeight="900" letterSpacing="1.5">{game.mode === 'scratch' ? '' : `${GROOVE_WEAPONS[game.weapon].name} · DESLIZA PARA CORTAR`}</text>
+          <text x="28" y="736" fill="#f3d9b0" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="19" fontWeight="900" letterSpacing="1.5">{game.mode === 'scratch' || game.hits >= 3 ? '' : `${GROOVE_WEAPONS[game.weapon].name} · DESLIZA PARA CORTAR`}</text>
           <g className="gn-lives" aria-hidden="true" data-lives={game.lives}>{[0, 1, 2, 3, 4].map(i => {
             // Lives as five little records; a lost one is greyed with a red X (the dropped-fruit cross).
             const alive = i < game.lives, fresh = !alive && i === game.lives && hurtFade > 0
