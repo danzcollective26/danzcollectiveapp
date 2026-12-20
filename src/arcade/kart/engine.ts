@@ -8,7 +8,7 @@ export type TrackId = 'dock' | 'backstage' | 'speedway' | 'vinilo' | 'terraza' |
 export type Point = { x: number; y: number }
 export type KartInput = { turn: number; drift: boolean; brake: boolean; throttle?:number; pit?:boolean; item?:boolean; vector?: Point }
 /** v8 OBJETOS: what a DANZ box gives you. TURBO now, a CHARCO (oil) dropped behind, or an ESCUDO that soaks one hit. */
-export type ItemKind = 'turbo' | 'charco' | 'escudo'
+export type ItemKind = 'turbo' | 'charco' | 'escudo' | 'onda'
 /** A row of boxes across the road: at in lap progress, offsets across it. */
 export type ItemBox = { at: number; offset: number }
 export type Drop = { x: number; y: number; z: number; until: number; owner: number }
@@ -39,6 +39,12 @@ export type Car = Point & {
   item?: ItemKind | null; shield?: number; itemHeld?: boolean
   /** Race time and owner of the last CHARCO that spun this kart. */
   spun?: number; spunBy?: number
+  /** v9 REBUFO: 0..1, builds while you tuck in behind another kart. */
+  draft?: number
+  /** v9: seconds of stalled engine after jumping the start. */
+  stall?: number
+  /** v9 ONDA: race time and sender of the last bass wave that hit this kart. */
+  waved?: number; wavedBy?: number
 }
 export type Race = {
   mode: KartMode; track: TrackId; phase: 'ready' | 'countdown' | 'playing' | 'paused' | 'finished'
@@ -232,12 +238,19 @@ function placeBoxes(track: Track): ItemBox[] {
 }
 export const BOX_RESPAWN = 3500, CHARCO_MS = 12000, SHIELD_S = 6
 export function boxPoint(track: Track, box: ItemBox): Point & { z: number } { const p = trackPoint(track, box.at); return { x: p.x-Math.sin(p.angle)*box.offset, y: p.y+Math.cos(p.angle)*box.offset, z: heightAt(track, box.at) } }
+/** ONDA: the nearest kart ahead in the race, up to a fifth of a lap away (never one in the pits). */
+export function ondaTarget(s: Race, car: Car): number | null {
+  let best: Car | null = null
+  for (const o of s.cars) { const gap = o.distance-car.distance; if (o.id === car.id || o.finishedAt !== null || o.pit !== null || o.tow > 0 || gap <= 0 || gap > .2) continue; if (!best || gap < best.distance-car.distance) best = o }
+  return best ? best.id : null
+}
 /** The box picks for you, by position: the leader gets defence, the back of the pack gets speed. Deterministic per race time. */
 export function rollItem(rank: number, field: number, seed: number): ItemKind {
   const roll = ((seed*2654435761) >>> 0) % 100, back = field > 1 ? rank/(field-1) : 0
   // The leader mostly gets CHARCOS (defence that costs a line) and few shields; the back of the pack gets turbos.
-  const turbo = 15+back*60, escudo = 20-back*5
-  return roll < turbo ? 'turbo' : roll < turbo+escudo ? 'escudo' : 'charco'
+  // v9: the back of the pack can also get an ONDA, the only item that hits the kart ahead of you.
+  const turbo = 15+back*35, onda = back*30, escudo = 20-back*5
+  return roll < turbo ? 'turbo' : roll < turbo+onda ? 'onda' : roll < turbo+onda+escudo ? 'escudo' : 'charco'
 }
 for (const track of [...Object.values(TRACKS), ...Object.values(REVERSE_TRACKS)]) { track.pads = placePads(track, PAD_RULES[track.id]); track.hazards = placeHazards(track); track.shortcut = makeShortcut(track); track.boxes = placeBoxes(track) }
 const SOLID: HazardKind[] = ['forklift', 'drone', 'arm']
@@ -402,7 +415,7 @@ export function cpuInput(s: Race, car: Car): KartInput {
   // MOMO holds a drift through every big bend and lets go on the exit for the boost.
   const drift = style.drift && car.speed > 95 && (Math.abs(bend) > .3 || (car.drifting && Math.abs(bend) > .12))
   // OBJETOS: shield at once, turbo on a straight, oil when someone is right behind.
-  const item = !car.itemHeld && Boolean(car.item) && (car.item === 'escudo' || (car.item === 'turbo' && Math.abs(bend) < .1) || (car.item === 'charco' && s.cars.some(o => o.id !== car.id && car.distance-o.distance > 0 && car.distance-o.distance < 140/track.length)))
+  const item = !car.itemHeld && Boolean(car.item) && (car.item === 'escudo' || (car.item === 'turbo' && Math.abs(bend) < .1) || (car.item === 'onda' && ondaTarget(s, car) !== null) || (car.item === 'charco' && s.cars.some(o => o.id !== car.id && car.distance-o.distance > 0 && car.distance-o.distance < 140/track.length)))
   return { turn: clamp(difference*1.85,-1,1), drift, brake: Math.abs(difference) > style.brakeAt && car.speed > 60, throttle: 1, item }
 }
 
@@ -446,7 +459,7 @@ export function updateCheckpoint(car: Car, progress: number, elapsed: number): C
 }
 function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
   const elapsed=s.elapsed+dt*1000,track=courseOf(s),hazards=track.hazards.map(h=>hazardState(track,h,elapsed))
-  const dropped:Drop[]=[]
+  const dropped:Drop[]=[],waves:{from:number;to:number}[]=[]
   let cars=s.cars.map(previous=>{
     if(previous.finishedAt!==null)return previous
     const cpu=withCrew(s.mode)&&previous.id>0,input=cpu?cpuInput(s,previous):inputs[previous.id]??NO_INPUT
@@ -472,6 +485,7 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       const kind=car.item;car={...car,item:null}
       if(kind==='turbo')car={...car,boosting:Math.max(car.boosting,1.2*kartStats(car.build,car.tune).boostTime),speed:Math.max(car.speed,70)}
       else if(kind==='escudo')car={...car,shield:SHIELD_S}
+      else if(kind==='onda'){const target=ondaTarget(s,car);if(target!==null)waves.push({from:car.id,to:target})}
       else dropped.push({x:car.x-Math.cos(car.angle)*(KART_RADIUS*2+6),y:car.y-Math.sin(car.angle)*(KART_RADIUS*2+6),z:car.z??0,until:elapsed+CHARCO_MS,owner:car.id})
     }
     car={...car,itemHeld:Boolean(input.item)}
@@ -483,10 +497,15 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     let charge=drifting?Math.min(1,car.charge+dt*.7*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
     if(pad?.kind==='boost')boosting=Math.max(boosting,.6*stats.boostTime)
     if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)]*stats.boostTime;charge=0}
-    const pedal=clamp(Number.isFinite(input.throttle)?input.throttle!:0,0,1)
+    // A jumped start stalls the engine for a moment (steering still works).
+    const stall=Math.max(0,(car.stall??0)-dt)
+    const pedal=stall>0?0:clamp(Number.isFinite(input.throttle)?input.throttle!:0,0,1)
+    // REBUFO: tucked in 30–150 behind another kart, nearly in line, the air gets thin and you gain up to 7%.
+    const tucked=car.speed>90&&s.cars.some(o=>{if(o.id===car.id||o.finishedAt!==null||o.pit!==null||o.tow>0||Math.abs((o.z??0)-(car.z??0))>12)return false;const dx=o.x-car.x,dy=o.y-car.y,ahead=dx*Math.cos(car.angle)+dy*Math.sin(car.angle),side=Math.abs(-dx*Math.sin(car.angle)+dy*Math.cos(car.angle));return ahead>30&&ahead<150&&side<22})
+    const draft=clamp((car.draft??0)+(tucked?dt*1.4:-dt*2.5),0,1)
     // Drift also applies gas, allowing steering + drift with two thumbs.
-    const throttle=input.brake?0:boosting>0||input.drift?1:pedal
-    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(.88+car.id*.025)*(s.cpuPace??1)*crewBand(s,car):1)*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*throttle
+    const throttle=input.brake||stall>0?0:boosting>0||input.drift?1:pedal
+    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(.88+car.id*.025)*(s.cpuPace??1)*crewBand(s,car):1)*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*(boosting<=0?1+(cpu?.03:.07)*draft:1)*throttle
     const rate=input.brake?7:throttle>0?stats.acceleration:.38
     const speed=Math.max(0,car.speed+(target-car.speed)*Math.min(1,dt*rate))
     const angle=car.angle+steering*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
@@ -512,9 +531,9 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       // Glancing hits cost little speed; head-on impacts still slow the kart.
       nextSpeed=Math.max(16,Math.min(speed,tangentSpeed*.96+Math.min(speed*.22,16)))
       charge=0
-      return updateCheckpoint({...car,x,y,z:projection.z,angle:correctedAngle,steering,speed:nextSpeed,drifting:false,charge,boosting,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},locate(track,{x,y},car.progress).progress,elapsed)
+      return updateCheckpoint({...car,x,y,z:projection.z,angle:correctedAngle,steering,speed:nextSpeed,drifting:false,charge,boosting,draft:0,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},locate(track,{x,y},car.progress).progress,elapsed)
     }
-    return updateCheckpoint({...car,x,y,z:projection.z,angle,steering,speed:nextSpeed,drifting,charge,boosting,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},projection.progress,elapsed)
+    return updateCheckpoint({...car,x,y,z:projection.z,angle,steering,speed:nextSpeed,drifting,charge,boosting,draft,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},projection.progress,elapsed)
   })
   // Separate vehicles physically; only closing impacts cause damage, never resting contact.
   for(let a=0;a<cars.length;a++)for(let b=a+1;b<cars.length;b++){
@@ -558,6 +577,8 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const p=locate(track,car,car.progress),edge=p.edge
     return p.distance<=edge?car:{...car,x:p.x+(car.x-p.x)*edge/p.distance,y:p.y+(car.y-p.y)*edge/p.distance}
   })
+  // ONDA: the bass wave hits the kart just ahead; a shield soaks it.
+  for(const w of waves)cars=cars.map(car=>car.id!==w.to||car.finishedAt!==null?car:(car.shield??0)>0?{...car,shield:0}:{...car,speed:car.speed*.55,drifting:false,charge:0,boosting:0,waved:elapsed,wavedBy:w.from})
   const ended=(withCrew(s.mode)?cars[0].finishedAt!==null:cars.some(c=>c.finishedAt!==null))||elapsed>=RACE_LIMIT
   return {...s,elapsed,cars,...(boxes?{boxes,drops}:{}),phase:ended?'finished':'playing'}
 }
@@ -573,7 +594,7 @@ export function stepRace(s: Race, inputs: readonly KartInput[], delta: number): 
     remaining = Math.max(0,remaining-s.countdown)
     const cars = s.cars.map(car => { const at = revs[car.id]; if (at === undefined || at === null) return car
       if (at <= LAUNCH_WINDOW) return { ...car, launch: 'perfect' as const, boosting: Math.max(car.boosting, .9*kartStats(car.build,car.tune).boostTime), speed: Math.max(car.speed, 40) }
-      return at >= EARLY_REV ? { ...car, launch: 'early' as const } : car })
+      return at >= EARLY_REV ? { ...car, launch: 'early' as const, stall: .7 } : car })
     s = { ...s, phase:'playing', countdown:0, cars, revs: undefined }
   }
   let next = s, carry = s.carry+remaining
