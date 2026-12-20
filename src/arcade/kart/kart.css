@@ -134,3 +134,6 @@
 .kart-daily button{min-height:44px;padding:0 12px;font-size:11px}
 .kart-daily.is-on{border-style:solid;border-color:#edc45e}
 .kart-daily-on{font-size:10px;letter-spacing:.12em;color:#edc45e}
+/* v9 RESUMEN de carrera */
+.kart-stats{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.kart-stats li{padding:4px 8px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff22;font-size:10px;letter-spacing:.08em}

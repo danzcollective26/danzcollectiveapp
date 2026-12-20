@@ -256,3 +256,14 @@ test('RETO DEL DÍA: one setup per local day, stable, and today keeps only its o
   assert.equal(readDailyBest(a.key),48000);assert.equal(readDailyBest('2026-12-21'),null,'a new day starts clean')
   delete (globalThis as {localStorage?:unknown}).localStorage
 })
+test('RESUMEN: a race counts drift turbos, overtakes and items for P1',async()=>{
+  const { trackStats, statLines, NO_STATS } = await import('../src/arcade/kart/stats.ts')
+  const base:Race={...createRace('race','dock'),phase:'playing',countdown:0}
+  const car=(extra:object)=>({...base,cars:[{...base.cars[0],...extra},...base.cars.slice(1).map(c=>({...c,distance:.5}))]})
+  let st=trackStats(NO_STATS,car({drifting:true,charge:1,boosting:0}),car({drifting:false,charge:0,boosting:1}))
+  assert.equal(st.turbos,1);assert.equal(st.bestTier,3)
+  st=trackStats(st,car({item:'turbo'}),car({item:null}));assert.equal(st.items,1)
+  const behind=car({distance:.1}),ahead=car({distance:.9});st=trackStats(st,behind,ahead);assert.ok(st.overtakes>=1)
+  assert.deepEqual(trackStats(st,{...behind,phase:'paused'},ahead),st,'nothing counts while paused')
+  const lines=statLines(st,12345,ms=>`${ms}`,true);assert.ok(lines[0].includes('12345'));assert.ok(lines.includes('CHISPA MORADA'))
+})
