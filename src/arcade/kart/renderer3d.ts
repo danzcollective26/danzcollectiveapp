@@ -306,7 +306,7 @@ function addHazards(scene:THREE.Scene,track:Track,glow:number){
   const updates:((elapsed:number,now:number)=>void)[]=[]
   for(const h of track.hazards){
     // Hills: each hazard sits at the road height where it lives.
-    const layer=new THREE.Group();layer.position.y=heightAt(track,h.at);layer.add(layer)
+    const layer=new THREE.Group();layer.position.y=heightAt(track,h.at);scene.add(layer)
     const road=trackPoint(track,h.at),nx=-Math.sin(road.angle),ny=Math.cos(road.angle)
     if(h.kind==='forklift'){
       const t=zebra.clone();t.wrapS=THREE.RepeatWrapping;t.repeat.set(4,1);t.needsUpdate=true
