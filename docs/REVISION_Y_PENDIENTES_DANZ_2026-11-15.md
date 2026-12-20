@@ -1334,3 +1334,12 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** ninguno conocido; es una comprobación barata por objeto visible.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 38 fps, Pekín 37 fps; tanda más lenta del día en toda la máquina) y capturas. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM39.
+
+### MM40 · MIKE&MONEY · revisión de un experto en videojuegos (simulado) y arreglos rápidos (20/12/2026)
+- **Petición:** «Exponlo ante el expertos en videojuegos perfecto».
+- **Revisión:** experto simulado (dirección de arte y diseño de survivors móviles) sobre 14 capturas nuevas: gráficos 6/10, sensación de juego 5/10, «limpio pero aún no elegante». Informe en `/mnt/project-files/mike-money/experto-videojuegos-mm40.md`.
+- **Antes:** los zombis aparecían en un círculo de radio media diagonal, así que en un móvil alto los de los lados nacían muy lejos y el primer medio minuto se veía vacío; en una melé los zombis de debajo tapaban a Mike; el logotipo ocupaba la barra durante la partida; el joystick era amarillo y competía con los botones.
+- **Cambio:** los zombis aparecen justo fuera del rectángulo visible; Madrid arranca con algo más de ritmo (`spawnBase` 0,8 → 0,95; Pekín sigue por encima); Mike se ordena un poco por debajo de sus pies para quedar encima de la melé; sin logotipo durante la partida; joystick blanco translúcido.
+- **Riesgos:** algo más de presión en el primer minuto de Madrid.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 40 fps, Pekín 39 fps) y capturas antes/después (en 30 s: 35 → 39 zombis eliminados y más enemigos a la vista). Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM40.

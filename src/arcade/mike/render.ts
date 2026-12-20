@@ -474,7 +474,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     for (const o of orbiters(g)) {
       if (o.kind === 'guarda') ds.push({ y: o.y, draw: () => { const f = reduced ? 0 : Math.floor(now / 75) % WALK_FRAMES; blit(blitFor(`g|${f}|${castReady() ? 3 : 2}`, 0.6 * CHAR, o.x < m.x, 15, () => castSprite('guarda', f, D3) ?? guardSprite(f)), o.x, o.y + 14) } })
     }
-    ds.push({ y: m.y, draw: () => mike(g, anim, now, light) })
+    // Mike sorts a little lower than his feet (MM40), so the crowd pressing on him does not swallow him.
+    ds.push({ y: m.y + 30, draw: () => mike(g, anim, now, light) })
     ds.sort((a, b) => a.y - b.y)
     for (const d of ds) d.draw()
 

@@ -21,7 +21,7 @@
 .mike-stage{background:#07050c;isolation:isolate}
 .mike-stick,.mike-hint,.mike-drop{z-index:5}
 .mike-stick{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:2px solid rgba(243,239,228,.35);background:rgba(11,9,16,.25);pointer-events:none}
-.mike-stick i{position:absolute;left:28px;top:28px;width:40px;height:40px;border-radius:50%;background:rgba(255,210,63,.75)}
+.mike-stick i{position:absolute;left:28px;top:28px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.32);box-shadow:0 0 0 2px rgba(255,255,255,.18)}
 .mike-hint{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);margin:0;padding:8px 12px;border-radius:9px;background:rgba(11,9,16,.8);font-size:12px;font-weight:800;text-align:center;pointer-events:none;width:max-content;max-width:86%}
 .mike-drop{position:absolute;right:12px;bottom:12px;width:92px;height:92px;border-radius:50%!important;display:grid;place-content:center;font:400 22px/1 'MM Display',Impact,'Arial Black',sans-serif!important;background:conic-gradient(#ffd23f calc(var(--fill,0) * 360deg),#18151f 0)!important;border:3px solid #0b0910!important;box-shadow:0 0 0 2px #ffd23f}
 .mike-drop:not(:disabled){color:#0b0910;animation:mike-pulse 1s ease-in-out infinite}
@@ -141,3 +141,5 @@
 .mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-stats span{background:rgba(11,9,16,.5);box-shadow:inset 0 0 0 1px #ffffff1c}
 .mike-stats .is-money{color:#5be08a}
 .mike-bar.is-xp i{background:linear-gradient(90deg,#d9a521,#ffc83d 70%,#ffe27a)}
+/* MM40 · in a run the logo steps aside: the city and the numbers are the show */
+.mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-top strong{opacity:0;pointer-events:none}

@@ -99,10 +99,16 @@ function addEnemy(g: Game, kind: EnemyKind, x: number, y: number): Enemy {
   return e
 }
 
+/**
+ * A point just outside the visible rectangle (MM40). Before, zombis appeared on a circle around the screen's
+ * half-diagonal, so on a tall phone the ones at the sides started far off-screen and the first half-minute looked empty.
+ */
 function edgePoint(g: Game, extra = 60) {
-  const radius = Math.hypot(g.view.w, g.view.h) / 2 + extra
+  const hw = g.view.w / 2 + extra * 0.6 + 20, hh = g.view.h / 2 + extra * 0.6 + 20
+  const reach = (a: number) => Math.min(hw / Math.max(1e-6, Math.abs(Math.cos(a))), hh / Math.max(1e-6, Math.abs(Math.sin(a))))
+  const radius = Math.hypot(hw, hh)
   for (let i = 0; i < 8; i++) {
-    const a = g.rnd() * Math.PI * 2, x = g.mike.x + Math.cos(a) * radius, y = g.mike.y + Math.sin(a) * radius
+    const a = g.rnd() * Math.PI * 2, d = reach(a), x = g.mike.x + Math.cos(a) * d, y = g.mike.y + Math.sin(a) * d
     if (x > 30 && y > 30 && x < MAP - 30 && y < MAP - 30 && !blocked(g, x, y, 16)) return { x, y, a }
   }
   const a = g.rnd() * Math.PI * 2
