@@ -67,3 +67,13 @@ test("cada local cambia una regla y las giras siguen un ritmo razonable", async 
   assert.ok(fourth >= 25, `gira 4: ${fourth} min`)
   assert.ok(simulate(300).longestGap <= 5, "ningún hueco de más de 5 min sin nada nuevo")
 })
+
+test("ruta de giras: 4 locales sellados y 12 recuerdos dan la pared de oro", async () => {
+  const { tourRoute, allSouvenirs } = await import("../src/arcade/idle/studio/meta.ts")
+  const meta = createMeta(0)
+  assert.equal(tourRoute(meta).stops.filter((s) => s.stamped).length, 1)
+  assert.equal(tourRoute(meta).done, false)
+  const all = { ...meta, tours: 3, souvenirs: allSouvenirs().map((s) => s.id) }
+  assert.equal(tourRoute(all).done, true)
+  assert.equal(tourRoute({ ...all, tours: 2 }).done, false)
+})

@@ -75,7 +75,7 @@ test("la hora guardada de hoy se respeta al cargar", () => {
   assert.equal(parseMeta({ lastSeen: now - 1000 }, now).lastSeen, now - 1000)
 })
 
-test("la primera partida guiada: grabar, cobrar y mejorar, y luego desaparece", async () => {
+test("la primera partida guiada: grabar, cobrar, mejorar, abrir Moda y luego desaparece", async () => {
   const { guideStep, createMeta } = await import("../src/arcade/idle/studio/meta.ts")
   const { createInitialState } = await import("../src/arcade/idle/idle-engine.ts")
   const meta = createMeta(0)
@@ -88,7 +88,9 @@ test("la primera partida guiada: grabar, cobrar y mejorar, y luego desaparece", 
   assert.equal(guideStep(paid, meta, "music")?.target, "buy")
   assert.equal(guideStep(paid, meta, "envios")?.target, "goal")
   const grown = { ...paid, stations: { ...paid.stations, music: { ...paid.stations.music!, level: 2 } } }
-  assert.equal(guideStep(grown, meta, "music"), null)
+  assert.equal(guideStep(grown, meta, "music")?.step, 4)
+  const moda = { ...grown, stations: { ...grown.stations, music: { ...grown.stations.music!, level: 8 }, fashion: { ...grown.stations.fashion!, unlocked: true, level: 3 } } }
+  assert.equal(guideStep(moda, meta, "music"), null)
   assert.equal(guideStep(fresh, { ...meta, guided: true }, "music"), null)
 })
 

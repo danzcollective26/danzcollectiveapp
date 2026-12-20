@@ -83,6 +83,8 @@ import {
   venueFor,
   VENUES,
   WALLS,
+  GOLD_WALL,
+  tourRoute,
   type Meta,
 } from "./studio/meta.ts"
 import { StudioSound } from "./studio/sound.ts"
@@ -318,6 +320,17 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const [decoZone, setDecoZone] = useState("music")
   const [decoSpotId, setDecoSpotId] = useState<string | null>(null)
   const [party, setParty] = useState<{ big: string; title: string; sub: string } | null>(null)
+  const [flash, setFlash] = useState(0)
+  const held = useRef(false)
+  const holdTimer = useRef(0)
+  const buyRef = useRef<(count?: number, pitch?: number) => number>(() => 0)
+  // ventas seguidas: cada moneda suena un semitono más alta (hasta 7)
+  const coinRun = useRef({ at: 0, n: 0 })
+  const coinSound = () => {
+    const now = performance.now()
+    coinRun.current = now - coinRun.current.at < 2000 ? { at: now, n: Math.min(7, coinRun.current.n + 1) } : { at: now, n: 0 }
+    if (soundRef.current) SOUND.coin(coinRun.current.n)
+  }
   const [tourAsk, setTourAsk] = useState(false)
   const calm = useRef(false)
   const [, setPulse] = useState(0)
@@ -366,7 +379,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     setState(next)
     if (track) earned.current.push({ t: performance.now(), n: amount })
     if (zoneId) flyCoins(zoneId, Math.ceil(amount / 10))
-    if (soundRef.current) SOUND.coin()
+    coinSound()
     save(next, performance.now())
   }
   const stateRef = useRef(state)
@@ -441,7 +454,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         ctl.float(`+${total} Loops`, job.stationId, "#d9ff6b")
         earned.current.push({ t: performance.now(), n: total })
         flyCoins(job.stationId, Math.ceil(total / 10))
-        if (soundRef.current) SOUND.coin()
+        coinSound()
         buzz(10)
       } else blip(soundRef.current, 640)
       if (job.stationId === "envios") ctl.sendCourier()
@@ -557,7 +570,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     let tick = 0
     const step = () => {
       // los bocadillos no se meten bajo el panel de «Siguiente paso»
-      if (tick++ % 15 === 0) {
+      if (tick++ % 4 === 0) {
         const canvas = document.querySelector<HTMLCanvasElement>(".hs-canvas")
         const goal = document.querySelector<HTMLElement>(".hs-goal")
         ctl.topSafe = canvas && goal ? Math.max(0, goal.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top) : 60
@@ -676,7 +689,9 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   // reloj del juego
   useEffect(() => {
     if (!loaded || cast) return
-    raidAt.current = performance.now() + raidDelay(stateRef.current, Math.random(), metaRef.current.tours)
+    // la primera rata de tu vida llega a los 3 minutos justos
+    const firstRat = metaRef.current.ratsStopped === 0 && metaRef.current.stats.rat === 0
+    raidAt.current = performance.now() + (firstRat ? 180_000 : raidDelay(stateRef.current, Math.random(), metaRef.current.tours))
     let lastWrite = 0
     const timer = window.setInterval(() => {
       const now = performance.now()
@@ -968,7 +983,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const pieces = allPieces()
   const guide = guideStep(state, meta, selected)
   // con un aviso a pantalla completa (o la guía) abierto no llegan ratas ni fans VIP
-  calm.current = !!welcome || tourAsk || !!guide
+  const firstSteps = !!guide && guide.step < 4
+  calm.current = !!welcome || tourAsk || firstSteps
 
   const sharePhoto = async () => {
     const view = document.querySelector<HTMLCanvasElement>(".hs-canvas")
@@ -986,11 +1002,30 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     if (done === "saved") say({ kind: "good", icon: "star", title: "Foto guardada", sub: "Súbela a stories o mándala a quien quieras" })
   }
 
-  const buy = () => {
-    if (!plan) return
+  // mantener pulsado Mejorar compra nivel a nivel: arranca a los 400 ms y acelera de 120 a 60 ms
+  const stopHold = () => {
+    window.clearTimeout(holdTimer.current)
+    holdTimer.current = 0
+  }
+  const startHold = () => {
+    stopHold()
+    held.current = false
+    let step = 0
+    const tick = (wait: number) => {
+      holdTimer.current = window.setTimeout(() => {
+        held.current = true
+        if (!buyRef.current(1, step++)) return stopHold()
+        tick(Math.max(60, wait - 12))
+      }, wait)
+    }
+    tick(400)
+  }
+  const buy = (count = plan?.n ?? 0, pitch = 0) => {
+    if (!plan || count <= 0) return 0
+    const from = stateRef.current.stations[station.id]?.level ?? level
     let current = stateRef.current
     let bought = 0
-    for (let i = 0; i < plan.n; i++) {
+    for (let i = 0; i < count; i++) {
       const result = levelUp(current, IDLE_CONFIG, station.id)
       if (result.error) {
         if (bought === 0) say(result.error)
@@ -1000,16 +1035,18 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       bought++
       if (!apply(result, performance.now())) break
     }
-    if (!bought) return
-    const reached = level + bought
-    blip(soundRef.current, 990, 0.16)
+    if (!bought) return 0
+    const reached = from + bought
+    blip(soundRef.current, 990 * Math.pow(2, Math.min(pitch, 12) / 12), 0.16)
+    ctl.bump(station.id)
     buzz(20)
     ctl.float(`Nv ${reached}`, station.id, "#6ad7ff")
     ctl.particles.confetti(station.id)
     updateMeta((m) => progressDaily(m, "upgrade", bought))
-    const hired = OPERATOR_ROSTER.find((op) => op.stationId === station.id && op.at > level && op.at <= reached)
-    if (PRODUCERS.has(station.id) && stationMultiplier(reached) > stationMultiplier(level)) {
-      const hit = [10, 25, 50].filter((at) => at > level && at <= reached).pop()
+    const hired = OPERATOR_ROSTER.find((op) => op.stationId === station.id && op.at > from && op.at <= reached)
+    if (PRODUCERS.has(station.id) && stationMultiplier(reached) > stationMultiplier(from)) {
+      const hit = [10, 25, 50].filter((at) => at > from && at <= reached).pop()
+      if (!ctl.reducedMotion) setFlash((v) => v + 1)
       setParty({ big: "×2", title: `${station.name} · Nv ${hit}`, sub: "Todo lo que hace vende el doble" })
       if (soundRef.current) SOUND.fanfare()
       buzz(60)
@@ -1033,9 +1070,12 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       buzz(40)
       window.setTimeout(() => setParty(null), 3200)
     }
-    const arrived = zoneById(station.id)?.furni.filter((f) => f.lv > level && f.lv <= reached).pop()
+    const arrived = zoneById(station.id)?.furni.filter((f) => f.lv > from && f.lv <= reached).pop()
     if (performance.now() - openedAt.current > 1500) say({ kind: "good", icon: "up", title: `${station.name} Nv ${reached}`, sub: arrived ? `Nuevo: ${arrived.label}` : undefined })
+    return bought
   }
+  buyRef.current = buy
+
 
   const claim = (id: string) => {
     const { meta: next, reward } = claimTask(metaRef.current, id)
@@ -1123,6 +1163,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     <Fullscreen>
       <div className="hs-game">
         <StudioView ctl={ctl} />
+        {flash ? <i key={flash} className="hs-flash" aria-hidden="true" /> : null}
 
         <header className="hs-hud">
           <button type="button" className="hs-icon" onClick={exit} aria-label="Salir del estudio">←</button>
@@ -1206,7 +1247,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         <div className="hs-bottom">
         {(() => {
           const n = notice ?? (warning ? noteFrom(warning) : null)
-          if (!n || (party && !sheet && n.kind === "good") || (guide && !sheet && n.kind !== "rat")) return null
+          if (!n || (party && !sheet && n.kind === "good") || (firstSteps && !sheet && n.kind !== "rat")) return null
           return (
             <p key={n.title + (n.sub ?? "")} className={`hs-toast is-${n.kind}`} role="status" aria-live="polite">
               <span className="hs-toast-ic"><PixelIcon name={n.icon} size={22} /></span>
@@ -1224,7 +1265,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
               <h2>{station.name}{open && <small> Nv {level}{maxed ? " · MÁX" : `/${station.maxLevel}`}</small>}</h2>
             </div>
             {!card && plan && (
-              <button type="button" className="hs-minibuy" disabled={state.currency < plan.total} onClick={buy} aria-label={`Mejorar a Nv ${plan.to} por ${plan.total} Loops`}>
+              <button type="button" className="hs-minibuy" disabled={state.currency < plan.total} onClick={() => buy()} aria-label={`Mejorar a Nv ${plan.to} por ${plan.total} Loops`}>
                 <PixelIcon name="up" size={14} /><PixelIcon name="coin" size={14} />{fmt(plan.total)}
               </button>
             )}
@@ -1249,7 +1290,21 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                     </button>
                   ) : plan ? (
                     <>
-                      <button type="button" className="hs-buy" disabled={state.currency < plan.total} onClick={buy}>
+                      <button
+                        type="button"
+                        className="hs-buy"
+                        disabled={state.currency < plan.total}
+                        onClick={() => {
+                          // si acabas de mantener pulsado, ese toque ya compró
+                          if (held.current) held.current = false
+                          else buy()
+                        }}
+                        onPointerDown={startHold}
+                        onPointerUp={stopHold}
+                        onPointerLeave={stopHold}
+                        onPointerCancel={stopHold}
+                        onContextMenu={(e) => e.preventDefault()}
+                      >
                         <span className="hs-buy-l"><small>MEJORAR</small>Nv {level} → {plan.to}</span>
                         <strong><PixelIcon name="coin" size={18} />{fmt(plan.total)}{state.currency < plan.total ? <small>faltan {fmt(plan.total - state.currency)}</small> : null}</strong>
                       </button>
@@ -1466,9 +1521,12 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             {meta.tours ? <p className="hs-tour-rule" style={{ borderColor: venueFor(meta.tours).stripe }}><b>Regla del local</b>{venueFor(meta.tours).rule}</p> : null}
             <h4 className="hs-sub">Color de pared</h4>
             <div className="hs-walls" role="group" aria-label="Color de pared">
-              {WALLS.map((w, i) => (
-                <button key={w.name} type="button" className={meta.wall === i ? "is-on" : ""} style={{ background: `linear-gradient(90deg, ${w.left} 50%, ${w.right} 50%)` }} onClick={() => updateMeta((m) => ({ ...m, wall: i }))} aria-label={w.name} title={w.name} />
-              ))}
+              {WALLS.map((w, i) => {
+                const locked = i === GOLD_WALL && !tourRoute(meta).done
+                return (
+                  <button key={w.name} type="button" disabled={locked} className={`${meta.wall === i ? "is-on" : ""} ${locked ? "is-locked" : ""}`} style={{ background: `linear-gradient(90deg, ${w.left} 50%, ${w.right} 50%)` }} onClick={() => updateMeta((m) => ({ ...m, wall: i }))} aria-label={locked ? `${w.name}: completa la ruta de giras` : w.name} title={locked ? "Completa la ruta de giras" : w.name}>{locked ? <PixelIcon name="lock" size={14} /> : null}</button>
+                )
+              })}
             </div>
             <h4 className="hs-sub">Decorar · {Object.keys(meta.deco).length}/{decoSpots().length} rincones</h4>
             <div className="hs-deco-zones" role="group" aria-label="Espacio a decorar">
@@ -1525,6 +1583,23 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 )
               })}
             </ul>
+            {(() => {
+              const route = tourRoute(meta)
+              return (
+                <>
+                  <h4 className="hs-sub">{route.done ? "Gira completa" : "Ruta de giras"} · {route.stops.filter((x) => x.stamped).length}/{route.stops.length} locales</h4>
+                  <ol className="hs-route" aria-label="Ruta de giras">
+                    {route.stops.map((stop) => (
+                      <li key={stop.name} className={stop.stamped ? "is-on" : ""} style={{ borderColor: stop.stamped ? stop.stripe : undefined }}>
+                        <b style={{ color: stop.stamped ? stop.stripe : undefined }}>{stop.name}</b>
+                        <span aria-label={`${stop.souvenirs} de 3 recuerdos`}>{[0, 1, 2].map((k) => <i key={k} className={k < stop.souvenirs ? "is-on" : ""} style={{ background: k < stop.souvenirs ? stop.stripe : undefined }} />)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="hs-summary">{route.done ? "Pared de oro desbloqueada. Eres leyenda del circuito." : "Sella los 4 locales con sus 3 recuerdos y ganas la pared de oro."}</p>
+                </>
+              )
+            })()}
             <h4 className="hs-sub">Recuerdos de gira · {meta.souvenirs.length}/{allSouvenirs().length}</h4>
             <p className="hs-summary">Uno por local al llegar a Nv 10, 25 y 50 en cualquier puesto. Sal de gira para cambiar de local.</p>
             <ul className="hs-collection">

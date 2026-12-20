@@ -40,7 +40,7 @@ export function Guide({ guide, onSkip }: { guide: GuideStep; onSkip: () => void 
         <PixelIcon name="hand" size={44} />
       </span>
       <p className="hs-guide-text" style={{ top: textY }}>
-        <b>{guide.step}/3</b> {guide.text}
+        <b>{guide.step}/4</b> {guide.text}
         <button type="button" onClick={onSkip}>Saltar</button>
       </p>
     </div>

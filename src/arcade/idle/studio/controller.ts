@@ -164,6 +164,12 @@ export class StudioController {
     this.bubbles = [...this.bubbles.filter((b) => b.who !== who), { who, name, text, born: performance.now() }].slice(-3)
   }
 
+  /** Los muebles de un puesto se estiran un momento al mejorarlo. */
+  private bumps = new Map<string, number>()
+  bump(zoneId: string) {
+    if (!this.reducedMotion) this.bumps.set(zoneId, performance.now())
+  }
+
   float(text: string, zoneId: string | null, color = "#d9ff6b") {
     const spot = zoneId ? workTile(zoneId) : null
     const x = spot ? spot.x : this.player.x
@@ -600,7 +606,15 @@ export class StudioController {
           draw: () => {
             const s = furniSprite(item.kind, w, d, item.tint, anim)
             const at = worldPt(gx, gy)
-            ctx.drawImage(s.canvas, at.x - s.ox, at.y - s.oy, s.canvas.width / RES, s.canvas.height / RES)
+            const t = (now - (this.bumps.get(zone.id) ?? -1e9)) / 160
+            if (!flat && t >= 0 && t < 1) {
+              const k = 1 + 0.12 * Math.sin(Math.PI * t)
+              ctx.save()
+              ctx.translate(at.x, at.y)
+              ctx.scale(2 - k, k)
+              ctx.drawImage(s.canvas, -s.ox, -s.oy, s.canvas.width / RES, s.canvas.height / RES)
+              ctx.restore()
+            } else ctx.drawImage(s.canvas, at.x - s.ox, at.y - s.oy, s.canvas.width / RES, s.canvas.height / RES)
             furniFx(ctx, item.kind, gx, gy, w, d, now, busy)
           },
         })
@@ -799,6 +813,8 @@ export class StudioController {
       const c = this.toScreen(zone.x + zone.w / 2, zone.y + zone.d / 2, 0, scale)
       if (level <= 0) {
         if (this.door?.zoneId === zone.id) {
+          // si la etiqueta cae bajo un panel, mejor no pintarla a medias
+          if (this.covers.some((r) => c.x > r.x - 60 && c.x < r.x + r.w + 60 && c.y + 24 > r.y && c.y - 16 < r.y + r.h)) continue
           pill(ctx, c.x, c.y - 8, zone.name.toUpperCase(), "#1b1b1f", "#f2c230", 11, true)
           pill(ctx, c.x, c.y + 14, `con ${this.door.text}`, "#101011e6", "#e9e4d8", 10)
         } else {

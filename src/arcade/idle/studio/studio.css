@@ -74,7 +74,7 @@
 .hs-list button strong{font-size:14px}
 .hs-list button span{font-size:12px;color:#a6a1ad}
 .hs-list button.is-on{border-color:#d9ff6b}
-.hs-list button.is-locked{opacity:.65}
+.hs-list button.is-locked{opacity:.85}
 .hs-gear{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
 .hs-gear li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;background:#232029}
 .hs-gear img{image-rendering:pixelated}
@@ -401,3 +401,19 @@
 .hs-row-mile{margin-left:6px;padding:0 5px;border-radius:5px;background:#f2c230;color:#151517;font-style:normal;font-size:10px;font-weight:900}
 .hs-tour-rule{display:flex;flex-direction:column;gap:2px;margin:8px 0;padding:8px 10px;border-radius:12px;border:2px solid #d9ff6b;background:#141217;font-size:13px;font-weight:700;color:#f3f0e8;text-align:left}
 .hs-tour-rule b{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#bdb7c6}
+.hs-route{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.hs-route li{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border-radius:11px;border:2px dashed #3a3542;background:#141217}
+.hs-route li.is-on{border-style:solid;background:#1c1a21}
+.hs-route b{font-size:12px;font-weight:900;color:#a29dab}
+.hs-route span{display:flex;gap:4px}
+.hs-route i{width:8px;height:8px;border-radius:2px;background:#3a3542}
+.hs-walls button.is-locked{display:grid;place-items:center;opacity:.55;color:#151517}
+.hs-flash{position:absolute;inset:0;background:#fff;pointer-events:none;z-index:6;animation:hs-flash .18s ease-out forwards}
+@keyframes hs-flash{0%{opacity:.7}100%{opacity:0}}
+.hs-buy{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* contraste ≥ 4,5:1 en lo que aún no tienes */
+.hs-collection li{color:#a29dab}
+.hs-collection li:not(.is-got) span{color:#b9b3c2}
+.hs-collection li small{font-size:11px}
+.hs-list button.is-locked strong{color:#c9c4cf}
+.hs-list button.is-locked span{color:#a29dab}

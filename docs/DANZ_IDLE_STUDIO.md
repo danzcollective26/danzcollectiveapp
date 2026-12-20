@@ -215,3 +215,16 @@ El experto dice que la interfaz ya no frena; lo que falta es la economía. Aplic
 - Tests nuevos: `tests/idle-studio-economy.test.ts`.
 
 Descartado a propósito: agrandar salas, más pestañas o monedas, más sistemas de retención, bajar el suelo de 1,4 s, hitos ×3.
+
+## Hacia el 9: cuarta revisión experta
+
+Lista del experto para pasar de 7,5 a 8,5–9, toda aplicada:
+
+1. **Sin tramo vacío.** El primer fichaje de cada puesto llega al Nv 15 (antes 30); coste ×1,075 por nivel. La simulación mide el hueco más largo sin nada nuevo (hito, fichaje, mueble o puesto): 4,8 min. Primera gira: 66 min.
+2. **Volver compensa.** Fuera trabajan al 11 % tu mejor mesa y cada puesto con equipo; tope base 4 h (hasta 8 con Envíos). 8 h fuera ≈ 25 min de juego en cualquier punto (test). Tareas dice cuánto junta el estudio por hora.
+3. **Cada local cambia una regla.** Ibiza: Envíos ×1,5 sin extra de Cocina. Sótano: rata el doble de veces pero paga ×5. Azotea: propinas ×3. Gira +0,3 por vuelta (antes +0,5); desde la gira 1, Música arranca en Nv 6 con la Cocina abierta. Ritmo: gira 2 en 44 min, gira 4 en 35.
+4. **Ruta de giras.** En Estudio: 4 locales sellados y 3 recuerdos en cada uno. Completa = pared de oro.
+5. **Respuesta al toque.** Mantener pulsado Mejorar compra nivel a nivel (400 ms y luego de 120 a 60 ms), con el tono subiendo. Los muebles se estiran al mejorar, las ventas seguidas suben de tono la moneda (hasta 7 semitonos) y los hitos ×2 dan un destello. Todo respeta «reducir movimiento».
+6. **Gira clara.** El objetivo dice «A N niveles de la gira» desde el Nv 50; el modal enseña ventas antes → después, la regla del local y que Música arranca en Nv 6.
+7. **Primeros minutos.** Paso 4/4 de la guía: «Sube Música a Nv 8: se abre Moda» (sin bloquear avisos). La primera rata de tu vida llega a los 3 minutos.
+8. **Lectura.** Más contraste en la colección y en los puestos cerrados; etiquetas del mundo que no se cortan bajo paneles.

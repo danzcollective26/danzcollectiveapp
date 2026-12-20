@@ -89,9 +89,10 @@ export class StudioSound {
     o.stop(t + len + 0.02)
   }
 
-  coin() {
-    this.blip(988, 0.08, "square", 0.05)
-    window.setTimeout(() => this.blip(1319, 0.14, "square", 0.05), 70)
+  coin(step = 0) {
+    const k = Math.pow(2, step / 12)
+    this.blip(988 * k, 0.08, "square", 0.05)
+    window.setTimeout(() => this.blip(1319 * k, 0.14, "square", 0.05), 70)
   }
 
   fanfare() {

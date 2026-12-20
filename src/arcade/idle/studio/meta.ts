@@ -453,7 +453,22 @@ export const WALLS = [
   { name: "Menta", right: "#d3e8dc", left: "#bfd8ca" },
   { name: "Rosa", right: "#f0d6df", left: "#e2c2ce" },
   { name: "Noche", right: "#4a4658", left: "#3d394a" },
+  { name: "Oro", right: "#ecd58a", left: "#d6bb66" },
 ] as const
+
+/** La pared de oro es el premio de completar la ruta de giras. */
+export const GOLD_WALL = WALLS.length - 1
+
+/** Ruta de giras: los 4 locales sellados y sus 12 recuerdos. */
+export function tourRoute(meta: Meta): { stops: Array<{ name: string; stripe: string; stamped: boolean; souvenirs: number }>; done: boolean } {
+  const stops = VENUES.map((v, i) => ({
+    name: v.name,
+    stripe: v.stripe,
+    stamped: meta.tours >= i,
+    souvenirs: meta.souvenirs.filter((id) => id.startsWith(`${v.scene}:`)).length,
+  }))
+  return { stops, done: stops.every((s) => s.stamped && s.souvenirs >= 3) }
+}
 
 // ---------- rata ----------
 
@@ -473,7 +488,7 @@ export function ratReward(state: IdleState, tours = 0): number {
 
 // ---------- primera partida guiada ----------
 
-export type GuideStep = { step: 1 | 2 | 3; target: "work" | "goal" | "buy"; text: string }
+export type GuideStep = { step: 1 | 2 | 3 | 4; target: "work" | "goal" | "buy"; text: string }
 
 /**
  * Tres pasos para quien empieza: grabar, cobrar en Envíos y mejorar.
@@ -482,7 +497,11 @@ export type GuideStep = { step: 1 | 2 | 3; target: "work" | "goal" | "buy"; text
 export function guideStep(state: IdleState, meta: Meta, selected: string): GuideStep | null {
   if (meta.guided) return null
   const upgraded = Object.values(state.stations).some((p) => p.unlocked && p.level > 1)
-  if (upgraded) return null
+  if (upgraded) {
+    // último paso, sin tapar nada: la primera puerta
+    if (!state.stations.fashion?.unlocked && (state.stations.music?.level ?? 0) < 8) return { step: 4, target: "goal", text: "Sube Música a Nv 8: se abre Moda" }
+    return null
+  }
   const goods = state.goods?.length ?? 0
   const packed = (state.stations.envios?.jobsCompleted ?? 0) > 0
   if (!packed && state.currency === 0) {
