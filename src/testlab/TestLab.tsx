@@ -1,8 +1,8 @@
 import type { YeppoDemoRequest } from '../yeppo/Yeppo'
 import './testLab.css'
 
-export default function TestLab({ onCollecta, onJack, onGroove, onKart, onSeis, onClash, onPinball, onLibrary, onYeppo }: {
-  onCollecta: () => void; onJack: () => void; onGroove: () => void; onKart: () => void; onSeis: () => void; onClash: () => void; onPinball: () => void; onLibrary: () => void
+export default function TestLab({ onCollecta, onJack, onGroove, onKart, onSeis, onClash, onPinball, onMontaje, onLibrary, onYeppo }: {
+  onCollecta: () => void; onJack: () => void; onGroove: () => void; onKart: () => void; onSeis: () => void; onClash: () => void; onPinball: () => void; onMontaje?: () => void; onLibrary: () => void
   onYeppo: (move: YeppoDemoRequest['move']) => void
 }) {
   return <section className="content inner-page test-lab" aria-label="Zona de pruebas DANZ">
@@ -17,6 +17,7 @@ export default function TestLab({ onCollecta, onJack, onGroove, onKart, onSeis, 
     <button className="test-lab-arena module" type="button" onClick={onSeis}><img src="/arcade/seis-cover-v1.webp" alt="" width="800" height="1200" decoding="async"/><span><small>05 / CARTAS · CONTRA LA IA</small><strong>SEIS</strong><p>De la mañana, qué jaleo. Quédate sin cartas y di SEIS a tiempo.</p><b>PROBAR SEIS ↗</b></span></button>
     <button className="test-lab-arena module test-lab-clash" type="button" onClick={onClash}><span><small>NUEVO · LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><p>Lucha 1 contra 1 del estudio: contra la máquina, duelo local en horizontal o entrenamiento. Golpea AL BEAT para llenar el HYPE y suelta el DROP. Con el arte nuevo de los luchadores del estudio.</p><b>PROBAR TEKNO K.O. ↗</b></span></button>
     <button className="test-lab-arena module test-lab-clash" type="button" onClick={onPinball}><span><small>07 / NUEVO · PINBALL · LAS SALAS</small><strong>DANZ PINBALL</strong><p>Mesa 1: EL ANTRO. Física nueva que no atraviesa los flippers, marcador de puntos LED, cinco misiones de PÚBLICO a HEADLINER y multibola. 1 o 2 jugadores por turnos. Cumple el objetivo para abrir AMAZONIA CLUB.</p><b>PROBAR PINBALL ↗</b></span></button>
+    {onMontaje && <button className="test-lab-arena module test-lab-clash test-lab-montaje" type="button" onClick={onMontaje}><span><small>08 / PRUEBA JUGABLE · PLATAFORMAS</small><strong>MONTAJE</strong><p>Pantalla 1: EL ANDAMIO. Sube con LUISMÍSIL, salta los flight cases que suelta BAULDOZER al ritmo del bombo y llega a la cabina antes de que abran las puertas. Arte provisional; sin DANZPOINTS.</p><b>PROBAR MONTAJE ↗</b></span></button>}
     <p className="test-lab-note">Prueba también al girar el móvil. MODOS vuelve a DANZ Collecta; desde allí puedes volver a la biblioteca. Los permisos de cuentas, galerías y administración son los habituales de DANZ.</p>
   </section>
 }
