@@ -11,9 +11,11 @@ const DIST = H / 2 / Math.tan(FOV * Math.PI / 360)
 const BOARD_Z = -80
 const BOARD_SCALE = (DIST - BOARD_Z) / DIST
 const R = 56, THICK = 1.6
+/** Zigzag of the break line across the record (board px, ±6). */
+const BREAK = [3, -5, 4, -2, 6, -4, 2, -6, 3]
 /** Scratch arrows: warm enamel per direction, set in a brass edge like the markers (no pastel/neon). */
 const ARROW_ENAMEL: Record<SwipeDirection, string> = { left: '#e39a2e', down: '#b5482f', up: '#efe2c0', right: '#8c9a3a' }
-const CUT_LIFE = 1500, STAIN_LIFE = 4500, SHARDS = 18, MAX_SHARDS = 300, SHARD_LIFE = .9, HIT_STOP = .045
+const CUT_LIFE = 1500, STAIN_LIFE = 4500, SHARDS = 24, MAX_SHARDS = 300, SHARD_LIFE = .9, HIT_STOP = .045
 const GRAVITY = 900
 
 const world = (x: number, y: number, z = 0) => new THREE.Vector3(x - W / 2, H / 2 - y, z)
@@ -135,7 +137,15 @@ function streakTexture() {
 function discShape(half?: 'a' | 'b') {
   const s = new THREE.Shape()
   if (!half) s.absarc(0, 0, R, 0, Math.PI * 2, false)
-  else { const from = half === 'a' ? 0 : Math.PI; s.moveTo(Math.cos(from) * R, Math.sin(from) * R); s.absarc(0, 0, R, from, from + Math.PI, false); s.closePath() }
+  else {
+    // A snapped record breaks along a jagged line, not a ruler cut: both halves share the same zigzag so they fit.
+    const from = half === 'a' ? 0 : Math.PI
+    s.moveTo(Math.cos(from) * R, Math.sin(from) * R); s.absarc(0, 0, R, from, from + Math.PI, false)
+    const xs = BREAK.map((_, k) => -R + (k + 1) * 2 * R / (BREAK.length + 1))
+    const pts = xs.map((x, k) => [x, BREAK[k]] as const)
+    for (const [x, y] of half === 'a' ? pts : [...pts].reverse()) s.lineTo(x, y)
+    s.closePath()
+  }
   const geo = new THREE.ExtrudeGeometry(s, { depth: THICK, bevelEnabled: true, bevelThickness: .35, bevelSize: .5, bevelSegments: 1, curveSegments: half ? 40 : 72 })
   geo.translate(0, 0, -THICK / 2)
   return geo

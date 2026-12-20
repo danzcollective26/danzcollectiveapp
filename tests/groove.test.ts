@@ -292,3 +292,28 @@ test('audio latency moves the scratch window later instead of punishing late tap
   assert.equal(calibrated.scratches, 1); assert.equal(calibrated.perfects, 4)
   assert.ok(uncalibrated.perfects < 4, 'without calibration the same taps are judged late')
 })
+test('a cut on the beat (±80 ms of what the player hears) scores ×1,5 and is counted', () => {
+  const state = { ...atVinyl(), elapsed: 1000, flightTime: 600 }, p = discPosition(state.discs[0], state.flightTime)
+  const next = cutGroove(state, { x: p.x - 100, y: p.y }, { x: p.x + 100, y: p.y })
+  assert.equal(next.score, 150); assert.equal(next.onBeats, 1); assert.ok(next.sparks.at(-1)!.label.startsWith('AL BEAT'))
+  const late = cutGroove({ ...state, latency: 200 }, { x: p.x - 100, y: p.y }, { x: p.x + 100, y: p.y })
+  assert.equal(late.score, 100); assert.equal(late.onBeats, 0)
+})
+test('the DROP (last 10 s) doubles points and an escaped record costs no life', () => {
+  let state = { ...atVinyl(), elapsed: 50_100, nextWaveAt: 1e9 }
+  const p = discPosition(state.discs[0], state.flightTime)
+  assert.equal(cutGroove(state, { x: p.x - 100, y: p.y }, { x: p.x + 100, y: p.y }).score, 200)
+  const lives = state.lives
+  for (let i = 0; i < 80; i++) state = advanceGroove(state, 50)
+  assert.equal(state.lives, lives)
+})
+test('a finished Scratch phrase queues the next one two beats after its last mark', () => {
+  let state = setGroovePlaying(initialGroove(27, 'scratch'), true)
+  state = advanceGroove(state, 20)
+  const challenge = state.scratch!, steps = SCRATCH_PATTERNS[challenge.pattern].steps
+  for (const step of steps) state = swipeGroove({ ...state, elapsed: challenge.firstAt + step.offset }, step.dir)
+  const last = challenge.firstAt + steps.at(-1)!.offset
+  assert.equal(state.scratch, null); assert.equal(state.scratchQueue!.at, last + 1000)
+  state = advanceGroove(state, 20)
+  assert.equal(state.scratch!.firstAt, last + 1000)
+})

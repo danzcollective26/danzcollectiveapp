@@ -83,6 +83,9 @@ export function initialGroove(seed = 27, mode: GrooveMode = 'cut', weapon: Groov
     cutSequence: null, sequences: 0, onBeats: 0, scratchQueue: null, latency: Number.isFinite(latency) ? Math.max(0, Math.min(GROOVE_MAX_LATENCY, Math.round(latency))) : 0, lastTiming: null, beatMs: 60_000 / (Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? bpm : 120),
     message: mode === 'cut' ? 'DORADOS ×3 · HIELO RALENTIZA · SIGUE LAS FLECHAS.' : 'SIGUE LAS FLECHAS Y TERMINA CADA GESTO EN SU PULSO.' }
 }
+/** The last 10 seconds are the DROP: denser waves, no red speakers, double points and no lives lost to escaped records. */
+export const GROOVE_DROP = 50_000
+export function grooveDrop(state: Pick<GrooveState, 'elapsed'>) { return state.elapsed >= GROOVE_DROP }
 export function grooveStage(time: number) { return Math.min(3, 1 + Math.floor(time / 20_000)) }
 export function grooveMultiplier(combo: number) { return Math.min(4, 1 + Math.floor(combo / 5)) }
 /** Pattern offsets are authored at 120 BPM; distance and points stay unchanged. */
@@ -90,6 +93,7 @@ export function scratchOffset(state: GrooveState, offset: number) { return offse
 /** First mark of the phrase after one whose last mark is at lastTarget: two beats later, on a beat. */
 export function scratchNextFirst(state: Pick<GrooveState, 'beatMs'>, lastTarget: number) { return Math.ceil((lastTarget + 2 * state.beatMs - 1) / state.beatMs) * state.beatMs }
 function nextWave(state: GrooveState, stage: number, long = false) {
+  if (grooveDrop(state)) return (Math.round(state.elapsed / state.beatMs * 2) / 2 + 1.5) * state.beatMs
   if (state.beatMs === GROOVE_BEAT) return state.elapsed + [1400, 1200, 1000][stage - 1] + (long ? 250 : 0)
   return (Math.round(state.elapsed / state.beatMs * 2) / 2 + [3, 2.5, 2][stage - 1] + (long ? .5 : 0)) * state.beatMs
 }
@@ -107,7 +111,7 @@ function random(state: GrooveState) { state.seed = state.seed * 48271 % 21474836
 function spawnWave(state: GrooveState) {
   const stage = grooveStage(state.elapsed)
   const wave = state.wave++, layout = wave % 7
-  if (wave % 4 === 3 && !state.cutSequence) {
+  if (wave % 4 === 3 && !state.cutSequence && !grooveDrop(state)) {
     // Introduce up/down first, then alternate four directions and a third target.
     const patterns: GrooveCutDirection[][] = stage === 1 ? [['up', 'down'], ['down', 'up']] : [['up', 'down', 'right'], ['left', 'right', 'up'], ['down', 'up', 'left']]
     const directions = patterns[Math.floor(wave / 4) % patterns.length].slice(0, stage === 3 ? 3 : 2)
@@ -118,6 +122,16 @@ function spawnWave(state: GrooveState) {
       layer: (step + wave) % 4, born: state.flightTime, x: directions.length === 2 ? 175 + step * 290 : 140 + step * 180,
       drift: 0, launch: 720, spin: random(state) * 5 }))
     state.message = `SECUENCIA: ${directions.map(d => GROOVE_DIRECTIONS[d].arrow).join(' ')}. CORTA EN ORDEN PARA +300.`
+    state.nextWaveAt = nextWave(state, stage)
+    return
+  }
+  if (grooveDrop(state)) {
+    // DROP: three records thrown from both sides on every wave.
+    for (let i = 0; i < 3; i++) {
+      const x = [110, 320, 530][i]
+      state.discs.push({ id: state.nextId++, kind: 'vinyl', special: i === 1 && wave % 3 === 0 ? 'gold' : 'normal', axis: 'x', layer: Math.floor(random(state) * 4),
+        born: state.flightTime, x, drift: (320 - x) * .3 + (random(state) - .5) * 60, launch: 690 + random(state) * 60, spin: random(state) * 5 })
+    }
     state.nextWaveAt = nextWave(state, stage)
     return
   }
@@ -156,7 +170,7 @@ function miss(state: GrooveState, message: string) {
 }
 function reward(state: GrooveState, base: number) {
   state.combo++; state.bestCombo = Math.max(state.bestCombo, state.combo)
-  const points = base * grooveMultiplier(state.combo)
+  const points = base * grooveMultiplier(state.combo) * (grooveDrop(state) ? 2 : 1)
   state.score += points
   return points
 }
@@ -199,7 +213,7 @@ export function advanceGroove(previous: GrooveState, milliseconds: number): Groo
       if (expiredSequence !== undefined && disc.sequence === expiredSequence) continue
       const position = discPosition(disc, state.flightTime)
       if (state.flightTime - disc.born > 450 && position.y > 860) {
-        if (disc.kind === 'vinyl' && !disc.fragment) miss(state, 'VINILO FUERA. RECUPERA LA RACHA.')
+        if (disc.kind === 'vinyl' && !disc.fragment) { if (grooveDrop(state)) state.combo = 0; else miss(state, 'VINILO FUERA. RECUPERA LA RACHA.') }
       } else remaining.push(disc)
       if (state.status !== 'playing') break
     }
