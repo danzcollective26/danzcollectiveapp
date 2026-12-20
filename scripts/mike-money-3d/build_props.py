@@ -5,7 +5,7 @@ Models are built in sprite units (1 unit = one game unit; the root is scaled by 
 toon shading, outline and 28-degree camera as the cast, but facing the camera straight on. Ground depth is
 stretched by 1/sin(28°) so a footprint looks on screen as deep as the obstacle's collision box.
 Each prop renders into a 260 x 300 unit cell with its footprint centre at (130, 220); pack_props.py crops them
-into public/arcade/mike-money/props-3d-v7.webp plus src/arcade/mike/props3d.ts.
+into public/arcade/mike-money/props-3d-v8.webp plus src/arcade/mike/props3d.ts.
 
 Run:  python3 scripts/mike-money-3d/build_props.py [--only kiosco,farola] [--samples 32]
 """
@@ -41,29 +41,33 @@ def P(kind, x, y, z, sx, sy, sz, mat, parent=None, **kw):
 def farola():
     root()
     P('cyl', 0, 0, 3, 7, 7, 3, DARK, outline=1.2)
-    P('cyl', 0, 0, 40, 2.6, 2.6, 36, DARK, subdiv=0, outline=1.0)
-    P('cone', 0, 0, 79, 6, 6, 3, DARK, subdiv=0, outline=1.0)
-    P('cube', 0, 0, 86, 7, 7, 6, GLOW, subdiv=0, outline=1.2)
-    P('cone', 0, 0, 95, 10, 10, 4, DARK, subdiv=0, outline=1.2)
-    P('sphere', 0, 0, 100, 2, 2, 2, DARK, subdiv=0, outline=0.8)
+    # MM47: about 2.6 Mike-heights tall (was 1.6).
+    P('cyl', 0, 0, 72, 2.8, 2.8, 68, DARK, subdiv=0, outline=1.0)
+    P('cone', 0, 0, 143, 7, 7, 3, DARK, subdiv=0, outline=1.0)
+    P('cube', 0, 0, 151, 8, 8, 7, GLOW, subdiv=0, outline=1.2)
+    P('cone', 0, 0, 161, 11.5, 11.5, 4.5, DARK, subdiv=0, outline=1.2)
+    P('sphere', 0, 0, 167, 2.2, 2.2, 2.2, DARK, subdiv=0, outline=0.8)
 
 
 def farolillo():
     root()
-    P('cyl', 0, 0, 33, 2, 2, 33, ('#5a3422', '#3a2016', '#7a4a30'), subdiv=0, outline=1.0)
-    P('cube', 5, 0, 65, 7, 1.5, 1.5, ('#5a3422', '#3a2016', '#7a4a30'), subdiv=0, outline=0.8)
-    P('cyl', 10, 0, 59, 0.5, 0.5, 4, DARK, subdiv=0, outline=0)
-    P('sphere', 10, 0, 45, 11, 11, 12, RED, outline=1.4)
-    P('cyl', 10, 0, 56, 6.5, 6.5, 1.6, GOLD, subdiv=0, outline=0.8)
-    P('cyl', 10, 0, 34, 6.5, 6.5, 1.6, GOLD, subdiv=0, outline=0.8)
-    P('cyl', 10, 0, 27, 0.8, 0.8, 4, GOLD, subdiv=0, outline=0)
+    # MM47: a taller post (about 2.2 Mike-heights), lantern 40 units higher.
+    P('cyl', 0, 0, 53, 2.2, 2.2, 53, ('#5a3422', '#3a2016', '#7a4a30'), subdiv=0, outline=1.0)
+    P('cube', 5, 0, 105, 7, 1.5, 1.5, ('#5a3422', '#3a2016', '#7a4a30'), subdiv=0, outline=0.8)
+    P('cyl', 10, 0, 99, 0.5, 0.5, 4, DARK, subdiv=0, outline=0)
+    P('sphere', 10, 0, 85, 11, 11, 12, RED, outline=1.4)
+    P('cyl', 10, 0, 96, 6.5, 6.5, 1.6, GOLD, subdiv=0, outline=0.8)
+    P('cyl', 10, 0, 74, 6.5, 6.5, 1.6, GOLD, subdiv=0, outline=0.8)
+    P('cyl', 10, 0, 67, 0.8, 0.8, 4, GOLD, subdiv=0, outline=0)
 
 
 def arbol():
     root()
-    P('cyl', 0, 0, 16, 5, 5, 16, ('#6a4428', '#3e2716', '#8a5e3a'), outline=1.2)
+    # MM47: 1.6x the old tree, so it stands about 2.8 Mike-heights tall.
+    k = 1.6
+    P('cyl', 0, 0, 16 * k, 5 * k * 0.8, 5 * k * 0.8, 16 * k, ('#6a4428', '#3e2716', '#8a5e3a'), outline=1.2)
     for x, y, z, r in [(-12, 1, 40, 18), (12, -1, 42, 18), (0, 2, 58, 22), (-4, -3, 50, 15), (6, 3, 66, 12)]:
-        P('sphere', x, y, z, r, r * 0.9, r * 0.95, LEAF, outline=1.5)
+        P('sphere', x * k, y * k, z * k, r * k, r * k * 0.9, r * k * 0.95, LEAF, outline=1.5)
 
 
 def fuente():
@@ -631,13 +635,13 @@ TERRA = ('#b8553a', '#7a2f1e', '#e08060'); PLUM = ('#7a3a5a', '#4a1e34', '#a85a8
 
 
 def madrid_house(body, trim, awning, sign, sign_col):
-    """A three-storey Madrid corrala: shutters, iron balconies, a shop with an awning and a sign."""
+    """A five-storey Madrid corrala (MM47, was three): shutters, iron balconies, a shop with an awning and a sign."""
     root()
     w, d = 85, 25
-    P('cube', 0, 0, 50, w, d, 50, body, bevel=1, subdiv=0, outline=1.5)
+    P('cube', 0, 0, 90, w, d, 90, body, bevel=1, subdiv=0, outline=1.5)
     P('cube', 0, 0, 2, w + 1, d + 1, 2, GRANITE, subdiv=0, outline=1.0)
     for x in (-60, -30, 0, 30, 60):
-        for z in (58, 86):
+        for z in (58, 88, 118, 148):
             P('cube', x, -d - 0.5, z, 6, 0.6, 9, ('#2a2238', '#16121e', '#3a3250'), subdiv=0, outline=0.5)
             for sx in (-1, 1): P('cube', x + sx * 8.5, -d - 0.8, z, 2.6, 0.6, 9, SHUTTER, subdiv=0, outline=0.4)
             P('cube', x, -d - 4, z - 9.5, 11, 4, 0.8, trim, subdiv=0, outline=0.4)
@@ -649,9 +653,9 @@ def madrid_house(body, trim, awning, sign, sign_col):
     P('cube', 0, -d - 1, 36, 30, 1, 6, ('#1d1a2c', '#100e1a', '#2f2b44'), subdiv=0, outline=0.6)
     t = text(sign, (0, (-d - 2.2) * D, 37 * H), 8, sign_col, B.ROOT); t.scale = (1, 1, H)
     # Cornice and terracotta roof.
-    P('cube', 0, 0, 101, w + 3, d + 3, 2, trim, subdiv=0, outline=1.2)
-    P('cyl', 0, 0, 103, 12, d + 2, w + 2, TERRA, vertices=3, rot=(0, -math.pi / 2, 0), subdiv=0, outline=1.2)
-    for x in (-50, 45): P('cube', x, 6, 118, 4, 4, 8, ('#c88a5a', '#8a5a34', '#e8b080'), subdiv=0, outline=0.6)
+    P('cube', 0, 0, 181, w + 3, d + 3, 2, trim, subdiv=0, outline=1.2)
+    P('cyl', 0, 0, 183, 12, d + 2, w + 2, TERRA, vertices=3, rot=(0, -math.pi / 2, 0), subdiv=0, outline=1.2)
+    for x in (-50, 45): P('cube', x, 6, 198, 4, 4, 8, ('#c88a5a', '#8a5a34', '#e8b080'), subdiv=0, outline=0.6)
 
 
 def casa_m1(): madrid_house(OCHRE, CREAM, ('#d23a2c', '#8a1a14', '#ff8a6a'), 'BAR', '#ffd23f')
@@ -659,11 +663,12 @@ def casa_m2(): madrid_house(('#c46a4a', '#7a3a24', '#f09a78'), CREAM, ('#2f7a54'
 def casa_m3(): madrid_house(('#e6d6b4', '#a8946e', '#fff4dc'), ('#c46a4a', '#7a3a24', '#f09a78'), ('#2c5fb8', '#183a7a', '#6a9aef'), 'FARMACIA', '#5fe08f')
 
 
-def pekin_house(body, roof, two):
-    """Pekín: grey-brick shop houses with red columns and doors, curved tiled eaves and lanterns."""
+def pekin_house(body, roof, floors):
+    """Pekín: grey-brick shop houses with red columns and doors, curved tiled eaves and lanterns (MM47: 2-3 floors, was 1-2)."""
     root()
     w, d = 85, 25
-    h = 50 if two else 30
+    two = floors > 1
+    h = 25 + 25 * floors
     P('cube', 0, 0, h, w, d, h, body, bevel=1, subdiv=0, outline=1.5)
     P('cube', 0, 0, 2, w + 1, d + 1, 2, ('#8a8496', '#55505d', '#b8b2c4'), subdiv=0, outline=1.0)
     for x in (-80, -40, 0, 40, 80): P('cyl', x, -d - 2, h, 2.4, 2.4, h, RED, subdiv=0, outline=0.6)
@@ -674,8 +679,9 @@ def pekin_house(body, roof, two):
         P('cube', x, -d - 0.5, 20, 12, 0.6, 9, ('#ffe7a8', '#d9b870', '#fff8dc'), subdiv=0, outline=0.5)
         for k in range(-2, 3): P('cube', x + k * 4.5, -d - 0.9, 20, 0.5, 0.4, 9, WOOD, subdiv=0, outline=0)
     if two:
-        for x in (-54, -18, 18, 54): P('cube', x, -d - 0.5, 72, 8, 0.6, 9, ('#2a2238', '#16121e', '#3a3250'), subdiv=0, outline=0.5)
-        P('cube', 0, -d - 3, 52, w + 2, 3, 1.5, roof, subdiv=0, outline=0.8)
+        for f in range(1, floors):
+            for x in (-54, -18, 18, 54): P('cube', x, -d - 0.5, 72 + (f - 1) * 50, 8, 0.6, 9, ('#2a2238', '#16121e', '#3a3250'), subdiv=0, outline=0.5)
+            P('cube', 0, -d - 3, 52 + (f - 1) * 50, w + 2, 3, 1.5, roof, subdiv=0, outline=0.8)
     top = h * 2
     P('cube', 0, 0, top + 1, w + 6, d + 8, 2, roof, subdiv=0, outline=1.2)
     P('cyl', 0, 0, top + 3, 16, d + 6, w + 4, roof, vertices=3, rot=(0, -math.pi / 2, 0), subdiv=0, outline=1.2)
@@ -688,9 +694,9 @@ def pekin_house(body, roof, two):
         P('cyl', x, -d - 8, top - 8.5, 3.4, 3.4, 0.9, GOLD, subdiv=0, outline=0.4)
 
 
-def casa_p1(): pekin_house(('#8a8496', '#55505d', '#b8b2c4'), TILE, False)
-def casa_p2(): pekin_house(('#9a5a4a', '#5a2a20', '#c88070'), ('#2f6a5a', '#1c4038', '#4f9a84'), True)
-def casa_p3(): pekin_house(('#a8a0b0', '#6a6270', '#d0c8d8'), ('#2c4a8a', '#1a2c5a', '#5a7ac8'), True)
+def casa_p1(): pekin_house(('#8a8496', '#55505d', '#b8b2c4'), TILE, 2)
+def casa_p2(): pekin_house(('#9a5a4a', '#5a2a20', '#c88070'), ('#2f6a5a', '#1c4038', '#4f9a84'), 3)
+def casa_p3(): pekin_house(('#a8a0b0', '#6a6270', '#d0c8d8'), ('#2c4a8a', '#1a2c5a', '#5a7ac8'), 3)
 
 
 SET += [('casa_m1', casa_m1), ('casa_m2', casa_m2), ('casa_m3', casa_m3), ('casa_p1', casa_p1), ('casa_p2', casa_p2), ('casa_p3', casa_p3)]
@@ -788,10 +794,16 @@ for _k, (_b, _s, _g) in CAR_LOOKS.items():
     for _o in ('side', 'front', 'back'):
         SET.append((f'car_{_k}_{_o}', (lambda b=_b, s=_s, g=_g, o=_o: car_model(b, s, g, o))))
 
+TALL = {'casa_m1', 'casa_m2', 'casa_m3', 'casa_p1', 'casa_p2', 'casa_p3'}
+TALL_CELL = (260 * 1.5, 300 * 1.5, 195, 370)  # keep in sync with TALL_GROUND in pack_props.py
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for name, build in SET:
         if B.ONLY and name not in B.ONLY: continue
+        # MM47: the city blocks are 4-5 storeys now, so they get a taller cell (same width and ground point).
+        # Width and height grow together: Blender fits the ortho scale to the longer side, so the aspect must not change.
+        B.CELL_W, B.CELL_H, B.FOOT_X, B.FOOT_Y = TALL_CELL if name in TALL else (260, 300, 130, 220)
         sc = B.setup_scene()
         build()
         sc.render.filepath = os.path.join(OUT, f'{name}.png')

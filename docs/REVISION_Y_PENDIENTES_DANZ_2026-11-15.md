@@ -1427,3 +1427,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** Madrid es algo más difícil al principio.
 - **Pruebas:** `npm test` 376/376 (incluye que Pekín sea más dura y que la dificultad suba). Simulación: a los 60 s hay 44 zombis vivos frente a 20 antes. Partida automática en el navegador sin ralentizar: Madrid a 57 fps y viva a los 44 s. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM46.
+
+### MM47 · MIKE&MONEY · el mundo a escala (20/12/2026)
+- **Petición:** la misma que MM43 (punto 1 de la revisión del experto tras MM45).
+- **Antes:** las casas de Madrid tenían 3 plantas y las de Pekín 1-2; medían unas 1,5 alturas de Mike. Las farolas y los árboles apenas le sacaban media cabeza.
+- **Cambio:** se vuelven a renderizar en Blender: las corralas de Madrid tienen 5 plantas (unas 3 alturas de Mike), las casas de Pekín tienen 2-3, la farola de Madrid mide unas 2,6 alturas, el farolillo de Pekín es más alto y el árbol es 1,6 veces mayor. El suelo que ocupan (colisión) no cambia. Las casas se renderizan en una celda 1,5 veces mayor y se empaquetan en `props-3d-v8.webp`. La transparencia que deja ver a Mike detrás de un objeto se activa antes con los objetos altos.
+- **Riesgos:** los edificios tapan más calle por detrás (por eso se ajusta la transparencia); el atlas de objetos pasa de 1024×3103 a 1024×3572.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, partida automática sin ralentizar: 57/57 fps. Capturas en las dos ciudades. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM47.

@@ -467,7 +467,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       if (inView(ox, oy, r)) {
         obstacleLight(o, light)
         // X-ray (MM39): a tree, stall or building in front of Mike goes see-through, so he is never lost behind it.
-        const hides = o.kind === 'circle' ? Math.abs(m.x - o.x) < o.r + 18 && m.y < o.y && m.y > o.y - o.r - 130 : m.x > o.x - 12 && m.x < o.x + o.w + 12 && m.y < o.y + 6 && m.y > o.y - 90
+        const tall = TALL[o.look] ?? 0, hides = o.kind === 'circle' ? Math.abs(m.x - o.x) < o.r + 18 && m.y < o.y && m.y > o.y - o.r - 130 - tall : m.x > o.x - 12 && m.x < o.x + o.w + 12 && m.y < o.y + 6 && m.y > o.y - 90 - tall
         if (hides) mikeHidden = true
         ds.push({ y: o.kind === 'circle' ? o.y : o.y + o.h, draw: hides ? () => { see = 0.45; bakedObstacle(o, g, anim); see = 1; ctx.globalAlpha = 1 } : () => bakedObstacle(o, g, anim) })
       }
@@ -988,6 +988,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   let mikeHidden = false, mikeBlit: Blit | null = null, freeze = 0
   // MM43 boss beats: slow motion (game time x slowK) and the entrance shot (camera on the boss, black bars).
   let slow = 0, slowK = 1, cine = 0, shakeAmp = 9
+  // MM47: the city blocks, trees and lamps were re-rendered taller, so they hide Mike from further away.
+  const TALL: Record<string, number> = { casa_m1: 130, casa_m2: 130, casa_m3: 130, casa_p1: 60, casa_p2: 90, casa_p3: 90, arbol: 50, farola: 40, farolillo: 30 }
   let see = 1 // opacity of the obstacle being drawn: below 1 while it hides Mike (MM39)
   function bakedObstacle(o: Obstacle, g: Game, anim: number) {
     if (prop3d(o)) {
