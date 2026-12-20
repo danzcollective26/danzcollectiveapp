@@ -1,4 +1,4 @@
-import { ARENA_COLS, ARENA_ROWS, cellAt, closingAt, doorClosed, ghostLanding, isSolid, onRing, placeBomb, roundMsOf, stepArena, type Arena, type Direction } from './engine.ts'
+import { ARENA_COLS, ARENA_ROWS, cellAt, closingAt, doorClosed, ghostLanding, isSolid, onRing, placeBomb, roundMsOf, stepArena, type Arena, type Direction, type PlayerId } from './engine.ts'
 
 export type BotLevel = 'easy' | 'normal' | 'hard'
 export type ArenaBot = { nextThink: number; level?: BotLevel }
@@ -168,4 +168,24 @@ function ghostThink(state: Arena, level: BotLevel): BotDecision {
   if (!best) return { brain: next, direction: null, drop: false }
   if (best.cell === start) return state.bombs.some(b => b.owner === 1) ? { brain: next, direction: null, drop: false } : { brain: next, direction: null, drop: false, act: 'throw' }
   return { brain: next, direction: from.get(best.cell) ?? null, drop: false }
+}
+
+/** Crowds of 3 or 4: the same brain plays any seat. It sees the nearest living opponent as its rival
+ * (seat 0) and itself as seat 1; everyone else keeps their discs on the board. */
+export function thinkArenaBotAs(state: Arena, brain: ArenaBot, delta: number, id: number): BotDecision {
+  if (id === 1 && state.players.length === 2) return thinkArenaBot(state, brain, delta)
+  const me = state.players[id]
+  const others = state.players.map((p, i) => ({ p, i })).filter(o => o.i !== id)
+  const living = others.filter(o => o.p.alive)
+  const rival = (living.length ? living : others).sort((a, b) => Math.abs(a.p.x - me.x) + Math.abs(a.p.y - me.y) - (Math.abs(b.p.x - me.x) + Math.abs(b.p.y - me.y)))[0].i
+  const order = [rival, id, ...state.players.map((_, i) => i).filter(i => i !== rival && i !== id)]
+  const seat = new Map(order.map((original, index) => [original, index]))
+  const view: Arena = {
+    ...state,
+    players: order.map(i => state.players[i]),
+    scores: order.map(i => state.scores[i] ?? 0),
+    ...(state.stats ? { stats: order.map(i => state.stats![i]) } : {}),
+    bombs: state.bombs.map(b => ({ ...b, owner: seat.get(b.owner) as PlayerId })),
+  }
+  return thinkArenaBot(view, brain, delta)
 }

@@ -51,7 +51,7 @@ Reglas:
 ### Collecta a 4 jugadores y voz de presentador (19/12/2026)
 - **Qué era:** dos de las 16 propuestas de Collecta 2.0: duelos de hasta 4 (humanos o bots) y una voz que anuncie «¡Última ronda!» o «¡Revancha!».
 - **Por qué se apartó:** en el móvil cada jugador usa un extremo de la pantalla; cuatro mandos no caben sin tablet o mandos físicos, y el motor de Arena está escrito para dos. La voz del navegador suena distinta en cada móvil; de momento se usan rótulos en pantalla.
-- **Dónde está el código:** el motor (`src/arcade/arena/engine.ts`) ya separa reglas, pistas y eventos; ampliar `players` a 4 es el siguiente paso si se decide hacerlo.
+- **Estado (20/12/2026):** hecho a medias. El motor admite 2 a 4 y la crew ocupa los puestos 3 y 4 (Reglas → «Jugadores en pista»). Falta: 4 humanos en tablet (un mando por esquina) y la voz de presentador.
 
 ## Cómo añadir una idea
 

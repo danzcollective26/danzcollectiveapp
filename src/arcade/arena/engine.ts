@@ -14,7 +14,7 @@ export const DOOR_MS = 4_000
 export const RING_FLIP_MS = 6_000
 export const LIGHT_EVERY = 5_000
 export const LIGHT_WARN = 1_500
-export type PlayerId = 0 | 1
+export type PlayerId = 0 | 1 | 2 | 3
 export type Direction = 'up' | 'down' | 'left' | 'right'
 export type Phase = 'ready' | 'playing' | 'paused' | 'round-over' | 'match-over'
 export type Tile = 0 | 1 | 2 | 3 // floor, speaker, flight case, closing wall (sudden death)
@@ -37,18 +37,18 @@ export type LayoutId = Exclude<StageId, 'custom'>
 export type StageDef = { id: StageId; name: string; tagline: string; crates: number; mechanics: Mechanic[]; layout?: LayoutId }
 export type Feature = null | { kind: 'belt'; dir: Direction; ring?: boolean } | { kind: 'ice' } | { kind: 'tele'; to: number } | { kind: 'door'; group: 0 | 1 }
 export type PowerupSet = 'classic' | 'all' | 'none'
-export type ArenaRules = { stage: StageId | 'rotation'; custom?: StageDef; banned?: [StageId | null, StageId | null]; wins: number; roundMs: number; suddenDeath: boolean; revenge: boolean; powerups: PowerupSet }
+export type ArenaRules = { players?: 2 | 3 | 4; stage: StageId | 'rotation'; custom?: StageDef; banned?: [StageId | null, StageId | null]; wins: number; roundMs: number; suddenDeath: boolean; revenge: boolean; powerups: PowerupSet }
 export type PlayerStats = { discs: number; crates: number; pickups: number; chain: number; revenges: number }
 export type ArenaEventKind = 'pickup' | 'death' | 'ghost' | 'revive' | 'tele' | 'throw' | 'kick' | 'light' | 'closing' | 'curse' | 'detonate'
 export type ArenaEvent = { id: number; kind: ArenaEventKind; at: number; cell: number; player?: PlayerId; detail?: string }
 export type Arena = {
   seed: number; round: number; phase: Phase; elapsed: number; tiles: Tile[]
-  players: [Player, Player]; scores: [number, number]; bombs: Bomb[]; blasts: Blast[]
+  players: Player[]; scores: number[]; bombs: Bomb[]; blasts: Blast[]
   pickups: Pickup[]; winner: PlayerId | 'draw' | null; nextBomb: number
-  rules?: ArenaRules; stage?: StageDef; features?: Feature[]; stats?: [PlayerStats, PlayerStats]
+  rules?: ArenaRules; stage?: StageDef; features?: Feature[]; stats?: PlayerStats[]
   events?: ArenaEvent[]; nextEvent?: number
 }
-export type ArenaInput = [Direction | null, Direction | null]
+export type ArenaInput = (Direction | null)[]
 
 /** Exactly the original duel: fixed club, two upgrades, no sudden death and no revenge. */
 export const CLASSIC_RULES: ArenaRules = { stage: 'club', wins: 3, roundMs: ROUND_MS, suddenDeath: false, revenge: false, powerups: 'classic' }
@@ -129,7 +129,11 @@ export function stageSolid(stage: StageDef, features: Feature[], x: number, y: n
   return planSolid(layoutOf(stage), x, y)
 }
 
-export function createArena(seed = 1, round = 1, scores: [number, number] = [0, 0], rules: ArenaRules = CLASSIC_RULES, stats?: [PlayerStats, PlayerStats]): Arena {
+/** Spawn corners: the duel uses the first two (opposite ends); a crowd of 3 or 4 fills the other corners. */
+export const SPAWNS: readonly [number, number, Direction][] = [[1, 1, 'right'], [9, 7, 'left'], [9, 1, 'left'], [1, 7, 'right']]
+export const playerCount = (rules: ArenaRules) => rules.players ?? 2
+export function createArena(seed = 1, round = 1, scores: number[] = [0, 0], rules: ArenaRules = CLASSIC_RULES, stats?: PlayerStats[]): Arena {
+  const count = playerCount(rules)
   const stage = stageFor(rules, seed, round), features = buildFeatures(stage)
   const tiles: Tile[] = Array.from({ length: ARENA_COLS * ARENA_ROWS }, (_, i) => {
     const x = i % ARENA_COLS, y = Math.floor(i / ARENA_COLS)
@@ -143,15 +147,15 @@ export function createArena(seed = 1, round = 1, scores: [number, number] = [0, 
   const player = (x: number, y: number, facing: Direction): Player => ({ x, y, alive: true, nextMove: 0, range: 2, capacity: 2, speed: 0, kick: false, glove: false, remote: false, curse: null, facing, slide: null, teleReadyAt: 0, ghost: false, ghostUntil: 0, revengeUsed: false })
   const blank = (): PlayerStats => ({ discs: 0, crates: 0, pickups: 0, chain: 0, revenges: 0 })
   return {
-    seed, round, phase: 'ready', elapsed: 0, tiles, players: [player(1, 1, 'right'), player(9, 7, 'left')], scores: [...scores], bombs: [], blasts: [], pickups: [], winner: null, nextBomb: 1,
-    rules, stage, features, stats: stats ? [{ ...stats[0] }, { ...stats[1] }] : [blank(), blank()], events: [], nextEvent: 1,
+    seed, round, phase: 'ready', elapsed: 0, tiles, players: SPAWNS.slice(0, count).map(([x, y, facing]) => player(x, y, facing)), scores: Array.from({ length: count }, (_, i) => scores[i] ?? 0), bombs: [], blasts: [], pickups: [], winner: null, nextBomb: 1,
+    rules, stage, features, stats: Array.from({ length: count }, (_, i) => stats?.[i] ? { ...stats[i] } : blank()), events: [], nextEvent: 1,
   }
 }
 
 export function startArena(state: Arena): Arena {
   if (state.phase === 'playing') return state
   const rules = rulesOf(state)
-  if (state.phase === 'match-over') return { ...createArena(state.seed + 1, 1, [0, 0], rules), phase: 'playing' }
+  if (state.phase === 'match-over') return { ...createArena(state.seed + 1, 1, [], rules), phase: 'playing' }
   if (state.phase === 'round-over') return { ...createArena(state.seed, state.round + 1, state.scores, rules, state.stats), phase: 'playing' }
   return { ...state, phase: 'playing' }
 }
@@ -220,7 +224,7 @@ export const CLOSING_TIMES = (state: Arena) => { const spiral = SPIRAL(state); r
 function lightCells(state: Arena, k: number): number[] {
   const candidates: number[] = []
   const features = state.features ?? [], stage = state.stage ?? STAGES[0]
-  for (let y = 1; y < ARENA_ROWS - 1; y++) for (let x = 1; x < ARENA_COLS - 1; x++) if (!stageSolid(stage, features, x, y) && !(x === 1 && y === 1) && !(x === 9 && y === 7)) candidates.push(cellAt(x, y))
+  for (let y = 1; y < ARENA_ROWS - 1; y++) for (let x = 1; x < ARENA_COLS - 1; x++) if (!stageSolid(stage, features, x, y) && !(x === 1 && y === 1) && !(x === 9 && y === 7) && !(state.players.length > 2 && ((x === 9 && y === 1) || (x === 1 && y === 7)))) candidates.push(cellAt(x, y))
   const cell = candidates[hash(state.seed * 31 + state.round, k) % candidates.length]
   return cell === mirrorCell(cell) ? [cell] : [cell, mirrorCell(cell)]
 }
@@ -244,7 +248,7 @@ export function lightWarnings(state: Arena): { cells: number[]; strikeAt: number
 function pushEvent(events: ArenaEvent[], counter: { n: number }, event: Omit<ArenaEvent, 'id'>) { events.push({ ...event, id: counter.n++ }) }
 const free = (state: Arena, tiles: Tile[], bombs: Bomb[], players: Player[], cell: number, time: number) => {
   const x = cell % ARENA_COLS, y = Math.floor(cell / ARENA_COLS)
-  return inside(x, y) && tiles[cell] === 0 && !doorClosed({ ...state, bombs, players: players as [Player, Player] }, cell, time) && !bombs.some(b => b.x === x && b.y === y) && !players.some(p => p.alive && p.x === x && p.y === y)
+  return inside(x, y) && tiles[cell] === 0 && !doorClosed({ ...state, bombs, players }, cell, time) && !bombs.some(b => b.x === x && b.y === y) && !players.some(p => p.alive && p.x === x && p.y === y)
 }
 
 export function placeBomb(state: Arena, owner: PlayerId): Arena {
@@ -253,7 +257,7 @@ export function placeBomb(state: Arena, owner: PlayerId): Arena {
   const remote = Boolean(p.remote), range = p.curse?.kind === 'short' ? 1 : p.range
   const bomb: Bomb = { id: state.nextBomb, x: p.x, y: p.y, owner, range, due: state.elapsed + (remote ? REMOTE_MS : FUSE_MS) }
   if (remote) bomb.remote = true
-  const stats = state.stats ? state.stats.map((s, id) => id === owner ? { ...s, discs: s.discs + 1 } : s) as [PlayerStats, PlayerStats] : undefined
+  const stats = state.stats ? state.stats.map((s, id) => id === owner ? { ...s, discs: s.discs + 1 } : s) : undefined
   return { ...state, nextBomb: state.nextBomb + 1, bombs: [...state.bombs, bomb], ...(stats ? { stats } : {}) }
 }
 
@@ -301,7 +305,7 @@ export function actArena(state: Arena, id: PlayerId): Arena {
     if (land === null) return state
     const events = [...(state.events ?? [])], counter = { n: state.nextEvent ?? 1 }
     pushEvent(events, counter, { kind: 'throw', at: state.elapsed, cell: land, player: id })
-    const stats = state.stats?.map((s, n) => n === id ? { ...s, discs: s.discs + 1 } : s) as [PlayerStats, PlayerStats] | undefined
+    const stats = state.stats?.map((s, n) => n === id ? { ...s, discs: s.discs + 1 } : s)
     return { ...state, nextBomb: state.nextBomb + 1, bombs: [...state.bombs, { id: state.nextBomb, x: land % ARENA_COLS, y: Math.floor(land / ARENA_COLS), owner: id, range: 2, due: state.elapsed + FUSE_MS, flight: { fromX: p.x, fromY: p.y, at: state.elapsed } }], events, nextEvent: counter.n, ...(stats ? { stats } : {}) }
   }
   if (!p.alive) return state
@@ -347,15 +351,15 @@ export function stepArena(state: Arena, input: ArenaInput, delta: number): Arena
   const before = state.elapsed
   const elapsed = state.elapsed + Math.max(0, Math.min(100, Number.isFinite(delta) ? delta : 0))
   const rules = rulesOf(state), features = state.features ?? []
-  const players = state.players.map(p => ({ ...p })) as [Player, Player]
+  const players = state.players.map(p => ({ ...p }))
   const events = (state.events ?? []).filter(e => e.at > elapsed - 2000), counter = { n: state.nextEvent ?? 1 }
-  const stats = state.stats ? state.stats.map(s => ({ ...s })) as [PlayerStats, PlayerStats] : null
+  const stats = state.stats ? state.stats.map(s => ({ ...s })) : null
   let tiles = state.tiles
   let bombs = state.bombs
   const editTiles = () => { if (tiles === state.tiles) tiles = [...state.tiles]; return tiles }
   const view = () => ({ ...state, tiles, bombs, players })
   const kicks: { bomb: number; dir: Direction }[] = []
-  const moved = [false, false]
+  const moved = players.map(() => false)
 
   // Ghosts walk the border ring; they never collide with anything.
   players.forEach((p, id) => {
@@ -384,8 +388,10 @@ export function stepArena(state: Arena, input: ArenaInput, delta: number): Arena
     }
     return { x, y }
   })
-  const conflict = same(candidates[0], candidates[1])
+  // Two players aiming at the same cell both stay put (with two players this is exactly the old rule).
+  const clash = candidates.map((c, id) => players.some((o, j) => j !== id && o.alive && players[id].alive && same(c, candidates[j])))
   players.forEach((p, id) => {
+    const conflict = clash[id]
     if (!p.alive || conflict || same(p, candidates[id])) { if (conflict && p.slide) p.slide = null; return }
     const sliding = features[cellAt(p.x, p.y)]?.kind === 'ice' && Boolean(p.slide)
     const direction = (sliding ? p.slide : p.facing) ?? 'right'
@@ -394,8 +400,8 @@ export function stepArena(state: Arena, input: ArenaInput, delta: number): Arena
     p.slide = here?.kind === 'ice' ? direction : null
     p.nextMove = elapsed + cadence(p, Boolean(p.slide))
     if (here?.kind === 'tele' && elapsed >= (p.teleReadyAt ?? 0)) {
-      const other = players[id === 0 ? 1 : 0], tx = here.to % ARENA_COLS, ty = Math.floor(here.to / ARENA_COLS)
-      if (!bombs.some(b => b.x === tx && b.y === ty) && !(other.alive && other.x === tx && other.y === ty)) {
+      const tx = here.to % ARENA_COLS, ty = Math.floor(here.to / ARENA_COLS)
+      if (!bombs.some(b => b.x === tx && b.y === ty) && !players.some((o, j) => j !== id && o.alive && o.x === tx && o.y === ty)) {
         p.x = tx; p.y = ty; p.teleReadyAt = elapsed + 900
         pushEvent(events, counter, { kind: 'tele', at: elapsed, cell: here.to, player: id as PlayerId })
       }
@@ -441,10 +447,12 @@ export function stepArena(state: Arena, input: ArenaInput, delta: number): Arena
       if (placed.bombs !== bombs) { bombs = placed.bombs; state = { ...state, nextBomb: placed.nextBomb }; if (stats && placed.stats) stats[id] = { ...placed.stats[id] } }
     }
   })
-  const [a, b] = players
-  if (a.alive && b.alive && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) <= 1 && Boolean(a.curse) !== Boolean(b.curse)) {
-    const [from, to] = a.curse ? [a, b] : [b, a]
-    if (elapsed >= from.curse!.passAt) { to.curse = { ...from.curse!, passAt: elapsed + 1500 }; from.curse = null; pushEvent(events, counter, { kind: 'curse', at: elapsed, cell: cellAt(to.x, to.y), player: (to === a ? 0 : 1) as PlayerId, detail: to.curse.kind }) }
+  for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
+    const a = players[i], b = players[j]
+    if (a.alive && b.alive && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) <= 1 && Boolean(a.curse) !== Boolean(b.curse)) {
+      const [from, to] = a.curse ? [a, b] : [b, a]
+      if (elapsed >= from.curse!.passAt) { to.curse = { ...from.curse!, passAt: elapsed + 1500 }; from.curse = null; pushEvent(events, counter, { kind: 'curse', at: elapsed, cell: cellAt(to.x, to.y), player: (to === a ? i : j) as PlayerId, detail: to.curse.kind }) }
+    }
   }
 
   let pickups = [...state.pickups]
@@ -468,7 +476,7 @@ export function stepArena(state: Arena, input: ArenaInput, delta: number): Arena
 
   const queue = bombs.filter(b => b.due <= elapsed || lit.has(cellAt(b.x, b.y)))
   const detonated = new Set<number>(), fresh = new Set<number>(), broken = new Map<number, PlayerId>()
-  const chainCount = [0, 0]
+  const chainCount = players.map(() => 0)
   while (queue.length) {
     const bomb = queue.shift()!
     if (detonated.has(bomb.id)) continue
@@ -519,7 +527,8 @@ export function stepArena(state: Arena, input: ArenaInput, delta: number): Arena
 
   const died = players.map(p => p.alive && lit.has(cellAt(p.x, p.y)))
   died.forEach((dead, id) => { if (dead) { players[id].alive = false; pushEvent(events, counter, { kind: 'death', at: elapsed, cell: cellAt(players[id].x, players[id].y), player: id as PlayerId }) } })
-  if (rules.revenge && died[0] !== died[1]) {
+  // Revenge from the stands is a duel rule; crowds of 3 or 4 play without it.
+  if (rules.revenge && players.length === 2 && died[0] !== died[1]) {
     const loser = (died[0] ? 0 : 1) as PlayerId, other = players[loser === 0 ? 1 : 0], p = players[loser]
     if (other.ghost) {
       // The survivor fell while the rival haunted the stands: the ghost walks back in.
@@ -554,10 +563,12 @@ export function stepArena(state: Arena, input: ArenaInput, delta: number): Arena
   })
 
   let phase: Phase = 'playing', winner: Arena['winner'] = null
-  const scores: [number, number] = [...state.scores]
+  const scores = [...state.scores]
   const inPlay = players.map(p => p.alive || Boolean(p.ghost))
-  if (!inPlay[0] || !inPlay[1] || elapsed >= rules.roundMs) {
-    winner = players[0].alive === players[1].alive ? 'draw' : players[0].alive ? 0 : 1
+  const standing = inPlay.filter(Boolean).length
+  if (players.length === 2 ? !inPlay[0] || !inPlay[1] || elapsed >= rules.roundMs : standing <= 1 || elapsed >= rules.roundMs) {
+    const alive = players.map((p, i) => p.alive ? i : -1).filter(i => i >= 0)
+    winner = players.length === 2 ? (players[0].alive === players[1].alive ? 'draw' : players[0].alive ? 0 : 1) : alive.length === 1 ? alive[0] as PlayerId : 'draw'
     if (winner !== 'draw') scores[winner]++
     phase = Math.max(...scores) >= rules.wins ? 'match-over' : 'round-over'
     players.forEach(p => { p.ghost = false })

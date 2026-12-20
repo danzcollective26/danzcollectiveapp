@@ -223,7 +223,9 @@ function drawPiece(bg: G, style: LayoutId, x: number, y: number, cell: number, s
 /** Original procedural club artwork. No image requests, shaders or per-frame React renders. */
 export function createArenaRenderer(parent: HTMLElement, read: () => Arena, advance: (delta: number) => void, ready: () => void, solo = false, look: CollectaLook = DEFAULT_LOOK) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const COLORS = look.colors
+  // Seats 3 and 4 (crowd mode) are always crew, in their own colours and outfits.
+  const COLORS: number[] = [...look.colors, 0x6ff0ff, 0xffb347]
+  const SKIN = [...look.skins, 'camarera', 'dj'] as const, DANCE = [...look.dance, 2, 0]
   let disposed = false, lastTick = performance.now(), finaleUntil = 0
   class ArenaScene extends Phaser.Scene {
     private floor!: Phaser.GameObjects.Graphics
@@ -236,7 +238,7 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
     private base!: Phaser.GameObjects.Graphics
     private previousState: Arena | null = null
     private lastEvent = 0
-    private display = [{ x: 1, y: 1 }, { x: 9, y: 7 }]
+    private display = [{ x: 1, y: 1 }, { x: 9, y: 7 }, { x: 9, y: 1 }, { x: 1, y: 7 }]
     create() {
       bakeClubFloor(this, 'arena-material', ARENA_COLS * S, ARENA_ROWS * S)
       bakeClubPeople(this, '#edbf86')
@@ -244,8 +246,8 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
       this.base = this.add.graphics()
       this.floor = this.add.graphics()
       this.moving = this.add.graphics()
-      this.people = [0, 1].map(id => this.add.image(0, 0, skinTexture(look.skins[id], 0)).setDisplaySize(65, 76))
-      this.labels = [0, 1].map(id => this.add.text(0, 0, id === 1 && solo ? 'CREW / AUTO' : `P${id + 1} / ${id === 0 ? 'CONTROL' : 'CREW'}`, { fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: 16, color: hex(COLORS[id]), backgroundColor: '#0c121bcc', padding: { x: 5, y: 2 } }).setOrigin(.5, 1))
+      this.people = [0, 1, 2, 3].map(id => this.add.image(0, 0, skinTexture(SKIN[id], 0)).setDisplaySize(65, 76).setVisible(id < 2))
+      this.labels = [0, 1, 2, 3].map(id => this.add.text(0, 0, id >= 2 ? `CREW ${id + 1}` : id === 1 && solo ? 'CREW / AUTO' : `P${id + 1} / ${id === 0 ? 'CONTROL' : 'CREW'}`, { fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: 16, color: hex(COLORS[id]), backgroundColor: '#0c121bcc', padding: { x: 5, y: 2 } }).setOrigin(.5, 1))
       this.stageLabel = this.add.text(S * 5.5, 10, '', { fontFamily: 'Arial, sans-serif', fontSize: 13, fontStyle: 'bold', color: '#b7c5ca', letterSpacing: 4 }).setOrigin(.5, 0)
       if (!disposed) ready()
     }
@@ -455,7 +457,7 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
         display.x += (p.x - display.x) * factor; display.y += (p.y - display.y) * factor
         const x = (display.x + .5) * S, y = (display.y + .5) * S
         const visible = p.alive || Boolean(p.ghost)
-        this.labels[id].setPosition(x, y - 33).setVisible(visible).setText(p.ghost ? `P${id + 1} / GRADA ${Math.max(0, Math.ceil(((p.ghostUntil ?? 0) - state.elapsed) / 1000))}` : id === 1 && solo ? 'CREW / AUTO' : `P${id + 1} / ${id === 0 ? 'CONTROL' : 'CREW'}`)
+        this.labels[id].setPosition(x, y - 33).setVisible(visible).setText(p.ghost ? `P${id + 1} / GRADA ${Math.max(0, Math.ceil(((p.ghostUntil ?? 0) - state.elapsed) / 1000))}` : id >= 2 ? `CREW ${id + 1}` : id === 1 && solo ? 'CREW / AUTO' : `P${id + 1} / ${id === 0 ? 'CONTROL' : 'CREW'}`)
         this.people[id].setVisible(visible)
         if (!visible) return
         const over = state.phase === 'round-over' || state.phase === 'match-over'
@@ -464,7 +466,7 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
         const frame = !reduced && (walking || winner) ? Math.floor(time / 110) % 2 : 0
         const bob = !reduced && walking ? Math.sin(time / 90) * 1.2 : 0
         // Victory dance chosen in the look page.
-        const dance = winner && !reduced ? look.dance[id] : -1
+        const dance = winner && !reduced ? DANCE[id] : -1
         const hop = dance === 0 ? Math.abs(Math.sin(time / 140)) * 14 : dance === 2 ? Math.abs(Math.sin(time / 200)) * 6 : dance === 3 ? Math.abs(Math.sin(time / 90)) * 4 : 0
         const spin = dance === 1 ? Math.cos(time / 160) : 1
         const glide = dance === 4 ? Math.sin(time / 380) * 14 : 0
@@ -472,7 +474,7 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
         if (!p.ghost) { g.fillStyle(COLORS[id], .22).fillEllipse(x, y + 24, 50, 18); g.lineStyle(3, COLORS[id], .9).strokeEllipse(x, y + 24, 50, 18) }
         if (p.curse && !p.ghost) { g.lineStyle(3, 0x7fdc6a, reduced ? .7 : .45 + .35 * Math.sin(time / 90)).strokeCircle(x, y - 6, 34) }
         if (p.speed && !p.ghost && walking && !reduced) { g.lineStyle(2, COLORS[id], .5).lineBetween(x - 30, y + 10, x - 18, y + 10).lineBetween(x - 34, y + 2, x - 22, y + 2) }
-        const image = this.people[id].setPosition(x + glide, y - 9 - bob - hop).setTexture(skinTexture(look.skins[id], frame)).setAlpha(p.ghost ? .55 + (reduced ? 0 : .2 * Math.sin(time / 150)) : 1)
+        const image = this.people[id].setPosition(x + glide, y - 9 - bob - hop).setTexture(skinTexture(SKIN[id], frame)).setAlpha(p.ghost ? .55 + (reduced ? 0 : .2 * Math.sin(time / 150)) : 1)
         image.setDisplaySize(65 * (dance === 2 ? 1.06 : dance === 3 ? 1 + .05 * Math.sin(time / 90) : 1) * spin * (dance === 4 && Math.cos(time / 380) < 0 ? -1 : 1), 76)
         if (p.ghost) image.setDisplaySize(52, 61)
       })

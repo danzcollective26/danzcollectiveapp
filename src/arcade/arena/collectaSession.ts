@@ -20,6 +20,7 @@ export function parseRules(raw: unknown): ArenaRules {
   return {
     stage: stage === 'custom' && !custom ? 'rotation' : stage, ...(custom ? { custom } : {}),
     ...(Array.isArray(data.banned) ? (() => { const veto = (v: unknown) => ROTATION.includes(v as typeof ROTATION[number]) ? v as StageId : null, banned: [StageId | null, StageId | null] = [veto(data.banned[0]), veto(data.banned[1])]; return banned[0] || banned[1] ? { banned } : {} })() : {}),
+    ...([3, 4].includes(Number(data.players)) ? { players: Number(data.players) as 3 | 4 } : {}),
     wins: [1, 3, 5].includes(Number(data.wins)) ? Number(data.wins) : DEFAULT_RULES.wins,
     roundMs: [60_000, 90_000, 120_000].includes(Number(data.roundMs)) ? Number(data.roundMs) : DEFAULT_RULES.roundMs,
     suddenDeath: typeof data.suddenDeath === 'boolean' ? data.suddenDeath : DEFAULT_RULES.suddenDeath,
