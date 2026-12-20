@@ -17,7 +17,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   const face = image('/arcade/tekno-ko/luismisil-cara.webp')
   const boss = image('/arcade/tekno-ko/bauldozer.webp')
   let scale = 1, dpr = 1
-  let backdrop: HTMLCanvasElement | null = null
+  let backdrop: HTMLCanvasElement | null = null, backdropLevel = ''
   const particles: Particle[] = []
   const popups: Popup[] = []
   let shake = 0, flash = 0, lastBeat = 0, beatPulse = 0
@@ -56,10 +56,10 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     }
     // Girders and ladders never move: bake them.
     for (const l of g.level.ladders) drawLadder(b, g, l)
-    for (const gd of g.level.girders) drawGirder(b, gd, gd.id === g.level.goal)
+    for (const gd of g.level.girders) drawGirder(b, gd, gd.id === g.level.booth && g.level.goal >= 0)
     drawBooth(b, g)
     drawBox(b, g)
-    backdrop = c
+    backdrop = c; backdropLevel = g.level.id
   }
 
   function drawGirder(b: CanvasRenderingContext2D, gd: Girder, booth: boolean) {
@@ -121,16 +121,64 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     b.restore()
   }
 
+  /** The DJ booth: the goal on climbing screens; on LA CABINA it sits beside BAULDOZER, switched off. */
+  function boothX(g: Game) { return g.level.goal >= 0 ? 120 : 148 }
   function drawBooth(b: CanvasRenderingContext2D, g: Game) {
-    const gd = g.level.girders[g.level.goal], y = surfaceY(gd, 120)
+    const gd = g.level.girders[g.level.booth], cx = boothX(g), y = surfaceY(gd, cx), w = 44
     b.save()
-    b.fillStyle = '#17121f'; b.fillRect(gd.x0 + 4, y - 14, gd.x1 - gd.x0 - 8, 14)
-    b.strokeStyle = PINK; b.lineWidth = 0.8; b.strokeRect(gd.x0 + 4.5, y - 13.5, gd.x1 - gd.x0 - 9, 13)
-    for (const dx of [-12, 12]) { b.fillStyle = '#0a0a0d'; b.beginPath(); b.arc(120 + dx, y - 15, 5, 0, Math.PI * 2); b.fill(); b.strokeStyle = '#555'; b.stroke() }
-    b.fillStyle = '#2a2433'; b.fillRect(117, y - 18, 6, 4)
-    b.font = '400 11px Impact, "Arial Black", sans-serif'; b.textAlign = 'center'
-    b.shadowColor = PINK; b.shadowBlur = 8; b.fillStyle = PINK; b.fillText('DANZ', 120, y - 22); b.shadowBlur = 0
+    b.fillStyle = '#17121f'; b.fillRect(cx - w / 2, y - 14, w, 14)
+    b.strokeStyle = g.level.goal >= 0 ? PINK : '#4a3a52'; b.lineWidth = 0.8; b.strokeRect(cx - w / 2 + 0.5, y - 13.5, w - 1, 13)
+    for (const dx of [-12, 12]) { b.fillStyle = '#0a0a0d'; b.beginPath(); b.arc(cx + dx, y - 15, 5, 0, Math.PI * 2); b.fill(); b.strokeStyle = '#555'; b.stroke() }
+    b.fillStyle = '#2a2433'; b.fillRect(cx - 3, y - 18, 6, 4)
+    if (g.level.goal >= 0) { b.font = '400 11px Impact, "Arial Black", sans-serif'; b.textAlign = 'center'; b.shadowColor = PINK; b.shadowBlur = 8; b.fillStyle = PINK; b.fillText('DANZ', cx, y - 22); b.shadowBlur = 0 }
     b.restore()
+  }
+
+  /** LA CABINA: one letter of the rig's sign lights up per plugged socket; the fifth switches it all on. */
+  function drawSign(g: Game) {
+    if (g.level.goal >= 0) return
+    const done = g.sockets.filter(Boolean).length, all = done === g.sockets.length
+    const y = surfaceY(g.level.girders[g.level.booth], 120) - 46
+    ctx.save(); ctx.font = '400 30px Impact, "Arial Black", sans-serif'; ctx.textAlign = 'center'
+    const letters = ['D', 'A', 'N', 'Z']
+    letters.forEach((ch, i) => {
+      const x = 120 + (i - 1.5) * 24, on = done > i
+      ctx.shadowColor = PINK; ctx.shadowBlur = on ? (all && !reduced ? 10 + beatPulse * 10 : 8) : 0
+      ctx.fillStyle = on ? PINK : '#2a1f30'; ctx.fillText(ch, x, y)
+      ctx.shadowBlur = 0; ctx.strokeStyle = on ? '#ffd1e6' : '#3d3045'; ctx.lineWidth = 0.6; ctx.strokeText(ch, x, y)
+    })
+    ctx.restore()
+  }
+
+  function drawSockets(g: Game, t: number) {
+    g.level.sockets.forEach((sock, i) => {
+      const gd = g.level.girders[sock.girder], y = surfaceY(gd, sock.x), on = g.sockets[i]
+      ctx.save(); ctx.translate(sock.x, y)
+      ctx.fillStyle = '#2b2f38'; ctx.fillRect(-4, -9, 8, 9); ctx.strokeStyle = on ? LIME : AMBER; ctx.lineWidth = 0.8; ctx.strokeRect(-3.6, -8.6, 7.2, 8.2)
+      ctx.fillStyle = INK; ctx.fillRect(-2, -6, 1.2, 2); ctx.fillRect(0.8, -6, 1.2, 2)
+      if (on) { ctx.fillStyle = '#111'; ctx.fillRect(-2.6, -7, 5.2, 4); ctx.strokeStyle = '#111'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, -3); ctx.quadraticCurveTo(6, 4, 10, -1); ctx.stroke(); ctx.fillStyle = LIME; ctx.beginPath(); ctx.arc(0, -10.5, 1.2, 0, Math.PI * 2); ctx.fill() }
+      else {
+        // A loose cable lies next to it, plug up, bobbing so it reads as "pick me".
+        const bob = reduced ? 0 : Math.sin(t * 4 + i) * 1
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(10, 0); ctx.quadraticCurveTo(8, -6, 6, -9 + bob); ctx.stroke()
+        ctx.fillStyle = AMBER; ctx.fillRect(4.6, -12 + bob, 3, 3)
+      }
+      ctx.restore()
+    })
+  }
+
+  function drawLight(g: Game, h: Hazard, t: number) {
+    const floor = g.level.girders[h.land ?? 0], fy = surfaceY(floor, h.x)
+    if (h.hop > 0) {
+      // Shadow on the floor below, growing as the fall gets close.
+      const k = 1 - Math.min(1, h.hop / 0.9)
+      ctx.fillStyle = `rgba(0,0,0,${0.25 + 0.45 * k})`; ctx.beginPath(); ctx.ellipse(h.x, fy - 0.5, 5 + 4 * k, 1.8, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = `rgba(255,95,95,${0.4 + 0.5 * k})`; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(h.x, fy - 0.5, 8, 2.6, 0, 0, Math.PI * 2); ctx.stroke()
+    }
+    ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(reduced ? 0 : h.spin)
+    ctx.fillStyle = '#2a2a2e'; ctx.fillRect(-4, -3, 8, 5)
+    ctx.fillStyle = h.hop > 0 && Math.floor(t * 14) % 2 ? '#fff2c2' : '#ffbe6e'; ctx.fillRect(-3, 2, 6, 1.6)
+    ctx.restore()
   }
 
   function drawBox(b: CanvasRenderingContext2D, g: Game) {
@@ -171,14 +219,16 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   function drawBoss(g: Game, t: number) {
     const gd = g.level.girders[g.level.boss.girder], x = g.level.boss.x, y = surfaceY(gd, x)
     // His stack of flight cases.
-    for (const [cx, cy] of [[-15, -5], [-15, -15], [-15, -25]]) drawCaseShape(x + cx, y + cy, 0, 5, false)
-    const lean = g.windup ? -0.16 : g.bossPose > 0 ? 0.2 : 0
+    if (g.level.boss.mode === 'throw') for (const [cx, cy] of [[-15, -5], [-15, -15], [-15, -25]]) drawCaseShape(x + cx, y + cy, 0, 5, false)
+    const stomp = g.level.boss.mode === 'stomp'
+    const lean = stomp ? 0 : g.windup ? -0.16 : g.bossPose > 0 ? 0.2 : 0
     const bob = reduced ? 0 : beatPulse * 1.2
-    ctx.save(); ctx.translate(x, y); ctx.rotate(lean)
+    const lift = stomp && !reduced ? (g.windup ? -4 : g.bossPose > 0 ? 2 : 0) : 0
+    ctx.save(); ctx.translate(x, y + lift); ctx.rotate(lean)
     if (boss.complete && boss.naturalWidth) { const h = 44, w = h * boss.naturalWidth / boss.naturalHeight; ctx.drawImage(boss, -w / 2, -h - bob, w, h + bob) }
     else { ctx.fillStyle = '#e8e23b'; ctx.fillRect(-7, -40, 14, 36) }
     ctx.restore()
-    if (g.windup) { ctx.fillStyle = AMBER; ctx.font = '400 8px Impact, "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('¡VA!', x + 10, y - 48 - (reduced ? 0 : Math.sin(t * 20))) }
+    if (g.windup) { ctx.fillStyle = AMBER; ctx.font = '400 8px Impact, "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(stomp ? '¡PUM!' : '¡VA!', x + 10, y - 48 - (reduced ? 0 : Math.sin(t * 20))) }
   }
 
   function drawCaseShape(x: number, y: number, spin: number, r: number, glow: boolean) {
@@ -305,6 +355,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
       case 'die': burst(p.x, p.y - 8, [PINK, CREAM], 18, 60); if (!reduced) shake = 0.35; flash = 0.45; break
       case 'clear': for (let i = 0; i < 4; i++) burst(80 + i * 30, 30, [PINK, CYAN, LIME, AMBER], 18, 70); break
       case 'drop': burst(p.x, p.y, [PINK, LIME], 40, 120); if (!reduced) shake = 0.3; flash = 0.35; popups.push({ x: p.x, y: p.y - 30, text: '¡PICADO!', born: now, color: LIME }); break
+      case 'stomp': if (!reduced) shake = Math.max(shake, 0.12); { const gd = g.level.girders[g.level.boss.girder]; burst(g.level.boss.x, surfaceY(gd, g.level.boss.x), ['#8a8494', '#5c5866'], 8, 30) } break
+      case 'crash': burst(e.x, e.y - 2, ['#fff2c2', AMBER, '#2a2a2e'], 14, 55); break
+      case 'plug': popups.push({ x: p.x, y: p.y - 30, text: e.done === e.total ? '¡LUZ!' : `TOMA ${e.done}/${e.total}`, born: now, color: LIME }); burst(p.x, p.y - 6, [LIME, CYAN], 10, 40); if (e.done === e.total) flash = 0.5; break
       case 'pickup': popups.push({ x: p.x, y: p.y - 26, text: 'LLAVE DE CARRACA', born: now, color: AMBER }); break
       case 'life': popups.push({ x: p.x, y: p.y - 34, text: '+1 VIDA', born: now, color: LIME }); break
       default: break
@@ -313,7 +366,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
 
   function draw(g: Game, now: number, dt: number, ghost: number[] | null) {
     const t = now / 1000
-    if (!backdrop || backdrop.width !== canvas.width) buildBackdrop(g)
+    if (!backdrop || backdrop.width !== canvas.width || backdropLevel !== g.level.id) buildBackdrop(g)
     const beatLen = 60 / difficulty(g.loop).bpm
     beatPulse = Math.max(0, 1 - (now - lastBeat) / 1000 / (beatLen * 0.8))
     ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -325,13 +378,16 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
     drawBeams(t, g)
     drawCrowd(g, t)
     // The DANZ sign on the booth pulses on the beat.
-    if (!reduced && beatPulse > 0) { const by = surfaceY(g.level.girders[g.level.goal], 120); ctx.globalAlpha = beatPulse * 0.4; ctx.fillStyle = PINK; ctx.beginPath(); ctx.ellipse(120, by - 26, 26, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1 }
+    if (!reduced && beatPulse > 0 && g.level.goal >= 0) { const by = surfaceY(g.level.girders[g.level.goal], 120); ctx.globalAlpha = beatPulse * 0.4; ctx.fillStyle = PINK; ctx.beginPath(); ctx.ellipse(120, by - 26, 26, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1 }
+    drawSign(g)
+    drawSockets(g, t)
     for (const w of g.wrenches) if (!w.taken) { const gd = g.level.girders[w.girder]; drawWrenchIcon(w.x, surfaceY(gd, w.x) - w.lift + (reduced ? 0 : Math.sin(t * 3) * 1.5), 0.5, true) }
     drawBoss(g, t)
-    if (ghost && g.phase === 'play' && g.loop === 0) drawGhost(ghost, g.time)
+    if (ghost && g.phase === 'play' && g.loop === 0 && g.stage === 0) drawGhost(ghost, g.time)
     for (const h of g.hazards) {
       if (h.kind === 'case') drawCaseShape(h.x, h.y, h.spin, h.r, h.pending !== null && (reduced || Math.floor(t * 12) % 2 === 0))
       else if (h.kind === 'spool') drawSpool(h)
+      else if (h.kind === 'light') drawLight(g, h, t)
       else drawSpark(h, t)
     }
     drawPlayer(g, t, g.phase === 'dying' ? g.time - g.phaseAt : -1)

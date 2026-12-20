@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ANDAMIO, NO_INPUT, STEP, TUNING, createGame, daySeed, difficulty, multiplier, recordRun, emptyRecords, step, surfaceY, takeEvents, type Game, type Hazard, type Input } from '../src/arcade/montaje/engine.ts'
+import { ANDAMIO, CABINA, NIGHT, NO_INPUT, STEP, TUNING, createGame, daySeed, difficulty, multiplier, recordRun, emptyRecords, step, surfaceY, takeEvents, type Game, type Hazard, type Input } from '../src/arcade/montaje/engine.ts'
 
 const run = (g: Game, seconds: number, input: Partial<Input> | ((t: number) => Partial<Input>) = {}) => {
   const n = Math.round(seconds / STEP)
@@ -178,8 +178,15 @@ test('the wrench: no jumping or ladders while held, and it smashes what rolls in
   assert.ok(g.score >= before + 300)
 })
 
-test('reaching the booth pays the doors bonus and starts a faster vuelta', () => {
-  const g = quiet()
+test('reaching the booth pays the doors bonus and opens the next screen; the last screen starts a faster vuelta', () => {
+  const n = quiet()
+  n.player.girder = 5; n.player.x = 116; n.player.y = surfaceY(ANDAMIO.girders[5], 116)
+  run(n, 2, { up: true, right: true })
+  assert.equal(n.phase, 'clear')
+  run(n, 3)
+  assert.equal(n.level.id, 'cabina')
+  assert.equal(n.loop, 0)
+  const g = createGame(7, ANDAMIO, 0, [ANDAMIO]); g.restBeats = 1e9
   g.player.girder = 5; g.player.x = 116; g.player.y = surfaceY(ANDAMIO.girders[5], 116)
   run(g, 2, { up: true, right: true })
   assert.equal(g.phase, 'clear')
@@ -238,4 +245,68 @@ test('an autopilot that waits for gaps can clear the first screen', () => {
     if (g.phase === 'clear') wins++
   }
   console.log(`bot cleared ${wins} of 12`); assert.ok(wins >= 3, `bot cleared ${wins} of 12`)
+})
+
+test('every screen of the night is climbable and fair to read', () => {
+  for (const level of NIGHT) {
+    for (const l of level.ladders) {
+      const low = level.girders[l.lower], up = level.girders[l.upper]
+      assert.ok(l.x > low.x0 + 4 && l.x < low.x1 - 4 && l.x > up.x0 + 4 && l.x < up.x1 - 4, `${level.id}: ladder ${l.id} sits on both girders`)
+      const gap = surfaceY(low, l.x) - surfaceY(up, l.x)
+      assert.ok(gap > 40 && gap < 64, `${level.id}: ladder ${l.id} spans ${gap}`)
+    }
+    const top = level.goal >= 0 ? level.goal : level.girders.length - 1
+    for (let i = 0; i < top; i++) assert.ok(level.ladders.some(l => l.lower === i && l.upper === i + 1 && !l.broken), `${level.id}: a whole ladder from ${i}`)
+    for (const sock of level.sockets) { const gd = level.girders[sock.girder]; assert.ok(sock.x > gd.x0 + 8 && sock.x < gd.x1 - 8, `${level.id}: socket on its girder`) }
+    assert.equal(new Set(level.ladders.map(l => l.id)).size, level.ladders.length)
+    level.ladders.forEach((l, i) => assert.equal(l.id, i, 'ladder ids are their index'))
+    level.girders.forEach((gd, i) => assert.equal(gd.id, i, 'girder ids are their index'))
+  }
+  assert.equal(CABINA.sockets.length, 5)
+})
+
+test('LA CABINA: plugging the five sockets switches the stage on and clears the screen', () => {
+  const g = createGame(4, CABINA); g.restBeats = 1e9; g.sparkClock = -1e9
+  const plugs: number[] = []
+  for (const [i, sock] of CABINA.sockets.entries()) {
+    const gd = CABINA.girders[sock.girder]
+    g.player.girder = sock.girder; g.player.ladder = null; g.player.x = sock.x - 10; g.player.y = surfaceY(gd, g.player.x)
+    run(g, 0.5, { right: true })
+    for (const e of takeEvents(g)) if (e.type === 'plug') plugs.push(e.done)
+    if (i < 4) assert.equal(g.phase, 'play')
+  }
+  assert.deepEqual(plugs, [1, 2, 3, 4, 5])
+  assert.equal(g.phase, 'clear')
+  run(g, 3)
+  assert.equal(g.level.id, 'andamio')
+  assert.equal(g.loop, 1)
+})
+
+test('LA CABINA: a loose work light shows its shadow first and only hurts once it falls', () => {
+  const g = createGame(9, CABINA); g.sparkClock = -1e9
+  const seen = new Map<number, number>()
+  let warned = 0, fell = 0
+  for (let i = 0; i < 120 * 40; i++) {
+    step(g, NO_INPUT); g.phase = 'play'
+    g.player.girder = 2; g.player.ladder = null; g.player.x = 120; g.player.y = surfaceY(CABINA.girders[2], 120)
+    for (const h of g.hazards) if (h.kind === 'light') { if (!seen.has(h.id)) seen.set(h.id, g.time); assert.equal(h.land, 2); if (h.hop > 0) assert.ok(h.vy === 0, 'hanging while it warns') }
+    for (const e of takeEvents(g)) {
+      if (e.type === 'stomp') warned++
+      if (e.type === 'crash') { fell++; const first = Math.min(...[...seen.entries()].filter(([id]) => !g.hazards.some(h => h.id === id)).map(([, t]) => t)); assert.ok(g.time - first >= 0.55, `fell ${(g.time - first).toFixed(2)} s after showing`); for (const [id] of seen) if (!g.hazards.some(h => h.id === id)) seen.delete(id) }
+    }
+  }
+  assert.ok(warned >= 5 && fell >= 5, `stomps ${warned}, crashes ${fell}`)
+})
+
+test('LA CABINA: sparks come out of the box on their own and climb after the player', () => {
+  const g = createGame(2, CABINA); g.restBeats = 1e9
+  let climbed = false
+  for (let i = 0; i < 120 * 30; i++) {
+    step(g, NO_INPUT); g.phase = 'play'
+    g.player.girder = 3; g.player.ladder = null; g.player.x = 120; g.player.y = surfaceY(CABINA.girders[3], 120)
+    takeEvents(g)
+    if (g.hazards.some(h => h.kind === 'spark' && (h.girder ?? 0) >= 2)) climbed = true
+  }
+  assert.ok(g.hazards.filter(h => h.kind === 'spark').length >= 2)
+  assert.ok(climbed, 'a spark reached the player\'s floors')
 })

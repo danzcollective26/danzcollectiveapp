@@ -41,7 +41,13 @@ export const TUNING = {
 export type Girder = { id: number; x0: number; x1: number; yL: number; yR: number; roll: -1 | 0 | 1 }
 export type Ladder = { id: number; x: number; lower: number; upper: number; broken: boolean }
 export type Pickup = { id: number; x: number; girder: number; lift: number; taken: boolean }
-export type Level = { id: string; name: string; girders: Girder[]; ladders: Ladder[]; wrenches: { x: number; girder: number; lift: number }[]; start: { x: number; girder: number }; boss: { x: number; girder: number }; goal: number; box: { x0: number; x1: number } }
+export type Level = {
+  id: string; name: string; number: number; girders: Girder[]; ladders: Ladder[]; wrenches: { x: number; girder: number; lift: number }[]
+  start: { x: number; girder: number }; boss: { x: number; girder: number; mode: 'throw' | 'stomp' }
+  /** Girder that ends the screen when reached; -1 when the screen ends by plugging every socket. */
+  goal: number; booth: number; box: { x0: number; x1: number }
+  sockets: { x: number; girder: number }[]; sparkEvery: number
+}
 
 export const surfaceY = (g: Girder, x: number) => g.yL + (g.yR - g.yL) * (Math.min(g.x1, Math.max(g.x0, x)) - g.x0) / (g.x1 - g.x0)
 const onGirderX = (g: Girder, x: number) => x >= g.x0 && x <= g.x1
@@ -52,7 +58,7 @@ const onGirderX = (g: Girder, x: number) => x >= g.x0 && x <= g.x1
  * Index 0 is the stage floor, 5 is BAULDOZER's and 6 is the booth.
  */
 export const ANDAMIO: Level = {
-  id: 'andamio', name: 'EL ANDAMIO',
+  id: 'andamio', name: 'EL ANDAMIO', number: 1,
   girders: [
     { id: 0, x0: 0, x1: 240, yL: 352, yR: 346, roll: -1 },
     { id: 1, x0: 0, x1: 216, yL: 292, yR: 300, roll: 1 },
@@ -77,21 +83,65 @@ export const ANDAMIO: Level = {
   ],
   wrenches: [{ x: 26, girder: 1, lift: 15 }, { x: 214, girder: 4, lift: 15 }],
   start: { x: 44, girder: 0 },
-  boss: { x: 24, girder: 5 },
-  goal: 6,
+  boss: { x: 24, girder: 5, mode: 'throw' },
+  goal: 6, booth: 6,
   box: { x0: 0, x1: 18 },
+  sockets: [], sparkEvery: 0,
 }
+
+/**
+ * Pantalla 4 · LA CABINA. Flat floors with ladders on both sides. BAULDOZER no longer throws: he
+ * stamps on the booth floor and the work light over your head comes loose (its shadow warns first).
+ * Sparks keep coming out of the electrical box. Plug the five sockets to switch the stage on.
+ */
+export const CABINA: Level = {
+  id: 'cabina', name: 'LA CABINA', number: 4,
+  girders: [
+    { id: 0, x0: 0, x1: 240, yL: 352, yR: 352, roll: -1 },
+    { id: 1, x0: 14, x1: 226, yL: 298, yR: 298, roll: 0 },
+    { id: 2, x0: 22, x1: 218, yL: 244, yR: 244, roll: 0 },
+    { id: 3, x0: 30, x1: 210, yL: 190, yR: 190, roll: 0 },
+    { id: 4, x0: 38, x1: 202, yL: 136, yR: 136, roll: 0 },
+    { id: 5, x0: 62, x1: 178, yL: 82, yR: 82, roll: 0 },
+  ],
+  ladders: [
+    { id: 0, x: 30, lower: 0, upper: 1, broken: false },
+    { id: 1, x: 210, lower: 0, upper: 1, broken: false },
+    { id: 2, x: 120, lower: 0, upper: 1, broken: true },
+    { id: 3, x: 38, lower: 1, upper: 2, broken: false },
+    { id: 4, x: 202, lower: 1, upper: 2, broken: false },
+    { id: 5, x: 46, lower: 2, upper: 3, broken: false },
+    { id: 6, x: 120, lower: 2, upper: 3, broken: false },
+    { id: 7, x: 194, lower: 2, upper: 3, broken: false },
+    { id: 8, x: 54, lower: 3, upper: 4, broken: false },
+    { id: 9, x: 186, lower: 3, upper: 4, broken: false },
+    { id: 10, x: 80, lower: 4, upper: 5, broken: false },
+    { id: 11, x: 160, lower: 4, upper: 5, broken: false },
+  ],
+  wrenches: [{ x: 200, girder: 1, lift: 15 }, { x: 60, girder: 3, lift: 15 }],
+  start: { x: 120, girder: 0 },
+  boss: { x: 100, girder: 5, mode: 'stomp' },
+  goal: -1, booth: 5,
+  box: { x0: 0, x1: 18 },
+  sockets: [{ x: 80, girder: 1 }, { x: 160, girder: 1 }, { x: 120, girder: 2 }, { x: 90, girder: 3 }, { x: 150, girder: 4 }],
+  sparkEvery: 7,
+}
+
+/** A night: the screens in order. After the last one the next vuelta starts, faster. */
+export const NIGHT: Level[] = [ANDAMIO, CABINA]
 
 export type Input = { left: boolean; right: boolean; up: boolean; down: boolean; jump: boolean; jumpPressed: boolean; dropPressed: boolean }
 export const NO_INPUT: Input = { left: false, right: false, up: false, down: false, jump: false, jumpPressed: false, dropPressed: false }
 
-export type HazardKind = 'case' | 'spool' | 'spark'
+export type HazardKind = 'case' | 'spool' | 'spark' | 'light'
 export type Hazard = {
   id: number; kind: HazardKind; x: number; y: number; vx: number; vy: number; r: number
   girder: number | null; mode: 'roll' | 'air' | 'ladder'; ladder: number | null
   /** Ladder this case has decided to take; while set it glows (the telegraph). */
   pending: number | null; warnedAt: number; considered: number[]
   dir: -1 | 1; spin: number; hop: number; jumpedBy: number; born: number
+  /** Lights: the girder they will crash on (its shadow shows while hop counts down). */
+  land?: number
 }
 export type Player = {
   x: number; y: number; vx: number; vy: number; facing: -1 | 1
@@ -105,9 +155,10 @@ export type GameEvent =
   | { type: 'near'; x: number; y: number } | { type: 'die'; cause: 'hit' | 'fall' | 'doors' } | { type: 'clear'; bonus: number }
   | { type: 'zap'; x: number; y: number } | { type: 'pickup' } | { type: 'smash'; x: number; y: number }
   | { type: 'drop' } | { type: 'life' } | { type: 'over' } | { type: 'climb' } | { type: 'telegraph'; id: number }
+  | { type: 'stomp' } | { type: 'crash'; x: number; y: number } | { type: 'plug'; done: number; total: number } | { type: 'stage'; level: Level }
 export type Phase = 'play' | 'dying' | 'clear' | 'over'
 export type Game = {
-  level: Level; seed: number; rand: number; time: number; phase: Phase; phaseAt: number
+  level: Level; night: Level[]; stage: number; sockets: boolean[]; sparkClock: number; seed: number; rand: number; time: number; phase: Phase; phaseAt: number
   loop: number; score: number; lives: number; extraGiven: boolean; doors: number; doorsClock: number
   player: Player; hazards: Hazard[]; nextId: number
   beat: number; beatClock: number; throws: number; restBeats: number; windup: boolean; bossPose: number
@@ -146,9 +197,10 @@ function freshPlayer(level: Level): Player {
   return { x: level.start.x, y: surfaceY(g, level.start.x), vx: 0, vy: 0, facing: 1, girder: g.id, ladder: null, climbStop: null, coyote: 0, buffer: 0, fallFrom: surfaceY(g, level.start.x), jumpId: 0, jumping: false, jumpCleared: 0, nearMisses: 0, wrench: 0, walk: 0 }
 }
 
-export function createGame(seed = 1, level: Level = ANDAMIO, loop = 0): Game {
+export function createGame(seed = 1, level: Level = ANDAMIO, loop = 0, night: Level[] = NIGHT): Game {
+  const stage = Math.max(0, night.indexOf(level))
   return {
-    level, seed, rand: seed >>> 0, time: 0, phase: 'play', phaseAt: 0, loop, score: 0, lives: TUNING.lives, extraGiven: false,
+    level, night, stage, sockets: level.sockets.map(() => false), sparkClock: level.sparkEvery > 0 ? level.sparkEvery - 3 : 0, seed, rand: seed >>> 0, time: 0, phase: 'play', phaseAt: 0, loop, score: 0, lives: TUNING.lives, extraGiven: false,
     doors: TUNING.doorsStart, doorsClock: 0, player: freshPlayer(level), hazards: [], nextId: 1,
     beat: 0, beatClock: 0, throws: 0, restBeats: 2, windup: false, bossPose: 0,
     streak: 0, lastScoreAt: -99, drop: 0, wrenches: level.wrenches.map((w, i) => ({ id: i, ...w, taken: false })),
@@ -161,6 +213,7 @@ function resetScreen(g: Game) {
   g.player = freshPlayer(g.level); g.hazards = []; g.doors = TUNING.doorsStart; g.doorsClock = 0
   g.beatClock = 0; g.restBeats = 2; g.windup = false; g.streak = 0; g.drop = Math.min(g.drop, TUNING.dropNeed - 1)
   g.wrenches = g.level.wrenches.map((w, i) => ({ id: i, ...w, taken: false })); g.best = { girder: g.level.start.girder }
+  g.sockets = g.level.sockets.map(() => false); g.sparkClock = g.level.sparkEvery > 0 ? g.level.sparkEvery - 3 : 0
 }
 
 export const multiplier = (streak: number) => Math.min(4, 1 + Math.floor(streak / 3))
@@ -274,6 +327,17 @@ function awardJump(g: Game) {
 
 function spawn(g: Game, kind: HazardKind) {
   const level = g.level, d = difficulty(g.loop)
+  if (kind === 'light') {
+    // The work light under the girder above the player comes loose and falls on the player's girder.
+    const p = g.player, below = p.girder ?? (p.ladder !== null ? level.ladders[p.ladder].lower : 0)
+    const x = Math.max(12, Math.min(W - 12, p.x + (rnd(g) - 0.5) * 30))
+    const floor = level.girders[below], ceiling = level.girders.filter(o => o.id > below && x >= o.x0 && x <= o.x1).sort((a, b) => a.id - b.id)[0]
+    const top = ceiling ? surfaceY(ceiling, x) + 10 : 20
+    if (x < floor.x0 || x > floor.x1) return
+    g.hazards.push({ id: g.nextId++, kind, x, y: top, vx: 0, vy: 0, r: 4.5, girder: null, mode: 'air', ladder: null, pending: null, warnedAt: g.time, considered: [], dir: 1, spin: 0, hop: Math.max(0.55, 0.9 - 0.06 * g.loop), jumpedBy: 0, born: g.time, land: floor.id })
+    g.events.push({ type: 'stomp' })
+    return
+  }
   if (kind === 'spark') {
     const gd = level.girders[0], x = level.box.x1 + 4
     g.hazards.push({ id: g.nextId++, kind, x, y: surfaceY(gd, x) - 5, vx: 0, vy: 0, r: 5, girder: 0, mode: 'roll', ladder: null, pending: null, warnedAt: 0, considered: [], dir: 1, spin: 0, hop: 0, jumpedBy: 0, born: g.time })
@@ -294,7 +358,11 @@ function stepBoss(g: Game, dt: number) {
     if (g.phase !== 'play') continue
     if (g.restBeats > 0) { g.restBeats--; continue }
     // Throws land on the beat; the beat before it BAULDOZER winds up, so the music announces them.
-    if (g.windup) {
+    if (g.windup && g.level.boss.mode === 'stomp') {
+      g.windup = false; g.bossPose = 0.3
+      if (g.hazards.filter(h => h.kind === 'light').length < 2) spawn(g, 'light')
+      g.throws++; g.restBeats = d.throwEvery
+    } else if (g.windup) {
       g.windup = false; g.bossPose = 0.3
       const spool = g.throws >= 3 && rnd(g) < d.spool
       spawn(g, spool ? 'spool' : 'case'); g.throws++
@@ -317,6 +385,13 @@ function landOn(level: Level, h: Hazard, prevY: number) {
 function stepHazard(g: Game, h: Hazard, dt: number) {
   const level = g.level, d = difficulty(g.loop), p = g.player
   if (h.kind === 'spark') { stepSpark(g, h, dt); return }
+  if (h.kind === 'light') {
+    if (h.hop > 0) { h.hop -= dt; h.spin = Math.sin(g.time * 30) * 0.3; return }
+    const floor = level.girders[h.land ?? 0], s = surfaceY(floor, h.x)
+    h.vy += TUNING.gravity * 1.2 * dt; h.y += h.vy * dt
+    if (h.y + h.r >= s) { g.events.push({ type: 'crash', x: h.x, y: s }); h.x = -999 }
+    return
+  }
   const speed = (h.kind === 'case' ? TUNING.caseSpeed : TUNING.spoolSpeed) * d.speed
   if (h.mode === 'ladder' && h.ladder !== null) {
     const ld = level.ladders[h.ladder], low = level.girders[ld.lower]
@@ -408,20 +483,27 @@ function checkContacts(g: Game) {
   if (p.wrench > 0) {
     const hx = p.x + p.facing * 9, hy = p.y - 9
     for (const h of g.hazards) {
-      if (h.x < -100 || Math.hypot(h.x - hx, h.y - hy) > h.r + 8) continue
+      if (h.x < -100 || h.kind === 'light' || Math.hypot(h.x - hx, h.y - hy) > h.r + 8) continue
       const pts = h.kind === 'spark' ? 800 : h.kind === 'spool' ? 500 : 300
       addScore(g, pts, h.x, h.y - 10, `+${pts}`); g.events.push({ type: 'smash', x: h.x, y: h.y }); h.x = -999
     }
   }
   for (const h of g.hazards) {
-    if (h.x < -100) continue
+    if (h.x < -100 || (h.kind === 'light' && h.hop > 0)) continue
     if (hitsPlayer(p, h)) { die(g, 'hit'); return }
     // Jumped over: the hazard passes under the airborne player's feet.
-    if (p.jumping && h.jumpedBy !== p.jumpId && h.kind !== 'spark' && Math.abs(h.x - p.x) < 3) {
+    if (p.jumping && h.jumpedBy !== p.jumpId && h.kind !== 'light' && Math.abs(h.x - p.x) < 3) {
       const gap = h.y - h.r - p.y
       if (gap > -1 && gap < 34) { h.jumpedBy = p.jumpId; p.jumpCleared++; if (gap < 5) { p.nearMisses++; g.events.push({ type: 'near', x: p.x, y: p.y }) } }
     }
   }
+  g.level.sockets.forEach((sock, i) => {
+    if (g.sockets[i] || p.girder !== sock.girder || Math.abs(p.x - sock.x) > 6) return
+    g.sockets[i] = true
+    const done = g.sockets.filter(Boolean).length
+    addScore(g, 100, sock.x, p.y - 18, `TOMA ${done}/${g.sockets.length}`)
+    g.events.push({ type: 'plug', done, total: g.sockets.length })
+  })
   for (const w of g.wrenches) {
     if (w.taken) continue
     const gd = g.level.girders[w.girder], wy = surfaceY(gd, w.x) - w.lift
@@ -457,12 +539,23 @@ export function step(g: Game, input: Input, dt = STEP): Game {
     return g
   }
   if (g.phase === 'clear') {
-    if (g.time - g.phaseAt > 2.6) { g.loop++; g.clears++; resetScreen(g); g.phase = 'play' }
+    if (g.time - g.phaseAt > 2.6) {
+      g.clears++; g.stage++
+      if (g.stage >= g.night.length) { g.stage = 0; g.loop++ }
+      g.level = g.night[g.stage]; resetScreen(g); g.phase = 'play'
+      g.events.push({ type: 'stage', level: g.level })
+    }
     return g
   }
   if (input.dropPressed) useDrop(g)
   stepPlayer(g, input, dt)
   if (g.phase !== 'play') return g
+  // Sparks also come out of the electrical box on their own on screens that ask for it.
+  if (g.level.sparkEvery > 0) {
+    g.sparkClock += dt
+    const every = g.level.sparkEvery * Math.max(0.5, 1 - 0.1 * g.loop)
+    if (g.sparkClock >= every) { g.sparkClock = 0; if (g.hazards.filter(h => h.kind === 'spark').length < Math.min(4, 2 + g.loop)) { spawn(g, 'spark'); g.events.push({ type: 'zap', x: g.level.box.x1, y: surfaceY(g.level.girders[0], g.level.box.x1) - 10 }) } }
+  }
   for (const h of g.hazards) stepHazard(g, h, dt)
   g.hazards = g.hazards.filter(h => h.x > -100 && h.y < H + 30)
   checkContacts(g)
@@ -471,7 +564,7 @@ export function step(g: Game, input: Input, dt = STEP): Game {
   g.doorsClock += dt
   while (g.doorsClock >= TUNING.doorsEvery) { g.doorsClock -= TUNING.doorsEvery; g.doors = Math.max(0, g.doors - TUNING.doorsStep) }
   if (g.doors <= 0) { die(g, 'doors'); return g }
-  if (g.player.girder === g.level.goal) {
+  if (g.level.goal >= 0 ? g.player.girder === g.level.goal : g.sockets.length > 0 && g.sockets.every(Boolean)) {
     const bonus = g.doors
     g.phase = 'clear'; g.phaseAt = g.time
     addScore(g, bonus, g.player.x, g.player.y - 20, `PUERTAS +${bonus}`)

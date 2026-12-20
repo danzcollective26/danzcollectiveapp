@@ -3,7 +3,7 @@ import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { pulse } from '../../feel/haptics'
 import { createAudio, readMusic } from './audio'
-import { NO_INPUT, STEP, TUNING, createGame, daySeed, multiplier, recordRun, emptyRecords, step, takeEvents, type Game, type Records } from './engine'
+import { NIGHT, NO_INPUT, STEP, TUNING, createGame, daySeed, multiplier, recordRun, emptyRecords, step, takeEvents, type Game, type Records } from './engine'
 import { createRenderer } from './render'
 import './montaje.css'
 
@@ -16,14 +16,14 @@ type Mode = 'noche' | 'reto'
 const MODE_KEY = 'danz-montaje-mode-v1', RECORDS_KEY = 'danz-montaje-records-v1', GHOST_KEY = 'danz-montaje-ghost-v1', SEEN_KEY = 'danz-montaje-seen-v1'
 const ART = '/arcade/montaje/portada-provisional.webp'
 type Ghost = { time: number; samples: number[] }
-type Hud = { score: number; lives: number; loop: number; doors: number; mult: number; drop: number; wrench: boolean; phase: Game['phase']; message: string }
+type Hud = { score: number; lives: number; loop: number; doors: number; mult: number; drop: number; wrench: boolean; phase: Game['phase']; message: string; screen: number; sockets: [number, number] | null }
 type Result = { score: number; loop: number; record: boolean; daily: boolean }
 
 function read<T>(key: string, fallback: T): T { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
 function write(key: string, value: unknown) { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Local practice: storage is optional. */ } }
 const today = () => daySeed(new Date())
 const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-const hudOf = (g: Game, message: string): Hud => ({ score: g.score, lives: g.lives, loop: g.loop, doors: g.doors, mult: multiplier(g.time - g.lastScoreAt > 6 ? 0 : g.streak), drop: g.drop, wrench: g.player.wrench > 0, phase: g.phase, message })
+const hudOf = (g: Game, message: string): Hud => ({ score: g.score, lives: g.lives, loop: g.loop, doors: g.doors, mult: multiplier(g.time - g.lastScoreAt > 6 ? 0 : g.streak), drop: g.drop, wrench: g.player.wrench > 0, phase: g.phase, message, screen: g.level.number, sockets: g.sockets.length ? [g.sockets.filter(Boolean).length, g.sockets.length] : null })
 
 export default function MontajeGame({ onBack }: { onBack: () => void }) {
   const [mode, setModeState] = useState<Mode>(() => read<string>(MODE_KEY, 'noche') === 'reto' ? 'reto' : 'noche')
@@ -31,6 +31,7 @@ export default function MontajeGame({ onBack }: { onBack: () => void }) {
   const [ghost, setGhost] = useState<Ghost | null>(() => read<Ghost | null>(GHOST_KEY, null))
   const [music, setMusic] = useState(readMusic)
   const [showGhost, setShowGhost] = useState(true)
+  const [startAt, setStartAt] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [paused, setPaused] = useState(false)
   const [hud, setHud] = useState<Hud | null>(null)
@@ -71,23 +72,24 @@ export default function MontajeGame({ onBack }: { onBack: () => void }) {
         while (acc >= STEP && n < 8) {
           const inp = { ...input.current, jumpPressed: edges.current.jump, dropPressed: edges.current.drop }
           edges.current.jump = false; edges.current.drop = false
-          const loopBefore = g.loop
+          const loopBefore = g.loop, stageBefore = g.stage
           step(g, inp, STEP)
-          if (g.loop === 0 && g.phase === 'play') { sampleClock += STEP; if (sampleClock >= 0.1) { sampleClock -= 0.1; samples.push(Math.round(g.player.x * 10) / 10, Math.round(g.player.y * 10) / 10) } }
+          if (g.loop === 0 && g.stage === 0 && g.phase === 'play') { sampleClock += STEP; if (sampleClock >= 0.1) { sampleClock -= 0.1; samples.push(Math.round(g.player.x * 10) / 10, Math.round(g.player.y * 10) / 10) } }
           for (const e of takeEvents(g)) {
             renderer.event(e, g, now)
             audio.current?.event(e, g.loop)
             if (e.type === 'die') { message = e.cause === 'doors' ? '¡HAN ABIERTO LAS PUERTAS!' : e.cause === 'fall' ? 'DEMASIADA ALTURA' : '¡TE HA DADO!'; if (!reduced) pulse('confirm') }
             if (e.type === 'clear') {
-              message = `CABINA. PUERTAS +${e.bonus}`
-              if (loopBefore === 0 && mode === 'noche' && (!ghost || g.time < ghost.time)) { const next = { time: g.time, samples: samples.slice() }; write(GHOST_KEY, next); setGhost(next) }
+              message = g.level.goal >= 0 ? `ARRIBA. PUERTAS +${e.bonus}` : `¡ESCENARIO ENCENDIDO! +${e.bonus}`
+              if (loopBefore === 0 && stageBefore === 0 && mode === 'noche' && (!ghost || g.time < ghost.time)) { const next = { time: g.time, samples: samples.slice() }; write(GHOST_KEY, next); setGhost(next) }
             }
             if (e.type === 'pickup') { message = 'LLAVE: 8 s rompiendo cajas. Sin saltar ni escaleras.'; pulse('tap') }
             if (e.type === 'drop') message = '¡PICADO!'
+            if (e.type === 'stage') message = `PANTALLA ${e.level.number} · ${e.level.name}${e.level.goal < 0 ? ': ENCHUFA LAS 5 TOMAS' : ''}${g.loop > 0 && g.stage === 0 ? ` · VUELTA ${g.loop + 1}` : ''}`
             if (e.type === 'life') message = '+1 VIDA'
             if (e.type === 'over') finish(g, day)
           }
-          if (g.loop !== loopBefore) { message = `VUELTA ${g.loop + 1}. MÁS RÁPIDO.`; samples.length = 0 }
+          if (g.loop !== loopBefore) samples.length = 0
           acc -= STEP; n++
         }
         if (n === 8) acc = 0
@@ -134,7 +136,7 @@ export default function MontajeGame({ onBack }: { onBack: () => void }) {
 
   const start = () => {
     const seed = mode === 'reto' ? today() : (Math.random() * 2 ** 31) >>> 0
-    sim.current = createGame(seed)
+    sim.current = createGame(seed, NIGHT[mode === 'reto' ? 0 : startAt])
     releaseAll(); setResult(null); setPaused(false); setHud(hudOf(sim.current, firstRun ? 'Salta lo que rueda. Sube por escaleras enteras.' : ''))
     if (firstRun) { setFirstRun(false); write(SEEN_KEY, true) }
     audio.current?.resume(); requestArcadeFullscreen(); setPlaying(true)
@@ -158,7 +160,7 @@ export default function MontajeGame({ onBack }: { onBack: () => void }) {
   const dailyBest = records.daily?.day === today() ? records.daily.best : 0
   if (!playing) {
     const modes: LobbyMode[] = [
-      { id: 'noche', name: 'NOCHE DE MONTAJE', note: 'Vueltas cada vez más rápidas. Juega contra tu fantasma.', badge: 'PANTALLA 1 · EL ANDAMIO', image: ART, stat: records.best ? `${records.best.toLocaleString('es-ES')}` : undefined },
+      { id: 'noche', name: 'NOCHE DE MONTAJE', note: 'EL ANDAMIO y LA CABINA, y otra vuelta más rápida. Juega contra tu fantasma.', badge: 'PANTALLAS 1 Y 4', image: ART, stat: records.best ? `${records.best.toLocaleString('es-ES')}` : undefined },
       { id: 'reto', name: 'RETO DEL DÍA', note: 'Los mismos lanzamientos para todo el mundo hoy.', badge: 'CAMBIA A LAS 00:00', image: ART, stat: dailyBest ? `${dailyBest.toLocaleString('es-ES')}` : undefined },
     ]
     return <ArcadeLobby title="MONTAJE" eyebrow="PUERTAS A LAS 23:00 / PLATAFORMAS" art={ART} accent="#ffb627" modesLabel="Modo de MONTAJE" modes={modes} mode={mode} onMode={setMode}
@@ -168,8 +170,9 @@ export default function MontajeGame({ onBack }: { onBack: () => void }) {
       action={{ label: result ? 'OTRA NOCHE' : 'A MONTAR', hint: 'Prueba jugable · práctica local, sin DANZPOINTS', onClick: start }}
       settings={<div className="montaje-settings">
         <label><input type="checkbox" checked={music} onChange={e => setMusic(e.target.checked)}/> Música (sigue el ritmo de los lanzamientos)</label>
+        <div className="montaje-start" role="group" aria-label="Empezar en">{NIGHT.map((l, i) => <button key={l.id} type="button" aria-pressed={startAt === i} disabled={mode === 'reto'} onClick={() => setStartAt(i)}>PANTALLA {l.number}<small>{l.name}</small></button>)}</div>
         <label><input type="checkbox" checked={showGhost} onChange={e => setShowGhost(e.target.checked)}/> Fantasma de tu mejor subida (vuelta 1, modo noche)</label>
-        <p>Prueba jugable: pantalla 1 de 4. Arte provisional; caras de TEKNO K.O.</p>
+        <p>Prueba jugable: pantallas 1 (EL ANDAMIO) y 4 (LA CABINA) de 4. Las pantallas 2 y 3 están diseñadas, sin programar. Arte provisional; caras de TEKNO K.O.</p>
       </div>}
       help={<><h2>LLEGA A LA CABINA.</h2>
         <p>BAULDOZER va con prisa y suelta flight cases y bobinas rampa abajo. Sube con LUISMÍSIL hasta la cabina antes de que abran las puertas.</p>
@@ -177,25 +180,26 @@ export default function MontajeGame({ onBack }: { onBack: () => void }) {
         <p>Las cajas que <b>brillan en verde</b> van a bajar por la escalera que tienen delante. Las escaleras con <b>✕</b> están rotas: no llegan arriba.</p>
         <p>BAULDOZER suelta en el golpe del bombo; el golpe de antes se prepara (<b>¡VA!</b>).</p>
         <p>La <b>llave de carraca</b> rompe lo que tienes delante durante 8 s, pero no deja saltar ni subir escaleras. <b>PICADO</b> se carga saltando: limpia tu piso y los de al lado.</p>
+        <p><b>LA CABINA</b>: BAULDOZER pisa fuerte (<b>¡PUM!</b>) y se suelta el foco que tienes encima; su sombra avisa. Las chispas salen del cuadro y te persiguen. Enchufa las <b>5 tomas</b> para encender el escenario.</p>
         <p>No te tires desde un borde: más de medio piso de caída cuesta una vida. El contador de PUERTAS es el bonus: si llega a cero, abren con el escenario sin montar.</p>
         <details><summary>TECLADO</summary><small>Flechas o WASD · Espacio, Z o K saltar (mantén para más altura) · X o L picado · P o Esc pausa.</small></details></>}/>
   }
 
   const h = hud
-  return <section className="montaje-game" aria-label="MONTAJE, pantalla 1, el andamio" data-phase={h?.phase ?? 'play'} data-score={h?.score ?? 0} data-loop={h?.loop ?? 0} data-lives={h?.lives ?? TUNING.lives}>
+  return <section className="montaje-game" aria-label={`MONTAJE, pantalla ${h?.screen ?? 1}`} data-phase={h?.phase ?? 'play'} data-score={h?.score ?? 0} data-loop={h?.loop ?? 0} data-lives={h?.lives ?? TUNING.lives}>
     <header className="montaje-top">
       <button type="button" onClick={() => { setPlaying(false); releaseAll() }} aria-label="Salir al menú de MONTAJE">← MENÚ</button>
       <div className="montaje-score"><b>{(h?.score ?? 0).toLocaleString('es-ES')}</b>{h && h.mult > 1 && <em>×{h.mult}</em>}</div>
       <button type="button" onClick={() => setPaused(p => !p)}>{paused ? 'SEGUIR' : 'PAUSA'}</button>
     </header>
     <div className="montaje-hud" aria-hidden="true">
-      <span>VUELTA <b>{(h?.loop ?? 0) + 1}</b></span>
+      <span>{h?.sockets ? <>TOMAS <b>{h.sockets[0]}/{h.sockets[1]}</b></> : <>VUELTA <b>{(h?.loop ?? 0) + 1}</b></>}</span>
       <span className={(h?.doors ?? 5000) <= 1000 ? 'is-low' : ''}>PUERTAS <b>{h?.doors ?? 5000}</b></span>
       <span className="montaje-lives">{'♥'.repeat(Math.max(0, h?.lives ?? 3))}</span>
     </div>
     <p className="montaje-sr" role="status" aria-live="polite">{h?.message}</p>
     <div className="montaje-stage" ref={stage}>
-      <canvas ref={canvasRef} className="montaje-canvas" role="img" aria-label="El andamio: plataformas de truss, escaleras y BAULDOZER arriba a la izquierda"/>
+      <canvas ref={canvasRef} className="montaje-canvas" role="img" aria-label="El escenario a medio montar: plataformas de truss, escaleras y BAULDOZER arriba"/>
       {h?.message && <p className="montaje-banner" key={h.message}>{h.message}</p>}
     </div>
     <div className="montaje-controls">
