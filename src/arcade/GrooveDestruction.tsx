@@ -25,7 +25,7 @@ export const DESTRUCTION_WEAPONS:Record<DestructionWeapon,{name:string;icon:stri
  yeppo:{name:'Guante de Yeppo',icon:'☝',description:'¡PUM! Sin pedir permiso',damage:3,radius:94,cooldown:930,color:'#c8f879'},
 }
 export const DESTRUCTION_DURATION=60_000
-const GRAVITY=620, PIVOT={x:320,y:722}, LABELS=['#d9ff6b','#ff789f','#ba9efa','#8dd8c8']
+const GRAVITY=620, PIVOT={x:320,y:722}, LABELS=['#d9a23c','#b5482f','#eadbb5','#7a8a3a']
 export function destructionHit(target:Pick<DestructionTarget,'x'|'y'|'radius'>,x:number,y:number,radius:number){
  return Math.hypot(target.x-x,target.y-y)<=target.radius+radius*.55
 }

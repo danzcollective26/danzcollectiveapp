@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { discPosition, GROOVE_COLORS, grooveMedal, initialGroove, PAD_SPEED, SCRATCH_PATTERNS, scratchOffset, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_RECEPTOR_Y, type GrooveState, type SwipeDirection } from './groove'
+import { discPosition, GROOVE_COLORS, grooveMedal, initialGroove, PAD_SPEED, SCRATCH_PATTERNS, scratchNextFirst, nextScratchPattern, scratchOffset, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_RECEPTOR_Y, type GrooveState, type SwipeDirection } from './groove'
 
 /**
  * Vinyl Cut in real 3D (Three.js), drawn under the SVG board that keeps input, HUD, arrows and the blade trail.
@@ -20,7 +20,7 @@ const world = (x: number, y: number, z = 0) => new THREE.Vector3(x - W / 2, H / 
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
 const chipColor = (layer: number, special?: string) => special === 'gold' ? '#f5b82a' : special === 'freeze' ? '#bff4ff' : special === 'bomb' ? '#ff3b2f' : GROOVE_COLORS[layer] ?? GROOVE_COLORS[0]
 
-type Cut = { id: number; x: number; y: number; angle: number; vx: number; vy: number; size: number; layer: number; special?: string; born: number; burst?: boolean }
+type Cut = { id: number; x: number; y: number; angle: number; vx: number; vy: number; size: number; layer: number; special?: string; born: number; burst?: boolean; color?: string }
 type Skin = 'v0' | 'v1' | 'v2' | 'v3' | 'gold' | 'ice' | 'silver' | 'bronze'
 // Metal records: the in-game gold disc and the end-of-session medals.
 const METAL: Partial<Record<Skin, { base: string; label: string; gap: string; shine: string; lip: string; side: number; name: string }>> = {
@@ -477,12 +477,22 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
         m.rotation.set(.18 + wob * .5, wob, ARROW_TURN[note.dir])
         m.scale.setScalar(current ? 1.12 : 1)
       })
+      // The next phrase is already climbing from the bottom: no silent gap between phrases.
+      const nextFirst = scratchNextFirst(game, scratch.firstAt + scratchOffset(game, pattern.steps.at(-1)!.offset))
+      SCRATCH_PATTERNS[nextScratchPattern(game, game.elapsed, 1)].steps.forEach((note, i) => {
+        const y = SWIPE_RECEPTOR_Y + (nextFirst + scratchOffset(game, note.offset) - judged) * PAD_SPEED
+        if (y > 800) return
+        const m = noteMesh(pattern.steps.length + i)
+        m.visible = true; m.material = arrowMats.get(note.dir)!
+        m.position.copy(world(SWIPE_COLUMNS[note.dir], y, 8))
+        m.rotation.set(.18, 0, ARROW_TURN[note.dir]); m.scale.setScalar(1)
+      })
     }
 
     // Cut events, remembered past the spark's own lifetime so halves can fall off screen.
     // Scratch hits burst into chips of the arrow's colour (no halves, no debris on the board).
     if (game.mode === 'scratch') for (const spark of game.sparks) if ((spark.label === 'PERFECTO' || spark.label === 'BIEN') && !cuts.has(spark.id) && now - spark.born < CUT_LIFE)
-      cuts.set(spark.id, { id: spark.id, x: spark.x, y: spark.y, angle: 0, vx: 0, vy: -200, size: spark.label === 'PERFECTO' ? 1.2 : .8, layer: GROOVE_COLORS.indexOf(spark.color as typeof GROOVE_COLORS[number]), born: spark.born, burst: true })
+      cuts.set(spark.id, { id: spark.id, x: spark.x, y: spark.y, angle: 0, vx: 0, vy: -200, size: spark.label === 'PERFECTO' ? 1.2 : .8, layer: GROOVE_COLORS.indexOf(spark.color as typeof GROOVE_COLORS[number]), born: spark.born, burst: true, color: spark.color })
     // Destrucción: each broken disc (one debris pair) splits like a cut record along the shot; speakers burst into red chips.
     if (dest) for (const d of dest.debris) if (d.side === 1 && !cuts.has(d.id) && now - d.born < CUT_LIFE)
       cuts.set(d.id, { id: d.id, x: d.x, y: d.y, angle: d.angle, vx: 0, vy: -90, size: d.radius / R, layer: d.layer, special: d.kind === 'gold' ? 'gold' : d.kind === 'bomb' ? 'bomb' : undefined, born: d.born, burst: d.kind === 'bomb' })
@@ -550,7 +560,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
           const spin = paper ? .4 : 1
           e.set(t * (4 + hash(seed + 4) * 10) * spin, t * (3 + hash(seed + 5) * 8) * spin, hash(seed + 6) * 6 + t * 5 * spin); q.setFromEuler(e)
           s.set(size, size * (paper ? 1.3 : 1), paper ? size * .25 : size)
-          col.set(cut.burst || i % 3 === 2 ? chipColor(cut.layer, cut.special) : cut.special === 'gold' ? '#c48a22' : cut.special === 'freeze' ? '#6fc0db' : '#0b0b0e')
+          col.set(cut.burst && cut.color ? cut.color : cut.burst || i % 3 === 2 ? chipColor(cut.layer, cut.special) : cut.special === 'gold' ? '#c48a22' : cut.special === 'freeze' ? '#6fc0db' : '#0b0b0e')
           m4.compose(v, q, s); shards.setMatrixAt(d, m4); shards.setColorAt(d, col); d++
         }
       }

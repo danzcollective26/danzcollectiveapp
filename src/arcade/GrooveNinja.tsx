@@ -5,7 +5,7 @@ import SelectionReel from './SelectionReel'
 import { useMusicAccess } from '../music/useMusicAccess'
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { GrooveAudio } from './GrooveAudio'
-import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, grooveMedal, SCRATCH_PATTERNS, scratchWarmup, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, saveGrooveRecord, swipeGroove, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_ARROWS, SWIPE_NAMES, SWIPE_RECEPTOR_Y, PAD_SPEED, type SwipeDirection, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
+import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, grooveMedal, SCRATCH_PATTERNS, scratchNextFirst, scratchWarmup, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, saveGrooveRecord, swipeGroove, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_ARROWS, SWIPE_NAMES, SWIPE_RECEPTOR_Y, PAD_SPEED, type SwipeDirection, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
 import { GrooveMusic, GROOVE_MUSIC_CHOICES, GROOVE_MUSIC_KEY, grooveSong, readGrooveMusic, type GrooveMusicStatus } from './grooveMusic'
 import { useGameScreen } from './useGameScreen'
 import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from './groovePreferences'
@@ -91,6 +91,14 @@ function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: bool
         {!solid && <PadArrow dir={note.dir} size={current ? 1.12 : 1} fill={color(note.dir)}/>}
       </g>
     })}
+    {/* the next phrase is already climbing: the pad never goes quiet between phrases */}
+    {!solid && (() => {
+      const lastTarget = scratch.firstAt + scratchOffset(game, pattern.steps.at(-1)!.offset), nextFirst = scratchNextFirst(game, lastTarget)
+      return SCRATCH_PATTERNS[nextScratchPattern(game, game.elapsed, 1)].steps.map((note, i) => {
+        const y = SWIPE_RECEPTOR_Y + (nextFirst + scratchOffset(game, note.offset) - now) * PAD_SPEED
+        return y > 800 ? null : <g key={`n${i}`} className="gn-pad-next" transform={`translate(${SWIPE_COLUMNS[note.dir]} ${y})`} opacity=".88"><PadArrow dir={note.dir} size={1} fill={color(note.dir)}/></g>
+      })
+    })()}
     {/* reading at the bottom while learning (warm-up phrases); afterwards the lanes stay clear and the lit marker says when */}
     {warmup && <g transform="translate(320 600)">
       <text y="-8" textAnchor="middle" fill={live ? '#ffd23f' : '#fff3dc'} stroke="#2a1206" strokeWidth="7" paintOrder="stroke" fontSize={live ? 34 : 24} fontWeight="900">{live ? `¡AHORA! ${SWIPE_ARROWS[step.dir]}` : left > 0 ? 'ESPERA A LA MARCA' : 'TARDE'}</text>
@@ -198,7 +206,9 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     const previous = current.current
     if (next === previous) return
     current.current = next; setGame(next)
-    if (next.hits > previous.hits) sound.current?.slice(next.sparks.at(-1)?.layer ?? 0)
+    if (next.hits > previous.hits) { const last = next.sparks.at(-1); sound.current?.slice(next.combo, { perfect: last?.precise, onBeat: last?.onBeat, multi: next.hits - previous.hits }) }
+    else if (next.mode === 'scratch' && next.perfects > previous.perfects) sound.current?.slice(next.combo, { perfect: true })
+    if (next.status === 'playing' && grooveMultiplier(next.combo) > grooveMultiplier(previous.combo)) sound.current?.level(grooveMultiplier(next.combo))
     if (next.misses > previous.misses) sound.current?.stumble()
     if (next.status !== 'playing') { gesture.current = null; trail.current = []; sound.current?.pause(); music.current?.pause() }
   }
@@ -481,7 +491,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
                   : flat && <polygon key={i} points="0,-9 7,5 -6,7" transform={`translate(${x} ${y}) rotate(${i * 47 + age * 540}) scale(${1.4 - age * .6})`} fill={i % 2 ? spark.color : '#1b1420'} stroke={i % 2 ? '#fff' : spark.color} strokeWidth="1.5"/>
               })}</g>
               {/* Scratch judges once, under the markers: the spark keeps only phrase bonuses (PASO +200). */}
-              {!(game.mode === 'scratch' && /^(BIEN|PERFECTO)/.test(spark.label)) && <text y={-52 - age * 70} transform={calm ? undefined : `scale(${1 + .35 * Math.max(0, 1 - age * 6)})`} textAnchor="middle" fill={spark.precise || spark.label === 'PERFECTO' ? '#ffd27a' : game.mode === 'scratch' && spark.label.startsWith('BIEN') ? '#f3e6c8' : spark.color} stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>}
+              {!(game.mode === 'scratch' && /^(BIEN|PERFECTO)/.test(spark.label)) && <text y={-52 - age * 70} transform={calm ? undefined : `scale(${1 + .35 * Math.max(0, 1 - age * 6)})`} textAnchor="middle" fill={spark.precise || spark.onBeat || spark.label === 'PERFECTO' ? '#ffd27a' : game.mode === 'scratch' && spark.label.startsWith('BIEN') ? '#f3e6c8' : spark.color} stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>}
             </g>
           })}
           {hurtFade > 0 && <rect className="gn-hurt" width="640" height="760" fill="url(#gn-hurt)" opacity={(calm ? .4 : .8) * hurtFade} pointerEvents="none"/>}

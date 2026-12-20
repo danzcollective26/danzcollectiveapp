@@ -53,8 +53,10 @@ test('scratch is a dance pad: right arrow, right time; early swipes wait and nev
   assert.equal(state.judgement, 'ESPERA A QUE LLEGUE')
   const challenge = state.scratch!, steps = SCRATCH_PATTERNS[challenge.pattern].steps
   for (const note of steps) state = swipeAt(state, challenge.firstAt + note.offset, note.dir)
-  assert.equal(state.scratches, 1); assert.equal(state.scratch, null); assert.equal(state.score, 500)
-  assert.equal(state.perfects, 4); assert.equal(swipeGroove(state, 'left').score, 500)
+  // 4 perfect arrows × 100, plus the phrase bonus 100 + 4 × 50.
+  assert.equal(state.scratches, 1); assert.equal(state.scratch, null); assert.equal(state.score, 700)
+  assert.equal(state.perfects, 4); assert.equal(swipeGroove(state, 'left').score, 700)
+  assert.ok(state.scratchQueue && state.scratchQueue.at > state.elapsed)
 })
 test('a wrong arrow inside the window breaks the streak and does not advance', () => {
   let state = scratchAtStart()
@@ -166,7 +168,7 @@ test('scratch phrases unlock by stage and never repeat back to back', () => {
   // Earlier stages never surface the final-stage phrases.
   for (let k = 0; k < 20; k++) assert.ok(nextScratchPattern({ scratches: k, misses: 3 }, 39999) < 4)
 })
-test('accepted non-perfect gestures say whether they were early or late without changing score', () => {
+test('accepted non-perfect gestures say whether they were early or late and score less than a perfect', () => {
   const at = (offset: number) => {
     const state = scratchAtStart()
     const challenge = state.scratch!, step = SCRATCH_PATTERNS[challenge.pattern].steps[0]
@@ -176,7 +178,7 @@ test('accepted non-perfect gestures say whether they were early or late without 
   assert.equal(early.judgement, 'BIEN · PRONTO'); assert.equal(early.scratch?.turns, 1)
   assert.equal(late.judgement, 'BIEN · TARDE'); assert.equal(late.scratch?.turns, 1)
   assert.equal(perfect.judgement, 'PERFECTO')
-  assert.equal(early.score, 0); assert.equal(late.score, 0)
+  assert.equal(early.score, 50); assert.equal(late.score, 50); assert.equal(perfect.score, 100)
 })
 test('every dance-pad phrase completes with its own arrows on time', () => {
   assert.equal(SCRATCH_PATTERNS.length, 7)
