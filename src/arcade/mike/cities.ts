@@ -40,7 +40,7 @@ export type City = {
 export const CITIES: City[] = [
   {
     id: 'madrid', number: 1, name: 'MADRID', country: 'España', tagline: 'Plazas, terrazas y un atasco que no se mueve.',
-    duration: 300, hp: 1, speed: 1, spawnBase: 0.95, spawnRamp: 0.42, cap: 200,
+    duration: 300, hp: 1, speed: 1, spawnBase: 1.6, spawnRamp: 0.6, cap: 200,
     waves: [
       { at: 0, kind: 'pesado', weight: 10 }, { at: 35, kind: 'prestame', weight: 4 }, { at: 75, kind: 'selfi', weight: 3 },
       { at: 105, kind: 'foto', weight: 3 }, { at: 170, kind: 'patinete', weight: 3 }, { at: 200, kind: 'mochila', weight: 2 },
@@ -80,7 +80,7 @@ export const CITIES: City[] = [
   },
   {
     id: 'pekin', number: 2, name: 'PEKÍN', country: 'China', tagline: 'La muralla, las bicis y un dragón de papel con muy malas pulgas.',
-    duration: 360, hp: 1.45, speed: 1.1, spawnBase: 1.1, spawnRamp: 0.65, cap: 240,
+    duration: 360, hp: 1.45, speed: 1.1, spawnBase: 1.8, spawnRamp: 0.85, cap: 240,
     waves: [
       { at: 0, kind: 'pesado', weight: 10 }, { at: 20, kind: 'timbre', weight: 4 }, { at: 50, kind: 'selfi', weight: 3 },
       { at: 80, kind: 'prestame', weight: 3 }, { at: 120, kind: 'taichi', weight: 4 }, { at: 160, kind: 'mochila', weight: 2 },

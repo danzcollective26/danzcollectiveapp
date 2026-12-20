@@ -1343,3 +1343,40 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** algo más de presión en el primer minuto de Madrid.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 40 fps, Pekín 39 fps) y capturas antes/después (en 30 s: 35 → 39 zombis eliminados y más enemigos a la vista). Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM40.
+
+### MM41 · MIKE&MONEY · hacia el 8–9, fase 1 del experto: legibilidad y juice (20/12/2026)
+- **Petición:** «Vale pues dile al experto que te guíe para hacerla de 8 9 minimo». Hoja de ruta en `/mnt/project-files/mike-money/hoja-de-ruta-8-9.md` (5 fases).
+- **Antes:**
+  - Mike llevaba un anillo morado y nada lo separaba de la melé.
+  - Si algo lo tapaba, desaparecía.
+  - Había ráfagas de cómic (¡ZAS!, ¡OYE!, ¡PIII!, ¡IMPARABLE!).
+  - Podía haber dos bocadillos a la vez.
+  - Al subir de nivel, un anillo y confeti tapaban a Mike.
+  - Los golpes no pesaban.
+  - En Madrid aparecían 0,95 zombis por segundo al empezar.
+- **Cambio:**
+  - Atlas `cast-3d-v8.webp`: Mike con un borde blanco por fuera de la tinta; zombis un 15 % menos saturados.
+  - Halo amarillo en el suelo bajo Mike (de unos 1,3 × 0,45 de su altura) en lugar del anillo morado.
+  - Silueta violeta de Mike, al 40 %, cuando un objeto lo tapa.
+  - Sin ráfagas de cómic.
+  - Un solo bocadillo a la vez, de 2,5 s y nunca a menos de unos 110 de Mike.
+  - «+N €» a 18 px.
+  - Subida de nivel: destello blanco breve y rótulo en el tercio superior.
+  - Al golpear, el zombi retrocede 6 unidades (solo en el dibujo). Una muerte grande congela la simulación 40 ms (pausa breve de impacto).
+  - Más zombis a la vista:
+    - Madrid 1,6/s + 0,6 por minuto; Pekín 1,8/s + 0,85 por minuto.
+    - 6 zombis nada más empezar.
+    - Cada nivel pide 1,4 veces más experiencia para compensar.
+  - Rendimiento:
+    - Los obstáculos se guardan en una rejilla, así que empujar a la multitud fuera de las paredes solo mira los cercanos.
+    - En calidad baja la multitud no lleva el tinte de las farolas.
+- **Riesgos:**
+  - Más presión en el primer minuto. La primera prueba con el doble de zombis hizo perder en Pekín a los 29 s, por eso se bajó.
+  - Falta jugarlo en un móvil.
+  - En Madrid, Mike mata tan rápido que siguen viéndose pocos zombis a la vez (1–4). El objetivo del experto (15 a los 12 s) pediría zombis más resistentes; queda como propuesta.
+- **Pruebas:**
+  - Build, `npm test` 376/376 y Playwright 9/9.
+  - Auditoría con CPU ×4: Madrid 35 fps y Pekín 35 fps; la base, medida en la misma sesión, dio 31/31.
+  - Zombis eliminados en 30 s: de 39 a 72 en la primera prueba y 40 con el ajuste final en el simulador.
+  - Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM41.

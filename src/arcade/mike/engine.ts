@@ -57,11 +57,12 @@ export function seeded(seed: number) { let s = (seed >>> 0) || 1; return () => (
 
 export function createGame(cityId: CityId, seed = Date.now()): Game {
   const rnd = seeded(seed), city = cityById(cityId)
+  // MM41: spawnAcc starts at 6, so a first handful of zombis walks in right away.
   const g: Game = {
     city, rnd, time: 0, phase: 'playing',
-    mike: { x: MAP / 2, y: MAP / 2 + 70, r: 16, hp: 100, maxHp: 100, speed: 178, invuln: 0, rooted: 0, rootImmune: 0, level: 1, xp: 0, xpNext: 5, money: 0, face: 1 },
+    mike: { x: MAP / 2, y: MAP / 2 + 70, r: 16, hp: 100, maxHp: 100, speed: 178, invuln: 0, rooted: 0, rootImmune: 0, level: 1, xp: 0, xpNext: 8, money: 0, face: 1 },
     enemies: [], shots: [], pickups: [], turrets: [], warnings: [], obstacles: buildMap(cityId, rnd),
-    weapons: [{ id: 'fajo', level: 1, cd: 0.3 }], passives: [], choices: [], pendingLevels: 0, drop: 0, kills: 0, nextId: 1, spawnAcc: 0,
+    weapons: [{ id: 'fajo', level: 1, cd: 0.3 }], passives: [], choices: [], pendingLevels: 0, drop: 0, kills: 0, nextId: 1, spawnAcc: 6,
     patternsDone: 0, legendCd: {}, minibossSpawned: false, bossSpawned: false, bossAlive: false, events: [],
     view: { w: 560, h: 900 }, input: { x: 0, y: 0 }, quipCd: 2, chainAngle: 0, guardAngle: 0, dragonPath: [], mikeCd: 4, moneyMark: 40, minorGap: 0, legendGap: 0,
   }
@@ -215,8 +216,30 @@ export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.mi
 function blocked(g: Game, x: number, y: number, r: number) {
   return g.obstacles.some(o => o.kind === 'circle' ? Math.hypot(o.x - x, o.y - y) < o.r + r : x > o.x - r && x < o.x + o.w + r && y > o.y - r && y < o.y + o.h + r)
 }
+/**
+ * Obstacles never move, so each game keeps them in a coarse grid (MM41): pushing a crowd of 200 out of
+ * walls looks at the few obstacles around each body instead of every obstacle on the map.
+ */
+const GRID = 240, grids = new WeakMap<Obstacle[], Map<number, Obstacle[]>>()
+function nearObstacles(g: Game, x: number, y: number) {
+  let grid = grids.get(g.obstacles)
+  if (!grid) {
+    grid = new Map()
+    for (const o of g.obstacles) {
+      const x0 = o.kind === 'circle' ? o.x - o.r : o.x, x1 = o.kind === 'circle' ? o.x + o.r : o.x + o.w
+      const y0 = o.kind === 'circle' ? o.y - o.r : o.y, y1 = o.kind === 'circle' ? o.y + o.r : o.y + o.h
+      for (let i = Math.floor((x0 - 80) / GRID); i <= Math.floor((x1 + 80) / GRID); i++) for (let j = Math.floor((y0 - 80) / GRID); j <= Math.floor((y1 + 80) / GRID); j++) {
+        const k = i * 4096 + j, cell = grid.get(k); if (cell) cell.push(o); else grid.set(k, [o])
+      }
+    }
+    grids.set(g.obstacles, grid)
+  }
+  return grid.get(Math.floor(x / GRID) * 4096 + Math.floor(y / GRID)) ?? NONE
+}
+const NONE: Obstacle[] = []
+
 function pushOut(g: Game, b: { x: number; y: number; r: number }) {
-  for (const o of g.obstacles) {
+  for (const o of nearObstacles(g, b.x, b.y)) {
     if (o.kind === 'circle') {
       const dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy), min = o.r + b.r
       if (d < min && d > 0.0001) { b.x = o.x + dx / d * min; b.y = o.y + dy / d * min }
@@ -522,8 +545,8 @@ export function step(g: Game, dt = STEP) {
 
   g.enemies = g.enemies.filter(e => e.hp > 0 && Math.abs(e.x - m.x) < 2600 && Math.abs(e.y - m.y) < 2600)
 
-  // Level up.
-  while (m.xp >= m.xpNext) { m.xp -= m.xpNext; m.level++; m.xpNext = Math.round(3 + m.level * 2.5 + m.level * m.level * 0.15); g.pendingLevels++ }
+  // Level up. MM41: the crowd is ~1.7x denser, so each level needs 1.4x the experience.
+  while (m.xp >= m.xpNext) { m.xp -= m.xpNext; m.level++; m.xpNext = Math.round((3 + m.level * 2.5 + m.level * m.level * 0.15) * 1.4); g.pendingLevels++ }
   if (g.pendingLevels > 0 && g.phase === 'playing') openLevelUp(g)
 }
 

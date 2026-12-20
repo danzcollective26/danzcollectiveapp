@@ -1,6 +1,6 @@
 """Packs the rendered frames into WebP atlases: a row per character, one frame per column.
 
-  python3 pack_atlas.py            cast  (/tmp/mm3d/frames24 -> cast-3d-v7.webp, 8 frames, 192x230 cells, 2.4 px per unit)
+  python3 pack_atlas.py            cast  (/tmp/mm3d/frames24 -> cast-3d-v8.webp, 8 frames, 192x230 cells, 2.4 px per unit)
   python3 pack_atlas.py --bosses   bosses (/tmp/mm3d/bosses -> bosses-3d-v3.webp, 4 frames, 256x205 cells)
 """
 import os, sys
@@ -23,7 +23,11 @@ def pack(frames_dir, rows, frames, out, ink=2):
             im = Image.open(os.path.join(frames_dir, f'{name}-{f}.png')).convert('RGBA')
             # Mike's own model is paler and has no ink line: give him deeper colour and the cast's outline.
             # Everyone gets the same dark ink line as Mike, so the 3D cast reads as one style and pops off the ground.
-            im = ink_outline(grade(im, 1.5, 1.15, 1.15), ink) if name.startswith('mike') else ink_outline(grade(im), ink)
+            # MM41: Mike gets a white rim outside the ink so he is found at a glance in any crowd;
+            # the zombis lose ~15 % saturation so Mike and the money own the strongest colours.
+            if name.startswith('mike'): im = ink_outline(ink_outline(grade(im, 1.5, 1.15, 1.15), ink), ink, (255, 255, 255))
+            elif name == 'guarda': im = ink_outline(grade(im), ink)
+            else: im = ink_outline(grade(im, 1.1), ink)
             atlas.alpha_composite(im, (f * w, r * h))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     atlas.save(out, 'WEBP', quality=90, method=6)
@@ -34,4 +38,4 @@ if '--bosses' in sys.argv:
     pack('/tmp/mm3d/bosses', BOSSES, 4, os.path.join(PUBLIC, 'bosses-3d-v3.webp'))
 else:
     # MM36: rendered at 2.4 px per unit (1.5x the old 1.6) with a 3 px ink line to keep the same look.
-    pack('/tmp/mm3d/frames24', CAST, 8, os.path.join(PUBLIC, 'cast-3d-v7.webp'), ink=3)
+    pack('/tmp/mm3d/frames24', CAST, 8, os.path.join(PUBLIC, 'cast-3d-v8.webp'), ink=3)

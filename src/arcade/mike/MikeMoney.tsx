@@ -91,7 +91,8 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       if (!pausedRef.current && g.phase === 'playing') {
         const k = keys.current, kx = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0), ky = (k.has('down') ? 1 : 0) - (k.has('up') ? 1 : 0)
         g.input = kx || ky ? { x: kx, y: ky } : touchVec.current
-        acc += dt
+        // Hit-stop (MM41): a big kill freezes the simulation for ~40 ms so it lands with weight.
+        acc += renderer.hitStop(dt)
         let steps = 0
         while (acc >= STEP && steps < 5 && g.phase === 'playing') { step(g); acc -= STEP; steps++ }
         if (steps === 5) acc = 0

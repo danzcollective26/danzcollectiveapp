@@ -11,20 +11,16 @@ import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSpr
  * a night layer with holes cut out by street lights, Mike's glow and the money, plus additive glows.
  * Only what the camera sees is drawn and every effect list is capped, so it holds 60 fps on a mid phone.
  */
-type Fx = { kind: 'text' | 'ring' | 'flash' | 'pow' | 'cash'; x: number; y: number; t: number; life: number; text?: string; color: string; r: number; big?: boolean }
+type Fx = { kind: 'text' | 'ring' | 'flash' | 'cash'; x: number; y: number; t: number; life: number; text?: string; color: string; r: number; big?: boolean }
 type Particle = { kind: 'smoke' | 'spark' | 'coin' | 'confetti' | 'bill'; x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string; rot: number; spin: number }
 type Light = { x: number; y: number; r: number; color: string; glow: number }
 type Decal = { x: number; y: number; kind: string; rot: number; s: number }
 
 // Warm golden hour, not a dull night: a light violet veil keeps the lamps glowing without washing colours out.
 const NIGHT = 'rgba(70,28,56,0)' // no flat veil: it greyed every colour (MM33)
-const COMBO_CHEERS: Record<number, string> = { 10: '¡EN RACHA!', 25: '¡IMPARABLE!', 50: '¡LEYENDA!', 100: '¡MIKE&MONEY!' }
-const OUCH = ['¡AY!', '¡UF!', '¡EH!', '¡OYE!']
-const HONKS = ['¡PIII!', '¡MEEEC!', '¡PI-PI!', '¡APARTA!']
 const TAXI_COLORS = ['#f4f1ea', '#f4f1ea', '#3a7bd5', '#e8443a', '#ffd23f']
 const PEKIN_COLORS = ['#e8443a', '#ffd23f', '#2fb37a', '#f4f1ea']
 const PIGEON_TONES = ['#8b8f9c', '#a3a6b0', '#6e7280']
-const POWS = ['¡PAF!', '¡ZAS!', '¡PUM!', '¡CHOF!', '¡BOING!', '¡ÑAM!', '¡PLOF!']
 const SHIRTS = [0, 190, 12, 44, 345, 218] // MM35: no greens (money) and no purples (Mike)
 const MAX_PARTICLES = 240, MAX_LIGHTS = 40
 /** Type system (MM34): Lilita One for titles and numbers, Nunito ExtraBold for words; one ink colour for outlines. */
@@ -51,7 +47,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   const GROUND_PAD = 220
   const sectors = new Uint16Array(8)
   let skyKey = '', skyGrad: CanvasGradient | null = null
-  let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0, combo = 0, comboT = 0, comboPop = 0, g0x = 0, g0y = 0, lastDust = 0, lastOuch = -1e9, now0 = 0, street: Street | null = null
+  let cssW = 1, cssH = 1, dpr = 1, zoom = 1, shake = 0, combo = 0, comboT = 0, comboPop = 0, g0x = 0, g0y = 0, lastDust = 0, street: Street | null = null
   let vignette: CanvasGradient | null = null, hurtGlow: CanvasGradient | null = null
   const fx: Fx[] = [], parts: Particle[] = [], lights: Light[] = []
   let barrioNow = '', barrioToast: { text: string; t: number } | null = null
@@ -295,22 +291,20 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     for (const e of events) {
       if (e.type === 'quip' || e.type === 'level' || e.type === 'win' || e.type === 'lose' || e.type === 'drop') {
         // At most two speech bubbles at once, never stacked on top of each other (MM34).
-        if (e.type === 'quip' && fx.some((f, _i, all) => f.kind === 'text' && !f.big && (all.filter(o => o.kind === 'text' && !o.big).length >= 2 || (Math.abs(f.x - e.x) < 170 && Math.abs(f.y - e.y) < 50)))) continue
-        // Lines said next to Mike float above his head instead of covering him.
-        const nearMike = e.type === 'quip' && Math.abs(e.x - g0x) < 70 && Math.abs(e.y - g0y) < 70
-        fx.push({ kind: 'text', x: e.x, y: nearMike ? Math.min(e.y, g0y - 98) : e.y, t: 0, life: e.type === 'quip' ? 1.8 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
+        // MM41: one speech bubble at a time, never within about one Mike-height of him.
+        if (e.type === 'quip' && (fx.some(f => f.kind === 'text' && !f.big) || Math.hypot(e.x - g0x, e.y - g0y) < 110)) continue
+        if (e.type === 'level') { fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.08, color: 'rgba(255,255,255,.25)', r: 0 }); fx.push({ kind: 'text', x: g0x, y: g0y - (cssH * 0.22) / zoom, t: 0, life: 0.9, text: e.text, color: '#ffd23f', r: 0, big: true }); continue }
+        fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: e.type === 'quip' ? 2.5 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
       }
       if (e.type === 'kill') {
         const big = (e.r ?? 12) > 30
+        if (big && !reduced) freeze = 0.04
         combo = comboT > 0 ? combo + 1 : 1; comboT = 2.5; comboPop = 0; if (combo % 10 === 0 && !reduced) shake = Math.max(shake, 0.1)
-        if (COMBO_CHEERS[combo]) fx.push({ kind: 'pow', x: g0x, y: g0y - 60, t: 0, life: 1.1, text: COMBO_CHEERS[combo], color: '#ff5fa2', r: 0, big: true })
         for (let i = 0; i < (big ? 14 : 4); i++) particle('smoke', e.x, e.y, 40, 0.6, (e.r ?? 12) * 0.5, 'rgba(190,220,170,0.7)')
         // Poof: a quick white ring and a couple of bills jumping out.
         if (!reduced && fx.filter(f => f.kind === 'ring').length < 6) fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.28, color: '#ffffff', r: (e.r ?? 12) * 1.8 })
         if (!reduced) for (let i = 0; i < 2; i++) particle('bill', e.x, e.y - 6, 160, 0.7, 5, '#5ef2a0', -Math.PI / 2 + (Math.random() - 0.5) * 1.8)
         if (!reduced) for (let i = 0; i < (big ? 30 : 7); i++) particle('confetti', e.x, e.y, big ? 260 : 150, 0.9, 3, CONFETTI[i % CONFETTI.length])
-        // Comic-book pop: every big one, and now and then a common one, without covering the screen.
-        if ((big || Math.random() < 0.3) && fx.filter(f => f.kind === 'pow').length < (big ? 4 : 2)) fx.push({ kind: 'pow', x: e.x, y: e.y - (e.r ?? 12) - 10, t: 0, life: reduced ? 0.5 : 0.75, text: POWS[Math.floor(Math.random() * POWS.length)], color: CONFETTI[Math.floor(Math.random() * 4)], r: Math.random() * 0.5 - 0.25, big })
       }
       if (e.type === 'hit' && !reduced) for (let i = 0; i < 2; i++) particle('spark', e.x, e.y, 220, 0.22, 2, '#fff3b0')
       if (e.type === 'pickup') {
@@ -320,15 +314,10 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         if (last) { last.r += e.r ?? 1; last.t = 0; last.text = `+${last.r} €` }
         else if (fx.filter(f => f.kind === 'cash').length < 3) fx.push({ kind: 'cash', x: g0x, y: g0y - 52, t: 0, life: 0.9, text: `+${e.r ?? 1} €`, color: '#5ef2a0', r: e.r ?? 1 })
       }
-      if (e.type === 'hurt' && now0 - lastOuch > 1400 && fx.filter(f => f.kind === 'pow').length < 4) { lastOuch = now0; fx.push({ kind: 'pow', x: g0x + 18, y: g0y - 58, t: 0, life: 0.6, text: OUCH[Math.floor(Math.random() * OUCH.length)], color: '#ff4a3d', r: 0.15, big: false }) }
       if (e.type === 'chest' && !reduced) {
         fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.8, color: '#ffd23f', r: 160 })
         for (let i = 0; i < 30; i++) particle('coin', e.x, e.y - 10, 280, 0.9, 5, '#ffd23f', -Math.PI / 2 + (Math.random() - 0.5) * 2.6)
         for (let i = 0; i < 24; i++) particle('confetti', e.x, e.y - 10, 300, 1.1, 3.5, CONFETTI[i % CONFETTI.length], -Math.PI / 2 + (Math.random() - 0.5) * 2.4)
-      }
-      if (e.type === 'level') {
-        fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.7, color: '#ffd23f', r: 150 })
-        if (!reduced) for (let i = 0; i < 26; i++) particle('confetti', e.x, e.y, 300, 1.1, 3.5, i % 2 ? '#ffd23f' : '#ffe27a', -Math.PI / 2 + (Math.random() - 0.5) * 2.4)
       }
       if (e.type === 'boom' && (e.r ?? 0) >= 60 && !reduced) {
         for (let i = 0; i < 8; i++) particle('coin', e.x, e.y, 260, 0.6, 5, '#ffd23f')
@@ -352,7 +341,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       if (e.type === 'situation' && !banner) banner = { text: e.text ?? '', t: 0, kicker: 'SITUACIÓN', color: e.color ?? '#ffd23f' }
       if (e.type === 'legend') {
         // A legend outranks small talk: it takes the place of the oldest bubble if two are up.
-        const talk = fx.filter(f => f.kind === 'text' && !f.big); if (talk.length >= 2) fx.splice(fx.indexOf(talk[0]), 1)
+        for (const f of fx.filter(f => f.kind === 'text' && !f.big)) fx.splice(fx.indexOf(f), 1)
         fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 3, text: e.text ?? '', color: e.color ?? '#bfe6ff', r: 0, big: false })
         if (!reduced) for (let i = 0; i < 14; i++) particle('spark', e.x, e.y + 40, 120, 0.6, 2, '#bfe6ff')
       }
@@ -426,12 +415,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     // Everything that stands up is drawn back to front.
     type D = { y: number; draw: () => void }
     const ds: D[] = []
+    mikeHidden = false
     for (const o of g.obstacles) {
       const ox = o.kind === 'circle' ? o.x : o.x + o.w / 2, oy = o.kind === 'circle' ? o.y : o.y + o.h / 2, r = o.kind === 'circle' ? o.r + 90 : Math.max(o.w, o.h) + 60
       if (inView(ox, oy, r)) {
         obstacleLight(o, light)
         // X-ray (MM39): a tree, stall or building in front of Mike goes see-through, so he is never lost behind it.
         const hides = o.kind === 'circle' ? Math.abs(m.x - o.x) < o.r + 18 && m.y < o.y && m.y > o.y - o.r - 130 : m.x > o.x - 12 && m.x < o.x + o.w + 12 && m.y < o.y + 6 && m.y > o.y - 90
+        if (hides) mikeHidden = true
         ds.push({ y: o.kind === 'circle' ? o.y : o.y + o.h, draw: hides ? () => { see = 0.45; bakedObstacle(o, g, anim); see = 1; ctx.globalAlpha = 1 } : () => bakedObstacle(o, g, anim) })
       }
     }
@@ -439,7 +430,6 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (street) {
       const honks = stepStreet(street, g.phase === 'playing' || g.phase === 'levelup' ? dt : 0, m.x, m.y)
       if (honks.some(h => inView(h.x, h.y, 40))) onHonk?.()
-      for (const h of honks) if (inView(h.x, h.y, 40) && fx.filter(f => f.kind === 'pow').length < 4) fx.push({ kind: 'pow', x: h.x, y: h.y - 40, t: 0, life: 0.7, text: HONKS[Math.floor(Math.random() * HONKS.length)], color: '#6bd5ff', r: -0.12, big: false })
       let shown = 0
       for (const c of street.cars) { const { x, y } = carXY(c); if (inView(x, y, 90) && (!lowQuality || shown++ < 5)) { ds.push({ y: y + 26, draw: () => car(c, g.city.id === 'madrid', anim) }); const hx = x + (c.axis === 'h' ? c.dir * 80 : 0), hy = y + (c.axis === 'v' ? c.dir * 80 : 0); if (!lowQuality) light(hx, hy, 110, '#fff1c0', 0.3) } }
       for (const p of street.pigeons) if (inView(p.x, p.y - p.z, 20)) ds.push({ y: p.fly ? p.y + 400 : p.y, draw: () => pigeon(p, anim) })
@@ -478,6 +468,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ds.push({ y: m.y + 30, draw: () => mike(g, anim, now, light) })
     ds.sort((a, b) => a.y - b.y)
     for (const d of ds) d.draw()
+    // X-ray (MM41): when something stands in front of Mike, his violet silhouette shows through it.
+    if (mikeHidden && mikeBlit) { ctx.globalAlpha = 0.4; blit({ canvas: tinted(mikeBlit, '#b07cff'), ax: mikeBlit.ax, ay: mikeBlit.ay }, m.x, m.y + 14); ctx.globalAlpha = 1 }
 
     // The gold chain orbits over everything.
     for (const o of orbiters(g)) if (o.kind === 'cadena') {
@@ -537,7 +529,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (!needUi) { for (let i = fx.length - 1; i >= 0; i--) { fx[i].t += dt; if (fx[i].t >= fx[i].life) fx.splice(i, 1) } ctx = main; return }
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
     viewL = cx - sx / zoom; viewR = cx + (cssW - sx) / zoom; viewT = cy - sy / zoom + (hudBottom(now) + (banner || barrioToast ? 64 : 8)) / zoom
-    for (const f of fx) { f.t += dt; if (f.kind === 'text') bubble(f, f.t / f.life); else if (f.kind === 'pow') pow(f, f.t / f.life); else if (f.kind === 'cash') cash(f, f.t / f.life) }
+    for (const f of fx) { f.t += dt; if (f.kind === 'text') bubble(f, f.t / f.life); else if (f.kind === 'cash') cash(f, f.t / f.life) }
 
     // Screen space.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -568,17 +560,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   function destroy() { lightCanvas.remove(); bloomCanvas.remove(); uiCanvas.remove() }
 
   /** A star burst with a sound word, popping in with an overshoot and fading out. */
-  function pow(f: Fx, k: number) {
-    const pop = reduced ? 1 : k < 0.18 ? (k / 0.18) * 1.25 : k < 0.3 ? 1.25 - ((k - 0.18) / 0.12) * 0.25 : 1, size = (f.big ? 1.5 : 1) * Math.max(0.05, pop)
-    // Kept inside the screen, so a long cheer such as ¡IMPARABLE! is never cut at the edge (MM35).
-    ctx.font = DISPLAY(15); const half = (Math.max(36, ctx.measureText(f.text ?? '').width / 2 + 6)) * (f.big ? 1.5 : 1) * 1.05, x = clamp(f.x, viewL + half, Math.max(viewL + half, viewR - half))
-    ctx.save(); ctx.translate(x, f.y - k * 16); ctx.rotate(f.r); ctx.scale(size, size); ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1
-    ctx.beginPath()
-    for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2, rr = i % 2 ? 15 : 26; ctx.lineTo(Math.cos(a) * rr * 1.35, Math.sin(a) * rr) }
-    ctx.closePath(); ctx.fillStyle = f.color; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.fill(); ctx.stroke()
-    floatText(f.text!, 0, 1, 15, '#ffffff')
-    ctx.restore()
-  }
+
 
   /** The safe: steel box, gold trim and a dial, with a soft gold halo so it is spotted from afar. */
   function safeBox(x: number, y: number, anim: number) {
@@ -611,7 +593,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   function cash(f: Fx, k: number) {
     const pop = reduced ? 1 : 1 + Math.max(0, 0.4 - f.t * 3)
     ctx.save(); ctx.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1; ctx.translate(f.x, f.y - k * 26); ctx.scale(pop, pop)
-    floatText(f.text!, 0, 0, 17, f.r >= 10 ? '#ffd23f' : f.color)
+    floatText(f.text!, 0, 0, 18, f.r >= 10 ? '#ffd23f' : f.color)
     ctx.restore()
   }
   /** Top-down cartoon car: body, windscreen, roof, headlights. Madrid's white taxis carry the red stripe. */
@@ -951,6 +933,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx.restore()
   }
 
+  let mikeHidden = false, mikeBlit: Blit | null = null, freeze = 0
   let see = 1 // opacity of the obstacle being drawn: below 1 while it hides Mike (MM39)
   function bakedObstacle(o: Obstacle, g: Game, anim: number) {
     if (prop3d(o)) {
@@ -1154,11 +1137,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     shadow(e.x, e.y + e.r * 0.7, e.r * 0.95 * (1 - hop / (e.r * 1.2)))
     alive.set(e.id, { b, x: e.x, y: fy })
     if (e.flash > 0 && !reduced) {
-      // Hit pop: squash wide and short for the flash, then a white burst on top.
-      blitSquash(b, e.x, fy, 1.15, 0.86)
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; blitSquash(b, e.x, fy, 1.15, 0.86); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1
+      // Hit pop: squash wide and short, a white burst on top and a 6-unit kick away from Mike (MM41, drawn only).
+      const d = Math.hypot(e.x - g.mike.x, e.y - g.mike.y) || 1, kick = 6 * Math.min(1, e.flash / 0.08), kx = e.x + ((e.x - g.mike.x) / d) * kick, ky = fy + ((e.y - g.mike.y) / d) * kick
+      blitSquash(b, kx, ky, 1.15, 0.86)
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; blitSquash(b, kx, ky, 1.15, 0.86); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1
     } else {
-      blitLit(b, e.x, fy, e.r * 2.2)
+      if (lowQuality) blit(b, e.x, fy); else blitLit(b, e.x, fy, e.r * 2.2) // low mode skips the coloured lamp tint on the crowd
       if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; blit(b, e.x, fy); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
     }
     const top = fy - b.ay / (dpr * zoom)
@@ -1290,24 +1274,25 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   function mike(g: Game, anim: number, now: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
     const m = g.mike, moving = Math.hypot(g.input.x, g.input.y) > 0.1 && g.phase === 'playing' && m.rooted <= 0
     const frame = moving && !reduced ? Math.floor(now / 62) % WALK_FRAMES : 0
-    g0x = m.x; g0y = m.y; now0 = now
+    g0x = m.x; g0y = m.y
     // In trouble: sweat drops fly off his head.
     if (!reduced && m.hp / m.maxHp < 0.3 && g.phase === 'playing' && Math.random() < 0.06) particle('spark', m.x + (Math.random() - 0.5) * 14, m.y - 40, 70, 0.4, 2.5, '#8fd8ff', -Math.PI / 2 + (Math.random() - 0.5) * 1.6)
     // Little dust puffs at his heels while he runs.
     if (moving && !reduced && now - lastDust > 150) { lastDust = now; particle('smoke', m.x - m.face * 6, m.y + 13, 22, 0.45, 3.5, 'rgba(236,210,170,0.6)', m.face > 0 ? Math.PI : 0) }
     // Money aura on the floor.
     const pulse = reduced ? 1 : 1 + Math.sin(anim / 300) * 0.08
-    ctx.globalAlpha = 0.45; ctx.drawImage(soft('#ffd23f', 0.3), m.x - 40 * pulse, m.y + 10 - 18 * pulse, 80 * pulse, 36 * pulse); ctx.globalAlpha = 1
-    // Hero marker: a crisp purple ring on the floor, so Mike is the first thing the eye finds.
+    // Hero halo (MM41): a warm yellow pool on the floor, about 1.3 x 0.45 of his height, so the eye finds him first.
+    ctx.globalAlpha = 0.5; ctx.drawImage(soft('#ffd23f', 0.3), m.x - 58 * pulse, m.y + 12 - 20 * pulse, 116 * pulse, 40 * pulse); ctx.globalAlpha = 1
     ctx.fillStyle = 'rgba(10,6,16,.45)'; ctx.beginPath(); ctx.ellipse(m.x, m.y + 12, 15, 5.5, 0, 0, Math.PI * 2); ctx.fill()
-    ctx.strokeStyle = 'rgba(176,110,255,.9)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.ellipse(m.x, m.y + 12, 21 * pulse, 8 * pulse, 0, 0, Math.PI * 2); ctx.stroke()
+    ctx.strokeStyle = 'rgba(255,210,63,.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(m.x, m.y + 12, 34 * pulse, 12 * pulse, 0, 0, Math.PI * 2); ctx.stroke()
     const blink = m.invuln > 0 && !reduced && Math.floor(now / 70) % 2 === 0
     if (blink) ctx.globalAlpha = 0.45
     const ready = face.complete && face.naturalWidth > 0
     // Standing still: the 3D Mike breathes and faces the camera instead of freezing mid-stride.
     const idle = !moving && castReady(), idleFrame = reduced ? 0 : Math.floor(now / 190) % WALK_FRAMES
-    if (idle) blitLit(blitFor(`mi|${idleFrame}`, 0.8 * CHAR, m.face < 0, 18, () => castSprite('mikeidle', idleFrame, 1.18)!), m.x, m.y + 14, 40)
-    else blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.8 * CHAR, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
+    const mb = idle ? blitFor(`mi|${idleFrame}`, 0.8 * CHAR, m.face < 0, 18, () => castSprite('mikeidle', idleFrame, 1.18)!)
+      : blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.8 * CHAR, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null))
+    blitLit(mb, m.x, m.y + 14, 40); mikeBlit = mb
     ctx.globalAlpha = 1
     light(m.x, m.y, 330, '#ffe7a8', 0.18)
     if (m.rooted > 0) { floatText('POSANDO', m.x, m.y - 56, 16, '#ffffff') }
@@ -1481,5 +1466,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx.globalAlpha = 1
   }
 
-  return { resize, consume, draw, destroy }
+  /** Game time to advance this frame: zero while a hit-stop is running (reduced motion: never). */
+  function hitStop(dt: number) { if (freeze <= 0) return dt; freeze -= dt; return 0 }
+  return { resize, consume, draw, destroy, hitStop }
 }
