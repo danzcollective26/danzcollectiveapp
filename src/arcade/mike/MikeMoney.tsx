@@ -26,6 +26,12 @@ export function readProgress(): Progress {
 function saveProgress(p: Progress) { try { localStorage.setItem(STORE, JSON.stringify(p)) } catch { /* Private mode: keep playing. */ } }
 export const isOpen = (p: Progress, id: CityId) => TEST_OPEN_ALL || cityById(id).number === 1 || p.beaten.includes(CITIES[cityById(id).number - 2].id)
 
+// MM44 (expert phase 5): the HUD reads as icon + number, without pills or words.
+const ICON = {
+  clock: <svg className="mike-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="6" fill="#ffd23f" stroke="#0b0910" strokeWidth="2"/><path d="M8 6v3.3l2 1.4" stroke="#0b0910" strokeWidth="1.8" fill="none" strokeLinecap="round"/><rect x="6" y="0.8" width="4" height="2.2" rx="1" fill="#0b0910"/></svg>,
+  zombi: <svg className="mike-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7a5 5 0 0 1 10 0v3.5l-1.6 1.6-1.6-1.6-1.8 1.8-1.8-1.8-1.6 1.6L3 10.5z" fill="#a9c46c" stroke="#0b0910" strokeWidth="1.6" strokeLinejoin="round"/><circle cx="6.2" cy="7.2" r="1.3" fill="#0b0910"/><circle cx="9.8" cy="7.2" r="1.3" fill="#0b0910"/></svg>,
+  bill: <svg className="mike-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="4" width="14" height="8.5" rx="1.6" fill="#5be08a" stroke="#0b0910" strokeWidth="1.6"/><circle cx="8" cy="8.25" r="2.1" fill="none" stroke="#0b0910" strokeWidth="1.4"/></svg>,
+}
 type Hud = { phase: Game['phase']; hp: number; maxHp: number; level: number; xp: number; xpNext: number; time: number; kills: number; money: number; drop: number; boss: { name: string; hp: number } | null; choices: UpgradeId[] }
 const hudOf = (g: Game): Hud => {
   const b = bosses(g).sort((a, c) => c.maxHp - a.maxHp)[0]
@@ -185,21 +191,21 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
 
   return <section className="mike-game" aria-label={`MIKE&MONEY, ${city.name}`} data-phase={hud?.phase ?? 'menu'} data-city={cityId} data-time={hud ? Math.floor(hud.time) : 0} data-level={hud?.level ?? 1}>
     <header className="mike-top">
-      <button type="button" onClick={() => running ? setPaused(true) : onBack()} aria-label="Salir de MIKE&MONEY">← ARCADE</button>
+      <button type="button" onClick={() => running ? setPaused(true) : onBack()} aria-label="Salir de MIKE&MONEY"><i aria-hidden="true">←</i><b> ARCADE</b></button>
       <div><strong>MIKE<em>&amp;</em>MONEY</strong><span>{city.number} · {city.name}</span></div>
-      <button type="button" onClick={() => setPaused(p => !p)} disabled={!running || hud?.phase !== 'playing'}>{paused ? 'SEGUIR' : 'PAUSA'}</button>
+      <button type="button" onClick={() => setPaused(p => !p)} disabled={!running || hud?.phase !== 'playing'} aria-label={paused ? 'SEGUIR' : 'PAUSA'}><i aria-hidden="true">{paused ? '▶' : 'II'}</i><b>{paused ? 'SEGUIR' : 'PAUSA'}</b></button>
     </header>
     {hud && <div className="mike-hud">
       <div className="mike-hud-row">
         <div className="mike-face" aria-hidden="true"><img src="/arcade/mike-money/face-v1.webp" alt="" decoding="async"/><b>{hud.level}</b></div>
         <div className="mike-hud-bars">
-          <div className={`mike-bar is-hp${hud.hp / hud.maxHp < 0.3 ? ' is-low' : ''}`} role="meter" aria-label="Vida" aria-valuemin={0} aria-valuemax={hud.maxHp} aria-valuenow={hud.hp}><i style={{ width: `${(hud.hp / hud.maxHp) * 100}%` }}/><span>VIDA {hud.hp}</span></div>
+          <div className={`mike-bar is-hp${hud.hp / hud.maxHp < 0.3 ? ' is-low' : ''}`} role="meter" aria-label="Vida" aria-valuemin={0} aria-valuemax={hud.maxHp} aria-valuenow={hud.hp}><i style={{ width: `${(hud.hp / hud.maxHp) * 100}%` }}/></div>
           <div className="mike-bar is-xp" aria-hidden="true"><i style={{ width: `${(hud.xp / hud.xpNext) * 100}%` }}/></div>
           <div className="mike-stats">
-            <span className="is-clock">{hud.boss && hud.time >= city.duration ? '¡JEFE!' : <><small>JEFE </small>{clock(Math.max(0, city.duration - hud.time))}</>}</span>
+            <span className="is-clock">{ICON.clock}{hud.boss && hud.time >= city.duration ? '¡JEFE!' : <><small className="mike-sr">Jefe en </small>{clock(Math.max(0, city.duration - hud.time))}</>}</span>
             <span className="mike-sr">NV {hud.level}</span>
-            <span className="is-kills">{hud.kills}<small> ZOMBIS</small></span>
-            <span className="is-money" key={hud.money}>{hud.money} €</span>
+            <span className="is-kills">{ICON.zombi}{hud.kills}<small className="mike-sr"> zombis</small></span>
+            <span className="is-money" key={hud.money}>{ICON.bill}{hud.money}<small className="mike-sr"> euros</small></span>
           </div>
         </div>
       </div>

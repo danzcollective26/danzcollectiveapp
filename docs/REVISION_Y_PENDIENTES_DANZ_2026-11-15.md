@@ -1411,3 +1411,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** Madrid se ve bastante más claro y diurno; los bocadillos blancos destacan algo menos sobre el granito (siguen con borde de tinta).
 - **Pruebas:** build, `npm test` 376/376, Playwright de MIKE&MONEY 6/6. Capturas de las dos ciudades. Rendimiento sin cambio esperado (las texturas se preparan una vez por ciudad). Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM44.
+
+### MM45 · MIKE&MONEY · fase 5 del experto: HUD sin pastillas (20/12/2026)
+- **Petición:** la misma que MM43.
+- **Antes:** en partida, «← ARCADE» y «PAUSA» eran pastillas con texto; la vida era una barra rosa con «VIDA 100» escrito dentro; el reloj, los zombis y el dinero iban en pastillas con palabras («JEFE 4:56», «7 ZOMBIS», «0 €»).
+- **Cambio:** botones redondos de 44 px solo con icono (← y II / ▶; el nombre accesible sigue siendo «Salir de MIKE&MONEY», «PAUSA» y «SEGUIR»). Vida en #FF4D5E partida en 10 segmentos y sin texto (el lector de pantalla sigue leyendo su valor). Barra de experiencia de 6 px con borde. Contadores con icono propio (reloj, cabeza de zombi, billete) y número con borde de tinta, sin fondo. Fuera de la partida los botones siguen con texto.
+- **Riesgos:** quien no conozca el juego pierde las palabras «JEFE» y «ZOMBIS»; los iconos lo sustituyen.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, recorrido real de la interfaz (inicio, subida de nivel, partida a 30 s y pausa). Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM45.
