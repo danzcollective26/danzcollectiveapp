@@ -139,3 +139,8 @@ body:has(.arcade-lobby) .yeppo-chat-launcher{display:none}
 
 /* En horizontal el cartel se recorta y el logo puede no verse: el título vuelve a mostrarse. */
 @media (orientation:landscape) and (min-width:600px){.arcade-lobby .lobby-title-sr{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:normal}}
+/* Ayuda en tres claves antes de los detalles plegados. */
+.arcade-lobby .lobby-keys{display:grid;gap:8px;margin:4px 0 12px;padding:0;list-style:none}
+.arcade-lobby .lobby-keys li{padding:10px 12px;border-radius:10px;background:#ffffff0d;font:13px/1.4 system-ui;color:#e6ede6}
+.arcade-lobby .lobby-help .lobby-fold+.lobby-fold{margin-top:8px}
+.arcade-lobby .lobby-help .lobby-fold p{font-size:13px}
