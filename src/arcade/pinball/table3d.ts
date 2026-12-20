@@ -29,6 +29,8 @@ export type Sync3D = {
   mover: { x: number; y: number } | null
   /** Seconds since the last level-up (drives the burst animation). */
   levelAge: number
+  /** Multiball running (its start triggers a light show). */
+  multiball?: boolean
 }
 
 const W = (x: number) => (x - 180) / 10, Z = (y: number) => (y - 320) / 10
@@ -94,7 +96,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const tex = keep(new THREE.CanvasTexture(playfield))
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy()
-  const field = new THREE.Mesh(keep(new THREE.PlaneGeometry(36, 64)), keep(new THREE.MeshPhysicalMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.62, roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.06 })))
+  const field = new THREE.Mesh(keep(new THREE.PlaneGeometry(36, 64)), keep(new THREE.MeshPhysicalMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.62, roughness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.18, envMapIntensity: 0.3 })))
   field.rotation.x = -Math.PI / 2; field.receiveShadow = true; scene.add(field)
 
   const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, rotY = 0) => {
@@ -241,9 +243,9 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     }
     for (const [lat, up] of [[-0.62, -0.74], [0.62, -0.74], [-1.02, 0.08], [1.02, 0.08]]) {
       const pts = center.map((c, i) => c.clone().addScaledVector(side[i], lat).add(new THREE.Vector3(0, up, 0)))
-      const wire = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 260, 0.075, 6)), chrome); wire.castShadow = true; scene.add(wire)
+      const wire = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 260, 0.12, 8)), chrome); wire.castShadow = true; scene.add(wire)
     }
-    const ribGeo = keep(new THREE.TorusGeometry(1.04, 0.055, 6, 14, Math.PI)), postGeo = keep(new THREE.CylinderGeometry(0.09, 0.12, 1, 8))
+    const ribGeo = keep(new THREE.TorusGeometry(1.04, 0.08, 6, 14, Math.PI)), postGeo = keep(new THREE.CylinderGeometry(0.09, 0.12, 1, 8))
     for (let i = 4; i < N - 2; i += 7) {
       const rib = new THREE.Mesh(ribGeo, chrome); rib.position.copy(center[i]); rib.lookAt(center[i].clone().add(tang[i])); rib.rotateZ(Math.PI); scene.add(rib)
       const top = center[i].y - 0.8
@@ -336,7 +338,6 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const lab = def.id === 'antro' ? ['BAÑOS', 'CABINA'] : ['RÍO', 'COPAS']
     plasticPiece(strip(62), PY, lab[0], -Math.PI / 2); plasticPiece(strip(262), PY, lab[1], Math.PI / 2)
     for (const x of [62, 262]) { standoff(x, 184, PY); standoff(x, 292, PY) }
-    flasher(62, 196, PY + 0.16, P.accent3, ['pop-2', 'skyramp', 'saucer']); flasher(262, 196, PY + 0.16, P.accent3, ['pop-2', 'skyramp', 'saucer'])
   }
 
   // Pop bumpers.
@@ -403,10 +404,12 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const columnMat = blobTexture ? keep(new THREE.MeshStandardMaterial({ map: blobTexture, emissiveMap: blobTexture, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.6 })) : null
   for (const p of L.posts) {
     if (columnMat) {
-      const col = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.25, 1.45, 3.4, 20)), columnMat); col.position.set(W(p.x), 1.7, Z(p.y)); col.castShadow = true; scene.add(col)
+      const col = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.15, 1.35, 2.4, 20)), columnMat); col.position.set(W(p.x), 1.2, Z(p.y)); col.castShadow = true; scene.add(col)
     } else {
-      const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.3, 0.3, 1.4, 12)), chrome); post.position.set(W(p.x), 0.7, Z(p.y)); scene.add(post)
-      const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(0.5, 0.18, 8, 20)), rubber); ring.rotation.x = Math.PI / 2; ring.position.set(W(p.x), 0.6, Z(p.y)); scene.add(ring)
+      // Chrome post, white rubber ring and a lit star cap on top, so it reads as a post and not as a hole.
+      const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.3, 0.3, 1.4, 12)), chrome); post.position.set(W(p.x), 0.7, Z(p.y)); post.castShadow = true; scene.add(post)
+      const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(0.5, 0.2, 10, 24)), whiteRubber); ring.rotation.x = Math.PI / 2; ring.position.set(W(p.x), 0.6, Z(p.y)); ring.castShadow = true; scene.add(ring)
+      const cap = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.42, 0.36, 0.3, 16)), accent3); cap.position.set(W(p.x), 1.5, Z(p.y)); scene.add(cap)
     }
   }
 
@@ -433,7 +436,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     g.font = `${FT.labelWeight} 52px ${FT.label}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 4; g.fillText(def.text.letters[i], 64, 36)
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
     const face = keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.25, clearcoat: 1 }))
-    const m = box(2.2, 1.1, 0.7, accent, W(x), 0.55, Z(L.letters.y)); (m as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>).material = [accent, accent, accent, accent, face, accent]; return m
+    const m = box(2.4, 1.5, 0.7, accent, W(x), 0.75, Z(L.letters.y)); (m as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>).material = [accent, accent, face, accent, face, accent]; m.rotation.x = -0.25; return m
   })
 
   // Amazonia: the jaguar of the relief guards the saucer. Its eyes light up and it lunges when it swallows the ball.
@@ -625,7 +628,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   }
 
   // Glass over the playfield: it only adds reflections (the key light glare and the room), never darkens.
-  const glassTop = new THREE.Mesh(keep(new THREE.PlaneGeometry(37, 67)), keep(new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.04, metalness: 0, envMapIntensity: 0.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
+  const glassTop = new THREE.Mesh(keep(new THREE.PlaneGeometry(37, 67)), keep(new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.04, metalness: 0, envMapIntensity: 0.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
   glassTop.rotation.x = -Math.PI / 2; glassTop.position.set(0, GLASS_Y, 1.5); scene.add(glassTop)
   const streakTex = (() => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d')!
@@ -649,7 +652,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       g.fillStyle = '#f1ece0'; g.beginPath(); g.roundRect(x, 14, 270, 92, 8); g.fill()
       g.fillStyle = col(P.accent); g.fillRect(x, 14, 270, 24)
       g.fillStyle = '#fff'; g.font = `${FT.labelWeight} 19px ${FT.label}`; g.textAlign = 'center'; g.fillText(title, x + 135, 32)
-      g.fillStyle = '#1a1a1e'; g.font = 'bold 14px Arial, sans-serif'; lines.forEach((l, i) => g.fillText(l, x + 135, 58 + i * 18))
+      g.fillStyle = '#1a1a1e'; g.font = 'bold 19px Arial, sans-serif'; lines.slice(0, 2).forEach((l, i) => g.fillText(l, x + 135, 64 + i * 26))
     }
     // Centre plate: the game logo in neon on a dark printed panel, between the two rule cards.
     {
@@ -659,7 +662,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       g.shadowColor = col(P.accent); g.shadowBlur = 18; g.lineWidth = 6; g.strokeStyle = col(P.accent); g.strokeText('TWOHANDSJOKANO', 512, 56); g.fillStyle = '#fff6fb'; g.fillText('TWOHANDSJOKANO', 512, 56); g.shadowBlur = 0
       g.font = `${FT.labelWeight} 17px ${FT.label}`; g.fillStyle = col(P.accent3); g.fillText(`${def.name} · DANZ COLLECTIVE`, 512, 88)
     }
-    card(24, 'TWOHANDSJOKANO', ['3 BOLAS · BALL SAVE AL EMPEZAR', `${def.text.letters.join('-')}: SUPER JACKPOT EN EL LOOP`, 'EMPUJA CON CUIDADO: TILT']); card(730, def.name, ['4 NIVELES: SUBE CON LETRAS Y DIANAS', `MODO: ${def.text.mode}`, 'KICKBACK EN PASILLOS ABIERTOS'])
+    card(24, 'TWOHANDSJOKANO', [`${def.text.letters.join('-')} ENCIENDE EL LOCK`, def.text.saucer ? `2 LOCKS = MULTIBALL` : 'MULTIBALL CADA 2 SERIES']); card(730, def.name, [`MODO: ${def.text.mode}`, def.text.wizard ? `FINAL: ${def.text.wizard}` : 'KICKBACK EN PASILLOS'])
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
     const top = keep(new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, clearcoat: 0.6 }))
     const aw = W(318) - W(8), ax = (W(318) + W(8)) / 2
@@ -758,7 +761,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   }
   fit()
   const ro = new ResizeObserver(fit); ro.observe(host)
-  let shake = 0, wasHit = false, modeMix = 0
+  let shake = 0, wasHit = false, modeMix = 0, wasMulti = false, mbAt = -1e9
 
   // Adaptive quality: if the first seconds run slow, drop resolution and shadows.
   let frames = 0, since = performance.now(), adapted = false, texFrame = 0
@@ -792,7 +795,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       if (!reduced) {
         dotPlanes.forEach(m => { m.rotation.z += 0.004 })
         spinners.forEach(m => { m.rotation.y -= 0.09 })
-        beams.forEach((b, i) => { const a = Math.sin(tt * (0.7 + i * 0.13) + i * 1.7) * 0.38; b.rotation.set(0.026 + (i % 3) * 0.006, a, 0); (b.material as THREE.MeshBasicMaterial).opacity = 0.18 + s.beat * 0.35 + (s.mode ? 0.2 : 0) })
+        beams.forEach((b, i) => { const a = Math.sin(tt * (0.7 + i * 0.13) + i * 1.7) * 0.38; b.rotation.set(0.026 + (i % 3) * 0.006, a, 0); (b.material as THREE.MeshBasicMaterial).opacity = 0.07 + s.beat * 0.18 + (s.mode ? 0.25 : 0) })
       }
       dotMat.opacity = 0.22 + s.beat * 0.2 + (s.mode ? 0.25 : 0)
       pumpers.forEach(m => { m.scale.y = (m.geometry.type === 'SphereGeometry' ? 0.4 : 1) * (1 + s.beat * 0.9) })
@@ -829,6 +832,11 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       const age = s.levelAge
       if (age >= 0 && age < 1.6 && !reduced) { const k = age / 1.6; burst.scale.setScalar(1 + k * 22); burstMat.opacity = (1 - k) * 0.9 } else burstMat.opacity = 0
       wash.intensity = s.mode ? 40 + s.beat * 60 : (age >= 0 && age < 1.2 ? (1.2 - age) * 120 : 0)
+      // Multiball start: the room goes dark and strobes in the table colour for a moment, then the lights come back.
+      if (s.multiball && !wasMulti) mbAt = performance.now()
+      wasMulti = Boolean(s.multiball)
+      const mbAge = (performance.now() - mbAt) / 1000
+      if (mbAge < 1.6 && !reduced) { key.intensity *= 0.12; hemi.intensity *= 0.2; wash.intensity = Math.floor(mbAge * 10) % 2 ? 160 : 0; wash.color.setHex(Math.floor(mbAge * 5) % 2 ? P.accent : 0xffffff) } else wash.color.setHex(P.accent)
       if (useBloom) composer.render(); else renderer.render(scene, camera)
       if (!adapted) {
         frames++

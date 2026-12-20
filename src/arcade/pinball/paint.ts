@@ -349,7 +349,9 @@ function paintAntro(c: C, def: TableDef) {
   for (let i = 0; i < 3; i++) { c.fillStyle = css(p.accent3, 0.9); c.fillRect(158.5 + i * 4.5, 84 + i * 4, 2.2, 7) }
   speaker(c, 72, 66, 30, 52, p.accent2); speaker(c, 226, 66, 30, 52, p.accent2)
   discoBall(c, 164, 198, 13)
-  // Dance floor: glass tiles with depth, lit from below by drawLights.
+  // Dance floor: a chrome-edged stage, then glass tiles with depth, lit from below by drawLights.
+  shadowed(c, () => { c.fillStyle = '#07050a'; c.fillRect(107, 374, 112, 80) }, 4)
+  c.strokeStyle = linear(c, 107, 374, 219, 454, [[0, '#f2f3f8'], [0.5, '#8d8f9c'], [1, '#e6e8ef']]); c.lineWidth = 2; c.strokeRect(107, 374, 112, 80)
   for (let r = 0; r < 4; r++) for (let col = 0; col < 6; col++) {
     const x = 111 + col * 18, y = 378 + r * 18
     shadowed(c, () => { c.fillStyle = linear(c, x, y, x + 16, y + 16, [[0, '#2a1c34'], [1, '#0d0712']]); c.fillRect(x, y, 16, 16) }, 2, 0.5, 0.5, 1)

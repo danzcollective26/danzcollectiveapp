@@ -225,7 +225,7 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
       const sweep = Math.sin(now / 900) * 0.6
       for (let i = 0; i < 5; i++) {
         const a = Math.PI / 2 + sweep + (i - 2) * 0.22
-        g.lineStyle(view.mode ? 2 : 1, i % 2 ? p.accent : p.accent2, view.mode ? 0.5 : 0.22).lineBetween(164, 100, 164 + Math.cos(a) * 420, 100 + Math.sin(a) * 420)
+        g.lineStyle(view.mode ? 2 : 1, i % 2 ? p.accent : p.accent2, view.mode ? 0.4 : 0.1).lineBetween(164, 100, 164 + Math.cos(a) * 420, 100 + Math.sin(a) * 420)
       }
       // Disco ball sparkles.
       for (let i = 0; i < 6; i++) { const t = now / 400 + i * 1.7, x = 164 + Math.cos(t) * 10, y = 198 + Math.sin(t * 1.3) * 10; g.fillStyle(0xffffff, 0.5 + 0.5 * Math.sin(t * 3)).fillCircle(x, y, 1.6) }
@@ -233,8 +233,10 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
     // Dance floor follows the beat.
     const step = Math.floor(now / 60000 * bpm)
     for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
+      // Every tile glows a little (so it reads as a lit dance floor); a wave of brighter tiles runs on the beat.
       const on = ((r * 7 + c * 3 + step) % 5) === 0 || (view.mode && (r + c + step) % 2 === 0)
-      if (on) g.fillStyle([p.accent, p.accent2, p.accent3][(r + c + step) % 3], 0.35 + beat * 0.3).fillRect(111 + c * 18, 378 + r * 18, 16, 16)
+      const col = [p.accent, p.accent2, p.accent3][(r + c + step) % 3]
+      g.fillStyle(col, on ? 0.45 + beat * 0.3 : 0.12 + 0.06 * Math.sin((c - r + step) * 1.3)).fillRect(111 + c * 18, 378 + r * 18, 16, 16)
     }
   } else if (def.id === 'nave') {
     // LED wall: a pixel equaliser that follows the beat; strobes flash on the beat in the mode.
