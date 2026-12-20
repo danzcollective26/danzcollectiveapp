@@ -1,3 +1,5 @@
+@font-face{font-family:'Groove Anton';src:url('/fonts/anton/anton-latin-400.woff2') format('woff2');font-weight:400;font-display:swap}
+.dn-page{--dn-display:'Groove Anton',Impact,'Arial Narrow',Arial,sans-serif}
 /* GROOVE NINJA / DESTRUCCIÓN v2: Blender stage, 3D toy arsenal, tossed vinyls, quick weapon dock. */
 .gn-mode-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
 .gn-mode-picker .gn-destruction-launch{border-color:#bd895f;background:#2c2420}
@@ -7,10 +9,10 @@
 .dn-page.dn-immersive{--dn-accent:#f3a13e;position:fixed;inset:0;z-index:1100;box-sizing:border-box;width:100%;height:100dvh;margin:0;padding:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));display:grid;grid-template-rows:44px minmax(0,1fr);gap:4px;overflow:hidden;background:radial-gradient(circle at 50% 0,#4a2714 0,#1d0f07 55%,#0b0604 100%);color:#fff3dc;font-family:Arial,Helvetica,sans-serif;overscroll-behavior:none}
 .dn-session-top{display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:0}
 .dn-session-top>button{min-height:44px;padding:7px 12px;border:1px solid #ffffff2e;border-radius:22px;background:#ffffff12;color:#fff3dc;font:800 10px Arial;letter-spacing:.05em;cursor:pointer;touch-action:manipulation}
-.dn-session-top>strong{font:900 clamp(17px,4.6vw,26px) Impact,Arial;letter-spacing:.06em;background:linear-gradient(90deg,#ffe2a0,#e0913f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dn-session-top>strong{font:400 clamp(17px,4.6vw,26px) var(--dn-display);letter-spacing:.06em;background:linear-gradient(90deg,#ffe2a0,#e0913f);-webkit-background-clip:text;background-clip:text;color:transparent}
 .dn-stage{display:grid;grid-template-rows:52px minmax(0,1fr) 62px 30px;gap:6px;min-width:0;min-height:0;height:100%}
 .dn-hud{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;align-items:center;padding:0 4px;font:800 9px Arial;letter-spacing:.1em;color:#d9c2a4}
-.dn-hud strong{display:block;margin-top:2px;font:900 24px/1 Impact,Arial;color:#fff3dc;letter-spacing:.03em}
+.dn-hud strong{display:block;margin-top:2px;font:400 26px/1 var(--dn-display);color:#fff3dc;letter-spacing:.03em}
 .dn-timer{position:relative;height:30px;border-radius:15px;background:#ffffff10;overflow:hidden;display:grid;place-items:center}
 .dn-timer i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--dn-accent),#c8642c);opacity:.35}
 .dn-timer strong{position:relative;margin:0;font-size:19px}
@@ -25,7 +27,7 @@
 .dn-target{filter:drop-shadow(0 6px 6px #000a)}
 .dn-target-bomb{animation:dn-throb .5s ease-in-out infinite alternate}
 @keyframes dn-throb{to{filter:drop-shadow(0 0 8px #c8402c)}}
-.dn-popup{font:900 30px Impact,Arial;stroke:#1a0c05;stroke-width:6px;paint-order:stroke;letter-spacing:.02em}
+.dn-popup{font:400 32px var(--dn-display);stroke:#1a0c05;stroke-width:6px;paint-order:stroke;letter-spacing:.02em}
 .dn-fever-frame{animation:dn-fever .5s ease-in-out infinite alternate}
 @keyframes dn-fever{from{opacity:.35}to{opacity:1}}
 .dn-fx .dn-tracer{fill:none;stroke-dasharray:inherit;animation:dn-tracer .18s ease-out both}
@@ -34,7 +36,7 @@
 .dn-fx .dn-impact{animation:dn-impact .45s cubic-bezier(.2,.9,.3,1) both}
 .dn-fx .dn-spin{animation:dn-spin .4s linear both}
 .dn-fx .dn-pellet{animation:dn-fade .3s ease-out .08s both}
-.dn-fx-word{font-family:Impact,Arial;font-weight:900}
+.dn-fx-word{font-family:var(--dn-display);font-weight:400}
 .dn-fx-static *{animation:none!important}
 @keyframes dn-tracer{from{opacity:1}to{opacity:0}}
 @keyframes dn-fade{from{opacity:1}to{opacity:0}}
@@ -68,3 +70,13 @@
 .dn-board-wrap[data-3d=on]{isolation:isolate;background:#140a05 url(/arcade/groove/destruction-stage-warm.webp) center/100% 100% no-repeat}
 .dn-board-wrap[data-3d=on]>.dn-board{background:none}
 .dn-board-wrap>.gn-3d{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:-1}
+/* Same family as Groove Ninja (G32): wood-and-brass frame on the stage, brass timer, gold Anton numbers. */
+.dn-board-wrap:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;box-shadow:inset 0 0 0 2px #d9a65a,inset 0 0 0 5px #3a1f0d,inset 0 0 0 6px #8a5a2a,inset 0 0 26px #0a0402aa}
+.dn-timer{border:1px solid #b8873a;background:linear-gradient(#3d2210,#24130a);box-shadow:inset 0 1px 0 #f9d99244,0 2px 0 #120904}
+.dn-timer strong{color:#ffe2a0;text-shadow:0 2px 0 #1a0c05}
+.dn-hud strong{color:#f6cc71;text-shadow:0 2px 0 #5b3512}
+.dn-dock button[aria-pressed=true]{border-color:#d9a65a;box-shadow:inset 0 0 0 1px #d9a65a66,0 2px 0 #120904}
+/* Review 5: header buttons in the same wood-and-brass as Groove's, and the hit message in Anton. */
+.dn-session-top>button{border:2px solid #2a1206;border-radius:10px;background:linear-gradient(#6b3c14,#4a2510);box-shadow:inset 0 1px 0 #f9d99244,inset 0 0 0 1px #b8873a,0 3px 0 #120904;font-weight:900}
+.dn-session-top>button:active{transform:translateY(2px)}
+.dn-footer>span[role=status]{font:400 15px/1.2 var(--dn-display);letter-spacing:.03em;color:#ffd27a;text-shadow:0 2px 0 #1a0c05}

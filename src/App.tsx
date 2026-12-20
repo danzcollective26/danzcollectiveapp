@@ -30,6 +30,11 @@ const DanzShop = lazy(() => import('./shop/DanzShop'))
 const DanzPoints = lazy(() => import('./points/DanzPoints'))
 const GrooveNinja = lazy(() => import('./arcade/GrooveNinja'))
 const TestLab = lazy(() => import('./testlab/TestLab'))
+const JACK_MODES = [
+  { id: 'classic', name: 'CLÁSICO', note: 'El cable crece. La crew no espera.', image: '/arcade/jack/mode-classic.svg' },
+  { id: 'maze', name: 'LABERINTO', note: 'Doce recorridos. Cero choques.', image: '/arcade/jack/mode-maze.svg', stat: '12 niveles' },
+  { id: 'daily', name: 'RETO DEL DÍA', note: 'Misma comida para todos hoy.', image: '/arcade/jack/mode-daily.svg', stat: 'Hoy' },
+] as const
 const ArenaDuel = lazy(() => import('./arcade/arena/ArenaDuel'))
 const YeppoChase = lazy(() => import('./arcade/chase/YeppoChase'))
 const CollectaHub = lazy(() => import('./arcade/CollectaHub'))
@@ -508,8 +513,7 @@ export default function App() {
               <GameCover className="snake-cover" />
             </div>
             <div ref={gameScreen.panel} className={`game-panel${gameScreen.active ? ' is-immersive' : ''}${showControls ? ' has-controls' : ''}${game.seed!==undefined?' is-ranked':''}${competition.run?.status==='active'?' is-ranked-live':game.seed!==undefined?' is-ranked-result':''}`}>
-              {gameScreen.active && <ArcadeLaunch game="snake" modeName={game.daily!==undefined?'RETO DEL DÍA':game.mode==='maze'?`LABERINTO · ${MAZE_STAGES[game.stage-1]??game.stage}`:'CLÁSICO'} running={game.running} onPlay={play} onExit={()=>{gameScreen.leave();go('arcade')}} settings={<button type="button" aria-pressed={showControls} onClick={toggleControls}>BOTONES EN PANTALLA <b>{showControls?'ON':'OFF'}</b></button>}>
-                <SelectionReel label="Modo de Snake" choices={[{id:'classic',name:'CLÁSICO',note:'El cable crece. La crew no espera.'},{id:'maze',name:'LABERINTO',note:'Doce recorridos. Cero choques.'},{id:'daily',name:'RETO DEL DÍA',note:'Misma comida para todos hoy. Tu mejor marca del día.'}]} value={game.daily !== undefined ? 'daily' : game.mode} onChange={id=>{competition.clear();if(id==='daily'){setDailyBest(readJackDaily(jackDailySeed()));dispatch({type:'daily',seed:jackDailySeed()})}else dispatch({type:'mode',mode:id==='maze'?'maze':'classic'})}}/>
+              {gameScreen.active && <ArcadeLaunch game="snake" modes={JACK_MODES} mode={game.daily !== undefined ? 'daily' : game.mode} onMode={id=>{competition.clear();if(id==='daily'){setDailyBest(readJackDaily(jackDailySeed()));dispatch({type:'daily',seed:jackDailySeed()})}else dispatch({type:'mode',mode:id==='maze'?'maze':'classic'})}} modeName={game.daily!==undefined?'RETO DEL DÍA':game.mode==='maze'?`LABERINTO · ${MAZE_STAGES[game.stage-1]??game.stage}`:'CLÁSICO'} running={game.running} onPlay={play} onExit={()=>{gameScreen.leave();go('arcade')}} settings={<button type="button" aria-pressed={showControls} onClick={toggleControls}>BOTONES EN PANTALLA <b>{showControls?'ON':'OFF'}</b></button>}>
                 {game.mode==='maze'&&<SelectionReel compact label="Recorrido del laberinto" choices={MAZE_STAGES.map((name,i)=>({id:String(i+1),name}))} value={String(game.stage)} onChange={id=>{competition.clear();dispatch({type:'maze-level',stage:Number(id)})}}/>}
               </ArcadeLaunch>}
               {gameScreen.active && <div className="game-screen-bar"><span>{GAME_SHORT_TITLE} · {GRID} × {GRID}</span><button type="button" className="outline-btn" onClick={() => { gameScreen.leave(); go('arcade') }}>SALIR DEL JUEGO ↗</button></div>}

@@ -74,3 +74,4 @@ Copiar este bloque:
 - **Dónde está:** rama, PR, archivos o solo idea
 - **Posible reutilización:**
 ```
+- **Tablero de madera en abanico (`dojo-board.webp`)** · 19/12/2026 · Retirado de Groove Ninja porque las tablas abiertas en perspectiva y el foco central hacían que el tablero se viera abombado. Sigue en `public/arcade/groove/`, fuera del precache.

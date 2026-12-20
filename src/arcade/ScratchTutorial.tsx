@@ -86,16 +86,16 @@ export default function ScratchTutorial({ onDone, onSkip }: { onDone: () => void
     <svg ref={svg} viewBox="0 0 420 420" className="gn-tutorial-deck" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} role="img" aria-label="Tapete de práctica">
       {!finished && lesson.timed && <>
         <g transform={`translate(210 ${RECEPTOR})`}><circle r="50" fill="#2a1206" opacity=".35"/><Arrow dir={lesson.dir} fill={live ? '#ffd23f' : '#f3d9b0'} ghost/></g>
-        {noteY < 440 && <g transform={`translate(210 ${noteY})`}><Arrow dir={lesson.dir} fill="#ff789f"/></g>}
+        {noteY < 440 && <g transform={`translate(210 ${noteY})`}><Arrow dir={lesson.dir} fill="#e39a2e"/></g>}
         <text x="210" y="400" textAnchor="middle" fill="#e0bf92" fontSize="15" fontWeight="900" letterSpacing="2">ACIERTOS {hits}/2</text>
       </>}
       {!finished && !lesson.timed && <g transform="translate(210 200)">
-        <Arrow dir={lesson.dir} fill="#ff789f" size={1.6}/>
+        <Arrow dir={lesson.dir} fill="#e39a2e" size={1.6}/>
         <g className="gn-tutorial-hand" style={{ ['--gn-hand-x' as string]: `${lesson.dir === 'right' ? 90 : lesson.dir === 'left' ? -90 : 0}px`, ['--gn-hand-y' as string]: `${lesson.dir === 'up' ? -90 : lesson.dir === 'down' ? 90 : 0}px` }} pointerEvents="none">
           <circle r="26" fill="#fff3db" opacity=".2"/><circle r="15" fill="#fff3db" stroke="#2a1206" strokeWidth="4"/>
         </g>
       </g>}
-      {finished && <text x="210" y="225" textAnchor="middle" fill="#d9ff6b" fontSize="64" fontWeight="900">✓</text>}
+      {finished && <text x="210" y="225" textAnchor="middle" fill="#ffd27a" fontSize="64" fontWeight="900">✓</text>}
       {feedback && <text x="210" y="330" textAnchor="middle" fill={feedback.startsWith('¡') || feedback.startsWith('BIEN') ? '#ffd23f' : '#ffb37a'} stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="19" fontWeight="900">{feedback}</text>}
     </svg>
     <footer>

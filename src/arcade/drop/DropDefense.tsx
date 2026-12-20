@@ -192,7 +192,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       summary={`${MAPS[mode].name} · ${WAVES} oleadas · aforo ${d.lives} · caja ${d.money}`}
       event={stars > 0 ? <p className="drop-lobby-chip">★ {stars}/{MODE_ORDER.length * 3} estrellas</p> : undefined}
       onBack={onBack}
-      action={{ label: 'ABRIR PUERTAS', hint: `${d.name} · práctica local, sin DANZPOINTS`, onClick: start }}
+      action={{ label: 'ABRIR PUERTAS', hint: 'Práctica local · sin DANZPOINTS', onClick: start }}
       settings={<div className="drop-lobby-settings">
         <p className="drop-lobby-note"><b>{MAPS[mode].name}.</b> {MAPS[mode].note}</p>
         <p className="drop-lobby-note">Tu récord en esta noche: <b>{recordLabel(records[mode], mode).toLowerCase()}</b>. Estrellas: salvar la noche ★, guardar la mitad del aforo ★★, el 90 % ★★★.</p>

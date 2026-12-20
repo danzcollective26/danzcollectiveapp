@@ -53,8 +53,10 @@ test('scratch is a dance pad: right arrow, right time; early swipes wait and nev
   assert.equal(state.judgement, 'ESPERA A QUE LLEGUE')
   const challenge = state.scratch!, steps = SCRATCH_PATTERNS[challenge.pattern].steps
   for (const note of steps) state = swipeAt(state, challenge.firstAt + note.offset, note.dir)
-  assert.equal(state.scratches, 1); assert.equal(state.scratch, null); assert.equal(state.score, 500)
-  assert.equal(state.perfects, 4); assert.equal(swipeGroove(state, 'left').score, 500)
+  // 4 perfect arrows × 100, plus the phrase bonus 100 + 4 × 50.
+  assert.equal(state.scratches, 1); assert.equal(state.scratch, null); assert.equal(state.score, 700)
+  assert.equal(state.perfects, 4); assert.equal(swipeGroove(state, 'left').score, 700)
+  assert.ok(state.scratchQueue && state.scratchQueue.at > state.elapsed)
 })
 test('a wrong arrow inside the window breaks the streak and does not advance', () => {
   let state = scratchAtStart()
@@ -166,7 +168,7 @@ test('scratch phrases unlock by stage and never repeat back to back', () => {
   // Earlier stages never surface the final-stage phrases.
   for (let k = 0; k < 20; k++) assert.ok(nextScratchPattern({ scratches: k, misses: 3 }, 39999) < 4)
 })
-test('accepted non-perfect gestures say whether they were early or late without changing score', () => {
+test('accepted non-perfect gestures say whether they were early or late and score less than a perfect', () => {
   const at = (offset: number) => {
     const state = scratchAtStart()
     const challenge = state.scratch!, step = SCRATCH_PATTERNS[challenge.pattern].steps[0]
@@ -176,7 +178,7 @@ test('accepted non-perfect gestures say whether they were early or late without 
   assert.equal(early.judgement, 'BIEN · PRONTO'); assert.equal(early.scratch?.turns, 1)
   assert.equal(late.judgement, 'BIEN · TARDE'); assert.equal(late.scratch?.turns, 1)
   assert.equal(perfect.judgement, 'PERFECTO')
-  assert.equal(early.score, 0); assert.equal(late.score, 0)
+  assert.equal(early.score, 50); assert.equal(late.score, 50); assert.equal(perfect.score, 100)
 })
 test('every dance-pad phrase completes with its own arrows on time', () => {
   assert.equal(SCRATCH_PATTERNS.length, 7)
@@ -289,4 +291,32 @@ test('audio latency moves the scratch window later instead of punishing late tap
   const calibrated = play(200), uncalibrated = play(0)
   assert.equal(calibrated.scratches, 1); assert.equal(calibrated.perfects, 4)
   assert.ok(uncalibrated.perfects < 4, 'without calibration the same taps are judged late')
+})
+test('a cut on the beat (±80 ms of what the player hears) scores ×1,5 and is counted', () => {
+  const state = { ...atVinyl(), elapsed: 1000, flightTime: 600 }, p = discPosition(state.discs[0], state.flightTime)
+  const next = cutGroove(state, { x: p.x - 100, y: p.y }, { x: p.x + 100, y: p.y })
+  assert.equal(next.score, 150); assert.equal(next.onBeats, 1); assert.ok(next.sparks.at(-1)!.label.startsWith('AL BEAT'))
+  const late = cutGroove({ ...state, latency: 200 }, { x: p.x - 100, y: p.y }, { x: p.x + 100, y: p.y })
+  assert.equal(late.score, 100); assert.equal(late.onBeats, 0)
+  const song = cutGroove({ ...state, exactBeat: false }, { x: p.x - 100, y: p.y }, { x: p.x + 100, y: p.y })
+  assert.equal(song.score, 100, 'real songs have an approximate BPM: no AL BEAT bonus there'); assert.equal(song.onBeats, 0)
+  assert.equal(initialGroove(27, 'cut', 'katana', 127, 0, false).exactBeat, false)
+})
+test('the DROP (last 10 s) doubles points and an escaped record costs no life', () => {
+  let state = { ...atVinyl(), elapsed: 50_100, nextWaveAt: 1e9 }
+  const p = discPosition(state.discs[0], state.flightTime)
+  assert.equal(cutGroove(state, { x: p.x - 100, y: p.y }, { x: p.x + 100, y: p.y }).score, 200)
+  const lives = state.lives
+  for (let i = 0; i < 80; i++) state = advanceGroove(state, 50)
+  assert.equal(state.lives, lives)
+})
+test('a finished Scratch phrase queues the next one two beats after its last mark', () => {
+  let state = setGroovePlaying(initialGroove(27, 'scratch'), true)
+  state = advanceGroove(state, 20)
+  const challenge = state.scratch!, steps = SCRATCH_PATTERNS[challenge.pattern].steps
+  for (const step of steps) state = swipeGroove({ ...state, elapsed: challenge.firstAt + step.offset }, step.dir)
+  const last = challenge.firstAt + steps.at(-1)!.offset
+  assert.equal(state.scratch, null); assert.equal(state.scratchQueue!.at, last + 1000)
+  state = advanceGroove(state, 20)
+  assert.equal(state.scratch!.firstAt, last + 1000)
 })

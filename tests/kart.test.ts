@@ -32,7 +32,7 @@ test('Kart physics is independent of 16, 33 and 50 ms render cadence',()=>{
 })
 for(const reverse of [false,true])for(const id of Object.keys(TRACKS) as TrackId[])test(`A complete three-lap race is possible on ${id}${reverse?' in reverse':''}`,()=>{
   let s=startRace(createRace('race',id,[],reverse)),frames=0
-  while(s.phase!=='finished'&&frames++<11000)s=stepRace(s,s.cars.map(c=>cpuInput(s,c)),1000/60)
+  while(s.phase!=='finished'&&frames++<11000)s=stepRace(s,s.phase==='countdown'?[NO_INPUT]:s.cars.map(c=>cpuInput(s,c)),1000/60)
   assert.equal(s.phase,'finished');assert.equal(s.cars[0].laps,RACE_LAPS);assert.ok(s.elapsed<90000)
   assert.ok(s.cars.slice(1).every(c=>c.laps>=1));assert.equal(raceOrder(s)[0].id,0)
   // On the road or on its ATAJO (LA ZURDA takes it with a turbo).
@@ -211,4 +211,70 @@ test('OBJETOS: boxes give an item, TURBO boosts, ESCUDO soaks a hit and a CHARCO
   const victim=(shield:number)=>{const d=oiled.drops![0];const r:Race={...oiled,cars:[oiled.cars[0],{...oiled.cars[1],finishedAt:null,x:d.x,y:d.y,speed:150,shield,progress:t,distance:t},...oiled.cars.slice(2)]};return stepRace(r,[NO_INPUT],10)}
   const hit=victim(0);assert.ok(hit.cars[1].speed<90,'the CHARCO spins you');assert.equal(hit.drops!.length,0)
   const safe=victim(3);assert.ok(safe.cars[1].speed>120,'a shield soaks it');assert.equal(safe.cars[1].shield,0)
+})
+
+test('ONDA: hits the nearest kart ahead, a shield soaks it, and only the back of the pack gets it',async()=>{
+  const { rollItem, ondaTarget } = await import('../src/arcade/kart/engine.ts')
+  const onda=(rank:number)=>[...Array(400).keys()].filter(n=>rollItem(rank,4,n)==='onda').length
+  assert.equal(onda(0),0,'the leader never gets an ONDA');assert.ok(onda(3)>80)
+  const track=TRACKS.dock,at=(u:number)=>{const p=trackPoint(track,u);return {x:p.x,y:p.y,angle:p.angle,progress:u,distance:u,speed:150}}
+  let s:Race={...createRace('race','dock'),phase:'playing',countdown:0}
+  s.cars=[{...s.cars[0],...at(.3),item:'onda',itemHeld:false},{...s.cars[1],...at(.4)},{...s.cars[2],...at(.36)},{...s.cars[3],...at(.7)}]
+  assert.equal(ondaTarget(s,s.cars[0]),2,'nearest ahead');assert.equal(ondaTarget(s,s.cars[3]),null,'nobody within a fifth of a lap')
+  const hit=stepRace(s,[{...NO_INPUT,item:true}],10)
+  assert.ok(hit.cars[2].speed<100);assert.equal(hit.cars[2].wavedBy,0);assert.equal(hit.cars[0].item,null)
+  const shielded=stepRace({...s,cars:s.cars.map(c=>c.id===2?{...c,shield:3}:c)},[{...NO_INPUT,item:true}],10)
+  assert.ok(shielded.cars[2].speed>120);assert.equal(shielded.cars[2].shield,0)
+})
+test('REBUFO: tucked in behind another kart you gain speed; alone you do not',()=>{
+  const track=TRACKS.speedway;let u=0
+  for(let v=.05;v<.95;v+=.005){const a=trackPoint(track,v),b=trackPoint(track,v+.04);if(Math.abs(Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle)))<.02){u=v;break}}
+  const p=trackPoint(track,u),q=trackPoint(track,u+70/track.length)
+  const run=(lead:boolean)=>{let s:Race={...createRace('duel','speedway'),phase:'playing',countdown:0}
+    s.cars=[{...s.cars[0],x:p.x,y:p.y,angle:p.angle,progress:u,distance:u,speed:150},{...s.cars[1],...(lead?{x:q.x,y:q.y,angle:q.angle,progress:u+70/track.length,distance:u+70/track.length}:{x:p.x,y:p.y,progress:u,distance:u,finishedAt:1}),speed:150}]
+    for(let i=0;i<60;i++)s=stepRace(s,[GAS,lead?GAS:NO_INPUT],1000/60)
+    return s.cars[0]}
+  const tucked=run(true),alone=run(false)
+  assert.ok((tucked.draft??0)>.5,'the draft builds');assert.equal(alone.draft??0,0);assert.ok(tucked.speed>alone.speed+3)
+})
+test('A jumped start stalls the engine for a moment, then you can go',async()=>{
+  const { LAUNCH_WINDOW } = await import('../src/arcade/kart/engine.ts')
+  let s=startRace(createRace('time','dock',[],false));while(s.phase==='countdown')s=stepRace(s,[GAS],1000/60)
+  assert.ok((s.cars[0].stall??0)>.5);const stalled=s.cars[0].speed
+  for(let i=0;i<20;i++)s=stepRace(s,[GAS],1000/60);assert.ok(s.cars[0].speed<=stalled+1,'no drive while stalled')
+  for(let i=0;i<60;i++)s=stepRace(s,[GAS],1000/60);assert.equal(s.cars[0].stall,0);assert.ok(s.cars[0].speed>40)
+  assert.ok(LAUNCH_WINDOW<1500)
+})
+test('RETO DEL DÍA: one setup per local day, stable, and today keeps only its own best',async()=>{
+  const { dailyChallenge, isDaily, saveDailyBest, readDailyBest } = await import('../src/arcade/kart/daily.ts')
+  const a=dailyChallenge(new Date(2026,11,20,9)),b=dailyChallenge(new Date(2026,11,20,23)),days=[...Array(30).keys()].map(n=>dailyChallenge(new Date(2026,0,1+n)))
+  assert.deepEqual(a,b);assert.equal(a.key,'2026-12-20');assert.ok(TRACKS[a.track])
+  assert.ok(new Set(days.map(d=>d.track)).size>=4,'the circuits rotate');assert.ok(days.some(d=>d.reverse)&&days.some(d=>!d.reverse))
+  assert.ok(isDaily(a,{mode:'time',track:a.track,reverse:a.reverse},a.venue));assert.ok(!isDaily(a,{mode:'race',track:a.track,reverse:a.reverse},a.venue))
+  const store=new Map<string,string>();(globalThis as {localStorage?:unknown}).localStorage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>store.set(k,v)}
+  assert.equal(readDailyBest(a.key),null);assert.ok(saveDailyBest(a.key,50000));assert.ok(!saveDailyBest(a.key,51000));assert.ok(saveDailyBest(a.key,48000))
+  assert.equal(readDailyBest(a.key),48000);assert.equal(readDailyBest('2026-12-21'),null,'a new day starts clean')
+  delete (globalThis as {localStorage?:unknown}).localStorage
+})
+test('RESUMEN: a race counts drift turbos, overtakes and items for P1',async()=>{
+  const { trackStats, statLines, NO_STATS } = await import('../src/arcade/kart/stats.ts')
+  const base:Race={...createRace('race','dock'),phase:'playing',countdown:0}
+  const car=(extra:object)=>({...base,cars:[{...base.cars[0],...extra},...base.cars.slice(1).map(c=>({...c,distance:.5}))]})
+  let st=trackStats(NO_STATS,car({drifting:true,charge:1,boosting:0}),car({drifting:false,charge:0,boosting:1}))
+  assert.equal(st.turbos,1);assert.equal(st.bestTier,3)
+  st=trackStats(st,car({item:'turbo'}),car({item:null}));assert.equal(st.items,1)
+  const behind=car({distance:.1}),ahead=car({distance:.9});st=trackStats(st,behind,ahead);assert.ok(st.overtakes>=1)
+  assert.deepEqual(trackStats(st,{...behind,phase:'paused'},ahead),st,'nothing counts while paused')
+  const lines=statLines(st,12345,ms=>`${ms}`,true);assert.ok(lines[0].includes('12345'));assert.ok(lines.includes('CHISPA MORADA'))
+})
+test('VIBRACIÓN: P1 feels hits, drift turbos and a win; never in DUELO',async()=>{
+  const { hapticFor } = await import('../src/arcade/kart/haptics.ts')
+  const base:Race={...createRace('race','dock'),phase:'playing',countdown:0}
+  const car=(extra:object,s:Race=base)=>({...s,cars:[{...s.cars[0],...extra},...s.cars.slice(1)]})
+  assert.equal(hapticFor(car({impacts:0}),car({impacts:1})),45)
+  assert.deepEqual(hapticFor(car({}),car({waved:500})),[60,40,60])
+  assert.ok(Number(hapticFor(car({drifting:true,charge:1}),car({drifting:false,boosting:1})))>30)
+  assert.equal(hapticFor(car({}),car({})),null)
+  const duel:Race={...createRace('duel','dock'),phase:'playing',countdown:0}
+  assert.equal(hapticFor(car({impacts:0},duel),car({impacts:1},duel)),null)
 })
