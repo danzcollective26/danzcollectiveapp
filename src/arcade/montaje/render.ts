@@ -25,7 +25,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean) {
   const crowd = Array.from({ length: 70 }, (_, i) => ({ x: (i * 37.3) % W, row: i % 3, hue: [PINK, CYAN, LIME, AMBER, '#b28cff'][i % 5], phase: i * 0.7 }))
 
   function resize(boxW: number, boxH: number) {
-    dpr = Math.min(3, window.devicePixelRatio || 1)
+    dpr = Math.min(2, window.devicePixelRatio || 1)
     scale = Math.min(boxW / W, boxH / H)
     canvas.style.width = `${Math.floor(W * scale)}px`; canvas.style.height = `${Math.floor(H * scale)}px`
     canvas.width = Math.floor(W * scale * dpr); canvas.height = Math.floor(H * scale * dpr)
