@@ -687,12 +687,11 @@ repositorio y **no se ha aplicado** al proyecto alojado. Hasta aplicarla, no hay
 fila ni bucket `kart-heads`.
 
 Igual con `supabase/migrations/20261213120000_kart_custom_horns.sql` (claxon grabado
-con el micro en DANZPORTER): **no aplicada**. Bucket privado `kart-horns` de 48 KB por clip (2 s)
-y tabla `kart_horns` con RLS de fila propia. Hasta aplicarla, el claxon se guarda solo en el
-dispositivo y la subida falla en silencio.
+con el micro en DANZPORTER): **aplicada el 20/12** y verificada (bucket privado, RLS, 8 políticas). Bucket privado `kart-horns` de 48 KB por clip (2 s)
+y tabla `kart_horns` con RLS de fila propia. 
 
 Igual con `supabase/migrations/20261214120000_kart_ghost_shares.sql` (fantasmas de amigos en
-contrarreloj): **no aplicada**. Tabla `danz_private.kart_ghost_shares` sin acceso directo y cuatro
+contrarreloj): **aplicada el 20/12** por el propietario en el editor SQL y verificada. Tabla `danz_private.kart_ghost_shares` sin acceso directo y cuatro
 funciones (`kart_ghost_share`, `kart_ghost_fetch`, `kart_ghost_mine`, `kart_ghost_unshare`). Se guarda
 solo trayectoria, tiempo, color y un alias escrito por la persona; código de 6 letras, sin listado,
 caduca a 30 días y se borra con la cuenta. Hasta aplicarla, el panel avisa de que aún no está activo.
@@ -901,3 +900,12 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 - **Estadísticas** en el panel (`danz-seis-stats-v1`): partidas, victorias y porcentaje, mejor racha, victoria más rápida, SEIS cantados, especiales jugadas, cartas robadas y mesas en pasa el móvil.
 - **Pulido:** las pantallas superpuestas quedan por encima de los juguetes, los bocadillos y la onda de color, y el botón principal de esas pantallas destaca en lima.
 - **Pruebas:** `npm test` 383/383, build correcto, Playwright SEIS y biblioteca 33/33. Una partida completa por script con revancha, sin errores en la consola.
+
+## DANZPORTER ronda 16, 20/12
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| K30 | Obstáculos 3D invisibles (fallo de PR 152) | Corregido en la rama `claude/project-thread-pvrvjy`, pendiente de aprobar y mergear. |
+| K31 | ONDA, rebufo, calado, chispas por nivel | Implementado y probado en navegador; falta prueba en móvil. |
+| K32 | RETO DEL DÍA, resumen de carrera, vibración | Implementado y probado en navegador; vibración sin probar en Android real. |
+
