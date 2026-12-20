@@ -201,9 +201,9 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
   <header className="dn-session-top"><button type="button" onClick={leave}>← GROOVE</button><strong>DESTRUCCIÓN</strong><button type="button" onClick={pause}>ARSENAL / PAUSA</button></header>
   <div className={`dn-stage dn-stage-${weapon}`} data-current-weapon={weapon}>
    <div className="dn-hud">
-    <div>PUNTOS <strong data-testid="destruction-score">{s.score.toLocaleString('es-ES')}</strong></div>
+    <div>PUNTUACIÓN <strong data-testid="destruction-score">{s.score.toLocaleString('es-ES')}</strong></div>
     <div className="dn-timer"><i style={{width:`${100-elapsed/DESTRUCTION_DURATION*100}%`}}/><strong>{Math.ceil((DESTRUCTION_DURATION-elapsed)/1000)}s</strong></div>
-    <div className="dn-combo" data-multiplier={multiplier}>COMBO <strong>×{multiplier}</strong><small>{s.combo} seguidos</small></div>
+    <div className="dn-combo" data-multiplier={multiplier}>COMBO <strong>×{multiplier}</strong><small>{s.combo} {s.combo === 1 ? 'seguido' : 'seguidos'}</small></div>
    </div>
    <GameSurface ratio={640/760} className="dn-play-slot"><div ref={wrap} data-3d={threeD?'on':undefined} className={`dn-board-wrap${shake&&!reduced?' dn-shake':''}`}>
     <svg ref={board} onPointerDown={fire} viewBox="0 0 640 760" className="dn-board" role="img" aria-label="Vinilos lanzados al aire para disparar" style={{touchAction:'none'}}>

@@ -309,9 +309,9 @@ export function cutGroove(previous: GrooveState, from: GroovePoint, to: GroovePo
       const bonus = 100 * (cutCount - (previous.strokeHits === 0 ? 1 : 0)) * (state.strokeDoubleUntil > state.elapsed ? 2 : 1)
       state.score += bonus
       if (previous.strokeHits < 2) state.multiCuts++
-      if (!caught.some(disc => disc.sequence !== undefined)) state.message = `¡${state.strokeHits} DE UNA PASADA! BONUS +${bonus}`
+      // One channel per event: the MULTICORTE label says it all, the message line keeps its last tip.
       // Above the cut, clear of the per-record +N labels.
-      spark(state, { x: Math.max(120, Math.min(520, to.x)), y: Math.max(150, to.y - 90) }, GROOVE_WEAPONS[state.weapon].color, `MULTICORTE +${bonus}`)
+      spark(state, { x: Math.max(120, Math.min(520, to.x)), y: Math.max(150, to.y - 90) }, GROOVE_WEAPONS[state.weapon].color, `MULTICORTE ×${state.strokeHits} +${bonus}`)
     }
   }
   return state
@@ -368,7 +368,7 @@ export function swipeGroove(previous: GrooveState, dir: SwipeDirection): GrooveS
     const lastTarget = scratch.firstAt + scratchOffset(state, step.offset)
     state.scratchQueue = { at: scratchNextFirst(state, lastTarget), pattern: nextScratchPattern(state, state.elapsed) }
     state.nextScratchAt = state.elapsed
-    state.message = `¡FRASE COMPLETA! ${scratch.perfect}/${steps.length} PERFECTOS. SIGUE EL PASO.`; spark(state, { x: 320, y: 360 }, '#ffd23f', `PASO +${bonus}`)
+    state.message = `¡FRASE COMPLETA! ${scratch.perfect}/${steps.length} PERFECTOS. SIGUE EL PASO.`; spark(state, { x: 320, y: 600 }, '#ffd23f', `PASO +${bonus}`)
   }
   return state
 }

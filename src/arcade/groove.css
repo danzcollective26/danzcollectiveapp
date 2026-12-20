@@ -224,3 +224,18 @@
 .gn-immersive[data-status=playing] .gn-scratch-instruction{min-height:40px;padding:4px 8px}
 .gn-immersive[data-status=playing] .gn-scratch-instruction small{display:none}
 }
+/* Review 5: the result card owns the numbers (no HUD, combo or FLOW behind it); the Scratch hint bar leaves once
+   the first phrase is done; landscape play gets the same compact controls (✕ exit, weapons without subtitles). */
+.gn-immersive:is([data-status=over],[data-status=complete]) :is(.gn-hud,.gn-flow,.gn-challenge-bar){visibility:hidden}
+.gn-immersive[data-status=playing][data-learned] .gn-challenge-bar{display:none}
+@media not ((orientation:landscape) and (max-height:540px) and (min-width:640px)){
+.gn-panel.gn-immersive[data-status=playing][data-learned]{grid-template-rows:46px minmax(0,1fr) 22px 22px 44px}
+}
+@media(orientation:landscape) and (max-height:540px) and (min-width:640px){
+.gn-immersive[data-status=playing] .gn-top>span small{display:none}
+.gn-immersive[data-status=playing] .gn-top .outline-btn{position:relative;font-size:0;width:44px;min-height:40px;padding:0}
+.gn-immersive[data-status=playing] .gn-top .outline-btn:before{content:'✕' / '';font-size:16px;line-height:1}
+.gn-immersive[data-status=playing] .gn-weapons small{display:none}
+.gn-immersive[data-status=playing] .gn-weapons button{min-height:64px}
+.gn-immersive[data-status=playing] .gn-hud .gn-combo small{display:none}
+}

@@ -282,9 +282,9 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   // Contact shadow: a soft dark blot on the boards under each record, so it reads as floating just above the floor
   // (also on phones where the real shadow map is off).
   const blotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!
-    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(.55, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)')
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(.5, 'rgba(0,0,0,.3)'); g.addColorStop(1, 'rgba(0,0,0,0)')
     x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })()
-  const blotMat = new THREE.MeshBasicMaterial({ map: blotTex, transparent: true, depthWrite: false, opacity: .4 }), blotGeo = new THREE.PlaneGeometry(1, 1)
+  const blotMat = new THREE.MeshBasicMaterial({ map: blotTex, transparent: true, depthWrite: false, opacity: .28 }), blotGeo = new THREE.PlaneGeometry(1, 1)
   const blots: THREE.Mesh[] = []
   const blot = (i: number) => { while (blots.length <= i) { const m = new THREE.Mesh(blotGeo, blotMat); m.renderOrder = -1; scene.add(m); blots.push(m) } return blots[i] }
   // Stage spotlights: warm beams from the top that sway with the beat, from stage 2 on and stronger in the DROP.
@@ -348,7 +348,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const plateGeo = new THREE.CylinderGeometry(50, 54, 10, 48); plateGeo.rotateX(Math.PI / 2)
   const plateMat = new THREE.MeshStandardMaterial({ color: 0x3a1d0c, roughness: .55, metalness: .1 })
   const rimGeo = new THREE.TorusGeometry(51, 3.5, 10, 56)
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0xc9953f, roughness: .3, metalness: .85 })
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xe0ad52, roughness: .28, metalness: .8, emissive: 0x6a3f12, emissiveIntensity: .55 })
   const ghostMat = new THREE.MeshStandardMaterial({ color: 0x1a0c05, roughness: .7 })
   const hotMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb000, emissiveIntensity: .9, roughness: .3 })
   const missMat = new THREE.MeshStandardMaterial({ color: 0xe5342a, emissive: 0xb3121a, emissiveIntensity: .8, roughness: .35 })
@@ -360,12 +360,15 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const MEDAL_SKIN = { ORO: 'gold', PLATA: 'silver', BRONCE: 'bronze' } as const
   const medalTex = { gold: glowTexture('#ffd76a'), silver: glowTexture('#dfe8f2'), bronze: glowTexture('#f0a86a') }
   const medalGlowMat = new THREE.SpriteMaterial({ blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .85 })
+  // The medal gets its own face that glows a little in its metal colour: under the dark studio a plain metal face read brown.
+  const medalFaces = new Map<Skin, THREE.MeshPhysicalMaterial>()
+  const medalFace = (skin: Skin) => { let m = medalFaces.get(skin); if (!m) { const base = faceMats.get(skin)!; m = base.clone(); m.emissive = new THREE.Color(METAL[skin]?.side ?? 0xffffff); m.emissiveMap = base.map; m.emissiveIntensity = 1.3; medalFaces.set(skin, m) } return m }
   const medalGroup = new THREE.Group(); medalGroup.visible = false; scene.add(medalGroup)
   const medalDisc = new THREE.Mesh(discGeo, [faceMats.get('gold')!, sideMats.gold]); medalDisc.castShadow = true
   const medalGlow = new THREE.Sprite(medalGlowMat); medalGlow.scale.setScalar(R * 4.2); medalGlow.position.z = -40
   medalGroup.add(medalGlow, medalDisc)
   // A warm key light just for the medal, so metal reads bright under the result text.
-  const medalLight = new THREE.PointLight(0xfff0d8, 2.4, 0, 0); medalLight.position.set(-140, 260, 420); medalLight.visible = false; scene.add(medalLight)
+  const medalLight = new THREE.PointLight(0xfff0d8, 5, 0, 0); medalLight.position.set(-140, 260, 420); medalLight.visible = false; scene.add(medalLight)
   let endedAt: number | null = null
   for (const dir of SWIPE_DIRECTIONS) {
     const group = new THREE.Group()
@@ -463,8 +466,8 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     let blots_ = 0
     if (!ended) for (const item of items) {
       if (item.kind === 'speaker') continue
-      const b = blot(blots_++), p = world(item.x + 10, item.y + 14, BOARD_Z + 1)
-      b.position.set(p.x * BOARD_SCALE, p.y * BOARD_SCALE, p.z); b.scale.setScalar(R * 2.5 * item.size * BOARD_SCALE); b.visible = true
+      const b = blot(blots_++), p = world(item.x + 6, item.y + 10, BOARD_Z + 1)
+      b.position.set(p.x * BOARD_SCALE, p.y * BOARD_SCALE, p.z); b.scale.set(R * 1.9 * item.size * BOARD_SCALE, R * 1.5 * item.size * BOARD_SCALE, 1); b.visible = true
     }
     for (let i = blots_; i < blots.length; i++) blots[i].visible = false
     const stageNow = game.status === 'ready' ? 1 : grooveStage(game.elapsed), drop = game.status === 'playing' && grooveDrop(game)
@@ -643,7 +646,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     medalGroup.visible = medalLight.visible = Boolean(medal)
     if (medal) {
       const skin = MEDAL_SKIN[medal]
-      medalDisc.material = [faceMats.get(skin)!, sideMats[skin]]
+      medalDisc.material = [medalFace(skin), sideMats[skin]]
       medalGlowMat.map = medalTex[skin]; medalGlowMat.needsUpdate = true
       const t = (performance.now() - (endedAt ?? 0)) / 1000
       // Short boards (phone in landscape): the result text takes more of the height, so the medal sits higher and smaller.
