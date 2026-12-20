@@ -1326,3 +1326,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** ninguno conocido; la portada nueva pesa 83 KB.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 41 fps, Pekín 44 fps) y capturas. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM38.
+
+### MM39 · MIKE&MONEY · vuelta a fondo 2: Mike nunca queda tapado (20/12/2026)
+- **Petición:** la misma que MM34.
+- **Antes:** un árbol, puesto o edificio delante de Mike lo tapaba entero; los bocadillos de la parte de arriba podían quedar debajo del HUD o del cartel de barrio.
+- **Cambio:** el objeto que tapa a Mike se dibuja al 45 % de opacidad mientras lo tapa (también los modelos 3D); los bocadillos no suben por encima del HUD ni del cartel activo.
+- **Riesgos:** ninguno conocido; es una comprobación barata por objeto visible.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 38 fps, Pekín 37 fps; tanda más lenta del día en toda la máquina) y capturas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM39.

@@ -428,7 +428,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const ds: D[] = []
     for (const o of g.obstacles) {
       const ox = o.kind === 'circle' ? o.x : o.x + o.w / 2, oy = o.kind === 'circle' ? o.y : o.y + o.h / 2, r = o.kind === 'circle' ? o.r + 90 : Math.max(o.w, o.h) + 60
-      if (inView(ox, oy, r)) { obstacleLight(o, light); ds.push({ y: o.kind === 'circle' ? o.y : o.y + o.h, draw: () => bakedObstacle(o, g, anim) }) }
+      if (inView(ox, oy, r)) {
+        obstacleLight(o, light)
+        // X-ray (MM39): a tree, stall or building in front of Mike goes see-through, so he is never lost behind it.
+        const hides = o.kind === 'circle' ? Math.abs(m.x - o.x) < o.r + 18 && m.y < o.y && m.y > o.y - o.r - 130 : m.x > o.x - 12 && m.x < o.x + o.w + 12 && m.y < o.y + 6 && m.y > o.y - 90
+        ds.push({ y: o.kind === 'circle' ? o.y : o.y + o.h, draw: hides ? () => { see = 0.45; bakedObstacle(o, g, anim); see = 1; ctx.globalAlpha = 1 } : () => bakedObstacle(o, g, anim) })
+      }
     }
     // Street life: pigeons scatter, traffic brakes and honks at Mike.
     if (street) {
@@ -530,7 +535,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     // Rings are drawn in the world pass; with nothing else on the top layer they just age here.
     if (!needUi) { for (let i = fx.length - 1; i >= 0; i--) { fx[i].t += dt; if (fx[i].t >= fx[i].life) fx.splice(i, 1) } ctx = main; return }
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
-    viewL = cx - sx / zoom; viewR = cx + (cssW - sx) / zoom
+    viewL = cx - sx / zoom; viewR = cx + (cssW - sx) / zoom; viewT = cy - sy / zoom + (hudBottom(now) + (banner || barrioToast ? 64 : 8)) / zoom
     for (const f of fx) { f.t += dt; if (f.kind === 'text') bubble(f, f.t / f.life); else if (f.kind === 'pow') pow(f, f.t / f.life); else if (f.kind === 'cash') cash(f, f.t / f.life) }
 
     // Screen space.
@@ -918,7 +923,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (!(s > 0.5 && s < 2.5)) return false
     const gx = o.kind === 'circle' ? o.x : o.x + o.w / 2, gy = o.kind === 'circle' ? o.y : o.y + o.h / 2, k = s / PROPS_PX_PER_UNIT
     shadow(gx + 4 * s, gy + 4 * s, (PROP_SHADOW[o.look] ?? 20) * s)
-    ctx.drawImage(propsEnv, p.x, p.y, p.w, p.h, gx - p.ax * k, gy - p.ay * k, p.w * k, p.h * k)
+    ctx.globalAlpha = see; ctx.drawImage(propsEnv, p.x, p.y, p.w, p.h, gx - p.ax * k, gy - p.ay * k, p.w * k, p.h * k); ctx.globalAlpha = 1
     return true
   }
   /** A small 3D item from the props atlas, `w` game units wide, anchored at its base. False until the atlas loads. */
@@ -945,6 +950,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx.restore()
   }
 
+  let see = 1 // opacity of the obstacle being drawn: below 1 while it hides Mike (MM39)
   function bakedObstacle(o: Obstacle, g: Game, anim: number) {
     if (prop3d(o)) {
       if ((o.look === 'fuente' || o.look === 'cibeles') && o.kind === 'circle' && !reduced) for (let i = 0; i < 2; i++) {
@@ -967,7 +973,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       inkOutline(canvas, Math.round(1.3 * OB_SCALE))
       b = { canvas, ox: left, oy: top, w, h }; obstacleCache.set(key, b)
     }
-    ctx.drawImage(b.canvas, o.x - b.ox, o.y - b.oy, b.w, b.h)
+    ctx.globalAlpha = see; ctx.drawImage(b.canvas, o.x - b.ox, o.y - b.oy, b.w, b.h); ctx.globalAlpha = 1
     if ((o.look === 'fuente' || o.look === 'cibeles') && o.kind === 'circle' && !reduced) for (let i = 0; i < 2; i++) {
       const k = ((anim / 1400 + i / 2) % 1), rr = 12 + k * (o.r - 24)
       ctx.strokeStyle = `rgba(214,241,255,${(0.6 * (1 - k)).toFixed(2)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y, rr, rr * 0.7, 0, 0, Math.PI * 2); ctx.stroke()
@@ -1396,7 +1402,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   function hexA(hex: string, a: number) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a.toFixed(3)})` }
 
   /* ───── text ───── */
-  let viewL = -Infinity, viewR = Infinity
+  let viewL = -Infinity, viewR = Infinity, viewT = -Infinity // viewT: highest point a bubble may reach (below the HUD and any sign)
   /** Splits a line in two at the space nearest the middle when it is wider than max. */
   function wrap(text: string, max: number) {
     if (ctx.measureText(text).width <= max) return [text]
@@ -1406,7 +1412,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   }
   function bubble(f: Fx, k: number) {
     const pop = reduced ? 1 : Math.min(1, f.t / 0.12) * (k < 0.1 ? 1.1 : 1)
-    const y = f.y - (reduced ? 0 : k * 16)
+    let y = f.y - (reduced ? 0 : k * 16)
     ctx.globalAlpha = k > 0.78 ? (1 - k) * 4.5 : 1
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     if (f.big) {
@@ -1416,6 +1422,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       // Long lines (legends) wrap onto two rows and the bubble stays inside the screen.
       ctx.font = BODY(13)
       const lines = wrap(f.text ?? '', 180), w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 20, h = 12 + lines.length * 15
+      y = Math.max(y, viewT + h - 13)
       const half = w / 2 * pop, x = Math.min(Math.max(f.x, viewL + half + 6), viewR - half - 6), tail = Math.max(-w / 2 + 14, Math.min(w / 2 - 14, f.x - x))
       ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop)
       ctx.fillStyle = '#fff8ec'; ctx.strokeStyle = INK; ctx.lineWidth = 2
