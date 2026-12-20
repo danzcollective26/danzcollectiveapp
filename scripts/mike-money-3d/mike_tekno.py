@@ -9,7 +9,7 @@ enlarges the head x1.5 for readability, plants flat shoes under the ankles and r
 (relaxed arms, knee bend on the swing leg) with the same 3/4 camera as build_sprites.py.
 
 Run:  python3 scripts/mike-money-3d/mike_tekno.py --blend <path>/tekno-ko-mesm-v1.blend --out /tmp/mm3d/frames
-      (add --idle for the standing row, mikeidle-*.png)
+      (add --idle --yaw 0 --hz 0 for the standing row, mikeidle-*.png, facing the camera)
 then  python3 scripts/mike-money-3d/pack_atlas.py
 """
 import math, os, sys

@@ -961,6 +961,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       const local: Obstacle = o.kind === 'circle' ? { ...o, x: left, y: top } : { ...o, x: left, y: top }
       const prev = ctx; ctx = c
       try { obstacle(local, g, 0, noLight) } finally { ctx = prev }
+      inkOutline(canvas, Math.round(1.3 * OB_SCALE))
       b = { canvas, ox: left, oy: top, w, h }; obstacleCache.set(key, b)
     }
     ctx.drawImage(b.canvas, o.x - b.ox, o.y - b.oy, b.w, b.h)
@@ -968,6 +969,29 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       const k = ((anim / 1400 + i / 2) % 1), rr = 12 + k * (o.r - 24)
       ctx.strokeStyle = `rgba(214,241,255,${(0.6 * (1 - k)).toFixed(2)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y, rr, rr * 0.7, 0, 0, Math.PI * 2); ctx.stroke()
     }
+  }
+  /**
+   * The cast's ink line around a drawn (non-3D) obstacle, so trees, kiosks and stalls share one outline with the
+   * Blender sprites (MM37). Solid pixels are grown by `px` and the ring is painted ink; soft shadows stay soft.
+   * Runs once per obstacle type, when it is cached.
+   */
+  function inkOutline(canvas: HTMLCanvasElement, px: number) {
+    const c = canvas.getContext('2d', { willReadFrequently: true }), W = canvas.width, H = canvas.height
+    if (!c || px < 1 || W * H > 1_200_000) return
+    const img = c.getImageData(0, 0, W, H), d = img.data
+    let mask = new Uint8Array(W * H)
+    for (let i = 0; i < W * H; i++) mask[i] = d[i * 4 + 3] > 170 ? 1 : 0
+    const solid = mask.slice()
+    for (let step = 0; step < px; step++) {
+      const next = mask.slice()
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x
+        if (!mask[i] && (mask[i - 1] || mask[i + 1] || mask[i - W] || mask[i + W] || (step % 2 === 1 && (mask[i - W - 1] || mask[i - W + 1] || mask[i + W - 1] || mask[i + W + 1])))) next[i] = 1
+      }
+      mask = next
+    }
+    for (let i = 0; i < W * H; i++) if (mask[i] && !solid[i]) { const o = i * 4; d[o] = 11; d[o + 1] = 9; d[o + 2] = 16; d[o + 3] = 255 }
+    c.putImageData(img, 0, 0)
   }
   function obstacleLight(o: Obstacle, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
     if (o.kind === 'circle') {

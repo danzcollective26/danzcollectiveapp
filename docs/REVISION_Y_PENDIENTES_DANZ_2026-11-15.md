@@ -1310,3 +1310,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** +180 KB en el atlas del reparto (en la caché offline). En móviles lentos los primeros 3–6 s van a más resolución hasta que baja la calidad.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9. Auditoría sin ralentizar: 57 fps y se mantiene en calidad alta (antes caía a baja). Con CPU ×4: Madrid 35 fps, Pekín 36 fps, igual que la base, bajando a 1,5x a los 2 s. Capturas comparadas. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM36.
+
+### MM37 · MIKE&MONEY · plan de elegancia, paso 6: un solo contorno (20/12/2026)
+- **Petición:** la misma que MM34.
+- **Antes:** los objetos dibujados en código (puestos, quioscos, árboles y demás mobiliario sin modelo 3D) no tenían la línea de tinta de los personajes y coches de Blender; parecían de otro juego.
+- **Cambio:** al guardar en caché cada objeto dibujado se le añade la misma tinta `#0b0910` del reparto (~1,3 unidades), solo alrededor de lo sólido; las sombras suaves no se contornean. Se calcula una vez por tipo de objeto. También queda documentado cómo renderizar la fila de Mike quieto (`--idle --yaw 0 --hz 0`).
+- **Riesgos:** coste solo al crear la caché de cada tipo (límite 1,2 Mpx por imagen).
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 43 fps, Pekín 45 fps) y capturas antes/después. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM37.
