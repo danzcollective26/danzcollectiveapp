@@ -165,7 +165,7 @@ export function saleMultiplier(level: number): number {
 }
 
 export function tourMultiplier(tours: number): number {
-  return 1 + tours * 0.5
+  return 1 + tours * 0.3
 }
 
 /** Siguiente hito ×2 de un puesto, o null si ya los tiene todos. */
@@ -194,7 +194,7 @@ export function salaTip(state: IdleState, meta: Meta): number {
     const p = state.stations[id]
     if (p?.unlocked) best = Math.max(best, productTier(p.level))
   }
-  return Math.round(sala * productValue(best as 1 | 2 | 3) * 0.6 * tourMultiplier(meta.tours))
+  return Math.round(sala * productValue(best as 1 | 2 | 3) * 0.6 * tourMultiplier(meta.tours) * venueRule(meta.tours).tip)
 }
 
 /** Seguridad: cámaras y timbre. La rata tarda más en llegar: +1,5 s por nivel. */
@@ -202,9 +202,16 @@ export function ratWarnMs(state: IdleState, base = 9_000): number {
   return base + supportLevel(state, "seguridad") * 1_500
 }
 
+/** Lo que multiplica todas las ventas: la gira, la Cocina y la regla del local. */
+export function saleBoost(state: IdleState, meta: Meta): number {
+  const rule = venueRule(meta.tours)
+  const kitchen = rule.kitchen ? 1 + kitchenBoost(supportLevel(state, "cocina")) : 1
+  return tourMultiplier(meta.tours) * kitchen * rule.pack
+}
+
 /** Loops extra al vender en Envíos: el ×2 del puesto de cada pieza, la Cocina y la gira. */
 export function packBonus(packed: Good[], state: IdleState, meta: Meta): number {
-  const boost = tourMultiplier(meta.tours) * (1 + kitchenBoost(supportLevel(state, "cocina")))
+  const boost = saleBoost(state, meta)
   let extra = 0
   for (const good of packed) {
     const level = state.stations[good.stationId]?.level ?? 1
@@ -227,7 +234,7 @@ export function stationRate(state: IdleState, meta: Meta, stationId: string, lev
   if (!PRODUCERS.has(stationId) || level < 1) return 0
   const perJob = productValue(productTier(level)) * saleMultiplier(level)
   const perMin = perJob * (60_000 / Math.max(500, jobDuration(config, stationId, level)))
-  return perMin * tourMultiplier(meta.tours) * (1 + kitchenBoost(supportLevel(state, "cocina")))
+  return perMin * saleBoost(state, meta)
 }
 
 /** Loops por minuto que hace el estudio solo (fuera de la app). */
@@ -246,7 +253,7 @@ export function offlineRate(state: IdleState, meta: Meta, config: IdleConfig = I
     best = Math.max(best, full)
   }
   rate += best * 0.11
-  return rate * tourMultiplier(meta.tours) * (1 + kitchenBoost(supportLevel(state, "cocina")))
+  return rate * saleBoost(state, meta)
 }
 
 export function offlineEarnings(state: IdleState, meta: Meta, now: number, config: IdleConfig = IDLE_CONFIG): { minutes: number; loops: number; capped: boolean } {
@@ -407,11 +414,28 @@ export function collect(meta: Meta, name: string | null): Meta {
 // ---------- giras ----------
 
 export const VENUES = [
-  { name: "Estudio", scene: "estudio", stripe: "#d9ff6b", sky: ["#191325", "#0d0b12"] },
-  { name: "Ibiza", scene: "ibiza", stripe: "#6ad7ff", sky: ["#3a1f4a", "#1a1030"] },
-  { name: "Sótano", scene: "sotano", stripe: "#ff6bb5", sky: ["#1f0f18", "#0c070a"] },
-  { name: "Azotea", scene: "azotea", stripe: "#f2c230", sky: ["#152033", "#0a0f19"] },
+  { name: "Estudio", scene: "estudio", stripe: "#d9ff6b", sky: ["#191325", "#0d0b12"], rule: "En casa: sin reglas raras" },
+  { name: "Ibiza", scene: "ibiza", stripe: "#6ad7ff", sky: ["#3a1f4a", "#1a1030"], rule: "Envíos cobra ×1,5, pero la Cocina no da extra" },
+  { name: "Sótano", scene: "sotano", stripe: "#ff6bb5", sky: ["#1f0f18", "#0c070a"], rule: "La rata viene el doble, pero echarla paga ×5" },
+  { name: "Azotea", scene: "azotea", stripe: "#f2c230", sky: ["#152033", "#0a0f19"], rule: "Las propinas de la Sala valen ×3" },
 ] as const
+
+/** Cómo cambia el juego en el local de esta gira. */
+export function venueRule(tours: number): { pack: number; kitchen: boolean; ratDelay: number; ratPay: number; tip: number } {
+  const scene = venueFor(tours).scene
+  return {
+    pack: scene === "ibiza" ? 1.5 : 1,
+    kitchen: scene !== "ibiza",
+    ratDelay: scene === "sotano" ? 0.5 : 1,
+    ratPay: scene === "sotano" ? 5 : 1,
+    tip: scene === "azotea" ? 3 : 1,
+  }
+}
+
+/** Nivel con el que arranca Música al llegar a un local nuevo (desde la gira 1: Nv 6, con la Cocina ya abierta). */
+export function tourStartLevel(tours: number): number {
+  return tours > 0 ? 6 : 1
+}
 
 export function venueFor(tours: number) {
   return VENUES[tours % VENUES.length]!
@@ -434,16 +458,17 @@ export const WALLS = [
 // ---------- rata ----------
 
 /** Espera hasta la siguiente rata: más tranquila al principio. */
-export function raidDelay(state: IdleState, roll: number): number {
+export function raidDelay(state: IdleState, roll: number, tours = 0): number {
   const level = state.stations.music?.level ?? 1
-  if (level < 5) return 150_000 + roll * 60_000
-  if (level < 15) return 100_000 + roll * 40_000
-  return 60_000 + roll * 30_000
+  const k = venueRule(tours).ratDelay
+  if (level < 5) return (150_000 + roll * 60_000) * k
+  if (level < 15) return (100_000 + roll * 40_000) * k
+  return (60_000 + roll * 30_000) * k
 }
 
 /** Premio por echar a la rata a tiempo. */
-export function ratReward(state: IdleState): number {
-  return 5 + Math.floor((state.stations.music?.level ?? 1) / 2)
+export function ratReward(state: IdleState, tours = 0): number {
+  return (5 + Math.floor((state.stations.music?.level ?? 1) / 2)) * venueRule(tours).ratPay
 }
 
 // ---------- primera partida guiada ----------

@@ -13,6 +13,7 @@ import {
   buyGear,
   gearCost,
   createInitialState,
+  recomputeUnlocks,
   jobDuration,
   jobProgress,
   leaveRoom,
@@ -78,7 +79,9 @@ import {
   SOUVENIR_LEVELS,
   TOUR_LEVEL,
   tourMultiplier,
+  tourStartLevel,
   venueFor,
+  VENUES,
   WALLS,
   type Meta,
 } from "./studio/meta.ts"
@@ -626,7 +629,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       onRatTap: () => {
         blip(soundRef.current, 1200, 0.2)
         buzz(25)
-        const prize = ratReward(stateRef.current)
+        const prize = ratReward(stateRef.current, metaRef.current.tours)
         ctl.float(`¡Fuera! +${prize}`, null, "#ff7ab8")
         ctl.say("you", "Tú", "¡Fuera de aquí, rata!")
         addLoops(prize, ctl.posted ?? "envios")
@@ -673,7 +676,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   // reloj del juego
   useEffect(() => {
     if (!loaded || cast) return
-    raidAt.current = performance.now() + raidDelay(stateRef.current, Math.random())
+    raidAt.current = performance.now() + raidDelay(stateRef.current, Math.random(), metaRef.current.tours)
     let lastWrite = 0
     const timer = window.setInterval(() => {
       const now = performance.now()
@@ -768,7 +771,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       setFinde(isFinde(new Date()))
       // la rata
       if (now >= raidAt.current && !ctl.rat) {
-        raidAt.current = now + raidDelay(stateRef.current, Math.random())
+        raidAt.current = now + raidDelay(stateRef.current, Math.random(), metaRef.current.tours)
         const targets = [...PRODUCERS].filter((id) => stateRef.current.stations[id]?.unlocked && !(stateRef.current.smashed ?? []).includes(id))
         if (stateRef.current.currency > 0 && targets.length) {
           const target = targets[Math.floor(Math.random() * targets.length)]!
@@ -1100,7 +1103,8 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   }
 
   const goTour = () => {
-    const fresh = createInitialState()
+    const base = createInitialState()
+    const fresh = recomputeUnlocks({ ...base, stations: { ...base.stations, music: { ...base.stations.music!, level: tourStartLevel(metaRef.current.tours + 1) } } })
     earned.current = []
     stateRef.current = fresh
     setState(fresh)
@@ -1111,7 +1115,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     setSelected("music")
     if (soundRef.current) SOUND.fanfare()
     const venue = venueFor(metaRef.current.tours)
-    setParty({ big: `×${String(tourMultiplier(metaRef.current.tours)).replace(".", ",")}`, title: `De gira: ${venue.name}`, sub: "Todo vende más, para siempre" })
+    setParty({ big: `×${String(tourMultiplier(metaRef.current.tours)).replace(".", ",")}`, title: `De gira: ${venue.name}`, sub: venue.rule })
     window.setTimeout(() => setParty(null), 3600)
   }
 
@@ -1138,6 +1142,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           <div className={`hs-stat ${goods >= SHELF_LIMIT ? "is-full" : ""}`} aria-label={`Estante ${goods} de ${SHELF_LIMIT}`}>
             <i className="hs-box" aria-hidden="true" />
             <span className="hs-stat-text"><strong>{goods}<small>/{SHELF_LIMIT}</small></strong><span className="hs-stat-label">ESTANTE</span></span>
+            {meta.tours % VENUES.length ? <span className="hs-finde-chip hs-venue-chip" style={{ background: venueFor(meta.tours).stripe }} role="status" aria-label={`${venueFor(meta.tours).name}: ${venueFor(meta.tours).rule}`}>{venueFor(meta.tours).name.toUpperCase()}</span> : null}
           </div>
           <button type="button" className="hs-icon" onClick={() => setSoundOn((v) => !v)} aria-pressed={soundOn} aria-label={soundOn ? "Quitar sonido" : "Poner sonido"}>{soundOn ? "♪" : "×"}</button>
         </header>
@@ -1458,6 +1463,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
         {sheet === "estudio" && (
           <div className="hs-sheet" role="dialog" aria-label="Tu estudio">
             <header><h3><PixelIcon name="star" size={20} />{meta.tours ? `De gira · ${venueFor(meta.tours).name}` : "Tu estudio"}</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
+            {meta.tours ? <p className="hs-tour-rule" style={{ borderColor: venueFor(meta.tours).stripe }}><b>Regla del local</b>{venueFor(meta.tours).rule}</p> : null}
             <h4 className="hs-sub">Color de pared</h4>
             <div className="hs-walls" role="group" aria-label="Color de pared">
               {WALLS.map((w, i) => (
@@ -1611,13 +1617,15 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
                 <span className="hs-kicker">GIRA {meta.tours + 1}</span>
                 <h3>Os vais a {next.name}</h3>
                 <div className="hs-welcome-loot"><strong style={{ color: next.stripe }}>×{mult}</strong></div>
-                <p>Todo lo que vendáis valdrá ×{mult}, para siempre.</p>
+                <p>Ventas ×{String(tourMultiplier(meta.tours)).replace(".", ",")} → <b>×{mult}</b> para siempre: llegar otra vez a Música Nv 60 irá más rápido.</p>
+                <p className="hs-tour-rule" style={{ borderColor: next.stripe }}><b>Regla del local</b>{next.rule}</p>
                 <div className="hs-tour-lists">
                   <div>
                     <b><PixelIcon name="check" size={14} /> Te quedas</b>
                     <span>Colección · {meta.collection.length}</span>
                     <span>Logros · {meta.logros.length}</span>
                     <span>Tu look, la pared y la decoración</span>
+                    <span>Música arranca en Nv {tourStartLevel(meta.tours + 1)} (Cocina abierta)</span>
                   </div>
                   <div>
                     <b><PixelIcon name="clock" size={14} /> Empieza de cero</b>

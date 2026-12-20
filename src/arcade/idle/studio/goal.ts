@@ -91,7 +91,9 @@ export function studioGoal(state: IdleState, config: IdleConfig = IDLE_CONFIG): 
   }
   if (music?.unlocked) {
     const level = music.level
-    return { title: `Sube Música a Nv ${TOUR_AT}`, detail: "Al llegar te vas de gira: todo vende más", zoneId: "music", have: level, need: TOUR_AT, kind: "grow", unit: "nv" }
+    const left = TOUR_AT - level
+    const title = left <= 10 ? `A ${left} ${left === 1 ? "nivel" : "niveles"} de la gira` : `Sube Música a Nv ${TOUR_AT}`
+    return { title, detail: "Música Nv 60: te vas de gira y todo vende más para siempre", zoneId: "music", have: level, need: TOUR_AT, kind: "grow", unit: "nv" }
   }
   const growing = config.stations.find((station) => {
     const progress = state.stations[station.id]

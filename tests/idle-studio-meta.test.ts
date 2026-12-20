@@ -31,8 +31,8 @@ test("vender en Envíos suma el ×2, el +2 % por nivel y la gira", () => {
   // USB vale 5: ×2 del hito 10 y +18 % por los 9 niveles → 11,8, es decir 7 de extra
   assert.equal(saleMultiplier(10), 2 * 1.18)
   assert.equal(packBonus(goods, state, createMeta(0)), 7)
-  assert.equal(packBonus(goods, state, { ...createMeta(0), tours: 2 }), 19)
-  assert.equal(tourMultiplier(2), 2)
+  assert.equal(packBonus(goods, state, { ...createMeta(0), tours: 2 }), 14)
+  assert.equal(tourMultiplier(2), 1.6)
 })
 
 test("tareas del día: tres, se avanzan y se cobran una vez", () => {

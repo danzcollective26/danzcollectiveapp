@@ -4,10 +4,10 @@
  * No toca la partida de nadie; solo usa el motor y la capa meta.
  */
 import { IDLE_CONFIG, stationById } from "../src/arcade/idle/idle-config.ts"
-import { createInitialState, levelCost, levelUp, settle, startJob, type IdleState } from "../src/arcade/idle/idle-engine.ts"
+import { createInitialState, levelCost, recomputeUnlocks, levelUp, settle, startJob, type IdleState } from "../src/arcade/idle/idle-engine.ts"
 import { PACK_SIZE, PRODUCERS, OPERATOR_ROSTER, productTier, productValue } from "../src/arcade/idle/products.ts"
 import { zoneById } from "../src/arcade/idle/studio/layout.ts"
-import { createMeta, packBonus, saleMultiplier, TOUR_LEVEL } from "../src/arcade/idle/studio/meta.ts"
+import { createMeta, packBonus, saleMultiplier, TOUR_LEVEL, tourStartLevel } from "../src/arcade/idle/studio/meta.ts"
 
 export type SimResult = { marks: Record<string, number>; state: IdleState; minutes: number; longestGap: number; gapAt: number }
 
@@ -77,8 +77,9 @@ function shop(state: IdleState): IdleState {
 export type SimOptions = { tours?: number; onMinute?: (state: IdleState, minute: number) => void }
 
 export function simulate(maxMinutes = 240, options: SimOptions = {}): SimResult {
-  let state = createInitialState()
   const meta = { ...createMeta(Date.now()), tours: options.tours ?? 0 }
+  const base = createInitialState()
+  let state = recomputeUnlocks({ ...base, stations: { ...base.stations, music: { ...base.stations.music!, level: tourStartLevel(meta.tours) } } })
   const marks: Record<string, number> = {}
   let now = 0
   let where = "envios"

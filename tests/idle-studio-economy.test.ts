@@ -49,3 +49,21 @@ test("8 h fuera valen al menos 25 minutos de juego en cualquier punto de la gira
   assert.ok(checks.length > 3)
   for (const minutes of checks) assert.ok(minutes >= 25, `8 h fuera = ${minutes.toFixed(1)} min de juego`)
 })
+
+test("cada local cambia una regla y las giras siguen un ritmo razonable", async () => {
+  const { simulate } = await import("../scripts/sim-idle-studio.ts")
+  const { venueRule, ratReward, salaTip } = await import("../src/arcade/idle/studio/meta.ts")
+  assert.equal(venueRule(1).pack, 1.5)
+  assert.equal(venueRule(1).kitchen, false)
+  const state = createInitialState(IDLE_CONFIG)
+  assert.equal(ratReward(state, 2), ratReward(state, 0) * 5)
+  const sala = { ...state, stations: { ...state.stations, sala: { ...state.stations.sala!, unlocked: true, level: 2 } } }
+  assert.ok(salaTip(sala, { ...createMeta(0), tours: 3 }) > salaTip(sala, { ...createMeta(0), tours: 2 }) * 2)
+  const first = simulate(300).marks.GIRA ?? Infinity
+  const second = simulate(300, { tours: 1 }).marks.GIRA ?? Infinity
+  const fourth = simulate(300, { tours: 3 }).marks.GIRA ?? Infinity
+  assert.ok(first >= 60 && first <= 85, `gira 1: ${first} min`)
+  assert.ok(second >= 40 && second <= 60, `gira 2: ${second} min`)
+  assert.ok(fourth >= 25, `gira 4: ${fourth} min`)
+  assert.ok(simulate(300).longestGap <= 5, "ningún hueco de más de 5 min sin nada nuevo")
+})

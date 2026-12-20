@@ -399,3 +399,5 @@
 .hs-goal.is-compact .hs-goal-main strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hs-goal.is-compact .hs-goal-order{flex:none;width:auto}
 .hs-row-mile{margin-left:6px;padding:0 5px;border-radius:5px;background:#f2c230;color:#151517;font-style:normal;font-size:10px;font-weight:900}
+.hs-tour-rule{display:flex;flex-direction:column;gap:2px;margin:8px 0;padding:8px 10px;border-radius:12px;border:2px solid #d9ff6b;background:#141217;font-size:13px;font-weight:700;color:#f3f0e8;text-align:left}
+.hs-tour-rule b{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#bdb7c6}
