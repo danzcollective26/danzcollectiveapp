@@ -98,7 +98,7 @@ export function studioGoal(state: IdleState, config: IdleConfig = IDLE_CONFIG): 
     return progress?.unlocked && progress.level < station.maxLevel
   })
   if (growing) {
-    return { title: `Sube ${growing.name}`, detail: "Más rápido, muebles nuevos y gente al Nv 30 y 60", zoneId: growing.id, kind: "grow" }
+    return { title: `Sube ${growing.name}`, detail: "Más rápido, muebles nuevos y gente al Nv 15 y 60", zoneId: growing.id, kind: "grow" }
   }
   return { title: "Estudio completo", detail: "Todo al máximo", zoneId: "sala", kind: "done" }
 }

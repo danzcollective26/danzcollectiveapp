@@ -22,3 +22,30 @@ test("un puesto nuevo nace al 40 % del mejor puesto que ya tienes", () => {
   // uno que ya estaba abierto no cambia
   assert.equal(recomputeUnlocks(opened).stations.fashion?.level, 10)
 })
+
+test("8 h fuera valen al menos 25 minutos de juego en cualquier punto de la gira", async () => {
+  const { simulate } = await import("../scripts/sim-idle-studio.ts")
+  const { offlineRate, offlineCapHours } = await import("../src/arcade/idle/studio/meta.ts")
+  const { PRODUCERS, unlockedOperators } = await import("../src/arcade/idle/products.ts")
+  const meta = createMeta(0)
+  const checks: number[] = []
+  simulate(300, {
+    onMinute: (s, minute) => {
+      if (minute % 10) return
+      const crew = new Set(unlockedOperators(s.stations).map((op) => op.stationId))
+      let best = 0
+      let crewSum = 0
+      for (const id of PRODUCERS) {
+        const p = s.stations[id]
+        if (!p?.unlocked) continue
+        const r = stationRate(s, meta, id, p.level)
+        best = Math.max(best, r)
+        if (crew.has(id)) crewSum += r
+      }
+      const awayLoops = offlineRate(s, meta) * Math.min(8, offlineCapHours(s)) * 60
+      checks.push(awayLoops / (best + crewSum))
+    },
+  })
+  assert.ok(checks.length > 3)
+  for (const minutes of checks) assert.ok(minutes >= 25, `8 h fuera = ${minutes.toFixed(1)} min de juego`)
+})

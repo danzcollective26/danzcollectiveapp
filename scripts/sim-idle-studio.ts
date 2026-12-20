@@ -6,9 +6,18 @@
 import { IDLE_CONFIG, stationById } from "../src/arcade/idle/idle-config.ts"
 import { createInitialState, levelCost, levelUp, settle, startJob, type IdleState } from "../src/arcade/idle/idle-engine.ts"
 import { PACK_SIZE, PRODUCERS, OPERATOR_ROSTER, productTier, productValue } from "../src/arcade/idle/products.ts"
+import { zoneById } from "../src/arcade/idle/studio/layout.ts"
 import { createMeta, packBonus, saleMultiplier, TOUR_LEVEL } from "../src/arcade/idle/studio/meta.ts"
 
-export type SimResult = { marks: Record<string, number>; state: IdleState; minutes: number }
+export type SimResult = { marks: Record<string, number>; state: IdleState; minutes: number; longestGap: number; gapAt: number }
+
+/** Niveles en los que pasa algo que se ve: hito ×2, fichaje o mueble nuevo. */
+function momentLevels(stationId: string): Set<number> {
+  const out = new Set<number>([10, 25, 50])
+  for (const op of OPERATOR_ROSTER) if (op.stationId === stationId) out.add(op.at)
+  for (const f of zoneById(stationId)?.furni ?? []) out.add(f.lv)
+  return out
+}
 
 const WALK_MS = 3000
 const STEP_MS = 100
@@ -74,6 +83,18 @@ export function simulate(maxMinutes = 240, options: SimOptions = {}): SimResult 
   let now = 0
   let where = "envios"
   let busyUntil = 0
+  let lastMoment = 0
+  let longestGap = 0
+  let gapAt = 0
+  const moment = () => {
+    const gap = now - lastMoment
+    if (gap > longestGap) {
+      longestGap = gap
+      gapAt = lastMoment
+    }
+    lastMoment = now
+  }
+  const seenLevel: Record<string, number> = {}
   const mark = (key: string) => {
     if (marks[key] === undefined) marks[key] = Math.round((now / 60000) * 10) / 10
   }
@@ -88,6 +109,15 @@ export function simulate(maxMinutes = 240, options: SimOptions = {}): SimResult 
     }
     for (const st of IDLE_CONFIG.stations) {
       const lv = state.stations[st.id]?.level ?? 0
+      const was = seenLevel[st.id] ?? 0
+      if (lv !== was) {
+        if (was === 0 && lv > 0) moment()
+        else if (PRODUCERS.has(st.id) || st.id === "envios") {
+          const at = momentLevels(st.id)
+          for (let l = was + 1; l <= lv; l++) if (at.has(l)) { moment(); break }
+        }
+        seenLevel[st.id] = lv
+      }
       if (state.stations[st.id]?.unlocked) mark(`abre ${st.name}`)
       for (const at of [10, 25, 30, 50, 60]) if (lv >= at && st.maxLevel >= 60) mark(`${st.name} Nv ${at}`)
     }
@@ -110,13 +140,14 @@ export function simulate(maxMinutes = 240, options: SimOptions = {}): SimResult 
     const s = startJob(state, IDLE_CONFIG, target, now)
     if (!s.error) state = s.state
   }
-  return { marks, state, minutes: Math.round(now / 6000) / 10 }
+  moment()
+  return { marks, state, minutes: Math.round(now / 6000) / 10, longestGap: Math.round(longestGap / 6000) / 10, gapAt: Math.round(gapAt / 6000) / 10 }
 }
 
 const isMain = typeof process !== "undefined" && process.argv[1]?.endsWith("sim-idle-studio.ts")
 if (isMain) {
   const out = simulate(Number(process.argv[2] ?? 240))
-  console.log(`Minutos jugados: ${out.minutes}`)
+  console.log(`Minutos jugados: ${out.minutes} · hueco más largo sin nada nuevo: ${out.longestGap} min (desde el min ${out.gapAt})`)
   for (const [k, v] of Object.entries(out.marks).sort((a, b) => a[1] - b[1])) console.log(`${String(v).padStart(6)} min  ${k}`)
   console.log("Niveles:", Object.entries(out.state.stations).map(([id, p]) => `${stationById(IDLE_CONFIG, id)?.name} ${p.level}`).join(", "))
 }

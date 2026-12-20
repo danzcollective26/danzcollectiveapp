@@ -20,7 +20,7 @@ test("fuera se gana algo y con tope de horas", () => {
   assert.ok(hour.loops > 0)
   const week = offlineEarnings(state, meta, 7 * 24 * 3_600_000)
   assert.ok(week.capped)
-  assert.ok(week.loops < hour.loops * 3)
+  assert.ok(week.loops < hour.loops * 5)
   assert.equal(offlineEarnings(state, meta, 30_000).loops, 0)
 })
 

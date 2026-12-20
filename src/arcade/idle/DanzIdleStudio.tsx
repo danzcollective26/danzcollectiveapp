@@ -54,6 +54,7 @@ import {
   loadMeta,
   nextMilestone,
   offlineCapHours,
+  offlineRate,
   offlineEarnings,
   packBonus,
   guideStep,
@@ -1380,6 +1381,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
           <div className="hs-sheet" role="dialog" aria-label="Tareas del día">
             <header><h3><PixelIcon name="check" size={20} />Tareas del día</h3><button type="button" className="hs-icon" onClick={() => setSheet(null)} aria-label="Cerrar">×</button></header>
             <p className="hs-summary hs-product"><PixelIcon name="clock" size={14} />Nuevas cada día a medianoche</p>
+            <p className="hs-summary hs-product hs-away"><PixelIcon name="moon" size={14} />Fuera, el estudio junta <PixelIcon name="coin" size={13} /><b>{fmt(offlineRate(state, meta) * 60)}</b>/h · máx {offlineCapHours(state)} h</p>
             {(() => {
               const days = streakDays(meta, new Date())
               // lunes = 0 … viernes = 4, según las fechas guardadas de esta semana

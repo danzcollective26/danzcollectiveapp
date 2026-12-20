@@ -219,7 +219,7 @@ export function packBonus(packed: Good[], state: IdleState, meta: Meta): number 
 /** Horas máximas que cuenta el estudio mientras no estás. Envíos las amplía. */
 export function offlineCapHours(state: IdleState): number {
   const envios = state.stations.envios?.level ?? 1
-  return Math.min(8, 2 + Math.floor(envios / 15))
+  return Math.min(8, 4 + Math.floor(envios / 15))
 }
 
 /** Loops por minuto que da un puesto trabajando sin parar a ese nivel (gira y Cocina incluidas). */
@@ -233,7 +233,7 @@ export function stationRate(state: IdleState, meta: Meta, stationId: string, lev
 /** Loops por minuto que hace el estudio solo (fuera de la app). */
 export function offlineRate(state: IdleState, meta: Meta, config: IdleConfig = IDLE_CONFIG): number {
   const crewed = new Set(unlockedOperators(state.stations).map((op) => op.stationId))
-  // fuera solo trabaja de verdad quien lleva el puesto; tu mesa favorita avanza poco
+  // fuera, tu mesa favorita y cada puesto con equipo trabajan al 11 %: con el tope de 4 h, volver vale unos 25 min de juego
   let best = 0
   let rate = 0
   for (const id of PRODUCERS) {
@@ -242,10 +242,10 @@ export function offlineRate(state: IdleState, meta: Meta, config: IdleConfig = I
     if ((state.smashed ?? []).includes(id)) continue
     const perJob = productValue(productTier(p.level)) * saleMultiplier(p.level)
     const full = perJob * (60_000 / Math.max(500, jobDuration(config, id, p.level)))
-    if (crewed.has(id)) rate += full * 0.06
+    if (crewed.has(id)) rate += full * 0.11
     best = Math.max(best, full)
   }
-  rate += best * 0.015
+  rate += best * 0.11
   return rate * tourMultiplier(meta.tours) * (1 + kitchenBoost(supportLevel(state, "cocina")))
 }
 
@@ -334,7 +334,7 @@ export const LOGROS: Logro[] = [
   { id: "vip-5", icon: "star", label: "Atiende a 5 fans VIP", target: 5, reward: 1_500, value: (m) => m.stats.vip },
   { id: "deco-6", icon: "sofa", label: "Decora 6 rincones", target: 6, reward: 5_000, value: (m) => Object.keys(m.deco).length },
   { id: "merch-3", icon: "sofa", label: "Pon 3 piezas de merch real", target: 3, reward: 6_000, value: (m) => Object.values(m.deco).filter((id) => MERCH_IDS.has(id)).length },
-  { id: "crew-1", icon: "person", label: "Ficha a alguien (un puesto a Nv 30)", target: 30, reward: 4_000, value: (_m, s) => maxProducer(s) },
+  { id: "crew-1", icon: "person", label: "Ficha a alguien (un puesto a Nv 15)", target: 15, reward: 4_000, value: (_m, s) => maxProducer(s) },
   { id: "pack-200", icon: "coin", label: "Cobra 200 cajas", target: 200, reward: 8_000, value: (m) => m.stats.pack },
   { id: "rat-30", icon: "rat", label: "Echa 30 ratas", target: 30, reward: 10_000, value: (m) => m.ratsStopped },
   { id: "pieces-all", icon: "disc", label: "Completa la colección", target: 0, reward: 20_000, value: (m) => m.collection.length },
