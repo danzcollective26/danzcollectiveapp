@@ -221,7 +221,7 @@ def face_zombi(h, c):
 
 # ───────────── cast ─────────────
 
-ZOMBI_SKIN = ('#9fd27a', '#5f9a48')
+ZOMBI_SKIN = ('#a9c46c', '#6b7f3e')  # MM34: olive, bright green is for money only
 LOOKS = {
     'pesado':    dict(shirt='#8a8496', pants='#3a3550', hat='hair', hair='#4a3a2a', scale=1.0),
     'prestame':  dict(shirt='#7b4fd0', pants='#2b2440', hat='cap', hat_color='#ffd23f', scale=0.92),

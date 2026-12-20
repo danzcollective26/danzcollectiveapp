@@ -1,6 +1,6 @@
 """Packs the rendered frames into WebP atlases: a row per character, one frame per column.
 
-  python3 pack_atlas.py            cast  (/tmp/mm3d/frames  -> cast-3d-v5.webp, 8 frames, 128x154 cells)
+  python3 pack_atlas.py            cast  (/tmp/mm3d/frames  -> cast-3d-v6.webp, 8 frames, 128x154 cells)
   python3 pack_atlas.py --bosses   bosses (/tmp/mm3d/bosses -> bosses-3d-v3.webp, 4 frames, 256x205 cells)
 """
 import os, sys
@@ -33,4 +33,4 @@ def pack(frames_dir, rows, frames, out):
 if '--bosses' in sys.argv:
     pack('/tmp/mm3d/bosses', BOSSES, 4, os.path.join(PUBLIC, 'bosses-3d-v3.webp'))
 else:
-    pack('/tmp/mm3d/frames', CAST, 8, os.path.join(PUBLIC, 'cast-3d-v5.webp'))
+    pack('/tmp/mm3d/frames', CAST, 8, os.path.join(PUBLIC, 'cast-3d-v6.webp'))

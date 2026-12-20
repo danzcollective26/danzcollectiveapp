@@ -224,14 +224,14 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       <div className="mike-card">
         <span className="mike-kicker">NIVEL {hud.level} · ELIGE UNA MEJORA</span>
         <div className="mike-choices">
-          {hud.choices.map((id, i) => { const info = upgradeInfo(id), lv = game.current ? levelOf(game.current, id) : 0; return <button key={id} type="button" className="mike-choice" onClick={() => { if (performance.now() - levelAt.current > 350) pick(id) }}>
-            <UpgradeIcon id={id}/><small>{lv ? `NIVEL ${lv + 1}` : 'NUEVO'} · {id in WEAPONS ? 'ARMA' : 'EXTRA'} <kbd>{i + 1}</kbd></small><strong>{info.name}</strong><span>{info.text}</span>
+          {hud.choices.map(id => { const info = upgradeInfo(id), lv = game.current ? levelOf(game.current, id) : 0; return <button key={id} type="button" className="mike-choice" onClick={() => { if (performance.now() - levelAt.current > 350) pick(id) }}>
+            <UpgradeIcon id={id}/><small>{lv ? `NIVEL ${lv + 1}` : 'NUEVO'} · {id in WEAPONS ? 'ARMA' : 'EXTRA'}</small><strong>{info.name}</strong><span>{info.text}</span>
           </button> })}
         </div>
       </div>
     </div>}
 
-    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" eyebrow="SHOOTER DE OLEADAS · PRUEBA" art="/arcade/mike-money/lobby-madrid-v2.webp" accent="#ffd23f"
+    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" eyebrow="SHOOTER DE OLEADAS" art="/arcade/mike-money/lobby-madrid-v2.webp" accent="#ffd23f"
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
       modes={CITIES.filter(c => isOpen(progress, c.id)).map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}

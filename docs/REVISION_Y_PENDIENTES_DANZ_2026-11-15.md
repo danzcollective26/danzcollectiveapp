@@ -1272,3 +1272,17 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** la copia calmada se genera al cargar (una vez, ~3 Mpx); si falla, se usa el atlas original.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid ~55 fps, Pekín ~52 fps) y capturas antes/después. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM33.
+
+### MM34 · MIKE&MONEY · plan de elegancia, pasos 2 y 3: presupuesto de color y tipografía (20/12/2026)
+- **Petición:** «Primero corrige o soluciona todo lo que dijiste antes, después… continua mejorando todo lo que veas posibles… sin mergear… Exponlo ante el expertos en videojuegos perfecto».
+- **Antes:** zombis en verde chillón `#9fd27a`, el mismo verde que los billetes y las flechas de horda; bocadillos en Lilita/Arial; antetítulos con emojis (📍, ⚠); cada texto flotante (+€, combo, NIVEL, ¡PIIII!) con su propio trazo; hasta 5 bocadillos a la vez y encimados; «PRUEBA» en el lobby y números de tecla en las cartas.
+- **Cambio:**
+  - Zombis en verde oliva (`#a9c46c`): el atlas `cast-3d-v6.webp` sale de `scripts/mike-money-3d/olive_skin.py` (solo filas zombi) y `build_sprites.py` ya usa ese tono para futuros renders.
+  - El verde menta `#5ef2a0` queda solo para el dinero: anillo y brillo de los billetes, «+€» y lluvia de billetes. Flechas de horda en oliva.
+  - Nunito ExtraBold (OFL, autoalojada en `public/fonts/` con su licencia y en la caché offline) para bocadillos, antetítulos, carteles y la interfaz; Lilita para títulos y números. Las dos se registran también desde el canvas.
+  - Antetítulos sin emojis y espaciados; un único estilo de texto flotante (Lilita con tinta al ~22 % del tamaño).
+  - Máximo dos bocadillos a la vez y sin encimarse; una leyenda sustituye al más antiguo.
+  - Fuera «PRUEBA» y los números de las cartas; botones con radio 16.
+- **Riesgos:** +16 KB de fuente; si no carga, se usa la sans del sistema.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 44 fps, Pekín 46 fps; base sin cambios medida a la vez: 47/47, dentro del ruido) y capturas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM34.

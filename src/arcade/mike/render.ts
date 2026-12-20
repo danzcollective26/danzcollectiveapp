@@ -27,6 +27,10 @@ const PIGEON_TONES = ['#8b8f9c', '#a3a6b0', '#6e7280']
 const POWS = ['¡PAF!', '¡ZAS!', '¡PUM!', '¡CHOF!', '¡BOING!', '¡ÑAM!', '¡PLOF!']
 const SHIRTS = [0, 172, 12, 44, 300, 110]
 const MAX_PARTICLES = 240, MAX_LIGHTS = 40
+/** Type system (MM34): Lilita One for titles and numbers, Nunito ExtraBold for words; one ink colour for outlines. */
+const INK = '#0b0910'
+const DISPLAY = (px: number) => `400 ${px}px "MM Display", Impact, "Arial Black", sans-serif`
+const BODY = (px: number) => `800 ${px}px "MM Body", system-ui, sans-serif`
 const CONFETTI = ['#ffd23f', '#ff5fa2', '#6bd5ff', '#9be564', '#ffffff']
 
 export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHonk?: () => void) {
@@ -235,7 +239,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const pat = ctx.createPattern(c, 'repeat'); pat?.setTransform(new DOMMatrix().scaleSelf(2.7)); return pat
   })()
   // The display face is drawn into cached canvases too, so refresh them once it arrives.
-  document.fonts?.load('400 20px "MM Display"').then(() => { groundDirty = true; blits.clear() }).catch(() => {})
+  // Lilita One for titles and numbers, Nunito ExtraBold for everything else (MM34).
+  // Registered here too, so the canvas has them even before the stylesheet asks for them.
+  Promise.all([['MM Display', '/fonts/lilita-one-latin-400.woff2', '400'], ['MM Body', '/fonts/nunito-latin-800-normal.woff2', '800']].map(([family, url, weight]) => {
+    if (typeof FontFace === 'undefined' || !document.fonts) return Promise.resolve()
+    const face = new FontFace(family, `url(${url})`, { weight }); document.fonts.add(face); return face.load()
+  })).then(() => { groundDirty = true; blits.clear() }).catch(() => {})
   groundImg.onload = () => { makeTiles(); groundDirty = true }
   groundImg.src = '/arcade/mike-money/ground-3d-v3.webp'
   let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = [], lamps: { x: number; y: number; color: string }[] = []
@@ -283,7 +292,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   function consume(events: GameEvent[]) {
     for (const e of events) {
       if (e.type === 'quip' || e.type === 'level' || e.type === 'win' || e.type === 'lose' || e.type === 'drop') {
-        if (e.type === 'quip' && fx.filter(f => f.kind === 'text' && !f.big).length > 4) continue
+        // At most two speech bubbles at once, never stacked on top of each other (MM34).
+        if (e.type === 'quip' && fx.some((f, _i, all) => f.kind === 'text' && !f.big && (all.filter(o => o.kind === 'text' && !o.big).length >= 2 || (Math.abs(f.x - e.x) < 170 && Math.abs(f.y - e.y) < 50)))) continue
         // Lines said next to Mike float above his head instead of covering him.
         const nearMike = e.type === 'quip' && Math.abs(e.x - g0x) < 70 && Math.abs(e.y - g0y) < 70
         fx.push({ kind: 'text', x: e.x, y: nearMike ? Math.min(e.y, g0y - 98) : e.y, t: 0, life: e.type === 'quip' ? 1.8 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
@@ -295,7 +305,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         for (let i = 0; i < (big ? 14 : 4); i++) particle('smoke', e.x, e.y, 40, 0.6, (e.r ?? 12) * 0.5, 'rgba(190,220,170,0.7)')
         // Poof: a quick white ring and a couple of bills jumping out.
         if (!reduced && fx.filter(f => f.kind === 'ring').length < 6) fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.28, color: '#ffffff', r: (e.r ?? 12) * 1.8 })
-        if (!reduced) for (let i = 0; i < 2; i++) particle('bill', e.x, e.y - 6, 160, 0.7, 5, '#7ee08f', -Math.PI / 2 + (Math.random() - 0.5) * 1.8)
+        if (!reduced) for (let i = 0; i < 2; i++) particle('bill', e.x, e.y - 6, 160, 0.7, 5, '#5ef2a0', -Math.PI / 2 + (Math.random() - 0.5) * 1.8)
         if (!reduced) for (let i = 0; i < (big ? 30 : 7); i++) particle('confetti', e.x, e.y, big ? 260 : 150, 0.9, 3, CONFETTI[i % CONFETTI.length])
         // Comic-book pop: every big one, and now and then a common one, without covering the screen.
         if ((big || Math.random() < 0.3) && fx.filter(f => f.kind === 'pow').length < (big ? 4 : 2)) fx.push({ kind: 'pow', x: e.x, y: e.y - (e.r ?? 12) - 10, t: 0, life: reduced ? 0.5 : 0.75, text: POWS[Math.floor(Math.random() * POWS.length)], color: CONFETTI[Math.floor(Math.random() * 4)], r: Math.random() * 0.5 - 0.25, big })
@@ -306,7 +316,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         // Bills picked up close together add up into one floating "+N" over Mike.
         const last = fx.find(f => f.kind === 'cash' && f.t < 0.35)
         if (last) { last.r += e.r ?? 1; last.t = 0; last.text = `+${last.r} €` }
-        else if (fx.filter(f => f.kind === 'cash').length < 3) fx.push({ kind: 'cash', x: g0x, y: g0y - 52, t: 0, life: 0.9, text: `+${e.r ?? 1} €`, color: '#7ee08f', r: e.r ?? 1 })
+        else if (fx.filter(f => f.kind === 'cash').length < 3) fx.push({ kind: 'cash', x: g0x, y: g0y - 52, t: 0, life: 0.9, text: `+${e.r ?? 1} €`, color: '#5ef2a0', r: e.r ?? 1 })
       }
       if (e.type === 'hurt' && now0 - lastOuch > 1400 && fx.filter(f => f.kind === 'pow').length < 4) { lastOuch = now0; fx.push({ kind: 'pow', x: g0x + 18, y: g0y - 58, t: 0, life: 0.6, text: OUCH[Math.floor(Math.random() * OUCH.length)], color: '#ff4a3d', r: 0.15, big: false }) }
       if (e.type === 'chest' && !reduced) {
@@ -333,12 +343,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
           for (let i = 0; i < 40; i++) particle('confetti', e.x, e.y, 420, 1.2, 3.5, CONFETTI[i % CONFETTI.length])
           // Money rain: bills tumble down across the whole screen.
           const vw = cssW / zoom, vh = cssH / zoom
-          for (let i = 0; i < 46; i++) { const p0 = parts.length; particle('bill', e.x - vw / 2 + Math.random() * vw, e.y - vh / 2 - Math.random() * vh * 0.6, 0, 1.6, 1, '#7ee08f'); const p = parts[p0]; if (p) { p.vx = (Math.random() - 0.5) * 60; p.vy = 380 + Math.random() * 260; p.life = 1.4 + Math.random() * 0.6 } }
+          for (let i = 0; i < 46; i++) { const p0 = parts.length; particle('bill', e.x - vw / 2 + Math.random() * vw, e.y - vh / 2 - Math.random() * vh * 0.6, 0, 1.6, 1, '#5ef2a0'); const p = parts[p0]; if (p) { p.vx = (Math.random() - 0.5) * 60; p.vy = 380 + Math.random() * 260; p.life = 1.4 + Math.random() * 0.6 } }
         }
       }
-      if (e.type === 'boss') { banner = { text: e.text ?? 'JEFE', t: 0, kicker: '⚠ JEFE ⚠', color: '#ff4a3d' }; if (!reduced) shake = 0.35 }
-      if (e.type === 'situation' && !banner) banner = { text: e.text ?? '', t: 0, kicker: '📍 SITUACIÓN', color: e.color ?? '#ffd23f' }
+      if (e.type === 'boss') { banner = { text: e.text ?? 'JEFE', t: 0, kicker: 'JEFE', color: '#ff4a3d' }; if (!reduced) shake = 0.35 }
+      if (e.type === 'situation' && !banner) banner = { text: e.text ?? '', t: 0, kicker: 'SITUACIÓN', color: e.color ?? '#ffd23f' }
       if (e.type === 'legend') {
+        // A legend outranks small talk: it takes the place of the oldest bubble if two are up.
+        const talk = fx.filter(f => f.kind === 'text' && !f.big); if (talk.length >= 2) fx.splice(fx.indexOf(talk[0]), 1)
         fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 3, text: e.text ?? '', color: e.color ?? '#bfe6ff', r: 0, big: false })
         if (!reduced) for (let i = 0; i < 14; i++) particle('spark', e.x, e.y + 40, 120, 0.6, 2, '#bfe6ff')
       }
@@ -395,12 +407,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       if (p.kind === 'caja') { if (!item3d('caja', p.x, p.y + 8 + bob * 1.4, 34)) safeBox(p.x, p.y - 4 + bob * 1.4, anim); else glint(p.x + 10, p.y - 24 + bob * 1.4, anim / 700) }
       else if (p.kind === 'agua') { if (!item3d('agua', p.x, p.y + 4 + bob, 13)) sprite(water, p.x, p.y + 4 + bob, 1); light(p.x, p.y, 40, '#6bd5ff', 0.3) }
       else {
-        // A soft white ring that breathes, so money reads against any floor.
+        // A mint ring that breathes: bright green means money and nothing else (MM34).
         const pulse = 0.5 + 0.5 * Math.sin(anim / 260 + p.id)
-        ctx.strokeStyle = p.value > 3 ? 'rgba(255,226,120,.85)' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.6
+        ctx.strokeStyle = p.value > 3 ? 'rgba(255,226,120,.85)' : 'rgba(94,242,160,.9)'; ctx.lineWidth = 1.8
         ctx.globalAlpha = 0.35 + 0.45 * pulse; ctx.beginPath(); ctx.ellipse(p.x, p.y + 5, 10 + pulse * 3, 4 + pulse, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1
         const tilt = Math.sin(anim / 400 + p.id) * 0.25
-        if (!item3d(p.value > 3 ? 'billete_oro' : 'billete', p.x, p.y + 2 + bob, 30, tilt)) sprite(p.value > 3 ? goldBill : bill, p.x, p.y - 2 + bob, 1, false, tilt); glint(p.x + 7, p.y - 7 + bob, anim / 1000 + p.id * 0.37); if (p.value > 3 || p.id % 3 === 0) light(p.x, p.y, 34, p.value > 3 ? '#ffd23f' : '#7ee08f', 0.22) }
+        if (!item3d(p.value > 3 ? 'billete_oro' : 'billete', p.x, p.y + 2 + bob, 30, tilt)) sprite(p.value > 3 ? goldBill : bill, p.x, p.y - 2 + bob, 1, false, tilt); glint(p.x + 7, p.y - 7 + bob, anim / 1000 + p.id * 0.37); if (p.value > 3 || p.id % 2 === 0) light(p.x, p.y, 36, p.value > 3 ? '#ffd23f' : '#5ef2a0', p.value > 3 ? 0.22 : 0.26) }
     }
 
     // Everything that stands up is drawn back to front.
@@ -528,7 +540,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       const t = Math.min(Math.abs(c) > 0.01 ? (cssW / 2 - 22) / Math.abs(c) : Infinity, Math.abs(s2) > 0.01 ? (cssH / 2 - 70) / Math.abs(s2) : Infinity)
       const ex = cssW / 2 + c * t, ey = clamp(cssH / 2 + s2 * t, 150, cssH - 110), size = Math.min(1.5, 0.8 + n / 20)
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.scale(size, size); ctx.globalAlpha = 0.55 + 0.25 * Math.sin(anim / 200 + i)
-      ctx.fillStyle = '#9be06a'; ctx.strokeStyle = '#0b0910'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'
+      ctx.fillStyle = '#a9c46c'; ctx.strokeStyle = '#0b0910'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'
       ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -9); ctx.lineTo(-2, 0); ctx.lineTo(-6, 9); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore()
     }
     if (banner) bossBanner(dt)
@@ -548,8 +560,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx.beginPath()
     for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2, rr = i % 2 ? 15 : 26; ctx.lineTo(Math.cos(a) * rr * 1.35, Math.sin(a) * rr) }
     ctx.closePath(); ctx.fillStyle = f.color; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.fill(); ctx.stroke()
-    ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.lineWidth = 4; ctx.strokeText(f.text!, 0, 1); ctx.fillStyle = '#ffffff'; ctx.fillText(f.text!, 0, 1)
+    floatText(f.text!, 0, 1, 15, '#ffffff')
     ctx.restore()
   }
 
@@ -568,6 +579,11 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     }), x, y)
     glint(x + 10, y - 24, anim / 700)
   }
+  /** The one floating-text style: Lilita, ink outline at about a fifth of the size, centred. */
+  function floatText(text: string, x: number, y: number, px: number, fill: string) {
+    ctx.font = DISPLAY(px); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
+    ctx.lineWidth = Math.max(3, px * 0.22); ctx.strokeStyle = INK; ctx.strokeText(text, x, y); ctx.fillStyle = fill; ctx.fillText(text, x, y)
+  }
   /** A brief four-point twinkle every couple of seconds, so money on the floor catches the eye. */
   function glint(x: number, y: number, t: number) {
     const k = (t % 2.2) / 0.35
@@ -579,8 +595,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   function cash(f: Fx, k: number) {
     const pop = reduced ? 1 : 1 + Math.max(0, 0.4 - f.t * 3)
     ctx.save(); ctx.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1; ctx.translate(f.x, f.y - k * 26); ctx.scale(pop, pop)
-    ctx.font = '400 17px "MM Display", Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
-    ctx.lineWidth = 5; ctx.strokeStyle = '#123018'; ctx.strokeText(f.text!, 0, 0); ctx.fillStyle = f.r >= 10 ? '#ffd23f' : f.color; ctx.fillText(f.text!, 0, 0)
+    floatText(f.text!, 0, 0, 17, f.r >= 10 ? '#ffd23f' : f.color)
     ctx.restore()
   }
   /** Top-down cartoon car: body, windscreen, roof, headlights. Madrid's white taxis carry the red stripe. */
@@ -652,10 +667,10 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const pop = reduced ? 1 : 1 + Math.max(0, 0.35 - comboPop * 2.5), a = Math.min(1, comboT / 0.4)
     ctx.save(); ctx.globalAlpha = a; ctx.translate(cssW - 18, 150); ctx.rotate(-0.08); ctx.scale(pop, pop)
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
-    ctx.font = '400 34px "MM Display", Impact, "Arial Black", Arial'; ctx.lineWidth = 6; ctx.strokeStyle = '#1a1220'
+    ctx.font = DISPLAY(34); ctx.lineWidth = 7; ctx.strokeStyle = INK
     const hot = combo >= 25 ? '#ff5fa2' : combo >= 10 ? '#ffb04a' : '#ffd23f'
     ctx.strokeText(`x${combo}`, 0, 0); ctx.fillStyle = hot; ctx.fillText(`x${combo}`, 0, 0)
-    ctx.font = '400 13px "MM Display", Impact, "Arial Black", Arial'; ctx.lineWidth = 4; ctx.strokeText('COMBO', 0, 24); ctx.fillStyle = '#ffffff'; ctx.fillText('COMBO', 0, 24)
+    ctx.font = DISPLAY(13); ctx.lineWidth = 3.5; ctx.strokeText('COMBO', 0, 24); ctx.fillStyle = '#ffffff'; ctx.fillText('COMBO', 0, 24)
     ctx.fillStyle = hot; ctx.fillRect(-60, 36, 60 * Math.min(1, comboT / 2.5), 4)
     ctx.restore()
   }
@@ -719,7 +734,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       ctx.lineWidth = 2; circle(c, c, 200); ctx.stroke()
       if (madrid) {
         rect(c - 46, c - 30, 92, 60, 8, '#c8b8a0', 3)
-        ctx.fillStyle = '#5a4a3e'; ctx.font = '900 26px "MM Display", Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('KM 0', c, c + 1)
+        ctx.fillStyle = '#5a4a3e'; ctx.font = DISPLAY(26); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('KM 0', c, c + 1)
         for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillStyle = '#6e5c4e'; circle(c + Math.cos(a) * 218, c + Math.sin(a) * 218, 5); ctx.fill() }
       } else {
         for (let r = 60; r < 200; r += 46) { ctx.strokeStyle = 'rgba(255,210,63,.25)'; ctx.lineWidth = 3; circle(c, c, r); ctx.stroke() }
@@ -770,7 +785,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
 
   /** Street names painted on the asphalt, between junctions, like road markings. */
   function streetNames(g: Game, x0: number, y0: number, x1: number, y1: number) {
-    ctx.save(); ctx.fillStyle = 'rgba(240,236,226,.42)'; ctx.font = '900 20px "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.save(); ctx.fillStyle = 'rgba(240,236,226,.42)'; ctx.font = DISPLAY(20); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     ROADS.forEach((r, i) => {
       for (let t = 300; t < MAP; t += 600) {
         if (ROADS.some(q => Math.abs(t - q) < 200)) continue
@@ -1050,7 +1065,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       rect(x - 6, y - 14, w + 12, 20, 6, '#2f6b4f', 2.5)
       ctx.fillStyle = '#ffe7a8'; ctx.fillRect(x + 8, y + 12, w - 16, 18)
       for (let i = 0; i < 4; i++) { ctx.fillStyle = CONFETTI[i]; ctx.fillRect(x + 12 + i * 18, y + 15, 12, 12) }
-      ctx.fillStyle = '#ffd23f'; ctx.font = '900 11px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('PRENSA', x + w / 2, y - 4)
+      ctx.fillStyle = '#ffd23f'; ctx.font = BODY(11); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('PRENSA', x + w / 2, y - 4)
       light(x + w / 2, y + 20, 110, '#ffe7a8', 0.3)
     } else if (o.look === 'metro') {
       rect(x, y + 10, w, h - 10, 4, '#3a3540', 2.5)
@@ -1058,7 +1073,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       for (let i = 0; i < 5; i++) { ctx.fillStyle = `rgba(200,190,170,${0.5 - i * 0.08})`; ctx.fillRect(x + 14, y + 22 + i * 8, w - 28, 4) }
       rect(x + w / 2 - 44, y - 22, 88, 30, 6, '#c8352b', 2.5)
       rect(x + w / 2 - 36, y - 17, 72, 20, 4, '#1b2a6b', 1.5)
-      ctx.fillStyle = '#fff'; ctx.font = '900 14px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('METRO', x + w / 2, y - 6)
+      ctx.fillStyle = '#fff'; ctx.font = DISPLAY(15); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('METRO', x + w / 2, y - 6)
       light(x + w / 2, y, 110, '#ff6a5a', 0.3)
     } else if (o.look === 'muralla') {
       rect(x, y - 16, w, h + 16, 2, vgrad(y - 16, y + h, '#a28f74', '#6e5f4b'), 2.5)
@@ -1106,7 +1121,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     }
     const top = fy - b.ay / (dpr * zoom)
     if (e.kind === 'selfi' && e.state === 'aim') { ctx.fillStyle = '#ffffff'; circle(e.x + (flip ? -1 : 1) * e.r * 1.3, top + 4, 6 + Math.sin(anim / 50) * 2); ctx.fill(); light(e.x, top, 50, '#ffffff', 0.5) }
-    if (e.kind === 'prestame') { ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.font = '900 16px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const t = e.state === 'flee' ? '€' : '?'; ctx.strokeText(t, e.x, top - 8); ctx.fillText(t, e.x, top - 8) }
+    if (e.kind === 'prestame') { ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.font = DISPLAY(17); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const t = e.state === 'flee' ? '€' : '?'; ctx.strokeText(t, e.x, top - 8); ctx.fillText(t, e.x, top - 8) }
     if (e.kind === 'timbre' || e.kind === 'patinete') light(e.x + Math.sign(e.vx || 1) * e.r, e.y, 70, '#fff3b0', 0.2)
     if (e.maxHp > 40 && e.hp < e.maxHp) hpBar(e.x, top - 6, 34, e.hp / e.maxHp, '#ff5fa2')
   }
@@ -1208,12 +1223,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       // Wheels, plate, headlight.
       for (const wx of [-r * 0.85, r * 0.85]) { ctx.fillStyle = '#1a1220'; circle(wx, r * 0.6, r * 0.28); ctx.fill(); ctx.fillStyle = '#8a8496'; circle(wx, r * 0.6, r * 0.12); ctx.fill() }
       rect(-r * 0.3, r * 0.15, r * 0.6, r * 0.25, 2, '#f3efe4', 1.5)
-      ctx.fillStyle = '#1b2a6b'; ctx.font = `900 ${Math.round(r * 0.2)}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('M-30', 0, r * 0.28)
+      ctx.fillStyle = '#1b2a6b'; ctx.font = DISPLAY(Math.round(r * 0.2)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('M-30', 0, r * 0.28)
       ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.ellipse(r * 1.28, -r * 0.08, 6, 9, 0, 0, Math.PI * 2); ctx.fill()
       ctx.restore()
       }
       light(e.x + (face ? -1 : 1) * r * 1.6, e.y, 160, '#fff3b0', 0.4)
-      if (!reduced && Math.sin(anim / 90) > 0.5) { ctx.font = '400 20px "MM Display", Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#0b0910'; ctx.strokeText('¡PIIII!', e.x, e.y - r * 1.2); ctx.fillStyle = '#ffd23f'; ctx.fillText('¡PIIII!', e.x, e.y - r * 1.2) }
+      if (!reduced && Math.sin(anim / 90) > 0.5) { floatText('¡PIIII!', e.x, e.y - r * 1.2, 20, '#ffd23f') }
     } else {
       // Mid bosses: a giant zombi with a prop.
       const s = zombi(e.boss === 'banderin' ? 'guia' : 'foto', e.id, reduced ? 0 : Math.floor(anim / 85) % WALK_FRAMES), scale = (e.r / 14) * 0.8 * CHAR, flip = e.x > g.mike.x
@@ -1253,7 +1268,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     else blitLit(blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.8 * CHAR, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null)), m.x, m.y + 14, 40)
     ctx.globalAlpha = 1
     light(m.x, m.y, 330, '#ffe7a8', 0.18)
-    if (m.rooted > 0) { ctx.font = '400 16px "MM Display", Impact, "Arial Black", Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText('✦ POSANDO ✦', m.x, m.y - 56); ctx.fillStyle = '#ffffff'; ctx.fillText('✦ POSANDO ✦', m.x, m.y - 56) }
+    if (m.rooted > 0) { floatText('POSANDO', m.x, m.y - 56, 16, '#ffffff') }
   }
 
   function shot(s: Shot, anim: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
@@ -1361,18 +1376,17 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     if (f.big) {
       ctx.save(); ctx.translate(f.x, y); ctx.scale(pop, pop)
-      ctx.font = '400 30px "MM Display", Impact, "Arial Black", Arial'; ctx.lineWidth = 7; ctx.strokeStyle = '#0b0910'; ctx.strokeText(f.text ?? '', 0, 0)
-      ctx.fillStyle = f.color; ctx.fillText(f.text ?? '', 0, 0); ctx.restore()
+      floatText(f.text ?? '', 0, 0, 30, f.color); ctx.restore()
     } else {
       // Long lines (legends) wrap onto two rows and the bubble stays inside the screen.
-      ctx.font = '400 14px "MM Display", Arial'
-      const lines = wrap(f.text ?? '', 180), w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18, h = 12 + lines.length * 15
+      ctx.font = BODY(13)
+      const lines = wrap(f.text ?? '', 180), w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 20, h = 12 + lines.length * 15
       const half = w / 2 * pop, x = Math.min(Math.max(f.x, viewL + half + 6), viewR - half - 6), tail = Math.max(-w / 2 + 14, Math.min(w / 2 - 14, f.x - x))
       ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop)
-      ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5
+      ctx.fillStyle = '#fff8ec'; ctx.strokeStyle = INK; ctx.lineWidth = 2
       ctx.beginPath(); ctx.roundRect(-w / 2, 13 - h, w, h, 12); ctx.moveTo(tail - 6, 12); ctx.lineTo(tail - 2, 22); ctx.lineTo(tail + 6, 12); ctx.fill(); ctx.stroke()
-      ctx.fillStyle = '#fffaf0'; ctx.fillRect(tail - 5, 10, 10, 4)
-      ctx.fillStyle = '#1a1220'; lines.forEach((l, i) => ctx.fillText(l, 0, 1 - (lines.length - 1 - i) * 15))
+      ctx.fillStyle = '#fff8ec'; ctx.fillRect(tail - 5, 10, 10, 4)
+      ctx.fillStyle = INK; lines.forEach((l, i) => ctx.fillText(l, 0, 1 - (lines.length - 1 - i) * 15))
       ctx.restore()
     }
     ctx.globalAlpha = 1
@@ -1386,12 +1400,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (t > T) { barrioToast = null; return }
     const a = Math.min(1, t / 0.25, (T - t) / 0.4), y = 96 + (reduced ? 0 : (1 - Math.min(1, t / 0.25)) * -20)
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.font = '400 22px "MM Display", Impact, "Arial Black", Arial'
+    ctx.font = DISPLAY(22)
     const w = Math.max(150, ctx.measureText(barrioToast.text).width + 40)
     ctx.fillStyle = 'rgba(11,9,16,.78)'; ctx.beginPath(); ctx.roundRect(cssW / 2 - w / 2, y - 24, w, 50, 12); ctx.fill()
     ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1.5; ctx.stroke()
-    ctx.font = '800 10px Arial'; ctx.fillStyle = '#bfe6ff'; ctx.fillText('📍 BARRIO', cssW / 2, y - 11)
-    ctx.font = '400 22px "MM Display", Impact, "Arial Black", Arial'; ctx.fillStyle = '#ffffff'; ctx.fillText(barrioToast.text, cssW / 2, y + 9)
+    ctx.font = BODY(10); ctx.letterSpacing = '2px'; ctx.fillStyle = '#a69fb3'; ctx.fillText('BARRIO', cssW / 2, y - 11); ctx.letterSpacing = '0px'
+    ctx.font = DISPLAY(22); ctx.fillStyle = '#ffffff'; ctx.fillText(barrioToast.text, cssW / 2, y + 9)
     ctx.restore()
   }
 
@@ -1408,9 +1422,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx.fillStyle = 'rgba(14,10,20,.92)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill()
     ctx.strokeStyle = banner.color; ctx.lineWidth = 2.5; ctx.stroke()
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.font = '400 11px "MM Display", Arial'; ctx.fillStyle = banner.color; ctx.fillText(banner.kicker, cssW / 2, y + 14)
+    ctx.font = BODY(10); ctx.letterSpacing = '2px'; ctx.fillStyle = banner.color; ctx.fillText(banner.kicker, cssW / 2, y + 14); ctx.letterSpacing = '0px'
     const size = Math.min(22, (w - 30) / Math.max(8, banner.text.length) * 1.8)
-    ctx.font = `400 ${Math.round(size)}px "MM Display", Impact, "Arial Black", Arial`; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText(banner.text, cssW / 2, y + 33)
+    ctx.font = DISPLAY(Math.round(size)); ctx.lineWidth = 4; ctx.strokeStyle = '#0b0910'; ctx.strokeText(banner.text, cssW / 2, y + 33)
     ctx.fillStyle = '#ffd23f'; ctx.fillText(banner.text, cssW / 2, y + 33)
     ctx.globalAlpha = 1
   }

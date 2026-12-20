@@ -44,7 +44,7 @@ function limb(c: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y
 }
 
 type Look = { shirt: string; shirtShade: string; pants: string; skin: string; skinShade: string; hat?: 'cap' | 'helmet' | 'band' | 'hair'; hatColor?: string; prop?: 'phone' | 'camera' | 'flag' | 'backpack' | 'none'; scale: number }
-const SKINS: [string, string][] = [['#9fd27a', '#5f9a48'], ['#a8c96e', '#6a8a3e'], ['#8cc79a', '#4f8a62']]
+const SKINS: [string, string][] = [['#a9c46c', '#6b7f3e'], ['#b0bf72', '#707c42'], ['#9fb878', '#61773f']] // MM34: olive, bright green is money
 export const LOOKS: Record<EnemyKind, Look> = {
   pesado: { shirt: '#8a8496', shirtShade: '#5d5868', pants: '#3a3550', skin: '', skinShade: '', hat: 'hair', hatColor: '#4a3a2a', prop: 'none', scale: 1 },
   prestame: { shirt: '#7b4fd0', shirtShade: '#4f2f92', pants: '#2b2440', skin: '', skinShade: '', hat: 'cap', hatColor: '#ffd23f', prop: 'none', scale: 0.92 },
