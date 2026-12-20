@@ -61,6 +61,7 @@ export class KartAudio {
   private item=false
   private shield=false
   private spun:number|undefined
+  private waved:number|undefined
   private phase='ready'
   private timer:ReturnType<typeof setTimeout>|null=null
   private music:KartMusic|null=null
@@ -113,7 +114,9 @@ export class KartAudio {
     if(enabled&&car.item&&!this.item){this.tone(523,.07);this.tone(784,.07,.06);this.tone(1047,.12,.12)}
     if(enabled&&(car.shield??0)>0&&!this.shield){this.tone(1320,.18);this.tone(1760,.22,.05)}
     if(enabled&&car.spun!==undefined&&car.spun!==this.spun){this.tone(620,.1);this.tone(420,.12,.08);this.tone(260,.2,.16)}
-    this.item=Boolean(car.item);this.shield=(car.shield??0)>0;this.spun=car.spun
+    // ONDA: a deep bass drop when one hits you.
+    if(enabled&&car.waved!==undefined&&car.waved!==this.waved){this.tone(110,.18);this.tone(55,.3,.06)}
+    this.item=Boolean(car.item);this.shield=(car.shield??0)>0;this.spun=car.spun;this.waved=car.waved
     this.phase=s.phase;this.count=count;this.lap=car.laps;this.boosted=car.boosting>0;this.impacts=car.impacts;this.inService=car.service>0
   }
   /** Prepares the recorded horns of this race's karts. */

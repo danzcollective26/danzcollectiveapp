@@ -2,7 +2,7 @@ import { useEffect, useRef, type CSSProperties, type PointerEvent } from 'react'
 import VersusJoystick from '../VersusJoystick'
 import { RACE_LAPS, type Car, type ItemKind, type Point } from './engine'
 /** The item button takes the BOXES slot while you carry something (B still asks for boxes). */
-const ITEM_NAMES:Record<ItemKind,string>={turbo:'TURBO',charco:'CHARCO',escudo:'ESCUDO'}
+const ITEM_NAMES:Record<ItemKind,string>={turbo:'TURBO',charco:'CHARCO',escudo:'ESCUDO',onda:'ONDA'}
 
 export type Pedal='throttle'|'drift'|'brake'
 const ACTIONS:[Pedal,string,string][]=[['throttle','Acelerar','GAS'],['drift','Derrapar','DERRAPE'],['brake','Frenar','FRENO']]
