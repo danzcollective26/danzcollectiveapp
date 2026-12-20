@@ -91,12 +91,41 @@ export class GrooveAudio {
       }
     }
   }
-  slice(layer: number) { if (this.context && !this.muted) this.tone(this.context.currentTime + .005, 600 + layer * 90, .065, .1, 'sine', 180) }
+  /** Band-passed noise burst: the crack and the zip of a record. */
+  private crack(time: number, length: number, from: number, to: number, volume: number, q = 1.2) {
+    if (!this.context || !this.master || !this.noise || volume <= 0) return
+    const source = this.context.createBufferSource(), filter = this.context.createBiquadFilter(), gain = this.context.createGain()
+    source.buffer = this.noise; filter.type = 'bandpass'; filter.Q.value = q
+    filter.frequency.setValueAtTime(from, time); if (to !== from) filter.frequency.exponentialRampToValueAtTime(to, time + length)
+    gain.gain.setValueAtTime(volume, time); gain.gain.exponentialRampToValueAtTime(.0001, time + length)
+    source.connect(filter); filter.connect(gain); gain.connect(this.master); source.start(time); source.stop(time + length + .01)
+    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect() }
+  }
+  /** A record snapping: vinyl crack + low thump + a scratch zip. Pitch climbs a semitone per combo step (up to +7). */
+  slice(combo = 0, extra: { perfect?: boolean; multi?: number; onBeat?: boolean } = {}) {
+    if (!this.context || this.muted) return
+    const t = this.context.currentTime + .005, up = Math.pow(2, Math.min(7, Math.max(0, combo - 1)) / 12)
+    this.crack(t, .025, 2400 * up, 2400 * up, .5)
+    this.tone(t, 140, .07, .22, 'sine', 55)
+    this.crack(t + .01, .09, 1800 * up, 600 * up, .22, 2)
+    // Brass bell on a centred cut or on the beat.
+    if (extra.perfect || extra.onBeat) { this.tone(t + .02, 1320 * up, .12, .07, 'triangle'); this.tone(t + .02, 1980 * up, .09, .025, 'sine') }
+    // Multi-cut: a short three-note chord.
+    if ((extra.multi ?? 0) > 1) [1, 1.26, 1.5].forEach((ratio, i) => this.tone(t + .03 + i * .025, 523.25 * ratio * up, .16, .05, 'triangle'))
+  }
+  /** The multiplier steps up (×2, ×3, ×4): a short brass stab. */
+  level(multiplier: number) {
+    if (!this.context || this.muted) return
+    const t = this.context.currentTime + .005, base = [0, 0, 220, 261.63, 329.63][Math.min(4, multiplier)] || 220
+    for (const cents of [-6, 6]) this.tone(t, base * Math.pow(2, cents / 1200), .18, .06, 'sawtooth')
+    this.tone(t, base * 2, .14, .035, 'triangle')
+  }
   scratch(direction: number) {
     if (this.context && !this.muted && this.context.currentTime - this.lastScratchAt >= .055) {
       this.lastScratchAt = this.context.currentTime
       this.tone(this.context.currentTime + .003, direction > 0 ? 170 : 700, .075, .08, 'sawtooth', direction > 0 ? 700 : 170)
     }
   }
-  stumble() { if (this.context && !this.muted) this.tone(this.context.currentTime + .005, 150, .18, .1, 'triangle', 55) }
+  /** A miss: the needle drags across the record. */
+  stumble() { if (this.context && !this.muted) { const t = this.context.currentTime + .005; this.tone(t, 220, .25, .07, 'sawtooth', 70); this.crack(t, .22, 900, 300, .12, .8) } }
 }

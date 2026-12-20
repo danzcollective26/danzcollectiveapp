@@ -75,3 +75,72 @@
 body:has(.arcade-lobby) .yeppo-chat-launcher{display:none}
 .selection-reel.is-list .reel-options span,.selection-reel.is-list .reel-options strong{text-transform:none}
 .selection-reel.is-list .reel-options strong{text-transform:uppercase}
+
+/* Mode grid: every option is a picture tile, two per row, so the whole choice reads at a glance. */
+.arcade-lobby .lobby-sheet{max-height:76%}
+.arcade-lobby .lobby-modes{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.arcade-console-menu .lobby-modes button{position:relative;grid-template-columns:1fr;grid-template-rows:auto auto;align-items:start;gap:6px;min-height:0;padding:6px 6px 9px;border-radius:15px}
+.arcade-lobby .lobby-modes .lobby-thumb{width:100%;height:auto;aspect-ratio:4/3;border-radius:10px;background-color:#0b1c22}
+.arcade-lobby .lobby-modes .lobby-mode-text{padding:0 3px}
+.arcade-lobby .lobby-modes .lobby-mode-text b{font-size:17px;line-height:1.02}
+.arcade-lobby .lobby-modes .lobby-mode-text em{font-size:11px}
+.arcade-lobby .lobby-modes i{position:absolute;top:11px;right:11px;max-width:none;padding:3px 7px;border-radius:999px;background:#0b1c22e6;text-align:center}
+.arcade-console-menu .lobby-modes button[aria-pressed=true]{box-shadow:0 0 0 2px var(--menu-accent),0 8px 20px #0007}
+.arcade-console-menu .lobby-modes button[aria-pressed=true]::after{content:'✓';position:absolute;top:11px;left:11px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--menu-accent);color:#10232b;font:900 13px system-ui}
+.arcade-lobby .lobby-modes:has(>button:only-child) {grid-template-columns:1fr}
+@media (orientation:landscape) and (max-height:560px){.arcade-lobby .lobby-modes .lobby-thumb{aspect-ratio:16/9}}
+
+/* Pulido tras la revisión de UX (diciembre 2026). */
+/* El cartel ya trae el logo del juego: el título queda solo para lectores de pantalla. */
+.arcade-lobby .lobby-title-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.arcade-lobby .lobby-header small{text-shadow:0 1px 3px #000c}
+/* Con un número impar de modos, el último ocupa la fila entera en horizontal. */
+.arcade-console-menu .lobby-modes>button:last-child:nth-child(odd):not(:only-child){grid-column:1/-1;grid-template-columns:44% minmax(0,1fr);grid-template-rows:auto;align-items:center;gap:12px}
+.arcade-lobby .lobby-modes>button:last-child:nth-child(odd):not(:only-child) i{right:auto;left:calc(44% - 6px);transform:translateX(-100%)}
+/* Textos legibles con una mano: nada por debajo de 11px. */
+.arcade-lobby .lobby-mode-text small,.selection-reel.is-list .reel-options small{font-size:11px;letter-spacing:.1em}
+.arcade-lobby .lobby-mode-text em,.arcade-lobby .lobby-modes .lobby-mode-text em{font-size:12.5px}
+.arcade-lobby .lobby-hint{font-size:12px}
+.arcade-lobby .lobby-note{font-size:12.5px}
+.arcade-lobby .lobby-sheet h3{font-size:12px}
+/* CAMBIAR se lee como botón. */
+.arcade-lobby .lobby-change{background:transparent;box-shadow:inset 0 0 0 2px var(--menu-accent);color:var(--menu-accent)}
+/* El tirador del panel es más fácil de agarrar: se arrastra hacia abajo para cerrar. */
+.arcade-lobby .lobby-grab{position:relative;touch-action:none;cursor:grab}
+.arcade-lobby .lobby-grab::before{content:"";position:absolute;inset:-14px -60px}
+/* Anillo de foco con el color del juego en todos los juegos. */
+.arcade-console-menu .lobby-play:focus-visible{outline:3px solid var(--menu-accent);outline-offset:5px}
+/* Cargando: el botón mantiene el color del juego y muestra que trabaja. */
+.arcade-console-menu .arcade-menu-start.lobby-play:disabled{opacity:1;background:var(--menu-accent) repeating-linear-gradient(-45deg,#ffffff00 0 14px,#ffffff38 14px 28px);background-size:40px 40px;animation:lobby-loading 1s linear infinite;color:#10232b;filter:saturate(.75)}
+@keyframes lobby-loading{to{background-position:40px 0}}
+@media (prefers-reduced-motion:reduce){.arcade-console-menu .arcade-menu-start.lobby-play:disabled{animation:none}}
+/* Interruptores de ajustes: la etiqueta a la izquierda y un interruptor real a la derecha. */
+.arcade-console-menu .lobby-settings>button[aria-pressed],.arcade-console-menu .lobby-settings>.outline-btn[aria-pressed]{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:8px 12px 8px 14px;border-radius:12px;border:2px solid #ffffff14;background:#132e38;color:#f5f1df;font:800 13px system-ui;letter-spacing:.05em;text-align:left}
+.arcade-console-menu .lobby-settings>button[aria-pressed]::after{content:"";flex:none;width:46px;height:28px;border-radius:14px;background:#ffffff26 radial-gradient(circle at 14px 50%,#f5f1df 0 10px,#0000 11px) no-repeat;transition:background .2s}
+.arcade-console-menu .lobby-settings>button[aria-pressed=true]::after{background:var(--menu-accent) radial-gradient(circle at 32px 50%,#10232b 0 10px,#0000 11px) no-repeat}
+.arcade-console-menu .lobby-settings>button[aria-pressed=true]{border-color:#ffffff14;background:#132e38}
+/* Plegables dentro del panel (por ejemplo, los logros de SEIS). */
+.arcade-lobby .lobby-fold{border-radius:12px;background:#132e38;padding:0 12px}
+.arcade-lobby .lobby-fold>summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font:900 12px system-ui;letter-spacing:.12em;text-transform:uppercase;color:#c9d6cf;cursor:pointer;list-style:none}
+.arcade-lobby .lobby-fold>summary::-webkit-details-marker{display:none}
+.arcade-lobby .lobby-fold>summary::after{content:"▾";color:var(--menu-accent);transition:transform .2s}
+.arcade-lobby .lobby-fold[open]>summary::after{transform:rotate(180deg)}
+.arcade-lobby .lobby-fold[open]{padding-bottom:12px}
+/* En horizontal caben tres modos por fila. */
+@media (orientation:landscape) and (max-height:560px){
+  .arcade-lobby .lobby-modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .arcade-console-menu .lobby-modes>button:last-child:nth-child(odd):not(:only-child){grid-column:auto;grid-template-columns:1fr;grid-template-rows:auto auto;align-items:start;gap:6px}
+  .arcade-lobby .lobby-modes .lobby-mode-text em{display:none}
+  .arcade-lobby .lobby-modes .lobby-mode-text b{font-size:14px;overflow-wrap:normal}
+  .arcade-lobby .lobby-modes .lobby-mode-text small{font-size:10px}
+  .arcade-lobby .lobby-modes>button:last-child:nth-child(odd):not(:only-child) i{left:auto;right:11px;transform:none}
+  .arcade-lobby .lobby-sheet{width:min(460px,56vw)}
+}
+
+/* En horizontal el cartel se recorta y el logo puede no verse: el título vuelve a mostrarse. */
+@media (orientation:landscape) and (min-width:600px){.arcade-lobby .lobby-title-sr{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:normal}}
+/* Ayuda en tres claves antes de los detalles plegados. */
+.arcade-lobby .lobby-keys{display:grid;gap:8px;margin:4px 0 12px;padding:0;list-style:none}
+.arcade-lobby .lobby-keys li{padding:10px 12px;border-radius:10px;background:#ffffff0d;font:13px/1.4 system-ui;color:#e6ede6}
+.arcade-lobby .lobby-help .lobby-fold+.lobby-fold{margin-top:8px}
+.arcade-lobby .lobby-help .lobby-fold p{font-size:13px}

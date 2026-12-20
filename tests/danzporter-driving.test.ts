@@ -71,7 +71,14 @@ test('A broken kart is recovered and repaired with time and distance penalties',
   let frames=0
   while((s.cars[0].tow>0||s.cars[0].pit!==null||s.cars[0].health<1)&&frames++<1000)s=stepRace(s,[NO_INPUT],20)
   assert.ok(frames<1000);assert.equal(s.cars[0].health,1);assert.equal(s.cars[0].laps,1)
-  assert.ok(s.cars[0].distance<1.5);assert.ok(s.elapsed>6500);assert.equal(s.cars[0].stops,1)
+  assert.ok(s.cars[0].distance<1.5);assert.ok(s.cars[0].distance>1.45,'far from the pits the crane keeps your lap');assert.ok(s.elapsed>6500);assert.equal(s.cars[0].stops,1)
+})
+test('Near the start line the crane still takes a broken kart to the pits',()=>{
+  let s=playing();const p=trackPoint(TRACKS.dock,.1)
+  s.cars[0]={...s.cars[0],...p,health:0,progress:.1,laps:1,distance:1.1,checkpoint:1}
+  s=stepRace(s,[NO_INPUT],20);let frames=0
+  while(s.cars[0].tow>0&&frames++<1000)s=stepRace(s,[NO_INPUT],20)
+  assert.notEqual(s.cars[0].pit,null)
 })
 test('Pausing freezes damage, repair and tow timers, and starting preserves chosen parts',()=>{
   let s=playing('time',{...DEFAULT_BUILD,wheels:'slide'});s.cars[0].service=2000;s.cars[0].pit=.5
