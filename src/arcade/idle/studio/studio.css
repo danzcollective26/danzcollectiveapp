@@ -427,3 +427,4 @@
 @media (max-width:380px){
   .hs-goal.is-compact .hs-goal-main strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:12px}
 }
+.hs-stat-tap{cursor:pointer}

@@ -1171,14 +1171,23 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
             <img src="/idle/danz-flower.svg" alt="" width="22" height="22" />
             <span>IDLE STUDIO</span>
           </div>
-          <div className="hs-stat" aria-label={`${state.currency} Loops`}>
+          <div
+            className="hs-stat hs-stat-tap"
+            role="button"
+            tabIndex={0}
+            aria-label={`${state.currency} Loops. Toca para ver cuánto ganas`}
+            onClick={() => {
+              const top = [...PRODUCERS].reduce((sum, id) => sum + (state.stations[id]?.unlocked ? stationRate(state, meta, id, state.stations[id]!.level) : 0), 0)
+              say({ kind: "good", icon: "coin", title: `Ahora: +${fmt(rate)}/min (media de 3 min)`, sub: `A tope, con todos los puestos trabajando: ${fmt(top)}/min. Fuera: ${fmt(offlineRate(state, meta) * 60)}/h` })
+            }}
+          >
             {finde && (
               <span className="hs-finde-chip" role="status" aria-label={`Finde DANZ: todo vende un ${Math.round(findeBoost(meta, new Date()) * 100)} % más hasta el domingo por la noche`}>
                 FINDE ×{(1 + findeBoost(meta, new Date())).toFixed(1).replace(".", ",")}
               </span>
             )}
             <i className="hs-coin" aria-hidden="true" />
-            <span className="hs-stat-text"><strong ref={(el) => { coinRef.current = el }}>{fmt(shown)}</strong><span className={`hs-stat-label ${rate > 0 ? "is-rate" : ""}`} title={rate > 0 ? "Lo que has ganado de media en los últimos 3 minutos" : undefined}>{rate > 0 ? `+${fmt(rate)}/min` : "LOOPS"}</span></span>
+            <span className="hs-stat-text"><strong ref={(el) => { coinRef.current = el }}>{fmt(shown)}</strong><span className={`hs-stat-label ${rate > 0 ? "is-rate" : ""}`}>{rate > 0 ? `+${fmt(rate)}/min` : "LOOPS"}</span></span>
           </div>
           <div className={`hs-stat ${goods >= SHELF_LIMIT ? "is-full" : ""}`} aria-label={`Estante ${goods} de ${SHELF_LIMIT}`}>
             <i className="hs-box" aria-hidden="true" />
