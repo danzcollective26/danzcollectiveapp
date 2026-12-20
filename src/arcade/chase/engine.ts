@@ -11,7 +11,7 @@ export type ChasePlayer = Vector & { score: number; dashUntil: number; dashReady
 /** Collecta 2.0: map, rules variant and items. The classic club with plain tag stays the default. */
 export type ChaseMapId = 'club' | 'ropero' | 'cocina' | 'parking'
 export type ChaseMode = 'tag' | 'hot'
-export type ChaseConfig = { map: ChaseMapId; mode: ChaseMode; items: boolean }
+export type ChaseConfig = { map: ChaseMapId; mode: ChaseMode; items: boolean; bestOf?: 1 | 3 }
 export type ChaseItemKind = 'cono' | 'vip' | 'foco'
 export type ChaseItem = Vector & { id: number; kind: ChaseItemKind }
 export type Cone = Vector & { until: number }
@@ -23,6 +23,8 @@ export type Chase = {
   phase: 'ready' | 'playing' | 'paused' | 'over'; elapsed: number; match: number
   players: [ChasePlayer, ChasePlayer]; hunter: PlayerId; protectedUntil: number
   tags: number; lastTagAt: number; lastCatcher: PlayerId | null; winner: PlayerId | 'draw' | null
+  /** Best of 3: rounds won so far, whether the series is decided, and who lost the last round (catch-up). */
+  series?: [number, number]; seriesOver?: boolean; comeback?: PlayerId | null; seriesRound?: number
   config?: ChaseConfig; items?: ChaseItem[]; cones?: Cone[]; nextItem?: number; hotUntil?: number; booms?: number; lastBoomAt?: number; events?: ChaseEvent[]; nextEvent?: number
 }
 export type Obstacle = { x: number; y: number; w: number; h: number; kind: 'booth' | 'speaker' | 'rack' | 'counter' | 'column' | 'door' | 'car'; door?: 0 | 1 }
@@ -87,14 +89,23 @@ export function createChase(match = 1, config?: ChaseConfig): Chase {
   const player = (x: number, facing: number): ChasePlayer => ({ x, y: 300, score: 0, dashUntil: 0, dashReadyAt: 0, facing: { x: facing, y: 0 }, moving: false })
   const base: Chase = { phase: 'ready', elapsed: 0, match, players: [player(110, 1), player(770, -1)], hunter: match % 2 ? 0 : 1, protectedUntil: 0, tags: 0, lastTagAt: -9999, lastCatcher: null, winner: null }
   if (!config) return base
-  return { ...base, config, items: [], cones: [], nextItem: 1, hotUntil: config.mode === 'hot' ? hotFuse(match, 0) : undefined, booms: 0, lastBoomAt: -9999, events: [], nextEvent: 1 }
+  return { ...base, config, items: [], cones: [], nextItem: 1, hotUntil: config.mode === 'hot' ? hotFuse(match, 0) : undefined, booms: 0, lastBoomAt: -9999, events: [], nextEvent: 1, ...(config.bestOf === 3 ? { series: [0, 0] as [number, number], seriesRound: 1 } : {}) }
 }
-export function startChase(s: Chase): Chase { return s.phase === 'over' ? { ...createChase(s.match + 1, s.config), phase: 'playing' } : s.phase === 'playing' ? s : { ...s, phase: 'playing' } }
+export const COMEBACK_COOLDOWN = 1800
+export const SERIES_MAX_ROUNDS = 5
+export function startChase(s: Chase): Chase {
+  if (s.phase === 'playing') return s
+  if (s.phase !== 'over') return { ...s, phase: 'playing' }
+  const next = createChase(s.match + 1, s.config)
+  // Best of 3: the series carries over and the loser of the last round recharges the sprint faster.
+  if (s.config?.bestOf === 3 && s.series && !s.seriesOver) return { ...next, phase: 'playing', series: [...s.series], seriesRound: seriesRounds(s) + 1, comeback: typeof s.winner === 'number' ? other(s.winner) : null }
+  return { ...next, phase: 'playing' }
+}
 export const pauseChase = (s: Chase): Chase => s.phase === 'playing' ? { ...s, phase: 'paused' } : s
 export function dashChase(s: Chase, id: PlayerId): Chase {
   if (s.phase !== 'playing' || s.players[id].dashReadyAt > s.elapsed) return s
   const players = [...s.players] as Chase['players']
-  players[id] = { ...players[id], dashUntil: s.elapsed + DASH_MS, dashReadyAt: s.elapsed + DASH_COOLDOWN }
+  players[id] = { ...players[id], dashUntil: s.elapsed + DASH_MS, dashReadyAt: s.elapsed + (s.comeback === id ? COMEBACK_COOLDOWN : DASH_COOLDOWN) }
   return { ...s, players }
 }
 
@@ -176,5 +187,13 @@ export function stepChase(previous: Chase, input: [Vector, Vector], delta: numbe
     state.phase = 'over'
     state.winner = state.players[0].score === state.players[1].score ? 'draw' : state.players[0].score > state.players[1].score ? 0 : 1
   }
+  if ((state.phase as Chase['phase']) === 'over' && state.config?.bestOf === 3) {
+    const series: [number, number] = [...(state.series ?? [0, 0])]
+    if (typeof state.winner === 'number') series[state.winner]++
+    state.series = series
+    state.seriesOver = series[0] >= 2 || series[1] >= 2 || seriesRounds(state) >= SERIES_MAX_ROUNDS
+  }
   return state
 }
+/** Rounds played in the current series, draws included. */
+const seriesRounds = (s: Chase) => s.seriesRound ?? 1

@@ -37,7 +37,7 @@ export type LayoutId = Exclude<StageId, 'custom'>
 export type StageDef = { id: StageId; name: string; tagline: string; crates: number; mechanics: Mechanic[]; layout?: LayoutId }
 export type Feature = null | { kind: 'belt'; dir: Direction; ring?: boolean } | { kind: 'ice' } | { kind: 'tele'; to: number } | { kind: 'door'; group: 0 | 1 }
 export type PowerupSet = 'classic' | 'all' | 'none'
-export type ArenaRules = { stage: StageId | 'rotation'; custom?: StageDef; wins: number; roundMs: number; suddenDeath: boolean; revenge: boolean; powerups: PowerupSet }
+export type ArenaRules = { stage: StageId | 'rotation'; custom?: StageDef; banned?: [StageId | null, StageId | null]; wins: number; roundMs: number; suddenDeath: boolean; revenge: boolean; powerups: PowerupSet }
 export type PlayerStats = { discs: number; crates: number; pickups: number; chain: number; revenges: number }
 export type ArenaEventKind = 'pickup' | 'death' | 'ghost' | 'revive' | 'tele' | 'throw' | 'kick' | 'light' | 'closing' | 'curse' | 'detonate'
 export type ArenaEvent = { id: number; kind: ArenaEventKind; at: number; cell: number; player?: PlayerId; detail?: string }
@@ -98,7 +98,9 @@ export const rulesOf = (state: Arena) => state.rules ?? CLASSIC_RULES
 export const roundMsOf = (state: Arena) => rulesOf(state).roundMs
 export function stageFor(rules: ArenaRules, seed: number, round: number): StageDef {
   if (rules.stage === 'custom' && rules.custom) return rules.custom
-  const id = rules.stage === 'rotation' ? ROTATION[(round - 1 + seed) % ROTATION.length] : rules.stage
+  // Vetoes: each player may strike one stage from the rotation (never all of them).
+  const pool = ROTATION.filter(id => !rules.banned?.includes(id)), list = pool.length ? pool : ROTATION
+  const id = rules.stage === 'rotation' ? list[(round - 1 + seed) % list.length] : rules.stage
   return STAGES.find(s => s.id === id) ?? STAGES[0]
 }
 

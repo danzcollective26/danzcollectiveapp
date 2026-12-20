@@ -4,10 +4,10 @@ import { readHaptics, saveHaptics } from './arena/haptics'
 import { MenuTabs } from './ArcadeMenu'
 import SelectionReel from './SelectionReel'
 import type { CollectaControls } from './collectaControls'
-import { LAYOUT_IDS, MECHANIC_NAMES, STAGES, type ArenaRules, type Mechanic, type PowerupSet } from './arena/engine'
+import { LAYOUT_IDS, MECHANIC_NAMES, STAGES, type ArenaRules, type StageId, type Mechanic, type PowerupSet } from './arena/engine'
 import { BOT_LEVELS, type BotLevel } from './arena/bot'
-import { CAMPAIGN, campaignSetup, campaignUnlocked, dailySetup, parseStageCode, readCampaign, readChasePrefs, readDaily, readPrefs, saveChasePrefs, savePrefs, setPendingSetup, stageCode } from './arena/collectaSession'
-import { DANCES, LOOK_COLORS, SKINS, readLook, saveLook, type CollectaLook, type CollectaSkin } from './arena/crew'
+import { ASSIST_AFTER, CAMPAIGN, campaignSetup, readLosses, totalStars as countStars, campaignUnlocked, dailySetup, parseStageCode, readCampaign, readChasePrefs, readDaily, readPrefs, saveChasePrefs, savePrefs, setPendingSetup, stageCode } from './arena/collectaSession'
+import { DANCES, LOOK_COLORS, SKINS, readLook, saveLook, unlocked, type CollectaLook, type CollectaSkin } from './arena/crew'
 import { readSound, saveSound } from './arena/collectaAudio'
 import { CHASE_MAPS, type ChaseConfig } from './chase/engine'
 import './collecta.css'
@@ -35,7 +35,7 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
   const [prefs, setPrefsState] = useState(readPrefs), [chase, setChaseState] = useState<ChaseConfig>(readChasePrefs)
   const [look, setLookState] = useState<CollectaLook>(readLook), [sound, setSoundState] = useState(readSound)
   const [haptics, setHapticsState] = useState(readHaptics)
-  const [progress] = useState(readCampaign), daily = useMemo(() => readDaily(), [])
+  const [progress] = useState(readCampaign), daily = useMemo(() => readDaily(), []), [losses] = useState(readLosses), [assist, setAssist] = useState(false)
   const firstOpen = CAMPAIGN.findIndex((_, i) => campaignUnlocked(progress, i) && !progress[CAMPAIGN[i].id])
   const [level, setLevel] = useState(CAMPAIGN[Math.max(0, firstOpen)].id)
   const [code, setCode] = useState(''), [codeNote, setCodeNote] = useState('')
@@ -49,24 +49,26 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
   const custom = rules.custom ?? { id: 'custom' as const, name: 'PISTA PROPIA', tagline: 'Tu mezcla', crates: 3, mechanics: ['belts', 'lights'] as Mechanic[] }
   const setCustom = (patch: Partial<typeof custom>) => { const next = { ...custom, ...patch }; setRules({ stage: 'custom', custom: { ...next, tagline: `Código ${stageCode(next)}` } }) }
   const levelIndex = CAMPAIGN.findIndex(l => l.id === level), current = CAMPAIGN[levelIndex]
+  const canAssist = (losses[current.id] ?? 0) >= ASSIST_AFTER && !progress[current.id]
   const fixed = mode === 'campaign' || mode === 'daily'
   const start = () => {
     if (mode === 'arena') { setPendingSetup(null); onArena() }
     else if (mode === 'solo') { setPendingSetup(null); onSolo() }
     else if (mode === 'chase') onChase()
-    else if (mode === 'campaign') { setPendingSetup(campaignSetup(current)); onSolo() }
+    else if (mode === 'campaign') { setPendingSetup(campaignSetup(current, assist && canAssist)); onSolo() }
     else { setPendingSetup(today); onSolo() }
   }
   const actionLabel = mode === 'arena' ? 'JUGAR ARENA 1 VS 1' : mode === 'chase' ? (chase.mode === 'hot' ? 'JUGAR MARRÓN CALIENTE' : 'JUGAR PERSECUCIÓN') : mode === 'solo' ? 'JUGAR EN SOLITARIO' : mode === 'campaign' ? `JUGAR NOCHE ${current.id}` : 'JUGAR EL RETO DE HOY'
   const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n)
-  const totalStars = Object.values(progress).reduce((a, b) => a + b, 0)
+  const totalStars = countStars(progress)
 
   const sections = [...(mode === 'campaign' ? [{ id: 'nights', label: 'NOCHES' }] : mode === 'daily' ? [{ id: 'today', label: 'HOY' }] : [{ id: 'stage', label: mode === 'chase' ? 'MAPA' : 'PISTA' }, { id: 'rules', label: 'REGLAS' }]), { id: 'look', label: 'LOOK' }, { id: 'controls', label: 'MANDOS' }]
   const shown = sections.some(t => t.id === page) ? page : sections[0].id
   const name = (id: string) => CONTROLS.find(c => c.id === id)?.name.toLowerCase() ?? id
-  const stageName = rules.stage === 'rotation' ? 'rotación de pistas' : rules.stage === 'custom' ? `pista propia ${stageCode(custom)}` : STAGES.find(st => st.id === rules.stage)?.name.toLowerCase()
+  const vetoed = [...new Set((rules.banned ?? []).filter(Boolean))].map(id => STAGES.find(st => st.id === id)?.name.toLowerCase())
+  const stageName = rules.stage === 'rotation' ? `rotación de pistas${vetoed.length ? ` sin ${vetoed.join(' ni ')}` : ''}` : rules.stage === 'custom' ? `pista propia ${stageCode(custom)}` : STAGES.find(st => st.id === rules.stage)?.name.toLowerCase()
   const summary = mode === 'campaign' ? `Noche ${current.id} · ${current.title} · ${totalStars}/60 ★` : mode === 'daily' ? `${today.title} · ${STAGES.find(st => st.id === today.rules.stage)?.name.toLowerCase()}${daily?.won ? ` · mejor ${daily.seconds} s` : ''}`
-    : mode === 'chase' ? `${CHASE_MAPS.find(m => m.id === chase.map)?.name.toLowerCase()} · ${chase.mode === 'hot' ? 'marrón caliente' : 'pasa el marrón'}${chase.items ? ' · objetos' : ''} · P1 ${name(controls[0])} · P2 ${name(controls[1])}`
+    : mode === 'chase' ? `${CHASE_MAPS.find(m => m.id === chase.map)?.name.toLowerCase()} · ${chase.mode === 'hot' ? 'marrón caliente' : 'pasa el marrón'}${chase.items ? ' · objetos' : ''}${chase.bestOf === 3 ? ' · al mejor de 3' : ''} · P1 ${name(controls[0])} · P2 ${name(controls[1])}`
     : mode === 'solo' ? `${stageName} · crew ${BOT_LEVELS.find(b => b.id === prefs.botLevel)?.name.toLowerCase()} · mando ${name(controls[0])}` : `${stageName} · a ${rules.wins} · P1 ${name(controls[0])} · P2 ${name(controls[1])}`
   const page_ = (id: string) => shown === id
   return <ArcadeLobby title="DANZ COLLECTA" eyebrow="DÍA DE COBRO / EL ENCARGADO" art="/arcade/collecta-mobile-v1.webp" accent="#efc267" modesLabel="Modo de DANZ Collecta" modes={MODES} mode={mode} onMode={setMode} summary={summary} onBack={onBack}
@@ -76,7 +78,8 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
       {page_('nights') && <>
       <div className="collecta-campaign" role="group" aria-label="Noches de la campaña">
         {['EL ANTRO', 'NAVE 9', 'SALA AZUL', 'BACKSTAGE', 'EL FESTIVAL'].map(venue => <section key={venue}><h3>{venue}</h3><div>{CAMPAIGN.map((l, i) => l.venue !== venue ? null : <button key={l.id} type="button" disabled={!campaignUnlocked(progress, i)} aria-pressed={level === l.id} onClick={() => setLevel(l.id)} data-boss={l.boss ? true : undefined}><small>{l.id}</small><strong>{l.boss ? 'JEFE' : l.title}</strong><span aria-label={`${progress[l.id] ?? 0} estrellas`}>{campaignUnlocked(progress, i) ? stars(progress[l.id] ?? 0) : 'CERRADO'}</span></button>)}</div></section>)}
-        <p className="collecta-level-note"><b>{current.title}</b> · {current.note} <small>{campaignSetup(current).objective}</small></p>
+        <p className="collecta-level-note"><b>{current.title}</b> · {current.note} <small>{campaignSetup(current, assist && canAssist).objective}</small></p>
+        {canAssist && <Chips label="Ayuda de la casa" options={[{ value: false, name: 'SIN AYUDA' }, { value: true, name: 'EMPEZAR CON 3 DISCOS Y ZAPATILLAS' }]} value={assist} onChange={setAssist}/>}
       </div>
       </>}
       {page_('today') && <>
@@ -86,6 +89,10 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
       : mode === 'chase' ? <SelectionReel label="Mapa de Persecución" choices={CHASE_MAPS.map(m => ({ id: m.id, name: m.name, note: m.note }))} value={chase.map} onChange={id => setChase({ map: id as ChaseConfig['map'] })}/>
       : <>
         <SelectionReel label="Pista de Arena" choices={STAGE_CHOICES} value={rules.stage} onChange={id => id === 'custom' ? setCustom({}) : setRules({ stage: id as ArenaRules['stage'] })}/>
+        {rules.stage === 'rotation' && mode === 'arena' && <div className="collecta-vetoes">
+          {([0, 1] as const).map(id => <Chips key={id} label={`Veto P${id + 1}`} options={[{ value: '', name: 'SIN VETO' }, ...STAGES.map(st => ({ value: st.id as string, name: st.name }))]} value={rules.banned?.[id] ?? ''} onChange={v => { const banned: [StageId | null, StageId | null] = [rules.banned?.[0] ?? null, rules.banned?.[1] ?? null]; banned[id] = (v || null) as StageId | null; setRules({ banned }) }}/>)}
+          <small>Cada jugador quita una pista de la rotación. Si vetáis la misma, solo sale una vez de la lista.</small>
+        </div>}
         {rules.stage === 'custom' && <div className="collecta-editor">
           <Chips label="Plano" options={LAYOUT_IDS.map(id => ({ value: id, name: STAGES.find(st => st.id === id)?.name ?? id }))} value={custom.layout ?? 'club' as const} onChange={layout => setCustom({ layout })}/>
           <Chips label="Flightcases" options={[0, 1, 2, 3, 4, 5].map(n => ({ value: n, name: n === 0 ? 'NINGUNA' : String(n) }))} value={custom.crates} onChange={crates => setCustom({ crates })}/>
@@ -101,6 +108,8 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
       : mode === 'chase' ? <div className="collecta-rules">
         <Chips label="Variante" options={[{ value: 'tag', name: 'PASA EL MARRÓN' }, { value: 'hot', name: 'MARRÓN CALIENTE' }]} value={chase.mode} onChange={v => setChase({ mode: v as ChaseConfig['mode'] })}/>
         <Chips label="Objetos" options={[{ value: true, name: 'CONO · VIP · FOCO' }, { value: false, name: 'SIN OBJETOS' }]} value={chase.items} onChange={v => setChase({ items: v })}/>
+        <Chips label="Formato" options={[{ value: 1, name: 'UNA PARTIDA' }, { value: 3, name: 'AL MEJOR DE 3' }]} value={chase.bestOf ?? 1} onChange={v => setChase({ bestOf: v === 3 ? 3 : 1 })}/>
+        {chase.bestOf === 3 && <small className="collecta-hint">Quien pierde una ronda recarga el sprint más rápido en la siguiente.</small>}
         <Chips label="Sonido" options={[{ value: true, name: 'CON SONIDO' }, { value: false, name: 'SIN SONIDO' }]} value={sound} onChange={v => { setSoundState(v); saveSound(v) }}/><Chips label="Vibración" options={[{ value: true, name: 'CON VIBRACIÓN' }, { value: false, name: 'SIN VIBRACIÓN' }]} value={haptics} onChange={v => { setHapticsState(v); saveHaptics(v) }}/>
       </div>
       : <div className="collecta-rules">
@@ -115,10 +124,11 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
       </div>)}
       {page_('look') && <div className="collecta-look">
       {([0, 1] as const).map(id => <section key={id} style={{ '--look': '#' + look.colors[id].toString(16).padStart(6, '0') } as CSSProperties}>
-        <SelectionReel compact label={`Personaje P${id + 1}${id === 1 ? ' / crew' : ''}`} choices={SKINS} value={look.skins[id]} onChange={skin => { const skins: CollectaLook['skins'] = [...look.skins]; skins[id] = skin as CollectaSkin; setLook({ ...look, skins }) }}/>
-        <Chips label={`Color P${id + 1}`} options={LOOK_COLORS.map(c => ({ value: c.value, name: c.name }))} value={look.colors[id]} onChange={v => { const colors: CollectaLook['colors'] = [...look.colors]; colors[id] = v; setLook({ ...look, colors }) }}/>
-        <Chips label={`Baile de victoria P${id + 1}`} options={DANCES.map(d => ({ value: d.id, name: d.name }))} value={look.dance[id]} onChange={v => { const dance: CollectaLook['dance'] = [...look.dance]; dance[id] = v; setLook({ ...look, dance }) }}/>
+        <SelectionReel compact label={`Personaje P${id + 1}${id === 1 ? ' / crew' : ''}`} choices={SKINS.filter(sk => unlocked(sk, totalStars))} value={look.skins[id]} onChange={skin => { const skins: CollectaLook['skins'] = [...look.skins]; skins[id] = skin as CollectaSkin; setLook({ ...look, skins }) }}/>
+        <Chips label={`Color P${id + 1}`} options={LOOK_COLORS.filter(c => unlocked(c, totalStars)).map(c => ({ value: c.value, name: c.name }))} value={look.colors[id]} onChange={v => { const colors: CollectaLook['colors'] = [...look.colors]; colors[id] = v; setLook({ ...look, colors }) }}/>
+        <Chips label={`Baile de victoria P${id + 1}`} options={DANCES.filter(d => unlocked(d, totalStars)).map(d => ({ value: d.id, name: d.name }))} value={look.dance[id]} onChange={v => { const dance: CollectaLook['dance'] = [...look.dance]; dance[id] = v; setLook({ ...look, dance }) }}/>
       </section>)}
+      <div className="collecta-unlocks" aria-label="Desbloqueables con estrellas"><span>Con estrellas del Turno de noche · tienes {totalStars} ★</span><ul>{[...SKINS, ...LOOK_COLORS, ...DANCES].filter(item => item.stars).sort((a, b) => a.stars! - b.stars!).map(item => <li key={item.name} data-open={unlocked(item, totalStars) || undefined}>{item.stars} ★ · {item.name}{unlocked(item, totalStars) ? ' · ABIERTO' : ''}</li>)}</ul></div>
       <small>El look se guarda en este móvil. Sirve para Arena, Persecución y el modo solitario.</small>
     </div>}
       {page_('controls') && <div className="menu-controls-pickers"><SelectionReel compact label="Mando P1" choices={CONTROLS} value={controls[0]} onChange={id => update(0, id)}/>{(mode === 'arena' || mode === 'chase') && <SelectionReel compact label="Mando P2" choices={CONTROLS} value={controls[1]} onChange={id => update(1, id)}/>}</div>}

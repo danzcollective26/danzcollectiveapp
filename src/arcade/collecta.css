@@ -37,3 +37,6 @@
 .collecta-look section{padding:10px;border-left:4px solid var(--look);background:#ffffff08;border-radius:6px;margin-bottom:8px}
 .collecta-look>small{font:10px system-ui;color:#97a693}
 @media(max-width:520px){.collecta-campaign section>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.collecta-unlocks{margin:10px 0;padding:10px;border:1px solid #efc26755;border-radius:8px}.collecta-unlocks span{display:block;color:#efc267;font:900 11px system-ui;letter-spacing:.06em}.collecta-unlocks ul{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}.collecta-unlocks li{padding:5px 8px;border:1px dashed #6b7a80;border-radius:6px;color:#9fb0b5;font:800 11px system-ui}.collecta-unlocks li[data-open]{border-style:solid;border-color:#efc267;color:#efc267}
+.collecta-vetoes{display:grid;gap:8px;margin-top:10px}.collecta-vetoes small{color:#9fb0b5;font:700 11px system-ui}
+.collecta-hint{display:block;margin-top:6px;color:#9fb0b5;font:700 11px system-ui}

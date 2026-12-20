@@ -465,14 +465,15 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
         const bob = !reduced && walking ? Math.sin(time / 90) * 1.2 : 0
         // Victory dance chosen in the look page.
         const dance = winner && !reduced ? look.dance[id] : -1
-        const hop = dance === 0 ? Math.abs(Math.sin(time / 140)) * 14 : dance === 2 ? Math.abs(Math.sin(time / 200)) * 6 : 0
+        const hop = dance === 0 ? Math.abs(Math.sin(time / 140)) * 14 : dance === 2 ? Math.abs(Math.sin(time / 200)) * 6 : dance === 3 ? Math.abs(Math.sin(time / 90)) * 4 : 0
         const spin = dance === 1 ? Math.cos(time / 160) : 1
+        const glide = dance === 4 ? Math.sin(time / 380) * 14 : 0
         // Arena v2: a coloured ground ring makes each player readable from either end of the phone.
         if (!p.ghost) { g.fillStyle(COLORS[id], .22).fillEllipse(x, y + 24, 50, 18); g.lineStyle(3, COLORS[id], .9).strokeEllipse(x, y + 24, 50, 18) }
         if (p.curse && !p.ghost) { g.lineStyle(3, 0x7fdc6a, reduced ? .7 : .45 + .35 * Math.sin(time / 90)).strokeCircle(x, y - 6, 34) }
         if (p.speed && !p.ghost && walking && !reduced) { g.lineStyle(2, COLORS[id], .5).lineBetween(x - 30, y + 10, x - 18, y + 10).lineBetween(x - 34, y + 2, x - 22, y + 2) }
-        const image = this.people[id].setPosition(x, y - 9 - bob - hop).setTexture(skinTexture(look.skins[id], frame)).setAlpha(p.ghost ? .55 + (reduced ? 0 : .2 * Math.sin(time / 150)) : 1)
-        image.setDisplaySize(65 * (dance === 2 ? 1.06 : 1) * spin, 76)
+        const image = this.people[id].setPosition(x + glide, y - 9 - bob - hop).setTexture(skinTexture(look.skins[id], frame)).setAlpha(p.ghost ? .55 + (reduced ? 0 : .2 * Math.sin(time / 150)) : 1)
+        image.setDisplaySize(65 * (dance === 2 ? 1.06 : dance === 3 ? 1 + .05 * Math.sin(time / 90) : 1) * spin * (dance === 4 && Math.cos(time / 380) < 0 ? -1 : 1), 76)
         if (p.ghost) image.setDisplaySize(52, 61)
       })
     }

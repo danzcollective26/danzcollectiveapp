@@ -7,7 +7,7 @@ import { actArena, actionLabel, createArena, layoutOf, pauseArena, placeBomb, st
 import { readLook, type CollectaLook } from './crew'
 import { createCollectaAudio } from './collectaAudio'
 import { buzz } from './haptics'
-import { takeSetup, starsFor, saveCampaignResult, saveDailyResult, type ArenaSetup } from './collectaSession'
+import { takeSetup, starsFor, saveCampaignResult, recordCampaignTry, coachDone, saveCoachDone, COACH_STEPS, saveDailyResult, type ArenaSetup } from './collectaSession'
 import { createArenaRenderer } from './renderer'
 import { createArenaBot, thinkArenaBot } from './bot'
 import { worldDirection } from '../versusView'
@@ -27,6 +27,9 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   const [setup] = useState<ArenaSetup>(() => given ?? takeSetup(solo))
   const [look] = useState<CollectaLook>(() => givenLook ?? readLook())
   const audio = useRef<ReturnType<typeof createCollectaAudio> | null>(null)
+  // Primera noche: guided steps; the crew waits until the last one.
+  const coach = useRef(setup.tutorial && !coachDone() ? 0 : -1), [coachStep, setCoachStep] = useState(coach.current)
+  useEffect(() => { if (coachStep !== COACH_STEPS.length - 1) return; const t = window.setTimeout(() => setCoachStep(-1), 4000); return () => window.clearTimeout(t) }, [coachStep])
   const [result, setResult] = useState<{ stars: number; note: string; share?: string } | null>(null)
   const [finale, setFinale] = useState(false)
   const totalMs = useRef(0)
@@ -72,7 +75,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
       totalMs.current += next.elapsed
       setFinale(true); window.setTimeout(() => setFinale(false), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1100)
       if (next.phase === 'match-over' && setup.kind === 'campaign' && setup.levelId) {
-        const stars = starsFor(next, setup.crateGoal); saveCampaignResult(setup.levelId, stars)
+        const stars = starsFor(next, setup.crateGoal); saveCampaignResult(setup.levelId, stars); recordCampaignTry(setup.levelId, stars > 0)
         setResult({ stars, note: stars ? `NOCHE SUPERADA · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : 'LA CREW GANA ESTA NOCHE · INTÉNTALO OTRA VEZ' })
       } else if (next.phase === 'match-over' && setup.kind === 'daily') {
         const seconds = Math.round(totalMs.current / 1000), record = saveDailyResult(next, seconds)
@@ -93,6 +96,8 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
     if (before.phase === 'match-over') { totalMs.current = 0; setResult(null) }
     // Campaign bosses start each round with their upgrades.
     if (setup.boost && before.phase !== 'paused') next = { ...next, players: [next.players[0], { ...next.players[1], range: setup.boost.range ?? next.players[1].range, capacity: setup.boost.capacity ?? next.players[1].capacity, speed: setup.boost.speed ?? next.players[1].speed }] }
+    // Help from the house (chosen after three lost tries): P1 starts each round a bit stronger.
+    if (setup.assist && before.phase !== 'paused') next = { ...next, players: [{ ...next.players[0], range: Math.max(next.players[0].range, setup.assist.range ?? 0), capacity: Math.max(next.players[0].capacity, setup.assist.capacity ?? 0), speed: Math.max(next.players[0].speed ?? 0, setup.assist.speed ?? 0) }, next.players[1]] }
     sync(next)
     if (!audio.current) audio.current = createCollectaAudio()
     audio.current.start()
@@ -126,7 +131,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
         // Bounded catch-up steps preserve real fuse time on slower phones.
         while (remaining > 0 && next.phase === 'playing') {
           const step = Math.min(remaining, 50)
-          if (solo) {
+          if (solo && (coach.current < 0 || coach.current >= COACH_STEPS.length - 1)) {
             const decision = thinkArenaBot(next, brain.current, step); brain.current = decision.brain
             if (decision.drop) next = placeBomb(next, 1)
             else if (decision.act) next = actArena(next, 1)
@@ -135,6 +140,14 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
           next = stepArena(next, input, step); remaining -= step
         }
         state.current = next
+        if (coach.current >= 0 && coach.current < COACH_STEPS.length - 1) {
+          const p = next.players[0], step = coach.current
+          const done = step === 0 ? p.x !== 1 || p.y !== 1
+            : step === 1 ? next.bombs.some(b => b.owner === 0)
+            : step === 2 ? next.blasts.length > 0 && p.alive
+            : (next.events ?? []).some(e => e.kind === 'pickup' && e.player === 0) || next.elapsed > 45_000
+          if (done) { coach.current = step + 1; setCoachStep(coach.current); if (coach.current === COACH_STEPS.length - 1) saveCoachDone() }
+        }
         cue(previous, next)
         publishIn += delta
         if (next !== previous && (publishIn >= 100 || next.phase !== previous.phase || next.bombs.length !== previous.bombs.length)) { publishIn = 0; setHud(next) }
@@ -202,6 +215,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
     <div className="arena-layout versus-layout" aria-hidden={!active}>{controller(0)}<GameSurface ratio={11/9} className="arena-board-wrap versus-board"><div className="arena-board" ref={host} role="img" aria-label="Pista de Arena DANZ con dos jugadores, altavoces y cajas destructibles" data-ready={ready}/>
       {closing > 0 && <div className="arena-closing" aria-hidden="true" data-final={closingLeft <= 5 || undefined} data-sudden={sudden || undefined} style={{ '--closing': closing } as CSSProperties}><span>{sudden ? `LIMPIEZA CIERRA LA PISTA · ${closingLeft}` : closingLeft <= 5 ? `SEGURIDAD APAGA LAS LUCES · ${closingLeft}` : 'ÚLTIMOS 15 s · CIERRE DE PISTA'}</span></div>}
 
+      {coachStep >= 0 && active && <div className="arena-coach" role="status" aria-live="polite"><small>PRIMERA NOCHE · {Math.min(coachStep + 1, COACH_STEPS.length)}/{COACH_STEPS.length}</small><b>{COACH_STEPS[Math.min(coachStep, COACH_STEPS.length - 1)]}</b></div>}
     </GameSurface>{!solo && controller(1)}</div>
     <footer className="arena-note">{solo ? 'PRÁCTICA LOCAL · RIVAL AUTOMÁTICO' : 'PRÁCTICA LOCAL'} <span>{setup.rules.powerups === 'all' ? 'Mejoras: alcance, disco, zapatillas, patada, guante, mando y resaca' : 'Disco de aviso: 1,9 s · + alcance / ◉ disco extra'}{setup.rules.revenge ? ' · Si caes, venganza desde la grada' : ''}</span></footer>
     {(error||(!active&&!finale))&&<CollectaMatchMenu game="arena" title={setup.kind !== 'free' && hud.phase === 'ready' ? setup.title ?? title : title} phase={hud.phase} solo={solo} stats={hud.phase === 'match-over' ? hud.stats : undefined} result={result?.note} share={result?.share} objective={hud.phase === 'ready' ? setup.objective : undefined} stage={hud.phase === 'ready' || over ? stage?.name : undefined} score={`P1 ${hud.scores[0]} · ${hud.scores[1]} ${solo?'CREW':'P2'}`} disabled={!error&&!ready} error={error} onBack={exit} onPlay={error?()=>setRetry(n=>n+1):play} action={error?'VOLVER A CARGAR':!ready?'ABRIENDO LA PISTA…':hud.phase==='paused'?solo?'SEGUIR EL TURNO':'SEGUIR EL DUELO':hud.phase==='match-over'?(setup.kind==='campaign'&&result?.stars?'REPETIR LA NOCHE':'REVANCHA'):over?'SIGUIENTE RONDA':solo?'EMPEZAR TURNO':'EMPEZAR DUELO'}/>}

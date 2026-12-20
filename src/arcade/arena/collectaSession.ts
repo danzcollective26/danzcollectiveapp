@@ -5,7 +5,7 @@ import type { ChaseConfig } from '../chase/engine.ts'
 /** What the next Arena match plays: free rules, a campaign level or today's challenge. All local. */
 export type ArenaSetup = {
   kind: 'free' | 'campaign' | 'daily'; rules: ArenaRules; botLevel: BotLevel; seed: number
-  levelId?: string; title?: string; objective?: string; boost?: { range?: number; capacity?: number; speed?: number }; crateGoal?: number
+  levelId?: string; title?: string; objective?: string; boost?: { range?: number; capacity?: number; speed?: number }; crateGoal?: number; tutorial?: boolean; assist?: { range?: number; capacity?: number; speed?: number }
 }
 export type CollectaPrefs = { rules: ArenaRules; botLevel: BotLevel }
 const PREFS_KEY = 'danz-collecta-prefs-v1', PENDING_KEY = 'danz-collecta-pending-v1', CAMPAIGN_KEY = 'danz-collecta-campaign-v1', DAILY_KEY = 'danz-collecta-daily-v1'
@@ -19,6 +19,7 @@ export function parseRules(raw: unknown): ArenaRules {
   const custom = data.custom ? parseStageCode(stageCode(data.custom)) ?? undefined : undefined
   return {
     stage: stage === 'custom' && !custom ? 'rotation' : stage, ...(custom ? { custom } : {}),
+    ...(Array.isArray(data.banned) ? (() => { const veto = (v: unknown) => ROTATION.includes(v as typeof ROTATION[number]) ? v as StageId : null, banned: [StageId | null, StageId | null] = [veto(data.banned[0]), veto(data.banned[1])]; return banned[0] || banned[1] ? { banned } : {} })() : {}),
     wins: [1, 3, 5].includes(Number(data.wins)) ? Number(data.wins) : DEFAULT_RULES.wins,
     roundMs: [60_000, 90_000, 120_000].includes(Number(data.roundMs)) ? Number(data.roundMs) : DEFAULT_RULES.roundMs,
     suddenDeath: typeof data.suddenDeath === 'boolean' ? data.suddenDeath : DEFAULT_RULES.suddenDeath,
@@ -60,9 +61,9 @@ export function parseStageCode(code: string): StageDef | null {
 }
 
 /** Turno de noche: five venues, four nights each; the fourth is the venue's boss. */
-export type CampaignLevel = { id: string; venue: string; title: string; stage: StageId | 'rotation'; bot: BotLevel; wins: number; note: string; boss?: string; boost?: ArenaSetup['boost']; crateGoal: number; rules?: Partial<ArenaRules> }
+export type CampaignLevel = { id: string; venue: string; title: string; stage: StageId | 'rotation'; bot: BotLevel; wins: number; note: string; boss?: string; boost?: ArenaSetup['boost']; crateGoal: number; rules?: Partial<ArenaRules>; tutorial?: boolean }
 export const CAMPAIGN: CampaignLevel[] = [
-  { id: '1-1', venue: 'EL ANTRO', title: 'Primera noche', stage: 'club', bot: 'easy', wins: 1, note: 'Aprende a cerrar: discos, cajas y salida.', crateGoal: 6, rules: { revenge: false, suddenDeath: false, powerups: 'classic' } },
+  { id: '1-1', venue: 'EL ANTRO', title: 'Primera noche', stage: 'club', bot: 'easy', wins: 1, note: 'Noche guiada: aprende a moverte, soltar discos, escapar y coger mejoras.', crateGoal: 6, tutorial: true, rules: { revenge: false, suddenDeath: false, powerups: 'classic', roundMs: 120_000 } },
   { id: '1-2', venue: 'EL ANTRO', title: 'Cajas por todas partes', stage: 'club', bot: 'easy', wins: 1, note: 'Ahora con zapatillas, patada y guante.', crateGoal: 10, rules: { revenge: false } },
   { id: '1-3', venue: 'EL ANTRO', title: 'La grada mira', stage: 'club', bot: 'normal', wins: 2, note: 'Si caes, vengas desde la grada.', crateGoal: 10 },
   { id: '1-4', venue: 'EL ANTRO', title: 'JEFE · Paco el de la puerta', stage: 'club', bot: 'normal', wins: 2, note: 'Paco empieza con alcance 3.', boss: 'PACO EL DE LA PUERTA', boost: { range: 3 }, crateGoal: 12 },
@@ -83,10 +84,23 @@ export const CAMPAIGN: CampaignLevel[] = [
   { id: '5-3', venue: 'EL FESTIVAL', title: 'Cierre general', stage: 'taquillas', bot: 'hard', wins: 3, note: 'Muerte súbita sin revancha.', crateGoal: 14, rules: { revenge: false } },
   { id: '5-4', venue: 'EL FESTIVAL', title: 'JEFE FINAL · El Promotor', stage: 'escenario', bot: 'hard', wins: 3, note: 'Lo tiene todo: alcance, discos, zapatillas.', boss: 'EL PROMOTOR', boost: { range: 4, capacity: 3, speed: 1 }, crateGoal: 16 },
 ]
-export function campaignSetup(level: CampaignLevel): ArenaSetup {
+/** Help from the house: after three lost tries at a night you may start it with one extra disc and sneakers. */
+export const ASSIST = { capacity: 3, speed: 1 } as const
+export const ASSIST_AFTER = 3
+export function campaignSetup(level: CampaignLevel, assist = false): ArenaSetup {
   const rules: ArenaRules = { ...DEFAULT_RULES, stage: level.stage, wins: level.wins, ...level.rules }
-  return { kind: 'campaign', rules, botLevel: level.bot, seed: 1000 + CAMPAIGN.indexOf(level) * 37, levelId: level.id, title: level.title, objective: `★ Gana · ★ Sin perder ninguna ronda · ★ Rompe ${level.crateGoal} flightcases`, boost: level.boost, crateGoal: level.crateGoal }
+  return { kind: 'campaign', rules, botLevel: level.bot, seed: 1000 + CAMPAIGN.indexOf(level) * 37, levelId: level.id, title: level.title, objective: `★ Gana · ★ Sin perder ninguna ronda · ★ Rompe ${level.crateGoal} flightcases${assist ? ' · con ayuda de la casa' : ''}`, boost: level.boost, crateGoal: level.crateGoal, ...(level.tutorial ? { tutorial: true } : {}), ...(assist ? { assist: { ...ASSIST } } : {}) }
 }
+const LOSSES_KEY = 'danz-collecta-losses-v1'
+export function readLosses(): Record<string, number> { try { const data = JSON.parse(store.get(LOSSES_KEY) ?? '{}'); return data && typeof data === 'object' ? data : {} } catch { return {} } }
+/** Counts lost tries per night; a win clears the count. */
+export function recordCampaignTry(levelId: string, won: boolean) {
+  const losses = readLosses()
+  if (won) delete losses[levelId]; else losses[levelId] = (losses[levelId] ?? 0) + 1
+  store.set(LOSSES_KEY, JSON.stringify(losses))
+  return losses
+}
+export const totalStars = (progress: Record<string, number>) => Object.values(progress).reduce((a, b) => a + (Number(b) || 0), 0)
 export function readCampaign(): Record<string, number> { try { const data = JSON.parse(store.get(CAMPAIGN_KEY) ?? '{}'); return data && typeof data === 'object' ? data : {} } catch { return {} } }
 export const campaignUnlocked = (progress: Record<string, number>, index: number) => index === 0 || (progress[CAMPAIGN[index - 1].id] ?? 0) > 0
 /** Stars: win, win without losing a round, break the level's crate goal (only counts with a win). */
@@ -121,7 +135,19 @@ export const DEFAULT_CHASE: ChaseConfig = { map: 'club', mode: 'tag', items: tru
 export function readChasePrefs(): ChaseConfig {
   try {
     const data = JSON.parse(store.get(CHASE_KEY) ?? 'null')
-    return { map: ['club', 'ropero', 'cocina', 'parking'].includes(data?.map) ? data.map : 'club', mode: data?.mode === 'hot' ? 'hot' : 'tag', items: typeof data?.items === 'boolean' ? data.items : true }
+    return { map: ['club', 'ropero', 'cocina', 'parking'].includes(data?.map) ? data.map : 'club', mode: data?.mode === 'hot' ? 'hot' : 'tag', items: typeof data?.items === 'boolean' ? data.items : true, ...(data?.bestOf === 3 ? { bestOf: 3 as const } : {}) }
   } catch { return DEFAULT_CHASE }
 }
 export const saveChasePrefs = (config: ChaseConfig) => store.set(CHASE_KEY, JSON.stringify(config))
+
+/** Primera noche: the guided steps are shown until the player finishes them once. */
+const COACH_KEY = 'danz-collecta-coach-v1'
+export const coachDone = () => store.get(COACH_KEY) === 'done'
+export const saveCoachDone = () => store.set(COACH_KEY, 'done')
+export const COACH_STEPS = [
+  'Muévete: usa la cruceta o el joystick.',
+  'Ponte junto a una caja y pulsa DISCO.',
+  '¡Apártate! El color marca hasta dónde llega la onda.',
+  'Las cajas a veces sueltan una mejora. Ve a por ella.',
+  'Ya sabes lo básico. Ahora gana a la crew.',
+] as const

@@ -1,21 +1,27 @@
 import type Phaser from 'phaser'
 
-/** Collecta 2.0 looks: who you play and the colour of your ring and discs. Local only. */
-export type CollectaSkin = 'security' | 'yeppo' | 'camarera' | 'dj' | 'tecnico' | 'rrpp'
+/** Collecta 2.0 looks: who you play and the colour of your ring and discs. Local only.
+ * Collecta 2.2: some looks open with campaign stars (`stars`); everything else stays free. */
+export type CollectaSkin = 'security' | 'yeppo' | 'camarera' | 'dj' | 'tecnico' | 'rrpp' | 'limpieza' | 'promotor'
 export type CollectaLook = { skins: [CollectaSkin, CollectaSkin]; colors: [number, number]; dance: [number, number] }
-export const SKINS: { id: CollectaSkin; name: string; note: string }[] = [
+export const SKINS: { id: CollectaSkin; name: string; note: string; stars?: number }[] = [
   { id: 'security', name: 'SEGURIDAD', note: 'El encargado del cierre. Chaleco y factura en mano.' },
   { id: 'yeppo', name: 'YEPPO', note: 'La flor de la bolsa, con su crew de siempre.' },
   { id: 'camarera', name: 'CAMARERA', note: 'Bandeja arriba y paso firme entre la gente.' },
   { id: 'dj', name: 'DJ RESIDENTE', note: 'Cascos puestos. No oye las quejas.' },
   { id: 'tecnico', name: 'TÉCNICO DE LUCES', note: 'Gorra, linterna y cinta americana.' },
   { id: 'rrpp', name: 'RELACIONES PÚBLICAS', note: 'Gafas de sol de noche y lista en mano.' },
+  { id: 'limpieza', name: 'LIMPIEZA', note: 'La que cierra la pista. Chaleco amarillo y fregona.', stars: 15 },
+  { id: 'promotor', name: 'EL PROMOTOR', note: 'El jefe final, ahora de tu lado. Traje dorado.', stars: 40 },
 ]
-export const LOOK_COLORS: { value: number; name: string }[] = [
+export const LOOK_COLORS: { value: number; name: string; stars?: number }[] = [
   { value: 0xdfff78, name: 'ÁCIDO' }, { value: 0xff9ec7, name: 'ROSA' }, { value: 0x6ff0ff, name: 'CIAN' },
   { value: 0xffb347, name: 'ÁMBAR' }, { value: 0xb98cff, name: 'VIOLETA' }, { value: 0xff5a4a, name: 'ALARMA' },
+  { value: 0xe8edf2, name: 'PLATA', stars: 5 }, { value: 0xffd24a, name: 'ORO', stars: 25 },
 ]
-export const DANCES: { id: number; name: string }[] = [{ id: 0, name: 'SALTITO' }, { id: 1, name: 'GIRO' }, { id: 2, name: 'BRAZOS ARRIBA' }]
+export const DANCES: { id: number; name: string; stars?: number }[] = [{ id: 0, name: 'SALTITO' }, { id: 1, name: 'GIRO' }, { id: 2, name: 'BRAZOS ARRIBA' }, { id: 3, name: 'PALMAS', stars: 10 }, { id: 4, name: 'PASO LUNAR', stars: 30 }]
+/** True when the player's campaign stars open this look (items without `stars` are always open). */
+export const unlocked = (item: { stars?: number }, stars: number) => (item.stars ?? 0) <= stars
 export const DEFAULT_LOOK: CollectaLook = { skins: ['security', 'yeppo'], colors: [0xdfff78, 0xff9ec7], dance: [0, 1] }
 const LOOK_KEY = 'danz-collecta-look-v1'
 export function parseLook(raw: string | null): CollectaLook {
@@ -40,6 +46,8 @@ const SPECS: Record<Exclude<CollectaSkin, 'security' | 'yeppo'>, Spec> = {
   dj: { top: ['#3b2b55', '#1a1426'], skin: ['#b98262', '#7c4f37'], hair: '#141018', legs: '#202430', badge: 'DJ' },
   tecnico: { top: ['#2f3f36', '#18221d'], skin: ['#e0b48c', '#a97452'], hair: '#3a2b1e', legs: '#24302a', badge: 'LUCES' },
   rrpp: { top: ['#5a1f33', '#2a0e18'], skin: ['#e6bd96', '#b07d58'], hair: '#d8b25a', legs: '#151820', badge: 'LISTA' },
+  limpieza: { top: ['#f2d33c', '#b8961c'], skin: ['#d9a77c', '#9c6a48'], hair: '#2b2b2b', legs: '#2b3440', badge: 'LIMPIEZA' },
+  promotor: { top: ['#e8c25a', '#8a6a1e'], skin: ['#f0c8a0', '#c58c66'], hair: '#191919', legs: '#1a1a1a', badge: 'VIP' },
 }
 
 /** Original, procedural staff sprites in the same 96×112 frame as the club people. */
@@ -74,6 +82,17 @@ export function bakeCollectaCrew(scene: Phaser.Scene) {
       box(c, -20, -38, 40, 14, 6, '#2d4a3b'); box(c, -4, -30, 30, 6, 3, '#2d4a3b')
       box(c, -31, 22 + step, 16, 6, 3, '#d9d9d9'); c.fillStyle = '#fff6b0aa'; c.beginPath(); c.moveTo(-31, 25 + step); c.lineTo(-46, 16 + step); c.lineTo(-46, 34 + step); c.closePath(); c.fill()
       box(c, 6, 0, 12, 4, 1, '#c9c9c9')
+    } else if (id === 'limpieza') {
+      // Cap, reflective stripes and a mop.
+      box(c, -19, -38, 38, 12, 6, '#2b3440'); box(c, 0, -30, 24, 5, 2, '#2b3440')
+      box(c, -23, 14, 46, 4, 1, '#e8e8e8'); box(c, -23, 22, 46, 4, 1, '#e8e8e8')
+      box(c, 29, -30, 4, 60 - step, 1, '#9a7b4f'); box(c, 22, 28 - step, 18, 8, 3, '#d9d9e0')
+    } else if (id === 'promotor') {
+      // Slick hair, gold suit, dark shades and a gold chain.
+      c.fillStyle = spec.hair; c.beginPath(); c.ellipse(0, -30, 19, 9, 0, Math.PI, Math.PI * 2); c.fill()
+      box(c, -16, -19, 32, 7, 3, '#0a0a0f')
+      c.strokeStyle = '#fff2a8'; c.lineWidth = 2; c.beginPath(); c.arc(0, -4, 12, Math.PI * .15, Math.PI * .85); c.stroke()
+      box(c, -4, -6, 8, 22, 1, '#1a1a1a')
     } else {
       c.fillStyle = spec.hair; c.beginPath(); c.ellipse(0, -29, 20, 12, 0, Math.PI, Math.PI * 2); c.fill(); box(c, -20, -32, 8, 22, 4, spec.hair); box(c, 12, -32, 8, 22, 4, spec.hair)
       box(c, -15, -19, 13, 7, 3, '#0a0a0f'); box(c, 2, -19, 13, 7, 3, '#0a0a0f'); box(c, -2, -17, 4, 2, 1, '#0a0a0f')
