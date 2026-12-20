@@ -8,7 +8,7 @@ export type DollLook = {
 }
 
 export const SKINS = ["#f6e2c8", "#f0d2b4", "#e0ac7a", "#c68642", "#8d5524"]
-export const HAIRS = ["#2a241c", "#6b3a1f", "#d9a441", "#c45b7a", "#1a1a1a"]
+export const HAIRS = ["#2a241c", "#6b3a1f", "#d9a441", "#c45b7a", "#1a1a1a", "#e6dcc0"]
 export const SHIRTS = ["#1a1a1a", "#d9ff6b", "#e23b3b", "#3a6ea5", "#f3f0e8"]
 export const CUTS = ["Corto", "Largo", "Moño"]
 
