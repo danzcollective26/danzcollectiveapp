@@ -1286,3 +1286,16 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** +16 KB de fuente; si no carga, se usa la sans del sistema.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 44 fps, Pekín 46 fps; base sin cambios medida a la vez: 47/47, dentro del ruido) y capturas. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM34.
+
+### MM35 · MIKE&MONEY · plan de elegancia, paso 4: HUD flotante (20/12/2026)
+- **Petición:** la misma que MM34 (terminar el plan de los tres revisores).
+- **Antes:** la barra superior y el HUD ocupaban una franja negra de ~120 px encima del canvas; la ciudad empezaba debajo.
+- **Cambio:**
+  - Durante la partida la ciudad ocupa toda la pantalla y el título, los botones, el retrato, la vida y las cifras flotan sobre un degradado suave.
+  - Botones y fichas translúcidos; dinero en `#5be08a` y barra de XP en ámbar (el verde queda para el dinero).
+  - Los carteles de situación/jefe, el aviso de barrio, el combo y las flechas se colocan justo debajo del HUD (se mide una vez cada 0,5 s) y la cámara baja a Mike para que quede centrado en la zona libre.
+  - Los «¡POW!» y «¡IMPARABLE!» ya no se cortan en el borde.
+  - Las camisetas aleatorias del zombi común evitan verdes (dinero) y morados (Mike).
+- **Riesgos:** el canvas es ~13 % más grande; medido sin pérdida apreciable.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (tres tandas, ruidosas: Madrid 40–46 fps, Pekín 34–37; la base sin el cambio, medida a la vez, dio 32/39) y capturas del flujo completo. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM35.

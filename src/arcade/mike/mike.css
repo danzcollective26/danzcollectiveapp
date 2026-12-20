@@ -133,3 +133,11 @@
 .mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-top span{display:none}
 .mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-face{width:40px;height:40px}
 .mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-hud-bars{gap:3px}
+/* MM35 · floating HUD: during a run the city fills the whole screen and the HUD floats on a soft scrim, no black band */
+.mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-stage{position:absolute;inset:0;margin:0;z-index:0}
+.mike-game:is([data-phase="playing"],[data-phase="levelup"]) :is(.mike-top,.mike-hud){position:relative;z-index:6}
+.mike-game:is([data-phase="playing"],[data-phase="levelup"])::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(150px + env(safe-area-inset-top));z-index:5;pointer-events:none;background:linear-gradient(rgba(11,9,16,.72),rgba(11,9,16,.38) 55%,rgba(11,9,16,0))}
+.mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-top>button{background:rgba(11,9,16,.55);border-color:#ffffff26;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-stats span{background:rgba(11,9,16,.5);box-shadow:inset 0 0 0 1px #ffffff1c}
+.mike-stats .is-money{color:#5be08a}
+.mike-bar.is-xp i{background:linear-gradient(90deg,#d9a521,#ffc83d 70%,#ffe27a)}

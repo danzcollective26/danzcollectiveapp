@@ -25,7 +25,7 @@ const TAXI_COLORS = ['#f4f1ea', '#f4f1ea', '#3a7bd5', '#e8443a', '#ffd23f']
 const PEKIN_COLORS = ['#e8443a', '#ffd23f', '#2fb37a', '#f4f1ea']
 const PIGEON_TONES = ['#8b8f9c', '#a3a6b0', '#6e7280']
 const POWS = ['¡PAF!', '¡ZAS!', '¡PUM!', '¡CHOF!', '¡BOING!', '¡ÑAM!', '¡PLOF!']
-const SHIRTS = [0, 172, 12, 44, 300, 110]
+const SHIRTS = [0, 190, 12, 44, 345, 218] // MM35: no greens (money) and no purples (Mike)
 const MAX_PARTICLES = 240, MAX_LIGHTS = 40
 /** Type system (MM34): Lilita One for titles and numbers, Nunito ExtraBold for words; one ink colour for outlines. */
 const INK = '#0b0910'
@@ -371,7 +371,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const sx = shake ? (Math.random() - 0.5) * 9 : 0, sy = shake ? (Math.random() - 0.5) * 9 : 0
     // The camera leans a little towards where Mike walks.
     if (!reduced && g.phase === 'playing') { const kk = Math.min(1, dt * 2.5); leadX += (g.input.x * 42 - leadX) * kk; leadY += (g.input.y * 42 - leadY) * kk }
-    const vw = cssW / zoom, vh = cssH / zoom, cx = m.x - vw / 2 + leadX, cy = m.y - vh / 2 + leadY
+    const vw = cssW / zoom, vh = cssH / zoom, cx = m.x - vw / 2 + leadX, cy = m.y - vh / 2 + leadY - (hudBottom(now) * 0.45) / zoom
     camX = cx; camY = cy; shX = sx; shY = sy
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
     const inView = (x: number, y: number, r: number) => x + r > cx && x - r < cx + vw && y + r > cy && y - r < cy + vh
@@ -530,7 +530,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (hurtGlow && m.hp / m.maxHp < 0.3 && g.phase === 'playing') { ctx.globalAlpha = reduced ? 0.6 : 0.45 + Math.sin(now / 180) * 0.35; ctx.fillStyle = hurtGlow; ctx.fillRect(0, 0, cssW, cssH); ctx.globalAlpha = 1 }
     for (const b of g.enemies) {
       if (b.kind !== 'boss' || b.state === 'segment' || inView(b.x, b.y, 0)) continue
-      const a = Math.atan2(b.y - m.y, b.x - m.x), ex = clamp(cssW / 2 + Math.cos(a) * cssW, 28, cssW - 28), ey = clamp(cssH / 2 + Math.sin(a) * cssH, 90, cssH - 120)
+      const a = Math.atan2(b.y - m.y, b.x - m.x), ex = clamp(cssW / 2 + Math.cos(a) * cssW, 28, cssW - 28), ey = clamp(cssH / 2 + Math.sin(a) * cssH, hudBottom(now) + 20, cssH - 120)
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.scale(1 + Math.sin(anim / 140) * 0.12, 1 + Math.sin(anim / 140) * 0.12)
       ctx.fillStyle = '#ff4a3d'; ctx.strokeStyle = '#0b0910'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -13); ctx.lineTo(-4, 0); ctx.lineTo(-10, 13); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore()
     }
@@ -538,7 +538,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       const n = sectors[i]; if (n < 4) continue
       const a = i * Math.PI / 4, c = Math.cos(a), s2 = Math.sin(a)
       const t = Math.min(Math.abs(c) > 0.01 ? (cssW / 2 - 22) / Math.abs(c) : Infinity, Math.abs(s2) > 0.01 ? (cssH / 2 - 70) / Math.abs(s2) : Infinity)
-      const ex = cssW / 2 + c * t, ey = clamp(cssH / 2 + s2 * t, 150, cssH - 110), size = Math.min(1.5, 0.8 + n / 20)
+      const ex = cssW / 2 + c * t, ey = clamp(cssH / 2 + s2 * t, hudBottom(now) + 24, cssH - 110), size = Math.min(1.5, 0.8 + n / 20)
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.scale(size, size); ctx.globalAlpha = 0.55 + 0.25 * Math.sin(anim / 200 + i)
       ctx.fillStyle = '#a9c46c'; ctx.strokeStyle = '#0b0910'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'
       ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -9); ctx.lineTo(-2, 0); ctx.lineTo(-6, 9); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore()
@@ -556,7 +556,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   /** A star burst with a sound word, popping in with an overshoot and fading out. */
   function pow(f: Fx, k: number) {
     const pop = reduced ? 1 : k < 0.18 ? (k / 0.18) * 1.25 : k < 0.3 ? 1.25 - ((k - 0.18) / 0.12) * 0.25 : 1, size = (f.big ? 1.5 : 1) * Math.max(0.05, pop)
-    ctx.save(); ctx.translate(f.x, f.y - k * 16); ctx.rotate(f.r); ctx.scale(size, size); ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1
+    // Kept inside the screen, so a long cheer such as ¡IMPARABLE! is never cut at the edge (MM35).
+    ctx.font = DISPLAY(15); const half = (Math.max(36, ctx.measureText(f.text ?? '').width / 2 + 6)) * (f.big ? 1.5 : 1) * 1.05, x = clamp(f.x, viewL + half, Math.max(viewL + half, viewR - half))
+    ctx.save(); ctx.translate(x, f.y - k * 16); ctx.rotate(f.r); ctx.scale(size, size); ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1
     ctx.beginPath()
     for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2, rr = i % 2 ? 15 : 26; ctx.lineTo(Math.cos(a) * rr * 1.35, Math.sin(a) * rr) }
     ctx.closePath(); ctx.fillStyle = f.color; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.fill(); ctx.stroke()
@@ -665,7 +667,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     comboT = Math.max(0, comboT - dt); comboPop += dt
     if (combo < 5 || comboT <= 0) return
     const pop = reduced ? 1 : 1 + Math.max(0, 0.35 - comboPop * 2.5), a = Math.min(1, comboT / 0.4)
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(cssW - 18, 150); ctx.rotate(-0.08); ctx.scale(pop, pop)
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(cssW - 18, hudBottom(performance.now()) + 34); ctx.rotate(-0.08); ctx.scale(pop, pop)
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
     ctx.font = DISPLAY(34); ctx.lineWidth = 7; ctx.strokeStyle = INK
     const hot = combo >= 25 ? '#ff5fa2' : combo >= 10 ? '#ffb04a' : '#ffd23f'
@@ -1398,7 +1400,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     barrioToast.t += dt
     const T = 2.4, t = barrioToast.t
     if (t > T) { barrioToast = null; return }
-    const a = Math.min(1, t / 0.25, (T - t) / 0.4), y = 96 + (reduced ? 0 : (1 - Math.min(1, t / 0.25)) * -20)
+    const a = Math.min(1, t / 0.25, (T - t) / 0.4), y = hudBottom(performance.now()) + 30 + (reduced ? 0 : (1 - Math.min(1, t / 0.25)) * -20)
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     ctx.font = DISPLAY(22)
     const w = Math.max(150, ctx.measureText(barrioToast.text).width + 40)
@@ -1409,6 +1411,15 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx.restore()
   }
 
+  /** How far down the floating HUD reaches over the canvas (MM35), so banners and toasts sit just below it. */
+  let hudInset = 12, hudInsetAt = -1
+  function hudBottom(now: number) {
+    if (now - hudInsetAt < 500) return hudInset
+    hudInsetAt = now
+    const hud = canvas.closest('.mike-game')?.querySelector('.mike-hud'), top = canvas.getBoundingClientRect().top
+    hudInset = hud ? Math.max(12, hud.getBoundingClientRect().bottom - top + 10) : 12
+    return hudInset
+  }
   function bossBanner(dt: number) {
     if (!banner) return
     banner.t += dt
@@ -1417,7 +1428,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     // A pill that drops in at the top of the play area and leaves the centre free.
     const inK = Math.min(1, t / 0.25), outK = t > T - 0.3 ? (T - t) / 0.3 : 1
     const ease = 1 - Math.pow(1 - inK, 3), w = Math.min(cssW - 24, 360), h = 50, x = (cssW - w) / 2
-    const y = reduced ? 12 : -h + ease * (h + 12)
+    const top = hudBottom(performance.now()), y = reduced ? top : -h + ease * (h + top)
     ctx.globalAlpha = outK
     ctx.fillStyle = 'rgba(14,10,20,.92)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill()
     ctx.strokeStyle = banner.color; ctx.lineWidth = 2.5; ctx.stroke()
