@@ -29,7 +29,7 @@ test('the library lists DROP DEFENSE and the Yeppo bubble stays out of the board
   await expect(page.getByText('HABLA CONMIGO')).toHaveCount(0)
 })
 
-test('the ×2 control speeds up the build countdown and can be switched back', async ({ page }) => {
+test('the speed control cycles ×1, ×2, ×3 and speeds up the build countdown', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
   await page.goto('/test?seccion=arcade&juego=drop-defense')
   const game = page.locator('.drop-game')
@@ -38,13 +38,33 @@ test('the ×2 control speeds up the build countdown and can be switched back', a
   await expect(page.getByRole('button', { name: /^Siguiente oleada/ })).toBeDisabled()
   await page.locator('.drop-pad').first().click()
   await expect(page.locator('.drop-pad.is-built')).toHaveCount(1)
-  const fast = page.getByRole('button', { name: 'Acelerar a doble velocidad' })
-  await fast.click()
-  await expect(page.getByRole('button', { name: 'Velocidad normal' })).toHaveAttribute('aria-pressed', 'true')
-  // The 7 s build phase ends in about 3.5 s at double speed.
-  await expect(game).toHaveAttribute('data-phase', 'wave', { timeout: 5500 })
-  await page.getByRole('button', { name: 'Velocidad normal' }).click()
-  await expect(fast).toHaveAttribute('aria-pressed', 'false')
+  const speed = page.locator('.drop-fast')
+  await expect(speed).toHaveText('×1')
+  await speed.click(); await expect(speed).toHaveText('×2')
+  await speed.click(); await expect(speed).toHaveText('×3'); await expect(speed).toHaveAttribute('aria-pressed', 'true')
+  // The 7 s build phase ends in about 2.3 s at triple speed.
+  await expect(game).toHaveAttribute('data-phase', 'wave', { timeout: 4500 })
+  await speed.click(); await expect(speed).toHaveText('×1'); await expect(speed).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('a big tower sprite never steals the tap of the pad next to it, and the night survives a reload', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
+  await page.goto('/test?seccion=arcade&juego=drop-defense')
+  const game = page.locator('.drop-game')
+  await page.getByRole('button', { name: 'ABRIR PUERTAS', exact: true }).click()
+  // Club pads 1 and 0: the level-1 cannon on pad 1 is drawn right over pad 0.
+  await page.locator('.drop-pad').nth(1).locator('.drop-pad-hit').click()
+  await expect(game).toHaveAttribute('data-money', '60')
+  await page.locator('.drop-pad').nth(0).locator('.drop-pad-hit').click()
+  await expect(game).toHaveAttribute('data-money', '10')
+  await expect(page.locator('.drop-pad.is-built')).toHaveCount(2)
+  await expect(page.locator('.drop-preview')).toContainText('5')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true })).toBeVisible()
+  await expect(game).toHaveAttribute('data-money', '10')
+  await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
+  await expect(game).toHaveAttribute('data-phase', 'build')
+  await expect(page.locator('.drop-pad.is-built')).toHaveCount(2)
 })
 
 test('tapping a tower opens its sheet with both branches, upgrades it and can sell it', async ({ page }) => {

@@ -110,7 +110,7 @@ test('Mike levels up as a hero: longer stun and more damage, capped at level 3',
   const { mikePower, mikeNeed, MIKE_MAX_LEVEL } = await import('../src/arcade/drop/engine.ts')
   assert.equal(mikePower(1).stunMs, 2500); assert.equal(mikePower(3).stunMs, 4000)
   assert.ok(mikePower(3).share > mikePower(1).share && mikePower(3).push > mikePower(1).push)
-  assert.deepEqual([1, 2, 3].map(mikeNeed), [12, 18, 24])
+  assert.deepEqual([1, 2, 3].map(mikeNeed), [15, 25, 40])
   assert.deepEqual(mikePower(9), mikePower(MIKE_MAX_LEVEL))
   let s: DropState = callWave(startDrop(createDrop()))
   for (let i = 0; i < 40 && s.enemies.length === 0; i++) s = stepDrop(s, 100)
@@ -190,4 +190,74 @@ test('selling refunds 70% of everything spent; calling a wave early pays the ski
   const early = { ...s, elapsed: 1000, buildEndsAt: 7000 }
   assert.equal(earlyBonus(early), 6)
   assert.equal(callWave(early).money, s.money + 6)
+})
+
+test('each enemy asks for a different answer: sequins shrug off the bombo, afros soak the cannon', async () => {
+  const { ENEMIES } = await import('../src/arcade/drop/engine.ts')
+  const hit = (type: 'altavoz' | 'luz', enemy: 'tentacion' | 'hippies') => {
+    const s: DropState = { ...startDrop(createDrop()), phase: 'wave', wave: 1, queue: [{ type: 'hippies', at: 1e9 }], defenses: [{ pad: 0, type, level: 1, cooldown: 0, shotAt: 0, target: null }], enemies: [{ id: 1, type: enemy, distance: 120, hp: 100, maxHp: 100, slowUntil: 0, stunUntil: 0 }] }
+    return 100 - stepDrop(s, 50).enemies[0].hp
+  }
+  assert.ok(Math.abs(hit('altavoz', 'tentacion') - DEFENSES.altavoz.damage) < 1e-9, 'the cannon goes straight through sequins')
+  assert.ok(Math.abs(hit('luz', 'tentacion') - DEFENSES.luz.damage * ENEMIES.tentacion.area) < 1e-9, 'the bombo barely scratches them')
+  assert.ok(hit('luz', 'hippies') > hit('luz', 'tentacion') && hit('altavoz', 'hippies') < hit('altavoz', 'tentacion'))
+})
+
+test('amplis mark who they slow, the patinetero ignores them, and the stampede pays 1 each', () => {
+  const base: DropState = { ...startDrop(createDrop()), phase: 'wave', wave: 5, queue: [{ type: 'hippies', at: 1e9 }], defenses: [{ pad: 0, type: 'barrera', level: 1, cooldown: 0, shotAt: 0, target: null }],
+    enemies: [{ id: 1, type: 'guysong', distance: 290, hp: 99, maxHp: 99, slowUntil: 0, stunUntil: 0 }, { id: 2, type: 'patinetero', distance: 290, hp: 99, maxHp: 99, slowUntil: 0, stunUntil: 0 }] }
+  const after = stepDrop(base, 100)
+  assert.ok(after.enemies[0].slowUntil > after.elapsed, 'the slowed guy shows it')
+  assert.equal(after.enemies[1].slowUntil, 0, 'the patinetero rides straight through')
+  const stampede = waveQueue(6).filter(q => q.cheap)
+  assert.ok(stampede.length >= 18 && stampede.every(q => q.type === 'hippies'))
+  const dying: DropState = { ...base, money: 0, mike: 0, defenses: [], enemies: [{ id: 3, type: 'hippies', cheap: true, distance: 10, hp: -1, maxHp: 3, slowUntil: 0, stunUntil: 0 }] }
+  const paid = stepDrop(dying, 50)
+  assert.equal(paid.money, 1); assert.equal(paid.mike, .5, 'a hippie charges Mike by half')
+})
+
+test('the last wave brings the segurata: he silences nearby defenses, shrugs off Mike and costs 5 aforo', async () => {
+  const { jammed, MAPS, ENEMIES, hpFor } = await import('../src/arcade/drop/engine.ts')
+  assert.ok(waveQueue(10).some(q => q.type === 'segurata')); assert.ok(!waveQueue(9).some(q => q.type === 'segurata'))
+  assert.equal(hpFor('segurata', 10), hpFor('segurata', 3), 'boss health does not grow per wave')
+  const pad = MAPS.normal.pads[0]
+  // Put him right by pad 0 on the club path.
+  let d = 0; for (; d < 3000; d += 5) { const p = pointAt(d); if (Math.hypot(p.x - pad.x, p.y - pad.y) < 70) break }
+  const s: DropState = { ...startDrop(createDrop()), phase: 'wave', wave: 10, queue: [{ type: 'hippies', at: 1e9 }], defenses: [{ pad: 0, type: 'altavoz', level: 1, cooldown: 0, shotAt: 0, target: null }], enemies: [{ id: 1, type: 'segurata', distance: d, hp: 300, maxHp: 300, slowUntil: 0, stunUntil: 0 }] }
+  assert.ok(jammed(s, s.defenses[0]))
+  assert.equal(stepDrop(s, 50).enemies[0].hp, 300, 'a jammed cannon stays silent')
+  const thrown = useMike({ ...s, mike: 99 })
+  assert.equal(thrown.enemies[0].distance, d, 'too big to knock back')
+  const leak = stepDrop({ ...s, defenses: [], enemies: [{ ...s.enemies[0], distance: PATH_LENGTH - 1 }] }, 100)
+  assert.equal(leak.lives, START_LIVES - ENEMIES.segurata.bite)
+})
+
+test('top-tier branches do different things: double cone, stunning gong, shocking wire', async () => {
+  const { defenseStats } = await import('../src/arcade/drop/engine.ts')
+  const top = (type: 'altavoz' | 'luz' | 'barrera', branch: 'a' | 'b') => defenseStats({ pad: 0, type, level: 3, branch, cooldown: 0, shotAt: 0, target: null })
+  assert.equal(top('altavoz', 'a').shots, 2); assert.equal(top('altavoz', 'b').shots, 1)
+  assert.ok(top('luz', 'b').stun > 0 && top('luz', 'a').stun === 0)
+  assert.ok(top('barrera', 'a').zap > 0 && top('barrera', 'b').zap === 0)
+  const s: DropState = { ...startDrop(createDrop()), phase: 'wave', wave: 1, queue: [{ type: 'hippies', at: 1e9 }], defenses: [{ pad: 0, type: 'altavoz', level: 3, branch: 'a', cooldown: 0, shotAt: 0, target: null }],
+    enemies: [{ id: 1, type: 'waterparty', distance: 140, hp: 100, maxHp: 100, slowUntil: 0, stunUntil: 0 }, { id: 2, type: 'waterparty', distance: 120, hp: 100, maxHp: 100, slowUntil: 0, stunUntil: 0 }] }
+  const after = stepDrop(s, 50)
+  assert.ok(after.enemies.every(e => e.hp < 100), 'both cones fire'); assert.ok((after.defenses[0].dealt ?? 0) > 0, 'damage is tracked for the MVP')
+})
+
+test('once a wave has walked in, the next one can be called on top of it for the clear bonus plus the build time', async () => {
+  const { canRush, rushBonus } = await import('../src/arcade/drop/engine.ts')
+  const s: DropState = { ...startDrop(createDrop()), phase: 'wave', wave: 3, money: 0, queue: [], enemies: [{ id: 1, type: 'waterparty', distance: 10, hp: 9, maxHp: 9, slowUntil: 0, stunUntil: 0 }] }
+  assert.ok(canRush(s)); assert.ok(!canRush({ ...s, queue: [{ type: 'hippies', at: 5 }] })); assert.ok(!canRush({ ...s, wave: WAVES }))
+  const next = callWave(s)
+  assert.equal(next.wave, 4); assert.equal(next.money, rushBonus(s)); assert.equal(next.enemies.length, 1, 'the old crowd is still there')
+})
+
+test('stars: win, keep half the aforo, and beat the night challenge', async () => {
+  const { starsOf, CHALLENGES, mvpOf } = await import('../src/arcade/drop/engine.ts')
+  const won = (difficulty: 'tranquila' | 'normal' | 'lleno', extra: Partial<DropState>) => starsOf({ ...createDrop(difficulty), phase: 'won', leaked: 0, mikeUses: 0, peakDefenses: 6, ...extra })
+  assert.equal(won('normal', {}), 3); assert.equal(won('normal', { mikeUses: 1 }), 2); assert.equal(won('normal', { mikeUses: 1, lives: 3 }), 1)
+  assert.equal(won('tranquila', { leaked: 1 }), 2); assert.equal(won('lleno', { peakDefenses: 9 }), 2)
+  assert.equal(starsOf({ ...createDrop(), phase: 'lost', leaked: 0 }), 0)
+  assert.ok(Object.values(CHALLENGES).every(c => c.label.length > 5))
+  assert.equal(mvpOf({ defenses: [{ pad: 1, type: 'luz', level: 1, cooldown: 0, shotAt: 0, target: null, dealt: 5 }, { pad: 2, type: 'altavoz', level: 1, cooldown: 0, shotAt: 0, target: null, dealt: 9 }] })?.pad, 2)
 })
