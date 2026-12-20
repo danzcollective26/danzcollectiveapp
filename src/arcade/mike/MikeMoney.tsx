@@ -203,7 +203,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
           </div>
         </div>
       </div>
-      {hud.boss && <div className="mike-bar is-boss" role="meter" aria-label={hud.boss.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hud.boss.hp * 100)}><i style={{ width: `${hud.boss.hp * 100}%` }}/><span>☠ {hud.boss.name}</span></div>}
+      {hud.boss && <div className="mike-boss"><b>{hud.boss.name}{hud.boss.hp < 0.5 && <small> · FASE 2</small>}</b><div className="mike-bar is-boss" role="meter" aria-label={hud.boss.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hud.boss.hp * 100)}><i style={{ width: `${hud.boss.hp * 100}%` }}/></div></div>}
     </div>}
     <div className="mike-stage" ref={stage} {...stickHandlers}>
       <canvas ref={canvasRef} className="mike-canvas" aria-hidden="true"/>

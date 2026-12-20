@@ -33,20 +33,20 @@ export type Mike = { x: number; y: number; r: number; hp: number; maxHp: number;
 export type Enemy = {
   id: number; kind: EnemyKind | 'boss'; boss?: BossId; x: number; y: number; vx: number; vy: number; r: number
   hp: number; maxHp: number; speed: number; dmg: number; age: number; cd: number; state: string; timer: number
-  leader?: number; aimX?: number; aimY?: number; hits: Record<string, number>; value: number; segment?: number; flash: number
+  leader?: number; aimX?: number; aimY?: number; raged?: boolean; hits: Record<string, number>; value: number; segment?: number; flash: number
 }
 export type Shot = { id: number; from: 'mike' | 'zombi'; kind: string; x: number; y: number; vx: number; vy: number; r: number; dmg: number; life: number; pierce: number; bounces: number; hit: number[]; tx?: number; ty?: number; t?: number; total?: number; radius?: number }
 export type Pickup = { id: number; kind: 'billete' | 'agua' | 'caja'; x: number; y: number; value: number }
 export type Turret = { x: number; y: number; life: number; cd: number }
 export type Warning = { x: number; y: number; r: number; t: number; total: number; dmg: number }
-export type GameEvent = { type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'situation' | 'legend' | 'level' | 'drop' | 'boom' | 'pickup' | 'chest' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number; items?: UpgradeId[] }
+export type GameEvent = { type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'rage' | 'bossdown' | 'situation' | 'legend' | 'level' | 'drop' | 'boom' | 'pickup' | 'chest' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number; items?: UpgradeId[] }
 
 export type Game = {
   city: City; rnd: () => number; time: number; phase: 'playing' | 'levelup' | 'won' | 'lost'
   mike: Mike; enemies: Enemy[]; shots: Shot[]; pickups: Pickup[]; turrets: Turret[]; warnings: Warning[]; obstacles: Obstacle[]
   weapons: { id: WeaponId; level: number; cd: number }[]; passives: { id: PassiveId; level: number }[]
   choices: UpgradeId[]; pendingLevels: number; drop: number; kills: number; nextId: number; spawnAcc: number
-  patternsDone: number; legendCd: Record<number, number>; minibossSpawned: boolean; bossSpawned: boolean; bossAlive: boolean; events: GameEvent[]
+  patternsDone: number; legendCd: Record<number, number>; minibossSpawned: boolean; bossSpawned: boolean; bossAlive: boolean; winAt: number; events: GameEvent[]
   view: { w: number; h: number }; input: { x: number; y: number }; quipCd: number; chainAngle: number; guardAngle: number
   /** Mike's own lines: cooldown, next money milestone, and the shared gap for street-stall legends. */
   mikeCd: number; moneyMark: number; minorGap: number; legendGap: number
@@ -63,7 +63,7 @@ export function createGame(cityId: CityId, seed = Date.now()): Game {
     mike: { x: MAP / 2, y: MAP / 2 + 70, r: 16, hp: 100, maxHp: 100, speed: 178, invuln: 0, rooted: 0, rootImmune: 0, level: 1, xp: 0, xpNext: 8, money: 0, face: 1 },
     enemies: [], shots: [], pickups: [], turrets: [], warnings: [], obstacles: buildMap(cityId, rnd),
     weapons: [{ id: 'fajo', level: 1, cd: 0.3 }], passives: [], choices: [], pendingLevels: 0, drop: 0, kills: 0, nextId: 1, spawnAcc: 6,
-    patternsDone: 0, legendCd: {}, minibossSpawned: false, bossSpawned: false, bossAlive: false, events: [],
+    patternsDone: 0, legendCd: {}, minibossSpawned: false, bossSpawned: false, bossAlive: false, winAt: 0, events: [],
     view: { w: 560, h: 900 }, input: { x: 0, y: 0 }, quipCd: 2, chainAngle: 0, guardAngle: 0, dragonPath: [], mikeCd: 4, moneyMark: 40, minorGap: 0, legendGap: 0,
   }
   // Three slow pesados walk in straight away, so the first seconds are not empty.
@@ -167,7 +167,7 @@ function spawnBoss(g: Game, id: BossId) {
 }
 
 function addEnemySegment(g: Game, head: Enemy, index: number): Enemy {
-  const s: Enemy = { id: g.nextId++, kind: 'boss', boss: 'dragon', x: head.x, y: head.y, vx: 0, vy: 0, r: index === 12 ? 16 : 22, hp: 1, maxHp: 1, speed: 0, dmg: 16, age: 0, cd: 0, state: 'segment', timer: 0, hits: {}, value: 0, segment: index, leader: head.id, flash: 0 }
+  const s: Enemy = { id: g.nextId++, kind: 'boss', boss: 'dragon', x: head.x, y: head.y, vx: 0, vy: 0, r: index === 12 ? 20 : 28, hp: 1, maxHp: 1, speed: 0, dmg: 16, age: 0, cd: 0, state: 'segment', timer: 0, hits: {}, value: 0, segment: index, leader: head.id, flash: 0 }
   g.enemies.push(s)
   return s
 }
@@ -344,7 +344,13 @@ function kill(g: Game, e: Enemy) {
     // Intermediate bosses leave a safe full of upgrades.
     if (e.boss !== g.city.boss) g.pickups.push({ id: g.nextId++, kind: 'caja', x: e.x, y: e.y + 30, value: 1 })
     if (e.boss === 'dragon') for (const s of g.enemies) if (s.leader === e.id && s.state === 'segment') s.hp = 0
-    if (e.boss === g.city.boss) { g.bossAlive = false; g.phase = 'won'; g.events.push({ type: 'win', x: e.x, y: e.y, text: `¡${g.city.name} LIMPIA!` }) }
+    g.events.push({ type: 'bossdown', x: e.x, y: e.y, r: e.r })
+    // MM43: the final boss's fall gets a beat of its own: the street drops with it, Mike can't be hurt,
+    // and the win screen waits 1.2 s so the slow motion and the money rain play out.
+    if (e.boss === g.city.boss) {
+      g.bossAlive = false; g.winAt = g.time + 1.2; g.mike.invuln = 9
+      for (const z of g.enemies) if (z.hp > 0 && z.kind !== 'boss') { z.hp = 0; g.events.push({ type: 'kill', x: z.x, y: z.y, color: '#9be564', r: z.r }) }
+    }
     return
   }
   g.pickups.push({ id: g.nextId++, kind: 'billete', x: e.x, y: e.y, value })
@@ -443,10 +449,12 @@ function updateEnemy(g: Game, e: Enemy, dt: number, byId: Map<number, Enemy>) {
 
 function updateBoss(g: Game, e: Enemy, dist: number, byId: Map<number, Enemy>) {
   const m = g.mike, angry = e.hp < e.maxHp / 2
+  // MM43: crossing half health is announced, so the second phase reads as a change, not as a random speed-up.
+  if (angry && !e.raged && e.state !== 'segment') { e.raged = true; e.cd = Math.min(e.cd, 0.8); g.events.push({ type: 'rage', x: e.x, y: e.y, r: e.r, text: BOSS_INFO[e.boss ?? 'tapon'].name }) }
   if (e.state === 'segment') {
     const head = e.leader ? byId.get(e.leader) : undefined
     if (!head || head.hp <= 0) { e.hp = 0; return }
-    const p = g.dragonPath[Math.min(g.dragonPath.length - 1, (e.segment ?? 1) * 4)]
+    const p = g.dragonPath[Math.min(g.dragonPath.length - 1, (e.segment ?? 1) * 6)]
     e.x = p.x; e.y = p.y
     return
   }
@@ -505,7 +513,7 @@ export function step(g: Game, dt = STEP) {
   if (ix < -0.1) m.face = -1; else if (ix > 0.1) m.face = 1
   pushOut(g, m)
 
-  director(g, dt)
+  if (g.winAt) { if (g.time >= g.winAt) { g.phase = 'won'; g.events.push({ type: 'win', x: m.x, y: m.y, text: `¡${g.city.name} LIMPIA!` }) } } else director(g, dt)
   fireWeapons(g, dt)
 
   const byId = new Map(g.enemies.map(e => [e.id, e]))

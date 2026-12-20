@@ -1,7 +1,7 @@
 """Packs the rendered frames into WebP atlases: a row per character, one frame per column.
 
   python3 pack_atlas.py            cast  (/tmp/mm3d/frames24 -> cast-3d-v8.webp, 8 frames, 192x230 cells, 2.4 px per unit)
-  python3 pack_atlas.py --bosses   bosses (/tmp/mm3d/bosses -> bosses-3d-v3.webp, 4 frames, 256x205 cells)
+  python3 pack_atlas.py --bosses   bosses (/tmp/mm3d/bosses32 -> bosses-3d-v4.webp, 4 frames, 512x410 cells, 3.2 px per unit)
 """
 import os, sys
 from PIL import Image
@@ -35,7 +35,8 @@ def pack(frames_dir, rows, frames, out, ink=2):
 
 
 if '--bosses' in sys.argv:
-    pack('/tmp/mm3d/bosses', BOSSES, 4, os.path.join(PUBLIC, 'bosses-3d-v3.webp'))
+    # MM43: bosses rendered at 3.2 px per unit (build_bosses.py --r 3.2) so they stay sharp drawn ~2x bigger.
+    pack('/tmp/mm3d/bosses32', BOSSES, 4, os.path.join(PUBLIC, 'bosses-3d-v4.webp'), ink=4)
 else:
     # MM36: rendered at 2.4 px per unit (1.5x the old 1.6) with a 3 px ink line to keep the same look.
     pack('/tmp/mm3d/frames24', CAST, 8, os.path.join(PUBLIC, 'cast-3d-v8.webp'), ink=3)

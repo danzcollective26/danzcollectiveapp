@@ -2,7 +2,7 @@
 MIKE&MONEY · 3D toon bosses.
 
 Builds the two city bosses with the same toon shading, outline and 3/4 camera as the cast
-(build_sprites.py) and renders them into public/arcade/mike-money/bosses-3d-v3.webp:
+(build_sprites.py) and renders them into public/arcade/mike-money/bosses-3d-v4.webp:
 
   tapon      El Tapón de la M-30: a yellow car with a zombi at the wheel (4 frames: wheels and bounce)
   tapon-rojo the same car while it charges (red, angry headlights)

@@ -143,3 +143,11 @@
 .mike-bar.is-xp i{background:linear-gradient(90deg,#d9a521,#ffc83d 70%,#ffe27a)}
 /* MM40 · in a run the logo steps aside: the city and the numbers are the show */
 .mike-game:is([data-phase="playing"],[data-phase="levelup"]) .mike-top strong{opacity:0;pointer-events:none}
+/* MM43 boss bar (expert phase 4): full width, 12 px, one red #E8413C, split in two phases at 50 %, name above in the display font. */
+.mike-boss{display:grid;gap:3px;margin-top:2px}
+.mike-boss b{font-family:'MM Display',system-ui,sans-serif;font-weight:400;font-size:14px;letter-spacing:.04em;color:#fff;text-shadow:0 1px 0 #0b0910,0 0 6px #0b0910;text-align:center}
+.mike-boss b small{font-size:12px;color:#ff8a80}
+.mike-bar.is-boss{height:12px;border-radius:6px;border:1px solid #0b0910;background:#2a1418cc;box-shadow:0 0 10px #E8413C55}
+.mike-bar.is-boss i{background:#E8413C}
+.mike-bar.is-boss i::after{display:none}
+.mike-bar.is-boss::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#0b0910}

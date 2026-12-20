@@ -1388,3 +1388,18 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** ninguno en el juego (solo dibujo). La plaza ocupa menos altura en pantalla.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (35/35 fps) y sin ralentizar (58/57 fps, ambas ciudades vivas a los 42 s). Capturas. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM42.
+
+### MM43 · MIKE&MONEY · fase 4 del experto: los jefes se sienten jefes (20/12/2026)
+- **Petición:** «Vale pues dile al experto que te guíe para hacerla de 8 9 minimo».
+- **Antes:** el Tapón y la cabeza del Dragón medían en pantalla poco más que Mike (un 1,6 y un 1,1 de su altura), salían sin presentación, la barra del jefe era amarilla y mezclaba texto dentro, encima del jefe había otra barra pequeña, los avisos de ataque eran rojos con rayas y el paso a la mitad de vida no se notaba. Al morir el jefe final, la pantalla de victoria saltaba en el mismo instante.
+- **Cambio:**
+  - Jefes nuevos de Blender a 3,2 px por unidad (`bosses-3d-v4.webp`, 2048×2050, 207 KB) y dibujados mucho más grandes: el Tapón ocupa unas 3 alturas de Mike (hitbox 44 → 62), la cabeza del Dragón unas 2,5 (34 → 44), el cuerpo del Dragón con segmentos más grandes y más separados (cuerpo un 50 % más largo), y los jefes intermedios un 25 % más altos.
+  - Entrada de cine: durante 2,2 s la cámara va al jefe con franjas negras de 40 px y el juego a 0,35× de velocidad; el cartel muestra el nombre.
+  - Barra del jefe a todo el ancho, 12 px, un solo rojo #E8413C, partida en dos fases con una marca al 50 % y el nombre encima («· FASE 2» cuando toca). Se quita la barrita sobre el jefe.
+  - Fase 2 al 50 %: cartel «FASE 2 · ¡SE HA CABREADO!», destello rojo, temblor y su ataque llega antes.
+  - Un solo idioma de aviso: contorno #FF3B30 que se rellena al 35 % según carga (charcos del Dragón como elipses en perspectiva; la embestida del Tapón se llena de atrás hacia delante).
+  - Caída del jefe: cámara lenta 0,3× durante 600 ms, temblor de 8 px, destello blanco y 60 billetes. Con el jefe final la calle cae con él y la victoria espera 1,2 s para que se vea. Con movimiento reducido no hay cámara lenta ni temblor.
+- **No hecho (queda en la hoja de ruta):** el Tapón como atasco de 5 coches con grúa y el Dragón de 10 alturas; requieren otro diseño de jefe.
+- **Riesgos:** los jefes son algo más fáciles de alcanzar (hitbox mayor) y el Dragón ocupa más pantalla; la pelea final dura 1,2 s más.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 comparada con la versión anterior en el mismo momento (33/30 fps frente a 24/35: dentro del ruido). Capturas de entrada, fase 2, jefes y barra. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM43.

@@ -339,7 +339,25 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
           for (let i = 0; i < 46; i++) { const p0 = parts.length; particle('bill', e.x - vw / 2 + Math.random() * vw, e.y - vh / 2 - Math.random() * vh * 0.6, 0, 1.6, 1, '#5ef2a0'); const p = parts[p0]; if (p) { p.vx = (Math.random() - 0.5) * 60; p.vy = 380 + Math.random() * 260; p.life = 1.4 + Math.random() * 0.6 } }
         }
       }
-      if (e.type === 'boss') { banner = { text: e.text ?? 'JEFE', t: 0, kicker: 'JEFE', color: '#ff4a3d' }; if (!reduced) shake = 0.35 }
+      if (e.type === 'boss') {
+        banner = { text: e.text ?? 'JEFE', t: 0, kicker: 'JEFE', color: '#E8413C' }
+        // Entrance: for ~2 s the camera swings to the boss behind black bars while the game runs at a third of its speed.
+        if (!reduced) { shake = 0.35; shakeAmp = 9; cine = 2.2; slow = 1.6; slowK = 0.35 }
+      }
+      if (e.type === 'rage') {
+        banner = { text: '¡SE HA CABREADO!', t: 0, kicker: 'FASE 2', color: '#E8413C' }
+        fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.18, color: 'rgba(232,65,60,.45)', r: 0 })
+        if (!reduced) { shake = 0.3; shakeAmp = 10; for (let i = 0; i < 16; i++) particle('spark', e.x, e.y, 300, 0.5, 3, '#ff6a4a') }
+      }
+      if (e.type === 'bossdown') {
+        // The fall: 0.3x for 600 ms, an 8 px shake, a white pop and a fountain of 60 bills.
+        fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.15, color: 'rgba(255,255,255,.5)', r: 0 })
+        if (!reduced) {
+          slow = 0.6; slowK = 0.3; shake = 0.5; shakeAmp = 16
+          for (let i = 0; i < 60; i++) { const p0 = parts.length; particle('bill', e.x, e.y - (e.r ?? 40) * 0.5, 0, 1.6, 1, '#5ef2a0'); const p = parts[p0]; if (p) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = 260 + Math.random() * 420; p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; p.life = 1.2 + Math.random() * 0.8 } }
+          for (let i = 0; i < 24; i++) particle('confetti', e.x, e.y, 420, 1.2, 3.5, CONFETTI[i % CONFETTI.length])
+        }
+      }
       if (e.type === 'situation' && !banner) banner = { text: e.text ?? '', t: 0, kicker: 'SITUACIÓN', color: e.color ?? '#ffd23f' }
       if (e.type === 'legend') {
         // A legend outranks small talk: it takes the place of the oldest bubble if two are up.
@@ -367,10 +385,19 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const m = g.mike, anim = reduced ? 0 : now
     ctx = main
     shake = Math.max(0, shake - dt)
-    const sx = shake ? (Math.random() - 0.5) * 9 : 0, sy = shake ? (Math.random() - 0.5) * 9 : 0
+    const sx = shake ? (Math.random() - 0.5) * shakeAmp : 0, sy = shake ? (Math.random() - 0.5) * shakeAmp : 0
     // The camera leans a little towards where Mike walks.
     if (!reduced && g.phase === 'playing') { const kk = Math.min(1, dt * 2.5); leadX += (g.input.x * 42 - leadX) * kk; leadY += (g.input.y * 42 - leadY) * kk }
-    const vw = cssW / zoom, vh = cssH / zoom, cx = m.x - vw / 2 + leadX, cy = m.y - vh / 2 + leadY - (hudBottom(now) * 0.45) / zoom
+    const vw = cssW / zoom, vh = cssH / zoom
+    let cx = m.x - vw / 2 + leadX, cy = m.y - vh / 2 + leadY - (hudBottom(now) * 0.45) / zoom
+    if (cine > 0) {
+      cine = Math.max(0, cine - dt)
+      // Swing to the newest boss, hold, swing back: 0.5 s in, 1.1 s hold, 0.6 s out.
+      const t = 2.2 - cine, w = t < 0.5 ? t / 0.5 : t < 1.6 ? 1 : Math.max(0, (2.2 - t) / 0.6), k = w * w * (3 - 2 * w) * 0.8
+      let b: Enemy | undefined
+      for (const e of g.enemies) if (e.kind === 'boss' && e.state !== 'segment' && e.hp > 0 && (!b || e.id > b.id)) b = e
+      if (b) { cx += (b.x - (cx + vw / 2)) * k; cy += (b.y - (cy + vh / 2)) * k }
+    }
     camX = cx; camY = cy; shX = sx; shY = sy
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
     const inView = (x: number, y: number, r: number) => x + r > cx && x - r < cx + vw && y + r > cy && y - r < cy + vh
@@ -391,10 +418,11 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (cy < 120) for (let bxw = Math.floor(cx / 200) * 200; bxw < cx + vw; bxw += 200) if (bxw >= 0 && bxw < MAP) light(bxw + 100, -30, 170, '#ffcf7a', 0.22)
     // Danger zones on the floor.
     for (const w of g.warnings) if (inView(w.x, w.y, w.r)) {
-      const k = w.t / w.total
-      ctx.fillStyle = `rgba(255,74,61,${0.14 + k * 0.26})`; circle(w.x, w.y, w.r); ctx.fill()
-      ctx.setLineDash([10, 8]); ctx.strokeStyle = '#ff4a3d'; ctx.lineWidth = 3; circle(w.x, w.y, w.r); ctx.stroke(); ctx.setLineDash([])
-      ctx.lineWidth = 2; circle(w.x, w.y, w.r * k); ctx.stroke()
+      // MM43: one warning language for every boss attack: a #FF3B30 outline, filled at 35 % from the centre as it charges.
+      const k = Math.min(1, w.t / w.total)
+      ctx.fillStyle = 'rgba(255,59,48,.12)'; ellipse(w.x, w.y, w.r, w.r * FORE); ctx.fill()
+      ctx.fillStyle = 'rgba(255,59,48,.35)'; ellipse(w.x, w.y, w.r * k, w.r * k * FORE); ctx.fill()
+      ctx.strokeStyle = '#FF3B30'; ctx.lineWidth = 3; ellipse(w.x, w.y, w.r, w.r * FORE); ctx.stroke()
       light(w.x, w.y, w.r * 1.3, '#ff4a3d', 0.25)
     }
 
@@ -523,7 +551,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       sectors[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8]++
     }
     const packOff = sectors.some(n => n >= 4)
-    const needUi = packOff || fx.some(f => f.kind !== 'ring') || (combo >= 5 && comboT > 0) || !!banner || !!barrioToast || bossOff || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
+    const needUi = packOff || fx.some(f => f.kind !== 'ring') || (combo >= 5 && comboT > 0) || !!banner || !!barrioToast || bossOff || cine > 0 || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
     ctx = ui
     if (uiUsed || needUi) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, uiCanvas.width, uiCanvas.height) }
     uiUsed = needUi
@@ -551,6 +579,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       ctx.fillStyle = '#a9c46c'; ctx.strokeStyle = '#0b0910'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'
       ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -9); ctx.lineTo(-2, 0); ctx.lineTo(-6, 9); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore()
     }
+    if (cine > 0) cineBars()
     if (banner) bossBanner(dt)
     if (barrioToast && !banner) districtToast(dt)
     comboMeter(dt)
@@ -677,6 +706,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
 
   /* ───── helpers ───── */
   function circle(x: number, y: number, r: number) { ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2) }
+  function ellipse(x: number, y: number, rx: number, ry: number) { ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2) }
   /** A circle lying on the ground, as the 3/4 camera sees it: squashed by FORE. */
   function ell(x: number, y: number, r: number) { ctx.beginPath(); ctx.ellipse(x, y, r, r * FORE, 0, 0, Math.PI * 2) }
   function shadow(x: number, y: number, r: number) { ctx.globalAlpha = 0.5; ctx.drawImage(soft('#000000', 0.7), x - r * 1.15, y - r * 0.5, r * 2.3, r); ctx.globalAlpha = 1 }
@@ -940,6 +970,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   }
 
   let mikeHidden = false, mikeBlit: Blit | null = null, freeze = 0
+  // MM43 boss beats: slow motion (game time x slowK) and the entrance shot (camera on the boss, black bars).
+  let slow = 0, slowK = 1, cine = 0, shakeAmp = 9
   let see = 1 // opacity of the obstacle being drawn: below 1 while it hides Mike (MM39)
   function bakedObstacle(o: Obstacle, g: Game, anim: number) {
     if (prop3d(o)) {
@@ -1166,7 +1198,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   function boss(e: Enemy, g: Game, anim: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
     const hit = e.flash > 0
     if (e.state === 'segment' && bossesReady()) {
-      const odd = (e.segment ?? 0) % 2, frame = reduced ? 0 : Math.floor(anim / 110 + (e.segment ?? 0)) % 4, k = e.r / 22 * 1.3
+      const odd = (e.segment ?? 0) % 2, frame = reduced ? 0 : Math.floor(anim / 110 + (e.segment ?? 0)) % 4, k = e.r / 22 * 1.6
       const b = blitFor(`bs|${odd}|${frame}|${e.r}`, k, false, e.r * 0.9, () => bossSprite(odd ? 'seg-b' : 'seg-a', frame, 1)!)
       ctx.globalAlpha = 0.35; ctx.drawImage(soft('#000000', 0.7), e.x - e.r * 1.2, e.y + e.r * 1.6, e.r * 2.4, e.r * 0.9); ctx.globalAlpha = 1
       blitLit(b, e.x, e.y + e.r * 0.55, e.r)
@@ -1191,7 +1223,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (e.boss === 'dragon' && bossesReady()) {
       // The 3D head faces screen-right; mirror it when heading left so the light stays on top.
       const a = Math.atan2(e.vy, e.vx), r = e.r, left = Math.cos(a) < 0, frame = reduced ? 1 : Math.floor(anim / 120) % 4
-      const s = dragonSprite(frame, r / 34 * 1.3)
+      const s = dragonSprite(frame, r / 34 * 1.8)
       ctx.globalAlpha = 0.4; ctx.drawImage(soft('#000000', 0.7), e.x - r * 1.5, e.y + r * 1.5, r * 3, r * 1.1); ctx.globalAlpha = 1
       if (s) {
         ctx.save(); ctx.translate(e.x, e.y - 6); ctx.rotate(left ? a - Math.PI : a); if (left) ctx.scale(-1, 1)
@@ -1230,15 +1262,17 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       if (aiming && e.aimX !== undefined && e.aimY !== undefined) {
         const a = Math.atan2(e.aimY - e.y, e.aimX - e.x)
         ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(a)
-        ctx.fillStyle = 'rgba(255,74,61,.22)'; ctx.fillRect(0, -r * 0.8, 560, r * 1.6)
-        ctx.setLineDash([16, 12]); ctx.lineDashOffset = -anim / 20; ctx.strokeStyle = '#ff4a3d'; ctx.lineWidth = 3; ctx.strokeRect(0, -r * 0.8, 560, r * 1.6); ctx.setLineDash([])
+        const k = Math.max(0, Math.min(1, 1 - e.timer / (e.raged ? 0.6 : 0.85)))
+        ctx.fillStyle = 'rgba(255,59,48,.12)'; ctx.fillRect(0, -r * 0.8, 560, r * 1.6)
+        ctx.fillStyle = 'rgba(255,59,48,.35)'; ctx.fillRect(0, -r * 0.8, 560 * k, r * 1.6)
+        ctx.strokeStyle = '#FF3B30'; ctx.lineWidth = 3; ctx.strokeRect(0, -r * 0.8, 560, r * 1.6)
         ctx.restore()
       }
       const face = e.vx < 0 || (aiming && (e.aimX ?? 0) < e.x)
       if (bossesReady()) {
         const name: BossSpriteName = charging ? 'tapon-rojo' : 'tapon', frame = reduced ? 0 : Math.floor(anim / (charging ? 45 : 130)) % 4
-        // Drawn 1.45x its hit box so the jam reads as a boss next to the ordinary traffic.
-        const b = blitFor(`bt|${name}|${frame}|${r}`, (r / 44) * 1.45, face, r * 1.5, () => bossSprite(name, frame, 1)!)
+        // MM43: about three Mike-heights long (was 1.6), from a 3.2 px-per-unit render so it stays sharp.
+        const b = blitFor(`bt|${name}|${frame}|${r}`, (r / 44) * 1.95, face, r * 1.5, () => bossSprite(name, frame, 1)!)
         blitLit(b, e.x, e.y + r * 0.75, r * 2.6)
         if (hit) flashBlit(b, e.x, e.y + r * 0.75)
       } else {
@@ -1263,7 +1297,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       if (!reduced && Math.sin(anim / 90) > 0.5) { floatText('¡PIIII!', e.x, e.y - r * 1.2, 20, '#ffd23f') }
     } else {
       // Mid bosses: a giant zombi with a prop.
-      const s = zombi(e.boss === 'banderin' ? 'guia' : 'foto', e.id, reduced ? 0 : Math.floor(anim / 85) % WALK_FRAMES), scale = (e.r / 14) * 0.8 * CHAR, flip = e.x > g.mike.x
+      const s = zombi(e.boss === 'banderin' ? 'guia' : 'foto', e.id, reduced ? 0 : Math.floor(anim / 85) % WALK_FRAMES), scale = (e.r / 14) * 1.0 * CHAR, flip = e.x > g.mike.x
       shadow(e.x, e.y + e.r * 0.6, e.r * 1.1)
       sprite(s, e.x, e.y + e.r * 0.7, scale, flip)
       if (hit) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; sprite(s, e.x, e.y + e.r * 0.7, scale, flip); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 }
@@ -1274,7 +1308,6 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       }
       light(e.x, e.y, 150, e.boss === 'banderin' ? '#ff4a3d' : '#ffd23f', 0.3)
     }
-    if (e.state !== 'segment') hpBar(e.x, e.y - e.r * 2.3, 90, e.hp / e.maxHp, '#ffd23f')
   }
 
   function mike(g: Game, anim: number, now: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
@@ -1452,6 +1485,10 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     hudInset = hud ? Math.max(12, hud.getBoundingClientRect().bottom - top + 10) : 12
     return hudInset
   }
+  function cineBars() {
+    const t = 2.2 - cine, w = t < 0.3 ? t / 0.3 : cine < 0.4 ? cine / 0.4 : 1, h = 40 * w
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cssW, h); ctx.fillRect(0, cssH - h, cssW, h)
+  }
   function bossBanner(dt: number) {
     if (!banner) return
     banner.t += dt
@@ -1473,6 +1510,6 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   }
 
   /** Game time to advance this frame: zero while a hit-stop is running (reduced motion: never). */
-  function hitStop(dt: number) { if (freeze <= 0) return dt; freeze -= dt; return 0 }
+  function hitStop(dt: number) { if (freeze > 0) { freeze -= dt; return 0 } if (slow > 0) { slow -= dt; return dt * slowK } return dt }
   return { resize, consume, draw, destroy, hitStop }
 }
