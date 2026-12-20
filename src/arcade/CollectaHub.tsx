@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react'
 import ArcadeLobby from './ArcadeLobby'
 import { readHaptics, saveHaptics } from './arena/haptics'
 import { MenuTabs } from './ArcadeMenu'
@@ -11,6 +11,7 @@ import { DANCES, LOOK_COLORS, SKINS, readLook, saveLook, unlocked, type Collecta
 import { readSound, saveSound } from './arena/collectaAudio'
 import { CHASE_MAPS, type ChaseConfig } from './chase/engine'
 import './collecta.css'
+const CollectaCrews = lazy(() => import('./CollectaCrews'))
 
 const MODES = [
   { id: 'arena', name: 'ARENA', badge: 'CIERRE DE PISTA · 1 VS 1', note: 'Siete pistas, mejoras, muerte súbita y venganza desde la grada.', image: '/arcade/collecta/stage-arena.webp', stat: '2 jugadores' },
@@ -72,7 +73,7 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
     : mode === 'solo' ? `${stageName} · crew ${BOT_LEVELS.find(b => b.id === prefs.botLevel)?.name.toLowerCase()} · mando ${name(controls[0])}` : `${stageName}${(rules.players ?? 2) > 2 ? ` · ${rules.players} en pista` : ''} · a ${rules.wins} · P1 ${name(controls[0])} · P2 ${name(controls[1])}`
   const page_ = (id: string) => shown === id
   return <ArcadeLobby title="DANZ COLLECTA" eyebrow="DÍA DE COBRO / EL ENCARGADO" art="/arcade/collecta-mobile-v1.webp" accent="#efc267" modesLabel="Modo de DANZ Collecta" modes={MODES} mode={mode} onMode={setMode} summary={summary} onBack={onBack}
-    action={{ label: actionLabel, hint: mode === 'chase' || mode === 'arena' ? 'Uno a cada extremo · duelo local' : mode === 'campaign' ? `Turno de noche · ${current.venue.toLowerCase()}` : mode === 'daily' ? 'Reto diario · solo en este móvil' : 'Último turno · rival automático', onClick: start, disabled: mode === 'campaign' && !campaignUnlocked(progress, levelIndex) }}
+    action={{ label: actionLabel, hint: mode === 'chase' || mode === 'arena' ? 'Uno a cada extremo · duelo local' : mode === 'campaign' ? `Turno de noche · ${current.venue.toLowerCase()}` : mode === 'daily' ? 'Reto diario · compara con tu crew' : 'Último turno · rival automático', onClick: start, disabled: mode === 'campaign' && !campaignUnlocked(progress, levelIndex) }}
     settings={<div className="collecta-settings">
       <MenuTabs label="Secciones de DANZ Collecta" tabs={sections} value={shown} onChange={setPage}/>
       {page_('nights') && <>
@@ -83,7 +84,7 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
       </div>
       </>}
       {page_('today') && <>
-      <div className="collecta-daily"><h3>{today.title}</h3><p>Pista: <b>{STAGES.find(s => s.id === today.rules.stage)?.name}</b> · Rival: <b>JEFE DE SALA</b> · Gana 2 rondas.</p><p>{daily ? (daily.won ? `Hoy: superado en ${daily.seconds} s ${stars(daily.stars)} · ${daily.tries} intentos` : `Hoy: ${daily.tries} intentos sin ganar todavía`) : 'Hoy aún no lo has intentado.'}</p><small>El récord se guarda solo en este móvil.</small></div>
+      <div className="collecta-daily"><h3>{today.title}</h3><p>Pista: <b>{STAGES.find(s => s.id === today.rules.stage)?.name}</b> · Rival: <b>JEFE DE SALA</b> · Gana 2 rondas.</p><p>{daily ? (daily.won ? `Hoy: superado en ${daily.seconds} s ${stars(daily.stars)} · ${daily.tries} intentos` : `Hoy: ${daily.tries} intentos sin ganar todavía`) : 'Hoy aún no lo has intentado.'}</p><small>Tu récord se guarda en este móvil. Para compararlo con amigos, entra en una crew.</small></div><Suspense fallback={null}><CollectaCrews/></Suspense>
       </>}
       {page_('stage') && (fixed ? <div className="menu-help"><h2>PISTA FIJADA.</h2><p>{mode === 'campaign' ? 'Cada noche de la campaña tiene su pista y sus reglas.' : 'El reto diario usa la pista del día para todos.'}</p></div>
       : mode === 'chase' ? <SelectionReel label="Mapa de Persecución" choices={CHASE_MAPS.map(m => ({ id: m.id, name: m.name, note: m.note }))} value={chase.map} onChange={id => setChase({ map: id as ChaseConfig['map'] })}/>

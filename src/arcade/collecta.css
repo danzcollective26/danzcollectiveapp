@@ -40,3 +40,23 @@
 .collecta-unlocks{margin:10px 0;padding:10px;border:1px solid #efc26755;border-radius:8px}.collecta-unlocks span{display:block;color:#efc267;font:900 11px system-ui;letter-spacing:.06em}.collecta-unlocks ul{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}.collecta-unlocks li{padding:5px 8px;border:1px dashed #6b7a80;border-radius:6px;color:#9fb0b5;font:800 11px system-ui}.collecta-unlocks li[data-open]{border-style:solid;border-color:#efc267;color:#efc267}
 .collecta-vetoes{display:grid;gap:8px;margin-top:10px}.collecta-vetoes small{color:#9fb0b5;font:700 11px system-ui}
 .collecta-hint{display:block;margin-top:6px;color:#9fb0b5;font:700 11px system-ui}
+
+/* Crews: clasificación del reto diario entre amigos. */
+.collecta-crews{display:grid;gap:8px;margin-top:10px;padding:10px;border:1px solid #edc45e55;border-radius:10px;background:#1a140699}
+.collecta-crews h3{margin:0;font-size:11px;letter-spacing:.12em;color:#edc45e}
+.collecta-crews-tabs,.collecta-crews-row{display:flex;gap:8px;flex-wrap:wrap}
+.collecta-crews-tabs button{min-height:36px;padding:0 10px;font-size:11px;letter-spacing:.08em}
+.collecta-crews-tabs button.is-on{background:#edc45e;color:#1a1406}
+.collecta-crews input:not([type=checkbox]){flex:1;min-width:0;min-height:44px;padding:0 10px;font:inherit;font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:#fff;background:#120d04;border:1px solid #edc45e66;border-radius:8px}
+.collecta-crews button{min-height:44px;padding:0 12px;font-size:11px}
+.collecta-crews-board{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.collecta-crews-board li{display:grid;grid-template-columns:24px 1fr auto auto auto;gap:8px;align-items:center;padding:6px 8px;font-size:12px;border-radius:6px;background:#ffffff0d}
+.collecta-crews-board li.is-me{outline:1px solid #edc45e}
+.collecta-crews-board em{font-style:normal;font-variant-numeric:tabular-nums}
+.collecta-crews-board i{font-style:normal;color:#edc45e;letter-spacing:.05em}
+.collecta-crews-board small{opacity:.7}
+.collecta-crews-join{display:grid;gap:8px}
+.collecta-crews-code{font-size:15px;letter-spacing:.18em;color:#edc45e}
+.collecta-crews-small{margin:0;font-size:11px;opacity:.85}
+.collecta-crews-consent{display:flex;gap:8px;align-items:flex-start;font-size:11px;line-height:1.35}
+.collecta-crews-consent input{width:20px;height:20px;flex:none;margin:0}

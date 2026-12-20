@@ -83,6 +83,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
         setResult({ stars, note: stars ? `NOCHE SUPERADA · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : 'LA CREW GANA ESTA NOCHE · INTÉNTALO OTRA VEZ' })
       } else if (next.phase === 'match-over' && setup.kind === 'daily') {
         const seconds = Math.round(totalMs.current / 1000), record = saveDailyResult(next, seconds)
+        if (record.won) void Promise.all([import('../../auth/client'), import('./crews')]).then(([a, m]) => a.supabase ? m.sendDaily(a.supabase, record) : false).catch(() => false)
         const dailyStars = starsFor(next, 12), mark = '★'.repeat(dailyStars) + '☆'.repeat(3 - dailyStars)
         setResult({ stars: dailyStars, note: next.winner === 0 ? `RETO SUPERADO EN ${seconds} s · MEJOR DE HOY: ${record.won ? `${record.seconds} s` : '—'}` : `RETO FALLIDO · INTENTO ${record.tries}`,
           share: `DANZ Collecta · ${setup.title ?? 'Reto diario'} · ${next.winner === 0 ? `${seconds} s ${mark}` : 'la crew me ganó'} · intento ${record.tries}. ¿Lo mejoras?` })

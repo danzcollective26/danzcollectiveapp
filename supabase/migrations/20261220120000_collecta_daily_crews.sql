@@ -1,4 +1,4 @@
--- NOT APPLIED. No ejecutar en el proyecto alojado hasta que el propietario lo apruebe.
+-- Aplicada en «danzcollectiveapp Project» el 20/12/2026 con aprobación del propietario.
 -- Clasificación del reto diario de DANZ Collecta entre amigos («crews» con código).
 --
 -- Privacidad:
@@ -6,7 +6,8 @@
 -- * Solo se guarda el día (AAAAMMDD), los segundos, las estrellas, los intentos y un alias que escribe
 --   la propia persona. Nunca nombre, correo, foto, perfil ni identificador visible.
 -- * No hay listado público ni búsqueda: solo los miembros de una crew ven su tabla, y solo de los últimos 7 días.
--- * Una crew tiene como mucho 20 miembros. Salir de la crew borra tus resultados en ella.
+-- * Una crew tiene como mucho 20 miembros y cada persona está en 5 como mucho. Al salir dejas de aparecer en su tabla.
+-- * Los resultados se borran a los 8 días.
 --   Las crews sin actividad en 60 días se borran. Borrar la cuenta lo borra todo.
 -- * Las tablas viven en danz_private sin acceso directo; todo pasa por funciones con validación.
 
@@ -27,6 +28,7 @@ create table if not exists danz_private.collecta_crew_members (
   joined_at timestamptz not null default clock_timestamp(),
   primary key (code, user_id)
 );
+create index if not exists collecta_crew_members_user on danz_private.collecta_crew_members (user_id);
 create table if not exists danz_private.collecta_daily_results (
   user_id uuid not null references auth.users (id) on delete cascade,
   day integer not null check (day between 20260101 and 20991231),
@@ -70,6 +72,8 @@ begin
   if u is null then raise exception 'Sign in to join' using errcode = '42501'; end if;
   if c !~ '^[A-HJ-NP-Z2-9]{6}$' or not exists (select 1 from danz_private.collecta_crews where code = c) then return false; end if;
   if (select count(*) from danz_private.collecta_crew_members where code = c) >= 20 then raise exception 'Crew is full' using errcode = '54000'; end if;
+  if not exists (select 1 from danz_private.collecta_crew_members where code = c and user_id = u)
+     and (select count(*) from danz_private.collecta_crew_members where user_id = u) >= 5 then raise exception 'Too many crews' using errcode = '54000'; end if;
   insert into danz_private.collecta_crew_members (code, user_id, alias) values (c, u, btrim(p_alias))
   on conflict (code, user_id) do update set alias = excluded.alias;
   return true;
@@ -81,7 +85,10 @@ declare u uuid := danz_private.collecta_member();
 begin
   if u is null then return false; end if;
   delete from danz_private.collecta_crew_members where user_id = u and code = upper(btrim(p_code));
-  return found;
+  if not found then return false; end if;
+  -- An empty crew disappears with its code.
+  delete from danz_private.collecta_crews c where c.code = upper(btrim(p_code)) and not exists (select 1 from danz_private.collecta_crew_members m where m.code = c.code);
+  return true;
 end;$$;
 
 -- Save today's best (keeps the best time; counts tries). Only today or yesterday (time zones).
@@ -93,12 +100,23 @@ begin
   if p_day not in (today, to_char((clock_timestamp() at time zone 'Europe/Madrid') - interval '1 day', 'YYYYMMDD')::integer)
      or p_seconds not between 5 and 3600 or p_stars not between 0 and 3 or p_tries not between 1 and 999
   then raise exception 'Invalid result' using errcode = '22023'; end if;
+  delete from danz_private.collecta_daily_results where day < to_char((clock_timestamp() at time zone 'Europe/Madrid') - interval '8 days', 'YYYYMMDD')::integer;
   insert into danz_private.collecta_daily_results (user_id, day, seconds, stars, tries) values (u, p_day, p_seconds, p_stars, p_tries)
-  on conflict (user_id, day) do update set seconds = least(danz_private.collecta_daily_results.seconds, excluded.seconds),
-    stars = greatest(danz_private.collecta_daily_results.stars, excluded.stars), tries = greatest(danz_private.collecta_daily_results.tries, excluded.tries), saved_at = clock_timestamp();
+  on conflict (user_id, day) do update set
+    -- Keep the best run as a whole (more stars, then less time) so a quick loss never mixes with a win's stars.
+    seconds = case when (excluded.stars, -excluded.seconds) > (danz_private.collecta_daily_results.stars, -danz_private.collecta_daily_results.seconds) then excluded.seconds else danz_private.collecta_daily_results.seconds end,
+    stars = greatest(danz_private.collecta_daily_results.stars, excluded.stars),
+    tries = greatest(danz_private.collecta_daily_results.tries, excluded.tries), saved_at = clock_timestamp();
   update danz_private.collecta_crews set active_at = clock_timestamp() where code in (select code from danz_private.collecta_crew_members where user_id = u);
   return true;
 end;$$;
+
+-- Your crews: code, your alias there and how many are in it. Nothing about other members.
+create or replace function public.collecta_crew_mine()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('code', m.code, 'alias', m.alias, 'members', (select count(*) from danz_private.collecta_crew_members x where x.code = m.code)) order by m.joined_at), '[]'::jsonb)
+  from danz_private.collecta_crew_members m where m.user_id = danz_private.collecta_member()
+$$;
 
 -- A crew's board for one day: alias, seconds, stars and tries of members only. Callers must be members.
 create or replace function public.collecta_crew_board(p_code text, p_day integer)
@@ -113,9 +131,9 @@ begin
 end;$$;
 
 revoke all on function danz_private.collecta_member() from public, anon, authenticated;
-revoke all on function public.collecta_crew_create(text), public.collecta_crew_join(text, text), public.collecta_crew_leave(text),
+revoke all on function public.collecta_crew_create(text), public.collecta_crew_join(text, text), public.collecta_crew_leave(text), public.collecta_crew_mine(),
   public.collecta_daily_save(integer, integer, integer, integer), public.collecta_crew_board(text, integer) from public, anon;
-grant execute on function public.collecta_crew_create(text), public.collecta_crew_join(text, text), public.collecta_crew_leave(text),
+grant execute on function public.collecta_crew_create(text), public.collecta_crew_join(text, text), public.collecta_crew_leave(text), public.collecta_crew_mine(),
   public.collecta_daily_save(integer, integer, integer, integer), public.collecta_crew_board(text, integer) to authenticated;
 
 commit;
