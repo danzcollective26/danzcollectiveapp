@@ -13,6 +13,7 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { buildKey, buildName, type KartBuild } from './garage'
 import { listHeads, rememberPortrait } from './head/store'
 import { readKartPreferences, saveKartPreferences, type KartPreferences } from './preferences'
+import { hapticFor, pulse } from './haptics'
 import { NO_STATS, trackStats, type RaceStats } from './stats'
 import { dailyChallenge, isDaily, saveDailyBest } from './daily'
 import { createRace, startRace, pauseRace, stepRace, raceOrder, withCrew, TRACKS, RACE_LAPS, formatRaceTime, readKartBest, recordKey, saveKartBest, NO_INPUT, driftTier, type Race, type KartMode, type TrackId, type KartInput } from './engine'
@@ -106,6 +107,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
         return {...input,vector,turn:firstPerson?cockpitSteering(input.vector,turn):turn,throttle:(preferencesRef.current.autoThrottle&&state.current.phase!=='countdown')||input.throttle===1||keys.current.has(id===0?'w':'ArrowUp')?1:0,drift:input.drift||keys.current.has(id===0?'f':'l'),brake:input.brake||keys.current.has(id===0?'s':'ArrowDown')}
       })
       const previous=state.current,next=stepRace(previous,control,dt);state.current=next
+      if(preferencesRef.current.vibration){const p=hapticFor(previous,next);if(p!==null)pulse(p)}
       stats.current=trackStats(stats.current,previous,next);if(next.phase==='finished'&&previous.phase!=='finished')setRaceStats(stats.current)
       // Edge presses (boxes, item) live until a physics step has read them: a frame with no step keeps them.
       if(next.elapsed!==previous.elapsed||next.phase!=='playing')inputs.current.forEach(input=>{input.pit=false;input.item=false})

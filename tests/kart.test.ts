@@ -267,3 +267,14 @@ test('RESUMEN: a race counts drift turbos, overtakes and items for P1',async()=>
   assert.deepEqual(trackStats(st,{...behind,phase:'paused'},ahead),st,'nothing counts while paused')
   const lines=statLines(st,12345,ms=>`${ms}`,true);assert.ok(lines[0].includes('12345'));assert.ok(lines.includes('CHISPA MORADA'))
 })
+test('VIBRACIÓN: P1 feels hits, drift turbos and a win; never in DUELO',async()=>{
+  const { hapticFor } = await import('../src/arcade/kart/haptics.ts')
+  const base:Race={...createRace('race','dock'),phase:'playing',countdown:0}
+  const car=(extra:object,s:Race=base)=>({...s,cars:[{...s.cars[0],...extra},...s.cars.slice(1)]})
+  assert.equal(hapticFor(car({impacts:0}),car({impacts:1})),45)
+  assert.deepEqual(hapticFor(car({}),car({waved:500})),[60,40,60])
+  assert.ok(Number(hapticFor(car({drifting:true,charge:1}),car({drifting:false,boosting:1})))>30)
+  assert.equal(hapticFor(car({}),car({})),null)
+  const duel:Race={...createRace('duel','dock'),phase:'playing',countdown:0}
+  assert.equal(hapticFor(car({impacts:0},duel),car({impacts:1},duel)),null)
+})
