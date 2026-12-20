@@ -15,7 +15,7 @@ export type DropDifficulty = 'tranquila' | 'normal' | 'lleno'
 export const DIFFICULTIES: Record<DropDifficulty, { name: string; badge: string; note: string; lives: number; money: number; hp: number; buildMs: number; bonus: number; speed: number }> = {
   tranquila: { name: 'NOCHE TRANQUILA', badge: 'PARA EMPEZAR', note: 'Más aforo, más caja y colados más blandos.', lives: 20, money: 140, hp: .8, buildMs: 9000, bonus: 1.2, speed: 1.35 },
   normal: { name: 'NOCHE DE SÁBADO', badge: 'LA DE SIEMPRE', note: 'El aforo justo y diez oleadas que aprietan.', lives: 15, money: 110, hp: .92, buildMs: 7000, bonus: 1, speed: 1 },
-  lleno: { name: 'LLENO TOTAL', badge: 'SOLO PARA PORTEROS', note: 'Menos aforo, menos montaje y colados duros.', lives: 10, money: 110, hp: 1.55, buildMs: 6000, bonus: .9, speed: 1 },
+  lleno: { name: 'LLENO TOTAL', badge: 'SOLO PARA PORTEROS', note: 'Menos aforo, menos montaje y colados duros.', lives: 10, money: 110, hp: 1.45, buildMs: 6000, bonus: .9, speed: 1 },
 }
 /** One-frame notifications for juice (floaters, flashes, sounds). Not part of the rules. */
 export type DropEvent = { kind: 'kill'; x: number; y: number; amount: number; type: EnemyType } | { kind: 'leak'; bite: number } | { kind: 'wave'; wave: number } | { kind: 'clear'; bonus: number } | { kind: 'won' } | { kind: 'lost' } | { kind: 'mike' } | { kind: 'boss' }
@@ -26,6 +26,8 @@ export type DropState = {
   nextId: number; events?: DropEvent[]; mike: number; mikeUntil: number; mikeLevel: number; kills: number; leaked: number; message: string; buildEndsAt: number
   /** For the third-star challenges: Mike uses and the most defenses standing at once. */
   mikeUses?: number; peakDefenses?: number
+  /** Mike comes once per wave at most. */
+  mikeWave?: number
 }
 export type QueuedEnemy = { type: EnemyType; at: number; cheap?: boolean }
 
@@ -45,7 +47,7 @@ export const DEFENSES: Record<DefenseType, { name: string; cost: number; range: 
   barrera: { name: 'AMPLI ALAMBRADA', cost: 40, range: 90, damage: 0, cooldown: 0, note: 'Amplis con alambre de cuerdas de guitarra: frena a la mitad' },
 }
 /** Balance knobs, checked by the bot simulations in tests/drop.test.ts. */
-export const TUNE = { hpGrowth: .45, hpCompound: 1.03, waveBonus: 8, sellBack: .7, swarmFrom: 5, swarmPerWave: 3, swarmGap: 140, rampWaves: 5, jamRange: 95, zapEvery: 500, zapDamage: .18, stunMs: 250 }
+export const TUNE = { hpGrowth: .45, hpCompound: 1.05, waveBonus: 8, sellBack: .7, swarmFrom: 5, swarmPerWave: 3, swarmGap: 140, rampWaves: 5, jamRange: 95, zapEvery: 500, zapDamage: .18, stunMs: 250 }
 /**
  * single / area: share of cannon (one target) and bombo (area) damage that gets through.
  * Each enemy asks for a different answer: sequins shrug off the bombo, afros soak the cannon.
@@ -55,7 +57,7 @@ export type EnemyInfo = { name: string; hp: number; speed: number; reward: numbe
 export const ENEMIES: Record<EnemyType, EnemyInfo> = {
   waterparty: { name: 'WATER PARTY', hp: 6, speed: 46, reward: 6, single: 1, area: 1, bite: 1, trait: 'El de siempre. Aguanta poco.' },
   guysong: { name: 'GUY SONG', hp: 4, speed: 80, reward: 6, single: 1, area: .8, bite: 1, trait: 'Rapidísimo. Frénalo con amplis.' },
-  tentacion: { name: 'TENTACIÓN', hp: 18, speed: 30, reward: 11, single: 1, area: .35, bite: 2, trait: 'Lenta y dura. Las lentejuelas se ríen del bombo: cañón. Si entra, cuesta 2 de aforo.' },
+  tentacion: { name: 'TENTACIÓN', hp: 24, speed: 30, reward: 11, single: 1, area: .35, bite: 2, trait: 'Lenta y dura. Las lentejuelas se ríen del bombo: cañón. Si entra, cuesta 2 de aforo.' },
   hippies: { name: 'HIPPIES', hp: 3, speed: 56, reward: 3, single: .6, area: 1, bite: 1, trait: 'Vienen en manada y el afro amortigua el cañón. Mejor el bombo.' },
   multipasao: { name: 'MULTIPASAO', hp: 11, speed: 42, reward: 8, single: 1, area: .7, bite: 1, trait: 'Al caer se parte en dos hippies.' },
   patinetero: { name: 'PATINETERO', hp: 5, speed: 130, reward: 5, single: 1, area: .6, bite: 1, calm: true, trait: 'Patinete eléctrico: el alambre no le frena. Cañones con alcance.' },
@@ -150,9 +152,15 @@ export const defenseStats = (d: Defense) => {
   return { range, damage, cooldown, slow: Math.max(0.15, slow), shots: top && d.type === 'altavoz' && d.branch === 'a' ? 2 : 1, stun: top && d.type === 'luz' && d.branch === 'b' ? TUNE.stunMs : 0, zap: top && d.type === 'barrera' && d.branch === 'a' ? TUNE.zapDamage : 0 }
 }
 /** Defenses near a segurata go silent. */
-export function jammed(s: Pick<DropState, 'difficulty' | 'enemies'>, d: Pick<Defense, 'pad'>) {
-  const pad = mapOf(s).pads[d.pad]
-  return s.enemies.some(e => { const r = ENEMIES[e.type].jam; if (!r || e.hp <= 0) return false; const p = enemyPoint(s, e); return Math.hypot(pad.x - p.x, pad.y - p.y) <= r })
+export function jammed(s: Pick<DropState, 'difficulty' | 'enemies'>, d: Pick<Defense, 'pad'>) { return jammedPads(s).has(d.pad) }
+/** Pads silenced by a segurata right now (computed once per step, not per enemy). */
+export function jammedPads(s: Pick<DropState, 'difficulty' | 'enemies'>) {
+  const out = new Set<number>(), pads = mapOf(s).pads
+  for (const e of s.enemies) {
+    const r = ENEMIES[e.type].jam; if (!r || e.hp <= 0) continue
+    const p = enemyPoint(s, e); pads.forEach((pad, i) => { if (Math.hypot(pad.x - p.x, pad.y - p.y) <= r) out.add(i) })
+  }
+  return out
 }
 export const upgradeCost = (d: Defense) => Math.round(DEFENSES[d.type].cost * (d.level === 1 ? 0.9 : 1.4))
 
@@ -221,18 +229,18 @@ function beginWave(s: DropState): DropState {
 }
 /** Mike as a hero (block 4): every use levels him up to 3. Level n stuns for 2.5 s + 0.75 s per extra level and hits for 3n. */
 export const MIKE_MAX_LEVEL = 3
-export function mikePower(level: number) { const n = Math.max(1, Math.min(MIKE_MAX_LEVEL, level)); return { stunMs: MIKE_MS + (n - 1) * 750, damage: 3 * n, share: .15 + (n - 1) * .1, push: 90 + (n - 1) * 40 } }
+export function mikePower(level: number) { const n = Math.max(1, Math.min(MIKE_MAX_LEVEL, level)); return { stunMs: MIKE_MS + (n - 1) * 750, damage: 3 * n, share: .1 + (n - 1) * .05, push: 70 + (n - 1) * 25 } }
 /** Charge Mike needs at each level: 15, 25, 40 (a hippie charges half). Late Mikes are rare and earned. */
-const MIKE_NEEDS = [MIKE_FULL, 25, 40]
+const MIKE_NEEDS = [MIKE_FULL, 30, 50]
 export const mikeNeed = (level: number) => MIKE_NEEDS[Math.max(1, Math.min(MIKE_MAX_LEVEL, level)) - 1]
 export function useMike(s: DropState): DropState {
-  if (s.phase !== 'wave' || s.mike < mikeNeed(s.mikeLevel)) return s
+  if (s.phase !== 'wave' || s.mike < mikeNeed(s.mikeLevel) || s.mikeWave === s.wave) return s
   const { stunMs, damage, share, push } = mikePower(s.mikeLevel)
   // Mike knocks everyone back towards the door, stuns them and takes a share of their max health.
   // The bouncer is too big to throw: he only takes the flat hit and a short stun.
   const enemies = s.enemies.map(e => e.type === 'segurata' ? { ...e, hp: e.hp - damage * 2, stunUntil: s.elapsed + stunMs / 2 } : ({ ...e, hp: e.hp - damage - e.maxHp * share, distance: Math.max(0, e.distance - push), stunUntil: s.elapsed + stunMs }))
   const mikeLevel = Math.min(MIKE_MAX_LEVEL, s.mikeLevel + 1)
-  return settle({ ...s, mikeUses: (s.mikeUses ?? 0) + 1, events: [...(s.events ?? []), { kind: 'mike' }], mike: 0, mikeUntil: s.elapsed + stunMs, mikeLevel, enemies, message: mikeLevel > s.mikeLevel ? `¡MIKE LO PARA TODO! Sube a nivel ${mikeLevel}.` : '¡MIKE LO PARA TODO!' })
+  return settle({ ...s, mikeWave: s.wave, mikeUses: (s.mikeUses ?? 0) + 1, events: [...(s.events ?? []), { kind: 'mike' }], mike: 0, mikeUntil: s.elapsed + stunMs, mikeLevel, enemies, message: mikeLevel > s.mikeLevel ? `¡MIKE LO PARA TODO! Sube a nivel ${mikeLevel}.` : '¡MIKE LO PARA TODO!' })
 }
 function settle(s: DropState): DropState {
   let { money, kills, mike, nextId } = s
@@ -267,10 +275,11 @@ export function stepDrop(previous: DropState, ms: number): DropState {
     s.nextId = nextId
   }
   // Move enemies (barriers slow, Mike stuns).
+  const silent = jammedPads(s)
   const slowAt = (e: Enemy) => {
     if (ENEMIES[e.type].calm) return 1
     const p = enemyPoint(s, e), pads = mapOf(s).pads
-    return s.defenses.filter(d => !jammed(s, d)).filter(d => d.type === 'barrera').reduce((m, d) => Math.hypot(pads[d.pad].x - p.x, pads[d.pad].y - p.y) <= defenseStats(d).range ? Math.min(m, defenseStats(d).slow) : m, 1)
+    return s.defenses.filter(d => !silent.has(d.pad)).filter(d => d.type === 'barrera').reduce((m, d) => Math.hypot(pads[d.pad].x - p.x, pads[d.pad].y - p.y) <= defenseStats(d).range ? Math.min(m, defenseStats(d).slow) : m, 1)
   }
   let lives = s.lives, leaked = s.leaked
   const speed = DIFFICULTIES[s.difficulty ?? 'normal'].speed, events = [...(s.events ?? [])]
@@ -285,12 +294,12 @@ export function stepDrop(previous: DropState, ms: number): DropState {
   // Defenses fire.
   const defenses = s.defenses.map(d => ({ ...d, cooldown: Math.max(0, d.cooldown - dt) }))
   let enemies = s.enemies.map(e => ({ ...e }))
-  const jamming = enemies.some(e => ENEMIES[e.type].jam)
+  const quiet = jammedPads({ ...s, enemies })
   for (const d of defenses) {
     if (d.cooldown > 0) continue
     const st = defenseStats(d)
     if (d.type === 'barrera' && !st.zap) continue
-    if (jamming && jammed({ ...s, enemies }, d)) continue
+    if (quiet.has(d.pad)) continue
     const pad = mapOf(s).pads[d.pad]
     const inRange = enemies.filter(e => { const p = enemyPoint(s, e); return e.hp > 0 && Math.hypot(pad.x - p.x, pad.y - p.y) <= st.range })
     if (!inRange.length) { d.target = null; d.targets = undefined; continue }
@@ -298,14 +307,14 @@ export function stepDrop(previous: DropState, ms: number): DropState {
     if (d.type === 'altavoz') {
       // Front-most first; the SUBWOOFER's double cone takes the next one too.
       const picks = [...inRange].sort((a, b) => b.distance - a.distance).slice(0, st.shots)
-      for (const e of picks) { const hit = st.damage * ENEMIES[e.type].single; e.hp -= hit; dealt += hit }
+      for (const e of picks) { const hit = st.damage * ENEMIES[e.type].single; dealt += Math.min(hit, e.hp); e.hp -= hit }
       d.target = picks[0].id; d.targets = picks.map(e => e.id)
       d.cooldown = st.cooldown
     } else if (d.type === 'luz') {
-      for (const e of inRange) { const hit = st.damage * ENEMIES[e.type].area; e.hp -= hit; dealt += hit; if (st.stun && e.type !== 'segurata') e.stunUntil = Math.max(e.stunUntil, s.elapsed + st.stun) }
+      for (const e of inRange) { const hit = st.damage * ENEMIES[e.type].area; dealt += Math.min(hit, e.hp); e.hp -= hit; if (st.stun && e.type !== 'segurata') e.stunUntil = Math.max(e.stunUntil, s.elapsed + st.stun) }
       d.target = null; d.cooldown = st.cooldown
     } else {
-      for (const e of inRange) { e.hp -= st.zap; dealt += st.zap }
+      for (const e of inRange) { const hit = st.zap * ENEMIES[e.type].area; dealt += Math.min(hit, e.hp); e.hp -= hit }
       d.cooldown = TUNE.zapEvery
     }
     d.dealt = (d.dealt ?? 0) + dealt
@@ -332,7 +341,7 @@ export const CHALLENGES: Record<DropDifficulty, { label: string; done: (s: Pick<
 }
 export function starsOf(s: Pick<DropState, 'phase' | 'difficulty' | 'lives' | 'leaked' | 'mikeUses' | 'peakDefenses'>) {
   if (s.phase !== 'won') return 0
-  return 1 + (s.lives >= DIFFICULTIES[s.difficulty].lives * .5 ? 1 : 0) + (CHALLENGES[s.difficulty].done(s) ? 1 : 0)
+  return 1 + (s.lives >= DIFFICULTIES[s.difficulty].lives * .75 ? 1 : 0) + (CHALLENGES[s.difficulty].done(s) ? 1 : 0)
 }
 /** The defense that dealt the most damage tonight. */
 export const mvpOf = (s: Pick<DropState, 'defenses'>) => s.defenses.reduce<Defense | null>((best, d) => (d.dealt ?? 0) > (best?.dealt ?? 0) ? d : best, null)

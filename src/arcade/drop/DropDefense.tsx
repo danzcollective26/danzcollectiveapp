@@ -20,7 +20,7 @@ const better = (a: DropRecord, b?: DropRecord) => !b || (a.won !== b.won ? a.won
 function readRecords(): Partial<Record<DropDifficulty, DropRecord>> { try { return JSON.parse(localStorage.getItem(RECORDS) ?? '{}') ?? {} } catch { return {} } }
 function readMode(): DropDifficulty { try { const saved = localStorage.getItem(LAST_MODE); return saved === 'tranquila' || saved === 'lleno' ? saved : 'normal' } catch { return 'normal' } }
 /** Stars per night: saved, half the aforo kept, and the night's own challenge. Older records (no stars stored) keep their aforo-based count. */
-export const starsFor = (r: DropRecord | undefined, mode: DropDifficulty) => !r?.won ? 0 : r.stars ?? (r.lives >= DIFFICULTIES[mode].lives * .9 ? 3 : r.lives >= DIFFICULTIES[mode].lives * .5 ? 2 : 1)
+export const starsFor = (r: DropRecord | undefined, mode: DropDifficulty) => !r?.won ? 0 : r.stars ?? (r.lives >= DIFFICULTIES[mode].lives * .75 ? 2 : 1)
 /** A night in progress survives a reload or the browser killing the tab (sessionStorage, this tab only). */
 function readSaved(): DropState | null {
   try { const s = JSON.parse(sessionStorage.getItem(SAVED) ?? 'null') as DropState | null; return s && (s.phase === 'paused' || s.phase === 'build' || s.phase === 'wave') && MODE_ORDER.includes(s.difficulty) ? { ...s, phase: 'paused', resumePhase: s.phase === 'paused' ? s.resumePhase : s.phase, events: [] } : null } catch { return null }
@@ -89,7 +89,9 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const [leakFlash, setLeakFlash] = useState(0)
   const [justBuilt, setJustBuilt] = useState<{ pad: number; at: number } | null>(null)
   const floaterId = useRef(0)
-  const lastCommit = useRef(0)
+  const lastCommit = useRef(0), lastKillSound = useRef(0)
+  // Short notes ("Faltan…", "…montado.") fade back to the wave counter after a few seconds.
+  const messageAt = useRef({ text: '', at: 0 })
 
   /** Juice: turn engine events into floaters, flashes, banners, sound and vibration. */
   const react = (events: DropEvent[]) => {
@@ -106,7 +108,8 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       else if (e.kind === 'won') sfx('won')
       else if (e.kind === 'lost') { sfx('lost'); pulse('confirm') }
     }
-    if (kills) sfx('kill')
+    // One knock-down blip per 80 ms at most: a stampede should not buzz.
+    if (kills && now - lastKillSound.current > 80) { lastKillSound.current = now; sfx('kill') }
     if (born.length) setFloaters(list => [...list.filter(f => now - f.born < 900), ...born])
     if (fell.length) setPops(list => [...list.filter(f => now - f.born < 600), ...fell])
   }
@@ -219,7 +222,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       action={{ label: 'ABRIR PUERTAS', hint: `${d.name} · práctica local, sin DANZPOINTS`, onClick: () => start() }}
       settings={<div className="drop-lobby-settings">
         <p className="drop-lobby-note"><b>{MAPS[mode].name}.</b> {MAPS[mode].note}</p>
-        <p className="drop-lobby-note">Tu récord en esta noche: <b>{recordLabel(records[mode], mode).toLowerCase()}</b>. Estrellas: salvar la noche, guardar la mitad del aforo y el reto de la noche: <b>{lower(CHALLENGES[mode].label)}</b>.</p>
+        <p className="drop-lobby-note">Tu récord en esta noche: <b>{recordLabel(records[mode], mode).toLowerCase()}</b>. Estrellas: salvar la noche, guardar tres cuartos del aforo y el reto de la noche: <b>{lower(CHALLENGES[mode].label)}</b>.</p>
         <ul className="drop-legend drop-legend-traits" aria-label="Colados">{(Object.keys(ENEMIES) as EnemyType[]).map(t => <li key={t}><img src={`${ART}${t}.webp`} alt="" width="36" height="36"/><span><b>{ENEMIES[t].name}</b>{ENEMIES[t].trait}</span></li>)}</ul>
       </div>}
       help={<><h2>EL AFORO ES SAGRADO.</h2>
@@ -228,7 +231,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
         <p>Toca una defensa montada para ver su alcance y sus números, mejorarla o venderla por el 70 % de lo invertido. Mientras la miras, la noche se para.</p>
         <p><b>CAÑÓN BAFLE:</b> mucho daño a uno; el único que tumba a Tentación y al Segurata, pero el afro de los hippies lo amortigua. <b>MORTERO BOMBO:</b> cada golpe es una onda que daña a todos en su radio, aunque las lentejuelas se ríen de él. <b>AMPLI ALAMBRADA:</b> no daña, pero frena a todo el que pasa, menos al patinetero.</p>
         <p>En la última oleada llega <b>EL SEGURATA</b>: su walkie apaga las defensas que tiene cerca. Tenlo lejos de tus cañones.</p>
-        <p>Cada colado que tumbas carga a <b>MIKE</b>. Suéltalo y los manda de vuelta hacia la puerta, aturdidos y tocados. Cada vez que lo usas sube de nivel y necesita más carga.</p>
+        <p>Cada colado que tumbas carga a <b>MIKE</b>. Suéltalo y los manda de vuelta hacia la puerta, aturdidos y tocados. Viene una vez por oleada como mucho, y cada vez que lo usas sube de nivel y necesita más carga.</p>
         <p>Llamar la oleada antes de tiempo paga en caja los segundos que te ahorras. Cuando ya han entrado todos, puedes llamar la siguiente encima y cobrar ya el bonus.</p>
         <details><summary>TECLADO</summary><small>1, 2 y 3 eligen defensa · N llama la siguiente oleada · M suelta a Mike · F cambia la velocidad (×1, ×2, ×3) · Espacio pausa · Esc pausa o cierra.</small></details></>}/>
   }
@@ -238,7 +241,10 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const summary = game.phase === 'build' || rush ? waveSummary(rush ? game.wave + 1 : nextWave) : null
   const preview = summary?.counts ?? []
   const bonus = rush ? rushBonus(game) : earlyBonus(game)
-  const boss = game.enemies.find(e => ENEMIES[e.type].boss)
+  const boss = game.enemies.find(e => ENEMIES[e.type].boss), mikeDone = game.phase === 'wave' && game.mikeWave === game.wave
+  if (messageAt.current.text !== game.message) messageAt.current = { text: game.message, at: game.elapsed }
+  const stale = game.phase === 'wave' && game.elapsed - messageAt.current.at > 3000 && /^Faltan|montado\.$|vendido|nivel \d\.$/.test(game.message)
+  const shownMessage = stale ? `OLEADA ${game.wave} DE ${WAVES}` : game.message
   const mvp = over ? mvpOf(game) : null, stars = starsOf(game), challenge = CHALLENGES[game.difficulty]
   const now = performance.now()
   const flashing = now - leakFlash < 500
@@ -293,7 +299,8 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
           </g>
         })}
         {game.enemies.filter(e => ENEMIES[e.type].jam).map(e => { const p = enemyPoint(game, e); return <circle key={`jam-${e.id}`} cx={p.x} cy={p.y} r={TUNE.jamRange} className="drop-jam" aria-hidden="true"/> })}
-        {game.enemies.map(e => {
+        {/* Drawn back to front so nearer gatecrashers overlap the ones behind. */}
+        {[...game.enemies].sort((a, b) => enemyPoint(game, a).y - enemyPoint(game, b).y).map(e => {
           const p = enemyPoint(game, e), big = ENEMY_SIZE[e.type], size = big * 7.3, top = big * 0.85 - size * 0.8, head = top + size * 0.1
           // A small fixed sideways step per gatecrasher so a queue reads as a crowd, not one blob.
           const jx = ((e.id * 37) % 15) - 7, jy = ((e.id * 53) % 11) - 5
@@ -305,7 +312,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
             {stunned && <ellipse cy={big * .8} rx={big * 1.25} ry={big * .5} className="drop-stun"/>}
             {e.slowUntil > game.elapsed && <ellipse cy={big * .8} rx={big * 1.15} ry={big * .45} className="drop-wire"/>}
             <g transform={`translate(0 ${big * .8}) ${walk} translate(0 ${-big * .8})`}><image href={`${ART}${e.type}.webp`} x={-size / 2} y={top} width={size} height={size} opacity={stunned ? .75 : undefined}/></g>
-            {e.hp < e.maxHp && <g className="drop-hp"><rect x={-big - 1} y={head - 4} width={big * 2 + 2} height="7" rx="3.5" fill="#0d0912"/><rect x={-big} y={head - 3} width={big * 2 * Math.max(0, e.hp / e.maxHp)} height="5" rx="2.5" fill={e.hp / e.maxHp > .5 ? '#d9ff6b' : e.hp / e.maxHp > .25 ? '#ffb627' : '#ff3b5c'}/></g>}
+            {e.hp < e.maxHp && !(e.cheap && e.hp > e.maxHp * .5) && <g className="drop-hp"><rect x={-big - 1} y={head - 4} width={big * 2 + 2} height="7" rx="3.5" fill="#0d0912"/><rect x={-big} y={head - 3} width={big * 2 * Math.max(0, e.hp / e.maxHp)} height="5" rx="2.5" fill={e.hp / e.maxHp > .5 ? '#d9ff6b' : e.hp / e.maxHp > .25 ? '#ffb627' : '#ff3b5c'}/></g>}
           </g>
         })}
         {boss && <g className="drop-bossbar" transform={`translate(${BOARD.w / 2 - 170} 14)`} aria-label={`El Segurata: ${Math.ceil(boss.hp)} de ${Math.ceil(boss.maxHp)}`} role="img">
@@ -326,7 +333,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     </GameSurface>
     <div className="drop-ticker">
       <p className="drop-message">
-        <span role="status">{firstTower ? 'Toca una placa ✚ para montar tu primera defensa.' : game.message}</span>
+        <span role="status">{firstTower ? 'Toca una placa ✚ para montar tu primera defensa.' : shownMessage}</span>
         {game.phase === 'build' && !firstTower && <span className="drop-countdown" aria-hidden="true"> · {Math.ceil((game.buildEndsAt - game.elapsed) / 1000)} s</span>}
       </p>
       {preview.length > 0 && <div className="drop-preview" aria-label={`Próxima oleada: ${preview.map(([t, n]) => `${n} ${ENEMIES[t].name}`).join(', ')}${summary?.stampede ? ', y cierra una estampida de hippies' : ''}`}>
@@ -339,7 +346,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       <div className="drop-actions">
         <button type="button" className="drop-fast" aria-pressed={speedIndex > 0} onClick={cycleSpeed} aria-label={`Velocidad ×${SPEEDS[speedIndex]}; tocar para ×${SPEEDS[(speedIndex + 1) % SPEEDS.length]}`}>×{SPEEDS[speedIndex]}</button>
         <button type="button" className={`drop-next${rush ? ' is-rush' : ''}`} disabled={!(game.phase === 'build' || rush) || firstTower} onClick={() => commit(callWave(state.current))} aria-label={bonus ? `Siguiente oleada, más ${bonus} de caja` : 'Siguiente oleada'}>{rush ? 'LLAMAR YA' : 'SIGUIENTE OLEADA'}{bonus ? <b> +{bonus}</b> : null}</button>
-        <button type="button" className="drop-mike" disabled={game.phase !== 'wave' || game.mike < need} onClick={() => commit(useMike(state.current))}>{game.mike >= need ? `MIKE NV${game.mikeLevel} LISTO ⚡` : `MIKE NV${game.mikeLevel} · ${Math.floor(game.mike)}/${need}`}</button>
+        <button type="button" className="drop-mike" disabled={game.phase !== 'wave' || game.mike < need || mikeDone} onClick={() => commit(useMike(state.current))}>{mikeDone ? 'MIKE YA VINO' : game.mike >= need ? `MIKE NV${game.mikeLevel} LISTO ⚡` : `MIKE NV${game.mikeLevel} · ${Math.floor(game.mike)}/${need}`}</button>
       </div>
     </div>
     {sheetTower && running && <TowerSheet tower={sheetTower} money={game.money} low={map.pads[sheetTower.pad].y > BOARD.h / 2} onUpgrade={upgrade} onSell={sell} onClose={() => setSheetPad(null)}/>}
@@ -351,7 +358,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
         <p>{over ? `${game.kills} colados frenados · aforo ${game.lives}/${level.lives}${newRecord ? ' · ¡nuevo récord en esta noche!' : ''}` : `Aforo ${game.lives}/${level.lives} · caja ${game.money}. La noche espera.`}</p>
         {game.phase !== 'paused' && <ul className="drop-goals" aria-label="Estrellas de la noche">
           <li className={game.phase === 'won' ? 'is-done' : undefined}>Salvar la noche</li>
-          <li className={game.phase === 'won' && game.lives >= level.lives * .5 ? 'is-done' : undefined}>Guardar la mitad del aforo</li>
+          <li className={game.phase === 'won' && game.lives >= level.lives * .75 ? 'is-done' : undefined}>Guardar tres cuartos del aforo</li>
           <li className={game.phase === 'won' && challenge.done(game) ? 'is-done' : undefined}>Reto: {lower(challenge.label)}</li>
         </ul>}
         {mvp && <p className="drop-mvp"><img src={`${ART}${mvp.level >= 2 && mvp.branch ? `${DEFENSE_ART[mvp.type]}-${mvp.level}${mvp.branch}` : DEFENSE_ART[mvp.type]}.webp`} alt="" width="56" height="56"/><span><small>MVP DE LA NOCHE</small><b>{mvp.branch && mvp.level >= 2 ? BRANCHES[mvp.type][mvp.branch].name : DEFENSES[mvp.type].name}</b> {Math.round(mvp.dealt ?? 0).toLocaleString('es-ES')} de daño</span></p>}

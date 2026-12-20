@@ -84,9 +84,10 @@ test('defenses kill enemies, earn money and charge Mike; Mike stuns and damages'
   assert.ok(s.kills > 0); assert.ok(s.money > moneyAfterBuild || s.phase === 'build')
   let charged: DropState = { ...startDrop(createDrop()), phase: 'wave', wave: 1, mike: MIKE_FULL, enemies: [{ id: 1, type: 'tentacion', distance: 100, hp: 20, maxHp: 20, slowUntil: 0, stunUntil: 0 }] }
   charged = useMike(charged)
-  assert.equal(charged.mike, 0); assert.equal(charged.enemies[0].hp, 20 - 3 - 20 * .15, 'flat hit plus a share of max health')
-  assert.equal(charged.enemies[0].distance, 10, 'knocked back towards the door')
-  const frozen = stepDrop(charged, 100); assert.equal(frozen.enemies[0].distance, 10)
+  assert.equal(charged.mike, 0); assert.equal(charged.enemies[0].hp, 20 - 3 - 20 * .1, 'flat hit plus a share of max health')
+  assert.equal(charged.enemies[0].distance, 30, 'knocked back towards the door')
+  const frozen = stepDrop(charged, 100); assert.equal(frozen.enemies[0].distance, 30)
+  assert.equal(useMike({ ...charged, mike: 99 }).mike, 99, 'Mike comes once per wave')
   const weak = { ...charged, mike: 3 }; assert.equal(useMike(weak), weak)
 })
 
@@ -110,15 +111,15 @@ test('Mike levels up as a hero: longer stun and more damage, capped at level 3',
   const { mikePower, mikeNeed, MIKE_MAX_LEVEL } = await import('../src/arcade/drop/engine.ts')
   assert.equal(mikePower(1).stunMs, 2500); assert.equal(mikePower(3).stunMs, 4000)
   assert.ok(mikePower(3).share > mikePower(1).share && mikePower(3).push > mikePower(1).push)
-  assert.deepEqual([1, 2, 3].map(mikeNeed), [15, 25, 40])
+  assert.deepEqual([1, 2, 3].map(mikeNeed), [15, 30, 50])
   assert.deepEqual(mikePower(9), mikePower(MIKE_MAX_LEVEL))
   let s: DropState = callWave(startDrop(createDrop()))
   for (let i = 0; i < 40 && s.enemies.length === 0; i++) s = stepDrop(s, 100)
   assert.ok(s.enemies.length > 0)
   assert.equal(s.mikeLevel, 1)
   const levels: number[] = []
-  for (let use = 0; use < 4; use++) { s = useMike({ ...s, mike: mikeNeed(s.mikeLevel) }); levels.push(s.mikeLevel) }
-  assert.equal(useMike({ ...s, mike: MIKE_FULL }).mike, MIKE_FULL, 'a level 3 Mike needs more than the first charge')
+  for (let use = 0; use < 4; use++) { s = useMike({ ...s, mikeWave: undefined, mike: mikeNeed(s.mikeLevel) }); levels.push(s.mikeLevel) }
+  assert.equal(useMike({ ...s, mikeWave: undefined, mike: MIKE_FULL }).mike, MIKE_FULL, 'a level 3 Mike needs more than the first charge')
   assert.deepEqual(levels, [2, 3, 3, 3])
 })
 
@@ -177,6 +178,10 @@ test('balance: spamming one tower is not enough on the full house, a varied defe
   }
   assert.equal(night('lleno', () => 'altavoz', 12, 3).phase, 'lost', 'cannon spam loses the full house')
   assert.equal(night('tranquila', i => mixed[i], 8, 2).phase, 'won', 'an average player saves the quiet night')
+  // Expert review 3: a tiny maxed build plus Mike must not carry the harder nights.
+  assert.equal(night('normal', i => (['luz', 'altavoz'] as T[])[i], 2, 3).phase, 'lost', 'two towers lose Saturday')
+  assert.equal(night('lleno', i => (['luz', 'altavoz', 'altavoz', 'luz'] as T[])[i], 4, 3).phase, 'lost', 'four towers lose the full house')
+  assert.equal(night('lleno', i => (['luz', 'altavoz'] as T[])[i], 2, 3).phase, 'lost')
 })
 
 test('selling refunds 70% of everything spent; calling a wave early pays the skipped seconds', async () => {
@@ -255,7 +260,7 @@ test('once a wave has walked in, the next one can be called on top of it for the
 test('stars: win, keep half the aforo, and beat the night challenge', async () => {
   const { starsOf, CHALLENGES, mvpOf } = await import('../src/arcade/drop/engine.ts')
   const won = (difficulty: 'tranquila' | 'normal' | 'lleno', extra: Partial<DropState>) => starsOf({ ...createDrop(difficulty), phase: 'won', leaked: 0, mikeUses: 0, peakDefenses: 6, ...extra })
-  assert.equal(won('normal', {}), 3); assert.equal(won('normal', { mikeUses: 1 }), 2); assert.equal(won('normal', { mikeUses: 1, lives: 3 }), 1)
+  assert.equal(won('normal', {}), 3); assert.equal(won('normal', { mikeUses: 1 }), 2); assert.equal(won('normal', { mikeUses: 1, lives: 10 }), 1, 'the second star needs three quarters of the aforo')
   assert.equal(won('tranquila', { leaked: 1 }), 2); assert.equal(won('lleno', { peakDefenses: 9 }), 2)
   assert.equal(starsOf({ ...createDrop(), phase: 'lost', leaked: 0 }), 0)
   assert.ok(Object.values(CHALLENGES).every(c => c.label.length > 5))
