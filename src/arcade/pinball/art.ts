@@ -81,7 +81,7 @@ export function drawTableArt(scene: Phaser.Scene, g: G, def: TableDef) {
     neon(scene, 164, 482, 'EL ANTRO', '#ff3d8b', 26, -6)
     label(scene, 164, 506, 'ABIERTO HASTA QUE CIERRE', '#9b5cff', 6)
     crowd(g, 0x08060b, p.accent, 3)
-  } else if (def.id === 'nave') {
+  } else if (def.id === 'shango') {
     // Provisional third venue: a warehouse rave. Polished concrete, expansion joints, hazard stripes, shipping
     // containers along the drop bank, a light truss with strobes and a pixel LED wall behind the letters.
     g.fillStyle(0x1d1f23).fillRect(12, 130, 306, 480)
@@ -238,22 +238,23 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
       const col = [p.accent, p.accent2, p.accent3][(r + c + step) % 3]
       g.fillStyle(col, on ? 0.45 + beat * 0.3 : 0.12 + 0.06 * Math.sin((c - r + step) * 1.3)).fillRect(111 + c * 18, 378 + r * 18, 16, 16)
     }
-  } else if (def.id === 'nave') {
-    // LED wall: a pixel equaliser that follows the beat; strobes flash on the beat in the mode.
-    const step = Math.floor(now / 60000 * bpm * 2)
-    for (let c = 0; c < 14; c++) {
-      const lvl = Math.floor(2 + 4 * Math.abs(Math.sin(c * 0.9 + step * 0.7)) * (0.5 + beat * 0.5))
-      for (let r = 0; r < lvl; r++) g.fillStyle(r > 4 ? p.accent2 : r > 2 ? p.accent3 : p.accent, 0.55).fillRect(110 + c * 8, 104 - r * 7, 6, 5)
+  } else if (def.id === 'shango') {
+    // LED blinders pop on the beat; moving heads sweep orange beams; the deck screens flicker teal.
+    for (const [x, y] of [[40, 54], [298, 54]] as const) {
+      const on = beat > 0.7 || (view.mode && Math.floor(now / 90) % 2 === 0)
+      g.fillStyle(0xffd9a0, on ? 0.55 : 0.08).fillRect(x, y, 22, 22)
     }
     if (!reduced) {
-      ;[84, 132, 196, 244].forEach((x, i) => {
-        const a = Math.PI / 2 + Math.sin(now / (800 + i * 170) + i * 2) * 0.55
-        g.fillStyle(i % 2 ? p.accent : 0xdfe7ff, view.mode ? 0.14 : 0.06).fillTriangle(x, 56, x + Math.cos(a - 0.06) * 400, 56 + Math.sin(a - 0.06) * 400, x + Math.cos(a + 0.06) * 400, 56 + Math.sin(a + 0.06) * 400)
+      ;[70, 120, 240, 290].forEach((x, i) => {
+        const a = Math.PI / 2 + Math.sin(now / (900 + i * 150) + i * 1.7) * 0.6
+        g.fillStyle(i % 2 ? p.accent : 0xffb070, view.mode ? 0.16 : 0.07).fillTriangle(x, 44, x + Math.cos(a - 0.07) * 420, 44 + Math.sin(a - 0.07) * 420, x + Math.cos(a + 0.07) * 420, 44 + Math.sin(a + 0.07) * 420)
       })
-      if (view.mode && beat > 0.8) g.fillStyle(0xffffff, 0.1).fillRect(10, 0, 340, 640)
+      if (view.mode && beat > 0.85) g.fillStyle(0xfff0d0, 0.12).fillRect(10, 0, 340, 640)
     }
-    // Ramp mouth chaser.
-    for (let k = 0; k < 3; k++) { const on = (Math.floor(now / 160) % 3) === k; g.fillStyle(p.accent, on ? 0.7 : 0.15).fillTriangle(110 + k * 0, 374 - k * 10 + 10, 126, 374 - k * 10 + 10, 118, 366 - k * 10 + 10) }
+    g.fillStyle(p.accent2, 0.15 + beat * 0.3).fillRect(146, 66, 36, 9)
+    // RAYO chaser at the ramp mouth.
+    const R = def.layout.ramp
+    if (R) for (let k = 0; k < 3; k++) { const on = (Math.floor(now / 140) % 3) === k, [mx, my] = R.path[0]; g.fillStyle(p.accent3, on ? 0.6 : 0.08).fillCircle(mx, my + 52 - k * 13, 5) }
   } else if (def.id === 'amazonia') {
     // Moving-head beams from the truss.
     if (!reduced) {

@@ -106,11 +106,11 @@ test('levels rise with progress: faster game, shorter ball save, side lanes open
   s = launch(s, 100_000); assert.equal(s.ballSaveUntil, 100_000 + LEVELS[1].saveMs)
 })
 
-test('La Nave: the raised ramp climbs, stays up, lands at its exit and scores as a ramp shot', async () => {
+test('Shangó: the raised ramp climbs, stays up, lands at its exit and scores as a ramp shot', async () => {
   const { tableById, rampGeometry, isUnlocked } = await import('../src/arcade/pinball/tables.ts')
-  const nave = tableById('nave'), amazonia = tableById('amazonia')
-  assert.equal(nave.id, 'nave'); assert.ok(nave.layout.ramp, 'table 3 has the raised ramp')
-  assert.equal(isUnlocked(nave, id => id === 'amazonia' ? amazonia.ranks[1] : 0), true, 'PLATA on Amazonia opens La Nave')
+  const nave = tableById('shango'), amazonia = tableById('amazonia')
+  assert.equal(nave.id, 'shango'); assert.ok(nave.layout.ramp, 'table 3 has the raised ramp')
+  assert.equal(isUnlocked(nave, id => id === 'amazonia' ? amazonia.ranks[1] : 0), true, 'PLATA on Amazonia opens Shangó')
   assert.equal(isUnlocked(nave, () => 0), false)
   const g = rampGeometry(nave.layout.ramp!), path = nave.layout.ramp!.path
   assert.equal(g.height(0), 0); assert.equal(g.height(g.total), 0); assert.equal(g.height(g.total / 2), nave.layout.ramp!.height)

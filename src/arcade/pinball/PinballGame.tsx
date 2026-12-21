@@ -20,7 +20,7 @@ const fmt = (n: number) => n.toLocaleString('es-ES')
 const LAST_KEY = 'danz-pinball-last-table'
 const readLast = (): TableId | null => { try { return localStorage.getItem(LAST_KEY) as TableId | null } catch { return null } }
 /** Lobby thumbnails rendered from the 3D tables; drafts fall back to the cover. */
-const THUMBS: Partial<Record<TableId, string>> = { antro: '/arcade/pinball-antro.webp', amazonia: '/arcade/pinball-amazonia.webp' }
+const THUMBS: Partial<Record<TableId, string>> = { antro: '/arcade/pinball-antro.webp', amazonia: '/arcade/pinball-amazonia.webp', shango: '/arcade/pinball-shango.webp' }
 
 /** ARCADANZ PINBALL · one table per venue of the collective. Local practice, no DANZPOINTS. */
 export default function PinballGame({ onBack }: { onBack: () => void }) {

@@ -71,21 +71,22 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
 
   // Each venue is its own machine: El Antro is a black club cabinet in chrome and neon, Amazonia a green jungle
   // cabinet in brass with vines and leaves.
-  const jungle = def.id === 'amazonia', club = def.id === 'antro', FT = fontsFor(def.id)
+  const jungle = def.id === 'amazonia', club = def.id === 'antro', fire = def.id === 'shango', FT = fontsFor(def.id)
   // Materials.
   const chrome = keep(new THREE.MeshStandardMaterial({ color: jungle ? 0xe6b65c : 0xdfe2ea, metalness: 1, roughness: jungle ? 0.24 : 0.16 }))
   const blackMetal = keep(new THREE.MeshStandardMaterial({ color: 0x15151a, metalness: 0.6, roughness: 0.4 }))
   // Cabinet wood: dark stained grain painted into a small canvas (no image files).
   const woodTex = (() => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 512
-    const g = c.getContext('2d')!; g.fillStyle = jungle ? '#0f3a22' : club ? '#120d16' : '#2a1a14'; g.fillRect(0, 0, 256, 512)
+    const g = c.getContext('2d')!; g.fillStyle = jungle ? '#0f3a22' : club ? '#120d16' : fire ? '#140805' : '#2a1a14'; g.fillRect(0, 0, 256, 512)
     let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     if (jungle) for (let i = 0; i < 40; i++) { g.save(); g.translate(rnd() * 256, rnd() * 512); g.rotate(rnd() * 6.3); const l = 40 + rnd() * 40; g.fillStyle = ['#1f9d55', '#14653a', '#ff3fae', '#37c26b'][i % 4]; g.globalAlpha = 0.55; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l / 2, -l / 4, l, 0); g.quadraticCurveTo(l / 2, l / 4, 0, 0); g.fill(); g.restore() }
+    if (fire) for (let i = 0; i < 18; i++) { const x = i * 15 + rnd() * 6, h = 120 + rnd() * 220; const gr = g.createLinearGradient(0, 512, 0, 512 - h); gr.addColorStop(0, 'rgba(255,90,20,0.75)'); gr.addColorStop(0.6, 'rgba(255,150,40,0.35)'); gr.addColorStop(1, 'rgba(255,200,80,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x - 9, 512); g.quadraticCurveTo(x - 10, 512 - h * 0.5, x + (rnd() - 0.5) * 14, 512 - h); g.quadraticCurveTo(x + 10, 512 - h * 0.5, x + 9, 512); g.fill() }
     if (club) { g.globalAlpha = 0.5; for (let y = 0; y < 512; y += 32) { g.fillStyle = y % 64 ? '#ff3d8b' : '#9b5cff'; g.fillRect(0, y, 256, 1.5) } g.globalAlpha = 1 }
-    for (let i = 0; i < (jungle || club ? 0 : 260); i++) { const x = rnd() * 256; g.strokeStyle = rnd() > 0.5 ? 'rgba(10,5,3,0.45)' : 'rgba(120,80,55,0.18)'; g.lineWidth = 0.6 + rnd() * 2; g.beginPath(); for (let y = 0; y <= 512; y += 16) g.lineTo(x + Math.sin(y / 60 + i) * 3, y); g.stroke() }
+    for (let i = 0; i < (jungle || club || fire ? 0 : 260); i++) { const x = rnd() * 256; g.strokeStyle = rnd() > 0.5 ? 'rgba(10,5,3,0.45)' : 'rgba(120,80,55,0.18)'; g.lineWidth = 0.6 + rnd() * 2; g.beginPath(); for (let y = 0; y <= 512; y += 16) g.lineTo(x + Math.sin(y / 60 + i) * 3, y); g.stroke() }
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); return t
   })()
-  const wood = keep(new THREE.MeshPhysicalMaterial({ map: woodTex, color: jungle || club ? 0xffffff : 0xb08a78, metalness: club ? 0.3 : 0, roughness: club ? 0.2 : 0.38, clearcoat: jungle || club ? 1 : 0, clearcoatRoughness: 0.1 }))
+  const wood = keep(new THREE.MeshPhysicalMaterial({ map: woodTex, color: jungle || club || fire ? 0xffffff : 0xb08a78, metalness: club ? 0.3 : 0, roughness: club ? 0.2 : 0.38, clearcoat: jungle || club || fire ? 1 : 0, clearcoatRoughness: 0.1 }))
   const plastic = keep(new THREE.MeshPhysicalMaterial({ color: 0xf6f2ea, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.3, sheenColor: 0xffffff }))
   const rubber = keep(new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.8 }))
   const whiteRubber = keep(new THREE.MeshStandardMaterial({ color: 0xece9e2, roughness: 0.65 }))
@@ -124,18 +125,18 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const led2 = keep(new THREE.MeshBasicMaterial({ color: P.accent3 }))
   box(0.25, 0.18, 68, led, -18.05, 3.25, 2); box(0.25, 0.18, 68, led2, 18.05, 3.25, 2)
   // Side armour and lockdown bar in brushed steel, with bolts, like a real cabinet.
-  const steel = keep(new THREE.MeshStandardMaterial({ color: jungle ? 0xb8893e : club ? 0x2a2a30 : 0xc9ccd4, metalness: 1, roughness: jungle ? 0.3 : 0.22 }))
+  const steel = keep(new THREE.MeshStandardMaterial({ color: jungle ? 0xb8893e : club ? 0x2a2a30 : fire ? 0x2c2420 : 0xc9ccd4, metalness: 1, roughness: jungle ? 0.3 : 0.22 }))
   box(1.5, 0.45, 70, steel, -18.6, 3.42, 2); box(1.5, 0.45, 70, steel, 18.6, 3.42, 2)
   box(38.6, 1.1, 1.6, steel, 0, 2.1, 35.3)
   const boltGeo = keep(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 12))
   for (const x of [-18.6, 18.6]) for (let z = -30; z <= 34; z += 8) { const b = new THREE.Mesh(boltGeo, chrome); b.position.set(x, 3.68, z); scene.add(b) }
   // Arch dressing: a neon tube along the inside of the arch in El Antro, a leafy vine in Amazonia.
   const archNeon: THREE.MeshBasicMaterial[] = []
-  if (club || jungle) {
+  if (club || jungle || fire) {
     const N = 80, pts: THREE.Vector3[] = []
-    for (let i = 0; i <= N; i++) { const a = Math.PI + 0.06 + i / N * (Math.PI - 0.12), wob = jungle ? Math.sin(i * 0.9) * 0.35 : 0; pts.push(new THREE.Vector3(W(180 + Math.cos(a) * 168), (club ? 1.75 : 1.6) + wob * 0.6, Z(124 + Math.sin(a) * 110) + wob)) }
+    for (let i = 0; i <= N; i++) { const a = Math.PI + 0.06 + i / N * (Math.PI - 0.12), wob = jungle ? Math.sin(i * 0.9) * 0.35 : 0; pts.push(new THREE.Vector3(W(180 + Math.cos(a) * 168), (jungle ? 1.6 : 1.75) + wob * 0.6, Z(124 + Math.sin(a) * 110) + wob)) }
     const curve = new THREE.CatmullRomCurve3(pts)
-    if (club) {
+    if (club || fire) {
       const glow = keep(new THREE.MeshBasicMaterial({ color: P.accent })); archNeon.push(glow)
       const tube = new THREE.Mesh(keep(new THREE.TubeGeometry(curve, 160, 0.18, 8)), glow); scene.add(tube)
       const clipGeo = keep(new THREE.BoxGeometry(0.2, 0.5, 0.5))
@@ -332,10 +333,10 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const dome = new THREE.Mesh(keep(new THREE.SphereGeometry(0.74, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2)), mat); dome.scale.y = 1.3; dome.position.set(W(x), base + 0.24, Z(y)); scene.add(dome)
     flashers.push({ mat, keys })
   }
-  if (def.id === 'antro' || def.id === 'amazonia') {
+  if (def.id === 'antro' || def.id === 'amazonia' || fire) {
     const PY = 1.95, mx = (x: number) => 327 - x
     const left: [number, number][] = [[63, 443], [73, 443], [103, 501], [100, 513], [63, 513]]
-    const word = def.id === 'antro' ? 'DANZ' : 'SELVA'
+    const word = def.id === 'antro' ? 'DANZ' : fire ? 'FUEGO' : 'SELVA'
     plasticPiece(left, PY, word, -1.1); plasticPiece(left.map(([x, y]) => [mx(x), y] as [number, number]).reverse(), PY, word, 1.1)
     for (const [x, y] of [[66, 447], [66, 509], [96, 509]] as [number, number][]) { standoff(x, y, PY); standoff(mx(x), y, PY) }
     flasher(70, 470, PY + 0.16, P.accent2, ['sling-0', 'pop-0', 'kickback']); flasher(mx(70), 470, PY + 0.16, P.accent2, ['sling-1', 'pop-1', 'kickback'])
@@ -347,7 +348,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   }
 
   // Pop bumpers.
-  const pops: { cap: THREE.Mesh; mat: THREE.MeshStandardMaterial; light: THREE.PointLight | null; y: number }[] = []
+  const pops: { cap: THREE.Mesh; mat: THREE.MeshStandardMaterial; light: THREE.PointLight | null; y: number; glow: number }[] = []
   const spikedGeo = (() => {
     if (def.id !== 'amazonia') return null
     const parts: THREE.BufferGeometry[] = [new THREE.SphereGeometry(1, 24, 16)]
@@ -374,12 +375,21 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     return keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.15, clearcoat: 1 }))
   })()
   const skirtMat = keep(new THREE.MeshPhysicalMaterial({ color: P.accent2, emissive: P.accent2, emissiveIntensity: 0.25, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.75 }))
+  const lanternRib = keep(new THREE.MeshStandardMaterial({ color: 0x7a2a06, roughness: 0.8 }))
   const spikeMat = keep(new THREE.MeshStandardMaterial({ color: 0x8a8c96, metalness: 0.85, roughness: 0.3 }))
   L.pops.forEach((p, i) => {
     const r = p.r / 10, x = W(p.x), z = Z(p.y)
     const mat = keep(new THREE.MeshStandardMaterial({ color: def.id === 'amazonia' ? P.accent2 : P.accent, emissive: def.id === 'amazonia' ? P.accent2 : P.accent, emissiveIntensity: 0.25, roughness: 0.35, metalness: 0.1 }))
     let cap: THREE.Mesh, capY: number
-    if (spikedGeo) {
+    if (fire) {
+      // Paper lantern on a short black stand, as hung in the club: glowing orange paper, ribs and black caps.
+      mat.color.setHex(0xff8a2a); mat.emissive.setHex(0xff6a1a); mat.roughness = 0.85
+      const stand = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 0.85, r * 0.95, 0.4, 24)), blackMetal); stand.position.set(x, 0.2, z); scene.add(stand)
+      cap = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 0.82, r * 0.82, 2.2, 24, 1)), mat); capY = 1.6
+      for (const dy of [-1.1, 1.1]) { const lid = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.84, 0.1, 8, 32)), blackMetal); lid.rotation.x = Math.PI / 2; lid.position.set(x, capY + dy, z); scene.add(lid) }
+      const hook = new THREE.Mesh(keep(new THREE.TorusGeometry(0.25, 0.05, 6, 12)), blackMetal); hook.position.set(x, capY + 1.35, z); scene.add(hook)
+      for (let k = -2; k <= 2; k++) { const rib = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.83, 0.035, 6, 32)), lanternRib); rib.rotation.x = Math.PI / 2; rib.position.set(x, capY + k * 0.38, z); scene.add(rib) }
+    } else if (spikedGeo) {
       // Orange spiked ball on a black pole, as in the club: dark spikes, orange shell.
       box(0.35, 1.6, 0.35, blackMetal, x, 0.8, z)
       const base = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 0.9, r * 1.0, 0.5, 24)), blackMetal); base.position.set(x, 0.25, z); base.castShadow = true; scene.add(base)
@@ -394,7 +404,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     cap.position.set(x, capY, z); cap.castShadow = true; scene.add(cap)
     const light = i < 3 && !reduced ? new THREE.PointLight(def.id === 'amazonia' ? P.accent2 : P.accent, 0, 9, 1.6) : null
     if (light) { light.position.set(x, 3, z); scene.add(light) }
-    pops.push({ cap, mat, light, y: capY })
+    pops.push({ cap, mat, light, y: capY, glow: fire ? 0.9 : 0.25 })
   })
 
   // Rubber posts: neon-painted columns on Amazonia, rubber-ringed posts elsewhere.
@@ -495,6 +505,17 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   }
   // Saucer: a dark cup with a chrome ring.
   if (L.saucer) { const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(1.15, 0.15, 10, 28)), chrome); ring.rotation.x = Math.PI / 2; ring.position.set(W(L.saucer.x), 0.1, Z(L.saucer.y)); scene.add(ring) }
+  // Shangó's lock is a drum: wooden shell around the hole, hide rim and rope tension, lit when it holds the ball.
+  let drumMat: THREE.MeshStandardMaterial | null = null
+  if (fire && L.saucer) {
+    const x = W(L.saucer.x), z = Z(L.saucer.y)
+    const shellMat = keep(new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb0703a, roughness: 0.5, side: THREE.DoubleSide }))
+    const shell = new THREE.Mesh(keep(new THREE.CylinderGeometry(2.3, 2.1, 0.9, 40, 1, true)), shellMat); shell.position.set(x, 0.45, z); shell.castShadow = true; scene.add(shell)
+    drumMat = keep(new THREE.MeshStandardMaterial({ color: 0xe9d3a8, emissive: P.accent, emissiveIntensity: 0.2, roughness: 0.7 }))
+    const hide = new THREE.Mesh(keep(new THREE.TorusGeometry(2.25, 0.16, 8, 40)), drumMat); hide.rotation.x = Math.PI / 2; hide.position.set(x, 0.92, z); scene.add(hide)
+    const base = new THREE.Mesh(keep(new THREE.TorusGeometry(2.12, 0.12, 8, 40)), blackMetal); base.rotation.x = Math.PI / 2; base.position.set(x, 0.06, z); scene.add(base)
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, rope = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.04, 0.04, 1, 4)), whiteRubber); rope.position.set(x + Math.cos(a) * 2.3, 0.48, z + Math.sin(a) * 2.3); rope.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); scene.add(rope) }
+  }
   // El Antro's scoop is the DJ booth: a lit hood behind the hole with a small CABINA sign that flashes when it holds the ball.
   let boothMat: THREE.MeshStandardMaterial | null = null
   if (club && L.saucer) {
@@ -592,7 +613,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const bulbMat = keep(new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb45c, emissiveIntensity: 1.4, roughness: 0.2 }))
   const bulbGeo = keep(new THREE.SphereGeometry(0.28, 12, 8))
   for (const x of [12, 312]) for (let y = 180; y <= 560; y += 64) { const b = new THREE.Mesh(bulbGeo, bulbMat); b.position.set(W(x) + (x < 100 ? -1.3 : 1.3), 0.45, Z(y)); scene.add(b) }
-  const giColor = jungle ? 0xffd27a : club ? 0xff9ad0 : 0xffb36b
+  const giColor = jungle ? 0xffd27a : club ? 0xff9ad0 : fire ? 0xff9a50 : 0xffb36b
   const gi = [-1, 1].map(side => { const l = new THREE.PointLight(giColor, 14, 34, 1.4); l.position.set(side * 15.5, 2.6, 2); scene.add(l); return l })
 
   // El Antro toys: a DJ booth with spinning records, pumping speakers and lasers sweeping the floor.
@@ -633,6 +654,25 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     }
   }
 
+  // Shangó toys: the DJ booth with two decks (teal screens, spinning platters) and a mixer, and orange moving-head beams.
+  if (fire) {
+    box(W(226) - W(102), 0.5, 3.2, blackMetal, (W(102) + W(226)) / 2, 0.25, Z(78))
+    const screen = keep(new THREE.MeshStandardMaterial({ color: 0x0a3a3a, emissive: P.accent2, emissiveIntensity: 0.9, roughness: 0.3 })); meters.push(screen)
+    const platterTop = keep(new THREE.MeshStandardMaterial({ color: 0x1a1c22, metalness: 0.6, roughness: 0.35 }))
+    for (const x of [124, 204]) {
+      box(2.6, 0.25, 2.8, blackMetal, W(x), 0.62, Z(78))
+      const plat = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.0, 1.0, 0.12, 36)), [chrome, platterTop, chrome]); plat.position.set(W(x), 0.8, Z(80)); scene.add(plat); spinners.push(plat)
+      const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(1.02, 0.05, 6, 36)), screen); ring.rotation.x = Math.PI / 2; ring.position.set(W(x), 0.82, Z(80)); scene.add(ring)
+      const disp = new THREE.Mesh(keep(new THREE.BoxGeometry(1.4, 0.06, 0.6)), screen); disp.position.set(W(x), 0.8, Z(68)); scene.add(disp)
+    }
+    box(3.4, 0.35, 2.4, blackMetal, W(164), 0.65, Z(78))
+    const mixScreen = new THREE.Mesh(keep(new THREE.BoxGeometry(2.6, 0.06, 0.7)), screen); mixScreen.position.set(W(164), 0.86, Z(70)); scene.add(mixScreen)
+    if (!reduced) for (let i = 0; i < 4; i++) {
+      const mat = keep(new THREE.MeshBasicMaterial({ color: i % 2 ? P.accent : 0xffb070, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }))
+      const geo = keep(new THREE.CylinderGeometry(0.08, 0.9, 40, 12, 1, true)); geo.translate(0, -20, 0); geo.rotateX(-Math.PI / 2 + 0.03)
+      const beam = new THREE.Mesh(geo, mat); beam.position.set(W([70, 120, 240, 290][i]), 1.4, Z(44)); scene.add(beam); beams.push(beam)
+    }
+  }
   // Glass over the playfield: it only adds reflections (the key light glare and the room), never darkens.
   const glassTop = new THREE.Mesh(keep(new THREE.PlaneGeometry(37, 67)), keep(new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.04, metalness: 0, envMapIntensity: 0.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
   glassTop.rotation.x = -Math.PI / 2; glassTop.position.set(0, GLASS_Y, 1.5); scene.add(glassTop)
@@ -664,7 +704,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     {
       const pg = g.createLinearGradient(0, 18, 0, 104); pg.addColorStop(0, col(P.accent2)); pg.addColorStop(1, '#120a18')
       g.fillStyle = pg; g.beginPath(); g.roundRect(322, 18, 380, 86, 14); g.fill(); g.lineWidth = 4; g.strokeStyle = '#050307'; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke()
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${FT.displayWeight} ${club ? 30 : 40}px ${FT.display}`
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${FT.displayWeight} ${club ? 30 : fire ? 28 : 40}px ${FT.display}`
       g.shadowColor = col(P.accent); g.shadowBlur = 18; g.lineWidth = 6; g.strokeStyle = col(P.accent); g.strokeText('TWOHANDSJOKANO', 512, 56); g.fillStyle = '#fff6fb'; g.fillText('TWOHANDSJOKANO', 512, 56); g.shadowBlur = 0
       g.font = `${FT.labelWeight} 17px ${FT.label}`; g.fillStyle = col(P.accent3); g.fillText(`${def.name} · DANZ COLLECTIVE`, 512, 88)
     }
@@ -727,6 +767,12 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       const tail = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.5, r * 0.07, 6, 18, Math.PI * 1.4)), fur); tail.position.set(r * 0.6, r * 0.3, -r * 0.6); tail.rotation.y = 0.8; figure.add(tail)
     }
     figure.traverse(o => { o.castShadow = true }); mover.add(figure)
+  } else if (fire) {
+    // EL RAYO: a lightning bolt standing on the post.
+    moverCap.visible = false
+    const sh = new THREE.Shape(); sh.moveTo(0.2, 1); sh.lineTo(-0.5, -0.1); sh.lineTo(0, -0.1); sh.lineTo(-0.3, -1); sh.lineTo(0.6, 0.2); sh.lineTo(0.1, 0.2); sh.lineTo(0.4, 1); sh.closePath()
+    const bolt = new THREE.Mesh(keep(new THREE.ExtrudeGeometry(sh, { depth: 0.25, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 })), keep(new THREE.MeshStandardMaterial({ color: P.accent3, emissive: P.accent3, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.3 })))
+    bolt.scale.setScalar(1.3); bolt.position.set(0, 2.3, 0); bolt.rotation.x = -0.5; bolt.castShadow = true; mover.add(bolt)
   }
   mover.visible = false; mover.scale.setScalar(0.01); scene.add(mover)
   // Level-up burst: a neon ring that sweeps out from the middle of the table.
@@ -783,8 +829,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       drops.forEach((m, i) => { const target = s.dropsDown[i] ? -0.8 : 0.75; m.position.y += (target - m.position.y) * 0.35 })
       pops.forEach((p, i) => {
         const lit = s.flash(`pop-${i}`)
-        p.mat.emissiveIntensity = lit ? 2.2 : 0.25 + s.beat * 0.25
-        p.cap.position.y = p.y - (lit ? 0.25 : 0)
+        p.mat.emissiveIntensity = lit ? 2.6 : p.glow + s.beat * 0.25
+        p.cap.position.y = p.y - (lit && !fire ? 0.25 : 0)
         if (p.light) p.light.intensity = lit ? 30 : 0
       })
       rampArches.forEach(m => { m.emissiveIntensity = s.flash('skyramp') || s.flash('skyramp-out') ? 3 : 0.6 + s.beat * 0.8 })
@@ -794,6 +840,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       if (apronStripe) apronStripe.color.setHex(s.mode && s.beat > 0.5 ? 0xffffff : P.accent)
       if (s.flash('spinner')) spin = Math.max(spin, 0.6)
       if (spin > 0.003) { spinner.rotation.x += spin; spin *= 0.97 } else { spinner.rotation.x += (Math.round((spinner.rotation.x + 0.7) / Math.PI) * Math.PI - 0.7 - spinner.rotation.x) * 0.1; spin = 0 }
+      if (drumMat) drumMat.emissiveIntensity = s.flash('saucer') ? 2.4 : 0.15 + s.beat * 0.35
       if (boothMat) boothMat.emissiveIntensity = s.flash('saucer') ? 2.5 : 0.6 + s.beat * 0.5
       flashers.forEach(f => { f.mat.emissiveIntensity = f.keys.some(k => s.flash(k)) ? 6 : s.mode ? (s.beat > 0.5 ? 3.5 : 0.4) : 0.9 + s.beat * 0.5 })
       if (!reduced) mirrors.forEach(m => { m.rotation.y += 0.01 })

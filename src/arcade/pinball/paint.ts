@@ -47,7 +47,7 @@ function arrowLens(c: C, x: number, y: number, w: number, h: number, color: numb
 }
 
 /** Lettering of the table being painted (set by paintPlayfield). */
-let F: TableFonts = fontsFor('nave')
+let F: TableFonts = fontsFor('shango')
 function neonText(c: C, x: number, y: number, text: string, color: number, size: number, angle = 0, font = F.display) {
   c.save(); c.translate(x, y); c.rotate(angle * Math.PI / 180)
   c.font = `${font === F.display ? F.displayWeight : ''} ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'
@@ -201,6 +201,11 @@ function proArt(c: C, def: TableDef) {
   const cx = L.pops.reduce((a, q) => a + q.x, 0) / L.pops.length, cy = L.pops.reduce((a, q) => a + q.y, 0) / L.pops.length
   if (def.id === 'amazonia') { jungleArt(c, def, cx, cy); return }
   c.save(); clipField(c)
+  if (def.id === 'shango') {
+    // Lantern ring: a warm halo behind the bumpers instead of the sunburst.
+    c.globalCompositeOperation = 'screen'; pool(c, cx, cy, 80, p.accent, 0.25); c.globalCompositeOperation = 'source-over'
+    c.lineWidth = 2; c.strokeStyle = css(p.accent3, 0.5); c.setLineDash([3, 4]); c.beginPath(); c.arc(cx, cy, 52, 0, TAU); c.stroke(); c.setLineDash([])
+  } else {
   // Sunburst from the stage, filling the floor with colour.
   c.globalCompositeOperation = 'screen'
   const rays = 28
@@ -222,6 +227,7 @@ function proArt(c: C, def: TableDef) {
   c.lineWidth = 6; c.strokeStyle = linear(c, cx - R, cy - R, cx + R, cy + R, [[0, css(p.accent)], [0.5, css(p.accent3)], [1, css(p.accent2)]]); c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke()
   c.lineWidth = 0.8; c.strokeStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.arc(cx, cy, R - 2, 0, TAU); c.stroke()
   for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; lens(c, cx + Math.cos(a) * R, cy + Math.sin(a) * R, 2.2, i % 2 ? p.accent3 : 0xffffff) }
+  }
   c.restore()
   // Outlane and inlane bands with their rollover lights.
   const out: [number, number][] = [[13, 440], [37, 440], [37, 604], [13, 604]]
@@ -463,60 +469,88 @@ function paintAmazonia(c: C, def: TableDef) {
   printText(c, 164, 504, 'CLUB · ALCALÁ', p.accent3, 6)
 }
 
-function paintNave(c: C, def: TableDef) {
-  const p = def.palette, rnd = rng(37)
-  base(c, def, linear(c, 0, 0, 0, 640, [[0, '#24272c'], [1, '#17191d']]))
+/** A lightning bolt insert (Shangó is the thunder): plastic fill, keyline and a highlight. */
+function bolt(c: C, x: number, y: number, s: number, angle: number, color: number) {
+  c.save(); c.translate(x, y); c.rotate(angle); c.scale(s / 10, s / 10)
+  c.beginPath(); c.moveTo(2, -10); c.lineTo(-5, 1); c.lineTo(0, 1); c.lineTo(-3, 10); c.lineTo(6, -2); c.lineTo(1, -2); c.lineTo(4, -10); c.closePath()
+  glow(c, color, 6, () => { c.fillStyle = linear(c, 0, -10, 0, 10, [[0, tint(color, 0.5)], [1, css(color)]]); c.fill() })
+  c.lineWidth = 1; c.strokeStyle = 'rgba(0,0,0,0.7)'; c.stroke()
+  c.restore()
+}
+/** Paper lantern hanging from a wire, glowing orange, as in the club. */
+function lantern(c: C, x: number, y: number, w: number, h: number) {
+  c.strokeStyle = 'rgba(40,30,25,0.9)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x, y - h / 2 - 40); c.lineTo(x, y - h / 2); c.stroke()
+  glow(c, 0xff8a2a, 14, () => { rr(c, x - w / 2, y - h / 2, w, h, w * 0.25); c.fillStyle = linear(c, x - w / 2, 0, x + w / 2, 0, [[0, '#b8420a'], [0.5, '#ffb35c'], [1, '#b8420a']]); c.fill() })
+  c.strokeStyle = 'rgba(90,30,5,0.6)'; c.lineWidth = 0.6; for (let k = 1; k < 5; k++) { const yy = y - h / 2 + k * h / 5; c.beginPath(); c.moveTo(x - w / 2 + 1, yy); c.lineTo(x + w / 2 - 1, yy); c.stroke() }
+  c.fillStyle = '#1a0c06'; c.fillRect(x - w / 2 - 1, y - h / 2 - 2, w + 2, 2.5); c.fillRect(x - w / 2 - 1, y + h / 2 - 0.5, w + 2, 2.5)
+}
+/** LED blinder: a 5×5 grid of amber cells in a black frame (lit on the beat by drawLights). */
+function blinder(c: C, x: number, y: number, s: number) {
+  shadowed(c, () => { rr(c, x, y, s, s, 2); c.fillStyle = '#060404'; c.fill() }, 5)
+  const cell = s / 5
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { c.fillStyle = radial(c, x + cell * (i + 0.5), y + cell * (j + 0.5), 0, cell * 0.45, [[0, '#ffd9a0'], [0.5, '#c2601a'], [1, '#2a1208']]); c.beginPath(); c.arc(x + cell * (i + 0.5), y + cell * (j + 0.5), cell * 0.36, 0, TAU); c.fill() }
+}
+
+function paintShango(c: C, def: TableDef) {
+  const p = def.palette, rnd = rng(53)
+  base(c, def, linear(c, 0, 0, 0, 640, [[0, '#1a0c07'], [0.5, '#120806'], [1, '#0a0504']]))
   c.save(); clipField(c)
-  // Polished concrete: mottled patches, aggregate specks, saw-cut joints and coloured reflections.
-  for (let i = 0; i < 160; i++) { const x = rnd() * 360, y = 120 + rnd() * 520, r = 10 + rnd() * 40; c.fillStyle = radial(c, x, y, 0, r, [[0, rnd() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.08)'], [1, 'rgba(0,0,0,0)']]); c.fillRect(x - r, y - r, r * 2, r * 2) }
-  for (let i = 0; i < 2400; i++) { c.fillStyle = rnd() > 0.5 ? 'rgba(200,205,215,0.10)' : 'rgba(0,0,0,0.22)'; c.fillRect(12 + rnd() * 306, 130 + rnd() * 480, 0.9, 0.9) }
-  for (let y = 160; y < 610; y += 64) { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(12, y, 306, 0.8); c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(12, y + 0.8, 306, 0.5) }
-  for (let x = 76; x < 318; x += 80) { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(x, 130, 0.8, 480); c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(x + 0.8, 130, 0.5, 480) }
-  // Corrugated steel back wall.
-  for (let x = 14; x < 346; x += 6) { c.fillStyle = linear(c, x, 0, x + 6, 0, [[0, '#1a1c21'], [0.45, '#40444c'], [1, '#14161a']]); c.fillRect(x, 24, 6, 108) }
-  c.fillStyle = linear(c, 0, 100, 0, 140, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(36,39,44,1)']]); c.fillRect(0, 100, 360, 40)
+  // Black-painted floor with a fine flake, warm haze from the moving heads and teal spill from the decks.
+  for (let i = 0; i < 2200; i++) { c.fillStyle = rnd() > 0.5 ? 'rgba(255,160,90,0.05)' : 'rgba(0,0,0,0.3)'; c.fillRect(12 + rnd() * 306, 120 + rnd() * 490, 0.9, 0.9) }
   c.globalCompositeOperation = 'screen'
-  pool(c, 164, 140, 140, p.accent, 0.16); pool(c, 230, 300, 90, p.accent2, 0.09); pool(c, 164, 470, 100, p.accent, 0.12)
+  pool(c, 164, 120, 170, p.accent, 0.22); pool(c, 164, 330, 130, p.accent, 0.12); pool(c, 164, 70, 70, p.accent2, 0.2); pool(c, 260, 430, 90, 0xff3a10, 0.1)
+  // Moving-head beams crossing the room from the truss, like the photos.
+  const beam = (x0: number, y0: number, x1: number, y1: number, w: number, a: number) => {
+    c.save(); c.filter = 'blur(3px)'; c.fillStyle = linear(c, x0, y0, x1, y1, [[0, css(0xffb070, a)], [1, css(p.accent, 0)]])
+    const ang = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(ang), ny = Math.cos(ang)
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1 + nx * w, y1 + ny * w); c.lineTo(x1 - nx * w, y1 - ny * w); c.closePath(); c.fill(); c.restore()
+  }
+  beam(70, 44, 290, 420, 26, 0.32); beam(290, 44, 60, 440, 26, 0.32); beam(120, 44, 220, 560, 18, 0.2); beam(240, 44, 110, 560, 18, 0.2)
+  // Flames rising from the bottom, behind the venue name.
+  for (let i = 0; i < 26; i++) {
+    const x = 30 + i * 11 + rnd() * 6, h = 40 + rnd() * 70, w = 10 + rnd() * 8, yb = 560
+    c.fillStyle = linear(c, 0, yb - h, 0, yb, [[0, 'rgba(255,200,80,0)'], [0.5, css(p.accent, 0.22)], [1, css(0xff2a0a, 0.3)]])
+    c.beginPath(); c.moveTo(x - w / 2, yb); c.quadraticCurveTo(x - w / 2, yb - h * 0.5, x + (rnd() - 0.5) * 8, yb - h); c.quadraticCurveTo(x + w / 2, yb - h * 0.5, x + w / 2, yb); c.closePath(); c.fill()
+  }
   c.globalCompositeOperation = 'source-over'
   c.restore()
-  // Truss with strobes.
-  c.strokeStyle = linear(c, 0, 38, 0, 48, [[0, '#a4a7b0'], [1, '#4a4d55']]); c.lineWidth = 2
-  c.beginPath(); c.moveTo(60, 40); c.lineTo(300, 40); c.moveTo(60, 47); c.lineTo(300, 47); for (let x = 60; x < 300; x += 10) { c.moveTo(x, 40); c.lineTo(x + 10, 47) } c.stroke()
-  for (const x of [84, 132, 196, 244]) { shadowed(c, () => { rr(c, x - 7, 48, 14, 8, 2); c.fillStyle = '#0b0b0d'; c.fill() }, 3); c.fillStyle = linear(c, 0, 51, 0, 54, [[0, '#ffffff'], [1, '#9fb0d0']]); c.fillRect(x - 5, 51, 10, 3) }
-  // LED wall frame and booth on scaffolding.
-  shadowed(c, () => { c.fillStyle = '#040507'; c.fillRect(108, 60, 112, 50) }, 8)
-  c.strokeStyle = linear(c, 108, 60, 220, 110, [[0, '#5a5e66'], [1, '#22252a']]); c.lineWidth = 2.4; c.strokeRect(108, 60, 112, 50)
-  for (let x = 110; x < 220; x += 8) for (let y = 62; y < 110; y += 7) { c.fillStyle = 'rgba(40,60,70,0.35)'; c.fillRect(x, y, 6, 5) }
-  shadowed(c, () => { c.fillStyle = linear(c, 0, 112, 0, 130, [[0, '#2a2d33'], [1, '#0d0e10']]); c.fillRect(120, 112, 88, 18) }, 5)
-  glow(c, p.accent, 5, () => { c.strokeStyle = css(p.accent, 0.9); c.lineWidth = 1; c.strokeRect(120, 112, 88, 18) })
-  c.strokeStyle = '#6a6e76'; c.lineWidth = 1; for (let x = 122; x < 208; x += 12) { c.beginPath(); c.moveTo(x, 130); c.lineTo(x + 6, 138); c.moveTo(x + 6, 130); c.lineTo(x, 138); c.stroke() }
-  speaker(c, 76, 72, 26, 48, p.accent); speaker(c, 226, 72, 26, 48, p.accent)
-  // Shipping containers behind the drop bank: corrugated, rusty edges, door bars.
-  const container = (x: number, y: number, w: number, h: number, col: number) => {
-    shadowed(c, () => { c.fillStyle = css(col); c.fillRect(x, y, w, h) }, 6)
-    for (let k = y + 1; k < y + h - 1; k += 3.5) { c.fillStyle = linear(c, 0, k, 0, k + 3.5, [[0, tint(col, 0.22)], [0.5, tint(col, -0.1)], [1, tint(col, -0.45)]]); c.fillRect(x + 1, k, w - 2, 3.5) }
-    c.strokeStyle = tint(col, -0.6); c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1)
-    for (let i = 0; i < 8; i++) { c.fillStyle = 'rgba(120,60,20,0.35)'; c.fillRect(x + rnd() * w, y + rnd() * h, 2 + rnd() * 3, 1 + rnd() * 2) }
-    c.strokeStyle = 'rgba(200,200,210,0.5)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x + w * 0.3, y + 3); c.lineTo(x + w * 0.3, y + h - 3); c.moveTo(x + w * 0.7, y + 3); c.lineTo(x + w * 0.7, y + h - 3); c.stroke()
+  // Ceiling: black truss with moving heads and LED blinders.
+  c.strokeStyle = linear(c, 0, 26, 0, 36, [[0, '#a4a7b0'], [1, '#4a4d55']]); c.lineWidth = 1.8
+  c.beginPath(); c.moveTo(56, 28); c.lineTo(304, 28); c.moveTo(56, 35); c.lineTo(304, 35); for (let x = 56; x < 304; x += 9) { c.moveTo(x, 28); c.lineTo(x + 9, 35) } c.stroke()
+  for (const x of [70, 120, 240, 290]) { shadowed(c, () => { rr(c, x - 6, 36, 12, 10, 3); c.fillStyle = '#0b0b0d'; c.fill() }, 3); c.fillStyle = radial(c, x, 44, 0, 4, [[0, '#fff3d6'], [1, css(p.accent, 0.4)]]); c.beginPath(); c.arc(x, 44, 3, 0, TAU); c.fill() }
+  blinder(c, 40, 54, 22); blinder(c, 298, 54, 22)
+  // The neon sign of the collective, tilted on the back wall.
+  neonText(c, 164, 50, 'DANZCOLLECTIVE', p.accent, 12, -4, F.label)
+  // DJ booth: two decks and a mixer with teal screens.
+  shadowed(c, () => { rr(c, 102, 62, 124, 32, 4); c.fillStyle = linear(c, 0, 62, 0, 94, [[0, '#1c1c22'], [1, '#07070a']]); c.fill() }, 8)
+  for (const x of [124, 204]) {
+    c.fillStyle = radial(c, x, 78, 2, 12, [[0, '#2c2f36'], [0.8, '#0c0d10'], [1, '#3a3d45']]); c.beginPath(); c.arc(x, 78, 11, 0, TAU); c.fill()
+    glow(c, p.accent2, 6, () => { c.strokeStyle = css(p.accent2, 0.9); c.lineWidth = 1.2; c.beginPath(); c.arc(x, 78, 11, 0, TAU); c.stroke() })
+    c.fillStyle = css(p.accent2, 0.5); c.beginPath(); c.arc(x, 78, 3, 0, TAU); c.fill()
   }
-  container(12, 318, 26, 52, 0x8a2a1e); container(12, 372, 26, 52, 0x1e5a8a)
-  printText(c, 25, 344, 'DANZ', 0xffffff, 6, -90)
-  // Hazard stripes painted on the floor.
-  const hazard = (x: number, y: number, w: number) => {
-    c.save(); c.beginPath(); c.rect(x, y, w, 6); c.clip(); c.fillStyle = '#121212'; c.fillRect(x, y, w, 6)
-    for (let k = -6; k < w; k += 8) { c.fillStyle = css(p.accent3, 0.9); c.beginPath(); c.moveTo(x + k, y + 6); c.lineTo(x + k + 4, y); c.lineTo(x + k + 8, y); c.lineTo(x + k + 4, y + 6); c.closePath(); c.fill() }
-    c.fillStyle = 'rgba(0,0,0,0.25)'; for (let i = 0; i < w; i += 3) c.fillRect(x + i + rnd() * 2, y + rnd() * 6, 1, 1)
-    c.restore()
+  glow(c, p.accent2, 6, () => { c.fillStyle = linear(c, 146, 66, 182, 74, [[0, css(p.accent2, 0.8)], [1, css(0x0a6f7a)]]); c.fillRect(146, 66, 36, 9) })
+  for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) { c.fillStyle = (k + j) % 3 ? '#3a3d45' : css(p.accent, 0.9); c.beginPath(); c.arc(150 + k * 9, 81 + j * 4.5, 1.3, 0, TAU); c.fill() }
+  // Paper lanterns hanging along the sides.
+  lantern(c, 92, 236, 12, 18); lantern(c, 92, 300, 10, 15); lantern(c, 286, 380, 12, 18)
+  // The drum (centre lock): hide, rim and rope tension.
+  if (def.layout.saucer) {
+    const { x, y } = def.layout.saucer
+    shadowed(c, () => { c.fillStyle = radial(c, x - 4, y - 4, 2, 26, [[0, '#e9d3a8'], [0.7, '#b08a5a'], [1, '#5a3a1a']]); c.beginPath(); c.arc(x, y, 24, 0, TAU); c.fill() }, 7)
+    c.strokeStyle = '#2a1608'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 23, 0, TAU); c.stroke()
+    c.strokeStyle = 'rgba(240,220,180,0.8)'; c.lineWidth = 0.9
+    for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, b = (k + 0.5) / 16 * TAU; c.beginPath(); c.moveTo(x + Math.cos(a) * 23, y + Math.sin(a) * 23); c.lineTo(x + Math.cos(b) * 16, y + Math.sin(b) * 16); c.stroke() }
+    printText(c, x, y + 34, 'TAMBOR', p.accent3, 7)
   }
-  hazard(96, 548, 40); hazard(196, 548, 40); hazard(110, 590, 110)
-  // Pallets.
-  for (const y of [330, 350]) { shadowed(c, () => wood(c, 262, y, 22, 14, 0x8a6236, y, false), 3); c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(262, y + 4.5, 22, 1); c.fillRect(262, y + 9, 22, 1) }
-  // Ramp mouth marking.
-  c.fillStyle = linear(c, 0, 334, 0, 352, [[0, css(p.accent, 0.5)], [1, css(p.accent, 0.08)]]); c.beginPath(); c.moveTo(104, 352); c.lineTo(132, 352); c.lineTo(118, 334); c.closePath(); c.fill()
-  for (let k = 0; k < 3; k++) arrowLens(c, 118, 380 - k * 10, 14, 8, p.accent)
-  printText(c, 118, 396, 'RAMPA', p.accent, 7); printText(c, 25, 302, 'MUELLE 3', p.accent3, 6); printText(c, 273, 322, 'CARGA', p.accent3, 6)
-  neonText(c, 164, 480, 'LA NAVE', p.accent, 28, -5)
-  printText(c, 164, 505, 'POLÍGONO · HASTA EL AMANECER', p.accent2, 6)
+  // Thunder bolts leading to the RAYO ramp mouth.
+  const R = def.layout.ramp
+  if (R) {
+    const [mx, my] = R.path[0]
+    c.fillStyle = linear(c, 0, my, 0, my + 18, [[0, css(p.accent, 0.5)], [1, css(p.accent, 0.08)]]); c.beginPath(); c.moveTo(mx - 14, my + 18); c.lineTo(mx + 14, my + 18); c.lineTo(mx, my); c.closePath(); c.fill()
+    for (let k = 0; k < 3; k++) bolt(c, mx, my + 52 - k * 13, 6 + k, 0.15, [p.accent3, p.accent, 0xff2a0a][k])
+    printText(c, mx, my + 70, 'RAYO', p.accent3, 8)
+  }
+  neonText(c, 164, 486, 'SHANGÓ', p.accent, 30, -5)
+  printText(c, 164, 510, 'FUEGO · TRUENO · TAMBOR', p.accent2, 6)
 }
 
 function paintJokano(c: C, def: TableDef) {
@@ -537,9 +571,9 @@ export function paintPlayfield(def: TableDef): HTMLCanvasElement {
   c.scale(S, S)
   if (def.id === 'antro') paintAntro(c, def)
   else if (def.id === 'amazonia') paintAmazonia(c, def)
-  else if (def.id === 'nave') paintNave(c, def)
+  else if (def.id === 'shango') paintShango(c, def)
   else paintJokano(c, def)
-  if (def.id === 'antro' || def.id === 'amazonia') proArt(c, def)
+  if (def.id === 'antro' || def.id === 'amazonia' || def.id === 'shango') proArt(c, def)
   contactShadows(c, def)
   inserts(c, def)
   crowd(c, def.palette.accent, def.order * 7 + 3)

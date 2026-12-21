@@ -3,7 +3,7 @@
  * Pure data, no Phaser: the cabinet (frame, flippers, slings, outlanes, plunger, loop and ramp lanes) is shared,
  * and each table brings its own toys, colours, words and difficulty. Tables and art are original.
  */
-export type TableId = 'antro' | 'amazonia' | 'nave' | 'jokano'
+export type TableId = 'antro' | 'amazonia' | 'shango' | 'jokano'
 
 export type TableText = {
   /** Three stand-up targets at the top; completing them lights the Super Jackpot. */
@@ -173,16 +173,21 @@ export const TABLES: TableDef[] = [
     palette: { base: 0x0b0a0e, floor: 0x141218, accent: 0xff3fae, accent2: 0xff7a1a, accent3: 0xb6ff2e, rail: 0x34323a, css: '#b6ff2e' },
   },
   {
-    id: 'nave', order: 3, draft: true, name: 'LA NAVE', venue: 'Nave industrial', city: 'Sala provisional',
-    tagline: 'Rave en una nave: hormigón, contenedores, pantalla LED y una rampa elevada de alambre.',
-    story: 'Tercera sala, provisional hasta que el colectivo elija la real: una nave de polígono con contenedores, truss de estrobos y una pared LED. La gran novedad es la RAMPA ELEVADA: sube la bola por la boca de la izquierda, da la vuelta por encima de la mesa y baja a tu flipper derecho. Enciende N-A-V y desata la RAVE TOTAL.',
-    text: { letters: ['N', 'A', 'V'], mode: 'RAVE TOTAL', first: 'BOLA 1 · Se sube la persiana.', save: 'BALL SAVE. La nave te devuelve.', idle: 'Tira del lanzador. Arranca el generador.', saucer: '', mover: 'EL SEGURATA' },
+    id: 'shango', order: 3, draft: true, name: 'SHANGÓ', venue: 'Sala Shangó', city: 'Sala del colectivo',
+    tagline: 'Luz naranja, cegadoras LED, faroles de papel y la cabina a reventar.',
+    story: 'Tercera sala, la más grande: el truss lleno de cabezas móviles naranjas, las cegadoras LED, los faroles de papel colgando y el letrero de DanzCollective encendido detrás de la cabina. Sube la bola por el RAYO, la rampa elevada que cruza toda la mesa; golpea el TAMBOR del centro para bloquear bolas y enciende S-H-G para desatar la TORMENTA DE FUEGO.',
+    text: { letters: ['S', 'H', 'G'], mode: 'TORMENTA DE FUEGO', first: 'BOLA 1 · Se enciende el naranja.', save: 'BALL SAVE. Shangó te devuelve.', idle: 'Tira del lanzador. Truena el bajo.', saucer: 'EL TAMBOR', mover: 'EL RAYO', wizard: 'EL TRUENO DE SHANGÓ', lanes: ['L', 'E', 'D'], sideNames: ['TRUENO', 'FUEGO'] },
     layout: {
-      pops: [{ x: 194, y: 232, r: 15 }, { x: 236, y: 262, r: 15 }, { x: 198, y: 292, r: 15 }],
+      // Three paper lanterns as bumpers, the drum in the centre as the lock, the drop bank on the left,
+      // the RAYO raised ramp from the centre-left over the top to the right flipper and a small flipper on the right.
+      pops: [{ x: 178, y: 226, r: 16 }, { x: 226, y: 240, r: 16 }, { x: 200, y: 282, r: 16 }],
       drops: { x: 48, y: 330, count: 4, dx: 0, dy: 24 },
-      letters: { xs: [112, 162, 212], y: 150 },
-      posts: [{ x: 164, y: 372, r: 5 }],
-      guides: [[96, 352, 104, 338], [140, 352, 132, 338]],
+      letters: { xs: [112, 162, 212], y: 160 },
+      posts: [{ x: 214, y: 392, r: 5 }],
+      guides: [[90, 358, 103, 338], [146, 358, 133, 338]],
+      saucer: { x: 164, y: 346, kick: { x: 3, y: -12 } },
+      miniFlipper: { x: 252, y: 432, side: -1, len: 42 },
+      topLanes: { xs: [112, 162, 212], y: 112 },
       ramp: {
         path: [[118, 334], [117, 290], [116, 240], [120, 190], [136, 146], [168, 116], [214, 108], [256, 124], [286, 160], [300, 214], [302, 280], [298, 346], [288, 404], [276, 444]],
         height: 30,
@@ -190,16 +195,16 @@ export const TABLES: TableDef[] = [
       },
       gravity: 1.6,
     },
-    bpm: 136,
+    bpm: 128,
     missions: [
-      { key: 'skyramps', target: 3, label: 'Sube 3 veces la rampa elevada' },
-      { key: 'letterSets', target: 2, label: 'Enciende N-A-V dos veces' },
-      { key: 'banks', target: 2, label: 'Tumba 2 bancos de dianas' },
-      { key: 'ragesDone', target: 1, label: 'Completa la RAVE TOTAL' },
+      { key: 'skyramps', target: 3, label: 'Sube 3 veces por el RAYO' },
+      { key: 'saucers', target: 3, label: 'Toca 3 veces el TAMBOR' },
+      { key: 'letterSets', target: 2, label: 'Enciende S-H-G dos veces' },
+      { key: 'ragesDone', target: 1, label: 'Completa la TORMENTA DE FUEGO' },
     ],
     ranks: [400_000, 1_000_000, 2_500_000],
     unlock: { table: 'amazonia', rank: 1 },
-    palette: { base: 0x0b0c0f, floor: 0x1a1c20, accent: 0x00e5ff, accent2: 0xff2d55, accent3: 0xf5ff3a, rail: 0x3a3d44, css: '#00e5ff' },
+    palette: { base: 0x0d0706, floor: 0x1a0e09, accent: 0xff6a1a, accent2: 0x22d8d0, accent3: 0xffd27a, rail: 0x3d2a20, css: '#ff6a1a' },
   },
   {
     id: 'jokano', order: 9, draft: true, name: 'EL AFTER', venue: 'Mesa extra de Jokano', city: 'Afterparty',
