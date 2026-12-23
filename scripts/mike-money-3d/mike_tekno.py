@@ -19,7 +19,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 def arg(n, d=None): return ARGS[ARGS.index(n) + 1] if n in ARGS else d
 BLEND = arg('--blend'); OUT = arg('--out', '/tmp/mk3/frames'); SAMPLES = int(arg('--samples', '32'))
-HEAD = float(arg('--head', '1.5')); HEIGHT = float(arg('--height', '68')); OUTK = float(arg('--outline', '3.2'))
+# MM48: head x1.8 (was 1.5): a 3-heads-tall hero whose face reads on a phone.
+HEAD = float(arg('--head', '1.8')); HEIGHT = float(arg('--height', '68')); OUTK = float(arg('--outline', '3.2'))
 FRAMES = 8
 HX = float(arg('--hx', '-22')); HZ = float(arg('--hz', '-34'))
 CELL_W, CELL_H, FOOT_X, FOOT_Y = 80, 96, 40, 88
@@ -145,10 +146,30 @@ if STYLE == 'cool':
         for c in o.users_collection: c.objects.unlink(o)
         col.objects.link(o); o.parent = hr0; o.location = loc; return o
     for sx in (1, -1):
-        part(f'MM_lens_{sx}', (sx * 0.039, -0.090, 0.162), (0.078, 0.024, 0.050), lens, prim='sphere')
-        part(f'MM_glint_{sx}', (sx * 0.039 - 0.016, -0.1035, 0.174), (0.020, 0.003, 0.006), glint, outl=False, prim='sphere')
+        # MM48: bigger lenses with a bigger glint, his signature.
+        part(f'MM_lens_{sx}', (sx * 0.041, -0.092, 0.162), (0.090, 0.026, 0.060), lens, prim='sphere')
+        part(f'MM_glint_{sx}', (sx * 0.041 - 0.018, -0.1065, 0.177), (0.028, 0.003, 0.009), glint, outl=False, prim='sphere')
         part(f'MM_arm_{sx}', (sx * 0.084, -0.045, 0.168), (0.006, 0.09, 0.008), rim)
     part('MM_bridge', (0, -0.094, 0.171), (0.020, 0.008, 0.008), rim)
+    # MM48: a big gold bum bag worn across the hips, so Mike's outline is his own even in a crowd.
+    if '--no-pack' not in ARGS:
+        hz = (JJ['hipL'].z + JJ['hipR'].z) / 2 + 0.05
+        front = min((body.matrix_world @ v.co).y for v in body.data.vertices if abs((body.matrix_world @ v.co).z - hz) < 0.04)
+        bpy.ops.mesh.primitive_cube_add(size=1); pk = bpy.context.active_object; pk.name = 'MM_pack'
+        pk.scale = (0.25, 0.08, 0.12); bpy.ops.object.transform_apply(scale=True)
+        bev = pk.modifiers.new('Bevel', 'BEVEL'); bev.width = 0.025; bev.segments = 3
+        pk.data.materials.append(bpy.data.materials['TK_gold']); pk.data.materials.append(outline)
+        sd = pk.modifiers.new('Outline', 'SOLIDIFY'); sd.thickness = 0.006; sd.use_flip_normals = True; sd.material_offset = 1; sd.offset = 1
+        bpy.ops.object.shade_smooth()
+        for c in pk.users_collection: c.objects.unlink(pk)
+        col.objects.link(pk)
+        pk.location = ((JJ['hipL'].x + JJ['hipR'].x) / 2 + 0.02, front - 0.03, hz + 0.02); pk.rotation_euler = (0, math.radians(-8), 0)
+        zip_ = part('MM_zip', (0, 0, 0), (0.22, 0.004, 0.012), lens, outl=False); zip_.parent = None
+        bpy.context.view_layer.update()
+        zip_.location = pk.location + Vector((0, -0.043, 0.02)); zip_.rotation_euler = pk.rotation_euler
+        for o in (pk, zip_):
+            bpy.context.view_layer.update(); mw = o.matrix_world.copy()
+            o.parent = arm; o.parent_type = 'BONE'; o.parent_bone = 'pelvis'; bpy.context.view_layer.update(); o.matrix_world = mw
 
 # Height of the model in its guard rest pose.
 bpy.context.view_layer.update()

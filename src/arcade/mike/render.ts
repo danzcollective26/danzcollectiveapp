@@ -2,7 +2,7 @@ import { barrioName, inPark, MAP, PARKS, ROADS, ROAD_HALF, WALK, type Obstacle }
 import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
 import { PROPS, PROPS_PX_PER_UNIT, PROPS_URL } from './props3d.ts'
 import { carXY, makeStreet, stepStreet, type Car, type Pigeon, type Street } from './street.ts'
-import { bossesReady, bossSprite, castReady, castSprite, loadCast, reshirt, type BossSpriteName } from './sprites3d.ts'
+import { bossesReady, bossSprite, castReady, castSprite, loadCast, reshirt, type BossSpriteName, type CastName } from './sprites3d.ts'
 import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSprite, waterSprite, WALK_FRAMES, withScale, zombiSprite, type Sprite } from './sprites.ts'
 
 /**
@@ -78,7 +78,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   // Characters are baked at the exact screen density with their shadow, then copied 1:1: the cheapest draw there is.
   type Blit = { canvas: HTMLCanvasElement; ax: number; ay: number }
   const blits = new Map<string, Blit>()
-  let camX = 0, camY = 0, shX = 0, shY = 0, leadX = 0, leadY = 0, maxShot = 0
+  let camX = 0, camY = 0, shX = 0, shY = 0, leadX = 0, leadY = 0, maxShot = 0, aimA = Math.PI / 2, aimAt = -1e9, mdir = 2, hurtAt = -1e9, hurtA = 0, winAt = -1e9
   const near: { x: number; y: number; color: string }[] = []
   function blitFor(key: string, k: number, flip: boolean, shadowR: number, build: () => Sprite): Blit {
     const full = `${key}|${flip ? 1 : 0}`
@@ -345,7 +345,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.4, color: e.color ?? '#ffd23f', r: e.r ?? 60 })
         if (!reduced) for (let i = 0; i < 10; i++) particle('spark', e.x, e.y, 320, 0.3, 2.5, e.color ?? '#ffd23f')
       }
-      if (e.type === 'hurt' && !reduced) shake = 0.18
+      if (e.type === 'hurt') { hurtAt = performance.now(); hurtA = Math.atan2(g0y - e.y, g0x - e.x); if (!reduced) shake = 0.18 }
+      if (e.type === 'win') winAt = performance.now()
       if (e.type === 'drop') {
         fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: reduced ? 0.25 : 0.6, color: '#ffd23f', r: 0 })
         if (!reduced) {
@@ -421,7 +422,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     near.length = 0
     for (const l of lamps) if (inView(l.x, l.y, 240)) near.push(l)
     const light = (x: number, y: number, r: number, color: string, glow = 0.35) => { if (lights.length < MAX_LIGHTS && inView(x, y, r)) lights.push({ x, y, r, color, glow }) }
-    for (const s of g.shots) if (s.id > maxShot) { maxShot = s.id; if (s.from === 'mike' && !reduced && (s.kind === 'billete' || s.kind === 'moneda')) { particle('spark', s.x, s.y, 160, 0.16, 2, '#ffe27a', Math.atan2(s.vy, s.vx) + (Math.random() - 0.5)); light(s.x, s.y, 40, '#ffe27a', 0.3) } }
+    for (const s of g.shots) if (s.id > maxShot) { maxShot = s.id; if (s.from === 'mike' && s.kind === 'billete') { aimA = Math.atan2(s.vy, s.vx); aimAt = now } if (s.from === 'mike' && !reduced && (s.kind === 'billete' || s.kind === 'moneda')) { particle('spark', s.x, s.y, 160, 0.16, 2, '#ffe27a', Math.atan2(s.vy, s.vx) + (Math.random() - 0.5)); light(s.x, s.y, 40, '#ffe27a', 0.3) } }
 
     if (groundDirty || cx < gx0 || cy < gy0 || cx + vw > gx0 + gw || cy + vh > gy0 + gh) bakeGround(g, cx, cy, vw, vh)
     {
@@ -1328,6 +1329,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     }
   }
 
+  // Sector 0 is screen-right, counting clockwise (screen y points down): E, SE, S, SW, W, NW, N, NE.
+  const MIKE_DIRS: [CastName, CastName, boolean][] = [['mike', 'mikeidlee', false], ['mikese', 'mikeidlese', false], ['mikes', 'mikeidle', false], ['mikese', 'mikeidlese', true], ['mike', 'mikeidlee', true], ['mikene', 'mikeidlene', true], ['miken', 'mikeidlen', false], ['mikene', 'mikeidlene', false]]
+  const dir8 = (a: number) => ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8
   function mike(g: Game, anim: number, now: number, light: (x: number, y: number, r: number, color: string, glow?: number) => void) {
     const m = g.mike, moving = Math.hypot(g.input.x, g.input.y) > 0.1 && g.phase === 'playing' && m.rooted <= 0
     const frame = moving && !reduced ? Math.floor(now / 62) % WALK_FRAMES : 0
@@ -1347,9 +1351,24 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const ready = face.complete && face.naturalWidth > 0
     // Standing still: the 3D Mike breathes and faces the camera instead of freezing mid-stride.
     const idle = !moving && castReady(), idleFrame = reduced ? 0 : Math.floor(now / 190) % WALK_FRAMES
-    const mb = idle ? blitFor(`mi|${idleFrame}`, 0.8 * CHAR, m.face < 0, 18, () => castSprite('mikeidle', idleFrame, 1.18)!)
-      : blitFor(`m|${frame}|${ready ? 1 : 0}|${castReady() ? 3 : 2}`, 0.8 * CHAR, m.face < 0, 18, () => castSprite('mike', frame, 1.18) ?? mikeSprite(frame, ready ? face : null))
-    blitLit(mb, m.x, m.y + 14, 40); mikeBlit = mb
+    // MM48: Mike faces one of 8 directions: where he walks, or, standing still, where he last threw a bill.
+    if (moving) mdir = dir8(Math.atan2(g.input.y, g.input.x))
+    else if (now - aimAt < 1200) mdir = dir8(aimA)
+    if (now - winAt < 4000) mdir = 2 // victory: he turns to the camera
+    const [walkRow, idleRow, flip] = MIKE_DIRS[mdir]
+    // MM48 body language, drawn only: a 120 ms lean into every bill he throws, a 250 ms knock back
+    // with a red flash when hit, and a little hop of joy after a win.
+    let ox = 0, oy = 0
+    if (!reduced) {
+      const kt = (now - aimAt) / 120; if (kt < 1) { ox += Math.cos(aimA) * 3 * (1 - kt); oy += Math.sin(aimA) * 3 * (1 - kt) }
+      const ht = (now - hurtAt) / 250; if (ht < 1) { ox += Math.cos(hurtA) * 5 * (1 - ht); oy += Math.sin(hurtA) * 5 * (1 - ht) }
+      const wt = (now - winAt) / 1000; if (wt < 3) oy -= Math.abs(Math.sin(wt * Math.PI * 2)) * 10
+    }
+    const mb = !castReady() ? blitFor(`m|${frame}|${ready ? 1 : 0}|2`, 0.8 * CHAR, m.face < 0, 18, () => mikeSprite(frame, ready ? face : null))
+      : idle ? blitFor(`mi|${idleRow}|${idleFrame}`, 0.8 * CHAR, flip, 18, () => castSprite(idleRow, idleFrame, 1.18)!)
+      : blitFor(`m|${walkRow}|${frame}`, 0.8 * CHAR, flip, 18, () => castSprite(walkRow, frame, 1.18)!)
+    blitLit(mb, m.x + ox, m.y + 14 + oy, 40); mikeBlit = mb
+    if (now - hurtAt < 160) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; blit({ canvas: tinted(mb, '#ff4d5e'), ax: mb.ax, ay: mb.ay }, m.x + ox, m.y + 14 + oy); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over' }
     ctx.globalAlpha = 1
     light(m.x, m.y, 330, '#ffe7a8', 0.18)
     if (m.rooted > 0) { floatText('POSANDO', m.x, m.y - 56, 16, '#ffffff') }

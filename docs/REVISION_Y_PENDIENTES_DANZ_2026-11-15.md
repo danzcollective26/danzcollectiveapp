@@ -1435,3 +1435,15 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** los edificios tapan más calle por detrás (por eso se ajusta la transparencia); el atlas de objetos pasa de 1024×3103 a 1024×3572.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, partida automática sin ralentizar: 57/57 fps. Capturas en las dos ciudades. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM47.
+
+### MM48 · MIKE&MONEY · el protagonista según el experto (24/12/2026)
+- **Petición:** «Dile al experto que como haría al protagonista» y, tras su propuesta, «Si».
+- **Antes:** Mike solo miraba a izquierda o derecha (un giro en espejo) y de frente cuando estaba quieto; disparar o recibir un golpe no se notaba en su cuerpo; su figura era la de un chico con sudadera morada sin nada propio.
+- **Cambio:**
+  - 8 direcciones: nuevos renders de Blender sobre el modelo del usuario (de frente, diagonal, de lado, diagonal de espaldas y de espaldas, andando y en reposo; las otras tres son espejo). Camina mirando hacia donde va y, parado, se gira hacia donde lanza los billetes. Atlas `cast-3d-v9.webp` (1536×4830, 836 KB).
+  - Cabeza ×1,8 (antes ×1,5), gafas de sol más grandes con más brillo y una riñonera dorada grande a la cintura como objeto propio.
+  - Lenguaje corporal (solo dibujo): se inclina 120 ms hacia cada billete que lanza, retrocede con un destello rojo al recibir un golpe y da saltitos de cara a la cámara al ganar. Con movimiento reducido no hay inclinación ni saltos.
+- **No hecho:** un gesto real del brazo al lanzar y las animaciones de reposo con chulería (contar billetes, ajustarse las gafas), porque necesitan poses nuevas del esqueleto en Blender. Quedan como siguiente paso.
+- **Riesgos:** el atlas del reparto pasa de unos 500 KB a 836 KB.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, partida automática sin ralentizar (58/57 fps, 0 errores), capturas de las 8 direcciones. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM48.

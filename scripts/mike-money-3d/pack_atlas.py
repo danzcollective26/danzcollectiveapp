@@ -1,6 +1,6 @@
 """Packs the rendered frames into WebP atlases: a row per character, one frame per column.
 
-  python3 pack_atlas.py            cast  (/tmp/mm3d/frames24 -> cast-3d-v8.webp, 8 frames, 192x230 cells, 2.4 px per unit)
+  python3 pack_atlas.py            cast  (/tmp/mm3d/frames24 -> cast-3d-v9.webp, 8 frames, 192x230 cells, 2.4 px per unit)
   python3 pack_atlas.py --bosses   bosses (/tmp/mm3d/bosses32 -> bosses-3d-v4.webp, 4 frames, 512x410 cells, 3.2 px per unit)
 """
 import os, sys
@@ -11,7 +11,9 @@ from grade import grade, ink_outline
 HERE = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(HERE, '../../public/arcade/mike-money')
 # Keep these orders in sync with CAST_ROWS and BOSS_ROWS in src/arcade/mike/sprites3d.ts.
-CAST = ['mike', 'guarda', 'pesado', 'prestame', 'selfi', 'patinete', 'guia', 'excursion', 'mochila', 'foto', 'timbre', 'taichi', 'mikeidle']
+CAST = ['mike', 'guarda', 'pesado', 'prestame', 'selfi', 'patinete', 'guia', 'excursion', 'mochila', 'foto', 'timbre', 'taichi', 'mikeidle',
+        # MM48: Mike in 8 directions (S, SE, NE, N walks; SE, E, NE, N idles; W, SW, NW are mirrors).
+        'mikes', 'mikese', 'mikene', 'miken', 'mikeidlese', 'mikeidlee', 'mikeidlene', 'mikeidlen']
 BOSSES = ['tapon', 'tapon-rojo', 'dragon', 'seg-a', 'seg-b']
 
 
@@ -39,4 +41,4 @@ if '--bosses' in sys.argv:
     pack('/tmp/mm3d/bosses32', BOSSES, 4, os.path.join(PUBLIC, 'bosses-3d-v4.webp'), ink=4)
 else:
     # MM36: rendered at 2.4 px per unit (1.5x the old 1.6) with a 3 px ink line to keep the same look.
-    pack('/tmp/mm3d/frames24', CAST, 8, os.path.join(PUBLIC, 'cast-3d-v8.webp'), ink=3)
+    pack('/tmp/mm3d/frames24', CAST, 8, os.path.join(PUBLIC, 'cast-3d-v9.webp'), ink=3)
