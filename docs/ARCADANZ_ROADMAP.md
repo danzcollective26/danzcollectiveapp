@@ -333,3 +333,17 @@ PR 152 publicado en `main` el 20/12 con las migraciones de claxon y fantasmas ap
 - **Resumen de carrera** en resultados: mejor vuelta, turbos de derrape, chispa morada, adelantamientos, segundos de rebufo y objetos.
 - **Vibración** en Android para golpes, charcos, ondas, salida perfecta, turbos y victoria; interruptor VIBRACIÓN en AJUSTES (solo si el navegador la admite). Nunca en DUELO.
 - Pruebas: `npm test` 437/437, build, Playwright kart, kart-camera y menús 45/45. Sin prueba en teléfono físico, sin medir FPS ni vibración real.
+
+## TEKNO K.O. — rehecho por completo, 24/12 (PR nueva, sin mergear)
+
+Petición: analizar cada juego por separado y rehacerlo si se le puede dar «una revolución de verdad a nivel gráfico o de jugabilidad». Se mantienen los 12 personajes, sus nombres y el motor determinista.
+
+- **Qué fallaba** (medido, 72 combates por estrategia contra DIFÍCIL): repetir FUERTE ganaba el 72 %, repetir GOLPE el 65 % y el gancho antiaéreo el 67 %. Los luchadores eran un retrato recortado y el marcador chocaba con el cartel y la pausa.
+- **Combate**: barra de GUARDIA que se rompe si solo bloqueas; CORTE (atrás justo antes del impacto) que deja vendido al rival; ¡A LA CONTRA! si pillas al otro atacando; carrera y paso atrás con doble toque; escape de agarres; encadenados GOLPE, FUERTE o BARRIDO, ESPECIAL, DROP. Repetir el mismo golpe («MUY VISTO») hace menos daño y deja más vendido.
+- **CPU**: bloquea lo que ve con retardo humano, aprende si repites, castiga los fallos y remata encadenados. Repetir cualquiera de las ocho estrategias pierde siempre contra DIFÍCIL (0 de 72 cada una). En FÁCIL sigue funcionando y en NORMAL gana sobre todo el salto con golpe (63 %).
+- **Equilibrio**: cada luchador gana entre el 40 y el 60 % de sus combates CPU contra CPU en NORMAL y DIFÍCIL.
+- **Gráficos**: las 72 poses dibujadas de la PR 147, deformadas en malla para respirar, encajar golpes, caer y levantarse; borde de luz por jugador, estelas, reflejos, cámara que acerca y aleja, dos escenarios con capas de profundidad (LA PISTA y EL ESTUDIO). La resolución baja sola si el móvil no llega.
+- **Marcador y mandos**: vida con rastro de daño, guardia y HYPE; pausa abajo en el centro; botones mayores en vertical. Arreglado: el joystick salía como un círculo negro al entrar directo al juego.
+- **Sonido**: base techno a 120 BPM sintetizada, a compás del motor.
+- Pruebas: build, `npm test` 514/514, Playwright clash 9/9 y PWA; auditoría emulada en Pixel 7 vertical y horizontal sin desbordes ni errores. Sin prueba en teléfono físico. El navegador de pruebas no tiene GPU (unos 29 FPS dibujando por software tras bajar la resolución, frente a 59 de la versión anterior), así que la fluidez real está por comprobar.
+- Pendiente de decidir: más poses dibujadas por luchador, escenario propio para el jefe MONOLITO, modo ARCADE con los 12 rivales seguidos, combos guiados en ENTRENAMIENTO.

@@ -58,7 +58,9 @@ Reglas:
 | --- | --- | --- |
 | Duelos extra: shuffleboard «desliza la copa», basket, hundir la flota, 4 en raya | Propuesta DU01, 08/12 | Después del primer pack de DANZ DUELOS |
 | Dardos «La diana del garito» | Propuesta DU01, 08/12 | Cuarto en el orden de duelos |
-| Poses dibujadas por luchador (animación real) en TEKNO K.O. | 08/12 | Limitado por la cuota gratuita de imágenes |
+| Más poses dibujadas por luchador en TEKNO K.O. (golpe recibido, caída, victoria) | 08/12 | Seis por luchador ya en uso (PR 147); el resto se consigue deformando el dibujo |
+| Cuarto botón BARRIDO en TEKNO K.O. | PR 147 | Apartado el 24/12: tres botones caben mejor en el móvil y abajo + GOLPE ya barre |
+| Modo ARCADE de TEKNO K.O.: los 12 rivales seguidos con MONOLITO de jefe final | 24/12 | Propuesta tras rehacer el combate |
 | QR artísticos | Decisión del propietario | Aplazados hasta que se pidan (ver AGENTS.md) |
 | DANZ Idle Studio | Concepto previo | Independiente; sin prioridad actual |
 
