@@ -1,5 +1,6 @@
 import GameSurface from './GameSurface'
 import GrooveDestruction from './GrooveDestruction'
+import { lazy, Suspense } from 'react'
 import ArcadeLaunch from './ArcadeLaunch'
 import SelectionReel from './SelectionReel'
 import { useMusicAccess } from '../music/useMusicAccess'
@@ -12,6 +13,9 @@ import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from 
 import GrooveCalibration from './GrooveCalibration'
 import ScratchTutorial, { scratchTutorialSeen } from './ScratchTutorial'
 import './groove.css'
+
+// VINYL CUT in 3D is the main mode; the 60-second Vinyl Cut below is kept as ARCADE RETRO.
+const GrooveNight = lazy(() => import('./groovenight/GrooveNight'))
 
 const Vinyl = memo(function Vinyl({ layer, radius = 56, special = 'normal' }: { layer: number; radius?: number; special?: GrooveSpecial }) {
   // G3D-B: full Blender-rendered records (grooves, glossy rim, coloured label with the DANZ flower). Used when WebGL is unavailable.
@@ -169,6 +173,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const musicElement = useRef<HTMLAudioElement>(null)
   const music = useRef<GrooveMusic | null>(null)
   const [destructionOpen,setDestructionOpen]=useState(false)
+  const [nightOpen, setNightOpen] = useState(false)
   const current = useRef(game)
   const [record, setRecord] = useState(() => readGrooveRecord('cut', musicId))
   const [muted, setMuted] = useState(() => { try { return localStorage.getItem('danz-groove-muted') === 'true' } catch { return false } })
@@ -209,9 +214,9 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   useEffect(() => { if (autoEnter) screen.enter() }, [autoEnter])
   const wasImmersive = useRef(false)
   useEffect(() => {
-    if (autoEnter && wasImmersive.current && !screen.active && !destructionOpen) onBack()
+    if (autoEnter && wasImmersive.current && !screen.active && !destructionOpen && !nightOpen) onBack()
     wasImmersive.current = screen.active
-  }, [screen.active, destructionOpen])
+  }, [screen.active, destructionOpen, nightOpen])
   const ended = game.status === 'over' || game.status === 'complete'
   const running = game.status === 'playing'
   const stage = grooveStage(game.elapsed)
@@ -223,7 +228,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   }, [multicut, preferences.effects])
   // Rebuilt when Destrucción closes: the play area remounts, so the old canvas would be detached.
   useEffect(() => {
-    if (destructionOpen || !playArea.current) return
+    if (destructionOpen || nightOpen || !playArea.current) return
     let cancelled = false
     const host = playArea.current, lite = preferences.effects === 'lite'
     void import('./groove3d').then(({ createGrooveScene }) => {
@@ -234,7 +239,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
       created.render(current.current, calm)
     }).catch(() => setThreeD(false))
     return () => { cancelled = true; scene3d.current?.dispose(); scene3d.current = null; setThreeD(false) }
-  }, [preferences.effects, destructionOpen])
+  }, [preferences.effects, destructionOpen, nightOpen])
   useEffect(() => { scene3d.current?.render(game, calm) }, [game, calm, threeD])
   useEffect(() => { setPreferences(previous => game.hits > previous.bestCuts ? { ...previous, bestCuts: game.hits } : previous) }, [game.hits])
   useEffect(() => { try { localStorage.setItem(GROOVE_PREFERENCES_KEY, JSON.stringify(preferences)) } catch { /* Local cosmetics are optional. */ } }, [preferences])
@@ -440,10 +445,11 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     {musicAccess.status === 'error' && <button type="button" onClick={musicAccess.prepare}>REINTENTAR MÚSICA</button>}
     <button type="button" onClick={() => chooseMusic('practice')}>USAR ENSAYO</button>
   </div> : null
+  if (nightOpen) return <Suspense fallback={<p className="arcade-loading" role="status">Montando la cabina…</p>}><GrooveNight music={musicId} latency={preferences.latency} calm={preferences.effects === 'lite'} onBack={() => { screen.enter(); setNightOpen(false) }} onRetro={() => { chooseMode('cut'); screen.enter(); setNightOpen(false) }}/></Suspense>
   if(destructionOpen)return <GrooveDestruction onBack={()=>{screen.enter();setDestructionOpen(false)}}/>
   return <section className="content inner-page gn-page" aria-label="GROOVE NINJA">
     <button type="button" className="back" onClick={onBack}>← VOLVER A ARCADANZ</button>
-    <div className="gn-mode-picker" role="group" aria-label="Modo de Groove Ninja"><button type="button" aria-pressed={game.mode === 'cut'} onClick={() => chooseMode('cut')}><strong>VINYL CUT</strong><small>CORTES AL VUELO</small></button><button type="button" aria-pressed={game.mode === 'scratch'} onClick={() => chooseMode('scratch')}><strong>SCRATCH SESSION</strong><small>PATRONES AL RITMO</small></button><button type="button" className="gn-destruction-launch" onClick={()=>{pause();screen.leave();setDestructionOpen(true)}}><strong>DESTRUCCIÓN ✹</strong><small>8 ARMAS · VINILOS AL VUELO</small></button></div>
+    <div className="gn-mode-picker" role="group" aria-label="Modo de Groove Ninja"><button type="button" onClick={() => { pause(); screen.leave(); setNightOpen(true) }}><strong>VINYL CUT ↗</strong><small>NUEVO · EN 3D</small></button><button type="button" aria-pressed={game.mode === 'cut'} onClick={() => chooseMode('cut')}><strong>ARCADE RETRO</strong><small>60 SEGUNDOS</small></button><button type="button" aria-pressed={game.mode === 'scratch'} onClick={() => chooseMode('scratch')}><strong>SCRATCH SESSION</strong><small>PATRONES AL RITMO</small></button><button type="button" className="gn-destruction-launch" onClick={()=>{pause();screen.leave();setDestructionOpen(true)}}><strong>DESTRUCCIÓN ✹</strong><small>8 ARMAS · VINILOS AL VUELO</small></button></div>
     <div className="gn-intro">
       <div className="eyebrow">ARCADANZ / GAME 003 · PRIMERA SESIÓN</div>
       <h1 ref={heading} tabIndex={-1}>GROOVE<br/><em>NINJA.</em></h1>
@@ -454,7 +460,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     </div>
     <div ref={screen.panel} data-weapon={game.weapon} data-stage={stage} data-effects={preferences.effects} data-style={preferences.style} className={`gn-panel${screen.active ? ' gn-immersive' : ''}`} data-keys={keysUsed || undefined} data-learned={game.mode === 'scratch' && game.scratches >= 1 ? '' : undefined} data-status={game.status} data-mode={game.mode} data-elapsed={game.elapsed.toFixed(1)}>
       <audio ref={musicElement} className="gn-music-audio" preload="none" controlsList="nodownload noremoteplayback" hidden />
-      {screen.active && <ArcadeLaunch game="groove" mode={game.mode} running={running} onPlay={play} startDisabled={Boolean(song && musicAccess.status !== 'ready')} notice={musicNotice} onExit={()=>{screen.leave();onBack()}} onModeChange={chooseMode} onDestruction={()=>{pause();setDestructionOpen(true);screen.leave()}}><button type="button" className="outline-btn" onClick={toggleSound} aria-pressed={!muted}>{muted?'SONIDO OFF':'SONIDO ON'}</button><SelectionReel compact label="Música de Groove" choices={GROOVE_MUSIC_CHOICES} value={musicId} onChange={chooseMusic}/><p className="gn-music-note">Los temas necesitan sesión e Internet. Ensayo funciona sin conexión. Cambiar de tema inicia otra sesión.</p></ArcadeLaunch>}
+      {screen.active && <ArcadeLaunch game="groove" mode={game.mode} running={running} onPlay={play} startDisabled={Boolean(song && musicAccess.status !== 'ready')} notice={musicNotice} onExit={()=>{screen.leave();onBack()}} onModeChange={chooseMode} onNight={() => { pause(); setNightOpen(true); screen.leave() }} onDestruction={()=>{pause();setDestructionOpen(true);screen.leave()}}><button type="button" className="outline-btn" onClick={toggleSound} aria-pressed={!muted}>{muted?'SONIDO OFF':'SONIDO ON'}</button><SelectionReel compact label="Música de Groove" choices={GROOVE_MUSIC_CHOICES} value={musicId} onChange={chooseMusic}/><p className="gn-music-note">Los temas necesitan sesión e Internet. Ensayo funciona sin conexión. Cambiar de tema inicia otra sesión.</p></ArcadeLaunch>}
       <div className="gn-top"><span>GROOVE NINJA <small>{game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'}</small><small className="gn-track-name" aria-label="Música de la sesión" title={song?.artist} data-track={musicId}>{song?.title ?? 'ENSAYO'} · {Math.round(60_000 / game.beatMs)} BPM{muted ? ' · MUDO' : ''}</small></span>{screen.active && <button type="button" onClick={() => { screen.leave(); onBack() }} className="outline-btn">SALIR DEL JUEGO <span className="gn-arrow-sr">↗</span></button>}</div>
       <div className="gn-hud" aria-label="Marcador de Groove Ninja">
         <span className="gn-score"><i className="gn-hud-vinyl" aria-hidden="true"/><span>PUNTUACIÓN<strong key={game.score} className={game.score > 0 && running ? 'gn-score-bump' : undefined} data-testid="groove-score">{String(game.score).padStart(5, '0')}</strong></span></span>
