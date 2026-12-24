@@ -3,7 +3,7 @@
  * (no downloads) and then only moved, so depth, haze and light cost one textured quad each.
  * World units match the engine: 1 px of stage, y up from the fighters' floor line.
  */
-export type ClashStageName = 'pista' | 'estudio'
+export type ClashStageName = 'pista' | 'estudio' | 'puerta'
 export interface Layer {
   key: string
   /** 1 moves with the fighters, 0 stays with the camera. */
@@ -192,4 +192,5 @@ const studio: Layer[] = [
     },
   },
 ]
-export const LAYERS: Record<ClashStageName, Layer[]> = { pista: club, estudio: studio }
+/** The club door only exists in 3D; the retro stage falls back to the dance floor. */
+export const LAYERS: Record<Exclude<ClashStageName, 'puerta'>, Layer[]> = { pista: club, estudio: studio }

@@ -4,18 +4,31 @@ import { createClashAudio, type ClashAudio } from './audio'
 import { createCpu, cpuInput, dummyInput, DIFFICULTY_LABEL, type Cpu, type Difficulty, type DummyMode } from './ai'
 import { GUARD_MAX, HYPE_MAX, NO_INPUT, ROUND_FRAMES, createClash, stepClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
 import { FIGHTERS, FIGHTER_IDS, ROSTER, fighterArt, fighterFace, type FighterDef } from './fighters'
+import { ARCADE_KEY, ARCADE_STEPS, arcadeLadder, arcadeResult, climbOf, parseArcade, type ArcadeSave, type Rung } from './arcade'
+import { TRIALS, trackTrial, type TrialRun } from './trials'
+import type { ClashStageName } from './scenery'
+import type { ClashStage, ClashStageHooks } from './show'
 import { ClashButtons, ClashDirection, type ClashControlKind, type PadValue } from './ClashPad'
 import './clash.css'
 
-type Mode = 'cpu' | 'versus' | 'training'
+type Mode = 'arcade' | 'cpu' | 'versus' | 'training'
 type FighterId = FighterDef['id']
-interface Setup { mode: Mode; difficulty: Difficulty; fighters: [FighterId, FighterId]; controls: [ClashControlKind, ClashControlKind]; dummy: DummyMode; muted: boolean; stage: 'pista' | 'estudio' }
+interface Setup { mode: Mode; difficulty: Difficulty; fighters: [FighterId, FighterId]; controls: [ClashControlKind, ClashControlKind]; dummy: DummyMode; muted: boolean; stage: ClashStageName; /** 3D place, or the pixelated arcade look. */ look: '3d' | 'retro' }
+/** What is on right now: the menu choice, or the rung of the arcade ladder. */
+interface Bout { fighters: Setup['fighters']; difficulty: Difficulty; stage: ClashStageName; look: Setup['look']; rung: Rung | null; step: number }
 interface Held { x: Axis; y: Axis; a: boolean; b: boolean; c: boolean }
 
 const SETUP_KEY = 'danz-clash-setup-v1'
 const RECORD_KEY = 'danz-clash-record-v1'
-const DEFAULT_SETUP: Setup = { mode: 'cpu', difficulty: 'normal', fighters: ['chicharro', 'roncero'], controls: ['arrows', 'arrows'], dummy: 'quieto', muted: false, stage: 'pista' }
-const MODE_LABEL: Record<Mode, string> = { cpu: 'CONTRA LA MÁQUINA', versus: 'DUELO LOCAL', training: 'ENTRENAMIENTO' }
+const DEFAULT_SETUP: Setup = { mode: 'arcade', difficulty: 'normal', fighters: ['chicharro', 'roncero'], controls: ['arrows', 'arrows'], dummy: 'quieto', muted: false, stage: 'pista', look: '3d' }
+const MODE_LABEL: Record<Mode, string> = { arcade: 'ARCADE', cpu: 'CONTRA LA MÁQUINA', versus: 'DUELO LOCAL', training: 'ENTRENAMIENTO' }
+
+const DUMMY_LABEL: Record<DummyMode, string> = { quieto: 'SE QUEDA QUIETO', bloquea: 'BLOQUEA TODO', ataca: 'ATACA DESPACIO' }
+const STAGES: Record<ClashStageName, [string, string]> = {
+  pista: ['LA NOCHE', 'Noche DANZ: cabina, focos y público al ritmo.'],
+  estudio: ['EL ESTUDIO', 'El estudio: música, moda e impresión 3D.'],
+  puerta: ['LA PUERTA', 'La cola del club bajo la lluvia. Aquí espera el jefe.'],
+}
 
 export function parseClashSetup(raw: string | null): Setup {
   try {
@@ -24,17 +37,19 @@ export function parseClashSetup(raw: string | null): Setup {
     const fighter = (id: unknown, fallback: FighterId) => (FIGHTER_IDS as string[]).includes(id as string) ? id as FighterId : fallback
     const control = (c: unknown): ClashControlKind => c === 'joystick' ? 'joystick' : 'arrows'
     return {
-      mode: v.mode === 'versus' || v.mode === 'training' ? v.mode : 'cpu',
+      mode: v.mode === 'versus' || v.mode === 'training' || v.mode === 'cpu' ? v.mode : 'arcade',
       difficulty: v.difficulty === 'facil' || v.difficulty === 'dificil' ? v.difficulty : 'normal',
       fighters: [fighter(v.fighters?.[0], 'chicharro'), fighter(v.fighters?.[1], 'roncero')],
       controls: [control(v.controls?.[0]), control(v.controls?.[1])],
-      dummy: v.dummy === 'bloquea' ? 'bloquea' : 'quieto',
+      dummy: v.dummy === 'bloquea' || v.dummy === 'ataca' ? v.dummy : 'quieto',
       muted: v.muted === true,
-      stage: v.stage === 'estudio' ? 'estudio' : 'pista',
+      stage: v.stage === 'estudio' || v.stage === 'puerta' ? v.stage : 'pista',
+      look: v.look === 'retro' ? 'retro' : '3d',
     }
   } catch { return DEFAULT_SETUP }
 }
 const readSetup = () => { try { return parseClashSetup(localStorage.getItem(SETUP_KEY)) } catch { return DEFAULT_SETUP } }
+const readArcade = () => { try { return parseArcade(localStorage.getItem(ARCADE_KEY)) } catch { return parseArcade(null) } }
 const readRecord = (): { wins: number; losses: number } => { try { const v = JSON.parse(localStorage.getItem(RECORD_KEY) ?? 'null'); return { wins: Number(v?.wins) || 0, losses: Number(v?.losses) || 0 } } catch { return { wins: 0, losses: 0 } } }
 
 const KEYS: Record<string, [PlayerId, keyof Held, number]> = {
@@ -51,6 +66,11 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const [paused, setPaused] = useState(false)
   const [result, setResult] = useState<{ winner: PlayerId | 'draw'; text: string } | null>(null)
   const [record, setRecord] = useState(readRecord)
+  const [arcade, setArcade] = useState(readArcade)
+  const [bout, setBout] = useState<Bout | null>(null)
+  const boutRef = useRef<Bout | null>(null)
+  const [trial, setTrial] = useState<TrialRun>({ index: 0, lit: 0 })
+  const trialRef = useRef(trial)
   const [matchId, setMatchId] = useState(0)
   const [reduced] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
   const stage = useRef<HTMLDivElement>(null)
@@ -149,17 +169,28 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     const s = state.current; if (!s) return []
     const cfg = setupRef.current
     const p1 = inputFor(0)
-    const p2 = cfg.mode === 'versus' ? inputFor(1) : cfg.mode === 'training' ? dummyInput(s, 1, cfg.dummy) : cpu.current ? cpuInput(cpu.current, s) : { ...NO_INPUT }
+    const p2 = cfg.mode === 'versus' ? inputFor(1) : cfg.mode === 'training' ? dummyInput(s, 1, TRIALS[trialRef.current.index]?.steps[0].slot === 'cut' ? 'ataca' : cfg.dummy) : cpu.current ? cpuInput(cpu.current, s) : { ...NO_INPUT }
     stepClash(s, [p1, p2])
     const events = s.events
     audio.current?.events(events)
     updateHud(s, events)
+    if (cfg.mode === 'training') {
+      const next = trackTrial(trialRef.current, s)
+      if (next !== trialRef.current) { trialRef.current = next; setTrial(next) }
+    }
     const over = events.find(e => e.type === 'over')
     if (over && s.winner !== null) {
       const winner = s.winner
       const quote = winner === 'draw' ? 'Nadie cierra la pista hoy.' : FIGHTERS[s.fighters[winner].def].quotes.win
       const name = winner === 'draw' ? 'EMPATE' : `${FIGHTERS[s.fighters[winner].def].name} GANA`
       setResult({ winner, text: `${name} — «${quote}»` })
+      if (cfg.mode === 'arcade' && winner !== 'draw') {
+        setArcade(prev => {
+          const next = arcadeResult(prev, cfg.fighters[0], winner === 0)
+          try { localStorage.setItem(ARCADE_KEY, JSON.stringify(next)) } catch { /* The climb stays in memory. */ }
+          return next
+        })
+      }
       if (cfg.mode === 'cpu' && winner !== 'draw') {
         setRecord(prev => {
           const next = winner === 0 ? { ...prev, wins: prev.wins + 1 } : { ...prev, losses: prev.losses + 1 }
@@ -172,19 +203,22 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   }
   const tickRef = useRef(tick); tickRef.current = tick
 
-  // Engine + renderer lifetime: one Phaser game per match.
+  // Engine + renderer lifetime: one stage per match.
   useEffect(() => {
     if (screen !== 'fight' || !stage.current) return
-    const cfg = setupRef.current
-    state.current = createClash({ p1: cfg.fighters[0], p2: cfg.fighters[1], training: cfg.mode === 'training' })
-    cpu.current = cfg.mode === 'cpu' ? createCpu(1, cfg.difficulty, 0x5eed + matchId * 7919) : null
+    const cfg = boutRef.current!, mode = setupRef.current.mode
+    state.current = createClash({ p1: cfg.fighters[0], p2: cfg.fighters[1], training: mode === 'training' })
+    cpu.current = mode === 'cpu' || mode === 'arcade' ? createCpu(1, cfg.difficulty, 0x5eed + matchId * 7919) : null
     pausedRef.current = false; setPaused(false); setResult(null); releaseAll()
     let destroy: (() => void) | null = null, cancelled = false
-    void import('./render').then(({ createClashStage }) => {
-      if (cancelled || !stage.current) return
-      const handle = createClashStage(stage.current, { tick: () => tickRef.current(), read: () => state.current!, paused: () => pausedRef.current, reducedMotion: reduced, stage: cfg.stage })
+    const open = async (look: Setup['look'] | 'plain') => {
+      let handle: ClashStage | null = null
+      const hooks: ClashStageHooks = { tick: () => tickRef.current(), read: () => state.current!, paused: () => pausedRef.current, reducedMotion: reduced, stage: cfg.stage, lost: () => { destroy?.(); destroy = null; void open('plain') } }
+      if (look === '3d') { const { createStage3d } = await import('./stage3d'); if (cancelled || !stage.current) return; handle = createStage3d(stage.current, hooks) }
+      if (!handle) { const { createClashStage } = await import('./render'); if (cancelled || !stage.current) return; handle = createClashStage(stage.current, hooks, look === 'retro') }
       destroy = handle.destroy
-    })
+    }
+    void open(cfg.look)
     return () => { cancelled = true; destroy?.(); state.current = null; hudCache.current = null; releaseAll() }
   }, [screen, matchId, reduced, releaseAll])
 
@@ -216,8 +250,18 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     try { void (window.screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape')?.catch(() => undefined) } catch { /* Orientation lock is optional. */ }
     if (!audio.current) { audio.current = createClashAudio(); audio.current.setMuted(setup.muted) }
     audio.current.resume()
-    setMatchId(id => id + 1); setScreen('fight')
+    trialRef.current = { index: 0, lit: 0 }; setTrial(trialRef.current)
+    open(arcade); setScreen('fight')
   }
+  /** Fix who fights, where and how hard, and start. */
+  const open = (save: ArcadeSave) => {
+    const { step } = climbOf(save, setup.fighters[0]), rung = setup.mode === 'arcade' ? arcadeLadder(setup.fighters[0])[step] : null
+    const next: Bout = rung
+      ? { fighters: [setup.fighters[0], rung.rival], difficulty: rung.difficulty, stage: rung.stage, look: setup.look, rung, step }
+      : { fighters: setup.fighters, difficulty: setup.difficulty, stage: setup.stage, look: setup.look, rung: null, step: 0 }
+    boutRef.current = next; setBout(next); setMatchId(id => id + 1)
+  }
+  const skipTrial = () => { trialRef.current = { index: trialRef.current.index + 1, lit: 0 }; setTrial(trialRef.current) }
   const toMenu = () => { setScreen('menu'); setPaused(false); setResult(null); pausedRef.current = false }
   const setPad = (player: PlayerId) => (v: PadValue) => { touch.current[player].x = v.x; touch.current[player].y = v.y }
   const setButton = (player: PlayerId) => (button: 'a' | 'b' | 'c', held: boolean) => { touch.current[player][button] = held; if (held) latched.current[player].add(button) }
@@ -225,54 +269,66 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const pickFighter = (player: PlayerId, id: FighterId) => setSetup(prev => { const fighters = [...prev.fighters] as Setup['fighters']; fighters[player] = id; return { ...prev, fighters } })
   const pickControl = (player: PlayerId, kind: ClashControlKind) => setSetup(prev => { const controls = [...prev.controls] as Setup['controls']; controls[player] = kind; return { ...prev, controls } })
 
-  if (screen === 'menu') {
-    const rival = setup.mode === 'cpu' ? 'CPU' : setup.mode === 'training' ? 'SPARRING' : 'P2'
+  if (screen === 'menu' || !bout) {
+    const climbing = setup.mode === 'arcade'
+    const me = setup.fighters[0], ladder = arcadeLadder(me), climb = climbOf(arcade, me)
+    const pair: Setup['fighters'] = climbing ? [me, ladder[climb.step].rival] : setup.fighters
+    const side: PlayerId = climbing ? 0 : picking
+    const rival = climbing ? (ladder[climb.step].boss ? 'JEFE FINAL' : `RIVAL ${climb.step + 1} DE ${ARCADE_STEPS}`) : setup.mode === 'cpu' ? 'CPU' : setup.mode === 'training' ? 'SPARRING' : 'P2'
     return <section className="clash clash-menu" aria-label="TEKNO K.O.">
       <header className="clash-menu-head">
         <button type="button" className="clash-back" onClick={onBack}>← BIBLIOTECA</button>
-        <p className="clash-kicker">NUEVO / LUCHA · 12 DEL ESTUDIO</p>
+        <p className="clash-kicker">LUCHA · 12 DEL ESTUDIO</p>
         <h1>TEKNO <span>K.O.</span></h1>
         <p className="clash-sub">Lucha 1 contra 1 del estudio. Los 12 del estudio, todos listos para pelear.</p>
       </header>
       <div className="clash-menu-grid">
         <fieldset className="clash-field"><legend>MODO</legend>
-          {(['cpu', 'versus', 'training'] as Mode[]).map(m => <button key={m} type="button" aria-pressed={setup.mode === m} onClick={() => update({ mode: m })}>{MODE_LABEL[m]}</button>)}
+          {(['arcade', 'cpu', 'versus', 'training'] as Mode[]).map(m => <button key={m} type="button" aria-pressed={setup.mode === m} onClick={() => update({ mode: m })}>{MODE_LABEL[m]}</button>)}
+        </fieldset>
+        <fieldset className="clash-field clash-select"><legend>SELECCIONA LUCHADOR</legend>
+          <div className="clash-select-vs" aria-hidden="true">
+            {([0, 1] as PlayerId[]).map(player => { const f = FIGHTERS[pair[player]]; return <figure key={player} className={`clash-select-side clash-select-side-${player}`} style={{ '--c': f.color } as CSSProperties}>
+              <img src={fighterArt(f.id)} alt="" width={262} height={560} decoding="async" />
+              <figcaption><small>{player === 0 ? 'P1' : rival}</small>{f.name}</figcaption>
+            </figure> })}
+            <b className="clash-select-vs-mark">VS</b>
+          </div>
+          {climbing ? <ol className="clash-ladder" aria-label={`Escalera: combate ${climb.step + 1} de ${ARCADE_STEPS}`}>
+            {ladder.map((r, i) => <li key={r.rival} data-state={i < climb.step ? 'won' : i === climb.step ? 'next' : 'later'} data-boss={r.boss || undefined}><img src={fighterFace(r.rival)} alt={FIGHTERS[r.rival].name} width={96} height={96} decoding="async" /></li>)}
+          </ol> : <div className="clash-select-who" role="group" aria-label="Elegir luchador para">
+            {([0, 1] as PlayerId[]).map(player => <button key={player} type="button" aria-pressed={picking === player} onClick={() => setPicking(player)}>ELIGE {player === 0 ? 'P1' : rival}</button>)}
+          </div>}
+          <div className="clash-fighters">
+            {ROSTER.map(entry => {
+              if (!entry.id || !FIGHTER_IDS.includes(entry.id)) return <button key={entry.name} type="button" className="clash-fighter-locked" disabled aria-label={`${entry.name}: próximamente`}><i aria-hidden="true">?</i><strong>{entry.name}</strong></button>
+              const id = entry.id, f = FIGHTERS[id]
+              const tags = [setup.fighters[0] === id ? 'P1' : '', !climbing && setup.fighters[1] === id ? (setup.mode === 'cpu' ? 'CPU' : 'P2') : ''].filter(Boolean)
+              return <button key={id} type="button" aria-pressed={setup.fighters[side] === id} aria-label={`${f.name}, ${f.studio}${arcade.cleared[id] !== undefined ? ', ARCADE completado' : ''}`} style={{ '--c': f.color, '--a': f.accent } as CSSProperties} onClick={() => { pickFighter(side, id); if (!climbing && side === 0) setPicking(1) }}>
+                <img src={fighterFace(id)} alt="" width={96} height={96} decoding="async" /><strong>{f.name}</strong>
+                {arcade.cleared[id] !== undefined && <b className="clash-crown" title="ARCADE completado">★</b>}
+                {tags.length > 0 && <span className="clash-fighter-tags">{tags.map(t => <em key={t} data-tag={t}>{t}</em>)}</span>}
+              </button>
+            })}
+          </div>
+          {climbing && <small>{arcade.cleared[me] !== undefined ? `★ ARCADE completado con ${arcade.cleared[me]} continuaciones. ` : ''}{climb.continues > 0 ? `Continuaciones: ${climb.continues}. ` : ''}Cada luchador guarda su propia escalera.</small>}
+          <small>{FIGHTERS[setup.fighters[side]].studio} · Especial: {FIGHTERS[setup.fighters[side]].moves.special.name} · {FIGHTERS[setup.fighters[side]].moves.super.name}</small>
         </fieldset>
         {setup.mode === 'cpu' && <fieldset className="clash-field"><legend>DIFICULTAD</legend>
           {(['facil', 'normal', 'dificil'] as Difficulty[]).map(d => <button key={d} type="button" aria-pressed={setup.difficulty === d} onClick={() => update({ difficulty: d })}>{DIFFICULTY_LABEL[d]}</button>)}
           <small>Récord local contra la máquina: {record.wins} G · {record.losses} P</small>
         </fieldset>}
         {setup.mode === 'training' && <fieldset className="clash-field"><legend>SPARRING</legend>
-          {(['quieto', 'bloquea'] as DummyMode[]).map(d => <button key={d} type="button" aria-pressed={setup.dummy === d} onClick={() => update({ dummy: d })}>{d === 'quieto' ? 'SE QUEDA QUIETO' : 'BLOQUEA TODO'}</button>)}
-          <small>Vida y HYPE se recargan. Se ven las cajas de golpe.</small>
+          {(['quieto', 'bloquea', 'ataca'] as DummyMode[]).map(d => <button key={d} type="button" aria-pressed={setup.dummy === d} onClick={() => update({ dummy: d })}>{DUMMY_LABEL[d]}</button>)}
+          <small>{TRIALS.length} lecciones guiadas. Vida y HYPE se recargan y se ven las cajas de golpe.</small>
         </fieldset>}
-        <fieldset className="clash-field"><legend>ESCENARIO</legend>
-          {(['pista', 'estudio'] as const).map(st => <button key={st} type="button" aria-pressed={setup.stage === st} onClick={() => update({ stage: st })}>{st === 'pista' ? 'LA NOCHE' : 'EL ESTUDIO'}</button>)}
-          <small>{setup.stage === 'pista' ? 'Noche DANZ: cabina, focos y público al ritmo.' : 'El estudio: música, moda e impresión 3D.'}</small>
-        </fieldset>
-        <fieldset className="clash-field clash-select"><legend>SELECCIONA LUCHADOR</legend>
-          <div className="clash-select-vs" aria-hidden="true">
-            {([0, 1] as PlayerId[]).map(player => { const f = FIGHTERS[setup.fighters[player]]; return <figure key={player} className={`clash-select-side clash-select-side-${player}`} style={{ '--c': f.color } as CSSProperties}>
-              <img src={fighterArt(f.id)} alt="" width={262} height={560} decoding="async" />
-              <figcaption><small>{player === 0 ? 'P1' : rival}</small>{f.name}</figcaption>
-            </figure> })}
-            <b className="clash-select-vs-mark">VS</b>
-          </div>
-          <div className="clash-select-who" role="group" aria-label="Elegir luchador para">
-            {([0, 1] as PlayerId[]).map(player => <button key={player} type="button" aria-pressed={picking === player} onClick={() => setPicking(player)}>ELIGE {player === 0 ? 'P1' : rival}</button>)}
-          </div>
-          <div className="clash-fighters">
-            {ROSTER.map(entry => {
-              if (!entry.id || !FIGHTER_IDS.includes(entry.id)) return <button key={entry.name} type="button" className="clash-fighter-locked" disabled aria-label={`${entry.name}: próximamente`}><i aria-hidden="true">?</i><strong>{entry.name}</strong></button>
-              const id = entry.id, f = FIGHTERS[id]
-              const tags = [setup.fighters[0] === id ? 'P1' : '', setup.fighters[1] === id ? (setup.mode === 'cpu' ? 'CPU' : 'P2') : ''].filter(Boolean)
-              return <button key={id} type="button" aria-pressed={setup.fighters[picking] === id} aria-label={`${f.name}, ${f.studio}`} style={{ '--c': f.color, '--a': f.accent } as CSSProperties} onClick={() => { pickFighter(picking, id); if (picking === 0) setPicking(1) }}>
-                <img src={fighterFace(id)} alt="" width={96} height={96} decoding="async" /><strong>{f.name}</strong>
-                {tags.length > 0 && <span className="clash-fighter-tags">{tags.map(t => <em key={t} data-tag={t}>{t}</em>)}</span>}
-              </button>
-            })}
-          </div>
-          <small>{FIGHTERS[setup.fighters[picking]].studio} · Especial: {FIGHTERS[setup.fighters[picking]].moves.special.name} · {FIGHTERS[setup.fighters[picking]].moves.super.name}</small>
+        {!climbing && <fieldset className="clash-field"><legend>ESCENARIO</legend>
+          {(Object.keys(STAGES) as ClashStageName[]).map(st => <button key={st} type="button" aria-pressed={setup.stage === st} onClick={() => update({ stage: st })}>{STAGES[st][0]}</button>)}
+          <small>{STAGES[setup.stage][1]}</small>
+        </fieldset>}
+        <fieldset className="clash-field"><legend>ASPECTO</legend>
+          {(['3d', 'retro'] as const).map(look => <button key={look} type="button" aria-pressed={setup.look === look} onClick={() => update({ look })}>{look === '3d' ? '3D' : 'RETRO'}</button>)}
+          <small>{setup.look === '3d' ? 'Locales en 3D con focos, sombras y reflejos.' : 'Recreativa de los 90: dibujo plano y píxel gordo.'}</small>
         </fieldset>
         {([0, 1] as PlayerId[]).filter(p => p === 0 || setup.mode === 'versus').map(player => <fieldset key={`c${player}`} className="clash-field"><legend>CONTROL P{player + 1}</legend>
           {(['arrows', 'joystick'] as ClashControlKind[]).map(k => <button key={k} type="button" aria-pressed={setup.controls[player] === k} onClick={() => pickControl(player, k)}>{k === 'arrows' ? 'FLECHAS' : 'JOYSTICK'}</button>)}
@@ -294,7 +350,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
         </ul>
       </details>
       <div className="clash-menu-actions">
-        <button type="button" className="clash-go" onClick={start}>¡A PISTA! ↗</button>
+        <button type="button" className="clash-go" onClick={start}>¡A PISTA!{climbing && climb.step > 0 ? ` COMBATE ${climb.step + 1}` : ''} ↗</button>
         <button type="button" className="clash-mute" aria-pressed={setup.muted} onClick={() => update({ muted: !setup.muted })}>{setup.muted ? 'SONIDO: NO' : 'SONIDO: SÍ'}</button>
       </div>
       <p className="clash-note">Juego local: sin cuentas, sin clasificación y sin modo online. Tekno a 120 BPM sintetizado en el móvil.</p>
@@ -302,13 +358,16 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   }
 
   const versus = setup.mode === 'versus'
+  const cpuFight = setup.mode === 'cpu' || setup.mode === 'arcade'
+  const lesson = setup.mode === 'training' ? TRIALS[trial.index] : undefined
+  const won = result?.winner === 0, champion = Boolean(bout.rung?.boss && won)
   const active = !paused && !result
-  const names = setup.fighters.map(id => FIGHTERS[id].name)
+  const names = bout.fighters.map(id => FIGHTERS[id].name)
   return <section className={`clash clash-fight${versus ? ' clash-versus' : ''}`} aria-label={`TEKNO K.O. — ${MODE_LABEL[setup.mode]}`}>
     <div className="clash-stage" ref={stage} aria-hidden="true" />
     <div className="clash-hud" ref={hud}>
       {([0, 1] as PlayerId[]).map(i => <div key={i} className={`clash-side clash-side-${i}`}>
-        <div className="clash-name"><img src={fighterFace(setup.fighters[i])} alt="" width={40} height={40} decoding="async" />{names[i]}{i === 1 && setup.mode === 'cpu' && <span className="clash-level"> · CPU {DIFFICULTY_LABEL[setup.difficulty]}</span>}</div>
+        <div className="clash-name"><img src={fighterFace(bout.fighters[i])} alt="" width={40} height={40} decoding="async" />{names[i]}{i === 1 && cpuFight && <span className="clash-level"> · CPU {DIFFICULTY_LABEL[bout.difficulty]}</span>}</div>
         <div className="clash-bar clash-hp" data-hp={i} role="img" aria-label={`Vida ${names[i]}`}><u /><i /></div>
         <div className="clash-bar clash-guard" data-guard={i} role="img" aria-label={`Guardia ${names[i]}`}><i /></div>
         <div className="clash-bar clash-hype" data-hype={i} role="img" aria-label={`HYPE ${names[i]}`}><i /><span>HYPE</span></div>
@@ -323,11 +382,20 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       <div className="clash-cutin" data-cutin aria-hidden="true"><img alt="" width={96} height={96} /><span /></div>
     </div>
     <div className="clash-intro" key={matchId} aria-hidden="true">
-      {([0, 1] as PlayerId[]).map(i => { const f = FIGHTERS[setup.fighters[i]]; return <figure key={i} className={`clash-intro-side clash-intro-side-${i}`} style={{ '--c': f.color } as CSSProperties}>
+      {([0, 1] as PlayerId[]).map(i => { const f = FIGHTERS[bout.fighters[i]]; return <figure key={i} className={`clash-intro-side clash-intro-side-${i}`} style={{ '--c': f.color } as CSSProperties}>
         <img src={fighterArt(f.id)} alt="" width={262} height={560} decoding="async" /><figcaption>{f.name}<small>«{f.quotes.intro}»</small></figcaption>
       </figure> })}
       <b>VS</b>
+      {bout.rung && <em>{bout.rung.boss ? 'JEFE FINAL' : `COMBATE ${bout.step + 1} DE ${ARCADE_STEPS}`}</em>}
     </div>
+    {setup.mode === 'training' && <div className="clash-trial" role="status">
+      {lesson ? <>
+        <strong>{trial.index + 1}/{TRIALS.length} · {lesson.name}</strong>
+        <span>{lesson.steps.map((st, i) => <i key={st.slot} data-lit={i < trial.lit || undefined}>{st.label}</i>)}</span>
+        <small>{lesson.how}</small>
+        <button type="button" onClick={skipTrial}>SALTAR</button>
+      </> : <><strong>LECCIONES COMPLETAS</strong><small>Practica libre: ya sabes todo lo que hace falta para el ARCADE.</small></>}
+    </div>}
     <button type="button" className="clash-pause" aria-label="Pausa" onClick={() => paused ? resume() : pause()}>II</button>
     <div className="clash-controls">
       <div className="clash-player clash-player-0">
@@ -349,10 +417,11 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       <button type="button" onClick={onBack}>SALIR A LA BIBLIOTECA</button>
     </div>}
     {result && <div className="clash-overlay" role="dialog" aria-label="Fin del combate">
-      <h2>{result.winner === 'draw' ? 'EMPATE' : result.winner === 0 ? (versus ? 'GANA P1' : '¡GANAS!') : (versus ? 'GANA P2' : 'GANA LA CPU')}</h2>
+      <h2>{champion ? '¡CAMPEÓN DE LA PISTA!' : result.winner === 'draw' ? 'EMPATE' : result.winner === 0 ? (versus ? 'GANA P1' : '¡GANAS!') : (versus ? 'GANA P2' : 'GANA LA CPU')}</h2>
       <p>{result.text}</p>
       {setup.mode === 'cpu' && <small>Récord local: {record.wins} G · {record.losses} P</small>}
-      <button type="button" onClick={() => setMatchId(id => id + 1)}>REVANCHA</button>
+      {bout.rung && <small>{champion ? `ARCADE completado con ${FIGHTERS[bout.fighters[0]].name} y ${arcade.cleared[bout.fighters[0]] ?? 0} continuaciones como mejor marca.` : won ? `Llevas ${bout.step + 1} de ${ARCADE_STEPS}. Siguiente: ${FIGHTERS[arcadeLadder(bout.fighters[0])[bout.step + 1].rival].name}.` : 'No pierdes el sitio: el mismo rival te espera.'}</small>}
+      {bout.rung ? !champion && <button type="button" className="clash-go" onClick={() => open(arcade)}>{won ? 'SIGUIENTE COMBATE' : 'CONTINUAR'}</button> : <button type="button" onClick={() => setMatchId(id => id + 1)}>REVANCHA</button>}
       <button type="button" onClick={toMenu}>CAMBIAR MODO / LUCHADORES</button>
       <button type="button" onClick={onBack}>BIBLIOTECA</button>
     </div>}

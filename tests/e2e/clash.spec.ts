@@ -5,7 +5,7 @@ const setup = async (page: Page) => page.addInitScript(() => {
   localStorage.setItem('danz-yeppo-welcome-v1', 'done')
   Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError'))
 })
-// The fight runs a fixed 60 Hz step inside the render loop (at most 4 steps per frame), so on a
+// The fight runs a fixed 60 Hz step inside the render loop (at most 6 steps per frame), so on a
 // software-rendered 1280×900 canvas sharing the CI runner with other workers, game time runs
 // slower than wall time. These waits measure that the fight advances, not how fast the runner is.
 const FIGHT_WAIT = { timeout: 25_000 }
@@ -22,6 +22,8 @@ test('TEKNO K.O. training: walk in with the keyboard, land a hit, pause and leav
   await expect(roster.getByRole('button')).toHaveCount(12)
   await expect(roster.locator('button img')).toHaveCount(12)
   await expect(roster.getByRole('button', { name: /próximamente/ })).toHaveCount(0)
+  // ARCADE chooses the rival by itself; training lets you pick both.
+  await menu.getByRole('button', { name: 'ENTRENAMIENTO' }).click()
   // Picking: P1 first, then the rival; the VS preview follows the choice.
   await roster.getByRole('button', { name: /^CHICHA-BASS/ }).click()
   await roster.getByRole('button', { name: /^MONOLITO/ }).click()
@@ -29,13 +31,14 @@ test('TEKNO K.O. training: walk in with the keyboard, land a hit, pause and leav
   await expect(menu.locator('.clash-select-side-1 figcaption')).toContainText('MONOLITO')
   await menu.getByRole('button', { name: 'EL ESTUDIO' }).click()
   for (const button of await roster.getByRole('button', { name: /próximamente/ }).all()) await expect(button).toBeDisabled()
-  await menu.getByRole('button', { name: 'ENTRENAMIENTO' }).click()
   await menu.getByRole('button', { name: /A PISTA/ }).click()
   const fight = page.getByRole('region', { name: /TEKNO K\.O\. — ENTRENAMIENTO/ })
-  await expect(fight.locator('.clash-stage canvas')).toHaveCount(1)
+  await expect(fight.locator('.clash-stage canvas').first()).toBeVisible()
   await expect(fight.locator('[data-timer]')).toHaveText('∞')
   await expect(fight.getByRole('button', { name: 'P1 GOLPE' })).toBeVisible()
   await expect(fight.getByRole('button', { name: 'P2 GOLPE' })).toHaveCount(0)
+  // The first lesson passes with a real hit, not with the button.
+  await expect(fight.getByRole('status')).toContainText('1/6')
   await page.keyboard.down('KeyD')
   await expect.poll(async () => { await page.keyboard.press('KeyF'); return hp(page, 1) }, { ...FIGHT_WAIT, intervals: [120] }).toBeLessThan(1)
   await page.keyboard.up('KeyD')
@@ -81,4 +84,24 @@ test('touch buttons drive the CPU fight and the round clock runs', async ({ page
   const box = (await golpe.boundingBox())!
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
   await expect(fight.locator('.clash-hud')).toBeVisible()
+})
+
+test('ARCADE keeps the climb of each fighter and opens the boss fight at the door', async ({ page }) => {
+  test.setTimeout(60_000)
+  await setup(page)
+  await page.addInitScript(() => localStorage.setItem('danz-clash-arcade-v1', JSON.stringify({ climbs: { chicharro: { step: 10, continues: 2 } }, cleared: { mesm: 1 } })))
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  const menu = page.getByRole('region', { name: 'TEKNO K.O.' })
+  await expect(menu.getByRole('button', { name: 'ARCADE', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(menu.getByRole('list', { name: 'Escalera: combate 11 de 11' }).getByRole('listitem')).toHaveCount(11)
+  await expect(menu.getByRole('button', { name: /M\$M.*ARCADE completado/ })).toBeVisible()
+  await menu.locator('.clash-fighters').getByRole('button', { name: /^LEÓNIDAS/ }).click()
+  await expect(menu.getByRole('list', { name: 'Escalera: combate 1 de 11' })).toBeVisible()
+  await menu.locator('.clash-fighters').getByRole('button', { name: /^CHICHA-BASS/ }).click()
+  await menu.getByRole('button', { name: 'RETRO' }).click()
+  await menu.getByRole('button', { name: /A PISTA! COMBATE 11/ }).click()
+  const fight = page.getByRole('region', { name: /TEKNO K\.O\. — ARCADE/ })
+  await expect(fight.locator('.clash-name').nth(1)).toContainText('MONOLITO · CPU DIFÍCIL')
+  await expect(fight.locator('.clash-stage canvas')).toHaveCount(1)
+  await expect.poll(() => fight.locator('[data-timer]').textContent(), FIGHT_WAIT).not.toBe('60')
 })

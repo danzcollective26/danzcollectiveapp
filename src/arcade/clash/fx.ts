@@ -2,31 +2,28 @@
  * TEKNO K.O. — effects drawn with Graphics: what each fighter throws, the prop or force behind
  * each special and the DROP shows. They only read the engine state.
  */
-import type Phaser from 'phaser'
 import { defOf, moveOf, type ClashState, type Fighter } from './engine'
 import type { FighterDef, MoveSlot } from './fighters'
+import type { Pen } from './pen'
 
-type G = Phaser.GameObjects.Graphics
 type Map1 = (v: number) => number
-/** Phaser only reads x and y here; its typings ask for full vectors. */
-const poly = (points: { x: number; y: number }[]) => points as unknown as Phaser.Math.Vector2[]
 const hex = (color: string) => Number.parseInt(color.slice(1), 16)
 
 /** Tapered crescent between two angles (degrees, 0 = forward, 90 = up) around a shoulder or hip. */
-export function crescent(g: G, x: number, y: number, r: number, from: number, to: number, facing: number, color: number, alpha: number, thick = 0.34, squash = 1) {
+export function crescent(g: Pen, x: number, y: number, r: number, from: number, to: number, facing: number, color: number, alpha: number, thick = 0.34, squash = 1) {
   const outer: { x: number; y: number }[] = [], inner: { x: number; y: number }[] = [], n = 14
   for (let i = 0; i <= n; i++) {
     const k = i / n, a = (from + (to - from) * k) * Math.PI / 180, w = r * (1 - thick * k * k)
     const c = Math.cos(a) * facing, s = -Math.sin(a) * squash
     outer.push({ x: x + c * r, y: y + s * r }); inner.unshift({ x: x + c * w, y: y + s * w })
   }
-  g.fillStyle(color, alpha).fillPoints(poly([...outer, ...inner]), true)
+  g.fillStyle(color, alpha).fillPoints([...outer, ...inner], true)
 }
 /** Comic impact star. */
-export function star(g: G, x: number, y: number, r: number, points: number, turn: number, color: number, alpha = 1) {
+export function star(g: Pen, x: number, y: number, r: number, points: number, turn: number, color: number, alpha = 1) {
   const list: { x: number; y: number }[] = []
   for (let i = 0; i < points * 2; i++) { const a = turn + i * Math.PI / points, q = i % 2 ? r * 0.42 : r * (0.82 + ((i * 7) % 5) * 0.09); list.push({ x: x + Math.cos(a) * q, y: y + Math.sin(a) * q }) }
-  g.fillStyle(color, alpha).fillPoints(poly(list), true)
+  g.fillStyle(color, alpha).fillPoints(list, true)
 }
 
 type Prop = 'waves' | 'tape' | 'truss' | 'axe' | 'shield' | 'steam' | 'flash' | 'glitch' | 'thrust' | 'torch' | 'case' | 'coins' | 'umbrella' | 'vinyl' | 'yolks' | 'roar'
@@ -46,7 +43,7 @@ const PROPS: Partial<Record<FighterDef['id'], Partial<Record<MoveSlot, Prop>>>> 
 }
 
 /** The object or force that makes a special recognisable, stretched over its real hitbox. */
-export function moveFx(g: G, f: Fighter, sx: Map1, sy: Map1, z: number, reduced: boolean) {
+export function moveFx(g: Pen, f: Fighter, sx: Map1, sy: Map1, z: number, reduced: boolean) {
   const move = moveOf(f), prop = f.move ? PROPS[f.def]?.[f.move] : undefined
   if (!move || !prop) return
   const into = f.frame - move.startup
@@ -80,12 +77,12 @@ export function moveFx(g: G, f: Fighter, sx: Map1, sy: Map1, z: number, reduced:
       g.lineStyle(12 * z, 0x15121a, fade).lineBetween(mx, my, ex, ey); g.lineStyle(7 * z, 0xb07a3f, fade).lineBetween(mx, my, ex, ey)
       const nx = -(ey - cy) / r, ny = (ex - cx) / r, ux = (ex - cx) / r, uy = (ey - cy) / r, q = 30 * z
       const blade = [{ x: ex - ux * q * 0.9, y: ey - uy * q * 0.9 }, { x: ex + nx * q * 1.5 - ux * q * 1.3, y: ey + ny * q * 1.5 - uy * q * 1.3 }, { x: ex + nx * q * 1.5 + ux * q * 0.6, y: ey + ny * q * 1.5 + uy * q * 0.6 }, { x: ex, y: ey }]
-      g.fillStyle(0xd7dde8, fade).fillPoints(poly(blade), true); g.lineStyle(3 * z, 0x15121a, fade).strokePoints(poly(blade), true, true); break
+      g.fillStyle(0xd7dde8, fade).fillPoints(blade, true); g.lineStyle(3 * z, 0x15121a, fade).strokePoints(blade, true, true); break
     }
     case 'shield': {
       const bronze = f.def === 'leonidas', cx = X(ahead + w * (bronze ? 0.85 : 0.6)), cy = Y(midY - (f.move === 'antiair' ? 20 : -28)), r = (bronze ? 66 : 84) * (0.85 + 0.15 * t) * z, n = f.def === 'jokannon' ? 6 : 26
       const list = Array.from({ length: n }, (_, i) => ({ x: cx + Math.cos(i / n * 6.283 + 0.52) * r * 0.8, y: cy + Math.sin(i / n * 6.283 + 0.52) * r }))
-      g.fillStyle(bronze ? 0xc9923a : color, (bronze ? 1 : 0.3) * fade).fillPoints(poly(list), true); g.lineStyle(7 * z, 0x15121a, fade).strokePoints(poly(list), true, true); g.lineStyle(4 * z, hex(def.color), fade).strokePoints(poly(list), true, true)
+      g.fillStyle(bronze ? 0xc9923a : color, (bronze ? 1 : 0.3) * fade).fillPoints(list, true); g.lineStyle(7 * z, 0x15121a, fade).strokePoints(list, true, true); g.lineStyle(4 * z, hex(def.color), fade).strokePoints(list, true, true)
       if (n === 6) for (let i = 0; i < 6; i++) g.lineStyle(2 * z, 0xffd9a8, 0.7 * fade).lineBetween(cx, cy, list[i].x, list[i].y)
       else g.fillStyle(0x8f2030, fade).fillEllipse(cx, cy, r * 1.05, r * 1.3).fillStyle(0xf0c060, fade).fillCircle(cx, cy, r * 0.24)
       break
@@ -116,7 +113,7 @@ export function moveFx(g: G, f: Fighter, sx: Map1, sy: Map1, z: number, reduced:
       g.lineStyle(6 * z, 0x15121a, fade).lineBetween(X(40), Y(180), cx, cy - r * 0.9)
       crescent(g, cx, cy, r, 0, 180, dir, 0x15121a, fade, 0, 0.8)
       const dome = Array.from({ length: 17 }, (_, i) => ({ x: cx + Math.cos(i / 16 * Math.PI) * r, y: cy - Math.sin(i / 16 * Math.PI) * r * 0.8 }))
-      g.fillStyle(0x20304f, fade).fillPoints(poly(dome), true); g.lineStyle(4 * z, color, fade).strokePoints(poly(dome), true, true); for (const k of [0.3, 0.5, 0.7]) g.lineStyle(2 * z, color, 0.8 * fade).lineBetween(cx, cy - r * 0.8, cx + (k - 0.5) * 2 * r, cy)
+      g.fillStyle(0x20304f, fade).fillPoints(dome, true); g.lineStyle(4 * z, color, fade).strokePoints(dome, true, true); for (const k of [0.3, 0.5, 0.7]) g.lineStyle(2 * z, color, 0.8 * fade).lineBetween(cx, cy - r * 0.8, cx + (k - 0.5) * 2 * r, cy)
       break
     }
     case 'vinyl': { const cx = X(ahead + w * 0.62), cy = Y(midY), r = 46 * z; g.fillStyle(0x15121a, fade).fillCircle(cx, cy, r); for (const k of [0.85, 0.68, 0.52]) g.lineStyle(1.6 * z, 0x5c5566, fade).strokeCircle(cx, cy, r * k); g.fillStyle(color, fade).fillCircle(cx, cy, r * 0.36); g.fillStyle(0xffffff, 0.35 * fade).slice(cx, cy, r, spin, spin + 0.5).fillPath().slice(cx, cy, r, spin + Math.PI, spin + Math.PI + 0.5).fillPath(); break }
@@ -125,7 +122,7 @@ export function moveFx(g: G, f: Fighter, sx: Map1, sy: Map1, z: number, reduced:
   }
 }
 
-export function drawShot(o: G, p: ClashState['projectiles'][number], owner: ReturnType<typeof defOf>, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean) {
+export function drawShot(o: Pen, p: ClashState['projectiles'][number], owner: ReturnType<typeof defOf>, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean) {
   const dir = Math.sign(p.vx) || 1, x = sx(p.x), y = sy(p.y), z = zoom
   const look = owner.moves.special.projectile?.look ?? 'tag'
   const wob = reduced ? 0 : Math.sin(time / 50)
@@ -173,7 +170,7 @@ export function drawShot(o: G, p: ClashState['projectiles'][number], owner: Retu
 }
 
 /** Per-fighter DROP show, drawn over everything while the super is active. */
-export function superFx(fx: G, screen: { width: number; height: number }, f: Fighter, d: Fighter, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean) {
+export function superFx(fx: Pen, screen: { width: number; height: number }, f: Fighter, d: Fighter, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean) {
   const move = moveOf(f); if (!move) return
   const t = Math.min(1, f.frame / (move.startup + move.active)), z = zoom
   const dx = sx(d.x), dy = sy(d.y)
