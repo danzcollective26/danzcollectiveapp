@@ -132,7 +132,10 @@ Abrir `/test` → DANZ CLASH. Personajes provisionales (siluetas con iniciales).
 
 ### 13. TEKNO K.O. rehecho (vista previa del PR, 24/12)
 
-- [ ] Va fluido y nítido una ronda entera, también en vertical.
+- [ ] En 3D va fluido y nítido una ronda entera en LA NOCHE, EL ESTUDIO y LA PUERTA, también en vertical, sin calentar el móvil.
+- [ ] ASPECTO RETRO se ve pixelado y va fluido.
+- [ ] ARCADE: ganar pasa al siguiente, perder deja el mismo rival, y al cerrar y volver sigue donde estaba.
+- [ ] Las seis lecciones de ENTRENAMIENTO salen con el dedo.
 - [ ] Repetir un solo botón pierde contra DIFÍCIL; mezclar golpes, bloquear y castigar gana.
 - [ ] CORTE (atrás justo antes del golpe) sale con el dedo; doble toque adelante corre.
 - [ ] Los luchadores se ven vivos y la pausa no estorba.

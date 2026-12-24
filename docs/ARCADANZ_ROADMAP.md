@@ -346,4 +346,17 @@ Petición: analizar cada juego por separado y rehacerlo si se le puede dar «una
 - **Marcador y mandos**: vida con rastro de daño, guardia y HYPE; pausa abajo en el centro; botones mayores en vertical. Arreglado: el joystick salía como un círculo negro al entrar directo al juego.
 - **Sonido**: base techno a 120 BPM sintetizada, a compás del motor.
 - Pruebas: build, `npm test` 514/514, Playwright clash 9/9 y PWA; auditoría emulada en Pixel 7 vertical y horizontal sin desbordes ni errores. Sin prueba en teléfono físico. El navegador de pruebas no tiene GPU (unos 29 FPS dibujando por software tras bajar la resolución, frente a 59 de la versión anterior), así que la fluidez real está por comprobar.
-- Pendiente de decidir: más poses dibujadas por luchador, escenario propio para el jefe MONOLITO, modo ARCADE con los 12 rivales seguidos, combos guiados en ENTRENAMIENTO.
+
+### Segunda ronda, 24/12 (misma PR 172)
+
+Petición: que el juego «se vea así», en referencia al 3D de LA FUGA y DANZ Collecta, dejando si acaso un modo arcade retro dentro. Se repasó por áreas (arte, desarrollo, diseño de lucha, aprendizaje, uso en móvil y retención); esto es lo elegido y hecho:
+
+- **3D**: LA NOCHE, EL ESTUDIO y LA PUERTA (nuevo, la entrada del club bajo la lluvia) son locales en 3D con focos, público, reflejos y sombras. Los luchadores siguen siendo los dibujados, iluminados por píxel con los colores del local. La cámara gira en DROP y K.O.
+- **RETRO**: opción ASPECTO en el menú, con el escenario plano anterior a 270 líneas. Si el navegador no da WebGL o lo pierde, entra solo el escenario plano sin pixelar.
+- **ARCADE** (modo por defecto): los otros 11 seguidos, 4 en fácil, 4 en normal y 3 en difícil, con MONOLITO de jefe en LA PUERTA (LEÓNIDAS si juegas con MONOLITO). Perder no quita el sitio y suma una continuación; cada luchador guarda su escalera en el dispositivo y su estrella al completarla.
+- **ENTRENAMIENTO**: seis lecciones que solo pasan si el golpe entra de verdad, comprobadas con los 12; sparring que ataca despacio.
+- **CPU NORMAL**: reconoce a quien abusa del salto con golpe, que pasa de ganar el 63 % al 15 % (72 combates). DIFÍCIL sigue en 0 % para las ocho estrategias.
+- **Equilibrio**: retocados cinco luchadores; los 12 quedan entre el 42 y el 58 %. El encadenado GOLPE + FUERTE ahora también sale con COSA NOSTRA.
+- **Menú**: primero modo y luchador, ajustes después y botón de empezar siempre a mano.
+- Pruebas: build, `npm test` 519/519, Playwright clash 12/12 y PWA 16/16. Sin teléfono físico; el navegador de pruebas dibuja el 3D por software, así que la fluidez real está por comprobar.
+- Para después: ver `docs/BANCO_DE_IDEAS.md`.
