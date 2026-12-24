@@ -226,32 +226,42 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks) {
       }
     }
 
-    update(_time: number, delta: number) {
+    update() {
       if (disposed) return
-      this.watchPace()
+      const delta = this.clock()
+      this.watchPace(delta)
       if (hooks.paused()) this.acc = 0
       else {
         this.acc += Math.min(delta, 100)
         let steps = 0
-        while (this.acc >= STEP && steps < 4) {
+        while (this.acc >= STEP && steps < 6) {
           this.acc -= STEP; steps += 1
           // A K.O. plays at half speed: the engine takes the same steps, only further apart.
           if (this.slow > 0) { this.slow -= 1; if (this.slow % 2) continue }
           this.effects(hooks.tick())
         }
-        if (steps === 4) this.acc = 0
+        if (steps === 6) this.acc = 0
       }
       this.draw(hooks.read(), hooks.paused() ? 0 : Math.min(3, delta / STEP))
     }
 
-    /** Every second and a half of slow frames lowers the resolution one step (2, 1.4, 1). */
-    watchPace() {
-      // Phaser clamps its own delta for the first 120 frames, which would hide a slow start.
-      const now = performance.now(), took = now - this.lastFrame
+    /**
+     * Real milliseconds since the last frame. Phaser clamps its own delta to 16 ms for the first
+     * 120 frames, which would play a slow start in slow motion and hide it from the check below.
+     */
+    clock() {
+      const now = performance.now(), took = this.lastFrame ? now - this.lastFrame : STEP
       this.lastFrame = now
-      if (ratio <= 1 || hooks.paused() || took > 1000) return
-      this.slowTime = took > 25 ? this.slowTime + took : Math.max(0, this.slowTime - took / 2)
-      if (this.slowTime > 1500) { this.slowTime = 0; ratio = ratio > 1.4 ? 1.4 : 1; fit() }
+      return took
+    }
+
+    /** Slow frames lower the resolution step by step; very slow ones do it sooner. */
+    watchPace(took: number) {
+      if (ratio <= 0.6 || hooks.paused() || took > 1000) return
+      // Going under the screen's own pixels blurs the picture, so only a really slow device gets there.
+      const slow = ratio > 1 ? 25 : 40
+      this.slowTime = took > slow ? this.slowTime + took * (took > 60 ? 3 : 1) : Math.max(0, this.slowTime - took / 2)
+      if (this.slowTime > 1500) { this.slowTime = 0; ratio = ratio > 1.4 ? 1.4 : ratio > 1 ? 1 : 0.6; fit() }
     }
 
     draw(state: ClashState, k: number) {
