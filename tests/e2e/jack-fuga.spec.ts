@@ -78,5 +78,52 @@ test('the last mode is remembered and Classic stays one tap away', async ({ page
   await page.goto('/?seccion=arcade&juego=jack'); await selectReel(page, 'Modo de Snake', 'CLÁSICO'); await page.reload()
   await expect(page.locator('.lobby-mode')).toContainText('CLÁSICO')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
-  await expect(fuga(page)).toHaveCount(0); await expect(page.locator('.game-board .head')).toBeVisible()
+  await expect(fuga(page)).toHaveCount(0); await expect(page.locator('.game-panel')).toHaveClass(/is-3d/); await expect(page.locator('.jack3d canvas')).toBeVisible()
+  await expect(page.locator('.game-board .head')).toHaveCount(1)
+})
+
+test('Classic, Maze and daily are in 3D; ARCADE RETRO keeps the 2D board and is remembered', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
+  await page.goto('/?seccion=arcade&juego=jack')
+  for (const name of ['LABERINTO', 'RETO DEL DÍA', 'CLÁSICO']) { await selectReel(page, 'Modo de Snake', name); await expect(page.locator('.game-panel')).toHaveClass(/is-3d/, { timeout: 15000 }) }
+  await selectReel(page, 'Modo de Snake', 'ARCADE RETRO'); await page.reload()
+  await expect(page.locator('.lobby-mode')).toContainText('ARCADE RETRO')
+  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  await expect(page.locator('.game-panel')).toHaveClass(/is-retro/); await expect(page.locator('.jack3d')).toHaveCount(0)
+  await expect(page.locator('.game-board .head')).toBeVisible(); expect(errors).toEqual([])
+})
+
+test('without WebGL the classic modes fall back to the 2D board', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('danz-jack-mode-v1', 'classic'); const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind.startsWith('webgl') ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...rest) } as typeof get })
+  await page.goto('/?seccion=arcade&juego=jack'); await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  await expect(page.locator('.jack3d')).toHaveCount(0); await expect(page.locator('.game-board .head')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^PAUSAR/ })).toBeVisible()
+})
+
+test('losing the graphics context rebuilds the scene, keeps the game and leaves no observer behind', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
+  await open(page); await calm(page)
+  await page.evaluate(() => { (window as unknown as Hook).__jackFuga.game.score = 777 })
+  const lose = async () => {
+    await expect.poll(() => fuga(page).locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.isContextLost())).toBe(false)
+    await fuga(page).locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
+  }
+  await lose()
+  const pause = page.getByRole('dialog', { name: 'Pausa', exact: true }); await expect(pause).toBeVisible(); await expect(fuga(page).locator('canvas')).toHaveCount(1)
+  await expect(fuga(page)).toHaveAttribute('data-score', '777')
+  // A device that keeps losing it gets the way out instead of an endless retry.
+  await lose(); await lose()
+  await expect(page.getByRole('alertdialog')).toBeVisible(); await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'JUGAR CLÁSICO', exact: true }).click(); await expect(fuga(page)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('the 3D board of the classic modes also comes back after losing the context', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => localStorage.setItem('danz-jack-mode-v1', 'classic')); await page.goto('/?seccion=arcade&juego=jack')
+  await expect(page.locator('.game-panel')).toHaveClass(/is-3d/, { timeout: 15000 })
+  const canvas = page.locator('.jack3d canvas'), lost = () => canvas.evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.isContextLost())
+  await canvas.evaluate((c: HTMLCanvasElement) => { c.dataset.old = 'yes'; c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext() })
+  await expect(page.locator('.jack3d canvas:not([data-old])')).toHaveCount(1); await expect.poll(lost).toBe(false)
+  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click(); await expect(page.locator('.game-panel')).toHaveClass(/is-3d/); expect(errors).toEqual([])
 })

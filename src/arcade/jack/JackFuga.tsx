@@ -42,11 +42,14 @@ export default function JackFuga({ faces, flower, startRoom = 0, buttons, onButt
   const landscape = () => window.innerWidth > window.innerHeight
   const game = useRef<Fuga>(null!); if (!game.current) game.current = createFuga(Date.now() % 2147483646 + 1, startRoom, landscape())
   const stage = useRef<Stage | null>(null), audio = useRef<FugaAudio | null>(null), gesture = useRef<{ x: number; y: number; id: number } | null>(null)
-  const [hud, setHud] = useState(() => hudOf(game.current)), [paused, setPaused] = useState(false), [failed, setFailed] = useState(false)
+  const [hud, setHud] = useState(() => hudOf(game.current)), [paused, setPaused] = useState(false), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0)
   const [pops, setPops] = useState<Pop[]>([]), [banner, setBanner] = useState<Banner | null>(null), [flash, setFlash] = useState('')
   const [muted, setMuted] = useState(() => stored('danz-jack-mute-v1') === 'on'), [result, setResult] = useState<{ before: FugaProgress; after: FugaProgress } | null>(null)
   const [progress, setProgress] = useState(readFuga), [hint, setHint] = useState<string | null>(null)
-  const live = useRef({ paused, muted }); live.current = { paused, muted }
+  // A short count before the cable moves again: nobody should crash for pressing SEGUIR.
+  const [count, setCount] = useState(0)
+  useEffect(() => { if (!count || paused) return; const t = window.setTimeout(() => setCount(count - 1), 450); return () => window.clearTimeout(t) }, [count, paused])
+  const live = useRef({ paused, muted, count }); live.current = { paused, muted, count }
   const ids = useRef(1), reduced = useRef(false), timers = useRef(new Set<number>())
 
   const later = (run: () => void, ms: number) => { const t = window.setTimeout(() => { timers.current.delete(t); run() }, ms); timers.current.add(t) }
@@ -81,15 +84,23 @@ export default function JackFuga({ faces, flower, startRoom = 0, buttons, onButt
 
   // One loop for everything: fixed 20 ms rules, then one picture per frame.
   useEffect(() => {
-    if (!host.current || !root.current) return
+    if (failed || !host.current || !root.current) return
     reduced.current = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-    const view = createStage(host.current, { faces, flower, reduced: reduced.current, onLost: () => setFailed(true) })
+    const view = createStage(host.current, { faces, flower, reduced: reduced.current, onLost: () => {
+      // Phones drop the graphics context under memory pressure: pause and rebuild the scene; the game itself lives in `game`.
+      if (attempt >= 2) { setFailed(true); return }
+      if (game.current.phase !== 'over') setPaused(true); setAttempt(attempt + 1)
+    } })
     if (!view) { setFailed(true); return }
     stage.current = view; audio.current = createFugaAudio(); audio.current.mute(live.current.muted); audio.current.play()
+    let still = 0
     const fit = () => {
+      // An observer can still fire between React removing the elements and this effect's cleanup.
+      if (!host.current || !top.current || !bottom.current || !root.current) return
       const box = host.current!.getBoundingClientRect(), g = game.current, a = top.current!.getBoundingClientRect(), b = bottom.current!.getBoundingClientRect()
       if (landscape() !== g.w > g.h) { transpose(g); gesture.current = null; if (g.phase !== 'ready' && g.phase !== 'over') setPaused(true) }
       const side = getComputedStyle(root.current!).getPropertyValue('--fuga-side').trim() === '1'
+      still = 0
       view.resize(box.width, box.height, side ? { top: 6, bottom: 6, left: a.right - box.left + 4, right: box.right - b.left + 4 } : { top: a.bottom - box.top + 2, bottom: box.bottom - b.top + 2, left: 4, right: 4 })
     }
     fit(); const observer = new ResizeObserver(fit); observer.observe(host.current); observer.observe(top.current!); observer.observe(bottom.current!)
@@ -97,7 +108,9 @@ export default function JackFuga({ faces, flower, startRoom = 0, buttons, onButt
     const tick = (t: number) => {
       frame = requestAnimationFrame(tick)
       const dt = Math.min(.1, Math.max(0, (t - last) / 1000)), g = game.current; last = t
-      const go = !live.current.paused && !document.hidden
+      const go = !live.current.paused && !live.current.count && !document.hidden
+      // A paused room is a still picture: stop drawing it after a moment.
+      still = go ? 0 : still + dt; if (still > 2) return
       if (go) {
         time += dt; acc += dt * 1000
         while (acc >= TICK) { advance(g); acc -= TICK; if (g.fx.length) for (const fx of g.fx.splice(0)) reactRef.current(fx, g) }
@@ -112,10 +125,10 @@ export default function JackFuga({ faces, flower, startRoom = 0, buttons, onButt
     if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __jackFuga?: unknown }).__jackFuga = { get game() { return game.current }, advance, steer }
     const pending = timers.current
     return () => { cancelAnimationFrame(frame); observer.disconnect(); view.dispose(); stage.current = null; audio.current?.dispose(); audio.current = null; pending.forEach(clearTimeout); pending.clear() }
-  }, [])
+  }, [attempt, failed])
 
   const pause = useCallback(() => { gesture.current = null; const p = game.current.phase; if (p !== 'over') setPaused(true) }, [])
-  const resume = () => { requestArcadeFullscreen(); audio.current?.unlock(); audio.current?.play(); setPaused(false) }
+  const resume = () => { requestArcadeFullscreen(); audio.current?.unlock(); audio.current?.play(); setPaused(false); setCount(game.current.phase === 'play' ? 3 : 0) }
   useEffect(() => { if (paused) audio.current?.stop() }, [paused])
   useEffect(() => {
     const hide = () => { if (document.hidden) pause() }
@@ -163,6 +176,7 @@ export default function JackFuga({ faces, flower, startRoom = 0, buttons, onButt
     </div>
     <div className="fuga-pops" aria-hidden="true">{pops.map(p => <span key={p.id} style={{ left: p.x, top: p.y, color: p.tone }}>{p.text}</span>)}</div>
     <div aria-live="polite">{banner && !over && !paused && <div key={banner.id} className="fuga-banner" data-tone={banner.tone}><strong>{banner.title}</strong>{banner.line && <span>{banner.line}</span>}</div>}</div>
+    {count > 0 && !paused && <div key={`count${count}`} className="fuga-banner fuga-count" aria-hidden="true"><strong>{count}</strong></div>}
     {paused && !over && <div className="fuga-veil"><section className="fuga-card" role="dialog" aria-modal="true" aria-label="Pausa">
       <h2>EN PAUSA</h2><p>Sala {hud.room + 1} · {ROOMS[hud.room].name}</p>
       <button autoFocus type="button" className="fuga-main" onClick={resume}>SEGUIR</button>

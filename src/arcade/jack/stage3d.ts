@@ -15,12 +15,20 @@ export const ITEM_COLOR: Record<ItemKind, string> = { cereza: '#ff3b5c', cinta: 
 const CREAM = 0xfff8e6, INK = 0x0b0716, LIME = 0xd9ff3d
 const YAW: Record<Direction, number> = { right: 0, up: Math.PI / 2, left: Math.PI, down: -Math.PI / 2 }
 const SOCKET_YAW: Record<Direction, number> = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 }
-const RINGS = 150, SIDES = 8, SPARKS = 320
+const SIDES = 8, SPARKS = 320
 
+/** Classic, Maze and daily drawn on this same stage: the 19 × 19 rules of src/snake.ts, seen in 3D. */
+export type BoardView = {
+  /** Changes when the walls or the theme do. */ key: string; stepMs: number
+  /** Cells the drawn head still has to travel to reach the real one. */ lag: number
+  /** Cells the tail has just left, newest first. */ trail: Point[]
+  /** 0–1: how awake the dance floor is. */ energy: number
+}
+export type View = Fuga & { board?: BoardView }
 export type Insets = { top: number; bottom: number; left: number; right: number }
 export type Stage = {
   resize: (width: number, height: number, insets: Insets) => void
-  render: (game: Fuga, now: number, dt: number, moving: boolean) => void
+  render: (game: View, now: number, dt: number, moving: boolean) => void
   effect: (fx: Fx, game: Fuga) => void
   project: (p: Point, height?: number) => { x: number; y: number }
   dispose: () => void
@@ -35,10 +43,10 @@ function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void
   return t
 }
 
-export function createStage(host: HTMLElement, options: { faces: readonly string[]; flower: string; reduced: boolean; onLost: () => void }): Stage | null {
+export function createStage(host: HTMLElement, options: { faces: readonly string[]; flower: string; reduced: boolean; onLost: () => void; /** Longest cable to draw, in cells. */ cells?: number }): Stage | null {
   let renderer: THREE.WebGLRenderer
   try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }) } catch { return null }
-  const { reduced } = options
+  const { reduced, cells = 60 } = options, long = cells > 60, RINGS = long ? cells * 3 : 150
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
   const software = /swiftshader|llvmpipe|software|softpipe/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''))
   // Without a GPU keep the game fluid. ?jack3d=full forces the full look for reference screenshots.
@@ -192,11 +200,11 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
     }); m.needsUpdate = true
   }
 
-  function buildRoom(g: Fuga) {
+  function buildRoom(g: View) {
     scene.remove(room); for (const v of devices) v.label.material.map?.dispose(); roomTrash.forEach(o => o.dispose()); roomTrash = []
     room = new THREE.Group(); scene.add(room); w = g.w; h = g.h; doors = []
     const theme = ROOMS[g.room].theme
-    baseColor.set(theme.floor); ledColor.set(theme.led); deviceColors.length = 0; for (const d of g.devices) deviceColors.push(new THREE.Color(DEVICE_COLOR[d.kind]))
+    baseColor.set(theme.floor); ledColor.set(theme.led); deviceColors.length = 0; for (const d of g.devices) deviceColors.push(new THREE.Color(DEVICE_COLOR[d.kind])); if (g.board) deviceColors.push(new THREE.Color(theme.led), new THREE.Color(theme.edge))
     mesh(geo.plane, own(new THREE.MeshLambertMaterial({ color: new THREE.Color(theme.floor).multiplyScalar(.5) })), w + .4, h + .4, 1, 0, -.02, 0, room, false).rotation.x = -Math.PI / 2
     tiles = own(new THREE.InstancedMesh(own(new THREE.PlaneGeometry(.94, .94).rotateX(-Math.PI / 2)), own(new THREE.MeshLambertMaterial()), w * h)); tiles.receiveShadow = true
     const m = new THREE.Matrix4(); for (let i = 0; i < w * h; i++) { m.makeTranslation(X(i % w), 0, Z(Math.floor(i / w))); tiles.setMatrixAt(i, m); tiles.setColorAt(i, baseColor) } room.add(tiles)
@@ -206,8 +214,9 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
     const sideTex = own(paint(16, 32, c => { c.fillStyle = css(wall, .55); c.fillRect(0, 0, 16, 32); c.fillStyle = css(wall, .38); c.fillRect(0, 0, 1, 32); c.fillRect(15, 0, 1, 32); c.fillStyle = theme.edge; c.fillRect(0, 26, 16, 6) }, false))
     const topMat = own(new THREE.MeshLambertMaterial({ map: topTex })), sideMat = own(new THREE.MeshLambertMaterial({ map: sideTex, emissive: 0xffffff, emissiveMap: sideTex, emissiveIntensity: .35 }))
     if (g.walls.length) {
-      const cases = own(new THREE.InstancedMesh(own(new THREE.BoxGeometry(.98, .72, .98)), [sideMat, sideMat, topMat, sideMat, sideMat, sideMat], g.walls.length)); cases.castShadow = cases.receiveShadow = true
-      g.walls.forEach((p, i) => { m.makeTranslation(X(p.x), .36, Z(p.y)); cases.setMatrixAt(i, m) }); room.add(cases)
+      // Lower cases on the 19 × 19 boards: their corridors are one cell wide and must stay in sight.
+      const tall = g.board ? .46 : .72, cases = own(new THREE.InstancedMesh(own(new THREE.BoxGeometry(.98, tall, .98)), [sideMat, sideMat, topMat, sideMat, sideMat, sideMat], g.walls.length)); cases.castShadow = cases.receiveShadow = true
+      g.walls.forEach((p, i) => { m.makeTranslation(X(p.x), tall / 2, Z(p.y)); cases.setMatrixAt(i, m) }); room.add(cases)
     }
     frame = own(new THREE.MeshBasicMaterial({ color: theme.edge }))
     for (const [sx, sz, x, z] of [[w + .9, .26, 0, -h / 2 - .32], [w + .9, .26, 0, h / 2 + .32], [.26, h + .9, -w / 2 - .32, 0], [.26, h + .9, w / 2 + .32, 0]]) {
@@ -216,7 +225,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
     for (const t of g.techs) { const d = mesh(geo.ring, own(new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0, depthWrite: false })), 1.7, 1.7, 1, X(t.door.x), .07, Z(t.door.y), room, false); d.rotation.x = -Math.PI / 2; d.renderOrder = 3; doors.push(d) }
     surroundings(theme.edge)
     devices = g.devices.map(deviceView)
-    head.snap = true; crewViews.clear(); fit()
+    head.snap = true; if (!g.board) crewViews.clear(); fit()
   }
 
   // --- The cable ---------------------------------------------------------
@@ -231,7 +240,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
   const pulseTex = keep(paint(128, 4, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 128, 4); const r = g.createLinearGradient(0, 0, 60, 0); r.addColorStop(0, '#000'); r.addColorStop(.7, '#fff'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 60, 4) })); pulseTex.wrapS = pulseTex.wrapT = THREE.RepeatWrapping
   const cableMat = keep(new THREE.MeshToonMaterial({ map: jacketTex, gradientMap: steps, emissive: LIME, emissiveMap: pulseTex, emissiveIntensity: .5 })), cable = tube(cableMat); cable.castShadow = true
   const cableEdge = keep(new THREE.MeshBasicMaterial({ color: CREAM, side: THREE.BackSide })), edge = tube(cableEdge)
-  const path: THREE.Vector3[] = Array.from({ length: 64 }, () => new THREE.Vector3()); let pathCount = 0
+  const path: THREE.Vector3[] = Array.from({ length: cells + 4 }, () => new THREE.Vector3()); let pathCount = 0
   const at = (s: number, out: THREE.Vector3) => {
     const i = Math.max(0, Math.min(pathCount - 2, Math.floor(s))), t = Math.max(-.2, Math.min(1, s - i)), b = path[i], c = path[i + 1]
     const ax = i > 0 ? path[i - 1].x : 2 * b.x - c.x, az = i > 0 ? path[i - 1].z : 2 * b.z - c.z, dx = i + 2 < pathCount ? path[i + 2].x : 2 * c.x - b.x, dz = i + 2 < pathCount ? path[i + 2].z : 2 * c.z - b.z
@@ -241,8 +250,9 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
   const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), tangent = new THREE.Vector3(), lastTangent = new THREE.Vector3(0, 0, 1)
   function layCable(from: number, to: number, travelled: number, now: number, overload: boolean) {
     const bodies = [cable, edge].map(o => o.geometry.attributes), length = Math.max(.05, to - from)
-    for (let r = 0; r < RINGS; r++) {
-      const s = from + length * r / (RINGS - 1); at(s, p0); at(Math.min(to + .1, s + .06), p1); tangent.subVectors(p1, p0); if (tangent.lengthSq() < 1e-6) tangent.copy(lastTangent); else lastTangent.copy(tangent.normalize())
+    const rings = long ? Math.min(RINGS, Math.max(24, Math.ceil(length * 6))) : RINGS; if (long) for (const o of [cable, edge]) o.geometry.setDrawRange(0, (rings - 1) * SIDES * 6)
+    for (let r = 0; r < rings; r++) {
+      const s = from + length * r / (rings - 1); at(s, p0); at(Math.min(to + .1, s + .06), p1); tangent.subVectors(p1, p0); if (tangent.lengthSq() < 1e-6) tangent.copy(lastTangent); else lastTangent.copy(tangent.normalize())
       const nx = -tangent.z, nz = tangent.x, wave = overload ? Math.sin(s * 9 - now * 30) * .05 : 0
       const swell = 1 + .16 * Math.max(0, Math.sin(s * 1.6 - now * 7)) ** 6
       for (let k = 0; k < SIDES; k++) {
@@ -294,7 +304,8 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
     const ring = mesh(geo.ring, keep(new THREE.MeshBasicMaterial({ color: LIME, transparent: true, opacity: .8, depthWrite: false })), 1.1, 1.1, 1, 0, .05, 0, scene, false); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 2
     return { sprite, ring, x: 0, z: 0, id: -1, born: 0 }
   })
-  const riders = Array.from({ length: 12 }, () => { const s = new THREE.Sprite(faceMat(0, 0)); s.center.set(.5, .1); s.visible = false; scene.add(s); return s })
+  // Longer cables show the people nearest to the head; the rest are still in the count.
+  const riders = Array.from({ length: long ? 48 : 12 }, () => { const s = new THREE.Sprite(faceMat(0, 0)); s.center.set(.5, .1); s.visible = false; scene.add(s); return s })
   const crewViews = new Map<number, number>()
   const flights: { sprite: THREE.Sprite; from: THREE.Vector3; to: THREE.Vector3; born: number }[] = []
   let lastRider = new THREE.Vector3(), lastFace = 0
@@ -352,7 +363,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
   const corner = new THREE.Vector3(), rest = new THREE.Vector3()
   function fit() {
     // Portrait looks more from above so the board fills the tall screen; landscape shows more volume.
-    const tilt = (h > w ? 69 : 57) * Math.PI / 180
+    const tilt = (h > w ? 69 : h === w ? (H > W ? 66 : 60) : 57) * Math.PI / 180
     camera.aspect = W / H; camera.clearViewOffset()
     const freeW = Math.max(.1, (W - insets.left - insets.right) / W * 2), freeH = Math.max(.1, (H - insets.top - insets.bottom) / H * 2)
     let low = 5, high = 280, box = [0, 0, 0, 0]
@@ -405,16 +416,16 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
     },
     render(g, now, dt, moving) {
       clock = now
-      const key = `${g.room}:${g.loop}:${g.w}`; if (key !== roomKey) { roomKey = key; buildRoom(g) }
-      const beat = reduced ? .35 : beatAt(now), clear = g.phase === 'clear', litCount = g.devices.filter(d => d.lit).length, share = clear ? 1 : litCount / g.devices.length
+      const board = g.board, key = `${g.room}:${g.loop}:${g.w}:${board?.key ?? ''}`; if (key !== roomKey) { roomKey = key; buildRoom(g) }
+      const beat = reduced ? .35 : beatAt(now), clear = g.phase === 'clear', litCount = g.devices.filter(d => d.lit).length, share = clear ? 1 : board ? board.energy : litCount / g.devices.length
       const dark = g.dark > 0 && !clear, overload = g.overload > 0
       const level = dark ? .1 : .62 + share * .38; hemi.intensity += (1.9 * level - hemi.intensity) * ease(5, dt); sun.intensity += (2.3 * level - sun.intensity) * ease(5, dt)
       const tint = dark ? .5 : 1.32; for (const m of faceMats.values()) m.color.setScalar(tint); technicianFace.color.setScalar(dark ? .55 : 1)
 
       // Cable and jack. p is how far the head has travelled into its newest cell.
-      const ms = moveMs(g), p = g.phase === 'plug' ? Math.min(1, g.phaseT / 130) : g.phase === 'crash' ? 1 : Math.min(1, g.moveT / ms)
-      const cells = g.tail ? [...g.snake, g.tail] : g.snake; pathCount = cells.length; cells.forEach((c, i) => path[i].set(X(c.x), 0, Z(c.y)))
-      const from = 1 - p, wanted = (g.tail ? g.snake.length - p : g.snake.length - 1) - from
+      const ms = board?.stepMs ?? moveMs(g), p = g.phase === 'plug' ? Math.min(1, g.phaseT / 130) : g.phase === 'crash' ? 1 : Math.min(1, g.moveT / ms)
+      const line = board ? [...g.snake, ...board.trail] : g.tail ? [...g.snake, g.tail] : g.snake; pathCount = Math.min(path.length, line.length); line.slice(0, pathCount).forEach((c, i) => path[i].set(X(c.x), 0, Z(c.y)))
+      const from = board ? board.lag : 1 - p, wanted = board ? g.snake.length - 1 : (g.tail ? g.snake.length - p : g.snake.length - 1) - from
       head.length = head.snap || Math.abs(wanted - head.length) > 12 ? wanted : Math.abs(wanted - head.length) < .12 ? wanted : head.length + (wanted - head.length) * ease(14, dt)
       const to = Math.min(pathCount - 1, from + Math.max(.3, head.length)); if (moving && g.phase === 'play') head.travelled += dt * 1000 / ms
       at(from, p0); const jump = Math.hypot(p0.x - head.x, p0.z - head.z)
@@ -439,16 +450,16 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
       const alive = new Set(g.crew.map(c => c.id)); for (const id of crewViews.keys()) if (!alive.has(id)) crewViews.delete(id)
       riders.forEach((s, i) => {
         const person = g.crew[i]; s.visible = Boolean(person); if (!person) return
-        const place = 1.25 + i * 1.9, offset = crewViews.get(person.id) ?? .1, next = offset + (place - offset) * ease(6, dt); crewViews.set(person.id, next)
+        const place = board ? 1.3 + i : 1.25 + i * 1.9, offset = crewViews.get(person.id) ?? .1, next = offset + (place - offset) * ease(6, dt); crewViews.set(person.id, next)
         at(Math.min(to, from + next), p1); s.position.set(p1.x, .3 + Math.abs(Math.sin(now * 9 + i * .9)) * .16, p1.z); s.material = faceMat(person.face, g.phase === 'crash' ? 2 : i % 2 ? 1 : 0)
-        s.scale.setScalar(1.28); if (i === g.crew.length - 1) { lastRider.copy(s.position); lastFace = person.face }
+        s.scale.setScalar(board ? 1.12 : 1.28); if (i === g.crew.length - 1) { lastRider.copy(s.position); lastFace = person.face }
       })
       for (let i = flights.length - 1; i >= 0; i--) { const f = flights[i], k = (now - f.born) / .2; if (k >= 1) { scene.remove(f.sprite); flights.splice(i, 1); continue } f.sprite.position.lerpVectors(f.from, f.to, k); f.sprite.position.y += Math.sin(k * Math.PI) * 1.1; f.sprite.scale.setScalar(1.15 * (1 - k * .6)) }
       floorPeople.forEach((v, i) => {
         const f = g.foods[i]; v.sprite.visible = v.ring.visible = Boolean(f); if (!f) return
         if (v.id !== f.id) { v.id = f.id; v.born = now; v.x = X(f.x); v.z = Z(f.y) } v.x += (X(f.x) - v.x) * ease(14, dt); v.z += (Z(f.y) - v.z) * ease(14, dt)
         const pop = Math.min(1, (now - v.born) * 4), bounce = Math.abs(Math.sin(now * BPM / 60 * Math.PI + f.id)) * .22; v.sprite.material = faceMat(f.face, 0)
-        v.sprite.position.set(v.x, .12 + bounce, v.z); v.sprite.scale.set(1.36 * pop * (1 + (.11 - bounce) * .4), 1.36 * pop * (1 - (.11 - bounce) * .4), 1); v.ring.position.set(v.x, .05, v.z); v.ring.scale.setScalar(1.15 + beat * .18)
+        const tall = board ? 1.75 : 1.36; v.sprite.position.set(v.x, .12 + bounce, v.z); v.sprite.scale.set(tall * pop * (1 + (.11 - bounce) * .4), tall * pop * (1 - (.11 - bounce) * .4), 1); v.ring.position.set(v.x, .05, v.z); v.ring.scale.setScalar(1.15 + beat * .18)
       })
 
       while (techs.length < g.techs.length) techs.push(technician())
@@ -472,6 +483,10 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
           for (const [k, d] of g.devices.entries()) if (d.lit || clear) {
             const far = Math.hypot(x - d.x - (d.w - 1) / 2, y - d.y - (d.h - 1) / 2), ring = reduced ? .4 : Math.max(0, Math.cos((far - wide) * .95)) ** 3
             const force = Math.min(.62, (clear ? .6 : .4) * ring * Math.max(.1, 1 - far / 14) + (far < 2.8 ? .2 : 0)); if (force > best) { best = force; which = k }
+          }
+          if (board) {
+            const far = Math.hypot(x - g.snake[0].x, y - g.snake[0].y), ring = reduced ? .3 : Math.max(0, Math.cos((far - wide) * .8)) ** 3
+            best = (clear ? .6 : .14 + board.energy * .3) * ring * Math.max(.15, 1 - far / 15); which = (Math.round(wide / 8) + i % 2) % 2
           }
           if (best) tileColor.lerp(deviceColors[which], best)
           tiles.setColorAt(i, tileColor)
