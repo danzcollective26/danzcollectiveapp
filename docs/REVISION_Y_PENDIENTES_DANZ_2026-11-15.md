@@ -954,6 +954,9 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 - **Código:** `src/arcade/collecta3d/`, `arena/loadStage.ts`, `chase/loadStage.ts`, `arena/looks.ts`.
 - **Comprobado en navegador:** lógica 542/542, Collecta 87/87 (escritorio, tableta y móvil emulados), sin conexión 4/4.
 - **Por comprobar:** fluidez, temperatura y lectura en móviles físicos. Marcador de crews: la migración de Supabase sigue sin aplicar.
+- **Tras la revisión por especialidades (24/12):** personajes 3D en LOOK y en la ficha de partida (el ganador celebra), miniaturas de modos sacadas del juego 3D y ajuste «Imagen del juego: 3D / ARCADE RETRO» (la pista 2D anterior; mismas reglas).
+- **Corregido:** en 9 de 60 retos diarios no había cajas suficientes para la tercera estrella sin perder ronda. La meta depende ahora de la pista y Almacén pasa de 4 a 8 cajas (cambia su trazado también en campaña). La ayuda dice las rondas reales de la partida y ya no repite el título.
+- **Comprobado:** lógica 544/544 y Collecta 93/93 en navegador emulado.
 
 ## DANZPORTER ronda 16, 20/12
 

@@ -60,3 +60,7 @@
 .collecta-crews-small{margin:0;font-size:11px;opacity:.85}
 .collecta-crews-consent{display:flex;gap:8px;align-items:flex-start;font-size:11px;line-height:1.35}
 .collecta-crews-consent input{width:20px;height:20px;flex:none;margin:0}
+
+/* The 3D staff in menus. */
+.collecta-cast{width:100%;height:clamp(120px,24vh,230px);pointer-events:none}.collecta-cast canvas{display:block}
+@media(max-height:620px){.collecta-cast{height:104px}}

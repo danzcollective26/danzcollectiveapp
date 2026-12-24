@@ -117,14 +117,16 @@ export function saveCampaignResult(levelId: string, stars: number) {
 
 /** Reto diario: same stage, seed and rival for everyone on this phone today. */
 export const dayKey = (date = new Date()) => date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate()
+/** The third star asks for crates; open venues have far fewer of them, so the goal follows the venue. */
+export const DAILY_CRATES: Partial<Record<StageId, number>> = { almacen: 6, cabina: 6, backstage: 6 }
 export function dailySetup(date = new Date()): ArenaSetup {
   const seed = dayKey(date), stage = ROTATION[seed % ROTATION.length]
-  return { kind: 'daily', rules: { ...DEFAULT_RULES, stage, wins: 2 }, botLevel: 'hard', seed, title: `RETO DEL ${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`, objective: 'Gana a la crew en el menor tiempo posible.', crateGoal: 12 }
+  return { kind: 'daily', rules: { ...DEFAULT_RULES, stage, wins: 2 }, botLevel: 'hard', seed, title: `RETO DEL ${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`, objective: 'Gana a la crew en el menor tiempo posible.', crateGoal: DAILY_CRATES[stage] ?? 12 }
 }
 export type DailyRecord = { day: number; won: boolean; seconds: number; stars: number; tries: number }
 export function readDaily(): DailyRecord | null { try { const data = JSON.parse(store.get(DAILY_KEY) ?? 'null'); return data && data.day === dayKey() ? data : null } catch { return null } }
-export function saveDailyResult(state: Arena, seconds: number): DailyRecord {
-  const old = readDaily(), won = state.winner === 0, stars = starsFor(state, 12)
+export function saveDailyResult(state: Arena, seconds: number, crateGoal = 12): DailyRecord {
+  const old = readDaily(), won = state.winner === 0, stars = starsFor(state, crateGoal)
   const better = !old || (won && (!old.won || seconds < old.seconds))
   const record: DailyRecord = better ? { day: dayKey(), won, seconds, stars, tries: (old?.tries ?? 0) + 1 } : { ...old!, tries: old!.tries + 1 }
   store.set(DAILY_KEY, JSON.stringify(record)); return record

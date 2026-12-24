@@ -38,3 +38,24 @@ for (const [game, board] of [['arena', '.arena-board'], ['pilla-pilla', '.chase-
   await expect(root).toHaveAttribute('data-phase', 'playing')
   await expect.poll(async () => Number(await root.getAttribute('data-elapsed'))).toBeGreaterThan(0)
 })
+
+test('arcade retro se elige en LOOK, se recuerda y deja la pista plana', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done') })
+  await page.goto('/test?seccion=arcade&juego=collecta')
+  await page.getByText('CAMBIAR').first().click()
+  await page.getByRole('tab', { name: 'LOOK' }).or(page.getByRole('button', { name: 'LOOK', exact: true })).first().click()
+  await expect(page.locator('.collecta-cast canvas')).toBeVisible({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'ARCADE RETRO' }).or(page.getByRole('radio', { name: 'ARCADE RETRO' })).first().click()
+  await expect(page.locator('.collecta-cast')).toHaveCount(0)
+  await open(page, 'arena-solo')
+  await expect(page.locator('.arena-game')).not.toHaveAttribute('data-turned', 'true')
+  await expect(page.locator('.collecta-cast')).toHaveCount(0)
+})
+
+test('la ficha de partida enseña a los dos personajes en 3D', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, 'arena')
+  await expect(page.locator('.collecta-cast canvas')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('button', { name: /^EMPEZAR/ })).toBeInViewport()
+})

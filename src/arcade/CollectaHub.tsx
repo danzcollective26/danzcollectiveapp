@@ -10,15 +10,17 @@ import { ASSIST_AFTER, CAMPAIGN, campaignSetup, readLosses, totalStars as countS
 import { DANCES, LOOK_COLORS, SKINS, readLook, saveLook, unlocked, type CollectaLook, type CollectaSkin } from './arena/crew'
 import { readSound, saveSound } from './arena/collectaAudio'
 import { CHASE_MAPS, type ChaseConfig } from './chase/engine'
+import { readStyle, saveStyle, type CollectaStyle } from './arena/style'
+import CollectaCast from './CollectaCast'
 import './collecta.css'
 const CollectaCrews = lazy(() => import('./CollectaCrews'))
 
 const MODES = [
-  { id: 'arena', name: 'ARENA', badge: 'CIERRE DE PISTA · 1 VS 1', note: 'Siete pistas, mejoras, muerte súbita y venganza desde la grada.', image: '/arcade/collecta/stage-arena-thumb.webp', stat: '2 jugadores' },
-  { id: 'chase', name: 'PERSECUCIÓN', badge: 'PASA EL MARRÓN · 1 VS 1', note: 'Cuatro mapas, objetos y el modo Marrón caliente.', image: '/arcade/collecta/stage-chase-thumb.webp', stat: '2 jugadores' },
-  { id: 'solo', name: 'CONTRA LA MÁQUINA', badge: 'ÚLTIMO TURNO · 1 JUGADOR', note: 'Tú cierras. La crew automática se resiste. Tres dificultades.', image: '/arcade/collecta/stage-cpu-thumb.webp', stat: '1 jugador' },
-  { id: 'campaign', name: 'TURNO DE NOCHE', badge: 'CAMPAÑA · 1 JUGADOR', note: 'Cinco locales, veinte noches y un jefe al final de cada local.', image: '/arcade/collecta/stage-cpu-thumb.webp', stat: '1 jugador' },
-  { id: 'daily', name: 'RETO DIARIO', badge: 'UNA PISTA AL DÍA · 1 JUGADOR', note: 'La misma pista y el mismo rival todo el día. Bate tu tiempo.', image: '/arcade/collecta/stage-arena-thumb.webp', stat: '1 jugador' },
+  { id: 'arena', name: 'ARENA', badge: 'CIERRE DE PISTA · 1 VS 1', note: 'Siete pistas, mejoras, muerte súbita y venganza desde la grada.', image: '/arcade/collecta/mode-arena-3d.webp', stat: '2 jugadores' },
+  { id: 'chase', name: 'PERSECUCIÓN', badge: 'PASA EL MARRÓN · 1 VS 1', note: 'Cuatro mapas, objetos y el modo Marrón caliente.', image: '/arcade/collecta/mode-chase-3d.webp', stat: '2 jugadores' },
+  { id: 'solo', name: 'CONTRA LA MÁQUINA', badge: 'ÚLTIMO TURNO · 1 JUGADOR', note: 'Tú cierras. La crew automática se resiste. Tres dificultades.', image: '/arcade/collecta/mode-solo-3d.webp', stat: '1 jugador' },
+  { id: 'campaign', name: 'TURNO DE NOCHE', badge: 'CAMPAÑA · 1 JUGADOR', note: 'Cinco locales, veinte noches y un jefe al final de cada local.', image: '/arcade/collecta/mode-campaign-3d.webp', stat: '1 jugador' },
+  { id: 'daily', name: 'RETO DIARIO', badge: 'UNA PISTA AL DÍA · 1 JUGADOR', note: 'La misma pista y el mismo rival todo el día. Bate tu tiempo.', image: '/arcade/collecta/mode-daily-3d.webp', stat: '1 jugador' },
 ]
 const LAST_MODE = 'danz-arcade-lobby-collecta-v1'
 const CONTROLS = [{ id: 'arrows', name: 'FLECHAS', note: 'Cuatro direcciones a tu lado.' }, { id: 'joystick', name: 'JOYSTICK', note: 'Arrastra y suelta para centrar.' }]
@@ -35,6 +37,7 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
   const [page, setPage] = useState('stage')
   const [prefs, setPrefsState] = useState(readPrefs), [chase, setChaseState] = useState<ChaseConfig>(readChasePrefs)
   const [look, setLookState] = useState<CollectaLook>(readLook), [sound, setSoundState] = useState(readSound)
+  const [style, setStyle] = useState(readStyle)
   const [haptics, setHapticsState] = useState(readHaptics)
   const [progress] = useState(readCampaign), daily = useMemo(() => readDaily(), []), [losses] = useState(readLosses), [assist, setAssist] = useState(false)
   const firstOpen = CAMPAIGN.findIndex((_, i) => campaignUnlocked(progress, i) && !progress[CAMPAIGN[i].id])
@@ -126,6 +129,8 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
         <button type="button" className="collecta-reset" onClick={() => setRules({ wins: 3, roundMs: 60_000, powerups: 'all', suddenDeath: true, revenge: true })}>VOLVER A LAS REGLAS DE COLLECTA</button>
       </div>)}
       {page_('look') && <div className="collecta-look">
+      {style === '3d' && <CollectaCast cast={([0, 1] as const).map(id => ({ skin: look.skins[id], color: look.colors[id], dance: look.dance[id], mood: 'win' as const }))}/>}
+      <Chips label="Imagen del juego" options={[{ value: '3d' as CollectaStyle, name: '3D' }, { value: 'retro' as CollectaStyle, name: 'ARCADE RETRO' }]} value={style} onChange={v => { setStyle(v); saveStyle(v) }}/>
       {([0, 1] as const).map(id => <section key={id} style={{ '--look': '#' + look.colors[id].toString(16).padStart(6, '0') } as CSSProperties}>
         <SelectionReel compact label={`Personaje P${id + 1}${id === 1 ? ' / crew' : ''}`} choices={SKINS.filter(sk => unlocked(sk, totalStars))} value={look.skins[id]} onChange={skin => { const skins: CollectaLook['skins'] = [...look.skins]; skins[id] = skin as CollectaSkin; setLook({ ...look, skins }) }}/>
         <Chips label={`Color P${id + 1}`} options={LOOK_COLORS.filter(c => unlocked(c, totalStars)).map(c => ({ value: c.value, name: c.name }))} value={look.colors[id]} onChange={v => { const colors: CollectaLook['colors'] = [...look.colors]; colors[id] = v; setLook({ ...look, colors }) }}/>
@@ -136,7 +141,7 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
     </div>}
       {page_('controls') && <div className="menu-controls-pickers"><SelectionReel compact label="Mando P1" choices={CONTROLS} value={controls[0]} onChange={id => update(0, id)}/>{(mode === 'arena' || mode === 'chase') && <SelectionReel compact label="Mando P2" choices={CONTROLS} value={controls[1]} onChange={id => update(1, id)}/>}</div>}
     </div>}
-    help={<><h2>EL CIERRE ES TUYO.</h2><h2>EL CIERRE ES TUYO.</h2>
+    help={<><h2>EL CIERRE ES TUYO.</h2>
       <p><b>ARENA:</b> abre camino con discos y escapa de tu propia onda. Cada pista tiene su truco: cintas, anillo giratorio, suelo mojado, taquillas, puertas y focos.</p>
       <p><b>MEJORAS:</b> + alcance, + disco, zapatillas (más rápido), patada (empuja discos), guante (pulsa DISCO encima de un disco para lanzarlo), mando (el siguiente toque detona tus discos) y resaca: una maldición que se pasa al rival si te pegas a él.</p>
       <p><b>MUERTE SÚBITA:</b> en los últimos 15 s la limpieza cierra la pista en espiral. <b>REVANCHA:</b> si caes, lanzas discos desde la grada 10 s; si aciertas, vuelves a la pista.</p>

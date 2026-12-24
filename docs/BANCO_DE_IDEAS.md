@@ -70,7 +70,7 @@ Reglas:
 ### Pista 2D de Collecta (24/12/2026)
 - **Qué era:** el dibujo anterior de Arena y Persecución, en 2D con Phaser.
 - **Por qué se apartó:** en vertical se veía pequeño y plano; lo sustituye la versión 3D.
-- **Estado:** se conserva como respaldo para móviles sin WebGL (`arena/renderer.ts` y `chase/renderer.ts`).
+- **Estado:** recuperada como opción «ARCADE RETRO» en Ajustes → LOOK (24/12/2026) y respaldo para móviles sin WebGL (`arena/renderer.ts` y `chase/renderer.ts`).
 
 ## Cómo añadir una idea
 

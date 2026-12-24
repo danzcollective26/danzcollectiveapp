@@ -129,6 +129,6 @@ export default function YeppoChase({ onBack, controls = DEFAULT_COLLECTA_CONTROL
 
     </GameSurface>{controller(1)}</div>
     <footer className="chase-note">{hot ? `PRIMERO EN ${HOT_TARGET} PUNTOS O 60 s` : 'PRÁCTICA LOCAL · 60 s'} · SIN PREMIOS COMPETITIVOS<span>Al girar el móvil, se pausa la partida.</span></footer>
-    {((!active&&!finale)||error)&&<CollectaMatchMenu game="chase" title={title} phase={hud.phase} score={`P1 ${hud.players[0].score} · ${hud.players[1].score} P2${hud.series ? ` · SERIE ${hud.series[0]}-${hud.series[1]}` : ''}`} disabled={!error&&!ready} error={error} onBack={exit} onPlay={error?()=>setRetry(n=>n+1):play} action={error?'VOLVER A CARGAR':!ready?'ABRIENDO EL CLUB…':hud.phase==='paused'?'SEGUIR CORRIENDO':seriesNext?'SIGUIENTE RONDA':over?(seriesOn?'OTRA SERIE':'REVANCHA'):'EMPEZAR PERSECUCIÓN'}/>}
+    {((!active&&!finale)||error)&&<CollectaMatchMenu game="chase" look={look} winner={over ? hud.winner : null} title={title} phase={hud.phase} score={`P1 ${hud.players[0].score} · ${hud.players[1].score} P2${hud.series ? ` · SERIE ${hud.series[0]}-${hud.series[1]}` : ''}`} disabled={!error&&!ready} error={error} onBack={exit} onPlay={error?()=>setRetry(n=>n+1):play} action={error?'VOLVER A CARGAR':!ready?'ABRIENDO EL CLUB…':hud.phase==='paused'?'SEGUIR CORRIENDO':seriesNext?'SIGUIENTE RONDA':over?(seriesOn?'OTRA SERIE':'REVANCHA'):'EMPEZAR PERSECUCIÓN'}/>}
   </section>
 }
