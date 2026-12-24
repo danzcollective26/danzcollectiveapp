@@ -268,8 +268,13 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; lite
   const COLORS: Partial<Record<EnemyKind, readonly (string | number)[]>> = { single: ['#ff5fa8', '#38e0d0', '#ffd21f'], blindado: ['#c4d2de', '#8fa2b5', '#2c2145'], fantasma: ['#9df6ff', '#ffffff', '#38bfe0'], maxi: ['#3b1f6e', '#ff5a3c', '#ffd21f'], gemelo: ['#7a35d8', '#c79bff', '#2c2145'], casete: ['#ff7b2e', '#fff3d6', '#2c2145'], bola: ['#e6ecff', '#aab8ff', '#ffffff'], dorado: ['#ffc21f', '#ffe45c', '#ffffff'], acople: ['#d3182c', '#2a0810', '#ffd21f'], puno: ['#2c2145', '#ff3d33', '#ffd21f'], plato: ['#fff3d6', '#2c2145', '#ff3d33'], nucleo: ['#ffd21f', '#ff5a2a', '#ffffff'] }
 
   // --- One picture ---------------------------------------------------------------------------------
-  let slow = 1 / 60, frames = 0
-  function measure(dt: number) { if (dt <= 0 || dt > .2 || full) return; slow = slow * .97 + dt * .03; if (++frames < 100 || slow < 1 / 42) return; frames = 0; if (ratio > .75) { ratio = Math.max(.75, ratio - .35); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false) } }
+  // Judged by time, not by frame count, so the slowest devices are helped first. Two slow stretches in a row: loading hiccups do not count.
+  const least = software ? .3 : .75; let spent = 0, frames = 0, bad = 0
+  function measure(dt: number) {
+    if (dt <= 0 || full) return; spent += dt; frames++; if (spent < 1.6) return
+    const mean = spent / frames; spent = frames = 0; bad = mean > 1 / 42 ? bad + (mean > .08 ? 2 : 1) : 0
+    if (bad >= 2 && ratio > least) { bad = 0; ratio = Math.max(least, ratio - (software ? .2 : .35)); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false) }
+  }
   return {
     view,
     resize(width, height, insets) {

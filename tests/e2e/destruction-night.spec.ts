@@ -4,6 +4,9 @@ import { selectReel } from './consoleMenus'
 type Probe = { game: { phase: string; lives: number; room: number; wave: number; queue: unknown[]; drop: number; targets: { kind: string; d: number; x: number; y: number }[]; owned: string[] }; view: { project: (x: number, y: number) => { x: number; y: number } } }
 const probe = <T,>(page: Page, run: (n: Probe) => T) => page.evaluate(`(${run.toString()})(window.__noche)`) as Promise<T>
 
+// Full-screen 3D drawn by the CPU on CI: same allowance as the other heavy games.
+test.describe.configure({ timeout: 60_000 })
+
 async function open(page: Page, room = 0) {
   if (room) await page.addInitScript(r => localStorage.setItem('danz-destruccion-noche-v1', JSON.stringify({ room: r, learned: true })), room)
   await page.goto('/?seccion=arcade&juego=groove-ninja')
@@ -40,7 +43,9 @@ test('starting at a later room brings its weapons, and the dock and the DROP ans
   await dock.getByRole('button', { name: 'Rayo continuo', exact: true }).click(); await expect(page.locator('.noche')).toHaveAttribute('data-weapon', 'laser')
   await page.evaluate(() => { (window as unknown as { __noche: Probe }).__noche.game.drop = 100 })
   await page.getByRole('button', { name: 'Soltar el DROP' }).dispatchEvent('pointerdown'); await expect(page.locator('.noche')).toHaveAttribute('data-hot', 'true')
-  for (const button of await dock.getByRole('button').all()) { const b = await button.boundingBox(); expect(b!.width).toBeGreaterThanOrEqual(40); expect(b!.height).toBeGreaterThanOrEqual(44) }
+  // Read in one go: each question to the page waits for a 3D frame, and CI draws them without a GPU.
+  const sizes = await dock.getByRole('button').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height] }))
+  expect(sizes).toHaveLength(8); for (const [width, height] of sizes) { expect(width).toBeGreaterThanOrEqual(40); expect(height).toBeGreaterThanOrEqual(44) }
 })
 test('losing every life shows the result and offers the same room again', async ({ page }) => {
   await open(page, 1)
