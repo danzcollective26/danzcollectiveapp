@@ -117,7 +117,7 @@ export const buildName=(build:KartBuild)=>`${CHASSIS.find(c=>c.id===build.chassi
 /** AMBIENTE is the time of day; the ground, kerbs, road and water come from each circuit's own theme. */
 export const VENUES=[
   {id:'harbor',name:'DÍA',note:'Sol alto, colores a tope.',ground:'#5d7a63',water:'#1c6f86',curb:'#d2ef7a',sky:'#14485a',sun:'#ffead2',road:'#b9c3c3'},
-  {id:'night',name:'NOCHE',note:'Farolas, faros y láseres.',ground:'#2b3b4a',water:'#0f3a57',curb:'#ffb347',sky:'#0b1a2e',sun:'#ffd28c',road:'#87959f'},
+  {id:'night',name:'NOCHE DE CLUB',note:'La pista encendida: neón, láseres y la crew en la valla.',ground:'#2b3b4a',water:'#0f3a57',curb:'#ffb347',sky:'#0b1a2e',sun:'#ffd28c',road:'#87959f'},
   {id:'paddock',name:'ATARDECER',note:'Luz cálida y sombras largas.',ground:'#a2996a',water:'#2f8f90',curb:'#e6f27a',sky:'#3d6e6e',sun:'#ffc98a',road:'#c7c5b3'},
 ] as const
 export type GroundStyle='concrete'|'stage'|'grass'|'vinyl'|'sand'|'tile'
@@ -133,11 +133,24 @@ export const TRACK_THEMES:Record<string,TrackTheme>={
   cuesta:{ground:'#6f9a4c',water:'#2a7f9a',curb:'#ffd23f',road:'#c4c2b8',style:'grass',plant:'#4f7d33',props:'La Cuesta: colinas, un barranco y una pasarela de madera.'},
 }
 const mix=(a:string,b:string,t:number)=>{const p=(h:string)=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=p(a),y=p(b);return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+/** v11 NOCHE DE CLUB: at night every circuit is a dance floor with its own two neons (the first one is also its kerb). */
+export const CLUB:Record<string,{ground:string;road:string;water:string;neon:string;second:string;sky:[string,string,string];line:'port'|'city'|'hills'|'stage'}>={
+  dock:{ground:'#1c3a5c',road:'#2f2a63',water:'#0b1c40',neon:'#d9ff3d',second:'#2fd0ff',sky:['#070417','#1a1147','#48307e'],line:'port'},
+  backstage:{ground:'#2a1c52',road:'#25345f',water:'#140d33',neon:'#2fd0ff',second:'#ff2fb0',sky:['#05030f','#130e3a','#2b2a72'],line:'stage'},
+  speedway:{ground:'#3a1846',road:'#4a2358',water:'#1b0b2c',neon:'#ff9b2f',second:'#ff2fb0',sky:['#0a0416','#30103f','#7a2a5c'],line:'city'},
+  vinilo:{ground:'#33104a',road:'#5a1757',water:'#1d0730',neon:'#ff2fb0',second:'#ffd23f',sky:['#0a0317','#2b0c42','#6d1f66'],line:'stage'},
+  terraza:{ground:'#2c2766',road:'#43307f',water:'#0f2454',neon:'#a779ff',second:'#39e6a0',sky:['#060418','#1d1450','#4b3a96'],line:'city'},
+  ocho:{ground:'#232a55',road:'#3d2b5c',water:'#101635',neon:'#ff7a3d',second:'#2fd0ff',sky:['#070414','#231240','#5e2f5c'],line:'city'},
+  cuesta:{ground:'#143f4a',road:'#33306a',water:'#0a2038',neon:'#39e6a0',second:'#ffd23f',sky:['#040512','#101a45','#28527a'],line:'hills'},
+}
 /** The look a circuit is drawn with: its theme, lit by the chosen time of day. */
 export function resolveVenue(track:string,venueId:string){
   const time=VENUES.find(v=>v.id===venueId)??VENUES[0],theme=TRACK_THEMES[track]??TRACK_THEMES.dock
-  const shade=time.id==='night'?.55:time.id==='paddock'?.12:0,tint=time.id==='night'?'#141c2a':'#c98a4a'
-  return {id:time.id,name:time.name,note:time.note,sky:time.sky,sun:time.sun,style:theme.style,plant:theme.plant,
+  const club=CLUB[track]??CLUB.dock,night=time.id==='night',shade=time.id==='paddock'?.12:0,tint='#c98a4a'
+  const base={second:club.second,line:club.line}
+  if(night)return {...base,id:time.id,name:time.name,note:time.note,sky:club.sky[1],sun:time.sun,style:theme.style,plant:mix(theme.plant,club.ground,.6),ground:club.ground,water:club.water,curb:club.neon,road:club.road,dome:club.sky}
+  const dome:[string,string,string]=time.id==='paddock'?['#3b2f8f','#e8618c','#ffc27a']:['#1b6fd0','#58b9ec','#d3f1f4']
+  return {...base,dome,id:time.id,name:time.name,note:time.note,sky:time.sky,sun:time.sun,style:theme.style,plant:theme.plant,
     ground:mix(theme.ground,tint,shade),water:mix(theme.water,tint,shade*.8),curb:theme.curb,road:mix(theme.road,tint,shade*.6)}
 }
 export type ResolvedVenue=ReturnType<typeof resolveVenue>

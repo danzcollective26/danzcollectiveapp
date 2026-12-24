@@ -948,3 +948,26 @@ Rama `claude/project-thread-bx5zzi`, pendiente de que el propietario la pruebe e
 - **Marcas:** no se borran récords, fantasmas ni reto del día. Con la física nueva cambian los tiempos, y las medallas se calculan contra LA CREW con la misma física.
 - **Gráficos:** cielo de día y atardecer, asfalto más claro, partículas redondas a la altura de la pista, arcos y carteles por encima de la cámara, rivales translúcidos cuando tapan tu kart. Con movimiento reducido no hay inercia, sacudida ni zoom de cámara.
 - **Sin probar:** teléfono físico, FPS y multitáctil real.
+
+## DANZPORTER v11: sello de club, 24/12
+
+Segunda ronda en la misma rama y el mismo PR 171, pedida tras ver LA FUGA («el juego debe verse así»). Pendiente de prueba en móvil y aprobación.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| K37 | Mismo aspecto 3D que LA FUGA y DANZ Collecta | Implementado en `look3d.ts`: luz de cómic en tres pasos, contorno de tinta, borde crema en los karts, raíl de neón, pista de baldosas que late a 127 BPM y horizonte propio por circuito. Público con las caras recortadas de la crew. |
+| K38 | NOCHE DE CLUB por defecto | Implementado. DÍA guardado de antes pasa una sola vez a la noche; si después se elige DÍA, se respeta. Para revertir: `venue` en `preferences.ts`. |
+| K39 | VINILOS en Crew Race y DUELO | Implementado. +0,6 % de velocidad punta cada uno, máximo 10; un golpe fuerte, un charco o una onda tiran 3. Se apagan con OBJETOS. No existen en CONTRARRELOJ ni en MODO CARRERA, así que las marcas no cambian. |
+| K40 | Presentación de salida y turbo con palabra | Implementado: la cámara gira desde la cara del piloto durante la cuenta atrás. Con movimiento reducido no gira. |
+| K41 | Modo retro dentro del juego | El dibujo 2D que ya existía se ofrece como RETRO 2D en AJUSTES > Gráficos. |
+
+- **Balance simulado** con vinilos: 1 de 14 Crew Race sin derrapar y 11 de 14 derrapando.
+- **Coste por fotograma** en dos escenas (muelle y vinilo): llamadas de dibujo parecidas (de 366-581 a 409-520) y cerca del doble de triángulos (unos 300.000). FPS en teléfono real sin medir.
+
+**Panel de expertos simulado: sugerencias para después, sin hacer y sin decidir**
+
+- **Arte:** llevar el sello de club al menú, el garaje y la pantalla de resultados, que siguen con el aspecto anterior; podio 3D al terminar.
+- **Personajes:** la crew como pilotos seleccionables, con sus caras, en lugar del casco liso.
+- **Diseño de juego:** atajos con riesgo en cada circuito y un reto semanal con el mismo circuito para todos.
+- **Rendimiento:** medir FPS en dos o tres teléfonos reales antes de añadir más detalle.
+- **Comunidad:** carrera en línea contra fantasmas de otros socios y, si se aprueba, DANZPOINTS con validación en servidor.

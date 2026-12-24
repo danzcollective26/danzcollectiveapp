@@ -315,3 +315,19 @@ test('Only EL OCHO and LA CUESTA pass over themselves, and the crossing sits on 
     if(c){assert.ok(c.deck-heightAt(track,c.at)>25);const p=trackPoint(track,c.at);assert.ok(Math.hypot(p.x-c.x,p.y-c.y)<40)}
   }
 })
+
+test('VINILOS: every record is on the road, adds top speed, comes back later and spills on a hard hit; time trials have none', async () => {
+  const { boxPoint, DISC_MAX, DISC_RESPAWN, DISC_SPILL } = await import('../src/arcade/kart/engine.ts')
+  for(const track of [...Object.values(TRACKS),...Object.values(REVERSE_TRACKS)]){assert.ok(track.discs.length>=12,`${track.id} has records`);for(const d of track.discs)assert.ok(projectTrack(track,boxPoint(track,d)).distance<ROAD_WIDTH/2-KART_RADIUS+1,`${track.id}: reachable`)}
+  assert.equal(createRace('time').discs,undefined);assert.equal(createRace('career').discs,undefined)
+  const off=createRace('race');assert.equal(startRace({...off,items:false}).discs,undefined)
+  const track=TRACKS.dock,disc=track.discs[0],p=boxPoint(track,disc),at=trackPoint(track,disc.at)
+  let s=startRace(createRace('duel','dock'));s={...s,phase:'playing',countdown:0,cars:s.cars.map((c,i)=>i?c:{...c,x:p.x,y:p.y,angle:at.angle,progress:disc.at,speed:0})}
+  s=stepRace(s,[NO_INPUT,NO_INPUT],20)
+  assert.equal(s.cars[0].discs,1);assert.ok(s.discs![0]>DISC_RESPAWN-50)
+  s=stepRace(s,[NO_INPUT,NO_INPUT],200);assert.equal(s.cars[0].discs,1,'a taken record cannot be taken twice')
+  const top=(discs:number)=>{let r=startRace(createRace('duel','speedway'));r={...r,phase:'playing',countdown:0,discs:r.discs!.map(()=>1e9),cars:r.cars.map((c,i)=>i?{...c,x:-900,y:-900}:{...c,discs})};let best=0;for(let n=0;n<60;n++){r=stepRace(r,[GAS,NO_INPUT],1000/60);best=Math.max(best,r.cars[0].speed)}return best}
+  assert.ok(top(DISC_MAX)>top(0)*1.03,'a full bag is faster')
+  const spilled=stepRace({...s,drops:[{x:s.cars[0].x,y:s.cars[0].y,z:0,until:1e9,owner:1}],cars:s.cars.map((c,i)=>i?c:{...c,discs:DISC_MAX})},[NO_INPUT,NO_INPUT],20)
+  assert.equal(spilled.cars[0].discs,DISC_MAX-DISC_SPILL)
+})

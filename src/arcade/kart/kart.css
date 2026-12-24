@@ -191,3 +191,55 @@
 .kart-immersive .kart-service-banner,.kart-immersive .kart-callout{top:calc(var(--safe-t) + 52px)}.kart-immersive .kart-launch{top:calc(var(--safe-t) + 80px)}
 .kart-first-person.kart-immersive .kart-speed{bottom:var(--safe-b)}}
 @media(orientation:landscape) and (max-height:360px){.kart-game.kart-immersive{--stick:112px}.kart-game.kart-solo.kart-immersive .kart-control-meta{grid-template-rows:5px 44px 48px 48px}}
+
+/* v11 SELLO DE CLUB: the race HUD speaks like LA FUGA. Anton, ink panels, cream edge and one neon per action. */
+@font-face{font-family:'Kart Anton';src:url('/fonts/anton/anton-latin-400.woff2') format('woff2');font-weight:400;font-display:swap}
+.kart-game.kart-immersive{--display:'Kart Anton',Impact,'Arial Narrow',sans-serif;--ink:#0b0716;--cream:#fff8e6}
+.kart-immersive .kart-hud{text-shadow:0 2px 0 var(--ink),0 0 6px var(--ink)}
+.kart-immersive .kart-hud>strong{font:400 25px/1.1 var(--display);letter-spacing:.02em;font-variant-numeric:tabular-nums;color:var(--cream)}
+.kart-game.kart-immersive .kart-hud>span{color:#d8d0ef;font-weight:800}
+.kart-game.kart-immersive .kart-hud>span:first-child{top:calc(var(--safe-t) + 30px)}
+.kart-game.kart-immersive .kart-hud>span:first-child b{font:400 16px/1 var(--display);color:#d9ff3d}
+.kart-game.kart-immersive .kart-hud>span:last-child b{font:400 46px/1 var(--display);letter-spacing:0;color:var(--cream);text-shadow:0 3px 0 #ff1fc7}
+.kart-game.kart-immersive .kart-hud>span:last-child b>i{font-size:20px;font-style:normal;color:#b9aede;text-shadow:0 2px 0 var(--ink)}
+.kart-game.kart-immersive[data-mode=time] .kart-hud>span:last-child b{font-size:22px;text-shadow:0 2px 0 var(--ink)}
+.kart-game.kart-immersive .kart-top>button{border:2px solid var(--cream);border-radius:12px;background:#1b1233e0;color:var(--cream)}
+.kart-immersive .kart-minimap{background:#0b0716b0;border:2px solid #fff8e659;border-radius:12px}
+.kart-game.kart-immersive .kart-control-meta>button,.kart-game.kart-immersive .kart-horn{border:2px solid var(--cream);border-radius:14px;font:400 17px/1 var(--display);letter-spacing:.04em;color:var(--cream);box-shadow:0 4px 0 #0b0716cc}
+.kart-game.kart-immersive .kart-control-meta>button:active,.kart-game.kart-immersive .kart-horn:active{transform:translateY(3px);box-shadow:0 1px 0 #0b0716cc}
+.kart-game.kart-immersive .kart-horn{background:#1b1233d0;font-size:15px}
+.kart-game.kart-immersive .kart-control-meta>.pedal-drift{background:#d9ff3dea;border-color:var(--ink);color:var(--ink);font-size:21px;box-shadow:0 5px 0 #ff1fc7}
+.kart-game.kart-immersive .kart-control-meta>.pedal-drift:active{box-shadow:0 1px 0 #ff1fc7}
+.kart-game.kart-immersive .kart-control-meta>.pedal-brake{background:#a3123fd9}
+.kart-game.kart-immersive .kart-control-meta>.pedal-throttle{background:#ffd23fea;border-color:var(--ink);color:var(--ink);font-size:21px}
+.kart-game.kart-immersive [data-auto] .kart-control-meta>.pedal-throttle{background:#1b1233b0;border-color:#fff8e659;color:#b9aede;font-size:15px;box-shadow:none}
+.kart-game.kart-immersive .kart-control-meta>.kart-boxes:not(.kart-item):not([aria-pressed=true]){background:#1b1233d0;font-size:15px}
+.kart-game.kart-immersive .kart-control-meta>.kart-item{border-color:var(--ink);color:var(--ink)}
+.kart-immersive .kart-control-meta>.item-turbo{background:#ff9b2f}.kart-immersive .kart-control-meta>.item-charco{background:#c9d2dc}.kart-immersive .kart-control-meta>.item-escudo{background:#2fd0ff}.kart-immersive .kart-control-meta>.item-onda{background:#a779ff}
+.kart-immersive .stick-bezel{fill:#0b071680}.kart-immersive .stick-track{fill:#1b1233a0}
+.kart-immersive .kart-speed>strong{font:400 40px/1 var(--display);letter-spacing:0;color:var(--cream);text-shadow:0 3px 0 var(--ink)}
+.kart-immersive .kart-speed>b{font:400 15px/1 var(--display);color:#d9ff3d}
+.kart-immersive .kart-callout{padding:8px 14px;border-radius:10px;background:#0b0716e0;color:var(--cream);font:400 clamp(15px,4.2vw,20px)/1.15 var(--display);letter-spacing:.03em}
+.kart-immersive .kart-tutorial{border:0;background:var(--cream);color:var(--ink)}
+.kart-immersive .kart-launch{background:var(--ink);font-family:var(--display);font-weight:400}
+.kart-immersive .kart-countdown{font-family:var(--display);font-weight:400;background:none;color:var(--cream);text-shadow:0 6px 0 #ff1fc7,0 0 18px var(--ink)}
+.kart-immersive .kart-countdown small{font:400 16px/1.1 var(--display);letter-spacing:.04em;background:var(--ink);color:var(--cream)}
+/* VINILOS in the bag, under the position. */
+.kart-discs{position:absolute;z-index:4;top:calc(var(--safe-t) + 118px);left:calc(var(--safe-l) + 4px);display:flex;align-items:center;gap:6px;pointer-events:none}
+.kart-discs>i{width:26px;height:26px;border-radius:50%;border:2px solid var(--cream);box-sizing:border-box;background:radial-gradient(circle,#ffd23f 0 12%,#ff2fb0 13% 44%,#171029 46%)}
+.kart-discs>b{font:400 24px/1 var(--display);color:var(--cream);text-shadow:0 2px 0 var(--ink),0 0 6px var(--ink)}
+.kart-discs[data-full]>b{color:#d9ff3d}
+.kart-pop{position:absolute;z-index:4;left:50%;top:36%;font:400 clamp(26px,8vw,44px)/1 var(--display);white-space:nowrap;color:#5ac8ff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;transform:translate(-50%,-50%) rotate(-5deg);pointer-events:none}
+.kart-pop[data-tier="2"]{color:#ff9a3c}.kart-pop[data-tier="3"]{color:#d59bff}
+@media(prefers-reduced-motion:no-preference){.kart-discs{animation:kart-tick .2s ease-out}.kart-pop{animation:kart-pop .9s ease-out both}}
+@keyframes kart-tick{from{transform:scale(1.35)}}
+@keyframes kart-pop{0%{transform:translate(-50%,-50%) rotate(-5deg) scale(.4)}18%{transform:translate(-50%,-50%) rotate(-5deg) scale(1.15)}30%{transform:translate(-50%,-50%) rotate(-5deg)}70%{opacity:1}100%{transform:translate(-50%,-90%) rotate(-5deg);opacity:0}}
+@media(max-width:360px){.kart-game.kart-immersive .kart-control-meta>.pedal-drift,.kart-game.kart-immersive .kart-control-meta>.pedal-throttle{font-size:18px}.kart-game.kart-immersive .kart-control-meta>button,.kart-game.kart-immersive .kart-horn{font-size:14px}}
+@media(orientation:landscape){.kart-immersive .kart-discs{top:calc(var(--safe-t) + 70px);left:calc(var(--safe-l) + 58px)}.kart-pop{top:30%}}
+.kart-immersive .kart-countdown{place-content:start center;padding-top:51vh}
+@media(orientation:landscape){.kart-immersive .kart-countdown{padding-top:max(58px,14vh);padding-right:44vw}}
+/* DUELO and PISTA COMPLETA keep their framed board, in the same club colours. */
+.kart-game:not(.kart-immersive){background:radial-gradient(ellipse at 50% 30%,#2a1d4d,#0b0716 75%)}
+.kart-game:not(.kart-immersive) .kart-controller{border:2px solid #fff8e640;background:linear-gradient(135deg,#2a1d4d,#160f2b)}
+.kart-game:not(.kart-immersive) .kart-top button,.kart-game:not(.kart-immersive) .kart-control-meta .kart-horn{border-color:#fff8e659;background:#1b1233;color:#fff8e6}
+.kart-game:not(.kart-immersive) .kart-board-3d.is-fitted>.arcade-fit-surface{border-color:#fff8e640;background:#0b0716}

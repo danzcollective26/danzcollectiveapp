@@ -22,7 +22,7 @@ export type HazardState = { kind: HazardKind; active: boolean; solid: boolean; x
 /** ATAJO: a narrow side road between two points of the lap. Progress along it maps onto the lap it skips. */
 export type Shortcut = { name: string; points: Point[]; lengths: number[]; length: number; from: number; span: number; width: number; surface: 'gravel' | 'plank'; z: [number, number]; drag: number }
 /** z: road height per point (bridges, hills). Flat circuits are all zero. */
-export type Track = { id: TrackId; name: string; subtitle: string; points: Point[]; z: number[]; length: number; lengths: number[]; accent: string; pads: Pad[]; hazards: Hazard[]; reverse: boolean; shortcut: Shortcut | null; boxes: ItemBox[] }
+export type Track = { id: TrackId; name: string; subtitle: string; points: Point[]; z: number[]; length: number; lengths: number[]; accent: string; pads: Pad[]; hazards: Hazard[]; reverse: boolean; shortcut: Shortcut | null; boxes: ItemBox[]; discs: ItemBox[] }
 export type Car = Point & {
   id: number; angle: number; speed: number; progress: number; distance: number
   laps: number; checkpoint: number; charge: number; boosting: number
@@ -47,6 +47,8 @@ export type Car = Point & {
   stall?: number
   /** v9 ONDA: race time and sender of the last bass wave that hit this kart. */
   waved?: number; wavedBy?: number
+  /** v11 VINILOS in the bag (0..DISC_MAX): each one adds a little top speed. */
+  discs?: number
 }
 export type Race = {
   mode: KartMode; track: TrackId; phase: 'ready' | 'countdown' | 'playing' | 'paused' | 'finished'
@@ -57,6 +59,8 @@ export type Race = {
   ghost?: GhostRun | null
   /** OBJETOS on (Crew Race and duel): when each box is back (race ms), and the CHARCOS on the road. */
   items?: boolean; boxes?: number[]; drops?: Drop[]
+  /** v11 VINILOS: when each record is back on the road (race ms). They come and go with OBJETOS. */
+  discs?: number[]
   /** Career cups make the crew faster: a multiplier on CPU top speed (1 = Crew Race). */
   cpuPace?: number
 }
@@ -104,7 +108,7 @@ function makeTrack(id: TrackId, name: string, subtitle: string, accent: string, 
     const a = points[i], b = points[(i+1) % points.length]
     lengths.push(lengths[i] + Math.hypot(b.x-a.x,b.y-a.y))
   }
-  return { id, name, subtitle, accent, points, z, lengths, length: lengths.at(-1)!, pads: [], hazards: [], reverse, shortcut: null, boxes: [] }
+  return { id, name, subtitle, accent, points, z, lengths, length: lengths.at(-1)!, pads: [], hazards: [], reverse, shortcut: null, boxes: [], discs: [] }
 }
 const TRACK_DATA: [TrackId, string, string, string, number[][]][] = [
   // v7: seven genuinely different layouts on a wider road (ROAD_WIDTH 116). They share only the start
@@ -249,6 +253,27 @@ function placeBoxes(track: Track): ItemBox[] {
   }
   return rows.flatMap(at => [-1, 0, 1].map(k => ({ at, offset: k*ROAD_WIDTH*.28 })))
 }
+/**
+ * v11 VINILOS: five trails of four records. In a bend they sit on the inside line, on a straight they swap sides,
+ * so there is always a line worth choosing. Clear of the boxes and the pit exit.
+ */
+export const DISC_MAX = 10, DISC_SPEED = .006, DISC_SPILL = 3, DISC_RESPAWN = 7000
+function placeDiscs(track: Track): ItemBox[] {
+  const step = 30/track.length, out: ItemBox[] = []
+  for (let group = 0; group < 5; group++) {
+    const want = .12+group*.18
+    for (const shift of [0, .02, -.02, .04, -.04, .06, -.06]) {
+      const from = want+shift, bend = bendAt(track, from+step*1.5)
+      if (!Array.from({ length: 4 }, (_, n) => from+n*step).every(t => apart(t, track.boxes.map(b => b.at), .025) && apart(t, track.hazards.map(h => h.at), .02))) continue
+      const offset = Math.abs(bend) > .12 ? Math.sign(bend)*30 : (group%2 ? -1 : 1)*32
+      for (let n = 0; n < 4; n++) out.push({ at: wrap(from+n*step), offset })
+      break
+    }
+  }
+  return out
+}
+/** A hard knock spills a few records. */
+const spill = (car: Car): Car => car.discs ? { ...car, discs: Math.max(0, car.discs-DISC_SPILL) } : car
 export const BOX_RESPAWN = 3500, CHARCO_MS = 12000, SHIELD_S = 6
 export function boxPoint(track: Track, box: ItemBox): Point & { z: number } { const p = trackPoint(track, box.at); return { x: p.x-Math.sin(p.angle)*box.offset, y: p.y+Math.cos(p.angle)*box.offset, z: heightAt(track, box.at) } }
 /** ONDA: the nearest kart ahead in the race, up to a fifth of a lap away (never one in the pits). */
@@ -265,7 +290,7 @@ export function rollItem(rank: number, field: number, seed: number): ItemKind {
   const turbo = 15+back*35, onda = back*30, escudo = 20-back*5
   return roll < turbo ? 'turbo' : roll < turbo+onda ? 'onda' : roll < turbo+onda+escudo ? 'escudo' : 'charco'
 }
-for (const track of [...Object.values(TRACKS), ...Object.values(REVERSE_TRACKS)]) { track.pads = placePads(track, PAD_RULES[track.id]); track.hazards = placeHazards(track); track.shortcut = makeShortcut(track); track.boxes = placeBoxes(track) }
+for (const track of [...Object.values(TRACKS), ...Object.values(REVERSE_TRACKS)]) { track.pads = placePads(track, PAD_RULES[track.id]); track.hazards = placeHazards(track); track.shortcut = makeShortcut(track); track.boxes = placeBoxes(track); track.discs = placeDiscs(track) }
 const SOLID: HazardKind[] = ['forklift', 'drone', 'arm']
 /** Where a hazard is at a race time (ms). Pure, so physics, CPU and every renderer agree. */
 export function hazardState(track: Track, h: Hazard, elapsed: number): HazardState {
@@ -379,13 +404,13 @@ export function createRace(mode: KartMode = 'race', track: TrackId = 'dock',buil
     return { ...(id===0&&career.tune?{tune:career.tune}:{}), id, x: p.x-Math.sin(p.angle)*side, y: p.y+Math.cos(p.angle)*side, angle: p.angle, speed: 0, progress: wrap(progress), distance: progress, laps: 0, checkpoint: 1, charge: 0, boosting: 0, drifting: false, finishedAt: null, lapAt: 0, bestLap: null,build,steering:0,health:1,tires:1,damageCooldown:0,impacts:0,pitRequested:false,pitHeld:false,pit:null,service:0,tow:0,stops:0 }
   })
   const items = mode === 'race' || mode === 'duel'
-  return { mode, track, reverse, cpuPace: career.cpuPace, phase: 'ready', resume: 'playing', cars, elapsed: 0, countdown: 3000, carry: 0, ...(items ? { items, boxes: course.boxes.map(() => 0), drops: [] } : {}) }
+  return { mode, track, reverse, cpuPace: career.cpuPace, phase: 'ready', resume: 'playing', cars, elapsed: 0, countdown: 3000, carry: 0, ...(items ? { items, boxes: course.boxes.map(() => 0), drops: [], discs: course.discs.map(() => 0) } : {}) }
 }
 export function startRace(s: Race): Race {
   if (s.phase === 'paused') return { ...s, phase: s.resume, carry: 0 }
   const fresh = createRace(s.mode, s.track,s.cars.map(c=>c.build),Boolean(s.reverse),{tune:s.cars[0]?.tune,cpuPace:s.cpuPace})
   // OBJETOS switched off in AJUSTES stays off for the restart.
-  return { ...fresh, ...(s.items === false ? { items: false, boxes: undefined, drops: undefined } : {}), ghost: s.ghost, phase: 'countdown' }
+  return { ...fresh, ...(s.items === false ? { items: false, boxes: undefined, drops: undefined, discs: undefined } : {}), ghost: s.ghost, phase: 'countdown' }
 }
 export function pauseRace(s: Race): Race {
   return s.phase === 'playing' || s.phase === 'countdown' ? { ...s, phase: 'paused', resume: s.phase, carry: 0 } : s
@@ -454,7 +479,7 @@ function hit(car:Car,closingSpeed:number):Car{
   // v7: karts are tougher. Taps under 48 are free and a hard hit costs about half of what it did.
   if(car.damageCooldown>0||closingSpeed<48||car.pit!==null||car.tow>0)return car
   const stats=kartStats(car.build,car.tune),severity=Math.min(.22,(closingSpeed-40)*.0009)
-  return {...car,health:Math.max(0,car.health-severity/stats.durability),tires:Math.max(.05,car.tires-severity*.5/stats.tireDurability),damageCooldown:.65,impacts:car.impacts+1,charge:0}
+  return {...spill(car),health:Math.max(0,car.health-severity/stats.durability),tires:Math.max(.05,car.tires-severity*.5/stats.tireDurability),damageCooldown:.65,impacts:car.impacts+1,charge:0}
 }
 function serviceCar(car:Car,track:Track,dt:number,elapsed:number):Car{
   if(car.service>0){
@@ -531,7 +556,7 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const draft=clamp((car.draft??0)+(tucked?dt*1.4:-dt*2.5),0,1)
     // Drift also applies gas, allowing steering + drift with two thumbs.
     const throttle=input.brake||stall>0?0:boosting>0||input.drift?1:pedal
-    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(CREW_PACE[s.mode==='race'?'race':'career']+car.id*.025)*(s.cpuPace??1)*crewBand(s,car):1)*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*(drifting?1:1-TYRE_SCRUB*steering*steering)*(boosting<=0?1+(cpu?.03:.07)*draft:1)*throttle
+    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(CREW_PACE[s.mode==='race'?'race':'career']+car.id*.025)*(s.cpuPace??1)*crewBand(s,car):1)*(1+DISC_SPEED*(car.discs??0))*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*(drifting?1:1-TYRE_SCRUB*steering*steering)*(boosting<=0?1+(cpu?.03:.07)*draft:1)*throttle
     const rate=input.brake?7:throttle>0?stats.acceleration:.38
     const speed=Math.max(0,car.speed+kick+(target-car.speed)*Math.min(1,dt*rate))
     const angle=car.angle+arc*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
@@ -597,18 +622,30 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       const hitOwner=drops![hitAt].owner
       drops!.splice(hitAt,1)
       if((car.shield??0)>0)return {...car,shield:0}
-      return {...car,speed:car.speed*.45,angle:car.angle+(car.id%2?.9:-.9),steering:0,drifting:false,charge:0,boosting:0,spun:elapsed,spunBy:hitOwner}
+      return {...spill(car),speed:car.speed*.45,angle:car.angle+(car.id%2?.9:-.9),steering:0,drifting:false,charge:0,boosting:0,spun:elapsed,spunBy:hitOwner}
     })
   }
+  let discs=s.discs
+  if(s.items&&discs)cars=cars.map(car=>{
+    if(car.pit!==null||car.tow>0||car.finishedAt!==null||(car.discs??0)>=DISC_MAX)return car
+    let bag=car.discs??0
+    track.discs.forEach((disc,i)=>{
+      const gap=Math.abs(((disc.at-car.progress+1.5)%1)-.5)*track.length
+      if(gap>60||bag>=DISC_MAX||discs![i]>elapsed)return
+      const d=boxPoint(track,disc)
+      if(Math.hypot(d.x-car.x,d.y-car.y)<KART_RADIUS+10&&Math.abs((car.z??0)-d.z)<12){if(discs===s.discs)discs=[...discs!];discs![i]=elapsed+DISC_RESPAWN;bag++}
+    })
+    return bag===(car.discs??0)?car:{...car,discs:bag}
+  })
   cars=cars.map(car=>{
     if(car.pit!==null||car.tow>0)return car
     const p=locate(track,car,car.progress),edge=p.edge
     return p.distance<=edge?car:{...car,x:p.x+(car.x-p.x)*edge/p.distance,y:p.y+(car.y-p.y)*edge/p.distance}
   })
   // ONDA: the bass wave hits the kart just ahead; a shield soaks it.
-  for(const w of waves)cars=cars.map(car=>car.id!==w.to||car.finishedAt!==null?car:(car.shield??0)>0?{...car,shield:0}:{...car,speed:car.speed*.55,drifting:false,charge:0,boosting:0,waved:elapsed,wavedBy:w.from})
+  for(const w of waves)cars=cars.map(car=>car.id!==w.to||car.finishedAt!==null?car:(car.shield??0)>0?{...car,shield:0}:{...spill(car),speed:car.speed*.55,drifting:false,charge:0,boosting:0,waved:elapsed,wavedBy:w.from})
   const ended=(withCrew(s.mode)?cars[0].finishedAt!==null:cars.some(c=>c.finishedAt!==null))||elapsed>=RACE_LIMIT
-  return {...s,elapsed,cars,...(boxes?{boxes,drops}:{}),phase:ended?'finished':'playing'}
+  return {...s,elapsed,cars,...(boxes?{boxes,drops}:{}),...(discs?{discs}:{}),phase:ended?'finished':'playing'}
 }
 /** Fixed 120 Hz physics, capped catch-up; menus never advance a race. */
 export function stepRace(s: Race, inputs: readonly KartInput[], delta: number): Race {
