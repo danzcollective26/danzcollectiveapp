@@ -65,3 +65,8 @@ test('Yeppo one-liners are short, direct and safe without invented facts',()=>{
  assert.equal(yeppoMessage('fotos',0,{}),null)
  assert.match(yeppoMessage('regreso',0,{dias:3})??'',/3 días/)
 })
+
+test('«Cuéntame…» is free chat, not the account section',()=>{
+ assert.equal(yeppoGuide('Cuéntame un chiste').destination,undefined)
+ assert.equal(yeppoGuide('No encuentro mi cuenta').destination,'cuenta')
+})

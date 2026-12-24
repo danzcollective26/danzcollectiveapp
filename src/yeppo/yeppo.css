@@ -386,3 +386,149 @@
 @keyframes yeppo-calm-blink{0%,45%,47%,100%{transform:scaleY(1)}46%{transform:scaleY(.15)}}
 @keyframes yeppo-intent-nod{0%,100%{transform:rotate(0)}45%{transform:rotate(-6deg) translateY(-2px)}}
 @media(prefers-reduced-motion:reduce){.yeppo-available .yeppo-chat-launcher,.yeppo-available .yeppo-character .yeppo-eyes,.yeppo-available:hover .yeppo-character .yeppo-head,.yeppo-available:focus-within .yeppo-character .yeppo-head,.yeppo-chat-presence{animation:none!important}}
+
+/* Yeppo v2 (15/12/2026): lime ring flower, stretchy arms, first-visit prank and quick silence menu. */
+.yeppo-flower.yeppo-character{color:#d4f56a;filter:drop-shadow(0 0 5px #d4f56a40) drop-shadow(0 6px 8px #0009)}
+.yeppo-flower:not(.yeppo-classic) .yeppo-features,.yeppo-flower:not(.yeppo-classic) .yeppo-face-core{transform-box:fill-box;transform-origin:center}
+.yeppo-available .yeppo-character .yeppo-eyes{transform-box:fill-box;transform-origin:center}
+.yeppo-available.yeppo-menu-open,.yeppo-available.yeppo-silenced.yeppo-menu-open{opacity:1}
+.yeppo-silenced .yeppo-chat-launcher{border-style:dashed;opacity:.72}
+
+.yeppo-menu.yeppo-options{position:absolute;right:calc(100% + 6px);bottom:0;width:min(232px,calc(100vw - 112px));display:flex;flex-direction:column;gap:6px;padding:10px;background:#121412f7;border:1.5px solid #d4f56a;border-radius:14px;box-shadow:0 12px 28px #000c;z-index:3;animation:yeppo-talk .3s cubic-bezier(.2,1.3,.45,1) both}
+.yeppo-options button{min-height:44px;border-radius:8px;font-weight:800;font-size:12px;background:#1d201c;color:#fff;border:1px solid #363d2d;text-align:center;padding:8px 10px;white-space:normal;cursor:pointer}
+.yeppo-options button:hover{color:#fff;border-color:#d4f56a}
+.yeppo-options button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.yeppo-options .yeppo-options-talk{background:#d4f56a;color:#111;border-color:#d4f56a}
+.yeppo-options .yeppo-options-talk:hover{color:#111}
+.yeppo-options-title{margin:4px 2px 0;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#d4f56a;font-weight:900;line-height:1.35}
+.yeppo-options-times{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.yeppo-options .yeppo-options-off{color:#ffb4a8;background:transparent}
+.yeppo-options .yeppo-options-danger{background:#ff8a7a;color:#111;border-color:#ff8a7a}
+.yeppo-options-said{margin:0;color:#fff;font-size:13px;font-weight:750;padding:6px;line-height:1.4}
+
+.yeppo.yeppo-off{bottom:calc(env(safe-area-inset-bottom) + 150px);right:max(6px,env(safe-area-inset-right));animation:none}
+.yeppo-off-bud{width:44px;height:44px;border-radius:50%;border:1px solid #d4f56a55;background:#101310cc;padding:2px;opacity:.5;cursor:pointer;display:grid;place-items:center}
+.yeppo-off-bud:hover,.yeppo-off-bud:focus-visible,.yeppo-off-bud[aria-expanded=true]{opacity:1}
+.yeppo-off-bud .yeppo-character{width:36px;height:40px;max-width:none;filter:grayscale(.45)}
+.yeppo-off-bud .yeppo-character *{animation:none!important}
+.yeppo-off-bud .yeppo-limbs,.yeppo-off-bud .yeppo-left-hand,.yeppo-off-bud .yeppo-right-hand,.yeppo-off-bud .yeppo-left-foot,.yeppo-off-bud .yeppo-right-foot,.yeppo-off-bud .yeppo-sparkles{display:none}
+
+/* First visit: arrives slowly, then covers buttons with his gloves. */
+.yeppo.yeppo-arrival{right:max(10px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 140px);max-width:min(300px,calc(100vw - 20px));z-index:116;align-items:end;gap:2px;animation:none}
+.yeppo-arrival-mascot{width:96px;height:106px;pointer-events:none;animation:yeppo-climb-in 2.4s cubic-bezier(.3,.9,.3,1) both}
+.yeppo-arrival-mascot .yeppo-character{width:96px;height:106px;max-width:none}
+.yeppo-arrival-bubble{background:#141615f2;border:1.5px solid #d4f56a;border-radius:16px 16px 4px 16px;color:#fff;padding:11px 13px;font-size:13px;line-height:1.4;font-weight:750;box-shadow:0 10px 24px #000a;animation:yeppo-talk .45s 1.5s cubic-bezier(.2,1.3,.45,1) both}
+.yeppo-arrival-block .yeppo-arrival-bubble{animation-delay:0s}
+.yeppo-arrival-bubble>span{display:block;animation:yeppo-talk .35s both}
+.yeppo-arrival-actions{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.yeppo-arrival-hello{background:#d4f56a;color:#111;border:0;border-radius:8px;padding:10px 14px;font-weight:900;font-size:12px;min-height:44px;cursor:pointer}
+.yeppo-arrival-skip{background:none;border:0;color:#cfd6c0;text-decoration:underline;font-size:11px;min-height:44px;padding:0 8px;cursor:pointer}
+.yeppo-arrival-hello:focus-visible,.yeppo-arrival-skip:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.yeppo-arrival-block .yeppo-left-arm,.yeppo-arrival-block .yeppo-right-arm,.yeppo-arrival-block .yeppo-left-hand,.yeppo-arrival-block .yeppo-right-hand{opacity:0}
+@keyframes yeppo-climb-in{0%{transform:translateY(130%) rotate(14deg)}30%{transform:translateY(62%) rotate(-5deg)}52%{transform:translateY(66%) rotate(4deg)}72%{transform:translateY(8%) rotate(-3deg)}100%{transform:none}}
+
+.yeppo-arms{position:fixed;inset:0;z-index:115;pointer-events:none}
+.yeppo-arms-svg{position:absolute;inset:0;overflow:visible;filter:drop-shadow(0 3px 4px #0008)}
+.yeppo-arm-path{stroke-dasharray:1;stroke-dashoffset:1;animation:yeppo-arm-grow .7s cubic-bezier(.3,1.2,.5,1) forwards}
+@keyframes yeppo-arm-grow{to{stroke-dashoffset:0}}
+.yeppo-arm-blocker{position:fixed;pointer-events:auto;background:#d4f56a12;border:2px dashed #d4f56a99;border-radius:14px;padding:0;margin:0;cursor:not-allowed;opacity:0;animation:yeppo-blocker-in .3s .55s forwards;touch-action:manipulation}
+.yeppo-arm-blocker:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@keyframes yeppo-blocker-in{to{opacity:1}}
+.yeppo-arm-hand{position:absolute;width:64px;height:64px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 4px 6px #000a)}
+.yeppo-arm-blocker .yeppo-arm-hand{animation:yeppo-hand-slap .5s .55s cubic-bezier(.2,1.6,.4,1) both}
+.yeppo-arm-blocker.yeppo-arm-shake{animation:none;opacity:1}
+.yeppo-arm-blocker.yeppo-arm-shake .yeppo-arm-hand{animation:yeppo-hand-wag .55s ease-in-out both}
+@keyframes yeppo-hand-slap{from{transform:translate(-50%,-50%) scale(.2) rotate(-30deg)}to{transform:translate(-50%,-50%) scale(1) rotate(0)}}
+@keyframes yeppo-hand-wag{0%,100%{transform:translate(-50%,-50%) rotate(0)}25%{transform:translate(-50%,-50%) rotate(-18deg) scale(1.08)}50%{transform:translate(-50%,-50%) rotate(15deg)}75%{transform:translate(-50%,-50%) rotate(-8deg)}}
+.yeppo-glove{width:100%;height:100%;display:block}
+.yeppo-arm-poke{position:fixed;width:46px;height:46px;animation:yeppo-poke 2.6s ease-in-out both}
+@keyframes yeppo-poke{0%,20%{opacity:0;transform:translate(-50%,-50%) scale(.3)}28%{opacity:1;transform:translate(-50%,-50%) scale(1)}40%,62%{transform:translate(-50%,-35%) scale(.9)}48%,70%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.4)}}
+.yeppo-arms-poke .yeppo-arm-path{animation:yeppo-arm-poke 2.6s ease-in-out forwards}
+@keyframes yeppo-arm-poke{0%{stroke-dashoffset:1}25%,80%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
+.yeppo-poked{animation:yeppo-poked 2.6s ease-in-out both}
+@keyframes yeppo-poked{0%,38%,100%{transform:none}44%{transform:scale(.97) rotate(-.6deg)}52%{transform:scale(1.01) rotate(.4deg)}66%{transform:scale(.98)}74%{transform:none}}
+.yeppo-poking .yeppo-left-arm,.yeppo-poking .yeppo-left-hand{opacity:0}
+@media(prefers-reduced-motion:reduce){.yeppo-arrival-mascot,.yeppo-arrival-bubble,.yeppo-arrival-bubble>span,.yeppo-arm-blocker,.yeppo-arm-blocker .yeppo-arm-hand,.yeppo-arm-shake .yeppo-arm-hand,.yeppo-menu.yeppo-options{animation:none!important;opacity:1}.yeppo-arm-path{animation:none;stroke-dashoffset:0}}
+.yeppo-arms.yeppo-arms-poke{z-index:41}
+
+/* Yeppo v2.1: more alive. Shiny face, blinking eyes that follow your finger,
+   slowly turning petals, breathing, a wave now and then and a moving mouth. */
+.yeppo-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.yeppo-says-rest{visibility:hidden}
+.yeppo-character .yeppo-look{translate:calc(var(--yeppo-look-x,0) * 3.4px) calc(var(--yeppo-look-y,0) * 2.6px);transition:translate .28s cubic-bezier(.3,1.4,.5,1)}
+.yeppo-character .yeppo-petals{transform-box:fill-box;transform-origin:center;animation:yeppo-petal-spin 26s linear infinite}
+.yeppo-character .yeppo-face-core{transform-box:fill-box;transform-origin:center}
+.yeppo-character .yeppo-eye{transform-box:fill-box;transform-origin:center;animation:yeppo-blink 4.6s infinite}
+.yeppo-character .yeppo-eye+.yeppo-eye{animation-delay:.04s}
+.yeppo-character .yeppo-aura{transform-box:fill-box;transform-origin:center;animation:yeppo-aura 3.4s ease-in-out infinite}
+.yeppo-character .yeppo-mouth{transform-box:fill-box;transform-origin:center top}
+.yeppo-character.yeppo-talking .yeppo-mouth{animation:yeppo-mouth .17s ease-in-out infinite alternate}
+.yeppo-character.yeppo-talking .yeppo-head{animation:yeppo-chatter .5s ease-in-out infinite alternate!important}
+@keyframes yeppo-petal-spin{to{transform:rotate(360deg)}}
+@keyframes yeppo-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}97%{transform:scaleY(1)}98.5%{transform:scaleY(.15)}}
+@keyframes yeppo-aura{0%,100%{opacity:.75;transform:scale(.94)}50%{opacity:1;transform:scale(1.05)}}
+@keyframes yeppo-mouth{from{transform:scaleY(.35)}to{transform:scaleY(1.1)}}
+@keyframes yeppo-chatter{from{transform:rotate(-2deg)}to{transform:rotate(2.5deg) translateY(-1px)}}
+
+/* The launcher used to sit almost still; now it breathes, looks around and waves. */
+.yeppo-available .yeppo-chat-launcher{animation:none;position:relative}
+/* Only the drawing moves, so the button itself stays put for taps. */
+.yeppo-available .yeppo-chat-launcher .yeppo-character{animation:yeppo-alive-bob 3.4s ease-in-out infinite}
+.yeppo-available .yeppo-chat-launcher .yeppo-character .yeppo-petals{animation:yeppo-petal-spin 26s linear infinite!important}
+.yeppo-available .yeppo-chat-launcher .yeppo-character .yeppo-eye{animation:yeppo-blink 4.6s infinite!important}
+.yeppo-available .yeppo-chat-launcher .yeppo-character .yeppo-aura{animation:yeppo-aura 3.4s ease-in-out infinite!important}
+.yeppo-available .yeppo-chat-launcher .yeppo-character .yeppo-eyes{animation:none!important}
+.yeppo-available .yeppo-chat-launcher .yeppo-character .yeppo-left-arm,.yeppo-available .yeppo-chat-launcher .yeppo-character .yeppo-left-hand{animation:yeppo-now-and-then-wave 9s ease-in-out infinite!important;transform-origin:76px 92px}
+.yeppo-available .yeppo-chat-launcher .yeppo-character .yeppo-head{animation:yeppo-glance 9s ease-in-out infinite!important;transform-origin:97px 88px}
+.yeppo-available.yeppo-silenced .yeppo-chat-launcher .yeppo-character{animation:none}
+.yeppo-available.yeppo-silenced .yeppo-chat-launcher .yeppo-character *{animation:none!important}
+.yeppo-available:not(.yeppo-silenced) .yeppo-chat-launcher:after{content:'';position:absolute;top:5px;right:7px;width:8px;height:8px;border-radius:50%;background:#7dff8a;box-shadow:0 0 0 2px #101319,0 0 8px #7dff8a;animation:yeppo-online 2.2s ease-in-out infinite}
+.yeppo.yeppo-available{opacity:.92}
+@keyframes yeppo-alive-bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-1.5deg)}}
+@keyframes yeppo-now-and-then-wave{0%,78%,100%{transform:rotate(0)}82%{transform:rotate(-18deg)}86%{transform:rotate(10deg)}90%{transform:rotate(-14deg)}94%{transform:rotate(4deg)}}
+@keyframes yeppo-glance{0%,30%,100%{transform:rotate(0)}36%,46%{transform:rotate(-7deg)}54%,62%{transform:rotate(6deg)}68%{transform:rotate(0)}}
+@keyframes yeppo-online{0%,100%{opacity:1}50%{opacity:.45}}
+
+.yeppo-chat-presence .yeppo-character .yeppo-eye{animation:yeppo-blink 4.6s infinite!important}
+.yeppo-chat-presence .yeppo-character.yeppo-talking .yeppo-mouth{animation:yeppo-mouth .17s ease-in-out infinite alternate!important}
+.yeppo-chat-thinking{display:flex;gap:5px;align-items:center;padding:12px 14px!important;width:max-content}
+.yeppo-chat-thinking span{width:7px;height:7px;border-radius:50%;background:#d4f56a;animation:yeppo-typing 1s ease-in-out infinite}
+.yeppo-chat-thinking span:nth-child(2){animation-delay:.15s}.yeppo-chat-thinking span:nth-child(3){animation-delay:.3s}
+@keyframes yeppo-typing{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-5px);opacity:1}}
+
+@media(prefers-reduced-motion:reduce){
+ .yeppo-character .yeppo-look{transition:none}
+ .yeppo-character .yeppo-petals,.yeppo-character .yeppo-eye,.yeppo-character .yeppo-aura,.yeppo-character.yeppo-talking .yeppo-mouth,.yeppo-character.yeppo-talking .yeppo-head,
+ .yeppo-available .yeppo-chat-launcher .yeppo-character,.yeppo-available .yeppo-chat-launcher .yeppo-character *,.yeppo-available .yeppo-chat-launcher:after,.yeppo-chat-presence .yeppo-character *,.yeppo-chat-thinking span{animation:none!important}
+}
+
+/* Launcher as a glowing disc with Yeppo's head and waving hands, like an app avatar. */
+.yeppo.yeppo-available{max-width:96px}
+.yeppo-available .yeppo-chat-launcher{width:74px;height:74px;min-width:74px;min-height:74px;max-width:none;padding:0;border-radius:50%;border:1.5px solid #d4f56a99;background:radial-gradient(circle at 50% 42%,#3a4a1c 0%,#1a2010 48%,#0d0f0b 100%);box-shadow:0 0 18px #d4f56a40,0 8px 18px #000b;display:grid;place-items:center;overflow:visible}
+.yeppo-available .yeppo-chat-launcher .yeppo-character.yeppo-bust{width:70px;height:58px;max-width:none;margin-top:-4px;filter:drop-shadow(0 0 6px #d4f56a55)}
+.yeppo-available .yeppo-chat-launcher:after{top:4px!important;right:4px!important}
+.yeppo-available.yeppo-silenced .yeppo-chat-launcher{opacity:.75;box-shadow:0 6px 14px #000b}
+.yeppo-zzz{position:absolute;top:-6px;right:-2px;color:#d4f56a;font-weight:900;font-size:11px;line-height:1;pointer-events:none}
+.yeppo-zzz i,.yeppo-zzz b{display:inline-block;font-style:normal;animation:yeppo-zzz 2.4s ease-in-out infinite}
+.yeppo-zzz i{font-size:13px;animation-delay:.4s}.yeppo-zzz b{font-size:15px;animation-delay:.8s}
+@keyframes yeppo-zzz{0%,100%{transform:translateY(0);opacity:.4}50%{transform:translateY(-5px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.yeppo-zzz i,.yeppo-zzz b{animation:none}}
+.yeppo-character.yeppo-bust .yeppo-left-leg,.yeppo-character.yeppo-bust .yeppo-right-leg,.yeppo-character.yeppo-bust .yeppo-left-foot,.yeppo-character.yeppo-bust .yeppo-right-foot{display:none}
+.yeppo-available .yeppo-chat-launcher .yeppo-character.yeppo-bust{width:78px;height:64px;margin:2px 14px 0 0}
+.yeppo-flower.yeppo-character.yeppo-classic{color:#ffe071;filter:drop-shadow(0 3px 0 #34292a) drop-shadow(0 8px 9px #0008)}
+
+/* v3: tickles, drag, voice toggle and AI tag */
+.yeppo-chat-header .yeppo-chat-presence{padding:0;min-width:44px;min-height:44px;width:44px;height:44px;display:grid;place-items:center;font-size:inherit;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.yeppo-chat-header .yeppo-chat-presence:focus-visible{outline:2px solid #dfff79;outline-offset:2px}
+.yeppo-chat-presence.yeppo-tickled .yeppo-character{animation:yeppo-tickle .9s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes yeppo-tickle{0%{transform:rotate(0) scale(1)}15%{transform:rotate(-14deg) scale(1.12,.9)}30%{transform:rotate(12deg) scale(.92,1.1)}45%{transform:rotate(-9deg) scale(1.06)}60%{transform:rotate(7deg)}80%{transform:rotate(-3deg)}100%{transform:rotate(0) scale(1)}}
+.yeppo-ai-tag{display:inline-block;margin-top:4px;font-size:9px;letter-spacing:.1em;font-weight:900;color:#dfff79;opacity:.75}
+.yeppo-options-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.yeppo-options-row>button:only-child{grid-column:1/-1}
+.yeppo-options-hint{margin:0 2px;font-size:10px;line-height:1.35;color:#fff9;font-style:italic}
+.yeppo-available .yeppo-chat-launcher{touch-action:none;-webkit-user-select:none;user-select:none}
+.yeppo-available.yeppo-dragging{z-index:120}
+.yeppo-available.yeppo-dragging .yeppo-chat-launcher{cursor:grabbing;transform:scale(1.12) rotate(-6deg);box-shadow:0 14px 30px #000a,0 0 0 3px #dfff7955;transition:transform .15s}
+.yeppo-available.yeppo-dragging .yeppo-chat-launcher svg{animation:none!important}
+.yeppo-available:not(.yeppo-dragging) .yeppo-chat-launcher{transition:transform .3s cubic-bezier(.3,1.7,.5,1)}
+@media(prefers-reduced-motion:reduce){.yeppo-chat-presence.yeppo-tickled .yeppo-character{animation:none}.yeppo-available.yeppo-dragging .yeppo-chat-launcher{transform:none}}
