@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createClashAudio, type ClashAudio } from './audio'
 import { createCpu, cpuInput, dummyInput, DIFFICULTY_LABEL, type Cpu, type Difficulty, type DummyMode } from './ai'
-import { HYPE_MAX, NO_INPUT, ROUND_FRAMES, createClash, stepClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
+import { GUARD_MAX, HYPE_MAX, NO_INPUT, ROUND_FRAMES, createClash, stepClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
 import { FIGHTERS, FIGHTER_IDS, ROSTER, fighterArt, fighterFace, type FighterDef } from './fighters'
 import { ClashButtons, ClashDirection, type ClashControlKind, type PadValue } from './ClashPad'
 import './clash.css'
@@ -93,14 +93,14 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   }
 
   // HUD nodes are looked up once per match and only written when a value changes.
-  const hudCache = useRef<{ root: HTMLElement; hp: HTMLElement[]; hype: HTMLElement[]; drop: HTMLElement[][]; pips: HTMLElement[]; combo: HTMLElement[]; timer: HTMLElement | null; beat: HTMLElement | null; banner: HTMLElement | null; last: Record<string, string> } | null>(null)
+  const hudCache = useRef<{ root: HTMLElement; hp: HTMLElement[]; hype: HTMLElement[]; guard: HTMLElement[]; drop: HTMLElement[][]; pips: HTMLElement[]; combo: HTMLElement[]; timer: HTMLElement | null; beat: HTMLElement | null; banner: HTMLElement | null; last: Record<string, string> } | null>(null)
   const updateHud = (s: ClashState, events: ClashEvent[]) => {
     const root = hud.current; if (!root) return
     let c = hudCache.current
     if (!c || c.root !== root) {
       const all = (selector: string) => [0, 1].map(i => root.querySelector<HTMLElement>(selector.replace('#', String(i)))!)
       c = hudCache.current = {
-        root, hp: all('[data-hp="#"]'), hype: all('[data-hype="#"]'), pips: all('[data-rounds="#"]'), combo: all('[data-combo="#"]'),
+        root, hp: all('[data-hp="#"]'), hype: all('[data-hype="#"]'), guard: all('[data-guard="#"]'), pips: all('[data-rounds="#"]'), combo: all('[data-combo="#"]'),
         drop: [0, 1].map(i => [...document.querySelectorAll<HTMLElement>(`.clash-btn-c[data-player="${i}"]`)]),
         timer: root.querySelector('[data-timer]'), beat: root.querySelector('[data-beat]'), banner: root.querySelector('[data-banner]'), last: {},
       }
@@ -112,6 +112,9 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       const hp = (f.hp / max).toFixed(3), hype = (f.hype / HYPE_MAX).toFixed(2), full = f.hype >= HYPE_MAX
       write(`hp${i}`, hp, () => cache.hp[i]?.style.setProperty('--v', hp))
       write(`hype${i}`, hype, () => cache.hype[i]?.style.setProperty('--v', hype))
+      const guard = (f.guard / GUARD_MAX).toFixed(2)
+      write(`guard${i}`, guard, () => { cache.guard[i]?.style.setProperty('--v', guard); cache.guard[i]?.toggleAttribute('data-low', f.guard < GUARD_MAX * 0.35) })
+      write(`low${i}`, String(f.hp / max < 0.25), () => cache.hp[i]?.toggleAttribute('data-low', f.hp / max < 0.25))
       write(`full${i}`, String(full), () => { cache.hype[i]?.toggleAttribute('data-full', full); cache.drop[i].forEach(el => el.toggleAttribute('data-ready', full)) })
       write(`pips${i}`, String(f.rounds), () => { if (cache.pips[i]) cache.pips[i].dataset.won = String(f.rounds) })
       const other = s.fighters[i === 0 ? 1 : 0]
@@ -281,6 +284,10 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
           <li><b>Bloquear:</b> mantén hacia atrás. Los barridos se bloquean agachado; los ataques en salto, de pie. Los agarres no se bloquean.</li>
           <li><b>GOLPE</b> rápido · adelante+GOLPE fuerte (o agarre si estás pegado) · abajo+GOLPE barrido.</li>
           <li><b>ESPECIAL</b> · adelante+ESPECIAL segundo especial · abajo+ESPECIAL antiaéreo invulnerable.</li>
+          <li><b>¡CORTE!</b> Pulsa atrás justo antes de recibir el golpe: el rival se queda abierto y puedes castigar.</li>
+          <li><b>Combo:</b> si aciertas GOLPE, sigue con adelante+GOLPE, después ESPECIAL y remata con DROP.</li>
+          <li><b>Repetir no vale:</b> el mismo golpe seguido sale más lento y pega menos. Bloquear siempre rompe tu guardia (barra azul).</li>
+          <li><b>Dos toques</b> adelante o atrás para correr o esquivar. Si te agarran, pulsa GOLPE a la vez para soltarte.</li>
           <li><b>AL BEAT:</b> golpear al ritmo del metrónomo (120 BPM) llena más HYPE; no hace más daño.</li>
           <li><b>DROP:</b> con la barra de HYPE llena, el súper de tu personaje.</li>
           <li>Teclado: P1 WASD + F/G/H · P2 flechas + K/L/Ñ · Esc pausa.</li>
@@ -290,7 +297,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
         <button type="button" className="clash-go" onClick={start}>¡A PISTA! ↗</button>
         <button type="button" className="clash-mute" aria-pressed={setup.muted} onClick={() => update({ muted: !setup.muted })}>{setup.muted ? 'SONIDO: NO' : 'SONIDO: SÍ'}</button>
       </div>
-      <p className="clash-note">Prototipo local: sin cuentas, sin clasificación y sin modo online. Música: solo metrónomo sintetizado.</p>
+      <p className="clash-note">Juego local: sin cuentas, sin clasificación y sin modo online. Tekno a 120 BPM sintetizado en el móvil.</p>
     </section>
   }
 
@@ -301,15 +308,16 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     <div className="clash-stage" ref={stage} aria-hidden="true" />
     <div className="clash-hud" ref={hud}>
       {([0, 1] as PlayerId[]).map(i => <div key={i} className={`clash-side clash-side-${i}`}>
-        <div className="clash-name"><img src={fighterFace(setup.fighters[i])} alt="" width={40} height={40} decoding="async" />{names[i]}{i === 1 && setup.mode === 'cpu' ? ` · CPU ${DIFFICULTY_LABEL[setup.difficulty]}` : ''}</div>
-        <div className="clash-bar clash-hp" data-hp={i} role="img" aria-label={`Vida ${names[i]}`}><i /></div>
+        <div className="clash-name"><img src={fighterFace(setup.fighters[i])} alt="" width={40} height={40} decoding="async" />{names[i]}{i === 1 && setup.mode === 'cpu' && <span className="clash-level"> · CPU {DIFFICULTY_LABEL[setup.difficulty]}</span>}</div>
+        <div className="clash-bar clash-hp" data-hp={i} role="img" aria-label={`Vida ${names[i]}`}><u /><i /></div>
+        <div className="clash-bar clash-guard" data-guard={i} role="img" aria-label={`Guardia ${names[i]}`}><i /></div>
         <div className="clash-bar clash-hype" data-hype={i} role="img" aria-label={`HYPE ${names[i]}`}><i /><span>HYPE</span></div>
         <div className="clash-pips" data-rounds={i} data-won="0"><b /><b /></div>
         <div className="clash-combo" data-combo={i} aria-live="polite" />
       </div>)}
       <div className="clash-center">
-        <div className="clash-timer" data-timer>{setup.mode === 'training' ? '∞' : ROUND_FRAMES / 60}</div>
         <div className="clash-beat" data-beat title="AL BEAT" />
+        <div className="clash-timer" data-timer>{setup.mode === 'training' ? '∞' : ROUND_FRAMES / 60}</div>
       </div>
       <div className="clash-banner" data-banner aria-live="assertive" />
       <div className="clash-cutin" data-cutin aria-hidden="true"><img alt="" width={96} height={96} /><span /></div>
