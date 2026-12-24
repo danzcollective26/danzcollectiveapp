@@ -1447,3 +1447,11 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgos:** el atlas del reparto pasa de unos 500 KB a 836 KB.
 - **Pruebas:** build, `npm test` 376/376, Playwright 9/9, partida automática sin ralentizar (58/57 fps, 0 errores), capturas de las 8 direcciones. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM48.
+
+### MM49 · MIKE&MONEY · el jefe final ya no puede desaparecer (24/12/2026)
+- **Petición:** «Quiero que analices cada juego por separado… pruébalos y evalúa todo» (la revisión de todos los juegos encontró este fallo).
+- **Antes:** cada paso se borraba a cualquier enemigo a más de 2600 unidades de Mike, también a los jefes. Si el Tapón salía embistiendo lejos y Mike estaba en la otra punta, el jefe final desaparecía y la ciudad ya no se podía ganar (2 de 12 simulaciones de Madrid).
+- **Cambio:** los jefes (y el cuerpo del Dragón) nunca se borran por distancia; el resto de rezagados sí.
+- **Riesgos:** ninguno conocido; los jefes siempre persiguen a Mike.
+- **Pruebas:** test nuevo que pone al jefe final y a Mike en esquinas opuestas del mapa (falla sin el arreglo y pasa con él); `npm test` 377/377; build.
+- **Revertir:** deshacer el commit de MM49.

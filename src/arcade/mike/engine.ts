@@ -551,7 +551,8 @@ export function step(g: Game, dt = STEP) {
   g.pickups = g.pickups.filter(p => p.value > 0)
   if (g.pickups.length > 400) g.pickups.splice(0, g.pickups.length - 400)
 
-  g.enemies = g.enemies.filter(e => e.hp > 0 && Math.abs(e.x - m.x) < 2600 && Math.abs(e.y - m.y) < 2600)
+  // Stragglers far off the screen are dropped, but never a boss: losing the final boss made the city unwinnable (MM49).
+  g.enemies = g.enemies.filter(e => e.hp > 0 && (e.kind === 'boss' || (Math.abs(e.x - m.x) < 2600 && Math.abs(e.y - m.y) < 2600)))
 
   // Level up. MM41: the crowd is ~1.7x denser, so each level needs 1.4x the experience.
   while (m.xp >= m.xpNext) { m.xp -= m.xpNext; m.level++; m.xpNext = Math.round((3 + m.level * 2.5 + m.level * m.level * 0.15) * 1.4); g.pendingLevels++ }

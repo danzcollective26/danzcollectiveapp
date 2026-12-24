@@ -222,3 +222,15 @@ test('picking up a bill reports its positive value for the "+N €" text', () =>
   assert.deepEqual(g.events.filter(e => e.type === 'pickup').map(e => e.r), [3])
   assert.equal(g.mike.money, 3)
 })
+
+test('a boss far away from Mike is never dropped, so the city stays winnable', () => {
+  for (const c of CITIES) {
+    const g = createGame(c.id, 5); immortal(g)
+    g.time = c.duration - 0.5; run(g, 1)
+    const boss = bosses(g).find(b => b.boss === c.boss)!
+    // Opposite corners of the 3600-unit map: further than the 2600-unit straggler cull.
+    boss.x = boss.y = 3500
+    run(g, 0.2, x => { x.mike.x = x.mike.y = 100 })
+    assert.ok(bosses(g).some(b => b.boss === c.boss), `${c.id} final boss survives being far away`)
+  }
+})
