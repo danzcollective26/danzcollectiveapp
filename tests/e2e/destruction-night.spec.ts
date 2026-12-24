@@ -1,0 +1,50 @@
+import { expect, test, type Page } from '@playwright/test'
+import { selectReel } from './consoleMenus'
+
+type Probe = { game: { phase: string; lives: number; room: number; wave: number; queue: unknown[]; drop: number; targets: { kind: string; d: number; x: number; y: number }[]; owned: string[] }; view: { project: (x: number, y: number) => { x: number; y: number } } }
+const probe = <T,>(page: Page, run: (n: Probe) => T) => page.evaluate(`(${run.toString()})(window.__noche)`) as Promise<T>
+
+async function open(page: Page, room = 0) {
+  if (room) await page.addInitScript(r => localStorage.setItem('danz-destruccion-noche-v1', JSON.stringify({ room: r, learned: true })), room)
+  await page.goto('/?seccion=arcade&juego=groove-ninja')
+  await selectReel(page, 'Modo de Groove Ninja', 'DESTRUCCIÓN')
+  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Menú de DESTRUCCIÓN', exact: true })).toBeVisible()
+  if (room) { await page.locator('.lobby-mode').click(); await page.getByRole('group', { name: 'Sala de inicio' }).getByRole('button').nth(room).click(); await page.getByRole('button', { name: `ENTRAR EN LA SALA ${room + 1}` }).click() }
+  else await page.getByRole('button', { name: 'EMPEZAR LA NOCHE', exact: true }).click()
+  await expect(page.locator('.noche[data-phase=play]')).toBeVisible({ timeout: 20_000 })
+}
+
+test('LA NOCHE fills the screen, breaks what you touch and pauses without losing the game', async ({ page }) => {
+  await open(page)
+  const box = await page.locator('.noche-canvas').boundingBox(), size = page.viewportSize()!
+  expect([Math.round(box!.width), Math.round(box!.height)]).toEqual([size.width, size.height])
+  await expect.poll(async () => {
+    const at = await probe(page, n => { const t = n.game.targets.filter(t => t.kind !== 'acople' && t.d < 22)[0]; return t ? n.view.project(t.x, t.y) : null })
+    if (at) { await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.waitForTimeout(120); await page.mouse.up() }
+    return Number(await page.locator('.noche').getAttribute('data-score'))
+  }, { timeout: 25_000 }).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Pausar', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Pausa' })).toBeVisible()
+  const score = await page.locator('.noche').getAttribute('data-score'); await page.waitForTimeout(400)
+  await expect(page.locator('.noche')).toHaveAttribute('data-score', score!)
+  await page.getByRole('button', { name: 'SEGUIR', exact: true }).click(); await expect(page.getByRole('dialog', { name: 'Pausa' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Pausar', exact: true }).click(); await page.getByRole('button', { name: 'SALIR', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Menú de DESTRUCCIÓN', exact: true })).toBeVisible()
+  await expect(page.locator('.noche-canvas')).toHaveCount(0)
+})
+test('starting at a later room brings its weapons, and the dock and the DROP answer to touch', async ({ page }) => {
+  await open(page, 4)
+  const dock = page.getByRole('group', { name: 'Armas' })
+  await expect(dock.getByRole('button', { name: 'Cañón de graves', exact: true })).toBeEnabled(); await expect(dock.getByRole('button', { name: /^Guante de Yeppo, por encontrar/ })).toBeDisabled()
+  await dock.getByRole('button', { name: 'Rayo continuo', exact: true }).click(); await expect(page.locator('.noche')).toHaveAttribute('data-weapon', 'laser')
+  await page.evaluate(() => { (window as unknown as { __noche: Probe }).__noche.game.drop = 100 })
+  await page.getByRole('button', { name: 'Soltar el DROP' }).dispatchEvent('pointerdown'); await expect(page.locator('.noche')).toHaveAttribute('data-hot', 'true')
+  for (const button of await dock.getByRole('button').all()) { const b = await button.boundingBox(); expect(b!.width).toBeGreaterThanOrEqual(40); expect(b!.height).toBeGreaterThanOrEqual(44) }
+})
+test('losing every life shows the result and offers the same room again', async ({ page }) => {
+  await open(page, 1)
+  await page.evaluate(() => { const g = (window as unknown as { __noche: Probe }).__noche.game; g.lives = 1; g.drop = 0 })
+  const end = page.getByRole('dialog', { name: 'Fin de la noche' }); await expect(end).toBeVisible({ timeout: 30_000 })
+  await end.getByRole('button', { name: 'REINTENTAR LA SALA 2' }).click(); await expect(page.locator('.noche')).toHaveAttribute('data-lives', '4'); await expect(end).toHaveCount(0)
+})

@@ -932,3 +932,19 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 | K31 | ONDA, rebufo, calado, chispas por nivel | Implementado y probado en navegador; falta prueba en móvil. |
 | K32 | RETO DEL DÍA, resumen de carrera, vibración | Implementado y probado en navegador; vibración sin probar en Android real. |
 
+
+## DESTRUCCIÓN en 3D · LA NOCHE, 24/12/2026
+
+Petición del propietario: rehacer los juegos que admitan una revolución real, con el aspecto 3D de LA FUGA y, si acaso, lo anterior como modo arcade retro.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| DX-01 | LA NOCHE: Destrucción en 3D y primera persona, 8 salas con oleadas, 4 vidas, dos jefes (LA GRAMOLA y DJ BUCLE) y un arma por sala | Implementado en la rama `claude/project-thread-ppoj08`, pendiente de probar en móvil, aprobar y mergear. |
+| DX-02 | ARCADE RETRO: el juego anterior, sin cambios, como segundo modo del menú | Implementado; conserva su récord. |
+| DX-03 | Medallas por sala y récord exigente | Implementado, solo en este navegador. Sin DANZPOINTS ni clasificación online. |
+
+- **Código:** `src/arcade/destruction/`. `rooms.ts` tiene armas, enemigos, salas y medallas; `engine.ts`, las reglas (puras y con semilla); `stage3d.ts`, `actors3d.ts`, `arsenal3d.ts` y `kit3d.ts` dibujan; `audio.ts` sintetiza música y efectos; `DestructionNight.tsx` es la partida y `DestructionHub.tsx`, el menú.
+- **Récord:** solo cuenta si se empieza en la sala 1. Los casetes atacan a los 15 s y los jefes dejan de dar puntos a los 2 min para que no se pueda alargar una pelea y sumar sin fin.
+- **Dificultad:** ajustada con jugadores simulados, no con personas. Puede necesitar retoques.
+- **Sin probar:** móvil real, fluidez, sonido y vibración. El navegador de pruebas no tiene tarjeta gráfica.
+- **Fuentes externas:** no se consultaron Hugging Face ni Context7.

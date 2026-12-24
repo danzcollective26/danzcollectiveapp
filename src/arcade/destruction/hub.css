@@ -1,0 +1,10 @@
+.noche-loading{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;background:#120a1e;color:#fff3d6;font:400 24px/1 Impact,'Arial Narrow',sans-serif}
+.noche-rooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.arcade-console-menu .noche-rooms button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;min-height:48px;padding:6px 10px;border-radius:10px;border:2px solid #ffffff1f;background:#ffffff0f;color:#f5f1df;text-align:left}
+.arcade-console-menu .noche-rooms button[aria-pressed=true]{border-color:var(--menu-accent)}
+.arcade-console-menu .noche-rooms button:disabled{opacity:.45}
+.noche-rooms b{font:900 19px/1 Impact,'Arial Narrow',sans-serif;color:var(--menu-accent)}
+.noche-rooms span{font:800 12px/1.15 system-ui}
+.noche-rooms i{width:15px;height:15px;border-radius:50%;border:2px solid #ffffff40}
+.noche-rooms [data-medal='1'] i{background:#e39a5f;border-color:#fff}.noche-rooms [data-medal='2'] i{background:#dfe6f2;border-color:#fff}.noche-rooms [data-medal='3'] i{background:#ffd21f;border-color:#fff}
+.noche-rooms .lobby-note{grid-column:1/-1}
