@@ -1,0 +1,40 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function open(page: Page, game: string) {
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen')) })
+  await page.goto(`/test?seccion=arcade&juego=${game}`)
+  await expect(page.locator('[data-ready=true]')).toBeVisible({ timeout: 20_000 })
+}
+
+test('en vertical la pista se gira, llena el hueco y el mando sigue la vista', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, 'arena-solo')
+  const game = page.locator('.arena-game')
+  await expect(game).toHaveAttribute('data-turned', 'true')
+  const canvas = (await page.locator('.arena-board canvas').boundingBox())!
+  expect(canvas.width).toBeGreaterThan(370); expect(canvas.height).toBeGreaterThan(500)
+  await page.getByRole('button', { name: /^EMPEZAR/ }).click()
+  // Up on the pad climbs the turned board: +x on the map.
+  await page.keyboard.down('w')
+  await expect.poll(async () => Number((await game.getAttribute('data-p1'))!.split(',')[0])).toBeGreaterThan(1)
+  await page.keyboard.up('w')
+})
+
+test('en apaisado la pista no se gira', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await open(page, 'arena-solo')
+  await expect(page.locator('.arena-game')).not.toHaveAttribute('data-turned', 'true')
+})
+
+for (const [game, board] of [['arena', '.arena-board'], ['pilla-pilla', '.chase-board']] as const) test(`${game}: si el 3D pierde la gráfica, sigue en 2D`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, game)
+  const root = page.locator(`section:has(${board})[data-phase]`).first()
+  await expect(root).toHaveAttribute('data-turned', 'true')
+  await page.locator(`${board} canvas`).evaluate(c => { (c as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext() })
+  await expect(root).not.toHaveAttribute('data-turned', 'true', { timeout: 15_000 })
+  await expect(page.locator(`${board} canvas`)).toHaveCount(1)
+  await page.getByRole('button', { name: /^EMPEZAR/ }).click()
+  await expect(root).toHaveAttribute('data-phase', 'playing')
+  await expect.poll(async () => Number(await root.getAttribute('data-elapsed'))).toBeGreaterThan(0)
+})

@@ -945,6 +945,16 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 - **Hasta 4 en pista («Adelante», 20/12):** el motor de Arena admite 2, 3 o 4 jugadores (salidas en las cuatro esquinas; si dos van a la misma casilla, ninguno entra; la maldición pasa entre cualquier pareja; la revancha solo existe a dos; con 3 o más gana el último en pie o, al acabar el tiempo, el que más ha cobrado). En Reglas → «Jugadores en pista» se añade 1 o 2 de la crew (Crew 3 cian, Crew 4 naranja) que juegan con el bot. Los mandos humanos siguen siendo P1 y P2; 4 humanos a la vez en tablet no está hecho. Funciona también en móvil. Probado: npm test 463/463, build y Playwright de Collecta 93/93; captura en tablet sin errores. Sin prueba en dispositivo físico.
 - **Clasificación entre amigos (aprobada «Sí, aplícala», 20/12):** en Reto diario → HOY aparece «Crews»: escribes un alias, aceptas el aviso y creas una crew (código de 6 letras) o entras con el de un amigo. La tabla muestra el mejor reto ganado de hoy de cada miembro (tiempo, estrellas, intentos). Solo se sube un reto ganado y solo si estás en una crew. Servidor: `supabase/migrations/20261220120000_collecta_daily_crews.sql` (tablas en danz_private sin acceso directo, funciones para miembros con cuenta; 20 por crew, 5 crews por persona, 3 creadas; resultados borrados a los 8 días; crews vacías o sin actividad 60 días se borran). Estado de la aplicación en Supabase: ver PR. Probado: npm test 466/466, build y Playwright (crews en móvil, tablet y escritorio; solitario y biblioteca 36/36). Sin prueba con cuentas reales.
 
+### CO-3D: DANZ Collecta en 3D (2026-12-24, rama `claude/project-thread-522408`, sin fusionar)
+
+- **Antes:** pista 2D que en vertical ocupaba cerca de un tercio de la pantalla, personajes muy pequeños y Persecución casi vacía.
+- **Ahora:** Arena, solitario y Persecución se dibujan en 3D con el estilo de la portada (tinta negra, luz de club). En vertical la pista se gira y llena el hueco entre los mandos; en solitario la cámara sigue a P1; en Persecución encuadra a los dos. Las 7 pistas y los 4 mapas tienen suelo, piezas, cajas y luces propias, con público y escenario.
+- **Sin cambios:** portada, modos, rutas, reglas, colisiones y mandos opuestos. Al girarse la pista, cada mando sigue la vista de su jugador (mismo reparto que ya se usaba en apaisado).
+- **Respaldo:** sin WebGL, o si se pierde el contexto gráfico, se abre la pista 2D anterior, que se conserva. Cada versión se descarga solo si hace falta.
+- **Código:** `src/arcade/collecta3d/`, `arena/loadStage.ts`, `chase/loadStage.ts`, `arena/looks.ts`.
+- **Comprobado en navegador:** lógica 542/542, Collecta 87/87 (escritorio, tableta y móvil emulados), sin conexión 4/4.
+- **Por comprobar:** fluidez, temperatura y lectura en móviles físicos. Marcador de crews: la migración de Supabase sigue sin aplicar.
+
 ## DANZPORTER ronda 16, 20/12
 
 | ID | Petición | Estado / siguiente acción |

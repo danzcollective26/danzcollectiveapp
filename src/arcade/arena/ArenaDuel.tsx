@@ -8,7 +8,7 @@ import { readLook, type CollectaLook } from './crew'
 import { createCollectaAudio } from './collectaAudio'
 import { buzz } from './haptics'
 import { takeSetup, starsFor, saveCampaignResult, recordCampaignTry, coachDone, saveCoachDone, COACH_STEPS, saveDailyResult, type ArenaSetup } from './collectaSession'
-import { createArenaRenderer } from './renderer'
+import { openArena, type StageHandle } from './loadStage'
 import { createArenaBot, thinkArenaBotAs } from './bot'
 import { worldDirection } from '../versusView'
 import { useVersusView } from '../useVersusView'
@@ -48,7 +48,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   const panel = useRef<HTMLElement>(null)
   const pointers = useRef(new Map<number, [HumanSeat, Direction]>())
   const keys = useRef(new Map<string, [HumanSeat, Direction]>())
-  const renderer = useRef<ReturnType<typeof createArenaRenderer> | null>(null)
+  const renderer = useRef<StageHandle | null>(null)
   const back = useRef(onBack); back.current = onBack
   const sticks = useRef<[StickVector, StickVector]>([{x:0,y:0},{x:0,y:0}])
   const stickDirection = useRef<[Direction|null,Direction|null]>([null,null])
@@ -92,7 +92,9 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   }
   const pause = () => { clear(); audio.current?.stop(); sync(pauseArena(state.current)) }
   const landscape = useVersusView(pause)
-  const view = useRef(solo ? false : landscape); view.current = solo ? false : landscape
+  // The stage may turn the floor to fill a tall phone; arrows then follow the turned view, as they do in landscape.
+  const [turned, setTurned] = useState(false), turnedNow = useRef(false)
+  const view = useRef(false); view.current = turnedNow.current || (!solo && landscape)
   const drop = (id: HumanSeat) => { if (!solo || id === 0) sync(actArena(state.current, id)) }
   const play = () => {
     clear()
@@ -123,7 +125,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
     setError(''); setReady(false)
     const timeout = window.setTimeout(() => { if (alive && !booted) setError('La pista no se ha podido abrir. Prueba a cargarla otra vez.') }, 8000)
     try {
-      renderer.current = createArenaRenderer(parent, () => state.current, delta => {
+      renderer.current = openArena(parent, () => state.current, delta => {
         if (!alive) return
         const input: (Direction | null)[] = Array(seats).fill(null)
         for (const [id, direction] of [...keys.current.values(), ...pointers.current.values()]) input[id] = worldDirection(direction, id, view.current)
@@ -156,7 +158,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
         cue(previous, next)
         publishIn += delta
         if (next !== previous && (publishIn >= 100 || next.phase !== previous.phase || next.bombs.length !== previous.bombs.length)) { publishIn = 0; setHud(next) }
-    }, () => { booted = true; window.clearTimeout(timeout); if (alive) setReady(true) }, solo, look)
+    }, () => { booted = true; window.clearTimeout(timeout); if (alive) setReady(true) }, solo, look, next => { turnedNow.current = next; view.current = next || (!solo && window.matchMedia('(orientation: landscape)').matches); if (alive) setTurned(next) }, () => { if (alive) setError('La pista no se ha podido abrir. Prueba a cargarla otra vez.') })
     } catch { setError('La pista no se ha podido abrir. Prueba a cargarla otra vez.') }
     return () => { alive = false; window.clearTimeout(timeout); renderer.current?.destroy(); renderer.current = null; clear() }
   }, [retry, solo])
@@ -214,11 +216,11 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
     <small className="arena-keyboard">{id === 0 ? 'W A S D · F = DISCO' : 'FLECHAS · L = DISCO'}</small>
   </div></div></section>
 
-  return <section ref={panel} tabIndex={-1} className={`arena-game${solo ? ' arena-solo' : ''}`} aria-label={solo ? 'Arena DANZ, contra la máquina' : 'Arena DANZ, duelo local'} data-opponent={opponent} data-view={landscape ? 'landscape' : 'portrait'} data-phase={hud.phase} data-p1={`${hud.players[0].x},${hud.players[0].y}`} data-p2={`${hud.players[1].x},${hud.players[1].y}`} data-bombs={hud.bombs.length} data-elapsed={Math.floor(hud.elapsed)} data-round={hud.round}>
+  return <section ref={panel} tabIndex={-1} className={`arena-game${solo ? ' arena-solo' : ''}`} aria-label={solo ? 'Arena DANZ, contra la máquina' : 'Arena DANZ, duelo local'} data-opponent={opponent} data-view={landscape ? 'landscape' : 'portrait'} data-turned={turned || undefined} data-phase={hud.phase} data-p1={`${hud.players[0].x},${hud.players[0].y}`} data-p2={`${hud.players[1].x},${hud.players[1].y}`} data-bombs={hud.bombs.length} data-elapsed={Math.floor(hud.elapsed)} data-round={hud.round}>
     <ModeStinger mode={solo ? 'cpu' : 'arena'} phase={hud.phase} round={hud.round} title={setup.kind === 'campaign' && setup.boost && hud.round === 1 ? setup.title?.replace('JEFE · ', '').replace('JEFE FINAL · ', '') : stage?.name} sub={stage ? `${stage.tagline}${sudden ? ' · LIMPIEZA A LOS ' + Math.round((roundMs - 15_000) / 1000) + ' s' : ''}` : undefined}/>
     <header className="arena-top" aria-hidden={!active}><button type="button" onClick={exit} aria-label="Salir de Arena DANZ">← MODOS</button><div><strong>COLLECTA <em>{solo ? 'SOLO' : 'ARENA'}</em></strong><span>{stage ? stage.name : solo ? 'ÚLTIMO TURNO · CREW AUTOMÁTICA' : 'CIERRE DE PISTA · EL ÚLTIMO TURNO'}{setup.kind === 'campaign' ? ' · TURNO DE NOCHE' : setup.kind === 'daily' ? ' · RETO DIARIO' : ''}</span></div><button type="button" disabled={!active && hud.phase !== 'paused'} onClick={() => active ? pause() : play()}>{hud.phase === 'paused' ? 'REANUDAR' : 'PAUSAR'}</button></header>
     <div className="arena-round"><span>RONDA {hud.round.toString().padStart(2, '0')}</span><strong aria-label="Tiempo de la ronda">{Math.max(0, Math.ceil((roundMs - hud.elapsed) / 1000))}<small>s</small></strong><span>{seats > 2 ? <span aria-label="Victorias de la crew en las plazas extra">{hud.scores.slice(solo ? 1 : 2).map((n, i) => `C${(solo ? 2 : 3) + i} ${n}`).join(' · ')}/{winsNeeded}</span> : solo ? <span aria-label="Victorias de la crew automática">CREW {hud.scores[1]}/{winsNeeded}</span> : `PRIMERO EN GANAR ${winsNeeded}`}</span></div>
-    <div className="arena-layout versus-layout" aria-hidden={!active}>{controller(0)}<GameSurface ratio={11/9} className="arena-board-wrap versus-board"><div className="arena-board" ref={host} role="img" aria-label="Pista de Arena DANZ con dos jugadores, altavoces y cajas destructibles" data-ready={ready}/>
+    <div className="arena-layout versus-layout" aria-hidden={!active}>{controller(0)}<GameSurface ratio={11/9} enabled={false} className="arena-board-wrap versus-board"><div className="arena-board" ref={host} role="img" aria-label="Pista de Arena DANZ con dos jugadores, altavoces y cajas destructibles" data-ready={ready}/>
       {closing > 0 && <div className="arena-closing" aria-hidden="true" data-final={closingLeft <= 5 || undefined} data-sudden={sudden || undefined} style={{ '--closing': closing } as CSSProperties}><span>{sudden ? `LIMPIEZA CIERRA LA PISTA · ${closingLeft}` : closingLeft <= 5 ? `SEGURIDAD APAGA LAS LUCES · ${closingLeft}` : 'ÚLTIMOS 15 s · CIERRE DE PISTA'}</span></div>}
 
       {coachStep >= 0 && active && <div className="arena-coach" role="status" aria-live="polite"><small>PRIMERA NOCHE · {Math.min(coachStep + 1, COACH_STEPS.length)}/{COACH_STEPS.length}</small><b>{COACH_STEPS[Math.min(coachStep, COACH_STEPS.length - 1)]}</b></div>}

@@ -8,7 +8,8 @@ import { readChasePrefs } from '../arena/collectaSession'
 import { readLook, type CollectaLook } from '../arena/crew'
 import { createCollectaAudio } from '../arena/collectaAudio'
 import { buzz } from '../arena/haptics'
-import { createChaseRenderer } from './renderer'
+import { openChase } from './loadStage'
+import type { StageHandle } from '../arena/loadStage'
 import { useVersusView } from '../useVersusView'
 import { directionVector, worldDirection, worldVector, type LocalDirection } from '../versusView'
 import VersusJoystick from '../VersusJoystick'
@@ -30,13 +31,14 @@ export default function YeppoChase({ onBack, controls = DEFAULT_COLLECTA_CONTROL
   const [ready, setReady] = useState(false), [error, setError] = useState(''), [retry, setRetry] = useState(0)
   const host = useRef<HTMLDivElement>(null), panel = useRef<HTMLElement>(null)
   const pointers = useRef(new Map<number, [PlayerId, LocalDirection]>()), keys = useRef(new Map<string, [PlayerId, LocalDirection]>())
-  const renderer = useRef<ReturnType<typeof createChaseRenderer> | null>(null)
+  const renderer = useRef<StageHandle | null>(null)
   const back = useRef(onBack); back.current = onBack
   const sticks = useRef<[StickVector,StickVector]>([{x:0,y:0},{x:0,y:0}])
   const clear = () => { pointers.current.clear(); keys.current.clear(); sticks.current = [{x:0,y:0},{x:0,y:0}] }
   const sync = (next: Chase) => { const reset = next.phase === 'playing' && state.current.phase !== 'playing'; state.current = next; setHud(next); renderer.current?.wake(reset) }
   const pause = () => { clear(); audio.current?.stop(); sync(pauseChase(state.current)) }
-  const landscape = useVersusView(pause), view = useRef(landscape); view.current = landscape
+  const landscape = useVersusView(pause), turnedNow = useRef(false), view = useRef(landscape); view.current = turnedNow.current || landscape
+  const [turned, setTurned] = useState(false), [finale, setFinale] = useState(false)
   const dash = (id: PlayerId) => sync(dashChase(state.current, id))
   const play = () => {
     clear(); sync(startChase(state.current)); panel.current?.focus({ preventScroll: true })
@@ -54,7 +56,7 @@ export default function YeppoChase({ onBack, controls = DEFAULT_COLLECTA_CONTROL
     setReady(false); setError('')
     const timer = window.setTimeout(() => { if (alive && !booted) { actions.current.pause(); setError('La pista no se ha podido abrir. Vuelve a cargarla.') } }, 8000)
     try {
-      renderer.current = createChaseRenderer(parent, () => state.current, dt => {
+      renderer.current = openChase(parent, () => state.current, dt => {
         if (!alive) return
         const input: [Vector, Vector] = [{ x: 0, y: 0 }, { x: 0, y: 0 }]
         const pressed: [Set<LocalDirection>, Set<LocalDirection>] = [new Set(), new Set()]
@@ -73,8 +75,9 @@ export default function YeppoChase({ onBack, controls = DEFAULT_COLLECTA_CONTROL
           if (!next.events && next.tags !== previous.tags) a.sfx('tag')
           if (next.phase === 'over' && previous.phase === 'playing') { a.stop(); a.sfx('win') }
         }
+        if (next.phase === 'over' && previous.phase === 'playing') { setFinale(true); window.setTimeout(() => setFinale(false), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1100) }
         if (next !== previous && (publishIn >= 100 || next.phase !== previous.phase || next.tags !== previous.tags)) { publishIn = 0; setHud(next) }
-      }, () => { booted = true; window.clearTimeout(timer); if (alive) setReady(true) }, look)
+      }, () => { booted = true; window.clearTimeout(timer); if (alive) setReady(true) }, look, next => { turnedNow.current = next; view.current = next || window.matchMedia('(orientation: landscape)').matches; if (alive) setTurned(next) }, () => { if (alive) setError('La pista no se ha podido abrir. Vuelve a cargarla.') })
     } catch { setError('La pista no se ha podido abrir. Vuelve a cargarla.') }
     return () => { alive = false; window.clearTimeout(timer); renderer.current?.destroy(); renderer.current = null; clear() }
   }, [retry])
@@ -109,7 +112,7 @@ export default function YeppoChase({ onBack, controls = DEFAULT_COLLECTA_CONTROL
   const active = hud.phase === 'playing', over = hud.phase === 'over'
   const hold = (e: PointerEvent<HTMLButtonElement>, id: PlayerId, direction: LocalDirection) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, [id, direction]) }
   const release = (e: PointerEvent<HTMLButtonElement>) => { pointers.current.delete(e.pointerId) }
-  const nudge = (id: PlayerId, direction: LocalDirection) => { const input: [Vector, Vector] = [{ x: 0, y: 0 }, { x: 0, y: 0 }]; input[id] = directionVector[worldDirection(direction, id, landscape)]; sync(stepChase(state.current, input, 100)) }
+  const nudge = (id: PlayerId, direction: LocalDirection) => { const input: [Vector, Vector] = [{ x: 0, y: 0 }, { x: 0, y: 0 }]; input[id] = directionVector[worldDirection(direction, id, view.current)]; sync(stepChase(state.current, input, 100)) }
   const controller = (id: PlayerId) => <section className={`chase-controller versus-controller versus-p${id + 1}`} data-role={hud.hunter === id ? 'hunter' : 'runner'} aria-label={`Mando de Pilla-Pilla del jugador ${id + 1}`}><div className="versus-face">
     {controls[id] === 'joystick' ? <VersusJoystick player={id} active={active} onChange={v=>{sticks.current[id]=v}}/> : <div className="chase-dpad versus-pad">{DIRECTIONS.map(([direction, label, arrow]) => <button type="button" key={direction} className={`versus-${direction}`} disabled={!active} aria-label={`P${id + 1} ${label}`} onPointerDown={e => hold(e, id, direction)} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onClick={e => { if (e.detail === 0) nudge(id, direction) }}>{arrow}</button>)}</div>}
     <div className="versus-meta"><header><span>P{id + 1}<b>{hot ? (hud.hunter === id ? '◆ LLEVA EL MARRÓN' : '○ HUYE') : hud.hunter === id ? '◆ COBRA' : '○ ESCAPA'}</b></span><strong aria-label={`Capturas del jugador ${id + 1}`}>{hud.players[id].score}</strong></header>
@@ -118,14 +121,14 @@ export default function YeppoChase({ onBack, controls = DEFAULT_COLLECTA_CONTROL
   const seriesOn = Boolean(hud.series), seriesNext = over && seriesOn && !hud.seriesOver
   const seriesLead = hud.series ? (hud.series[0] === hud.series[1] ? null : hud.series[0] > hud.series[1] ? 0 : 1) : null
   const title = hud.phase === 'paused' ? 'VAMOS A HABLAR.' : over && hud.seriesOver && seriesLead !== null ? `P${seriesLead + 1} SE LLEVA LA SERIE.` : over ? hud.winner === 'draw' ? 'QUE PAGUE OTRO.' : `P${Number(hud.winner)+1} LO TRAMITA.` : seriesOn && (hud.seriesRound ?? 1) > 1 ? `RONDA ${hud.seriesRound}.` : 'PASA EL MARRÓN.'
-  return <section ref={panel} tabIndex={-1} className="chase-game" aria-label="Persecución de DANZ Collecta, duelo local" data-phase={hud.phase} data-view={landscape ? 'landscape' : 'portrait'} data-p1={`${hud.players[0].x.toFixed(1)},${hud.players[0].y.toFixed(1)}`} data-p2={`${hud.players[1].x.toFixed(1)},${hud.players[1].y.toFixed(1)}`} data-hunter={hud.hunter} data-tags={hud.tags} data-elapsed={Math.floor(hud.elapsed)}>
+  return <section ref={panel} tabIndex={-1} className="chase-game" aria-label="Persecución de DANZ Collecta, duelo local" data-phase={hud.phase} data-view={landscape ? 'landscape' : 'portrait'} data-p1={`${hud.players[0].x.toFixed(1)},${hud.players[0].y.toFixed(1)}`} data-p2={`${hud.players[1].x.toFixed(1)},${hud.players[1].y.toFixed(1)}`} data-turned={turned || undefined} data-hunter={hud.hunter} data-tags={hud.tags} data-elapsed={Math.floor(hud.elapsed)}>
     <ModeStinger mode="chase" phase={hud.phase} round={hud.match} title={hot ? 'MARRÓN CALIENTE' : undefined} sub={`${mapName}${hot ? ' · QUE NO TE EXPLOTE EN LAS MANOS' : ''}${config.items ? ' · CON OBJETOS' : ''}`}/>
     <header className="chase-top" aria-hidden={!active}><button type="button" onClick={exit} aria-label="Salir de Persecución">← MODOS</button><div><strong>COLLECTA <em>PERSECUCIÓN</em></strong><span>{hot ? 'MARRÓN CALIENTE' : 'PASA EL MARRÓN'} · {mapName}</span></div><button type="button" disabled={!active && hud.phase !== 'paused'} onClick={() => active ? pause() : play()}>{hud.phase === 'paused' ? 'REANUDAR' : 'PAUSAR'}</button></header>
     <div className="chase-status"><strong aria-label="Tiempo de Pilla-Pilla">{Math.max(0, Math.ceil((CHASE_DURATION - hud.elapsed) / 1000))}<small>s</small></strong><span role="status">{hot && (hud.lastBoomAt ?? -9999) > hud.elapsed - 1500 ? `¡BOOM! P${hud.hunter+1} SE COME LA FACTURA` : hud.events?.some(e => e.kind === 'item' && e.at > hud.elapsed - 1200) ? `P${(hud.events.filter(e => e.kind === 'item').at(-1)?.player ?? 0) + 1}: ${ITEM_NAMES[(hud.events.filter(e => e.kind === 'item').at(-1)?.detail ?? 'cono') as keyof typeof ITEM_NAMES]}` : hot ? `P${hud.hunter+1} LLEVA EL MARRÓN · ${Math.max(0, ((hud.hotUntil ?? 0) - hud.elapsed) / 1000).toFixed(1)} s` : hud.elapsed - hud.lastTagAt < 1200 ? `P${Number(hud.lastCatcher)+1}: TRAMITADO. P${hud.hunter+1} LLEVA LA FACTURA.` : `P${hud.hunter+1} COBRA · P${hud.hunter===0?2:1} SE ESCAQUEA`}</span></div>
-    <div className="chase-layout versus-layout" aria-hidden={!active}>{controller(0)}<GameSurface ratio={880/600} className="chase-board-wrap versus-board"><div className="chase-board" ref={host} role="img" aria-label="Club de Collecta con dos jugadores, cabina y altavoces" data-ready={ready}/>
+    <div className="chase-layout versus-layout" aria-hidden={!active}>{controller(0)}<GameSurface ratio={880/600} enabled={false} className="chase-board-wrap versus-board"><div className="chase-board" ref={host} role="img" aria-label="Club de Collecta con dos jugadores, cabina y altavoces" data-ready={ready}/>
 
     </GameSurface>{controller(1)}</div>
     <footer className="chase-note">{hot ? `PRIMERO EN ${HOT_TARGET} PUNTOS O 60 s` : 'PRÁCTICA LOCAL · 60 s'} · SIN PREMIOS COMPETITIVOS<span>Al girar el móvil, se pausa la partida.</span></footer>
-    {(!active||error)&&<CollectaMatchMenu game="chase" title={title} phase={hud.phase} score={`P1 ${hud.players[0].score} · ${hud.players[1].score} P2${hud.series ? ` · SERIE ${hud.series[0]}-${hud.series[1]}` : ''}`} disabled={!error&&!ready} error={error} onBack={exit} onPlay={error?()=>setRetry(n=>n+1):play} action={error?'VOLVER A CARGAR':!ready?'ABRIENDO EL CLUB…':hud.phase==='paused'?'SEGUIR CORRIENDO':seriesNext?'SIGUIENTE RONDA':over?(seriesOn?'OTRA SERIE':'REVANCHA'):'EMPEZAR PERSECUCIÓN'}/>}
+    {((!active&&!finale)||error)&&<CollectaMatchMenu game="chase" title={title} phase={hud.phase} score={`P1 ${hud.players[0].score} · ${hud.players[1].score} P2${hud.series ? ` · SERIE ${hud.series[0]}-${hud.series[1]}` : ''}`} disabled={!error&&!ready} error={error} onBack={exit} onPlay={error?()=>setRetry(n=>n+1):play} action={error?'VOLVER A CARGAR':!ready?'ABRIENDO EL CLUB…':hud.phase==='paused'?'SEGUIR CORRIENDO':seriesNext?'SIGUIENTE RONDA':over?(seriesOn?'OTRA SERIE':'REVANCHA'):'EMPEZAR PERSECUCIÓN'}/>}
   </section>
 }
