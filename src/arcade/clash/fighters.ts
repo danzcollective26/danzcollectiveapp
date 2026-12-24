@@ -70,7 +70,7 @@ const common = {
 export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   chicharro: {
     id: 'chicharro', name: 'CHICHA-BASS', studio: 'Música · técnico', initials: 'CB', color: '#e8213a', accent: '#f4f0e6',
-    walk: 5.2, backWalk: 4.2, jumpVelocity: 21, jumpSpeed: 6, health: 1010,
+    walk: 5.2, backWalk: 4.2, jumpVelocity: 21, jumpSpeed: 6, health: 1035,
     quotes: { intro: 'Una más y nos vamos.', win: 'Era la última. Ahora sí.', super: '¡HIPHOP BASS!' },
     moves: {
       ...common,
@@ -83,12 +83,12 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   roncero: {
     id: 'roncero', name: 'RON007', studio: 'Moda y gestión · distancia', initials: 'R7', color: '#1f7bff', accent: '#9fd2ff',
-    walk: 5, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.6, health: 1010,
+    walk: 5, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.6, health: 1005,
     quotes: { intro: 'Me llamo Ron. Ron Cero Cero Siete.', win: 'Agitado, no removido.', super: '¡LICENCIA PARA BAILAR!' },
     moves: {
       ...common,
       heavy: { name: 'Manga decisión', startup: 10, active: 4, recovery: 19, damage: 106, hitstun: 20, blockstun: 14, push: 5, box: [40, 120, 122, 36], level: 'mid' },
-      special: { name: 'Cerilla explosiva', startup: 15, active: 1, recovery: 24, damage: 42, hitstun: 18, blockstun: 12, push: 4, box: [40, 120, 40, 40], level: 'mid', projectile: { speed: 9, w: 46, h: 34, y: 130, life: 110, look: 'match' } },
+      special: { name: 'Cerilla explosiva', startup: 15, active: 1, recovery: 24, damage: 50, hitstun: 18, blockstun: 12, push: 4, box: [40, 120, 40, 40], level: 'mid', projectile: { speed: 9, w: 46, h: 34, y: 130, life: 110, look: 'match' } },
       special2: { name: 'Dossier', startup: 10, active: 10, recovery: 16, damage: 62, hitstun: 22, blockstun: 14, push: 5, box: [20, 0, 90, 60], level: 'low', advance: 10, knockdown: true },
       antiair: { name: 'Paraguas blindado', startup: 4, active: 8, recovery: 24, damage: 100, hitstun: 28, blockstun: 16, push: 3, box: [20, 150, 90, 130], level: 'mid', invuln: [1, 7], rise: 10, launch: 11, knockdown: true },
       super: { name: 'DROP: Licencia para bailar', startup: 6, active: 30, recovery: 28, damage: 62, hitstun: 20, blockstun: 10, push: 2, box: [10, 0, 120, 240], level: 'mid', advance: 9, hits: 5, invuln: [1, 10], knockdown: true },
@@ -136,13 +136,13 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   mesm: {
     id: 'mesm', name: 'M$M', studio: 'Impresión · tramposo', initials: 'M$', color: '#f2c230', accent: '#f4f0e6',
-    walk: 4.9, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.8, health: 930,
+    walk: 4.9, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.8, health: 945,
     quotes: { intro: '¿Cuánto cuesta esta pista?', win: 'Comprado. Con factura.', super: '¡LO COMPRO TODO!' },
     moves: {
       ...common,
       heavy: { name: 'Reloj de oro', startup: 9, active: 4, recovery: 18, damage: 86, hitstun: 20, blockstun: 14, push: 5, box: [40, 120, 100, 46], level: 'mid', advance: 2 },
       special: { name: 'Lluvia de billetes', startup: 12, active: 1, recovery: 23, damage: 70, hitstun: 18, blockstun: 12, push: 4, box: [40, 120, 40, 40], level: 'mid', projectile: { speed: 8, w: 60, h: 34, y: 130, life: 120, look: 'bills' } },
-      special2: { name: 'Inversión', startup: 16, active: 5, recovery: 22, damage: 108, hitstun: 26, blockstun: 16, push: 9, box: [35, 80, 95, 100], level: 'mid', advance: 4, armor: [3, 16], knockdown: true },
+      special2: { name: 'Inversión', startup: 15, active: 5, recovery: 22, damage: 108, hitstun: 26, blockstun: 16, push: 9, box: [35, 80, 95, 100], level: 'mid', advance: 4, armor: [3, 16], knockdown: true },
       antiair: { name: 'Cadenazo', startup: 4, active: 9, recovery: 25, damage: 96, hitstun: 28, blockstun: 16, push: 3, box: [10, 140, 90, 140], level: 'mid', invuln: [1, 8], rise: 9, launch: 11, knockdown: true },
       super: { name: 'DROP: Lo compro todo', startup: 8, active: 28, recovery: 28, damage: 48, hitstun: 22, blockstun: 12, push: 2, box: [10, 0, 160, 250], level: 'mid', advance: 7, hits: 5, invuln: [1, 10], knockdown: true },
     },
@@ -153,7 +153,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
     quotes: { intro: 'Esto es cosa nuestra.', win: 'Y… ¡corten!', super: '¡AFTERMOVIE!' },
     moves: {
       ...common,
-      heavy: { name: 'Anillazo', startup: 12, active: 5, recovery: 21, damage: 108, hitstun: 22, blockstun: 17, push: 6, box: [40, 120, 105, 50], level: 'mid', advance: 2 },
+      heavy: { name: 'Anillazo', startup: 11, active: 5, recovery: 22, damage: 98, hitstun: 22, blockstun: 17, push: 6, box: [40, 120, 105, 50], level: 'mid', advance: 2 },
       special: { name: 'Cláusula', startup: 18, active: 5, recovery: 24, damage: 146, hitstun: 26, blockstun: 24, push: 10, box: [40, 110, 110, 60], level: 'mid', advance: 4, armor: [6, 16], knockdown: true },
       special2: { name: 'Fotocopa', startup: 10, active: 6, recovery: 22, damage: 63, hitstun: 34, blockstun: 12, push: 3, box: [40, 140, 130, 90], level: 'mid' },
       antiair: { name: 'Toma falsa', startup: 2, active: 10, recovery: 26, damage: 115, hitstun: 28, blockstun: 16, push: 5, box: [10, 140, 90, 150], level: 'mid', armor: [1, 12], rise: 4, launch: 10, knockdown: true },
@@ -175,7 +175,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   bauldozer: {
     id: 'bauldozer', name: 'BAULDOZER', studio: 'Producción · cargas', initials: 'BZ', color: '#ffd21f', accent: '#0b0b0f',
-    walk: 4.6, backWalk: 4, jumpVelocity: 19, jumpSpeed: 5.4, health: 1090,
+    walk: 4.6, backWalk: 4, jumpVelocity: 19, jumpSpeed: 5.4, health: 1068,
     quotes: { intro: 'Esto lo monto yo.', win: 'Hecho a medida.', super: '¡DESMONTAJE!' },
     moves: {
       ...common,
