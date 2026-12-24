@@ -932,3 +932,19 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 | K31 | ONDA, rebufo, calado, chispas por nivel | Implementado y probado en navegador; falta prueba en móvil. |
 | K32 | RETO DEL DÍA, resumen de carrera, vibración | Implementado y probado en navegador; vibración sin probar en Android real. |
 
+
+## DANZPORTER v10: pantalla completa y derrape, 24/12
+
+Rama `claude/project-thread-bx5zzi`, pendiente de que el propietario la pruebe en el móvil y la apruebe. No está en producción.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| K33 | Carrera a pantalla completa con los mandos encima (un jugador, 3D o primera persona) | Implementado y probado en navegador a 390×844, 844×390 y 320×568. DUELO y PISTA COMPLETA conservan el tablero enmarcado. Falta probar en teléfono físico. |
+| K34 | Vista trasera (PERSECUCIÓN) por defecto | Implementado. Las preferencias guardadas con RALLY ISOMÉTRICA pasan una sola vez a PERSECUCIÓN; si después se elige RALLY, se respeta. Para revertir: `camera` en `preferences.ts`. |
+| K35 | Derrape que compense | Implementado. Girar fuerte sin derrapar resta velocidad (`TYRE_SCRUB`), el derrape se bloquea a un lado y al soltar empuja. Rivales de Crew Race más rápidos (`CREW_PACE.race`); la carrera por copas mantiene su escala. |
+| K36 | Cruces de LA CUESTA y EL OCHO: el kart desaparecía bajo la pista de arriba | Corregido: el talud de LA CUESTA se abre como un puente y el tablero se recorta mientras pasas por debajo. |
+
+- **Medido con pilotos simulados** (misma línea por el centro, sin objetos): antes, sin derrapar se ganaban 10 de 14 Crew Race (7 circuitos, dos sentidos). Ahora 2 de 14 sin derrapar y 11 de 14 derrapando. Un piloto perfecto simulado no es una persona: la dificultad hay que confirmarla jugando.
+- **Marcas:** no se borran récords, fantasmas ni reto del día. Con la física nueva cambian los tiempos, y las medallas se calculan contra LA CREW con la misma física.
+- **Gráficos:** cielo de día y atardecer, asfalto más claro, partículas redondas a la altura de la pista, arcos y carteles por encima de la cámara, rivales translúcidos cuando tapan tu kart. Con movimiento reducido no hay inercia, sacudida ni zoom de cámara.
+- **Sin probar:** teléfono físico, FPS y multitáctil real.

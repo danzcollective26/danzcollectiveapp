@@ -5,14 +5,14 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { racerName, boxPoint, driftTier, courseOf, hazardState, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, type Race, type Track } from './engine'
+import { racerName, boxPoint, driftTier, courseOf, hazardState, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, crossingOf, type Race, type Track, withCrew } from './engine'
 import type { KartPreferences } from './preferences'
 import { resolveVenue, type ResolvedVenue } from './garage'
 import { cabezonPose } from './bigHead'
 import { ghostAt } from './ghost'
 import { mesh, box, buildKart, palm, canvasTexture, signTexture } from './models3d'
 import { batchMeshes } from './batch3d'
-import { cockpitFov, cockpitPose, effectiveCamera } from './camera'
+import { chaseFov, chaseLift, cockpitFov, cockpitPose, effectiveCamera } from './camera'
 
 const point=(x:number,z:number,y=0)=>new THREE.Vector3(x-500,y,z-360)
 /** Signs are read from both sides: two front faces back to back, so the text is never mirrored. */
@@ -78,6 +78,8 @@ function outside(track:Track,progress:number,offset:number){
   for(const side of [1,-1]){const x=p.x-Math.sin(p.angle)*offset*side,y=p.y+Math.cos(p.angle)*offset*side;if(clearOfRoad(track,x,y,offset-ROAD_WIDTH/2-6))return {x,y,road:p}}
   return null
 }
+const overheads=(scene:THREE.Scene):THREE.Group[]=>scene.userData.overheads??=[]
+function hangOverRoad(scene:THREE.Scene,g:THREE.Group){overheads(scene).push(g);scene.add(g)}
 function addTrackside(scene:THREE.Scene,track:Track):THREE.Vector3|null{
   const pole=new THREE.MeshStandardMaterial({color:'#2b3a40',roughness:.6,metalness:.4})
   BILLBOARDS.forEach(([title,sub,color],i)=>{
@@ -147,11 +149,12 @@ function addLandmarks(scene:THREE.Scene,track:Track,glow:number):Landmarks{
   // Arch: the straightest stretch of the second half of the lap.
   let best=.5,bestBend=Infinity
   for(let t=.38;t<.7;t+=.005){const a=trackPoint(track,t-.01),b=trackPoint(track,t+.01),bend=Math.abs(angleBetween(a.angle,b.angle));if(bend<bestBend&&!crowded(track,t)){bestBend=bend;best=t}}
+  // v10: everything that spans the road hangs above the PERSECUCIÓN camera (78 high), which drives under it too.
   const at=trackPoint(track,best),arch=new THREE.Group();arch.position.set(at.x-500,heightAt(track,best),at.y-360);arch.rotation.y=-at.angle
-  for(const side of [-1,1]){arch.add(box(7,62,7,steel,0,31,side*66,1.5),box(2,58,2,tube,4.2,31,side*66,.4))}
-  arch.add(box(9,12,140,steel,0,66,0,1.5),box(1.6,1.6,134,tube,5,60,0,.4),box(1.6,1.6,134,tube,5,72,0,.4))
-  for(const face of [1,-1]){const sign=mesh(new THREE.PlaneGeometry(116,16),new THREE.MeshBasicMaterial({map:signTexture(track.name,'DANZPORTER · CIRCUITO OFICIAL',track.accent),side:THREE.FrontSide}),face*5.2,66,0);sign.rotation.y=face*Math.PI/2;sign.castShadow=false;arch.add(sign)}
-  scene.add(arch)
+  for(const side of [-1,1]){arch.add(box(7,106,7,steel,0,53,side*66,1.5),box(2,102,2,tube,4.2,53,side*66,.4))}
+  arch.add(box(9,12,140,steel,0,110,0,1.5),box(1.6,1.6,134,tube,5,104,0,.4),box(1.6,1.6,134,tube,5,116,0,.4))
+  for(const face of [1,-1]){const sign=mesh(new THREE.PlaneGeometry(116,16),new THREE.MeshBasicMaterial({map:signTexture(track.name,'DANZPORTER · CIRCUITO OFICIAL',track.accent),side:THREE.FrontSide}),face*5.2,110,0);sign.rotation.y=face*Math.PI/2;sign.castShadow=false;arch.add(sign)}
+  hangOverRoad(scene,arch)
   if(track.id==='vinilo'){
     // A giant turntable in the infield: spinning record, glowing label and a tone arm.
     const plinth=new THREE.MeshStandardMaterial({color:'#20292d',roughness:.35,metalness:.4}),vinyl=new THREE.MeshPhysicalMaterial({color:'#0c0f12',roughness:.28,metalness:.1,clearcoat:1,clearcoatRoughness:.15})
@@ -374,13 +377,14 @@ const SPARK_TIERS=['#ffffff','#5ac8ff','#ff9a3c','#c77dff']
 function createDriftSmoke(scene:THREE.Scene){
   const count=480,positions=new Float32Array(count*3),colors=new Float32Array(count*3),born=new Float32Array(count).fill(-1e9),tint=new Float32Array(count*3)
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
-  const points=new THREE.Points(geometry,new THREE.PointsMaterial({size:9,vertexColors:true,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending}))
+  const dot=canvasTexture(32,32,c=>{const g=c.createRadialGradient(16,16,0,16,16,16);g.addColorStop(0,'#fff');g.addColorStop(.35,'#ffffffb0');g.addColorStop(1,'#fff0');c.fillStyle=g;c.fillRect(0,0,32,32)})
+  const points=new THREE.Points(geometry,new THREE.PointsMaterial({size:9,map:dot,vertexColors:true,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending}))
   points.frustumCulled=false;scene.add(points)
   let next=0;const c=new THREE.Color()
   return {
-    emit(x:number,z:number,hex:string,now:number){const i=next;next=(next+1)%count;positions.set([x+(Math.random()-.5)*6,7,z+(Math.random()-.5)*6],i*3);c.set(hex);tint.set([c.r,c.g,c.b],i*3);born[i]=now},
+    emit(x:number,z:number,hex:string,now:number,lift=0){const i=next;next=(next+1)%count;positions.set([x+(Math.random()-.5)*6,7+lift,z+(Math.random()-.5)*6],i*3);c.set(hex);tint.set([c.r,c.g,c.b],i*3);born[i]=now},
     step(now:number){
-      for(let i=0;i<count;i++){const age=(now-born[i])/900;const k=age<1?1-age:0;positions[i*3+1]+=k>0?.22:0;colors[i*3]=tint[i*3]*k;colors[i*3+1]=tint[i*3+1]*k;colors[i*3+2]=tint[i*3+2]*k}
+      for(let i=0;i<count;i++){const age=(now-born[i])/620;const k=age<1?1-age:0;positions[i*3+1]+=k>0?.22:0;colors[i*3]=tint[i*3]*k;colors[i*3+1]=tint[i*3+1]*k;colors[i*3+2]=tint[i*3+2]*k}
       geometry.attributes.position.needsUpdate=true;geometry.attributes.color.needsUpdate=true
     },
   }
@@ -486,9 +490,9 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const lampMat=new THREE.MeshStandardMaterial({color:'#e6d8b6',emissive:'#ffe5b1',emissiveIntensity:1.8})
   for(const [x,z] of [[170,65],[865,65],[80,640],[935,510]]){if(!clearOfRoad(track,x,z,20))continue;const p=point(x,z);scene.add(mesh(new THREE.CylinderGeometry(1.5,2.3,85,8),silver,p.x,42,p.z),box(23,8,9,dark,p.x,85,p.z,1),box(20,5,.7,lampMat,p.x,85,p.z+5,.3))}
   const start=trackPoint(track,0),gantry=new THREE.Group();gantry.position.copy(point(start.x,start.y));gantry.rotation.y=-start.angle
-  for(const side of [-1,1])gantry.add(box(5,56,5,silver,0,29,side*56,1))
-  gantry.add(box(8,7,120,dark,0,58,0,1))
-  const banner=mesh(new THREE.PlaneGeometry(105,20),new THREE.MeshBasicMaterial({map:signTexture('DANZ','START / FINISH')}),5,58,0);banner.rotation.y=Math.PI/2;gantry.add(banner);scene.add(gantry)
+  for(const side of [-1,1])gantry.add(box(5,102,5,silver,0,51,side*62,1))
+  gantry.add(box(8,7,130,dark,0,106,0,1))
+  const banner=mesh(new THREE.PlaneGeometry(105,20),new THREE.MeshBasicMaterial({map:signTexture('DANZ','START / FINISH')}),5,106,0);banner.rotation.y=Math.PI/2;gantry.add(banner);hangOverRoad(scene,gantry)
   const gridTexture=canvasTexture(128,128,c=>{for(let y=0;y<8;y++)for(let x=0;x<8;x++){c.fillStyle=(x+y)%2?'#12252c':'#e8edd4';c.fillRect(x*16,y*16,16,16)}})
   const grid=mesh(new THREE.PlaneGeometry(15,ROAD_WIDTH-4),new THREE.MeshStandardMaterial({map:gridTexture,roughness:.9}),0,5.15,0);grid.rotation.x=-Math.PI/2;gantry.add(grid)
   const routePoints=[];for(let d=0;d<track.length;d+=16){const p=trackPoint(track,d/track.length);routePoints.push(point(p.x,p.y,5.12+heightAt(track,d/track.length)))}routePoints.push(routePoints[0].clone())
@@ -497,7 +501,8 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   addElevation(scene,track,concrete,dark,silver,venue)
   addShortcut(scene,track,venue,dark)
   addFrame(scene,track,venue,shadows)
-  batchMeshes(scene)
+  // Kept out of the batch: each one hides on its own while it stands between the chase camera and the kart.
+  const over=overheads(scene);over.forEach(g=>g.removeFromParent());batchMeshes(scene);if(over.length)scene.add(...over)
   return {sea:seaTex}
 }
 
@@ -569,12 +574,14 @@ function addElevation(scene:THREE.Scene,track:Track,ground:THREE.Material,dark:T
   const bridge=track.id==='ocho',transform=new THREE.Object3D()
   if(!bridge){
     // Embankment: a sloped skirt from each kerb down to the ground.
-    const positions:number[]=[],indices:number[]=[],n=track.points.length
+    const positions:number[]=[],indices:number[]=[],n=track.points.length,cross=crossingOf(track)
+    // Where the climb passes over the lap the bank opens, so the road below runs under a bridge and not through a hill.
+    const open=(x:number,y:number,z:number)=>Boolean(cross)&&z>20&&Math.hypot(x-cross!.x,y-cross!.y)<ROAD_WIDTH*1.3&&Math.abs(-(x-cross!.x)*Math.sin(cross!.angle)+(y-cross!.y)*Math.cos(cross!.angle))<ROAD_WIDTH/2+34
     for(const side of [-1,1])for(let i=0;i<=n;i++){
       const k=i%n,p=track.points[k],next=track.points[(k+1)%n],prev=track.points[(k-1+n)%n],a=Math.atan2(next.y-prev.y,next.x-prev.x),z=track.z[k]
       const edge=side*(ROAD_WIDTH/2+7),foot=side*(ROAD_WIDTH/2+7+z*1.6)
       positions.push(p.x-500-Math.sin(a)*edge,4.4+z,p.y-360+Math.cos(a)*edge,p.x-500-Math.sin(a)*foot,1,p.y-360+Math.cos(a)*foot)
-      if(i<n){const b=(side<0?0:(n+1))*2+i*2;indices.push(b,b+2,b+1,b+2,b+3,b+1)}
+      if(i<n&&!open(p.x,p.y,z)){const b=(side<0?0:(n+1))*2+i*2;indices.push(b,b+2,b+1,b+2,b+3,b+1)}
     }
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals()
     // v8: darker banks than the ground so the climb reads from above, and yellow arrows painted on every ramp.
@@ -637,10 +644,10 @@ function addShortcut(scene:THREE.Scene,track:Track,venue:ResolvedVenue,dark:THRE
   }
   // Sign at the entry.
   const entry=sc.points[Math.min(n-1,4)],sign=new THREE.Group();sign.position.copy(point(entry.x,entry.y,lift(0)));const along=Math.atan2(sc.points[Math.min(n-1,6)].y-sc.points[0].y,sc.points[Math.min(n-1,6)].x-sc.points[0].x)
-  sign.rotation.y=-along;const plate=mesh(signPlane(56,14),new THREE.MeshBasicMaterial({map:signTexture('ATAJO',sc.name,track.accent)}),0,30,0);plate.rotation.y=-Math.PI/2;sign.add(plate)
-  for(const side of [-1,1])sign.add(box(2,30,2,dark,0,15,side*(sc.width/2+4),.4))
-  sign.add(box(2,2,sc.width+10,dark,0,30-8,0,.4))
-  scene.add(sign)
+  sign.rotation.y=-along;const plate=mesh(signPlane(56,14),new THREE.MeshBasicMaterial({map:signTexture('ATAJO',sc.name,track.accent)}),0,104,0);plate.rotation.y=-Math.PI/2;sign.add(plate)
+  for(const side of [-1,1])sign.add(box(2,104,2,dark,0,52,side*(sc.width/2+4),.4))
+  sign.add(box(2,2,sc.width+10,dark,0,96,0,.4))
+  hangOverRoad(scene,sign)
 }
 function addPitLane(scene:THREE.Scene,track:Track,accent:THREE.Material,metal:THREE.Material,dark:THREE.Material){
   const positions:number[]=[],indices:number[]=[],line:THREE.Vector3[]=[]
@@ -664,6 +671,10 @@ function addPitLane(scene:THREE.Scene,track:Track,accent:THREE.Material,metal:TH
   scene.add(station)
 }
 
+/** PERSECUCIÓN: how far behind and above the kart the camera rides (world units; a kart is about 44 long). */
+/** Sky from the zenith to the horizon; the fog takes the horizon colour so the distance melts into it. */
+const SKIES:Record<ResolvedVenue['id'],[string,string,string]>={harbor:['#1f7fb5','#6fc3d8','#d6efe2'],night:['#03070f','#0b1a2e','#2a2340'],paddock:['#4a5f9a','#f0936a','#ffd9a0']}
+const CHASE_BACK=122,CHASE_HEIGHT=78
 /** Actual 3D presentation over the same deterministic, tested race simulation. */
 export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advance:(dt:number)=>void,ready:()=>void,options:()=>KartPreferences,onFailure:()=>void){
   let disposed=false,frame=0,last=performance.now(),lastReport=last,lastRaf=last,budget=0,slowFrames=0
@@ -684,12 +695,12 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=venue.id==='night'?1:1.06 // K3: Neutral keeps saturation (ACES washed the palette out)
   renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=THREE.PCFSoftShadowMap
   renderer.domElement.style.cssText='display:block;width:100%;height:100%;touch-action:none';parent.appendChild(renderer.domElement);parent.dataset.renderMode='3d'
-  const scene=new THREE.Scene();scene.fog=new THREE.Fog(venue.sky,1400,3500)
+  const scene=new THREE.Scene();scene.fog=new THREE.Fog(SKIES[venue.id][2],1400,3500)
   const camera=new THREE.OrthographicCamera(-600,600,432,-432,.5,4000)
   const cockpitCamera=new THREE.PerspectiveCamera(78,1,2,4000)
   const night=venue.id==='night'
   // K7: the night venue gets a real night (moonlight + lamps). Lite keeps more ambient so a slow phone still reads the road.
-  const ambient=night?new THREE.HemisphereLight('#8fa6e0','#1a2233',lite?1.35:.8):new THREE.HemisphereLight('#e9ecdb','#6d7252',1.8);scene.add(ambient)
+  const ambient=night?new THREE.HemisphereLight('#8fa6e0','#1a2233',lite?1.35:.8):new THREE.HemisphereLight('#eef4f2','#8b8f78',2.6);scene.add(ambient)
   const sun=new THREE.DirectionalLight(night?'#a9c0ff':venue.sun,night?(lite?1.7:1.05):3);sun.position.set(-350,800,-300);sun.castShadow=shadows;sun.shadow.mapSize.set(lite?512:innerWidth<650?512:1024,lite?512:innerWidth<650?512:1024);sun.shadow.camera.left=-650;sun.shadow.camera.right=650;sun.shadow.camera.top=650;sun.shadow.camera.bottom=-650;sun.shadow.camera.far=1800;sun.shadow.normalBias=.6;sun.shadow.bias=-.0002;scene.add(sun)
   let environment:THREE.WebGLRenderTarget|null=null
   // v4 bloom: neon tubes, signs, lamps and boost flames glow. Off in lite; dropped automatically
@@ -704,9 +715,11 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const loader=new THREE.TextureLoader(),textures:THREE.Texture[]=[]
   const texture=(url:string,color=false)=>{const t=loader.load(url,loaded=>{if(disposed)loaded.dispose();else wake()},undefined,()=>{if(!disposed)parent.dataset.textureFallback='true'});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=lite?1:Math.min(renderer.capabilities.getMaxAnisotropy(),prefs.quality==='high'?8:4);if(color)t.colorSpace=THREE.SRGBColorSpace;textures.push(t);return t}
   const asphalt=new THREE.MeshStandardMaterial({map:texture('/arcade/kart/asphalt.webp',true),normalMap:lite?null:texture('/arcade/kart/asphalt-normal.webp'),normalScale:new THREE.Vector2(.3,.3),color:venue.road,roughness:venue.id==='night'?.4:.86,metalness:.03,side:THREE.DoubleSide})
+  // The asphalt photo is almost black: by day it needs lifting to read as grey road under a bright sky.
+  if(!night)asphalt.color.multiplyScalar(4.2)
   const course=courseOf(read()),venueArt=addVenue(scene,course,asphalt,shadows,venue)
   // v4 sky: a vertical gradient instead of a flat clear colour (seen at the horizon and in first person).
-  const sky=canvasTexture(4,256,c=>{const g=c.createLinearGradient(0,0,0,256);g.addColorStop(0,night?'#03070f':new THREE.Color(venue.sky).multiplyScalar(.55).getStyle());g.addColorStop(.62,venue.sky);g.addColorStop(1,night?'#2a2340':venue.sun);c.fillStyle=g;c.fillRect(0,0,4,256)});scene.background=sky
+  const sky=canvasTexture(4,256,c=>{const g=c.createLinearGradient(0,0,0,256);const [top,middle,low]=SKIES[venue.id];g.addColorStop(0,top);g.addColorStop(.17,middle);g.addColorStop(.32,low);g.addColorStop(1,low);c.fillStyle=g;c.fillRect(0,0,4,256)});scene.background=sky
   const landmarks=lite?null:addLandmarks(scene,course,night?5:3)
   const pads=addPads(scene,course,venue,lite?1:night?4:2.4)
   const stageTop=lite?null:addTrackside(scene,course),hazards=addHazards(scene,course,lite?1:night?4:2.4)
@@ -716,20 +729,39 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const paddock=lite?null:addPaddock(scene,read().track),celebration=lite?null:createCelebration(scene),crowdMatrix=new THREE.Matrix4()
   let ghostProgress=0,celebrated=false,ghost:{run:NonNullable<Race['ghost']>;root:THREE.Group;label:THREE.Sprite;material:THREE.MeshBasicMaterial}|null=null
   const cars=read().cars.map((car,id)=>{
-    const color=car.build.color,model=buildKart(car.build,id);if(night&&!lite)addHeadlights(model.root);model.root.add(contactShadow());if(car.build.glow&&car.build.glow!=='off')model.root.add(underglow(car.build.glow,night));scene.add(model.root)
+    const color=car.build.color,model=buildKart(car.build,id);let ownRing:THREE.Mesh|null=null;if(night&&!lite)addHeadlights(model.root);model.root.add(contactShadow());if(car.build.glow&&car.build.glow!=='off')model.root.add(underglow(car.build.glow,night));scene.add(model.root)
     const label=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(256,64,c=>{c.fillStyle='#0b2029d9';c.fillRect(0,0,256,64);c.fillStyle=color;c.font='900 37px Arial';c.textAlign='center';c.fillText(racerName(read().mode,id),128,45)}),depthTest:false}));label.scale.set(39,10,1);scene.add(label)
     // Your kart wears a ring in its colour on the road, so you find yourself at a glance in the pack.
-    if(id===0||read().mode==='duel'){const ring=mesh(new THREE.RingGeometry(23,27,40),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.55,depthWrite:false}),0,.6,0);ring.rotation.x=-Math.PI/2;ring.castShadow=false;ring.renderOrder=3;model.root.add(ring)}
-    return {...model,label,previousAngle:car.angle,lastHealth:1,lastImpacts:0,burstAt:-10000}
+    if(id===0||read().mode==='duel'){const ring=mesh(new THREE.RingGeometry(23,27,40),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.55,depthWrite:false}),0,.6,0);ring.rotation.x=-Math.PI/2;ring.castShadow=false;ring.renderOrder=3;model.root.add(ring);ownRing=ring}
+    // Crew karts get their own materials so one that tailgates you can turn see-through instead of blocking the road.
+    const veil:{material:THREE.Material;opacity:number}[]=[]
+    if(id>0&&withCrew(read().mode)){
+      const own=new Map<THREE.Material,THREE.Material>(),copy=(m:THREE.Material)=>{let c=own.get(m);if(!c){c=m.clone();c.transparent=true;veil.push({material:c,opacity:c.opacity});own.set(m,c)}return c}
+      model.root.traverse(o=>{if(o instanceof THREE.Mesh)o.material=Array.isArray(o.material)?o.material.map(copy):copy(o.material)})
+      model.paint=(own.get(model.paint)??model.paint) as typeof model.paint
+    }
+    return {...model,ring:ownRing,veil,opacity:1,yaw:0,hopAt:-1e4,wasDrifting:false,label,previousAngle:car.angle,lastHealth:1,lastImpacts:0,burstAt:-10000}
   })
   // Always built: the race state (s.items) decides visibility, so toggling OBJETOS needs no rebuild.
   const items=addItems(scene,course,cars.map(c=>c.root),reduced.matches)
   const marks=new Float32Array(256*6),markGeometry=new THREE.BufferGeometry();markGeometry.setAttribute('position',new THREE.BufferAttribute(marks,3));markGeometry.setDrawRange(0,0)
   const skid=new THREE.LineSegments(markGeometry,new THREE.LineBasicMaterial({color:'#111b23',transparent:true,opacity:.55,depthWrite:false}));skid.frustumCulled=false;scene.add(skid)
   let markIndex=0,markCount=0;const lastMarks:(THREE.Vector3|null)[]=read().cars.map(()=>null)
+  // CUTAWAY: while your kart is under the crossing, the deck above it opens up so you never lose sight of the road.
+  // One box of clipping planes shared by everything but the karts; lifting its floor out of reach switches it off.
+  const crossing=crossingOf(course),cutFloor=new THREE.Plane(new THREE.Vector3(0,-1,0),1e6),cutMaterials=new Set<THREE.Material>()
+  if(crossing){
+    const planes=[cutFloor],reach:[number,number,number][]=[[Math.cos(crossing.angle),Math.sin(crossing.angle),ROAD_WIDTH*1.4],[-Math.sin(crossing.angle),Math.cos(crossing.angle),ROAD_WIDTH*.62]]
+    for(const [nx,nz,half] of reach)for(const way of [1,-1])planes.push(new THREE.Plane(new THREE.Vector3(nx*way,0,nz*way),-((crossing.x-500)*nx+(crossing.y-360)*nz)*way-half))
+    const kartMaterials=new Set<THREE.Material>(),each=(root:THREE.Object3D,to:Set<THREE.Material>)=>root.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line)for(const m of Array.isArray(o.material)?o.material:[o.material])to.add(m)})
+    cars.forEach(c=>each(c.root,kartMaterials));each(scene,cutMaterials)
+    for(const m of kartMaterials)cutMaterials.delete(m)
+    for(const m of cutMaterials){m.clippingPlanes=planes;m.clipIntersection=true}
+    renderer.localClippingEnabled=true
+  }
   const focus=new THREE.Vector3(),target=new THREE.Vector3(),look=new THREE.Vector3(),skidPosition=new THREE.Vector3();let initialized=false,viewWidth=1180
   // Camera motion is presentation-only; it never alters deterministic kart physics.
-  let cockpitHeading=0,cockpitInitialized=false,cockpitImpact=0,lastCockpitImpacts=0
+  let cockpitHeading=0,cockpitInitialized=false,cockpitImpact=0,lastCockpitImpacts=0,chaseBoost=0,liftedView=false
   let lastCanvasWidth=0,lastCanvasHeight=0,lastViewWidth=0
   const resize=(repaint=true)=>{
     if(disposed)return
@@ -772,7 +804,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     const lead=reduced.matches?70:40+Math.min(230,Math.abs(p.speed))*.45
     target.set(follow?p.x-500+Math.cos(p.angle)*lead:0,follow?(p.z??0):0,follow?p.y-360+Math.sin(p.angle)*lead:0)
     if(!initialized||reduced.matches){focus.copy(target);initialized=true}else focus.lerp(target,1-Math.exp(-dt/100))
-    const fog=scene.fog as THREE.Fog,fogNear=follow?700:chase?900:1400,fogFar=follow?1700:chase?2300:3500;if(fog.near!==fogNear){fog.near=fogNear;fog.far=fogFar}
+    const fog=scene.fog as THREE.Fog,fogNear=follow?700:perspective?650:1400,fogFar=follow?1700:perspective?1900:3500;if(fog.near!==fogNear){fog.near=fogNear;fog.far=fogFar}
     camera.position.set(focus.x+(follow?160:0),(follow?390:1050)+focus.y,focus.z+(follow?260:780));look.set(focus.x,focus.y,focus.z);camera.lookAt(look)
     if(firstPerson){
       const pose=cockpitPose(p),motion=!reduced.matches&&s.phase==='playing'
@@ -798,20 +830,50 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       cockpitCamera.rotateZ(motion?(p.drifting?Math.sin(now*.007)*.012:0)+cockpitImpact*Math.sin(now*.085)*.008:0)
     }else if(chase){
       // v8 PERSECUCIÓN: a perspective camera behind the kart that turns with it. Reduced motion: no lag, no FOV swell.
-      const motion=!reduced.matches&&s.phase==='playing',blend=1-Math.exp(-dt/140)
-      if(!cockpitInitialized){cockpitHeading=p.angle;cockpitInitialized=true}
-      cockpitHeading+=Math.atan2(Math.sin(p.angle-cockpitHeading),Math.cos(p.angle-cockpitHeading))*(reduced.matches?1:blend)
-      const speed=Math.min(1,Math.abs(p.speed)/230),desiredFov=Math.min(72,cockpitFov(cockpitCamera.aspect)*.8)+(motion?speed*5:0)
-      if(Math.abs(desiredFov-cockpitCamera.fov)>.005){cockpitCamera.fov+=(desiredFov-cockpitCamera.fov)*(reduced.matches?1:1-Math.exp(-dt/180));cockpitCamera.updateProjectionMatrix()}
+      const motion=!reduced.matches&&s.phase==='playing',blend=1-Math.exp(-dt/130)
+      if(!cockpitInitialized){cockpitHeading=p.angle;chaseBoost=0;lastCockpitImpacts=p.impacts;cockpitInitialized=true}
+      // Mid-drift the camera hangs a little to the outside, so you see the kart's flank and where the bend goes.
+      const aim=p.angle-(motion&&p.drifting?(p.driftDir??0)*.12:0)
+      cockpitHeading+=Math.atan2(Math.sin(aim-cockpitHeading),Math.cos(aim-cockpitHeading))*(reduced.matches?1:blend)
+      if(p.impacts!==lastCockpitImpacts){lastCockpitImpacts=p.impacts;cockpitImpact=motion?1:0}
+      cockpitImpact=Math.max(0,cockpitImpact-dt/300)
+      chaseBoost+=((motion&&p.boosting>0?1:0)-chaseBoost)*(1-Math.exp(-dt/(p.boosting>0?120:320)))
+      const aspect=cockpitCamera.aspect,speed=Math.min(1,Math.abs(p.speed)/230),desiredFov=chaseFov(aspect)+(motion?speed*4+chaseBoost*8:0)
+      if(Math.abs(desiredFov-cockpitCamera.fov)>.005){cockpitCamera.fov+=(desiredFov-cockpitCamera.fov)*(reduced.matches?1:1-Math.exp(-dt/160));cockpitCamera.updateProjectionMatrix()}
       // On LA CUESTA the road behind can sit higher than the kart: stay above whichever is taller.
-      const cx=Math.cos(cockpitHeading),cz=Math.sin(cockpitHeading),lift=p.z??0,behind=heightAt(courseOf(s),p.progress-100/courseOf(s).length)
-      cockpitCamera.position.set(p.x-500-cx*100,58+Math.max(lift,behind),p.y-360-cz*100);look.set(p.x-500+cx*90,12+lift,p.y-360+cz*90);cockpitCamera.lookAt(look)
+      const back=CHASE_BACK+chaseBoost*8,cx=Math.cos(cockpitHeading),cz=Math.sin(cockpitHeading),lift=p.z??0,behind=heightAt(courseOf(s),p.progress-back/courseOf(s).length)
+      const shake=cockpitImpact*Math.sin(now*.11)*2.4
+      cockpitCamera.position.set(p.x-500-cx*back,CHASE_HEIGHT+Math.max(lift,behind)+shake,p.y-360-cz*back);look.set(p.x-500+cx*120,14+lift+shake*.5,p.y-360+cz*120);cockpitCamera.lookAt(look)
     }else cockpitInitialized=false
+    if(crossing){
+      const past=(((p.progress-crossing.at+1.5)%1)-.5)*course.length
+      cutFloor.constant=(chase||follow)&&past>-190&&past<250&&(p.z??0)<crossing.deck-12?14:1e6
+    }
+    for(const g of overheads(scene)){
+      const dx=g.position.x-cockpitCamera.position.x,dz=g.position.z-cockpitCamera.position.z,along=dx*Math.cos(cockpitHeading)+dz*Math.sin(cockpitHeading)
+      g.visible=!(chase&&along>-40&&along<CHASE_BACK-8&&Math.hypot(dx,dz)<170)
+    }
+    // Tall phones: the picture moves up so the thumbs never cover the kart.
+    const raise=chase&&chaseLift(cockpitCamera.aspect)>0
+    if(raise!==liftedView||raise&&cockpitCamera.view?.fullHeight!==lastCanvasHeight){liftedView=raise;if(raise)cockpitCamera.setViewOffset(lastCanvasWidth,lastCanvasHeight,0,lastCanvasHeight*chaseLift(cockpitCamera.aspect),lastCanvasWidth,lastCanvasHeight);else cockpitCamera.clearViewOffset()}
     const projection=firstPerson?'cockpit':chase?'chase':follow?'isometric':'track'
     if(parent.dataset.projection!==projection)parent.dataset.projection=projection
     s.cars.forEach((car,id)=>{
       const model=cars[id],x=car.x-500,z=car.y-360,turn=Math.atan2(Math.sin(car.angle-model.previousAngle),Math.cos(car.angle-model.previousAngle));model.previousAngle=car.angle
-      const lift=car.z??0;model.root.position.set(x,5+lift,z);model.root.rotation.y=-car.angle;model.root.rotation.x=car.drifting&&!reduced.matches?Math.sin(now*.02)*.025:0;model.root.rotation.z=car.pit===null?Math.atan(slopeAt(courseOf(s),car.progress)):0
+      const lift=car.z??0
+      // A drift starts with a little hop and the kart hangs its tail out: presentation only.
+      if(car.drifting&&!model.wasDrifting)model.hopAt=now
+      model.wasDrifting=car.drifting
+      const hop=reduced.matches?0:Math.sin(Math.PI*Math.min(1,(now-model.hopAt)/240))*5
+      model.yaw+=((car.drifting?(car.driftDir??0)*.34:0)-model.yaw)*(1-Math.exp(-dt/90))
+      if(model.ring)model.ring.visible=!chase
+      if(model.veil.length){
+        // Between the camera and your kart (or right against it): fade to a ghost.
+        const dx=car.x-p.x,dy=car.y-p.y,along=dx*Math.cos(cockpitHeading)+dy*Math.sin(cockpitHeading),side=Math.abs(-dx*Math.sin(cockpitHeading)+dy*Math.cos(cockpitHeading))
+        const wanted=chase&&along<-14&&along>-CHASE_BACK-60&&side<62?.1:1
+        if(model.opacity!==wanted){model.opacity=Math.abs(wanted-model.opacity)<.02?wanted:model.opacity+(wanted-model.opacity)*(1-Math.exp(-dt/110));for(const v of model.veil)v.material.opacity=v.opacity*model.opacity}
+      }
+      model.root.position.set(x,5+lift+hop,z);model.root.rotation.y=-car.angle-model.yaw;model.root.rotation.x=car.drifting&&!reduced.matches?Math.sin(now*.02)*.025:0;model.root.rotation.z=car.pit===null?Math.atan(slopeAt(courseOf(s),car.progress)):0
       model.root.visible=!(firstPerson&&id===0)&&(car.finishedAt===null||s.phase==='finished');model.label.position.set(x,53+lift,z)
       // At the wheel, names shrink with distance and vanish up close so they never cover the road.
       if(perspective){const d=cockpitCamera.position.distanceTo(model.label.position),k=Math.min(1,Math.max(.35,d/400));model.label.visible=model.root.visible&&d>90&&d<900&&!(chase&&id===0);model.label.scale.set(39*k,10*k,1);model.head.visible=d>70}else{model.label.visible=model.root.visible;model.label.scale.set(39,10,1);model.head.visible=true}
@@ -826,15 +888,15 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       if(model.fragment.visible){model.fragment.position.set(24+burst*28,5+burst*30-burst*burst*42,burst*20);model.fragment.rotation.set(burst*8,burst*5,burst*7)}
       // ESTELA: the garage trail rides the drift-smoke particles while the turbo is on.
       const trail=car.build.trail??'fuego'
-      if(trail!=='fuego'&&car.boosting>0&&!reduced.matches&&s.phase==='playing'){const color=trail==='humo'?'#e8eef0':trail==='chispas'?(Math.random()<.5?'#ffd36b':'#ff9a3c'):car.build.color;for(let n=0;n<(trail==='humo'?1:2);n++)smoke?.emit(x-Math.cos(car.angle)*(22+n*6)+(Math.random()-.5)*8,z-Math.sin(car.angle)*(22+n*6)+(Math.random()-.5)*8,color,now)}
+      if(trail!=='fuego'&&car.boosting>0&&!reduced.matches&&s.phase==='playing'){const color=trail==='humo'?'#e8eef0':trail==='chispas'?(Math.random()<.5?'#ffd36b':'#ff9a3c'):car.build.color;for(let n=0;n<(trail==='humo'?1:2);n++)smoke?.emit(x-Math.cos(car.angle)*(22+n*6)+(Math.random()-.5)*8,z-Math.sin(car.angle)*(22+n*6)+(Math.random()-.5)*8,color,now,lift)}
       model.flame.visible=car.boosting>0&&!reduced.matches;model.flame.scale.set(1+Math.sin(now*.035)*.12,1,1)
       const pose=cabezonPose({time:now/1000,steer:car.steering,speed:car.speed,boosting:car.boosting,impactAge:(now-model.burstAt)/1000,bump:Math.min(1,Math.abs(turn)*6+(car.drifting?.35:0)),reduced:reduced.matches||!['playing','countdown'].includes(s.phase)})
       model.head.position.y=model.headRestY+pose.offsetY;model.head.rotation.z=pose.lean;model.head.rotation.x=pose.pitch;model.head.scale.set(pose.squashX,pose.squashY,pose.squashZ)
       if(car.drifting&&!reduced.matches&&s.phase==='playing'){
-        smoke?.emit(x-Math.cos(car.angle)*18,z-Math.sin(car.angle)*18,car.build.color,now)
+        if(Math.random()<.5)smoke?.emit(x-Math.cos(car.angle)*18,z-Math.sin(car.angle)*18,car.build.color,now,lift)
         // Turbo tiers show at the rear wheels: blue, orange, then purple sparks.
-        const tier=driftTier(car.charge);if(tier>0)for(const side of [-1,1])smoke?.emit(x-Math.cos(car.angle)*16-Math.sin(car.angle)*side*11,z-Math.sin(car.angle)*16+Math.cos(car.angle)*side*11,SPARK_TIERS[tier],now)
-        skidPosition.set(x-Math.cos(car.angle)*16,5.2,z-Math.sin(car.angle)*16)
+        const tier=driftTier(car.charge);if(tier>0)for(const side of [-1,1])smoke?.emit(x-Math.cos(car.angle)*16-Math.sin(car.angle)*side*11,z-Math.sin(car.angle)*16+Math.cos(car.angle)*side*11,SPARK_TIERS[tier],now,lift)
+        skidPosition.set(x-Math.cos(car.angle)*16,5.2+lift,z-Math.sin(car.angle)*16)
         const previous=lastMarks[id]
         if(previous&&previous.distanceToSquared(skidPosition)>1){const i=markIndex*6;marks.set([previous.x,previous.y,previous.z,skidPosition.x,skidPosition.y,skidPosition.z],i);markIndex=(markIndex+1)%256;markCount=Math.min(256,markCount+1);markGeometry.attributes.position.needsUpdate=true;markGeometry.setDrawRange(0,markCount*2)}
         if(previous)previous.copy(skidPosition)
@@ -868,7 +930,9 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
         scene.add(model.root,label);ghost={run:s.ghost,root:model.root,label,material}
       }
       const at=ghostAt(s.ghost,s.elapsed),show=Boolean(at)&&!at!.done&&['playing','countdown'].includes(s.phase)
-      ghost.root.visible=ghost.label.visible=show
+      // A ghost on your bumper would fill the chase view: it comes back as soon as it is level with you.
+      const behind=chase&&Boolean(at)&&(at!.x-p.x)*Math.cos(cockpitHeading)+(at!.y-p.y)*Math.sin(cockpitHeading)<-24&&Math.hypot(at!.x-p.x,at!.y-p.y)<CHASE_BACK+70
+      ghost.root.visible=ghost.label.visible=show&&!behind
       if(at&&show){const g=projectTrack(courseOf(s),at,ghostProgress);ghostProgress=g.progress;const lift=heightAt(courseOf(s),g.progress);ghost.root.position.set(at.x-500,5.2+lift,at.y-360);ghost.root.rotation.y=-at.angle;ghost.label.position.set(at.x-500,50+lift,at.y-360)}
     }else if(ghost){ghost.root.visible=ghost.label.visible=false}
     if(!reduced.matches){pads.spinners.forEach(d=>{d.rotation.y=now*.0024*(d.userData.platter as number)});pads.flashes.forEach(m=>{m.map!.offset.x=-now*.0016})}
@@ -898,7 +962,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   const lost=(event:Event)=>{event.preventDefault();if(!disposed)onFailure()};renderer.domElement.addEventListener('webglcontextlost',lost)
   observer.observe(parent);resize();ready();wake(true)
   return {wake,destroy(){
-    if(disposed)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost)
+    if(disposed)return;disposed=true;for(const m of cutMaterials){m.clippingPlanes=null;m.clipIntersection=false}cancelAnimationFrame(frame);observer.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost)
     const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),allTextures=new Set<THREE.Texture>(textures)
     scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Sprite){if('geometry' in o)geometries.add(o.geometry);const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){materials.add(m);for(const value of Object.values(m))if(value instanceof THREE.Texture)allTextures.add(value)}}})
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());allTextures.forEach(t=>t.dispose());environment?.dispose();composer?.dispose();sky.dispose();renderer.dispose();renderer.domElement.remove();delete parent.dataset.drawCalls;delete parent.dataset.triangles
