@@ -1,4 +1,4 @@
-import { menuTab } from '../e2e/consoleMenus'
+import { menuTab, selectReel } from '../e2e/consoleMenus'
 import { test, expect } from '@playwright/test'
 
 test('a production build reopens offline and plays Snake without caching photos or callback credentials', async ({ page, context }) => {
@@ -13,6 +13,7 @@ test('a production build reopens offline and plays Snake without caching photos 
   await expect(page.getByText('Sin conexión.', { exact: false })).toBeVisible()
   await page.getByRole('navigation').getByRole('button', { name: 'ARCADE', exact: true }).filter({ visible: true }).first().click()
   await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click()
+  await selectReel(page,'Modo de Snake','CLÁSICO')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.getByRole('button', { name: /^PAUSAR/ })).toBeVisible()
   const callbacksBypassed = await page.evaluate(async () => {
@@ -44,6 +45,7 @@ test('Groove Ninja and its sound-free practice reopen offline from the cached ga
   await page.getByRole('button', { name: 'SALIR DEL JUEGO ↗', exact: true }).click()
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
   await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click()
+  await selectReel(page,'Modo de Snake','CLÁSICO')
   await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
   await expect(page.locator('.game-board')).toBeVisible()
 })

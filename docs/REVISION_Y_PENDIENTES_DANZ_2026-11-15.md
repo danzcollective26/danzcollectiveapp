@@ -932,3 +932,16 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 | K31 | ONDA, rebufo, calado, chispas por nivel | Implementado y probado en navegador; falta prueba en móvil. |
 | K32 | RETO DEL DÍA, resumen de carrera, vibración | Implementado y probado en navegador; vibración sin probar en Android real. |
 
+
+## LA QUE HAS LIAO, JACK · LA FUGA, 24/12
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| J20 | Revolución de Jack, gráfica y jugable (petición del 24/12) | Modo nuevo **LA FUGA** implementado y probado en navegador; pendiente de prueba en móvil físico y aprobación. |
+| J21 | Clásico, Laberinto y Reto con el aspecto de la portada | Solo CSS (`src/arcade/jack/snakeCover.css`); reglas de `src/snake.ts` sin cambios. |
+| J22 | Clasificación online de LA FUGA | Propuesta, sin hacer. Hoy el récord es local y no da DANZPOINTS. |
+
+- **LA FUGA:** ocho salas en 3D (Three.js). Se recoge a la crew, se enchufa en cada equipo y cada uno enciende la sala y añade una capa de música sintetizada. El técnico de la portada tira de la cola; rodearlo con el cable lo enreda. Objetos: cerezas (sobrecarga), cinta, birra e imán. Eventos: apagón, tanda de crew y cubatas al suelo. Tres fusibles.
+- **Código:** reglas puras y con semilla en `src/arcade/jack/engine.ts`, salas en `rooms.ts`, escena en `stage3d.ts`, sonido en `audio.ts`. La cabeza del técnico (`public/arcade/jack/tecnico-head.webp`) es un recorte sin retocar de la portada aprobada, que no cambia.
+- **Modo por defecto:** LA FUGA; se recuerda el último elegido (`danz-jack-mode-v1`).
+- **Hugging Face y Context7:** no se consultaron; no se generó ninguna imagen ni audio con modelos.
