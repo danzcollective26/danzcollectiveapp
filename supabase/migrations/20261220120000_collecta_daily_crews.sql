@@ -1,4 +1,4 @@
--- Aplicada en «danzcollectiveapp Project» el 20/12/2026 con aprobación del propietario.
+-- Propuesta del 20/12/2026: PENDIENTE de aplicar en «danzcollectiveapp Project».
 -- Clasificación del reto diario de DANZ Collecta entre amigos («crews» con código).
 --
 -- Privacidad:
