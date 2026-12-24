@@ -41,6 +41,8 @@ export type Car = Point & {
   spun?: number; spunBy?: number
   /** v9 REBUFO: 0..1, builds while you tuck in behind another kart. */
   draft?: number
+  /** v10 DERRAPE: side the drift is locked to (1 right, -1 left) while the button is held. */
+  driftDir?: 1 | -1
   /** v9: seconds of stalled engine after jumping the start. */
   stall?: number
   /** v9 ONDA: race time and sender of the last bass wave that hit this kart. */
@@ -66,6 +68,17 @@ export const PIT_ENTRY=.015,PIT_EXIT=.15,PIT_OFFSET=ROAD_WIDTH/2+32,SERVICE_MS=3
 export const DRIFT_TIERS = [.35, .7, 1] as const
 const DRIFT_BOOST = [0, .8, 1.1, 1.45]
 export function driftTier(charge: number): 0 | 1 | 2 | 3 { return charge >= DRIFT_TIERS[2] ? 3 : charge >= DRIFT_TIERS[1] ? 2 : charge >= DRIFT_TIERS[0] ? 1 : 0 }
+/**
+ * v10 DERRAPE. Turning hard on grip scrubs speed (up to TYRE_SCRUB of top speed), so holding gas around the
+ * centre line is no longer the fastest way round. A drift scrubs nothing, locks to the side it began on (the
+ * wheel only opens or tightens the arc) and its release kicks the kart forward besides the turbo.
+ */
+export const TYRE_SCRUB = .2
+const DRIFT_KICK = 9
+export function driftSteer(dir: 1 | -1, steering: number) { return dir*clamp(.6+.4*steering*dir, .2, 1) }
+/** Crew top speed before each driver's own step. Crew Race: tuned so that drifting wins and just
+ * following the road rarely does. The career keeps its own ladder (each cup multiplies this by its pace). */
+export const CREW_PACE = { race: .97, career: .88 }
 export const NO_INPUT: KartInput = { turn: 0, drift: false, brake: false, throttle:0, pit:false }
 const STEP = 1000 / 120
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -345,6 +358,17 @@ export function locate(track: Track, point: Point, hint?: number): Located {
   if (near.distance-sideEdge >= main.distance-edge) return onLap
   return { x: near.x, y: near.y, distance: near.distance, edge: sideEdge, progress: wrap(sc.from+sc.span*near.u), z: sc.z[0]+(sc.z[1]-sc.z[0])*near.u, slope: (sc.z[1]-sc.z[0])/sc.length, shortcut: true, gravel: sc.surface === 'gravel' && main.distance > edge, drag: main.distance > edge ? sc.drag : 1 }
 }
+/** Where the lap passes over itself (EL OCHO, LA CUESTA): the spot, and the lap progress and heading of the road underneath. */
+export type Crossing = Point & { at: number; angle: number; deck: number }
+export function crossingOf(track: Track): Crossing | null {
+  let best: Crossing | null = null, gap = 40
+  track.points.forEach((p, i) => track.points.forEach((q, j) => {
+    const d = Math.hypot(p.x-q.x, p.y-q.y)
+    if (track.z[j]-track.z[i] < 20 || d >= gap) return
+    gap = d; const at = track.lengths[i]/track.length; best = { x: q.x, y: q.y, at, angle: trackPoint(track, at).angle, deck: track.z[j] }
+  }))
+  return best
+}
 /** Decor (containers, palms, floodlights) is only placed where it leaves the road and its kerbs clear. */
 export function clearOfTrack(track: Track, x: number, y: number, margin: number) { return projectTrack(track, { x, y }).distance > ROAD_WIDTH/2+margin }
 export function createRace(mode: KartMode = 'race', track: TrackId = 'dock',builds:readonly KartBuild[]=[],reverse=false,career:{tune?:Tune;cpuPace?:number}={}): Race {
@@ -492,11 +516,13 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const stats=kartStats(car.build,car.tune),vector=input.vector,aiming=vector&&Math.hypot(vector.x,vector.y)>.15
     const wanted=aiming?clamp(angleDifference(Math.atan2(vector.y,vector.x),car.angle)*1.7,-1,1):clamp(Number.isFinite(input.turn)?input.turn:0,-1,1)
     const steering=car.steering+(wanted-car.steering)*Math.min(1,dt*11*stats.grip*(.7+car.tires*.3))
-    const drifting=input.drift&&Math.abs(steering)>.18&&car.speed>80&&!input.brake
+    const drifting=input.drift&&!input.brake&&(car.drifting&&car.driftDir?car.speed>65:Math.abs(steering)>.18&&car.speed>80)
+    const driftDir=drifting?(car.drifting&&car.driftDir)||(steering>0?1:-1):undefined
+    const arc=driftDir?driftSteer(driftDir,steering):steering
     const pad=padAt(track,car,car.progress),zone=(car.shield??0)>0?null:hazardZoneAt(hazards,car),grip=pad?.kind==='slick'||zone==='sprinkler'?.5:1
-    let charge=drifting?Math.min(1,car.charge+dt*.7*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
+    let kick=0,charge=drifting?Math.min(1,car.charge+dt*.85*Math.abs(arc)*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
     if(pad?.kind==='boost')boosting=Math.max(boosting,.6*stats.boostTime)
-    if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)]*stats.boostTime;charge=0}
+    if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)]*stats.boostTime;kick=DRIFT_KICK*driftTier(car.charge);charge=0}
     // A jumped start stalls the engine for a moment (steering still works).
     const stall=Math.max(0,(car.stall??0)-dt)
     const pedal=stall>0?0:clamp(Number.isFinite(input.throttle)?input.throttle!:0,0,1)
@@ -505,11 +531,11 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const draft=clamp((car.draft??0)+(tucked?dt*1.4:-dt*2.5),0,1)
     // Drift also applies gas, allowing steering + drift with two thumbs.
     const throttle=input.brake||stall>0?0:boosting>0||input.drift?1:pedal
-    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(.88+car.id*.025)*(s.cpuPace??1)*crewBand(s,car):1)*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*(boosting<=0?1+(cpu?.03:.07)*draft:1)*throttle
+    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(CREW_PACE[s.mode==='race'?'race':'career']+car.id*.025)*(s.cpuPace??1)*crewBand(s,car):1)*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*(drifting?1:1-TYRE_SCRUB*steering*steering)*(boosting<=0?1+(cpu?.03:.07)*draft:1)*throttle
     const rate=input.brake?7:throttle>0?stats.acceleration:.38
-    const speed=Math.max(0,car.speed+(target-car.speed)*Math.min(1,dt*rate))
-    const angle=car.angle+steering*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
-    const slip=(drifting?-steering*.28*stats.drift/stats.grip:0)+(grip<1?-steering*.18:0)
+    const speed=Math.max(0,car.speed+kick+(target-car.speed)*Math.min(1,dt*rate))
+    const angle=car.angle+arc*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
+    const slip=(drifting?-arc*.28*stats.drift/stats.grip:0)+(grip<1?-steering*.18:0)
     let x=car.x+Math.cos(angle+slip)*speed*dt,y=car.y+Math.sin(angle+slip)*speed*dt,nextSpeed=speed
     if(pad?.kind==='spin'){const road=trackPoint(track,car.progress);x+=-Math.sin(road.angle)*pad.force*dt;y+=Math.cos(road.angle)*pad.force*dt}
     const projection=locate(track,{x,y},car.progress),edge=projection.edge
@@ -530,10 +556,12 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       const scale=edge/projection.distance;x=projection.x+(x-projection.x)*scale;y=projection.y+(y-projection.y)*scale
       // Glancing hits cost little speed; head-on impacts still slow the kart.
       nextSpeed=Math.max(16,Math.min(speed,tangentSpeed*.96+Math.min(speed*.22,16)))
-      charge=0
-      return updateCheckpoint({...car,x,y,z:projection.z,angle:correctedAngle,steering,speed:nextSpeed,drifting:false,charge,boosting,draft:0,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},locate(track,{x,y},car.progress).progress,elapsed)
+      // Brushing the barrier mid-drift pauses the charge instead of throwing it away; a real hit still ends it.
+      const brushed=drifting&&outward<48
+      charge=brushed?car.charge:0
+      return updateCheckpoint({...car,x,y,z:projection.z,angle:correctedAngle,steering,speed:nextSpeed,drifting:brushed,driftDir:brushed?driftDir:undefined,charge,boosting,draft:0,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},locate(track,{x,y},car.progress).progress,elapsed)
     }
-    return updateCheckpoint({...car,x,y,z:projection.z,angle,steering,speed:nextSpeed,drifting,charge,boosting,draft,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},projection.progress,elapsed)
+    return updateCheckpoint({...car,x,y,z:projection.z,angle,steering,speed:nextSpeed,drifting,driftDir,charge,boosting,draft,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},projection.progress,elapsed)
   })
   // Separate vehicles physically; only closing impacts cause damage, never resting contact.
   for(let a=0;a<cars.length;a++)for(let b=a+1;b<cars.length;b++){
