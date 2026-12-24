@@ -2,7 +2,7 @@ import type { CollectaLook } from './crew'
 import type { Arena } from './engine'
 import { readStyle } from './style'
 
-export type StageHandle = { wake: (resetClock?: boolean) => void; destroy: () => void }
+export type StageHandle = { wake: (resetClock?: boolean) => void; present?: (ms: number) => void; destroy: () => void }
 /** One probe per visit: a phone without WebGL plays on the 2D stage. */
 let webgl: boolean | null = null
 export function hasWebGL() {
@@ -21,7 +21,7 @@ export function openStage(solid: (lost: () => void) => Promise<StageHandle>, fla
   const fallback = () => { if (closed || flatStarted) return; flatStarted = true; current?.destroy(); current = null; flat().then(keep).catch(() => { if (!closed) failed() }) }
   if (readStyle() === '3d' && hasWebGL()) solid(fallback).then(handle => { if (flatStarted) handle.destroy(); else keep(handle) }).catch(fallback)
   else fallback()
-  return { wake: reset => current?.wake(reset), destroy() { closed = true; current?.destroy(); current = null } }
+  return { wake: reset => current?.wake(reset), present: ms => current?.present?.(ms), destroy() { closed = true; current?.destroy(); current = null } }
 }
 export function openArena(parent: HTMLElement, read: () => Arena, advance: (delta: number) => void, ready: () => void, solo: boolean, look: CollectaLook, onTurn: (turned: boolean) => void, failed: () => void) {
   let live = true
@@ -29,5 +29,5 @@ export function openArena(parent: HTMLElement, read: () => Arena, advance: (delt
     lost => import('../collecta3d/arena3d').then(m => { if (!live) throw new Error('closed'); return m.createArenaStage(parent, read, advance, ready, solo, look, onTurn, lost) }),
     () => import('./renderer').then(m => { if (!live) throw new Error('closed'); onTurn(false); return m.createArenaRenderer(parent, read, advance, ready, solo, look) }),
     failed)
-  return { wake: handle.wake, destroy() { live = false; handle.destroy() } }
+  return { wake: handle.wake, present: handle.present, destroy() { live = false; handle.destroy() } }
 }

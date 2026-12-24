@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { ARENA_COLS, ARENA_ROWS, BLAST_MS, CLOSING_TIMES, CURSE_NAMES, FUSE_MS, LIGHT_WARN, PICKUP_NAMES, REMOTE_MS, beltDirection, cellAt, doorClosed, hash, layoutOf, lightWarnings, onRing, type Arena, type Direction, type LayoutId, type PickupKind } from '../arena/engine'
-import { DEFAULT_LOOK, type CollectaLook, type CollectaSkin } from '../arena/crew'
+import { BOSSES, TRICK_COLORS, TRICK_SHOUT, TRICK_WARN, type TrickKind } from '../arena/boss'
+import { bodyOf, DEFAULT_LOOK, type BodyId, type CollectaLook, type CollectaSkin } from '../arena/crew'
 import { EVENT_TEXT, PICKUP_COLORS, STAGE_PALETTES } from '../arena/looks'
 import { canvasTexture, css, disposeTree, matrixAt, model, Sculpt, Stamp, type Model } from './kit'
 import { burstTexture, Decals, ringTexture, tileTexture } from './decals'
 import { Actor, bakeBody } from './people'
-import { barrierModel, crateModels, discModel, doorModel, pieceModels, wallModel } from './pieces'
+import { barrierModel, crateModels, discModel, doorModel, forkliftModel, glassModel, pieceModels, ropeModel, wallModel } from './pieces'
 import { shouldTurn } from './framing'
 import { createStage, Tag, type Shot } from './stage'
 import { arenaGround, buildVenue, MOODS, type Venue } from './venue'
@@ -37,7 +38,7 @@ const lampModel = (): Model => model(new Sculpt().tube('#2a2636', .2, .44, 0, .3
 
 /** Arena in 3D. Reads the same engine state as the 2D stage: no rule lives here. */
 export function createArenaStage(parent: HTMLElement, read: () => Arena, advance: (delta: number) => void, ready: () => void, solo = false, look: CollectaLook = DEFAULT_LOOK, onTurn: (turned: boolean) => void = () => {}, lost: () => void = () => {}) {
-  const COLORS: number[] = [...look.colors, ...SEAT_COLORS], SKINS = [...look.skins, ...SEAT_SKINS], DANCE = [...look.dance, ...SEAT_DANCES]
+  const COLORS: number[] = [...look.colors, ...SEAT_COLORS], SKINS: BodyId[] = [bodyOf(look, 0), bodyOf(look, 1), ...SEAT_SKINS], DANCE = [...look.dance, ...SEAT_DANCES]
   const seats = read().players.length
   let turned = false, yaw = 0, booted = false, finaleUntil = 0, lastEvent = 0, setKey = '', previous: Arena | null = null, tiles: Arena['tiles'] | null = null
   const stage = createStage(parent, MOODS[layoutOf(read().stage)], { w: ARENA_COLS, d: ARENA_ROWS }, {
@@ -57,6 +58,9 @@ export function createArenaStage(parent: HTMLElement, read: () => Arena, advance
   const bursts = new Decals(scene, burstTexture(), 90, .5, 12)
   const glowPads = new Decals(scene, stage.dot, 60, .02, 2, true)
   const lamps = new Stamp(scene, lampModel(), materials, 24)
+  // Props of a boss' tricks; nothing is built in a normal match.
+  const props = look.boss ? { ropes: new Stamp(scene, ropeModel(), materials, 4), lift: new Stamp(scene, forkliftModel(), materials, 1), glasses: new Stamp(scene, glassModel(), materials, 5) } : null
+  let presentUntil = 0
 
   // Players
   const people = Array.from({ length: seats }, (_, id) => {
@@ -132,6 +136,8 @@ export function createArenaStage(parent: HTMLElement, read: () => Arena, advance
       lastEvent = e.id
       const x = cellX(e.cell), z = cellZ(e.cell), who = e.player === undefined ? 0xfff1c4 : COLORS[e.player], curse = e.detail && e.detail in CURSE_NAMES ? CURSE_NAMES[e.detail as keyof typeof CURSE_NAMES] : ''
       if (e.kind === 'pickup') { say(curse || PICKUP_NAMES[(e.detail ?? 'range') as PickupKind], curse ? 0x7fdc6a : who, x, z); stage.puff(x, .5, z, curse ? 0x7fdc6a : who, 1.6) }
+      else if (e.kind === 'trick') say(TRICK_SHOUT[e.detail as TrickKind], COLORS[1], 0, 0, true)
+      else if (e.kind === 'strike') { if (e.detail === 'carga') { stage.shake(1); stage.flash(0, z, 0xffb01f, 50) } else if (e.detail === 'copas') for (const c of state.boss?.trick?.cells ?? []) stage.puff(cellX(c), .2, cellZ(c), TRICK_COLORS.copas, 1.4) }
       else if (e.kind === 'curse') say('¡TOMA RESACA!', 0x7fdc6a, x, z)
       else if (e.kind === 'closing') say('¡LIMPIEZA!', 0xffd166, 0, 0, true)
       else if (e.kind === 'death') { stage.shake(1.5); say('¡COBRADO!', who, x, z); stage.papers.burst(x, .7, z, 16, 2.6, .27, [0xffffff]); stage.puff(x, .6, z, who, 2.6, 600) }
@@ -161,6 +167,23 @@ export function createArenaStage(parent: HTMLElement, read: () => Arena, advance
     const falling: THREE.Matrix4[] = []
     for (const w of lightWarnings(state)) { const left = Math.max(0, w.strikeAt - t); for (const cell of w.cells) { const x = cellX(cell), z = cellZ(cell); marks.put(x, z, 0xff4f9c, .98, .7 + wave * .3); rings.put(x, z, 0xffffff, .3 + .65 * left / LIGHT_WARN) } const c = w.cells[0]; if (c !== undefined && !reduced && left < 420) falling.push(matrixAt(cellX(c), left / 420 * 7, cellZ(c), yaw)) }
     lamps.place(falling)
+    // A boss' trick: marked floor while it is announced, then the thing itself.
+    const trick = state.boss?.trick
+    if (props) {
+      const ropes: THREE.Matrix4[] = [], lift: THREE.Matrix4[] = [], glasses: THREE.Matrix4[] = []
+      if (trick) {
+        const color = TRICK_COLORS[trick.kind], left = trick.strikeAt - t, active = left <= 0
+        if (!active) for (const c of trick.cells) { marks.put(cellX(c), cellZ(c), color, .98, .5 + wave * .45); rings.put(cellX(c), cellZ(c), 0xffffff, .3 + .65 * left / TRICK_WARN) }
+        if (trick.kind === 'cuerda' && active) for (const c of trick.cells) if (doorClosed(state, c)) { const p = state.players[0]; ropes.push(matrixAt(cellX(c), 0, cellZ(c), c % ARENA_COLS === p.x || Math.abs(c % ARENA_COLS - p.x) < Math.abs(Math.floor(c / ARENA_COLS) - p.y) ? 0 : Math.PI / 2)) }
+        // It leaves the wall before the strike, so the engine is already heard inside the warning.
+        if (trick.kind === 'carga' && left < 260) { const k = (260 - left) / 760; if (k < 1 && !reduced) lift.push(matrixAt(-6 + k * 12, 0, cellZ(trick.cells[0]))) }
+        if (trick.kind === 'copas') for (const [i, c] of trick.cells.entries()) {
+          if (active) { glowPads.put(cellX(c), cellZ(c), color, 1.5, .9); rings.put(cellX(c), cellZ(c), color, .8 + (reduced ? 0 : Math.sin(now / 300 + i) * .06)); glasses.push(matrixAt(cellX(c), .1, cellZ(c), i).multiply(new THREE.Matrix4().makeRotationZ(1.45))) }
+          else if (left < 380 && !reduced) glasses.push(matrixAt(cellX(c), left / 380 * 5, cellZ(c), now / 90))
+        }
+      }
+      props.ropes.place(ropes); props.lift.place(lift); props.glasses.place(glasses)
+    }
     for (const { cells, at } of CLOSING_TIMES(state)) if (at > t && at - t <= 1200) for (const cell of cells) if (state.tiles[cell] === 0 || state.tiles[cell] === 2) marks.put(cellX(cell), cellZ(cell), 0xffcf1f, .98, .55 + wave * .45)
 
     // Discs, their fuse and the cells they will reach.
@@ -204,7 +227,7 @@ export function createArenaStage(parent: HTMLElement, read: () => Arena, advance
 
     people.forEach((who, id) => {
       const p = state.players[id], shown = p.alive || Boolean(p.ghost), gap = Math.abs(who.x - p.x) + Math.abs(who.y - p.y)
-      who.tag.sprite.visible = shown
+      who.tag.sprite.visible = shown && now >= presentUntil
       if (!shown) {
         // Thrown out: the body spins up and away instead of blinking off.
         who.gone += dt; const k = who.gone / 700; who.actor.root.visible = !reduced && k < 1
@@ -219,16 +242,16 @@ export function createArenaStage(parent: HTMLElement, read: () => Arena, advance
         const step = dt / 1000 * Math.max(6.5, gap * 11), dx = p.x - who.x, dy = p.y - who.y
         who.x += Math.sign(dx) * Math.min(Math.abs(dx), step); who.y += Math.sign(dy) * Math.min(Math.abs(dy), step)
       }
-      const moving = playing && gap > .02, dance = win === id && !reduced ? DANCE[id] : -1
+      const moving = playing && gap > .02, introduced = id === 1 && now < presentUntil, dance = (win === id || introduced) && !reduced ? DANCE[id] : -1
       if (moving) who.walk += dt / 62
-      const aim = win === id ? yaw : heading(p.facing ?? 'down'), diff = Math.atan2(Math.sin(aim - who.turn), Math.cos(aim - who.turn)); who.turn += diff * (reduced ? 1 : Math.min(1, dt / 60))
+      const aim = win === id || introduced ? yaw : heading(p.facing ?? 'down'), diff = Math.atan2(Math.sin(aim - who.turn), Math.cos(aim - who.turn)); who.turn += diff * (reduced ? 1 : Math.min(1, dt / 60))
       const x = px(who.x), z = pz(who.y), root = who.actor.root, high = p.ghost ? .5 : 0
-      root.position.set(x, high + (!moving && !reduced && playing ? Math.abs(Math.sin(now / 230 + id)) * .025 : 0), z); root.rotation.y = who.turn; root.scale.setScalar(p.ghost ? .85 : 1.12)
+      root.position.set(x, high + (!moving && !reduced && playing ? Math.abs(Math.sin(now / 230 + id)) * .025 : 0), z); root.rotation.y = who.turn; root.scale.setScalar((p.ghost ? .85 : 1.12) * (id === 1 && look.boss ? 1.24 : 1))
       who.actor.pose({ walk: who.walk, moving: moving && !reduced, time: now, dance, reach: state.bombs.some(b => b.owner === id && t - (b.due - (b.remote ? REMOTE_MS : FUSE_MS)) < 160) ? 1.1 : 0 })
       if (!p.ghost) { rings.put(x, z, COLORS[id], .98); glowPads.put(x, z, COLORS[id], 1.7, .8) } else glowPads.put(x, z, COLORS[id], 2.2, .8)
       if (p.curse) rings.put(x, z, 0x7fdc6a, 1.15 + wave * .2)
       if (p.speed && moving && Math.random() < dt / 90) stage.puff(x, .15, z, COLORS[id], .5, 260)
-      who.tag.set(p.ghost ? `GRADA ${Math.max(0, Math.ceil(((p.ghostUntil ?? 0) - t) / 1000))}` : id === 0 ? 'P1' : id >= 2 ? `CREW ${id + 1}` : solo ? 'CREW' : 'P2', solo ? .32 : .36)
+      who.tag.set(p.ghost ? `GRADA ${Math.max(0, Math.ceil(((p.ghostUntil ?? 0) - t) / 1000))}` : id === 0 ? 'P1' : id >= 2 ? `CREW ${id + 1}` : look.boss ? BOSSES[look.boss].short : solo ? 'CREW' : 'P2', solo ? .32 : .36)
       who.tag.flip(turned && !solo && id === 1); // On the row next to the top edge the name goes under the feet, where it still fits.
       const above = turned || who.y > 1.4; who.tag.sprite.position.set(x + (turned ? .62 : 0), above ? high + 1.3 : .2, z + (turned ? 0 : above ? -.62 : .55))
       if (win === id && !reduced && Math.random() < dt / 120) stage.papers.burst(x, 1.4, z, 1, 1.4, .24, [0xffffff])
@@ -237,13 +260,14 @@ export function createArenaStage(parent: HTMLElement, read: () => Arena, advance
     venue!.tick(now, Math.min(1, t / 60_000) * .6 + (over ? .4 : 0))
 
     const ghost = state.players.some(p => p.ghost), star = win >= 0 && now < finaleUntil ? people[win] : null
-    const shot: Shot = star ? { box: { x: px(star.x), z: pz(star.y), hx: 1.7, hz: 1.7 }, tilt: .85, headroom: 1.3 }
+    const chief = now < presentUntil ? people[1] : null
+    const shot: Shot = chief ? { box: { x: px(chief.x), z: pz(chief.y), hx: 1.5, hz: 1.5 }, tilt: .95, headroom: 1.5 } : star ? { box: { x: px(star.x), z: pz(star.y), hx: 1.7, hz: 1.7 }, tilt: .85, headroom: 1.3 }
       : { box: { x: 0, z: 0, hx: ghost ? 5.5 : 4.75, hz: ghost ? 4.5 : 3.75 }, tilt: solo ? .56 : .42, headroom: turned ? .5 : 1.05, ...(solo && !ghost ? { zoom: 1.22, follow: { x: px(people[0].x), z: pz(people[0].y) } } : {}) }
     stage.setShot(shot); previous = state
     if (!booted) { booted = true; queueMicrotask(ready) }
   }
   try { stage.start() } catch (error) { stage.destroy(); throw error }
-  return { wake: stage.wake, destroy() {
+  return { wake: stage.wake, /** Close-up of the boss before the clock starts. */ present(ms: number) { presentUntil = performance.now() + ms; stage.snap() }, destroy() {
     // Shared looks that may not be hanging from the scene at this moment.
     for (const t of tokens.values()) { t.body.geometry.dispose(); t.body.hull.dispose(); t.icon.dispose() }
     for (const m of discLooks) { m.geometry.dispose(); m.hull.dispose() }

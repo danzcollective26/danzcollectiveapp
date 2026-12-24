@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import type { CollectaSkin } from '../arena/crew'
+import type { BodyId } from '../arena/crew'
 import { createMaterials, disposeTree, softDot } from './kit'
 import { Actor, bakeBody } from './people'
 
-export type CastMember = { skin: CollectaSkin; color: number; dance: number; mood: 'idle' | 'win' | 'lose' }
+export type CastMember = { skin: BodyId; color: number; dance: number; mood: 'idle' | 'win' | 'lose' }
 /** The same 3D staff as in the match, on a small stage for menus. Transparent, one draw loop, no shadows map. */
 export function createCast(parent: HTMLElement, cast: readonly CastMember[]) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -26,7 +26,7 @@ export function createCast(parent: HTMLElement, cast: readonly CastMember[]) {
       actor.pose({ walk: 0, moving: false, time: now, dance })
       actor.root.rotation.set(member.mood === 'lose' ? .22 : 0, reduced ? 0 : member.mood === 'win' ? 0 : Math.sin(t * .8) * .45, 0)
       actor.root.position.y = reduced || member.mood !== 'idle' ? 0 : Math.abs(Math.sin(t * 2.2)) * .03
-      actor.root.scale.setScalar(member.mood === 'win' ? 1.12 : member.mood === 'lose' ? .92 : 1)
+      actor.root.scale.setScalar((member.mood === 'win' ? 1.12 : member.mood === 'lose' ? .92 : 1) * (member.skin.startsWith('jefe-') ? 1.18 : 1))
     })
     renderer.render(scene, camera)
     if (!reduced) frame = requestAnimationFrame(draw)
@@ -34,7 +34,7 @@ export function createCast(parent: HTMLElement, cast: readonly CastMember[]) {
   const observer = new ResizeObserver(() => {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return
     renderer.setSize(w, h, false); camera.aspect = w / h
-    const tan = Math.tan(Math.PI / 15), distance = Math.max(1.05 / tan, (gap * (cast.length - 1) / 2 + .75) / (tan * camera.aspect)); camera.position.set(0, 1.15, distance); camera.lookAt(0, .68, 0); camera.updateProjectionMatrix()
+    const tan = Math.tan(Math.PI / 15), distance = Math.max((cast.some(m => m.skin.startsWith('jefe-')) ? 1.25 : 1.05) / tan, (gap * (cast.length - 1) / 2 + .75) / (tan * camera.aspect)); camera.position.set(0, 1.15, distance); camera.lookAt(0, .68, 0); camera.updateProjectionMatrix()
     if (reduced) draw(0)
   })
   observer.observe(parent); frame = requestAnimationFrame(draw)

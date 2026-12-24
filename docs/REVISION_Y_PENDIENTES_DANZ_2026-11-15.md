@@ -956,7 +956,9 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 - **Por comprobar:** fluidez, temperatura y lectura en móviles físicos. Marcador de crews: la migración de Supabase sigue sin aplicar.
 - **Tras la revisión por especialidades (24/12):** personajes 3D en LOOK y en la ficha de partida (el ganador celebra), miniaturas de modos sacadas del juego 3D y ajuste «Imagen del juego: 3D / ARCADE RETRO» (la pista 2D anterior; mismas reglas).
 - **Corregido:** en 9 de 60 retos diarios no había cajas suficientes para la tercera estrella sin perder ronda. La meta depende ahora de la pista y Almacén pasa de 4 a 8 cajas (cambia su trazado también en campaña). La ayuda dice las rondas reales de la partida y ya no repite el título.
-- **Comprobado:** lógica 544/544 y Collecta 93/93 en navegador emulado.
+- **Jefes de Turno de noche (24/12):** cinco cuerpos 3D, entrada con primer plano y un truco propio cada uno, siempre con 1,3 s de aviso en el suelo: Paco (catenaria), La Carretillera (barre tu fila), El Barman (copas que invierten los mandos), La Road Manager (dos discos a tu lado) y El Promotor (todos). También en arcade retro, con dibujo plano. Código en `arena/boss.ts`.
+- **Corregido con los jefes:** la crew difícil se dejaba encerrar en Almacén en la primera jugada; y la noche elegida podía perderse al abrir la partida, que empezaba como partida libre.
+- **Comprobado:** lógica 551/551 y Collecta 96/96 en navegador emulado. La dificultad solo se ha medido con máquinas, no con personas.
 
 ## DANZPORTER ronda 16, 20/12
 

@@ -1,4 +1,4 @@
-import { ARENA_COLS, ARENA_ROWS, cellAt, closingAt, doorClosed, ghostLanding, isSolid, onRing, placeBomb, roundMsOf, stepArena, type Arena, type Direction, type PlayerId } from './engine.ts'
+import { ARENA_COLS, ARENA_ROWS, FUSE_MS, cellAt, closingAt, doorClosed, ghostLanding, isSolid, onRing, placeBomb, roundMsOf, stepArena, type Arena, type Direction, type PlayerId } from './engine.ts'
 
 export type BotLevel = 'easy' | 'normal' | 'hard'
 export type ArenaBot = { nextThink: number; level?: BotLevel }
@@ -22,7 +22,7 @@ type Route = { cell: number; tick: number; first: Direction | null }
  * stop the projection. Their positions do not change the field's physics. */
 function forecast(state: Arena): Forecast {
   const spectator = (id: 0 | 1, x: number, y: number) => ({ ...state.players[id], x, y, alive: true, ghost: false, curse: null, slide: null })
-  let future: Arena = { ...state, players: [spectator(0, 0, 0), spectator(1, ARENA_COLS - 1, ARENA_ROWS - 1)] }
+  let future: Arena = { ...state, players: [spectator(0, 0, 0), spectator(1, ARENA_COLS - 1, ARENA_ROWS - 1)], ...(state.boss ? { boss: { ...state.boss, next: Infinity } } : {}) }
   const frames = [{ time: state.elapsed, state: future }]
   const danger: number[][] = Array.from({ length: ARENA_COLS * ARENA_ROWS }, () => [])
   const record = () => { for (const blast of future.blasts) danger[blast.cell]?.push(future.elapsed) }
@@ -106,6 +106,37 @@ function usefulDisc(state: Arena) {
   return false
 }
 
+/** The floor manager looks one move further: a refuge the rival can walk up to and seal with a disc is a trap. */
+function refuge(armed: Arena, ways: Route[]): Route | undefined {
+  const rival = armed.players[0]
+  if (!rival.alive) return ways[0]
+  // How long the rival needs to reach every open cell.
+  const from = cellAt(rival.x, rival.y), steps = new Map([[from, 0]]), queue = [from]
+  for (const cell of queue) for (const [, dx, dy] of moves.slice(0, 4)) {
+    const next = cell + dx + dy * ARENA_COLS
+    if (steps.has(next) || armed.tiles[next] !== 0 || armed.bombs.some(b => cellAt(b.x, b.y) === next)) continue
+    steps.set(next, steps.get(cell)! + 1); queue.push(next)
+  }
+  const seen = new Set<number>()
+  for (const way of ways) {
+    if (seen.has(way.cell)) continue
+    seen.add(way.cell)
+    if (seen.size > 4) break
+    // The nearest seat from which a disc would reach this refuge.
+    let seal: { cell: number; at: number } | null = null
+    for (const [, dx, dy] of moves.slice(0, 4)) for (let d = 1; d <= rival.range; d++) {
+      const cell = way.cell + dx * d + dy * d * ARENA_COLS, at = steps.get(cell)
+      if (armed.tiles[cell] !== 0) break
+      if (at !== undefined && (!seal || at < seal.at)) seal = { cell, at }
+    }
+    if (!seal || seal.at * 160 > 1500) return way
+    const x = seal.cell % ARENA_COLS, y = Math.floor(seal.cell / ARENA_COLS)
+    const shut: Arena = { ...armed, players: [rival, { ...armed.players[1], x: way.cell % ARENA_COLS, y: Math.floor(way.cell / ARENA_COLS) }], nextBomb: armed.nextBomb + 1, bombs: [...armed.bombs, { id: armed.nextBomb, x, y, owner: 0, range: rival.range, due: armed.elapsed + FUSE_MS + Math.max(0, seal.at * 160 - way.tick * MOVE) }] }
+    if (routes(shut, forecast(shut)).length) return way
+  }
+  return undefined
+}
+
 function routeValue(state: Arena, route: Route, aggression = 3) {
   const x = route.cell % ARENA_COLS, y = Math.floor(route.cell / ARENA_COLS), rival = state.players[0]
   const crates = moves.slice(0, 4).filter(([, dx, dy]) => state.tiles[cellAt(x + dx, y + dy)] === 2).length
@@ -138,7 +169,8 @@ export function thinkArenaBot(state: Arena, brain: ArenaBot, delta = 0): BotDeci
   if (!forgetful && !p.slide && usefulDisc(state)) {
     const armed = placeBomb(state, 1)
     if (armed !== state) {
-      const escape = routes(armed, forecast(armed)).find(r => r.first !== null && r.tick * MOVE < 1600)
+      const ways = routes(armed, forecast(armed)).filter(r => r.first !== null && r.tick * MOVE < 1600)
+      const escape = level === 'hard' ? refuge(armed, ways) : ways[0]
       if (escape) return { brain: next, direction: steer(escape.first), drop: true }
     }
   }

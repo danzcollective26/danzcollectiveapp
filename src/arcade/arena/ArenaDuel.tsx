@@ -4,11 +4,13 @@ import GameSurface from '../GameSurface'
 import ModeStinger from '../ModeStinger'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { actArena, actionLabel, createArena, layoutOf, pauseArena, placeBomb, startArena, stepArena, suddenStart, CURSE_NAMES, type Arena, type Direction, type PlayerId } from './engine'
-import { readLook, type CollectaLook } from './crew'
+import { lookWithBoss, readLook, type CollectaLook } from './crew'
+import { BOSSES, withBoss } from './boss'
 import { createCollectaAudio } from './collectaAudio'
 import { buzz } from './haptics'
-import { takeSetup, starsFor, saveCampaignResult, recordCampaignTry, coachDone, saveCoachDone, COACH_STEPS, saveDailyResult, type ArenaSetup } from './collectaSession'
+import { setPendingSetup, takeSetup, starsFor, saveCampaignResult, recordCampaignTry, coachDone, saveCoachDone, COACH_STEPS, saveDailyResult, type ArenaSetup } from './collectaSession'
 import { openArena, type StageHandle } from './loadStage'
+import { readStyle } from './style'
 import { createArenaBot, thinkArenaBotAs } from './bot'
 import { worldDirection } from '../versusView'
 import { useVersusView } from '../useVersusView'
@@ -27,13 +29,16 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   const solo = opponent === 'cpu'
   // Collecta 2.0: rules, stage rotation, bot level, campaign night or daily challenge, chosen in the hub.
   const [setup] = useState<ArenaSetup>(() => given ?? takeSetup(solo))
-  const [look] = useState<CollectaLook>(() => givenLook ?? readLook())
+  useEffect(() => setPendingSetup(null), [])
+  const [look] = useState<CollectaLook>(() => lookWithBoss(givenLook ?? readLook(), setup.boss))
   const audio = useRef<ReturnType<typeof createCollectaAudio> | null>(null)
   // Primera noche: guided steps; the crew waits until the last one.
   const coach = useRef(setup.tutorial && !coachDone() ? 0 : -1), [coachStep, setCoachStep] = useState(coach.current)
   useEffect(() => { if (coachStep !== COACH_STEPS.length - 1) return; const t = window.setTimeout(() => setCoachStep(-1), 4000); return () => window.clearTimeout(t) }, [coachStep])
   const [result, setResult] = useState<{ stars: number; note: string; share?: string } | null>(null)
   const [finale, setFinale] = useState(false)
+  // The boss walks in for a moment on the first round; the clock and the controls wait.
+  const entrance = useRef(0)
   const totalMs = useRef(0)
   const roundMs = setup.rules.roundMs, winsNeeded = setup.rules.wins
   // One brain per automatic seat: the crew in solo, and extra seats in a crowd of 3 or 4.
@@ -71,7 +76,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
         if (e.id <= lastCue.current) continue
         lastCue.current = e.id
         buzz(e.kind === 'death' ? [40, 40, 90] : e.kind === 'pickup' && (e.player === 0 || !solo) ? 18 : e.kind === 'revive' ? [20, 30, 20] : 0)
-        a.sfx(e.kind === 'pickup' ? (e.detail && e.detail in CURSE_NAMES ? 'curse' : 'pickup') : e.kind === 'curse' ? 'curse' : e.kind === 'death' ? 'death' : e.kind === 'tele' ? 'tele' : e.kind === 'throw' ? 'throw' : e.kind === 'closing' ? 'closing' : e.kind === 'revive' ? 'revive' : 'drop')
+        a.sfx(e.kind === 'pickup' ? (e.detail && e.detail in CURSE_NAMES ? 'curse' : 'pickup') : e.kind === 'curse' ? 'curse' : e.kind === 'death' ? 'death' : e.kind === 'tele' ? 'tele' : e.kind === 'throw' ? 'throw' : e.kind === 'closing' || e.kind === 'trick' ? 'closing' : e.kind === 'strike' ? (e.detail === 'carga' ? 'blast' : 'throw') : e.kind === 'revive' ? 'revive' : 'drop')
       }
     }
     if (previous.phase === 'playing' && next.phase !== 'playing' && next.phase !== 'paused') {
@@ -95,7 +100,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   // The stage may turn the floor to fill a tall phone; arrows then follow the turned view, as they do in landscape.
   const [turned, setTurned] = useState(false), turnedNow = useRef(false)
   const view = useRef(false); view.current = turnedNow.current || (!solo && landscape)
-  const drop = (id: HumanSeat) => { if (!solo || id === 0) sync(actArena(state.current, id)) }
+  const drop = (id: HumanSeat) => { if (entrance.current <= 0 && (!solo || id === 0)) sync(actArena(state.current, id)) }
   const play = () => {
     clear()
     const before = state.current
@@ -103,9 +108,14 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
     if (before.phase === 'match-over') { totalMs.current = 0; setResult(null) }
     // Campaign bosses start each round with their upgrades.
     if (setup.boost && before.phase !== 'paused') next = { ...next, players: [next.players[0], { ...next.players[1], range: setup.boost.range ?? next.players[1].range, capacity: setup.boost.capacity ?? next.players[1].capacity, speed: setup.boost.speed ?? next.players[1].speed }] }
+    if (setup.boss && before.phase !== 'paused') {
+      next = withBoss(next, setup.boss)
+      if (next.round === 1 && readStyle() === '3d' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) entrance.current = 1500
+    }
     // Help from the house (chosen after three lost tries): P1 starts each round a bit stronger.
     if (setup.assist && before.phase !== 'paused') next = { ...next, players: [{ ...next.players[0], range: Math.max(next.players[0].range, setup.assist.range ?? 0), capacity: Math.max(next.players[0].capacity, setup.assist.capacity ?? 0), speed: Math.max(next.players[0].speed ?? 0, setup.assist.speed ?? 0) }, next.players[1]] }
     sync(next)
+    if (entrance.current > 0) renderer.current?.present?.(entrance.current)
     if (!audio.current) audio.current = createCollectaAudio()
     audio.current.start()
     panel.current?.focus({ preventScroll: true })
@@ -127,6 +137,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
     try {
       renderer.current = openArena(parent, () => state.current, delta => {
         if (!alive) return
+        if (entrance.current > 0 && state.current.phase === 'playing') { entrance.current -= delta; return }
         const input: (Direction | null)[] = Array(seats).fill(null)
         for (const [id, direction] of [...keys.current.values(), ...pointers.current.values()]) input[id] = worldDirection(direction, id, view.current)
         for (const id of [0,1] as const) {
@@ -204,7 +215,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   const closingLeft = Math.max(0, Math.ceil((roundMs - hud.elapsed) / 1000))
   const sudden = setup.rules.suddenDeath
   const stage = hud.stage
-  const status = (id: PlayerId) => { const p = hud.players[id]; return p.ghost ? `GRADA ${Math.max(0, Math.ceil(((p.ghostUntil ?? 0) - hud.elapsed) / 1000))}s` : p.curse ? 'RESACA' : id === 0 ? 'CONTROL' : solo ? (setup.kind === 'campaign' && setup.boost ? 'JEFE' : 'LA CREW') : 'LA CREW' }
+  const status = (id: PlayerId) => { const p = hud.players[id]; return p.ghost ? `GRADA ${Math.max(0, Math.ceil(((p.ghostUntil ?? 0) - hud.elapsed) / 1000))}s` : p.curse ? 'RESACA' : id === 0 ? 'CONTROL' : solo ? (setup.boss ? 'JEFE' : 'LA CREW') : 'LA CREW' }
   const crowdWin = typeof hud.winner === 'number' && hud.winner >= 2 ? `LA CREW ${hud.winner + 1} SE LO LLEVA.` : ''
   const duelTitle = crowdWin && over ? crowdWin : hud.phase === 'paused' ? 'RECUENTO.' : over ? hud.winner === 'draw' ? 'NI UNO RECOGE.' : `P${Number(hud.winner)+1} ${hud.winner === 0 ? 'PONE ORDEN.' : 'SE ESCAQUEA.'}` : 'ÚLTIMO AVISO.'
   const title = crowdWin && over ? crowdWin : solo ? (hud.phase === 'paused' ? 'PAUSA DE CIERRE.' : over ? hud.winner === 'draw' ? 'OTRO TEMA MÁS.' : hud.winner === 0 ? 'TURNO CERRADO.' : 'LA CREW SE CUELA.' : 'ÚLTIMO TURNO.') : duelTitle
@@ -216,8 +227,8 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
     <small className="arena-keyboard">{id === 0 ? 'W A S D · F = DISCO' : 'FLECHAS · L = DISCO'}</small>
   </div></div></section>
 
-  return <section ref={panel} tabIndex={-1} className={`arena-game${solo ? ' arena-solo' : ''}`} aria-label={solo ? 'Arena DANZ, contra la máquina' : 'Arena DANZ, duelo local'} data-opponent={opponent} data-view={landscape ? 'landscape' : 'portrait'} data-turned={turned || undefined} data-phase={hud.phase} data-p1={`${hud.players[0].x},${hud.players[0].y}`} data-p2={`${hud.players[1].x},${hud.players[1].y}`} data-bombs={hud.bombs.length} data-elapsed={Math.floor(hud.elapsed)} data-round={hud.round}>
-    <ModeStinger mode={solo ? 'cpu' : 'arena'} phase={hud.phase} round={hud.round} title={setup.kind === 'campaign' && setup.boost && hud.round === 1 ? setup.title?.replace('JEFE · ', '').replace('JEFE FINAL · ', '') : stage?.name} sub={stage ? `${stage.tagline}${sudden ? ' · LIMPIEZA A LOS ' + Math.round((roundMs - 15_000) / 1000) + ' s' : ''}` : undefined}/>
+  return <section ref={panel} tabIndex={-1} className={`arena-game${solo ? ' arena-solo' : ''}`} aria-label={solo ? 'Arena DANZ, contra la máquina' : 'Arena DANZ, duelo local'} data-opponent={opponent} data-view={landscape ? 'landscape' : 'portrait'} data-turned={turned || undefined} data-phase={hud.phase} data-p1={`${hud.players[0].x},${hud.players[0].y}`} data-p2={`${hud.players[1].x},${hud.players[1].y}`} data-bombs={hud.bombs.length} data-elapsed={Math.floor(hud.elapsed)} data-round={hud.round} data-boss={setup.boss}>
+    <ModeStinger low={Boolean(setup.boss) && hud.round === 1} mode={solo ? 'cpu' : 'arena'} phase={hud.phase} round={hud.round} title={setup.boss && hud.round === 1 ? BOSSES[setup.boss].name : stage?.name} sub={setup.boss && hud.round === 1 ? BOSSES[setup.boss].note : stage ? `${stage.tagline}${sudden ? ' · LIMPIEZA A LOS ' + Math.round((roundMs - 15_000) / 1000) + ' s' : ''}` : undefined}/>
     <header className="arena-top" aria-hidden={!active}><button type="button" onClick={exit} aria-label="Salir de Arena DANZ">← MODOS</button><div><strong>COLLECTA <em>{solo ? 'SOLO' : 'ARENA'}</em></strong><span>{stage ? stage.name : solo ? 'ÚLTIMO TURNO · CREW AUTOMÁTICA' : 'CIERRE DE PISTA · EL ÚLTIMO TURNO'}{setup.kind === 'campaign' ? ' · TURNO DE NOCHE' : setup.kind === 'daily' ? ' · RETO DIARIO' : ''}</span></div><button type="button" disabled={!active && hud.phase !== 'paused'} onClick={() => active ? pause() : play()}>{hud.phase === 'paused' ? 'REANUDAR' : 'PAUSAR'}</button></header>
     <div className="arena-round"><span>RONDA {hud.round.toString().padStart(2, '0')}</span><strong aria-label="Tiempo de la ronda">{Math.max(0, Math.ceil((roundMs - hud.elapsed) / 1000))}<small>s</small></strong><span>{seats > 2 ? <span aria-label="Victorias de la crew en las plazas extra">{hud.scores.slice(solo ? 1 : 2).map((n, i) => `C${(solo ? 2 : 3) + i} ${n}`).join(' · ')}/{winsNeeded}</span> : solo ? <span aria-label="Victorias de la crew automática">CREW {hud.scores[1]}/{winsNeeded}</span> : `PRIMERO EN GANAR ${winsNeeded}`}</span></div>
     <div className="arena-layout versus-layout" aria-hidden={!active}>{controller(0)}<GameSurface ratio={11/9} enabled={false} className="arena-board-wrap versus-board"><div className="arena-board" ref={host} role="img" aria-label="Pista de Arena DANZ con dos jugadores, altavoces y cajas destructibles" data-ready={ready}/>

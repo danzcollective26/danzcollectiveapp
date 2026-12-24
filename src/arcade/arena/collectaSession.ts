@@ -1,11 +1,12 @@
 import { DEFAULT_RULES, LAYOUT_IDS, ROTATION, STAGES, type ArenaRules, type Mechanic, type StageDef, type StageId, type Arena } from './engine.ts'
 import type { BotLevel } from './bot.ts'
+import type { BossId } from './boss.ts'
 import type { ChaseConfig } from '../chase/engine.ts'
 
 /** What the next Arena match plays: free rules, a campaign level or today's challenge. All local. */
 export type ArenaSetup = {
   kind: 'free' | 'campaign' | 'daily'; rules: ArenaRules; botLevel: BotLevel; seed: number
-  levelId?: string; title?: string; objective?: string; boost?: { range?: number; capacity?: number; speed?: number }; crateGoal?: number; tutorial?: boolean; assist?: { range?: number; capacity?: number; speed?: number }
+  boss?: BossId; levelId?: string; title?: string; objective?: string; boost?: { range?: number; capacity?: number; speed?: number }; crateGoal?: number; tutorial?: boolean; assist?: { range?: number; capacity?: number; speed?: number }
 }
 export type CollectaPrefs = { rules: ArenaRules; botLevel: BotLevel }
 const PREFS_KEY = 'danz-collecta-prefs-v1', PENDING_KEY = 'danz-collecta-pending-v1', CAMPAIGN_KEY = 'danz-collecta-campaign-v1', DAILY_KEY = 'danz-collecta-daily-v1'
@@ -34,10 +35,10 @@ export function readPrefs(): CollectaPrefs {
 }
 export const savePrefs = (prefs: CollectaPrefs) => store.set(PREFS_KEY, JSON.stringify(prefs))
 export const setPendingSetup = (setup: ArenaSetup | null) => store.set(PENDING_KEY, setup ? JSON.stringify(setup) : null, true)
-/** The direct routes keep working: without a pending campaign or daily match, the saved free rules apply. */
+/** Reading does not use it up: React may start a first render and throw it away. The match clears it once it is on screen.
+ * The direct routes keep working: without a pending campaign or daily match, the saved free rules apply. */
 export function takeSetup(solo: boolean): ArenaSetup {
   const raw = store.get(PENDING_KEY, true)
-  store.set(PENDING_KEY, null, true)
   try {
     const data = JSON.parse(raw ?? 'null') as ArenaSetup | null
     if (data && (data.kind === 'campaign' || data.kind === 'daily') && solo) return { ...data, rules: parseRules(data.rules) }
@@ -62,35 +63,35 @@ export function parseStageCode(code: string): StageDef | null {
 }
 
 /** Turno de noche: five venues, four nights each; the fourth is the venue's boss. */
-export type CampaignLevel = { id: string; venue: string; title: string; stage: StageId | 'rotation'; bot: BotLevel; wins: number; note: string; boss?: string; boost?: ArenaSetup['boost']; crateGoal: number; rules?: Partial<ArenaRules>; tutorial?: boolean }
+export type CampaignLevel = { id: string; venue: string; title: string; stage: StageId | 'rotation'; bot: BotLevel; wins: number; note: string; boss?: BossId; boost?: ArenaSetup['boost']; crateGoal: number; rules?: Partial<ArenaRules>; tutorial?: boolean }
 export const CAMPAIGN: CampaignLevel[] = [
   { id: '1-1', venue: 'EL ANTRO', title: 'Primera noche', stage: 'club', bot: 'easy', wins: 1, note: 'Noche guiada: aprende a moverte, soltar discos, escapar y coger mejoras.', crateGoal: 6, tutorial: true, rules: { revenge: false, suddenDeath: false, powerups: 'classic', roundMs: 120_000 } },
   { id: '1-2', venue: 'EL ANTRO', title: 'Cajas por todas partes', stage: 'club', bot: 'easy', wins: 1, note: 'Ahora con zapatillas, patada y guante.', crateGoal: 10, rules: { revenge: false } },
   { id: '1-3', venue: 'EL ANTRO', title: 'La grada mira', stage: 'club', bot: 'normal', wins: 2, note: 'Si caes, vengas desde la grada.', crateGoal: 10 },
-  { id: '1-4', venue: 'EL ANTRO', title: 'JEFE · Paco el de la puerta', stage: 'club', bot: 'normal', wins: 2, note: 'Paco empieza con alcance 3.', boss: 'PACO EL DE LA PUERTA', boost: { range: 3 }, crateGoal: 12 },
+  { id: '1-4', venue: 'EL ANTRO', title: 'JEFE · Paco el de la puerta', stage: 'club', bot: 'normal', wins: 2, note: 'Alcance 3 y catenaria: te corta el paso.', boss: 'paco', boost: { range: 3 }, crateGoal: 12 },
   { id: '2-1', venue: 'NAVE 9', title: 'Carga y descarga', stage: 'almacen', bot: 'easy', wins: 1, note: 'Las cintas llevan tus discos. Úsalas.', crateGoal: 3 },
   { id: '2-2', venue: 'NAVE 9', title: 'Taquillas del personal', stage: 'taquillas', bot: 'normal', wins: 2, note: 'Entra por una, sal por la de enfrente.', crateGoal: 10 },
   { id: '2-3', venue: 'NAVE 9', title: 'Turno doble', stage: 'almacen', bot: 'normal', wins: 2, note: 'Cintas y muerte súbita a los 45 s.', crateGoal: 5 },
-  { id: '2-4', venue: 'NAVE 9', title: 'JEFE · La Carretillera', stage: 'almacen', bot: 'hard', wins: 2, note: 'Empieza con zapatillas y tres discos.', boss: 'LA CARRETILLERA', boost: { speed: 1, capacity: 3 }, crateGoal: 5 },
+  { id: '2-4', venue: 'NAVE 9', title: 'JEFE · La Carretillera', stage: 'almacen', bot: 'hard', wins: 2, note: 'Tres discos, zapatillas y una carretilla que cruza tu fila.', boss: 'carretillera', boost: { speed: 1, capacity: 3 }, crateGoal: 5 },
   { id: '3-1', venue: 'SALA AZUL', title: 'Suelo mojado', stage: 'barra', bot: 'easy', wins: 1, note: 'Si pisas el centro, resbalas hasta chocar.', crateGoal: 8 },
   { id: '3-2', venue: 'SALA AZUL', title: 'Barra libre', stage: 'barra', bot: 'normal', wins: 2, note: 'Usa el resbalón para escapar de tu onda.', crateGoal: 10 },
   { id: '3-3', venue: 'SALA AZUL', title: 'Cristales', stage: 'escenario', bot: 'normal', wins: 2, note: 'Caen focos. Mira el aviso rosa.', crateGoal: 10 },
-  { id: '3-4', venue: 'SALA AZUL', title: 'JEFE · El Barman', stage: 'barra', bot: 'hard', wins: 2, note: 'Alcance 3 y zapatillas.', boss: 'EL BARMAN', boost: { range: 3, speed: 1 }, crateGoal: 12 },
+  { id: '3-4', venue: 'SALA AZUL', title: 'JEFE · El Barman', stage: 'barra', bot: 'hard', wins: 2, note: 'Alcance 3 y copas al suelo: pisarlas invierte tus mandos.', boss: 'barman', boost: { range: 3, speed: 1 }, crateGoal: 12 },
   { id: '4-1', venue: 'BACKSTAGE', title: 'Puertas giratorias', stage: 'backstage', bot: 'normal', wins: 1, note: 'Las puertas cambian cada 4 segundos.', crateGoal: 5 },
   { id: '4-2', venue: 'BACKSTAGE', title: 'Prueba de sonido', stage: 'cabina', bot: 'normal', wins: 2, note: 'El anillo gira y cambia de sentido.', crateGoal: 10 },
   { id: '4-3', venue: 'BACKSTAGE', title: 'Camerinos', stage: 'backstage', bot: 'hard', wins: 2, note: 'La crew ya no se despista.', crateGoal: 7 },
-  { id: '4-4', venue: 'BACKSTAGE', title: 'JEFE · La Road Manager', stage: 'cabina', bot: 'hard', wins: 3, note: 'Tres discos y alcance 3 desde el principio.', boss: 'LA ROAD MANAGER', boost: { range: 3, capacity: 3 }, crateGoal: 14 },
+  { id: '4-4', venue: 'BACKSTAGE', title: 'JEFE · La Road Manager', stage: 'cabina', bot: 'hard', wins: 3, note: 'Tres discos, alcance 3 y monitores que caen a tu lado.', boss: 'road', boost: { range: 3, capacity: 3 }, crateGoal: 14 },
   { id: '5-1', venue: 'EL FESTIVAL', title: 'Montaje', stage: 'escenario', bot: 'normal', wins: 2, note: 'Focos y prisas.', crateGoal: 10 },
   { id: '5-2', venue: 'EL FESTIVAL', title: 'Gira', stage: 'rotation', bot: 'hard', wins: 3, note: 'Cada ronda, una pista distinta.', crateGoal: 14 },
   { id: '5-3', venue: 'EL FESTIVAL', title: 'Cierre general', stage: 'taquillas', bot: 'hard', wins: 3, note: 'Muerte súbita sin revancha.', crateGoal: 14, rules: { revenge: false } },
-  { id: '5-4', venue: 'EL FESTIVAL', title: 'JEFE FINAL · El Promotor', stage: 'escenario', bot: 'hard', wins: 3, note: 'Lo tiene todo: alcance, discos, zapatillas.', boss: 'EL PROMOTOR', boost: { range: 4, capacity: 3, speed: 1 }, crateGoal: 16 },
+  { id: '5-4', venue: 'EL FESTIVAL', title: 'JEFE FINAL · El Promotor', stage: 'escenario', bot: 'hard', wins: 3, note: 'Lo tiene todo, y se sabe los trucos de los demás.', boss: 'promotor', boost: { range: 4, capacity: 3, speed: 1 }, crateGoal: 16 },
 ]
 /** Help from the house: after three lost tries at a night you may start it with one extra disc and sneakers. */
 export const ASSIST = { capacity: 3, speed: 1 } as const
 export const ASSIST_AFTER = 3
 export function campaignSetup(level: CampaignLevel, assist = false): ArenaSetup {
   const rules: ArenaRules = { ...DEFAULT_RULES, stage: level.stage, wins: level.wins, ...level.rules }
-  return { kind: 'campaign', rules, botLevel: level.bot, seed: 1000 + CAMPAIGN.indexOf(level) * 37, levelId: level.id, title: level.title, objective: `★ Gana · ★ Sin perder ninguna ronda · ★ Rompe ${level.crateGoal} flightcases${assist ? ' · con ayuda de la casa' : ''}`, boost: level.boost, crateGoal: level.crateGoal, ...(level.tutorial ? { tutorial: true } : {}), ...(assist ? { assist: { ...ASSIST } } : {}) }
+  return { kind: 'campaign', rules, botLevel: level.bot, seed: 1000 + CAMPAIGN.indexOf(level) * 37, levelId: level.id, title: level.title, objective: `★ Gana · ★ Sin perder ninguna ronda · ★ Rompe ${level.crateGoal} flightcases${assist ? ' · con ayuda de la casa' : ''}`, boost: level.boost, ...(level.boss ? { boss: level.boss } : {}), crateGoal: level.crateGoal, ...(level.tutorial ? { tutorial: true } : {}), ...(assist ? { assist: { ...ASSIST } } : {}) }
 }
 const LOSSES_KEY = 'danz-collecta-losses-v1'
 export function readLosses(): Record<string, number> { try { const data = JSON.parse(store.get(LOSSES_KEY) ?? '{}'); return data && typeof data === 'object' ? data : {} } catch { return {} } }

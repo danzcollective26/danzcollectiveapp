@@ -11,7 +11,7 @@ const COPY = {
   chase: { title: 'MARRÓN ASIGNADO', sub: 'PILLA · PASA LA FACTURA · ESCAQUÉATE' },
 } as const
 
-export default function ModeStinger({ mode, phase, round, title, sub }: { mode: keyof typeof COPY; phase: string; round: number; title?: string; sub?: string }) {
+export default function ModeStinger({ mode, phase, round, title, sub, low = false }: { mode: keyof typeof COPY; phase: string; round: number; title?: string; sub?: string; /** Leaves the middle free, e.g. for a boss walking in. */ low?: boolean }) {
   const previous = useRef(phase)
   const [shown, setShown] = useState(0)
   useEffect(() => {
@@ -25,7 +25,7 @@ export default function ModeStinger({ mode, phase, round, title, sub }: { mode: 
   }, [shown])
   if (!shown) return null
   const copy = COPY[mode]
-  return <div key={shown} className={`mode-stinger mode-stinger-${mode}`} aria-hidden="true">
+  return <div key={shown} className={`mode-stinger mode-stinger-${mode}${low ? ' mode-stinger-low' : ''}`} aria-hidden="true">
     <strong>{title ?? copy.title}</strong><small>{sub ?? copy.sub}</small>
   </div>
 }

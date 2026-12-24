@@ -139,6 +139,20 @@ export const discModel = (label: number) => {
   for (const r of [.35, .29, .23]) s.ring('#4a4358', r, .009, 0, .078, 0, Math.PI / 2)
   return model(s.tube(label, .18, .17, 0, 0, 0, 0, 0, 20).flower('#17131f', label, .11, 0, .09, 0, -Math.PI / 2).tube('#8d97a8', .075, .1, 0, .06, -.4, -1, 0, 10).tube('#d9b886', .02, .16, 0, .15, -.49, -.8, 0, 6), .026)
 }
+/** Boss tricks: the door rope, the forklift (drives towards +X) and a tipped glass. */
+export const ropeModel = () => {
+  const s = new Sculpt()
+  for (const x of [-.4, .4]) s.tube('#d9b04a', .13, .05, x, .03, 0).tube('#d9b04a', .035, .72, x, .38, 0).ball('#ffe08a', .075, x, .78, 0)
+  return model(s.add(new THREE.TorusGeometry(.4, .06, 8, 16, Math.PI), '#d0203a', 0, .7, 0, 0, 0, Math.PI, 1, .6, 1).box('#fff6e0', .3, .16, .03, 0, .5, .08, .01).box('#d0203a', .2, .04, .04, 0, .5, .085, .005), .024)
+}
+export const forkliftModel = () => {
+  const s = new Sculpt().box('#ffb01f', 1.05, .42, .66, -.1, .36, 0, .1).box('#2a2636', .44, .16, .56, -.36, .62, 0, .04).box('#1b1826', .3, .3, .5, .1, .62, 0, .05)
+  for (const [x, z] of [[.26, .34], [.26, -.34], [-.44, .34], [-.44, -.34]]) s.tube('#17141c', .17, .14, x, .17, z, Math.PI / 2).tube('#ffe08a', .07, .16, x, .17, z, Math.PI / 2)
+  for (const z of [-.24, .24]) s.box('#2a2636', .06, 1.05, .06, .46, .6, z, .01).box('#c7ccd6', .62, .05, .11, .8, .1, z, .01).box('#2a2636', .05, .74, .05, -.44, .95, z, .01)
+  return model(s.box('#ffb01f', 1.0, .06, .6, -.0, 1.32, 0, .02).ball('#ff5a2f', .08, -.2, 1.4, 0).box('#c98a48', .56, .4, .56, .84, .34, 0, .03).box('#f6dfae', .1, .41, .57, .84, .34, 0, .01), .028)
+}
+export const glassModel = () => model(new Sculpt().tube('#dff6ff', .1, .3, 0, .15, 0, 0, 0, 14, .15).tube('#7fdc6a', .115, .2, 0, .14, 0, 0, 0, 14, .145).tube('#ff5fa8', .015, .34, .05, .26, 0, 0, -.25, 8).ball('#ffb347', .06, -.1, .3, 0), .02)
+
 export const doorModel = (color: number) => model(new Sculpt().box('#8a5a34', .42, .66, .16, 0, .33, 0, .02).box(color, .43, .08, .17, 0, .5, 0, .01).ball('#ffe9b0', .035, .12, .3, .09), .02)
 /** Shards that fly out of a broken case and the coin for pickups. */
 export const coinModel = () => model(new Sculpt().tube('#ffc53a', .17, .05, 0, 0, 0, Math.PI / 2, 0, 18).ring('#fff0b0', .13, .014, 0, 0, .028).flower('#a8700c', '#ffc53a', .08, 0, 0, .03).flower('#a8700c', '#ffc53a', .08, 0, 0, -.03, 0, Math.PI), .018)

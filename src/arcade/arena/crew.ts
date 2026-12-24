@@ -1,9 +1,18 @@
 import type Phaser from 'phaser'
+import type { BossId } from './boss.ts'
 
 /** Collecta 2.0 looks: who you play and the colour of your ring and discs. Local only.
  * Collecta 2.2: some looks open with campaign stars (`stars`); everything else stays free. */
 export type CollectaSkin = 'security' | 'yeppo' | 'camarera' | 'dj' | 'tecnico' | 'rrpp' | 'limpieza' | 'promotor'
-export type CollectaLook = { skins: [CollectaSkin, CollectaSkin]; colors: [number, number]; dance: [number, number] }
+export type CollectaLook = { skins: [CollectaSkin, CollectaSkin]; colors: [number, number]; dance: [number, number]; /** Campaign boss in seat 2: a body of its own in 3D, the nearest staff member on the flat stage. */ boss?: BossId }
+export type BodyId = CollectaSkin | `jefe-${BossId}`
+const BOSS_LOOK: Record<BossId, { skin: CollectaSkin; color: number; dance: number }> = {
+  paco: { skin: 'security', color: 0xff5a4a, dance: 3 }, carretillera: { skin: 'tecnico', color: 0xffb347, dance: 0 }, barman: { skin: 'camarera', color: 0x7fdc6a, dance: 1 },
+  road: { skin: 'dj', color: 0xb98cff, dance: 2 }, promotor: { skin: 'promotor', color: 0xffd24a, dance: 4 },
+}
+export const lookWithBoss = (look: CollectaLook, boss?: BossId): CollectaLook => boss ? { skins: [look.skins[0], BOSS_LOOK[boss].skin], colors: [look.colors[0], BOSS_LOOK[boss].color], dance: [look.dance[0], BOSS_LOOK[boss].dance], boss } : look
+/** Which 3D body sits in a seat. */
+export const bodyOf = (look: CollectaLook, id: 0 | 1): BodyId => id === 1 && look.boss ? `jefe-${look.boss}` : look.skins[id]
 export const SKINS: { id: CollectaSkin; name: string; note: string; stars?: number }[] = [
   { id: 'security', name: 'SEGURIDAD', note: 'El encargado del cierre. Chaleco y factura en mano.' },
   { id: 'yeppo', name: 'YEPPO', note: 'La flor de la bolsa, con su crew de siempre.' },

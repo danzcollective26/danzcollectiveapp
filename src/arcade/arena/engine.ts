@@ -1,3 +1,5 @@
+import { drunkCurse, roped, stepBoss, type BossState } from './boss.ts'
+
 export const ARENA_COLS = 11
 export const ARENA_ROWS = 9
 export const ROUND_MS = 60_000
@@ -28,7 +30,7 @@ export type Player = {
   ghost?: boolean; ghostUntil?: number; revengeUsed?: boolean
 }
 export type Flight = { fromX: number; fromY: number; at: number }
-export type Bomb = { id: number; x: number; y: number; owner: PlayerId; range: number; due: number; remote?: boolean; slide?: Direction | null; nextSlide?: number; flight?: Flight }
+export type Bomb = { id: number; x: number; y: number; owner: PlayerId; range: number; due: number; remote?: boolean; slide?: Direction | null; nextSlide?: number; flight?: Flight; /** Dropped by a boss trick: does not use up their own discs. */ thrown?: boolean }
 export type Blast = { cell: number; until: number }
 export type Pickup = { cell: number; kind: PickupKind; readyAt: number }
 export type Mechanic = 'belts' | 'ring' | 'ice' | 'tele' | 'doors' | 'lights'
@@ -39,14 +41,14 @@ export type Feature = null | { kind: 'belt'; dir: Direction; ring?: boolean } | 
 export type PowerupSet = 'classic' | 'all' | 'none'
 export type ArenaRules = { players?: 2 | 3 | 4; stage: StageId | 'rotation'; custom?: StageDef; banned?: [StageId | null, StageId | null]; wins: number; roundMs: number; suddenDeath: boolean; revenge: boolean; powerups: PowerupSet }
 export type PlayerStats = { discs: number; crates: number; pickups: number; chain: number; revenges: number }
-export type ArenaEventKind = 'pickup' | 'death' | 'ghost' | 'revive' | 'tele' | 'throw' | 'kick' | 'light' | 'closing' | 'curse' | 'detonate'
+export type ArenaEventKind = 'pickup' | 'death' | 'ghost' | 'revive' | 'tele' | 'throw' | 'kick' | 'light' | 'closing' | 'curse' | 'detonate' | 'trick' | 'strike'
 export type ArenaEvent = { id: number; kind: ArenaEventKind; at: number; cell: number; player?: PlayerId; detail?: string }
 export type Arena = {
   seed: number; round: number; phase: Phase; elapsed: number; tiles: Tile[]
   players: Player[]; scores: number[]; bombs: Bomb[]; blasts: Blast[]
   pickups: Pickup[]; winner: PlayerId | 'draw' | null; nextBomb: number
   rules?: ArenaRules; stage?: StageDef; features?: Feature[]; stats?: PlayerStats[]
-  events?: ArenaEvent[]; nextEvent?: number
+  events?: ArenaEvent[]; nextEvent?: number; boss?: BossState
 }
 export type ArenaInput = (Direction | null)[]
 
@@ -163,6 +165,7 @@ export const pauseArena = (state: Arena): Arena => state.phase === 'playing' ? {
 
 /** Doors follow a fixed timetable but never close on a player or a disc. */
 export function doorClosed(state: Arena, cell: number, time = state.elapsed): boolean {
+  if (state.boss && roped(state, cell, time)) return true
   const f = state.features?.[cell]
   if (!f || f.kind !== 'door') return false
   if (Math.floor(time / DOOR_MS) % 2 !== f.group) return false
@@ -253,7 +256,7 @@ const free = (state: Arena, tiles: Tile[], bombs: Bomb[], players: Player[], cel
 
 export function placeBomb(state: Arena, owner: PlayerId): Arena {
   const p = state.players[owner]
-  if (state.phase !== 'playing' || !p.alive || state.bombs.some(b => same(b, p)) || state.bombs.filter(b => b.owner === owner).length >= p.capacity) return state
+  if (state.phase !== 'playing' || !p.alive || state.bombs.some(b => same(b, p)) || state.bombs.filter(b => b.owner === owner && !b.thrown).length >= p.capacity) return state
   const remote = Boolean(p.remote), range = p.curse?.kind === 'short' ? 1 : p.range
   const bomb: Bomb = { id: state.nextBomb, x: p.x, y: p.y, owner, range, due: state.elapsed + (remote ? REMOTE_MS : FUSE_MS) }
   if (remote) bomb.remote = true
@@ -474,6 +477,15 @@ export function stepArena(state: Arena, input: ArenaInput, delta: number): Arena
     }
   }
 
+  // A boss' trick: announced first, then applied with the same flames, discs and hangovers as everything else.
+  const trick = state.boss ? stepBoss({ ...state, tiles, bombs, players }, elapsed) : null
+  if (trick) {
+    for (const cell of trick.lethal) { lit.add(cell); blasts.push({ cell, until: elapsed + BLAST_MS }) }
+    if (trick.bombs.length) { bombs = [...bombs, ...trick.bombs]; state = { ...state, nextBomb: state.nextBomb + trick.bombs.length } }
+    for (const id of trick.drunk) { players[id].curse = drunkCurse(elapsed); pushEvent(events, counter, { kind: 'curse', at: elapsed, cell: cellAt(players[id].x, players[id].y), player: id as PlayerId, detail: 'invert' }) }
+    for (const e of trick.events) pushEvent(events, counter, { ...e, at: elapsed, player: 1 })
+  }
+
   const queue = bombs.filter(b => b.due <= elapsed || lit.has(cellAt(b.x, b.y)))
   const detonated = new Set<number>(), fresh = new Set<number>(), broken = new Map<number, PlayerId>()
   const chainCount = players.map(() => 0)
@@ -576,6 +588,7 @@ export function stepArena(state: Arena, input: ArenaInput, delta: number): Arena
   const next: Arena = { ...state, elapsed, players, bombs, tiles, blasts, pickups, phase, winner, scores }
   if (state.events) { next.events = events; next.nextEvent = counter.n }
   if (stats) next.stats = stats
+  if (trick) next.boss = trick.boss
   return next
 }
 

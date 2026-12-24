@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { bakeClubFloor, bakeClubPeople } from '../clubArtwork'
 import { ARENA_COLS, ARENA_ROWS, FUSE_MS, BLAST_MS, PICKUP_NAMES, CURSE_NAMES, beltDirection, doorClosed, lightWarnings, CLOSING_TIMES, layoutOf, onRing, hash, type Arena, type LayoutId, type PickupKind, type Direction } from './engine'
 import { EVENT_TEXT, PICKUP_COLORS, STAGE_PALETTES } from './looks'
+import { TRICK_COLORS, TRICK_SHOUT, TRICK_WARN, type TrickKind } from './boss'
 import { bakeCollectaCrew, skinTexture, DEFAULT_LOOK, type CollectaLook } from './crew'
 
 const S = 72
@@ -253,6 +254,7 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
         const who = e.player === undefined ? 0xfff1c4 : COLORS[e.player]
         if (e.kind === 'pickup') this.popup(e.detail && e.detail in CURSE_NAMES ? `RESACA: ${CURSE_NAMES[e.detail as keyof typeof CURSE_NAMES]}` : PICKUP_NAMES[(e.detail ?? 'range') as PickupKind], e.cell, e.detail && e.detail in CURSE_NAMES ? 0x7fdc6a : who)
         else if (e.kind === 'curse') this.popup('¡TE PASO LA RESACA!', e.cell, 0x7fdc6a)
+        else if (e.kind === 'trick') this.popup(TRICK_SHOUT[e.detail as TrickKind], e.cell, TRICK_COLORS[e.detail as TrickKind], true)
         else if (e.kind === 'closing') this.popup(EVENT_TEXT.closing!, e.cell, 0xffd166, true)
         else if (e.kind === 'death') { if (!reduced) this.cameras.main.shake(220, .012) }
         else if (EVENT_TEXT[e.kind]) this.popup(EVENT_TEXT[e.kind]!, e.cell, who, e.kind === 'ghost' || e.kind === 'revive')
@@ -375,6 +377,16 @@ export function createArenaRenderer(parent: HTMLElement, read: () => Arena, adva
           const x = (cell % ARENA_COLS + .5) * S, y = (Math.floor(cell / ARENA_COLS) + .5) * S
           g.fillStyle(0xff5fa8, pulse * .5).fillCircle(x, y, 30)
           g.lineStyle(3, 0xffd1e6, .85).strokeCircle(x, y, 14 + 16 * (left / 1500))
+        }
+      }
+      const trick = state.boss?.trick
+      if (trick) {
+        const color = TRICK_COLORS[trick.kind], left = trick.strikeAt - state.elapsed, pulse = reduced ? .5 : .35 + .25 * Math.sin(state.elapsed / 60)
+        for (const cell of trick.cells) {
+          const x = cell % ARENA_COLS * S, y = Math.floor(cell / ARENA_COLS) * S
+          if (left > 0) { g.fillStyle(color, pulse).fillRect(x + 4, y + 4, S - 8, S - 8); g.lineStyle(3, 0xffffff, .85).strokeCircle(x + S / 2, y + S / 2, 10 + 18 * left / TRICK_WARN) }
+          else if (trick.kind === 'cuerda' && doorClosed(state, cell)) { g.fillStyle(0xd9b04a).fillRect(x + 8, y + 10, 7, S - 20).fillRect(x + S - 15, y + 10, 7, S - 20); g.fillStyle(0xd0203a).fillRect(x + 12, y + S / 2 - 5, S - 24, 10) }
+          else if (trick.kind === 'copas') { g.fillStyle(color, .45).fillCircle(x + S / 2, y + S / 2, 26); g.lineStyle(2, 0xeaffdf, .9).strokeCircle(x + S / 2, y + S / 2, 20) }
         }
       }
       for (const { cells, at } of CLOSING_TIMES(state)) {
