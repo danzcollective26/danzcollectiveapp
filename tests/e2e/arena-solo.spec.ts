@@ -24,7 +24,8 @@ test('Collecta opens a real automatic opponent, freezes it in pause and returns 
   await expect(page.locator('.arena-game')).toHaveAttribute('data-p2', before!)
   await expect(page.locator('.arena-game')).toHaveAttribute('data-elapsed', elapsed!)
   await page.getByRole('button', { name: 'SEGUIR EL TURNO', exact: true }).click()
-  await expect(page.locator('.arena-game')).toHaveAttribute('data-phase', 'playing')
+  // The clock only runs while playing. The CPU can beat an idle player before a slow runner reads the phase.
+  await expect.poll(async () => Number(await page.locator('.arena-game').getAttribute('data-elapsed'))).toBeGreaterThan(Number(elapsed))
   await page.keyboard.press('Escape')
   await launchCollecta(page,'arena')
   await expect(page.locator('.arena-game')).toHaveAttribute('data-opponent', 'human')
