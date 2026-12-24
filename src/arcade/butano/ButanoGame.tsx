@@ -85,8 +85,8 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
         setHud(prev => prev && (Object.keys(next) as (keyof Hud)[]).every(k => prev[k] === next[k]) ? prev : next)
       }
     }
-    // The display face is used inside the canvas, so ask for it before the first popup.
-    void document.fonts?.load("16px 'Groove Anton'").catch(() => {})
+    // The display face is used inside the canvas: ask for it, then repaint the set with it.
+    void document.fonts?.load("16px 'Groove Anton'").then(fit).catch(() => {})
     frame = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(frame); watch.disconnect() }
   }, [playing, mode])
