@@ -14,11 +14,11 @@ import './collecta.css'
 const CollectaCrews = lazy(() => import('./CollectaCrews'))
 
 const MODES = [
-  { id: 'arena', name: 'ARENA', badge: 'CIERRE DE PISTA · 1 VS 1', note: 'Siete pistas, mejoras, muerte súbita y venganza desde la grada.', image: '/arcade/collecta/stage-arena.webp', stat: '2 jugadores' },
-  { id: 'chase', name: 'PERSECUCIÓN', badge: 'PASA EL MARRÓN · 1 VS 1', note: 'Cuatro mapas, objetos y el modo Marrón caliente.', image: '/arcade/collecta/stage-chase.webp', stat: '2 jugadores' },
-  { id: 'solo', name: 'CONTRA LA MÁQUINA', badge: 'ÚLTIMO TURNO · 1 JUGADOR', note: 'Tú cierras. La crew automática se resiste. Tres dificultades.', image: '/arcade/collecta/stage-cpu.webp', stat: '1 jugador' },
-  { id: 'campaign', name: 'TURNO DE NOCHE', badge: 'CAMPAÑA · 1 JUGADOR', note: 'Cinco locales, veinte noches y un jefe al final de cada local.', image: '/arcade/collecta/stage-cpu.webp', stat: '1 jugador' },
-  { id: 'daily', name: 'RETO DIARIO', badge: 'UNA PISTA AL DÍA · 1 JUGADOR', note: 'La misma pista y el mismo rival todo el día. Bate tu tiempo.', image: '/arcade/collecta/stage-arena.webp', stat: '1 jugador' },
+  { id: 'arena', name: 'ARENA', badge: 'CIERRE DE PISTA · 1 VS 1', note: 'Siete pistas, mejoras, muerte súbita y venganza desde la grada.', image: '/arcade/collecta/stage-arena-thumb.webp', stat: '2 jugadores' },
+  { id: 'chase', name: 'PERSECUCIÓN', badge: 'PASA EL MARRÓN · 1 VS 1', note: 'Cuatro mapas, objetos y el modo Marrón caliente.', image: '/arcade/collecta/stage-chase-thumb.webp', stat: '2 jugadores' },
+  { id: 'solo', name: 'CONTRA LA MÁQUINA', badge: 'ÚLTIMO TURNO · 1 JUGADOR', note: 'Tú cierras. La crew automática se resiste. Tres dificultades.', image: '/arcade/collecta/stage-cpu-thumb.webp', stat: '1 jugador' },
+  { id: 'campaign', name: 'TURNO DE NOCHE', badge: 'CAMPAÑA · 1 JUGADOR', note: 'Cinco locales, veinte noches y un jefe al final de cada local.', image: '/arcade/collecta/stage-cpu-thumb.webp', stat: '1 jugador' },
+  { id: 'daily', name: 'RETO DIARIO', badge: 'UNA PISTA AL DÍA · 1 JUGADOR', note: 'La misma pista y el mismo rival todo el día. Bate tu tiempo.', image: '/arcade/collecta/stage-arena-thumb.webp', stat: '1 jugador' },
 ]
 const LAST_MODE = 'danz-arcade-lobby-collecta-v1'
 const CONTROLS = [{ id: 'arrows', name: 'FLECHAS', note: 'Cuatro direcciones a tu lado.' }, { id: 'joystick', name: 'JOYSTICK', note: 'Arrastra y suelta para centrar.' }]
@@ -72,7 +72,7 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
     : mode === 'chase' ? `${CHASE_MAPS.find(m => m.id === chase.map)?.name.toLowerCase()} · ${chase.mode === 'hot' ? 'marrón caliente' : 'pasa el marrón'}${chase.items ? ' · objetos' : ''}${chase.bestOf === 3 ? ' · al mejor de 3' : ''} · P1 ${name(controls[0])} · P2 ${name(controls[1])}`
     : mode === 'solo' ? `${stageName} · crew ${BOT_LEVELS.find(b => b.id === prefs.botLevel)?.name.toLowerCase()} · mando ${name(controls[0])}` : `${stageName}${(rules.players ?? 2) > 2 ? ` · ${rules.players} en pista` : ''} · a ${rules.wins} · P1 ${name(controls[0])} · P2 ${name(controls[1])}`
   const page_ = (id: string) => shown === id
-  return <ArcadeLobby title="DANZ COLLECTA" eyebrow="DÍA DE COBRO / EL ENCARGADO" art="/arcade/collecta-mobile-v1.webp" accent="#efc267" modesLabel="Modo de DANZ Collecta" modes={MODES} mode={mode} onMode={setMode} summary={summary} onBack={onBack}
+  return <ArcadeLobby title="DANZ COLLECTA" artTitle eyebrow="DÍA DE COBRO / EL ENCARGADO" art="/arcade/collecta-mobile-v1.webp" accent="#efc267" modesLabel="Modo de DANZ Collecta" modes={MODES} mode={mode} onMode={setMode} summary={summary} onBack={onBack}
     action={{ label: actionLabel, hint: mode === 'chase' || mode === 'arena' ? 'Uno a cada extremo · duelo local' : mode === 'campaign' ? `Turno de noche · ${current.venue.toLowerCase()}` : mode === 'daily' ? 'Reto diario · compara con tu crew' : 'Último turno · rival automático', onClick: start, disabled: mode === 'campaign' && !campaignUnlocked(progress, levelIndex) }}
     settings={<div className="collecta-settings">
       <MenuTabs label="Secciones de DANZ Collecta" tabs={sections} value={shown} onChange={setPage}/>

@@ -823,6 +823,71 @@ def ampli_alambrada(v='1'):
     render(art_name('barrera', v), 'tower')
 
 
+def patinetero():
+    """PATINETERO: a delivery rider on an electric scooter, helmet, insulated backpack, zero brakes."""
+    reset(); skin = SKIN[2]
+    jacket = mat('ridejacket', (0.2, 0.85, 0.35), 0.55)
+    # Standing on the deck: legs together, leaning forward into the bar.
+    objs, head, hands = body(skin, None, (0.1, 0.1, 0.14), (0.95, 0.4, 0.15), stride=0.05, lean=-0.2,
+                             torso_mat=jacket, arms=[Vector((-0.35, -0.75, 1.15)), Vector((0.35, -0.75, 1.15))])
+    for o in objs: o.location.z += 0.22
+    objs += face(head + Vector((0, 0, 0.22)), 'big', 'open', mood='sly')
+    h = head + Vector((0, 0, 0.22))
+    helmet = mat('helmet', (1.0, 0.42, 0.08), 0.25, coat=1)
+    stripe = mat('helmstripe', (1.0, 1.0, 1.0), 0.3, emit=0.6)
+    objs.append(sphere(h + Vector((0, 0.06, 0.3)), 0.56, helmet, scale=(1, 1.05, 0.62)))
+    objs.append(cube(h + Vector((0, 0.0, 0.64)), (0.12, 0.9, 0.06), stripe, bevel=0.03))
+    objs.append(cube(h + Vector((0, -0.5, 0.3)), (0.7, 0.18, 0.04), helmet, rot=(0.35, 0, 0), bevel=0.02))
+    # Insulated delivery box on the back.
+    box = mat('ridebox', (0.2, 0.85, 0.35), 0.45, coat=0.6)
+    objs.append(cube((0, 0.62, 1.35), (0.85, 0.55, 0.8), box, bevel=0.07))
+    objs.append(cube((0, 0.34, 1.45), (0.5, 0.03, 0.3), mat('boxlogo', (1, 1, 1), 0.4, emit=0.8), bevel=0.01))
+    # Scooter: deck, wheels, stem, bar with a glowing front light.
+    deck = mat('deck', (0.08, 0.08, 0.1), 0.3, 0.6)
+    wheel = mat('wheel', (0.02, 0.02, 0.03), 0.6)
+    glow = mat('scootglow', (0.2, 1.0, 0.95), 0.2, emit=5, emit_color=(0.2, 1.0, 0.95))
+    objs.append(cube((0, -0.05, 0.16), (0.42, 1.35, 0.08), deck, bevel=0.03))
+    objs.append(cube((0, -0.05, 0.11), (0.44, 1.3, 0.02), glow, bevel=0.0))
+    for y in (-0.72, 0.62): objs.append(cyl((0, y, 0.14), 0.15, 0.12, wheel, rot=(0, math.pi / 2, 0)))
+    objs.append(limb((0, -0.72, 0.2), (0, -0.85, 1.2), 0.045, deck))
+    objs.append(limb((-0.42, -0.85, 1.2), (0.42, -0.85, 1.2), 0.04, deck))
+    objs.append(sphere((0, -0.92, 1.0), 0.09, glow, scale=(1, 0.6, 1)))
+    # Speed streaks behind.
+    streak = mat('streak', (1.0, 0.95, 0.5), 0.5, emit=2, emit_color=(1, 0.95, 0.5))
+    for k, z in enumerate([0.3, 0.75, 1.3]):
+        objs.append(limb((-0.3 + k * 0.25, 1.0, z), (-0.3 + k * 0.25, 1.7, z), 0.022, streak))
+    group(objs, rot_z=math.radians(-35))
+    render('patinetero', 'enemy')
+
+
+def segurata():
+    """EL SEGURATA: the boss. A huge bouncer in black with a walkie, an earpiece and arms crossed."""
+    reset(); skin = SKIN[3]
+    suit = mat('suit', (0.03, 0.03, 0.04), 0.55)
+    objs, head, hands = body(skin, None, (0.04, 0.04, 0.05), (0.02, 0.02, 0.02), h=1.1, wide=1.45, stride=0.15,
+                             torso_mat=suit, arms=[Vector((0.25, -0.5, 1.05)), Vector((-0.25, -0.5, 1.12))])
+    objs += face(head, 'shades', 'smirk', mood='angry')
+    # Shaved head shine and a thick neck.
+    objs.append(cyl(head + Vector((0, 0, -0.5)), 0.32, 0.3, mat('skin%d' % SKIN.index(skin), skin, 0.5)))
+    # SECURITY on the chest, earpiece wire, gold chain.
+    tag = mat('sectag', (1.0, 0.85, 0.2), 0.3, emit=1.2, emit_color=(1.0, 0.85, 0.2))
+    objs.append(cube((0, -0.5, 1.32), (0.62, 0.04, 0.14), tag, bevel=0.02))
+    wire = mat('wire', (0.85, 0.85, 0.9), 0.3)
+    objs.append(tube([head + Vector((0.5, -0.05, 0.0)), head + Vector((0.48, -0.1, -0.35)), Vector((0.42, -0.3, 1.45))], 0.018, wire, 'earwire'))
+    # Walkie in the right hand with a red glowing antenna.
+    walkie = mat('walkie', (0.08, 0.08, 0.09), 0.4, 0.3)
+    red = mat('walkieled', (1.0, 0.15, 0.2), 0.2, emit=6, emit_color=(1.0, 0.15, 0.2))
+    w = Vector((0.85, -0.45, 1.35))
+    objs.append(limb((0.5, 0, 1.7), w, 0.16, suit))
+    objs.append(sphere(w, 0.19, mat('skin%d' % SKIN.index(skin), skin, 0.5)))
+    objs.append(cube(w + Vector((0.05, -0.08, 0.3)), (0.2, 0.12, 0.45), walkie, bevel=0.03))
+    objs.append(limb(w + Vector((0.1, -0.08, 0.5)), w + Vector((0.1, -0.08, 0.9)), 0.025, walkie))
+    objs.append(sphere(w + Vector((0.1, -0.08, 0.93)), 0.06, red))
+    for k in range(2): objs.append(torus(w + Vector((0.1, -0.08, 0.95)), 0.16 + k * 0.12, 0.014, red, rot=(math.pi / 2, 0, 0)))
+    group(objs, rot_z=math.radians(-15), scale=0.92)
+    render('segurata', 'enemy')
+
+
 def mike():
     """MIKE, the one everybody blames: a big friendly staff guy shouting through a neon megaphone."""
     reset(); skin = SKIN[0]
@@ -851,7 +916,7 @@ def mike():
     render('mike', 'enemy')
 
 
-ALL = dict(waterparty=waterparty, guysong=guysong, tentacion=tentacion, hippies=hippies, multipasao=multipasao,
+ALL = dict(waterparty=waterparty, guysong=guysong, tentacion=tentacion, hippies=hippies, multipasao=multipasao, patinetero=patinetero, segurata=segurata,
            altavoz=canon_bafle, estrobo=mortero_bombo, barrera=ampli_alambrada, mike=mike)
 for _base, _fn in (('altavoz', canon_bafle), ('estrobo', mortero_bombo), ('barrera', ampli_alambrada)):
     for _v in ('2a', '2b', '3a', '3b'): ALL[f'{_base}-{_v}'] = (lambda f, v: lambda: f(v))(_fn, _v)

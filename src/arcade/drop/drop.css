@@ -18,7 +18,7 @@
 .drop-mike-meter i{display:block;height:8px;border-radius:4px;background:#0b0810;overflow:hidden;margin-top:6px}
 .drop-mike-meter s{display:block;height:100%;background:linear-gradient(90deg,#2fd3e0,#d9ff6b);transition:width .2s}
 .drop-board-slot{flex:1;min-height:0}
-.drop-board{display:block;width:100%;height:100%}
+.drop-board{display:block;width:100%;height:100%;background:#0d0912 center/100% 100% no-repeat}
 .drop-sign{font:900 14px Inter,Arial,sans-serif;letter-spacing:.2em;fill:#d6b8cf}
 .drop-sign-vip{fill:#d9ff6b}
 .drop-pad{cursor:pointer;outline:none}
@@ -35,7 +35,6 @@
 @keyframes dropHit{from{r:4}to{r:16;opacity:0}}
 .drop-sign{paint-order:stroke;stroke:#0d0b12;stroke-width:4}
 .drop-stun{fill:none;stroke:#2fd3e0;stroke-width:3}
-.drop-enemy.is-stunned image{filter:saturate(.3) brightness(1.2)}
 .drop-art image{transform-box:fill-box;transform-origin:50% 88%}
 .drop-art.is-firing image{animation:dropPump .16s ease-out}
 .drop-pulse{fill:none;stroke:#ffb627;stroke-width:3;opacity:.7}
@@ -84,14 +83,7 @@
 .drop-picker button span{font-size:11px;overflow-wrap:normal;word-break:keep-all;letter-spacing:.01em}
 @media (orientation:portrait){.drop-picker button{gap:4px;padding:4px 6px}.drop-picker button svg{width:32px;height:32px}}
 /* Gatecrashers waddle (Fall Guys style low-hip wobble); Guy Song hurries, Tentación struts, stunned ones freeze. */
-.drop-walker{transform-box:fill-box;transform-origin:50% 92%;animation:dropWaddle .52s ease-in-out infinite alternate}
-.drop-enemy-guysong .drop-walker{animation-duration:.3s}
-.drop-enemy-tentacion .drop-walker{animation-duration:.8s}
-.drop-enemy-multipasao .drop-walker{animation-name:dropWobble;animation-duration:.7s}
-.drop-enemy.is-stunned .drop-walker{animation:none;transform:rotate(-10deg) scale(1.04,.92)}
-@keyframes dropWaddle{0%{transform:rotate(-7deg) translateY(0)}50%{transform:rotate(0) translateY(-6%)}100%{transform:rotate(7deg) translateY(0)}}
-@keyframes dropWobble{0%{transform:rotate(-11deg) scaleY(1.03)}100%{transform:rotate(9deg) scaleY(.97)}}
-@media (prefers-reduced-motion:reduce){.drop-walker{animation:none}}
+/* Gatecrashers waddle: computed per frame in DropDefense (one transform attribute, no per-sprite CSS animation). */
 /* Expert review round: header actions, juice, guidance, tower sheet. */
 .drop-top>.drop-top-actions{display:flex;gap:6px;align-items:center}
 .drop-top-actions>button{padding:8px 12px;font-size:10px}
@@ -177,18 +169,17 @@
 .drop-pop-body{transform-box:fill-box;transform-origin:50% 88%;animation:dropSquash .22s ease-in forwards}
 .drop-pop-body image{animation:dropFlash .22s linear forwards}
 @keyframes dropSquash{0%{transform:scale(1.15,.85)}40%{transform:scale(1.3,.6)}100%{transform:scale(1.4,0);opacity:0}}
-@keyframes dropFlash{0%{filter:brightness(3)}30%{filter:brightness(2)}100%{filter:none}}
+@keyframes dropFlash{0%{opacity:.55}30%{opacity:.8}100%{opacity:1}}
 .drop-confetti{transform-box:fill-box;transform-origin:center;animation:dropConfetti .55s cubic-bezier(.2,.7,.4,1) forwards;transform:rotate(var(--a))}
 @keyframes dropConfetti{from{transform:rotate(var(--a)) translateY(-6px);opacity:1}to{transform:rotate(var(--a)) translateY(-40px) rotate(220deg);opacity:0}}
 .drop-wire{fill:#2fd3e026;stroke:#2fd3e0;stroke-width:2.5;stroke-dasharray:3 5}
-.drop-enemy.is-slowed .drop-walker{animation-duration:1.05s}
 .drop-hp rect{shape-rendering:geometricPrecision}
 @media (prefers-reduced-motion:reduce){.drop-pop-body{animation:dropFade .3s linear forwards}.drop-pop-body image{animation:none}.drop-boom-ring,.drop-boom-spark,.drop-hitring{animation:none}}
 @keyframes dropFade{to{opacity:0}}
-.drop-stage{fill:#ffffff0d;stroke-width:3;filter:drop-shadow(0 0 4px currentColor)}
+.drop-stage{fill:#ffffff0d;stroke-width:3}
 .drop-stage.is-outer{fill:none;stroke-width:2;stroke-dasharray:6 6;opacity:.8}
 .drop-level path{fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;paint-order:stroke}
-.drop-level{filter:drop-shadow(0 1px 0 #0d0912) drop-shadow(0 -1px 0 #0d0912)}
+.drop-level path{stroke-width:3.5}
 .drop-next,.drop-mike,.drop-play{font-family:'Drop Anton',Impact,'Arial Narrow',Arial,sans-serif!important;font-weight:400!important;letter-spacing:.04em!important}
 .drop-next,.drop-mike{font-size:16px}
 .drop-mike-art{transform-box:fill-box;transform-origin:50% 100%;animation:dropMikeIn 1.4s cubic-bezier(.2,1.2,.5,1) both}
@@ -196,3 +187,46 @@
 @media (prefers-reduced-motion:reduce){.drop-mike-art{animation:none}}
 .drop-sheet-preview{position:relative;display:block;width:96px;height:84px;justify-self:center;overflow:hidden;margin:-4px 0 -2px}
 .drop-sheet-preview img{position:absolute;width:160px;height:160px;left:-32px;top:-56px;max-width:none;filter:drop-shadow(0 4px 8px #0008)}
+/* Round 3 (expert review 2). */
+/* Taps belong to the pads: sprites, ranges, enemies and effects never swallow them. */
+.drop-art,.drop-range,.drop-enemy,.drop-pop,.drop-shot,.drop-boom,.drop-zap,.drop-jam,.drop-door,.drop-sign,.drop-floater{pointer-events:none}
+.drop-pad.is-jammed .drop-art{opacity:.45}
+.drop-pad.is-jammed .drop-pad-hit{fill:#ff3b5c22;stroke:#ff3b5c;stroke-width:2;stroke-dasharray:4 4}
+.drop-jam{fill:#ff3b5c12;stroke:#ff3b5c;stroke-width:2;stroke-dasharray:3 7}
+.drop-zap{fill:none;stroke:#2fd3e0;stroke-width:4;stroke-dasharray:2 10;opacity:.9}
+.drop-preview>span{display:inline-flex;align-items:center;gap:1px}
+.drop-preview>span>b{font-family:'Drop Anton',Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;font-size:14px;color:#f2efe4;min-width:12px}
+.drop-preview>span.is-boss b{color:#ff3b5c;font-size:11px}
+.drop-preview em{font-style:normal;font-size:9px;font-weight:900;letter-spacing:.12em;color:#0d0b12;background:#ffb627;border-radius:4px;padding:2px 4px;margin-left:2px}
+.drop-next.is-rush:not(:disabled){background:#3a1530;border-color:#ff6fa8;color:#ffd1e3}
+.drop-goals{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:13px;color:#9d8796}
+.drop-goals li::before{content:'☆ ';color:#5a3a55}
+.drop-goals li.is-done{color:#f2efe4}
+.drop-goals li.is-done::before{content:'★ ';color:#f3c86b}
+.drop-mvp{display:flex!important;align-items:center;gap:10px;padding:6px 10px;border:1px solid #3d2a3c;border-radius:10px;background:#0d0912}
+.drop-mvp img{width:56px;height:56px;object-fit:contain;flex-shrink:0}
+.drop-mvp span{display:grid;line-height:1.25}
+.drop-mvp small{font-size:10px;letter-spacing:.16em;font-weight:900;color:#ff6fa8}
+.drop-mvp b{color:#f2efe4}
+.drop-again{font-size:13px}
+/* Desktop and wide tablets: the board on the left, the controls on the right, never stretched past a sensible width. */
+@media (orientation:landscape) and (min-width:900px) and (min-height:541px){
+ .drop-game{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);grid-template-rows:auto auto 1fr auto;column-gap:16px;padding-inline:max(16px,calc((100vw - 1180px) / 2))}
+ .drop-board-slot{grid-column:1;grid-row:1/5}
+ .drop-top,.drop-ticker,.drop-controls{grid-column:2}
+ .drop-controls{grid-row:4}
+ .drop-ticker{flex-direction:column;align-items:stretch;gap:8px}
+ .drop-ticker .drop-message{text-align:center}
+ .drop-top{flex-wrap:wrap}
+ .drop-top>.drop-hud{order:3;flex-basis:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .drop-picker{grid-template-columns:1fr}
+ .drop-sheet{left:auto;right:max(16px,calc((100vw - 1180px) / 2));transform:none;width:360px}
+}
+.drop-bossbar{pointer-events:none}
+.drop-bossbar-bg{fill:#0d0912e6;stroke:#ff3b5c;stroke-width:2}
+.drop-bossbar-fill{fill:#ff3b5c}
+.drop-bossbar text{font-family:'Drop Anton',Impact,'Arial Narrow',Arial,sans-serif;font-size:16px;letter-spacing:.12em;fill:#fff;paint-order:stroke;stroke:#0d0912;stroke-width:3}
+/* The wave preview can list six kinds and a tag: it gets its own line under the message. */
+.drop-ticker{flex-direction:column;align-items:stretch;gap:2px}
+.drop-ticker .drop-message{text-align:center}
+.drop-preview{flex-wrap:wrap;row-gap:2px}

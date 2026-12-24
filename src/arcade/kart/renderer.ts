@@ -125,7 +125,7 @@ export function createKartRenderer(parent:HTMLElement,read:()=>Race,advance:(del
         else for(const side of [-1,1])g.fillStyle(h.kind==='co2'?0x1b2226:0xd3dbd6,1).fillCircle(st.x-Math.sin(st.angle)*side*(ROAD_WIDTH/2+8),st.y+Math.cos(st.angle)*side*(ROAD_WIDTH/2+8),5)
       }
       // OBJETOS: boxes, CHARCOS and shields.
-      if(s.items){course.boxes.forEach((b,i)=>{if((s.boxes?.[i]??0)>s.elapsed)return;const p=boxPoint(course,b);g.fillStyle(0xffd23f,1).fillPoints(quad(p.x,p.y,s.elapsed*.003+i,16,16),true);g.lineStyle(2,0x16282b,1).strokePoints(quad(p.x,p.y,s.elapsed*.003+i,16,16),true)});for(const d of s.drops??[])g.fillStyle(0x11161a,.85).fillCircle(d.x,d.y,17);for(const car of s.cars)if((car.shield??0)>0)g.lineStyle(3,0x82dadd,.8).strokeCircle(car.x,car.y,26)}
+      if(s.items){course.boxes.forEach((b,i)=>{if((s.boxes?.[i]??0)>s.elapsed)return;const p=boxPoint(course,b);g.fillStyle(0xffd23f,1).fillPoints(quad(p.x,p.y,s.elapsed*.003+i,16,16),true);g.lineStyle(2,0x16282b,1).strokePoints(quad(p.x,p.y,s.elapsed*.003+i,16,16),true)});for(const d of s.drops??[])g.fillStyle(0x11161a,.85).fillCircle(d.x,d.y,17);for(const car of s.cars)if((car.shield??0)>0)g.lineStyle(3,0x82dadd,.8).strokeCircle(car.x,car.y,26);for(const car of s.cars){const age=car.waved===undefined?1:(s.elapsed-car.waved)/650;if(age>=0&&age<1)g.lineStyle(4,0xba9efa,1-age).strokeCircle(car.x,car.y,22+age*30)}}
       const ghost=s.ghost&&s.mode==='time'?ghostAt(s.ghost,s.elapsed):null
       if(ghost&&!ghost.done){const color=Phaser.Display.Color.HexStringToColor(s.ghost!.color).color;g.fillStyle(color,.3).fillPoints(quad(ghost.x,ghost.y,ghost.angle,44,26),true);g.lineStyle(2,color,.6).strokePoints(quad(ghost.x,ghost.y,ghost.angle,44,26),true)}
       s.cars.forEach((car,id)=>{
