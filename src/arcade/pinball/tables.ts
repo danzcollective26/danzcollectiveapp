@@ -24,6 +24,8 @@ export type TableText = {
   wizard?: string
   /** Words on the three top rollover lanes (tables with top lanes). */
   lanes?: [string, string, string]
+  /** Names of the raised ramps, for the messages (table with two ramps: hitting them alternately pays a combo). */
+  ramps?: string[]
   /** Names printed on the side lanes (left, right). */
   sideNames?: [string, string]
 }
@@ -34,11 +36,15 @@ export type SideLane = { x: number; top: number; bottom: number }
 export type MissionKey = 'letterSets' | 'banks' | 'saucers' | 'bestChain' | 'rages' | 'ragesDone' | 'supers' | 'minis' | 'multiballs' | 'skyramps'
 export type Mission = { key: MissionKey; target: number; label: string }
 
+export type Spot = { x: number; y: number; a: number }
+export type Ramp = { path: [number, number][]; height: number; exit: { x: number; y: number } }
+
 export type TableLayout = {
   pops: { x: number; y: number; r: number }[]
-  /** Drop target bank: first target and step between targets; vertical banks use 8×20 targets. */
+  /** Drop target bank: first target and step between targets. The targets follow the line of the bank. */
   drops: { x: number; y: number; count: number; dx: number; dy: number }
-  letters: { xs: [number, number, number]; y: number }
+  /** Stand-up targets. By default a row facing the player; `at` places each one with its own angle in degrees (90 faces left, -90 faces right). */
+  letters: { at: [Spot, Spot, Spot] }
   /** Rubber posts. */
   posts: { x: number; y: number; r: number }[]
   /** Extra guide walls [x1, y1, x2, y2]. */
@@ -51,7 +57,9 @@ export type TableLayout = {
    * Raised wire ramp (3D): a ball that rolls up through the mouth at the first point rides the path above the
    * playfield and drops out at the last point. Path in playfield pixels; height of the top in pixels.
    */
-  ramp?: { path: [number, number][]; height: number; exit: { x: number; y: number } }
+  ramp?: Ramp
+  /** Second raised ramp, crossing above the first. */
+  ramp2?: Ramp
   /**
    * Side lanes. Left: the orbit lane with the loop and spinner. Right: the ramp lane. Leave one out (null) to open
    * that side of the table. Undefined keeps the classic pair.
@@ -62,6 +70,15 @@ export type TableLayout = {
   /** Gravity: steeper tables play faster. */
   gravity: number
 }
+
+/** Where a target's light goes: `d` pixels in front of its face. */
+export const inFront = (s: Spot, d: number) => { const r = s.a * Math.PI / 180; return { x: s.x - Math.sin(r) * d, y: s.y + Math.cos(r) * d } }
+/** Drop targets with the angle of the bank; the face looks to the player, or to the middle of the table on a vertical bank. */
+export function dropSpots(L: TableLayout): Spot[] {
+  const d = L.drops, a = d.dx === 0 ? (d.x < 180 ? -90 : 90) : Math.atan2(d.dy, d.dx) * 180 / Math.PI
+  return Array.from({ length: d.count }, (_, i) => ({ x: d.x + i * d.dx, y: d.y + i * d.dy, a }))
+}
+export const rampsOf = (L: TableLayout): Ramp[] => [L.ramp, L.ramp2].filter((r): r is Ramp => Boolean(r))
 
 const CLASSIC_LANES = { left: { x: 62, top: 170, bottom: 300 }, right: { x: 262, top: 170, bottom: 300 } }
 /** The side lanes of a layout, with the sensor centre of each (between the rail and the outer wall). */
@@ -113,13 +130,14 @@ export const TABLES: TableDef[] = [
     layout: {
       pops: [{ x: 132, y: 250, r: 17 }, { x: 196, y: 250, r: 17 }, { x: 164, y: 300, r: 17 }],
       drops: { x: 48, y: 320, count: 4, dx: 0, dy: 26 },
-      letters: { xs: [118, 164, 210], y: 162 },
+      // Speaker stack on the right wall, opposite the bar: B-P-M are side shots from the left flipper.
+      letters: { at: [{ x: 304, y: 336, a: 90 }, { x: 304, y: 366, a: 90 }, { x: 304, y: 396, a: 90 }] },
       posts: [{ x: 164, y: 360, r: 5 }],
-      guides: [],
+      guides: [[316, 304, 304, 320]],
       // Both side lanes: the orbit on the left (loop and spinner) and the terrace lane on the right.
       lanes: { left: { x: 62, top: 160, bottom: 300 }, right: { x: 262, top: 180, bottom: 300 } },
-      // V-I-P rollovers under the DJ booth, right above the letters.
-      topLanes: { xs: [118, 164, 210], y: 112 },
+      // V-I-P rollovers under the DJ booth.
+      topLanes: { xs: [118, 164, 210], y: 134 },
       // The DJ booth scoop on the right and a small flipper on the left button under the bar.
       saucer: { x: 226, y: 386, kick: { x: -5, y: -12 } },
       miniFlipper: { x: 72, y: 426, side: 1, len: 40 },
@@ -142,20 +160,22 @@ export const TABLES: TableDef[] = [
     story: 'Segunda sala, más grande y más rápida, como la de Alcalá: las bolas de pinchos naranjas hacen de bumpers, las columnas pintadas de neón rebotan, la cabina con su pantalla al fondo y el relieve verde en los carriles. El jaguar del relieve guarda la bola y enciende una letra. Enciende A-M-Z y desata la FIEBRE DE LA SELVA.',
     text: { letters: ['A', 'M', 'Z'], mode: 'FIEBRE DE LA SELVA', first: 'BOLA 1 · Bienvenida a la selva.', save: 'BALL SAVE. La selva te devuelve.', idle: 'Tira del lanzador. Ruge el sistema.', saucer: 'CUEVA DEL JAGUAR', mover: 'EL MONO LOCO', wizard: 'LA SELVA ARDE', lanes: ['S', 'O', 'L'], sideNames: ['RÍO', ''] },
     layout: {
-      pops: [{ x: 120, y: 236, r: 15 }, { x: 178, y: 220, r: 15 }, { x: 212, y: 272, r: 15 }, { x: 146, y: 290, r: 15 }],
+      // The spiked totems sit in their own clearing on the right, away from the liana's way up.
+      pops: [{ x: 172, y: 226, r: 15 }, { x: 226, y: 218, r: 15 }, { x: 250, y: 266, r: 15 }, { x: 194, y: 278, r: 15 }],
       drops: { x: 280, y: 330, count: 5, dx: 0, dy: 22 },
-      letters: { xs: [112, 162, 212], y: 146 },
+      // A fan of three targets over the totems.
+      letters: { at: [{ x: 156, y: 180, a: -16 }, { x: 204, y: 174, a: 0 }, { x: 252, y: 180, a: 16 }] },
       posts: [{ x: 110, y: 380, r: 5 }, { x: 214, y: 392, r: 5 }],
-      guides: [[70, 330, 92, 360], [256, 300, 256, 318]],
+      guides: [[70, 330, 92, 360]],
       // Only the river orbit on the left: the right side stays open for the liana's way down and the drop wall.
       lanes: { left: { x: 62, top: 176, bottom: 296 }, right: null },
       // S-O-L rollovers, offset from the letters so a ball out of a lane drops between them.
-      topLanes: { xs: [138, 186, 234], y: 124 },
+      topLanes: { xs: [152, 200, 248], y: 138 },
       saucer: { x: 40, y: 380, kick: { x: 4.5, y: -12 } },
       miniFlipper: { x: 252, y: 432, side: -1, len: 42 },
       // The liana: a raised ramp from the middle-left, over the top and down to the right flipper.
       ramp: {
-        path: [[118, 334], [117, 290], [114, 240], [118, 190], [136, 146], [168, 116], [214, 108], [256, 124], [286, 160], [300, 214], [302, 280], [298, 346], [288, 404], [276, 444]],
+        path: [[118, 334], [112, 290], [122, 240], [112, 190], [134, 144], [172, 118], [216, 112], [256, 126], [284, 158], [292, 206], [306, 252], [294, 300], [304, 350], [288, 404], [276, 444]],
         height: 30,
         exit: { x: -0.4, y: 4.5 },
       },
@@ -175,29 +195,35 @@ export const TABLES: TableDef[] = [
   {
     id: 'shango', order: 3, draft: true, name: 'SHANGÓ', venue: 'Sala Shangó', city: 'Sala del colectivo',
     tagline: 'Luz naranja, cegadoras LED, faroles de papel y la cabina a reventar.',
-    story: 'Tercera sala, la más grande: el truss lleno de cabezas móviles naranjas, las cegadoras LED, los faroles de papel colgando y el letrero de DanzCollective encendido detrás de la cabina. Sube la bola por el RAYO, la rampa elevada que cruza toda la mesa; golpea el TAMBOR del centro para bloquear bolas y enciende S-H-G para desatar la TORMENTA DE FUEGO.',
-    text: { letters: ['S', 'H', 'G'], mode: 'TORMENTA DE FUEGO', first: 'BOLA 1 · Se enciende el naranja.', save: 'BALL SAVE. Shangó te devuelve.', idle: 'Tira del lanzador. Truena el bajo.', saucer: 'EL TAMBOR', mover: 'EL RAYO', wizard: 'EL TRUENO DE SHANGÓ', lanes: ['L', 'E', 'D'], sideNames: ['TRUENO', 'FUEGO'] },
+    story: 'Tercera sala, la más grande: el truss lleno de cabezas móviles naranjas, las cegadoras LED, los faroles de papel colgando y el letrero de DanzCollective encendido detrás de la cabina. Dos rampas elevadas, RAYO y TRUENO, se cruzan por encima de la mesa: encadénalas para el RELÁMPAGO; golpea el TAMBOR del centro para bloquear bolas y enciende S-H-G para desatar la TORMENTA DE FUEGO.',
+    text: { letters: ['S', 'H', 'G'], mode: 'TORMENTA DE FUEGO', first: 'BOLA 1 · Se enciende el naranja.', save: 'BALL SAVE. Shangó te devuelve.', idle: 'Tira del lanzador. Truena el bajo.', saucer: 'EL TAMBOR', mover: 'EL RAYO', wizard: 'EL TRUENO DE SHANGÓ', lanes: ['L', 'E', 'D'], sideNames: ['FUEGO', ''], ramps: ['RAYO', 'TRUENO'] },
     layout: {
-      // Three paper lanterns as bumpers, the drum in the centre as the lock, the drop bank on the left,
-      // the RAYO raised ramp from the centre-left over the top to the right flipper and a small flipper on the right.
-      pops: [{ x: 178, y: 226, r: 16 }, { x: 226, y: 240, r: 16 }, { x: 200, y: 282, r: 16 }],
-      drops: { x: 48, y: 330, count: 4, dx: 0, dy: 24 },
-      letters: { xs: [112, 162, 212], y: 160 },
-      posts: [{ x: 214, y: 392, r: 5 }],
-      guides: [[90, 358, 103, 338], [146, 358, 133, 338]],
-      saucer: { x: 164, y: 346, kick: { x: 3, y: -12 } },
+      // Built like an altar: two ramps with their mouths side by side that cross in an X above the lanterns, and the
+      // drum between them at the end of the centre shot.
+      pops: [{ x: 143, y: 212, r: 15 }, { x: 183, y: 212, r: 15 }, { x: 163, y: 248, r: 15 }],
+      drops: { x: 257, y: 322, count: 4, dx: 9, dy: 18 },
+      letters: { at: [{ x: 64, y: 364, a: -90 }, { x: 64, y: 390, a: -90 }, { x: 64, y: 416, a: -90 }] },
+      posts: [],
+      guides: [[88, 358, 103, 338], [146, 358, 133, 338], [176, 362, 191, 338], [231, 350, 226, 338]],
+      lanes: { left: { x: 62, top: 170, bottom: 300 }, right: null },
+      saucer: { x: 163, y: 302, kick: { x: 2.2, y: 6 } },
       miniFlipper: { x: 252, y: 432, side: -1, len: 42 },
-      topLanes: { xs: [112, 162, 212], y: 112 },
+      topLanes: { xs: [117, 163, 209], y: 114 },
       ramp: {
-        path: [[118, 334], [117, 290], [116, 240], [120, 190], [136, 146], [168, 116], [214, 108], [256, 124], [286, 160], [300, 214], [302, 280], [298, 346], [288, 404], [276, 444]],
-        height: 30,
+        path: [[118, 334], [117, 290], [118, 240], [128, 196], [156, 158], [196, 136], [238, 138], [274, 166], [292, 214], [298, 280], [296, 346], [288, 404], [276, 444]],
+        height: 24,
         exit: { x: -0.4, y: 4.5 },
+      },
+      ramp2: {
+        path: [[208, 334], [209, 290], [208, 240], [198, 196], [170, 158], [130, 136], [88, 138], [52, 166], [34, 214], [26, 280], [24, 346], [28, 404], [46, 444]],
+        height: 42,
+        exit: { x: 0.4, y: 4.5 },
       },
       gravity: 1.6,
     },
     bpm: 128,
     missions: [
-      { key: 'skyramps', target: 3, label: 'Sube 3 veces por el RAYO' },
+      { key: 'skyramps', target: 3, label: 'Sube 3 veces por las rampas' },
       { key: 'saucers', target: 3, label: 'Toca 3 veces el TAMBOR' },
       { key: 'letterSets', target: 2, label: 'Enciende S-H-G dos veces' },
       { key: 'ragesDone', target: 1, label: 'Completa la TORMENTA DE FUEGO' },
@@ -214,7 +240,7 @@ export const TABLES: TableDef[] = [
     layout: {
       pops: [{ x: 132, y: 250, r: 17 }, { x: 196, y: 250, r: 17 }, { x: 164, y: 300, r: 17 }],
       drops: { x: 48, y: 320, count: 4, dx: 0, dy: 26 },
-      letters: { xs: [118, 164, 210], y: 150 },
+      letters: { at: [{ x: 118, y: 150, a: 0 }, { x: 164, y: 150, a: 0 }, { x: 210, y: 150, a: 0 }] },
       posts: [],
       guides: [],
       gravity: 1.55,
@@ -248,8 +274,18 @@ export const RETURN_GUIDES: [number, number, number, number][] = [[10, 436, 42, 
 export const MOVER = { x: 163, y: 428, r: 7, amp: 34 }
 
 /** Raised ramp geometry shared by the physics and the 3D view: point at a distance along the path and height there. */
-export function rampGeometry(ramp: NonNullable<TableLayout['ramp']>) {
-  const P = ramp.path, len: number[] = [0]
+export function rampGeometry(ramp: Ramp) {
+  // Catmull-Rom through the points of the path, so the wires and the ball follow a curve without corners.
+  const K = ramp.path, P: [number, number][] = []
+  for (let i = 0; i < K.length - 1; i++) {
+    const [a, b, c, d] = [K[Math.max(0, i - 1)], K[i], K[i + 1], K[Math.min(K.length - 1, i + 2)]]
+    for (let k = 0; k < 8; k++) {
+      const t = k / 8, f = (j: 0 | 1) => b[j] + 0.5 * t * (c[j] - a[j] + t * (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j] + t * (3 * (b[j] - c[j]) + d[j] - a[j])))
+      P.push([f(0), f(1)])
+    }
+  }
+  P.push(K[K.length - 1])
+  const len: number[] = [0]
   for (let i = 1; i < P.length; i++) len.push(len[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))
   const total = len[len.length - 1]
   const at = (d: number) => {

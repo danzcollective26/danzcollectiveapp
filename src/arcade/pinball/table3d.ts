@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { MOVER, RETURN_GUIDES, rampGeometry, sideLanes, topLaneGuides, type TableDef } from './tables'
+import { MOVER, RETURN_GUIDES, dropSpots, inFront, rampGeometry, rampsOf, sideLanes, topLaneGuides, type TableDef } from './tables'
 
 /**
  * DANZ PINBALL in 3D (owner's choice, 11/12/2026). The Matter physics and the painted playfield stay as they are:
@@ -93,11 +93,12 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const accent = keep(new THREE.MeshStandardMaterial({ color: P.accent, emissive: P.accent, emissiveIntensity: 0.35, roughness: 0.35 }))
   const accent3 = keep(new THREE.MeshStandardMaterial({ color: P.accent3, emissive: P.accent3, emissiveIntensity: 0.3, roughness: 0.3 }))
 
-  // Playfield: the painted 2D table as a glossy, clear-coated texture.
+  // Playfield: the painted 2D table. Matte on purpose: a glossy floor mirrored the key light as a grey veil over the
+  // lower half and washed out the art. The shine comes from the glass streaks and the objects.
   const tex = keep(new THREE.CanvasTexture(playfield))
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy()
-  const field = new THREE.Mesh(keep(new THREE.PlaneGeometry(36, 64)), keep(new THREE.MeshPhysicalMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.62, roughness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.18, envMapIntensity: 0.3 })))
+  const field = new THREE.Mesh(keep(new THREE.PlaneGeometry(36, 64)), keep(new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.7 })))
   field.rotation.x = -Math.PI / 2; field.receiveShadow = true; scene.add(field)
 
   const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, rotY = 0) => {
@@ -238,8 +239,9 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   // Raised wire ramp (habitrail): four chrome wires around the ball's path, ribs, posts down to the playfield
   // and a lit arch over the mouth. The physics moves a riding ball along the same path and height.
   const rampArches: THREE.MeshStandardMaterial[] = []
-  if (L.ramp) {
-    const RG = rampGeometry(L.ramp), N = 140, center: THREE.Vector3[] = [], side: THREE.Vector3[] = [], tang: THREE.Vector3[] = []
+  const wire2 = keep(new THREE.MeshStandardMaterial({ color: 0xffb070, metalness: 1, roughness: 0.2 }))
+  rampsOf(L).forEach((ramp, ri) => {
+    const RG = rampGeometry(ramp), N = 140, wireMat = ri ? wire2 : chrome, lit = ri ? P.accent2 : P.accent, center: THREE.Vector3[] = [], side: THREE.Vector3[] = [], tang: THREE.Vector3[] = []
     for (let i = 0; i <= N; i++) {
       const d = RG.total * i / N, p = RG.at(d), a = RG.at(Math.max(0, d - 3)), b = RG.at(Math.min(RG.total, d + 3))
       const tx = b.x - a.x, ty = b.y - a.y, tl = Math.hypot(tx, ty) || 1
@@ -250,18 +252,18 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     }
     for (const [lat, up] of [[-0.62, -0.74], [0.62, -0.74], [-1.02, 0.08], [1.02, 0.08]]) {
       const pts = center.map((c, i) => c.clone().addScaledVector(side[i], lat).add(new THREE.Vector3(0, up, 0)))
-      const wire = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 260, 0.12, 8)), chrome); wire.castShadow = true; scene.add(wire)
+      const wire = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 260, 0.12, 8)), wireMat); wire.castShadow = true; scene.add(wire)
     }
     const ribGeo = keep(new THREE.TorusGeometry(1.04, 0.08, 6, 14, Math.PI)), postGeo = keep(new THREE.CylinderGeometry(0.09, 0.12, 1, 8))
     for (let i = 4; i < N - 2; i += 7) {
-      const rib = new THREE.Mesh(ribGeo, chrome); rib.position.copy(center[i]); rib.lookAt(center[i].clone().add(tang[i])); rib.rotateZ(Math.PI); scene.add(rib)
+      const rib = new THREE.Mesh(ribGeo, wireMat); rib.position.copy(center[i]); rib.lookAt(center[i].clone().add(tang[i])); rib.rotateZ(Math.PI); scene.add(rib)
       const top = center[i].y - 0.8
       if (top > 0.9 && i % 14 === 4) { const post = new THREE.Mesh(postGeo, chrome); post.scale.y = top; post.position.set(center[i].x, top / 2, center[i].z); post.castShadow = true; scene.add(post) }
     }
-    const archMat = keep(new THREE.MeshStandardMaterial({ color: P.accent, emissive: P.accent, emissiveIntensity: 0.6, roughness: 0.3 })); rampArches.push(archMat)
+    const archMat = keep(new THREE.MeshStandardMaterial({ color: lit, emissive: lit, emissiveIntensity: 0.6, roughness: 0.3 })); rampArches.push(archMat)
     const arch = new THREE.Mesh(keep(new THREE.TorusGeometry(1.45, 0.16, 10, 24, Math.PI)), archMat)
     arch.position.set(center[0].x, 0, center[0].z); arch.lookAt(center[0].x + tang[0].x, 0, center[0].z + tang[0].z); scene.add(arch)
-    const flap = new THREE.Mesh(keep(new THREE.BoxGeometry(2.4, 0.06, 1.6)), keep(new THREE.MeshPhysicalMaterial({ color: P.accent, transparent: true, opacity: 0.55, roughness: 0.15, clearcoat: 1 })))
+    const flap = new THREE.Mesh(keep(new THREE.BoxGeometry(2.4, 0.06, 1.6)), keep(new THREE.MeshPhysicalMaterial({ color: lit, transparent: true, opacity: 0.55, roughness: 0.15, clearcoat: 1 })))
     flap.position.set(center[0].x, 0.3, center[0].z - 0.6); flap.rotation.x = 0.32; scene.add(flap)
     // Amazonia's ramp is the liana: a green vine coils round the wires and leaves hang from it.
     if (jungle) {
@@ -271,7 +273,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       const lg = keep(new THREE.ShapeGeometry(ls, 5)), lm = [0x37c26b, 0x1f9d55, P.accent].map(c => keep(new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.2, roughness: 0.5, side: THREE.DoubleSide })))
       for (let i = 3; i < N; i += 5) { const lf = new THREE.Mesh(lg, lm[i % 3]); lf.position.copy(coil[i]); lf.rotation.set(-0.9 + (i % 4) * 0.3, i * 1.7, 0.4); lf.castShadow = true; scene.add(lf) }
     }
-  }
+  })
 
   // Slingshots: white plastic with a rubber band on the kicking face.
   const sling = (pts: [number, number][], color: number) => {
@@ -300,7 +302,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const S = 8, c = document.createElement('canvas'); c.width = Math.ceil(w * S); c.height = Math.ceil(h * S)
     const g = c.getContext('2d')!; g.scale(S, S); g.translate(-x0, -y0)
     const path = () => { g.beginPath(); pts.forEach(([x, yy], i) => i ? g.lineTo(x, yy) : g.moveTo(x, yy)); g.closePath() }
-    const gr = g.createLinearGradient(x0, y0, x0 + w, y0 + h); gr.addColorStop(0, hex(jungle ? 0x37c26b : P.accent2)); gr.addColorStop(0.55, hex(jungle ? 0x14653a : P.accent)); gr.addColorStop(1, hex(jungle ? P.accent : P.base)); path(); g.fillStyle = gr; g.fill()
+    const gr = g.createLinearGradient(x0, y0, x0 + w, y0 + h); gr.addColorStop(0, hex(jungle ? 0x37c26b : fire ? P.accent3 : P.accent2)); gr.addColorStop(0.55, hex(jungle ? 0x14653a : P.accent)); gr.addColorStop(1, hex(jungle ? P.accent : fire ? 0xa01404 : P.base)); path(); g.fillStyle = gr; g.fill()
     g.save(); path(); g.clip()
     // Halftone and diagonal stripes printed on the plastic.
     g.fillStyle = 'rgba(255,255,255,0.22)'; for (let yy = y0; yy < y0 + h; yy += 3) for (let x = x0 + ((yy - y0) / 3 % 2) * 1.5; x < x0 + w; x += 3) { g.beginPath(); g.arc(x, yy, 0.35 + (yy - y0) / h * 0.6, 0, Math.PI * 2); g.fill() }
@@ -309,14 +311,14 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const hl = g.createLinearGradient(x0, y0, x0, y0 + h); hl.addColorStop(0, 'rgba(255,255,255,0.45)'); hl.addColorStop(0.25, 'rgba(255,255,255,0)'); g.fillStyle = hl; g.fillRect(x0, y0, w, h)
     if (label) {
       g.save(); const cx = xs.reduce((a, v) => a + v, 0) / xs.length, cy = ys.reduce((a, v) => a + v, 0) / ys.length; g.translate(cx, cy); g.rotate(tilt)
-      let fs = Math.min(w, h) * 0.5; do { g.font = `${FT.labelWeight} ${fs}px ${FT.label}`; fs -= 0.5 } while (g.measureText(label).width > Math.max(w, h) * (tilt && Math.abs(tilt) < 1.5 ? 0.46 : 0.72) && fs > 3); g.textAlign = 'center'; g.textBaseline = 'middle'
+      let fs = Math.min(w, h) * 0.5; do { g.font = `${FT.labelWeight} ${fs}px ${FT.label}`; fs -= 0.5 } while (g.measureText(label).width > Math.max(w, h) * (tilt && Math.abs(tilt) < 1.5 ? (fire ? 0.36 : 0.46) : 0.72) && fs > 3); g.textAlign = 'center'; g.textBaseline = 'middle'
       g.lineWidth = fs * 0.22; g.strokeStyle = '#000'; g.strokeText(label, 0, 0); g.fillStyle = '#fff'; g.fillText(label, 0, 0); g.restore()
     }
     g.restore()
     path(); g.lineWidth = 1.6; g.strokeStyle = '#050307'; g.stroke(); path(); g.lineWidth = 0.5; g.strokeStyle = 'rgba(255,255,255,0.8)'; g.stroke()
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
     t.repeat.set(1 / (w / 10), 1 / (h / 10)); t.offset.set(-W(x0) / (w / 10), 1 + Z(y0) / (h / 10))
-    const mat = keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.32, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.9, side: THREE.DoubleSide }))
+    const mat = keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.4, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.03, envMapIntensity: 0.35, transparent: true, opacity: 0.94, side: THREE.DoubleSide }))
     const shape = new THREE.Shape(pts.map(([x, yy]) => new THREE.Vector2(W(x), -Z(yy))))
     const m = new THREE.Mesh(keep(new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.04, bevelSegments: 1 })), mat)
     m.rotation.x = -Math.PI / 2; m.position.y = y; m.castShadow = true; scene.add(m)
@@ -335,7 +337,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   }
   if (def.id === 'antro' || def.id === 'amazonia' || fire) {
     const PY = 1.95, mx = (x: number) => 327 - x
-    const left: [number, number][] = [[63, 443], [73, 443], [103, 501], [100, 513], [63, 513]]
+    const left: [number, number][] = jungle ? [[63, 438], [72, 441], [84, 456], [94, 474], [101, 494], [104, 516], [90, 512], [76, 513], [63, 508]]
+      : fire ? [[63, 432], [73, 452], [77, 448], [85, 472], [90, 468], [103, 512], [63, 512]] : [[63, 443], [73, 443], [103, 501], [100, 513], [63, 513]]
     const word = def.id === 'antro' ? 'DANZ' : fire ? 'FUEGO' : 'SELVA'
     plasticPiece(left, PY, word, -1.1); plasticPiece(left.map(([x, y]) => [mx(x), y] as [number, number]).reverse(), PY, word, 1.1)
     for (const [x, y] of [[66, 447], [66, 509], [96, 509]] as [number, number][]) { standoff(x, y, PY); standoff(mx(x), y, PY) }
@@ -343,7 +346,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     // Lane guide toppers.
     const strip = (l: { x: number; top: number; bottom: number }): [number, number][] => [[l.x - 6, l.top + 8], [l.x + 6, l.top + 8], [l.x + 6, l.bottom - 8], [l.x, l.bottom], [l.x - 6, l.bottom - 8]]
     const lab = def.text.sideNames ?? ['', '']
-    if (SL.left) { plasticPiece(strip(SL.left), PY, lab[0], -Math.PI / 2); standoff(SL.left.x, SL.left.top + 14, PY); standoff(SL.left.x, SL.left.bottom - 8, PY) }
+    if (SL.left && lab[0]) { plasticPiece(strip(SL.left), PY, lab[0], -Math.PI / 2); standoff(SL.left.x, SL.left.top + 14, PY); standoff(SL.left.x, SL.left.bottom - 8, PY) }
     if (SL.right) { plasticPiece(strip(SL.right), PY, lab[1], Math.PI / 2); standoff(SL.right.x, SL.right.top + 14, PY); standoff(SL.right.x, SL.right.bottom - 8, PY) }
   }
 
@@ -383,7 +386,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     let cap: THREE.Mesh, capY: number
     if (fire) {
       // Paper lantern on a short black stand, as hung in the club: glowing orange paper, ribs and black caps.
-      mat.color.setHex(0xff8a2a); mat.emissive.setHex(0xff6a1a); mat.roughness = 0.85
+      mat.color.setHex(0xe85a08); mat.emissive.setHex(0xff5200); mat.roughness = 0.85
       const stand = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 0.85, r * 0.95, 0.4, 24)), blackMetal); stand.position.set(x, 0.2, z); scene.add(stand)
       cap = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 0.82, r * 0.82, 2.2, 24, 1)), mat); capY = 1.6
       for (const dy of [-1.1, 1.1]) { const lid = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.84, 0.1, 8, 32)), blackMetal); lid.rotation.x = Math.PI / 2; lid.position.set(x, capY + dy, z); scene.add(lid) }
@@ -430,7 +433,6 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   }
 
   // Drop targets and letter targets.
-  const d = L.drops, vertical = d.dx === 0
   const dropFace = (() => {
     const c = document.createElement('canvas'); c.width = 64; c.height = 128
     const g = c.getContext('2d')!, col = '#' + P.accent3.toString(16).padStart(6, '0')
@@ -439,20 +441,24 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
     return keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.3, clearcoat: 1 }))
   })()
-  const drops = Array.from({ length: d.count }, (_, i) => {
-    const m = box(vertical ? 0.8 : 2, 1.5, vertical ? 2 : 0.8, accent3, W(d.x + i * d.dx), 0.75, Z(d.y + i * d.dy))
-    ;(m as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>).material = vertical ? [dropFace, dropFace, accent3, accent3, accent3, accent3] : [accent3, accent3, accent3, accent3, dropFace, accent3]
+  const drops = dropSpots(L).map(t => {
+    const m = box(2, 1.5, 0.8, accent3, W(t.x), 0.75, Z(t.y), -t.a * Math.PI / 180)
+    ;(m as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>).material = [accent3, accent3, accent3, accent3, dropFace, accent3]
     return m
   })
-  const letters = L.letters.xs.map((x, i) => {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64
+  const letters = L.letters.at.map((spot, i) => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128
     const g = c.getContext('2d')!, col = '#' + P.accent.toString(16).padStart(6, '0')
-    const grad = g.createLinearGradient(0, 0, 0, 64); grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.15, col); grad.addColorStop(1, '#000000'); g.fillStyle = grad; g.fillRect(0, 0, 128, 64)
-    g.globalAlpha = 0.35; g.fillStyle = col; g.fillRect(0, 0, 128, 64); g.globalAlpha = 1
-    g.font = `${FT.labelWeight} 52px ${FT.label}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 4; g.fillText(def.text.letters[i], 64, 36)
-    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
-    const face = keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.25, clearcoat: 1 }))
-    const m = box(2.4, 1.5, 0.7, accent, W(x), 0.75, Z(L.letters.y)); (m as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>).material = [accent, accent, face, accent, face, accent]; m.rotation.x = -0.25; return m
+    // The letter fills the plate that crowns the target, tilted to the player so it reads from the flippers.
+    g.fillStyle = '#0a0709'; g.fillRect(0, 0, 128, 128); g.lineWidth = 9; g.strokeStyle = col; g.strokeRect(6, 6, 116, 116)
+    let fs = 104; do { g.font = `${FT.labelWeight} ${fs}px ${FT.label}`; fs -= 4 } while (g.measureText(def.text.letters[i]).width > 92 && fs > 40)
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.fillText(def.text.letters[i], 64, 68)
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+    const face = keep(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.4 }))
+    const m = new THREE.Group(); m.position.set(W(spot.x), 0, Z(spot.y)); scene.add(m)
+    const post = new THREE.Mesh(keep(new RoundedBoxGeometry(2.2, 1.5, 0.7, 2, 0.15)), accent); post.position.y = 0.75; post.rotation.y = -spot.a * Math.PI / 180; post.castShadow = true; m.add(post)
+    const plate = new THREE.Mesh(keep(new RoundedBoxGeometry(2.1, 2.1, 0.18, 2, 0.08)), [accent, accent, accent, accent, face, accent]); plate.position.y = 2.1; plate.rotation.x = -0.95; plate.castShadow = true; m.add(plate)
+    return { m, face }
   })
 
   // Amazonia: the jaguar of the relief guards the saucer. Its eyes light up and it lunges when it swallows the ball.
@@ -493,8 +499,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       const b = new THREE.Mesh(bezelGeo, chrome); b.scale.set(r / 10, r / 10, 1); b.rotation.x = Math.PI / 2; b.position.set(W(x), 0.03, Z(y)); scene.add(b)
       inserts.push({ mat, kind, i })
     }
-    L.letters.xs.forEach((x, i) => add(x, L.letters.y + 18, 4.2, P.accent3, 'letter', i))
-    for (let i = 0; i < d.count; i++) add(d.x + i * d.dx + (d.dx ? 0 : 14) * (d.x > 180 ? -1 : 1), d.y + i * d.dy, 3.2, P.accent3, 'drop', i)
+    L.letters.at.forEach((t, i) => { const q = inFront(t, 18); add(q.x, q.y, 4.2, P.accent3, 'letter', i) })
+    dropSpots(L).forEach((t, i) => { const q = inFront(t, 14); add(q.x, q.y, 3.2, P.accent3, 'drop', i) })
     for (let i = 0; i < 4; i++) add(146 + i * 12, 536, 3.6, P.accent3, 'beat', i)
   }
   // El Antro dance floor: thick glass tiles over the lit squares, so the colours glow from inside.
@@ -523,7 +529,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     box(3.6, 1.3, 0.7, blackMetal, x, 0.65, z - 1.5); box(3.6, 0.14, 0.75, accent, x, 1.35, z - 1.5)
     const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d')!
     g.fillStyle = '#0a0610'; g.fillRect(0, 0, 256, 96); g.strokeStyle = hex(P.accent); g.lineWidth = 6; g.strokeRect(4, 4, 248, 88)
-    g.font = `${FT.displayWeight} 46px ${FT.display}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = hex(P.accent); g.shadowColor = hex(P.accent); g.shadowBlur = 12; g.fillText('CABINA', 128, 50)
+    g.font = `${FT.labelWeight} 76px ${FT.label}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.shadowColor = hex(P.accent); g.shadowBlur = 16; g.fillText('CABINA', 128, 52)
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
     boothMat = keep(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.4 }))
     const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(4, 1.5)), boothMat); sign.position.set(x, 2.5, z - 1.6); sign.rotation.x = -0.85; scene.add(sign)
@@ -617,8 +623,11 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const gi = [-1, 1].map(side => { const l = new THREE.PointLight(giColor, 14, 34, 1.4); l.position.set(side * 15.5, 2.6, 2); scene.add(l); return l })
 
   // El Antro toys: a DJ booth with spinning records, pumping speakers and lasers sweeping the floor.
+  /** Sinks the booth into the wood, almost level with it: the ball rolls over that zone on its way to the top lanes. */
+  const flush = (from: number) => scene.children.slice(from).forEach(o => { o.position.y *= 0.3; o.scale.y *= 0.3 })
   const spinners: THREE.Object3D[] = [], pumpers: THREE.Mesh[] = [], beams: THREE.Mesh[] = [], meters: THREE.MeshStandardMaterial[] = []
   pumpers.push(...topCones)
+  const boothFrom = scene.children.length
   if (def.id === 'antro') {
     box(W(216) - W(112), 0.45, (114 - 74) / 10, blackMetal, (W(112) + W(216)) / 2, 0.22, Z(94))
     const vinyl = (() => {
@@ -647,6 +656,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
         const cap = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.3, 12, 8)), chrome); cap.scale.y = 0.4; cap.position.set(W(x), 0.9, Z(92 + dy)); scene.add(cap); pumpers.push(cap)
       }
     }
+    flush(boothFrom)
     if (!reduced) for (let i = 0; i < 6; i++) {
       const mat = keep(new THREE.MeshBasicMaterial({ color: i % 2 ? P.accent2 : P.accent, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }))
       const geo = keep(new THREE.BoxGeometry(0.07, 0.07, 36)); geo.translate(0, 0, 18)
@@ -662,11 +672,12 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     for (const x of [124, 204]) {
       box(2.6, 0.25, 2.8, blackMetal, W(x), 0.62, Z(78))
       const plat = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.0, 1.0, 0.12, 36)), [chrome, platterTop, chrome]); plat.position.set(W(x), 0.8, Z(80)); scene.add(plat); spinners.push(plat)
-      const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(1.02, 0.05, 6, 36)), screen); ring.rotation.x = Math.PI / 2; ring.position.set(W(x), 0.82, Z(80)); scene.add(ring)
+      const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(1.02, 0.05, 6, 36)), screen); ring.rotation.x = Math.PI / 2; ring.position.set(W(x), 1.05, Z(80)); scene.add(ring)
       const disp = new THREE.Mesh(keep(new THREE.BoxGeometry(1.4, 0.06, 0.6)), screen); disp.position.set(W(x), 0.8, Z(68)); scene.add(disp)
     }
     box(3.4, 0.35, 2.4, blackMetal, W(164), 0.65, Z(78))
     const mixScreen = new THREE.Mesh(keep(new THREE.BoxGeometry(2.6, 0.06, 0.7)), screen); mixScreen.position.set(W(164), 0.86, Z(70)); scene.add(mixScreen)
+    flush(boothFrom)
     if (!reduced) for (let i = 0; i < 4; i++) {
       const mat = keep(new THREE.MeshBasicMaterial({ color: i % 2 ? P.accent : 0xffb070, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }))
       const geo = keep(new THREE.CylinderGeometry(0.08, 0.9, 40, 12, 1, true)); geo.translate(0, -20, 0); geo.rotateX(-Math.PI / 2 + 0.03)
@@ -674,7 +685,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     }
   }
   // Glass over the playfield: it only adds reflections (the key light glare and the room), never darkens.
-  const glassTop = new THREE.Mesh(keep(new THREE.PlaneGeometry(37, 67)), keep(new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.04, metalness: 0, envMapIntensity: 0.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
+  const glassTop = new THREE.Mesh(keep(new THREE.PlaneGeometry(37, 67)), keep(new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.04, metalness: 0, envMapIntensity: 0.06, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
   glassTop.rotation.x = -Math.PI / 2; glassTop.position.set(0, GLASS_Y, 1.5); scene.add(glassTop)
   const streakTex = (() => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d')!
@@ -698,7 +709,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       g.fillStyle = '#f1ece0'; g.beginPath(); g.roundRect(x, 14, 270, 92, 8); g.fill()
       g.fillStyle = col(P.accent); g.fillRect(x, 14, 270, 24)
       g.fillStyle = '#fff'; g.font = `${FT.labelWeight} 19px ${FT.label}`; g.textAlign = 'center'; g.fillText(title, x + 135, 32)
-      g.fillStyle = '#1a1a1e'; g.font = 'bold 19px Arial, sans-serif'; lines.slice(0, 2).forEach((l, i) => g.fillText(l, x + 135, 64 + i * 26))
+      g.fillStyle = '#1a1a1e'; g.font = 'bold 19px Arial, sans-serif'; lines.slice(0, 2).forEach((l, i) => { let fs = 19; do { g.font = `bold ${fs}px Arial, sans-serif`; fs-- } while (g.measureText(l).width > 252 && fs > 9); g.fillText(l, x + 135, 64 + i * 26) })
     }
     // Centre plate: the game logo in neon on a dark printed panel, between the two rule cards.
     {
@@ -833,9 +844,9 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
         p.cap.position.y = p.y - (lit && !fire ? 0.25 : 0)
         if (p.light) p.light.intensity = lit ? 30 : 0
       })
-      rampArches.forEach(m => { m.emissiveIntensity = s.flash('skyramp') || s.flash('skyramp-out') ? 3 : 0.6 + s.beat * 0.8 })
+      rampArches.forEach((m, i) => { m.emissiveIntensity = s.flash(`skyramp-${i}`) || s.flash('skyramp-out') ? 3 : 0.6 + s.beat * 0.8 })
       slings.forEach((m, i) => { (m.material as THREE.MeshPhysicalMaterial).emissiveIntensity = s.flash(`sling-${i}`) ? 1.6 : 0.2 })
-      letters.forEach((m, i) => { m.scale.y = s.flash(`jko-${i}`) ? 0.6 : 1 })
+      letters.forEach((t, i) => { const hit = s.flash(`jko-${i}`); t.m.scale.y = hit ? 0.7 : 1; t.face.emissiveIntensity = hit ? 3 : s.letters[i] ? 1.6 : 0.5 })
       archNeon.forEach(n => n.color.setHex(modeMix > 0.5 && s.beat > 0.5 ? 0xffffff : s.beat > 0.6 ? P.accent2 : P.accent))
       if (apronStripe) apronStripe.color.setHex(s.mode && s.beat > 0.5 ? 0xffffff : P.accent)
       if (s.flash('spinner')) spin = Math.max(spin, 0.6)
@@ -851,7 +862,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
         beams.forEach((b, i) => { const a = Math.sin(tt * (0.7 + i * 0.13) + i * 1.7) * 0.38; b.rotation.set(0.026 + (i % 3) * 0.006, a, 0); (b.material as THREE.MeshBasicMaterial).opacity = 0.07 + s.beat * 0.18 + (s.mode ? 0.25 : 0) })
       }
       dotMat.opacity = 0.22 + s.beat * 0.2 + (s.mode ? 0.25 : 0)
-      pumpers.forEach(m => { m.scale.y = (m.geometry.type === 'SphereGeometry' ? 0.4 : 1) * (1 + s.beat * 0.9) })
+      pumpers.forEach(m => { m.scale.y = (m.geometry.type === 'SphereGeometry' ? 0.12 : 0.3) * (1 + s.beat * 0.9) })
       meters.forEach((m, i) => { m.emissiveIntensity = 0.4 + Math.max(0, s.beat - i * 0.25) * 3 })
       // Modes take over the room: white light drops, the venue colours pump on the beat, LED strips flash.
       const m = modeMix += ((s.mode ? 1 : 0) - modeMix) * 0.06

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BALL_SAVE_MS, ballBonus, createPinball, drain, hit, laneChange, launch, multiplierFor, nudge, readyBall } from '../src/arcade/pinball/scoring.ts'
+import { BALL_SAVE_MS, COMBO_MS, COMBO_POINTS, SKILL_POINTS, ballBonus, createPinball, drain, hit, laneChange, launch, multiplierFor, nudge, readyBall } from '../src/arcade/pinball/scoring.ts'
 
 const playing = (now = 0) => launch(readyBall(createPinball()), now)
 
@@ -168,4 +168,21 @@ test('top lanes: lane change moves the lit lanes and completing them raises the 
   assert.equal(bonus, ballBonus({ ...s, bonusX: 1 }) * 2)
   const next = drain({ ...s, ballSaveUntil: 0 }, 50)
   assert.equal(next.bonusX, 1)
+})
+
+test('Shangó: RAYO then TRUENO in a row pays the lightning combo once', async () => {
+  const { tableById } = await import('../src/arcade/pinball/tables.ts')
+  const start = () => launch(readyBall(createPinball(0, tableById('shango').text)), 0)
+  let s = hit(start(), 'skyramp', 10_000, 0)
+  const same = hit(s, 'skyramp', 12_000, 0), cross = hit(s, 'skyramp', 12_000, 1), late = hit(s, 'skyramp', 10_000 + COMBO_MS + 1, 1)
+  assert.match(cross.message ?? '', /RELÁMPAGO/)
+  assert.ok(cross.score - same.score >= COMBO_POINTS, 'the other ramp pays the combo')
+  assert.doesNotMatch(late.message ?? '', /RELÁMPAGO/, 'too late')
+})
+
+test('the skill shot also counts on the blinking top lane, once', () => {
+  const s = launch({ ...readyBall(createPinball()), skill: 1 }, 0)
+  const first = hit(s, 'toplane', 500, s.skill)
+  assert.match(first.message ?? '', /SKILL SHOT/); assert.ok(first.score >= SKILL_POINTS)
+  assert.ok(hit(first, 'toplane', 600, s.skill).score - first.score < SKILL_POINTS, 'only once')
 })

@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import type { HitKind } from './scoring'
-import { MOVER, RETURN_GUIDES, rampGeometry, sideLanes, topLaneGuides, type TableDef } from './tables'
+import { MOVER, RETURN_GUIDES, dropSpots, inFront, rampGeometry, rampsOf, sideLanes, topLaneGuides, type TableDef } from './tables'
 import { levelInfo } from './scoring'
 import { drawLights, drawPop, type TableView } from './art'
 import { paintPlayfield } from './paint'
@@ -37,7 +37,7 @@ type Flipper = { body: MatterJS.BodyType; pivot: { x: number; y: number }; rest:
 export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
   let disposed = false
   const def = hooks.def, L = def.layout, P = def.palette
-  const R = L.ramp, RG = R ? rampGeometry(R) : null, rampTotal = RG?.total ?? 0, rampAt = (d: number) => RG!.at(d), rampHeight = (d: number) => RG?.height(d) ?? 0
+  const RAMPS = rampsOf(L).map(r => ({ ...r, ...rampGeometry(r), top: r.height })), DROPS = dropSpots(L), LETTERS = L.letters.at
   const RAMP_SPEED = 0.45
   const SL = sideLanes(L), TL = topLaneGuides(L)
   class TableScene extends Phaser.Scene {
@@ -87,10 +87,13 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       m.add.fromVertices(250, 488, [{ x: 26, y: 0 }, { x: 26, y: 52 }, { x: 0, y: 52 }], { isStatic: true, label: 'sling-1', restitution: 0.2 })
       L.pops.forEach((p, i) => m.add.circle(p.x, p.y, p.r, { isStatic: true, label: `pop-${i}`, restitution: 0.4 }))
       L.posts.forEach(p => m.add.circle(p.x, p.y, p.r, { isStatic: true, label: 'post', restitution: 0.6 }))
-      const d = L.drops, vertical = d.dx === 0
-      this.drops = Array.from({ length: d.count }, (_, i) => m.add.rectangle(d.x + i * d.dx, d.y + i * d.dy, vertical ? 8 : 20, vertical ? 20 : 8, { isStatic: true, label: `drop-${i}` }))
-      // Letter targets: flat face down, peaked top so a ball can never come to rest on them.
-      L.letters.xs.forEach((x, i) => m.add.fromVertices(x, L.letters.y - 1, [{ x: -11, y: 3.5 }, { x: 11, y: 3.5 }, { x: 0, y: -8 }], { isStatic: true, label: `jko-${i}` }))
+      const RAD = Math.PI / 180
+      this.drops = DROPS.map((d, i) => m.add.rectangle(d.x, d.y, 20, 8, { isStatic: true, angle: d.a * RAD, label: `drop-${i}` }))
+      // Letter targets: those in a row have a peaked top so a ball can never come to rest on them; wall targets are flat.
+      LETTERS.forEach((t, i) => {
+        if (Math.abs(t.a) > 45) m.add.rectangle(t.x, t.y, 22, 7, { isStatic: true, angle: t.a * RAD, label: `jko-${i}` })
+        else m.add.fromVertices(t.x, t.y - 1, [{ x: -11, y: 3.5 }, { x: 11, y: 3.5 }, { x: 0, y: -8 }], { isStatic: true, angle: t.a * RAD, label: `jko-${i}` })
+      })
       if (L.saucer) m.add.circle(L.saucer.x, L.saucer.y, 9, { isStatic: true, isSensor: true, label: 'saucer' })
       // Side lanes (per table): the orbit on the left with the loop and spinner, the ramp lane on the right.
       // Sensors count upward passes.
@@ -103,7 +106,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       // Top rollover lanes: short guides with rounded ends, a sensor in each lane.
       for (const [x, y1, , y2] of TL) m.add.rectangle(x, (y1 + y2) / 2, 4, y2 - y1, { isStatic: true, label: 'wall', chamfer: { radius: 2 }, friction: 0, restitution: 0.45 })
       L.topLanes?.xs.forEach((x, i) => m.add.rectangle(x, L.topLanes!.y, 14, 8, { isStatic: true, isSensor: true, label: `toplane-${i}` }))
-      if (R) m.add.rectangle(R.path[0][0], R.path[0][1], 26, 8, { isStatic: true, isSensor: true, label: 'skyramp' })
+      RAMPS.forEach((r, i) => m.add.rectangle(r.path[0][0], r.path[0][1], 30, 10, { isStatic: true, isSensor: true, label: `skyramp-${i}` }))
       m.add.rectangle(24, 600, 26, 10, { isStatic: true, isSensor: true, label: 'outlane-0' })
       m.add.rectangle(302, 600, 26, 10, { isStatic: true, isSensor: true, label: 'outlane-1' })
       m.add.rectangle(54, 470, 24, 10, { isStatic: true, isSensor: true, label: 'inlane' })
@@ -163,7 +166,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         if (!hooks.reduced) this.cameras.main.shake(140, 0.005)
       }
       else if (name === 'skyramp' && v.y < -2.5 && !this.riders.some(r => r.ball === b)) {
-        this.riders.push({ ball: b, d: 0 }); b.collisionFilter.mask = 0; this.flash.set('skyramp', now + 400)
+        this.riders.push({ ball: b, d: 0, ramp: index }); b.collisionFilter.mask = 0; this.flash.set('skyramp', now + 400); this.flash.set(`skyramp-${index}`, now + 400)
       }
       else if (name === 'mover' && !body.isSensor && once('mover', 250)) {
         const dx = b.position.x - body.position.x, dy = b.position.y - body.position.y, dd = Math.hypot(dx, dy) || 1
@@ -183,8 +186,8 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     }
     levelAt = -1e9
     /** Balls riding the raised ramp: they do not collide while up there. */
-    riders: { ball: MatterJS.BodyType; d: number }[] = []
-    heightOf(b: MatterJS.BodyType) { const r = this.riders.find(x => x.ball === b); return r ? rampHeight(r.d) : 0 }
+    riders: { ball: MatterJS.BodyType; d: number; ramp: number }[] = []
+    heightOf(b: MatterJS.BodyType) { const r = this.riders.find(x => x.ball === b); return r ? RAMPS[r.ramp].height(r.d) : 0 }
     /** Kickbacks in the open side lanes: lit on each level-up and by the inlane on that side, one kick each. */
     kick = [false, false]
     /** Slings only kick from their rubber face (the hypotenuse); from behind they are plain walls. */
@@ -220,11 +223,12 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         }
         this.matter.world.step(SUB_MS)
         for (const r of [...this.riders]) {
+          const R = RAMPS[r.ramp]
           r.d += RAMP_SPEED * SUB_MS
-          if (r.d >= rampTotal || !this.allBalls.includes(r.ball)) {
+          if (r.d >= R.total || !this.allBalls.includes(r.ball)) {
             this.riders = this.riders.filter(x => x !== r); r.ball.collisionFilter.mask = 0xffffffff
-            if (this.allBalls.includes(r.ball)) { const e = R!.path[R!.path.length - 1]; this.matter.body.setPosition(r.ball, { x: e[0], y: e[1] }); this.matter.body.setVelocity(r.ball, R!.exit); this.flash.set('skyramp-out', this.time.now + 500); hooks.onHit('skyramp', 0) }
-          } else { this.matter.body.setPosition(r.ball, rampAt(r.d)); this.matter.body.setVelocity(r.ball, { x: 0, y: 0 }) }
+            if (this.allBalls.includes(r.ball)) { const e = R.path[R.path.length - 1]; this.matter.body.setPosition(r.ball, { x: e[0], y: e[1] }); this.matter.body.setVelocity(r.ball, R.exit); this.flash.set('skyramp-out', this.time.now + 500); hooks.onHit('skyramp', r.ramp) }
+          } else { this.matter.body.setPosition(r.ball, R.at(r.d)); this.matter.body.setVelocity(r.ball, { x: 0, y: 0 }) }
         }
         // Speed cap avoids tunnelling through thin walls.
         for (const ball of this.allBalls) {
@@ -305,7 +309,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       this.kick.forEach((on, i) => { const x = i ? 302 : 24, f = lit(`kick-${i}`); if (on || f) { g.fillStyle(f ? 0xffffff : P.accent3, on ? 0.6 + beat * 0.4 : 0.9).fillTriangle(x - 6, 590, x + 6, 590, x, 578); g.fillStyle(P.accent3, 0.25).fillCircle(x, 586, 11) } })
       if (three) {
         // In 3D only painted inserts stay on the playfield; the toys, flippers and balls are meshes.
-        L.letters.xs.forEach((x, i) => { if (view.letters[i]) g.fillStyle(P.accent3, 0.9).fillCircle(x, L.letters.y + 18, 4) })
+        LETTERS.forEach((t, i) => { if (view.letters[i]) { const q = inFront(t, 18); g.fillStyle(P.accent3, 0.9).fillCircle(q.x, q.y, 4) } })
         this.laneMarks(g, lit)
         return
       }
@@ -316,12 +320,11 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       g.fillStyle(lit('sling-0') ? 0xffffff : P.accent, 0.9).fillTriangle(69, 453, 95, 505, 69, 505)
       g.fillStyle(lit('sling-1') ? 0xffffff : P.accent, 0.9).fillTriangle(258, 453, 258, 505, 232, 505)
       L.pops.forEach((p, i) => drawPop(g, def, p.x, p.y, p.r, lit(`pop-${i}`), beat))
-      const d = L.drops, vertical = d.dx === 0
+      const slab = (t: { x: number; y: number; a: number }, w: number, h: number, color: number, alpha = 1) => { const r = t.a * Math.PI / 180, c = Math.cos(r) * w / 2, s = Math.sin(r) * w / 2; g.lineStyle(h, color, alpha).lineBetween(t.x - c, t.y - s, t.x + c, t.y + s) }
       view.drops.forEach((down, i) => {
-        const x = d.x + i * d.dx, y = d.y + i * d.dy, w = vertical ? 8 : 20, h = vertical ? 20 : 8
-        g.fillStyle(down ? 0x222228 : lit(`drop-${i}`) ? 0xffffff : P.accent3, down ? 0.5 : 1).fillRect(x - w / 2, y - h / 2, w, h)
+        slab(DROPS[i], 20, 8, down ? 0x222228 : lit(`drop-${i}`) ? 0xffffff : P.accent3, down ? 0.5 : 1)
       })
-      L.letters.xs.forEach((x, i) => g.fillStyle(lit(`jko-${i}`) ? 0xffffff : view.letters[i] ? P.accent3 : P.accent2, 1).fillRect(x - 11, L.letters.y - 3.5, 22, 7))
+      LETTERS.forEach((t, i) => slab(t, 22, 7, lit(`jko-${i}`) ? 0xffffff : view.letters[i] ? P.accent3 : P.accent2))
       this.laneMarks(g, lit)
       if (L.saucer) { g.lineStyle(2, lit('saucer') ? 0xffffff : P.accent2, 0.9).strokeCircle(L.saucer.x, L.saucer.y, 11) }
       for (const f of this.flippers) {
@@ -334,9 +337,11 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         g.fillStyle(0x15151a).fillCircle(f.pivot.x, f.pivot.y, 6.5); g.fillStyle(0xb8bac6).fillCircle(f.pivot.x, f.pivot.y, 5); g.fillStyle(0xffffff, 0.8).fillCircle(f.pivot.x - 1.5, f.pivot.y - 1.5, 1.8)
       }
       // Raised ramp (2D view): a translucent wire band; a riding ball is drawn lifted above its shadow.
-      if (R) {
-        g.lineStyle(20, 0xffffff, 0.08).beginPath(); R.path.forEach(([x, y], i) => i ? g.lineTo(x, y - 6) : g.moveTo(x, y - 6)); g.strokePath()
-        for (const off of [-9, 9]) { g.lineStyle(1.6, 0xd8dbe6, 0.85).beginPath(); R.path.forEach(([x, y], i) => i ? g.lineTo(x + off * 0.7, y - 6 + off * 0.3) : g.moveTo(x + off * 0.7, y - 6 + off * 0.3)); g.strokePath() }
+      for (const r of RAMPS) {
+        const pts = Array.from({ length: 61 }, (_, i) => { const p = r.at(r.total * i / 60), q = r.at(Math.min(r.total, r.total * i / 60 + 2)), o = r.at(Math.max(0, r.total * i / 60 - 2)), l = Math.hypot(q.x - o.x, q.y - o.y) || 1; return { x: p.x, y: p.y - 6, nx: -(q.y - o.y) / l, ny: (q.x - o.x) / l } })
+        const line = (off: number) => { g.beginPath(); pts.forEach((p, i) => { const x = p.x + p.nx * off, y = p.y + p.ny * off; if (i) g.lineTo(x, y); else g.moveTo(x, y) }); g.strokePath() }
+        g.lineStyle(18, 0xffffff, 0.08); line(0)
+        for (const off of [-9, 9]) { g.lineStyle(1.6, 0xd8dbe6, 0.85); line(off) }
       }
       for (const ball of this.allBalls) {
         const h = this.heightOf(ball), p = { x: ball.position.x, y: ball.position.y - h * 0.4 }

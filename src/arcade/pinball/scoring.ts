@@ -62,11 +62,16 @@ export type PinballState = {
   topLanes: [boolean, boolean, boolean]
   /** End-of-ball bonus multiplier, raised by completing the top lanes (up to ×5). */
   bonusX: number
+  /** Last raised ramp ridden (index and time), for the two-ramp combo. */
+  lastRamp: number
+  lastRampAt: number
 }
 
 export const SKILL_POINTS = 75_000, JACKPOT = 100_000, WIZARD_MS = 45_000
 
 export const MISSION_BONUS = 100_000
+/** Combo on tables with two ramps. */
+export const COMBO_MS = 8000, COMBO_POINTS = 60_000
 
 export const BALLS = 3, BALL_SAVE_MS = 8000, CHAIN_MS = 4000, MAX_NUDGES = 3, RAGE_MS = 60_000
 export const POINTS: Record<HitKind, number> = { sling: 110, pop: 500, spinner: 150, drop: 1000, ramp: 7500, loop: 6000, jko: 2500, inlane: 250, saucer: 5000, mover: 5000, kickback: 2500, skyramp: 15000, toplane: 1000 }
@@ -100,7 +105,7 @@ export function createPinball(best = 0, text: TableText = JOKANO_TEXT, dropCount
   return { counts: { letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0, multiballs: 0, skyramps: 0 }, missions, missionsDone: missions.map(() => false), extraBalls: 0, level: 1, phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
     jko: [false, false, false], miniLit: false, minis: 0, superLit: false, ballSaveUntil: 0, nudges: 0, rage: null, rageDone: 0,
     stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: text.idle, best,
-    skill: 0, skillUntil: 0, lockLit: false, locks: 0, jackpots: 0, extraGiven: false, wizard: null, wizardDone: 0, shootAgain: false, topLanes: [false, false, false], bonusX: 1 }
+    skill: 0, skillUntil: 0, lockLit: false, locks: 0, jackpots: 0, extraGiven: false, wizard: null, wizardDone: 0, shootAgain: false, topLanes: [false, false, false], bonusX: 1, lastRamp: -1, lastRampAt: -1e9 }
 }
 
 /** A new ball sits in the plunger lane. */
@@ -127,8 +132,8 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
   if (s.wizard && s.wizard.until <= now) { s.wizard = null; s.wizardDone++; s.message = `${s.text.wizard ?? 'MODO FINAL'} TERMINADO` }
   let base = POINTS[kind]
   // Skill shot: the lit letter hit within 5 s of the launch.
-  if (kind === 'jko' && now <= s.skillUntil && index === s.skill) { base += SKILL_POINTS; s.skillUntil = 0; s.message = `¡SKILL SHOT! ${s.text.letters[index]}` }
-  if (kind !== 'jko' && kind !== 'sling' && kind !== 'pop' && kind !== 'inlane' && kind !== 'spinner') s.skillUntil = 0
+  if ((kind === 'jko' || kind === 'toplane') && now <= s.skillUntil && index === s.skill) { base += SKILL_POINTS; s.skillUntil = 0; s.message = `¡SKILL SHOT! ${(kind === 'jko' ? s.text.letters : s.text.lanes ?? s.text.letters)[index]}` }
+  if (kind !== 'jko' && kind !== 'toplane' && kind !== 'sling' && kind !== 'pop' && kind !== 'inlane' && kind !== 'spinner') s.skillUntil = 0
   if (kind === 'pop') { s.pops++; base = Math.min(1000, 500 + Math.floor(s.pops / 10) * 50) }
   if (kind === 'drop') {
     if (s.drops[index]) return prev
@@ -141,7 +146,7 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
     }
   }
   if (kind === 'toplane') {
-    if (s.topLanes[index]) base = 250
+    if (s.topLanes[index]) base += 250 - POINTS.toplane
     else {
       s.topLanes = [...s.topLanes] as [boolean, boolean, boolean]; s.topLanes[index] = true
       if (s.topLanes.every(Boolean)) {
@@ -178,7 +183,10 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
     s.lastMajorAt = now
     s.counts.bestChain = Math.max(s.counts.bestChain, s.chain)
     s.multiplier = Math.max(s.multiplier, multiplierFor(s.chain))
-    if (kind === 'skyramp') { s.counts.skyramps++; s.message = `RAMPA ELEVADA ×${s.counts.skyramps}` }
+    if (kind === 'skyramp') { s.counts.skyramps++; s.message = `${s.text.ramps?.[index] ?? 'RAMPA ELEVADA'} ×${s.counts.skyramps}`
+      // Two ramps: going from one to the other within 8 s is the RELÁMPAGO combo.
+      if (s.text.ramps && s.lastRamp >= 0 && s.lastRamp !== index && now - s.lastRampAt <= COMBO_MS) { base += COMBO_POINTS; s.message = '¡RELÁMPAGO! RAYO + TRUENO' }
+      s.lastRamp = index; s.lastRampAt = now }
     if (kind === 'ramp' || kind === 'skyramp') {
       s.stats.ramps++
       if (s.miniLit) { base += 50_000 + 10_000 * s.minis; s.minis++; s.counts.minis++; s.miniLit = false; s.message = `MINI JACKPOT ×${s.minis}`; if (s.minis % 3 === 0) s.superLit = true }

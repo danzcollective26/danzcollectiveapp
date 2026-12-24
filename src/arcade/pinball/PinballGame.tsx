@@ -68,7 +68,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         onDrain: () => { audio.current?.drain(); buzz(state.current.ballSaveUntil > performance.now() ? [15, 40, 15] : 120); commit(drain(state.current, performance.now())) },
         onLaunchReady: () => { controls.current.plunger = 0 },
         onLaneRest: () => { if (state.current.phase === 'playing') commit({ ...state.current, phase: 'launch', message: 'Otra vez: mantén LANZAR un poco más.' }) },
-        view: () => { const s = state.current, now = performance.now(); return { letters: s.phase === 'launch' && !s.shootAgain ? s.jko.map((on, i) => on || (i === s.skill && Math.floor(now / 160) % 2 === 0)) as [boolean, boolean, boolean] : s.jko, drops: s.drops, mode: Boolean((s.rage && s.rage.until > now) || (s.wizard && s.wizard.until > now)), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level, topLanes: s.topLanes } },
+        view: () => { const s = state.current, now = performance.now(); return { letters: s.phase === 'launch' && !s.shootAgain ? s.jko.map((on, i) => on || (i === s.skill && Math.floor(now / 160) % 2 === 0)) as [boolean, boolean, boolean] : s.jko, drops: s.drops, mode: Boolean((s.rage && s.rage.until > now) || (s.wizard && s.wizard.until > now)), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level, topLanes: s.phase === 'launch' && !s.shootAgain ? s.topLanes.map((on, i) => on || (i === s.skill && Math.floor(now / 160) % 2 === 0)) : s.topLanes } },
         onExtraDrain: () => commit(drainExtra(state.current)),
         reduced,
         use3d: params().get('vista') !== '2d',
