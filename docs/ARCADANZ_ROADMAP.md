@@ -333,3 +333,7 @@ PR 152 publicado en `main` el 20/12 con las migraciones de claxon y fantasmas ap
 - **Resumen de carrera** en resultados: mejor vuelta, turbos de derrape, chispa morada, adelantamientos, segundos de rebufo y objetos.
 - **Vibración** en Android para golpes, charcos, ondas, salida perfecta, turbos y victoria; interruptor VIBRACIÓN en AJUSTES (solo si el navegador la admite). Nunca en DUELO.
 - Pruebas: `npm test` 437/437, build, Playwright kart, kart-camera y menús 45/45. Sin prueba en teléfono físico, sin medir FPS ni vibración real.
+
+## BUTANO — plataformas de escaleras y saltos, 24/12 (rama `feature/butano-prueba-jugable`)
+
+Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con un protagonista nuevo dibujado a partir de las fotos del propietario. Código en `src/arcade/butano/`, abierta desde `/test` y `?seccion=arcade&juego=butano`; **no** está en la biblioteca ni publicada. Detalle, pruebas y pendientes en el registro (BU01).

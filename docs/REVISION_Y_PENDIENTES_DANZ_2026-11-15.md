@@ -932,3 +932,16 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 | K31 | ONDA, rebufo, calado, chispas por nivel | Implementado y probado en navegador; falta prueba en móvil. |
 | K32 | RETO DEL DÍA, resumen de carrera, vibración | Implementado y probado en navegador; vibración sin probar en Android real. |
 
+
+## BUTANO — plataformas de escaleras y saltos (BU01), 24/12/2026, rama `feature/butano-prueba-jugable`
+- **Petición:** «Haz un juego de este estilo [el de MONTAJE] y usa este que te doy de prota. El de gris», con dos fotos.
+- **Estado:** implementado y probado en navegador, **sin fusionar ni publicar**. No está en la biblioteca (`ArcadeChooser`): solo en `/test` y `?seccion=arcade&juego=butano`. Independiente de MONTAJE (MO01, PR 166).
+- **Fotos:** no se han subido al repositorio ni a ningún servicio de imagen. El protagonista es un dibujo vectorial propio (`src/arcade/butano/hero.ts` y la portada).
+- **Juego:** son las siete, no lleva llaves y el butanero reparte a lo bruto. Tres pantallas, cada una con su idea:
+  1. LA FACHADA: cornisas torcidas, bombonas que ruedan y silban antes de bajar por una escalera, toldos que te lanzan al piso de arriba y se rompen.
+  2. EL PATIO: tendederos que se mueven, la vecina apunta con la zapatilla a un círculo, gato, macetas.
+  3. LA AZOTEA: cuatro llaves repartidas, colchones, bombonas a saltos y una puerta con candado.
+- **Reglas:** 3 corazones con dos segundos de margen tras cada golpe y uno de vuelta al superar pantalla; barra de SUEÑO; fuente de agua (6,5 s imparable); CUERNOS (se carga saltando y barre lo cercano); 3 estrellas por pantalla; vueltas más rápidas; reto del día con semilla por fecha.
+- **Técnica:** motor puro y determinista a 120 Hz, Canvas 2D sin dependencias nuevas, decorado precalculado y poses estampadas, música y efectos sintetizados con interruptor. Teclado y táctil, pausa al ocultar, perder foco o girar; movimiento reducido sin temblor, hojas ni destellos fuertes.
+- **Pruebas:** `npm run build` y `npm test` 522/522 (18 nuevas, con un piloto automático que se pasa las tres pantallas). Playwright `butano` en 8 tamaños (320×568 a 1280×900, vertical y horizontal); `test-lab`, `arcade-library` y `pinball` correctos. Dos dedos a la vez comprobados con eventos táctiles emulados. Con CPU ×4, mismos tiempos por fotograma que DANZ PINBALL (mediana 16,7 ms, GPU por software). **Sin teléfono físico, FPS reales ni escucha del sonido en un dispositivo.**
+- **Pendiente de aprobación:** nombre del juego, nombre o apodo del protagonista y su visto bueno a salir, dificultad tras probarlo, portada definitiva y entrada en la biblioteca.
