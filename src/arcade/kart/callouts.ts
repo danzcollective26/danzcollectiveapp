@@ -28,8 +28,8 @@ export function tutorialHint(elapsed: number, opts: { items: boolean; relative: 
   const steps: [number, string][] = [
     [0, opts.relative ? 'JOYSTICK A IZQUIERDA O DERECHA PARA GIRAR' : 'APUNTA EL JOYSTICK HACIA DONDE QUIERES IR'],
     [4000, opts.auto ? 'EL GAS VA SOLO · FRENO PARA LAS CURVAS CERRADAS' : 'MANTÉN GAS · FRENO PARA LAS CURVAS CERRADAS'],
-    [8000, 'DERRAPE EN LA CURVA, SUELTA AL SALIR: TURBO'],
-    [12000, opts.items ? 'CAJAS DORADAS: OBJETO EN EL BOTÓN DE BOXES' : 'TOCAR LOS MUROS DAÑA EL KART · BOXES REPARA'],
+    [8000, 'MANTÉN DERRAPE EN LA CURVA Y SUELTA: TURBO'],
+    [12000, opts.items ? 'VINILOS: MÁS VELOCIDAD · CAJAS DORADAS: OBJETO' : 'TOCAR LOS MUROS DAÑA EL KART · BOXES REPARA'],
   ]
   if (elapsed < 0 || elapsed >= TUTORIAL_MS) return null
   return [...steps].reverse().find(([at]) => elapsed >= at)![1]
