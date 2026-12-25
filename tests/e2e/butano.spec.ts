@@ -33,12 +33,12 @@ test('the old address still opens it and it can start on the roof', async ({ pag
   await expect(page.locator('.butano-items')).toContainText('LLAVES 0/4')
 })
 
-test('it is in the library with the name the owner chose', async ({ page }) => {
+test('it is in the library with the name and cover the owner chose', async ({ page }) => {
   await page.goto('/?seccion=arcade')
   const card = page.locator('.arcade-choice').filter({ hasText: 'WiTzMi' })
   await expect(card).toContainText('¿Y LAS LLAVES?')
   await expect(card).not.toContainText('BUTANO')
-  await expect(card.locator('img')).toHaveCount(0)
+  await expect(card.locator('img')).toHaveAttribute('src', /portada-y-las-llaves-v1\.webp$/)
   await card.click()
   await expect(page).toHaveURL(/juego=witzmi/)
   await expect(page.getByRole('heading', { name: '¿Y LAS LLAVES?' })).toBeVisible()

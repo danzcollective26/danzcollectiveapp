@@ -2,6 +2,7 @@ import { launchCollecta,collectaControl } from '../e2e/consoleMenus'
 import { expect, test } from '@playwright/test'
 
 test('Collecta cover and Persecución load offline and keep the two local modes reachable', async ({ page, context }) => {
+  test.slow() // Opens three 3D stages in a row.
   await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
   await page.goto('/')
   await expect(page.getByText('ARCADANZ disponible sin conexión', { exact: true })).toBeVisible({ timeout: 20000 })

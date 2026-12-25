@@ -32,6 +32,8 @@ test('Arena is reachable from /test and the library, with its own local duel', a
 })
 
 test('keyboard movement, live timer, self-elimination and next round work end to end', async ({ page }) => {
+  // Classic rules: without revenge from the stands, falling to your own disc ends the round at once.
+  await page.addInitScript(() => localStorage.setItem('danz-collecta-prefs-v1', JSON.stringify({ rules: { stage: 'club', wins: 3, roundMs: 60000, suddenDeath: false, revenge: false, powerups: 'classic' }, botLevel: 'normal' })))
   await start(page)
   await page.keyboard.down('d')
   await expect.poll(() => page.locator('.arena-game').getAttribute('data-p1')).not.toBe('1,1')
@@ -113,5 +115,16 @@ test('the procedural arena also boots when the browser only supports Canvas 2D',
   })
   await start(page)
   await page.getByRole('button', { name: 'P1 Soltar disco', exact: true }).click()
+  await expect(page.locator('.arena-game')).toHaveAttribute('data-bombs', '1')
+})
+
+test('Collecta 2.0: falling with revenge on sends you to the stands, where DISCO becomes LANZAR', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('danz-collecta-prefs-v1', JSON.stringify({ rules: { stage: 'club', wins: 3, roundMs: 60000, suddenDeath: true, revenge: true, powerups: 'all' }, botLevel: 'normal' })))
+  await start(page)
+  await page.keyboard.press('f')
+  await expect.poll(async () => Number(await page.locator('.arena-game').getAttribute('data-elapsed'))).toBeGreaterThan(2100)
+  await expect(page.locator('.arena-game')).toHaveAttribute('data-phase', 'playing')
+  await expect(page.getByRole('button', { name: 'P1 Lanzar disco', exact: true })).toBeVisible()
+  await page.keyboard.press('f')
   await expect(page.locator('.arena-game')).toHaveAttribute('data-bombs', '1')
 })

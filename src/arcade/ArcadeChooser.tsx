@@ -63,7 +63,8 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
     <button type="button" className="arcade-choice arcade-choice-plain arcade-choice-clash" onClick={() => onSelect('clash')}>
       <span className="arcade-choice-copy"><small>NUEVO / LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>
     </button>
-    <button type="button" className="arcade-choice arcade-choice-plain" onClick={() => onSelect('butano')}>
+    <button type="button" className="arcade-choice" onClick={() => onSelect('butano')}>
+      <img src="/arcade/butano/portada-y-las-llaves-v1.webp" alt="" width="900" height="1350" decoding="async" loading="lazy" />
       <span className="arcade-choice-copy"><small>NUEVO / PLATAFORMAS · 3 PANTALLAS</small><strong>{GAME_TITLE}</strong><span>WiTzMi vuelve a casa sin llaves <b>A CASA ↗</b></span></span>
     </button>
     <div className="arcade-yeppo-challenge">

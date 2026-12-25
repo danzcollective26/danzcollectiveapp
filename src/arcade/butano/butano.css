@@ -68,3 +68,5 @@
   .butano-card{max-width:96%;padding:12px 8px;gap:8px}.butano-card strong{font-size:15px}.butano-game .butano-card{font-size:9px}
 }
 @media (prefers-reduced-motion:reduce){.butano-horns.is-ready{animation:none}.butano-stick{transition:none}}
+/* The cover carries the name: in portrait show its full width under the top bar instead of cropping the lettering. */
+@media (orientation:portrait){.arcade-lobby[style*="portada-y-las-llaves"] .lobby-art{background:#000 var(--menu-art) center calc(max(12px,env(safe-area-inset-top)) + 56px)/100% auto no-repeat}.arcade-lobby[style*="portada-y-las-llaves"] .lobby-art::after{background:linear-gradient(180deg,#07181f00 48%,#07181fe8 74%,#07181f 100%)}}

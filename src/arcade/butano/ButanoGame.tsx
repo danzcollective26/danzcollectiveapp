@@ -18,7 +18,7 @@ import './butano.css'
 type Mode = 'casa' | 'reto'
 type Hud = { score: number; hearts: number; sleep: number; horns: number; mult: number; items: number; total: number; keys: boolean; phase: Game['phase']; stage: number; loop: number; water: boolean; stars: number; bonus: number }
 type Result = { score: number; loop: number; stage: number; record: boolean }
-const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', ART = '/arcade/butano/escenario-v1.webp'
+const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', COVER = '/arcade/butano/portada-y-las-llaves-v1.webp', SCENE = '/arcade/butano/escenario-v1.webp'
 const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Local practice: storage is optional. */ } }
 const today = () => daySeed(new Date())
@@ -147,10 +147,10 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
   if (!playing) {
     const daily = records.daily?.day === today() ? records.daily.best : 0
     const modes: LobbyMode[] = [
-      { id: 'casa', name: 'VOLVER A CASA', note: 'Fachada, patio y azotea. Al llegar, otra vuelta más rápida.', badge: '3 PANTALLAS', image: ART, stat: records.best ? num(records.best) : undefined },
-      { id: 'reto', name: 'RETO DEL DÍA', note: 'El mismo reparto para todo el mundo hoy.', badge: 'CAMBIA A LAS 00:00', image: ART, stat: daily ? num(daily) : undefined },
+      { id: 'casa', name: 'VOLVER A CASA', note: 'Fachada, patio y azotea. Al llegar, otra vuelta más rápida.', badge: '3 PANTALLAS', image: SCENE, stat: records.best ? num(records.best) : undefined },
+      { id: 'reto', name: 'RETO DEL DÍA', note: 'El mismo reparto para todo el mundo hoy.', badge: 'CAMBIA A LAS 00:00', image: SCENE, stat: daily ? num(daily) : undefined },
     ]
-    return <ArcadeLobby title={GAME_TITLE} eyebrow="WiTzMi VUELVE A CASA" art={ART} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' ? 'reto' : 'casa'; setModeState(m); write(MODE, m) }}
+    return <ArcadeLobby title={GAME_TITLE} artTitle eyebrow="WiTzMi VUELVE A CASA" art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' ? 'reto' : 'casa'; setModeState(m); write(MODE, m) }}
       summary={mode === 'reto' ? `Récord de hoy ${num(daily)}` : `Récord ${num(records.best)} · ${records.stars.reduce((a, b) => a + b, 0)}/9 estrellas`}
       event={result ? <p className="butano-result" role="status">{result.record ? 'NUEVO RÉCORD · ' : 'WiTzMi · '}{num(result.score)} PUNTOS · VUELTA {result.loop + 1}, PANTALLA {result.stage}</p> : undefined}
       onBack={onBack} action={{ label: result ? 'OTRA VEZ' : 'A CASA', hint: 'Práctica local, sin DANZPOINTS', onClick: start }}
