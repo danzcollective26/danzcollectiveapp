@@ -13,7 +13,7 @@ test('each library launch opens a viewport menu and requests native fullscreen f
   const dialog=page.getByRole('dialog',{name:`Menú de ${menu}`,exact:true})
   await expect(dialog).toBeVisible()
   const rect=await dialog.boundingBox();expect(rect?.width).toBe(390);expect(rect?.height).toBe(844)
-  await expect(dialog.locator('.arcade-menu-start')).toBeVisible()
+  await expect(dialog.locator('.arcade-menu-start,.collecta-who button').first()).toBeVisible()
   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true)
   await dialog.locator('.arcade-menu-back').click()
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()

@@ -38,7 +38,7 @@ const tokenModel = (color: number): Model => model(new Sculpt().tube(color, .33,
 const lampModel = (): Model => model(new Sculpt().tube('#2a2636', .2, .44, 0, .3, 0, 0, 0, 16, .15).tube('#ff9fce', .19, .05, 0, .06).box('#c9d1dc', .5, .06, .06, 0, .56, 0, .02), .025)
 
 /** Arena in 3D. Reads the same engine state as the 2D stage: no rule lives here. */
-export function createArenaStage(parent: HTMLElement, read: () => Arena, advance: (delta: number) => void, ready: () => void, solo = false, look: CollectaLook = DEFAULT_LOOK, onTurn: (turned: boolean) => void = () => {}, lost: () => void = () => {}) {
+export function createArenaStage(parent: HTMLElement, read: () => Arena, advance: (delta: number) => void, ready: () => void, solo = false, look: CollectaLook = DEFAULT_LOOK, onTurn: (turned: boolean) => void = () => {}, lost: () => void = () => {}, /** Menu preview: the whole floor from a slowly swaying camera. */ preview = false) {
   const COLORS: number[] = [...look.colors, ...SEAT_COLORS], SKINS: BodyId[] = [bodyOf(look, 0), bodyOf(look, 1), ...SEAT_SKINS], DANCE = [...look.dance, ...SEAT_DANCES]
   const seats = read().players.length
   const tape = createTape()
@@ -156,6 +156,7 @@ export function createArenaStage(parent: HTMLElement, read: () => Arena, advance
     const state = replay ? tape.at(replay, now - replay.born) : live, t = state.elapsed, playing = state.phase === 'playing'
     if (previous?.phase === 'playing' && (state.phase === 'round-over' || state.phase === 'match-over') && !reduced) finaleUntil = now + 1100
     if (playing && previous?.phase !== 'playing') finaleUntil = 0
+    if (preview && !reduced && !stage.software) stage.setYaw(yaw + Math.sin(now / 2400) * .16)
     dress(state); placeTiles(state)
     if (!replay) events(state)
     else if (!replay.told && t >= replay.fall) { replay.told = true; lastEvent = (live.nextEvent ?? 1) - 1; stage.shake(1.5); say('¡COBRADO!', 0xfff1c4, cellX(replay.cell), cellZ(replay.cell), true); stage.papers.burst(cellX(replay.cell), .7, cellZ(replay.cell), 16, 2.6, .27, [0xffffff]) }
@@ -278,11 +279,11 @@ export function createArenaStage(parent: HTMLElement, read: () => Arena, advance
     const chief = now < presentUntil ? people[1] : null
     const shot: Shot = replay ? { box: { x: cellX(replay.cell) * .85, z: cellZ(replay.cell) * .85, hx: 2.3, hz: 2.3 }, tilt: .75, headroom: 1.2 } : chief ? { box: { x: px(chief.x), z: pz(chief.y), hx: 1.5, hz: 1.5 }, tilt: .95, headroom: 1.5 } : star ? { box: { x: px(star.x), z: pz(star.y), hx: 1.7, hz: 1.7 }, tilt: .85, headroom: 1.3 }
       : { box: { x: 0, z: 0, hx: ghost ? 5.5 : open.hx, hz: ghost ? 4.5 : open.hz }, tilt: solo ? .56 : .42, headroom: turned ? .5 : 1.05, ...(solo && !ghost && !tight ? { zoom: 1.22, follow: { x: px(people[0].x), z: pz(people[0].y) } } : {}) }
-    stage.setShot(shot); previous = state
+    stage.setShot(preview ? { box: { x: 0, z: -.2, hx: 5.1, hz: 4.1 }, tilt: .72, headroom: .8 } : shot); previous = state
     if (!booted) { booted = true; queueMicrotask(ready) }
   }
   try { stage.start() } catch (error) { stage.destroy(); throw error }
-  return { wake: stage.wake,
+  return { wake: stage.wake, software: stage.software,
     replay() {
       if (reduced) return 0
       tape.record(read()); const cut = tape.cut()
