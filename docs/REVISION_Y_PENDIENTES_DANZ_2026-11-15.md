@@ -937,7 +937,7 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 
 | ID | Petición | Estado / siguiente acción |
 | --- | --- | --- |
-| J20 | Revolución de Jack, gráfica y jugable (petición del 24/12) | Modo nuevo **LA FUGA** implementado y probado en navegador; pendiente de prueba en móvil físico y aprobación. |
+| J20 | Revolución de Jack, gráfica y jugable (petición del 24/12) | Modo nuevo **LA FUGA** implementado, probado en navegador y aprobado para fusionar el 25/12. |
 | J21 | Todo el juego con el aspecto 3D de LA FUGA (petición del 24/12, tarde) | Clásico, Laberinto, Reto del día y partidas de competición se dibujan en 3D (`JackBoard.tsx`, `board.ts`); reglas de `src/snake.ts` sin cambios. |
 | J22 | Clasificación online de LA FUGA | Propuesta, sin hacer. Hoy el récord es local y no da DANZPOINTS. |
 | J23 | Modo arcade retro | **ARCADE RETRO**: el Clásico en 2D con monitor de tubo; mismas reglas y mismo récord. El 2D también es el respaldo si no hay WebGL. |
@@ -959,3 +959,17 @@ Revisión hecha por Claude con la mirada de cada oficio; no hay opiniones de per
 5. **Difusión · vídeo corto** del momento «¡La que has liao!» para compartir.
 6. **Accesibilidad · modo tranquilo:** más lento y con cinco fusibles, sin contar para el récord.
 7. **Sonido · voces de la crew** al recogerlos; hacen falta grabaciones propias.
+
+## DROP DEFENSE · tablero 3D, nivel 4 y AFTER HOURS, 24/12
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| DD30 | Rehacer DROP DEFENSE con el aspecto 3D de LA FUGA (petición del 24/12) | Implementado y probado en navegador; pendiente de prueba en móvil físico y aprobación. |
+| DD31 | Conservar lo anterior como modo arcade retro | El tablero de sprites sigue entero: **ARCADE RETRO**, en CAMBIAR y en la pausa. |
+| DD32 | Nivel 4 y noche sin fin | **CABEZA DE CARTEL** (nivel 4, pide 6 defensas en pista) y **AFTER HOURS** al salvar una noche. |
+
+- **Código:** modelos en `src/arcade/drop/models3d.ts`, escena en `stage3d.ts`, capa táctil en `Board3D.tsx`. Las reglas siguen en `engine.ts`; noches, estrellas y récords no cambian.
+- **Iconos y portada del menú:** `public/arcade/drop/3d/`, generados con `scripts/drop-art/icons3d.mjs` desde los mismos modelos.
+- **Equilibrio simulado:** dos torres pierden EL CLUB y LA NAVE aunque se mejoren todo lo posible; el AFTER acaba entre las oleadas 11 y 22 según noche y defensa.
+- **Sin WebGL** se abre solo el tablero retro.
+- **Hugging Face:** no se consultó; no se generó ninguna imagen con modelos.

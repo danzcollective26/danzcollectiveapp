@@ -14,7 +14,8 @@ test('DROP DEFENSE opens, builds on a pad, runs a wave and pauses when hidden', 
   await page.getByRole('button', { name: /^Siguiente oleada/ }).click()
   await expect(game).toHaveAttribute('data-phase', 'wave')
   await expect(game).toHaveAttribute('data-wave', '1')
-  await expect.poll(() => page.locator('.drop-enemy').count(), { timeout: 8000 }).toBeGreaterThan(0)
+  await expect.poll(async () => Number(await game.getAttribute('data-enemies')), { timeout: 8000 }).toBeGreaterThan(0)
+  await expect(page.locator('.drop-canvas')).toBeVisible()
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')) })
   await expect(game).toHaveAttribute('data-phase', 'paused')
   await expect(page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true })).toBeVisible()
@@ -111,4 +112,66 @@ test('the common lobby picks the night, the game uses it and the menu comes back
   await expect(lobby.locator('.lobby-mode')).toContainText('LLENO TOTAL')
   await page.reload()
   await expect(page.getByRole('dialog', { name: 'Menú de DROP DEFENSE', exact: true }).locator('.lobby-mode')).toContainText('LLENO TOTAL')
+})
+
+const quiet = () => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) }
+
+test('the retro arcade look keeps the original board, and the pause menu switches without losing the night', async ({ page }) => {
+  await page.addInitScript(quiet)
+  await page.goto('/test?seccion=arcade&juego=drop-defense')
+  const lobby = page.getByRole('dialog', { name: 'Menú de DROP DEFENSE', exact: true }), game = page.locator('.drop-game')
+  await lobby.locator('.lobby-mode').click()
+  await lobby.getByRole('button', { name: 'ARCADE RETRO', exact: true }).click()
+  await page.getByRole('button', { name: 'ABRIR PUERTAS', exact: true }).last().click()
+  await expect(game).toHaveAttribute('data-look', 'retro')
+  await expect(page.locator('svg.drop-board')).toBeVisible(); await expect(page.locator('.drop-canvas')).toHaveCount(0)
+  await page.locator('.drop-pad').first().click()
+  await expect(game).toHaveAttribute('data-money', '60')
+  await page.getByRole('button', { name: /^Siguiente oleada/ }).click()
+  await expect.poll(() => page.locator('.drop-enemy').count(), { timeout: 8000 }).toBeGreaterThan(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'CLUB 3D', exact: true }).click()
+  await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
+  await expect(game).toHaveAttribute('data-look', '3d'); await expect(page.locator('.drop-canvas')).toBeVisible()
+  await expect(page.locator('.drop-pad.is-built')).toHaveCount(1); await expect(game).toHaveAttribute('data-wave', '1')
+})
+
+test('without WebGL the night still opens, on the retro board', async ({ page }) => {
+  await page.addInitScript(quiet)
+  await page.addInitScript(() => { const original = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind.startsWith('webgl') ? null : (original as (...a: unknown[]) => unknown).call(this, kind, ...rest) } as typeof original })
+  await page.goto('/test?seccion=arcade&juego=drop-defense')
+  await page.getByRole('button', { name: 'ABRIR PUERTAS', exact: true }).click()
+  await expect(page.locator('.drop-game')).toHaveAttribute('data-look', 'retro')
+  await page.locator('.drop-pad').first().click()
+  await expect(page.locator('.drop-pad.is-built')).toHaveCount(1)
+})
+
+test('the board follows the screen: every pad stays tappable after turning the phone', async ({ page }) => {
+  await page.addInitScript(quiet)
+  await page.goto('/test?seccion=arcade&juego=drop-defense')
+  await page.getByRole('button', { name: 'ABRIR PUERTAS', exact: true }).click()
+  for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size); await page.waitForTimeout(400)
+    const covered = await page.locator('.drop-pad').evaluateAll(pads => pads.filter(p => { const b = p.getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.drop-pad') !== p }).length)
+    expect(covered).toBe(0)
+  }
+})
+
+test('a saved night offers AFTER HOURS and goes on past wave 10', async ({ page }) => {
+  await page.addInitScript(quiet)
+  await page.goto('/test?seccion=arcade&juego=drop-defense')
+  await page.getByRole('button', { name: 'ABRIR PUERTAS', exact: true }).click()
+  await page.locator('.drop-pad').first().click()
+  await expect(page.locator('.drop-pad.is-built')).toHaveCount(1)
+  // Fast-forward the saved night to an empty last wave: the next step wins it.
+  await page.keyboard.press('Escape')
+  const saved = await page.evaluate(() => JSON.stringify({ ...JSON.parse(sessionStorage.getItem('danz-drop-night-v1')!), phase: 'paused', resumePhase: 'wave', wave: 10, queue: [], enemies: [] }))
+  await page.addInitScript(night => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); sessionStorage.setItem('danz-drop-night-v1', night) } }, saved)
+  await page.reload()
+  await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
+  await page.getByRole('button', { name: /SEGUIR EN AFTER HOURS/ }).click()
+  const game = page.locator('.drop-game')
+  await expect(game).toHaveAttribute('data-after', 'true'); await expect(game).toHaveAttribute('data-phase', 'build')
+  await page.getByRole('button', { name: /^Siguiente oleada/ }).click()
+  await expect(game).toHaveAttribute('data-wave', '11')
 })

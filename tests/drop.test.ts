@@ -272,3 +272,40 @@ test('stars: win, keep half the aforo, and beat the night challenge', async () =
   assert.ok(Object.values(CHALLENGES).every(c => c.label.length > 5))
   assert.equal(mvpOf({ defenses: [{ pad: 1, type: 'luz', level: 1, cooldown: 0, shotAt: 0, target: null, dealt: 5 }, { pad: 2, type: 'altavoz', level: 1, cooldown: 0, shotAt: 0, target: null, dealt: 9 }] })?.pad, 2)
 })
+
+test('level 4 is a headliner: expensive, asks for six defenses standing, and each branch changes a rule', async () => {
+  const { upgradeDefense, upgradeCost, starLocked, defenseStats, towerName, HEADLINERS, TUNE, jammed, MAPS } = await import('../src/arcade/drop/engine.ts')
+  let s: DropState = { ...startDrop(createDrop()), money: 10_000 }
+  for (let pad = 0; pad < TUNE.starCrew - 1; pad++) s = buildDefense(s, pad, 'altavoz')
+  s = upgradeDefense(upgradeDefense(s, 0, 'b'), 0, 'b')
+  assert.equal(s.defenses[0].level, 3); assert.ok(starLocked(s, s.defenses[0]))
+  const refused = upgradeDefense(s, 0, 'b'); assert.equal(refused.defenses[0].level, 3); assert.equal(refused.money, s.money, 'a refused upgrade costs nothing')
+  s = buildDefense(s, TUNE.starCrew - 1, 'luz'); const cost = upgradeCost(s.defenses[0]), before = s.money
+  s = upgradeDefense(s, 0, 'b'); assert.equal(s.defenses[0].level, 4); assert.equal(before - s.money, cost); assert.ok(cost > DEFENSES.altavoz.cost * 4)
+  assert.equal(towerName(s.defenses[0]), HEADLINERS.altavoz.b.name)
+  assert.equal(upgradeDefense(s, 0, 'b').money, s.money, 'level 4 is the top')
+  const star = (type: 'altavoz' | 'luz' | 'barrera', branch: 'a' | 'b') => defenseStats({ type, level: 4, branch })
+  assert.equal(star('altavoz', 'a').shots, 3); assert.ok(star('altavoz', 'b').loud); assert.ok(star('luz', 'a').pierce > .8); assert.ok(star('luz', 'b').stun > TUNE.stunMs); assert.ok(star('barrera', 'a').zap > TUNE.zapDamage); assert.ok(star('barrera', 'b').grip)
+  // The stadium laser keeps firing next to the bouncer, a level 3 line array does not.
+  const pad = MAPS.normal.pads[0]; let d = 0; for (; d < 3000; d += 5) { const p = pointAt(d); if (Math.hypot(p.x - pad.x, p.y - pad.y) < 70) break }
+  const night = (level: 3 | 4): DropState => ({ ...startDrop(createDrop()), phase: 'wave', wave: 10, queue: [{ type: 'hippies', at: 1e9 }], defenses: [{ pad: 0, type: 'altavoz', level, branch: 'b', cooldown: 0, shotAt: 0, target: null }], enemies: [{ id: 1, type: 'segurata', distance: d, hp: 300, maxHp: 300, slowUntil: 0, stunUntil: 0 }] })
+  assert.ok(jammed(night(3), night(3).defenses[0])); assert.ok(!jammed(night(4), night(4).defenses[0])); assert.ok(stepDrop(night(4), 50).enemies[0].hp < 300)
+  // The total wall slows the patinetero.
+  const ride: DropState = { ...night(3), wave: 5, defenses: [{ pad: 0, type: 'barrera', level: 4, branch: 'b', cooldown: 0, shotAt: 0, target: null }], enemies: [{ id: 2, type: 'patinetero', distance: 260, hp: 99, maxHp: 99, slowUntil: 0, stunUntil: 0 }] }
+  assert.ok(stepDrop(ride, 100).enemies[0].slowUntil > 0)
+})
+
+test('AFTER HOURS: a saved night goes on with everything standing, gets harder and never wins', async () => {
+  const { startAfter, bossCount, hpFor, canRush, waveSummary } = await import('../src/arcade/drop/engine.ts')
+  const won: DropState = { ...startDrop(createDrop()), phase: 'won', wave: WAVES, lives: 9, money: 321, elapsed: 5000, defenses: [{ pad: 0, type: 'altavoz', level: 3, branch: 'a', cooldown: 0, shotAt: 0, target: null }] }
+  let s = startAfter(won)
+  assert.equal(s.phase, 'build'); assert.ok(s.after); assert.equal(s.money, 321); assert.equal(s.lives, 9); assert.equal(s.defenses.length, 1)
+  assert.equal(startAfter(s), s, 'only a saved night can go on')
+  s = callWave(s); assert.equal(s.wave, 11)
+  assert.equal(stepDrop({ ...s, queue: [], enemies: [] }, 50).phase, 'build', 'clearing a wave never ends the after')
+  assert.ok(canRush({ ...s, queue: [], enemies: [{ id: 1, type: 'hippies', distance: 5, hp: 1, maxHp: 1, slowUntil: 0, stunUntil: 0 }] }))
+  assert.deepEqual([10, 11, 15, 16, 20, 30].map(bossCount), [1, 0, 1, 0, 2, 3]); assert.equal(waveQueue(20).filter(q => q.type === 'segurata').length, 2); assert.ok(!waveSummary(12).boss)
+  for (let w = 11; w < 30; w++) assert.ok(hpFor('waterparty', w + 1) > hpFor('waterparty', w))
+  assert.ok(hpFor('segurata', 15) > hpFor('segurata', 10)); assert.ok(waveQueue(40).length < 220, 'the crowd stays drawable')
+  assert.equal(createDrop().after, undefined, 'a new night starts clean')
+})
