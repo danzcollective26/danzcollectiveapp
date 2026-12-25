@@ -373,3 +373,7 @@ Petición: «Sigamos». Se siguió con las propuestas del 24/12 en su orden; que
 - El motor de combate, la CPU y el equilibrio no cambian.
 - Si el móvil no llega se bajan resolución, sombras, reflejos y estelas, en ese orden.
 - Pruebas: build, `npm test` 526/526, Playwright clash 18/18 y PWA 16/16. Sin teléfono físico: la fluidez real sigue por comprobar.
+
+## Groove — VINYL CUT en 3D (G34), 24/12
+
+Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escena, audio y pantalla). El anterior queda como ARCADE RETRO. Pendiente de aprobar en móvil real.
