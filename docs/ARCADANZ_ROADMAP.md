@@ -334,6 +334,6 @@ PR 152 publicado en `main` el 20/12 con las migraciones de claxon y fantasmas ap
 - **Vibración** en Android para golpes, charcos, ondas, salida perfecta, turbos y victoria; interruptor VIBRACIÓN en AJUSTES (solo si el navegador la admite). Nunca en DUELO.
 - Pruebas: `npm test` 437/437, build, Playwright kart, kart-camera y menús 45/45. Sin prueba en teléfono físico, sin medir FPS ni vibración real.
 
-## BUTANO — plataformas de escaleras y saltos, 24/12 (rama `feature/butano-prueba-jugable`)
+## ¿Y LAS LLAVES? (nombre interno BUTANO) — plataformas de escaleras y saltos, 24/12 (rama `feature/butano-prueba-jugable`)
 
-Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de protagonista, personaje nuevo dibujado a partir de las fotos del propietario. Desde el 25/12 el arte es de píxel propio, estilo recreativa de los 80. Código en `src/arcade/butano/`, abierta desde la biblioteca, `/test` y `?seccion=arcade&juego=witzmi`. Entra el 25/12 sin portada y con el título «NOMBRE POR DECIDIR»: ambos los elegirá el propietario. Detalle, pruebas y pendientes en el registro (BU01).
+Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de protagonista, personaje nuevo dibujado a partir de las fotos del propietario. Desde el 25/12 el arte es de píxel propio, estilo recreativa de los 80. Código en `src/arcade/butano/`, abierta desde la biblioteca, `/test` y `?seccion=arcade&juego=witzmi`. El 25/12 el propietario elige el nombre «¿Y LAS LLAVES?»; la portada está pendiente de su visto bueno. Detalle, pruebas y pendientes en el registro (BU01).
