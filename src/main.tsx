@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import './index.css'
+import ErrorBoundary from './ui/ErrorBoundary'
 import { rememberNativePhotoLaunch } from './cloud/nativePhoto'
 import NativePhotosNotice from './cloud/NativePhotosNotice'
 import { startMonitoring } from './monitoring/sentry'
@@ -13,5 +14,5 @@ startSpeedInsights()
 rememberNativePhotoLaunch()
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><NativePhotosNotice /><AuthProvider><App /></AuthProvider></StrictMode>,
+  <StrictMode><ErrorBoundary><NativePhotosNotice /><AuthProvider><App /></AuthProvider></ErrorBoundary></StrictMode>,
 )

@@ -1,0 +1,37 @@
+/* Shell clean-up (AP01): comfortable back link, one floating button on phones, no triple title on ARCADANZ. */
+.inner-page>.back{display:inline-flex;align-items:center;min-height:44px;margin-top:-16px}
+.photos-heading{padding-top:52px}
+.photos-heading .page-title{margin-bottom:0}
+.pwa-install{margin-top:36px;padding-top:22px;border-top:1px solid var(--line)}
+
+/* Test cards without a picture use the whole width. */
+.test-lab-arena.test-lab-clash.module{grid-template-columns:minmax(0,1fr)}
+.test-lab-arena.test-lab-clash.module>span{padding:22px}
+
+@media(max-width:700px){
+  .site-shell{position:relative}
+  .topbar{padding-right:76px}
+  .topbar .build-tag{display:none}
+  .danz-radio.danz-radio-docked{position:absolute;top:21px;bottom:auto;right:16px;z-index:20}
+  .danz-radio-docked .danz-radio-tab{border-color:transparent;background:none;box-shadow:none}
+  .danz-radio-docked .danz-radio-tab-open>span:first-child{display:grid;color:var(--white)}
+  .topbar{border-bottom:0}
+  .topbar .brand-flower{display:none}
+  .danz-radio-docked .danz-radio-tab-open{justify-content:center;width:44px;padding:0}
+  .danz-radio-docked .danz-radio-tab-copy,.danz-radio-docked .danz-radio-tab-play{display:none}
+  .yeppo-chat-launcher>span:last-child{display:none}
+  /* Yeppo waits at the end of the page instead of covering the content. */
+  .yeppo.yeppo-available{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 82px);right:16px;animation:none}
+  .yeppo-available .yeppo-chat-launcher{min-width:52px;min-height:52px;padding:4px}
+  .yeppo-available .yeppo-chat-launcher .yeppo-character{width:38px;height:43px}
+  /* Room for Yeppo below the last control of every page. */
+  .site-shell .footer{margin-bottom:64px}
+}
+
+/* Section titles share the home and library voice (25/12). Pages with their own artwork keep theirs. */
+.inner-page>.page-title:not(.passport-title),.account-page>.page-title,.photos-heading .page-title{margin:0 0 26px;font-size:clamp(46px,7vw,92px);font-weight:700;letter-spacing:-.055em;line-height:.95}
+.inner-page:not(.arcade-page):has(>.page-title,>.account-page)>.back{margin-bottom:14px}
+.pwa-install .outline-btn{min-height:46px;padding:0 20px;border-color:#55555a;border-radius:999px;font-size:14px;font-weight:700;letter-spacing:0}
+.inner-page>.page-title:has(+.page-lead){margin-bottom:10px}
+.inner-page>.page-title+.page-lead{margin:0 0 30px;font-size:15px;line-height:1.5;color:#a5a49e}
+@media(max-width:700px){.inner-page>.page-title:first-child{margin-top:-34px}.inner-page:not(.arcade-page):has(>.page-title,>.account-page)>.back{margin-top:-42px}.photos-heading{padding-top:18px}}

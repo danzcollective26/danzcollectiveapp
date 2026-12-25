@@ -1747,6 +1747,21 @@ Primera sugerencia del panel de expertos, pedida con «Sigamos» al aprobar v11.
 | K43 | Podio 3D al terminar | Implementado en `KartPodium3D.tsx`: los tres primeros con su kart real, la crew detrás y confeti. En RETRO 2D o sin 3D se ve el podio plano. Con movimiento reducido es una imagen fija. |
 | K44 | Resultado claro | El titular dice «¡HAS GANADO!» o tu puesto («2.º DE 4»); en DUELO, quién gana. |
 
+## Limpieza de la app (AP01), 25/12/2026
+
+Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propietario el 25/12 («Adelante. Me gusta mucho»).
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| AP01 | Fallos a la vista: textos internos, recuento y numeración de la biblioteca, portadas que faltaban, fecha pasada en DANZPOINTS, título repetido en la tarjeta ARCADANZ, tarjetas estrechas en `/test`, Fotos sin título | Implementado. La tarjeta de TEKNO K.O. usa los luchadores del juego como arte provisional: falta su portada aprobada. |
+| AP02 | «Instalar» y el estado sin conexión pasan a TÚ; el aviso de sin Internet y el de versión nueva siguen en todas las secciones | Implementado. |
+| AP03 | En móvil, un solo botón flotante: el Hilo DANZ espera en la cabecera hasta que suena | Implementado. El menú y el arrastre de Yeppo siguen en la PR 161, sin tocar. |
+| AP04 | Aviso con «Volver» si una pantalla falla | Implementado en `src/ui/ErrorBoundary.tsx`; el error se sigue enviando a Sentry. |
+| AP05 | Bocetos de Inicio y Arcade con el aspecto de LA FUGA | Rechazados por el propietario el 25/12: la app debe ser más seria y el 3D se queda dentro de los juegos. Sustituidos por AP07. |
+| AP06 | MIKE&MONEY en la biblioteca | Al entrar el PR 148, el contador pasa a 10 (11 con ¿Y LAS LLAVES?) y su tarjeta usa una escena del propio juego como arte provisional, sin portada aprobada. |
+| AP07 | Versión seria de Inicio y Arcade, aprobada en imagen el 25/12 | Implementada: Inicio con retrato, próxima noche, música, Fotos, Pasaporte, DANZFLOR y Arcade; biblioteca con un destacado y lista; barra inferior sobria. En móvil, Yeppo espera al final de la página. |
+| AP08 | Mismo estilo en Noches, Música, Tú, Fotos, DANZPOINTS, DANZFLOR y Tu cuenta, aprobado en imagen el 25/12 | Implementado. El pasaporte conserva su título dorado. Sin probar en móvil físico. |
+
 ## BUTANO — plataformas de escaleras y saltos (BU01), 24/12/2026, rama `feature/butano-prueba-jugable`
 - **Petición:** «Haz un juego de este estilo [el de MONTAJE] y usa este que te doy de prota. El de gris», con dos fotos.
 - **Estado:** implementado y probado en navegador, hasta el 25/12 solo en `/test`; ver «Entrada en la biblioteca». Independiente de MONTAJE (MO01, PR 166).

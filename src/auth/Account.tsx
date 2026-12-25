@@ -238,8 +238,7 @@ export default function Account({ focusInstagram = false }: { focusInstagram?: b
   }
 
   return <section className="account-page">
-    <div className="eyebrow">DANZ COLLECTIVE / TU CUENTA</div>
-    <h1 className="page-title">TU<br /><em>CUENTA.</em></h1>
+    <h1 className="page-title">Tu cuenta</h1>
     {authError && <p role="alert" className="account-error">{authError}</p>}
     {!client ? <div className="account-card"><h2>Seguimos preparando las cuentas</h2><p>{configIssue}</p><p>Puedes explorar la app y jugar sin registrarte.</p></div>
       : loading ? <p role="status">Comprobando tu sesión…</p>
