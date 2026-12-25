@@ -7,7 +7,6 @@ import { cancelSectionTransition, transitionSection } from './ui/sectionTransiti
 import LoadingSkeleton from './ui/LoadingSkeleton'
 import MobileBottomNav from './ui/MobileBottomNav'
 import './App.css'
-import './homeVisualReview.css'
 import './arcade/gameSurface.css'
 import './arcade/gameScreen.css'
 import './arcade/arcadeLibrary.css'
@@ -20,8 +19,9 @@ import PwaControls from './pwa/PwaControls'
 import ErrorBoundary from './ui/ErrorBoundary'
 import { captureLaunchPass, PASS_CHANGE_EVENT, PENDING_PASS_KEY, PENDING_PASSES_KEY, readPendingPasses } from './events/pass'
 import { usePendingPassRedemption } from './events/usePendingPassRedemption'
-import NightsAgenda, { NextNightCard, useNights } from './events/NightsAgenda'
+import NightsAgenda, { useNights } from './events/NightsAgenda'
 import TuHub from './ui/TuHub'
+import HomeScreen from './ui/HomeScreen'
 import { useAdminAccess } from './admin/access'
 import type { AdminMfaEnrollment } from './admin/AdminMfa'
 const AdminPanel = lazy(() => import('./admin/AdminPanel'))
@@ -100,7 +100,6 @@ const pages: { id: Page; label: string }[] = [
 const TU_GROUP: Page[] = ['tu', 'pasaporte', 'danzpoints', 'cuenta', 'fotos', 'danzflor', 'admin']
 const navGroup = (page: Page): Page => TU_GROUP.includes(page) ? 'tu' : page
 
-function Arrow() { return <svg aria-hidden="true" className="arrow" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 19 19 5M5 5h14v14" /></svg> }
 const launchPass = captureLaunchPass()
 const testLab = /^\/test\/?$/.test(window.location.pathname)
 function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' | 'collecta' | 'kart' | 'idle' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | null {
@@ -458,47 +457,7 @@ export default function App() {
         {pendingPass && page !== 'danzers' && page !== 'pasaporte' && page !== 'arcade' && <div className="content pending-pass-banner"><span>{pendingPasses.length === 1 ? 'Tienes un pase de evento guardado.' : `Tienes ${pendingPasses.length} pases de evento guardados.`}</span><button className="outline-btn" onClick={() => go('danzers')}>ABRIR MI PASE ↗</button></div>}
         {page === 'inicio' && testLab && <Suspense fallback={<p role="status">Abriendo zona de pruebas…</p>}><TestLab onMike={openMike} onPinball={openPinball} onKart={openKart} onCollecta={openCollecta} onJack={openSnake} onGroove={()=>openGroove(true)} onSeis={openSeis} onClash={openClash} onLibrary={()=>go('arcade')} onYeppo={move=>{markYeppoWelcomeDone();setYeppoEnabled(true);setYeppoDemo(previous=>({id:previous.id+1,move}))}}/></Suspense>}
         {page === 'inicio' && !testLab && (
-          <>
-            <section className="intro content">
-              <div className="eyebrow"><DanzFlower className="eyebrow-flower" /> MUSIC · PEOPLE · CULTURE</div>
-              <h1>VIVE.<br /><em>RECUERDA.</em><br />JUEGA.</h1>
-              <div className="intro-bottom">
-                <p>Tu noche no acaba cuando termina la música.</p>
-                <span>FOTOS · PASAPORTE · ARCADANZ ↓</span>
-              </div>
-            </section>
-
-            <div className="content"><NextNightCard result={nights} onOpen={slug => { const url = new URL(window.location.href); url.searchParams.set('noche', slug); try { window.history.replaceState(window.history.state, '', url) } catch { /* The agenda opens on its list. */ } go('danzers') }}/></div>
-            <section className="danz-home-priority content" aria-label="Descubre DANZ">
-              <button className="feature photo-feature danz-home-photo" onClick={() => go('fotos')}>
-                <span className="feature-top"><span>01 / NUESTRAS NOCHES</span><Arrow /></span>
-                <div className="photo-art" aria-hidden="true"><span>★</span><i/><b>AFTER<br />THE<br />NIGHT</b></div>
-                <span className="feature-bottom"><strong>FOTOS</strong><small>Las noches pasan. Los recuerdos quedan. <span aria-hidden="true">↗</span></small></span>
-              </button>
-
-              <section className="passport-home-section danz-wallet-home" aria-label="Tu pasaporte DANZ">
-                <button className="danz-wallet-link" type="button" onClick={() => go('pasaporte')} aria-label="Abrir mi Pasaporte DANZ y ver mis sellos">
-                  <span className="danz-wallet-stack" aria-hidden="true"><span className="danz-wallet-back-card"/><span className="danz-wallet-front-card"><DanzFlower/><b>DANZ</b><small>PASAPORTE</small></span><span className="danz-wallet-strap"><DanzFlower/></span></span>
-                  <span className="danz-wallet-home-copy"><small>02 / TU CARTERA DE FIESTAS</small><strong>UN PASAPORTE.<br/>TODAS TUS NOCHES.</strong><span>Una fiesta, un sello, un recuerdo. Descubre tu colección DANZ.</span><em>DESCUBRIR MI PASAPORTE <span aria-hidden="true">↗</span></em></span>
-                </button>
-              </section>
-
-              <button className="feature arcade-feature danz-home-arcade" onClick={() => go('arcade')}>
-                <span className="feature-top"><span>03 / PLAY DANZ</span><Arrow /></span>
-                {/* Below the fold on phones: load it when the visitor scrolls towards it. */}<GameCover className="snake-art cable-cover" decorative lazy />
-                <span className="feature-bottom"><strong>ARCADANZ</strong><small>Juega, compite y descubre. <span aria-hidden="true">↗</span></small></span>
-              </button>
-            </section>
-
-            <section className="content lower-section">
-              <div className="section-heading"><span>EL UNIVERSO DANZ</span><span>03 — 05</span></div>
-              <div className="module-grid">
-                <button onClick={() => go('danzers')} className="module"><span>DANZERS <Arrow /></span><small>EVENTOS Y FIESTAS</small></button>
-                <button onClick={() => go('danzin')} className="module"><span>DANZ IN <Arrow /></span><small>MÚSICA Y ARTISTAS</small></button>
-                <button onClick={() => go('danzflor')} className="module"><span>DANZFLOR <Arrow /></span><small>MODA Y COLECCIONES</small></button>
-              </div>
-            </section>
-          </>
+          <HomeScreen artists={collective.artists} nights={nights} go={go} onNight={slug => { const url = new URL(window.location.href); url.searchParams.set('noche', slug); try { window.history.replaceState(window.history.state, '', url) } catch { /* The agenda opens on its list. */ } go('danzers') }}/>
         )}
 
         {/* Se mantiene montada para conservar las fotos al cambiar entre secciones.
@@ -519,9 +478,8 @@ export default function App() {
         {page === 'admin' && <section className="content inner-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><Suspense fallback={<p role="status">Abriendo administración…</p>}><AdminPanel key={auth.user?.id ?? 'guest'} client={auth.client} userId={auth.user?.id ?? null} authLoading={auth.loading} access={admin} setup={adminMfaSetup} onSignIn={() => go('cuenta')} /></Suspense></section>}
 
         {page === 'arcade' && arcadeGame === null && <section className="content inner-page arcade-library" aria-label="Biblioteca ARCADANZ">
-          <header className="arcade-library-heading"><div><span className="eyebrow">DANZ COLLECTIVE / PLAY TOGETHER</span><img src="/brand/arcadanz-wordmark-v2-1086.webp" srcSet="/brand/arcadanz-wordmark-v2-720.webp 720w, /brand/arcadanz-wordmark-v2-1086.webp 1086w" sizes="(max-width: 700px) 80vw, 520px" alt="ARCADANZ" width="2172" height="724"/><h1>TU BIBLIOTECA.</h1><p>Elige una portada. La siguiente partida es tuya.</p></div><span className="arcade-library-count">{String(ARCADE_GAME_COUNT).padStart(2, '0')} <small>JUEGOS DISPONIBLES</small></span></header>
-          <button type="button" className="arcade-library-upcoming" aria-label="DANZ Idle Studio" onClick={openIdle}><img src="/arcade/idle-studio-industrial.webp" alt="Taller creativo de DANZ Idle Studio" width="1200" height="900" loading="lazy"/><div><span className="eyebrow">10 / GESTIÓN · ESTUDIO</span><h2>DANZ IDLE STUDIO</h2><p>Música, moda, vídeo y el sello. Monta tu estudio y hazlo crecer.</p><b>JUGAR ↗</b></div></button>
-          <ArcadeChooser onSelect={choice => choice === 'mike' ? openMike() : choice === 'pinball' ? openPinball() : choice === 'clash' ? openClash() : choice === 'seis' ? openSeis() : choice === 'drop' ? openDrop() : choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} />
+          <header className="arcade-library-heading"><h1>Arcade</h1><p>{ARCADE_GAME_COUNT} juegos hechos en casa.</p></header>
+          <ArcadeChooser onSelect={choice => choice === 'idle' ? openIdle() : choice === 'mike' ? openMike() : choice === 'pinball' ? openPinball() : choice === 'clash' ? openClash() : choice === 'seis' ? openSeis() : choice === 'drop' ? openDrop() : choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} />
           <SnakeCompetition key={auth.user?.id??'guest'} competition={competition} onSignIn={()=>go('cuenta')} />
         </section>}
         {page === 'arcade' && arcadeGame === 'collecta' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Collecta…</p>}><CollectaHub controls={collectaControls} onControls={setCollectaControls} onArena={() => openArena()} onSolo={() => openArena('arena-solo')} onChase={openChase} onBack={() => go('arcade')}/></Suspense>}

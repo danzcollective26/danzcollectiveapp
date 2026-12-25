@@ -29,14 +29,17 @@ function DateBadge({ night, muted }: { night: Night; muted?: boolean }) {
 }
 
 /** Home card: the next announced night, or nothing when there is none. */
-export function NextNightCard({ result, onOpen }: { result: NightsResult | null; onOpen: (slug: string) => void }) {
+/** Next night on the home screen. It never claims there is no date while the agenda is loading or unreachable. */
+export function HomeNextNight({ result, onOpen, onAgenda }: { result: NightsResult | null; onOpen: (slug: string) => void; onAgenda: () => void }) {
   const next = result?.status === 'ready' ? result.upcoming.find(n => !n.cancelled) : undefined
-  if (!next) return null
-  return <button type="button" className="next-night" onClick={() => onOpen(next.slug)}>
-    <span className="night-kicker">LA PRÓXIMA NOCHE</span>
-    <span className="next-night-row"><DateBadge night={next}/><span className="next-night-copy"><strong>{next.title}</strong><small>{[nightPlace(next), nightHours(next)].filter(Boolean).join(' · ')}</small></span></span>
-    <span className="next-night-cta">VER LA NOCHE ↗</span>
+  if (next) return <button type="button" className="home-night" onClick={() => onOpen(next.slug)}>
+    <span className="home-night-copy"><small>La próxima noche</small><strong>{next.title}</strong><small>{[nightDay(next), nightPlace(next), nightHours(next)].filter(Boolean).join(' · ')}</small></span>
+    <span className="home-action">Ver noche</span>
   </button>
+  return <div className="home-night">
+    <span className="home-night-copy"><strong>Próxima noche</strong><small>{result?.status === 'ready' ? 'Pronto anunciamos fecha' : 'Consulta la agenda'}</small></span>
+    <button type="button" className="home-action" onClick={onAgenda}>Ver noches</button>
+  </div>
 }
 
 export default function NightsAgenda({ result, onPass, onPhotos }: { result: NightsResult | null; onPass: () => void; onPhotos: () => void }) {

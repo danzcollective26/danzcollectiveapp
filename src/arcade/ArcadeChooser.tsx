@@ -1,10 +1,25 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike'
-/** The cards below plus DANZ Idle Studio, which has its own banner in the library. */
-export const ARCADE_GAME_COUNT = 10
-const YEPPO_DARES: Record<ArcadeChoice, string[]> = {
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'idle'
+const cover = (src: string, width: number, height: number, eager = false) => <img src={src} alt="" width={width} height={height} decoding="async" loading={eager ? undefined : 'lazy'}/>
+/** Library order. The first one is featured; covers are shown whole and exactly as approved. */
+const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[] = [
+  { id: 'snake', name: 'La que has liao, Jack', detail: 'Esquiva, crece y sobrevive.', art: cover('/arcade/jack-approved-mobile.webp', 1086, 1448, true) },
+  { id: 'groove', name: 'Groove Ninja', detail: 'Vinyl Cut y Scratch Session', art: cover('/arcade/groove-ninja-approved-mobile.webp', 1086, 1448, true) },
+  { id: 'kart', name: 'DANZPORTER', detail: 'Carreras, 7 circuitos', art: cover('/arcade/danzporter-cover-v1.webp', 600, 800, true) },
+  { id: 'collecta', name: 'DANZ Collecta', detail: 'Arena y Persecución', art: cover('/arcade/collecta-mobile-v1.webp', 600, 800) },
+  { id: 'seis', name: 'SEIS', detail: 'Cartas', art: cover('/arcade/seis-cover-v1.webp', 800, 1200) },
+  { id: 'drop', name: 'Drop Defense', detail: 'Defensa de la puerta', art: cover('/arcade/drop/3d/cover.webp', 1080, 1440) },
+  { id: 'pinball', name: 'TwoHandsJokano', detail: 'Pinball, mesa El Antro', art: cover('/arcade/twohandsjokano-cover.webp', 1086, 1448) },
+  // Provisional art made with the fighters already in the game: the painted cover is still pending approval.
+  { id: 'clash', name: 'TEKNO K.O.', detail: 'Lucha, 12 del estudio', art: <span className="arcade-clash-art">{cover('/arcade/tekno-ko/juanfranela.webp', 262, 560)}{cover('/arcade/tekno-ko/chicharro.webp', 253, 560)}</span> },
+  // Provisional art: the game's own lobby scene. It has no approved cover yet.
+  { id: 'mike', name: 'MIKE&MONEY', detail: 'Zombis molestos, Mike lo paga todo', art: cover('/arcade/mike-money/lobby-madrid-v4.webp', 780, 1688) },
+  { id: 'idle', name: 'DANZ Idle Studio', detail: 'Monta tu estudio y hazlo crecer', art: cover('/arcade/idle-studio-industrial.webp', 1200, 900) },
+]
+export const ARCADE_GAME_COUNT = GAMES.length
+const YEPPO_DARES: Record<Exclude<ArcadeChoice, 'idle'>, string[]> = {
   mike: ['En MADRID, llega al jefe sin que el zombi de «¿me prestas 5 €?» te quite ni un euro.', 'Guarda el DROP para el jefe y suéltalo cuando te rodeen. Lo compras todo.'],
   clash: ['Gana una ronda golpeando AL BEAT hasta llenar el HYPE. Luego suelta el DROP.', 'Bloquea un barrido agachado y castiga con un agarre. Elegancia de guardarropa.'],
   pinball: ['En EL ANTRO, sube a la cabina y da una vuelta al baño en menos de 4 segundos.', 'Llega a VIP en EL ANTRO sin usar ni un empujón.'],
@@ -29,53 +44,28 @@ function dayNumber() {
 }
 
 export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeChoice) => void }) {
-  const [active, setActive] = useState<ArcadeChoice>('snake')
+  const [active, setActive] = useState<keyof typeof YEPPO_DARES>('snake')
   const [challengeOpen, setChallengeOpen] = useState(false)
   const [challengeIndex, setChallengeIndex] = useState(0)
   const challenge = YEPPO_DARES[active][(dayNumber() + challengeIndex) % YEPPO_DARES[active].length]
+  const [featured, ...rest] = GAMES
   return <div className="arcade-chooser" role="group" aria-label="Elegir juego de ARCADANZ">
-    <button type="button" className="arcade-choice" onClick={() => onSelect('snake')}>
-      <img src="/arcade/jack-approved-mobile.webp" alt="" width="1086" height="1448" decoding="async" />
-      <span className="arcade-choice-copy"><small>01 / ARCADE · SERPIENTE</small><strong>LA QUE HAS LIAO, JACK</strong><span>Esquiva, crece y sobrevive <b>JUGAR ↗</b></span></span>
+    <button type="button" className="arcade-choice arcade-featured" onClick={() => onSelect(featured.id)}>
+      {featured.art}
+      <span className="arcade-choice-copy"><small>Destacado</small><strong>{featured.name}</strong><span>{featured.detail}</span><b>Jugar</b></span>
     </button>
-    <button type="button" className="arcade-choice" onClick={() => onSelect('groove')}>
-      <img src="/arcade/groove-ninja-approved-mobile.webp" alt="" width="1086" height="1448" decoding="async" />
-      <span className="arcade-choice-copy"><small>02 / ARCADE · MÚSICA</small><strong>GROOVE NINJA</strong><span>Vinyl Cut + Scratch Session <b>JUGAR ↗</b></span></span>
-    </button>
-    <button type="button" className="arcade-choice" onClick={() => onSelect('kart')}>
-      <img src="/arcade/danzporter-cover-v1.webp" alt="" width="600" height="800" decoding="async" />
-      <span className="arcade-choice-copy"><small>03 / RACING · 7 CIRCUITOS</small><strong>DANZPORTER</strong><span>Derrapa. Suelta. Desaparece. <b>SALIR A PISTA ↗</b></span></span>
-    </button>
-    <button type="button" className="arcade-choice" onClick={() => onSelect('collecta')}>
-      <img src="/arcade/collecta-mobile-v1.webp" alt="" width="600" height="800" decoding="async" loading="lazy" />
-      <span className="arcade-choice-copy"><small>04 / SEGURIDAD · BETA LOCAL</small><strong>DANZ COLLECTA</strong><span>Arena + Persecución <b>ELEGIR MODO ↗</b></span></span>
-    </button>
-    <button type="button" className="arcade-choice" onClick={() => onSelect('seis')}>
-      <img src="/arcade/seis-cover-v1.webp" alt="" width="800" height="1200" decoding="async"/>
-      <span className="arcade-choice-copy"><small>05 / ARCADE · CARTAS</small><strong>SEIS</strong><span>(de la mañana, qué jaleo) <b>JUGAR ↗</b></span></span>
-    </button>
-    <button type="button" className="arcade-choice" onClick={() => onSelect('drop')}>
-      <img src="/arcade/drop/3d/cover.webp" alt="" width="1080" height="1440" decoding="async" loading="lazy" />
-      <span className="arcade-choice-copy"><small>06 / TOWER DEFENSE · BETA</small><strong>DROP DEFENSE</strong><span>La culpa es de Mike <b>ABRIR PUERTAS ↗</b></span></span>
-    </button>
-    <button type="button" className="arcade-choice" onClick={() => onSelect('pinball')}>
-      <img src="/arcade/twohandsjokano-cover.webp" alt="" width="1086" height="1448" decoding="async" loading="lazy" />
-      <span className="arcade-choice-copy"><small>07 / PINBALL · LAS SALAS</small><strong>TwoHandsJokano</strong><span>Mesa 1: El Antro <b>JUGAR ↗</b></span></span>
-    </button>
-    <button type="button" className="arcade-choice arcade-choice-clash" onClick={() => onSelect('clash')}>
-      {/* Provisional art made with the fighters already in the game: the painted cover is still pending approval. */}
-      <span className="arcade-clash-art" aria-hidden="true"><img src="/arcade/tekno-ko/juanfranela.webp" alt="" decoding="async" loading="lazy" /><b>VS</b><img src="/arcade/tekno-ko/chicharro.webp" alt="" decoding="async" loading="lazy" /></span>
-      <span className="arcade-choice-copy"><small>08 / LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>
-    </button>
-    <button type="button" className="arcade-choice arcade-choice-mike" onClick={() => onSelect('mike')}>
-      {/* Provisional art: the game's own lobby scene. It has no approved cover yet. */}
-      <img src="/arcade/mike-money/lobby-madrid-v4.webp" alt="" width="780" height="1688" decoding="async" loading="lazy" />
-      <span className="arcade-choice-copy"><small>09 / SHOOTER · PRUEBA</small><strong>MIKE&amp;MONEY</strong><span>Zombis molestos, Mike lo paga todo <b>JUGAR ↗</b></span></span>
-    </button>
+    <h2 className="arcade-list-title">Todos los juegos</h2>
+    <div className="arcade-list">
+      {rest.map(game => <button type="button" key={game.id} className={`arcade-choice arcade-choice-${game.id}`} onClick={() => onSelect(game.id)}>
+        <span className="arcade-thumb">{game.art}</span>
+        <span className="arcade-choice-copy"><strong>{game.name}</strong><span>{game.detail}</span></span>
+        <b>Jugar</b>
+      </button>)}
+    </div>
     <div className="arcade-yeppo-challenge">
-      <div><strong>🌸 YEPPO CHALLENGE</strong><span>Un reto extra para darle salsa a la partida. No modifica puntos ni rankings.</span></div>
-      <button type="button" aria-expanded={challengeOpen} onClick={() => setChallengeOpen(value => !value)}>{challengeOpen ? 'OCULTAR' : 'PONME UN RETO ↗'}</button>
-      {challengeOpen && <div className="arcade-yeppo-dare"><div className="arcade-challenge-games" role="group" aria-label="Juego del reto de Yeppo"><button type="button" aria-pressed={active==='snake'} onClick={()=>setActive('snake')}>JACK</button><button type="button" aria-pressed={active==='groove'} onClick={()=>setActive('groove')}>GROOVE NINJA</button><button type="button" aria-pressed={active==='kart'} onClick={()=>setActive('kart')}>DANZPORTER</button><button type="button" aria-pressed={active==='collecta'} onClick={()=>setActive('collecta')}>DANZ COLLECTA</button><button type="button" aria-pressed={active==='seis'} onClick={()=>setActive('seis')}>SEIS</button></div><p role="status">{challenge}</p><button type="button" onClick={() => setChallengeIndex(index => index + 1)}>OTRO RETO ↻</button><small>Reto voluntario de Yeppo: todavía no registra cumplimiento ni concede premios.</small></div>}
+      <div><strong>Reto de Yeppo</strong><span>Un reto extra. No cambia puntos ni clasificaciones.</span></div>
+      <button type="button" aria-expanded={challengeOpen} onClick={() => setChallengeOpen(value => !value)}>{challengeOpen ? 'Ocultar' : 'Ver reto'}</button>
+      {challengeOpen && <div className="arcade-yeppo-dare"><div className="arcade-challenge-games" role="group" aria-label="Juego del reto de Yeppo"><button type="button" aria-pressed={active==='snake'} onClick={()=>setActive('snake')}>JACK</button><button type="button" aria-pressed={active==='groove'} onClick={()=>setActive('groove')}>GROOVE NINJA</button><button type="button" aria-pressed={active==='kart'} onClick={()=>setActive('kart')}>DANZPORTER</button><button type="button" aria-pressed={active==='collecta'} onClick={()=>setActive('collecta')}>DANZ COLLECTA</button><button type="button" aria-pressed={active==='seis'} onClick={()=>setActive('seis')}>SEIS</button></div><p role="status">{challenge}</p><button type="button" onClick={() => setChallengeIndex(index => index + 1)}>Otro reto</button><small>Reto voluntario de Yeppo: todavía no registra cumplimiento ni concede premios.</small></div>}
     </div>
   </div>
 }

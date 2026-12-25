@@ -15,7 +15,7 @@ async function withNights(page: Page, rows: unknown[] | 'missing') {
 test('Inicio shows the next night and opens its page in Noches', async ({ page }) => {
   await withNights(page, [night])
   await page.goto('/')
-  const card = page.getByRole('button', { name: /LA PRÓXIMA NOCHE/ })
+  const card = page.getByRole('button', { name: /LA PRÓXIMA NOCHE/i })
   await expect(card).toContainText('Noche de prueba')
   await card.click()
   await expect(page).toHaveURL(/seccion=danzers.*noche=noche-de-prueba|noche=noche-de-prueba.*seccion=danzers/)
@@ -31,7 +31,7 @@ test('Inicio shows the next night and opens its page in Noches', async ({ page }
 test('Noches without the table yet shows a calm empty state and keeps the passport', async ({ page }) => {
   await withNights(page, 'missing')
   await page.goto('/')
-  await expect(page.getByRole('button', { name: /LA PRÓXIMA NOCHE/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /LA PRÓXIMA NOCHE/i })).toHaveCount(0)
   await navigateSection(page, 'NOCHES')
   await expectSectionActive(page, 'NOCHES')
   await expect(page.getByText('Pronto anunciamos la próxima noche.')).toBeVisible()

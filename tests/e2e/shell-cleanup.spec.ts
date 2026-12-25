@@ -14,19 +14,18 @@ test('a screen that fails shows a way back and the rest of the app keeps working
   await expect(notice.getByRole('button', { name: 'VOLVER A CARGAR' })).toBeVisible()
   await notice.getByRole('button', { name: 'VOLVER AL INICIO' }).click()
   await expect(notice).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: /VIVE/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /VIVE/i })).toBeVisible()
 })
 
-test('the library counts every entry, numbers them once and shows no internal text', async ({ page }) => {
+test('the library features one game, lists the rest and shows no internal text', async ({ page }) => {
   await page.goto('/?seccion=arcade')
   const library = page.getByLabel('Biblioteca ARCADANZ')
-  const entries = library.locator('.arcade-choice, .arcade-library-upcoming')
+  const entries = library.locator('.arcade-choice')
   await expect(entries).toHaveCount(10)
-  await expect(library.locator('.arcade-library-count')).toContainText('10')
+  await expect(library.locator('.arcade-featured')).toHaveCount(1)
+  await expect(library.locator('.arcade-library-heading')).toContainText('10 juegos')
   await expect(library).not.toContainText('src/')
   await expect(library).not.toContainText('repositorio')
-  const numbers = await library.locator('.arcade-choice small:first-child, .arcade-library-upcoming .eyebrow').allTextContents()
-  expect(numbers.map(text => text.slice(0, 2)).sort()).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'])
   for (const entry of await entries.all()) {
     const cover = entry.locator('img').first()
     await cover.scrollIntoViewIfNeeded()
@@ -47,4 +46,21 @@ test('installation lives in Tú and phones keep a single floating button', async
   await page.goto('/?seccion=tu')
   await expect(page.getByRole('button', { name: 'INSTALAR DANZ' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
+test('home leads with the portrait and the next night, and Yeppo does not cover it on phones', async ({ page, isMobile }) => {
+  await page.goto('/')
+  const hero = page.locator('.home-hero-photo')
+  await expect.poll(() => hero.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  await expect(page.getByRole('button', { name: 'Ver noches', exact: true })).toBeInViewport()
+  await expect(page.locator('.home-artists button')).toHaveCount(4)
+  if (isMobile) {
+    expect((await hero.boundingBox())!.y).toBe(0)
+    await expect(page.getByRole('button', { name: 'Hablar con Yeppo', exact: true })).not.toBeInViewport()
+  }
+  for (const [name, section] of [['Fotos', 'fotos'], ['Pasaporte', 'pasaporte'], ['DANZFLOR', 'danzflor'], ['Arcade Juega', 'arcade'], ['Ver artistas', 'musica']]) {
+    await page.goto('/')
+    await page.getByRole('main').getByRole('button', { name: new RegExp(name) }).first().click()
+    await expect(page).toHaveURL(new RegExp(`seccion=${section}`))
+  }
 })

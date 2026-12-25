@@ -1755,5 +1755,6 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Pendiente de prueba en m
 | AP02 | «Instalar» y el estado sin conexión pasan a TÚ; el aviso de sin Internet y el de versión nueva siguen en todas las secciones | Implementado. |
 | AP03 | En móvil, un solo botón flotante: el Hilo DANZ espera en la cabecera hasta que suena | Implementado. El menú y el arrastre de Yeppo siguen en la PR 161, sin tocar. |
 | AP04 | Aviso con «Volver» si una pantalla falla | Implementado en `src/ui/ErrorBoundary.tsx`; el error se sigue enviando a Sentry. |
-| AP05 | Bocetos de Inicio y Arcade con el aspecto de LA FUGA | Rechazados por el propietario el 25/12: la app debe ser más seria y el 3D se queda dentro de los juegos. Hay una propuesta sobria pendiente de su opinión. |
+| AP05 | Bocetos de Inicio y Arcade con el aspecto de LA FUGA | Rechazados por el propietario el 25/12: la app debe ser más seria y el 3D se queda dentro de los juegos. Sustituidos por AP07. |
 | AP06 | MIKE&MONEY en la biblioteca | Al entrar el PR 148, el contador pasa a 10 y su tarjeta usa una escena del propio juego como arte provisional, sin portada aprobada. |
+| AP07 | Versión seria de Inicio y Arcade, aprobada en imagen el 25/12 | Implementada: Inicio con retrato, próxima noche, música, Fotos, Pasaporte, DANZFLOR y Arcade; biblioteca con un destacado y lista; barra inferior sobria. En móvil, Yeppo espera al final de la página. Falta que el propietario la pruebe en su móvil. |

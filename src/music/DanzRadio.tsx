@@ -85,7 +85,7 @@ export default function DanzRadio({arcadeActive=false}:{arcadeActive?:boolean}){
    {!arcadeActive&&(minimized?
      <div className="danz-radio-tab">
        <button type="button" className="danz-radio-tab-open" onClick={()=>setMinimized(false)} aria-label="Abrir hilo musical">
-         <span aria-hidden="true">♫</span><span className="danz-radio-tab-copy"><strong>{available?current.title:'HILO DANZ'}</strong><small>{playing?'SONANDO':available?'EN PAUSA':`${DANZ_TRACKS.length} TEMAS · ${checking?'COMPROBANDO':'ELIGE OTRO'}`}</small></span>
+         <span aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span className="danz-radio-tab-copy"><strong>{available?current.title:'HILO DANZ'}</strong><small>{playing?'SONANDO':available?'EN PAUSA':`${DANZ_TRACKS.length} TEMAS · ${checking?'COMPROBANDO':'ELIGE OTRO'}`}</small></span>
        </button>
        {available&&<button type="button" className="danz-radio-tab-play" onClick={toggle} aria-label={playing?'Pausar música':'Reproducir música'}>{playing?'Ⅱ':'▶'}</button>}
      </div>:
