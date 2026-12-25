@@ -21,7 +21,7 @@ test('Kart opens from the library, drives, pauses and returns',async({page})=>{
   await expect(game).toHaveAttribute('data-elapsed',paused!)
   await game.getByRole('button',{name:'Salir de DANZPORTER',exact:true}).click()
   await expect(page.getByRole('region',{name:'Biblioteca ARCADANZ',exact:true})).toBeVisible()
-  await expect(page.getByRole('button',{name:/03 \/ RACING · 7 CIRCUITOS DANZPORTER/})).toBeVisible()
+  await expect(page.getByRole('button',{name:/DANZPORTER/i})).toBeVisible()
 })
 test('Kart local duel exposes opposed, independent sticks and clears on rotation',async({page})=>{
   await page.setViewportSize({width:390,height:844})

@@ -116,7 +116,7 @@ test(`${entry}: embedded login escapes a sandbox that forbids top navigation bef
   await expect(browser).toHaveURL(new RegExp(`${supabaseHost}/auth/v1/authorize`))
   expect(authorizations).toBe(1)
   await expect(page).toHaveURL(new URL('/', baseURL).href)
-  await expect(frame.getByRole('heading', { name: 'TU CUENTA.', exact: true })).toBeVisible()
+  await expect(frame.getByRole('heading', { name: 'Tu cuenta', exact: true })).toBeVisible()
   expect(await frame.locator('body').evaluate(() => localStorage.getItem('danz-pending-event-pass'))).toBe('ABCD1234EFGH5678IJKL9012')
   await browser.close()
 })

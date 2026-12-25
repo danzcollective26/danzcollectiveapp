@@ -19,6 +19,8 @@ export default function DanzRadio({arcadeActive=false}:{arcadeActive?:boolean}){
  // The radio never opens across the page by default; a small edge tab is sufficient.
  const [minimized,setMinimized]=useState(()=>readBool(HIDDEN,true))
  const [queue,setQueue]=useState(false)
+ // Until something has played, phones show the tab in the header instead of floating over the page.
+ const [started,setStarted]=useState(false)
  const [notice,setNotice]=useState(false)
  const [muted,setMuted]=useState(false)
  const [position,setPosition]=useState(0)
@@ -72,18 +74,18 @@ export default function DanzRadio({arcadeActive=false}:{arcadeActive?:boolean}){
   setOn(value=>!value);setError('')
  }
  const seek=(value:number)=>{const audio=audioRef.current;if(audio&&Number.isFinite(audio.duration)&&audio.duration>0){resumeAt.current=value;if(current.protectedId&&!musicAccess.freshSource()){musicAccess.prepare();return}audio.currentTime=value;setPosition(value)}}
- return <aside className={`danz-radio${minimized?' danz-radio-mini':''}${arcadeActive?' danz-radio-suspended':''}`} aria-label="Hilo musical DANZ">
+ return <aside className={`danz-radio${minimized?` danz-radio-mini${started?'':' danz-radio-docked'}`:''}${arcadeActive?' danz-radio-suspended':''}`} aria-label="Hilo musical DANZ">
    {/* Persistent audio element avoids restarting songs when the panel is collapsed or Arcade opens. */}
    <audio ref={audioRef} src={source} preload="none" muted={muted} controlsList="nodownload noremoteplayback"
      onTimeUpdate={e=>{if(!current.protectedId||(musicAccess.status==='ready'&&e.currentTarget.readyState>0)){resumeAt.current=e.currentTarget.currentTime;setPosition(e.currentTarget.currentTime)}}}
      onLoadedMetadata={e=>{setDuration(e.currentTarget.duration);if(current.protectedId&&resumeAt.current>0)e.currentTarget.currentTime=Math.min(resumeAt.current,e.currentTarget.duration-.05)}}
      onEnded={()=>choose(index+1)}
-     onPause={()=>setPlaying(false)} onPlay={()=>setPlaying(true)}
+     onPause={()=>setPlaying(false)} onPlay={()=>{setPlaying(true);setStarted(true)}}
      onError={()=>{if(available&&(!current.protectedId||musicAccess.status==='ready')){setOn(false);setError('Este archivo no se puede reproducir.')}}} />
    {!arcadeActive&&(minimized?
      <div className="danz-radio-tab">
        <button type="button" className="danz-radio-tab-open" onClick={()=>setMinimized(false)} aria-label="Abrir hilo musical">
-         <span aria-hidden="true">♫</span><span className="danz-radio-tab-copy"><strong>{available?current.title:'HILO DANZ'}</strong><small>{playing?'SONANDO':available?'EN PAUSA':`${DANZ_TRACKS.length} TEMAS · ${checking?'COMPROBANDO':'ELIGE OTRO'}`}</small></span>
+         <span aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span className="danz-radio-tab-copy"><strong>{available?current.title:'HILO DANZ'}</strong><small>{playing?'SONANDO':available?'EN PAUSA':`${DANZ_TRACKS.length} TEMAS · ${checking?'COMPROBANDO':'ELIGE OTRO'}`}</small></span>
        </button>
        {available&&<button type="button" className="danz-radio-tab-play" onClick={toggle} aria-label={playing?'Pausar música':'Reproducir música'}>{playing?'Ⅱ':'▶'}</button>}
      </div>:

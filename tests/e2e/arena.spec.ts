@@ -38,8 +38,10 @@ test('keyboard movement, live timer, self-elimination and next round work end to
   await page.keyboard.down('d')
   await expect.poll(() => page.locator('.arena-game').getAttribute('data-p1')).not.toBe('1,1')
   await page.keyboard.up('d')
+  // A disc lives 2.5 s: on a slow runner it can be gone before the next look, so the page itself takes note.
+  await page.locator('.arena-game').evaluate(el => { const seen = () => { if (el.getAttribute('data-bombs') === '1') document.body.dataset.discSeen = 'true' }; new MutationObserver(seen).observe(el, { attributes: true, attributeFilter: ['data-bombs'] }) })
   await page.keyboard.press('f')
-  await expect(page.locator('.arena-game')).toHaveAttribute('data-bombs', '1')
+  await expect(page.locator('body')).toHaveAttribute('data-disc-seen', 'true')
   await expect.poll(async () => Number(await page.locator('.arena-game').getAttribute('data-elapsed'))).toBeGreaterThan(1000)
   await expect(page.locator('.arena-game')).toHaveAttribute('data-phase', 'round-over', { timeout: 7000 })
   await expect(page.getByLabel('Victorias del jugador 2')).toHaveText('1/3')

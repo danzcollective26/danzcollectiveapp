@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { prepareOffline, type OfflinePreparation } from './offline'
 import './PwaControls.css'
 
@@ -8,7 +9,11 @@ const isPreviewHost = () => window.location.hostname.endsWith('.vercel.app') && 
 const productionUrl = 'https://danzcollectiveapp.vercel.app/'
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 
-export default function PwaControls({ quiet = false }: { quiet?: boolean }) {
+/**
+ * Connection and update notices stay under the header. Installation and offline status live only
+ * where `slot` points (the Tú page), so they no longer take the best part of every screen.
+ */
+export default function PwaControls({ quiet = false, slot = null }: { quiet?: boolean; slot?: HTMLElement | null }) {
   const [online, setOnline] = useState(navigator.onLine)
   const [installed, setInstalled] = useState(standalone)
   const [canInstall, setCanInstall] = useState(false)
@@ -76,9 +81,10 @@ export default function PwaControls({ quiet = false }: { quiet?: boolean }) {
     } catch { setError('Abre las instrucciones para instalar DANZ desde el menú de tu navegador.'); setOpen('install') }
     finally { setBusy(false) }
   }
-  return <aside className={`content pwa-tools${quiet ? ' pwa-quiet' : ''}`} aria-label="DANZ en tu móvil">
+  return <aside className={`content pwa-tools${quiet || !update ? ' pwa-quiet' : ''}`} aria-label="DANZ en tu móvil">
     {!online && <p className="pwa-offline" role="status">Sin conexión. {offlineState === 'ready' ? 'ARCADANZ y los álbumes guardados en este navegador siguen disponibles.' : 'Puedes seguir jugando a ARCADANZ si ya lo tenías abierto.'} Las cuentas y las galerías privadas necesitan Internet.</p>}
-    {!quiet && <div className="pwa-actions">
+    {!quiet && update && <div className="pwa-actions"><button className="outline-btn" onClick={() => setOpen('update')}>VERSIÓN NUEVA DISPONIBLE</button></div>}
+    {!quiet && slot && createPortal(<section className="pwa-actions pwa-install" aria-label="Instalar DANZ">
       {offlineState === 'preparing' && <span role="status">Preparando ARCADANZ sin conexión…</span>}
       {offlineState === 'ready' && <span>ARCADANZ disponible sin conexión</span>}
       {(offlineState === 'unavailable' || offlineState === 'unsupported') && <div className="pwa-save-status">
@@ -88,8 +94,7 @@ export default function PwaControls({ quiet = false }: { quiet?: boolean }) {
       {!installed && (isPreviewHost()
         ? <a className="outline-btn" href={productionUrl}>ABRIR DANZ PARA INSTALAR ↗</a>
         : <button className="outline-btn" disabled={busy} title={canInstall ? "Instalar directamente en el móvil" : "Abrir opciones de instalación"} onClick={() => { void install() }}>INSTALAR DANZ</button>)}
-      {update && <button className="outline-btn" onClick={() => setOpen('update')}>VERSIÓN NUEVA DISPONIBLE</button>}
-    </div>}
+    </section>, slot)}
     <dialog className="pwa-dialog" ref={dialog} aria-labelledby="pwa-dialog-title" onCancel={() => setOpen(null)} onClose={() => setOpen(null)}>
       <h2 id="pwa-dialog-title">{open === 'update' ? 'Actualiza cuando estés listo.' : 'DANZ en tu pantalla de inicio.'}</h2>
       {open === 'update' ? <><p>La aplicación se recargará. Termina las cargas de fotos y guarda tus cambios antes de continuar.</p><button className="primary-btn" onClick={() => {

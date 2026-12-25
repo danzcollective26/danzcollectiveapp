@@ -11,7 +11,7 @@ test('opening Cuenta from Inicio leaves the login form free of any Yeppo welcome
   })
   await page.goto('/')
   await navigateSection(page, 'CUENTA')
-  await expect(page.getByRole('heading', { name: 'TU CUENTA.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tu cuenta' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Yeppo te presenta DANZ' })).toHaveCount(0)
   await expect(page.locator('.yeppo')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'ENVIAR ENLACE', exact: true })).toBeEnabled()

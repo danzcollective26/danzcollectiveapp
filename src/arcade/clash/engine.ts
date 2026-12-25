@@ -21,17 +21,31 @@ export const HYPE_MAX = 100
 export const HYPE = { hit: 6, beatHit: 12, taken: 4, block: 3 } as const
 export const BODY = { half: 45, stand: 260, crouch: 170 } as const
 const GRAVITY = 1.1
-const PUSH_MIN = 90
-const THROW_RANGE = 150
+const PUSH_MIN = 112
+export const THROW_RANGE = 145
 const BUFFER_FRAMES = 8
 const KNOCKDOWN_FRAMES = 48
+/** Stamina of the guard: blocking spends it and an empty guard breaks into a long stun. */
+export const GUARD_MAX = 100
+const GUARD_REST = 45
+const DIZZY_FRAMES = 52
+/** CORTE: pressing back this few frames before contact leaves the attacker open. */
+export const CUT_WINDOW = 7
+const CUT_REST = 18
+const CUT_PENALTY = 16
+/** Repeating one move back to back makes it slower, weaker and easier to punish. */
+export const STALE_FRAMES = 110
+const STALE_MAX = 5
+const DASH = { tap: 12, forward: 16, back: 18, speed: 2.4, free: 7, safe: 6 } as const
+const CANCEL_FRAMES = 14
+const JUGGLE_MAX = 5
 
 export type PlayerId = 0 | 1
 export type Axis = -1 | 0 | 1
 export interface ClashInput { x: Axis; y: Axis; a: boolean; b: boolean; c: boolean }
 export const NO_INPUT: Readonly<ClashInput> = Object.freeze({ x: 0, y: 0, a: false, b: false, c: false })
 
-export type FighterState = 'idle' | 'walk' | 'crouch' | 'jump' | 'attack' | 'hitstun' | 'blockstun' | 'knockdown' | 'ko' | 'win'
+export type FighterState = 'idle' | 'walk' | 'crouch' | 'jump' | 'attack' | 'hitstun' | 'blockstun' | 'knockdown' | 'ko' | 'win' | 'dash' | 'backdash' | 'dizzy'
 export interface Fighter {
   def: FighterDef['id']
   x: number; y: number; vx: number; vy: number
@@ -53,12 +67,38 @@ export interface Fighter {
   comboDamage: number
   rounds: number
   calm: number
+  guard: number
+  guardRest: number
+  /** What the current attack touched; opens the cancel window. */
+  contact: 'hit' | 'block' | null
+  contactAge: number
+  /** Extra recovery frames of the current attack (repetition or a CORTE). */
+  extra: number
+  /** Repetition level of the current attack, 0 = fresh. */
+  rep: number
+  lastSlot: MoveSlot | null
+  streak: number
+  sinceMove: number
+  /** Attacks started this round; tells two uses of the same move apart. */
+  attacks: number
+  /** Frames holding back, and frames since it was last released. */
+  backAge: number
+  backRest: number
+  /** Direction held when the last button went down, so a combo pressed during the freeze keeps it. */
+  aimX: Axis
+  aimY: Axis
+  tapDir: Axis
+  tapAge: number
+  dash: Axis
+  dashBuffer: number
+  /** Frames left in which throws cannot connect (after getting up or leaving stun). */
+  throwSafe: number
   buffer: { a: number; b: number; c: number }
   prev: ClashInput
 }
-export interface Projectile { owner: PlayerId; x: number; y: number; vx: number; w: number; h: number; life: number; onBeat: boolean }
-export type ClashEventType = 'round' | 'fight' | 'beat' | 'hit' | 'block' | 'armor' | 'throw' | 'super' | 'projectile' | 'clash' | 'whiff' | 'ko' | 'timeup' | 'over' | 'jump' | 'land'
-export interface ClashEvent { type: ClashEventType; player: PlayerId; x: number; y: number; value?: number; onBeat?: boolean; move?: string }
+export interface Projectile { owner: PlayerId; x: number; y: number; vx: number; w: number; h: number; life: number; onBeat: boolean; rep: number }
+export type ClashEventType = 'round' | 'fight' | 'beat' | 'hit' | 'block' | 'armor' | 'throw' | 'super' | 'projectile' | 'clash' | 'whiff' | 'ko' | 'timeup' | 'over' | 'jump' | 'land' | 'cut' | 'break' | 'tech' | 'dash'
+export interface ClashEvent { type: ClashEventType; counter?: boolean; stale?: boolean; player: PlayerId; x: number; y: number; value?: number; onBeat?: boolean; move?: string }
 export interface ClashOptions { p1: FighterDef['id']; p2: FighterDef['id']; training?: boolean }
 export interface ClashState {
   frame: number
@@ -83,7 +123,9 @@ function makeFighter(def: FighterDef['id'], player: PlayerId): Fighter {
   return {
     def, x: player === 0 ? 480 : 920, y: 0, vx: 0, vy: 0, facing: player === 0 ? 1 : -1, hp: FIGHTERS[def].health, hype: 0,
     state: 'idle', frame: 0, stun: 0, move: null, moveHits: 0, moveOnBeat: false, armorUsed: false, airUsed: false, crouchBlock: false,
-    pushVx: 0, pushFrames: 0, combo: 0, comboDamage: 0, rounds: 0, calm: 0, buffer: { a: 0, b: 0, c: 0 }, prev: { ...NO_INPUT },
+    pushVx: 0, pushFrames: 0, combo: 0, comboDamage: 0, rounds: 0, calm: 0,
+    guard: GUARD_MAX, guardRest: 0, contact: null, contactAge: 0, extra: 0, rep: 0, lastSlot: null, streak: 0, sinceMove: STALE_FRAMES, attacks: 0,
+    backAge: 0, backRest: CUT_REST, aimX: 0, aimY: 0, tapDir: 0, tapAge: 99, dash: 0, dashBuffer: 0, throwSafe: 0, buffer: { a: 0, b: 0, c: 0 }, prev: { ...NO_INPUT },
   }
 }
 
@@ -118,6 +160,7 @@ const crouching = (f: Fighter) => f.state === 'crouch' || (f.state === 'blockstu
 
 function invulnerable(f: Fighter) {
   if (f.state === 'knockdown' || f.state === 'ko') return true
+  if (f.state === 'backdash' && f.frame <= DASH.safe) return true
   const move = moveOf(f)
   return Boolean(f.state === 'attack' && move?.invuln && f.frame >= move.invuln[0] && f.frame <= move.invuln[1])
 }
@@ -138,6 +181,11 @@ const overlap = (a: { x0: number; x1: number; y0: number; y1: number }, b: { x0:
 function startMove(state: ClashState, f: Fighter, slot: MoveSlot, player: PlayerId) {
   f.state = 'attack'; f.move = slot; f.frame = 0; f.moveHits = 0; f.armorUsed = false
   f.moveOnBeat = isOnBeat(state.frame)
+  f.streak = f.lastSlot === slot && f.sinceMove < STALE_FRAMES ? f.streak + 1 : 0
+  f.lastSlot = slot; f.sinceMove = 0; f.attacks += 1; f.contact = null; f.contactAge = 0
+  // Three jabs in a row are fair game; any other move is stale from its second use.
+  f.rep = slot === 'super' ? 0 : Math.min(STALE_MAX, Math.max(0, f.streak - (slot === 'jab' ? 2 : 0)))
+  f.extra = f.rep * 3
   if (grounded(f)) f.vx = 0
   if (slot === 'air') f.airUsed = true
   if (slot === 'super') {
@@ -151,29 +199,57 @@ function setIdle(f: Fighter, input: ClashInput) {
 }
 
 function readActions(f: Fighter, input: ClashInput) {
+  if (input.x === -f.facing) {
+    // Tapping back over and over never earns a CORTE: it needs a rest first.
+    f.backAge = f.backAge === 0 && f.backRest < CUT_REST ? 99 : f.backAge + 1
+    f.backRest = 0
+  } else { f.backAge = 0; f.backRest += 1 }
+  f.tapAge += 1
+  if (input.x !== 0 && input.x !== f.prev.x) {
+    if (input.y === 0 && f.tapDir === input.x && f.tapAge <= DASH.tap) { f.dash = input.x; f.dashBuffer = 6 }
+    f.tapDir = input.x; f.tapAge = 0
+  }
+  if ((input.a && !f.prev.a) || (input.b && !f.prev.b)) { f.aimX = input.x; f.aimY = input.y }
   if (input.a && !f.prev.a) f.buffer.a = BUFFER_FRAMES
   if (input.b && !f.prev.b) f.buffer.b = BUFFER_FRAMES
   if (input.c && !f.prev.c) f.buffer.c = BUFFER_FRAMES
 }
 
+function startAction(state: ClashState, f: Fighter, slot: MoveSlot, player: PlayerId) {
+  f.buffer[slot === 'super' ? 'c' : slot === 'special' || slot === 'special2' || slot === 'antiair' ? 'b' : 'a'] = 0
+  startMove(state, f, slot, player)
+  return true
+}
+
 function act(state: ClashState, f: Fighter, opp: Fighter, input: ClashInput, player: PlayerId) {
   const forward = input.x === f.facing
   const airborne = !grounded(f)
-  if (f.buffer.c && f.hype >= HYPE_MAX && !airborne) { f.buffer.c = 0; startMove(state, f, 'super', player); return true }
+  if (f.buffer.c && f.hype >= HYPE_MAX && !airborne) return startAction(state, f, 'super', player)
   if (f.buffer.b && !airborne) {
-    f.buffer.b = 0
-    const mine = state.projectiles.some(p => p.owner === player)
     const slot: MoveSlot = input.y === 1 ? 'antiair' : forward ? 'special2' : 'special'
-    if (slot === 'special' && defOf(f).moves.special.projectile && mine) return false
-    startMove(state, f, slot, player); return true
+    if (slot === 'special' && defOf(f).moves.special.projectile && state.projectiles.some(p => p.owner === player)) { f.buffer.b = 0; return false }
+    return startAction(state, f, slot, player)
   }
   if (f.buffer.a) {
-    f.buffer.a = 0
-    if (airborne) { if (f.airUsed) return false; startMove(state, f, 'air', player); return true }
-    const near = Math.abs(opp.x - f.x) < THROW_RANGE && grounded(opp) && !['hitstun', 'blockstun', 'knockdown', 'ko'].includes(opp.state)
-    startMove(state, f, input.y === 1 ? 'low' : forward && near ? 'throw' : forward ? 'heavy' : 'jab', player)
-    return true
+    if (airborne) { if (f.airUsed) { f.buffer.a = 0; return false } return startAction(state, f, 'air', player) }
+    const near = Math.abs(opp.x - f.x) < THROW_RANGE && grounded(opp) && !['hitstun', 'blockstun', 'knockdown', 'ko', 'dizzy'].includes(opp.state)
+    return startAction(state, f, input.y === 1 ? 'low' : forward && near ? 'throw' : forward ? 'heavy' : 'jab', player)
   }
+  return false
+}
+
+/** Cancel ladder: jab, then heavy or sweep (only if the jab landed), then a special, then the DROP. */
+const RANK: Record<MoveSlot, number> = { jab: 1, low: 2, heavy: 2, special: 3, special2: 3, antiair: 3, super: 4, air: 9, throw: 9 }
+function cancel(state: ClashState, f: Fighter, player: PlayerId) {
+  if (!f.move || !f.contact || f.contactAge > CANCEL_FRAMES || !grounded(f)) return false
+  const rank = RANK[f.move], forward = f.aimX === f.facing, down = f.aimY === 1
+  if (f.buffer.c && f.hype >= HYPE_MAX && rank < 4) return startAction(state, f, 'super', player)
+  if (f.buffer.b && rank < 3) {
+    const slot: MoveSlot = down ? 'antiair' : forward ? 'special2' : 'special'
+    if (defOf(f).moves[slot].level === 'throw' || (slot === 'special' && defOf(f).moves.special.projectile && state.projectiles.some(p => p.owner === player))) return false
+    return startAction(state, f, slot, player)
+  }
+  if (f.buffer.a && rank < 2 && f.contact === 'hit' && (forward || down)) return startAction(state, f, down ? 'low' : 'heavy', player)
   return false
 }
 
@@ -182,26 +258,42 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
   const def = defOf(f)
   if (live) readActions(f, input); else input = NO_INPUT
   f.frame += 1
+  if (f.state !== 'attack') f.sinceMove += 1
+  if (f.contact) f.contactAge += 1
+  if (f.throwSafe > 0) f.throwSafe -= 1
+  if (f.guardRest > 0) f.guardRest -= 1
+  else if (f.state !== 'blockstun' && f.guard < GUARD_MAX) f.guard = Math.min(GUARD_MAX, f.guard + 0.4)
   switch (f.state) {
     case 'hitstun':
       if (f.stun > 0) f.stun -= 1
-      if (f.stun <= 0 && grounded(f)) { f.combo = 0; f.comboDamage = 0; setIdle(f, input) }
+      if (f.stun <= 0 && grounded(f)) { f.combo = 0; f.comboDamage = 0; f.throwSafe = 10; setIdle(f, input) }
       break
+    case 'dizzy':
+      if (--f.stun <= 0) { f.throwSafe = 10; setIdle(f, input) }
+      break
+    case 'dash': case 'backdash': {
+      const back = f.state === 'backdash', length = back ? DASH.back : DASH.forward
+      f.vx = (back ? -f.facing * def.backWalk : f.facing * def.walk) * DASH.speed * (f.frame > length - 5 ? 0.4 : 1)
+      if (!back && f.frame > DASH.free && live && act(state, f, opp, input, player)) break
+      if (f.frame >= length) setIdle(f, input)
+      break
+    }
     case 'blockstun':
-      if (--f.stun <= 0) setIdle(f, input)
+      if (--f.stun <= 0) { f.throwSafe = 6; setIdle(f, input) }
       break
     case 'knockdown':
-      if (f.frame >= KNOCKDOWN_FRAMES && f.hp > 0) { f.combo = 0; f.comboDamage = 0; setIdle(f, input) }
+      if (f.frame >= KNOCKDOWN_FRAMES && f.hp > 0) { f.combo = 0; f.comboDamage = 0; f.throwSafe = 14; setIdle(f, input) }
       break
     case 'attack': {
+      if (live && cancel(state, f, player)) break
       const move = moveOf(f)!
-      const end = moveLength(move)
+      const end = moveLength(move) + f.extra
       if (grounded(f) && move.advance && f.frame <= move.startup + move.active) f.vx = f.facing * move.advance
       else if (grounded(f)) f.vx = 0
       if (move.rise && f.frame === move.startup) { f.vy = move.rise; f.y = Math.max(f.y, 1) }
       if (move.projectile && f.frame === move.startup && !state.projectiles.some(p => p.owner === player)) {
         const p = move.projectile
-        state.projectiles.push({ owner: player, x: f.x + f.facing * 60, y: p.y, vx: f.facing * p.speed, w: p.w, h: p.h, life: p.life, onBeat: f.moveOnBeat })
+        state.projectiles.push({ owner: player, x: f.x + f.facing * 60, y: p.y, vx: f.facing * p.speed, w: p.w, h: p.h, life: p.life, onBeat: f.moveOnBeat, rep: f.rep })
         state.events.push({ type: 'projectile', player, x: f.x, y: p.y })
       }
       if (f.frame > end && grounded(f) && f.move !== 'air') setIdle(f, input)
@@ -211,6 +303,11 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
     default: {
       if (live && act(state, f, opp, input, player)) break
       if (!grounded(f)) break
+      if (live && f.dashBuffer > 0) {
+        f.dashBuffer = 0; f.state = f.dash === f.facing ? 'dash' : 'backdash'; f.frame = 0
+        state.events.push({ type: 'dash', player, x: f.x, y: 0, value: f.dash })
+        break
+      }
       if (live && input.y === -1) {
         f.state = 'jump'; f.frame = 0; f.vy = def.jumpVelocity; f.y = 1; f.vx = input.x * def.jumpSpeed; f.airUsed = false
         state.events.push({ type: 'jump', player, x: f.x, y: 0 })
@@ -223,6 +320,7 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
     }
   }
   for (const key of ['a', 'b', 'c'] as const) if (f.buffer[key] > 0) f.buffer[key] -= 1
+  if (f.dashBuffer > 0) f.dashBuffer -= 1
   f.prev = { ...input }
 }
 
@@ -236,7 +334,7 @@ function physics(state: ClashState, player: PlayerId) {
     f.y = 0; f.vy = 0
     if (f.state === 'hitstun' || (f.state === 'ko')) { if (f.state === 'hitstun') { f.state = 'knockdown'; f.frame = 0 } f.vx = 0 }
     else if (f.state === 'jump' || (f.state === 'attack' && (f.move === 'air' || f.move === 'antiair'))) {
-      if (f.state === 'attack' && f.move === 'antiair' && f.frame <= moveLength(moveOf(f)!)) { f.vx = 0 }
+      if (f.state === 'attack' && f.move === 'antiair' && f.frame <= moveLength(moveOf(f)!) + f.extra) { f.vx = 0 }
       else { f.state = 'idle'; f.frame = 0; f.move = null; f.vx = 0 }
       state.events.push({ type: 'land', player, x: f.x, y: 0 })
     }
@@ -281,11 +379,21 @@ function canBlock(f: Fighter, input: ClashInput, level: MoveData['level']) {
 
 function addHype(f: Fighter, amount: number) { f.hype = Math.min(HYPE_MAX, f.hype + amount) }
 
-function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, onBeat: boolean, defenderInput: ClashInput, isSuper: boolean, fromX: number) {
+function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, onBeat: boolean, defenderInput: ClashInput, isSuper: boolean, fromX: number, rep: number, ranged = false) {
   const attacker = state.fighters[attackerId], defenderId: PlayerId = attackerId === 0 ? 1 : 0, d = state.fighters[defenderId]
   const away = d.x >= fromX ? 1 : -1
+  const fresh = 1 - 0.17 * rep
   if (move.level === 'throw') {
-    const damage = move.damage
+    // Pressing GOLPE at the same moment breaks the grab: both step away unhurt.
+    if (d.buffer.a > 0 || (d.state === 'attack' && d.frame <= 6 && (d.move === 'jab' || d.move === 'throw' || d.move === 'heavy'))) {
+      for (const f of [attacker, d]) { setIdle(f, NO_INPUT); f.buffer.a = 0; f.throwSafe = 20; f.pushFrames = 10 }
+      d.pushVx = away * 9; attacker.pushVx = -away * 9
+      state.hitstop = 6
+      state.events.push({ type: 'tech', player: defenderId, x: (attacker.x + d.x) / 2, y: 170 })
+      return
+    }
+    const damage = Math.round(move.damage * fresh)
+    attacker.contact = 'hit'
     d.hp = Math.max(0, d.hp - damage)
     d.state = 'hitstun'; d.frame = 0; d.stun = move.hitstun; d.vy = 11; d.y = Math.max(1, d.y); d.move = null
     d.pushVx = away * move.push; d.pushFrames = 10
@@ -297,12 +405,31 @@ function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, o
   }
   if (canBlock(d, defenderInput, move.level)) {
     const chip = isSuper ? Math.round(move.damage * 0.15) : 0
+    const cut = !isSuper && d.backAge > 0 && d.backAge <= CUT_WINDOW
     d.hp = Math.max(0, d.hp - chip)
-    d.state = 'blockstun'; d.frame = 0; d.stun = move.blockstun; d.crouchBlock = defenderInput.y === 1; d.vx = 0
-    d.pushVx = away * move.push; d.pushFrames = 8
-    addHype(d, HYPE.block)
-    state.hitstop = Math.max(state.hitstop, isSuper ? 3 : 5)
+    d.state = 'blockstun'; d.frame = 0; d.stun = cut ? 4 : Math.max(4, move.blockstun - rep); d.crouchBlock = defenderInput.y === 1; d.vx = 0
+    state.hitstop = Math.max(state.hitstop, cut ? 9 : isSuper ? 3 : 5)
+    if (cut) {
+      d.backAge = CUT_WINDOW + 1
+      if (!ranged) { attacker.extra += CUT_PENALTY; attacker.contact = null }
+      addHype(d, HYPE.beatHit)
+      state.events.push({ type: 'cut', player: defenderId, x: d.x - away * 40, y: d.y + 170 })
+    } else {
+      if (!ranged) {
+        attacker.contact = 'block'; attacker.contactAge = 0
+        // The blocker holds the ground; whoever attacks a guard is the one pushed away.
+        if ((move.hits ?? 1) === 1) { attacker.pushVx = -away * (Math.abs(move.push) * 0.7 + 1 + rep); attacker.pushFrames = 8 }
+      }
+      d.pushVx = away * Math.abs(move.push) * 0.6; d.pushFrames = 8
+      d.guard -= (4 + move.damage * 0.15) * fresh; d.guardRest = GUARD_REST
+      addHype(d, HYPE.block)
+    }
     state.events.push({ type: 'block', player: attackerId, x: d.x - away * 30, y: d.y + 150, value: chip })
+    if (d.guard <= 0) {
+      d.guard = GUARD_MAX; d.state = 'dizzy'; d.frame = 0; d.stun = DIZZY_FRAMES
+      state.hitstop = 14
+      state.events.push({ type: 'break', player: attackerId, x: d.x, y: d.y + 200 })
+    }
     return
   }
   const dMove = moveOf(d)
@@ -314,17 +441,20 @@ function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, o
     return
   }
   const scale = Math.max(0.4, 1 - 0.1 * d.combo)
-  const damage = Math.round(move.damage * scale)
+  // Catching the rival in the middle of an attack hurts more and holds longer.
+  const counter = d.state === 'attack' && !d.contact
+  const damage = Math.round(move.damage * scale * fresh * (counter ? 1.2 : 1))
+  if (!ranged) { attacker.contact = 'hit'; attacker.contactAge = 0 }
   d.hp = Math.max(0, d.hp - damage)
   d.combo += 1; d.comboDamage += damage
-  d.state = 'hitstun'; d.frame = 0; d.stun = move.hitstun; d.move = null; d.vx = 0
+  d.state = 'hitstun'; d.frame = 0; d.stun = Math.max(6, move.hitstun - rep * 2 + (counter ? 6 : 0)); d.move = null; d.vx = 0
   if (move.launch || !grounded(d)) { d.vy = move.launch ?? 7; d.y = Math.max(d.y, 1) }
   else if (move.knockdown) { d.vy = 8; d.y = 1 }
   d.pushVx = away * move.push; d.pushFrames = 8
   if (!isSuper) addHype(attacker, onBeat ? HYPE.beatHit : HYPE.hit)
   addHype(d, HYPE.taken)
-  state.hitstop = Math.max(state.hitstop, isSuper ? 4 : 7)
-  state.events.push({ type: 'hit', player: attackerId, x: d.x - away * 20, y: d.y + 150, value: damage, onBeat: onBeat && !isSuper })
+  state.hitstop = Math.max(state.hitstop, isSuper ? 4 : Math.min(12, 5 + Math.round(damage / 18)) + (counter ? 2 : 0))
+  state.events.push({ type: 'hit', player: attackerId, x: d.x - away * 20, y: d.y + 150, value: damage, onBeat: onBeat && !isSuper, counter, stale: rep > 0 })
 }
 
 function resolveAttacks(state: ClashState, inputs: [ClashInput, ClashInput]) {
@@ -339,15 +469,15 @@ function resolveAttacks(state: ClashState, inputs: [ClashInput, ClashInput]) {
     const total = move.hits ?? 1
     const index = Math.min(total - 1, Math.floor((activeFrame - 1) / (move.active / total)))
     if (index < f.moveHits) continue
-    if (invulnerable(d)) continue
+    if (invulnerable(d) || (f.move !== 'super' && d.combo >= JUGGLE_MAX && !grounded(d))) continue
     if (move.level === 'throw') {
-      const ok = Math.abs(d.x - f.x) < THROW_RANGE && grounded(d) && ['idle', 'walk', 'crouch', 'attack'].includes(d.state)
+      const ok = Math.abs(d.x - f.x) < THROW_RANGE && grounded(d) && d.throwSafe <= 0 && ['idle', 'walk', 'crouch', 'attack', 'dash', 'backdash', 'dizzy'].includes(d.state)
       if (!ok) continue
     } else if (!overlap(hitbox(f, move), hurtbox(d))) continue
     f.moveHits = index + 1
     const isSuper = f.move === 'super'
     // Both contacts of a trade are queued so neither fighter gets priority by array order.
-    hits.push(() => applyContact(state, player, move, f.moveOnBeat, inputs[player === 0 ? 1 : 0], isSuper, f.x))
+    hits.push(() => applyContact(state, player, move, f.moveOnBeat, inputs[player === 0 ? 1 : 0], isSuper, f.x, f.rep))
   }
   hits.forEach(hit => hit())
 }
@@ -367,7 +497,7 @@ function updateProjectiles(state: ClashState, inputs: [ClashInput, ClashInput]) 
     if (!overlap(box, hurtbox(target))) continue
     p.life = 0
     const move = defOf(state.fighters[p.owner]).moves.special
-    applyContact(state, p.owner, move, p.onBeat, inputs[targetId], false, p.x - p.vx * 10)
+    applyContact(state, p.owner, move, p.onBeat, inputs[targetId], false, p.x - p.vx * 10, p.rep, true)
   }
   state.projectiles = state.projectiles.filter(p => p.life > 0 && p.x > 0 && p.x < STAGE.width)
 }

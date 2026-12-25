@@ -13,7 +13,7 @@ async function navigateToAccount(page: Page) {
   const mobile = page.getByRole('navigation', { name: 'Navegación principal móvil' })
   const bar = await mobile.isVisible() ? mobile : page.getByRole('navigation', { name: 'Navegación principal' })
   await bar.getByRole('button', { name: 'TÚ', exact: true }).click()
-  await page.getByRole('region', { name: 'Tú', exact: true }).getByRole('button', { name: /^MI CUENTA/ }).click()
+  await page.getByRole('region', { name: 'Tú', exact: true }).getByRole('button', { name: /^Mi cuenta/ }).click()
 }
 async function account(page: Page) {
   await page.goto('/')

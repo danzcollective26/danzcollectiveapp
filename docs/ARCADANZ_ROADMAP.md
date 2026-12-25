@@ -334,6 +334,46 @@ PR 152 publicado en `main` el 20/12 con las migraciones de claxon y fantasmas ap
 - **Vibración** en Android para golpes, charcos, ondas, salida perfecta, turbos y victoria; interruptor VIBRACIÓN en AJUSTES (solo si el navegador la admite). Nunca en DUELO.
 - Pruebas: `npm test` 437/437, build, Playwright kart, kart-camera y menús 45/45. Sin prueba en teléfono físico, sin medir FPS ni vibración real.
 
+## TEKNO K.O. — rehecho por completo, 24/12 y 25/12 (PR 172, aprobada por el propietario el 25/12)
+
+Petición: analizar cada juego por separado y rehacerlo si se le puede dar «una revolución de verdad a nivel gráfico o de jugabilidad». Se mantienen los 12 personajes, sus nombres y el motor determinista.
+
+- **Qué fallaba** (medido, 72 combates por estrategia contra DIFÍCIL): repetir FUERTE ganaba el 72 %, repetir GOLPE el 65 % y el gancho antiaéreo el 67 %. Los luchadores eran un retrato recortado y el marcador chocaba con el cartel y la pausa.
+- **Combate**: barra de GUARDIA que se rompe si solo bloqueas; CORTE (atrás justo antes del impacto) que deja vendido al rival; ¡A LA CONTRA! si pillas al otro atacando; carrera y paso atrás con doble toque; escape de agarres; encadenados GOLPE, FUERTE o BARRIDO, ESPECIAL, DROP. Repetir el mismo golpe («MUY VISTO») hace menos daño y deja más vendido.
+- **CPU**: bloquea lo que ve con retardo humano, aprende si repites, castiga los fallos y remata encadenados. Repetir cualquiera de las ocho estrategias pierde siempre contra DIFÍCIL (0 de 72 cada una). En FÁCIL sigue funcionando y en NORMAL gana sobre todo el salto con golpe (63 %).
+- **Equilibrio**: cada luchador gana entre el 40 y el 60 % de sus combates CPU contra CPU en NORMAL y DIFÍCIL.
+- **Gráficos**: las 72 poses dibujadas de la PR 147, deformadas en malla para respirar, encajar golpes, caer y levantarse; borde de luz por jugador, estelas, reflejos, cámara que acerca y aleja, dos escenarios con capas de profundidad (LA PISTA y EL ESTUDIO). La resolución baja sola si el móvil no llega.
+- **Marcador y mandos**: vida con rastro de daño, guardia y HYPE; pausa abajo en el centro; botones mayores en vertical. Arreglado: el joystick salía como un círculo negro al entrar directo al juego.
+- **Sonido**: base techno a 120 BPM sintetizada, a compás del motor.
+- Pruebas: build, `npm test` 514/514, Playwright clash 9/9 y PWA; auditoría emulada en Pixel 7 vertical y horizontal sin desbordes ni errores. Sin prueba en teléfono físico. El navegador de pruebas no tiene GPU (unos 29 FPS dibujando por software tras bajar la resolución, frente a 59 de la versión anterior), así que la fluidez real está por comprobar.
+
+### Segunda ronda, 24/12 (misma PR 172)
+
+Petición: que el juego «se vea así», en referencia al 3D de LA FUGA y DANZ Collecta, dejando si acaso un modo arcade retro dentro. Se repasó por áreas (arte, desarrollo, diseño de lucha, aprendizaje, uso en móvil y retención); esto es lo elegido y hecho:
+
+- **3D**: LA NOCHE, EL ESTUDIO y LA PUERTA (nuevo, la entrada del club bajo la lluvia) son locales en 3D con focos, público, reflejos y sombras. Los luchadores siguen siendo los dibujados, iluminados por píxel con los colores del local. La cámara gira en DROP y K.O.
+- **RETRO**: opción ASPECTO en el menú, con el escenario plano anterior a 270 líneas. Si el navegador no da WebGL o lo pierde, entra solo el escenario plano sin pixelar.
+- **ARCADE** (modo por defecto): los otros 11 seguidos, 4 en fácil, 4 en normal y 3 en difícil, con MONOLITO de jefe en LA PUERTA (LEÓNIDAS si juegas con MONOLITO). Perder no quita el sitio y suma una continuación; cada luchador guarda su escalera en el dispositivo y su estrella al completarla.
+- **ENTRENAMIENTO**: seis lecciones que solo pasan si el golpe entra de verdad, comprobadas con los 12; sparring que ataca despacio.
+- **CPU NORMAL**: reconoce a quien abusa del salto con golpe, que pasa de ganar el 63 % al 15 % (72 combates). DIFÍCIL sigue en 0 % para las ocho estrategias.
+- **Equilibrio**: retocados cinco luchadores; los 12 quedan entre el 42 y el 58 %. El encadenado GOLPE + FUERTE ahora también sale con COSA NOSTRA.
+- **Menú**: primero modo y luchador, ajustes después y botón de empezar siempre a mano.
+- Pruebas: build, `npm test` 519/519, Playwright clash 12/12 y PWA 16/16. Sin teléfono físico; el navegador de pruebas dibuja el 3D por software, así que la fluidez real está por comprobar.
+- Para después: ver `docs/BANCO_DE_IDEAS.md`.
+
+### Tercera ronda, 25/12 (misma PR 172)
+
+Petición: «Sigamos». Se siguió con las propuestas del 24/12 en su orden; que sean estas lo decidió Claude.
+
+- **Luchadores en 3D**: los 12 modelados por código (`cast3d.ts`, entre 12.000 y 16.000 triángulos cada uno, un esqueleto común de 18 huesos) con su ropa y objetos. Brazos y piernas se calculan desde manos y pies (`rig3d.ts`), con los mismos tiempos de golpe que el dibujo. Capa, abrigo y coleta se mueven con el cuerpo. Los dibujos quedan en RETRO, en las caras y en la presentación del combate.
+- **Menú**: la pareja elegida sale en 3D. Sin GPU es una imagen fija; sin WebGL vuelve el dibujo.
+- **Finales**: uno por luchador al completar el ARCADE, en su local, y se pueden volver a ver desde el menú.
+- **RETO DEL DÍA**: luchador, rival, local y una de seis reglas salen de la fecha del dispositivo, iguales para todos y sin servidor. Hasta tres estrellas, racha de días y resultado para compartir. Se guarda solo en el dispositivo (`danz-clash-daily-v1`).
+- **Tras la captura del propietario (25/12, «se siente cutre», tomada de la versión publicada)**: los objetos de especiales, proyectiles y DROP pasan de dibujo plano a 3D (`objects3d.ts`); puños y pies paran en el cuerpo del rival y quien cae ya no lo atraviesa; títulos en Anton, porque Android no tiene Impact; el rótulo DANZ de LA NOCHE queda libre del marcador.
+- El motor de combate, la CPU y el equilibrio no cambian.
+- Si el móvil no llega se bajan resolución, sombras, reflejos y estelas, en ese orden.
+- Pruebas: build, `npm test` 526/526, Playwright clash 18/18 y PWA 16/16. Sin teléfono físico: la fluidez real sigue por comprobar.
+
 ## ¿Y LAS LLAVES? (nombre interno BUTANO) — plataformas de escaleras y saltos, 24/12
 
 Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de protagonista, personaje nuevo dibujado a partir de las fotos del propietario. Desde el 25/12 el arte es de píxel propio, estilo recreativa de los 80. Código en `src/arcade/butano/`, abierta desde la biblioteca, `/test` y `?seccion=arcade&juego=witzmi`. El 25/12 el propietario elige el nombre «¿Y LAS LLAVES?»; también aprueba la portada nueva (`portada-y-las-llaves-v1.webp`). Detalle, pruebas y pendientes en el registro (BU01).
