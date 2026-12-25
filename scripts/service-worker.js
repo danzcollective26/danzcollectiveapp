@@ -27,6 +27,7 @@ async function staticResponse(path) {
     : /\.jpe?g$/.test(path) ? !mime.includes('image/jpeg')
     : path.endsWith('.webp') ? !mime.includes('image/webp')
     : path.endsWith('.svg') ? !mime.includes('image/svg+xml')
+    : path.endsWith('.woff2') ? !mime.includes('font/woff2')
     : !/json|manifest/.test(mime)) throw new Error('Unexpected application file type')
   return response
 }

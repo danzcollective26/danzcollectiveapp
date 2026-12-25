@@ -10,7 +10,7 @@ export type StationConfig = {
   playable: boolean
   startsUnlocked: boolean
   maxLevel: number
-  /** Coste de pasar del nivel L al L+1: baseCost × L. Crece en cada nivel. */
+  /** Base del coste de subir: ver levelCost (0,4 × base × L × 1,05^(L−1)). */
   baseCost: number
   payout: number
   payoutPerLevel: number
@@ -35,7 +35,7 @@ export const IDLE_CONFIG: IdleConfig = {
   currency: {
     id: "loops",
     name: "Loops",
-    disclaimer: "Moneda ficticia de prototipo. Sin valor real y sin canje.",
+    disclaimer: "Loops: moneda del juego. Sin valor real y sin canje.",
   },
   hiddenProduction: "paused",
   minimumJobMs: 1400,
@@ -55,7 +55,7 @@ export const IDLE_CONFIG: IdleConfig = {
       payout: 8,
       payoutPerLevel: 4,
       durationMs: 5200,
-      durationCutMs: 200,
+      durationCutMs: 97,
       unlock: [],
       x: 454,
       y: 700,
@@ -73,8 +73,8 @@ export const IDLE_CONFIG: IdleConfig = {
       payout: 12,
       payoutPerLevel: 5,
       durationMs: 4200,
-      durationCutMs: 200,
-      unlock: [{ type: "level", stationId: "music", level: 8 }],
+      durationCutMs: 72,
+      unlock: [{ type: "level", stationId: "music", level: 6 }],
       x: 200,
       y: 520,
       job: { id: "pattern", verb: "Cortar" },
@@ -91,8 +91,8 @@ export const IDLE_CONFIG: IdleConfig = {
       payout: 16,
       payoutPerLevel: 6,
       durationMs: 4800,
-      durationCutMs: 200,
-      unlock: [{ type: "level", stationId: "fashion", level: 8 }],
+      durationCutMs: 87,
+      unlock: [{ type: "level", stationId: "fashion", level: 6 }],
       x: 1180,
       y: 520,
       job: { id: "cut", verb: "Diseñar" },
@@ -109,8 +109,8 @@ export const IDLE_CONFIG: IdleConfig = {
       payout: 20,
       payoutPerLevel: 7,
       durationMs: 5200,
-      durationCutMs: 200,
-      unlock: [{ type: "level", stationId: "video", level: 8 }],
+      durationCutMs: 97,
+      unlock: [{ type: "level", stationId: "video", level: 6 }],
       x: 760,
       y: 340,
       job: { id: "print", verb: "Vender" },
@@ -127,8 +127,8 @@ export const IDLE_CONFIG: IdleConfig = {
       payout: 24,
       payoutPerLevel: 8,
       durationMs: 5400,
-      durationCutMs: 200,
-      unlock: [{ type: "level", stationId: "print", level: 8 }],
+      durationCutMs: 103,
+      unlock: [{ type: "level", stationId: "print", level: 6 }],
       x: 520,
       y: 860,
       job: { id: "sign", verb: "Firmar" },
@@ -155,7 +155,7 @@ export const IDLE_CONFIG: IdleConfig = {
       id: "cocina",
       name: "Cocina",
       kicker: "Office",
-      summary: "Un rincón. Ocho niveles y una taza. Pepe dice que con eso basta.",
+      summary: "Un rincón. Ocho niveles y una taza. Sol dice que con eso basta.",
       playable: true,
       startsUnlocked: false,
       maxLevel: 8,
@@ -173,7 +173,7 @@ export const IDLE_CONFIG: IdleConfig = {
       id: "sala",
       name: "Sala",
       kicker: "Rincón",
-      summary: "Diez niveles. Un sofá, una pista y una consola. Vero dice que con eso se puede invitar a alguien.",
+      summary: "Diez niveles. Un sofá, una pista y una consola. Taro ya ha elegido su sitio en el sofá.",
       playable: true,
       startsUnlocked: false,
       maxLevel: 10,

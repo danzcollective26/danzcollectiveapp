@@ -25,16 +25,19 @@ test('each library launch opens a viewport menu and requests native fullscreen f
 test('classic selectors wrap with keys, swipe and retain garage changes across menu pages',async({page})=>{
  await page.setViewportSize({width:320,height:568})
  await page.goto('/test?seccion=arcade&juego=kart')
- const mode=page.getByRole('group',{name:'Modo de DANZPORTER',exact:true}).locator('.reel-card')
- await mode.press('ArrowLeft')
- await expect(page.locator('.kart-game')).toHaveAttribute('data-mode','duel')
- const box=(await mode.boundingBox())!
+ // DANZPORTER uses the shared lobby; its garage keeps the classic carousels inside the panel.
+ await menuTab(page,'GARAJE')
+ const chassis=page.getByRole('group',{name:'CHASIS',exact:true}).locator('.reel-card')
+ await chassis.press('ArrowLeft')
+ await expect(page.locator('.kart-game')).not.toHaveAttribute('data-build',/^club:/)
+ await chassis.scrollIntoViewIfNeeded();const box=(await chassis.boundingBox())!
  await page.mouse.move(box.x+box.width*.8,box.y+box.height*.6);await page.mouse.down();await page.mouse.move(box.x+box.width*.2,box.y+box.height*.6);await page.mouse.up()
- await expect(page.locator('.kart-game')).toHaveAttribute('data-mode','race')
- await menuTab(page,'GARAJE');await selectReel(page,'CHASIS','SPRINT')
+ await expect(page.locator('.kart-game')).toHaveAttribute('data-build',/^club:/)
+ await selectReel(page,'CHASIS','SPRINT')
  await menuTab(page,'CÓMO JUGAR');await expect(page.locator('.menu-help')).toContainText('BOXES')
  await menuTab(page,'GARAJE');await expect(page.getByRole('group',{name:'CHASIS',exact:true})).toContainText('SPRINT')
  await expect(page.locator('.kart-game')).toHaveAttribute('data-build','sprint:street')
+ await page.keyboard.press('Escape');await expect(page.locator('.lobby-sheet')).toHaveCount(0)
  await page.getByRole('button',{name:'Salir de DANZPORTER',exact:true}).click()
  await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })

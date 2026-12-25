@@ -1,19 +1,21 @@
 import { DEFAULT_BUILD, VENUES, normalizeBuild, type KartBuild, type VenueId } from './garage.ts'
 export type KartQuality = 'auto' | 'lite' | 'high' | 'flat'
-export type KartCamera = 'follow' | 'track' | 'cockpit'
-export type KartPreferences = { quality:KartQuality; camera:KartCamera; sound:boolean; livery:number;autoThrottle:boolean;builds:[KartBuild,KartBuild];venue:VenueId }
+export type KartCamera = 'follow' | 'track' | 'cockpit' | 'chase'
+export type KartPreferences = { quality:KartQuality; camera:KartCamera; sound:boolean; music:boolean; livery:number;autoThrottle:boolean;builds:[KartBuild,KartBuild];venue:VenueId;reverse:boolean;items:boolean;vibration:boolean }
 export const KART_PREFERENCES_KEY='danzporter-preferences-v3'
 export const KART_LIVERIES=[{name:'LIMA CLUB',color:'#d9fa69'},{name:'CREW ROSÉ',color:'#f595b7'},{name:'PETROL RUN',color:'#82dadd'},{name:'COPPER RS',color:'#edb56f'}] as const
-export const DEFAULT_KART_PREFERENCES:KartPreferences={quality:'auto',camera:'follow',sound:true,livery:0,autoThrottle:false,venue:'harbor',builds:[{...DEFAULT_BUILD},{...DEFAULT_BUILD,color:'#82dadd'}]}
+export const DEFAULT_KART_PREFERENCES:KartPreferences={quality:'auto',camera:'follow',sound:true,music:true,livery:0,autoThrottle:false,venue:'harbor',reverse:false,items:true,vibration:true,builds:[{...DEFAULT_BUILD},{...DEFAULT_BUILD,color:'#82dadd'}]}
+/** A brand-new player on a touch screen starts with automatic gas (one thumb less); anyone can switch it off. */
+const touchFirst=()=>{try{return typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(pointer: fine)').matches}catch{return false}}
 export function readKartPreferences():KartPreferences{
   try{
     const current=localStorage.getItem(KART_PREFERENCES_KEY),legacy=current===null?localStorage.getItem('danz-kart-preferences-v2'):null,v=JSON.parse(current??legacy??'null')
     const livery=Number.isInteger(v?.livery)&&v.livery>=0&&v.livery<4?v.livery:0
     const first={...DEFAULT_BUILD,color:legacy?KART_LIVERIES[livery].color:DEFAULT_BUILD.color}
     return {
-      quality:['auto','lite','high','flat'].includes(v?.quality)?v.quality:'auto',camera:['follow','track','cockpit'].includes(v?.camera)?v.camera:'follow',
-      sound:typeof v?.sound==='boolean'?v.sound:true,livery,autoThrottle:v?.autoThrottle===true,
-      venue:VENUES.some(x=>x.id===v?.venue)?v.venue:'harbor',
+      quality:['auto','lite','high','flat'].includes(v?.quality)?v.quality:'auto',camera:['follow','track','cockpit','chase'].includes(v?.camera)?v.camera:'follow',
+      sound:typeof v?.sound==='boolean'?v.sound:true,music:v?.music!==false,livery,autoThrottle:typeof v?.autoThrottle==='boolean'?v.autoThrottle:v===null&&touchFirst(),
+      venue:VENUES.some(x=>x.id===v?.venue)?v.venue:'harbor',reverse:v?.reverse===true,items:v?.items!==false,vibration:v?.vibration!==false,
       builds:[normalizeBuild(v?.builds?.[0],first),normalizeBuild(v?.builds?.[1],legacy?{...DEFAULT_BUILD,color:KART_LIVERIES[(livery+1)%4].color}:DEFAULT_KART_PREFERENCES.builds[1])],
     }
   }catch{return {...DEFAULT_KART_PREFERENCES,builds:[{...DEFAULT_BUILD},{...DEFAULT_KART_PREFERENCES.builds[1]}]}}

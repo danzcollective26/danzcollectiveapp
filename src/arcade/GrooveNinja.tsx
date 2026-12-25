@@ -5,137 +5,164 @@ import SelectionReel from './SelectionReel'
 import { useMusicAccess } from '../music/useMusicAccess'
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { GrooveAudio } from './GrooveAudio'
-import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, SCRATCH_PATTERNS, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, saveGrooveRecord, scratchGroove, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
+import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, GROOVE_DROP, GROOVE_MEDALS, grooveDrop, grooveMedal, SCRATCH_PATTERNS, scratchNextFirst, scratchWarmup, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, saveGrooveRecord, swipeGroove, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_ARROWS, SWIPE_NAMES, SWIPE_RECEPTOR_Y, PAD_SPEED, type SwipeDirection, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
 import { GrooveMusic, GROOVE_MUSIC_CHOICES, GROOVE_MUSIC_KEY, grooveSong, readGrooveMusic, type GrooveMusicStatus } from './grooveMusic'
 import { useGameScreen } from './useGameScreen'
 import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from './groovePreferences'
 import GrooveCalibration from './GrooveCalibration'
+import ScratchTutorial, { scratchTutorialSeen } from './ScratchTutorial'
 import './groove.css'
 
 const Vinyl = memo(function Vinyl({ layer, radius = 56, special = 'normal' }: { layer: number; radius?: number; special?: GrooveSpecial }) {
-  // G3D-A: every vinyl except gold and ice uses the Blender-rendered grooved body; labels stay drawn per layer.
-  const rendered = special !== 'gold' && special !== 'freeze'
+  // G3D-B: full Blender-rendered records (grooves, glossy rim, coloured label with the DANZ flower). Used when WebGL is unavailable.
+  const sprite = special === 'gold' ? 'gold' : special === 'freeze' ? 'ice' : `v${layer}`
   return <g transform={`scale(${radius / 56})`}>
-    <circle cy="3" r="57" fill="#030303" stroke="#000" strokeWidth="2"/>
-    {rendered ? <><image href="/arcade/groove/vinyl-body.webp" x="-56" y="-56" width="112" height="112"/><circle r="56" fill="none" stroke="#77776c" strokeWidth={special === 'normal' ? 1.2 : 3}/></>
-      : <circle r="56" fill={special === 'gold' ? 'url(#gn-brass)' : '#214556'} stroke={special === 'gold' ? '#fff0a5' : '#adf7ff'} strokeWidth={3}/>}
-    {special === 'gold' && <circle r="49" fill="none" stroke="#fff0b0" strokeWidth="2" strokeDasharray="3 7"/>}
-    {special === 'freeze' && <path d="M0-49V49M-42-24 42 24M-42 24 42-24" stroke="#a6faff" strokeWidth="2" opacity=".8"/>}
-    {special === 'combo' && <><circle r="51" fill="none" stroke="#ffe69a" strokeWidth="5" strokeDasharray="12 5"/><text y="-29" textAnchor="middle" fill="#fff0ad" fontSize="22" fontWeight="900">×2</text></>}
-    {special === 'split' && <><path d="M-44-26 44 26M-44 26 44-26" stroke="#9af5d0" strokeWidth="5"/><circle r="51" fill="none" stroke="#9af5d0" strokeWidth="3"/></>}
-    {!rendered && Array.from({ length: 12 }, (_, i) => <circle key={i} r={29 + i * 2.1} fill="none" stroke={i % 3 ? '#99999a' : '#dedaca'} strokeOpacity={i % 3 ? '.2' : '.32'} strokeWidth=".65"/>)}
-    <path d="M-52-18A55 55 0 0 1 30-46L15-24A28 28 0 0 0-27-9Z" fill="url(#gn-reflection)" opacity={rendered ? .4 : 1}/>
-    <path d="M52 18A55 55 0 0 1-30 46L-15 24A28 28 0 0 0 27 9Z" fill="#b7c9d2" opacity=".14"/>
-    <circle r="26" fill={special === 'gold' ? '#ffe18b' : special === 'freeze' ? '#95f0ff' : GROOVE_COLORS[layer]} stroke="#fff2c0" strokeOpacity=".7"/>
-    <circle r="23" fill="url(#gn-label)"/><circle r="19" fill="none" stroke="#1b1814" strokeOpacity=".45" strokeWidth=".7"/>
-    <path d="M-14-14A20 20 0 0 1 14-14M-14 14A20 20 0 0 0 14 14" fill="none" stroke="#211913" strokeWidth="1.5"/>
-    <circle r="13" fill="#1a1718"/><image href="/brand/danz-flower.svg" x="-9" y="-9" width="18" height="18"/>
-    <circle r="2.6" fill="#d5be91" stroke="#080808" strokeWidth="1"/>
+    <image href={`/arcade/groove/cut/vinyl-${sprite}.webp`} x="-58" y="-58" width="116" height="116"/>
+    <SpecialMark special={special}/>
   </g>
 })
+/** Markings of the special records, drawn over the vinyl (SVG sprite or the 3D record underneath). */
+function SpecialMark({ special }: { special?: GrooveSpecial }) {
+  return <>
+    {special === 'freeze' && <path d="M0-49V49M-42-24 42 24M-42 24 42-24" stroke="#e9fdff" strokeWidth="2.5" opacity=".7"/>}
+    {special === 'combo' && <><circle r="53" fill="none" stroke="#ffe69a" strokeWidth="5" strokeDasharray="12 5"/><text y="-30" textAnchor="middle" fill="#fff0ad" stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize="22" fontWeight="900">×2</text></>}
+    {special === 'split' && <><path d="M-44-26 44 26M-44 26 44-26" stroke="#f3c46a" strokeWidth="5"/><circle r="53" fill="none" stroke="#f3c46a" strokeWidth="3"/></>}
+  </>
+}
 function DirectionCue({ disc, game }: { disc: GrooveDisc; game: GrooveState }) {
   if (disc.special !== 'arrow') return null
   const cue = disc.direction ? GROOVE_DIRECTIONS[disc.direction] : null
   const next = disc.sequence === game.cutSequence?.id && disc.step === game.cutSequence?.next
   return <g className="gn-direction-cue" data-next={next}>
     <title>{`Disco ${(disc.step ?? 0) + 1}: cortar hacia ${cue?.label ?? 'la flecha'}${next ? ', siguiente' : ''}`}</title>
-    <circle r="60" fill="none" stroke={next ? '#e8ff93' : '#fff2cc'} strokeWidth={next ? 5 : 2} strokeDasharray={next ? undefined : '4 6'}/>
+    <circle r="60" fill="none" stroke={next ? '#ffd27a' : '#fff2cc'} strokeWidth={next ? 5 : 2} strokeDasharray={next ? undefined : '4 6'}/>
     <g transform={`rotate(${cue?.angle ?? (disc.axis === 'x' ? 0 : 90)})`}>
       <path d="M-35 0H35M16-18 35 0 16 18" fill="none" stroke="#151b18" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round"/>
       <path d="M-35 0H35M16-18 35 0 16 18" fill="none" stroke="#fff4d0" strokeWidth="7" strokeLinejoin="round" strokeLinecap="round"/>
     </g>
-    {disc.step !== undefined && <g transform="translate(-43 -43)"><circle r="19" fill={next ? '#e8ff93' : '#e9debf'} stroke="#15211b" strokeWidth="3"/><text y="7" textAnchor="middle" fill="#15211b" fontSize="23" fontWeight="900">{disc.step + 1}</text></g>}
+    {disc.step !== undefined && <g transform="translate(-43 -43)"><circle r="19" fill={next ? '#ffd27a' : '#e9debf'} stroke="#2a1206" strokeWidth="3"/><text y="7" textAnchor="middle" fill="#2a1206" fontSize="23" fontWeight="900">{disc.step + 1}</text></g>}
   </g>
 }
-/** Guitar-Hero style lane: notes travel right-to-left into a fixed hit line, three beats of look-ahead. */
-const LANE_LEFT = -215, LANE_RIGHT = 215, HIT_X = -150
-function ScratchHighway({ game }: { game: GrooveState }) {
-  const scratch = game.scratch!
-  const pattern = SCRATCH_PATTERNS[scratch.pattern]
-  // Three beats keep quarter-beat runs (~60 px apart) readable without notes touching.
-  const pxPerMs = (LANE_RIGHT - HIT_X) / (game.beatMs * 3)
-  const after = SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)]
-  const firstBeat = Math.ceil((game.elapsed - (HIT_X - LANE_LEFT) / pxPerMs) / game.beatMs)
-  const beats = Array.from({ length: 6 }, (_, i) => (firstBeat + i) * game.beatMs).map(time => HIT_X + (time - game.elapsed) * pxPerMs).filter(x => x >= LANE_LEFT && x <= LANE_RIGHT)
-  return <g className="gn-highway" data-next={after.name}>
-    <rect x={LANE_LEFT} y="240" width={LANE_RIGHT - LANE_LEFT} height="44" rx="10" fill="#150f0c" stroke="#6b5539" strokeWidth="2"/>
-    {beats.map(x => <path key={Math.round(x * 10)} d={`M${x} 246v32`} stroke="#6b5539" strokeWidth="2" opacity=".7"/>)}
-    <rect x={HIT_X - scratch.window * pxPerMs} y="242" width={scratch.window * 2 * pxPerMs} height="40" fill="#e8c06c" opacity=".2"/>
-    <path d={`M${HIT_X} 236v52`} stroke="#fff" strokeWidth="4"/>
-    {pattern.steps.map((note, i) => {
-      const x = HIT_X + (scratch.firstAt + scratchOffset(game, note.offset) - game.elapsed) * pxPerMs
-      if (x < LANE_LEFT - 30 || x > LANE_RIGHT + 30) return null
-      const done = i < scratch.turns, current = i === scratch.turns, width = note.distance > 60 ? 50 : 32
-      return <g key={i} transform={`translate(${x} 262)`} opacity={done ? .45 : 1}>
-        <rect x={-width / 2} y="-14" width={width} height="28" rx="14" fill={done ? '#304626' : current ? '#ffacd1' : '#f6cb76'} stroke="#151b18" strokeWidth="2"/>
-        <text y="7" textAnchor="middle" fill="#151b18" fontSize="19" fontWeight="900">{done ? '✓' : note.direction > 0 ? '→' : '←'}</text>
-      </g>
-    })}
+/** Scratch Session as an arcade dance pad: arrows climb to the marker row and you swipe their way on the pulse. */
+const ARROW_ROT: Record<SwipeDirection, number> = { up: 0, right: 90, down: 180, left: 270 }
+function PadArrow({ dir, size = 1, fill, outline = '#2a1206', ghost = false }: { dir: SwipeDirection; size?: number; fill: string; outline?: string; ghost?: boolean }) {
+  const d = 'M0-40L36-4H16V38H-16V-4H-36Z'
+  return <g transform={`rotate(${ARROW_ROT[dir]}) scale(${size})`}>
+    {ghost ? <path d={d} fill="#2a1206" fillOpacity=".55" stroke={fill} strokeWidth="5" strokeLinejoin="round"/>
+      : <><path d={d} fill={outline} stroke={outline} strokeWidth="12" strokeLinejoin="round" transform="translate(0 4)"/><path d={d} fill={fill} stroke={outline} strokeWidth="6" strokeLinejoin="round"/><path d="M0-30L22-8H8V-2" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/></>}
   </g>
 }
-function ScratchDeck({ game }: { game: GrooveState }) {
+function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: boolean; solid?: boolean }) {
   const scratch = game.scratch
-  if (!scratch) return null
+  if (!scratch) {
+    // Between phrases the markers stay put and breathe with the beat, like a pad that is always on the floor.
+    if (game.mode !== 'scratch' || game.status === 'ready' || game.status === 'over' || game.status === 'complete' || solid) return null
+    const idle = calm ? 0 : Math.pow(1 - (game.elapsed % game.beatMs) / game.beatMs, 3)
+    return <g className="gn-pad-idle" pointerEvents="none">{SWIPE_DIRECTIONS.map(dir => <g key={dir} className="gn-receptor" transform={`translate(${SWIPE_COLUMNS[dir]} ${SWIPE_RECEPTOR_Y}) scale(${1 + idle * .05})`}>
+      <circle r="52" fill="#2a1206" opacity=".35"/><PadArrow dir={dir} size={1.05} fill="#f3d9b0" ghost/></g>)}</g>
+  }
   const pattern = SCRATCH_PATTERNS[scratch.pattern], step = pattern.steps[scratch.turns]
   const target = scratch.firstAt + scratchOffset(game, step.offset)
-  const phase = (game.elapsed % game.beatMs) / game.beatMs
-  const movement = scratch.anchor === null ? 0 : Math.max(0, Math.min(1, (scratch.pointer - scratch.anchor) * step.direction / step.distance))
-  return <g className="gn-scratch" data-turns={scratch.turns} data-pattern={scratch.pattern} data-target={target} data-distance={step.distance} data-direction={step.direction} transform="translate(320 355)">
-    <text y="-237" textAnchor="middle" fill="#f3d193" fontSize="19" fontWeight="900" letterSpacing="2">{pattern.name}</text>
-    <text y="-185" textAnchor="middle" fill={Math.abs(game.elapsed - target) <= scratch.window ? '#d9ff6b' : '#fff3db'} fontSize="44" fontWeight="900">{step.direction > 0 ? '→' : '←'} {step.distance > 60 ? 'LARGO' : 'CORTO'}</text>
-    <text y="-153" textAnchor="middle" fill="#cdbfa7" fontSize="17">{game.elapsed < target - scratch.window ? 'PREPARA · TERMINA EL GESTO EN EL PULSO' : '¡AHORA! SIGUE LA FLECHA'}</text>
-    <circle r="127" fill="#ff789f" opacity=".07"/>
-    <circle r="121" fill="none" stroke="#695445" strokeWidth="9"/>
-    <circle r="121" fill="none" stroke="#efc97f" strokeWidth="9" strokeDasharray={`${(1 - phase) * 760} 760`} opacity={.5 + .5 * (1 - phase)} transform="rotate(-90)"/>
-    <g transform={`rotate(${scratch.pointer * .65})`}><Vinyl layer={1} radius={101}/><path d="M0-96V-66" stroke="#fff4ce" strokeWidth="6" strokeLinecap="round"/></g>
-    <text y="155" textAnchor="middle" fill={game.judgement === 'PERFECTO' ? '#d9ff6b' : '#ffe0a2'} fontSize="22" fontWeight="900">{game.judgement}</text>
-    {/* Block 4: how early or late the last turn was, as in Cytus/Phigros. */}{game.lastTiming !== null && (game.judgement === 'PERFECTO' || game.judgement === 'A TIEMPO') && <text y="178" textAnchor="middle" fill="#cfc6b4" fontSize="13" fontWeight="800">{game.lastTiming > 0 ? '+' : ''}{game.lastTiming} ms</text>}
-    <path d="M-100 124H100" stroke="#493a32" strokeWidth="7"/><path d={`M-100 124H${-100 + movement * 200}`} stroke="#ffacd1" strokeWidth="7"/>
+  // Judging uses elapsed − latency, so arrows land when the player hears the pulse.
+  const now = game.elapsed - game.latency
+  const left = target - now, live = Math.abs(left) <= scratch.window
+  const warmup = scratchWarmup(game)
+  const beatPulse = calm ? 0 : Math.pow(1 - (game.elapsed % game.beatMs) / game.beatMs, 3)
+  const judgementColor = game.judgement === 'PERFECTO' ? '#ffd27a' : game.judgement.startsWith('BIEN') ? '#f3e6c8' : '#e07a52'
+  const color = (dir: SwipeDirection) => ({ left: '#e39a2e', down: '#b5482f', up: '#efe2c0', right: '#8c9a3a' } as const)[dir]
+  return <g className="gn-scratch gn-pad" data-turns={scratch.turns} data-pattern={scratch.pattern} data-target={target} data-dir={step.dir} data-live={live}>
+    <g transform="translate(320 100)">
+      <text y="7" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="22" fontWeight="900" letterSpacing="2">{pattern.name} · {scratch.turns + 1}/{pattern.steps.length}</text>
+      {warmup && <g transform="translate(0 30)"><rect x="-118" y="-13" width="236" height="26" rx="13" fill="#5a2a10" stroke="#c89a4a" strokeWidth="3"/><text y="5" textAnchor="middle" fill="#ffd27a" fontSize="13" fontWeight="900" letterSpacing="1.5">CALENTAMIENTO · SIN PERDER VIDAS</text></g>}
+    </g>
+    {/* receptor row: carved markers that breathe with the beat */}
+    {SWIPE_DIRECTIONS.map(dir => <g key={dir} className="gn-receptor" transform={`translate(${SWIPE_COLUMNS[dir]} ${SWIPE_RECEPTOR_Y}) scale(${1 + beatPulse * .06})`}>
+      {!solid && <><circle r="52" fill="#2a1206" opacity=".35"/>
+      <PadArrow dir={dir} size={1.05} fill={dir === step.dir && live ? '#ffd23f' : '#f3d9b0'} ghost/></>}
+    </g>)}
+    {/* arrows of the phrase still to play, climbing toward the markers */}
     {pattern.steps.map((note, i) => {
-      // Five/six-gesture phrases tighten the cards so they stay inside the cabinet rails.
-      const gap = pattern.steps.length > 4 ? 80 : 100, half = pattern.steps.length > 4 ? 35 : 41
-      const x = (i - (pattern.steps.length - 1) / 2) * gap
-      return <g key={i} transform={`translate(${x} 193)`}><rect x={-half} y="-24" width={half * 2} height="48" rx="8" fill={i < scratch.turns ? '#304626' : i === scratch.turns ? '#7e4f32' : '#201c18'} stroke={i === scratch.turns ? '#ffe0a2' : '#66533c'} strokeWidth="2"/><text y="4" textAnchor="middle" fill={i < scratch.turns ? '#d9ff6b' : '#fff2d2'} fontSize="26" fontWeight="900">{i < scratch.turns ? '✓' : note.direction > 0 ? '→' : '←'}</text><text y="37" textAnchor="middle" fill="#d5c5ad" fontSize="13">{note.distance > 60 ? 'LARGO' : 'CORTO'}</text></g>
+      if (i < scratch.turns) return null
+      const t = scratch.firstAt + scratchOffset(game, note.offset) - now
+      const y = SWIPE_RECEPTOR_Y + t * PAD_SPEED
+      if (y > 800 || y < SWIPE_RECEPTOR_Y - 70) return null
+      const current = i === scratch.turns
+      return <g key={i} className="gn-pad-note" data-current={current} transform={`translate(${SWIPE_COLUMNS[note.dir]} ${y})`} opacity={current ? 1 : .88}>
+        {!solid && <PadArrow dir={note.dir} size={current ? 1.12 : 1} fill={color(note.dir)}/>}
+      </g>
     })}
-    <ScratchHighway game={game}/>
-    <rect x="-215" y="292" width="430" height="22" rx="11" fill="#150f0c" opacity=".85"/>
-    <text y="307" textAnchor="middle" fill="#cdbba2" fontSize="14">{scratch.turns}/{pattern.steps.length} GESTOS · {Math.round(60_000 / game.beatMs)} BPM · DESPUÉS: {SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)].name}</text>
+    {/* the next phrase is already climbing: the pad never goes quiet between phrases */}
+    {!solid && (() => {
+      const lastTarget = scratch.firstAt + scratchOffset(game, pattern.steps.at(-1)!.offset), nextFirst = scratchNextFirst(game, lastTarget)
+      return SCRATCH_PATTERNS[nextScratchPattern(game, game.elapsed, 1)].steps.map((note, i) => {
+        const y = SWIPE_RECEPTOR_Y + (nextFirst + scratchOffset(game, note.offset) - now) * PAD_SPEED
+        return y > 800 ? null : <g key={`n${i}`} className="gn-pad-next" transform={`translate(${SWIPE_COLUMNS[note.dir]} ${y})`} opacity=".88"><PadArrow dir={note.dir} size={1} fill={color(note.dir)}/></g>
+      })
+    })()}
+    {/* reading at the bottom while learning (warm-up phrases); afterwards the lanes stay clear and the lit marker says when */}
+    {warmup && <g transform="translate(320 600)">
+      <text y="-8" textAnchor="middle" fill={live ? '#ffd23f' : '#fff3dc'} stroke="#2a1206" strokeWidth="7" paintOrder="stroke" fontSize={live ? 34 : 24} fontWeight="900">{live ? `¡AHORA! ${SWIPE_ARROWS[step.dir]}` : left > 0 ? 'ESPERA A LA MARCA' : 'TARDE'}</text>
+      <text y="22" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize="18" fontWeight="900" letterSpacing="2">DESLIZA {SWIPE_NAMES[step.dir]}</text>
+    </g>}
+    {game.judgement && <text x="320" y={SWIPE_RECEPTOR_Y + 82} textAnchor="middle" fill={judgementColor} stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="26" fontWeight="900">{game.judgement}</text>}
+    {warmup && <text x="320" y="652" textAnchor="middle" fill="#e0bf92" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="13" fontWeight="800" letterSpacing="1.5">SIGUIENTE: {SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)].name}</text>}
   </g>
+}
+/** Final score counts up from 0 (instant with reduced motion). */
+function CountUp({ value, calm, className }: { value: number; calm: boolean; className: string }) {
+  const [shown, setShown] = useState(calm ? value : 0)
+  useEffect(() => {
+    if (calm) { setShown(value); return }
+    let frame = 0; const start = performance.now()
+    const tick = (now: number) => { const t = Math.min(1, (now - start) / 900); setShown(Math.round(value * (1 - Math.pow(1 - t, 3)))); if (t < 1) frame = requestAnimationFrame(tick) }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value, calm])
+  return <span className={className} aria-label={value.toLocaleString('es-ES')}>{shown.toLocaleString('es-ES')}</span>
+}
+/** Three headline numbers for the result: accuracy, best combo and beat (Vinyl Cut) or perfects (Scratch). */
+function resultStats(game: GrooveState): [string, string][] {
+  const tries = game.hits + game.misses
+  const accuracy = game.mode === 'cut' ? (tries ? Math.round(game.hits / tries * 100) : 0) : (game.scratches + game.misses ? Math.round(game.scratches / (game.scratches + game.misses) * 100) : 0)
+  return [['PRECISIÓN', `${accuracy}%`], ['MEJOR COMBO', `${game.bestCombo}`], game.mode === 'cut' && !game.exactBeat ? ['DORADOS', `${game.golds}`] : game.mode === 'cut' ? ['AL BEAT', `${game.hits ? Math.round(game.onBeats / game.hits * 100) : 0}%`] : ['PERFECTOS', `${game.perfects}`]]
+}
+/** One concrete next target, so the player wants another run. */
+function nextGoal(game: GrooveState) {
+  const [gold, silver, bronze] = GROOVE_MEDALS[game.mode]
+  const missing = (target: number, name: string) => `TE FALTAN ${(target - game.score).toLocaleString('es-ES')} PARA ${name}`
+  if (game.score < bronze) return missing(bronze, 'BRONCE')
+  if (game.score < silver) return missing(silver, 'PLATA')
+  if (game.score < gold) return missing(gold, 'ORO')
+  if (game.mode === 'cut' && game.golds < 3) return 'SIGUIENTE RETO: LOS 3 DORADOS (+750)'
+  return grooveMultiplier(game.bestCombo) < 4 ? 'SIGUIENTE RETO: LLEGA A ×4' : 'SIGUIENTE RETO: SUPERA TU RÉCORD'
+}
+/** Fruit-Ninja style blade: a polygon that tapers from nothing at the tail to full width at the finger. */
+/** Warm blade trails (amber, copper, brass): no cold neon streaks. */
+const TRAIL_COLORS: Record<GrooveWeapon, string> = { katana: '#e8a13a', twin: '#d9824a', needle: '#f0c86a' }
+function blade(points: GroovePoint[], width: number) {
+  if (points.length < 2) return ''
+  const left: string[] = [], right: string[] = []
+  points.forEach((p, i) => {
+    const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)]
+    const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1
+    const w = width * (i / (points.length - 1)) ** .8 / 2
+    left.push(`${(p.x - dy / length * w).toFixed(1)},${(p.y + dx / length * w).toFixed(1)}`)
+    right.push(`${(p.x + dy / length * w).toFixed(1)},${(p.y - dx / length * w).toFixed(1)}`)
+  })
+  const tip = points.at(-1)!, prev = points.at(-2)!, d = Math.hypot(tip.x - prev.x, tip.y - prev.y) || 1
+  const nose = `${(tip.x + (tip.x - prev.x) / d * width * .6).toFixed(1)},${(tip.y + (tip.y - prev.y) / d * width * .6).toFixed(1)}`
+  return `M${left.join('L')}L${nose}L${right.reverse().join('L')}Z`
+}
+/** Blade renders: image size, the point's pixel and the blade's own angle in the picture. */
+const BLADE_SPRITES: Record<GrooveWeapon, { size: [number, number]; tip: [number, number]; angle: number }> = {
+  katana: { size: [220, 121], tip: [217, 4], angle: -27.4 }, twin: { size: [220, 132], tip: [207, 10], angle: -29.9 }, needle: { size: [220, 131], tip: [218, 1], angle: -30.3 },
 }
 const STAGES = ['ABRE LA CABINA', 'SUBE LA MEZCLA', 'SUELTA EL DROP']
 /** G1 crowd: silhouettes behind the flight zone. Energy follows the combo multiplier (1–4); bounce follows the beat. */
-const CROWD = [40, 92, 146, 198, 252, 388, 442, 494, 548, 600]
-function GrooveCrowd({ energy, phase }: { energy: number; phase: number }) {
-  const lift = Math.sin(phase * Math.PI)
-  return <g className="gn-crowd" data-energy={energy} opacity={.55 + energy * .08} pointerEvents="none">
-    {CROWD.map((x, i) => {
-      const raised = i % 4 < energy - 1 || (energy === 4)
-      const bounce = energy > 1 && (i + Math.round(phase * 2)) % 2 === 0 ? lift * (2 + energy * 2) : 0
-      const h = 48 + (i * 7) % 16
-      return <g key={x} transform={`translate(${x} ${666 - bounce})`} fill="#1f1320">
-        <circle cy={-h - 12} r="13"/><rect x="-17" y={-h} width="34" height={h + 6} rx="14"/>
-        {raised && <path d={`M${i % 2 ? 12 : -12} ${-h + 6} ${i % 2 ? 26 : -26} ${-h - 30}`} stroke="#1f1320" strokeWidth="9" strokeLinecap="round"/>}
-      </g>
-    })}
-    {energy >= 3 && <text x="320" y="600" textAnchor="middle" fill="#ff789f" stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize="15" fontWeight="900" letterSpacing="2">{energy === 4 ? '¡LA PISTA ESTÁ ON FIRE!' : '¡EL PÚBLICO SE ANIMA!'}</text>}
-  </g>
-}
-const CabinetDetails = memo(function CabinetDetails() {
-  return <g className="gn-cabinet-details" pointerEvents="none">
-    <path d="M25 88V645M615 88V645" stroke="#0b100f" strokeWidth="15"/>
-    <path d="M25 88V645M615 88V645" stroke="#bc9b65" strokeWidth="2" opacity=".55"/>
-    {[29, 611].map(x => <g key={x}>{Array.from({ length: 23 }, (_, i) => <path key={i} d={`M${x-4} ${130+i*20}h8`} stroke="#8d9279" strokeWidth="3" opacity={i%4 ? '.3' : '.6'}/>)}</g>)}
-    <path d="M43 647H597L610 698H30Z" fill="url(#gn-metal)" stroke="#928363" strokeWidth="2"/>
-    {[65, 115, 165, 475, 525, 575].map(x => <g key={x}><ellipse cx={x} cy="677" rx="15" ry="13" fill="#090e10" stroke="#665c4b" strokeWidth="2"/><path d={`M${x} 666v9`} stroke="#d4c59d" strokeWidth="2"/></g>)}
-    <path d="M215 670H425M215 685H425" stroke="#0a1111" strokeWidth="5"/>
-    <path d="M215 670H292M215 685H371" stroke="#88b9a3" strokeWidth="3"/>
-    <text x="320" y="694" textAnchor="middle" fill="#a5a68e" fontSize="9" letterSpacing="4">DANZ / ANALOG SERIES</text>
-  </g>
-})
 
 export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () => void; autoEnter?: boolean }) {
   const [musicId, setMusicId] = useState(readGrooveMusic)
-  const [game, setGame] = useState(() => initialGroove(27, 'cut', 'katana', grooveSong(musicId)?.bpm, readGroovePreferences().latency))
+  const [game, setGame] = useState(() => initialGroove(27, 'cut', 'katana', grooveSong(musicId)?.bpm, readGroovePreferences().latency, !grooveSong(musicId)))
   const song = grooveSong(musicId)
   const musicAccess = useMusicAccess(song?.id)
   const [musicStatus, setMusicStatus] = useState<GrooveMusicStatus>('idle')
@@ -147,18 +174,38 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const [muted, setMuted] = useState(() => { try { return localStorage.getItem('danz-groove-muted') === 'true' } catch { return false } })
   const [audioIssue, setAudioIssue] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
+  const [tutorialOpen, setTutorialOpen] = useState(false)
   const [preferences, setPreferences] = useState(readGroovePreferences)
+  // Keyboard players see the 1–4 plates under plain records; on touch they are hidden (CSS) to keep the board clean.
+  const [keysUsed, setKeysUsed] = useState(false)
   const [reducedMotion] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
   const calm = reducedMotion || preferences.effects === 'lite'
   const [optionsOpen, setOptionsOpen] = useState(false)
   const options = useRef<HTMLDivElement>(null), optionsButton = useRef<HTMLButtonElement>(null)
   const sound = useRef<GrooveAudio | null>(null)
   const board = useRef<SVGSVGElement>(null)
-  const gesture = useRef<{ id: number; point: GroovePoint; scratch: number | null } | null>(null)
+  // Where the score sits, in board coordinates: flying points head there (top-left in portrait, beside the board in landscape).
+  const [scoreTarget, setScoreTarget] = useState({ x: 60, y: -40 })
+  // Vinyl Cut is drawn in real 3D (Three.js) under the SVG board; the SVG keeps input, HUD, cues and the blade.
+  const playArea = useRef<HTMLDivElement>(null)
+  const scene3d = useRef<import('./groove3d').GrooveScene | null>(null)
+  const [threeD, setThreeD] = useState(false)
+  const hurt = useRef<{ lives: number; at: number | null }>({ lives: 5, at: null })
+  const gesture = useRef<{ id: number; point: GroovePoint; scratch: number | null; swiped?: { dir: SwipeDirection; at: number } } | null>(null)
   const keyboardDirection = useRef<GrooveCutDirection>('right')
   const trail = useRef<(GroovePoint & { at: number })[]>([])
+  const stains = useRef<{ id: number; x: number; y: number; color: string; born: number; angle: number }[]>([])
   const heading = useRef<HTMLHeadingElement>(null)
   const screen = useGameScreen(pause)
+  useEffect(() => {
+    const measure = () => {
+      const b = board.current?.getBoundingClientRect(), score = document.querySelector('[data-testid="groove-score"]')?.getBoundingClientRect()
+      if (!b || !score || !b.width || !b.height) return
+      setScoreTarget({ x: (score.left + score.width / 2 - b.left) * 640 / b.width, y: (score.top + score.height / 2 - b.top) * 760 / b.height })
+    }
+    measure(); window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [game.status, screen.active])
   useEffect(() => { if (autoEnter) screen.enter() }, [autoEnter])
   const wasImmersive = useRef(false)
   useEffect(() => {
@@ -174,6 +221,21 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     const recoil = board.current?.animate([{transform:'translateX(0)'},{transform:'translateX(-2px)'},{transform:'translateX(2px)'},{transform:'translateX(0)'}],{duration:160,easing:'ease-out'})
     return () => recoil?.cancel()
   }, [multicut, preferences.effects])
+  // Rebuilt when Destrucción closes: the play area remounts, so the old canvas would be detached.
+  useEffect(() => {
+    if (destructionOpen || !playArea.current) return
+    let cancelled = false
+    const host = playArea.current, lite = preferences.effects === 'lite'
+    void import('./groove3d').then(({ createGrooveScene }) => {
+      if (cancelled) return
+      const created = createGrooveScene(host, lite, () => { scene3d.current?.dispose(); scene3d.current = null; setThreeD(false) })
+      if (!created) return
+      scene3d.current = created; setThreeD(true)
+      created.render(current.current, calm)
+    }).catch(() => setThreeD(false))
+    return () => { cancelled = true; scene3d.current?.dispose(); scene3d.current = null; setThreeD(false) }
+  }, [preferences.effects, destructionOpen])
+  useEffect(() => { scene3d.current?.render(game, calm) }, [game, calm, threeD])
   useEffect(() => { setPreferences(previous => game.hits > previous.bestCuts ? { ...previous, bestCuts: game.hits } : previous) }, [game.hits])
   useEffect(() => { try { localStorage.setItem(GROOVE_PREFERENCES_KEY, JSON.stringify(preferences)) } catch { /* Local cosmetics are optional. */ } }, [preferences])
   // A new audio calibration applies to the next phrase; never while a phrase is being judged.
@@ -185,8 +247,17 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     const previous = current.current
     if (next === previous) return
     current.current = next; setGame(next)
-    if (next.hits > previous.hits) sound.current?.slice(next.sparks.at(-1)?.layer ?? 0)
+    if (next.hits > previous.hits) { const last = next.sparks.at(-1); sound.current?.slice(next.combo, { perfect: last?.precise, onBeat: last?.onBeat, multi: next.hits - previous.hits }) }
+    else if (next.mode === 'scratch' && next.combo > previous.combo) sound.current?.slice(next.combo, { perfect: next.perfects > previous.perfects })
+    if (next.status === 'playing' && grooveMultiplier(next.combo) > grooveMultiplier(previous.combo)) sound.current?.level(grooveMultiplier(next.combo))
+    if (next.status === 'playing' && grooveDrop(next) && !grooveDrop(previous)) sound.current?.level(4)
     if (next.misses > previous.misses) sound.current?.stumble()
+    // Haptics (where the phone supports it): a tick per cut, a firmer one for PERFECTO / AL BEAT, a double knock on a miss. Off with soft effects.
+    if (!calm && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      const last = next.sparks.at(-1)
+      if (next.misses > previous.misses || next.lives < previous.lives) navigator.vibrate([30, 40, 30])
+      else if (next.hits > previous.hits || (next.mode === 'scratch' && next.combo > previous.combo)) navigator.vibrate(last?.precise || last?.onBeat || next.perfects > previous.perfects ? 25 : 10)
+    }
     if (next.status !== 'playing') { gesture.current = null; trail.current = []; sound.current?.pause(); music.current?.pause() }
   }
   function pause() { gesture.current = null; trail.current = []; commit(setGroovePlaying(current.current, false)); sound.current?.pause(); music.current?.pause(); setMusicStatus('idle') }
@@ -194,14 +265,14 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     if (id === musicId || (id !== 'practice' && !grooveSong(id))) return
     pause(); music.current?.destroy(); music.current = null; setMusicId(id as typeof musicId); setAudioIssue(false)
     const previous = current.current
-    commit(initialGroove(Date.now(), previous.mode, previous.weapon, grooveSong(id)?.bpm, previous.latency))
+    commit(initialGroove(Date.now(), previous.mode, previous.weapon, grooveSong(id)?.bpm, previous.latency, !grooveSong(id)))
     setRecord(readGrooveRecord(previous.mode, id))
     try { localStorage.setItem(GROOVE_MUSIC_KEY, id) } catch { /* Optional preference. */ }
   }
   function chooseMode(mode: GrooveMode) {
     if (mode === current.current.mode) return
     keyboardDirection.current = 'right'
-    pause(); commit(initialGroove(Date.now(), mode, current.current.weapon, song?.bpm, current.current.latency)); setRecord(readGrooveRecord(mode, musicId))
+    pause(); commit(initialGroove(Date.now(), mode, current.current.weapon, song?.bpm, current.current.latency, !song)); setRecord(readGrooveRecord(mode, musicId))
   }
   useEffect(() => {
     if (!song) return
@@ -209,10 +280,12 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   }, [musicAccess.owner])
   function play() {
     if (current.current.status === 'playing') { pause(); return }
+    // First Scratch Session in this browser: a guided practice explains the reading before any life is at stake.
+    if (current.current.mode === 'scratch' && current.current.status === 'ready' && !tutorialOpen && !scratchTutorialSeen()) { setTutorialOpen(true); return false }
     const source = song ? musicAccess.freshSource() : null
     if (song && !source) { musicAccess.prepare(); return false }
     const previous = current.current
-    const next = setGroovePlaying(previous.status === 'over' || previous.status === 'complete' ? initialGroove(Date.now(), previous.mode, previous.weapon, song?.bpm, previous.latency) : previous, true)
+    const next = setGroovePlaying(previous.status === 'over' || previous.status === 'complete' ? initialGroove(Date.now(), previous.mode, previous.weapon, song?.bpm, previous.latency, !song) : previous, true)
     commit(next); screen.enter()
     setAudioIssue(false)
     if (song && musicElement.current) {
@@ -235,6 +308,10 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     }
   }
   useEffect(() => { heading.current?.focus({ preventScroll: true }); return () => { sound.current?.destroy(); sound.current = null; music.current?.destroy(); music.current = null } }, [])
+  // Record before this session started, so the result can say whether it was beaten.
+  const recordAtStart = useRef(record)
+  const fresh0 = game.elapsed === 0
+  useEffect(() => { if (fresh0) recordAtStart.current = record }, [fresh0, record])
   useEffect(() => {
     if (game.score > record) setRecord(saveGrooveRecord(game.score, game.mode, musicId))
   }, [game.score, game.mode, record, musicId])
@@ -268,6 +345,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   useEffect(() => {
     if (!running) return
     const key = (event: KeyboardEvent) => {
+      if (/^(Arrow|Digit[1-4]$|[1-4qwe]$)/i.test(event.key) || /^Digit[1-4]$/.test(event.code)) setKeysUsed(true)
       if (event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName))) return
       if (event.repeat) return
       const digit = /^Digit[1-4]$/.test(event.code) ? Number(event.code.slice(-1)) : /^[1-4]$/.test(event.key) ? Number(event.key) : 0
@@ -276,13 +354,10 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
         event.preventDefault(); keyboardDirection.current = event.key.slice(5).toLowerCase() as GrooveCutDirection
       }
       if (current.current.mode === 'cut' && ['q', 'w', 'e'].includes(event.key.toLowerCase())) { event.preventDefault(); commit(selectGrooveWeapon(current.current, (['katana', 'twin', 'needle'] as const)[['q', 'w', 'e'].indexOf(event.key.toLowerCase())])) }
-      if (current.current.scratch && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      if (current.current.scratch && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
         event.preventDefault()
-        let next = current.current
-        if (next.scratch?.anchor === null) next = scratchGroove(next, 320)
-        const direction = event.key === 'ArrowRight' ? 1 : -1
-        next = scratchGroove(next, (next.scratch?.anchor ?? 320) + direction * (next.scratch ? SCRATCH_PATTERNS[next.scratch.pattern].steps[next.scratch.turns].distance : 56))
-        sound.current?.scratch(direction); commit(next)
+        const dir = event.key.slice(5).toLowerCase() as SwipeDirection
+        sound.current?.scratch(dir === 'left' || dir === 'down' ? -1 : 1); commit(swipeGroove(current.current, dir))
       }
       if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); pause() }
     }
@@ -297,11 +372,9 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   function start(event: ReactPointerEvent<SVGSVGElement>) {
     if (!event.isPrimary || gesture.current !== null || (event.pointerType === 'mouse' && event.button !== 0) || current.current.status !== 'playing') return
     event.preventDefault(); const p = point(event); if (!p) return
-    const scratch = current.current.scratch
-    const grabbing = scratch && Math.hypot(p.x - 320, p.y - 355) < 128
-    gesture.current = { id: event.pointerId, point: p, scratch: grabbing ? scratch.id : null }
-    if (grabbing) commit(scratchGroove(current.current, p.x))
-    else if (current.current.mode === 'cut') commit(beginGrooveCut(current.current))
+    // Scratch Session: a swipe anywhere on the screen counts, in the direction it travels.
+    gesture.current = { id: event.pointerId, point: p, scratch: null }
+    if (current.current.mode === 'cut') commit(beginGrooveCut(current.current))
     trail.current = [{ ...p, at: current.current.elapsed }]
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -312,11 +385,15 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     const samples = event.nativeEvent.getCoalescedEvents?.() ?? [event.nativeEvent]
     for (const sample of samples.length ? samples : [event.nativeEvent]) {
       const p = point(sample); if (!p) continue
-      if (current.current.scratch && active.scratch === current.current.scratch.id) {
-        const before = current.current.scratch.anchor
-        const next = scratchGroove(current.current, p.x)
-        if (next !== current.current && before !== null) sound.current?.scratch(Math.sign(p.x - before))
-        commit(next)
+      if (current.current.mode === 'scratch') {
+        // A swipe fires once it travels far enough; the anchor then moves on, so zig-zags count without lifting.
+        const dx = p.x - active.point.x, dy = p.y - active.point.y
+        if (Math.hypot(dx, dy) < 46) continue
+        const dir: SwipeDirection = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')
+        // One long stroke is one swipe: the same direction only counts again after 200 ms (a change of direction counts at once).
+        if (active.swiped?.dir === dir && current.current.elapsed - active.swiped.at < 200) { active.point = p; continue }
+        active.swiped = { dir, at: current.current.elapsed }
+        if (current.current.scratch) { sound.current?.scratch(dir === 'left' || dir === 'down' ? -1 : 1); commit(swipeGroove(current.current, dir)) }
       } else if (!current.current.scratch) {
         // Keep the anchor until there is enough travel, including slow/coalesced input.
         if (Math.hypot(p.x - active.point.x, p.y - active.point.y) < 7) continue
@@ -328,17 +405,35 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   }
   function release(event: ReactPointerEvent<SVGSVGElement>) {
     if (gesture.current?.id !== event.pointerId) return
-    if (current.current.scratch) commit(scratchGroove(current.current, gesture.current.point.x, true))
-    else if (current.current.strokeDoubleUntil) commit({ ...current.current, strokeDoubleUntil: 0 })
+    if (current.current.strokeDoubleUntil) commit({ ...current.current, strokeDoubleUntil: 0 })
     gesture.current = null
   }
+  const trailPoints = trail.current.filter(p => game.elapsed - p.at < (preferences.style === 'club' ? 230 : 130))
   const path = trail.current.filter(p => game.elapsed - p.at < (preferences.style === 'club' ? 230 : 130)).map(p => `${p.x},${p.y}`).join(' ')
   const progress = Math.round(game.elapsed / GROOVE_DURATION * 100)
   const beatPhase = (game.elapsed % game.beatMs) / game.beatMs
   const sway = calm || !running ? 0 : Math.sin(game.elapsed / game.beatMs * Math.PI / 2) * 7
   const fever = running && grooveMultiplier(game.combo) === 4
+  const flat = !threeD
+  // A life lost flashes the board's edges red for a moment (Fruit Ninja's dropped-fruit cue, without the X).
+  if (game.lives < hurt.current.lives && game.status !== 'ready') hurt.current.at = game.elapsed
+  hurt.current.lives = game.lives
+  // Impact shake: a short decaying jolt of the whole board (3D and SVG together) on every record cut, stronger on PERFECTO.
+  const lastCut = game.mode === 'cut' && !calm ? game.sparks.filter(spark => spark.layer !== undefined).at(-1) : undefined
+  const shakeAge = lastCut ? game.elapsed - lastCut.born : Infinity
+  const shakeAmp = shakeAge >= 0 && shakeAge < 130 ? (lastCut!.precise ? 6 : 3.5) * (1 - shakeAge / 130) : 0
+  const shake = shakeAmp ? { transform: `translate(${(shakeAmp * Math.sin(shakeAge * .42)).toFixed(1)}px, ${(shakeAmp * Math.cos(shakeAge * .55)).toFixed(1)}px)` } : undefined
+  const hurtFade = hurt.current.at !== null && game.elapsed >= hurt.current.at && game.elapsed - hurt.current.at < 450 ? 1 - (game.elapsed - hurt.current.at) / 450 : 0
+  const multiFlash = game.mode === 'cut' ? game.sparks.find(spark => spark.label.startsWith('MULTICORTE') && game.elapsed - spark.born < 280) : undefined
+  // Fruit-Ninja-style juice: every cut vinyl leaves a splat of its label colour on the board that fades slowly.
+  if (game.mode === 'cut') {
+    stains.current = stains.current.filter(stain => stain.born <= game.elapsed && game.elapsed - stain.born < 4500)
+    const last = stains.current.at(-1)?.id ?? -1
+    for (const spark of game.sparks) if (spark.layer !== undefined && spark.id > last && !stains.current.some(stain => stain.id === spark.id)) stains.current.push({ id: spark.id, x: spark.x, y: spark.y, color: spark.special === 'gold' ? '#f2b425' : GROOVE_COLORS[spark.layer], born: spark.born, angle: spark.angle ?? 0 })
+    stains.current = stains.current.slice(-10)
+  }
   // Result vinyl: cosmetic tier from the local score only; no prizes, points or ranking.
-  const medal = game.score >= (game.mode === 'cut' ? 8000 : 14000) ? 'ORO' : game.score >= (game.mode === 'cut' ? 4000 : 8000) ? 'PLATA' : game.score >= (game.mode === 'cut' ? 1500 : 3000) ? 'BRONCE' : null
+  const medal = grooveMedal(game)
   const musicNotice = song && musicAccess.status !== 'ready' ? <div className="gn-music-access" role="status">
     <p>{musicAccess.status === 'signin' ? 'Inicia sesión para escuchar los temas. Ensayo funciona sin cuenta.' : musicAccess.status === 'error' ? 'No se pudo preparar la música. Reintenta o juega con Ensayo.' : 'Preparando acceso a la música…'}</p>
     {musicAccess.status === 'signin' && <a href="/?seccion=cuenta">INICIAR SESIÓN</a>}
@@ -357,20 +452,20 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
       <p className="gn-practice">PRÁCTICA · Récord separado para cada modo, en este navegador. Esta sesión no otorga DANZPOINTS.</p>
       <p className="gn-sound-note">Elige Funky Fiesta, WTHIMH o el ensayo sin conexión en AJUSTES. Cambiar de tema empieza otra sesión; cada tema y modo conserva su récord.</p>
     </div>
-    <div ref={screen.panel} data-weapon={game.weapon} data-stage={stage} data-effects={preferences.effects} data-style={preferences.style} className={`gn-panel${screen.active ? ' gn-immersive' : ''}`} data-status={game.status} data-mode={game.mode} data-elapsed={game.elapsed.toFixed(1)}>
+    <div ref={screen.panel} data-weapon={game.weapon} data-stage={stage} data-effects={preferences.effects} data-style={preferences.style} className={`gn-panel${screen.active ? ' gn-immersive' : ''}`} data-keys={keysUsed || undefined} data-learned={game.mode === 'scratch' && game.scratches >= 1 ? '' : undefined} data-status={game.status} data-mode={game.mode} data-elapsed={game.elapsed.toFixed(1)}>
       <audio ref={musicElement} className="gn-music-audio" preload="none" controlsList="nodownload noremoteplayback" hidden />
       {screen.active && <ArcadeLaunch game="groove" mode={game.mode} running={running} onPlay={play} startDisabled={Boolean(song && musicAccess.status !== 'ready')} notice={musicNotice} onExit={()=>{screen.leave();onBack()}} onModeChange={chooseMode} onDestruction={()=>{pause();setDestructionOpen(true);screen.leave()}}><button type="button" className="outline-btn" onClick={toggleSound} aria-pressed={!muted}>{muted?'SONIDO OFF':'SONIDO ON'}</button><SelectionReel compact label="Música de Groove" choices={GROOVE_MUSIC_CHOICES} value={musicId} onChange={chooseMusic}/><p className="gn-music-note">Los temas necesitan sesión e Internet. Ensayo funciona sin conexión. Cambiar de tema inicia otra sesión.</p></ArcadeLaunch>}
-      <div className="gn-top"><span>GROOVE NINJA <small>{game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'}</small><small className="gn-track-name" aria-label="Música de la sesión" title={song?.artist} data-track={musicId}>{song?.title ?? 'ENSAYO'} · {Math.round(60_000 / game.beatMs)} BPM{muted ? ' · SILENCIO' : ''}</small></span>{screen.active && <button type="button" onClick={() => { screen.leave(); onBack() }} className="outline-btn">SALIR DEL JUEGO ↗</button>}</div>
+      <div className="gn-top"><span>GROOVE NINJA <small>{game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'}</small><small className="gn-track-name" aria-label="Música de la sesión" title={song?.artist} data-track={musicId}>{song?.title ?? 'ENSAYO'} · {Math.round(60_000 / game.beatMs)} BPM{muted ? ' · MUDO' : ''}</small></span>{screen.active && <button type="button" onClick={() => { screen.leave(); onBack() }} className="outline-btn">SALIR DEL JUEGO <span className="gn-arrow-sr">↗</span></button>}</div>
       <div className="gn-hud" aria-label="Marcador de Groove Ninja">
-        <span className="gn-score"><i className="gn-hud-vinyl" aria-hidden="true"/><span>PUNTUACIÓN<strong data-testid="groove-score">{String(game.score).padStart(5, '0')}</strong></span></span>
+        <span className="gn-score"><i className="gn-hud-vinyl" aria-hidden="true"/><span>PUNTUACIÓN<strong key={game.score} className={game.score > 0 && running ? 'gn-score-bump' : undefined} data-testid="groove-score">{String(game.score).padStart(5, '0')}</strong></span></span>
         <span>COMBO<strong className="gn-combo">×{grooveMultiplier(game.combo)} <small>{game.doubleUntil > game.elapsed ? `×2 LISTO · ${Math.ceil((game.doubleUntil-game.elapsed)/1000)}s` : game.strokeDoubleUntil > game.elapsed ? 'CORTE ×2' : `${game.combo} SEGUIDOS`}</small></strong></span>
         <span>TIEMPO<strong>{String(Math.ceil((GROOVE_DURATION - game.elapsed) / 1000)).padStart(2, '0')}<small>s</small></strong></span>
       </div>
       <div className="gn-challenge-bar">
-        {game.mode === 'cut' ? <div className="gn-weapons" role="group" aria-label="Arma de corte">{(Object.keys(GROOVE_WEAPONS) as GrooveWeapon[]).map((key, i) => <button key={key} type="button" aria-pressed={game.weapon === key} onClick={() => { trail.current = []; commit(selectGrooveWeapon(current.current, key)) }}><span aria-hidden="true">{['╱', '〢', '✧'][i]}</span><span>{GROOVE_WEAPONS[key].name}<small>{GROOVE_WEAPONS[key].detail}</small></span></button>)}</div>
-          : <div className="gn-scratch-instruction"><strong>LEE → MUEVE → CLAVA EL PULSO</strong><small>FLECHA = DIRECCIÓN · CORTO / LARGO = RECORRIDO</small></div>}
+        {game.mode === 'cut' ? <div className="gn-weapons" role="group" aria-label="Arma de corte">{(Object.keys(GROOVE_WEAPONS) as GrooveWeapon[]).map((key, i) => <button key={key} type="button" aria-pressed={game.weapon === key} onClick={() => { trail.current = []; commit(selectGrooveWeapon(current.current, key)) }}><img className="gn-blade" src={`/arcade/groove/cut/blade-${key}.webp`} alt="" width="64" height="36" aria-hidden="true" data-index={i}/><span>{GROOVE_WEAPONS[key].name}<small>{GROOVE_WEAPONS[key].detail}</small></span></button>)}</div>
+          : <div className="gn-scratch-instruction"><strong>FLECHA EN LA MARCA → DESLIZA</strong><small>EN CUALQUIER PARTE</small><button type="button" onClick={() => { pause(); setTutorialOpen(true) }}>PRÁCTICA GUIADA</button></div>}
       </div>
-      <GameSurface ratio={640/760} className="gn-play-slot" enabled={screen.active}><div className="gn-play-area">
+      <GameSurface ratio={640/760} className="gn-play-slot" enabled={screen.active}><div ref={playArea} className="gn-play-area" data-3d={threeD ? 'on' : undefined} style={shake}>
         <svg ref={board} className="gn-board" viewBox="0 0 640 760" preserveAspectRatio="none" role="img" aria-label={`Cabina de Groove Ninja, ${game.hits} cortes, ${game.scratches} scratches, ${game.lives} vidas`} onPointerDown={start} onPointerMove={move} onPointerUp={release} onPointerCancel={event => { if (gesture.current?.id === event.pointerId) pause() }} onLostPointerCapture={release}>
           <defs>
             <radialGradient id="gn-disc" cx="32%" cy="22%" r="80%"><stop stopColor="#505258"/><stop offset=".3" stopColor="#1b1c21"/><stop offset=".66" stopColor="#303137"/><stop offset="1" stopColor="#050607"/></radialGradient>
@@ -380,80 +475,115 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
             <radialGradient id="gn-light"><stop stopColor="#f4b650" stopOpacity=".18"/><stop offset="1" stopColor="#130a05" stopOpacity=".6"/></radialGradient>
             <linearGradient id="gn-metal" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#68655b"/><stop offset=".1" stopColor="#373932"/><stop offset=".18" stopColor="#181a18"/><stop offset="1" stopColor="#070b0a"/></linearGradient>
             <linearGradient id="gn-brass"><stop stopColor="#745022"/><stop offset=".3" stopColor="#f9d992"/><stop offset=".55" stopColor="#b07a30"/><stop offset=".8" stopColor="#efd29a"/><stop offset="1" stopColor="#6c461d"/></linearGradient>
-            <linearGradient id="gn-slash"><stop stopColor="#a7faff" stopOpacity="0"/><stop offset=".5" stopColor="#fff"/><stop offset="1" stopColor="#87f3ff"/></linearGradient>
+            <linearGradient id="gn-slash"><stop stopColor="#ffd9a8" stopOpacity="0"/><stop offset=".5" stopColor="#fff"/><stop offset="1" stopColor="#f0c86a"/></linearGradient>
             <pattern id="gn-grain" width="160" height="145" patternUnits="userSpaceOnUse"><path d="M0 1H160M0 144H160" stroke="#140b06" strokeWidth="4"/><path d="M0 5H160" stroke="#e1b27f" strokeOpacity=".17"/>{[18, 34, 63, 89, 114, 132].map((y, i) => <path key={y} d={`M-20 ${y}Q35 ${y - 12 - i} 85 ${y + 3}T180 ${y - 4}`} fill="none" stroke={i % 2 ? '#e4b781' : '#1c0d08'} strokeWidth={i % 2 ? '.7' : '1.3'} opacity=".2"/>)}<ellipse cx="93" cy="65" rx="28" ry="4" fill="none" stroke="#1a0c07" strokeOpacity=".22"/><path d="M20 5v135M22 5v135" stroke="#1d100a" strokeOpacity=".14"/></pattern>
+            {GROOVE_COLORS.map((color, i) => <radialGradient key={color} id={`gn-halo-${i}`}><stop offset=".55" stopColor={color} stopOpacity=".55"/><stop offset="1" stopColor={color} stopOpacity="0"/></radialGradient>)}<radialGradient id="gn-halo-gold"><stop offset=".55" stopColor="#ffd76a" stopOpacity=".7"/><stop offset="1" stopColor="#ffd76a" stopOpacity="0"/></radialGradient>
+            <linearGradient id="gn-progress"><stop stopColor="#ffe27a"/><stop offset="1" stopColor="#ff9a2e"/></linearGradient>
+            <linearGradient id="gn-floor-fade" x1="0" y1="0" x2="0" y2="1"><stop offset=".7" stopColor="#07040b" stopOpacity="0"/><stop offset="1" stopColor="#07040b" stopOpacity=".85"/></linearGradient>
+            <radialGradient id="gn-hurt" cx="50%" cy="50%" r="75%"><stop offset=".68" stopColor="#b3121a" stopOpacity="0"/><stop offset="1" stopColor="#b3121a" stopOpacity=".75"/></radialGradient>
             <filter id="gn-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
             <clipPath id="gn-half-a"><rect x="-60" y="-60" width="120" height="60"/></clipPath>
             <clipPath id="gn-half-b"><rect x="-60" y="0" width="120" height="60"/></clipPath>
           </defs>
           {/* G3D-A: the Blender booth is the static CSS background of .gn-board (not repainted each frame); no SVG floor over it. */}
-          <rect width="640" height="760" fill="#0a0608" opacity=".2"/>
+          {flat && <rect width="640" height="760" fill="#0a0608" opacity=".2"/>}
           <ellipse cx="320" cy="355" rx="330" ry="280" fill={GROOVE_WEAPONS[game.weapon].color} opacity=".03"/>
-          <CabinetDetails/>
-          <rect className="gn-stage-light" width="640" height="760" fill={stage === 1 ? '#c07431' : stage === 2 ? '#154d72' : '#692f65'} opacity=".14"/>
-          {stage > 1 && <g className="gn-stage-beams" opacity={stage === 3 ? .2 : .12} fill={stage === 3 ? '#f38be7' : '#71caff'}><path d="M20 0 120 0 420 650 240 650Z" transform={`rotate(${sway} 70 0)`}/><path d="M520 0 620 0 390 650 220 650Z" transform={`rotate(${-sway} 570 0)`}/></g>}
+          <rect className="gn-stage-light" width="640" height="760" fill={stage === 1 ? '#c07431' : stage === 2 ? '#a8551f' : '#8a2f1c'} opacity=".07"/>
+          {stage > 1 && <g className="gn-stage-beams" opacity={stage === 3 ? .2 : .12} fill={stage === 3 ? '#ff9a5a' : '#ffcf7a'}><path d="M20 0 120 0 420 650 240 650Z" transform={`rotate(${sway} 70 0)`}/><path d="M520 0 620 0 390 650 220 650Z" transform={`rotate(${-sway} 570 0)`}/></g>}
           {/* Groove v2 light show: a soft wash on every beat, stronger each stage. */}
-          {running && !calm && <rect className="gn-beat-wash" width="640" height="760" fill={stage === 1 ? '#f4b650' : stage === 2 ? '#71caff' : '#f38be7'} opacity={Math.pow(1 - beatPhase, 3) * (.025 + stage * .02)} pointerEvents="none"/>}
-          {running && <g className="gn-floor-lights" pointerEvents="none">{[80, 200, 320, 440, 560].map((x, i) => <ellipse key={x} cx={x} cy="636" rx="54" ry="9" fill={GROOVE_COLORS[(i + Math.floor(game.elapsed / game.beatMs)) % 4]} opacity={calm ? .12 : .08 + (i === Math.floor(game.elapsed / game.beatMs) % 5 ? .25 * (1 - beatPhase) : 0)}/>)}</g>}
+          {running && !calm && <rect className="gn-beat-wash" width="640" height="760" fill={stage === 1 ? '#f4b650' : stage === 2 ? '#ffcf7a' : '#ff9a5a'} opacity={Math.pow(1 - beatPhase, 3) * (.025 + stage * .02)} pointerEvents="none"/>}
+          {flat && running && game.mode !== 'cut' && <g className="gn-floor-lights" pointerEvents="none">{[80, 200, 320, 440, 560].map((x, i) => <ellipse key={x} cx={x} cy="636" rx="54" ry="9" fill="#f0a64a" opacity={calm ? .12 : .08 + (i === Math.floor(game.elapsed / game.beatMs) % 5 ? .25 * (1 - beatPhase) : 0)}/>)}</g>}
           {game.freezeUntil > game.elapsed && !game.cutSequence && <g className="gn-freeze-effect"><rect x="19" y="80" width="602" height="575" rx="6" fill="#94edff" opacity=".14" stroke="#9eeaff" strokeWidth="4"/><text x="320" y="111" textAnchor="middle" fill="#c6f8ff" fontSize="19" fontWeight="900">❄ CÁMARA LENTA · {Math.ceil((game.freezeUntil - game.elapsed) / 1000)}s</text></g>}
-          {game.mode === 'cut' && !game.cutSequence && game.freezeUntil <= game.elapsed && <text x="320" y="108" textAnchor="middle" fill="#efcf91" fontSize="16" fontWeight="900">{game.golds >= 3 ? '✓ RETO DORADO COMPLETO +750' : `RETO: 3 DORADOS · ${game.golds}/3 · BONUS +750`}</text>}
+          {game.mode === 'cut' && !game.cutSequence && game.freezeUntil <= game.elapsed && game.golds < 3 && game.discs.some(disc => disc.special === 'gold') && <text x="320" y="108" textAnchor="middle" fill="#efcf91" fontSize="16" fontWeight="900">{game.golds >= 3 ? '✓ RETO DORADO COMPLETO +750' : `RETO: 3 DORADOS · ${game.golds}/3 · BONUS +750`}</text>}
           {game.cutSequence && <g className="gn-cut-sequence" data-next={game.cutSequence.next} data-length={game.cutSequence.directions.length}>
-            <rect x="113" y="85" width="414" height="41" rx="7" fill="#12201d" stroke="#b9d67e"/>
-            <text x="320" y="113" textAnchor="middle" fill="#e8ff93" fontSize="23" fontWeight="900">{`EN ORDEN ${game.cutSequence.next + 1}/${game.cutSequence.directions.length} · ${game.cutSequence.directions.map((d, i) => i < game.cutSequence!.next ? '✓' : GROOVE_DIRECTIONS[d].arrow).join('  ')}`}</text>
+            <rect x="113" y="85" width="414" height="41" rx="7" fill="#2a1206" stroke="#c89a4a" strokeWidth="2"/>
+            <text x="320" y="113" textAnchor="middle" fill="#ffd27a" fontSize="23" fontWeight="900">{`EN ORDEN ${game.cutSequence.next + 1}/${game.cutSequence.directions.length} · ${game.cutSequence.directions.map((d, i) => i < game.cutSequence!.next ? '✓' : GROOVE_DIRECTIONS[d].arrow).join('  ')}`}</text>
           </g>}
           <g opacity="0" aria-hidden="true" transform="translate(320 350)"><circle r="159" fill="none" stroke="#ffe0a2" strokeWidth="3"/><circle r="148" fill="none" stroke="#ffe0a2"/><image href="/brand/danz-flower.svg" x="-70" y="-70" width="140" height="140"/><text y="115" textAnchor="middle" fill="#ffe0a2" fontSize="15" fontWeight="900" letterSpacing="7">SOUND DOJO</text></g>
-          <rect x="13" y="13" width="614" height="734" rx="8" fill="none" stroke="#c89d5c" strokeOpacity=".38"/>
-          {fever && <g className="gn-fever" pointerEvents="none"><rect x="9" y="9" width="622" height="742" rx="10" fill="none" stroke="#ff789f" strokeWidth="6" opacity={calm ? .7 : .4 + .55 * (1 - beatPhase)}/><text x="608" y="102" textAnchor="end" fill="#ff789f" stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900" letterSpacing="2">FEVER ×4</text></g>}
-          {[26, 614].flatMap(x => [27, 733].map(y => <g key={`${x}-${y}`} transform={`translate(${x} ${y})`}><circle r="5" fill="url(#gn-brass)"/><path d="M-2 2 2-2" stroke="#553816" strokeWidth="1.5"/></g>))}
-          <path d="M32 20H608V78H32Z" fill="#160d09" opacity=".75"/>
-          <text x="48" y="48" fill="#f4d8a6" fontSize="15" fontWeight="800" letterSpacing="2">{STAGES[stage - 1]}</text>
-          <text x="592" y="48" textAnchor="end" fill="#f9cc6b" fontSize="16" fontWeight="900">0{stage} / 03</text>
-          <path d="M48 66H592" stroke="#624323" strokeWidth="3"/><path d={`M48 66H${48 + progress * 5.44}`} stroke="#edbe63" strokeWidth="3"/>
-          {game.mode === 'cut' && <GrooveCrowd energy={running ? grooveMultiplier(game.combo) : 1} phase={calm ? 0 : (game.elapsed % game.beatMs) / game.beatMs}/>}
-          <g transform="translate(0 665)" opacity=".95">
-            <path d="M0 0Q320-40 640 0V95H0Z" fill="url(#gn-metal)" stroke="#b99b67" strokeWidth="2"/>
-            {[112, 528].map(x => <g key={x} transform={`translate(${x} 43)`}><circle r="65" fill="#080b09" stroke="url(#gn-brass)" strokeWidth="4"/><circle r="55" fill="url(#gn-disc)" stroke="#737264" strokeDasharray="2 5" strokeWidth="3"/><circle r="38" fill="none" stroke="#4c4d46"/><circle r="19" fill="#c09b54"/><circle r="7" fill="#141711"/><path d="M35-40 50-26 36 16 22 20" fill="none" stroke="#bcbab0" strokeWidth="5" strokeLinejoin="round"/><circle cx="35" cy="-40" r="6" fill="#4d4d43" stroke="#e0c58d"/></g>)}
-            <rect x="247" y="-5" width="146" height="71" rx="4" fill="#090d0c" stroke="#5b5d4d"/>
-            {[268, 294, 320, 346, 372].map((x, i) => <g key={x}><path d={`M${x} 9v43`} stroke="#4f5546" strokeWidth="3"/><rect x={x - 7} y={20 + i % 3 * 8} width="14" height="6" rx="1" fill="url(#gn-brass)"/>{[0, 1, 2].map(n => <rect key={n} x={x - 2} y={n * 5 - 2} width="4" height="3" fill={n === 2 ? '#ef7a5e' : '#d9ff6b'}/>)}</g>)}
-            <text x="320" y="83" textAnchor="middle" fill="#b6b2a1" fontSize="9" fontWeight="800" letterSpacing="4">DANZ SOUND SYSTEM</text>
-          </g>
-          {game.status === 'ready' && <g opacity=".45"><g transform="translate(155 325) rotate(-22)"><Vinyl layer={0} radius={74}/></g><g transform="translate(465 400) rotate(18)"><Vinyl layer={1} radius={85}/></g></g>}
+          {running && grooveDrop(game) && <g className="gn-drop" pointerEvents="none" data-drop="on">
+            <rect x="0" y="0" width="640" height="760" fill="#f0a64a" opacity={calm ? .06 : .05 + .07 * (1 - beatPhase)} style={{ mixBlendMode: 'overlay' }}/>
+            <rect x="9" y="9" width="622" height="742" rx="10" fill="none" stroke="#ffd27a" strokeWidth="5" opacity={calm ? .6 : .35 + .5 * (1 - beatPhase)}/>
+            <text x="32" y="102" fill="#ffd27a" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="22" fontWeight="900" letterSpacing="1">DROP · ×2</text>
+            {game.elapsed - GROOVE_DROP < 900 && <g transform={`translate(320 380) rotate(-4) scale(${calm ? 1 : 1 + .25 * Math.max(0, 1 - (game.elapsed - GROOVE_DROP) / 200)})`} opacity={Math.min(1, (900 - (game.elapsed - GROOVE_DROP)) / 250)}><text textAnchor="middle" fill="#ffd27a" stroke="#2a1206" strokeWidth="10" paintOrder="stroke" fontSize="96" fontWeight="900">¡DROP!</text></g>}
+          </g>}
+          {running && (stage === 3 || grooveDrop(game)) && <g className="gn-bulbs" pointerEvents="none" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => {
+            // Marquee bulbs along the bottom edge: a warm chase that steps on every beat (stage 3 and the DROP).
+            const lit = calm ? i % 2 === 0 : (i + Math.floor(game.elapsed / game.beatMs)) % 3 === 0
+            return <g key={i} transform={`translate(${34 + i * 44} 748)`}><circle r="5.5" fill={lit ? '#ffd27a' : '#5a3a22'} stroke="#2a1206" strokeWidth="1.5"/>{lit && !calm && <circle r="12" fill="#ffcf7a" opacity={.25 * (1 - beatPhase) + .08}/>}</g>
+          })}</g>}
+          {fever && <g className="gn-fever" pointerEvents="none"><rect x="9" y="9" width="622" height="742" rx="10" fill="none" stroke="#f0a64a" strokeWidth="6" opacity={calm ? .7 : .4 + .55 * (1 - beatPhase)}/>{!grooveDrop(game) && <text x="608" y="102" textAnchor="end" fill="#ffd27a" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900" letterSpacing="2">FEVER ×4</text>}</g>}
+          {/* One slim brass strip: phase name, session progress with the three phase marks, and the lives on the right. */}
+          <rect x="24" y="18" width="592" height="44" rx="12" fill="#2a1206" opacity=".78" stroke="#7a4520" strokeWidth="2"/>
+          <text x="46" y="42" fill="#fff3dc" fontSize="19" fontWeight="900" letterSpacing="2">{STAGES[stage - 1]}</text>
+          <path d="M46 52H440" stroke="#ffffff" strokeOpacity=".14" strokeWidth="4" strokeLinecap="round"/><path d={`M46 52H${46 + progress * 3.94}`} stroke="url(#gn-progress)" strokeWidth="4" strokeLinecap="round"/>
+          {[1, 2].map(k => <rect key={k} x={46 + k * 131.3 - 1.5} y="47" width="3" height="10" rx="1.5" fill={stage > k ? '#ffd27a' : '#7a4520'}/>)}
+          
+          {flat && <rect width="640" height="760" fill="url(#gn-floor-fade)" pointerEvents="none"/>}
+          {flat && game.status === 'ready' && <g opacity=".45"><g transform="translate(155 325) rotate(-22)"><Vinyl layer={0} radius={74}/></g><g transform="translate(465 400) rotate(18)"><Vinyl layer={1} radius={85}/></g></g>}
+          {flat && game.mode === 'cut' && <g className="gn-stains" pointerEvents="none">{stains.current.map(stain => {
+            const age = (game.elapsed - stain.born) / 4500
+            // Broken-record debris: black chips with glossy edges and a couple of label scraps.
+            return <g key={stain.id} transform={`translate(${stain.x} ${stain.y}) rotate(${stain.angle})`} opacity={.9 * (1 - age * age)}>
+              {[[-34, -10, 0], [22, 8, 1], [-6, 26, 2], [44, -18, 3], [-52, 18, 4], [8, -30, 5], [-22, 4, 6], [60, 14, 7]].map(([x, y, k]) => <polygon key={k} points="0,-9 10,4 -7,8" transform={`translate(${x} ${y}) rotate(${k * 53}) scale(${.8 + (k % 3) * .35})`} fill={k % 4 === 3 ? stain.color : '#0b0b0e'} stroke={k % 4 === 3 ? '#fff8' : '#c8c8d488'} strokeWidth="1.3"/>)}
+            </g>
+          })}</g>}
           {game.discs.map(disc => {
             const p = discPosition(disc, game.flightTime)
             return <g key={disc.id} className={`gn-target gn-${disc.kind}`} data-disc-id={disc.id} data-special={disc.special ?? 'normal'} data-axis={disc.axis} data-direction={disc.direction} data-sequence={disc.sequence} data-step={disc.step} data-layer={disc.layer} data-fragment={disc.fragment || undefined} data-x={p.x.toFixed(1)} data-y={p.y.toFixed(1)} transform={`translate(${p.x} ${p.y})`}>
-              {disc.kind === 'vinyl' ? <g transform={`scale(${disc.size ?? 1})`}><ellipse cy="15" rx="61" ry="54" fill="#050303" opacity=".4"/><g transform={`rotate(${(game.flightTime - disc.born) * .035 + disc.spin * 40})`}><Vinyl layer={disc.layer} special={disc.special}/></g><rect x="-35" y="62" width="70" height="24" rx="4" fill="#1a130e" stroke={GROOVE_COLORS[disc.layer]} strokeOpacity=".8"/><text y="79" textAnchor="middle" fill={GROOVE_COLORS[disc.layer]} fontSize="14" fontWeight="900">{disc.special === 'gold' ? 'ORO ×3' : disc.special === 'freeze' ? 'HIELO' : disc.special === 'arrow' ? `${disc.step !== undefined ? `${disc.step + 1} · ` : ''}${disc.direction ? GROOVE_DIRECTIONS[disc.direction].arrow : disc.axis === 'x' ? '↔' : '↕'} CUT ${disc.layer + 1}` : disc.special === 'combo' ? 'COMBO ×2' : disc.special === 'split' ? 'SPLIT DISC' : disc.fragment ? 'MINI BONUS' : GROOVE_VINYLS[disc.layer]}</text><DirectionCue disc={disc} game={game}/></g>
-                : <g className="gn-feedback-speaker"><path d="M-38-48-48-35V43L-35 52H36L47 40V-36L36-48Z" fill="url(#gn-metal)" stroke="#ff645f" strokeWidth="3"/><rect x="-34" y="-38" width="68" height="80" rx="7" fill="#270c0b" stroke="#952e25"/><circle cy="9" r="26" fill="#120b09" stroke="#c54630" strokeWidth="3"/><circle cy="9" r="18" fill="#4b1712"/><circle cy="9" r="10" fill="url(#gn-brass)"/><circle cy="-23" r="7" fill="#fb6c49"/><path d="M-54-27-62-11-53-3M54-27 62-11 53-3" fill="none" stroke="#ffb775" strokeWidth="3"/><path d="M-8-64 0-79 4-68 13-82" fill="none" stroke="#f7d55e" strokeWidth="3"/><text y="77" textAnchor="middle" fill="#ff9a78" stroke="#20110a" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900">! ACOPLE</text></g>}
+              {disc.kind === 'vinyl' ? <g transform={`scale(${disc.size ?? 1})`}>{flat && disc.special === 'gold' && <circle className="gn-halo" r="84" fill="url(#gn-halo-gold)"/>}{flat ? <><ellipse className="gn-drop-shadow" cx="10" cy="22" rx="60" ry="56" fill="#140803" opacity=".55" filter="url(#gn-glow)"/><g transform={`rotate(${(game.flightTime - disc.born) * .035 + disc.spin * 40})`}><Vinyl layer={disc.layer} special={disc.special}/></g></> : <g transform={`rotate(${(game.flightTime - disc.born) * .035 + disc.spin * 40})`}><SpecialMark special={disc.special}/></g>}{(() => { const tag = disc.special === 'gold' ? 'ORO ×3' : disc.special === 'freeze' ? 'HIELO' : disc.special === 'arrow' ? `${disc.step !== undefined ? `${disc.step + 1} · ` : ''}${disc.direction ? GROOVE_DIRECTIONS[disc.direction].arrow : disc.axis === 'x' ? '↔' : '↕'} CUT ${disc.layer + 1}` : disc.special === 'combo' ? 'COMBO ×2' : disc.special === 'split' ? 'SPLIT DISC' : disc.fragment ? 'MINI BONUS' : GROOVE_VINYLS[disc.layer]; const plain = tag === GROOVE_VINYLS[disc.layer]; const w = tag.length * 8.5 + 16
+                // Small brass plate under the record: just the keyboard number for plain records, a short word for specials.
+                return plain ? <g className="gn-disc-tag" data-plain="true" aria-label={tag}><circle cy="76" r="13" fill="#2a1206" stroke="#c89a4a" strokeWidth="2"/><text y="81" textAnchor="middle" fill="#f3d9b0" fontSize="15" fontWeight="900">{disc.layer + 1}</text></g>
+                  : <g className="gn-disc-tag"><rect x={-w / 2} y="64" width={w} height="21" rx="10.5" fill="#2a1206" fillOpacity=".92" stroke="#c89a4a" strokeWidth="2"/><text y="79" textAnchor="middle" fill="#f3d9b0" fontSize="12" fontWeight="900" letterSpacing=".5">{tag}</text></g> })()}<DirectionCue disc={disc} game={game}/></g>
+                : <g className="gn-feedback-speaker">{flat && <><path d="M-38-48-48-35V43L-35 52H36L47 40V-36L36-48Z" fill="url(#gn-metal)" stroke="#ff645f" strokeWidth="3"/><rect x="-34" y="-38" width="68" height="80" rx="7" fill="#270c0b" stroke="#952e25"/><circle cy="9" r="26" fill="#120b09" stroke="#c54630" strokeWidth="3"/><circle cy="9" r="18" fill="#4b1712"/><circle cy="9" r="10" fill="url(#gn-brass)"/><circle cy="-23" r="7" fill="#fb6c49"/><path d="M-54-27-62-11-53-3M54-27 62-11 53-3" fill="none" stroke="#ffb775" strokeWidth="3"/><path d="M-8-64 0-79 4-68 13-82" fill="none" stroke="#f7d55e" strokeWidth="3"/></>}<text y="77" textAnchor="middle" fill="#ff9a78" stroke="#20110a" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="900">! ACOPLE</text></g>}
             </g>
           })}
-          <ScratchDeck game={game}/>
+          <DancePad game={game} calm={calm} solid={threeD}/>
           {game.sparks.map(spark => {
             const seconds = (game.elapsed - spark.born) / 1000
             const age = seconds / .75
             return <g key={spark.id} transform={`translate(${spark.x} ${spark.y})`} opacity={1 - age}>
-              {spark.precise && <g className="gn-precise" pointerEvents="none"><circle r={62 + age * 70} fill="none" stroke={spark.color} strokeWidth={6 * (1 - age)}/><circle r={40 + age * 120} fill="none" stroke="#fff4d0" strokeWidth={2.5 * (1 - age)} opacity=".7"/></g>}
-              {spark.layer !== undefined && <g className="gn-cut-pieces" transform={`translate(${(spark.velocity?.x ?? 0) * seconds} ${(spark.velocity?.y ?? -90) * seconds + 370 * seconds * seconds}) rotate(${spark.angle ?? 0}) scale(${spark.size ?? 1})`}>{[-1, 1].map(sign => <g key={sign} transform={`translate(0 ${sign * (5 + seconds * 175)}) rotate(${age * sign * 100})`}><g clipPath={`url(#gn-half-${sign < 0 ? 'a' : 'b'})`}><g transform={`rotate(${(spark.rotation ?? 0) - (spark.angle ?? 0)})`}><Vinyl layer={spark.layer!} special={spark.special}/></g></g><path d={`M-52 0H52`} stroke="#f9dc9d" strokeOpacity=".7" strokeWidth="1.5"/></g>)}</g>}
+              {spark.precise && <g className="gn-precise" pointerEvents="none"><circle r={62 + age * 70} fill="none" stroke="#ffd27a" strokeWidth={6 * (1 - age)}/><circle r={40 + age * 120} fill="none" stroke="#fff4d0" strokeWidth={2.5 * (1 - age)} opacity=".7"/></g>}
+              {flat && spark.layer !== undefined && <g className="gn-splat" pointerEvents="none" opacity={.85 * (1 - age)}>{[0, 1, 2, 3, 4, 5, 6].map(i => { const a = (spark.angle ?? 0) * Math.PI / 180 + i * 0.9, d = 18 + age * (40 + (i % 3) * 26); return <polygon key={i} points={i % 2 ? '-11,-4 9,-7 12,2 -8,6' : '-8,-6 10,-2 -2,8'} transform={`translate(${Math.cos(a) * d} ${Math.sin(a) * d + age * age * 60}) rotate(${i * 50 + age * 400 * (i % 2 ? 1 : -1)}) scale(${1 + (i % 3) * .35})`} fill={i % 3 === 2 ? (spark.special === 'gold' ? '#ffd76a' : GROOVE_COLORS[spark.layer!]) : spark.special === 'gold' ? '#c48a22' : '#141010'} stroke="#6b5646" strokeWidth="1.5"/> })}<circle r={30 + age * 70} fill="none" stroke="#fff" strokeWidth={6 * (1 - age)} opacity=".8"/></g>}
+              {spark.layer !== undefined && <g className="gn-cut-pieces" opacity={flat ? undefined : 0} transform={`translate(${(spark.velocity?.x ?? 0) * seconds} ${(spark.velocity?.y ?? -90) * seconds + 370 * seconds * seconds}) rotate(${spark.angle ?? 0}) scale(${spark.size ?? 1})`}>{[-1, 1].map(sign => <g key={sign} transform={`translate(0 ${sign * (5 + seconds * 175)}) rotate(${age * sign * 100})`}><g clipPath={`url(#gn-half-${sign < 0 ? 'a' : 'b'})`}><g transform={`rotate(${(spark.rotation ?? 0) - (spark.angle ?? 0)})`}><Vinyl layer={spark.layer!} special={spark.special}/></g></g><path d={`M-52 0H52`} stroke="#f9dc9d" strokeOpacity=".7" strokeWidth="1.5"/></g>)}</g>}
               <g className="gn-fragments">{Array.from({ length: 12 }, (_, i) => {
                 const angle = i * Math.PI / 6, distance = age * (85 + i % 3 * 36)
                 const x = Math.cos(angle) * distance, y = Math.sin(angle) * distance + age * age * 52
                 return i % 4 === 0 ? <text key={i} className="gn-music-note" transform={`translate(${x} ${y}) rotate(${i * 25 + age * 75})`} fill={spark.color} stroke="#1b1008" strokeWidth="2" paintOrder="stroke" fontSize="24" fontWeight="900">{i % 8 ? '♫' : '♪'}</text>
-                  : <path key={i} d={`M${x} ${y}l${Math.cos(angle) * 12} ${Math.sin(angle) * 12}`} stroke={i % 2 ? spark.color : '#ffe6a9'} strokeWidth={5 * (1 - age)} strokeLinecap="round"/>
+                  : flat && <polygon key={i} points="0,-9 7,5 -6,7" transform={`translate(${x} ${y}) rotate(${i * 47 + age * 540}) scale(${1.4 - age * .6})`} fill={i % 2 ? spark.color : '#1b1420'} stroke={i % 2 ? '#fff' : spark.color} strokeWidth="1.5"/>
               })}</g>
-              <text y={-28 - age * 55} textAnchor="middle" fill={spark.precise ? '#d9ff6b' : spark.color} stroke="#120e1b" strokeWidth="4" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>
+              {/* Scratch judges once, under the markers: the spark keeps only phrase bonuses (PASO +200). */}
+              {!(game.mode === 'scratch' && /^(BIEN|PERFECTO)/.test(spark.label)) && <text y={-52 - age * 70} transform={calm ? undefined : `${game.mode === 'cut' && age > .45 ? `translate(${(scoreTarget.x - spark.x) * Math.pow((age - .45) / .55, 2)} ${(scoreTarget.y + 52 - spark.y) * Math.pow((age - .45) / .55, 2)}) ` : ''}scale(${1 + .35 * Math.max(0, 1 - age * 6)})`} textAnchor="middle" fill={spark.precise || spark.onBeat || spark.label === 'PERFECTO' ? '#ffd27a' : game.mode === 'scratch' && spark.label.startsWith('BIEN') ? '#f3e6c8' : spark.color} stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize={spark.label.startsWith('MULTICORTE') ? 39 : spark.precise ? 34 : 31} fontWeight="900">{spark.precise ? `PERFECTO ${spark.label}` : spark.label}</text>}
             </g>
           })}
-          {path && <g className="gn-trail" fill="none" strokeLinejoin="round" strokeLinecap="round"><polyline points={path} stroke={GROOVE_WEAPONS[game.weapon].color} strokeWidth="25" opacity=".5" filter="url(#gn-glow)"/><polyline points={path} stroke={GROOVE_WEAPONS[game.weapon].color} strokeWidth={game.weapon === 'twin' ? 23 : game.weapon === 'needle' ? 5 : 14} opacity=".4"/><polyline points={path} stroke="url(#gn-slash)" strokeWidth={game.weapon === 'needle' ? 3 : 8}/>{game.weapon === 'twin' && <polyline points={path} transform="translate(9 0)" stroke="#ffc6e8" strokeWidth="4"/>}<polyline points={path} stroke="#fff" strokeWidth="3"/></g>}
-          {path && game.mode === 'cut' && trail.current.at(-1) && <g className="gn-weapon-tip" transform={`translate(${trail.current.at(-1)!.x} ${trail.current.at(-1)!.y}) rotate(-38)`} pointerEvents="none">
-            {game.weapon === 'needle' ? <><path d="M0-31 4-4 0 5-4-4Z" fill="#fff7cc" stroke="#d0a14c" strokeWidth="2"/><path d="M0 6V22" stroke="#d8a353" strokeWidth="5"/></> : <><path d="M0-44Q13-21 6 4H-3Z" fill="url(#gn-reflection)" stroke="#e8faff" strokeWidth="2"/><path d="M-11 5H14M2 9V29" stroke="#deb369" strokeWidth="5"/>{game.weapon === 'twin' && <path d="M17-38 23 3 16 3Z" fill="#ffe4f4" stroke="#fff" strokeWidth="2"/>}</>}
-          </g>}
-          <text x="32" y="734" fill="#ae9cb5" fontSize="13" letterSpacing="2">{game.mode === 'scratch' ? 'SIGUE EL PATRÓN EN CADA PULSO' : `${GROOVE_WEAPONS[game.weapon].name} · DESLIZA PARA CORTAR`}</text>
-          <text x="608" y="734" textAnchor="end" fill="#ff789f" fontSize="17" fontWeight="900">{'♥'.repeat(game.lives)}{'♡'.repeat(5 - game.lives)}</text>
+          {hurtFade > 0 && <rect className="gn-hurt" width="640" height="760" fill="url(#gn-hurt)" opacity={(calm ? .4 : .8) * hurtFade} pointerEvents="none"/>}
+          {multiFlash && <g className="gn-multi-flash" pointerEvents="none"><rect width="640" height="760" fill="#fff" opacity={(calm ? .12 : .32) * (1 - (game.elapsed - multiFlash.born) / 280)}/>{!calm && [0, 1, 2].map(k => <circle key={k} cx={multiFlash.x} cy={multiFlash.y} r={40 + (game.elapsed - multiFlash.born) * (1.1 + k * .5)} fill="none" stroke={k === 1 ? '#ffd23f' : '#fff'} strokeWidth="6" opacity={1 - (game.elapsed - multiFlash.born) / 280}/>)}</g>}
+          {path && <g className="gn-trail" strokeLinejoin="round" strokeLinecap="round"><polyline points={path} fill="none" stroke={TRAIL_COLORS[game.weapon]} strokeWidth={game.weapon === 'twin' ? 34 : 24} opacity=".45" filter="url(#gn-glow)"/><path d={blade(trailPoints, game.weapon === 'twin' ? 26 : game.weapon === 'needle' ? 9 : 18)} fill={TRAIL_COLORS[game.weapon]} opacity=".85"/><path d={blade(trailPoints, game.weapon === 'needle' ? 3.5 : 7)} fill="#fff6e0"/>{game.weapon === 'twin' && <path d={blade(trailPoints.map(p => ({ x: p.x + 11, y: p.y + 6 })), 8)} fill="#ffd9a8"/>}</g>}
+          {path && game.mode === 'cut' && trail.current.at(-1) && (() => {
+            // The chosen weapon itself (Blender render) rides the finger, its point leading the swipe.
+            const tip = trail.current.at(-1)!, from = trail.current.at(-4) ?? trail.current[0]
+            const heading = Math.hypot(tip.x - from.x, tip.y - from.y) > 2 ? Math.atan2(tip.y - from.y, tip.x - from.x) * 180 / Math.PI : -45
+            const blade = BLADE_SPRITES[game.weapon]
+            return <g className="gn-weapon-tip" data-weapon={game.weapon} transform={`translate(${tip.x} ${tip.y}) rotate(${heading - blade.angle}) scale(1.1)`} pointerEvents="none">
+              <image href={`/arcade/groove/cut/blade-${game.weapon}.webp`} x={-blade.tip[0]} y={-blade.tip[1]} width={blade.size[0]} height={blade.size[1]}/>
+            </g>
+          })()}
+          <text x="28" y="736" fill="#f3d9b0" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="19" fontWeight="900" letterSpacing="1.5">{game.mode === 'scratch' || game.hits >= 3 ? '' : `${GROOVE_WEAPONS[game.weapon].name} · DESLIZA PARA CORTAR`}</text>
+          <g className="gn-lives" aria-hidden="true" data-lives={game.lives}>{[0, 1, 2, 3, 4].map(i => {
+            // Lives as five little records; a lost one is greyed with a red X (the dropped-fruit cross).
+            const alive = i < game.lives, fresh = !alive && i === game.lives && hurtFade > 0
+            return <g key={i} transform={`translate(${468 + i * 31} 40) scale(${1.15 * (fresh && !calm ? 1 + hurtFade * .5 : 1)})`}>
+              <circle r="11" fill={alive ? '#111014' : '#3b2a20'} stroke={alive ? '#f3d9b0' : '#6b4a33'} strokeWidth="1.5" opacity={alive ? 1 : .7}/>
+              {alive ? <><circle r="7.5" fill="none" stroke="#ffffff22"/><circle r="4" fill={GROOVE_COLORS[i % GROOVE_COLORS.length]}/><circle r="1" fill="#111014"/></>
+                : <path d="M-7-7 7 7M7-7-7 7" stroke="#e5342a" strokeWidth="3.6" strokeLinecap="round"/>}
+            </g>
+          })}</g>
         </svg>
-        {!running && <div className={`gn-overlay${ended ? ' gn-result' : ''}`}>
+        {!running && <div className={`gn-overlay${ended ? ' gn-result' : ''}`} data-medal={ended && medal ? medal.toLowerCase() : undefined}>
           {game.status === 'ready' && screen.active && <div className="gn-quick-modes" role="group" aria-label="Elegir modo antes de jugar"><button type="button" aria-pressed={game.mode === 'cut'} onClick={() => chooseMode('cut')}>VINYL CUT</button><button type="button" aria-pressed={game.mode === 'scratch'} onClick={() => chooseMode('scratch')}>SCRATCH SESSION</button></div>}
           <span className="gn-overlay-kicker">{ended ? 'TU SESIÓN' : game.status === 'paused' ? 'LA CABINA TE ESPERA' : `${game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'} / 60 SEGUNDOS`}</span>
-          <strong>{game.status === 'over' ? 'PARTY OVER' : game.status === 'complete' ? 'BUENA SESIÓN.' : game.status === 'paused' ? 'EN PAUSA.' : game.mode === 'cut' ? <>CORTA<br/>EL GROOVE.</> : <>DALE<br/>AL SCRATCH.</>}</strong>
-          {ended ? <>{medal && <span className={`gn-medal gn-medal-${medal.toLowerCase()}`} aria-label={`Vinilo de ${medal.toLowerCase()}`}><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" className="gn-medal-disc"/>{[40, 33, 26].map(r => <circle key={r} r={r} fill="none" stroke="#0006" strokeWidth="1.2"/>)}<circle r="16" className="gn-medal-label"/><circle r="3" fill="#120e1b"/></svg><b>VINILO DE {medal}</b></span>}<span className="gn-final-score">{game.score.toLocaleString('es-ES')}</span><span className="gn-result-details">{game.mode === 'cut' ? `${game.hits} CORTES · ${game.multiCuts} MULTICORTES · ${game.sequences} SECUENCIAS · ${game.golds} DORADOS` : `${game.scratches} FRASES · ${game.perfects} GESTOS PERFECTOS`} · COMBO {game.bestCombo}</span></>
-            : <p>{game.status === 'paused' ? 'Reanuda cuando quieras.' : game.mode === 'cut' ? 'Desliza sobre los vinilos al vuelo. Corta varios en una pasada y esquiva los acoples rojos.' : 'Sigue las flechas y el recorrido corto o largo. Termina cada gesto cuando el cursor llegue al pulso dorado. Puedes levantar el dedo para recolocarlo.'}</p>}
+          <strong>{game.status === 'over' ? 'PARTY OVER' : game.status === 'complete' ? (medal === 'ORO' ? '¡SESIÓN DE ORO!' : medal === 'PLATA' ? 'GRAN SESIÓN.' : 'BUENA SESIÓN.') : game.status === 'paused' ? 'EN PAUSA.' : game.mode === 'cut' ? <>CORTA<br/>EL GROOVE.</> : <>DALE<br/>AL SCRATCH.</>}</strong>
+          {ended ? <>{medal && <span className={`gn-medal gn-medal-${medal.toLowerCase()}`} aria-label={`Vinilo de ${medal.toLowerCase()}`}><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" className="gn-medal-disc"/>{[40, 33, 26].map(r => <circle key={r} r={r} fill="none" stroke="#0006" strokeWidth="1.2"/>)}<circle r="16" className="gn-medal-label"/><circle r="3" fill="#120e1b"/></svg><b>VINILO DE {medal}</b></span>}<CountUp className="gn-final-score" value={game.score} calm={calm}/><span className="gn-result-stats">{resultStats(game).map(([label, value]) => <span key={label}><b>{value}</b>{label}</span>)}</span><span className="gn-result-details">{game.mode === 'cut' ? `${game.hits} CORTES · ${game.multiCuts} MULTICORTES · ${game.sequences} SECUENCIAS · ${game.golds} DORADOS` : `${game.scratches} FRASES COMPLETAS`}</span>{!(game.score > recordAtStart.current && nextGoal(game).endsWith('RÉCORD')) && <span className="gn-result-goal">{nextGoal(game)}</span>}{game.score > 0 && <span className="gn-result-record" data-new={game.score > recordAtStart.current || undefined}>{game.score > recordAtStart.current ? (recordAtStart.current > 0 ? `¡NUEVO RÉCORD! · ANTES ${recordAtStart.current.toLocaleString('es-ES')}` : '¡PRIMER RÉCORD!') : `RÉCORD ${record.toLocaleString('es-ES')} · TE FALTARON ${(record - game.score).toLocaleString('es-ES')}`}</span>}</>
+            : <p>{game.status === 'paused' ? 'Reanuda cuando quieras.' : game.mode === 'cut' ? 'Desliza sobre los vinilos al vuelo. Corta varios en una pasada y esquiva los acoples rojos.' : 'Como en un tapete de baile: las flechas suben hasta la marca. Cuando lleguen, desliza el dedo en su dirección, en cualquier parte de la pantalla. Las dos primeras frases son de calentamiento y no quitan vidas.'}</p>}
           {musicStatus === 'error' && <div className="gn-music-error" role="alert"><p>No se pudo reproducir el tema. Reintenta con REANUDAR o empieza otra sesión con ENSAYO.</p><button type="button" onClick={() => chooseMusic('practice')}>USAR ENSAYO</button></div>}
           {!optionsOpen && musicNotice}
         </div>}
@@ -471,8 +601,9 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
       <h3>ESTILO DE CORTE</h3><div role="group" aria-label="Estilo de corte"><button type="button" aria-pressed={preferences.style === 'classic'} onClick={() => { trail.current = []; setPreferences(p => ({ ...p, style: 'classic' })) }}>CLÁSICO<small>Trazo corto y preciso</small></button><button type="button" disabled={preferences.bestCuts < CLUB_UNLOCK_CUTS} aria-pressed={preferences.style === 'club'} onClick={() => { trail.current = []; setPreferences(p => ({ ...p, style: 'club' })) }}>TRAZO CLUB<small>{preferences.bestCuts >= CLUB_UNLOCK_CUTS ? 'Estela larga · desbloqueado' : `${Math.min(preferences.bestCuts, CLUB_UNLOCK_CUTS)}/${CLUB_UNLOCK_CUTS} cortes en una sesión`}</small></button></div>
       <h3>EFECTOS VISUALES</h3><div role="group" aria-label="Efectos visuales"><button type="button" aria-pressed={preferences.effects === 'auto'} onClick={() => setPreferences(p => ({ ...p, effects: 'auto' }))}>AUTOMÁTICOS<small>Respeta reducir movimiento</small></button><button type="button" aria-pressed={preferences.effects === 'lite'} onClick={() => setPreferences(p => ({ ...p, effects: 'lite' }))}>SUAVES<small>Sin sacudidas ni luces animadas</small></button></div><p>Trazo Club se consigue al cortar 20 vinilos en una sesión. Se guarda en este navegador. No aumenta alcance, puntos, vidas ni duración.</p><GrooveCalibration latency={preferences.latency} onChange={ms => setPreferences(p => ({ ...p, latency: ms }))} /></div>}
       <div className="gn-bottom"><span>RÉCORD LOCAL {record.toLocaleString('es-ES')}</span><button type="button" onClick={() => setShowHelp(!showHelp)} aria-expanded={showHelp}>CÓMO JUGAR {showHelp ? '−' : '+'}</button></div>
+      {tutorialOpen && <ScratchTutorial onDone={() => { setTutorialOpen(false); play() }} onSkip={() => setTutorialOpen(false)}/>}
       {audioIssue && <p className="gn-audio-issue" role="status">No se pudo activar el audio. Puedes seguir jugando sin sonido o volver a pulsar SONIDO.</p>}
     </div>
-    {showHelp && <div className="gn-help"><h2>LA CABINA ES TUYA.</h2><p>VINYL CUT: elige Katana (100 puntos), Doble Filo (80, más alcance y más riesgo de acoples) o Aguja (125, exige precisión). Cambia de arma durante la partida. Los dorados valen el triple: corta tres para un bonus de 750. El hielo ralentiza el vuelo tres segundos. Los discos con flecha exigen el sentido exacto: arriba, abajo, izquierda o derecha, y valen el doble. Corta los vinilos numerados en orden para ganar un bonus de 300. Un gesto incorrecto permite reintentar; perder la secuencia cuesta una vida en total. Combo Disc prepara una pasada ×2 durante cuatro segundos; un gesto sin aciertos no lo consume. Split Disc se divide en dos minivinilos de bonus que también puedes cortar; dejarlos caer no resta vidas. Cortar varios de una pasada da bonus. Los acoples rojos y los discos perdidos cuestan una vida.</p><p>SCRATCH SESSION: completa Baby Scratch, Long Pull, Double Time y Boomerang. Cada flecha indica dirección y recorrido: corto o largo. Termina el gesto al cruzar el pulso dorado de la línea de tiempo. La indicación PERFECTO premia la precisión. La puntuación se concede al completar toda la frase. Puedes levantar el dedo para recolocarlo; no cuenta como gesto. Un pulso perdido cuesta una vida y aparece otra frase. Primero practicas dos patrones, luego entran los cuatro y se reduce el margen de tiempo.</p><p>Cada cinco aciertos seguidos sube el multiplicador, hasta ×4. Tienes cinco vidas y un minuto en cada modo, con récords separados por tema y modo.</p><p>En teclado: Q/W/E cambian de arma; elige el sentido con ↑/↓/←/→ y pulsa 1–4 para cortar el vinilo CUT de ese número (Mayús + 1–4 corta hacia abajo); ← y → ejecutan el gesto de scratch al pulso; espacio pausa; Esc sale de pantalla completa.</p><p>Funky Fiesta y WTHIMH usan su audio real y un pulso aproximado de 127 BPM: las oleadas y los patrones siguen el reloj de la canción. Si el audio carga, la sesión espera. Pausar conserva el punto del tema. El ensayo original funciona sin conexión a 120 BPM. Cambiar de tema empieza otra sesión. La música es continua y no depende de los aciertos. Tus resultados se guardan solo en este navegador y no suman DANZPOINTS.</p></div>}
+    {showHelp && <div className="gn-help"><h2>LA CABINA ES TUYA.</h2><p>VINYL CUT: elige Katana (100 puntos), Doble Filo (80, más alcance y más riesgo de acoples) o Aguja (125, exige precisión). Cambia de arma durante la partida. Los dorados valen el triple: corta tres para un bonus de 750. El hielo ralentiza el vuelo tres segundos. Los discos con flecha exigen el sentido exacto: arriba, abajo, izquierda o derecha, y valen el doble. Corta los vinilos numerados en orden para ganar un bonus de 300. Un gesto incorrecto permite reintentar; perder la secuencia cuesta una vida en total. Combo Disc prepara una pasada ×2 durante cuatro segundos; un gesto sin aciertos no lo consume. Split Disc se divide en dos minivinilos de bonus que también puedes cortar; dejarlos caer no resta vidas. Cortar varios de una pasada da bonus. Los acoples rojos y los discos perdidos cuestan una vida. En el ensayo de 120 BPM, cortar justo en el pulso (AL BEAT) vale ×1,5; con los temas reales el pulso es aproximado y no se aplica.</p><p>SCRATCH SESSION: funciona como un tapete de baile de recreativa. Las flechas (←, ↓, ↑, →) suben hasta la fila de marcas; cuando una toque su marca, desliza el dedo en esa dirección en cualquier parte de la pantalla (con teclado, las flechas). No hace falta girar ningún plato. PERFECTO premia la precisión y verás si fuiste pronto o tarde; una flecha equivocada rompe la racha. Cada flecha puntúa (100 si es PERFECTO, 50 si es BIEN) y completar la frase da un bonus; la siguiente frase ya sube mientras acabas la actual. Las dos primeras frases son de calentamiento, con más margen y sin perder vidas; después, un pulso perdido cuesta una vida. La práctica guiada se abre la primera vez y desde el botón PRÁCTICA GUIADA. Primero practicas dos pasos, luego entran cuatro y al final los rápidos, con menos margen de tiempo.</p><p>Cada cinco aciertos seguidos sube el multiplicador, hasta ×4. Tienes cinco vidas y un minuto en cada modo, con récords separados por tema y modo. Los últimos 10 segundos son el DROP: todo puntúa doble y ya no pierdes vidas.</p><p>En teclado: Q/W/E cambian de arma; elige el sentido con ↑/↓/←/→ y pulsa 1–4 para cortar el vinilo CUT de ese número (Mayús + 1–4 corta hacia abajo); ← y → ejecutan el gesto de scratch al pulso; espacio pausa; Esc sale de pantalla completa.</p><p>Funky Fiesta y WTHIMH usan su audio real y un pulso aproximado de 127 BPM: las oleadas y los patrones siguen el reloj de la canción. Si el audio carga, la sesión espera. Pausar conserva el punto del tema. El ensayo original funciona sin conexión a 120 BPM. Cambiar de tema empieza otra sesión. La música es continua y no depende de los aciertos. Tus resultados se guardan solo en este navegador y no suman DANZPOINTS.</p></div>}
   </section>
 }

@@ -38,6 +38,20 @@ Reglas:
 - **Dónde está:** commit `a4fa488` (rama `feature/pinball-jokano`) y el documento de diseño de Grok.
 - **Posible reutilización:** la rabia de Jokano como modo especial de una mesa futura, o JOKANNON (TEKNO K.O.) como pieza de una sala.
 
+### GROOVE NINJA — Scratch con plato giratorio y cabina de neón
+
+- **Qué era:** Scratch Session se jugaba sujetando un plato y arrastrándolo a izquierda o derecha (corto o largo) cuando un aro se cerraba sobre el disco. Vinyl Cut y Scratch usaban una cabina DJ con pantalla LED y, en una vuelta intermedia, un túnel de aros de neón.
+- **Por qué se apartó o espera:** el 13/12/2026 el propietario explicó que girar el plato en el móvil es muy difícil de coordinar y que los neones no dejan ver nada. Scratch pasa a ser un tapete de baile de flechas deslizando en cuatro direcciones, y Groove adopta un estilo de juego de cortes (fondo de madera de dojo iluminado, manchas de jugo).
+- **Dónde está:** historial de la rama `claude/project-thread-ps90fd` (PR 153), commits anteriores a «Scratch as a dance pad»: `ScratchDeck` en `src/arcade/GrooveNinja.tsx`, `scratchGroove` en `src/arcade/groove.ts`, `scripts/blender/groove/booth.py` y `cut_stage.py`.
+- **Posible reutilización:** el plato con aro puede servir para una demo de DJ en tableta o con ratón; la cabina LED de `booth.py` sigue generando el escenario de Destrucción (`CHAOS=1`).
+
+### GROOVE NINJA — Destrucción con escenario de neón morado
+- **Estado:** apartada (15/12/2026)
+- **Qué era:** el escenario de Destrucción con pantalla LED morada y rosa, tiras de neón, acentos cian y rosa, y armas cian (Bláster), morada (Cañón de graves) y rosa (Rayo continuo).
+- **Por qué se apartó:** el propietario eligió quitar el neón de Groove; Destrucción pasa a tonos cálidos de madera, ámbar y cobre como Vinyl Cut.
+- **Dónde está:** `public/arcade/groove/destruction-stage.webp` se conserva en el repositorio (ya no se precachea); las armas y colores originales están en el historial de la PR 153, antes del commit «Destrucción: estilo cálido sin neón».
+- **Posible reutilización:** un evento o tema nocturno puntual, si algún día se quiere.
+
 ## Ideas buenas pendientes de su momento
 
 | Idea | Origen | Estado |
@@ -60,3 +74,12 @@ Copiar este bloque:
 - **Dónde está:** rama, PR, archivos o solo idea
 - **Posible reutilización:**
 ```
+- **Tablero de madera en abanico (`dojo-board.webp`)** · 19/12/2026 · Retirado de Groove Ninja porque las tablas abiertas en perspectiva y el foco central hacían que el tablero se viera abombado. Sigue en `public/arcade/groove/`, fuera del precache.
+
+## Idle Studio: piezas del prototipo que no pasan a la nave isométrica (12/12/2026)
+
+| Idea | Qué era | Por qué se aparta | Dónde está |
+| --- | --- | --- | --- |
+| Catálogo «Piezas 1–60» | Tienda de sillas y mesas que aceleraban el trabajo | La nave nueva trae los muebles por nivel. Las compras ya guardadas siguen acelerando igual (`speedFactor`) | `habbo-room.ts`, `DanzIdleStudioPrototipo.tsx` |
+| Colores de suelo y pared por sala, tazas | Personalizar cada sala | Pendiente de decidir si vuelve como decoración | `habbo-room.ts` |
+| Fichas por puesto (`*-look.ts`) | Láminas con lo que salía en cada nivel | Sustituidas por los muebles que aparecen en la nave | `src/arcade/idle/*-look.ts`, `public/idle/habbo` |

@@ -41,3 +41,99 @@
 
 .kart-cockpit{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}.kart-cockpit svg{position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);width:max(100%,460px);height:clamp(80px,24%,160px);filter:drop-shadow(0 -5px 12px #091a2866)}.kart-first-person .kart-speed{bottom:6px;background:#101f26bd;border-radius:5px;padding:5px 8px}.kart-first-person .kart-speed>strong{font-size:26px}.kart-first-person .kart-minimap{width:95px;opacity:.88}.kart-first-person .kart-service-banner{max-width:60%}
 @media(orientation:landscape){.kart-first-person .kart-cockpit svg{height:30%;min-height:80px}.kart-first-person .kart-minimap{width:86px}.kart-first-person .kart-speed>strong{font-size:21px}}
+.kart-console-direction{justify-self:center;min-height:44px;font-size:10px}.kart-console-direction b{margin-left:6px}
+.kart-preview-3d{width:min(100%,260px);aspect-ratio:16/10;max-height:150px}.kart-console-preview[data-3d=false] .kart-preview-3d{display:none}.kart-console-preview[data-3d=true] svg{display:none}@media(orientation:landscape) and (max-height:540px){.kart-preview-3d{max-height:100px}}
+.kart-unlocked{margin:4px 0 10px;padding:8px 10px;border:1px solid #edc45e;border-radius:6px;color:#edc45e;font:900 11px system-ui;text-align:center}.kart-unlocked b{color:#f4efe0}
+.kart-horn{min-height:28px;padding:2px 10px;border-radius:999px;border:1px solid var(--player,#edc45e);background:transparent;color:var(--player,#edc45e);font:900 9px system-ui;letter-spacing:.08em;touch-action:none;position:relative}.kart-horn::after{content:'';position:absolute;inset:-8px -6px}.kart-horn:active{background:var(--player,#edc45e);color:#0b1d24}
+.kart-career{display:grid;gap:10px;margin-top:8px}.kart-career-cup{display:grid;gap:6px;padding:10px;border:1px solid #edc45e66;border-radius:8px;background:#0c222ca6;text-align:center}.kart-career-cup small{font:900 9px system-ui;letter-spacing:.08em;color:#edc45e}.kart-career-cup strong{font:900 20px system-ui;color:#f4efe0;letter-spacing:-.02em}
+.kart-career-table{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.kart-career-table li{display:grid;gap:2px;padding:5px 2px;border-radius:5px;background:#ffffff0d;font:800 8px system-ui;color:#b7c5ab}.kart-career-table li b{font:900 14px system-ui;color:#f0edc8}.kart-career-table li.is-you{background:#edc45e26;color:#edc45e}
+.kart-career-quit{justify-self:center;min-height:44px;font-size:9px;opacity:.8}
+.kart-career-shop{display:grid;gap:6px}.kart-career-fichas{display:flex;justify-content:space-between;margin:0!important;font:900 10px system-ui!important;color:#b7c5ab;letter-spacing:.08em}.kart-career-fichas b{color:#edc45e;font-size:13px}
+.kart-career-upgrade{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:#0c222ca6}.kart-career-upgrade>span{flex:1;display:grid;gap:3px;text-align:left}.kart-career-upgrade>span b{font:900 11px system-ui;color:#f4efe0}.kart-career-upgrade>span small{font:600 9px/1.35 system-ui;color:#b7c5ab}.kart-career-upgrade i{display:flex;gap:3px}.kart-career-upgrade em{width:16px;height:5px;border-radius:2px;background:#ffffff22}.kart-career-upgrade em.on{background:#edc45e;box-shadow:0 0 6px #edc45e99}
+.kart-career-upgrade button{min-width:64px;min-height:44px;font:900 11px system-ui}.kart-career-upgrade button:not(:disabled)::after{content:' F';font-size:8px}
+.kart-career-shop>small{font:600 8px/1.4 system-ui;color:#8fa093}
+.kart-career-result{margin:4px 0 10px;padding:8px 10px;border-radius:6px;background:#edc45e1f;text-align:center;font:900 11px system-ui;color:#f4efe0}.kart-career-result p{margin:3px 0!important}.kart-career-result b{color:#edc45e}
+.kart-horn-recorder{display:grid;gap:6px;padding:8px;border:1px dashed #edc45e66;border-radius:8px}.kart-horn-recorder>button{min-height:44px;font:900 11px system-ui}.kart-horn-recorder small{font:600 9px/1.4 system-ui;color:#b7c5ab}.kart-horn-recorder label{display:flex;align-items:center;justify-content:space-between;gap:8px;font:800 9px system-ui;color:#b7c5ab}.kart-horn-recorder input{flex:1;min-height:40px;border:1px solid #c4caae;background:#102b32;color:#f4efe0;padding:4px 8px;font:800 12px system-ui;text-transform:uppercase}
+.kart-horn-actions{display:flex;gap:6px}.kart-horn-actions button{flex:1;min-height:44px;font-size:9px}.kart-horn-rec{margin:0!important;text-align:center;font:900 12px system-ui!important;color:#ff6f6f}.kart-horn-rec b{color:#f4efe0}
+@media (prefers-reduced-motion:no-preference){.kart-horn-rec{animation:kart-rec 1s steps(2) infinite}}@keyframes kart-rec{50%{opacity:.45}}
+/* Menú común ARCADANZ (lobby + panel): secciones de DANZPORTER dentro del panel. */
+.kart-lobby-panel{display:grid;gap:10px}
+.kart-lobby-panel>.arcade-menu-tabs{display:flex;flex-direction:row;gap:6px;overflow-x:auto}
+.kart-lobby-panel>.arcade-menu-tabs button{flex:1 0 auto;min-height:44px}
+.kart-lobby-map svg{display:block;width:100%;max-height:150px;border-radius:12px;background:#10282f}
+.kart-lobby-panel .kart-console-direction{justify-self:stretch}
+.arcade-lobby .lobby-event .kart-lobby-results{max-height:min(46vh,420px);overflow-y:auto;padding:10px 12px;border-radius:14px;background:#0b1f27ee;box-shadow:0 10px 30px #0007}
+.kart-lobby-results .kart-podium{max-height:120px}
+.kart-lobby-error{margin:0;padding:8px 10px;border-radius:10px;background:#5a1d24;color:#ffe2e2;font:700 12px system-ui}
+@media (orientation:landscape) and (min-width:600px){.arcade-lobby .lobby-event .kart-lobby-results{width:min(380px,48vw);max-height:calc(100vh - 250px)}}
+/* Auditoría 13/12: en vertical la fila de bocina + pedales medía 152 px y se salía 16 px del mando, tapando el pie. */
+@media(orientation:portrait){.kart-game .kart-layout{grid-template-rows:minmax(0,1fr) 164px}.kart-game .kart-controller{height:164px}.kart-game .kart-controller .versus-face{height:152px}}
+@media(orientation:portrait) and (min-height:720px){.kart-game.kart-duel .kart-layout{grid-template-rows:164px minmax(0,1fr) 164px}}
+@media(orientation:portrait) and (max-height:719px){.kart-game.kart-duel .kart-layout{grid-template-rows:148px minmax(0,1fr) 148px}.kart-game.kart-duel .kart-controller{height:148px}.kart-game.kart-duel .kart-controller .versus-face{height:140px}.kart-game.kart-duel .kart-control-meta{gap:2px}}
+/* Salida perfecta y última vuelta: aviso breve sobre la pista. */
+.kart-launch{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:4;pointer-events:none;padding:8px 16px;border-radius:8px;background:#0b1f27e6;font:900 clamp(18px,5vw,30px)/1 Impact,'Arial Narrow',system-ui,sans-serif;letter-spacing:.04em;white-space:nowrap;animation:kart-launch .5s ease-out}
+.kart-launch.is-perfect{color:#d9fa69;box-shadow:0 0 0 2px #d9fa69,0 0 28px #d9fa6988}
+.kart-launch.is-early{color:#ffb4a8;box-shadow:0 0 0 2px #ff6f5e}
+.kart-launch.is-final{color:#ffd23f;box-shadow:0 0 0 2px #ffd23f}
+@keyframes kart-launch{from{transform:translateX(-50%) scale(1.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.kart-launch{animation:none}}
+/* Auditoría 13/12, horizontal: los pedales necesitan 152 px y el mando medía 128; se salían por abajo. */
+@media(orientation:landscape){.kart-game.kart-solo .kart-layout{grid-template-columns:minmax(0,1fr) 240px}.kart-game.kart-solo .kart-controller{width:240px;height:168px}.kart-game.kart-solo .kart-controller .versus-face{width:228px;height:156px}
+.kart-game.kart-duel .kart-layout{grid-template-columns:168px minmax(0,1fr) 168px}.kart-game.kart-duel .kart-controller{width:168px;height:240px}.kart-game.kart-duel .kart-controller .versus-face{width:228px;height:156px}}
+/* v7 FANTASMAS DE AMIGOS (contrarreloj) */
+.kart-ghost-share{display:grid;gap:8px;padding:10px;border:1px solid #82dadd55;border-radius:10px;background:#0a1c2499}
+.kart-ghost-share h3{margin:0;font-size:11px;letter-spacing:.12em;color:#82dadd}
+.kart-ghost-row{display:flex;gap:8px;flex-wrap:wrap}
+.kart-ghost-share input[type=text],.kart-ghost-share input:not([type]){flex:1;min-width:0;min-height:44px;padding:0 10px;font:inherit;font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:#fff;background:#06141a;border:1px solid #82dadd66;border-radius:8px}
+.kart-ghost-share button{min-height:44px;padding:0 12px;font-size:11px}
+.kart-ghost-mine{display:grid;gap:8px}
+.kart-ghost-mine p,.kart-ghost-now{margin:0;font-size:12px}
+.kart-ghost-code{font-size:16px;letter-spacing:.18em;color:#edc45e}
+.kart-ghost-small{margin:0;font-size:11px;opacity:.8}
+.kart-ghost-consent{display:flex;gap:8px;align-items:flex-start;font-size:11px;line-height:1.35}
+.kart-ghost-consent input{width:20px;height:20px;flex:none;margin:0}
+.kart-ghost-now button{margin-left:6px;min-height:32px}
+/* v8 OBJETOS: the BOXES slot becomes the item button while you carry one */
+.kart-game .kart-control-meta>.kart-item{color:#16282b;border-color:transparent;font-weight:900;letter-spacing:.06em}
+.kart-game .kart-control-meta>.item-turbo{background:#ff8a3d}
+.kart-game .kart-control-meta>.item-charco{background:#9bb0b8}
+.kart-game .kart-control-meta>.item-escudo{background:#82dadd}
+.kart-game .kart-control-meta>.item-onda{background:#ba9efa}
+@media (prefers-reduced-motion:no-preference){.kart-game .kart-control-meta>.kart-item{animation:kart-item-pulse .9s ease-in-out infinite alternate}}
+@keyframes kart-item-pulse{to{filter:brightness(1.25)}}
+/* v8 callouts: items, CHARCOS and rivals' lines, under the launch banners */
+.kart-callout{position:absolute;left:50%;top:34%;transform:translateX(-50%);z-index:4;pointer-events:none;max-width:92%;padding:6px 12px;border-radius:8px;background:#0b1f27d9;color:#fff4dc;font:900 clamp(12px,3.4vw,18px)/1.15 system-ui,sans-serif;letter-spacing:.04em;text-align:center}
+@media (prefers-reduced-motion:no-preference){.kart-callout{animation:kart-launch .35s ease-out}}
+/* v8 MEDALLAS */
+.kart-medals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kart-medals span{display:grid;gap:2px;padding:6px;border-radius:8px;border:1px solid #ffffff22;text-align:center;font-size:12px;opacity:.7}
+.kart-medals b{font-size:10px;letter-spacing:.1em}
+.kart-medals .medal-oro b{color:#f3c64b}.kart-medals .medal-plata b{color:#cfd8dc}.kart-medals .medal-bronce b{color:#d28b54}
+.kart-medals span.is-won{opacity:1;border-color:currentColor;background:#ffffff10}
+.kart-medal-result{margin:4px 0;font:900 13px system-ui;letter-spacing:.06em;color:#f3c64b}
+/* v8 revisión gráfica: en horizontal (un jugador) el volante va a la izquierda y los pedales a la derecha, uno por pulgar. */
+@media(orientation:landscape){.kart-game.kart-solo .kart-layout{grid-template-columns:148px minmax(0,1fr) 148px;align-items:center}
+.kart-game.kart-solo .kart-controller,.kart-game.kart-solo .kart-controller .versus-face{display:contents}
+.kart-game.kart-solo .kart-board-slot{grid-column:2;grid-row:1}
+.kart-game.kart-solo .kart-controller .versus-stick-wrap{grid-column:1;grid-row:1;justify-self:center;width:136px}
+.kart-game.kart-solo .kart-controller .versus-stick{width:132px;height:132px;min-width:132px;min-height:132px}
+.kart-game.kart-solo .kart-control-meta{grid-column:3;grid-row:1;align-self:center;width:144px;padding:6px;border:1px solid #c4caae33;border-radius:10px;background:#0b1f27cc}}
+/* v8 revisión gráfica: textos de carrera legibles en un teléfono (mínimo 10–11 px) y aviso de salida con fondo propio. */
+.kart-game .kart-hud>span{font-size:10px;letter-spacing:.08em}.kart-game .kart-hud b{font-size:16px}
+.kart-game .kart-top small{font-size:10px;letter-spacing:.08em}
+.kart-game .kart-control-meta small{font-size:10px}
+.kart-game .kart-foot{font-size:10px;letter-spacing:.06em}.kart-game .kart-foot>span{font-size:10px}
+.kart-game .kart-countdown small{font-size:13px;letter-spacing:.14em;padding:6px 12px;border-radius:6px;background:#0b1f27d9;text-shadow:none}
+@media(max-width:360px){.kart-game .kart-top small{display:none}}
+.kart-tutorial{top:16%;border:1px solid #edc45e;color:#ffe6a0}
+/* v9 RETO DEL DÍA */
+.kart-daily{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px dashed #edc45e88;background:#edc45e12}
+.kart-daily p{margin:0;flex:1;display:grid;gap:2px;font-size:12px}
+.kart-daily p b{font-size:10px;letter-spacing:.12em;color:#edc45e}
+.kart-daily small{font-size:11px;opacity:.75}
+.kart-daily button{min-height:44px;padding:0 12px;font-size:11px}
+.kart-daily.is-on{border-style:solid;border-color:#edc45e}
+.kart-daily-on{font-size:10px;letter-spacing:.12em;color:#edc45e}
+/* v9 RESUMEN de carrera */
+.kart-stats{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.kart-stats li{padding:4px 8px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff22;font-size:10px;letter-spacing:.08em}

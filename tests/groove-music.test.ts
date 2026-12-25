@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GrooveMusic, GROOVE_SONGS, type GrooveMusicStatus } from '../src/arcade/grooveMusic.ts'
 const SONGS = GROOVE_SONGS.map(song => ({ ...song, src: 'https://example.invalid/' + song.id }))
-import { advanceGroove, initialGroove, readGrooveRecord, saveGrooveRecord, scratchGroove, scratchOffset, SCRATCH_PATTERNS, setGroovePlaying } from '../src/arcade/groove.ts'
+import { advanceGroove, initialGroove, readGrooveRecord, saveGrooveRecord, swipeGroove, scratchOffset, SCRATCH_PATTERNS, setGroovePlaying } from '../src/arcade/groove.ts'
 
 class Media extends EventTarget {
   src = ''; preload = ''; muted = false; volume = 1; currentTime = 0; readyState = 4; paused = true; seeking = false
@@ -88,17 +88,16 @@ test('127 BPM waves lie on the song half-beat grid through every stage', () => {
   assert.equal(state.status, 'complete'); assert.ok(waves.length > 40)
   assert.equal(state.elapsed, 60_000)
 })
-test('Scratch gestures and judgement windows follow the song tempo and score only one complete phrase', () => {
+test('Scratch gestures and judgement windows follow the song tempo and score each arrow and the complete phrase', () => {
   let state = advanceGroove(setGroovePlaying(initialGroove(27, 'scratch', 'katana', 127), true), 20)
   const challenge = state.scratch!, notes = SCRATCH_PATTERNS[challenge.pattern].steps
   assert.ok(Math.abs(challenge.firstAt / state.beatMs - Math.round(challenge.firstAt / state.beatMs)) < 1e-8)
-  let x = 200; state = scratchGroove(state, x)
   for (const note of notes) {
     const target = challenge.firstAt + scratchOffset(state, note.offset)
     while (state.elapsed < target) state = advanceGroove(state, Math.min(20, target - state.elapsed))
-    x += note.direction * note.distance; state = scratchGroove(state, x)
+    state = swipeGroove(state, note.dir)
   }
-  assert.equal(state.scratches, 1); assert.equal(state.perfects, 4); assert.equal(state.score, 500)
+  assert.equal(state.scratches, 1); assert.equal(state.perfects, 4); assert.equal(state.score, 700)
   const paused = setGroovePlaying(state, false); assert.equal(advanceGroove(paused, 100), paused)
 })
 test('song records do not overwrite legacy practice records or the other mode', () => {

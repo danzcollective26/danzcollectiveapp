@@ -136,3 +136,8 @@ export function useAuth() {
   if (!context) throw new Error('useAuth requiere AuthProvider')
   return context
 }
+
+/** Como useAuth, pero devuelve null fuera de AuthProvider (juegos que también se abren sueltos). */
+export function useOptionalAuth() {
+  return useContext(AuthContext)
+}
