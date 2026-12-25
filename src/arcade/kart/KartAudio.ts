@@ -59,6 +59,7 @@ export class KartAudio {
   private impacts=0
   private inService=false
   private item=false
+  private discs=0
   private shield=false
   private spun:number|undefined
   private waved:number|undefined
@@ -110,6 +111,9 @@ export class KartAudio {
       for(const [i,note] of [523,659,784,1047].entries())this.tone(note,.24,i*.12)
       this.timer=setTimeout(()=>this.pause(),900)
     }
+    // VINILOS: each record is a note higher than the last; a spill falls back down.
+    const discs=car.discs??0;if(enabled&&discs>this.discs)this.tone(523*2**([0,2,4,7,9,12,14,16,19,21,24][discs]/12),.09);else if(enabled&&discs<this.discs&&s.phase==='playing'&&s.elapsed>100){this.tone(392,.08);this.tone(294,.12,.06)}
+    this.discs=discs
     // OBJETOS: a bright arpeggio for a box, a shimmer for the shield, a falling whoop for a CHARCO.
     if(enabled&&car.item&&!this.item){this.tone(523,.07);this.tone(784,.07,.06);this.tone(1047,.12,.12)}
     if(enabled&&(car.shield??0)>0&&!this.shield){this.tone(1320,.18);this.tone(1760,.22,.05)}

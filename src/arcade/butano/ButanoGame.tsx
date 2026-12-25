@@ -7,6 +7,7 @@ import { NO_INPUT, STEP, TUNING, createGame, daySeed, emptyRecords, multiplier, 
 import { ROUTE } from './levels'
 import { createRenderer } from './render'
 import { HEART, HORNS, PALETTE, type Grid } from './sprites'
+import { GAME_TITLE } from './title'
 import './butano.css'
 
 /**
@@ -17,7 +18,7 @@ import './butano.css'
 type Mode = 'casa' | 'reto'
 type Hud = { score: number; hearts: number; sleep: number; horns: number; mult: number; items: number; total: number; keys: boolean; phase: Game['phase']; stage: number; loop: number; water: boolean; stars: number; bonus: number }
 type Result = { score: number; loop: number; stage: number; record: boolean }
-const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', ART = '/arcade/butano/portada-pixel-v1.webp'
+const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', ART = '/arcade/butano/escenario-v1.webp'
 const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Local practice: storage is optional. */ } }
 const today = () => daySeed(new Date())
@@ -149,10 +150,10 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
       { id: 'casa', name: 'VOLVER A CASA', note: 'Fachada, patio y azotea. Al llegar, otra vuelta más rápida.', badge: '3 PANTALLAS', image: ART, stat: records.best ? num(records.best) : undefined },
       { id: 'reto', name: 'RETO DEL DÍA', note: 'El mismo reparto para todo el mundo hoy.', badge: 'CAMBIA A LAS 00:00', image: ART, stat: daily ? num(daily) : undefined },
     ]
-    return <ArcadeLobby title="BUTANO" eyebrow="WiTzMi VUELVE A CASA" art={ART} accent="#ffb13d" modesLabel="Modo de BUTANO" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' ? 'reto' : 'casa'; setModeState(m); write(MODE, m) }}
+    return <ArcadeLobby title={GAME_TITLE} eyebrow="WiTzMi VUELVE A CASA" art={ART} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' ? 'reto' : 'casa'; setModeState(m); write(MODE, m) }}
       summary={mode === 'reto' ? `Récord de hoy ${num(daily)}` : `Récord ${num(records.best)} · ${records.stars.reduce((a, b) => a + b, 0)}/9 estrellas`}
       event={result ? <p className="butano-result" role="status">{result.record ? 'NUEVO RÉCORD · ' : 'WiTzMi · '}{num(result.score)} PUNTOS · VUELTA {result.loop + 1}, PANTALLA {result.stage}</p> : undefined}
-      onBack={onBack} action={{ label: result ? 'OTRA VEZ' : 'A CASA', hint: 'Prueba jugable · práctica local, sin DANZPOINTS', onClick: start }}
+      onBack={onBack} action={{ label: result ? 'OTRA VEZ' : 'A CASA', hint: 'Práctica local, sin DANZPOINTS', onClick: start }}
       settings={<div className="butano-settings">
         <div className="butano-pick" role="group" aria-label="Empezar en">{ROUTE.map((l, i) => <button key={l.id} type="button" aria-pressed={startAt === i && mode !== 'reto'} disabled={mode === 'reto'} onClick={() => setStartAt(i)}><b>{l.number}</b><span>{l.name}</span><Stars n={records.stars[i] ?? 0}/></button>)}</div>
         <label><input type="checkbox" checked={music} onChange={e => setMusic(e.target.checked)}/> Música (los lanzamientos caen a compás)</label>
@@ -173,9 +174,9 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
   }
 
   const level = ROUTE[hud?.stage ?? sim.current?.stage ?? 0], ready = (hud?.horns ?? 0) >= TUNING.hornsNeed, sleep = hud?.sleep ?? 1
-  return <section className="butano-game" aria-label={`BUTANO, pantalla ${level.number}, ${level.name}`} data-phase={hud?.phase ?? 'intro'} data-stage={hud?.stage ?? 0} data-score={hud?.score ?? 0} data-hearts={hud?.hearts ?? TUNING.hearts}>
+  return <section className="butano-game" aria-label={`Pantalla ${level.number}, ${level.name}`} data-phase={hud?.phase ?? 'intro'} data-stage={hud?.stage ?? 0} data-score={hud?.score ?? 0} data-hearts={hud?.hearts ?? TUNING.hearts}>
     <header className="butano-top">
-      <button type="button" onClick={leave} aria-label="Salir al menú de BUTANO"><i className="butano-arrow is-left"/></button>
+      <button type="button" onClick={leave} aria-label="Salir al menú del juego"><i className="butano-arrow is-left"/></button>
       <div className="butano-score"><small>WiTzMi</small><b>{digits(hud?.score ?? 0)}</b></div>
       <div className="butano-score is-top"><small>MEJOR</small><b>{digits(Math.max(hud?.score ?? 0, mode === 'reto' ? records.daily?.day === today() ? records.daily.best : 0 : records.best))}</b></div>
       <button type="button" onClick={() => pause(!paused)} aria-label={paused ? 'Seguir' : 'Pausa'}>{paused ? <i className="butano-arrow is-right"/> : <i className="butano-bars"/>}</button>

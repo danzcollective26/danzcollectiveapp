@@ -1,4 +1,5 @@
 import type { YeppoDemoRequest } from '../yeppo/Yeppo'
+import { GAME_TITLE } from '../arcade/butano/title'
 import './testLab.css'
 
 export default function TestLab({ onCollecta, onJack, onGroove, onKart, onSeis, onClash, onPinball, onButano, onLibrary, onYeppo }: {
@@ -17,7 +18,7 @@ export default function TestLab({ onCollecta, onJack, onGroove, onKart, onSeis, 
     <button className="test-lab-arena module" type="button" onClick={onSeis}><img src="/arcade/seis-cover-v1.webp" alt="" width="800" height="1200" decoding="async"/><span><small>05 / CARTAS · CONTRA LA IA</small><strong>SEIS</strong><p>De la mañana, qué jaleo. Quédate sin cartas y di SEIS a tiempo.</p><b>PROBAR SEIS ↗</b></span></button>
     <button className="test-lab-arena module test-lab-clash" type="button" onClick={onClash}><span><small>NUEVO · LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><p>Lucha 1 contra 1 del estudio: contra la máquina, duelo local en horizontal o entrenamiento. Golpea AL BEAT para llenar el HYPE y suelta el DROP. Con el arte nuevo de los luchadores del estudio.</p><b>PROBAR TEKNO K.O. ↗</b></span></button>
     <button className="test-lab-arena module test-lab-clash" type="button" onClick={onPinball}><span><small>07 / NUEVO · PINBALL · LAS SALAS</small><strong>DANZ PINBALL</strong><p>Mesa 1: EL ANTRO. Física nueva que no atraviesa los flippers, marcador de puntos LED, cinco misiones de PÚBLICO a HEADLINER y multibola. 1 o 2 jugadores por turnos. Cumple el objetivo para abrir AMAZONIA CLUB.</p><b>PROBAR PINBALL ↗</b></span></button>
-    <button className="test-lab-arena module" type="button" onClick={onButano}><img src="/arcade/butano/portada-pixel-v1.webp" alt="" width="900" height="1350" decoding="async"/><span><small>PRUEBA JUGABLE · RECREATIVA EN PÍXEL · 3 PANTALLAS</small><strong>BUTANO</strong><p>WiTzMi vuelve a casa a las siete, sin llaves, y el butanero reparte a lo bruto. Sube la fachada, cruza el patio por los tendederos y abre la azotea antes de que se duerma.</p><b>PROBAR BUTANO ↗</b></span></button>
+    <button className="test-lab-arena module test-lab-clash" type="button" onClick={onButano}><span><small>NUEVO · RECREATIVA EN PÍXEL · 3 PANTALLAS</small><strong>{GAME_TITLE}</strong><p>WiTzMi vuelve a casa a las siete, sin llaves, y el butanero reparte a lo bruto. Sube la fachada, cruza el patio por los tendederos y abre la azotea antes de que se duerma.</p><b>PROBAR A WiTzMi ↗</b></span></button>
     <p className="test-lab-note">Prueba también al girar el móvil. MODOS vuelve a DANZ Collecta; desde allí puedes volver a la biblioteca. Los permisos de cuentas, galerías y administración son los habituales de DANZ.</p>
   </section>
 }

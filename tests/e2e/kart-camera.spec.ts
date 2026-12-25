@@ -32,3 +32,24 @@ test('cockpit preference persists but a local duel always keeps the shared circu
  await menuTab(page,'CORRER');await selectReel(page,'Modo de DANZPORTER','CONTRARRELOJ')
  await expect(page.locator('.kart-game')).toHaveAttribute('data-camera','cockpit')
 })
+
+for(const [name,width,height] of [['portrait',390,844],['landscape',844,390],['small',320,568]] as const)test(`the race fills the screen with every control on top and inside it (${name})`,async({page})=>{
+ await page.setViewportSize({width,height})
+ await page.addInitScript(()=>localStorage.setItem('danzporter-preferences-v3',JSON.stringify({quality:'flat',camera:'cockpit',cameraDefaults:2,autoThrottle:true,sound:false})))
+ await page.goto('/test?seccion=arcade&juego=kart')
+ await expect(page.locator('.kart-board')).toHaveAttribute('data-ready','true',{timeout:15000})
+ await page.getByRole('button',{name:'SALIR A PISTA',exact:true}).click()
+ await expect(page.locator('.kart-game')).toHaveClass(/kart-immersive/)
+ await expect(page.locator('.kart-game')).toHaveAttribute('data-phase',/countdown|playing/)
+ const slot=(await page.locator('.kart-board-slot').boundingBox())!
+ expect(slot.width).toBeGreaterThanOrEqual(width-1)
+ if(name==='landscape')expect(slot.height).toBeGreaterThanOrEqual(height-1)
+ const boxes=[]
+ for(const label of ['P1 Joystick','P1 Acelerar','P1 Derrapar','P1 Frenar','P1 Solicitar boxes','P1 Bocina','PAUSAR','Ajustes del kart','Salir de DANZPORTER']){
+  const b=(await page.getByRole('button',{name:label,exact:true}).boundingBox())!
+  expect(Math.min(b.width,b.height),label).toBeGreaterThanOrEqual(43.5)
+  expect(b.x,label).toBeGreaterThanOrEqual(0);expect(b.y,label).toBeGreaterThanOrEqual(0);expect(b.x+b.width,label).toBeLessThanOrEqual(width);expect(b.y+b.height,label).toBeLessThanOrEqual(height)
+  for(const o of boxes)expect(b.x<o.x+o.width-.5&&o.x<b.x+b.width-.5&&b.y<o.y+o.height-.5&&o.y<b.y+b.height-.5,`${label} overlaps`).toBe(false)
+  boxes.push(b)
+ }
+})

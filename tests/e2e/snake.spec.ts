@@ -5,7 +5,7 @@ import { GRID, initialGame, MAZE_STAGES, mazeWalls } from '../../src/snake'
 test.use({ hasTouch: true })
 async function arcade(page: Page, select = true) {
   await page.getByRole('navigation').getByRole('button', { name: 'ARCADE', exact: true }).filter({ visible: true }).first().click()
-  if (select) { await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click(); await finishIntro(page) }
+  if (select) { await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click(); await finishIntro(page); if (!(await page.locator('.lobby-mode').innerText()).includes('CLÁSICO')) await selectReel(page,'Modo de Snake','CLÁSICO') }
 }
 async function finishIntro(page: Page) {
   await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()

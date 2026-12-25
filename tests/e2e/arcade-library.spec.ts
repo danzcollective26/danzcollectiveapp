@@ -120,6 +120,7 @@ test('reduced motion keeps Yeppo stationary without highlighting cards', async (
 test('Snake keeps a live swipe when a different pointer is cancelled', async ({ page }) => {
   await page.goto('/?seccion=arcade')
   await page.locator('.arcade-choice').filter({ hasText: 'LA QUE HAS LIAO, JACK' }).click()
+  await selectReel(page,'Modo de Snake','CLÁSICO')
   await page.locator('.arcade-console-menu').getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   const board=page.locator('.game-board')
   await expect(board.locator('.head')).toHaveAttribute('data-direction','right')
