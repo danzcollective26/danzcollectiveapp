@@ -12,7 +12,7 @@
 .desktop-nav button:hover,.desktop-nav button.active{color:var(--acid)}
 .build-tag{font-size:10px;font-weight:750;letter-spacing:.08em;color:#b2b2ad;white-space:nowrap;display:flex;align-items:center;gap:9px}.status-dot{width:7px;height:7px;background:var(--acid);border-radius:50%;display:inline-block}
 .intro{padding-top:62px;padding-bottom:44px}.eyebrow{color:var(--acid);font-size:11px;letter-spacing:.2em;font-weight:800}.plus{font-size:19px;vertical-align:middle;margin-right:9px}
-.intro h1,.page-title{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-stretch:condensed;font-size:clamp(90px,14.5vw,225px);font-weight:900;letter-spacing:-.065em;line-height:.79;margin:30px 0 34px}.intro h1 em,.page-title em{font-style:normal;color:var(--acid)}
+.intro h1,.page-title{font-family:Arial,Helvetica,sans-serif;font-size:clamp(90px,14.5vw,225px);font-weight:900;letter-spacing:-.065em;line-height:.79;margin:30px 0 34px}.intro h1 em,.page-title em{font-style:normal;color:var(--acid)}
 .intro-bottom{display:flex;align-items:end;justify-content:space-between;gap:20px}.intro-bottom p{font-size:clamp(17px,2.2vw,27px);font-weight:550;letter-spacing:-.04em;margin:0}.intro-bottom span{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.12em;text-align:right}
 .feature-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.feature{position:relative;text-align:left;min-width:0;min-height:430px;border:1px solid #4e4e4b;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:25px;cursor:pointer;color:var(--white);isolation:isolate;transition:transform .2s,border-color .2s}.feature:hover{transform:translateY(-3px);border-color:var(--acid)}
 .photo-feature{background:#262626}.arcade-feature{background:var(--acid);color:#101010;border-color:var(--acid)}
@@ -40,27 +40,22 @@
 .photo-source-nav button{letter-spacing:.04em;text-transform:uppercase}
 .photo-source-nav button[aria-pressed=true]{border-color:var(--acid);color:var(--acid)}
 .artist-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}
-.artist-card{border:0;border-top:1px solid #3c3c3f;background:transparent;padding:22px 0 28px;min-width:0;display:flex;flex-direction:column;gap:22px}
-.artist-heading{display:flex;justify-content:space-between;gap:12px;color:#999;font-size:10px;font-weight:700;letter-spacing:.15em}
-.artist-heading span:last-child{color:#bbb}
-.artist-card h2{margin:0;overflow-wrap:anywhere;font-family:Impact,'Arial Narrow',Arial,sans-serif;font-size:clamp(32px,4.5vw,64px);font-weight:900;letter-spacing:-.035em;line-height:1.1}
+.artist-card{border:0;background:transparent;padding:0 0 20px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.artist-card h2{margin:0;overflow-wrap:anywhere;font-size:clamp(24px,2.6vw,34px);letter-spacing:-.035em;line-height:1.1}
 .artist-profile{display:block;color:var(--white);text-decoration:none;min-width:0}
-.artist-profile h2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:22px}
-.artist-arrow{flex-shrink:0}
-.artist-profile h2 .artist-arrow{width:24px;height:24px;color:#c6c6c3}
-.artist-listen{display:flex;align-items:center;gap:10px;color:#ccc;font-size:10px;font-weight:700;letter-spacing:.12em;margin-top:14px}
-.artist-portrait{position:relative;aspect-ratio:1;overflow:hidden;background:#19191b;isolation:isolate;border:1px solid #39393b;border-radius:10px}
+.artist-name-row{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:16px}
+.artist-listen{flex:none;padding:11px 18px;border:1px solid #55555a;border-radius:999px;font-size:14px;font-weight:700;line-height:1.2}
+.artist-portrait{position:relative;aspect-ratio:1;overflow:hidden;background:#19191b;isolation:isolate;border-radius:8px}
 .artist-portrait img{display:block;width:100%;height:100%;object-fit:cover;filter:contrast(1.025)}
 .artist-portrait:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 72%,#10101166)}
-.artist-photo-label{position:absolute;z-index:1;left:16px;bottom:16px;color:#f0efe8;font-size:9px;font-weight:700;letter-spacing:.16em;background:#111b;padding:8px 10px;border-radius:3px}
 .artist-card[data-artist=tonydawgs] .artist-portrait img{transform:scale(1.65);transform-origin:50% 24%}
 .artist-profile:focus-visible{outline:2px solid #eee;outline-offset:6px;border-radius:10px}
 .artist-profile:hover h2{color:#fff}
-.artist-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:auto}
-.artist-links a{font-size:11px;letter-spacing:.02em;display:flex;justify-content:space-between;align-items:center;gap:8px;max-width:none;padding:12px 14px;min-height:48px;border:1px solid #424246;border-radius:24px;background:#161617;color:#d5d5d3}
-.artist-links a:hover{background:#242426;border-color:#aaa;color:#fff}
+.artist-links{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:auto}
+.artist-links a.outline-btn{display:flex;align-items:center;max-width:none;min-height:44px;padding:0;border:0;background:none;color:#a5a49e;font-size:14px;font-weight:400;letter-spacing:0}
+.artist-links a.outline-btn:hover{background:none;color:var(--white);text-decoration:underline;text-underline-offset:4px}
 .artist-links small{display:block;font-size:9px;font-weight:500;letter-spacing:0;color:var(--muted);margin-top:5px}
-@media(max-width:700px){.artist-grid{grid-template-columns:1fr;gap:24px}.artist-card{padding:18px 0 24px}}
+@media(max-width:700px){.artist-grid{grid-template-columns:1fr;gap:28px}}
 
 .cell{overflow:hidden;position:relative}
 .cell img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
@@ -135,7 +130,7 @@
 .idle-copy p{font-size:14px;line-height:1.65;color:#ddd0db;max-width:370px;margin:0 0 24px}
 .idle-coming{display:flex;gap:50px;align-items:center;border:1px solid #c67f9c;color:var(--rose);padding:13px 16px;font-size:10px;font-weight:850;letter-spacing:.09em}
 .idle-copy small{font-size:10px;color:#b4a8b5;margin-top:14px}
-@media(max-width:700px){.brand-flower{width:30px;height:30px}.brand-wordmark{width:clamp(145px,45vw,205px)}.wordmark{gap:10px}.arcade-coming-soon{grid-template-columns:1fr;margin-top:35px}.idle-copy{padding:28px}.idle-copy h2{font-size:49px}.idle-coming{gap:60px}.artist-photo-label{font-size:8px}}
+@media(max-width:700px){.brand-flower{width:30px;height:30px}.brand-wordmark{width:clamp(145px,45vw,205px)}.wordmark{gap:10px}.arcade-coming-soon{grid-template-columns:1fr;margin-top:35px}.idle-copy{padding:28px}.idle-copy h2{font-size:49px}.idle-coming{gap:60px}}
 
 /* The passport has a first-class entrance, alongside photos and Arcade. */
 .desktop-nav { margin-left: 0; gap: clamp(10px, 1.35vw, 22px); }

@@ -27,3 +27,11 @@
   /* Room for Yeppo below the last control of every page. */
   .site-shell .footer{margin-bottom:64px}
 }
+
+/* Section titles share the home and library voice (25/12). Pages with their own artwork keep theirs. */
+.inner-page>.page-title:not(.passport-title),.account-page>.page-title,.photos-heading .page-title{margin:0 0 26px;font-size:clamp(46px,7vw,92px);font-weight:700;letter-spacing:-.055em;line-height:.95}
+.inner-page:not(.arcade-page):has(>.page-title,>.account-page)>.back{margin-bottom:14px}
+.pwa-install .outline-btn{min-height:46px;padding:0 20px;border-color:#55555a;border-radius:999px;font-size:14px;font-weight:700;letter-spacing:0}
+.inner-page>.page-title:has(+.page-lead){margin-bottom:10px}
+.inner-page>.page-title+.page-lead{margin:0 0 30px;font-size:15px;line-height:1.5;color:#a5a49e}
+@media(max-width:700px){.inner-page>.page-title:first-child{margin-top:-34px}.inner-page:not(.arcade-page):has(>.page-title,>.account-page)>.back{margin-top:-42px}.photos-heading{padding-top:18px}}

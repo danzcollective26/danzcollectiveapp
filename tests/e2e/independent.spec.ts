@@ -50,7 +50,7 @@ test('artist profiles open externally when the embedded host forbids top navigat
   await expect(external).toHaveURL(destination)
   await expect(external.getByRole('heading', { name: 'Perfil del artista' })).toBeVisible()
   await expect(page).toHaveURL(/tests\/ui\/artist-links\.html/)
-  await expect(frame.getByRole('heading', { name: 'DANZ IN.', exact: true })).toBeVisible()
+  await expect(frame.getByRole('heading', { name: 'Música', exact: true })).toBeVisible()
   expect(await external.evaluate(() => window.opener === null)).toBe(true)
   await external.close()
 })

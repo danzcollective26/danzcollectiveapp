@@ -22,7 +22,7 @@ const goToPassport = async (page: import('@playwright/test').Page) => {
   const bar = await mobile.isVisible() ? mobile : page.getByRole('navigation', { name: 'Navegación principal' })
   if (await bar.getByRole('button', { name: 'TÚ', exact: true }).isVisible()) {
     await bar.getByRole('button', { name: 'TÚ', exact: true }).click()
-    await page.getByRole('region', { name: 'Tú', exact: true }).getByRole('button', { name: /^MI PASAPORTE/ }).click()
+    await page.getByRole('region', { name: 'Tú', exact: true }).getByRole('button', { name: /^Mi pasaporte/ }).click()
   } else {
     // Arrival can temporarily hide both navigation bars. The approved home
     // wallet remains the canonical entry point to the passport.

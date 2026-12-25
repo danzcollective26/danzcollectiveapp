@@ -462,7 +462,7 @@ export default function App() {
 
         {/* Se mantiene montada para conservar las fotos al cambiar entre secciones.
             El contenido solo es visible cuando estamos en Fotos. */}
-        {page === 'fotos' && photoSource !== 'local' && <header className="content photos-heading"><div className="eyebrow">DANZ COLLECTIVE / RECUERDOS</div><h1 className="page-title">FOTOS.</h1></header>}
+        {page === 'fotos' && photoSource !== 'local' && <header className="content photos-heading"><h1 className="page-title">Fotos</h1></header>}
         {page === 'fotos' && <div className="content photo-source-nav" role="group" aria-label="Elegir galerías">
           <button type="button" className="outline-btn" aria-pressed={photoSource === 'private'} onClick={() => setPhotoSource('private')}>{managesPhotos ? 'Mis álbumes' : 'Galerías privadas'}</button>
           {managesPhotos && <button type="button" className="outline-btn" aria-pressed={photoSource === 'attendance'} onClick={() => setPhotoSource('attendance')}>Galerías con mi sello</button>}
@@ -550,19 +550,18 @@ export default function App() {
         {(page === 'pasaporte' || page === 'danzers') && (
           <section className="content inner-page passport-page">
             {page === 'pasaporte' && <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>}
-            {page === 'danzers' && <><div className="eyebrow">DANZERS / AGENDA</div><h1 className="page-title">NOCHES.</h1><NightsAgenda result={nights} onPass={() => go('pasaporte')} onPhotos={() => go('fotos')}/></>}
+            {page === 'danzers' && <><h1 className="page-title">Noches</h1><NightsAgenda result={nights} onPass={() => go('pasaporte')} onPhotos={() => go('fotos')}/></>}
             <EventPassport key={auth.user?.id ?? 'guest'} arrival={page === 'danzers'} client={auth.client} userId={auth.user?.id ?? null} registeredAt={auth.user?.created_at ?? null} authLoading={auth.loading} pendingPass={pendingPass} pendingCount={pendingPasses.length} redemption={redemption} launchIssue={passIssue} onPendingPass={syncPasses} onSignIn={() => go('cuenta')} onContinue={() => go('inicio')} onGallery={eventId => { setGalleryEvent(eventId); setPhotoSource('attendance'); go('fotos') }} />
           </section>
         )}
 
-        {page === 'tu' && <section className="content inner-page"><div className="eyebrow">DANZ COLLECTIVE / TU ESPACIO</div><h1 className="page-title">TÚ.</h1><TuHub name={auth.user ? 'DANZER' : null} adminAvailable={admin.member && !admin.loading} onOpen={go}/><div ref={setInstallSlot}/></section>}
-        {page === 'danzpoints' && <section className="content inner-page points-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><div className="eyebrow">DANZ COLLECTIVE / RECOMPENSAS</div><h1 className="page-title">DANZ<br /><em>POINTS.</em></h1><Suspense fallback={<p role="status">Abriendo DANZPOINTS…</p>}><DanzPoints key={auth.user?.id??'guest'} onSignIn={()=>go('cuenta')} /></Suspense></section>}
+        {page === 'tu' && <section className="content inner-page"><h1 className="page-title">Tú</h1><TuHub name={auth.user ? 'DANZER' : null} adminAvailable={admin.member && !admin.loading} onOpen={go}/><div ref={setInstallSlot}/></section>}
+        {page === 'danzpoints' && <section className="content inner-page points-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><h1 className="page-title">DANZPOINTS</h1><Suspense fallback={<p role="status">Abriendo DANZPOINTS…</p>}><DanzPoints key={auth.user?.id??'guest'} onSignIn={()=>go('cuenta')} /></Suspense></section>}
 
         {page === 'danzin' && (
           <section className="content inner-page">
-            <div className="eyebrow">DANZ COLLECTIVE / LABEL</div>
-            <h1 className="page-title">DANZ<br /><em>IN.</em></h1>
-            <p className="page-lead">Los DJs del colectivo, en un mismo lugar. Descubre su música, sus sesiones y lo que está por sonar.</p>
+            <h1 className="page-title">Música</h1>
+            <p className="page-lead">DANZ IN: los DJs del colectivo, su música y sus sesiones.</p>
             <DanzMusic artists={collective.artists} />
           </section>
         )}
@@ -570,8 +569,7 @@ export default function App() {
         {page === 'danzflor' && (
           <section className="content inner-page shop-page">
             <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>
-            <div className="eyebrow">DANZ COLLECTIVE / CLOTHING</div>
-            <h1 className="page-title">DANZ<br /><em>FLOR.</em></h1>
+            <h1 className="page-title">DANZFLOR</h1>
             <p className="page-lead">La ropa del colectivo. Diseñada para la música, hecha para llevarla contigo.</p>
             <Suspense fallback={<p role="status">Abriendo DANZFLOR…</p>}><DanzShop /></Suspense>
           </section>

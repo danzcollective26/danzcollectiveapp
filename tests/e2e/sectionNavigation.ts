@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 
 // Approved 02/12: five destinations on desktop and mobile. Personal sections live under TÚ.
 const tabs:Record<string,string>={INICIO:'INICIO',DANZERS:'NOCHES',NOCHES:'NOCHES','DANZ IN':'MÚSICA',MÚSICA:'MÚSICA',ARCADANZ:'ARCADE',ARCADE:'ARCADE',TÚ:'TÚ'}
-const underTu:Record<string,string>={PASAPORTE:'MI PASAPORTE',DANZPOINTS:'DANZPOINTS',FOTOS:'MIS FOTOS',DANZFLOR:'DANZFLOR',CUENTA:'MI CUENTA'}
+const underTu:Record<string,string>={PASAPORTE:'Mi pasaporte',DANZPOINTS:'DANZPOINTS',FOTOS:'Mis fotos',DANZFLOR:'DANZFLOR',CUENTA:'Mi cuenta'}
 const nav=async(page:Page)=>{const mobile=page.getByRole('navigation',{name:'Navegación principal móvil'});return await mobile.isVisible()?mobile:page.getByRole('navigation',{name:'Navegación principal'})}
 export async function navigateSection(page:Page,section:string){
   const bar=await nav(page)
