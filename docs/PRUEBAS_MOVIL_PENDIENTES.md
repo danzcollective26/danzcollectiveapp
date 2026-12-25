@@ -130,6 +130,22 @@ Abrir `/test` → DANZ CLASH. Personajes provisionales (siluetas con iniciales).
 - [ ] Fluidez (sin tirones) en una ronda completa; sin desplazamiento accidental de la página.
 - [ ] Opinión: ritmo, dificultad de la CPU (fácil/normal/difícil) y legibilidad de los golpes.
 
+### 13. TEKNO K.O. rehecho (vista previa del PR, 24/12)
+
+- [ ] En 3D va fluido y nítido una ronda entera en LA NOCHE, EL ESTUDIO y LA PUERTA, también en vertical, sin calentar el móvil.
+- [ ] Los 12 luchadores en 3D se parecen a su persona y sus golpes se leen bien.
+- [ ] La pareja en 3D del menú cambia al elegir, sin tirones.
+- [ ] RETO DEL DÍA: sale la misma pelea en dos móviles, y COMPARTIR abre el menú del teléfono.
+- [ ] VER EL FINAL tras el ARCADE se lee entero en vertical y en horizontal.
+- [ ] ASPECTO RETRO se ve pixelado y va fluido.
+- [ ] ARCADE: ganar pasa al siguiente, perder deja el mismo rival, y al cerrar y volver sigue donde estaba.
+- [ ] Las seis lecciones de ENTRENAMIENTO salen con el dedo.
+- [ ] Repetir un solo botón pierde contra DIFÍCIL; mezclar golpes, bloquear y castigar gana.
+- [ ] CORTE (atrás justo antes del golpe) sale con el dedo; doble toque adelante corre.
+- [ ] Los luchadores se ven vivos y la pausa no estorba.
+- [ ] La base techno acompaña y no cansa; SONIDO la apaga.
+- [ ] Dos personas en el mismo móvil: flechas y joystick por separado.
+
 ## Build de integración 07–10/12 — DANZ PINBALL (mesa 1) y TEKNO K.O.
 
 **Enlace:** https://danzcollectiveapp-git-integration-64ce07-danzcollectiveapp-5608.vercel.app/test
