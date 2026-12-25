@@ -1,0 +1,230 @@
+/**
+ * TEKNO K.O. — everything a stage needs besides painting it: the fixed 60 Hz step, the camera, the
+ * impacts, sparks and words. The 3D stage and the retro one share it, so both feel the same.
+ */
+import { BEAT_FRAMES, BODY, STAGE, defOf, moveOf, type ClashEvent, type ClashState, type Fighter } from './engine'
+import { crescent, star } from './fx'
+import { strikePoses } from './motion'
+import type { Pen } from './pen'
+import type { ClashStageName } from './scenery'
+
+export interface ClashStageHooks {
+  /** Advance one engine frame and return its events. */
+  tick(): ClashEvent[]
+  read(): ClashState
+  paused(): boolean
+  reducedMotion: boolean
+  /** Backdrop: the club floor, the DANZ studio or the club door. */
+  stage?: ClashStageName
+  /** The 3D context died: the page can switch to the other stage. */
+  lost?(): void
+}
+export interface ClashStage { destroy(): void }
+
+export const STEP = 1000 / 60
+export const VIEW_H = 600
+/** World height of a standing fighter (feet to top of the head). */
+export const ART_H = 300
+export const RIM = [0xff5c8d, 0x55d6ff] as const
+export const hex = (color: string) => Number.parseInt(color.slice(1), 16)
+
+interface Burst { x: number; y: number; age: number; life: number; size: number; color: number; kind: 'hit' | 'block' | 'cut' | 'ring'; dir: number; turn: number }
+interface Shard { x: number; y: number; vx: number; vy: number; age: number; life: number; color: number; size: number }
+export type LabelName = 'beat' | 'armor' | 'cut' | 'counter' | 'break' | 'tech' | 'stale'
+export interface Label { name: LabelName; age: number; x: number; y: number }
+export const LABEL_LIFE = 48
+export const LABELS: Record<LabelName, [string, string, number]> = {
+  beat: ['AL BEAT!', '#ffd23f', 30], armor: ['AGUANTA', '#ff9a5f', 24], cut: ['¡CORTE!', '#7dffda', 38], counter: ['¡A LA CONTRA!', '#ff6f4f', 30],
+  break: ['¡GUARDIA ROTA!', '#ffffff', 36], tech: ['SE SUELTA', '#d9ff6b', 26], stale: ['MUY VISTO', '#a99fba', 22],
+}
+export const labelPop = (l: Label) => l.age < 6 ? 1.5 - l.age / 12 : 1
+export const labelY = (l: Label) => Math.min(352, l.y) + l.age * 0.7
+const motionReach = (box: number) => Math.min(190, box + 30)
+
+/** Where the camera is this frame, in screen pixels. The fight plane always maps straight. */
+export interface View { zoom: number; ground: number; pulse: number; shakeX: number; sx(x: number): number; sy(y: number): number }
+
+export class Show {
+  bursts: Burst[] = []
+  shards: Shard[] = []
+  labels: Label[] = []
+  land = [0, 0]
+  camX = STAGE.width / 2
+  zoom = 1
+  punch = 0
+  shake = 0
+  flash = 0
+  superDim = 0
+  private slow = 0
+  private slowTime = 0
+  private acc = 0
+  private seen = 0
+  private framed = false
+  private ticks = 0
+  private lastFrame = 0
+  constructor(private hooks: ClashStageHooks) {}
+
+  /**
+   * Real milliseconds since the last frame, and the engine steps that fit in them. Phaser clamps
+   * its own delta for the first 120 frames, which would play a slow start in slow motion.
+   */
+  advance() {
+    const now = performance.now(), took = this.lastFrame ? now - this.lastFrame : STEP
+    this.lastFrame = now
+    if (this.hooks.paused()) { this.acc = 0; return took }
+    this.acc += Math.min(took, 100)
+    let steps = 0
+    while (this.acc >= STEP && steps < 6) {
+      this.acc -= STEP; steps += 1
+      // A K.O. plays at half speed: the engine takes the same steps, only further apart.
+      if (this.slow > 0) { this.slow -= 1; if (this.slow % 2) continue }
+      this.effects(this.hooks.tick())
+    }
+    if (steps === 6) this.acc = 0
+    return took
+  }
+
+  /** True once enough slow frames pile up to lower the quality one step; very slow ones count triple. */
+  struggling(took: number, limit: number) {
+    if (this.hooks.paused() || took > 1000) return false
+    this.slowTime = took > limit ? this.slowTime + took * (took > 60 ? 3 : 1) : Math.max(0, this.slowTime - took / 2)
+    if (this.slowTime <= 1500) return false
+    this.slowTime = 0
+    return true
+  }
+
+  /** Closer when they are close, wider when they part; both always fit, also in portrait. */
+  view(state: ClashState, W: number, H: number, k: number): View {
+    const reduced = this.hooks.reducedMotion, [a, b] = state.fighters
+    const gap = Math.abs(a.x - b.x)
+    const near = 1.1 - 0.1 * Math.min(1, Math.max(0, (gap - 220) / 420))
+    const target = Math.min(H / VIEW_H * near, W / (gap + 330))
+    if (!this.framed) { this.framed = true; this.zoom = target / H }
+    this.zoom += (target / H - this.zoom) * (reduced ? 1 : Math.min(1, 0.09 * k))
+    this.punch = Math.max(0, this.punch - 0.006 * k)
+    const zoom = this.zoom * H * (1 + this.punch)
+    const half = W / zoom / 2, middle = (a.x + b.x) / 2
+    const goal = half * 2 >= STAGE.width ? STAGE.width / 2 : Math.max(half - 40, Math.min(STAGE.width - half + 40, middle))
+    this.camX += (goal - this.camX) * (reduced ? 1 : Math.min(1, 0.16 * k))
+    this.shake = Math.max(0, this.shake - 0.9 * k)
+    this.ticks += 1
+    const shakeX = Math.sin(this.ticks * 2.1) * this.shake * zoom * 0.7, shakeY = Math.cos(this.ticks * 2.7) * this.shake * zoom * 0.4
+    const ground = H - 78 * (H / VIEW_H) + shakeY, camX = this.camX
+    const pulse = reduced ? 0.4 : Math.max(0, 1 - (state.frame % BEAT_FRAMES) / BEAT_FRAMES * 2.4)
+    return { zoom, ground, pulse, shakeX, sx: x => (x - camX) * zoom + W / 2 + shakeX, sy: y => ground - y * zoom }
+  }
+
+  /** Whether this fighter leaves afterimages. */
+  fast(f: Fighter) {
+    if (this.hooks.reducedMotion) return false
+    if (f.state === 'dash' || f.state === 'backdash') return true
+    return f.state === 'attack' && (f.move === 'super' || f.move === 'antiair' || (moveOf(f)?.advance ?? 0) >= 5)
+  }
+  /** The hit fighter rattles during the freeze frame; the attacker holds the pose. */
+  rattle(f: Fighter, state: ClashState, zoom: number) {
+    return !this.hooks.reducedMotion && state.hitstop > 0 && (f.state === 'hitstun' || f.state === 'dizzy') ? Math.sin(state.frame * 2.6) * 6 * zoom : 0
+  }
+  /** Guard arc and dizzy stars. */
+  status(pen: Pen, f: Fighter, state: ClashState, x: number, y: number, zoom: number) {
+    if (f.state === 'blockstun') crescent(pen, x + f.facing * 6 * zoom, y - (f.crouchBlock ? 86 : 158) * zoom, 98 * zoom, -52, 52, f.facing, 0x9fe4ff, 0.25 + 0.4 * Math.min(1, f.stun / 10), 0.12)
+    if (f.state === 'dizzy') for (let i = 0; i < 4; i++) { const a = state.frame / 9 + i * 1.571; star(pen, x + Math.cos(a) * 50 * zoom, y - (296 + Math.sin(a) * 12) * zoom, 12 * zoom, 5, a, 0xffd23f) }
+  }
+
+  private say(name: LabelName, x: number, y: number) {
+    const crowd = this.labels.filter(l => l.age < 18 && Math.abs(l.x - x) < 130).length
+    this.labels.push({ name, age: 0, x, y: y + crowd * 34 })
+  }
+
+  effects(events: ClashEvent[]) {
+    const reduced = this.hooks.reducedMotion, state = this.hooks.read()
+    const jolt = (amount: number) => { if (!reduced) this.shake = Math.max(this.shake, amount) }
+    for (const e of events) {
+      const by = state.fighters[e.player], dir = by.facing
+      // The impact goes where the drawn fist or foot is, not at a fixed height.
+      const strike = by.state === 'attack' && !moveOf(by)?.projectile ? strikePoses(by)[0] : null
+      const at = strike ? by.y + { jab: 232, cross: 192, upper: 236, sweep: by.y > 0 ? 120 : 44, guard: 170, crouch: 90 }[strike] : e.y
+      switch (e.type) {
+        case 'hit': case 'throw': {
+          const value = e.value ?? 0
+          this.burst('hit', e.x, at, 27 + value * 0.3, e.onBeat ? 0xffd23f : hex(defOf(state.fighters[e.player]).color), dir)
+          jolt(Math.min(15, 2 + value / 11)); if (value >= 90 && !reduced) this.punch = Math.max(this.punch, 0.05)
+          if (e.counter) { this.say('counter', e.x, e.y + 100); jolt(10) } else if (e.stale) this.say('stale', e.x, e.y + 100)
+          else if (e.onBeat) this.say('beat', e.x, e.y + 100)
+          break
+        }
+        case 'block': this.burst('block', e.x, at, 34, 0x9fe4ff, dir); break
+        case 'cut': this.burst('cut', e.x, e.y, 66, 0x7dffda, dir); this.burst('ring', e.x, e.y, 120, 0x7dffda, dir); this.say('cut', e.x, e.y + 80); jolt(5); break
+        case 'break': this.burst('ring', e.x, e.y - 40, 190, 0xffffff, dir); this.burst('hit', e.x, e.y - 40, 90, 0x55d6ff, dir); this.say('break', e.x, e.y + 60); jolt(14); break
+        case 'tech': this.burst('ring', e.x, e.y, 90, 0xd9ff6b, dir); this.say('tech', e.x, e.y + 80); break
+        case 'armor': this.burst('ring', e.x, e.y, 110, 0xff9a3f, dir); this.say('armor', e.x, e.y + 90); break
+        case 'clash': this.burst('hit', e.x, e.y, 70, 0xc8ff3f, dir); break
+        case 'super': this.superDim = 46; if (!reduced) { this.flash = 8; this.punch = 0.12 } break
+        case 'ko': this.slow = reduced ? 0 : 46; if (!reduced) { this.flash = 12; this.punch = 0.16 } jolt(18); break
+        case 'land': case 'dash': {
+          if (e.type === 'land') this.land[e.player] = 9
+          if (!reduced) for (let i = 0; i < 6; i++) this.shards.push({ x: e.x, y: 3, vx: (i - 2.5) * 1.5 - (e.type === 'dash' ? (e.value ?? 0) * 4 : 0), vy: 1 + (i % 3) * 0.7, age: 0, life: 20, color: 0xd8c4dc, size: 9 })
+          break
+        }
+      }
+    }
+  }
+
+  burst(kind: Burst['kind'], x: number, y: number, power: number, color: number, dir: number) {
+    this.bursts.push({ kind, x, y, age: 0, life: kind === 'ring' ? 18 : 13, size: power, color, dir, turn: (this.seen++ * 1.7) % 6.28 })
+    if (this.hooks.reducedMotion || kind === 'ring') return
+    const n = Math.round(5 + power / 9)
+    for (let i = 0; i < n; i++) {
+      const a = (i / n - 0.5) * 2.5 + Math.sin(this.seen + i * 5) * 0.3, v = 5 + ((i * 7 + this.seen * 3) % 9)
+      this.shards.push({ x, y, vx: Math.cos(a) * v * dir, vy: Math.sin(a) * v + 3, age: 0, life: 18 + (i % 4) * 5, color: i % 3 ? color : 0xffffff, size: 3 + (i % 3) * 2 })
+    }
+  }
+
+  /** The air a fast limb moves: a tapered crescent that lives only while the strike does. */
+  swing(pen: Pen, f: Fighter, x: number, y: number, zoom: number, reduced: boolean) {
+    const move = moveOf(f)
+    if (reduced || f.state !== 'attack' || !move || move.projectile || move.level === 'throw' || f.move === 'super') return
+    const t = (f.frame - move.startup + 1) / (move.active + 4)
+    if (t < 0 || t > 1) return
+    const alpha = 0.62 * (1 - t), color = f.moveOnBeat ? 0xffe08a : 0xffffff, d = f.facing
+    const fist = motionReach(move.box[0] + move.box[2])
+    if (f.move === 'low' || move.level === 'low') crescent(pen, x, y - 26 * zoom, (fist + 26) * zoom, -100, 8, d, color, alpha, 0.3, 0.26)
+    else if (f.move === 'air' || move.level === 'high') crescent(pen, x, y - 120 * zoom, 190 * zoom, 60, -38, d, color, alpha, 0.3)
+    else if (f.move === 'antiair') crescent(pen, x - d * 20 * zoom, y - 150 * zoom, 178 * zoom, -45, 68, d, color, alpha, 0.36)
+    else if ((move.hits ?? 1) === 1 && f.move !== 'jab') crescent(pen, x - d * 40 * zoom, y - 150 * zoom, (fist + 44) * zoom, 74, 4, d, color, alpha, 0.2, 0.62)
+  }
+
+  particles(pen: Pen, sx: (x: number) => number, sy: (y: number) => number, zoom: number, k: number) {
+    const g = pen
+    for (const s of this.shards) {
+      s.age += k; s.x += s.vx * k; s.y += s.vy * k
+      const left = Math.max(0, 1 - s.age / s.life)
+      if (s.size > 8) { s.vx *= 1 - 0.07 * k; g.fillStyle(s.color, 0.28 * left).fillCircle(sx(s.x), sy(s.y), (s.size + s.age) * zoom) }
+      else { s.vy -= 0.55 * k; g.lineStyle(s.size * left * zoom, s.color, 1).lineBetween(sx(s.x), sy(s.y), sx(s.x - s.vx * 2.4), sy(s.y - s.vy * 2.4)) }
+    }
+    this.shards = this.shards.filter(s => s.age < s.life)
+    for (const b of this.bursts) {
+      const t = b.age / b.life, x = sx(b.x), y = sy(b.y), r = b.size * zoom
+      b.age += k
+      if (b.kind === 'ring') g.lineStyle(12 * (1 - t) * zoom, b.color, 1 - t).strokeCircle(x, y, r * (0.3 + 0.7 * (1 - (1 - t) ** 3)))
+      else if (b.kind === 'block') { crescent(g, x - b.dir * 26 * zoom, y, r * (1.1 + t), -60, 60, b.dir, b.color, 0.8 * (1 - t), 0.2); star(g, x, y, r * 0.6 * (1 - t), 6, b.turn, 0xffffff) }
+      else {
+        const grow = 0.55 + 0.6 * Math.min(1, t * 4), fade = t < 0.45 ? 1 : 1 - (t - 0.45) / 0.55
+        star(g, x, y, r * grow * 1.28, 9, b.turn, 0x15101c, fade * 0.9); star(g, x, y, r * grow * 1.08, 9, b.turn, b.color, fade); star(g, x, y, r * grow * 0.66, 8, b.turn + 0.3, 0xfff8e8, fade)
+      }
+    }
+    this.bursts = this.bursts.filter(b => b.age < b.life)
+    for (const l of this.labels) l.age += k
+    this.labels = this.labels.filter(l => l.age < LABEL_LIFE)
+  }
+
+    /** Training: the active hitbox and the body box, so players can learn ranges. */
+    trainingBoxes(pen: Pen, f: Fighter, sx: (x: number) => number, sy: (y: number) => number, zoom: number, line = 1) {
+      const g = pen, move = f.state === 'attack' ? moveOf(f) : null
+      if (move && f.frame > move.startup && f.frame <= move.startup + move.active && !move.projectile) {
+        const [ahead, bottom, w, h] = move.box, x0 = f.facing > 0 ? f.x + ahead : f.x - ahead - w
+        g.fillStyle(0xff3b3b, 0.16).fillRect(sx(x0), sy(f.y + bottom + h), w * zoom, h * zoom).lineStyle(2 * line, 0xff3b3b, 0.9).strokeRect(sx(x0), sy(f.y + bottom + h), w * zoom, h * zoom)
+      }
+      const h = f.state === 'crouch' ? BODY.crouch : BODY.stand
+      g.lineStyle(line, 0x3fff8f, 0.4).strokeRect(sx(f.x - BODY.half), sy(f.y + h), BODY.half * 2 * zoom, h * zoom)
+    }
+}

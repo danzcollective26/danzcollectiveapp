@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { requestArcadeFullscreen } from './arcadeFullscreen'
 import { menuIndex } from './menuNavigation'
+import { keepTabInside, useOnlySurface } from './menuSurface'
 import { ReelLayout } from './SelectionReel'
 import './arcadeMenu.css'
 import './arcadeLobby.css'
@@ -27,19 +28,8 @@ export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent =
   const menu = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null), panel = useRef<HTMLDivElement>(null), drag = useRef<number | null>(null)
   const hint = useId(), panelTitle = useId()
   const current: LobbyMode = modes.find(m => m.id === mode) ?? modes[0] ?? { id: 'setup', name: modeName ?? 'PARTIDA', image }
-  useEffect(() => {
-    // Same contract as ArcadeMenu: the lobby is the only interactive surface.
-    const saved: [HTMLElement, boolean][] = []
-    let node: HTMLElement | null = menu.current
-    while (node && node !== document.body) {
-      const parent: HTMLElement | null = node.parentElement
-      if (!parent) break
-      for (const sibling of parent.children) if (sibling !== node && sibling instanceof HTMLElement) { saved.push([sibling, sibling.inert]); sibling.inert = true }
-      node = parent
-    }
-    const frame = requestAnimationFrame(() => { if (menu.current && !menu.current.contains(document.activeElement)) menu.current.querySelector<HTMLButtonElement>('.lobby-play')?.focus({ preventScroll: true, focusVisible: false } as FocusOptions) })
-    return () => { cancelAnimationFrame(frame); for (const [element, inert] of saved) element.inert = inert }
-  }, [])
+  // Same contract as ArcadeMenu: the lobby is the only interactive surface.
+  useOnlySurface(menu, '.lobby-play')
   useEffect(() => {
     if (!sheet) return
     const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('[aria-pressed=true],button')?.focus({ preventScroll: true }))
@@ -54,7 +44,7 @@ export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent =
   return <section ref={menu} role="dialog" aria-modal="true" className={`arcade-console-menu arcade-lobby${sheet ? ' is-sheet-open' : ''}`} style={{ '--menu-art': `url("${art}")`, '--menu-accent': accent } as CSSProperties} aria-label={`Menú de ${title}`} data-menu-page={sheet ?? 'play'}
     onKeyDown={e => {
       e.stopPropagation()
-      if (e.key === 'Tab') { const root = sheet ? panel.current : e.currentTarget; const nodes = Array.from(root?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]') ?? []).filter(el => el.getClientRects().length); const first = nodes[0], last = nodes.at(-1); if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus() } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus() } }
+      keepTabInside(e, sheet ? panel.current : e.currentTarget)
       if (e.key === 'Escape') { e.preventDefault(); if (sheet) close(); else onBack() }
     }}>
     <div className="lobby-art" aria-hidden="true" />

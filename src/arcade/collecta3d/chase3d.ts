@@ -28,7 +28,7 @@ const invoiceTexture = () => canvasTexture(192, 240, c => {
 })
 
 /** Persecución in 3D: the room fills the screen and the camera keeps both players in frame. */
-export function createChaseStage(parent: HTMLElement, read: () => Chase, advance: (dt: number) => void, ready: () => void, look?: CollectaLook, onTurn: (turned: boolean) => void = () => {}, lost: () => void = () => {}) {
+export function createChaseStage(parent: HTMLElement, read: () => Chase, advance: (dt: number) => void, ready: () => void, look?: CollectaLook, onTurn: (turned: boolean) => void = () => {}, lost: () => void = () => {}, /** Menu preview: the whole room from a slowly swaying camera. */ preview = false) {
   const COLORS = look ? look.colors : [0xffd36e, 0x86e4dc], SKINS: CollectaSkin[] = look ? look.skins : ['security', 'yeppo'], DANCE: readonly number[] = look?.dance ?? [0, 1]
   const map = chaseMapOf(read()), mood = CHASE_MOODS[map.id], hot = read().config?.mode === 'hot', solo = Boolean(read().config?.cpu)
   let turned = false, yaw = 0, booted = false, finaleUntil = 0, dressed = '', previous: Chase | null = null, venue: Venue | null = null
@@ -134,9 +134,10 @@ export function createChaseStage(parent: HTMLElement, read: () => Chase, advance
     const inside = (v: number, h: number, room: number) => THREE.MathUtils.clamp(v, -Math.max(0, room - h), Math.max(0, room - h))
     const shot: Shot = star ? { box: { x: wx(star.x), z: wz(star.y), hx: 1.8, hz: 1.8 }, tilt: .85, headroom: 1.3 }
       : { box: { x: inside((wx(a.x) + wx(b.x)) / 2, hx, FW / 2 + .2), z: inside((wz(a.y) + wz(b.y)) / 2, hz, FH / 2 + .2), hx, hz }, tilt: .5, headroom: .9 }
-    stage.setShot(shot); previous = s
+    if (preview && !reduced && !stage.software) stage.setYaw(yaw + Math.sin(now / 2400) * .16)
+    stage.setShot(preview ? { box: { x: 0, z: -.2, hx: FW / 2, hz: FH / 2 }, tilt: .72, headroom: .8 } : shot); previous = s
     if (!booted) { booted = true; queueMicrotask(ready) }
   }
   try { stage.start() } catch (error) { stage.destroy(); throw error }
-  return { wake: stage.wake, destroy: stage.destroy }
+  return { wake: stage.wake, software: stage.software, destroy: stage.destroy }
 }

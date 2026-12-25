@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BEAT_FRAMES, HYPE, HYPE_MAX, INTRO_FRAMES, KO_FRAMES, NO_INPUT, clashSignature, createClash, stepClash, type ClashInput, type ClashState, type ClashEvent } from '../src/arcade/clash/engine.ts'
+import { BEAT_FRAMES, GUARD_MAX, HYPE, HYPE_MAX, INTRO_FRAMES, KO_FRAMES, NO_INPUT, clashSignature, createClash, stepClash, type ClashInput, type ClashState, type ClashEvent } from '../src/arcade/clash/engine.ts'
 import { createCpu, cpuInput, dummyInput } from '../src/arcade/clash/ai.ts'
 import { existsSync } from 'node:fs'
 import { FIGHTERS, FIGHTER_IDS, moveLength } from '../src/arcade/clash/fighters.ts'
@@ -193,6 +193,85 @@ test('every playable fighter has its art, face and engine-safe moves', () => {
     const a = createCpu(0, 'dificil', 11), b = createCpu(1, 'dificil', 29)
     for (let i = 0; i < 6000 && !s.winner; i++) stepClash(s, [cpuInput(a, s), cpuInput(b, s)])
     for (const f of s.fighters) assert.ok(Number.isFinite(f.hp) && Number.isFinite(f.x) && f.x >= 0 && f.x <= 1400, `${id} ${f.def}`)
+  }
+})
+
+test('repeating a move makes it slower and weaker, and mixing moves resets it', () => {
+  const s = ready('chicharro', 'roncero', 120)
+  const sweep = () => { s.fighters[1].x = s.fighters[0].x + 120; return run(s, 70, tap({ a: true, y: 1 })).find(e => e.type === 'hit')! }
+  const first = sweep(), second = sweep(), third = sweep()
+  assert.ok(first.value! > second.value! && second.value! > third.value!, 'each repetition hurts less')
+  assert.equal(second.stale, true)
+  assert.equal(s.fighters[0].extra, 6, 'and recovers later')
+  run(s, 40, tap({ a: true }))
+  assert.equal(sweep().value, first.value, 'another move in between refreshes it')
+})
+
+test('CORTE: pressing back right before contact leaves the attacker open; holding back does not', () => {
+  const late = ready()
+  // The jab touches on its sixth frame.
+  const cut = run(late, 9, tap({ a: true }), i => i >= 3 ? input({ x: 1 }) : N)
+  assert.ok(cut.some(e => e.type === 'cut' && e.player === 1))
+  assert.equal(late.fighters[1].guard, GUARD_MAX, 'a CORTE costs no guard')
+  assert.ok(late.fighters[0].extra > 0)
+  const held = ready()
+  run(held, 12, () => N, () => input({ x: 1 }))
+  held.fighters[1].x = held.fighters[0].x + 120
+  const block = run(held, 12, tap({ a: true }), () => input({ x: 1 }))
+  assert.ok(block.some(e => e.type === 'block') && !block.some(e => e.type === 'cut'))
+  assert.ok(held.fighters[1].guard < GUARD_MAX)
+})
+
+test('an empty guard breaks into a dizzy state and refills', () => {
+  const s = ready()
+  run(s, 12, () => N, () => input({ x: 1 }))
+  s.fighters[1].x = s.fighters[0].x + 120; s.fighters[1].guard = 3
+  const events = run(s, 14, tap({ a: true }), () => input({ x: 1 }))
+  assert.ok(events.some(e => e.type === 'break'))
+  assert.equal(s.fighters[1].state, 'dizzy')
+  run(s, 90, () => N)
+  assert.equal(s.fighters[1].state, 'idle')
+})
+
+test('a jab that lands cancels into a heavy; a whiffed one does not', () => {
+  const press = (i: number) => i === 0 ? input({ a: true }) : i === 9 ? input({ x: 1, a: true }) : N
+  const near = ready()
+  assert.equal(run(near, 34, press).filter(e => e.type === 'hit').length, 2)
+  assert.equal(near.fighters[1].combo, 2)
+  const far = ready('chicharro', 'roncero', 400)
+  run(far, 11, press)
+  assert.equal(far.fighters[0].move, 'jab')
+})
+
+test('double tap dashes forward, and GOLPE at the same time escapes a throw', () => {
+  const s = ready('chicharro', 'roncero', 500)
+  const before = s.fighters[0].x
+  const events = run(s, 20, i => i === 0 || i === 3 ? input({ x: 1 }) : N)
+  assert.ok(events.some(e => e.type === 'dash' && e.player === 0))
+  assert.ok(s.fighters[0].x - before > 120)
+  const grab = ready('chicharro', 'roncero', 115)
+  const tech = run(grab, 20, tap({ x: 1, a: true }), i => i === 2 ? input({ a: true }) : N)
+  assert.ok(tech.some(e => e.type === 'tech') && !tech.some(e => e.type === 'throw'))
+  assert.equal(grab.fighters[1].hp, FIGHTERS.roncero.health)
+})
+
+test('mashing one button loses against the hard CPU', () => {
+  // Walk into range and repeat one thing. Every fighter tries every button, fixed seeds.
+  const plans: Record<string, { x: 0 | 1; y: 0 | 1; button: 'a' | 'b'; range: number }> = {
+    golpe: { x: 0, y: 0, button: 'a', range: 150 }, barrido: { x: 0, y: 1, button: 'a', range: 170 }, fuerte: { x: 1, y: 0, button: 'a', range: 185 },
+    agarre: { x: 1, y: 0, button: 'a', range: 130 }, especial: { x: 0, y: 0, button: 'b', range: 200 }, segundo: { x: 1, y: 0, button: 'b', range: 190 }, antiaereo: { x: 0, y: 1, button: 'b', range: 140 },
+  }
+  for (const [name, plan] of Object.entries(plans)) {
+    let wins = 0, games = 0
+    for (const [i, p1] of FIGHTER_IDS.entries()) for (let seed = 0; seed < 3; seed++) {
+      const s = createClash({ p1, p2: FIGHTER_IDS[(i + 1 + seed * 4) % FIGHTER_IDS.length] }), cpu = createCpu(1, 'dificil', seed * 31 + 7)
+      for (let frame = 0; frame < 40000 && s.phase !== 'over'; frame++) {
+        const [me, rival] = s.fighters, toward = rival.x > me.x ? 1 : -1, close = Math.abs(rival.x - me.x) <= plan.range
+        stepClash(s, [close ? input({ x: (plan.x * toward) as -1 | 0 | 1, y: plan.y, [plan.button]: frame % 6 < 3 }) : input({ x: toward }), cpuInput(cpu, s)])
+      }
+      games++; if (s.winner === 0) wins++
+    }
+    assert.ok(wins / games <= 0.2, `${name} wins ${wins} of ${games}`)
   }
 })
 
