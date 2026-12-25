@@ -19,7 +19,7 @@ type Color = THREE.ColorRepresentation
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s) }
 
 /** Collects coloured primitives and merges them into one geometry. */
-class Sculpt {
+export class Sculpt {
   private parts: THREE.BufferGeometry[] = []
   add(geometry: THREE.BufferGeometry, color: Color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry.clone(); geometry.dispose()
@@ -101,7 +101,7 @@ const neonFlower = (size: number) => {
   for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i / 5 * Math.PI * 2; const petal = new THREE.TorusGeometry(size * 0.3, size * 0.035, 8, 24); petal.scale(1.35, 0.85, 1); petal.rotateZ(a); s.add(petal, 0xffffff, Math.cos(a) * size * 0.52, Math.sin(a) * size * 0.52, 0) }
   return s.ring(0xffffff, size * 0.12, size * 0.035).build()
 }
-const font = (px: number) => `900 ${px}px Impact, "Arial Black", Arial, sans-serif`
+const font = (px: number) => `${px}px "Clash Anton", Impact, "Arial Black", Arial, sans-serif`
 
 function night(): Venue {
   const k = kit(), { group } = k
@@ -144,7 +144,8 @@ function night(): Venue {
     drawn = step; const hue = [['#ff3d8b', '#5c1546'], ['#ffa53a', '#5a2a12'], ['#2fc6d6', '#0d3f56']][(b.beat >> 3) % 3], t = b.reduced ? 0 : b.time
     c.fillStyle = '#150b26'; c.fillRect(0, 0, 512, 192); c.fillStyle = hue[1]
     for (let i = 0; i < 32; i++) { const v = (0.3 + 0.7 * Math.abs(Math.sin(i * 1.7 + t * 3.1) * Math.cos(i * 0.6 - t * 2.3))) * (0.6 + b.pulse * 0.4); for (let j = 0; j < Math.round(v * 13); j++) c.fillRect(i * 16 + 2, 184 - j * 14, 12, 10) }
-    c.font = font(150); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.strokeStyle = '#150b26'; c.strokeText('DANZ', 256, 92); c.fillStyle = hue[0]; c.globalAlpha = 0.72 + b.pulse * 0.28; c.fillText('DANZ', 256, 92); c.globalAlpha = 1
+    // Two halves, below the score and at each side of the booth, so nothing covers the name.
+    c.font = font(118); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.strokeStyle = '#150b26'; for (const [word, x] of [['DA', 160], ['NZ', 352]] as const) c.strokeText(word, x, 134); c.fillStyle = hue[0]; c.globalAlpha = 0.72 + b.pulse * 0.28; for (const [word, x] of [['DA', 160], ['NZ', 352]] as const) c.fillText(word, x, 134); c.globalAlpha = 1
     c.fillStyle = '#0003'; for (let y = 0; y < 192; y += 4) c.fillRect(0, y, 512, 1.5)
     screenTex.needsUpdate = true
   }

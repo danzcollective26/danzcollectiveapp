@@ -27,7 +27,7 @@ export function star(g: Pen, x: number, y: number, r: number, points: number, tu
 }
 
 type Prop = 'waves' | 'tape' | 'truss' | 'axe' | 'shield' | 'steam' | 'flash' | 'glitch' | 'thrust' | 'torch' | 'case' | 'coins' | 'umbrella' | 'vinyl' | 'yolks' | 'roar'
-const PROPS: Partial<Record<FighterDef['id'], Partial<Record<MoveSlot, Prop>>>> = {
+export const PROPS: Partial<Record<FighterDef['id'], Partial<Record<MoveSlot, Prop>>>> = {
   juanfranela: { special2: 'tape', antiair: 'steam' },
   chicharro: { special: 'vinyl', special2: 'waves', antiair: 'waves' },
   jokannon: { special2: 'thrust', antiair: 'shield' },
@@ -42,10 +42,13 @@ const PROPS: Partial<Record<FighterDef['id'], Partial<Record<MoveSlot, Prop>>>> 
   alpixel: { heavy: 'flash', special2: 'glitch', antiair: 'glitch' },
 }
 
+/** Props that the 3D stage models instead of drawing. */
+const SOLID: Prop[] = ['tape', 'truss', 'axe', 'shield', 'case', 'coins', 'umbrella', 'vinyl', 'yolks']
+
 /** The object or force that makes a special recognisable, stretched over its real hitbox. */
-export function moveFx(g: Pen, f: Fighter, sx: Map1, sy: Map1, z: number, reduced: boolean) {
+export function moveFx(g: Pen, f: Fighter, sx: Map1, sy: Map1, z: number, reduced: boolean, solid = false) {
   const move = moveOf(f), prop = f.move ? PROPS[f.def]?.[f.move] : undefined
-  if (!move || !prop) return
+  if (!move || !prop || (solid && SOLID.includes(prop))) return
   const into = f.frame - move.startup
   if (into < 0 || into > move.active + 6) return
   const def = defOf(f), color = hex(def.color), dir = f.facing
@@ -169,9 +172,12 @@ export function drawShot(o: Pen, p: ClashState['projectiles'][number], owner: Re
   }
 }
 
-/** Per-fighter DROP show, drawn over everything while the super is active. */
-export function superFx(fx: Pen, screen: { width: number; height: number }, f: Fighter, d: Fighter, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean) {
-  const move = moveOf(f); if (!move) return
+/** DROP shows that are only objects, which the 3D stage models. */
+const SOLID_DROPS: FighterDef['id'][] = ['juanfranela', 'jokannon', 'cosanostra', 'leonidas', 'bauldozer', 'tomyhawk', 'mesm']
+
+/** Per-fighter DROP show, drawn over everything while the super is active. `solid`: the objects are already on stage in 3D. */
+export function superFx(fx: Pen, screen: { width: number; height: number }, f: Fighter, d: Fighter, sx: (x: number) => number, sy: (y: number) => number, zoom: number, time: number, reduced: boolean, solid = false) {
+  const move = moveOf(f); if (!move || (solid && SOLID_DROPS.includes(f.def))) return
   const t = Math.min(1, f.frame / (move.startup + move.active)), z = zoom
   const dx = sx(d.x), dy = sy(d.y)
   const wob = reduced ? 0 : Math.sin(time / 45)
@@ -205,6 +211,7 @@ export function superFx(fx: Pen, screen: { width: number; height: number }, f: F
     }
     case 'luismisil': {
       if (t < 0.6) {
+        if (solid) break
         const k = t / 0.6, mx = dx + (1 - k) * 200 * z, my = dy - (900 * (1 - k) + 120) * z
         fx.fillStyle(0xff4fa8, 0.6).fillTriangle(mx - 14 * z, my - 30 * z, mx + 14 * z, my - 30 * z, mx + 60 * z, my - 160 * z)
         fx.fillStyle(0xd8dde8, 1).fillRect(mx - 14 * z, my - 50 * z, 28 * z, 60 * z)
@@ -218,7 +225,7 @@ export function superFx(fx: Pen, screen: { width: number; height: number }, f: F
     }
     case 'roncero': {
       fx.fillStyle(0xfff2a8, 0.18).fillTriangle(sx(f.x), sy(620), sx(f.x) - 120 * z, sy(f.y), sx(f.x) + 120 * z, sy(f.y))
-      for (let i = 0; i < 30; i++) {
+      if (!solid) for (let i = 0; i < 30; i++) {
         const px = dx + Math.sin(i * 12.9) * 220 * z, py = dy - ((i * 37 + t * 900) % 520) * z
         fx.fillStyle([0xff2f6d, 0x3fd0ff, 0xffd23f, 0xc8ff3f][i % 4], 1).fillRect(px, py, 10 * z, (6 + wob * 3) * z)
       }
@@ -268,8 +275,8 @@ export function superFx(fx: Pen, screen: { width: number; height: number }, f: F
     case 'alpixel': {
       // Export progress bar; at 100 % the screen glitches.
       const bw = 300 * z, bx = dx - bw / 2, by = dy - 340 * z
-      fx.fillStyle(0x0b0b0f, 0.9).fillRect(bx - 6 * z, by - 6 * z, bw + 12 * z, 40 * z)
-      fx.fillStyle(0x30e6ff, 1).fillRect(bx, by, bw * Math.min(1, t * 1.2), 28 * z)
+      if (!solid) fx.fillStyle(0x0b0b0f, 0.9).fillRect(bx - 6 * z, by - 6 * z, bw + 12 * z, 40 * z)
+      if (!solid) fx.fillStyle(0x30e6ff, 1).fillRect(bx, by, bw * Math.min(1, t * 1.2), 28 * z)
       if (t > 0.8 && !reduced) for (let i = 0; i < 8; i++) fx.fillStyle([0xff2fd6, 0x30e6ff, 0x3fff8f][i % 3], 0.35).fillRect(0, ((i * 97 + time / 3) % screen.height), screen.width, 10 * z)
       break
     }

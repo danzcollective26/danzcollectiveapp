@@ -74,7 +74,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
       this.stills = hooks.read().fighters.map((f, i) => !this.puppets[i] && this.textures.exists(`tk-${f.def}`) ? this.add.image(0, 0, `tk-${f.def}`).setOrigin(0.5, 1).setDepth(1) : null)
       // Labels are rendered once: changing text mid-fight would re-upload textures.
       for (const [name, [text, color, fontSize]] of Object.entries(LABELS) as [LabelName, (typeof LABELS)[LabelName]][]) {
-        this.pool.set(name, [0, 1].map(() => this.add.text(0, 0, text, { fontFamily: 'Impact, Arial Black, Arial', fontSize: fontSize * 2, color, stroke: '#0b0b0f', strokeThickness: 11, padding: { x: 8, y: 6 } }).setOrigin(0.5).setDepth(6).setVisible(false)))
+        this.pool.set(name, [0, 1].map(() => this.add.text(0, 0, text, { fontFamily: '"Clash Anton", Impact, Arial Black, Arial', fontSize: fontSize * 2, color, stroke: '#0b0b0f', strokeThickness: 11, padding: { x: 8, y: 6 } }).setOrigin(0.5).setDepth(6).setVisible(false)))
       }
     }
 

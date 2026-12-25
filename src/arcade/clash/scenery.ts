@@ -28,7 +28,7 @@ const glow = (c: Ctx, x: number, y: number, r: number, color: string, alpha = 1)
 }
 /** Tube lettering: wide soft halo, coloured tube and a white core. */
 const neon = (c: Ctx, text: string, x: number, y: number, size: number, color: string) => {
-  c.save(); c.font = `900 ${size}px Impact, 'Arial Black', Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
+  c.save(); c.font = `${size}px "Clash Anton", Impact, 'Arial Black', Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
   c.shadowColor = color; c.shadowBlur = size * 0.5; c.strokeStyle = color; c.lineWidth = size * 0.09; c.strokeText(text, x, y)
   c.shadowBlur = size * 0.14; c.strokeStyle = '#fff6ea'; c.lineWidth = size * 0.03; c.strokeText(text, x, y); c.restore()
 }
@@ -130,7 +130,7 @@ const club: Layer[] = [
       for (let x = 0; x < 2400; x += 150) {
         fill(c, vertical(c, 8, 66, [0, '#262031'], [1, '#100d16']), x + 5, 10, 140, 52)
         c.strokeStyle = '#4b425c'; c.lineWidth = 2; c.strokeRect(x + 6, 11, 138, 50)
-        c.save(); c.globalAlpha = 0.45; c.fillStyle = x % 300 ? '#ff9b3d' : '#f4e9da'; c.font = "900 25px Impact, 'Arial Black', Arial, sans-serif"; c.textAlign = 'center'; c.fillText(x % 300 ? 'TEKNO K.O.' : 'DANZ', x + 75, 45); c.restore()
+        c.save(); c.globalAlpha = 0.45; c.fillStyle = x % 300 ? '#ff9b3d' : '#f4e9da'; c.font = "25px 'Clash Anton', Impact, 'Arial Black', Arial, sans-serif"; c.textAlign = 'center'; c.fillText(x % 300 ? 'TEKNO K.O.' : 'DANZ', x + 75, 45); c.restore()
       }
     },
   },

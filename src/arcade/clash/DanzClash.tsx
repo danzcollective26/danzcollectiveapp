@@ -234,6 +234,9 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     let destroy: (() => void) | null = null, cancelled = false
     const open = async (look: Setup['look'] | 'plain') => {
       let handle: ClashStage | null = null
+      // Signs and labels are painted once, so the lettering has to be there first; a slow network does not hold the fight.
+      await Promise.race([document.fonts?.load('40px "Clash Anton"').catch(() => undefined), new Promise(done => setTimeout(done, 900))])
+      if (cancelled || !stage.current) return
       const hooks: ClashStageHooks = { tick: () => tickRef.current(), read: () => state.current!, paused: () => pausedRef.current, reducedMotion: reduced, stage: cfg.stage, lost: () => { destroy?.(); destroy = null; void open('plain') } }
       if (look === '3d') { const { createStage3d } = await import('./stage3d'); if (cancelled || !stage.current) return; handle = createStage3d(stage.current, hooks) }
       if (!handle) { const { createClashStage } = await import('./render'); if (cancelled || !stage.current) return; handle = createClashStage(stage.current, hooks, look === 'retro') }

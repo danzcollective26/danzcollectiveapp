@@ -6,9 +6,10 @@
  */
 import * as THREE from 'three'
 import { BEAT_FRAMES, STAGE, defOf, type ClashState, type Fighter, type PlayerId } from './engine'
-import { drawShot, moveFx, superFx } from './fx'
+import { moveFx, superFx } from './fx'
 import { Figure, softwareGl, toonSteps } from './figure3d'
 import { fighterMotion } from './motion'
+import { Objects } from './objects3d'
 import { CanvasPen } from './pen'
 import { LABELS, LABEL_LIFE, STEP, Show, hex, labelPop, labelY, type ClashStage, type ClashStageHooks, type LabelName } from './show'
 import { buildVenue } from './venue3d'
@@ -48,11 +49,12 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
 
   const steps = keep(toonSteps())
   const figures = hooks.read().fighters.map((f, i) => new Figure(scene, f.def, i as PlayerId, { left: mood.left, right: mood.right, steps }, hex(defOf(f).color), !software))
+  const objects = new Objects(scene, steps, !software, reduced)
   let disposed = false, running = 0, frame = 0, sway = 0, rise = 0
 
   const words = new Map<LabelName, HTMLCanvasElement>()
   for (const [name, [text, color, size]] of Object.entries(LABELS) as [LabelName, (typeof LABELS)[LabelName]][]) {
-    const c = document.createElement('canvas'), x = c.getContext('2d')!, font = `${size * 2}px Impact, "Arial Black", Arial`; x.font = font
+    const c = document.createElement('canvas'), x = c.getContext('2d')!, font = `${size * 2}px "Clash Anton", Impact, "Arial Black", Arial`; x.font = font
     c.width = Math.ceil(x.measureText(text).width) + 28; c.height = size * 3; x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 12; x.strokeStyle = '#0b0b0f'; x.strokeText(text, c.width / 2, c.height / 2); x.fillStyle = color; x.fillText(text, c.width / 2, c.height / 2); words.set(name, c)
   }
 
@@ -64,13 +66,13 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     if (aura.visible) { aura.position.set(x, f.y + 150, 0); const m = aura.material; m.color.set(defOf(f).color); m.opacity = 0.75 }
     if (show.land[i] > 0) { motion.stretch *= 1 - 0.1 * show.land[i] / 9; show.land[i] -= k }
     // The body holds still during a freeze frame, whatever the screen's refresh rate.
-    figure.pose(f, motion, x, f.y, state.hitstop > 0 && f.state === 'attack' ? 0 : k, front ? 14 : 10, show.fast(f), reduced, state.frame)
+    figure.pose(f, motion, x, f.y, state.hitstop > 0 && f.state === 'attack' ? 0 : k, front ? 14 : 10, show.fast(f), reduced, state.frame, Math.abs(f.y - other.y) < 190 ? Math.abs(f.x - other.x) : Infinity)
     // A DROP bathes the rival in the attacker's colour; a clean hit warms the body for the freeze frame.
     const bathed = other.state === 'attack' && other.move === 'super'
-    figure.glow.set(f.state === 'hitstun' && state.hitstop > 0 ? 0x5a2014 : f.state === 'attack' && f.move === 'super' ? 0x22160a : bathed ? defOf(other).color : 0); if (bathed) figure.glow.multiplyScalar(0.14)
+    figure.glow.set(f.state === 'hitstun' && state.hitstop > 0 ? 0x8a4a30 : f.state === 'attack' && f.move === 'super' ? 0x22160a : bathed ? defOf(other).color : 0); if (bathed) figure.glow.multiplyScalar(0.14)
     const X = sx(f.x), Y = sy(f.y)
     if (!reduced) show.swing(pen, f, X, Y, zoom, reduced)
-    moveFx(pen, f, sx, sy, zoom, reduced); show.status(pen, f, state, X, Y, zoom)
+    moveFx(pen, f, sx, sy, zoom, reduced, true); show.status(pen, f, state, X, Y, zoom)
     if (state.training) show.trainingBoxes(pen, f, sx, sy, zoom, inkRatio)
   }
 
@@ -92,8 +94,8 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     const order: PlayerId[] = a.state === 'attack' || (b.state !== 'attack' && a.state === 'win') ? [1, 0] : [0, 1]
     order.forEach((i, n) => drawFighter(state, i, n === 1, k, view))
     const time = state.frame / 60 * 1000
-    for (const p of state.projectiles) drawShot(pen, p, defOf(state.fighters[p.owner]), sx, sy, zoom, time, reduced)
-    state.fighters.forEach((f: Fighter, i) => { if (f.state === 'attack' && f.move === 'super') superFx(pen, { width: W, height: H }, f, state.fighters[i ? 0 : 1], sx, sy, zoom, time, reduced) })
+    objects.frame(state, time)
+    state.fighters.forEach((f: Fighter, i) => { if (f.state === 'attack' && f.move === 'super') superFx(pen, { width: W, height: H }, f, state.fighters[i ? 0 : 1], sx, sy, zoom, time, reduced, true) })
     show.particles(pen, sx, sy, zoom, k)
     for (const l of show.labels) { const w = words.get(l.name)!, s = Math.max(0.25 * inkRatio, zoom * 0.5) * labelPop(l); c.save(); c.globalAlpha = Math.max(0, Math.min(1, (LABEL_LIFE - l.age) / 14)); c.translate(sx(l.x), sy(labelY(l))); c.rotate(-0.07); c.drawImage(w, -w.width * s / 2, -w.height * s / 2, w.width * s, w.height * s); c.restore() }
     if (show.flash > 0) { pen.fillStyle(0xfff4e0, show.flash / 26).fillRect(0, 0, W, H); show.flash -= k }
@@ -121,7 +123,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
   return {
     destroy() {
       disposed = true; cancelAnimationFrame(running); observer.disconnect(); el.removeEventListener('webglcontextlost', lost)
-      venue.dispose(); for (const f of figures) f.dispose(); for (const t of trash) t.dispose(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove(); ink.remove()
+      venue.dispose(); objects.dispose(); for (const f of figures) f.dispose(); for (const t of trash) t.dispose(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove(); ink.remove()
     },
   }
 }

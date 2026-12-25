@@ -22,7 +22,7 @@ export const toonSteps = () => { const t = new THREE.DataTexture(new Uint8Array(
 /** Skeleton whose matrices are written by hand each frame. */
 const freeSkeleton = () => { const s = new THREE.Skeleton(BONES.map(() => new THREE.Bone())); s.update = () => {}; s.computeBoneTexture(); return s }
 /** The fighters always draw over the place, but hide each other and themselves by depth. */
-const slice = (mesh: THREE.Mesh, near: number, far: number) => {
+export const slice = (mesh: THREE.Mesh, near: number, far: number) => {
   mesh.onBeforeRender = r => r.getContext().depthRange(near, far)
   mesh.onAfterRender = r => r.getContext().depthRange(0, 1)
 }
@@ -31,6 +31,9 @@ const swell = (material: THREE.Material, size: number, everything: boolean) => {
   material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ink;').replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${size.toFixed(2)}${everything ? '' : ' * ink'};`) }
   material.customProgramCacheKey = () => `tekno-swell-${size}-${everything}`
 }
+
+/** Black line around a body; its geometry carries `ink`. */
+export const inkMaterial = (size: number) => { const m = new THREE.MeshBasicMaterial({ color: 0x100b16, side: THREE.BackSide, transparent: true, fog: false }); swell(m, size, false); return m }
 
 export interface FigureLight { left: number; right: number; steps: THREE.Texture }
 export class Figure {
@@ -59,7 +62,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
 #include <opaque_fragment>`)
     }
     toon.customProgramCacheKey = () => 'tekno-figure'
-    const ink = keep(new THREE.MeshBasicMaterial({ color: 0x100b16, side: THREE.BackSide, transparent: true, fog: false })); swell(ink, 2.1, false)
+    const ink = keep(inkMaterial(2.1))
     const rim = keep(new THREE.MeshBasicMaterial({ color: RIM[player], side: THREE.BackSide, transparent: true, depthWrite: false, fog: false })); swell(rim, 5.2, true)
     for (const material of [rim, ink, toon]) {
       const m = new THREE.SkinnedMesh(cast.geometry, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
@@ -85,13 +88,17 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     this.set(bone, local.makeBasis(v1, v2, v3).scale(v1.set(size, size, size)).setPosition(from[0], from[1], from[2]))
   }
 
-  /** `k` is how many 60 Hz frames have passed; 0 while the fight is frozen. */
-  pose(f: Fighter, m: Motion, x: number, y: number, k: number, order: number, fast: boolean, reduced: boolean, time: number) {
+  /** `k` is how many 60 Hz frames have passed; 0 while the fight is frozen. `gap` is the distance to the rival. */
+  pose(f: Fighter, m: Motion, x: number, y: number, k: number, order: number, fast: boolean, reduced: boolean, time: number, gap = Infinity) {
     const target = RIGS[rigName(f, m)], dead = f.state === 'ko' || f.state === 'knockdown'
     blend(this.base, target, k ? 1 - (1 - speed(f)) ** k : 0)
     const r = settle(this.base, m), { scale, broad } = this.cast
+    // Fists and feet stop on the rival's body instead of going through it.
+    if (f.state === 'attack' && gap < 400) { const skin = gap / scale - 24; r.px = Math.min(r.px, Math.max(52, skin)); r.qx = Math.min(r.qx, Math.max(52, skin)); if (r.ax > 100) r.ax = Math.max(66, Math.min(r.ax, skin + 12)) }
     // Whole body: falls turn around the hips and end lying on the floor.
     const turn = -m.rot * RAD, lie = Math.abs(Math.sin(turn)), pivot = r.hy * (1 - lie * 0.8)
+    // Knocked off their feet next to the rival: the legs go back too, not through them.
+    if (gap < 230 && f.state !== 'attack') x -= f.facing * (230 - gap) * 0.62 * lie
     this.root.makeScale(f.facing * scale, scale, scale).setPosition(x + m.dx * 1.2 * f.facing, y + m.dy * 1.2, 0)
     if (m.rot) this.root.multiply(local.makeTranslation(0, pivot, 0)).multiply(local.makeRotationZ(turn)).multiply(local.makeTranslation(0, -r.hy, 0))
     for (const mesh of [...this.meshes, ...this.still.map(s => s.mesh)]) mesh.scale.x = f.facing
