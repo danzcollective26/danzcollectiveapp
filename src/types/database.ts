@@ -149,6 +149,7 @@ export type Database = {
           starts_at: string
           status: string
           ticket_url: string | null
+          time_tbc: boolean
           title: string
           updated_at: string
           venue: string | null
@@ -165,6 +166,7 @@ export type Database = {
           starts_at: string
           status?: string
           ticket_url?: string | null
+          time_tbc?: boolean
           title: string
           updated_at?: string
           venue?: string | null
@@ -181,6 +183,7 @@ export type Database = {
           starts_at?: string
           status?: string
           ticket_url?: string | null
+          time_tbc?: boolean
           title?: string
           updated_at?: string
           venue?: string | null

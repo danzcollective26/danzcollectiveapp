@@ -1763,3 +1763,8 @@ Primera sugerencia del panel de expertos, pedida con «Sigamos» al aprobar v11.
 - **Nombre (25/12):** el propietario elige «¿Y LAS LLAVES?» y aprueba la portada nueva (`portada-y-las-llaves-v1.webp`), puesta en la biblioteca, el menú y `/test`.
 - **Pendiente de decidir:** dificultad tras jugarlo en un teléfono.
 
+## Bolos de DANZ Studio en Noches (25/12/2026)
+
+- **Petición:** «cuando los chavales pongan una fecha de un bolo en el calendario de la app paralela o de Google, se genere en eventos». El propietario elige que un administrador dé el visto bueno en DANZ Studio.
+- **Implementado, sin publicar:** función `studio-nights`, migración `20261225140000_danz_studio_nights.sql` y «Hora por confirmar» en la agenda. Contrato en `supabase/functions/studio-nights/README.md`; la otra mitad está en `danz-studio` (D087).
+- **Pendiente:** aplicar la migración, el secreto y la función en Supabase con permiso del propietario, y probarlo en móvil con un bolo real.
