@@ -336,4 +336,4 @@ PR 152 publicado en `main` el 20/12 con las migraciones de claxon y fantasmas ap
 
 ## BUTANO — plataformas de escaleras y saltos, 24/12 (rama `feature/butano-prueba-jugable`)
 
-Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con un protagonista nuevo dibujado a partir de las fotos del propietario. Código en `src/arcade/butano/`, abierta desde `/test` y `?seccion=arcade&juego=butano`; **no** está en la biblioteca ni publicada. Detalle, pruebas y pendientes en el registro (BU01).
+Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de protagonista, personaje nuevo dibujado a partir de las fotos del propietario. Desde el 25/12 el arte es de píxel propio, estilo recreativa de los 80. Código en `src/arcade/butano/`, abierta desde `/test` y `?seccion=arcade&juego=butano`; **no** está en la biblioteca ni publicada. Detalle, pruebas y pendientes en el registro (BU01).

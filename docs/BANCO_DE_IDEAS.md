@@ -62,6 +62,14 @@ Reglas:
 | QR artísticos | Decisión del propietario | Aplazados hasta que se pidan (ver AGENTS.md) |
 | DANZ Idle Studio | Concepto previo | Independiente; sin prioridad actual |
 
+### BUTANO en dibujo liso — primera versión gráfica
+
+- **Estado:** apartada el 25/12/2026, a petición del propietario, por el estilo de recreativa en píxel.
+- **Qué era:** el mismo juego con dibujo vectorial de línea gruesa y colores planos: protagonista articulado, butanero, vecina, decorados de otoño y portada de pegatina.
+- **Por qué se apartó:** se pidió una estética más cercana a las recreativas de los 80.
+- **Dónde está:** commit `4be33e3` de `feature/butano-prueba-jugable` (`hero.ts`, `cast.ts`, `scenery.ts`, `render.ts` y `public/arcade/butano/portada-provisional.webp`).
+- **Posible reutilización:** el busto para carteles o redes, o el personaje articulado para otro juego.
+
 ## Cómo añadir una idea
 
 Copiar este bloque:
