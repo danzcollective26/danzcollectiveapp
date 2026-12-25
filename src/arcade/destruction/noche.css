@@ -1,0 +1,88 @@
+/* DESTRUCCIÓN · LA NOCHE: the picture fills the screen; the bars stay thin and only the buttons take touches. */
+@font-face{font-family:'Groove Anton';src:url('/fonts/anton/anton-latin-400.woff2') format('woff2');font-weight:400;font-display:swap}
+.noche{--display:'Groove Anton',Impact,'Arial Narrow',sans-serif;--ink:#120a1e;--cream:#fff3d6;position:fixed;inset:0;z-index:1100;height:100dvh;overflow:hidden;background:#120a1e;color:var(--cream);font-family:Inter,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+.noche *{box-sizing:border-box}
+.noche-stage,.noche-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.noche button{min-height:46px;padding:0 14px;border:3px solid var(--ink);border-radius:10px;background:var(--cream);color:var(--ink);font:400 17px/1 var(--display);letter-spacing:.03em;cursor:pointer}
+.noche button:focus-visible{outline:3px solid #38e0ff;outline-offset:2px}
+.noche .noche-main{width:100%;min-height:58px;background:#ffd21f;font-size:25px;box-shadow:0 5px 0 #ff3d33}
+.noche .noche-main:active{transform:translateY(3px);box-shadow:0 2px 0 #ff3d33}
+.noche-top{position:absolute;top:0;left:0;right:0;display:grid;gap:7px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));pointer-events:none;background:linear-gradient(#120a1ecc,#120a1e00)}
+.noche-top button{pointer-events:auto}
+.noche-line{display:flex;align-items:center;gap:11px}
+.noche .noche-pause{display:flex;align-items:center;justify-content:center;gap:5px;width:46px;padding:0;flex-shrink:0}
+.noche-pause i{width:5px;height:17px;border-radius:2px;background:var(--ink)}
+.noche-score{display:grid;gap:1px;flex:1;min-width:0}
+.noche-score small{font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px var(--ink)}
+.noche-score strong{font:400 33px/1 var(--display);font-variant-numeric:tabular-nums;text-shadow:0 3px 0 var(--ink)}
+.noche-times{font:400 27px/1 var(--display);text-shadow:0 3px 0 var(--ink);opacity:.65}
+.noche-times[data-hot=true]{color:#ffd21f;opacity:1}
+.noche-lives{display:flex;gap:3px}
+.noche-lives i{width:25px;height:25px;background:#fff;-webkit-mask:url(/brand/danz-flower.svg) center/contain no-repeat;mask:url(/brand/danz-flower.svg) center/contain no-repeat}
+.noche-lives i[data-on=false]{background:#ffffff40}
+.noche[data-lives='1'] .noche-lives i[data-on=true]{background:#ff5a4d;animation:noche-throb .5s infinite alternate}
+.noche-waves{display:flex;gap:5px}
+.noche-waves i{flex:1;height:6px;border-radius:3px;background:#120a1eb0}
+.noche-waves i[data-state=done]{background:#ffd21f}.noche-waves i[data-state=now]{background:linear-gradient(90deg,#ffd21f 45%,#120a1eb0 45%)}
+.noche-boss{position:relative;height:24px;border:3px solid var(--ink);border-radius:7px;background:#4a1024;overflow:hidden;display:grid;place-items:center}
+.noche-boss i{position:absolute;inset:0;background:#ff3d33;transform-origin:left;transition:transform .15s}
+.noche-boss b{position:relative;font:400 15px/1 var(--display);letter-spacing:.05em;text-shadow:0 2px 0 var(--ink)}
+.noche-bottom{position:absolute;left:0;right:0;bottom:0;padding:5px max(8px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#120a1ed9}
+.noche-dock{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;max-width:620px;margin:0 auto}
+.noche .noche-dock button{position:relative;min-width:0;min-height:52px;padding:3px;border:2px solid #ffffff3d;border-radius:9px;background:#33264d;overflow:hidden}
+.noche-dock img{position:relative;width:100%;height:36px;object-fit:contain;pointer-events:none}
+.noche-dock s{position:absolute;inset:0;background:#120a1ec9;transform:scaleY(0);transform-origin:bottom;pointer-events:none}
+.noche .noche-dock button[aria-pressed=true]{border-color:var(--cream);background:color-mix(in srgb,var(--c) 62%,#33264d)}
+.noche .noche-dock button:disabled{background:#1d1430;border-color:#ffffff1c;cursor:default}
+.noche-dock button:disabled img{filter:brightness(0);opacity:.55}
+.noche .noche-dock button[data-tip=true]{border-color:var(--c);animation:noche-tip .42s infinite alternate}
+.noche .noche-drop{position:absolute;left:max(10px,env(safe-area-inset-left));bottom:calc(100% + 10px);width:76px;height:76px;padding:0;border-radius:50%;background:conic-gradient(#ffd21f calc(var(--p)*360deg),#33264d 0);display:grid;place-items:center;opacity:1}
+.noche-drop b{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--ink);color:#fff3d6b0;font-weight:400;font-size:18px}
+.noche .noche-drop[data-ready=true]{animation:noche-throb .3s infinite alternate}
+.noche-drop[data-ready=true] b{background:#ff3d33;color:#fff}
+.noche-hint{position:absolute;left:50%;bottom:36%;margin:0;padding:12px 18px;transform:translateX(-50%);border:3px solid var(--ink);border-radius:10px;background:var(--cream);color:var(--ink);font:400 18px/1.25 var(--display);text-align:center;white-space:nowrap;pointer-events:none}
+.noche-pops{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.noche-pops span{position:absolute;font:400 21px/1 var(--display);white-space:nowrap;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;transform:translate(-50%,-50%);animation:noche-pop .8s ease-out forwards}
+.noche-pops span[data-big=true]{font-size:28px}
+.noche-banner{position:absolute;left:50%;top:37%;width:max-content;max-width:94vw;display:grid;gap:8px;justify-items:center;text-align:center;pointer-events:none;transform:translate(-50%,-50%) rotate(-3deg);animation:noche-slam .26s cubic-bezier(.2,1.6,.4,1)}
+.noche-banner strong{font:400 clamp(40px,13vw,92px)/1 var(--display);color:#ffd21f;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;filter:drop-shadow(0 6px 0 #ff3d33)}
+.noche-banner[data-tone=info] strong{font-size:clamp(30px,9vw,60px);color:var(--cream)}
+.noche-banner[data-tone=bad] strong{color:#ff4b3e;filter:drop-shadow(0 5px 0 var(--ink))}
+.noche-banner span{max-width:88vw;padding:7px 12px;border-radius:6px;background:var(--ink);font:400 17px/1.15 var(--display);letter-spacing:.03em}
+.noche-banner small{font:400 19px/1 var(--display);letter-spacing:.05em;color:#ffd21f;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+.noche-banner img{width:min(56vw,230px);height:auto;filter:drop-shadow(0 6px 0 var(--ink))}
+.noche-banner em{padding:6px 13px;border:3px solid var(--ink);border-radius:8px;background:#8f7fb8;color:var(--ink);font:400 18px/1 var(--display)}
+.noche [data-medal='1']{background:#e39a5f}.noche [data-medal='2']{background:#dfe6f2}.noche [data-medal='3']{background:#ffd21f}
+.noche-cracks{position:absolute;width:150vmax;height:150vmax;translate:-50% -50%;pointer-events:none;fill:none;stroke:#fff;stroke-width:.7;stroke-linejoin:round;opacity:.8;animation:noche-fade 1.5s ease-in forwards}
+.noche::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0}
+.noche[data-hot=true]::after{opacity:1;box-shadow:inset 0 0 0 6px #ffd21f}
+.noche[data-flash=bad]::after{opacity:1;background:#ff1f3a66}
+.noche[data-flash=drop]::after{opacity:1;background:#fff8d6b0}
+.noche-veil{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:14px;background:#120a1ecc;overflow:auto;touch-action:pan-y;cursor:default}
+.noche-card{width:min(100%,370px);display:grid;gap:12px;padding:20px;border-radius:14px;border:4px solid var(--cream);background:#0f5a66;text-align:center}
+.noche-card h2{margin:0;font:400 38px/1 var(--display);color:var(--cream);text-shadow:0 4px 0 var(--ink)}
+.noche-card p{margin:0;font-size:15px;font-weight:650}
+.noche-pair{display:flex;gap:10px}.noche-pair button{flex:1}
+.noche-total{font:400 62px/1 var(--display);color:#ffd21f;text-shadow:0 5px 0 #ff3d33}
+.noche-medals{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:0;padding:0;list-style:none}
+.noche-medals li{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:2px solid var(--ink);background:#0b3f49;color:#ffffff80;font:400 15px/1 var(--display)}
+.noche-medals li:not([data-medal='0']){color:var(--ink)}
+.noche-card dl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0}
+.noche-card dl div{display:flex;flex-direction:column-reverse;gap:3px}
+.noche-card dt{font-size:13px;font-weight:650}.noche-card dd{margin:0;font:400 26px/1 var(--display)}
+.noche-failed{display:grid;place-content:center;gap:14px;padding:24px;text-align:center}.noche-failed h2{margin:0;font:400 34px/1.05 var(--display)}
+/* Phone on its side: one thin line on top and the dock at the foot. */
+@media (orientation:landscape) and (max-height:560px){
+ .noche-top{grid-template-columns:minmax(0,1fr) 34%;align-items:center;gap:16px;padding-bottom:4px}.noche-line{gap:14px}.noche-score{flex:0 1 auto;margin-right:auto}.noche-score strong{font-size:26px}
+ .noche-bottom{background:none;padding-top:0}.noche-dock{max-width:470px}.noche .noche-dock button{min-height:46px}.noche-dock img{height:32px}
+ .noche .noche-drop{bottom:max(9px,env(safe-area-inset-bottom));width:70px;height:70px}
+ .noche-banner{top:42%}.noche-banner strong{font-size:52px}.noche-banner[data-tone=info] strong{font-size:38px}.noche-banner img{width:140px}
+ .noche-card{width:min(100%,560px);gap:8px;padding:12px 18px}.noche-card h2{font-size:28px}.noche-total{font-size:38px}.noche-medals{max-width:300px;margin:0 auto}.noche .noche-main{min-height:48px;font-size:21px}
+}
+@media (min-width:900px) and (min-height:561px){.noche-top{padding-inline:24px}.noche-waves,.noche-boss{max-width:640px}.noche .noche-dock button{min-height:62px}.noche-dock img{height:46px}}
+@keyframes noche-pop{0%{opacity:0;transform:translate(-50%,-20%) scale(.6)}16%{opacity:1;transform:translate(-50%,-60%) scale(1.12)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-170%)}}
+@keyframes noche-slam{from{opacity:0;transform:translate(-50%,-50%) rotate(5deg) scale(1.8)}}
+@keyframes noche-throb{to{transform:scale(1.1)}}
+@keyframes noche-tip{to{background:var(--c)}}
+@keyframes noche-fade{0%,45%{opacity:.8}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.noche-pops span,.noche-banner,.noche .noche-drop[data-ready=true],.noche .noche-dock button[data-tip=true],.noche[data-lives='1'] .noche-lives i[data-on=true]{animation:none}.noche[data-flash]::after{background:none}}
