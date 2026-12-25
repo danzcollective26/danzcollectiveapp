@@ -9,7 +9,7 @@ function publicGameNavigation(url) {
   const params = url.searchParams
   if (new Set(params.keys()).size !== [...params].length) return false
   if (params.get('seccion') !== 'arcade') return false
-  return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'witzmi', 'butano'].includes(params.get('juego')))
+  return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'mike-money', 'witzmi', 'butano'].includes(params.get('juego')))
 }
 
 async function staticResponse(path) {
@@ -28,6 +28,8 @@ async function staticResponse(path) {
     : path.endsWith('.webp') ? !mime.includes('image/webp')
     : path.endsWith('.svg') ? !mime.includes('image/svg+xml')
     : path.endsWith('.woff2') ? !mime.includes('font/woff2')
+    // 3D models: hosts may leave the type out, but a sign-in page always comes as text.
+    : path.endsWith('.bin') ? mime.includes('text/')
     : !/json|manifest/.test(mime)) throw new Error('Unexpected application file type')
   return response
 }
