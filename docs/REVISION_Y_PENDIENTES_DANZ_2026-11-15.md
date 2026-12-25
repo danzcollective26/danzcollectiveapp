@@ -1502,6 +1502,21 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Pruebas:** test nuevo que pone al jefe final y a Mike en esquinas opuestas del mapa (falla sin el arreglo y pasa con él); `npm test` 377/377; build.
 - **Revertir:** deshacer el commit de MM49.
 
+### MM50 · MIKE&MONEY · aspecto rehecho: diorama 3D en tiempo real (25/12/2026)
+- **Petición:** «Me gustaría que lo rehicieras a nivel gráfico porque no me termina de gustar»; eligió «Diorama 3D iluminado» y pidió «rehaz el juego con opus 5.6 a nivel gráfico».
+- **Antes:** dibujos planos sacados de Blender sobre un lienzo 2D, con sombras pintadas.
+- **Cambio:**
+  - La ciudad se dibuja con three.js en tiempo real (`stage3d.ts`, `ground3d.ts`, `batch3d.ts`, `models3d.ts`): sol con sombras reales, luz de contorno, calzada hundida con bordillos y pasos de cebra, farolas encendidas y cámara de maqueta.
+  - 69 modelos en un solo archivo de 943 KB (`diorama-v1.bin`), generado por `scripts/mike-money-3d/export_diorama.py`.
+  - Mike modelado desde cero (pelo corto rizado, barba, gafas, camiseta morada, cadena y riñonera de oro) con reposo, andar, lanzar y celebrar. El .blend del propietario no se usa ni se incluye.
+  - Lo que tapa a Mike se vuelve transparente a su alrededor.
+  - Portada, miniaturas y retrato nuevos.
+  - El aspecto anterior queda en Ajustes como ARCADE RETRO. También entra solo si no hay WebGL, si falla la descarga o si el 3D va a menos de 20 fps en calidad baja.
+- **Sin cambios:** reglas, oleadas, armas, jefes y récords (`engine.ts`).
+- **Riesgos:** más carga gráfica (unas 100–110 llamadas y 110.000–425.000 triángulos por fotograma en calidad alta, sombras incluidas); baja de calidad sola en dos pasos. Descarga extra de 943 KB.
+- **Pruebas:** build, `npm test` 523/523, Playwright de MIKE&MONEY y `/test` 15/15, capturas de las dos ciudades y sus jefes. Código por fotograma: 2–2,5 ms en este servidor. **Los fps no se han podido medir** (aquí no hay tarjeta gráfica) y no se ha probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM50, o elegir ARCADE RETRO en Ajustes.
+
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
 - **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.
 - **G14 · 13/12/2026 · Vinyl Cut en motor 3D real (Three.js).** Petición: «se sigue viendo un poco cutre… llévalo más allá»; el propietario eligió la opción 2 (motor 3D). Estado: implementado en `claude/project-thread-ps90fd` (PR 153); `npm test`, build y Playwright de Groove; pendiente de prueba en el móvil (rendimiento real sin medir). Siguiente paso: si gusta, llevar Scratch Session al mismo motor.

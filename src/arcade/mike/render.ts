@@ -1,5 +1,6 @@
 import { barrioName, inPark, MAP, PARKS, ROADS, ROAD_HALF, WALK, type Obstacle } from './cities.ts'
 import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
+import type { Stage3D } from './stage3d.ts'
 import { PROPS, PROPS_PX_PER_UNIT, PROPS_URL } from './props3d.ts'
 import { carXY, makeStreet, stepStreet, type Car, type Pigeon, type Street } from './street.ts'
 import { bossesReady, bossSprite, castReady, castSprite, loadCast, reshirt, type BossSpriteName, type CastName } from './sprites3d.ts'
@@ -31,7 +32,11 @@ const DISPLAY = (px: number) => `400 ${px}px "MM Display", Impact, "Arial Black"
 const BODY = (px: number) => `800 ${px}px "MM Body", system-ui, sans-serif`
 const CONFETTI = ['#ffd23f', '#ff5fa2', '#6bd5ff', '#9be564', '#ffffff']
 
-export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHonk?: () => void) {
+/**
+ * With a `stage` (MM50) the world is drawn by the 3D diorama and this file only keeps the beats (shake, slow motion,
+ * banners) and the texts on top. Without it, it is the whole 2D game: the ARCADE RETRO look and the fallback without WebGL.
+ */
+export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHonk?: () => void, stage?: Stage3D) {
   // Four stacked canvases so the browser compositor, not the main thread, blends the big full-screen layers:
   // floor (baked, moved with a CSS transform) · characters · night light map (half resolution) · speech and HUD effects.
   const layer = (z: number) => { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); c.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;z-index:${z}`; return c }
@@ -39,9 +44,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   bloomCanvas.style.width = '100%'; bloomCanvas.style.height = '100%'; bloomCanvas.style.mixBlendMode = 'screen'
   lightCanvas.style.width = '100%'; lightCanvas.style.height = '100%'
   canvas.style.zIndex = '1'
-  canvas.after(lightCanvas, bloomCanvas, uiCanvas)
+  if (stage) canvas.after(uiCanvas); else canvas.after(lightCanvas, bloomCanvas, uiCanvas)
   const bx = bloomCanvas.getContext('2d')!
-  const main = canvas.getContext('2d')!, ui = uiCanvas.getContext('2d')!
+  const ui = uiCanvas.getContext('2d')!, main = stage ? ui : canvas.getContext('2d')!
   let ctx = main
   const lx = lightCanvas.getContext('2d')!, gx = groundCanvas.getContext('2d')!
   // The floor is only redrawn when the camera nears the edge of what is baked.
@@ -61,10 +66,10 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   let lowQuality = false, sharp = true, frameEma = 1 / 60, lastNow = 0, sampled = 0 // sampled: seconds of play measured at this quality
 
   // Sprite caches.
-  const face = new Image(); face.decoding = 'async'; face.src = '/arcade/tekno-ko/mesm-cara.webp'
+  const face = new Image(); face.decoding = 'async'; if (!stage) face.src = '/arcade/tekno-ko/mesm-cara.webp'
   face.onload = () => { blits.clear() }
   // The 3D toon cast replaces the drawn figures as soon as its atlas arrives.
-  loadCast(() => queueMicrotask(() => blits.clear()))
+  if (!stage) loadCast(() => queueMicrotask(() => blits.clear()))
   /** Characters are drawn 20 % larger than their first size (owner's choice, MM30); collisions do not change. */
   const CHAR = 1.2
   const D3 = 0.9 // the 3D renders stand a little taller than the drawn sprites
@@ -262,10 +267,11 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const face = new FontFace(family, `url(${url})`, { weight }); document.fonts.add(face); return face.load()
   })).then(() => { groundDirty = true; blits.clear() }).catch(() => {})
   groundImg.onload = () => { makeTiles(); groundDirty = true }
-  groundImg.src = '/arcade/mike-money/ground-3d-v3.webp'
+  if (!stage) groundImg.src = '/arcade/mike-money/ground-3d-v3.webp'
   let cityKey = '', groundPattern: CanvasPattern | null = null, decals: Decal[] = [], lamps: { x: number; y: number; color: string }[] = []
   function setupCity(g: Game) {
     cityKey = g.city.id; groundDirty = true; obstacleCache.clear(); barrioNow = ''; combo = 0; comboT = 0
+    if (stage) return
     street = makeStreet(g.city.id, seeded(g.city.id === 'madrid' ? 77 : 88))
     const rnd = seeded(g.city.id === 'madrid' ? 1983 : 2008)
     groundPattern = ctx.createPattern(groundTile(g.city.id, rnd), 'repeat')
@@ -284,28 +290,38 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
 
   function resize(w: number, h: number) {
     cssW = Math.max(1, w); cssH = Math.max(1, h); dpr = lowQuality ? 1 : Math.min(sharp ? 2 : 1.5, window.devicePixelRatio || 1)
+    zoom = Math.sqrt((cssW * cssH) / 340000)
+    if (stage) {
+      uiCanvas.width = Math.round(cssW * dpr); uiCanvas.height = Math.round(cssH * dpr); uiCanvas.style.width = `${cssW}px`; uiCanvas.style.height = `${cssH}px`; uiUsed = true; setHurtGlow()
+      return stage.resize(cssW, cssH, hudBottom(performance.now()))
+    }
     canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr)
     canvas.style.width = `${cssW}px`; canvas.style.height = `${cssH}px`
     uiCanvas.width = canvas.width; uiCanvas.height = canvas.height; uiCanvas.style.width = `${cssW}px`; uiCanvas.style.height = `${cssH}px`
     lightCanvas.width = Math.max(1, Math.round(cssW / 3)); lightCanvas.height = Math.max(1, Math.round(cssH / 3))
     bloomCanvas.width = lightCanvas.width; bloomCanvas.height = lightCanvas.height
-    zoom = Math.sqrt((cssW * cssH) / 340000); groundDirty = true; blits.clear()
+    groundDirty = true; blits.clear()
     const r = Math.hypot(cssW, cssH) / 2
     vignette = lx.createRadialGradient(cssW / 6, cssH / 6, r * 0.15, cssW / 6, cssH / 6, r / 3)
     vignette.addColorStop(0, 'rgba(5,3,12,0)'); vignette.addColorStop(1, 'rgba(30,8,24,0.38)')
-    hurtGlow = ctx.createRadialGradient(cssW / 2, cssH / 2, r * 0.5, cssW / 2, cssH / 2, r)
-    hurtGlow.addColorStop(0, 'rgba(255,40,60,0)'); hurtGlow.addColorStop(1, 'rgba(255,40,60,0.55)')
+    setHurtGlow()
     return { w: cssW / zoom, h: cssH / zoom }
+  }
+  function setHurtGlow() {
+    const r = Math.hypot(cssW, cssH) / 2
+    hurtGlow = ui.createRadialGradient(cssW / 2, cssH / 2, r * 0.5, cssW / 2, cssH / 2, r)
+    hurtGlow.addColorStop(0, 'rgba(255,40,60,0)'); hurtGlow.addColorStop(1, 'rgba(255,40,60,0.55)')
   }
 
   /* ───── effects ───── */
   function particle(kind: Particle['kind'], x: number, y: number, speed: number, life: number, size: number, color: string, angle = Math.random() * Math.PI * 2) {
-    if (parts.length >= (lowQuality ? MAX_PARTICLES / 2 : MAX_PARTICLES)) return
+    if (stage || parts.length >= (lowQuality ? MAX_PARTICLES / 2 : MAX_PARTICLES)) return
     const v = speed * (0.5 + Math.random() * 0.7)
     parts.push({ kind, x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, t: 0, life: life * (0.7 + Math.random() * 0.6), size, color, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 12 })
   }
 
   function consume(events: GameEvent[]) {
+    stage?.consume(events)
     for (const e of events) {
       if (e.type === 'quip' || e.type === 'level' || e.type === 'win' || e.type === 'lose' || e.type === 'drop') {
         // At most two speech bubbles at once, never stacked on top of each other (MM34).
@@ -390,7 +406,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (cityKey !== g.city.id) setupCity(g)
     // A gap over 250 ms is a pause, a level-up card or a hidden tab, not a slow frame: it must not
     // push a fast phone into the low mode (MM36; before, every level-up could trip it).
-    if (lastNow && dt > 0 && now - lastNow < 250) {
+    if (!stage && lastNow && dt > 0 && now - lastNow < 250) {
       // A ~50-frame average where one hitch (garbage collection, an image decode, a notification) counts as two
       // frames at most: a short burst no longer drops quality for the rest of the run, steady slowness still does.
       frameEma = frameEma * 0.98 + Math.min(0.034, (now - lastNow) / 1000) * 0.02; sampled += (now - lastNow) / 1000
@@ -403,6 +419,13 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx = main
     shake = Math.max(0, shake - dt)
     const sx = shake ? (Math.random() - 0.5) * shakeAmp : 0, sy = shake ? (Math.random() - 0.5) * shakeAmp : 0
+    if (stage) {
+      if (cine > 0) cine = Math.max(0, cine - dt)
+      g0x = m.x; g0y = m.y
+      stage.draw(g, dt, now, { shakeX: sx, shakeY: sy, cine, top: hudBottom(now) })
+      overlay(g, dt, now, anim, 0, 0, 0, 0, stage.inView)
+      return
+    }
     // The camera leans a little towards where Mike walks.
     if (!reduced && g.phase === 'playing') { const kk = Math.min(1, dt * 2.5); leadX += (g.input.x * 42 - leadX) * kk; leadY += (g.input.y * 42 - leadY) * kk }
     const vw = cssW / zoom, vh = cssH / zoom
@@ -554,21 +577,28 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     }
 
     lightMap(g, cx, cy, vw, vh, dt, anim)
+    overlay(g, dt, now, anim, cx, cy, sx, sy, (x, y) => inView(x, y, 0))
+  }
 
+  /** Texts, arrows and banners, on their own layer above the world. In 3D the stage says where each point lands. */
+  /** The same text, moved to where the 3D camera sees its place in the city. */
+  function onStage(f: Fx): Fx { const p = stage!.project(f.x, f.kind === 'cash' ? f.y + 52 : f.big ? f.y : f.y + 34, f.kind === 'cash' ? 104 : f.big ? 0 : 98); return { ...f, x: p.x / zoom, y: p.y / zoom } }
+  function overlay(g: Game, dt: number, now: number, anim: number, cx: number, cy: number, sx: number, sy: number, inView: (x: number, y: number) => boolean) {
+    const m = g.mike
     // Speech bubbles and big text sit above the night so they always read.
     // The top layer is only touched when something is on it.
     { const b = barrioName(g.city, m.x, m.y); if (b !== barrioNow) { barrioToast = { text: b, t: 0 }; barrioNow = b } }
-    const bossOff = g.enemies.some(b => b.kind === 'boss' && b.state !== 'segment' && !inView(b.x, b.y, 0))
+    const bossOff = g.enemies.some(b => b.kind === 'boss' && b.state !== 'segment' && !inView(b.x, b.y))
     // Packs of zombis just outside the screen: counted in 8 directions for a small edge arrow.
     sectors.fill(0)
     if (g.phase === 'playing') for (const e of g.enemies) {
-      if (e.kind === 'boss' || inView(e.x, e.y, 0)) continue
+      if (e.kind === 'boss' || inView(e.x, e.y)) continue
       const dx = e.x - m.x, dy = e.y - m.y
       if (dx * dx + dy * dy > 900 * 900) continue
       sectors[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8]++
     }
     const packOff = sectors.some(n => n >= 4)
-    const needUi = packOff || fx.some(f => f.kind !== 'ring') || (combo >= 5 && comboT > 0) || !!banner || !!barrioToast || bossOff || cine > 0 || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
+    const needUi = packOff || Boolean(stage?.labels.length) || fx.some(f => f.kind !== 'ring') || (combo >= 5 && comboT > 0) || !!banner || !!barrioToast || bossOff || cine > 0 || (m.hp / m.maxHp < 0.3 && g.phase === 'playing')
     ctx = ui
     if (uiUsed || needUi) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, uiCanvas.width, uiCanvas.height) }
     uiUsed = needUi
@@ -576,13 +606,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (!needUi) { for (let i = fx.length - 1; i >= 0; i--) { fx[i].t += dt; if (fx[i].t >= fx[i].life) fx.splice(i, 1) } ctx = main; return }
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
     viewL = cx - sx / zoom; viewR = cx + (cssW - sx) / zoom; viewT = cy - sy / zoom + (hudBottom(now) + (banner || barrioToast ? 64 : 8)) / zoom
-    for (const f of fx) { f.t += dt; if (f.kind === 'text') bubble(f, f.t / f.life); else if (f.kind === 'cash') cash(f, f.t / f.life) }
+    for (const f of fx) { f.t += dt; const p = stage && (f.kind === 'text' || f.kind === 'cash') ? onStage(f) : f; if (f.kind === 'text') bubble(p, f.t / f.life); else if (f.kind === 'cash') cash(p, f.t / f.life) }
+    if (stage) for (const l of stage.labels) { const p = stage.project(l.x, l.y, l.h); if (p.x > -30 && p.x < cssW + 30 && p.y > 0 && p.y < cssH) floatText(l.text, p.x / zoom, p.y / zoom, l.size, l.color) }
 
     // Screen space.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     if (hurtGlow && m.hp / m.maxHp < 0.3 && g.phase === 'playing') { ctx.globalAlpha = reduced ? 0.6 : 0.45 + Math.sin(now / 180) * 0.35; ctx.fillStyle = hurtGlow; ctx.fillRect(0, 0, cssW, cssH); ctx.globalAlpha = 1 }
     for (const b of g.enemies) {
-      if (b.kind !== 'boss' || b.state === 'segment' || inView(b.x, b.y, 0)) continue
+      if (b.kind !== 'boss' || b.state === 'segment' || inView(b.x, b.y)) continue
       const a = Math.atan2(b.y - m.y, b.x - m.x), ex = clamp(cssW / 2 + Math.cos(a) * cssW, 28, cssW - 28), ey = clamp(cssH / 2 + Math.sin(a) * cssH, hudBottom(now) + 20, cssH - 120)
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.scale(1 + Math.sin(anim / 140) * 0.12, 1 + Math.sin(anim / 140) * 0.12)
       ctx.fillStyle = '#ff4a3d'; ctx.strokeStyle = '#0b0910'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -13); ctx.lineTo(-4, 0); ctx.lineTo(-10, 13); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore()
@@ -605,7 +636,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx = main
   }
 
-  function destroy() { lightCanvas.remove(); bloomCanvas.remove(); uiCanvas.remove() }
+  function destroy() { lightCanvas.remove(); bloomCanvas.remove(); uiCanvas.remove(); stage?.dispose() }
 
   /** A star burst with a sound word, popping in with an overshoot and fading out. */
 
@@ -930,7 +961,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   const OB_SCALE = 1.5, noLight = () => {}
   // 3D toon street furniture (scripts/mike-money-3d/build_props.py). The props were modelled at these sizes;
   // any other size, the walls and anything missing keep the 2D drawing.
-  const propsImg = new Image(); propsImg.decoding = 'async'; propsImg.src = PROPS_URL
+  const propsImg = new Image(); propsImg.decoding = 'async'; if (!stage) propsImg.src = PROPS_URL
   // Scenery budget: buildings, stalls and cars are drawn from a calmer copy (less saturation, a touch darker),
   // so full colour is kept for Mike, the zombis and the money. Built once when the atlas loads.
   let propsEnv: HTMLImageElement | HTMLCanvasElement = propsImg

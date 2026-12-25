@@ -5,7 +5,9 @@ import { joystickVector, STICK_REACH } from '../joystick'
 import { BOSS_INFO, CITIES, cityById, type CityId } from './cities.ts'
 import { bosses, choose, createGame, fireDrop, levelOf, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId } from './engine.ts'
 import { createMikeAudio, type MikeAudio } from './audio.ts'
+import { loadModels } from './models3d.ts'
 import { createRenderer } from './render.ts'
+import { createStage3D, type Stage3D } from './stage3d.ts'
 import { upgradeIcon } from './sprites.ts'
 import './mike.css'
 
@@ -13,8 +15,10 @@ import './mike.css'
  * MIKE&MONEY · one-character wave shooter. Mike shoots by himself; you move, pick upgrades and drop.
  * Prototype: Madrid and Beijing. Local practice only: no DANZPOINTS, records stay in this browser.
  */
-const STORE = 'danz-mike-money-v1', LAST_CITY = 'danz-arcade-lobby-mike-v1', MUTED = 'danz-mike-money-muted-v1'
-const THUMBS: Record<CityId, string> = { madrid: '/arcade/mike-money/thumb-madrid-v1.webp', pekin: '/arcade/mike-money/thumb-pekin-v1.webp' }
+const STORE = 'danz-mike-money-v1', LAST_CITY = 'danz-arcade-lobby-mike-v1', MUTED = 'danz-mike-money-muted-v1', LOOK = 'danz-mike-money-look-v1'
+/** DIORAMA is the lit 3D city (MM50); RETRO is the sprite look the game had before, also used without WebGL. */
+type Look = 'diorama' | 'retro'
+const THUMBS: Record<CityId, string> = { madrid: '/arcade/mike-money/thumb-madrid-v2.webp', pekin: '/arcade/mike-money/thumb-pekin-v2.webp' }
 /** Test build: every city opens so both can be tried on the phone. The final game unlocks them in order. */
 export const TEST_OPEN_ALL = true
 
@@ -61,6 +65,12 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const [hud, setHud] = useState<Hud | null>(null)
   const [muted, setMutedState] = useState(() => { try { return localStorage.getItem(MUTED) === '1' } catch { return false } })
   const setMuted = (value: boolean) => { setMutedState(value); try { localStorage.setItem(MUTED, value ? '1' : '0') } catch { /* Optional preference. */ } }
+  const [look, setLookState] = useState<Look>(() => { try { return localStorage.getItem(LOOK) === 'retro' ? 'retro' : 'diorama' } catch { return 'diorama' } })
+  const setLook = (value: Look) => { setLookState(value); setNo3d(false); try { localStorage.setItem(LOOK, value) } catch { /* Optional preference. */ } }
+  // No WebGL, a lost context or a failed download: this visit plays in RETRO without changing the preference.
+  const [no3d, setNo3d] = useState(false), [loading, setLoading] = useState(false)
+  const flat = look === 'retro' || no3d
+  useEffect(() => { if (look === 'diorama') void loadModels().catch(() => {}) }, [look])
   const audio = useRef<MikeAudio | null>(null)
   const [chest, setChest] = useState<{ key: number; text: string; items: UpgradeId[] } | null>(null)
   const [paused, setPaused] = useState(false)
@@ -86,10 +96,12 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   // Loop: fixed 60 Hz simulation, one render per animation frame.
   useEffect(() => {
     if (!running || !canvasRef.current || !stage.current || !game.current) return
-    const g = game.current, renderer = createRenderer(canvasRef.current, reduced, () => audio.current?.honk())
+    const canvas = canvasRef.current, box = stage.current, g = game.current, honk = () => audio.current?.honk()
+    const run = (stage3d?: Stage3D) => {
+    const renderer = createRenderer(canvas, reduced, honk, stage3d)
     const fit = () => { const box = stage.current!.getBoundingClientRect(); g.view = renderer.resize(box.width, box.height) }
     fit()
-    const observer = new ResizeObserver(fit); observer.observe(stage.current)
+    const observer = new ResizeObserver(fit); observer.observe(box)
     let frame = 0, last = performance.now(), acc = 0, lastHud = 0, prevPhase = g.phase
     const tick = (t: number) => {
       frame = requestAnimationFrame(tick)
@@ -114,7 +126,18 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     }
     frame = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(frame); observer.disconnect(); renderer.destroy() }
-  }, [running])
+    }
+    if (flat) return run()
+    let stop: (() => void) | undefined, gone = false
+    setLoading(true)
+    loadModels().then(models => {
+      if (gone) return
+      const stage3d = createStage3D(canvas, models, { reduced, onHonk: honk, onLost: () => setNo3d(true) })
+      setLoading(false)
+      if (stage3d) stop = run(stage3d); else setNo3d(true)
+    }).catch(() => { if (!gone) { setLoading(false); setNo3d(true) } })
+    return () => { gone = true; setLoading(false); stop?.() }
+  }, [running, flat])
 
   useEffect(() => { if (!chest) return; const id = window.setTimeout(() => setChest(null), 3400); return () => window.clearTimeout(id) }, [chest])
 
@@ -189,7 +212,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const result = hud && (hud.phase === 'won' || hud.phase === 'lost') ? hud : null
   const next = result?.phase === 'won' ? CITIES.find(c => c.number === city.number + 1) : undefined
 
-  return <section className="mike-game" aria-label={`MIKE&MONEY, ${city.name}`} data-phase={hud?.phase ?? 'menu'} data-city={cityId} data-time={hud ? Math.floor(hud.time) : 0} data-level={hud?.level ?? 1}>
+  return <section className="mike-game" aria-label={`MIKE&MONEY, ${city.name}`} data-phase={hud?.phase ?? 'menu'} data-look={flat ? 'retro' : 'diorama'} data-city={cityId} data-time={hud ? Math.floor(hud.time) : 0} data-level={hud?.level ?? 1}>
     <header className="mike-top">
       <button type="button" onClick={() => running ? setPaused(true) : onBack()} aria-label="Salir de MIKE&MONEY"><i aria-hidden="true">←</i><b> ARCADE</b></button>
       <div><strong>MIKE<em>&amp;</em>MONEY</strong><span>{city.number} · {city.name}</span></div>
@@ -197,7 +220,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     </header>
     {hud && <div className="mike-hud">
       <div className="mike-hud-row">
-        <div className="mike-face" aria-hidden="true"><img src="/arcade/mike-money/face-v1.webp" alt="" decoding="async"/><b>{hud.level}</b></div>
+        <div className="mike-face" aria-hidden="true"><img src={`/arcade/mike-money/face-${flat ? 'v1' : 'v2'}.webp`} alt="" decoding="async"/><b>{hud.level}</b></div>
         <div className="mike-hud-bars">
           <div className={`mike-bar is-hp${hud.hp / hud.maxHp < 0.3 ? ' is-low' : ''}`} role="meter" aria-label="Vida" aria-valuemin={0} aria-valuemax={hud.maxHp} aria-valuenow={hud.hp}><i style={{ width: `${(hud.hp / hud.maxHp) * 100}%` }}/></div>
           <div className="mike-bar is-xp" aria-hidden="true"><i style={{ width: `${(hud.xp / hud.xpNext) * 100}%` }}/></div>
@@ -212,9 +235,11 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       {hud.boss && <div className="mike-boss"><b>{hud.boss.name}{hud.boss.hp < 0.5 && <small> · FASE 2</small>}</b><div className="mike-bar is-boss" role="meter" aria-label={hud.boss.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hud.boss.hp * 100)}><i style={{ width: `${hud.boss.hp * 100}%` }}/></div></div>}
     </div>}
     <div className="mike-stage" ref={stage} {...stickHandlers}>
-      <canvas ref={canvasRef} className="mike-canvas" aria-hidden="true"/>
+      {/* A canvas keeps its first kind of context for life, so each look gets its own. */}
+      <canvas key={flat ? 'retro' : 'diorama'} ref={canvasRef} className="mike-canvas" aria-hidden="true"/>
+      {loading && running && <p className="mike-hint" role="status">Montando la ciudad…</p>}
       {stick && <div className="mike-stick" style={{ left: stick.x, top: stick.y }} aria-hidden="true"><i style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }}/></div>}
-      {running && !stick && hud?.phase === 'playing' && hud.time < 6 && <p className="mike-hint">Toca y arrastra para moverte. Mike dispara solo.</p>}
+      {running && !loading && !stick && hud?.phase === 'playing' && hud.time < 6 && <p className="mike-hint">Toca y arrastra para moverte. Mike dispara solo.</p>}
       {running && <button type="button" className="mike-drop" disabled={(hud?.drop ?? 0) < 100 || paused} onPointerDown={e => e.stopPropagation()} onClick={drop} style={{ ['--fill' as string]: (hud?.drop ?? 0) / 100 }} aria-label={`DROP, ${hud?.drop ?? 0} por ciento`}>DROP<small>{(hud?.drop ?? 0) >= 100 ? 'LO COMPRO TODO' : `${hud?.drop ?? 0}%`}</small></button>}
     </div>
     <p className="mike-sr" role="status" aria-live="polite">{hud?.boss ? `Jefe: ${hud.boss.name}` : ''}</p>
@@ -238,12 +263,12 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       </div>
     </div>}
 
-    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" eyebrow="SHOOTER DE OLEADAS" art="/arcade/mike-money/lobby-madrid-v3.webp" accent="#ffd23f"
+    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" eyebrow="SHOOTER DE OLEADAS" art="/arcade/mike-money/lobby-madrid-v4.webp" accent="#ffd23f"
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
       modes={CITIES.filter(c => isOpen(progress, c.id)).map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}
       summary={`Ciudad ${city.number} · jefe a los ${clock(city.duration)} · sonido ${muted ? 'apagado' : 'encendido'}`}
-      settings={<button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>}
+      settings={<><button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button><button type="button" className="outline-btn" aria-pressed={look === 'retro'} onClick={() => setLook(look === 'retro' ? 'diorama' : 'retro')}>{look === 'retro' ? 'ASPECTO: ARCADE RETRO' : 'ASPECTO: DIORAMA 3D'}</button></>}
       help={<><h2>MIKE LO PAGA TODO.</h2><p>Las ciudades más famosas del mundo se han llenado de zombis molestos. Aguanta las oleadas, sube de nivel y acaba con el jefe de cada ciudad.</p><p>Toca y arrastra en cualquier parte para moverte; Mike dispara solo. DROP cuando la barra llegue al 100 %.</p><details><summary>TECLADO</summary><small>WASD o flechas para moverte, Espacio para el DROP, 1-2-3 para las mejoras. Práctica local, sin DANZPOINTS. El dinero es de broma.</small></details></>}
       action={{ label: 'JUGAR AHORA', hint: `${city.name} · ${BOSS_INFO[city.boss].name} te espera`, onClick: () => start(cityId) }}/>}
     {(paused || result) && <div className="mike-overlay" role="dialog" aria-label="Menú de MIKE&MONEY">

@@ -38,3 +38,27 @@ test('Beijing can be chosen directly in the test build', async ({ page }) => {
   await expect(page.locator('.mike-game')).toHaveAttribute('data-city', 'pekin')
   await expect(page.locator('.mike-game')).toHaveAttribute('data-phase', 'playing')
 })
+
+test('the 3D city is the normal look and ARCADE RETRO brings the sprites back', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
+  await page.goto('/?seccion=arcade&juego=mike-money')
+  const game = page.locator('.mike-game')
+  await expect(game).toHaveAttribute('data-look', 'diorama')
+  await page.locator('.lobby-mode').click()
+  await page.getByRole('button', { name: 'ASPECTO: DIORAMA 3D' }).click()
+  await expect(page.getByRole('button', { name: 'ASPECTO: ARCADE RETRO' })).toBeVisible()
+  await page.locator('.lobby-sheet').getByRole('button', { name: 'JUGAR AHORA' }).click()
+  await expect(game).toHaveAttribute('data-look', 'retro')
+  await expect.poll(async () => Number(await game.getAttribute('data-time')), { timeout: 10000 }).toBeGreaterThanOrEqual(1)
+  await page.reload()
+  await expect(game).toHaveAttribute('data-look', 'retro')
+})
+
+test('without the 3D models the game still starts, with the sprites', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
+  await page.route('**/diorama-v1.bin', route => route.abort())
+  await page.goto('/?seccion=arcade&juego=mike-money')
+  await page.getByRole('button', { name: 'JUGAR AHORA' }).click()
+  await expect(page.locator('.mike-game')).toHaveAttribute('data-look', 'retro')
+  await expect.poll(async () => Number(await page.locator('.mike-game').getAttribute('data-time')), { timeout: 10000 }).toBeGreaterThanOrEqual(1)
+})

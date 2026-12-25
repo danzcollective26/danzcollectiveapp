@@ -234,3 +234,19 @@ test('a boss far away from Mike is never dropped, so the city stays winnable', (
     assert.ok(bosses(g).some(b => b.boss === c.boss), `${c.id} final boss survives being far away`)
   }
 })
+
+test('the 3D models of the diorama are complete and light enough for a phone', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { parseModels, MAX_BONES } = await import('../src/arcade/mike/models3d.ts')
+  const file = readFileSync(new URL('../public/arcade/mike-money/diorama-v1.bin', import.meta.url))
+  assert.ok(file.length < 1.1e6, `${file.length} bytes`)
+  const models = parseModels(new Uint8Array(file))
+  for (const clip of ['idle', 'walk', 'throw', 'win']) assert.ok(models.get('mike')?.clips[clip], `Mike can ${clip}`)
+  for (const [name, m] of models) {
+    assert.ok(m.tris > 0 && m.height > 0 && m.height < 700, `${name} has a sane size`)
+    assert.ok(m.bones <= MAX_BONES, `${name} fits in the bone texture`)
+    for (const [clip, [first, frames]] of Object.entries(m.clips)) assert.ok((first + frames) * m.bones * 12 <= m.rows.length, `${name} ${clip}`)
+  }
+  // Everything a city can put on the street has a model.
+  for (const c of CITIES) for (const o of createGame(c.id, 7).obstacles) assert.ok(models.has(o.look), `${c.id}: ${o.look}`)
+})
