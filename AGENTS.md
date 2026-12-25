@@ -67,6 +67,9 @@ necesite y la solicite; no dedicarle trabajo ni activarla en esta entrega.
   (`public/arcade/seis-cover-v1.webp`, cartel 2:3 con el protagonista y las
   cartas Yepo, Cambio, Jack Gordo, Doble Jack y Vinilo Rallado). Conservar
   esa imagen exacta; no regenerarla.
+- ¿Y LAS LLAVES? (nombre interno BUTANO) usa la portada aprobada el 25/12/2026
+  (`public/arcade/butano/portada-y-las-llaves-v1.webp`): WiTzMi con las manos en los
+  bolsillos y la paloma con las llaves. Conservar esa imagen exacta.
 - Biblioteca con una entrada por juego y apertura inmersiva; motores y
   puntuaciones independientes. Vinyl Cut y Scratch Session son modos de Groove.
 - La decisión posterior reúne Arena y Pilla-Pilla en **DANZ Collecta**: una sola

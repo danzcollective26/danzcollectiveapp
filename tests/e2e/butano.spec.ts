@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) }) })
+
+test('WiTzMi opens from /test, plays with the thumbs and pauses when hidden', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await page.goto('/test')
+  await page.getByRole('button', { name: /PROBAR A WiTzMi/ }).click()
+  await expect(page).toHaveURL(/juego=witzmi/)
+  await page.locator('.lobby-play').first().click()
+  const game = page.locator('.butano-game'), pad = page.locator('.butano-pad')
+  await expect(game).toHaveAttribute('data-phase', 'play', { timeout: 10_000 })
+  const view = page.viewportSize()!
+  for (const s of ['.butano-pad', '.butano-jump', '.butano-horns', '.butano-canvas']) { const b = (await page.locator(s).boundingBox())!; expect(b.width).toBeGreaterThanOrEqual(48); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(view.width); expect(b.y + b.height).toBeLessThanOrEqual(view.height) }
+  const box = (await pad.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height / 2); await page.mouse.down(); await expect(pad).toHaveAttribute('data-dir', 'right')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.12); await expect(pad).toHaveAttribute('data-dir', 'up'); await page.mouse.up(); await expect(pad).toHaveAttribute('data-dir', '')
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')) })
+  await page.getByRole('button', { name: 'SEGUIR SUBIENDO' }).click()
+  await expect(page.getByRole('dialog', { name: 'Pausa' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Salir al menú del juego' }).click()
+  await expect(page.locator('.lobby-play').first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('the old address still opens it and it can start on the roof', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=butano')
+  await page.locator('.lobby-mode').click()
+  await page.getByRole('button', { name: /LA AZOTEA/ }).click()
+  await page.locator('.lobby-sheet .lobby-play').click()
+  await expect(page.locator('.butano-game')).toHaveAttribute('data-stage', '2')
+  await expect(page.locator('.butano-items')).toContainText('LLAVES 0/4')
+})
+
+test('it is in the library with the name and cover the owner chose', async ({ page }) => {
+  await page.goto('/?seccion=arcade')
+  const card = page.locator('.arcade-choice').filter({ hasText: 'WiTzMi' })
+  await expect(card).toContainText('¿Y LAS LLAVES?')
+  await expect(card).not.toContainText('BUTANO')
+  await expect(card.locator('img')).toHaveAttribute('src', /portada-y-las-llaves-v1\.webp$/)
+  await card.click()
+  await expect(page).toHaveURL(/juego=witzmi/)
+  await expect(page.getByRole('heading', { name: '¿Y LAS LLAVES?' })).toBeVisible()
+})

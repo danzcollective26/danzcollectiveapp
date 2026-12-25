@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { NO_INPUT, STEP, TUNING, bouncerY, createGame, daySeed, difficulty, emptyRecords, keysLeft, moverAt, multiplier, recordRun, step, surface, takeEvents, type Game, type GameEvent, type Hazard, type Input } from '../src/arcade/butano/engine.ts'
+import { AZOTEA, FACHADA, PATIO, ROUTE, W } from '../src/arcade/butano/levels.ts'
+import { createBot } from './butanoBot.ts'
+
+const run = (g: Game, seconds: number, input: Partial<Input> | ((t: number) => Partial<Input>) = {}) => {
+  const events: GameEvent[] = []
+  for (let i = 0; i < Math.round(seconds / STEP); i++) { step(g, { ...NO_INPUT, ...(typeof input === 'function' ? input(i * STEP) : input) }); events.push(...takeEvents(g)) }
+  return events
+}
+/** Past the title card, nobody throwing, nobody walking about. */
+const quiet = (stage = 0, loop = 0) => { const g = createGame(7, stage, loop); run(g, 1.5); g.wait = 1e9; g.windup = false; g.hazards = []; g.pots.forEach(p => { p.state = 'rota'; p.clock = 1e9 }); return g }
+const stand = (g: Game, floor: number, x: number) => { Object.assign(g.player, { floor, mover: null, ladder: null, x, y: surface(g.level.floors[floor], x), vx: 0, vy: 0, jumping: false, bouncing: false }) }
+const cylinder = (g: Game, floor: number, x: number, dir: -1 | 1): Hazard => { const h: Hazard = { id: g.nextId++, kind: 'bombona', x, y: surface(g.level.floors[floor], x) - TUNING.bombona, vx: 0, vy: 0, r: TUNING.bombona, dir, floor, mode: 'roll', ladder: null, pending: null, seen: g.level.ladders.map(l => l.id), spin: 0, clock: 0, jumped: 0, x0: 0, x1: W, sx: 0, sy: 0, dead: false }; g.hazards.push(h); return h }
+
+test('every screen is well formed: ids are indexes, ladders and objects sit on their floors', () => {
+  for (const l of ROUTE) {
+    for (const list of [l.floors, l.ladders, l.bouncers, l.movers, l.pots, l.items]) list.forEach((o, i) => assert.equal(o.id, i, l.id))
+    for (const s of l.ladders) for (const f of [l.floors[s.lower], l.floors[s.upper]]) assert.ok(s.x >= f.x0 + 9 && s.x <= f.x1 - 9, `${l.id}: ladder ${s.id}`)
+    for (const s of l.ladders) { const gap = surface(l.floors[s.lower], s.x) - surface(l.floors[s.upper], s.x); assert.ok(gap > 66 && gap < 96, `${l.id}: ladder ${s.id} climbs ${gap}`) }
+    for (const o of [...l.items, ...l.walkers.map(w => ({ x: w.x0, floor: w.floor })), l.fountain, l.start, l.goal]) { const f = l.floors[o.floor]; assert.ok(o.x >= f.x0 + 4 && o.x <= f.x1 - 4, `${l.id}: ${JSON.stringify(o)}`) }
+  }
+})
+
+test('standing still, a cylinder can be jumped over a wide range of moments', () => {
+  let ok = 0
+  for (let d = 14; d <= 50; d += 2) {
+    const g = quiet(); stand(g, 0, 150); const c = cylinder(g, 0, 240, -1); let at = -1
+    run(g, 2.2, t => { if (at < 0 && c.x - g.player.x < d) at = t; return { jump: at >= 0 && t - at < 0.25, jumpPressed: at === t } })
+    if (g.hits === 0) ok++
+  }
+  assert.ok(ok >= 9, `${ok} of 19 distances are safe`)
+  const g = quiet(); stand(g, 0, 150); cylinder(g, 0, 240, -1); run(g, 2)
+  assert.equal(g.hearts, 2)
+})
+
+test('a jump pays on landing, charges the horns and builds the multiplier', () => {
+  const g = quiet(); stand(g, 0, 150); const c = cylinder(g, 0, 240, -1); let at = -1
+  run(g, 2.2, t => { if (at < 0 && c.x - g.player.x < 30) at = t; return { jump: at >= 0 && t - at < 0.25, jumpPressed: at === t } })
+  assert.equal(g.score, 100); assert.equal(g.horns, 1)
+  assert.deepEqual([0, 2, 3, 6, 12, 50].map(multiplier), [1, 1, 2, 3, 5, 5])
+})
+
+test('holding the button jumps clearly higher than tapping it', () => {
+  const apex = (hold: number) => { const g = quiet(); stand(g, 0, 150); const y = g.player.y; let top = y; run(g, 0.9, t => { top = Math.min(top, g.player.y); return { jump: t < hold, jumpPressed: t === 0 } }); return y - top }
+  const tap = apex(0.05), held = apex(0.5)
+  assert.ok(tap > 2 * TUNING.bombona && held > tap + 12, `tap ${tap}, held ${held}`)
+})
+
+test('forgiveness: late jumps off an edge and early jumps before landing both count', () => {
+  const g = quiet(1); stand(g, 1, 96); let off = -1
+  const e = run(g, 0.6, t => { if (off < 0 && g.player.floor === null) off = t; const press = off >= 0 && t - off > 0.05 && t - off < 0.055; return { right: true, jump: press, jumpPressed: press } })
+  assert.ok(off > 0 && e.some(v => v.type === 'jump'))
+  const b = quiet(); stand(b, 0, 150); let sent = false
+  run(b, 1.2, t => { const p = b.player, near = !sent && t > 0.1 && p.vy > 0 && surface(FACHADA.floors[0], p.x) - p.y < 12; if (near) sent = true; return { jumpPressed: t === 0 || near } })
+  assert.equal(b.player.jumpId, 2)
+})
+
+test('ladders catch you from the ground and from the air, broken ones stop short', () => {
+  const g = quiet(); stand(g, 0, 282); run(g, 1.6, { up: true }); assert.equal(g.player.floor, 1)
+  const a = quiet(); stand(a, 0, 262); run(a, 2, t => ({ jumpPressed: t === 0, right: t < 0.25, up: t > 0.31 })); assert.equal(a.player.floor, 1)
+  const b = quiet(); stand(b, 1, 196); run(b, 2, { up: true }); assert.equal(b.player.floor, null); assert.equal(b.player.ladder, 5)
+  run(b, 1.5, { down: true }); assert.equal(b.player.floor, 1)
+})
+
+test('awnings and mattresses reach the floor above and tear after their uses', () => {
+  for (const [stage, level] of ROUTE.entries()) for (const pad of level.bouncers) {
+    const g = quiet(stage); let bounces = 0
+    for (let n = 0; n < pad.uses + 1; n++) {
+      Object.assign(g.player, { floor: null, mover: null, ladder: null, x: pad.x, y: bouncerY(level, pad.id) - 12, vx: 0, vy: 40, jumping: false, bouncing: false, stun: 0 })
+      let top = 999; const e = run(g, 0.55, () => { top = Math.min(top, g.player.y); return {} })
+      if (e.some(v => v.type === 'bounce')) { bounces++; const next = [...level.floors.map(f => surface(f, pad.x)), ...level.movers.map(m => m.y)].filter(y => y < bouncerY(level, pad.id) - 20).sort((p, q) => q - p)[0]; assert.ok(top < next, `${level.id}: pad ${pad.id} tops at ${top}, floor at ${next}`) }
+    }
+    assert.equal(bounces, pad.uses)
+  }
+})
+
+test('moving lines carry you', () => {
+  const g = quiet(1); const at = moverAt(PATIO, 0, g.levelTime); Object.assign(g.player, { floor: null, x: at.x, y: at.y - 6, vy: 10 })
+  run(g, 0.2); assert.equal(g.player.mover, 0); const off = g.player.x - moverAt(PATIO, 0, g.levelTime).x
+  run(g, 3); assert.equal(g.player.mover, 0); assert.ok(Math.abs(g.player.x - moverAt(PATIO, 0, g.levelTime).x - off) < 0.5)
+})
+
+test('a cylinder hisses before taking a ladder, and never one you are already on', () => {
+  const g = createGame(3); const hissed = new Map<number, number>(); let seen = 0
+  for (let i = 0; i < 120 * 120; i++) {
+    step(g, NO_INPUT); g.phase = 'play'; g.hearts = 3; g.sleep = 1; g.player.invuln = 1; stand(g, 0, 330)
+    for (const e of takeEvents(g)) if (e.type === 'hiss') hissed.set(e.id, g.time)
+    for (const h of g.hazards) if (h.mode === 'ladder' && hissed.has(h.id)) { assert.ok(g.time - hissed.get(h.id)! > 0.35); hissed.delete(h.id); seen++ }
+  }
+  assert.ok(seen >= 4, `${seen} descents`)
+  const b = quiet(); const l = FACHADA.ladders[0]; const c = cylinder(b, 1, l.x - 30, 1); c.pending = l.id
+  Object.assign(b.player, { ladder: l.id, floor: null, x: l.x, y: surface(FACHADA.floors[0], l.x) - 30 }); run(b, 1)
+  assert.notEqual(c.mode, 'ladder')
+})
+
+test('the slipper lands where the circle is and only hurts at the end', () => {
+  const g = quiet(1); stand(g, 0, 180); g.wait = 0; g.windup = true; g.throws = 0
+  let early = false; for (let i = 0; i < 120 * 3 && g.hits === 0; i++) { step(g, NO_INPUT); const h = g.hazards.find(o => o.kind === 'zapatilla'); if (g.hits && h && h.spin < 0.74) early = true }
+  assert.equal(g.hits, 1); assert.equal(early, false)
+  const m = quiet(1); stand(m, 0, 180); m.wait = 0; m.windup = true; let t0 = -1
+  run(m, 2.2, t => { if (t0 < 0 && m.hazards.length) t0 = t; if (t0 >= 0) m.wait = 1e9; return { right: t0 >= 0 && t - t0 > 0.35 } }); assert.equal(m.hits, 0, 'half a second of reaction is enough')
+})
+
+test('pigeons can be stepped on, the cat cannot', () => {
+  for (const [kind, hits] of [['paloma', 0], ['gato', 1]] as const) {
+    const g = quiet(); const h = cylinder(g, 0, 230, 1); Object.assign(h, { kind, mode: 'walk', r: 8, x0: 229, x1: 231, y: surface(FACHADA.floors[0], 230) })
+    Object.assign(g.player, { floor: null, x: 230, y: h.y - 40, vy: 60 }); run(g, 0.5); assert.equal(g.hits, hits, kind)
+  }
+})
+
+test('water makes you unstoppable; horns clear what is near and need a full charge', () => {
+  const g = quiet(); stand(g, 2, 330); run(g, 0.4, { right: true }); assert.ok(g.player.water > 0); assert.equal(g.fountain, false)
+  stand(g, 0, 150); cylinder(g, 0, 200, -1); run(g, 1); assert.equal(g.hits, 0); assert.equal(g.hazards.length, 0)
+  const h = quiet(); stand(h, 0, 150); cylinder(h, 0, 230, -1); cylinder(h, 4, 200, -1); run(h, STEP, { hornsPressed: true }); assert.equal(h.hazards.length, 2)
+  h.horns = TUNING.hornsNeed; run(h, STEP, { hornsPressed: true }); assert.equal(h.hazards.length, 1); assert.equal(h.horns, 0)
+})
+
+test('no hit chains: after one you have two seconds to get away, and the third ends the run', () => {
+  const g = quiet(); stand(g, 0, 150); for (let i = 0; i < 4; i++) cylinder(g, 0, 190 + i * 22, -1)
+  run(g, 1.6); assert.equal(g.hearts, 2)
+  g.hearts = 1; g.player.invuln = 0; stand(g, 0, 150); g.hazards = []; cylinder(g, 0, 180, -1); const e = run(g, 1)
+  assert.equal(g.phase, 'over'); assert.equal(e.filter(v => v.type === 'over').length, 1)
+})
+
+test('sleep runs out: a heart and a jolt, not the end', () => {
+  const g = quiet(); g.sleep = 0.001; const e = run(g, 0.5)
+  assert.ok(e.some(v => v.type === 'yawn')); assert.equal(g.hearts, 2); assert.ok(g.sleep > 0.3)
+})
+
+test('the roof door only opens with the four keys', () => {
+  const g = quiet(2); stand(g, AZOTEA.goal.floor, AZOTEA.goal.x); run(g, 0.3); assert.equal(g.phase, 'play'); assert.equal(keysLeft(g), 4)
+  let e: GameEvent[] = []; for (const k of AZOTEA.items) { stand(g, k.floor, k.x); e = e.concat(run(g, 0.05)) }
+  assert.equal(e.filter(v => v.type === 'unlock').length, 1)
+  stand(g, AZOTEA.goal.floor, AZOTEA.goal.x); run(g, 0.1); assert.equal(g.phase, 'clear'); assert.equal(g.stars[2], 3)
+  run(g, 3.6); assert.equal(g.loop, 1); assert.equal(g.level.id, 'fachada')
+})
+
+test('same seed, same delivery; each vuelta is faster', () => {
+  const trace = (seed: number) => { const g = createGame(seed, 2); return run(g, 40, () => { g.hearts = 3; g.sleep = 1; return {} }).filter(e => e.type === 'throw' || e.type === 'smash').map(e => JSON.stringify(e)).join() }
+  assert.equal(trace(daySeed(new Date(2026, 11, 24))), trace(20261224)); assert.notEqual(trace(1), trace(2))
+  assert.ok(difficulty(2).bpm > difficulty(0).bpm && difficulty(2).speed > difficulty(0).speed)
+})
+
+test('records keep the best of each kind', () => {
+  const g = createGame(1); g.score = 900; g.stars = [2]; const a = recordRun(emptyRecords(), g, null)
+  assert.deepEqual([a.best, a.stars], [900, [2, 0, 0]])
+  g.score = 400; g.stars = [1, 3]; const b = recordRun(a, g, 20261224)
+  assert.deepEqual([b.best, b.stars, b.daily], [900, [2, 3, 0], { day: 20261224, best: 400 }])
+})
+
+test('a simple autopilot gets home on all three screens: they are fair', () => {
+  for (let stage = 0; stage < 3; stage++) {
+    let wins = 0
+    for (let seed = 1; seed <= 12; seed++) { const g = createGame(seed, stage), bot = createBot(); for (let i = 0; i < 120 * 100 && g.phase !== 'clear' && g.phase !== 'over'; i++) { step(g, bot(g)); takeEvents(g) } if (g.phase === 'clear') wins++ }
+    assert.ok(wins >= 9, `screen ${stage + 1}: ${wins} of 12`)
+  }
+})
