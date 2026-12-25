@@ -5,8 +5,10 @@ publicado. Se guardan en `danz_nights` y salen en la pestaña Noches.
 
 ## Contrato, versión 1
 
-`POST /functions/v1/studio-nights` con la cabecera `x-studio-token` (secreto
-`STUDIO_NIGHTS_TOKEN`, el mismo valor en los dos proyectos) y `verify_jwt` desactivado.
+`POST /functions/v1/studio-nights` con la cabecera `x-studio-token` y
+`verify_jwt` desactivado. La clave vive solo en el Vault de danz-studio (`studio_noches_token`);
+aquí se guarda su huella SHA-256 en `danz_private.studio_nights_key`. Para cambiarla: clave nueva
+allí y huella nueva aquí.
 
 ```json
 { "version": 1, "nights": [{ "id": "uuid", "title": "Bolo", "starts_at": "ISO", "ends_at": null, "place": "Sala", "all_day": false }] }

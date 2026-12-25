@@ -14,6 +14,19 @@ create table if not exists danz_private.studio_nights (
 alter table danz_private.studio_nights enable row level security;
 revoke all on table danz_private.studio_nights from public, anon, authenticated;
 
+-- Only the SHA-256 of DANZ Studio's key is stored here; the key itself never leaves that project's Vault.
+create table if not exists danz_private.studio_nights_key (
+  singleton boolean primary key default true check (singleton),
+  sha256 text not null check (sha256 ~ '^[0-9a-f]{64}$')
+);
+alter table danz_private.studio_nights_key enable row level security;
+revoke all on table danz_private.studio_nights_key from public, anon, authenticated;
+
+create or replace function public.danz_studio_nights_key()
+returns text language sql stable security definer set search_path = '' as $$ select sha256 from danz_private.studio_nights_key $$;
+revoke all on function public.danz_studio_nights_key() from public, anon, authenticated;
+grant execute on function public.danz_studio_nights_key() to service_role;
+
 create or replace function public.danz_sync_studio_nights(p_nights jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare

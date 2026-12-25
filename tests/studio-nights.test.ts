@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { after, before, test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
 import { nightCalendar, nightHours, parseNight, splitNights } from '../src/events/nights.ts'
-import { nightSlug, readNights, studioNightsHandler, type StudioNight } from '../supabase/functions/studio-nights/handler.ts'
+import { nightSlug, readNights, sha256, studioNightsHandler, type StudioNight } from '../supabase/functions/studio-nights/handler.ts'
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001', B = 'bbbbbbbb-0000-4000-8000-000000000002'
 const gig = (over: Record<string, unknown> = {}) => ({ id: A, title: 'Bolo de León', starts_at: '2027-01-15T22:30:00Z', ends_at: null, place: 'Sala Sol', all_day: false, ...over })
@@ -31,7 +31,7 @@ test('only public fields are copied and one bad row rejects the whole list', () 
 
 test('the endpoint needs the shared secret and contract version', async () => {
   const calls: StudioNight[][] = []
-  const handler = studioNightsHandler({ token: 'secreto', sync: async rows => { calls.push(rows); return { updated: 1, hidden: 0 } } })
+  const handler = studioNightsHandler({ keyHash: () => sha256('secreto'), sync: async rows => { calls.push(rows); return { updated: 1, hidden: 0 } } })
   const send = (body: unknown, token = 'secreto') => handler(new Request('https://example.com', { method: 'POST', headers: { 'x-studio-token': token }, body: JSON.stringify(body) }))
   assert.equal((await send({ version: 1, nights: [gig()] }, 'otro')).status, 403)
   assert.equal((await send({ version: 2, nights: [] })).status, 400)
@@ -39,7 +39,7 @@ test('the endpoint needs the shared secret and contract version', async () => {
   assert.equal(calls.length, 0)
   assert.equal((await send({ version: 1, nights: [gig()] })).status, 200)
   assert.equal(calls.length, 1)
-  assert.equal((await studioNightsHandler({ token: '', sync: async () => null })(new Request('https://example.com', { method: 'POST' }))).status, 503)
+  assert.equal((await studioNightsHandler({ keyHash: async () => null, sync: async () => null })(new Request('https://example.com', { method: 'POST', headers: { 'x-studio-token': 'secreto' } }))).status, 503)
 })
 
 test('publishing, changing and withdrawing a gig is mirrored without touching manual nights or extras', async () => {
@@ -65,6 +65,7 @@ test('clients cannot sync nights or see the link table', async () => {
     try {
       await assert.rejects(db.query("select public.danz_sync_studio_nights('[]')"), /permission denied/)
       await assert.rejects(db.query('select * from danz_private.studio_nights'), /permission denied/)
+      await assert.rejects(db.query('select public.danz_studio_nights_key()'), /permission denied/)
     } finally { await db.exec('reset role') }
   }
 })

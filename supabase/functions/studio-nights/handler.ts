@@ -1,9 +1,14 @@
 /** Receives the gigs published in DANZ Studio. Contract v1, documented in README.md. */
 export type StudioNight = { id: string; slug: string; title: string; starts_at: string; ends_at: string | null; venue: string | null; time_tbc: boolean }
-type Services = { token: string; sync: (nights: StudioNight[]) => Promise<{ updated: number; hidden: number } | null> }
+type Services = { keyHash: () => Promise<string | null>; sync: (nights: StudioNight[]) => Promise<{ updated: number; hidden: number } | null> }
 
 const MAX_BYTES = 256_000, MAX_NIGHTS = 500
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+export async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('')
+}
 
 /** Compares without leaking the position of the first difference. */
 export function sameSecret(a: string, b: string): boolean {
@@ -46,8 +51,12 @@ export function studioNightsHandler(services: Services) {
   return async (request: Request): Promise<Response> => {
     const reply = (status: number, body: object) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
     if (request.method !== 'POST') return reply(405, { code: 'method_denied' })
-    if (!services.token) return reply(503, { code: 'not_configured' })
-    if (!sameSecret(request.headers.get('x-studio-token') ?? '', services.token)) return reply(403, { code: 'forbidden' })
+    const token = request.headers.get('x-studio-token') ?? ''
+    if (!token || token.length > 200) return reply(403, { code: 'forbidden' })
+    let expected: string | null = null
+    try { expected = await services.keyHash() } catch { /* Answered below. */ }
+    if (!expected) return reply(503, { code: 'not_configured' })
+    if (!sameSecret(await sha256(token), expected)) return reply(403, { code: 'forbidden' })
     let nights: StudioNight[] | null = null
     try {
       const text = await request.text()
