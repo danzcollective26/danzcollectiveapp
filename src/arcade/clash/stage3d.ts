@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import { BEAT_FRAMES, STAGE, defOf, type ClashState, type Fighter, type PlayerId } from './engine'
 import { drawShot, moveFx, superFx } from './fx'
-import { Figure } from './figure3d'
+import { Figure, softwareGl, toonSteps } from './figure3d'
 import { fighterMotion } from './motion'
 import { CanvasPen } from './pen'
 import { LABELS, LABEL_LIFE, STEP, Show, hex, labelPop, labelY, type ClashStage, type ClashStageHooks, type LabelName } from './show'
@@ -19,11 +19,10 @@ const FAR = 1080, EYE = 250
 /** Null when the browser cannot do WebGL; the page then uses the 2D stage. */
 export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): ClashStage | null {
   let renderer: THREE.WebGLRenderer
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }) } catch { return null }
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' }) } catch { return null }
   const reduced = hooks.reducedMotion, show = new Show(hooks)
-  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
-  // Without a GPU: fewer pixels and no shadows. window.tekno3dFull keeps the full look for screenshots.
-  const software = /swiftshader|llvmpipe|software|basic render/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '')) && !('tekno3dFull' in window)
+  // Without a GPU: fewer pixels and no shadows.
+  const software = softwareGl(renderer)
   let ratio = software ? 0.5 : Math.min(2, Math.max(1, window.devicePixelRatio || 1))
   const inkRatio = software ? 1 : ratio
   renderer.shadowMap.enabled = !software; renderer.shadowMap.type = THREE.PCFShadowMap
@@ -47,7 +46,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
   // Darkens the place, not the fighters, during a DROP.
   const dim = new THREE.Mesh(plane, keep(new THREE.MeshBasicMaterial({ color: 0x07040c, transparent: true, depthWrite: false, depthTest: false, fog: false }))); dim.scale.set(6000, 4000, 1); dim.renderOrder = 6; scene.add(dim)
 
-  const steps = keep(new THREE.DataTexture(new Uint8Array([120, 176, 226, 255]), 4, 1, THREE.RedFormat)); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true
+  const steps = keep(toonSteps())
   const figures = hooks.read().fighters.map((f, i) => new Figure(scene, f.def, i as PlayerId, { left: mood.left, right: mood.right, steps }, hex(defOf(f).color), !software))
   let disposed = false, running = 0, frame = 0, sway = 0, rise = 0
 
@@ -111,7 +110,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     // A paused fight does not move: repaint only now and then, in case the window changed.
     if (paused && frame++ % 20) return
     if (!software && (ratio > 1 || renderer.shadowMap.enabled) && show.struggling(took, 24)) {
-      if (ratio > 1) { ratio = ratio > 1.4 ? 1.4 : 1; fit() } else { renderer.shadowMap.enabled = false; sun.castShadow = false }
+      if (ratio > 1) { ratio = ratio > 1.4 ? 1.4 : 1; fit() } else { renderer.shadowMap.enabled = false; sun.castShadow = false; for (const f of figures) f.plain = true }
     }
     draw(hooks.read(), paused ? 0 : Math.min(3, took / STEP))
   }

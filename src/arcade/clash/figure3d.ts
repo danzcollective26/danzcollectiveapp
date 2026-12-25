@@ -10,6 +10,15 @@ type V = [number, number, number]
 const RAD = Math.PI / 180, INDEX = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<Bone, number>
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), local = new THREE.Matrix4(), scaled = new THREE.Matrix4(), IDENTITY = new THREE.Matrix4()
 
+/** No graphics card: every pixel is painted by the processor. */
+export const softwareGl = (r: THREE.WebGLRenderer) => {
+  const gl = r.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
+  // window.tekno3dFull keeps the full look for screenshots.
+  return /swiftshader|llvmpipe|software|basic render/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '')) && !('tekno3dFull' in window)
+}
+/** Four flat steps of light. */
+export const toonSteps = () => { const t = new THREE.DataTexture(new Uint8Array([120, 176, 226, 255]), 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t }
+
 /** Skeleton whose matrices are written by hand each frame. */
 const freeSkeleton = () => { const s = new THREE.Skeleton(BONES.map(() => new THREE.Bone())); s.update = () => {}; s.computeBoneTexture(); return s }
 /** The fighters always draw over the place, but hide each other and themselves by depth. */
@@ -56,13 +65,15 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
       const m = new THREE.SkinnedMesh(cast.geometry, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
     }
     this.meshes[2].castShadow = shadow
-    // Reflection on the floor first, then two afterimages.
+    // Reflection on the floor first, then two afterimages; the stencil paints each pixel of those once.
     for (let i = 0; i < 3; i++) {
-      const material = keep(new THREE.MeshBasicMaterial(i ? { color, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide } : { vertexColors: true, transparent: true, opacity: 0.2, fog: false, side: THREE.DoubleSide }))
+      const material = keep(new THREE.MeshBasicMaterial(i ? { color, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1 + player * 2 + i, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp } : { vertexColors: true, transparent: true, opacity: 0.2, fog: false, side: THREE.DoubleSide }))
       const skeleton = keep(freeSkeleton()), mesh = new THREE.SkinnedMesh(cast.geometry, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
     }
     scene.add(this.group)
   }
+  /** For a device that struggles: no reflection and no afterimages. */
+  plain = false
   /** Colour poured over the whole body this frame. */
   get glow() { return this.add.value }
 
@@ -127,7 +138,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     this.meshes.forEach((mesh, i) => { mesh.renderOrder = order + (i - 2) * 0.1 })
     if (k) { this.trail.push(Float32Array.from(now)); if (this.trail.length > 7) this.trail.shift() }
     this.still.forEach((s, i) => {
-      const old = i ? this.trail[(i - 1) * 3] : null; s.mesh.visible = i ? fast && this.trail.length > 6 && Boolean(old) : true
+      const old = i ? this.trail[(i - 1) * 3] : null; s.mesh.visible = this.plain ? false : i ? fast && this.trail.length > 6 && Boolean(old) : true
       if (!s.mesh.visible) return
       s.mesh.renderOrder = i ? order - 1 : 3; if (i) s.material.opacity = 0.1 + i * 0.1
       if (i) s.skeleton.boneMatrices!.set(old!)

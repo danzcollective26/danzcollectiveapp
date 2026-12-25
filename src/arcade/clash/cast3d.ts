@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FighterDef } from './fighters'
 
 export type FighterId = FighterDef['id']
@@ -38,9 +38,9 @@ class Body {
   }
   box(color: Color, w: number, h: number, d: number, x = 0, y = 0, z = 0, round = 3, rx = 0, ry = 0, rz = 0) {
     const r = Math.min(round, w / 2.02, h / 2.02, d / 2.02)
-    return this.add(r > 0.4 ? new RoundedBoxGeometry(w, h, d, r > 6 ? 3 : 1, r) : new THREE.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz)
+    return this.add(r > 0.4 ? new RoundedBoxGeometry(w, h, d, r > 6 ? 2 : 1, r) : new THREE.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz)
   }
-  ball(color: Color, r: number, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) { return this.add(new THREE.SphereGeometry(r, 16, 11), color, x, y, z, 0, 0, 0, sx, sy, sz) }
+  ball(color: Color, r: number, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) { return this.add(new THREE.SphereGeometry(r, r > 12 ? 16 : 10, r > 12 ? 10 : 7), color, x, y, z, 0, 0, 0, sx, sy, sz) }
   tube(color: Color, bottom: number, top: number, h: number, x = 0, y = 0, z = 0, rx = 0, rz = 0, sides = 14) { return this.add(new THREE.CylinderGeometry(top, bottom, h, sides), color, x, y, z, rx, 0, rz) }
   ring(color: Color, r: number, thick: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, arc = Math.PI * 2) { return this.add(new THREE.TorusGeometry(r, thick, 7, 24, arc), color, x, y, z, rx, ry) }
   /** Short hair following the skull, with its hairline above the brows. */
@@ -66,7 +66,8 @@ class Body {
     out.setAttribute('color', new THREE.BufferAttribute(flat(colors, 3), 3)); out.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(flat(index, 4)), 4)); out.setAttribute('skinWeight', new THREE.BufferAttribute(flat(weight, 4), 4)); out.setAttribute('ink', new THREE.BufferAttribute(new Float32Array(out.attributes.position.count).fill(1), 1))
     this.parts.push(out); return this
   }
-  build() { const g = mergeGeometries(this.parts); for (const p of this.parts) p.dispose(); this.parts = []; return g }
+  /** One indexed geometry: shared vertices are skinned once, which matters on a phone. */
+  build() { const loose = mergeGeometries(this.parts), g = mergeVertices(loose, 1e-3); loose.dispose(); for (const p of this.parts) p.dispose(); this.parts = []; return g }
 }
 
 interface Look {
