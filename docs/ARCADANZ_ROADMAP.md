@@ -333,3 +333,7 @@ PR 152 publicado en `main` el 20/12 con las migraciones de claxon y fantasmas ap
 - **Resumen de carrera** en resultados: mejor vuelta, turbos de derrape, chispa morada, adelantamientos, segundos de rebufo y objetos.
 - **Vibración** en Android para golpes, charcos, ondas, salida perfecta, turbos y victoria; interruptor VIBRACIÓN en AJUSTES (solo si el navegador la admite). Nunca en DUELO.
 - Pruebas: `npm test` 437/437, build, Playwright kart, kart-camera y menús 45/45. Sin prueba en teléfono físico, sin medir FPS ni vibración real.
+
+## Groove — VINYL CUT en 3D (G34), 24/12
+
+Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escena, audio y pantalla). El anterior queda como ARCADE RETRO. Pendiente de aprobar en móvil real.
