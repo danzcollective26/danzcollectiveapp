@@ -1747,7 +1747,7 @@ Primera sugerencia del panel de expertos, pedida con «Sigamos» al aprobar v11.
 
 ## Limpieza de la app (AP01), 25/12/2026
 
-Elegida por el propietario («Limpieza y bocetos 3D»). Pendiente de prueba en móvil y aprobación.
+Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propietario el 25/12 («Adelante. Me gusta mucho»).
 
 | ID | Petición | Estado / siguiente acción |
 | --- | --- | --- |
@@ -1756,5 +1756,25 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Pendiente de prueba en m
 | AP03 | En móvil, un solo botón flotante: el Hilo DANZ espera en la cabecera hasta que suena | Implementado. El menú y el arrastre de Yeppo siguen en la PR 161, sin tocar. |
 | AP04 | Aviso con «Volver» si una pantalla falla | Implementado en `src/ui/ErrorBoundary.tsx`; el error se sigue enviando a Sentry. |
 | AP05 | Bocetos de Inicio y Arcade con el aspecto de LA FUGA | Rechazados por el propietario el 25/12: la app debe ser más seria y el 3D se queda dentro de los juegos. Sustituidos por AP07. |
-| AP06 | MIKE&MONEY en la biblioteca | Al entrar el PR 148, el contador pasa a 10 y su tarjeta usa una escena del propio juego como arte provisional, sin portada aprobada. |
-| AP07 | Versión seria de Inicio y Arcade, aprobada en imagen el 25/12 | Implementada: Inicio con retrato, próxima noche, música, Fotos, Pasaporte, DANZFLOR y Arcade; biblioteca con un destacado y lista; barra inferior sobria. En móvil, Yeppo espera al final de la página. Falta que el propietario la pruebe en su móvil. |
+| AP06 | MIKE&MONEY en la biblioteca | Al entrar el PR 148, el contador pasa a 10 (11 con ¿Y LAS LLAVES?) y su tarjeta usa una escena del propio juego como arte provisional, sin portada aprobada. |
+| AP07 | Versión seria de Inicio y Arcade, aprobada en imagen el 25/12 | Implementada: Inicio con retrato, próxima noche, música, Fotos, Pasaporte, DANZFLOR y Arcade; biblioteca con un destacado y lista; barra inferior sobria. En móvil, Yeppo espera al final de la página. |
+| AP08 | Mismo estilo en Noches, Música, Tú, Fotos, DANZPOINTS, DANZFLOR y Tu cuenta, aprobado en imagen el 25/12 | Implementado. El pasaporte conserva su título dorado. Sin probar en móvil físico. |
+
+## BUTANO — plataformas de escaleras y saltos (BU01), 24/12/2026, rama `feature/butano-prueba-jugable`
+- **Petición:** «Haz un juego de este estilo [el de MONTAJE] y usa este que te doy de prota. El de gris», con dos fotos.
+- **Estado:** implementado y probado en navegador, hasta el 25/12 solo en `/test`; ver «Entrada en la biblioteca». Independiente de MONTAJE (MO01, PR 166).
+- **Fotos:** no se han subido al repositorio ni a ningún servicio de imagen. El protagonista es un dibujo propio (`src/arcade/butano/sprites.ts` y la portada).
+- **Juego:** son las siete, no lleva llaves y el butanero reparte a lo bruto. Tres pantallas, cada una con su idea:
+  1. LA FACHADA: cornisas torcidas, bombonas que ruedan y silban antes de bajar por una escalera, toldos que te lanzan al piso de arriba y se rompen.
+  2. EL PATIO: tendederos que se mueven, la vecina apunta con la zapatilla a un círculo, gato, macetas.
+  3. LA AZOTEA: cuatro llaves repartidas, colchones, bombonas a saltos y una puerta con candado.
+- **Reglas:** 3 corazones con dos segundos de margen tras cada golpe y uno de vuelta al superar pantalla; barra de SUEÑO; fuente de agua (6,5 s imparable); CUERNOS (se carga saltando y barre lo cercano); 3 estrellas por pantalla; vueltas más rápidas; reto del día con semilla por fecha.
+- **Técnica:** motor puro y determinista a 120 Hz, Canvas 2D sin dependencias nuevas, decorado precalculado y poses estampadas, música y efectos sintetizados con interruptor. Teclado y táctil, pausa al ocultar, perder foco o girar; movimiento reducido sin temblor, hojas ni destellos fuertes.
+- **Pruebas:** `npm run build` y `npm test` 522/522 (18 nuevas, con un piloto automático que se pasa las tres pantallas). Playwright `butano` en 8 tamaños (320×568 a 1280×900, vertical y horizontal); `test-lab`, `arcade-library` y `pinball` correctos. Dos dedos a la vez comprobados con eventos táctiles emulados. Con CPU ×4, mismos tiempos por fotograma que DANZ PINBALL (mediana 16,7 ms, GPU por software). **Sin teléfono físico, FPS reales ni escucha del sonido en un dispositivo.**
+- **Segunda petición (25/12):** «Quiero gráficos más estilo donkey Kong y estética del rollo. Llamémosle WiTzMi». El protagonista acepta salir, según el propietario. En código y documentos se usa solo el apodo.
+- **Cambio del 25/12:** arte rehecho en píxel propio sobre un tablero de 180×282 ampliado sin suavizar: fondo negro, pocos colores, sprites escritos a mano (`sprites.ts`), tres decorados (`scenery.ts`), marcador y mandos de mueble recreativo, tipografía Press Start 2P (SIL OFL 1.1, autoalojada), música y efectos de chip, efecto de tele antigua con interruptor y portada nueva. Es el género y la época, no una copia: personajes, paletas y pantallas son propios. Motor, niveles, dificultad y récords no cambian. La versión lisa queda en el banco de ideas.
+- **Pruebas del 25/12:** `npm run build` y `npm test` 524/524 (2 nuevas para los sprites). Playwright `butano` 16/16 en 8 tamaños (320×568 a 1280×900, vertical y horizontal); `test-lab`, `arcade-library` y `pinball` correctos. Dos dedos a la vez comprobados con eventos táctiles emulados. Con CPU ×4, mediana 16,7 ms por fotograma, igual o mejor que DANZ PINBALL. Nivel de sonido medido por software, sin saturación. **Sin teléfono físico, FPS reales ni escucha en un dispositivo.**
+- **Entrada en la biblioteca (25/12):** «Metelo pero no la portada ni el nombre, eso lo decidiremos ahora». El juego entra en la biblioteca y en `main` con ficha sin portada (`src/arcade/butano/title.ts`). El menú usa de fondo el decorado vacío del propio juego (`escenario-v1.webp`), que no es una portada. La portada en píxel sale de `public/`: queda en el commit `07ee0f7`. Dirección `?seccion=arcade&juego=witzmi`; `juego=butano` sigue abriendo. BUTANO queda solo como nombre interno del código.
+- **Nombre (25/12):** el propietario elige «¿Y LAS LLAVES?» y aprueba la portada nueva (`portada-y-las-llaves-v1.webp`), puesta en la biblioteca, el menú y `/test`.
+- **Pendiente de decidir:** dificultad tras jugarlo en un teléfono.
+

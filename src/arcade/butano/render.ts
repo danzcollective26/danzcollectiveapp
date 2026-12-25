@@ -1,0 +1,177 @@
+import { TUNING, bouncerY, keysLeft, moverAt, surface, type Game, type GameEvent, type Hazard } from './engine'
+import { PH, PW, paint } from './scenery'
+import { BOTTLE, CAT, FLYING, FOUNTAIN, GASMAN, ITEMS, JET, NEIGHBOUR, PALETTE as C, PIGEON, POT, ROLLING, SPIN, TUMBLE, WITZMI, sprite, type Grid } from './sprites'
+
+/**
+ * BUTANO · renderer. Everything is drawn on a 180 × 282 board in whole pixels and then enlarged without
+ * smoothing, with an optional old-telly pass on top (scan lines and darker corners).
+ */
+export const PIXEL = "'Butano Pixel',monospace"
+type Bit = { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; size: number; color: string }
+type Ring = { x: number; y: number; size: number; color: string; life: number; max: number }
+type Popup = { x: number; y: number; text: string; born: number; color: string }
+const SHOUTS = { butanero: ['¡BUTANO!', '¡VA!', '¡TOMA YA!'], vecina: ['¡SON LAS 7!', '¡GAMBERRO!', '¡TOMA!'] }
+const WET = { g: 'c', G: 'C', t: 'w', T: 'W', h: 'C', H: 'c', d: 'C' } as Record<string, string>
+const wetSuit = new Map<Grid, Grid>()
+const wet = (g: Grid) => { let v = wetSuit.get(g); if (!v) { v = g.map(r => [...r].map(c => WET[c] ?? c).join('')); wetSuit.set(g, v) } return v }
+
+export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube = true) {
+  const out = canvas.getContext('2d')!, board = document.createElement('canvas'), dark = document.createElement('canvas')
+  board.width = PW; board.height = PH; dark.width = PW * 2; dark.height = PH * 2
+  const ctx = board.getContext('2d')!
+  let set: HTMLCanvasElement | null = null, setFor = '', glass: HTMLCanvasElement | null = null
+  let shake = 0, flash = 0, flashColor = '#fff', beatAt = -1e9, shouts = 0
+  const bits: Bit[] = [], rings: Ring[] = [], popups: Popup[] = [], words = new Map<string, HTMLCanvasElement>()
+  let bubble: { who: 'boss' | 'hero'; text: string; until: number } | null = null
+  const stars = Array.from({ length: 12 }, (_, i) => ({ x: (i * 47 + 9) % PW, y: (i * 29 + 5) % 92, p: i * 1.7 }))
+
+  { // Falling asleep: a dithered hole that closes in around him.
+    const d = dark.getContext('2d')!; d.fillStyle = '#000'
+    for (let y = 0; y < PH * 2; y++) for (let x = 0; x < PW * 2; x++) { const r = Math.hypot(x - PW, y - PH); if (r > 74 || (r > 58 && (x + y) % 2 === 0) || (r > 46 && x % 2 === 0 && y % 2 === 0)) d.fillRect(x, y, 1, 1) }
+  }
+
+  function resize(w: number, h: number) {
+    // Whole screen pixels per board pixel when that costs under 8 % of the size; otherwise fill the space.
+    const dpr = Math.min(4, window.devicePixelRatio || 1), full = Math.min(w / PW, h / PH) * dpr, whole = Math.floor(full), k = whole >= 2 && whole / full >= 0.92 ? whole : Math.max(0.5, full)
+    const pw = Math.round(PW * k), ph = Math.round(PH * k)
+    canvas.style.width = `${pw / dpr}px`; canvas.style.height = `${ph / dpr}px`
+    if (canvas.width === pw && canvas.height === ph) return
+    canvas.width = pw; canvas.height = ph
+    glass = document.createElement('canvas'); glass.width = pw; glass.height = ph
+    // Scan lines follow the board rows, so they never beat against the picture.
+    const g = glass.getContext('2d')!, line = Math.max(1, Math.round(k / 3)); g.fillStyle = 'rgba(0,0,0,.3)'
+    if (k >= 2) for (let y = 1; y <= PH; y++) g.fillRect(0, Math.round(y * k) - line, pw, line)
+    const v = g.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.height * 0.32, canvas.width / 2, canvas.height / 2, canvas.height * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.42)'); g.fillStyle = v; g.fillRect(0, 0, canvas.width, canvas.height)
+  }
+
+  const rect = (x: number, y: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h) }
+  /** Draws a grid with its bottom centre on a point. */
+  const put = (g: Grid, x: number, y: number, flip = false) => { const s = sprite(g, flip); ctx.drawImage(s, Math.round(x) - (s.width >> 1), Math.round(y) - s.height + 1) }
+  const mid = (g: Grid, x: number, y: number, flip = false) => { const s = sprite(g, flip); ctx.drawImage(s, Math.round(x) - (s.width >> 1), Math.round(y) - (s.height >> 1)) }
+  /** Arcade lettering: the browser smooths type, so it is hardened to whole pixels once and kept. */
+  function word(text: string, color: string, edge: string | null) {
+    const key = `${text}|${color}|${edge}`; let c = words.get(key)
+    if (c) return c
+    if (words.size > 90) words.clear()
+    c = document.createElement('canvas'); c.width = text.length * 8 + 2; c.height = 12
+    const x = c.getContext('2d', { willReadFrequently: true })!; x.font = `8px ${PIXEL}`; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.fillText(text, 1, 10)
+    const img = x.getImageData(0, 0, c.width, c.height), on = (i: number, j: number) => i >= 0 && j >= 0 && i < c!.width && j < c!.height && img.data[(j * c!.width + i) * 4 + 3] > 110
+    const cells: [number, number, string][] = []
+    for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) { if (on(i, j)) cells.push([i, j, color]); else if (edge && (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1))) cells.push([i, j, edge]) }
+    x.clearRect(0, 0, c.width, c.height); for (const [i, j, k] of cells) { x.fillStyle = k; x.fillRect(i, j, 1, 1) }
+    words.set(key, c); return c
+  }
+  const burst = (x: number, y: number, n: number, colors: string[], speed: number, g = 210) => { for (let i = 0; i < (reduced ? Math.ceil(n / 3) : n); i++) { const a = Math.random() * Math.PI * 2, v = speed * (0.35 + Math.random() * 0.8) / 2; bits.push({ x: x / 2, y: y / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.2, g, life: 0, max: 0.35 + Math.random() * 0.4, size: Math.random() < 0.4 ? 2 : 1, color: colors[i % colors.length] }) } }
+  const ring = (x: number, y: number, size: number, color: string, max = 0.45) => rings.push({ x: x / 2, y: y / 2, size: size / 2, color, life: 0, max })
+  const say = (who: 'boss' | 'hero', text: string, now: number, time = 1100) => { bubble = { who, text, until: now + time } }
+
+  function event(e: GameEvent, g: Game, now: number) {
+    const p = g.player
+    switch (e.type) {
+      case 'beat': beatAt = now; break
+      case 'windup': { const lines = SHOUTS[g.level.boss.kind]; if (shouts % 3 === 0) say('boss', lines[(shouts / 3) % lines.length], now); shouts++; break }
+      case 'jump': burst(p.x, p.y, 3, [C.W, C.b], 30, 30); break
+      case 'land': burst(p.x, p.y, e.hard ? 10 : 4, [C.W, C.b], e.hard ? 80 : 40, 30); if (e.hard) { if (!reduced) shake = 0.25; say('hero', '¡AY!', now, 800) } break
+      case 'bounce': ring(e.x, e.y, 30, C.w, 0.3); if (e.torn) popups.push({ x: e.x, y: e.y - 10, text: '¡RAS!', born: now, color: C.y }); break
+      case 'score': popups.push({ x: e.x, y: e.y, text: e.label.replace(/^\+/, ''), born: now, color: e.points >= 300 ? C.y : C.w }); break
+      case 'hit': burst(p.x, p.y - 22, 14, [C.r, C.y, C.w], 130); if (!reduced) shake = 0.3; flash = 0.2; flashColor = C.r; if (e.by !== 'sueño') say('hero', ['¡TÍO!', '¡OYE!', '¡BUAH!'][g.hits % 3], now, 900); break
+      case 'yawn': say('hero', 'ZZZ...', now, 1200); break
+      case 'item': burst(e.x, e.y, 12, [C.y, C.l, C.w], 90); ring(e.x, e.y, 26, C.y); break
+      case 'unlock': flash = 0.2; flashColor = C.l; say('hero', '¡TODAS!', now, 1600); break
+      case 'water': burst(e.x, e.y - 34, 22, [C.c, C.w], 120); ring(p.x, p.y - 20, 50, C.c, 0.6); say('hero', '¡FRESQUITA!', now, 1300); break
+      case 'horns': ring(e.x, e.y, TUNING.hornsRadius, C.l, 0.5); ring(e.x, e.y, TUNING.hornsRadius * 0.7, C.v, 0.42); if (!reduced) shake = 0.3; flash = 0.15; flashColor = C.l; say('hero', '¡JAJAJA!', now, 1200); break
+      case 'smash': burst(e.x, e.y, 10, e.kind === 'zapatilla' ? [C.v, C.w] : e.kind === 'paloma' ? [C.b, C.w] : [C.o, C.q, C.w], 110); break
+      case 'stomp': burst(e.x, e.y - 8, 8, [C.b, C.w], 80, 80); break
+      case 'clank': burst(e.x, e.y + 8, 4, [C.y, C.w], 60); break
+      case 'pot': if (e.state === 'rota') burst(e.x, e.y - 4, 10, [C.a, C.n, C.r], 100); break
+      case 'clear': for (let i = 0; i < 5; i++) burst(60 + i * 60, 120 + (i % 2) * 60, 14, [C.v, C.y, C.l, C.c], 170, 130); break
+      default: break
+    }
+  }
+
+  function furniture(g: Game, t: number) {
+    const level = g.level, roof = level.id === 'azotea', tick = reduced ? 0 : Math.floor(t * 4) % 2
+    for (const m of level.movers) {
+      const at = moverAt(level, m.id, g.levelTime), w = Math.round(at.w / 2), x0 = Math.round(at.x / 2 - at.w / 4), y = Math.round(at.y / 2)
+      if (m.ay) for (const dx of [2, w - 3]) rect(x0 + dx, (m.y - m.ay) / 2 - 20, 1, y - (m.y - m.ay) / 2 + 20, C.b); else rect(roof ? 69 : 54, y, roof ? 42 : 72, 1, C.b)
+      for (let i = 0; i * 8 < w - 6; i++) { const x = x0 + 2 + i * 8, h = 8 + ((i * 5 + m.id * 3) % 4), ink = [C.v, C.y, C.c, C.w, C.n][(i + m.id * 2) % 5]; rect(x, y + 2, 6, h, C.k); rect(x, y + 3, 5, h - 1, ink); rect(x + (tick ? 1 : 0), y + 2 + h, 5, 1, ink) }
+      rect(x0 - 1, y - 1, w + 2, 5, C.k); rect(x0, y, w, 1, C.w); rect(x0, y + 1, w, 2, C.a); for (let x = x0 + 3; x < x0 + w - 1; x += 8) rect(x, y + 1, 1, 3, C.y)
+    }
+    level.bouncers.forEach((b, i) => {
+      const s = g.bouncers[i], w = Math.round(b.w / 2), x0 = Math.round(b.x / 2 - b.w / 4), out = s.uses <= 0, y = Math.round(bouncerY(level, i) / 2) + (s.squash > 0.3 ? 2 : 0)
+      if (roof) { const base = Math.round(surface(level.floors[b.floor], b.x) / 2), top = out ? base - 3 : y; rect(x0 - 1, top - 1, w + 2, base - top + 1, C.k); rect(x0, top, w, base - top, C.w); for (let x = x0 + 2; x < x0 + w - 1; x += 4) rect(x, top + 1, 2, base - top - 1, C.C) }
+      else for (let k = 0; k < w; k++) { const sag = out && k > w / 2 ? 5 : 0, ink = Math.floor(k / 4) % 2 ? C.w : C.N; rect(x0 + k, y - 1 + sag, 1, 10, C.k); rect(x0 + k, y + sag, 1, 1, C.y); rect(x0 + k, y + 1 + sag, 1, k % 4 === 0 || k % 4 === 3 ? 6 : 7, ink) }
+      if (!out) for (const dx of [-7, 0, 7]) { const x = Math.round(b.x / 2) + dx, a = y - 5 - tick; rect(x, a, 1, 1, C.l); rect(x - 1, a + 1, 3, 1, C.l); rect(x - 2, a + 2, 5, 1, C.l) }
+    })
+    level.pots.forEach((q, i) => { const s = g.pots[i], ground = surface(level.floors[q.floor], q.x) / 2, x = q.x / 2; rect(x - 6, ground - q.lift / 2 + 3, 13, 2, C.b); if (s.state !== 'rota') put(POT, x + (s.state === 'tiembla' && Math.floor(t * 20) % 2 ? 1 : 0), s.y / 2 + 3); if (s.state === 'tiembla' || s.state === 'cae') for (let k = -5; k <= 5; k += 2) rect(x + k, ground - 1, 1, 1, C.r) })
+    const f = level.fountain, fy = surface(level.floors[f.floor], f.x) / 2, flip = f.x < PW; put(FOUNTAIN, f.x / 2, fy, flip); if (g.fountain) put(JET[Math.floor(t * 6) % 2], f.x / 2, fy - 15, flip)
+    level.items.forEach((it, i) => { if (!g.items[i]) mid(ITEMS[it.kind], it.x / 2, surface(level.floors[it.floor], it.x) / 2 - it.lift / 2 + (reduced ? 0 : Math.round(Math.sin(t * 4 + i)))) })
+  }
+  function goal(g: Game, t: number) {
+    const go = g.level.goal, x = go.x / 2, y = surface(g.level.floors[go.floor], go.x) / 2, locked = go.needsKeys && keysLeft(g) > 0
+    if (g.level.id === 'fachada') { const s = reduced ? 0 : Math.floor(t * 2) % 2; for (const [dx, w] of [[-9, 4 + s], [5 - s, 4 + s]] as const) { rect(x + dx, y - 29, w, 20, C.w); rect(x + dx + 1, y - 27, 1, 18, C.W) } }
+    if (g.level.id === 'azotea') {
+      rect(x - 8, y - 27, 16, 27, locked ? C.N : '#fcc84c'); if (locked) { rect(x - 6, y - 25, 12, 10, C.n); rect(x - 5, y - 24, 10, 8, C.N); rect(x - 3, y - 14, 6, 5, C.y); rect(x - 2, y - 17, 1, 3, C.W); rect(x + 1, y - 17, 1, 3, C.W); rect(x - 1, y - 18, 2, 1, C.W); rect(x, y - 12, 1, 2, C.k) } else rect(x + 5, y - 27, 4, 27, C.N)
+      for (let i = 0; i < 4; i++) rect(x - 7 + i * 4, y - 31, 2, 2, 4 - keysLeft(g) > i ? C.l : '#5c2c70')
+    }
+    if (!locked && g.phase !== 'clear' && (reduced || Math.floor(t * 4) % 2)) for (let k = 0; k < 4; k++) rect(x - 4 + k, y - 45 + k, 8 - k * 2, 1, C.l)
+  }
+  function hazard(h: Hazard, t: number) {
+    const x = h.x / 2, y = h.y / 2, turn = (n: number) => ((Math.floor(n) % 4) + 4) % 4
+    if (h.kind === 'bombona') {
+      if (h.mode === 'ladder') mid(TUMBLE[1 + (Math.floor(t * 8) % 2) * 2], x, y)
+      else { mid(ROLLING[turn(h.spin / (Math.PI / 2))], x, y); if (h.pending !== null) { const f = Math.floor(t * 10) % 2; for (const [dx, dy] of f ? [[-3, -8], [0, -10], [3, -8]] : [[-2, -7], [1, -9], [4, -11]]) rect(x + dx, y + dy, 1, 2, C.w) } }
+    } else if (h.kind === 'loca') mid(TUMBLE[turn(h.spin / (Math.PI / 2))], x, y - 1)
+    else if (h.kind === 'zapatilla') {
+      const u = Math.min(1, h.spin), tx = h.x0 / 2, ty = h.x1 / 2, r = Math.round(9 - u * 3), on = Math.floor(t * 12) % 2 ? C.w : C.v
+      rect(tx - r + 2, ty - 3, r * 2 - 3, 1, on); rect(tx - r + 2, ty, r * 2 - 3, 1, on); rect(tx - r, ty - 2, 2, 2, on); rect(tx + r - 1, ty - 2, 2, 2, on)
+      mid(SPIN[turn(t * 14)], x, y)
+    } else if (h.kind === 'paloma') { const away = h.mode === 'away'; put(away ? FLYING[Math.floor(t * 12) % 2] : PIGEON[Math.floor(h.spin * 7) % 2], x, y, (away ? h.vx : h.dir) < 0) }
+    else put(CAT[Math.floor(h.spin * 7) % 2], x, y, h.dir < 0)
+  }
+  function hero(g: Game, t: number) {
+    const p = g.player, air = p.floor === null && p.mover === null
+    if (p.invuln > 0 && p.horns <= 0 && g.phase === 'play' && Math.floor(t * 14) % 2) return
+    const dance = WITZMI.horns[Math.floor(t * 5) % 2]
+    const pose: Grid = g.phase === 'clear' || p.horns > 0 ? dance : g.phase === 'over' || p.stun > 0 ? WITZMI.stun : p.knock > 0 ? WITZMI.hurt : p.ladder !== null ? WITZMI.climb[Math.floor(p.stride * 6) % 2] : air ? (p.vy < 40 ? WITZMI.jump : WITZMI.fall)
+      : Math.abs(p.vx) > 14 ? WITZMI.run[Math.floor(p.stride * 10.4) % 4] : g.sleep < 0.25 && p.still > 0.8 ? WITZMI.sleepy : p.still > 5 ? dance : t % 3.7 < 0.14 ? WITZMI.blink : WITZMI.idle
+    const soaked = p.water > 0 && (p.water > 1.6 || Math.floor(t * 10) % 2 === 0)
+    put(soaked && (reduced || Math.floor(t * 12) % 2) ? wet(pose) : pose, p.x / 2, p.y / 2, p.facing < 0)
+    if (soaked && !reduced && Math.random() < 0.5) bits.push({ x: p.x / 2 + (Math.random() - 0.5) * 12, y: p.y / 2 - Math.random() * 20, vx: -p.vx * 0.15, vy: -10, g: 130, life: 0, max: 0.4, size: 1, color: C.c })
+    if (p.stun > 0) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; rect(p.x / 2 + Math.cos(a) * 9, p.y / 2 - 27 + Math.sin(a) * 2, 2, 2, C.y) }
+  }
+  function speech(g: Game, now: number) {
+    if (!bubble || now > bubble.until) { bubble = null; return }
+    const b = g.level.boss, text = word(bubble.text, '#000', null), w = text.width + 5
+    const [x, y] = bubble.who === 'hero' ? [g.player.x / 2, g.player.y / 2 - 30] : b.kind === 'vecina' ? [g.bossX / 2, 16] : [b.x / 2 + 8, surface(g.level.floors[b.floor], b.x) / 2 - 46]
+    const left = Math.round(Math.max(1, Math.min(PW - w - 1, x - w / 2))), top = Math.round(Math.max(1, y - 14)), tip = Math.round(Math.max(left + 4, Math.min(left + w - 5, x)))
+    rect(left, top + 1, w, 11, C.k); rect(left + 1, top, w - 2, 13, C.k); rect(left + 1, top + 1, w - 2, 11, '#fff'); rect(tip - 1, top + 12, 3, 1, '#fff'); rect(tip, top + 13, 1, 1, '#fff'); ctx.drawImage(text, left + 2, top)
+  }
+
+  function draw(g: Game, now: number, dt: number) {
+    const t = now / 1000, level = g.level
+    if (!set || setFor !== level.id) { set = document.createElement('canvas'); set.width = PW; set.height = PH; paint(set.getContext('2d')!, level); setFor = level.id }
+    ctx.drawImage(set, 0, 0)
+    if (level.id === 'azotea' && !reduced) for (const s of stars) if (Math.sin(t * 2 + s.p) > 0.4) rect(s.x, s.y, 1, 1, C.w)
+    goal(g, t); furniture(g, t)
+    const b = level.boss, by = surface(level.floors[b.floor], b.x) / 2, up = !reduced && now - beatAt < 170 ? 1 : 0
+    if (b.kind === 'butanero') { const x = b.x / 2 + (level.id === 'azotea' ? 0 : 6); put(BOTTLE, x - 17, by); if (level.id === 'azotea') put(BOTTLE, x + 18, by); put(g.windup ? GASMAN.windup[Math.floor(t * 14) % 2] : g.pose > 0 ? GASMAN.throw[0] : GASMAN.idle[up], x, by) }
+    else { const x = g.bossX / 2; put(g.windup ? NEIGHBOUR.windup[Math.floor(t * 14) % 2] : g.pose > 0 ? NEIGHBOUR.throw[0] : NEIGHBOUR.idle[0], x, 33 - up); rect(34, 33, 113, 2, C.w) }
+    // Which ladder a hissing cylinder is about to take.
+    for (const h of g.hazards) if (h.pending !== null && (reduced || Math.floor(t * 9) % 2)) { const l = level.ladders[h.pending], x = l.x / 2, y = surface(level.floors[l.upper], l.x) / 2 + 9; for (let k = 0; k < 4; k++) rect(x - 3 + k, y + k, 7 - k * 2, 1, C.r) }
+    for (const h of g.hazards) if (h.kind !== 'zapatilla') hazard(h, t)
+    hero(g, t)
+    for (const h of g.hazards) if (h.kind === 'zapatilla') hazard(h, t)
+    for (let i = bits.length - 1; i >= 0; i--) { const q = bits[i]; q.life += dt; if (q.life >= q.max) { bits.splice(i, 1); continue } q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; rect(q.x, q.y, q.size, q.size, q.color) }
+    for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.life += dt; if (q.life >= q.max) { rings.splice(i, 1); continue } const u = q.life / q.max, r = q.size * (0.25 + 0.75 * Math.sqrt(u)), n = Math.max(12, Math.round(r * (u > 0.6 ? 1.6 : 3.2))); for (let k = 0; k < n; k++) rect(q.x + Math.cos(k / n * Math.PI * 2) * r, q.y + Math.sin(k / n * Math.PI * 2) * r, u < 0.4 ? 2 : 1, u < 0.4 ? 2 : 1, q.color) }
+    for (let i = popups.length - 1; i >= 0; i--) { const u = popups[i], age = (now - u.born) / 1000; if (age > 0.95) { popups.splice(i, 1); continue } if (age > 0.7 && Math.floor(age * 24) % 2) continue; const w = word(u.text, u.color, C.k); ctx.drawImage(w, Math.round(Math.max(1, Math.min(PW - w.width - 1, u.x / 2 - w.width / 2))), Math.round(Math.max(1, u.y / 2 - 6 - Math.min(8, age * 26)))) }
+    speech(g, now)
+    if (g.sleep < 0.28 && g.phase === 'play') { const a = Math.min(1, (0.28 - g.sleep) / 0.16); ctx.globalAlpha = 0.3 + 0.5 * a; ctx.drawImage(dark, Math.round(g.player.x / 2 - PW), Math.round(g.player.y / 2 - 12 - PH)); ctx.globalAlpha = 1 }
+    if (flash > 0) { flash = Math.max(0, flash - dt); ctx.globalAlpha = reduced ? 0.1 : 0.26; rect(0, 0, PW, PH, flashColor); ctx.globalAlpha = 1 }
+    // Enlarge without smoothing; shake moves by whole board pixels.
+    const k = canvas.width / PW; shake = Math.max(0, shake - dt); const jolt = () => shake ? Math.round(Math.round((Math.random() - 0.5) * 9 * shake) * k) : 0, sx = jolt(), sy = jolt()
+    out.imageSmoothingEnabled = false; if (shake) { out.fillStyle = '#000'; out.fillRect(0, 0, canvas.width, canvas.height) }
+    out.drawImage(board, sx, sy, canvas.width, canvas.height); if (tube && glass) out.drawImage(glass, 0, 0)
+  }
+  return { resize, draw, event, setTube: (on: boolean) => { tube = on } }
+}

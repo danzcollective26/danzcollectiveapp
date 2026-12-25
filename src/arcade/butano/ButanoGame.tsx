@@ -1,0 +1,214 @@
+import { useEffect, useRef, useState } from 'react'
+import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
+import { requestArcadeFullscreen } from '../arcadeFullscreen'
+import { pulse } from '../../feel/haptics'
+import { createAudio, readMusic } from './audio'
+import { NO_INPUT, STEP, TUNING, createGame, daySeed, emptyRecords, multiplier, recordRun, step, takeEvents, type Game, type Records } from './engine'
+import { ROUTE } from './levels'
+import { createRenderer } from './render'
+import { HEART, HORNS, PALETTE, type Grid } from './sprites'
+import { GAME_TITLE } from './title'
+import './butano.css'
+
+/**
+ * BUTANO · prueba jugable. Tres pantallas (fachada, patio y azotea) y vueltas cada vez más rápidas.
+ * WiTzMi vuelve a casa sin llaves. Gráficos de píxel propios, estilo recreativa de los 80.
+ * Práctica local: los récords se guardan en este navegador y no dan DANZPOINTS.
+ */
+type Mode = 'casa' | 'reto'
+type Hud = { score: number; hearts: number; sleep: number; horns: number; mult: number; items: number; total: number; keys: boolean; phase: Game['phase']; stage: number; loop: number; water: boolean; stars: number; bonus: number }
+type Result = { score: number; loop: number; stage: number; record: boolean }
+const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', COVER = '/arcade/butano/portada-y-las-llaves-v1.webp', SCENE = '/arcade/butano/escenario-v1.webp'
+const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
+const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Local practice: storage is optional. */ } }
+const today = () => daySeed(new Date())
+const num = (n: number) => n.toLocaleString('es-ES')
+const digits = (n: number) => String(n).padStart(6, '0')
+/** A sprite as crisp SVG, for the scoreboard and the buttons. */
+function Pixels({ grid, off = false }: { grid: Grid; off?: boolean }) {
+  const w = Math.max(...grid.map(r => r.length))
+  return <svg viewBox={`0 0 ${w} ${grid.length}`} shapeRendering="crispEdges" aria-hidden="true">{grid.flatMap((r, y) => [...r].map((c, x) => c === '.' ? null : <rect key={`${x}-${y}`} x={x} y={y} width="1.02" height="1.02" fill={off ? '#3c3048' : PALETTE[c]}/>))}</svg>
+}
+const Stars = ({ n }: { n: number }) => <span className="butano-stars" role="img" aria-label={`${n} de 3 estrellas`}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'is-on' : ''}>★</i>)}</span>
+
+export default function ButanoGame({ onBack }: { onBack: () => void }) {
+  const [mode, setModeState] = useState<Mode>(() => read<string>(MODE, 'casa') === 'reto' ? 'reto' : 'casa')
+  const [records, setRecords] = useState<Records>(() => ({ ...emptyRecords(), ...read<Partial<Records>>(RECORDS, {}) }))
+  const [music, setMusic] = useState(readMusic)
+  const [tube, setTube] = useState(() => read<boolean>(TUBE, true))
+  const [startAt, setStartAt] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [hud, setHud] = useState<Hud | null>(null)
+  const [status, setStatus] = useState('')
+  const [result, setResult] = useState<Result | null>(null)
+  const stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), pad = useRef<HTMLDivElement>(null)
+  const sim = useRef<Game | null>(null), keys = useRef({ ...NO_INPUT }), taps = useRef({ jump: false, horns: false }), pausedRef = useRef(false)
+  const view = useRef<ReturnType<typeof createRenderer> | null>(null)
+  const audio = useRef<ReturnType<typeof createAudio> | null>(null), done = useRef(0)
+  const [dir, setDir] = useState('')
+  const release = () => { keys.current = { ...NO_INPUT }; taps.current = { jump: false, horns: false }; setDir('') }
+  const pause = (on: boolean) => { pausedRef.current = on; setPaused(on); if (on) release() }
+
+  useEffect(() => { const a = createAudio(); audio.current = a; return () => { a.close(); window.clearTimeout(done.current) } }, [])
+  useEffect(() => { audio.current?.setMusic(music) }, [music])
+  useEffect(() => { view.current?.setTube(tube); write(TUBE, tube) }, [tube])
+
+  useEffect(() => {
+    const g = sim.current, box = stage.current, el = canvas.current
+    if (!playing || !g || !box || !el) return
+    const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches), day = mode === 'reto' ? today() : null
+    const screen = createRenderer(el, reduced, read<boolean>(TUBE, true)); view.current = screen
+    const fit = () => { const r = box.getBoundingClientRect(); screen.resize(r.width, r.height) }
+    fit(); const watch = new ResizeObserver(fit); watch.observe(box)
+    let frame = 0, last = performance.now(), clock = 0, acc = 0, hudAt = 0, last3 = { stars: 0, bonus: 0 }
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick)
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now
+      // Paused: keep the picture on screen (the phone may have been turned) but stop its clock.
+      if (pausedRef.current) { screen.draw(g, clock, 0); return }
+      acc += dt; clock += dt * 1000
+      while (acc >= STEP) {
+        acc -= STEP
+        const input = { ...keys.current, jumpPressed: taps.current.jump, hornsPressed: taps.current.horns }
+        taps.current = { jump: false, horns: false }
+        step(g, input)
+        for (const e of takeEvents(g)) {
+          screen.event(e, g, clock); audio.current?.event(e, g.loop)
+          if (e.type === 'hit') { pulse('confirm'); setStatus(`Golpe. Te quedan ${Math.max(0, g.hearts)} corazones.`) }
+          else if (e.type === 'item') { pulse('tap'); setStatus(e.kind === 'llave' ? 'Llave conseguida.' : 'Objeto recuperado.') }
+          else if (e.type === 'unlock') setStatus('Tienes las cuatro llaves. La puerta está abierta.')
+          else if (e.type === 'clear') { last3 = { stars: e.stars, bonus: e.bonus }; pulse('confirm'); setStatus(`Pantalla superada con ${e.stars} estrellas.`) }
+          else if (e.type === 'level') setStatus(`Pantalla ${e.level.number}: ${e.level.name}. ${e.level.brief}.`)
+          else if (e.type === 'over') {
+            const before = { ...emptyRecords(), ...read<Partial<Records>>(RECORDS, {}) }, next = recordRun(before, g, day)
+            write(RECORDS, next); setRecords(next)
+            const best = day === null ? before.best : before.daily?.day === day ? before.daily.best : 0
+            setResult({ score: g.score, loop: g.loop, stage: g.level.number, record: g.score > best })
+            done.current = window.setTimeout(() => { setPlaying(false); release() }, 1900)
+          }
+        }
+      }
+      screen.draw(g, clock, dt)
+      if (now - hudAt > 90) {
+        hudAt = now
+        const next: Hud = { score: g.score, hearts: g.hearts, sleep: Math.ceil(g.sleep * 50) / 50, horns: g.horns, mult: g.time - g.comboAt > TUNING.comboWindow ? 1 : multiplier(g.combo), items: g.items.filter(Boolean).length, total: g.items.length, keys: g.level.goal.needsKeys, phase: g.phase, stage: g.stage, loop: g.loop, water: g.player.water > 0, ...last3 }
+        // React only hears about it when something on the scoreboard actually changed.
+        setHud(prev => prev && (Object.keys(next) as (keyof Hud)[]).every(k => prev[k] === next[k]) ? prev : next)
+      }
+    }
+    // The pixel face is hardened into bitmaps the first time each word is used, so wait for it.
+    let alive = true; const begin = () => { if (alive && !frame) { last = performance.now(); frame = requestAnimationFrame(tick) } }
+    const late = window.setTimeout(begin, 1200)
+    void Promise.resolve(document.fonts?.load("8px 'Butano Pixel'")).catch(() => {}).then(begin)
+    return () => { alive = false; window.clearTimeout(late); cancelAnimationFrame(frame); watch.disconnect(); view.current = null }
+  }, [playing, mode])
+
+  useEffect(() => {
+    if (!playing) return
+    const stop = () => { if (sim.current?.phase !== 'over') pause(true) }
+    const hide = () => { if (document.hidden) stop() }
+    document.addEventListener('visibilitychange', hide); window.addEventListener('blur', stop); window.addEventListener('orientationchange', stop)
+    const map: Record<string, 'left' | 'right' | 'up' | 'down'> = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down' }
+    const jumpKeys = [' ', 'z', 'k'], hornKeys = ['x', 'l']
+    const down = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase()
+      if (k === 'escape' || k === 'p') { e.preventDefault(); pause(!pausedRef.current); return }
+      if (pausedRef.current) return
+      if (map[k]) { e.preventDefault(); keys.current[map[k]] = true }
+      if (jumpKeys.includes(k)) { e.preventDefault(); if (!e.repeat) { keys.current.jump = true; taps.current.jump = true } }
+      if (hornKeys.includes(k) && !e.repeat) { e.preventDefault(); taps.current.horns = true }
+    }
+    const up = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (map[k]) keys.current[map[k]] = false; if (jumpKeys.includes(k)) keys.current.jump = false }
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up)
+    return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', stop); window.removeEventListener('orientationchange', stop); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
+  }, [playing])
+
+  const start = () => {
+    window.clearTimeout(done.current)
+    sim.current = createGame(mode === 'reto' ? today() : (Math.random() * 2 ** 31) >>> 0, mode === 'reto' ? 0 : startAt)
+    release(); setResult(null); setHud(null); pausedRef.current = false; setPaused(false)
+    const l = sim.current.level; setStatus(`Pantalla ${l.number}: ${l.name}. ${l.brief}.`)
+    audio.current?.resume(); requestArcadeFullscreen(); setPlaying(true)
+  }
+  const leave = () => { window.clearTimeout(done.current); setPlaying(false); pause(false); release() }
+
+  const hold = (e: React.PointerEvent) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* Synthetic pointer. */ } audio.current?.resume() }
+  const steer = (e: React.PointerEvent) => {
+    if (pausedRef.current || !pad.current) return
+    const r = pad.current.getBoundingClientRect(), dx = (e.clientX - r.left - r.width / 2) / r.width, dy = (e.clientY - r.top - r.height / 2) / r.height, ax = Math.abs(dx), ay = Math.abs(dy), k = keys.current
+    const vertical = ay > 0.13 && ay > ax * 0.75, sideways = ax > 0.08 && ax > ay * 0.55
+    k.left = sideways && dx < 0; k.right = sideways && dx > 0; k.up = vertical && dy < 0; k.down = vertical && dy > 0
+    setDir([k.up && 'up', k.down && 'down', k.left && 'left', k.right && 'right'].filter(Boolean).join(' '))
+  }
+  const centre = () => { Object.assign(keys.current, { left: false, right: false, up: false, down: false }); setDir('') }
+  const letGo = () => { keys.current.jump = false }
+
+  if (!playing) {
+    const daily = records.daily?.day === today() ? records.daily.best : 0
+    const modes: LobbyMode[] = [
+      { id: 'casa', name: 'VOLVER A CASA', note: 'Fachada, patio y azotea. Al llegar, otra vuelta más rápida.', badge: '3 PANTALLAS', image: SCENE, stat: records.best ? num(records.best) : undefined },
+      { id: 'reto', name: 'RETO DEL DÍA', note: 'El mismo reparto para todo el mundo hoy.', badge: 'CAMBIA A LAS 00:00', image: SCENE, stat: daily ? num(daily) : undefined },
+    ]
+    return <ArcadeLobby title={GAME_TITLE} artTitle eyebrow="WiTzMi VUELVE A CASA" art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' ? 'reto' : 'casa'; setModeState(m); write(MODE, m) }}
+      summary={mode === 'reto' ? `Récord de hoy ${num(daily)}` : `Récord ${num(records.best)} · ${records.stars.reduce((a, b) => a + b, 0)}/9 estrellas`}
+      event={result ? <p className="butano-result" role="status">{result.record ? 'NUEVO RÉCORD · ' : 'WiTzMi · '}{num(result.score)} PUNTOS · VUELTA {result.loop + 1}, PANTALLA {result.stage}</p> : undefined}
+      onBack={onBack} action={{ label: result ? 'OTRA VEZ' : 'A CASA', hint: 'Práctica local, sin DANZPOINTS', onClick: start }}
+      settings={<div className="butano-settings">
+        <div className="butano-pick" role="group" aria-label="Empezar en">{ROUTE.map((l, i) => <button key={l.id} type="button" aria-pressed={startAt === i && mode !== 'reto'} disabled={mode === 'reto'} onClick={() => setStartAt(i)}><b>{l.number}</b><span>{l.name}</span><Stars n={records.stars[i] ?? 0}/></button>)}</div>
+        <label><input type="checkbox" checked={music} onChange={e => setMusic(e.target.checked)}/> Música (los lanzamientos caen a compás)</label>
+        <label><input type="checkbox" checked={tube} onChange={e => setTube(e.target.checked)}/> Efecto tele antigua</label>
+      </div>}
+      help={<>
+        <h2>SUBE. SALTA. NO TE DUERMAS.</h2>
+        <p>WiTzMi vuelve a casa a las siete, sin llaves, y el butanero reparte a lo bruto.</p>
+        <p><b>Cruceta</b> para andar y subir escaleras. <b>SALTAR</b>: mantén pulsado para llegar más alto. En una escalera, saltar te suelta.</p>
+        <p><b>Las bombonas</b> ruedan hasta la calle. Si una silba y parpadea, va a bajar por la próxima escalera.</p>
+        <p><b>Toldos y colchones</b> te lanzan al piso de arriba, pero acaban rotos.</p>
+        <p><b>La vecina</b> tira la zapatilla al círculo: no te quedes dentro. <b>A las palomas</b> se les puede saltar encima; <b>al gato</b>, no.</p>
+        <p><b>La fuente</b> te da {TUNING.water.toLocaleString('es-ES')} segundos de agua fresca: corres más y nada te para. También quita sueño.</p>
+        <p><b>CUERNOS</b> se carga saltando cosas y barre todo lo que tengas cerca.</p>
+        <p>Tres estrellas por pantalla: llegar, recuperar todos los objetos y que no te den.</p>
+        <details><summary>TECLADO</summary><small>Flechas o WASD · Espacio, Z o K saltar · X o L cuernos · P o Esc pausa.</small></details>
+      </>}/>
+  }
+
+  const level = ROUTE[hud?.stage ?? sim.current?.stage ?? 0], ready = (hud?.horns ?? 0) >= TUNING.hornsNeed, sleep = hud?.sleep ?? 1
+  return <section className="butano-game" aria-label={`Pantalla ${level.number}, ${level.name}`} data-phase={hud?.phase ?? 'intro'} data-stage={hud?.stage ?? 0} data-score={hud?.score ?? 0} data-hearts={hud?.hearts ?? TUNING.hearts}>
+    <header className="butano-top">
+      <button type="button" onClick={leave} aria-label="Salir al menú del juego"><i className="butano-arrow is-left"/></button>
+      <div className="butano-score"><small>WiTzMi</small><b>{digits(hud?.score ?? 0)}</b></div>
+      <div className="butano-score is-top"><small>MEJOR</small><b>{digits(Math.max(hud?.score ?? 0, mode === 'reto' ? records.daily?.day === today() ? records.daily.best : 0 : records.best))}</b></div>
+      <button type="button" onClick={() => pause(!paused)} aria-label={paused ? 'Seguir' : 'Pausa'}>{paused ? <i className="butano-arrow is-right"/> : <i className="butano-bars"/>}</button>
+    </header>
+    <div className="butano-hud">
+      <span className="butano-hearts" role="img" aria-label={`${hud?.hearts ?? 3} corazones`}>{[0, 1, 2].map(i => <Pixels key={i} grid={HEART} off={i >= (hud?.hearts ?? 3)}/>)}</span>
+      <span className={`butano-sleep${sleep < 0.28 ? ' is-low' : ''}`} role="img" aria-label={`Energía ${Math.round(sleep * 100)} %`}><small>SUEÑO</small><i>{Array.from({ length: 10 }, (_, i) => <b key={i} className={sleep * 10 > i ? 'is-on' : ''}/>)}</i></span>
+      <span className="butano-items"><small>{hud?.keys ? 'LLAVES' : 'COSAS'}</small> <b>{hud?.items ?? 0}/{hud?.total ?? level.items.length}</b></span>
+      {(hud?.mult ?? 1) > 1 && <em className="butano-mult">×{hud?.mult}</em>}
+    </div>
+    <p className="butano-sr" role="status" aria-live="polite">{status}</p>
+    <div className="butano-stage" ref={stage}>
+      <canvas ref={canvas} className="butano-canvas" role="img" aria-label={`${level.name}: pisos, escaleras y quien te lanza cosas desde arriba`}/>
+      {(hud?.phase ?? 'intro') === 'intro' && <div className="butano-card is-intro" key={`i${hud?.stage}-${hud?.loop}`} aria-hidden="true"><small>PANTALLA {level.number}{(hud?.loop ?? 0) > 0 && ` · VUELTA ${(hud?.loop ?? 0) + 1}`}</small><strong>{level.name}</strong><span>{level.brief}</span></div>}
+      {hud?.phase === 'clear' && <div className="butano-card" aria-hidden="true"><small>{hud.stage === ROUTE.length - 1 ? 'WiTzMi, POR FIN' : 'SUBE, WiTzMi'}</small><strong>{hud.stage === ROUTE.length - 1 ? '¡EN CASA!' : '¡BIEN!'}</strong><Stars n={hud.stars}/><span>+{num(hud.bonus)}</span></div>}
+      {hud?.phase === 'over' && <div className="butano-card is-over" aria-hidden="true"><small>HOY, AL PORTAL</small><strong>FIN</strong><span>{digits(hud.score)}</span></div>}
+    </div>
+    <div className="butano-controls">
+      <div ref={pad} className="butano-pad" data-dir={dir} role="group" aria-label="Cruceta: andar y subir escaleras" onPointerDown={e => { hold(e); steer(e) }} onPointerMove={e => { if (e.buttons || e.pointerType === 'touch') steer(e) }} onPointerUp={centre} onPointerCancel={centre} onLostPointerCapture={centre} onContextMenu={e => e.preventDefault()}>
+        <i className="butano-arrow is-up"/><i className="butano-arrow is-left"/><i className="butano-arrow is-right"/><i className="butano-arrow is-down"/><b className="butano-stick"/>
+      </div>
+      <div className="butano-actions">
+        <button type="button" className={`butano-horns${ready ? ' is-ready' : ''}`} aria-disabled={!ready} aria-label={ready ? 'Cuernos: listo' : `Cuernos: ${hud?.horns ?? 0} de ${TUNING.hornsNeed}`} style={{ ['--fill' as string]: (hud?.horns ?? 0) / TUNING.hornsNeed }} onPointerDown={e => { hold(e); if (!pausedRef.current) taps.current.horns = true }} onContextMenu={e => e.preventDefault()}><Pixels grid={HORNS}/></button>
+        <button type="button" className="butano-jump" onPointerDown={e => { hold(e); if (!pausedRef.current) { keys.current.jump = true; taps.current.jump = true } }} onPointerUp={letGo} onPointerCancel={letGo} onLostPointerCapture={letGo} onContextMenu={e => e.preventDefault()}>SALTAR</button>
+      </div>
+    </div>
+    {paused && <div className="butano-overlay" role="dialog" aria-modal="true" aria-label="Pausa"><div>
+      <small>PANTALLA {level.number} · {level.name}</small><h1>EN PAUSA</h1>
+      <button type="button" className="is-main" autoFocus onClick={() => { audio.current?.resume(); pause(false) }}>SEGUIR SUBIENDO</button>
+      <label><input type="checkbox" checked={music} onChange={e => setMusic(e.target.checked)}/> Música</label>
+      <label><input type="checkbox" checked={tube} onChange={e => setTube(e.target.checked)}/> Efecto tele antigua</label>
+      <button type="button" onClick={leave}>SALIR</button>
+    </div></div>}
+  </section>
+}
