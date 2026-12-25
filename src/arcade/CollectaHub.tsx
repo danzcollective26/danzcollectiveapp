@@ -123,10 +123,11 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
         <Chips label="Tiempo por ronda" options={[60_000, 90_000, 120_000].map(n => ({ value: n, name: `${n / 1000} s` }))} value={rules.roundMs} onChange={roundMs => setRules({ roundMs })}/>
         <Chips label="Mejoras" options={[{ value: 'all' as PowerupSet, name: 'TODAS' }, { value: 'classic' as PowerupSet, name: 'CLÁSICAS' }, { value: 'none' as PowerupSet, name: 'NINGUNA' }]} value={rules.powerups} onChange={powerups => setRules({ powerups })}/>
         <Chips label="Muerte súbita (últimos 15 s)" options={[{ value: true, name: 'SÍ' }, { value: false, name: 'NO' }]} value={rules.suddenDeath} onChange={suddenDeath => setRules({ suddenDeath })}/>
+        <Chips label="Ronda de oro tras un empate (25 s)" options={[{ value: true, name: 'SÍ' }, { value: false, name: 'NO' }]} value={rules.golden ?? true} onChange={golden => setRules({ golden })}/>
         <Chips label="Revancha desde la grada" options={[{ value: true, name: 'SÍ' }, { value: false, name: 'NO' }]} value={rules.revenge} onChange={revenge => setRules({ revenge })}/>
         {mode === 'solo' && <Chips label="Dificultad de la crew" options={BOT_LEVELS.map(b => ({ value: b.id, name: b.name }))} value={prefs.botLevel} onChange={setBot}/>}
         <Chips label="Sonido" options={[{ value: true, name: 'CON SONIDO' }, { value: false, name: 'SIN SONIDO' }]} value={sound} onChange={v => { setSoundState(v); saveSound(v) }}/><Chips label="Vibración" options={[{ value: true, name: 'CON VIBRACIÓN' }, { value: false, name: 'SIN VIBRACIÓN' }]} value={haptics} onChange={v => { setHapticsState(v); saveHaptics(v) }}/>
-        <button type="button" className="collecta-reset" onClick={() => setRules({ wins: 3, roundMs: 60_000, powerups: 'all', suddenDeath: true, revenge: true })}>VOLVER A LAS REGLAS DE COLLECTA</button>
+        <button type="button" className="collecta-reset" onClick={() => setRules({ wins: 3, roundMs: 60_000, powerups: 'all', suddenDeath: true, revenge: true, golden: true })}>VOLVER A LAS REGLAS DE COLLECTA</button>
       </div>)}
       {page_('look') && <div className="collecta-look">
       {style === '3d' && <CollectaCast cast={([0, 1] as const).map(id => ({ skin: look.skins[id], color: look.colors[id], dance: look.dance[id], mood: 'win' as const }))}/>}

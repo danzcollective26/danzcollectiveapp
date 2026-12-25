@@ -1,7 +1,7 @@
 /* C1 · per-mode entrance card and world backgrounds for DANZ Collecta. Visual only; click-through. */
 .mode-stinger{position:fixed;inset:0;z-index:1200;display:grid;place-content:center;justify-items:center;gap:10px;pointer-events:none;text-align:center;animation:mode-stinger 1.4s cubic-bezier(.2,.8,.2,1) both}
 .mode-stinger strong{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-size:clamp(40px,11vw,92px);line-height:.9;letter-spacing:.02em;padding:12px 22px;transform:rotate(-3deg)}
-.mode-stinger small{font-size:clamp(10px,2.6vw,14px);font-weight:900;letter-spacing:.16em}
+.mode-stinger small{padding:4px 10px;border-radius:4px;background:#0b0812d9;max-width:34ch;font-size:clamp(10px,2.6vw,14px);font-weight:900;letter-spacing:.16em}
 .mode-stinger-arena{background:linear-gradient(180deg,#06201ccc,#06201c00 70%)}
 .mode-stinger-arena strong{color:#0b1715;background:#d9ff6b;box-shadow:0 0 40px #1fe0c180}.mode-stinger-arena small{color:#1fe0c1}
 .mode-stinger-cpu{background:radial-gradient(circle,#4a0d0dcc,#1a050500 70%)}

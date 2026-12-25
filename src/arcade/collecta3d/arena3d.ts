@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { ARENA_COLS, ARENA_ROWS, BLAST_MS, CLOSING_TIMES, CURSE_NAMES, FUSE_MS, LIGHT_WARN, PICKUP_NAMES, REMOTE_MS, beltDirection, cellAt, doorClosed, hash, layoutOf, lightWarnings, onRing, type Arena, type Direction, type LayoutId, type PickupKind } from '../arena/engine'
 import { BOSSES, TRICK_COLORS, TRICK_SHOUT, TRICK_WARN, type TrickKind } from '../arena/boss'
 import { bodyOf, DEFAULT_LOOK, type BodyId, type CollectaLook, type CollectaSkin } from '../arena/crew'
+import { createTape, type Replay } from '../arena/replay'
 import { EVENT_TEXT, PICKUP_COLORS, STAGE_PALETTES } from '../arena/looks'
 import { canvasTexture, css, disposeTree, matrixAt, model, Sculpt, Stamp, type Model } from './kit'
 import { burstTexture, Decals, ringTexture, tileTexture } from './decals'
@@ -40,9 +41,11 @@ const lampModel = (): Model => model(new Sculpt().tube('#2a2636', .2, .44, 0, .3
 export function createArenaStage(parent: HTMLElement, read: () => Arena, advance: (delta: number) => void, ready: () => void, solo = false, look: CollectaLook = DEFAULT_LOOK, onTurn: (turned: boolean) => void = () => {}, lost: () => void = () => {}) {
   const COLORS: number[] = [...look.colors, ...SEAT_COLORS], SKINS: BodyId[] = [bodyOf(look, 0), bodyOf(look, 1), ...SEAT_SKINS], DANCE = [...look.dance, ...SEAT_DANCES]
   const seats = read().players.length
+  const tape = createTape()
+  let replay: (Replay & { born: number; told: boolean }) | null = null, open: { tiles: Arena['tiles'] | null; hx: number; hz: number } = { tiles: null, hx: 4.75, hz: 3.75 }
   let turned = false, yaw = 0, booted = false, finaleUntil = 0, lastEvent = 0, setKey = '', previous: Arena | null = null, tiles: Arena['tiles'] | null = null
   const stage = createStage(parent, MOODS[layoutOf(read().stage)], { w: ARENA_COLS, d: ARENA_ROWS }, {
-    frame, lost, idle: () => booted && read().phase !== 'playing' && performance.now() >= finaleUntil,
+    frame, lost, idle: () => booted && !replay && read().phase !== 'playing' && performance.now() >= finaleUntil,
     resized() {
       // The view only turns between plays, so a control never changes meaning under a thumb.
       if (read().phase === 'playing' && booted) return
@@ -147,10 +150,15 @@ export function createArenaStage(parent: HTMLElement, read: () => Arena, advance
   }
   function frame(now: number, dt: number) {
     advance(dt)
-    const state = read(), t = state.elapsed, playing = state.phase === 'playing'
+    const live = read()
+    if (live.phase === 'playing') { tape.record(live); replay = null }
+    if (replay && now - replay.born >= replay.ms) replay = null
+    const state = replay ? tape.at(replay, now - replay.born) : live, t = state.elapsed, playing = state.phase === 'playing'
     if (previous?.phase === 'playing' && (state.phase === 'round-over' || state.phase === 'match-over') && !reduced) finaleUntil = now + 1100
     if (playing && previous?.phase !== 'playing') finaleUntil = 0
-    dress(state); placeTiles(state); events(state)
+    dress(state); placeTiles(state)
+    if (!replay) events(state)
+    else if (!replay.told && t >= replay.fall) { replay.told = true; lastEvent = (live.nextEvent ?? 1) - 1; stage.shake(1.5); say('¡COBRADO!', 0xfff1c4, cellX(replay.cell), cellZ(replay.cell), true); stage.papers.burst(cellX(replay.cell), .7, cellZ(replay.cell), 16, 2.6, .27, [0xffffff]) }
     const over = state.phase === 'round-over' || state.phase === 'match-over', win = over && typeof state.winner === 'number' ? state.winner : -1
     const wave = reduced ? .5 : .5 + .5 * Math.sin(now / 90)
 
@@ -259,15 +267,31 @@ export function createArenaStage(parent: HTMLElement, read: () => Arena, advance
     belts.end(); marks.end(); rings.end(); bursts.end(); glowPads.end()
     venue!.tick(now, Math.min(1, t / 60_000) * .6 + (over ? .4 : 0))
 
+    // The frame closes in with the cleaning crew: ring by ring, only the floor that is still open.
+    if (open.tiles !== state.tiles) {
+      let hx = 1.2, hz = 1.2
+      state.tiles.forEach((tile, cell) => { const x = cell % ARENA_COLS, y = Math.floor(cell / ARENA_COLS); if (tile !== 3 && !onRing(x, y)) { hx = Math.max(hx, Math.abs(px(x)) + .75); hz = Math.max(hz, Math.abs(pz(y)) + .75) } })
+      open = { tiles: state.tiles, hx, hz }
+    }
+    const tight = open.hx < 4.7 || open.hz < 3.7
     const ghost = state.players.some(p => p.ghost), star = win >= 0 && now < finaleUntil ? people[win] : null
     const chief = now < presentUntil ? people[1] : null
-    const shot: Shot = chief ? { box: { x: px(chief.x), z: pz(chief.y), hx: 1.5, hz: 1.5 }, tilt: .95, headroom: 1.5 } : star ? { box: { x: px(star.x), z: pz(star.y), hx: 1.7, hz: 1.7 }, tilt: .85, headroom: 1.3 }
-      : { box: { x: 0, z: 0, hx: ghost ? 5.5 : 4.75, hz: ghost ? 4.5 : 3.75 }, tilt: solo ? .56 : .42, headroom: turned ? .5 : 1.05, ...(solo && !ghost ? { zoom: 1.22, follow: { x: px(people[0].x), z: pz(people[0].y) } } : {}) }
+    const shot: Shot = replay ? { box: { x: cellX(replay.cell) * .85, z: cellZ(replay.cell) * .85, hx: 2.3, hz: 2.3 }, tilt: .75, headroom: 1.2 } : chief ? { box: { x: px(chief.x), z: pz(chief.y), hx: 1.5, hz: 1.5 }, tilt: .95, headroom: 1.5 } : star ? { box: { x: px(star.x), z: pz(star.y), hx: 1.7, hz: 1.7 }, tilt: .85, headroom: 1.3 }
+      : { box: { x: 0, z: 0, hx: ghost ? 5.5 : open.hx, hz: ghost ? 4.5 : open.hz }, tilt: solo ? .56 : .42, headroom: turned ? .5 : 1.05, ...(solo && !ghost && !tight ? { zoom: 1.22, follow: { x: px(people[0].x), z: pz(people[0].y) } } : {}) }
     stage.setShot(shot); previous = state
     if (!booted) { booted = true; queueMicrotask(ready) }
   }
   try { stage.start() } catch (error) { stage.destroy(); throw error }
-  return { wake: stage.wake, /** Close-up of the boss before the clock starts. */ present(ms: number) { presentUntil = performance.now() + ms; stage.snap() }, destroy() {
+  return { wake: stage.wake,
+    replay() {
+      if (reduced) return 0
+      tape.record(read()); const cut = tape.cut()
+      if (!cut) return 0
+      replay = { ...cut, born: performance.now(), told: false }; tiles = null; previous = null; people.forEach((p, id) => { const at = tape.at(cut, 0).players[id]; p.gone = 0; p.x = at.x; p.y = at.y }); stage.snap()
+      return cut.ms
+    },
+    skip() { replay = null; stage.snap() },
+    /** Close-up of the boss before the clock starts. */ present(ms: number) { presentUntil = performance.now() + ms; stage.snap() }, destroy() {
     // Shared looks that may not be hanging from the scene at this moment.
     for (const t of tokens.values()) { t.body.geometry.dispose(); t.body.hull.dispose(); t.icon.dispose() }
     for (const m of discLooks) { m.geometry.dispose(); m.hull.dispose() }

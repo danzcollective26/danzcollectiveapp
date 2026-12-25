@@ -26,6 +26,7 @@ export function parseRules(raw: unknown): ArenaRules {
     roundMs: [60_000, 90_000, 120_000].includes(Number(data.roundMs)) ? Number(data.roundMs) : DEFAULT_RULES.roundMs,
     suddenDeath: typeof data.suddenDeath === 'boolean' ? data.suddenDeath : DEFAULT_RULES.suddenDeath,
     revenge: typeof data.revenge === 'boolean' ? data.revenge : DEFAULT_RULES.revenge,
+    golden: typeof data.golden === 'boolean' ? data.golden : DEFAULT_RULES.golden,
     powerups: data.powerups === 'classic' || data.powerups === 'none' || data.powerups === 'all' ? data.powerups : DEFAULT_RULES.powerups,
   }
 }

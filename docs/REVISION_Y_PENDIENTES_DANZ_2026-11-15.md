@@ -959,6 +959,8 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 - **Jefes de Turno de noche (24/12):** cinco cuerpos 3D, entrada con primer plano y un truco propio cada uno, siempre con 1,3 s de aviso en el suelo: Paco (catenaria), La Carretillera (barre tu fila), El Barman (copas que invierten los mandos), La Road Manager (dos discos a tu lado) y El Promotor (todos). También en arcade retro, con dibujo plano. Código en `arena/boss.ts`.
 - **Corregido con los jefes:** la crew difícil se dejaba encerrar en Almacén en la primera jugada; y la noche elegida podía perderse al abrir la partida, que empezaba como partida libre.
 - **Comprobado:** lógica 551/551 y Collecta 96/96 en navegador emulado. La dificultad solo se ha medido con máquinas, no con personas.
+- **Finales de ronda (25/12, pedido por el propietario):** tras un empate llega una ronda de oro de 25 s, sin cajas ni revancha y con la limpieza desde los 10 s (se puede quitar en Reglas); la cámara 3D se cierra con cada anillo de limpieza; y la última caída se repite a cámara lenta con botón SALTAR (no sale con movimiento reducido ni en arcade retro). Código en `arena/replay.ts` y `goldenRound` del motor.
+- **Comprobado (25/12):** lógica 558/558 y Collecta 99/99 en navegador emulado. En simulación la ronda de oro se resuelve casi siempre; en Cabina DJ empató la mitad entre máquinas y se repetiría.
 
 ## DANZPORTER ronda 16, 20/12
 

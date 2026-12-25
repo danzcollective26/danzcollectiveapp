@@ -3,7 +3,7 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import GameSurface from '../GameSurface'
 import ModeStinger from '../ModeStinger'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { actArena, actionLabel, createArena, layoutOf, pauseArena, placeBomb, startArena, stepArena, suddenStart, CURSE_NAMES, type Arena, type Direction, type PlayerId } from './engine'
+import { actArena, actionLabel, createArena, layoutOf, pauseArena, placeBomb, startArena, stepArena, roundMsOf, suddenStart, CURSE_NAMES, type Arena, type Direction, type PlayerId } from './engine'
 import { lookWithBoss, readLook, type CollectaLook } from './crew'
 import { BOSSES, withBoss } from './boss'
 import { createCollectaAudio } from './collectaAudio'
@@ -36,11 +36,13 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   const coach = useRef(setup.tutorial && !coachDone() ? 0 : -1), [coachStep, setCoachStep] = useState(coach.current)
   useEffect(() => { if (coachStep !== COACH_STEPS.length - 1) return; const t = window.setTimeout(() => setCoachStep(-1), 4000); return () => window.clearTimeout(t) }, [coachStep])
   const [result, setResult] = useState<{ stars: number; note: string; share?: string } | null>(null)
-  const [finale, setFinale] = useState(false)
+  const [finale, setFinale] = useState(false), [replaying, setReplaying] = useState(false), finaleTimers = useRef<number[]>([])
+  const endFinale = () => { finaleTimers.current.forEach(clearTimeout); finaleTimers.current = []; setReplaying(false); setFinale(false) }
+  useEffect(() => () => finaleTimers.current.forEach(clearTimeout), [])
   // The boss walks in for a moment on the first round; the clock and the controls wait.
   const entrance = useRef(0)
   const totalMs = useRef(0)
-  const roundMs = setup.rules.roundMs, winsNeeded = setup.rules.wins
+  const winsNeeded = setup.rules.wins
   // One brain per automatic seat: the crew in solo, and extra seats in a crowd of 3 or 4.
   const brains = useRef([0, 1, 2, 3].map(() => createArenaBot(setup.botLevel)))
   const seats = setup.rules.players ?? 2
@@ -69,7 +71,7 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
     if (a) {
       const start = suddenStart(next)
       a.setTheme(layoutOf(next.stage))
-      a.setIntensity(Number.isFinite(start) ? (next.elapsed - start + 10_000) / 25_000 : (next.elapsed - (roundMs - 15_000)) / 15_000)
+      a.setIntensity(Number.isFinite(start) ? (next.elapsed - start + 10_000) / 25_000 : (next.elapsed - (roundMsOf(next) - 15_000)) / 15_000)
       if (next.bombs.length > previous.bombs.length) a.sfx('drop')
       if (next.blasts.length > previous.blasts.filter(b => b.until > next.elapsed).length) a.sfx('blast')
       for (const e of next.events ?? []) {
@@ -82,7 +84,10 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
     if (previous.phase === 'playing' && next.phase !== 'playing' && next.phase !== 'paused') {
       a?.stop(); if (next.winner === 0 || (!solo && next.winner === 1)) a?.sfx('win')
       totalMs.current += next.elapsed
-      setFinale(true); window.setTimeout(() => setFinale(false), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1100)
+      endFinale()
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches, replay = still ? 0 : renderer.current?.replay?.() ?? 0
+      setFinale(true); setReplaying(replay > 0)
+      finaleTimers.current = [window.setTimeout(() => setReplaying(false), replay), window.setTimeout(endFinale, still ? 0 : replay + 1100)]
       if (next.phase === 'match-over' && setup.kind === 'campaign' && setup.levelId) {
         const stars = starsFor(next, setup.crateGoal); saveCampaignResult(setup.levelId, stars); recordCampaignTry(setup.levelId, stars > 0)
         setResult({ stars, note: stars ? `NOCHE SUPERADA · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : 'LA CREW GANA ESTA NOCHE · INTÉNTALO OTRA VEZ' })
@@ -210,10 +215,11 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   const release = (event: PointerEvent<HTMLButtonElement>) => { pointers.current.delete(event.pointerId) }
   const active = hud.phase === 'playing'
   const over = hud.phase === 'round-over' || hud.phase === 'match-over'
+  const roundMs = roundMsOf(hud), golden = Boolean(hud.golden)
   // A1: closing-time lights over the last 15 s of a round. Visual only — rules and timing are untouched.
   const closing = active ? Math.max(0, Math.min(1, (hud.elapsed - (roundMs - 15_000)) / 15_000)) : 0
   const closingLeft = Math.max(0, Math.ceil((roundMs - hud.elapsed) / 1000))
-  const sudden = setup.rules.suddenDeath
+  const sudden = golden || setup.rules.suddenDeath
   const stage = hud.stage
   const status = (id: PlayerId) => { const p = hud.players[id]; return p.ghost ? `GRADA ${Math.max(0, Math.ceil(((p.ghostUntil ?? 0) - hud.elapsed) / 1000))}s` : p.curse ? 'RESACA' : id === 0 ? 'CONTROL' : solo ? (setup.boss ? 'JEFE' : 'LA CREW') : 'LA CREW' }
   const crowdWin = typeof hud.winner === 'number' && hud.winner >= 2 ? `LA CREW ${hud.winner + 1} SE LO LLEVA.` : ''
@@ -228,15 +234,16 @@ export default function ArenaDuel({ onBack, controls = DEFAULT_COLLECTA_CONTROLS
   </div></div></section>
 
   return <section ref={panel} tabIndex={-1} className={`arena-game${solo ? ' arena-solo' : ''}`} aria-label={solo ? 'Arena DANZ, contra la máquina' : 'Arena DANZ, duelo local'} data-opponent={opponent} data-view={landscape ? 'landscape' : 'portrait'} data-turned={turned || undefined} data-phase={hud.phase} data-p1={`${hud.players[0].x},${hud.players[0].y}`} data-p2={`${hud.players[1].x},${hud.players[1].y}`} data-bombs={hud.bombs.length} data-elapsed={Math.floor(hud.elapsed)} data-round={hud.round} data-boss={setup.boss}>
-    <ModeStinger low={Boolean(setup.boss) && hud.round === 1} mode={solo ? 'cpu' : 'arena'} phase={hud.phase} round={hud.round} title={setup.boss && hud.round === 1 ? BOSSES[setup.boss].name : stage?.name} sub={setup.boss && hud.round === 1 ? BOSSES[setup.boss].note : stage ? `${stage.tagline}${sudden ? ' · LIMPIEZA A LOS ' + Math.round((roundMs - 15_000) / 1000) + ' s' : ''}` : undefined}/>
+    <ModeStinger low={Boolean(setup.boss) && hud.round === 1} mode={solo ? 'cpu' : 'arena'} phase={hud.phase} round={hud.round} title={golden ? 'RONDA DE ORO' : setup.boss && hud.round === 1 ? BOSSES[setup.boss].name : stage?.name} sub={golden ? 'SIN CAJAS NI REVANCHA · QUIEN QUEDE EN PIE SE LO LLEVA' : setup.boss && hud.round === 1 ? BOSSES[setup.boss].note : stage ? `${stage.tagline}${sudden ? ' · LIMPIEZA A LOS ' + Math.round((roundMs - 15_000) / 1000) + ' s' : ''}` : undefined}/>
     <header className="arena-top" aria-hidden={!active}><button type="button" onClick={exit} aria-label="Salir de Arena DANZ">← MODOS</button><div><strong>COLLECTA <em>{solo ? 'SOLO' : 'ARENA'}</em></strong><span>{stage ? stage.name : solo ? 'ÚLTIMO TURNO · CREW AUTOMÁTICA' : 'CIERRE DE PISTA · EL ÚLTIMO TURNO'}{setup.kind === 'campaign' ? ' · TURNO DE NOCHE' : setup.kind === 'daily' ? ' · RETO DIARIO' : ''}</span></div><button type="button" disabled={!active && hud.phase !== 'paused'} onClick={() => active ? pause() : play()}>{hud.phase === 'paused' ? 'REANUDAR' : 'PAUSAR'}</button></header>
-    <div className="arena-round"><span>RONDA {hud.round.toString().padStart(2, '0')}</span><strong aria-label="Tiempo de la ronda">{Math.max(0, Math.ceil((roundMs - hud.elapsed) / 1000))}<small>s</small></strong><span>{seats > 2 ? <span aria-label="Victorias de la crew en las plazas extra">{hud.scores.slice(solo ? 1 : 2).map((n, i) => `C${(solo ? 2 : 3) + i} ${n}`).join(' · ')}/{winsNeeded}</span> : solo ? <span aria-label="Victorias de la crew automática">CREW {hud.scores[1]}/{winsNeeded}</span> : `PRIMERO EN GANAR ${winsNeeded}`}</span></div>
-    <div className="arena-layout versus-layout" aria-hidden={!active}>{controller(0)}<GameSurface ratio={11/9} enabled={false} className="arena-board-wrap versus-board"><div className="arena-board" ref={host} role="img" aria-label="Pista de Arena DANZ con dos jugadores, altavoces y cajas destructibles" data-ready={ready}/>
+    <div className="arena-round"><span>{golden ? 'RONDA DE ORO' : `RONDA ${hud.round.toString().padStart(2, '0')}`}</span><strong aria-label="Tiempo de la ronda">{Math.max(0, Math.ceil((roundMs - hud.elapsed) / 1000))}<small>s</small></strong><span>{seats > 2 ? <span aria-label="Victorias de la crew en las plazas extra">{hud.scores.slice(solo ? 1 : 2).map((n, i) => `C${(solo ? 2 : 3) + i} ${n}`).join(' · ')}/{winsNeeded}</span> : solo ? <span aria-label="Victorias de la crew automática">CREW {hud.scores[1]}/{winsNeeded}</span> : `PRIMERO EN GANAR ${winsNeeded}`}</span></div>
+    <div className="arena-layout versus-layout" aria-hidden={!active && !replaying}>{controller(0)}<GameSurface ratio={11/9} enabled={false} className="arena-board-wrap versus-board"><div className="arena-board" ref={host} role="img" aria-label="Pista de Arena DANZ con dos jugadores, altavoces y cajas destructibles" data-ready={ready}/>
       {closing > 0 && <div className="arena-closing" aria-hidden="true" data-final={closingLeft <= 5 || undefined} data-sudden={sudden || undefined} style={{ '--closing': closing } as CSSProperties}><span>{sudden ? `LIMPIEZA CIERRA LA PISTA · ${closingLeft}` : closingLeft <= 5 ? `SEGURIDAD APAGA LAS LUCES · ${closingLeft}` : 'ÚLTIMOS 15 s · CIERRE DE PISTA'}</span></div>}
 
+      {replaying && <button type="button" className="arena-replay" onClick={() => { renderer.current?.skip?.(); endFinale() }}><b>REPETICIÓN</b> SALTAR</button>}
       {coachStep >= 0 && active && <div className="arena-coach" role="status" aria-live="polite"><small>PRIMERA NOCHE · {Math.min(coachStep + 1, COACH_STEPS.length)}/{COACH_STEPS.length}</small><b>{COACH_STEPS[Math.min(coachStep, COACH_STEPS.length - 1)]}</b></div>}
     </GameSurface>{!solo && controller(1)}</div>
-    <footer className="arena-note">{solo ? 'PRÁCTICA LOCAL · RIVAL AUTOMÁTICO' : 'PRÁCTICA LOCAL'} <span>{setup.rules.powerups === 'all' ? 'Mejoras: alcance, disco, zapatillas, patada, guante, mando y resaca' : 'Disco de aviso: 1,9 s · + alcance / ◉ disco extra'}{setup.rules.revenge ? ' · Si caes, venganza desde la grada' : ''}</span></footer>
-    {(error||(!active&&!finale))&&<CollectaMatchMenu game="arena" look={look} winner={over ? hud.winner : null} wins={winsNeeded} title={setup.kind !== 'free' && hud.phase === 'ready' ? setup.title ?? title : title} phase={hud.phase} solo={solo} stats={hud.phase === 'match-over' ? hud.stats : undefined} result={result?.note} share={result?.share} objective={hud.phase === 'ready' ? setup.objective : undefined} stage={hud.phase === 'ready' || over ? stage?.name : undefined} score={`P1 ${hud.scores[0]} · ${hud.scores[1]} ${solo?'CREW':'P2'}`} disabled={!error&&!ready} error={error} onBack={exit} onPlay={error?()=>setRetry(n=>n+1):play} action={error?'VOLVER A CARGAR':!ready?'ABRIENDO LA PISTA…':hud.phase==='paused'?solo?'SEGUIR EL TURNO':'SEGUIR EL DUELO':hud.phase==='match-over'?(setup.kind==='campaign'&&result?.stars?'REPETIR LA NOCHE':'REVANCHA'):over?'SIGUIENTE RONDA':solo?'EMPEZAR TURNO':'EMPEZAR DUELO'}/>}
+    <footer className="arena-note">{solo ? 'PRÁCTICA LOCAL · RIVAL AUTOMÁTICO' : 'PRÁCTICA LOCAL'} <span>{setup.rules.powerups === 'all' ? 'Mejoras: alcance, disco, zapatillas, patada, guante, mando y resaca' : 'Disco de aviso: 1,9 s · + alcance / ◉ disco extra'}{setup.rules.revenge && !golden ? ' · Si caes, venganza desde la grada' : ''}</span></footer>
+    {(error||(!active&&!finale))&&<CollectaMatchMenu game="arena" look={look} winner={over ? hud.winner : null} wins={winsNeeded} title={setup.kind !== 'free' && hud.phase === 'ready' ? setup.title ?? title : title} phase={hud.phase} solo={solo} stats={hud.phase === 'match-over' ? hud.stats : undefined} result={result?.note} share={result?.share} objective={hud.phase === 'ready' ? setup.objective : undefined} stage={hud.phase === 'ready' || over ? stage?.name : undefined} score={`P1 ${hud.scores[0]} · ${hud.scores[1]} ${solo?'CREW':'P2'}`} disabled={!error&&!ready} error={error} onBack={exit} onPlay={error?()=>setRetry(n=>n+1):play} action={error?'VOLVER A CARGAR':!ready?'ABRIENDO LA PISTA…':hud.phase==='paused'?solo?'SEGUIR EL TURNO':'SEGUIR EL DUELO':hud.phase==='match-over'?(setup.kind==='campaign'&&result?.stars?'REPETIR LA NOCHE':'REVANCHA'):over?(hud.winner==='draw'&&setup.rules.golden?'RONDA DE ORO':'SIGUIENTE RONDA'):solo?'EMPEZAR TURNO':'EMPEZAR DUELO'}/>}
   </section>
 }

@@ -39,7 +39,7 @@ export type LayoutId = Exclude<StageId, 'custom'>
 export type StageDef = { id: StageId; name: string; tagline: string; crates: number; mechanics: Mechanic[]; layout?: LayoutId }
 export type Feature = null | { kind: 'belt'; dir: Direction; ring?: boolean } | { kind: 'ice' } | { kind: 'tele'; to: number } | { kind: 'door'; group: 0 | 1 }
 export type PowerupSet = 'classic' | 'all' | 'none'
-export type ArenaRules = { players?: 2 | 3 | 4; stage: StageId | 'rotation'; custom?: StageDef; banned?: [StageId | null, StageId | null]; wins: number; roundMs: number; suddenDeath: boolean; revenge: boolean; powerups: PowerupSet }
+export type ArenaRules = { players?: 2 | 3 | 4; stage: StageId | 'rotation'; custom?: StageDef; banned?: [StageId | null, StageId | null]; wins: number; roundMs: number; suddenDeath: boolean; revenge: boolean; powerups: PowerupSet; /** After a draw, the next round is a short golden one. */ golden?: boolean }
 export type PlayerStats = { discs: number; crates: number; pickups: number; chain: number; revenges: number }
 export type ArenaEventKind = 'pickup' | 'death' | 'ghost' | 'revive' | 'tele' | 'throw' | 'kick' | 'light' | 'closing' | 'curse' | 'detonate' | 'trick' | 'strike'
 export type ArenaEvent = { id: number; kind: ArenaEventKind; at: number; cell: number; player?: PlayerId; detail?: string }
@@ -49,13 +49,15 @@ export type Arena = {
   pickups: Pickup[]; winner: PlayerId | 'draw' | null; nextBomb: number
   rules?: ArenaRules; stage?: StageDef; features?: Feature[]; stats?: PlayerStats[]
   events?: ArenaEvent[]; nextEvent?: number; boss?: BossState
+  /** Golden round: the rules of the match, to go back to when it ends. */
+  golden?: ArenaRules
 }
 export type ArenaInput = (Direction | null)[]
 
 /** Exactly the original duel: fixed club, two upgrades, no sudden death and no revenge. */
 export const CLASSIC_RULES: ArenaRules = { stage: 'club', wins: 3, roundMs: ROUND_MS, suddenDeath: false, revenge: false, powerups: 'classic' }
 /** Collecta 2.0 defaults offered by the menu. */
-export const DEFAULT_RULES: ArenaRules = { stage: 'rotation', wins: 3, roundMs: ROUND_MS, suddenDeath: true, revenge: true, powerups: 'all' }
+export const DEFAULT_RULES: ArenaRules = { stage: 'rotation', wins: 3, roundMs: ROUND_MS, suddenDeath: true, revenge: true, powerups: 'all', golden: true }
 
 export const STAGES: readonly StageDef[] = [
   { id: 'club', name: 'PISTA PRINCIPAL', tagline: 'El clásico: rejilla de altavoces y flightcases.', crates: 4, mechanics: [] },
@@ -154,9 +156,17 @@ export function createArena(seed = 1, round = 1, scores: number[] = [0, 0], rule
   }
 }
 
+/** Ronda de oro: open floor, everyone armed alike, no second chances, and the cleaning crew is in after 10 s. */
+export const GOLDEN_MS = 25_000
+function goldenRound(state: Arena, rules: ArenaRules): Arena {
+  const next = createArena(state.seed, state.round + 1, state.scores, { ...rules, roundMs: GOLDEN_MS, suddenDeath: true, revenge: false }, state.stats)
+  return { ...next, golden: rules, tiles: next.tiles.map(t => t === 2 ? 0 : t), players: next.players.map(p => ({ ...p, range: 3, speed: 1 })) }
+}
+
 export function startArena(state: Arena): Arena {
   if (state.phase === 'playing') return state
-  const rules = rulesOf(state)
+  const rules = state.golden ?? rulesOf(state)
+  if (state.phase === 'round-over' && state.winner === 'draw' && rules.golden) return { ...goldenRound(state, rules), phase: 'playing' }
   if (state.phase === 'match-over') return { ...createArena(state.seed + 1, 1, [], rules), phase: 'playing' }
   if (state.phase === 'round-over') return { ...createArena(state.seed, state.round + 1, state.scores, rules, state.stats), phase: 'playing' }
   return { ...state, phase: 'playing' }
