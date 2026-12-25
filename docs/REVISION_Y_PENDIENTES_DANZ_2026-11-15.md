@@ -971,3 +971,17 @@ Segunda ronda en la misma rama y el mismo PR 171, pedida tras ver LA FUGA («el 
 - **Diseño de juego:** atajos con riesgo en cada circuito y un reto semanal con el mismo circuito para todos.
 - **Rendimiento:** medir FPS en dos o tres teléfonos reales antes de añadir más detalle.
 - **Comunidad:** carrera en línea contra fantasmas de otros socios y, si se aprueba, DANZPOINTS con validación en servidor.
+
+## DROP DEFENSE · tablero 3D, nivel 4 y AFTER HOURS, 24/12
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| DD30 | Rehacer DROP DEFENSE con el aspecto 3D de LA FUGA (petición del 24/12) | Implementado y probado en navegador; pendiente de prueba en móvil físico y aprobación. |
+| DD31 | Conservar lo anterior como modo arcade retro | El tablero de sprites sigue entero: **ARCADE RETRO**, en CAMBIAR y en la pausa. |
+| DD32 | Nivel 4 y noche sin fin | **CABEZA DE CARTEL** (nivel 4, pide 6 defensas en pista) y **AFTER HOURS** al salvar una noche. |
+
+- **Código:** modelos en `src/arcade/drop/models3d.ts`, escena en `stage3d.ts`, capa táctil en `Board3D.tsx`. Las reglas siguen en `engine.ts`; noches, estrellas y récords no cambian.
+- **Iconos y portada del menú:** `public/arcade/drop/3d/`, generados con `scripts/drop-art/icons3d.mjs` desde los mismos modelos.
+- **Equilibrio simulado:** dos torres pierden EL CLUB y LA NAVE aunque se mejoren todo lo posible; el AFTER acaba entre las oleadas 11 y 22 según noche y defensa.
+- **Sin WebGL** se abre solo el tablero retro.
+- **Hugging Face:** no se consultó; no se generó ninguna imagen con modelos.
