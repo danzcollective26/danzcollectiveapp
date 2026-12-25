@@ -202,7 +202,7 @@ export function createChaseRenderer(parent: HTMLElement, read: () => Chase, adva
           g.lineStyle(2,0x75654b).lineBetween(rx-9,ry-10,rx+9,ry-10).lineBetween(rx-9,ry-4,rx+5,ry-4).lineBetween(rx-9,ry+2,rx+7,ry+2)
           g.lineStyle(2,0xa86a42).strokeRect(rx-9,ry+8,18,6)
         }
-        const label = `P${id+1} · ${s.config?.mode === 'hot' ? (id === s.hunter ? 'LLEVA EL MARRÓN' : 'HUYE') : id === s.hunter ? 'COBRA' : 'SE ESCAQUEA'}`
+        const label = `${id === 1 && s.config?.cpu ? 'CREW' : `P${id+1}`} · ${s.config?.mode === 'hot' ? (id === s.hunter ? 'LLEVA EL MARRÓN' : 'HUYE') : id === s.hunter ? 'COBRA' : 'SE ESCAQUEA'}`
         if (this.labels[id].text !== label) this.labels[id].setText(label)
         this.labels[id].setPosition(Math.min(W-80,Math.max(80,p.x)), Math.max(32,p.y-48-bob))
       })

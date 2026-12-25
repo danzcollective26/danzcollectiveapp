@@ -1,3 +1,5 @@
+import type { BotLevel } from '../arena/bot.ts'
+
 export const CHASE_WIDTH = 880
 export const CHASE_HEIGHT = 600
 export const CHASE_RADIUS = 24
@@ -11,7 +13,7 @@ export type ChasePlayer = Vector & { score: number; dashUntil: number; dashReady
 /** Collecta 2.0: map, rules variant and items. The classic club with plain tag stays the default. */
 export type ChaseMapId = 'club' | 'ropero' | 'cocina' | 'parking'
 export type ChaseMode = 'tag' | 'hot'
-export type ChaseConfig = { map: ChaseMapId; mode: ChaseMode; items: boolean; bestOf?: 1 | 3 }
+export type ChaseConfig = { map: ChaseMapId; mode: ChaseMode; items: boolean; bestOf?: 1 | 3; /** Against the machine: P2 is automatic. */ cpu?: BotLevel }
 export type ChaseItemKind = 'cono' | 'vip' | 'foco'
 export type ChaseItem = Vector & { id: number; kind: ChaseItemKind }
 export type Cone = Vector & { until: number }
@@ -25,6 +27,8 @@ export type Chase = {
   tags: number; lastTagAt: number; lastCatcher: PlayerId | null; winner: PlayerId | 'draw' | null
   /** Best of 3: rounds won so far, whether the series is decided, and who lost the last round (catch-up). */
   series?: [number, number]; seriesOver?: boolean; comeback?: PlayerId | null; seriesRound?: number
+  /** Against the machine, plain tag: how long each side has held the invoice. Holding it less wins. */
+  held?: [number, number]
   config?: ChaseConfig; items?: ChaseItem[]; cones?: Cone[]; nextItem?: number; hotUntil?: number; booms?: number; lastBoomAt?: number; events?: ChaseEvent[]; nextEvent?: number
 }
 export type Obstacle = { x: number; y: number; w: number; h: number; kind: 'booth' | 'speaker' | 'rack' | 'counter' | 'column' | 'door' | 'car'; door?: 0 | 1 }
@@ -89,7 +93,7 @@ export function createChase(match = 1, config?: ChaseConfig): Chase {
   const player = (x: number, facing: number): ChasePlayer => ({ x, y: 300, score: 0, dashUntil: 0, dashReadyAt: 0, facing: { x: facing, y: 0 }, moving: false })
   const base: Chase = { phase: 'ready', elapsed: 0, match, players: [player(110, 1), player(770, -1)], hunter: match % 2 ? 0 : 1, protectedUntil: 0, tags: 0, lastTagAt: -9999, lastCatcher: null, winner: null }
   if (!config) return base
-  return { ...base, config, items: [], cones: [], nextItem: 1, hotUntil: config.mode === 'hot' ? hotFuse(match, 0) : undefined, booms: 0, lastBoomAt: -9999, events: [], nextEvent: 1, ...(config.bestOf === 3 ? { series: [0, 0] as [number, number], seriesRound: 1 } : {}) }
+  return { ...base, config, items: [], cones: [], nextItem: 1, hotUntil: config.mode === 'hot' ? hotFuse(match, 0) : undefined, booms: 0, lastBoomAt: -9999, events: [], nextEvent: 1, ...(config.cpu && config.mode === 'tag' ? { held: [0, 0] as [number, number] } : {}), ...(config.bestOf === 3 ? { series: [0, 0] as [number, number], seriesRound: 1 } : {}) }
 }
 export const COMEBACK_COOLDOWN = 1800
 export const SERIES_MAX_ROUNDS = 5
@@ -115,6 +119,7 @@ export function stepChase(previous: Chase, input: [Vector, Vector], delta: numbe
   const state: Chase = { ...previous, players: previous.players.map(p => ({ ...p, facing: { ...p.facing } })) as Chase['players'] }
   const config = configOf(state), map = chaseMapOf(state), hot = config.mode === 'hot'
   if (state.items) state.items = [...state.items]
+  if (state.held) state.held = [...state.held]
   if (state.cones) state.cones = state.cones.filter(c => c.until > state.elapsed)
   if (state.events) state.events = state.events.filter(e => e.at > state.elapsed - 2000)
   const push = (e: Omit<ChaseEvent, 'id'>) => { if (state.events) { state.events.push({ ...e, id: state.nextEvent ?? 1 }); state.nextEvent = (state.nextEvent ?? 1) + 1 } }
@@ -123,6 +128,7 @@ export function stepChase(previous: Chase, input: [Vector, Vector], delta: numbe
     const dt = Math.min(8, end - state.elapsed, ...state.players.filter(p => p.dashUntil > state.elapsed).map(p => p.dashUntil - state.elapsed))
     const before = state.elapsed
     state.elapsed += dt
+    if (state.held) state.held[state.hunter] += dt
     const solids = state.config ? chaseSolids(state, state.elapsed) : CHASE_OBSTACLES
     for (const id of [0, 1] as const) {
       const p = state.players[id], direction = intent[id]
@@ -185,7 +191,9 @@ export function stepChase(previous: Chase, input: [Vector, Vector], delta: numbe
   }
   if (state.phase === 'playing' && state.elapsed >= CHASE_DURATION) {
     state.phase = 'over'
-    state.winner = state.players[0].score === state.players[1].score ? 'draw' : state.players[0].score > state.players[1].score ? 0 : 1
+    // Roles swap on every capture, so captures alone end level: against the machine the clock decides.
+    if (state.held) state.winner = state.held[0] === state.held[1] ? 'draw' : state.held[0] < state.held[1] ? 0 : 1
+    else state.winner = state.players[0].score === state.players[1].score ? 'draw' : state.players[0].score > state.players[1].score ? 0 : 1
   }
   if ((state.phase as Chase['phase']) === 'over' && state.config?.bestOf === 3) {
     const series: [number, number] = [...(state.series ?? [0, 0])]

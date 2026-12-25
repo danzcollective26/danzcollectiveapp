@@ -140,7 +140,7 @@ export const DEFAULT_CHASE: ChaseConfig = { map: 'club', mode: 'tag', items: tru
 export function readChasePrefs(): ChaseConfig {
   try {
     const data = JSON.parse(store.get(CHASE_KEY) ?? 'null')
-    return { map: ['club', 'ropero', 'cocina', 'parking'].includes(data?.map) ? data.map : 'club', mode: data?.mode === 'hot' ? 'hot' : 'tag', items: typeof data?.items === 'boolean' ? data.items : true, ...(data?.bestOf === 3 ? { bestOf: 3 as const } : {}) }
+    return { map: ['club', 'ropero', 'cocina', 'parking'].includes(data?.map) ? data.map : 'club', mode: data?.mode === 'hot' ? 'hot' : 'tag', items: typeof data?.items === 'boolean' ? data.items : true, ...(data?.bestOf === 3 ? { bestOf: 3 as const } : {}), ...(['easy', 'normal', 'hard'].includes(data?.cpu) ? { cpu: data.cpu as BotLevel } : {}) }
   } catch { return DEFAULT_CHASE }
 }
 export const saveChasePrefs = (config: ChaseConfig) => store.set(CHASE_KEY, JSON.stringify(config))

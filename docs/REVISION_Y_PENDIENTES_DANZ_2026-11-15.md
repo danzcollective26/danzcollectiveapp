@@ -961,6 +961,9 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 - **Comprobado:** lógica 551/551 y Collecta 96/96 en navegador emulado. La dificultad solo se ha medido con máquinas, no con personas.
 - **Finales de ronda (25/12, pedido por el propietario):** tras un empate llega una ronda de oro de 25 s, sin cajas ni revancha y con la limpieza desde los 10 s (se puede quitar en Reglas); la cámara 3D se cierra con cada anillo de limpieza; y la última caída se repite a cámara lenta con botón SALTAR (no sale con movimiento reducido ni en arcade retro). Código en `arena/replay.ts` y `goldenRound` del motor.
 - **Comprobado (25/12):** lógica 558/558 y Collecta 99/99 en navegador emulado. En simulación la ronda de oro se resuelve casi siempre; en Cabina DJ empató la mitad entre máquinas y se repetiría.
+- **Persecución contra la máquina (25/12, decisión del coordinador del proyecto, pendiente de que el propietario la pruebe):** en MAPA se elige rival: otra persona o la máquina (Becario, Encargado, Jefe de sala). Solo mando de P1. La máquina respeta las mismas velocidades, no ve a quien lleva el pase VIP y espera un momento tras recibir la factura. Código en `chase/bot.ts`.
+- **Regla propia del modo solo:** en PASA EL MARRÓN gana quien menos tiempo lleve la factura. Por capturas la diferencia nunca pasa de un punto, porque los papeles se turnan. El duelo entre dos personas sigue igual y tiene ese mismo límite: falta que el propietario decida si se cambia.
+- **Comprobado (25/12):** lógica 564/564 y navegador emulado 108/108. La dificultad está medida con una persona simulada, no con personas.
 
 ## DANZPORTER ronda 16, 20/12
 

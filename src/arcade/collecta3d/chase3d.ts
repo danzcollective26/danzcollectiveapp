@@ -30,7 +30,7 @@ const invoiceTexture = () => canvasTexture(192, 240, c => {
 /** Persecución in 3D: the room fills the screen and the camera keeps both players in frame. */
 export function createChaseStage(parent: HTMLElement, read: () => Chase, advance: (dt: number) => void, ready: () => void, look?: CollectaLook, onTurn: (turned: boolean) => void = () => {}, lost: () => void = () => {}) {
   const COLORS = look ? look.colors : [0xffd36e, 0x86e4dc], SKINS: CollectaSkin[] = look ? look.skins : ['security', 'yeppo'], DANCE: readonly number[] = look?.dance ?? [0, 1]
-  const map = chaseMapOf(read()), mood = CHASE_MOODS[map.id], hot = read().config?.mode === 'hot'
+  const map = chaseMapOf(read()), mood = CHASE_MOODS[map.id], hot = read().config?.mode === 'hot', solo = Boolean(read().config?.cpu)
   let turned = false, yaw = 0, booted = false, finaleUntil = 0, dressed = '', previous: Chase | null = null, venue: Venue | null = null
   const stage = createStage(parent, mood, { w: FW, d: FH }, {
     frame, lost, idle: () => booted && read().phase !== 'playing' && performance.now() >= finaleUntil,
@@ -113,8 +113,8 @@ export function createChaseStage(parent: HTMLElement, read: () => Chase, advance
       if (t < s.protectedUntil && !hunter) rings.put(x, z, 0xffffff, 1.32, .8)
       if ((p.slowUntil ?? 0) > t) { pools.put(x, z, 0xfff0a0, 3, 1); rings.put(x, z, 0xfff0a0, 1.45, .6 + wave * .4) }
       if (dashing && !reduced && Math.random() < dt / 24) stage.puff(x, .3, z, COLORS[id], 1.1, 320)
-      who.tag.sprite.visible = !hidden; who.tag.flip(turned && id === 1)
-      who.tag.set(`P${id + 1} · ${hot ? (hunter ? 'MARRÓN' : 'HUYE') : hunter ? 'COBRA' : 'ESCAPA'}`, .36); who.tag.sprite.position.set(x + (turned ? .75 : 0), 1.35, z - (turned ? 0 : .75))
+      who.tag.sprite.visible = !hidden; who.tag.flip(turned && id === 1 && !solo)
+      who.tag.set(`${id === 1 && solo ? 'CREW' : `P${id + 1}`} · ${hot ? (hunter ? 'MARRÓN' : 'HUYE') : hunter ? 'COBRA' : 'ESCAPA'}`, .36); who.tag.sprite.position.set(x + (turned ? .75 : 0), 1.35, z - (turned ? 0 : .75))
       if (win === id && !reduced && Math.random() < dt / 120) stage.papers.burst(x, 1.4, z, 1, 1.5, .26, [0xffffff])
     })
     // The bill floats beside whoever holds it and flies across right after a tag.
