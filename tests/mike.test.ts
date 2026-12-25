@@ -1,0 +1,252 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { BOSS_INFO, CITIES, CITY_QUIPS, cityById, MIKE_LINES, QUIPS, ROAD_HALF, ROADS } from '../src/arcade/mike/cities.ts'
+import { bosses, choose, createGame, fireDrop, MAX_SLOTS, step, upgradeOptions, type Game } from '../src/arcade/mike/engine.ts'
+
+const run = (g: Game, seconds: number, each?: (g: Game) => void) => {
+  const end = g.time + seconds
+  while (g.time < end && (g.phase === 'playing' || g.phase === 'levelup')) {
+    if (g.phase === 'levelup') { choose(g, g.choices[0]); continue }
+    each?.(g); step(g)
+  }
+}
+const immortal = (g: Game) => { g.mike.hp = g.mike.maxHp = 1e9 }
+
+/** A simple kiting bot: steps away from nearby zombis and shots, collects bills when safe, upgrades owned weapons first. */
+function kite(g: Game) {
+  let fx = 0, fy = 0
+  for (const e of g.enemies) { const dx = g.mike.x - e.x, dy = g.mike.y - e.y, d2 = dx * dx + dy * dy + 1; if (d2 < 62500) { fx += dx / d2; fy += dy / d2 } }
+  for (const s of g.shots) if (s.from === 'zombi') { const dx = g.mike.x - s.x, dy = g.mike.y - s.y, d2 = dx * dx + dy * dy + 1; if (d2 < 14400) { fx += dx / d2 * 2; fy += dy / d2 * 2 } }
+  for (const w of g.warnings) { const dx = g.mike.x - w.x, dy = g.mike.y - w.y, d2 = dx * dx + dy * dy + 1; if (d2 < 8100) { fx += dx / d2 * 5; fy += dy / d2 * 5 } }
+  if (Math.hypot(fx, fy) < 4e-5) { let best = null, bd = 1.6e5; for (const p of g.pickups) { const d = (p.x - g.mike.x) ** 2 + (p.y - g.mike.y) ** 2; if (d < bd) { bd = d; best = p } } if (best) { fx += (best.x - g.mike.x) * 1e-6; fy += (best.y - g.mike.y) * 1e-6 } }
+  fx += (1200 - g.mike.x) * 1e-7; fy += (1200 - g.mike.y) * 1e-7
+  const l = Math.hypot(fx, fy) || 1
+  g.input = { x: fx / l - fy / l * 0.4, y: fy / l + fx / l * 0.4 }
+  if (g.drop >= 100 && g.enemies.length > 60) fireDrop(g)
+}
+function botRun(cityId: 'madrid' | 'pekin', seed: number) {
+  const g = createGame(cityId, seed)
+  while ((g.phase === 'playing' || g.phase === 'levelup') && g.time < 600) {
+    if (g.phase === 'levelup') { const owned = (id: string) => g.weapons.some(w => w.id === id); choose(g, g.choices.find(owned) ?? g.choices.find(c => c !== 'reloj' && c !== 'iman' && c !== 'zapatillas' && c !== 'inversion') ?? g.choices[0]); continue }
+    kite(g); step(g)
+  }
+  return g
+}
+
+test('the prototype has Madrid then Beijing, and Beijing is harder', () => {
+  assert.deepEqual(CITIES.map(c => c.id), ['madrid', 'pekin'])
+  const m = cityById('madrid'), p = cityById('pekin')
+  assert.ok(p.hp > m.hp && p.speed > m.speed && p.spawnBase > m.spawnBase && p.spawnRamp > m.spawnRamp)
+  assert.ok(BOSS_INFO[p.boss].hp > BOSS_INFO[m.boss].hp)
+  // Final bosses are tougher than the mid bosses of their city.
+  for (const c of CITIES) assert.ok(BOSS_INFO[c.boss].hp > BOSS_INFO[c.miniboss.id].hp * 2)
+})
+
+test('every zombi and boss has funny lines', () => {
+  for (const [kind, lines] of Object.entries(QUIPS)) assert.ok(lines.length >= 2, kind)
+})
+
+test('zombis arrive from every side, Mike shoots by himself and levels up', () => {
+  const g = createGame('madrid', 7); immortal(g)
+  const angles = new Set<number>()
+  run(g, 70, x => { kite(x); for (const e of x.enemies) angles.add(Math.floor((Math.atan2(e.y - x.mike.y, e.x - x.mike.x) + Math.PI) / (Math.PI / 2))) })
+  assert.ok(angles.size >= 4, 'zombis come from all four quarters')
+  assert.ok(g.kills > 20, `kills ${g.kills}`)
+  assert.ok(g.mike.level >= 3, `level ${g.mike.level}`)
+  assert.ok(g.weapons.length + g.passives.length >= 2)
+})
+
+test('difficulty rises: later zombis have more health and the crowd grows', () => {
+  const g = createGame('madrid', 3); immortal(g)
+  run(g, 20); const early = g.enemies.filter(e => e.kind === 'pesado').map(e => e.maxHp)
+  run(g, 200); const late = g.enemies.filter(e => e.kind === 'pesado').map(e => e.maxHp)
+  assert.ok(Math.max(...late) > Math.max(...early))
+  const a = createGame('madrid', 3), b = createGame('pekin', 3); immortal(a); immortal(b)
+  run(a, 90); run(b, 90)
+  assert.ok(b.kills + b.enemies.length > a.kills + a.enemies.length, 'Beijing sends more zombis')
+})
+
+test('a mid boss and the final boss arrive on schedule; winning needs the final boss', () => {
+  for (const c of CITIES) {
+    const g = createGame(c.id, 11); immortal(g)
+    g.time = c.miniboss.at - 0.5; run(g, 1)
+    assert.ok(bosses(g).some(b => b.boss === c.miniboss.id), `${c.id} mid boss`)
+    g.time = c.duration - 0.5; run(g, 1)
+    const boss = bosses(g).find(b => b.boss === c.boss)
+    assert.ok(boss, `${c.id} final boss`)
+    assert.equal(g.phase, 'playing')
+    boss!.hp = 1; g.weapons[0].level = 5
+    g.mike.x = boss!.x - 60; g.mike.y = boss!.y
+    run(g, 20, x => { const b = bosses(x).find(e => e.boss === c.boss); if (b) { x.mike.x = b.x - 60; x.mike.y = b.y } })
+    assert.equal(g.phase, 'won', `${c.id} can be won`)
+    assert.ok(!g.enemies.some(e => e.state === 'segment' && e.hp > 0), 'the dragon body goes with its head')
+  }
+})
+
+test('the dragon has a body that follows and hurts', () => {
+  const g = createGame('pekin', 5); immortal(g)
+  g.time = cityById('pekin').duration - 0.2; run(g, 3)
+  assert.equal(g.enemies.filter(e => e.state === 'segment').length, 12)
+})
+
+test('Mike can lose, and the DROP clears the screen', () => {
+  const g = createGame('madrid', 9)
+  run(g, 600)
+  assert.equal(g.phase, 'lost', 'standing still for 10 minutes is not enough')
+  const d = createGame('madrid', 9); immortal(d)
+  run(d, 120)
+  const before = d.enemies.filter(e => e.kind !== 'boss').length
+  assert.ok(before > 5)
+  d.drop = 99
+  assert.equal(fireDrop(d), false, 'needs a full bar')
+  d.drop = 100
+  assert.equal(fireDrop(d), true)
+  step(d)
+  assert.ok(d.enemies.filter(e => e.kind !== 'boss').length < before / 2)
+})
+
+test('upgrades respect six slots and level five', () => {
+  const g = createGame('madrid', 1)
+  for (let i = 0; i < 80; i++) {
+    const opts = upgradeOptions(g)
+    if (!opts.length) break
+    g.phase = 'levelup'; g.choices = opts.slice(0, 3); g.pendingLevels = 1
+    choose(g, opts[i % opts.length])
+  }
+  assert.ok(g.weapons.length <= MAX_SLOTS && g.passives.length <= MAX_SLOTS)
+  assert.ok([...g.weapons, ...g.passives].every(x => x.level <= 5))
+})
+
+test('the same seed plays the same game', () => {
+  const a = createGame('pekin', 42), b = createGame('pekin', 42)
+  run(a, 30, x => { x.input = { x: Math.sin(x.time), y: Math.cos(x.time) } })
+  run(b, 30, x => { x.input = { x: Math.sin(x.time), y: Math.cos(x.time) } })
+  assert.equal(a.kills, b.kills); assert.equal(a.mike.x, b.mike.x); assert.equal(a.enemies.length, b.enemies.length)
+})
+
+test('balance: a simple kiting bot reaches the Madrid boss, and Beijing is harder for it', () => {
+  const madrid = [1, 2, 3].map(s => botRun('madrid', s)), pekin = [1, 2, 3].map(s => botRun('pekin', s))
+  assert.ok(madrid.some(g => g.time >= cityById('madrid').duration), `Madrid times ${madrid.map(g => Math.round(g.time))}`)
+  const avg = (l: Game[]) => l.reduce((s, g) => s + g.time / cityById(g.city.id).duration, 0) / l.length
+  assert.ok(avg(pekin) < avg(madrid), 'Beijing lasts a smaller share of its run')
+})
+
+test('each city has its landmarks, situations and legends; walking up to a legend tells it and leaves its gift', () => {
+  for (const city of CITIES) {
+    const g = createGame(city.id, 7)
+    const looks = new Set(g.obstacles.map(o => o.look))
+    const landmarks = city.id === 'madrid' ? ['alcala', 'cibeles', 'chimeneas', 'ratonperez'] : ['cielo', 'dragones', 'leon']
+    for (const l of landmarks) assert.ok(looks.has(l), `${city.id} has ${l}`)
+    assert.ok(city.patterns.every(p => p.label), `${city.id} names every situation`)
+    for (const lg of city.legends) assert.ok(looks.has(lg.look) && lg.lines.length > 0, `${city.id} legend ${lg.look} has a place and a story`)
+    // No landmark or stall stands on the asphalt.
+    const hits = (a0: number, a1: number) => ROADS.some(r => a0 < r + ROAD_HALF && a1 > r - ROAD_HALF)
+    for (const o of g.obstacles) {
+      const [x0, x1, y0, y1] = o.kind === 'rect' ? [o.x, o.x + o.w, o.y, o.y + o.h] : [o.x - o.r, o.x + o.r, o.y - o.r, o.y + o.r]
+      assert.ok(!hits(x0, x1) && !hits(y0, y1), `${o.look} at ${x0},${y0} stays off the asphalt`)
+    }
+  }
+  const g = createGame('madrid', 3); immortal(g)
+  const house = g.obstacles.find(o => o.look === 'ratonperez')!
+  assert.equal(house.kind, 'rect')
+  if (house.kind !== 'rect') return
+  g.enemies.length = 0
+  g.mike.x = house.x + house.w / 2; g.mike.y = house.y + house.h + 40
+  const bills = g.pickups.length
+  g.input = { x: 0, y: 0 }; step(g)
+  assert.ok(g.events.some(e => e.type === 'legend'), 'the legend is told')
+  assert.ok(g.pickups.length >= bills + 5, 'the Ratoncito Pérez leaves bills')
+  g.events.length = 0; step(g)
+  assert.ok(!g.events.some(e => e.type === 'legend'), 'and then it rests')
+})
+
+test('street life: pigeons scatter from Mike, traffic keeps to its lane, brakes and honks when he stands in it', async () => {
+  const { makeStreet, stepStreet, carXY, LANE } = await import('../src/arcade/mike/street.ts')
+  const { seeded } = await import('../src/arcade/mike/engine.ts')
+  const { ROADS, MAP } = await import('../src/arcade/mike/cities.ts')
+  for (const city of ['madrid', 'pekin'] as const) {
+    const s = makeStreet(city, seeded(5))
+    assert.ok(s.pigeons.length >= 40 && s.cars.length === ROADS.length * 4 * Math.round(3 * MAP / 2400))
+    for (const c of s.cars) assert.ok(ROADS.some(r => Math.abs(c.line - r) === LANE), 'every car drives on an avenue lane')
+    // Walk up to a flock: the near birds take off and climb.
+    const p = s.pigeons[0]
+    stepStreet(s, 1 / 60, p.x + 30, p.y)
+    assert.ok(p.fly)
+    for (let i = 0; i < 60; i++) stepStreet(s, 1 / 60, p.hx + 30, p.hy)
+    assert.ok(p.z > 50)
+    // Stand on a lane in front of a car: it stops short of Mike and honks.
+    const c = s.cars[0], { x, y } = carXY(c), ahead = 260
+    const mx = c.axis === 'h' ? x + c.dir * ahead : x, my = c.axis === 'h' ? y : y + c.dir * ahead
+    let honks = 0
+    for (let i = 0; i < 180; i++) honks += stepStreet(s, 1 / 60, mx, my).length
+    const d = Math.hypot(carXY(c).x - mx, carXY(c).y - my)
+    assert.ok(d > 90, `car stopped ${d.toFixed(0)} from Mike`); assert.ok(honks >= 1)
+    for (const k of s.cars) assert.ok(k.pos >= -160 && k.pos <= MAP + 160)
+  }
+})
+
+test('an intermediate boss leaves a safe that grants one to three free upgrades without pausing the game', () => {
+  const g = createGame('madrid', 3)
+  const before = g.weapons.reduce((n, w) => n + w.level, 0) + g.passives.reduce((n, p) => n + p.level, 0)
+  g.pickups.push({ id: 9999, kind: 'caja', x: g.mike.x + 5, y: g.mike.y, value: 1 })
+  step(g)
+  const chest = g.events.find(e => e.type === 'chest')
+  assert.ok(chest && chest.items && chest.items.length >= 1 && chest.items.length <= 3)
+  const after = g.weapons.reduce((n, w) => n + w.level, 0) + g.passives.reduce((n, p) => n + p.level, 0)
+  assert.equal(after - before, chest!.items!.length)
+  assert.equal(g.phase, 'playing')
+  assert.ok(!g.pickups.some(p => p.kind === 'caja'))
+})
+
+test('city flavour: local zombie lines, Mike lines and time-ordered situations', () => {
+  for (const c of CITIES) {
+    assert.ok(CITY_QUIPS[c.id].length >= 6)
+    for (let i = 1; i < c.patterns.length; i++) assert.ok(c.patterns[i].at >= c.patterns[i - 1].at, `${c.id} patterns in order`)
+  }
+  for (const k of ['level', 'money', 'hurt'] as const) assert.ok(MIKE_LINES[k].length >= 3)
+  // Street stalls repeat around the map: one stall line, then a shared pause before the next.
+  const g = createGame('madrid', 3); const stall = g.obstacles.findIndex(o => o.look === 'churreria')
+  assert.ok(stall >= 0)
+  const minor = new Set(g.city.legends.filter(l => l.minor).flatMap(l => l.lines)); let lines = 0
+  for (const o of g.obstacles.filter(o => ['churreria', 'terraza', 'kiosco'].includes(o.look))) {
+    g.mike.x = o.kind === 'circle' ? o.x : o.x + o.w / 2; g.mike.y = (o.kind === 'circle' ? o.y : o.y + o.h / 2) + 40
+    g.events.length = 0; step(g); lines += g.events.filter(e => e.type === 'legend' && minor.has(e.text ?? '')).length
+  }
+  assert.ok(lines <= 2, `stall lines ${lines}`)
+})
+
+test('picking up a bill reports its positive value for the "+N €" text', () => {
+  const g = createGame('madrid', 1)
+  g.pickups.push({ id: 999, kind: 'billete', x: g.mike.x + 5, y: g.mike.y, value: 3 })
+  step(g)
+  assert.deepEqual(g.events.filter(e => e.type === 'pickup').map(e => e.r), [3])
+  assert.equal(g.mike.money, 3)
+})
+
+test('a boss far away from Mike is never dropped, so the city stays winnable', () => {
+  for (const c of CITIES) {
+    const g = createGame(c.id, 5); immortal(g)
+    g.time = c.duration - 0.5; run(g, 1)
+    const boss = bosses(g).find(b => b.boss === c.boss)!
+    // Opposite corners of the 3600-unit map: further than the 2600-unit straggler cull.
+    boss.x = boss.y = 3500
+    run(g, 0.2, x => { x.mike.x = x.mike.y = 100 })
+    assert.ok(bosses(g).some(b => b.boss === c.boss), `${c.id} final boss survives being far away`)
+  }
+})
+
+test('the 3D models of the diorama are complete and light enough for a phone', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { parseModels, MAX_BONES } = await import('../src/arcade/mike/models3d.ts')
+  const file = readFileSync(new URL('../public/arcade/mike-money/diorama-v1.bin', import.meta.url))
+  assert.ok(file.length < 1.1e6, `${file.length} bytes`)
+  const models = parseModels(new Uint8Array(file))
+  for (const clip of ['idle', 'walk', 'throw', 'win']) assert.ok(models.get('mike')?.clips[clip], `Mike can ${clip}`)
+  for (const [name, m] of models) {
+    assert.ok(m.tris > 0 && m.height > 0 && m.height < 700, `${name} has a sane size`)
+    assert.ok(m.bones <= MAX_BONES, `${name} fits in the bone texture`)
+    for (const [clip, [first, frames]] of Object.entries(m.clips)) assert.ok((first + frames) * m.bones * 12 <= m.rows.length, `${name} ${clip}`)
+  }
+  // Everything a city can put on the street has a model.
+  for (const c of CITIES) for (const o of createGame(c.id, 7).obstacles) assert.ok(models.has(o.look), `${c.id}: ${o.look}`)
+})
