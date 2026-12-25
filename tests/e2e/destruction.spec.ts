@@ -5,6 +5,10 @@ async function open(page:import('@playwright/test').Page,query=''){
  await selectReel(page,'Modo de Groove Ninja','DESTRUCCIÓN')
  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
  await expect(page.getByRole('dialog',{name:'Menú de DESTRUCCIÓN',exact:true})).toBeVisible()
+ // The original 60-second game lives on as ARCADE RETRO.
+ await selectReel(page,'Modo de Destrucción','ARCADE RETRO')
+ await page.getByRole('button',{name:'ABRIR ARCADE RETRO',exact:true}).click()
+ await expect(page.getByRole('button',{name:'EMPEZAR DESTRUCCIÓN',exact:true})).toBeVisible()
 }
 test('destruction selects eight weapons and resumes the same session from its fullscreen arsenal',async({page})=>{
  await open(page)

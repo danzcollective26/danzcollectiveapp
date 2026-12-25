@@ -933,6 +933,73 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 | K31 | ONDA, rebufo, calado, chispas por nivel | Implementado y probado en navegador; falta prueba en móvil. |
 | K32 | RETO DEL DÍA, resumen de carrera, vibración | Implementado y probado en navegador; vibración sin probar en Android real. |
 
+
+## DANZPORTER v10: pantalla completa y derrape, 24/12
+
+Rama `claude/project-thread-bx5zzi`, pendiente de que el propietario la pruebe en el móvil y la apruebe. No está en producción.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| K33 | Carrera a pantalla completa con los mandos encima (un jugador, 3D o primera persona) | Implementado y probado en navegador a 390×844, 844×390 y 320×568. DUELO y PISTA COMPLETA conservan el tablero enmarcado. Falta probar en teléfono físico. |
+| K34 | Vista trasera (PERSECUCIÓN) por defecto | Implementado. Las preferencias guardadas con RALLY ISOMÉTRICA pasan una sola vez a PERSECUCIÓN; si después se elige RALLY, se respeta. Para revertir: `camera` en `preferences.ts`. |
+| K35 | Derrape que compense | Implementado. Girar fuerte sin derrapar resta velocidad (`TYRE_SCRUB`), el derrape se bloquea a un lado y al soltar empuja. Rivales de Crew Race más rápidos (`CREW_PACE.race`); la carrera por copas mantiene su escala. |
+| K36 | Cruces de LA CUESTA y EL OCHO: el kart desaparecía bajo la pista de arriba | Corregido: el talud de LA CUESTA se abre como un puente y el tablero se recorta mientras pasas por debajo. |
+
+- **Medido con pilotos simulados** (misma línea por el centro, sin objetos): antes, sin derrapar se ganaban 10 de 14 Crew Race (7 circuitos, dos sentidos). Ahora 2 de 14 sin derrapar y 11 de 14 derrapando. Un piloto perfecto simulado no es una persona: la dificultad hay que confirmarla jugando.
+- **Marcas:** no se borran récords, fantasmas ni reto del día. Con la física nueva cambian los tiempos, y las medallas se calculan contra LA CREW con la misma física.
+- **Gráficos:** cielo de día y atardecer, asfalto más claro, partículas redondas a la altura de la pista, arcos y carteles por encima de la cámara, rivales translúcidos cuando tapan tu kart. Con movimiento reducido no hay inercia, sacudida ni zoom de cámara.
+- **Sin probar:** teléfono físico, FPS y multitáctil real.
+
+## DANZPORTER v11: sello de club, 24/12
+
+Segunda ronda en la misma rama y el mismo PR 171, pedida tras ver LA FUGA («el juego debe verse así»). Pendiente de prueba en móvil y aprobación.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| K37 | Mismo aspecto 3D que LA FUGA y DANZ Collecta | Implementado en `look3d.ts`: luz de cómic en tres pasos, contorno de tinta, borde crema en los karts, raíl de neón, pista de baldosas que late a 127 BPM y horizonte propio por circuito. Público con las caras recortadas de la crew. |
+| K38 | NOCHE DE CLUB por defecto | Implementado. DÍA guardado de antes pasa una sola vez a la noche; si después se elige DÍA, se respeta. Para revertir: `venue` en `preferences.ts`. |
+| K39 | VINILOS en Crew Race y DUELO | Implementado. +0,6 % de velocidad punta cada uno, máximo 10; un golpe fuerte, un charco o una onda tiran 3. Se apagan con OBJETOS. No existen en CONTRARRELOJ ni en MODO CARRERA, así que las marcas no cambian. |
+| K40 | Presentación de salida y turbo con palabra | Implementado: la cámara gira desde la cara del piloto durante la cuenta atrás. Con movimiento reducido no gira. |
+| K41 | Modo retro dentro del juego | El dibujo 2D que ya existía se ofrece como RETRO 2D en AJUSTES > Gráficos. |
+
+- **Balance simulado** con vinilos: 1 de 14 Crew Race sin derrapar y 11 de 14 derrapando.
+- **Coste por fotograma** en dos escenas (muelle y vinilo): llamadas de dibujo parecidas (de 366-581 a 409-520) y cerca del doble de triángulos (unos 300.000). FPS en teléfono real sin medir.
+
+**Panel de expertos simulado: sugerencias para después, sin hacer y sin decidir**
+
+- **Arte:** llevar el sello de club al menú, el garaje y la pantalla de resultados, que siguen con el aspecto anterior; podio 3D al terminar.
+- **Personajes:** la crew como pilotos seleccionables, con sus caras, en lugar del casco liso.
+- **Diseño de juego:** atajos con riesgo en cada circuito y un reto semanal con el mismo circuito para todos.
+- **Rendimiento:** medir FPS en dos o tres teléfonos reales antes de añadir más detalle.
+- **Comunidad:** carrera en línea contra fantasmas de otros socios y, si se aprueba, DANZPOINTS con validación en servidor.
+
+## LA QUE HAS LIAO, JACK · LA FUGA, 24/12
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| J20 | Revolución de Jack, gráfica y jugable (petición del 24/12) | Modo nuevo **LA FUGA** implementado, probado en navegador y aprobado para fusionar el 25/12. |
+| J21 | Todo el juego con el aspecto 3D de LA FUGA (petición del 24/12, tarde) | Clásico, Laberinto, Reto del día y partidas de competición se dibujan en 3D (`JackBoard.tsx`, `board.ts`); reglas de `src/snake.ts` sin cambios. |
+| J22 | Clasificación online de LA FUGA | Propuesta, sin hacer. Hoy el récord es local y no da DANZPOINTS. |
+| J23 | Modo arcade retro | **ARCADE RETRO**: el Clásico en 2D con monitor de tubo; mismas reglas y mismo récord. El 2D también es el respaldo si no hay WebGL. |
+| J24 | DANZ-APP-3: error al volver de segundo plano | Corregido: si el móvil pierde el contexto gráfico, la partida queda en pausa y la escena se reconstruye. |
+
+- **LA FUGA:** ocho salas en 3D (Three.js). Se recoge a la crew, se enchufa en cada equipo y cada uno enciende la sala y añade una capa de música sintetizada. El técnico de la portada tira de la cola; rodearlo con el cable lo enreda. Objetos: cerezas (sobrecarga), cinta, birra e imán. Eventos: apagón, tanda de crew y cubatas al suelo. Tres fusibles.
+- **Código:** reglas puras y con semilla en `src/arcade/jack/engine.ts`, salas en `rooms.ts`, escena en `stage3d.ts`, sonido en `audio.ts`. La cabeza del técnico (`public/arcade/jack/tecnico-head.webp`) es un recorte sin retocar de la portada aprobada, que no cambia.
+- **Modo por defecto:** LA FUGA; se recuerda el último elegido (`danz-jack-mode-v1`).
+- **Hugging Face y Context7:** no se consultaron; no se generó ninguna imagen ni audio con modelos.
+
+### Jack visto por expertos (24/12): propuestas sin hacer, por prioridad
+
+Revisión hecha por Claude con la mirada de cada oficio; no hay opiniones de personas externas.
+
+1. **Diseño de juego · FUGA DEL DÍA:** la misma semilla para todos cada día. El motor ya funciona con semilla.
+2. **Competición · clasificación online de LA FUGA:** grabar los giros y repetir la partida en el servidor, como el Clásico. Necesita cambios en Supabase y decidir si da DANZPOINTS.
+3. **Progresión · jacks y cables desbloqueables** por enredar al técnico o encender salas.
+4. **Diseño de niveles · jefe final** en la sala 8: el técnico con carrete, tres enredos para vencerlo.
+5. **Difusión · vídeo corto** del momento «¡La que has liao!» para compartir.
+6. **Accesibilidad · modo tranquilo:** más lento y con cinco fusibles, sin contar para el récord.
+7. **Sonido · voces de la crew** al recogerlos; hacen falta grabaciones propias.
+
 ## DROP DEFENSE · tablero 3D, nivel 4 y AFTER HOURS, 24/12
 
 | ID | Petición | Estado / siguiente acción |
@@ -946,3 +1013,29 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
 - **Equilibrio simulado:** dos torres pierden EL CLUB y LA NAVE aunque se mejoren todo lo posible; el AFTER acaba entre las oleadas 11 y 22 según noche y defensa.
 - **Sin WebGL** se abre solo el tablero retro.
 - **Hugging Face:** no se consultó; no se generó ninguna imagen con modelos.
+
+## DESTRUCCIÓN en 3D · LA NOCHE, 24/12/2026
+
+Petición del propietario: rehacer los juegos que admitan una revolución real, con el aspecto 3D de LA FUGA y, si acaso, lo anterior como modo arcade retro.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| DX-01 | LA NOCHE: Destrucción en 3D y primera persona, 8 salas con oleadas, 4 vidas, dos jefes (LA GRAMOLA y DJ BUCLE) y un arma por sala | Aprobado por el propietario el 25/12 (PR 174). Falta anotar cómo va en móvil real. |
+| DX-02 | ARCADE RETRO: el juego anterior, sin cambios, como segundo modo del menú | Implementado; conserva su récord. |
+| DX-03 | Medallas por sala y récord exigente | Implementado, solo en este navegador. Sin DANZPOINTS ni clasificación online. |
+
+- **Código:** `src/arcade/destruction/`. `rooms.ts` tiene armas, enemigos, salas y medallas; `engine.ts`, las reglas (puras y con semilla); `stage3d.ts`, `actors3d.ts`, `arsenal3d.ts` y `kit3d.ts` dibujan; `audio.ts` sintetiza música y efectos; `DestructionNight.tsx` es la partida y `DestructionHub.tsx`, el menú.
+- **Récord:** solo cuenta si se empieza en la sala 1. Los casetes atacan a los 15 s y los jefes dejan de dar puntos a los 2 min para que no se pueda alargar una pelea y sumar sin fin.
+- **Dificultad:** ajustada con jugadores simulados, no con personas. Puede necesitar retoques.
+- **Sin probar:** móvil real, fluidez, sonido y vibración. El navegador de pruebas no tiene tarjeta gráfica.
+- **Fuentes externas:** no se consultaron Hugging Face ni Context7.
+
+## DANZPORTER v12: el sello de club fuera de la pista, 25/12
+
+Primera sugerencia del panel de expertos, pedida con «Sigamos» al aprobar v11. Pendiente de prueba en móvil y aprobación.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| K42 | Menú, garaje, taller y ajustes con el aspecto de la carrera | Implementado solo con estilos bajo `.kart-game`: los menús de los demás juegos no cambian. Se conserva la portada aprobada. |
+| K43 | Podio 3D al terminar | Implementado en `KartPodium3D.tsx`: los tres primeros con su kart real, la crew detrás y confeti. En RETRO 2D o sin 3D se ve el podio plano. Con movimiento reducido es una imagen fija. |
+| K44 | Resultado claro | El titular dice «¡HAS GANADO!» o tu puesto («2.º DE 4»); en DUELO, quién gana. |

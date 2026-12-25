@@ -34,7 +34,7 @@ for(const reverse of [false,true])for(const id of Object.keys(TRACKS) as TrackId
   let s=startRace(createRace('race',id,[],reverse)),frames=0
   while(s.phase!=='finished'&&frames++<11000)s=stepRace(s,s.phase==='countdown'?[NO_INPUT]:s.cars.map(c=>cpuInput(s,c)),1000/60)
   assert.equal(s.phase,'finished');assert.equal(s.cars[0].laps,RACE_LAPS);assert.ok(s.elapsed<90000)
-  assert.ok(s.cars.slice(1).every(c=>c.laps>=1));assert.equal(raceOrder(s)[0].id,0)
+  assert.ok(s.cars.slice(1).every(c=>c.laps>=1))
   // On the road or on its ATAJO (LA ZURDA takes it with a turbo).
   for(const car of s.cars.filter(c=>c.pit===null)){const at=locate(courseOf(s),car,car.progress);assert.ok(at.distance<=at.edge+.001)}
 })
@@ -277,4 +277,57 @@ test('VIBRACIÓN: P1 feels hits, drift turbos and a win; never in DUELO',async()
   assert.equal(hapticFor(car({}),car({})),null)
   const duel:Race={...createRace('duel','dock'),phase:'playing',countdown:0}
   assert.equal(hapticFor(car({impacts:0},duel),car({impacts:1},duel)),null)
+})
+
+// v10 DERRAPE: two simulated drivers on the same centre line. One only steers; the other also drifts the bends.
+const steerTo=(s:Race)=>{const c=s.cars[0],t=courseOf(s),p=trackPoint(t,c.progress+(46+c.speed*.15)/t.length);return Math.max(-1,Math.min(1,1.85*Math.atan2(Math.sin(Math.atan2(p.y-c.y,p.x-c.x)-c.angle),Math.cos(Math.atan2(p.y-c.y,p.x-c.x)-c.angle))))}
+const bendNear=(s:Race)=>{const c=s.cars[0],t=courseOf(s),u=c.progress+50/t.length,a=trackPoint(t,u-55/t.length).angle,b=trackPoint(t,u+55/t.length).angle;return Math.atan2(Math.sin(b-a),Math.cos(b-a))}
+const lap3=(mode:'race'|'time',id:TrackId,reverse:boolean,drifts:boolean)=>{
+  let s=startRace(createRace(mode,id,[],reverse)),on=false,frames=0
+  while(s.phase!=='finished'&&frames++<6000){
+    const turn=steerTo(s),bend=bendNear(s)
+    if(drifts&&!on&&Math.abs(bend)>.45&&Math.abs(turn)>.2&&Math.sign(bend)===Math.sign(turn))on=true
+    if(on&&Math.abs(bend)<.25)on=false
+    s=stepRace(s,[s.phase==='countdown'?NO_INPUT:{...GAS,turn,drift:on}],1000/30)
+  }
+  return {time:s.cars[0].finishedAt??Infinity,place:raceOrder(s).findIndex(c=>c.id===0)+1}
+}
+test('DERRAPE pays: drifting the bends beats following the road on every circuit, by at least 5%',()=>{
+  for(const id of Object.keys(TRACKS) as TrackId[]){const plain=lap3('time',id,false,false).time,drift=lap3('time',id,false,true).time;assert.ok(drift<plain*.95,`${id}: ${drift} vs ${plain}`)}
+})
+test('Crew Race: following the road without drifting wins at most 2 of 7 circuits; drifting wins at least 5',()=>{
+  const wins=(drifts:boolean)=>(Object.keys(TRACKS) as TrackId[]).filter(id=>lap3('race',id,false,drifts).place===1)
+  const plain=wins(false),drift=wins(true)
+  assert.ok(plain.length<=2,`no drift wins ${plain}`);assert.ok(drift.length>=5,`drift wins ${drift}`)
+})
+test('A drift locks to its side: easing the wheel keeps it and its charge, braking ends it',()=>{
+  const road=trackPoint(TRACKS.speedway,.02);let s:Race={...createRace('time','speedway'),phase:'playing',countdown:0};s.cars[0]={...s.cars[0],x:road.x,y:road.y,angle:road.angle-.3,progress:.02,speed:170,steering:.8}
+  s=stepRace(s,[{...GAS,turn:1,drift:true}],50);assert.equal(s.cars[0].drifting,true);assert.equal(s.cars[0].driftDir,1)
+  const charge=s.cars[0].charge
+  s=stepRace(s,[{...GAS,turn:-.4,drift:true}],150);assert.equal(s.cars[0].drifting,true);assert.equal(s.cars[0].driftDir,1);assert.ok(s.cars[0].charge>charge)
+  s=stepRace(s,[{...GAS,brake:true,drift:true}],50);assert.equal(s.cars[0].drifting,false);assert.equal(s.cars[0].driftDir,undefined);assert.equal(s.cars[0].charge,0)
+})
+
+test('Only EL OCHO and LA CUESTA pass over themselves, and the crossing sits on the lower road',async()=>{
+  const { crossingOf, heightAt } = await import('../src/arcade/kart/engine.ts')
+  for(const track of [...Object.values(TRACKS),...Object.values(REVERSE_TRACKS)]){
+    const c=crossingOf(track);assert.equal(Boolean(c),track.id==='ocho'||track.id==='cuesta',track.id)
+    if(c){assert.ok(c.deck-heightAt(track,c.at)>25);const p=trackPoint(track,c.at);assert.ok(Math.hypot(p.x-c.x,p.y-c.y)<40)}
+  }
+})
+
+test('VINILOS: every record is on the road, adds top speed, comes back later and spills on a hard hit; time trials have none', async () => {
+  const { boxPoint, DISC_MAX, DISC_RESPAWN, DISC_SPILL } = await import('../src/arcade/kart/engine.ts')
+  for(const track of [...Object.values(TRACKS),...Object.values(REVERSE_TRACKS)]){assert.ok(track.discs.length>=12,`${track.id} has records`);for(const d of track.discs)assert.ok(projectTrack(track,boxPoint(track,d)).distance<ROAD_WIDTH/2-KART_RADIUS+1,`${track.id}: reachable`)}
+  assert.equal(createRace('time').discs,undefined);assert.equal(createRace('career').discs,undefined)
+  const off=createRace('race');assert.equal(startRace({...off,items:false}).discs,undefined)
+  const track=TRACKS.dock,disc=track.discs[0],p=boxPoint(track,disc),at=trackPoint(track,disc.at)
+  let s=startRace(createRace('duel','dock'));s={...s,phase:'playing',countdown:0,cars:s.cars.map((c,i)=>i?c:{...c,x:p.x,y:p.y,angle:at.angle,progress:disc.at,speed:0})}
+  s=stepRace(s,[NO_INPUT,NO_INPUT],20)
+  assert.equal(s.cars[0].discs,1);assert.ok(s.discs![0]>DISC_RESPAWN-50)
+  s=stepRace(s,[NO_INPUT,NO_INPUT],200);assert.equal(s.cars[0].discs,1,'a taken record cannot be taken twice')
+  const top=(discs:number)=>{let r=startRace(createRace('duel','speedway'));r={...r,phase:'playing',countdown:0,discs:r.discs!.map(()=>1e9),cars:r.cars.map((c,i)=>i?{...c,x:-900,y:-900}:{...c,discs})};let best=0;for(let n=0;n<60;n++){r=stepRace(r,[GAS,NO_INPUT],1000/60);best=Math.max(best,r.cars[0].speed)}return best}
+  assert.ok(top(DISC_MAX)>top(0)*1.03,'a full bag is faster')
+  const spilled=stepRace({...s,drops:[{x:s.cars[0].x,y:s.cars[0].y,z:0,until:1e9,owner:1}],cars:s.cars.map((c,i)=>i?c:{...c,discs:DISC_MAX})},[NO_INPUT,NO_INPUT],20)
+  assert.equal(spilled.cars[0].discs,DISC_MAX-DISC_SPILL)
 })

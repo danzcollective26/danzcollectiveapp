@@ -1,5 +1,5 @@
 import GameSurface from './GameSurface'
-import GrooveDestruction from './GrooveDestruction'
+import DestructionHub from './destruction/DestructionHub'
 import { lazy, Suspense } from 'react'
 import ArcadeLaunch from './ArcadeLaunch'
 import SelectionReel from './SelectionReel'
@@ -446,7 +446,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     <button type="button" onClick={() => chooseMusic('practice')}>USAR ENSAYO</button>
   </div> : null
   if (nightOpen) return <Suspense fallback={<p className="arcade-loading" role="status">Montando la cabina…</p>}><GrooveNight music={musicId} latency={preferences.latency} calm={preferences.effects === 'lite'} onBack={() => { screen.enter(); setNightOpen(false) }} onRetro={() => { chooseMode('cut'); screen.enter(); setNightOpen(false) }}/></Suspense>
-  if(destructionOpen)return <GrooveDestruction onBack={()=>{screen.enter();setDestructionOpen(false)}}/>
+  if(destructionOpen)return <DestructionHub onBack={()=>{screen.enter();setDestructionOpen(false)}}/>
   return <section className="content inner-page gn-page" aria-label="GROOVE NINJA">
     <button type="button" className="back" onClick={onBack}>← VOLVER A ARCADANZ</button>
     <div className="gn-mode-picker" role="group" aria-label="Modo de Groove Ninja"><button type="button" onClick={() => { pause(); screen.leave(); setNightOpen(true) }}><strong>VINYL CUT ↗</strong><small>NUEVO · EN 3D</small></button><button type="button" aria-pressed={game.mode === 'cut'} onClick={() => chooseMode('cut')}><strong>ARCADE RETRO</strong><small>60 SEGUNDOS</small></button><button type="button" aria-pressed={game.mode === 'scratch'} onClick={() => chooseMode('scratch')}><strong>SCRATCH SESSION</strong><small>PATRONES AL RITMO</small></button><button type="button" className="gn-destruction-launch" onClick={()=>{pause();screen.leave();setDestructionOpen(true)}}><strong>DESTRUCCIÓN ✹</strong><small>8 ARMAS · VINILOS AL VUELO</small></button></div>
