@@ -28,6 +28,22 @@ test('Inicio shows the next night and opens its page in Noches', async ({ page }
   await expect(page.getByRole('region', { name: 'Agenda de noches' }).getByRole('button', { name: /Noche de prueba/ })).toBeVisible()
 })
 
+test('a gig from DANZ Studio without a time reads as pending, never as midday', async ({ page }) => {
+  const day = new Date(future); day.setHours(12, 0, 0, 0)
+  await withNights(page, [{ ...night, slug: 'bolo-de-prueba', title: 'Bolo de prueba', starts_at: day.toISOString(), ends_at: null, city: null, address: null, ticket_url: null, lineup: [], time_tbc: true }])
+  await page.goto('/')
+  const card = page.getByRole('button', { name: /LA PRÓXIMA NOCHE/i })
+  await expect(card).toContainText('Hora por confirmar')
+  await navigateSection(page, 'NOCHES')
+  const item = page.getByRole('region', { name: 'Agenda de noches' }).getByRole('button', { name: /Bolo de prueba/ })
+  await expect(item).toContainText('Sala Ejemplo · Hora por confirmar')
+  await item.click()
+  const detail = page.getByRole('article', { name: 'Noche Bolo de prueba' })
+  await expect(detail).toContainText('Hora por confirmar')
+  await expect(detail).not.toContainText('12:00')
+  await expect(detail.getByRole('link', { name: 'Comprar entradas' })).toHaveCount(0)
+})
+
 test('Noches without the table yet shows a calm empty state and keeps the passport', async ({ page }) => {
   await withNights(page, 'missing')
   await page.goto('/')
