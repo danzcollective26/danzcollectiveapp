@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { GAME_TITLE } from './butano/title'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike'
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano'
 const YEPPO_DARES: Record<ArcadeChoice, string[]> = {
   mike: ['En MADRID, llega al jefe sin que el zombi de «¿me prestas 5 €?» te quite ni un euro.', 'Guarda el DROP para el jefe y suéltalo cuando te rodeen. Lo compras todo.'],
   clash: ['Gana una ronda golpeando AL BEAT hasta llenar el HYPE. Luego suelta el DROP.', 'Bloquea un barrido agachado y castiga con un agarre. Elegancia de guardarropa.'],
+  butano: ['Supera LA FACHADA con las tres estrellas. Sin bombonazos, figura.', 'Abre LA AZOTEA sin gastar los CUERNOS.'],
   pinball: ['En EL ANTRO, sube a la cabina y da una vuelta al baño en menos de 4 segundos.', 'Llega a VIP en EL ANTRO sin usar ni un empujón.'],
   drop: ['Supera tres oleadas sin que se cuele nadie. El aforo es sagrado.', 'Guarda a Mike para la oleada más dura y suéltalo cuando llegue la tentación.'],
   seis: ['Di SEIS con una carta y cierra la mano antes de que Yeppo te cobre las dos.', 'Gana una mesa en difícil sin callarte el grito.'],
@@ -64,6 +66,10 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
     </button>
     <button type="button" className="arcade-choice arcade-choice-plain arcade-choice-clash" onClick={() => onSelect('clash')}>
       <span className="arcade-choice-copy"><small>NUEVO / LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>
+    </button>
+    <button type="button" className="arcade-choice" onClick={() => onSelect('butano')}>
+      <img src="/arcade/butano/portada-y-las-llaves-v1.webp" alt="" width="900" height="1350" decoding="async" loading="lazy" />
+      <span className="arcade-choice-copy"><small>NUEVO / PLATAFORMAS · 3 PANTALLAS</small><strong>{GAME_TITLE}</strong><span>WiTzMi vuelve a casa sin llaves <b>A CASA ↗</b></span></span>
     </button>
     <div className="arcade-yeppo-challenge">
       <div><strong>🌸 YEPPO CHALLENGE</strong><span>Un reto extra para darle salsa a la partida. No modifica puntos ni rankings.</span></div>
