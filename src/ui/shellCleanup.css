@@ -34,3 +34,4 @@
   /* The last control of every page can always be scrolled clear of the floating button. */
   .site-shell .footer{margin-bottom:64px}
 }
+.arcade-library .arcade-choice.arcade-choice-mike>img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:center 45%}

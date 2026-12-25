@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball'
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike'
 /** The cards below plus DANZ Idle Studio, which has its own banner in the library. */
-export const ARCADE_GAME_COUNT = 9
+export const ARCADE_GAME_COUNT = 10
 const YEPPO_DARES: Record<ArcadeChoice, string[]> = {
+  mike: ['En MADRID, llega al jefe sin que el zombi de «¿me prestas 5 €?» te quite ni un euro.', 'Guarda el DROP para el jefe y suéltalo cuando te rodeen. Lo compras todo.'],
   clash: ['Gana una ronda golpeando AL BEAT hasta llenar el HYPE. Luego suelta el DROP.', 'Bloquea un barrido agachado y castiga con un agarre. Elegancia de guardarropa.'],
   pinball: ['En EL ANTRO, sube a la cabina y da una vuelta al baño en menos de 4 segundos.', 'Llega a VIP en EL ANTRO sin usar ni un empujón.'],
   drop: ['Supera tres oleadas sin que se cuele nadie. El aforo es sagrado.', 'Guarda a Mike para la oleada más dura y suéltalo cuando llegue la tentación.'],
@@ -65,6 +66,11 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
       {/* Provisional art made with the fighters already in the game: the painted cover is still pending approval. */}
       <span className="arcade-clash-art" aria-hidden="true"><img src="/arcade/tekno-ko/juanfranela.webp" alt="" decoding="async" loading="lazy" /><b>VS</b><img src="/arcade/tekno-ko/chicharro.webp" alt="" decoding="async" loading="lazy" /></span>
       <span className="arcade-choice-copy"><small>08 / LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>
+    </button>
+    <button type="button" className="arcade-choice arcade-choice-mike" onClick={() => onSelect('mike')}>
+      {/* Provisional art: the game's own lobby scene. It has no approved cover yet. */}
+      <img src="/arcade/mike-money/lobby-madrid-v4.webp" alt="" width="780" height="1688" decoding="async" loading="lazy" />
+      <span className="arcade-choice-copy"><small>09 / SHOOTER · PRUEBA</small><strong>MIKE&amp;MONEY</strong><span>Zombis molestos, Mike lo paga todo <b>JUGAR ↗</b></span></span>
     </button>
     <div className="arcade-yeppo-challenge">
       <div><strong>🌸 YEPPO CHALLENGE</strong><span>Un reto extra para darle salsa a la partida. No modifica puntos ni rankings.</span></div>

@@ -35,3 +35,24 @@
  .arena-game.arena-solo .versus-controller{width:264px;height:128px}
  .arena-game.arena-solo .versus-face{width:252px;height:116px;gap:8px;grid-template-columns:150px minmax(0,1fr)}
 }
+/* Persecución against the machine: one upright control, like Arena solo. */
+.chase-game.chase-solo .chase-layout.versus-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(130px,1fr) 104px;gap:8px;width:min(100%,960px)}
+.chase-game.chase-solo .versus-layout>.versus-board{grid-column:1;grid-row:1}
+.chase-game.chase-solo .versus-layout>.versus-p1{grid-column:1;grid-row:2}
+.chase-game.chase-solo .versus-controller{--versus-turn:0deg;width:min(100%,440px);height:104px;margin-inline:auto}
+.chase-game.chase-solo .versus-face{width:calc(100% - 12px);max-width:420px;height:94px;gap:18px}
+.chase-held{display:block;margin-top:2px;color:#ffe5ab}
+@media(orientation:landscape) and (min-width:640px) and (min-height:361px){
+ .chase-game.chase-solo .chase-layout.versus-layout{grid-template-columns:264px minmax(0,1fr);grid-template-rows:minmax(130px,1fr);width:min(100%,1320px)}
+ .chase-game.chase-solo .versus-layout>.versus-board{grid-column:2;grid-row:1}
+ .chase-game.chase-solo .versus-layout>.versus-p1{grid-column:1;grid-row:1}
+ .chase-game.chase-solo .versus-controller{width:264px;height:128px}
+ .chase-game.chase-solo .versus-face{width:252px;height:116px;gap:8px}
+}
+@media(orientation:landscape) and (max-height:360px),(orientation:landscape) and (max-width:639px){
+ .chase-game.chase-solo .chase-layout.versus-layout{grid-template-columns:224px minmax(0,1fr);grid-template-rows:minmax(130px,1fr);width:100%}
+ .chase-game.chase-solo .versus-layout>.versus-board{grid-column:2;grid-row:1}
+ .chase-game.chase-solo .versus-layout>.versus-p1{grid-column:1;grid-row:1}
+ .chase-game.chase-solo .versus-controller{width:224px;height:112px}
+ .chase-game.chase-solo .versus-face{width:212px;gap:7px}
+}
