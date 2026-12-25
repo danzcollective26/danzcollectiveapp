@@ -265,6 +265,14 @@ function proArt(c: C, def: TableDef) {
       c.lineWidth = 0.8; c.strokeStyle = 'rgba(10,2,0,0.6)'; c.stroke()
     }
     // Light tubes leaning over the crowd, white-hot with a turquoise halo.
+    // Upstairs: a giant speaker cone behind the lanterns, with bolts bursting out of it.
+    for (let i = 0; i < 10; i++) {
+      c.save(); c.translate(163, -114); c.rotate(i / 10 * TAU + 0.16)
+      c.beginPath(); c.moveTo(-9, -84); c.lineTo(7, -122); c.lineTo(1, -124); c.lineTo(18, -176); c.lineTo(8, -132); c.lineTo(15, -130); c.lineTo(9, -84); c.closePath()
+      c.fillStyle = css(i % 2 ? p.accent3 : p.accent); c.fill(); c.lineWidth = 1.6; c.strokeStyle = '#1a0500'; c.stroke(); c.restore()
+    }
+    for (const [R, col] of [[92, '#160806'], [86, '#d8420a'], [76, '#1c0a06'], [70, '#ff8a1e'], [58, '#8e1a04'], [46, '#1c0a06'], [42, '#ffb648'], [30, '#c43408']] as const) { c.beginPath(); c.arc(163, -114, R, 0, TAU); c.fillStyle = col; c.fill(); c.lineWidth = 1.2; c.strokeStyle = '#120403'; c.stroke() }
+    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; lens(c, 163 + Math.cos(a) * 81, -114 + Math.sin(a) * 81, 2, i % 2 ? p.accent2 : p.accent3) }
     floorTwo(c, def)
     for (const [x0, y0, x1, y1] of [[84, -118, 76, -50], [238, -154, 286, -118], [250, -190, 296, -214]]) glow(c, p.accent2, 9, () => { c.lineCap = 'round'; c.lineWidth = 4; c.strokeStyle = css(p.accent2); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.lineWidth = 1.8; c.strokeStyle = '#f2ffff'; c.stroke() })
   } else {
@@ -375,6 +383,16 @@ function jungleArt(c: C, def: TableDef, cx: number, cy: number) {
   for (const [R, col] of [[62, '#ff5a1f'], [54, '#ff9a1f'], [44, '#ffd23f']] as const) { c.beginPath(); c.arc(210, 24, R, 0, TAU); c.fillStyle = col; c.fill(); c.lineWidth = 1.6; c.strokeStyle = '#2a0a10'; c.stroke() }
   c.restore()
   riverArt(c, p)
+  // The bank below the river: a dune of printed grass and flowers that covers the start of the parquet.
+  for (const [y0, col, n, h] of [[262, 0x0f4d2c, 26, 34], [282, 0x14653a, 24, 32], [302, 0x1f9d55, 28, 26]] as const) {
+    c.beginPath(); c.moveTo(8, y0 + 18)
+    for (let i = 0; i < n; i++) { const w = 312 / n, x = 8 + i * w, k = Math.sin(i * 2.4 + y0) * 0.5 + 0.5; c.quadraticCurveTo(x + w * 0.3, y0, x + w * (0.35 + k * 0.4), y0 - h * (0.45 + k * 0.55)); c.quadraticCurveTo(x + w * 0.7, y0, x + w, y0 + 18) }
+    c.closePath(); c.fillStyle = css(col); c.fill(); c.lineWidth = 1.2; c.strokeStyle = '#04120c'; c.stroke()
+  }
+  for (const [x, y, col] of [[34, 268, p.accent], [84, 290, p.accent2], [150, 262, p.accent], [228, 292, p.accent3], [296, 272, p.accent]] as const) {
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; c.beginPath(); c.ellipse(x + Math.cos(a) * 6, y + Math.sin(a) * 6, 5, 3.2, a, 0, TAU); c.fillStyle = css(col); c.fill(); c.lineWidth = 0.9; c.strokeStyle = '#1a0512'; c.stroke() }
+    c.beginPath(); c.arc(x, y, 3.2, 0, TAU); c.fillStyle = '#ffe07a'; c.fill(); c.stroke()
+  }
   // Big fronds growing in from both sides and the bottom corners.
   const greens = ['#1f9d55', '#14653a', '#37c26b', '#0f4d2c']
   let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647

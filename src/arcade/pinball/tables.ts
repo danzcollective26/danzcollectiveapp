@@ -18,6 +18,8 @@ export type TableText = {
   idle: string
   /** Name of the moving target that comes out from level 3. */
   mover?: string
+  /** Name of the table's boss. */
+  boss?: string
   /** Saucer award, only on tables that have one. A table with a saucer locks balls there for multiball. */
   saucer: string
   /** Final (wizard) mode, reached after a multiball, a completed mode and three letter sets. */
@@ -33,7 +35,7 @@ export type TableText = {
 /** A side lane: the guide rail at x from top to bottom; the lane runs between the rail and the outer wall. */
 export type SideLane = { x: number; top: number; bottom: number }
 
-export type MissionKey = 'letterSets' | 'banks' | 'saucers' | 'bestChain' | 'rages' | 'ragesDone' | 'supers' | 'minis' | 'multiballs' | 'skyramps'
+export type MissionKey = 'letterSets' | 'banks' | 'saucers' | 'bestChain' | 'rages' | 'ragesDone' | 'supers' | 'minis' | 'multiballs' | 'skyramps' | 'bosses'
 export type Mission = { key: MissionKey; target: number; label: string }
 
 export type Spot = { x: number; y: number; a: number }
@@ -74,6 +76,11 @@ export type TableLayout = {
   extra?: number
   /** More flippers higher up the table (a second floor has its own pair). Side 1 points right (left button), -1 left. */
   upperFlippers?: { x: number; y: number; side: 1 | -1; len: number; button: 'left' | 'right' }[]
+  /**
+   * The table's boss: a big target that roams its own zone and takes `hits` blows. `slope` tilts its run, `bob` is its
+   * vertical sway. The first venue has none; each later boss takes more hits and moves faster.
+   */
+  boss?: { x: number; y: number; r: number; amp: number; slope: number; bob: number; speed: number; hits: number }
   /** Length of the two main flippers: shorter leaves a wider gap to the drain. */
   flipperLen?: number
   /** Gravity: steeper tables play faster. */
@@ -170,9 +177,11 @@ export const TABLES: TableDef[] = [
     id: 'amazonia', order: 2, tier: 1, size: 'Planta y media', name: 'AMAZONIA', venue: 'Amazonia Club', city: 'Alcalá de Henares',
     tagline: 'Columnas pintadas de neón, bolas de pinchos naranjas y murales de hojas.',
     story: 'Segunda sala, más alta y más rápida, como la de Alcalá: la cámara sube con la bola hasta la copa de los árboles, y a media altura hay otra pala para volver arriba.  las bolas de pinchos naranjas hacen de bumpers, las columnas pintadas de neón rebotan, la cabina con su pantalla al fondo y el relieve verde en los carriles. El jaguar del relieve guarda la bola y enciende una letra. Enciende A-M-Z y desata la FIEBRE DE LA SELVA.',
-    text: { letters: ['A', 'M', 'Z'], mode: 'FIEBRE DE LA SELVA', first: 'BOLA 1 · Bienvenida a la selva.', save: 'BALL SAVE. La selva te devuelve.', idle: 'Tira del lanzador. Ruge el sistema.', saucer: 'CUEVA DEL JAGUAR', mover: 'EL MONO LOCO', wizard: 'LA SELVA ARDE', lanes: ['S', 'O', 'L'], sideNames: ['RÍO', ''] },
+    text: { letters: ['A', 'M', 'Z'], mode: 'FIEBRE DE LA SELVA', first: 'BOLA 1 · Bienvenida a la selva.', save: 'BALL SAVE. La selva te devuelve.', idle: 'Tira del lanzador. Ruge el sistema.', saucer: 'CUEVA DEL JAGUAR', mover: 'EL MONO LOCO', boss: 'EL CAIMÁN', wizard: 'LA SELVA ARDE', lanes: ['S', 'O', 'L'], sideNames: ['RÍO', ''] },
     layout: {
       extra: 220, flipperLen: 55,
+      // The caiman swims along the river, right under the way out of the left orbit.
+      boss: { x: 84, y: 138, r: 15, amp: 38, slope: 0.3, bob: 3, speed: 0.9, hits: 3 },
       // Four spiked totems in the canopy, at the top; two more guard the river halfway up.
       pops: [{ x: 172, y: 6, r: 15 }, { x: 226, y: -2, r: 15 }, { x: 250, y: 46, r: 15 }, { x: 194, y: 58, r: 15 }, { x: 160, y: 182, r: 14 }, { x: 204, y: 226, r: 14 }],
       drops: { x: 280, y: 330, count: 5, dx: 0, dy: 22 },
@@ -202,6 +211,7 @@ export const TABLES: TableDef[] = [
       { key: 'letterSets', target: 2, label: 'Enciende A-M-Z dos veces' },
       { key: 'skyramps', target: 3, label: 'Sube 3 veces por la liana' },
       { key: 'ragesDone', target: 1, label: 'Completa la FIEBRE DE LA SELVA' },
+      { key: 'bosses', target: 1, label: 'Vence a EL CAIMÁN (3 golpes)' },
     ],
     ranks: [300_000, 800_000, 2_000_000],
     unlock: { table: 'antro', rank: 1 },
@@ -211,11 +221,13 @@ export const TABLES: TableDef[] = [
     id: 'shango', order: 3, tier: 2, size: '2 plantas', draft: true, name: 'SHANGÓ', venue: 'Sala Shangó', city: 'Sala del colectivo',
     tagline: 'Luz naranja, cegadoras LED, faroles de papel y la cabina a reventar.',
     story: 'Tercera sala, la más grande: el truss lleno de cabezas móviles naranjas, las cegadoras LED, los faroles de papel colgando y el letrero de DanzCollective encendido detrás de la cabina. Tiene dos plantas: las rampas RAYO y TRUENO se cruzan y suben la bola al escenario, que tiene sus propias palas y una trampilla en medio. Encadénalas para el RELÁMPAGO; golpea el TAMBOR del centro para bloquear bolas y enciende S-H-G para desatar la TORMENTA DE FUEGO.',
-    text: { letters: ['S', 'H', 'G'], mode: 'TORMENTA DE FUEGO', first: 'BOLA 1 · Se enciende el naranja.', save: 'BALL SAVE. Shangó te devuelve.', idle: 'Tira del lanzador. Truena el bajo.', saucer: 'EL TAMBOR', mover: 'EL RAYO', wizard: 'EL TRUENO DE SHANGÓ', lanes: ['L', 'E', 'D'], sideNames: ['FUEGO', ''], ramps: ['RAYO', 'TRUENO'] },
+    text: { letters: ['S', 'H', 'G'], mode: 'TORMENTA DE FUEGO', first: 'BOLA 1 · Se enciende el naranja.', save: 'BALL SAVE. Shangó te devuelve.', idle: 'Tira del lanzador. Truena el bajo.', saucer: 'EL TAMBOR', mover: 'EL RAYO', boss: 'LA BOLA DE FUEGO', wizard: 'EL TRUENO DE SHANGÓ', lanes: ['L', 'E', 'D'], sideNames: ['FUEGO', ''], ramps: ['RAYO', 'TRUENO'] },
     layout: {
       // Two ramps with their mouths side by side cross in an X and climb to the second floor, with the drum between
       // them at the end of the centre shot.
       extra: 340, flipperLen: 51,
+      // The fireball guards the stage, between the lanterns and the upper flippers.
+      boss: { x: 163, y: -26, r: 18, amp: 82, slope: 0, bob: 14, speed: 1.3, hits: 5 },
       // Two floors. Three lanterns on the stage upstairs; downstairs two at the sides and one over the drum.
       pops: [{ x: 143, y: -132, r: 15 }, { x: 183, y: -132, r: 15 }, { x: 163, y: -96, r: 15 }, { x: 60, y: 226, r: 14 }, { x: 266, y: 216, r: 14 }, { x: 163, y: 214, r: 13 }],
       // The upper floor has its own pair of flippers, with a trapdoor between them to the floor below.
@@ -247,6 +259,7 @@ export const TABLES: TableDef[] = [
       { key: 'letterSets', target: 2, label: 'Enciende S-H-G dos veces' },
       { key: 'ragesDone', target: 1, label: 'Completa la TORMENTA DE FUEGO' },
       { key: 'multiballs', target: 1, label: 'Desata un MULTIBALL' },
+      { key: 'bosses', target: 1, label: 'Apaga LA BOLA DE FUEGO (5 golpes)' },
     ],
     ranks: [400_000, 1_000_000, 2_500_000],
     unlock: { table: 'amazonia', rank: 1 },

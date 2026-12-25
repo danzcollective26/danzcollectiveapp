@@ -208,3 +208,21 @@ test('each venue is bigger and harder than the one before', async () => {
   // Every element stays inside its table.
   for (const { layout: L } of venues) for (const q of [...L.pops, ...(L.upperFlippers ?? [])]) assert.ok(q.y > -(L.extra ?? 0) + 60 && q.x > 20 && q.x < 310)
 })
+
+test('bosses: only the bigger venues have one, each takes more hits, pays, rests and comes back tougher', async () => {
+  const { tableById } = await import('../src/arcade/pinball/tables.ts')
+  const { BOSS_BONUS, BOSS_REST_MS, bossLeft } = await import('../src/arcade/pinball/scoring.ts')
+  assert.equal(tableById('antro').layout.boss, undefined)
+  const am = tableById('amazonia'), sh = tableById('shango')
+  assert.ok(sh.layout.boss!.hits > am.layout.boss!.hits && sh.layout.boss!.speed > am.layout.boss!.speed)
+  const hits = am.layout.boss!.hits
+  let s = launch(readyBall(createPinball(0, am.text, am.layout.drops.count, am.missions, am.tier, hits)), 0)
+  for (let i = 1; i < hits; i++) { s = hit(s, 'boss', i * 1000); assert.equal(bossLeft(s, i * 1000), hits - i) }
+  const before = s.score
+  s = hit(s, 'boss', 10_000)
+  assert.ok(s.score - before >= BOSS_BONUS * hits); assert.match(s.message, /EL CAIMÁN DERROTADO/); assert.equal(s.counts.bosses, 1); assert.equal(s.superLit, true)
+  assert.equal(bossLeft(s, 11_000), 0); assert.equal(hit(s, 'boss', 11_000), s, 'nothing to hit while it is away')
+  assert.equal(bossLeft(s, 10_000 + BOSS_REST_MS), hits + 1, 'it comes back with one more hit')
+  s = hit(s, 'boss', 10_000 + BOSS_REST_MS); assert.equal(s.bossHp, hits)
+  assert.equal(bossLeft(createPinball(), 1e9), 0, 'a table without a boss never shows one')
+})

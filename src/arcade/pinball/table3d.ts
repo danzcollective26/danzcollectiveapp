@@ -28,6 +28,8 @@ export type Sync3D = {
   guidesUp: boolean[]
   /** Moving target of levels 3 and 4, or null. */
   mover: { x: number; y: number } | null
+  /** The table's boss and the hits it has left, or null while it is away. */
+  boss?: { x: number; y: number; left: number } | null
   /** Seconds since the last level-up (drives the burst animation). */
   levelAge: number
   /** Multiball running (its start triggers a light show). */
@@ -824,6 +826,71 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     bolt.scale.setScalar(1.3); bolt.position.set(0, 2.3, 0); bolt.rotation.x = -0.5; bolt.castShadow = true; mover.add(bolt)
   }
   mover.visible = false; mover.scale.setScalar(0.01); scene.add(mover)
+  // The boss: a caiman swimming along Amazonia's river, a fireball guarding Shangó's stage. Its pips are the hits left.
+  const boss = new THREE.Group(), bossPips: THREE.Mesh[] = [], bossParts: THREE.Object3D[] = []
+  const bossMat = keep(new THREE.MeshStandardMaterial({ color: jungle ? 0x3fae3a : 0xffc21e, emissive: jungle ? 0x1c5a14 : 0xff9a00, emissiveIntensity: jungle ? 0.5 : 0.6, roughness: 0.45 }))
+  let bossFlip = 1, bossLastX = 0
+  if (L.boss) {
+    const R = L.boss.r / 10, add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, to: THREE.Object3D = boss) => { const m = new THREE.Mesh(keep(geo), mat); m.position.set(x, y, z); m.castShadow = true; to.add(m); return m }
+    const white = keep(new THREE.MeshStandardMaterial({ color: 0xfff8e6, roughness: 0.35 })), dark = keep(new THREE.MeshStandardMaterial({ color: 0x120806, roughness: 0.4 }))
+    if (jungle) {
+      const yellow = keep(new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffa000, emissiveIntensity: 0.6, roughness: 0.3 }))
+      // Seen from above: long snout with teeth, bulging eyes, ridged back and a tail that swings.
+      const belly = keep(new THREE.MeshStandardMaterial({ color: 0x8fd64a, emissive: 0x2c5a10, emissiveIntensity: 0.4, roughness: 0.5 }))
+      const body = add(new THREE.SphereGeometry(1, 24, 16), bossMat, 0, 0.9, 0); body.scale.set(R * 1.25, 0.85, R * 0.82)
+      const jaw = add(new THREE.SphereGeometry(1, 20, 12), belly, R * 1.55, 0.6, 0); jaw.scale.set(R * 1.15, 0.3, R * 0.5)
+      const snout = new THREE.Group(); snout.position.set(R * 0.75, 1.05, 0); boss.add(snout); bossParts.push(snout)
+      const top = add(new THREE.SphereGeometry(1, 20, 12), bossMat, R * 0.85, 0.05, 0, snout); top.scale.set(R * 1.15, 0.34, R * 0.52)
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 5; i++) { const t = add(new THREE.ConeGeometry(0.11, 0.34, 6), white, R * (0.45 + i * 0.27), -0.12, s * R * (0.5 - i * 0.045), snout); t.rotation.x = Math.PI }
+        add(new THREE.SphereGeometry(0.42, 16, 12), bossMat, R * 0.05, 0.42, s * R * 0.36, snout)
+        add(new THREE.SphereGeometry(0.3, 14, 10), yellow, R * 0.16, 0.6, s * R * 0.38, snout)
+        add(new THREE.SphereGeometry(0.14, 10, 8), dark, R * 0.28, 0.76, s * R * 0.4, snout)
+        add(new THREE.SphereGeometry(0.09, 8, 6), dark, R * 1.75, 0.3, s * R * 0.16, snout)
+      }
+      for (let i = 0; i < 5; i++) add(new THREE.ConeGeometry(0.24, 0.5, 4), belly, R * (0.6 - i * 0.38), 1.72 - Math.abs(i - 1.5) * 0.08, 0)
+      let link: THREE.Object3D = boss
+      for (let i = 0; i < 4; i++) {
+        const joint = new THREE.Group(); joint.position.set(i ? -R * 0.55 : -R * 0.95, i ? 0 : 0.8, 0); link.add(joint); bossParts.push(joint); link = joint
+        const seg = add(new THREE.SphereGeometry(1, 14, 10), bossMat, -R * 0.3, 0, 0, joint); seg.scale.set(R * 0.5, 0.55 - i * 0.1, R * (0.5 - i * 0.1))
+        add(new THREE.ConeGeometry(0.18, 0.4, 4), belly, -R * 0.3, 0.62 - i * 0.1, 0, joint)
+      }
+    } else {
+      // A ball of fire with a scowl: a molten core, two crowns of flames that turn against each other.
+      const flame = keep(new THREE.MeshStandardMaterial({ color: P.accent2, emissive: P.accent2, emissiveIntensity: 0.9, roughness: 0.6 }))
+      add(new THREE.IcosahedronGeometry(R * 0.95, 2), bossMat, 0, 1.6, 0)
+      for (const [n, rad, len, mat] of [[11, 0.95, 1.5, flame], [8, 0.85, 1.9, bossMat]] as const) {
+        const crown = new THREE.Group(); crown.position.y = mat === flame ? 1.3 : 1.0; boss.add(crown); bossParts.push(crown)
+        for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, f = add(new THREE.ConeGeometry(R * 0.3, len, 8), mat, Math.cos(a) * R * rad * 1.25, 0, Math.sin(a) * R * rad * 1.25, crown); f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a), 0.12, Math.sin(a)).normalize()) }
+      }
+      const face = new THREE.Group(); face.position.set(0, 1.6, 0); face.rotation.x = -0.95; boss.add(face)
+      for (const s of [-1, 1]) {
+        const eye = add(new THREE.SphereGeometry(R * 0.24, 14, 10), white, s * R * 0.38, R * 0.18, R * 0.82, face); eye.scale.z = 0.5
+        add(new THREE.SphereGeometry(R * 0.1, 10, 8), dark, s * R * 0.32, R * 0.14, R * 0.95, face)
+        const brow = add(new THREE.BoxGeometry(R * 0.56, R * 0.13, R * 0.2), dark, s * R * 0.38, R * 0.42, R * 0.88, face); brow.rotation.z = s * 0.45
+      }
+      const mouth = add(new THREE.TorusGeometry(R * 0.26, R * 0.07, 8, 16, Math.PI), dark, 0, -R * 0.4, R * 0.86, face); mouth.scale.y = 0.8
+    }
+    for (let i = 0; i < 9; i++) { const p = new THREE.Mesh(keep(new THREE.SphereGeometry(0.24, 12, 8)), accent3); p.visible = false; scene.add(p); bossPips.push(p) }
+    boss.visible = false; boss.scale.setScalar(0.01); scene.add(boss)
+  }
+  const moveBoss = (s: Sync3D) => {
+    if (!L.boss) return
+    const t = performance.now() / 1000, hurt = s.flash('boss'), size = boss.scale.y
+    if (s.boss) {
+      const dx = s.boss.x - bossLastX; bossLastX = s.boss.x
+      if (jungle && Math.abs(dx) > 0.02 && Math.abs(dx) < 20) bossFlip += (Math.sign(dx) - bossFlip) * 0.12
+      boss.visible = true; boss.position.set(W(s.boss.x), 0, Z(s.boss.y)); boss.scale.setScalar(Math.min(jungle ? 1.45 : 1.2, size + 0.03))
+    } else { boss.scale.setScalar(Math.max(0.01, size - 0.05)); boss.rotation.y += 0.3; if (size <= 0.02) boss.visible = false }
+    bossPips.forEach((p, i) => { const n = s.boss?.left ?? 0; p.visible = i < n; if (s.boss && i < n) p.position.set(W(s.boss.x) + (i - (n - 1) / 2) * 0.75, 3.4, Z(s.boss.y) - L.boss!.r / 10 - 1.7) })
+    if (!boss.visible) return
+    bossMat.emissiveIntensity = hurt ? 4 : jungle ? 0.5 : 0.6 + s.beat * 0.5
+    if (jungle) {
+      if (s.boss) boss.rotation.y = Math.acos(Math.max(-1, Math.min(1, bossFlip))) - 0.3 * bossFlip
+      bossParts[0].rotation.z = hurt ? 0.55 : reduced ? 0.12 : 0.12 + Math.max(0, Math.sin(t * 3)) * 0.22
+      if (!reduced) for (let i = 1; i < bossParts.length; i++) bossParts[i].rotation.y = Math.sin(t * 5 - i * 0.8) * 0.28
+    } else if (!reduced) { bossParts[0].rotation.y = t * 1.6; bossParts[1].rotation.y = -t * 1.1; bossParts[0].scale.setScalar(1 + Math.sin(t * 9) * 0.07) }
+  }
   // Level-up burst: a neon ring that sweeps out from the middle of the table.
   const burstMat = keep(new THREE.MeshBasicMaterial({ color: P.accent3, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))
   const burst = new THREE.Mesh(keep(new THREE.RingGeometry(0.9, 1.2, 64)), burstMat); burst.rotation.x = -Math.PI / 2; burst.position.set(0, 0.2, Z(400)); scene.add(burst)
@@ -938,6 +1005,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
       field.material.emissiveIntensity = 0.62 + m * (0.1 + s.beat * 0.25)
       led.color.setHex(m > 0.5 && s.beat > 0.5 ? 0xffffff : P.accent); led2.color.setHex(m > 0.5 && s.beat > 0.5 ? P.accent : P.accent3)
       guideMeshes.forEach((m, i) => { const target = s.guidesUp[i] ? 0.65 : -0.9; m.position.y += (target - m.position.y) * 0.08; m.visible = m.position.y > -0.85 })
+      moveBoss(s)
       if (s.mover) { mover.visible = true; mover.position.set(W(s.mover.x), 0, Z(s.mover.y)); mover.scale.setScalar(Math.min(1, mover.scale.x + 0.04)) }
       else { mover.scale.setScalar(Math.max(0.01, mover.scale.x - 0.08)); if (mover.scale.x <= 0.02) mover.visible = false }
       if (mover.visible) { moverRing.rotation.z += reduced ? 0 : 0.08; moverRing.position.y = 1.0 + (reduced ? 0 : Math.sin(performance.now() / 180) * 0.25); moverMat.emissiveIntensity = s.flash('mover') ? 3 : 0.8 + s.beat * 0.6; if (!reduced) mover.rotation.y = Math.sin(performance.now() / 300) * 0.45 }

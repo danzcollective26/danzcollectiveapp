@@ -26,6 +26,8 @@ export type TableHooks = {
   onExtraDrain: () => void
   view: () => TableView
   reduced: boolean
+  /** The 3D cabinet could not be built (no WebGL): the game opens the table again in 2D. */
+  on3dFail?: () => void
   /** Draw the cabinet in 3D with three.js (the 2D canvas becomes the playfield texture). Falls back to 2D without WebGL. */
   use3d?: boolean
 }
@@ -56,6 +58,8 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     acc = 0
     guides: MatterJS.BodyType[] = []
     mover!: MatterJS.BodyType
+    boss: MatterJS.BodyType | null = null
+    bossT = 0
     moverT = 0
     level = 1
     held: { until: number; ball: MatterJS.BodyType } | null = null
@@ -81,6 +85,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       wall(40, 520, 92, 560); wall(286, 520, 234, 560)
       wall(40, 456, 40, 520, 'inlane-wall', 4); wall(286, 456, 286, 520, 'inlane-wall', 4)
       // Level 1 closes both outlanes with return guides; higher levels open them (see LEVELS in scoring.ts).
+      if (L.boss) this.boss = m.add.circle(L.boss.x, 2000, L.boss.r, { isStatic: true, label: 'boss', restitution: 0.6 })
       for (const [x1, y1, x2, y2] of LANE_STUBS) wall(x1, y1, x2, y2)
       this.guides = RETURN_GUIDES.map(([x1, y1, x2, y2]) => wall(x1, y1, x2, y2, 'return'))
       this.mover = m.add.circle(MOVER.x, 2000, MOVER.r, { isStatic: true, isSensor: true, label: 'mover', restitution: 0.6 })
@@ -181,6 +186,11 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         const dx = b.position.x - body.position.x, dy = b.position.y - body.position.y, dd = Math.hypot(dx, dy) || 1
         this.matter.body.setVelocity(b, { x: dx / dd * 8, y: dy / dd * 8 }); this.flash.set('mover', now + 200); hooks.onHit('mover', 0)
       }
+      else if (name === 'boss' && once('boss', 350)) {
+        const dx = b.position.x - body.position.x, dy = b.position.y - body.position.y, dd = Math.hypot(dx, dy) || 1
+        this.matter.body.setVelocity(b, { x: dx / dd * 9, y: dy / dd * 9 }); this.flash.set('boss', now + 260); hooks.onHit('boss', 0)
+        if (!hooks.reduced) this.cameras.main.shake(160, 0.006)
+      }
       else if (name === 'saucer' && !this.held && once('saucer', 1800)) { this.held = { until: now + 1100, ball: b }; this.flash.set('saucer', now + 1100); hooks.onHit('saucer', 0) }
     }
     /** Opens the side lanes and brings out the moving target as the level goes up; a new game (level 1) closes them again. */
@@ -225,6 +235,13 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         this.acc -= SUB_MS
         this.driveFlippers(c, SUB_MS / lv.speed)
         if (lv.mover) { this.moverT += SUB_MS / 1000 * lv.mover; (this.matter.body.setPosition as (b: MatterJS.BodyType, p: { x: number; y: number }, u?: boolean) => void)(this.mover, { x: MOVER.x + Math.sin(this.moverT * 1.6) * MOVER.amp, y: MOVER.y }, true) }
+        if (this.boss && L.boss) {
+          // The boss roams its zone, a little faster on each level; while it is away it waits outside the table.
+          const B = L.boss, here = (hooks.view().boss ?? 0) > 0
+          if (here) this.bossT += SUB_MS / 1000 * B.speed * (1 + 0.15 * (this.level - 1))
+          const dx = Math.sin(this.bossT) * B.amp
+          ;(this.matter.body.setPosition as (b: MatterJS.BodyType, p: { x: number; y: number }, u?: boolean) => void)(this.boss, here ? { x: B.x + dx, y: B.y + dx * B.slope + Math.sin(this.bossT * 2.3) * B.bob } : { x: B.x, y: 2000 }, here && this.boss.position.y < 1000)
+        }
         if (this.held && L.saucer) {
           const hb = this.held.ball
           if (now < this.held.until) { this.matter.body.setPosition(hb, { x: L.saucer.x, y: L.saucer.y }); this.matter.body.setVelocity(hb, { x: 0, y: 0 }) }
@@ -332,6 +349,11 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       }
       // Return guides (only while closed) and the moving target.
       RETURN_GUIDES.forEach(([a, b2, c2, d2], i) => { if (!this.guides[i]?.isSensor) { g.lineStyle(7, 0x09090b, 0.9).lineBetween(a + 1, b2 + 1.5, c2 + 1, d2 + 1.5); g.lineStyle(5, 0x8d8f9c).lineBetween(a, b2, c2, d2); g.lineStyle(1.5, 0xf2f3f8, 0.9).lineBetween(a - 0.8, b2 - 0.8, c2 - 0.8, d2 - 0.8) } })
+      if (this.boss && L.boss && !three && (hooks.view().boss ?? 0) > 0) {
+        const q = this.boss.position, R = L.boss.r, left = hooks.view().boss ?? 0
+        g.fillStyle(0x000000, 0.45).fillCircle(q.x + 3, q.y + 4, R + 1); g.fillStyle(lit('boss') ? 0xffffff : P.accent).fillCircle(q.x, q.y, R); g.fillStyle(P.accent3).fillCircle(q.x - 5, q.y - 3, 3).fillCircle(q.x + 5, q.y - 3, 3)
+        for (let i = 0; i < left; i++) g.fillStyle(P.accent3).fillCircle(q.x + (i - (left - 1) / 2) * 8, q.y - R - 7, 2.5)
+      }
       if (!this.mover.isSensor) { const mp = this.mover.position; g.fillStyle(0x000000, 0.4).fillCircle(mp.x + 2, mp.y + 3, MOVER.r + 1); g.fillStyle(lit('mover') ? 0xffffff : P.accent2).fillCircle(mp.x, mp.y, MOVER.r + 1); g.fillStyle(P.accent3).fillCircle(mp.x, mp.y, MOVER.r - 3) }
       // Slingshots.
       g.fillStyle(lit('sling-0') ? 0xffffff : P.accent, 0.9).fillTriangle(69, 453, 95, 505, 69, 505)
@@ -390,7 +412,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
   let t3d: ReturnType<typeof createTable3D> | null = null
   if (three) {
     game.events.once(Phaser.Core.Events.READY, () => {
-      try { t3d = createTable3D(parent, def, game.canvas, hooks.reduced) } catch { three = false }
+      try { t3d = createTable3D(parent, def, game.canvas, hooks.reduced) } catch { setTimeout(() => { if (!disposed) hooks.on3dFail?.() }) }
       game.events.on(Phaser.Core.Events.POST_RENDER, () => {
         const sc = scene(); if (!t3d || !sc || !sc.ball) return
         const now = sc.time.now, view = hooks.view()
@@ -398,7 +420,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
           balls: sc.allBalls.map(b => ({ x: b.position.x, y: b.position.y, h: sc.heightOf(b) })),
           flippers: sc.flippers.map(f => ({ px: f.pivot.x, py: f.pivot.y, cx: f.body.position.x, cy: f.body.position.y, len: f.len })),
           dropsDown: view.drops, letters: view.letters, flash: k => (sc.flash.get(k) ?? 0) > now, mode: view.mode, beat: sc.beat,
-          guidesUp: sc.guides.map(g => !g.isSensor), mover: sc.mover.isSensor ? null : { x: sc.mover.position.x, y: sc.mover.position.y }, levelAge: (now - sc.levelAt) / 1000, multiball: view.extraBalls > 0,
+          guidesUp: sc.guides.map(g => !g.isSensor), mover: sc.mover.isSensor ? null : { x: sc.mover.position.x, y: sc.mover.position.y }, boss: sc.boss && view.boss ? { x: sc.boss.position.x, y: sc.boss.position.y, left: view.boss } : null, levelAge: (now - sc.levelAt) / 1000, multiball: view.extraBalls > 0,
         })
       })
     })

@@ -92,6 +92,7 @@ export function createPinballAudio(initialMuted = false): PinballAudio {
       else if (kind === 'toplane') tone(990, 1320, 0.05, 0.07, 'triangle')
       else if (kind === 'saucer') { coil(0.35); tone(90, 50, 0.4, 0.3, 'sawtooth'); hiss(0.3, 0.08, 800) }
       else if (kind === 'mover') { tone(1200, 600, 0.08, 0.12, 'square'); tone(600, 1200, 0.08, 0.06) }
+      else if (kind === 'boss') { coil(0.4); tone(160, 55, 0.35, 0.28, 'sawtooth'); hiss(0.18, 0.12, 700) }
       else if (kind === 'skyramp') { whoosh(0.9, 0.2, 250, 3000); arp([392, 523, 659, 784, 1046], 0.06, 0.1) }
       else if (kind === 'kickback') { coil(0.4); tone(80, 400, 0.18, 0.25, 'sawtooth'); hiss(0.15, 0.1, 1200) }
     },

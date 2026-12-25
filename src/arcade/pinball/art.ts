@@ -6,7 +6,7 @@ import { dropSpots, inFront, rampsOf, sideLanes, type TableDef } from './tables'
  * Painted playfields, drawn with vector graphics so they stay sharp on phones and weigh nothing to download.
  * Static art is drawn once; `drawLights` runs every frame on an additive layer (lasers, beat, waterfall, eyes).
  */
-export type TableView = { letters: boolean[]; drops: boolean[]; mode: boolean; superLit: boolean; miniLit: boolean; multiplier: number; extraBalls: number; level: number; topLanes?: boolean[] }
+export type TableView = { letters: boolean[]; drops: boolean[]; mode: boolean; superLit: boolean; miniLit: boolean; multiplier: number; extraBalls: number; level: number; topLanes?: boolean[]; boss?: number; bossMax?: number }
 
 type G = Phaser.GameObjects.Graphics
 const TAU = Math.PI * 2

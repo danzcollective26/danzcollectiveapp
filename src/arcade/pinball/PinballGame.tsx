@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import ArcadeLobby from '../ArcadeLobby'
-import { createPinball, cycleSkill, drain, drainExtra, hit, laneChange, launch, levelLine, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
+import { bossLeft, createPinball, cycleSkill, drain, drainExtra, hit, laneChange, launch, levelLine, nudge, readPinballBest, readyBall, savePinballBest, type HitKind, type PinballState } from './scoring'
 import type { TableControls } from './table'
 import { RANK_NAMES, TABLES, isUnlocked, rankFor, tableById, type TableDef, type TableId } from './tables'
 import { createPinballAudio, readPinballMuted, savePinballMuted, type PinballAudio } from './audio'
@@ -15,7 +15,7 @@ const openAll = () => typeof window !== 'undefined' && (/^\/test\/?$/.test(windo
 /** Tables on show: the approved ones, plus the drafts while testing. */
 const shownTables = () => TABLES.filter(t => !t.draft || openAll())
 const startLevel = () => { const n = Number(params().get('nivel')); return openAll() && n >= 1 && n <= 4 ? Math.floor(n) : 1 }
-const fresh = (def: TableDef) => ({ ...createPinball(readPinballBest(def.id), def.text, def.layout.drops.count, def.missions, def.tier), level: startLevel() })
+const fresh = (def: TableDef) => ({ ...createPinball(readPinballBest(def.id), def.text, def.layout.drops.count, def.missions, def.tier, def.layout.boss?.hits), level: startLevel() })
 const fmt = (n: number) => n.toLocaleString('es-ES')
 const LAST_KEY = 'danz-pinball-last-table'
 const readLast = (): TableId | null => { try { return localStorage.getItem(LAST_KEY) as TableId | null } catch { return null } }
@@ -46,7 +46,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     if (next === state.current) return
     const prev = state.current
     state.current = next; controls.current.tilted = next.phase === 'tilt'; setGame(next)
-    if (next.message !== prev.message && /JACKPOT|COMPLETADO|BANCO COMPLETO|MULTIBALL|MISIÓN|SKILL SHOT|BOLA EXTRA|AMANECER|ARDE/.test(next.message)) { audio.current?.jackpot(); buzz(/MULTIBALL|SUPER|AMANECER|ARDE/.test(next.message) ? [40, 40, 40, 40, 120] : [30, 40, 30]) }
+    if (next.message !== prev.message && /JACKPOT|COMPLETADO|BANCO COMPLETO|MULTIBALL|MISIÓN|SKILL SHOT|BOLA EXTRA|DERROTAD|AMANECER|ARDE/.test(next.message)) { audio.current?.jackpot(); buzz(/MULTIBALL|SUPER|AMANECER|ARDE/.test(next.message) ? [40, 40, 40, 40, 120] : [30, 40, 30]) }
     if (next.phase === 'tilt' && prev.phase !== 'tilt') buzz(300)
     audio.current?.setMode(Boolean(next.rage))
     if (next.level > prev.level) { audio.current?.jackpot(); buzz([40, 50, 40, 50, 80]); setBanner({ level: next.level, line: levelLine(next.level, next.text, next.tier) }) }
@@ -54,6 +54,8 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   }
   const [banner, setBanner] = useState<{ level: number; line: string } | null>(null)
   useEffect(() => { if (!banner) return; const t = window.setTimeout(() => setBanner(null), 2600); return () => window.clearTimeout(t) }, [banner])
+  /** The phone could not draw the 3D cabinet: tables open in 2D from then on. */
+  const [flat, setFlat] = useState(false)
   const running = game.phase === 'launch' || game.phase === 'playing' || game.phase === 'tilt'
 
   useEffect(() => {
@@ -64,18 +66,19 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       table.current = createPinballTable(host.current, {
         def,
         controls: () => controls.current,
-        onHit: (kind: HitKind, index: number) => { if (state.current.phase === 'playing') { audio.current?.hit(kind); if (kind === 'sling') buzz(10); if (kind === 'pop') buzz(14); if (kind === 'saucer' || kind === 'mover') buzz([18, 30, 18]); if (kind === 'skyramp' || kind === 'ramp' || kind === 'loop') buzz(25); if (kind === 'kickback') buzz([20, 30, 60]) } commit(hit(state.current, kind, performance.now(), index)) },
+        onHit: (kind: HitKind, index: number) => { if (state.current.phase === 'playing') { audio.current?.hit(kind); if (kind === 'sling') buzz(10); if (kind === 'pop') buzz(14); if (kind === 'saucer' || kind === 'mover' || kind === 'boss') buzz([18, 30, 18]); if (kind === 'skyramp' || kind === 'ramp' || kind === 'loop') buzz(25); if (kind === 'kickback') buzz([20, 30, 60]) } commit(hit(state.current, kind, performance.now(), index)) },
         onDrain: () => { audio.current?.drain(); buzz(state.current.ballSaveUntil > performance.now() ? [15, 40, 15] : 120); commit(drain(state.current, performance.now())) },
         onLaunchReady: () => { controls.current.plunger = 0 },
         onLaneRest: () => { if (state.current.phase === 'playing') commit({ ...state.current, phase: 'launch', message: 'Otra vez: mantén LANZAR un poco más.' }) },
-        view: () => { const s = state.current, now = performance.now(); return { letters: s.phase === 'launch' && !s.shootAgain ? s.jko.map((on, i) => on || (i === s.skill && Math.floor(now / 160) % 2 === 0)) as [boolean, boolean, boolean] : s.jko, drops: s.drops, mode: Boolean((s.rage && s.rage.until > now) || (s.wizard && s.wizard.until > now)), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level, topLanes: s.phase === 'launch' && !s.shootAgain ? s.topLanes.map((on, i) => on || (i === s.skill && Math.floor(now / 160) % 2 === 0)) : s.topLanes } },
+        view: () => { const s = state.current, now = performance.now(); return { letters: s.phase === 'launch' && !s.shootAgain ? s.jko.map((on, i) => on || (i === s.skill && Math.floor(now / 160) % 2 === 0)) as [boolean, boolean, boolean] : s.jko, drops: s.drops, mode: Boolean((s.rage && s.rage.until > now) || (s.wizard && s.wizard.until > now)), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level, boss: bossLeft(s, now), bossMax: s.bossMax, topLanes: s.phase === 'launch' && !s.shootAgain ? s.topLanes.map((on, i) => on || (i === s.skill && Math.floor(now / 160) % 2 === 0)) : s.topLanes } },
         onExtraDrain: () => commit(drainExtra(state.current)),
         reduced,
-        use3d: params().get('vista') !== '2d',
+        use3d: !flat && params().get('vista') !== '2d',
+        on3dFail: () => { table.current?.destroy(); table.current = null; setFlat(true) },
       })
     })
     return () => { cancelled = true }
-  }, [running, def])
+  }, [running, def, flat])
   // Leaving a session (game over or a table change) tears the cabinet down so the next one is built for its table.
   useEffect(() => { if (!running) { table.current?.destroy(); table.current = null } }, [running])
   useEffect(() => () => { table.current?.destroy(); table.current = null; audio.current?.close(); audio.current = null }, [])
