@@ -182,3 +182,11 @@ integrados y en verde:
 | Fecha | Bloques probados | Resultado | Seguimiento |
 | --- | --- | --- | --- |
 | — | — | — | — |
+
+### DROP DEFENSE en 3D (vista previa del PR, 24/12)
+
+- [ ] El tablero 3D va fluido en la oleada 10, también a ×3, y el móvil no se calienta.
+- [ ] Las placas se aciertan con el dedo en vertical y en horizontal.
+- [ ] Se distingue a cada colado en la estampida y en LLENO TOTAL.
+- [ ] CAMBIAR → ARCADE RETRO enseña el tablero anterior.
+- [ ] Al salvar una noche, SEGUIR EN AFTER HOURS continúa con lo montado.
