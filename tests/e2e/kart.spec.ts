@@ -52,7 +52,7 @@ test('Graphics can switch to compatible 2D and back without losing the mode',asy
   await page.goto('/test?seccion=arcade&juego=kart')
   await expect(page.locator('.kart-board')).toHaveAttribute('data-ready','true',{timeout:15000})
   await menuTab(page,'AJUSTES')
-  await selectReel(page,'Gráficos','2D COMPATIBLE')
+  await selectReel(page,'Gráficos','RETRO 2D')
   await expect(page.locator('.kart-game')).toHaveAttribute('data-render-mode','2d')
   await expect(page.locator('.kart-board canvas')).toHaveCount(1)
   await selectReel(page,'Gráficos','3D LIGERO')

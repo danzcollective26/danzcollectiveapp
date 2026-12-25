@@ -47,6 +47,7 @@ test('COPA DE LA NOCHE runs every race at night, after the DANZ podium',()=>{
   for(let i=0;i<5;i++){assert.equal(nextEvent(c).venue,'night');c=recordCareerRace(c,[0,1,2,3]).career}
   assert.deepEqual(c.won,['danz','noche'])
   const tune={engine:4,turbo:4,grip:4,armor:4};let s=startRace(createRace('career','ocho',[],false,{tune,cpuPace:CUPS[night].pace}))
-  for(let f=0;f<14000&&s.cars.some(x=>x.finishedAt===null)&&s.elapsed<170000;f++){s={...s,phase:'playing'};s=stepRace(s,s.cars.map(x=>cpuInput(s,x)),1000/60)}
+  for(let f=0;f<14000&&s.cars.some(x=>x.finishedAt===null)&&s.elapsed<170000;f++){s={...s,phase:'playing'};const input=cpuInput(s,s.cars[0]),hard=Math.abs(input.turn);s=stepRace(s,[{...input,drift:hard>.35||(s.cars[0].drifting&&hard>.1)}],1000/60)}
+  // v10: the top cup asks for drifting as well as the full workshop.
   assert.ok(s.cars[0].finishedAt!<Math.min(...s.cars.slice(1).map(x=>x.finishedAt??1e9)),'a maxed kart can win at night')
 })

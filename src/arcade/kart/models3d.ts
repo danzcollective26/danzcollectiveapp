@@ -4,14 +4,16 @@ import { batchMeshes } from './batch3d'
 import { FACE_RENDER_ORDER, HEAD_CENTER, HEAD_RADIUS, HEAD_RENDER_ORDER } from './bigHead'
 import { driverLook, type KartBuild } from './garage'
 import { portraitFor } from './head/store'
+import { stickerKart, toon } from './look3d'
 
-const rubber=new THREE.MeshStandardMaterial({color:'#141b21',roughness:.92})
-const graphite=new THREE.MeshStandardMaterial({color:'#233138',roughness:.56,metalness:.25})
-const chrome=new THREE.MeshStandardMaterial({color:'#bdc8bd',metalness:.82,roughness:.24})
-const ivory=new THREE.MeshPhysicalMaterial({color:'#eee8d5',roughness:.3,clearcoat:.7})
-const gold=new THREE.MeshStandardMaterial({color:'#e8b84a',metalness:.9,roughness:.2})
-const matte=new THREE.MeshStandardMaterial({color:'#11181c',metalness:.3,roughness:.7})
-const visor=new THREE.MeshPhysicalMaterial({color:'#122a35',roughness:.12,metalness:.5,clearcoat:1})
+const rubber=toon('#2a2440')
+const graphite=toon('#3a3357')
+const chrome=toon('#d5dbe6')
+const ivory=toon('#fff8e6')
+const gold=toon('#ffc21f')
+const matte=toon('#1a1430')
+const tail=new THREE.MeshBasicMaterial({color:'#ff3b5c'})
+const visor=toon('#1d2f52',{emissive:'#2fd0ff',emissiveIntensity:.18})
 
 export function mesh(geometry:THREE.BufferGeometry,material:THREE.Material,x=0,y=0,z=0){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return m}
 export function box(w:number,h:number,d:number,material:THREE.Material,x=0,y=0,z=0,r=.7){return mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/3,h/3,d/3)),material,x,y,z)}
@@ -19,9 +21,9 @@ function rod(a:THREE.Vector3,b:THREE.Vector3,r:number,material:THREE.Material){c
 export function canvasTexture(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;draw(canvas.getContext('2d')!);const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
 export function flowerTexture(color='#182c2d') {return canvasTexture(128,128,c=>{c.fillStyle=color;for(let n=0;n<6;n++){const a=n*Math.PI/3;c.beginPath();c.arc(64+Math.cos(a)*28,64+Math.sin(a)*28,22,0,Math.PI*2);c.fill()}c.beginPath();c.arc(64,64,28,0,Math.PI*2);c.fill()})}
 export function signTexture(text:string,sub:string,color='#d9fa69'){
-  return canvasTexture(1024,256,c=>{c.fillStyle='#172b31';c.fillRect(0,0,1024,256);c.fillStyle=color;c.fillRect(0,0,12,256);c.fillRect(1012,0,12,256);c.textAlign='center';c.font='900 100px Arial';c.fillText(text,512,140);c.fillStyle='#d7e1cd';c.font='bold 22px Arial';c.fillText(sub,512,207)})
+  return canvasTexture(1024,256,c=>{c.fillStyle='#0b0716';c.fillRect(0,0,1024,256);c.fillStyle=color;c.fillRect(0,0,12,256);c.fillRect(1012,0,12,256);c.textAlign='center';c.font='900 100px Arial';c.fillText(text,512,140);c.fillStyle='#fff8e6';c.font='bold 26px Arial';c.fillText(sub,512,207)})
 }
-export type KartModel={root:THREE.Group;wheels:THREE.Group[];front:THREE.Group[];flame:THREE.Group;bumper:THREE.Group;smoke:THREE.Group;fragment:THREE.Mesh;paint:THREE.MeshPhysicalMaterial;head:THREE.Group;headRestY:number}
+export type KartModel={root:THREE.Group;wheels:THREE.Group[];front:THREE.Group[];flame:THREE.Group;bumper:THREE.Group;smoke:THREE.Group;fragment:THREE.Mesh;paint:THREE.MeshToonMaterial;contours:THREE.Mesh[];head:THREE.Group;headRestY:number}
 function portraitTexture(url:string){
   const image=new Image(),texture=new THREE.Texture(image)
   texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=2
@@ -47,7 +49,7 @@ function liveryTexture(kind:string){
 function addLivery(root:THREE.Group,build:KartBuild,length:number){
   const kind=build.livery??'liso';if(kind==='liso')return
   if(kind==='rayas')for(const z of [-4.2,4.2])root.add(box(length-2,.6,3.4,ivory,2,10.3,z,.2),box(9,.6,3.4,ivory,18,11.3,z,.2))
-  const material=new THREE.MeshStandardMaterial({map:liveryTexture(kind),transparent:kind!=='cuadros'&&kind!=='estrellas',roughness:.35,depthWrite:kind==='cuadros'||kind==='estrellas',polygonOffset:true,polygonOffsetFactor:-2})
+  const material=toon('#ffffff',{map:liveryTexture(kind),transparent:kind!=='cuadros'&&kind!=='estrellas',depthWrite:kind==='cuadros'||kind==='estrellas',polygonOffset:true,polygonOffsetFactor:-2})
   for(const side of [-1,1]){const decal=new THREE.Mesh(new THREE.PlaneGeometry(21,5.4),material);decal.position.set(-1,10,side*16.06);if(side<0)decal.rotation.y=Math.PI;root.add(decal)}
   for(const side of [-1,1]){const top=new THREE.Mesh(new THREE.PlaneGeometry(18,4.2),material);top.rotation.x=-Math.PI/2;top.position.set(-2,13.12,side*12.4);root.add(top)}
 }
@@ -61,22 +63,22 @@ function addSpoiler(root:THREE.Group,build:KartBuild,paint:THREE.Material){
 }
 export function buildKart(build:KartBuild,id:number):KartModel{
   const color=build.color,driver=driverLook(build.driver)
-  const suit=new THREE.MeshStandardMaterial({color:driver.color,roughness:.8}),helmet=ivory.clone();helmet.color.set(driver.helmet)
+  const suit=toon(driver.color),helmet=ivory.clone();helmet.color.set(driver.helmet)
   const root=new THREE.Group(),wheels:THREE.Group[]=[],front:THREE.Group[]=[]
-  const paint=new THREE.MeshPhysicalMaterial({color,metalness:.26,roughness:.29,clearcoat:.9,clearcoatRoughness:.2})
+  const paint=toon(color)
   const length=build.chassis==='sprint'?32:build.chassis==='hauler'?35:28
   root.add(box(34,3,22,graphite,0,6,0,1),box(length,build.chassis==='hauler'?6:4,24,paint,2,8,0,1.5))
   for(const side of [-1,1]){
     root.add(box(22,6,6,paint,-1,10,side*13,1.4),box(20,1,1.2,ivory,0,13.1,side*14.5,.3))
     root.add(rod(new THREE.Vector3(-18,5,side*15),new THREE.Vector3(22,5,side*15),1.1,chrome))
   }
-  root.add(box(build.chassis==='sprint'?13:9,6,build.chassis==='hauler'?28:26,paint,18,8,0,1.6),box(3,4,29,graphite,-23,7,0,.7))
+  root.add(box(build.chassis==='sprint'?13:9,6,build.chassis==='hauler'?28:26,paint,18,8,0,1.6),box(3.4,5,30,paint,-23.4,7.4,0,.9),box(1,2,4,tail,-25.2,8,11.5,.3),box(1,2,4,tail,-25.2,8,-11.5,.3))
   addLivery(root,build,length);addSpoiler(root,build,paint)
   const bumper=new THREE.Group();bumper.position.set(24,5,0);bumper.add(box(3,3,32,chrome));root.add(bumper)
   if(build.chassis==='hauler')for(const side of [-1,1])root.add(rod(new THREE.Vector3(-20,8,side*12),new THREE.Vector3(-15,22,side*12),1.4,chrome))
-  root.add(box(10,12,17,rubber,-9,15,0,2),box(18,3,17,rubber,-3,9,0,1.5))
-  const engine=box(10,10,12,graphite,-17,12,0,1);root.add(engine)
-  for(let n=0;n<5;n++)root.add(box(9,.6,12,chrome,-17,10+n*1.5,0,.2))
+  root.add(box(10,12,17,graphite,-9,15,0,2),box(18,3,17,rubber,-3,9,0,1.5))
+  const engine=box(10,10,12,chrome,-17,12,0,1);root.add(engine)
+  for(let n=0;n<5;n++)root.add(box(10.6,.6,12.6,graphite,-17,9.4+n*1.8,0,.2))
   root.add(rod(new THREE.Vector3(-18,10,8),new THREE.Vector3(-26,8,11),1.6,chrome))
   const wide=build.wheels==='endurance'?6.4:build.wheels==='light'?4.5:5.5
   const tireGeometry=new THREE.CylinderGeometry(6.7,6.7,wide,build.wheels==='slick'?28:20);tireGeometry.rotateX(Math.PI/2)
@@ -114,9 +116,10 @@ export function buildKart(build:KartBuild,id:number):KartModel{
   }
   const steering=mesh(new THREE.TorusGeometry(6,.9,6,18),rubber,10,15,0);steering.rotation.y=Math.PI/2;root.add(steering)
   root.add(rod(new THREE.Vector3(10,13,0),new THREE.Vector3(10,8,0),.8,chrome))
-  const decalMat=new THREE.MeshStandardMaterial({map:flowerTexture(),transparent:true,alphaTest:.1,roughness:.5})
+  const decalMat=toon('#ffffff',{map:flowerTexture(),transparent:true,alphaTest:.1})
   const crown=mesh(new THREE.PlaneGeometry(HEAD_RADIUS*.62,HEAD_RADIUS*.62),decalMat,0,HEAD_RADIUS*.9,0);crown.rotation.x=-Math.PI/2;crown.renderOrder=FACE_RENDER_ORDER;head.add(crown)
   root.add(head)
+  const seat=mesh(new THREE.PlaneGeometry(9,9),toon('#ffffff',{map:flowerTexture('#fff8e6'),transparent:true,alphaTest:.1}),-14.3,20,0);seat.rotation.y=-Math.PI/2;root.add(seat)
   const hood=mesh(new THREE.PlaneGeometry(7,7),decalMat,18,11.15,0);hood.rotation.x=-Math.PI/2;root.add(hood)
   const badge=new THREE.MeshBasicMaterial({map:canvasTexture(128,128,c=>{c.fillStyle='#edf2d6';c.fillRect(0,0,128,128);c.fillStyle='#1b3030';c.font='900 84px Arial';c.textAlign='center';c.fillText(String(id+1).padStart(2,'0'),64,94)})})
   const number=mesh(new THREE.PlaneGeometry(6,7),badge,22.6,9,0);number.rotation.y=Math.PI/2;root.add(number)
@@ -124,10 +127,11 @@ export function buildKart(build:KartBuild,id:number):KartModel{
   for(const [radius,length,hex] of [[3,13,'#caff7b'],[1.7,17,'#fff7c8']] as const){const m=mesh(new THREE.ConeGeometry(radius,length,10),new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:.75,depthWrite:false}),-length/2);m.rotation.z=Math.PI/2;flame.add(m)}
   flame.visible=false;root.add(flame)
   batchMeshes(root,false)
+  const contours=stickerKart(root)
   const smoke=new THREE.Group(),smokeMaterial=new THREE.MeshBasicMaterial({color:'#6c7778',transparent:true,opacity:.3,depthWrite:false})
   for(let n=0;n<5;n++){const puff=mesh(new THREE.SphereGeometry(1,7,5),smokeMaterial,-18,18+n*5,Math.sin(n*2)*3);puff.castShadow=false;puff.scale.setScalar(3+n*.8);smoke.add(puff)}smoke.visible=false;root.add(smoke)
   const fragment=box(3,2,12,paint,24,5,0,.3);fragment.visible=false;root.add(fragment)
-  return {root,wheels,front,flame,bumper,smoke,fragment,paint,head,headRestY:HEAD_CENTER.y}
+  return {root,wheels,front,flame,bumper,smoke,fragment,paint,contours,head,headRestY:HEAD_CENTER.y}
 }
 
 export function palm(x:number,z:number,height:number){

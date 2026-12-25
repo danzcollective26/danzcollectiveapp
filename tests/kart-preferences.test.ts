@@ -25,3 +25,25 @@ test('Legacy graphics, sound and paired paint choices survive migration without 
     assert.deepEqual(readKartPreferences(),value)
   }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
 })
+
+test('PERSECUCIÓN is the default: older RALLY saves move over once, later choices stay',()=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage'),data=new Map<string,string>()
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>data.set(k,v)}})
+  try{
+    assert.equal(readKartPreferences().camera,'chase')
+    data.set(KART_PREFERENCES_KEY,JSON.stringify({camera:'follow',sound:false}));assert.equal(readKartPreferences().camera,'chase');assert.equal(readKartPreferences().sound,false)
+    data.set(KART_PREFERENCES_KEY,JSON.stringify({camera:'cockpit'}));assert.equal(readKartPreferences().camera,'cockpit')
+    saveKartPreferences({...DEFAULT_KART_PREFERENCES,camera:'follow'});assert.equal(readKartPreferences().camera,'follow')
+  }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
+})
+
+test('NOCHE DE CLUB is the default look: an old DÍA save moves over once, a later choice stays',()=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage'),data=new Map<string,string>()
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>data.set(k,v)}})
+  try{
+    assert.equal(readKartPreferences().venue,'night')
+    data.set(KART_PREFERENCES_KEY,JSON.stringify({venue:'harbor',sound:false}));assert.equal(readKartPreferences().venue,'night');assert.equal(readKartPreferences().sound,false)
+    data.set(KART_PREFERENCES_KEY,JSON.stringify({venue:'paddock'}));assert.equal(readKartPreferences().venue,'paddock')
+    saveKartPreferences({...DEFAULT_KART_PREFERENCES,venue:'harbor'});assert.equal(readKartPreferences().venue,'harbor')
+  }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
+})
