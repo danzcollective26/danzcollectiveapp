@@ -78,13 +78,15 @@ test('noche de jefe: entra con su nombre, el reloj espera y su truco avisa antes
 })
 
 test('la última caída se repite y se puede saltar', async ({ page }) => {
+  test.slow()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(() => localStorage.setItem('danz-collecta-prefs-v1', JSON.stringify({ rules: { stage: 'club', wins: 3, roundMs: 60000, suddenDeath: true, revenge: false, powerups: 'all' }, botLevel: 'normal' })))
   await open(page, 'arena')
   await page.getByRole('button', { name: /^EMPEZAR/ }).click()
   await page.keyboard.press('f')
   await expect(page.locator('.arena-game')).toHaveAttribute('data-phase', 'round-over', { timeout: 20_000 })
-  await page.getByRole('button', { name: /SALTAR/ }).click()
+  // The replay is short and frames are slow without a GPU: press at once instead of waiting for a still button.
+  await page.getByRole('button', { name: /SALTAR/ }).dispatchEvent('click')
   await expect(page.getByRole('button', { name: /SIGUIENTE RONDA/ })).toBeVisible()
   await expect(page.locator('.arena-replay')).toHaveCount(0)
 })

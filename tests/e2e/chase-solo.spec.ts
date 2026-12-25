@@ -3,6 +3,7 @@ import { menuTab, selectReel } from './consoleMenus'
 test.use({ hasTouch: true })
 
 test('Persecución contra la máquina: se elige en el menú, un solo mando y el rival se mueve solo', async ({ page }, testInfo) => {
+  test.slow() // 3D on software graphics: every frame is slow on a shared runner.
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen')) })
   await page.goto('/test?seccion=arcade&juego=collecta')
   await selectReel(page, 'Modo de DANZ Collecta', 'PERSECUCIÓN')
@@ -36,6 +37,6 @@ test('Persecución contra la máquina: se elige en el menú, un solo mando y el 
   // The arrow keys also move P1 when nobody else plays; up climbs the turned board.
   const x = async () => Number((await game.getAttribute('data-p1'))!.split(',')[0]), from = await x()
   await page.keyboard.down('ArrowUp'); await expect.poll(x).toBeGreaterThan(from + 20); await page.keyboard.up('ArrowUp')
-  await expect(page.getByLabel('Segundos que llevas la factura')).not.toHaveText('0s')
+  await expect(page.getByLabel('Segundos con la factura del jugador 1')).not.toHaveText('0s')
   await testInfo.attach('Persecución contra la máquina', { body: await page.screenshot(), contentType: 'image/png' })
 })

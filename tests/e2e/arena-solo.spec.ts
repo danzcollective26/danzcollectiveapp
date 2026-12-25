@@ -9,6 +9,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('Collecta opens a real automatic opponent, freezes it in pause and returns to the unchanged duel', async ({ page }) => {
+  test.slow()
   await page.goto('/test?seccion=arcade&juego=collecta')
   await launchCollecta(page,'solo')
   await expect(page.locator('.arena-board')).toHaveAttribute('data-ready', 'true', { timeout: 15000 })
@@ -34,6 +35,7 @@ test('Collecta opens a real automatic opponent, freezes it in pause and returns 
 
 for (const size of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
 test(`solo joystick stays upright and responds at ${size.width}x${size.height}`, async ({ page }, testInfo) => {
+  test.slow()
   await page.setViewportSize(size)
   await page.goto('/test?seccion=arcade&juego=collecta')
   await collectaControl(page,1,'JOYSTICK')

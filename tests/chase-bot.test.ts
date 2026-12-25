@@ -41,11 +41,14 @@ test('after a capture the rival gives the player a moment to get away', () => {
   const s: Chase = { ...startChase(createChase(1, { map: 'club', mode: 'tag', items: false, cpu: 'normal' })), hunter: 1, tags: 1, lastTagAt: 0, elapsed: 100 }
   assert.deepEqual(thinkChase(s, 1, createChaseBot(), CHASE_SKILLS.normal).move, idle)
 })
-test('against the machine the winner is whoever held the invoice for less time', () => {
+test('the winner of plain tag is whoever held the invoice for less time', () => {
   const s = play({ map: 'club', mode: 'tag', items: true, cpu: 'normal' }, 3, PERSON)
   assert.ok(Math.abs(s.held![0] + s.held![1] - CHASE_DURATION) < 1)
   assert.equal(s.winner, s.held![0] < s.held![1] ? 0 : 1)
-  assert.equal(createChase(1, { map: 'club', mode: 'tag', items: true }).held, undefined)
+  // The duel follows the same rule: idle players leave the opening hunter with the bill all match.
+  let duel = startChase(createChase(1, { map: 'club', mode: 'tag', items: false }))
+  while (duel.phase === 'playing') duel = stepChase(duel, [idle, idle], 1000)
+  assert.deepEqual(duel.held, [CHASE_DURATION, 0]); assert.equal(duel.winner, 1)
   assert.equal(createChase(1, { map: 'club', mode: 'hot', items: true, cpu: 'easy' }).held, undefined)
 })
 test('the three levels are really different and nobody ends inside the scenery', () => {

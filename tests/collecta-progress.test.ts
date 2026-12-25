@@ -34,8 +34,8 @@ test('vetoed stages never come up in the rotation, and a full veto falls back to
 })
 
 function finish(s: Chase, leader: 0 | 1): Chase {
-  // Give the leader a point and let the clock run out.
-  s = { ...s, players: s.players.map((p, i) => i === leader ? { ...p, score: p.score + 1 } : p) as Chase['players'] }
+  // The other player keeps the invoice until the clock runs out.
+  s = { ...s, hunter: leader === 0 ? 1 : 0 }
   while (s.phase === 'playing') s = stepChase(s, [{ x: 0, y: 0 }, { x: 0, y: 0 }], 1000)
   return s
 }
