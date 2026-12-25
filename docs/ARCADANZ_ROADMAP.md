@@ -360,3 +360,15 @@ Petición: que el juego «se vea así», en referencia al 3D de LA FUGA y DANZ C
 - **Menú**: primero modo y luchador, ajustes después y botón de empezar siempre a mano.
 - Pruebas: build, `npm test` 519/519, Playwright clash 12/12 y PWA 16/16. Sin teléfono físico; el navegador de pruebas dibuja el 3D por software, así que la fluidez real está por comprobar.
 - Para después: ver `docs/BANCO_DE_IDEAS.md`.
+
+### Tercera ronda, 25/12 (misma PR 172)
+
+Petición: «Sigamos». Se siguió con las propuestas del 24/12 en su orden; que sean estas lo decidió Claude.
+
+- **Luchadores en 3D**: los 12 modelados por código (`cast3d.ts`, entre 12.000 y 16.000 triángulos cada uno, un esqueleto común de 18 huesos) con su ropa y objetos. Brazos y piernas se calculan desde manos y pies (`rig3d.ts`), con los mismos tiempos de golpe que el dibujo. Capa, abrigo y coleta se mueven con el cuerpo. Los dibujos quedan en RETRO, en las caras y en la presentación del combate.
+- **Menú**: la pareja elegida sale en 3D. Sin GPU es una imagen fija; sin WebGL vuelve el dibujo.
+- **Finales**: uno por luchador al completar el ARCADE, en su local, y se pueden volver a ver desde el menú.
+- **RETO DEL DÍA**: luchador, rival, local y una de seis reglas salen de la fecha del dispositivo, iguales para todos y sin servidor. Hasta tres estrellas, racha de días y resultado para compartir. Se guarda solo en el dispositivo (`danz-clash-daily-v1`).
+- El motor de combate, la CPU y el equilibrio no cambian.
+- Si el móvil no llega se bajan resolución, sombras, reflejos y estelas, en ese orden.
+- Pruebas: build, `npm test` 526/526, Playwright clash 18/18 y PWA 16/16. Sin teléfono físico: la fluidez real sigue por comprobar.

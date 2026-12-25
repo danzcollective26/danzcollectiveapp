@@ -133,6 +133,10 @@ Abrir `/test` → DANZ CLASH. Personajes provisionales (siluetas con iniciales).
 ### 13. TEKNO K.O. rehecho (vista previa del PR, 24/12)
 
 - [ ] En 3D va fluido y nítido una ronda entera en LA NOCHE, EL ESTUDIO y LA PUERTA, también en vertical, sin calentar el móvil.
+- [ ] Los 12 luchadores en 3D se parecen a su persona y sus golpes se leen bien.
+- [ ] La pareja en 3D del menú cambia al elegir, sin tirones.
+- [ ] RETO DEL DÍA: sale la misma pelea en dos móviles, y COMPARTIR abre el menú del teléfono.
+- [ ] VER EL FINAL tras el ARCADE se lee entero en vertical y en horizontal.
 - [ ] ASPECTO RETRO se ve pixelado y va fluido.
 - [ ] ARCADE: ganar pasa al siguiente, perder deja el mismo rival, y al cerrar y volver sigue donde estaba.
 - [ ] Las seis lecciones de ENTRENAMIENTO salen con el dedo.
