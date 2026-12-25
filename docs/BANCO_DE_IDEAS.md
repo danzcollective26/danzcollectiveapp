@@ -62,6 +62,16 @@ Reglas:
 | QR artísticos | Decisión del propietario | Aplazados hasta que se pidan (ver AGENTS.md) |
 | DANZ Idle Studio | Concepto previo | Independiente; sin prioridad actual |
 
+### Collecta a 4 jugadores y voz de presentador (19/12/2026)
+- **Qué era:** dos de las 16 propuestas de Collecta 2.0: duelos de hasta 4 (humanos o bots) y una voz que anuncie «¡Última ronda!» o «¡Revancha!».
+- **Por qué se apartó:** en el móvil cada jugador usa un extremo de la pantalla; cuatro mandos no caben sin tablet o mandos físicos, y el motor de Arena está escrito para dos. La voz del navegador suena distinta en cada móvil; de momento se usan rótulos en pantalla.
+- **Estado (20/12/2026):** hecho a medias. El motor admite 2 a 4 y la crew ocupa los puestos 3 y 4 (Reglas → «Jugadores en pista»). Falta: 4 humanos en tablet (un mando por esquina) y la voz de presentador.
+
+### Pista 2D de Collecta (24/12/2026)
+- **Qué era:** el dibujo anterior de Arena y Persecución, en 2D con Phaser.
+- **Por qué se apartó:** en vertical se veía pequeño y plano; lo sustituye la versión 3D.
+- **Estado:** recuperada como opción «ARCADE RETRO» en Ajustes → LOOK (24/12/2026) y respaldo para móviles sin WebGL (`arena/renderer.ts` y `chase/renderer.ts`).
+
 ## Cómo añadir una idea
 
 Copiar este bloque:
