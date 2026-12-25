@@ -1028,3 +1028,13 @@ Petición del propietario: rehacer los juegos que admitan una revolución real, 
 - **Dificultad:** ajustada con jugadores simulados, no con personas. Puede necesitar retoques.
 - **Sin probar:** móvil real, fluidez, sonido y vibración. El navegador de pruebas no tiene tarjeta gráfica.
 - **Fuentes externas:** no se consultaron Hugging Face ni Context7.
+
+## DANZPORTER v12: el sello de club fuera de la pista, 25/12
+
+Primera sugerencia del panel de expertos, pedida con «Sigamos» al aprobar v11. Pendiente de prueba en móvil y aprobación.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| K42 | Menú, garaje, taller y ajustes con el aspecto de la carrera | Implementado solo con estilos bajo `.kart-game`: los menús de los demás juegos no cambian. Se conserva la portada aprobada. |
+| K43 | Podio 3D al terminar | Implementado en `KartPodium3D.tsx`: los tres primeros con su kart real, la crew detrás y confeti. En RETRO 2D o sin 3D se ve el podio plano. Con movimiento reducido es una imagen fija. |
+| K44 | Resultado claro | El titular dice «¡HAS GANADO!» o tu puesto («2.º DE 4»); en DUELO, quién gana. |
