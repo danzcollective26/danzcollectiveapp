@@ -129,12 +129,15 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         }
       })
       // Painted playfield (Canvas 2D, 2× resolution): gradients, soft shadows, inserts and grain.
-      const key = `playfield-${def.id}`
-      if (this.textures.exists(key)) this.textures.remove(key)
-      this.textures.addCanvas(key, paintPlayfield(def))
-      this.add.image(0, 0, key).setOrigin(0).setDisplaySize(TABLE.w, TABLE.h)
+      // In 3D this canvas carries only the moving lights over black: three.js adds them to its own sharper print.
+      if (!three) {
+        const key = `playfield-${def.id}`
+        if (this.textures.exists(key)) this.textures.remove(key)
+        this.textures.addCanvas(key, paintPlayfield(def))
+        this.add.image(0, 0, key).setOrigin(0).setDisplaySize(TABLE.w, TABLE.h)
+      }
       this.art = this.add.graphics(); this.glow = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD); this.dyn = this.add.graphics()
-      this.drawFrame()
+      if (!three) this.drawFrame()
       // A soft vignette frames the cabinet. WebGL only. (Full-screen bloom was tried: it darkened the table and halved the frame rate.)
       if (!three && this.game.renderer.type === Phaser.WEBGL && !hooks.reduced) {
         try {
@@ -277,7 +280,6 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       const g = this.art
       g.fillStyle(P.base).fillRect(0, 124, 6, 516)
       g.lineStyle(3, P.rail).beginPath(); for (let i = 0; i <= 28; i++) { const t = Math.PI + (i / 28) * Math.PI, x = 180 + Math.cos(t) * 174, y = 124 + Math.sin(t) * 116; if (i) g.lineTo(x, y); else g.moveTo(x, y) } g.strokePath()
-      if (three) return
       // Chrome wire rails: dark edge, steel body and a thin highlight.
       const chrome = (segs: number[][], w: number) => {
         g.lineStyle(w + 2, 0x09090b, 0.9); segs.forEach(([a, b, c2, d]) => g.lineBetween(a + 1, b + 1.5, c2 + 1, d + 1.5))
@@ -356,7 +358,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       }
     }
   }
-  // 3D: Phaser runs the physics and paints the playfield into a hidden 2D canvas that three.js uses as a texture.
+  // 3D: Phaser runs the physics and draws the moving lights into a hidden 2D canvas that three.js adds to the playfield.
   let three = Boolean(hooks.use3d) && webglAvailable()
   let phaserParent = parent
   if (three) { phaserParent = document.createElement('div'); phaserParent.style.cssText = 'position:absolute;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0;pointer-events:none'; parent.appendChild(phaserParent) }

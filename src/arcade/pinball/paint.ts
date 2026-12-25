@@ -9,8 +9,8 @@ import { RETURN_GUIDES, dropSpots, inFront, rampGeometry, rampsOf, sideLanes, to
  * own colours and motifs. The lights that move (lasers, LED wall, lit inserts) stay in art.ts `drawLights`.
  */
 type C = CanvasRenderingContext2D
-export const PAINT_SCALE = 2
-const S = PAINT_SCALE
+/** Canvas pixels per table unit: 2 in the 2D view, 3 for the 3D playfield (set by paintPlayfield). */
+let S = 2
 const TAU = Math.PI * 2
 
 const rgb = (n: number) => [(n >> 16) & 255, (n >> 8) & 255, n & 255]
@@ -165,6 +165,47 @@ function inserts(c: C, def: TableDef) {
       printText(c, x, y - 7, def.text.lanes?.[i] ?? String(i + 1), 0xf3f0e8, 8)
     })
   }
+}
+
+/** Shooter lane: a lit strip in the venue colours with chevrons that point the way up, instead of a black gap. */
+function shooterLane(c: C, def: TableDef) {
+  const p = def.palette
+  c.save(); c.beginPath(); c.rect(322, 196, 29, 444); c.clip()
+  c.fillStyle = linear(c, 0, 196, 0, 640, [[0, css(p.accent, 0.15)], [0.3, tint(p.accent, -0.55)], [0.75, tint(p.accent2, -0.6)], [1, '#050307']]); c.fillRect(322, 196, 29, 444)
+  for (let i = 0; i < 9; i++) {
+    const y = 236 + i * 40
+    c.beginPath(); c.moveTo(326, y + 13); c.lineTo(336.5, y); c.lineTo(347, y + 13); c.lineTo(347, y + 21); c.lineTo(336.5, y + 8); c.lineTo(326, y + 21); c.closePath()
+    c.fillStyle = css(i % 2 ? p.accent2 : p.accent3, 0.9 - i * 0.05); c.fill(); c.lineWidth = 1.2; c.strokeStyle = '#050307'; c.stroke()
+  }
+  c.restore()
+}
+
+/** Art of the top plate that fills the corners behind the arch. Same units as the table; it starts at y = -20. */
+export const CORNERS = { y: -20, h: 146 }
+export function paintCorners(def: TableDef): HTMLCanvasElement {
+  F = fontsFor(def.id); S = 3
+  const p = def.palette, canvas = document.createElement('canvas'); canvas.width = 360 * S; canvas.height = CORNERS.h * S
+  const c = canvas.getContext('2d')!; c.scale(S, S); c.translate(0, -CORNERS.y)
+  c.fillStyle = linear(c, 0, -20, 0, 126, [[0, tint(p.accent, -0.35)], [1, tint(def.id === 'amazonia' ? 0x14653a : p.accent2, -0.45)]]); c.fillRect(0, -20, 360, 146)
+  for (const s of [-1, 1]) {
+    c.save(); c.translate(180, 0); c.scale(s, 1); c.translate(-180, 0) // the left corner, mirrored on the right
+    if (def.id === 'amazonia') {
+      for (let i = 0; i < 11; i++) frond(c, 4 + (i % 3) * 5, 118 - i * 13, 62 - i * 1.5, 20, -0.95 + (i % 4) * 0.42, [css(p.accent), '#1f9d55', '#37c26b', css(p.accent2)][i % 4])
+    } else if (def.id === 'shango') {
+      for (let i = 0; i < 12; i++) { const a = -Math.PI / 2 + i / 12 * Math.PI / 2 * 1.05; c.fillStyle = css([p.accent, 0xc42a08, p.accent3, 0x7a1604][i % 4]); c.beginPath(); c.moveTo(0, 126); c.lineTo(Math.cos(a) * 260, 126 + Math.sin(a) * 260); c.lineTo(Math.cos(a + 0.14) * 260, 126 + Math.sin(a + 0.14) * 260); c.fill(); c.lineWidth = 1; c.strokeStyle = '#160500'; c.stroke() }
+    } else {
+      const cx = 26, cy = 12
+      c.fillStyle = '#070409'; c.beginPath(); c.arc(cx, cy, 44, 0, TAU); c.fill(); c.lineWidth = 2; c.strokeStyle = css(p.accent3); c.stroke()
+      for (let r = 20; r < 43; r += 2.6) { c.lineWidth = 0.6; c.strokeStyle = r > 34 ? css(p.accent2, 0.8) : 'rgba(255,255,255,0.18)'; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke() }
+      c.fillStyle = css(p.accent); c.beginPath(); c.arc(cx, cy, 15, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, 2.4, 0, TAU); c.fill()
+      for (let i = 0; i < 6; i++) for (let k = 0; k < 6 - i; k++) { c.fillStyle = css(k > 3 ? p.accent3 : p.accent, 0.95); c.fillRect(3 + i * 6, 118 - k * 7, 4.6, 5) }
+    }
+    c.restore()
+  }
+  // Middle of the plate, over the arch: more of the venue instead of repeating the name of the game.
+  if (def.id === 'antro') for (let i = 0; i < 25; i++) { const x = 180 + (i - 12) * 7.4, n = 2 + Math.round(1.6 + 1.6 * Math.sin(i * 1.9)); for (let k = 0; k < n; k++) { c.fillStyle = css(k > 2 ? p.accent3 : k > 1 ? p.accent2 : 0x2a0a2e, 0.95); c.fillRect(x - 2.8, 3 - k * 5, 5.6, 3.6) } }
+  if (def.id === 'amazonia') for (let i = 0; i < 15; i++) frond(c, 180 + (i - 7) * 14, 8, 30, 13, -Math.PI / 2 + (i - 7) * 0.09, [css(p.accent2), '#1f9d55', '#b6ff2e', '#37c26b'][i % 4])
+  return canvas
 }
 
 /** The venue's name over the art, printed last so nothing covers it, and the names of the shots. */
@@ -640,7 +681,8 @@ function paintJokano(c: C, def: TableDef) {
 }
 
 /** Paints the whole static playfield of a table into a canvas (720 × 1280). */
-export function paintPlayfield(def: TableDef): HTMLCanvasElement {
+export function paintPlayfield(def: TableDef, scale = 2): HTMLCanvasElement {
+  S = scale
   F = fontsFor(def.id)
   const canvas = document.createElement('canvas'); canvas.width = 360 * S; canvas.height = 640 * S
   const c = canvas.getContext('2d')!
@@ -650,6 +692,7 @@ export function paintPlayfield(def: TableDef): HTMLCanvasElement {
   else if (def.id === 'shango') paintShango(c, def)
   else paintJokano(c, def)
   if (def.id === 'antro' || def.id === 'amazonia' || def.id === 'shango') proArt(c, def)
+  shooterLane(c, def)
   contactShadows(c, def)
   inserts(c, def)
   marquee(c, def)

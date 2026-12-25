@@ -1,3 +1,4 @@
+import { CORNERS, paintCorners, paintPlayfield } from './paint'
 import { fontsFor } from './fonts'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -37,7 +38,7 @@ const W = (x: number) => (x - 180) / 10, Z = (y: number) => (y - 320) / 10
 /** Height of the glass over the playfield: toys stay below it. */
 const GLASS_Y = 5.8
 
-export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLCanvasElement, reduced: boolean) {
+export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanvasElement, reduced: boolean) {
   const L = def.layout, P = def.palette
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false })
   let dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -62,7 +63,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     panel(1.6, 12, P.accent2, 5, -13.5, 7, 0, Math.PI / 2)
     panel(1.6, 12, P.accent3, 3, 13.5, 7, 0, -Math.PI / 2)
   }
-  const env = pmrem.fromScene(room, 0.04); scene.environment = env.texture; scene.environmentIntensity = 0.6
+  const env = pmrem.fromScene(room, 0.04); scene.environment = env.texture; scene.environmentIntensity = 0.5
   room.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } }); pmrem.dispose()
 
   const disposables: { dispose(): void }[] = [env]
@@ -73,7 +74,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   // cabinet in brass with vines and leaves.
   const jungle = def.id === 'amazonia', club = def.id === 'antro', fire = def.id === 'shango', FT = fontsFor(def.id)
   // Materials.
-  const chrome = keep(new THREE.MeshStandardMaterial({ color: jungle ? 0xe6b65c : 0xdfe2ea, metalness: 1, roughness: jungle ? 0.24 : 0.16 }))
+  const chrome = keep(new THREE.MeshStandardMaterial({ color: jungle ? 0xe6b65c : 0xdfe2ea, metalness: 1, roughness: jungle ? 0.3 : 0.27 }))
   const blackMetal = keep(new THREE.MeshStandardMaterial({ color: 0x15151a, metalness: 0.6, roughness: 0.4 }))
   // Cabinet wood: dark stained grain painted into a small canvas (no image files).
   const woodTex = (() => {
@@ -89,17 +90,23 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const wood = keep(new THREE.MeshPhysicalMaterial({ map: woodTex, color: jungle || club || fire ? 0xffffff : 0xb08a78, metalness: club ? 0.3 : 0, roughness: club ? 0.2 : 0.38, clearcoat: jungle || club || fire ? 1 : 0, clearcoatRoughness: 0.1 }))
   const plastic = keep(new THREE.MeshPhysicalMaterial({ color: 0xf6f2ea, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.3, sheenColor: 0xffffff }))
   const rubber = keep(new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.8 }))
-  const whiteRubber = keep(new THREE.MeshStandardMaterial({ color: 0xece9e2, roughness: 0.65 }))
+  const whiteRubber = keep(new THREE.MeshStandardMaterial({ color: 0xc9c5bd, roughness: 0.75 }))
   const accent = keep(new THREE.MeshStandardMaterial({ color: P.accent, emissive: P.accent, emissiveIntensity: 0.35, roughness: 0.35 }))
   const accent3 = keep(new THREE.MeshStandardMaterial({ color: P.accent3, emissive: P.accent3, emissiveIntensity: 0.3, roughness: 0.3 }))
 
   // Playfield: the painted 2D table. Matte on purpose: a glossy floor mirrored the key light as a grey veil over the
   // lower half and washed out the art. The shine comes from the glass streaks and the objects.
-  const tex = keep(new THREE.CanvasTexture(playfield))
+  const tex = keep(new THREE.CanvasTexture(paintPlayfield(def, 3)))
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy()
   const field = new THREE.Mesh(keep(new THREE.PlaneGeometry(36, 64)), keep(new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.7 })))
   field.rotation.x = -Math.PI / 2; field.receiveShadow = true; scene.add(field)
+  // Moving lights (lasers, dance floor, LED wall, lit inserts), added on top of the print. Only this small canvas is
+  // sent to the GPU again; the print is uploaded once, so it can be sharper.
+  const lightTex = keep(new THREE.CanvasTexture(lights)); lightTex.colorSpace = THREE.SRGBColorSpace; lightTex.generateMipmaps = false; lightTex.minFilter = THREE.LinearFilter
+  const lightPlane = new THREE.Mesh(keep(new THREE.PlaneGeometry(34, 64)), keep(new THREE.MeshBasicMaterial({ map: lightTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
+  lightTex.repeat.set(34 / 36, 1); lightTex.offset.set(1 / 36, 0)
+  lightPlane.rotation.x = -Math.PI / 2; lightPlane.position.y = 0.012; scene.add(lightPlane)
 
   const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, rotY = 0) => {
     const m = new THREE.Mesh(keep(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.42)), mat); m.position.set(x, y, z); m.rotation.y = rotY; m.castShadow = true; m.receiveShadow = true; scene.add(m); return m
@@ -121,6 +128,16 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const m = new THREE.Mesh(g, chrome); m.rotation.x = -Math.PI / 2; m.castShadow = true; scene.add(m)
   }
   box(37.2, 1.6, 3, wood, 0, 0.8, 33.5)
+  // Printed plate that fills the corners behind the arch.
+  {
+    const s = new THREE.Shape(), y0 = CORNERS.y, y1 = 126
+    s.moveTo(-18, -Z(y1)); s.lineTo(-18, -Z(y0)); s.lineTo(18, -Z(y0)); s.lineTo(18, -Z(y1))
+    for (let i = 0; i <= 64; i++) { const a = -i / 64 * Math.PI; s.lineTo(W(180 + Math.cos(a) * 176), -Z(124 + Math.sin(a) * 118)) }
+    const t = keep(new THREE.CanvasTexture(paintCorners(def))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+    t.repeat.set(1 / 36, 10 / CORNERS.h); t.offset.set(0.5, (y1 / 10 - 32) * 10 / CORNERS.h)
+    const m = new THREE.Mesh(keep(new THREE.ShapeGeometry(s)), keep(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 })))
+    m.rotation.x = -Math.PI / 2; m.position.y = 1.3; m.receiveShadow = true; scene.add(m)
+  }
   // LED strips along the top of the side walls, in the table's colours.
   const led = keep(new THREE.MeshBasicMaterial({ color: P.accent }))
   const led2 = keep(new THREE.MeshBasicMaterial({ color: P.accent3 }))
@@ -310,8 +327,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     else { g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = 1.6; for (let k = -h; k < w + h; k += 6) { g.beginPath(); g.moveTo(x0 + k, y0); g.lineTo(x0 + k - h, y0 + h); g.stroke() } }
     const hl = g.createLinearGradient(x0, y0, x0, y0 + h); hl.addColorStop(0, 'rgba(255,255,255,0.45)'); hl.addColorStop(0.25, 'rgba(255,255,255,0)'); g.fillStyle = hl; g.fillRect(x0, y0, w, h)
     if (label) {
-      g.save(); const cx = xs.reduce((a, v) => a + v, 0) / xs.length, cy = ys.reduce((a, v) => a + v, 0) / ys.length; g.translate(cx, cy); g.rotate(tilt)
-      let fs = Math.min(w, h) * 0.5; do { g.font = `${FT.labelWeight} ${fs}px ${FT.label}`; fs -= 0.5 } while (g.measureText(label).width > Math.max(w, h) * (tilt && Math.abs(tilt) < 1.5 ? (fire ? 0.36 : 0.46) : 0.72) && fs > 3); g.textAlign = 'center'; g.textBaseline = 'middle'
+      g.save(); const cx = xs.reduce((a, v) => a + v, 0) / xs.length, cy = ys.reduce((a, v) => a + v, 0) / ys.length; g.translate(cx + (tilt && Math.abs(tilt) < 1.5 ? Math.sign(tilt) * -2.5 : 0), cy + (tilt && Math.abs(tilt) < 1.5 ? (fire ? 17 : 9) : 0)); g.rotate(tilt)
+      let fs = Math.min(w, h) * 0.5; do { g.font = `${FT.labelWeight} ${fs}px ${FT.label}`; fs -= 0.5 } while (g.measureText(label).width > Math.max(w, h) * (tilt && Math.abs(tilt) < 1.5 ? (fire ? 0.4 : 0.44) : 0.72) && fs > 3); g.textAlign = 'center'; g.textBaseline = 'middle'
       g.lineWidth = fs * 0.22; g.strokeStyle = '#000'; g.strokeText(label, 0, 0); g.fillStyle = '#fff'; g.fillText(label, 0, 0); g.restore()
     }
     g.restore()
@@ -378,6 +395,14 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     return keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.15, clearcoat: 1 }))
   })()
   const skirtMat = keep(new THREE.MeshPhysicalMaterial({ color: P.accent2, emissive: P.accent2, emissiveIntensity: 0.25, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.75 }))
+  const lanternTop = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d')!
+    const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, '#ffe9a8'); gr.addColorStop(0.45, '#ff8a1e'); gr.addColorStop(1, '#8e1f02'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256)
+    g.strokeStyle = 'rgba(70,14,0,0.55)'; g.lineWidth = 3; for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; g.beginPath(); g.moveTo(128 + Math.cos(a) * 62, 128 + Math.sin(a) * 62); g.lineTo(128 + Math.cos(a) * 128, 128 + Math.sin(a) * 128); g.stroke() }
+    g.beginPath(); for (const [px, py] of [[146, 40], [78, 142], [122, 142], [100, 216], [180, 108], [136, 108], [166, 40]]) g.lineTo(px, py); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 16; g.strokeStyle = '#2a0800'; g.stroke(); g.fillStyle = '#fff3cf'; g.fill()
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+    return keep(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.5, roughness: 0.8 }))
+  })()
   const lanternRib = keep(new THREE.MeshStandardMaterial({ color: 0x7a2a06, roughness: 0.8 }))
   const spikeMat = keep(new THREE.MeshStandardMaterial({ color: 0x8a8c96, metalness: 0.85, roughness: 0.3 }))
   L.pops.forEach((p, i) => {
@@ -390,7 +415,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       const stand = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 0.85, r * 0.95, 0.4, 24)), blackMetal); stand.position.set(x, 0.2, z); scene.add(stand)
       cap = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 0.82, r * 0.82, 2.2, 24, 1)), mat); capY = 1.6
       for (const dy of [-1.1, 1.1]) { const lid = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.84, 0.1, 8, 32)), blackMetal); lid.rotation.x = Math.PI / 2; lid.position.set(x, capY + dy, z); scene.add(lid) }
-      const hook = new THREE.Mesh(keep(new THREE.TorusGeometry(0.25, 0.05, 6, 12)), blackMetal); hook.position.set(x, capY + 1.35, z); scene.add(hook)
+      // From above you see the lid: pleated paper lit from inside with the table's bolt.
+      const lidTop = new THREE.Mesh(keep(new THREE.CircleGeometry(r * 0.8, 40)), lanternTop); lidTop.rotation.x = -Math.PI / 2; lidTop.position.set(x, capY + 1.13, z); scene.add(lidTop)
       for (let k = -2; k <= 2; k++) { const rib = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.83, 0.035, 6, 32)), lanternRib); rib.rotation.x = Math.PI / 2; rib.position.set(x, capY + k * 0.38, z); scene.add(rib) }
     } else if (spikedGeo) {
       // Orange spiked ball on a black pole, as in the club: dark spikes, orange shell.
@@ -441,9 +467,17 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
     return keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.3, clearcoat: 1 }))
   })()
+  // The camera looks down on them, so the top edge is printed too: colour with a white line and a dark border.
+  const dropGeo = keep(new RoundedBoxGeometry(1.86, 1.5, 0.8, 2, 0.1))
+  const dropSide = keep(new THREE.MeshPhysicalMaterial({ color: P.accent3, roughness: 0.3, clearcoat: 1 }))
+  const dropTop = (() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 56; const g = c.getContext('2d')!
+    g.fillStyle = '#0a0608'; g.fillRect(0, 0, 128, 56); g.fillStyle = hex(P.accent3); g.fillRect(7, 7, 114, 42); g.fillStyle = hex(P.accent); g.fillRect(7, 34, 114, 15); g.fillStyle = '#fff'; g.fillRect(7, 30, 114, 4)
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
+    return keep(new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.25, clearcoat: 1 }))
+  })()
   const drops = dropSpots(L).map(t => {
-    const m = box(2, 1.5, 0.8, accent3, W(t.x), 0.75, Z(t.y), -t.a * Math.PI / 180)
-    ;(m as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>).material = [accent3, accent3, accent3, accent3, dropFace, accent3]
+    const m = new THREE.Mesh(dropGeo, [dropSide, dropSide, dropTop, dropSide, dropFace, dropSide]); m.position.set(W(t.x), 0.75, Z(t.y)); m.rotation.y = -t.a * Math.PI / 180; m.castShadow = true; m.receiveShadow = true; scene.add(m)
     return m
   })
   const letters = L.letters.at.map((spot, i) => {
@@ -454,7 +488,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     let fs = 104; do { g.font = `${FT.labelWeight} ${fs}px ${FT.label}`; fs -= 4 } while (g.measureText(def.text.letters[i]).width > 92 && fs > 40)
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.fillText(def.text.letters[i], 64, 68)
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
-    const face = keep(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.4 }))
+    const face = keep(new THREE.MeshStandardMaterial({ map: t, color: 0x8c8c8c, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.4, roughness: 1, envMapIntensity: 0 }))
     const m = new THREE.Group(); m.position.set(W(spot.x), 0, Z(spot.y)); scene.add(m)
     const post = new THREE.Mesh(keep(new RoundedBoxGeometry(2.2, 1.5, 0.7, 2, 0.15)), accent); post.position.y = 0.75; post.rotation.y = -spot.a * Math.PI / 180; post.castShadow = true; m.add(post)
     const plate = new THREE.Mesh(keep(new RoundedBoxGeometry(2.1, 2.1, 0.18, 2, 0.08)), [accent, accent, accent, accent, face, accent]); plate.position.y = 2.1; plate.rotation.x = -0.95; plate.castShadow = true; m.add(plate)
@@ -569,7 +603,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
     // Cap UVs are the shape coordinates: x from about -0.62 to l + 0.34, y from -0.62 to 0.62.
     t.repeat.set(1 / (l + 1), 1 / 1.24); t.offset.set(0.62 / (l + 1), 0.5)
-    const m = keep(new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 })); flipperTops.set(len, m); return m
+    const m = keep(new THREE.MeshPhysicalMaterial({ map: t, color: 0xd8d8d8, roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.3 })); flipperTops.set(len, m); return m
   }
   const flipperMeshes: THREE.Group[] = []
   const ensureFlippers = (n: number, lens: number[]) => {
@@ -591,7 +625,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   // Mirror balls hanging over the playfield, spinning.
   // Placed a little lower than the painted ones so that, seen from the inclined camera, they hang right above them.
   const mirrorSpots: [number, number][] = def.id === 'amazonia' ? [[92, 352], [238, 322]] : def.id === 'antro' ? [[164, 220]] : []
-  const mirrorMat = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.12, flatShading: true }))
+  const mirrorMat = keep(new THREE.MeshStandardMaterial({ color: 0xb9b9c4, metalness: 1, roughness: 0.12, flatShading: true }))
   const mirrors = mirrorSpots.map(([x, y]) => {
     const m = new THREE.Mesh(keep(new THREE.IcosahedronGeometry(def.id === 'antro' ? 1.5 : 0.9, 2)), mirrorMat)
     m.position.set(W(x), def.id === 'antro' ? 3.8 : 4.2, Z(y)); m.castShadow = true; scene.add(m)
@@ -600,12 +634,13 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
     return m
   })
   // Light dots thrown by each mirror ball, turning slowly over the playfield.
+  const rgb3 = (n: number) => `${n >> 16},${(n >> 8) & 255},${n & 255}`
   const dotTex = (() => {
     const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d')!
     let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     for (let i = 0; i < 160; i++) {
-      const a = rnd() * Math.PI * 2, r = 30 + Math.sqrt(rnd()) * 220, x = 256 + Math.cos(a) * r, y = 256 + Math.sin(a) * r, s = 2 + rnd() * 4
-      const gr = g.createRadialGradient(x, y, 0, x, y, s * 2); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - s * 2, y - s * 2, s * 4, s * 4)
+      const a = rnd() * Math.PI * 2, r = 30 + Math.sqrt(rnd()) * 220, x = 256 + Math.cos(a) * r, y = 256 + Math.sin(a) * r, s = 1.4 + rnd() * 2.2, tone = ['255,255,255', rgb3(P.accent), rgb3(P.accent2)][i % 3]
+      const gr = g.createRadialGradient(x, y, 0, x, y, s * 2); gr.addColorStop(0, `rgba(${tone},0.95)`); gr.addColorStop(0.45, `rgba(${tone},0.8)`); gr.addColorStop(1, `rgba(${tone},0)`); g.fillStyle = gr; g.fillRect(x - s * 2, y - s * 2, s * 4, s * 4)
     }
     return keep(new THREE.CanvasTexture(c))
   })()
@@ -684,12 +719,11 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       const beam = new THREE.Mesh(geo, mat); beam.position.set(W([70, 120, 240, 290][i]), 1.4, Z(44)); scene.add(beam); beams.push(beam)
     }
   }
-  // Glass over the playfield: it only adds reflections (the key light glare and the room), never darkens.
-  const glassTop = new THREE.Mesh(keep(new THREE.PlaneGeometry(37, 67)), keep(new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.04, metalness: 0, envMapIntensity: 0.06, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
-  glassTop.rotation.x = -Math.PI / 2; glassTop.position.set(0, GLASS_Y, 1.5); scene.add(glassTop)
+  // Glass over the playfield: only soft printed-looking streaks. A real glossy sheet mirrored the key light into the
+  // bloom and burned the lower half of the table white on fast phones.
   const streakTex = (() => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d')!
-    for (const [a, w, o] of [[0.3, 40, 0.07], [0.45, 14, 0.09], [0.72, 70, 0.04]]) {
+    for (const [a, w, o] of [[0.3, 40, 0.035], [0.45, 14, 0.05], [0.72, 70, 0.02]]) {
       const y = a * 512; const gr = g.createLinearGradient(0, y - w, 0, y + w); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, `rgba(255,255,255,${o})`); gr.addColorStop(1, 'rgba(255,255,255,0)')
       g.save(); g.translate(128, y); g.rotate(-0.35); g.translate(-128, -y); g.fillStyle = gr; g.fillRect(-200, y - w, 656, w * 2); g.restore()
     }
@@ -701,8 +735,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   let apronStripe: THREE.MeshBasicMaterial | null = null
   // Apron under the flippers, like a real cabinet: printed rule cards and the crowd, and the drain goes beneath it.
   {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 120
-    const g = c.getContext('2d')!, col = (n: number) => '#' + n.toString(16).padStart(6, '0')
+    const c = document.createElement('canvas'); c.width = 2048; c.height = 240
+    const g = c.getContext('2d')!; g.scale(2, 2); const col = (n: number) => '#' + n.toString(16).padStart(6, '0')
     const bg = g.createLinearGradient(0, 0, 0, 120); bg.addColorStop(0, '#2a2a31'); bg.addColorStop(0.2, '#141418'); bg.addColorStop(1, '#060607'); g.fillStyle = bg; g.fillRect(0, 0, 1024, 120)
     for (let i = 0; i < 26; i++) { const x = 330 + i * 14 + (i % 3) * 3, h = 18 + (i * 7) % 14; g.fillStyle = '#000'; g.beginPath(); g.arc(x, 120 - h - 10, 9, 0, Math.PI * 2); g.fill(); g.fillRect(x - 12, 120 - h, 24, h); g.strokeStyle = col(P.accent); g.globalAlpha = 0.7; g.lineWidth = 2; g.beginPath(); g.arc(x, 120 - h - 10, 9, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); g.globalAlpha = 1 }
     const card = (x: number, title: string, lines: string[]) => {
@@ -735,8 +769,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const plunger = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.45, 0.45, 3, 16)), chrome); plunger.rotation.x = Math.PI / 2; plunger.position.set(W(337), 0.9, Z(632)); scene.add(plunger)
 
   // Lights: a soft key light with shadows from above the players, cool fill and the table's colour wash.
-  const hemi = new THREE.HemisphereLight(0xbfc6ff, 0x20141a, 0.55); scene.add(hemi)
-  const key = new THREE.DirectionalLight(0xffffff, 1.6)
+  const hemi = new THREE.HemisphereLight(0xbfc6ff, 0x20141a, 0.45); scene.add(hemi)
+  const key = new THREE.DirectionalLight(0xffffff, 1.0)
   key.position.set(-8, 40, 26); key.target.position.set(0, 0, -2); key.castShadow = true
   key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0008
   Object.assign(key.shadow.camera, { left: -22, right: 22, top: 38, bottom: -38, near: 5, far: 90 }); key.shadow.camera.updateProjectionMatrix()
@@ -792,9 +826,10 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
 
   // Post-processing: a soft bloom on the lit parts, then tone mapping. Dropped first if the phone runs slow.
   const camera = new THREE.PerspectiveCamera(36, 1, 1, 400)
-  const composer = new EffectComposer(renderer)
+  // Four samples per pixel: without them the composer draws every rail and edge jagged.
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, samples: 4 }))
   composer.addPass(new RenderPass(scene, camera))
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.82); composer.addPass(bloom)
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.3, 1.25); composer.addPass(bloom)
   composer.addPass(new OutputPass())
   let useBloom = true
   // Camera: inclined behind the flippers, distance fitted so the whole table is visible on any screen shape.
@@ -826,13 +861,21 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
   const ro = new ResizeObserver(fit); ro.observe(host)
   let shake = 0, wasHit = false, modeMix = 0, wasMulti = false, mbAt = -1e9
 
-  // Adaptive quality: if the first seconds run slow, drop resolution and shadows.
-  let frames = 0, since = performance.now(), adapted = false, texFrame = 0
+  // Adaptive quality: after a warm-up (compiling shaders is always slow and says nothing about the phone), step down
+  // one level at a time while it runs under 40 fps. Resolution goes last, because it is what makes the art look cheap.
+  let frames = 0, since = performance.now() + 1500, adapted = new URLSearchParams(location.search).get('calidad') === 'alta', texFrame = 0, last = 0
+  const setDpr = (v: number) => { dpr = Math.min(dpr, v); renderer.setPixelRatio(dpr); fit() }
+  const steps = [
+    () => { useBloom = false },
+    () => { renderer.shadowMap.enabled = false; key.castShadow = false; gi.forEach(l => { l.visible = false }) },
+    () => setDpr(1.5),
+    () => setDpr(1),
+  ]
 
   return {
     frame(s: Sync3D) {
-      // Playfield texture follows the 2D lights at 30 Hz.
-      if ((texFrame++ & 1) === 0) tex.needsUpdate = true
+      // The light layer follows the 2D canvas at 30 Hz.
+      if ((texFrame++ & 1) === 0) lightTex.needsUpdate = true
       while (balls.length < s.balls.length) { const b = new THREE.Mesh(ballGeo, ballMat); b.castShadow = true; scene.add(b); balls.push(b) }
       balls.forEach((b, i) => { const p = s.balls[i]; b.visible = Boolean(p); if (p) b.position.set(W(p.x), 0.9 + p.h / 10, Z(p.y)) })
       ensureFlippers(s.flippers.length, s.flippers.map(f => f.len))
@@ -846,7 +889,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       })
       rampArches.forEach((m, i) => { m.emissiveIntensity = s.flash(`skyramp-${i}`) || s.flash('skyramp-out') ? 3 : 0.6 + s.beat * 0.8 })
       slings.forEach((m, i) => { (m.material as THREE.MeshPhysicalMaterial).emissiveIntensity = s.flash(`sling-${i}`) ? 1.6 : 0.2 })
-      letters.forEach((t, i) => { const hit = s.flash(`jko-${i}`); t.m.scale.y = hit ? 0.7 : 1; t.face.emissiveIntensity = hit ? 3 : s.letters[i] ? 1.6 : 0.5 })
+      letters.forEach((t, i) => { const hit = s.flash(`jko-${i}`); t.m.scale.y = hit ? 0.7 : 1; t.face.emissiveIntensity = hit ? 3 : s.letters[i] ? 1.5 : 0.35 })
       archNeon.forEach(n => n.color.setHex(modeMix > 0.5 && s.beat > 0.5 ? 0xffffff : s.beat > 0.6 ? P.accent2 : P.accent))
       if (apronStripe) apronStripe.color.setHex(s.mode && s.beat > 0.5 ? 0xffffff : P.accent)
       if (s.flash('spinner')) spin = Math.max(spin, 0.6)
@@ -866,8 +909,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       meters.forEach((m, i) => { m.emissiveIntensity = 0.4 + Math.max(0, s.beat - i * 0.25) * 3 })
       // Modes take over the room: white light drops, the venue colours pump on the beat, LED strips flash.
       const m = modeMix += ((s.mode ? 1 : 0) - modeMix) * 0.06
-      gi.forEach(l => { l.intensity = 14 * (1 - m) + m * s.beat * 18; l.color.setHex(m > 0.5 ? P.accent : giColor) })
-      key.intensity = 1.6 - m * 0.9; hemi.intensity = 0.55 - m * 0.3
+      gi.forEach(l => { l.intensity = 7 * (1 - m) + m * s.beat * 14; l.color.setHex(m > 0.5 ? P.accent : giColor) })
+      key.intensity = 1 - m * 0.5; hemi.intensity = 0.45 - m * 0.25
       bulbMat.emissiveIntensity = 1.4 * (1 - m) + m * (s.beat > 0.5 ? 2.2 : 0.1)
       field.material.emissiveIntensity = 0.62 + m * (0.1 + s.beat * 0.25)
       led.color.setHex(m > 0.5 && s.beat > 0.5 ? 0xffffff : P.accent); led2.color.setHex(m > 0.5 && s.beat > 0.5 ? P.accent : P.accent3)
@@ -903,13 +946,13 @@ export function createTable3D(host: HTMLElement, def: TableDef, playfield: HTMLC
       if (mbAge < 1.6 && !reduced) { key.intensity *= 0.12; hemi.intensity *= 0.2; wash.intensity = Math.floor(mbAge * 10) % 2 ? 160 : 0; wash.color.setHex(Math.floor(mbAge * 5) % 2 ? P.accent : 0xffffff) } else wash.color.setHex(P.accent)
       if (useBloom) composer.render(); else renderer.render(scene, camera)
       if (!adapted) {
-        frames++
-        const t = performance.now() - since
-        if (t > 2500) {
-          // Step down one level at a time: bloom first, then resolution, shadows and extra lights.
-          if (frames / (t / 1000) >= 40) adapted = true
-          else if (useBloom) { useBloom = false; frames = 0; since = performance.now() }
-          else { adapted = true; dpr = 1; renderer.setPixelRatio(dpr); renderer.shadowMap.enabled = false; key.castShadow = false; glassTop.visible = false; gi.forEach(l => { l.visible = false }); fit() }
+        // A pause (menu, app in the background) is not a slow phone: start measuring again.
+        const nowMs = performance.now(); if (last && nowMs - last > 600) { frames = 0; since = nowMs + 500 } last = nowMs
+        const t = nowMs - since
+        if (t > 0) frames++
+        if (t > 2000) {
+          if (frames / (t / 1000) >= 40 || !steps.length) adapted = true
+          else { steps.shift()!(); frames = 0; since = performance.now() + 300 }
         }
       }
     },
