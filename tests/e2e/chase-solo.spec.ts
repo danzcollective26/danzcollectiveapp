@@ -1,18 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { menuTab, selectReel } from './consoleMenus'
+import { collectaMode } from './consoleMenus'
 test.use({ hasTouch: true })
 
 test('Persecución contra la máquina: se elige en el menú, un solo mando y el rival se mueve solo', async ({ page }, testInfo) => {
   test.slow() // 3D on software graphics: every frame is slow on a shared runner.
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen')) })
   await page.goto('/test?seccion=arcade&juego=collecta')
-  await selectReel(page, 'Modo de DANZ Collecta', 'PERSECUCIÓN')
-  await menuTab(page, 'MAPA')
-  const rival = page.getByRole('button', { name: 'MÁQUINA · ENCARGADO', exact: true })
-  await rival.click(); await expect(rival).toHaveAttribute('aria-pressed', 'true')
-  await menuTab(page, 'MANDOS')
-  await expect(page.getByRole('group', { name: 'Mando P2', exact: true })).toHaveCount(0)
-  await menuTab(page, 'JUGAR')
+  await collectaMode(page, 'YO', 'PERSECUCIÓN')
+  await expect(page.getByRole('button', { name: 'ENCARGADO', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'JUGAR PERSECUCIÓN', exact: true }).click()
   await expect(page.locator('.chase-board')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 })
   const game = page.locator('.chase-game')

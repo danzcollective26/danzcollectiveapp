@@ -8,9 +8,11 @@ import type { StagePreview } from './collecta3d/preview3d'
 
 type Show = { game: 'arena'; rules: ArenaRules; boss?: NonNullable<CollectaLook['boss']> } | { game: 'chase'; map: ChaseMapId }
 const TURN_MS = 3600
+/** A still of the same stage: seen at once, and all there is without WebGL or in the retro look. */
+export const trackPoster = (game: 'arena' | 'chase', id: string) => `/arcade/collecta/track-${game}-${id}.webp`
 
 /** The track you are choosing, drawn by the same 3D stage as the match. Rotation shows its tracks one after another. */
-export default function CollectaStagePreview({ show, look }: { show: Show; look: CollectaLook }) {
+export default function CollectaStagePreview({ show, look, caption = false }: { show: Show; look: CollectaLook; /** Name and trick over the picture, where nothing else says them. */ caption?: boolean }) {
   const host = useRef<HTMLDivElement>(null), stage = useRef<StagePreview | null>(null)
   const [solid] = useState(() => readStyle() === '3d' && hasWebGL()), [seen, setSeen] = useState(false), [ready, setReady] = useState(false), [failed, setFailed] = useState(false), [turn, setTurn] = useState(0)
   const rotating = show.game === 'arena' && show.rules.stage === 'rotation', boss = show.game === 'arena' ? show.boss : undefined
@@ -43,7 +45,7 @@ export default function CollectaStagePreview({ show, look }: { show: Show; look:
     const timer = window.setInterval(() => setTurn(n => n + 1), TURN_MS); return () => window.clearInterval(timer)
   }, [rotating, seen, ready])
 
-  if (!on) return null
   const name = track?.name ?? map!.name, trick = track ? track.mechanics.map(m => MECHANIC_NAMES[m]).join(' · ') || 'SIN TRUCOS' : 'PERSECUCIÓN'
-  return <figure className="collecta-preview" data-ready={ready || undefined} data-track={track?.id ?? map!.id} aria-hidden="true"><div ref={host}/><figcaption><b>{name}</b><span>{trick}</span></figcaption></figure>
+  const poster = map ? trackPoster('chase', map.id) : trackPoster('arena', track!.id === 'custom' ? track!.layout ?? 'club' : track!.id)
+  return <figure className="collecta-preview" data-ready={ready || undefined} data-track={track?.id ?? map!.id} aria-hidden="true" style={{ backgroundImage: `url("${poster}")` }}>{on && <div ref={host}/>}{caption && <figcaption><b>{name}</b><span>{trick}</span></figcaption>}</figure>
 }
