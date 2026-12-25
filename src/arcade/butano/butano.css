@@ -1,67 +1,70 @@
-/* BUTANO · full screen, thumbs first. Anton (SIL OFL 1.1, public/fonts/anton/OFL.txt), self-hosted. */
-@font-face{font-family:'Groove Anton';src:url('/fonts/anton/anton-latin-400.woff2') format('woff2');font-weight:400;font-display:swap}
-.butano-game{--bt-display:'Groove Anton',Impact,'Arial Narrow',Arial,sans-serif;--bt-ink:#1b1224;position:fixed;inset:0;z-index:1100;height:100dvh;box-sizing:border-box;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:6px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:linear-gradient(180deg,#3a2147,#1b1224 60%);color:#fff7e8;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.butano-game button{font-family:var(--bt-display);font-weight:400;letter-spacing:.03em;color:#fff7e8;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.butano-game button:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
-.butano-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.butano-top>button{width:46px;height:44px;padding:0;border-radius:12px;border:2px solid #59406a;background:#2b1a38;font-size:18px}
-.butano-score{display:flex;align-items:baseline;gap:8px;font-family:var(--bt-display)}
-.butano-score b{font-weight:400;font-size:32px;line-height:1;font-variant-numeric:tabular-nums}
-.butano-score em{font-style:normal;font-size:20px;color:#d9ff6b}
-.butano-hud{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;font-size:12px;font-weight:800;letter-spacing:.06em}
-.butano-hearts{display:flex;gap:3px;font-size:20px;line-height:1}.butano-hearts i{font-style:normal;color:#59406a}.butano-hearts i.is-on{color:#ff5d8a}
-.butano-sleep{display:flex;align-items:center;gap:7px}.butano-sleep small{font-size:12px;color:#d9cbe4}
-.butano-sleep>i{flex:1;height:11px;border-radius:9px;background:#120b1a;border:2px solid #59406a;overflow:hidden}.butano-sleep>i>b{display:block;height:100%;background:#7fe3ff;transition:width .12s linear}
-.butano-sleep.is-low>i>b{background:#ff5d8a}.butano-sleep.is-low small{color:#ff9db8}
-.butano-items b{font:400 17px/1 var(--bt-display);color:#ffcf3f;margin-left:3px}
+/* BUTANO · an arcade cabinet for two thumbs. Press Start 2P (SIL OFL 1.1, public/fonts/press-start-2p/OFL.txt), self-hosted. */
+@font-face{font-family:'Butano Pixel';src:url('/fonts/press-start-2p/press-start-2p-latin-400.woff2') format('woff2');font-weight:400;font-display:swap}
+.butano-game{--bt:'Butano Pixel',monospace;position:fixed;inset:0;z-index:1100;height:100dvh;box-sizing:border-box;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:#000;color:#fcfcfc;font:400 11px/1.3 var(--bt);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.butano-game button{font:400 12px/1.3 var(--bt);color:#fcfcfc;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.butano-game button:focus-visible{outline:4px solid #fcdc34;outline-offset:3px}
+.butano-game small{font:inherit}.butano-game i,.butano-game em{font-style:normal}.butano-game b{font-weight:400}
+.butano-top{display:grid;grid-template-columns:44px 1fr 1fr 44px;align-items:center;gap:8px}
+.butano-top>button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:#24307c;box-shadow:inset -4px -4px 0 #14184c,inset 4px 4px 0 #5c74dc}
+.butano-score{display:grid;justify-items:center;gap:5px;min-width:0}.butano-score small{color:#fc4c5c}.butano-score.is-top small{color:#3cdcfc}.butano-score b{font-size:15px;line-height:1}
+/* Square-edged arrows, drawn with a stepped polygon. */
+.butano-arrow{display:block;width:16px;height:16px;background:currentColor;clip-path:polygon(0 37.5%,25% 37.5%,25% 25%,37.5% 25%,37.5% 12.5%,50% 12.5%,50% 0,62.5% 0,62.5% 100%,50% 100%,50% 87.5%,37.5% 87.5%,37.5% 75%,25% 75%,25% 62.5%,0 62.5%)}
+.butano-top .butano-arrow.is-left{translate:-2px 0}.butano-arrow.is-right{transform:scaleX(-1)}.butano-arrow.is-up{transform:rotate(90deg)}.butano-arrow.is-down{transform:rotate(-90deg)}
+.butano-bars{width:14px;height:16px;background:linear-gradient(90deg,currentColor 5px,transparent 5px 9px,currentColor 9px)}
+.butano-hud{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px}
+.butano-hearts{display:flex;gap:4px}.butano-hearts svg{width:18px;height:16px;display:block}
+.butano-sleep{display:flex;align-items:center;gap:8px;min-width:0}.butano-sleep small{color:#3cdcfc}
+.butano-sleep>i{flex:1;display:grid;grid-template-columns:repeat(10,1fr);gap:2px;height:12px}.butano-sleep>i>b{background:#241c34}.butano-sleep>i>b.is-on{background:#3cdcfc}
+.butano-sleep.is-low small{color:#fc4c5c}.butano-sleep.is-low>i>b.is-on{background:#f82c3c}
+.butano-items small{color:#fcdc34}
+.butano-mult{position:absolute;right:0;top:calc(100% + 14px);z-index:1;padding:5px 7px;background:#fcdc34;color:#000;font-size:14px;line-height:1}
 .butano-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .butano-stage{position:relative;min-height:0;min-width:0;display:grid;place-items:center}
-.butano-canvas{display:block;border-radius:14px;box-shadow:0 0 0 3px #59406a,0 12px 34px #0009}
-.butano-card{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:4px;padding:16px 24px 18px;border-radius:16px;border:3px solid var(--bt-ink);background:#fff7e8;color:var(--bt-ink);box-shadow:0 7px 0 #1b1224cc;pointer-events:none;text-align:center;white-space:nowrap;animation:butano-pop .32s cubic-bezier(.2,1.5,.5,1) both}
-.butano-card small{font-size:12px;font-weight:800;letter-spacing:.08em;color:#a13c1d}
-.butano-card strong{font:400 44px/1 var(--bt-display)}
-.butano-card>span:last-child{font-size:14px;font-weight:800}.butano-card:not(.is-intro)>span:last-child{font:400 24px/1 var(--bt-display);color:#a13c1d}
-.butano-stars{display:inline-flex;gap:2px;font-size:26px;line-height:1}.butano-stars i{font-style:normal;color:#cbbccb}.butano-stars i.is-on{color:#f29a00}
-@keyframes butano-pop{from{opacity:0;transform:translate(-50%,-40%) scale(.8)}}
-.butano-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 4px 0}
-.butano-pad{position:relative;width:min(38vw,172px);aspect-ratio:1;border-radius:50%;background:#2b1a38;border:3px solid #59406a;touch-action:none;flex-shrink:0}
-.butano-pad::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#1b1224}
-.butano-pad i{position:absolute;width:0;height:0;border:15px solid transparent;opacity:.62;transition:opacity .06s}
-.butano-pad .is-up{left:calc(50% - 15px);top:0;border-bottom:20px solid #fff7e8}.butano-pad .is-down{left:calc(50% - 15px);bottom:0;border-top:20px solid #fff7e8}
-.butano-pad .is-left{top:calc(50% - 15px);left:0;border-right:20px solid #fff7e8}.butano-pad .is-right{top:calc(50% - 15px);right:0;border-left:20px solid #fff7e8}
-.butano-pad[data-dir~=up] .is-up,.butano-pad[data-dir~=down] .is-down,.butano-pad[data-dir~=left] .is-left,.butano-pad[data-dir~=right] .is-right{opacity:1;filter:drop-shadow(0 0 5px #ffb13d)}
-.butano-actions{display:flex;align-items:flex-end;gap:10px}
-.butano-game .butano-jump{width:min(29vw,124px);aspect-ratio:1;border-radius:50%;border:3px solid var(--bt-ink);background:#ff8a26;color:var(--bt-ink);font-size:23px;box-shadow:0 7px 0 #a8480c;touch-action:none}
-.butano-jump:active{transform:translateY(4px);box-shadow:0 3px 0 #a8480c!important}
-.butano-game .butano-horns{position:relative;isolation:isolate;width:min(17vw,70px);aspect-ratio:1;padding:0;border-radius:50%;border:3px solid var(--bt-ink);background:conic-gradient(#d9ff6b calc(var(--fill,0)*360deg),#59406a 0);font-size:27px;touch-action:none}
-.butano-horns::before{content:"";position:absolute;inset:6px;z-index:-1;border-radius:50%;background:#2b1a38}.butano-horns span{opacity:.5}
-.butano-horns.is-ready span{opacity:1}.butano-horns.is-ready::before{background:#5f7d17}.butano-horns.is-ready{animation:butano-ready .7s ease-in-out infinite alternate}
-@keyframes butano-ready{to{transform:scale(1.09)}}
-.butano-overlay{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:18px;background:#120b1ad9}
-.butano-overlay>div{display:grid;gap:12px;width:min(330px,100%);padding:22px;border-radius:18px;background:#fff7e8;color:var(--bt-ink);border:3px solid var(--bt-ink)}
-.butano-overlay small{font-size:12px;font-weight:800;letter-spacing:.05em;color:#a13c1d}.butano-overlay h1{margin:0;font:400 44px/1 var(--bt-display);color:var(--bt-ink)}
-.butano-overlay button{min-height:50px;border-radius:12px;border:2px solid var(--bt-ink);background:transparent;color:var(--bt-ink);font-size:18px}.butano-overlay button.is-main{background:#ff8a26;box-shadow:0 5px 0 #a8480c}
-.butano-overlay label,.butano-settings label{display:flex;align-items:center;gap:11px;min-height:44px;font-size:15px}.butano-overlay input,.butano-settings input{width:22px;height:22px;accent-color:#ff8a26;flex-shrink:0}
-.butano-result{margin:0;padding:9px 14px;border-radius:12px;background:#1b1224e6;border:2px solid #ffb13d;color:#ffd89a;font-weight:800;font-size:14px;text-align:center}
+.butano-canvas{display:block;border-radius:10px;box-shadow:0 0 0 4px #1c1c28,0 0 0 6px #44445c}
+.butano-card{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:12px;width:max-content;max-width:84%;box-sizing:border-box;padding:18px 16px;background:#000;border:4px solid #3c50b8;outline:4px solid #000;pointer-events:none;text-align:center}
+.butano-card small{color:#fc4c5c}.butano-card strong{font:400 21px/1.25 var(--bt);color:#fcfcfc}.butano-card>span:last-child{color:#fcdc34;line-height:1.6}
+.butano-card.is-over{border-color:#f82c3c}
+.butano-stars{display:inline-flex;gap:4px;font:400 22px/1 system-ui,sans-serif}.butano-stars i{font-style:normal;color:#3c3048}.butano-stars i.is-on{color:#fcdc34}
+.butano-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 4px 0}
+.butano-pad{position:relative;width:min(38vw,168px);aspect-ratio:1;border-radius:50%;background:#1c1c28;box-shadow:inset 0 0 0 4px #44445c,inset 0 0 0 8px #000;touch-action:none;flex-shrink:0;color:#8c8ca8}
+.butano-pad .butano-arrow{position:absolute}
+.butano-pad .is-up{left:calc(50% - 8px);top:14px}.butano-pad .is-down{left:calc(50% - 8px);bottom:14px}.butano-pad .is-left{top:calc(50% - 8px);left:14px}.butano-pad .is-right{top:calc(50% - 8px);right:14px}
+.butano-pad[data-dir~=up] .is-up,.butano-pad[data-dir~=down] .is-down,.butano-pad[data-dir~=left] .is-left,.butano-pad[data-dir~=right] .is-right{color:#fcdc34}
+/* The ball of the joystick leans where the thumb points. */
+.butano-stick{position:absolute;inset:29%;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff 0 9%,#fc7c8c 9% 20%,#f82c3c 20% 66%,#a01024 66%);box-shadow:0 0 0 4px #000;pointer-events:none;translate:var(--jx,0) var(--jy,0);transition:translate .05s linear}
+.butano-pad[data-dir~=left] .butano-stick{--jx:-20%}.butano-pad[data-dir~=right] .butano-stick{--jx:20%}.butano-pad[data-dir~=up] .butano-stick{--jy:-20%}.butano-pad[data-dir~=down] .butano-stick{--jy:20%}
+.butano-actions{display:flex;align-items:flex-end;gap:12px}
+.butano-game .butano-jump,.butano-game .butano-horns{aspect-ratio:1;padding:0;border:0;border-radius:50%;touch-action:none}
+.butano-game .butano-jump{width:min(29vw,122px);background:#fc7c14;color:#000;font-size:14px;box-shadow:inset 0 0 0 5px #000,inset 0 0 0 9px #fcb450,0 0 0 4px #44445c,0 8px 0 4px #8c3404}
+.butano-game .butano-jump:active{translate:0 5px;box-shadow:inset 0 0 0 5px #000,inset 0 0 0 9px #fcb450,0 0 0 4px #44445c,0 3px 0 4px #8c3404}
+.butano-game .butano-horns{position:relative;display:grid;place-items:center;width:min(17vw,68px);background:conic-gradient(#d8fc5c calc(var(--fill,0)*360deg),#34344c 0);isolation:isolate}
+.butano-horns::before{content:"";position:absolute;inset:6px;z-index:-1;border-radius:50%;background:#000}.butano-horns svg{width:50%;opacity:.45}
+.butano-horns.is-ready svg{opacity:1}.butano-horns.is-ready::before{background:#189048}.butano-horns.is-ready{animation:butano-ready .5s steps(2,jump-none) infinite}
+@keyframes butano-ready{50%{filter:brightness(1.5)}}
+.butano-overlay{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:18px;background:#000c}
+.butano-overlay>div{display:grid;gap:14px;width:min(320px,100%);box-sizing:border-box;padding:22px 18px;background:#000;border:4px solid #3c50b8}
+.butano-overlay small{color:#fc4c5c;line-height:1.6}.butano-overlay h1{margin:0 0 4px;font:400 24px/1.2 var(--bt);letter-spacing:0;color:#fcfcfc}
+.butano-overlay button{min-height:50px;border:0;background:#24307c;box-shadow:inset -4px -4px 0 #14184c,inset 4px 4px 0 #5c74dc}.butano-overlay button.is-main{background:#fcdc34;color:#000;box-shadow:inset -4px -4px 0 #b87c08,inset 4px 4px 0 #fcf4a8}
+.butano-overlay label,.butano-settings label{display:flex;align-items:center;gap:11px;min-height:44px}.butano-settings label{font-size:15px}.butano-overlay input,.butano-settings input{width:22px;height:22px;accent-color:#fc7c14;flex-shrink:0}
+.butano-result{margin:0;padding:11px 12px;background:#000;border:4px solid #3c50b8;color:#fcdc34;font:400 11px/1.6 'Butano Pixel',monospace;text-align:center}
 .butano-settings{display:grid;gap:10px}
 .butano-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.lobby-settings .butano-pick button{display:grid;justify-items:center;align-content:center;gap:3px;min-height:92px;padding:8px 4px;border-radius:12px;border:2px solid #ffffff2e;background:#0b1f27;color:#fff7e8}
-.butano-pick b{font:400 26px/1 'Groove Anton',Impact,sans-serif}.butano-pick span{font-size:12px;font-weight:750;line-height:1.15}.butano-pick .butano-stars{font-size:14px}.butano-pick .butano-stars i{color:#ffffff40}.butano-pick .butano-stars i.is-on{color:#ffb13d}
-.lobby-settings .butano-pick button[aria-pressed=true]{border-color:#ffb13d;background:#3a2712}.butano-pick button:disabled{opacity:.5}
-/* Short portrait phones: smaller thumbs, never a smaller stage than needed. */
-@media (orientation:portrait) and (max-height:700px){.butano-pad{width:min(38vw,132px)}.butano-game .butano-jump{width:min(29vw,100px);font-size:20px}.butano-game .butano-horns{width:min(17vw,60px)}.butano-score b{font-size:26px}}
-@media (orientation:portrait) and (max-width:359px){.butano-game .butano-jump{font-size:18px}.butano-hud{gap:8px;font-size:11px}.butano-sleep small{font-size:11px}}
-/* Landscape: the building in the middle, a thumb on each side. */
+.lobby-settings .butano-pick button{display:grid;justify-items:center;align-content:center;gap:7px;min-height:96px;padding:8px 4px;border-radius:0;border:4px solid #34344c;background:#000;color:#fcfcfc}
+.butano-pick b{font:400 20px/1 'Butano Pixel',monospace}.butano-pick span{font-size:12px;font-weight:750;line-height:1.15}.butano-pick .butano-stars{font-size:14px;gap:2px}
+.lobby-settings .butano-pick button[aria-pressed=true]{border-color:#fcdc34;background:#1c1838}.butano-pick button:disabled{opacity:.5}
+@media (max-width:379px){.butano-hud{gap:9px}.butano-items small{display:none}.butano-score b{font-size:13px}}
+@media (orientation:portrait) and (max-height:700px){.butano-pad{width:min(38vw,130px)}.butano-game .butano-jump{width:min(29vw,98px);font-size:12px}.butano-game .butano-horns{width:min(17vw,58px)}.butano-pad .is-up{top:11px}.butano-pad .is-down{bottom:11px}.butano-pad .is-left{left:11px}.butano-pad .is-right{right:11px}}
+/* Landscape: the screen in the middle, a thumb on each side. */
 @media (orientation:landscape) and (max-height:600px){
-  .butano-game{grid-template-columns:minmax(170px,1fr) auto minmax(170px,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:16px}
+  .butano-game{grid-template-columns:minmax(176px,1fr) auto minmax(176px,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:18px}
   .butano-top,.butano-controls{display:contents}
   .butano-top>button:first-child{grid-area:1/1;justify-self:start}.butano-top>button:last-child{grid-area:1/3;justify-self:end}
-  .butano-score{grid-area:1/1;justify-self:end;align-self:center}
+  .butano-score{grid-area:1/1;justify-self:end;align-self:center}.butano-score.is-top{grid-area:1/3;justify-self:start}
   .butano-hud{grid-area:2/1;grid-template-columns:1fr auto}.butano-sleep{grid-column:1/-1;grid-row:2}
-  .butano-stage{grid-area:1/2/-1/3;width:calc((100dvh - 24px)*.638)}
-  .butano-pad{grid-area:3/1;align-self:end;justify-self:start;width:min(42vh,164px)}
+  .butano-stage{grid-area:1/2/-1/3;width:calc((100dvh - 28px)*.638)}
+  .butano-pad{grid-area:3/1;align-self:end;justify-self:start;width:min(42vh,160px)}
   .butano-actions{grid-area:3/3;align-self:end;justify-self:end}
-  .butano-game .butano-jump{width:min(32vh,122px)}.butano-game .butano-horns{width:min(19vh,68px)}
-  .butano-card strong{font-size:32px}.butano-card{padding:10px 16px}
+  .butano-game .butano-jump{width:min(31vh,118px)}.butano-game .butano-horns{width:min(18vh,64px)}
+  .butano-card{max-width:96%;padding:12px 8px;gap:8px}.butano-card strong{font-size:15px}.butano-game .butano-card{font-size:9px}
 }
-@media (prefers-reduced-motion:reduce){.butano-card,.butano-horns.is-ready{animation:none}.butano-jump:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.butano-horns.is-ready{animation:none}.butano-stick{transition:none}}
