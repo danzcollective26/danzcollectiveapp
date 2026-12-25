@@ -369,6 +369,7 @@ Petición: «Sigamos». Se siguió con las propuestas del 24/12 en su orden; que
 - **Menú**: la pareja elegida sale en 3D. Sin GPU es una imagen fija; sin WebGL vuelve el dibujo.
 - **Finales**: uno por luchador al completar el ARCADE, en su local, y se pueden volver a ver desde el menú.
 - **RETO DEL DÍA**: luchador, rival, local y una de seis reglas salen de la fecha del dispositivo, iguales para todos y sin servidor. Hasta tres estrellas, racha de días y resultado para compartir. Se guarda solo en el dispositivo (`danz-clash-daily-v1`).
+- **Tras la captura del propietario (25/12, «se siente cutre», tomada de la versión publicada)**: los objetos de especiales, proyectiles y DROP pasan de dibujo plano a 3D (`objects3d.ts`); puños y pies paran en el cuerpo del rival y quien cae ya no lo atraviesa; títulos en Anton, porque Android no tiene Impact; el rótulo DANZ de LA NOCHE queda libre del marcador.
 - El motor de combate, la CPU y el equilibrio no cambian.
 - Si el móvil no llega se bajan resolución, sombras, reflejos y estelas, en ese orden.
 - Pruebas: build, `npm test` 526/526, Playwright clash 18/18 y PWA 16/16. Sin teléfono físico: la fluidez real sigue por comprobar.
