@@ -28,6 +28,8 @@ async function staticResponse(path) {
     : path.endsWith('.webp') ? !mime.includes('image/webp')
     : path.endsWith('.svg') ? !mime.includes('image/svg+xml')
     : path.endsWith('.woff2') ? !mime.includes('font/woff2')
+    // 3D models: hosts may leave the type out, but a sign-in page always comes as text.
+    : path.endsWith('.bin') ? mime.includes('text/')
     : !/json|manifest/.test(mime)) throw new Error('Unexpected application file type')
   return response
 }

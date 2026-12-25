@@ -1514,7 +1514,7 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - El aspecto anterior queda en Ajustes como ARCADE RETRO. También entra solo si no hay WebGL, si falla la descarga o si el 3D va a menos de 20 fps en calidad baja.
 - **Sin cambios:** reglas, oleadas, armas, jefes y récords (`engine.ts`).
 - **Riesgos:** más carga gráfica (unas 100–110 llamadas y 110.000–425.000 triángulos por fotograma en calidad alta, sombras incluidas); baja de calidad sola en dos pasos. Descarga extra de 943 KB.
-- **Pruebas:** build, `npm test` 555/555 (ya con el último `main`), Playwright de MIKE&MONEY y `/test` 15/15, capturas de las dos ciudades y sus jefes. Código por fotograma: 2–2,5 ms en este servidor. **Los fps no se han podido medir** (aquí no hay tarjeta gráfica) y no se ha probado en un móvil físico.
+- **Pruebas:** build, `npm test` 555/555 (ya con el último `main`), Playwright de MIKE&MONEY y `/test` 15/15, pruebas sin conexión 16/16 (el service worker acepta ahora el archivo `.bin` de los modelos), capturas de las dos ciudades y sus jefes. Código por fotograma: 2–2,5 ms en este servidor. **Los fps no se han podido medir** (aquí no hay tarjeta gráfica) y no se ha probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM50, o elegir ARCADE RETRO en Ajustes.
 
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
