@@ -4,7 +4,7 @@ test.use({ hasTouch: true })
 // Deterministic clock scenarios exercise the offline practice loop. Real media
 // playback and its independent clock are verified in groove-music.spec.ts.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem('danz-groove-music-v1', 'practice'); localStorage.setItem('danz-groove-scratch-tutorial-v2', 'done') })
+  await page.addInitScript(() => { localStorage.setItem('danz-groove-music-v1', 'practice'); if (!localStorage.getItem('danz-arcade-lobby-groove-v1')) localStorage.setItem('danz-arcade-lobby-groove-v1', 'cut'); localStorage.setItem('danz-groove-scratch-tutorial-v2', 'done') })
 })
 
 async function openGroove(page: Page, query = '') {
@@ -297,7 +297,7 @@ test('changing modes starts the selected challenge and keeps each local record s
   await page.locator('.arcade-choice').filter({hasText:'GROOVE NINJA'}).click()
   await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()
   await page.clock.runFor(3000)
-  await selectReel(page,'Modo de Groove Ninja','VINYL CUT')
+  await selectReel(page,'Modo de Groove Ninja','ARCADE RETRO')
   await expect(page.locator('.gn-bottom')).toContainText('RÉCORD LOCAL 100')
   await expect(page.getByTestId('groove-score')).toHaveText('00000')
 })
