@@ -51,8 +51,9 @@ test('keyboard pursuit around scenery captures the opponent and swaps the roles'
   await expect.poll(() => page.locator('.chase-game').getAttribute('data-tags'), { timeout: 6500 }).toBe('1')
   await page.keyboard.up('w')
   await expect(page.locator('.chase-game')).toHaveAttribute('data-hunter', '1')
-  await expect(page.getByLabel('Capturas del jugador 1')).toHaveText('1')
-  await expect(page.getByLabel('Capturas del jugador 2')).toHaveText('0')
+  // Holding the bill is what counts now: P1 carried it until the capture, and P2 has it from there.
+  await expect(page.getByLabel('Segundos con la factura del jugador 1')).not.toHaveText('0s')
+  await expect(page.getByLabel('Segundos con la factura del jugador 2')).not.toHaveText('0s')
   await page.getByRole('button', { name: 'PAUSAR', exact: true }).click()
   const before = await page.locator('.chase-game').getAttribute('data-elapsed')
   await page.waitForTimeout(200)
