@@ -1,0 +1,71 @@
+/* LA FUGA · full-screen 3D board; the bars take as little as possible and never cover it. */
+.fuga{--fuga-side:0;--display:'Jack Anton',Impact,'Arial Narrow',sans-serif;position:fixed;inset:0;z-index:1100;height:100dvh;overflow:hidden;background:#07040f;color:#fff8e6;font-family:Inter,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.fuga *{box-sizing:border-box}
+.fuga-stage,.fuga-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fuga button{min-height:46px;padding:0 14px;border:2px solid #fff8e6;border-radius:10px;background:#1b1233;color:#fff8e6;font:400 16px/1 var(--display);letter-spacing:.04em;cursor:pointer}
+.fuga button:focus-visible{outline:3px solid #2fd0ff;outline-offset:2px}
+.fuga button:active{transform:translateY(2px)}
+.fuga .fuga-main{width:100%;min-height:58px;border-color:#0b0716;background:#d9ff3d;color:#0b0716;font-size:25px;box-shadow:0 5px 0 #ff1fc7}
+.fuga-top{position:absolute;top:0;left:0;right:0;display:grid;gap:7px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 4px max(10px,env(safe-area-inset-left));pointer-events:none}
+.fuga-top button{pointer-events:auto}
+.fuga-line{display:flex;align-items:center;gap:12px}
+.fuga .fuga-pause{display:flex;align-items:center;justify-content:center;gap:5px;width:46px;padding:0;flex-shrink:0}
+.fuga-pause i{width:5px;height:17px;border-radius:2px;background:#fff8e6}
+.fuga-score{display:grid;gap:1px;flex:1;min-width:0}
+.fuga-score small{font-size:11px;font-weight:800;color:#b9aede}
+.fuga-score strong{font:400 34px/1 var(--display);font-variant-numeric:tabular-nums;animation:fuga-tick .18s ease-out;transform-origin:left}
+.fuga-times{font:400 25px/1 var(--display);color:#7d72a6}
+.fuga-times[data-hot=true]{color:#ffe03a;text-shadow:0 2px 0 #ff1fc7}
+.fuga-fuses{display:flex;align-items:center;gap:5px}
+.fuga-fuses i{width:13px;height:27px;border-radius:4px;border:2px solid #fff8e6;background:linear-gradient(#c9d2dc 0 22%,#d9ff3d 22% 78%,#c9d2dc 78%)}
+.fuga-fuses i[data-on=false]{background:#1b1233;border-color:#4b4370}
+.fuga-fuses b{color:#c9d2dc;font-size:18px}
+.fuga-devices{display:flex;gap:6px}
+.fuga-devices span{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:5px 8px 8px;border-radius:7px;background:#1b1233;overflow:hidden}
+.fuga-devices span::after{content:'';position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--c);transform:scaleX(var(--p));transform-origin:left;transition:transform .2s}
+.fuga-devices b{font:400 13px/1 var(--display);letter-spacing:.03em;color:#d8d0ef;white-space:nowrap}
+.fuga-devices small{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.fuga-devices span[data-lit=true]{background:var(--c)}
+.fuga-devices span[data-lit=true] :is(b,small){color:#0b0716}
+.fuga-bottom{position:absolute;left:0;right:0;bottom:0;display:grid;justify-items:center;gap:7px;padding:4px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));pointer-events:none}
+.fuga-cargo{min-height:36px;padding:0 14px;border-radius:9px;background:#0b0716d9;display:flex;align-items:center;gap:5px;font:400 17px/1 var(--display);letter-spacing:.03em;color:#8d82b5;white-space:nowrap}
+.fuga-cargo[data-on=true]{color:#fff8e6}.fuga-cargo b{font-weight:400;font-size:22px;color:#d9ff3d}
+.fuga-cargo[data-hot=true] b{color:#ffe03a}
+.fuga-power{position:absolute;bottom:100%;padding:6px 14px 9px;border-radius:8px;background:linear-gradient(90deg,var(--c) calc(var(--p)*100%),#3b3355 0) bottom/100% 5px no-repeat,#0b0716e6;font:400 16px/1 var(--display);white-space:nowrap}
+.fuga-pad{display:flex;gap:8px;pointer-events:auto}
+.fuga .fuga-pad button{width:72px;min-height:60px;font:900 25px/1 system-ui;background:#2a1d4d}
+.fuga-pops{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.fuga-pops span{position:absolute;font:400 21px/1 var(--display);white-space:nowrap;text-shadow:0 2px 0 #0b0716,0 0 5px #0b0716;transform:translate(-50%,-50%);animation:fuga-pop .95s ease-out forwards}
+.fuga-hint{margin:0;padding:10px 16px;border-radius:10px;background:#fff8e6;color:#0b0716;font:400 18px/1.1 var(--display);text-align:center}
+.fuga-banner{position:absolute;left:50%;top:40%;width:max-content;max-width:94vw;display:grid;gap:8px;justify-items:center;text-align:center;pointer-events:none;transform:translate(-50%,-50%) rotate(-3deg);animation:fuga-slam .28s cubic-bezier(.2,1.6,.4,1)}
+.fuga-banner strong{font:400 clamp(38px,12vw,84px)/.98 var(--display);color:#d9ff3d;-webkit-text-stroke:8px #0b0716;paint-order:stroke fill;text-shadow:0 7px 0 #ff1fc7}
+.fuga-banner[data-tone=info] strong{font-size:clamp(28px,8vw,54px);color:#fff8e6;-webkit-text-stroke-width:6px;text-shadow:0 5px 0 #2b5bff}
+.fuga-banner[data-tone=bad] strong{color:#ff4b5f;text-shadow:0 6px 0 #0b0716}
+.fuga-banner span{padding:6px 12px;border-radius:6px;background:#0b0716;font:400 17px/1.1 var(--display);letter-spacing:.03em}
+.fuga[data-flash=bad]::after{content:'';position:absolute;inset:0;background:#ff2f4e55;pointer-events:none}
+.fuga-veil{position:absolute;inset:0;display:grid;place-items:center;padding:14px;background:#07040fc7;overflow:auto;touch-action:pan-y}
+.fuga-card{width:min(100%,370px);display:grid;gap:12px;padding:20px;border-radius:16px;border:3px solid #ff1fc7;background:#120a26;text-align:center}
+.fuga-card h2{margin:0;font:400 40px/1 var(--display);color:#fff8e6}
+.fuga-card p{margin:0;font-size:15px;font-weight:650;color:#c9bff0}
+.fuga-pair{display:flex;gap:10px}.fuga-pair button{flex:1}
+.fuga-over{position:relative;margin-top:84px;padding-top:62px}
+.fuga-over img{position:absolute;left:50%;top:-96px;width:150px;height:150px;transform:translateX(-50%) rotate(4deg)}
+.fuga-total{font:400 64px/1 var(--display);color:#d9ff3d;text-shadow:0 4px 0 #ff1fc7}
+.fuga-card dl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0}
+.fuga-card dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:3px}
+.fuga-card dt{font-size:12px;font-weight:650;color:#c9bff0}.fuga-card dd{margin:0;font:400 25px/1 var(--display)}
+.fuga-failed{display:grid;place-content:center;gap:14px;padding:24px;text-align:center}.fuga-failed h2{margin:0;font:400 34px/1.05 var(--display)}
+/* Phone on its side: the bars become columns and the board takes the full height. */
+@media (orientation:landscape) and (max-height:560px){
+ .fuga{--fuga-side:1}
+ .fuga-top{right:auto;width:132px;height:100%;align-content:start}
+ .fuga-line{flex-wrap:wrap;gap:9px}.fuga-score{flex:0 0 100%;order:3}.fuga-score strong{font-size:28px}.fuga-devices{flex-direction:column;gap:5px}
+ .fuga-bottom{left:auto;top:0;width:132px;align-content:center}.fuga-cargo{white-space:normal;flex-wrap:wrap;justify-content:center;text-align:center}
+ .fuga-power{position:static;white-space:normal}.fuga-pad{display:grid;grid-template-columns:1fr 1fr}.fuga .fuga-pad button{width:54px;min-height:54px}
+ .fuga-hint{font-size:15px;padding:9px}.fuga-over{margin-top:0;padding-top:18px}.fuga-over img{display:none}.fuga-card{gap:8px;padding:14px}.fuga-total{font-size:42px}
+}
+@media (min-width:900px) and (min-height:561px){.fuga-top{padding-inline:28px}.fuga-devices{max-width:760px}.fuga-hint{font-size:23px}}
+@keyframes fuga-tick{from{transform:scale(1.12);color:#d9ff3d}}
+@keyframes fuga-pop{0%{opacity:0;transform:translate(-50%,-20%) scale(.6)}18%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-190%)}}
+@keyframes fuga-slam{from{opacity:0;transform:translate(-50%,-50%) rotate(5deg) scale(1.8)}}
+@media (prefers-reduced-motion:reduce){.fuga-score strong,.fuga-pops span,.fuga-banner{animation:none}.fuga[data-flash=bad]::after{display:none}}
