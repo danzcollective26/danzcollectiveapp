@@ -2,6 +2,8 @@ import { useState } from 'react'
 import './arcadeChooser.css'
 
 type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball'
+/** The cards below plus DANZ Idle Studio, which has its own banner in the library. */
+export const ARCADE_GAME_COUNT = 9
 const YEPPO_DARES: Record<ArcadeChoice, string[]> = {
   clash: ['Gana una ronda golpeando AL BEAT hasta llenar el HYPE. Luego suelta el DROP.', 'Bloquea un barrido agachado y castiga con un agarre. Elegancia de guardarropa.'],
   pinball: ['En EL ANTRO, sube a la cabina y da una vuelta al baño en menos de 4 segundos.', 'Llega a VIP en EL ANTRO sin usar ni un empujón.'],
@@ -51,15 +53,18 @@ export default function ArcadeChooser({ onSelect }: { onSelect: (choice: ArcadeC
       <img src="/arcade/seis-cover-v1.webp" alt="" width="800" height="1200" decoding="async"/>
       <span className="arcade-choice-copy"><small>05 / ARCADE · CARTAS</small><strong>SEIS</strong><span>(de la mañana, qué jaleo) <b>JUGAR ↗</b></span></span>
     </button>
-    <button type="button" className="arcade-choice arcade-choice-plain" onClick={() => onSelect('drop')}>
+    <button type="button" className="arcade-choice" onClick={() => onSelect('drop')}>
+      <img src="/arcade/drop/3d/cover.webp" alt="" width="1080" height="1440" decoding="async" loading="lazy" />
       <span className="arcade-choice-copy"><small>06 / TOWER DEFENSE · BETA</small><strong>DROP DEFENSE</strong><span>La culpa es de Mike <b>ABRIR PUERTAS ↗</b></span></span>
     </button>
     <button type="button" className="arcade-choice" onClick={() => onSelect('pinball')}>
       <img src="/arcade/twohandsjokano-cover.webp" alt="" width="1086" height="1448" decoding="async" loading="lazy" />
       <span className="arcade-choice-copy"><small>07 / PINBALL · LAS SALAS</small><strong>TwoHandsJokano</strong><span>Mesa 1: El Antro <b>JUGAR ↗</b></span></span>
     </button>
-    <button type="button" className="arcade-choice arcade-choice-plain arcade-choice-clash" onClick={() => onSelect('clash')}>
-      <span className="arcade-choice-copy"><small>NUEVO / LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>
+    <button type="button" className="arcade-choice arcade-choice-clash" onClick={() => onSelect('clash')}>
+      {/* Provisional art made with the fighters already in the game: the painted cover is still pending approval. */}
+      <span className="arcade-clash-art" aria-hidden="true"><img src="/arcade/tekno-ko/juanfranela.webp" alt="" decoding="async" loading="lazy" /><b>VS</b><img src="/arcade/tekno-ko/chicharro.webp" alt="" decoding="async" loading="lazy" /></span>
+      <span className="arcade-choice-copy"><small>08 / LUCHA · 12 DEL ESTUDIO</small><strong>TEKNO K.O.</strong><span>Al beat, al bloqueo, al DROP <b>A PISTA ↗</b></span></span>
     </button>
     <div className="arcade-yeppo-challenge">
       <div><strong>🌸 YEPPO CHALLENGE</strong><span>Un reto extra para darle salsa a la partida. No modifica puntos ni rankings.</span></div>

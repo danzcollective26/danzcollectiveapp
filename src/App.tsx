@@ -11,11 +11,13 @@ import './homeVisualReview.css'
 import './arcade/gameSurface.css'
 import './arcade/gameScreen.css'
 import './arcade/arcadeLibrary.css'
+import './ui/shellCleanup.css'
 import { useAuth } from './auth/AuthProvider'
 import InstagramWelcome from './auth/InstagramWelcome'
 import { emailCallbackPresent } from './auth/client'
 import EventPassport from './events/EventPassport'
 import PwaControls from './pwa/PwaControls'
+import ErrorBoundary from './ui/ErrorBoundary'
 import { captureLaunchPass, PASS_CHANGE_EVENT, PENDING_PASS_KEY, PENDING_PASSES_KEY, readPendingPasses } from './events/pass'
 import { usePendingPassRedemption } from './events/usePendingPassRedemption'
 import NightsAgenda, { NextNightCard, useNights } from './events/NightsAgenda'
@@ -69,7 +71,7 @@ import { COMPETITION_ENABLED } from './arcade/competitionConfig'
 import SnakeCompetition from './arcade/SnakeCompetition'
 import { useSnakeCompetition } from './arcade/useSnakeCompetition'
 import GameCover, { GAME_TITLE, GAME_SHORT_TITLE } from './arcade/GameCover'
-import ArcadeChooser from './arcade/ArcadeChooser'
+import ArcadeChooser, { ARCADE_GAME_COUNT } from './arcade/ArcadeChooser'
 import ArcadeLaunch from './arcade/ArcadeLaunch'
 import Yeppo, { markYeppoWelcomeDone, type YeppoDemoRequest } from './yeppo/Yeppo'
 import { setYeppoEnabled } from './yeppo/settings'
@@ -302,6 +304,7 @@ export default function App() {
     }, page !== destination && arcadeGame === null)
   }
 
+  const [installSlot, setInstallSlot] = useState<HTMLElement | null>(null)
   const openSnake = () => {
     cancelSectionTransition()
     const url = new URL(window.location.href)
@@ -433,13 +436,14 @@ export default function App() {
         {auth.user && <span className="build-tag"><span className="status-dot"/> CONECTADO</span>}
       </header>
 
-      <PwaControls quiet={quickArrival || page === 'arcade'} />
+      <PwaControls quiet={quickArrival || page === 'arcade'} slot={installSlot} />
       {auth.user && !quickArrival && page !== 'arcade' && page !== 'cuenta' && <div className="content"><InstagramWelcome onConnect={() => {
         setInstagramRequested(true)
         go('cuenta')
       }} /></div>}
 
       <main className="app-main">
+        <ErrorBoundary resetKey={`${page}/${arcadeGame ?? ''}`} backLabel={page === 'arcade' && arcadeGame ? 'VOLVER A LA BIBLIOTECA' : 'VOLVER AL INICIO'} onBack={() => { gameScreen.leave(); go(page === 'arcade' && arcadeGame ? 'arcade' : 'inicio') }}>
         {pendingPass && page !== 'danzers' && page !== 'pasaporte' && page !== 'arcade' && <div className="content pending-pass-banner"><span>{pendingPasses.length === 1 ? 'Tienes un pase de evento guardado.' : `Tienes ${pendingPasses.length} pases de evento guardados.`}</span><button className="outline-btn" onClick={() => go('danzers')}>ABRIR MI PASE ↗</button></div>}
         {page === 'inicio' && testLab && <Suspense fallback={<p role="status">Abriendo zona de pruebas…</p>}><TestLab onPinball={openPinball} onKart={openKart} onCollecta={openCollecta} onJack={openSnake} onGroove={()=>openGroove(true)} onSeis={openSeis} onClash={openClash} onLibrary={()=>go('arcade')} onYeppo={move=>{markYeppoWelcomeDone();setYeppoEnabled(true);setYeppoDemo(previous=>({id:previous.id+1,move}))}}/></Suspense>}
         {page === 'inicio' && !testLab && (
@@ -488,6 +492,7 @@ export default function App() {
 
         {/* Se mantiene montada para conservar las fotos al cambiar entre secciones.
             El contenido solo es visible cuando estamos en Fotos. */}
+        {page === 'fotos' && photoSource !== 'local' && <header className="content photos-heading"><div className="eyebrow">DANZ COLLECTIVE / RECUERDOS</div><h1 className="page-title">FOTOS.</h1></header>}
         {page === 'fotos' && <div className="content photo-source-nav" role="group" aria-label="Elegir galerías">
           <button type="button" className="outline-btn" aria-pressed={photoSource === 'private'} onClick={() => setPhotoSource('private')}>{managesPhotos ? 'Mis álbumes' : 'Galerías privadas'}</button>
           {managesPhotos && <button type="button" className="outline-btn" aria-pressed={photoSource === 'attendance'} onClick={() => setPhotoSource('attendance')}>Galerías con mi sello</button>}
@@ -503,9 +508,8 @@ export default function App() {
         {page === 'admin' && <section className="content inner-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><Suspense fallback={<p role="status">Abriendo administración…</p>}><AdminPanel key={auth.user?.id ?? 'guest'} client={auth.client} userId={auth.user?.id ?? null} authLoading={auth.loading} access={admin} setup={adminMfaSetup} onSignIn={() => go('cuenta')} /></Suspense></section>}
 
         {page === 'arcade' && arcadeGame === null && <section className="content inner-page arcade-library" aria-label="Biblioteca ARCADANZ">
-          <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>
-          <header className="arcade-library-heading"><div><span className="eyebrow">DANZ COLLECTIVE / PLAY TOGETHER</span><img src="/brand/arcadanz-wordmark-v2-1086.webp" srcSet="/brand/arcadanz-wordmark-v2-720.webp 720w, /brand/arcadanz-wordmark-v2-1086.webp 1086w" sizes="(max-width: 700px) 80vw, 520px" alt="ARCADANZ" width="2172" height="724"/><h1>TU BIBLIOTECA.</h1><p>Elige una portada. La siguiente partida es tuya.</p></div><span className="arcade-library-count">08 <small>JUEGOS DISPONIBLES</small></span></header>
-          <button type="button" className="arcade-library-upcoming" aria-label="DANZ Idle Studio" onClick={openIdle}><img src="/arcade/idle-studio-industrial.webp" alt="Taller creativo de DANZ Idle Studio" width="1200" height="900" loading="lazy"/><div><span className="eyebrow">07 / ESTUDIO</span><h2>DANZ IDLE STUDIO</h2><p>Música, moda, vídeo y el sello. El código del juego está en el repositorio.</p><small>JUGAR ↗ · src/arcade/idle</small></div></button>
+          <header className="arcade-library-heading"><div><span className="eyebrow">DANZ COLLECTIVE / PLAY TOGETHER</span><img src="/brand/arcadanz-wordmark-v2-1086.webp" srcSet="/brand/arcadanz-wordmark-v2-720.webp 720w, /brand/arcadanz-wordmark-v2-1086.webp 1086w" sizes="(max-width: 700px) 80vw, 520px" alt="ARCADANZ" width="2172" height="724"/><h1>TU BIBLIOTECA.</h1><p>Elige una portada. La siguiente partida es tuya.</p></div><span className="arcade-library-count">{String(ARCADE_GAME_COUNT).padStart(2, '0')} <small>JUEGOS DISPONIBLES</small></span></header>
+          <button type="button" className="arcade-library-upcoming" aria-label="DANZ Idle Studio" onClick={openIdle}><img src="/arcade/idle-studio-industrial.webp" alt="Taller creativo de DANZ Idle Studio" width="1200" height="900" loading="lazy"/><div><span className="eyebrow">09 / GESTIÓN · ESTUDIO</span><h2>DANZ IDLE STUDIO</h2><p>Música, moda, vídeo y el sello. Monta tu estudio y hazlo crecer.</p><b>JUGAR ↗</b></div></button>
           <ArcadeChooser onSelect={choice => choice === 'pinball' ? openPinball() : choice === 'clash' ? openClash() : choice === 'seis' ? openSeis() : choice === 'drop' ? openDrop() : choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} />
           <SnakeCompetition key={auth.user?.id??'guest'} competition={competition} onSignIn={()=>go('cuenta')} />
         </section>}
@@ -575,18 +579,17 @@ export default function App() {
 
         {(page === 'pasaporte' || page === 'danzers') && (
           <section className="content inner-page passport-page">
-            <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>
+            {page === 'pasaporte' && <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>}
             {page === 'danzers' && <><div className="eyebrow">DANZERS / AGENDA</div><h1 className="page-title">NOCHES.</h1><NightsAgenda result={nights} onPass={() => go('pasaporte')} onPhotos={() => go('fotos')}/></>}
             <EventPassport key={auth.user?.id ?? 'guest'} arrival={page === 'danzers'} client={auth.client} userId={auth.user?.id ?? null} registeredAt={auth.user?.created_at ?? null} authLoading={auth.loading} pendingPass={pendingPass} pendingCount={pendingPasses.length} redemption={redemption} launchIssue={passIssue} onPendingPass={syncPasses} onSignIn={() => go('cuenta')} onContinue={() => go('inicio')} onGallery={eventId => { setGalleryEvent(eventId); setPhotoSource('attendance'); go('fotos') }} />
           </section>
         )}
 
-        {page === 'tu' && <section className="content inner-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><div className="eyebrow">DANZ COLLECTIVE / TU ESPACIO</div><h1 className="page-title">TÚ.</h1><TuHub name={auth.user ? 'DANZER' : null} adminAvailable={admin.member && !admin.loading} onOpen={go}/></section>}
+        {page === 'tu' && <section className="content inner-page"><div className="eyebrow">DANZ COLLECTIVE / TU ESPACIO</div><h1 className="page-title">TÚ.</h1><TuHub name={auth.user ? 'DANZER' : null} adminAvailable={admin.member && !admin.loading} onOpen={go}/><div ref={setInstallSlot}/></section>}
         {page === 'danzpoints' && <section className="content inner-page points-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><div className="eyebrow">DANZ COLLECTIVE / RECOMPENSAS</div><h1 className="page-title">DANZ<br /><em>POINTS.</em></h1><Suspense fallback={<p role="status">Abriendo DANZPOINTS…</p>}><DanzPoints key={auth.user?.id??'guest'} onSignIn={()=>go('cuenta')} /></Suspense></section>}
 
         {page === 'danzin' && (
           <section className="content inner-page">
-            <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>
             <div className="eyebrow">DANZ COLLECTIVE / LABEL</div>
             <h1 className="page-title">DANZ<br /><em>IN.</em></h1>
             <p className="page-lead">Los DJs del colectivo, en un mismo lugar. Descubre su música, sus sesiones y lo que está por sonar.</p>
@@ -603,6 +606,7 @@ export default function App() {
             <Suspense fallback={<p role="status">Abriendo DANZFLOR…</p>}><DanzShop /></Suspense>
           </section>
         )}
+        </ErrorBoundary>
       </main>
 
       <DanzRadio arcadeActive={page==='arcade'||page==='admin'||page==='cuenta'} />

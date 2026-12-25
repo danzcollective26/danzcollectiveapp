@@ -1038,3 +1038,15 @@ Primera sugerencia del panel de expertos, pedida con «Sigamos» al aprobar v11.
 | K42 | Menú, garaje, taller y ajustes con el aspecto de la carrera | Implementado solo con estilos bajo `.kart-game`: los menús de los demás juegos no cambian. Se conserva la portada aprobada. |
 | K43 | Podio 3D al terminar | Implementado en `KartPodium3D.tsx`: los tres primeros con su kart real, la crew detrás y confeti. En RETRO 2D o sin 3D se ve el podio plano. Con movimiento reducido es una imagen fija. |
 | K44 | Resultado claro | El titular dice «¡HAS GANADO!» o tu puesto («2.º DE 4»); en DUELO, quién gana. |
+
+## Limpieza de la app (AP01), 25/12/2026
+
+Elegida por el propietario («Limpieza y bocetos 3D»). Pendiente de prueba en móvil y aprobación.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| AP01 | Fallos a la vista: textos internos, recuento y numeración de la biblioteca, portadas que faltaban, fecha pasada en DANZPOINTS, título repetido en la tarjeta ARCADANZ, tarjetas estrechas en `/test`, Fotos sin título | Implementado. La tarjeta de TEKNO K.O. usa los luchadores del juego como arte provisional: falta su portada aprobada. |
+| AP02 | «Instalar» y el estado sin conexión pasan a TÚ; el aviso de sin Internet y el de versión nueva siguen en todas las secciones | Implementado. |
+| AP03 | En móvil, un solo botón flotante: el Hilo DANZ espera en la cabecera hasta que suena | Implementado. El menú y el arrastre de Yeppo siguen en la PR 161, sin tocar. |
+| AP04 | Aviso con «Volver» si una pantalla falla | Implementado en `src/ui/ErrorBoundary.tsx`; el error se sigue enviando a Sentry. |
+| AP05 | Bocetos de Inicio y Arcade con el aspecto de LA FUGA | En preparación; el propietario elige uno antes de programarlo. |

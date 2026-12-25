@@ -231,11 +231,11 @@ test('tablero y controles caben en móvil vertical y horizontal', async ({ page 
   }
 })
 
-test('Idle Studio abre desde la biblioteca y el código está en el repositorio',async({page})=>{
+test('Idle Studio tiene su entrada en la biblioteca, sin textos internos',async({page})=>{
   await openArcade(page, false)
   const coming=page.getByRole('button',{name:'DANZ Idle Studio',exact:true})
   await coming.scrollIntoViewIfNeeded()
-  await expect(coming).toContainText('src/arcade/idle')
+  await expect(coming).toContainText('JUGAR')
   const cover=coming.getByRole('img')
   await expect.poll(()=>cover.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0)
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)

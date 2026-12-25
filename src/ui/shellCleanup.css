@@ -1,0 +1,36 @@
+/* Shell clean-up (AP01): comfortable back link, one floating button on phones, no triple title on ARCADANZ. */
+.inner-page>.back{display:inline-flex;align-items:center;min-height:44px;margin-top:-16px}
+.photos-heading{padding-top:52px}
+.photos-heading .page-title{margin-bottom:0}
+/* The Jack cover already carries its own title. */
+.danz-home-arcade .game-cover-caption{display:none}
+.pwa-install{margin-top:36px;padding-top:22px;border-top:1px solid var(--line)}
+.arcade-library-upcoming b{display:inline-block;background:#e1fa95;color:#111;padding:7px 11px;font-size:11px;letter-spacing:.06em}
+
+/* Tekno K.O. card, until its painted cover is approved. */
+.arcade-clash-art{position:relative;display:block;width:100%;aspect-ratio:3/4;overflow:hidden;background:radial-gradient(circle at 50% 38%,#ff4fa0 0,#7a1fa8 34%,#1b0f33 72%)}
+.arcade-library .arcade-choice .arcade-clash-art img{position:absolute;bottom:0;left:auto;right:auto;width:66%;height:auto;aspect-ratio:auto;object-fit:contain}
+.arcade-library .arcade-choice .arcade-clash-art img:first-child{left:-9%}
+.arcade-library .arcade-choice .arcade-clash-art img:last-child{right:-9%;transform:scaleX(-1)}
+.arcade-library .arcade-choice .arcade-clash-art b{position:absolute;z-index:1;bottom:5%;left:50%;transform:translateX(-50%) rotate(-6deg);padding:0;background:none;color:#e8ff79;font:italic 900 clamp(44px,13vw,78px)/1 Impact,'Arial Narrow',sans-serif;letter-spacing:0;text-shadow:3px 4px 0 #1b0f33}
+
+/* Test cards without a picture use the whole width. */
+.test-lab-arena.test-lab-clash.module{grid-template-columns:minmax(0,1fr)}
+.test-lab-arena.test-lab-clash.module>span{padding:22px}
+
+@media(max-width:700px){
+  .site-shell{position:relative}
+  .topbar{padding-right:76px}
+  .topbar .build-tag{display:none}
+  .danz-radio.danz-radio-docked{position:absolute;top:21px;bottom:auto;right:16px;z-index:20}
+  .danz-radio-docked .danz-radio-tab{border-right:1px solid #bddf65;border-radius:24px}
+  .danz-radio-docked .danz-radio-tab-open{justify-content:center;width:44px;padding:0}
+  .danz-radio-docked .danz-radio-tab-copy,.danz-radio-docked .danz-radio-tab-play{display:none}
+  .yeppo-chat-launcher>span:last-child{display:none}
+  .yeppo-available{bottom:calc(env(safe-area-inset-bottom) + 74px)}
+  .yeppo-available .yeppo-chat-launcher{min-width:52px;min-height:52px;padding:4px}
+  .yeppo-available .yeppo-chat-launcher .yeppo-character{width:38px;height:43px}
+  body:has(.danz-radio-mini:not(.danz-radio-docked)) .yeppo-available{bottom:calc(env(safe-area-inset-bottom) + 130px)}
+  /* The last control of every page can always be scrolled clear of the floating button. */
+  .site-shell .footer{margin-bottom:64px}
+}

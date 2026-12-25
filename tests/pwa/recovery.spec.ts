@@ -12,7 +12,7 @@ for (const recovery of ['button', 'reconnect'] as const) {
         return register(...args)
       }
     })
-    await page.goto('/')
+    await page.goto('/?seccion=tu')
     await expect(page.getByText('El modo sin conexión aún no está listo. Puedes seguir usando DANZ con Internet.', { exact: true })).toBeVisible()
     await expect(page.getByText('ARCADANZ disponible sin conexión', { exact: true })).toHaveCount(0)
     const retry = page.getByRole('button', { name: 'REINTENTAR GUARDADO', exact: true })
@@ -25,7 +25,7 @@ for (const recovery of ['button', 'reconnect'] as const) {
     await expect(page.getByText('ARCADANZ disponible sin conexión', { exact: true })).toBeVisible()
     await expect(retry).toHaveCount(0)
     await context.setOffline(true)
-    await page.reload()
+    await page.goto('/')
     await page.getByRole('navigation').getByRole('button', { name: 'ARCADE', exact: true }).filter({ visible: true }).first().click()
   await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click()
     await selectReel(page,'Modo de Snake','CLÁSICO')
@@ -41,7 +41,7 @@ test('a preparation that never settles stops waiting and leaves navigation and S
   await page.addInitScript(() => {
     navigator.serviceWorker.register = () => new Promise<ServiceWorkerRegistration>(() => {})
   })
-  await page.goto('/')
+  await page.goto('/?seccion=tu')
   await expect(page.getByText('Preparando ARCADANZ sin conexión…', { exact: true })).toBeVisible()
   await page.clock.runFor(20_001)
   await expect(page.getByRole('button', { name: 'REINTENTAR GUARDADO', exact: true })).toBeVisible()
