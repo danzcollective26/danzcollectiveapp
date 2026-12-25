@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { requestArcadeFullscreen } from './arcadeFullscreen'
 import { menuIndex } from './menuNavigation'
+import { keepTabInside, useOnlySurface } from './menuSurface'
 import { ReelLayout } from './SelectionReel'
 import './arcadeMenu.css'
 import './arcadeLobby.css'
@@ -12,30 +13,23 @@ export type LobbyMode = { id: string; name: string; note?: string; badge?: strin
  * big start button replays the last setup, and "Cambiar" opens a single panel
  * where every mode and setting is visible at once (no one-at-a-time reels).
  */
-export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent = '#d9fa69', modesLabel = 'Modo', modes = [], mode = '', modeName, image, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', action }: {
+export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent = '#d9fa69', modesLabel = 'Modo', modes = [], mode = '', modeName, image, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', action, initialSheet = null, artTitle = false }: {
   title: string; eyebrow?: string; art: string; accent?: string
   modesLabel?: string; modes?: readonly LobbyMode[]; mode?: string; onMode?: (id: string) => void; modeName?: string; image?: string
   summary?: string; settings?: ReactNode; help?: ReactNode; notice?: ReactNode; event?: ReactNode
   onBack: () => void; backLabel?: string
   action: { label: string; hint?: string; onClick: () => void; disabled?: boolean }
+  /** Opens straight on the panel, e.g. from an in-game settings button. */
+  initialSheet?: null | 'setup' | 'help'
+  /** The cover art already shows the game's logo: keep the title for screen readers only. */
+  artTitle?: boolean
 }) {
-  const [sheet, setSheet] = useState<null | 'setup' | 'help'>(null)
-  const menu = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null), panel = useRef<HTMLDivElement>(null)
+  const [sheet, setSheet] = useState<null | 'setup' | 'help'>(initialSheet)
+  const menu = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null), panel = useRef<HTMLDivElement>(null), drag = useRef<number | null>(null)
   const hint = useId(), panelTitle = useId()
   const current: LobbyMode = modes.find(m => m.id === mode) ?? modes[0] ?? { id: 'setup', name: modeName ?? 'PARTIDA', image }
-  useEffect(() => {
-    // Same contract as ArcadeMenu: the lobby is the only interactive surface.
-    const saved: [HTMLElement, boolean][] = []
-    let node: HTMLElement | null = menu.current
-    while (node && node !== document.body) {
-      const parent: HTMLElement | null = node.parentElement
-      if (!parent) break
-      for (const sibling of parent.children) if (sibling !== node && sibling instanceof HTMLElement) { saved.push([sibling, sibling.inert]); sibling.inert = true }
-      node = parent
-    }
-    const frame = requestAnimationFrame(() => { if (menu.current && !menu.current.contains(document.activeElement)) menu.current.querySelector<HTMLButtonElement>('.lobby-play')?.focus({ preventScroll: true }) })
-    return () => { cancelAnimationFrame(frame); for (const [element, inert] of saved) element.inert = inert }
-  }, [])
+  // Same contract as ArcadeMenu: the lobby is the only interactive surface.
+  useOnlySurface(menu, '.lobby-play')
   useEffect(() => {
     if (!sheet) return
     const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('[aria-pressed=true],button')?.focus({ preventScroll: true }))
@@ -50,13 +44,13 @@ export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent =
   return <section ref={menu} role="dialog" aria-modal="true" className={`arcade-console-menu arcade-lobby${sheet ? ' is-sheet-open' : ''}`} style={{ '--menu-art': `url("${art}")`, '--menu-accent': accent } as CSSProperties} aria-label={`Menú de ${title}`} data-menu-page={sheet ?? 'play'}
     onKeyDown={e => {
       e.stopPropagation()
-      if (e.key === 'Tab') { const root = sheet ? panel.current : e.currentTarget; const nodes = Array.from(root?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]') ?? []).filter(el => el.getClientRects().length); const first = nodes[0], last = nodes.at(-1); if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus() } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus() } }
+      keepTabInside(e, sheet ? panel.current : e.currentTarget)
       if (e.key === 'Escape') { e.preventDefault(); if (sheet) close(); else onBack() }
     }}>
     <div className="lobby-art" aria-hidden="true" />
     <header className="arcade-menu-header lobby-header">
       <button type="button" className="arcade-menu-back" aria-label={backLabel} onClick={onBack}>←</button>
-      <div><small>{eyebrow}</small><h1>{title}</h1></div>
+      <div><small>{eyebrow}</small><h1 className={artTitle ? 'lobby-title-sr' : undefined}>{title}</h1></div>
       {help && <button type="button" className="lobby-icon" aria-label="Cómo jugar" onClick={() => open('help')}>?</button>}
       <button type="button" className="arcade-menu-fullscreen" aria-label="Pantalla completa" onClick={requestArcadeFullscreen}>⛶</button>
     </header>
@@ -65,7 +59,7 @@ export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent =
       {!sheet && notice}
       <button type="button" className="lobby-mode" onClick={() => open('setup')} aria-haspopup="dialog">
         <span className="lobby-thumb" style={current.image ? { backgroundImage: `url("${current.image}")` } : undefined} aria-hidden="true" />
-        <span className="lobby-mode-text"><small>MODO Y AJUSTES</small><b>{current.name}</b>{summary && <em>{summary}</em>}</span>
+        <span className="lobby-mode-text"><small>{current.stat ?? current.badge ?? 'MODO ELEGIDO'}</small><b>{current.name}</b>{summary && <em>{summary}</em>}</span>
         <span className="lobby-change" aria-hidden="true">CAMBIAR</span>
       </button>
       {!sheet && play}
@@ -73,7 +67,7 @@ export default function ArcadeLobby({ title, eyebrow = 'ARCADANZ', art, accent =
     </div>
     <div className="lobby-veil" aria-hidden="true" onClick={close} />
     {sheet && <div ref={panel} className="lobby-sheet" role="dialog" aria-modal="true" aria-labelledby={panelTitle} data-sheet={sheet}>
-      <div className="lobby-grab" aria-hidden="true" />
+      <div className="lobby-grab" aria-hidden="true" onPointerDown={e => { drag.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId) }} onPointerUp={e => { if (drag.current !== null && e.clientY - drag.current > 60) close(); drag.current = null }} onPointerCancel={() => { drag.current = null }} />
       <button type="button" className="lobby-close" aria-label="Cerrar" onClick={close}>✕</button>
       {sheet === 'setup' ? <>
         <h2 id={panelTitle} className="lobby-sheet-title">Modo y ajustes</h2>

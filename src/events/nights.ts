@@ -14,6 +14,8 @@ export type Night = {
   ticketUrl: string | null
   lineup: { name: string; time: string | null }[]
   cancelled: boolean
+  /** The day is known but the time is not: startsAt is only a placeholder at midday. */
+  timeTbc: boolean
 }
 export type NightsResult = { status: 'ready'; upcoming: Night[]; past: Night[] } | { status: 'unavailable' }
 
@@ -35,13 +37,13 @@ export function parseNight(row: unknown): Night | null {
   return {
     slug, title, startsAt, endsAt: ends && !Number.isNaN(ends.getTime()) ? ends : null,
     venue: text(r.venue, 120), city: text(r.city, 80), address: text(r.address, 200),
-    posterUrl: https(r.poster_url), ticketUrl: https(r.ticket_url), lineup, cancelled: r.status === 'cancelled',
+    posterUrl: https(r.poster_url), ticketUrl: https(r.ticket_url), lineup, cancelled: r.status === 'cancelled', timeTbc: r.time_tbc === true,
   }
 }
 
-/** A night is "upcoming" until it ends (or 8 h after it starts when no end time is set). */
+/** A night is "upcoming" until it ends (or 8 h after it starts when no end time is set; without a known time, until the next morning). */
 export function splitNights(nights: Night[], now = new Date()) {
-  const over = (n: Night) => (n.endsAt ?? new Date(n.startsAt.getTime() + 8 * 3600_000)).getTime() < now.getTime()
+  const over = (n: Night) => (n.timeTbc ? (n.endsAt ?? n.startsAt).getTime() + 18 * 3600_000 : (n.endsAt?.getTime() ?? n.startsAt.getTime() + 8 * 3600_000)) < now.getTime()
   const upcoming = nights.filter(n => !over(n)).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
   const past = nights.filter(over).sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime())
   return { upcoming, past }
@@ -50,7 +52,8 @@ export function splitNights(nights: Night[], now = new Date()) {
 export async function loadNights(client: SupabaseClient<Database> | null, signal?: AbortSignal): Promise<NightsResult> {
   if (!client) return { status: 'unavailable' }
   try {
-    let query = client.from('danz_nights').select('slug,title,starts_at,ends_at,venue,city,address,poster_url,ticket_url,lineup,status').in('status', ['published', 'cancelled']).order('starts_at', { ascending: true }).limit(60)
+    // Every column is public here; asking for all of them keeps the agenda working before and after a new column arrives.
+    let query = client.from('danz_nights').select('*').in('status', ['published', 'cancelled']).order('starts_at', { ascending: false }).limit(200)
     if (signal) query = query.abortSignal(signal)
     const { data, error } = await query
     // Before the migration is applied the table does not exist: the agenda shows its empty state.
@@ -63,17 +66,21 @@ const DAY = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', 
 const TIME = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' })
 const MONTH = new Intl.DateTimeFormat('es-ES', { month: 'short' })
 export const nightDay = (n: Night) => DAY.format(n.startsAt)
-export const nightHours = (n: Night) => n.endsAt ? `${TIME.format(n.startsAt)}–${TIME.format(n.endsAt)}` : TIME.format(n.startsAt)
+export const nightHours = (n: Night) => n.timeTbc ? 'Hora por confirmar' : n.endsAt ? `${TIME.format(n.startsAt)}–${TIME.format(n.endsAt)}` : TIME.format(n.startsAt)
 export const nightBadge = (n: Night) => ({ month: MONTH.format(n.startsAt).replace('.', '').toUpperCase(), day: String(n.startsAt.getDate()).padStart(2, '0') })
 export const nightPlace = (n: Night) => [n.venue, n.city].filter(Boolean).join(' · ')
 
 const icsText = (value: string) => value.replace(/[\\;,]/g, m => `\\${m}`).replace(/\n/g, '\\n')
+const icsDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(d).replace(/-/g, '')
 const icsDate = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 /** A calendar file so the night lands in the phone's calendar. */
 export function nightCalendar(n: Night, url: string): string {
   const end = n.endsAt ?? new Date(n.startsAt.getTime() + 6 * 3600_000)
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DANZ Collective//Noches//ES', 'BEGIN:VEVENT', `UID:${n.slug}@danzcollective`, `DTSTAMP:${icsDate(new Date())}`,
-    `DTSTART:${icsDate(n.startsAt)}`, `DTEND:${icsDate(end)}`, `SUMMARY:${icsText(`DANZ · ${n.title}`)}`,
+    ...(n.timeTbc
+      ? [`DTSTART;VALUE=DATE:${icsDay(n.startsAt)}`, `DTEND;VALUE=DATE:${icsDay(new Date((n.endsAt ?? n.startsAt).getTime() + 24 * 3600_000))}`]
+      : [`DTSTART:${icsDate(n.startsAt)}`, `DTEND:${icsDate(end)}`]),
+    `SUMMARY:${icsText(`DANZ · ${n.title}`)}`,
     ...(n.venue || n.address ? [`LOCATION:${icsText([n.venue, n.address, n.city].filter(Boolean).join(', '))}`] : []), `URL:${url}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
 }
 

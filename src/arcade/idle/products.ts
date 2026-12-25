@@ -50,8 +50,8 @@ export function fashionProduct(level: number) {
 }
 
 export function productTier(level: number): ProductTier {
-  if (level >= 41) return 3
-  if (level >= 21) return 2
+  if (level >= 31) return 3
+  if (level >= 11) return 2
   return 1
 }
 
@@ -85,16 +85,17 @@ export type OperatorDef = {
 
 /** Al 30 se queda en tu mesa. Al 60 abre el segundo puesto. */
 export const OPERATOR_ROSTER: OperatorDef[] = [
-  { name: "Luitzmi", stationId: "music", role: "craft", at: 30, post: "main" },
+  { name: "Luitzmi", stationId: "music", role: "craft", at: 15, post: "main" },
   { name: "Chicharro", stationId: "music", role: "craft", at: 60, post: "side" },
-  { name: "Roncero", stationId: "fashion", role: "craft", at: 30, post: "main" },
+  { name: "Roncero", stationId: "fashion", role: "craft", at: 15, post: "main" },
   { name: "Juanfran", stationId: "fashion", role: "craft", at: 60, post: "side" },
-  { name: "Cosa", stationId: "video", role: "craft", at: 30, post: "main" },
+  { name: "Cosa", stationId: "video", role: "craft", at: 15, post: "main" },
   { name: "Alpi", stationId: "video", role: "craft", at: 60, post: "side" },
-  { name: "Mike", stationId: "print", role: "craft", at: 30, post: "main" },
+  { name: "Mike", stationId: "print", role: "craft", at: 15, post: "main" },
   { name: "Jokano", stationId: "print", role: "craft", at: 60, post: "side" },
-  { name: "León", stationId: "sello", role: "craft", at: 30, post: "main" },
+  { name: "León", stationId: "sello", role: "craft", at: 15, post: "main" },
   { name: "Tomy", stationId: "sello", role: "craft", at: 60, post: "side" },
+  { name: "Repartidor", stationId: "envios", role: "pack", at: 25, post: "main" },
 ]
 
 export function unlockedOperators(levels: Record<string, { unlocked?: boolean; level: number } | undefined>): OperatorDef[] {

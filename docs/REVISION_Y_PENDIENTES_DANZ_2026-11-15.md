@@ -121,7 +121,7 @@ de esa versión, no pruebas nuevas de esta revisión.
 | J09 | Persecución de DANZ Collecta | Beta local implementada: un minuto, capturas/cambio de papeles, obstáculos y sprint. CI de juego, multitoque, orientación y offline correctos; publicado y verificado, PR 30. |
 | J10 | DANZ Kart Mini | Beta local publicada PR 34; acabado 3D publicado PR 35. Tres modos, dos circuitos. Validación WebGL/móvil en T01/T04; objetos, atajos y online posteriores. |
 | DC02 | DANZ CLASH F0 (lucha 1 vs 1 del estudio) | Implementado en la rama `feature/danz-clash-f0` (PR borrador), no publicado ni aprobado. Motor determinista a 60 Hz con datos de fotograma, bloqueo alto/bajo, agarres, proyectil, armadura, invulnerabilidad, HYPE, AL BEAT (120 BPM, solo HYPE, sin daño extra) y DROP; CPU fácil/normal/difícil que solo ve el estado visible con retardo; entrenamiento con cajas de golpe; duelo local en un móvil (una mitad por jugador, flechas o joystick por jugador); metrónomo sintetizado, sin música protegida. Personajes provisionales (Chicharro y Roncero como siluetas con iniciales, sin parecido). Pruebas: 16 unitarias del motor, 3 e2e ×3 dispositivos, auditoría emulada Pixel 7 (`scripts/audit-clash-mobile.mjs`). Sin prueba en móvil físico. Siguiente: prueba del propietario en `/test` → F1 con fotos y permiso de cada persona (DC01). |
-| TK01 | TEKNO K.O. (nuevo nombre de DANZ CLASH): plantilla de 12 personas reales del estudio | Definidos los 12 luchadores el 06/12 (puesto, estilo, aspecto, 2 especiales, defensa, DROP, frases y colores) en `docs/TEKNO_KO_PERSONAJES.md`. Permiso de todas las personas; sin cigarrillos; fotos fuera del repositorio. No implementado. | 07/12: los 12 diseños 3D aprobados; el esqueleto común está en `tekno-ko/scripts/tk_rig.py`. Juego renombrado en el código: textos visibles «TEKNO K.O.», nueva ruta `juego=tekno-ko` y la antigua `danz-clash` conservada; build, 348 pruebas unitarias y 9 Playwright correctos, sin probar en móvil. Portada: 3 retratos arcade de prueba; faltan 9 porque se agotó la cuota anónima de Hugging Face (el propietario pondrá su `HF_TOKEN`). Siguiente: retratos, fondo y montaje de la portada; después las animaciones y los sprites. |
+| TK01 | TEKNO K.O. (nuevo nombre de DANZ CLASH): plantilla de 12 personas reales del estudio | Definidos los 12 luchadores el 06/12 (puesto, estilo, aspecto, 2 especiales, defensa, DROP, frases y colores) en `docs/TEKNO_KO_PERSONAJES.md`. Permiso de todas las personas; sin cigarrillos; fotos fuera del repositorio. No implementado. | 07/12: los 12 diseños 3D aprobados; el esqueleto común está en `tekno-ko/scripts/tk_rig.py`. Juego renombrado en el código: textos visibles «TEKNO K.O.», nueva ruta `juego=tekno-ko` y la antigua `danz-clash` conservada; build, 348 pruebas unitarias y 9 Playwright correctos, sin probar en móvil. Portada: 3 retratos arcade de prueba; faltan 9 porque se agotó la cuota anónima de Hugging Face (el propietario pondrá su `HF_TOKEN`). Siguiente: retratos, fondo y montaje de la portada; después las animaciones y los sprites. 24/12: combate, CPU, animación, escenarios, marcador y sonido rehechos en una PR nueva con las 72 poses de la PR 147; probado en navegador, sin móvil físico, sin aprobar ni publicar. Segunda ronda en la misma PR 172: escenarios en 3D, aspecto RETRO, modo ARCADE de 11 rivales y lecciones guiadas. Tercera ronda (25/12), misma PR: los 12 luchadores en 3D, final propio por luchador y RETO DEL DÍA. Detalle en `docs/ARCADANZ_ROADMAP.md`. |
 | E01 | Idle Studio | Externo/concepto aprobado; sigue «Próximamente». Puestos de música, moda, vídeo/diseño e impresión 3D, niveles y mejoras. Recibir proyecto de la otra IA antes de duplicarlo. El vídeo del estudio ya fue recibido como referencia privada. |
 | E02 | Plataformas desarrollado en Grok | Externo. Recibir ZIP completo; adaptación mínima, conservando arte, motor, niveles, física, controles, audio y progreso. |
 | E03 | DANZ Rush Party | Concepto histórico pendiente: exploración cenital tipo GTA 2D + pruebas tipo Mario Party. No descartarlo ni confundirlo con Arena. |
@@ -686,6 +686,19 @@ La migración `supabase/migrations/20261117120000_kart_custom_heads.sql` está e
 repositorio y **no se ha aplicado** al proyecto alojado. Hasta aplicarla, no hay
 fila ni bucket `kart-heads`.
 
+Igual con `supabase/migrations/20261213120000_kart_custom_horns.sql` (claxon grabado
+con el micro en DANZPORTER): **aplicada el 20/12** y verificada (bucket privado, RLS, 8 políticas). Bucket privado `kart-horns` de 48 KB por clip (2 s)
+y tabla `kart_horns` con RLS de fila propia. 
+
+Igual con `supabase/migrations/20261214120000_kart_ghost_shares.sql` (fantasmas de amigos en
+contrarreloj): **aplicada el 20/12** por el propietario en el editor SQL y verificada. Tabla `danz_private.kart_ghost_shares` sin acceso directo y cuatro
+funciones (`kart_ghost_share`, `kart_ghost_fetch`, `kart_ghost_mine`, `kart_ghost_unshare`). Se guarda
+solo trayectoria, tiempo, color y un alias escrito por la persona; código de 6 letras, sin listado,
+caduca a 30 días y se borra con la cuenta. Hasta aplicarla, el panel avisa de que aún no está activo.
+Revisada el 15/12: el código sale de `extensions.gen_random_bytes` (crea `pgcrypto` si falta), valida
+circuito y tiempo con error 22023, exige unas muestras acordes al tiempo y limita el tamaño a 200 KB.
+Probada en un Postgres 16 local con un esquema `auth` simulado; sigue **sin aplicar** en el proyecto alojado.
+
 Secreto del estudio, solo en la Edge Function `generate-kart-head`, nunca en Vite:
 
 - `KART_HEAD_API_KEY`
@@ -723,6 +736,39 @@ de pendientes conservan su estado.
   - Tutorial de 3 pasos y botón «?».
   - Más frases de Yeppo.
 - La partida clasificatoria necesita aplicar la migración `20261116193000_danz_seis.sql` (no aplicada). La práctica funciona sin cuenta.
+
+## SEIS — cartas pro y tablero (SE-PRO, 12/12/2026)
+
+- Petición: cartas más pro y más fáciles de distinguir, tablero más atractivo.
+- Estado: implementado y probado en local (npm test 361/361; Playwright SEIS 9/9 en escritorio, tableta y móvil). Pendiente: prueba táctil del propietario en el móvil.
+- Solo cambia la interfaz; el motor, las reglas y el premio no cambian.
+  - Cada color tiene tono, forma y textura propios (negro ★ con marco dorado, lima ●, rosa ◆, violeta ▲, agua ⬢), en las esquinas y en el selector de color.
+  - El valor va en una galleta de vinilo central; 6 y 9 subrayados; esquina inferior girada.
+  - Especiales oscuras con borde de cinco colores e iconos propios en SVG; color por tipo (rosa ataque, lima ayuda, oro cambio de color) y brillo holográfico en la carta de la mesa.
+  - Mesa: mazo apilado, órbita animada con el sentido del juego, halo del color que manda y viñeta.
+  - Marca DANZ (petición 12/12): la flor DANZ enmarca el valor de cada carta normal y el logotipo «Danz Collective» aparece en todas las caras y en el dorso.
+  - Móviles bajos: el panel de información pasa a solo texto para que el tablero no se monte sobre la guía (fallo previo en 360×640).
+
+## SEIS — dorso, especiales con humor y pasa el móvil (SE-FUN, 13/12/2026)
+
+- Petición del propietario (13/12): dorso con «Danz Collective» entero y «Seis in the morning»; especiales con mucha más gracia; modo pasa el móvil para varios jugadores, con la mano tapada hasta que la pide su dueño y castigo para quien destape cartas ajenas. Castigo elegido: **Multa del portero** (roba 2 y pierde su próximo turno).
+- Estado: implementado y probado en local (npm test 365/365; Playwright SEIS 12/12 en escritorio, tableta y móvil). Pendiente: prueba táctil con varias personas en un móvil real.
+- Online sigue sin hacer: necesita sala en tiempo real y validación en servidor; queda como siguiente fase.
+  - Dorso: flor, logotipo completo y «Seis in the morning» en cursiva, en el color del dorso desbloqueado.
+  - Especiales: 14 personajes con cara (vasos que brindan, altavoz cabreado, resaca con bolsa de hielo, Jack gordo…), animación en la mesa y una frase con chiste cuando caen y en su ficha.
+  - Pasa el móvil (2-4 personas, sin IA ni DANZPOINTS): cortina a pantalla completa con «QUIÉN → A QUIÉN», botón «SOY …» que hay que mantener pulsado, etiqueta «MANO DE …» y botón «¡Me las han destapado!» para multar a quien miró. Motor: `createHotseat`, `nameOf`, acción `x<asiento>`; la partida en solitario y su repetición en servidor no cambian.
+
+## SEIS — revisión del sector y sensación al jugar (SE-JUICE, 13/12/2026)
+
+- Petición del propietario (13/12): revisión a fondo comparando con juegos de cartas de móvil y de mesa, opinión y propuestas. Entregada como documento «SEIS: revisión a fondo y propuestas de mejora» (Claude Docs). No tocar la portada: la hace el propietario con otra herramienta.
+- Implementado ahora (prioridades 1-3 del documento): sonido generado en el navegador y vibración por jugada (carta, especial, robar, cambio de color, SEIS, olvido y victoria) con botón 🔊/🔇 en la mesa (`danz-seis-muted`, respeta también el silencio general); carta que vuela al montón desde tu mano o desde arriba con giro propio y temblor en las especiales; onda y tinte del tapete al cambiar de color; pantalla «¡SEIS!» con flor y luces de cinco colores; gallo «SEIS IN THE MORNING… y tú dormido» al callarse el SEIS. Lógica en `src/arcade/seis/feel.ts` (`diffTable`), sin cambiar el motor ni la repetición en servidor.
+- Estado: probado en local (npm test 368/368; Playwright SEIS 12/12; build correcto; capturas de fiesta, gallo y onda). Pendiente: comprobar sonido y vibración en un móvil real (no probado en dispositivo).
+- SE-SOCIAL (13/12, «Sigamos»): premios de broma en la pantalla final (Coleccionista de marrones, Alma de la fiesta, DJ del cambio de color, Se durmió con el SEIS, Multa del portero del año, Garganta de oro); recados con emoji al pasar el móvil que ve quien recibe; presentación de cada especial la primera vez que cae en este navegador (`danz-seis-met-v1`), que pausa la mesa hasta pulsar «¡Encantado!». Probado en local (npm test 369/369; Playwright SEIS 12/12; build correcto).
+- SE-HOUSE y SE-DAILY (13/12, «Adelante»): reglas de casa activables solo en práctica y pasa el móvil (`withRules`, `state.rules`; la partida con premio y su repetición en servidor no las usan). «Ronda encadenada»: un Doble Jack o Jack Gordo se puede devolver con otro y la ronda se suma; robar se come la ronda. «Barra libre»: robar hasta poder jugar (máx. 12). «Me cuelo» se descartó porque todas las cartas son únicas y en pasa el móvil obligaría a quitar el móvil fuera de turno. Reto del día: misma semilla para todo el mundo según la fecha de Madrid, 2 rivales, nivel normal, sin reglas de casa; guarda intentos y mejor victoria (`danz-seis-daily-v1`) y permite copiar el resultado. Probado en local (npm test 375/375; Playwright SEIS 12/12; build correcto).
+- SE-FELT (13/12, «Sigamos, me parece bien todo»): «Mesa básica» como regla de casa (solo cambio, flor blanca, doble Jack, Jack Gordo, Drop y Jack cruzado; las demás especiales salen del mazo y se reponen las manos con cartas normales). Tapetes Previa, Pista (luces de club) y Seis in the morning (amanecer rosa) desbloqueables a las 0, 2 y 5 victorias, en la pestaña ESTILO (antes DORSO), clave `danz-seis-felt-v1`. Los menús generales se corrigen en otro hilo; aquí no se tocó ArcadeMenu. Probado en local (npm test 376/376; Playwright SEIS 12/12; build correcto).
+- SE-PAIRS (13/12, «sigamos»): parejas 2 contra 2 en pasa el móvil con 4 jugadores (J1+J3 lima contra J2+J4 rosa, sentados en frente; gana la pareja de quien vacía la mano; en partida rápida gana la pareja con menos cartas). Etiquetas «TU PAREJA / RIVAL» en la mesa. Motor: `createHotseat(seed, names, teams)`, `partnerOf`, `pairName`; sin efecto en solitario ni en el servidor. Probado en local (npm test 377/377; Playwright SEIS 12/12; build correcto).
+- SE-TANDA (13/12, «Haz las 2, 3 y 4 y luego las demás»): vitrina de 12 logros de broma en la pestaña LOGROS (`danz-seis-logros-v1`; con 6 se desbloquea el dorso ORO); los rivales de la IA reaccionan con bocadillo propio según su carácter (cuando les atacan, cuando les quedan dos, al cantar SEIS o al dormirse; solo pantalla, el motor y la repetición no cambian); reglas de casa «Cambio de pareja» (un 6 normal permite cambiar la mano entera con otra persona; fase `swap`, acción `k<asiento>`/`k-`) y «La casa elige» (rondas con marcador; quien gana elige la regla de la siguiente); música de fondo generada en el navegador (sin audios ni temas protegidos), apagada por defecto, con un único botón que alterna solo sonido / sonido y música / silencio; botón «📸 COMPARTIR» que crea una imagen 1080×1350 con el resultado y los premios (compartir del móvil o descarga). Pantalla final con desplazamiento para que quepa todo. Probado en local (npm test 381/381; Playwright SEIS 12/12; build correcto; imagen generada en navegador sin cabeza). Pendiente: probar música, vibración y compartir en un móvil real.
+- Pendiente aparte: online con amigos (sala en tiempo real con código y validación en servidor). Propuesto como bloque propio.
 
 ## MANAGER HEIST — extracción y bluff (MH01), 16/11
 
@@ -780,7 +826,7 @@ Propuestas aún abiertas: ronda de 3 minutos (requiere reescalar los tiempos del
 | --- | --- | --- | --- |
 | MH03 | Quitar Manager Heist de todos lados y guardarlo como idea | Hecho el 08/12: retirado de la biblioteca, `/test`, rutas, service worker, retos de Yeppo y pruebas en `integration/movil-20261207`; PR 140 cerrado sin fusionar. El código sigue en la rama `feature/heist-integrado` | Ficha en [Banco de ideas](BANCO_DE_IDEAS.md) |
 | ID01 | Guardar en un sitio las ideas posibles o buenas que no se usaron | Hecho: [Banco de ideas](BANCO_DE_IDEAS.md) | Añadir cada idea apartada allí |
-| PB02 | Pinball «de verdad»: estilo mesa clásica de PC con panel de marcador, con salas reales del colectivo | Decidido el 08/12: una mesa por sala. **10/12: implementado en la rama `claude/project-thread-8ntuxl` (preview de Vercel), pendiente de prueba del propietario en el móvil.** Entrada «DANZ PINBALL» con selector de salas: Mesa 1 **El Antro** (barra, cabina, bola de espejos, láseres, pista que late a 126 BPM; letras B-P-M, modo HORA PUNTA); Mesa 2 **Amazonia** (Amazonia Club, Alcalá: lianas, cascada en la rampa, 4 tótems, banco de 5 dianas, cueva del jaguar que guarda la bola y enciende letra, flipper alto; letras A-M-Z, modo FIEBRE DE LA SELVA, más pendiente). Two Hands Jokano queda como mesa extra. Panel DMD naranja, física a 240 Hz en subpasos, rangos BRONCE/PLATA/ORO por mesa y desbloqueo (PLATA en El Antro = 400.000 abre Amazonia; `/test` o `?mesas=todas` abre todas). Sonido sintetizado (golpes, flippers, lanzador, beat de club con el BPM de cada mesa) con botón SONIDO, y 4 misiones por mesa (100.000 una vez por sesión). Multiball de 3 bolas con puntos dobles al completar las letras por segunda vez; vibración corta en flippers y golpes donde el móvil la admite. Corregidas trampas de bola (outlanes cerrados del prototipo, hueco sling–guía, diana plana) | Prueba del propietario en el móvil. 10/12 noche: el propietario envió dos fotos de Amazonia; arte rehecho con sus elementos (bolas de pinchos naranjas como bumpers, columnas pintadas de neón en los postes, murales de hojas magenta/verde, parquet, relieve verde en los carriles, cabina con pantalla AMAZONIA entre plantas y truss con cabezas móviles, bola de espejos, barra). Fotos de referencia guardadas fuera del repositorio. 11/12: el propietario vio el 2D «cutre» y eligió **mesa en 3D con perspectiva**. Hecho: three.js dibuja mueble, cabezal con letrero de la sala, tiras LED, raíles cromados, slings, bumpers 3D (bolas de pinchos en Amazonia), columnas de neón, dianas que caen, flippers con volumen, bolas de espejos y bola cromada con reflejos y sombras, con cámara inclinada que se ajusta a la pantalla; la física Matter y el tablero pintado (como textura) no cambian. Calidad adaptativa (si va lento baja resolución y sombras); `?vista=2d` conserva la vista plana. 11/12: el propietario avisa de que las palas no se accionan al pulsar. Antes los flippers solo respondían a toques invisibles en cada mitad de la mesa (eventos pointer de React). Ahora hay botones grandes ◀ FLIPPER / ▶ FLIPPER abajo, que se iluminan al pulsar, y el toque se lee con eventos táctiles nativos por dedo (dos dedos a la vez, se sueltan al perder el foco); tocar cada mitad de la mesa sigue funcionando. Comprobado con toques emulados de Pixel 7 en botones, mitades, dos dedos y ratón. Riesgo: los botones ocupan la barra inferior; reversión: revertir el commit. 11/12 madrugada: el propietario confirma que las palas responden, pero el juego va demasiado rápido y la bola se sale mucho. Medido con partidas automáticas: el 100 % de las bolas perdidas caía por los pasillos exteriores (la bola bajaba pegada a la pared desde los carriles laterales). Cambios: el juego corre al 80 % de velocidad (los flippers mantienen su rapidez), guías de retorno bajo los carriles laterales que llevan la bola a la pala, paredes de los pasillos interiores acortadas para que no formen bolsillo, y flippers algo más cortos (56) para que la bola no se quede parada entre las dos puntas. Tras el cambio, 0 salidas laterales y ningún atasco en El Antro y Amazonia. Riesgo: más fácil; si sobra, se puede reabrir un pasillo o subir la velocidad (GAME_SPEED en table.ts). 11/12 madrugada (2): el propietario pide que las mesas se compliquen al avanzar, con animaciones. Hecho: 4 niveles por partida, que suben con letras completas, bancos de dianas y modos (LEVELS en scoring.ts). Cada nivel acelera el juego (80 → 86 → 92 → 100 %), acorta el ball save (8 → 7 → 6 → 4 s), sube el ritmo de la música y paga un 25 % más. En el nivel 2 se abre el pasillo izquierdo, en el 3 los dos y sale una diana móvil que cruza el centro (EL PORTERO en El Antro, EL MONO LOCO en Amazonia, JOKANO en la extra), más rápida en el 4. Para que sea justo, los pasillos abiertos tienen kickback (devuelve la bola una vez; se recarga al subir de nivel o pasando por el carril interior de ese lado). Animaciones: cartel «SUBES DE NIVEL», destello, anillo de neón por la mesa, guías que se hunden, diana que aparece girando, flecha de kickback y vibración; con movimiento reducido solo se funde el cartel. Pruebas: `?nivel=3` con todas las mesas abiertas. Partidas automáticas sin atascos en todos los niveles. Riesgo: niveles 3-4 exigentes; se afinan en LEVELS. 12/12: el propietario pide «el siguiente nivel» (leído como la mesa 3) y se le pregunta qué sala real va. Mientras tanto, Mesa 3 **La Nave** provisional (nave industrial rave: hormigón, contenedores, truss con estrobos, pared LED que hace de ecualizador; letras N-A-V, modo RAVE TOTAL, diana móvil EL SEGURATA; se abre con PLATA en Amazonia) con la mecánica nueva: **rampa elevada de alambre en 3D**. La bola que entra por la boca hacia arriba sube, recorre la rampa por encima de la mesa sin chocar y baja al carril del flipper derecho (15.000, cuenta como rampa para cadena, mini jackpot y bonus; misión de 3 rampas; cada 3 rampas suman al nivel). Geometría de la rampa compartida entre física y 3D (`rampGeometry` en tables.ts), reutilizable en cualquier mesa. Cuando el propietario diga la sala real, se redibuja el arte y se mantiene la mecánica. 12/12 (2): el propietario ve la mesa «polígonos unidos» y pide el realismo del pinball de Windows 98. Hecho: tableros repintados con Canvas 2D a doble resolución (`paint.ts`: degradados, focos de luz, sombras suaves bajo cada pieza, lentes de insertos con brillo, madera con veta, parquet, hormigón, contenedores, grano de impresión); en 3D, arco liso en una pieza, raíles y cajas redondeados, slings con tres postes cromados y goma blanca, tapas de bumper impresas con estrella, dianas de letra impresas y madera del mueble con veta. Rendimiento: en la prueba sin GPU baja algo (≈13-20 → 11-16 fps; no representativo de un móvil); la calidad adaptativa sigue activa. 12/12 (3): el pinball pasa a llamarse **JOKANO2HANDS** (biblioteca, /test, carga y cabecera). Portada con el estilo de las aprobadas y la foto de Jokano: pendiente de la foto (en el repositorio solo está la versión dibujada de TEKNO K.O.) y de cómo generarla. Portada subida por Codex e integrada con el nombre de la portada, **TwoHandsJokano**. 12/12 (4): el propietario aprueba El Antro y Amazonia y no lo siguiente; pide pulir esas dos antes de seguir. Hecho: La Nave y la mesa extra (EL AFTER) quedan como borrador, solo visibles en `/test` o `?mesas=todas`; en la versión normal solo salen El Antro y Amazonia. Pulido: cabezal 3D con arte propio de cada sala (ladrillo y láseres en El Antro, hojas en Amazonia), delantal 3D bajo los flippers con tarjetas de reglas impresas y silueta de público, y dianas abatibles con la cara impresa. Partidas automáticas sin atascos en las dos mesas. Riesgo: ninguno en la física; reversión: revertir el commit. 13/12: el propietario pide 3 propuestas gráficas de cero inspiradas en pinball bien valorados (máquina real tipo Pinball FX / Williams, pixel art vertical tipo Demon's Tilt / Xenotilt, cartel de fiesta 2.5D) y elige **máquina real**. Primer paso en El Antro: cabezal completo a la vista con Jokano recortado de la portada aprobada, marco cromado y brillo; cristal sobre la mesa que solo suma reflejos; bombillas cálidas de iluminación general en los laterales; cabina de DJ en 3D con dos discos DANZ que giran, mezclador con medidores al ritmo, altavoces que bombean y seis láseres que barren la mesa; puntos de luz de la bola de espejos girando sobre la mesa. Amazonia recibe el cabezal, el cristal y las bombillas. Si el móvil va lento, la calidad adaptativa quita también cristal y bombillas. Riesgo: más carga gráfica (sin GPU en la prueba: ≈12-18 → ≈10 fps); reversión: revertir el commit. 13/12 (2): el propietario pide «más pro». Hecho: resplandor (bloom) en las partes iluminadas, reflejos del cromo con franjas de color de la sala, laterales y barra delantera de acero cepillado con tornillos, tablero con menos brillo propio para que se note la luz. La calidad adaptativa baja por pasos: primero quita el resplandor; si sigue lento, resolución, sombras, cristal y bombillas. 13/12 (3): el pinball usa el menú previo común de ARCADANZ (ArcadeLobby, PR 155): portada a pantalla completa, JUGAR AHORA con la última mesa jugada y CAMBIAR con las mesas (miniatura, récord, bloqueo) y el sonido. Sustituye a la lista «ELIGE SALA». Test e2e del pinball adaptado. 13/12 (4), vuelta a fondo pedida por el propietario (sin mergear): jaguar 3D en la cueva de Amazonia (ojos que se encienden y sacudida al tragarse la bola), diana móvil con forma de portero en El Antro y de mono en Amazonia, pequeña sacudida de cámara en golpes fuertes (no con movimiento reducido), menú de pausa y fin de sesión como hoja inferior con el estilo del menú común. 14/12: al propietario le gustan el jaguar y las dianas móviles y pide mejorarlos. Jaguar con cabeza tras la cueva, hocico, nariz, bigotes, colmillos, pupilas de gato y rosetas; portero más grande con brazos cruzados, cuello blanco y pinganillo; mono con ojos, sonrisa, brazos arriba y cola; las dos figuras se inclinan hacia la cámara y se balancean. Test e2e: espera de la mesa 3D subida a 15 s (en el contenedor sin GPU tarda más en arrancar). 15/12: el propietario pide un análisis experto de la parte gráfica (documento «Análisis gráfico del pinball TwoHandsJokano»). Primeras mejoras de ese análisis, pendientes de su decisión: los modos cambian la luz de toda la sala (baja la luz blanca, bombillas y LED al ritmo), insertos de plástico abombado con bisel cromado que se encienden con letras, dianas y ritmo, cristal sobre la pista de baile de El Antro, slings y faldas de bumper translúcidas. El tablero ilustrado queda a la espera de fotos o ilustraciones. 15/12 (2): el propietario elige empezar las mejoras 1 a 4. Tablero con acabado de mesa usada: brillo gastado por donde rueda la bola (delante de los flippers, carriles, tiro central y órbita), arañazos finos en el barniz; en El Antro, plantilla DANZ gastada en el suelo, cinta americana con cable y cercos de vaso junto a la barra; en Amazonia, sombras de hojas sobre el parquet. 15/12 (3): el propietario ve los cambios «idénticos y cutres». Cambio grande: cámara más baja (inclinación 1,08 → 0,96 rad) para que se note el volumen; tablero de El Antro y Amazonia lleno de arte como un tablero impreso: rayos de color desde el escenario, tramado de puntos, aro de escenario con luces alrededor de los bumpers, carriles exteriores e interiores pintados con contorno negro y luces de paso, flechas de luz hacia cada carril; láseres de la cabina más cortos para que no salgan del mueble. 15/12 (4): "que la mesa se vea aún más pro": plásticos impresos elevados sobre postes cromados con tornillos encima de los slings y de las guías superiores (DANZ/SELVA, BAÑOS/CABINA, RÍO/COPAS) y flashers de cúpula que se encienden con slings, pops, kickback, rampa y saucer. 15/12 (5): «sigamos». Flippers con la cara impresa (franja de la sala y tres lentes) y tuerca cromada en el eje; delantal más alto con placa central TWOHANDSJOKANO en neón, tornillos cromados y franja de luz que destella en los modos. 19/12: el propietario siente las dos mesas «la misma con 2 cosas cambiadas». Cada sala pasa a ser su propia máquina, sin tocar la física: El Antro con mueble negro lacado con filetes rosa y morado, metal oscuro, tubo de neón en el arco que late con la música y altavoces con barra de neón sobre el cabezal; Amazonia con mueble verde con hojas, todo el metal en latón, enredadera con hojas en el arco, corona de hojas sobre el cabezal, flippers naranjas con goma lima, plásticos con hojas y tablero impreso propio (frondas, lianas, aro de enredadera en los tótems, carriles verdes y naranjas, flechas de hoja) en lugar de los rayos y el tramado de El Antro. Luz general rosada en El Antro y cálida en Amazonia. 19/12 (2): el propietario pide mesas a pantalla completa sin el cartel de arriba (irrelevante y repetido), tipografías distintas y estructuras menos parecidas y más complejas. Hecho: sin cabezal en 3D; cabecera en una sola fila (salir, marcador DMD con el nombre de la sala, pausa); la cámara se inclina más en pantallas altas para que la mesa llene el alto. Tipografías libres empaquetadas con la app (funcionan sin conexión): El Antro con Monoton (neón) y Bebas Neue; Amazonia con Luckiest Guy y Fredoka; se usan en el tablero, plásticos, dianas, tapas de bumper, delantal y tarjetas. Estructura: Amazonia gana **la liana**, rampa elevada de alambre con enredadera y hojas (de la boca del centro izquierda, por arriba, al flipper derecho; misión «Sube 3 veces por la liana» en lugar de encadenar 5 tiros). El Antro gana **la cabina del DJ** (agujero a la derecha con cartel CABINA que guarda la bola y enciende letra; misión «Entra 2 veces en la cabina del DJ» en lugar de encadenar 3 tiros) y un **flipper pequeño** a la izquierda bajo la barra (botón izquierdo). Las dos mesas tienen un **spinner** 3D en el carril izquierdo. Comprobado: partidas automáticas sin atascos en niveles 1 y 3; la liana y la cabina se alcanzan con tiros dirigidos desde los flippers. Riesgo: la liana pide un tiro preciso desde el flipper derecho. 20/12: vuelta a fondo pedida por el propietario, revisada por un experto en videojuegos (sin mergear). Reglas: skill shot (la letra encendida mientras la bola espera; 75.000 si se acierta en 5 s), bloqueo de bolas en las mesas con agujero (las letras encienden el lock, dos visitas a la cabina o a la cueva arrancan el multiball), jackpots crecientes en cada tiro grande durante el multiball (el tercero enciende el Super Jackpot), bola extra al cumplir 3 misiones y modo final por mesa (AFTER HASTA EL AMANECER / LA SELVA ARDE: todo ×3 durante 45 s, tras un multiball, un modo completado y 3 series de letras). Ball save con relanzado automático (SHOOT AGAIN) y salvado corto. Marcador DMD de puntos de verdad (128×32, letra de puntos dibujada en código) con avisos grandes para jackpots, multiball, skill shot, bloqueo y nivel. Empuje con dirección (◀ EMPUJE ▶). Vibración distinta por evento. Mesa más grande: la cámara recorta los raíles exteriores y se inclina más en pantallas altas. Arreglos visuales: pista de baile iluminada con marco cromado, poste central con goma blanca y tapa, dianas de letra más altas e inclinadas con la letra arriba, sin flashers en las guías superiores, alambre de la rampa más grueso, láseres más suaves, columnas de Amazonia más bajas, tarjetas del delantal con dos líneas legibles y sin el brillo blanco que tapaba el nombre de la mesa. Sonido: golpe de bobina en flippers, bumpers, slings y agujeros; viento en órbitas y rampas; la música baja durante los jackpots. Luces: apagón y estroboscopio al empezar el multiball. Miniaturas del menú rehechas. Pruebas: 360 tests, e2e del pinball y partidas automáticas sin atascos en niveles 1 y 3. 20/12 (2): "Sigamos" tras la vuelta del experto → propuestas 1 y 3 hechas en la rama: carriles laterales por mesa (El Antro órbita + TERRAZA; Amazonia lado derecho abierto para la liana) y carriles de arriba V-I-P / S-O-L con cambio de carril y multiplicador de bonus hasta ×5. Sin mergear. 21/12: "vamos con la mesa 3, más grande y con esta temática. La sala se llama Shangó" (3 fotos: luz naranja, cegadoras LED, cabina Pioneer, letrero DanzCollective, faroles) → La Nave pasa a SHANGÓ (borrador): rampa RAYO, TAMBOR central con lock, 3 faroles como bumpers, mini pala, carriles L-E-D, cabina con platos, haces naranjas, fuentes Bungee + Oswald (OFL). Ciudad pendiente. Sin mergear. **24/12, «Rehazlos con opus 5.6»:** las tres mesas rehechas en la rama: tablero mate sin velo gris, rampas en curva, dianas de letras grandes y textos que caben; ilustración propia (vinilo gigante en El Antro, cara de jaguar en Amazonia, público con las manos arriba y muro LED con rayo en Shangó); recorridos distintos (B-P-M en la pared derecha, tótems a la derecha en Amazonia, dos rampas cruzadas RAYO y TRUENO con premio RELÁMPAGO en Shangó). Cambia mesas ya aprobadas: pendiente de probar en móvil; la versión anterior queda en el commit dc8d4e5. **25/12, «Aún se puede mejorar gráficamente»:** dibujo del tablero a 1,5 veces más resolución y separado de las luces, suavizado de bordes, quitado el resplandor que quemaba la mitad de abajo en calidad alta, colores sin lavar, dianas y farolillos con dibujo, esquinas del arco y carril del lanzador ilustrados. La calidad baja por pasos y la resolución es lo último que se toca; `?calidad=alta` la fija para comparar. **25/12, escalada de tamaño y dificultad.** Petición del propietario: «Mucho mejor. Las mesas se sienten como iguales , no hay escalada de dificultad o tamaño. Esto debería ser como te digo». El Antro sigue en una pantalla; Amazonia crece un tercio (río, dos bumpers y una pala a media altura) y Shangó una mitad (segunda planta con sus dos palas, trampilla y las rampas como subida). La cámara sigue la bola. Cada mesa tiene más velocidad, menos ball save, un hueco mayor entre palas y pasillos laterales abiertos antes (Amazonia uno y Shangó los dos desde el nivel 1). El selector muestra plantas y estrellas de dificultad. Arreglado de paso: con el pasillo izquierdo abierto (nivel 3) casi toda bola recién lanzada caía por él, ahora hay deflectores; y una compuerta impide que la bola vuelva al carril de salida. En simulación, segundos por bola en nivel 1: 22 / 21 / 18 a la misma velocidad de reloj. Pendiente: visto bueno en móvil. **25/12, jefes de mesa.** El propietario pide seguir («Sigue»). Amazonia tiene un caimán que nada por el río (3 golpes) y Shangó una bola de fuego en el escenario (5 golpes, más rápida). Al vencerlos pagan 50.000 por golpe, encienden el Super Jackpot y vuelven a los 25 s con un golpe más; son misión en cada mesa. Zonas vacías pintadas: orilla con flores en Amazonia y altavoz gigante en Shangó. El Antro abre ahora el pasillo derecho en el nivel 4. Si el teléfono no puede dibujar el 3D, la mesa se abre en 2D en vez de quedarse en negro. Segundos por bola en simulación: nivel 1, 25 / 23 / 15; nivel 3, 17 / 14 / 15. Pendiente: visto bueno en móvil. Pedir nombre y fotos de las salas siguientes |
+| PB02 | Pinball «de verdad»: estilo mesa clásica de PC con panel de marcador, con salas reales del colectivo | Decidido el 08/12: una mesa por sala. **10/12: implementado en la rama `claude/project-thread-8ntuxl` (preview de Vercel), pendiente de prueba del propietario en el móvil.** Entrada «DANZ PINBALL» con selector de salas: Mesa 1 **El Antro** (barra, cabina, bola de espejos, láseres, pista que late a 126 BPM; letras B-P-M, modo HORA PUNTA); Mesa 2 **Amazonia** (Amazonia Club, Alcalá: lianas, cascada en la rampa, 4 tótems, banco de 5 dianas, cueva del jaguar que guarda la bola y enciende letra, flipper alto; letras A-M-Z, modo FIEBRE DE LA SELVA, más pendiente). Two Hands Jokano queda como mesa extra. Panel DMD naranja, física a 240 Hz en subpasos, rangos BRONCE/PLATA/ORO por mesa y desbloqueo (PLATA en El Antro = 400.000 abre Amazonia; `/test` o `?mesas=todas` abre todas). Sonido sintetizado (golpes, flippers, lanzador, beat de club con el BPM de cada mesa) con botón SONIDO, y 4 misiones por mesa (100.000 una vez por sesión). Multiball de 3 bolas con puntos dobles al completar las letras por segunda vez; vibración corta en flippers y golpes donde el móvil la admite. Corregidas trampas de bola (outlanes cerrados del prototipo, hueco sling–guía, diana plana) | Prueba del propietario en el móvil. 10/12 noche: el propietario envió dos fotos de Amazonia; arte rehecho con sus elementos (bolas de pinchos naranjas como bumpers, columnas pintadas de neón en los postes, murales de hojas magenta/verde, parquet, relieve verde en los carriles, cabina con pantalla AMAZONIA entre plantas y truss con cabezas móviles, bola de espejos, barra). Fotos de referencia guardadas fuera del repositorio. 11/12: el propietario vio el 2D «cutre» y eligió **mesa en 3D con perspectiva**. Hecho: three.js dibuja mueble, cabezal con letrero de la sala, tiras LED, raíles cromados, slings, bumpers 3D (bolas de pinchos en Amazonia), columnas de neón, dianas que caen, flippers con volumen, bolas de espejos y bola cromada con reflejos y sombras, con cámara inclinada que se ajusta a la pantalla; la física Matter y el tablero pintado (como textura) no cambian. Calidad adaptativa (si va lento baja resolución y sombras); `?vista=2d` conserva la vista plana. 11/12: el propietario avisa de que las palas no se accionan al pulsar. Antes los flippers solo respondían a toques invisibles en cada mitad de la mesa (eventos pointer de React). Ahora hay botones grandes ◀ FLIPPER / ▶ FLIPPER abajo, que se iluminan al pulsar, y el toque se lee con eventos táctiles nativos por dedo (dos dedos a la vez, se sueltan al perder el foco); tocar cada mitad de la mesa sigue funcionando. Comprobado con toques emulados de Pixel 7 en botones, mitades, dos dedos y ratón. Riesgo: los botones ocupan la barra inferior; reversión: revertir el commit. 11/12 madrugada: el propietario confirma que las palas responden, pero el juego va demasiado rápido y la bola se sale mucho. Medido con partidas automáticas: el 100 % de las bolas perdidas caía por los pasillos exteriores (la bola bajaba pegada a la pared desde los carriles laterales). Cambios: el juego corre al 80 % de velocidad (los flippers mantienen su rapidez), guías de retorno bajo los carriles laterales que llevan la bola a la pala, paredes de los pasillos interiores acortadas para que no formen bolsillo, y flippers algo más cortos (56) para que la bola no se quede parada entre las dos puntas. Tras el cambio, 0 salidas laterales y ningún atasco en El Antro y Amazonia. Riesgo: más fácil; si sobra, se puede reabrir un pasillo o subir la velocidad (GAME_SPEED en table.ts). 11/12 madrugada (2): el propietario pide que las mesas se compliquen al avanzar, con animaciones. Hecho: 4 niveles por partida, que suben con letras completas, bancos de dianas y modos (LEVELS en scoring.ts). Cada nivel acelera el juego (80 → 86 → 92 → 100 %), acorta el ball save (8 → 7 → 6 → 4 s), sube el ritmo de la música y paga un 25 % más. En el nivel 2 se abre el pasillo izquierdo, en el 3 los dos y sale una diana móvil que cruza el centro (EL PORTERO en El Antro, EL MONO LOCO en Amazonia, JOKANO en la extra), más rápida en el 4. Para que sea justo, los pasillos abiertos tienen kickback (devuelve la bola una vez; se recarga al subir de nivel o pasando por el carril interior de ese lado). Animaciones: cartel «SUBES DE NIVEL», destello, anillo de neón por la mesa, guías que se hunden, diana que aparece girando, flecha de kickback y vibración; con movimiento reducido solo se funde el cartel. Pruebas: `?nivel=3` con todas las mesas abiertas. Partidas automáticas sin atascos en todos los niveles. Riesgo: niveles 3-4 exigentes; se afinan en LEVELS. 12/12: el propietario pide «el siguiente nivel» (leído como la mesa 3) y se le pregunta qué sala real va. Mientras tanto, Mesa 3 **La Nave** provisional (nave industrial rave: hormigón, contenedores, truss con estrobos, pared LED que hace de ecualizador; letras N-A-V, modo RAVE TOTAL, diana móvil EL SEGURATA; se abre con PLATA en Amazonia) con la mecánica nueva: **rampa elevada de alambre en 3D**. La bola que entra por la boca hacia arriba sube, recorre la rampa por encima de la mesa sin chocar y baja al carril del flipper derecho (15.000, cuenta como rampa para cadena, mini jackpot y bonus; misión de 3 rampas; cada 3 rampas suman al nivel). Geometría de la rampa compartida entre física y 3D (`rampGeometry` en tables.ts), reutilizable en cualquier mesa. Cuando el propietario diga la sala real, se redibuja el arte y se mantiene la mecánica. 12/12 (2): el propietario ve la mesa «polígonos unidos» y pide el realismo del pinball de Windows 98. Hecho: tableros repintados con Canvas 2D a doble resolución (`paint.ts`: degradados, focos de luz, sombras suaves bajo cada pieza, lentes de insertos con brillo, madera con veta, parquet, hormigón, contenedores, grano de impresión); en 3D, arco liso en una pieza, raíles y cajas redondeados, slings con tres postes cromados y goma blanca, tapas de bumper impresas con estrella, dianas de letra impresas y madera del mueble con veta. Rendimiento: en la prueba sin GPU baja algo (≈13-20 → 11-16 fps; no representativo de un móvil); la calidad adaptativa sigue activa. 12/12 (3): el pinball pasa a llamarse **JOKANO2HANDS** (biblioteca, /test, carga y cabecera). Portada con el estilo de las aprobadas y la foto de Jokano: pendiente de la foto (en el repositorio solo está la versión dibujada de TEKNO K.O.) y de cómo generarla. Portada subida por Codex e integrada con el nombre de la portada, **TwoHandsJokano**. 12/12 (4): el propietario aprueba El Antro y Amazonia y no lo siguiente; pide pulir esas dos antes de seguir. Hecho: La Nave y la mesa extra (EL AFTER) quedan como borrador, solo visibles en `/test` o `?mesas=todas`; en la versión normal solo salen El Antro y Amazonia. Pulido: cabezal 3D con arte propio de cada sala (ladrillo y láseres en El Antro, hojas en Amazonia), delantal 3D bajo los flippers con tarjetas de reglas impresas y silueta de público, y dianas abatibles con la cara impresa. Partidas automáticas sin atascos en las dos mesas. Riesgo: ninguno en la física; reversión: revertir el commit. 13/12: el propietario pide 3 propuestas gráficas de cero inspiradas en pinball bien valorados (máquina real tipo Pinball FX / Williams, pixel art vertical tipo Demon's Tilt / Xenotilt, cartel de fiesta 2.5D) y elige **máquina real**. Primer paso en El Antro: cabezal completo a la vista con Jokano recortado de la portada aprobada, marco cromado y brillo; cristal sobre la mesa que solo suma reflejos; bombillas cálidas de iluminación general en los laterales; cabina de DJ en 3D con dos discos DANZ que giran, mezclador con medidores al ritmo, altavoces que bombean y seis láseres que barren la mesa; puntos de luz de la bola de espejos girando sobre la mesa. Amazonia recibe el cabezal, el cristal y las bombillas. Si el móvil va lento, la calidad adaptativa quita también cristal y bombillas. Riesgo: más carga gráfica (sin GPU en la prueba: ≈12-18 → ≈10 fps); reversión: revertir el commit. 13/12 (2): el propietario pide «más pro». Hecho: resplandor (bloom) en las partes iluminadas, reflejos del cromo con franjas de color de la sala, laterales y barra delantera de acero cepillado con tornillos, tablero con menos brillo propio para que se note la luz. La calidad adaptativa baja por pasos: primero quita el resplandor; si sigue lento, resolución, sombras, cristal y bombillas. 13/12 (3): el pinball usa el menú previo común de ARCADANZ (ArcadeLobby, PR 155): portada a pantalla completa, JUGAR AHORA con la última mesa jugada y CAMBIAR con las mesas (miniatura, récord, bloqueo) y el sonido. Sustituye a la lista «ELIGE SALA». Test e2e del pinball adaptado. 13/12 (4), vuelta a fondo pedida por el propietario (sin mergear): jaguar 3D en la cueva de Amazonia (ojos que se encienden y sacudida al tragarse la bola), diana móvil con forma de portero en El Antro y de mono en Amazonia, pequeña sacudida de cámara en golpes fuertes (no con movimiento reducido), menú de pausa y fin de sesión como hoja inferior con el estilo del menú común. 14/12: al propietario le gustan el jaguar y las dianas móviles y pide mejorarlos. Jaguar con cabeza tras la cueva, hocico, nariz, bigotes, colmillos, pupilas de gato y rosetas; portero más grande con brazos cruzados, cuello blanco y pinganillo; mono con ojos, sonrisa, brazos arriba y cola; las dos figuras se inclinan hacia la cámara y se balancean. Test e2e: espera de la mesa 3D subida a 15 s (en el contenedor sin GPU tarda más en arrancar). 15/12: el propietario pide un análisis experto de la parte gráfica (documento «Análisis gráfico del pinball TwoHandsJokano»). Primeras mejoras de ese análisis, pendientes de su decisión: los modos cambian la luz de toda la sala (baja la luz blanca, bombillas y LED al ritmo), insertos de plástico abombado con bisel cromado que se encienden con letras, dianas y ritmo, cristal sobre la pista de baile de El Antro, slings y faldas de bumper translúcidas. El tablero ilustrado queda a la espera de fotos o ilustraciones. 15/12 (2): el propietario elige empezar las mejoras 1 a 4. Tablero con acabado de mesa usada: brillo gastado por donde rueda la bola (delante de los flippers, carriles, tiro central y órbita), arañazos finos en el barniz; en El Antro, plantilla DANZ gastada en el suelo, cinta americana con cable y cercos de vaso junto a la barra; en Amazonia, sombras de hojas sobre el parquet. 15/12 (3): el propietario ve los cambios «idénticos y cutres». Cambio grande: cámara más baja (inclinación 1,08 → 0,96 rad) para que se note el volumen; tablero de El Antro y Amazonia lleno de arte como un tablero impreso: rayos de color desde el escenario, tramado de puntos, aro de escenario con luces alrededor de los bumpers, carriles exteriores e interiores pintados con contorno negro y luces de paso, flechas de luz hacia cada carril; láseres de la cabina más cortos para que no salgan del mueble. 15/12 (4): "que la mesa se vea aún más pro": plásticos impresos elevados sobre postes cromados con tornillos encima de los slings y de las guías superiores (DANZ/SELVA, BAÑOS/CABINA, RÍO/COPAS) y flashers de cúpula que se encienden con slings, pops, kickback, rampa y saucer. 15/12 (5): «sigamos». Flippers con la cara impresa (franja de la sala y tres lentes) y tuerca cromada en el eje; delantal más alto con placa central TWOHANDSJOKANO en neón, tornillos cromados y franja de luz que destella en los modos. 19/12: el propietario siente las dos mesas «la misma con 2 cosas cambiadas». Cada sala pasa a ser su propia máquina, sin tocar la física: El Antro con mueble negro lacado con filetes rosa y morado, metal oscuro, tubo de neón en el arco que late con la música y altavoces con barra de neón sobre el cabezal; Amazonia con mueble verde con hojas, todo el metal en latón, enredadera con hojas en el arco, corona de hojas sobre el cabezal, flippers naranjas con goma lima, plásticos con hojas y tablero impreso propio (frondas, lianas, aro de enredadera en los tótems, carriles verdes y naranjas, flechas de hoja) en lugar de los rayos y el tramado de El Antro. Luz general rosada en El Antro y cálida en Amazonia. 19/12 (2): el propietario pide mesas a pantalla completa sin el cartel de arriba (irrelevante y repetido), tipografías distintas y estructuras menos parecidas y más complejas. Hecho: sin cabezal en 3D; cabecera en una sola fila (salir, marcador DMD con el nombre de la sala, pausa); la cámara se inclina más en pantallas altas para que la mesa llene el alto. Tipografías libres empaquetadas con la app (funcionan sin conexión): El Antro con Monoton (neón) y Bebas Neue; Amazonia con Luckiest Guy y Fredoka; se usan en el tablero, plásticos, dianas, tapas de bumper, delantal y tarjetas. Estructura: Amazonia gana **la liana**, rampa elevada de alambre con enredadera y hojas (de la boca del centro izquierda, por arriba, al flipper derecho; misión «Sube 3 veces por la liana» en lugar de encadenar 5 tiros). El Antro gana **la cabina del DJ** (agujero a la derecha con cartel CABINA que guarda la bola y enciende letra; misión «Entra 2 veces en la cabina del DJ» en lugar de encadenar 3 tiros) y un **flipper pequeño** a la izquierda bajo la barra (botón izquierdo). Las dos mesas tienen un **spinner** 3D en el carril izquierdo. Comprobado: partidas automáticas sin atascos en niveles 1 y 3; la liana y la cabina se alcanzan con tiros dirigidos desde los flippers. Riesgo: la liana pide un tiro preciso desde el flipper derecho. 20/12: vuelta a fondo pedida por el propietario, revisada por un experto en videojuegos (sin mergear). Reglas: skill shot (la letra encendida mientras la bola espera; 75.000 si se acierta en 5 s), bloqueo de bolas en las mesas con agujero (las letras encienden el lock, dos visitas a la cabina o a la cueva arrancan el multiball), jackpots crecientes en cada tiro grande durante el multiball (el tercero enciende el Super Jackpot), bola extra al cumplir 3 misiones y modo final por mesa (AFTER HASTA EL AMANECER / LA SELVA ARDE: todo ×3 durante 45 s, tras un multiball, un modo completado y 3 series de letras). Ball save con relanzado automático (SHOOT AGAIN) y salvado corto. Marcador DMD de puntos de verdad (128×32, letra de puntos dibujada en código) con avisos grandes para jackpots, multiball, skill shot, bloqueo y nivel. Empuje con dirección (◀ EMPUJE ▶). Vibración distinta por evento. Mesa más grande: la cámara recorta los raíles exteriores y se inclina más en pantallas altas. Arreglos visuales: pista de baile iluminada con marco cromado, poste central con goma blanca y tapa, dianas de letra más altas e inclinadas con la letra arriba, sin flashers en las guías superiores, alambre de la rampa más grueso, láseres más suaves, columnas de Amazonia más bajas, tarjetas del delantal con dos líneas legibles y sin el brillo blanco que tapaba el nombre de la mesa. Sonido: golpe de bobina en flippers, bumpers, slings y agujeros; viento en órbitas y rampas; la música baja durante los jackpots. Luces: apagón y estroboscopio al empezar el multiball. Miniaturas del menú rehechas. Pruebas: 360 tests, e2e del pinball y partidas automáticas sin atascos en niveles 1 y 3. 20/12 (2): "Sigamos" tras la vuelta del experto → propuestas 1 y 3 hechas en la rama: carriles laterales por mesa (El Antro órbita + TERRAZA; Amazonia lado derecho abierto para la liana) y carriles de arriba V-I-P / S-O-L con cambio de carril y multiplicador de bonus hasta ×5. Sin mergear. 21/12: "vamos con la mesa 3, más grande y con esta temática. La sala se llama Shangó" (3 fotos: luz naranja, cegadoras LED, cabina Pioneer, letrero DanzCollective, faroles) → La Nave pasa a SHANGÓ (borrador): rampa RAYO, TAMBOR central con lock, 3 faroles como bumpers, mini pala, carriles L-E-D, cabina con platos, haces naranjas, fuentes Bungee + Oswald (OFL). Ciudad pendiente. Sin mergear. **24/12, «Rehazlos con opus 5.6»:** las tres mesas rehechas en la rama: tablero mate sin velo gris, rampas en curva, dianas de letras grandes y textos que caben; ilustración propia (vinilo gigante en El Antro, cara de jaguar en Amazonia, público con las manos arriba y muro LED con rayo en Shangó); recorridos distintos (B-P-M en la pared derecha, tótems a la derecha en Amazonia, dos rampas cruzadas RAYO y TRUENO con premio RELÁMPAGO en Shangó). Cambia mesas ya aprobadas: pendiente de probar en móvil; la versión anterior queda en el commit dc8d4e5. **25/12, «Aún se puede mejorar gráficamente»:** dibujo del tablero a 1,5 veces más resolución y separado de las luces, suavizado de bordes, quitado el resplandor que quemaba la mitad de abajo en calidad alta, colores sin lavar, dianas y farolillos con dibujo, esquinas del arco y carril del lanzador ilustrados. La calidad baja por pasos y la resolución es lo último que se toca; `?calidad=alta` la fija para comparar. **25/12, escalada de tamaño y dificultad.** Petición del propietario: «Mucho mejor. Las mesas se sienten como iguales , no hay escalada de dificultad o tamaño. Esto debería ser como te digo». El Antro sigue en una pantalla; Amazonia crece un tercio (río, dos bumpers y una pala a media altura) y Shangó una mitad (segunda planta con sus dos palas, trampilla y las rampas como subida). La cámara sigue la bola. Cada mesa tiene más velocidad, menos ball save, un hueco mayor entre palas y pasillos laterales abiertos antes (Amazonia uno y Shangó los dos desde el nivel 1). El selector muestra plantas y estrellas de dificultad. Arreglado de paso: con el pasillo izquierdo abierto (nivel 3) casi toda bola recién lanzada caía por él, ahora hay deflectores; y una compuerta impide que la bola vuelva al carril de salida. En simulación, segundos por bola en nivel 1: 22 / 21 / 18 a la misma velocidad de reloj. Pendiente: visto bueno en móvil. **25/12, jefes de mesa.** El propietario pide seguir («Sigue»). Amazonia tiene un caimán que nada por el río (3 golpes) y Shangó una bola de fuego en el escenario (5 golpes, más rápida). Al vencerlos pagan 50.000 por golpe, encienden el Super Jackpot y vuelven a los 25 s con un golpe más; son misión en cada mesa. Zonas vacías pintadas: orilla con flores en Amazonia y altavoz gigante en Shangó. El Antro abre ahora el pasillo derecho en el nivel 4. Si el teléfono no puede dibujar el 3D, la mesa se abre en 2D en vez de quedarse en negro. Segundos por bola en simulación: nivel 1, 25 / 23 / 15; nivel 3, 17 / 14 / 15. Pendiente: visto bueno en móvil. **26/12, visto bueno para publicar.** El propietario responde «Si» a publicar El Antro, Amazonia y Shangó. La rama se junta con `main` y sustituye el pinball anterior (ficha en el banco de ideas). Shangó deja de ser borrador; Amazonia se abre con PLATA en El Antro y Shangó con PLATA en Amazonia. El After sigue en borrador, solo en `/test`. Pedir nombre y fotos de las salas siguientes |
 | DU01 | Juegos contra el rival: billar, minigolf y otras variedades agrupadas | Propuesto: entrada única «DANZ DUELOS» con billar, minigolf, air hockey y dardos; luego shuffleboard, basket, hundir la flota | Elegir orden; núcleo de física compartido; duelo en el mismo móvil por turnos o simultáneo desde extremos opuestos; online solo cuando se pruebe |
 
 ## DANZ PINBALL · Mesa 1 EL ANTRO (PB02), 10/12/2026
@@ -806,3 +852,937 @@ Implementado en `integration/movil-20261207`. No está publicado en `main`.
   - Prueba en el móvil (lista en `docs/PRUEBAS_MOVIL_PENDIENTES.md`).
   - Fotos y detalles de Amazonia Club para la mesa 2, y la lista de las siguientes salas.
   - Sonido de la mesa.
+
+## MIKE&MONEY · prueba jugable Madrid y Pekín (MM01), 11/12/2026
+
+Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `main`.
+
+- **Decisiones del propietario (10–11/12):** el juego se llama **MIKE&MONEY**. Es un shooter de un solo personaje con oleadas de enemigos que le rodean y atacan por los lados (tipo «rogue» de oleadas). Mike (M$M) es el protagonista y por ahora el único personaje; más adelante se desbloquearán otros. La historia: ciudades famosas del mundo invadidas por **zombis molestos**. Primero **Madrid** y luego **Pekín**. Los zombis siempre graciosos, la dificultad sube y los jefes finales son más difíciles que los normales. Las salas (El Antro, Amazonia) son solo del pinball, no de este juego.
+- **Qué hay:** motor propio en Canvas 2D (`src/arcade/mike/`), igual que el pinball: se evaluó Phaser, pero un motor propio pesa unos 47 kB, carga aparte y se puede probar en Node.
+  - Movimiento con joystick flotante (toca y arrastra en cualquier parte) o WASD/flechas. Mike dispara solo.
+  - 7 armas del mundo de M$M (fajo, lluvia de billetes, cadena dorada, monedas, impresora, maletín, guardaespaldas) y 5 extras; 6 huecos y nivel 5. Al subir de nivel se elige 1 de 3.
+  - DROP «Lo compro todo» con barra que se llena al eliminar zombis.
+  - Zombis: pesado, «¿me prestas 5 €?» (te quita dinero), del palo selfi (dispara flashes), patinete, excursión con guía, mochila gorda; en Madrid «¿me haces una foto?» (te deja posando); en Pekín ciclista del timbre y taichí. Oleadas especiales: anillo que se cierra, estampidas y excursiones.
+  - Jefes: Madrid, El Turista Perdido (2:30) y EL TAPÓN DE LA M-30 (5:00). Pekín, La Guía del Banderín (3:00) y EL DRAGÓN DE PAPEL (6:00), con cuerpo de 12 segmentos y petardos avisados en el suelo.
+  - Pekín tiene más vida, velocidad y cantidad de zombis que Madrid. En la prueba las dos ciudades están abiertas (`TEST_OPEN_ALL`); el juego final abre Pekín al ganar Madrid.
+  - Récord local en `danz-mike-money-v1`. Sin DANZPOINTS; el dinero es de broma.
+- **Verificado:** `npm run build`; `npm test` 371/371 (10 nuevas del motor, incluida una prueba de equilibrio con un bot que esquiva: gana Madrid 2 de 3 veces y aguanta menos en Pekín); Playwright de MIKE&MONEY, biblioteca, `/test` y pinball 36/36; auditoría Chromium Pixel 7 con CPU ×4: 59–60 fps, p95 16,8 ms, 0 errores. No es un teléfono físico.
+- **Pendiente:** prueba en el móvil y opinión de dificultad; sonido; lingotes y mejoras permanentes; más personajes y ciudades.
+
+### MM02 · MIKE&MONEY · revolución gráfica (11/12/2026)
+
+- **Petición:** «Funciona, pero vamos a por una revolución gráfica».
+- **Estado:** implementado y probado en el emulador (rama `claude/project-thread-i7xker`, PR #148). Pendiente de la aprobación del propietario en el móvil.
+- **Cambio:** personajes cartoon en vista 3/4 con paso animado (Mike con su cara aprobada de TEKNO K.O., zombis distintos por tipo, guardaespaldas), ciudad de noche con un mapa de luces (farolas, farolillos, kiosco, metro, pagoda, halo alrededor de Mike), suelos de adoquín y losas con detalles, monumentos dibujados con más detalle, estelas de billetes, chispas, humo y confeti al caer los zombis, bocadillos de cómic y un cartel de presentación de cada jefe. El Tapón y el Dragón de Papel se han redibujado.
+- **Rendimiento:** los personajes y el mobiliario se pintan una vez en imágenes y después se copian; el suelo se pinta en un lienzo aparte y la noche en una capa a un tercio de la resolución. Si el móvil no llega a unos 48 fps, el juego baja solo a calidad ligera (menos píxeles, menos brillos y menos partículas).
+- **Pruebas:** `npm run build`, `npm test` (371/371) y Playwright de mike, biblioteca y `/test` en escritorio, tableta y móvil (30/30). Pixel 7 emulado con la CPU 4 veces más lenta: 59–60 fps, con la calidad ligera activada; sin limitar la CPU, 60 fps en calidad completa. Sin errores. No se ha probado en un móvil físico.
+- **Siguiente acción:** el propietario lo prueba en el móvil y dice qué ajustar.
+
+### MM03 · MIKE&MONEY · acabado premium (11/12/2026)
+
+- **Petición:** «Va cogiendo forma, dale otra mejora mucho más premium a los gráficos».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Personajes con contorno de pegatina, luz de borde cálida y sombra fría. Caminan en 8 fotogramas y se ven más grandes.
+  - Capa de resplandor fundida con el modo «screen». Las farolas se reflejan en los charcos, hay niebla nocturna y, en el aire, polvo dorado en Madrid y luciérnagas y chispas de farolillo en Pekín.
+  - Los bordes del mapa tienen tejados y fachadas con ventanas iluminadas.
+  - Los zombis salen girando al caer.
+  - HUD con el retrato de Mike y su nivel, barras con brillo, contador de dinero que salta y botón DROP que brilla cuando está listo.
+  - Se ha cambiado una mancha roja del suelo de Pekín por un motivo dorado, para que nadie la lea como sangre.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps en calidad completa.
+  - Con la CPU 4 veces más lenta: 58–59 fps, porque el juego pasa solo a calidad ligera.
+  - No se ha probado en un móvil físico.
+
+### MM04 · MIKE&MONEY · tercera mejora gráfica (11/12/2026)
+
+- **Petición:** «Vamos bien, pero se puede mejorar más».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Las farolas proyectan sombras alargadas de Mike y los zombis y les tiñen del color de su luz.
+  - La cámara se adelanta un poco hacia donde camina Mike.
+  - Al disparar sale un destello.
+  - El DROP suelta una lluvia de billetes por toda la pantalla y la explosión del maletín lanza monedas y humo.
+  - Al subir de nivel hay un anillo dorado con confeti.
+  - Las cartas de mejora llevan iconos dibujados de cada arma y extra.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps en calidad completa.
+  - Con la CPU 4 veces más lenta: 57–58 fps, en calidad ligera automática.
+  - No se ha probado en un móvil físico.
+
+### MM05 · MIKE&MONEY · personajes 3D toon (12/12/2026)
+
+- **Petición:** el propietario eligió «3D toon desde Blender» en la tarjeta de estilo gráfico.
+- **Estado:** primera versión implementada y probada en el emulador (PR #148). Pendiente de que el propietario la pruebe en el móvil.
+- **Cambio:**
+  - Mike, el guardaespaldas y los 10 zombis se modelan en Blender, con `bpy` 5.3.1 y renderizado Cycles en CPU dentro del servidor. El PC del propietario no estaba conectado y no hizo falta.
+  - Sombreado toon de tres bandas con una luz fija, luz de borde cálida y contorno de casco invertido. Cada personaje tiene un paso de 8 fotogramas en vista 3/4.
+  - Los scripts están en `scripts/mike-money-3d/` (`build_sprites.py` y `pack_atlas.py`). La hoja resultante es `public/arcade/mike-money/cast-3d-v1.webp` (1024×1848, 333 KB) y está en la precaché sin conexión.
+  - El juego usa los personajes dibujados en código mientras carga la hoja y los cambia en cuanto llega.
+  - Mike sigue el diseño de M$M de TEKNO K.O. (camiseta blanca, vaqueros oscuros, cadena con medalla, reloj, pelo despeinado y barba corta), pero el modelo es nuevo: el `.blend` de M$M está en el PC del propietario.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371) y Playwright de mike y `/test` (9/9).
+  - Pixel 7 emulado sin limitar la CPU: 60 fps.
+  - Con la CPU 4 veces más lenta: 57–59 fps, en calidad ligera automática.
+  - No se ha probado en un móvil físico.
+- **Siguiente acción:** el propietario lo revisa. Si se quiere la cara exacta de M$M, hay que conectar el PC y reutilizar su modelo. Los jefes (Tapón y Dragón) siguen dibujados en código.
+
+### MM06 · MIKE&MONEY · Mike con el modelo real de M$M (12/12/2026)
+
+- **Petición:** el propietario conectó su PC para usar el modelo de M$M de TEKNO K.O. como Mike.
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Se leyó en solo lectura `Documentos/danz-blender/tekno-ko/tekno-ko-mesm-v1.blend` y su `tk_rig.py`. El `.blend` no se sube al repositorio. No se copiaron fotos.
+  - `scripts/mike-money-3d/mike_tekno.py` monta el esqueleto común de TEKNO K.O., anima un paso de 8 fotogramas y lo renderiza con la misma cámara 3/4 que el resto del reparto.
+  - Para que se lea en el móvil: cabeza ×1,5, contorno más grueso y cara girada un poco hacia la cámara. El borde de la camiseta (`MK_hem`) se oculta porque dejaba manchas blancas.
+  - La hoja pasa a `cast-3d-v2.webp` para que el móvil no use la antigua guardada en caché.
+- **Ajuste del mismo día:** el propietario vio la postura rarísima y pidió que moviera las piernas. Se rehízo el paso: brazos relajados junto al cuerpo, rodilla doblada en la pierna que avanza y recta en la de apoyo, cadera y pecho que contrarrotan, zapatillas planas bajo los tobillos y cuerpo más de perfil para que se vea la zancada, con la cara girada hacia la cámara.
+- **Segundo ajuste («lo más fino que puedas»):** pesos del esqueleto rehechos con el cálculo por calor de Blender, cada pierna y cada brazo solo en sus propios huesos, preservación de volumen y una subdivisión para suavizar las curvas. Zancada más larga, cuerpo más de perfil (la cara sigue mirando a cámara) y ancla de los pies fija para que la zapatilla de delante no se salga de la celda.
+- **Pruebas:** `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9). Con la CPU 4 veces más lenta: 55–56 fps. No se ha probado en un móvil físico.
+- **Cómo revertir:** volver a renderizar la fila `mike` con `build_sprites.py --only mike` y empaquetar.
+
+### MM07 · MIKE&MONEY · última vuelta: jefes 3D y Mike en reposo (12/12/2026)
+
+- **Petición:** «Dale una última vuelta pero así muchísimo mejor».
+- **Estado:** implementado y probado en el emulador (PR #148). Pendiente de que el propietario lo pruebe en el móvil.
+- **Cambio:**
+  - Los dos jefes de ciudad pasan a 3D toon con el mismo sombreado, contorno y cámara que el reparto (`scripts/mike-money-3d/build_bosses.py`, hoja `bosses-3d-v1.webp`, 91 KB):
+    - El Tapón de la M-30: coche amarillo con matrícula M-30 y un zombi que asoma por el techo; se vuelve rojo con faros enfadados al embestir. Las ruedas giran.
+    - El Dragón de papel: cabeza con mandíbula que se abre, bigotes y cuernos dorados; los segmentos del cuerpo son farolillos dorados y rojos con patitas que andan.
+  - Mike tiene una fila de reposo (8 fotogramas, respira y mira a cámara) cuando no se mueve, en vez de quedarse congelado a mitad de paso.
+  - La hoja del reparto pasa a `cast-3d-v3.webp` (con la fila `mikeidle`) para que el móvil no use la caché antigua. Las dos hojas están en la precaché sin conexión.
+  - Si una hoja no carga, el juego sigue dibujando los jefes y a Mike como antes.
+  - No se subió la resolución de las hojas: el lienzo del juego ya limita la densidad a 1,5 y las hojas coinciden con ella; subirla solo gastaría memoria.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9).
+  - Escena de jefe con la CPU 4 veces más lenta (incluye simular la partida en la página de prueba): Madrid 40 fps y Pekín 37 fps con los jefes 3D, frente a 36 y 28 fps con los jefes dibujados en código.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** volver a `cast-3d-v2.webp` y quitar las ramas `bossesReady()` de `render.ts`.
+
+### MM08 · MIKE&MONEY · ciudad en 3D toon (12/12/2026)
+- **Petición:** "Sigsmos" (seguir mejorando MIKE&MONEY).
+- **Antes:** farolas, árboles, fuente, estatua, pagoda, terrazas, quiosco, boca de metro, puerta y bicis se dibujaban con formas de código 2D.
+- **Cambio:**
+  - Modelados en Blender con el mismo estilo toon que Mike, zombis y jefes (`scripts/mike-money-3d/build_props.py`).
+  - Empaquetados en un atlas `public/arcade/mike-money/props-3d-v1.webp` (53 KB) con su manifiesto `src/arcade/mike/props3d.ts`.
+  - `render.ts` los dibuja con sombra. Se mantienen la onda del agua de la fuente y las luces de farolas y farolillos.
+  - La muralla sigue en 2D. Si el atlas no carga, se usa el dibujo anterior.
+  - El atlas se añade al precache offline.
+- **Riesgos:** las colisiones no cambian (mismos círculos y rectángulos). El tamaño visual de algunos props puede no coincidir al píxel con su caja de choque.
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371), Playwright de mike y `/test` (9/9).
+  - Auditoría con la CPU 4 veces más lenta: Madrid 59 fps y Pekín 59 fps, sin errores.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** quitar la llamada a `prop3d()` en `bakedObstacle` de `render.ts`.
+
+### MM09 · MIKE&MONEY · calles, cámara y zombis variados (13/12/2026)
+- **Petición:** "Me siguen sin gustar mucho los graficos".
+- **Antes:**
+  - El suelo era un único patrón dibujado en código.
+  - La cámara estaba lejos y la noche oscurecía mucho la escena.
+  - Todos los zombis comunes llevaban la misma camiseta.
+- **Cambio:**
+  - Baldosas 3D renderizadas en Blender (`scripts/mike-money-3d/build_ground.py`, `ground-3d-v1.webp`, 42 KB): adoquín, acera de tacos, asfalto, losas y ladrillo.
+  - Dos avenidas en cada sentido con acera, bordillo, asfalto, líneas y pasos de cebra.
+  - Farolas y farolillos alineados en las aceras. Terrazas, quioscos, árboles y murallas ya no caen en la calzada; la boca de metro se ha movido fuera de la avenida.
+  - Cámara un 15 % más cerca, noche más clara y cuatro colores de camiseta para el zombi común.
+- **Riesgos:** cambia la colocación de obstáculos (los mapas son distintos a los anteriores).
+- **Pruebas:**
+  - `npm run build`, `npm test` (371/371), Playwright de mike y `/test`.
+  - Auditoría con la CPU 4 veces más lenta: unos 57–58 fps.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** revertir el commit. Si solo se quiere quitar el suelo nuevo, basta con no cargar `ground-3d-v1.webp`: vuelve el patrón anterior.
+
+### MM10 · MIKE&MONEY · lugares, situaciones y leyendas de cada ciudad (13/12/2026)
+- **Petición:**
+  - "Mete cosas icónicas de cada ciudad"
+  - "Mete bastantes cosas, situaciones, lugares y leyendas urbanas de la ciudad"
+- **Cambio:**
+  - **Lugares 3D de Madrid:** Puerta de Alcalá, Cibeles (sustituye a la fuente genérica), churrerías, casa del Ratoncito Pérez y Casa de las Siete Chimeneas.
+  - **Lugares 3D de Pekín:** Templo del Cielo, leones guardianes junto a las puertas rojas, puestos de baozi y Muro de los Nueve Dragones. El atlas pasa a `props-3d-v2.webp` (135 KB).
+  - **Situaciones:** cada oleada especial tiene nombre y cartel.
+    - Madrid: Rebajas en Preciados, Selfis en la Plaza Mayor, Excursión al Prado, Patinetes por la Gran Vía, Cola de churros en San Ginés, Ruta de leyendas y Atasco en la Castellana.
+    - Pekín: Hora punta en el metro, Ciudad Prohibida, Tai chi al amanecer, Hora punta en bici, Gran Muralla, Año Nuevo Chino y Repartidores.
+    - Se añade una oleada nueva en Madrid (Plaza Mayor, segundo 110).
+  - **Leyendas:** al acercarse a un lugar aparece su historia.
+    - Ratoncito Pérez: deja billetes.
+    - Cibeles, los leones y el baozi: curan un poco.
+    - Templo del Cielo: muro del eco y billetes.
+    - Nueve Dragones: el dragón de madera.
+    - Oso y Madroño y Puerta de Alcalá: frases propias.
+    - La dama de blanco flota sobre el tejado de las Siete Chimeneas.
+  - Nuevo test de lugares, leyendas y obstáculos fuera de la calzada. Al pasarlo se movió la pagoda, que pisaba la avenida.
+- **Riesgos:**
+  - La oleada nueva de Madrid y los regalos de las leyendas cambian algo el equilibrio.
+  - En la auditoría con la CPU 4 veces más lenta los fps bajaron a unos 50–53 (antes 57–58), con mucha variación entre pasadas.
+- **Pruebas:**
+  - `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9) y auditoría sin errores.
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** revertir el commit.
+
+### MM11 · MIKE&MONEY · pasear por la ciudad: barrios, calles y más lugares (13/12/2026)
+- **Petición:** "mete todo lo que puedas para que se sienta como moverse por esa ciudad en parte".
+- **Cambio:**
+  - **Barrios:** cada ciudad tiene 9 barrios con nombre y un cartel al entrar.
+    - Madrid: Malasaña, Gran Vía, Salamanca, Palacio y Debod, Puerta del Sol, El Retiro, Lavapiés, La Latina · El Rastro y Atocha.
+    - Pekín: Torre del Tambor, Tiananmén, Sanlitun, Houhai, Qianmen, Wangfujing, Hutongs, Templo del Cielo y Parque Beihai.
+  - **Calles:** nombres pintados en las avenidas.
+    - Madrid: Gran Vía, Calle de Toledo, Calle de Bailén y Paseo del Prado.
+    - Pekín: Chang'an Jie, Qianmen Dajie, Gulou Dajie y Wangfujing Dajie.
+  - **Lugares 3D nuevos:**
+    - Madrid: reloj de la Puerta del Sol, estanque del Retiro con barcas, Palacio de Cristal, Templo de Debod, Felipe III, bar de bocatas de calamares y puestos del Rastro.
+    - Pekín: Puerta de Tiananmén (sin retratos), Torre del Tambor, lago Houhai, portones de hutong, mesas de mahjong, carro de tanghulu y rickshaws.
+    - Atlas `props-3d-v3.webp` (228 KB).
+  - **Mapa:**
+    - Cada barrio pone sus propios puestos y mobiliario.
+    - Los lugares se han recolocado por barrio: la Puerta de Alcalá junto al Retiro, la Cibeles más al este, el Templo del Cielo al sur y la muralla en los bordes.
+  - **Leyendas nuevas:** campanadas de Sol, el caimán del estanque, los huesos del caballo de Felipe III, el Rastro, Debod, el tambor, Houhai, el mahjong, el tanghulu y los patios de hutong.
+- **Riesgos:**
+  - Los mapas cambian por completo de distribución.
+  - En la auditoría con la CPU 4 veces más lenta: Madrid entre 49 y 56 fps y Pekín 51 fps, con variación entre pasadas.
+- **Pruebas:**
+  - `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9).
+  - No se ha probado en un móvil físico.
+- **Cómo revertir:** revertir el commit.
+
+### MM12 · MIKE&MONEY · escala y color: ciudad grande, Mike más pequeño, atardecer cálido (13/12/2026)
+- **Petición:** "lo sigo viendo muy cutre… un personaje con un color lavado… los edificios se ven demasiado [pequeños], el personaje se ve demasiado grande".
+- **Antes:** los monumentos medían lo mismo que su modelo base, Mike se dibujaba a 0,94, la luz era una noche violeta (36 %) con niebla oscura y los atlas salían sin corrección de color.
+- **Cambio:**
+  - **Escala:** los monumentos, edificios, puestos, farolas y árboles crecen entre 1,1 y 1,55 veces (tabla `GROW` en `cities.ts`), también en su colisión. Los que tocarían una avenida se empujan dentro de su manzana. El dibujo 3D escala con ellos.
+  - **Personajes:** Mike se dibuja a 0,8, los zombis un 12 % más pequeños y el guarda a 0,6. Las cajas de impacto no cambian.
+  - **Luz:** atardecer cálido: velo 14 %, niebla rosada suave, viñeta más ligera y el suelo con luz dorada y el asfalto menos negro.
+  - **Color:** todos los atlas se corrigen al empaquetar (`grade.py`): más saturación y contraste; Mike lleva además contorno de tinta. Nuevos nombres: `cast-3d-v4`, `bosses-3d-v2`, `props-3d-v4`, `ground-3d-v2`.
+- **Riesgos:** los mapas tienen menos hueco libre; la muralla de Pekín crece solo 1,1 para caber en su manzana.
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 52,6 fps y Pekín 52,2 fps. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM12.
+
+### MM13 · MIKE&MONEY · más simpático: rebote, viñetas cómic y más camisetas (13/12/2026)
+- **Petición:** "Ahí mucho mejor. Sigamos" (seguir con lo de que no era llamativo ni simpático).
+- **Antes:** los zombis se deslizaban sin rebote, las bajas normales soltaban 3 confetis y los zombis comunes tenían 4 camisetas.
+- **Cambio:**
+  - Los zombis andan dando saltitos; la sombra se queda en el suelo y se encoge con el salto.
+  - Al caer un zombi a veces sale una viñeta cómic (¡PAF!, ¡ZAS!, ¡PUM!, ¡BOING!…), siempre en los grandes; como mucho 2 a la vez (4 con jefes).
+  - Más confeti en cada baja (7) y 6 colores de camiseta.
+- **Riesgos:** una sombra más por zombi; con el modo de movimiento reducido no hay saltitos ni animación de la viñeta.
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 53-56 fps, Pekín 53 fps. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM13.
+
+### MM14 · MIKE&MONEY · KO cartoon, combos y polvo al correr (13/12/2026)
+- **Petición:** "sigue añadiendo cosas así porque está empezando a molar".
+- **Antes:** el zombi caído daba un saltito y desaparecía en 0,45 s; no había contador de racha; Mike corría sin polvo.
+- **Cambio:**
+  - **KO cartoon:** el zombi sale despedido lejos de Mike en arco, girando, con su sombra y tres estrellitas dando vueltas (0,8 s).
+  - **Combo:** a partir de 5 bajas seguidas (menos de 2,5 s entre una y otra) sale "x5 COMBO" a la derecha, con su barra de tiempo. A 10, 25, 50 y 100 sale una viñeta: ¡EN RACHA!, ¡IMPARABLE!, ¡LEYENDA! y ¡MIKE&MONEY!
+  - **Polvo:** nubecillas en los talones de Mike mientras corre.
+- **Riesgos:** con el modo de movimiento reducido no hay KO volando ni polvo (como antes).
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). Auditoría con la CPU 4 veces más lenta: Madrid 54,8 fps, Pekín 54,6 fps. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM14.
+
+### MM15 · MIKE&MONEY · billetes jugosos y reacciones de Mike (13/12/2026)
+- **Petición:** la misma ("sigue añadiendo cosas así").
+- **Antes:** los billetes del suelo solo flotaban; al cogerlos salía una moneda; Mike no reaccionaba a los golpes.
+- **Cambio:**
+  - Los billetes del suelo destellan cada 2 s (no en calidad baja).
+  - Al recogerlos sale "+N €" sobre Mike; los que coges seguidos se suman en un único número (dorado desde 10 €). Es dinero ficticio del arcade.
+  - Al recibir un golpe Mike suelta una viñeta (¡AY!, ¡UF!, ¡EH!, ¡OYE!), como mucho una cada 1,4 s; con menos del 30 % de vida le saltan gotas de sudor.
+  - El evento `pickup` del motor lleva ahora el valor del billete.
+- **Riesgos:** más dibujo en la capa de interfaz. Auditoría con la CPU 4 veces más lenta en dos pasadas: Madrid 52-55 fps, Pekín 50 fps (antes del cambio, 52 y 52 en la misma máquina).
+- **Pruebas:** `npm run build`, `npm test` (372/372), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM15.
+
+### MM16 · MIKE&MONEY · calle viva: palomas y tráfico (13/12/2026)
+- **Petición:** "Adelante" (la tanda propuesta: gente de la calle, palomas o coches).
+- **Antes:** las avenidas y plazas estaban vacías salvo zombis y mobiliario.
+- **Cambio:**
+  - Nuevo `src/arcade/mike/street.ts`, solo decorativo: no toca el estado del juego ni el daño.
+  - **Palomas:** 16 bandadas por ciudad que picotean. Al acercarse Mike salen volando lejos de él y vuelven a su sitio cuando se ha ido.
+  - **Tráfico:** 3 coches por carril en las 8 calzadas, circulando por la derecha. En Madrid, taxis blancos con franja roja y coches de colores; en Pekín, taxis rojos y amarillos. Frenan si Mike está en su carril o tienen otro coche delante, y pitan con una viñeta (¡PIII!, ¡MEEEC!, ¡PI-PI!, ¡APARTA!).
+  - Coches y palomas se dibujan una vez y se reutilizan; en calidad baja hay como mucho 5 coches en pantalla y sin luz de faros.
+- **Riesgos:** los coches son lo que más cuesta. En la auditoría con la CPU 4 veces más lenta: Madrid 46-48 fps y Pekín 44-50 fps. En esta sesión la referencia sin la calle dio 49 y 47 fps, con mucha variación entre pasadas. Los zombis atraviesan los coches porque son decorado.
+- **Pruebas:** `npm run build`, `npm test` (373/373, con un test nuevo de palomas, carriles, frenada y pitido), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM16.
+
+### MM17 · MIKE&MONEY · coches a escala (13/12/2026)
+- **Petición:** "Cuida la proporción".
+- **Antes:** los coches medían 60×30 unidades, más o menos lo que mide Mike de alto (unas 85).
+- **Cambio:**
+  - Los coches miden 150×60 unidades, unas 1,8 veces la altura de Mike, y ocupan su carril (a 32 del centro de la avenida).
+  - Frenan desde más lejos, mantienen más distancia y los faros iluminan más.
+  - Palomas, farolas (unas 2 veces Mike), quioscos y puestos se han revisado con la misma regla y se quedan como estaban.
+- **Riesgos:** auditoría ruidosa en esta máquina con la CPU 4 veces más lenta: Madrid 42-53 fps y Pekín 45 fps.
+- **Pruebas:** `npm run build`, `npm test` (373/373), Playwright de mike y `/test` (9/9). No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM17.
+
+### MM18 · MIKE&MONEY · pantalla previa con el menú común de ARCADANZ (13/12/2026)
+- **Petición:** del hilo de menús. El propietario eligió un menú previo común para ARCADANZ (`ArcadeLobby`, PR 155 ya en main) y se pide usarlo en MIKE&MONEY.
+- **Antes:** una tarjeta propia de Mike con el texto, las dos ciudades como botones y JUGAR.
+- **Cambio:**
+  - Se ha mezclado main en la rama.
+  - Al entrar se ve el arte a pantalla completa (una escena de Madrid con la horda, sacada del propio juego) y un JUGAR AHORA con la última ciudad jugada o elegida (guardada en este navegador).
+  - CAMBIAR abre el panel con Madrid y Pekín: miniatura, país, lema, jefe y récord.
+  - "?" muestra cómo jugar.
+  - La pausa y la pantalla de resultado siguen como estaban.
+  - Recursos nuevos (precacheados): `lobby-madrid-v1.webp` (93 KB) y dos miniaturas de 160 px.
+- **Riesgos:** el texto largo de la historia pasa a la ayuda "?".
+- **Pruebas:** `npm run build`, `npm test` (373/373), Playwright de mike, `/test` y biblioteca (30/30). El e2e de Mike usa ahora JUGAR AHORA y elige Pekín desde CAMBIAR. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM18.
+
+### MM19 · MIKE&MONEY · vuelta a fondo (11:00): imán, jefe de Madrid y sonido (13/12/2026)
+- **Petición:** encargo programado a las 11:00: "continua mejorando todo lo que veas posible, dale una vuelta a fondo… sin mergear nada".
+- **Auditoría:** partida en móvil simulado y simulaciones del motor de 90 s y de 8 min.
+  - En Madrid los zombis mueren lejos y los billetes se quedaban en el suelo: 45 s jugando en nivel 1 y con 0 €.
+  - El jefe de Madrid duraba unos 2,5 minutos.
+  - El juego no tenía ningún sonido.
+- **Cambio:**
+  - **Imán de billetes:** base de 95 a 135. En la simulación de 90 s, Madrid pasa de nivel 1 a nivel 5-6.
+  - **El Tapón de la M-30:** vida de 2600 a 2100. Pekín (ciudad 2) se queda más difícil.
+  - **Sonido sintetizado** (`audio.ts`, sin grabaciones ni descargas):
+    - Golpes, bajas y explosiones.
+    - "Ka-ching" que sube de nota al encadenar billetes.
+    - Daño, subida de nivel, DROP, jefe, situación, leyenda, victoria y derrota.
+    - Bocinas de los coches.
+    - Bucle funky a 112 BPM (bombo, palmas, charles y bajo) que se acelera con el jefe.
+    - Se suspende en pausa o en los menús y está limitado para que una horda no sature.
+    - Interruptor SONIDO en el panel CAMBIAR y en la pausa, guardado en este navegador.
+- **Riesgos:** el sonido empieza al pulsar JUGAR AHORA, porque los navegadores móviles lo exigen. El volumen y la mezcla no se han oído en un móvil real.
+- **Pruebas:**
+  - `npm run build`, `npm test` (373/373), Playwright de mike y `/test` (9/9).
+  - Prueba en Chromium de todos los sonidos: sin errores y con un pico de 0,47 (sin saturar).
+  - No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM19.
+
+### MM20 · MIKE&MONEY · caja fuerte con tragaperras (13/12/2026)
+- **Petición:** la misma vuelta a fondo (ideas nuevas).
+- **Antes:** los jefes intermedios solo soltaban billetes y agua.
+- **Cambio:**
+  - Los jefes intermedios (El Turista Perdido y La Guía del Banderín) sueltan una caja fuerte. El zombi mochilero la suelta a veces (8 %).
+  - Al cogerla te da 1, 2 o 3 mejoras gratis (¡PREMIO!, ¡DOBLE!, ¡JACKPOT!) sin parar la partida.
+  - Un cartel tipo tragaperras gira y se para rodillo a rodillo mostrando cada mejora, con lluvia de monedas, confeti y sonido de máquina.
+  - Si ya no quedan mejoras, cura 25 de vida.
+- **Riesgos:** con dos cajas a la vez solo se ve el cartel de la última, aunque se aplican las dos.
+- **Pruebas:** `npm run build`, `npm test` (374/374, con un test nuevo de la caja), Playwright de mike y `/test` (9/9). Captura con una caja forzada solo para la prueba; ese cambio no está en el código. No probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM20.
+
+### MM21 · MIKE&MONEY · pantalla de resultado nueva (13/12/2026)
+- **Petición:** la misma vuelta a fondo (menús más claros y con gracia).
+- **Antes:** al acabar salía la tarjeta antigua: una línea de datos, el párrafo de historia, la lista de ciudades y el texto largo de controles.
+- **Cambio:** cuatro casillas grandes (tiempo, nivel, zombis, € de broma), una frase graciosa según ganes o pierdas, cinta «¡NUEVO RÉCORD!» (con el récord anterior) o «PRIMER RÉCORD», iconos de las armas usadas y botones OTRA VEZ / IR A siguiente ciudad / REPETIR / MENÚ (vuelve al lobby). La historia y las ciudades ya están en el lobby.
+- **Riesgos:** ninguno en la partida; solo cambia la vista de resultado. La pausa queda igual.
+- **Pruebas:** build, `npm test` 374/374, Playwright mike + test-lab 9/9, captura móvil 390×844 con una derrota forzada temporalmente (ya quitada). Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM21.
+
+### MM22 · MIKE&MONEY · Mike con estilo, más gracia y cosas típicas (14/12/2026)
+- **Petición:** «Más gracias y cosas típicas estarían bien, y que el muñeco tenga un estilo molón así se ve un poco cutre».
+- **Antes:** Mike llevaba sudadera blanca, vaqueros y zapatillas blancas con sombras grises (se veía lavado). Los zombis tenían frases genéricas y Mike no hablaba.
+- **Cambio:**
+  - Mike (mismo modelo TEKNO K.O., se renderiza con `mike_tekno.py --style cool`): gafas de sol negras con montura dorada y brillo, sudadera morada, pantalón negro, zapatillas rojas con suela blanca y sombras teñidas de violeta. Conserva barba, pelo y cadena de oro. `--style plain` vuelve al look original.
+  - Frases de zombi propias de cada ciudad (`CITY_QUIPS`, 35 % de las veces): caña, Bonometro, Bernabéu, «en mis tiempos esto era campo»; en Pekín «¡Ni hao!», pato laqueado, pagar con QR…
+  - Mike también habla (`MIKE_LINES`, máximo una frase cada 7 s): al subir de nivel, cada 60 € recogidos y con poca vida.
+  - Puestos típicos con su frase: churrería (cura), terraza y quiosco en Madrid; rickshaw y bicis compartidas en Pekín. Comparten una pausa de 18 s para no saturar.
+  - Situaciones nuevas: «TERRACEO: ¿ME INVITAS A UNA CAÑA?», «SAN ISIDRO: ¡TODOS DE CHULAPOS!», «INFLUENCERS EN WANGFUJING» y «MERCADO NOCTURNO: ¡REGATEA!».
+  - Portada del menú regenerada con el Mike nuevo (`lobby-madrid-v2.webp`).
+- **Riesgos:** más oleadas en momentos concretos (dos situaciones extra por ciudad). Sin cambios en vida, daño ni jefes.
+- **Pruebas:** build, `npm test` (nuevo test de frases y de la pausa entre puestos), Playwright mike + test-lab 9/9, capturas en vivo 390×844 y simulación de 150 s por ciudad. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM22 (o volver a renderizar con `--style plain`).
+
+### MM23 · MIKE&MONEY · marcador, bocadillos y billetes (15/12/2026)
+- **Petición:** «Mejor así. Sigamos viendo qué mejorar».
+- **Antes:** el marcador usaba la cara antigua de TEKNO K.O.; «N ZOMBIS» se partía en dos líneas; al recoger billetes podía salir «+-2 €» (el evento llevaba el valor en negativo); las leyendas largas se salían de la pantalla y varias salían a la vez.
+- **Cambio:** cara nueva de Mike para el marcador (`face-v1.webp`, renderizada con `mike_tekno.py --portrait`), contadores en una sola línea, el evento de recogida lleva el valor positivo, los bocadillos se parten en dos líneas y no se salen de la pantalla, y entre dos leyendas pasan al menos 4 s. La cara de TEKNO K.O. no se toca.
+- **Riesgos:** ninguno en reglas; solo menos leyendas seguidas.
+- **Pruebas:** build, `npm test` 376/376 (nuevo test del valor de recogida), Playwright mike + test-lab 9/9, capturas de Madrid, Pekín y los jefes. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM23.
+
+### MM24 · MIKE&MONEY · mapa más grande y primera tanda de la revolución gráfica (15/12/2026)
+- **Petición:** «Haz más grande el mapa para que esté más repartido todo pero me gusta. Quiero una revolución gráfica».
+- **Antes:** mapa de 2400 con avenidas en 600/1800; todo el suelo era adoquín o losa; sin edificios en las manzanas; luciérnagas en Pekín.
+- **Cambio:**
+  - Mapa de 3600 (×1,5) con avenidas en 900/2700. Los monumentos mantienen su sitio relativo (`spread()`), y hay más puestos, árboles, farolas, charcos, palomas y coches para llenar el espacio.
+  - Parques: El Retiro y Debod (Madrid), Houhai y Beihai (Pekín) son césped con seto, caminos de arena y una arboleda. Losetas nuevas `cesped` y `albero` renderizadas en Blender (`ground-3d-v3.webp`).
+  - Filas de casas 3D en el lado norte de cada avenida y en el borde superior, con la fachada a la calle: en Madrid bar, churrería y farmacia con contraventanas verdes y balcones; en Pekín casas de ladrillo gris con columnas rojas, puertas con clavos dorados, aleros y farolillos (`props-3d-v5.webp`).
+  - Luz: resplandor de atardecer dorado en Madrid y anochecer azul con nevada suave en Pekín.
+- **Pendiente de decisión:** la tarjeta pregunta si seguir por este camino, pasar a 3D real (Three.js) o a pixel art. Este bloque es la opción recomendada.
+- **Riesgos:** las filas de casas son obstáculos (se pasa por los huecos). Rendimiento con CPU ×4 parecido al anterior (Madrid ~48 fps, Pekín ~43 fps, con ruido entre ejecuciones).
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps y capturas de parques, casas y nieve. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM24.
+
+### MM25 · MIKE&MONEY · revisión de un experto externo simulado y mejoras aplicadas (15/12/2026)
+- **Petición:** «asegúrate de que no hay nada que mejorar, preséntalo ante un analista experto externo simulado, un verdadero diseñador app y de videojuegos con conocimientos expertos».
+- **Antes:** la regla `.mike-stats` de la pantalla de resultado (MM21) también se aplicaba al marcador y lo partía en cuatro columnas; «← ARCADE» sacaba de la partida de un toque; las tarjetas de subida de nivel aceptaban el toque que venía del joystick; el jefe se veía pequeño; solo Mike tenía contorno de tinta; los primeros segundos estaban vacíos.
+- **Cambio:**
+  - Revisión independiente (simulada) sobre 14 capturas; informe en `/mnt/project-files/mike-money/informe-experto-mm25.md`.
+  - Marcador arreglado (la rejilla del resultado pasa a `.mike-recap-stats`). Reloj «JEFE 4:58» / «¡JEFE!».
+  - «← ARCADE» durante la partida abre la pausa; «ABANDONAR LA CIUDAD» pide un segundo toque.
+  - Las tarjetas de nivel ignoran toques durante 350 ms; sin atajos de teclado en pantallas táctiles.
+  - Cámara algo más alejada (divisor 300000 → 340000; 380000 bajaba Madrid a ~37 fps con CPU ×4).
+  - Contorno de tinta en todo el reparto (`cast-3d-v5.webp`, `bosses-3d-v3.webp`); charcos y motas más suaves; billetes disparados más grandes y con estela.
+  - Jefes más grandes con anillo rojo pulsante; el taxi del Tapón un 45 % mayor.
+  - DROP más pequeño y translúcido mientras carga; Mike aparece fuera de la placa del KM 0 y hay 3 zombis desde el inicio.
+  - Pausa con ciudad, tiempo y nivel; el resultado dice cuánto faltaba para el jefe.
+- **Riesgos:** con la cámara más alejada se ve más mapa y hay más que dibujar; medido igual que antes (Madrid ~49 fps, Pekín ~44 fps con CPU ×4, servidor de desarrollo, con ruido).
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps, capturas antes/después de partida, pausa y jefes. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM25.
+
+### MM26 · MIKE&MONEY · segunda tanda del informe del experto (15/12/2026)
+- **Petición:** la misma que MM25 («asegúrate de que no hay nada que mejorar…»), siguiendo con lo que quedó propuesto.
+- **Antes:** los billetes del suelo se confundían con el adoquín; las frases dichas junto a Mike tapaban al personaje; «VIDA 100» se leía mal sobre la barra rosa; las mejoras pasivas no decían cuánto mejoraban; el degradado del cielo se creaba en cada fotograma.
+- **Cambio:**
+  - Aro blanco que respira bajo cada billete (dorado en los grandes).
+  - Las frases que salen a menos de 70 px de Mike suben por encima de su cabeza.
+  - Texto de vida en blanco con contorno oscuro.
+  - Mejoras con números: reloj +8 % cadencia, zapatillas +8 % velocidad, imán +30 % alcance, inversión +12 % daño, agua +20 vida máxima y cura 30 (son los valores reales del motor).
+  - El degradado del cielo se guarda y solo se rehace al cambiar tamaño o ciudad.
+- **No aplicado:** ocultar el título durante la partida (la cabecera la marcan los botones y no ganaba espacio), flechas fuera de pantalla y nombres de armas en el resultado; quedan en el informe.
+- **Riesgos:** ninguno de jugabilidad; solo textos y dibujo.
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría CPU ×4 (Madrid ~56 fps, Pekín ~51 fps, con ruido) y capturas de subida de nivel y partida. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM26.
+
+### MM27 · MIKE&MONEY · flechas de grupos fuera de pantalla y objetos en 3D toon (15/12/2026)
+- **Petición:** «Hazlo» (sobre lo que quedaba del informe del experto: flechas fuera de pantalla y unificar el estilo gráfico).
+- **Antes:** solo el jefe tenía flecha en el borde; los billetes, el billete dorado, el agua, la impresora y la caja fuerte eran dibujos planos de canvas, con un estilo distinto al reparto 3D.
+- **Cambio:**
+  - Flecha verde en el borde cuando hay 4 o más zombis fuera de pantalla en una de 8 direcciones (a menos de 900 unidades); crece con el número. Se desactiva con movimiento reducido.
+  - Cinco objetos nuevos modelados en Blender con el mismo sombreado toon y contorno (`build_props.py`: billete, billete_oro, agua, impresora, caja), empaquetados en `props-3d-v6.webp`. Si el atlas no carga, se dibujan los planos de antes.
+- **No incluido:** la dirección gráfica general sigue pendiente de la tarjeta de decisión.
+- **Riesgos:** atlas de objetos algo mayor (320 KB). Fps parecidos (Madrid ~48, Pekín ~46 con CPU ×4).
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría de fps y capturas de billetes. Las flechas no salieron en las capturas (no se formó un grupo de 4 fuera de pantalla); la lógica está revisada pero no vista en pantalla. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM27.
+
+### MM28 · MIKE&MONEY · opinión gráfica sincera del experto (5/10) y sus mejoras (15/12/2026)
+- **Petición:** «Sigue con lo siguiente. Pregúntale al experto si a nivel gráfico le gusta de verdad».
+- **Veredicto del experto (simulado):** 5/10 global; el suelo de ladrillo es el protagonista, el banner tapa el centro, los impactos se ven poco, el HUD parece una web y hay varias tipografías. Informe en `/mnt/project-files/mike-money/opinion-grafica-experto.md`.
+- **Antes:** losetas con mucho contraste y repetición visible; banner de situación/jefe como franja negra en el centro; Impact/Arial mezcladas (Impact no existe en Android); campo de juego en un marco con bordes; nieve y motas muy visibles.
+- **Cambio:**
+  - Losetas de pavimento con el contraste a ~55 % y la saturación a ~72 %, más una capa de manchas grandes y claros de sol que rompe la repetición (asfalto y césped sin tocar).
+  - Aro morado y sombra de contacto bajo Mike (mismo tamaño, por la proporción pedida antes).
+  - Destello de golpe más fuerte (0,55 → 0,85) y pequeño temblor de pantalla en cada combo múltiplo de 10.
+  - Banner de situación y de jefe como píldora arriba del campo de juego (2,6 s).
+  - Tipografía única: Lilita One (SIL OFL 1.1, gratuita, subconjunto latino de 10 KB autoalojado en `public/fonts/`, licencia incluida) en HUD, cartas, combos, bocadillos y banners.
+  - Campo de juego de borde a borde, sin marco; botones superiores en píldora translúcida.
+  - Nieve de Pekín y motas de Madrid más pequeñas y suaves.
+- **Riesgos:** la fuente nueva añade 10 KB al precache; en el primer arranque sin caché se ve la fuente de reserva hasta que carga.
+- **Pruebas:** build, `npm test` 376/376, Playwright mike + test-lab 9/9, auditoría CPU ×4 (Madrid ~54 fps, Pekín ~54 fps, con ruido) y capturas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM28.
+
+### MM29 · MIKE&MONEY · dragón legible, Pekín cálido y segunda opinión del experto (15/12/2026)
+- **Petición:** «Mola, sigamos».
+- **Antes:** el dragón jefe de Pekín se dibujaba bajo los edificios, con el cuerpo amontonado; Pekín se veía gris sobre gris; los bocadillos eran anchos y el cartel de barrio podía pisar el de situación.
+- **Cambio:**
+  - Dragón: vuela por encima de tejados y personajes (cuerpo y luego cabeza), un 30 % más grande, sombra desplazada en el suelo y cuerpo que sigue a la cabeza por distancia (cada 7 unidades), así no se amontona al girar.
+  - Pekín: losas y ladrillo con tinte rojo cálido y más color; brillo de cielo rojizo en vez de azul.
+  - Bocadillos con ancho máximo 180 (antes 230); el cartel de barrio espera a que se vaya el de situación o jefe.
+- **Segunda opinión del experto (simulado):** global 6/10 (antes 5). Interfaz 7, efectos 6, personajes 6,5. Sigue señalando la perspectiva mezclada (coches vectoriales vistos desde arriba y fachadas de frente) y el tamaño de los personajes.
+- **No aplicado:** agrandar a Mike (se pidió cuidar la proporción) y volver a renderizar los coches en Blender (trabajo grande; propuesto).
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid ~48 fps, Pekín ~52 fps; una primera medida dio 40/42 por ruido) y capturas del dragón y de Pekín. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM29.
+
+### MM30 · MIKE&MONEY · personajes un 20 % más grandes (15/12/2026)
+- **Petición:** elegido en la tarjeta «¿Hacemos a Mike y los zombis un 20 % más grandes, como pide el experto?» → «Un 20 % más grandes».
+- **Antes:** Mike a escala 0,8, zombis a (r/14)·0,72, escoltas a 0,6.
+- **Cambio:** constante `CHAR = 1.2` en `render.ts` que multiplica el dibujo de Mike, zombis, escoltas y turistas de los jefes. Las colisiones y radios del motor no cambian. Las frases que salen junto a Mike suben a 98 unidades sobre él para no taparle la cabeza.
+- **Riesgos:** se ve algo más lleno; el área de golpe es la misma que antes, así que un zombi puede parecer que roza a Mike sin hacerle daño.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid ~54 fps, Pekín ~56 fps) y captura antes/después. Sin prueba en móvil físico.
+- **Revertir:** poner `CHAR = 1` o deshacer el commit de MM30.
+
+### MM31 · MIKE&MONEY · coches en 3D toon (16/12/2026)
+- **Petición:** «Sigamos» (siguiente punto del experto: perspectiva mixta por los coches vectoriales planos).
+- **Antes:** coches dibujados en canvas vistos desde arriba, sin el sombreado ni el contorno del resto.
+- **Cambio:** 8 coches modelados en Blender (`build_props.py`, `car_model`): taxi blanco con franja roja y luz verde y tres particulares en Madrid; taxis rojo y amarillo y dos particulares en Pekín. Tres vistas cada uno: lateral (se refleja al ir a la izquierda), de frente y de espaldas, con la misma cámara de 28°, sombreado toon y contorno. Atlas `props-3d-v7.webp` (412 KB). Si el atlas no carga, se dibujan los coches planos de antes.
+- **Riesgos:** atlas de objetos 92 KB mayor. Rendimiento con CPU ×4 dentro del ruido habitual (Madrid 35–48 fps, Pekín 42–43 fps en dos medidas).
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría de fps y capturas de avenidas en Madrid y Pekín. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM31.
+
+### MM32 · MIKE&MONEY · barra superior compacta y golpes con más impacto (19/12/2026)
+- **Petición:** «Sigamos» (siguientes puntos del experto: la barra superior ocupaba ~14 % de la pantalla y los impactos se notaban poco).
+- **Antes:** durante la partida, cabecera con título de 22 px, subtítulo de ciudad y botones de 44 px; retrato de 46 px. Al golpear, solo un destello; al morir, humo y confeti.
+- **Cambio:**
+  - Mientras juegas (y en la subida de nivel): título a 18 px, sin subtítulo (la ciudad sigue en la pausa), botones de 40 px, retrato de 40 px y menos separación. Menú, pausa y resultado no cambian.
+  - Golpe: el zombi se aplasta (1,15 × 0,86) durante el destello. Con movimiento reducido se mantiene el destello sin aplastar.
+  - Muerte: aro blanco rápido y dos billetes que saltan, además del humo y el confeti.
+  - Los aros se dibujan en la capa del mundo y ya no obligan a redibujar la capa de interfaz.
+- **Riesgos:** botones superiores de 40 px (por debajo de los 44 recomendados para dedo, por encima de 36).
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, capturas antes/después. Auditoría CPU ×4: Madrid 41–45 fps, Pekín 43–46 fps; la versión anterior medida en el mismo momento dio 45/46, así que la diferencia entra en el ruido. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM32.
+
+### MM33 · MIKE&MONEY · tres revisores sobre la "elegancia" y paso 1: etalonaje y suelo (19/12/2026)
+- **Petición:** «Me preocupa la parte gráfica. Como que no lo veo elegante… Pásaselo a 3 diseñadores gráficos y ingenieros de desarrollo gráfico simulados profesionales y externos y dime qué podemos mejorar».
+- **Revisión:** director de arte, diseñador de UI/marca e ingeniero de gráficos (simulados, por separado). Coinciden en: suelo dominante, demasiados colores con la misma fuerza, sin jerarquía de valores (velo violeta), estilos de contorno mezclados y tipografía/HUD con aire de web. Informe y plan en `/mnt/project-files/mike-money/elegancia-3-revisores.md`.
+- **Antes:** capa de noche plana `rgba(70,28,56,0.14)` sobre toda la imagen; pavimento al 55 % de contraste; decorado y coches con la misma saturación que los personajes.
+- **Cambio (paso 1 del plan):**
+  - Sin velo plano de noche (las luces, la viñeta y el bloom siguen).
+  - Pavimento al 40 % de contraste y una capa ciruela en `multiply` que lo empuja hacia atrás.
+  - Copia "calmada" del atlas de decorado (saturación 62 %, algo más oscura) para edificios, puestos, monumentos y coches; billetes, agua, caja y personajes conservan su color.
+- **Riesgos:** la copia calmada se genera al cargar (una vez, ~3 Mpx); si falla, se usa el atlas original.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid ~55 fps, Pekín ~52 fps) y capturas antes/después. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM33.
+
+### MM34 · MIKE&MONEY · plan de elegancia, pasos 2 y 3: presupuesto de color y tipografía (20/12/2026)
+- **Petición:** «Primero corrige o soluciona todo lo que dijiste antes, después… continua mejorando todo lo que veas posibles… sin mergear… Exponlo ante el expertos en videojuegos perfecto».
+- **Antes:** zombis en verde chillón `#9fd27a`, el mismo verde que los billetes y las flechas de horda; bocadillos en Lilita/Arial; antetítulos con emojis (📍, ⚠); cada texto flotante (+€, combo, NIVEL, ¡PIIII!) con su propio trazo; hasta 5 bocadillos a la vez y encimados; «PRUEBA» en el lobby y números de tecla en las cartas.
+- **Cambio:**
+  - Zombis en verde oliva (`#a9c46c`): el atlas `cast-3d-v6.webp` salía de un recoloreado de las filas zombi (sustituido en MM36 por un render nuevo).
+  - El verde menta `#5ef2a0` queda solo para el dinero: anillo y brillo de los billetes, «+€» y lluvia de billetes. Flechas de horda en oliva.
+  - Nunito ExtraBold (OFL, autoalojada en `public/fonts/` con su licencia y en la caché offline) para bocadillos, antetítulos, carteles y la interfaz; Lilita para títulos y números. Las dos se registran también desde el canvas.
+  - Antetítulos sin emojis y espaciados; un único estilo de texto flotante (Lilita con tinta al ~22 % del tamaño).
+  - Máximo dos bocadillos a la vez y sin encimarse; una leyenda sustituye al más antiguo.
+  - Fuera «PRUEBA» y los números de las cartas; botones con radio 16.
+- **Riesgos:** +16 KB de fuente; si no carga, se usa la sans del sistema.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 44 fps, Pekín 46 fps; base sin cambios medida a la vez: 47/47, dentro del ruido) y capturas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM34.
+
+### MM35 · MIKE&MONEY · plan de elegancia, paso 4: HUD flotante (20/12/2026)
+- **Petición:** la misma que MM34 (terminar el plan de los tres revisores).
+- **Antes:** la barra superior y el HUD ocupaban una franja negra de ~120 px encima del canvas; la ciudad empezaba debajo.
+- **Cambio:**
+  - Durante la partida la ciudad ocupa toda la pantalla y el título, los botones, el retrato, la vida y las cifras flotan sobre un degradado suave.
+  - Botones y fichas translúcidos; dinero en `#5be08a` y barra de XP en ámbar (el verde queda para el dinero).
+  - Los carteles de situación/jefe, el aviso de barrio, el combo y las flechas se colocan justo debajo del HUD (se mide una vez cada 0,5 s) y la cámara baja a Mike para que quede centrado en la zona libre.
+  - Los «¡POW!» y «¡IMPARABLE!» ya no se cortan en el borde.
+  - Las camisetas aleatorias del zombi común evitan verdes (dinero) y morados (Mike).
+- **Riesgos:** el canvas es ~13 % más grande; medido sin pérdida apreciable.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (tres tandas, ruidosas: Madrid 40–46 fps, Pekín 34–37; la base sin el cambio, medida a la vez, dio 32/39) y capturas del flujo completo. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM35.
+
+### MM36 · MIKE&MONEY · plan de elegancia, paso 5: nitidez (20/12/2026)
+- **Petición:** la misma que MM34.
+- **Antes:** el canvas se limitaba a 1,5x de densidad y los personajes se horneaban a 1,6 px por unidad, así que en móviles de 2x–3x se veían blandos. Además había un fallo: cualquier tirón corto (una pausa, una carta de nivel, una captura, una notificación) hacía que la media de fotogramas superase el umbral y el juego se quedaba en calidad baja el resto de la partida, también en móviles rápidos. En la prueba sin ralentizar, el juego acababa en calidad baja a 59 fps.
+- **Cambio:**
+  - Todo el reparto (Mike desde el modelo M$M del dueño y los 10 zombis) re-renderizado en Blender a 2,4 px por unidad con contorno de 3 px: `cast-3d-v7.webp` (1536×2990, 499 KB). Los zombis salen ya en oliva desde Blender (`ZOMBI_SKIN = #98ad6a`).
+  - Escalera de calidad: empieza a 2x, baja a 1,5x si va por debajo de ~52 fps y a la calidad baja (1x, sin bloom) por debajo de 48 fps.
+  - La medición ignora huecos de más de 250 ms (pausas, cartas), cuenta un tirón como dos fotogramas como mucho, usa una media de ~50 fotogramas y decide tras 3 s de juego (antes, 180 fotogramas).
+- **Riesgos:** +180 KB en el atlas del reparto (en la caché offline). En móviles lentos los primeros 3–6 s van a más resolución hasta que baja la calidad.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9. Auditoría sin ralentizar: 57 fps y se mantiene en calidad alta (antes caía a baja). Con CPU ×4: Madrid 35 fps, Pekín 36 fps, igual que la base, bajando a 1,5x a los 2 s. Capturas comparadas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM36.
+
+### MM37 · MIKE&MONEY · plan de elegancia, paso 6: un solo contorno (20/12/2026)
+- **Petición:** la misma que MM34.
+- **Antes:** los objetos dibujados en código (puestos, quioscos, árboles y demás mobiliario sin modelo 3D) no tenían la línea de tinta de los personajes y coches de Blender; parecían de otro juego.
+- **Cambio:** al guardar en caché cada objeto dibujado se le añade la misma tinta `#0b0910` del reparto (~1,3 unidades), solo alrededor de lo sólido; las sombras suaves no se contornean. Se calcula una vez por tipo de objeto. También queda documentado cómo renderizar la fila de Mike quieto (`--idle --yaw 0 --hz 0`).
+- **Riesgos:** coste solo al crear la caché de cada tipo (límite 1,2 Mpx por imagen).
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 43 fps, Pekín 45 fps) y capturas antes/después. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM37.
+
+### MM38 · MIKE&MONEY · vuelta a fondo 1: portada, KM 0 y suelo (20/12/2026)
+- **Petición:** la misma que MM34 (seguir mejorando sin mergear).
+- **Antes:** la portada del menú (`lobby-madrid-v2.webp`) mostraba el aspecto antiguo (zombis verde chillón, velo violeta); Mike aparecía de pie encima del texto de la placa del KM 0; ladrillo, losas y adoquines tenían el 40 % de contraste.
+- **Cambio:** portada nueva `lobby-madrid-v3.webp` sacada del juego actual; la placa del KM 0 se mueve justo al sur del punto de salida, para que se lea; ladrillo, losas y adoquines bajan al 28 % de contraste (las aceras siguen en el 40 %).
+- **Riesgos:** ninguno conocido; la portada nueva pesa 83 KB.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 41 fps, Pekín 44 fps) y capturas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM38.
+
+### MM39 · MIKE&MONEY · vuelta a fondo 2: Mike nunca queda tapado (20/12/2026)
+- **Petición:** la misma que MM34.
+- **Antes:** un árbol, puesto o edificio delante de Mike lo tapaba entero; los bocadillos de la parte de arriba podían quedar debajo del HUD o del cartel de barrio.
+- **Cambio:** el objeto que tapa a Mike se dibuja al 45 % de opacidad mientras lo tapa (también los modelos 3D); los bocadillos no suben por encima del HUD ni del cartel activo.
+- **Riesgos:** ninguno conocido; es una comprobación barata por objeto visible.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 38 fps, Pekín 37 fps; tanda más lenta del día en toda la máquina) y capturas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM39.
+
+### MM40 · MIKE&MONEY · revisión de un experto en videojuegos (simulado) y arreglos rápidos (20/12/2026)
+- **Petición:** «Exponlo ante el expertos en videojuegos perfecto».
+- **Revisión:** experto simulado (dirección de arte y diseño de survivors móviles) sobre 14 capturas nuevas: gráficos 6/10, sensación de juego 5/10, «limpio pero aún no elegante». Informe en `/mnt/project-files/mike-money/experto-videojuegos-mm40.md`.
+- **Antes:** los zombis aparecían en un círculo de radio media diagonal, así que en un móvil alto los de los lados nacían muy lejos y el primer medio minuto se veía vacío; en una melé los zombis de debajo tapaban a Mike; el logotipo ocupaba la barra durante la partida; el joystick era amarillo y competía con los botones.
+- **Cambio:** los zombis aparecen justo fuera del rectángulo visible; Madrid arranca con algo más de ritmo (`spawnBase` 0,8 → 0,95; Pekín sigue por encima); Mike se ordena un poco por debajo de sus pies para quedar encima de la melé; sin logotipo durante la partida; joystick blanco translúcido.
+- **Riesgos:** algo más de presión en el primer minuto de Madrid.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (Madrid 40 fps, Pekín 39 fps) y capturas antes/después (en 30 s: 35 → 39 zombis eliminados y más enemigos a la vista). Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM40.
+
+### MM41 · MIKE&MONEY · hacia el 8–9, fase 1 del experto: legibilidad y juice (20/12/2026)
+- **Petición:** «Vale pues dile al experto que te guíe para hacerla de 8 9 minimo». Hoja de ruta en `/mnt/project-files/mike-money/hoja-de-ruta-8-9.md` (5 fases).
+- **Antes:**
+  - Mike llevaba un anillo morado y nada lo separaba de la melé.
+  - Si algo lo tapaba, desaparecía.
+  - Había ráfagas de cómic (¡ZAS!, ¡OYE!, ¡PIII!, ¡IMPARABLE!).
+  - Podía haber dos bocadillos a la vez.
+  - Al subir de nivel, un anillo y confeti tapaban a Mike.
+  - Los golpes no pesaban.
+  - En Madrid aparecían 0,95 zombis por segundo al empezar.
+- **Cambio:**
+  - Atlas `cast-3d-v8.webp`: Mike con un borde blanco por fuera de la tinta; zombis un 15 % menos saturados.
+  - Halo amarillo en el suelo bajo Mike (de unos 1,3 × 0,45 de su altura) en lugar del anillo morado.
+  - Silueta violeta de Mike, al 40 %, cuando un objeto lo tapa.
+  - Sin ráfagas de cómic.
+  - Un solo bocadillo a la vez, de 2,5 s y nunca a menos de unos 110 de Mike.
+  - «+N €» a 18 px.
+  - Subida de nivel: destello blanco breve y rótulo en el tercio superior.
+  - Al golpear, el zombi retrocede 6 unidades (solo en el dibujo). Una muerte grande congela la simulación 40 ms (pausa breve de impacto).
+  - Más zombis a la vista:
+    - Madrid 1,6/s + 0,6 por minuto; Pekín 1,8/s + 0,85 por minuto.
+    - 6 zombis nada más empezar.
+    - Cada nivel pide 1,4 veces más experiencia para compensar.
+  - Rendimiento:
+    - Los obstáculos se guardan en una rejilla, así que empujar a la multitud fuera de las paredes solo mira los cercanos.
+    - En calidad baja la multitud no lleva el tinte de las farolas.
+- **Riesgos:**
+  - Más presión en el primer minuto. La primera prueba con el doble de zombis hizo perder en Pekín a los 29 s, por eso se bajó.
+  - Falta jugarlo en un móvil.
+  - En Madrid, Mike mata tan rápido que siguen viéndose pocos zombis a la vez (1–4). El objetivo del experto (15 a los 12 s) pediría zombis más resistentes; queda como propuesta.
+- **Pruebas:**
+  - Build, `npm test` 376/376 y Playwright 9/9.
+  - Auditoría con CPU ×4: Madrid 35 fps y Pekín 35 fps; la base, medida en la misma sesión, dio 31/31.
+  - Zombis eliminados en 30 s: de 39 a 72 en la primera prueba y 40 con el ajuste final en el simulador.
+  - Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM41.
+
+### MM42 · MIKE&MONEY · fase 2 del experto, parte 1: el suelo con la misma perspectiva que los personajes (20/12/2026)
+- **Petición:** la misma que MM41.
+- **Antes:** el suelo y la plaza se dibujaban como vistos desde arriba (círculos perfectos y ladrillos cuadrados), mientras los personajes, coches y casi todo el mobiliario se renderizan en Blender con cámara 3/4 de 28°. El experto lo señalaba como el principal freno de la elegancia: «parecen dos juegos pegados». Ya solo un objeto (`muralla`) seguía siendo vectorial.
+- **Cambio:** el suelo se aplasta en vertical (`FORE = 0,56`) como lo vería esa cámara: ladrillo, losas, aceras, asfalto, manchas del suelo y la textura de base. La plaza central, sus anillos, los remaches, el medallón de Pekín, las alcantarillas y los lotos son elipses. La placa del KM 0 se adapta. La colisión no cambia.
+- **Riesgos:** ninguno en el juego (solo dibujo). La plaza ocupa menos altura en pantalla.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 (35/35 fps) y sin ralentizar (58/57 fps, ambas ciudades vivas a los 42 s). Capturas. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM42.
+
+### MM43 · MIKE&MONEY · fase 4 del experto: los jefes se sienten jefes (20/12/2026)
+- **Petición:** «Vale pues dile al experto que te guíe para hacerla de 8 9 minimo».
+- **Antes:** el Tapón y la cabeza del Dragón medían en pantalla poco más que Mike (un 1,6 y un 1,1 de su altura), salían sin presentación, la barra del jefe era amarilla y mezclaba texto dentro, encima del jefe había otra barra pequeña, los avisos de ataque eran rojos con rayas y el paso a la mitad de vida no se notaba. Al morir el jefe final, la pantalla de victoria saltaba en el mismo instante.
+- **Cambio:**
+  - Jefes nuevos de Blender a 3,2 px por unidad (`bosses-3d-v4.webp`, 2048×2050, 207 KB) y dibujados mucho más grandes: el Tapón ocupa unas 3 alturas de Mike (hitbox 44 → 62), la cabeza del Dragón unas 2,5 (34 → 44), el cuerpo del Dragón con segmentos más grandes y más separados (cuerpo un 50 % más largo), y los jefes intermedios un 25 % más altos.
+  - Entrada de cine: durante 2,2 s la cámara va al jefe con franjas negras de 40 px y el juego a 0,35× de velocidad; el cartel muestra el nombre.
+  - Barra del jefe a todo el ancho, 12 px, un solo rojo #E8413C, partida en dos fases con una marca al 50 % y el nombre encima («· FASE 2» cuando toca). Se quita la barrita sobre el jefe.
+  - Fase 2 al 50 %: cartel «FASE 2 · ¡SE HA CABREADO!», destello rojo, temblor y su ataque llega antes.
+  - Un solo idioma de aviso: contorno #FF3B30 que se rellena al 35 % según carga (charcos del Dragón como elipses en perspectiva; la embestida del Tapón se llena de atrás hacia delante).
+  - Caída del jefe: cámara lenta 0,3× durante 600 ms, temblor de 8 px, destello blanco y 60 billetes. Con el jefe final la calle cae con él y la victoria espera 1,2 s para que se vea. Con movimiento reducido no hay cámara lenta ni temblor.
+- **No hecho (queda en la hoja de ruta):** el Tapón como atasco de 5 coches con grúa y el Dragón de 10 alturas; requieren otro diseño de jefe.
+- **Riesgos:** los jefes son algo más fáciles de alcanzar (hitbox mayor) y el Dragón ocupa más pantalla; la pelea final dura 1,2 s más.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, auditoría CPU ×4 comparada con la versión anterior en el mismo momento (33/30 fps frente a 24/35: dentro del ruido). Capturas de entrada, fase 2, jefes y barra. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM43.
+
+### MM44 · MIKE&MONEY · fase 3 del experto, parte 1: cada ciudad con su suelo (20/12/2026)
+- **Petición:** la misma que MM43.
+- **Antes:** Madrid y Pekín tenían casi el mismo suelo marrón rojizo oscuro; en una captura sin carteles no se sabía en qué ciudad estabas.
+- **Cambio:** el suelo abierto de cada ciudad se lleva a su color de pantalla, manteniendo su textura: Madrid adoquín de granito cálido (#B9A88E) y Pekín losa gris de hutong (#6E6A70). El rojo laca de Pekín se queda en aceras y plaza. Los colores se calculan contando con el velo malva que va encima, así que en pantalla salen como pidió el experto.
+- **Riesgos:** Madrid se ve bastante más claro y diurno; los bocadillos blancos destacan algo menos sobre el granito (siguen con borde de tinta).
+- **Pruebas:** build, `npm test` 376/376, Playwright de MIKE&MONEY 6/6. Capturas de las dos ciudades. Rendimiento sin cambio esperado (las texturas se preparan una vez por ciudad). Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM44.
+
+### MM45 · MIKE&MONEY · fase 5 del experto: HUD sin pastillas (20/12/2026)
+- **Petición:** la misma que MM43.
+- **Antes:** en partida, «← ARCADE» y «PAUSA» eran pastillas con texto; la vida era una barra rosa con «VIDA 100» escrito dentro; el reloj, los zombis y el dinero iban en pastillas con palabras («JEFE 4:56», «7 ZOMBIS», «0 €»).
+- **Cambio:** botones redondos de 44 px solo con icono (← y II / ▶; el nombre accesible sigue siendo «Salir de MIKE&MONEY», «PAUSA» y «SEGUIR»). Vida en #FF4D5E partida en 10 segmentos y sin texto (el lector de pantalla sigue leyendo su valor). Barra de experiencia de 6 px con borde. Contadores con icono propio (reloj, cabeza de zombi, billete) y número con borde de tinta, sin fondo. Fuera de la partida los botones siguen con texto.
+- **Riesgos:** quien no conozca el juego pierde las palabras «JEFE» y «ZOMBIS»; los iconos lo sustituyen.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, recorrido real de la interfaz (inicio, subida de nivel, partida a 30 s y pausa). Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM45.
+
+### MM46 · MIKE&MONEY · más multitud en Madrid (20/12/2026)
+- **Petición:** la misma que MM43 (punto 4 de la revisión del experto tras MM45).
+- **Antes:** en Madrid Mike mataba tan rápido que casi nunca había más de 4 zombis en pantalla.
+- **Cambio:** en Madrid los zombis tienen un 30 % más de vida (`hp` 1 → 1,3), y salen algo más al principio (1,6 → 1,75 por segundo) y al avanzar (0,6 → 0,7). Pekín sigue siendo más dura en todo.
+- **Riesgos:** Madrid es algo más difícil al principio.
+- **Pruebas:** `npm test` 376/376 (incluye que Pekín sea más dura y que la dificultad suba). Simulación: a los 60 s hay 44 zombis vivos frente a 20 antes. Partida automática en el navegador sin ralentizar: Madrid a 57 fps y viva a los 44 s. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM46.
+
+### MM47 · MIKE&MONEY · el mundo a escala (20/12/2026)
+- **Petición:** la misma que MM43 (punto 1 de la revisión del experto tras MM45).
+- **Antes:** las casas de Madrid tenían 3 plantas y las de Pekín 1-2; medían unas 1,5 alturas de Mike. Las farolas y los árboles apenas le sacaban media cabeza.
+- **Cambio:** se vuelven a renderizar en Blender: las corralas de Madrid tienen 5 plantas (unas 3 alturas de Mike), las casas de Pekín tienen 2-3, la farola de Madrid mide unas 2,6 alturas, el farolillo de Pekín es más alto y el árbol es 1,6 veces mayor. El suelo que ocupan (colisión) no cambia. Las casas se renderizan en una celda 1,5 veces mayor y se empaquetan en `props-3d-v8.webp`. La transparencia que deja ver a Mike detrás de un objeto se activa antes con los objetos altos.
+- **Riesgos:** los edificios tapan más calle por detrás (por eso se ajusta la transparencia); el atlas de objetos pasa de 1024×3103 a 1024×3572.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, partida automática sin ralentizar: 57/57 fps. Capturas en las dos ciudades. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM47.
+
+### MM48 · MIKE&MONEY · el protagonista según el experto (24/12/2026)
+- **Petición:** «Dile al experto que como haría al protagonista» y, tras su propuesta, «Si».
+- **Antes:** Mike solo miraba a izquierda o derecha (un giro en espejo) y de frente cuando estaba quieto; disparar o recibir un golpe no se notaba en su cuerpo; su figura era la de un chico con sudadera morada sin nada propio.
+- **Cambio:**
+  - 8 direcciones: nuevos renders de Blender sobre el modelo del usuario (de frente, diagonal, de lado, diagonal de espaldas y de espaldas, andando y en reposo; las otras tres son espejo). Camina mirando hacia donde va y, parado, se gira hacia donde lanza los billetes. Atlas `cast-3d-v9.webp` (1536×4830, 836 KB).
+  - Cabeza ×1,8 (antes ×1,5), gafas de sol más grandes con más brillo y una riñonera dorada grande a la cintura como objeto propio.
+  - Lenguaje corporal (solo dibujo): se inclina 120 ms hacia cada billete que lanza, retrocede con un destello rojo al recibir un golpe y da saltitos de cara a la cámara al ganar. Con movimiento reducido no hay inclinación ni saltos.
+- **No hecho:** un gesto real del brazo al lanzar y las animaciones de reposo con chulería (contar billetes, ajustarse las gafas), porque necesitan poses nuevas del esqueleto en Blender. Quedan como siguiente paso.
+- **Riesgos:** el atlas del reparto pasa de unos 500 KB a 836 KB.
+- **Pruebas:** build, `npm test` 376/376, Playwright 9/9, partida automática sin ralentizar (58/57 fps, 0 errores), capturas de las 8 direcciones. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM48.
+
+### MM49 · MIKE&MONEY · el jefe final ya no puede desaparecer (24/12/2026)
+- **Petición:** «Quiero que analices cada juego por separado… pruébalos y evalúa todo» (la revisión de todos los juegos encontró este fallo).
+- **Antes:** cada paso se borraba a cualquier enemigo a más de 2600 unidades de Mike, también a los jefes. Si el Tapón salía embistiendo lejos y Mike estaba en la otra punta, el jefe final desaparecía y la ciudad ya no se podía ganar (2 de 12 simulaciones de Madrid).
+- **Cambio:** los jefes (y el cuerpo del Dragón) nunca se borran por distancia; el resto de rezagados sí.
+- **Riesgos:** ninguno conocido; los jefes siempre persiguen a Mike.
+- **Pruebas:** test nuevo que pone al jefe final y a Mike en esquinas opuestas del mapa (falla sin el arreglo y pasa con él); `npm test` 377/377; build.
+- **Revertir:** deshacer el commit de MM49.
+
+### MM50 · MIKE&MONEY · aspecto rehecho: diorama 3D en tiempo real (25/12/2026)
+- **Petición:** «Me gustaría que lo rehicieras a nivel gráfico porque no me termina de gustar»; eligió «Diorama 3D iluminado» y pidió «rehaz el juego con opus 5.6 a nivel gráfico».
+- **Antes:** dibujos planos sacados de Blender sobre un lienzo 2D, con sombras pintadas.
+- **Cambio:**
+  - La ciudad se dibuja con three.js en tiempo real (`stage3d.ts`, `ground3d.ts`, `batch3d.ts`, `models3d.ts`): sol con sombras reales, luz de contorno, calzada hundida con bordillos y pasos de cebra, farolas encendidas y cámara de maqueta.
+  - 69 modelos en un solo archivo de 943 KB (`diorama-v1.bin`), generado por `scripts/mike-money-3d/export_diorama.py`.
+  - Mike modelado desde cero (pelo corto rizado, barba, gafas, camiseta morada, cadena y riñonera de oro) con reposo, andar, lanzar y celebrar. El .blend del propietario no se usa ni se incluye.
+  - Lo que tapa a Mike se vuelve transparente a su alrededor.
+  - Portada, miniaturas y retrato nuevos.
+  - El aspecto anterior queda en Ajustes como ARCADE RETRO. También entra solo si no hay WebGL, si falla la descarga o si el 3D va a menos de 20 fps en calidad baja.
+- **Sin cambios:** reglas, oleadas, armas, jefes y récords (`engine.ts`).
+- **Riesgos:** más carga gráfica (unas 100–110 llamadas y 110.000–425.000 triángulos por fotograma en calidad alta, sombras incluidas); baja de calidad sola en dos pasos. Descarga extra de 943 KB.
+- **Pruebas:** build, `npm test` 555/555 (ya con el último `main`), Playwright de MIKE&MONEY y `/test` 15/15, pruebas sin conexión 16/16 (el service worker acepta ahora el archivo `.bin` de los modelos), capturas de las dos ciudades y sus jefes. Código por fotograma: 2–2,5 ms en este servidor. **Los fps no se han podido medir** (aquí no hay tarjeta gráfica) y no se ha probado en un móvil físico.
+- **Revertir:** deshacer el commit de MM50, o elegir ARCADE RETRO en Ajustes.
+
+- **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
+- **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.
+- **G14 · 13/12/2026 · Vinyl Cut en motor 3D real (Three.js).** Petición: «se sigue viendo un poco cutre… llévalo más allá»; el propietario eligió la opción 2 (motor 3D). Estado: implementado en `claude/project-thread-ps90fd` (PR 153); `npm test`, build y Playwright de Groove; pendiente de prueba en el móvil (rendimiento real sin medir). Siguiente paso: si gusta, llevar Scratch Session al mismo motor.
+- **G15 · 13/12/2026 · Groove Ninja: vuelta a fondo (programada a las 11:00).** Petición: «continúa mejorando todo lo que veas posible… sin mergear». Hecho: destello de katana en cada corte 3D, vidas como cinco vinilos con X roja al perderlas, borde rojo breve al perder vida (y sacudida de cámara salvo efectos suaves), polvo cálido en la luz de la cabina (solo GPU) y, en Scratch, la marca que debías pulsar se pone roja y tiembla al fallar. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G16 · 14/12/2026 · Groove Ninja: resultado final en 3D.** Petición: el propietario eligió «Resultado final en 3D» entre las propuestas. Hecho: medalla como vinilo 3D de oro, plata o bronce que entra girando y sigue girando, con el texto debajo. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G17 · 15/12/2026 · Groove Ninja: Destrucción en el motor 3D.** Petición: «Me gusta, sigamos» tras el resultado 3D; se toma la siguiente propuesta pendiente. Hecho: discos, dorados, blindados y altavoces en 3D con roturas en dos mitades y esquirlas; armas, efectos y menú sin cambios. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G18 · 15/12/2026 · Groove Ninja: calidad automática y vista horizontal.** Petición: «Sigamos». Hecho: el 3D se aligera solo si el móvil va por debajo de 25 fps; resultado en horizontal sin solapes y plata más clara. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G19 · 15/12/2026 · Groove Ninja: revisión de un experto simulado.** Petición: «preséntalo ante un analista experto externo simulado». Hecho: textos de ayuda más grandes y con contorno, vidas más grandes, sin milisegundos en el juicio de Scratch, velo de pausa más oscuro y «SESIÓN COMPLETA» al acabar Destrucción. Propuestas mayores pendientes de aprobación (Destrucción sin neón, menos texto en Scratch). Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G20 · 15/12/2026 · Destrucción sin neón.** Petición: decisión «Sí, estilo cálido de Groove». Hecho: escenario recoloreado a ámbar y madera, fondo, temporizador, combo, marco de fiebre, popups y blindajes en tonos cálidos; Bláster ámbar, Cañón cobre y Rayo rojo. El menú (hilo de menús) no se ha tocado salvo su imagen. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G21 · 15/12/2026 · Groove Ninja: pulido final.** Petición: «Sigamos». Hecho: menos texto en Scratch, récord anterior en el resultado («¡NUEVO RÉCORD! · ANTES…», «¡PRIMER RÉCORD!» o lo que faltó) y columna derecha en horizontal sin hueco, con armas más grandes. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G22 · 15/12/2026 · Groove Ninja: revisión gráfica experta.** Petición: «Ha visto el agente experto la parte gráfica?» y «Si». Hecho: revisión solo gráfica con secuencias de fotogramas; las mitades se separan de golpe, destello de corte fino (antes velaba el disco), textos de puntuación en latón con «pop», PAUSAR en madera oscura sin flecha desbordada, marca Split en latón, resultado sin barra de modo, «MUDO». Propuestas mayores pendientes (estela, pausa de impacto, esquirlas curvas, HUD con menos tipografías). Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G23 · 15/12/2026 · Groove Ninja: impacto del corte y HUD.** Petición: «Haz esas dos que no has hecho». Hecho: estela ámbar/cobre/latón, micropausa visual de 45 ms en las piezas, temblor del tablero al cortar, esquirlas curvas de vinilo y papel de etiqueta que se van antes, dos tipografías, marcador en placa de latón y botones sin flechas de enlace (siguen para lectores de pantalla). La micropausa no para el reloj del juego para no desincronizar la música. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G24 · 15/12/2026 · Groove Ninja: últimos detalles gráficos.** Petición: «Sigamos». Hecho: flechas de Scratch en esmalte cálido (ámbar, ladrillo, crema, oliva) con canto de latón; juicios PERFECTO/BIEN en latón y crema; sin «TU SESIÓN» pegado a la medalla. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G25 · 15/12/2026 · Groove Ninja: discos sin solaparse y etiquetas discretas.** Petición: «Hazlo». Hecho: la pareja estrecha sale con 124 de separación (antes 96, los discos se montaban) y el acople rojo nace en el lado libre; las etiquetas pasan a plaquitas de latón y en los discos normales solo muestran el número del teclado. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G26 · 15/12/2026 · Groove Ninja: revisión de errores.** Petición: «Sigamos». Hecho (4 fallos reales corregidos): al volver de Destrucción, Vinyl Cut se quedaba sin discos visibles (el 3D se reconstruye ahora); en Scratch un trazo largo contaba como varios gestos y podía romper la racha (mismo sentido solo cuenta otra vez tras 200 ms); el límite de 12 marcas en el tablero recreaba mallas cada fotograma; en Destrucción con movimiento reducido el efecto del disparo (rayo, textos) no desaparecía. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G27 · 16/12/2026 · Groove Ninja: discos abombados.** Petición: «Se ve abombado» (captura de Vinyl Cut). Hecho: los discos 3D eran gruesos (canto 4,2 + bisel de 2 para radio 56), se inclinaban hasta 24° y la etiqueta tenía un brillo blanco en una esquina; parecían pastillas abombadas. Ahora el canto mide 1,6 con bisel mínimo, la inclinación máxima baja a unos 15° y la etiqueta es papel plano de un solo color. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G28 · 19/12/2026 · Groove Ninja: el tablero sigue abombado.** Petición: «Yo lo veo igual». Hecho: la causa principal era el fondo de madera `dojo-board.webp`: sus tablas se abrían en abanico (≈14 % más anchas abajo) y tenía foco central con esquinas oscuras, como una superficie curva. Nuevo `dojo-board-flat.webp` con las tablas rectas y la luz igualada; el viñeteado del tablero baja de b0 a 66 y empieza más lejos del centro. El viejo queda en el repo, fuera del precache. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G29 · 19/12/2026 · Groove Ninja: pasada visual con el tablero plano.** Petición: «Sigamos». Hecho: quitados los últimos colores neón de Groove (cartel EN ORDEN y marcas de secuencia lima → latón, luces de las fases 2 y 3 azul y rosa → ámbar y cobre, marco FEVER rosa → ámbar, píldora de CALENTAMIENTO lima → madera y latón); en Scratch los textos BIEN/PERFECTO ya no suben hasta tapar el nombre de la frase; los discos negros que reflejaban entera la luz del estudio y se veían blanquecinos ahora solo muestran un brillo suave (barniz 0,75 → 0,15, especular y reflejo bajados; los dorados no cambian). Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G30 · 20/12/2026 · Groove Ninja: vuelta a fondo con experto simulado.** Petición: «continua mejorando todo lo que veas posible… Exponlo ante el experto en videojuegos». Revisión: Claridad 6 · Feel 6 · Arte y VFX 5 · UI/HUD 4 · Coherencia 5 · Global 5,5 (informe en project files, `groove-ninja/revision-experta-2026-12-20.md`). Hecho sin cambiar reglas: discos casi sin bamboleo (inclinación fija −0,1 rad ± 0,04) y brillo anisótropo y barniz más bajos; luces frías del estudio a cálidas; colores de armas a ámbar, cobre y latón; aro de PERFECTO en latón; confeti de Scratch con el esmalte de cada flecha; luces del suelo de Scratch en ámbar; las marcas de Scratch siguen en el suelo entre frases; un solo juicio en Scratch (sin BIEN repetido) y textos de abajo solo en el calentamiento; «DESLIZA PARA CORTAR» se oculta tras 3 cortes; mitades con la rotura en gris cálido y más trozos de etiqueta; en el modo sin 3D las manchas de color pasan a esquirlas; Destrucción sin el BOOM que tapaba los puntos. Pendiente de aprobación: etiquetas en paleta cálida, partitura continua en Scratch, puntos por flecha, zona de corte hasta abajo, dirección de arte (miniatura, tipografía, horizontal ancho). Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G31 · 20/12/2026 · Groove Ninja: plan del experto para llegar a 8–9.** Petición: «Haz todo lo que dice el experto, pregúntale qué hacer para convertirlo en un juego de 8–9 como mínimo y hazlo. También el apartado gráfico». Plan en project files (`groove-ninja/plan-8-9-experto.md`). Hecho: etiquetas en mostaza, ladrillo, crema y oliva (3D, sprites y Destrucción) y panel sin restos rosa/lila; se corta hasta el borde inferior; cortes AL BEAT (±80 ms) valen ×1,5; Scratch puntúa cada flecha (100 PERFECTO, 50 BIEN) más un bonus de frase y la siguiente frase ya sube mientras acaba la actual; sonido de impacto en capas (crujido, golpe, zip) con tono que sube con el combo, campanita en PERFECTO/AL BEAT, acorde en multicorte, golpe de metales al subir multiplicador y aguja arrastrada al fallar; final DROP en los últimos 10 s (oleadas de 3, sin bafles, puntos ×2, sin perder vidas); resultado con cuenta animada, precisión, mejor combo, % AL BEAT o perfectos y el siguiente reto; tipografía única Anton (OFL, ya en el proyecto); franja de fase fina con marcas y las vidas arriba; plaquitas 1–4 solo si se usa teclado; rotura en zigzag y 24 esquirlas; marcador que rebota y puntos que vuelan hacia él; bombillas al beat en la fase 3 y el DROP. Medallas de Scratch recalibradas a 32.000 / 18.000 / 7.000 por la puntuación por flecha. No hecho: barra de energía en lugar de vidas en Scratch y ocultar el selector de armas durante la partida (las armas deben verse y se cambian jugando). Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G32 · 20/12/2026 · Groove Ninja: cuarta revisión del experto (7,5) y sus seis puntos.** Misma petición que G31. Hecho: texto de ayuda al día (AL BEAT, puntos por flecha, DROP); sonido también en los BIEN de Scratch; en el DROP de Scratch una flecha perdida o una secuencia caducada solo rompen la racha y la frase vale doble; los puntos vuelan al marcador real; resultado sin datos repetidos (Scratch muestra frases completas y el reto se oculta si hay récord); MULTICORTE ya no tapa el +N; vibración en móvil (toque corto por corte, más firme en PERFECTO/AL BEAT, doble en fallo; apagada con efectos suaves); AL BEAT ×1,5 solo en el ensayo de 120 BPM, porque los temas reales tienen un BPM aproximado (el resultado muestra dorados en su lugar); comprobado que el 3D y el tablero ocupan exactamente el mismo rectángulo en vertical y horizontal (sin desfase); mientras juegas, una sola franja: marcador, combo y tiempo en una fila con SALIR como ✕, armas compactas sin subtítulo (siguen visibles y se cambian jugando), unos 60 px más de tablero; 3D con sombra de contacto bajo cada disco y focos cálidos que se mueven con el pulso desde la fase 2 (más fuertes en el DROP); Destrucción con Anton, marco de madera y latón, temporizador de latón y cifras doradas, sin tocar la maqueta del ArcadeMenu. El rótulo BOOM de la pantalla LED es parte del fondo aprobado y se mantiene. Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar; pendiente de prueba en el móvil.
+- **G33 · 20/12/2026 · Groove Ninja: quinta revisión del experto (7,5 rozando 8).** Misma petición que G31. Hecho: en horizontal también SALIR como ✕ y armas sin subtítulo mientras juegas; el resultado oculta marcador, combo, FLOW y armas (los números están en la tarjeta) y el título sube con la medalla (¡SESIÓN DE ORO!, GRAN SESIÓN.); la medalla 3D brilla en su metal en lugar de verse marrón; MULTICORTE ×N +bonus es el único aviso del multicorte; FEVER ×4 se oculta en el DROP; la franja de ayuda de Scratch desaparece tras la primera frase; el bonus de frase ya no tapa el PREPÁRATE; sombra de contacto más pequeña y suave; DROP con tinte ámbar al pulso y rótulo DROP · ×2 más grande; aros de latón de Scratch más luminosos; Destrucción con botones de madera y latón, PUNTUACIÓN, «1 seguido» y el aviso de impacto en Anton. No hecho: agrandar el marco de Destrucción en vertical (lo limita el ancho del móvil y estirarlo deformaría el escenario aprobado) y sustituir la vibración en iPhone (Safari no la permite; pendiente de decidir tras probar en el móvil). Estado: en `claude/project-thread-ps90fd` (PR 153), sin fusionar.
+- **G34 · 24/12/2026 · Groove Ninja: el modo principal, rehecho en 3D.** Petición: «rehazme Groove ninja el modo principal», con LA FUGA de Jack como listón visual. Interpretación: modo principal = VINYL CUT. Hecho en `claude/project-thread-mr4nd9`: escena 3D a pantalla completa con la paleta de la portada aprobada (`src/arcade/groovenight/`), una noche de seis temas con dos jefes (EL RALLADO y EL MÁSTER DE ORO), mejora a elegir entre temas, la pista de baile como barra de vida, botón DROP y música sintetizada que gana capas con el multiplicador. El Vinyl Cut anterior sigue entero como **ARCADE RETRO** (mismas reglas y récords). Scratch Session y Destrucción no cambian. Récord local propio, sin DANZPOINTS. Pendiente: aprobación del propietario y prueba en móvil real (fluidez, tacto y sonido).
+
+### SE-AUDIT: revisión móvil del SEIS (2026-12-13)
+- **Petición:** "Sigamos": revisión a fondo en móvil (pantallas pequeñas, manos grandes, rendimiento).
+- **Hecho:**
+  - Cabecera a 360 y 320 px: lema oculto y botones más pequeños, sin desbordes.
+  - Manos de más de 12 cartas: se deslizan en horizontal, el solape se calcula según el número de cartas, la rotación se limita y se centra sola en la primera carta jugable. Auditoría con manos de 27 cartas a 360×640, 320×568, 844×390 y 390×844: 0 cartas jugables inalcanzables.
+  - Pantalla final desplazable para que no se corte; fiesta del SEIS y gallo ocultos al terminar.
+  - Limpieza del temporizador de pulsación larga al salir.
+  - Rendimiento con CPU ×4 en Chromium sin pantalla: p50 16,7 ms, p95 66–83 ms, sin regresión clara. No es un teléfono físico.
+- **Pruebas:** `npm test` 381/381, `npm run build` OK, Playwright SEIS 12/12.
+- **Pendiente:** probar en un móvil real (música, vibración, compartir).
+
+### SE-TOYS: últimas propuestas de la revisión (2026-12-13)
+- **Petición:** "Sigamos": terminar lo que quedaba del documento de revisión.
+- **Hecho:**
+  - Reloj de turno opcional (10 s) en pasa el móvil, `danz-seis-clock-v1`. Empieza cuando la persona ve sus cartas y se reinicia tras una pausa. Al acabarse: en juego roba, en el SEIS se lo calla (gallo) y en otras elecciones decide la IA. Avisa con un tic en los 3 últimos segundos.
+  - Grito del SEIS personalizable en ESTILO, `danz-seis-shout-v1`. Hay 6 frases, desbloqueadas por victorias, SEIS perfecto y logros. Sale en la fiesta del SEIS y en el botón de cantar.
+  - Juguetes en el tapete: vinilo con scratch, vaso que tintinea y bola de discoteca. Solo hacen sonido y animación, nunca tocan la partida. Se ocultan en pantallas de menos de 700 px de alto.
+  - Especiales holográficos: más o menos 1 de cada 6 especiales sale con brillo; es solo estético y cambia en cada partida.
+  - Nada de esto se aplica a la partida con premio ni a su repetición en el servidor.
+- **Pruebas:** `npm test` 382/382, build correcto, Playwright SEIS 12/12. Con un script de navegador se comprobó que el reloj pasa el turno al llegar a 0 (390×844, 360×740, 320×568).
+- **Pendiente:** probar sonidos y juguetes en un móvil real.
+
+### SE-LOBBY, SE-A11Y y SE-LEARN (2026-12-13)
+- **Petición:** «Haz las otras dos y después fusiona» (accesibilidad y tutorial jugable). El hilo de menús pidió además pasar el menú previo del SEIS al `ArcadeLobby` común (PR 155, ya en main).
+- **Menú:** el SEIS usa `ArcadeLobby`. La portada muestra JUGAR AHORA con la última configuración y el botón CAMBIAR abre un panel con los modos (Contra la IA, Pasa el móvil, Aprende con Yeppo, Reto del día) y todos los ajustes: rivales, nivel, premio, jugadores, parejas, reloj, reglas de casa, duración, estilo y logros. No se tocó `ArcadeMenu` ni la portada.
+- **Accesibilidad:**
+  - axe-core en el menú, el panel, la mesa, la pantalla de pasa el móvil y la mano: 0 fallos. Quedan comprobaciones de contraste sin resolver por los degradados, que se revisaron a ojo en las capturas.
+  - Texto mínimo de 11 a 12 px en rivales, estado y color de la mesa.
+  - Roles correctos en la mano y en los abanicos de cartas.
+  - El aviso del turno se anuncia al lector de pantalla.
+  - Foco visible en cartas y juguetes.
+  - Movimiento reducido también en los juguetes.
+  - El color de la mesa ya no tapa la guía en pantallas bajas.
+  - Los colores ya iban con forma propia (pip), así que no dependen solo del color.
+- **Aprende con Yeppo:** es una partida guiada contra 1 rival fácil con la mesa básica. Yeppo da 8 pistas según lo que pasa: jugar, confirmar, robar, especiales, cambio de color, turno del rival, dos cartas y el SEIS. Cada pista se retira al hacerla. Es el modo por defecto para quien no ha jugado nunca, y la presentación de diapositivas sigue en el botón «?».
+- **Pruebas:** `npm test` 382/382, build correcto, Playwright SEIS 12/12 y biblioteca ARCADANZ. Una partida guiada completa jugada por script terminó en victoria, con las 7 pistas vistas.
+
+### SE-VUELTA: vuelta a fondo programada (2026-12-13, 11:00, sin fusionar)
+- **Petición:** «continua mejorando todo lo que veas posible… déjame para aprobar las propuestas… sin mergear nada».
+- **Prueba de estrés:** 3.000 partidas automáticas (solitario, pasa el móvil y parejas, con todas las combinaciones de reglas de casa). Ninguna se bloquea, ninguna acción se rechaza y no se duplica ninguna carta. Se añade `tests/seis-fuzz.test.ts`, con 210 mesas en cada `npm test`.
+- **Hallazgo:** «Barra libre» no acortaba las partidas, las alargaba: la mediana pasaba de 49 a 97 turnos y algunas llegaban al tope de 500. Ahora roba como mucho 6 cartas (antes 12) y el texto dice «partidas más largas y más crueles». Con 6, la mediana es de 80 turnos. Pendiente de aprobación de la persona.
+- **Fallo corregido:** cuando un rival de la IA tenía que descartar, sus cartas se veían un instante en la zona de elección y tu mano desaparecía. Ahora solo se muestran cuando te toca a ti.
+- **Menú:** recuerda la última configuración (modo, rivales, nivel, premio, duración, jugadores, nombres y parejas) en `danz-seis-setup-v1`. «Aprende con Yeppo» no se recuerda.
+- **Final de partida:** botones REVANCHA (o «Revancha · misma gente» o «Repetir el reto») y CAMBIAR MESA. Si la revancha con premio no se puede preparar, vuelve al menú con el aviso.
+- **Estadísticas** en el panel (`danz-seis-stats-v1`): partidas, victorias y porcentaje, mejor racha, victoria más rápida, SEIS cantados, especiales jugadas, cartas robadas y mesas en pasa el móvil.
+- **Pulido:** las pantallas superpuestas quedan por encima de los juguetes, los bocadillos y la onda de color, y el botón principal de esas pantallas destaca en lima.
+- **Pruebas:** `npm test` 383/383, build correcto, Playwright SEIS y biblioteca 33/33. Una partida completa por script con revancha, sin errores en la consola.
+
+### CO-2: DANZ Collecta 2.0 (2026-12-19, rama `claude/project-thread-522408`, sin fusionar)
+- **Petición:** «En el danzcollecta está de locos… dale una vuelta, revisa los juegos similares del sector y sácame una batería de propuestas» y, tras ver las 16 propuestas, «Hazlas».
+- **Arena (motor):** siete pistas simétricas con mecánica propia (Pista principal, Almacén con cintas, Cabina DJ con anillo que cambia de sentido, Barra mojada que resbala, Taquillas que teletransportan, Backstage con puertas cada 4 s, Escenario con focos que caen tras aviso). Rotación por ronda o pista fija.
+- **Mejoras nuevas:** zapatillas, patada, guante (lanzar disco), mando (detonar) y la maldición «resaca» (mandos al revés, pies de plomo, se te caen los discos u onda corta), que se pasa al rival por contacto.
+- **Muerte súbita:** en los últimos 15 s la limpieza cierra la pista en espiral por parejas simétricas. **Revancha:** quien cae lanza discos desde la grada 10 s; si el otro cae, vuelve a pista (una vez por ronda).
+- **Reglas a medida:** rondas 1/3/5, 60/90/120 s, mejoras todas/clásicas/ninguna, muerte súbita y revancha. Las reglas clásicas siguen siendo el valor por defecto del motor; el menú propone las nuevas.
+- **Contra la máquina:** tres dificultades (Becario, Encargado, Jefe de sala). El bot planifica el resbalón, evita taquillas y puertas cerradas, ve venir el cierre, usa el mando y juega desde la grada.
+- **Turno de noche:** 20 noches en 5 locales con un jefe que empieza con mejoras; 3 estrellas por noche (ganar, sin perder ronda, cajas). **Reto diario:** pista, semilla y rival iguales todo el día; mejor tiempo local.
+- **Look:** seis personajes (Seguridad, Yeppo y cuatro nuevos dibujados por código: Camarera, DJ, Técnico de luces, Relaciones públicas), seis colores y tres bailes de victoria. **Editor:** pista propia con código para compartir (p. ej. `DZ-3-CF`).
+- **Sensación:** bucle de club sintetizado (Web Audio, sin archivos) que acelera con el cierre, efectos, rótulos flotantes, vibración de cámara al caer y zoom al ganador; estadísticas al final (discos, cajas, mejoras, cadena, vueltas desde la grada). Respeta movimiento reducido.
+- **Persecución:** cuatro mapas (Club, Ropero con cortinas, Cocina con puertas de vaivén, Parking con túnel), objetos (cono, pase VIP, foco) y la variante «Marrón caliente».
+- **Menú:** se conserva el lobby aprobado; se añaden los modos Turno de noche y Reto diario y las secciones Pista/Mapa, Reglas, Look y Mandos en «Modo y ajustes».
+- **No hecho:** 4 jugadores (en un móvil con un jugador en cada extremo no caben cuatro mandos; necesita tablet o mandos físicos) y la voz de presentador (se usan rótulos en pantalla). Quedan en `BANCO_DE_IDEAS.md`.
+- **Pruebas:** `npm test` (incluye 14 nuevas de pistas y 6 de mapas de Persecución), build correcto y Playwright de Collecta, biblioteca y solitario en móvil, tablet y escritorio. Sin prueba en dispositivo físico ni medición de FPS real.
+- **Variedad de mapas (19/12, «Los mapas son TODOS el mismo no? Dale variedad»):** cada pista tiene ya su propio plano en vez de la rejilla de altavoces común: Almacén con estanterías largas, Cabina con pista abierta y mesa de DJ alargada, Barra con una barra que parte el local y mesas altas, Taquillas con pasillos de taquillas, Backstage con muros y puertas, Escenario con torres de truss en diagonal. La Pista principal conserva la rejilla original. Cada una tiene suelo, muro exterior, piezas fijas y cajas rompibles propias (cajas de cartón, cajas de cerveza, bolsas de deporte, amplis). Todos los planos son simétricos, conectados y dejan libres las salidas. El editor de pista propia elige plano y el código lo incluye (`DZ-3-CF-4`; los códigos antiguos cargan la pista principal). Persecución: cada mapa tiene su suelo (moqueta, azulejo de cocina, asfalto con plazas pintadas) y sus rótulos.
+- **Crew ajustada a los planos:** no espera encima de cintas ni del anillo, calcula el tiempo real del resbalón y no suelta discos a mitad de resbalón. En simulación (40 partidas por pista contra un rival quieto) no muere por sus propios discos en seis pistas y 3 de 40 en Escenario. Objetivos de cajas de Almacén y Backstage en la campaña bajados para que sigan siendo alcanzables.
+- **Revisión a fondo (20/12, «continúa mejorando todo lo que veas posible»):** cada disco marca en su color las casillas que alcanzará durante sus últimos 0,7 s (no en discos de mando ni en discos deslizando); vibración corta en Android al caer, coger mejora, volver de la grada y en Persecución al pillar (se puede quitar en Reglas; nunca con movimiento reducido); un ritmo distinto por pista y por mapa (tempo, bajo, melodía y charles); botón para compartir el resultado del reto diario (hoja del sistema o copiar); el suelo, muros y piezas fijas se dibujan una vez por ronda y solo se redibujan cajas y vallas al cambiar, para ir más ligero en móviles lentos. Propuestas que necesitan aprobación en el documento de revisión enlazado en el hilo.
+- **Propuestas aprobadas («Sigamos», 20/12):** desbloqueables con estrellas de la campaña (Limpieza 15★, El Promotor 40★, colores Plata 5★ y Oro 25★, bailes Palmas 10★ y Paso lunar 30★; todo lo anterior sigue libre); ayuda de la casa opcional tras 3 derrotas en una noche (3 discos y zapatillas para P1, sin quitar estrellas); veto de una pista por jugador en la rotación del duelo; Persecución al mejor de 3, donde quien pierde una ronda recarga el sprint en 1,8 s en vez de 3 s (versión sencilla de «mejora entre rondas», sin pantalla de elección); Primera noche guiada en 5 pasos (moverse, soltar disco, apartarse, coger mejora, ganar) con la crew quieta hasta el último paso y ronda de 120 s. Pendiente de decisión: clasificación entre amigos (necesita Supabase) y 4 jugadores en tablet.
+- **Hasta 4 en pista («Adelante», 20/12):** el motor de Arena admite 2, 3 o 4 jugadores (salidas en las cuatro esquinas; si dos van a la misma casilla, ninguno entra; la maldición pasa entre cualquier pareja; la revancha solo existe a dos; con 3 o más gana el último en pie o, al acabar el tiempo, el que más ha cobrado). En Reglas → «Jugadores en pista» se añade 1 o 2 de la crew (Crew 3 cian, Crew 4 naranja) que juegan con el bot. Los mandos humanos siguen siendo P1 y P2; 4 humanos a la vez en tablet no está hecho. Funciona también en móvil. Probado: npm test 463/463, build y Playwright de Collecta 93/93; captura en tablet sin errores. Sin prueba en dispositivo físico.
+- **Clasificación entre amigos (aprobada «Sí, aplícala», 20/12):** en Reto diario → HOY aparece «Crews»: escribes un alias, aceptas el aviso y creas una crew (código de 6 letras) o entras con el de un amigo. La tabla muestra el mejor reto ganado de hoy de cada miembro (tiempo, estrellas, intentos). Solo se sube un reto ganado y solo si estás en una crew. Servidor: `supabase/migrations/20261220120000_collecta_daily_crews.sql` (tablas en danz_private sin acceso directo, funciones para miembros con cuenta; 20 por crew, 5 crews por persona, 3 creadas; resultados borrados a los 8 días; crews vacías o sin actividad 60 días se borran). Estado de la aplicación en Supabase: ver PR. Probado: npm test 466/466, build y Playwright (crews en móvil, tablet y escritorio; solitario y biblioteca 36/36). Sin prueba con cuentas reales.
+
+### CO-3D: DANZ Collecta en 3D (2026-12-24, rama `claude/project-thread-522408`, sin fusionar)
+
+- **Antes:** pista 2D que en vertical ocupaba cerca de un tercio de la pantalla, personajes muy pequeños y Persecución casi vacía.
+- **Ahora:** Arena, solitario y Persecución se dibujan en 3D con el estilo de la portada (tinta negra, luz de club). En vertical la pista se gira y llena el hueco entre los mandos; en solitario la cámara sigue a P1; en Persecución encuadra a los dos. Las 7 pistas y los 4 mapas tienen suelo, piezas, cajas y luces propias, con público y escenario.
+- **Sin cambios:** portada, modos, rutas, reglas, colisiones y mandos opuestos. Al girarse la pista, cada mando sigue la vista de su jugador (mismo reparto que ya se usaba en apaisado).
+- **Respaldo:** sin WebGL, o si se pierde el contexto gráfico, se abre la pista 2D anterior, que se conserva. Cada versión se descarga solo si hace falta.
+- **Código:** `src/arcade/collecta3d/`, `arena/loadStage.ts`, `chase/loadStage.ts`, `arena/looks.ts`.
+- **Comprobado en navegador:** lógica 542/542, Collecta 87/87 (escritorio, tableta y móvil emulados), sin conexión 4/4.
+- **Por comprobar:** fluidez, temperatura y lectura en móviles físicos. Marcador de crews: la migración de Supabase sigue sin aplicar.
+- **Tras la revisión por especialidades (24/12):** personajes 3D en LOOK y en la ficha de partida (el ganador celebra), miniaturas de modos sacadas del juego 3D y ajuste «Imagen del juego: 3D / ARCADE RETRO» (la pista 2D anterior; mismas reglas).
+- **Corregido:** en 9 de 60 retos diarios no había cajas suficientes para la tercera estrella sin perder ronda. La meta depende ahora de la pista y Almacén pasa de 4 a 8 cajas (cambia su trazado también en campaña). La ayuda dice las rondas reales de la partida y ya no repite el título.
+- **Jefes de Turno de noche (24/12):** cinco cuerpos 3D, entrada con primer plano y un truco propio cada uno, siempre con 1,3 s de aviso en el suelo: Paco (catenaria), La Carretillera (barre tu fila), El Barman (copas que invierten los mandos), La Road Manager (dos discos a tu lado) y El Promotor (todos). También en arcade retro, con dibujo plano. Código en `arena/boss.ts`.
+- **Corregido con los jefes:** la crew difícil se dejaba encerrar en Almacén en la primera jugada; y la noche elegida podía perderse al abrir la partida, que empezaba como partida libre.
+- **Comprobado:** lógica 551/551 y Collecta 96/96 en navegador emulado. La dificultad solo se ha medido con máquinas, no con personas.
+- **Finales de ronda (25/12, pedido por el propietario):** tras un empate llega una ronda de oro de 25 s, sin cajas ni revancha y con la limpieza desde los 10 s (se puede quitar en Reglas); la cámara 3D se cierra con cada anillo de limpieza; y la última caída se repite a cámara lenta con botón SALTAR (no sale con movimiento reducido ni en arcade retro). Código en `arena/replay.ts` y `goldenRound` del motor.
+- **Comprobado (25/12):** lógica 558/558 y Collecta 99/99 en navegador emulado. En simulación la ronda de oro se resuelve casi siempre; en Cabina DJ empató la mitad entre máquinas y se repetiría.
+- **Persecución contra la máquina (25/12, decisión del coordinador del proyecto, pendiente de que el propietario la pruebe):** en MAPA se elige rival: otra persona o la máquina (Becario, Encargado, Jefe de sala). Solo mando de P1. La máquina respeta las mismas velocidades, no ve a quien lleva el pase VIP y espera un momento tras recibir la factura. Código en `chase/bot.ts`.
+- **Regla del tiempo en PASA EL MARRÓN (25/12, decisión del coordinador, pendiente del propietario):** en duelo y contra la máquina gana quien menos tiempo lleve la factura en 60 s. Por capturas la diferencia nunca pasaba de un punto, porque los papeles se turnan. Quien empieza persiguiendo parte con desventaja; ese papel cambia en cada partida. MARRÓN CALIENTE no cambia.
+- **Comprobado (25/12):** lógica 564/564 y navegador emulado 108/108. La dificultad está medida con una persona simulada, no con personas.
+- **Vista previa de pistas (2026-12-25, sin fusionar):** al elegir pista de Arena o mapa de Persecución, una ventana fija sobre la lista enseña esa pista en 3D con el mismo escenario de la partida. También sale en las noches, en el reto diario y en la pista propia; la rotación va pasando sus pistas. Se descarga al verla, dibuja a 25 fps como máximo, se queda en imagen fija con movimiento reducido, sin GPU o si los fotogramas llegan tarde, y se libera al cerrar el panel. En arcade retro o sin WebGL queda una imagen de la pista. Pendiente: probarla en móvil físico. Para volver atrás basta revertir el PR.
+- **Menús nuevos (2026-12-25, elegido por el usuario, sin fusionar):** la entrada pregunta «¿Quién juega?» (YO o DOS) y ofrece seguir donde lo dejaste. Después, una pantalla para el modo y otra para la pista. Las pistas y los mapas se deslizan en un carrusel con la vista 3D en grande. Las reglas se eligen en RÁPIDA, NORMAL o A MI GUSTO, y las siete reglas sueltas quedan dentro de esta última. Sonido, vibración, mandos e imagen 3D o retro pasan a un botón de Ajustes. Antes era una hoja única de 3,8 pantallas. No cambian la portada, las reglas, los mandos ni lo guardado. El menú de los demás juegos solo comparte dos funciones extraídas de `ArcadeLobby` (`menuSurface.ts`), sin cambio de comportamiento.
+
+## DANZPORTER ronda 16, 20/12
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| K30 | Obstáculos 3D invisibles (fallo de PR 152) | Corregido en la rama `claude/project-thread-pvrvjy`, pendiente de aprobar y mergear. |
+| K31 | ONDA, rebufo, calado, chispas por nivel | Implementado y probado en navegador; falta prueba en móvil. |
+| K32 | RETO DEL DÍA, resumen de carrera, vibración | Implementado y probado en navegador; vibración sin probar en Android real. |
+
+
+## DANZPORTER v10: pantalla completa y derrape, 24/12
+
+Rama `claude/project-thread-bx5zzi`, pendiente de que el propietario la pruebe en el móvil y la apruebe. No está en producción.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| K33 | Carrera a pantalla completa con los mandos encima (un jugador, 3D o primera persona) | Implementado y probado en navegador a 390×844, 844×390 y 320×568. DUELO y PISTA COMPLETA conservan el tablero enmarcado. Falta probar en teléfono físico. |
+| K34 | Vista trasera (PERSECUCIÓN) por defecto | Implementado. Las preferencias guardadas con RALLY ISOMÉTRICA pasan una sola vez a PERSECUCIÓN; si después se elige RALLY, se respeta. Para revertir: `camera` en `preferences.ts`. |
+| K35 | Derrape que compense | Implementado. Girar fuerte sin derrapar resta velocidad (`TYRE_SCRUB`), el derrape se bloquea a un lado y al soltar empuja. Rivales de Crew Race más rápidos (`CREW_PACE.race`); la carrera por copas mantiene su escala. |
+| K36 | Cruces de LA CUESTA y EL OCHO: el kart desaparecía bajo la pista de arriba | Corregido: el talud de LA CUESTA se abre como un puente y el tablero se recorta mientras pasas por debajo. |
+
+- **Medido con pilotos simulados** (misma línea por el centro, sin objetos): antes, sin derrapar se ganaban 10 de 14 Crew Race (7 circuitos, dos sentidos). Ahora 2 de 14 sin derrapar y 11 de 14 derrapando. Un piloto perfecto simulado no es una persona: la dificultad hay que confirmarla jugando.
+- **Marcas:** no se borran récords, fantasmas ni reto del día. Con la física nueva cambian los tiempos, y las medallas se calculan contra LA CREW con la misma física.
+- **Gráficos:** cielo de día y atardecer, asfalto más claro, partículas redondas a la altura de la pista, arcos y carteles por encima de la cámara, rivales translúcidos cuando tapan tu kart. Con movimiento reducido no hay inercia, sacudida ni zoom de cámara.
+- **Sin probar:** teléfono físico, FPS y multitáctil real.
+
+## DANZPORTER v11: sello de club, 24/12
+
+Segunda ronda en la misma rama y el mismo PR 171, pedida tras ver LA FUGA («el juego debe verse así»). Pendiente de prueba en móvil y aprobación.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| K37 | Mismo aspecto 3D que LA FUGA y DANZ Collecta | Implementado en `look3d.ts`: luz de cómic en tres pasos, contorno de tinta, borde crema en los karts, raíl de neón, pista de baldosas que late a 127 BPM y horizonte propio por circuito. Público con las caras recortadas de la crew. |
+| K38 | NOCHE DE CLUB por defecto | Implementado. DÍA guardado de antes pasa una sola vez a la noche; si después se elige DÍA, se respeta. Para revertir: `venue` en `preferences.ts`. |
+| K39 | VINILOS en Crew Race y DUELO | Implementado. +0,6 % de velocidad punta cada uno, máximo 10; un golpe fuerte, un charco o una onda tiran 3. Se apagan con OBJETOS. No existen en CONTRARRELOJ ni en MODO CARRERA, así que las marcas no cambian. |
+| K40 | Presentación de salida y turbo con palabra | Implementado: la cámara gira desde la cara del piloto durante la cuenta atrás. Con movimiento reducido no gira. |
+| K41 | Modo retro dentro del juego | El dibujo 2D que ya existía se ofrece como RETRO 2D en AJUSTES > Gráficos. |
+
+- **Balance simulado** con vinilos: 1 de 14 Crew Race sin derrapar y 11 de 14 derrapando.
+- **Coste por fotograma** en dos escenas (muelle y vinilo): llamadas de dibujo parecidas (de 366-581 a 409-520) y cerca del doble de triángulos (unos 300.000). FPS en teléfono real sin medir.
+
+**Panel de expertos simulado: sugerencias para después, sin hacer y sin decidir**
+
+- **Arte:** llevar el sello de club al menú, el garaje y la pantalla de resultados, que siguen con el aspecto anterior; podio 3D al terminar.
+- **Personajes:** la crew como pilotos seleccionables, con sus caras, en lugar del casco liso.
+- **Diseño de juego:** atajos con riesgo en cada circuito y un reto semanal con el mismo circuito para todos.
+- **Rendimiento:** medir FPS en dos o tres teléfonos reales antes de añadir más detalle.
+- **Comunidad:** carrera en línea contra fantasmas de otros socios y, si se aprueba, DANZPOINTS con validación en servidor.
+
+## LA QUE HAS LIAO, JACK · LA FUGA, 24/12
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| J20 | Revolución de Jack, gráfica y jugable (petición del 24/12) | Modo nuevo **LA FUGA** implementado, probado en navegador y aprobado para fusionar el 25/12. |
+| J21 | Todo el juego con el aspecto 3D de LA FUGA (petición del 24/12, tarde) | Clásico, Laberinto, Reto del día y partidas de competición se dibujan en 3D (`JackBoard.tsx`, `board.ts`); reglas de `src/snake.ts` sin cambios. |
+| J22 | Clasificación online de LA FUGA | Propuesta, sin hacer. Hoy el récord es local y no da DANZPOINTS. |
+| J23 | Modo arcade retro | **ARCADE RETRO**: el Clásico en 2D con monitor de tubo; mismas reglas y mismo récord. El 2D también es el respaldo si no hay WebGL. |
+| J24 | DANZ-APP-3: error al volver de segundo plano | Corregido: si el móvil pierde el contexto gráfico, la partida queda en pausa y la escena se reconstruye. |
+
+- **LA FUGA:** ocho salas en 3D (Three.js). Se recoge a la crew, se enchufa en cada equipo y cada uno enciende la sala y añade una capa de música sintetizada. El técnico de la portada tira de la cola; rodearlo con el cable lo enreda. Objetos: cerezas (sobrecarga), cinta, birra e imán. Eventos: apagón, tanda de crew y cubatas al suelo. Tres fusibles.
+- **Código:** reglas puras y con semilla en `src/arcade/jack/engine.ts`, salas en `rooms.ts`, escena en `stage3d.ts`, sonido en `audio.ts`. La cabeza del técnico (`public/arcade/jack/tecnico-head.webp`) es un recorte sin retocar de la portada aprobada, que no cambia.
+- **Modo por defecto:** LA FUGA; se recuerda el último elegido (`danz-jack-mode-v1`).
+- **Hugging Face y Context7:** no se consultaron; no se generó ninguna imagen ni audio con modelos.
+
+### Jack visto por expertos (24/12): propuestas sin hacer, por prioridad
+
+Revisión hecha por Claude con la mirada de cada oficio; no hay opiniones de personas externas.
+
+1. **Diseño de juego · FUGA DEL DÍA:** la misma semilla para todos cada día. El motor ya funciona con semilla.
+2. **Competición · clasificación online de LA FUGA:** grabar los giros y repetir la partida en el servidor, como el Clásico. Necesita cambios en Supabase y decidir si da DANZPOINTS.
+3. **Progresión · jacks y cables desbloqueables** por enredar al técnico o encender salas.
+4. **Diseño de niveles · jefe final** en la sala 8: el técnico con carrete, tres enredos para vencerlo.
+5. **Difusión · vídeo corto** del momento «¡La que has liao!» para compartir.
+6. **Accesibilidad · modo tranquilo:** más lento y con cinco fusibles, sin contar para el récord.
+7. **Sonido · voces de la crew** al recogerlos; hacen falta grabaciones propias.
+
+## DROP DEFENSE · tablero 3D, nivel 4 y AFTER HOURS, 24/12
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| DD30 | Rehacer DROP DEFENSE con el aspecto 3D de LA FUGA (petición del 24/12) | Implementado y probado en navegador; pendiente de prueba en móvil físico y aprobación. |
+| DD31 | Conservar lo anterior como modo arcade retro | El tablero de sprites sigue entero: **ARCADE RETRO**, en CAMBIAR y en la pausa. |
+| DD32 | Nivel 4 y noche sin fin | **CABEZA DE CARTEL** (nivel 4, pide 6 defensas en pista) y **AFTER HOURS** al salvar una noche. |
+
+- **Código:** modelos en `src/arcade/drop/models3d.ts`, escena en `stage3d.ts`, capa táctil en `Board3D.tsx`. Las reglas siguen en `engine.ts`; noches, estrellas y récords no cambian.
+- **Iconos y portada del menú:** `public/arcade/drop/3d/`, generados con `scripts/drop-art/icons3d.mjs` desde los mismos modelos.
+- **Equilibrio simulado:** dos torres pierden EL CLUB y LA NAVE aunque se mejoren todo lo posible; el AFTER acaba entre las oleadas 11 y 22 según noche y defensa.
+- **Sin WebGL** se abre solo el tablero retro.
+- **Hugging Face:** no se consultó; no se generó ninguna imagen con modelos.
+
+## DESTRUCCIÓN en 3D · LA NOCHE, 24/12/2026
+
+Petición del propietario: rehacer los juegos que admitan una revolución real, con el aspecto 3D de LA FUGA y, si acaso, lo anterior como modo arcade retro.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| DX-01 | LA NOCHE: Destrucción en 3D y primera persona, 8 salas con oleadas, 4 vidas, dos jefes (LA GRAMOLA y DJ BUCLE) y un arma por sala | Aprobado por el propietario el 25/12 (PR 174). Falta anotar cómo va en móvil real. |
+| DX-02 | ARCADE RETRO: el juego anterior, sin cambios, como segundo modo del menú | Implementado; conserva su récord. |
+| DX-03 | Medallas por sala y récord exigente | Implementado, solo en este navegador. Sin DANZPOINTS ni clasificación online. |
+
+- **Código:** `src/arcade/destruction/`. `rooms.ts` tiene armas, enemigos, salas y medallas; `engine.ts`, las reglas (puras y con semilla); `stage3d.ts`, `actors3d.ts`, `arsenal3d.ts` y `kit3d.ts` dibujan; `audio.ts` sintetiza música y efectos; `DestructionNight.tsx` es la partida y `DestructionHub.tsx`, el menú.
+- **Récord:** solo cuenta si se empieza en la sala 1. Los casetes atacan a los 15 s y los jefes dejan de dar puntos a los 2 min para que no se pueda alargar una pelea y sumar sin fin.
+- **Dificultad:** ajustada con jugadores simulados, no con personas. Puede necesitar retoques.
+- **Sin probar:** móvil real, fluidez, sonido y vibración. El navegador de pruebas no tiene tarjeta gráfica.
+- **Fuentes externas:** no se consultaron Hugging Face ni Context7.
+
+## DANZPORTER v12: el sello de club fuera de la pista, 25/12
+
+Primera sugerencia del panel de expertos, pedida con «Sigamos» al aprobar v11. Pendiente de prueba en móvil y aprobación.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| K42 | Menú, garaje, taller y ajustes con el aspecto de la carrera | Implementado solo con estilos bajo `.kart-game`: los menús de los demás juegos no cambian. Se conserva la portada aprobada. |
+| K43 | Podio 3D al terminar | Implementado en `KartPodium3D.tsx`: los tres primeros con su kart real, la crew detrás y confeti. En RETRO 2D o sin 3D se ve el podio plano. Con movimiento reducido es una imagen fija. |
+| K44 | Resultado claro | El titular dice «¡HAS GANADO!» o tu puesto («2.º DE 4»); en DUELO, quién gana. |
+
+## Limpieza de la app (AP01), 25/12/2026
+
+Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propietario el 25/12 («Adelante. Me gusta mucho»).
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| AP01 | Fallos a la vista: textos internos, recuento y numeración de la biblioteca, portadas que faltaban, fecha pasada en DANZPOINTS, título repetido en la tarjeta ARCADANZ, tarjetas estrechas en `/test`, Fotos sin título | Implementado. La tarjeta de TEKNO K.O. usa los luchadores del juego como arte provisional: falta su portada aprobada. |
+| AP02 | «Instalar» y el estado sin conexión pasan a TÚ; el aviso de sin Internet y el de versión nueva siguen en todas las secciones | Implementado. |
+| AP03 | En móvil, un solo botón flotante: el Hilo DANZ espera en la cabecera hasta que suena | Implementado. El menú y el arrastre de Yeppo siguen en la PR 161, sin tocar. |
+| AP04 | Aviso con «Volver» si una pantalla falla | Implementado en `src/ui/ErrorBoundary.tsx`; el error se sigue enviando a Sentry. |
+| AP05 | Bocetos de Inicio y Arcade con el aspecto de LA FUGA | Rechazados por el propietario el 25/12: la app debe ser más seria y el 3D se queda dentro de los juegos. Sustituidos por AP07. |
+| AP06 | MIKE&MONEY en la biblioteca | Al entrar el PR 148, el contador pasa a 10 (11 con ¿Y LAS LLAVES?) y su tarjeta usa una escena del propio juego como arte provisional, sin portada aprobada. |
+| AP07 | Versión seria de Inicio y Arcade, aprobada en imagen el 25/12 | Implementada: Inicio con retrato, próxima noche, música, Fotos, Pasaporte, DANZFLOR y Arcade; biblioteca con un destacado y lista; barra inferior sobria. En móvil, Yeppo espera al final de la página. |
+| AP08 | Mismo estilo en Noches, Música, Tú, Fotos, DANZPOINTS, DANZFLOR y Tu cuenta, aprobado en imagen el 25/12 | Implementado. El pasaporte conserva su título dorado. Sin probar en móvil físico. |
+
+## BUTANO — plataformas de escaleras y saltos (BU01), 24/12/2026, rama `feature/butano-prueba-jugable`
+- **Petición:** «Haz un juego de este estilo [el de MONTAJE] y usa este que te doy de prota. El de gris», con dos fotos.
+- **Estado:** implementado y probado en navegador, hasta el 25/12 solo en `/test`; ver «Entrada en la biblioteca». Independiente de MONTAJE (MO01, PR 166).
+- **Fotos:** no se han subido al repositorio ni a ningún servicio de imagen. El protagonista es un dibujo propio (`src/arcade/butano/sprites.ts` y la portada).
+- **Juego:** son las siete, no lleva llaves y el butanero reparte a lo bruto. Tres pantallas, cada una con su idea:
+  1. LA FACHADA: cornisas torcidas, bombonas que ruedan y silban antes de bajar por una escalera, toldos que te lanzan al piso de arriba y se rompen.
+  2. EL PATIO: tendederos que se mueven, la vecina apunta con la zapatilla a un círculo, gato, macetas.
+  3. LA AZOTEA: cuatro llaves repartidas, colchones, bombonas a saltos y una puerta con candado.
+- **Reglas:** 3 corazones con dos segundos de margen tras cada golpe y uno de vuelta al superar pantalla; barra de SUEÑO; fuente de agua (6,5 s imparable); CUERNOS (se carga saltando y barre lo cercano); 3 estrellas por pantalla; vueltas más rápidas; reto del día con semilla por fecha.
+- **Técnica:** motor puro y determinista a 120 Hz, Canvas 2D sin dependencias nuevas, decorado precalculado y poses estampadas, música y efectos sintetizados con interruptor. Teclado y táctil, pausa al ocultar, perder foco o girar; movimiento reducido sin temblor, hojas ni destellos fuertes.
+- **Pruebas:** `npm run build` y `npm test` 522/522 (18 nuevas, con un piloto automático que se pasa las tres pantallas). Playwright `butano` en 8 tamaños (320×568 a 1280×900, vertical y horizontal); `test-lab`, `arcade-library` y `pinball` correctos. Dos dedos a la vez comprobados con eventos táctiles emulados. Con CPU ×4, mismos tiempos por fotograma que DANZ PINBALL (mediana 16,7 ms, GPU por software). **Sin teléfono físico, FPS reales ni escucha del sonido en un dispositivo.**
+- **Segunda petición (25/12):** «Quiero gráficos más estilo donkey Kong y estética del rollo. Llamémosle WiTzMi». El protagonista acepta salir, según el propietario. En código y documentos se usa solo el apodo.
+- **Cambio del 25/12:** arte rehecho en píxel propio sobre un tablero de 180×282 ampliado sin suavizar: fondo negro, pocos colores, sprites escritos a mano (`sprites.ts`), tres decorados (`scenery.ts`), marcador y mandos de mueble recreativo, tipografía Press Start 2P (SIL OFL 1.1, autoalojada), música y efectos de chip, efecto de tele antigua con interruptor y portada nueva. Es el género y la época, no una copia: personajes, paletas y pantallas son propios. Motor, niveles, dificultad y récords no cambian. La versión lisa queda en el banco de ideas.
+- **Pruebas del 25/12:** `npm run build` y `npm test` 524/524 (2 nuevas para los sprites). Playwright `butano` 16/16 en 8 tamaños (320×568 a 1280×900, vertical y horizontal); `test-lab`, `arcade-library` y `pinball` correctos. Dos dedos a la vez comprobados con eventos táctiles emulados. Con CPU ×4, mediana 16,7 ms por fotograma, igual o mejor que DANZ PINBALL. Nivel de sonido medido por software, sin saturación. **Sin teléfono físico, FPS reales ni escucha en un dispositivo.**
+- **Entrada en la biblioteca (25/12):** «Metelo pero no la portada ni el nombre, eso lo decidiremos ahora». El juego entra en la biblioteca y en `main` con ficha sin portada (`src/arcade/butano/title.ts`). El menú usa de fondo el decorado vacío del propio juego (`escenario-v1.webp`), que no es una portada. La portada en píxel sale de `public/`: queda en el commit `07ee0f7`. Dirección `?seccion=arcade&juego=witzmi`; `juego=butano` sigue abriendo. BUTANO queda solo como nombre interno del código.
+- **Nombre (25/12):** el propietario elige «¿Y LAS LLAVES?» y aprueba la portada nueva (`portada-y-las-llaves-v1.webp`), puesta en la biblioteca, el menú y `/test`.
+- **Pendiente de decidir:** dificultad tras jugarlo en un teléfono.
+
+## Bolos de DANZ Studio en Noches (25/12/2026)
+
+- **Petición:** «cuando los chavales pongan una fecha de un bolo en el calendario de la app paralela o de Google, se genere en eventos». El propietario elige que un administrador dé el visto bueno en DANZ Studio.
+- **Implementado y activado (25/12):** el propietario responde «Sí, actívalo y fusiona». Función `studio-nights`, migración `20261225140000_danz_studio_nights.sql` y «Hora por confirmar» en la agenda. Contrato en `supabase/functions/studio-nights/README.md`; la otra mitad está en `danz-studio` (D090).
+- **Comprobado:** la migración y la función están en Supabase y el envío entre los dos proyectos responde bien con la lista vacía.
+- **Pendiente:** probarlo con un bolo real y en un teléfono, e instalar la parte de Google en la cuenta del sello (`docs/CALENDARIO.md` de `danz-studio`).

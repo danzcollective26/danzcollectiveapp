@@ -32,12 +32,16 @@ test('Arena is reachable from /test and the library, with its own local duel', a
 })
 
 test('keyboard movement, live timer, self-elimination and next round work end to end', async ({ page }) => {
+  // Classic rules: without revenge from the stands, falling to your own disc ends the round at once.
+  await page.addInitScript(() => localStorage.setItem('danz-collecta-prefs-v1', JSON.stringify({ rules: { stage: 'club', wins: 3, roundMs: 60000, suddenDeath: false, revenge: false, powerups: 'classic' }, botLevel: 'normal' })))
   await start(page)
   await page.keyboard.down('d')
   await expect.poll(() => page.locator('.arena-game').getAttribute('data-p1')).not.toBe('1,1')
   await page.keyboard.up('d')
+  // A disc lives 2.5 s: on a slow runner it can be gone before the next look, so the page itself takes note.
+  await page.locator('.arena-game').evaluate(el => { const seen = () => { if (el.getAttribute('data-bombs') === '1') document.body.dataset.discSeen = 'true' }; new MutationObserver(seen).observe(el, { attributes: true, attributeFilter: ['data-bombs'] }) })
   await page.keyboard.press('f')
-  await expect(page.locator('.arena-game')).toHaveAttribute('data-bombs', '1')
+  await expect(page.locator('body')).toHaveAttribute('data-disc-seen', 'true')
   await expect.poll(async () => Number(await page.locator('.arena-game').getAttribute('data-elapsed'))).toBeGreaterThan(1000)
   await expect(page.locator('.arena-game')).toHaveAttribute('data-phase', 'round-over', { timeout: 7000 })
   await expect(page.getByLabel('Victorias del jugador 2')).toHaveText('1/3')
@@ -113,5 +117,16 @@ test('the procedural arena also boots when the browser only supports Canvas 2D',
   })
   await start(page)
   await page.getByRole('button', { name: 'P1 Soltar disco', exact: true }).click()
+  await expect(page.locator('.arena-game')).toHaveAttribute('data-bombs', '1')
+})
+
+test('Collecta 2.0: falling with revenge on sends you to the stands, where DISCO becomes LANZAR', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('danz-collecta-prefs-v1', JSON.stringify({ rules: { stage: 'club', wins: 3, roundMs: 60000, suddenDeath: true, revenge: true, powerups: 'all' }, botLevel: 'normal' })))
+  await start(page)
+  await page.keyboard.press('f')
+  await expect.poll(async () => Number(await page.locator('.arena-game').getAttribute('data-elapsed'))).toBeGreaterThan(2100)
+  await expect(page.locator('.arena-game')).toHaveAttribute('data-phase', 'playing')
+  await expect(page.getByRole('button', { name: 'P1 Lanzar disco', exact: true })).toBeVisible()
+  await page.keyboard.press('f')
   await expect(page.locator('.arena-game')).toHaveAttribute('data-bombs', '1')
 })

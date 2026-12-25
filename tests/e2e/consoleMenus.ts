@@ -14,17 +14,43 @@ async function openLobbyPanel(page:Page){
 async function closeLobbyPanel(page:Page){
  if(await lobby(page).locator('.lobby-sheet').count()){await lobby(page).getByRole('button',{name:'Cerrar',exact:true}).click();await expect(lobby(page).locator('.lobby-sheet')).toHaveCount(0)}
 }
+// DANZ Collecta asks one question per screen (who plays, mode, track) and keeps the rest in sheets.
+const collecta=(page:Page)=>page.locator('.collecta-menu')
+async function isCollecta(page:Page){await page.locator('.arcade-console-menu').first().waitFor();return collecta(page).isVisible()}
+async function closeCollectaSheet(page:Page){
+ const sheet=collecta(page).locator('.lobby-sheet')
+ if(await sheet.count()){await sheet.getByRole('button',{name:'Cerrar',exact:true}).click();await expect(sheet).toHaveCount(0)}
+}
+export async function collectaMode(page:Page,who:'YO'|'DOS',name:string){
+ const menu=collecta(page);await menu.waitFor();await closeCollectaSheet(page)
+ while(await menu.getAttribute('data-screen')!=='home'){const from=await menu.getAttribute('data-screen');await menu.locator('.arcade-menu-back').click();await expect(menu).not.toHaveAttribute('data-screen',from!)}
+ await menu.locator('.collecta-who button').filter({has:page.locator('b',{hasText:new RegExp(`^${who}$`)})}).click()
+ await menu.locator('[data-mode]').filter({has:page.locator('b',{hasText:new RegExp(`^${name}$`)})}).click()
+ await expect(menu).toHaveAttribute('data-screen','setup')
+}
 export async function menuTab(page:Page,name:string){
+ if(await isCollecta(page)){
+  await closeCollectaSheet(page)
+  const button={MANDOS:'Ajustes','CÓMO JUGAR':'Cómo jugar',LOOK:'LOOK',REGLAS:'A MI GUSTO'}[name]
+  if(button)await collecta(page).getByRole('button',{name:button,exact:true}).click()
+  return
+ }
  if(await isLobby(page)){
   if(name==='JUGAR')return closeLobbyPanel(page)
   if(name==='CÓMO JUGAR'){await closeLobbyPanel(page);return lobby(page).getByRole('button',{name:'Cómo jugar',exact:true}).click()}
-  await openLobbyPanel(page);return
+  await openLobbyPanel(page)
+  // Games with sections inside the panel (DANZPORTER: CIRCUITO, GARAJE, AJUSTES) show them as tabs.
+  const inner=lobby(page).locator('.lobby-sheet .arcade-menu-tabs').getByRole('button',{name,exact:true})
+  if(await inner.count())await inner.click()
+  return
  }
  await page.locator('.arcade-menu-body > .arcade-menu-tabs').getByRole('button',{name,exact:true}).click()
 }
 export async function selectReel(page:Page,label:string,name:string){
+ if(label==='Modo de DANZ Collecta')return collectaMode(page,name==='ARENA'||name==='PERSECUCIÓN'?'DOS':'YO',name)
  if(await isLobby(page,label)){
-  const opened=await openLobbyPanel(page),group=lobby(page).getByRole('group',{name:label,exact:true})
+  const opened=await isCollecta(page)?false:await openLobbyPanel(page),group=lobby(page).getByRole('group',{name:label,exact:true})
+  if(await group.locator('.reel-card').count()){await selectClassicReel(page,label,name);if(opened)await closeLobbyPanel(page);return}
   if(await group.locator('[data-mode]').count()){
    await group.locator('[data-mode]').filter({has:page.locator('b',{hasText:new RegExp(`^${name}$`)})}).click()
   }else{

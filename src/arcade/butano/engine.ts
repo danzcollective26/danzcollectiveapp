@@ -1,0 +1,448 @@
+import { H, ROUTE, W, type Floor, type Level } from './levels.ts'
+
+/**
+ * BUTANO · ARCADANZ. A climb-and-jump platformer in the spirit of the 1980s arcades, with its own cast,
+ * screens and rules: home at dawn with no keys, up the front of the building while the gas man
+ * delivers his cylinders the quick way. Pure and deterministic (seeded, fixed step), so it runs the
+ * same in the browser and in Node tests.
+ */
+export const STEP = 1 / 120
+
+/** Feel. Everything leans towards the player: a hit has to look like a hit. */
+export const TUNING = {
+  run: 98, accel: 1150, brake: 1700, air: 820,
+  climb: 84,
+  jump: 300, gravity: 1000, cut: 2300, fall: 1350, maxFall: 520,
+  coyote: 0.1, buffer: 0.13, ladderGrab: 14,
+  halfW: 5.5, height: 30,
+  bounce: 392, stomp: 215,
+  bigFall: 130, stun: 0.55,
+  hearts: 3, invuln: 2.1, knock: 0.32,
+  water: 6.5, waterSpeed: 1.28,
+  hornsNeed: 5, hornsRadius: 150,
+  /** Seconds a full SUEÑO bar lasts. */
+  awake: 95,
+  bombona: 9, roll: 80, slipper: 1.25, potWarn: 0.6, potBack: 8,
+  comboWindow: 5,
+} as const
+
+export type Input = { left: boolean; right: boolean; up: boolean; down: boolean; jump: boolean; jumpPressed: boolean; hornsPressed: boolean }
+export const NO_INPUT: Input = { left: false, right: false, up: false, down: false, jump: false, jumpPressed: false, hornsPressed: false }
+
+export type HazardKind = 'bombona' | 'loca' | 'zapatilla' | 'paloma' | 'gato'
+export type Hazard = {
+  id: number; kind: HazardKind; x: number; y: number; vx: number; vy: number; r: number; dir: -1 | 1
+  floor: number | null; mode: 'roll' | 'air' | 'ladder' | 'throw' | 'walk' | 'away'; ladder: number | null
+  /** Ladder a cylinder has decided to take: while set, it hisses and flashes. */
+  pending: number | null; seen: number[]
+  spin: number; clock: number; jumped: number; x0: number; x1: number; sx: number; sy: number; dead: boolean
+}
+export type PotState = { state: 'quieta' | 'tiembla' | 'cae' | 'rota'; clock: number; y: number; vy: number }
+export type Player = {
+  x: number; y: number; vx: number; vy: number; facing: -1 | 1
+  floor: number | null; mover: number | null; ladder: number | null
+  coyote: number; buffer: number; jumpId: number; jumping: boolean; bouncing: boolean; cleared: number; peak: number
+  invuln: number; knock: number; stun: number; water: number; horns: number; stride: number; still: number; landed: number
+}
+export type GameEvent =
+  | { type: 'beat'; beat: number } | { type: 'windup' } | { type: 'throw'; kind: HazardKind; x: number; y: number }
+  | { type: 'jump' } | { type: 'land'; hard: boolean } | { type: 'step' } | { type: 'climb' }
+  | { type: 'bounce'; id: number; x: number; y: number; torn: boolean } | { type: 'score'; points: number; x: number; y: number; label: string }
+  | { type: 'hit'; by: string } | { type: 'over' } | { type: 'item'; kind: string; left: number; x: number; y: number } | { type: 'unlock' }
+  | { type: 'water'; x: number; y: number } | { type: 'horns'; x: number; y: number } | { type: 'smash'; x: number; y: number; kind: string }
+  | { type: 'hiss'; id: number } | { type: 'clank'; x: number; y: number } | { type: 'pot'; x: number; y: number; state: 'tiembla' | 'rota' }
+  | { type: 'stomp'; x: number; y: number } | { type: 'yawn' } | { type: 'clear'; stars: number; bonus: number } | { type: 'level'; level: Level; loop: number }
+export type Phase = 'intro' | 'play' | 'clear' | 'over'
+export type Game = {
+  route: Level[]; stage: number; level: Level; loop: number; rand: number
+  time: number; phase: Phase; phaseAt: number; levelTime: number
+  score: number; hearts: number; sleep: number; hits: number; horns: number; combo: number; comboAt: number
+  player: Player; hazards: Hazard[]; pots: PotState[]; bouncers: { uses: number; squash: number }[]; items: boolean[]; fountain: boolean
+  nextId: number; beat: number; beatClock: number; wait: number; windup: boolean; pose: number; bossX: number; throws: number
+  stars: number[]; cleared: number; events: GameEvent[]
+}
+
+/** mulberry32. */
+export function random(state: number): [number, number] {
+  const next = (state + 0x6d2b79f5) | 0
+  let t = next
+  t = Math.imul(t ^ (t >>> 15), t | 1)
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+  return [((t ^ (t >>> 14)) >>> 0) / 4294967296, next]
+}
+const roll = (g: Game) => { const [v, s] = random(g.rand); g.rand = s; return v }
+export const daySeed = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
+
+export const surface = (f: Floor, x: number) => f.y0 + (f.y1 - f.y0) * (Math.min(f.x1, Math.max(f.x0, x)) - f.x0) / (f.x1 - f.x0)
+export const moverAt = (level: Level, id: number, time: number) => {
+  const m = level.movers[id], s = Math.sin((time / m.period) * Math.PI * 2 + m.phase)
+  return { x: m.x + m.ax * s, y: m.y + m.ay * s, w: m.w }
+}
+export const bouncerY = (level: Level, id: number) => { const b = level.bouncers[id]; return surface(level.floors[b.floor], b.x) - b.lift }
+export const multiplier = (combo: number) => Math.min(5, 1 + Math.floor(combo / 3))
+export const keysLeft = (g: Game) => g.level.items.filter((it, i) => it.kind === 'llave' && !g.items[i]).length
+
+export function difficulty(loop: number) {
+  const l = Math.min(loop, 6)
+  return { bpm: Math.min(142, 108 + 6 * l), speed: 1 + 0.09 * l, sooner: Math.min(2, Math.ceil(l / 2)), ladder: Math.min(0.5, 0.2 + 0.07 * l), wild: l === 0 ? 0 : Math.min(0.4, 0.12 + 0.07 * l) }
+}
+
+function freshPlayer(level: Level): Player {
+  const y = surface(level.floors[level.start.floor], level.start.x)
+  return { x: level.start.x, y, vx: 0, vy: 0, facing: 1, floor: level.start.floor, mover: null, ladder: null, coyote: 0, buffer: 0, jumpId: 0, jumping: false, bouncing: false, cleared: 0, peak: y, invuln: 0, knock: 0, stun: 0, water: 0, horns: 0, stride: 0, still: 0, landed: 9 }
+}
+const blank = (g: Game, h: Partial<Hazard> & Pick<Hazard, 'kind' | 'x' | 'y' | 'r'>): Hazard => ({ id: g.nextId++, vx: 0, vy: 0, dir: 1, floor: null, mode: 'roll', ladder: null, pending: null, seen: [], spin: 0, clock: 0, jumped: 0, x0: 0, x1: W, sx: 0, sy: 0, dead: false, ...h })
+
+function loadLevel(g: Game, stage: number) {
+  g.stage = stage; g.level = g.route[stage]; const level = g.level
+  g.player = freshPlayer(level); g.hazards = []; g.pots = level.pots.map(q => ({ state: 'quieta', clock: 0, y: surface(level.floors[q.floor], q.x) - q.lift, vy: 0 }))
+  g.bouncers = level.bouncers.map(b => ({ uses: b.uses, squash: 0 })); g.items = level.items.map(() => false); g.fountain = true
+  g.sleep = 1; g.hits = 0; g.levelTime = 0; g.wait = 3; g.windup = false; g.pose = 0; g.bossX = level.boss.x; g.throws = 0; g.combo = 0
+  for (const w of level.walkers) {
+    if ((w.fromLoop ?? 0) > g.loop) continue
+    const x = (w.x0 + w.x1) / 2
+    g.hazards.push(blank(g, { kind: w.kind, x, y: surface(level.floors[w.floor], x), r: 8, floor: w.floor, mode: 'walk', x0: w.x0, x1: w.x1, dir: roll(g) < 0.5 ? -1 : 1 }))
+  }
+  g.phase = 'intro'; g.phaseAt = g.time
+}
+
+export function createGame(seed = 1, stage = 0, loop = 0, route: Level[] = ROUTE): Game {
+  const g: Game = {
+    route, stage, level: route[stage], loop, rand: seed >>> 0, time: 0, phase: 'intro', phaseAt: 0, levelTime: 0,
+    score: 0, hearts: TUNING.hearts, sleep: 1, hits: 0, horns: 0, combo: 0, comboAt: -99,
+    player: freshPlayer(route[stage]), hazards: [], pots: [], bouncers: [], items: [], fountain: true,
+    nextId: 1, beat: 0, beatClock: 0, wait: 3, windup: false, pose: 0, bossX: 0, throws: 0, stars: [], cleared: 0, events: [],
+  }
+  loadLevel(g, stage)
+  return g
+}
+
+const score = (g: Game, points: number, x: number, y: number, label = `+${points}`) => { g.score += points; g.events.push({ type: 'score', points, x, y, label }) }
+function charge(g: Game, n = 1) { g.horns = Math.min(TUNING.hornsNeed, g.horns + n) }
+
+function hurt(g: Game, by: string, fromX: number) {
+  const p = g.player
+  if (p.invuln > 0 || p.water > 0 || g.phase !== 'play') return
+  g.hearts--; g.hits++; g.combo = 0
+  p.invuln = TUNING.invuln
+  g.events.push({ type: 'hit', by })
+  if (p.ladder === null) { p.knock = TUNING.knock; p.vx = (p.x >= fromX ? 1 : -1) * 90; p.vy = -170; p.floor = null; p.mover = null; p.jumping = false; p.bouncing = true; p.peak = p.y }
+  if (g.hearts <= 0) { g.phase = 'over'; g.phaseAt = g.time; g.events.push({ type: 'over' }) }
+}
+
+type Ground = { y: number; floor?: number; mover?: number; bouncer?: number }
+/** The first surface a falling point meets between two steps. Floors are one-way: you rise through them. */
+function groundBetween(g: Game, x: number, from: number, to: number, reach: number, withPads: boolean): Ground | null {
+  let best: Ground | null = null
+  const take = (c: Ground) => { if (from <= c.y + 1.6 && to >= c.y && (!best || c.y < best.y)) best = c }
+  for (const f of g.level.floors) if (x >= f.x0 - reach && x <= f.x1 + reach) take({ y: surface(f, x), floor: f.id })
+  if (withPads) {
+    for (const m of g.level.movers) { const at = moverAt(g.level, m.id, g.levelTime); if (Math.abs(x - at.x) <= at.w / 2 + reach) take({ y: at.y, mover: m.id }) }
+    for (const b of g.level.bouncers) if (g.bouncers[b.id].uses > 0 && Math.abs(x - b.x) <= b.w / 2 + 2) take({ y: bouncerY(g.level, b.id), bouncer: b.id })
+  }
+  return best
+}
+
+function takeOff(g: Game) {
+  const p = g.player
+  p.buffer = 0; p.coyote = 0; p.floor = null; p.mover = null; p.ladder = null; p.vy = -TUNING.jump; p.jumping = true; p.bouncing = false; p.jumpId++; p.cleared = 0; p.peak = p.y
+  g.events.push({ type: 'jump' })
+}
+
+function settleJump(g: Game) {
+  const p = g.player
+  if (!p.cleared) return
+  if (g.time - g.comboAt > TUNING.comboWindow) g.combo = 0
+  g.combo++; g.comboAt = g.time
+  const n = p.cleared, m = multiplier(g.combo), points = (n >= 3 ? 500 : n === 2 ? 300 : 100) * m
+  score(g, points, p.x, p.y - 46, `${n > 1 ? `${n} DE GOLPE ` : ''}+${points}`)
+  charge(g, n); p.cleared = 0
+}
+
+function stepPlayer(g: Game, input: Input, dt: number) {
+  const p = g.player, level = g.level, t = TUNING
+  p.buffer = input.jumpPressed ? t.buffer : Math.max(0, p.buffer - dt)
+  p.invuln = Math.max(0, p.invuln - dt); p.knock = Math.max(0, p.knock - dt); p.stun = Math.max(0, p.stun - dt)
+  p.water = Math.max(0, p.water - dt); p.horns = Math.max(0, p.horns - dt); p.landed += dt
+  const locked = p.knock > 0 || p.stun > 0
+  const want = locked ? 0 : (input.right ? 1 : 0) - (input.left ? 1 : 0)
+  const top = t.run * (p.water > 0 ? t.waterSpeed : 1)
+
+  if (p.ladder !== null) {
+    const l = level.ladders[p.ladder], low = surface(level.floors[l.lower], l.x), high = surface(level.floors[l.upper], l.x)
+    const v = (input.down ? 1 : 0) - (input.up ? 1 : 0)
+    p.x += (l.x - p.x) * Math.min(1, dt * 18)
+    // Let go with a jump, towards wherever the thumb points.
+    if (p.buffer > 0 && !input.up) { if (want) p.facing = want > 0 ? 1 : -1; takeOff(g); p.vy *= 0.72; p.vx = want * top; return }
+    if (v) {
+      p.y += v * t.climb * (p.water > 0 ? 1.2 : 1) * dt
+      const before = Math.floor(p.stride * 5); p.stride += dt; if (Math.floor(p.stride * 5) !== before) g.events.push({ type: 'climb' })
+    }
+    const limit = l.broken ? low - (low - high) * 0.45 : high
+    if (p.y <= limit) { p.y = limit; if (!l.broken) { p.ladder = null; p.floor = l.upper; p.peak = p.y; p.landed = 9 } }
+    if (p.y >= low) { p.y = low; p.ladder = null; p.floor = l.lower; p.peak = p.y }
+    p.vx = 0; p.vy = 0
+    return
+  }
+
+  const grounded = p.floor !== null || p.mover !== null
+  // Ladders are magnetic: near enough and pushing up or down is enough, also from a jump.
+  if (!locked && (input.up || input.down) && !(input.jump && p.vy < 0)) {
+    const l = level.ladders.find(l => {
+      if (Math.abs(l.x - p.x) > t.ladderGrab) return false
+      const low = surface(level.floors[l.lower], l.x), high = surface(level.floors[l.upper], l.x)
+      if (p.floor !== null) return input.up ? l.lower === p.floor : l.upper === p.floor && !l.broken
+      return !grounded && input.up && p.y < low - 6 && p.y > (l.broken ? low - (low - high) * 0.45 : high) + 6
+    })
+    if (l) { settleJump(g); p.ladder = l.id; p.floor = null; p.mover = null; p.jumping = false; p.bouncing = false; p.vx = 0; p.vy = 0; p.y += input.up ? -0.6 : 0.6; return }
+  }
+
+  if (want) p.facing = want > 0 ? 1 : -1
+  const goal = want * top, rate = grounded ? (want ? t.accel : t.brake) : t.air
+  if (p.knock <= 0) p.vx += Math.max(-rate * dt, Math.min(rate * dt, goal - p.vx))
+  p.still = want || !grounded ? 0 : p.still + dt
+
+  if (grounded) {
+    p.coyote = t.coyote; p.jumping = false; p.bouncing = false
+    let y: number, x0: number, x1: number
+    if (p.mover !== null) {
+      const before = moverAt(level, p.mover, g.levelTime - dt), at = moverAt(level, p.mover, g.levelTime)
+      p.x += at.x - before.x; y = at.y; x0 = at.x - at.w / 2; x1 = at.x + at.w / 2
+    } else { const f = level.floors[p.floor!]; y = surface(f, p.x); x0 = f.x0; x1 = f.x1 }
+    if (p.buffer > 0 && !locked) { p.y = y; takeOff(g); return }
+    p.x = Math.max(6, Math.min(W - 6, p.x + p.vx * dt))
+    if (Math.abs(p.vx) > 8) { const before = Math.floor(p.stride * 5.2); p.stride += dt * Math.abs(p.vx) / t.run; if (Math.floor(p.stride * 5.2) !== before) g.events.push({ type: 'step' }) }
+    if (p.x < x0 - 3 || p.x > x1 + 3) { p.floor = null; p.mover = null; p.vy = 0; p.peak = p.y }
+    else p.y = p.mover !== null ? y : surface(level.floors[p.floor!], p.x)
+    return
+  }
+
+  if (p.coyote > 0 && !p.jumping && !p.bouncing && p.buffer > 0 && !locked) { takeOff(g); return }
+  p.coyote = Math.max(0, p.coyote - dt)
+  const g0 = p.vy >= 0 ? t.fall : p.jumping && !input.jump ? t.cut : t.gravity
+  const from = p.y
+  p.vy = Math.min(t.maxFall, p.vy + g0 * dt)
+  p.x = Math.max(6, Math.min(W - 6, p.x + p.vx * dt)); p.y += p.vy * dt
+  p.peak = Math.min(p.peak, p.y)
+  if (p.vy <= 0) return
+  const hit = groundBetween(g, p.x, from, p.y, 4, true)
+  if (!hit) { if (p.y > H + 60) { p.y = 0; p.vy = 0 } return }
+  p.y = hit.y
+  if (hit.bouncer !== undefined) {
+    const b = g.bouncers[hit.bouncer]; b.uses--; b.squash = 1
+    p.vy = -t.bounce; p.jumping = false; p.bouncing = true; p.peak = p.y; p.jumpId++
+    g.events.push({ type: 'bounce', id: hit.bouncer, x: p.x, y: p.y, torn: b.uses <= 0 })
+    return
+  }
+  const height = hit.y - p.peak
+  p.vy = 0; p.jumping = false; p.bouncing = false; p.landed = 0; p.coyote = t.coyote
+  if (hit.floor !== undefined) p.floor = hit.floor; else p.mover = hit.mover!
+  const hard = height > t.bigFall
+  if (hard && p.water <= 0) p.stun = t.stun
+  g.events.push({ type: 'land', hard })
+  settleJump(g); p.peak = p.y
+}
+
+function launch(g: Game) {
+  const level = g.level, d = difficulty(g.loop), p = g.player, b = level.boss
+  g.throws++
+  if (b.throws === 'zapatilla') {
+    // Aimed at where you are now, a touch ahead if you are running: keep moving and it misses.
+    const x = Math.max(14, Math.min(W - 14, p.x + Math.sign(p.vx) * 14)), y = p.y
+    g.hazards.push(blank(g, { kind: 'zapatilla', x: g.bossX, y: 62, sx: g.bossX, sy: 62, x0: x, x1: y, r: 8, mode: 'throw' }))
+    g.events.push({ type: 'throw', kind: 'zapatilla', x: g.bossX, y: 62 })
+    return
+  }
+  const f = level.floors[b.floor], wild = b.throws === 'loca' || (g.throws > 2 && roll(g) < d.wild)
+  const kind = wild ? 'loca' : 'bombona'
+  // On the roof he drops them to either side; from the second vuelta, to both at once.
+  const dirs: (-1 | 1)[] = b.throws !== 'loca' ? [f.roll === -1 ? -1 : 1] : g.loop > 0 && g.throws % 2 === 0 ? [-1, 1] : [roll(g) < 0.5 ? -1 : 1]
+  for (const dir of dirs) {
+    const x = b.x + dir * 20
+    g.hazards.push(blank(g, { kind, x, y: surface(f, x) - TUNING.bombona, r: TUNING.bombona, floor: f.id, dir, clock: 0.4 }))
+  }
+  g.events.push({ type: 'throw', kind, x: b.x, y: surface(f, b.x) - 20 })
+}
+
+function stepBoss(g: Game, dt: number) {
+  const d = difficulty(g.loop), len = 60 / d.bpm
+  g.beatClock += dt; g.pose = Math.max(0, g.pose - dt)
+  const b = g.level.boss
+  if (b.spots.length > 1) { const to = b.spots[Math.floor(g.beat / 8) % b.spots.length]; g.bossX += Math.max(-70 * dt, Math.min(70 * dt, to - g.bossX)) }
+  while (g.beatClock >= len) {
+    g.beatClock -= len; g.beat++; g.events.push({ type: 'beat', beat: g.beat })
+    if (g.phase !== 'play') continue
+    if (g.wait > 0) { g.wait--; continue }
+    if (g.windup) { g.windup = false; g.pose = 0.35; launch(g); g.wait = Math.max(1, b.every - 2 - d.sooner) }
+    else if (g.hazards.filter(h => h.mode !== 'walk').length < 9) { g.windup = true; g.events.push({ type: 'windup' }) }
+  }
+}
+
+function rollOn(g: Game, h: Hazard, floor: number) { const f = g.level.floors[floor]; h.floor = floor; h.y = surface(f, h.x) - h.r; h.vy = 0; h.mode = 'roll'; h.seen = []; if (f.roll) h.dir = f.roll }
+
+function stepHazard(g: Game, h: Hazard, dt: number) {
+  const level = g.level, d = difficulty(g.loop), p = g.player
+  h.clock -= dt
+  if (h.mode === 'away') { h.x += h.vx * dt; h.y += h.vy * dt; h.vy -= 120 * dt; if (h.y < -30 || h.x < -30 || h.x > W + 30) h.dead = true; return }
+  if (h.kind === 'zapatilla') {
+    const u = Math.min(1, h.spin += dt / TUNING.slipper), tx = h.x0, ty = h.x1 - 6
+    h.x = h.sx + (tx - h.sx) * u; h.y = h.sy + (ty - h.sy) * u - 4 * 46 * u * (1 - u)
+    if (u >= 1) { h.dead = true; g.events.push({ type: 'smash', x: tx, y: ty, kind: 'zapatilla' }) }
+    return
+  }
+  if (h.mode === 'walk') {
+    // Pigeons strut and pause; the cat patrols faster and never stops for you.
+    const speed = (h.kind === 'gato' ? 44 : 24) * d.speed
+    if (h.kind === 'paloma' && h.clock <= 0) h.clock = 2.2
+    const moving = h.kind === 'gato' || h.clock > 0.7
+    if (moving) { h.x += h.dir * speed * dt; h.spin += dt }
+    if (h.x < h.x0) { h.x = h.x0; h.dir = 1 } else if (h.x > h.x1) { h.x = h.x1; h.dir = -1 }
+    h.y = surface(level.floors[h.floor!], h.x)
+    return
+  }
+  const speed = TUNING.roll * d.speed * (h.kind === 'loca' ? 0.92 : 1)
+  if (h.mode === 'ladder') {
+    const l = level.ladders[h.ladder!]
+    h.y += 96 * d.speed * dt; h.spin += dt * 3
+    if (h.y + h.r >= surface(level.floors[l.lower], h.x)) { rollOn(g, h, l.lower); h.seen = [l.id]; h.ladder = null; g.events.push({ type: 'clank', x: h.x, y: h.y }) }
+    return
+  }
+  if (h.mode === 'air') {
+    const from = h.y + h.r
+    h.vy = Math.min(420, h.vy + 900 * dt); h.x += h.vx * dt; h.y += h.vy * dt; h.spin += h.dir * dt * 7
+    if (h.vy > 0) { const hit = groundBetween(g, h.x, from, h.y + h.r, 0, false); if (hit?.floor !== undefined) { const hard = h.vy > 200; rollOn(g, h, hit.floor); if (hard) g.events.push({ type: 'clank', x: h.x, y: h.y }) } }
+    if (h.x < -20 || h.x > W + 20 || h.y > H + 30) h.dead = true
+    return
+  }
+  const f = level.floors[h.floor!]
+  h.vx = h.dir * speed; h.x += h.vx * dt; h.spin += h.vx * dt / h.r
+  if (h.kind === 'bombona' && h.pending === null) for (const l of level.ladders) {
+    if (l.upper !== f.id || h.seen.includes(l.id)) continue
+    const ahead = (l.x - h.x) * h.dir
+    if (ahead < 0 || ahead > 44) continue
+    h.seen.push(l.id)
+    // Never down a ladder the player is already on: that would be a hit with no way out.
+    if (p.ladder !== l.id && roll(g) < d.ladder) { h.pending = l.id; g.events.push({ type: 'hiss', id: h.id }) }
+    break
+  }
+  if (h.pending !== null && (level.ladders[h.pending].x - h.x) * h.dir <= 0) {
+    const l = level.ladders[h.pending]; h.pending = null
+    if (p.ladder !== l.id) { h.x = l.x; h.mode = 'ladder'; h.ladder = l.id; h.floor = null; return }
+  }
+  if (h.x < -14 || h.x > W + 14) { h.dead = true; return }
+  if (h.x < f.x0 || h.x > f.x1) { h.mode = 'air'; h.floor = null; h.vy = 0; h.vx = h.dir * speed * 0.55; return }
+  h.y = surface(f, h.x) - h.r
+  if (h.kind === 'loca' && h.clock <= 0) { h.clock = 0.95; h.mode = 'air'; h.floor = null; h.vy = -205; h.vx = h.dir * speed }
+}
+
+function stepPots(g: Game, dt: number) {
+  const p = g.player
+  g.level.pots.forEach((pot, i) => {
+    const s = g.pots[i], ground = surface(g.level.floors[pot.floor], pot.x)
+    s.clock -= dt
+    if (s.state === 'quieta') { s.y = ground - pot.lift; if (p.floor === pot.floor && Math.abs(p.x - pot.x) < 34 && g.phase === 'play') { s.state = 'tiembla'; s.clock = TUNING.potWarn; g.events.push({ type: 'pot', x: pot.x, y: s.y, state: 'tiembla' }) } }
+    else if (s.state === 'tiembla') { if (s.clock <= 0) { s.state = 'cae'; s.vy = 20 } }
+    else if (s.state === 'cae') { s.vy += 900 * dt; s.y += s.vy * dt; if (s.y >= ground - 5) { s.state = 'rota'; s.clock = TUNING.potBack; g.events.push({ type: 'pot', x: pot.x, y: ground, state: 'rota' }) } else if (touches(p, pot.x, s.y, 7)) { hurt(g, 'maceta', pot.x); s.state = 'rota'; s.clock = TUNING.potBack; g.events.push({ type: 'pot', x: pot.x, y: s.y, state: 'rota' }) } }
+    else if (s.clock <= 0) { s.state = 'quieta' }
+  })
+}
+
+const touches = (p: Player, x: number, y: number, r: number) => {
+  const dx = Math.max(Math.abs(x - p.x) - TUNING.halfW, 0), cy = p.y - TUNING.height / 2 - 1, dy = Math.max(Math.abs(y - cy) - TUNING.height / 2, 0)
+  return dx * dx + dy * dy < r * r
+}
+
+function contacts(g: Game) {
+  const p = g.player
+  for (const h of g.hazards) {
+    if (h.dead || h.mode === 'away') continue
+    const walker = h.mode === 'walk', cy = walker ? h.y - 7 : h.y
+    // Clean jump: it goes by under your feet while you are in the air.
+    if (p.jumping && h.jumped !== p.jumpId && h.kind !== 'zapatilla' && Math.abs(h.x - p.x) < 4 && cy > p.y - 2 && cy - p.y < 52) { h.jumped = p.jumpId; p.cleared++ }
+    // Pigeons can be stepped on: they leave, offended, and you get a little hop.
+    if (h.kind === 'paloma' && p.vy > 0 && p.floor === null && p.ladder === null && Math.abs(h.x - p.x) < 14 && p.y > h.y - 18 && p.y < h.y - 4) {
+      h.mode = 'away'; h.vx = p.facing * 70; h.vy = -60; p.vy = -TUNING.stomp; p.jumping = false; p.bouncing = true; p.peak = p.y; p.cleared = 0
+      g.events.push({ type: 'stomp', x: h.x, y: h.y }); score(g, 200, h.x, h.y - 26); charge(g); continue
+    }
+    if (h.kind === 'zapatilla' && h.spin < 0.74) continue
+    if (!touches(p, h.x, cy, h.r * (walker ? 0.7 : 0.74))) continue
+    if (p.water > 0) { h.dead = true; score(g, 150, h.x, cy - 14); g.events.push({ type: 'smash', x: h.x, y: cy, kind: h.kind }); continue }
+    if (p.invuln <= 0) { hurt(g, h.kind, h.x); if (!walker) { h.dead = true; g.events.push({ type: 'smash', x: h.x, y: cy, kind: h.kind }) } return }
+  }
+  g.level.items.forEach((it, i) => {
+    if (g.items[i]) return
+    const y = surface(g.level.floors[it.floor], it.x) - it.lift
+    if (Math.abs(p.x - it.x) > 14 || Math.abs(p.y - 16 - y) > 24) return
+    g.items[i] = true
+    const left = g.items.filter(v => !v).length
+    score(g, 300, it.x, y - 14); g.events.push({ type: 'item', kind: it.kind, left, x: it.x, y })
+    if (it.kind === 'llave' && keysLeft(g) === 0) g.events.push({ type: 'unlock' })
+  })
+  const f = g.level.fountain
+  if (g.fountain && p.floor === f.floor && Math.abs(p.x - f.x) < 14) {
+    g.fountain = false; p.water = TUNING.water; g.sleep = Math.min(1, g.sleep + 0.3)
+    g.events.push({ type: 'water', x: f.x, y: p.y })
+  }
+}
+
+function blowHorns(g: Game) {
+  const p = g.player
+  if (g.horns < TUNING.hornsNeed) return
+  g.horns = 0; p.horns = 0.7; p.invuln = Math.max(p.invuln, 0.7); g.wait = Math.max(g.wait, 3); g.windup = false
+  g.events.push({ type: 'horns', x: p.x, y: p.y - 20 })
+  for (const h of g.hazards) {
+    if (h.dead || h.mode === 'away' || Math.hypot(h.x - p.x, h.y - p.y + 16) > TUNING.hornsRadius) continue
+    score(g, 100, h.x, h.y - 14); g.events.push({ type: 'smash', x: h.x, y: h.y, kind: h.kind })
+    if (h.kind === 'paloma') { h.mode = 'away'; h.vx = (h.x > p.x ? 1 : -1) * 90; h.vy = -80 } else h.dead = true
+  }
+}
+
+/** Advances one fixed step, in place. */
+export function step(g: Game, input: Input, dt = STEP): Game {
+  g.time += dt
+  stepBoss(g, dt)
+  for (const b of g.bouncers) b.squash = Math.max(0, b.squash - dt * 3)
+  if (g.phase === 'over') return g
+  if (g.phase === 'intro') { if (g.time - g.phaseAt > 1.4) { g.phase = 'play'; g.phaseAt = g.time } return g }
+  if (g.phase === 'clear') {
+    if (g.time - g.phaseAt > 3.4) {
+      g.cleared++
+      const next = g.stage + 1
+      if (next >= g.route.length) { g.loop++; loadLevel(g, 0) } else loadLevel(g, next)
+      g.hearts = Math.min(TUNING.hearts, g.hearts + 1)
+      g.events.push({ type: 'level', level: g.level, loop: g.loop })
+    }
+    return g
+  }
+  g.levelTime += dt
+  if (input.hornsPressed) blowHorns(g)
+  stepPlayer(g, input, dt)
+  for (const h of g.hazards) stepHazard(g, h, dt)
+  stepPots(g, dt)
+  contacts(g)
+  g.hazards = g.hazards.filter(h => !h.dead)
+  if (g.phase !== 'play') return g
+  g.sleep -= dt / TUNING.awake
+  if (g.sleep <= 0) { g.sleep = 0.4; g.events.push({ type: 'yawn' }); g.player.invuln = 0; g.player.water = 0; hurt(g, 'sueño', g.player.x + g.player.facing) }
+  const p = g.player, goal = g.level.goal
+  if ((g.phase as Phase) === 'play' && p.floor === goal.floor && Math.abs(p.x - goal.x) < 12 && (!goal.needsKeys || keysLeft(g) === 0)) {
+    const stars = 1 + (g.items.every(Boolean) ? 1 : 0) + (g.hits === 0 ? 1 : 0), bonus = Math.round(g.sleep * 50) * 100 + (stars - 1) * 1000
+    g.stars[g.stage] = Math.max(g.stars[g.stage] ?? 0, stars)
+    g.phase = 'clear'; g.phaseAt = g.time; p.vx = 0; p.floor = goal.floor
+    g.score += bonus; g.events.push({ type: 'clear', stars, bonus })
+  }
+  return g
+}
+
+export function takeEvents(g: Game) { const e = g.events; g.events = []; return e }
+
+/** Local records for this browser. */
+export type Records = { best: number; loop: number; stars: number[]; daily: { day: number; best: number } | null }
+export const emptyRecords = (): Records => ({ best: 0, loop: 0, stars: [0, 0, 0], daily: null })
+export function recordRun(r: Records, g: Game, day: number | null): Records {
+  return {
+    best: day === null ? Math.max(r.best, g.score) : r.best, loop: Math.max(r.loop, g.loop),
+    stars: r.stars.map((s, i) => Math.max(s, g.stars[i] ?? 0)),
+    daily: day === null ? r.daily : { day, best: Math.max(g.score, r.daily?.day === day ? r.daily.best : 0) },
+  }
+}

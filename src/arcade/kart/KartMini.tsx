@@ -13,67 +13,131 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { buildKey, buildName, type KartBuild } from './garage'
 import { listHeads, rememberPortrait } from './head/store'
 import { readKartPreferences, saveKartPreferences, type KartPreferences } from './preferences'
-import { createRace, startRace, pauseRace, stepRace, raceOrder, TRACKS, RACE_LAPS, formatRaceTime, readKartBest, saveKartBest, NO_INPUT, driftTier, type Race, type KartMode, type TrackId, type KartInput } from './engine'
+import { hapticFor, pulse } from './haptics'
+import { NO_STATS, trackStats, type RaceStats } from './stats'
+import { dailyChallenge, isDaily, saveDailyBest } from './daily'
+import { createRace, startRace, pauseRace, stepRace, raceOrder, withCrew, TRACKS, RACE_LAPS, formatRaceTime, readKartBest, recordKey, saveKartBest, NO_INPUT, DISC_MAX, DRIFT_TIERS, driftTier, type Race, type KartMode, type TrackId, type KartInput } from './engine'
 import '../versusControls.css'
+import { recordResult } from './unlocks'
+import { createGhostRecorder, crewGhost, readGhost, saveGhost } from './ghost'
+import { raceCallout, tutorialHint, TUTORIAL_KEY, TUTORIAL_MS } from './callouts'
+import { friendGhostFor, setFriendGhost, type FriendGhost } from './ghostShare'
+import { CUPS, buyUpgrade, nextEvent, readCareer, recordCareerRace, saveCareer, startCup, type Career, type CareerOutcome } from './career'
+import type { CareerAction } from './KartCareer'
 import './kart.css'
 import './kartFx.css'
 
 const freshInputs=():[KartInput,KartInput]=>[{...NO_INPUT},{...NO_INPUT}]
-const grid=(mode:KartMode,track:TrackId,prefs:KartPreferences)=>createRace(mode,track,mode==='duel'?prefs.builds:[prefs.builds[0]])
+const grid=(mode:KartMode,track:TrackId,prefs:KartPreferences,career?:Career):Race=>{if(mode==='career'){const c=career??readCareer(),ev=nextEvent(c);return createRace('career',ev.track,[prefs.builds[0]],ev.reverse,{tune:c.tune,cpuPace:ev.pace})}
+  const race=createRace(mode,track,mode==='duel'?prefs.builds:[prefs.builds[0]],prefs.reverse);if(!prefs.items&&race.items){race.items=false;race.boxes=undefined;race.drops=undefined;race.discs=undefined}return mode==='time'?{...race,ghost:friendGhostFor(recordKey(race))??readGhost(recordKey(race))}:race}
 
 export default function KartMini({onBack}:{onBack:()=>void}){
   const [preferences,setPreferences]=useState(readKartPreferences),preferencesRef=useRef(preferences);preferencesRef.current=preferences
   const state=useRef(grid('race','dock',preferences)),[hud,setHud]=useState<Race>(state.current)
+  const [career,setCareerState]=useState(readCareer),careerRef=useRef(career),[outcome,setOutcome]=useState<CareerOutcome|null>(null)
+  const setCareer=(next:Career)=>{careerRef.current=next;setCareerState(next);saveCareer(next)}
   const inputs=useRef(freshInputs()),keys=useRef(new Set<string>()),audio=useRef<KartAudio|null>(null)
-  const [settingsOpen,setSettingsOpen]=useState(false),[newBest,setNewBest]=useState(false),[renderMode,setRenderMode]=useState('3d')
+  const [settingsOpen,setSettingsOpen]=useState(false),[newBest,setNewBest]=useState(false),[raceStats,setRaceStats]=useState<RaceStats|null>(null),[unlocked,setUnlocked]=useState<string[]>([]),[renderMode,setRenderMode]=useState('3d')
   const renderer=useRef<ReturnType<typeof createKartRenderer>|null>(null),host=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null)
+  const callout=useRef({text:'',until:0}),release=useRef({tier:0,until:0})
+  // First race on this device: short coach lines; never again once seen (or once the race is over).
+  const [tutorial,setTutorial]=useState(()=>{try{return localStorage.getItem(TUTORIAL_KEY)===null}catch{return false}})
   const [ready,setReady]=useState(false),[error,setError]=useState(''),[retry,setRetry]=useState(0),[headsReady,setHeadsReady]=useState(0)
   const [studio,setStudioState]=useState(()=>new URLSearchParams(window.location.search).get('estudio')==='cabezon')
   const setStudio=(open:boolean)=>{const url=new URL(window.location.href);if(open)url.searchParams.set('estudio','cabezon');else url.searchParams.delete('estudio');try{window.history.replaceState(window.history.state,'',url)}catch{/* The screen still opens. */}setStudioState(open)}
-  const [best,setBest]=useState(()=>readKartBest('dock',preferences.builds[0]))
+  const [crewMs,setCrewMs]=useState<number|null>(null)
+  useEffect(()=>{let live=true;setCrewMs(null);if(hud.mode==='time')void crewGhost(hud.track,Boolean(hud.reverse)).then(g=>{if(live)setCrewMs(g.ms)});return()=>{live=false}},[hud.mode,hud.track,hud.reverse])
+  const [best,setBest]=useState(()=>readKartBest(recordKey({track:'dock',reverse:preferences.reverse}),preferences.builds[0]))
   const duel=hud.mode==='duel',active=hud.phase==='playing',moving=active||hud.phase==='countdown'
-  const camera=effectiveCamera(preferences.camera,hud.mode),cockpit=camera==='cockpit'
-  const artKey=JSON.stringify(hud.cars.map(c=>c.build))+preferences.venue+headsReady
+  const camera=effectiveCamera(preferences.camera,hud.mode),cockpit=camera==='cockpit',relative=cockpit||(camera==='chase'&&renderMode==='3d')
+  // One driver with a camera on the kart: the road fills the screen and the controls sit on top. DUELO and PISTA COMPLETA keep the framed board.
+  const immersive=!duel&&(cockpit||(renderMode==='3d'&&camera!=='track'))
+  const nightCup=hud.mode==='career'?nextEvent(career).venue:undefined,artKey=JSON.stringify(hud.cars.map(c=>c.build))+(nightCup??preferences.venue)+headsReady
   const clear=()=>{inputs.current=freshInputs();keys.current.clear()}
-  const sync=(next:Race)=>{const reset=next.phase!==state.current.phase;state.current=next;setHud(next);renderer.current?.wake(reset)}
+  const sync=(next:Race)=>{const reset=next.phase!==state.current.phase;state.current=next;setHud(next);renderer.current?.wake(reset)
+    // No run of yours on this course yet: chase LA CREW, simulated in the background.
+    if(next.mode==='time'&&!next.ghost)void crewGhost(next.track,Boolean(next.reverse)).then(ghost=>{const now=state.current;if(now.mode==='time'&&!now.ghost&&now.track===next.track&&Boolean(now.reverse)===Boolean(next.reverse)){state.current={...now,ghost};setHud(state.current);renderer.current?.wake()}})}
   const pause=()=>{clear();audio.current?.pause();sync(pauseRace(state.current))}
   const landscape=useVersusView(pause),view=useRef({duel,landscape});view.current={duel,landscape}
   const play=()=>{
-    clear();setSettingsOpen(false);if(state.current.phase!=='paused')setNewBest(false)
-    if(preferencesRef.current.sound){try{audio.current??=new KartAudio();audio.current.start()}catch{setPreferences(v=>({...v,sound:false}))}}
+    clear();setSettingsOpen(false);if(state.current.phase!=='paused'){setNewBest(false);setUnlocked([]);setOutcome(null)}
+    // Career: the cup decides the next race. Starting without a cup enters the latest one.
+    if(state.current.mode==='career'&&state.current.phase!=='paused'){if(!careerRef.current.active)setCareer(startCup(careerRef.current,nextEvent(careerRef.current).cup));state.current=grid('career',state.current.track,preferencesRef.current,careerRef.current)}
+    if(preferencesRef.current.sound){try{audio.current??=new KartAudio();audio.current.start();audio.current.warm(state.current.cars.map(c=>c.build.horn))}catch{setPreferences(v=>({...v,sound:false}))}}
     sync(startRace(state.current));panel.current?.focus({preventScroll:true})
     requestArcadeFullscreen()
   }
   const exit=()=>{pause();if(document.fullscreenElement===panel.current)void document.exitFullscreen().catch(()=>{});onBack()}
-  const actions=useRef({pause,exit});actions.current={pause,exit}
-  const choose=(mode:KartMode,track:TrackId)=>{clear();sync(grid(mode,track,preferencesRef.current));setBest(readKartBest(track,preferencesRef.current.builds[0]))}
+  const honk=(id:0|1)=>{const car=state.current.cars[id];if(car&&preferencesRef.current.sound&&state.current.phase==='playing')audio.current?.horn(car.build.horn)}
+  const actions=useRef({pause,exit,honk});actions.current={pause,exit,honk}
+  const choose=(mode:KartMode,track:TrackId)=>{clear();sync(grid(mode,track,preferencesRef.current,careerRef.current));setBest(readKartBest(recordKey({track,reverse:preferencesRef.current.reverse}),preferencesRef.current.builds[0]))}
+  // A friend's ghost (by code) takes over CONTRARRELOJ on its own circuit and direction, for this session only.
+  // The friend's direction is borrowed, not kept: dropping the ghost puts your own SENTIDO back.
+  const stats=useRef<RaceStats>(NO_STATS)
+  const ownReverse=useRef<boolean|null>(null)
+  const setReverse=(reverse:boolean)=>{if(reverse!==preferencesRef.current.reverse){const next={...preferencesRef.current,reverse};preferencesRef.current=next;setPreferences(next)}}
+  const friend=(f:FriendGhost|null)=>{setFriendGhost(f)
+    if(!f){if(ownReverse.current!==null){setReverse(ownReverse.current);ownReverse.current=null}choose('time',state.current.track);return}
+    const reverse=f.course.endsWith('-r'),track=f.course.replace(/-r$/,'') as TrackId
+    if(ownReverse.current===null)ownReverse.current=preferencesRef.current.reverse
+    setReverse(reverse)
+    choose('time',track)}
+  // RETO DEL DÍA: today's circuit, direction and time of day in CONTRARRELOJ.
+  const daily=()=>{const d=dailyChallenge();setReverse(d.reverse);if(preferencesRef.current.venue!==d.venue){const next={...preferencesRef.current,venue:d.venue};preferencesRef.current=next;setPreferences(next)}choose('time',d.track)}
   const configure=(player:0|1,build:KartBuild)=>{
     const builds:[KartBuild,KartBuild]=[...preferencesRef.current.builds];builds[player]=build
     const next={...preferencesRef.current,builds};preferencesRef.current=next;setPreferences(next)
-    clear();sync(grid(state.current.mode,state.current.track,next));setBest(readKartBest(state.current.track,builds[0]))
+    clear();sync(grid(state.current.mode,state.current.track,next,careerRef.current));setBest(readKartBest(recordKey(state.current),builds[0]))
+  }
+  const onCareer=(action:CareerAction)=>{
+    const c=careerRef.current,next=action.type==='cup'?startCup(c,action.cup):action.type==='buy'?buyUpgrade(c,action.id):{...c,active:null}
+    if(next!==c){setCareer(next);clear();sync(grid('career',state.current.track,preferencesRef.current,next))}
   }
   useEffect(()=>{saveKartPreferences(preferences);renderer.current?.wake()},[preferences])
   useEffect(()=>{let live=true;listHeads().then(heads=>{if(!live)return;for(const head of heads)rememberPortrait(head.id,head.png);setHeadsReady(1)}).catch(()=>{if(live)setHeadsReady(1)});return()=>{live=false}},[])
   useEffect(()=>{
     const parent=host.current;if(!parent)return
-    let alive=true,booted=false,publish=0,recorded=false;setReady(false);setError('')
+    let alive=true,booted=false,publish=0,recorded=false,counted=false;const recorder=createGhostRecorder();setReady(false);setError('')
     const timeout=window.setTimeout(()=>{if(alive&&!booted)setError('La parrilla no se ha podido abrir. Vuelve a cargarla.')},8000)
     try{renderer.current=createKartRenderer(parent,()=>state.current,dt=>{
       if(!alive)return
       const control=inputs.current.map((input,id)=>{
         const turn=(keys.current.has(id===0?'d':'ArrowRight')?1:0)-(keys.current.has(id===0?'a':'ArrowLeft')?1:0)
-        const firstPerson=effectiveCamera(preferencesRef.current.camera,state.current.mode)==='cockpit'
+        // At the wheel and in PERSECUCIÓN (3D) the stick steers left/right, because the view turns with the kart.
+        const cam=effectiveCamera(preferencesRef.current.camera,state.current.mode),firstPerson=cam==='cockpit'||(cam==='chase'&&parent.dataset.renderMode!=='2d')
         const vector=firstPerson?undefined:input.vector&&(view.current.duel?worldVector(input.vector,id as 0|1,view.current.landscape):input.vector)
-        return {...input,vector,turn:firstPerson?cockpitSteering(input.vector,turn):turn,throttle:preferencesRef.current.autoThrottle||input.throttle===1||keys.current.has(id===0?'w':'ArrowUp')?1:0,drift:input.drift||keys.current.has(id===0?'f':'l'),brake:input.brake||keys.current.has(id===0?'s':'ArrowDown')}
+        return {...input,vector,turn:firstPerson?cockpitSteering(input.vector,turn):turn,throttle:(preferencesRef.current.autoThrottle&&state.current.phase!=='countdown')||input.throttle===1||keys.current.has(id===0?'w':'ArrowUp')?1:0,drift:input.drift||keys.current.has(id===0?'f':'l'),brake:input.brake||keys.current.has(id===0?'s':'ArrowDown')}
       })
-      inputs.current.forEach(input=>{input.pit=false})
-      const previous=state.current,next=stepRace(previous,control,dt);state.current=next;publish+=dt;audio.current?.tick(next,preferencesRef.current.sound)
-      if(next.phase==='finished'&&!recorded&&next.mode==='time'&&next.cars[0].finishedAt!==null){recorded=true;if(saveKartBest(next.track,next.cars[0].finishedAt,next.cars[0].build)){setBest(next.cars[0].finishedAt);setNewBest(true)}}
-      if(next.phase==='countdown')recorded=false
+      const previous=state.current,next=stepRace(previous,control,dt);state.current=next
+      if(preferencesRef.current.vibration){const p=hapticFor(previous,next);if(p!==null)pulse(p)}
+      stats.current=trackStats(stats.current,previous,next);if(next.phase==='finished'&&previous.phase!=='finished')setRaceStats(stats.current)
+      // Edge presses (boxes, item) live until a physics step has read them: a frame with no step keeps them.
+      if(next.elapsed!==previous.elapsed||next.phase!=='playing')inputs.current.forEach(input=>{input.pit=false;input.item=false})
+      // One short line at a time: CHARCOS and items always, overtakes only when the last line has gone.
+      const call=raceCallout(previous,next);if(call&&(call.includes('CHARCO')||call.includes('ONDA')||call.startsWith('TIENES')||next.elapsed>callout.current.until+600))callout.current={text:call,until:next.elapsed+2200}
+      const was=previous.cars[0],is=next.cars[0];if(was?.drifting&&!is.drifting&&is.boosting>was.boosting)release.current={tier:driftTier(was.charge),until:next.elapsed+900}
+      if(next.phase==='countdown'){release.current={tier:0,until:0}}
+      if(next.phase==='countdown')callout.current={text:'',until:0}
+      publish+=dt;if(audio.current)audio.current.musicOn=preferencesRef.current.music;audio.current?.tick(next,preferencesRef.current.sound)
+      if(next.phase==='finished'&&!recorded&&next.mode==='time'&&next.cars[0].finishedAt!==null){recorded=true;{const d=dailyChallenge();if(isDaily(d,next,preferencesRef.current.venue))saveDailyBest(d.key,next.cars[0].finishedAt)}if(saveKartBest(recordKey(next),next.cars[0].finishedAt,next.cars[0].build)){setBest(next.cars[0].finishedAt);setNewBest(true)}
+        recorder.sample(next);if(saveGhost(recordKey(next),recorder.finish(next.cars[0].finishedAt,next.cars[0].build.color)))state.current={...state.current,ghost:friendGhostFor(recordKey(next))??readGhost(recordKey(next))}}
+      if(next.mode==='time'&&next.phase==='playing')recorder.sample(next)
+      if(next.phase==='countdown'){recorded=false;counted=false;recorder.reset();stats.current=NO_STATS}
+      // Results unlock garage cosmetics (local only, no DANZPOINTS).
+      const finish=next.cars[0].finishedAt
+      if(next.phase==='finished'&&!counted&&next.mode==='career'){
+        counted=true;const order=raceOrder(next).map(c=>c.id),result=recordCareerRace(careerRef.current,order)
+        setCareer(result.career);setOutcome(result.outcome);const names=recordResult({course:recordKey(next),won:order[0]===0});if(names.length)setUnlocked(names)
+      }
+      if(next.phase==='finished'&&!counted&&finish!==null){
+        counted=true;const course=recordKey(next)
+        if(next.mode==='time')void crewGhost(next.track,Boolean(next.reverse)).then(crew=>{const names=recordResult({course,beatCrew:finish<crew.ms});if(alive&&names.length)setUnlocked(names)})
+        else{const names=recordResult({course,won:withCrew(next.mode)&&raceOrder(next)[0].id===0});if(names.length)setUnlocked(names)}
+      }
       if(next!==previous&&(publish>=80||next.phase!==previous.phase)){publish=0;setHud(next)}
-    },()=>{booted=true;window.clearTimeout(timeout);if(alive){setReady(true);setRenderMode(parent.dataset.renderMode??'3d')}},()=>preferencesRef.current)}catch{setError('No se ha podido cargar la parrilla. Prueba otra vez.')}
+    },()=>{booted=true;window.clearTimeout(timeout);if(alive){setReady(true);setRenderMode(parent.dataset.renderMode??'3d')}},()=>{const p=preferencesRef.current,v=state.current.mode==='career'?nextEvent(careerRef.current).venue:undefined;return v?{...p,venue:v}:p})}catch{setError('No se ha podido cargar la parrilla. Prueba otra vez.')}
     return()=>{alive=false;window.clearTimeout(timeout);renderer.current?.destroy();renderer.current=null;clear()}
-  },[hud.track,hud.mode,retry,preferences.quality,artKey])
+  },[hud.track,hud.reverse,hud.mode,retry,preferences.quality,artKey])
   useEffect(()=>{
     const previous=document.body.style.overflow,element=panel.current;document.body.style.overflow='hidden';let native=Boolean(document.fullscreenElement)
     const hidden=()=>{if(document.hidden)actions.current.pause()},blur=()=>actions.current.pause()
@@ -83,6 +147,8 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       if(e.key==='Escape'&&down){actions.current.exit();return}
       const k=e.key.length===1?e.key.toLowerCase():e.key
       if((k==='b'||k==='o')&&down&&!e.repeat){e.preventDefault();inputs.current[k==='b'?0:1].pit=true;return}
+      if((k==='e'||k==='i')&&down&&!e.repeat){e.preventDefault();inputs.current[k==='e'?0:1].item=true;return}
+      if((k==='h'||k==='k')&&down&&!e.repeat){e.preventDefault();actions.current.honk(k==='h'?0:1);return}
       if(!['a','d','w','s','f','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','l'].includes(k))return
       e.preventDefault();if(down)keys.current.add(k);else keys.current.delete(k)
     }
@@ -93,20 +159,30 @@ export default function KartMini({onBack}:{onBack:()=>void}){
   },[])
   const hold=(id:0|1,key:Pedal,value:boolean)=>{inputs.current[id]={...inputs.current[id],[key]:key==='throttle'?(value?1:0):value}}
   const order=raceOrder(hud),position=order.findIndex(c=>c.id===0)+1,p1=hud.cars[0]
-  const controller=(id:0|1)=><KartController car={hud.cars[id]} active={moving} automatic={preferences.autoThrottle} firstPerson={cockpit} onVector={v=>{inputs.current[id]={...inputs.current[id],vector:v}}} onHold={(key,held)=>hold(id,key,held)} onPit={()=>{inputs.current[id].pit=true}}/>
+  const controller=(id:0|1)=><KartController car={hud.cars[id]} active={moving} automatic={preferences.autoThrottle} firstPerson={relative} onVector={v=>{inputs.current[id]={...inputs.current[id],vector:v}}} onHold={(key,held)=>hold(id,key,held)} onPit={()=>{inputs.current[id].pit=true}} onItem={()=>{inputs.current[id].item=true}} onHorn={()=>honk(id)}/>
+  const lastLapBanner=p1.laps===RACE_LAPS-1&&p1.finishedAt===null&&hud.elapsed-p1.lapAt<1800
+  const tutorialText=tutorial&&hud.phase==='playing'&&!duel?tutorialHint(hud.elapsed,{items:Boolean(hud.items),relative,auto:preferences.autoThrottle}):null
+  useEffect(()=>{if(tutorial&&(hud.phase==='finished'||(hud.phase==='playing'&&hud.elapsed>=TUTORIAL_MS))){setTutorial(false);try{localStorage.setItem(TUTORIAL_KEY,'1')}catch{/* shown again next time */}}},[tutorial,hud.phase,hud.elapsed])
   const serviceText=p1.tow>0?`GRÚA EN ${Math.ceil(p1.tow/1000)} S`:p1.service>0?`REPARANDO · ${Math.ceil(p1.service/1000)} S`:p1.pit!==null?'ASISTENCIA EN BOXES':p1.pitRequested?'BOXES EN LA PRÓXIMA ENTRADA':''
-  return <section ref={panel} tabIndex={-1} className={`kart-game${duel?' kart-duel':' kart-solo'}${cockpit?' kart-first-person':''}`} aria-label="DANZPORTER" data-camera={camera} data-phase={hud.phase} data-mode={hud.mode} data-track={hud.track} data-elapsed={Math.floor(hud.elapsed)} data-p1={`${p1.x.toFixed(1)},${p1.y.toFixed(1)}`} data-laps={p1.laps} data-drifting={p1.drifting} data-render-mode={renderMode} data-health={p1.health.toFixed(3)} data-speed={p1.speed.toFixed(1)} data-pit={p1.pit===null?'none':p1.service>0?'repair':'lane'} data-build={buildKey(p1.build)}>
-    <header className="kart-top" aria-hidden={!moving}><button type="button" onClick={exit} aria-label="Salir de DANZPORTER">← ARCADE</button><div><strong>DANZ<em>PORTER</em></strong><small>COLLECTIVE RACING DEPARTMENT</small></div><button type="button" aria-label="Ajustes del kart" onClick={()=>{pause();setSettingsOpen(true)}}>···</button><button type="button" disabled={!moving&&hud.phase!=='paused'} onClick={()=>hud.phase==='paused'?play():pause()}>{hud.phase==='paused'?'REANUDAR':'PAUSAR'}</button></header>
-    <div className="kart-hud" aria-hidden={!moving}><span>VUELTA <b>{Math.min(RACE_LAPS,p1.laps+1)}/{RACE_LAPS}</b></span><strong>{formatRaceTime(hud.elapsed)}</strong><span>{hud.mode==='time'?'RÉCORD':'POSICIÓN'} <b>{hud.mode==='time'?formatRaceTime(best):`${position}/${hud.cars.length}`}</b></span></div>
-    <div className="kart-layout" aria-hidden={!moving}>{duel&&controller(1)}<GameSurface ratio={1000/720} className={`kart-board-slot${renderMode==='3d'||cockpit?' kart-board-3d':''}`}><div className="kart-board" ref={host} role="img" aria-label={`Circuito ${TRACKS[hud.track].name}, ${hud.cars.length} karts`} data-ready={ready}/>
+  return <section ref={panel} tabIndex={-1} className={`kart-game${duel?' kart-duel':' kart-solo'}${cockpit?' kart-first-person':''}${immersive?' kart-immersive':''}`} aria-label="DANZPORTER" data-camera={camera} data-phase={hud.phase} data-mode={hud.mode} data-track={hud.track} data-elapsed={Math.floor(hud.elapsed)} data-p1={`${p1.x.toFixed(1)},${p1.y.toFixed(1)}`} data-laps={p1.laps} data-drifting={p1.drifting} data-render-mode={renderMode} data-health={p1.health.toFixed(3)} data-speed={p1.speed.toFixed(1)} data-pit={p1.pit===null?'none':p1.service>0?'repair':'lane'} data-build={buildKey(p1.build)}>
+    <header className="kart-top" aria-hidden={!moving}><button type="button" onClick={exit} aria-label="Salir de DANZPORTER">{immersive?'←':'← ARCADE'}</button><div><strong>DANZ<em>PORTER</em></strong><small>COLLECTIVE RACING DEPARTMENT</small></div><button type="button" aria-label="Ajustes del kart" onClick={()=>{pause();setSettingsOpen(true)}}>···</button><button type="button" disabled={!moving&&hud.phase!=='paused'} aria-label={hud.phase==='paused'?'REANUDAR':'PAUSAR'} onClick={()=>hud.phase==='paused'?play():pause()}>{immersive?<i className="kart-pause-icon" aria-hidden="true"/>:hud.phase==='paused'?'REANUDAR':'PAUSAR'}</button></header>
+    <div className="kart-hud" aria-hidden={!moving}><span>VUELTA <b>{Math.min(RACE_LAPS,p1.laps+1)}/{RACE_LAPS}</b></span><strong>{formatRaceTime(hud.elapsed)}</strong><span>{hud.mode==='time'?'RÉCORD':'POSICIÓN'} <b>{hud.mode==='time'?formatRaceTime(best):<>{position}<i>/{hud.cars.length}</i></>}</b></span></div>
+    <div className="kart-layout" aria-hidden={!moving}>{duel&&controller(1)}<GameSurface ratio={1000/720} className={`kart-board-slot${renderMode==='3d'||cockpit?' kart-board-3d':''}`}><div className="kart-board" ref={host} role="img" aria-label={`Circuito ${TRACKS[hud.track].name}${hud.reverse?' en sentido inverso':''}, ${hud.cars.length} karts`} data-ready={ready}/>
       {moving&&camera!=='track'&&!duel&&(renderMode==='3d'||cockpit)&&<KartMinimap race={hud}/>}
       {moving&&cockpit&&<Cockpit car={p1}/>}
       {/* Kart v2: speed streaks, boost glow and drift sparks for the solo driver. Visual only. */}
-      {active&&!duel&&<div className="kart-fx" aria-hidden="true" data-boost={p1.boosting>0||undefined} data-drift={p1.drifting||undefined} data-tier={p1.drifting?driftTier(p1.charge):undefined} style={{'--v':Math.max(0,Math.min(1,p1.speed*.46/90))} as CSSProperties}/>}
+      {active&&!duel&&<div className="kart-fx" aria-hidden="true" data-boost={p1.boosting>0||undefined} data-drift={p1.drifting||undefined} data-tier={p1.drifting?driftTier(p1.charge):undefined} data-draft={(p1.draft??0)>.35||undefined} data-waved={p1.waved!==undefined&&hud.elapsed-p1.waved<500||undefined} style={{'--v':Math.max(0,Math.min(1,p1.speed*.46/90))} as CSSProperties}/>}
+      {active&&immersive&&p1.drifting&&<div className="kart-drift-meter" aria-hidden="true" data-tier={driftTier(p1.charge)}><i style={{transform:`scaleX(${p1.charge})`}}/>{DRIFT_TIERS.slice(0,2).map(t=><b key={t} style={{left:`${t*100}%`}}/>)}</div>}
+      {active&&immersive&&hud.discs&&<div className="kart-discs" key={`d${p1.discs??0}`} data-full={(p1.discs??0)>=DISC_MAX||undefined} aria-label={`Vinilos: ${p1.discs??0} de ${DISC_MAX}`}><i aria-hidden="true"/><b>{p1.discs??0}</b></div>}
+      {active&&immersive&&release.current.until>hud.elapsed&&<div className="kart-pop" key={release.current.until} data-tier={release.current.tier} aria-hidden="true">{['','¡TURBO!','¡SÚPER TURBO!','¡MEGA TURBO!'][release.current.tier]}</div>}
       {active&&<><div className="kart-speed"><strong>{Math.round(p1.speed*.46)}</strong><small>KM/H</small>{p1.boosting>0&&<b>IMPULSO</b>}</div>{serviceText&&<div className="kart-service-banner" role="status">{serviceText}</div>}{p1.health<.35&&!serviceText&&<div className="kart-service-banner damaged">KART DAÑADO · PIDE BOXES</div>}</>}
-      {hud.phase==='countdown'&&<div className="kart-countdown" role="status">{Math.max(1,Math.ceil(hud.countdown/1000))}<small>AL VERDE, SALIMOS.</small></div>}
+      {hud.phase==='countdown'&&<div className="kart-countdown" role="status">{Math.max(1,Math.ceil(hud.countdown/1000))}<small>{preferences.autoThrottle?'AL VERDE, SALIMOS.':'PISA GAS JUSTO ANTES DEL VERDE.'}</small></div>}
+      {hud.phase==='playing'&&hud.elapsed<1600&&p1.launch&&!(p1.launch==='early'&&preferences.autoThrottle)&&<div className={`kart-launch is-${p1.launch}`} role="status">{p1.launch==='perfect'?'¡SALIDA PERFECTA!':'DEMASIADO PRONTO'}</div>}
+      {hud.phase==='playing'&&lastLapBanner&&<div className="kart-launch is-final" role="status">ÚLTIMA VUELTA</div>}
+      {tutorialText?<div className="kart-callout kart-tutorial" role="status">{tutorialText}</div>:hud.phase==='playing'&&!lastLapBanner&&callout.current.until>hud.elapsed&&<div className="kart-callout" role="status">{callout.current.text}</div>}
     </GameSurface>{controller(0)}</div>
-    <footer className="kart-foot" aria-hidden={!moving}>{hud.mode==='time'?`CONTRARRELOJ · ${buildName(p1.build)}`:'CARRERA LOCAL · SIN DANZPOINTS'}<span>GAS acelera · FRENO detiene · DERRAPE también da gas · BOXES repara</span></footer>
-    {!moving&&<KartMenu race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();setPreferences(v=>({...v,...change}))}} onReset={()=>choose(hud.mode,hud.track)} onStudio={setStudio}/>}
+    <footer className="kart-foot" aria-hidden={!moving}>{hud.mode==='time'?`CONTRARRELOJ · ${buildName(p1.build)}`:hud.mode==='career'?`MODO CARRERA · ${CUPS[nextEvent(career).cup].name}`:'CARRERA LOCAL · SIN DANZPOINTS'}<span>GAS acelera · FRENO detiene · DERRAPE también da gas · BOXES repara</span></footer>
+    {!moving&&<KartMenu race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onDaily={daily} stats={raceStats} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);// Paused: never wipe the race in progress; the change applies to the next one.
+      if(('reverse' in change||'items' in change)&&hud.phase!=='paused')choose(hud.mode,hud.track)}} onReset={()=>choose(hud.mode,hud.track)} onStudio={setStudio} onFriend={friend} medals={{crewMs,best}}/>}
   </section>
 }

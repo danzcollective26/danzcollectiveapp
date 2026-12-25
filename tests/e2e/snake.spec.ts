@@ -5,7 +5,7 @@ import { GRID, initialGame, MAZE_STAGES, mazeWalls } from '../../src/snake'
 test.use({ hasTouch: true })
 async function arcade(page: Page, select = true) {
   await page.getByRole('navigation').getByRole('button', { name: 'ARCADE', exact: true }).filter({ visible: true }).first().click()
-  if (select) { await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click(); await finishIntro(page) }
+  if (select) { await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click(); await finishIntro(page); if (!(await page.locator('.lobby-mode').innerText()).includes('CLÁSICO')) await selectReel(page,'Modo de Snake','CLÁSICO') }
 }
 async function finishIntro(page: Page) {
   await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()
@@ -31,7 +31,7 @@ async function openArcade(page: Page, select = true) {
 
 test('elegir una portada abre Snake inmersivo sin iniciar la partida', async ({ page }) => {
   await openArcade(page, false)
-  await page.locator('.arcade-chooser').getByRole('button', { name: /LA QUE HAS LIAO, JACK/ }).click()
+  await page.locator('.arcade-chooser').getByRole('button', { name: /LA QUE HAS LIAO, JACK/i }).click()
   await expect(page.locator('.game-panel')).toHaveClass(/is-immersive/)
   await expect(page.locator('.arcade-console-menu')).toBeAttached()
   await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()
@@ -231,12 +231,12 @@ test('tablero y controles caben en móvil vertical y horizontal', async ({ page 
   }
 })
 
-test('Idle Studio abre desde la biblioteca y el código está en el repositorio',async({page})=>{
+test('Idle Studio tiene su entrada en la biblioteca, sin textos internos',async({page})=>{
   await openArcade(page, false)
-  const coming=page.getByRole('button',{name:'DANZ Idle Studio',exact:true})
+  const coming=page.locator('.arcade-choice-idle')
   await coming.scrollIntoViewIfNeeded()
-  await expect(coming).toContainText('src/arcade/idle')
-  const cover=coming.getByRole('img')
+  await expect(coming).toContainText('Jugar')
+  const cover=coming.locator('img')
   await expect.poll(()=>cover.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0)
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)
 })
@@ -245,7 +245,7 @@ test('GROOVE NINJA conserva la portada aprobada y su entrada propia en la biblio
  await openArcade(page, false)
  const card=page.locator('.arcade-choice').filter({hasText:'GROOVE NINJA'})
  await expect(card).toBeEnabled()
- await expect(card).toContainText('Vinyl Cut + Scratch Session')
+ await expect(card).toContainText('Vinyl Cut y Scratch Session')
  await expect(card.locator('img')).toHaveAttribute('src','/arcade/groove-ninja-approved-mobile.webp')
  await expect.poll(()=>card.locator('img').evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0)
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)

@@ -10,8 +10,9 @@ test('TwoHandsJokano opens from the library on El Antro, launches a ball and pau
   const lobby = page.locator('.arcade-lobby')
   await expect(lobby).toBeVisible()
   await lobby.locator('.lobby-mode').click()
-  await expect(lobby.locator('[data-mode]')).toHaveCount(2)  // La Nave and El After are drafts: only on /test
+  await expect(lobby.locator('[data-mode]')).toHaveCount(3)  // El After is a draft: only on /test
   await expect(lobby.locator('[data-mode="amazonia"]')).toContainText('Bloqueada')
+  await expect(lobby.locator('[data-mode="shango"]')).toContainText('Bloqueada')
   await lobby.locator('[data-mode="antro"]').click()
   const game = page.locator('.pinball-game')
   await lobby.getByRole('button', { name: /JUGAR AHORA/ }).first().click()

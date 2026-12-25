@@ -1,12 +1,10 @@
-/* Tú hub: personal sections in one place. */
-.tu-hub{display:grid;gap:14px;margin:0 0 32px}
-.tu-hub-hello{margin:0;color:#bdb8ad;font-size:15px}
-.tu-hub-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
-.tu-hub-card{position:relative;display:grid;gap:6px;min-height:92px;padding:16px 44px 16px 16px;border-radius:14px;background:#1b1b1e;border:1px solid #2c2c31;color:#f3f0e8;text-align:left;font:inherit;cursor:pointer}
-.tu-hub-card strong{font:900 20px/1.05 Impact,'Arial Black',Arial,sans-serif;letter-spacing:.01em}
-.tu-hub-card small{color:#bdb8ad;font-size:13px}
-.tu-hub-card span{position:absolute;right:16px;top:16px;color:#d9ff6b;font-size:18px}
-.tu-hub-card.is-pass{background:#d9ff6b;border-color:#d9ff6b;color:#101011}
-.tu-hub-card.is-pass small,.tu-hub-card.is-pass span{color:#101011}
-.tu-hub-card:hover{border-color:#d9ff6b}
-.tu-hub-card:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
+/* Tú hub: personal sections in one plain list. */
+.tu-hub{display:grid;gap:26px;margin:0 0 32px;max-width:760px}
+.tu-hub-hello{margin:0;color:#a5a49e;font-size:15px;line-height:1.5}
+.tu-hub-card{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:78px;padding:14px 0;border:0;border-top:1px solid #29292c;background:none;color:#f3f0e8;text-align:left;font:inherit;cursor:pointer}
+.tu-hub-card:last-child{border-bottom:1px solid #29292c}
+.tu-hub-card strong{display:block;font-size:18px;letter-spacing:-.015em}
+.tu-hub-card small{display:block;margin-top:4px;color:#a5a49e;font-size:14px;line-height:1.4}
+.tu-hub-card svg{flex:none;width:20px;height:20px;fill:none;stroke:#8f8e89;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.tu-hub-card:hover svg{stroke:#f3f0e8}
+.tu-hub-card:focus-visible{outline:3px solid #f3f0e8;outline-offset:3px}

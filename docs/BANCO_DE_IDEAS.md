@@ -38,15 +38,55 @@ Reglas:
 - **Dónde está:** commit `a4fa488` (rama `feature/pinball-jokano`) y el documento de diseño de Grok.
 - **Posible reutilización:** la rabia de Jokano como modo especial de una mesa futura, o JOKANNON (TEKNO K.O.) como pieza de una sala.
 
+### GROOVE NINJA — Scratch con plato giratorio y cabina de neón
+
+- **Qué era:** Scratch Session se jugaba sujetando un plato y arrastrándolo a izquierda o derecha (corto o largo) cuando un aro se cerraba sobre el disco. Vinyl Cut y Scratch usaban una cabina DJ con pantalla LED y, en una vuelta intermedia, un túnel de aros de neón.
+- **Por qué se apartó o espera:** el 13/12/2026 el propietario explicó que girar el plato en el móvil es muy difícil de coordinar y que los neones no dejan ver nada. Scratch pasa a ser un tapete de baile de flechas deslizando en cuatro direcciones, y Groove adopta un estilo de juego de cortes (fondo de madera de dojo iluminado, manchas de jugo).
+- **Dónde está:** historial de la rama `claude/project-thread-ps90fd` (PR 153), commits anteriores a «Scratch as a dance pad»: `ScratchDeck` en `src/arcade/GrooveNinja.tsx`, `scratchGroove` en `src/arcade/groove.ts`, `scripts/blender/groove/booth.py` y `cut_stage.py`.
+- **Posible reutilización:** el plato con aro puede servir para una demo de DJ en tableta o con ratón; la cabina LED de `booth.py` sigue generando el escenario de Destrucción (`CHAOS=1`).
+
+### GROOVE NINJA — Destrucción con escenario de neón morado
+- **Estado:** apartada (15/12/2026)
+- **Qué era:** el escenario de Destrucción con pantalla LED morada y rosa, tiras de neón, acentos cian y rosa, y armas cian (Bláster), morada (Cañón de graves) y rosa (Rayo continuo).
+- **Por qué se apartó:** el propietario eligió quitar el neón de Groove; Destrucción pasa a tonos cálidos de madera, ámbar y cobre como Vinyl Cut.
+- **Dónde está:** `public/arcade/groove/destruction-stage.webp` se conserva en el repositorio (ya no se precachea); las armas y colores originales están en el historial de la PR 153, antes del commit «Destrucción: estilo cálido sin neón».
+- **Posible reutilización:** un evento o tema nocturno puntual, si algún día se quiere.
+
 ## Ideas buenas pendientes de su momento
 
 | Idea | Origen | Estado |
 | --- | --- | --- |
 | Duelos extra: shuffleboard «desliza la copa», basket, hundir la flota, 4 en raya | Propuesta DU01, 08/12 | Después del primer pack de DANZ DUELOS |
 | Dardos «La diana del garito» | Propuesta DU01, 08/12 | Cuarto en el orden de duelos |
-| Poses dibujadas por luchador (animación real) en TEKNO K.O. | 08/12 | Limitado por la cuota gratuita de imágenes |
+| Más poses dibujadas por luchador en TEKNO K.O. (golpe recibido, caída, victoria) | 08/12 | Seis por luchador ya en uso (PR 147); el resto se consigue deformando el dibujo |
+| Cuarto botón BARRIDO en TEKNO K.O. | PR 147 | Apartado el 24/12: tres botones caben mejor en el móvil y abajo + GOLPE ya barre |
+| Modo ARCADE de TEKNO K.O.: 11 rivales seguidos con jefe final | 24/12 | Hecho en la PR 172, sin mergear |
+| TEKNO K.O.: luchadores modelados en 3D en lugar de dibujados | 24/12 | Hecho el 25/12 en la PR 172, sin mergear |
+| TEKNO K.O.: final propio por luchador al completar el ARCADE | 24/12 | Hecho el 25/12 en la PR 172, sin mergear |
+| TEKNO K.O.: reto del día (rival y regla iguales para todos) | 24/12 | Hecho el 25/12 en la PR 172, sin mergear |
+| TEKNO K.O.: repetición del K.O. para compartir en vídeo | 24/12 | Propuesta; el motor determinista permite volver a jugarlo |
+| TEKNO K.O.: voces grabadas por cada persona del estudio | 24/12 | Propuesta; hace falta que cada uno grabe |
+| TEKNO K.O.: duelo a distancia | 24/12 | Propuesta; el motor lo admite, falta servidor y probar latencia |
 | QR artísticos | Decisión del propietario | Aplazados hasta que se pidan (ver AGENTS.md) |
 | DANZ Idle Studio | Concepto previo | Independiente; sin prioridad actual |
+
+### BUTANO en dibujo liso — primera versión gráfica
+
+- **Estado:** apartada el 25/12/2026, a petición del propietario, por el estilo de recreativa en píxel.
+- **Qué era:** el mismo juego con dibujo vectorial de línea gruesa y colores planos: protagonista articulado, butanero, vecina, decorados de otoño y portada de pegatina.
+- **Por qué se apartó:** se pidió una estética más cercana a las recreativas de los 80.
+- **Dónde está:** commit `4be33e3` de `feature/butano-prueba-jugable` (`hero.ts`, `cast.ts`, `scenery.ts`, `render.ts` y `public/arcade/butano/portada-provisional.webp`).
+- **Posible reutilización:** el busto para carteles o redes, o el personaje articulado para otro juego.
+
+### Collecta a 4 jugadores y voz de presentador (19/12/2026)
+- **Qué era:** dos de las 16 propuestas de Collecta 2.0: duelos de hasta 4 (humanos o bots) y una voz que anuncie «¡Última ronda!» o «¡Revancha!».
+- **Por qué se apartó:** en el móvil cada jugador usa un extremo de la pantalla; cuatro mandos no caben sin tablet o mandos físicos, y el motor de Arena está escrito para dos. La voz del navegador suena distinta en cada móvil; de momento se usan rótulos en pantalla.
+- **Estado (20/12/2026):** hecho a medias. El motor admite 2 a 4 y la crew ocupa los puestos 3 y 4 (Reglas → «Jugadores en pista»). Falta: 4 humanos en tablet (un mando por esquina) y la voz de presentador.
+
+### Pista 2D de Collecta (24/12/2026)
+- **Qué era:** el dibujo anterior de Arena y Persecución, en 2D con Phaser.
+- **Por qué se apartó:** en vertical se veía pequeño y plano; lo sustituye la versión 3D.
+- **Estado:** recuperada como opción «ARCADE RETRO» en Ajustes → LOOK (24/12/2026) y respaldo para móviles sin WebGL (`arena/renderer.ts` y `chase/renderer.ts`).
 
 ## Cómo añadir una idea
 
@@ -60,6 +100,15 @@ Copiar este bloque:
 - **Dónde está:** rama, PR, archivos o solo idea
 - **Posible reutilización:**
 ```
+- **Tablero de madera en abanico (`dojo-board.webp`)** · 19/12/2026 · Retirado de Groove Ninja porque las tablas abiertas en perspectiva y el foco central hacían que el tablero se viera abombado. Sigue en `public/arcade/groove/`, fuera del precache.
+
+## Idle Studio: piezas del prototipo que no pasan a la nave isométrica (12/12/2026)
+
+| Idea | Qué era | Por qué se aparta | Dónde está |
+| --- | --- | --- | --- |
+| Catálogo «Piezas 1–60» | Tienda de sillas y mesas que aceleraban el trabajo | La nave nueva trae los muebles por nivel. Las compras ya guardadas siguen acelerando igual (`speedFactor`) | `habbo-room.ts`, `DanzIdleStudioPrototipo.tsx` |
+| Colores de suelo y pared por sala, tazas | Personalizar cada sala | Pendiente de decidir si vuelve como decoración | `habbo-room.ts` |
+| Fichas por puesto (`*-look.ts`) | Láminas con lo que salía en cada nivel | Sustituidas por los muebles que aparecen en la nave | `src/arcade/idle/*-look.ts`, `public/idle/habbo` |
 
 ## Pinball de main (motor propio 2D, mesa 1 EL ANTRO) — sustituido 12/12/2026
 - Qué era: la versión de `main` del pinball (commit fb92646, «DANZ PINBALL mesa 1 EL ANTRO con motor propio, marcador LED y misiones»): `engine.ts`, `rules.ts`, `render.ts`, `dmd.ts`, con física propia en Canvas 2D y marcador DMD de 128×32.

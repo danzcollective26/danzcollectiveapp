@@ -1,0 +1,5 @@
+.error-screen{min-height:60vh;padding:72px 0 120px}
+.error-screen h1{font-size:clamp(44px,11vw,96px);line-height:.95;letter-spacing:-.05em;margin:18px 0 20px}
+.error-screen p{font-size:17px;line-height:1.5;color:#d2d1cc;max-width:520px;margin:0 0 28px}
+.error-screen-actions{display:flex;flex-wrap:wrap;gap:12px}
+.error-screen-actions button{min-height:48px}

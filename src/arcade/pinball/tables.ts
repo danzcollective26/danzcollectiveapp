@@ -218,7 +218,7 @@ export const TABLES: TableDef[] = [
     palette: { base: 0x0b0a0e, floor: 0x141218, accent: 0xff3fae, accent2: 0xff7a1a, accent3: 0xb6ff2e, rail: 0x34323a, css: '#b6ff2e' },
   },
   {
-    id: 'shango', order: 3, tier: 2, size: '2 plantas', draft: true, name: 'SHANGÓ', venue: 'Sala Shangó', city: 'Sala del colectivo',
+    id: 'shango', order: 3, tier: 2, size: '2 plantas', name: 'SHANGÓ', venue: 'Sala Shangó', city: 'Sala del colectivo',
     tagline: 'Luz naranja, cegadoras LED, faroles de papel y la cabina a reventar.',
     story: 'Tercera sala, la más grande: el truss lleno de cabezas móviles naranjas, las cegadoras LED, los faroles de papel colgando y el letrero de DanzCollective encendido detrás de la cabina. Tiene dos plantas: las rampas RAYO y TRUENO se cruzan y suben la bola al escenario, que tiene sus propias palas y una trampilla en medio. Encadénalas para el RELÁMPAGO; golpea el TAMBOR del centro para bloquear bolas y enciende S-H-G para desatar la TORMENTA DE FUEGO.',
     text: { letters: ['S', 'H', 'G'], mode: 'TORMENTA DE FUEGO', first: 'BOLA 1 · Se enciende el naranja.', save: 'BALL SAVE. Shangó te devuelve.', idle: 'Tira del lanzador. Truena el bajo.', saucer: 'EL TAMBOR', mover: 'EL RAYO', boss: 'LA BOLA DE FUEGO', wizard: 'EL TRUENO DE SHANGÓ', lanes: ['L', 'E', 'D'], sideNames: ['FUEGO', ''], ramps: ['RAYO', 'TRUENO'] },

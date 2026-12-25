@@ -16,9 +16,10 @@ test('the mobile test route exposes three Yeppo walks and the four available gam
   }
   const mascot = await page.getByRole('button', { name: 'Hablar con Yeppo', exact: true }).boundingBox()
   const radio = await page.getByRole('button', { name: 'Abrir hilo musical', exact: true }).boundingBox()
-  expect(mascot!.y + mascot!.height).toBeLessThanOrEqual(radio!.y)
+  // The radio waits in the header until it plays; either way the two controls never overlap.
+  expect(mascot!.y + mascot!.height <= radio!.y || radio!.y + radio!.height <= mascot!.y).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await expect(lab.getByRole('button',{name:/04 \/ NUEVO · RACING LOCAL DANZPORTER/})).toBeVisible()
+  await expect(lab.getByRole('button',{name:/KARTS · 7 CIRCUITOS DANZPORTER/})).toBeVisible()
   await lab.getByRole('button', { name: /GROOVE NINJA PROBAR JUEGO/ }).click()
   await expect(page.locator('.gn-panel')).toHaveClass(/gn-immersive/)
   await page.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ', exact: true }).click()

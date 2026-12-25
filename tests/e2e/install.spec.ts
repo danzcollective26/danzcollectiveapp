@@ -3,7 +3,7 @@ import { mockSupabase } from './helpers/supabase'
 
 test('installation instructions are accessible and a dismissed native prompt does not claim installation', async ({ page }) => {
   await mockSupabase(page)
-  await page.goto('/')
+  await page.goto('/?seccion=tu')
   const guide = page.getByRole('button', { name: 'INSTALAR DANZ', exact: true })
   await guide.click()
   const dialog = page.getByRole('dialog', { name: 'DANZ en tu pantalla de inicio.', exact: true })

@@ -3,6 +3,8 @@ import { menuTab, selectReel } from './consoleMenus'
 import { installMockSession, switchMockSession, supabaseHost } from './helpers/supabase'
 
 test.use({ hasTouch: true })
+// These scenarios drive the 60-second game (ARCADE RETRO); the last one covers the 3D main mode.
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!localStorage.getItem('danz-arcade-lobby-groove-v1')) localStorage.setItem('danz-arcade-lobby-groove-v1', 'cut') }) })
 // Original 127 BPM pulse fixture. No owner master is uploaded to public CI.
 function pulseFixture() {
   const sampleRate = 22050, count = sampleRate * 16, wav = Buffer.alloc(44 + count * 2)
@@ -30,6 +32,7 @@ async function open(page: Page, fixture = true) {
   await installMockSession(page)
   await useMediaFixture(page, fixture)
   await page.addInitScript(() => {
+    localStorage.setItem('danz-groove-scratch-tutorial-v2', 'done')
     localStorage.setItem('danz-yeppo-welcome-v1', 'done')
     sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done')
     Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unavailable', 'NotSupportedError'))
@@ -91,7 +94,7 @@ test('WTHIMH selection persists and decoded media clocks the first Scratch gestu
       if (!scratch) { reject(new Error(`The Scratch phrase expired before its first pulse (elapsed ${panel.getAttribute('data-elapsed')})`)); return }
       const time = Number(panel.getAttribute('data-elapsed')), target = Number(scratch.getAttribute('data-target'))
       if (time >= target - 20 && time <= target + 90) {
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: scratch.getAttribute('data-direction') === '1' ? 'ArrowRight' : 'ArrowLeft', bubbles: true }))
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: ({ left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' } as Record<string, string>)[scratch.getAttribute('data-dir') ?? 'left'], bubbles: true }))
         resolve(); return
       }
       if (performance.now() >= end) { reject(new Error('The first music pulse did not arrive')); return }
@@ -158,4 +161,17 @@ test('signing out stops protected playback and removes the temporary media sourc
   const paused = await elapsed(page)
   await page.waitForTimeout(200); expect(await elapsed(page)).toBe(paused)
   await expect(page.locator('.gn-play-area').getByRole('status')).toContainText('Inicia sesión')
+})
+test('the 3D night plays the chosen song, pauses it and drops it on sign-out', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('danz-arcade-lobby-groove-v1', 'night'))
+  await open(page); await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  const night = page.getByRole('application', { name: /^Vinyl Cut/ }), audio = night.locator('audio')
+  await expect(night).toHaveAttribute('data-phase', 'play', { timeout: 20_000 })
+  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(.5)
+  await page.keyboard.press('Escape'); await expect(page.getByRole('dialog', { name: 'Pausa', exact: true })).toBeVisible()
+  expect(await audio.evaluate((a: HTMLAudioElement) => a.paused)).toBe(true)
+  await page.getByRole('button', { name: 'SEGUIR', exact: true }).click()
+  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused), { timeout: 10_000 }).toBe(false)
+  await switchMockSession(page, null)
+  await expect(audio).not.toHaveAttribute('src', /mp3/); await expect(page.getByRole('dialog', { name: 'Pausa', exact: true })).toBeVisible()
 })

@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
+    localStorage.setItem('danz-groove-scratch-tutorial-v2', 'done')
     localStorage.setItem('danz-yeppo-welcome-v1', 'done')
     sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done')
     Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unavailable', 'NotSupportedError'))
@@ -69,15 +70,16 @@ test('browser history restores the library and selected game', async ({ page }) 
 
 test('Yeppo hand reaches a real card, reacts in sync and cancels when the page scrolls', async ({ page }) => {
   await page.goto('/')
+  // On phones Yeppo waits at the end of the page, so open the chat before choosing the card.
+  await page.getByRole('button', { name: 'Hablar con Yeppo', exact: true }).click()
   // The approved editorial hero occupies the initial viewport. Move an actual
   // feature into view before asking Yeppo to touch it: offscreen cards must not
   // be targeted, and the test must not depend on the height of the hero.
-  await page.locator('.danz-home-priority .feature').first().scrollIntoViewIfNeeded()
+  await page.locator('.danz-home-priority .feature').first().evaluate(el => el.scrollIntoView({ block: 'center' }))
   await expect.poll(() => page.locator('.danz-home-priority .feature').first().evaluate(el => {
     const r = el.getBoundingClientRect()
     return r.width > 70 && r.right > 200 && Math.min(r.bottom, innerHeight - 76) - Math.max(r.top, 125) > 48
   })).toBe(true)
-  await page.getByRole('button', { name: 'Hablar con Yeppo', exact: true }).click()
   await page.getByRole('button', { name: /VER A YEPPO PASEARSE/ }).click()
   const stage = page.locator('.yeppo-visiting-card')
   await expect(stage).toBeAttached()
@@ -119,6 +121,7 @@ test('reduced motion keeps Yeppo stationary without highlighting cards', async (
 test('Snake keeps a live swipe when a different pointer is cancelled', async ({ page }) => {
   await page.goto('/?seccion=arcade')
   await page.locator('.arcade-choice').filter({ hasText: 'LA QUE HAS LIAO, JACK' }).click()
+  await selectReel(page,'Modo de Snake','CLÁSICO')
   await page.locator('.arcade-console-menu').getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   const board=page.locator('.game-board')
   await expect(board.locator('.head')).toHaveAttribute('data-direction','right')

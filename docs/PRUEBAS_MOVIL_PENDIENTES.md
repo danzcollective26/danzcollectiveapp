@@ -130,6 +130,22 @@ Abrir `/test` → DANZ CLASH. Personajes provisionales (siluetas con iniciales).
 - [ ] Fluidez (sin tirones) en una ronda completa; sin desplazamiento accidental de la página.
 - [ ] Opinión: ritmo, dificultad de la CPU (fácil/normal/difícil) y legibilidad de los golpes.
 
+### 13. TEKNO K.O. rehecho (vista previa del PR, 24/12)
+
+- [ ] En 3D va fluido y nítido una ronda entera en LA NOCHE, EL ESTUDIO y LA PUERTA, también en vertical, sin calentar el móvil.
+- [ ] Los 12 luchadores en 3D se parecen a su persona y sus golpes se leen bien.
+- [ ] La pareja en 3D del menú cambia al elegir, sin tirones.
+- [ ] RETO DEL DÍA: sale la misma pelea en dos móviles, y COMPARTIR abre el menú del teléfono.
+- [ ] VER EL FINAL tras el ARCADE se lee entero en vertical y en horizontal.
+- [ ] ASPECTO RETRO se ve pixelado y va fluido.
+- [ ] ARCADE: ganar pasa al siguiente, perder deja el mismo rival, y al cerrar y volver sigue donde estaba.
+- [ ] Las seis lecciones de ENTRENAMIENTO salen con el dedo.
+- [ ] Repetir un solo botón pierde contra DIFÍCIL; mezclar golpes, bloquear y castigar gana.
+- [ ] CORTE (atrás justo antes del golpe) sale con el dedo; doble toque adelante corre.
+- [ ] Los luchadores se ven vivos y la pausa no estorba.
+- [ ] La base techno acompaña y no cansa; SONIDO la apaga.
+- [ ] Dos personas en el mismo móvil: flechas y joystick por separado.
+
 ## Build de integración 07–10/12 — DANZ PINBALL (mesa 1) y TEKNO K.O.
 
 **Enlace:** https://danzcollectiveapp-git-integration-64ce07-danzcollectiveapp-5608.vercel.app/test
@@ -161,6 +177,13 @@ A 30/11/2026 hay 30 PR abiertos, la mayoría borradores. La IA no pedirá probar
 uno a uno; propone agruparlos así y solo traer a esta lista los grupos ya
 integrados y en verde:
 
+### 12. DROP DEFENSE: menú común y tres noches (vista previa del PR)
+
+- [ ] Al abrir DROP DEFENSE sale el menú común con la portada; CAMBIAR deja elegir NOCHE TRANQUILA, NOCHE DE SÁBADO o LLENO TOTAL y se recuerda al volver.
+- [ ] NOCHE TRANQUILA se gana con holgura; LLENO TOTAL pide mejorar casi todo. El récord de cada noche aparece en el menú.
+- [ ] Tocar placas pequeñas en el móvil acierta a la primera (zona de toque más grande).
+- [ ] ← MENÚ y Esc pausan; desde la pausa se puede volver al menú o seguir.
+
 | Grupo | PR | Estado CI | Propuesta |
 | --- | --- | --- | --- |
 | Groove | #103, #47, #69, #88 | #103 y #88 en verde; #47 y #69 con fallos | #47 se solapa con #103 (notas anticipadas): cerrar #47 si se aprueba #103. Integrar #88/#69 en una sola rama probada. |
@@ -175,3 +198,11 @@ integrados y en verde:
 | Fecha | Bloques probados | Resultado | Seguimiento |
 | --- | --- | --- | --- |
 | — | — | — | — |
+
+### DROP DEFENSE en 3D (vista previa del PR, 24/12)
+
+- [ ] El tablero 3D va fluido en la oleada 10, también a ×3, y el móvil no se calienta.
+- [ ] Las placas se aciertan con el dedo en vertical y en horizontal.
+- [ ] Se distingue a cada colado en la estampida y en LLENO TOTAL.
+- [ ] CAMBIAR → ARCADE RETRO enseña el tablero anterior.
+- [ ] Al salvar una noche, SEGUIR EN AFTER HOURS continúa con lo montado.

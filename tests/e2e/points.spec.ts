@@ -5,7 +5,7 @@ test('DANZPOINTS es una pestaña en mayúsculas con recompensas pendientes y acc
   await page.setViewportSize({width:320,height:568})
   await mockSupabase(page)
   await page.goto('/?seccion=danzpoints')
-  await expect(page.getByRole('heading',{name:'LA BASE DEL DÍA 13',exact:true})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'CÓMO SE GANAN',exact:true})).toBeVisible()
   expect(await page.locator('.points-page .page-title').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true)
   const labels=await page.getByRole('navigation').getByRole('button').allTextContents()
   expect(labels.every(label=>label===label.toUpperCase())).toBe(true)
