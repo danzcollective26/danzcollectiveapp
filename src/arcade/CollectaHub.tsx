@@ -12,6 +12,7 @@ import { readSound, saveSound } from './arena/collectaAudio'
 import { CHASE_MAPS, type ChaseConfig } from './chase/engine'
 import { readStyle, saveStyle, type CollectaStyle } from './arena/style'
 import CollectaCast from './CollectaCast'
+import CollectaStagePreview from './CollectaStagePreview'
 import './collecta.css'
 const CollectaCrews = lazy(() => import('./CollectaCrews'))
 
@@ -80,6 +81,7 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
     settings={<div className="collecta-settings">
       <MenuTabs label="Secciones de DANZ Collecta" tabs={sections} value={shown} onChange={setPage}/>
       {page_('nights') && <>
+      <CollectaStagePreview look={look} show={{ game: 'arena', rules: campaignSetup(current).rules, boss: current.boss }}/>
       <div className="collecta-campaign" role="group" aria-label="Noches de la campaña">
         {['EL ANTRO', 'NAVE 9', 'SALA AZUL', 'BACKSTAGE', 'EL FESTIVAL'].map(venue => <section key={venue}><h3>{venue}</h3><div>{CAMPAIGN.map((l, i) => l.venue !== venue ? null : <button key={l.id} type="button" disabled={!campaignUnlocked(progress, i)} aria-pressed={level === l.id} onClick={() => setLevel(l.id)} data-boss={l.boss ? true : undefined}><small>{l.id}</small><strong>{l.boss ? 'JEFE' : l.title}</strong><span aria-label={`${progress[l.id] ?? 0} estrellas`}>{campaignUnlocked(progress, i) ? stars(progress[l.id] ?? 0) : 'CERRADO'}</span></button>)}</div></section>)}
         <p className="collecta-level-note"><b>{current.title}</b> · {current.note} <small>{campaignSetup(current, assist && canAssist).objective}</small></p>
@@ -87,11 +89,13 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
       </div>
       </>}
       {page_('today') && <>
+      <CollectaStagePreview look={look} show={{ game: 'arena', rules: today.rules }}/>
       <div className="collecta-daily"><h3>{today.title}</h3><p>Pista: <b>{STAGES.find(s => s.id === today.rules.stage)?.name}</b> · Rival: <b>JEFE DE SALA</b> · Gana 2 rondas.</p><p>{daily ? (daily.won ? `Hoy: superado en ${daily.seconds} s ${stars(daily.stars)} · ${daily.tries} intentos` : `Hoy: ${daily.tries} intentos sin ganar todavía`) : 'Hoy aún no lo has intentado.'}</p><small>Tu récord se guarda en este móvil. Para compararlo con amigos, entra en una crew.</small></div><Suspense fallback={null}><CollectaCrews/></Suspense>
       </>}
       {page_('stage') && (fixed ? <div className="menu-help"><h2>PISTA FIJADA.</h2><p>{mode === 'campaign' ? 'Cada noche de la campaña tiene su pista y sus reglas.' : 'El reto diario usa la pista del día para todos.'}</p></div>
-      : mode === 'chase' ? <div className="collecta-rules"><Chips label="Rival" options={[{ value: '', name: 'OTRA PERSONA' }, ...BOT_LEVELS.map(b => ({ value: b.id as string, name: `MÁQUINA · ${b.name}` }))]} value={chase.cpu ?? ''} onChange={v => setChase({ cpu: (v || undefined) as BotLevel | undefined })}/><SelectionReel label="Mapa de Persecución" choices={CHASE_MAPS.map(m => ({ id: m.id, name: m.name, note: m.note }))} value={chase.map} onChange={id => setChase({ map: id as ChaseConfig['map'] })}/></div>
+      : mode === 'chase' ? <div className="collecta-rules"><CollectaStagePreview look={look} show={{ game: 'chase', map: chase.map }}/><Chips label="Rival" options={[{ value: '', name: 'OTRA PERSONA' }, ...BOT_LEVELS.map(b => ({ value: b.id as string, name: `MÁQUINA · ${b.name}` }))]} value={chase.cpu ?? ''} onChange={v => setChase({ cpu: (v || undefined) as BotLevel | undefined })}/><SelectionReel label="Mapa de Persecución" choices={CHASE_MAPS.map(m => ({ id: m.id, name: m.name, note: m.note }))} value={chase.map} onChange={id => setChase({ map: id as ChaseConfig['map'] })}/></div>
       : <>
+        <CollectaStagePreview look={look} show={{ game: 'arena', rules }}/>
         <SelectionReel label="Pista de Arena" choices={STAGE_CHOICES} value={rules.stage} onChange={id => id === 'custom' ? setCustom({}) : setRules({ stage: id as ArenaRules['stage'] })}/>
         {rules.stage === 'rotation' && mode === 'arena' && <div className="collecta-vetoes">
           {([0, 1] as const).map(id => <Chips key={id} label={`Veto P${id + 1}`} options={[{ value: '', name: 'SIN VETO' }, ...STAGES.map(st => ({ value: st.id as string, name: st.name }))]} value={rules.banned?.[id] ?? ''} onChange={v => { const banned: [StageId | null, StageId | null] = [rules.banned?.[0] ?? null, rules.banned?.[1] ?? null]; banned[id] = (v || null) as StageId | null; setRules({ banned }) }}/>)}
