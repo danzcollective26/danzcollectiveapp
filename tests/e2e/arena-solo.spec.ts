@@ -15,16 +15,21 @@ test('Collecta opens a real automatic opponent, freezes it in pause and returns 
   await expect(page.locator('.arena-game')).toHaveAttribute('data-opponent', 'cpu')
   await expect(page.getByRole('button', { name: 'P2 Soltar disco', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'EMPEZAR TURNO', exact: true }).click()
-  await expect.poll(() => page.locator('.arena-game').getAttribute('data-p2')).not.toBe('9,7')
-  await expect.poll(async () => Number(await page.locator('.arena-game').getAttribute('data-bombs'))).toBeGreaterThan(0)
-  await page.getByRole('button', { name: 'PAUSAR', exact: true }).click()
+  // Pause from inside the page the moment the CPU has moved and dropped a disc: it can beat an idle player before a slow runner gets to click.
+  await page.waitForFunction(() => {
+    const game = document.querySelector<HTMLElement>('.arena-game')
+    if (!game || game.dataset.phase !== 'playing' || game.dataset.p2 === '9,7' || !(Number(game.dataset.bombs) > 0)) return false
+    const pause = [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'PAUSAR' && !button.disabled)
+    pause?.click(); return Boolean(pause)
+  })
   const before = await page.locator('.arena-game').getAttribute('data-p2')
   const elapsed = await page.locator('.arena-game').getAttribute('data-elapsed')
   await page.waitForTimeout(300)
   await expect(page.locator('.arena-game')).toHaveAttribute('data-p2', before!)
   await expect(page.locator('.arena-game')).toHaveAttribute('data-elapsed', elapsed!)
   await page.getByRole('button', { name: 'SEGUIR EL TURNO', exact: true }).click()
-  await expect(page.locator('.arena-game')).toHaveAttribute('data-phase', 'playing')
+  // The clock only runs while playing. The CPU can beat an idle player before a slow runner reads the phase.
+  await expect.poll(async () => Number(await page.locator('.arena-game').getAttribute('data-elapsed'))).toBeGreaterThan(Number(elapsed))
   await page.keyboard.press('Escape')
   await launchCollecta(page,'arena')
   await expect(page.locator('.arena-game')).toHaveAttribute('data-opponent', 'human')
