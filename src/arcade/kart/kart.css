@@ -243,3 +243,56 @@
 .kart-game:not(.kart-immersive) .kart-controller{border:2px solid #fff8e640;background:linear-gradient(135deg,#2a1d4d,#160f2b)}
 .kart-game:not(.kart-immersive) .kart-top button,.kart-game:not(.kart-immersive) .kart-control-meta .kart-horn{border-color:#fff8e659;background:#1b1233;color:#fff8e6}
 .kart-game:not(.kart-immersive) .kart-board-3d.is-fitted>.arcade-fit-surface{border-color:#fff8e640;background:#0b0716}
+
+/* v12 SELLO DE CLUB outside the track: menu, garage and results share the race's ink, cream and neon. Only under .kart-game. */
+.kart-game .arcade-lobby{--display:'Kart Anton',Impact,'Arial Narrow',sans-serif;--ink:#0b0716;--cream:#fff8e6;--panel:#1b1233;background:var(--ink);color:var(--cream)}
+.kart-game .arcade-lobby .lobby-art::after{background:linear-gradient(180deg,#0b0716d9 0%,#0b071614 20%,#0b071600 42%,#160b2ee8 70%,#160b2e 100%)}
+.kart-game .arcade-lobby .arcade-menu-back,.kart-game .arcade-lobby .arcade-menu-fullscreen,.kart-game .arcade-lobby .lobby-icon,.kart-game .arcade-lobby .lobby-close{border:2px solid var(--cream);background:#1b1233e6;color:var(--cream)}
+.kart-game .arcade-lobby .lobby-mode{border:2px solid var(--cream);background:#1b1233f2;box-shadow:0 5px 0 var(--ink)}
+.kart-game .arcade-lobby .lobby-thumb{background-color:var(--panel)}
+.kart-game .arcade-lobby .lobby-mode-text b,.kart-game .arcade-lobby .lobby-sheet-title,.kart-game .arcade-lobby .selection-reel.is-list .reel-options strong,.kart-game .arcade-lobby .reel-choice strong{font-family:var(--display);font-weight:400;letter-spacing:.02em;color:var(--cream)}
+.kart-game .arcade-lobby .lobby-mode-text em,.kart-game .arcade-lobby .lobby-hint,.kart-game .arcade-lobby .lobby-sheet h3,.kart-game .arcade-lobby .reel-options span,.kart-game .arcade-lobby .reel-label{color:#cfc4ee}
+.kart-game .arcade-lobby .lobby-change{border:2px solid var(--cream);background:none;color:var(--cream)}
+.kart-game .arcade-lobby .arcade-menu-start.lobby-play{border:3px solid var(--ink);border-radius:12px;background:#d9ff3d;color:var(--ink);box-shadow:0 0 0 2px var(--cream),0 8px 0 2px #ff1fc7;font:400 25px/1 var(--display);letter-spacing:.02em;transform:none}
+.kart-game .arcade-lobby .lobby-play>*{transform:none}
+.kart-game .arcade-lobby .arcade-menu-start.lobby-play:active{transform:translateY(5px);box-shadow:0 0 0 2px var(--cream),0 3px 0 2px #ff1fc7}
+.kart-game .arcade-lobby .lobby-sheet{background:linear-gradient(180deg,#2a1d4d,#160f2b 220px);border-top:2px solid var(--cream)}
+.kart-game .arcade-lobby .lobby-sheet-foot{background:linear-gradient(180deg,#160f2b00,#160f2b 34%);padding-bottom:14px}
+.kart-game .arcade-lobby .lobby-modes button,.kart-game .arcade-lobby .selection-reel.is-list .reel-options button{border:2px solid #fff8e633;background:var(--panel);color:var(--cream)}
+.kart-game .arcade-lobby .lobby-modes button[aria-pressed=true],.kart-game .arcade-lobby .selection-reel.is-list .reel-options button[aria-pressed=true]{border-color:#d9ff3d;background:#35245f}
+.kart-game .arcade-lobby .arcade-menu-tabs button{border:2px solid #fff8e640;border-radius:10px;background:var(--panel);color:var(--cream);font:400 14px/1 var(--display);letter-spacing:.04em;box-shadow:none}
+.kart-game .arcade-lobby .arcade-menu-tabs button[aria-pressed=true],.kart-game .arcade-lobby .arcade-menu-tabs button[aria-selected=true]{border-color:var(--ink);background:#d9ff3d;color:var(--ink);box-shadow:0 3px 0 #ff1fc7}
+.kart-game .arcade-lobby .kart-lobby-map svg{border:2px solid #fff8e640;background:radial-gradient(ellipse at 50% 40%,#3b2768,var(--panel) 75%)}
+.kart-game .arcade-lobby .reel-card{border:2px solid var(--cream);border-radius:16px;background:radial-gradient(ellipse at 50% 38%,#6a2f8f,#2a1d4d 60%,var(--panel));box-shadow:0 6px 0 var(--ink)}
+.kart-game .arcade-lobby .kart-preview-3d{width:min(100%,300px);aspect-ratio:16/10;max-height:190px}
+@media(orientation:landscape) and (max-height:540px){.kart-game .arcade-lobby .kart-preview-3d{max-height:120px}}
+.kart-game .arcade-lobby .kart-console-stats b{font:400 24px/1 var(--display);color:#d9ff3d}
+/* Results: what you did, the podium and then the times. */
+.kart-game .arcade-lobby .lobby-event .kart-lobby-results{padding:12px;border:2px solid var(--cream);border-radius:18px;background:#1b1233f5;box-shadow:0 6px 0 var(--ink);max-height:calc(100dvh - 330px)}
+.kart-game .kart-lobby-results .menu-state{margin:0 0 8px;font:400 34px/1 var(--display);letter-spacing:.01em;text-align:center;color:var(--cream);text-shadow:0 3px 0 #ff1fc7}
+.kart-game .kart-lobby-results .kart-podium[data-3d=true]{grid-template-rows:auto auto;max-height:none;min-height:0;gap:0 6px;margin:0 0 10px}
+.kart-podium-3d{grid-column:1/-1;height:clamp(150px,29vh,250px);min-width:0;border-radius:12px;overflow:hidden}
+.kart-game .kart-podium.kart-podium:not([data-3d=true])>.kart-podium-3d{position:absolute;visibility:hidden}
+.kart-game .kart-podium.kart-podium>.kart-podium-3d{padding:0;border:0;max-width:none;display:block;background:repeating-conic-gradient(from 0deg at 50% 62%,#4a1f73 0 9deg,#341857 9deg 18deg)}
+.kart-game .kart-podium[data-3d=true] .kart-podium-block{display:none}
+.kart-game .kart-podium.kart-podium[data-3d=true] .kart-podium-name{margin-top:7px;font:400 15px/1 var(--display);letter-spacing:.03em;text-align:center}
+.kart-game .kart-stats li{background:#35245f;border-color:#fff8e633;color:var(--cream)}
+.kart-game .kart-results strong{font:400 18px/1 var(--display);color:var(--cream)}
+@media(orientation:portrait) and (max-height:700px){.kart-game .arcade-lobby:has(.kart-lobby-results) .lobby-mode-text em{display:none}.kart-game .arcade-lobby .lobby-event .kart-lobby-results{max-height:calc(100dvh - 276px)}}
+/* Landscape: the results stand on the right, clear of the start button. */
+@media(orientation:landscape) and (min-width:600px){.kart-game .arcade-lobby .lobby-event:has(.kart-lobby-results){left:auto;width:min(420px,47vw)}.kart-game .arcade-lobby .lobby-event .kart-lobby-results{width:auto;max-height:calc(100dvh - 82px)}.kart-podium-3d{height:clamp(130px,42vh,250px)}.kart-game .arcade-lobby .lobby-sheet{max-height:none}}
+.kart-game .arcade-lobby .reel-track>button{border:2px solid var(--cream);border-radius:12px;background:var(--panel);color:var(--cream)}
+.kart-game .arcade-lobby .kart-console-stats{border:0;border-radius:12px;background:var(--panel)}
+.kart-game .arcade-lobby .kart-console-garage>.arcade-menu-tabs button{flex:0 0 auto;width:auto;max-width:none;min-width:max-content;padding-inline:12px}
+/* Career workshop, medals and notices. */
+.kart-game .arcade-lobby .kart-career-cup,.kart-game .arcade-lobby .kart-career-upgrade,.kart-game .arcade-lobby .kart-daily{border:2px solid #fff8e633;border-radius:12px;background:var(--panel)}
+.kart-game .arcade-lobby .kart-career-cup strong,.kart-game .arcade-lobby .kart-career-upgrade>span b{font-family:var(--display);font-weight:400;letter-spacing:.02em;color:var(--cream)}
+.kart-game .arcade-lobby .kart-career-upgrade>span b{font-size:16px}
+.kart-game .arcade-lobby :is(.kart-career-cup small,.kart-career-fichas b,.kart-career-table li.is-you,.kart-career-result b){color:#d9ff3d}
+.kart-game .arcade-lobby .kart-career-upgrade em.on{background:#d9ff3d;box-shadow:none}
+.kart-game .arcade-lobby .kart-career-result{background:#35245f}
+.kart-game .arcade-lobby .kart-unlocked{border:2px solid #ff2fb0;border-radius:10px;color:#ff8fd4}
+.kart-game .arcade-lobby :where(button:not([aria-pressed=true]),input:not([type=color])){background-color:var(--panel);border-color:#fff8e659;color:var(--cream)}
+.kart-game .arcade-lobby :where(.reel-dots button){background:none}
+.kart-game .arcade-lobby .kart-ghost-share{border:2px solid #fff8e633;border-radius:12px;background:var(--panel)}
+.kart-game .arcade-lobby .kart-console-direction[aria-pressed=true]{border-color:#d9ff3d;background:#35245f;color:var(--cream)}
