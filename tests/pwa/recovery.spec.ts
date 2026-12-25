@@ -1,3 +1,4 @@
+import { selectReel } from '../e2e/consoleMenus'
 import { test, expect } from '@playwright/test'
 
 for (const recovery of ['button', 'reconnect'] as const) {
@@ -27,6 +28,7 @@ for (const recovery of ['button', 'reconnect'] as const) {
     await page.reload()
     await page.getByRole('navigation').getByRole('button', { name: 'ARCADE', exact: true }).filter({ visible: true }).first().click()
   await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click()
+    await selectReel(page,'Modo de Snake','CLÁSICO')
     await page.getByRole('button', { name: 'JUGAR AHORA', exact:true }).click()
     await expect(page.getByRole('button', { name: /^PAUSAR/ })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -49,6 +51,7 @@ test('a preparation that never settles stops waiting and leaves navigation and S
   await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click()
   await expect(page.getByRole('dialog',{name:'Menú de LIAO, JACK',exact:true})).toBeVisible()
   await page.clock.runFor(100)
+  await selectReel(page,'Modo de Snake','CLÁSICO')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact:true }).click()
   await expect(page.getByRole('button', { name: /^PAUSAR/ })).toBeVisible()
 })

@@ -30,10 +30,14 @@ const DanzShop = lazy(() => import('./shop/DanzShop'))
 const DanzPoints = lazy(() => import('./points/DanzPoints'))
 const GrooveNinja = lazy(() => import('./arcade/GrooveNinja'))
 const TestLab = lazy(() => import('./testlab/TestLab'))
+const JackFuga = lazy(() => import('./arcade/jack/JackFuga'))
+const JackBoard = lazy(() => import('./arcade/jack/JackBoard'))
 const JACK_MODES = [
-  { id: 'classic', name: 'CLÁSICO', note: 'El cable crece. La crew no espera.', image: '/arcade/jack/mode-classic.svg' },
-  { id: 'maze', name: 'LABERINTO', note: 'Doce recorridos. Cero choques.', image: '/arcade/jack/mode-maze.svg', stat: '12 niveles' },
-  { id: 'daily', name: 'RETO DEL DÍA', note: 'Misma comida para todos hoy.', image: '/arcade/jack/mode-daily.svg', stat: 'Hoy' },
+  { id: 'fuga', name: 'LA FUGA', note: 'Enchufa la sala entera antes de que te pille el técnico.', image: '/arcade/jack-approved-mobile.webp', badge: 'NUEVO · 3D', stat: 'NUEVO · 8 salas' },
+  { id: 'classic', name: 'CLÁSICO', note: 'El cable crece. La crew no espera.', image: '/arcade/jack/mode-classic-3d.webp', badge: 'AHORA EN 3D' },
+  { id: 'maze', name: 'LABERINTO', note: 'Doce recorridos. Cero choques.', image: '/arcade/jack/mode-maze-3d.webp', stat: '12 niveles', badge: 'AHORA EN 3D' },
+  { id: 'daily', name: 'RETO DEL DÍA', note: 'Misma comida para todos hoy.', image: '/arcade/jack/mode-daily-3d.webp', stat: 'Hoy', badge: 'AHORA EN 3D' },
+  { id: 'retro', name: 'ARCADE RETRO', note: 'El Clásico en 2D, en un monitor de tubo. Mismas reglas y mismo récord.', image: '/arcade/jack/mode-retro.webp', stat: '2D' },
 ] as const
 const ArenaDuel = lazy(() => import('./arcade/arena/ArenaDuel'))
 const YeppoChase = lazy(() => import('./arcade/chase/YeppoChase'))
@@ -53,9 +57,12 @@ import SnakeCells from './arcade/SnakeCells'
 import SnakeMarquee from './arcade/SnakeMarquee'
 import './arcade/snakeMarquee.css'
 import './arcade/snakeRevolution.css'
+import './arcade/jack/snakeCover.css'
 /** Jack v2: one dance-floor theme per level, cycling every five levels. */
 const SNAKE_FLOORS = ['pista', 'terraza', 'backstage', 'vip', 'cierre'] as const
 import SnakeCable from './arcade/SnakeCable'
+import { readFuga } from './arcade/jack/engine'
+import { ROOMS as FUGA_ROOMS } from './arcade/jack/rooms'
 import DanzFlower from './content/DanzFlower'
 import { readCollectaControls, saveCollectaControls } from './arcade/collectaControls'
 import { useGameScreen } from './arcade/useGameScreen'
@@ -132,17 +139,27 @@ export default function App() {
   useEffect(() => { const active=page==='arcade'&&arcadeGame!==null;document.documentElement.classList.toggle('arcade-session',active);if(!active)releaseArcadeFullscreen() },[page,arcadeGame])
   useEffect(()=>()=>{document.documentElement.classList.remove('arcade-session');releaseArcadeFullscreen()},[])
   const [launchGroove, setLaunchGroove] = useState(() => locationGame() === 'groove')
+  // LA FUGA is its own game on top of this screen; Classic, Maze, daily and ranked runs keep their rules.
+  // ARCADE RETRO is Classic with the 2D look; every other mode is drawn in 3D over the same rules.
+  const [jackMode, setJackMode] = useState<'fuga' | 'classic' | 'retro'>(() => { try { const saved = localStorage.getItem('danz-jack-mode-v1'); return saved === 'classic' || saved === 'retro' ? saved : 'fuga' } catch { return 'fuga' } })
+  const fuga = jackMode === 'fuga', retro = jackMode === 'retro' && game.mode === 'classic' && game.daily === undefined
+  const [jackSound, setJackSound] = useState(() => { try { return localStorage.getItem('danz-jack-mute-v1') !== 'on' } catch { return true } })
+  const toggleJackSound = () => { const on = !jackSound; setJackSound(on); try { localStorage.setItem('danz-jack-mute-v1', on ? 'off' : 'on') } catch { /* Optional preference. */ } }
+  const [board3d, setBoard3d] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [fugaOpen, setFugaOpen] = useState(false), [fugaRoom, setFugaRoom] = useState(0)
+  const chooseJack = (mode: 'fuga' | 'classic' | 'retro') => { setJackMode(mode); try { localStorage.setItem('danz-jack-mode-v1', mode) } catch { /* Optional preference. */ } }
   const gameScreen = useGameScreen(() => dispatch({ type: 'pause' }))
   const competition=useSnakeCompetition(game,(mode,seed)=>{
     const url = new URL(window.location.href)
     url.searchParams.set('seccion','arcade'); url.searchParams.set('juego','jack')
     try { window.history.pushState(window.history.state,'',url) } catch { /* The game still opens in memory. */ }
-    flushSync(()=>{ setPage('arcade'); setArcadeGame('snake'); dispatch({type:'ranked',mode,seed}) })
+    flushSync(()=>{ setPage('arcade'); setArcadeGame('snake'); setFugaOpen(false); dispatch({type:'ranked',mode,seed}) })
     gameScreen.enter()
   },()=>dispatch({type:'pause'}))
   const turn = (direction: Direction) => {if(game.seed!==undefined&&competition.run?.status!=='active')return;dispatch({ type: 'input', direction, random: game.daily !== undefined ? jackDailyRandom(game.daily, game.steps) : Math.random() })}
   const play = () => { if(game.seed!==undefined&&competition.run?.status!=='active'){if(competition.run?.status!=='saving'&&competition.run?.status!=='error')void competition.start(game.mode);return} if (!game.running) gameScreen.enter(); dispatch({ type: game.running ? 'pause' : 'start' }) }
-  useEffect(() => { if (page !== 'arcade' || arcadeGame !== 'snake') gameScreen.leave() }, [page, arcadeGame])
+  useEffect(() => { if (page !== 'arcade' || arcadeGame !== 'snake') { gameScreen.leave(); setFugaOpen(false) } }, [page, arcadeGame])
+  const boardOn = gameScreen.active && !fugaOpen && !retro && board3d !== 'failed'
   const [records, setRecords] = useState(() => ({ classic: readSnakeRecord(), maze: readSnakeRecord('maze') }))
   const record = records[game.mode]
   // Block 4: local daily challenge. Same food for everyone today; it never touches the ranked competition or points.
@@ -240,7 +257,7 @@ export default function App() {
   useEffect(() => { if (game.daily !== undefined && game.score > dailyBest) setDailyBest(saveJackDaily(game.daily, game.score)) }, [game.score, game.daily, dailyBest])
 
   useEffect(() => {
-    if (page !== 'arcade' || arcadeGame !== 'snake') return
+    if (page !== 'arcade' || arcadeGame !== 'snake' || fugaOpen) return
     const directions: Record<string, Direction> = {
       ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
       w: 'up', s: 'down', a: 'left', d: 'right',
@@ -260,7 +277,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [page, arcadeGame, game.running, game.seed, competition.run?.status, competition.busy, competition.alias])
+  }, [page, arcadeGame, fugaOpen, game.running, game.seed, competition.run?.status, competition.busy, competition.alias])
 
   const go = (destination: Page) => {
     if (page === 'arcade' && destination !== 'arcade') gameScreen.leave()
@@ -524,9 +541,12 @@ export default function App() {
               <p className="page-lead">Un cable suelto, las caras del colectivo y doce laberintos. Que no te pillen.</p>
               <GameCover className="snake-cover" />
             </div>
-            <div ref={gameScreen.panel} className={`game-panel${gameScreen.active ? ' is-immersive' : ''}${showControls ? ' has-controls' : ''}${game.seed!==undefined?' is-ranked':''}${competition.run?.status==='active'?' is-ranked-live':game.seed!==undefined?' is-ranked-result':''}`}>
-              {gameScreen.active && <ArcadeLaunch game="snake" modes={JACK_MODES} mode={game.daily !== undefined ? 'daily' : game.mode} onMode={id=>{competition.clear();if(id==='daily'){setDailyBest(readJackDaily(jackDailySeed()));dispatch({type:'daily',seed:jackDailySeed()})}else dispatch({type:'mode',mode:id==='maze'?'maze':'classic'})}} modeName={game.daily!==undefined?'RETO DEL DÍA':game.mode==='maze'?`LABERINTO · ${MAZE_STAGES[game.stage-1]??game.stage}`:'CLÁSICO'} running={game.running} onPlay={play} onExit={()=>{gameScreen.leave();go('arcade')}} settings={<button type="button" aria-pressed={showControls} onClick={toggleControls}>BOTONES EN PANTALLA <b>{showControls?'ON':'OFF'}</b></button>}>
-                {game.mode==='maze'&&<SelectionReel compact label="Recorrido del laberinto" choices={MAZE_STAGES.map((name,i)=>({id:String(i+1),name}))} value={String(game.stage)} onChange={id=>{competition.clear();dispatch({type:'maze-level',stage:Number(id)})}}/>}
+            <div ref={gameScreen.panel} className={`game-panel${gameScreen.active ? ' is-immersive' : ''}${showControls ? ' has-controls' : ''}${boardOn && board3d === 'ready' ? ' is-3d' : ''}${gameScreen.active && retro ? ' is-retro' : ''}${game.seed!==undefined?' is-ranked':''}${competition.run?.status==='active'?' is-ranked-live':game.seed!==undefined?' is-ranked-result':''}`}>
+              {boardOn && <Suspense fallback={null}><JackBoard game={game} level={game.mode === 'maze' ? game.stage : gameLevel(game.score)} stepMs={game.seed === undefined ? gameTickMs(game.score) : 150 - (gameLevel(game.score) - 1) * 8} sound={jackSound} faces={collective.snake.faces.map(face => face.image)} flower={collective.snake.headImage ?? '/arcade/brand/danz-flower.png'} onState={setBoard3d} onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture}/></Suspense>}
+              {gameScreen.active && fugaOpen && <Suspense fallback={<p className="arcade-loading" role="status">Montando la sala…</p>}><JackFuga faces={collective.snake.faces.map(face => face.image)} flower={collective.snake.headImage ?? '/arcade/brand/danz-flower.png'} startRoom={fugaRoom} buttons={showControls} onButtons={toggleControls} onExit={() => setFugaOpen(false)} onClassic={() => { chooseJack('classic'); setFugaOpen(false) }}/></Suspense>}
+              {gameScreen.active && !fugaOpen && <ArcadeLaunch game="snake" modes={JACK_MODES} mode={fuga && game.seed === undefined ? 'fuga' : retro ? 'retro' : game.daily !== undefined ? 'daily' : game.mode} onMode={id=>{competition.clear();chooseJack(id==='fuga'||id==='retro'?id:'classic');if(id==='fuga')return;if(id==='daily'){setDailyBest(readJackDaily(jackDailySeed()));dispatch({type:'daily',seed:jackDailySeed()})}else dispatch({type:'mode',mode:id==='maze'?'maze':'classic'})}} modeName={fuga&&game.seed===undefined?`LA FUGA · ${FUGA_ROOMS[fugaRoom].name}`:game.daily!==undefined?'RETO DEL DÍA':game.mode==='maze'?`LABERINTO · ${MAZE_STAGES[game.stage-1]??game.stage}`:retro?'ARCADE RETRO':'CLÁSICO'} running={game.running} onPlay={()=>{if(fuga&&game.seed===undefined){setFugaOpen(true);return false}play()}} onExit={()=>{gameScreen.leave();go('arcade')}} settings={<><button type="button" aria-pressed={showControls} onClick={toggleControls}>BOTONES EN PANTALLA <b>{showControls?'ON':'OFF'}</b></button>{!retro&&<button type="button" aria-pressed={jackSound} onClick={toggleJackSound}>MÚSICA Y EFECTOS <b>{jackSound?'ON':'OFF'}</b></button>}</>}>
+                {fuga&&readFuga().room>0&&<SelectionReel compact label="Sala inicial" choices={FUGA_ROOMS.slice(0,readFuga().room+1).map((room,i)=>({id:String(i),name:room.name}))} value={String(fugaRoom)} onChange={id=>setFugaRoom(Number(id))}/>}
+                {!fuga&&game.mode==='maze'&&<SelectionReel compact label="Recorrido del laberinto" choices={MAZE_STAGES.map((name,i)=>({id:String(i+1),name}))} value={String(game.stage)} onChange={id=>{competition.clear();dispatch({type:'maze-level',stage:Number(id)})}}/>}
               </ArcadeLaunch>}
               {gameScreen.active && <div className="game-screen-bar"><span>{GAME_SHORT_TITLE} · {GRID} × {GRID}</span><button type="button" className="outline-btn" onClick={() => { gameScreen.leave(); go('arcade') }}>SALIR DEL JUEGO ↗</button></div>}
               <div className="game-modes" role="group" aria-label="Modo de Snake">
@@ -536,12 +556,12 @@ export default function App() {
               </div>
               {game.mode === 'maze' && <div className="maze-level-picker"><label htmlFor="maze-level">RECORRIDO</label><select id="maze-level" value={game.stage} onChange={event => {competition.clear();dispatch({ type: 'maze-level', stage: Number(event.target.value) })}}>{MAZE_STAGES.map((name, i) => <option key={name} value={i + 1}>{i + 1} · {name}</option>)}</select><span>{game.stage < MAZE_STAGES.length ? `${game.stageGoals}/5 OBJETIVOS` : 'MODO INFINITO'}</span></div>}
               <div className="game-heading"><span>PUNTOS <strong key={game.score} className={game.score ? 'snake-score-gain' : undefined}>{String(game.score).padStart(4, '0')}</strong></span><span>{game.daily !== undefined ? 'HOY' : 'RÉCORD'} <strong>{String(game.daily !== undefined ? dailyBest : record).padStart(4, '0')}</strong></span><span className="snake-stage">NIVEL {game.mode === 'maze' ? game.stage : gameLevel(game.score)}<span className="snake-stage-progress" aria-label={game.mode === 'classic' && gameLevel(game.score) === 10 ? 'Velocidad máxima alcanzada' : game.mode === 'maze' && game.stage === MAZE_STAGES.length ? 'Laberinto infinito' : `${game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10} de 5 objetivos para el siguiente nivel`}>{Array.from({length:5},(_,i)=><i key={i} data-filled={i < (game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10)}/>)}</span></span></div>
-              {gameScreen.active && <SnakeMarquee game={game} artwork={collective.snake} level={game.mode === 'maze' ? game.stage : gameLevel(game.score)} label={game.mode === 'maze' ? MAZE_STAGES[game.stage - 1].toUpperCase() : gameLevel(game.score) === 10 ? 'VELOCIDAD MÁX.' : 'CLÁSICO'} goals={game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10}/>}
+              {gameScreen.active && <SnakeMarquee game={game} artwork={collective.snake} level={game.mode === 'maze' ? game.stage : gameLevel(game.score)} label={game.mode === 'maze' ? MAZE_STAGES[game.stage - 1].toUpperCase() : gameLevel(game.score) === 10 ? 'VELOCIDAD MÁX.' : game.daily !== undefined ? 'RETO DEL DÍA' : retro ? 'RETRO' : 'CLÁSICO'} goals={game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10}/>}
               <div className="game-board-space"><div className={`game-board${game.mode === 'maze' ? ' maze-board' : ''}`} data-floor={SNAKE_FLOORS[((game.mode === 'maze' ? game.stage : gameLevel(game.score)) - 1) % SNAKE_FLOORS.length]} style={{ gridTemplateColumns: `repeat(${GRID},1fr)`, gridTemplateRows: `repeat(${GRID},1fr)` }} onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture} role="img" aria-label={`Tablero de Snake${game.mode === 'maze' ? ` laberinto ${game.stage}` : ''}, puntuación ${game.score}`}>
                 {!game.over && <span className="snake-floor-layer" aria-hidden="true"><span className="snake-floor-glow" style={{ left: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].x)) + .5) * 100 / GRID}%`, top: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].y)) + .5) * 100 / GRID}%` }}/>{game.score > 0 && <span key={game.score} className="snake-eat-ring" style={{ left: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].x)) + .5) * 100 / GRID}%`, top: `${(Math.max(0, Math.min(GRID - 1, game.snake[0].y)) + .5) * 100 / GRID}%` }}/>}</span>}
                 <SnakeCable points={game.snake} grid={GRID}/>
                 <SnakeCells game={game} artwork={collective.snake}/>
-                {!game.running && <div className="game-overlay"><span className="game-overlay-title">{game.won ? '¡COMPLETADO!' : game.over ? 'PARTY OVER' : game.levelUp ? `NIVEL ${game.stage}` : game.steps ? 'EN PAUSA' : GAME_TITLE}</span><small>{game.over ? 'OTRA PARTIDA?' : game.levelUp ? MAZE_STAGES[game.stage - 1].toUpperCase() : game.steps ? 'REANUDA CUANDO QUIERAS' : 'PULSA JUGAR'}</small></div>}
+                {!game.running && <div className="game-overlay" data-over={game.over && !game.won}><span className="game-overlay-title">{game.won ? '¡COMPLETADO!' : game.over ? 'PARTY OVER' : game.levelUp ? `NIVEL ${game.stage}` : game.steps ? 'EN PAUSA' : GAME_TITLE}</span><small>{game.over ? 'OTRA PARTIDA?' : game.levelUp ? MAZE_STAGES[game.stage - 1].toUpperCase() : game.steps ? 'REANUDA CUANDO QUIERAS' : 'PULSA JUGAR'}</small></div>}
               </div></div>
               <div className="game-actions">
                 <button className="primary-btn" disabled={competition.busy||(game.seed!==undefined&&['saving','error'].includes(competition.run?.status??''))} onClick={play}>{game.seed!==undefined&&['saved','expired'].includes(competition.run?.status??'')?'VOLVER A COMPETIR':game.running ? 'PAUSAR' : game.over ? 'VOLVER A JUGAR' : game.levelUp ? 'CONTINUAR NIVEL' : 'JUGAR'} <span>→</span></button>
@@ -555,6 +575,7 @@ export default function App() {
                 <button type="button" className="outline-btn" aria-pressed={showControls} onClick={toggleControls}>
                   {showControls ? 'OCULTAR BOTONES' : 'MOSTRAR BOTONES'} ⌘
                 </button>
+                {!retro && <button type="button" className="outline-btn" aria-pressed={jackSound} aria-label="Música y efectos" onClick={toggleJackSound}>SONIDO {jackSound ? 'ON' : 'OFF'}</button>}
               </div>
               {showControls && <div className="controls" aria-label="Controles para móvil">
                 {(['up', 'left', 'down', 'right'] as Direction[]).map((direction, i) => <button key={direction} aria-label={['Arriba', 'Izquierda', 'Abajo', 'Derecha'][i]} onPointerDown={event => { event.preventDefault(); turn(direction) }} onClick={event => { if (event.detail === 0) turn(direction) }}>{['↑', '←', '↓', '→'][i]}</button>)}

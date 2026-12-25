@@ -1514,7 +1514,7 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - El aspecto anterior queda en Ajustes como ARCADE RETRO. También entra solo si no hay WebGL, si falla la descarga o si el 3D va a menos de 20 fps en calidad baja.
 - **Sin cambios:** reglas, oleadas, armas, jefes y récords (`engine.ts`).
 - **Riesgos:** más carga gráfica (unas 100–110 llamadas y 110.000–425.000 triángulos por fotograma en calidad alta, sombras incluidas); baja de calidad sola en dos pasos. Descarga extra de 943 KB.
-- **Pruebas:** build, `npm test` 523/523, Playwright de MIKE&MONEY y `/test` 15/15, capturas de las dos ciudades y sus jefes. Código por fotograma: 2–2,5 ms en este servidor. **Los fps no se han podido medir** (aquí no hay tarjeta gráfica) y no se ha probado en un móvil físico.
+- **Pruebas:** build, `npm test` 555/555 (ya con el último `main`), Playwright de MIKE&MONEY y `/test` 15/15, capturas de las dos ciudades y sus jefes. Código por fotograma: 2–2,5 ms en este servidor. **Los fps no se han podido medir** (aquí no hay tarjeta gráfica) y no se ha probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM50, o elegir ARCADE RETRO en Ajustes.
 
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
@@ -1596,6 +1596,34 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 | K31 | ONDA, rebufo, calado, chispas por nivel | Implementado y probado en navegador; falta prueba en móvil. |
 | K32 | RETO DEL DÍA, resumen de carrera, vibración | Implementado y probado en navegador; vibración sin probar en Android real. |
 
+
+## LA QUE HAS LIAO, JACK · LA FUGA, 24/12
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| J20 | Revolución de Jack, gráfica y jugable (petición del 24/12) | Modo nuevo **LA FUGA** implementado, probado en navegador y aprobado para fusionar el 25/12. |
+| J21 | Todo el juego con el aspecto 3D de LA FUGA (petición del 24/12, tarde) | Clásico, Laberinto, Reto del día y partidas de competición se dibujan en 3D (`JackBoard.tsx`, `board.ts`); reglas de `src/snake.ts` sin cambios. |
+| J22 | Clasificación online de LA FUGA | Propuesta, sin hacer. Hoy el récord es local y no da DANZPOINTS. |
+| J23 | Modo arcade retro | **ARCADE RETRO**: el Clásico en 2D con monitor de tubo; mismas reglas y mismo récord. El 2D también es el respaldo si no hay WebGL. |
+| J24 | DANZ-APP-3: error al volver de segundo plano | Corregido: si el móvil pierde el contexto gráfico, la partida queda en pausa y la escena se reconstruye. |
+
+- **LA FUGA:** ocho salas en 3D (Three.js). Se recoge a la crew, se enchufa en cada equipo y cada uno enciende la sala y añade una capa de música sintetizada. El técnico de la portada tira de la cola; rodearlo con el cable lo enreda. Objetos: cerezas (sobrecarga), cinta, birra e imán. Eventos: apagón, tanda de crew y cubatas al suelo. Tres fusibles.
+- **Código:** reglas puras y con semilla en `src/arcade/jack/engine.ts`, salas en `rooms.ts`, escena en `stage3d.ts`, sonido en `audio.ts`. La cabeza del técnico (`public/arcade/jack/tecnico-head.webp`) es un recorte sin retocar de la portada aprobada, que no cambia.
+- **Modo por defecto:** LA FUGA; se recuerda el último elegido (`danz-jack-mode-v1`).
+- **Hugging Face y Context7:** no se consultaron; no se generó ninguna imagen ni audio con modelos.
+
+### Jack visto por expertos (24/12): propuestas sin hacer, por prioridad
+
+Revisión hecha por Claude con la mirada de cada oficio; no hay opiniones de personas externas.
+
+1. **Diseño de juego · FUGA DEL DÍA:** la misma semilla para todos cada día. El motor ya funciona con semilla.
+2. **Competición · clasificación online de LA FUGA:** grabar los giros y repetir la partida en el servidor, como el Clásico. Necesita cambios en Supabase y decidir si da DANZPOINTS.
+3. **Progresión · jacks y cables desbloqueables** por enredar al técnico o encender salas.
+4. **Diseño de niveles · jefe final** en la sala 8: el técnico con carrete, tres enredos para vencerlo.
+5. **Difusión · vídeo corto** del momento «¡La que has liao!» para compartir.
+6. **Accesibilidad · modo tranquilo:** más lento y con cinco fusibles, sin contar para el récord.
+7. **Sonido · voces de la crew** al recogerlos; hacen falta grabaciones propias.
+
 ## DROP DEFENSE · tablero 3D, nivel 4 y AFTER HOURS, 24/12
 
 | ID | Petición | Estado / siguiente acción |
@@ -1609,3 +1637,19 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Equilibrio simulado:** dos torres pierden EL CLUB y LA NAVE aunque se mejoren todo lo posible; el AFTER acaba entre las oleadas 11 y 22 según noche y defensa.
 - **Sin WebGL** se abre solo el tablero retro.
 - **Hugging Face:** no se consultó; no se generó ninguna imagen con modelos.
+
+## DESTRUCCIÓN en 3D · LA NOCHE, 24/12/2026
+
+Petición del propietario: rehacer los juegos que admitan una revolución real, con el aspecto 3D de LA FUGA y, si acaso, lo anterior como modo arcade retro.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| DX-01 | LA NOCHE: Destrucción en 3D y primera persona, 8 salas con oleadas, 4 vidas, dos jefes (LA GRAMOLA y DJ BUCLE) y un arma por sala | Aprobado por el propietario el 25/12 (PR 174). Falta anotar cómo va en móvil real. |
+| DX-02 | ARCADE RETRO: el juego anterior, sin cambios, como segundo modo del menú | Implementado; conserva su récord. |
+| DX-03 | Medallas por sala y récord exigente | Implementado, solo en este navegador. Sin DANZPOINTS ni clasificación online. |
+
+- **Código:** `src/arcade/destruction/`. `rooms.ts` tiene armas, enemigos, salas y medallas; `engine.ts`, las reglas (puras y con semilla); `stage3d.ts`, `actors3d.ts`, `arsenal3d.ts` y `kit3d.ts` dibujan; `audio.ts` sintetiza música y efectos; `DestructionNight.tsx` es la partida y `DestructionHub.tsx`, el menú.
+- **Récord:** solo cuenta si se empieza en la sala 1. Los casetes atacan a los 15 s y los jefes dejan de dar puntos a los 2 min para que no se pueda alargar una pelea y sumar sin fin.
+- **Dificultad:** ajustada con jugadores simulados, no con personas. Puede necesitar retoques.
+- **Sin probar:** móvil real, fluidez, sonido y vibración. El navegador de pruebas no tiene tarjeta gráfica.
+- **Fuentes externas:** no se consultaron Hugging Face ni Context7.
