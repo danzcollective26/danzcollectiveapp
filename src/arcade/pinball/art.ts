@@ -34,6 +34,7 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
   const p = def.palette, bpm = def.bpm
   const phase = (now / 60000 * bpm) % 1, beat = Math.pow(1 - phase, 3)
   g.clear()
+  const E = def.layout.extra ?? 0
   if (def.id === 'antro') {
     // Lasers from the booth.
     if (!reduced) {
@@ -55,18 +56,18 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
     }
   } else if (def.id === 'shango') {
     // LED blinders pop on the beat; moving heads sweep orange beams; the deck screens flicker teal.
-    for (const [x, y] of [[40, 54], [298, 54]] as const) {
+    for (const [x, y] of [[40, 54 - E], [298, 54 - E]] as const) {
       const on = beat > 0.7 || (view.mode && Math.floor(now / 90) % 2 === 0)
       g.fillStyle(0xffd9a0, on ? 0.55 : 0.08).fillRect(x, y, 22, 22)
     }
     if (!reduced) {
       ;[70, 120, 240, 290].forEach((x, i) => {
         const a = Math.PI / 2 + Math.sin(now / (900 + i * 150) + i * 1.7) * 0.6
-        g.fillStyle(i % 2 ? p.accent : 0xffb070, view.mode ? 0.16 : 0.07).fillTriangle(x, 44, x + Math.cos(a - 0.07) * 420, 44 + Math.sin(a - 0.07) * 420, x + Math.cos(a + 0.07) * 420, 44 + Math.sin(a + 0.07) * 420)
+        g.fillStyle(i % 2 ? p.accent : 0xffb070, view.mode ? 0.16 : 0.07).fillTriangle(x, 44 - E, x + Math.cos(a - 0.07) * 420, 44 - E + Math.sin(a - 0.07) * 420, x + Math.cos(a + 0.07) * 420, 44 - E + Math.sin(a + 0.07) * 420)
       })
-      if (view.mode && beat > 0.85) g.fillStyle(0xfff0d0, 0.12).fillRect(10, 0, 340, 640)
+      if (view.mode && beat > 0.85) g.fillStyle(0xfff0d0, 0.12).fillRect(10, -E, 340, 640 + E)
     }
-    g.fillStyle(p.accent2, 0.15 + beat * 0.3).fillRect(146, 66, 36, 9)
+    g.fillStyle(p.accent2, 0.15 + beat * 0.3).fillRect(146, 66 - E, 36, 9)
     // LED wall: the bolt pumps on the beat and a scan of brighter rows runs down it; the whole wall fires in the mode.
     const row = Math.floor(now / 70) % (LED.rows + 6)
     for (let r = 0; r < LED.rows; r++) for (let k = 0; k < LED.cols; k++) {
@@ -82,16 +83,16 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
       ;[90, 140, 220, 270].forEach((x, i) => {
         const a = Math.PI / 2 + Math.sin(now / (700 + i * 130) + i) * 0.7
         g.fillStyle(colors[(i + Math.floor(now / 4000)) % 4], view.mode ? 0.16 : 0.08)
-        g.fillTriangle(x, 56, x + Math.cos(a - 0.08) * 380, 56 + Math.sin(a - 0.08) * 380, x + Math.cos(a + 0.08) * 380, 56 + Math.sin(a + 0.08) * 380)
+        g.fillTriangle(x, 56 - E, x + Math.cos(a - 0.08) * 380, 56 - E + Math.sin(a - 0.08) * 380, x + Math.cos(a + 0.08) * 380, 56 - E + Math.sin(a + 0.08) * 380)
       })
       for (const [x, y] of [[92, 330], [238, 300]] as const) for (let i = 0; i < 3; i++) { const t = now / 380 + i * 2 + x; g.fillStyle(0xffffff, 0.4 + 0.5 * Math.sin(t * 3)).fillCircle(x + Math.cos(t) * 5, y + Math.sin(t * 1.3) * 5, 1.3) }
     }
     // LED screen pulses on the beat.
-    g.fillStyle(p.accent, 0.15 + beat * 0.25).fillRect(123, 63, 82, 28)
+    g.fillStyle(p.accent, 0.15 + beat * 0.25).fillRect(123, 63 - E, 82, 28)
     // Jaguar eyes blink.
     const sx = def.layout.saucer?.x ?? 40, sy = def.layout.saucer?.y ?? 380, blink = (now % 4200) < 160
     if (!blink) g.fillStyle(p.accent2, 0.9).fillEllipse(sx - 6, sy - 16, 6, 3).fillEllipse(sx + 6, sy - 16, 6, 3)
-    if (view.mode && !reduced && beat > 0.85) g.fillStyle(0xffffff, 0.08).fillRect(10, 0, 340, 640)
+    if (view.mode && !reduced && beat > 0.85) g.fillStyle(0xffffff, 0.08).fillRect(10, -E, 340, 640 + E)
   }
   // Inserts: letters, drops, jackpots, multiplier.
   def.layout.letters.at.forEach((t, i) => { const q = inFront(t, 18); g.fillStyle(view.letters[i] ? p.accent3 : p.rail, view.letters[i] ? 0.55 + beat * 0.3 : 0.3).fillCircle(q.x, q.y, 4) })

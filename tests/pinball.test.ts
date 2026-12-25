@@ -186,3 +186,25 @@ test('the skill shot also counts on the blinking top lane, once', () => {
   assert.match(first.message ?? '', /SKILL SHOT/); assert.ok(first.score >= SKILL_POINTS)
   assert.ok(hit(first, 'toplane', 600, s.skill).score - first.score < SKILL_POINTS, 'only once')
 })
+
+test('each venue is bigger and harder than the one before', async () => {
+  const { TABLES, LANE_STUBS } = await import('../src/arcade/pinball/tables.ts')
+  const { levelInfo } = await import('../src/arcade/pinball/scoring.ts')
+  const venues = TABLES.filter(t => t.order < 9).sort((a, b) => a.order - b.order)
+  assert.ok(venues.length >= 3)
+  for (let i = 1; i < venues.length; i++) {
+    const a = venues[i - 1], b = venues[i]
+    assert.ok((b.layout.extra ?? 0) > (a.layout.extra ?? 0), `${b.id} is taller than ${a.id}`)
+    assert.ok(b.layout.pops.length > a.layout.pops.length || (b.layout.upperFlippers?.length ?? 0) > (a.layout.upperFlippers?.length ?? 0), `${b.id} has more to hit`)
+    assert.ok((b.layout.flipperLen ?? 56) < (a.layout.flipperLen ?? 56), `${b.id} has a wider drain`)
+    for (let level = 1; level <= 4; level++) {
+      const x = levelInfo(level, a.tier), y = levelInfo(level, b.tier)
+      assert.ok(y.speed > x.speed && y.saveMs <= x.saveMs, `${b.id} level ${level} is faster, with less ball save`)
+    }
+    assert.ok(Number(levelInfo(1, b.tier).leftOpen) + Number(levelInfo(1, b.tier).rightOpen) > Number(levelInfo(1, a.tier).leftOpen) + Number(levelInfo(1, a.tier).rightOpen))
+  }
+  // The ball (18 px wide) must fit between a lane deflector and the inner rail, or it would get stuck there.
+  for (const [[, , x, y], rail] of [[LANE_STUBS[0], 40], [LANE_STUBS[1], 286]] as const) assert.ok(Math.hypot(x - rail, y - 456) - 8 > 18)
+  // Every element stays inside its table.
+  for (const { layout: L } of venues) for (const q of [...L.pops, ...(L.upperFlippers ?? [])]) assert.ok(q.y > -(L.extra ?? 0) + 60 && q.x > 20 && q.x < 310)
+})

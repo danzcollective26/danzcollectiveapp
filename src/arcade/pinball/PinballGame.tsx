@@ -15,7 +15,7 @@ const openAll = () => typeof window !== 'undefined' && (/^\/test\/?$/.test(windo
 /** Tables on show: the approved ones, plus the drafts while testing. */
 const shownTables = () => TABLES.filter(t => !t.draft || openAll())
 const startLevel = () => { const n = Number(params().get('nivel')); return openAll() && n >= 1 && n <= 4 ? Math.floor(n) : 1 }
-const fresh = (def: TableDef) => ({ ...createPinball(readPinballBest(def.id), def.text, def.layout.drops.count, def.missions), level: startLevel() })
+const fresh = (def: TableDef) => ({ ...createPinball(readPinballBest(def.id), def.text, def.layout.drops.count, def.missions, def.tier), level: startLevel() })
 const fmt = (n: number) => n.toLocaleString('es-ES')
 const LAST_KEY = 'danz-pinball-last-table'
 const readLast = (): TableId | null => { try { return localStorage.getItem(LAST_KEY) as TableId | null } catch { return null } }
@@ -49,7 +49,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     if (next.message !== prev.message && /JACKPOT|COMPLETADO|BANCO COMPLETO|MULTIBALL|MISIÓN|SKILL SHOT|BOLA EXTRA|AMANECER|ARDE/.test(next.message)) { audio.current?.jackpot(); buzz(/MULTIBALL|SUPER|AMANECER|ARDE/.test(next.message) ? [40, 40, 40, 40, 120] : [30, 40, 30]) }
     if (next.phase === 'tilt' && prev.phase !== 'tilt') buzz(300)
     audio.current?.setMode(Boolean(next.rage))
-    if (next.level > prev.level) { audio.current?.jackpot(); buzz([40, 50, 40, 50, 80]); setBanner({ level: next.level, line: levelLine(next.level, next.text) }) }
+    if (next.level > prev.level) { audio.current?.jackpot(); buzz([40, 50, 40, 50, 80]); setBanner({ level: next.level, line: levelLine(next.level, next.text, next.tier) }) }
     if (next.phase === 'over') { savePinballBest(next.score, def.id); setBests(b => ({ ...b, [def.id]: Math.max(b[def.id] ?? 0, next.score) })) }
   }
   const [banner, setBanner] = useState<{ level: number; line: string } | null>(null)
@@ -236,11 +236,11 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         modesLabel="Mesa" mode={lobbyId} onMode={id => { const t = tableById(id as TableId); if (unlocked(t)) setLobbyId(t.id) }}
         modes={shownTables().map(t => {
           const open = unlocked(t), best = bests[t.id] ?? 0, r = rankFor(t, best), req = t.unlock ? tableById(t.unlock.table) : null
-          return { id: t.id, name: t.name, badge: `${t.order < 9 ? `MESA ${t.order}` : 'EXTRA'} · ${t.city.toUpperCase()}`, image: THUMBS[t.id] ?? '/arcade/twohandsjokano-cover.webp',
+          return { id: t.id, name: t.name, badge: `${t.order < 9 ? `MESA ${t.order}` : 'EXTRA'} · ${t.size.toUpperCase()} · ${'★'.repeat(t.tier + 1)}${'☆'.repeat(2 - t.tier)}`, image: THUMBS[t.id] ?? '/arcade/twohandsjokano-cover.webp',
             note: open ? t.tagline : `Bloqueada · ${RANK_NAMES[t.unlock!.rank]} en ${req!.name} (${fmt(req!.ranks[t.unlock!.rank])})`,
             stat: open ? (best ? `${fmt(best)}${r >= 0 ? ` · ${RANK_NAMES[r]}` : ''}` : 'Sin récord') : '🔒' }
         })}
-        summary={`${choice.venue} · récord ${fmt(bests[choice.id] ?? 0)}`}
+        summary={`${choice.venue} · ${choice.size.toLowerCase()} · dificultad ${['suave', 'media', 'alta'][choice.tier]} · récord ${fmt(bests[choice.id] ?? 0)}`}
         settings={<button type="button" className="pinball-lobby-sound" aria-pressed={!muted} onClick={toggleMute}>{muted ? '🔇 SONIDO: NO' : '🔊 SONIDO: SÍ'}</button>}
         help={<><p>Pulsa los botones FLIPPER o toca la mitad izquierda o derecha de la mesa. Mantén LANZAR y suelta.</p><p>Consigue PLATA en una mesa para abrir la siguiente. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</p><p>Práctica local, sin DANZPOINTS.</p></>}
         onBack={onBack} action={{ label: 'JUGAR AHORA', hint: `${choice.name} · 3 bolas`, onClick: () => playTable(choice), disabled: !unlocked(choice) }} />
@@ -254,7 +254,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
           : <p>{def.story}</p>}
         {def.missions.length > 0 && <ul className="pinball-missions" aria-label="Misiones">{def.missions.map((m, i) => <li key={m.label} data-done={(game.phase !== 'ready' && game.missionsDone[i]) || undefined}>{m.label}</li>)}</ul>}
         <div className="pinball-ranks">{def.ranks.map((r, i) => <span key={i} data-on={(game.phase === 'over' ? rankFor(def, game.score) : rankFor(def, game.best)) >= i || undefined}>{RANK_NAMES[i]}<b>{fmt(r)}</b></span>)}</div>
-        <small>Pulsa los botones FLIPPER o toca la mitad izquierda o derecha de la mesa{def.layout.miniFlipper ? ' (el derecho mueve también el flipper alto)' : ''}, mantén LANZAR y suelta. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</small>
+        <small>Pulsa los botones FLIPPER o toca la mitad izquierda o derecha de la mesa{def.layout.upperFlippers ? ' (mueven también las palas de arriba)' : def.layout.miniFlipper ? ' (el izquierdo mueve también la pala alta)' : ''}, mantén LANZAR y suelta. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</small>
         <button type="button" className="pinball-back" aria-pressed={!muted} onClick={toggleMute}>{muted ? '🔇 SONIDO: NO' : '🔊 SONIDO: SÍ'}</button>
         {paused && running ? <button type="button" className="pinball-play" onClick={() => { sound(); setPaused(false) }}>SEGUIR LA SESIÓN</button> : <button type="button" className="pinball-play" onClick={start}>{game.phase === 'over' ? 'OTRA SESIÓN' : 'JUGAR'}</button>}
         {!(paused && running) && <button type="button" className="pinball-back" onClick={toTables}>← CAMBIAR DE SALA</button>}

@@ -1,5 +1,5 @@
 import { fontsFor, type TableFonts } from './fonts'
-import { RETURN_GUIDES, dropSpots, inFront, rampGeometry, rampsOf, sideLanes, topLaneGuides, type TableDef } from './tables'
+import { LANE_STUBS, RETURN_GUIDES, dropSpots, inFront, rampGeometry, rampsOf, sideLanes, topLaneGuides, type TableDef } from './tables'
 
 /**
  * DANZ PINBALL · painted playfields (owner, 12/12/2026: "too many joined polygons, the Windows 98 PC pinball looked
@@ -11,6 +11,10 @@ import { RETURN_GUIDES, dropSpots, inFront, rampGeometry, rampsOf, sideLanes, to
 type C = CanvasRenderingContext2D
 /** Canvas pixels per table unit: 2 in the 2D view, 3 for the 3D playfield (set by paintPlayfield). */
 let S = 2
+/** Extra height of the table being painted; its top is at y = -E. */
+let E = 0
+/** Paint something designed for the top of the first table at the top of this one. */
+const atTop = (c: C, draw: () => void) => { c.save(); c.translate(0, -E); draw(); c.restore() }
 const TAU = Math.PI * 2
 
 const rgb = (n: number) => [(n >> 16) & 255, (n >> 8) & 255, n & 255]
@@ -67,11 +71,11 @@ function printText(c: C, x: number, y: number, text: string, color: number, size
 
 /** Floor of the playfield: base colour with an arch at the top. */
 function base(c: C, def: TableDef, fill: string | CanvasGradient) {
-  c.fillStyle = css(def.palette.base); c.fillRect(0, 0, 360, 640)
-  c.save(); c.beginPath(); c.ellipse(180, 124, 170, 116, 0, Math.PI, TAU); c.rect(10, 124, 340, 516); c.clip()
-  c.fillStyle = fill; c.fillRect(0, 0, 360, 640); c.restore()
+  c.fillStyle = css(def.palette.base); c.fillRect(0, -E, 360, 640 + E)
+  c.save(); clipField(c)
+  c.fillStyle = fill; c.fillRect(0, -E, 360, 640 + E); c.restore()
 }
-function clipField(c: C) { c.beginPath(); c.ellipse(180, 124, 170, 116, 0, Math.PI, TAU); c.rect(10, 124, 340, 516); c.clip() }
+function clipField(c: C) { c.beginPath(); c.ellipse(180, 124 - E, 170, 116, 0, Math.PI, TAU); c.rect(10, 124 - E, 340, 516 + E); c.clip() }
 
 function speaker(c: C, x: number, y: number, w: number, h: number, rim: number) {
   shadowed(c, () => { rr(c, x, y, w, h, 3); c.fillStyle = linear(c, x, y, x + w, y + h, [[0, '#24242b'], [1, '#08080a']]); c.fill() }, 6)
@@ -129,13 +133,13 @@ function contactShadows(c: C, def: TableDef) {
   c.save(); c.filter = `blur(${2.5 * S}px)`; c.fillStyle = 'rgba(0,0,0,0.55)'; c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineCap = 'round'
   for (const p of L.pops) { c.beginPath(); c.ellipse(p.x + 2, p.y + 4, p.r + 3, p.r + 2, 0, 0, TAU); c.fill() }
   for (const p of L.posts) { c.beginPath(); c.arc(p.x + 1.5, p.y + 3, p.r + 2, 0, TAU); c.fill() }
-  const lines: number[][] = [[320, 200, 320, 626], [40, 520, 92, 560], [286, 520, 234, 560], [40, 456, 40, 520], [286, 456, 286, 520], ...laneRails(def), ...L.guides, ...RETURN_GUIDES]
+  const lines: number[][] = [[320, 200 - E, 320, 626], [40, 520, 92, 560], [286, 520, 234, 560], [40, 456, 40, 520], [286, 456, 286, 520], ...laneRails(def), ...L.guides, ...LANE_STUBS, ...RETURN_GUIDES]
   c.lineWidth = 7
   for (const [a, b, d, e] of lines) { c.beginPath(); c.moveTo(a + 2, b + 3.5); c.lineTo(d + 2, e + 3.5); c.stroke() }
   c.beginPath(); c.moveTo(71, 456); c.lineTo(98, 508); c.lineTo(71, 508); c.closePath(); c.fill()
   c.beginPath(); c.moveTo(260, 456); c.lineTo(260, 508); c.lineTo(234, 508); c.closePath(); c.fill()
   for (const t of [...dropSpots(L), ...L.letters.at]) { c.save(); c.translate(t.x + 2, t.y + 3); c.rotate(t.a * Math.PI / 180); c.fillRect(-11, -4, 22, 8); c.restore() }
-  for (const [x, y] of [[102, 566], [224, 566]]) { c.beginPath(); c.arc(x + 2, y + 3, 8, 0, TAU); c.fill() }
+  for (const [x, y] of [[102, 566], [224, 566], ...(L.upperFlippers ?? []).map(f => [f.x, f.y])]) { c.beginPath(); c.arc(x + 2, y + 3, 8, 0, TAU); c.fill() }
   if (L.miniFlipper) { c.beginPath(); c.arc(L.miniFlipper.x + 2, L.miniFlipper.y + 3, 7, 0, TAU); c.fill() }
   for (const r of rampsOf(L)) { const g = rampGeometry(r); c.globalAlpha = 0.4; c.lineWidth = 20; c.beginPath(); for (let i = 0; i <= 80; i++) { const q = g.at(g.total * i / 80); c.lineTo(q.x + 6, q.y + 9) } c.stroke() }
   c.restore()
@@ -170,12 +174,13 @@ function inserts(c: C, def: TableDef) {
 /** Shooter lane: a lit strip in the venue colours with chevrons that point the way up, instead of a black gap. */
 function shooterLane(c: C, def: TableDef) {
   const p = def.palette
-  c.save(); c.beginPath(); c.rect(322, 196, 29, 444); c.clip()
-  c.fillStyle = linear(c, 0, 196, 0, 640, [[0, css(p.accent, 0.15)], [0.3, tint(p.accent, -0.55)], [0.75, tint(p.accent2, -0.6)], [1, '#050307']]); c.fillRect(322, 196, 29, 444)
-  for (let i = 0; i < 9; i++) {
-    const y = 236 + i * 40
+  c.save(); c.beginPath(); c.rect(322, 196 - E, 29, 444 + E); c.clip()
+  c.fillStyle = linear(c, 0, 196 - E, 0, 640, [[0, css(p.accent, 0.15)], [0.3, tint(p.accent, -0.55)], [0.75, tint(p.accent2, -0.6)], [1, '#050307']]); c.fillRect(322, 196 - E, 29, 444 + E)
+  const n = 9 + Math.floor(E / 40)
+  for (let i = 0; i < n; i++) {
+    const y = 556 - (n - 1 - i) * 40
     c.beginPath(); c.moveTo(326, y + 13); c.lineTo(336.5, y); c.lineTo(347, y + 13); c.lineTo(347, y + 21); c.lineTo(336.5, y + 8); c.lineTo(326, y + 21); c.closePath()
-    c.fillStyle = css(i % 2 ? p.accent2 : p.accent3, 0.9 - i * 0.05); c.fill(); c.lineWidth = 1.2; c.strokeStyle = '#050307'; c.stroke()
+    c.fillStyle = css(i % 2 ? p.accent2 : p.accent3, 0.9 - i / n * 0.45); c.fill(); c.lineWidth = 1.2; c.strokeStyle = '#050307'; c.stroke()
   }
   c.restore()
 }
@@ -247,7 +252,7 @@ function band(c: C, pts: [number, number][], color: number, color2: number) {
  *  ring behind the bumpers and halftone. Real playfields are packed edge to edge; empty dark floor reads as cheap. */
 function proArt(c: C, def: TableDef) {
   const p = def.palette, L = def.layout, m = (x: number) => 326 - x
-  const cx = L.pops.reduce((a, q) => a + q.x, 0) / L.pops.length, cy = L.pops.reduce((a, q) => a + q.y, 0) / L.pops.length
+  const main = L.pops.slice(0, def.id === 'amazonia' ? 4 : 3), cx = main.reduce((a, q) => a + q.x, 0) / main.length, cy = main.reduce((a, q) => a + q.y, 0) / main.length
   if (def.id === 'amazonia') { jungleArt(c, def, cx, cy); return }
   c.save(); clipField(c)
   if (def.id === 'shango') {
@@ -255,12 +260,13 @@ function proArt(c: C, def: TableDef) {
     const o = L.saucer ?? { x: 163, y: 300 }
     for (let i = 0; i < 22; i++) {
       const a0 = i / 22 * TAU + 0.07, a1 = a0 + TAU / 22 * 0.52
-      c.fillStyle = radial(c, o.x, o.y, 20, 330, [[0, css(i % 2 ? 0xff8a2a : 0xe02a0a, 0.62)], [0.6, css(i % 2 ? p.accent : 0xb01c06, 0.42)], [1, css(0x5a1204, 0.25)]])
+      c.fillStyle = radial(c, o.x, o.y, 20, 330 + E * 0.6, [[0, css(i % 2 ? 0xff8a2a : 0xe02a0a, 0.62)], [0.6, css(i % 2 ? p.accent : 0xb01c06, 0.42)], [1, css(0x5a1204, 0.25)]])
       c.beginPath(); c.moveTo(o.x, o.y); c.lineTo(o.x + Math.cos(a0) * 700, o.y + Math.sin(a0) * 700); c.lineTo(o.x + Math.cos(a1) * 700, o.y + Math.sin(a1) * 700); c.closePath(); c.fill()
       c.lineWidth = 0.8; c.strokeStyle = 'rgba(10,2,0,0.6)'; c.stroke()
     }
     // Light tubes leaning over the crowd, white-hot with a turquoise halo.
-    for (const [x0, y0, x1, y1] of [[84, 232, 76, 312], [238, 196, 286, 232], [262, 176, 304, 150]]) glow(c, p.accent2, 9, () => { c.lineCap = 'round'; c.lineWidth = 4; c.strokeStyle = css(p.accent2); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.lineWidth = 1.8; c.strokeStyle = '#f2ffff'; c.stroke() })
+    floorTwo(c, def)
+    for (const [x0, y0, x1, y1] of [[84, -118, 76, -50], [238, -154, 286, -118], [250, -190, 296, -214]]) glow(c, p.accent2, 9, () => { c.lineCap = 'round'; c.lineWidth = 4; c.strokeStyle = css(p.accent2); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.lineWidth = 1.8; c.strokeStyle = '#f2ffff'; c.stroke() })
   } else {
   // Sunburst from the stage, filling the floor with colour.
   c.globalCompositeOperation = 'screen'
@@ -305,6 +311,45 @@ function proArt(c: C, def: TableDef) {
   for (const [x, y, a] of sh) for (let k = 0; k < 3; k++) chevron(c, x + Math.sin(a) * k * 15, y - Math.cos(a) * k * 15, a, 6.5, [p.accent3, p.accent, p.accent2][k])
 }
 
+/** Shangó's second floor: a wall of printed flames that climbs from the edge of the stage, over the crowd downstairs. */
+function floorTwo(c: C, def: TableDef) {
+  const p = def.palette
+  c.save(); c.beginPath(); c.moveTo(8, -200); c.lineTo(320, -200); c.lineTo(320, 45); c.lineTo(238, 106); c.lineTo(192, 126); c.lineTo(134, 126); c.lineTo(88, 106); c.lineTo(8, 45); c.closePath(); c.clip()
+  for (const [k, top, col] of [[0, -96, 0x8e1a04], [1, -52, 0xe0380a], [2, -14, p.accent], [3, 22, 0xf0941e], [4, 52, 0xd9640c]] as const) {
+    const n = 9 - k, w = 312 / n
+    c.beginPath(); c.moveTo(8, 100); c.lineTo(8, 60)
+    for (let i = 0; i < n; i++) {
+      const x = 8 + i * w, d = Math.abs(i - (n - 1) / 2) / n, y = top + d * 60 + (i % 2) * 20, lean = (i % 2 ? 9 : -9)
+      c.bezierCurveTo(x + w * 0.1, 44 + k * 8, x + w * 0.2 + lean, y + 44, x + w * 0.5 + lean, y)
+      c.bezierCurveTo(x + w * 0.62 + lean, y + 40, x + w * 0.95, 50 + k * 8, x + w, 66 + k * 5)
+    }
+    c.lineTo(320, 130); c.lineTo(8, 130); c.closePath(); c.fillStyle = css(col, 0.96); c.fill(); c.lineWidth = 2; c.strokeStyle = '#1a0500'; c.stroke()
+  }
+  c.restore()
+  // Edge of the stage: a dark step that follows the ledges down to the trapdoor between the flippers.
+  c.beginPath(); c.moveTo(8, 28); c.lineTo(90, 90); c.lineTo(136, 116); c.lineTo(190, 116); c.lineTo(236, 90); c.lineTo(320, 28); c.lineTo(320, 62); c.lineTo(240, 122); c.lineTo(194, 138); c.lineTo(132, 138); c.lineTo(86, 122); c.lineTo(8, 62); c.closePath()
+  c.fillStyle = linear(c, 0, 28, 0, 138, [[0, '#2a1a14'], [1, '#0a0504']]); c.fill(); c.lineWidth = 2; c.strokeStyle = css(p.accent3); c.stroke()
+  for (const s of [-1, 1]) { c.save(); c.translate(163 + s * 108, 86); c.rotate(-s * 0.63); printText(c, 0, 4, 'PLANTA 2', p.accent3, 11); c.restore() }
+  for (const s of [-1, 1]) for (const i of [-0.6, 3.4]) lens(c, 163 + s * (90 + i * 17), 98 - i * 13, 2.6, p.accent2)
+}
+
+/** Amazonia halfway up: the river that crosses the jungle under the canopy, with foam, stones and a few piranhas. */
+function riverArt(c: C, p: TableDef['palette']) {
+  const path = (o: number) => { c.beginPath(); c.moveTo(-10, 118 + o); c.bezierCurveTo(60, 100 + o, 110, 172 + o, 176, 158 + o); c.bezierCurveTo(238, 145 + o, 270, 214 + o, 340, 214 + o) }
+  c.lineCap = 'round'
+  for (const [w, col] of [[96, '#05140c'], [90, '#0a4f63'], [74, '#0f86a0'], [44, '#25c3cf']] as const) { path(24); c.lineWidth = w; c.strokeStyle = col; c.stroke() }
+  for (const [o, d] of [[-12, 0], [6, 14], [24, 5], [42, 20], [56, 9]]) { path(o); c.setLineDash([26, 16, 8, 20]); c.lineDashOffset = d; c.lineWidth = 2.2; c.strokeStyle = 'rgba(230,255,250,0.75)'; c.stroke(); c.setLineDash([]) }
+  for (const [x, y, s, col] of [[52, 134, 1, p.accent], [118, 178, -1, p.accent2], [250, 214, 1, p.accent], [292, 246, -1, p.accent3]] as const) {
+    c.save(); c.translate(x, y); c.scale(s, 1); c.rotate(-0.25); c.lineWidth = 1.6; c.strokeStyle = '#04120c'; c.fillStyle = css(col)
+    c.beginPath(); c.moveTo(-9, 0); c.lineTo(-18, -7); c.lineTo(-16, 7); c.closePath(); c.fill(); c.stroke()
+    c.beginPath(); c.ellipse(0, 0, 12, 8, 0, 0, TAU); c.fill(); c.stroke()
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(5, -2.5, 2.6, 0, TAU); c.fill(); c.fillStyle = '#000'; c.beginPath(); c.arc(5.6, -2.5, 1.2, 0, TAU); c.fill()
+    c.fillStyle = '#fff'; for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(4 + k * 2.4, 3); c.lineTo(5.2 + k * 2.4, 6); c.lineTo(6.4 + k * 2.4, 3); c.fill() }
+    c.restore()
+  }
+  for (const [x, y, w] of [[78, 158, 11], [216, 176, 13], [150, 190, 9]]) { c.fillStyle = linear(c, x, y - 8, x, y + 8, [[0, '#8f9a92'], [1, '#37423c']]); c.beginPath(); c.ellipse(x, y, w, w * 0.62, 0.2, 0, TAU); c.fill(); c.lineWidth = 1.6; c.strokeStyle = '#07130c'; c.stroke() }
+}
+
 /** A pointed leaf with a midrib, drawn from its stem along angle a. */
 function frond(c: C, x: number, y: number, len: number, wid: number, a: number, fill: string, rib = 'rgba(0,0,0,0.35)') {
   c.save(); c.translate(x, y); c.rotate(a)
@@ -320,23 +365,33 @@ function frond(c: C, x: number, y: number, len: number, wid: number, a: number, 
 function jungleArt(c: C, def: TableDef, cx: number, cy: number) {
   const p = def.palette, m = (x: number) => 326 - x
   c.save(); clipField(c)
+  // Dawn over the canopy: a printed sun behind the totems whose rays reach the river.
+  c.save(); c.beginPath(); c.rect(8, -160, 312, 300); c.clip()
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * TAU, w = TAU / 52
+    c.beginPath(); c.moveTo(210, 24); c.lineTo(210 + Math.cos(a) * 330, 24 + Math.sin(a) * 330); c.lineTo(210 + Math.cos(a + w) * 330, 24 + Math.sin(a + w) * 330); c.closePath()
+    c.fillStyle = radial(c, 210, 24, 40, 300, [[0, css(i % 2 ? p.accent2 : p.accent, 0.85)], [0.55, css(i % 2 ? 0x8a2a6a : 0x14603a, 0.7)], [1, 'rgba(6,20,14,0)']]); c.fill()
+  }
+  for (const [R, col] of [[62, '#ff5a1f'], [54, '#ff9a1f'], [44, '#ffd23f']] as const) { c.beginPath(); c.arc(210, 24, R, 0, TAU); c.fillStyle = col; c.fill(); c.lineWidth = 1.6; c.strokeStyle = '#2a0a10'; c.stroke() }
+  c.restore()
+  riverArt(c, p)
   // Big fronds growing in from both sides and the bottom corners.
   const greens = ['#1f9d55', '#14653a', '#37c26b', '#0f4d2c']
   let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   c.globalAlpha = 0.5
-  for (let i = 0; i < 26; i++) {
-    const left = i % 2 === 0, y = 170 + rnd() * 400, x = left ? 6 + rnd() * 20 : 320 - rnd() * 20
+  for (let i = 0; i < 40; i++) {
+    const left = i % 2 === 0, y = 170 - E + rnd() * (400 + E), x = left ? 6 + rnd() * 20 : 320 - rnd() * 20
     const a = (left ? 0 : Math.PI) + (rnd() - 0.5) * 1.1, len = 50 + rnd() * 50
     frond(c, x, y, len, len * 0.32, a, i % 5 === 0 ? css(p.accent, 0.9) : greens[i % 4])
   }
   c.globalAlpha = 1
   // Lianas: thick green curves hanging from the top arch.
   c.lineCap = 'round'
-  for (const [x0, x1, sag] of [[30, 140, 70], [190, 300, 60], [90, 240, 110]] as [number, number, number][]) {
+  atTop(c, () => { for (const [x0, x1, sag] of [[30, 140, 70], [190, 300, 60], [90, 240, 110]] as [number, number, number][]) {
     c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.beginPath(); c.moveTo(x0, 150); c.quadraticCurveTo((x0 + x1) / 2, 150 + sag, x1, 150); c.stroke()
     c.lineWidth = 3.5; c.strokeStyle = '#2f8a3e'; c.stroke()
     for (let k = 1; k < 6; k++) { const t = k / 6, x = x0 + (x1 - x0) * t, y = 150 + sag * 2 * t * (1 - t); frond(c, x, y, 14, 5, Math.PI / 2 + (k % 2 ? 0.5 : -0.5), k % 2 ? '#37c26b' : css(p.accent)) }
-  }
+  } })
   // Vine ring round the totems with small leaves and lenses.
   const R = 62
   c.lineWidth = 10; c.strokeStyle = 'rgba(0,0,0,0.85)'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke()
@@ -362,7 +417,7 @@ function jungleArt(c: C, def: TableDef, cx: number, cy: number) {
   jaguarArt(c, p)
   printText(c, 118, 352, 'LIANA', p.accent3, 9)
   // Shot arrows as leaves pointing up each lane.
-  for (const [x, y, a] of [[92, 292, -0.7]] as [number, number, number][]) for (let k = 0; k < 3; k++) {
+  for (const [x, y, a] of [[92, 72, -0.7]] as [number, number, number][]) for (let k = 0; k < 3; k++) {
     const px = x + Math.sin(a) * k * 15, py = y - Math.cos(a) * k * 15
     frond(c, px - Math.sin(a) * 7, py + Math.cos(a) * 7, 15, 6, a - Math.PI / 2, [css(p.accent3), css(p.accent), css(p.accent2)][k])
   }
@@ -459,9 +514,9 @@ function ledWall(c: C, p: TableDef['palette']) {
 function finish(c: C, canvas: HTMLCanvasElement, seed: number) {
   c.save(); clipField(c)
   c.globalCompositeOperation = 'multiply'
-  c.fillStyle = radial(c, 180, 330, 120, 420, [[0, 'rgba(255,255,255,1)'], [1, 'rgba(120,115,130,1)']]); c.fillRect(0, 0, 360, 640)
+  c.fillStyle = radial(c, 180, 330 - E / 2, 120 + E / 2, 420 + E / 2, [[0, 'rgba(255,255,255,1)'], [1, 'rgba(120,115,130,1)']]); c.fillRect(0, -E, 360, 640 + E)
   c.globalCompositeOperation = 'screen'
-  c.fillStyle = linear(c, 0, 0, 360, 640, [[0, 'rgba(255,255,255,0)'], [0.42, 'rgba(255,255,255,0)'], [0.5, 'rgba(255,255,255,0.05)'], [0.58, 'rgba(255,255,255,0)'], [1, 'rgba(255,255,255,0)']]); c.fillRect(0, 0, 360, 640)
+  c.fillStyle = linear(c, 0, 0, 360, 640, [[0, 'rgba(255,255,255,0)'], [0.42, 'rgba(255,255,255,0)'], [0.5, 'rgba(255,255,255,0.05)'], [0.58, 'rgba(255,255,255,0)'], [1, 'rgba(255,255,255,0)']]); c.fillRect(0, -E, 360, 640 + E)
   // Ball wear: the clear coat dulls where the ball rolls most (in front of the flippers, the inlanes, the centre
   // shot and the top orbit), like a table that has been played.
   c.globalCompositeOperation = 'screen'; c.lineCap = 'round'
@@ -469,10 +524,10 @@ function finish(c: C, canvas: HTMLCanvasElement, seed: number) {
   wear(34, 0.05, k => { k.moveTo(120, 566); k.quadraticCurveTo(164, 590, 208, 566) })
   wear(14, 0.045, k => { k.moveTo(56, 470); k.lineTo(118, 556) }); wear(14, 0.045, k => { k.moveTo(272, 470); k.lineTo(210, 556) })
   wear(18, 0.035, k => { k.moveTo(164, 560); k.lineTo(164, 330) })
-  wear(12, 0.03, k => { k.ellipse(180, 124, 150, 98, 0, Math.PI * 1.05, Math.PI * 1.95) })
+  wear(12, 0.03, k => { k.ellipse(180, 124 - E, 150, 98, 0, Math.PI * 1.05, Math.PI * 1.95) })
   // Fine scratches in the clear coat.
   const sr = rng(seed + 5)
-  for (let i = 0; i < 70; i++) { const x = 30 + sr() * 300, y = 160 + sr() * 420, l = 6 + sr() * 18, a = sr() * Math.PI; c.strokeStyle = `rgba(255,255,255,${0.02 + sr() * 0.03})`; c.lineWidth = 0.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke() }
+  for (let i = 0; i < 70 + E / 6; i++) { const x = 30 + sr() * 300, y = 160 - E + sr() * (420 + E), l = 6 + sr() * 18, a = sr() * Math.PI; c.strokeStyle = `rgba(255,255,255,${0.02 + sr() * 0.03})`; c.lineWidth = 0.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke() }
   c.restore()
   const ctx = canvas.getContext('2d')!, img = ctx.getImageData(0, 0, canvas.width, canvas.height), px = img.data, rnd = rng(seed)
   for (let i = 0; i < px.length; i += 4) { const n = (rnd() - 0.5) * 14; px[i] += n; px[i + 1] += n; px[i + 2] += n }
@@ -545,8 +600,8 @@ function paintAmazonia(c: C, def: TableDef) {
   c.save(); clipField(c)
   // Graffiti mural: magenta and green leaves on the dark wall under the arch and down the outer lanes.
   const mural = [0xe0218a, 0xff5fb8, 0x1f9d55, 0x37c26b, 0x8a1f6b, 0x14653a]
-  for (let i = 0; i < 46; i++) { const a = Math.PI + (i / 45) * Math.PI, rr2 = 0.82 + rnd() * 0.18, x = 180 + Math.cos(a) * 160 * rr2, y = 124 + Math.sin(a) * 104 * rr2; leaf(c, x, y, 28 + rnd() * 16, 13, a + Math.PI / 2 + (rnd() - 0.5) * 1.4, mural[i % 6], 0.92) }
-  for (let y = 150; y < 450; y += 18) { leaf(c, 16 + rnd() * 6, y, 26, 12, 0.3 + rnd(), mural[(y / 18) % 6 | 0], 0.8); leaf(c, 312 + rnd() * 4, y + 9, 26, 12, Math.PI - 0.3 - rnd(), mural[(y / 9) % 6 | 0], 0.8) }
+  atTop(c, () => { for (let i = 0; i < 46; i++) { const a = Math.PI + (i / 45) * Math.PI, rr2 = 0.82 + rnd() * 0.18, x = 180 + Math.cos(a) * 160 * rr2, y = 124 + Math.sin(a) * 104 * rr2; leaf(c, x, y, 28 + rnd() * 16, 13, a + Math.PI / 2 + (rnd() - 0.5) * 1.4, mural[i % 6], 0.92) } })
+  for (let y = 150 - Math.floor(E / 18) * 18, k = 0; y < 450; y += 18, k++) { leaf(c, 16 + rnd() * 6, y, 26, 12, 0.3 + rnd(), mural[k % 6], 0.8); leaf(c, 312 + rnd() * 4, y + 9, 26, 12, Math.PI - 0.3 - rnd(), mural[(k * 2) % 6], 0.8) }
   // Parquet: planks with their own tone, grain lines and a varnish sheen.
   for (let y = 300; y < 600; y += 8) {
     const off = ((y / 8) % 3) * 22
@@ -560,13 +615,14 @@ function paintAmazonia(c: C, def: TableDef) {
   }
   c.fillStyle = linear(c, 0, 290, 0, 312, [[0, 'rgba(18,16,22,1)'], [1, 'rgba(18,16,22,0)']]); c.fillRect(12, 290, 306, 22)
   c.globalCompositeOperation = 'screen'
-  pool(c, 164, 160, 150, p.accent, 0.14); pool(c, 92, 352, 70, p.accent3, 0.1); pool(c, 238, 322, 70, p.accent2, 0.12); pool(c, 164, 470, 90, p.accent, 0.12)
+  pool(c, 164, 160 - E, 150, p.accent, 0.14); pool(c, 92, 352, 70, p.accent3, 0.1); pool(c, 238, 322, 70, p.accent2, 0.12); pool(c, 164, 470, 90, p.accent, 0.12)
   c.globalCompositeOperation = 'source-over'
   // Leaf shadows from the plants over the dance floor, soft and dark.
   c.save(); c.filter = 'blur(3px)'; c.globalCompositeOperation = 'multiply'
   for (let k = 0; k < 18; k++) { const x = k % 2 ? 30 + rnd() * 60 : 240 + rnd() * 70, y = 310 + rnd() * 250; leaf(c, x, y, 30 + rnd() * 20, 12, rnd() * Math.PI, 0x2a2a2a, 0.35) }
   c.restore()
   c.restore()
+  atTop(c, () => {
   // Green carved relief in the side lanes, embossed: light from the top left, shadow bottom right.
   for (const [x0, w] of [[12, 48], [266, 50]] as const) {
     shadowed(c, () => { c.fillStyle = linear(c, x0, 160, x0 + w, 305, [[0, '#86b44c'], [1, '#4d7a2a']]); c.fillRect(x0, 160, w, 145) }, 5)
@@ -590,6 +646,7 @@ function paintAmazonia(c: C, def: TableDef) {
     shadowed(c, () => { c.fillStyle = linear(c, x - 6, 0, x + 6, 0, [[0, '#45454e'], [1, '#18181c']]); c.fillRect(x - 6, 104, 12, 14) }, 3)
     for (let k = 0; k < 9; k++) { const a = -Math.PI / 2 + (k - 4) * 0.3; leaf(c, x + Math.cos(a) * 10, 98 + Math.sin(a) * 12, 24, 5.5, a, k % 2 ? 0x2f8f3a : 0x4fc25a) }
   }
+  })
   // Bar with bottles behind the drop bank.
   shadowed(c, () => { c.fillStyle = linear(c, 292, 0, 316, 0, [[0, '#26262d'], [1, '#0e0e12']]); c.fillRect(292, 312, 24, 112) }, 6)
   bottles(c, 301, 320, 6, 17)
@@ -606,7 +663,7 @@ function paintAmazonia(c: C, def: TableDef) {
     c.fillStyle = 'rgba(20,45,10,0.9)'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * 10, y - 26); c.lineTo(x + s * 18, y - 34); c.lineTo(x + s * 19, y - 22); c.closePath(); c.fill() }
   }
   for (const [x, y] of [[92, 330], [238, 300]] as const) discoBall(c, x, y, 9)
-  printText(c, 36, 154, 'MURAL', p.accent, 7); printText(c, 291, 154, 'RELIEVE', p.accent3, 7); printText(c, 40, 412, 'JAGUAR', p.accent2, 6)
+  printText(c, 36, 154 - E, 'MURAL', p.accent, 7); printText(c, 291, 154 - E, 'RELIEVE', p.accent3, 7); printText(c, 40, 412, 'JAGUAR', p.accent2, 6)
   
 }
 
@@ -629,8 +686,9 @@ function paintShango(c: C, def: TableDef) {
   base(c, def, linear(c, 0, 0, 0, 640, [[0, '#1a0c07'], [0.5, '#120806'], [1, '#0a0504']]))
   c.save(); clipField(c)
   // Black-painted floor with a fine flake, warm haze from the moving heads and teal spill from the decks.
-  for (let i = 0; i < 2200; i++) { c.fillStyle = rnd() > 0.5 ? 'rgba(255,160,90,0.05)' : 'rgba(0,0,0,0.3)'; c.fillRect(12 + rnd() * 306, 120 + rnd() * 490, 0.9, 0.9) }
+  for (let i = 0; i < 3400; i++) { c.fillStyle = rnd() > 0.5 ? 'rgba(255,160,90,0.05)' : 'rgba(0,0,0,0.3)'; c.fillRect(12 + rnd() * 306, 120 - E + rnd() * (490 + E), 0.9, 0.9) }
   c.globalCompositeOperation = 'screen'
+  c.translate(0, -E)
   pool(c, 164, 120, 170, p.accent, 0.22); pool(c, 164, 330, 130, p.accent, 0.12); pool(c, 164, 70, 70, p.accent2, 0.2); pool(c, 260, 430, 90, 0xff3a10, 0.1)
   // Moving-head beams crossing the room from the truss, like the photos.
   const beam = (x0: number, y0: number, x1: number, y1: number, w: number, a: number) => {
@@ -641,6 +699,7 @@ function paintShango(c: C, def: TableDef) {
   beam(70, 44, 290, 420, 26, 0.32); beam(290, 44, 60, 440, 26, 0.32); beam(120, 44, 220, 560, 18, 0.2); beam(240, 44, 110, 560, 18, 0.2)
   c.globalCompositeOperation = 'source-over'
   c.restore()
+  atTop(c, () => {
   // Ceiling: black truss with moving heads and LED blinders.
   c.strokeStyle = linear(c, 0, 26, 0, 36, [[0, '#a4a7b0'], [1, '#4a4d55']]); c.lineWidth = 1.8
   c.beginPath(); c.moveTo(56, 28); c.lineTo(304, 28); c.moveTo(56, 35); c.lineTo(304, 35); for (let x = 56; x < 304; x += 9) { c.moveTo(x, 28); c.lineTo(x + 9, 35) } c.stroke()
@@ -657,8 +716,9 @@ function paintShango(c: C, def: TableDef) {
   }
   glow(c, p.accent2, 6, () => { c.fillStyle = linear(c, 146, 66, 182, 74, [[0, css(p.accent2, 0.8)], [1, css(0x0a6f7a)]]); c.fillRect(146, 66, 36, 9) })
   for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) { c.fillStyle = (k + j) % 3 ? '#3a3d45' : css(p.accent, 0.9); c.beginPath(); c.arc(150 + k * 9, 81 + j * 4.5, 1.3, 0, TAU); c.fill() }
+  })
   // Paper lanterns hanging along the sides.
-  lantern(c, 262, 264, 12, 18); lantern(c, 298, 386, 12, 18)
+  lantern(c, 298, 286, 12, 18); lantern(c, 298, 386, 12, 18); lantern(c, 28, 170, 12, 18); lantern(c, 300, -10, 12, 18)
   // The drum (centre lock): hide, rim and rope tension.
   if (def.layout.saucer) {
     const { x, y } = def.layout.saucer
@@ -682,11 +742,11 @@ function paintJokano(c: C, def: TableDef) {
 
 /** Paints the whole static playfield of a table into a canvas (720 × 1280). */
 export function paintPlayfield(def: TableDef, scale = 2): HTMLCanvasElement {
-  S = scale
+  S = scale; E = def.layout.extra ?? 0
   F = fontsFor(def.id)
-  const canvas = document.createElement('canvas'); canvas.width = 360 * S; canvas.height = 640 * S
+  const canvas = document.createElement('canvas'); canvas.width = 360 * S; canvas.height = (640 + E) * S
   const c = canvas.getContext('2d')!
-  c.scale(S, S)
+  c.scale(S, S); c.translate(0, E)
   if (def.id === 'antro') paintAntro(c, def)
   else if (def.id === 'amazonia') paintAmazonia(c, def)
   else if (def.id === 'shango') paintShango(c, def)
