@@ -40,7 +40,7 @@ async function slice(page: Page) {
 test('game selection opens Groove directly in full viewport, ready to play', async ({ page }) => {
   await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
   await page.goto('/?seccion=arcade')
-  await page.locator('.arcade-chooser').getByRole('button', { name: /GROOVE NINJA/ }).click()
+  await page.locator('.arcade-chooser').getByRole('button', { name: /GROOVE NINJA/i }).click()
   await expect(page.locator('.gn-panel')).toHaveClass(/gn-immersive/)
   await expect(page.locator('.arcade-console-menu')).toBeAttached()
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'ready')
