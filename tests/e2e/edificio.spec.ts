@@ -5,14 +5,16 @@ const seed = (levels: number[], more: Record<string, unknown> = {}) => JSON.stri
 
 test('the building opens, upgrades, grows a floor and keeps its own save', async ({ page }) => {
   test.slow()
+  // Without the slow sway of the camera the buttons stand still, so every click has to land on them.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(raw => { if (!localStorage.getItem('danz-idle-edificio-v1')) localStorage.setItem('danz-idle-edificio-v1', raw) }, seed([1, 3, 0, 0, 0, 0, 0]))
   await page.goto(URL_NEW)
   await expect(page.getByRole('button', { name: /^Construir Moda/ })).toBeEnabled({ timeout: 60_000 })
   await expect(page.locator('.ed-view canvas')).toBeVisible()
-  await page.getByRole('button', { name: /^Construir Moda/ }).click({ force: true })
+  await page.getByRole('button', { name: /^Construir Moda/ }).click()
   await expect(page.getByText('¡Moda abierto!')).toBeVisible()
-  await page.getByRole('button', { name: /^Mejorar Música por/ }).click({ force: true })
+  await page.getByRole('button', { name: /^Mejorar Música por/ }).click()
   await page.getByRole('button', { name: /Edificio$/ }).click()
   const panel = page.getByRole('dialog')
   await expect(panel.getByRole('button', { name: /^Moda/ })).toBeEnabled(); await expect(panel.getByRole('button', { name: /^Vídeo/ })).toBeDisabled()

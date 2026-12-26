@@ -172,7 +172,7 @@ export function createStage(host: HTMLElement, first: Building, reduced: boolean
 
   /* ---------- camera ---------- */
   let width = 1, height = 1, insetTop = 0, insetBottom = 0, aim = topFloor(first) * 0.5 * PITCH + 1.2, eye = aim, speed = 0, focused: number | null = null, near = 1, nearNow = 1, yaw = -0.1, yawNow = yaw, shake = 0, focusNow = 0, limit = 1
-  const spread = () => { const tan = Math.tan(FOV * Math.PI / 360), tall = width / height < 0.8; return tall ? 6.95 / 2 / tan / (width / height) : Math.max((height < 480 ? 3.9 : 5.4) / tan, 7 / 2 / tan / (width / height)) }
+  const spread = () => { const tan = Math.tan(FOV * Math.PI / 360), tall = width / height < 0.8; return tall ? Math.max(5.4 / tan, 6.95 / 2 / tan / (width / height)) : Math.max((height < 480 ? 3.9 : 5.4) / tan, 7 / 2 / tan / (width / height)) }
   const resize = () => { const r = host.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height); renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix() }
   resize()
   const target = new THREE.Vector3(), probe = new THREE.Vector3(), ray = new THREE.Raycaster()
@@ -203,7 +203,7 @@ export function createStage(host: HTMLElement, first: Building, reduced: boolean
     b.armL.rotation.set(armL, 0, outL); b.armR.rotation.set(armR, 0, outR); b.legL.rotation.x = leg; b.legR.rotation.x = -leg
   }
 
-  let clock = 0, falling: { f: Floor; at: number } | null = null
+  let roofPlaced = false, clock = 0, falling: { f: Floor; at: number } | null = null
   const ready = new Promise<void>(resolve => { done = resolve })
   const placeRoof = (b: Building) => { roof.group.visible = roof.ready && b.levels[TOP] < 1; roof.index = topFloor(b) + 1; limit = b.levels[TOP] > 0 ? TOP : topFloor(b) + 0.45 }
   const start = (async () => { atlas = await paintAtlas(); posters.map = tubes.map = atlas.texture; keep(atlas.texture); posters.needsUpdate = tubes.needsUpdate = true })()
@@ -232,7 +232,7 @@ export function createStage(host: HTMLElement, first: Building, reduced: boolean
         // New floors come down from the sky and settle.
         const rest = f.index * PITCH; let y = rest
         if (falling?.f === f) { falling.at += dt; const t = Math.min(1, falling.at / 0.75); y = rest + 7 * (1 - t * t); if (t >= 1) { falling = null; shake = 1; f.flash = 0.8; if (!reduced) for (let i = 0; i < 46; i++) emit(-2.5 + Math.random() * 6, rest - 0.1, 0.1 + Math.random() * 0.3, (Math.random() - 0.5) * 4, Math.random() * 1.2, 0.6 + Math.random() * 1.6, true); f.people.forEach(p => { p.hop = 1 }); confetti(f.index, 60) } }
-        else if (f === roof) { const now = roof.group.position.y; y = falling ? falling.f.group.position.y + PITCH : now + (rest - now) * Math.min(1, dt * 8) }
+        else if (f === roof) { const now = roof.group.position.y; y = falling ? falling.f.group.position.y + PITCH : roofPlaced ? now + (rest - now) * Math.min(1, dt * 8) : rest; roofPlaced = true }
         f.group.position.y = y; f.uniforms.uOrigin.value.set(0, y, 0)
         f.flash = Math.max(0, f.flash - dt * 1.4); f.uniforms.uFlash.value = f.flash * f.flash * 0.9
         const dim = f.uniforms.uDim; dim.value += ((wild && f !== street ? 0.3 : 1) - dim.value) * Math.min(1, dt * 7)
@@ -297,7 +297,7 @@ export function createStage(host: HTMLElement, first: Building, reduced: boolean
       return { x: (probe.x + 1) / 2 * width, y: (1 - probe.y) / 2 * height, seen: probe.y > -1.1 && probe.y < 1.1 }
     },
     cheer(floor) { const f = floors.get(FLOORS[floor].id); if (!f) return; f.flash = Math.max(f.flash, 0.35); f.people.forEach(p => { if (p && p.hop < 0.3) p.hop = 1 }) },
-    land(floor) { const f = floorOf(floor); f.group.position.y = floor * PITCH + 7; falling = { f, at: f.ready ? 0 : -0.3 }; focused = null; aim = floor * PITCH + 0.6; speed = 0 },
+    land(floor) { const f = floorOf(floor); f.group.position.y = floor * PITCH + 7; falling = { f, at: f.ready ? 0 : -0.3 }; focused = null; aim = floor * PITCH - 0.3; speed = 0 },
     party(floor) { if (floor === undefined) for (let i = 0; i <= limit; i++) confetti(i, 34); else confetti(floor, 40) },
     setInset(top, bottom) { insetTop = top; insetBottom = bottom },
     dispose() {

@@ -153,7 +153,7 @@ export default function Edificio({ onExit }: { onExit: () => void }) {
       <button type="button" className="ed-round" onClick={onExit} aria-label="Salir del juego">←</button>
       <div className="ed-money"><strong aria-label={`${short(hud.loops)} Loops`}><Coin />{short(hud.loops)}</strong><small>{hud.income < 10 ? hud.income.toFixed(1).replace('.', ',') : short(hud.income)} por segundo</small></div>
       <button type="button" className="ed-round" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? 'Quitar música' : 'Poner música'}><Speaker on={sound} /></button>
-      {!(hud.goal.floor === hud.next && hud.goal.share >= 1) && <button type="button" className="ed-goal" onClick={() => { if (hud.tour) setPanel('tour'); else if (hud.goal.floor === hud.next) { look(null); stage.current?.climb() } else if (hud.goal.floor <= TOP && hud.levels[hud.goal.floor] > 0) look(hud.goal.floor) }}><span>{hud.goal.text}</span><i style={{ transform: `scaleX(${hud.goal.share})` }} /></button>}
+      <button type="button" className="ed-goal" onClick={() => { if (hud.tour) setPanel('tour'); else if (hud.goal.floor === hud.next) { look(null); stage.current?.climb() } else if (hud.goal.floor <= TOP && hud.levels[hud.goal.floor] > 0) look(hud.goal.floor) }}><span>{hud.goal.text}</span><i style={{ transform: `scaleX(${hud.goal.share})` }} /></button>
     </header>
     {banner && <div key={banner.id} className="ed-banner" role="status"><strong>{banner.title}</strong><span>{banner.line}</span></div>}
     {pops.map(p => <span key={p.id} className={`ed-pop is-${p.kind}`} style={{ left: p.x, top: p.y }} aria-hidden="true">{p.kind !== 'note' && <Coin />}{p.text}</span>)}
