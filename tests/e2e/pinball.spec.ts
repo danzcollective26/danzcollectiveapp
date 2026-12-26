@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 const init = async (page: import('@playwright/test').Page) => page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
 
 test('TwoHandsJokano opens from the library on El Antro, launches a ball and pauses when hidden', async ({ page }) => {
+  test.slow() // 3D on software graphics: every frame is slow on a shared runner.
   await init(page)
   await page.goto('/?seccion=arcade')
   await page.locator('.arcade-choice').filter({ hasText: 'TwoHandsJokano' }).click()
@@ -18,7 +19,7 @@ test('TwoHandsJokano opens from the library on El Antro, launches a ball and pau
   await lobby.getByRole('button', { name: /JUGAR AHORA/ }).first().click()
   await expect(page).toHaveURL(/mesa=antro/)
   await expect(game).toHaveAttribute('data-phase', 'launch')
-  await expect(page.locator('.pinball-canvas canvas.pinball-3d')).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('.pinball-canvas canvas.pinball-3d')).toBeVisible({ timeout: 45000 })
   const plunger = page.locator('.pinball-plunger')
   await plunger.dispatchEvent('pointerdown'); await page.waitForTimeout(700); await plunger.dispatchEvent('pointerup')
   await expect(game).toHaveAttribute('data-phase', 'playing')
@@ -28,9 +29,10 @@ test('TwoHandsJokano opens from the library on El Antro, launches a ball and pau
 })
 
 test('Amazonia opens directly when every table is open for testing', async ({ page }) => {
+  test.slow() // 3D on software graphics: every frame is slow on a shared runner.
   await init(page)
   await page.goto('/?seccion=arcade&juego=pinball&mesas=todas&mesa=amazonia')
   await expect(page.locator('.pinball-game')).toHaveAttribute('data-table', 'amazonia')
   await page.getByRole('button', { name: 'JUGAR', exact: true }).click()
-  await expect(page.locator('.pinball-canvas canvas.pinball-3d')).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('.pinball-canvas canvas.pinball-3d')).toBeVisible({ timeout: 45000 })
 })
