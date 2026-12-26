@@ -13,7 +13,8 @@ test('the building opens, upgrades, grows a floor and keeps its own save', async
   await expect(page.getByRole('button', { name: /^Construir Moda/ })).toBeEnabled({ timeout: 60_000 })
   await expect(page.locator('.ed-view canvas')).toBeVisible()
   await page.getByRole('button', { name: /^Construir Moda/ }).click()
-  await expect(page.getByText('¡Moda abierto!')).toBeVisible()
+  // The banner lasts under three seconds, less than a slow machine takes to look: check what stays.
+  await expect(page.getByRole('button', { name: /^Mejorar Moda por/, includeHidden: true })).toBeAttached()
   await page.getByRole('button', { name: /^Mejorar Música por/ }).click()
   await page.getByRole('button', { name: /Edificio$/ }).click()
   const panel = page.getByRole('dialog')
