@@ -1,60 +1,105 @@
-/* DANZ PINBALL · full-screen, mobile first, 44 px+ targets, no page scroll while playing. */
-.pinball-game{position:fixed;inset:0;z-index:1100;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 0,#2a1430,#0b0910 70%);color:#f3efe4;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.pinball-game button{font-family:inherit;min-height:44px;border-radius:9px;border:1px solid #3a3446;background:#18151f;color:#f3efe4;font-weight:850;letter-spacing:.05em;cursor:pointer}
+/* TWO HANDS JOKANO · full-screen, mobile first, 44 px+ targets, no page scroll while playing. */
+.pinball-game{position:fixed;inset:0;z-index:1100;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 0,#2a1a24,#0b0b0e 70%);color:#f3f0e8;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.pinball-game button{font-family:inherit;min-height:44px;border-radius:9px;border:1px solid #3a3a42;background:#1a1a1f;color:#f3f0e8;font-weight:850;letter-spacing:.05em;cursor:pointer}
 .pinball-game button:disabled{opacity:.45;cursor:default}
 .pinball-game button:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
-.pinball-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
-.pinball-top>button{padding:8px 12px;font-size:10px}
+.pinball-top{display:flex;align-items:stretch;justify-content:space-between;gap:6px;flex-shrink:0}
+.pinball-top>button{padding:0 10px;min-width:40px;font-size:14px;font-weight:900}
+.pinball-top>.pinball-dmd{flex:1;min-width:0}
 .pinball-top>div{display:grid;text-align:center}
-.pinball-top strong{font:400 21px/1 Impact,'Arial Black',Arial,sans-serif;letter-spacing:.02em}.pinball-top em{font-style:normal;color:#ff5fa2}
-.pinball-top span{font-size:9px;letter-spacing:.18em;color:#bdb6c6;font-weight:800}
-.pinball-dmd{flex-shrink:0;display:grid;place-items:center;padding:5px;border-radius:10px;background:#0a0604;border:2px solid #2b2033;box-shadow:inset 0 0 18px #000,0 0 18px rgba(255,138,31,.12)}
-.pinball-dmd canvas{display:block;max-width:100%;max-height:min(84px,12dvh);object-fit:contain}
-.pinball-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.pinball-players{display:flex;gap:6px;flex-shrink:0}
-.pinball-players span{flex:1;padding:4px 8px;border-radius:8px;background:#141119;border:1px solid #2a2433;font-size:10px;font-weight:800;letter-spacing:.1em;color:#9d96a8}
-.pinball-players span.is-turn{border-color:#d9ff6b;color:#f3efe4}
-.pinball-players b{font:400 15px/1 Impact,'Arial Black',sans-serif;margin-left:4px;font-variant-numeric:tabular-nums}
-.pinball-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center}
-.pinball-stage.is-shaking .pinball-canvas{animation:pinball-shake .18s linear}
-@keyframes pinball-shake{25%{transform:translateX(-4px)}50%{transform:translateX(3px)}75%{transform:translateX(-2px)}}
-.pinball-canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:14px 14px 6px 6px;box-shadow:0 0 0 2px #241d2c,0 10px 40px rgba(0,0,0,.6)}
-.pinball-zone{position:absolute;bottom:0;top:38%;width:50%;border:0!important;background:transparent!important;border-radius:0!important;display:flex;align-items:flex-end;padding-bottom:6px;-webkit-tap-highlight-color:transparent}
+.pinball-top strong{font:400 22px/1 Impact,'Arial Black',Arial,sans-serif;color:var(--pb-accent,#ff789f)}.pinball-top em{font-style:normal;color:#ff789f}
+.pinball-top span{font-size:9px;letter-spacing:.18em;color:#bdb8ad;font-weight:800}
+.pinball-stage{position:relative;flex:1;min-height:0}
+.pinball-canvas{position:absolute;inset:0}
+.pinball-canvas canvas{display:block;margin:auto}
+.pinball-zone{position:absolute;bottom:0;top:45%;width:50%;border:0!important;background:transparent!important;border-radius:0!important;display:flex;align-items:flex-end;padding-bottom:6px}
 .pinball-zone.is-left{left:0;justify-content:flex-start}.pinball-zone.is-right{right:0;justify-content:flex-end}
-.pinball-zone span{opacity:.3;font-size:18px;padding:0 8px}
+.pinball-zone span{opacity:.35;font-size:18px;padding:0 10px}
 .pinball-actions{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px;flex-shrink:0}
 .pinball-nudge{font-size:11px}
-.pinball-plunger{display:grid;font-size:14px;background:linear-gradient(90deg,#d9ff6b calc(var(--charge,0) * 100%),#18151f 0)!important;color:#f3efe4}
+.pinball-plunger{display:grid;font-size:14px;background:linear-gradient(90deg,#d9ff6b calc(var(--charge,0) * 100%),#1a1a1f 0)!important;color:#f3f0e8}
 .pinball-plunger:not(:disabled){border-color:#d9ff6b!important}
-.pinball-plunger small{font-size:9px;font-weight:700;color:#bdb6c6}
-.pinball-overlay{position:fixed;inset:0;z-index:1150;display:grid;place-items:center;padding:16px;background:#0b0910e6;overflow:auto;touch-action:pan-y}
-.pinball-card{max-width:440px;width:100%;display:grid;gap:12px;padding:20px;border:1px solid #3a3446;border-radius:14px;background:#141119}
-.pinball-kicker{font-size:10px;letter-spacing:.18em;color:#ff5fa2;font-weight:900}
+.pinball-plunger small{font-size:9px;font-weight:700;color:#bdb8ad}
+.pinball-overlay{position:fixed;inset:0;z-index:1150;display:grid;place-items:center;padding:16px;background:#0b0b0ee0}
+.pinball-card{max-width:420px;display:grid;gap:12px;padding:20px;border:1px solid #3a3a42;border-radius:14px;background:#141418}
+.pinball-kicker{font-size:10px;letter-spacing:.18em;color:var(--pb-accent,#ff789f);font-weight:900}
 .pinball-card h1{margin:0;font:400 40px/.95 Impact,'Arial Black',Arial,sans-serif}
-.pinball-card p{margin:0;color:#d6d0dc;font-size:14px;line-height:1.45}
-.pinball-card small{color:#9d96a8;font-size:11px}
-.pinball-result{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:#0a0604;border:1px solid #3b2410;color:#ffb04a;font-weight:800}
-.pinball-result p{color:#ffb04a;font-weight:900}
-.pinball-unlock{color:#d9ff6b;letter-spacing:.08em}
-.pinball-tables{display:grid;gap:8px}
-.pinball-table{display:grid!important;gap:3px;text-align:left;padding:10px 12px!important}
-.pinball-table[aria-pressed=true]{border-color:#d9ff6b!important;box-shadow:0 0 0 1px #d9ff6b inset}
-.pinball-table small{color:#ff5fa2!important;font-size:9px!important;letter-spacing:.16em}
-.pinball-table strong{font:400 20px/1 Impact,'Arial Black',sans-serif}
-.pinball-table span{font-size:12px;font-weight:600;color:#bdb6c6;letter-spacing:0;line-height:1.35}
-.pinball-table em{font-style:normal;font-size:11px;color:#d9ff6b}
-.pinball-table:disabled{opacity:.7!important}
-.pinball-players-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pinball-players-pick button[aria-pressed=true]{border-color:#d9ff6b;color:#d9ff6b}
+.pinball-card p{margin:0;color:#d6d2c8;font-size:14px;line-height:1.45}
+.pinball-card small{color:#9d98a6;font-size:11px}
 .pinball-play{background:#d9ff6b!important;color:#101011!important;border-color:#d9ff6b!important;font-size:15px}
-/* Landscape phones: score on the left, table in the middle, plunger on the right; each screen half flips. */
-@media (orientation:landscape) and (max-height:600px){
-  .pinball-game{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:12px}
-  .pinball-top{grid-column:1/-1;position:relative;z-index:3}
-  .pinball-dmd{grid-column:1;grid-row:2;align-self:start;position:relative;z-index:3}
-  .pinball-players{grid-column:1;grid-row:3;position:relative;z-index:3}
-  .pinball-stage{grid-column:2;grid-row:2/4;width:calc((100dvh - 76px) * .5625);height:100%}
-  .pinball-actions{grid-column:3;grid-row:2/4;grid-template-columns:1fr;align-content:end;position:relative;z-index:3}
-  .pinball-zone{position:fixed;top:64px;width:50vw}
-}
-@media (prefers-reduced-motion:reduce){.pinball-stage.is-shaking .pinball-canvas{animation:none}}
+
+/* DMD: orange dot-matrix score panel, as on classic cabinets. */
+.pinball-dmd{position:relative;flex-shrink:0;display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px;padding:4px 8px;border-radius:8px;background:#120700;border:2px solid #2b1606;box-shadow:inset 0 0 18px #000;color:#ff9a1f;font-family:'Courier New',ui-monospace,monospace;text-shadow:0 0 6px #ff7b00b0;overflow:hidden}
+.pinball-dmd::after{content:'';position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(circle,transparent 45%,#120700 55%);background-size:3px 3px;opacity:.75}
+.pinball-dmd-score{display:grid;min-width:0}
+.pinball-dmd small{font-size:8px;letter-spacing:.3em;font-weight:900;opacity:.7}
+.pinball-dmd-score b{font-size:20px;line-height:1;font-weight:900;letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinball-dmd-side{display:flex;gap:8px;align-self:start;font-size:9px;font-weight:900;letter-spacing:.1em}
+.pinball-dmd-side b{font-size:11px}
+.pinball-dmd .pinball-message{grid-column:1/-1;margin:0;min-height:13px;font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinball-back{background:transparent!important;font-size:12px}
+.pinball-ranks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pinball-ranks span{display:grid;gap:2px;padding:6px;border-radius:8px;border:1px solid #3a3a42;font-size:9px;letter-spacing:.14em;font-weight:900;color:#8e8a96;text-align:center}
+.pinball-ranks span b{font-size:12px;color:#d6d2c8}
+.pinball-ranks span[data-on]{border-color:var(--pb-accent);color:var(--pb-accent)}
+.pinball-tables{max-height:calc(100dvh - 32px);overflow:auto}
+.pinball-table-list{display:grid;gap:8px}
+.pinball-game .pinball-table-card{display:grid;gap:3px;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--pb-accent);background:linear-gradient(135deg,color-mix(in srgb,var(--pb-accent) 18%,#141418),#141418 70%)}
+.pinball-table-card small{font-size:9px;letter-spacing:.16em;color:var(--pb-accent)}
+.pinball-table-card strong{font:400 26px/1 Impact,'Arial Black',Arial,sans-serif}
+.pinball-table-card span{font-size:12px;font-weight:600;letter-spacing:0;color:#d6d2c8}
+.pinball-table-card em{font-style:normal;font-size:11px;color:#bdb8ad}
+.pinball-game .pinball-table-card[data-locked]{opacity:.55;border-style:dashed;filter:grayscale(.6)}
+.pinball-missions{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.pinball-missions li{font-size:11px;font-weight:700;color:#bdb8ad;padding:6px 8px;border-radius:8px;background:#1b1b21}
+.pinball-missions li::before{content:'○ ';color:var(--pb-accent)}
+.pinball-missions li[data-done]{color:var(--pb-accent)}.pinball-missions li[data-done]::before{content:'✓ '}
+.pinball-canvas canvas.pinball-3d{position:absolute;inset:0;width:100%;height:100%}
+.pinball-zone{pointer-events:auto}
+.pinball-zone[data-pressed]{background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--pb-accent) 22%,transparent),transparent 70%)!important}
+.pinball-actions{grid-template-columns:1fr 1.1fr 1fr}
+.pinball-game .pinball-flip{display:grid;place-items:center;min-height:64px;font-size:24px;line-height:1;border:2px solid var(--pb-accent);background:color-mix(in srgb,var(--pb-accent) 14%,#141418);touch-action:none}
+.pinball-flip small{font-size:9px;letter-spacing:.18em;color:#d6d2c8}
+.pinball-game .pinball-flip[data-pressed]{background:var(--pb-accent);color:#101011;transform:translateY(2px)}
+.pinball-game .pinball-flip[data-pressed] small{color:#101011}
+.pinball-nudge{display:grid;font-size:13px}.pinball-nudge small{font-size:9px;font-weight:700;color:#bdb8ad}
+
+/* Level-up banner: drops in over the table, pulses with the table colour and fades out. */
+.pinball-levelup{position:absolute;left:50%;top:38%;z-index:4;pointer-events:none;display:grid;justify-items:center;gap:4px;width:min(88%,340px);padding:14px 12px;border:2px solid var(--pb-accent);border-radius:14px;background:rgba(6,5,10,.82);box-shadow:0 0 28px var(--pb-accent),inset 0 0 18px rgba(255,255,255,.08);text-align:center;transform:translate(-50%,-50%);animation:pb-levelup 2.6s cubic-bezier(.2,.9,.3,1.2) both}
+.pinball-levelup small{font:700 11px/1 ui-monospace,monospace;letter-spacing:.3em;color:#fff9}
+.pinball-levelup b{font:900 clamp(34px,11vw,52px)/1 system-ui,sans-serif;letter-spacing:.04em;color:var(--pb-accent);text-shadow:0 0 18px var(--pb-accent);animation:pb-levelup-glow .45s ease-in-out 4 alternate}
+.pinball-levelup span{font:600 13px/1.3 system-ui,sans-serif;color:#fff}
+@keyframes pb-levelup{0%{opacity:0;transform:translate(-50%,-140%) scale(.6)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}22%{transform:translate(-50%,-50%) scale(1)}82%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.25)}}
+@keyframes pb-levelup-glow{from{filter:brightness(1)}to{filter:brightness(1.8)}}
+@media (prefers-reduced-motion: reduce){.pinball-levelup,.pinball-levelup b{animation:pb-levelup-fade 2.6s linear both}}
+@keyframes pb-levelup-fade{0%,100%{opacity:0}10%,85%{opacity:1}}
+.pinball-cover{display:block;width:auto;max-width:100%;height:auto;max-height:26dvh;margin:0 auto 10px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.6)}
+
+/* Sound toggle inside the shared ARCADANZ lobby panel. */
+.pinball-lobby-sound{background:transparent;color:#f6efe2;border:1px solid var(--menu-accent,#ff3d8b);font:800 13px/1 system-ui;letter-spacing:.08em}
+
+/* Table menu (pause / end of session) in the shared ARCADANZ lobby style: a bottom sheet over the table,
+   so the 3D table stays visible behind it. */
+.pinball-overlay:not(:has(.pinball-tables)){place-items:end center;padding:0;background:linear-gradient(180deg,#0000 0%,#0006 40%,#000c 100%)}
+.pinball-overlay .pinball-card:not(.pinball-tables){width:min(100%,520px);max-width:none;max-height:86%;overflow-y:auto;padding:16px max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));border:0;border-radius:22px 22px 0 0;background:#0f252e;box-shadow:0 -14px 40px #000a;animation:pb-sheet-up .28s ease-out}
+.pinball-overlay .pinball-card:not(.pinball-tables) h1{font:900 30px/1 Impact,'Arial Narrow',system-ui,sans-serif;letter-spacing:.02em;color:#f5f1df}
+.pinball-overlay .pinball-card:not(.pinball-tables) .pinball-play{background:var(--pb-accent,#ff3d8b)!important;border-color:var(--pb-accent,#ff3d8b)!important;color:#0b2028!important;min-height:52px;font:900 17px/1 system-ui;box-shadow:0 4px 0 #0005}
+.pinball-overlay .pinball-card:not(.pinball-tables) .pinball-missions li{background:#14323d}
+.pinball-overlay .pinball-card:not(.pinball-tables) .pinball-ranks span{border-color:#24505f}
+@keyframes pb-sheet-up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pinball-overlay .pinball-card{animation:none}}
+
+/* Dot-matrix display drawn in a canvas; the text versions stay for screen readers. */
+.pinball-dmd-canvas{display:block;width:100%;height:100%;min-height:44px;max-height:60px;image-rendering:pixelated}
+.pinball-top>.pinball-dmd{padding:3px;display:block}
+.pinball-top>.pinball-dmd::after{display:none}
+.pinball-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pinball-nudge{display:grid!important;grid-template-columns:auto 1fr auto;align-items:center;padding:0!important;gap:0}
+.pinball-nudge>button{height:100%;padding:0 12px;font-size:18px;border:0;background:transparent;color:inherit}
+.pinball-nudge>span{display:grid;text-align:center;font-weight:900;font-size:13px}
+.pinball-nudge>span small{font-size:9px;opacity:.75}
+.pinball-nudge{border-radius:9px;border:1px solid #3a3a42;background:#1a1a1f;min-height:52px}
+.pinball-game .pinball-nudge>button{min-height:0;border:0;background:transparent}
+/* Cabinet-style controls: shorter, brushed dark metal with the table colour lit at the edge (expert review 20/12). */
+.pinball-game .pinball-flip{min-height:52px;font-size:20px;border:1px solid color-mix(in srgb,var(--pb-accent) 70%,#000);background:linear-gradient(180deg,#2a2a31,#121216 60%);box-shadow:inset 0 2px 0 rgba(255,255,255,.08),0 0 12px color-mix(in srgb,var(--pb-accent) 35%,transparent)}
+.pinball-game .pinball-plunger{min-height:52px}

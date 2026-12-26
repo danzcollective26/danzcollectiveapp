@@ -12,7 +12,7 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   { id: 'collecta', name: 'DANZ Collecta', detail: 'Arena y Persecución', art: cover('/arcade/collecta-mobile-v1.webp', 600, 800) },
   { id: 'seis', name: 'SEIS', detail: 'Cartas', art: cover('/arcade/seis-cover-v1.webp', 800, 1200) },
   { id: 'drop', name: 'Drop Defense', detail: 'Defensa de la puerta', art: cover('/arcade/drop/3d/cover.webp', 1080, 1440) },
-  { id: 'pinball', name: 'TwoHandsJokano', detail: 'Pinball, mesa El Antro', art: cover('/arcade/twohandsjokano-cover.webp', 1086, 1448) },
+  { id: 'pinball', name: 'TwoHandsJokano', detail: 'Pinball, 3 salas', art: cover('/arcade/twohandsjokano-cover.webp', 1086, 1448) },
   // Provisional art made with the fighters already in the game: the painted cover is still pending approval.
   { id: 'clash', name: 'TEKNO K.O.', detail: 'Lucha, 12 del estudio', art: <span className="arcade-clash-art">{cover('/arcade/tekno-ko/juanfranela.webp', 262, 560)}{cover('/arcade/tekno-ko/chicharro.webp', 253, 560)}</span> },
   // Provisional art: the game's own lobby scene. It has no approved cover yet.
@@ -25,7 +25,7 @@ const YEPPO_DARES: Record<Exclude<ArcadeChoice, 'idle'>, string[]> = {
   mike: ['En MADRID, llega al jefe sin que el zombi de «¿me prestas 5 €?» te quite ni un euro.', 'Guarda el DROP para el jefe y suéltalo cuando te rodeen. Lo compras todo.'],
   clash: ['Gana una ronda golpeando AL BEAT hasta llenar el HYPE. Luego suelta el DROP.', 'Bloquea un barrido agachado y castiga con un agarre. Elegancia de guardarropa.'],
   butano: ['Supera LA FACHADA con las tres estrellas. Sin bombonazos, figura.', 'Abre LA AZOTEA sin gastar los CUERNOS.'],
-  pinball: ['En EL ANTRO, sube a la cabina y da una vuelta al baño en menos de 4 segundos.', 'Llega a VIP en EL ANTRO sin usar ni un empujón.'],
+  pinball: ['Una mesa por sala del colectivo: empieza en El Antro.', 'Saca PLATA en El Antro y se abre Amazonia.', 'Vence a EL CAIMÁN de Amazonia o apaga LA BOLA DE FUEGO de Shangó.'],
   drop: ['Supera tres oleadas sin que se cuele nadie. El aforo es sagrado.', 'Guarda a Mike para la oleada más dura y suéltalo cuando llegue la tentación.'],
   seis: ['Di SEIS con una carta y cierra la mano antes de que Yeppo te cobre las dos.', 'Gana una mesa en difícil sin callarte el grito.'],
   kart: ['Carga un derrape y suéltalo al salir de la curva. Que la crew te vea la matrícula.', 'Completa tres vueltas en Contrarreloj y guarda tu primera marca.', 'Gana una CREW RACE en la CURVA DEL VINILO sin pisar los boxes.'],

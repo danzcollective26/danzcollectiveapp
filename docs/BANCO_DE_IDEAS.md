@@ -109,3 +109,8 @@ Copiar este bloque:
 | Catálogo «Piezas 1–60» | Tienda de sillas y mesas que aceleraban el trabajo | La nave nueva trae los muebles por nivel. Las compras ya guardadas siguen acelerando igual (`speedFactor`) | `habbo-room.ts`, `DanzIdleStudioPrototipo.tsx` |
 | Colores de suelo y pared por sala, tazas | Personalizar cada sala | Pendiente de decidir si vuelve como decoración | `habbo-room.ts` |
 | Fichas por puesto (`*-look.ts`) | Láminas con lo que salía en cada nivel | Sustituidas por los muebles que aparecen en la nave | `src/arcade/idle/*-look.ts`, `public/idle/habbo` |
+
+## Pinball de main (motor propio 2D, mesa 1 EL ANTRO) — sustituido 12/12/2026
+- Qué era: la versión de `main` del pinball (commit fb92646, «DANZ PINBALL mesa 1 EL ANTRO con motor propio, marcador LED y misiones»): `engine.ts`, `rules.ts`, `render.ts`, `dmd.ts`, con física propia en Canvas 2D y marcador DMD de 128×32.
+- Por qué se apartó: la rama `claude/project-thread-8ntuxl` (TwoHandsJokano) es la que el propietario ha ido probando y aprobando en el móvil: mesas por sala, vista 3D, niveles, rampa elevada. Al traer `main` a esa rama se quedó su versión.
+- Dónde está: historial de `main` hasta f4ea2f8 (`git show f4ea2f8:src/arcade/pinball/engine.ts`). La portada aprobada `public/arcade/twohandsjokano-cover.webp` se conserva y se usa.
