@@ -60,7 +60,7 @@ export default function Edificio({ onExit }: { onExit: () => void }) {
       view.render(b, Math.min(0.05, dt), now)
       const crowded = focused.current !== null, floorLine = el.clientHeight - (el.clientWidth > 820 || el.clientHeight <= 480 ? 20 : 112)
       chips.current.forEach((chip, i) => { if (!chip) return; const l = view.place(i, 'left'), r = view.place(i, 'right'); chip.style.transform = `translate3d(${l.x.toFixed(1)}px,${l.y.toFixed(1)}px,0)`; chip.style.width = `${Math.max(150, r.x - l.x).toFixed(0)}px`; chip.style.visibility = l.seen && !crowded && l.y < floorLine ? 'visible' : 'hidden' })
-      if (roof.current) { const p = view.place(0, 'roof'); roof.current.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0) translate(-50%,-50%)`; roof.current.style.visibility = p.seen && !crowded ? 'visible' : 'hidden' }
+      if (roof.current) { const p = view.place(0, 'roof'); roof.current.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0) translate(-50%,-50%)`; roof.current.style.visibility = p.seen && !crowded && p.y > (floorLine < el.clientHeight - 100 ? 146 : 30) && p.y < floorLine ? 'visible' : 'hidden' }
       if (bubble.current && talkRef.current) { const p = view.place(talkRef.current.floor + 1, 'left'); bubble.current.style.transform = `translate3d(${(p.x + 16).toFixed(1)}px,${(p.y + (talkRef.current.floor === TOP ? -46 : 22)).toFixed(1)}px,0)`; bubble.current.style.visibility = p.seen && p.y > (el.clientWidth > 820 ? 0 : 118) ? 'visible' : 'hidden' }
       if (now - hudAt > 160) { hudAt = now; refresh() }
       if (now - saveAt > 4000) { saveAt = now; save(b) }
@@ -153,7 +153,7 @@ export default function Edificio({ onExit }: { onExit: () => void }) {
       <button type="button" className="ed-round" onClick={onExit} aria-label="Salir del juego">←</button>
       <div className="ed-money"><strong aria-label={`${short(hud.loops)} Loops`}><Coin />{short(hud.loops)}</strong><small>{hud.income < 10 ? hud.income.toFixed(1).replace('.', ',') : short(hud.income)} por segundo</small></div>
       <button type="button" className="ed-round" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? 'Quitar música' : 'Poner música'}><Speaker on={sound} /></button>
-      {!(hud.goal.floor === hud.next && hud.goal.share >= 1) && <button type="button" className="ed-goal" onClick={() => { if (hud.tour) setPanel('tour'); else if (hud.goal.floor <= TOP && hud.levels[hud.goal.floor] > 0) look(hud.goal.floor) }}><span>{hud.goal.text}</span><i style={{ transform: `scaleX(${hud.goal.share})` }} /></button>}
+      {!(hud.goal.floor === hud.next && hud.goal.share >= 1) && <button type="button" className="ed-goal" onClick={() => { if (hud.tour) setPanel('tour'); else if (hud.goal.floor === hud.next) { look(null); stage.current?.climb() } else if (hud.goal.floor <= TOP && hud.levels[hud.goal.floor] > 0) look(hud.goal.floor) }}><span>{hud.goal.text}</span><i style={{ transform: `scaleX(${hud.goal.share})` }} /></button>}
     </header>
     {banner && <div key={banner.id} className="ed-banner" role="status"><strong>{banner.title}</strong><span>{banner.line}</span></div>}
     {pops.map(p => <span key={p.id} className={`ed-pop is-${p.kind}`} style={{ left: p.x, top: p.y }} aria-hidden="true">{p.kind !== 'note' && <Coin />}{p.text}</span>)}

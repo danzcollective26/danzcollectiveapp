@@ -25,6 +25,8 @@ export type Stage = {
   fling(vy: number): void
   zoom(times: number): void
   focus(floor: number | null): void
+  /** Up to the roof, where the next floor is bought. */
+  climb(): void
   place(floor: number, side: 'left' | 'right' | 'roof'): { x: number; y: number; seen: boolean }
   cheer(floor: number): void
   land(floor: number): void
@@ -289,6 +291,7 @@ export function createStage(host: HTMLElement, first: Building, reduced: boolean
     fling(vy) { if (focused === null) speed = Math.max(-26, Math.min(26, vy / height * 2 * spread() * Math.tan(FOV * Math.PI / 360))) },
     zoom(times) { near = Math.max(0.55, Math.min(1.7, near / times)) },
     focus(floor) { focused = floor },
+    climb() { focused = null; aim = limit * PITCH; speed = 0 },
     place(floor, side) {
       probe.set(side === 'left' ? -2.3 : side === 'right' ? 2.2 : 0.1, side === 'roof' ? roof.group.position.y - 0.13 : (floors.get(FLOORS[floor]?.id)?.group.position.y ?? floor * PITCH) - 0.16, 0.1).project(camera)
       return { x: (probe.x + 1) / 2 * width, y: (1 - probe.y) / 2 * height, seen: probe.y > -1.1 && probe.y < 1.1 }
