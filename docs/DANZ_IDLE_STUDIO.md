@@ -237,3 +237,25 @@ Lista del experto para pasar de 7,5 a 8,5–9, toda aplicada:
 - Nota del experto tras estos ajustes: **8,5/10**. Para el 9+ pide medir fps en móviles reales y pruebas con 5 jugadores.
 - Bocadillos de Taro sin asteriscos.
 - Rendimiento (Chromium sin GPU, 360×640 a 2×): el trabajo de dibujo en JS es ~1,3 ms por fotograma; los ~49 fps vienen del rasterizado por software del contenedor. Falta medirlo en un móvil real.
+
+## EL EDIFICIO: Idle Studio desde cero (26/12/2026, en prueba)
+
+Versión nueva que **convive** con el hotel isométrico hasta que el propietario elija. No comparte
+código, economía ni partida con él.
+
+- Código: `src/arcade/edificio`. Entrada: `?seccion=arcade&juego=idle-edificio` y `/test`. No sale en
+  la biblioteca, para no duplicar el juego antes de decidir.
+- Partida propia: `danz-idle-edificio-v1`. Sin DANZPOINTS ni servidor. Los Loops no tienen valor real.
+- **Idea:** un edificio abierto por delante, en 3D, que crece planta a planta: Envíos, Música, Moda,
+  Vídeo, Los Primos, Sello y Azotea. En el móvil cada sala ocupa todo el ancho.
+- **Economía** (`engine.ts`, `floors.ts`): cada planta deja cajas junto al montacargas, el montacargas
+  las baja y la furgoneta paga. Si el montacargas se queda corto hay que mejorar Envíos. Tocar una sala
+  adelanta trabajo y sube el hype; al 100 % se suelta el DROP (×4 durante 14 s). Pasa un disco de oro
+  que se puede cazar. Fuera se gana la mitad, hasta 8 h. Niveles 10, 25 y 50: muebles o gente nueva y ×2.
+  Con la Azotea a nivel 10 se va de gira (Madrid, Ibiza, Berlín) y todo vale ×3.
+- **Dibujo:** todo se modela por código (`sculpt.ts`, `rooms.ts`, `cast.ts`). La luz de cada sala se
+  calcula una vez en segundo plano (`bake.ts`, `bake.worker.ts`) y se guarda en la geometría, así el
+  móvil no calcula sombras. Tres focos aparte dejan que el DROP repinte la luz en directo. Las caras
+  siguen el aspecto del equipo en TEKNO K.O. Si el móvil no llega, baja la resolución.
+- **Sonido:** música sintetizada propia; cada planta añade un instrumento. Empieza apagada.
+- Pruebas: `tests/edificio.test.ts` y `tests/e2e/edificio.spec.ts`.

@@ -381,3 +381,7 @@ Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de
 ## Groove — VINYL CUT en 3D (G34), 24/12
 
 Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escena, audio y pantalla). El anterior queda como ARCADE RETRO. Pendiente de aprobar en móvil real.
+
+## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12
+
+Idle Studio rehecho desde cero en `src/arcade/edificio/`: un edificio 3D que crece planta a planta. Convive con el actual, con partida propia, y se abre desde `/test` y `?seccion=arcade&juego=idle-edificio`. Pendiente de que el propietario los compare y elija. Detalle en `docs/DANZ_IDLE_STUDIO.md`.
