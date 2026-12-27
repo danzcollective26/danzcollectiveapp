@@ -420,6 +420,12 @@ Nació como página suelta y el propietario pidió llevarlo a la app con torneo 
 - **Peso:** `cabezas.js` añade unos 1,2 MB comprimidos y `trajes.js` otros 0,8 MB, que se cargan después de abrir el juego.
 - **Pruebas:** build, `npm test` (728) y Playwright `merendola` y `arcade-library` en móvil (11). **Falta** verlo en teléfonos reales, sobre todo la fluidez.
 
+## HOTEL DANZ — sala común estilo hotel de píxeles (HD01), 27/12
+
+Prueba jugable aparte del Idle Studio y de EL EDIFICIO: un hotel de 14 salas y un barrio de cinco sitios en directo con chat, nueve juegos de grupo, cine, feria, playa, recreativas, trabajos y habitación propia para decorar. Todas las salas están llenas de objetos y todos hacen algo al tocarlos (HD05 y HD06). Código en `src/arcade/hotel/`. Pendiente de probar entre dos móviles y de aprobación. Ver `docs/HOTEL_DANZ.md`.
+
+HD07 (27/12): directo solo con cuenta, moderación y partida en la cuenta. Migración aplicada. HD08 (27/12): publicación pedida por el propietario, con entrada en la biblioteca y portada provisional; **directo entre móviles reales pendiente de probar**. Detalle en `docs/HOTEL_DANZ.md`.
+
 ## Letra pequeña (LP01) — tiendas, trolas y trampas en 3D, 27/12
 
 Nació como página suelta y el propietario pidió llevarlo a la app. Publicación pedida por él el 27/12; **salas y fluidez pendientes de probar en móviles reales**. El juego entero está en `public/arcade/letra-pequena/` (three.js r128 propio, sin compilar, en un marco del mismo origen) y `src/arcade/letra/` le presta la conexión, la salida y el atrás. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=letra-pequena`. De una a cuatro personas: contra la máquina, pasándose un móvil o en directo con código de sala. Los personajes son los doce del colectivo, modelados en 3D (`colectivo.js`, `gente/`), más ocho vecinos. Detalle, pruebas y pendientes en el registro (LP01).
