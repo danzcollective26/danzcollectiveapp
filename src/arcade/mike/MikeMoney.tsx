@@ -21,16 +21,13 @@ const STORE = 'danz-mike-money-v1', LAST_CITY = 'danz-arcade-lobby-mike-v1', MUT
 /** DIORAMA is the lit 3D city (MM50); RETRO is the sprite look the game had before, also used without WebGL. */
 type Look = 'diorama' | 'retro'
 const THUMBS: Record<CityId, string> = { madrid: '/arcade/mike-money/thumb-madrid-v2.webp', pekin: '/arcade/mike-money/thumb-pekin-v2.webp' }
-/** Test build: every city opens so both can be tried on the phone. The final game unlocks them in order. */
-export const TEST_OPEN_ALL = true
-
 type Progress = { beaten: CityId[]; best: Partial<Record<CityId, { time: number; kills: number; won: boolean }>> }
 export function readProgress(): Progress {
   try { const v = JSON.parse(localStorage.getItem(STORE) ?? 'null'); if (v && Array.isArray(v.beaten)) return { beaten: v.beaten, best: v.best ?? {} } } catch { /* Corrupt or blocked storage. */ }
   return { beaten: [], best: {} }
 }
 function saveProgress(p: Progress) { try { localStorage.setItem(STORE, JSON.stringify(p)) } catch { /* Private mode: keep playing. */ } }
-export const isOpen = (p: Progress, id: CityId) => TEST_OPEN_ALL || cityById(id).number === 1 || p.beaten.includes(CITIES[cityById(id).number - 2].id)
+export const isOpen = (p: Progress, id: CityId) => cityById(id).number === 1 || p.beaten.includes(CITIES[cityById(id).number - 2].id)
 
 // MM44 (expert phase 5): the HUD reads as icon + number, without pills or words.
 const ICON = {
@@ -295,7 +292,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
 
     {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" art="/arcade/mike-money/lobby-madrid-v4.webp" accent="#ffd23f"
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
-      modes={CITIES.filter(c => isOpen(progress, c.id)).map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
+      modes={CITIES.map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, locked: isOpen(progress, c.id) ? undefined : `Limpia ${CITIES[CITIES.indexOf(c) - 1]?.name} y se abre ${c.name}`, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}
       summary={`Ciudad ${city.number} · jefe a los ${clock(city.duration)} · sonido ${muted ? 'apagado' : 'encendido'}`}
       event={<p className="mike-fund-chip">💰 Fondo de Mike: {fund.money} €{PERK_IDS.some(id => canBuy(fund, id)) ? ' · puedes mejorar' : ''}</p>}

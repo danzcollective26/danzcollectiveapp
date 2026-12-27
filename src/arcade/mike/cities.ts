@@ -22,8 +22,8 @@ export type City = {
   id: CityId; number: number; name: string; country: string; tagline: string
   /** Seconds until the final boss arrives. */
   duration: number
-  /** Health and speed multipliers for every zombie: later cities are harder. */
-  hp: number; speed: number
+  /** Health, speed and hit multipliers for every zombie: later cities are harder. */
+  hp: number; speed: number; dmg: number
   /** Base spawns per second and extra spawns per second gained every minute. */
   spawnBase: number; spawnRamp: number; cap: number
   waves: Wave[]; patterns: Pattern[]
@@ -40,7 +40,7 @@ export type City = {
 export const CITIES: City[] = [
   {
     id: 'madrid', number: 1, name: 'MADRID', country: 'España', tagline: 'Plazas, terrazas y un atasco que no se mueve.',
-    duration: 300, hp: 1.3, speed: 1, spawnBase: 1.75, spawnRamp: 0.7, cap: 200,
+    duration: 300, hp: 1.1, speed: 1, dmg: 0.65, spawnBase: 1.5, spawnRamp: 0.7, cap: 200,
     waves: [
       { at: 0, kind: 'pesado', weight: 10 }, { at: 35, kind: 'prestame', weight: 4 }, { at: 75, kind: 'selfi', weight: 3 },
       { at: 105, kind: 'foto', weight: 3 }, { at: 170, kind: 'patinete', weight: 3 }, { at: 200, kind: 'mochila', weight: 2 },
@@ -80,7 +80,7 @@ export const CITIES: City[] = [
   },
   {
     id: 'pekin', number: 2, name: 'PEKÍN', country: 'China', tagline: 'La muralla, las bicis y un dragón de papel con muy malas pulgas.',
-    duration: 360, hp: 1.45, speed: 1.1, spawnBase: 1.8, spawnRamp: 0.85, cap: 240,
+    duration: 360, hp: 1.45, speed: 1.1, dmg: 0.85, spawnBase: 1.8, spawnRamp: 0.85, cap: 240,
     waves: [
       { at: 0, kind: 'pesado', weight: 10 }, { at: 20, kind: 'timbre', weight: 4 }, { at: 50, kind: 'selfi', weight: 3 },
       { at: 80, kind: 'prestame', weight: 3 }, { at: 120, kind: 'taichi', weight: 4 }, { at: 160, kind: 'mochila', weight: 2 },
@@ -154,7 +154,7 @@ export const MIKE_LINES = {
 
 export const BOSS_INFO: Record<BossId, { name: string; title: string; hp: number; r: number }> = {
   turista: { name: 'EL TURISTA PERDIDO', title: 'Jefe intermedio', hp: 650, r: 30 },
-  tapon: { name: 'EL TAPÓN DE LA M-30', title: 'Jefe de Madrid', hp: 2100, r: 62 },
+  tapon: { name: 'EL TAPÓN DE LA M-30', title: 'Jefe de Madrid', hp: 1500, r: 62 },
   banderin: { name: 'LA GUÍA DEL BANDERÍN', title: 'Jefe intermedio', hp: 1500, r: 28 },
   dragon: { name: 'EL DRAGÓN DE PAPEL', title: 'Jefe de Pekín', hp: 5200, r: 44 },
 }

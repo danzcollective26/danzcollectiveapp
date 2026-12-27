@@ -394,7 +394,7 @@
 /* SE-AUDIT (13/12/2026): manos grandes que caben o se deslizan, y cabecera que no se sale en móviles estrechos */
 .seis-table .seis-hand{--cw:70px;--hw:min(calc(100vw - 36px),740px);justify-content:safe center;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-top:26px;margin-top:-8px;padding-bottom:16px;margin-bottom:-12px;touch-action:pan-x;overscroll-behavior-x:contain}
 .seis-table .seis-hand::-webkit-scrollbar{display:none}
-.seis-table .seis-hand .seis-play{--rot:calc((var(--k) - (var(--n) - 1) / 2) * min(3deg, calc(30deg / var(--n))));flex:0 0 auto;margin-left:calc(-1 * clamp(10px, calc(var(--cw) - (var(--hw) - var(--cw)) / max(1, var(--n) - 1)), calc(var(--cw) - 24px)));transform:translateY(10px) rotate(var(--rot))}
+.seis-table .seis-hand .seis-play{--rot:calc((var(--k) - (var(--n) - 1) / 2) * min(3deg, calc(30deg / var(--n))));flex:0 0 auto;margin-left:calc(-1 * clamp(10px, calc(var(--cw) - (var(--hw) - var(--cw)) / max(1, var(--n) - 1)), calc(var(--cw) - 22px)));transform:translateY(10px) rotate(var(--rot))}
 .seis-table .seis-hand .seis-play:first-child{margin-left:0}
 .seis-table .seis-hand .seis-play.is-ok{transform:translateY(-4px) rotate(var(--rot))}
 .seis-table .seis-hand .seis-play.is-sel{transform:translateY(-18px) scale(1.06);z-index:5}
@@ -460,6 +460,41 @@
 /* SE-VUELTA: overlays sit above the table toys, bubbles and the colour wave; the main action stands out. */
 .seis-table .seis-over{z-index:20}
 .seis-table .seis-over .seis-call{background:#d9ff6b;border-color:#d9ff6b;color:#101011;font-size:15px;min-width:min(100%,220px)}
+
+/* SE-MESA (27/12/2026): one ROBAR (the deck itself), toys clear of the colour pill, and a real landscape table. */
+.seis-table .seis-deck:disabled{opacity:.8}
+.seis-table .seis-deck:not(:disabled)>span:not(.seis-backart){padding:4px 9px;background:#d9ff6b;font-size:12px}
+.seis-toys{right:auto;left:0}
+.seis-table .seis-info .seis-call{border-color:#d9ff6b;background:#d9ff6b;color:#101011}
+/* The glow around the pile used to swallow taps on the deck next to it. */
+.seis-pile:after{pointer-events:none}
+/* --cw is the drawn card, borders included: with the inner width the last cards fell off the right edge. */
+.seis-table .seis-hand{--cw:76px}
+@media(max-height:720px){.seis-table .seis-hand{--cw:68px}}
+@media(min-width:800px) and (min-height:760px){.seis-table .seis-hand{--cw:102px}}
+@media(orientation:landscape) and (max-height:520px){
+  .seis-table{--side:clamp(172px,25vw,232px);--gutter:calc(24px + env(safe-area-inset-left) + env(safe-area-inset-right));grid-template:"rivals board top" auto "rivals board say" minmax(0,auto) "rivals board tip" minmax(0,1fr) "zone zone zone" auto / var(--side) minmax(0,1fr) var(--side);gap:6px 12px;padding-block:max(8px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-bottom));padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+  .seis-table .seis-top,.seis-table .seis-yeppo,.seis-table .seis-rivals,.seis-table .seis-board,.seis-table .seis-coach,.seis-table .seis-guide{width:100%;max-width:none;min-width:0}
+  .seis-top{grid-area:top;gap:6px}.seis-top>div:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.seis-top>div:last-child{flex:1;gap:4px}.seis-table .seis-top button{flex:1 1 40px;min-width:0;padding:0 2px;font-size:11px;letter-spacing:0}
+  .seis-clock{font-size:18px}
+  .seis-rivals{grid-area:rivals;flex-direction:column;justify-content:flex-start;gap:6px}
+  .seis-rival{flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box}
+  .seis-talk{left:auto;right:8px;top:4px;max-width:150px;transform:none;animation:none}.seis-talk::before{display:none}
+  .seis-yeppo{grid-area:say;align-self:start}.seis-yeppo-face{display:none}.seis-yeppo p{padding:0;border:6px solid #f3f0e8;font-size:12px;-webkit-line-clamp:3}.seis-yeppo p:before{display:none}
+  .seis-coach,.seis-guide{grid-area:tip;align-self:start;font-size:12px;padding:6px 9px;text-align:left}
+  .seis-coach{max-height:100%;box-sizing:border-box;overflow:auto}
+  .seis-board{grid-area:board;align-self:center;gap:36px;padding-bottom:20px}
+  .seis-table .seis-card.big{width:82px;height:118px}.seis-pile{--bh:118px}.seis-orbit{width:150px;height:150px;margin:-75px 0 0 -75px}.seis-table .seis-card.big .seis-medal.seis-flower>b{font-size:29px}
+  .seis-table .seis-deck{width:74px;height:106px}
+  .seis-zone{grid-area:zone;width:100%;display:flex;align-items:center;justify-content:center;gap:12px}
+  .seis-owner{width:auto;flex:none;flex-direction:column;align-items:flex-start}
+  .seis-info,.seis-choices{flex:0 1 320px;width:auto;box-sizing:border-box;max-height:124px;overflow:auto}
+  .seis-info p{font-size:12px}.seis-choices:only-child{flex-basis:100%}
+  .seis-table .seis-hand{--cw:68px;--hw:min(calc(100vw - var(--gutter) - 12px),740px);flex:0 1 auto;min-width:0;padding-top:20px;margin-top:-14px;padding-bottom:18px;margin-bottom:0}
+  .seis-zone:has(.seis-info,.seis-choices,.seis-owner) .seis-hand{--hw:min(calc(100vw - var(--gutter) - 344px),740px)}
+  .seis-table .seis-hand .seis-card{width:62px;height:90px}.seis-hand .seis-card .seis-medal.seis-flower>b{font-size:21px}
+  .seis-table .seis-hand .seis-play.is-sel{transform:translateY(-10px) scale(1.04)}
+}
 
 /* SE-LECCION (27/12/2026): the guided game shows one voice and one card to touch; nothing to play with yet. */
 .seis-table[data-learning] .seis-toys{display:none}

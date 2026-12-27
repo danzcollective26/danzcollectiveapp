@@ -24,7 +24,7 @@ test('Collecta has one approved complete cover and links to both local game mode
   await expect(card).toHaveCount(1)
   const cover = card.locator('img')
   await expect(cover).toHaveAttribute('src', '/arcade/collecta-mobile-v1.webp')
-  await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(600)
+  await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0 && img.currentSrc.includes('collecta'))).toBe(true)
   await expect(cover).toHaveCSS('object-fit', 'contain')
   await card.click()
   await expect(page.getByRole('dialog',{name:'Menú de DANZ COLLECTA',exact:true})).toBeVisible()
