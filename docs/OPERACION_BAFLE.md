@@ -17,7 +17,8 @@ nadie: a quien le das con la música, se pone a bailar y se queda de fiesta al f
 | `audio.ts` | Música y efectos sintetizados |
 | `BafleGame.tsx` | Menú, mandos y marcador |
 
-Para montarlo en otro sitio (la recreativa de HOTEL DANZ): `<BafleGame onBack={…}/>`. Ocupa la pantalla
+Para montarlo en otro sitio (la recreativa de HOTEL DANZ): `<BafleGame cabinet onBack={…}/>`. Con `cabinet`
+arranca siempre en píxel sin cambiar el aspecto guardado. Ocupa la pantalla
 entera, no toca la URL y al desmontarse suelta música, bucle y teclado.
 
 ## Comprobado y sin comprobar
@@ -28,5 +29,5 @@ entera, no toca la URL y al desmontarse suelta música, bucle y teclado.
 
 ## Pendiente de decidir por el propietario
 
-Nombre, aspecto principal (3D o píxel), personajes, portada, y qué misiones siguen.
+Decidido el 27/12: 3D en Arcade y píxel en la recreativa. Faltan nombre, personajes, portada, y qué misiones siguen.
 Ideas: el metro a primera hora, el polígono con la nave, y la junta de propietarios como final; dos jugadores.

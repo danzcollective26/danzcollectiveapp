@@ -24,14 +24,15 @@ const hudOf = (g: Game): Hud => ({ score: g.score, hearts: g.hero.hearts, weapon
 type Pop = { id: number; x: number; y: number; text: string; kind: 'points' | 'say' | 'boom' }
 const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'jump' | 'fire' | 'ball'> = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', ' ': 'jump', k: 'jump', z: 'jump', j: 'fire', x: 'fire', l: 'ball', c: 'ball' }
 
-export default function BafleGame({ onBack }: { onBack: () => void }) {
-  const [save, setSave] = useState(load), [playing, setPlaying] = useState(false), [run, setRun] = useState(0), [paused, setPaused] = useState(false), [failed, setFailed] = useState(false)
+/** `cabinet`: played on an arcade machine, so it always starts in pixel and leaves the saved look alone. */
+export default function BafleGame({ onBack, cabinet = false }: { onBack: () => void; cabinet?: boolean }) {
+  const [save, setSave] = useState(() => cabinet ? { ...load(), look: 'pixel' as LookId } : load()), [playing, setPlaying] = useState(false), [run, setRun] = useState(0), [paused, setPaused] = useState(false), [failed, setFailed] = useState(false)
   const [hud, setHud] = useState<Hud | null>(null), [pops, setPops] = useState<Pop[]>([]), [banner, setBanner] = useState<{ id: number; title: string; line?: string; tone?: string } | null>(null), [record, setRecord] = useState(false)
   const root = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), stick = useRef<HTMLDivElement>(null), game = useRef<Game | null>(null), stage = useRef<Stage | null>(null), audio = useRef<BafleAudio | null>(null)
   const held = useRef({ left: false, right: false, up: false, down: false, jump: false, fire: false, ball: false }), pad = useRef({ x: 0, up: false, down: false }), tap = useRef({ jump: false, ball: false })
   const live = useRef({ paused, save }); live.current = { paused, save }
   const ids = useRef(1), timers = useRef(new Set<number>()), [knob, setKnob] = useState({ x: 0, y: 0 })
-  const keep = (change: Partial<Save>) => setSave(s => { const next = { ...s, ...change }; try { localStorage.setItem(SAVE, JSON.stringify(next)) } catch { /* Optional. */ } return next })
+  const keep = (change: Partial<Save>) => setSave(s => { const next = { ...s, ...change }; try { localStorage.setItem(SAVE, JSON.stringify(cabinet ? { ...next, look: load().look } : next)) } catch { /* Optional. */ } return next })
   const later = (f: () => void, ms: number) => { const t = window.setTimeout(() => { timers.current.delete(t); f() }, ms); timers.current.add(t) }
   const release = () => { held.current = { left: false, right: false, up: false, down: false, jump: false, fire: false, ball: false }; pad.current = { x: 0, up: false, down: false }; tap.current = { jump: false, ball: false }; setKnob({ x: 0, y: 0 }) }
   const pause = useCallback((on: boolean) => { setPaused(on); audio.current?.hush(on); if (on) release() }, [])
