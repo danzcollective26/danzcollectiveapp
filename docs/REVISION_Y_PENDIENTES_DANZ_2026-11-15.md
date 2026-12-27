@@ -1790,3 +1790,15 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Implementado y activado (25/12):** el propietario responde «Sí, actívalo y fusiona». Función `studio-nights`, migración `20261225140000_danz_studio_nights.sql` y «Hora por confirmar» en la agenda. Contrato en `supabase/functions/studio-nights/README.md`; la otra mitad está en `danz-studio` (D090).
 - **Comprobado:** la migración y la función están en Supabase y el envío entre los dos proyectos responde bien con la lista vacía.
 - **Pendiente:** probarlo con un bolo real y en un teléfono, e instalar la parte de Google en la cuenta del sello (`docs/CALENDARIO.md` de `danz-studio`).
+
+## Merendola Blindada (ME01) — juego nuevo y en directo (27/12/2026)
+
+- **Petición:** «oleadas, torneo online y no online y duelo 1 vs 1», con los personajes del colectivo. La página pública suelta no admite partidas entre móviles, así que el directo se construye aquí. Hacerlo en una rama de prueba lo decidió Claude; no se ha fusionado.
+- **Antes:** ARCADANZ no tenía este juego ni ningún modo en directo.
+- **Implementado:** entrada en la biblioteca y en `/test`; historia de 12 misiones, 36 episodios, disfraces, taller y modos sueltos, con el progreso en el navegador (`merendola.*`) y sin DANZPOINTS. EN DIRECTO: salas con código de 5 caracteres, duelo de 2 y torneo de 4 (los huecos los lleva la máquina), revancha, abandono y corte del rival.
+- **Cómo funciona:** Supabase Realtime Broadcast (`liveRoom.ts`). Los mensajes pasan de un móvil a otro y no se guardan: **sin tablas, migraciones, RLS ni datos de cuentas**. Solo viajan el personaje, el tanque y la partida; el avatar subido no se envía. Quien tenga el código puede entrar. Todo lo recibido se valida.
+- **Consumo:** 8 envíos por segundo y jugador. El plan gratuito de Supabase admite 100 mensajes por segundo en todo el proyecto (enviados más recibidos): cada duelo gasta unos 32, así que caben unos tres a la vez.
+- **Pruebas:** build y `npm test`; Playwright `merendola` y `arcade-library` en móvil, con dos pestañas y un servidor Realtime simulado. Duelo completo y torneo de tres personas más la máquina jugados por pilotos automáticos con 40-120 ms de retraso.
+- **Sin probar:** la conexión real de Supabase, dos teléfonos físicos, FPS reales y sonido. El juego no se guarda para jugar sin conexión.
+- **Pendiente del propietario:** probar un duelo con dos móviles; portada definitiva (la actual es una captura provisional).
+- **Revertir:** quitar la entrada `merendola` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx` y borrar las dos carpetas. No afecta a otros juegos ni a datos.
