@@ -5,7 +5,7 @@
 .bafle-stage{position:relative;flex:1;min-height:0;overflow:hidden}
 .bafle-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .look-pixel .bafle-canvas{image-rendering:pixelated}
-.bafle-top{position:absolute;inset:0 0 auto;display:grid;grid-template-columns:auto auto 1fr auto;align-items:start;gap:10px;padding:calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));text-shadow:0 2px 0 #101016,0 0 6px #101016}
+.bafle-top{position:absolute;z-index:1;inset:0 0 auto;display:grid;grid-template-columns:auto auto 1fr auto;align-items:start;gap:10px;padding:calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));text-shadow:0 2px 0 #101016,0 0 6px #101016;background:linear-gradient(#0a0a12d9,#0a0a1299 62%,transparent);padding-bottom:18px}
 .bafle-icon{width:44px;height:44px;border:1px solid #ffffff59;border-radius:4px;background:#101016b8;font-size:17px}
 .bafle-life{display:grid;gap:5px;padding-top:4px}.bafle-life span{display:flex;gap:4px}
 .bafle-life i{width:17px;height:17px;border-radius:50%;background:#101016;border:1px solid #ffffffb0;opacity:.55}
@@ -15,12 +15,12 @@
 .bafle-load{display:flex;gap:4px;align-self:center}.bafle-load i{width:11px;height:19px;border:1px solid #ffffffb0;border-radius:2px;background:#101016;opacity:.55}.bafle-load i.is-on{opacity:1;background:#ff2f4a}.bafle-load.is-full i{background:#ffd08a}
 .bafle-score em{display:block;margin-top:5px;font-style:normal;font-size:20px;color:#ffc98a;animation:bafle-in .2s ease-out both}
 .bafle-score{text-align:right;line-height:1}.bafle-score b{display:block;font-size:27px;font-weight:400;font-variant-numeric:tabular-nums}.bafle-score small{font-size:13px;opacity:.95}
-.bafle-boss{position:absolute;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(440px,76%);text-align:center;font-size:16px;text-shadow:0 2px 0 #101016}
+.bafle-boss{position:absolute;z-index:1;padding:4px 10px 8px;border-radius:4px;background:#0c0c14b8;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(440px,76%);text-align:center;font-size:16px;text-shadow:0 2px 0 #101016}
 .bafle-boss i{position:relative;display:block;height:9px;margin-top:4px;border:1px solid #ffffffa6;border-radius:1px;background:#101016}.bafle-boss u{display:block;height:100%;background:#c8323c;transition:width .15s}
-.bafle-banner{position:absolute;top:27%;left:0;right:0;padding:0 14px;text-align:center;pointer-events:none;animation:bafle-in .25s ease-out both;text-shadow:0 3px 0 #101016,0 0 14px #101016}
+.bafle-banner{position:absolute;top:27%;left:0;right:0;padding:0 14px;text-align:center;pointer-events:none;animation:bafle-in .25s ease-out both;text-shadow:0 3px 0 #101016;background:linear-gradient(90deg,transparent,#0c0c14c7 24% 76%,transparent);padding-block:8px}
 .bafle-banner strong{display:block;font-weight:400;font-size:clamp(34px,8.4vmin,74px);line-height:1.02}.bafle-banner span{font-size:clamp(17px,3.4vmin,26px)}
 .bafle-banner.is-good strong{color:#ffc98a}.bafle-banner.is-bad strong{color:#ff5a3c}
-.bafle-tip{position:absolute;left:50%;top:36%;transform:translateX(-50%);margin:0;width:max-content;max-width:92%;text-align:center;padding:6px 12px;border-radius:8px;background:#101016dd;font-size:16px;pointer-events:none}
+.bafle-tip{position:absolute;left:50%;top:auto;bottom:10px;transform:translateX(-50%);margin:0;width:max-content;max-width:92%;text-align:center;padding:6px 12px;border-radius:8px;background:#101016dd;font-size:16px;pointer-events:none}
 .bafle-pops{position:absolute;inset:0;pointer-events:none}.bafle-pops span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap}
 .bafle-pops .is-points{font-size:19px;color:#ffc98a;text-shadow:0 2px 0 #101016,0 0 5px #101016;animation:bafle-rise .7s ease-out both}
 .bafle-pops .is-say{padding:5px 10px;border-radius:3px;background:#101016e0;color:#f0ece2;font-size:16px;border:1px solid #ffffff40}
@@ -43,7 +43,7 @@
 .bafle-settings h4{margin:12px 0 6px}.bafle-settings [role=group]{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bafle-settings [role=group] button{min-height:54px;padding:8px 10px;border-radius:10px;border:2px solid #ffffff3d;background:#ffffff12;color:#fff;text-align:left}.bafle-settings [role=group] button[aria-pressed=true]{border-color:#ff9a3c;background:#ff9a3c2b}.bafle-settings b,.bafle-settings small{display:block}.bafle-settings label{display:flex;gap:10px;align-items:center;min-height:48px}
 @media (orientation:landscape){
   .bafle-pad{position:absolute;inset:auto 0 0;background:none;border:0;pointer-events:none;align-items:flex-end}.bafle-pad>*{pointer-events:auto}
-  .bafle-stick{width:136px;height:136px;background:#10101659}.bafle-buttons{height:156px}.bafle-buttons button{opacity:.72}
+  .bafle-stick{width:136px;height:136px;background:#1010168c;border-color:#ffffffa6}.bafle-buttons{height:156px}.bafle-buttons button{opacity:.88;border-color:#ffffffb8}
   .bafle-over>div{padding:14px 20px;gap:7px}.bafle-over h2{font-size:32px}.bafle-over button{min-height:44px}
 }
 @media (hover:hover) and (pointer:fine) and (orientation:landscape){.bafle-pad{opacity:.35}}

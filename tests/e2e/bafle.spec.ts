@@ -35,3 +35,16 @@ test('OPERACIÓN BAFLE: la misión del metro se elige en el menú y arranca', as
   await page.goBack(); await expect(lobby).toBeVisible()
   expect(errors).toEqual([])
 })
+
+for (const [id, name] of [['garaje', '3 · EL GARAJE'], ['azotea', '4 · LA AZOTEA']] as const) test(`OPERACIÓN BAFLE: la misión ${name} arranca, se juega y conserva el récord antiguo`, async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => { if (!localStorage.getItem('danz-bafle-v3')) localStorage.setItem('danz-bafle-v3', JSON.stringify({ best: 12340, medal: 'PLATA', music: false })) })
+  await page.goto('/?seccion=arcade&juego=operacion-bafle')
+  const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await expect(lobby.getByText(/RÉCORD 12.340/)).toBeVisible()
+  const mission = lobby.getByRole('button', { name: new RegExp(name) }); await expect(mission).toBeInViewport(); await mission.click()
+  await lobby.getByRole('button', { name: 'JUGAR AHORA' }).click()
+  const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible(); await expect(game).toHaveAttribute('data-mission', id)
+  await page.keyboard.down('ArrowRight'); await page.keyboard.down('j')
+  await expect.poll(async () => Number(await game.getAttribute('data-score')), { timeout: 20_000 }).toBeGreaterThan(0)
+  await page.keyboard.up('ArrowRight'); await page.keyboard.up('j'); expect(errors).toEqual([])
+})

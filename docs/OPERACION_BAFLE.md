@@ -9,11 +9,13 @@ nadie: a quien le das con la música, sale girando del mapa, para que nada en el
 
 | Archivo | Qué hace |
 | --- | --- |
-| `level.ts` | Las misiones escritas como datos (`STREET`, `METRO`) |
+| `level.ts` | Las misiones escritas como datos (`STREET`, `METRO`, `GARAGE`, `ROOF`), con sus carteles y su jefe |
 | `engine.ts` | Reglas puras y deterministas; no conoce React ni three.js |
 | `crowd3d.ts` | Personas: los luchadores 3D de TEKNO K.O. con proporción adulta, más los vecinos |
 | `things3d.ts`, `street3d.ts` | Armas, furgo, barredora y calle, hechas por código |
 | `stage3d.ts` | Dibujo, en 3D o en píxel (misma escena, pintada pequeña y con pocos colores) |
+| `bosses.ts` | Los jefes de las misiones 3 y 4 |
+| `kit3d.ts`, `garage3d.ts`, `roof3d.ts` | Piezas comunes, garaje y azotea |
 | `metro3d.ts` | Estación, vías, tren en marcha y cocheras |
 | `audio.ts` | Música y efectos sintetizados |
 | `BafleGame.tsx` | Menú, mandos y marcador |
@@ -54,7 +56,6 @@ Los bafles van en el primer tren: vestíbulo, andén de la estación SILENCIO, v
 - **Jefa, LA TUNELADORA:** taladro por el suelo, corriente en suelo o pasarelas, derrumbe marcado y megafonía. Tras el taladro se queda calada.
 - Récord y medalla por misión. Las dos misiones están a la vista en el menú común; el atrás del móvil pausa y luego vuelve al menú.
 
-Propuesto, sin hacer: misión 3 (la junta, en el garaje) y misión 4 (la azotea).
 
 ## COSA, portada y mejora gráfica (27/12/2026)
 
@@ -66,13 +67,38 @@ portada inspirada en Metal Slug con el protagonista.
 - **`paint3d.ts`:** suciedad y luz de cada lámpara en el decorado, haces de luz, carteles, fuego pintado y resplandor con corrección de color.
   Si el teléfono no llega, baja la resolución, luego quita el resplandor y al final las sombras. El aspecto píxel no lleva resplandor.
 - **Metro:** arcos con vidriera sobre los azulejos.
-- **Portada:** `portada-v7.webp` (de pie, con rótulo), `portada-ancha-v7.webp` (tumbado) y `portada-menu-v7.webp` (menú del móvil). Hecha con la segunda foto
-  de Cosa pasada a cartel de cómic (tintas planas, trama y contorno de pegatina), en la familia de las portadas de Groove Ninja y Collecta. Su cara no se ha
-  cambiado. El bate y la copa son pegatinas sueltas, no están en su mano. La foto original no está en el repositorio. Pendiente del visto bueno.
+- **Portada:** `portada-v8.webp` (de pie, con rótulo), `portada-ancha-v8.webp` (tumbado) y `portada-menu-v8.webp` (menú del móvil). COSA dibujado desde
+  cero, sin píxeles de su foto, como cartel de acción de los 80: pasamontañas, cinta roja, barba fuera, bate, copa y bandolera de casetes. La v7, hecha
+  con su foto, quedó descartada («Nada la portada, ponle un pasamontañas y vuelve al estilo Rambo»). Pendiente del visto bueno.
+
+## Armas, misiones 3 y 4 y auditoría (27/12/2026)
+
+Petición: «Quiero que tenga diferentes armas y diferentes niveles y enemigos etc.» y una auditoría con expertos de todo.
+
+- **Armas nuevas:** BUMERÁN (vuelve y pega dos veces), CONFETI (solo de cerca), HUMO (pasa las carpetas) y COHETES (buscan solos). Con platos, casetes, graves y láser son ocho.
+- **EL BATE:** si algo está a punto de darte, pulsar FUEGO en ese momento lo devuelve al que lo tiró. Exige pulsación nueva: con el botón mantenido no sale. También es el golpe de cerca.
+- **Misión 3, EL GARAJE:** tres plantas por color, trasteros y sala de juntas. Portero con llaves de ida y vuelta, robot aspirador a ras de suelo, abogada con
+  burofax que te sigue; coches, carritos y aceite. Jefa, LA FOTOCOPIADORA: papel, luz de escáner, sellos, copias de vecinos y atasco, que es cuando recibe el doble.
+- **Misión 4, LA AZOTEA:** de la mañana al atardecer. Socorrista con flotadores, yogui flotante y vecinos en paraguas; viento, sábanas y colchones que lanzan.
+  Jefe, EL MOSCARDÓN: helicóptero con pasada, botes, foco y ráfaga; se enreda en la antena y recibe el doble.
+- Una canción por misión. Récord y medalla por misión; los guardados antes se conservan.
+
+**Auditoría.** Seis expertos **simulados** por Claude, no personas, con capturas del juego y doce partidas automáticas por misión.
+
+| Quién | Qué encontró | Qué se ha hecho |
+| --- | --- | --- |
+| Arte | Textos del marcador ilegibles sobre carteles; en vertical, héroe pequeño | Fondo oscuro tras marcador, avisos y vida del jefe; cámara un 13 % más cerca en vertical |
+| Diseño de juego | Jefe de la calle: 55 de 92 s y casi todos los golpes; embestía a la vez que mandaba escobas | 28 de 65 s; espera a que caigan los refuerzos |
+| Originalidad | La portada llevaba bate y el juego no; poca variedad de armas (65 de 92 s con platos) | Bate jugable, cuatro armas y más cajas; 36 de 65 s con platos |
+| Desarrollo | Dos misiones escritas a mano en ocho sitios del código | Cada misión es un bloque de datos |
+| Funcionamiento | Una emboscada podía dejar a un vecino al otro lado de un hueco y no acabar nunca (misión 4) | Corregido y con prueba para todas las misiones |
+| Sonido | Dos canciones para todo | Una por misión y aviso propio para cada enemigo |
+
+Sin hacer, propuesto: mando de consola, niveles de dificultad y dos jugadores.
 
 ## Comprobado y sin comprobar
 
-- `tests/bafle.test.ts`: un jugador automático acaba las dos misiones enteras en dos semillas y dos anchos de pantalla; además, bafle, DROP, conga, plataformas, bolardos y jefe calado.
+- `tests/bafle.test.ts`: un jugador automático acaba las cuatro misiones enteras en dos semillas y dos anchos de pantalla; además, bafle, DROP, conga, plataformas, bolardos, jefe calado, armas, bate, viento, colchones, jefes nuevos y que nadie quede al otro lado de un hueco.
 - `tests/e2e/bafle.spec.ts`: menú, mandos, pausa, cambio de aspecto y salida en el navegador.
 - Sin comprobar: fluidez, tacto de los mandos y sonido en un móvil real; la dificultad con personas.
 

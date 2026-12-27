@@ -22,7 +22,26 @@ export const folderGeometry = () => thing(s => { s.box('#f0c23c', 12, 112, 82, 0
 
 const sleeve = (s: Body, c: string, r: number) => s.add(new THREE.CylinderGeometry(r, r, 4, 16), '#17151d', 0, 0, 0, HALF).add(new THREE.CylinderGeometry(r * .42, r * .42, 5, 12), c, 0, 0, 0, HALF).add(new THREE.TorusGeometry(r * .72, .8, 4, 16), '#6a6480', 0, 0, 2.6)
 export const bucketGeometry = () => thing(s => { s.tube('#2f8fd0', 17, 23, 40, 0, 0).tube('#bfeaff', 21, 21, 3, 0, 20).add(new THREE.TorusGeometry(22, 1.6, 5, 16, Math.PI), '#d8dce4', 0, 20, 0).tube('#b9794f', 7, 7, 50, 0, 44, -22, HALF).tube('#8fb0cf', 13, 11, 130, 0, 44, -110, HALF) })
+/** The bat, held at the origin and pointing to +x. */
+export const batGeometry = () => thing(s => {
+  s.add(new THREE.CylinderGeometry(6.4, 4.6, 34, 12), '#b3202c', 8, 0, 0, 0, 0, -HALF).add(new THREE.CylinderGeometry(8, 8, 5, 12), '#8a5a2c', -11, 0, 0, 0, 0, -HALF).add(new THREE.CylinderGeometry(12.5, 5.4, 62, 14), '#c8904e', 55, 0, 0, 0, 0, -HALF).add(new THREE.CylinderGeometry(13, 12.5, 40, 14), '#d8a260', 106, 0, 0, 0, 0, -HALF).ball('#d8a260', 13, 126, 0, 0, .7, 1, 1); for (const x of [88, 95]) s.add(new THREE.CylinderGeometry(13, 13, 3, 14), '#3a2418', x, 0, 0, 0, 0, -HALF)
+}, 1.05)
+export const umbrellaGeometry = () => thing(s => {
+  s.tube('#2a2c38', 3, 3, 150, 0, 40).add(new THREE.TorusGeometry(9, 3, 6, 12, Math.PI), '#8a5a2c', 9, -35, 0, 0, 0, Math.PI)
+  for (let i = 0; i < 8; i++) s.add(new THREE.ConeGeometry(92, 46, 2, 1, true, i * Math.PI / 4, Math.PI / 4), i % 2 ? '#f4ead0' : '#d8402f', 0, 118, 0); s.ball('#2a2c38', 5, 0, 145)
+}, 1)
+
 export const SHOTS = {
+  vinilo: () => thing(s => { sleeve(s, '#f0b52c', 38); s.add(new THREE.TorusGeometry(38, 2.6, 6, 24), '#ffd98a') }),
+  confeti: () => thing(s => { s.box('#ff4f9a', 17, 11, 4, 0, 0, 0, 1, .5).box('#50e0ff', 11, 15, 4, -12, 8, 3, 1, 0, .5).box('#ffd23f', 13, 10, 4, -10, -10, -3, 1, 0, 0, .6) }),
+  cohete: () => thing(s => { s.tube('#d8402f', 9, 9, 34, 0, 0, 0, 0, HALF).tube('#f4ead0', 9.4, 9.4, 8, 2, 0, 0, 0, HALF).add(new THREE.ConeGeometry(12, 18, 12), '#f0b52c', 25, 0, 0, 0, 0, -HALF).tube('#8a5a2c', 1.8, 1.8, 54, -34, 0, 0, 0, HALF) }),
+  llaves: () => thing(s => { s.add(new THREE.TorusGeometry(15, 3.4, 6, 18), '#d8b45a'); for (let i = 0; i < 4; i++) { const a = i * 1.35; s.box('#e8cc7a', 7, 30, 5, Math.cos(a) * 27, Math.sin(a) * 27, 0, 1, 0, 0, a - HALF).box('#e8cc7a', 13, 6, 5, Math.cos(a) * 39, Math.sin(a) * 39, 0, 1, 0, 0, a - HALF) } }),
+  burofax: () => thing(s => { s.box('#ffffff', 56, 3, 22, 0, 3, 11, 0, .35).box('#e4e8f0', 56, 3, 22, 0, 3, -11, 0, -.35).box('#c8283c', 26, 4, 5, 6, 2, 0, 0).add(new THREE.ConeGeometry(9, 20, 4), '#ffffff', 34, 1, 0, 0, 0, -HALF) }),
+  flotador: () => thing(s => { s.add(new THREE.TorusGeometry(23, 10, 9, 22), '#f4f0e8'); for (let i = 0; i < 4; i++) s.add(new THREE.TorusGeometry(23, 10.7, 9, 8, .75), '#d8402f', 0, 0, 0, 0, 0, i * HALF) }),
+  papel: () => thing(s => { s.box('#ffffff', 44, 3, 34, 0, 0, 0, 0, .3, 0, .1); for (let i = 0; i < 3; i++) s.box('#5a6070', 30, 4, 3, 0, 1 - i, -9 + i * 9, 0, .3) }),
+  sello: () => thing(s => { s.box('#8a4a24', 78, 22, 54, 0, -30, 0, 5).box('#c8283c', 72, 8, 50, 0, -44, 0, 1).tube('#a8602e', 11, 17, 44, 0, 2).ball('#a8602e', 23, 0, 34) }),
+  om: () => thing(s => { s.add(new THREE.TorusGeometry(18, 5, 7, 18), '#e08aff').ball('#ffe0a0', 9) }),
+  bote: () => thing(s => { s.tube('#c9ced8', 22, 20, 40).tube('#3fc0b0', 23, 23, 16, 0, 2).tube('#ff4f9a', 19, 19, 5, 0, 21).box('#ff4f9a', 8, 26, 6, 17, 8, 12, 2) }),
   billete: () => thing(s => { s.box('#f0b52c', 38, 22, 3, 0, 0, 0, 1).box('#17151d', 26, 4, 4, 0, 4, 0, 0).box('#d8402f', 14, 4, 4, -6, -5, 0, 0) }),
   roca: () => thing(s => { s.ball('#8a7a6a', 36, 0, 0, 0, 1, .9, 1).box('#6a5a4c', 44, 40, 40, 8, 10, 4, 6, .4, .3, .5).box('#a8947e', 34, 30, 34, -14, -10, 8, 5, .2, .7, .3) }),
   cubo: () => thing(s => { s.ball('#8fe4ff', 26, 0, 0, 0, 1, 1.2, 1).ball('#dff8ff', 14, 8, 20, 8).ball('#8fe4ff', 12, -20, 18, 0).ball('#8fe4ff', 10, 18, -24, 4) }),
@@ -36,6 +55,10 @@ export const SHOTS = {
   basura: () => thing(s => { s.ball('#22242c', 34, 0, 0, 0, 1, .95, 1).tube('#22242c', 9, 15, 16, 0, 36).box('#ffd23f', 20, 5, 10, 0, 30, 0, 2) }),
 } as const
 export const GIFTS = {
+  vinilo: () => thing(s => { s.box('#2a2c4a', 60, 60, 8, -6, 0, -6, 2).add(new THREE.CylinderGeometry(29, 29, 5, 22), '#17151d', 8, 0, 4, HALF).add(new THREE.CylinderGeometry(11, 11, 6, 14), '#f0b52c', 8, 0, 4, HALF) }),
+  confeti: () => thing(s => { s.tube('#ff4f9a', 24, 15, 56, 0, -4).tube('#ffd23f', 25, 25, 8, 0, 24); for (const [x, y, c] of [[-14, 38, '#50e0ff'], [2, 46, '#ffd23f'], [15, 36, '#7aff9a'], [-3, 34, '#ff7a2a']] as const) s.box(c, 11, 9, 5, x, y, 3, 1, 0, 0, x * .05) }),
+  humo: () => thing(s => { s.box('#34363f', 68, 40, 40, 0, -6, 0, 5).tube('#6d7380', 11, 14, 24, 40, -4, 0, 0, HALF).tube('#8fe4ff', 9, 9, 34, -10, 22, 0, 0, HALF).ball('#e8ecf4', 13, 54, 6, 0).ball('#ffffff', 10, 60, 20, 4).box('#f0b52c', 30, 8, 42, -4, -8, 0, 1) }),
+  cohete: () => thing(s => { for (const [x, c] of [[-16, '#d8402f'], [0, '#2f8fd0'], [16, '#3fae4f']] as const) s.tube(c, 7, 7, 40, x, 2).add(new THREE.ConeGeometry(9, 15, 10), '#f0b52c', x, 30, 0).tube('#8a5a2c', 1.6, 1.6, 34, x, -32); s.box('#f4ead0', 52, 10, 18, 0, -4, 0, 2) }),
   casete: () => thing(s => { s.box('#17151d', 70, 54, 24, 0, 0, 0, 8).box('#b08d4a', 48, 30, 26, 0, 3, 0, 4).ball('#fff6d8', 7, -11, 4, 12).ball('#fff6d8', 7, 11, 4, 12) }),
   graves: () => thing(s => { s.box('#5a2a24', 60, 64, 34, 0, 0, 0, 7); speaker(s, 0, 0, 16, 23) }),
   laser: () => thing(s => { s.box('#34363f', 66, 48, 30, 0, 0, 0, 4).tube('#ff3a4a', 6, 6, 52, 0, 0, 16, 0, HALF).ball('#ffffff', 9, 0, 0, 17) }),
@@ -101,3 +124,36 @@ export const cutterGeometry = () => thing(s => {
 })
 /** Drill bit of length 1 along -x. */
 export const drillGeometry = () => { const g = thing(s => { s.add(new THREE.CylinderGeometry(20, 78, 100, 16), '#c4ccd8', -50, 0, 0, 0, 0, HALF); for (let i = 0; i < 7; i++) s.add(new THREE.TorusGeometry(76 - i * 8.5, 7, 6, 18), i % 2 ? '#d8402f' : '#2a2c38', -6 - i * 14, 0, 0, 0, HALF + .16) }); return g }
+
+// --- Mission 3 --------------------------------------------------------------
+export const robotGeometry = () => thing(s => {
+  s.tube('#e8ecf0', 44, 47, 18, 0, 17, 0, 0, 0, 24).tube('#2a2c38', 47, 47, 7, 0, 9, 0, 0, 0, 24).tube('#5fd0e0', 22, 22, 5, -6, 28, 0, 0, 0, 18).tube('#2a2c38', 9, 11, 14, -6, 34).box('#17151d', 8, 11, 44, 42, 19, 0, 3).ball('#ff3b3b', 5, 46, 21, 11).ball('#ff3b3b', 5, 46, 21, -11)
+  // Somebody has taped a sign to it.
+  s.tube('#c9ced8', 1.8, 1.8, 44, -24, 46).box('#f0b52c', 5, 24, 36, -24, 66, 0, 1).box('#17151d', 6, 4, 26, -24, 70, 0, 0).box('#17151d', 6, 4, 18, -24, 62, 0, 0)
+})
+/** Something with wheels that comes at you with its lights on. */
+export const carGeometry = () => thing(s => { s.box('#c23a34', 340, 56, 132, 0, 58, 0, 12).box('#a82e2a', 188, 52, 118, 20, 108, 0, 18).box('#1c2636', 176, 36, 122, 20, 108, 0, 8).box('#17151d', 348, 14, 136, 0, 32, 0, 5).box('#c9ced8', 10, 14, 90, -172, 44, 0, 3); for (const z of [44, -44]) s.ball('#fffbe0', 15, -168, 66, z, .5); s.box('#f4ead0', 60, 18, 40, 10, 143, 0, 4); wheel(s, -105, 60, 28); wheel(s, 105, 60, 28); wheel(s, -105, -60, 28); wheel(s, 105, -60, 28) })
+export const cartGeometry = () => thing(s => { for (const y of [40, 56, 72]) s.box('#c9ced8', 88, 4, 60, 0, y, 0, 1); for (let i = 0; i < 6; i++) s.box('#c9ced8', 4, 46, 62, -40 + i * 16, 56, 0, 0); s.box('#d8402f', 8, 8, 66, 52, 86, 0, 3).box('#c9ced8', 6, 46, 6, 46, 66, 0, 1).box('#8a5a34', 34, 34, 40, -12, 74, 0, 2).ball('#3fae4f', 14, 20, 82, 6); for (const x of [-34, 34]) for (const z of [-24, 24]) s.ball('#17151d', 9, x, 9, z).box('#6d7380', 4, 24, 4, x, 24, z, 0) })
+/** The copier, facing left: as big as a lorry, with its tray, its screen and a lid that lets the light out. */
+export const copierGeometry = () => thing(s => {
+  s.box('#dcdcd2', 330, 214, 190, 48, 127, 0, 12).box('#a8aaa4', 336, 16, 196, 48, 226, 0, 4).box('#a8aaa4', 336, 14, 196, 48, 96, 0, 3).box('#2a2c38', 340, 22, 186, 48, 22, 0, 6).box('#3f6f9e', 332, 20, 192, 48, 196, 0, 2)
+  // Drawers and the mouth where the paper comes out, with teeth of paper.
+  for (const y of [50, 78]) s.box('#c4c4b8', 200, 22, 5, 90, y, 96, 2).box('#5a6070', 60, 6, 6, 90, y + 4, 99, 2); s.box('#17151d', 26, 46, 150, -112, 148, 0, 5); for (let i = -2; i <= 2; i++) s.box('#ffffff', 60, 4, 22, -132, 134 + (i & 1) * 9, i * 27, 1, 0, 0, .12)
+  s.box('#a8aaa4', 74, 9, 160, -146, 118, 0, 2, 0, 0, .16).box('#2a2c38', 330, 26, 180, 60, 262, 0, 8, 0, 0, -.07).box('#d8e8ff', 300, 8, 170, 52, 243, 0, 1, 0, 0, -.035)
+  // Screen that frowns.
+  s.box('#2a2c38', 30, 74, 112, -104, 282, 0, 8, 0, 0, .3).box('#9fe8c0', 8, 54, 90, -120, 285, 0, 3, 0, 0, .3); for (const z of [22, -22]) s.box('#143a2a', 9, 9, 24, -125, 292, z, 1, z > 0 ? -.35 : .35, 0, .3); s.box('#143a2a', 9, 6, 46, -122, 272, 0, 1, 0, 0, .3)
+  for (const [x, c] of [[120, '#30b0d0'], [150, '#d84080'], [180, '#e8c030'], [210, '#2a2c38']] as const) s.tube(c, 13, 13, 40, x, 294, -50)
+  for (const z of [78, -78]) for (const x of [-80, 48, 176]) s.ball('#17151d', 24, x, 20, z)
+})
+// --- Mission 4 --------------------------------------------------------------
+export const sheetGeometry = () => thing(s => { for (let i = 0; i < 5; i++) s.box(i % 2 ? '#e4e8f4' : '#ffffff', 26, 150 - (i % 2) * 8, 5, -52 + i * 26, 200, Math.sin(i * 1.4) * 14, 1, 0, Math.cos(i * 1.4) * .5); s.box('#7ab0e0', 132, 10, 18, 0, 252, 0, 2).box('#f0a0b8', 132, 10, 18, 0, 236, 0, 2); for (const x of [-46, 0, 46]) s.box('#e0a860', 7, 20, 9, x, 278, 0, 1) })
+/** The helicopter, facing left, with its feet at 0. */
+export const helicopterGeometry = () => thing(s => {
+  s.ball('#e8b730', 96, -40, 104, 0, 1.25, .86, .84).ball('#1c3a52', 80, -82, 112, 0, 1, .74, .82).box('#e8b730', 260, 42, 40, 150, 134, 0, 16, 0, 0, .06).box('#d8402f', 262, 10, 43, 150, 128, 0, 3, 0, 0, .06).box('#e8b730', 40, 92, 14, 274, 172, 0, 6, 0, 0, -.35).box('#d8402f', 60, 16, 92, 262, 144, 0, 5)
+  s.box('#d8402f', 190, 15, 166, -28, 84, 0, 6).tube('#2a2c38', 9, 12, 44, -30, 198).box('#5a6070', 78, 26, 56, -24, 184, 0, 9)
+  // Angry brows on the glass, a megaphone and the searchlight under the nose.
+  for (const z of [30, -30]) s.box('#17151d', 14, 12, 50, -150, 142, z, 3, z > 0 ? -.35 : .35).ball('#fff6c8', 13, -152, 122, z, .6)
+  s.add(new THREE.CylinderGeometry(12, 32, 48, 16, 1, true), '#c9ced8', -118, 34, 0, 0, 0, HALF - .5).ball('#fff6c8', 15, -110, 37, 0)
+  for (const z of [62, -62]) { s.tube('#2a2c38', 6, 6, 230, -30, 8, z, 0, HALF).ball('#2a2c38', 8, -144, 14, z); for (const x of [-90, 30]) s.tube('#2a2c38', 5, 5, 52, x, 32, z) }
+})
+export const bladeGeometry = () => thing(s => { s.box('#2a2c38', 520, 5, 26, 0, 0, 0, 2).box('#f0b52c', 40, 6, 27, 240, 0, 0, 1).box('#f0b52c', 40, 6, 27, -240, 0, 0, 1).tube('#5a6070', 14, 14, 16, 0, 0) })
