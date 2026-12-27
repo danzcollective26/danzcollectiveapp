@@ -1,4 +1,4 @@
 three-r128.min.js: Three.js, licencia MIT, https://threejs.org
 Anton: ver /fonts/anton/OFL.txt
 caras/, cabezas.js y trajes.js: modelos propios hechos para este juego
-portada-v6.webp: fotos ya publicadas en la app (../faces y ../maleta/menu-alpi-alpi-v1.webp)
+portada-v7.webp: montaje propio sobre una ilustración aportada por el propietario
