@@ -153,7 +153,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   useEffect(() => { const m = window.matchMedia?.('(orientation: landscape)'), turn = () => setWide(m.matches); m?.addEventListener('change', turn); return () => m?.removeEventListener('change', turn) }, [])
 
   const best = save.mission === 'metro' ? save.best2 : save.best
-  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art={wide ? '/arcade/bafle/portada-ancha-v2.webp' : '/arcade/bafle/portada-v2.webp'} artTitle accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as LevelId })}
+  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art={wide ? '/arcade/bafle/portada-ancha-v2.webp' : '/arcade/bafle/portada-menu-v2.webp'} artTitle accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as LevelId })}
     modes={LEVELS.map((l, i) => ({ id: l.id, name: `${i + 1} · ${l.title}`, note: l.brief, image: SHOTS[l.id], badge: (i ? save.medal2 : save.medal) || undefined }))}
     summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${lookOf(save.look).name}${best ? ` · RÉCORD ${num(best)}` : ''}`}
     notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} action={{ label: 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => void start() }}
