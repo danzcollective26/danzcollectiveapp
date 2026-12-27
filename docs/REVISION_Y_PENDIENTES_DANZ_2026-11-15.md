@@ -1915,6 +1915,13 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - Migración `20261227220000_rey_del_cano_cuentas.sql`: un equipo por cuenta (`cano_mia`), sin acceso a la liga sin sesión. De la cuenta solo se guarda el identificador; los demás ven el apodo. **Hay que aplicarla en Supabase para que funcione la liga**; el resto del juego no la necesita.
 - Pendiente, segunda parte del pedido: catálogo muy amplio de personajes por familias.
 
+### Rey del Caño: catálogo de personajes (27/12/2026)
+
+- Pedido por la persona: que cada cuenta monte su equipo dentro del juego eligiendo entre muchísimas variedades.
+- Hecho: 244 personajes de partida en 9 familias con buscador (`catalogo.js`) y 22 animales modelados (`animales.js`). Los famosos son parodias con otro nombre. Cada animal juega con las ventajas de un tipo que ya existía, así que no cambia el equilibrio.
+- Las claves del catálogo van en los equipos guardados: no se renombran y se añade siempre al final.
+- Falta: verlo en un móvil real.
+
 ### Rey del Caño: publicación (27/12/2026)
 
 - Petición del propietario: «Mete lo que tenemos ya en la app de danz».

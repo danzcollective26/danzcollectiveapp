@@ -10,6 +10,32 @@ const TIPOS = {
   paloma: { n: 'Palomita', don: 'Reina del aire', dd: 'Llega mejor a las voleas y se estira más bajo palos.', lema: 'Se tira a por todas, sobre todo a por el pan.', pieles: ['#8d9ab4', '#e8e6e6', '#a8826a', '#5f6684'], frases: ['¡Pan para todos!', '¡Prrru, prrru, gol!', '¡Esa estatua es mía!'], nombres: ['Buche', 'Migas', 'Plaza', 'Alero', 'Cornisa', 'Mensaje', 'Pío'] },
   mole: { n: 'Mole', don: 'Armario empotrado', dd: 'Hay que acercarse más para quitarle el balón.', lema: 'No entra en el vestuario: el vestuario entra en él.', pieles: ['#8f62c9', '#5fae4a', '#9a948c', '#e08a4a', '#4f8fc9', '#d9a07a'], frases: ['¡Mole marca!', '¿Portería rota? Yo no he sido.', '¡Hoy sí quepo en la foto!'], nombres: ['Armario', 'Muralla', 'Tabique', 'Bloque', 'Tocho', 'Hormigón', 'Pedrusco'] },
 };
+// Animales. Cada uno juega con las ventajas de otro tipo (como) y solo cambia por fuera: así están igualados.
+const FAUNA = {
+  perro: { n: 'Perro', como: 'gato', lema: 'Trae el balón, pero no lo suelta.', pieles: ['#d9a05a', '#8a5a34', '#f0e6d6', '#5a5560', '#c9793a'], frases: ['¡Guau, golazo!', '¡Tíramela otra vez!', '¿Quién ha sido bueno? ¡Yo!'], nombres: ['Toby', 'Canelo', 'Rufo', 'Chispa', 'Trufa'] },
+  conejo: { n: 'Conejo', como: 'gato', lema: 'Regatea en zigzag porque no sabe hacerlo recto.', pieles: ['#f4f0ea', '#b8a08a', '#8d8d98', '#5a4638'], frases: ['¡Zanahoria para todos!', '¡No me has visto ni las orejas!'], nombres: ['Orejas', 'Pompón', 'Nabo', 'Saltos', 'Copito'] },
+  oso: { n: 'Oso', como: 'mole', lema: 'Marca al hombre. Y luego lo abraza.', pieles: ['#8a5a34', '#5a3a24', '#c9955a', '#3a3438'], frases: ['¡Siesta de seis meses!', '¡Miel para el goleador!'], nombres: ['Zarpón', 'Miel', 'Roque', 'Pardo', 'Peluche'] },
+  panda: { n: 'Panda', como: 'mole', lema: 'Corre lo justo. El resto lo hace rodando.', pieles: ['#f7f5f0', '#e8dccb'], frases: ['¡Bambú, bambú!', 'Marcar cansa mucho.'], nombres: ['Bambú', 'Pan-Pan', 'Rollo', 'Dominó'] },
+  zorro: { n: 'Zorro', como: 'barrio', lema: 'Te vende la finta y luego te la cobra.', pieles: ['#e8762c', '#c9502a', '#eceae6', '#6a6a78'], frases: ['¡Más listo que tú!', '¡Ni lo has olido!'], nombres: ['Astuto', 'Rojizo', 'Ginés', 'Mañas', 'Truco'] },
+  lobo: { n: 'Lobo', como: 'orco', lema: 'Solo entrena con luna llena.', pieles: ['#8a93a3', '#5f6674', '#3a3c46', '#b8a590'], frases: ['¡Auuuuu!', '¡La manada no perdona!'], nombres: ['Aullido', 'Colmillo', 'Gris', 'Luna', 'Feroz'] },
+  leon: { n: 'León', como: 'orco', lema: 'Se peina entre jugada y jugada.', pieles: ['#e8b04a', '#d99a4a', '#f5e8d0'], frases: ['¡Se ha enfadado el rey!', '¡Rugid conmigo!'], nombres: ['Melenas', 'Simbad', 'Rey', 'Rugido', 'Sultán'] },
+  tigre: { n: 'Tigre', como: 'gato', lema: 'Las rayas adelgazan y además despistan.', pieles: ['#f08a2c', '#f4efe6', '#d9a24a'], frases: ['¡Zarpazo!', '¡Raya más, raya menos!'], nombres: ['Rayas', 'Bengala', 'Zarpas', 'Fiera'] },
+  mono: { n: 'Mono', como: 'barrio', lema: 'Se cuelga del larguero en cuanto te giras.', pieles: ['#7a4a2e', '#4a3228', '#c9793a', '#8a8a92'], frases: ['¡Plátano de oro!', '¡U, u, u, gol!'], nombres: ['Chita-Bang', 'Liana', 'Banano', 'Kong-Fu', 'Mico'] },
+  rana: { n: 'Rana', como: 'paloma', lema: 'No remata de cabeza: remata de lengua.', pieles: ['#5fb83a', '#2f9a6a', '#d9b02a', '#e0503a', '#3a8ad0'], frases: ['¡Croac de oro!', '¡A la charca todos!'], nombres: ['Charco', 'Croac', 'Renata', 'Ancas', 'Lenguado'] },
+  cerdo: { n: 'Cerdo', como: 'mole', lema: 'El barro es su sala de prensa.', pieles: ['#f4a8b4', '#e88a8a', '#8a6a62', '#f7d0c4'], frases: ['¡Oink, oink, a casa!', '¡De mí se aprovecha todo!'], nombres: ['Jamoncio', 'Panceta', 'Trufero', 'Rosita', 'Lechón'] },
+  vaca: { n: 'Vaca', como: 'yeti', lema: 'Pide el césped natural por contrato.', pieles: ['#f7f3ec', '#c98a5a', '#e8d0b0'], frases: ['¡Muuuuy buena!', '¡Tolón, tolón, golón!'], nombres: ['Lola', 'Cencerro', 'Pastora', 'Nata', 'Clarabel'] },
+  koala: { n: 'Koala', como: 'barrio', lema: 'Se abraza al palo. No es una metáfora.', pieles: ['#9a9fae', '#7a7f8e', '#c4b8aa'], frases: ['¿Ya ha empezado?', '¡Cinco minutitos más!'], nombres: ['Eucalito', 'Siestón', 'Kobi', 'Mimos'] },
+  mapache: { n: 'Mapache', como: 'barrio', lema: 'Roba balones, meriendas y lo que haya.', pieles: ['#8d8f9a', '#6a625e', '#b8a898'], frases: ['¡Esto ahora es mío!', '¡Yo no he sido!'], nombres: ['Antifaz', 'Basurilla', 'Ganzúa', 'Bandido'] },
+  raton: { n: 'Ratón', como: 'gato', lema: 'Encuentra huecos donde no los hay.', pieles: ['#a5a0a8', '#e8e2dc', '#8a6a52', '#5a5560'], frases: ['¡Queso, queso, queso!', '¡Por debajo!'], nombres: ['Migaja', 'Emental', 'Pérez', 'Quesito', 'Roe-Roe'] },
+  elefante: { n: 'Elefante', como: 'yeti', lema: 'No olvida una entrada. Ni una merienda.', pieles: ['#93a0b4', '#b0a59a', '#c9b0c4'], frases: ['¡Trompazo!', '¡Esto no se me olvida!'], nombres: ['Trompo', 'Dumboso', 'Cacahuet', 'Memorión'] },
+  tiburon: { n: 'Tiburón', como: 'orco', lema: 'Fuera del agua va regular. Dentro del área, no.', pieles: ['#6a87a4', '#4a5a70', '#8aa8b0', '#5a7ac4'], frases: ['¡Chan chan, chan chan!', '¡Habéis bajado al agua!'], nombres: ['Aletas', 'Mandíbulo', 'Martillo', 'Escualo'] },
+  dino: { n: 'Dinosaurio', como: 'yeti', lema: 'Debutó hace sesenta y seis millones de años.', pieles: ['#4aa85a', '#2f8a8a', '#b8782f', '#8a5ac4', '#c4503a'], frases: ['¡GRRROAR!', '¡Brazos cortos, piernas largas!'], nombres: ['Rex', 'Fósil', 'Cretácico', 'Colazo', 'Huevo'] },
+  pinguino: { n: 'Pingüino', como: 'paloma', lema: 'Viene vestido para la gala desde el calentamiento.', pieles: ['#2a2c38', '#3a4a70', '#5a5a62'], frases: ['¡Qué frío habéis quedado!', '¡Deslízate, deslízate!'], nombres: ['Pingu-No', 'Hielito', 'Frac', 'Cubito'] },
+  pato: { n: 'Pato', como: 'paloma', lema: 'Patoso solo de apellido.', pieles: ['#f7d23a', '#f7f4ee', '#4a8a5a', '#a87a4a'], frases: ['¡Cuac, cuac, gol!', '¡Al agua, patos!'], nombres: ['Donato', 'Cuaco', 'Charcos', 'Patoso', 'Lucas-Tín'] },
+  buho: { n: 'Búho', como: 'paloma', lema: 'Gira la cabeza entera para no perderse la jugada.', pieles: ['#9a6a3a', '#6a5a52', '#d9c4a0', '#f0ece4'], frases: ['¡Uh, uh, uh, golazo!', 'Lo he visto venir.'], nombres: ['Ojazos', 'Nocturno', 'Ulises', 'Plumero'] },
+  unicornio: { n: 'Unicornio', como: 'galactico', lema: 'Todo lo que toca acaba con brillantina.', pieles: ['#fdf8fb', '#f7c4e0', '#c4d8f7', '#3a3448'], frases: ['¡Arcoíris para todos!', '¡Magia, magia, gol!'], nombres: ['Brillitos', 'Arcoíris', 'Estrellín', 'Pompas'] },
+};
+for (const [k, a] of Object.entries(FAUNA)) TIPOS[k] = { ...a, don: TIPOS[a.como].don, dd: TIPOS[a.como].dd };
 // Poder especial de cada jugador. El equipo gasta uno por parte y elige quién lo usa.
 const HABS = {
   turbo: { n: 'Turbo', dd: 'Corre un 40 % más durante 3 segundos.', c: '#ffe14a' }, fantasma: { n: 'Fantasma', dd: 'Nadie puede quitarle el balón durante 2 segundos.', c: '#c9b8ff' },
@@ -19,6 +45,7 @@ const HABS = {
   pique: { n: 'Postureo', dd: 'Se luce ante el público y llena casi media barra de flow.', c: '#ffb03a' },
 };
 const HDEF = { barrio: 'pique', orco: 'terremoto', galactico: 'iman', var: 'rosca', suplente: 'fantasma', yeti: 'hielo', gato: 'turbo', paloma: 'nana', mole: 'terremoto' };
+for (const k in FAUNA) HDEF[k] = HDEF[FAUNA[k].como];
 const PELOS = { calvo: 'Sin pelo', corto: 'Corto', afro: 'Afro', cresta: 'Cresta', mono: 'Moño', trenzas: 'Trenzas', melena: 'Melena ochentera', rastas: 'Rastas', tupe: 'Tupé', rizos: 'Rizos', larga: 'Melena larga', coleta: 'Coleta', degradado: 'Degradado', tazon: 'A tazón', punta: 'De punta', coletas: 'Dos coletas', dosmonos: 'Dos moños', picos: 'Pinchos', flequillo: 'Flequillo', greca: 'Rapado con rayo' };
 const TOCADOS = { nada: 'Nada', cinta: 'Cinta', gorro: 'Gorro', gorra: 'Gorra', casco: 'Casco de obra', chef: 'Cocinero', corona: 'Corona', cono: 'Cono de tráfico', paella: 'Paellera', vikingo: 'Casco vikingo', capucha: 'Capucha', cascos: 'Auriculares', chistera: 'Chistera', antenas: 'Antenas', cuernos: 'Cuernos', aureola: 'Aureola', mago: 'De mago', paja: 'De paja', boina: 'Boina', conejo: 'Orejas de conejo', pollo: 'Un pollo', helado: 'Helado caído' };
 const CARAS = { nada: 'Nada', gafas: 'Gafas', sol: 'Gafas de sol', parche: 'Parche', antifaz: 'Antifaz', mascara: 'Media máscara', total: 'Máscara entera', pintura: 'Pintura de guerra', pecas: 'Pecas', visor: 'Visor', monoculo: 'Monóculo', payaso: 'Nariz de payaso', chicle: 'Globo de chicle', corazones: 'Gafas rosas' };
@@ -71,7 +98,7 @@ function normalizar(e) {
     const a = e.j[i] || {}, t = cual(TIPOS, a.t, 'barrio'), j = { t, n: texto(a.n, 10, TIPOS[t].nombres[i]), a: ent(a.a, 0, 4, 1), c: ent(a.c, 0, 4, 1), piel: ent(a.piel, 0, TIPOS[t].pieles.length - 1, 0), pelo: cual(PELOS, a.pelo, 'calvo'), cp: ent(a.cp, 0, CPELO.length - 1, 0), toc: cual(TOCADOS, a.toc, 'nada'), cara: cual(CARAS, a.cara, 'nada'), ex: cual(EXTRAS, a.ex, 'nada'), f: cual(FIESTAS, a.f, 'voltereta'), v: ent(a.v, 1, 5, 3), s: ent(a.s, 1, 5, 3), r: ent(a.r, 1, 5, 3), h: cual(HABS, a.h, HDEF[t]), x: ent(a.x, 0, 5, 0),
       // campos de la cuarta versión: los equipos antiguos no los traen y se quedan con el valor por defecto
       na: cual(NARIZ, a.na, 'normal'), ma: cual(MANDI, a.ma, 'normal'), ge: cual(GESTO, a.ge, ['sonrisa', 'pillo', 'serio', 'sonrisa'][i]), oj: cual(OJOS, a.oj, 'normal'), cb: cual(VELLO, a.cb, a.cara === 'bigote' || a.cara === 'barba' ? a.cara : 'nada'), tr: cual(TRAJES, a.tr, 'corta'), em: cual(EMBLEMAS, a.em, 'escudo'), k: ent(a.k, -1, CROPA.length - 1, -1), ph: tono(a.ph), hh: tono(a.hh), fr: texto(a.fr, 44, ''),
-      io: ent(a.io, -1, IRIS.length - 1, -1), ce: cual(CEJAS, a.ce, 'normal'), mk: cual(MARCAS, a.mk, 'nada'), kb: ent(a.kb, -1, CROPA.length - 1, -1), nu: ent(a.nu, 0, 99, 0), mx: ent(a.mx, -1, CPELO.length - 1, -1), bz: cual(BRAZOS, a.bz, 'nada'), me: cual(MEDIAS, a.me, 'normal'), ki: cual(COMIENZOS, a.ki, ''), kr: cual(REMATES, a.kr, ''), kn: texto(a.kn, 18, '') };
+      io: ent(a.io, -1, IRIS.length - 1, -1), ce: cual(CEJAS, a.ce, 'normal'), mk: cual(MARCAS, a.mk, 'nada'), kb: ent(a.kb, -1, CROPA.length - 1, -1), kt: ent(a.kt, -1, CROPA.length - 1, -1), nu: ent(a.nu, 0, 99, 0), mx: ent(a.mx, -1, CPELO.length - 1, -1), bz: cual(BRAZOS, a.bz, 'nada'), me: cual(MEDIAS, a.me, 'normal'), ki: cual(COMIENZOS, a.ki, ''), kr: cual(REMATES, a.kr, ''), kn: texto(a.kn, 18, '') };
     while (j.v + j.s + j.r > PUNTOS + j.x) j[['v', 's', 'r'].sort((x, y) => j[y] - j[x])[0]]--;
     q.j.push(j);
   }
@@ -104,7 +131,7 @@ function equipoAzar() {
 // De equipo guardado a banda que entiende el partido.
 const montar = (e, id = 'mio', corto) => ({
   id, eq: e, nombre: e.n, corto: corto || (e.n.length < 10 ? e.n : (e.n.split(' ').filter(p => p.length > 3).pop() || e.n).slice(0, 9)), lema: e.l, color: CROPA[e.c1], color2: CROPA[e.c2],
-  jugadores: e.j.map(j => ({ nombre: j.n, tipo: j.t, vel: j.v, tiro: j.s, reg: j.r, hab: j.h, fiesta: j.f, frase: () => j.fr || uno(TIPOS[j.t].frases), look: { ...j, alto: [.9, 1, 1.08, .78, 1.18][j.a] * ({ orco: 1.03, yeti: 1.07, gato: .94, paloma: .95, mole: 1.12 }[j.t] || 1), ancho: [.88, 1, 1.18, 1.1, 1.12][j.c] } })),
+  jugadores: e.j.map(j => ({ nombre: j.n, tipo: TIPOS[j.t].como || j.t, vel: j.v, tiro: j.s, reg: j.r, hab: j.h, fiesta: j.f, frase: () => j.fr || uno(TIPOS[j.t].frases), look: { ...j, alto: [.9, 1, 1.08, .78, 1.18][j.a] * ({ orco: 1.03, yeti: 1.07, gato: .94, paloma: .95, mole: 1.12 }[j.t] || 1), ancho: [.88, 1, 1.18, 1.1, 1.12][j.c] } })),
 });
 const J = (t, n, a, c, piel, pelo, cp, toc, cara, ex, f, v, s, r, h, mas) => ({ t, n, a, c, piel, pelo, cp, toc, cara, ex, f, v, s, r, h, ...mas });
 // El primer jugador de cada equipo es el portero.

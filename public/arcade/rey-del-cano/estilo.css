@@ -145,8 +145,8 @@ h1,h2{font-family:var(--tit);font-weight:400;margin:0;line-height:1.05}
 @media(orientation:portrait){#ePanel.dis.ficha{height:66%}#ePanel.dis .pest{display:grid;grid-template-columns:repeat(6,auto);gap:4px}.panel.dis .pest button{padding:8px 0;font-size:14px}}
 #ePanel.dis.rap{grid-template-rows:auto auto 1fr auto}#ePanel.dis.ficha .fila .gordo{flex:2}
 @media(max-height:650px),(max-height:460px){#ePanel.dis.ficha .pasos{display:none}#ePanel.dis.ficha{grid-template-rows:auto auto 1fr auto}#ePanel.dis.rap{grid-template-rows:auto 1fr auto}}
-.tira{display:flex;gap:7px;overflow-x:auto;touch-action:pan-x pan-y;scrollbar-width:none;margin:0 -14px;padding:0 14px}.tira::-webkit-scrollbar{display:none}
-.panel .tira button{flex:none;width:90px;padding:3px 3px 5px;display:grid;gap:3px;align-content:start;font-size:13px;line-height:1.1;font-weight:700;border-radius:13px;background:#eadfc9;border:3px solid transparent}.tira img{width:100%;aspect-ratio:1;border-radius:9px;display:block;background:#d9cfba}.panel .tira [aria-checked=true]{border-color:var(--tinta);background:var(--ama)}
+.tira{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;justify-content:start;gap:7px;overflow-x:auto;touch-action:pan-x pan-y;scrollbar-width:none;margin:0 -14px;padding:0 14px}.tira::-webkit-scrollbar{display:none}
+.panel .tira button{width:90px;padding:3px 3px 5px;display:grid;gap:3px;align-content:start;font-size:13px;line-height:1.1;font-weight:700;border-radius:13px;background:#eadfc9;border:3px solid transparent}.tira img{width:100%;aspect-ratio:1;border-radius:9px;display:block;background:#d9cfba}.panel .tira [aria-checked=true]{border-color:var(--tinta);background:var(--ama)}
 .dos{display:flex;flex-wrap:wrap;gap:7px}.panel .dos button{flex:1 1 auto;padding:8px 10px;font-size:15px}.panel .dos .mas{background:var(--ama)}
 .cuatro b small{display:block;font:700 13px/1.2 Barlow,sans-serif;margin-top:2px}
 #ePanel .fila.env .wa{flex:2.4;background:#17784a;color:#fff;font:400 18px/1.15 var(--tit);border-radius:15px;min-height:52px}
@@ -172,3 +172,9 @@ h1,h2{font-family:var(--tit);font-weight:400;margin:0;line-height:1.05}
 
 .regalo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.regalo figure{margin:0;border:3px solid var(--tinta);border-radius:12px;overflow:hidden;background:#fff}.regalo img{display:block;width:100%}.regalo figcaption{padding:5px 3px;text-align:center;font-weight:700;font-size:14px;line-height:1.15}
 .panel .cuadros .cerrado{opacity:1;color:var(--tinta);position:relative;cursor:default}.cerrado img{filter:grayscale(.75) brightness(.72)}.cerrado:after{content:"";position:absolute;left:50%;top:38%;width:26px;height:26px;transform:translate(-50%,-50%);background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 11V8a5 5 0 0 1 10 0v3' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Crect x='4' y='10' width='16' height='12' rx='3' fill='%23ffc91f' stroke='%2317141c' stroke-width='2'/%3E%3C/svg%3E")}
+
+/* Catálogo de personajes */
+.fams{display:flex;gap:6px;overflow-x:auto;touch-action:pan-x pan-y;scrollbar-width:none;margin:0 -14px;padding:0 14px}.fams::-webkit-scrollbar{display:none}
+.panel .fams button{flex:none;min-height:44px;padding:8px 13px;font-size:15px;border-radius:22px}.panel .fams [aria-checked=true]{background:var(--tinta);color:#fff}
+.panel [data-bus]{width:100%}.tira>p,.cuadros>p{grid-column:1/-1}.tira>p{width:min(80vw,340px)}
+.panel .cuadros button,.panel .tira button{content-visibility:auto;contain-intrinsic-size:90px 120px}

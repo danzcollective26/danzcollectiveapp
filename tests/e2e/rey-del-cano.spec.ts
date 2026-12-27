@@ -58,6 +58,18 @@ test('with the account open, joining takes only a nickname', async ({ page }) =>
   expect(calls).toContain('cano_mia'); expect(calls).toContain('cano_liga')
 })
 
+test('the character catalogue is searched and dresses the player', async ({ page }) => {
+  test.slow(); await league(page); const game = await open(page)
+  await game.locator('body').evaluate(() => { location.hash = '#plantilla' })
+  await game.getByRole('button', { name: 'Empezar' }).click()
+  await game.getByRole('radio', { name: 'Animales' }).click()
+  await expect(game.locator('#eCat [data-per="tiburon"]')).toBeVisible()
+  await game.getByLabel('Buscar personaje').fill('FONTANERO')
+  await expect(game.locator('#eCat [data-per]')).toHaveCount(1)
+  await game.locator('#eCat [data-per="fontanero"]').click()
+  await expect(game.locator('#eCat [data-per="fontanero"]')).toHaveAttribute('aria-checked', 'true')
+})
+
 test('the phone back button steps through the game before leaving it', async ({ page }) => {
   test.slow(); await league(page); const game = await open(page)
   await game.getByRole('button', { name: /^Historia/ }).click()
