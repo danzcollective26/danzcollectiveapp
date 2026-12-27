@@ -231,9 +231,9 @@ test('tablero y controles caben en móvil vertical y horizontal', async ({ page 
   }
 })
 
-test('Idle Studio tiene su entrada en la biblioteca, sin textos internos',async({page})=>{
+test('EL LOCAL tiene su entrada en la biblioteca, sin textos internos',async({page})=>{
   await openArcade(page, false)
-  const coming=page.locator('.arcade-choice-idle')
+  const coming=page.locator('.arcade-choice-local')
   await coming.scrollIntoViewIfNeeded()
   await expect(coming).toContainText('Jugar')
   const cover=coming.locator('img')

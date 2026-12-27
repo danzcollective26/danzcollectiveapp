@@ -1,0 +1,146 @@
+/* IDLE STUDIO · EL LOCAL. Black, paper and lime: tape, tickets and stencils over the printed place. */
+.lo-root.ed-root{--ink:#121214;--cream:#f3f0e8;--lime:#d9ff6b;--dark:#1c1c20;--line:#3a3a40;--soft:#bcb8ae;background:#121214}
+.lo-view,.lo-view:active{cursor:default}
+.lo-over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lo-shade{position:absolute;inset:0 0 auto;height:140px;pointer-events:none;background:linear-gradient(#121214f0 30%,#12121400)}
+.lo-stick{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border:3px dashed #f3f0e8bb;background:#12121455;opacity:0;pointer-events:none;transition:opacity .12s}
+.lo-stick i{position:absolute;left:28px;top:28px;width:48px;height:48px;background:var(--lime);box-shadow:4px 4px 0 var(--ink)}
+/* Token: the six-petal flower. */
+.lo-root .ed-coin{width:.92em;height:.92em;border-radius:0;box-shadow:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'%3E%3Cg fill='%23d9ff6b' stroke='%23121214' stroke-width='1.6'%3E%3Ccircle cx='0' cy='-6.8' r='4.4'/%3E%3Ccircle cx='5.9' cy='-3.4' r='4.4'/%3E%3Ccircle cx='5.9' cy='3.4' r='4.4'/%3E%3Ccircle cx='0' cy='6.8' r='4.4'/%3E%3Ccircle cx='-5.9' cy='3.4' r='4.4'/%3E%3Ccircle cx='-5.9' cy='-3.4' r='4.4'/%3E%3C/g%3E%3Ccircle r='6' fill='%23d9ff6b'/%3E%3Ccircle r='3.2' fill='%23121214'/%3E%3C/svg%3E") 50%/contain no-repeat}
+/* Strips of tape with the name of the room. */
+.lo-tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.lo-root .lo-tag{pointer-events:auto;position:absolute;left:0;top:0;display:flex;align-items:center;height:32px;padding-left:10px;background:var(--cream);color:var(--ink);font:400 17px/1 'Edificio Anton',Impact,sans-serif;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;will-change:transform}
+.lo-tag::after{content:'';position:absolute;inset:-7px -4px}
+.lo-tag b{font-weight:400}
+.lo-tag em{align-self:stretch;display:grid;place-items:center;min-width:30px;margin-left:9px;padding:0 7px;background:var(--tone);font-style:normal}
+.lo-tag span{align-self:stretch;display:grid;place-items:center;width:30px;background:var(--ink);color:var(--lime)}
+.lo-tag.can{background:var(--lime)}
+.lo-door{position:absolute;left:0;top:0;display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;border:2px dashed var(--tone);background:var(--ink);color:var(--soft);white-space:nowrap;will-change:transform}
+.lo-door b{color:var(--tone)}
+.lo-door strong{display:flex;align-items:center;gap:5px;font:400 19px/1 'Edificio Anton',Impact,sans-serif;color:var(--cream)}
+.lo-door.can{border-style:solid;background:var(--tone);color:var(--ink)}.lo-door.can b,.lo-door.can strong{color:inherit}
+/* Top */
+.lo-root .ed-round{border-radius:0;background:var(--cream)!important;color:var(--ink)!important}
+.lo-root .ed-round[aria-pressed=true]{background:var(--lime)!important}
+.lo-root .ed-money strong{text-shadow:none}
+.lo-root .ed-money small.lo-stars{width:92px;height:17px;margin:4px auto 0;background:linear-gradient(90deg,var(--lime) calc(var(--rate)*100%),#55555c 0);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l3.2 6.6 7.2 1-5.2 5.1 1.2 7.2L12 18l-6.4 3.4 1.2-7.2L1.6 9.1l7.2-1z'/%3E%3C/svg%3E") 0 50%/20% 100% repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l3.2 6.6 7.2 1-5.2 5.1 1.2 7.2L12 18l-6.4 3.4 1.2-7.2L1.6 9.1l7.2-1z'/%3E%3C/svg%3E") 0 50%/20% 100% repeat-x}
+.lo-root .ed-goal{display:flex;align-items:center;gap:10px;border-radius:0;background:var(--ink)!important;box-shadow:inset 0 0 0 2px var(--line);text-align:center;pointer-events:none}
+.lo-root .ed-goal b{display:flex;align-items:center;gap:4px;flex:none;color:var(--lime)}
+.lo-root .ed-goal i{height:5px}
+.lo-event{grid-column:1/-1;grid-row:3;justify-self:center;padding:5px 12px 6px;background:var(--lime);color:var(--ink);font-size:14px;pointer-events:none}
+.lo-root .ed-banner strong{padding:2px 16px 5px;background:var(--lime);color:var(--ink);font-size:36px;text-shadow:none;text-transform:uppercase}
+.lo-root .ed-banner span{margin:0;border-radius:0;background:var(--cream);color:var(--ink)}
+/* Bottom */
+.lo-bar{grid-template-columns:auto auto!important;justify-content:space-between}
+.lo-left{display:grid;gap:8px}
+.lo-root .ed-side{min-width:118px;border-radius:0;background:var(--cream)!important;color:var(--ink)!important;text-align:left}
+.lo-root .ed-side span{color:#55555c}
+.lo-root .ed-side.is-hot{background:var(--lime)!important}.lo-root .ed-side.is-hot span{color:var(--ink)}
+.lo-root .ed-drop{order:2;border-radius:0;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);background:linear-gradient(0deg,#ff789f calc(var(--fill)*100%),var(--line) 0)!important;color:var(--cream)}
+.lo-root .ed-drop::before{display:none}
+.lo-root .ed-drop span{color:inherit}
+.lo-root .ed-drop.is-full{background:var(--lime)!important;color:var(--ink)}
+/* Sheets and board */
+.lo-root .ed-sheet,.lo-root .ed-panel{border-radius:0;background:var(--ink)}
+.lo-root .ed-sheet{border-top:8px solid var(--tone)}
+.lo-root .ed-panel{border:2px solid var(--cream)}
+.lo-root .ed-over{background:#000000c0}
+.lo-root .ed-sheet h2,.lo-root .ed-panel h2{text-transform:uppercase}
+.lo-root .ed-close{border-radius:0;background:var(--line)!important}
+.lo-root .ed-main{border-radius:0;box-shadow:none}
+.lo-root .ed-main:active{transform:none;background:#fff}
+.lo-root .ed-main:disabled{background:var(--line);color:var(--soft)}
+.lo-root .ed-link,.lo-root .ed-note{color:var(--soft)}
+.lo-root .ed-load{background:var(--ink)}
+.lo-sheet,.lo-panel{display:grid;gap:10px;align-content:start}
+.lo-root .ed-panel>p{margin:0;color:var(--cream);font-size:14px}
+.lo-card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:11px 11px 12px 14px;background:var(--dark);border-left:5px solid var(--tone,var(--cream))}
+.lo-card h3{margin:0;font:400 20px/1.15 'Edificio Anton',Impact,sans-serif}
+.lo-card h3 em{font:800 13px/1 'Edificio Nunito',system-ui,sans-serif;color:var(--soft)}
+.lo-card p{margin:3px 0 0;font-size:14px;color:var(--cream)}
+.lo-card small{display:block;margin-top:3px;font-size:12.5px;color:var(--soft)}
+.lo-card .ed-main{justify-content:center!important;gap:6px!important;min-width:96px;min-height:50px!important;padding:6px 12px!important;font:400 21px/1 'Edificio Anton',Impact,sans-serif!important}
+.lo-card.is-got{opacity:.6}
+.lo-plus{margin-left:8px;color:var(--lime)}
+.lo-done{font-style:normal;color:var(--lime)}
+.lo-meter{display:block;height:6px;margin-top:8px;background:var(--line);overflow:hidden}
+.lo-meter u{display:block;height:100%;background:var(--lime);transform-origin:0 0}
+.lo-tabs{display:grid;grid-template-columns:1.25fr 1fr 1.1fr 1.1fr .8fr;gap:4px}
+.lo-root .lo-tabs button{min-width:0;min-height:46px;font-size:clamp(11.5px,3.3vw,14px);background:var(--dark);color:var(--cream)}
+.lo-root .lo-tabs button.is-hot{color:var(--lime);box-shadow:inset 0 -4px 0 var(--lime)}
+.lo-root .lo-tabs button[aria-selected=true]{background:var(--cream);color:var(--ink)}
+.lo-discs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 10px}
+.lo-discs b{display:block;margin-top:6px;font-size:13px;line-height:1.15}
+.lo-discs span{font-size:12.5px;color:var(--soft)}
+.lo-sleeve{display:block;width:100%}
+.lo-found{position:absolute;left:50%;bottom:calc(var(--safe-b) + 150px);z-index:3;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 24px);padding:10px 18px 10px 10px;background:var(--cream);color:var(--ink);pointer-events:none;transform:translateX(-50%) rotate(-2deg);animation:ed-in .25s ease-out}
+.lo-found .lo-sleeve{width:84px;flex:none}
+.lo-found strong{display:block;font:400 24px/1.1 'Edificio Anton',Impact,sans-serif}
+.lo-city{padding:14px 16px 16px;background:var(--tone);color:var(--ink)}
+.lo-city strong{display:block;font:400 46px/1.1 'Edificio Anton',Impact,sans-serif;text-transform:uppercase}
+.lo-city p{margin-top:4px}
+.lo-two{display:grid}
+.lo-root .lo-two .ed-main{justify-content:center}
+@media(min-width:821px),(max-height:480px){.lo-root .ed-top{grid-template-columns:auto auto 1fr 46px}.lo-root .lo-stars{margin-left:0!important}.lo-event{grid-column:1/4;justify-self:start}.lo-left{grid-auto-flow:column}}
+/* Little games of the rooms: a white card over the bar. */
+.ha-card{position:absolute;left:50%;bottom:calc(var(--safe-b) + 128px);z-index:2;width:min(344px,calc(100% - 20px));padding:9px 12px 12px;background:var(--ink);border:3px solid var(--cream);transform:translateX(-50%);animation:ha-in .16s ease-out}
+@keyframes ha-in{from{opacity:0;translate:0 14px}}
+.ha-card.is-good{border-color:var(--lime)}.ha-card.is-bad{border-color:#ff5b4a}
+.ha-card header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ha-card h2{font:400 21px/1.1 'Edificio Anton',Impact,sans-serif;text-transform:uppercase}
+.ha-card header b{padding:1px 8px 2px;background:var(--lime);color:var(--ink);font-size:13px}
+.ha-how{margin-top:7px!important;font-size:13px;color:var(--soft);text-align:center}
+.ha-end{padding:20px 0 16px;font:400 40px/1 'Edificio Anton',Impact,sans-serif;text-align:center;color:var(--lime)}
+.ha-art{display:block;width:100%;margin:5px 0;overflow:visible}
+.ha-sign{background:var(--cream);touch-action:none;cursor:crosshair}
+.ha-row,.ha-pair{display:flex;align-items:center;justify-content:center;gap:16px;min-height:74px;margin:5px 0}
+.ha-row>b{font-size:17px}
+.ha-think{display:grid;place-items:center;width:78px;height:68px;background:var(--cream)}
+.ha-pair{gap:26px}.ha-pair figure{margin:0;padding:7px 14px 5px;background:var(--cream);color:var(--ink);text-align:center;font-size:13px}.ha-pair .is-pass{rotate:-4deg}
+.ha-change{min-height:48px;gap:28px;font-size:16px}.ha-change b{font:400 34px/1 'Edificio Anton',Impact,sans-serif;color:var(--lime)}
+.ha-say{padding:11px 0 9px;font-size:16px;text-align:center}
+.ha-dots{display:flex;gap:6px;margin:0;padding:0;list-style:none}.ha-dots li{width:14px;height:14px;background:var(--line)}.ha-dots .is-on{background:var(--lime)}
+.lo-root .ha-one,.lo-root .ha-keys button{min-height:56px;background:var(--lime);color:var(--ink);font:400 22px/1 'Edificio Anton',Impact,sans-serif;touch-action:none}
+.lo-root .ha-one{width:100%}.lo-root .ha-one:active{background:#fff}
+.ha-keys{display:grid;gap:8px}.ha-keys.is-2{grid-template-columns:1fr 1fr}.ha-keys.is-3{grid-template-columns:repeat(3,1fr)}.ha-keys.is-4{grid-template-columns:repeat(4,1fr)}
+.lo-root .ha-keys.is-4 button{display:grid;place-items:center;min-height:62px;background:var(--cream)}
+.lo-root .ha-keys .is-no{background:#ff789f}
+.lo-root .ha-keys .ha-coin{justify-self:center;width:62px;height:62px;border-radius:50%;background:#ffd24a;box-shadow:inset 0 0 0 5px #d69c1c;font-size:28px}
+.lo-root .ha-keys.is-pads{margin-top:6px}.lo-root .ha-keys.is-pads button{background:color-mix(in srgb,var(--lamp) 34%,#121214);box-shadow:inset 0 0 0 3px var(--lamp)}
+.lo-root .ha-keys.is-pads .is-lit{background:var(--lamp);box-shadow:0 0 0 4px #fff}
+.ha-dial{display:block;width:100%;height:48px;margin:0;accent-color:var(--lime);touch-action:none}
+.ha-time{position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--lime);transform-origin:0 0}
+/* Special night: replaces the goal while it lasts. */
+.lo-night{grid-column:1/-1;justify-self:center;display:grid;grid-template-columns:auto auto auto;align-items:center;gap:0 14px;min-width:270px;max-width:100%;padding:6px 14px 9px;background:var(--lime);color:var(--ink);pointer-events:none}
+.lo-night b{font:400 21px/1.2 'Edificio Anton',Impact,sans-serif;text-transform:uppercase}.lo-night strong{font:400 21px/1.2 'Edificio Anton',Impact,sans-serif;font-variant-numeric:tabular-nums;text-align:right}
+.lo-night span{font-size:14px;text-align:center}
+.lo-night u{grid-column:1/-1;height:7px;margin-top:4px;background:#12121433;overflow:hidden}.lo-night i{display:block;height:100%;background:var(--ink);transform-origin:0 0}
+.lo-night .is-noise i{background:#d2342f}
+/* Choosing: people, clothes and paint. */
+.lo-root .ed-round.lo-back{width:auto;min-width:46px;padding:0 12px;font:400 17px/1 'Edificio Anton',Impact,sans-serif!important;white-space:nowrap;justify-self:start}
+.lo-root .lo-tabs{grid-template-columns:repeat(3,1fr)}
+.lo-trait{display:grid;gap:3px;margin-top:6px!important}.lo-trait span{display:block;padding-left:20px;position:relative;font-size:13.5px}.lo-trait span::before{content:'+';position:absolute;left:3px;top:-2px;font-size:17px;color:var(--lime)}.lo-trait .is-bad::before{content:'–';color:#ff8a96}
+.lo-root .lo-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lo-root .lo-pair button,.lo-root .lo-chip{min-height:46px;padding:0 12px;background:var(--line);color:var(--cream);font-size:15px}
+.lo-root .lo-pair button[aria-selected=true]{background:var(--cream);color:var(--ink)}
+.lo-pick{display:grid;gap:7px;max-height:27vh;overflow:auto;touch-action:pan-y}
+.lo-root .lo-pick>button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;background:var(--dark);text-align:left}.lo-root .lo-pick>button b{font:400 19px/1.15 'Edificio Anton',Impact,sans-serif}.lo-pick>button em{font-style:normal;color:var(--soft)}.lo-pick>button small{grid-column:1/-1;font-size:13px;color:var(--soft)}
+.lo-choose{display:grid;gap:12px;max-height:46vh;overflow:auto;touch-action:pan-y}
+.lo-choose h3{margin:0 0 6px;font:800 14px/1 'Edificio Nunito',system-ui,sans-serif;color:var(--soft)}.lo-choose h3 b{color:var(--cream)}
+.lo-swatches{display:flex;flex-wrap:wrap;gap:8px}
+.lo-root .lo-swatches button{width:44px;height:44px;background:var(--c);box-shadow:inset 0 0 0 2px #ffffff40}
+.lo-root .lo-swatches button.is-word{width:auto;padding:0 12px;background:var(--line);font-size:14px}
+.lo-root .lo-swatches button[aria-pressed=true]{outline:4px solid var(--lime);outline-offset:-1px}
+.lo-root .lo-swatches button.is-word[aria-pressed=true]{outline:0;background:var(--lime);color:var(--ink)}
+.lo-holding{position:absolute;left:0;right:0;bottom:var(--safe-b);display:grid;grid-template-columns:auto 1fr;gap:10px;padding:0 var(--safe-x)}
+.lo-root .lo-holding .ed-main{justify-content:center}.lo-root .lo-holding .lo-chip{min-height:60px;background:var(--cream);color:var(--ink)}
+@media(min-width:821px),(max-height:480px){.ha-card{bottom:var(--safe-b)}.lo-night{grid-column:1/4;justify-self:start}.lo-root .lo-look{left:auto;right:0;bottom:0;width:min(420px,46%);top:0;overflow:auto;padding-right:max(18px,var(--safe-x))}.lo-pick,.lo-choose{max-height:none}}
+.lo-root .lo-ok{margin-top:4px}
+.lo-root .lo-parts{grid-template-columns:repeat(5,1fr)}
+.lo-fixed{min-height:176px}
+.lo-root .lo-look .lo-swatches .is-word{padding:0 10px;font-size:13.5px}
+/* Not fully opaque on purpose: Chromium stops drawing the enlarged canvas when an opaque sheet covers half of it. */
+.lo-root .ed-sheet{background:rgb(17 17 19 / .985)}
+/* The thumb can start walking on the card too; only what is touched in the game stops it. */
+.lo-root .ha-card{pointer-events:none}.lo-root .ha-card :is(button,input,.ha-sign){pointer-events:auto}
+/* The approved cover while the place is being built, always whole. */
+.lo-root .lo-cover{gap:12px;background:#0d0c14}.lo-root .lo-cover img{width:min(100vw,calc((100dvh - 64px)*.75));height:auto;animation:none}

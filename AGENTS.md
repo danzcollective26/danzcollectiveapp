@@ -70,6 +70,9 @@ necesite y la solicite; no dedicarle trabajo ni activarla en esta entrega.
 - ¿Y LAS LLAVES? (nombre interno BUTANO) usa la portada aprobada el 25/12/2026
   (`public/arcade/butano/portada-y-las-llaves-v1.webp`): WiTzMi con las manos en los
   bolsillos y la paloma con las llaves. Conservar esa imagen exacta.
+- IDLE STUDIO · EL LOCAL usa la portada «La noche» elegida por el propietario el 27/12/2026
+  (`public/arcade/idle-local/el-local-cover-v1.webp`): el local lleno visto desde arriba, el
+  protagonista de lima en el círculo rosa y su perro. Conservar esa imagen exacta.
 - Biblioteca con una entrada por juego y apertura inmersiva; motores y
   puntuaciones independientes. Vinyl Cut y Scratch Session son modos de Groove.
 - La decisión posterior reúne Arena y Pilla-Pilla en **DANZ Collecta**: una sola

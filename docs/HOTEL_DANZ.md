@@ -1,6 +1,6 @@
 # HOTEL DANZ
 
-Un hotel por salas, en directo, con el píxel isométrico del Idle Studio. Código en `src/arcade/hotel/`.
+Un hotel por salas, en directo, con el píxel isométrico del Idle Studio. Código en `src/arcade/hotel/`, carpeta que comparte con EL LOCAL (`Local.tsx` y los archivos que nombra `docs/DANZ_IDLE_STUDIO.md`).
 Se abre con `?seccion=arcade&juego=hotel` o desde `/test`. No concede DANZPOINTS.
 
 | Archivo | Qué hace |
@@ -84,7 +84,7 @@ El atrás del móvil va paso a paso (`backStep.ts`): recreativa, panel, partida,
 
 ## Todo se toca
 
-- Cada objeto de las salas y de la habitación tiene una entrada en `GRACIAS`: gesto, sonido, lo que suelta y, si procede, frase, estados o un efecto en la persona (gorro, bebida, encoger, crecer, flotar). `tests/hotel.test.ts` falla si se coloca uno que no hace nada.
+- Cada objeto de las salas y de la habitación tiene una entrada en `GRACIAS`: gesto, sonido, lo que suelta y, si procede, frase, estados o un efecto en la persona (gorro, bebida, encoger, crecer, flotar). `tests/hotelDanz.test.ts` falla si se coloca uno que no hace nada.
 - El toque mira el dibujo, no la baldosa. El personaje se acerca y lo usa. Lo ve toda la sala (`{t:"obj"}`), y quien llega después encuentra lo que cambia de estado como quedó.
 - Los instrumentos y las pruebas se ven de cerca, sin panel: se toca el propio dibujo (varios dedos a la vez; en guitarra, piano y xilófono se puede pasar el dedo). En martillo, canasta, diana, saco y patitos algo va y viene y se toca en el momento bueno. El fotomatón saca una foto que no se sube.
 - Cada tipo de objeto que se prueba por primera vez da 2 fichas. Bau se esconde cada día en un sitio distinto de cada sala.

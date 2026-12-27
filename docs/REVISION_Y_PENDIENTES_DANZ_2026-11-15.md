@@ -1795,7 +1795,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 - **Petición del propietario (27/12)**: le gusta EL EDIFICIO, pero siente que se pierde la gracia del estilo Habbo; pide aparte un juego de ese estilo con al menos una sala común donde jugar juntos.
 - **Implementado**: juego aparte, con una sala (EL CLUB), personaje propio, chat, frases y gestos, baile, barra, asientos y LA SILLA (sillas musicales de hasta 8, completadas por la casa). Detalle en `docs/HOTEL_DANZ.md`. Se abre con `?seccion=arcade&juego=hotel` y desde `/test`; no está en la biblioteca.
-- **Probado**: reglas y mensajes (`tests/hotel.test.ts`) y dos navegadores en la misma sala con un servidor Realtime simulado (`tests/e2e/hotel.spec.ts`).
+- **Probado**: reglas y mensajes (`tests/hotelDanz.test.ts`) y dos navegadores en la misma sala con un servidor Realtime simulado (`tests/e2e/hotel.spec.ts`).
 - **Sin probar**: Supabase Realtime real, móvil físico, fluidez y sonido de oído.
 - **Siguiente**: que el propietario entre con otra persona desde dos móviles y decida nombre, portada y si entra en la biblioteca. Antes de publicarlo, decidir la moderación del chat (hoy: silenciar en tu pantalla y filtro de enlaces, correos y teléfonos).
 
@@ -1803,21 +1803,21 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 - **Petición del propietario**: sala mucho más grande, toboganes, piscinas, más juegos al estilo de La Silla y una recreativa para un juego de acción que se diseña en otro hilo.
 - **Implementado**: 46 × 36 baldosas (antes 18 × 16), piscina, dos toboganes, trampolín, camas elásticas, fútbol, escenario y terraza; Colores, Tiburones y El Pato; cinco recreativas con juegos de la app.
-- **Probado**: `tests/hotel.test.ts` y `tests/e2e/hotel.spec.ts` (dos navegadores con Realtime simulado).
+- **Probado**: `tests/hotelDanz.test.ts` y `tests/e2e/hotel.spec.ts` (dos navegadores con Realtime simulado).
 - **Pendiente**: conectar el juego de acción a su máquina cuando exista; probar con Supabase real, móvil físico y sonido; aprobación del propietario.
 
 ### HD03 — HOTEL DANZ con feria, playa y karts, 27/12/2026
 
 - **Pedido**: «Aún más grande y aún más cosas».
 - **Implementado**: mapa de 72 × 56 baldosas; noria, tiovivo, montaña rusa, laberinto, castillo hinchable, tirolina, cañón, playa y fuegos artificiales; tres juegos de grupo nuevos (Karts, La Bomba y Pintura, siete en total); cinco personas de la casa que pasean y foto de la sala.
-- **Probado**: `tests/hotel.test.ts` y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio (dos navegadores con Realtime simulado).
+- **Probado**: `tests/hotelDanz.test.ts` y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio (dos navegadores con Realtime simulado).
 - **Pendiente**: Supabase real entre dos móviles, fluidez en móvil físico, sonido de oído, nombre, portada y publicación.
 
 ### HD04 — HOTEL DANZ por salas, con habitación propia y trabajos, 27/12/2026
 
 - **Pedido**: salas diferentes sin ver las contiguas, juegos de verdad con quien coincida (el partido de fútbol incluido), modo de prueba con bots avisado, toboganes y barras de bomberos entre plantas, cine con asientos, habitación propia que se decora con objetos comprados o ganados, y trabajos.
 - **Implementado**: 14 salas, cada una con su canal; puertas, ascensor, dos barras, dos tubos y una trampilla; ocho juegos de grupo; aviso al hotel cuando alguien busca gente; bots solo a petición; cine con tres cortos; habitación con 49 objetos, tienda, visitas; tres trabajos; desafíos diarios y permanentes.
-- **Probado**: `tests/hotel.test.ts` y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio (dos navegadores con Realtime simulado).
+- **Probado**: `tests/hotelDanz.test.ts` y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio (dos navegadores con Realtime simulado).
 - **Pendiente**: Supabase real entre dos móviles, fluidez en móvil físico, sonido de oído, equilibrio de precios, guardar la habitación en la cuenta (migración), moderación del chat, nombre, portada y publicación.
 
 ### HD05 — HOTEL DANZ lleno de objetos que hacen algo, 27/12/2026
@@ -1835,6 +1835,26 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Implementado**: calle a la que se sale por la puerta del vestíbulo, metro con cinco paradas y viaje dentro del vagón, tienda de discos, bolera, nave y mercadillo; bolos para ocho personas a la vez con física propia; un trabajo en cada sitio, dibujado de cerca (dependiente, mecánico, luces y regateo); objetos nuevos que hacen algo; cuatro desafíos.
 - **Probado**: unitarias, compilación y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio con Realtime simulado.
 - **Pendiente**: lo mismo que HD05. Sin probar en móvil físico, con Realtime real ni el sonido de oído. Nombres de sitios y frases sin aprobar.
+
+## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
+
+- **Petición:** «Que opus 5.6 revise iddle studio, haga uno de cero y me lo enseñe a ver si es mejor. A nivel gráfico sobre todo».
+- **Estado:** implementado en rama, sin fusionar. **Prioridad:** media.
+- **Revisión del actual:** el píxel está trabajado, pero en el móvil las nueve salas quedan pequeñas y oscuras, los paneles tapan la sala y crecer apenas se nota desde lejos.
+- **Cambio:** juego nuevo en 3D (`src/arcade/edificio/`) con economía y partida propias. El actual no se toca.
+- **Decidido (27/12):** el que sustituye al actual es EL LOCAL. EL EDIFICIO queda fuera de la biblioteca.
+- **Sin comprobar:** fluidez en un teléfono real y escucha del sonido.
+
+## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12/2026
+
+- **Petición:** «el juego se siente como si no tuvieras que hacer absolutamente nada (…) funcionaría bien si fuera al estilo de los juegos de hotel típicos, donde vas mejorando estaciones, vas mejorando personas que trabajan en las estaciones».
+- **Estado:** implementado en rama, sin fusionar. **Prioridad:** alta.
+- **Segunda petición (27/12, tras jugarlo):** «Esto mola, es la idea. Menos copia de esos juegos a nivel gráfico pero mola mucho la idea» y «Métele mucho más contenido». Hecho: estética de cartel impreso, 4 salas más, sucesos, encargos, discos, decoración, premios y gira.
+- **Tercera petición (27/12, sobre cinco propuestas):** «Sí, empieza con el 1 y haz todas». Hecho: gestos por sala, equipo con habilidades, seis noches especiales, ropa/pintura/decoración a tu gusto y ciudades distintas. Los textos de habilidades y noches son propuesta, sin aprobar.
+- **Cambio:** juego nuevo en una sola planta con personaje propio (`src/arcade/hotel/`). El código del Idle Studio de píxel no cambia.
+- **Decidido por el propietario (27/12):** «El Local lo sustituye». Ocupa su entrada en la biblioteca; el antiguo sigue abriéndose con `?juego=idle-studio` y conserva sus partidas. Portada elegida el 27/12: «La noche».
+- **Sin comprobar:** fluidez y tacto en un teléfono real, escucha del sonido y dificultad con jugadores de verdad.
+- **Siguiente acción:** su orden de publicar (fusionar el PR 183).
 
 ## Arreglos de juegos, retos de hoy y prueba de LA MALETA (27/12/2026, rama `claude/project-thread-rapzh9`, sin fusionar)
 
