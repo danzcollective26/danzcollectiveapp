@@ -1,0 +1,2 @@
+three.js r160: MIT, https://threejs.org
+Barlow y Bowlby One: SIL Open Font License 1.1, https://fonts.google.com

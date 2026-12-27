@@ -1928,6 +1928,55 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Sin tocar:** portadas, reglas, récords, controles y direcciones de cada juego. Los juegos de otras ramas (LA MALETA, OPERACIÓN BAFLE, EL LOCAL, HOTEL DANZ) lo aplican en su PR.
 - **Límite:** el atrás se ha probado con el historial del navegador, no con un teléfono Android real. En Idle Studio el atrás funciona como antes.
 
+## Rey del Caño: fútbol callejero y liga dentro de la app (27/12/2026)
+
+- **Petición:** juego estilo fútbol callejero con equipos propios, historia con los doce y una liga por jornadas entre los chavales; datos «en un apartado propio de la app del colectivo» y el juego dentro de este repositorio.
+- **Antes:** no existía en la app. **Ahora:** entrada en la biblioteca y en `/test`; juego completo en `public/arcade/rey-del-cano/`, abierto en un marco del mismo origen por `src/arcade/cano/`. Guarda el progreso en el navegador y no da DANZPOINTS.
+- **Liga:** cada cruce tiene ida y vuelta contra el equipo del otro movido por la máquina (3 puntos cada una) y un directo entre los dos (6 puntos). Fecha acordada, un aplazamiento por cabeza, 3-0 a quien no se presente. Se entra con la cuenta de la app y los demás solo ven el apodo. Quien administra (código de verificación) acepta equipos, empieza la liga y decide los resultados que no coincidan.
+- **Datos:** esquema `cano`, aparte, sin tocar ninguna tabla existente. Migración `20261227190000_rey_del_cano_liga.sql`; la vuelta atrás está al final del archivo. Todo pasa por funciones `cano_*`; las tablas no se leen desde fuera.
+- **Pruebas:** reglas en PostgreSQL local, partido en directo entre dos páginas con retraso, mensajes perdidos y recargas, y apertura, liga y atrás en la app. **Falta:** móviles físicos, dos teléfonos en redes distintas y aprobación de la portada (hecha con el propio juego).
+
+### Rey del Caño: historia en viñetas (27/12/2026)
+
+- Pedido: una historia chula que acompañe los partidos, con el avatar de cada chaval como capitán y su equipo como protagonista.
+- Hecho: 15 partidos en 5 capítulos contados con viñetas de tebeo antes y después de cada uno. El malo es Don Palco. El capitán elige entre dos respuestas y cada una cambia algo del partido. Los 12 ayudan y se unen.
+- Comprobado en ordenador, en vertical y apaisado, con simulación del equilibrio. Falta probarlo en un móvil real.
+- Premios de la historia (elegido por el propietario): cada llave da tres prendas o peinados que solo se ganan ahí, quince en total. Salen con candado en el creador hasta conseguir la llave.
+
+### Rey del Caño: personajes nuevos (27/12/2026)
+
+- Petición: los muñecos no convencían; de cuatro estilos presentados se eligió el A, «como los de los tanques».
+- Hecho: caras esculpidas (`cabezas.js`), ojos con párpado, barbas, gafas, puños, zapatillas y proporciones nuevas para los 12, los equipos y los demás seres. Se conservan todas las opciones y los equipos guardados.
+- Corregido: `red.js` y `historia.js` repetían un nombre y el partido en directo no se cargaba. La prueba de la app ahora falla si la página da un error.
+- Pendiente: probarlo en un móvil real.
+
+### Rey del Caño: truco de firma (27/12/2026)
+
+- Elegido por el propietario: solo lo tiene el capitán, se monta con dos movimientos (comienzo y remate, 36 combinaciones) y nombre propio, y da más flow con un momento especial. No regatea mejor que un truco normal.
+- El botón de truco pone «Firma» cuando está listo y se recarga en 25 segundos. Los equipos ya guardados tienen uno automático. Se monta en el creador y en la plantilla.
+- Comprobado: 140 partidos simulados con y sin él (8,1 y 7,9 goles por partido).
+
+### Rey del Caño: la liga va con la cuenta de la app (27/12/2026)
+
+- Petición del propietario: que cada persona, registrada con su cuenta, monte su equipo dentro del juego. Sustituye al apodo con PIN, que no llegó a publicarse.
+- Migración `20261227220000_rey_del_cano_cuentas.sql`: un equipo por cuenta (`cano_mia`), sin acceso a la liga sin sesión. De la cuenta solo se guarda el identificador; los demás ven el apodo. Aplicada por la persona y comprobada en Supabase el 27/12/2026 (sin acceso anónimo, un equipo por cuenta).
+- Pendiente, segunda parte del pedido: catálogo muy amplio de personajes por familias.
+
+### Rey del Caño: catálogo de personajes (27/12/2026)
+
+- Pedido por la persona: que cada cuenta monte su equipo dentro del juego eligiendo entre muchísimas variedades.
+- Hecho: 244 personajes de partida en 9 familias con buscador (`catalogo.js`) y 22 animales modelados (`animales.js`). Los famosos son parodias con otro nombre. Cada animal juega con las ventajas de un tipo que ya existía, así que no cambia el equilibrio.
+- Las claves del catálogo van en los equipos guardados: no se renombran y se añade siempre al final.
+- Falta: verlo en un móvil real.
+
+### Rey del Caño: publicación (27/12/2026)
+
+- Petición del propietario: «Mete lo que tenemos ya en la app de danz».
+- La liga ya está creada en Supabase: la pegó el propietario en el editor SQL (la misma migración `20261227190000`, en una línea). Comprobado: 19 funciones iguales a las probadas, RLS en las 7 tablas, sin acceso directo desde fuera.
+- **Aviso:** al hacerse desde el editor, la migración no figura en el historial de Supabase. Antes de un `supabase db push`, marcarla con `supabase migration repair --status applied 20261227190000`.
+- Sin probar: la liga y el directo contra el Supabase real con dos móviles, y la fluidez en teléfonos.
+- Revertir: quitar la entrada `cano` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx`. La vuelta atrás de los datos está al final de la migración.
+
 ## Letra pequeña (LP01) — juego nuevo (27/12/2026)
 
 - **Petición:** «Este juego va en danzapp», sobre el juego estilo Monopoly hecho como página suelta. Montarlo en una rama de prueba lo decidió Claude. El 27/12/2026, tras ver la versión con los doce («Me gusta»), el propietario eligió «Sí, publícala ya», avisado de que las salas no se habían probado entre móviles reales.
