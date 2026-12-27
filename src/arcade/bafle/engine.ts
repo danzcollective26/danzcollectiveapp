@@ -187,7 +187,7 @@ function moveHero(g: Game, input: Input) {
   h.wait -= STEP; h.ballWait -= STEP
   if (input.fire && h.wait <= 0) fire(g)
   if (input.ball && h.ballWait <= 0) {
-    if (h.balls > 0) { h.balls--; h.ballWait = .35; h.throwing = .25; addShot(g, { kind: 'bola', mine: true, x: h.x + h.face * .4, y: h.y + 1.3, vx: h.face * 7.5 + h.vx * .4, vy: 7.5, g: 22, life: 1.5, damage: 6, size: .24 }); g.fx.push({ type: 'ball', x: h.x, y: h.y + 1.3 }) } else { h.ballWait = .3; g.fx.push({ type: 'empty', x: h.x, y: h.y + 1.8 }) }
+    if (h.balls > 0) { h.balls--; h.ballWait = .35; h.throwing = .25; addShot(g, { kind: 'bola', mine: true, x: h.x + h.face * .4, y: h.y + 1.5, vx: h.face * 7.5 + h.vx * .4, vy: 7.5, g: 22, life: 1.5, damage: 6, size: .24 }); g.fx.push({ type: 'ball', x: h.x, y: h.y + 1.3 }) } else { h.ballWait = .3; g.fx.push({ type: 'empty', x: h.x, y: h.y + 1.8 }) }
   }
 }
 function fire(g: Game) {
@@ -197,7 +197,7 @@ function fire(g: Game) {
   const close = g.foes.find(f => f.state !== 'dance' && f.kind !== 'dron' && f.kind !== 'megafono' && near(f.y, h.y, 1) && (f.x - h.x) * h.face > -.3 && (f.x - h.x) * h.face < TUNING.melee)
   if (close && Math.abs(h.aim) < .1) { h.wait = .28; h.melee = .25; close.shield = 0; g.score += 100; hitFoe(g, close, 5, h.x, true, close.x, close.y + 1.1); g.fx.push({ type: 'melee', x: close.x, y: close.y + 1.1 }); return }
   h.wait = w.every
-  const angle = h.aim + (w.spread ? (random(g) - .5) * 2 * w.spread : 0), up = h.crouch ? .55 : 1.02, cx = Math.cos(angle) * h.face, sy = Math.sin(angle), x = h.x + cx * .85, y = h.y + up + sy * .85
+  const angle = h.aim + (w.spread ? (random(g) - .5) * 2 * w.spread : 0), up = h.crouch ? .62 : 1.2, cx = Math.cos(angle) * h.face, sy = Math.sin(angle), x = h.x + cx * .85, y = h.y + up + sy * .85
   addShot(g, { kind: h.weapon, mine: true, x, y, vx: cx * w.speed, vy: sy * w.speed, life: w.life, damage: w.damage, size: w.size, pierce: w.pierce })
   g.fx.push({ type: 'shot', weapon: h.weapon, x, y, angle: Math.atan2(sy, cx) })
   h.ammo--; if (h.ammo <= 0) { h.weapon = 'plato'; h.ammo = Infinity; g.fx.push({ type: 'empty', x: h.x, y: h.y + 1.9 }) }
@@ -221,6 +221,8 @@ function moveVan(g: Game, input: Input) {
   for (const c of [...g.crates]) if (near(c.x, v.x, T.half + .5) && v.y < c.y + 1) breakCrate(g, c, 99)
 }
 
+/** Space between neighbours, how many may attack at once, and how long the dancers stay before leaving through a doorway. */
+const ROOM = 1.5, ATTACKERS = 2, PARTY = 4.5
 const SHOUTS = ['¡Son las siete!', '¡Que madrugo!', '¡Llamo a la poli!', '¡El volumen!', '¡Hay niños!', '¡A la cama!']
 function moveFoe(g: Game, f: Foe) {
   const t = target(g), dx = t.x - f.x, far = Math.abs(dx), side = dx > 0 ? 1 : -1
@@ -253,16 +255,20 @@ function moveFoe(g: Game, f: Foe) {
   } else if (f.state === 'scared') { f.face = -side as 1 | -1; f.vx = -side * 4.4; if (edge(f.x + f.vx * .1)) f.vx = 0; if (f.act <= 0) { f.state = 'walk'; f.face = side } }
   else {
     f.face = side; const reach = f.kind === 'vecino' ? 6.2 : f.kind === 'senora' ? 99 : 1.05 + (g.hero.inVan ? 1.3 : 0), pace = f.kind === 'escoba' ? 4.3 : f.kind === 'presidente' ? 1.5 : 2.3
-    f.vx = far > reach ? side * pace : 0; if (edge(f.x + side * .5)) f.vx = 0
-    const shown = near(f.x, g.cam, g.view / 2 - .3)
+    // Nobody waits off screen, where they could neither attack nor be hit.
+    const seen = near(f.x, g.cam, g.view / 2 - .3); f.vx = far > reach || (!seen && f.kind !== 'senora') ? side * pace : 0; if (edge(f.x + side * .5)) f.vx = 0
+    const shown = seen && g.foes.filter(o => o.state === 'windup').length < ATTACKERS
     if (f.wait <= 0 && far <= reach + .3 && shown && (f.kind !== 'senora' || far < 9)) { f.state = 'windup'; f.act = f.kind === 'escoba' ? .34 : f.kind === 'presidente' ? .5 : .5; if (random(g) < .22) g.fx.push({ type: 'say', x: f.x, y: f.y + 1.9, line: SHOUTS[Math.floor(random(g) * SHOUTS.length)] }) }
     // Classic: some of them panic when you get in their face.
     else if (f.kind === 'vecino' && far < 2 && random(g) < .012) { f.state = 'scared'; f.act = 1.1; g.fx.push({ type: 'say', x: f.x, y: f.y + 1.9, line: '¡Ay, ay, ay!' }) }
   }
+  // Elbow room: whoever is behind waits instead of piling up on the one in front.
+  const ahead = f.vx ? g.foes.some(o => o !== f && o.state !== 'dance' && o.kind !== 'dron' && near(o.y, f.y, 1) && (o.x - f.x) * f.vx > 0 && near(o.x, f.x, ROOM)) : false
+  if (ahead && f.state === 'walk') f.vx = 0
   f.x += f.vx * STEP; f.stride += Math.abs(f.vx) * STEP; fall(g, f)
 }
 /** The jet covers from the machine to the left end of the arena. */
-export const jet = (b: Boss) => b.move === 'agua' && b.t > .95 && b.t < 2.3 ? { y0: b.low ? 0 : 1.05, y1: b.low ? .75 : 1.9 } : null
+export const jet = (b: Boss) => b.move === 'agua' && b.t > .95 && b.t < 2.3 ? { y0: b.low ? 0 : 1.15, y1: b.low ? .75 : 2.05 } : null
 function moveBoss(g: Game, b: Boss) {
   const { from, to } = g.level.boss, h = target(g), rest = to - 3, angry = b.hp < b.max * .5
   b.t += STEP; b.hurt -= STEP
@@ -294,7 +300,7 @@ function moveShots(g: Game) {
         if (f.state === 'dance' || s.hit.includes(f.id) || !near(s.x, f.x, F.half + s.size) || s.y + s.size < f.y || s.y - s.size > f.y + F.height) continue
         s.hit.push(f.id); used = true; if (s.kind !== 'bola' && s.kind !== 'bajo') hitFoe(g, f, s.damage, s.x - s.vx * .1, heavy, s.x, s.y); if (!s.pierce) break
       }
-      if (!used || s.pierce) for (const c of [...g.crates]) if (!s.hit.includes(-c.id) && near(s.x, c.x, .6 + s.size) && s.y > c.y - .1 && s.y < c.y + 1.2) { s.hit.push(-c.id); used = true; g.fx.push({ type: 'spark', x: s.x, y: s.y }); breakCrate(g, c, s.damage); break }
+      if (!used || s.pierce) for (const c of [...g.crates]) if (!s.hit.includes(-c.id) && near(s.x, c.x, .6 + s.size) && s.y > c.y - .1 && s.y < c.y + 1.4) { s.hit.push(-c.id); used = true; g.fx.push({ type: 'spark', x: s.x, y: s.y }); breakCrate(g, c, s.damage); break }
       const b = g.boss; if (b && (!used || s.pierce) && !s.hit.includes(-999) && s.x > b.x - BOSS_BOX.half && s.x < b.x + BOSS_BOX.half && s.y < BOSS_BOX.height && b.move !== 'fuera') { s.hit.push(-999); used = true; if (s.kind !== 'bola' && s.kind !== 'bajo') hitBoss(g, s.damage, s.x, s.y) }
       if (s.kind === 'bola' && !used && s.y <= floor + s.size && s.vy < 0) { if (s.hit.includes(-1)) used = true; else { s.hit.push(-1); s.y = floor + s.size; s.vy = 4.5; s.vx *= .7 } }
       if (s.kind === 'bajo' && s.y <= .15 && !hole(g, s.x)) used = true
@@ -324,6 +330,7 @@ export function step(g: Game, input: Input) {
   const w = g.view / 2, follow = g.boss ? h.x * .45 + (g.boss.x - 1) * .55 : h.x + h.face * g.view * .1, goal = clamp(clamp(follow, h.x - w + 1.2, h.x + w - 1.2), (lock?.from ?? g.back) + w, Math.max((lock?.from ?? g.back) + w, (lock?.to ?? L.length) - w)); g.cam += (goal - g.cam) * .07
   g.back = Math.max(g.back, g.cam - w - 7)
 
+  g.foes = g.foes.filter(f => f.state !== 'dance' || f.act < PARTY)
   if (g.phase === 'play') {
     // Waits for the edge of the screen so nobody pops into view.
     L.spawns.forEach((s, i) => { if (!g.spawned[i] && s.x < g.cam + w + 1.2 && h.x > s.at - w) { g.spawned[i] = true; spawnFoe(g, s.kind, s.x, s.y) } })
@@ -331,7 +338,7 @@ export function step(g: Game, input: Input) {
     if (g.ambush && !g.foes.some(f => f.ambush && f.state !== 'dance')) {
       const a = L.ambushes[g.ambush.index]; g.ambush.wave++
       if (g.ambush.wave >= a.waves.length) { g.ambush = null; g.fx.push({ type: 'go', x: h.x, y: 3 }) }
-      else a.waves[g.ambush.wave].forEach((e, i) => spawnFoe(g, e.kind, e.side > 0 ? a.to + .5 + i * .9 : a.from - .5 - i * .9, e.y, true))
+      else a.waves[g.ambush.wave].forEach((e, i) => spawnFoe(g, e.kind, e.side > 0 ? a.to + .5 + i * 1.8 : a.from - .5 - i * 1.8, e.y, true))
     }
     for (let i = g.checkpoint + 1; i < L.checkpoints.length; i++) if (h.x > L.checkpoints[i]) { g.checkpoint = i; g.fx.push({ type: 'checkpoint', x: h.x, y: h.y + 2 }) }
     if (!g.boss && h.x > L.boss.x) { const hp = g.bossHp ?? TUNING.boss.hp; g.boss = { x: L.boss.to + 4, y: 0, hp, max: TUNING.boss.hp, move: 'enter', t: 0, low: true, hurt: 0, turn: 0, warned: false }; g.fx.push({ type: 'bossin', x: L.boss.to, y: 3 }) }

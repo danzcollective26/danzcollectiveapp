@@ -5,13 +5,13 @@ Se abre con `?seccion=arcade&juego=operacion-bafle` o desde `/test`. Fuera de la
 aprobada: la imagen es una captura provisional. No concede DANZPOINTS.
 
 **Idea:** son las siete y la comunidad de vecinos se ha llevado los bafles y a medio colectivo. Aquí no muere
-nadie: a quien le das con la música, se pone a bailar y se queda de fiesta al fondo de la calle.
+nadie: a quien le das con la música, se pone a bailar y se va de fiesta por un portal.
 
 | Archivo | Qué hace |
 | --- | --- |
 | `level.ts` | La misión 1 escrita como datos |
 | `engine.ts` | Reglas puras y deterministas; no conoce React ni three.js |
-| `crowd3d.ts` | Personas: los luchadores 3D de TEKNO K.O. en proporción de juguete, más los vecinos |
+| `crowd3d.ts` | Personas: los luchadores 3D de TEKNO K.O. con proporción adulta, más los vecinos |
 | `things3d.ts`, `street3d.ts` | Armas, furgo, barredora y calle, hechas por código |
 | `stage3d.ts` | Dibujo, en 3D o en píxel (misma escena, pintada pequeña y con pocos colores) |
 | `audio.ts` | Música y efectos sintetizados |
@@ -29,5 +29,7 @@ entera, no toca la URL y al desmontarse suelta música, bucle y teclado.
 
 ## Pendiente de decidir por el propietario
 
-Decidido el 27/12: 3D en Arcade y píxel en la recreativa. Faltan nombre, personajes, portada, y qué misiones siguen.
+Decidido el 27/12: 3D en Arcade y píxel en la recreativa. Tras probarlo, el propietario pidió una estética más
+adulta (calle de noche, colores sucios, cuerpos sin cabezón, mandos sobrios) y que no se apelotonaran las cosas:
+los vecinos guardan distancia, atacan como mucho dos a la vez y la calle tiene menos trastos. Faltan nombre, personajes, portada, y qué misiones siguen.
 Ideas: el metro a primera hora, el polígono con la nave, y la junta de propietarios como final; dos jugadores.

@@ -11,7 +11,7 @@ import * as T from './things3d'
 export type LookId = '3d' | 'pixel'
 export interface Stage { /** Units of street that fit across. */ view: number; resize(w: number, h: number): void; render(g: Game, dt: number): void; effect(fx: Fx): void; project(x: number, y: number): { x: number; y: number }; setLook(look: LookId): void; dispose(): void }
 const FOV = 22, TAN = Math.tan(FOV / 2 * Math.PI / 180), PIXEL_ROWS = 208, PUFFS = 90, BITS = 160, NOTES = 40
-const FLOAT_COLORS = ['#ff4fa8', '#d9fa69', '#5fd0ff', '#ffd23f']
+const FLOAT_COLORS = ['#ffb04a', '#ff5a4a', '#e8e0d0']
 
 export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; look: LookId; reduced: boolean; onLost: () => void }): Stage | null {
   let renderer: THREE.WebGLRenderer
@@ -25,9 +25,9 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const lost = (e: Event) => { e.preventDefault(); o.onLost() }; el.addEventListener('webglcontextlost', lost)
 
   const trash: { dispose(): void }[] = [], keep = <D extends { dispose(): void }>(d: D) => { trash.push(d); return d }
-  const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#d98a8a', 26, 70); scene.background = new THREE.Color('#8a4a9c')
+  const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#4a3444', 26, 70); scene.background = new THREE.Color('#14152a')
   const camera = new THREE.PerspectiveCamera(FOV, 1, 4, 90)
-  const hemi = new THREE.HemisphereLight('#ffe9dc', '#7a5aa8', 1.9), sun = new THREE.DirectionalLight('#ffd9a0', 2.5); sun.castShadow = !lite; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.002; sun.shadow.normalBias = .03
+  const hemi = new THREE.HemisphereLight('#aab4d8', '#4a3a48', 1.7), sun = new THREE.DirectionalLight('#ffc890', 2.6); sun.castShadow = !lite; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.002; sun.shadow.normalBias = .03
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 12, bottom: -8, near: 1, far: 50 }); scene.add(hemi, sun, sun.target)
   const steps = keep(new THREE.DataTexture(new Uint8Array([125, 190, 255]), 3, 1, THREE.RedFormat)); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true
   const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps })), hot = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps, emissive: '#ffffff', emissiveIntensity: .6 }))
@@ -45,7 +45,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const van = solid(T.vanGeometry()), cannon = solid(T.cannonGeometry()); cannon.position.set(-.2, 2.38, 0); van.add(cannon); scene.add(van)
   const boss = new THREE.Group(), nozzle = solid(T.nozzleGeometry()), brushes = [0, 1].map(() => solid(T.brushGeometry())), beacons = [0, 1].map(() => new THREE.Mesh(keep(T.beaconGeometry()), hot))
   boss.add(solid(T.bossGeometry()), nozzle, ...brushes, ...beacons); nozzle.position.set(-1.1, 3.05, 0); brushes[0].position.set(-2.25, .05, .75); brushes[1].position.set(-2.25, .05, -.75); beacons[0].position.set(-1.5, 2.72, .6); beacons[1].position.set(-.7, 2.72, .6); boss.visible = false; scene.add(boss)
-  const plate = sign('LIMPIEZA 3000', 1.6, .5, '#ffffff', '#24408f', { tilt: 0 }); plate.position.set(.84, 1.7, .92); keep(plate.geometry); keep(plate.material as THREE.MeshBasicMaterial); keep((plate.material as THREE.MeshBasicMaterial).map!); boss.add(plate)
+  const plate = sign('LIMPIEZA 3000', 1.6, .5, '#d0cfc8', '#1f2c4a', { tilt: 0 }); plate.position.set(.84, 1.7, .92); keep(plate.geometry); keep(plate.material as THREE.MeshBasicMaterial); keep((plate.material as THREE.MeshBasicMaterial).map!); boss.add(plate)
   const water = new THREE.Mesh(keep(new THREE.CylinderGeometry(.3, .34, 1, 14, 1, true)), keep(new THREE.MeshBasicMaterial({ color: '#8fe4ff', transparent: true, opacity: .85 }))), foam = new THREE.Mesh(keep(new THREE.CylinderGeometry(.13, .16, 1, 10, 1, true)), keep(new THREE.MeshBasicMaterial({ color: '#ffffff' })))
   water.rotation.z = foam.rotation.z = Math.PI / 2; scene.add(water, foam)
   const aim = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ color: '#ff3b4c', transparent: true, opacity: .3, depthWrite: false }))); scene.add(aim)
@@ -62,7 +62,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const puffM = keep(new THREE.MeshToonMaterial({ gradientMap: steps, emissive: '#442211', emissiveIntensity: .5 })), puffG = keep(new THREE.IcosahedronGeometry(1, 2)), puffs = many(puffG, puffM, PUFFS), bits = many(keep(new THREE.BoxGeometry(1, 1, 1)), glow, BITS)
   const noteMap = keep((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; x.font = '900 60px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = '#17121f'; x.strokeText('♪', 32, 34); x.fillStyle = '#fff'; x.fillText('♪', 32, 34); return new THREE.CanvasTexture(c) })())
   const notes = many(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: noteMap, transparent: true, alphaTest: .4, fog: false })), NOTES, 6)
-  const blobMap = keep((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, r = x.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, '#1a0f2ecc'); r.addColorStop(.6, '#1a0f2e88'); r.addColorStop(1, '#1a0f2e00'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })())
+  const blobMap = keep((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, r = x.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, '#07070ccc'); r.addColorStop(.6, '#07070c88'); r.addColorStop(1, '#07070c00'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })())
   const blobs = many(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: blobMap, transparent: true, depthWrite: false })), 60, 1)
   type Puff = { x: number; y: number; z: number; vx: number; vy: number; r: number; age: number; life: number; color: string }
   type Bit = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; age: number; life: number; color: string; note?: boolean }
@@ -86,22 +86,22 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
     view: 16,
     resize(w, h) {
       W = Math.max(1, w); H = Math.max(1, h); const aspect = W / H
-      tall = aspect > 1.2 ? 7.1 : 9; if (tall * aspect < 10.5) tall = 10.5 / aspect; if (tall * aspect > 17.5) tall = 17.5 / aspect
+      tall = aspect > 1.2 ? 7.8 : 9.4; if (tall * aspect < 11) tall = 11 / aspect; if (tall * aspect > 18.5) tall = 18.5 / aspect
       base = aspect > 1.2 ? -1.75 : -1.5; api.view = tall * aspect; camera.aspect = aspect; camera.updateProjectionMatrix(); fit()
     },
     setLook(next) { look = next; fit() },
     effect(fx) {
       switch (fx.type) {
-        case 'shot': kick = 1; pop(fx.x, fx.y, fx.weapon === 'graves' || fx.weapon === 'bajo' ? 5 : 2, ['#fff3b0', '#ffd23f'], 3); break
-        case 'spark': pop(fx.x, fx.y, fx.block ? 3 : 5, fx.block ? ['#ffffff', '#8fb2ff'] : ['#ffffff', '#ffd23f', '#ff4fa8'], 4); break
-        case 'melee': pop(fx.x, fx.y, 9, ['#ffffff', '#ff4fa8', '#ffd23f'], 6); shake = Math.max(shake, .1); break
-        case 'dance': pop(fx.x, fx.y, 4, FLOAT_COLORS, 2.4, true); break
+        case 'shot': kick = 1; pop(fx.x, fx.y, fx.weapon === 'graves' || fx.weapon === 'bajo' ? 4 : 1, ['#fff3b0', '#ffd23f'], 3); break
+        case 'spark': pop(fx.x, fx.y, fx.block ? 2 : 3, fx.block ? ['#ffffff', '#8fb2ff'] : ['#ffffff', '#ffc04a', '#ff7a2a'], 4); break
+        case 'melee': pop(fx.x, fx.y, 9, ['#ffffff', '#ff7a2a', '#ffc04a'], 6); shake = Math.max(shake, .1); break
+        case 'dance': pop(fx.x, fx.y, 2, FLOAT_COLORS, 2.4, true); break
         case 'boom': {
-          const n = (fx.size < 1.25 ? 4 : Math.round(5 + fx.size * 2.4)); shake = Math.max(shake, .12 + fx.size * .07)
-          for (let i = 0; i < n; i++) { const a = i / n * 6.28, r = fx.size * (.25 + Math.random() * .5); smoke.push({ x: fx.x + Math.cos(a) * r * .5, y: fx.y + Math.sin(a) * r * .5, z: .2 + rnd(.4), vx: Math.cos(a) * fx.size * 2.6, vy: Math.sin(a) * fx.size * 2.2 + 1, r: Math.min(.62, fx.size * (.2 + Math.random() * .16)), age: -Math.random() * .06, life: .32 + Math.random() * .24, color: ['#fff3b0', '#ffb52e', '#ff6a2e', '#ff4fa8'][i % 4] }) }
-          pop(fx.x, fx.y, 12, ['#fff3b0', '#ff7a1a', '#d9fa69'], 8); break
+          const n = (fx.size < 1.25 ? 3 : Math.round(3 + fx.size * 1.6)); shake = Math.max(shake, .12 + fx.size * .07)
+          for (let i = 0; i < n; i++) { const a = i / n * 6.28, r = fx.size * (.25 + Math.random() * .5); smoke.push({ x: fx.x + Math.cos(a) * r * .5, y: fx.y + Math.sin(a) * r * .5, z: .2 + rnd(.4), vx: Math.cos(a) * fx.size * 2.6, vy: Math.sin(a) * fx.size * 2.2 + 1, r: Math.min(.62, fx.size * (.2 + Math.random() * .16)), age: -Math.random() * .06, life: .2 + Math.random() * .16, color: ['#ffe9b0', '#ff9a2e', '#e8501e', '#7a2a18'][i % 4] }) }
+          pop(fx.x, fx.y, 8, ['#fff3b0', '#ff7a1a', '#ffb04a'], 8); break
         }
-        case 'land': case 'jump': for (const d of [-1, 1]) smoke.push({ x: fx.x, y: fx.y + .1, z: .3, vx: d * 1.6, vy: .5, r: .14, age: 0, life: .3, color: '#e9dff0' }); break
+        case 'land': case 'jump': for (const d of [-1, 1]) smoke.push({ x: fx.x, y: fx.y + .1, z: .3, vx: d * 1.6, vy: .5, r: .14, age: 0, life: .3, color: '#8a8590' }); break
         case 'hurt': case 'vanhurt': shake = Math.max(shake, .24); pop(fx.x, fx.y, 8, ['#ff3b4c', '#ffffff'], 5); break
         case 'rescue': case 'win': case 'checkpoint': pop(fx.x, fx.y, fx.type === 'win' ? 26 : 9, FLOAT_COLORS, fx.type === 'win' ? 7 : 3.4, true); break
         case 'pickup': pop(fx.x, fx.y, 10, ['#ffffff', '#d9fa69'], 4); break
@@ -129,7 +129,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       for (const f of g.foes) {
         if (Math.abs(f.x - g.cam) > api.view / 2 + 2.5) continue
         if (f.kind === 'dron' || f.kind === 'megafono') { thingFoe(f); shade(f.x, 0, 0, f.kind === 'dron' ? .9 : 1.5); continue }
-        const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind), back = dancing ? Math.min(1.5, f.act * 1.4) : f.kind === 'senora' ? .3 : 0, wind = f.state === 'windup' ? { vecino: .5, senora: .5, escoba: .34, presidente: .5 }[f.kind as 'vecino'] : 0
+        const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind), back = dancing ? Math.min(1.5, f.act * 1.4) + Math.max(0, f.act - 2.6) * 1.6 : f.kind === 'senora' ? .3 : 0, wind = f.state === 'windup' ? { vecino: .5, senora: .5, escoba: .34, presidente: .5 }[f.kind as 'vecino'] : 0
         const swing = f.state === 'windup' ? .65 * (1 - Math.max(0, f.act) / wind) + .05 : f.state === 'recover' ? .85 : 0
         const act: PoseIn['act'] = dancing ? 'dance' : f.state === 'scared' ? 'panic' : f.kind === 'escoba' ? 'broom' : f.kind === 'presidente' && f.shield > 0 ? 'shield' : 'walk'
         const m = p.pose({ x: f.x, y: f.y, z: -back, face: f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, style: f.id % 7, flash: f.hurt > 0 && !dancing ? 1 : 0, spin: dancing && f.act < .75 && !o.reduced ? f.face * f.act / .75 * Math.PI * 2 : 0 }, dt)
@@ -156,17 +156,17 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
 
       for (const s of g.shots) {
         const turn = Math.atan2(s.vy, s.vx)
-        if (s.kind === 'laser') place(beam, s.x, s.y, 0, 0, 0, turn, 1, 1, 1, Math.floor(s.age * 30) % 2 ? '#ff4fa8' : '#ffffff')
-        else if (s.kind === 'graves') { for (let i = 0; i < 3; i++) place(wave, s.x - Math.cos(turn) * i * .3, s.y - Math.sin(turn) * i * .3, 0, 0, 0, turn - Math.PI * .55, s.size * (1 - i * .24), s.size * (1 - i * .24), 1, ['#d9fa69', '#ff4fa8', '#8a3dff'][i]) }
+        if (s.kind === 'laser') place(beam, s.x, s.y, 0, 0, 0, turn, 1, 1, 1, Math.floor(s.age * 30) % 2 ? '#ff3a4a' : '#ffffff')
+        else if (s.kind === 'graves') { for (let i = 0; i < 3; i++) place(wave, s.x - Math.cos(turn) * i * .3, s.y - Math.sin(turn) * i * .3, 0, 0, 0, turn - Math.PI * .55, s.size * (1 - i * .24), s.size * (1 - i * .24), 1, ['#ffd08a', '#ff7a2a', '#a8321c'][i]) }
         else if (s.kind === 'chist') { for (let i = 0; i < 2; i++) place(hush, s.x - Math.sign(s.vx) * i * .22, s.y, 0, 0, 1.15, 0, s.size * (1 - i * .3), s.size * (1 - i * .3), 1, i ? '#ffffff' : '#ff3b4c') }
-        else { const spin = s.kind === 'plato' ? s.age * 24 : s.kind === 'casete' || s.kind === 'multa' ? s.age * 13 : s.kind === 'bajo' ? turn : s.age * 9 * Math.sign(-s.vx || 1), tilt = s.kind === 'plato' ? .9 : 0; for (const m of shotG[s.kind as Exclude<ShotKind, 'laser' | 'graves' | 'chist'>]) place(m, s.x, s.y, 0, 0, tilt, spin, 1); if (s.kind === 'bajo' || s.kind === 'bola') dust.push({ x: s.x, y: s.y, z: 0, vx: 0, vy: 0, vz: 0, s: .1, age: 0, life: .22, color: s.kind === 'bajo' ? '#ff4fa8' : '#8fb2ff' }) }
+        else { const spin = s.kind === 'plato' ? s.age * 24 : s.kind === 'casete' || s.kind === 'multa' ? s.age * 13 : s.kind === 'bajo' ? turn : s.age * 9 * Math.sign(-s.vx || 1), tilt = s.kind === 'plato' ? .9 : 0; for (const m of shotG[s.kind as Exclude<ShotKind, 'laser' | 'graves' | 'chist'>]) place(m, s.x, s.y, 0, 0, tilt, spin, 1); if (s.kind === 'bajo' || s.kind === 'bola') dust.push({ x: s.x, y: s.y, z: 0, vx: 0, vy: 0, vz: 0, s: .1, age: 0, life: .22, color: s.kind === 'bajo' ? '#ff9a3a' : '#9aa4b8' }) }
         if (!s.mine && s.kind !== 'chist') shade(s.x, 0, 0, .5)
       }
 
       // Notes rise from the party; everything loose falls and fades by shrinking.
-      noteAt -= dt; if (noteAt <= 0) { noteAt = .16; const party = g.foes.filter(f => f.state === 'dance' && Math.abs(f.x - g.cam) < api.view / 2), f = party[Math.floor(Math.random() * party.length)]; if (f) dust.push({ x: f.x + rnd(.4), y: f.y + 1.9, z: -1, vx: rnd(.5), vy: 1.3, vz: 0, s: .42, age: 0, life: 1.3, color: FLOAT_COLORS[Math.floor(Math.random() * 4)], note: true }) }
+      noteAt -= dt; if (noteAt <= 0) { noteAt = .4; const party = g.foes.filter(f => f.state === 'dance' && Math.abs(f.x - g.cam) < api.view / 2), f = party[Math.floor(Math.random() * party.length)]; if (f) dust.push({ x: f.x + rnd(.4), y: f.y + 1.9, z: -1, vx: rnd(.5), vy: 1.3, vz: 0, s: .42, age: 0, life: 1.3, color: FLOAT_COLORS[Math.floor(Math.random() * 4)], note: true }) }
       if (smoke.length > PUFFS) smoke = smoke.slice(-PUFFS); if (dust.length > BITS) dust = dust.slice(-BITS)
-      smoke = smoke.filter(p => { p.age += dt; if (p.age < 0) return true; const k = p.age / p.life; if (k >= 1) return false; p.vx *= .93; p.vy *= .94; p.x += p.vx * dt; p.y += (p.vy + .8) * dt; place(puffs, p.x, p.y, p.z, 0, 0, 0, p.r * (k < .25 ? .6 + k * 2.4 : 1.2 * (1 - (k - .25) / .75)), undefined, undefined, k < .3 ? p.color : k < .55 ? '#ff8a3a' : '#5a4468'); return true })
+      smoke = smoke.filter(p => { p.age += dt; if (p.age < 0) return true; const k = p.age / p.life; if (k >= 1) return false; p.vx *= .93; p.vy *= .94; p.x += p.vx * dt; p.y += (p.vy + .8) * dt; place(puffs, p.x, p.y, p.z, 0, 0, 0, p.r * (k < .25 ? .6 + k * 2.4 : 1.2 * (1 - (k - .25) / .75)), undefined, undefined, k < .3 ? p.color : k < .5 ? '#b8481e' : '#38323a'); return true })
       dust = dust.filter(b => { b.age += dt; const k = b.age / b.life; if (k >= 1) return false; if (!b.note) b.vy -= 15 * dt; else { b.vy *= .97; b.vx = b.vx * .96 + Math.sin(b.age * 6 + b.s * 40) * .06 } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.note) place(notes, b.x, b.y, Math.max(b.z, -1), 0, 0, Math.sin(b.age * 5) * .3, b.s * Math.min(1, k * 6) * Math.min(1, (1 - k) * 3), undefined, 1, b.color); else place(bits, b.x, b.y, b.z, b.age * 9, 0, b.age * 7, b.s * (1 - k * .7), undefined, undefined, b.color); return true })
       for (const m of [beam, wave, hush, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0 }
 
@@ -196,7 +196,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
     const j = jet(b), y = b.low ? .4 : 1.5, from = b.x - BOSS_BOX.half, to = g.level.boss.from - 2; nozzle.rotation.z = b.move === 'agua' ? (b.low ? .75 : .5) : b.move === 'basura' ? -.7 : .1
     if (b.move === 'agua' && !j && b.t <= .95) { aim.visible = Math.floor(b.t * 12) % 2 === 0; aim.position.set((from + to) / 2, y, .3); aim.scale.set(from - to, b.low ? .7 : .85, 1) }
     if (j) { water.visible = foam.visible = true; for (const w of [water, foam]) { w.position.set((from + to) / 2, y, 0); w.scale.set(1 + Math.sin(time * 50) * .1, from - to, 1 + Math.sin(time * 40) * .1) } foam.position.y += Math.sin(time * 30) * .08; for (let i = 0; i < 2; i++) dust.push({ x: to + Math.random() * (from - to), y: y + rnd(.3), z: .3, vx: -5, vy: 1 + Math.random() * 2, vz: rnd(1), s: .13, age: 0, life: .35, color: i ? '#ffffff' : '#8fe4ff' }) }
-    if (b.hp < b.max * .5 && b.move !== 'fuera' && Math.random() < .12) smoke.push({ x: b.x + 1.2, y: 3.6, z: 0, vx: .4, vy: 1.4, r: .32, age: .25, life: .9, color: '#5a4468' })
+    if (b.hp < b.max * .5 && b.move !== 'fuera' && Math.random() < .12) smoke.push({ x: b.x + 1.2, y: 3.6, z: 0, vx: .4, vy: 1.4, r: .32, age: .25, life: .9, color: '#38323a' })
   }
   function sync<I extends { id: number; x: number }>(items: I[], map: Map<number, THREE.Group>, shape: (i: I) => THREE.BufferGeometry, set: (t: THREE.Group, i: I) => void, cam: number) {
     const live = new Set(items.map(i => i.id)); for (const [id, t] of map) if (!live.has(id)) { t.removeFromParent(); map.delete(id) }

@@ -1,6 +1,6 @@
 /**
- * OPERACIÓN BAFLE · people. The crew are the 3D fighters of TEKNO K.O. squeezed into toy proportions
- * (big head, short legs); the neighbours are built with the same pieces. Units inside a body are the
+ * OPERACIÓN BAFLE · people. The crew are the 3D fighters of TEKNO K.O. in adult
+ * proportions; the neighbours are built with the same pieces. Units inside a body are the
  * ones of cast3d.ts; everything is scaled to the street at the end.
  */
 import * as THREE from 'three'
@@ -12,36 +12,38 @@ export type Who = FighterId | 'vecino' | 'escoba' | 'senora' | 'presidente'
 type V = [number, number, number]
 const NEIGHBOURS: Record<Exclude<Who, FighterId>, { look: Look; dress: (s: Body) => void }> = {
   vecino: {
-    look: { skin: '#f0c19a', top: '#7fb4e8', topDark: '#5b8ec8', legs: '#7fb4e8', shoe: '#8a5a3a', sole: '#e8d3b0', sleeve: 2, cuff: '#eef5ff', scale: 1, broad: .98, arm: 13, brow: '#4a3024' },
+    look: { skin: '#f0c19a', top: '#5d6f86', topDark: '#465569', legs: '#5d6f86', shoe: '#4a3428', sole: '#8a7a64', sleeve: 2, cuff: '#aab4c0', scale: 1, broad: .98, arm: 13, brow: '#4a3024' },
     dress: s => {
-      s.on('chest', 0); for (const x of [-27, -13, 13, 27]) s.box('#eef5ff', 4, 74, 3, x, 42, 21.5, 1); for (const y of [30, 48, 66]) s.ball('#ffffff', 3, 0, y, 24)
-      for (const side of ['L', 'R'] as const) s.on(`thigh${side}`, 0).box('#eef5ff', 4, 62, 4, 0, -34, 18, 1).on(`shin${side}`, 0).box('#eef5ff', 4, 48, 4, 0, -30, 14, 1)
-      s.on('head').tube('#eef5ff', 33, 33, 12, 0, 57, -2).tube('#5b8ec8', 32, 17, 30, 0, 76, -4, -.18).tube('#5b8ec8', 17, 6, 30, 0, 96, -18, -1).ball('#ffffff', 10, 0, 98, -36)
-      s.on('head', 0).box('#4a3024', 26, 8, 6, 0, 19, 29, 3)
+      s.on('chest', 0); for (const x of [-27, -13, 13, 27]) s.box('#8fa0b4', 4, 74, 3, x, 42, 21.5, 1); for (const y of [30, 48, 66]) s.ball('#c4ccd6', 2.4, 0, y, 24)
+      for (const side of ['L', 'R'] as const) s.on(`thigh${side}`, 0).box('#8fa0b4', 4, 62, 4, 0, -34, 18, 1).on(`shin${side}`, 0).box('#8fa0b4', 4, 48, 4, 0, -30, 14, 1)
+      // Slept badly: thinning hair, stubble and a sleep mask pushed up.
+      s.on('head').hair('#3a2c26', 31.5, 44, -7, .82).box('#22242e', 61, 13, 16, 0, 57, 22, 5)
+      s.on('head', 0).box('#6d5546', 44, 13, 40, 0, 4.5, 6, 6).box('#4a3024', 26, 7, 6, 0, 19, 29, 3).box('#8a5f58', 11, 3, 3, -12.5, 29, 27.5, 1).box('#8a5f58', 11, 3, 3, 12.5, 29, 27.5, 1)
+      s.on('chest').box('#33303c', 24, 74, 48, -28, 40, 0, 8).box('#33303c', 24, 74, 48, 28, 40, 0, 8).box('#33303c', 78, 72, 14, 0, 42, -19, 5).on('hips').box('#33303c', 68, 60, 50, 0, -22, -4, 10)
     },
   },
   escoba: {
-    look: { skin: '#e6ad82', top: '#f4f1ea', topDark: '#d8d2c4', legs: '#d8475a', shoe: '#3a7bd5', sole: '#ffffff', sleeve: 0, shorts: true, scale: 1, broad: 1.06, arm: 14, brow: '#2a1a14', mouth: 'grin' },
+    look: { skin: '#e6ad82', top: '#b9b3a6', topDark: '#8d877a', legs: '#5a2a32', shoe: '#23222a', sole: '#77727a', sleeve: 0, shorts: true, scale: 1, broad: 1.06, arm: 14, brow: '#2a1a14', mouth: 'grin' },
     dress: s => {
-      s.on('chest').ball('#f4f1ea', 27, 0, 26, 10, 1.1, .9, .8)
-      s.on('hips', 0); for (const x of [-20, 0, 20]) s.ball('#ffd9de', 4, x, -4, 20)
-      s.on('head').box('#6a4bc4', 66, 15, 66, 0, 58, 0, 6).hair('#5a4a40', 31, 44, -8, .7)
+      s.on('chest').ball('#b9b3a6', 27, 0, 26, 10, 1.1, .9, .8).on('chest', 0).box('#7a7264', 22, 16, 3, 9, 38, 28, 3)
+      s.on('hips', 0); s.box('#3c1c22', 56, 5, 42, 0, -10, 0, 2)
+      s.on('head').hair('#1f1a1c', 31, 43, -6, .8).on('head', 0).box('#1f1a1c', 46, 16, 40, 0, 5, 7, 7).box('#1f1a1c', 24, 6, 5, 0, 20, 28, 2)
     },
   },
   senora: {
-    look: { skin: '#f3c7a6', top: '#ff8fb8', topDark: '#e0689a', legs: '#ff8fb8', shoe: '#ff5fa0', sole: '#ffd3e4', sleeve: 2, cuff: '#fff0f6', scale: .97, broad: 1.02, arm: 14, brow: '#7a4a3a' },
+    look: { skin: '#f3c7a6', top: '#8a4a5e', topDark: '#64323f', legs: '#8a4a5e', shoe: '#5a2f3e', sole: '#a08a8e', sleeve: 2, cuff: '#b9a4a4', scale: .97, broad: 1.02, arm: 14, brow: '#7a4a3a' },
     dress: s => {
-      s.on('chest').box('#ff8fb8', 72, 34, 54, 0, 4, 0, 14).on('chest', 0).box('#fff0f6', 9, 76, 4, -8, 48, 23, 2, 0, 0, .16).box('#e0689a', 74, 8, 56, 0, 12, 0, 3)
-      s.on('hips').box('#ff8fb8', 78, 42, 60, 0, -14, 0, 14)
-      s.on('head').hair('#c9682e', 33, 46, -3, .9); const c = ['#5fd0ff', '#ffe14a', '#b6f25a']
+      s.on('chest').box('#8a4a5e', 72, 34, 54, 0, 4, 0, 14).on('chest', 0).box('#b9a4a4', 9, 76, 4, -8, 48, 23, 2, 0, 0, .16).box('#54262f', 74, 8, 56, 0, 12, 0, 3)
+      s.on('hips').box('#8a4a5e', 78, 42, 60, 0, -14, 0, 14)
+      s.on('head').hair('#8f8a90', 33, 46, -3, .9); const c = ['#6f7f8e', '#94805a', '#7a6a80']
       for (let i = 0; i < 9; i++) { const a = -1.2 + (i % 3) * 1.2, z = 16 - Math.floor(i / 3) * 20; s.add(new THREE.CylinderGeometry(9, 9, 22, 10), c[i % 3], Math.sin(a) * 27, 58 + Math.cos(a) * 20, z, Math.PI / 2, 0, 0) }
-      s.on('head', 0); for (const x of [-13, 13]) s.ring('#7a3aa8', 11, 2.4, x, 37, 31)
+      s.on('head', 0); for (const x of [-13, 13]) s.ring('#2a2430', 11, 2.4, x, 37, 31)
     },
   },
   presidente: {
-    look: { skin: '#eab894', top: '#4c5a78', topDark: '#36415a', legs: '#4c5a78', shoe: '#1b1a21', sleeve: 2, cuff: '#ffffff', scale: 1.05, broad: 1.12, arm: 14.5, brow: '#8d8d96' },
+    look: { skin: '#eab894', top: '#2c313e', topDark: '#1e222c', legs: '#2c313e', shoe: '#1b1a21', sleeve: 2, cuff: '#ffffff', scale: 1.05, broad: 1.12, arm: 14.5, brow: '#8d8d96' },
     dress: s => {
-      s.on('chest').ball('#4c5a78', 32, 0, 26, 8, 1.1, .9, .8).on('chest', 0).box('#ffffff', 22, 40, 4, 0, 66, 22, 2).box('#c8283c', 9, 44, 5, 0, 60, 25, 2)
+      s.on('chest').ball('#2c313e', 32, 0, 26, 8, 1.1, .9, .8).on('chest', 0).box('#ffffff', 22, 40, 4, 0, 66, 22, 2).box('#c8283c', 9, 44, 5, 0, 60, 25, 2)
       s.on('head').box('#b9b9c2', 64, 18, 40, 0, 30, -13, 8).on('head', 0).box('#b9b9c2', 30, 9, 7, 0, 19, 29, 3)
       for (const x of [-13.5, 13.5]) s.box('#22212a', 24, 3, 3, x, 46, 31, 1).box('#22212a', 24, 3, 3, x, 30, 31, 1)
     },
@@ -54,7 +56,7 @@ export interface PoseIn {
 }
 const INDEX = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<Bone, number>
 const I = new THREE.Matrix4(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), out = new THREE.Matrix4()
-const LEG = .62, ARM = .86, HEAD = 1.42, HIP = 90, TALL = .0066, RAD = Math.PI / 180
+const LEG = .92, ARM = 1, HEAD = 1.04, HIP = 131, TALL = .0063, RAD = Math.PI / 180
 const casts = new Map<Who, { geometry: THREE.BufferGeometry; tail: Tail; broad: number }>()
 const castOf = (who: Who) => {
   let c = casts.get(who)
@@ -75,6 +77,10 @@ export class Person {
   constructor(readonly who: Who, private steps: THREE.Texture, private ink: THREE.Material, shadow: boolean) {
     this.cast = castOf(who); this.skeleton = new THREE.Skeleton(BONES.map(() => new THREE.Bone())); this.skeleton.update = () => {}; this.skeleton.computeBoneTexture()
     this.toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.steps })
+    // Rim of street light: sodium on one side, cold sky on the other. It lifts dark clothes off a dark street.
+    this.toon.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float edge = smoothstep(.42, .7, 1. - abs(normal.z));
+outgoingLight += (vec3(.32, .5, .8) * smoothstep(.1, .6, -normal.x) + vec3(1., .5, .2) * smoothstep(.1, .6, normal.x) + vec3(.3, .32, .42) * smoothstep(.3, .8, normal.y)) * edge * .75;
+#include <opaque_fragment>`) }; this.toon.customProgramCacheKey = () => 'bafle-person'
     this.meshes = [this.ink, this.toon].map(m => { const mesh = new THREE.SkinnedMesh(this.cast.geometry, m); mesh.bind(this.skeleton, I); mesh.frustumCulled = false; this.group.add(mesh); return mesh })
     this.meshes[1].castShadow = shadow
   }
@@ -87,27 +93,27 @@ export class Person {
   pose(p: PoseIn, dt: number): THREE.Matrix4 {
     const b = this.blend, k = 1 - Math.exp(-18 * dt), air = p.ground ? 0 : 1, dance = p.act === 'dance' && p.ground
     b.crouch += (p.crouch - b.crouch) * k; b.air += (air - b.air) * k; b.lean += ((p.pace > .1 && p.act !== 'dance' ? 13 : 3) - b.lean) * k
-    const s = p.stride * 2.5, run = Math.min(1, p.pace) * (1 - b.air), beat = p.time * Math.PI * 2 * 1.05 + p.style, bop = Math.abs(Math.sin(beat))
+    const s = p.stride * 2, run = Math.min(1, p.pace) * (1 - b.air), beat = p.time * Math.PI * 2 * 1.05 + p.style, bop = Math.abs(Math.sin(beat))
     const sit = p.act === 'tied', idle = Math.sin(p.time * 3.2 + p.style) * 1.6 * (1 - run)
-    let hy = HIP - b.crouch * 40 + idle + Math.abs(Math.cos(s)) * 9 * run - (dance ? (1 - bop) * 16 : 0) - (sit ? 42 : 0) + b.air * 5, hx = -b.crouch * 6
+    let hy = HIP - b.crouch * 86 + idle + Math.abs(Math.cos(s)) * 9 * run - (dance ? (1 - bop) * 16 : 0) - (sit ? 60 : 0) + b.air * 5, hx = -b.crouch * 14
     if (dance) hx += Math.sin(beat) * 9
     // Feet: run cycle on the ground, tucked in the air, one knee down when crouching.
     const foot = (o: number): V => {
-      const a = s + o * Math.PI, rest: V = [o ? -21 : 21, 0, o ? 17 : -17], go: V = [Math.cos(a) * 50, Math.max(0, -Math.sin(a)) * 36, o ? 13 : -13]
+      const a = s + o * Math.PI, rest: V = [o ? -21 : 21, 0, o ? 17 : -17], go: V = [Math.cos(a) * 68, Math.max(0, -Math.sin(a)) * 52, o ? 13 : -13]
       const f: V = [0, 1, 2].map(i => rest[i] + (go[i] - rest[i]) * run) as V, up = p.vy > 0 ? 1 : .55
-      f[0] += (o ? -26 : 34) * b.air * up; f[1] += (o ? 26 : 52) * b.air * up; f[0] += (o ? -20 : 15) * b.crouch
-      if (dance) { f[0] = o ? -26 : 26; f[1] = Math.max(0, Math.sin(beat + o * Math.PI)) * 22 } if (sit) return [46, 0, o ? 15 : -15]
+      f[0] += (o ? -26 : 34) * b.air * up; f[1] += (o ? 34 : 76) * b.air * up; f[0] += (o ? -34 : 30) * b.crouch
+      if (dance) { f[0] = o ? -26 : 26; f[1] = Math.max(0, Math.sin(beat + o * Math.PI)) * 22 } if (sit) return [64, 0, o ? 15 : -15]
       return f
     }
     if (p.act === 'down') hy = 26
     const spin = p.spin ?? 0
     this.root.makeScale(p.face * TALL, TALL, TALL).setPosition(p.x, p.y, p.z)
-    if (spin) this.root.multiply(new THREE.Matrix4().makeTranslation(0, 90, 0)).multiply(new THREE.Matrix4().makeRotationZ(spin)).multiply(new THREE.Matrix4().makeTranslation(0, -90, 0))
+    if (spin) this.root.multiply(new THREE.Matrix4().makeTranslation(0, 130, 0)).multiply(new THREE.Matrix4().makeRotationZ(spin)).multiply(new THREE.Matrix4().makeTranslation(0, -130, 0))
     if (p.act === 'down') this.root.multiply(new THREE.Matrix4().makeRotationZ(1.35)).multiply(new THREE.Matrix4().makeTranslation(20, 0, 0))
     for (const m of this.meshes) m.scale.x = p.face
-    const yaw = (dance || p.act === 'cheer' ? 12 + Math.sin(beat / 2) * 26 : sit ? 34 : p.act === 'walk' ? 44 : 56) * RAD, lean = -(b.lean * (dance ? 0 : 1) + b.crouch * 12) * RAD
-    const chest = new THREE.Matrix4().makeRotationZ(lean + (dance ? Math.sin(beat) * .13 : 0)).multiply(new THREE.Matrix4().makeRotationY(yaw)).scale(new THREE.Vector3(.94, .78, .94)).setPosition(hx, hy + 8, 0)
-    this.set('chest', chest); this.set('hips', new THREE.Matrix4().makeRotationZ(lean * .3).multiply(new THREE.Matrix4().makeRotationY(yaw * .8)).scale(new THREE.Vector3(.95, .85, .95)).setPosition(hx, hy, 0))
+    const yaw = (dance || p.act === 'cheer' ? 12 + Math.sin(beat / 2) * 26 : sit ? 34 : p.act === 'walk' ? 44 : 56) * RAD, lean = -(b.lean * (dance ? 0 : 1) + b.crouch * 22) * RAD
+    const chest = new THREE.Matrix4().makeRotationZ(lean + (dance ? Math.sin(beat) * .13 : 0)).multiply(new THREE.Matrix4().makeRotationY(yaw)).scale(new THREE.Vector3(.96, .95, .96)).setPosition(hx, hy + 8, 0)
+    this.set('chest', chest); this.set('hips', new THREE.Matrix4().makeRotationZ(lean * .3).multiply(new THREE.Matrix4().makeRotationY(yaw * .8)).scale(new THREE.Vector3(.97, 1, .97)).setPosition(hx, hy, 0))
     const neck = new THREE.Vector3(0, SIZE.neck, 0).applyMatrix4(chest), look = p.act === 'gun' ? p.aim : 0
     const head = new THREE.Matrix4().makeRotationZ(lean * .3 + look * .32 + (dance ? Math.sin(beat) * -.18 : 0)).multiply(new THREE.Matrix4().makeRotationY(yaw * (dance ? .6 : .86))).scale(new THREE.Vector3(HEAD, HEAD * (1 + p.recoil * .03), HEAD)).setPosition(neck.x + 2, neck.y - 3, 0)
     this.set('head', head)
@@ -115,7 +121,7 @@ export class Person {
     this.set('eyes', new THREE.Matrix4().multiplyMatrices(head, new THREE.Matrix4().makeScale(1, blink, 1).setPosition(0, 36.5, 27))); this.set('mouth', new THREE.Matrix4().multiplyMatrices(head, new THREE.Matrix4().makeScale(1, shout, 1).setPosition(0, 12.5, 28.6)))
 
     // Hands: on the weapon, or doing whatever the act says.
-    const sy = hy + 48, ca = Math.cos(p.aim), sa = Math.sin(p.aim), grip: V = [hx + 14 + ca * (26 - p.recoil * 11), sy + sa * (28 - p.recoil * 9) - 6 * ca, 24]
+    const sy = hy + 60, ca = Math.cos(p.aim), sa = Math.sin(p.aim), grip: V = [hx + 14 + ca * (26 - p.recoil * 11), sy + sa * (28 - p.recoil * 9) - 6 * ca, 24]
     let a: V = [grip[0] + ca * 24, grip[1] + sa * 24 - 4, 10], c: V = [grip[0] - ca * 6, grip[1] - sa * 6 - 8, 34]
     const w = Math.sin(s) * 34 * run
     if (p.act === 'walk' || p.act === 'throw') { a = [18 + w, hy + 8 + Math.abs(w) * .3, -26]; c = [14 - w, hy + 8 + Math.abs(w) * .3, 34]; if (p.swing > 0) { const t = p.swing; c = t < .75 ? [-34, hy + 108 + t * 12, 42] : [66, hy + 70, 30] } }
@@ -136,8 +142,8 @@ export class Person {
       this.set(`foot${side}`, new THREE.Matrix4().makeRotationZ(-toes).multiply(new THREE.Matrix4().makeRotationY(68 * RAD)).scale(new THREE.Vector3(1.05, 1, 1.05)).setPosition(...leg.end))
     }
     if (this.cast.tail !== 'none') {
-      const cape = this.cast.tail === 'cape', size = SIZE.tail * .62; let from = new THREE.Vector3(0, cape ? 78 : 50, cape ? -25 : -30).applyMatrix4(cape ? chest : head).toArray() as V
-      for (let i = 0; i < 3; i++) { const t = Math.max(-.4, Math.min(1.5, .22 + run * .75 + i * .06 - p.vy * .05 + Math.sin(p.time * 5 - i) * .07)), to: V = [from[0] - Math.sin(t) * size, from[1] - Math.cos(t) * size, from[2] - Math.sin(t) * 7]; this.limb(`tail${i as 0 | 1 | 2}`, from, to, [1, .01, .45], .8, .62); from = to }
+      const cape = this.cast.tail === 'cape', size = SIZE.tail * .9; let from = new THREE.Vector3(0, cape ? 78 : 50, cape ? -25 : -30).applyMatrix4(cape ? chest : head).toArray() as V
+      for (let i = 0; i < 3; i++) { const t = Math.max(-.4, Math.min(1.5, .22 + run * .75 + i * .06 - p.vy * .05 + Math.sin(p.time * 5 - i) * .07)), to: V = [from[0] - Math.sin(t) * size, from[1] - Math.cos(t) * size, from[2] - Math.sin(t) * 7]; this.limb(`tail${i as 0 | 1 | 2}`, from, to, [1, .01, .45], .9, .9); from = to }
     }
     this.skeleton.boneTexture!.needsUpdate = true
     this.toon.emissive.setScalar(p.flash > 0 ? .75 : 0)

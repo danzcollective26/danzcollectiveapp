@@ -13,7 +13,7 @@ import './bafle.css'
  * mission, playable. Local practice: the record stays in this browser and gives no DANZPOINTS.
  * It can be mounted anywhere (the library or an arcade machine): it takes the whole screen and calls `onBack`.
  */
-const SAVE = 'danz-bafle-v1', ART = '/arcade/bafle/calle-provisional-v1.webp'
+const SAVE = 'danz-bafle-v1', ART = '/arcade/bafle/calle-provisional-v2.webp'
 type Save = { best: number; medal: string; hero: HeroId; look: LookId; music: boolean }
 const FRESH: Save = { best: 0, medal: '', hero: 'chicharro', look: '3d', music: true }
 const load = (): Save => { try { return { ...FRESH, ...JSON.parse(localStorage.getItem(SAVE) ?? '{}') as Partial<Save> } } catch { return FRESH } }
@@ -122,7 +122,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   const centre = () => { pad.current = { x: 0, up: false, down: false }; setKnob({ x: 0, y: 0 }) }
   const button = (name: 'jump' | 'fire' | 'ball') => ({ onPointerDown: (e: PointerEvent) => { hold(e); if (paused) return; held.current[name] = true; if (name !== 'fire') tap.current[name] = true }, onPointerUp: () => { held.current[name] = false }, onPointerCancel: () => { held.current[name] = false }, onLostPointerCapture: () => { held.current[name] = false }, onContextMenu: (e: React.MouseEvent) => e.preventDefault() })
 
-  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" eyebrow="ARCADANZ · EN PRUEBAS" art={ART} accent="#ffd23f" modeName="MISIÓN 1 · LA CALLE" image={ART}
+  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" eyebrow="ARCADANZ · EN PRUEBAS" art={ART} accent="#ff9a3c" modeName="MISIÓN 1 · LA CALLE" image={ART}
     summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${save.look === 'pixel' ? 'PÍXEL' : '3D'}${save.best ? ` · RÉCORD ${num(save.best)}` : ''}`}
     notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} action={{ label: 'A LA CALLE', hint: 'Práctica local, sin DANZPOINTS', onClick: () => void start() }}
     settings={<div className="bafle-settings">

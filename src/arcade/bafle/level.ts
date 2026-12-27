@@ -29,12 +29,12 @@ export const STREET: Level = {
   ],
   spawns: [
     { at: 11, kind: 'vecino', x: 13 }, { at: 14, kind: 'vecino', x: 17 }, { at: 19, kind: 'escoba', x: 22 },
-    { at: 23, kind: 'vecino', x: 26 }, { at: 24, kind: 'vecino', x: 27.5 }, { at: 29, kind: 'dron', x: 33, y: 4.6 },
-    { at: 34, kind: 'senora', x: 37.5, y: 2.4 }, { at: 35, kind: 'escoba', x: 39 }, { at: 40, kind: 'senora', x: 44, y: 2.4 }, { at: 41, kind: 'vecino', x: 45 },
+    { at: 24, kind: 'vecino', x: 28 }, { at: 29, kind: 'dron', x: 34, y: 4.6 },
+    { at: 34, kind: 'senora', x: 37.5, y: 2.4 }, { at: 38, kind: 'escoba', x: 43 },
     { at: 55, kind: 'presidente', x: 59 }, { at: 58, kind: 'senora', x: 63.5, y: 4.5 }, { at: 60, kind: 'vecino', x: 65 }, { at: 63, kind: 'dron', x: 68, y: 4.8 }, { at: 67, kind: 'presidente', x: 73 },
-    { at: 78, kind: 'vecino', x: 82 }, { at: 78.5, kind: 'escoba', x: 83 }, { at: 79, kind: 'vecino', x: 84 }, { at: 82, kind: 'megafono', x: 88 }, { at: 83, kind: 'senora', x: 87, y: 2.4 },
-    { at: 88, kind: 'dron', x: 93, y: 4.6 }, { at: 90, kind: 'presidente', x: 95 }, { at: 91, kind: 'escoba', x: 96 }, { at: 92, kind: 'escoba', x: 97.5 }, { at: 95, kind: 'megafono', x: 100 },
-    { at: 101, kind: 'vecino', x: 105 }, { at: 102, kind: 'senora', x: 107, y: 2.3 }, { at: 103, kind: 'dron', x: 108, y: 4.8 }, { at: 106, kind: 'presidente', x: 111 }, { at: 107, kind: 'vecino', x: 112 },
+    { at: 78, kind: 'vecino', x: 82 }, { at: 80, kind: 'escoba', x: 85 }, { at: 84, kind: 'megafono', x: 90 },
+    { at: 88, kind: 'dron', x: 94, y: 4.6 }, { at: 91, kind: 'presidente', x: 96 }, { at: 94, kind: 'escoba', x: 99.5 },
+    { at: 101, kind: 'vecino', x: 104 }, { at: 102, kind: 'senora', x: 108, y: 2.3 }, { at: 107, kind: 'presidente', x: 112 },
   ],
   captives: [
     { x: 25.5, y: 2.3, who: 'roncero', gift: 'corazon', line: 'Paz, hermano. Toma, una flor.' },
@@ -45,7 +45,7 @@ export const STREET: Level = {
   ],
   crates: [
     { x: 18.5, y: 0, kind: 'caja', gift: 'casete' }, { x: 32, y: 0, kind: 'contenedor' }, { x: 43, y: 0, kind: 'caja', gift: 'bolas' },
-    { x: 59, y: 2.3, kind: 'caja', gift: 'laser' }, { x: 86, y: 0, kind: 'contenedor' }, { x: 93, y: 0, kind: 'contenedor', gift: 'corazon' }, { x: 109, y: 0, kind: 'caja', gift: 'graves' },
+    { x: 59, y: 2.3, kind: 'caja', gift: 'laser' }, { x: 93, y: 0, kind: 'contenedor', gift: 'corazon' }, { x: 109, y: 0, kind: 'caja', gift: 'graves' },
     { x: 117.5, y: 0, kind: 'caja', gift: 'corazon' },
   ],
   ambushes: [

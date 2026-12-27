@@ -1793,3 +1793,5 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Implementado como propuesta jugable**: misión 1 (LA CALLE DEL CLUB) con 4 protagonistas, 6 enemigos, 4 armas, rescates, LA FURGO y LA BARREDORA; dos aspectos, 3D y píxel. Detalle en `docs/OPERACION_BAFLE.md`. Se abre desde `/test`; no está en la biblioteca.
 - **Sin probar**: móvil físico, fluidez, sonido de oído y dificultad con personas.
 - **Siguiente**: que el propietario lo pruebe y decida aspecto, nombre, portada y misiones.
+
+**27/12, tras probarlo el propietario:** «Estética más adultos» y «es apelotón de cosas, pero va bien». Hecho: calle de noche, colores sucios, cuerpos con proporción adulta, mandos sobrios, enemigos con distancia entre sí y calle despejada. Pendiente de su visto bueno.
