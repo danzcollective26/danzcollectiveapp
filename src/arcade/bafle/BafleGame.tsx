@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import ArcadeLobby from '../ArcadeLobby'
+import { useBackStep } from '../backStep'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { pulse } from '../../feel/haptics'
 import { createAudio, type BafleAudio } from './audio'
@@ -128,6 +129,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     setRun(r => r + 1); setPlaying(true); say(`MISIÓN ${LEVELS.indexOf(level) + 1}`, level.brief, '', 2200)
   }
   const leave = () => { setPlaying(false); pause(false); audio.current?.hush(true) }
+  useBackStep(playing, () => { if (paused || game.current?.phase !== 'play') leave(); else pause(true) })
   const hold = (e: PointerEvent) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* Synthetic pointer. */ } }
   const steer = (e: PointerEvent) => {
     const r = stick.current?.getBoundingClientRect(); if (!r || paused) return
@@ -147,7 +149,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   const button = (name: 'jump' | 'fire' | 'ball') => { const off = () => { held.current[name] = false; if (name === 'fire') held.current.jump = false }; return ({ onPointerDown: (e: PointerEvent) => { hold(e); if (paused) return; held.current[name] = true; if (name !== 'fire') tap.current[name] = true }, onPointerMove: name === 'fire' ? slide : undefined, onPointerUp: off, onPointerCancel: off, onLostPointerCapture: off, onContextMenu: (e: React.MouseEvent) => e.preventDefault() }) }
 
   const best = save.mission === 'metro' ? save.best2 : save.best
-  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" eyebrow="ARCADANZ · EN PRUEBAS" art={SHOTS[save.mission]} accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as LevelId })}
+  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art={SHOTS[save.mission]} accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as LevelId })}
     modes={LEVELS.map((l, i) => ({ id: l.id, name: `${i + 1} · ${l.title}`, note: l.brief, image: SHOTS[l.id], badge: (i ? save.medal2 : save.medal) || undefined }))}
     summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${lookOf(save.look).name}${best ? ` · RÉCORD ${num(best)}` : ''}`}
     notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} action={{ label: 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => void start() }}
@@ -171,7 +173,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     </>}/>
 
   const g = game.current, h = hud
-  return <div ref={root} className={`bafle look-${save.look}`} role="application" aria-label="Operación Bafle" data-phase={h?.phase ?? 'play'} data-score={h?.score ?? 0}>
+  return <div ref={root} className={`bafle look-${save.look}`} role="application" aria-label="Operación Bafle" data-mission={g?.level.id} data-phase={h?.phase ?? 'play'} data-score={h?.score ?? 0}>
     <div className="bafle-stage" ref={host}>
       <div className="bafle-pops" ref={words} aria-hidden="true">{pops.map(p => <span key={p.id} className={`is-${p.kind}`} data-x={p.x} data-y={p.y} style={{ visibility: 'hidden' }}>{p.text}</span>)}</div>
       <header className="bafle-top">

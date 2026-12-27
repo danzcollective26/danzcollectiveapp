@@ -9,7 +9,7 @@ test('Kart opens from the library, drives, pauses and returns',async({page})=>{
   await page.getByRole('button',{name:/KARTS · 7 CIRCUITOS DANZPORTER/}).click()
   const game=page.getByRole('region',{name:'DANZPORTER',exact:true})
   await expect(game.locator('.kart-board')).toHaveAttribute('data-ready','true',{timeout:15000})
-  await game.getByRole('button',{name:'SALIR A PISTA',exact:true}).click()
+  await game.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
   await expect(game).toHaveAttribute('data-phase','playing',{timeout:8000})
   const initial=await game.getAttribute('data-p1')
   await page.keyboard.down('w')
@@ -27,7 +27,7 @@ test('Kart local duel exposes opposed, independent sticks and clears on rotation
   await page.setViewportSize({width:390,height:844})
   await page.goto('/test?seccion=arcade&juego=kart')
   await selectReel(page,'Modo de DANZPORTER','DUELO LOCAL')
-  await page.getByRole('button',{name:'SALIR A PISTA',exact:true}).click()
+  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
   await expect(page.locator('.kart-game')).toHaveAttribute('data-phase','playing',{timeout:8000})
   for(const p of [1,2]){
     const stick=page.getByRole('button',{name:`P${p} Joystick`,exact:true}),box=await stick.boundingBox()
@@ -74,7 +74,7 @@ test('Garage changes real parts and persists them across reloads',async({page})=
 })
 test('A pit request enters the real service lane and returns to the track',async({page})=>{
   await page.goto('/test?seccion=arcade&juego=kart')
-  await page.getByRole('button',{name:'SALIR A PISTA',exact:true}).click()
+  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
   const game=page.locator('.kart-game')
   await expect(game).toHaveAttribute('data-phase','playing',{timeout:8000})
   await page.getByRole('button',{name:'P1 Solicitar boxes',exact:true}).click()
@@ -85,7 +85,7 @@ test('A pit request enters the real service lane and returns to the track',async
 })
 test('The focused joystick delegates gas and brake to the racing keyboard',async({page})=>{
   await page.goto('/test?seccion=arcade&juego=kart')
-  await page.getByRole('button',{name:'SALIR A PISTA',exact:true}).click()
+  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
   await expect(page.locator('.kart-game')).toHaveAttribute('data-phase','playing',{timeout:8000})
   await page.getByRole('button',{name:'P1 Joystick',exact:true}).focus()
   await page.keyboard.down('w')
@@ -102,7 +102,7 @@ test('two-thumb gas and drift keep acceleration until the owning finger releases
   await page.addInitScript(() => localStorage.setItem('danzporter-preferences-v3',JSON.stringify({quality:'flat',autoThrottle:false,sound:false})))
   await page.goto('/test?seccion=arcade&juego=kart')
   await expect(page.locator('.kart-board')).toHaveAttribute('data-ready','true',{timeout:15000})
-  await page.getByRole('button',{name:'SALIR A PISTA',exact:true}).click()
+  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
   const game=page.locator('.kart-game')
   await expect(game).toHaveAttribute('data-phase','playing',{timeout:8000})
   const gas=(await page.getByRole('button',{name:'P1 Acelerar'}).boundingBox())!
@@ -132,7 +132,7 @@ test('two-thumb gas and drift keep acceleration until the owning finger releases
 
 test('The racing pedal stays engaged when keyboard releases but a touch-like pointer remains held',async({page})=>{
   await page.goto('/test?seccion=arcade&juego=kart')
-  await page.getByRole('button',{name:'SALIR A PISTA',exact:true}).click()
+  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
   const game=page.locator('.kart-game')
   await expect(game).toHaveAttribute('data-phase','playing',{timeout:8000})
   const gas=page.getByRole('button',{name:'P1 Acelerar',exact:true})

@@ -233,7 +233,7 @@ export function drawLights(ctx: CanvasRenderingContext2D, levels: Record<string,
     ctx.clip()
     const busy = working.has(zone.id)
     const pulse = busy ? 0.04 * Math.sin(now / 300) : 0
-    pool(ctx, c.x, c.y, 84, ZONE_LIGHT[zone.id] ?? "#ffffff", (0.1 + pulse + (busy ? 0.05 : 0)) * boost * 0.8)
+    pool(ctx, c.x, c.y, 84, ZONE_LIGHT[zone.id] ?? "#ffffff", (0.2 + pulse + (busy ? 0.05 : 0)) * boost * 0.8)
     for (const item of visibleFurni(zone, level)) {
       const lamp = LAMPS[item.kind]
       if (!lamp) continue
@@ -421,7 +421,7 @@ export class Particles {
 export function vignette(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const g = ctx.createRadialGradient(w / 2, h * 0.42, Math.min(w, h) * 0.35, w / 2, h * 0.42, Math.max(w, h) * 0.78)
   g.addColorStop(0, "rgba(0,0,0,0)")
-  g.addColorStop(1, "rgba(5,3,10,0.55)")
+  g.addColorStop(1, "rgba(5,3,10,0.32)")
   ctx.fillStyle = g
   ctx.fillRect(0, 0, w, h)
 }

@@ -102,7 +102,7 @@ export const MIKE: Part[] = [
 /** One foot, shared by everybody; the walk moves it. */
 export const FOOT: Part[] = [['box', '#ffffff', [.2, .15, .32], [0, .08, .04]]]
 
-const TONE: Record<DefenseType, string> = { altavoz: '#ff9d1f', luz: '#ff3fa8', barrera: '#25b8ff' }
+const TONE: Record<DefenseType, string> = { altavoz: '#ff9d1f', luz: '#ff3fa8', barrera: '#25b8ff', laser: '#39e6a0', taquilla: '#ff4f6b' }
 export const BRANCH_TONE: Record<DefenseBranch, string> = { a: LIME, b: '#5ff0ff' }
 const BODY = '#3a3357', DARK = '#17122a'
 
@@ -150,6 +150,30 @@ export function towerParts(type: DefenseType, level: DefenseLevel, branch?: Defe
     if (level >= 3) base.push(['cone', '#ff2f4e', [q + .4, .4, .55], [0, y + q + .4, -.1]])
     if (level === 4) base.push(...crown(y + q + .72))
     return { base, head, kind: 'beat', headY: 0 }
+  }
+  if (type === 'laser') {
+    // A moving head on its yoke: more barrels with the prism, a longer one with the roaming head.
+    base.push(['box', '#8d84b5', [.62, .16, .5], [0, .26, 0]], ['box', DARK, [.4, .08, .04], [0, .27, .26], [0, 0, 0], 0])
+    const xs = b !== 'a' ? [0] : level === 2 ? [0] : level === 3 ? [-.24, .24] : [-.36, 0, .36], w = b === 'a' ? .5 + (xs.length - 1) * .3 : .52, l = b === 'b' ? .66 + n * .16 : .56, light = b ? BRANCH_TONE[b] : '#ffffff'
+    for (const s of [-1, 1]) head.push(['box', '#c9d2dc', [.1, .62, .2], [s * (w / 2 + .12), .3, -.04]])
+    head.push(['box', tone, [w, .5, l], [0, .42, -.04]], ['box', DARK, [w - .12, .06, l - .14], [0, .68, -.04], [0, 0, 0], 0])
+    for (const x of xs) head.push(['rod', DARK, [.19, .2, .19], [x, .42, l / 2 + .04], [H, 0, 0], .05], ['ball', light, [.14, .14, .08], [x, .42, l / 2 + .15], [0, 0, 0], 0])
+    if (b === 'a') head.push(['cone', LIME, [.2 + n * .03, .34, .2 + n * .03], [0, .88, -.1], [0, 0, 0], .04])
+    if (b === 'b') head.push(['torus', '#5ff0ff', [.3, .3, .5], [0, .42, l / 2 - .08], [0, 0, 0], .03])
+    if (level === 4) head.push(...crown(b === 'a' ? 1.16 : .82))
+    return { base, head, kind: 'aim', headY: .34 }
+  }
+  if (type === 'taquilla') {
+    // A striped ticket booth: a coin over it when it sells more, a crossed-out card when it keeps the black list.
+    const w = .92 + n * .06, h = .62
+    base.push(['box', tone, [w, h, .62], [0, .16 + h / 2, -.04]], ['box', '#fff2d2', [w + .1, .1, .74], [0, .16 + h * .5, .02]], ['box', DARK, [w - .22, .34, .06], [0, .16 + h + .16, .1], [0, 0, 0], 0], ['box', '#ffd9a0', [w - .3, .26, .04], [0, .16 + h + .16, .13], [0, 0, 0], 0])
+    for (const s of [-1, 1]) base.push(['box', '#fff2d2', [.1, .5, .5], [s * (w / 2 - .06), .16 + h + .2, -.06]])
+    base.push(['ball', '#e8a873', [.13, .14, .1], [0, .16 + h + .14, .18], [0, 0, 0], 0], ['half', '#5b2bc4', [.15, .13, .12], [0, .16 + h + .19, .17], [0, 0, 0], 0])
+    const strips = 5; for (let i = 0; i < strips; i++) base.push(['box', i % 2 ? '#ffffff' : tone, [w * 1.16 / strips, .14, .7], [(i - 2) * w * 1.16 / strips, 1.4, -.12], [.3, 0, 0], .05])
+    if (b === 'b') head.push(['box', INK, [.5, .4, .08], [0, 1.68, 0]], ['box', '#ff3b5c', [.44, .09, .04], [0, 1.68, .06], [0, 0, .7], 0], ['box', '#ff3b5c', [.44, .09, .04], [0, 1.68, .06], [0, 0, -.7], 0])
+    else for (let i = 0; i < Math.max(1, level === 4 ? 3 : n + 1); i++) head.push(['rod', GOLD, [.2, .1, .2], [(i - (Math.max(1, level === 4 ? 3 : n + 1) - 1) / 2) * .36, 1.66, 0], [H, 0, 0]], ['rod', '#fff2a8', [.12, .11, .12], [(i - (Math.max(1, level === 4 ? 3 : n + 1) - 1) / 2) * .36, 1.66, .01], [H, 0, 0], 0])
+    if (level === 4) base.push(...crown(1.96))
+    return { base, head, kind: 'hum', headY: 0 }
   }
   if (!b) base.push(...amp(0, .16, -.02, .76, .74, tone), ...fence(.68, .38, '#c9d2dc', 5))
   else if (b === 'a') {

@@ -371,7 +371,7 @@ export class StudioController {
     const zone = traveling || !this.currentZone ? null : zoneById(this.currentZone)
     if (!zone) return snapK(Math.max(2, base - Math.max(1, Math.round(dpr / 2))))
     // con aire alrededor: la sala entera, sus paredes y un poco de las vecinas (veladas)
-    const fit = Math.min((cssW * 0.72) / ((zone.w + zone.d) * 16), (cssH * 0.6) / ((zone.w + zone.d) * 8 + 72))
+    const fit = Math.min((cssW * 0.88) / ((zone.w + zone.d) * 16), (cssH * 0.6) / ((zone.w + zone.d) * 8 + 72))
     return snapK(Math.max(base, Math.min(Math.round(2.2 * dpr), Math.round(fit * dpr))))
   }
 
@@ -727,7 +727,7 @@ export class StudioController {
     if (this.night > 0) {
       ctx.save()
       ctx.globalCompositeOperation = "multiply"
-      ctx.globalAlpha = 0.55 * this.night
+      ctx.globalAlpha = 0.42 * this.night
       ctx.fillStyle = "#3d4a86"
       ctx.fillRect(-WORLD_W, -WORLD_H, WORLD_W * 3, WORLD_H * 3)
       ctx.restore()
@@ -747,7 +747,7 @@ export class StudioController {
       ctx.moveTo(pts[0]!.x, pts[0]!.y)
       for (const q of pts.slice(1)) ctx.lineTo(q.x, q.y)
       ctx.closePath()
-      ctx.globalAlpha = 0.45 * this.veil
+      ctx.globalAlpha = 0.28 * this.veil
       ctx.fillStyle = "#0b0812"
       ctx.fill("evenodd")
       ctx.restore()

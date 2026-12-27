@@ -32,7 +32,7 @@ test('LA FUGA is the first choice, fills the screen and pauses, resumes and leav
   await page.waitForTimeout(300); expect(await clock()).toBe(stopped)
   await pause.getByRole('button', { name: 'SEGUIR', exact: true }).click(); await expect(pause).toHaveCount(0)
   await expect.poll(clock).toBeGreaterThan(stopped)
-  await page.keyboard.press('Escape'); await pause.getByRole('button', { name: 'SALIR', exact: true }).click()
+  await page.keyboard.press('Escape'); await pause.getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
   await expect(fuga(page)).toHaveCount(0); await expect(page.getByRole('button', { name: 'JUGAR AHORA', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ', exact: true }).click()
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible(); expect(errors).toEqual([])
@@ -70,7 +70,7 @@ test('turning the phone keeps the room, pauses it and everything still fits', as
   await page.setViewportSize({ width: 844, height: 390 })
   await expect(page.getByRole('dialog', { name: 'Pausa', exact: true })).toBeVisible()
   expect(await page.evaluate(() => { const g = (window as unknown as Hook).__jackFuga.game; return [g.w, g.h] })).toEqual([21, 13])
-  for (const name of ['SEGUIR', 'SALIR']) { const b = (await page.getByRole('button', { name, exact: true }).boundingBox())!; expect(b.y).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeLessThanOrEqual(390) }
+  for (const name of ['SEGUIR', 'SALIR AL MENÚ']) { const b = (await page.getByRole('button', { name, exact: true }).boundingBox())!; expect(b.y).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeLessThanOrEqual(390) }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 

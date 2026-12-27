@@ -52,7 +52,7 @@ Los bafles van en el primer tren: vestíbulo, andén de la estación SILENCIO, v
 - **Trampas nuevas:** vapor del suelo, vagoneta en las vías (súbete a algo; también se lleva a los vecinos) y, en el techo del
   tren, señales (agáchate) y tubos (salta). Todo lo que cruza avisa antes con texto, franja y sonido.
 - **Jefa, LA TUNELADORA:** taladro por el suelo, corriente en suelo o pasarelas, derrumbe marcado y megafonía. Tras el taladro se queda calada.
-- Récord y medalla por misión. Se elige en «Cambiar» o al terminar la primera.
+- Récord y medalla por misión. Las dos misiones están a la vista en el menú común; el atrás del móvil pausa y luego vuelve al menú.
 
 Propuesto, sin hacer: misión 3 (la junta, en el garaje) y misión 4 (la azotea).
 

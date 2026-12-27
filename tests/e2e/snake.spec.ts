@@ -14,7 +14,7 @@ async function finishIntro(page: Page) {
 }
 async function playSnake(page: Page) {
   const launch = page.locator('.arcade-console-menu')
-  if (await launch.isVisible()) await launch.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
+  if (await launch.isVisible()) { await menuTab(page,'JUGAR'); await launch.getByRole('button',{name:'JUGAR AHORA',exact:true}).click() }
   else await page.locator('.game-actions').getByRole('button',{name:/^JUGAR/}).click()
 }
 const headIndex = (page: Page) => page.locator('.game-board > .cell').evaluateAll(cells => cells.findIndex(cell => cell.classList.contains('head')))

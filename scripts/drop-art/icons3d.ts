@@ -18,7 +18,7 @@ export function icons(size = 224) {
     out[name] = renderer.domElement.toDataURL('image/webp', .86); scene.remove(object)
   }
   for (const type of Object.keys(CROWD) as EnemyType[]) { const m = build([...CROWD[type].parts, ...(CROWD[type].step ? [-1, 1].map(s => ['box', CROWD[type].shoe, [.2, .15, .32], [s * .17, .08, .04]] as const) : [])] as Parameters<typeof build>[0]), g = new THREE.Group(); g.add(new THREE.Mesh(m.body, paint.body), new THREE.Mesh(m.edge, paint.edge)); g.rotation.y = type === 'patinetero' ? .7 : .25; shot(type, g, .32) }
-  for (const type of ['altavoz', 'luz', 'barrera'] as DefenseType[]) for (const [level, branch] of [[1, undefined], ...[2, 3, 4].flatMap(l => [[l, 'a'], [l, 'b']])] as [DefenseLevel, DefenseBranch | undefined][]) {
+  for (const type of ['altavoz', 'luz', 'barrera', 'laser', 'taquilla'] as DefenseType[]) for (const [level, branch] of [[1, undefined], ...[2, 3, 4].flatMap(l => [[l, 'a'], [l, 'b']])] as [DefenseLevel, DefenseBranch | undefined][]) {
     const m = buildTower(type, level, branch), g = new THREE.Group(), head = new THREE.Group(); head.position.y = m.headY; head.rotation.y = m.kind === 'aim' ? .55 : 0
     g.add(new THREE.Mesh(m.base.body, paint.body), new THREE.Mesh(m.base.edge, paint.edge), head); head.add(new THREE.Mesh(m.head.body, paint.body), new THREE.Mesh(m.head.edge, paint.edge)); shot(`${type}${branch ? `-${level}${branch}` : ''}`, g, .55)
   }

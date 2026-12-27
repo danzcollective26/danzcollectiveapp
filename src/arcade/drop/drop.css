@@ -230,3 +230,21 @@
 .drop-ticker{flex-direction:column;align-items:stretch;gap:2px}
 .drop-ticker .drop-message{text-align:center}
 .drop-preview{flex-wrap:wrap;row-gap:2px}
+/* Reach before building, who to shoot, and the two defenses that open with stars. */
+.drop-plan{stroke:#d9ff6b;fill:#d9ff6b1f}.drop-plan.is-short{stroke:#ff3b5c;fill:#ff3b5c1f}
+.drop-pad.is-plan .drop-pad-ring{stroke:#d9ff6b;stroke-dasharray:none;stroke-width:5;fill:#3c5218}
+.drop-ray{stroke:#39e6a0;stroke-width:7;stroke-linecap:round;opacity:.85;pointer-events:none}.drop-ray.is-a{stroke:#d9ff6b}.drop-ray.is-b{stroke:#2fd3e0}
+.drop-aim{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.drop-aim>span{grid-column:1/-1;font-size:12px;font-weight:850;color:#d6c8d2}
+.drop-game .drop-aim button{padding:0 2px;font-size:12px;letter-spacing:0}
+.drop-game .drop-aim button[aria-pressed=true]{background:#d9ff6b;border-color:#d9ff6b;color:#0d0b12}
+.drop-picker{grid-template-columns:repeat(5,minmax(0,1fr))}
+.drop-picker button,.is-3d .drop-picker button{flex-direction:column;justify-content:flex-start;gap:2px;padding:3px 2px 5px;text-align:center}
+.drop-picker button span{justify-items:center}
+.drop-picker button img{width:38px;height:38px;object-fit:contain}
+.drop-game .drop-picker button.is-locked{justify-content:center;border-style:dashed}
+.drop-picker button.is-locked img{filter:brightness(0) opacity(.55)}
+.drop-legend-traits li.is-locked img{filter:grayscale(1) brightness(.6)}
+.drop-opened{border-color:#d9ff6b}
+@media (orientation:landscape) and (min-width:900px) and (min-height:541px){.drop-picker{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.drop-sheet-preview img.is-whole{position:static;width:100%;height:100%;object-fit:contain}

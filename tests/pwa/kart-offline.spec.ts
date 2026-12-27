@@ -8,6 +8,6 @@ test('Kart artwork and engine remain reachable after the PWA is ready offline',a
   await context.setOffline(true)
   await page.goto('/test?seccion=arcade&juego=kart')
   await expect(page.locator('.kart-board')).toHaveAttribute('data-ready','true',{timeout:15000})
-  await page.getByRole('button',{name:'SALIR A PISTA',exact:true}).click()
+  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
   await expect(page.locator('.kart-game')).toHaveAttribute('data-phase','playing',{timeout:8000})
 })

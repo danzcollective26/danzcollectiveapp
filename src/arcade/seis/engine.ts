@@ -72,6 +72,11 @@ export type SeisState = {
   teams?: boolean
   /** Ronda encadenada: cards the current seat must take unless it answers with another Jack attack. */
   stack?: { count: number; skip: boolean }
+  /**
+   * Friendly table (practice, guided game or pasa el móvil): sharper rivals and a last call at 6:00.
+   * Ranked games and the daily challenge never set it: the server replays those with the original rules.
+   */
+  friendly?: boolean
 }
 /** casa is handled by the screen (series of rounds); the engine ignores it. */
 export type HouseRules = { chain?: boolean; barra?: boolean; basic?: boolean; swap?: boolean; casa?: boolean }
@@ -93,6 +98,22 @@ export function withRules(state: SeisState, rules: HouseRules) {
     })
   }
   return state
+}
+/** Friendly tables: laps before Yeppo announces the last call, and laps before the club shuts. */
+export const LAST_CALL_LAPS = 55
+export const CLOSING_LAPS = 60
+/** Hard friendly tables: how many cards fewer each rival is dealt. The lobby says so before you start. */
+export const HARD_HEAD_START = 1
+export function asFriendly(state: SeisState) {
+  state.friendly = true
+  if (state.level === 'dificil' && !state.names) for (const seat of state.players) if (seat.ai) state.deck.unshift(...seat.hand.splice(HAND_SIZE - HARD_HEAD_START))
+  return state
+}
+/** Laps left once the last call has been announced; null before that or on tables without closing time. */
+export function lapsToClose(state: SeisState) {
+  if (!state.friendly || state.phase === 'over') return null
+  const lap = Math.floor(state.step / state.players.length)
+  return lap < LAST_CALL_LAPS ? null : Math.max(1, CLOSING_LAPS - lap)
 }
 export type Step = { ok: true; state: SeisState } | { ok: false; error: string }
 
@@ -247,6 +268,63 @@ function score(state: SeisState, id: number, level: Level) {
   if (persona?.style === 'conservadora' && !card.special) value += 6
   return value
 }
+/** Friendly hard rival: imagined endings per candidate card, and how many table turns each one looks ahead. */
+const DREAMS = 40
+const DREAM_STEPS = 36
+/** Shuffles everything the current seat cannot see (deck and the other hands), so imagining never peeks. */
+function imagine(state: SeisState, seed: number): SeisState {
+  const draft: SeisState = {
+    ...state, rng: seed, level: 'normal', friendly: undefined, log: [], discard: [...state.discard], covers: [...state.covers], wish: [...state.wish], strobe: state.strobe.map(item => ({ ...item })),
+    stack: state.stack ? { ...state.stack } : undefined, players: state.players.map(seat => ({ ...seat, ai: true, hand: [...seat.hand] })), deck: [],
+  }
+  // Cards on show under the strobe light stay where everyone has seen them.
+  const shown = new Set(state.strobe.map(item => item.card))
+  const unseen = [...state.deck]
+  draft.players.forEach((seat, i) => { if (i !== state.current) unseen.push(...seat.hand.filter(id => !shown.has(id))) })
+  unseen.sort((a, b) => a - b)
+  for (let i = unseen.length - 1; i > 0; i -= 1) { const j = roll(draft, i + 1); const card = unseen[i]; unseen[i] = unseen[j]; unseen[j] = card }
+  draft.players.forEach((seat, i) => { if (i !== state.current) seat.hand = seat.hand.map(id => shown.has(id) ? id : unseen.pop()!) })
+  draft.deck = unseen
+  return draft
+}
+/** Every decision the hard rival weighs; phases with hidden or trivial choices keep the usual rule. */
+function options(state: SeisState): string[] {
+  const others = state.players.map((_, i) => i).filter(i => i !== state.current)
+  if (state.phase === 'play') { const legal = legalPlays(state); return legal.length ? legal.map(id => `p${id}`) : ['d'] }
+  if (state.phase === 'color') return COLORS.map((_, i) => `c${i}`)
+  if (state.phase === 'panas-who') return others.map(i => `a${i}`)
+  if (state.phase === 'panas-how') return ['m0', 'm1']
+  if (state.phase === 'resaca') return ['r0', 'r1']
+  if (state.phase === 'discard') return state.players[state.current].hand.map(id => `q${id}`)
+  if (state.phase === 'give') return ['g-', ...others.map(i => `g${i}`)]
+  if (state.phase === 'strobe') return state.strobe.map((_, i) => `l${i}`)
+  if (state.phase === 'yeppo') return ['e0', 'e1']
+  if (state.phase === 'boon') return ['b0', 'b1']
+  return []
+}
+/** Plays every option through the same imagined tables and keeps the one that goes out first most often. */
+function sharpChoice(state: SeisState) {
+  const list = options(state)
+  if (list.length < 2) return list[0] ?? null
+  const me = state.current
+  const totals = list.map(() => 0)
+  for (let dream = 0; dream < DREAMS; dream += 1) {
+    const seed = 1 + roll(state, 2147483000)
+    list.forEach((option, index) => {
+      const table = imagine(state, seed)
+      let action = option
+      const until = table.step + DREAM_STEPS
+      for (let guard = 0; guard < 160 && table.phase !== 'over' && table.step < until; guard += 1) {
+        if (dispatch(table, action)) break
+        if ((table.phase as Phase) !== 'over') action = aiAction(table)
+      }
+      const mine = table.players[me].hand.length
+      const lowest = Math.min(...table.players.filter((_, i) => i !== me).map(seat => seat.hand.length))
+      totals[index] += table.phase === 'over' ? (table.winner === me ? 100 : -100 / (table.players.length - 1)) : Math.max(-60, Math.min(60, (lowest - mine) * 12))
+    })
+  }
+  return list[totals.reduce((best, value, index) => value > totals[best] ? index : best, 0)]
+}
 function bestIndex(ids: number[]) {
   return ids.reduce((best, id, index) => {
     const better = baseValue(id) > baseValue(ids[best]) || (baseValue(id) === baseValue(ids[best]) && id < ids[best])
@@ -293,9 +371,12 @@ export function aiAction(state: SeisState) {
   const blind = state.players[state.current].blind
   const level: Level = blind ? 'facil' : state.level
   const easy = level === 'facil'
+  if (level === 'dificil' && state.friendly) { const chosen = sharpChoice(state); if (chosen) return chosen }
   if (state.phase === 'play') {
     const legal = legalPlays(state)
     if (!legal.length) return 'd'
+    // Friendly easy rivals miss a playable card three times in twenty and draw instead.
+    if (easy && !blind && state.friendly && roll(state, 20) < 3) return 'd'
     if (easy) return `p${legal[roll(state, legal.length)]}`
     // The chaotic rival plays a random legal card three times in ten.
     if (personaOf(state.current)?.style === 'caotica' && roll(state, 10) < 3) return `p${legal[roll(state, legal.length)]}`
@@ -370,6 +451,12 @@ function claim(state: SeisState) {
   return true
 }
 function cap(state: SeisState) {
+  if (state.friendly) {
+    const seats = state.players.length
+    if (state.step === LAST_CALL_LAPS * seats) say(state, `SON LAS 5:55. Última ronda: quedan ${CLOSING_LAPS - LAST_CALL_LAPS} vueltas y gana quien menos cartas tenga.`)
+    if (state.step >= CLOSING_LAPS * seats) { fewestCards(state, '¡LAS 6:00, SE CIERRA!'); return true }
+    return false
+  }
   if (state.step < MAX_STEP) return false
   let winner = 0
   for (let i = 1; i < state.players.length; i += 1) if (state.players[i].hand.length < state.players[winner].hand.length) winner = i
@@ -865,6 +952,11 @@ export const QUICK_MS = 180_000
 export function timeUp(previous: SeisState): SeisState {
   if (previous.phase === 'over') return previous
   const state: SeisState = structuredClone(previous)
+  fewestCards(state, '¡TIEMPO!')
+  return state
+}
+/** Ends the table: fewest cards wins and ties go to the lowest hand value. */
+function fewestCards(state: SeisState, call: string) {
   const value = (seat: number) => state.players[seat].hand.reduce((sum, id) => sum + baseValue(id), 0)
   const order = state.players.map((_, i) => i).sort((a, b) => state.players[a].hand.length - state.players[b].hand.length || value(a) - value(b) || a - b)
   state.winner = order[0]; state.perfect = false; state.phase = 'over'
@@ -872,9 +964,8 @@ export function timeUp(previous: SeisState): SeisState {
     const total = (pair: number) => state.players[pair].hand.length + state.players[pair + 2].hand.length
     const pair = total(0) < total(1) || (total(0) === total(1) && value(0) + value(2) <= value(1) + value(3)) ? 0 : 1
     state.winner = order.find(seat => seat % 2 === pair) ?? pair
-    say(state, `¡TIEMPO! La pareja ${pairName(state, pair)} arrastra menos cartas y gana.`)
-    return state
+    say(state, `${call} La pareja ${pairName(state, pair)} arrastra menos cartas y gana.`)
+    return
   }
-  say(state, state.winner === 0 && !state.names ? '¡TIEMPO! Te quedas con menos cartas: ganas la partida rápida.' : `¡TIEMPO! ${nameOf(state, state.winner)} se queda con menos cartas.`)
-  return state
+  say(state, state.winner === 0 && !state.names ? `${call} Te quedas con menos cartas: ganas la partida.` : `${call} ${nameOf(state, state.winner)} se queda con menos cartas.`)
 }

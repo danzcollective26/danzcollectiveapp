@@ -1,3 +1,4 @@
+import { useBackStep } from '../backStep'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { readGroovePreferences } from '../groovePreferences'
@@ -120,6 +121,7 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
   }, [])
 
   const pause = useCallback(() => { finger.current = null; if (game.current.phase !== 'over' && game.current.phase !== 'win') setPaused(true) }, [])
+  useBackStep(true, () => { if (paused || ['over', 'win'].includes(game.current.phase)) onExit(); else pause() })
   const resume = () => { requestArcadeFullscreen(); audio.current?.unlock(); audio.current?.play(); setPaused(false) }
   useEffect(() => { if (paused) audio.current?.stop() }, [paused])
   useEffect(() => {
@@ -180,7 +182,7 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
       <h2>EN PAUSA</h2><p>Sala {hud.room + 1} de {ROOMS.length} · {ROOMS[hud.room].name}</p>
       <button autoFocus type="button" className="noche-main" onClick={resume}>SEGUIR</button>
       <button type="button" aria-pressed={!muted} onClick={toggleMute}>SONIDO {muted ? 'OFF' : 'ON'}</button>
-      <div className="noche-pair"><button type="button" onClick={() => restart()}>REINICIAR</button><button type="button" onClick={onExit}>SALIR</button></div>
+      <div className="noche-pair"><button type="button" onClick={() => restart()}>REINICIAR</button><button type="button" onClick={onExit}>SALIR AL MENÚ</button></div>
     </div></div>}
     {over && <div className="noche-veil"><div className="noche-card" role="dialog" aria-modal="true" aria-label="Fin de la noche">
       <h2>{won ? 'SE ACABÓ EL BUCLE' : 'TE HAN ECHADO'}</h2><strong className="noche-total">{g.score.toLocaleString('es-ES')}</strong>
@@ -189,7 +191,7 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
       <dl><div><dt>Rotos</dt><dd>{g.stats.broken}</dd></div><div><dt>Racha</dt><dd>{g.stats.bestCombo}</dd></div><div><dt>Puntería</dt><dd>{g.stats.shots ? Math.round(g.stats.hits / g.stats.shots * 100) : 0}%</dd></div></dl>
       {favourite && <p>Tu arma: {WEAPONS[favourite[0]].name}</p>}
       <button autoFocus type="button" className="noche-main" onClick={() => restart(won ? 0 : g.room)}>{won ? 'OTRA NOCHE' : g.room ? `REINTENTAR LA SALA ${g.room + 1}` : 'OTRA VEZ'}</button>
-      <div className="noche-pair">{!won && g.room > 0 && <button type="button" onClick={() => restart(0)}>DESDE LA PUERTA</button>}<button type="button" onClick={onExit}>SALIR</button></div>
+      <div className="noche-pair">{!won && g.room > 0 && <button type="button" onClick={() => restart(0)}>DESDE LA PUERTA</button>}<button type="button" onClick={onExit}>SALIR AL MENÚ</button></div>
     </div></div>}
   </section>
 }

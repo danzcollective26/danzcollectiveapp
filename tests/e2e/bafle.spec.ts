@@ -21,11 +21,15 @@ test('OPERACIÓN BAFLE: del menú a la calle, con mandos táctiles, pausa y sali
 test('OPERACIÓN BAFLE: la misión del metro se elige en el menú y arranca', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.goto('/?seccion=arcade&juego=operacion-bafle')
-  const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await lobby.locator('.lobby-mode').click()
-  await lobby.getByRole('button', { name: /2 · EL METRO/ }).click(); await lobby.locator('.lobby-play').click()
+  const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await lobby.getByRole('button', { name: /2 · EL METRO/ }).click()
+  await lobby.getByRole('button', { name: 'JUGAR AHORA' }).click()
   const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible()
-  await expect(game.getByText('Los bafles van en el primer tren')).toBeVisible()
+  await expect(game).toHaveAttribute('data-mission', 'metro')
   await page.keyboard.down('ArrowRight'); await page.keyboard.down('j')
   await expect.poll(async () => Number(await game.getAttribute('data-score')), { timeout: 20_000 }).toBeGreaterThan(0)
+  // The phone's Back pauses first, then returns to the game's menu.
+  await page.keyboard.up('ArrowRight'); await page.keyboard.up('j')
+  await page.goBack(); await expect(page.getByRole('dialog', { name: 'Pausa' })).toBeVisible()
+  await page.goBack(); await expect(lobby).toBeVisible()
   expect(errors).toEqual([])
 })

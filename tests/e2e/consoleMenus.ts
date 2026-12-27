@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-// Lobby menus (Groove Ninja) keep every mode and setting in one "Modo y ajustes"
+// Lobby menus show every mode on the first screen and keep the settings in one "Ajustes"
 // panel instead of tabs. These helpers translate the old tab/reel steps.
 const lobby=(page:Page)=>page.locator('.arcade-lobby')
 async function isLobby(page:Page,label?:string){
@@ -9,7 +9,7 @@ async function isLobby(page:Page,label?:string){
 async function openLobbyPanel(page:Page){
  if(await lobby(page).locator('.lobby-sheet[data-sheet=setup]').count())return false
  if(await lobby(page).locator('.lobby-sheet').count())await lobby(page).getByRole('button',{name:'Cerrar',exact:true}).click()
- await lobby(page).locator('.lobby-mode').click();await expect(lobby(page).locator('.lobby-sheet[data-sheet=setup]')).toBeVisible();return true
+ await lobby(page).getByRole('button',{name:'Ajustes',exact:true}).click();await expect(lobby(page).locator('.lobby-sheet[data-sheet=setup]')).toBeVisible();return true
 }
 async function closeLobbyPanel(page:Page){
  if(await lobby(page).locator('.lobby-sheet').count()){await lobby(page).getByRole('button',{name:'Cerrar',exact:true}).click();await expect(lobby(page).locator('.lobby-sheet')).toHaveCount(0)}
@@ -36,7 +36,7 @@ export async function menuTab(page:Page,name:string){
   return
  }
  if(await isLobby(page)){
-  if(name==='JUGAR')return closeLobbyPanel(page)
+  if(name==='JUGAR'||name==='CORRER')return closeLobbyPanel(page)
   if(name==='CÓMO JUGAR'){await closeLobbyPanel(page);return lobby(page).getByRole('button',{name:'Cómo jugar',exact:true}).click()}
   await openLobbyPanel(page)
   // Games with sections inside the panel (DANZPORTER: CIRCUITO, GARAJE, AJUSTES) show them as tabs.
@@ -49,6 +49,8 @@ export async function menuTab(page:Page,name:string){
 export async function selectReel(page:Page,label:string,name:string){
  if(label==='Modo de DANZ Collecta')return collectaMode(page,name==='ARENA'||name==='PERSECUCIÓN'?'DOS':'YO',name)
  if(await isLobby(page,label)){
+  const modes=lobby(page).locator('.lobby-dock').getByRole('group',{name:label,exact:true})
+  if(!await isCollecta(page)&&await modes.count()){await closeLobbyPanel(page);await modes.locator('[data-mode]').filter({has:page.locator('b',{hasText:new RegExp(`^${name}$`)})}).click();return}
   const opened=await isCollecta(page)?false:await openLobbyPanel(page),group=lobby(page).getByRole('group',{name:label,exact:true})
   if(await group.locator('.reel-card').count()){await selectClassicReel(page,label,name);if(opened)await closeLobbyPanel(page);return}
   if(await group.locator('[data-mode]').count()){
