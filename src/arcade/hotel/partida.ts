@@ -1,0 +1,193 @@
+/**
+ * Los juegos de grupo de la sala. Reglas puras, sin red ni dibujo.
+ * Hay una partida a la vez; solo la persona anfitriona avanza el reloj y el resto recibe la foto.
+ *
+ * Fases: en cada juego "music" es el rato tranquilo y "stop" el momento de actuar.
+ */
+import { inside, type Rect, type XY } from "./plano.ts"
+
+export type Kind = "silla" | "colores" | "tiburon" | "pato"
+export const KINDS: Kind[] = ["silla", "colores", "tiburon", "pato"]
+export type Phase = "idle" | "lobby" | "ready" | "music" | "stop" | "out" | "win"
+export type Seat = { id: string; name: string; bot: boolean; alive: boolean; chair: number | null }
+export type Partida = { kind: Kind; seed: number; phase: Phase; t: number; round: number; chairs: number[]; seats: Seat[]; champ: string | null; ends: number }
+type Bot = { id: string; name: string }
+/** Lo que el reloj necesita saber de la sala. */
+export type Mundo = { rnd: () => number; house?: Bot[]; tile?: (id: string) => XY | null; progress?: (id: string) => number }
+
+export const MAX_SEATS = 8
+export const MIN_SEATS = 4
+export const MAX_ROUND = 40
+export const TIMES = { lobby: 14_000, ready: 3_200, stop: 6_000, out: 2_600, win: 5_000 }
+
+// ---------- dónde se juega ----------
+export const ARENA: Record<Kind, Rect> = {
+  silla: { x: 9, y: 6, w: 7, d: 8 },
+  colores: { x: 19, y: 8, w: 8, d: 8 },
+  tiburon: { x: 17, y: 23, w: 8, d: 8 },
+  pato: { x: 2, y: 19, w: 8, d: 16 },
+}
+/** Orden en que se ponen las sillas: repartidas, para que ningún lado salga ganando. */
+export const CHAIR_ORDER = [1, 6, 3, 4, 0, 7, 2, 5]
+export const CHAIRS = CHAIR_ORDER.length
+/** Sillas en dos filas y el camino de baldosas que las rodea. */
+export const CHAIR_TILES = Array.from({ length: CHAIRS }, (_, i) => ({ x: i < 4 ? 11 : 13, y: 8 + (i % 4) }))
+export const RING: XY[] = [
+  ...Array.from({ length: 4 }, (_, i) => ({ x: 10 + i, y: 7 })),
+  ...Array.from({ length: 5 }, (_, i) => ({ x: 14, y: 7 + i })),
+  ...Array.from({ length: 4 }, (_, i) => ({ x: 14 - i, y: 12 })),
+  ...Array.from({ length: 5 }, (_, i) => ({ x: 10, y: 12 - i })),
+]
+export const RING_SPEED = 2.7
+export const PATO = { start: 33, finish: 20, speed: 2.4, grace: 480 }
+export const PATO_LEN = PATO.start - PATO.finish
+
+/** Sitio de cada persona al empezar. */
+export function spotOf(s: Partida, id: string): XY | null {
+  const i = s.seats.findIndex((p) => p.id === id)
+  if (i < 0) return null
+  const a = ARENA[s.kind]
+  if (s.kind === "silla") return s.phase === "lobby" ? RING[Math.floor((i * RING.length) / MAX_SEATS)]! : ringAt(s, id, 0)
+  if (s.kind === "pato") return { x: a.x + i, y: PATO.start }
+  return { x: a.x + 1 + (i % 4) * 2, y: a.y + 2 + Math.floor(i / 4) * 3 }
+}
+
+// ---------- lista y arranque ----------
+export const createPartida = (champ: string | null = null): Partida => ({ kind: "silla", seed: 0, phase: "idle", t: 0, round: 0, chairs: [], seats: [], champ, ends: 0 })
+const go = (s: Partida, phase: Phase, ends: number, more: Partial<Partida> = {}): Partida => ({ ...s, phase, t: 0, ends, ...more })
+export const alive = (s: Partida) => s.seats.filter((p) => p.alive)
+export const running = (s: Partida) => s.phase !== "idle" && s.phase !== "lobby"
+
+export function openPartida(s: Partida, kind: Kind = "silla", seed = 0): Partida {
+  return s.phase === "idle" ? go(s, "lobby", TIMES.lobby, { kind, seed, round: 0, chairs: [], seats: [] }) : s
+}
+
+export function joinPartida(s: Partida, id: string, name: string, bot = false): Partida {
+  if (s.phase !== "lobby" || s.seats.length >= MAX_SEATS || s.seats.some((p) => p.id === id)) return s
+  return { ...s, seats: [...s.seats, { id, name, bot, alive: true, chair: null }] }
+}
+
+/** Alguien se va (o se le corta): deja de contar y suelta la silla. */
+export function leavePartida(s: Partida, id: string): Partida {
+  if (s.phase === "idle" || !s.seats.some((p) => p.id === id)) return s
+  if (s.phase === "lobby") return { ...s, seats: s.seats.filter((p) => p.id !== id) }
+  return { ...s, seats: s.seats.map((p) => (p.id === id ? { ...p, alive: false, chair: null } : p)) }
+}
+
+/** Cierra la lista: completa con gente de la casa y coloca la primera ronda. */
+export function startPartida(s: Partida, house: Bot[]): Partida {
+  if (s.phase !== "lobby") return s
+  if (!s.seats.some((p) => !p.bot)) return createPartida(s.champ)
+  let next = s
+  for (const bot of house) if (next.seats.length < MIN_SEATS) next = joinPartida(next, bot.id, bot.name, true)
+  return s.kind === "silla" ? nextChairs(next) : go(next, "ready", TIMES.ready, { round: 1 })
+}
+
+// ---------- la silla ----------
+function nextChairs(s: Partida): Partida {
+  const n = alive(s).length
+  return go(s, "ready", TIMES.ready, { round: s.round + 1, chairs: CHAIR_ORDER.slice(0, n - 1).sort((a, b) => a - b), seats: s.seats.map((p) => ({ ...p, chair: null })) })
+}
+export const freeChairs = (s: Partida) => s.chairs.filter((c) => !s.seats.some((p) => p.chair === c))
+
+/** Quien llega primero se la queda. Solo vale con la música parada. */
+export function claimChair(s: Partida, id: string, chair: number): Partida {
+  const me = s.seats.find((p) => p.id === id)
+  if (s.kind !== "silla" || s.phase !== "stop" || !me?.alive || me.chair !== null || !freeChairs(s).includes(chair)) return s
+  const next = { ...s, seats: s.seats.map((p) => (p.id === id ? { ...p, chair } : p)) }
+  return freeChairs(next).length ? next : keep(next, (p) => p.chair !== null)
+}
+
+/** Siguen quienes cumplen. Si no cumple nadie, la ronda se repite sin echar a nadie. */
+function keep(s: Partida, ok: (p: Seat) => boolean): Partida {
+  const some = alive(s).some(ok)
+  return go(s, "out", TIMES.out, some ? { seats: s.seats.map((p) => ({ ...p, alive: p.alive && ok(p) })) } : {})
+}
+
+/** Punto del corro para quien juega, según lo que lleva sonando la música. */
+export function ringAt(s: Partida, id: string, t: number): (XY & { dx: number; dy: number }) | null {
+  const list = alive(s), i = list.findIndex((p) => p.id === id)
+  if (i < 0) return null
+  const where = ((i * RING.length) / list.length + (t / 1000) * RING_SPEED) % RING.length
+  const a = RING[Math.floor(where)]!, b = RING[(Math.floor(where) + 1) % RING.length]!, k = where % 1
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: b.x - a.x, dy: b.y - a.y }
+}
+
+// ---------- colores y tiburones: hay baldosas buenas y malas ----------
+export const COLORS = [
+  { name: "Rosa", hex: "#ff5fa8", mark: "●" }, { name: "Azul", hex: "#3fb8ff", mark: "■" }, { name: "Amarillo", hex: "#ffd23f", mark: "▲" },
+  { name: "Verde", hex: "#5fd35a", mark: "✚" }, { name: "Naranja", hex: "#ff8a3c", mark: "◆" },
+]
+const SIDE = 8
+const mix = (...n: number[]) => { let h = 2166136261; for (const v of n) { h = Math.imul(h ^ (v + 0x9e37), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15 } return h >>> 0 }
+const shuffled = (n: number, ...seed: number[]) => Array.from({ length: n }, (_, i) => ({ i, h: mix(...seed, i) })).sort((a, b) => a.h - b.h || a.i - b.i).map((v) => v.i)
+/** Tiempo para llegar a un sitio bueno: cada ronda, menos. */
+export const dangerTime = (round: number) => Math.max(1_350, 4_600 - 330 * round)
+
+export type Board = { target: number; tiles: Int8Array; rows: number[]; cols: number[] }
+let memo: { key: string; board: Board } | null = null
+/** El tablero de la ronda sale de la semilla: todas las pantallas ven el mismo sin enviarlo. */
+export function boardOf(s: Partida): Board {
+  const key = `${s.kind}:${s.seed}:${s.round}`
+  if (memo?.key === key) return memo.board
+  const board: Board = { target: 0, tiles: new Int8Array(SIDE * SIDE).fill(-1), rows: [], cols: [] }
+  if (s.kind === "colores") {
+    // de cada color hay las mismas baldosas; con las rondas hay menos y el resto se apaga
+    const each = Math.max(2, 13 - s.round)
+    board.target = mix(s.seed, s.round, 77) % COLORS.length
+    shuffled(SIDE * SIDE, s.seed, s.round).slice(0, each * COLORS.length).forEach((t, i) => { board.tiles[t] = i % COLORS.length })
+  } else {
+    // cada tiburón se lleva una fila o una columna entera; siempre queda agua tranquila
+    board.rows = shuffled(SIDE, s.seed, s.round, 1).slice(0, Math.min(6, 2 + Math.ceil(s.round / 2)))
+    board.cols = shuffled(SIDE, s.seed, s.round, 2).slice(0, Math.min(5, Math.floor(s.round / 2)))
+  }
+  memo = { key, board }
+  return board
+}
+/** ¿Se salva quien esté en esa baldosa? */
+export function safeAt(s: Partida, at: XY | null): boolean {
+  const a = ARENA[s.kind]
+  if (!at || !inside(a, at.x, at.y)) return false
+  const b = boardOf(s), x = at.x - a.x, y = at.y - a.y
+  return s.kind === "colores" ? b.tiles[y * SIDE + x] === b.target : !b.rows.includes(y) && !b.cols.includes(x)
+}
+export function safeTiles(s: Partida): XY[] {
+  const a = ARENA[s.kind]
+  return Array.from({ length: a.w * a.d }, (_, i) => ({ x: a.x + (i % a.w), y: a.y + Math.floor(i / a.w) })).filter((t) => safeAt(s, t))
+}
+
+// ---------- el pato ----------
+export const patoWin = (s: Partida, id: string): Partida => (s.kind === "pato" && running(s) && s.phase !== "win" && s.seats.some((p) => p.id === id && p.alive) ? go(s, "win", TIMES.win, { champ: id }) : s)
+
+// ---------- reloj ----------
+export function tickPartida(s: Partida, dt: number, m: Mundo): Partida {
+  if (s.phase === "idle") return s
+  const { rnd } = m, now = { ...s, t: s.t + dt }, due = now.t >= s.ends
+  if (running(s) && s.phase !== "win") {
+    const left = alive(s)
+    if (!left.length) return createPartida(s.champ)
+    // si solo queda la casa, no se hace esperar a nadie: se corona a quien siga
+    const onlyHouse = !left.some((p) => !p.bot)
+    if (left.length === 1 || onlyHouse) if (s.phase !== "out" || due) return go(s, "win", TIMES.win, { champ: left[Math.floor(rnd() * left.length)]!.id })
+  }
+  if (!due) return now
+  if (s.phase === "lobby") return startPartida(s, m.house ?? [])
+  if (s.phase === "win") return createPartida(s.champ)
+  if (s.round >= MAX_ROUND - 1) {
+    const best = alive(s).map((p) => ({ id: p.id, v: (m.progress?.(p.id) ?? 0) + rnd() * 0.01 })).sort((a, b) => b.v - a.v)[0]!
+    return go(s, "win", TIMES.win, { champ: best.id })
+  }
+  if (s.kind === "silla") switch (s.phase) {
+    case "ready": return go(s, "music", 3_500 + Math.floor(rnd() * 6_000))
+    case "music": return go(s, "stop", TIMES.stop)
+    case "stop": return keep(s, (p) => p.chair !== null)
+    default: return nextChairs(s)
+  }
+  if (s.kind === "pato") return s.phase === "music" ? go(s, "stop", 1_500 + Math.floor(rnd() * 1_300)) : go(s, "music", 1_300 + Math.floor(rnd() * 2_600), { round: s.phase === "stop" ? s.round + 1 : s.round })
+  switch (s.phase) {
+    case "ready": return go(s, "music", 1_500)
+    case "music": return go(s, "stop", dangerTime(s.round))
+    case "stop": return keep(s, (p) => safeAt(s, m.tile?.(p.id) ?? null))
+    default: return go(s, "music", 1_300 + Math.floor(rnd() * 900), { round: s.round + 1 })
+  }
+}

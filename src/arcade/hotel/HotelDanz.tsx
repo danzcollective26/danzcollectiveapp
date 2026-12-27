@@ -1,11 +1,14 @@
 import "@fontsource/bungee/latin-400.css"
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import { useAuth } from "../../auth/AuthProvider"
 import { CUTS, HAIRS, loadLook as loadIdleLook, SKINS } from "../idle/doll-look.ts"
 import { AVATAR_H, AVATAR_W, avatarSprite, TEE_COLORS, type Dir } from "../idle/studio/avatar.ts"
 import { StudioSound } from "../idle/studio/sound.ts"
+import { MACHINE_GAMES } from "./machines.tsx"
+import { COLORS, dangerTime, type Kind } from "./partida.ts"
 import { HotelNet, ROOM_MAX, type NetStatus } from "./net.ts"
+import { PLACES } from "./room.ts"
 import { ACCESSORIES, CHAT_MAX, cleanChat, cleanName, DEFAULT_LOOK, EMOTES, NAME_MAX, PANTS, parseLook, PHRASES, PLAIN_SHIRTS, randomLook, specOf, type Look } from "./wire.ts"
 import { HotelWorld, type Hud } from "./world.ts"
 import "./hotel.css"
@@ -93,7 +96,14 @@ function Entrance({ saved, store, onBack, onEnter }: { saved: Saved; store: (s: 
   </form>
 }
 
-const EMPTY: Hud = { phase: "idle", round: 0, left: 0, seats: [], mine: false, alive: false, seated: false, free: 0, champ: null, iWon: false }
+const GAMES: Record<Kind, { name: string; line: string; how: string }> = {
+  silla: { name: "La Silla", line: "Cuando pare la música, siéntate", how: "Da vueltas con la música. Al parar, toca una silla libre." },
+  colores: { name: "Colores", line: "Corre al color que se cante", how: "Toca una baldosa del color que salga antes de que se apague el resto." },
+  tiburon: { name: "Tiburones", line: "Nada lejos de las franjas rojas", how: "Las franjas rojas son su camino. Toca agua azul para apartarte." },
+  pato: { name: "El Pato", line: "Avanza cuando no te mire", how: "Mantén pulsado para andar. Suelta en cuanto el pato se gire." },
+}
+
+const EMPTY: Hud = { kind: "silla", target: -1, phase: "idle", round: 0, left: 0, seats: [], mine: false, alive: false, seated: false, free: 0, champ: null, iWon: false }
 
 function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Saved) => void; onBack: () => void; onAccount: () => void }) {
   const auth = useAuth()
@@ -109,25 +119,32 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
   const [status, setStatus] = useState<NetStatus>(auth.client ? "connecting" : "offline")
   const [people, setPeople] = useState<Array<{ id: string; name: string }>>([])
   const [room, setRoom] = useState(1)
-  const [sheet, setSheet] = useState<"phrases" | "look" | "people" | null>(null)
+  const [sheet, setSheet] = useState<"phrases" | "look" | "people" | "map" | "games" | null>(null)
   const [person, setPerson] = useState<string | null>(null)
   const [muted, setMuted] = useState<ReadonlySet<string>>(new Set())
   const [note, setNote] = useState("")
   const [text, setText] = useState("")
   const [look, setLook] = useState(saved.look)
   const [dance, setDance] = useState(false)
+  const [machine, setMachine] = useState<string | null>(null)
 
   if (!worldRef.current) {
     worldRef.current = new HotelWorld({ id, name: saved.name, look: saved.look }, {
       onHud: setHud,
       onPerson: setPerson,
       onNote: setNote,
+      onMachine: (game) => { if (MACHINE_GAMES[game]?.load) setMachine(game); else setNote("Esta máquina llega pronto") },
       onSound: (kind) => {
         const s = soundRef.current
         if (!s) return
         if (kind === "say") s.blip(740, 0.05, "square", 0.03)
         if (kind === "sit") s.blip(330, 0.12, "triangle", 0.14)
         if (kind === "drink") { s.blip(1200, 0.06, "sine", 0.08); window.setTimeout(() => s.blip(1500, 0.08, "sine", 0.08), 80) }
+        if (kind === "alert") { s.blip(880, 0.1, "square", 0.07); window.setTimeout(() => s.blip(880, 0.1, "square", 0.07), 140); navigator.vibrate?.(40) }
+        if (kind === "splash") { s.blip(420, 0.18, "sine", 0.16); window.setTimeout(() => s.blip(190, 0.22, "sine", 0.14), 60) }
+        if (kind === "slide") [300, 380, 470, 580].forEach((f, i) => window.setTimeout(() => s.blip(f, 0.12, "triangle", 0.08), i * 330))
+        if (kind === "kick") s.blip(140, 0.09, "sine", 0.22)
+        if (kind === "goal") s.fanfare()
         if (kind === "stop") { s.setMusic(false); s.blip(180, 0.25, "sawtooth", 0.12); navigator.vibrate?.(60) }
         if (kind === "music" || kind === "win") s.setMusic(true)
         if (kind === "out") { s.blip(220, 0.2, "triangle", 0.12); window.setTimeout(() => s.blip(165, 0.35, "triangle", 0.12), 160) }
@@ -139,8 +156,16 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
   // solo en desarrollo: las pruebas miran dónde está cada persona
   if ((import.meta as ImportMeta & { env: Record<string, unknown> }).env.DEV) (window as unknown as { __hotel?: HotelWorld }).__hotel = world
 
+  // con una recreativa abierta la sala calla, pero la conexión sigue
+  useEffect(() => {
+    if (!machine) return
+    world.paused = true
+    world.setBusy(true)
+    soundRef.current?.suspend()
+    return () => { world.paused = false; world.setBusy(false); soundRef.current?.resume() }
+  }, [machine, world])
   // la música vuelve en cuanto acaba la ronda
-  useEffect(() => { if (hud.phase !== "stop") soundRef.current?.setMusic(true) }, [hud.phase])
+  useEffect(() => { if (hud.phase !== "stop" || hud.kind !== "silla") soundRef.current?.setMusic(true) }, [hud.phase, hud.kind])
   useEffect(() => { if (hud.phase === "win" && hud.iWon) store({ ...savedRef.current, wins: savedRef.current.wins + 1 }) }, [hud.phase, hud.iWon, store])
   useEffect(() => { if (!note) return; const t = window.setTimeout(() => setNote(""), 2200); return () => window.clearTimeout(t) }, [note])
 
@@ -149,7 +174,7 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
     sound.zone = "music"
     sound.on = savedRef.current.sound
     soundRef.current = sound
-    const unlock = () => sound.unlock()
+    const unlock = () => { if (!worldRef.current?.paused) sound.unlock() }
     window.addEventListener("pointerdown", unlock)
     unlock()
     return () => { window.removeEventListener("pointerdown", unlock); sound.dispose(); soundRef.current = null }
@@ -186,7 +211,7 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
         timer = window.setTimeout(() => { close(); setPeople([]) }, 60_000)
       } else {
         window.clearTimeout(timer)
-        soundRef.current?.resume()
+        if (!world.paused) soundRef.current?.resume()
         if (netRef.current) { netRef.current.setAway(false); netRef.current.send({ t: "hola" }) } else open()
       }
     }
@@ -274,13 +299,25 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
   const others = Math.max(0, people.length - 1)
   const playing = hud.mine && hud.alive && !["idle", "lobby"].includes(hud.phase)
   const chosen = people.find((p) => p.id === person)
-  const where = status === "online" ? (others ? `${others + 1} de ${ROOM_MAX} en la sala` : "Solo la casa y tú") : status === "connecting" ? "Conectando…" : status === "full" ? "Todo lleno · con la casa" : "Sin conexión · con la casa"
+  const where = status === "online" ? (others ? `${others + 1} de ${ROOM_MAX} en la sala` : "Solo la casa y tú") : status === "connecting" ? "Conectando…" : status === "full" ? "Todo lleno" : "Sin conexión"
 
-  return <div className="hd-room" data-phase={hud.phase} data-status={status}>
-    <canvas ref={canvasRef} className="hd-canvas" aria-label="El Club, sala común en vista isométrica. Toca el suelo para andar." />
+  const game = GAMES[hud.kind]
+  const cabinet = machine ? MACHINE_GAMES[machine] : null
+  const run = playing && hud.kind === "pato" && ["music", "stop"].includes(hud.phase)
+  useEffect(() => {
+    if (!run) { world.setRun(false); return }
+    const key = (e: KeyboardEvent) => { if (e.code !== "Space" && e.code !== "ArrowUp") return; e.preventDefault(); if (!e.repeat) world.setRun(e.type === "keydown") }
+    const stop = () => world.setRun(false)
+    window.addEventListener("keydown", key); window.addEventListener("keyup", key); window.addEventListener("blur", stop)
+    return () => { window.removeEventListener("keydown", key); window.removeEventListener("keyup", key); window.removeEventListener("blur", stop); stop() }
+  }, [run, world])
+
+  return <div className="hd-room" data-phase={hud.phase} data-game={hud.kind} data-status={status}>
+    <canvas ref={canvasRef} className="hd-canvas" aria-label="La sala del hotel en vista isométrica. Toca el suelo para andar." />
     <div className="hd-top">
       <button type="button" className="hd-icon" onClick={onBack} aria-label="Salir del hotel">←</button>
-      <button type="button" className="hd-place" onClick={() => setSheet(sheet === "people" ? null : "people")} aria-expanded={sheet === "people"}><strong>El Club{room > 1 ? ` ${room}` : ""}</strong><small className={`is-${status}`}>{where}</small></button>
+      <button type="button" className="hd-place" onClick={() => setSheet(sheet === "people" ? null : "people")} aria-expanded={sheet === "people"}><strong>Hotel DANZ{room > 1 ? ` ${room}` : ""}</strong><small className={`is-${status}`}>{where}</small></button>
+      <button type="button" className="hd-icon hd-dance" onClick={() => setSheet(sheet === "map" ? null : "map")} aria-expanded={sheet === "map"}>Ir a…</button>
       <button type="button" className="hd-icon" onClick={() => { world.cam.follow = true }} aria-label="Centrar en mi personaje">◎</button>
       <button type="button" className="hd-icon" onClick={toggleSound} aria-pressed={saved.sound} aria-label={saved.sound ? "Quitar sonido" : "Poner sonido"}>♪</button>
     </div>
@@ -292,8 +329,10 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
       {sheet === "people" && <section className="hd-sheet" aria-label="Gente en la sala">
         <h2>Gente en la sala</h2>
         {others ? <ul>{people.filter((p) => p.id !== id).map((p) => <li key={p.id}><b>{p.name}</b><button type="button" className="hd-chip" aria-pressed={muted.has(p.id)} onClick={() => mute(p.id)}>{muted.has(p.id) ? "Oír otra vez" : "Silenciar"}</button></li>)}</ul> : <p>Ahora mismo estás con la gente de la casa. Avisa a alguien: en cuanto entre, os veis aquí.</p>}
-        {saved.wins > 0 && <p className="hd-wins">Has ganado {saved.wins} {saved.wins === 1 ? "vez" : "veces"} a la silla.</p>}
+        {saved.wins > 0 && <p className="hd-wins">Has ganado {saved.wins} {saved.wins === 1 ? "corona" : "coronas"}.</p>}
       </section>}
+      {sheet === "map" && <section className="hd-sheet" aria-label="Ir a"><h2>¿A dónde vas?</h2><div className="hd-list">{PLACES.map((p) => <button key={p.name} type="button" disabled={playing} onClick={() => { world.walk(p.x, p.y); setSheet(null) }}><b>{p.name}</b><small>{p.hint}</small></button>)}</div></section>}
+      {sheet === "games" && hud.phase === "idle" && <section className="hd-sheet" aria-label="Juegos de la sala"><h2>¿A qué jugamos?</h2><div className="hd-list">{(Object.keys(GAMES) as Kind[]).map((k) => <button key={k} type="button" data-kind={k} onClick={() => { world.play(k); setSheet(null) }}><b>{GAMES[k].name}</b><small>{GAMES[k].line}</small></button>)}</div><p>Avisa a toda la sala. Si sois menos de cuatro, juega también la casa.</p></section>}
       {sheet === "look" && <section className="hd-sheet" aria-label="Tu personaje"><Doll look={look} /><LookEditor look={look} onChange={setLook} /><button type="button" className="hd-main" onClick={applyLook}>Ponérmelo</button></section>}
       {sheet === "phrases" && <section className="hd-sheet is-short" aria-label="Frases y gestos">
         <div className="hd-emotes">{EMOTES.map((e, i) => <button key={e} type="button" aria-label={`Gesto ${e}`} onClick={() => { world.emote(i); setSheet(null) }}>{e}</button>)}</div>
@@ -302,9 +341,10 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
       </section>}
       {chosen && !sheet && <section className="hd-sheet is-short" aria-label={chosen.name}><h2>{chosen.name}</h2><div className="hd-phrases"><button type="button" className="hd-chip" onClick={() => { world.emote(0); setPerson(null) }}>Saludar</button><button type="button" className="hd-chip" onClick={() => mute(chosen.id)}>{muted.has(chosen.id) ? "Oír otra vez" : "Silenciar"}</button><button type="button" className="hd-chip" onClick={() => setPerson(null)}>Cerrar</button></div></section>}
 
-      {hud.phase === "idle" && <button type="button" className="hd-play" onClick={() => world.playSilla()}><b>Jugar a La Silla</b><small>{hud.champ ? `La corona es de ${hud.champ}` : "Para la música: el último sin silla, fuera"}</small></button>}
-      {hud.phase === "lobby" && <div className="hd-lobby"><p><b>La Silla empieza en {hud.left}</b><span>{hud.seats.map((s) => s.name).join(", ")}{hud.seats.length < 4 ? " + la casa" : ""}</span></p>{hud.mine ? <><button type="button" className="hd-ghost" onClick={() => world.quitSilla()}>Salir</button><button type="button" className="hd-main" onClick={() => world.startNow()}>Empezar ya</button></> : <button type="button" className="hd-main" onClick={() => world.playSilla()}>Me apunto</button>}</div>}
-      {playing && hud.phase !== "win" && <button type="button" className="hd-ghost hd-quit" onClick={() => world.quitSilla()}>Dejar la partida</button>}
+      {hud.phase === "idle" && !sheet && !chosen && <button type="button" className="hd-play" onClick={() => setSheet("games")}><b>Jugar en grupo</b><small>{hud.champ ? `La corona es de ${hud.champ}` : "La Silla, Colores, Tiburones y El Pato"}</small></button>}
+      {hud.phase === "lobby" && <div className="hd-lobby"><p><b>{game.name} empieza en {hud.left}</b><span>{hud.mine ? game.how : `${hud.seats.map((s) => s.name).join(", ")}${hud.seats.length < 4 ? " + la casa" : ""}`}</span></p>{hud.mine ? <><button type="button" className="hd-ghost" onClick={() => world.quit()}>Salir</button><button type="button" className="hd-main" onClick={() => world.startNow()}>Empezar ya</button></> : <button type="button" className="hd-main" onClick={() => world.play(hud.kind)}>Me apunto</button>}</div>}
+      {run && <button type="button" className="hd-run" data-stop={hud.phase === "stop"} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); world.setRun(true) }} onPointerUp={() => world.setRun(false)} onPointerCancel={() => world.setRun(false)} onContextMenu={(e) => e.preventDefault()}>{hud.phase === "stop" ? "¡Quieto!" : "Mantén para andar"}</button>}
+      {playing && hud.phase !== "win" && <button type="button" className="hd-ghost hd-quit" onClick={() => world.quit()}>Dejar la partida</button>}
 
       {!playing && <div className="hd-bar">
         <button type="button" className="hd-icon" aria-label="Frases y gestos" aria-expanded={sheet === "phrases"} onClick={() => setSheet(sheet === "phrases" ? null : "phrases")}>☺</button>
@@ -315,18 +355,36 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
         <button type="button" className="hd-icon" aria-label="Cambiar de ropa" aria-expanded={sheet === "look"} onClick={() => setSheet(sheet === "look" ? null : "look")}><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M5 2h1v1h4V2h1l4 2v4h-3v6H4V8H1V4z" /></svg></button>
       </div>}
     </div>
+    {cabinet?.load && createPortal(<div className="hd-machine" role="dialog" aria-label={cabinet.name}><Suspense fallback={<p role="status">Encendiendo {cabinet.name}…</p>}><cabinet.load onBack={() => setMachine(null)} /></Suspense></div>, document.body)}
   </div>
 }
 
 function Banner({ hud }: { hud: Hud }) {
   const out = hud.mine && !hud.alive
   const left = hud.seats.filter((s) => s.alive).length
+  const color = COLORS[hud.target], act = hud.mine && hud.alive
+  const still = hud.kind === "silla" ? `${hud.free} ${hud.free === 1 ? "silla" : "sillas"}` : GAMES[hud.kind].line
+  const titles: Partial<Record<Hud["phase"], [string, string]>> = hud.kind === "silla" ? {
+    music: ["Dando vueltas", act ? "Cuando pare, toca una silla" : `Quedan ${left}`],
+    stop: act && !hud.seated ? ["¡SIÉNTATE!", "Toca una silla libre"] : [hud.seated ? "¡Tienes silla!" : "¡Se paró!", `Quedan ${hud.free} libres`],
+    out: [out ? "Sin silla" : hud.mine ? "¡Sigues dentro!" : "Uno menos", out ? "A la grada a mirar" : `Quedan ${left}`],
+  } : hud.kind === "colores" ? {
+    music: ["Atención…", act ? "Mira dónde está cada color" : `Quedan ${left}`],
+    stop: [`${color?.mark ?? ""} ${color?.name.toUpperCase() ?? ""}`, act ? "¡Corre a ese color!" : `Quedan ${left}`],
+    out: [out ? "¡Al vacío!" : act ? "¡Sigues dentro!" : "Se apaga", `Quedan ${left}`],
+  } : hud.kind === "tiburon" ? {
+    music: ["Agua tranquila", act ? "De momento" : `Quedan ${left}`],
+    stop: ["¡TIBURÓN!", act ? "Sal de las franjas rojas" : `Quedan ${left}`],
+    out: [out ? "¡Ñam!" : act ? "¡Sigues nadando!" : "Pasan…", `Quedan ${left}`],
+  } : {
+    music: ["Un, dos, tres…", act ? "¡Anda!" : "El pato no mira"],
+    stop: ["¡PATO!", act ? "Ni un paso" : "Está mirando"],
+  }
   const [title, line] =
-    hud.phase === "ready" ? [`Ronda ${hud.round}`, `${left} personas, ${hud.free} ${hud.free === 1 ? "silla" : "sillas"}`]
-    : hud.phase === "music" ? ["Dando vueltas", hud.mine && hud.alive ? "Cuando pare, toca una silla" : `Quedan ${left}`]
-    : hud.phase === "stop" ? (hud.mine && hud.alive && !hud.seated ? ["¡SIÉNTATE!", "Toca una silla libre"] : [hud.seated ? "¡Tienes silla!" : "¡Se paró!", `Quedan ${hud.free} libres`])
-    : hud.phase === "out" ? [out ? "Sin silla" : hud.mine ? "¡Sigues dentro!" : "Uno menos", out ? "A la grada a mirar" : `Quedan ${left}`]
-    : hud.phase === "win" ? [hud.iWon ? "¡LA SILLA ES TUYA!" : `Gana ${hud.champ ?? "la casa"}`, hud.iWon ? "Llevas la corona hasta que te la quiten" : "Se lleva la corona"]
-    : ["", ""]
-  return title ? <div className={`hd-banner is-${hud.phase}`} role="status"><strong>{title}</strong><span>{line}</span></div> : null
+    hud.phase === "ready" ? [hud.kind === "silla" ? `Ronda ${hud.round}` : GAMES[hud.kind].name, `${left} personas. ${still}`]
+    : hud.phase === "win" ? [hud.iWon ? "¡LA CORONA ES TUYA!" : `Gana ${hud.champ ?? "la casa"}`, hud.iWon ? "La llevas hasta que te la quiten" : "Se lleva la corona"]
+    : titles[hud.phase] ?? ["", ""]
+  const paint = hud.phase === "stop" && color ? { background: color.hex, color: "#17131c" } : undefined
+  const timed = hud.phase === "stop" && (hud.kind === "colores" || hud.kind === "tiburon")
+  return title ? <div className={`hd-banner is-${hud.phase}`} style={paint} role="status"><strong>{title}</strong><span>{line}</span>{timed && <i key={hud.round} style={{ animationDuration: `${dangerTime(hud.round)}ms` }} />}</div> : null
 }

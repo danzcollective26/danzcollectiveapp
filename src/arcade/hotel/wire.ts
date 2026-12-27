@@ -1,8 +1,10 @@
 /** Mensajes de la sala. Todo lo que llega de fuera pasa por aquí antes de tocar el juego. */
 import { CUTS, HAIRS, SKINS } from "../idle/doll-look.ts"
 import { TEE_COLORS, type Accessory, type AvatarSpec } from "../idle/studio/avatar.ts"
-import { COLS, ROWS } from "../idle/studio/layout.ts"
-import { CHAIRS, MAX_SEATS, type Phase, type Silla } from "./silla.ts"
+import { PITCH, type Ball } from "./balon.ts"
+import { CHAIRS, KINDS, MAX_ROUND, MAX_SEATS, PATO_LEN, type Kind, type Partida, type Phase } from "./partida.ts"
+import { COLS, ROWS } from "./plano.ts"
+import { RIDES } from "./toboganes.ts"
 
 /** piel, pelo, corte, camiseta, género, pantalón, accesorio */
 export type Look = [number, number, number, number, number, number, number]
@@ -50,26 +52,37 @@ export function cleanChat(v: unknown): string {
     .trim()
 }
 
-export const PHRASES = ["¡Buenas!", "¿Una silla?", "¡Temazo!", "Me lo he ganado", "¿Quién pincha?", "Voy a la barra", "Eso era mío", "¡Otra!", "Jajaja", "Me piro"]
-export const EMOTES = ["👋", "❤️", "😂", "🔥", "👏", "😴"]
+export const PHRASES = ["¡Buenas!", "¿Jugamos?", "¡Temazo!", "Me lo he ganado", "¡Al agua!", "Voy a la barra", "Eso era mío", "¡Otra!", "Jajaja", "Me piro"]
+export const EMOTES = ["👋", "❤️", "😂", "🔥", "👏", "😴", "🦆", "🦈", "⚽", "👑", "😱", "🍹"]
 export const DRINKS = [
   { name: "limonada", color: "#ffe066" }, { name: "cola con hielo", color: "#7a3b22" },
   { name: "agua con gas", color: "#a9e4ff" }, { name: "zumo de neón", color: "#d9ff6b" },
 ]
 
-export type Spot = { id: string; x: number; y: number; dance: boolean; drink: number }
+export type Spot = { id: string; x: number; y: number; dance: boolean; drink: number; busy: boolean }
+export type Score = [number, number]
 export type Wire =
   | { t: "hola" }
   | { t: "mv"; fx: number; fy: number; x: number; y: number }
   | { t: "bot"; id: string; x: number; y: number }
-  | { t: "st"; dance: boolean; drink: number }
+  | { t: "st"; dance: boolean; drink: number; busy: boolean }
   | { t: "say"; m: string }
   | { t: "ph"; i: number }
   | { t: "em"; i: number }
-  | { t: "in" } | { t: "off" } | { t: "go" }
+  | { t: "in"; k: Kind } | { t: "off" } | { t: "go" }
+  /** Tobogán o trampolín. */
+  | { t: "ride"; r: number }
+  /** El Pato: echa a andar o se para, y por dónde va. */
+  | { t: "run"; on: boolean; p: number }
+  | { t: "meta" }
+  | { t: "back"; id: string }
+  | { t: "botrun"; id: string; on: boolean; p: number }
+  /** Balón: patada de quien pasa y gol que canta la anfitriona. */
+  | { t: "kick"; b: Ball }
+  | { t: "gol"; s: Score; w: 0 | 1 }
   | { t: "sit"; c: number }
-  | { t: "g"; s: Silla }
-  | { t: "w"; p: Spot[]; s: Silla }
+  | { t: "g"; s: Partida }
+  | { t: "w"; p: Spot[]; s: Partida; b: Ball; sc: Score }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
 const int = (v: unknown, max: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < max
@@ -77,35 +90,52 @@ const real = (v: unknown, max: number): v is number => typeof v === "number" && 
 const isId = (v: unknown): v is string => typeof v === "string" && /^[\w:-]{3,48}$/.test(v)
 const PHASES: Phase[] = ["idle", "lobby", "ready", "music", "stop", "out", "win"]
 
-export function parseSilla(v: unknown): Silla | null {
-  if (!isObj(v) || !PHASES.includes(v.phase as Phase) || !real(v.t, 60_000) || !real(v.ends, 60_000) || !int(v.round, 20)) return null
+export function parsePartida(v: unknown): Partida | null {
+  if (!isObj(v) || !PHASES.includes(v.phase as Phase) || !real(v.t, 60_000) || !real(v.ends, 60_000) || !int(v.round, MAX_ROUND + 1) || !KINDS.includes(v.kind as Kind) || !int(v.seed, 1e9)) return null
   if (!(v.champ === null || isId(v.champ)) || !Array.isArray(v.chairs) || v.chairs.length > CHAIRS || !v.chairs.every((c) => int(c, CHAIRS))) return null
   if (!Array.isArray(v.seats) || v.seats.length > MAX_SEATS) return null
-  const seats: Silla["seats"] = []
+  const seats: Partida["seats"] = []
   for (const p of v.seats) {
     if (!isObj(p) || !isId(p.id) || typeof p.alive !== "boolean" || typeof p.bot !== "boolean" || !(p.chair === null || int(p.chair, CHAIRS))) return null
     seats.push({ id: p.id, name: cleanName(p.name) || "Alguien", bot: p.bot, alive: p.alive, chair: p.chair as number | null })
   }
-  return { phase: v.phase as Phase, t: v.t, ends: v.ends, round: v.round, chairs: v.chairs.slice(), seats, champ: v.champ as string | null }
+  return { kind: v.kind as Kind, seed: v.seed, phase: v.phase as Phase, t: v.t, ends: v.ends, round: v.round, chairs: v.chairs.slice(), seats, champ: v.champ as string | null }
 }
+
+const speed = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 12
+function parseBall(v: unknown): Ball | null {
+  if (!isObj(v) || !real(v.x, COLS) || !real(v.y, ROWS) || !speed(v.vx) || !speed(v.vy)) return null
+  // fuera del campo no hay balón
+  if (v.x < PITCH.x - 1 || v.x > PITCH.x + PITCH.w + 1 || v.y < PITCH.y || v.y > PITCH.y + PITCH.d) return null
+  return { x: v.x, y: v.y, vx: v.vx, vy: v.vy }
+}
+const parseScore = (v: unknown): Score | null => (Array.isArray(v) && v.length === 2 && int(v[0], 10) && int(v[1], 10) ? [v[0], v[1]] : null)
 
 export function parseWire(v: unknown): Wire | null {
   if (!isObj(v)) return null
   switch (v.t) {
-    case "hola": case "in": case "off": case "go": return { t: v.t }
+    case "hola": case "off": case "go": case "meta": return { t: v.t }
+    case "in": return KINDS.includes(v.k as Kind) ? { t: "in", k: v.k as Kind } : null
+    case "ride": return int(v.r, RIDES.length) ? { t: "ride", r: v.r } : null
+    case "run": return typeof v.on === "boolean" && real(v.p, PATO_LEN) ? { t: "run", on: v.on, p: v.p } : null
+    case "botrun": return isId(v.id) && typeof v.on === "boolean" && real(v.p, PATO_LEN) ? { t: "botrun", id: v.id, on: v.on, p: v.p } : null
+    case "back": return isId(v.id) ? { t: "back", id: v.id } : null
+    case "kick": { const b = parseBall(v.b); return b ? { t: "kick", b } : null }
+    case "gol": { const s = parseScore(v.s); return s && (v.w === 0 || v.w === 1) ? { t: "gol", s, w: v.w } : null }
     case "mv": return real(v.fx, COLS - 1) && real(v.fy, ROWS - 1) && int(v.x, COLS) && int(v.y, ROWS) ? { t: "mv", fx: v.fx, fy: v.fy, x: v.x, y: v.y } : null
     case "bot": return isId(v.id) && int(v.x, COLS) && int(v.y, ROWS) ? { t: "bot", id: v.id, x: v.x, y: v.y } : null
-    case "st": return typeof v.dance === "boolean" && int(v.drink, DRINKS.length + 1) ? { t: "st", dance: v.dance, drink: v.drink } : null
+    case "st": return typeof v.dance === "boolean" && typeof v.busy === "boolean" && int(v.drink, DRINKS.length + 1) ? { t: "st", dance: v.dance, drink: v.drink, busy: v.busy } : null
     case "say": { const m = cleanChat(v.m); return m ? { t: "say", m } : null }
     case "ph": return int(v.i, PHRASES.length) ? { t: "ph", i: v.i } : null
     case "em": return int(v.i, EMOTES.length) ? { t: "em", i: v.i } : null
     case "sit": return int(v.c, CHAIRS) ? { t: "sit", c: v.c } : null
-    case "g": { const s = parseSilla(v.s); return s ? { t: "g", s } : null }
+    case "g": { const s = parsePartida(v.s); return s ? { t: "g", s } : null }
     case "w": {
-      const s = parseSilla(v.s)
-      if (!s || !Array.isArray(v.p) || v.p.length > 40) return null
-      const p = v.p.filter((q): q is Spot => isObj(q) && isId(q.id) && int(q.x, COLS) && int(q.y, ROWS) && typeof q.dance === "boolean" && int(q.drink, DRINKS.length + 1))
-      return { t: "w", p: p.map(({ id, x, y, dance, drink }) => ({ id, x, y, dance, drink })), s }
+      const s = parsePartida(v.s)
+      const b = parseBall(v.b), sc = parseScore(v.sc)
+      if (!s || !b || !sc || !Array.isArray(v.p) || v.p.length > 40) return null
+      const p = v.p.filter((q): q is Spot => isObj(q) && isId(q.id) && int(q.x, COLS) && int(q.y, ROWS) && typeof q.dance === "boolean" && typeof q.busy === "boolean" && int(q.drink, DRINKS.length + 1))
+      return { t: "w", p: p.map(({ id, x, y, dance, drink, busy }) => ({ id, x, y, dance, drink, busy })), s, b, sc }
     }
     default: return null
   }

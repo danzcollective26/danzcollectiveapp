@@ -8,7 +8,8 @@ import { hostOf, parseMember, parseWire, Throttle, type Look, type Member, type 
 /** Gente por copia de la sala. El plan gratuito reparte 100 mensajes por segundo entre todos. */
 export const ROOM_MAX = 12
 export const ROOM_COPIES = 5
-const TOPIC = "hotel-danz:club"
+/** Se cambia al cambiar los mensajes: dos versiones distintas de la app no se mezclan. */
+const TOPIC = "hotel-danz:2"
 
 export type NetStatus = "connecting" | "online" | "offline" | "full"
 export type NetEvents = {
