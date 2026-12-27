@@ -1,4 +1,4 @@
-import { H, ROUTE, W, type Floor, type Level } from './levels.ts'
+import { H, ROUTE, W, type Floor, type Item, type Level, type Mover } from './levels.ts'
 
 /**
  * BUTANO · ARCADANZ. A climb-and-jump platformer in the spirit of the 1980s arcades, with its own cast,
@@ -24,6 +24,9 @@ export const TUNING = {
   awake: 95,
   bombona: 9, roll: 80, slipper: 1.25, potWarn: 0.6, potBack: 8,
   comboWindow: 5,
+  wetAccel: 420, wetBrake: 260, beam: 72, beamOn: 0.4, beamWarn: 0.16,
+  /** Chutes drag you down; a printed slab lasts this much of its cycle; a loose plank holds this long and takes this long to be put back. */
+  chute: 52, print: 0.66, printWarn: 0.14, plank: 0.75, plankBack: 2.6, video: 500,
 } as const
 
 export type Input = { left: boolean; right: boolean; up: boolean; down: boolean; jump: boolean; jumpPressed: boolean; hornsPressed: boolean }
@@ -51,13 +54,14 @@ export type GameEvent =
   | { type: 'hit'; by: string } | { type: 'over' } | { type: 'item'; kind: string; left: number; x: number; y: number } | { type: 'unlock' }
   | { type: 'water'; x: number; y: number } | { type: 'horns'; x: number; y: number } | { type: 'smash'; x: number; y: number; kind: string }
   | { type: 'hiss'; id: number } | { type: 'clank'; x: number; y: number } | { type: 'pot'; x: number; y: number; state: 'tiembla' | 'rota' }
+  | { type: 'door'; x: number; y: number } | { type: 'crack'; id: number; x: number; y: number; state: 'cruje' | 'cae' } | { type: 'photo'; x: number; y: number }
   | { type: 'stomp'; x: number; y: number } | { type: 'yawn' } | { type: 'clear'; stars: number; bonus: number } | { type: 'level'; level: Level; loop: number }
 export type Phase = 'intro' | 'play' | 'clear' | 'over'
 export type Game = {
   route: Level[]; stage: number; level: Level; loop: number; rand: number
   time: number; phase: Phase; phaseAt: number; levelTime: number
   score: number; hearts: number; sleep: number; hits: number; horns: number; combo: number; comboAt: number
-  player: Player; hazards: Hazard[]; pots: PotState[]; bouncers: { uses: number; squash: number }[]; items: boolean[]; fountain: boolean
+  player: Player; hazards: Hazard[]; pots: PotState[]; bouncers: { uses: number; squash: number }[]; planks: number[]; photoAt: number; doorAt: number; items: boolean[]; fountain: boolean
   nextId: number; beat: number; beatClock: number; wait: number; windup: boolean; pose: number; bossX: number; throws: number
   stars: number[]; cleared: number; events: GameEvent[]
 }
@@ -75,12 +79,35 @@ export const daySeed = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1)
 
 export const surface = (f: Floor, x: number) => f.y0 + (f.y1 - f.y0) * (Math.min(f.x1, Math.max(f.x0, x)) - f.x0) / (f.x1 - f.x0)
 export const moverAt = (level: Level, id: number, time: number) => {
-  const m = level.movers[id], s = Math.sin((time / m.period) * Math.PI * 2 + m.phase)
-  return { x: m.x + m.ax * s, y: m.y + m.ay * s, w: m.w }
+  const m = level.movers[id], a = (time / m.period) * Math.PI * 2 + m.phase, s = Math.sin(a)
+  return { x: m.x + m.ax * s, y: m.y + m.ay * (m.kind === 'bobina' ? Math.cos(a) : s), w: m.w }
+}
+/** A printed slab: how much of it is there, and whether it is about to melt. */
+export function printAt(m: Mover, time: number): { on: boolean; warn: boolean; grown: number } {
+  const u = (((time / m.period + m.phase) % 1) + 1) % 1
+  return { on: u < TUNING.print, warn: u >= TUNING.print - TUNING.printWarn && u < TUNING.print, grown: Math.min(1, u / 0.1) }
+}
+const holds = (g: Game, id: number) => { const m = g.level.movers[id]; return m.kind === 'impresa' ? printAt(m, g.levelTime).on : m.kind === 'tabla' ? g.planks[id] >= 0 : true }
+export const swayAt = (level: Level, time: number) => level.sway ? Math.sin((time / level.sway.period) * Math.PI * 2) : 0
+/** Pixels a second a floor moves whoever stands on it: belts, chutes and buildings that have had a few. */
+const drag = (g: Game, f: Floor | null) => (f?.belt ?? 0) + (f?.chute ? Math.sign(f.y1 - f.y0) * TUNING.chute : 0) + swayAt(g.level, g.levelTime) * (g.level.sway?.push ?? 0)
+/** The floor that carries on where another one ends, at the same height. */
+const joined = (level: Level, from: number, x: number, y: number) => level.floors.find(f => f.id !== from && x >= f.x0 - 4 && x <= f.x1 + 4 && Math.abs(surface(f, x) - y) < 7)
+/** The foot of a chute that stands on another floor: walk into it and up you go. */
+function footOf(level: Level, floor: number, x0: number, x1: number) {
+  return level.floors.find(f => { if (!f.chute || f.id === floor) return false; const right = f.y1 > f.y0, foot = right ? f.x1 : f.x0, y = right ? f.y1 : f.y0; return Math.abs(surface(level.floors[floor], foot) - y) < 5 && (right ? x0 >= foot && x1 < foot : x0 <= foot && x1 > foot) })
 }
 export const bouncerY = (level: Level, id: number) => { const b = level.bouncers[id]; return surface(level.floors[b.floor], b.x) - b.lift }
 export const multiplier = (combo: number) => Math.min(5, 1 + Math.floor(combo / 3))
-export const keysLeft = (g: Game) => g.level.items.filter((it, i) => it.kind === 'llave' && !g.items[i]).length
+/** What a locked door asks for: keys, or the cables that bring the lights back. */
+export const isKey = (it: Item) => it.kind === 'llave' || it.kind === 'cable'
+export const keysLeft = (g: Game) => g.level.goal.needsKeys ? g.level.items.filter((it, i) => isKey(it) && !g.items[i]).length : 0
+/** How hard the screen pushes: the vuelta plus whatever the career asks for. */
+export const heat = (g: Game) => g.loop + (g.level.heat ?? 0)
+export function beamAt(level: Level, id: number, time: number): { state: 'on' | 'aviso' | 'off'; until: number } {
+  const b = level.beams![id], u = (((time / b.period + b.phase) % 1) + 1) % 1, warn = 1 - TUNING.beamWarn
+  return { state: u < TUNING.beamOn ? 'on' : u > warn ? 'aviso' : 'off', until: u < TUNING.beamOn ? 0 : (1 - u) * b.period }
+}
 
 export function difficulty(loop: number) {
   const l = Math.min(loop, 6)
@@ -96,7 +123,7 @@ const blank = (g: Game, h: Partial<Hazard> & Pick<Hazard, 'kind' | 'x' | 'y' | '
 function loadLevel(g: Game, stage: number) {
   g.stage = stage; g.level = g.route[stage]; const level = g.level
   g.player = freshPlayer(level); g.hazards = []; g.pots = level.pots.map(q => ({ state: 'quieta', clock: 0, y: surface(level.floors[q.floor], q.x) - q.lift, vy: 0 }))
-  g.bouncers = level.bouncers.map(b => ({ uses: b.uses, squash: 0 })); g.items = level.items.map(() => false); g.fountain = true
+  g.bouncers = level.bouncers.map(b => ({ uses: b.uses, squash: 0 })); g.items = level.items.map(() => false); g.planks = level.movers.map(() => 0); g.photoAt = -9; g.doorAt = -9; g.fountain = true
   g.sleep = 1; g.hits = 0; g.levelTime = 0; g.wait = 3; g.windup = false; g.pose = 0; g.bossX = level.boss.x; g.throws = 0; g.combo = 0
   for (const w of level.walkers) {
     if ((w.fromLoop ?? 0) > g.loop) continue
@@ -110,7 +137,7 @@ export function createGame(seed = 1, stage = 0, loop = 0, route: Level[] = ROUTE
   const g: Game = {
     route, stage, level: route[stage], loop, rand: seed >>> 0, time: 0, phase: 'intro', phaseAt: 0, levelTime: 0,
     score: 0, hearts: TUNING.hearts, sleep: 1, hits: 0, horns: 0, combo: 0, comboAt: -99,
-    player: freshPlayer(route[stage]), hazards: [], pots: [], bouncers: [], items: [], fountain: true,
+    player: freshPlayer(route[stage]), hazards: [], pots: [], bouncers: [], planks: [], photoAt: -9, doorAt: -9, items: [], fountain: true,
     nextId: 1, beat: 0, beatClock: 0, wait: 3, windup: false, pose: 0, bossX: 0, throws: 0, stars: [], cleared: 0, events: [],
   }
   loadLevel(g, stage)
@@ -137,7 +164,7 @@ function groundBetween(g: Game, x: number, from: number, to: number, reach: numb
   const take = (c: Ground) => { if (from <= c.y + 1.6 && to >= c.y && (!best || c.y < best.y)) best = c }
   for (const f of g.level.floors) if (x >= f.x0 - reach && x <= f.x1 + reach) take({ y: surface(f, x), floor: f.id })
   if (withPads) {
-    for (const m of g.level.movers) { const at = moverAt(g.level, m.id, g.levelTime); if (Math.abs(x - at.x) <= at.w / 2 + reach) take({ y: at.y, mover: m.id }) }
+    for (const m of g.level.movers) { if (!holds(g, m.id)) continue; const at = moverAt(g.level, m.id, g.levelTime); if (Math.abs(x - at.x) <= at.w / 2 + reach) take({ y: at.y, mover: m.id }) }
     for (const b of g.level.bouncers) if (g.bouncers[b.id].uses > 0 && Math.abs(x - b.x) <= b.w / 2 + 2) take({ y: bouncerY(g.level, b.id), bouncer: b.id })
   }
   return best
@@ -186,6 +213,10 @@ function stepPlayer(g: Game, input: Input, dt: number) {
   }
 
   const grounded = p.floor !== null || p.mover !== null
+  if (!locked && input.up && p.floor !== null && g.time - g.doorAt > 0.6) {
+    const door = level.doors?.find(q => q.floor === p.floor && Math.abs(q.x - p.x) < 12)
+    if (door) { const out = level.doors![door.to]; g.doorAt = g.time; g.events.push({ type: 'door', x: p.x, y: p.y }); p.x = out.x; p.floor = out.floor; p.y = p.peak = surface(level.floors[out.floor], out.x); p.vx = 0; p.invuln = Math.max(p.invuln, 0.5); g.events.push({ type: 'door', x: p.x, y: p.y }); return }
+  }
   // Ladders are magnetic: near enough and pushing up or down is enough, also from a jump.
   if (!locked && (input.up || input.down) && !(input.jump && p.vy < 0)) {
     const l = level.ladders.find(l => {
@@ -198,20 +229,28 @@ function stepPlayer(g: Game, input: Input, dt: number) {
   }
 
   if (want) p.facing = want > 0 ? 1 : -1
-  const goal = want * top, rate = grounded ? (want ? t.accel : t.brake) : t.air
+  const ground = p.floor !== null ? level.floors[p.floor] : null
+  const goal = want * top, rate = grounded ? ground?.wet && p.water <= 0 ? (want ? t.wetAccel : t.wetBrake) : want ? t.accel : t.brake : t.air
   if (p.knock <= 0) p.vx += Math.max(-rate * dt, Math.min(rate * dt, goal - p.vx))
   p.still = want || !grounded ? 0 : p.still + dt
 
   if (grounded) {
     p.coyote = t.coyote; p.jumping = false; p.bouncing = false
     let y: number, x0: number, x1: number
+    if (p.mover !== null && !holds(g, p.mover)) { p.floor = null; p.mover = null; p.vy = 0; p.peak = p.y; return }
+    if (p.mover !== null && level.movers[p.mover].kind === 'tabla' && g.planks[p.mover] === 0) { g.planks[p.mover] = 1e-6; g.events.push({ type: 'crack', id: p.mover, x: p.x, y: p.y, state: 'cruje' }) }
     if (p.mover !== null) {
       const before = moverAt(level, p.mover, g.levelTime - dt), at = moverAt(level, p.mover, g.levelTime)
       p.x += at.x - before.x; y = at.y; x0 = at.x - at.w / 2; x1 = at.x + at.w / 2
     } else { const f = level.floors[p.floor!]; y = surface(f, p.x); x0 = f.x0; x1 = f.x1 }
     if (p.buffer > 0 && !locked) { p.y = y; takeOff(g); return }
-    p.x = Math.max(6, Math.min(W - 6, p.x + p.vx * dt))
+    const was = p.x
+    p.x = Math.max(6, Math.min(W - 6, p.x + (p.vx + drag(g, ground)) * dt))
     if (Math.abs(p.vx) > 8) { const before = Math.floor(p.stride * 5.2); p.stride += dt * Math.abs(p.vx) / t.run; if (Math.floor(p.stride * 5.2) !== before) g.events.push({ type: 'step' }) }
+    if (p.floor !== null) {
+      const off = p.x < x0 || p.x > x1, next = off ? joined(level, p.floor, p.x, p.y) : want && !input.down ? footOf(level, p.floor, was, p.x) : undefined
+      if (next) { p.floor = next.id; p.y = surface(next, p.x); return }
+    }
     if (p.x < x0 - 3 || p.x > x1 + 3) { p.floor = null; p.mover = null; p.vy = 0; p.peak = p.y }
     else p.y = p.mover !== null ? y : surface(level.floors[p.floor!], p.x)
     return
@@ -219,7 +258,7 @@ function stepPlayer(g: Game, input: Input, dt: number) {
 
   if (p.coyote > 0 && !p.jumping && !p.bouncing && p.buffer > 0 && !locked) { takeOff(g); return }
   p.coyote = Math.max(0, p.coyote - dt)
-  const g0 = p.vy >= 0 ? t.fall : p.jumping && !input.jump ? t.cut : t.gravity
+  const g0 = (p.vy >= 0 ? t.fall : p.jumping && !input.jump ? t.cut : t.gravity) * (level.float ?? 1)
   const from = p.y
   p.vy = Math.min(t.maxFall, p.vy + g0 * dt)
   p.x = Math.max(6, Math.min(W - 6, p.x + p.vx * dt)); p.y += p.vy * dt
@@ -237,15 +276,21 @@ function stepPlayer(g: Game, input: Input, dt: number) {
   const height = hit.y - p.peak
   p.vy = 0; p.jumping = false; p.bouncing = false; p.landed = 0; p.coyote = t.coyote
   if (hit.floor !== undefined) p.floor = hit.floor; else p.mover = hit.mover!
-  const hard = height > t.bigFall
+  const hard = height > t.bigFall && !level.float
   if (hard && p.water <= 0) p.stun = t.stun
   g.events.push({ type: 'land', hard })
   settleJump(g); p.peak = p.y
 }
 
 function launch(g: Game) {
-  const level = g.level, d = difficulty(g.loop), p = g.player, b = level.boss
+  const level = g.level, d = difficulty(heat(g)), p = g.player, b = level.boss
   g.throws++
+  if (level.helper && g.throws % 2 === 0) {
+    const q = level.helper, f = level.floors[q.floor], dir = g.throws % 4 ? 1 : -1
+    g.hazards.push(blank(g, { kind: 'bombona', x: q.x + dir * 20, y: surface(f, q.x) - TUNING.bombona, r: TUNING.bombona, floor: f.id, dir }))
+    g.events.push({ type: 'throw', kind: 'bombona', x: q.x, y: surface(f, q.x) - 20 })
+    return
+  }
   if (b.throws === 'zapatilla') {
     // Aimed at where you are now, a touch ahead if you are running: keep moving and it misses.
     const x = Math.max(14, Math.min(W - 14, p.x + Math.sign(p.vx) * 14)), y = p.y
@@ -256,7 +301,7 @@ function launch(g: Game) {
   const f = level.floors[b.floor], wild = b.throws === 'loca' || (g.throws > 2 && roll(g) < d.wild)
   const kind = wild ? 'loca' : 'bombona'
   // On the roof he drops them to either side; from the second vuelta, to both at once.
-  const dirs: (-1 | 1)[] = b.throws !== 'loca' ? [f.roll === -1 ? -1 : 1] : g.loop > 0 && g.throws % 2 === 0 ? [-1, 1] : [roll(g) < 0.5 ? -1 : 1]
+  const dirs: (-1 | 1)[] = b.throws !== 'loca' ? [f.roll === -1 ? -1 : 1] : heat(g) >= (level.heat ? 3 : 1) && g.throws % 2 === 0 ? [-1, 1] : [roll(g) < 0.5 ? -1 : 1]
   for (const dir of dirs) {
     const x = b.x + dir * 20
     g.hazards.push(blank(g, { kind, x, y: surface(f, x) - TUNING.bombona, r: TUNING.bombona, floor: f.id, dir, clock: 0.4 }))
@@ -265,7 +310,7 @@ function launch(g: Game) {
 }
 
 function stepBoss(g: Game, dt: number) {
-  const d = difficulty(g.loop), len = 60 / d.bpm
+  const d = difficulty(heat(g)), len = 60 / d.bpm
   g.beatClock += dt; g.pose = Math.max(0, g.pose - dt)
   const b = g.level.boss
   if (b.spots.length > 1) { const to = b.spots[Math.floor(g.beat / 8) % b.spots.length]; g.bossX += Math.max(-70 * dt, Math.min(70 * dt, to - g.bossX)) }
@@ -281,7 +326,7 @@ function stepBoss(g: Game, dt: number) {
 function rollOn(g: Game, h: Hazard, floor: number) { const f = g.level.floors[floor]; h.floor = floor; h.y = surface(f, h.x) - h.r; h.vy = 0; h.mode = 'roll'; h.seen = []; if (f.roll) h.dir = f.roll }
 
 function stepHazard(g: Game, h: Hazard, dt: number) {
-  const level = g.level, d = difficulty(g.loop), p = g.player
+  const level = g.level, d = difficulty(heat(g)), p = g.player
   h.clock -= dt
   if (h.mode === 'away') { h.x += h.vx * dt; h.y += h.vy * dt; h.vy -= 120 * dt; if (h.y < -30 || h.x < -30 || h.x > W + 30) h.dead = true; return }
   if (h.kind === 'zapatilla') {
@@ -300,7 +345,7 @@ function stepHazard(g: Game, h: Hazard, dt: number) {
     h.y = surface(level.floors[h.floor!], h.x)
     return
   }
-  const speed = TUNING.roll * d.speed * (h.kind === 'loca' ? 0.92 : 1)
+  const speed = TUNING.roll * d.speed * (h.kind === 'loca' ? 0.92 : 1) * (h.floor !== null && level.floors[h.floor].chute ? 1.15 : 1)
   if (h.mode === 'ladder') {
     const l = level.ladders[h.ladder!]
     h.y += 96 * d.speed * dt; h.spin += dt * 3
@@ -309,7 +354,7 @@ function stepHazard(g: Game, h: Hazard, dt: number) {
   }
   if (h.mode === 'air') {
     const from = h.y + h.r
-    h.vy = Math.min(420, h.vy + 900 * dt); h.x += h.vx * dt; h.y += h.vy * dt; h.spin += h.dir * dt * 7
+    h.vy = Math.min(420, h.vy + 900 * (level.float ?? 1) * dt); h.x += h.vx * dt; h.y += h.vy * dt; h.spin += h.dir * dt * 7
     if (h.vy > 0) { const hit = groundBetween(g, h.x, from, h.y + h.r, 0, false); if (hit?.floor !== undefined) { const hard = h.vy > 200; rollOn(g, h, hit.floor); if (hard) g.events.push({ type: 'clank', x: h.x, y: h.y }) } }
     if (h.x < -20 || h.x > W + 20 || h.y > H + 30) h.dead = true
     return
@@ -330,9 +375,21 @@ function stepHazard(g: Game, h: Hazard, dt: number) {
     if (p.ladder !== l.id) { h.x = l.x; h.mode = 'ladder'; h.ladder = l.id; h.floor = null; return }
   }
   if (h.x < -14 || h.x > W + 14) { h.dead = true; return }
+  if (h.x < f.x0 || h.x > f.x1) { const next = joined(level, f.id, h.x, h.y + h.r); if (next) { rollOn(g, h, next.id); return } }
   if (h.x < f.x0 || h.x > f.x1) { h.mode = 'air'; h.floor = null; h.vy = 0; h.vx = h.dir * speed * 0.55; return }
   h.y = surface(f, h.x) - h.r
-  if (h.kind === 'loca' && h.clock <= 0) { h.clock = 0.95; h.mode = 'air'; h.floor = null; h.vy = -205; h.vx = h.dir * speed }
+  if (h.kind === 'loca' && h.clock <= 0) { h.clock = 0.95; h.mode = 'air'; h.floor = null; h.vy = -205 * Math.sqrt(level.float ?? 1); h.vx = h.dir * speed }
+}
+
+/** Loose planks: they creak, they go, and Bau puts them back. */
+function stepPlanks(g: Game, dt: number) {
+  for (const m of g.level.movers) {
+    if (m.kind !== 'tabla' || g.planks[m.id] === 0) continue
+    const before = g.planks[m.id]; let now = before + dt
+    if (before < 0 && now >= 0) now = 0
+    else if (now >= TUNING.plank) { now = -TUNING.plankBack; g.events.push({ type: 'crack', id: m.id, x: m.x, y: m.y, state: 'cae' }) }
+    g.planks[m.id] = now
+  }
 }
 
 function stepPots(g: Game, dt: number) {
@@ -369,6 +426,13 @@ function contacts(g: Game) {
     if (p.water > 0) { h.dead = true; score(g, 150, h.x, cy - 14); g.events.push({ type: 'smash', x: h.x, y: cy, kind: h.kind }); continue }
     if (p.invuln <= 0) { hurt(g, h.kind, h.x); if (!walker) { h.dead = true; g.events.push({ type: 'smash', x: h.x, y: cy, kind: h.kind }) } return }
   }
+  for (const b of g.level.beams ?? []) {
+    const y = surface(g.level.floors[b.floor], b.x)
+    if (Math.abs(p.x - b.x) < TUNING.halfW + 2 && p.y > y - TUNING.beam + 8 && p.y < y + 3 && beamAt(g.level, b.id, g.levelTime).state === 'on') {
+      if (b.kind !== 'camara') { hurt(g, b.kind === 'boca' ? 'mordisco' : 'láser', b.x); break }
+      if (g.time - g.photoAt > b.period * TUNING.beamOn + 0.1) { g.photoAt = g.time; g.score = Math.max(0, g.score - TUNING.video); g.combo = 0; g.events.push({ type: 'photo', x: p.x, y: p.y - 40 }) }
+    }
+  }
   g.level.items.forEach((it, i) => {
     if (g.items[i]) return
     const y = surface(g.level.floors[it.floor], it.x) - it.lift
@@ -376,7 +440,7 @@ function contacts(g: Game) {
     g.items[i] = true
     const left = g.items.filter(v => !v).length
     score(g, 300, it.x, y - 14); g.events.push({ type: 'item', kind: it.kind, left, x: it.x, y })
-    if (it.kind === 'llave' && keysLeft(g) === 0) g.events.push({ type: 'unlock' })
+    if (isKey(it) && g.level.goal.needsKeys && keysLeft(g) === 0) g.events.push({ type: 'unlock' })
   })
   const f = g.level.fountain
   if (g.fountain && p.floor === f.floor && Math.abs(p.x - f.x) < 14) {
@@ -418,7 +482,7 @@ export function step(g: Game, input: Input, dt = STEP): Game {
   if (input.hornsPressed) blowHorns(g)
   stepPlayer(g, input, dt)
   for (const h of g.hazards) stepHazard(g, h, dt)
-  stepPots(g, dt)
+  stepPots(g, dt); stepPlanks(g, dt)
   contacts(g)
   g.hazards = g.hazards.filter(h => !h.dead)
   if (g.phase !== 'play') return g
@@ -446,3 +510,11 @@ export function recordRun(r: Records, g: Game, day: number | null): Records {
     daily: day === null ? r.daily : { day, best: Math.max(g.score, r.daily?.day === day ? r.daily.best : 0) },
   }
 }
+/** Career, also kept in this browser: best stars and score of each level. */
+export type Career = { stars: number[]; best: number[] }
+export const recordCareer = (c: Career, level: number, stars: number, score: number, levels: number): Career => ({
+  stars: Array.from({ length: levels }, (_, i) => Math.max(c.stars[i] ?? 0, i === level ? stars : 0)),
+  best: Array.from({ length: levels }, (_, i) => Math.max(c.best[i] ?? 0, i === level ? score : 0)),
+})
+/** Levels open one after another: every one you have finished, plus the next. */
+export const careerOpen = (c: Career, levels: number) => { let n = 0; while (n < levels - 1 && (c.stars[n] ?? 0) > 0) n++; return n }

@@ -20,7 +20,7 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   { id: 'clash', name: 'TEKNO K.O.', detail: 'Lucha, 12 del estudio', art: <span className="arcade-clash-art">{cover('/arcade/tekno-ko/juanfranela.webp', 262, 560, 'clash-a-180')}{cover('/arcade/tekno-ko/chicharro.webp', 253, 560, 'clash-b-180')}</span> },
   // Provisional art: the game's own lobby scene. It has no approved cover yet.
   { id: 'mike', name: 'MIKE&MONEY', detail: 'Zombis molestos, Mike lo paga todo', art: cover('/arcade/mike-money/lobby-madrid-v4.webp', 780, 1688, 'mike-180') },
-  { id: 'butano', name: GAME_TITLE, detail: 'WiTzMi vuelve a casa sin llaves', art: cover('/arcade/butano/portada-y-las-llaves-v1.webp', 900, 1350, 'butano-180') },
+  { id: 'butano', name: GAME_TITLE, detail: 'WiTzMi sin llaves, 12 niveles', art: cover('/arcade/butano/portada-y-las-llaves-v1.webp', 900, 1350, 'butano-180') },
   { id: 'idle', name: 'DANZ Idle Studio', detail: 'Monta tu estudio y hazlo crecer', art: cover('/arcade/idle-studio-industrial.webp', 1200, 900, 'idle-288') },
 ]
 export const ARCADE_GAME_COUNT = GAMES.length
