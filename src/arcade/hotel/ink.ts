@@ -1,38 +1,36 @@
 /**
- * The print of EL LOCAL. Every room is a poster in three inks (black, its colour and paper) with the shadows
- * made of dots, and people are stickers in full colour stuck on top. Nothing here changes the rules.
+ * The print of EL LOCAL. Every room is a poster in three inks (black, its colour and paper) with clean
+ * surfaces and soft shadows, and people are stickers in full colour stuck on top. Nothing here changes the rules.
  */
 import * as THREE from 'three'
 import { LAMPS, shared, TONE, VERTEX, type RoomUniforms } from '../edificio/materials.ts'
 
 export type Inks = { ink: string; tone: string; paper: string }
-export type InkUniforms = Record<'uInk' | 'uTone' | 'uPaper' | 'uDot', THREE.IUniform>
-/** Size of the dot in real pixels; the scene sets it with the sharpness of the screen. */
-export const dot = { value: 5 }
+export type InkUniforms = Record<'uInk' | 'uTone' | 'uPaper', THREE.IUniform>
 const plain = (c: string) => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace)
-export const inkUniforms = (): InkUniforms => ({ uInk: { value: plain('#121214') }, uTone: { value: plain('#888888') }, uPaper: { value: plain('#f3f0e8') }, uDot: dot })
+export const inkUniforms = (): InkUniforms => ({ uInk: { value: plain('#121214') }, uTone: { value: plain('#888888') }, uPaper: { value: plain('#f3f0e8') } })
 export function setInks(u: InkUniforms, i: Inks) { (u.uInk.value as THREE.Color).copy(plain(i.ink)); (u.uTone.value as THREE.Color).copy(plain(i.tone)); (u.uPaper.value as THREE.Color).copy(plain(i.paper)) }
 
 const HEAD = /* glsl */`
 uniform vec3 uOrigin; uniform vec3 uLampPos[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform vec3 uParty[3]; uniform vec3 uSpotPos[3]; uniform vec3 uSky; uniform vec3 uGround;
-uniform float uDim; uniform float uBeat; uniform float uFlash; uniform vec3 uInk; uniform vec3 uTone; uniform vec3 uPaper; uniform float uDot;
+uniform float uDim; uniform float uBeat; uniform float uFlash; uniform vec3 uInk; uniform vec3 uTone; uniform vec3 uPaper;
 varying vec3 vP; varying vec3 vN; varying vec3 vC; varying vec4 vF; varying float vOpen;
 ${TONE}
-/** Printer's screen at 45 degrees: 0 in the heart of a dot, 1 between dots. */
-float raster(){ vec2 q = mat2(.7071, .7071, -.7071, .7071) * gl_FragCoord.xy / uDot, c = fract(q) - .5; return clamp(length(c) * 1.42, 0., 1.); }
 const vec3 LUM = vec3(.3, .55, .15);`
 const ROOM = /* glsl */`
 varying vec3 vParty; varying vec3 vLight;
 ${HEAD}
 void main(){
   vec3 light = vLight * uDim, party = uParty[0] * vParty.r + uParty[1] * vParty.g + uParty[2] * vParty.b;
-  vec3 raw = tone(vC * (light + party * .8) + uFlash * (vC * .5 + .1));
-  float v = clamp(dot(raw, LUM) * 1.12, 0., 1.), h = raster();
-  // Flat inks with a short band of dots between one and the next.
-  float s = v * 3.2, base = floor(s), q = (base + smoothstep(-.06, .06, fract(s) * 1.5 - .25 - h * 1.0)) / 3.;
-  vec3 c = q < .3334 ? mix(uInk, mix(uInk, uTone, .52), q * 3.) : q < .6667 ? mix(mix(uInk, uTone, .52), uTone, q * 3. - 1.) : mix(uTone, uPaper, q * 3. - 2.);
-  float sat = max(raw.r, max(raw.g, raw.b)) - min(raw.r, min(raw.g, raw.b));
-  c = mix(c, raw, sat * .16);
+  // Clean surfaces: the paint of each thing says which ink it is, and the light only makes it a little darker or lighter.
+  float paint = pow(dot(vC, LUM), 1. / 2.2), lamp = dot(light, LUM);
+  vec3 deep = mix(uInk, uTone, .68), c = paint < .5 ? mix(uInk, deep, smoothstep(.12, .34, paint)) : deep;
+  c = mix(c, uTone, smoothstep(.38, .62, paint)); c = mix(c, uPaper, smoothstep(.74, .93, paint));
+  // A thing with a strong colour of its own keeps part of it, so a room is not a single stain.
+  vec3 own = pow(vC, vec3(1. / 2.2)); float sat = max(own.r, max(own.g, own.b)) - min(own.r, min(own.g, own.b));
+  c = mix(c, own, smoothstep(.3, .75, sat) * .55);
+  float shade = clamp(lamp / (lamp + .55) * 1.75, 0., 1.12); c = mix(mix(uInk, c, .42), c, shade) + uFlash * .25;
+  float v = dot(c, LUM);
   // The DROP paints over the inks with light.
   c += tone(party * .55) * .75 * (.35 + v);
   vec3 lit = mix(uTone, uPaper, .25 + dot(vC, LUM) * .75) * mix(1., .6 + uBeat * .8, vF.z);
@@ -42,7 +40,7 @@ const STICKER = /* glsl */`
 ${HEAD}
 void main(){
   vec3 N = normalize(vN); float sun = dot(N, normalize(vec3(-.45, .8, .55)));
-  float h = raster(), shade = smoothstep(-.05, .05, sun * .9 + .36 - h * .5);
+  float shade = smoothstep(-.04, .04, sun * .9 + .11);
   vec3 flat_ = pow(vC, vec3(1. / 2.2)), dark = mix(flat_ * flat_ * .55, uInk, .28);
   vec3 c = mix(dark, flat_, shade); c += .16 * step(.86, sun) * step(.25, vF.x);
   vec3 party = vec3(0.); for (int i = 0; i < 3; i++) { vec3 d = uSpotPos[i] - vP; party += uParty[i] * max(0., dot(N, normalize(d))) / (.6 + dot(d, d)); }

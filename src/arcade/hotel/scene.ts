@@ -8,7 +8,7 @@ import { looseGeometry, roomUniforms, setMood, shared, type RoomUniforms } from 
 import { createPeople, type Person } from '../edificio/people.ts'
 import { paintAtlas, type Atlas } from '../edificio/signs.ts'
 import { cityOf, goalOf, isTired, nextPlace, payAt, rowsOf, type Client, type Local } from './engine.ts'
-import { dot, edge, inkUniforms, printed, setInks, sticker, type InkUniforms } from './ink.ts'
+import { edge, inkUniforms, printed, setInks, sticker, type InkUniforms } from './ink.ts'
 import { cashOf, CENTER, COUNT, FIRST, openPadOf, padOf, PLACES, ROW, stackOf, stageAt, type Point } from './local.ts'
 import { DECOR, type DecorId } from './more.ts'
 import { DECOR_SHAPE, mark, petals, rat, tape, token } from './props.ts'
@@ -93,7 +93,9 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
 
   /* ---------- boxes, money, marks and arrow ---------- */
   const many = (g: THREE.BufferGeometry, n: number) => { const m = new THREE.InstancedMesh(g, skin, n); m.frustumCulled = false; m.count = 0; world.add(m); return m }
-  const boxes = many(boxShape, 200), bills = many(shape(token), 300)
+  const boxes = many(boxShape, 200), rims = new THREE.InstancedMesh(boxShape, keep(edge('#121214', 0.03)), 200), bills = many(shape(token), 300)
+  // Every box with its own line round it, or a pile seen from above is a single strip.
+  rims.instanceMatrix = boxes.instanceMatrix; rims.frustumCulled = false; world.add(rims)
   const flying: Bundle[] = []
   const ringShape = shape(mark)
   const padMaterial = (color: string) => keep(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false }))
@@ -127,7 +129,7 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
   /* ---------- camera ---------- */
   let width = 1, height = 1, clock = 0, near = 0, placed = false, mine: Point = { x: 0, z: 1 }
   const eye = new THREE.Vector3(0, 0, 0), probe = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), euler = new THREE.Euler()
-  const resize = () => { const r = host.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height); renderer.setPixelRatio(ratio); dot.value = Math.max(2.5, 3.4 * ratio); renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); const tan = Math.tan(FOV * Math.PI / 360); near = Math.max((height < 480 ? 6.6 : 9.2) / 2 / tan, 7.6 / 2 / tan / camera.aspect) }
+  const resize = () => { const r = host.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height); renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); const tan = Math.tan(FOV * Math.PI / 360); near = Math.max((height < 480 ? 6.6 : 9.2) / 2 / tan, 7.6 / 2 / tan / camera.aspect) }
   resize()
   const stack = (m: THREE.InstancedMesh, x: number, y: number, z: number, ry = 0, size = 1) => { if (m.count >= m.instanceMatrix.count) return; m.setMatrixAt(m.count++, m4.compose(probe.set(x, y, z), quat.setFromEuler(euler.set(0, ry, 0)), one.setScalar(size))) }
   const tower = (p: Person, n: number) => { const s = p.root.scale.x, a = p.root.rotation.y; for (let i = 0; i < n; i++) stack(boxes, p.root.position.x + Math.sin(a) * 0.36 * s, 0.62 * s + p.hip.position.y + i * 0.235 * 0.86 + (p.act === 'haul' ? Math.sin(clock * 11 + i * 0.5) * 0.006 * i : 0), p.root.position.z + Math.cos(a) * 0.36 * s, a + ((i * 5) % 3 - 1) * 0.08, 0.86) }
@@ -191,7 +193,7 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
       for (const [id, p] of guests) if (!alive.has(id)) { p.root.removeFromParent(); guests.delete(id) }
 
       // Boxes in Envíos and in each station; money on the floor.
-      const pile = (i: number, n: number, wide: number) => { const at = stackOf(i); for (let k = 0; k < Math.min(24, n); k++) { const layer = Math.floor(k / wide), c = k % wide; stack(boxes, at.x + (wide > 2 ? c % 3 - 1 : -c) * 0.35 * PLACES[i].side, layer * 0.236, at.z - Math.floor(c / 3) * 0.33, ((k * 7) % 5 - 2) * 0.05) } }
+      const pile = (i: number, n: number, wide: number) => { const at = stackOf(i); for (let k = 0; k < Math.min(24, n); k++) { const layer = Math.floor(k / wide), c = k % wide; stack(boxes, at.x + (wide > 2 ? c % 3 - 1 : -c) * 0.35 * PLACES[i].side, layer * 0.236, at.z - Math.floor(c / 3) * 0.33, 0) } }
       pile(1, g.boxes, 6)
       const next = nextPlace(g), goal = goalOf(g)?.at(g) ?? null
       PLACES.forEach((_, i) => {
@@ -206,7 +208,7 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
       openPad.visible = openFill.visible = next !== null
       if (next !== null) { const at = openPadOf(next), share = g.opening / PLACES[next].open, rich = g.loops + g.opening >= PLACES[next].open; openPad.position.set(at.x, 0.01, at.z); openPad.scale.setScalar(1.25 + (rich ? Math.sin(clock * 6) * 0.07 : 0)); (openPad.material as THREE.MeshBasicMaterial).opacity = rich ? 1 : 0.45; openFill.position.set(at.x, 0.012, at.z); openFill.scale.set(1.2, Math.max(0.001, share * 1.2), 1); openFill.position.z += (1 - share) * 0.74; (openFill.material as THREE.MeshBasicMaterial).opacity = 0.6 }
       for (let i = flying.length - 1; i >= 0; i--) { const f = flying[i]; f.t += dt * 2.6; if (f.t >= 1) { flying.splice(i, 1); continue } const t = Math.max(0, f.t), k = t * t; stack(bills, f.from.x + (g.me.x - f.from.x) * k, f.from.y + (0.8 - f.from.y) * k + Math.sin(t * Math.PI) * 0.7, f.from.z + (g.me.z - f.from.z) * k, clock * 6 + i, 1 - k * 0.4) }
-      boxes.instanceMatrix.needsUpdate = bills.instanceMatrix.needsUpdate = true
+      rims.count = boxes.count; boxes.instanceMatrix.needsUpdate = bills.instanceMatrix.needsUpdate = true
 
       needle.visible = false
       if (goal) { const d = Math.hypot(goal.x - g.me.x, goal.z - g.me.z); if (d > 2.2) { needle.visible = true; const way = heading(g.me, goal); needle.rotation.y = way + Math.PI; needle.position.set(g.me.x + Math.sin(way) * 0.95, 0.03, g.me.z + Math.cos(way) * 0.95) } }
@@ -230,7 +232,7 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
       // Give up sharpness before smoothness.
       if (!software && ++frames > 40 && dt < 0.2) { slow = slow * 0.96 + dt * 0.04; if (slow > 0.026 && ratio > 1.1) { ratio = Math.max(1, ratio * 0.82); slow = 0.016; frames = 0; resize() } }
     },
-    dispose() { workers.forEach(w => w.terminate()); jobs.clear(); for (const p of parts.values()) strip(p); for (const m of [boxes, bills, bits]) m.dispose(); trash.forEach(o => o.dispose()); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove() },
+    dispose() { workers.forEach(w => w.terminate()); jobs.clear(); for (const p of parts.values()) strip(p); for (const m of [boxes, rims, bills, bits]) m.dispose(); trash.forEach(o => o.dispose()); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove() },
   }
 }
 /** Towards a place of another row one goes through the aisle first. */

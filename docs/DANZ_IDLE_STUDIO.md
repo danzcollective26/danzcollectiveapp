@@ -279,7 +279,7 @@ estilo de los juegos de hotel: mejorar estaciones y a las personas que trabajan 
 - **Precios:** `local.ts`. `tests/hotelBot.ts` juega solo para ajustarlos: abre la primera sala hacia el minuto 3 y las doce
   hacia la hora y veinte. Una persona tarda bastante más.
 - **Estética propia (27/12):** el propietario aprobó la mecánica («Esto mola, es la idea») y pidió «menos copia de esos
-  juegos a nivel gráfico». Cada sala es un cartel a tres tintas (negro, su color y papel) con la sombra hecha de puntos;
+  juegos a nivel gráfico». Cada sala es un cartel a tres tintas (negro, su color y papel) con superficies limpias (la trama de puntos se quitó el mismo día: «el acabado sobre las salas es raro»);
   la gente es una pegatina a todo color con borde y proporciones de adulto; el suelo es un almacén con cinta y nombres
   estarcidos; los Loops son flores de seis pétalos; rótulos y botones son tiras de papel sin esquinas redondas.
   Código: `ink.ts` (tintas), `stencil.ts` (suelo), `props.ts` (piezas sueltas), `newRooms.ts` (salas nuevas).
