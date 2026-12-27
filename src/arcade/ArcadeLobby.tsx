@@ -14,8 +14,10 @@ export type LobbyMode = { id: string; name: string; note?: string; badge?: strin
  * "← Juegos" leaves, every mode is in sight and picked with one tap, the chosen
  * one explains itself, and one button plays. Settings live apart, in their own panel.
  */
-export default function ArcadeLobby({ title, art, accent = '#d9fa69', modesLabel = 'Modo', modes = [], mode = '', modeName, image, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', backText = 'Juegos', action, initialSheet = null, artTitle = false }: {
+export default function ArcadeLobby({ title, art, artLayers, accent = '#d9fa69', modesLabel = 'Modo', modes = [], mode = '', modeName, image, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', backText = 'Juegos', action, initialSheet = null, artTitle = false }: {
   title: string; art: string; accent?: string
+  /** Moving pieces of the cover, drawn over `art`. */
+  artLayers?: ReactNode
   modesLabel?: string; modes?: readonly LobbyMode[]; mode?: string; onMode?: (id: string) => void; modeName?: string; image?: string
   summary?: string; settings?: ReactNode; help?: ReactNode; notice?: ReactNode; event?: ReactNode
   onBack: () => void; backLabel?: string
@@ -55,7 +57,7 @@ export default function ArcadeLobby({ title, art, accent = '#d9fa69', modesLabel
       keepTabInside(e, sheet ? panel.current : e.currentTarget)
       if (e.key === 'Escape') { e.preventDefault(); if (sheet) close(); else onBack() }
     }}>
-    <div className="lobby-art" aria-hidden="true" />
+    <div className="lobby-art" aria-hidden="true">{artLayers}</div>
     <header className="arcade-menu-header lobby-header">
       <button type="button" className="arcade-menu-back" aria-label={backLabel} onClick={onBack}><i aria-hidden="true">←</i>{backText}</button>
       <div><h1 className={artTitle ? 'lobby-title-sr' : undefined}>{title}</h1></div>
