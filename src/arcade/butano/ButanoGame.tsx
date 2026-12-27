@@ -2,6 +2,7 @@ import { useBackStep } from '../backStep'
 import { useEffect, useRef, useState } from 'react'
 import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
+import { wantsDaily } from '../dailyBoard'
 import { pulse } from '../../feel/haptics'
 import { createAudio, readMusic } from './audio'
 import { CAREER, FRIENDS, PLACES } from './career'
@@ -44,7 +45,7 @@ const readCareer = (): Career => { const c = read<Partial<Career> | null>(CAREER
 const finished = (c: Career) => c.stars.filter(n => n > 0).length
 
 export default function ButanoGame({ onBack }: { onBack: () => void }) {
-  const [mode, setModeState] = useState<Mode>(readMode)
+  const [mode, setModeState] = useState<Mode>(() => wantsDaily() ? 'reto' : readMode())
   const [career, setCareer] = useState(readCareer)
   const [pick, setPick] = useState(() => careerOpen(readCareer(), CAREER.length))
   const [hoodie, setHoodie] = useState(() => read<string>(HOODIE, 'gris'))

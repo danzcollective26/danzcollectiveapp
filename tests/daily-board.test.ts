@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import { beforeEach, test } from 'node:test'
+import { dailyBoard } from '../src/arcade/dailyBoard.ts'
+import { jackDailySeed, saveJackDaily } from '../src/snake.ts'
+import { dailyChallenge, saveDailyBest } from '../src/arcade/kart/daily.ts'
+import { dailyDay, recordDaily } from '../src/arcade/seis/progress.ts'
+import { DAILY_KEY as CLASH_KEY, dailyResult, dayKey, parseDaily } from '../src/arcade/clash/daily.ts'
+import { daySeed, emptyRecords } from '../src/arcade/butano/engine.ts'
+import { dayKey as collectaDay } from '../src/arcade/arena/collectaSession.ts'
+
+const store = new Map<string, string>()
+const fake = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) }, removeItem: (k: string) => { store.delete(k) } }
+Object.defineProperty(globalThis, 'localStorage', { value: fake, configurable: true })
+beforeEach(() => store.clear())
+const of = (id: string) => dailyBoard().find(e => e.id === id)!
+
+test('a fresh browser has six pending challenges', () => {
+  assert.equal(dailyBoard().length, 6)
+  assert.ok(dailyBoard().every(e => !e.done && e.status === 'Pendiente'))
+})
+
+test('it understands what every game saves today', () => {
+  const now = new Date()
+  saveJackDaily(jackDailySeed(now), 1230)
+  recordDaily(dailyDay(now), false, 20)
+  assert.deepEqual([of('seis').done, of('seis').status], [false, 'Empezado'])
+  recordDaily(dailyDay(now), true, 14)
+  saveDailyBest(dailyChallenge(now).key, 83456)
+  localStorage.setItem(CLASH_KEY, JSON.stringify(dailyResult(parseDaily(null), dayKey(now), 2)))
+  localStorage.setItem('danz-butano-records-v1', JSON.stringify({ ...emptyRecords(), daily: { day: daySeed(now), best: 4500 } }))
+  localStorage.setItem('danz-collecta-daily-v1', JSON.stringify({ day: collectaDay(now), won: true, seconds: 41.6, stars: 2, tries: 3 }))
+  assert.deepEqual(dailyBoard().map(e => e.status), ['1230 puntos', 'Ganado en 14 turnos', '1:23,4', 'Ganado en 42 s', '2 estrellas', '4500 puntos'])
+  assert.ok(dailyBoard().every(e => e.done))
+})
+
+test('yesterday and broken storage count as pending', () => {
+  const yesterday = new Date(Date.now() - 86_400_000)
+  saveJackDaily(jackDailySeed(yesterday), 500); saveDailyBest(dailyChallenge(yesterday).key, 90000); recordDaily(dailyDay(yesterday), true, 9)
+  store.set('danz-clash-daily-v1', '{oops'); store.set('danz-collecta-daily-v1', '7')
+  assert.ok(dailyBoard().every(e => !e.done))
+})

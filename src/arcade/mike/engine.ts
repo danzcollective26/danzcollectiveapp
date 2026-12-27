@@ -378,7 +378,7 @@ function kill(g: Game, e: Enemy) {
 function hurtMike(g: Game, amount: number, x: number, y: number) {
   const m = g.mike
   if (m.invuln > 0 || amount <= 0 || g.phase !== 'playing') return
-  m.hp -= amount; m.invuln = 0.8
+  m.hp -= amount * g.city.dmg; m.invuln = 0.8
   g.events.push({ type: 'hurt', x, y })
   // La fianza: once per run Mike pays his way out, with a breather to escape the crowd.
   if (m.hp <= 0 && g.perks.fianza > 0 && !g.bailUsed) {

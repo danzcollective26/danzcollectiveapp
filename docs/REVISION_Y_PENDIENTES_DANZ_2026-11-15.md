@@ -1797,9 +1797,8 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Estado:** implementado en rama, sin fusionar. **Prioridad:** media.
 - **Revisión del actual:** el píxel está trabajado, pero en el móvil las nueve salas quedan pequeñas y oscuras, los paneles tapan la sala y crecer apenas se nota desde lejos.
 - **Cambio:** juego nuevo en 3D (`src/arcade/edificio/`) con economía y partida propias. El actual no se toca.
-- **Pendiente de decidir por el propietario:** si sustituye al actual, si conviven o si se descarta. Hasta entonces no entra en la biblioteca. Portada elegida el 27/12: «La noche».
+- **Decidido (27/12):** el que sustituye al actual es EL LOCAL. EL EDIFICIO queda fuera de la biblioteca.
 - **Sin comprobar:** fluidez en un teléfono real y escucha del sonido.
-- **Siguiente acción:** que lo pruebe en su móvil y compare los dos.
 
 ## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12/2026
 
@@ -1807,10 +1806,31 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Estado:** implementado en rama, sin fusionar. **Prioridad:** alta.
 - **Segunda petición (27/12, tras jugarlo):** «Esto mola, es la idea. Menos copia de esos juegos a nivel gráfico pero mola mucho la idea» y «Métele mucho más contenido». Hecho: estética de cartel impreso, 4 salas más, sucesos, encargos, discos, decoración, premios y gira.
 - **Tercera petición (27/12, sobre cinco propuestas):** «Sí, empieza con el 1 y haz todas». Hecho: gestos por sala, equipo con habilidades, seis noches especiales, ropa/pintura/decoración a tu gusto y ciudades distintas. Los textos de habilidades y noches son propuesta, sin aprobar.
-- **Cambio:** juego nuevo en una sola planta con personaje propio (`src/arcade/hotel/`). EL EDIFICIO y el Idle Studio actual no cambian.
-- **Pendiente de decidir por el propietario:** si EL LOCAL sustituye a EL EDIFICIO y al actual. Hasta entonces no entra en la biblioteca. Portada elegida el 27/12: «La noche».
+- **Cambio:** juego nuevo en una sola planta con personaje propio (`src/arcade/hotel/`). El código del Idle Studio de píxel no cambia.
+- **Decidido por el propietario (27/12):** «El Local lo sustituye». Ocupa su entrada en la biblioteca; el antiguo sigue abriéndose con `?juego=idle-studio` y conserva sus partidas. Portada elegida el 27/12: «La noche».
 - **Sin comprobar:** fluidez y tacto en un teléfono real, escucha del sonido y dificultad con jugadores de verdad.
-- **Siguiente acción:** que lo juegue en su móvil unos minutos.
+- **Siguiente acción:** su orden de publicar (fusionar el PR 183).
+
+## Arreglos de juegos, retos de hoy y prueba de LA MALETA (27/12/2026, rama `claude/project-thread-rapzh9`, sin fusionar)
+
+El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
+
+| ID | Petición | Estado | Siguiente acción |
+|---|---|---|---|
+| SE-MESA | SEIS: mesa en horizontal y un solo ROBAR | En código, probado en navegador | Que el propietario lo pruebe en el móvil |
+| MM-DIF | Mike&Money: MADRID más asequible y PEKÍN cerrado hasta limpiar MADRID | En código, probado con partidas simuladas | Ajustar con partidas reales del propietario |
+| AR-HOY | Arcade: «Retos de hoy» con los 6 juegos que ya tenían reto diario; sustituye al «Reto de Yeppo» | En código, probado en navegador | Aprobación visual del propietario |
+| AR-PESO | Arcade: portadas en miniatura (la destacada pasa de 160 a 71 KB) | En código | Medir en móvil real tras publicar |
+| LM01 | LA MALETA: prueba jugable en 3D, solo enlazada desde `/test` | En código, fuera de la biblioteca | Que el propietario la pruebe y decida |
+
+- MADRID: vida enemiga ×1,1, daño a Mike ×0,65 y jefe con 1.500 de vida (antes 2.100). El mismo jugador simulado pasa de 3 victorias en 20 partidas a 8 en 14. PEKÍN: daño ×0,85, 1 victoria en 10.
+- Los retos leen lo que cada juego ya guarda en este navegador; no hay tablas nuevas ni DANZPOINTS.
+- LA MALETA: siete piezas (chapa, single, LP, bombo, altavoz, bola, Yeppo). Dos iguales se unen; dos Yeppos se van con 500 puntos. MENEO sacude la maleta cada 12 uniones. Maleta de hoy con las mismas piezas para todos. Récord local, sin DANZPOINTS. Sonido sintetizado, sin grabaciones. La portada es una captura del propio juego, **provisional**.
+- Rediseño gráfico de LA MALETA (27/12, pedido por el propietario: «Me gusta el juego pero métele un rediseño a nivel gráfico»). Dirección «cartel con volumen»: piezas como pegatinas troqueladas con volumen, maleta de vuelo real, pared de carteles rotos, tintas del cartel de SEIS. Las reglas no cambian. Revisado dos veces por tres revisores (arte, 3D y sensación de juego). Portada pedida por el propietario el 27/12 «estilo las de los demás con Roncero de protagonista»: `portada-roncero-v1.webp` (cartel 2:3) y `portada-roncero-movil-v1.webp` (menú del juego). Roncero parte de su dibujo aprobado de TEKNO K.O., con toque hippie; pendiente de su visto bueno. Falta probarlo en móvil real: fluidez, sonido y tacto.
+- LA GIRA (27/12, elegida por el propietario en tarjeta): modo de 15 bolos con encargo y piezas contadas; si lo cumples, la maleta cierra. Estrellas según las piezas que sobran. Desde el 6 aparecen maleta estrecha, trastos (salen con una unión al lado) y, desde el 11, piezas frágiles. Cada quinto bolo es gordo. Código en `src/arcade/maleta/tour.ts`; progreso solo en el navegador, sin DANZPOINTS. Dificultad ajustada con jugadores simulados, no con personas. Los nombres y frases de los bolos son nuestros, sin aprobar. MALETA LIBRE y la de hoy no cambian.
+- LA MALETA entra en la biblioteca del Arcade (27/12, autorizado por el propietario en tarjeta: «Publicar ya»).
+- No probado: móvil físico, iPhone, sonido real ni fluidez con tarjeta gráfica.
+- Revertir: cerrar el PR; `src/arcade/maleta/` y `public/arcade/maleta/` no los usa nadie más.
 
 ## Sugerencias de la revisión de juegos (27/12/2026)
 

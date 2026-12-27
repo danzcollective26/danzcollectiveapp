@@ -3,7 +3,8 @@
 El juego ya está en este repositorio. No es una tarjeta vacía.
 
 - Código: `src/arcade/idle` (economía) y `src/arcade/idle/studio` (gráficos nuevos)
-- Entrada en la app: ARCADANZ, botón DANZ IDLE STUDIO, o `?seccion=arcade&juego=idle-studio`
+- **Sustituido en la biblioteca por EL LOCAL** (decisión del propietario, 27/12/2026; ver más abajo). Sigue abriéndose con
+  `?seccion=arcade&juego=idle-studio` y conserva las partidas guardadas.
 - Identificador: `idle-studio`
 - Los avisos de progreso llevan `claim: false`. Este juego no concede DANZPOINTS.
 
@@ -240,11 +241,10 @@ Lista del experto para pasar de 7,5 a 8,5–9, toda aplicada:
 
 ## EL EDIFICIO: Idle Studio desde cero (26/12/2026, en prueba)
 
-Versión nueva que **convive** con el hotel isométrico hasta que el propietario elija. No comparte
-código, economía ni partida con él.
+Prueba anterior a EL LOCAL. No comparte código, economía ni partida con el hotel isométrico.
 
 - Código: `src/arcade/edificio`. Entrada: `?seccion=arcade&juego=idle-edificio` y `/test`. No sale en
-  la biblioteca, para no duplicar el juego antes de decidir.
+  la biblioteca.
 - Partida propia: `danz-idle-edificio-v1`. Sin DANZPOINTS ni servidor. Los Loops no tienen valor real.
 - **Idea:** un edificio abierto por delante, en 3D, que crece planta a planta: Envíos, Música, Moda,
   Vídeo, Los Primos, Sello y Azotea. En el móvil cada sala ocupa todo el ancho.
@@ -260,12 +260,13 @@ código, economía ni partida con él.
 - **Sonido:** música sintetizada propia; cada planta añade un instrumento. Empieza apagada.
 - Pruebas: `tests/edificio.test.ts` y `tests/e2e/edificio.spec.ts`.
 
-## EL LOCAL: Idle Studio tipo hotel (27/12/2026, en prueba)
+## EL LOCAL: Idle Studio tipo hotel (27/12/2026)
 
 El propietario probó EL EDIFICIO y dijo que «se siente como si no tuvieras que hacer absolutamente nada». Pidió el
 estilo de los juegos de hotel: mejorar estaciones y a las personas que trabajan en ellas, sin plantas apiladas.
 
-- Código: `src/arcade/hotel`. Entrada: `?seccion=arcade&juego=idle-local` y `/test`. No sale en la biblioteca.
+- Código: `src/arcade/hotel`. Entrada: biblioteca de ARCADANZ (ocupa el sitio del
+  Idle Studio de píxel), `?seccion=arcade&juego=idle-local` y `/test`. El antiguo queda en su enlace, con sus partidas.
 - Partida propia: `danz-idle-local-v1`. Sin DANZPOINTS, sin servidor y **sin ganancias fuera del juego**.
 - **Una sola planta** con pasillo: Puerta, Envíos, Música, Moda, Vídeo, Los Primos, Sello, Azotea, Tienda, Radio, Recreativos y Sala.
 - **Bucle** (`engine.ts`): mueves a tu personaje (pulgar en cualquier sitio, o flechas), recibes en la Puerta, llevas
