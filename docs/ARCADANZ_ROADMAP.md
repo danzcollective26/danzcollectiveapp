@@ -387,3 +387,11 @@ Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escen
 ## Letra pequeña (LP01) — tiendas, trolas y trampas en 3D, 27/12
 
 Nació como página suelta y el propietario pidió llevarlo a la app. Publicación pedida por él el 27/12; **salas y fluidez pendientes de probar en móviles reales**. El juego entero está en `public/arcade/letra-pequena/` (three.js r128 propio, sin compilar, en un marco del mismo origen) y `src/arcade/letra/` le presta la conexión, la salida y el atrás. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=letra-pequena`. De una a cuatro personas: contra la máquina, pasándose un móvil o en directo con código de sala. Los personajes son los doce del colectivo, modelados en 3D (`colectivo.js`, `gente/`), más ocho vecinos. Detalle, pruebas y pendientes en el registro (LP01).
+
+## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12
+
+Idle Studio rehecho desde cero en `src/arcade/edificio/`: un edificio 3D que crece planta a planta. Partida propia; se abre desde `/test` y `?seccion=arcade&juego=idle-edificio`. No entra en la biblioteca: el propietario eligió EL LOCAL. Detalle en `docs/DANZ_IDLE_STUDIO.md`.
+
+## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12
+
+Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, puestos y personas que se mejoran; parado no se gana nada. Se abre desde `/test` y `?seccion=arcade&juego=idle-local`. Mecánica aprobada por el propietario el 27/12; ese día se le dio estética propia (cartel a tres tintas) y mucho más contenido: 12 salas, sucesos, encargos, discos, decoración, premios y gira. Después aprobó cinco mejoras, ya hechas: un gesto por sala, equipo con habilidades, noches especiales, ropa y pintura a tu gusto, y seis ciudades con regla propia. El propietario decidió el 27/12 que EL LOCAL sustituye al Idle Studio de píxel en la biblioteca; el antiguo sigue en `?seccion=arcade&juego=idle-studio` con sus partidas. Falta su orden de publicar. La sala común estilo Habbo va aparte. Detalle en `docs/DANZ_IDLE_STUDIO.md`.

@@ -182,8 +182,17 @@ class Escena {
     let x0 = null; cv.addEventListener('pointerdown', e => { x0 = e.clientX; this.mov = 0; cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', e => { if (x0 == null) return; const d = e.clientX - x0; x0 = e.clientX; this.mov += Math.abs(d); this.giro -= d * .008; this.toque = 3; });
     cv.addEventListener('pointerup', e => { x0 = null; if (this.mov < 8) this.alTocar?.(e.clientX, e.clientY); }); cv.addEventListener('pointercancel', () => x0 = null);
     addEventListener('resize', () => this.tam()); this.tam(); let last = performance.now(), lentos = 0;
-    const loop = n => { requestAnimationFrame(loop); const raw = (n - last) / 1000, dt = Math.min(.05, raw); last = n; if (raw > .028 && raw < .4) { if (++lentos > 70 && this.q > 1) { this.q = Math.max(1, this.q * .75); lentos = 0; this.tam(); } } else if (lentos) lentos -= .5; if (!this.parado) this.cuadro(dt); };
+    const loop = n => { requestAnimationFrame(loop); const raw = (n - last) / 1000, dt = Math.min(.05, raw); last = n; if (raw > .028 && raw < 5) { lentos += Math.min(15, raw / .033); if (lentos > 70 && this.aligera(raw > .07)) lentos = 0; } else lentos = Math.max(0, lentos - .5); if (!this.parado) this.cuadro(dt); };
     requestAnimationFrame(loop);
+  }
+  // Si va lento, baja la nitidez; si aun así no llega a 14 imágenes por segundo, quita la sombra y baja un poco más.
+  aligera(mucho) {
+    if (this.q > 1) this.q = Math.max(1, this.q * .75);
+    else if (!mucho) return false;
+    else if (this.sol.castShadow) this.sol.castShadow = false;
+    else if (this.q > .5) this.q = Math.max(.5, this.q * .7);
+    else return false;
+    this.tam(); return true;
   }
   tam() { const w = innerWidth, h = innerHeight; this.R.setPixelRatio(this.q); this.R.setSize(w, h, false); this.C.aspect = w / h; this.sw = w; this.sh = h; }
   mundo() {

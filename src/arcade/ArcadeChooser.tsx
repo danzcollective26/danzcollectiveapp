@@ -3,9 +3,9 @@ import { GAME_TITLE } from './butano/title'
 import { dailyBoard, type DailyGame } from './dailyBoard'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano' | 'maleta' | 'letra' | 'idle'
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano' | 'maleta' | 'letra' | 'local'
 /** The approved cover, whole. Phones download a copy resized to what they show; the full one stays as the source. */
-const cover = (src: string, width: number, height: number, small: string, eager = false) => <img src={src} srcSet={`/arcade/thumbs/${small}.webp ${small.split('-').at(-1)}w, ${src} ${width}w`} sizes={small.startsWith('idle') ? '96px' : '54px'} alt="" width={width} height={height} decoding="async" loading={eager ? undefined : 'lazy'}/>
+const cover = (src: string, width: number, height: number, small: string, eager = false) => <img src={src} srcSet={`/arcade/thumbs/${small}.webp ${small.split('-').at(-1)}w, ${src} ${width}w`} sizes="54px" alt="" width={width} height={height} decoding="async" loading={eager ? undefined : 'lazy'}/>
 const FEATURED_COVER = <img src="/arcade/jack-approved-mobile.webp" srcSet="/arcade/thumbs/jack-480.webp 480w, /arcade/jack-approved-mobile.webp 720w" sizes="(max-width:700px) 42vw, 300px" alt="" width={720} height={960} decoding="async" fetchPriority="high"/>
 /** Library order. The first one is featured; covers are shown whole and exactly as approved. */
 const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[] = [
@@ -24,7 +24,8 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   { id: 'butano', name: GAME_TITLE, detail: 'WiTzMi sin llaves, 12 niveles', art: cover('/arcade/butano/portada-y-las-llaves-v1.webp', 900, 1350, 'butano-180') },
   // Made with the game itself.
   { id: 'letra', name: 'Letra pequeña', detail: 'Tiendas, trolas y trampas, de 1 a 4', art: cover('/arcade/letra-pequena/portada-v2.webp', 600, 800, 'letra-180') },
-  { id: 'idle', name: 'DANZ Idle Studio', detail: 'Monta tu estudio y hazlo crecer', art: cover('/arcade/idle-studio-industrial.webp', 1200, 900, 'idle-288') },
+  // Takes the place of the pixel Idle Studio, which still opens from its own link with its own save.
+  { id: 'local', name: 'EL LOCAL', detail: 'El nuevo Idle Studio, lo llevas tú', art: cover('/arcade/idle-local/el-local-cover-v1.webp', 1080, 1440, 'local-180') },
 ]
 export const ARCADE_GAME_COUNT = GAMES.length
 export default function ArcadeChooser({ onSelect, onDaily }: { onSelect: (choice: ArcadeChoice) => void; onDaily: (game: DailyGame) => void }) {

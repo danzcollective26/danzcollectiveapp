@@ -1791,6 +1791,26 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Comprobado:** la migración y la función están en Supabase y el envío entre los dos proyectos responde bien con la lista vacía.
 - **Pendiente:** probarlo con un bolo real y en un teléfono, e instalar la parte de Google en la cuenta del sello (`docs/CALENDARIO.md` de `danz-studio`).
 
+## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
+
+- **Petición:** «Que opus 5.6 revise iddle studio, haga uno de cero y me lo enseñe a ver si es mejor. A nivel gráfico sobre todo».
+- **Estado:** implementado en rama, sin fusionar. **Prioridad:** media.
+- **Revisión del actual:** el píxel está trabajado, pero en el móvil las nueve salas quedan pequeñas y oscuras, los paneles tapan la sala y crecer apenas se nota desde lejos.
+- **Cambio:** juego nuevo en 3D (`src/arcade/edificio/`) con economía y partida propias. El actual no se toca.
+- **Decidido (27/12):** el que sustituye al actual es EL LOCAL. EL EDIFICIO queda fuera de la biblioteca.
+- **Sin comprobar:** fluidez en un teléfono real y escucha del sonido.
+
+## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12/2026
+
+- **Petición:** «el juego se siente como si no tuvieras que hacer absolutamente nada (…) funcionaría bien si fuera al estilo de los juegos de hotel típicos, donde vas mejorando estaciones, vas mejorando personas que trabajan en las estaciones».
+- **Estado:** implementado en rama, sin fusionar. **Prioridad:** alta.
+- **Segunda petición (27/12, tras jugarlo):** «Esto mola, es la idea. Menos copia de esos juegos a nivel gráfico pero mola mucho la idea» y «Métele mucho más contenido». Hecho: estética de cartel impreso, 4 salas más, sucesos, encargos, discos, decoración, premios y gira.
+- **Tercera petición (27/12, sobre cinco propuestas):** «Sí, empieza con el 1 y haz todas». Hecho: gestos por sala, equipo con habilidades, seis noches especiales, ropa/pintura/decoración a tu gusto y ciudades distintas. Los textos de habilidades y noches son propuesta, sin aprobar.
+- **Cambio:** juego nuevo en una sola planta con personaje propio (`src/arcade/hotel/`). El código del Idle Studio de píxel no cambia.
+- **Decidido por el propietario (27/12):** «El Local lo sustituye». Ocupa su entrada en la biblioteca; el antiguo sigue abriéndose con `?juego=idle-studio` y conserva sus partidas. Portada elegida el 27/12: «La noche».
+- **Sin comprobar:** fluidez y tacto en un teléfono real, escucha del sonido y dificultad con jugadores de verdad.
+- **Siguiente acción:** su orden de publicar (fusionar el PR 183).
+
 ## Arreglos de juegos, retos de hoy y prueba de LA MALETA (27/12/2026, rama `claude/project-thread-rapzh9`, sin fusionar)
 
 El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
@@ -1862,5 +1882,6 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Los doce del colectivo (27/12/2026):** el propietario eligió «Sí, y menús como la app» y con ello confirmó que los doce están de acuerdo. Son personajes nuevos de cuerpo entero (`colectivo.js` y `gente/*.bin`), hechos sobre las cabezas 3D aprobadas en Merendola Blindada (rama aparte, que no se ha tocado). Cada uno tiene su voz, sus frases y un gesto distinto al mentir; los gestos los propuso Claude. Los rivales salen de los doce. Los ocho vecinos de antes siguen en «Vecinos», con sus retos. Cada modelo pesa unos 100 KB comprimido y se baja solo si sale en la partida. No se ha subido ninguna foto.
 - **Menús:** oscuros, con verde ácido y Anton. Al perder contra la máquina sale PARTY OVER. El pueblo no cambia.
 - **Pruebas de esta parte:** build, `npm test` (728), Playwright `letra` y `arcade-library` en móvil (10), partidas automáticas y salas simuladas de 2 y 3 móviles con caída y vuelta. Los triángulos por imagen suben hasta un 24 % respecto a los personajes anteriores.
+- **Móviles lentos:** si el juego va lento baja la nitidez; por debajo de 14 imágenes por segundo quita también la sombra. Salió de una prueba que se quedaba sin tiempo en CI con dibujo por software (de más de 3 minutos a 35 segundos en local). Sin medir en un teléfono.
 - **Pendiente del propietario:** probarlo con dos móviles y mirar la fluidez.
 - **Revertir:** quitar la entrada `letra` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx` y borrar las dos carpetas. No afecta a otros juegos ni a datos.
