@@ -163,7 +163,9 @@ test('the career: twelve levels, always harder, each with its own friend and som
   assert.equal(CAREER.length, 12); assert.equal(new Set(CAREER.map(l => l.id)).size, 12); assert.equal(new Set(CAREER.map(l => l.friend.id)).size, 12)
   CAREER.forEach((l, i) => { assert.equal(l.number, i + 1); assert.ok(FRIENDS[l.friend.id] && l.line.length > 20 && l.line.length < 110, l.id); if (i) assert.ok(l.heat! > CAREER[i - 1].heat!, `${l.id} is faster than the one before`) })
   assert.equal(heat(createGame(1, 11, 0, CAREER)), 3.8)
-  for (const l of CAREER) if (l.friend.id !== 'bau') { const f = l.floors[l.bau!.floor]; assert.ok(l.bau!.x > f.x0 + 14 && l.bau!.x < f.x1 - 14, `Bau stands on something in ${l.id}`) }
+  for (const l of CAREER) for (const q of l.crowd ?? [l.bau!]) { const f = l.floors[q.floor]; assert.ok(q.x > f.x0 + 14 && q.x < f.x1 - 14, `Bau stands on something in ${l.id}`) }
+  // Doors come in pairs of one colour, and none stands where a fountain would hide it.
+  for (const l of CAREER) for (const d of l.doors ?? []) { const o = l.doors![d.to], f = l.floors[d.floor]; assert.equal(o.to, d.id); assert.equal(o.ink, d.ink); assert.ok(d.x > f.x0 + 14 && d.x < f.x1 - 14 && Math.abs(l.fountain.x - d.x) + Math.abs(l.fountain.floor - d.floor) * 99 > 26, `${l.id}: door ${d.id}`) }
   // Lasers never stand on a ladder: you would have nowhere to wait.
   for (const l of CAREER) for (const b of l.beams ?? []) for (const s of l.ladders) if (s.lower === b.floor || s.upper === b.floor) assert.ok(Math.abs(s.x - b.x) > 24, `${l.id}: laser ${b.id} and ladder ${s.id}`)
 })
@@ -177,13 +179,45 @@ test('the career opens level by level and keeps the best of each', () => {
 
 test('belts carry you, wet floors slide, lasers warn before they burn', () => {
   const at = (id: string) => { const g = createGame(3, CAREER.findIndex(l => l.id === id), 0, CAREER); run(g, 1.5); g.wait = 1e9; g.windup = false; g.hazards = []; return g }
-  const belt = at('c5'); stand(belt, 1, 150); run(belt, 1); assert.ok(Math.abs(belt.player.x - 184) < 2, `${belt.player.x}`)
+  const belt = at('c5'); stand(belt, 0, 150); run(belt, 1); assert.ok(Math.abs(belt.player.x - 180) < 2, `${belt.player.x}`)
   const slide = (id: string, floor: number) => { const g = at(id); stand(g, floor, 180); g.player.vx = TUNING.run; run(g, 1); return g.player.x - 180 }
-  assert.ok(slide('c6', 3) > slide('c12', 1) * 3)
-  const club = at('c8'); stand(club, 5, 180); const b = CAREER[7].beams![0]
+  assert.ok(slide('c6', 0) > slide('c12', 0) * 3)
+  const club = at('c7'); const b = CAREER[6].beams![0]; stand(club, b.floor, b.x)
   let warned = false
   for (let i = 0; i < 120 * b.period * 2 && !club.hits; i++) { step(club, NO_INPUT); const s = beamAt(club.level, 0, club.levelTime).state; if (s === 'aviso') warned = true; if (club.hits) assert.equal(s, 'on') }
   assert.equal(club.hits, 1); assert.ok(warned || club.levelTime < b.period)
+})
+
+const career = (id: string) => { const g = createGame(3, CAREER.findIndex(l => l.id === id), 0, CAREER); run(g, 1.5); g.wait = 1e9; g.windup = false; g.hazards = []; return g }
+test('a chute can be climbed the wrong way: slower than running, and it drags you back if you stop', () => {
+  const g = career('c1'); stand(g, 0, 310); run(g, 1, { left: true }); assert.equal(g.player.floor, 1)
+  run(g, 5, () => g.player.floor === 1 ? { left: true } : {}); assert.equal(g.player.floor, 2)
+  stand(g, 1, 200); run(g, 0.6); assert.ok(g.player.x > 225); run(g, 3); assert.equal(g.player.floor, 0)
+  // From the other side, or holding down, you walk past the foot.
+  stand(g, 0, 270); run(g, 0.5, { right: true }); assert.equal(g.player.floor, 0); stand(g, 0, 310); run(g, 1, { left: true, down: true }); assert.equal(g.player.floor, 0)
+  const c = cylinder(g, 2, 90, 1); run(g, 2.8); assert.equal(c.floor, 0, 'cylinders ride it down')
+})
+
+test('reels turn, slabs melt, planks give way and come back', () => {
+  const reel = career('c4'), m = moverAt(reel.level, 0, reel.levelTime); Object.assign(reel.player, { floor: null, mover: 0, x: m.x, y: m.y }); const y = m.y
+  run(reel, 5); assert.equal(reel.player.mover, 0); assert.ok(Math.abs(reel.player.y - y) > 100)
+  const print = career('c5'); Object.assign(print.player, { floor: null, mover: 0, x: 66, y: 504 }); let off = false
+  run(print, 5, () => { if (print.player.floor === 0) off = true; return {} }); assert.ok(off)
+  const plank = career('c10'); Object.assign(plank.player, { floor: null, mover: 0, x: 136, y: 440 })
+  run(plank, TUNING.plank - 0.1); assert.equal(plank.player.mover, 0); run(plank, 0.3); assert.equal(plank.player.mover, null); assert.ok(plank.planks[0] < 0); run(plank, TUNING.plankBack + 0.1); assert.equal(plank.planks[0], 0)
+})
+
+test('doors take you to their twin once per push, and nothing weighs much in the clouds', () => {
+  const g = career('c8'), d = g.level.doors![0], o = g.level.doors![d.to]; stand(g, d.floor, d.x); run(g, 0.1, { up: true })
+  assert.equal(g.player.floor, o.floor); assert.equal(g.player.x, o.x); run(g, 0.2, { up: true }); assert.equal(g.player.floor, o.floor)
+  const apex = (id: string) => { const q = career(id); stand(q, 0, 180); let top = 540; run(q, 1, t => { top = Math.min(top, q.player.y); return { jump: true, jumpPressed: t === 0 } }); return 540 - top }
+  assert.ok(apex('c3') > apex('c1') * 2)
+})
+
+test('the camera charges 500 and never hurts; the last round rocks the roof', () => {
+  const g = career('c4'), b = g.level.beams![0]; g.score = 1200; stand(g, b.floor, b.x); run(g, b.period * 0.95, () => { stand(g, b.floor, b.x); return {} })
+  assert.equal(g.hits, 0); assert.equal(g.score, 700)
+  const r = career('c11'); stand(r, 0, 180); let lo = 180, hi = 180; run(r, 5.6, () => { lo = Math.min(lo, r.player.x); hi = Math.max(hi, r.player.x); return {} }); assert.ok(hi - lo > 40)
 })
 
 test('the blackout lasts until the four cables are in', () => {

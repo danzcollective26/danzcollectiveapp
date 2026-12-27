@@ -10,18 +10,24 @@ export type Floor = { id: number; x0: number; x1: number; y0: number; y1: number
   belt?: number
   /** Freshly mopped: slow to start and slower to stop. */
   wet?: boolean
+  /** Chute: you can run up it, slowly, while it drags you back down. Cylinders love it. */
+  chute?: boolean
 }
 export type Ladder = { id: number; x: number; lower: number; upper: number; broken?: boolean }
 /** Awning (toldo) or old mattress: bounces you to the floor above. Gives way after a few uses. */
 export type Bouncer = { id: number; x: number; w: number; floor: number; lift: number; uses: number }
-export type Mover = { id: number; x: number; y: number; w: number; ax: number; ay: number; period: number; phase: number }
+/** What a moving platform is: a clothes line (default), a film reel that turns, a printed slab that comes and goes, a loose plank, an equaliser bar, a cloud or a crane hook. */
+export type MoverKind = 'cuerda' | 'bobina' | 'impresa' | 'tabla' | 'barra' | 'nube' | 'gancho'
+export type Mover = { kind?: MoverKind; id: number; x: number; y: number; w: number; ax: number; ay: number; period: number; phase: number }
 export type Pot = { id: number; x: number; floor: number; lift: number }
 export type Walker = { kind: 'paloma' | 'gato'; floor: number; x0: number; x1: number; fromLoop?: number }
 export type ItemKind = 'movil' | 'cartera' | 'gafas' | 'llave' | 'vinilo' | 'cable' | 'factura' | 'pizza' | 'pase' | 'mechero' | 'casete' | 'cafe' | 'copa' | 'pasaporte'
 export type Item = { id: number; kind: ItemKind; x: number; floor: number; lift: number }
 /** Club laser standing on a floor: on for 40 % of its period, and it blinks before it fires. */
-export type Beam = { id: number; floor: number; x: number; period: number; phase: number }
-export type Look = 'fachada' | 'patio' | 'azotea' | 'estudio' | 'club'
+export type Beam = { /** Jaws bite; a camera does not hurt, it charges. */ kind?: 'boca' | 'camara'; id: number; floor: number; x: number; period: number; phase: number }
+/** Doors in pairs: go in through one and come out of the other. */
+export type Door = { id: number; x: number; floor: number; to: number; ink: string }
+export type Look = 'nube' | 'fachada' | 'patio' | 'azotea' | 'estudio' | 'club'
 export type FriendId = 'mike' | 'juanfran' | 'roncero' | 'alpi' | 'jokano' | 'taro' | 'mono' | 'leon' | 'tomy' | 'bau' | 'cosa' | 'yeppo'
 export type Level = {
   id: string; look: Look; number: number; name: string; brief: string
@@ -33,6 +39,11 @@ export type Level = {
   /** Tiny painted notices, in board pixels (180 × 282). */
   signs?: { x: number; y: number; text: string; ink?: string }[]
   beams?: Beam[]
+  doors?: Door[]
+  /** Gravity, 1 by default. */
+  float?: number
+  /** The whole building rocks: how hard it pushes, in pixels a second, and how often. */
+  sway?: { push: number; period: number }
   /** Added to the vuelta when working out how fast everything goes. */
   heat?: number
   /** Lights out until every `llave` or `cable` has been picked up. */
@@ -41,6 +52,8 @@ export type Level = {
   helper?: { x: number; floor: number }
   /** Bau is everywhere: where he is standing this time, glass in hand, minding his own business. */
   bau?: { x: number; floor: number }
+  /** His own level has him everywhere at once. */
+  crowd?: { x: number; floor: number }[]
   /** Who is waiting at the door in the career, and on which side of it. */
   friend?: { id: FriendId; side: -1 | 1 }
 }

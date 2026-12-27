@@ -1,6 +1,6 @@
-import { TUNING, beamAt, bouncerY, isKey, keysLeft, moverAt, surface, type Game, type GameEvent, type Hazard } from './engine'
-import { BILLS, CHICHARRO, COINS_ROLL, CRATE, CREW, EGGS, MIKE, PALOMA, RAT, RECORDS_ROLL, dress } from './crew'
-import { PH, PW, paint } from './scenery'
+import { TUNING, beamAt, bouncerY, isKey, keysLeft, moverAt, printAt, surface, swayAt, type Game, type GameEvent, type Hazard } from './engine'
+import { BILLS, CHICHARRO, COINS_ROLL, CRATE, CREW, NOTE, EGGS, MIKE, PALOMA, RAT, RECORDS_ROLL, dress } from './crew'
+import { PH, PW, paint, puff } from './scenery'
 import { BOTTLE, CAT, FLYING, FOUNTAIN, GASMAN, ITEMS, JET, NEIGHBOUR, PALETTE as C, PIGEON, POT, ROLLING, SPIN, TUMBLE, WITZMI, sprite, type Grid } from './sprites'
 
 /**
@@ -82,13 +82,16 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
       case 'land': burst(p.x, p.y, e.hard ? 10 : 4, [C.W, C.b], e.hard ? 80 : 40, 30); if (e.hard) { if (!reduced) shake = 0.25; say('hero', '¡AY!', now, 800) } break
       case 'bounce': ring(e.x, e.y, 30, C.w, 0.3); if (e.torn) popups.push({ x: e.x, y: e.y - 10, text: '¡RAS!', born: now, color: C.y }); break
       case 'score': popups.push({ x: e.x, y: e.y, text: e.label.replace(/^\+/, ''), born: now, color: e.points >= 300 ? C.y : C.w }); break
-      case 'hit': burst(p.x, p.y - 22, 14, [C.r, C.y, C.w], 130); if (!reduced) shake = 0.3; flash = 0.2; flashColor = C.r; if (e.by !== 'sueño') say('hero', e.by === 'láser' ? '¡MI BIGOTE!' : e.by === 'gato' && g.level.look === 'estudio' ? '¡LA RATA!' : GRUMBLES[g.hits % GRUMBLES.length], now, 900); break
+      case 'hit': burst(p.x, p.y - 22, 14, [C.r, C.y, C.w], 130); if (!reduced) shake = 0.3; flash = 0.2; flashColor = C.r; if (e.by !== 'sueño') say('hero', e.by === 'láser' ? '¡MI BIGOTE!' : e.by === 'gato' && g.level.look === 'estudio' ? '¡LA RATA!' : e.by === 'mordisco' ? '¡MI RELOJ!' : GRUMBLES[g.hits % GRUMBLES.length], now, 900); break
       case 'yawn': say('hero', 'ZZZ...', now, 1200); break
       case 'item': burst(e.x, e.y, 12, [C.y, C.l, C.w], 90); ring(e.x, e.y, 26, C.y); break
       case 'unlock': flash = 0.2; flashColor = C.l; say('hero', g.level.dark ? '¡Y SE HIZO LA LUZ!' : '¡TODAS!', now, 1600); break
       case 'water': burst(e.x, e.y - 34, 22, [C.c, C.w], 120); ring(p.x, p.y - 20, 50, C.c, 0.6); say('hero', '¡FRESQUITA!', now, 1300); break
       case 'horns': ring(e.x, e.y, TUNING.hornsRadius, C.l, 0.5); ring(e.x, e.y, TUNING.hornsRadius * 0.7, C.v, 0.42); if (!reduced) shake = 0.3; flash = 0.15; flashColor = C.l; say('hero', '¡JAJAJA!', now, 1200); break
       case 'smash': burst(e.x, e.y, 10, e.kind === 'zapatilla' ? [C.v, C.w] : e.kind === 'paloma' ? [C.b, C.w] : g.level.boss.kind === 'mike' ? [C.y, C.Y, C.w] : g.level.boss.kind === 'tecnico' ? [C.v, C.B, C.w] : [C.o, C.q, C.w], 110); break
+      case 'door': ring(e.x, e.y - 24, 34, C.w, 0.35); burst(e.x, e.y - 24, 10, [C.w, C.c, C.v], 90, 0); break
+      case 'crack': burst(e.x, e.y + 4, e.state === 'cae' ? 14 : 5, [C.a, C.E, C.y], e.state === 'cae' ? 110 : 50); break
+      case 'photo': flash = 0.25; flashColor = C.w; popups.push({ x: e.x, y: e.y, text: '-500', born: now, color: C.r }); say('boss', '¡CORTEN! SON 500', now, 1300); break
       case 'stomp': burst(e.x, e.y - 8, 8, [C.b, C.w], 80, 80); break
       case 'clank': burst(e.x, e.y + 8, 4, [C.y, C.w], 60); break
       case 'pot': if (e.state === 'rota') burst(e.x, e.y - 4, 10, [C.a, C.n, C.r], 100); break
@@ -102,10 +105,55 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     for (const f of level.floors) if (f.belt) { const way = Math.sign(f.belt), run = reduced ? 0 : Math.floor(g.levelTime * Math.abs(f.belt) / 2) % 10, a: number = Math.round(f.x0 / 2), b: number = Math.round(f.x1 / 2), y = f.y0 / 2; for (let x = a - 10; x < b; x += 10) { const o = x + (way > 0 ? run : 10 - run); for (const [dx, dy] of [[0, 1], [1, 2], [0, 3]] as const) { const px = o + (way > 0 ? dx : -dx); if (px >= a && px < b) rect(px, y + dy, 1, 1, C.y) } } }
     for (const b of level.beams ?? []) {
       const { state } = beamAt(level, b.id, g.levelTime), x = Math.round(b.x / 2), y = Math.round(surface(level.floors[b.floor], b.x) / 2), top = y - TUNING.beam / 2
+      
+      if (b.kind === 'boca') { // Mono's doors: they shut like jaws.
+        const open = state === 'on' ? 0 : state === 'aviso' && !reduced ? 9 + Math.floor(t * 16) % 2 * 3 : 14, cy = y - 13
+        for (const s of [-1, 1]) { const g0 = s < 0 ? cy - open - 7 : cy + open; rect(x - 8, g0, 17, 7, C.k); rect(x - 7, g0 + (s < 0 ? 0 : 3), 15, 4, state === 'off' ? C.B : C.r); for (let i = -6; i <= 6; i += 4) { rect(x + i, s < 0 ? g0 + 4 : g0, 3, 3, C.w); rect(x + i + 1, s < 0 ? g0 + 7 : g0 - 2, 1, 2, C.w) } if (s < 0) for (const dx of [-5, 3]) { rect(x + dx - 1, g0 - 3, 5, 4, C.k); rect(x + dx, g0 - 2, 3, 2, state === 'off' ? C.W : C.y); rect(x + dx + 1, g0 - 2, 1, 2, C.k) } }
+        continue
+      }
+      if (b.kind === 'camara') { // Rolling: anything in the frame gets billed.
+        const h = y - top, lit = state === 'on'
+        if (lit || (state === 'aviso' && Math.floor(t * 12) % 2)) for (let q = 0; q < h; q++) { const w = 2 + Math.round(q * 0.22); for (let i = -w + (q % 2); i <= w; i += lit ? 2 : 4) rect(x + i, top + q, 1, 1, lit ? C.w : C.b) }
+        rect(x - 7, top - 9, 15, 10, C.k); rect(x - 6, top - 8, 10, 7, C.B); rect(x + 4, top - 7, 3, 5, C.K); rect(x - 2, top - 1, 4, 2, C.c); rect(x - 5, top - 7, 2, 2, lit ? C.r : C.K); if (lit) ctx.drawImage(word('REC', C.r, C.k), x + 8, top - 11)
+        continue
+      }
       rect(x - 4, top - 4, 9, 4, C.k); rect(x - 3, top - 4, 7, 3, C.B); rect(x - 4, y - 3, 9, 3, C.k); rect(x - 3, y - 2, 7, 2, C.B); rect(x - 1, y - 2, 3, 1, state === 'off' ? C.N : C.r)
       if (state === 'on') { const jit = reduced ? 0 : Math.floor(t * 20) % 2; rect(x - 1 - jit, top, 3 + jit * 2, y - top - 2, C.V); rect(x, top, 1, y - top - 2, C.w) } else if (state === 'aviso' && (reduced || Math.floor(t * 12) % 2)) for (let q = top; q < y - 2; q += 4) rect(x, q, 1, 2, C.v)
     }
+    for (const d of level.doors ?? []) { // Two doors, one colour: that is the whole explanation.
+      const x = Math.round(d.x / 2), y = Math.round(surface(level.floors[d.floor], d.x) / 2), ink = C[d.ink]
+      rect(x - 8, y - 27, 17, 27, C.k); rect(x - 7, y - 26, 15, 26, ink); rect(x - 5, y - 24, 11, 24, C.k)
+      for (let q = 0; q < 24; q++) for (let i = 0; i < 11; i++) if ((i + q + (reduced ? 0 : Math.floor(t * 8))) % 5 === 0 && (i + q) % 2) rect(x - 5 + i, y - 24 + q, 1, 1, ink)
+      if (Math.abs(g.player.x - d.x) < 12 && g.player.floor === d.floor) for (let k = 0; k < 4; k++) rect(x - k, y - 36 + k - tick, k * 2 + 1, 1, C.w)
+    }
+    for (const m of level.movers) if (m.kind === 'bobina' && m.phase === 0) { // The reel behind its four platforms.
+      const cx = m.x / 2, cy = m.y / 2 + 2, a0 = (g.levelTime / m.period) * Math.PI * 2, R = m.ax / 2
+      for (let a = 0; a < 6.283; a += 0.022) { rect(cx + Math.cos(a) * R, cy + Math.sin(a) * R, 2, 2, C.B); if (Math.floor(a * 14) % 2) rect(cx + Math.cos(a + a0) * (R - 3), cy - Math.sin(a + a0) * (R - 3), 1, 1, C.b) }
+      for (let i = 0; i < 4; i++) for (let q = 5; q < R; q++) rect(cx + Math.sin(a0 + i * Math.PI / 2) * q, cy + Math.cos(a0 + i * Math.PI / 2) * q, 2, 2, C.B)
+      rect(cx - 5, cy - 5, 11, 11, C.k); rect(cx - 4, cy - 4, 9, 9, level.id === 'c12' ? C.y : C.r); rect(cx - 1, cy - 1, 3, 3, C.w)
+    }
+    for (const m of level.movers) if (m.kind && m.kind !== 'cuerda') {
+      const at = moverAt(level, m.id, g.levelTime), w = Math.round(at.w / 2), x0 = Math.round(at.x / 2 - at.w / 4), y = Math.round(at.y / 2)
+      if (m.kind === 'nube') puff(ctx, x0, w, y)
+      else if (m.kind === 'bobina') { rect(x0 - 1, y - 1, w + 2, 7, C.k); rect(x0, y, w, 1, C.w); rect(x0, y + 1, w, 4, C.K); for (let x = x0 + 1; x < x0 + w - 1; x += 4) rect(x, y + 2, 2, 2, C.y) }
+      else if (m.kind === 'gancho') { for (const dx of [1, w - 2]) rect(x0 + dx, y - 14, 1, 14, C.b); for (let i = 0; i <= w - 3; i++) rect(x0 + 1 + i, y - 14 - Math.min(i, w - 3 - i) / 2, 1, 1, C.b); rect(x0 + w / 2 - 1, 0, 1, y - 20, C.b); rect(x0 + w / 2 - 2, y - 24, 4, 5, C.r); rect(x0 - 1, y - 1, w + 2, 6, C.k); rect(x0, y, w, 1, C.w); for (let i = 0; i < w; i++) rect(x0 + i, y + 1, 1, 3, Math.floor((i + 1) / 4) % 2 ? C.k : C.y) }
+      else if (m.kind === 'tabla') {
+        const s = g.planks[m.id]; if (s < 0) { if (s > -0.5 && Math.floor(t * 14) % 2) rect(x0, y, w, 1, C.a); continue }
+        const jit = s > 0 && !reduced ? Math.floor(t * 24) % 2 : 0
+        rect(x0 - 1, y - 1 + jit, w + 2, 6, C.k); rect(x0, y + jit, w, 1, C.E); rect(x0, y + 1 + jit, w, 3, s > 0.4 ? C.r : C.a); for (const dx of [2, w - 4]) rect(x0 + dx, y + 1 + jit, 2, 1, C.w); if (s > 0) rect(x0 + w / 2, y + 1 + jit, 1, 3, C.k)
+        for (const dx of [3, w - 4]) rect(x0 + dx, y + 5, 1, 4, C.a)
+      } else if (m.kind === 'impresa') {
+        const q = printAt(m, g.levelTime), n = Math.round(w * q.grown)
+        for (let x = x0; x < x0 + w; x += 3) rect(x, y, 1, 1, C.B); rect(x0 + (q.on ? n : 0) - 1, y - 9, 4, 6, C.B); rect(x0 + (q.on ? n : 0), y - 3, 2, 2, C.y)
+        if (!q.on || (q.warn && !reduced && Math.floor(t * 14) % 2)) continue
+        rect(x0 - 1, y - 1, n + 2, 7, C.k); for (let j = 0; j < 5; j++) rect(x0, y + j, n, 1, j === 0 ? C.w : j % 2 ? C.o : C.q); if (q.warn) for (let x = x0 + 2; x < x0 + n; x += 6) rect(x, y + 5, 1, 3 + (x % 3), C.o)
+      } else { // Equaliser: green, amber, red, all the way down.
+        const base = Math.round((m.y + m.ay) / 2) + 14, high = (m.y - m.ay) / 2, span = m.ay + 14
+        rect(x0 - 1, y - 1, w + 2, base - y + 1, C.k); for (let q = y; q < base; q += 4) { const v = 1 - (q - high) / span; rect(x0, q, w, 3, v > 0.75 ? C.r : v > 0.45 ? C.y : C.n) } rect(x0, y, w, 1, C.w)
+      }
+    }
     for (const m of level.movers) {
+      if (m.kind && m.kind !== 'cuerda') continue
       const at = moverAt(level, m.id, g.levelTime), w = Math.round(at.w / 2), x0 = Math.round(at.x / 2 - at.w / 4), y = Math.round(at.y / 2)
       if (m.ay) for (const dx of [2, w - 3]) rect(x0 + dx, (m.y - m.ay) / 2 - 20, 1, y - (m.y - m.ay) / 2 + 20, C.b); else rect(Math.round((m.x - m.ax - m.w / 2) / 2) - 4, y, Math.round(m.ax + m.w / 2) + 8, 1, C.b)
       if (level.look === 'club' || level.look === 'estudio') for (let i = 0; i * 9 < w - 6; i++) { const x = x0 + 3 + i * 9; rect(x, y + 3, 5, 5, C.k); rect(x + 1, y + 4, 3, 3, [C.v, C.c, C.l][(i + tick + m.id) % 3]) }
@@ -114,7 +162,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     }
     level.bouncers.forEach((b, i) => {
       const s = g.bouncers[i], w = Math.round(b.w / 2), x0 = Math.round(b.x / 2 - b.w / 4), out = s.uses <= 0, y = Math.round(bouncerY(level, i) / 2) + (s.squash > 0.3 ? 2 : 0)
-      if (level.look === 'azotea') { const base = Math.round(surface(level.floors[b.floor], b.x) / 2), top = out ? base - 3 : y; rect(x0 - 1, top - 1, w + 2, base - top + 1, C.k); rect(x0, top, w, base - top, C.w); for (let x = x0 + 2; x < x0 + w - 1; x += 4) rect(x, top + 1, 2, base - top - 1, C.C) }
+      if (b.uses > 50) { // Trousers, size enormous, hung by the turn-ups.
+        const base = Math.round(surface(level.floors[b.floor], b.x) / 2), drop = Math.min(30, base - y - 3), half = w >> 1, blue = '#5c80e4', seam = '#34489c'
+        if (b.lift > 40) rect(0, y - 1, PW, 1, C.b)
+        for (let q = 0; q <= drop; q++) { const flare = Math.round(q * 0.12), gap = Math.max(0, Math.round((q - 9) * 0.22)); for (const side of [-1, 1]) { const a = side < 0 ? x0 - flare : x0 + half + gap, l = half - gap + flare; rect(a - 1, y + q, l + 2, 1, C.k); rect(a, y + q, l, 1, q > drop - 3 ? '#a8c0fc' : blue); if (q > 8) rect(a + (l >> 1), y + q, 1, 1, seam) } }
+        rect(x0 - 1, y - 1, w + 2, 6, C.k); rect(x0, y, w, 4, C.a); rect(x0, y, w, 1, C.H); rect(x0 + half - 3, y, 6, 4, C.y); rect(x0 + half - 1, y + 1, 2, 2, C.a); rect(x0 + half, y + 5, 1, 7, seam); for (const dx of [3, w - 10]) { rect(x0 + dx, y + 7, 7, 1, seam); rect(x0 + dx + (dx > 9 ? 0 : 6), y + 7, 1, 5, seam) } for (const dx of [2, w - 4]) rect(x0 + dx, y - 3, 2, 4, C.y)
+      } else if (level.look === 'azotea') { const base = Math.round(surface(level.floors[b.floor], b.x) / 2), top = out ? base - 3 : y; rect(x0 - 1, top - 1, w + 2, base - top + 1, C.k); rect(x0, top, w, base - top, C.w); for (let x = x0 + 2; x < x0 + w - 1; x += 4) rect(x, top + 1, 2, base - top - 1, C.C) }
       else if (level.look === 'estudio') { // Taro's sofa. Everybody else is visiting.
         const base = Math.round(surface(level.floors[b.floor], b.x) / 2), top = out ? base - 3 : y
         rect(x0 - 3, top - 7, w + 6, base - top + 7, C.k); rect(x0 - 2, top - 6, w + 4, base - top + 6, C.V); rect(x0 - 2, top - 6, w + 4, 1, C.v); rect(x0, top, w, 3, C.v); rect(x0 - 2, top - 2, 3, base - top + 2, C.v); rect(x0 + w - 1, top - 2, 3, base - top + 2, C.v); rect(x0 + (w >> 1), top, 1, base - top, C.k); for (const dx of [2, 3, 5, 6]) rect(x0 + w - 9 + dx, top - 4 + (dx % 3 ? 0 : 1), 1, 1, C.e)
@@ -130,7 +183,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
   }
   function goal(g: Game, t: number) {
     const go = g.level.goal, x = go.x / 2, y = surface(g.level.floors[go.floor], go.x) / 2, locked = go.needsKeys && keysLeft(g) > 0
-    const f = g.level.friend; if (f) { const hop = g.phase === 'clear' && !reduced ? Math.floor(t * 6) % 2 : 0; put(CREW[f.id], x + f.side * 21, y - hop, f.side > 0) }
+    const f = g.level.friend; if (f) { const hop = g.phase === 'clear' && !reduced ? Math.floor(t * 6) % 2 : 0; put(CREW[f.id], x + f.side * 21, y - hop, f.side > 0)
+      if (f.id === 'tomy' && !reduced) for (let i = 0; i < 2; i++) { const k = (t * 0.6 + i / 2) % 1; put(NOTE, x + f.side * 21 + (i ? 12 : -12) + Math.round(Math.sin(k * 6) * 2), y - 20 - Math.round(k * 14)) }
+    }
     if (g.level.look === 'fachada') { const s = reduced ? 0 : Math.floor(t * 2) % 2; for (const [dx, w] of [[-9, 4 + s], [5 - s, 4 + s]] as const) { rect(x + dx, y - 29, w, 20, C.w); rect(x + dx + 1, y - 27, 1, 18, C.W) } }
     if (g.level.look === 'azotea') {
       rect(x - 8, y - 27, 16, 27, locked ? C.N : '#fcc84c'); if (locked) { rect(x - 6, y - 25, 12, 10, C.n); rect(x - 5, y - 24, 10, 8, C.N); rect(x - 3, y - 14, 6, 5, C.y); rect(x - 2, y - 17, 1, 3, C.W); rect(x + 1, y - 17, 1, 3, C.W); rect(x - 1, y - 18, 2, 1, C.W); rect(x, y - 12, 1, 2, C.k) } else rect(x + 5, y - 27, 4, 27, C.N)
@@ -211,9 +266,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     if (g.sleep < 0.28 && g.phase === 'play') { const a = Math.min(1, (0.28 - g.sleep) / 0.16); ctx.globalAlpha = 0.3 + 0.5 * a; ctx.drawImage(dark, Math.round(g.player.x / 2 - PW), Math.round(g.player.y / 2 - 12 - PH)); ctx.globalAlpha = 1 }
     if (flash > 0) { flash = Math.max(0, flash - dt); ctx.globalAlpha = reduced ? 0.1 : 0.26; rect(0, 0, PW, PH, flashColor); ctx.globalAlpha = 1 }
     // Enlarge without smoothing; shake moves by whole board pixels.
-    const k = canvas.width / PW; shake = Math.max(0, shake - dt); const jolt = () => shake ? Math.round(Math.round((Math.random() - 0.5) * 9 * shake) * k) : 0, sx = jolt(), sy = jolt()
+    const k = canvas.width / PW; shake = Math.max(0, shake - dt); const lean = reduced ? 0 : swayAt(level, g.levelTime) * 9, jolt = () => shake ? Math.round(Math.round((Math.random() - 0.5) * 9 * shake) * k) : 0, sx = jolt(), sy = jolt()
     out.imageSmoothingEnabled = false; if (shake) { out.fillStyle = '#000'; out.fillRect(0, 0, canvas.width, canvas.height) }
-    out.drawImage(board, sx, sy, canvas.width, canvas.height); if (tube && glass) out.drawImage(glass, 0, 0)
+    // One too many: the picture leans, column by column.
+    if (Math.abs(lean) > 0.5) { out.fillStyle = '#000'; out.fillRect(0, 0, canvas.width, canvas.height); for (let x = 0; x < PW; x += 5) { const a = Math.round(x * k), b = Math.round((x + 5) * k); out.drawImage(board, x, 0, 5, PH, a + sx, Math.round((x / PW * 2 - 1) * lean) * k + sy, b - a, canvas.height) } }
+    else out.drawImage(board, sx, sy, canvas.width, canvas.height)
+    if (tube && glass) out.drawImage(glass, 0, 0)
   }
   return { resize, draw, event, setTube: (on: boolean) => { tube = on } }
 }

@@ -35,6 +35,8 @@ const YEPPO: Grid = [
   'yyyyyqqqqqqqqmqyyyyy', 'yyyyyqqqmmmmmqqyyyyy', 'yyyyyyqqqqqqqqyyyyyy', '.yyyyyyyyyyyyyyyyyy.', '..YyyyyyyyyyyyyyyY..', '.....yyyyyyyyyy.....', '.....yyyyyyyyyy.....', '......YyyyyyyY......', 'd......dddddd......d', '.d....dd.dd.dd....d.', '..dddd...dd...dddd..',
   '.........dd.........', '........dddd........', '.......dd..dd.......', '.......d....d.......', '.......d....d.......', '.......d....d.......', '......rr....rr......', '.....rrrr..rrrr.....',
 ]
+/** What floats off Tomy while you climb towards him. */
+export const NOTE: Grid = ['..yy', '..y.', '..y.', 'yyy.', 'yyy.']
 export const CREW: Record<FriendId, Grid> = {
   // White tee, the gold chain and the look of someone about to ask you for five euros.
   mike: friend({ h: 'd', x: 'w', X: 'W', t: 'K' }, HAIR.messy, [STUBBLE, 2, 13], [front(['...yssss', '...yy...', '....yyyy', '......yY']), 2, 16], [['yy', 'yw'], 17, 21]),
@@ -51,8 +53,9 @@ export const CREW: Record<FriendId, Grid> = {
   mono: friend({ h: 'K', H: 'K', x: 'K', X: 'k', t: 'K' }, HAIR.fade, [BEARD, 2, 13], [['yyy', 'yyy'], 2, 18], [['w', 'w', 'w'], 18, 11], [['.yyy', 'KKK.', '.yyy'], 16, 21]),
   // THIS IS DANZ: bronze helmet, shades and the red cape.
   leon: friend({ h: 'Y', x: 's', X: 'S', t: 'a' }, front(['.......r', '......rr', '....YYYY', '..YYYyyy', '.YYYyyyy', '.YYYYYYY']), [front(['.YYkkkkk', '.YYkkWkk', '.YYSkkks', '.YY.....', '.YY.....']), 2, 9], [front(['rr......', 'rr......', 'rr......', 'rr......', 'rr......', 'rr......', 'rr......', '.r......', '.r......']), 1, 17], [front(['rrrrrrrr']), 2, 17], [front(['..aaaaaa', '..aaaaay']), 2, 22]),
-  // Fringe, green jumper and the keyboard: he is the one who makes the music.
-  tomy: friend({ h: 'K', x: 'N', X: 'K', t: 'T' }, HAIR.fringe, [['KKKKKKKKKKKKKKKKKKKK', 'KrKyKnKbbbbbbbbccccK', 'KwkwwkwkwwkwkwwkwkwK', 'KwwwwwwwwwwwwwwwwwwK', 'KKKKKKKKKKKKKKKKKKKK'], 0, 20]),
+  // The hitmaker: shades, gold headphones, gold jacket, a chain and the keytar. He knows.
+  tomy: friend({ h: 'K', x: 'y', X: 'Y', t: 'K' }, HAIR.fringe, [front(['....yyyy', '..yy....', '.y......', 'yy......', 'yYy.....', 'yYy.....', 'yYy.....', 'yy......']), 2, 2], [['kkkkkkkkkkkkkk', '.kWwkkkkkWwkk.', '.kwkkk..kwkkk.', '..kkk....kkk..'], 3, 9], [front(['.....KKK', '......KK', '......KK', '......KK', '......KK', '......KK']), 2, 17], [['w......w', '.w....w.', '..w..w..', '...yy...', '...yy...'], 6, 16],
+    [['................KKK.', '..............KKrKK.', '............KKcKK...', '.........KKKwwK.....', '......KKKwkwwK......', '...KKKwkwwkKK.......', '.KKwkwwkwKK.........', 'KppwwkwKK...........', 'KpnpwKK.............', 'KpppKK..............', '.KKK................'], 0, 17], [['ss', 'ss'], 14, 20], [['ss', 'ss'], 5, 24]),
   // Hard hat, hi-vis vest and a whisky, neat. He is in every level if you look.
   bau: friend({ h: 'K', x: 'l', X: 'n', t: 'T' }, front(['......yy', '...yyyYy', '..yyyyYy', '..yyyyYy', '.YYYYYYY']), [STUBBLE, 2, 13], [front(['...WW...', '...WW...', '...WWWWW', '...WWWWW']), 2, 18], [['W...W', 'WqqqW', 'WoowW', 'WOOOW', '.WWW.'], 15, 20]),
   // Long beard, white hoodie, a black coat over the shoulders and a drink: he is working.

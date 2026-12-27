@@ -21,12 +21,36 @@ const LOOK: Record<Look, Paint> = {
   patio: { top: '#e0fcf0', body: '#30a890', dark: '#105850', ladder: C.v, rung: '#b0407c' },
   azotea: { top: '#fcc4f0', body: '#a038c0', dark: '#501870', ladder: C.c, rung: '#1c84b8' },
   estudio: { top: '#fce4b8', body: '#b07038', dark: '#5c3014', ladder: C.l, rung: '#7ca82c' },
+  nube: { top: '#fcfcfc', body: '#c4ccf4', dark: '#8c7cd0', ladder: C.v, rung: C.V },
   club: { top: '#fcfcfc', body: '#3c2c88', dark: '#180c40', ladder: C.n, rung: '#208c48' },
+}
+
+/** Every career level has its own walls: the same set in somebody else's colours. */
+const REPAINT: Record<string, Partial<Paint>> = {
+  c1: { body: '#2c8cc0', dark: '#14486c', top: '#e0f4fc' }, c4: { body: '#8c3c58', dark: '#481830' }, c5: { body: '#d08020', dark: '#6c3c0c' }, c6: { body: '#a87c50', dark: '#583c20' },
+  c7: { body: '#50505c', dark: '#1c1c28' }, c8: { body: '#a87018', dark: '#4c2c08' }, c9: { body: '#187c6c', dark: '#083830' }, c10: { top: '#fcf0a0', body: '#c89018', dark: '#5c3c08', ladder: C.y, rung: '#a87c10' }, c11: { top: '#fcc0cc', body: '#a82040', dark: '#4c0c20', ladder: '#fc90a8', rung: '#a83c58' }, c12: { body: '#4860b0', dark: '#202c60' },
+}
+const paintOf = (level: Level): Paint => ({ ...LOOK[level.look], ...REPAINT[level.id] })
+/** A slide: a red metal one in the street, a tongue when it is Taro's. */
+function chute(c: Ctx, level: Level, f: Floor) {
+  const lick = level.look === 'estudio', a = Math.round(f.x0 / 2), b = Math.round(f.x1 / 2), right = f.y1 > f.y0, foot = right ? b : a
+  if (!lick) for (const u of [0.2, 0.55]) { const x = Math.round(foot + (right ? -1 : 1) * (b - a) * (u + 0.2)), y = py(f, x); rect(c, x, y + 5, 2, Math.round(Math.max(f.y0, f.y1) / 2) - y - 5, '#405068') }
+  for (let x = a; x < b; x++) {
+    const y = py(f, x), end = Math.min(x - a, b - 1 - x), tip = Math.abs(x - foot)
+    if (lick) { const h = tip < 3 ? 5 + tip : 9; rect(c, x, y - 1, 1, h + 2, C.k); rect(c, x, y, 1, 1, '#fcc4d0'); rect(c, x, y + 1, 1, h - 2, C.p); rect(c, x, y + h - 1, 1, 1, C.m); if (tip > 5) rect(c, x, y + 4, 1, 1, '#d0506c'); if ((x * 7) % 11 === 0) rect(c, x, y + 1, 1, 1, C.w) }
+    else { rect(c, x, y - 4, 1, 11, C.k); rect(c, x, y - 3, 1, 2, end < 2 ? C.w : C.y); rect(c, x, y, 1, 1, C.w); rect(c, x, y + 1, 1, 4, (x + (right ? 0 : 3)) % 12 < 2 ? C.w : C.r); rect(c, x, y + 5, 1, 1, '#7c1420'); if (x % 9 === 0) rect(c, x, y - 1, 1, 1, C.Y) }
+  }
+}
+/** A cloud to stand on: flat on top, puffs below. */
+export function puff(c: Ctx, x0: number, w: number, y: number, look = LOOK.nube) {
+  for (let i = 0; i < w; i++) { const u = (i % 12) - 6, h = Math.round(5 + Math.sqrt(Math.max(0, 36 - u * u)) * 0.7) - (i < 3 || i > w - 4 ? 3 : 0); rect(c, x0 + i, y - 1, 1, h + 2, C.k); rect(c, x0 + i, y, 1, h, look.body); rect(c, x0 + i, y, 1, 2, look.top); rect(c, x0 + i, y + h - 1, 1, 1, look.dark) }
 }
 
 /** A floor is five pixels thick: a bright lip, two courses of brick, tile or rivets, and a dark base. */
 function floor(c: Ctx, level: Level, f: Floor) {
-  const look = LOOK[level.look], a = Math.round(f.x0 / 2), b = Math.round(f.x1 / 2)
+  const look = paintOf(level), a = Math.round(f.x0 / 2), b = Math.round(f.x1 / 2)
+  if (f.chute) { chute(c, level, f); return }
+  if (level.look === 'nube' && f.id) { puff(c, a, b - a, Math.round(f.y0 / 2)); return }
   for (let x = a; x < b; x++) {
     const y = py(f, x), i = x - a
     rect(c, x, y - 1, 1, 8, C.k); rect(c, x, y, 1, 1, look.top)
@@ -40,7 +64,7 @@ function floor(c: Ctx, level: Level, f: Floor) {
   }
 }
 function ladder(c: Ctx, level: Level, i: number) {
-  const l = level.ladders[i], look = LOOK[level.look], x = Math.round(l.x / 2) - 4, low = py(level.floors[l.lower], l.x / 2), high = py(level.floors[l.upper], l.x / 2)
+  const l = level.ladders[i], look = paintOf(level), x = Math.round(l.x / 2) - 4, low = py(level.floors[l.lower], l.x / 2), high = py(level.floors[l.upper], l.x / 2)
   const bit = (top: number, bottom: number) => { rect(c, x - 1, top, 11, bottom - top, C.k); for (let y = bottom - 3; y > top; y -= 4) rect(c, x + 1, y, 7, 1, look.rung); rect(c, x, top, 1, bottom - top, look.ladder); rect(c, x + 8, top, 1, bottom - top, look.ladder) }
   if (!l.broken) { bit(high - 5, low); return }
   bit(low - Math.round((low - high) * 0.44), low); bit(high + 6, high + 14)
@@ -157,15 +181,31 @@ function club(c: Ctx, level: Level) {
   rect(c, x - 11, y - 31, 22, 31, '#383860'); rect(c, x - 9, y - 29, 18, 29, '#10081c'); for (let i = 0; i < 18; i += 3) { rect(c, x - 9 + i, y - 29, 2, 29, '#8c1c3c'); rect(c, x - 9 + i, y - 29, 1, 29, '#c8304c') } sign(c, x - 14, y - 41, 'SALIDA', 'N')
 }
 
+/** Where Roncero lives: a sunset that never ends, in rings. */
+function nube(c: Ctx, level: Level) {
+  const inks = ['#200c44', '#3c1464', '#5c1c74', '#7c2470', '#9c3464', '#b84858']
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) { const d = Math.hypot(x - 90, (y - 150) * 0.9) / 20 + Math.sin(Math.atan2(y - 150, x - 90) * 6) * 0.35; rect(c, x, y, 1, 1, inks[5 - Math.min(5, Math.max(0, Math.floor(d) % 6))]) }
+  for (let y = 0; y < PH; y++) for (let x = y % 2; x < PW; x += 2) rect(c, x, y, 1, 1, '#0c0420')
+  for (const [x, y] of [[12, 30], [150, 92], [20, 128], [160, 176], [10, 210], [120, 34]]) { for (const [dx, dy] of [[0, -3], [3, 0], [0, 3], [-3, 0]]) rect(c, x + dx - 1, y + dy - 1, 3, 3, '#a04c90'); rect(c, x - 1, y - 1, 3, 3, '#c0a030') }
+  const x = level.goal.x / 2, y = py(level.floors[level.goal.floor], x)
+  rect(c, x - 11, y - 31, 22, 31, C.w); for (const [i, ink] of [C.r, C.o, C.y, C.n, C.c, C.z].entries()) rect(c, x - 9 + i * 3, y - 29, 3, 29, ink); rect(c, x + 5, y - 14, 2, 2, C.w)
+}
+/** Whoever waits upstairs is also painted on the wall, two storeys of face. */
+function mural(c: Ctx, level: Level) {
+  if (!level.friend || level.look === 'nube') return
+  const g = CREW[level.friend.id].slice(0, 19), k = 8, x0 = Math.round((PW - 20 * k) / 2), y0 = 78
+  c.globalAlpha = level.look === 'azotea' ? 0.34 : 0.27; g.forEach((r, j) => [...r].forEach((v, i) => { if (v !== '.') rect(c, x0 + i * k, y0 + j * k, k, k, C[v]) })); c.globalAlpha = 1
+}
+
 export function paint(c: Ctx, level: Level) {
   rect(c, 0, 0, PW, PH, '#000')
-  const sets: Record<Look, (c: Ctx, level: Level) => void> = { fachada, patio, azotea, estudio, club }
-  sets[level.look](c, level)
+  const sets: Record<Look, (c: Ctx, level: Level) => void> = { fachada, patio, azotea, estudio, club, nube }
+  sets[level.look](c, level); mural(c, level)
   for (const q of level.signs ?? []) sign(c, q.x, q.y, q.text, q.ink)
   for (const f of level.floors) floor(c, level, f)
-  if (level.bau) { // Half in the shadows, so nobody takes him for something to jump over.
-    const s = sprite(CREW.bau), x = level.bau.x / 2; c.globalAlpha = 0.5; c.drawImage(s, Math.round(x) - 10, py(level.floors[level.bau.floor], x) - s.height + 1); c.globalAlpha = 1
+  for (const q of level.crowd ?? (level.bau ? [level.bau] : [])) { // Half in the shadows, so nobody takes him for something to jump over.
+    const s = sprite(CREW.bau), x = q.x / 2; c.globalAlpha = 0.5; c.drawImage(s, Math.round(x) - 10, py(level.floors[q.floor], x) - s.height + 1); c.globalAlpha = 1
   }
-  if (level.look !== 'fachada') { const look = LOOK[level.look]; for (let y = 276; y < PH; y += 4) for (let x = 0; x < PW; x += 8) rect(c, x + (y % 8 ? 0 : 4), y, 7, 3, look.dark) }
+  if (level.look !== 'fachada') { const look = paintOf(level); for (let y = 276; y < PH; y += 4) for (let x = 0; x < PW; x += 8) rect(c, x + (y % 8 ? 0 : 4), y, 7, 3, look.dark) }
   level.ladders.forEach((_, i) => ladder(c, level, i))
 }
