@@ -42,6 +42,8 @@ for (const [name, width, height] of [['portrait', 390, 844], ['small phone', 320
 })
 
 test('LA GIRA opens its gigs in order, explains the news and MALETA LIBRE stays as it was', async ({ page }) => {
+  // 3D without a GPU: slow CI machines go past the default 30 s.
+  test.setTimeout(90_000)
   await page.addInitScript(() => localStorage.setItem('danz-maleta-gira-v1', '[3,2,3,1,3,2]'))
   await page.goto('/?seccion=arcade&juego=la-maleta')
   await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
