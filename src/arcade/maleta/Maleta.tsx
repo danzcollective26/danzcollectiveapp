@@ -19,7 +19,9 @@ type End = { score: number; best: Level; isRecord: boolean; record: number; gig?
 type Pop = { id: number; x: number; y: number; text: string; size: number }
 /** Big fusions hold their breath: the rules stop for a few hundredths, the picture does not. */
 const PAUSE: Partial<Record<Level, number>> = { 3: .02, 4: .035, 5: .06, 6: .09 }
-const RECORDS = 'danz-maleta-v1', MUTED = 'danz-maleta-muted-v1', TAUGHT = 'danz-maleta-meneo-v1', TOUR = 'danz-maleta-gira-v1', COVER = '/arcade/maleta/portada-roncero-v1.webp', TALL = '/arcade/maleta/portada-roncero-movil-v1.webp'
+const RECORDS = 'danz-maleta-v1', MUTED = 'danz-maleta-muted-v1', TAUGHT = 'danz-maleta-meneo-v1', TOUR = 'danz-maleta-gira-v1', COVER = '/arcade/maleta/portada-alpi-v1.webp', ART = '/arcade/maleta/menu-alpi-'
+/** The cover in pieces: Alpi sways slowly between the case and what is packed in front. */
+const ALPI = <div className="maleta-alpi"><div><img src={`${ART}alpi-v1.webp`} alt="" width="753" height="641"/></div><img src={`${ART}frente-v1.webp`} alt="" width="900" height="1348"/></div>
 const readRecords = () => { try { return parseRecords(localStorage.getItem(RECORDS)) } catch { return parseRecords(null) } }
 const readTour = () => { try { return parseTour(localStorage.getItem(TOUR)) } catch { return parseTour(null) } }
 const save = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* Local practice: storage is optional. */ } }
@@ -159,7 +161,7 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
       { id: 'libre', name: 'MALETA LIBRE', note: 'Cada maleta sale distinta.', badge: 'SIN PRISA', image: COVER, stat: records.best ? num(records.best) : undefined },
       { id: 'dia', name: 'LA MALETA DE HOY', note: 'Las mismas piezas y en el mismo orden para todo el mundo.', badge: 'CAMBIA A LAS 00:00', image: COVER, stat: daily ? num(daily) : undefined },
     ]
-    return <div className="maleta-lobby"><ArcadeLobby title="LA MALETA" art={TALL} accent="#d8ff1f" artTitle modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => setMode(id === 'dia' || id === 'libre' ? id : 'gira')}
+    return <div className="maleta-lobby"><ArcadeLobby title="LA MALETA" art={`${ART}fondo-v1.webp`} artLayers={ALPI} accent="#d8ff1f" artTitle modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => setMode(id === 'dia' || id === 'libre' ? id : 'gira')}
       summary={mode === 'gira' ? stars.every(Boolean) ? 'Gira completa. Ve a por las estrellas.' : `Bolo ${upcoming + 1} de ${GIGS.length}: ${GIGS[upcoming].name}` : mode === 'dia' ? `Récord de hoy ${num(daily)}` : records.best ? `Récord ${num(records.best)} · ${PIECES[records.level].name}` : 'Junta dos iguales. Que cierre.'}
       onBack={onBack} action={{ label: 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => start() }}
       settings={<button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>}
