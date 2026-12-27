@@ -52,6 +52,10 @@ export function createAudio() {
     double() { sfx(t => { hiss('lowpass', 6000, t, .9, .7, master); osc('sine', 200, 30, t, .8, .9, master); [60, 64, 67, 72, 76, 79, 84].forEach((n, j) => osc('square', NOTE(n), NOTE(n), t + j * .08, .3, .1, master)) }) },
     ready() { sfx(t => [72, 76, 79].forEach((n, j) => osc('triangle', NOTE(n), NOTE(n), t + j * .06, .16, .2, master))) },
     shake() { sfx(t => { for (let i = 0; i < 9; i++) { hiss('bandpass', 700 + (i % 3) * 500, t + i * .095, .07, .5, master); osc('sine', 110, 60, t + i * .095, .07, .4, master) } }) },
+    out() { sfx(t => { osc('sine', 300, 1100, t, .2, .3, master); osc('square', 900, 1500, t + .05, .07, .07, master) }) },
+    crack() { sfx(t => { hiss('highpass', 4200, t, .22, .5, master); for (let j = 0; j < 5; j++) osc('triangle', 3400 - j * 420, 2900 - j * 420, t + j * .025, .09, .1, master) }) },
+    /** The lid slams and the two latches click shut. */
+    won() { sfx(t => { osc('sine', 130, 36, t + .6, .4, .9, master); hiss('lowpass', 1500, t + .6, .14, .7, master); for (const d of [.82, .94]) hiss('highpass', 3000, t + d, .04, .5, master); [60, 64, 67, 72, 76].forEach((n, j) => { osc('square', NOTE(n), NOTE(n), t + 1.02 + j * .08, .26, .09, master); osc('triangle', NOTE(n + 12), NOTE(n + 12), t + 1.02 + j * .08, .3, .14, master) }) }) },
     over() { sfx(t => { osc('sawtooth', 330, 45, t, 1.1, .25, master); hiss('lowpass', 1200, t, .5, .5, master); osc('sine', 90, 38, t + .1, .5, .8, master) }) },
     dispose() { playing = false; window.clearInterval(timer); const c = ctx; ctx = null; if (c) void c.close().catch(() => {}) },
   }

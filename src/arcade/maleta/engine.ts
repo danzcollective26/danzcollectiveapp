@@ -28,17 +28,27 @@ export const COMBO_WINDOW = 1.4
 export const SHAKE_NEED = 12
 const GRAVITY = -34, COOLDOWN = 0.42, ITERATIONS = 8, SWELL = 0.22
 
-export type Piece = { id: number; level: Level; x: number; y: number; vx: number; vy: number; a: number; w: number; age: number; over: number; squash: number; from: number }
+/** A `junk` piece never fuses and leaves when a fusion happens beside it; a `glass` one breaks if something different falls on it. */
+export type Kind = 'plain' | 'junk' | 'glass'
+/** What a gig of LA GIRA changes: counted pieces, foam on both sides, junk at fixed turns and fragile pieces. */
+export type Rules = { seed: number; pieces: number; pad?: number; glass?: number; junk?: readonly number[]; start?: readonly { kind: Kind; level: Level; x: number }[] }
+/** Seconds of calm after the last piece before the gig is lost. A loaded MENEO buys some more. */
+export const LAST_WAIT = 2.6, LAST_SHAKE = 7
+/** Speed at which a blow from above breaks a fragile piece. */
+const BREAK = 9
+export type Piece = { id: number; kind: Kind; level: Level; x: number; y: number; vx: number; vy: number; a: number; w: number; age: number; over: number; squash: number; from: number }
 export type Event =
   | { type: 'drop'; level: Level; x: number }
   | { type: 'hit'; level: Level; x: number; y: number; speed: number }
   | { type: 'merge'; level: Level; x: number; y: number; points: number; combo: number; first: boolean }
   | { type: 'double'; x: number; y: number; points: number; combo: number }
-  | { type: 'shake' } | { type: 'ready' } | { type: 'over' }
+  | { type: 'out'; x: number; y: number } | { type: 'break'; level: Level; x: number; y: number }
+  | { type: 'shake' } | { type: 'ready' } | { type: 'over' } | { type: 'won' } | { type: 'short' }
 export type Game = {
-  pieces: Piece[]; phase: 'playing' | 'over'; time: number; score: number; combo: number; comboAt: number
+  pieces: Piece[]; phase: 'playing' | 'over' | 'won' | 'short'; time: number; score: number; combo: number; comboAt: number
   current: Level; next: Level; handX: number; cooldown: number; drops: number; merges: number; best: Level
   shake: number; shaking: number; seed: number; ids: number; danger: number; events: Event[]
+  rules: Rules | null; pad: number; currentKind: Kind; nextKind: Kind; made: number[]; chain: number; thrown: number; doubles: number; idle: number
 }
 
 /** The queue depends only on the seed and on how many pieces have been dropped. */
@@ -52,34 +62,50 @@ export function queueAt(seed: number, index: number): Level {
 }
 export const daySeed = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
 
-export function createGame(seed: number): Game {
-  return {
-    pieces: [], phase: 'playing', time: 0, score: 0, combo: 0, comboAt: -9, current: queueAt(seed, 0), next: queueAt(seed, 1), handX: CASE.w / 2, cooldown: 0, drops: 0, merges: 0, best: 0,
+export function kindAt(rules: Rules | null, index: number): Kind {
+  if (!rules) return 'plain'
+  if (rules.junk?.includes(index)) return 'junk'
+  let h = Math.imul(rules.seed ^ Math.imul(index + 1, 0x45d9f3b), 0x85ebca6b) >>> 0; h = Math.imul(h ^ (h >>> 15), 0xc2b2ae35) >>> 0; h = (h ^ (h >>> 16)) >>> 0
+  return index > 2 && h / 4294967296 < (rules.glass ?? 0) ? 'glass' : 'plain'
+}
+/** Junk is always the size of an LP. */
+const JUNK_SIZE: Level = 2
+const turn = (g: Pick<Game, 'seed' | 'rules'>, index: number) => { const kind = kindAt(g.rules, index); return { kind, level: kind === 'junk' ? JUNK_SIZE : queueAt(g.seed, index) } }
+/** Pieces you can still drop. */
+export const left = (g: Pick<Game, 'rules' | 'drops'>) => g.rules ? Math.max(0, g.rules.pieces - g.drops) : Infinity
+
+export function createGame(seed: number, rules: Rules | null = null): Game {
+  const a = turn({ seed, rules }, 0), b = turn({ seed, rules }, 1)
+  const g: Game = {
+    pieces: [], phase: 'playing', time: 0, score: 0, combo: 0, comboAt: -9, current: a.level, next: b.level, handX: CASE.w / 2, cooldown: 0, drops: 0, merges: 0, best: 0,
     shake: 0, shaking: 0, seed, ids: 1, danger: 0, events: [],
+    rules, pad: rules?.pad ?? 0, currentKind: a.kind, nextKind: b.kind, made: PIECES.map(() => 0), chain: 0, thrown: 0, doubles: 0, idle: 0,
   }
+  for (const o of rules?.start ?? []) add(g, o.level, o.x, PIECES[o.level].r, o.kind).age = 1
+  return g
 }
 export const takeEvents = (g: Game) => { const out = g.events; g.events = []; return out }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
-export function aim(g: Game, x: number) { const r = PIECES[g.current].r; g.handX = clamp(x, r, CASE.w - r) }
+export function aim(g: Game, x: number) { const r = PIECES[g.current].r; g.handX = clamp(x, g.pad + r, CASE.w - g.pad - r) }
 
-function add(g: Game, level: Level, x: number, y: number): Piece {
-  const p: Piece = { id: g.ids++, level, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 0, over: 0, squash: 0, from: PIECES[level].r }
+function add(g: Game, level: Level, x: number, y: number, kind: Kind = 'plain'): Piece {
+  const p: Piece = { id: g.ids++, kind, level, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 0, over: 0, squash: 0, from: PIECES[level].r }
   g.pieces.push(p); return p
 }
 export function drop(g: Game): boolean {
-  if (g.phase !== 'playing' || g.cooldown > 0) return false
+  if (g.phase !== 'playing' || g.cooldown > 0 || left(g) === 0) return false
   aim(g, g.handX)
-  const p = add(g, g.current, g.handX, HAND_Y); p.vy = -6
+  const p = add(g, g.current, g.handX, HAND_Y, g.currentKind); p.vy = -6
   // A hair of spin, different every time but always the same for the same case.
   p.w = ((g.drops * 7) % 5 - 2) * 0.35
   g.events.push({ type: 'drop', level: g.current, x: g.handX })
-  g.drops++; g.current = g.next; g.next = queueAt(g.seed, g.drops + 1); g.cooldown = COOLDOWN; aim(g, g.handX)
+  g.drops++; g.idle = 0; g.current = g.next; g.currentKind = g.nextKind; const next = turn(g, g.drops + 1); g.next = next.level; g.nextKind = next.kind; g.cooldown = COOLDOWN; aim(g, g.handX)
   return true
 }
 /** MENEO: shakes the case so the pieces settle again. Needs SHAKE_NEED fusions. */
 export function shake(g: Game): boolean {
   if (g.phase !== 'playing' || g.shake < SHAKE_NEED || g.pieces.length === 0) return false
-  g.shake = 0; g.shaking = 0.9; g.events.push({ type: 'shake' })
+  g.shake = 0; g.shaking = 0.9; g.idle = 0; g.events.push({ type: 'shake' })
   return true
 }
 export const mult = (combo: number) => Math.min(5, Math.max(1, combo))
@@ -95,25 +121,33 @@ function impulse(g: Game, x: number, y: number, reach: number, power: number, sk
   }
 }
 
+/** A fusion throws out the junk beside it or beside the two that joined. */
+function toss(g: Game, spots: readonly { x: number; y: number; r: number }[]) {
+  g.pieces = g.pieces.filter(p => {
+    if (p.kind !== 'junk' || !spots.some(o => Math.hypot(p.x - o.x, p.y - o.y) < o.r + PIECES[p.level].r + 0.25)) return true
+    g.thrown++; g.events.push({ type: 'out', x: p.x, y: p.y }); return false
+  })
+}
 function fuse(g: Game) {
   const list = g.pieces
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i], b = list[j]
-    if (a.level !== b.level || a.age < 0.04 || b.age < 0.04) continue
+    if (a.level !== b.level || a.kind === 'junk' || b.kind === 'junk' || a.age < 0.04 || b.age < 0.04) continue
     if (Math.hypot(a.x - b.x, a.y - b.y) > radius(a) + radius(b) + 0.03) continue
-    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2
-    g.combo = g.time - g.comboAt < COMBO_WINDOW ? g.combo + 1 : 1; g.comboAt = g.time; g.merges++
+    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, near = (r: number) => [{ x, y, r }, { x: a.x, y: a.y, r: radius(a) }, { x: b.x, y: b.y, r: radius(b) }]
+    g.combo = g.time - g.comboAt < COMBO_WINDOW ? g.combo + 1 : 1; g.comboAt = g.time; g.merges++; g.idle = 0; g.chain = Math.max(g.chain, g.combo)
     if (g.shake < SHAKE_NEED && ++g.shake === SHAKE_NEED) g.events.push({ type: 'ready' })
     g.pieces = list.filter(p => p !== a && p !== b)
     if (a.level === TOP) {
-      const points = DOUBLE_YEPPO * mult(g.combo); g.score += points
+      const points = DOUBLE_YEPPO * mult(g.combo); g.score += points; g.doubles++; toss(g, near(PIECES[TOP].r))
       g.events.push({ type: 'double', x, y, points, combo: g.combo }); impulse(g, x, y, 7, 15, null)
       return true
     }
     const level = (a.level + 1) as Level, points = PIECES[level].points * mult(g.combo), nr = PIECES[level].r
     const first = level > g.best; if (first) g.best = level
+    g.made[level]++; toss(g, near(nr))
     g.score += points
-    const p = add(g, level, clamp(x, nr, CASE.w - nr), Math.max(nr, y))
+    const p = add(g, level, clamp(x, g.pad + nr, CASE.w - g.pad - nr), Math.max(nr, y))
     p.a = (a.a + b.a) / 2; p.vx = (a.vx + b.vx) / 2; p.vy = Math.max(0, (a.vy + b.vy) / 2) + 2.2; p.squash = 1; p.from = PIECES[a.level].r
     impulse(g, p.x, p.y, nr + 1.6, 4 + level, p)
     g.events.push({ type: 'merge', level, x: p.x, y: p.y, points, combo: g.combo, first })
@@ -124,7 +158,8 @@ function fuse(g: Game) {
 
 type Contact = { a: Piece; b: Piece | null; nx: number; ny: number; speed: number }
 export function step(g: Game) {
-  if (g.phase !== 'playing') return
+  // After a won gig the pile keeps settling under the lid.
+  if (g.phase !== 'playing' && g.phase !== 'won') return
   const dt = STEP
   g.time += dt; g.cooldown = Math.max(0, g.cooldown - dt)
   const force = g.shaking > 0 ? Math.sin(g.shaking * 34) * 95 : 0, lift = g.shaking > 0 ? 24 : 0
@@ -156,7 +191,7 @@ export function step(g: Game) {
     }
     for (const p of list) {
       const r = radius(p)
-      if (p.x < r) { p.x = r; touch(p, null, 1, 0, `${p.id}l`) } else if (p.x > CASE.w - r) { p.x = CASE.w - r; touch(p, null, -1, 0, `${p.id}r`) }
+      if (p.x < g.pad + r) { p.x = g.pad + r; touch(p, null, 1, 0, `${p.id}l`) } else if (p.x > CASE.w - g.pad - r) { p.x = CASE.w - g.pad - r; touch(p, null, -1, 0, `${p.id}r`) }
       if (p.y < r) { p.y = r; touch(p, null, 0, 1, `${p.id}f`) }
     }
   }
@@ -186,6 +221,14 @@ export function step(g: Game) {
   }
   for (const p of list) { p.vx *= 0.9985; p.w *= 0.996 }
   while (fuse(g)) { /* A fusion can complete another one. */ }
+  // Fragile pieces: only something that falls on them breaks them, never their own landing. Joining its equal saves it.
+  for (const { a, b, ny, speed } of contacts.values()) {
+    if (!b || speed > -BREAK) continue
+    const low = ny > 0.35 ? b : ny < -0.35 ? a : null
+    if (low?.kind !== 'glass' || low.age < 0.9 || !g.pieces.includes(low)) continue
+    g.pieces = g.pieces.filter(p => p !== low); g.events.push({ type: 'break', level: low.level, x: low.x, y: low.y })
+  }
+  if (g.phase === 'won') return
   let worst = 0
   for (const p of g.pieces) {
     const out = p.y + PIECES[p.level].r * 0.35 > CASE.h && p.age > 0.9
@@ -193,7 +236,10 @@ export function step(g: Game) {
   }
   g.danger = Math.min(1, worst / OVERFLOW)
   if (worst >= OVERFLOW) { g.phase = 'over'; g.events.push({ type: 'over' }) }
+  else if (left(g) === 0) { g.idle += dt; if (g.danger === 0 && g.idle > (g.shake >= SHAKE_NEED ? LAST_SHAKE : LAST_WAIT)) { g.phase = 'short'; g.events.push({ type: 'short' }) } }
 }
+/** The gig is done: the case closes. */
+export function win(g: Game) { if (g.phase === 'playing') { g.phase = 'won'; g.danger = 0; g.events.push({ type: 'won' }) } }
 
 /** Where the held piece would first touch something, for the guide line. */
 export function landing(g: Game): number {

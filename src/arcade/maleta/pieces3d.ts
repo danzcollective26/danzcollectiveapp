@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { PIECES, type Level } from './engine.ts'
 
 /**
  * The seven things a DJ carries, modelled here with a radius of 1 and facing the player (+z).
@@ -145,7 +144,25 @@ export function createPieces(keep: <T extends { dispose: () => void }>(o: T) => 
     [{ geo: backing, mat: print }, { geo: petalGeo, mat: yellow }, { geo: keep(new THREE.TorusGeometry(.445, .034, 10, 48)), mat: ink, at: place(0, 0, .3), face: true }, { geo: ball, mat: cream, at: place(0, 0, .3, 0, [.43, .43, .21]), face: true }, { geo: cheeks, mat: blush, face: true }, { geo: eyes, mat: ink, at: place(0, .085, .49), face: true, only: 'eyes' },
       { geo: smile, mat: ink, at: place(0, -.045, .487), face: true, only: 'calm' }, { geo: rim, mat: ink, face: true, only: 'calm' }, { geo: mouth, mat: tongue, face: true, only: 'calm' }, { geo: ball, mat: ink, at: place(0, -.16, .48, 0, [.07, .085, .04]), face: true, only: 'scared' }],
   ]
-  return { levels, chrome, rubber, cone, std, flat, time, ink }
+  // TRASTO: a high-top sneaker that joins with nothing. Extruded, with the same die-cut edge as everybody else.
+  const outline = (points: [number, number][]) => { const s = new THREE.Shape(); s.moveTo(...points[0]); for (const p of points.slice(1)) s.lineTo(...p); s.closePath(); return s }
+  const whole = outline([[-.62, -.5], [-.6, .1], [-.64, .56], [-.5, .62], [-.14, .56], [-.04, .5], [.1, .16], [.34, -.02], [.6, -.1], [.72, -.26], [.72, -.5]])
+  const upper = outline([[-.58, -.28], [-.57, .1], [-.61, .54], [-.5, .58], [-.16, .53], [-.06, .46], [.08, .12], [.32, -.06], [.46, -.1], [.42, -.28]]), sole = outline([[-.64, -.5], [-.64, -.27], [.74, -.27], [.74, -.5]]), toe = outline([[.45, -.27], [.49, -.1], [.6, -.13], [.7, -.27]])
+  const solid = (s: THREE.Shape, depth: number, z: number, bevel: number) => { const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: Math.min(bevel, .05), bevelSegments: 3, curveSegments: 8 }); g.translate(0, 0, z); return g }
+  const flatShape = (s: THREE.Shape, bevel: number, z: number) => solid(s, .004, z, bevel)
+  const lace = (x: number, y: number) => new THREE.BoxGeometry(.25, .055, .06).toNonIndexed().applyMatrix4(place(x, y, .36, .5))
+  const junk: Part[] = [
+    { geo: inked([[flatShape(whole, .23, -.12), INK], [flatShape(whole, .16, -.06), PAPER], [flatShape(whole, .07, 0), INK]]), mat: print },
+    { geo: keep(solid(upper, .2, .06, .045)), mat: std({ color: 0xff2e3d, roughness: .5, envMapIntensity: .55, emissive: 0xff2e3d, emissiveIntensity: .12 }) },
+    { geo: keep(mergeGeometries([solid(sole, .26, .06, .04), solid(toe, .23, .06, .04), lace(-.02, .36), lace(.06, .2), lace(.17, .06)])), mat: std({ color: 0xfff1d6, roughness: .5, envMapIntensity: .6, emissive: 0xfff1d6, emissiveIntensity: .2 }) },
+    { geo: planar(keep(new THREE.CircleGeometry(.17, 30)).translate(0, 0, .325), .17), mat: flat({ transparent: true, map: keep(paint(128, 128, g => { g.fillStyle = PAPER; g.beginPath(); g.arc(64, 64, 63, 0, 7); g.fill(); flower(g, 64, 64, 104, INK, null, 9) })) }), at: place(-.36, .24, 0) },
+  ]
+  // FRÁGIL: goes over any piece, a rim of ice and a strip of tape across it.
+  const glass: Part[] = [{ geo: face(1.02, .9), mat: flat({ transparent: true, depthWrite: false, map: keep(paint(512, 512, g => {
+    dot(g, 250, '#bfefff30'); g.lineWidth = 30; g.strokeStyle = INK; g.beginPath(); g.arc(256, 256, 236, 0, 7); g.stroke(); g.lineWidth = 17; g.strokeStyle = '#bfefff'; g.setLineDash([62, 20]); g.stroke(); g.setLineDash([])
+    g.save(); g.beginPath(); g.arc(256, 256, 244, 0, 7); g.clip(); g.translate(256, 256); g.rotate(-.5); g.fillStyle = INK; g.fillRect(-300, -58, 600, 116); g.fillStyle = PAPER; g.fillRect(-300, -48, 600, 96); g.fillStyle = '#ff2e3d'; g.font = `92px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FRÁGIL', 0, 5); g.restore()
+  })) }) }]
+  return { levels, junk, glass, chrome, rubber, cone, std, flat, time, ink }
 }
 
 /** One picture of each piece for the panels, drawn with the same models. */
@@ -154,9 +171,9 @@ export function drawIcons(renderer: THREE.WebGLRenderer, levels: Part[][], size 
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9a6cc, 1.5)); const sun = new THREE.DirectionalLight(0xfff4e2, 2.4); sun.position.set(-4, 6, 8); scene.add(sun)
   const out: string[] = [], c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d')!
   renderer.setPixelRatio(1); renderer.setSize(size, size, false); renderer.setClearColor(0, 0)
-  for (const [i] of PIECES.entries()) {
+  for (const [i, parts] of levels.entries()) {
     const group = new THREE.Group(); if (i !== 6) group.rotation.z = -.14
-    for (const p of levels[i as Level]) { if (p.only === 'scared') continue; const m = new THREE.Mesh(p.geo, p.mat); if (p.at) m.applyMatrix4(p.at); group.add(m) }
+    for (const p of parts) { if (p.only === 'scared') continue; const m = new THREE.Mesh(p.geo, p.mat); if (p.at) m.applyMatrix4(p.at); group.add(m) }
     scene.add(group); renderer.render(scene, camera); scene.remove(group)
     g.clearRect(0, 0, size, size); g.drawImage(renderer.domElement, 0, 0); out.push(c.toDataURL())
   }

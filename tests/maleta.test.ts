@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { aim, CASE, createGame, daySeed, drop, landing, NO_RECORDS, parseRecords, PIECES, queueAt, radius, record, shake, SHAKE_NEED, step, takeEvents, TOP, type Game, type Level } from '../src/arcade/maleta/engine.ts'
 
 const run = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 120 && g.phase === 'playing'; i++) step(g) }
-const put = (g: Game, level: Level, x: number, y = PIECES[level].r) => { g.pieces.push({ id: g.ids++, level, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 1, over: 0, squash: 0, from: PIECES[level].r }); return g.pieces.at(-1)! }
+const put = (g: Game, level: Level, x: number, y = PIECES[level].r) => { g.pieces.push({ id: g.ids++, kind: 'plain', level, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 1, over: 0, squash: 0, from: PIECES[level].r }); return g.pieces.at(-1)! }
 /** Plays a whole case dropping at pseudo-random spots. */
 function play(seed: number, watch?: (g: Game) => void) {
   const g = createGame(seed); let r = seed, wait = 0

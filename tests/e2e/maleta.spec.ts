@@ -2,14 +2,15 @@ import { expect, test, type Page } from '@playwright/test'
 
 const open = async (page: Page) => {
   await page.goto('/?seccion=arcade&juego=la-maleta')
-  await page.getByRole('button', { name: /HACER LA MALETA/ }).click()
+  await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await page.getByRole('button', { name: 'VAMOS' }).click({ timeout: 20_000 })
   await expect(page.locator('.maleta-canvas')).toBeVisible({ timeout: 20_000 })
 }
 
 test('LA MALETA is offered in the test lab and stays out of the library', async ({ page }) => {
   await page.goto('/test')
   await page.getByRole('button', { name: /PROBAR LA MALETA/ }).click()
-  await expect(page.getByRole('button', { name: /HACER LA MALETA/ })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible({ timeout: 20_000 })
   await page.goto('/?seccion=arcade')
   await expect(page.locator('.arcade-library, .arcade-chooser').first()).toBeVisible()
   await expect(page.getByText('LA MALETA', { exact: true })).toHaveCount(0)
@@ -30,15 +31,33 @@ test('one finger drops pieces, two alike join, and the case pauses and leaves', 
   await expect(pause).toHaveCount(0)
   await page.getByRole('button', { name: 'Pausa' }).click()
   await pause.getByRole('button', { name: 'SALIR' }).click()
-  await expect(page.getByRole('button', { name: /HACER LA MALETA/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible()
 })
 
 for (const [name, width, height] of [['portrait', 390, 844], ['small phone', 320, 568], ['landscape', 844, 390], ['desktop', 1280, 900]] as const) test(`the panels fit without covering each other: ${name}`, async ({ page }) => {
   await page.setViewportSize({ width, height }); await open(page)
-  const rects = await page.evaluate(() => ['.maleta-icon', '.maleta-score', '.maleta-next', '.maleta-foot ol', '.maleta-shake'].map(q => { const r = document.querySelector(q)!.getBoundingClientRect(); return { q, l: r.left, t: r.top, r: r.right, b: r.bottom } }))
+  const rects = await page.evaluate(() => ['.maleta-icon', '.maleta-score', '.maleta-goals', '.maleta-next', '.maleta-foot ol', '.maleta-shake'].map(q => { const r = document.querySelector(q)!.getBoundingClientRect(); return { q, l: r.left, t: r.top, r: r.right, b: r.bottom } }))
   if (width > height * 1.15) for (const r of rects) expect(r.r < width * .32 || r.l > width * .68, `${r.q} leaves the case free`).toBe(true)
   for (const a of rects) {
     expect(a.l, a.q).toBeGreaterThanOrEqual(0); expect(a.t, a.q).toBeGreaterThanOrEqual(0); expect(a.r, a.q).toBeLessThanOrEqual(width); expect(a.b, a.q).toBeLessThanOrEqual(height)
     for (const b of rects) if (a !== b) expect(a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1, `${a.q} / ${b.q}`).toBe(false)
   }
+})
+
+test('LA GIRA opens its gigs in order, explains the news and MALETA LIBRE stays as it was', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('danz-maleta-gira-v1', '[3,2,3,1,3,2]'))
+  await page.goto('/?seccion=arcade&juego=la-maleta')
+  await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  const map = page.getByRole('dialog', { name: 'LA GIRA' })
+  await expect(map.getByLabel('14 de 45 estrellas')).toBeVisible()
+  await expect(map.getByRole('button', { name: 'Bolo 8, cerrado' })).toBeDisabled()
+  await map.getByRole('button', { name: /Bolo 7: EL CHIRINGUITO/ }).click()
+  const card = page.getByRole('dialog', { name: 'Bolo 7: EL CHIRINGUITO' })
+  await expect(card.getByText('ECHA 2 TRASTOS')).toBeVisible({ timeout: 20_000 }); await expect(card.getByText(/sale volando/)).toBeVisible()
+  await card.getByRole('button', { name: 'VAMOS' }).click(); await expect(card).toHaveCount(0)
+  await expect(page.locator('.maleta-goals li')).toHaveCount(2)
+  await page.keyboard.press('p'); await page.getByRole('dialog', { name: 'Pausa' }).getByRole('button', { name: 'VER LA GIRA' }).click()
+  await expect(map).toBeVisible(); await map.getByRole('button', { name: 'Volver' }).click()
+  await page.getByRole('button', { name: /LA GIRA/ }).click(); await page.getByRole('button', { name: /MALETA LIBRE/ }).click(); await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await expect(page.locator('.maleta-canvas')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.maleta-goals')).toHaveCount(0)
 })
