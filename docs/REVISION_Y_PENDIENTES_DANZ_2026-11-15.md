@@ -1862,3 +1862,4 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - Pedido: una historia chula que acompañe los partidos, con el avatar de cada chaval como capitán y su equipo como protagonista.
 - Hecho: 15 partidos en 5 capítulos contados con viñetas de tebeo antes y después de cada uno. El malo es Don Palco. El capitán elige entre dos respuestas y cada una cambia algo del partido. Los 12 ayudan y se unen.
 - Comprobado en ordenador, en vertical y apaisado, con simulación del equilibrio. Falta probarlo en un móvil real.
+- Premios de la historia (elegido por el propietario): cada llave da tres prendas o peinados que solo se ganan ahí, quince en total. Salen con candado en el creador hasta conseguir la llave.

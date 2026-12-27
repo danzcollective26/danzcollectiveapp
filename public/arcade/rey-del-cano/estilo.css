@@ -168,3 +168,6 @@ h1,h2{font-family:var(--tit);font-weight:400;margin:0;line-height:1.05}
 .llaves{display:flex;gap:6px;margin-top:4px!important}.llaves i{width:26px;height:12px;border-radius:7px;border:2px solid var(--tinta);opacity:.35}.llaves i.on{background:var(--ama);opacity:1}
 #caja .gordo{position:sticky;bottom:0;z-index:2}
 #caja .habla div{text-align:left;font-size:16px;line-height:1.35}#caja .habla div b{display:inline}
+
+.regalo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.regalo figure{margin:0;border:3px solid var(--tinta);border-radius:12px;overflow:hidden;background:#fff}.regalo img{display:block;width:100%}.regalo figcaption{padding:5px 3px;text-align:center;font-weight:700;font-size:14px;line-height:1.15}
+.panel .cuadros .cerrado{opacity:1;color:var(--tinta);position:relative;cursor:default}.cerrado img{filter:grayscale(.75) brightness(.72)}.cerrado:after{content:"";position:absolute;left:50%;top:38%;width:26px;height:26px;transform:translate(-50%,-50%);background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 11V8a5 5 0 0 1 10 0v3' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Crect x='4' y='10' width='16' height='12' rx='3' fill='%23ffc91f' stroke='%2317141c' stroke-width='2'/%3E%3C/svg%3E")}
