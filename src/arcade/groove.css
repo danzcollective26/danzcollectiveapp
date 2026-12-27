@@ -239,3 +239,8 @@
 .gn-immersive[data-status=playing] .gn-weapons button{min-height:64px}
 .gn-immersive[data-status=playing] .gn-hud .gn-combo small{display:none}
 }
+/* Readable on a phone: nothing in the session under 11 px, cream on ink. */
+.gn-immersive .gn-hud>span,.gn-immersive .gn-hud small{font-size:11px;letter-spacing:.02em;color:#fff3dc}
+.gn-top .gn-track-name{font-size:11px;color:#ffe3b1}
+.gn-immersive .gn-weapons button,.gn-immersive .gn-actions .outline-btn,.gn-immersive .gn-actions .primary-btn{font-size:11px}
+.gn-immersive .gn-message{color:#fff3dc}

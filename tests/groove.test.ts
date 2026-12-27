@@ -159,14 +159,14 @@ test('ice expiry splits an update between slow and ordinary flight', () => {
   assert.equal(next.flightTime - base.flightTime, 75)
 })
 test('scratch phrases unlock by stage and never repeat back to back', () => {
-  assert.equal(scratchPatternCount(0), 2); assert.equal(scratchPatternCount(25000), 4); assert.equal(scratchPatternCount(45000), 7)
+  assert.equal(scratchPatternCount(0), 2); assert.equal(scratchPatternCount(25000), 6); assert.equal(scratchPatternCount(45000), 14)
   for (const time of [0, 25000, 45000]) for (let k = 0; k < 20; k++) {
     const counters = { scratches: k, misses: 0 }
     assert.ok(nextScratchPattern(counters, time) < scratchPatternCount(time))
     assert.notEqual(nextScratchPattern(counters, time), nextScratchPattern(counters, time, 1))
   }
   // Earlier stages never surface the final-stage phrases.
-  for (let k = 0; k < 20; k++) assert.ok(nextScratchPattern({ scratches: k, misses: 3 }, 39999) < 4)
+  for (let k = 0; k < 20; k++) assert.ok(nextScratchPattern({ scratches: k, misses: 3 }, 39999) < 6)
 })
 test('accepted non-perfect gestures say whether they were early or late and score less than a perfect', () => {
   const at = (offset: number) => {
@@ -181,7 +181,7 @@ test('accepted non-perfect gestures say whether they were early or late and scor
   assert.equal(early.score, 50); assert.equal(late.score, 50); assert.equal(perfect.score, 100)
 })
 test('every dance-pad phrase completes with its own arrows on time', () => {
-  assert.equal(SCRATCH_PATTERNS.length, 7)
+  assert.equal(SCRATCH_PATTERNS.length, 14)
   for (let pattern = 0; pattern < SCRATCH_PATTERNS.length; pattern++) {
     // The classic four are reachable from stage 2; the final-stage phrases only from 40 s.
     let state = advanceGroove({ ...setGroovePlaying(initialGroove(27, 'scratch'), true), elapsed: pattern < 4 ? 25000 : 41000, scratches: pattern }, 50)

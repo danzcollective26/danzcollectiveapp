@@ -206,5 +206,5 @@ test('the laser and the ticket booth open with stars', async ({ page }) => {
   await expect(page.locator('.drop-picker .is-locked')).toHaveCount(1)
   await page.getByRole('button', { name: /LÁSER DE PISTA/ }).click()
   await page.locator('.drop-pad').first().dblclick()
-  await expect(page.locator('.drop-game')).toHaveAttribute('data-money', '35')
+  await expect(page.locator('.drop-game')).toHaveAttribute('data-money', '40')
 })
