@@ -66,8 +66,9 @@ portada inspirada en Metal Slug con el protagonista.
 - **`paint3d.ts`:** suciedad y luz de cada lámpara en el decorado, haces de luz, carteles, fuego pintado y resplandor con corrección de color.
   Si el teléfono no llega, baja la resolución, luego quita el resplandor y al final las sombras. El aspecto píxel no lleva resplandor.
 - **Metro:** arcos con vidriera sobre los azulejos.
-- **Portada:** `portada-v1.webp` (de pie, con rótulo) y `portada-ancha-v1.webp` (tumbado). Hecha con los modelos del juego y rótulo propio; no
-  usa arte ni logotipo de Metal Slug. Pendiente del visto bueno.
+- **Portada:** `portada-v2.webp` (de pie, con rótulo) y `portada-ancha-v2.webp` (tumbado). Foto de Cosa que
+  mandó el propietario, recortada y con otra luz sin tocarle los rasgos, delante de un muro de monitores con escenas del juego; cámara, radio y
+  acreditación porque se dedica a vídeo y seguridad. No usa arte ni logotipo de Metal Slug. Pendiente del visto bueno.
 
 ## Comprobado y sin comprobar
 
