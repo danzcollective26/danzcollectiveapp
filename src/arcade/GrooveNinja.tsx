@@ -77,7 +77,7 @@ function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: bool
   return <g className="gn-scratch gn-pad" data-turns={scratch.turns} data-pattern={scratch.pattern} data-target={target} data-dir={step.dir} data-live={live}>
     <g transform="translate(320 100)">
       <text y="7" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="8" paintOrder="stroke" fontSize="30" fontWeight="900" letterSpacing="1">{pattern.name} · {scratch.turns + 1}/{pattern.steps.length}</text>
-      {warmup && <g transform="translate(0 40)"><rect x="-196" y="-19" width="392" height="38" rx="19" fill="#2a1206" stroke="#ffd27a" strokeWidth="3"/><text y="7" textAnchor="middle" fill="#ffe3a6" fontSize="20" fontWeight="900" letterSpacing=".5">CALENTAMIENTO · SIN PERDER VIDAS</text></g>}
+      {warmup && <g transform="translate(0 33)"><rect x="-190" y="-16" width="380" height="32" rx="16" fill="#2a1206" stroke="#ffd27a" strokeWidth="3"/><text y="7" textAnchor="middle" fill="#ffe3a6" fontSize="20" fontWeight="900" letterSpacing=".5">CALENTAMIENTO · SIN PERDER VIDAS</text></g>}
     </g>
     {/* receptor row: carved markers that breathe with the beat */}
     {SWIPE_DIRECTIONS.map(dir => <g key={dir} className="gn-receptor" transform={`translate(${SWIPE_COLUMNS[dir]} ${SWIPE_RECEPTOR_Y}) scale(${1 + beatPulse * .06})`}>
