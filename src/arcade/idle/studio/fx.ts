@@ -46,7 +46,7 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
  * Charco de luz en lenguaje píxel: tres anillos planos y escalonados, aplastados
  * como el suelo isométrico (en vez de una mancha difuminada).
  */
-function pool(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, alpha: number) {
+export function pool(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, alpha: number) {
   const steps = [[1, 0.22], [0.68, 0.3], [0.38, 0.42]] as const
   ctx.fillStyle = hexA(color, 1)
   for (const [k, a] of steps) {
