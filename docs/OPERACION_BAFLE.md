@@ -20,7 +20,7 @@ nadie: a quien le das con la música, sale girando del mapa, para que nada en el
 | `audio.ts` | Música y efectos sintetizados |
 | `BafleGame.tsx` | Menú, mandos y marcador |
 
-Para montarlo en otro sitio (la recreativa de HOTEL DANZ): `<BafleGame cabinet onBack={…}/>`. Con `cabinet`
+Ya montado en la recreativa de HOTEL DANZ (`src/arcade/hotel/machines.tsx`). Para otro sitio: `<BafleGame cabinet onBack={…}/>`. Con `cabinet`
 arranca siempre en píxel sin cambiar el aspecto guardado. Ocupa la pantalla
 entera, no toca la URL y al desmontarse suelta música, bucle y teclado.
 
