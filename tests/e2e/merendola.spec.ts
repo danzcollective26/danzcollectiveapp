@@ -1,0 +1,57 @@
+import { expect, test, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test'
+
+const quiet = (page: Page) => page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
+
+/** A stand-in for Supabase Realtime (protocol 2.0.0): joins rooms and passes broadcasts on to everyone else. */
+async function relay(context: BrowserContext) {
+  const rooms = new Map<string, Set<WebSocketRoute>>(), text = new TextDecoder()
+  await context.routeWebSocket(/\/realtime\/v1\/websocket/, ws => {
+    ws.onMessage(raw => {
+      if (typeof raw === 'string') {
+        const [join, ref, topic, event] = JSON.parse(raw) as string[]
+        if (event === 'phx_join') { if (!rooms.has(topic)) rooms.set(topic, new Set()); rooms.get(topic)!.add(ws) }
+        if (event === 'phx_leave') rooms.get(topic)?.delete(ws)
+        ws.send(JSON.stringify([join, ref, topic, 'phx_reply', { status: 'ok', response: { postgres_changes: [] } }]))
+        return
+      }
+      const [, join, ref, topicSize, eventSize, metaSize, encoding] = raw, start = 7 + join + ref
+      const topic = raw.subarray(start, start + topicSize), event = raw.subarray(start + topicSize, start + topicSize + eventSize), body = raw.subarray(start + topicSize + eventSize + metaSize)
+      const out = Buffer.concat([Buffer.from([4, topicSize, eventSize, 0, encoding]), topic, event, body])
+      for (const other of rooms.get(text.decode(topic)) ?? []) if (other !== ws) other.send(out)
+    })
+    ws.onClose(() => { for (const room of rooms.values()) room.delete(ws) })
+  })
+}
+const game = (page: Page) => page.frameLocator('iframe[title="Merendola Blindada"]')
+async function open(page: Page) {
+  await quiet(page); await page.goto('/?seccion=arcade&juego=merendola')
+  await expect(game(page).locator('#casa')).toBeVisible({ timeout: 60_000 })
+}
+
+test('Merendola opens from the library and returns to it', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)))
+  await quiet(page); await page.goto('/?seccion=arcade')
+  await page.locator('.arcade-choice').filter({ hasText: 'Merendola Blindada' }).click()
+  await expect(page).toHaveURL(/juego=merendola/)
+  await expect(game(page).getByRole('button', { name: /Historia/ })).toBeVisible({ timeout: 60_000 })
+  await game(page).locator('#casa').click()
+  await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
+  await expect(page.locator('.merendola-game')).toHaveCount(0)
+  expect(await page.locator('body').evaluate(el => el.style.overflow)).not.toBe('hidden')
+  expect(errors).toEqual([])
+})
+
+test('two phones meet with a code, play live, and quitting gives the duel to the other', async ({ page, context }) => {
+  test.setTimeout(180_000)
+  await relay(context); const rival = await context.newPage(); await open(page); await open(rival)
+  for (const p of [page, rival]) { await game(p).locator('#tomodes').click(); await game(p).locator('#mk button', { hasText: 'En directo' }).click(); await game(p).locator('#mgo').click() }
+  await game(page).getByRole('button', { name: 'Duelo de 2' }).click()
+  const code = (await game(page).locator('#rdn').innerText()).replace('Sala ', ''); expect(code).toMatch(/^[A-Z2-9]{5}$/)
+  await game(rival).locator('#scod').fill(code); await game(rival).locator('#sbox').getByRole('button', { name: 'Entrar' }).click()
+  await expect(game(page).locator('#sbox')).toContainText('¡Estáis todos!', { timeout: 20_000 })
+  await game(page).getByRole('button', { name: 'Empezar' }).click()
+  for (const p of [page, rival]) await expect(game(p).locator('#hud')).toBeVisible({ timeout: 20_000 })
+  await rival.bringToFront(); await game(rival).locator('#bp').click(); await game(rival).locator('#quit').click()
+  await expect(game(rival).locator('#sala')).toBeVisible()
+  await page.bringToFront(); await expect(game(page).locator('#et')).toHaveText('¡Has ganado!', { timeout: 30_000 })
+})

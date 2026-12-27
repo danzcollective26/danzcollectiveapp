@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { GAME_TITLE } from './butano/title'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano' | 'idle'
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano' | 'merendola' | 'idle'
 const cover = (src: string, width: number, height: number, eager = false) => <img src={src} alt="" width={width} height={height} decoding="async" loading={eager ? undefined : 'lazy'}/>
 /** Library order. The first one is featured; covers are shown whole and exactly as approved. */
 const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[] = [
@@ -18,6 +18,8 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   // Provisional art: the game's own lobby scene. It has no approved cover yet.
   { id: 'mike', name: 'MIKE&MONEY', detail: 'Zombis molestos, Mike lo paga todo', art: cover('/arcade/mike-money/lobby-madrid-v4.webp', 780, 1688) },
   { id: 'butano', name: GAME_TITLE, detail: 'WiTzMi sin llaves, 12 niveles', art: cover('/arcade/butano/portada-y-las-llaves-v1.webp', 900, 1350) },
+  // Provisional art: a capture of the game itself. It has no approved cover yet.
+  { id: 'merendola', name: 'Merendola Blindada', detail: 'Tanques de juguete, también en directo', art: cover('/arcade/merendola/portada-provisional-v1.webp', 600, 800) },
   { id: 'idle', name: 'DANZ Idle Studio', detail: 'Monta tu estudio y hazlo crecer', art: cover('/arcade/idle-studio-industrial.webp', 1200, 900) },
 ]
 export const ARCADE_GAME_COUNT = GAMES.length
@@ -25,6 +27,7 @@ const YEPPO_DARES: Record<Exclude<ArcadeChoice, 'idle'>, string[]> = {
   mike: ['En MADRID, llega al jefe sin que el zombi de «¿me prestas 5 €?» te quite ni un euro.', 'Guarda el DROP para el jefe y suéltalo cuando te rodeen. Lo compras todo.'],
   clash: ['Gana una ronda golpeando AL BEAT hasta llenar el HYPE. Luego suelta el DROP.', 'Bloquea un barrido agachado y castiga con un agarre. Elegancia de guardarropa.'],
   butano: ['Supera LA FACHADA con las tres estrellas. Sin bombonazos, figura.', 'Abre LA AZOTEA sin gastar los CUERNOS.'],
+  merendola: ['Cruza el pasillo de los cañones sin perder ni una vida. De escondite en escondite.', 'Reta a alguien de la crew en directo: crea una sala y pásale el código.'],
   pinball: ['Una mesa por sala del colectivo: empieza en El Antro.', 'Saca PLATA en El Antro y se abre Amazonia.', 'Vence a EL CAIMÁN de Amazonia o apaga LA BOLA DE FUEGO de Shangó.'],
   drop: ['Supera tres oleadas sin que se cuele nadie. El aforo es sagrado.', 'Guarda a Mike para la oleada más dura y suéltalo cuando llegue la tentación.'],
   seis: ['Di SEIS con una carta y cierra la mano antes de que Yeppo te cobre las dos.', 'Gana una mesa en difícil sin callarte el grito.'],
