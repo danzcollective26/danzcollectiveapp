@@ -1,0 +1,45 @@
+import { useEffect, useRef } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { useOptionalAuth } from '../../auth/AuthProvider'
+import { useBackStep } from '../backStep'
+import { liveRooms, type OpenLiveRoom } from './liveRoom'
+import './cano.css'
+
+type LeagueCall = (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message: string } | null }>
+/** `socio`: hay una sesión de la app abierta. Solo enseña el botón de administrar; el permiso lo comprueba la base de datos. */
+type Bridge = { rpc: LeagueCall; abre: OpenLiveRoom; socio: boolean }
+type GameWindow = Window & { cano?: { conecta: (bridge: Bridge | null, leave: () => void) => void; atras: () => boolean }; canoListo?: () => void }
+
+/**
+ * REY DEL CAÑO · fútbol callejero en 3D. El juego vive entero en /arcade/rey-del-cano y se abre dentro de un marco
+ * del mismo origen: aquí se le presta la conexión de la liga (funciones cano_*), las salas en directo y el «atrás»
+ * del teléfono. Guarda su progreso en este navegador y no da DANZPOINTS.
+ */
+export default function ReyDelCano({ onBack }: { onBack: () => void }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const auth = useOptionalAuth(), client = auth?.client ?? null, member = !!auth?.user
+  const exit = useRef(onBack)
+  useEffect(() => { exit.current = onBack })
+  const game = () => frame.current?.contentWindow as GameWindow | null | undefined
+  const connect = () => {
+    const view = game(); if (!view) return
+    const bridge: Bridge | null = client ? {
+      rpc: async (name, args) => { const { data, error } = await (client as SupabaseClient).rpc(name, args); return { data, error } },
+      abre: liveRooms(client), socio: member,
+    } : null
+    // The game starts after its fonts load, later than the frame itself.
+    const leave = () => exit.current()
+    if (view.cano) view.cano.conecta(bridge, leave); else view.canoListo = () => view.cano?.conecta(bridge, leave)
+  }
+  const loaded = useRef(false)
+  useEffect(() => { if (loaded.current) connect() }, [client, member]) // the session can arrive later than the game
+  useBackStep(true, () => { if (!game()?.cano?.atras()) onBack() })
+  useEffect(() => {
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = overflow }
+  }, [])
+  return <div className="cano-game">
+    <iframe ref={frame} src="/arcade/rey-del-cano/index.html" title="Rey del Caño" allow="fullscreen; clipboard-write; web-share; autoplay" onLoad={() => { loaded.current = true; connect(); frame.current?.contentWindow?.focus() }} />
+  </div>
+}

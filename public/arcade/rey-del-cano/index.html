@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Rey del Caño</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="letra/letra.css">
+<link rel="stylesheet" href="estilo.css">
+</head><body>
+<canvas id="cv" aria-label="Cancha de juego"></canvas>
+<div id="carga"><b>Rey del Caño</b><span>Pintando la cancha</span></div>
+
+<main id="menu" hidden>
+  <h1>Rey del Caño</h1>
+  <section class="panel" id="mPanel"></section>
+</main>
+
+<main id="editor" hidden><section class="panel" id="ePanel"></section></main>
+
+<div id="hud" hidden>
+  <div id="marca"><span id="mA"></span><b id="gA">0</b><i id="reloj">2:30</i><b id="gB">0</b><span id="mB"></span></div>
+  <button id="pausaB" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+  <div id="flow"><div id="flowB"></div><span id="flowT">Flow</span></div>
+  <div id="puntos">0</div>
+  <div id="anuncio" aria-live="polite"></div><div id="consejo"></div>
+  <div id="zona"></div><div id="palanca"><i></i></div>
+  <div id="regla"></div><div id="repe" hidden><b>Repetición</b><span>Toca para seguir</span></div>
+  <div id="botones"><button id="bH"></button><button id="bT"></button><button id="bP"></button><button id="bR"></button></div>
+</div>
+
+<div id="capa" hidden><section class="panel" id="caja"></section></div>
+<script>setTimeout(() => { const s = document.querySelector('#carga span'); if (s) s.textContent = 'Está tardando más de lo normal. Si no arranca, vuelve a abrir la página.'; }, 8000);</script>
+<script src="three.min.js"></script>
+<script src="datos.js"></script><script src="colectivo.js"></script><script src="historia.js"></script><script src="partido.js"></script><script src="red.js"></script><script src="liga.js"></script>
+<script>if (!window.THREE) document.querySelector('#carga span').textContent = 'No se ha podido cargar el motor 3D. Revisa la conexión y vuelve a abrir la página.';</script>
+<script src="personajes.js"></script><script src="escena.js"></script><script src="sonido.js"></script><script src="editor.js"></script><script src="app.js"></script>
+</body></html>

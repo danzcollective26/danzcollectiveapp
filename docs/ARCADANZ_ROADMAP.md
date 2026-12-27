@@ -383,3 +383,7 @@ Desde el 27/12 (BU02, pendiente de aprobar) tiene modo CARRERA: 12 niveles que s
 ## Groove — VINYL CUT en 3D (G34), 24/12
 
 Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escena, audio y pantalla). El anterior queda como ARCADE RETRO. Pendiente de aprobar en móvil real.
+
+## Rey del Caño, 27/12
+
+Fútbol callejero cuatro contra cuatro en 3D: historia con los doce, equipo propio, carrera, copa, reto diario y liga por jornadas con partidos en directo. En pruebas desde la biblioteca y `/test`. Pendiente: probarlo en dos móviles, aprobar la portada, torneo mensual con equipos de fuera y dos jugadores en la misma pantalla.

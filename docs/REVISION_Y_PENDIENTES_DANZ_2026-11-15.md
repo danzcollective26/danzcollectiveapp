@@ -1848,3 +1848,11 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Corregido:** en esta rama, sin publicar, DANZ Idle Studio no abría desde el cambio del objetivo; ahora hay una prueba que lo abre.
 - **Sin tocar:** portadas, reglas, récords, controles y direcciones de cada juego. Los juegos de otras ramas (LA MALETA, OPERACIÓN BAFLE, EL LOCAL, HOTEL DANZ) lo aplican en su PR.
 - **Límite:** el atrás se ha probado con el historial del navegador, no con un teléfono Android real. En Idle Studio el atrás funciona como antes.
+
+## Rey del Caño: fútbol callejero y liga dentro de la app (27/12/2026)
+
+- **Petición:** juego estilo fútbol callejero con equipos propios, historia con los doce y una liga por jornadas entre los chavales; datos «en un apartado propio de la app del colectivo» y el juego dentro de este repositorio.
+- **Antes:** no existía en la app. **Ahora (rama `claude/rey-del-cano`, sin publicar):** entrada en la biblioteca y en `/test`; juego completo en `public/arcade/rey-del-cano/`, abierto en un marco del mismo origen por `src/arcade/cano/`. Guarda el progreso en el navegador y no da DANZPOINTS.
+- **Liga:** cada cruce tiene ida y vuelta contra el equipo del otro movido por la máquina (3 puntos cada una) y un directo entre los dos (6 puntos). Fecha acordada, un aplazamiento por cabeza, 3-0 a quien no se presente. Se entra con apodo y PIN, sin correo ni nombre real. Quien administra (código de verificación) acepta equipos, empieza la liga y decide los resultados que no coincidan.
+- **Datos:** esquema `cano`, aparte, sin tocar ninguna tabla existente. Migración `20261227190000_rey_del_cano_liga.sql`; la vuelta atrás está al final del archivo. Todo pasa por funciones `cano_*`; las tablas no se leen desde fuera.
+- **Pruebas:** reglas en PostgreSQL local, partido en directo entre dos páginas con retraso, mensajes perdidos y recargas, y apertura, liga y atrás en la app. **Falta:** móviles físicos, dos teléfonos en redes distintas y aprobación de la portada (hecha con el propio juego).
