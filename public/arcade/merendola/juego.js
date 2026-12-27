@@ -12,6 +12,8 @@ const LEVEL = { facil: { n: 'Fácil', beat: .15, err: .17, wait: 1.1, dmg: .6 },
 // ---------- Escena ----------
 const ren = new T3.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
 let quality = Math.min(devicePixelRatio || 1, 1.75);
+// Sin tarjeta gráfica (o con el navegador dibujando por software) cada fotograma tarda muchísimo: modo ligero
+const SINGPU = (() => { try { const gl = ren.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { return false; } })();
 ren.setPixelRatio(quality); ren.shadowMap.enabled = true; ren.shadowMap.type = T3.PCFShadowMap;
 const scene = new T3.Scene(), cam = new T3.PerspectiveCamera(60, 1, .3, 420);
 scene.add(new T3.HemisphereLight('#ffffff', '#f3dcc0', .46));
@@ -558,7 +560,7 @@ function finish(ok, por) {
 }
 function pause() { if (state !== 'play') return; if (!enRed() || document.hidden) state = 'pause'; inp.fire = false; screen('pause'); if (engG) engG.gain.value = 0; if (document.pointerLockElement) document.exitPointerLock(); $('how').textContent = (mis ? meta(mis) + '. ' + (mis.mod ? LOCO[mis.mod] + ' ' : '') : '') + (touch ? 'Izquierda: conducir. Derecha: arrastra para apuntar y pulsa la mira roja para disparar. Pulsa justo cuando el aro se cierra sobre la mira y pegas un 25 % más; cuatro seguidos adelantan tu especial. Para el tanque sobre el plato de un rival caído y baila: 3 puntos y vida. La estrella es tu especial. Por detrás haces más daño, y la lechuga te esconde.' : 'WASD para conducir, ratón para apuntar, clic para disparar y E para el especial. Dispara justo cuando el aro se cierra sobre la mira y pegas un 25 % más. Para sobre el plato de un rival caído y baila: 3 puntos y vida. Por detrás haces más daño, y la lechuga te esconde.'); }
 const resume = () => { state = 'play'; screen('play'); $('hud').hidden = false; last = performance.now(); if (!touch) grab(); };
-let gfx = mem.get('gfx', 'auto'); const GFX = { auto: 'automático', fluido: 'fluido', bonito: 'bonito' }; function setGfx() { $('gfx').textContent = 'Gráficos: ' + GFX[gfx]; quality = Math.min(devicePixelRatio || 1, gfx === 'fluido' ? 1 : 1.75); sun.castShadow = gfx !== 'fluido'; ren.setPixelRatio(quality); size(); } if (!GFX[gfx]) gfx = 'auto'; setGfx(); $('gfx').onclick = () => { const k = Object.keys(GFX); gfx = k[(k.indexOf(gfx) + 1) % 3]; mem.set('gfx', gfx); setGfx(); };
+let gfx = mem.get('gfx', 'auto'); const GFX = { auto: 'automático', fluido: 'fluido', bonito: 'bonito' }; function setGfx() { $('gfx').textContent = 'Gráficos: ' + GFX[gfx]; const pobre = SINGPU && gfx === 'auto'; quality = pobre ? .5 : Math.min(devicePixelRatio || 1, gfx === 'fluido' ? 1 : 1.75); sun.castShadow = gfx !== 'fluido' && !pobre; ren.setPixelRatio(quality); size(); } if (!GFX[gfx]) gfx = 'auto'; setGfx(); $('gfx').onclick = () => { const k = Object.keys(GFX); gfx = k[(k.indexOf(gfx) + 1) % 3]; mem.set('gfx', gfx); setGfx(); };
 const sndText = () => $('snd').textContent = mute ? 'Poner sonido' : 'Quitar sonido'; sndText();
 $('ec').onclick = () => comparte($('ec')); $('ea').onclick = () => start(mis); $('en2').onclick = () => destino(true); $('em').onclick = () => destino(false); $('quit').onclick = () => { if (mis && mis.tipo === 'red') { RED.abandona(); clear(); me = null; mis = null; sala(); } else menu(); }; $('bp').onclick = pause; $('res').onclick = resume; $('snd').onclick = () => { mute = !mute; mem.set('mute', mute); if (out) out.gain.value = mute ? 0 : .5; sndText(); };
 $('fs').onclick = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch { $('fs').textContent = 'No disponible aquí'; } };
@@ -587,11 +589,18 @@ addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') in
 function move() { inp.x = has('KeyD') - has('KeyA'); inp.y = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'); }
 
 // ---------- Bucle ----------
-let last = performance.now(), slow = 0, frames = 0;
+let last = performance.now(), slow = 0, frames = 0, pesado = SINGPU;
 function frame(t) {
-  requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = clamp(raw, .001, .05); last = t; draw(dt);
-  // En automático, baja la calidad si el móvil va justo
-  if (gfx === 'auto' && state === 'play' && raw < .3) { slow += raw; if (++frames === 90) { if (slow / 90 > .024) { if (quality > .8) { quality = Math.max(.8, quality * .78); ren.setPixelRatio(quality); size(); } else if (sun.castShadow) sun.castShadow = false; } slow = frames = 0; } }
+  requestAnimationFrame(frame); const raw = (t - last) / 1000;
+  // Si dibujar cuesta mucho, en los menús se dibuja solo dos veces por segundo para que los botones respondan
+  if (pesado && gfx === 'auto' && state !== 'play' && raw < .5) return;
+  const dt = clamp(raw, .001, .05); last = t; draw(dt);
+  // En automático, baja la calidad si el móvil va justo. Los parones sueltos (cambiar de app) no cuentan
+  if (gfx !== 'auto' || state !== 'play' || raw > 2) return;
+  slow += raw;
+  if (++frames < 90 && slow < 6) return;
+  const media = slow / frames, suelo = media > .1 ? .5 : .8; slow = frames = 0; pesado = SINGPU || media > .1;
+  if (media > .024) { if (quality > suelo) { quality = Math.max(suelo, quality * .78); ren.setPixelRatio(quality); size(); } else if (sun.castShadow) sun.castShadow = false; }
 }
 let tickN = 0; ren.shadowMap.autoUpdate = false;
 function draw(dt) {

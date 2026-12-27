@@ -29,6 +29,7 @@ async function open(page: Page) {
 }
 
 test('Merendola opens from the library and returns to it', async ({ page }) => {
+  test.setTimeout(90_000)
   const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)))
   await quiet(page); await page.goto('/?seccion=arcade')
   await page.locator('.arcade-choice').filter({ hasText: 'Merendola Blindada' }).click()
@@ -42,6 +43,7 @@ test('Merendola opens from the library and returns to it', async ({ page }) => {
 })
 
 test('a DANZPORTER head can drive the tank, and phone Back goes one step at a time', async ({ page }) => {
+  test.setTimeout(90_000)
   await quiet(page); await page.goto('/?seccion=arcade')
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64; canvas.getContext('2d')!.fillRect(16, 8, 32, 48)
@@ -62,7 +64,7 @@ test('a DANZPORTER head can drive the tank, and phone Back goes one step at a ti
   await page.goBack(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })
 
-test('two phones meet with a code, play live, and quitting gives the duel to the other', async ({ page, context }) => {
+test('two phones meet with a code, play live, and quitting gives the duel to the other', async ({ page, context, hasTouch }) => {
   test.setTimeout(180_000)
   await relay(context); const rival = await context.newPage(); await open(page); await open(rival)
   for (const p of [page, rival]) { await game(p).locator('#tomodes').click(); await game(p).locator('#mk button', { hasText: 'En directo' }).click(); await game(p).locator('#mgo').click() }
@@ -72,7 +74,10 @@ test('two phones meet with a code, play live, and quitting gives the duel to the
   await expect(game(page).locator('#sbox')).toContainText('¡Estáis todos!', { timeout: 20_000 })
   await game(page).getByRole('button', { name: 'Empezar' }).click()
   for (const p of [page, rival]) await expect(game(p).locator('#hud')).toBeVisible({ timeout: 20_000 })
-  await rival.bringToFront(); await game(rival).locator('#bp').click(); await game(rival).locator('#quit').click()
+  await rival.bringToFront()
+  // With a mouse the game captures the pointer, so its pause key is the way out; touch screens use the button.
+  if (hasTouch) await game(rival).locator('#bp').click(); else await rival.keyboard.press('p')
+  await game(rival).locator('#quit').click()
   await expect(game(rival).locator('#sala')).toBeVisible()
   await page.bringToFront(); await expect(game(page).locator('#et')).toHaveText('¡Has ganado!', { timeout: 30_000 })
 })
