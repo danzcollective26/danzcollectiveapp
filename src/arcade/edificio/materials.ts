@@ -7,7 +7,7 @@ import type { Mood } from './bake.ts'
 import { LIGHT_MAX, SPOTS } from './bake.ts'
 import { rgb, type Sculpt } from './sculpt.ts'
 
-const LAMPS = 5
+export const LAMPS = 5
 export type RoomUniforms = Record<'uOrigin' | 'uLampPos' | 'uLampColor' | 'uParty' | 'uSpotPos' | 'uDim' | 'uBeat' | 'uSky' | 'uGround' | 'uFlash' | 'uHaze', THREE.IUniform>
 /** Values shared by every room. */
 export const shared = { uBeat: { value: 0 }, uHaze: { value: new THREE.Color('#2a1f4a') } }
@@ -29,7 +29,7 @@ export function setMood(u: RoomUniforms, mood: Mood) {
 /** Film curve and screen encoding, the same for every surface and halo. */
 export const TONE = /* glsl */`
 vec3 tone(vec3 c){ c *= .92; c = c * (2.35 * c + .07) / (c * (2.2 * c + .62) + .16); return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }`
-const VERTEX = /* glsl */`
+export const VERTEX = /* glsl */`
 attribute vec3 albedo; attribute vec4 finish;
 #ifdef BAKED
 attribute vec4 light; attribute vec3 party; varying vec3 vParty; varying vec3 vLight;

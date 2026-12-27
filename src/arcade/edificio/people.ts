@@ -9,7 +9,11 @@ import { dice, Sculpt } from './sculpt.ts'
 type Bone = 'body' | 'head' | 'armL' | 'armR' | 'legL' | 'legR'
 export type Person = { root: THREE.Group; hip: THREE.Group; bone: Record<Bone, THREE.Object3D>; act: Act; x: number; z: number; y: number; ry: number; seed: number; hop: number; load?: THREE.Object3D; meshes: THREE.Mesh[] }
 
-export function createPeople(keep: <T extends { dispose(): void }>(o: T) => T) {
+/** Proportions of a grown-up instead of a toy: smaller head, longer legs. Used by EL LOCAL. */
+const TALL: Record<Piece, { at: readonly [number, number, number]; size: readonly [number, number, number] }> = {
+  body: { at: [0, 0.5, 0], size: [0.98, 1.16, 0.92] }, head: { at: [0, 0.965, 0], size: [0.74, 0.76, 0.74] }, armL: { at: [0.2, 0.9, 0], size: [0.9, 1.26, 0.9] }, armR: { at: [-0.2, 0.9, 0], size: [0.9, 1.26, 0.9] }, legL: { at: [0.092, 0.53, 0], size: [0.95, 1.66, 0.95] }, legR: { at: [-0.092, 0.53, 0], size: [0.95, 1.66, 0.95] },
+}
+export function createPeople(keep: <T extends { dispose(): void }>(o: T) => T, tall = false) {
   const figures = new Map<CastId, Record<Piece, THREE.BufferGeometry>>()
   const figureOf = (id: CastId) => { let g = figures.get(id); if (!g) { g = Object.fromEntries(Object.entries(sculptFigure(id)).map(([k, s]) => [k, keep(looseGeometry(s))])) as Record<Piece, THREE.BufferGeometry>; figures.set(id, g) } return g }
   const shape = (make: (s: Sculpt) => void) => { const s = new Sculpt(); make(s); return keep(looseGeometry(s)) }
@@ -18,11 +22,11 @@ export function createPeople(keep: <T extends { dispose(): void }>(o: T) => T) {
   const blob = keep(new THREE.MeshBasicMaterial({ map: blobTexture, transparent: true, depthWrite: false })), disc = keep(new THREE.PlaneGeometry(1, 1)); disc.rotateX(-Math.PI / 2)
   const roll = dice(77)
 
-  function person(parent: THREE.Object3D, material: THREE.Material, id: CastId, at: { x: number; y?: number; z: number; ry?: number; act: Act }): Person {
+  function person(parent: THREE.Object3D, material: THREE.Material, id: CastId, at: { x: number; y?: number; z: number; ry?: number; act: Act }, edge?: THREE.Material): Person {
     const g = figureOf(id), root = new THREE.Group(), hip = new THREE.Group(), bone = {} as Record<Bone, THREE.Object3D>, meshes: THREE.Mesh[] = []
-    for (const k of Object.keys(g) as Piece[]) { const m = new THREE.Mesh(g[k], material); m.position.set(...JOINT[k]); (k.startsWith('leg') ? root : hip).add(m); bone[k] = m; meshes.push(m) }
+    for (const k of Object.keys(g) as Piece[]) { const m = new THREE.Mesh(g[k], material); if (tall) { m.position.set(...TALL[k].at); m.scale.set(...TALL[k].size) } else m.position.set(...JOINT[k]); if (edge) m.add(new THREE.Mesh(g[k], edge)); (k.startsWith('leg') ? root : hip).add(m); bone[k] = m; meshes.push(m) }
     const shadow = new THREE.Mesh(disc, blob); shadow.scale.set(0.72, 1, 0.6); shadow.position.y = 0.024; shadow.renderOrder = 1
-    root.add(hip, shadow); root.scale.setScalar(sizeOf(id) * 1.12); root.position.set(at.x, at.y ?? 0, at.z); root.rotation.y = at.ry ?? 0; parent.add(root)
+    root.add(hip, shadow); root.scale.setScalar(sizeOf(id) * (tall ? 1 : 1.12)); root.position.set(at.x, at.y ?? 0, at.z); root.rotation.y = at.ry ?? 0; parent.add(root)
     const p: Person = { root, hip, bone, act: at.act, x: at.x, z: at.z, y: at.y ?? 0, ry: at.ry ?? 0, seed: roll() * 9, hop: 0, meshes }
     if (at.act === 'carry') { p.load = new THREE.Mesh(boxShape, material); p.load.position.set(0, 0.36, 0.3); hip.add(p.load) }
     return p

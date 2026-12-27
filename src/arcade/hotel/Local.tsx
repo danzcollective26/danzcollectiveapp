@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { BuildingAudio } from '../edificio/audio.ts'
+import { Board, Coin, Sleeve, type Tab } from './Board.tsx'
 import { drawBubbles, type Note } from './bubbles.ts'
 import {
-  boxTime, carryOf, createLocal, DROP_SECONDS, giftCost, GIFT_TOP, GOALS, goalOf, nextPlace, parse, priceAt, rowsOf, SAVE_KEY, serialize, short, staffCost, staffTime, startDrop, stationCost, step,
-  upgradeMe, upgradeStaff, upgradeStation, type Gift, type Local as Game,
+  boxTime, carryOf, createLocal, DROP_SECONDS, giftCost, GIFT_TOP, GOALS, goalOf, nextPlace, parse, payAt, rowsOf, SAVE_KEY, serialize, short, staffCost, staffTime, startDrop, stationCost, step,
+  buyDecor, cityOf, goOnTour, handOrder, orderShare, ORDERS_FROM, prizeReady, takePrize, upgradeMe, upgradeStaff, upgradeStation, type Gift, type Local as Game,
 } from './engine.ts'
 import { CENTER, FIRST, openPadOf, padOf, PLACES, ROW, slotsAt, stageAt, TOP_LEVEL } from './local.ts'
+import { DISCS, HAPPENS, LEON, PRIZES, VIPS, type DecorId } from './more.ts'
 import { createScene, type Scene } from './scene.ts'
 import '../edificio/edificio.css'
 import './local.css'
@@ -14,16 +16,15 @@ import './local.css'
  * IDLE STUDIO · EL LOCAL. The idle turned into a hotel-type game on one floor: the player walks, serves,
  * carries and collects, and spends it on stations and on the people who work at them. Own save, no DANZPOINTS.
  */
-type Panel = 'me' | 'reset' | null
-type Hud = { loops: number; rating: number; hype: number; drop: number; goal: { index: number; text: string; share: number; reward: number } | null; rooms: { level: number; staff: number; station: number; hire: number }[]; me: Record<Gift, number>; opening: number; next: number | null }
+type Panel = 'me' | 'reset' | 'board' | null
+type Hud = { loops: number; rating: number; hype: number; drop: number; goal: { index: number; text: string; share: number; reward: number } | null; rooms: { level: number; staff: number; station: number; hire: number }[]; me: Record<Gift, number>; opening: number; next: number | null; board: number; event: string | null; city: number }
 const load = () => { try { return parse(localStorage.getItem(SAVE_KEY)) } catch { return null } }
 const save = (g: Game) => { try { localStorage.setItem(SAVE_KEY, serialize(g)) } catch { /* Private mode: the game goes on without saving. */ } }
-const hudOf = (g: Game): Hud => { const goal = goalOf(g); return { loops: g.loops, rating: g.rating, hype: g.hype, drop: g.drop, goal: goal && { index: g.goal, text: goal.text, share: Math.min(1, goal.share(g)), reward: goal.reward }, rooms: g.rooms.map((r, i) => ({ level: r.level, staff: r.staff, station: r.level && r.level < TOP_LEVEL ? stationCost(g, i) : Infinity, hire: r.level && r.staff < TOP_LEVEL ? staffCost(g, i) : Infinity })), me: { legs: g.me.legs, arms: g.me.arms, magnet: g.me.magnet }, opening: g.opening, next: nextPlace(g) } }
+const hudOf = (g: Game): Hud => { const goal = goalOf(g); return { loops: g.loops, rating: g.rating, hype: g.hype, drop: g.drop, goal: goal && { index: g.goal, text: goal.text, share: Math.min(1, goal.share(g)), reward: goal.reward }, rooms: g.rooms.map((r, i) => ({ level: r.level, staff: r.staff, station: r.level && r.level < TOP_LEVEL ? stationCost(g, i) : Infinity, hire: r.level && r.staff < TOP_LEVEL ? staffCost(g, i) : Infinity })), me: { legs: g.me.legs, arms: g.me.arms, magnet: g.me.magnet }, opening: g.opening, next: nextPlace(g), board: g.goal < ORDERS_FROM ? -1 : g.orders.filter(o => orderShare(g, o) >= 1).length + PRIZES.filter((_, k) => prizeReady(g, k)).length, event: g.event ? g.event.kind === 'leon' && g.event.started ? `Atiende tú a ${LEON.clients} clientes en ${LEON.seconds} s` : HAPPENS[g.event.kind].title : null, city: g.city } }
 const GIFTS: { id: Gift; name: string; line: (n: number) => string }[] = [
   { id: 'legs', name: 'Piernas', line: () => 'Andas más rápido' }, { id: 'arms', name: 'Brazos', line: n => `Llevas ${2 + n} cajas a la vez` }, { id: 'magnet', name: 'Imán', line: () => 'Coges el dinero desde más lejos' },
 ]
 const seconds = (n: number) => n.toFixed(1).replace('.', ',')
-const Coin = () => <i className="ed-coin" aria-hidden="true" />
 const Up = () => <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 1 11 6.5H8V11H4V6.5H1z" fill="currentColor" /></svg>
 const Speaker = ({ on }: { on: boolean }) => <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 9.5v5H7l5 4v-13l-5 4z" fill="currentColor" />{on ? <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.3a8 8 0 0 1 0 11.4" /> : <path d="m16 9.5 5 5m0-5-5 5" />}</svg>
 const KEYS: Record<string, [number, number]> = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }
@@ -35,7 +36,9 @@ export default function Local({ onExit }: { onExit: () => void }) {
   const [hud, setHud] = useState(() => hudOf(first)), [ready, setReady] = useState(false), [failed, setFailed] = useState(false), [open, setOpen] = useState<number | null>(null), [panel, setPanel] = useState<Panel>(null), [sound, setSound] = useState(false), [banner, setBanner] = useState<{ id: number; title: string; line: string } | null>(null)
   const refresh = useCallback(() => setHud(hudOf(game.current)), [])
   const announce = useCallback((title: string, line: string) => { const id = ++bannerId.current; setBanner({ id, title, line }); window.setTimeout(() => setBanner(now => now?.id === id ? null : now), 2600) }, [])
-  const note = useCallback((x: number, y: number, z: number, text: string, color = '#ffe08a', size = 24) => { notes.current.push({ x, y, z, t: 0, text, color, size }); if (notes.current.length > 14) notes.current.shift() }, [])
+  const note = useCallback((x: number, y: number, z: number, text: string, color = '#d9ff6b', size = 24) => { notes.current.push({ x, y, z, t: 0, text, color, size }); if (notes.current.length > 14) notes.current.shift() }, [])
+
+  const [disc, setDisc] = useState<string | null>(null), found = useCallback((id: string) => { setDisc(id); window.setTimeout(() => setDisc(now => now === id ? null : now), 3800) }, [])
 
   useEffect(() => {
     const el = host.current, ink = over.current?.getContext('2d'); if (!el || !ink) return
@@ -51,13 +54,19 @@ export default function Local({ onExit }: { onExit: () => void }) {
       // The clock only runs with somebody looking: nothing happens while loading or away.
       for (let left = started ? Math.min(0.25, gone) : 0; left > 0.0001; left -= 0.05) {
         for (const e of step(g, input.current, Math.min(0.05, left))) {
-          if (e.type === 'cash') { view.fly(e.place, e.amount / priceAt(e.place, g.rooms[e.place].level)); note(g.me.x, 1.7, g.me.z, `+${short(e.amount)}`, '#ffe08a', e.amount > priceAt(e.place, g.rooms[e.place].level) * 6 ? 38 : 27); sounds.coin(); navigator.vibrate?.(12) }
-          else if (e.type === 'paid') { note(e.client.x, 1.6, e.client.z, e.client.vip ? `VIP +${short(e.amount)}` : e.tip ? `+${short(e.amount)} con propina` : `+${short(e.amount)}`, e.client.vip ? '#ffd24a' : '#8ff0a0', e.client.vip ? 30 : 18); view.cheer(e.place); if (e.client.vip) { view.party({ x: e.client.x, z: e.client.z }); sounds.milestone() } }
+          if (e.type === 'cash') { view.fly(e.place, e.amount / payAt(g, e.place)); note(g.me.x, 1.7, g.me.z, `+${short(e.amount)}`, '#d9ff6b', e.amount > payAt(g, e.place) * 6 ? 38 : 27); sounds.coin(); navigator.vibrate?.(12) }
+          else if (e.type === 'paid') { note(e.client.x, 1.6, e.client.z, e.client.vip ? `VIP +${short(e.amount)}` : e.tip ? `+${short(e.amount)} con propina` : `+${short(e.amount)}`, e.client.vip ? '#ffd24a' : '#f3f0e8', e.client.vip ? 30 : 18); view.cheer(e.place); if (e.client.vip) { view.party({ x: e.client.x, z: e.client.z }); sounds.milestone() } }
           else if (e.type === 'pick' || e.type === 'deliver') { sounds.tap(); navigator.vibrate?.(5) }
           else if (e.type === 'checkin') sounds.tap()
           else if (e.type === 'angry') note(e.client.x, 1.4, e.client.z, 'Se ha ido', '#ff8a96', 20)
           else if (e.type === 'awake') { const at = padOf(e.place); note(at.x, 1.8, at.z, `¡Arriba, ${PLACES[e.place].worker}!`, '#bfe3ff', 20); view.cheer(e.place) }
-          else if (e.type === 'vip') { announce('¡Llega un VIP!', `Va a ${PLACES[e.client.place].name} y solo se fía de ti`); sounds.milestone() }
+          else if (e.type === 'vip') { announce(`¡${VIPS[e.client.id % VIPS.length]}!`, `Un VIP va a ${PLACES[e.client.place].name} y solo se fía de ti`); sounds.milestone() }
+          else if (e.type === 'happen') { announce(HAPPENS[e.kind].title, e.text); if (e.kind === 'apagon') sounds.thud(); else sounds.milestone(); navigator.vibrate?.(30) }
+          else if (e.type === 'missed') note(g.me.x, 2.1, g.me.z, e.text, '#ff8a96', 18)
+          else if (e.type === 'short') note(g.me.x, 2.1, g.me.z, 'Alpi: «Sin Loops no hay amistad»', '#ff8a96', 18)
+          else if (e.type === 'solved') {
+            const text = { rata: '¡Cazada!', apagon: 'Hay luz', baul: '¡Ronda de Baul!', paquete: 'Paquete abierto', leon: 'Era posible', alpi: 'Todo lleno. No preguntes', cola: '' }[e.kind]; note(e.at.x, 1.9, e.at.z, e.amount ? `${text} +${short(e.amount)}` : text, '#d9ff6b', 28); view.party(e.at, 40); sounds.buy(); if (e.disc) found(e.disc)
+          }
           else if (e.type === 'open') { announce(`¡${PLACES[e.place].name} abierto!`, 'Nuevos clientes y un sonido más en la mezcla'); sounds.thud(); view.party(openPadOf(e.place), 90); navigator.vibrate?.(45) }
           else if (e.type === 'goal') { if (e.reward) note(g.me.x, 2.3, g.me.z, `Hecho +${short(e.reward)}`, '#d9ff6b', 28); sounds.buy(); view.party(g.me, 16); if (e.index === GOALS.length - 1) announce('Local legendario', 'No queda nada por mejorar. Ahora, a disfrutarlo') }
         }
@@ -78,7 +87,7 @@ export default function Local({ onExit }: { onExit: () => void }) {
     const visibility = () => { cancelAnimationFrame(frame); if (document.hidden) { still(); save(game.current); if (sounds.on) { sounds.stop(); setSound(false) } } else { last = performance.now(); frame = requestAnimationFrame(loop) } }, leave = () => save(game.current)
     window.addEventListener('keydown', keys); window.addEventListener('keyup', keys); window.addEventListener('blur', still); document.addEventListener('visibilitychange', visibility); window.addEventListener('pagehide', leave)
     return () => { live = false; cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('keydown', keys); window.removeEventListener('keyup', keys); window.removeEventListener('blur', still); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('pagehide', leave); leave(); view.dispose(); sounds.dispose(); scene.current = null }
-  }, [announce, note, refresh])
+  }, [announce, found, note, refresh])
 
   /* A thumb anywhere on the place becomes the stick. */
   const thumb = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -98,11 +107,16 @@ export default function Local({ onExit }: { onExit: () => void }) {
   const doStaff = (i: number) => { const g = game.current, isNew = !g.rooms[i].staff; if (!upgradeStaff(g, i)) return; bought(i); if (isNew) { audio.current?.milestone(); announce(`¡${PLACES[i].worker} se une!`, `Ahora ${PLACES[i].job}`) } }
   const doGift = (k: Gift) => { if (upgradeMe(game.current, k)) bought(null) }
   const doDrop = () => { if (!startDrop(game.current)) return; audio.current?.riser(); scene.current?.party(undefined, 120); announce('¡DROP!', `Todos cobran el triple ${DROP_SECONDS} segundos`); navigator.vibrate?.([30, 40, 80]); refresh() }
+  const [tab, setTab] = useState<Tab>('orders')
+  const doOrder = (k: number) => { const got = handOrder(game.current, k); if (!got) return; if (got.disc) { found(got.disc); audio.current?.milestone() } bought(null) }
+  const doPrize = (k: number) => { if (takePrize(game.current, k)) bought(null) }
+  const doDecor = (id: DecorId) => { if (buyDecor(game.current, id)) { bought(null); audio.current?.milestone() } }
+  const doTour = () => { if (!goOnTour(game.current)) return; const city = cityOf(game.current); audio.current?.riser(); setPanel(null); setOpen(null); bought(null); announce(`¡Hola, ${city.name}!`, city.line) }
   const doReset = () => { game.current = createLocal(1 + Math.floor(Math.random() * 1e6)); save(game.current); setPanel(null); setOpen(null); refresh() }
   const toggleSound = () => { const a = audio.current; if (!a) return; if (a.on) a.stop(); else a.start(); setSound(a.on) }
 
   const place = open !== null ? PLACES[open] : null, room = open !== null ? hud.rooms[open] : null, full = hud.hype >= 100, gift = GIFTS.some(k => hud.me[k.id] < GIFT_TOP && giftCost(game.current, k.id) <= hud.loops), next = hud.next !== null ? PLACES[hud.next] : null
-  const stationLine = open === null || !room ? '' : open === 0 ? 'Llega gente más a menudo' : open === 1 ? `Una caja cada ${seconds(boxTime(room.level))} s → ${seconds(boxTime(room.level + 1))} s` : slotsAt(room.level + 1) > slotsAt(room.level) ? `Cabe un cliente más y pagan ${short(priceAt(open, room.level + 1))}` : `Cada cliente paga ${short(priceAt(open, room.level))} → ${short(priceAt(open, room.level + 1))}`
+  const stationLine = open === null || !room ? '' : open === 0 ? 'Llega gente más a menudo' : open === 1 ? `Una caja cada ${seconds(boxTime(room.level))} s → ${seconds(boxTime(room.level + 1))} s` : slotsAt(room.level + 1) > slotsAt(room.level) ? `Cabe un cliente más y pagan ${short(payAt(game.current, open, room.level + 1))}` : `Cada cliente paga ${short(payAt(game.current, open, room.level))} → ${short(payAt(game.current, open, room.level + 1))}`
   const extra = room && place ? [3, 6, 10].findIndex(n => room.level < n) : -1
 
   return <div className="ed-root lo-root" onContextMenu={e => e.preventDefault()}>
@@ -119,9 +133,12 @@ export default function Local({ onExit }: { onExit: () => void }) {
       <button type="button" className="ed-round" onClick={onExit} aria-label="Salir del juego">←</button>
       <div className="ed-money"><strong aria-label={`${short(hud.loops)} Loops`}><Coin />{short(hud.loops)}</strong><small aria-label={`${hud.rating.toFixed(1).replace('.', ',')} estrellas de 5`} className="lo-stars" style={{ '--rate': hud.rating / 5 } as CSSProperties} /></div>
       <button type="button" className="ed-round" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? 'Quitar música' : 'Poner música'}><Speaker on={sound} /></button>
+      {hud.event && <div className="lo-event">{hud.event}</div>}
       {hud.goal && <div className="ed-goal" role="status"><span>{hud.goal.text}</span>{hud.goal.reward > 0 && <b><Coin />{short(hud.goal.reward)}</b>}<i style={{ transform: `scaleX(${hud.goal.share})` }} /></div>}
     </header>
     {banner && <div key={banner.id} className="ed-banner" role="status"><strong>{banner.title}</strong><span>{banner.line}</span></div>}
+
+    {disc && <div className="lo-found" role="status"><Sleeve disc={DISCS.find(d => d.id === disc)!} /><div><span>Disco nuevo</span><strong>{DISCS.find(d => d.id === disc)!.title}</strong><span>{DISCS.find(d => d.id === disc)!.by}</span></div></div>}
 
     {place && room && open !== null ? <section className="ed-sheet lo-sheet" style={{ '--tone': place.color } as CSSProperties} aria-label={place.name}>
       <button type="button" className="ed-close" onClick={() => setOpen(null)} aria-label="Cerrar">×</button>
@@ -130,13 +147,15 @@ export default function Local({ onExit }: { onExit: () => void }) {
         {room.level < TOP_LEVEL && <button type="button" className="ed-main" disabled={room.station > hud.loops} onClick={() => doStation(open)} aria-label={`Mejorar puesto por ${short(room.station)}`}><Coin />{short(room.station)}</button>}</div>
       <div className="lo-card"><div><h3>{place.worker} <em>{room.staff ? `nivel ${room.staff}` : 'sin contratar'}</em></h3><p>{!room.staff ? `Contratado, ${place.job} cuando no estás` : room.staff >= TOP_LEVEL ? 'Al máximo' : open === 1 ? `Va más rápido y lleva ${1 + Math.floor((room.staff + 1) / 2)}` : `Tarda ${seconds(staffTime(open, room.staff))} s → ${seconds(staffTime(open, room.staff + 1))} s y aguanta más`}</p>{room.staff > 0 && <small>Si se duerme, pásate a despertarle</small>}</div>
         {room.staff < TOP_LEVEL && <button type="button" className="ed-main" disabled={room.hire > hud.loops} onClick={() => doStaff(open)} aria-label={`${room.staff ? 'Mejorar' : 'Contratar'} a ${place.worker} por ${short(room.hire)}`}><Coin />{short(room.hire)}</button>}</div>
-    </section> : <nav className="ed-bar lo-bar" aria-label="Controles">
-      <button type="button" className={`ed-side${gift ? ' is-hot' : ''}`} onClick={() => setPanel('me')}><b>Tú</b><span>Mejorarte</span></button>
+    </section> : <nav className="ed-bar lo-bar" aria-label="Controles"><div className="lo-left">
+      {hud.board >= 0 && <button type="button" className={`ed-side${hud.board ? ' is-hot' : ''}`} onClick={() => setPanel('board')}><b>Tablón</b><span>{hud.board ? `${hud.board} por recoger` : 'Encargos y más'}</span></button>}
+      <button type="button" className={`ed-side${gift ? ' is-hot' : ''}`} onClick={() => setPanel('me')}><b>Tú</b><span>Mejorarte</span></button></div>
       <button type="button" className={`ed-drop${full ? ' is-full' : ''}`} style={{ '--fill': hud.drop > 0 ? hud.drop / DROP_SECONDS : hud.hype / 100 } as CSSProperties} disabled={!full || hud.drop > 0} onClick={doDrop} aria-label={full ? 'Soltar el DROP' : `DROP al ${Math.floor(hud.hype)} %`}><b>DROP</b><span>{hud.drop > 0 ? `${Math.ceil(hud.drop)} s` : full ? '¡Suéltalo!' : `${Math.floor(hud.hype)} %`}</span></button>
     </nav>}
 
-    {panel && <div className="ed-over" onClick={e => { if (e.target === e.currentTarget) setPanel(null) }}><section className="ed-panel lo-panel" role="dialog" aria-modal="true" aria-label={panel === 'me' ? 'Mejorarte' : 'Empezar de cero'}>
-      {panel === 'me' ? <><button type="button" className="ed-close" onClick={() => setPanel(null)} aria-label="Cerrar">×</button><h2>Tú</h2>
+    {panel && <div className="ed-over" onClick={e => { if (e.target === e.currentTarget) setPanel(null) }}><section className="ed-panel lo-panel" role="dialog" aria-modal="true" aria-label={panel === 'me' ? 'Mejorarte' : panel === 'board' ? 'Tablón' : 'Empezar de cero'}>
+      {panel === 'board' ? <><button type="button" className="ed-close" onClick={() => setPanel(null)} aria-label="Cerrar">×</button><Board g={game.current} tab={tab} onTab={setTab} onOrder={doOrder} onDecor={doDecor} onPrize={doPrize} onTour={doTour} /></>
+        : panel === 'me' ? <><button type="button" className="ed-close" onClick={() => setPanel(null)} aria-label="Cerrar">×</button><h2>Tú</h2>
         {GIFTS.map(k => { const n = hud.me[k.id], cost = giftCost(game.current, k.id); return <div key={k.id} className="lo-card"><div><h3>{k.name} <em>{n}/{GIFT_TOP}</em></h3><p>{n < GIFT_TOP ? k.line(n + 1) : k.id === 'arms' ? `Llevas ${carryOf(game.current.me)} cajas` : 'Al máximo'}</p></div>{n < GIFT_TOP && <button type="button" className="ed-main" disabled={cost > hud.loops} onClick={() => doGift(k.id)} aria-label={`Mejorar ${k.name.toLowerCase()} por ${short(cost)}`}><Coin />{short(cost)}</button>}</div> })}
         <button type="button" className="ed-link" onClick={() => setPanel('reset')}>Empezar de cero</button><small className="ed-note">Los Loops son del juego: sin valor real ni canje.</small></>
         : <><h2>¿Empezar de cero?</h2><p>Se borra este local. Los otros Idle Studio no se tocan.</p><button type="button" className="ed-main is-wide" onClick={() => setPanel(null)}>No, seguir</button><button type="button" className="ed-link" onClick={doReset}>Sí, borrar</button></>}

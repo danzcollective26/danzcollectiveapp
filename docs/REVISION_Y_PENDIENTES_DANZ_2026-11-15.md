@@ -1801,6 +1801,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 - **Petición:** «el juego se siente como si no tuvieras que hacer absolutamente nada (…) funcionaría bien si fuera al estilo de los juegos de hotel típicos, donde vas mejorando estaciones, vas mejorando personas que trabajan en las estaciones».
 - **Estado:** implementado en rama, sin fusionar. **Prioridad:** alta.
+- **Segunda petición (27/12, tras jugarlo):** «Esto mola, es la idea. Menos copia de esos juegos a nivel gráfico pero mola mucho la idea» y «Métele mucho más contenido». Hecho: estética de cartel impreso, 4 salas más, sucesos, encargos, discos, decoración, premios y gira.
 - **Cambio:** juego nuevo en una sola planta con personaje propio (`src/arcade/hotel/`). EL EDIFICIO y el Idle Studio actual no cambian.
 - **Pendiente de decidir por el propietario:** si EL LOCAL sustituye a EL EDIFICIO y al actual. Hasta entonces no entra en la biblioteca y no tiene portada.
 - **Sin comprobar:** fluidez y tacto en un teléfono real, escucha del sonido y dificultad con jugadores de verdad.

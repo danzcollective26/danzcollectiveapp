@@ -4,17 +4,21 @@ import { softwareGl } from '../edificio/software.ts'
 import type { Baked, Mood } from '../edificio/bake.ts'
 import { DOG_JOINT, sculptTaro, type DogPiece } from '../edificio/cast.ts'
 import type { CastId } from '../edificio/floors.ts'
-import { haloGeometry, haloMaterial, looseGeometry, roomUniforms, setMood, shared, surface, type RoomUniforms } from '../edificio/materials.ts'
+import { looseGeometry, roomUniforms, setMood, shared, type RoomUniforms } from '../edificio/materials.ts'
 import { createPeople, type Person } from '../edificio/people.ts'
 import { paintAtlas, type Atlas } from '../edificio/signs.ts'
-import { goalOf, isTired, nextPlace, priceAt, rowsOf, type Client, type Local } from './engine.ts'
+import { cityOf, goalOf, isTired, nextPlace, payAt, rowsOf, type Client, type Local } from './engine.ts'
+import { dot, edge, inkUniforms, printed, setInks, sticker, type InkUniforms } from './ink.ts'
 import { cashOf, CENTER, COUNT, FIRST, openPadOf, padOf, PLACES, ROW, stackOf, stageAt, type Point } from './local.ts'
+import { DECOR, type DecorId } from './more.ts'
+import { DECOR_SHAPE, mark, petals, rat, tape, token } from './props.ts'
+import { paintStencils } from './stencil.ts'
 import { CREW, makePart, SIGNS, WIDE, type LocalPart } from './parts.ts'
 
 const NEON = ['#ff3f8e', '#4fd0ff', '#d2ff4a', '#a46bff', '#ffb83f'].map(c => new THREE.Color(c))
 const FOV = 26, TILT = 0.97
 const GUESTS: CastId[] = ['crowd0', 'crowd1', 'crowd2', 'crowd3', 'crowd4', 'crowd5', 'crowd6']
-type Part = { group: THREE.Group; uniforms: RoomUniforms; loose: THREE.ShaderMaterial; baked: THREE.ShaderMaterial; glow: THREE.ShaderMaterial; id: LocalPart; stage: number; wanted: string; ticket: number; meshes: THREE.Mesh[]; crew: (Person | undefined)[]; flash: number; ready: boolean; place: number }
+type Part = { group: THREE.Group; uniforms: RoomUniforms & InkUniforms; loose: THREE.ShaderMaterial; baked: THREE.ShaderMaterial; id: LocalPart; stage: number; wanted: string; ticket: number; meshes: THREE.Mesh[]; crew: (Person | undefined)[]; flash: number; ready: boolean; place: number }
 type Bundle = { from: THREE.Vector3; t: number; place: number }
 
 export type Scene = {
@@ -35,26 +39,26 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
   try { renderer = new THREE.WebGLRenderer({ antialias: !software, powerPreference: 'high-performance' }) } catch { return null }
   let ratio = software ? 0.5 : Math.min(2.25, window.devicePixelRatio || 1), slow = 0.016, frames = 0
   if (new URLSearchParams(location.search).has('nitido')) ratio = window.devicePixelRatio || 1
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(new THREE.Color().setRGB(0.1, 0.07, 0.21, THREE.LinearSRGBColorSpace))
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(new THREE.Color().setStyle('#121214', THREE.LinearSRGBColorSpace))
   Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block' }); host.append(renderer.domElement)
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 4, 80), trash = new Set<{ dispose(): void }>(), keep = <T extends { dispose(): void }>(o: T) => { trash.add(o); return o }
-  const { person, move, shape, boxShape, blob, disc } = createPeople(keep), haloPower = { value: 0.5 }
+  const { person, move, shape, boxShape, blob, disc } = createPeople(keep, true)
 
   /* ---------- pieces of the place ---------- */
   let atlas: Atlas | null = null
   const posters = keep(new THREE.MeshBasicMaterial({ transparent: true, color: '#efe6e6' })), tubes = keep(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }))
-  const parts = new Map<string, Part>()
+  const parts = new Map<string, Part>(); let paper = '#f3f0e8'
   const partAt = (key: string, x: number, z: number, place: number) => {
     let p = parts.get(key); if (p) return p
-    const uniforms = roomUniforms(), group = new THREE.Group(); group.position.set(x, 0, z); group.visible = false; scene.add(group); uniforms.uOrigin.value.copy(group.position)
-    p = { group, uniforms, loose: keep(surface(uniforms, false)), baked: keep(surface(uniforms, true)), glow: keep(haloMaterial(uniforms, haloPower)), id: 'suelo', stage: 0, wanted: '', ticket: 0, meshes: [], crew: [], flash: 0, ready: false, place }; parts.set(key, p); return p
+    const uniforms = { ...roomUniforms(), ...inkUniforms() }, group = new THREE.Group(); group.position.set(x, 0, z); group.visible = false; scene.add(group); uniforms.uOrigin.value.copy(group.position)
+    p = { group, uniforms, loose: keep(sticker(uniforms)), baked: keep(printed(uniforms)), id: 'suelo', stage: 0, wanted: '', ticket: 0, meshes: [], crew: [], flash: 0, ready: false, place }; parts.set(key, p); return p
   }
   const strip = (p: Part) => { p.meshes.splice(0).forEach(m => { m.removeFromParent(); m.geometry.dispose() }) }
-  function dress(p: Part, id: LocalPart, stage: number, { position, normal, albedo, finish, light, party, index, halos }: Baked, mood: Mood) {
+  function dress(p: Part, id: LocalPart, stage: number, { position, normal, albedo, finish, light, party, index }: Baked, mood: Mood) {
     const grown = p.ready && p.id === id && stage > p.stage, opened = p.ready && p.id === 'obra' && id !== 'obra'; strip(p); p.id = id; p.stage = stage
     const g = new THREE.BufferGeometry(), put = (name: string, a: THREE.TypedArray) => g.setAttribute(name, new THREE.BufferAttribute(a, 4, true))
     g.setAttribute('position', new THREE.BufferAttribute(position, 3)); put('normal', normal); put('albedo', albedo); put('finish', finish); put('light', light); put('party', party); g.setIndex(new THREE.BufferAttribute(index, 1)); setMood(p.uniforms, mood)
-    const glow = new THREE.Mesh(haloGeometry(halos), p.glow); glow.renderOrder = 5; glow.frustumCulled = false; p.meshes.push(new THREE.Mesh(g, p.baked), glow); p.group.add(...p.meshes)
+    setInks(p.uniforms, { ink: '#121214', tone: id === 'obra' ? '#3c3b40' : PLACES[p.place]?.color ?? '#57555a', paper }); p.meshes.push(new THREE.Mesh(g, p.baked)); p.group.add(...p.meshes)
     const place = PLACES[p.place]
     if (place && id !== 'obra') {
       for (const d of SIGNS[place.id] ?? []) if (atlas && (d.from ?? 0) <= stage) {
@@ -78,25 +82,41 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
   }
 
   /* ---------- whoever walks ---------- */
-  const air = roomUniforms(); setMood(air, { lamps: [{ p: [-3, 3.4, 1.5], color: '#ffd9a8', power: 6.5 }, { p: [3, 3.4, 1], color: '#ffd0a0', power: 6.5 }, { p: [0, 3.6, -4], color: '#ffc8e8', power: 5 }, { p: [0, 3.2, 4], color: '#ffe0b8', power: 5 }], sky: '#e6dcff', ground: '#a87a86', fill: 0.55 })
-  const skin = keep(surface(air, false)), world = new THREE.Group(); scene.add(world)
-  const me = person(world, skin, 'jefe', { x: 0, z: 0, act: 'stand' }), courier = person(world, skin, 'baul', { x: 0, z: 0, act: 'stand' }); me.root.scale.multiplyScalar(1.06)
+  const cut = { crew: keep(edge('#f3f0e8')), me: keep(edge('#d9ff6b', 0.05)), vip: keep(edge('#ffd24a', 0.045)) }
+  const air = { ...roomUniforms(), ...inkUniforms() }; setMood(air, { lamps: [{ p: [-3, 3.4, 1.5], color: '#ffd9a8', power: 6.5 }, { p: [3, 3.4, 1], color: '#ffd0a0', power: 6.5 }, { p: [0, 3.6, -4], color: '#ffc8e8', power: 5 }, { p: [0, 3.2, 4], color: '#ffe0b8', power: 5 }], sky: '#e6dcff', ground: '#a87a86', fill: 0.55 })
+  const skin = keep(sticker(air)), world = new THREE.Group(); scene.add(world)
+  const me = person(world, skin, 'jefe', { x: 0, z: 0, act: 'stand' }, cut.me), courier = person(world, skin, 'baul', { x: 0, z: 0, act: 'stand' }, cut.crew); me.root.scale.multiplyScalar(1.06)
   const guests = new Map<number, Person>()
   const taro = new THREE.Group(), bone = {} as Record<DogPiece, THREE.Mesh>, dog = sculptTaro(); world.add(taro)
-  for (const k of Object.keys(dog) as DogPiece[]) { const m = new THREE.Mesh(keep(looseGeometry(dog[k])), skin); m.position.set(...DOG_JOINT[k]); taro.add(m); bone[k] = m }
+  for (const k of Object.keys(dog) as DogPiece[]) { const m = new THREE.Mesh(keep(looseGeometry(dog[k])), skin); m.position.set(...DOG_JOINT[k]); m.add(new THREE.Mesh(m.geometry, cut.crew)); taro.add(m); bone[k] = m }
   const shadow = new THREE.Mesh(disc, blob); shadow.scale.set(0.6, 1, 0.85); shadow.position.y = 0.02; taro.add(shadow); taro.position.set(0.6, 0, 1.6)
 
-  /* ---------- boxes, money, circles and arrow ---------- */
+  /* ---------- boxes, money, marks and arrow ---------- */
   const many = (g: THREE.BufferGeometry, n: number) => { const m = new THREE.InstancedMesh(g, skin, n); m.frustumCulled = false; m.count = 0; world.add(m); return m }
-  const boxes = many(boxShape, 200), bill = shape(s => s.box('#4fc27a', 0.36, 0.1, 0.22, 0, 0, 0, { gloss: 0.15, r: 0.015 }).box('#fff6d8', 0.08, 0.105, 0.225, 0, -0.001, 0, { gloss: 0.1, r: 0.01 }).tube('#2f8f55', 0.05, 0.006, 0.11, 0.098, 0, { ghost: true }).tube('#2f8f55', 0.05, 0.006, -0.11, 0.098, 0, { ghost: true })), bills = many(bill, 240)
+  const boxes = many(boxShape, 200), bills = many(shape(token), 300)
   const flying: Bundle[] = []
-  const ringShape = shape(s => { s.ring('#ffffff', 0.62, 0.028, 0, 0.02, 0, { glow: 1, sides: 40 }); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; s.box('#ffffff', 0.2, 0.012, 0.045, Math.cos(a) * 0.44, 0.012, Math.sin(a) * 0.44, { glow: 1, r: 0, ry: -a }) } })
+  const ringShape = shape(mark)
   const padMaterial = (color: string) => keep(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false }))
-  const pads = PLACES.map((p, i) => { const m = new THREE.Mesh(ringShape, padMaterial(p.color)), at = padOf(i); m.position.set(at.x, 0.01, at.z); m.renderOrder = 1; world.add(m); return m })
+  const pads = PLACES.map((_, i) => { const m = new THREE.Mesh(ringShape, padMaterial('#d9ff6b')), at = padOf(i); m.position.set(at.x, 0.01, at.z); m.renderOrder = 1; world.add(m); return m })
   const openPad = new THREE.Mesh(ringShape, padMaterial('#d9ff6b')); openPad.renderOrder = 1; world.add(openPad)
-  const openFill = new THREE.Mesh(keep(new THREE.CircleGeometry(0.6, 40)), padMaterial('#d9ff6b')); openFill.rotation.x = -Math.PI / 2; openFill.renderOrder = 1; world.add(openFill)
+  const plate = keep(new THREE.PlaneGeometry(1.24, 1.24)), floors = pads.map((_, i) => { const m = new THREE.Mesh(plate, padMaterial('#121214')); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; m.position.set(padOf(i).x, 0.008, padOf(i).z); world.add(m); return m })
+  const openFill = new THREE.Mesh(plate, padMaterial('#d9ff6b')); openFill.rotation.x = -Math.PI / 2; openFill.renderOrder = 1; world.add(openFill)
   const needle = new THREE.Mesh(shape(s => { for (const k of [-1, 1]) s.box('#d9ff6b', 0.09, 0.02, 0.32, k * 0.085, 0.02, 0, { glow: 1, r: 0, ry: k * -0.75 }) }), skin); world.add(needle)
-  const barrier = new THREE.Mesh(shape(s => { for (const x of [-0.7, 0.7]) s.tube('#f0c667', 0.1, 0.03, x, 0, 0, { gloss: 0.8 }).rod('#f0c667', 0.025, [x, 0, 0], [x, 0.62, 0], { gloss: 0.8 }).ball('#f0c667', 0.045, x, 0.64, 0, { gloss: 0.8 }); s.cable('#d0203a', 0.028, [-0.7, 0.58, 0], [0.7, 0.58, 0], 0.17) }), skin); world.add(barrier)
+  const barrier = new THREE.Mesh(shape(tape), skin); world.add(barrier)
+
+  /* ---------- floor paint, scenery and things that happen ---------- */
+  let stencils: ReturnType<typeof paintStencils> | null = null
+  const painted = keep(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, color: '#f3f0e8', opacity: 0.82 })), marks: { m: THREE.Mesh; row: number; place: number }[] = []
+  const paintFloor = () => {
+    stencils = paintStencils(); painted.map = keep(stencils.texture); painted.needsUpdate = true
+    const put = (art: string, x: number, z: number, w: number, h: number, row: number, place = -1, turn = 0) => { const [u, v, uw, vh] = stencils!.at[art], q = keep(new THREE.PlaneGeometry(w, h)), uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u + uv.getX(i) * uw, v + uv.getY(i) * vh); const m = new THREE.Mesh(q, painted); m.rotation.set(-Math.PI / 2, 0, turn); m.position.set(x, 0.006, z); world.add(m); marks.push({ m, row, place }) }
+    PLACES.forEach((p, i) => { put(p.id, -p.side * 2.35, -p.row * ROW + 1.66, 2.3, 0.67, p.row, i) }); put('danz', 0, -3.1, 3.4, 1.24, 0, -1, Math.PI / 2)
+    for (let r = 1; r < Math.ceil(COUNT / 2); r++) put(r % 2 ? 'flor' : 'danz', 0, -r * ROW - 2.6, r % 2 ? 1.25 : 3.4, r % 2 ? 1.25 : 1.24, r, -1, Math.PI / 2)
+  }
+  const scenery = new Map<DecorId, THREE.Mesh>()
+  const vermin = new THREE.Mesh(shape(rat), skin); vermin.add(new THREE.Mesh(vermin.geometry, cut.me)); vermin.visible = false; world.add(vermin)
+  const parcel = new THREE.Mesh(shape(s => { s.box('#ff789f', 0.55, 0.42, 0.55, 0, 0, 0, { r: 0.02 }).box('#f3f0e8', 0.12, 0.43, 0.56, 0, 0, 0, { r: 0 }).box('#f3f0e8', 0.56, 0.43, 0.12, 0, 0, 0, { r: 0 }); s.group(0, 0.43, 0, 0, () => petals(s, '#d9ff6b', '#121214', 0.17, 0.05)) }), skin); parcel.add(new THREE.Mesh(parcel.geometry, cut.me)); parcel.visible = false; world.add(parcel)
+  const visitors = new Map<string, Person>(), visitor = (id: CastId) => { let p = visitors.get(id); if (!p) { p = person(world, skin, id, { x: 0, z: 0, act: 'stand' }, cut.me); visitors.set(id, p) } return p }
 
   /* ---------- paper ---------- */
   const BITS = 220, bits = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(0.09, 0.14)), keep(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), BITS); bits.frustumCulled = false; scene.add(bits)
@@ -107,13 +127,13 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
   /* ---------- camera ---------- */
   let width = 1, height = 1, clock = 0, near = 0, placed = false, mine: Point = { x: 0, z: 1 }
   const eye = new THREE.Vector3(0, 0, 0), probe = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), euler = new THREE.Euler()
-  const resize = () => { const r = host.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height); renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); const tan = Math.tan(FOV * Math.PI / 360); near = Math.max((height < 480 ? 6.6 : 9.2) / 2 / tan, 7.6 / 2 / tan / camera.aspect) }
+  const resize = () => { const r = host.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height); renderer.setPixelRatio(ratio); dot.value = Math.max(2.5, 3.4 * ratio); renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); const tan = Math.tan(FOV * Math.PI / 360); near = Math.max((height < 480 ? 6.6 : 9.2) / 2 / tan, 7.6 / 2 / tan / camera.aspect) }
   resize()
   const stack = (m: THREE.InstancedMesh, x: number, y: number, z: number, ry = 0, size = 1) => { if (m.count >= m.instanceMatrix.count) return; m.setMatrixAt(m.count++, m4.compose(probe.set(x, y, z), quat.setFromEuler(euler.set(0, ry, 0)), one.setScalar(size))) }
-  const tower = (p: Person, n: number) => { const s = p.root.scale.x, a = p.root.rotation.y; for (let i = 0; i < n; i++) stack(boxes, p.root.position.x + Math.sin(a) * 0.36 * s, 0.4 * s + p.hip.position.y + i * 0.235 * 0.86 + (p.act === 'haul' ? Math.sin(clock * 11 + i * 0.5) * 0.006 * i : 0), p.root.position.z + Math.cos(a) * 0.36 * s, a + ((i * 5) % 3 - 1) * 0.08, 0.86) }
+  const tower = (p: Person, n: number) => { const s = p.root.scale.x, a = p.root.rotation.y; for (let i = 0; i < n; i++) stack(boxes, p.root.position.x + Math.sin(a) * 0.36 * s, 0.62 * s + p.hip.position.y + i * 0.235 * 0.86 + (p.act === 'haul' ? Math.sin(clock * 11 + i * 0.5) * 0.006 * i : 0), p.root.position.z + Math.cos(a) * 0.36 * s, a + ((i * 5) % 3 - 1) * 0.08, 0.86) }
 
   const ready = new Promise<void>(resolve => { done = resolve })
-  const paint = paintAtlas().then(a => { atlas = a; posters.map = tubes.map = keep(a.texture); posters.needsUpdate = tubes.needsUpdate = true })
+  const paint = paintAtlas().then(a => { atlas = a; paintFloor(); posters.map = tubes.map = keep(a.texture); posters.needsUpdate = tubes.needsUpdate = true })
 
   return {
     ready: paint.then(() => ready), resize, party: (at, count = 60) => burst(at ?? mine, count),
@@ -122,7 +142,8 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
     spot(x, y, z) { probe.set(x, y, z).project(camera); return { x: (probe.x + 1) / 2 * width, y: (1 - probe.y) / 2 * height } },
     render(g, dt) {
       if (!atlas) return
-      clock += dt; const rows = rowsOf(g), wild = g.drop > 0, beatAt = clock * 124 / 60, beat = (1 - beatAt % 1) ** 2.4; shared.uBeat.value = beat; haloPower.value = wild ? 0.7 : 0.5; mine = g.me
+      clock += dt; if (paper !== cityOf(g).paper) { paper = cityOf(g).paper; for (const p of parts.values()) (p.uniforms.uPaper.value as THREE.Color).setStyle(paper, THREE.LinearSRGBColorSpace); painted.color.setStyle(paper, THREE.LinearSRGBColorSpace) }
+      const rows = rowsOf(g), wild = g.drop > 0, beatAt = clock * 124 / 60, beat = (1 - beatAt % 1) ** 2.4; shared.uBeat.value = beat; mine = g.me
 
       /* camera first: what is near gets lit first */
       const tan = Math.tan(FOV * Math.PI / 360), seen = near * tan * 2 * camera.aspect, side = Math.max(0, WIDE + 0.5 - seen / 2), tx = Math.max(-side, Math.min(side, g.me.x)), tz = Math.max(-(rows - 1) * ROW - 0.9, Math.min(-0.9, g.me.z - 1.7)), ease = placed ? Math.min(1, dt * 6) : 1; placed = true
@@ -137,16 +158,16 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
         const staff = g.rooms[i].staff
         CREW[place.id].forEach((s, k) => {
           const here = staff > 0 && s.from <= p.stage
-          if (here && !p.crew[k]) { p.crew[k] = person(p.group, p.loose, s.id, { ...s, x: s.x * place.side, ry: (s.ry ?? 0) * place.side }); p.crew[k]!.hop = 1 } else if (!here && p.crew[k]) { p.crew[k]!.root.removeFromParent(); p.crew[k] = undefined }
+          if (here && !p.crew[k]) { p.crew[k] = person(p.group, p.loose, s.id, { ...s, x: s.x * place.side, ry: (s.ry ?? 0) * place.side }, cut.crew); p.crew[k]!.hop = 1 } else if (!here && p.crew[k]) { p.crew[k]!.root.removeFromParent(); p.crew[k] = undefined }
         })
       })
       // A new game after a long one: the rooms that no longer exist go away.
       for (const [key, p] of parts) if ((p.place >= 0 ? PLACES[p.place].row : Number(key.slice(1))) >= rows) { strip(p); p.crew.forEach(c => c?.root.removeFromParent()); p.group.removeFromParent(); parts.delete(key) }
       for (const p of parts.values()) {
-        p.flash = Math.max(0, p.flash - dt * 1.4); p.uniforms.uFlash.value = p.flash * p.flash * 0.7; const dim = p.uniforms.uDim; dim.value += ((wild ? 0.2 : p.id === 'obra' ? 0.85 : 1) - dim.value) * Math.min(1, dt * 7)
+        p.flash = Math.max(0, p.flash - dt * 1.4); p.uniforms.uFlash.value = p.flash * p.flash * 0.7; const dim = p.uniforms.uDim; dim.value += ((wild ? 0.2 : g.event?.kind === 'apagon' && g.event.place === p.place ? 0.1 : p.id === 'obra' ? 0.85 : 1) - dim.value) * Math.min(1, dt * 7)
         const lights = p.uniforms.uParty.value as THREE.Color[]; lights.forEach((c, i) => { if (wild) c.copy(NEON[(Math.floor(beatAt) + i * 2 + Math.max(0, p.place)) % 5]).multiplyScalar(0.9 + beat * 3); else c.multiplyScalar(Math.max(0, 1 - dt * 6)) })
         const i = p.place; if (i < 0 || p.id === 'obra') continue
-        const busy = i === 0 ? g.desk > 0 : g.clients.some(c => c.place === i && c.state === 'wait' && c.paid), asleep = isTired(g, i)
+        const out = g.event?.kind === 'apagon' && g.event.place === i, busy = out ? false : i === 0 ? g.desk > 0 : g.clients.some(c => c.place === i && c.state === 'wait' && c.paid), asleep = isTired(g, i)
         p.crew.forEach((c, k) => { if (!c) return; const post = CREW[PLACES[i].id][k]; c.act = asleep && !wild ? 'sleep' : busy || k ? post.act : 'stand'; move(c, clock, beat, wild, dt, busy) })
       }
 
@@ -163,7 +184,7 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
       const alive = new Set<number>()
       for (const c of g.clients) {
         alive.add(c.id); let p = guests.get(c.id)
-        if (!p) { p = person(world, skin, c.vip ? 'vip' : GUESTS[c.look % GUESTS.length], { x: c.x, z: c.z, ry: c.ry, act: 'walk' }); p.root.rotation.y = c.ry; guests.set(c.id, p) }
+        if (!p) { p = person(world, skin, c.vip ? 'vip' : GUESTS[c.look % GUESTS.length], { x: c.x, z: c.z, ry: c.ry, act: 'walk' }, c.vip ? cut.vip : cut.crew); p.root.rotation.y = c.ry; guests.set(c.id, p) }
         const moving = c.state === 'queue' ? c.walking : c.state !== 'wait', turn = Math.atan2(Math.sin(c.ry - p.ry), Math.cos(c.ry - p.ry)); p.x = c.x; p.z = c.z; p.ry += turn; p.act = moving ? 'walk' : actOf(c); move(p, clock, beat, wild && !moving, dt, true)
         const edge = Math.max(0.01, Math.min(1, (4.6 - c.z) / 0.5 + 0.01)); p.root.scale.setScalar(edge * (c.vip ? 1.16 : 1.05))
       }
@@ -174,22 +195,34 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
       pile(1, g.boxes, 6)
       const next = nextPlace(g), goal = goalOf(g)?.at(g) ?? null
       PLACES.forEach((_, i) => {
-        const r = g.rooms[i], ring = pads[i]; ring.visible = r.level > 0; if (!r.level) return
+        const r = g.rooms[i], ring = pads[i], plate = floors[i]; ring.visible = plate.visible = r.level > 0; if (!r.level) return
         if (i >= FIRST) {
-          pile(i, r.stock, r.stock > 5 ? 2 : 1); const at = cashOf(i), n = r.cash > 0 ? Math.min(30, Math.max(1, Math.round(r.cash / priceAt(i, r.level) * 2))) : 0
-          for (let k = 0; k < n; k++) stack(bills, at.x + ((k % 3) - 1) * 0.39, 0.004 + Math.floor(k / 6) * 0.108, at.z + (Math.floor(k / 3) % 2 - 0.5) * 0.27, ((k * 7) % 5 - 2) * 0.05)
+          pile(i, r.stock, r.stock > 5 ? 2 : 1); const at = cashOf(i), n = r.cash > 0 ? Math.min(30, Math.max(1, Math.round(r.cash / payAt(g, i) * 2))) : 0
+          for (let k = 0; k < n; k++) { const q = k % 6, layer = Math.floor(k / 6); stack(bills, at.x + (q % 3 - 1) * 0.42 + Math.sin(k * 7) * 0.03, 0.004 + layer * 0.056, at.z + (q < 3 ? -0.2 : 0.2) + Math.cos(k * 5) * 0.03, k * 0.7) }
         }
         const calls = i === 0 ? g.clients.some(c => c.state === 'queue' && !c.walking) && !r.staff : i > 1 && g.clients.some(c => c.state === 'wait' && c.place === i && (r.stock > 0 || c.paid) && (!r.staff || c.vip)), m = ring.material as THREE.MeshBasicMaterial
-        const on = Math.hypot(g.me.x - ring.position.x, g.me.z - ring.position.z) < 0.95; m.opacity += ((on ? 1 : calls ? 0.72 + Math.sin(clock * 6) * 0.25 : 0.3) - m.opacity) * Math.min(1, dt * 12); ring.scale.setScalar(on ? 1.3 : calls ? 1.2 + Math.sin(clock * 6) * 0.05 : 1.15); ring.rotation.y = clock * (on ? 1.6 : 0.3)
+        const on = Math.hypot(g.me.x - ring.position.x, g.me.z - ring.position.z) < 0.95; m.opacity += ((on || calls ? 1 : 0.7) - m.opacity) * Math.min(1, dt * 12); ring.scale.setScalar(on ? 1.12 : calls ? 1.1 + Math.sin(clock * 6) * 0.05 : 1); { const q = plate.material as THREE.MeshBasicMaterial; q.color.set(on ? '#d9ff6b' : '#121214'); q.opacity = on ? 0.6 : 0.72 }
       })
       openPad.visible = openFill.visible = next !== null
-      if (next !== null) { const at = openPadOf(next), share = g.opening / PLACES[next].open, rich = g.loops + g.opening >= PLACES[next].open; openPad.position.set(at.x, 0.01, at.z); openPad.scale.setScalar(1.25 + (rich ? Math.sin(clock * 6) * 0.07 : 0)); openPad.rotation.y = clock * 0.4; (openPad.material as THREE.MeshBasicMaterial).opacity = rich ? 1 : 0.45; openFill.position.set(at.x, 0.012, at.z); openFill.scale.setScalar(Math.max(0.001, share * 1.2)); (openFill.material as THREE.MeshBasicMaterial).opacity = 0.6 }
+      if (next !== null) { const at = openPadOf(next), share = g.opening / PLACES[next].open, rich = g.loops + g.opening >= PLACES[next].open; openPad.position.set(at.x, 0.01, at.z); openPad.scale.setScalar(1.25 + (rich ? Math.sin(clock * 6) * 0.07 : 0)); (openPad.material as THREE.MeshBasicMaterial).opacity = rich ? 1 : 0.45; openFill.position.set(at.x, 0.012, at.z); openFill.scale.set(1.2, Math.max(0.001, share * 1.2), 1); openFill.position.z += (1 - share) * 0.74; (openFill.material as THREE.MeshBasicMaterial).opacity = 0.6 }
       for (let i = flying.length - 1; i >= 0; i--) { const f = flying[i]; f.t += dt * 2.6; if (f.t >= 1) { flying.splice(i, 1); continue } const t = Math.max(0, f.t), k = t * t; stack(bills, f.from.x + (g.me.x - f.from.x) * k, f.from.y + (0.8 - f.from.y) * k + Math.sin(t * Math.PI) * 0.7, f.from.z + (g.me.z - f.from.z) * k, clock * 6 + i, 1 - k * 0.4) }
       boxes.instanceMatrix.needsUpdate = bills.instanceMatrix.needsUpdate = true
 
       needle.visible = false
       if (goal) { const d = Math.hypot(goal.x - g.me.x, goal.z - g.me.z); if (d > 2.2) { needle.visible = true; const way = heading(g.me, goal); needle.rotation.y = way + Math.PI; needle.position.set(g.me.x + Math.sin(way) * 0.95, 0.03, g.me.z + Math.cos(way) * 0.95) } }
       barrier.position.set(0, 0, -(rows - 1) * ROW - 1.05)
+
+      for (const { m, row, place } of marks) m.visible = row < rows && (place < 0 ? row < rows - 1 || row === 0 && rows > 1 : g.rooms[place].level > 0)
+      for (const d of DECOR) {
+        let m = scenery.get(d.id); const here = g.decor.includes(d.id) && -Math.round((d.at.z - 1.3) / ROW) < rows
+        if (here && !m) { m = new THREE.Mesh(shape(DECOR_SHAPE[d.id]), skin); m.add(new THREE.Mesh(m.geometry, cut.crew)); m.position.set(d.at.x, 0, d.at.z); world.add(m); scenery.set(d.id, m) }
+        if (m) { m.visible = here; if (d.id === 'bola') m.rotation.y = clock * 0.5; m.scale.setScalar(1 + (d.id === 'bafles' || wild ? beat * 0.05 : 0)) }
+      }
+      const e = g.event; vermin.visible = e?.kind === 'rata'; parcel.visible = e?.kind === 'paquete'
+      if (e?.kind === 'rata') { vermin.position.set(e.x, Math.abs(Math.sin(clock * 16)) * 0.07, e.z); vermin.rotation.set(0, e.ry, Math.sin(clock * 16) * 0.1); vermin.scale.setScalar(1.35) }
+      if (e?.kind === 'paquete') { parcel.position.set(e.x, Math.abs(Math.sin(clock * 3)) * 0.18, e.z); parcel.rotation.y = clock * 0.8 }
+      const guest = e && (['baul', 'leon', 'alpi'] as const).find(k => k === e.kind); if (guest) visitor(guest)
+      for (const [id, p] of visitors) { p.root.visible = id === guest; if (p.root.visible && e) { p.x = e.x; p.z = e.z; p.ry = e.ry; p.act = guest === 'baul' ? 'drink' : 'stand'; move(p, clock, beat, wild, dt, true) } }
 
       let any = false; for (let i = 0; i < BITS; i++) { const q = bit[i]; if (q.life <= 0) continue; any = true; q.life -= dt; if (q.life <= 0 || q.p.y < 0) { q.life = 0; bits.setMatrixAt(i, hidden); continue } q.v.y -= 5 * dt; q.v.multiplyScalar(1 - dt * 1.3); q.p.addScaledVector(q.v, dt); bits.setMatrixAt(i, m4.compose(q.p, quat.setFromEuler(euler.set(clock * 5 + q.spin, q.spin, clock * 4)), one.setScalar(Math.min(1, q.life * 2.5)))) } if (any) bits.instanceMatrix.needsUpdate = true
 
