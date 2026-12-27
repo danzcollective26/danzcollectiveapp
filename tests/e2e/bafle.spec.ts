@@ -4,7 +4,7 @@ test('OPERACIÓN BAFLE: del menú a la calle, con mandos táctiles, pausa y sali
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.goto('/?seccion=arcade&juego=operacion-bafle')
   const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await expect(lobby).toBeVisible()
-  await lobby.getByRole('button', { name: 'A LA CALLE' }).click()
+  await lobby.getByRole('button', { name: 'JUGAR AHORA' }).click()
   const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible()
   // Hold FUEGO: records fly and the first neighbours end up dancing.
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowRight')

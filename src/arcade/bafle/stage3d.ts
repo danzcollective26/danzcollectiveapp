@@ -26,7 +26,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
 
   const trash: { dispose(): void }[] = [], keep = <D extends { dispose(): void }>(d: D) => { trash.push(d); return d }
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#4a3444', 26, 70); scene.background = new THREE.Color('#14152a')
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 4, 90)
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 4, 150)
   const hemi = new THREE.HemisphereLight('#aab4d8', '#4a3a48', 1.7), sun = new THREE.DirectionalLight('#ffc890', 2.6); sun.castShadow = !lite; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.002; sun.shadow.normalBias = .03
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 12, bottom: -8, near: 1, far: 50 }); scene.add(hemi, sun, sun.target)
   const steps = keep(new THREE.DataTexture(new Uint8Array([125, 190, 255]), 3, 1, THREE.RedFormat)); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true
