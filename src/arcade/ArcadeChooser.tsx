@@ -3,13 +3,14 @@ import { GAME_TITLE } from './butano/title'
 import { dailyBoard, type DailyGame } from './dailyBoard'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano' | 'idle'
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano' | 'maleta' | 'idle'
 /** The approved cover, whole. Phones download a copy resized to what they show; the full one stays as the source. */
 const cover = (src: string, width: number, height: number, small: string, eager = false) => <img src={src} srcSet={`/arcade/thumbs/${small}.webp ${small.split('-').at(-1)}w, ${src} ${width}w`} sizes={small.startsWith('idle') ? '96px' : '54px'} alt="" width={width} height={height} decoding="async" loading={eager ? undefined : 'lazy'}/>
 const FEATURED_COVER = <img src="/arcade/jack-approved-mobile.webp" srcSet="/arcade/thumbs/jack-480.webp 480w, /arcade/jack-approved-mobile.webp 720w" sizes="(max-width:700px) 42vw, 300px" alt="" width={720} height={960} decoding="async" fetchPriority="high"/>
 /** Library order. The first one is featured; covers are shown whole and exactly as approved. */
 const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[] = [
   { id: 'snake', name: 'La que has liao, Jack', detail: 'Esquiva, crece y sobrevive.', art: FEATURED_COVER },
+  { id: 'maleta', name: 'LA MALETA', detail: 'Junta piezas y que cierre, 15 bolos', art: cover('/arcade/maleta/portada-roncero-v1.webp', 800, 1200, 'maleta-180', true) },
   { id: 'groove', name: 'Groove Ninja', detail: 'Vinyl Cut y Scratch Session', art: cover('/arcade/groove-ninja-approved-mobile.webp', 720, 960, 'groove-180', true) },
   { id: 'kart', name: 'DANZPORTER', detail: 'Carreras, 7 circuitos', art: cover('/arcade/danzporter-cover-v1.webp', 720, 960, 'kart-180', true) },
   { id: 'collecta', name: 'DANZ Collecta', detail: 'Arena y Persecución', art: cover('/arcade/collecta-mobile-v1.webp', 600, 800, 'collecta-180') },

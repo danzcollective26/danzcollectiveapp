@@ -7,13 +7,10 @@ const open = async (page: Page) => {
   await expect(page.locator('.maleta-canvas')).toBeVisible({ timeout: 20_000 })
 }
 
-test('LA MALETA is offered in the test lab and stays out of the library', async ({ page }) => {
+test('LA MALETA is offered in the test lab', async ({ page }) => {
   await page.goto('/test')
   await page.getByRole('button', { name: /PROBAR LA MALETA/ }).click()
   await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible({ timeout: 20_000 })
-  await page.goto('/?seccion=arcade')
-  await expect(page.locator('.arcade-library, .arcade-chooser').first()).toBeVisible()
-  await expect(page.getByText('LA MALETA', { exact: true })).toHaveCount(0)
 })
 
 test('one finger drops pieces, two alike join, and the case pauses and leaves', async ({ page }) => {
@@ -60,4 +57,14 @@ test('LA GIRA opens its gigs in order, explains the news and MALETA LIBRE stays 
   await expect(map).toBeVisible(); await map.getByRole('button', { name: 'Volver' }).click()
   await page.getByRole('button', { name: /LA GIRA/ }).click(); await page.getByRole('button', { name: /MALETA LIBRE/ }).click(); await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
   await expect(page.locator('.maleta-canvas')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.maleta-goals')).toHaveCount(0)
+})
+
+test('the library shows LA MALETA with its cover and leaving goes back there', async ({ page }) => {
+  await page.goto('/?seccion=arcade')
+  const card = page.locator('.arcade-choice-maleta')
+  await expect.poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+  await card.click()
+  await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible(); await expect(page).toHaveURL(/juego=la-maleta/)
+  await page.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ' }).click()
+  await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })
