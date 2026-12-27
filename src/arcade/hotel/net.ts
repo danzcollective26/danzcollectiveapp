@@ -9,7 +9,9 @@ import { hostOf, parseMember, parseWire, Throttle, type Look, type Member, type 
 export const ROOM_MAX = 12
 export const ROOM_COPIES = 5
 /** Se cambia al cambiar los mensajes: dos versiones distintas de la app no se mezclan. */
-const TOPIC = "hotel-danz:2"
+const TOPIC = "hotel-danz:3"
+
+const MOVE_MS = 300
 
 export type NetStatus = "connecting" | "online" | "offline" | "full"
 export type NetEvents = {
@@ -95,7 +97,29 @@ export class HotelNet {
     this.on.onWire(i, msg)
   }
 
+  /** De varios toques seguidos sale solo el último destino: cada mensaje se reparte a toda la sala. */
+  private late: { timer: number; msg: Wire } | null = null
+  private movedAt = -1e9
   send(msg: Wire) {
+    if (msg.t !== "mv") {
+      // el orden importa: lo que se retrasaba sale antes que lo siguiente
+      this.flush()
+      return this.post(msg)
+    }
+    const wait = MOVE_MS - (performance.now() - this.movedAt)
+    if (this.late) { this.late.msg = msg; return }
+    if (wait <= 0) { this.movedAt = performance.now(); return this.post(msg) }
+    this.late = { msg, timer: window.setTimeout(() => this.flush(), wait) }
+  }
+  private flush() {
+    const late = this.late
+    if (!late) return
+    window.clearTimeout(late.timer)
+    this.late = null
+    this.movedAt = performance.now()
+    this.post(late.msg)
+  }
+  private post(msg: Wire) {
     if (!this.members.some((m) => m.id === this.me.id)) return
     void this.channel?.send({ type: "broadcast", event: "m", payload: { i: this.me.id, m: msg } })
   }
@@ -120,6 +144,7 @@ export class HotelNet {
 
   close() {
     this.closed = true
+    if (this.late) window.clearTimeout(this.late.timer)
     this.leaveChannel()
   }
 }

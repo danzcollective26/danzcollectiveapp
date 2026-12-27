@@ -1805,3 +1805,10 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Implementado**: 46 × 36 baldosas (antes 18 × 16), piscina, dos toboganes, trampolín, camas elásticas, fútbol, escenario y terraza; Colores, Tiburones y El Pato; cinco recreativas con juegos de la app.
 - **Probado**: `tests/hotel.test.ts` y `tests/e2e/hotel.spec.ts` (dos navegadores con Realtime simulado).
 - **Pendiente**: conectar el juego de acción a su máquina cuando exista; probar con Supabase real, móvil físico y sonido; aprobación del propietario.
+
+### HD03 — HOTEL DANZ con feria, playa y karts, 27/12/2026
+
+- **Pedido**: «Aún más grande y aún más cosas».
+- **Implementado**: mapa de 72 × 56 baldosas; noria, tiovivo, montaña rusa, laberinto, castillo hinchable, tirolina, cañón, playa y fuegos artificiales; tres juegos de grupo nuevos (Karts, La Bomba y Pintura, siete en total); cinco personas de la casa que pasean y foto de la sala.
+- **Probado**: `tests/hotel.test.ts` y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio (dos navegadores con Realtime simulado).
+- **Pendiente**: Supabase real entre dos móviles, fluidez en móvil físico, sonido de oído, nombre, portada y publicación.

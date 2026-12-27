@@ -100,10 +100,13 @@ const GAMES: Record<Kind, { name: string; line: string; how: string }> = {
   silla: { name: "La Silla", line: "Cuando pare la música, siéntate", how: "Da vueltas con la música. Al parar, toca una silla libre." },
   colores: { name: "Colores", line: "Corre al color que se cante", how: "Toca una baldosa del color que salga antes de que se apague el resto." },
   tiburon: { name: "Tiburones", line: "Nada lejos de las franjas rojas", how: "Las franjas rojas son su camino. Toca agua azul para apartarte." },
+  karts: { name: "Karts", line: "Tres vueltas al circuito", how: "Mantén pulsado para acelerar y suelta antes de cada curva. Si entras pasado, trompo." },
+  bomba: { name: "La Bomba", line: "Pásala antes de que explote", how: "Toca el suelo para correr. Si la llevas, choca con alguien; si no, aléjate." },
+  pintura: { name: "Pintura", line: "Pisa más baldosas que nadie", how: "Todo lo que pisas se queda de tu color. A los 30 segundos se cuenta." },
   pato: { name: "El Pato", line: "Avanza cuando no te mire", how: "Mantén pulsado para andar. Suelta en cuanto el pato se gire." },
 }
 
-const EMPTY: Hud = { kind: "silla", target: -1, phase: "idle", round: 0, left: 0, seats: [], mine: false, alive: false, seated: false, free: 0, champ: null, iWon: false }
+const EMPTY: Hud = { kind: "silla", target: -1, stat: "", held: false, phase: "idle", round: 0, left: 0, seats: [], mine: false, alive: false, seated: false, free: 0, champ: null, iWon: false }
 
 function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Saved) => void; onBack: () => void; onAccount: () => void }) {
   const auth = useAuth()
@@ -145,6 +148,9 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
         if (kind === "slide") [300, 380, 470, 580].forEach((f, i) => window.setTimeout(() => s.blip(f, 0.12, "triangle", 0.08), i * 330))
         if (kind === "kick") s.blip(140, 0.09, "sine", 0.22)
         if (kind === "goal") s.fanfare()
+        if (kind === "boom") { s.blip(90, 0.4, "sawtooth", 0.2); window.setTimeout(() => s.blip(50, 0.5, "triangle", 0.25), 60); navigator.vibrate?.(120) }
+        if (kind === "fire") { s.blip(620, 0.08, "square", 0.03); window.setTimeout(() => s.blip(110, 0.2, "triangle", 0.1), 70) }
+        if (kind === "crash") { s.blip(260, 0.35, "sawtooth", 0.09); navigator.vibrate?.(60) }
         if (kind === "stop") { s.setMusic(false); s.blip(180, 0.25, "sawtooth", 0.12); navigator.vibrate?.(60) }
         if (kind === "music" || kind === "win") s.setMusic(true)
         if (kind === "out") { s.blip(220, 0.2, "triangle", 0.12); window.setTimeout(() => s.blip(165, 0.35, "triangle", 0.12), 160) }
@@ -294,6 +300,17 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
 
   const say = (e: FormEvent) => { e.preventDefault(); const m = cleanChat(text); if (m) world.chat(m); setText("") }
   const toggleSound = () => { const on = !saved.sound; store({ ...saved, sound: on }); soundRef.current?.unlock(); soundRef.current?.setOn(on) }
+  /** Foto de la sala tal como se ve: se comparte o se descarga. */
+  const photo = () => {
+    setSheet(null)
+    canvasRef.current?.toBlob((blob) => {
+      if (!blob) { setNote("No ha salido la foto"); return }
+      const file = new File([blob], "hotel-danz.png", { type: "image/png" })
+      const download = () => { const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 5_000) }
+      if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch((e: unknown) => { if ((e as Error).name !== "AbortError") download() })
+      else download()
+    }, "image/png")
+  }
   const applyLook = () => { store({ ...saved, look }); world.setSelf(saved.name, look); netRef.current?.update({ id, name: saved.name, look, guest }); setSheet(null) }
   const mute = (who: string) => { const next = new Set(muted); if (next.has(who)) next.delete(who); else next.add(who); world.muted = next; setMuted(next); setPerson(null) }
   const others = Math.max(0, people.length - 1)
@@ -303,7 +320,7 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
 
   const game = GAMES[hud.kind]
   const cabinet = machine ? MACHINE_GAMES[machine] : null
-  const run = playing && hud.kind === "pato" && ["music", "stop"].includes(hud.phase)
+  const run = playing && ((hud.kind === "pato" && ["music", "stop"].includes(hud.phase)) || (hud.kind === "karts" && hud.phase === "music"))
   useEffect(() => {
     if (!run) { world.setRun(false); return }
     const key = (e: KeyboardEvent) => { if (e.code !== "Space" && e.code !== "ArrowUp") return; e.preventDefault(); if (!e.repeat) world.setRun(e.type === "keydown") }
@@ -337,13 +354,14 @@ function Room({ saved, store, onBack, onAccount }: { saved: Saved; store: (s: Sa
       {sheet === "phrases" && <section className="hd-sheet is-short" aria-label="Frases y gestos">
         <div className="hd-emotes">{EMOTES.map((e, i) => <button key={e} type="button" aria-label={`Gesto ${e}`} onClick={() => { world.emote(i); setSheet(null) }}>{e}</button>)}</div>
         <div className="hd-phrases">{PHRASES.map((p, i) => <button key={p} type="button" className="hd-chip" onClick={() => { world.phrase(i); setSheet(null) }}>{p}</button>)}</div>
+        <button type="button" className="hd-ghost" onClick={photo}>Hacer una foto de la sala</button>
         {guest && <button type="button" className="hd-link" onClick={onAccount}>Entra en tu cuenta para escribir lo que quieras</button>}
       </section>}
       {chosen && !sheet && <section className="hd-sheet is-short" aria-label={chosen.name}><h2>{chosen.name}</h2><div className="hd-phrases"><button type="button" className="hd-chip" onClick={() => { world.emote(0); setPerson(null) }}>Saludar</button><button type="button" className="hd-chip" onClick={() => mute(chosen.id)}>{muted.has(chosen.id) ? "Oír otra vez" : "Silenciar"}</button><button type="button" className="hd-chip" onClick={() => setPerson(null)}>Cerrar</button></div></section>}
 
-      {hud.phase === "idle" && !sheet && !chosen && <button type="button" className="hd-play" onClick={() => setSheet("games")}><b>Jugar en grupo</b><small>{hud.champ ? `La corona es de ${hud.champ}` : "La Silla, Colores, Tiburones y El Pato"}</small></button>}
+      {hud.phase === "idle" && !sheet && !chosen && <button type="button" className="hd-play" onClick={() => setSheet("games")}><b>Jugar en grupo</b><small>{hud.champ ? `La corona es de ${hud.champ}` : "Siete juegos: karts, bomba, pintura…"}</small></button>}
       {hud.phase === "lobby" && <div className="hd-lobby"><p><b>{game.name} empieza en {hud.left}</b><span>{hud.mine ? game.how : `${hud.seats.map((s) => s.name).join(", ")}${hud.seats.length < 4 ? " + la casa" : ""}`}</span></p>{hud.mine ? <><button type="button" className="hd-ghost" onClick={() => world.quit()}>Salir</button><button type="button" className="hd-main" onClick={() => world.startNow()}>Empezar ya</button></> : <button type="button" className="hd-main" onClick={() => world.play(hud.kind)}>Me apunto</button>}</div>}
-      {run && <button type="button" className="hd-run" data-stop={hud.phase === "stop"} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); world.setRun(true) }} onPointerUp={() => world.setRun(false)} onPointerCancel={() => world.setRun(false)} onContextMenu={(e) => e.preventDefault()}>{hud.phase === "stop" ? "¡Quieto!" : "Mantén para andar"}</button>}
+      {run && <button type="button" className="hd-run" data-stop={hud.phase === "stop"} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); world.setRun(true) }} onPointerUp={() => world.setRun(false)} onPointerCancel={() => world.setRun(false)} onContextMenu={(e) => e.preventDefault()}>{hud.phase === "stop" ? "¡Quieto!" : hud.kind === "karts" ? "Acelerar" : "Mantén para andar"}</button>}
       {playing && hud.phase !== "win" && <button type="button" className="hd-ghost hd-quit" onClick={() => world.quit()}>Dejar la partida</button>}
 
       {!playing && <div className="hd-bar">
@@ -376,6 +394,13 @@ function Banner({ hud }: { hud: Hud }) {
     music: ["Agua tranquila", act ? "De momento" : `Quedan ${left}`],
     stop: ["¡TIBURÓN!", act ? "Sal de las franjas rojas" : `Quedan ${left}`],
     out: [out ? "¡Ñam!" : act ? "¡Sigues nadando!" : "Pasan…", `Quedan ${left}`],
+  } : hud.kind === "karts" ? {
+    music: [act ? hud.stat : "¡Carrera!", act ? "Suelta antes de la curva" : "Tres vueltas"],
+  } : hud.kind === "bomba" ? {
+    music: [hud.held ? "¡LA LLEVAS TÚ!" : "¡Corre!", hud.held ? "Choca con alguien" : act ? "Lejos de la bomba" : `Quedan ${left}`],
+    out: [out ? "¡BUM!" : act ? "¡Sigues dentro!" : "¡Bum!", `Quedan ${left}`],
+  } : hud.kind === "pintura" ? {
+    music: [act ? hud.stat : "¡A pintar!", act ? "Toca el suelo y pisa" : "Gana quien más pise"],
   } : {
     music: ["Un, dos, tres…", act ? "¡Anda!" : "El pato no mira"],
     stop: ["¡PATO!", act ? "Ni un paso" : "Está mirando"],
@@ -386,5 +411,5 @@ function Banner({ hud }: { hud: Hud }) {
     : titles[hud.phase] ?? ["", ""]
   const paint = hud.phase === "stop" && color ? { background: color.hex, color: "#17131c" } : undefined
   const timed = hud.phase === "stop" && (hud.kind === "colores" || hud.kind === "tiburon")
-  return title ? <div className={`hd-banner is-${hud.phase}`} style={paint} role="status"><strong>{title}</strong><span>{line}</span>{timed && <i key={hud.round} style={{ animationDuration: `${dangerTime(hud.round)}ms` }} />}</div> : null
+  return title ? <div className={`hd-banner is-${hud.phase === "music" && hud.held ? "stop" : hud.phase}`} style={paint} role="status"><strong>{title}</strong><span>{line}</span>{timed && <i key={hud.round} style={{ animationDuration: `${dangerTime(hud.round)}ms` }} />}</div> : null
 }

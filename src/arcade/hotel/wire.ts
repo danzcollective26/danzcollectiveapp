@@ -2,6 +2,7 @@
 import { CUTS, HAIRS, SKINS } from "../idle/doll-look.ts"
 import { TEE_COLORS, type Accessory, type AvatarSpec } from "../idle/studio/avatar.ts"
 import { PITCH, type Ball } from "./balon.ts"
+import { KART, KART_GOAL } from "./parque.ts"
 import { CHAIRS, KINDS, MAX_ROUND, MAX_SEATS, PATO_LEN, type Kind, type Partida, type Phase } from "./partida.ts"
 import { COLS, ROWS } from "./plano.ts"
 import { RIDES } from "./toboganes.ts"
@@ -53,7 +54,7 @@ export function cleanChat(v: unknown): string {
 }
 
 export const PHRASES = ["¡Buenas!", "¿Jugamos?", "¡Temazo!", "Me lo he ganado", "¡Al agua!", "Voy a la barra", "Eso era mío", "¡Otra!", "Jajaja", "Me piro"]
-export const EMOTES = ["👋", "❤️", "😂", "🔥", "👏", "😴", "🦆", "🦈", "⚽", "👑", "😱", "🍹"]
+export const EMOTES = ["👋", "❤️", "😂", "🔥", "👏", "😴", "🦆", "🦈", "⚽", "👑", "😱", "🍹", "🏁", "💣", "🎨", "🎡"]
 export const DRINKS = [
   { name: "limonada", color: "#ffe066" }, { name: "cola con hielo", color: "#7a3b22" },
   { name: "agua con gas", color: "#a9e4ff" }, { name: "zumo de neón", color: "#d9ff6b" },
@@ -72,8 +73,10 @@ export type Wire =
   | { t: "in"; k: Kind } | { t: "off" } | { t: "go" }
   /** Tobogán o trampolín. */
   | { t: "ride"; r: number }
-  /** El Pato: echa a andar o se para, y por dónde va. */
-  | { t: "run"; on: boolean; p: number }
+  /** El Pato y los karts: aprieta o suelta, por dónde va y a qué velocidad. */
+  | { t: "run"; on: boolean; p: number; v: number }
+  /** Fuegos artificiales. */
+  | { t: "fx" }
   | { t: "meta" }
   | { t: "back"; id: string }
   | { t: "botrun"; id: string; on: boolean; p: number }
@@ -114,10 +117,10 @@ const parseScore = (v: unknown): Score | null => (Array.isArray(v) && v.length =
 export function parseWire(v: unknown): Wire | null {
   if (!isObj(v)) return null
   switch (v.t) {
-    case "hola": case "off": case "go": case "meta": return { t: v.t }
+    case "hola": case "off": case "go": case "meta": case "fx": return { t: v.t }
     case "in": return KINDS.includes(v.k as Kind) ? { t: "in", k: v.k as Kind } : null
     case "ride": return int(v.r, RIDES.length) ? { t: "ride", r: v.r } : null
-    case "run": return typeof v.on === "boolean" && real(v.p, PATO_LEN) ? { t: "run", on: v.on, p: v.p } : null
+    case "run": return typeof v.on === "boolean" && real(v.p, Math.max(PATO_LEN, KART_GOAL)) && real(v.v, KART.top) ? { t: "run", on: v.on, p: v.p, v: v.v } : null
     case "botrun": return isId(v.id) && typeof v.on === "boolean" && real(v.p, PATO_LEN) ? { t: "botrun", id: v.id, on: v.on, p: v.p } : null
     case "back": return isId(v.id) ? { t: "back", id: v.id } : null
     case "kick": { const b = parseBall(v.b); return b ? { t: "kick", b } : null }

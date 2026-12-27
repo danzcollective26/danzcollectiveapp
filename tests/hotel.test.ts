@@ -1,9 +1,10 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { alive, ARENA, boardOf, CHAIR_TILES, claimChair, createPartida, dangerTime, freeChairs, joinPartida, KINDS, leavePartida, MAX_ROUND, openPartida, PATO_LEN, patoWin, RING, ringAt, safeTiles, spotOf, startPartida, tickPartida, TIMES, type Kind, type Partida } from "../src/arcade/hotel/partida.ts"
+import { alive, ARENA, boardOf, CHAIR_TILES, claimChair, createPartida, dangerTime, freeChairs, holderOf, joinPartida, KINDS, leavePartida, MAX_ROUND, openPartida, passBomb, PATO_LEN, raceWin, RING, ringAt, safeTiles, spotOf, startPartida, tickPartida, TIMES, type Kind, type Partida } from "../src/arcade/hotel/partida.ts"
 import { centre, MOUTH, PITCH, kickFrom, rollBall } from "../src/arcade/hotel/balon.ts"
+import { CIRCUIT, driveKart, houseFoot, KART, KART_GOAL, kartAt, MAZE_WALLS, PRIZE, type Kart } from "../src/arcade/hotel/parque.ts"
 import { rideAt, RIDES } from "../src/arcade/hotel/toboganes.ts"
-import { COLS, findPath, inside, isWalk, ROWS } from "../src/arcade/hotel/plano.ts"
+import { COLS, findPath, inside, isWalk, ROWS, type XY } from "../src/arcade/hotel/plano.ts"
 import { cleanChat, cleanName, hostOf, parseLook, parseMember, parsePartida, parseWire, randomLook, specOf, Throttle, type Member } from "../src/arcade/hotel/wire.ts"
 import { BARS, chairAt, DOOR, GRID, HOUSE, isWater, ITEMS, MACHINES, PLACES, seatDir, SPAWNS } from "../src/arcade/hotel/room.ts"
 
@@ -67,7 +68,7 @@ test("desde la entrada se llega a todas las baldosas libres, los asientos, la ba
     if (!isWalk(GRID, x, y) || (x === SPAWNS[0]!.x && y === SPAWNS[0]!.y)) continue
     assert.deepEqual(findPath(GRID, SPAWNS[0]!, { x, y }).at(-1), { x, y }, `${x},${y}`)
   }
-  for (const t of [...BARS.flatMap((b) => b.front), ...MACHINES.map((m) => ({ x: m.x, y: 1 })), ...PLACES, ...RIDES.flatMap((r) => [r.ladder, r.exit]), ...CHAIR_TILES]) assert.ok(isWalk(GRID, t.x, t.y))
+  for (const t of [...BARS.flatMap((b) => b.front), ...MACHINES.map((m) => ({ x: m.x, y: 1 })), ...PLACES, PRIZE, ...RIDES.flatMap((r) => [r.ladder, r.exit]), ...CHAIR_TILES]) assert.ok(isWalk(GRID, t.x, t.y))
   for (const c of CHAIR_TILES) assert.ok(seatDir(c.x, c.y))
   for (const it of ITEMS) assert.ok(it.x + (it.w ?? 1) <= COLS && it.y + (it.d ?? 1) <= ROWS, it.kind)
   for (const h of HOUSE) if (h.plays) assert.ok(isWalk(GRID, h.x, h.y), h.name)
@@ -83,7 +84,7 @@ test("el chat quita enlaces, correos y teléfonos y respeta tildes", () => {
 
 test("lo que llega de fuera se comprueba: nada raro entra en la sala", () => {
   assert.equal(parseWire(null), null); assert.equal(parseWire({ t: "mv", fx: 1, fy: 1, x: 99, y: 1 }), null); assert.equal(parseWire({ t: "mv", fx: NaN, fy: 1, x: 1, y: 1 }), null)
-  assert.equal(parseWire({ t: "st", dance: 1, drink: 0 }), null); assert.equal(parseWire({ t: "in", k: "otro" }), null); assert.equal(parseWire({ t: "ride", r: 9 }), null); assert.equal(parseWire({ t: "kick", b: { x: 1, y: 1, vx: 0, vy: 0 } }), null); assert.equal(parseWire({ t: "kick", b: { ...centre(), vx: 99 } }), null); assert.equal(parseWire({ t: "run", on: true, p: 99 }), null); assert.equal(parseWire({ t: "sit", c: 8 }), null); assert.equal(parseWire({ t: "ph", i: -1 }), null); assert.equal(parseWire({ t: "borrar" }), null)
+  assert.equal(parseWire({ t: "st", dance: 1, drink: 0 }), null); assert.equal(parseWire({ t: "in", k: "otro" }), null); assert.equal(parseWire({ t: "ride", r: 9 }), null); assert.equal(parseWire({ t: "kick", b: { x: 1, y: 1, vx: 0, vy: 0 } }), null); assert.equal(parseWire({ t: "kick", b: { ...centre(), vx: 99 } }), null); assert.equal(parseWire({ t: "run", on: true, p: 999, v: 0 }), null); assert.equal(parseWire({ t: "run", on: true, p: 9, v: 99 }), null); assert.equal(parseWire({ t: "sit", c: 8 }), null); assert.equal(parseWire({ t: "ph", i: -1 }), null); assert.equal(parseWire({ t: "borrar" }), null)
   const s = startPartida(lobby("ana-1", "beto"), HOUSE_LIST)
   assert.deepEqual(parsePartida(JSON.parse(JSON.stringify(s))), s)
   assert.equal(parsePartida({ ...s, seats: Array(9).fill(s.seats[0]) }), null); assert.equal(parsePartida({ ...s, chairs: [12] }), null); assert.equal(parsePartida({ ...s, phase: "x" }), null)
@@ -133,8 +134,8 @@ test("el pato: gira sin echar a nadie y gana quien llega", () => {
   const seen = new Set<string>()
   for (let i = 0; i < 400; i++) { s = tickPartida(s, 50, { rnd: half }); seen.add(s.phase) }
   assert.ok(seen.has("music") && seen.has("stop")); assert.equal(alive(s).length, 4)
-  assert.equal(patoWin(s, "nadie"), s)
-  const won = patoWin(s, "beto"); assert.equal(won.phase, "win"); assert.equal(won.champ, "beto")
+  assert.equal(raceWin(s, "nadie"), s)
+  const won = raceWin(s, "beto"); assert.equal(won.phase, "win"); assert.equal(won.champ, "beto")
   for (let i = 0; i < 9000 && s.phase !== "win"; i++) s = tickPartida(s, 50, { rnd: half, progress: (id) => (id === "ana" ? PATO_LEN - 1 : 0) })
   assert.equal(s.champ, "ana")
 })
@@ -159,11 +160,46 @@ test("el balón rebota en la valla, entra por la portería y no se escapa", () =
   const k = kickFrom(centre(), centre().x - 0.5, centre().y, 1, 0); assert.ok(k.vx > 7 && Math.abs(k.vy) < 0.01)
 })
 
-test("los toboganes suben, bajan sin saltos y acaban en el agua", () => {
+test("toboganes y atracciones van sin saltos y dejan a cada cual en su salida", () => {
   for (const r of RIDES) {
-    assert.ok(isWater(r.exit.x, r.exit.y), r.name)
+    const wet = !["noria", "tiovivo", "rusa"].includes(r.kind ?? "")
+    assert.equal(isWater(r.exit.x, r.exit.y), wet, r.name)
     let last = rideAt(r, 0), t = 0
-    for (; t < 15 && !last.done; t += 1 / 60) { const at = rideAt(r, t); assert.ok(Math.hypot(at.x - last.x, at.y - last.y) < 0.35 && Math.abs(at.z - last.z) < 9, `${r.name} ${t.toFixed(2)} ${JSON.stringify(last)} ${JSON.stringify(at)}`); last = at }
-    assert.ok(last.done && t < 8, r.name); assert.deepEqual([last.x, last.y], [r.exit.x, r.exit.y])
+    for (; t < 40 && !last.done; t += 1 / 60) { const at = rideAt(r, t); assert.ok(Math.hypot(at.x - last.x, at.y - last.y) < 0.35 && Math.abs(at.z - last.z) < 9, `${r.name} ${t.toFixed(2)} ${JSON.stringify(last)} ${JSON.stringify(at)}`); last = at }
+    assert.ok(last.done && t < (r.kind ? 22 : 8), `${r.name} ${t}`); assert.deepEqual([last.x, last.y], [r.exit.x, r.exit.y])
   }
+})
+
+test("karts: soltar en las curvas gana a ir siempre a fondo, y nadie sale del asfalto", () => {
+  const race = (foot: (k: Kart) => boolean) => { const k: Kart = { p: 0, v: 0, on: false, spin: 0 }; let t = 0, spins = 0; for (; k.p < KART_GOAL && t < 90; t += 1 / 60) { k.on = foot(k); if (driveKart(k, 1 / 60)) spins++ } return { t, spins } }
+  const good = race((k) => houseFoot(k, 0.6)), wild = race(() => true), idle = race(() => false)
+  assert.equal(good.spins, 0); assert.ok(good.t > 18 && good.t < 32, `${good.t}`); assert.ok(wild.spins > 6 && wild.t > good.t * 1.5); assert.ok(idle.t >= 90)
+  for (let p = 0; p < KART.lap; p += 0.5) for (const lane of [0, 7]) { const q = kartAt(p, lane); assert.ok(CIRCUIT.some((c) => Math.hypot(c.x - q.x, c.y - q.y) < KART.half)); assert.ok(inside(ARENA.karts, q.x, q.y)); assert.ok(isWalk(GRID, Math.round(q.x), Math.round(q.y)) || Math.abs(q.x - 59) < 1, `${q.x},${q.y}`) }
+})
+
+test("la bomba: se pasa al tocar, explota a quien la lleva y no se pierde si se va", () => {
+  let s = until(danger("bomba"), "music")
+  const h = holderOf(s)!, other = alive(s).find((p) => p.id !== h.id)!
+  assert.equal(passBomb(s, other.id, h.id), s); assert.equal(passBomb(s, h.id, h.id), s); assert.equal(passBomb(s, h.id, "nadie"), s)
+  assert.deepEqual(parsePartida(JSON.parse(JSON.stringify({ ...s, chairs: [7] })))?.chairs, [7])
+  s = passBomb(s, h.id, other.id); assert.equal(holderOf(s)!.id, other.id)
+  const gone = tickPartida(leavePartida(s, other.id), 50, { rnd: half }); assert.ok(holderOf(gone)!.alive); assert.equal(gone.round, s.round)
+  s = until(s, "out"); assert.equal(s.seats.find((p) => p.id === other.id)!.alive, false); assert.equal(alive(s).length, 3)
+  s = until(s, "win"); assert.ok(alive(s).some((p) => p.id === s.champ))
+})
+
+test("karts y pintura: gana quien llega o quien más lleva al acabar el tiempo", () => {
+  for (const kind of ["karts", "pintura"] as const) {
+    let s = until(danger(kind), "music")
+    if (kind === "karts") assert.equal(raceWin(s, "beto").champ, "beto"); else assert.equal(raceWin(s, "beto"), s)
+    for (let i = 0; i < 2000 && s.phase !== "win"; i++) s = tickPartida(s, 50, { rnd: half, progress: (id) => (id === "beto" ? 12 : 3) })
+    assert.equal(s.champ, "beto")
+  }
+})
+
+test("el laberinto se cruza por dentro y tiene dos entradas", () => {
+  const wall = new Set(MAZE_WALLS.map((q) => `${q.x},${q.y}`))
+  const inner = findPath(GRID, { x: 23, y: 49 }, PRIZE)
+  assert.ok(inner.length > 8); assert.ok(inner.every((q: XY) => !wall.has(`${q.x},${q.y}`)))
+  assert.ok(findPath(GRID, { x: 10, y: 41 }, PRIZE).length > 6)
 })

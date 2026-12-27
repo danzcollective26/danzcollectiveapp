@@ -6,8 +6,8 @@
  */
 import { inside, type Rect, type XY } from "./plano.ts"
 
-export type Kind = "silla" | "colores" | "tiburon" | "pato"
-export const KINDS: Kind[] = ["silla", "colores", "tiburon", "pato"]
+export type Kind = "silla" | "colores" | "tiburon" | "pato" | "karts" | "bomba" | "pintura"
+export const KINDS: Kind[] = ["silla", "colores", "tiburon", "pato", "karts", "bomba", "pintura"]
 export type Phase = "idle" | "lobby" | "ready" | "music" | "stop" | "out" | "win"
 export type Seat = { id: string; name: string; bot: boolean; alive: boolean; chair: number | null }
 export type Partida = { kind: Kind; seed: number; phase: Phase; t: number; round: number; chairs: number[]; seats: Seat[]; champ: string | null; ends: number }
@@ -26,6 +26,9 @@ export const ARENA: Record<Kind, Rect> = {
   colores: { x: 19, y: 8, w: 8, d: 8 },
   tiburon: { x: 17, y: 23, w: 8, d: 8 },
   pato: { x: 2, y: 19, w: 8, d: 16 },
+  karts: { x: 47, y: 15, w: 24, d: 21 },
+  bomba: { x: 60, y: 3, w: 9, d: 9 },
+  pintura: { x: 47, y: 3, w: 10, d: 10 },
 }
 /** Orden en que se ponen las sillas: repartidas, para que ningún lado salga ganando. */
 export const CHAIR_ORDER = [1, 6, 3, 4, 0, 7, 2, 5]
@@ -49,6 +52,8 @@ export function spotOf(s: Partida, id: string): XY | null {
   const a = ARENA[s.kind]
   if (s.kind === "silla") return s.phase === "lobby" ? RING[Math.floor((i * RING.length) / MAX_SEATS)]! : ringAt(s, id, 0)
   if (s.kind === "pato") return { x: a.x + i, y: PATO.start }
+  if (s.kind === "karts") return { x: 57 - Math.floor(i / 4), y: 17 + (i % 4) }
+  if (s.kind === "pintura") return [{ x: 0, y: 0 }, { x: 9, y: 9 }, { x: 9, y: 0 }, { x: 0, y: 9 }, { x: 4, y: 0 }, { x: 5, y: 9 }, { x: 0, y: 5 }, { x: 9, y: 4 }].map((q) => ({ x: a.x + q.x, y: a.y + q.y }))[i]!
   return { x: a.x + 1 + (i % 4) * 2, y: a.y + 2 + Math.floor(i / 4) * 3 }
 }
 
@@ -156,8 +161,22 @@ export function safeTiles(s: Partida): XY[] {
   return Array.from({ length: a.w * a.d }, (_, i) => ({ x: a.x + (i % a.w), y: a.y + Math.floor(i / a.w) })).filter((t) => safeAt(s, t))
 }
 
-// ---------- el pato ----------
-export const patoWin = (s: Partida, id: string): Partida => (s.kind === "pato" && running(s) && s.phase !== "win" && s.seats.some((p) => p.id === id && p.alive) ? go(s, "win", TIMES.win, { champ: id }) : s)
+// ---------- la bomba ----------
+/** chairs[0] es el sitio de quien la lleva. */
+export const holderOf = (s: Partida): Seat | null => (s.kind === "bomba" && s.phase === "music" ? s.seats[s.chairs[0] ?? -1] ?? null : null)
+export function passBomb(s: Partida, from: string, to: string): Partida {
+  const i = s.seats.findIndex((p) => p.id === to && p.alive)
+  return holderOf(s)?.id === from && i >= 0 && from !== to ? { ...s, chairs: [i] } : s
+}
+const lightBomb = (s: Partida, rnd: () => number, round: number): Partida => {
+  const list = alive(s), who = list[Math.floor(rnd() * list.length)]!
+  return go(s, "music", 7_000 + Math.floor(rnd() * 7_000), { round, chairs: [s.seats.indexOf(who)] })
+}
+
+// ---------- carreras ----------
+export const PAINT_TIME = 30_000
+/** Llega a la meta: El Pato y los karts. */
+export const raceWin = (s: Partida, id: string): Partida => ((s.kind === "pato" || s.kind === "karts") && running(s) && s.phase !== "win" && s.seats.some((p) => p.id === id && p.alive) ? go(s, "win", TIMES.win, { champ: id }) : s)
 
 // ---------- reloj ----------
 export function tickPartida(s: Partida, dt: number, m: Mundo): Partida {
@@ -170,12 +189,18 @@ export function tickPartida(s: Partida, dt: number, m: Mundo): Partida {
     const onlyHouse = !left.some((p) => !p.bot)
     if (left.length === 1 || onlyHouse) if (s.phase !== "out" || due) return go(s, "win", TIMES.win, { champ: left[Math.floor(rnd() * left.length)]!.id })
   }
+  // quien llevaba la bomba se ha ido: pasa a otra persona
+  if (s.kind === "bomba" && s.phase === "music" && !holderOf(s)?.alive) return lightBomb(s, rnd, s.round)
   if (!due) return now
   if (s.phase === "lobby") return startPartida(s, m.house ?? [])
   if (s.phase === "win") return createPartida(s.champ)
-  if (s.round >= MAX_ROUND - 1) {
-    const best = alive(s).map((p) => ({ id: p.id, v: (m.progress?.(p.id) ?? 0) + rnd() * 0.01 })).sort((a, b) => b.v - a.v)[0]!
-    return go(s, "win", TIMES.win, { champ: best.id })
+  const best = () => alive(s).map((p) => ({ id: p.id, v: (m.progress?.(p.id) ?? 0) + rnd() * 0.01 })).sort((a, b) => b.v - a.v)[0]!.id
+  if (s.round >= MAX_ROUND - 1) return go(s, "win", TIMES.win, { champ: best() })
+  if (s.kind === "karts" || s.kind === "pintura") return s.phase === "ready" ? go(s, "music", s.kind === "karts" ? 59_000 : PAINT_TIME) : go(s, "win", TIMES.win, { champ: best() })
+  if (s.kind === "bomba") {
+    if (s.phase === "ready") return lightBomb(s, rnd, s.round)
+    if (s.phase === "music") { const h = s.chairs[0]; return go(s, "out", TIMES.out, { seats: s.seats.map((p, i) => (i === h ? { ...p, alive: false } : p)) }) }
+    return lightBomb(s, rnd, s.round + 1)
   }
   if (s.kind === "silla") switch (s.phase) {
     case "ready": return go(s, "music", 3_500 + Math.floor(rnd() * 6_000))
