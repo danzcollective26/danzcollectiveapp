@@ -58,5 +58,11 @@ export function createPeople(keep: <T extends { dispose(): void }>(o: T) => T, t
     p.hip.position.y = bob; p.hip.rotation.set(lean, 0, tilt); b.head.rotation.set(nod, turn, tilt * 0.5); b.body.rotation.y = turn * 0.25
     b.armL.rotation.set(armL, 0, outL); b.armR.rotation.set(armR, 0, outR); b.legL.rotation.x = leg; b.legR.rotation.x = -leg
   }
-  return { person, move, shape, boxShape, blob, disc }
+  /** Changes the clothes of somebody who is already there. */
+  const old = new Map<Person, THREE.BufferGeometry[]>()
+  function dress(p: Person, parts: Record<Piece, Sculpt>) {
+    const made = Object.entries(parts).map(([k, s]) => { const g = keep(looseGeometry(s)), m = p.bone[k as Piece] as THREE.Mesh; m.geometry = g; m.children.forEach(c => { if (c instanceof THREE.Mesh) c.geometry = g }); return g })
+    old.get(p)?.forEach(g => g.dispose()); old.set(p, made)
+  }
+  return { person, dress, move, shape, boxShape, blob, disc }
 }

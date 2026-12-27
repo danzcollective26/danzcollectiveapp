@@ -41,9 +41,9 @@ export const stackOf = (i: number) => i === 1 ? inside(1, 0.15, -0.35) : inside(
 export const cashOf = (i: number) => inside(i, 0.3, 0.95)
 export const openPadOf = (i: number) => inside(i, 0.4, 0.55)
 export const DOOR: Point = { x: 0, z: 4.6 }
-const line: Point[] = [[-3.35, -0.55], [-3.35, 0.2], [-3.1, 0.9], [-2.4, 1.2], [-1.65, 1.35], [-0.9, 1.5]].map(([x, z]) => ({ x, z }))
-export const queueSpot = (i: number) => line[Math.min(i, line.length - 1)]
-export const QUEUE = line.length
+export const queueLine: Point[] = [[-3.35, -0.55], [-3.35, 0.2], [-3.1, 0.9], [-2.4, 1.2], [-1.65, 1.35], [-0.9, 1.5]].map(([x, z]) => ({ x, z }))
+export const queueSpot = (i: number) => queueLine[Math.min(i, queueLine.length - 1)]
+export const QUEUE = queueLine.length
 
 /** Where one can walk: aisle, the strip in front of each open room and the entrance. */
 export function walkable(x: number, z: number, rows: number): boolean {

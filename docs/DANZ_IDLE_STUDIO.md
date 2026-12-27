@@ -277,7 +277,7 @@ estilo de los juegos de hotel: mejorar estaciones y a las personas que trabajan 
 - **Tensión:** los clientes pierden la paciencia y bajan las estrellas, que deciden cuánta gente llega. Cada minuto y
   pico entra un VIP que solo se fía de ti y paga ×8. El DROP paga ×3 durante 12 s y despierta a todos.
 - **Precios:** `local.ts`. `tests/hotelBot.ts` juega solo para ajustarlos: abre la primera sala hacia el minuto 3 y las doce
-  hacia la hora y veinte. Una persona tarda bastante más.
+  hacia la hora si clava los gestos, o la hora y veinte si los ignora. Una persona tarda bastante más.
 - **Estética propia (27/12):** el propietario aprobó la mecánica («Esto mola, es la idea») y pidió «menos copia de esos
   juegos a nivel gráfico». Las salas llevan los colores reales de cada cosa, algo más suaves y con un toque del color de la sala («los colores más naturales»), y superficies limpias (la trama de puntos se quitó el mismo día: «el acabado sobre las salas es raro»);
   la gente es una pegatina a todo color con borde y proporciones de adulto; el suelo es un almacén con cinta y nombres
@@ -287,7 +287,23 @@ estilo de los juegos de hotel: mejorar estaciones y a las personas que trabajan 
   - Siete sucesos, uno cada vez y ninguno se resuelve solo: apagón, rata, Baul en todas partes, paquete de Luismi,
     imposible de León, trato de Alpi y autobús.
   - Tablón: tres encargos siempre distintos, 24 discos (+3 % cada uno), 8 piezas de decoración que se ven en el local,
-    24 premios y gira por seis ciudades (cada una cambia el papel y una regla, y paga un 60 % más).
+    24 premios y gira por seis ciudades (cada una paga un 60 % más).
+- **Cinco mejoras (27/12, «Sí, empieza con el 1 y haz todas»):**
+  1. **Un gesto por sala** (`gestures.ts`, `Hands.tsx`): doce juegos de un dedo y pocos segundos (pase falso, cajas
+     frágiles, ritmo, prenda, encuadre, capas, firma, copa, cambio, dial, botones y secuencia). Son opcionales: quien no
+     toca atiende como antes; quien lo borda cobra hasta 2,6 veces más, y la racha suma. Al ponerte en una marca libre,
+     el primero de la cola va contigo, así siempre hay a quién atender. Empiezan tras las cinco primeras metas.
+  2. **Equipo con carácter** (`team.ts`): cada persona tiene una habilidad y una pega, y se pueden cambiar de sala (fuera
+     de la suya van un 15 % más despacio). Textos escritos a partir de las bromas del colectivo, **sin aprobar**.
+  3. **Seis noches especiales** (`NIGHTS` en `more.ts`): tres minutos con su regla, trofeo en la entrada y +5 % para
+     siempre la primera vez. Perder no quita nada. Se empiezan desde el Tablón.
+  4. **A tu gusto** (`looks.ts`, `me.ts`, `Choose.tsx`): piel, pelo, ropa (Club House, Disco Culture y Tracks & Cocktails
+     son camisetas de la tienda), pintura y suelo de cada sala, y mover la decoración.
+  5. **Ciudades distintas** (`cities.ts`): Ibiza con paseo y playa (el sol cansa a un lado), Berlín (DROP de 20 s que deja
+     al equipo cansado), Tokio (la gente llega en tren), México (más propina y el doble de VIP) y Nueva York (nadie
+     duerme, el doble de sucesos).
+  - `&muestra=madrid|ibiza|berlin|tokio|mexico|nuevayork` abre un local ya montado para verlo. No se guarda ni toca la
+     partida (`sample.ts`).
 - **Dibujo** (`scene.ts`, `parts.ts`, `bubbles.ts`): reutiliza salas, luz y figuras de `src/arcade/edificio` con paredes
   bajas (`makeLow`). Las salas de la derecha son un espejo. Figuras y movimientos comunes en `edificio/people.ts`.
 

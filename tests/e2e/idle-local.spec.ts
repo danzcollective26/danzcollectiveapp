@@ -4,7 +4,9 @@ const URL_NEW = '/?seccion=arcade&juego=idle-local', KEY = 'danz-idle-local-v1'
 const where = async (page: Page) => (await page.locator('.lo-view').getAttribute('data-at'))!.split(',').map(Number)
 /** Drags the thumb towards a place and slows down near it, so it arrives the same on a slow machine. */
 async function walk(page: Page, x: number, z: number, enough = 0.3) {
-  const box = (await page.locator('.lo-view').boundingBox())!, cx = box.x + box.width / 2, cy = box.y + box.height * 0.72
+  const box = (await page.locator('.lo-view').boundingBox())!, cx = box.x + box.width / 2
+  // The thumb goes where there is no button in the way.
+  const cy = await page.evaluate(([x, y, h]) => y + h * ([0.72, 0.8, 0.62, 0.5, 0.42].find(k => !document.elementFromPoint(x, y + h * k)?.closest('button,input,section')) ?? 0.72), [cx, box.y, box.height])
   await page.mouse.move(cx, cy); await page.mouse.down()
   for (const end = Date.now() + 40_000; Date.now() < end;) {
     const [mx, mz] = await where(page), dx = x - mx, dz = z - mz, far = Math.hypot(dx, dz); if (far <= enough) break
@@ -39,7 +41,7 @@ test('stations and people are bought from the sign of the room, and the save is 
   await page.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw) }, [KEY, JSON.stringify({ v: 1, loops: 5000, goal: 7, rooms: [{ level: 1 }, { level: 1 }, { level: 1 }, { level: 1 }] })])
   await page.goto(URL_NEW); await page.getByRole('button', { name: /^Puerta, nivel 1/ }).click({ timeout: 60_000 })
   const sheet = page.getByRole('region', { name: 'Puerta' }); await sheet.getByRole('button', { name: /^Contratar a Mono/ }).click(); await expect(sheet.getByRole('button', { name: /^Mejorar a Mono/ })).toBeVisible(); await sheet.getByRole('button', { name: /^Mejorar puesto/ }).click(); await expect(sheet.getByText('nivel 2')).toBeVisible(); await sheet.getByRole('button', { name: 'Cerrar' }).click()
-  await page.getByRole('button', { name: /Mejorarte/ }).click(); await page.getByRole('button', { name: /^Mejorar piernas/ }).click(); await expect(page.getByText('1/5')).toBeVisible(); await page.getByRole('button', { name: 'Cerrar' }).click()
+  await page.getByRole('button', { name: /^Tú/ }).click(); await page.getByRole('button', { name: /^Mejorar piernas/ }).click(); await expect(page.getByText('1/5')).toBeVisible(); await page.getByRole('button', { name: 'Cerrar' }).click()
   // The thumb: pressing and dragging moves the player.
   const [x] = await where(page), box = (await page.locator('.lo-view').boundingBox())!, cx = box.x + box.width / 2, cy = box.y + box.height * 0.72; await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 60, cy, { steps: 3 }); await expect.poll(async () => (await where(page))[0], { timeout: 20_000 }).toBeGreaterThan(x + 0.8); await page.mouse.up()
   for (const name of ['Salir del juego', 'Poner música']) { const b = (await page.getByRole('button', { name }).boundingBox())!; expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44) }
@@ -55,9 +57,29 @@ test('the board hands orders, scenery, prizes and records, and the tour takes th
   await page.goto(URL_NEW); await page.getByRole('button', { name: /^Tablón/ }).click({ timeout: 60_000 }); const board = page.getByRole('dialog', { name: 'Tablón' })
   await board.getByRole('button', { name: 'Entregar' }).click(); await expect(page.getByText('Disco nuevo')).toBeVisible()
   await board.getByRole('tab', { name: 'Discos' }).click(); await expect(board.getByText('1 de 24')).toBeVisible()
-  await board.getByRole('tab', { name: 'Decorar' }).click(); await board.getByRole('button', { name: /^Comprar Sofá/ }).click(); await expect(board.getByText('Puesto')).toBeVisible()
+  await board.getByRole('tab', { name: 'Decorar' }).click(); await board.getByRole('button', { name: /^Comprar Sofá/ }).click(); await expect(board.getByRole('button', { name: /^Mover/ })).toBeVisible()
   await board.getByRole('tab', { name: 'Premios' }).click(); await board.getByRole('button', { name: 'Recoger Primera noche' }).click(); await expect(board.getByText('Hecho').first()).toBeAttached()
   expect(await board.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   await board.getByRole('tab', { name: 'Gira' }).click(); await board.getByRole('button', { name: 'Irse a Ibiza' }).click(); await board.getByRole('button', { name: /^Sí/ }).click(); await expect(board).toBeHidden(); await expect(page.getByText('¡Hola, Ibiza!')).toBeVisible()
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as { city: number; discs: string[]; rooms: { level: number }[] }, KEY); expect(saved.city).toBe(1); expect(saved.discs).toHaveLength(1); expect(saved.rooms.filter(r => r.level)).toHaveLength(3); expect(errors).toEqual([])
+})
+test('the hands, the clothes, the paint, the team and the nights', async ({ page }) => {
+  test.setTimeout(240_000); await page.emulateMedia({ reducedMotion: 'reduce' })
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
+  const rooms = Array.from({ length: 12 }, () => ({ level: 4, staff: 2, stock: 8, energy: 20 }))
+  await page.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw) }, [KEY, JSON.stringify({ v: 1, loops: 5000, goal: 20, rooms, done: { mine: 12 } })])
+  await page.goto(URL_NEW); await expect(page.locator('.lo-tags')).toBeAttached({ timeout: 60_000 })
+  // On the mark of the door there is always somebody waiting, with a pass to look at.
+  const card = page.getByRole('region', { name: '¿Es el pase de hoy?' })
+  await expect(async () => { if (!await card.isVisible()) await walk(page, -1.95, -0.5); await expect(card).toBeVisible({ timeout: 8_000 }) }).toPass({ timeout: 60_000 })
+  for (const b of await card.getByRole('button').all()) { const box = (await b.boundingBox())!; expect(box.height).toBeGreaterThanOrEqual(44); expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width) }
+  await card.getByRole('button').first().click(); await expect(card.getByRole('status')).toBeVisible()
+  await page.getByRole('button', { name: /^Tú/ }).click(); await page.getByRole('button', { name: 'Cambiarme de ropa' }).click()
+  const wardrobe = page.getByRole('region', { name: 'Tu ropa' }); await wardrobe.getByRole('button', { name: 'Disco Culture' }).click(); await wardrobe.getByRole('tab', { name: 'Pelo' }).click(); await wardrobe.getByRole('button', { name: 'Trenzas' }).click(); await wardrobe.getByRole('button', { name: 'Listo' }).click(); await expect(wardrobe).toBeHidden()
+  await page.getByRole('button', { name: /^Puerta, nivel/ }).click(); const door = page.getByRole('region', { name: 'Puerta' }); await door.getByRole('button', { name: 'Pintar la sala' }).click(); await door.getByRole('button', { name: 'Damero' }).click(); await door.getByRole('button', { name: 'Listo' }).click()
+  await walk(page, 0, 0.6); await walk(page, 0, -4); await page.getByRole('button', { name: /^Moda, nivel/ }).click(); const moda = page.getByRole('region', { name: 'Moda' }); await moda.getByRole('button', { name: 'Cambiar de persona' }).click(); await moda.getByRole('button', { name: /^Luitzmi/ }).click(); await expect(moda.getByRole('heading', { name: /^Luitzmi/ })).toBeVisible(); await moda.getByRole('button', { name: 'Cerrar' }).click()
+  await page.getByRole('button', { name: /^Tablón/ }).click(); const board = page.getByRole('dialog', { name: 'Tablón' }); await board.getByRole('tab', { name: 'Noches' }).click(); expect(await board.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true); await board.getByRole('button', { name: 'Empezar Festival' }).click(); await expect(board).toBeHidden(); await expect(page.locator('.lo-night')).toContainText('Festival')
+  await page.getByRole('button', { name: 'Salir del juego' }).click(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as { look: { top: number; hair: number }; paint: { floor: number }[]; posts: number[] }, KEY)
+  expect(saved.look).toMatchObject({ top: 2, hair: 4 }); expect(saved.paint[0].floor).toBeGreaterThan(0); expect(saved.posts[3]).toBe(2); expect(errors).toEqual([])
 })

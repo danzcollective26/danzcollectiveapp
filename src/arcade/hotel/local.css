@@ -81,4 +81,64 @@
 .lo-city p{margin-top:4px}
 .lo-two{display:grid}
 .lo-root .lo-two .ed-main{justify-content:center}
-@media(min-width:821px),(max-height:480px){.lo-root .lo-stars{margin-left:0!important}.lo-event{grid-column:1/4;justify-self:start}.lo-left{grid-auto-flow:column}}
+@media(min-width:821px),(max-height:480px){.lo-root .ed-top{grid-template-columns:auto auto 1fr 46px}.lo-root .lo-stars{margin-left:0!important}.lo-event{grid-column:1/4;justify-self:start}.lo-left{grid-auto-flow:column}}
+/* Little games of the rooms: a white card over the bar. */
+.ha-card{position:absolute;left:50%;bottom:calc(var(--safe-b) + 128px);z-index:2;width:min(344px,calc(100% - 20px));padding:9px 12px 12px;background:var(--ink);border:3px solid var(--cream);transform:translateX(-50%);animation:ha-in .16s ease-out}
+@keyframes ha-in{from{opacity:0;translate:0 14px}}
+.ha-card.is-good{border-color:var(--lime)}.ha-card.is-bad{border-color:#ff5b4a}
+.ha-card header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ha-card h2{font:400 21px/1.1 'Edificio Anton',Impact,sans-serif;text-transform:uppercase}
+.ha-card header b{padding:1px 8px 2px;background:var(--lime);color:var(--ink);font-size:13px}
+.ha-how{margin-top:7px!important;font-size:13px;color:var(--soft);text-align:center}
+.ha-end{padding:20px 0 16px;font:400 40px/1 'Edificio Anton',Impact,sans-serif;text-align:center;color:var(--lime)}
+.ha-art{display:block;width:100%;margin:5px 0;overflow:visible}
+.ha-sign{background:var(--cream);touch-action:none;cursor:crosshair}
+.ha-row,.ha-pair{display:flex;align-items:center;justify-content:center;gap:16px;min-height:74px;margin:5px 0}
+.ha-row>b{font-size:17px}
+.ha-think{display:grid;place-items:center;width:78px;height:68px;background:var(--cream)}
+.ha-pair{gap:26px}.ha-pair figure{margin:0;padding:7px 14px 5px;background:var(--cream);color:var(--ink);text-align:center;font-size:13px}.ha-pair .is-pass{rotate:-4deg}
+.ha-change{min-height:48px;gap:28px;font-size:16px}.ha-change b{font:400 34px/1 'Edificio Anton',Impact,sans-serif;color:var(--lime)}
+.ha-say{padding:11px 0 9px;font-size:16px;text-align:center}
+.ha-dots{display:flex;gap:6px;margin:0;padding:0;list-style:none}.ha-dots li{width:14px;height:14px;background:var(--line)}.ha-dots .is-on{background:var(--lime)}
+.lo-root .ha-one,.lo-root .ha-keys button{min-height:56px;background:var(--lime);color:var(--ink);font:400 22px/1 'Edificio Anton',Impact,sans-serif;touch-action:none}
+.lo-root .ha-one{width:100%}.lo-root .ha-one:active{background:#fff}
+.ha-keys{display:grid;gap:8px}.ha-keys.is-2{grid-template-columns:1fr 1fr}.ha-keys.is-3{grid-template-columns:repeat(3,1fr)}.ha-keys.is-4{grid-template-columns:repeat(4,1fr)}
+.lo-root .ha-keys.is-4 button{display:grid;place-items:center;min-height:62px;background:var(--cream)}
+.lo-root .ha-keys .is-no{background:#ff789f}
+.lo-root .ha-keys .ha-coin{justify-self:center;width:62px;height:62px;border-radius:50%;background:#ffd24a;box-shadow:inset 0 0 0 5px #d69c1c;font-size:28px}
+.lo-root .ha-keys.is-pads{margin-top:6px}.lo-root .ha-keys.is-pads button{background:color-mix(in srgb,var(--lamp) 34%,#121214);box-shadow:inset 0 0 0 3px var(--lamp)}
+.lo-root .ha-keys.is-pads .is-lit{background:var(--lamp);box-shadow:0 0 0 4px #fff}
+.ha-dial{display:block;width:100%;height:48px;margin:0;accent-color:var(--lime);touch-action:none}
+.ha-time{position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--lime);transform-origin:0 0}
+/* Special night: replaces the goal while it lasts. */
+.lo-night{grid-column:1/-1;justify-self:center;display:grid;grid-template-columns:auto auto auto;align-items:center;gap:0 14px;min-width:270px;max-width:100%;padding:6px 14px 9px;background:var(--lime);color:var(--ink);pointer-events:none}
+.lo-night b{font:400 21px/1.2 'Edificio Anton',Impact,sans-serif;text-transform:uppercase}.lo-night strong{font:400 21px/1.2 'Edificio Anton',Impact,sans-serif;font-variant-numeric:tabular-nums;text-align:right}
+.lo-night span{font-size:14px;text-align:center}
+.lo-night u{grid-column:1/-1;height:7px;margin-top:4px;background:#12121433;overflow:hidden}.lo-night i{display:block;height:100%;background:var(--ink);transform-origin:0 0}
+.lo-night .is-noise i{background:#d2342f}
+/* Choosing: people, clothes and paint. */
+.lo-root .ed-round.lo-back{width:auto;min-width:46px;padding:0 12px;font:400 17px/1 'Edificio Anton',Impact,sans-serif!important;white-space:nowrap;justify-self:start}
+.lo-root .lo-tabs{grid-template-columns:repeat(3,1fr)}
+.lo-trait{display:grid;gap:3px;margin-top:6px!important}.lo-trait span{display:block;padding-left:20px;position:relative;font-size:13.5px}.lo-trait span::before{content:'+';position:absolute;left:3px;top:-2px;font-size:17px;color:var(--lime)}.lo-trait .is-bad::before{content:'–';color:#ff8a96}
+.lo-root .lo-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lo-root .lo-pair button,.lo-root .lo-chip{min-height:46px;padding:0 12px;background:var(--line);color:var(--cream);font-size:15px}
+.lo-root .lo-pair button[aria-selected=true]{background:var(--cream);color:var(--ink)}
+.lo-pick{display:grid;gap:7px;max-height:27vh;overflow:auto;touch-action:pan-y}
+.lo-root .lo-pick>button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;background:var(--dark);text-align:left}.lo-root .lo-pick>button b{font:400 19px/1.15 'Edificio Anton',Impact,sans-serif}.lo-pick>button em{font-style:normal;color:var(--soft)}.lo-pick>button small{grid-column:1/-1;font-size:13px;color:var(--soft)}
+.lo-choose{display:grid;gap:12px;max-height:46vh;overflow:auto;touch-action:pan-y}
+.lo-choose h3{margin:0 0 6px;font:800 14px/1 'Edificio Nunito',system-ui,sans-serif;color:var(--soft)}.lo-choose h3 b{color:var(--cream)}
+.lo-swatches{display:flex;flex-wrap:wrap;gap:8px}
+.lo-root .lo-swatches button{width:44px;height:44px;background:var(--c);box-shadow:inset 0 0 0 2px #ffffff40}
+.lo-root .lo-swatches button.is-word{width:auto;padding:0 12px;background:var(--line);font-size:14px}
+.lo-root .lo-swatches button[aria-pressed=true]{outline:4px solid var(--lime);outline-offset:-1px}
+.lo-root .lo-swatches button.is-word[aria-pressed=true]{outline:0;background:var(--lime);color:var(--ink)}
+.lo-holding{position:absolute;left:0;right:0;bottom:var(--safe-b);display:grid;grid-template-columns:auto 1fr;gap:10px;padding:0 var(--safe-x)}
+.lo-root .lo-holding .ed-main{justify-content:center}.lo-root .lo-holding .lo-chip{min-height:60px;background:var(--cream);color:var(--ink)}
+@media(min-width:821px),(max-height:480px){.ha-card{bottom:var(--safe-b)}.lo-night{grid-column:1/4;justify-self:start}.lo-root .lo-look{left:auto;right:0;bottom:0;width:min(420px,46%);top:0;overflow:auto;padding-right:max(18px,var(--safe-x))}.lo-pick,.lo-choose{max-height:none}}
+.lo-root .lo-ok{margin-top:4px}
+.lo-root .lo-parts{grid-template-columns:repeat(5,1fr)}
+.lo-fixed{min-height:176px}
+.lo-root .lo-look .lo-swatches .is-word{padding:0 10px;font-size:13.5px}
+/* Not fully opaque on purpose: Chromium stops drawing the enlarged canvas when an opaque sheet covers half of it. */
+.lo-root .ed-sheet{background:rgb(17 17 19 / .985)}
+/* The thumb can start walking on the card too; only what is touched in the game stops it. */
+.lo-root .ha-card{pointer-events:none}.lo-root .ha-card :is(button,input,.ha-sign){pointer-events:auto}

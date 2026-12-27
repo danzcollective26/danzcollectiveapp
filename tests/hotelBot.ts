@@ -1,12 +1,34 @@
 /** Plays EL LOCAL like a person: goes where it is needed, buys what it can. Used by the tests and to tune prices. */
 import { buyDecor, decorFits, handOrder, ORDERS, prizeReady, takePrize, worth, boxTime, carryOf, goalOf, isTired, nextPlace, route, staffCost, startDrop, stationCost, step, stockRoom, upgradeMe, upgradeStaff, upgradeStation, giftCost, GIFT_TOP, type Event, type Local } from '../src/arcade/hotel/engine.ts'
-import { DECOR, PRIZES } from '../src/arcade/hotel/more.ts'
+import { canNight, nightNeed, startNight } from '../src/arcade/hotel/engine.ts'
+import { COINS, layerAt, lift, press, subject, tune, watching, type Play } from '../src/arcade/hotel/gestures.ts'
+import { DECOR, NIGHTS, PRIZES } from '../src/arcade/hotel/more.ts'
 import { cashOf, FIRST, openPadOf, padOf, PLACES, slotsAt, TOP_LEVEL, type Point } from '../src/arcade/hotel/local.ts'
 
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
+/** Hands that know every game. `skill` 1 never fails; less than that, answers wrong now and then. Called many times a second. */
+export function gesture(p: Play, clock: number, skill = 1, luck: () => number = Math.random) {
+  if (p.score !== null) return
+  const ok = luck() < skill, pause = () => p.ago > 0.35
+  switch (p.id) {
+    case 'recepcion': if (clock > 1) press(p, (p.data[0] === p.data[2] && p.data[1] === p.data[3]) === ok ? 0 : 1); return
+    case 'envios': if (pause()) press(p, ok ? p.data[p.n] : 1 - p.data[p.n]); return
+    case 'musica': if (!p.on || p.t > p.data[p.n] - 0.02 + (ok ? 0 : 0.2)) press(p); return
+    case 'moda': if (p.ago > 0.8) press(p, ok ? p.data.slice(p.n * 5 + 1, p.n * 5 + 5).indexOf(p.data[p.n * 5]) : 0); return
+    case 'video': if (!p.on || (pause() && Math.abs(subject(p)) < (ok ? 0.1 : 0.4))) press(p); return
+    case 'primos': if (!p.on || (pause() && Math.abs(layerAt(p) - p.data[p.data.length - 1]) < (ok ? 0.04 : 0.15))) press(p); return
+    case 'sello': if (p.ago > 0.25) press(p, p.n); return
+    case 'azotea': if (!p.hold) press(p); else if (p.x > p.data[0] + (ok ? 0 : 0.12)) lift(p); return
+    case 'tienda': if (pause()) { const left = p.data[0] - p.x; press(p, left >= 5 || !ok ? 2 : left >= COINS[1] ? 1 : 0) } return
+    case 'radio': tune(p, p.x + Math.max(-0.02, Math.min(0.02, p.data[0] - p.x))); return
+    case 'arcade': if (!p.on || pause()) press(p, ok ? p.data[p.n] : (p.data[p.n] + 1) % 6); return
+    case 'sala': if (!p.on) press(p); else if (!watching(p) && pause()) press(p, ok ? p.data[p.n] : (p.data[p.n] + 1) % 4); return
+  }
+}
 export function buy(g: Local) {
   if (startDrop(g)) return
   for (let k = 0; k < ORDERS; k++) handOrder(g, k); PRIZES.forEach((_, k) => { if (prizeReady(g, k)) takePrize(g, k) })
+  if (canNight(g) && nightNeed(g, 'manos')) startNight(g, NIGHTS[g.done.nights % NIGHTS.length].id)
   const next = nextPlace(g), save = next !== null ? PLACES[next].open - g.opening : Infinity, options: [number, () => void][] = []
   g.rooms.forEach((r, i) => { if (!r.level) return; if (r.level < TOP_LEVEL) options.push([stationCost(g, i) * (i < FIRST ? 1.6 : 1), () => upgradeStation(g, i)]); if (r.staff < TOP_LEVEL) options.push([staffCost(g, i) * (r.staff ? 1.3 : 0.6), () => upgradeStaff(g, i)]) })
   for (const k of ['legs', 'arms', 'magnet'] as const) if (g.me[k] < GIFT_TOP) options.push([giftCost(g, k) * 1.2, () => upgradeMe(g, k)])
@@ -28,11 +50,15 @@ export function target(g: Local): Point {
   return best
 }
 /** Runs the game for some seconds; `hands` false leaves the player still. */
-export function play(g: Local, seconds: number, hands = true, seen: (e: Event, g: Local) => void = () => {}, dt = 1 / 20) {
+export function play(g: Local, seconds: number, hands = true, seen: (e: Event, g: Local) => void = () => {}, dt = 1 / 20, skill = 0.75) {
+  let act: unknown = null, since = 0, lucky = 7; const luck = () => { lucky = (lucky * 16807) % 2147483647; return lucky / 2147483647 }
   let goal: Point | null = null, think = 0, shop = 0
   for (let t = 0; t < seconds; t += dt) {
     let input = { x: 0, z: 0 }
     if (hands) {
+      if (g.act !== act) { act = g.act; since = 0 } since += dt
+      // Half of the clients get the little game; with one on the hands nobody walks away.
+      if (g.act && skill > 0 && (g.act.play.on || g.night?.id === 'manos' || g.done.tries < 1 || g.nextId % 2)) { if (since > 0.3) gesture(g.act.play, since, skill, luck); if (g.act.play.on) { for (const e of step(g, input, dt)) seen(e, g); continue } }
       think -= dt; shop -= dt; if (shop <= 0) { shop = 2; buy(g) }
       if (think <= 0 || !goal) { goal = target(g); think = 0.7 }
       const p = route(g.me, goal).find(q => far(g.me, q) > 0.25); if (p) { const d = far(g.me, p); input = { x: (p.x - g.me.x) / d, z: (p.z - g.me.z) / d } }

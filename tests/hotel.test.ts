@@ -85,7 +85,7 @@ test('what happens never solves itself, and the player can solve all of it', () 
 test('nobody appears on top of the player', () => { for (let seed = 1; seed < 60; seed++) { const g = createLocal(seed); g.rooms[3].level = 1; Object.assign(g.me, { x: 0.4, z: seed % 2 ? 1.4 : -4.8 }); happenNow(g, 'baul'); assert.ok(Math.hypot(g.event!.x - g.me.x, g.event!.z - g.me.z) > 2.4) } })
 test('a dark room stops until somebody goes to the switch, and there is no blackout for ever elsewhere', () => {
   const g = busy('apagon'), i = g.event!.place; g.clients = [{ id: 1, look: 0, vip: false, state: 'wait', place: i, slot: 0, ...inside(i, -1, -0.4), ry: 0, walking: false, path: [], patience: 1, progress: 0, paid: true, mood: 'ok' }]
-  run(g, 10); assert.equal(g.clients.find(c => c.id === 1)!.progress, 0); Object.assign(g.me, padOf(i)); run(g, 6); assert.equal(g.event, null); assert.ok(g.rooms[i].cash > 0)
+  run(g, 10); assert.equal(g.clients.find(c => c.id === 1)!.progress, 0); Object.assign(g.me, padOf(i)); run(g, 10); assert.equal(g.event, null); assert.ok(g.rooms[i].cash > 0)
 })
 test('León pays the impossible only when it is done by hand and on time', () => {
   const g = busy('leon'); reach(g); run(g, 0.1); assert.ok(g.event?.started); g.done.mine += LEON.clients; assert.ok(run(g, 0.1).some(e => e.type === 'solved' && e.amount > 0)); assert.equal(g.done.feats, 1)

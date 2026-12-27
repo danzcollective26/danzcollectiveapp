@@ -1,5 +1,5 @@
 /** Loose pieces of EL LOCAL: scenery that is bought, tokens, floor marks, rat, barriers. All seen from above. */
-import type { DecorId } from './more.ts'
+import type { DecorId, NightId } from './more.ts'
 import type { Sculpt } from '../edificio/sculpt.ts'
 import { flight } from './newRooms.ts'
 import { speaker } from '../edificio/rooms.ts'
@@ -25,3 +25,15 @@ export const DECOR_SHAPE: Record<DecorId, (s: Sculpt) => void> = {
   humo: s => { s.box('#201f25', 0.6, 0.4, 0.45, 0, 0.05, 0, { r: 0.03 }).tube('#d8d3e2', 0.09, 0.14, 0, 0.45, 0, METAL); for (const [x, y, z, r] of [[0, 0.75, 0, 0.17], [0.16, 0.95, 0.05, 0.22], [-0.14, 1.1, -0.04, 0.25], [0.12, 1.32, 0, 0.27]]) s.ball('#f3f0e8', r, x, y, z, { glow: 0.35 }) },
   laser: s => { for (const x of [-0.2, 0.2]) for (const z of [-0.2, 0.2]) s.rod('#d8d3e2', 0.025, [x, 0, z], [x, 1.4, z], METAL); for (let i = 0; i < 5; i++) for (const z of [-0.2, 0.2]) s.rod('#d8d3e2', 0.014, [-0.2, i * 0.28, z], [0.2, i * 0.28 + 0.28, z], METAL); s.box('#201f25', 0.5, 0.2, 0.5, 0, 1.4, 0, { r: 0.02 }); for (const [c, x, z] of [['#d9ff6b', -1, 0.6], ['#ff789f', 0.3, 1], ['#ba9efa', 1, 0.5], ['#8dd8c8', -0.4, 1.1]] as const) s.rod(c, 0.022, [x * 0.2, 1.5, z * 0.2], [x * 1.1, 2.1, z * 0.9], SHINE) },
 }
+
+const GOLD = { gloss: 1 }
+/** Trophies of the special nights, on the wall by the door. */
+export const TROPHY: Record<NightId, (s: Sculpt) => void> = {
+  inauguracion: s => { base(s); s.rod('#d8d3e2', 0.022, [-0.13, 0.16, 0], [0.1, 0.52, 0], METAL).rod('#d8d3e2', 0.022, [0.13, 0.16, 0], [-0.1, 0.52, 0], METAL); for (const x of [-0.13, 0.13]) s.ring('#d2342f', 0.065, 0.02, x, 0.14, 0.02, { rx: Math.PI / 2 }); s.box('#ff789f', 0.5, 0.07, 0.02, 0, 0.3, 0.05, { rz: 0.1, r: 0 }) },
+  manos: s => { base(s); s.box('#f2b92e', 0.2, 0.22, 0.09, 0, 0.14, 0, { ...GOLD, r: 0.04 }); for (let i = 0; i < 4; i++) s.tube('#f2b92e', 0.027, 0.17 + (i === 1 || i === 2 ? 0.05 : 0), -0.075 + i * 0.05, 0.33, 0, GOLD); s.rod('#f2b92e', 0.03, [0.09, 0.2, 0], [0.18, 0.34, 0], GOLD) },
+  vecinos: s => { base(s); s.lathe('#8d5a9a', [[0.17, 0], [0.12, 0.26], [0.16, 0.36], [0.05, 0.42]], 0, 0.1, 0, { gloss: 0.1 }).tube('#f3f0e8', 0.135, 0.045, 0, 0.32, 0).ball('#f2b92e', 0.085, 0, 0.58, 0, GOLD) },
+  festival: s => { base(s); s.group(0, 0.1, 0, 0, () => { s.box('#f2b92e', 0.3, 0.46, 0.24, 0, 0, 0, { ...GOLD, r: 0.02 }); for (const [y, r] of [[0.15, 0.1], [0.35, 0.06]]) s.tube('#17151c', r, 0.02, 0, y, 0.12, { rx: Math.PI / 2 }).ball('#f3f0e8', r * 0.45, 0, y, 0.135) }) },
+  plomos: s => { base(s); s.box('#f3f0e8', 0.32, 0.32, 0.08, 0, 0.14, 0, { r: 0.05, gloss: 0.5 }).tube('#f2b92e', 0.11, 0.02, 0, 0.3, 0.04, { ...GOLD, rx: Math.PI / 2 }); for (const x of [-0.045, 0.045]) s.tube('#17151c', 0.02, 0.03, x, 0.3, 0.05, { rx: Math.PI / 2 }) },
+  alfombra: s => { base(s, '#a8283a'); for (const x of [-0.13, 0.13]) s.rod('#f2b92e', 0.022, [x, 0.1, 0], [x, 0.44, 0], GOLD).ball('#f2b92e', 0.045, x, 0.47, 0, GOLD); s.cable('#a8283a', 0.028, [-0.13, 0.42, 0], [0.13, 0.42, 0], 0.1) },
+}
+function base(s: Sculpt, color = '#17151c') { s.box(color, 0.42, 0.07, 0.24, 0, 0, 0, { gloss: 0.5, r: 0.01 }).box('#f2b92e', 0.36, 0.03, 0.2, 0, 0.07, 0, { ...GOLD, r: 0.01 }) }

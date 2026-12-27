@@ -39,6 +39,7 @@ export function drawBubbles(c: CanvasRenderingContext2D, w: number, h: number, g
   const mood = (p: number) => p > 0.5 ? '#d9ff6b' : p > 0.25 ? '#ffd24a' : '#ff4a5e'
   const draw = (k: Client, head: { x: number; y: number }) => {
     const r = g.rooms[k.place], shake = k.patience < 0.25 && !k.paid ? Math.sin(clock * 30) * 2 : 0, x = head.x + shake, y = head.y
+    if (g.act?.client === k.id && g.act.play.on) return
     if (k.paid) bubble(x, y, PLACES[k.place].id, INK, '#ffffff', k.progress, '#d9ff6b', 19)
     else if (!r.stock) bubble(x, y, 'box', '#ffb347', INK, k.patience, mood(k.patience))
     else if (k.vip) bubble(x, y, 'star', '#ffd24a', INK, k.patience, mood(k.patience), 21, true)
@@ -62,8 +63,8 @@ export function drawBubbles(c: CanvasRenderingContext2D, w: number, h: number, g
   // Who is waiting with something to say.
   const e = g.event
   if (e && e.kind !== 'cola') {
-    const tall = e.kind === 'baul' || e.kind === 'leon' || e.kind === 'alpi', p = scene.spot(e.x, tall ? 2.0 : e.kind === 'apagon' ? 1.2 : 1, e.z), x = Math.max(34, Math.min(w - 34, p.x)), y = Math.max(192, Math.min(h - 140, p.y)), left = e.kind === 'apagon' ? e.hold / 1.3 : e.kind === 'leon' && e.started ? (g.done.mine - e.n) / LEON.clients : e.left / 40
-    bubble(x, y, e.kind === 'apagon' ? 'bolt' : 'star', e.kind === 'leon' && e.started ? INK : '#d9ff6b', e.kind === 'leon' && e.started ? '#d9ff6b' : INK, left, e.left < 10 ? '#ff4a5e' : '#d9ff6b', 21, true)
+    const tall = e.kind === 'vecino' || e.kind === 'baul' || e.kind === 'leon' || e.kind === 'alpi', p = scene.spot(e.x, tall ? 2.0 : e.kind === 'apagon' ? 1.2 : 1, e.z), x = Math.max(34, Math.min(w - 34, p.x)), y = Math.max(192, Math.min(h - 140, p.y)), left = e.kind === 'apagon' ? e.hold / 1.3 : e.kind === 'leon' && e.started ? (g.done.mine - e.n) / LEON.clients : e.kind === 'vecino' ? 1 - (g.night?.noise ?? 0) / 100 : e.left / 40
+    bubble(x, y, e.kind === 'apagon' ? 'bolt' : 'star', e.kind === 'leon' && e.started ? INK : '#d9ff6b', e.kind === 'leon' && e.started ? '#d9ff6b' : INK, left, e.left < 10 || (e.kind === 'vecino' && (g.night?.noise ?? 0) > 70) ? '#ff4a5e' : '#d9ff6b', 21, true)
     if (e.kind === 'leon' && e.started) text(`${g.done.mine - e.n}/${LEON.clients} · ${Math.ceil(e.left)} s`, x, y - 38, 18, '#d9ff6b')
   }
   // Where to go next: an arrow that bounces on the spot.

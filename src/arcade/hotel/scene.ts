@@ -7,18 +7,22 @@ import type { CastId } from '../edificio/floors.ts'
 import { looseGeometry, roomUniforms, setMood, shared, type RoomUniforms } from '../edificio/materials.ts'
 import { createPeople, type Person } from '../edificio/people.ts'
 import { paintAtlas, type Atlas } from '../edificio/signs.ts'
-import { cityOf, goalOf, isTired, nextPlace, payAt, rowsOf, type Client, type Local } from './engine.ts'
+import { SCENERY } from './cities.ts'
+import { cityOf, decorAt, decorOk, dropSpot, goalOf, isTired, nextPlace, payAt, rowsOf, sunSide, type Client, type Local } from './engine.ts'
 import { edge, inkUniforms, printed, setInks, sticker, type InkUniforms } from './ink.ts'
 import { cashOf, CENTER, COUNT, FIRST, openPadOf, padOf, PLACES, ROW, stackOf, stageAt, type Point } from './local.ts'
-import { DECOR, type DecorId } from './more.ts'
-import { DECOR_SHAPE, mark, petals, rat, tape, token } from './props.ts'
+import type { Look } from './looks.ts'
+import { sculptMe } from './me.ts'
+import { DECOR, NIGHTS, type CityId, type DecorId } from './more.ts'
+import { DECOR_SHAPE, mark, petals, rat, tape, token, TROPHY } from './props.ts'
 import { paintStencils } from './stencil.ts'
 import { CREW, makePart, SIGNS, WIDE, type LocalPart } from './parts.ts'
 
+const PLAIN = { wall: 0, floor: 0 }
 const NEON = ['#ff3f8e', '#4fd0ff', '#d2ff4a', '#a46bff', '#ffb83f'].map(c => new THREE.Color(c))
 const FOV = 26, TILT = 0.97
 const GUESTS: CastId[] = ['crowd0', 'crowd1', 'crowd2', 'crowd3', 'crowd4', 'crowd5', 'crowd6']
-type Part = { group: THREE.Group; uniforms: RoomUniforms & InkUniforms; loose: THREE.ShaderMaterial; baked: THREE.ShaderMaterial; id: LocalPart; stage: number; wanted: string; ticket: number; meshes: THREE.Mesh[]; crew: (Person | undefined)[]; flash: number; ready: boolean; place: number }
+type Part = { group: THREE.Group; uniforms: RoomUniforms & InkUniforms; loose: THREE.ShaderMaterial; baked: THREE.ShaderMaterial; id: LocalPart; stage: number; wanted: string; ticket: number; meshes: THREE.Mesh[]; crew: (Person | undefined)[]; cast: CastId[]; flash: number; ready: boolean; place: number }
 type Bundle = { from: THREE.Vector3; t: number; place: number }
 
 export type Scene = {
@@ -29,6 +33,8 @@ export type Scene = {
   cheer(place: number): void
   party(at?: Point, count?: number): void
   fly(place: number, amount: number): void
+  /** Looks closely at the player or at a room while something is being chosen; null goes back. */
+  focus(on: 'me' | number | null): void
   resize(): void
   dispose(): void
 }
@@ -42,16 +48,16 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(new THREE.Color().setStyle('#121214', THREE.LinearSRGBColorSpace))
   Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block' }); host.append(renderer.domElement)
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 4, 80), trash = new Set<{ dispose(): void }>(), keep = <T extends { dispose(): void }>(o: T) => { trash.add(o); return o }
-  const { person, move, shape, boxShape, blob, disc } = createPeople(keep, true)
+  const { person, dress: clothe, move, shape, boxShape, blob, disc } = createPeople(keep, true)
 
   /* ---------- pieces of the place ---------- */
   let atlas: Atlas | null = null
   const posters = keep(new THREE.MeshBasicMaterial({ transparent: true, color: '#efe6e6' })), tubes = keep(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }))
-  const parts = new Map<string, Part>(); let paper = '#f3f0e8'
+  const parts = new Map<string, Part>(); let paper = '#f3f0e8', town: CityId = 'madrid'
   const partAt = (key: string, x: number, z: number, place: number) => {
     let p = parts.get(key); if (p) return p
-    const uniforms = { ...roomUniforms(), ...inkUniforms() }, group = new THREE.Group(); group.position.set(x, 0, z); group.visible = false; scene.add(group); uniforms.uOrigin.value.copy(group.position)
-    p = { group, uniforms, loose: keep(sticker(uniforms)), baked: keep(printed(uniforms)), id: 'suelo', stage: 0, wanted: '', ticket: 0, meshes: [], crew: [], flash: 0, ready: false, place }; parts.set(key, p); return p
+    const uniforms = { ...roomUniforms(), ...inkUniforms() }, group = new THREE.Group(); group.position.set(x, 0, z); group.visible = false; if (place < 0) uniforms.uReal.value = 1; scene.add(group); uniforms.uOrigin.value.copy(group.position)
+    p = { group, uniforms, loose: keep(sticker(uniforms)), baked: keep(printed(uniforms)), id: 'suelo', stage: 0, wanted: '', ticket: 0, meshes: [], crew: [], cast: [], flash: 0, ready: false, place }; parts.set(key, p); return p
   }
   const strip = (p: Part) => { p.meshes.splice(0).forEach(m => { m.removeFromParent(); m.geometry.dispose() }) }
   function dress(p: Part, id: LocalPart, stage: number, { position, normal, albedo, finish, light, party, index }: Baked, mood: Mood) {
@@ -70,15 +76,15 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
     p.ready = true; p.group.visible = true
   }
   let tickets = 0, done = () => {}
-  const jobs = new Map<number, { p: Part; id: LocalPart; stage: number; mirror: boolean }>(), workers: Worker[] = []
+  const jobs = new Map<number, { p: Part; id: LocalPart; stage: number; mirror: boolean; paint: typeof PLAIN }>(), workers: Worker[] = []
   const finish = (ticket: number, baked: Baked, mood: Mood) => { const j = jobs.get(ticket); if (!j) return; jobs.delete(ticket); if (j.p.ticket === ticket) dress(j.p, j.id, j.stage, baked, mood); if (![...parts.values()].some(p => !p.ready)) done() }
-  const local = (ticket: number) => { const j = jobs.get(ticket); if (j) { const { baked, mood } = makePart(j.id, j.stage, j.mirror); finish(ticket, baked, mood) } }
+  const local = (ticket: number) => { const j = jobs.get(ticket); if (j) { const { baked, mood } = makePart(j.id, j.stage, j.mirror, town, j.paint); finish(ticket, baked, mood) } }
   const giveUp = () => { workers.splice(0).forEach(w => w.terminate()); for (const t of [...jobs.keys()]) local(t) }
   try { for (let i = 0; i < 2; i++) { const w = new Worker(new URL('./bake.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = e => finish(e.data.ticket, e.data.baked, e.data.mood); w.onerror = giveUp; workers.push(w) } } catch { workers.length = 0 }
-  function ask(p: Part, id: LocalPart, stage: number, mirror: boolean) {
-    const wanted = `${id}${stage}`; if (p.wanted === wanted) return
-    p.wanted = wanted; p.ticket = ++tickets; jobs.set(p.ticket, { p, id, stage, mirror })
-    if (workers.length) workers[p.ticket % workers.length].postMessage({ id, stage, mirror, ticket: p.ticket }); else { const t = p.ticket; setTimeout(() => local(t), 0) }
+  function ask(p: Part, id: LocalPart, stage: number, mirror: boolean, paint = PLAIN) {
+    const wanted = `${id}${stage}${p.place < 0 ? town : `${paint.wall}/${paint.floor}`}`; if (p.wanted === wanted) return
+    p.wanted = wanted; p.ticket = ++tickets; jobs.set(p.ticket, { p, id, stage, mirror, paint })
+    if (workers.length) workers[p.ticket % workers.length].postMessage({ id, stage, mirror, city: town, paint, ticket: p.ticket }); else { const t = p.ticket; setTimeout(() => local(t), 0) }
   }
 
   /* ---------- whoever walks ---------- */
@@ -86,6 +92,7 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
   const air = { ...roomUniforms(), ...inkUniforms() }; setMood(air, { lamps: [{ p: [-3, 3.4, 1.5], color: '#ffd9a8', power: 6.5 }, { p: [3, 3.4, 1], color: '#ffd0a0', power: 6.5 }, { p: [0, 3.6, -4], color: '#ffc8e8', power: 5 }, { p: [0, 3.2, 4], color: '#ffe0b8', power: 5 }], sky: '#e6dcff', ground: '#a87a86', fill: 0.55 })
   const skin = keep(sticker(air)), world = new THREE.Group(); scene.add(world)
   const me = person(world, skin, 'jefe', { x: 0, z: 0, act: 'stand' }, cut.me), courier = person(world, skin, 'baul', { x: 0, z: 0, act: 'stand' }, cut.crew); me.root.scale.multiplyScalar(1.06)
+  let worn = '{}'; const wear = (look: Look) => { const now = JSON.stringify(look); if (now !== worn) { worn = now; clothe(me, sculptMe(look)) } }
   const guests = new Map<number, Person>()
   const taro = new THREE.Group(), bone = {} as Record<DogPiece, THREE.Mesh>, dog = sculptTaro(); world.add(taro)
   for (const k of Object.keys(dog) as DogPiece[]) { const m = new THREE.Mesh(keep(looseGeometry(dog[k])), skin); m.position.set(...DOG_JOINT[k]); m.add(new THREE.Mesh(m.geometry, cut.crew)); taro.add(m); bone[k] = m }
@@ -118,6 +125,10 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
   const scenery = new Map<DecorId, THREE.Mesh>()
   const vermin = new THREE.Mesh(shape(rat), skin); vermin.add(new THREE.Mesh(vermin.geometry, cut.me)); vermin.visible = false; world.add(vermin)
   const parcel = new THREE.Mesh(shape(s => { s.box('#ff789f', 0.55, 0.42, 0.55, 0, 0, 0, { r: 0.02 }).box('#f3f0e8', 0.12, 0.43, 0.56, 0, 0, 0, { r: 0 }).box('#f3f0e8', 0.56, 0.43, 0.12, 0, 0, 0, { r: 0 }); s.group(0, 0.43, 0, 0, () => petals(s, '#d9ff6b', '#121214', 0.17, 0.05)) }), skin); parcel.add(new THREE.Mesh(parcel.geometry, cut.me)); parcel.visible = false; world.add(parcel)
+  const trophies = NIGHTS.map((n, i) => { const m = new THREE.Mesh(shape(TROPHY[n.id]), skin), k = i % 2 ? 1 : -1; m.add(new THREE.Mesh(m.geometry, cut.vip)); m.position.set(k * (1.95 + Math.floor(i / 2) * 1.15), 0.52, 2.45); m.scale.setScalar(1.25); m.visible = false; world.add(m); return m })
+  const spotMark = new THREE.Mesh(ringShape, padMaterial('#d9ff6b')); spotMark.renderOrder = 1; spotMark.visible = false; world.add(spotMark)
+  // Snow of New York: it falls in front of the camera and never touches the rules.
+  const FLAKES = 90, snow = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(0.05, 0.05)), keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false })), FLAKES); snow.frustumCulled = false; snow.visible = false; scene.add(snow)
   const visitors = new Map<string, Person>(), visitor = (id: CastId) => { let p = visitors.get(id); if (!p) { p = person(world, skin, id, { x: 0, z: 0, act: 'stand' }, cut.me); visitors.set(id, p) } return p }
 
   /* ---------- paper ---------- */
@@ -127,7 +138,7 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
   const burst = (at: Point, count: number) => { if (reduced) return; for (let i = 0; i < count; i++) { const b = bit[nextBit = (nextBit + 1) % BITS]; b.life = 1.6 + Math.random(); b.p.set(at.x + (Math.random() - 0.5) * 1.6, 0.8 + Math.random(), at.z - 0.6 + (Math.random() - 0.5)); b.v.set((Math.random() - 0.5) * 3.4, 2.4 + Math.random() * 2.4, (Math.random() - 0.5) * 3); b.spin = Math.random() * 9 } }
 
   /* ---------- camera ---------- */
-  let width = 1, height = 1, clock = 0, near = 0, placed = false, mine: Point = { x: 0, z: 1 }
+  let aim: 'me' | number | null = null, zoom = 1, lift = 0, aside = 0, width = 1, height = 1, clock = 0, near = 0, placed = false, mine: Point = { x: 0, z: 1 }
   const eye = new THREE.Vector3(0, 0, 0), probe = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), euler = new THREE.Euler()
   const resize = () => { const r = host.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height); renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); const tan = Math.tan(FOV * Math.PI / 360); near = Math.max((height < 480 ? 6.6 : 9.2) / 2 / tan, 7.6 / 2 / tan / camera.aspect) }
   resize()
@@ -140,33 +151,45 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
   return {
     ready: paint.then(() => ready), resize, party: (at, count = 60) => burst(at ?? mine, count),
     cheer(place) { const p = parts.get(`p${place}`); if (p) { p.flash = Math.max(p.flash, 0.4); p.crew.forEach(c => { if (c && c.hop < 0.3) c.hop = 1 }) } },
+    focus(on) { aim = on },
     fly(place, amount) { const at = cashOf(place), n = Math.min(14, 2 + Math.ceil(amount)); for (let i = 0; i < n; i++) flying.push({ from: new THREE.Vector3(at.x + (Math.random() - 0.5) * 0.7, 0.1 + i * 0.05, at.z + (Math.random() - 0.5) * 0.5), t: -i * 0.035, place }) },
     spot(x, y, z) { probe.set(x, y, z).project(camera); return { x: (probe.x + 1) / 2 * width, y: (1 - probe.y) / 2 * height } },
     render(g, dt) {
       if (!atlas) return
-      clock += dt; if (paper !== cityOf(g).paper) { paper = cityOf(g).paper; for (const p of parts.values()) (p.uniforms.uPaper.value as THREE.Color).setStyle(paper, THREE.LinearSRGBColorSpace); painted.color.setStyle(paper, THREE.LinearSRGBColorSpace) }
+      clock += dt; const city = cityOf(g), look = SCENERY[city.id]
+      if (town !== city.id || !placed) {
+        town = city.id; paper = city.paper; for (const p of parts.values()) (p.uniforms.uPaper.value as THREE.Color).setStyle(paper, THREE.LinearSRGBColorSpace)
+        painted.color.setStyle(look.stencil, THREE.LinearSRGBColorSpace); renderer.setClearColor(new THREE.Color().setStyle(look.back, THREE.LinearSRGBColorSpace)); air.uTint.value.set(...look.tint.map(v => 1 + (v - 1) * 0.35))
+      }
+      wear(g.look); const sun = sunSide(g)
       const rows = rowsOf(g), wild = g.drop > 0, beatAt = clock * 124 / 60, beat = (1 - beatAt % 1) ** 2.4; shared.uBeat.value = beat; mine = g.me
 
       /* camera first: what is near gets lit first */
-      const tan = Math.tan(FOV * Math.PI / 360), seen = near * tan * 2 * camera.aspect, side = Math.max(0, WIDE + 0.5 - seen / 2), tx = Math.max(-side, Math.min(side, g.me.x)), tz = Math.max(-(rows - 1) * ROW - 0.9, Math.min(-0.9, g.me.z - 1.7)), ease = placed ? Math.min(1, dt * 6) : 1; placed = true
+      const tan = Math.tan(FOV * Math.PI / 360), seen = near * tan * 2 * camera.aspect, side = Math.max(0, WIDE + 0.5 - seen / 2); let tx = Math.max(-side, Math.min(side, g.me.x)), tz = Math.max(-(rows - 1) * ROW - 0.9, Math.min(-0.9, g.me.z - 1.7)), ease = placed ? Math.min(1, dt * 6) : 1; placed = true
+      // Choosing clothes or paint: closer, and higher on the screen, because the sheet covers the lower half (on a wide screen, the right side).
+      const room = typeof aim === 'number' ? PLACES[aim] : null, wide = camera.aspect > 1.1; zoom += ((aim === 'me' ? 0.4 : room ? wide ? 0.62 : 0.86 : 1) - zoom) * ease; lift += ((aim === null ? 0 : wide ? aim === 'me' ? -0.35 : 0.2 : aim === 'me' ? 1.15 : 1.9) - lift) * ease; aside += ((aim !== null && wide ? seen * zoom * 0.2 : 0) - aside) * ease
+      if (aim === 'me') { tx = g.me.x; tz = g.me.z } else if (room) { tx = -room.side * CENTER; tz = -room.row * ROW - 1.3 }
       eye.x += (tx - eye.x) * ease; eye.z += (tz - eye.z) * ease
-      camera.position.set(eye.x, Math.sin(TILT) * near + 0.4, eye.z + Math.cos(TILT) * near); camera.lookAt(eye.x, 0.4, eye.z); camera.updateMatrixWorld(); air.uOrigin.value.set(eye.x, 0, eye.z)
+      { const d = near * zoom, x = eye.x + aside, z = eye.z + lift; camera.position.set(x, Math.sin(TILT) * d + 0.4, z + Math.cos(TILT) * d); camera.lookAt(x, 0.4, z) } camera.updateMatrixWorld(); air.uOrigin.value.set(eye.x, 0, eye.z)
 
       for (let r = 0; r < rows; r++) ask(partAt(`r${r}`, 0, -r * ROW, -1), r ? 'suelo' : 'entrada', 0, false)
       PLACES.forEach((place, i) => {
         const key = `p${i}`; if (place.row >= rows) return
-        const p = partAt(key, -place.side * CENTER, -place.row * ROW, i), level = g.rooms[i].level; ask(p, level ? place.id : 'obra', level ? stageAt(level) : 0, place.side < 0)
+        const p = partAt(key, -place.side * CENTER, -place.row * ROW, i), level = g.rooms[i].level; ask(p, level ? place.id : 'obra', level ? stageAt(level) : 0, place.side < 0, level ? g.paint[i] : PLAIN)
         if (p.id === 'obra' || !p.ready) return
         const staff = g.rooms[i].staff
         CREW[place.id].forEach((s, k) => {
-          const here = staff > 0 && s.from <= p.stage
-          if (here && !p.crew[k]) { p.crew[k] = person(p.group, p.loose, s.id, { ...s, x: s.x * place.side, ry: (s.ry ?? 0) * place.side }, cut.crew); p.crew[k]!.hop = 1 } else if (!here && p.crew[k]) { p.crew[k]!.root.removeFromParent(); p.crew[k] = undefined }
+          // The first of the list is whoever works here today.
+          const here = staff > 0 && s.from <= p.stage, id = k || i === 1 ? s.id : PLACES[g.posts[i]].cast
+          if (p.crew[k] && p.cast[k] !== id) { p.crew[k]!.root.removeFromParent(); p.crew[k] = undefined }
+          if (here && !p.crew[k]) { p.cast[k] = id; p.crew[k] = person(p.group, p.loose, id, { ...s, x: s.x * place.side, ry: (s.ry ?? 0) * place.side }, cut.crew); p.crew[k]!.hop = 1 } else if (!here && p.crew[k]) { p.crew[k]!.root.removeFromParent(); p.crew[k] = undefined }
         })
       })
       // A new game after a long one: the rooms that no longer exist go away.
       for (const [key, p] of parts) if ((p.place >= 0 ? PLACES[p.place].row : Number(key.slice(1))) >= rows) { strip(p); p.crew.forEach(c => c?.root.removeFromParent()); p.group.removeFromParent(); parts.delete(key) }
       for (const p of parts.values()) {
         p.flash = Math.max(0, p.flash - dt * 1.4); p.uniforms.uFlash.value = p.flash * p.flash * 0.7; const dim = p.uniforms.uDim; dim.value += ((wild ? 0.2 : g.event?.kind === 'apagon' && g.event.place === p.place ? 0.1 : p.id === 'obra' ? 0.85 : 1) - dim.value) * Math.min(1, dt * 7)
+        { const side = p.place >= 0 ? PLACES[p.place].side : 0, warm = sun && side ? side === sun ? 1.24 : 0.84 : 1, t = p.uniforms.uTint.value as THREE.Vector3, soft = p.place < 0 ? 1 : 0.55, k = Math.min(1, dt * 3); t.x += (1 + (look.tint[0] - 1) * soft + (warm - 1) - t.x) * k; t.y += (1 + (look.tint[1] - 1) * soft + (warm - 1) * 0.85 - t.y) * k; t.z += (1 + (look.tint[2] - 1) * soft + (warm - 1) * 0.35 - t.z) * k }
         const lights = p.uniforms.uParty.value as THREE.Color[]; lights.forEach((c, i) => { if (wild) c.copy(NEON[(Math.floor(beatAt) + i * 2 + Math.max(0, p.place)) % 5]).multiplyScalar(0.9 + beat * 3); else c.multiplyScalar(Math.max(0, 1 - dt * 6)) })
         const i = p.place; if (i < 0 || p.id === 'obra') continue
         const out = g.event?.kind === 'apagon' && g.event.place === i, busy = out ? false : i === 0 ? g.desk > 0 : g.clients.some(c => c.place === i && c.state === 'wait' && c.paid), asleep = isTired(g, i)
@@ -176,7 +199,7 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
       boxes.count = bills.count = 0
       // The player, with the boxes in their arms and Taro behind.
       const walker = (p: Person, at: Point & { ry: number; walking: boolean }, carry: number) => { p.x = at.x; p.z = at.z; const turn = Math.atan2(Math.sin(at.ry - p.ry), Math.cos(at.ry - p.ry)); p.ry += turn; p.act = at.walking ? carry ? 'haul' : 'walk' : carry ? 'hold' : 'stand'; move(p, clock, beat, false, dt, true) }
-      walker(me, g.me, g.me.carry); tower(me, g.me.carry)
+      walker(me, aim === 'me' ? { ...g.me, ry: Math.sin(clock * 0.8) * 0.9, walking: false } : g.me, g.me.carry || (g.holding ? 1 : 0)); if (!g.holding) tower(me, g.me.carry)
       courier.root.visible = g.rooms[1].staff > 0
       if (courier.root.visible) { walker(courier, g.courier, g.courier.carry); if (isTired(g, 1) && !g.courier.walking) { courier.act = 'sleep'; move(courier, clock, beat, false, 0, true) } tower(courier, g.courier.carry) }
       const back = { x: g.me.x - Math.sin(me.ry) * 0.95, z: g.me.z - Math.cos(me.ry) * 0.95 }, dx = back.x - taro.position.x, dz = back.z - taro.position.z, away = Math.hypot(dx, dz), trot = away > 0.35
@@ -190,6 +213,8 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
         const moving = c.state === 'queue' ? c.walking : c.state !== 'wait', turn = Math.atan2(Math.sin(c.ry - p.ry), Math.cos(c.ry - p.ry)); p.x = c.x; p.z = c.z; p.ry += turn; p.act = moving ? 'walk' : actOf(c); move(p, clock, beat, wild && !moving, dt, true)
         const edge = Math.max(0.01, Math.min(1, (4.6 - c.z) / 0.5 + 0.01)); p.root.scale.setScalar(edge * (c.vip ? 1.16 : 1.05))
       }
+      // Alone in front of the mirror.
+      if (aim === 'me') courier.root.visible = false; for (const p of guests.values()) p.root.visible = aim !== 'me'; taro.visible = aim !== 'me'
       for (const [id, p] of guests) if (!alive.has(id)) { p.root.removeFromParent(); guests.delete(id) }
 
       // Boxes in Envíos and in each station; money on the floor.
@@ -216,15 +241,19 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
 
       for (const { m, row, place } of marks) m.visible = row < rows && (place < 0 ? row < rows - 1 || row === 0 && rows > 1 : g.rooms[place].level > 0)
       for (const d of DECOR) {
-        let m = scenery.get(d.id); const here = g.decor.includes(d.id) && -Math.round((d.at.z - 1.3) / ROW) < rows
-        if (here && !m) { m = new THREE.Mesh(shape(DECOR_SHAPE[d.id]), skin); m.add(new THREE.Mesh(m.geometry, cut.crew)); m.position.set(d.at.x, 0, d.at.z); world.add(m); scenery.set(d.id, m) }
-        if (m) { m.visible = here; if (d.id === 'bola') m.rotation.y = clock * 0.5; m.scale.setScalar(1 + (d.id === 'bafles' || wild ? beat * 0.05 : 0)) }
+        let m = scenery.get(d.id); const at = decorAt(g, d.id), held = g.holding === d.id, here = g.decor.includes(d.id) && (held || Math.round((1.3 - at.z) / ROW) < rows)
+        if (here && !m) { m = new THREE.Mesh(shape(DECOR_SHAPE[d.id]), skin); m.add(new THREE.Mesh(m.geometry, cut.crew)); world.add(m); scenery.set(d.id, m) }
+        if (m) { m.visible = here; if (held) m.position.set(g.me.x, 1.45, g.me.z); else m.position.set(at.x, 0, at.z); if (d.id === 'bola') m.rotation.y = clock * 0.5; m.scale.setScalar(1 + (d.id === 'bafles' || wild ? beat * 0.05 : 0)) }
       }
+      spotMark.visible = g.holding !== null; if (g.holding) { const at = dropSpot(g); spotMark.position.set(at.x, 0.015, at.z); (spotMark.material as THREE.MeshBasicMaterial).color.set(decorOk(g, g.holding, at) ? '#d9ff6b' : '#ff4a5e') }
+      trophies.forEach((m, i) => { m.visible = g.wins[NIGHTS[i].id] > 0 })
+      snow.visible = city.id === 'nuevayork' && !reduced
+      if (snow.visible) { for (let i = 0; i < FLAKES; i++) { const t = (clock * (0.16 + (i % 7) * 0.02) + i * 0.618) % 1; snow.setMatrixAt(i, m4.compose(probe.set(eye.x + ((i * 0.377) % 1 - 0.5) * 12 + Math.sin(clock + i) * 0.3, 4.2 * (1 - t), eye.z + ((i * 0.731) % 1 - 0.5) * 12), camera.quaternion, one.setScalar(0.7 + (i % 3) * 0.4))) } snow.instanceMatrix.needsUpdate = true }
       const e = g.event; vermin.visible = e?.kind === 'rata'; parcel.visible = e?.kind === 'paquete'
       if (e?.kind === 'rata') { vermin.position.set(e.x, Math.abs(Math.sin(clock * 16)) * 0.07, e.z); vermin.rotation.set(0, e.ry, Math.sin(clock * 16) * 0.1); vermin.scale.setScalar(1.35) }
       if (e?.kind === 'paquete') { parcel.position.set(e.x, Math.abs(Math.sin(clock * 3)) * 0.18, e.z); parcel.rotation.y = clock * 0.8 }
-      const guest = e && (['baul', 'leon', 'alpi'] as const).find(k => k === e.kind); if (guest) visitor(guest)
-      for (const [id, p] of visitors) { p.root.visible = id === guest; if (p.root.visible && e) { p.x = e.x; p.z = e.z; p.ry = e.ry; p.act = guest === 'baul' ? 'drink' : 'stand'; move(p, clock, beat, wild, dt, true) } }
+      const guest: CastId | null = !e ? null : e.kind === 'vecino' ? 'crowd5' : (['baul', 'leon', 'alpi'] as const).find(k => k === e.kind) ?? null; if (guest) visitor(guest)
+      for (const [id, p] of visitors) { p.root.visible = id === guest; if (p.root.visible && e) { p.x = e.x; p.z = e.z; p.ry = e.ry; p.act = guest === 'baul' ? 'drink' : guest === 'crowd5' ? 'sing' : 'stand'; move(p, clock, beat, wild, dt, true) } }
 
       let any = false; for (let i = 0; i < BITS; i++) { const q = bit[i]; if (q.life <= 0) continue; any = true; q.life -= dt; if (q.life <= 0 || q.p.y < 0) { q.life = 0; bits.setMatrixAt(i, hidden); continue } q.v.y -= 5 * dt; q.v.multiplyScalar(1 - dt * 1.3); q.p.addScaledVector(q.v, dt); bits.setMatrixAt(i, m4.compose(q.p, quat.setFromEuler(euler.set(clock * 5 + q.spin, q.spin, clock * 4)), one.setScalar(Math.min(1, q.life * 2.5)))) } if (any) bits.instanceMatrix.needsUpdate = true
 
@@ -232,7 +261,7 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
       // Give up sharpness before smoothness.
       if (!software && ++frames > 40 && dt < 0.2) { slow = slow * 0.96 + dt * 0.04; if (slow > 0.026 && ratio > 1.1) { ratio = Math.max(1, ratio * 0.82); slow = 0.016; frames = 0; resize() } }
     },
-    dispose() { workers.forEach(w => w.terminate()); jobs.clear(); for (const p of parts.values()) strip(p); for (const m of [boxes, rims, bills, bits]) m.dispose(); trash.forEach(o => o.dispose()); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove() },
+    dispose() { workers.forEach(w => w.terminate()); jobs.clear(); for (const p of parts.values()) strip(p); for (const m of [boxes, rims, bills, bits, snow]) m.dispose(); trash.forEach(o => o.dispose()); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove() },
   }
 }
 /** Towards a place of another row one goes through the aisle first. */

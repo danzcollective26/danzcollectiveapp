@@ -5,7 +5,7 @@ import { Sculpt, type Finish } from './sculpt.ts'
 export type Piece = 'body' | 'head' | 'armL' | 'armR' | 'legL' | 'legR'
 /** Joints from the floor, in room units: a figure is about 1.3 tall. */
 export const JOINT: Record<Piece, readonly [number, number, number]> = { body: [0, 0.3, 0], head: [0, 0.71, 0], armL: [0.205, 0.65, 0], armR: [-0.205, 0.65, 0], legL: [0.09, 0.32, 0], legR: [-0.09, 0.32, 0] }
-type Look = { skin: string; top: string; legs: string; shoe: string; sleeve?: 0 | 1 | 2; shorts?: boolean; brow: string; eyes?: boolean; mouth?: 'line' | 'smile' | 'grin'; size?: number }
+export type Look = { skin: string; top: string; legs: string; shoe: string; sleeve?: 0 | 1 | 2; shorts?: boolean; brow: string; eyes?: boolean; mouth?: 'line' | 'smile' | 'grin'; size?: number }
 
 const LOOK: Record<CastId, Look> = {
   luitzmi: { skin: '#c98a5c', top: '#1d1b24', legs: '#23212b', shoe: '#f7f3f5', sleeve: 1, brow: '#15121a', eyes: false, mouth: 'smile' },
@@ -32,15 +32,15 @@ const LOOK: Record<CastId, Look> = {
   jefe: { skin: '#e8b48c', top: '#c9f24e', legs: '#2a2836', shoe: '#ffffff', sleeve: 2, brow: '#2a1a14', mouth: 'smile', size: 1.04 },
 }
 export const sizeOf = (id: CastId) => LOOK[id].size ?? 1
-const SKIN: Finish = { gloss: 0.32 }, CLOTH: Finish = { gloss: 0.08 }, HAIR: Finish = { gloss: 0.35 }, GOLD: Finish = { gloss: 1 }
+export const SKIN: Finish = { gloss: 0.32 }, CLOTH: Finish = { gloss: 0.08 }, HAIR: Finish = { gloss: 0.35 }, GOLD: Finish = { gloss: 1 }
 
-type Parts = Record<Piece, Sculpt>
-const tufts = (h: Sculpt, color: string, spike: number) => {
+export type Parts = Record<Piece, Sculpt>
+export const tufts = (h: Sculpt, color: string, spike: number) => {
   h.ball(color, 0.3, 0, 0.33, -0.035, HAIR, 1, 0.84, 0.98)
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + 0.2, r = i % 2 ? 0.2 : 0.13; h.lathe(color, [[0.075, 0], [0.05, spike * 0.6], [0.004, spike]], Math.cos(a) * r, 0.5 - r * 0.3, Math.sin(a) * r - 0.03, { ...HAIR, rx: Math.sin(a) * 0.8, rz: -Math.cos(a) * 0.8, sides: 7 }) }
   for (const [x, t] of [[-0.15, 0.5], [-0.03, 0.2], [0.1, -0.25]]) h.lathe(color, [[0.07, 0], [0.055, 0.06], [0.004, 0.17]], x, 0.42, 0.2, { ...HAIR, rx: 2.5, rz: t, sides: 7 })
 }
-const cropped = (h: Sculpt, color: string, y = 0.33) => h.ball(color, 0.297, 0, y, -0.03, { gloss: 0.18 }, 1, 0.8, 0.97)
+export const cropped = (h: Sculpt, color: string, y = 0.33) => h.ball(color, 0.297, 0, y, -0.03, { gloss: 0.18 }, 1, 0.8, 0.97)
 const shades = (h: Sculpt, color = '#121018', shine = '#8fb6d8') => { for (const x of [-0.115, 0.115]) h.box(color, 0.19, 0.125, 0.05, x, 0.235, 0.255, { gloss: 1, r: 0.045 }).box(shine, 0.07, 0.022, 0.01, x - 0.03, 0.315, 0.279, { r: 0.004, rz: 0.4, glow: 0.35 }); h.box('#c9ccd6', 0.42, 0.018, 0.02, 0, 0.355, 0.268, { gloss: 1, r: 0.005 }) }
 const beard = (h: Sculpt, color: string, long = 0) => { h.box(color, 0.42, 0.16, 0.24, 0, 0.005, 0.12, { ...HAIR, r: 0.07 }).box(color, 0.19, 0.032, 0.03, 0, 0.165, 0.27, { ...HAIR, r: 0.012 }); if (long) h.box(color, 0.3, long, 0.16, 0, 0.05 - long, 0.18, { ...HAIR, r: 0.07 }).box(color, 0.17, long * 0.7, 0.12, 0, 0.05 - long * 1.35, 0.19, { ...HAIR, r: 0.05 }) }
 const cans = (s: Sculpt, y: number, z: number, r: number, cup: string, tilt = 0) => { s.ring('#23202b', r, 0.02, 0, y, z, { rx: Math.PI / 2 + tilt, gloss: 0.6 }, 0.5); for (const k of [-1, 1]) s.tube('#23202b', 0.085, 0.07, k * r, y - 0.035, z, { rz: Math.PI / 2, gloss: 0.6 }).tube(cup, 0.05, 0.09, k * r, y - 0.045, z, { rz: Math.PI / 2, gloss: 0.7 }) }
@@ -96,8 +96,10 @@ const DETAIL: Record<CastId, (p: Parts) => void> = {
   },
 }
 
-export function sculptFigure(id: CastId): Parts {
-  const k = LOOK[id], p: Parts = { body: new Sculpt(), head: new Sculpt(), armL: new Sculpt(), armR: new Sculpt(), legL: new Sculpt(), legR: new Sculpt() }
+export const sculptFigure = (id: CastId): Parts => sculptBody(LOOK[id], DETAIL[id])
+/** A body with any look; `detail` adds hair, prints and whatever makes it somebody. */
+export function sculptBody(k: Look, detail: (p: Parts) => void): Parts {
+  const p: Parts = { body: new Sculpt(), head: new Sculpt(), armL: new Sculpt(), armR: new Sculpt(), legL: new Sculpt(), legR: new Sculpt() }
   p.body.box(k.top, 0.36, 0.4, 0.27, 0, 0, 0, { ...(k.sleeve === 0 ? SKIN : CLOTH), r: 0.1 }).box(k.legs, 0.345, 0.12, 0.26, 0, -0.03, 0, { ...CLOTH, r: 0.05 }).tube(k.skin, 0.075, 0.08, 0, 0.37, 0, SKIN)
   const h = p.head
   h.box(k.skin, 0.55, 0.5, 0.5, 0, -0.02, 0, { ...SKIN, r: 0.2, cell: 0.2 }).ball(k.skin, 0.06, -0.28, 0.2, -0.01, SKIN, 0.6, 1, 0.9).ball(k.skin, 0.06, 0.28, 0.2, -0.01, SKIN, 0.6, 1, 0.9).ball(k.skin, 0.042, 0, 0.17, 0.262, SKIN, 0.9, 0.8, 0.8)
@@ -117,7 +119,7 @@ export function sculptFigure(id: CastId): Parts {
     else l.tube(k.legs, 0.077, 0.27, 0, -0.25, 0, CLOTH, 0.084)
     l.box(k.shoe, 0.15, 0.1, 0.23, 0, -0.32, 0.03, { gloss: 0.5, r: 0.045 }).box(leg && k.shoe === '#f7f3f5' ? '#ff6f9f' : '#f1ede4', 0.155, 0.025, 0.235, 0, -0.325, 0.03, { r: 0.01 })
   }
-  DETAIL[id](p)
+  detail(p)
   return p
 }
 

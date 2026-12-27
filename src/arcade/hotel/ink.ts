@@ -6,14 +6,14 @@ import * as THREE from 'three'
 import { LAMPS, shared, TONE, VERTEX, type RoomUniforms } from '../edificio/materials.ts'
 
 export type Inks = { ink: string; tone: string; paper: string }
-export type InkUniforms = Record<'uInk' | 'uTone' | 'uPaper', THREE.IUniform>
+export type InkUniforms = Record<'uInk' | 'uTone' | 'uPaper' | 'uTint' | 'uReal', THREE.IUniform>
 const plain = (c: string) => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace)
-export const inkUniforms = (): InkUniforms => ({ uInk: { value: plain('#121214') }, uTone: { value: plain('#888888') }, uPaper: { value: plain('#f3f0e8') } })
+export const inkUniforms = (): InkUniforms => ({ uInk: { value: plain('#121214') }, uTone: { value: plain('#888888') }, uPaper: { value: plain('#f3f0e8') }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uReal: { value: 0 } })
 export function setInks(u: InkUniforms, i: Inks) { (u.uInk.value as THREE.Color).copy(plain(i.ink)); (u.uTone.value as THREE.Color).copy(plain(i.tone)); (u.uPaper.value as THREE.Color).copy(plain(i.paper)) }
 
 const HEAD = /* glsl */`
 uniform vec3 uOrigin; uniform vec3 uLampPos[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform vec3 uParty[3]; uniform vec3 uSpotPos[3]; uniform vec3 uSky; uniform vec3 uGround;
-uniform float uDim; uniform float uBeat; uniform float uFlash; uniform vec3 uInk; uniform vec3 uTone; uniform vec3 uPaper;
+uniform float uDim; uniform float uBeat; uniform float uFlash; uniform vec3 uInk; uniform vec3 uTone; uniform vec3 uPaper; uniform vec3 uTint; uniform float uReal;
 varying vec3 vP; varying vec3 vN; varying vec3 vC; varying vec4 vF; varying float vOpen;
 ${TONE}
 const vec3 LUM = vec3(.3, .55, .15);`
@@ -32,7 +32,9 @@ void main(){
   // The DROP paints over the inks with light.
   c += tone(party * .55) * .75 * (.35 + v);
   vec3 lit = mix(uTone, uPaper, .25 + dot(vC, LUM) * .75) * mix(1., .6 + uBeat * .8, vF.z);
-  gl_FragColor = vec4(mix(c, lit, step(.3, vF.y)), 1.);
+  // Outside the rooms a neon keeps its own colour.
+  lit = mix(lit, own * 1.08, uReal);
+  gl_FragColor = vec4(mix(c * uTint, lit, step(.3, vF.y)), 1.);
 }`
 const STICKER = /* glsl */`
 ${HEAD}
@@ -43,7 +45,7 @@ void main(){
   vec3 c = mix(dark, flat_, shade); c += .16 * step(.86, sun) * step(.25, vF.x);
   vec3 party = vec3(0.); for (int i = 0; i < 3; i++) { vec3 d = uSpotPos[i] - vP; party += uParty[i] * max(0., dot(N, normalize(d))) / (.6 + dot(d, d)); }
   c = mix(c, flat_, vF.y) * mix(.62, 1., uDim) + tone(party) * .4 + uFlash * .15;
-  gl_FragColor = vec4(c, 1.);
+  gl_FragColor = vec4(c * uTint, 1.);
 }`
 export const printed = (u: RoomUniforms & InkUniforms) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERTEX, fragmentShader: ROOM, defines: { BAKED: '' } })
 export const sticker = (u: RoomUniforms & InkUniforms) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERTEX, fragmentShader: STICKER })

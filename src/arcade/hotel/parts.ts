@@ -1,10 +1,13 @@
 /** Pieces of EL LOCAL that the building does not have: reception, floors, entrance and rooms under construction. */
 import type { FloorId } from '../edificio/floors.ts'
 import { flight, NEW_ROOMS } from './newRooms.ts'
-import { BACK, crate, DECALS, makeLow, METAL, neon, shell, speaker, STAFF, warm, X0, type Decal, type Maker, type Staff } from '../edificio/rooms.ts'
+import { BACK, crate, DECALS, makeLow, METAL, neon, planks, shell, STAFF, tiles, warm, X0, type Cover, type Decal, type Maker, type Staff } from '../edificio/rooms.ts'
 import type { Baked, Mood } from '../edificio/bake.ts'
 import { dice, mix, type Sculpt } from '../edificio/sculpt.ts'
 import { AISLE, CENTER, ROW, type PlaceId } from './local.ts'
+import { furnish, outside, SCENERY } from './cities.ts'
+import { FLOORS, WALLS, type FloorKind, type Paint } from './looks.ts'
+import type { CityId } from './more.ts'
 
 export type LocalPart = PlaceId | 'obra' | 'suelo' | 'entrada'
 /** Half of the width of the whole place. */
@@ -35,31 +38,38 @@ const obra: Maker = (s) => {
   s.group(-1.5, 0, -1.1, 0.3, () => { for (const x of [-0.45, 0.45]) { s.rod('#8b8796', 0.025, [x, 0, -0.18], [x, 0.62, 0]); s.rod('#8b8796', 0.025, [x, 0, 0.18], [x, 0.62, 0]) } for (let i = 0; i < 9; i++) s.box(i % 2 ? '#1d1b24' : '#ffd24a', 0.14, 0.2, 0.04, -0.56 + i * 0.14, 0.42, 0.02, { gloss: 0.3, r: 0 }) })
   return { lamps: [warm(0, -1.2, 2.6)], sky: '#8f86c8', ground: '#4a4468', fill: 0.36 }
 }
-/** Aisle and strip in front of the rooms: black concrete with gaffer tape, like the floor of a stage. */
-function ground(s: Sculpt, from: number, back: number) {
-  const roll = dice(17), paint = (x: number, z: number) => x % 1.85 < 0.03 || z % 1.9 < 0.03 ? '#0c0c0e' : mix('#1a1a1e', '#26262b', roll())
-  s.sheet(paint, [-WIDE, 0, from], [WIDE * 2, 0, 0], [0, 0, -from], 90, Math.round(from / 0.14), { gloss: 0.2 }); s.sheet(paint, [-AISLE, 0, 0], [AISLE * 2, 0, 0], [0, 0, -DEEP - 0.14], 14, 26, { gloss: 0.2 })
-  for (const x of [-0.78, 0.78]) for (let z = from - 0.25; z > back; z -= 0.62) s.box('#ffffff', 0.05, 0.006, 0.38, x, 0.004, z - 0.1, { r: 0, glow: 0.9, ghost: true })
+/** Aisle and strip in front of the rooms: stage floor in Madrid, boards and sand in Ibiza and so on. */
+function ground(s: Sculpt, from: number, back: number, city: CityId) {
+  const c = SCENERY[city]
+  s.sheet(c.strip, [-WIDE, 0, from], [WIDE * 2, 0, 0], [0, 0, -from], 100, Math.round(from / 0.13), { gloss: c.gloss }); s.sheet(c.aisle, [-AISLE, 0.001, from], [AISLE * 2, 0, 0], [0, 0, -DEEP - 0.14 - from], 26, 74, { gloss: c.gloss })
+  for (const x of [-0.78, 0.78]) for (let z = from - 0.25; z > back; z -= 0.62) s.box(c.lines, 0.05, 0.006, 0.38, x, 0.004, z - 0.1, { r: 0, glow: 0.9, ghost: true })
+  for (const k of [-1, 1]) s.box(c.wall, 0.16, 0.7, from, k * (WIDE + 0.08), 0, from / 2, { gloss: 0.15, r: 0.02, cell: 0.3 }).box(c.edge, 0.18, 0.05, from, k * (WIDE + 0.08), 0.7, from / 2, { glow: 0.5, cell: 0.3 })
 }
-const wall = (s: Sculpt, k: number, deep: number) => s.box('#3a3a40', 0.16, 0.7, deep, k * (WIDE + 0.08), 0, deep / 2, { gloss: 0.15, r: 0.02, cell: 0.3 }).box('#f3f0e8', 0.18, 0.05, deep, k * (WIDE + 0.08), 0.7, deep / 2, { glow: 0.5, cell: 0.3 })
-const suelo: Maker = s => {
-  ground(s, ROW - DEEP - 0.14, -DEEP); for (const k of [-1, 1]) { wall(s, k, ROW - DEEP); flight(s, k * 4.2, 0, 2.4, 1.0, 0.42, 0.45, 0.06 * k); flight(s, k * 3.05, 0, 2.42, 0.85, 0.3, 0.42, -0.05) } s.tube('#e9e5da', 0.2, 0.09, -3.05, 0.4, 2.4).tube('#17151c', 0.09, 0.1, -3.05, 0.4, 2.4); speaker(s, 3.0, 0.39, 2.42, 0.4, Math.PI, '#d9ff6b')
-  return { lamps: [warm(-3.3, 1.0, 3.4), warm(3.3, 1.0, 3.4), warm(0, 0.9, 3.2), warm(0, -1.9, 2.6)], sky: '#e8e4f0', ground: '#6a6a70', fill: 0.44 }
+const mood = (city: CityId, more: Mood['lamps'] = []): Mood => { const c = SCENERY[city], l = (x: number, z: number, power: number) => ({ ...warm(x, z, power), color: c.lamp }); return { lamps: [l(-3.3, 1.0, 3.3), l(3.3, 1.0, 3.3), l(0, 0.9, 3.2), l(0, -1.9, 2.6), ...more], sky: c.sky, ground: c.ground, fill: c.fill } }
+const suelo = (city: CityId): Maker => s => {
+  ground(s, ROW - DEEP - 0.14, -DEEP, city); for (const k of [-1, 1]) flight(s, k * 4.2, 0, 2.4, 1.0, 0.42, 0.45, 0.06 * k)
+  s.tube('#e9e5da', 0.2, 0.09, -4.2, 0.52, 2.4).tube('#17151c', 0.09, 0.1, -4.2, 0.52, 2.4); furnish(s, city, WIDE, 2.2); return mood(city)
 }
-/** The way in: shutter, barriers, chalk queue and a piece of street with the van. */
-const entrada: Maker = s => {
-  const front = 2.35, roll = dice(4); ground(s, front, -DEEP)
+/** The way in: shutter, barriers and a piece of the city outside. */
+const entrada = (city: CityId): Maker => s => {
+  const front = 2.35, c = SCENERY[city]; ground(s, front, -DEEP, city)
   for (const k of [-1, 1]) {
-    wall(s, k, front); s.box('#3a3a40', WIDE - 1.2, 0.46, 0.2, k * (WIDE + 1.2) / 2, 0, front + 0.1, { gloss: 0.2, r: 0.02, cell: 0.25 }).box('#f3f0e8', WIDE - 1.2, 0.05, 0.24, k * (WIDE + 1.2) / 2, 0.46, front + 0.1, { glow: 0.5, cell: 0.25 }); neon(s, '#d9ff6b', [k * 1.35, 0.3, front + 0.22], [k * (WIDE - 0.15), 0.3, front + 0.22], 0.02, 0.4)
+    s.box(c.wall, WIDE - 1.2, 0.46, 0.2, k * (WIDE + 1.2) / 2, 0, front + 0.1, { gloss: 0.2, r: 0.02, cell: 0.25 }).box(c.edge, WIDE - 1.2, 0.05, 0.24, k * (WIDE + 1.2) / 2, 0.46, front + 0.1, { glow: 0.5, cell: 0.25 }); neon(s, '#d9ff6b', [k * 1.35, 0.3, front + 0.22], [k * (WIDE - 0.15), 0.3, front + 0.22], 0.02, 0.4)
     s.box('#17151c', 0.2, 1.5, 0.2, k * 1.25, 0, front + 0.1, { gloss: 0.4, r: 0.02, cell: 0.2 }); for (let i = 0; i < 6; i++) s.box(i % 2 ? '#17151c' : '#d9ff6b', 0.21, 0.16, 0.21, k * 1.25, 0.1 + i * 0.22, front + 0.1, { r: 0.01, glow: i % 2 ? 0 : 0.5 }); s.ball('#fff3d0', 0.12, k * 1.25, 1.6, front + 0.1, { glow: 1 })
-    fence(s, k * 2.4, front + 0.75, 0, 1.6)
+    if (city === 'madrid') fence(s, k * 2.4, front + 0.75, 0, 1.6)
   }
-  // Pavement, road and the van that takes the place on tour.
-  s.sheet((x, z) => z > 5 || z < 0 ? '#5a5a60' : z > 4.9 ? '#c9c5ba' : z > 1.42 || z < 0 ? Math.abs(z - 2.9) < 0.05 && x % 1 < 0.55 ? '#f3f0e8' : mix('#1c1c20', '#28282d', roll()) : x % 0.5 < 0.04 || z % 0.5 < 0.04 ? '#3a3a40' : '#5a5a60', [-WIDE - 3, -0.06, front + 6.6], [WIDE * 2 + 6, 0, 0], [0, 0, -6.6], 170, 66, { gloss: 0.2 })
-  s.group(3.4, -0.06, front + 2.1, 0, () => { s.box('#d9ff6b', 2.3, 0.95, 1.05, 0.2, 0.16, 0, { r: 0.08, gloss: 0.4, cell: 0.2 }).box('#d9ff6b', 0.7, 0.55, 1.0, -1.25, 0.16, 0, { r: 0.08, gloss: 0.4 }).box('#17151c', 0.06, 0.36, 0.86, -0.97, 0.66, 0, { rz: -0.3 }); for (const x of [-1.1, 0.95]) for (const z of [-0.5, 0.5]) s.tube('#17151c', 0.2, 0.14, x, 0.2, z - 0.07, { rx: Math.PI / 2 }); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; s.ring('#17151c', 0.11, 0.025, 0.3 + Math.sin(a) * 0.22, 1.12, Math.cos(a) * 0.22, { sides: 14 }) } s.tube('#17151c', 0.09, 0.02, 0.3, 1.11, 0) })
-  return { lamps: [warm(-3.3, 1.0, 3.2), warm(3.3, 1.0, 3.2), warm(0, 0.9, 3.4), warm(0, -1.9, 2.6), { p: [-1.25, 1.7, front + 0.45], color: '#ffe8c0', power: 2.4, soft: 0.2 }, { p: [1.25, 1.7, front + 0.45], color: '#ffe8c0', power: 2.4, soft: 0.2 }, { p: [3, 2.2, front + 2.8], color: '#ffe8c0', power: 3, soft: 0.2 }], sky: '#e8e4f0', ground: '#6a6a70', fill: 0.44 }
+  outside(s, city, WIDE, front)
+  return mood(city, [{ p: [3, 2.2, front + 2.8], color: c.lamp, power: 3, soft: 0.2 }])
 }
-const MINE = { recepcion, obra, suelo, entrada, ...NEW_ROOMS } as const
+/** Walls and floors in the colours the player picked. */
+function coverOf({ wall, floor }: Paint) {
+  const f = FLOORS[floor], w = WALLS[wall].color, dark = mix(f.color || '#888888', '#000000', 0.28), light = mix(f.color || '#888888', '#ffffff', 0.14), roll = dice(31)
+  const floors: Record<FloorKind, Cover['floor']> = { same: undefined, planks: planks(f.color, light, dark, 0.32), checks: tiles(f.color, '#2b2a2f', 0.47), terrazzo: () => { const n = roll(); return n > 0.93 ? '#b5644a' : n > 0.86 ? '#5f7a6c' : n > 0.8 ? '#f6f1e6' : f.color }, carpet: () => mix(f.color, dark, roll() * 0.5), concrete: (x, z) => x % 1.55 < 0.04 || z % 1.58 < 0.04 ? dark : mix(f.color, light, roll()), tiles: (x, z) => x % 0.5 < 0.05 || z % 0.5 < 0.05 ? '#d8b896' : mix(f.color, dark, (Math.floor(x / 0.5) * 7 + Math.floor(z / 0.5) * 3) % 4 / 6) }
+  // A darker band below, so the wall does not look like a sheet of paper.
+  const wallPaint = w ? (_: number, y: number) => y < 0.62 ? mix(w, '#000000', 0.16) : y < 0.67 ? mix(w, '#ffffff', 0.4) : w : undefined
+  return { floor: floors[f.kind], wall: wallPaint } satisfies Cover
+}
+const MINE = { recepcion, obra, ...NEW_ROOMS } as const
 
 /** People and signs of each place, in the coordinates of a left room. The first of each list is the one that gets hired. */
 const helper = (id: Staff['id'], s: Staff): Staff => ({ ...s, id })
@@ -72,8 +82,8 @@ export const CREW: Record<PlaceId, readonly Staff[]> = {
 }
 export const SIGNS: Record<PlaceId, readonly Decal[]> = { ...(DECALS as Record<PlaceId, readonly Decal[]>), tienda: [{ art: 'tee-club', x: 1.0, y: 1.42, z: BACK + 0.06, w: 0.8, h: 0.8 }, { art: 'tee-disco', x: 1.8, y: 1.42, z: BACK + 0.06, w: 0.8, h: 0.8, from: 1 }], radio: [{ art: 'onair', x: -0.3, y: 1.6, z: BACK + 0.06, w: 1.1, h: 0.45, neon: true }], arcade: [], sala: [{ art: 'flor', x: -0.2, y: 1.25, z: BACK + 0.08, w: 1.1, h: 1.1, neon: true }], envios: [DECALS.envios![0], { art: 'fragil', x: 0.14, y: 1.7, z: BACK + 0.05, w: 0.74, h: 0.28 }], recepcion: [{ art: 'danz', x: -0.75, y: 1.42, z: BACK + 0.1, w: 2.3, h: 0.76, neon: true }] }
 
-export function makePart(id: LocalPart, stage: number, mirror: boolean): { baked: Baked; mood: Mood } {
-  const { baked, mood } = makeLow(id in MINE ? MINE[id as keyof typeof MINE] : id as FloorId, stage)
+export function makePart(id: LocalPart, stage: number, mirror: boolean, city: CityId = 'madrid', paint: Paint = { wall: 0, floor: 0 }): { baked: Baked; mood: Mood } {
+  const { baked, mood } = makeLow(id === 'suelo' ? suelo(city) : id === 'entrada' ? entrada(city) : id in MINE ? MINE[id as keyof typeof MINE] : id as FloorId, stage, coverOf(paint))
   if (!mirror) return { baked, mood }
   for (let i = 0; i < baked.position.length; i += 3) baked.position[i] *= -1
   for (let i = 0; i < baked.normal.length; i += 4) baked.normal[i] *= -1

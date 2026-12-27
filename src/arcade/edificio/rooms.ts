@@ -11,6 +11,9 @@ export const PITCH = ROOM.h + ROOM.slab
 export const X0 = -ROOM.w / 2, X1 = ROOM.w / 2, BACK = -ROOM.d
 /** For the single-floor version (src/arcade/hotel): low walls, seen from above, without slab, lift or ceiling. */
 let flat = false
+/** Paint chosen by the player: replaces the colours of the walls or of the floor. */
+export type Cover = { wall?: Paint; floor?: Paint }
+let cover: Cover = {}
 const LOW = 1.98
 export const LIFT_X = X1 + 0.1 + ROOM.lift / 2
 export type PartId = FloorId | 'tejado' | 'calle'
@@ -104,7 +107,7 @@ export type Paint = (a: number, b: number) => string | null
 export const planks = (a: string, b: string, line: string, wide = 0.3): Paint => (x, z) => { const row = Math.floor(z / wide), along = x + (row % 3) * 0.55; return Math.abs(along % 1.6) < 0.05 ? line : mix(a, b, (Math.sin(row * 12.9 + Math.floor(along / 1.6) * 78.2) * 43758.5 % 1 + 1) % 1) }
 export const tiles = (a: string, b: string, size = 0.4): Paint => (x, z) => (Math.floor(x / size) + Math.floor(z / size)) % 2 ? a : b
 export function shell(s: Sculpt, floor: Paint, wall: Paint, side: Paint, skirting: string, shine: number, accent: string) {
-  const { w, d } = ROOM, h = flat ? LOW : ROOM.h
+  const { w, d } = ROOM, h = flat ? LOW : ROOM.h; floor = cover.floor ?? floor; wall = cover.wall ?? wall; side = cover.wall ?? side
   s.sheet(floor, [X0, 0, 0], [w, 0, 0], [0, 0, -d], 47, 32, { gloss: shine })
   s.sheet(wall, [X0, 0, BACK], [w, 0, 0], [0, h, 0], 42, 25, { gloss: 0.1 })
   s.sheet(side, [X0, 0, 0], [0, 0, -d], [0, h, 0], 28, 25, { gloss: 0.1 })
@@ -367,4 +370,4 @@ export function makeRoom(id: PartId, stage: number): { baked: Baked; mood: Mood 
 /** Lamps only, for whoever walks through the room. */
 export function moodOf(id: PartId, stage: number): Mood { return MAKE[id](new Sculpt(), stage) }
 /** One room of the single-floor version. */
-export function makeLow(make: PartId | Maker, stage: number): { baked: Baked; mood: Mood } { flat = true; try { const s = new Sculpt(), mood = (typeof make === 'string' ? MAKE[make] : make)(s, stage); return { baked: bake(s, mood), mood } } finally { flat = false } }
+export function makeLow(make: PartId | Maker, stage: number, paint: Cover = {}): { baked: Baked; mood: Mood } { flat = true; cover = paint; try { const s = new Sculpt(), mood = (typeof make === 'string' ? MAKE[make] : make)(s, stage); return { baked: bake(s, mood), mood } } finally { flat = false; cover = {} } }
