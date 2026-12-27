@@ -1,5 +1,6 @@
 /** EL LOCAL in real 3D, seen from above: rooms, people, boxes and money. It only draws what the rules say. */
 import * as THREE from 'three'
+import { softwareGl } from '../edificio/software.ts'
 import type { Baked, Mood } from '../edificio/bake.ts'
 import { DOG_JOINT, sculptTaro, type DogPiece } from '../edificio/cast.ts'
 import type { CastId } from '../edificio/floors.ts'
@@ -29,11 +30,10 @@ export type Scene = {
 }
 
 export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
+  const software = softwareGl()
   let renderer: THREE.WebGLRenderer
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }) } catch { return null }
-  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
-  const software = /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))
-  let ratio = software ? 1 : Math.min(2.25, window.devicePixelRatio || 1), slow = 0.016, frames = 0
+  try { renderer = new THREE.WebGLRenderer({ antialias: !software, powerPreference: 'high-performance' }) } catch { return null }
+  let ratio = software ? 0.5 : Math.min(2.25, window.devicePixelRatio || 1), slow = 0.016, frames = 0
   if (new URLSearchParams(location.search).has('nitido')) ratio = window.devicePixelRatio || 1
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(new THREE.Color().setRGB(0.1, 0.07, 0.21, THREE.LinearSRGBColorSpace))
   Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block' }); host.append(renderer.domElement)

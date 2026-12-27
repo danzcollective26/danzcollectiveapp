@@ -1,5 +1,6 @@
 /** The building in real 3D: rooms, people, lift, street and city. It only draws what the rules say. */
 import * as THREE from 'three'
+import { softwareGl } from './software.ts'
 import { FLOORS, stageOf, TOP } from './floors.ts'
 import type { Baked, Mood } from './bake.ts'
 import { capacityOf, rateOf, topFloor, type Building } from './engine.ts'
@@ -37,11 +38,10 @@ export type Stage = {
 }
 
 export function createStage(host: HTMLElement, first: Building, reduced: boolean): Stage | null {
+  const software = softwareGl()
   let renderer: THREE.WebGLRenderer
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }) } catch { return null }
-  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
-  const software = /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))
-  let ratio = software ? 1 : Math.min(2.25, window.devicePixelRatio || 1), slow = 0, frames = 0
+  try { renderer = new THREE.WebGLRenderer({ antialias: !software, powerPreference: 'high-performance' }) } catch { return null }
+  let ratio = software ? 0.5 : Math.min(2.25, window.devicePixelRatio || 1), slow = 0, frames = 0
   if (new URLSearchParams(location.search).has('nitido')) ratio = window.devicePixelRatio || 1
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = false
   Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block' }); host.append(renderer.domElement)
