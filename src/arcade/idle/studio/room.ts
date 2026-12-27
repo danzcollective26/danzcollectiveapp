@@ -27,7 +27,7 @@ const FLOORS: Record<FloorStyle, [string, string]> = {
   tiles: ["#3c4452", "#36404c"],
 }
 
-function tile(ctx: Ctx, o: Pt, x: number, y: number, style: FloorStyle) {
+export function tile(ctx: Ctx, o: Pt, x: number, y: number, style: FloorStyle) {
   const [a, b] = FLOORS[style]
   const alt = (x + y) % 2 === 0
   const h = hashString(`${x}:${y}`)
@@ -89,7 +89,7 @@ function add(a: Pt, b: Pt): Pt {
   return { x: a.x + b.x, y: a.y + b.y }
 }
 
-function deco(ctx: Ctx, o: Pt, item: WallDeco, zoneStart: number) {
+export function deco(ctx: Ctx, o: Pt, item: WallDeco, zoneStart: number) {
   const along = zoneStart + item.along
   const right = item.side === "right"
   const shear = right ? 0.5 : -0.5
