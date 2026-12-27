@@ -42,6 +42,8 @@ export function createAudio() {
     beat(clock: number) { const t = ctx && playing && ctx.state === 'running' ? ctx.currentTime - at0 : clock; return t < 0 ? 0 : (1 - (t % BEAT) / BEAT) ** 2.4 },
     mute(on: boolean) { muted = on; if (ctx) master.gain.setTargetAtTime(on ? 0 : .75, ctx.currentTime, .02) },
     level(l: Level) { level = l; if (ctx) tone.frequency.setTargetAtTime(500 * 2 ** (l * .8), ctx.currentTime, .2) },
+    /** The music goes underwater while the case is about to give up. */
+    tense(on: boolean) { if (ctx) tone.frequency.setTargetAtTime(on ? 260 : 500 * 2 ** (level * .8), ctx.currentTime, .12) },
     drop() { sfx(t => { hiss('bandpass', 900, t, .09, .18, master); osc('sine', 420, 210, t, .09, .2, master) }) },
     hit(l: Level, speed: number) { sfx(t => { const k = Math.min(1, speed / 26); osc('sine', 230 - l * 24, 60, t, .07 + l * .025, .5 * k, master); hiss(l === 0 || l === 5 ? 'highpass' : 'lowpass', l === 0 ? 5200 : l === 5 ? 6500 : 900, t, .05, .3 * k, master) }) },
     merge(l: Level, combo: number) { sfx(t => { const i = Math.min(SCALE.length - 3, l + combo - 1); for (const [j, n] of [SCALE[i], SCALE[i + 2]].entries()) { osc('triangle', NOTE(n), NOTE(n), t + j * .05, .28, .3, master); osc('sine', NOTE(n + 12), NOTE(n + 12), t + j * .05, .18, .12, master) } osc('sine', 120 + l * 6, 45, t, .16, .5, master)
