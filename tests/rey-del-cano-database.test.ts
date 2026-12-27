@@ -14,8 +14,15 @@ async function as<T>(role: 'anon' | 'authenticated' | 'postgres', sql: string, a
   await db.exec(`set role ${role}`)
   try { return Object.values((await db.query(sql, args)).rows[0] as object)[0] as T } finally { await db.exec('reset role') }
 }
-const call = <T,>(fn: string, ...args: unknown[]) => as<T>('anon', `select public.${fn}(${args.map((_, i) => '$' + (i + 1)).join(',')})`, args)
+const call = <T,>(fn: string, ...args: unknown[]) => as<T>('authenticated', `select public.${fn}(${args.map((_, i) => '$' + (i + 1)).join(',')})`, args)
 const admin = (que = 'ver', id: number | null = null, data = {}) => as<View>('authenticated', 'select public.cano_admin($1,$2,$3)', [que, id, JSON.stringify(data)])
+/** The same person always gets the same account: the app's session, as the database sees it. */
+const accounts: Record<string, string> = {}
+async function mine(who: string, ...args: unknown[]): Promise<string | null> {
+  if (!accounts[who]) accounts[who] = (await db.query<{ id: string }>('insert into auth.users default values returning id')).rows[0].id
+  await db.query(`select set_config('test.uid', $1, false)`, [accounts[who]])
+  try { return await call<string | null>('cano_mia', ...args) } finally { await db.exec(`select set_config('test.uid', '', false)`) }
+}
 const view = (key: string) => call<View>('cano_liga', key)
 const hours = (n: number) => new Date(Date.now() + n * 36e5).toISOString()
 const keys: Record<string, string> = {}
@@ -24,16 +31,19 @@ const ids: Record<string, number> = {}
 before(async () => {
   await db.exec(`create role anon; create role authenticated; create schema extensions; create schema danz_private;
     grant usage on schema extensions, public to anon, authenticated;
+    create schema auth; create table auth.users (id uuid primary key default gen_random_uuid());
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     create table danz_private.quien_manda (si boolean); insert into danz_private.quien_manda values (true);
     create function danz_private.require_admin_scopes(p text[]) returns uuid language plpgsql stable security definer set search_path = '' as $$
       begin if not (select si from danz_private.quien_manda) then raise exception 'Administrative permission and MFA required' using errcode = '42501'; end if; return gen_random_uuid(); end $$;`)
   await db.exec(await readFile(new URL('../supabase/migrations/20261227190000_rey_del_cano_liga.sql', import.meta.url), 'utf8'))
+  await db.exec(await readFile(new URL('../supabase/migrations/20261227220000_rey_del_cano_cuentas.sql', import.meta.url), 'utf8'))
 })
 after(() => db.close())
 /** A fresh two-team league whose first round has already started. */
 async function league(...names: string[]) {
   await db.exec('truncate cano.resultados, cano.partes, cano.intentos, cano.cruces, cano.ligas, cano.llaves, cano.equipos restart identity cascade')
-  for (const n of names) keys[n] = await call('cano_apunta', n, '1234', band)
+  for (const n of names) keys[n] = (await mine(n, n, band))!
   for (const p of (await admin()).pendientes) { ids[p.apodo] = p.id; await admin('acepta', p.id) }
   await admin('empezar', null, { nombre: 'Liga' })
 }
@@ -57,26 +67,28 @@ test('outsiders cannot touch the tables, the inner functions or the administrati
   assert.equal(await call('cano_liga', 'nada'), null)
 })
 
-test('nickname and PIN: pending until accepted, unique names, locked after five wrong tries', async () => {
+test('one team per app account: no PIN, pending until accepted, unique nicknames', async () => {
   await db.exec('truncate cano.equipos cascade')
-  const key = await call<string>('cano_apunta', '  El   Rayo ', '0042', band)
+  await assert.rejects(call('cano_mia', 'Nadie', band), /Entra con tu cuenta/)
+  await assert.rejects(as('anon', 'select public.cano_mia($1,$2)', ['Nadie', band]), /permission denied/)
+  for (const [fn, n] of [['cano_apunta($1,$2,$3)', ['Ana', '1234', band]], ['cano_entra($1,$2)', ['Ana', '1234']]] as const) for (const role of ['anon', 'authenticated'] as const) await assert.rejects(as(role, `select public.${fn}`, [...n]), /permission denied/)
+  await assert.rejects(as('anon', `select public.cano_liga('x')`), /permission denied/)
+  assert.equal(await mine('rayo'), null, 'no team yet')
+  const key = (await mine('rayo', '  El   Rayo ', band))!
   assert.equal((await view(key)).pendiente, true)
   assert.equal((await view(key)).equipos, undefined, 'a pending team sees nobody')
-  await assert.rejects(call('cano_apunta', 'el rayo', '1111', band), /ya está cogido/)
-  await assert.rejects(call('cano_apunta', 'Pin malo', '12a4', band), /4 números/)
-  await assert.rejects(call('cano_apunta', '<b>', '1234', band), /apodo/)
-  await assert.rejects(call('cano_apunta', 'Raro', '1234', '{"j":[1]}'), /no se puede enviar/)
-  assert.match((await db.query<{ pin: string }>('select pin from cano.equipos')).rows[0].pin, /^\$2/, 'the PIN is never stored in the clear')
-  assert.equal(typeof await call('cano_entra', 'EL RAYO', '0042'), 'string')
-  for (let i = 0; i < 5; i++) assert.equal(await call('cano_entra', 'El Rayo', '9999'), null)
-  await assert.rejects(call('cano_entra', 'El Rayo', '0042'), /cuarto de hora/)
-  assert.equal((await view(key)).pendiente, true, 'a phone already inside is not thrown out')
+  await assert.rejects(mine('otro', 'el rayo', band), /ya está cogido/)
+  await assert.rejects(mine('otro', '<b>', band), /apodo/)
+  await assert.rejects(mine('otro', 'Raro', '{"j":[1]}'), /no se puede enviar/)
+  const second = (await mine('rayo', 'Otro nombre', band))!
+  assert.notEqual(second, key); assert.equal((await db.query('select 1 from cano.equipos')).rows.length, 1, 'the same account never gets a second team')
   const p = (await admin()).pendientes[0]
+  assert.equal(p.apodo, 'El Rayo'); assert.equal(JSON.stringify(await admin()).includes(accounts.rayo), false, 'the account is never shown')
   await admin('acepta', p.id)
   assert.deepEqual((await view(key)).equipos.map(e => e.apodo), ['El Rayo'])
-  await admin('pin', p.id, { pin: '7777' })
-  assert.equal(await view(key), null, 'a new PIN closes the old phones')
-  assert.equal(typeof await call('cano_entra', 'el rayo', '7777'), 'string')
+  assert.equal((await view((await mine('rayo'))!)).yo, p.id, 'another phone gets in with the account alone')
+  await admin('fuera', p.id)
+  await assert.rejects(mine('rayo'), /fuera de la liga/)
 })
 
 test('the calendar pairs everybody once, one match per round, Sundays at 22:00 in Madrid', async () => {

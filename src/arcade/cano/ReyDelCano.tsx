@@ -6,8 +6,8 @@ import { liveRooms, type OpenLiveRoom } from './liveRoom'
 import './cano.css'
 
 type LeagueCall = (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message: string } | null }>
-/** `socio`: hay una sesión de la app abierta. Solo enseña el botón de administrar; el permiso lo comprueba la base de datos. */
-type Bridge = { rpc: LeagueCall; abre: OpenLiveRoom; socio: boolean }
+/** `yo`: la cuenta con la que se ha entrado en la app, o vacío. La liga solo se juega con cuenta; `cuenta` lleva a esa pantalla. */
+type Bridge = { rpc: LeagueCall; abre: OpenLiveRoom; yo: string; cuenta: () => void }
 type GameWindow = Window & { cano?: { conecta: (bridge: Bridge | null, leave: () => void) => void; atras: () => boolean }; canoListo?: () => void }
 
 /**
@@ -15,24 +15,24 @@ type GameWindow = Window & { cano?: { conecta: (bridge: Bridge | null, leave: ()
  * del mismo origen: aquí se le presta la conexión de la liga (funciones cano_*), las salas en directo y el «atrás»
  * del teléfono. Guarda su progreso en este navegador y no da DANZPOINTS.
  */
-export default function ReyDelCano({ onBack }: { onBack: () => void }) {
+export default function ReyDelCano({ onBack, onAccount }: { onBack: () => void; onAccount: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null)
-  const auth = useOptionalAuth(), client = auth?.client ?? null, member = !!auth?.user
-  const exit = useRef(onBack)
-  useEffect(() => { exit.current = onBack })
+  const auth = useOptionalAuth(), client = auth?.client ?? null, me = auth?.user?.id ?? ''
+  const exit = useRef(onBack), account = useRef(onAccount)
+  useEffect(() => { exit.current = onBack; account.current = onAccount })
   const game = () => frame.current?.contentWindow as GameWindow | null | undefined
   const connect = () => {
     const view = game(); if (!view) return
     const bridge: Bridge | null = client ? {
       rpc: async (name, args) => { const { data, error } = await (client as SupabaseClient).rpc(name, args); return { data, error } },
-      abre: liveRooms(client), socio: member,
+      abre: liveRooms(client), yo: me, cuenta: () => account.current(),
     } : null
     // The game starts after its fonts load, later than the frame itself.
     const leave = () => exit.current()
     if (view.cano) view.cano.conecta(bridge, leave); else view.canoListo = () => view.cano?.conecta(bridge, leave)
   }
   const loaded = useRef(false)
-  useEffect(() => { if (loaded.current) connect() }, [client, member]) // the session can arrive later than the game
+  useEffect(() => { if (loaded.current) connect() }, [client, me]) // the session can arrive later than the game
   useBackStep(true, () => { if (!game()?.cano?.atras()) onBack() })
   useEffect(() => {
     const overflow = document.body.style.overflow

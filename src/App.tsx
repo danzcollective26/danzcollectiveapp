@@ -565,7 +565,7 @@ export default function App() {
         {page === 'arcade' && arcadeGame === 'local' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Idle Studio…</p>}><IdleLocal onExit={() => go('arcade')} /></Suspense>}
         {page === 'arcade' && arcadeGame === 'butano' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo el juego…</p>}><ButanoGame onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'merendola' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Merendola Blindada…</p>}><MerendolaGame onBack={() => go('arcade')}/></Suspense>}
-        {page === 'arcade' && arcadeGame === 'cano' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Rey del Caño…</p>}><ReyDelCano onBack={() => go(testLab ? 'inicio' : 'arcade')}/></Suspense>}
+        {page === 'arcade' && arcadeGame === 'cano' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Rey del Caño…</p>}><ReyDelCano onBack={() => go(testLab ? 'inicio' : 'arcade')} onAccount={() => go('cuenta')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'letra' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Letra pequeña…</p>}><LetraGame onBack={() => go('arcade')}/></Suspense>}
         {/* Playable test, only linked from /test until the owner approves it. */}
         {page === 'arcade' && arcadeGame === 'maleta' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo LA MALETA…</p>}><Maleta onBack={() => go(testLab ? 'inicio' : 'arcade')}/></Suspense>}

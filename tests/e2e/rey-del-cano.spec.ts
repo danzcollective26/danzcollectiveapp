@@ -1,13 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
+import { installMockSession } from './helpers/supabase'
 
 // In-page Supabase double: the league functions answer from memory, the rules themselves are covered by tests/rey-del-cano-database.test.ts.
-const league = async (page: Page) => {
+const league = async (page: Page, signedIn = false) => {
+  if (signedIn) await installMockSession(page)
   const calls: string[] = []
   await page.route('https://danz-test.supabase.co/**', route => {
     const name = new URL(route.request().url()).pathname.split('/').pop()!
     if (name.startsWith('cano_')) calls.push(name)
-    return name === 'cano_apunta' ? route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify('llave-de-prueba-0000') })
-      : route.fulfill({ status: name.startsWith('cano_') ? 200 : 503, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: name === 'cano_liga' ? JSON.stringify({ pendiente: true, apodo: 'Ana' }) : '{}' })
+    // Without a nickname there is no team yet; with it, the team's key comes back.
+    if (name === 'cano_mia') return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(route.request().postDataJSON()?.p_apodo ? 'llave-de-prueba-0000' : null) })
+    if (!name.startsWith('cano_') && signedIn) return route.fallback()
+    return route.fulfill({ status: name.startsWith('cano_') ? 200 : 503, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: name === 'cano_liga' ? JSON.stringify({ pendiente: true, apodo: 'Ana' }) : '{}' })
   })
   return calls
 }
@@ -35,13 +39,23 @@ test('Rey del Caño opens from the test lab and leaves to where it came from', a
   await expect(page.locator('.cano-game')).toHaveCount(0)
 })
 
-test('the league is offered inside the app and joining goes through its own functions', async ({ page }) => {
+test('the league asks for the app account and leads to it', async ({ page }) => {
   test.slow(); const calls = await league(page), game = await open(page)
   await game.getByRole('button', { name: /^Liga/ }).click()
-  await game.getByLabel('Apodo').fill('Ana'); await game.getByLabel(/PIN/).fill('1234')
+  await game.getByRole('button', { name: /^Entrar con mi cuenta/ }).click()
+  await expect(page.locator('.cano-game')).toHaveCount(0)
+  await expect(page).toHaveURL(/seccion=cuenta/)
+  expect(calls).toEqual([])
+})
+
+test('with the account open, joining takes only a nickname', async ({ page }) => {
+  test.slow(); const calls = await league(page, true), game = await open(page)
+  await game.getByRole('button', { name: /^Liga/ }).click()
+  await game.getByLabel('Tu apodo en la liga').fill('Ana')
+  await expect(game.getByLabel(/PIN/)).toHaveCount(0)
   await game.getByRole('button', { name: /^Apuntarme/ }).click()
   await expect(game.getByText(/está en la lista/)).toBeVisible()
-  expect(calls).toContain('cano_apunta'); expect(calls).toContain('cano_liga')
+  expect(calls).toContain('cano_mia'); expect(calls).toContain('cano_liga')
 })
 
 test('the phone back button steps through the game before leaving it', async ({ page }) => {
