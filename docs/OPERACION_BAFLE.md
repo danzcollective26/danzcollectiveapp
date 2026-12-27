@@ -66,8 +66,8 @@ portada inspirada en Metal Slug con el protagonista.
 - **`paint3d.ts`:** suciedad y luz de cada lámpara en el decorado, haces de luz, carteles, fuego pintado y resplandor con corrección de color.
   Si el teléfono no llega, baja la resolución, luego quita el resplandor y al final las sombras. El aspecto píxel no lleva resplandor.
 - **Metro:** arcos con vidriera sobre los azulejos.
-- **Portada:** `portada-v4.webp` (de pie, con rótulo) y `portada-ancha-v4.webp` (tumbado), y `portada-menu-v4.webp` para el menú del móvil. Cosa dibujado desde
-  cero en cómic (sin píxeles de ninguna foto), con metralleta de cargador de vinilo en una mano y una copa en la otra, delante de una explosión
+- **Portada:** `portada-v5.webp` (de pie, con rótulo) y `portada-ancha-v5.webp` (tumbado), y `portada-menu-v5.webp` para el menú del móvil. Cosa dibujado desde
+  cero en cómic (sin píxeles de ninguna foto), con metralleta de cargador de vinilo en una mano y una copa de balón en la otra, delante de una explosión
   de bafles. Sin frases, solo el rótulo. No usa arte ni logotipo de Metal Slug ni de ninguna película. Pendiente del visto bueno.
 
 ## Comprobado y sin comprobar
