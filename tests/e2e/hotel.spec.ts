@@ -569,3 +569,13 @@ test('coins and room follow the account to another device, and what was played w
   expect(await coins(page)).toBe(had)
   await context.close()
 })
+
+test('the hotel opens from the library and leaving goes back to it', async ({ page }) => {
+  await mockSupabase(page)
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
+  await page.goto('/?seccion=arcade')
+  await page.locator('.arcade-choice-hotel').click()
+  await expect(page.getByLabel('¿Cómo te llamas aquí?')).toBeVisible()
+  await page.getByRole('button', { name: '← Juegos' }).click()
+  await expect(page.locator('.arcade-choice-hotel')).toBeVisible()
+})

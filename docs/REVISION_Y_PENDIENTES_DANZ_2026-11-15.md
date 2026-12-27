@@ -1844,6 +1844,12 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Probado**: `tests/hotel-database.test.ts` (permisos con PGlite), unitarias y `tests/e2e/hotel.spec.ts` con el servidor simulado.
 - **Pendiente**: Realtime real, dos móviles físicos y aforo medido con gente. `export_my_data` no incluye aún los datos del hotel.
 
+### HD08 — HOTEL DANZ publicado, 27/12/2026
+
+- **Pedido**: «Publicslo» (publícalo), tras aplicar la migración del directo.
+- **Implementado**: entrada propia en la biblioteca de Arcade, la última de la lista. Va con una imagen del propio juego (`public/arcade/hotel-danz/portada-provisional-v1.webp`), provisional y sin aprobar.
+- **Pendiente**: portada definitiva y nombre, y lo pendiente de HD07.
+
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 
 - **Petición:** «Que opus 5.6 revise iddle studio, haga uno de cero y me lo enseñe a ver si es mejor. A nivel gráfico sobre todo».
