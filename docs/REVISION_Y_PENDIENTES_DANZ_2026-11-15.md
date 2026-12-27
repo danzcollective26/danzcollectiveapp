@@ -1840,7 +1840,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 - **Pedido**: «Haz todos», sobre cerrar chat y salas, moderación, guardar en la cuenta y aforo.
 - **Implementado**: entrada en directo solo con cuenta y canales privados; chat firmado por el servidor; denunciar, expulsar y revisión en el panel de administración; partida guardada en la cuenta; 120 personas en directo con menos mensajes por persona.
-- **Migración**: `supabase/migrations/20261228090000_danz_hotel_live.sql`, **sin aplicar**: espera el sí del propietario. Aplicarla antes de fusionar. Hasta entonces, el hotel funciona a solas.
+- **Migración**: `supabase/migrations/20261228090000_danz_hotel_live.sql`, aplicada por el propietario el 27/12/2026 desde el editor SQL. Comprobado en la base real: funciones idénticas al archivo, sin acceso para quien no tiene cuenta, y entrada, chat, denuncia y guardado con una prueba deshecha al terminar.
 - **Probado**: `tests/hotel-database.test.ts` (permisos con PGlite), unitarias y `tests/e2e/hotel.spec.ts` con el servidor simulado.
 - **Pendiente**: Realtime real, dos móviles físicos y aforo medido con gente. `export_my_data` no incluye aún los datos del hotel.
 

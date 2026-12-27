@@ -54,7 +54,7 @@ Una prueba SQL remota equivalente usó únicamente filas sintéticas y ROLLBACK.
 Las funciones públicas son wrappers invoker; los helpers definer están en
 `danz_private`, que debe permanecer fuera de los schemas expuestos por la Data API.
 
-`20261228090000_danz_hotel_live` (HOTEL DANZ) está preparada y **no aplicada**.
-Añade tablas en `danz_private`, funciones `danz_hotel_*`, una limpieza cada hora
+`20261228090000_danz_hotel_live` (HOTEL DANZ) se aplicó el 27/12/2026 desde el
+editor SQL, así que no figura en `schema_migrations`: no volver a ejecutarla. Añade tablas en `danz_private`, funciones `danz_hotel_*`, una limpieza cada hora
 y dos políticas en `realtime.messages` que solo afectan a los canales `hotel-danz:7:`.
 `tests/hotel-database.test.ts` la prueba con un `realtime` mínimo de pega.

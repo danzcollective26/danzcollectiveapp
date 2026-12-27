@@ -39,7 +39,7 @@ Se abre con `?seccion=arcade&juego=hotel` o desde `/test`. No concede DANZPOINTS
 
 ## Cómo funciona en directo
 
-Necesita la migración `20261228090000_danz_hotel_live.sql`. **Sin aplicarla, el hotel funciona pero cada persona va sola.**
+Usa la migración `20261228090000_danz_hotel_live.sql`, aplicada el 27/12/2026. Sin ella, el hotel funciona pero cada persona va sola.
 
 - Hace falta cuenta para ver gente. Sin cuenta se juega, se trabaja y se decora igual, a solas.
 - La portería (`HotelDesk`) pide sitio al servidor (`danz_hotel_pulse`) al entrar, al cambiar de sala y cada 20 segundos. Un sitio sin renovar se pierde a los 70 segundos. Cada cuenta ocupa uno: entrar desde otro dispositivo cierra el anterior.
