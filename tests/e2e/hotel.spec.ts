@@ -352,12 +352,12 @@ test('your own room: buy, place, move and store things, then open the door to a 
     await ana.page.waitForTimeout(220)
     await ana.page.mouse.click(at.x, at.y)
   }
-  await tap(2, 4)
-  await expect.poll(async () => (await casa(ana.page)).items.at(-1)).toEqual([0, 2, 4, 0])
-  await tap(3, 2)
-  await expect.poll(async () => (await casa(ana.page)).items.at(-1)).toEqual([0, 3, 2, 0])
+  await tap(2, 6)
+  await expect.poll(async () => (await casa(ana.page)).items.at(-1)).toEqual([0, 2, 6, 0])
+  await tap(2, 1)
+  await expect.poll(async () => (await casa(ana.page)).items.at(-1)).toEqual([0, 2, 1, 0])
   await ana.page.getByRole('button', { name: 'Girar' }).click()
-  await expect.poll(async () => (await casa(ana.page)).items.at(-1)).toEqual([0, 3, 2, 1])
+  await expect.poll(async () => (await casa(ana.page)).items.at(-1)).toEqual([0, 2, 1, 1])
   await ana.page.getByRole('button', { name: 'Soltar' }).click()
   await ana.page.getByRole('button', { name: 'Suelo', exact: true }).click()
   await ana.page.getByRole('button', { name: 'Damero' }).click()
@@ -420,4 +420,38 @@ test('the cinema: popcorn, a seat and the same film for everyone', async ({ brow
   await expect.poll(() => beto.page.evaluate(() => { const p = ([...(window as any).__hotel.people.values()] as any[]).find(p => p.name === 'Ana'); return [p.x, p.y] }), { timeout: 12_000 }).toEqual(seat)
   expect([...ana.errors, ...beto.errors]).toEqual([])
   await ana.context.close(); await beto.context.close()
+})
+
+test('objects do something for everyone, keep their state for latecomers and your own room is one tap away', async ({ browser }, info) => {
+  test.setTimeout(75_000)
+  const { hub, ana, beto } = await pair(browser, info, 'gimnasio')
+  const use = (page: Page, kind: string) => page.evaluate(kind => { const w = (window as any).__hotel, i = w.things.findIndex((t: any) => t.kind === kind); w.reach(i, w.things[i].x, w.things[i].y); return i }, kind)
+  const stateOf = (page: Page, i: number) => page.evaluate(i => (window as any).__hotel.objs.get(i)?.n ?? 0, i)
+  // A real tap on the painted object, on Ana's screen; Beto sees it change.
+  const at = await ana.page.evaluate(() => {
+    const w = (window as any).__hotel, i = w.things.findIndex((t: any) => t.kind === 'pelotona')
+    w.cam.follow = false; const r = w.topOf(i), s = w.cam.k / w.ratio; w.cam.x = innerWidth / 2 - r.x * s; w.cam.y = innerHeight * 0.45 - r.y * s
+    return i
+  })
+  await ana.page.waitForTimeout(300)
+  const spot = await ana.page.evaluate(i => { const w = (window as any).__hotel, r = w.topOf(i), s = w.cam.k / w.ratio; return { x: w.cam.x + r.x * s, y: w.cam.y + (r.y + 12) * s } }, at)
+  await ana.page.mouse.click(spot.x, spot.y)
+  await expect(ana.page.getByText(/^Nuevo: /)).toBeVisible({ timeout: 10_000 })
+  await expect.poll(() => beto.page.evaluate(i => (window as any).__hotel.objs.has(i), at)).toBe(true)
+  // The hoop opens its needle.
+  await use(ana.page, 'canasta')
+  await ana.page.locator('.hd-dale').click({ timeout: 10_000 })
+  await expect(ana.page.getByRole('button', { name: 'Otra vez' })).toBeVisible()
+  await ana.page.getByRole('button', { name: 'LISTO' }).click()
+  // Whoever arrives later finds things as they were left.
+  const board = await use(beto.page, 'bascula')
+  await expect.poll(() => stateOf(beto.page, board), { timeout: 10_000 }).toBeGreaterThan(0)
+  const left = await stateOf(beto.page, board)
+  const cova = await enter(browser, info, hub, 'Cova', { room: 'gimnasio' })
+  await expect.poll(() => stateOf(cova.page, board)).toBe(left)
+  await ana.page.getByRole('button', { name: 'Mi cuarto' }).click()
+  await arrived(ana.page, 'casa')
+  await expect(ana.page.getByRole('button', { name: 'Mi cuarto' })).toHaveCount(0)
+  expect([...ana.errors, ...beto.errors, ...cova.errors]).toEqual([])
+  await ana.context.close(); await beto.context.close(); await cova.context.close()
 })

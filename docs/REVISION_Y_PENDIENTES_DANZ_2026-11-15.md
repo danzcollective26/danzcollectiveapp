@@ -1820,6 +1820,14 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Probado**: `tests/hotel.test.ts` y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio (dos navegadores con Realtime simulado).
 - **Pendiente**: Supabase real entre dos móviles, fluidez en móvil físico, sonido de oído, equilibrio de precios, guardar la habitación en la cuenta (migración), moderación del chat, nombre, portada y publicación.
 
+### HD05 — HOTEL DANZ lleno de objetos que hacen algo, 27/12/2026
+
+- **Pedido**: la habitación propia no se veía; muchos objetos en todas las salas, decoración con lujo de detalles y que todos los objetos sean interactivos y tengan gracia.
+- **Implementado**: 94 dibujos nuevos de suelo y pared, paredes con papel y molduras; todo objeto responde al toque y lo ve la sala entera; instrumentos, pruebas de puntería y fotomatón; Bau escondido cada día; botón «Mi cuarto», habitación ya amueblada y catálogo de 103 objetos; regalo para quien ya tenía partida.
+- **Corregido**: en salas altas como la feria, la cámara no subía y dejaba objetos bajo los botones.
+- **Probado**: unitarias, compilación y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio con Realtime simulado.
+- **Pendiente**: lo mismo que HD04, más que el usuario apruebe frases y decoración.
+
 ## Sugerencias de la revisión de juegos (27/12/2026)
 
 - **Petición:** «Ejecutemos las sugerencias», sobre el informe de juegos del 24/12.

@@ -2,7 +2,8 @@
  * El hotel por salas. Cada sala es un rectángulo del mismo plano, pero solo se ve, se pisa y se oye la sala
  * en la que estás. Aquí se dice qué salas hay, en qué planta están y por dónde se pasa de una a otra.
  */
-import type { WallDeco } from "../idle/studio/layout.ts"
+import { PAREDES } from "./decorado.ts"
+import type { Colgado } from "./pared.ts"
 import type { Kind } from "./partida.ts"
 import { inside, type Rect, type XY } from "./plano.ts"
 
@@ -13,27 +14,27 @@ export type RoomDef = {
   /** Pared derecha e izquierda; sin paredes, al aire libre. */
   walls: [string, string] | null; wallH: number; sky: [string, string]
   /** Posiciones contadas desde la esquina de la sala. */
-  deco: WallDeco[]; neon: Neon[]; music: string
+  deco: Colgado[]; neon: Neon[]; music: string
 }
-const win = (side: "left" | "right", ...at: number[]): WallDeco[] => at.map((along) => ({ side, along, kind: "window", lv: 1 }))
 const NIGHT: [string, string] = ["#241640", "#0f0a1c"], DAY: [string, string] = ["#7cc8f0", "#3f8fc9"], DUSK: [string, string] = ["#f09a7a", "#6a3f8f"]
 
-export const ROOMS: RoomDef[] = [
-  { id: "azotea", name: "Azotea", floor: 3, rect: { x: 12, y: 16, w: 34, d: 20 }, hint: "Piscina, toboganes y el bar de Sol", kinds: ["tiburon"], spawn: { x: 14, y: 20 }, walls: null, wallH: 0, sky: DUSK, deco: [], neon: [], music: "music" },
-  { id: "cine", name: "Cine", floor: 2, rect: { x: 0, y: 58, w: 16, d: 15 }, hint: "Coge palomitas y siéntate", kinds: [], spawn: { x: 1, y: 70 }, walls: ["#4a1730", "#3b1226"], wallH: 118, sky: ["#170a14", "#0a0509"], deco: [], neon: [], music: "" },
-  { id: "recreativos", name: "Recreativos", floor: 2, rect: { x: 18, y: 0, w: 11, d: 16 }, hint: "Máquinas que funcionan y Colores", kinds: ["colores"], spawn: { x: 20, y: 6 }, walls: ["#3f3a8c", "#322d74"], wallH: 84, sky: NIGHT, deco: [{ side: "left", along: 10, kind: "poster", lv: 1, tint: "#e94f6b" }, { side: "left", along: 12.4, kind: "poster", lv: 1, tint: "#3b8fd1" }], neon: [{ text: "RECREATIVOS", side: "right", along: 1.6, z: 60, size: 0.17, tint: "#6ad7ff" }], music: "music" },
-  { id: "gimnasio", name: "Gimnasio", floor: 1, rect: { x: 46, y: 0, w: 26, d: 15 }, hint: "La Bomba y Pintura", kinds: ["bomba", "pintura"], spawn: { x: 58, y: 1 }, walls: ["#2d6f8c", "#235a73"], wallH: 84, sky: NIGHT, deco: [...win("right", 9.2, 22.6), { side: "left", along: 9, kind: "poster", lv: 1, tint: "#36b37e" }], neon: [{ text: "PINTURA", side: "right", along: 3, z: 46, size: 0.2, tint: "#d9ff6b" }, { text: "LA BOMBA", side: "right", along: 15, z: 50, size: 0.2, tint: "#ff8a3c" }], music: "music" },
-  { id: "gallinero", name: "El Gallinero", floor: 1, rect: { x: 0, y: 16, w: 12, d: 20 }, hint: "El Pato: que no te vea", kinds: ["pato"], spawn: { x: 2, y: 17 }, walls: ["#4f8f6a", "#3f7757"], wallH: 84, sky: NIGHT, deco: win("left", 1.6, 14, 16.4), neon: [{ text: "EL PATO", side: "left", along: 5.6, z: 32, size: 0.24, tint: "#ffd23f" }], music: "music" },
-  { id: "vestibulo", name: "Vestíbulo", floor: 0, rect: { x: 20, y: 58, w: 18, d: 14 }, hint: "Recepción, ascensor y trabajos", kinds: [], spawn: { x: 25, y: 68 }, walls: ["#b0683f", "#93532f"], wallH: 96, sky: NIGHT, deco: [{ side: "left", along: 5.6, kind: "poster", lv: 1, tint: "#e94f6b" }, { side: "left", along: 10.6, kind: "flower", lv: 1 }, { side: "right", along: 4.4, kind: "golddisc", lv: 1 }], neon: [{ text: "HOTEL DANZ", side: "right", along: 5.1, z: 62, size: 0.14, tint: "#d9ff6b" }], music: "manager" },
-  { id: "cafeteria", name: "Cafetería", floor: 0, rect: { x: 42, y: 58, w: 14, d: 12 }, hint: "Siéntate o ponte a trabajar", kinds: [], spawn: { x: 43, y: 62 }, walls: ["#d98f5c", "#bf7746"], wallH: 84, sky: NIGHT, deco: [...win("right", 8.6, 11), { side: "left", along: 6.4, kind: "poster", lv: 1, tint: "#36b37e" }, { side: "left", along: 9, kind: "flower", lv: 1 }], neon: [{ text: "CAFE", side: "right", along: 3, z: 56, size: 0.2, tint: "#fff2c2" }], music: "manager" },
-  { id: "tienda", name: "Tienda de Alpi", floor: 0, rect: { x: 60, y: 58, w: 12, d: 11 }, hint: "Muebles para tu habitación", kinds: [], spawn: { x: 61, y: 63 }, walls: ["#8b4fc4", "#733da8"], wallH: 84, sky: NIGHT, deco: [...win("right", 9.4), { side: "left", along: 7.2, kind: "teeposter", lv: 1 }], neon: [{ text: "TIENDA", side: "right", along: 2.4, z: 52, size: 0.22, tint: "#ffd23f" }], music: "manager" },
-  { id: "club", name: "El Club", floor: -1, rect: { x: 0, y: 0, w: 18, d: 16 }, hint: "Luitzmi pincha y Amanda invita", kinds: ["silla"], spawn: { x: 4, y: 14 }, walls: ["#6a4aa0", "#573b88"], wallH: 84, sky: NIGHT, deco: [{ side: "left", along: 6.6, kind: "golddisc", lv: 1 }, { side: "left", along: 8.4, kind: "poster", lv: 1, tint: "#e94f6b" }, { side: "left", along: 10, kind: "poster", lv: 1, tint: "#3b8fd1" }, { side: "left", along: 11.6, kind: "flower", lv: 1 }], neon: [{ text: "DANZ", side: "left", along: 2.3, z: 40, size: 0.18, tint: "#d9ff6b" }, { text: "BAR", side: "right", along: 13, z: 56, size: 0.14, tint: "#ff9acb" }], music: "music" },
-  { id: "feria", name: "La Feria", floor: null, rect: { x: 0, y: 36, w: 47, d: 20 }, hint: "Noria, montaña rusa y laberinto", kinds: [], spawn: { x: 28, y: 39 }, walls: null, wallH: 0, sky: DUSK, deco: [], neon: [], music: "music" },
-  { id: "playa", name: "La Playa", floor: null, rect: { x: 47, y: 36, w: 25, d: 20 }, hint: "Tirolina, cañón y hoguera", kinds: [], spawn: { x: 49, y: 42 }, walls: null, wallH: 0, sky: DAY, deco: [], neon: [], music: "music" },
-  { id: "estadio", name: "El Estadio", floor: null, rect: { x: 29, y: 0, w: 17, d: 16 }, hint: "Partido de fútbol por equipos", kinds: ["futbol"], spawn: { x: 40, y: 4 }, walls: ["#3d7a4d", "#31663f"], wallH: 84, sky: NIGHT, deco: win("right", 15.2), neon: [], music: "music" },
-  { id: "circuito", name: "El Circuito", floor: null, rect: { x: 46, y: 15, w: 26, d: 21 }, hint: "Karts, tres vueltas", kinds: ["karts"], spawn: { x: 50, y: 15 }, walls: null, wallH: 0, sky: DAY, deco: [], neon: [], music: "music" },
-  { id: "casa", name: "Mi habitación", floor: 2, rect: { x: 4, y: 74, w: 14, d: 14 }, hint: "Tuya: ponla como quieras", kinds: [], spawn: { x: 5, y: 77 }, walls: ["#6a4aa0", "#573b88"], wallH: 84, sky: NIGHT, deco: [], neon: [], music: "manager" },
+const SALAS: Array<Omit<RoomDef, "deco">> = [
+  { id: "azotea", name: "Azotea", floor: 3, rect: { x: 12, y: 16, w: 34, d: 20 }, hint: "Piscina, toboganes y el bar de Sol", kinds: ["tiburon"], spawn: { x: 14, y: 20 }, walls: null, wallH: 0, sky: DUSK, neon: [], music: "music" },
+  { id: "cine", name: "Cine", floor: 2, rect: { x: 0, y: 58, w: 16, d: 15 }, hint: "Coge palomitas y siéntate", kinds: [], spawn: { x: 1, y: 70 }, walls: ["#4a1730", "#3b1226"], wallH: 118, sky: ["#170a14", "#0a0509"], neon: [], music: "" },
+  { id: "recreativos", name: "Recreativos", floor: 2, rect: { x: 18, y: 0, w: 11, d: 16 }, hint: "Máquinas que funcionan y Colores", kinds: ["colores"], spawn: { x: 20, y: 6 }, walls: ["#3f3a8c", "#322d74"], wallH: 84, sky: NIGHT, neon: [{ text: "RECREATIVOS", side: "right", along: 1.6, z: 60, size: 0.17, tint: "#6ad7ff" }], music: "music" },
+  { id: "gimnasio", name: "Gimnasio", floor: 1, rect: { x: 46, y: 0, w: 26, d: 15 }, hint: "La Bomba y Pintura", kinds: ["bomba", "pintura"], spawn: { x: 58, y: 1 }, walls: ["#2d6f8c", "#235a73"], wallH: 84, sky: NIGHT, neon: [{ text: "PINTURA", side: "right", along: 3, z: 46, size: 0.2, tint: "#d9ff6b" }, { text: "LA BOMBA", side: "right", along: 15, z: 50, size: 0.2, tint: "#ff8a3c" }], music: "music" },
+  { id: "gallinero", name: "El Gallinero", floor: 1, rect: { x: 0, y: 16, w: 12, d: 20 }, hint: "El Pato: que no te vea", kinds: ["pato"], spawn: { x: 2, y: 17 }, walls: ["#4f8f6a", "#3f7757"], wallH: 84, sky: NIGHT, neon: [{ text: "EL PATO", side: "left", along: 5.6, z: 32, size: 0.24, tint: "#ffd23f" }], music: "music" },
+  { id: "vestibulo", name: "Vestíbulo", floor: 0, rect: { x: 20, y: 58, w: 18, d: 14 }, hint: "Recepción, ascensor y trabajos", kinds: [], spawn: { x: 25, y: 68 }, walls: ["#b0683f", "#93532f"], wallH: 96, sky: NIGHT, neon: [{ text: "HOTEL DANZ", side: "right", along: 5.1, z: 67, size: 0.14, tint: "#d9ff6b" }], music: "manager" },
+  { id: "cafeteria", name: "Cafetería", floor: 0, rect: { x: 42, y: 58, w: 14, d: 12 }, hint: "Siéntate o ponte a trabajar", kinds: [], spawn: { x: 43, y: 62 }, walls: ["#d98f5c", "#bf7746"], wallH: 84, sky: NIGHT, neon: [{ text: "CAFE", side: "right", along: 3, z: 56, size: 0.2, tint: "#fff2c2" }], music: "manager" },
+  { id: "tienda", name: "Tienda de Alpi", floor: 0, rect: { x: 60, y: 58, w: 12, d: 11 }, hint: "Muebles para tu habitación", kinds: [], spawn: { x: 61, y: 63 }, walls: ["#8b4fc4", "#733da8"], wallH: 84, sky: NIGHT, neon: [{ text: "TIENDA", side: "right", along: 2.4, z: 52, size: 0.22, tint: "#ffd23f" }], music: "manager" },
+  { id: "club", name: "El Club", floor: -1, rect: { x: 0, y: 0, w: 18, d: 16 }, hint: "Luitzmi pincha y Amanda invita", kinds: ["silla"], spawn: { x: 4, y: 14 }, walls: ["#6a4aa0", "#573b88"], wallH: 84, sky: NIGHT, neon: [{ text: "DANZ", side: "left", along: 2.3, z: 40, size: 0.18, tint: "#d9ff6b" }, { text: "BAR", side: "right", along: 13, z: 56, size: 0.14, tint: "#ff9acb" }], music: "music" },
+  { id: "feria", name: "La Feria", floor: null, rect: { x: 0, y: 36, w: 47, d: 20 }, hint: "Noria, montaña rusa y laberinto", kinds: [], spawn: { x: 28, y: 39 }, walls: null, wallH: 0, sky: DUSK, neon: [], music: "music" },
+  { id: "playa", name: "La Playa", floor: null, rect: { x: 47, y: 36, w: 25, d: 20 }, hint: "Tirolina, cañón y hoguera", kinds: [], spawn: { x: 49, y: 42 }, walls: null, wallH: 0, sky: DAY, neon: [], music: "music" },
+  { id: "estadio", name: "El Estadio", floor: null, rect: { x: 29, y: 0, w: 17, d: 16 }, hint: "Partido de fútbol por equipos", kinds: ["futbol"], spawn: { x: 40, y: 4 }, walls: ["#3d7a4d", "#31663f"], wallH: 84, sky: NIGHT, neon: [], music: "music" },
+  { id: "circuito", name: "El Circuito", floor: null, rect: { x: 46, y: 15, w: 26, d: 21 }, hint: "Karts, tres vueltas", kinds: ["karts"], spawn: { x: 50, y: 15 }, walls: null, wallH: 0, sky: DAY, neon: [], music: "music" },
+  { id: "casa", name: "Mi habitación", floor: 2, rect: { x: 4, y: 74, w: 14, d: 14 }, hint: "Tuya: ponla como quieras", kinds: [], spawn: { x: 5, y: 77 }, walls: ["#6a4aa0", "#573b88"], wallH: 84, sky: NIGHT, neon: [], music: "manager" },
 ]
+export const ROOMS: RoomDef[] = SALAS.map((r) => ({ ...r, deco: PAREDES[r.id] ?? [] }))
 export const roomDef = (id: RoomId) => ROOMS.find((r) => r.id === id)!
 export const roomAt = (x: number, y: number) => ROOMS.find((r) => inside(r.rect, x, y))
 export const PUBLIC_ROOMS = ROOMS.filter((r) => r.id !== "casa")

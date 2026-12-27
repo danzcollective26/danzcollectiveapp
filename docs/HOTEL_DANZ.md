@@ -14,6 +14,10 @@ Se abre con `?seccion=arcade&juego=hotel` o desde `/test`. No concede DANZPOINTS
 | `atracciones.ts` | Dibujo del parque y de los karts |
 | `pincel.ts` | Lo que comparten los pintores |
 | `muebles.ts` | Dibujo de los muebles propios |
+| `cosas.ts`, `pared.ts` | Dibujo de los objetos de suelo y de pared, y el papel de las paredes |
+| `decorado.ts` | Qué objeto va en cada sitio de cada sala |
+| `gracias.ts` | Qué hace cada objeto al tocarlo |
+| `tocar.ts`, `manos.tsx`, `ruidos.ts` | Movimientos, chispas y gorros; teclado, aguja y foto; sonidos |
 | `casa.ts` | Habitación propia: catálogo, qué cabe dónde y comprobación al recibirla |
 | `bolsillo.ts` | Fichas, inventario, desafíos y guardado en el dispositivo |
 | `trabajos.ts` | Los tres trabajos |
@@ -63,11 +67,18 @@ El atrás del móvil va paso a paso (`backStep.ts`): recreativa, panel, partida,
 
 ## Habitación, fichas y desafíos
 
-- Se empieza con 150 fichas y una habitación de 8 × 8, ampliable a 10 y 12. 49 objetos; seis solo se ganan con desafíos.
+- Se empieza con 150 fichas y una habitación de 8 × 8, ampliable a 10 y 12, ya amueblada con 18 cosas. El botón «Mi cuarto» lleva a ella desde cualquier sala. 103 objetos; algunos solo se ganan con desafíos.
 - Fichas: jugar con gente 12 (25 si se gana), con bots 4 (8), hasta seis partidas con bots al día; trabajos; desafíos; 40 de regalo cada día.
-- Tres desafíos al día, iguales para todo el mundo, y catorce sin prisa.
+- Tres desafíos al día, iguales para todo el mundo, y el resto sin prisa.
 - La habitación se puede abrir a visitas mientras su dueño está dentro: se envía al entrar alguien y se comprueba al llegar.
 - Todo se guarda **solo en el dispositivo** (`danz-hotel-casa-v1`). Para llevarlo a la cuenta hacen falta tablas (migración). Las fichas no son DANZPOINTS y no se compran con dinero.
+
+## Todo se toca
+
+- Cada objeto de las salas y de la habitación tiene una entrada en `GRACIAS`: gesto, sonido, lo que suelta y, si procede, frase, estados o un efecto en la persona (gorro, bebida, encoger, crecer, flotar). `tests/hotel.test.ts` falla si se coloca uno que no hace nada.
+- El toque mira el dibujo, no la baldosa. El personaje se acerca y lo usa. Lo ve toda la sala (`{t:"obj"}`), y quien llega después encuentra lo que cambia de estado como quedó.
+- Los instrumentos abren ocho teclas; martillo, canasta, diana, saco y patitos, una aguja que hay que parar en el centro; el fotomatón, una foto que no se sube.
+- Cada tipo de objeto que se prueba por primera vez da 2 fichas. Bau se esconde cada día en un sitio distinto de cada sala.
 
 ## Trabajos
 

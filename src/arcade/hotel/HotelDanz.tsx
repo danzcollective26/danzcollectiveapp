@@ -5,7 +5,7 @@ import { useAuth } from "../../auth/AuthProvider"
 import { loadLook as loadIdleLook } from "../idle/doll-look.ts"
 import { useBackStep } from "../backStep.ts"
 import { StudioSound } from "../idle/studio/sound.ts"
-import { happen, loadBolsillo, newDay, saveBolsillo, type Bolsillo, type Event } from "./bolsillo.ts"
+import { happen, loadBolsillo, newDay, openCaja, saveBolsillo, type Bolsillo, type Event } from "./bolsillo.ts"
 import { GAMES } from "./Marcador.tsx"
 import { HotelDesk } from "./net.ts"
 import type { Kind } from "./partida.ts"
@@ -108,6 +108,9 @@ function Hotel({ saved, store, onExit, onAccount }: { saved: Saved; store: (s: S
     news.forEach((n) => toast(n))
     if (news.length) sound.current?.coin()
   }, [setPocket, toast])
+
+  // quien ya tenía cuarto recibe los objetos nuevos de una vez
+  useEffect(() => { const { b, news } = openCaja(pocketRef.current); if (news) { setPocket(b); toast(news) } }, [setPocket, toast])
 
   // ---------- turno de trabajo ----------
   const put = useCallback((s: Shift | null) => { shiftRef.current = s; setShift(s) }, [])

@@ -4,12 +4,15 @@ import { furniSprite } from "../idle/studio/furni.ts"
 import type { FloorStyle, FurniKind } from "../idle/studio/layout.ts"
 import type { Dir } from "../idle/studio/avatar.ts"
 import { box, diamond, dot, fillPoly, hair, hashString, makeHD, px, RES, shade, wallPanel, type Ctx, type Pt } from "../idle/studio/pixel.ts"
-import { deco, tile } from "../idle/studio/room.ts"
+import { tile } from "../idle/studio/room.ts"
 import { PITCH } from "./balon.ts"
 import { paintCircuit } from "./atracciones.ts"
 import { COASTER, MAZE_WALLS, PRIZE } from "./parque.ts"
 import { ARENA, CHAIR_TILES, PATO } from "./partida.ts"
 import { at, C, sprite, type Sprite } from "./pincel.ts"
+import { cosas, type Cosa } from "./cosas.ts"
+import { EXTRAS, PAPEL, PAPEL_CASA } from "./decorado.ts"
+import { empapelar, wallSprite, type Colgado } from "./pared.ts"
 import { CATALOG, FLOORS, PAPERS, shapeOf, type Casa } from "./casa.ts"
 import { muebles, type Mueble } from "./muebles.ts"
 import { COLS, inside, ROWS, worldPt, type Rect, type XY } from "./plano.ts"
@@ -18,7 +21,7 @@ import { RIDES, type Cell, type Ride } from "./toboganes.ts"
 
 type OwnKind = "barra" | "botellero" | "grada" | "maquina" | "porteria" | "pato" | "cama" | "hamaca" | "sombrilla" | "flotador"
   | "muro" | "suelo" | "seto" | "canon" | "hoguera" | "tronco" | "cohetes" | "ruedas" | "arco" | "premio" | "poste" | "quiosco"
-export type Item = { kind: FurniKind | OwnKind | Mueble; x: number; y: number; w?: number; d?: number; tint?: string; seat?: Dir; flat?: boolean; solid?: boolean; /** Girado: el dibujo en espejo. */ flip?: boolean; /** No estorba al andar. */ open?: boolean }
+export type Item = { kind: FurniKind | OwnKind | Mueble | Cosa; x: number; y: number; w?: number; d?: number; tint?: string; seat?: Dir; flat?: boolean; solid?: boolean; /** Girado: el dibujo en espejo. */ flip?: boolean; /** No estorba al andar. */ open?: boolean }
 
 export const DANCE: Rect = { x: 3, y: 2, w: 5, d: 5 }
 export const POOL: Rect = { x: 15, y: 21, w: 22, d: 12 }
@@ -173,6 +176,7 @@ export const ITEMS: Item[] = [
   // lo que marca cada conexión
   { kind: "barrasube", x: 58, y: 2, open: true },
   ...PORTALS.filter((p) => p.item).map((p): Item => ({ kind: p.way === "barra" ? "barrabaja" : p.way === "tubo" ? "tubo" : p.way === "trampilla" ? "trampilla" : p.way === "senal" ? "senal" : "caseta", ...p.item!, tint: p.way === "tubo" ? (p.room === "cine" ? "#ff8a3c" : "#36b37e") : p.way === "ascensor" ? "#7b4bc4" : p.name === "Hotel" ? "#b0683f" : p.way === "senal" ? "#ffd23f" : "#3d7a4d" })),
+  ...EXTRAS,
 ]
 /** Detrás de las barras solo pasa la casa; los rincones sin salida se cierran. */
 const CLOSED: XY[] = [
@@ -209,7 +213,7 @@ export const WALKERS: Array<{ id: string; name: string; lines: string[] }> = [
 export const linesOf = (id: string): string[] => [...HOUSE, ...WALKERS].find((h) => h.id === id)?.lines ?? ["¡Buenas!"]
 
 const seats = new Map<string, Dir>()
-const SEAT_LIFT: Partial<Record<Item["kind"], number>> = { grada: 5, stool: 6, pouf: 7, sofa: 8, chair: 7, hamaca: 5, tronco: 6, butaca: 7, sillon: 7 }
+const SEAT_LIFT: Partial<Record<Item["kind"], number>> = { grada: 5, stool: 6, pouf: 7, sofa: 8, chair: 7, hamaca: 5, tronco: 6, butaca: 7, sillon: 7, banco: 7, banquillo: 7 }
 const lifts = new Map<string, number>()
 const key = (x: number, y: number) => `${x},${y}`
 for (const it of ITEMS) if (it.seat) for (let dx = 0; dx < (it.w ?? 1); dx++) for (let dy = 0; dy < (it.kind === "hamaca" ? 1 : it.d ?? 1); dy++) {
@@ -259,7 +263,7 @@ export function sceneOf(id: RoomId, casa: Casa | null = null): Scene {
     return { def: base, items: ITEMS.filter((it) => inside(base.rect, it.x, it.y)), grid, casa: null, seatDir, seatLift, portals, jump: onTrampoline }
   }
   const c: Casa = casa ?? { size: 8, floor: 0, wall: 0, items: [] }, rect = { ...base.rect, w: c.size, d: c.size }
-  const items: Item[] = [], deco: RoomDef["deco"] = [], dirs = new Map<string, Dir>(), up = new Map<string, number>(), beds = new Set<string>()
+  const items: Item[] = [], deco: Colgado[] = [], dirs = new Map<string, Dir>(), up = new Map<string, number>(), beds = new Set<string>()
   fill(rect, () => 1)
   for (const p of c.items) {
     const { def, w, d, seat } = shapeOf(p)
@@ -425,9 +429,11 @@ function mirror(s: Sprite): Sprite {
   mirrored.set(s.canvas, out)
   return out
 }
-export function itemSprite(it: Item, frame: number, tint = it.tint): Sprite {
-  if (it.flip) return mirror(itemSprite({ ...it, flip: false, w: it.d, d: it.w }, frame, tint))
+/** s: estado del objeto y f: su fotograma, para los que cambian o se mueven solos. */
+export function itemSprite(it: Item, frame: number, tint = it.tint, s = 0, f = 0): Sprite {
+  if (it.flip) return mirror(itemSprite({ ...it, flip: false, w: it.d, d: it.w }, frame, tint, s, f))
   const w = it.w ?? 1, d = it.d ?? 1
+  if (it.kind in cosas) return sprite(`${it.kind}|${w}|${d}|${tint}|${s}|${f}`, w, d, 104, (ctx, o) => cosas[it.kind as Cosa](ctx, o, w, d, tint ?? "#ff5fa8", s, f))
   if (it.kind in muebles) return sprite(`${it.kind}|${w}|${d}|${tint}`, w, d, 104, (ctx, o) => muebles[it.kind as Mueble](ctx, o, w, d, tint ?? "#d9ff6b"))
   if (!(it.kind in own)) return furniSprite(it.kind as FurniKind, w, d, it.tint, it.kind === "dancefloor" ? frame % 5 : 0)
   return sprite(`${it.kind}|${w}|${d}|${tint}`, w, d, 80, (ctx, o) => own[it.kind as OwnKind](ctx, o, w, d, tint ?? "#d9ff6b"))
@@ -437,9 +443,7 @@ export function itemSprite(it: Item, frame: number, tint = it.tint): Sprite {
 export function objPicture(o: number): HTMLCanvasElement {
   const def = CATALOG[o]!
   if (!def.wall) return itemSprite(objItem(o), 0).canvas
-  const { canvas, ctx } = makeHD(34, 66)
-  deco(ctx, { x: 3, y: 56 }, { side: "right", along: 0, kind: def.wall, lv: 1, tint: def.tint }, 0)
-  return canvas
+  return wallSprite({ side: "right", along: 0, kind: def.wall, lv: 1, tint: def.tint }, 0, 0).canvas
 }
 
 /** Un tramo de tobogán: patas, canal y bordes. */
@@ -555,9 +559,12 @@ export function paintRoom(scene: Scene): Painted {
   if (def.walls) {
     for (const [side, len, c] of [["right", r.w, def.walls[0]], ["left", r.d, def.walls[1]]] as const) {
       const panel = (a: number, l: number, z: number, h: number, col: string) => wallPanel(ctx, corner, side, a, l, z, h, col)
+      const papel = casa ? PAPEL_CASA[casa.wall]! : PAPEL[def.id] ?? "listones", base = papel !== "ladrillo" && papel !== "tablones"
       panel(0, len, 0, H, c)
-      for (let i = 0; i < len; i++) panel(i, 0.04, 0, H, shade(c, -0.08))
-      panel(0, len, 5, 15, shade(c, -0.22)); panel(0, len, 20, 1.5, shade(c, 0.25)); panel(0, len, 0, 5, "#231a33"); panel(0, len, H - 9, 3, def.id === "cine" ? "#f2c14e" : LIME)
+      empapelar(ctx, corner, side, len, H, c, papel)
+      // zócalo de cuarterones, moldura y cornisa
+      if (base) { panel(0, len, 5, 15, shade(c, -0.22)); for (let i = 0; i < len; i++) { panel(i + 0.1, 0.8, 7.5, 9.5, shade(c, -0.3)); panel(i + 0.1, 0.8, 7.5, 1, shade(c, -0.1)) } panel(0, len, 20, 2, shade(c, 0.3)) }
+      panel(0, len, 0, 5, "#231a33"); panel(0, len, 5, 1, shade(c, 0.12)); panel(0, len, H - 9, 3, def.id === "cine" || def.id === "vestibulo" ? "#f2c14e" : LIME); panel(0, len, H - 6, 6, shade(c, 0.18)); panel(0, len, H - 11, 2, shade(c, -0.25))
     }
     const top = shade(def.walls[0], 0.35)
     fillPoly(ctx, [q(r.x - 0.25, r.y - 0.25, H), q(X, r.y - 0.25, H), q(X, r.y, H), q(r.x - 0.25, r.y, H)], top)
@@ -575,12 +582,12 @@ export function paintRoom(scene: Scene): Painted {
   }
   const style = casa ? FLOORS[casa.floor]![0] : null
   for (let y = r.y; y < Y; y++) for (let x = r.x; x < X; x++) ground(ctx, o, x, y, style ?? floorAt(x, y))
+  if (def.walls) cenefa(ctx, o, r, CENEFAS[def.id] ?? "#ffffff")
   if (def.id === "azotea") paintPool(ctx, o)
   if (def.id === "playa") paintSea(ctx, o)
   if (def.id === "circuito") paintCircuit(ctx, o)
   if (def.id === "estadio") paintStage(ctx, o)
   if (def.id === "cine") paintScreen(ctx, corner)
-  for (const item of def.deco) deco(ctx, corner, item, 0)
   for (const p of scene.portals) if (p.wall) paintDoor(ctx, corner, p)
   // rótulos de neón: cada píxel de la letra es un trozo de pared, así no se tuercen
   for (const n of def.neon) {
@@ -633,6 +640,15 @@ export function paintRoom(scene: Scene): Painted {
   return { canvas, x: x0, y: y0, w: w0, h: h0 }
 }
 
+/** Un ribete de dos hilos y esquinas que remata el suelo por dentro. */
+const CENEFAS: Partial<Record<RoomId, string>> = { vestibulo: "#a3552f", cafeteria: "#7a3b22", tienda: "#ff9acb", cine: "#f2c14e", recreativos: "#6ad7ff", gimnasio: "#ffd23f", gallinero: "#fffdf5", club: "#d9ff6b", estadio: "#fffdf5", casa: "#fffdf5" }
+function cenefa(ctx: Ctx, o: Pt, r: Rect, c: string) {
+  ctx.globalAlpha = 0.4
+  for (const [k, g] of [[0.2, 0.1], [0.38, 0.04]] as const) for (const [x, y, w, d] of [[r.x + k, r.y + k, r.w - 2 * k, g], [r.x + k, r.y + r.d - k - g, r.w - 2 * k, g], [r.x + k, r.y + k + g, g, r.d - 2 * k - 2 * g], [r.x + r.w - k - g, r.y + k + g, g, r.d - 2 * k - 2 * g]] as const) diamond(ctx, o, x, y, w, d, c)
+  ctx.globalAlpha = 0.6
+  for (const [x, y] of [[r.x + 0.5, r.y + 0.5], [r.x + r.w - 0.9, r.y + 0.5], [r.x + 0.5, r.y + r.d - 0.9], [r.x + r.w - 0.9, r.y + r.d - 0.9]] as const) diamond(ctx, o, x, y, 0.4, 0.4, c)
+  ctx.globalAlpha = 1
+}
 /** Puerta abierta con luz al otro lado, o las dos hojas del ascensor. */
 function paintDoor(ctx: Ctx, corner: Pt, p: Portal) {
   const { side, along } = p.wall!, panel = (a: number, l: number, z: number, h: number, c: string) => wallPanel(ctx, corner, side, along + a, l, z, h, c)

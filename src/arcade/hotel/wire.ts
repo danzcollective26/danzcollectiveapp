@@ -6,6 +6,7 @@ import { KART, KART_GOAL } from "./parque.ts"
 import { CHAIRS, KINDS, MAX_ROUND, MAX_SEATS, PATO_LEN, type Kind, type Partida, type Phase } from "./partida.ts"
 import { parseCasa, packCasa, type Casa, type Wired } from "./casa.ts"
 import { COLS, ROWS } from "./plano.ts"
+import { TOPE } from "./gracias.ts"
 import { PORTALS, ROOMS, type RoomId } from "./salas.ts"
 import { RIDES } from "./toboganes.ts"
 
@@ -61,7 +62,7 @@ export const EMOTES = ["👋", "❤️", "😂", "🔥", "👏", "😴", "🦆",
 export const DRINKS = [
   { name: "Una limonada", color: "#ffe066" }, { name: "Una cola con hielo", color: "#7a3b22" },
   { name: "Un agua con gas", color: "#a9e4ff" }, { name: "Un zumo de neón", color: "#d9ff6b" },
-  { name: "Palomitas", color: "#fff2c2" },
+  { name: "Palomitas", color: "#fff2c2" }, { name: "Un helado", color: "#ff9acb" }, { name: "Algodón de azúcar", color: "#ff9acb" }, { name: "Una porción", color: "#ffd23f" }, { name: "Un trozo de tarta", color: "#ff9acb" },
 ]
 
 export type { Casa }
@@ -95,8 +96,12 @@ export type Wire =
   | { t: "gol"; s: Score; w: 0 | 1 }
   | { t: "sit"; c: number }
   | { t: "g"; s: Partida }
-  | { t: "w"; p: Spot[]; s: Partida; b: Ball; sc: Score }
+  /** Alguien toca un objeto de la sala: cuál y con qué resultado. */
+  | { t: "obj"; i: number; n: number }
+  | { t: "w"; p: Spot[]; s: Partida; b: Ball; sc: Score; /** Cómo están los objetos que cambian de estado. */ o: Array<[number, number]> }
 
+/** Más objetos que esto no hay en ninguna sala. */
+export const THINGS = 200
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
 const int = (v: unknown, max: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < max
 const real = (v: unknown, max: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max
@@ -143,14 +148,15 @@ export function parseWire(v: unknown): Wire | null {
     case "say": { const m = cleanChat(v.m); return m ? { t: "say", m } : null }
     case "ph": return int(v.i, PHRASES.length) ? { t: "ph", i: v.i } : null
     case "em": return int(v.i, EMOTES.length) ? { t: "em", i: v.i } : null
+    case "obj": return int(v.i, THINGS) && int(v.n, TOPE) ? { t: "obj", i: v.i, n: v.n } : null
     case "sit": return int(v.c, CHAIRS) ? { t: "sit", c: v.c } : null
     case "g": { const s = parsePartida(v.s); return s ? { t: "g", s } : null }
     case "w": {
       const s = parsePartida(v.s)
       const b = parseBall(v.b), sc = parseScore(v.sc)
-      if (!s || !b || !sc || !Array.isArray(v.p) || v.p.length > 40) return null
+      if (!s || !b || !sc || !Array.isArray(v.p) || v.p.length > 40 || !Array.isArray(v.o) || v.o.length > THINGS) return null
       const p = v.p.filter((q): q is Spot => isObj(q) && isId(q.id) && int(q.x, COLS) && int(q.y, ROWS) && typeof q.dance === "boolean" && typeof q.busy === "boolean" && int(q.drink, DRINKS.length + 1))
-      return { t: "w", p: p.map(({ id, x, y, dance, drink, busy }) => ({ id, x, y, dance, drink, busy })), s, b, sc }
+      return { t: "w", p: p.map(({ id, x, y, dance, drink, busy }) => ({ id, x, y, dance, drink, busy })), s, b, sc, o: v.o.filter((q): q is [number, number] => Array.isArray(q) && q.length === 2 && int(q[0], THINGS) && int(q[1], TOPE)).map(([i, n]) => [i, n]) }
     }
     default: return null
   }

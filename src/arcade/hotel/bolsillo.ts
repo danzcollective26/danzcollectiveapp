@@ -1,5 +1,6 @@
 /** El bolsillo: fichas, inventario, desafíos y habitación. Se guarda solo en este dispositivo. */
 import { CATALOG, firstCasa, FLOORS, MAX_ITEMS, objIndex, packCasa, PAPERS, parseCasa, SIZE_PRICE, SIZES, type Casa, type Placed } from "./casa.ts"
+import { GRACIAS } from "./gracias.ts"
 import type { Kind } from "./partida.ts"
 import { PUBLIC_ROOMS, type RoomId, type Way } from "./salas.ts"
 import { RIDES } from "./toboganes.ts"
@@ -8,6 +9,8 @@ export type Event =
   | { e: "game"; kind: Kind; won: boolean; bots: boolean }
   | { e: "room"; id: RoomId } | { e: "way"; way: Way } | { e: "ride"; r: number } | { e: "job"; pay: number }
   | { e: "film" } | { e: "maze" } | { e: "drink" } | { e: "visit" } | { e: "guest" } | { e: "place" } | { e: "serve" } | { e: "bag" } | { e: "clean" }
+  /** Un tipo de objeto que se prueba por primera vez, Bau en su escondite de hoy y un diez en una prueba. */
+  | { e: "find"; id: string } | { e: "bau"; id: RoomId } | { e: "pleno"; id: string }
 export type Challenge = { id: string; name: string; goal: number; coins: number; prize?: string; /** Un texto cuenta cosas distintas; un número suma. */ hit: (e: Event) => string | number }
 const n = (ok: boolean) => (ok ? 1 : 0)
 
@@ -27,6 +30,10 @@ export const FOREVER: Challenge[] = [
   { id: "visitar", name: "Visita la habitación de alguien", goal: 1, coins: 30, hit: (e) => n(e.e === "visit") },
   { id: "anfitrion", name: "Recibe tres visitas en tu habitación", goal: 3, coins: 40, hit: (e) => n(e.e === "guest") },
   { id: "camarero", name: "Sirve 30 vasos en la cafetería", goal: 30, coins: 50, hit: (e) => n(e.e === "serve") },
+  { id: "bau", name: "Encuentra a Bau en todas las salas", goal: PUBLIC_ROOMS.length, coins: 60, prize: "bau", hit: (e) => (e.e === "bau" ? e.id : 0) },
+  { id: "curioso", name: "Prueba 40 objetos distintos", goal: 40, coins: 40, prize: "xilofono", hit: (e) => (e.e === "find" ? e.id : 0) },
+  { id: "curiosisimo", name: "Prueba 110 objetos distintos", goal: 110, coins: 100, prize: "dino", hit: (e) => (e.e === "find" ? e.id : 0) },
+  { id: "plenos", name: "Saca un 10 en cuatro pruebas distintas", goal: 4, coins: 50, prize: "copa", hit: (e) => (e.e === "pleno" ? e.id : 0) },
 ]
 /** Cada día salen tres, los mismos para todo el mundo. */
 export const DAILY: Challenge[] = [
@@ -40,6 +47,9 @@ export const DAILY: Challenge[] = [
   { id: "d-limpia", name: "Recoge 8 cosas tiradas", goal: 8, coins: 18, hit: (e) => n(e.e === "clean") },
   { id: "d-maletas", name: "Entrega 2 maletas", goal: 2, coins: 20, hit: (e) => n(e.e === "bag") },
   { id: "d-vasos", name: "Sirve 6 vasos en la cafetería", goal: 6, coins: 18, hit: (e) => n(e.e === "serve") },
+  { id: "d-bau", name: "Encuentra a Bau en 3 salas", goal: 3, coins: 22, hit: (e) => (e.e === "bau" ? e.id : 0) },
+  { id: "d-curioso", name: "Prueba 6 objetos nuevos", goal: 6, coins: 15, hit: (e) => (e.e === "find" ? e.id : 0) },
+  { id: "d-pleno", name: "Saca un 10 en una prueba", goal: 1, coins: 18, hit: (e) => n(e.e === "pleno") },
 ]
 export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 const mix = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return (h ^ (h >>> 15)) >>> 0 }
@@ -47,17 +57,25 @@ export const todays = (day: string): Challenge[] => DAILY.map((c) => ({ c, h: mi
 /** Una cosa a mitad de precio cada día, solo en la tienda. */
 export const dealOf = (day: string) => { const list = CATALOG.map((o, i) => ({ o, i })).filter(({ o }) => o.price >= 30); return list[mix(`${day}oferta`) % list.length]!.i }
 
-export type Bolsillo = { v: 1; coins: number; inv: Record<string, number>; casa: Casa; floors: number[]; papers: number[]; day: string; bots: number; daily: Record<string, string[] | number>; ever: Record<string, string[] | number>; done: string[] }
+export type Bolsillo = { v: 1; coins: number; inv: Record<string, number>; casa: Casa; floors: number[]; papers: number[]; day: string; bots: number; daily: Record<string, string[] | number>; ever: Record<string, string[] | number>; done: string[]; /** Tipos de objeto ya probados. */ vistos: string[]; /** Regalos de una sola vez ya entregados. */ caja: number }
+/** Lo que da probar un objeto nuevo. */
+export const CURIOSO = 2
 export const START = 150, GIFT = 40
 /** Partidas con bots que pagan al día: probar siempre se puede, vivir de ello no. */
 export const BOT_PAID = 6
 const FREE_FLOORS = FLOORS.flatMap((f, i) => (f[2] === 0 ? [i] : [])), FREE_PAPERS = PAPERS.flatMap((p, i) => (p[2] === 0 ? [i] : []))
-export const newBolsillo = (day = dayOf()): Bolsillo => ({ v: 1, coins: START, inv: { planta: 1, "cartel-rojo": 1 }, casa: firstCasa(), floors: FREE_FLOORS, papers: FREE_PAPERS, day, bots: 0, daily: {}, ever: {}, done: [] })
+export const newBolsillo = (day = dayOf()): Bolsillo => ({ v: 1, coins: START, inv: { planta: 1, "cartel-rojo": 1 }, casa: firstCasa(), floors: FREE_FLOORS, papers: FREE_PAPERS, day, bots: 0, daily: {}, ever: {}, done: [], vistos: [], caja: CAJA })
 export const countOf = (v: string[] | number | undefined) => (Array.isArray(v) ? v.length : v ?? 0)
 
 /** Día nuevo: regalo de bienvenida y desafíos a cero. */
 export function newDay(b: Bolsillo, day = dayOf()): { b: Bolsillo; gift: number } {
   return b.day === day ? { b, gift: 0 } : { b: { ...b, day, bots: 0, daily: {}, coins: b.coins + GIFT }, gift: GIFT }
+}
+/** Lo que recibe quien ya tenía habitación cuando llegaron los objetos que hacen cosas. Una vez. */
+export const CAJA = 1
+const REGALO = ["gata", "guitarra", "lava", "caja-sorpresa", "corazon", "interruptor", "pez", "tarta"]
+export function openCaja(b: Bolsillo): { b: Bolsillo; news: string | null } {
+  return b.caja >= CAJA ? { b, news: null } : { b: { ...b, caja: CAJA, inv: REGALO.reduce((inv, id) => add(inv, id, 1), b.inv) }, news: `Regalo del hotel: ${REGALO.length} objetos nuevos en tu armario` }
 }
 export function payFor(e: Event, bots: number): number {
   if (e.e === "job") return e.pay
@@ -68,7 +86,8 @@ export function payFor(e: Event, bots: number): number {
 /** Aplica lo que ha pasado y devuelve lo que hay que celebrar. */
 export function happen(b: Bolsillo, e: Event): { b: Bolsillo; news: string[] } {
   const news: string[] = [], pay = payFor(e, b.bots)
-  let next: Bolsillo = { ...b, coins: b.coins + pay, bots: b.bots + (e.e === "game" && e.bots ? 1 : 0) }
+  if (e.e === "find" && b.vistos.includes(e.id)) return { b, news }
+  let next: Bolsillo = { ...b, coins: b.coins + pay + (e.e === "find" ? CURIOSO : 0), vistos: e.e === "find" ? [...b.vistos, e.id] : b.vistos, bots: b.bots + (e.e === "game" && e.bots ? 1 : 0) }
   if (pay) news.push(`+${pay} fichas`)
   const run = (list: Challenge[], where: "daily" | "ever") => {
     for (const c of list) {
@@ -123,9 +142,9 @@ export function parseBolsillo(v: unknown): Bolsillo | null {
   if (q.v !== 1 || !whole(q.coins, 1e7) || !casa || typeof q.day !== "string") return null
   const inv: Record<string, number> = {}
   for (const [k, c] of Object.entries((q.inv ?? {}) as object)) if (objIndex(k) >= 0 && whole(c, 999) && c) inv[k] = c
-  const tally = (t: unknown) => Object.fromEntries(Object.entries((t ?? {}) as object).filter(([, c]) => whole(c, 1e6) || (Array.isArray(c) && c.length < 99 && c.every((s) => typeof s === "string")))) as Bolsillo["daily"]
+  const tally = (t: unknown) => Object.fromEntries(Object.entries((t ?? {}) as object).filter(([, c]) => whole(c, 1e6) || (Array.isArray(c) && c.length < 300 && c.every((s) => typeof s === "string")))) as Bolsillo["daily"]
   const list = (t: unknown, len: number, free: number[]) => [...new Set([...free, ...(Array.isArray(t) ? t.filter((i): i is number => whole(i, len - 1)) : [])])]
-  return { v: 1, coins: q.coins, inv, casa, floors: list(q.floors, FLOORS.length, FREE_FLOORS), papers: list(q.papers, PAPERS.length, FREE_PAPERS), day: q.day, bots: whole(q.bots, 1e6) ? q.bots : 0, daily: tally(q.daily), ever: tally(q.ever), done: Array.isArray(q.done) ? q.done.filter((s): s is string => FOREVER.some((c) => c.id === s)) : [] }
+  return { v: 1, coins: q.coins, inv, casa, floors: list(q.floors, FLOORS.length, FREE_FLOORS), papers: list(q.papers, PAPERS.length, FREE_PAPERS), day: q.day, bots: whole(q.bots, 1e6) ? q.bots : 0, daily: tally(q.daily), ever: tally(q.ever), done: Array.isArray(q.done) ? q.done.filter((s): s is string => FOREVER.some((c) => c.id === s)) : [], vistos: Array.isArray(q.vistos) ? [...new Set(q.vistos.filter((s): s is string => typeof s === "string" && s in GRACIAS))] : [], caja: whole(q.caja, 99) ? q.caja : 0 }
 }
 export function loadBolsillo(box: Box): Bolsillo { try { return parseBolsillo(JSON.parse(box.getItem(KEY) ?? "null")) ?? newBolsillo() } catch { return newBolsillo() } }
 export function saveBolsillo(box: Box, b: Bolsillo) { try { box.setItem(KEY, JSON.stringify({ ...b, casa: packCasa(b.casa) })) } catch { /* se juega igual, sin guardar */ } }

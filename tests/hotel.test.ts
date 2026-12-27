@@ -5,12 +5,15 @@ import { centre, MOUTH, PITCH, kickFrom, rollBall, shootAt } from "../src/arcade
 import { CIRCUIT, driveKart, houseFoot, KART, KART_GOAL, kartAt, MAZE_WALLS, PRIZE, type Kart } from "../src/arcade/hotel/parque.ts"
 import { rideAt, RIDES } from "../src/arcade/hotel/toboganes.ts"
 import { COLS, findPath, inside, isWalk, ROWS, type XY } from "../src/arcade/hotel/plano.ts"
-import { cleanChat, cleanName, hostOf, parseAbroad, parseLook, parseMember, parsePartida, parseWire, randomLook, specOf, Throttle, type Member } from "../src/arcade/hotel/wire.ts"
+import { cleanChat, cleanName, hostOf, parseAbroad, parseLook, parseMember, parsePartida, parseWire, randomLook, specOf, THINGS, Throttle, type Member } from "../src/arcade/hotel/wire.ts"
 import { BARS, chairAt, CLIENT_SEATS, GRID, HOUSE, isWater, ITEMS, MACHINES, PANELS, PLACES, sceneOf, seatDir, TAPS } from "../src/arcade/hotel/room.ts"
 import { hops, liftIn, LIFT_STOPS, PORTALS, PUBLIC_ROOMS, roomAt, roomDef, roomOfKind, ROOMS } from "../src/arcade/hotel/salas.ts"
 import { CATALOG, DOOR_AT, firstCasa, fits, MAX_ITEMS, objAt, objIndex, packCasa, parseCasa, SIZES, type Casa } from "../src/arcade/hotel/casa.ts"
-import { BOT_PAID, buy, buyStyle, DAILY, dealOf, FOREVER, GIFT, grow, happen, loadBolsillo, newBolsillo, newDay, parseBolsillo, priceOf, put, saveBolsillo, START, store, todays, type Bolsillo, type Event } from "../src/arcade/hotel/bolsillo.ts"
+import { BOT_PAID, buy, buyStyle, DAILY, dealOf, FOREVER, GIFT, grow, happen, loadBolsillo, newBolsillo, newDay, openCaja, parseBolsillo, priceOf, put, saveBolsillo, START, store, todays, type Bolsillo, type Event } from "../src/arcade/hotel/bolsillo.ts"
 import { BAGS, LITTER, serveOne, startShift } from "../src/arcade/hotel/trabajos.ts"
+import { DICE_BAU, escondite, frase, GRACIAS, NOTAS, OFICIO, punteria, TOPE, veredicto } from "../src/arcade/hotel/gracias.ts"
+import { largoDe } from "../src/arcade/hotel/pared.ts"
+import { thingsOf } from "../src/arcade/hotel/tocar.ts"
 import { BREAK, FILMS, showing, subtitle } from "../src/arcade/hotel/cine.ts"
 
 const HOUSE_LIST = [{ id: "bot:Paco", name: "Bot Paco" }, { id: "bot:Loli", name: "Bot Loli" }, { id: "bot:Puri", name: "Bot Puri" }]
@@ -251,7 +254,9 @@ test("fútbol: dos equipos, cinco goles o el tiempo, y gana el equipo entero", (
 })
 
 test("la habitación: nada se pisa, nada tapa la puerta y viaja sin perder nada", () => {
-  const c = firstCasa(), sofa = objIndex("sofa"), rug = objIndex("alfombra"), pic = objIndex("cartel-rojo")
+  const first = firstCasa(); assert.deepEqual(parseCasa(JSON.parse(JSON.stringify(packCasa(first)))), first)
+  const c: Casa = { size: 8, floor: 0, wall: 0, items: [{ o: objIndex("cama"), x: 5, y: 0, r: 0 }, { o: objIndex("puf-verde"), x: 3, y: 5, r: 0 }, { o: objIndex("lampara"), x: 4, y: 0, r: 0 }, { o: objIndex("ventana"), x: 2, y: -1, r: 0 }] }
+  const sofa = objIndex("sofa"), rug = objIndex("alfombra"), pic = objIndex("cartel-rojo")
   assert.deepEqual(parseCasa(JSON.parse(JSON.stringify(packCasa(c)))), c)
   assert.equal(new Set(CATALOG.map((o) => o.id)).size, CATALOG.length)
   for (const t of DOOR_AT) { assert.equal(fits(c, { o: sofa, x: t.x, y: t.y, r: 0 }), false); assert.equal(fits(c, { o: rug, x: t.x, y: t.y, r: 0 }), true) }
@@ -310,4 +315,43 @@ test("el cine proyecta lo mismo para toda la sala, con descanso entre cortos", (
   const seen = new Set<string>(), total = FILMS.reduce((n, f) => n + f.time + BREAK, 0)
   for (let t = 0; t < total; t += 0.5) { const s = showing(t * 1000); seen.add(s.film.title); assert.ok(s.t >= -BREAK && s.t <= s.film.time); if (s.t < 0) assert.equal(subtitle(t * 1000), "") }
   assert.equal(seen.size, FILMS.length); assert.equal(showing(total * 1000).film, FILMS[0]); assert.notEqual(showing(total * 1000).id, showing(0).id)
+})
+
+test("todo lo que hay en el hotel hace algo, y nada se sale de su sala", () => {
+  for (const r of ROOMS) {
+    const items = ITEMS.filter((it) => inside(r.rect, it.x, it.y)), things = thingsOf(items, r.deco, r.rect)
+    assert.ok(things.length <= THINGS, r.id)
+    if (r.id !== "casa") assert.ok(things.length >= 18, `${r.id}: ${things.length}`)
+    for (const it of items) {
+      assert.ok(GRACIAS[it.kind] || OFICIO.has(it.kind), it.kind)
+      assert.ok(it.x + (it.w ?? 1) <= r.rect.x + r.rect.w && it.y + (it.d ?? 1) <= r.rect.y + r.rect.d, `${r.id} ${it.kind}`)
+    }
+    for (const d of r.deco) { assert.ok(GRACIAS[d.kind], d.kind); assert.ok(d.along >= 0 && d.along + largoDe(d) <= (d.side === "left" ? r.rect.d : r.rect.w), `${r.id} ${d.kind}`) }
+  }
+  for (const o of CATALOG) assert.ok(GRACIAS[o.kind], o.id)
+  for (const [kind, gr] of Object.entries(GRACIAS)) for (let n = 0; n < (gr.estados ?? 12); n++) { const says = frase(kind, gr, n); assert.ok(says === null || says.length > 0, kind) }
+})
+
+test("Bau cambia de escondite cada día, y las pruebas de puntería dan de cero a diez", () => {
+  for (const r of PUBLIC_ROOMS) {
+    const kinds = thingsOf(ITEMS.filter((it) => inside(r.rect, it.x, it.y)), r.deco, r.rect).map((t) => t.kind), at = escondite("2026-12-27", r.id, kinds)
+    assert.equal(escondite("2026-12-27", r.id, kinds), at)
+    if (at >= 0) assert.ok(GRACIAS[kinds[at]!]!.cabe)
+  }
+  assert.equal(escondite("2026-12-27", "club", ["mesa"]), -1); assert.ok(DICE_BAU.length)
+  assert.equal(punteria(0.5), 10); assert.equal(punteria(0), 0); assert.equal(punteria(1), 0)
+  for (let n = 0; n <= 10; n++) assert.ok(veredicto("martillo", n))
+})
+
+test("los objetos usados viajan comprobados", () => {
+  assert.deepEqual(parseWire({ t: "obj", i: 3, n: 1 }), { t: "obj", i: 3, n: 1 })
+  for (const bad of [{ i: -1, n: 0 }, { i: THINGS, n: 0 }, { i: 1, n: TOPE }, { i: 1.5, n: 0 }, { i: "1", n: 0 }, { i: 1 }]) assert.equal(parseWire({ t: "obj", ...bad }), null)
+  assert.ok(NOTAS <= TOPE)
+})
+
+test("probar objetos paga una sola vez por tipo, y quien ya jugaba recibe su regalo una vez", () => {
+  const day = "2026-12-27", b = newBolsillo(day), one = happen(b, { e: "find", id: "sofa" }).b
+  assert.ok(one.coins >= b.coins + 2); assert.deepEqual(happen(one, { e: "find", id: "sofa" }).b, one)
+  const { vistos, caja, ...before } = b, old = parseBolsillo({ ...before, casa: packCasa(b.casa) })!; assert.deepEqual(vistos, []); assert.equal(caja, 1)
+  assert.ok(old); const got = openCaja(old); assert.ok(got.news); assert.equal(got.b.inv.gata, 1); assert.equal(openCaja(got.b).news, null); assert.equal(openCaja(b).news, null)
 })

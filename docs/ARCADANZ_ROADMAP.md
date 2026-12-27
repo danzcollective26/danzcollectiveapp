@@ -386,4 +386,4 @@ Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escen
 
 ## HOTEL DANZ — sala común estilo hotel de píxeles (HD01), 27/12
 
-Prueba jugable aparte del Idle Studio y de EL EDIFICIO: un hotel de 14 salas en directo con chat, ocho juegos de grupo, cine, feria, playa, recreativas, trabajos y habitación propia para decorar. Código en `src/arcade/hotel/`. Pendiente de probar entre dos móviles y de aprobación. Ver `docs/HOTEL_DANZ.md`.
+Prueba jugable aparte del Idle Studio y de EL EDIFICIO: un hotel de 14 salas en directo con chat, ocho juegos de grupo, cine, feria, playa, recreativas, trabajos y habitación propia para decorar. Todas las salas están llenas de objetos y todos hacen algo al tocarlos (HD05). Código en `src/arcade/hotel/`. Pendiente de probar entre dos móviles y de aprobación. Ver `docs/HOTEL_DANZ.md`.
