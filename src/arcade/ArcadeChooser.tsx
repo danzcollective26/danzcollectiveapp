@@ -23,7 +23,7 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   { id: 'mike', name: 'MIKE&MONEY', detail: 'Zombis molestos, Mike lo paga todo', art: cover('/arcade/mike-money/lobby-madrid-v4.webp', 780, 1688, 'mike-180') },
   { id: 'butano', name: GAME_TITLE, detail: 'WiTzMi sin llaves, 12 niveles', art: cover('/arcade/butano/portada-y-las-llaves-v1.webp', 900, 1350, 'butano-180') },
   // Made with the game itself. The owner has not approved it as the final cover yet.
-  { id: 'merendola', name: 'Merendola Blindada', detail: 'Tanques de juguete, historia y en directo', art: cover('/arcade/merendola/portada-v4.webp', 600, 800, 'merendola-180') },
+  { id: 'merendola', name: 'Merendola Blindada', detail: 'Tanques de juguete, historia y en directo', art: cover('/arcade/merendola/portada-v5.webp', 900, 1200, 'merendola-180') },
   { id: 'idle', name: 'DANZ Idle Studio', detail: 'Monta tu estudio y hazlo crecer', art: cover('/arcade/idle-studio-industrial.webp', 1200, 900, 'idle-288') },
 ]
 export const ARCADE_GAME_COUNT = GAMES.length

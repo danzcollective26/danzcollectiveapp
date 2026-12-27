@@ -1889,6 +1889,6 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 
 - **Pedido del propietario:** las pegatinas no le sirven, se ven igual por los dos lados. Quiere caras hechas de verdad, distintas entre sí y nada cutres.
 - **Hecho:** los 12 pilotos tienen cabeza propia modelada en 3D, con frente, perfil y nuca diferentes, y su propio cuerpo y ropa. Los 12 disfraces se han rehecho al mismo nivel. Sustituye a las pegatinas del punto anterior.
-- **Retratos y portada:** `caras/` son ahora retratos sacados de esos modelos y la portada es `portada-v4.webp`, pendiente de aprobar.
+- **Retratos y portada:** `caras/` son ahora retratos sacados de esos modelos y la portada es `portada-v5.webp`: los 12 subidos a un solo tanque, en estilo cartel. El propietario aprobó las cabezas y rechazó la v4; la v5 está pendiente de aprobar.
 - **Peso:** `cabezas.js` añade unos 1,2 MB comprimidos y `trajes.js` otros 0,8 MB, que se cargan después de abrir el juego.
 - **Pruebas:** build, `npm test` (728) y Playwright `merendola` y `arcade-library` en móvil (11). **Falta** verlo en teléfonos reales, sobre todo la fluidez.
