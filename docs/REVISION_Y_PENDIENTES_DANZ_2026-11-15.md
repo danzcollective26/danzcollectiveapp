@@ -1791,6 +1791,26 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Comprobado:** la migración y la función están en Supabase y el envío entre los dos proyectos responde bien con la lista vacía.
 - **Pendiente:** probarlo con un bolo real y en un teléfono, e instalar la parte de Google en la cuenta del sello (`docs/CALENDARIO.md` de `danz-studio`).
 
+## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
+
+- **Petición:** «Que opus 5.6 revise iddle studio, haga uno de cero y me lo enseñe a ver si es mejor. A nivel gráfico sobre todo».
+- **Estado:** implementado en rama, sin fusionar. **Prioridad:** media.
+- **Revisión del actual:** el píxel está trabajado, pero en el móvil las nueve salas quedan pequeñas y oscuras, los paneles tapan la sala y crecer apenas se nota desde lejos.
+- **Cambio:** juego nuevo en 3D (`src/arcade/edificio/`) con economía y partida propias. El actual no se toca.
+- **Decidido (27/12):** el que sustituye al actual es EL LOCAL. EL EDIFICIO queda fuera de la biblioteca.
+- **Sin comprobar:** fluidez en un teléfono real y escucha del sonido.
+
+## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12/2026
+
+- **Petición:** «el juego se siente como si no tuvieras que hacer absolutamente nada (…) funcionaría bien si fuera al estilo de los juegos de hotel típicos, donde vas mejorando estaciones, vas mejorando personas que trabajan en las estaciones».
+- **Estado:** implementado en rama, sin fusionar. **Prioridad:** alta.
+- **Segunda petición (27/12, tras jugarlo):** «Esto mola, es la idea. Menos copia de esos juegos a nivel gráfico pero mola mucho la idea» y «Métele mucho más contenido». Hecho: estética de cartel impreso, 4 salas más, sucesos, encargos, discos, decoración, premios y gira.
+- **Tercera petición (27/12, sobre cinco propuestas):** «Sí, empieza con el 1 y haz todas». Hecho: gestos por sala, equipo con habilidades, seis noches especiales, ropa/pintura/decoración a tu gusto y ciudades distintas. Los textos de habilidades y noches son propuesta, sin aprobar.
+- **Cambio:** juego nuevo en una sola planta con personaje propio (`src/arcade/hotel/`). El código del Idle Studio de píxel no cambia.
+- **Decidido por el propietario (27/12):** «El Local lo sustituye». Ocupa su entrada en la biblioteca; el antiguo sigue abriéndose con `?juego=idle-studio` y conserva sus partidas. Portada elegida el 27/12: «La noche».
+- **Sin comprobar:** fluidez y tacto en un teléfono real, escucha del sonido y dificultad con jugadores de verdad.
+- **Siguiente acción:** su orden de publicar (fusionar el PR 183).
+
 ## Arreglos de juegos, retos de hoy y prueba de LA MALETA (27/12/2026, rama `claude/project-thread-rapzh9`, sin fusionar)
 
 El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
@@ -1812,6 +1832,18 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - Portada con Alpi (27/12, pedida por el propietario): foto de Alpi riéndose con su cámara, enviada por el propietario (descartadas la foto seria y el dibujo; nada encima de la cara). `portada-alpi-v1.webp` sustituye a la de Roncero; en el menú del juego va por capas (`menu-alpi-*`) y Alpi se balancea despacio.
 - No probado: móvil físico, iPhone, sonido real ni fluidez con tarjeta gráfica.
 - Revertir: cerrar el PR; `src/arcade/maleta/` y `public/arcade/maleta/` no los usa nadie más.
+
+## Merendola Blindada (ME01) — juego nuevo y en directo (27/12/2026)
+
+- **Petición:** «oleadas, torneo online y no online y duelo 1 vs 1», con los personajes del colectivo. La página pública suelta no admite partidas entre móviles, así que el directo se construye aquí. Hacerlo en una rama de prueba lo decidió Claude; no se ha fusionado.
+- **Antes:** ARCADANZ no tenía este juego ni ningún modo en directo.
+- **Implementado:** entrada en la biblioteca y en `/test`; historia de 12 misiones, 36 episodios, disfraces, taller y modos sueltos, con el progreso en el navegador (`merendola.*`) y sin DANZPOINTS. EN DIRECTO: salas con código de 5 caracteres, duelo de 2 y torneo de 4 (los huecos los lleva la máquina), revancha, abandono y corte del rival.
+- **Cómo funciona:** Supabase Realtime Broadcast (`liveRoom.ts`). Los mensajes pasan de un móvil a otro y no se guardan: **sin tablas, migraciones, RLS ni datos de cuentas**. Solo viajan el personaje, el tanque y la partida; el avatar subido no se envía. Quien tenga el código puede entrar. Todo lo recibido se valida.
+- **Consumo:** 8 envíos por segundo y jugador. El plan gratuito de Supabase admite 100 mensajes por segundo en todo el proyecto (enviados más recibidos): cada duelo gasta unos 32, así que caben unos tres a la vez.
+- **Pruebas:** build y `npm test`; Playwright `merendola` y `arcade-library` en móvil, con dos pestañas y un servidor Realtime simulado. Duelo completo y torneo de tres personas más la máquina jugados por pilotos automáticos con 40-120 ms de retraso.
+- **Sin probar:** la conexión real de Supabase, dos teléfonos físicos, FPS reales y sonido. El juego no se guarda para jugar sin conexión.
+- **Pendiente del propietario:** probar un duelo con dos móviles; portada definitiva (la actual es una captura provisional).
+- **Revertir:** quitar la entrada `merendola` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx` y borrar las dos carpetas. No afecta a otros juegos ni a datos.
 
 ## Sugerencias de la revisión de juegos (27/12/2026)
 
@@ -1852,7 +1884,7 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 ## Rey del Caño: fútbol callejero y liga dentro de la app (27/12/2026)
 
 - **Petición:** juego estilo fútbol callejero con equipos propios, historia con los doce y una liga por jornadas entre los chavales; datos «en un apartado propio de la app del colectivo» y el juego dentro de este repositorio.
-- **Antes:** no existía en la app. **Ahora (rama `claude/rey-del-cano`, sin publicar):** entrada en la biblioteca y en `/test`; juego completo en `public/arcade/rey-del-cano/`, abierto en un marco del mismo origen por `src/arcade/cano/`. Guarda el progreso en el navegador y no da DANZPOINTS.
+- **Antes:** no existía en la app. **Ahora:** entrada en la biblioteca y en `/test`; juego completo en `public/arcade/rey-del-cano/`, abierto en un marco del mismo origen por `src/arcade/cano/`. Guarda el progreso en el navegador y no da DANZPOINTS.
 - **Liga:** cada cruce tiene ida y vuelta contra el equipo del otro movido por la máquina (3 puntos cada una) y un directo entre los dos (6 puntos). Fecha acordada, un aplazamiento por cabeza, 3-0 a quien no se presente. Se entra con apodo y PIN, sin correo ni nombre real. Quien administra (código de verificación) acepta equipos, empieza la liga y decide los resultados que no coincidan.
 - **Datos:** esquema `cano`, aparte, sin tocar ninguna tabla existente. Migración `20261227190000_rey_del_cano_liga.sql`; la vuelta atrás está al final del archivo. Todo pasa por funciones `cano_*`; las tablas no se leen desde fuera.
 - **Pruebas:** reglas en PostgreSQL local, partido en directo entre dos páginas con retraso, mensajes perdidos y recargas, y apertura, liga y atrás en la app. **Falta:** móviles físicos, dos teléfonos en redes distintas y aprobación de la portada (hecha con el propio juego).
@@ -1870,3 +1902,60 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - Hecho: caras esculpidas (`cabezas.js`), ojos con párpado, barbas, gafas, puños, zapatillas y proporciones nuevas para los 12, los equipos y los demás seres. Se conservan todas las opciones y los equipos guardados.
 - Corregido: `red.js` y `historia.js` repetían un nombre y el partido en directo no se cargaba. La prueba de la app ahora falla si la página da un error.
 - Pendiente: probarlo en un móvil real.
+
+### Rey del Caño: publicación (27/12/2026)
+
+- Petición del propietario: «Mete lo que tenemos ya en la app de danz».
+- La liga ya está creada en Supabase: la pegó el propietario en el editor SQL (la misma migración `20261227190000`, en una línea). Comprobado: 19 funciones iguales a las probadas, RLS en las 7 tablas, sin acceso directo desde fuera.
+- **Aviso:** al hacerse desde el editor, la migración no figura en el historial de Supabase. Antes de un `supabase db push`, marcarla con `supabase migration repair --status applied 20261227190000`.
+- Sin probar: la liga y el directo contra el Supabase real con dos móviles, y la fluidez en teléfonos.
+- Revertir: quitar la entrada `cano` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx`. La vuelta atrás de los datos está al final de la migración.
+
+## ME01 · Merendola Blindada: los seis puntos (27/12/2026)
+
+- **Petición:** «Ha todos los puntos», sobre las seis propuestas: equipos en directo, cabezón en el tanque, reto del día, más escenarios, música y voces, y portada.
+- **En directo:** sala de 2 (duelo) o de 4 (equipos, fútbol, salsas o torneo), con parejas a elegir y huecos para la máquina. Quien crea la sala lleva el reloj, el balón y el resultado. Consumo estimado con 4 móviles: unos 80 mensajes por segundo de los 100 del plan gratuito de Supabase, así que cabe **una** partida de 4 a la vez. No usa tablas.
+- **Cabezones:** el creador enseña los de DANZPORTER guardados en ese móvil (`listHeads`). No se suben ni viajan en directo.
+- **Reto del día:** sale de la fecha de Madrid; misma misión, piloto y tanque para todos. La marca y la racha viven en el móvil y se comparten como texto; no hay clasificación.
+- **Escenarios:** estudio (bombos), club (láser) y furgoneta (curvas y frenazos), en `locales.js`. Seis misiones de historia pasan a ellos.
+- **Música y voz:** una base sintetizada por escenario, sin archivos ni música protegida. La frase de derribar se graba con el micrófono, tres segundos como mucho, y se queda en el móvil.
+- **Permiso cambiado:** `vercel.json` pasa de `microphone=()` a `microphone=(self)` para poder grabar. Afecta a toda la app; el navegador sigue pidiendo permiso.
+- **Atrás del móvil:** usa `useBackStep`: pausa, menú, biblioteca.
+- **Portada:** `portada-v2.webp`, hecha con el propio juego. Pendiente de aprobación.
+- **Pruebas:** build, `npm test` (708) y Playwright `merendola` y `arcade-library` en móvil (10). Equipos, fútbol, salsas, torneo, abandonos y cortes con móviles simulados.
+- **Sin probar:** conexión real de Supabase, teléfonos físicos, FPS, sonido y micrófono reales, y perfiles de tableta y ordenador.
+
+## ME01 · Merendola Blindada: caras de la crew y estética DANZ (27/12/2026)
+
+- **Petición:** «Este juego va en la app de danzapp. Tiene que tener su estética y poner las caras de los chicos ahí».
+- **Caras:** los 12 pilotos llevan su cara dibujada de TEKNO K.O. como pegatina sobre el muñeco, también con el disfraz puesto. Salen en el tanque, la lista de pilotos, los episodios, las salas, los avisos y el resultado. Son recortes de `public/arcade/tekno-ko/*.webp` guardados en `public/arcade/merendola/caras/`; no se usan fotos.
+- **Estética:** fondo oscuro, crema, verde ácido, botón inclinado con sombra rosa y tipografía Anton, como el menú de ARCADANZ. El mundo en 3D de juguete no cambia.
+- **Portada:** `portada-v3.webp`, con los 12. Sustituye a la v2. Pendiente de aprobación.
+- **Sin tocar:** reglas, misiones, historia, guardado y códigos.
+- **Pruebas:** build, `npm test` (728), Playwright `merendola` y `arcade-library` en móvil (11) y capturas de los 12 con y sin disfraz.
+- **Límite:** falta verlo en un teléfono físico.
+
+## ME01 · Merendola Blindada: cabezas modeladas en 3D (27/12/2026)
+
+- **Pedido del propietario:** las pegatinas no le sirven, se ven igual por los dos lados. Quiere caras hechas de verdad, distintas entre sí y nada cutres.
+- **Hecho:** los 12 pilotos tienen cabeza propia modelada en 3D, con frente, perfil y nuca diferentes, y su propio cuerpo y ropa. Los 12 disfraces se han rehecho al mismo nivel. Sustituye a las pegatinas del punto anterior.
+- **Retratos y portada:** `caras/` son ahora retratos sacados de esos modelos y la portada es `portada-v7.webp`. El propietario aprobó las cabezas del juego y rechazó las portadas v4 a v6. Generó él la ilustración militar y pidió a la crew en pequeño, dentro de un emblema: la v7 usa su tanque pintado y once medallas con las caras. Aprobada por el propietario el 27/12; falta la cara de un integrante. Ese día probó el directo con dos móviles reales y le funcionó bien.
+- **Peso:** `cabezas.js` añade unos 1,2 MB comprimidos y `trajes.js` otros 0,8 MB, que se cargan después de abrir el juego.
+- **Pruebas:** build, `npm test` (728) y Playwright `merendola` y `arcade-library` en móvil (11). **Falta** verlo en teléfonos reales, sobre todo la fluidez.
+
+## Letra pequeña (LP01) — juego nuevo (27/12/2026)
+
+- **Petición:** «Este juego va en danzapp», sobre el juego estilo Monopoly hecho como página suelta. Montarlo en una rama de prueba lo decidió Claude. El 27/12/2026, tras ver la versión con los doce («Me gusta»), el propietario eligió «Sí, publícala ya», avisado de que las salas no se habían probado entre móviles reales.
+- **Antes:** ARCADANZ no tenía este juego.
+- **Implementado:** entrada en la biblioteca y en `/test`; partida contra la máquina, de 2 a 4 pasándose un móvil y de 2 a 4 cada uno en el suyo. En CON AMIGOS se crea una sala con un código de cuatro letras y un botón INVITAR que manda el enlace (`&sala=ABCD`). El atrás del móvil va por pasos: panel, pausa, menú, biblioteca.
+- **Cómo funciona el directo:** Supabase Realtime Broadcast (`liveRoom.ts`). Los mensajes pasan de un móvil a otro y no se guardan: **sin tablas, migraciones, RLS ni datos de cuentas**. Viajan el apodo escrito, el personaje, las decisiones y las bromas de quien crea la sala. Quien tenga el código puede entrar. Todo lo recibido se limpia y se valida. Si alguien se cae, otro móvil decide por él a los 15 segundos y puede volver con el mismo código.
+- **Consumo:** es por turnos. Cada móvil repite su estado cada 4 segundos y al decidir; una sala de cuatro ronda los 4-6 mensajes por segundo de los 100 del plan gratuito, contando envíos y entregas (estimado).
+- **Guardado:** solo en el navegador (`letra4.*`), sin DANZPOINTS ni clasificación.
+- **Pruebas:** build, `npm test` (728) y Playwright `letra` y `arcade-library` en móvil (10). Partidas automáticas completas de 2, 3 y 4 móviles con una conexión simulada, incluidas una caída y una vuelta: todos acaban con el mismo resultado.
+- **Sin probar:** la conexión real de Supabase, teléfonos físicos, FPS y sonido reales, y perfiles de tableta y ordenador. No se guarda para jugar sin conexión. Con movimiento reducido solo se acortan las animaciones de los paneles, no las del pueblo.
+- **Los doce del colectivo (27/12/2026):** el propietario eligió «Sí, y menús como la app» y con ello confirmó que los doce están de acuerdo. Son personajes nuevos de cuerpo entero (`colectivo.js` y `gente/*.bin`), hechos sobre las cabezas 3D aprobadas en Merendola Blindada (rama aparte, que no se ha tocado). Cada uno tiene su voz, sus frases y un gesto distinto al mentir; los gestos los propuso Claude. Los rivales salen de los doce. Los ocho vecinos de antes siguen en «Vecinos», con sus retos. Cada modelo pesa unos 100 KB comprimido y se baja solo si sale en la partida. No se ha subido ninguna foto.
+- **Menús:** oscuros, con verde ácido y Anton. Al perder contra la máquina sale PARTY OVER. El pueblo no cambia.
+- **Pruebas de esta parte:** build, `npm test` (728), Playwright `letra` y `arcade-library` en móvil (10), partidas automáticas y salas simuladas de 2 y 3 móviles con caída y vuelta. Los triángulos por imagen suben hasta un 24 % respecto a los personajes anteriores.
+- **Equipos lentos:** si el juego va lento baja la nitidez, y por debajo de 14 imágenes por segundo quita también la sombra. Sin tarjeta gráfica (dibujo por software) empieza ya con nitidez mínima, sin sombra y con huecos entre imágenes; `?entero` en la dirección del marco lo evita. Salió de la prueba de dos móviles, que se quedaba sin tiempo en CI: con un solo núcleo compartido con otra prueba 3D tarda 24 segundos. Esa prueba usa tamaño de móvil en todos los perfiles. Sin medir en un teléfono.
+- **Pendiente del propietario:** probarlo con dos móviles y mirar la fluidez.
+- **Revertir:** quitar la entrada `letra` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx` y borrar las dos carpetas. No afecta a otros juegos ni a datos.

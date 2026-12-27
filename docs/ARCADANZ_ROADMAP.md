@@ -386,4 +386,52 @@ Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escen
 
 ## Rey del Caño, 27/12
 
-Fútbol callejero cuatro contra cuatro en 3D: historia con los doce, equipo propio, carrera, copa, reto diario y liga por jornadas con partidos en directo. En pruebas desde la biblioteca y `/test`. Pendiente: probarlo en dos móviles, aprobar la portada, torneo mensual con equipos de fuera y dos jugadores en la misma pantalla.
+Fútbol callejero cuatro contra cuatro en 3D: historia con los doce, equipo propio, carrera, copa, reto diario y liga por jornadas con partidos en directo. Publicación pedida por el propietario el 27/12. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=rey-del-cano`. Pendiente: probarlo en dos móviles reales, aprobar la portada, torneo mensual con equipos de fuera y dos jugadores en la misma pantalla.
+
+## Merendola Blindada (ME01) — tanques de juguete en 3D, 27/12
+
+Nació como página suelta y el propietario pidió llevarlo a la app con torneo en directo. Publicación pedida por el propietario el 27/12 tras probar el directo con dos móviles reales. El juego entero está en `public/arcade/merendola/` (three.js r128 propio, sin compilar, se abre en un marco del mismo origen) y `src/arcade/merendola/` le presta la conexión. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=merendola`. Es el primer juego de ARCADANZ con partidas entre móviles: salas por código, duelo de 2 y torneo de 4. Detalle, pruebas y pendientes en el registro (ME01).
+
+## ME01 · Merendola Blindada: los seis puntos (27/12/2026)
+
+- **Petición:** «Ha todos los puntos», sobre las seis propuestas: equipos en directo, cabezón en el tanque, reto del día, más escenarios, música y voces, y portada.
+- **En directo:** sala de 2 (duelo) o de 4 (equipos, fútbol, salsas o torneo), con parejas a elegir y huecos para la máquina. Quien crea la sala lleva el reloj, el balón y el resultado. Consumo estimado con 4 móviles: unos 80 mensajes por segundo de los 100 del plan gratuito de Supabase, así que cabe **una** partida de 4 a la vez. No usa tablas.
+- **Cabezones:** el creador enseña los de DANZPORTER guardados en ese móvil (`listHeads`). No se suben ni viajan en directo.
+- **Reto del día:** sale de la fecha de Madrid; misma misión, piloto y tanque para todos. La marca y la racha viven en el móvil y se comparten como texto; no hay clasificación.
+- **Escenarios:** estudio (bombos), club (láser) y furgoneta (curvas y frenazos), en `locales.js`. Seis misiones de historia pasan a ellos.
+- **Música y voz:** una base sintetizada por escenario, sin archivos ni música protegida. La frase de derribar se graba con el micrófono, tres segundos como mucho, y se queda en el móvil.
+- **Permiso cambiado:** `vercel.json` pasa de `microphone=()` a `microphone=(self)` para poder grabar. Afecta a toda la app; el navegador sigue pidiendo permiso.
+- **Atrás del móvil:** usa `useBackStep`: pausa, menú, biblioteca.
+- **Portada:** `portada-v2.webp`, hecha con el propio juego. Pendiente de aprobación.
+- **Pruebas:** build, `npm test` (708) y Playwright `merendola` y `arcade-library` en móvil (10). Equipos, fútbol, salsas, torneo, abandonos y cortes con móviles simulados.
+- **Sin probar:** conexión real de Supabase, teléfonos físicos, FPS, sonido y micrófono reales, y perfiles de tableta y ordenador.
+
+## ME01 · Merendola Blindada: caras de la crew y estética DANZ (27/12/2026)
+
+- **Petición:** «Este juego va en la app de danzapp. Tiene que tener su estética y poner las caras de los chicos ahí».
+- **Caras:** los 12 pilotos llevan su cara dibujada de TEKNO K.O. como pegatina sobre el muñeco, también con el disfraz puesto. Salen en el tanque, la lista de pilotos, los episodios, las salas, los avisos y el resultado. Son recortes de `public/arcade/tekno-ko/*.webp` guardados en `public/arcade/merendola/caras/`; no se usan fotos.
+- **Estética:** fondo oscuro, crema, verde ácido, botón inclinado con sombra rosa y tipografía Anton, como el menú de ARCADANZ. El mundo en 3D de juguete no cambia.
+- **Portada:** `portada-v3.webp`, con los 12. Sustituye a la v2. Pendiente de aprobación.
+- **Sin tocar:** reglas, misiones, historia, guardado y códigos.
+- **Pruebas:** build, `npm test` (728), Playwright `merendola` y `arcade-library` en móvil (11) y capturas de los 12 con y sin disfraz.
+- **Límite:** falta verlo en un teléfono físico.
+
+## ME01 · Merendola Blindada: cabezas modeladas en 3D (27/12/2026)
+
+- **Pedido del propietario:** las pegatinas no le sirven, se ven igual por los dos lados. Quiere caras hechas de verdad, distintas entre sí y nada cutres.
+- **Hecho:** los 12 pilotos tienen cabeza propia modelada en 3D, con frente, perfil y nuca diferentes, y su propio cuerpo y ropa. Los 12 disfraces se han rehecho al mismo nivel. Sustituye a las pegatinas del punto anterior.
+- **Retratos y portada:** `caras/` son ahora retratos sacados de esos modelos y la portada es `portada-v7.webp`. El propietario aprobó las cabezas del juego y rechazó las portadas v4 a v6. Generó él la ilustración militar y pidió a la crew en pequeño, dentro de un emblema: la v7 usa su tanque pintado y once medallas con las caras. Aprobada por el propietario el 27/12; falta la cara de un integrante. Ese día probó el directo con dos móviles reales y le funcionó bien.
+- **Peso:** `cabezas.js` añade unos 1,2 MB comprimidos y `trajes.js` otros 0,8 MB, que se cargan después de abrir el juego.
+- **Pruebas:** build, `npm test` (728) y Playwright `merendola` y `arcade-library` en móvil (11). **Falta** verlo en teléfonos reales, sobre todo la fluidez.
+
+## Letra pequeña (LP01) — tiendas, trolas y trampas en 3D, 27/12
+
+Nació como página suelta y el propietario pidió llevarlo a la app. Publicación pedida por él el 27/12; **salas y fluidez pendientes de probar en móviles reales**. El juego entero está en `public/arcade/letra-pequena/` (three.js r128 propio, sin compilar, en un marco del mismo origen) y `src/arcade/letra/` le presta la conexión, la salida y el atrás. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=letra-pequena`. De una a cuatro personas: contra la máquina, pasándose un móvil o en directo con código de sala. Los personajes son los doce del colectivo, modelados en 3D (`colectivo.js`, `gente/`), más ocho vecinos. Detalle, pruebas y pendientes en el registro (LP01).
+
+## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12
+
+Idle Studio rehecho desde cero en `src/arcade/edificio/`: un edificio 3D que crece planta a planta. Partida propia; se abre desde `/test` y `?seccion=arcade&juego=idle-edificio`. No entra en la biblioteca: el propietario eligió EL LOCAL. Detalle en `docs/DANZ_IDLE_STUDIO.md`.
+
+## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12
+
+Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, puestos y personas que se mejoran; parado no se gana nada. Se abre desde `/test` y `?seccion=arcade&juego=idle-local`. Mecánica aprobada por el propietario el 27/12; ese día se le dio estética propia (cartel a tres tintas) y mucho más contenido: 12 salas, sucesos, encargos, discos, decoración, premios y gira. Después aprobó cinco mejoras, ya hechas: un gesto por sala, equipo con habilidades, noches especiales, ropa y pintura a tu gusto, y seis ciudades con regla propia. El propietario decidió el 27/12 que EL LOCAL sustituye al Idle Studio de píxel en la biblioteca; el antiguo sigue en `?seccion=arcade&juego=idle-studio` con sus partidas. Falta su orden de publicar. La sala común estilo Habbo va aparte. Detalle en `docs/DANZ_IDLE_STUDIO.md`.
