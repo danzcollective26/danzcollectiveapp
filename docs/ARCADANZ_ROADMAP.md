@@ -381,3 +381,7 @@ Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de
 ## Groove — VINYL CUT en 3D (G34), 24/12
 
 Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escena, audio y pantalla). El anterior queda como ARCADE RETRO. Pendiente de aprobar en móvil real.
+
+## HOTEL DANZ — sala común estilo hotel de píxeles (HD01), 27/12
+
+Prueba jugable aparte del Idle Studio y de EL EDIFICIO: una sala en directo con chat, baile y LA SILLA. Código en `src/arcade/hotel/`. Pendiente de probar entre dos móviles y de aprobación. Ver `docs/HOTEL_DANZ.md`.

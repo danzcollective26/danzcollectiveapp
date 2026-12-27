@@ -1786,3 +1786,11 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Implementado y activado (25/12):** el propietario responde «Sí, actívalo y fusiona». Función `studio-nights`, migración `20261225140000_danz_studio_nights.sql` y «Hora por confirmar» en la agenda. Contrato en `supabase/functions/studio-nights/README.md`; la otra mitad está en `danz-studio` (D090).
 - **Comprobado:** la migración y la función están en Supabase y el envío entre los dos proyectos responde bien con la lista vacía.
 - **Pendiente:** probarlo con un bolo real y en un teléfono, e instalar la parte de Google en la cuenta del sello (`docs/CALENDARIO.md` de `danz-studio`).
+
+## HOTEL DANZ — sala común en directo (HD01), 27/12/2026, rama `claude/project-thread-f4u04z`
+
+- **Petición del propietario (27/12)**: le gusta EL EDIFICIO, pero siente que se pierde la gracia del estilo Habbo; pide aparte un juego de ese estilo con al menos una sala común donde jugar juntos.
+- **Implementado**: juego aparte, con una sala (EL CLUB), personaje propio, chat, frases y gestos, baile, barra, asientos y LA SILLA (sillas musicales de hasta 8, completadas por la casa). Detalle en `docs/HOTEL_DANZ.md`. Se abre con `?seccion=arcade&juego=hotel` y desde `/test`; no está en la biblioteca.
+- **Probado**: reglas y mensajes (`tests/hotel.test.ts`) y dos navegadores en la misma sala con un servidor Realtime simulado (`tests/e2e/hotel.spec.ts`).
+- **Sin probar**: Supabase Realtime real, móvil físico, fluidez y sonido de oído.
+- **Siguiente**: que el propietario entre con otra persona desde dos móviles y decida nombre, portada y si entra en la biblioteca. Antes de publicarlo, decidir la moderación del chat (hoy: silenciar en tu pantalla y filtro de enlaces, correos y teléfonos).
