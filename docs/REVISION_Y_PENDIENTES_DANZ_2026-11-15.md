@@ -1884,3 +1884,11 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Sin tocar:** reglas, misiones, historia, guardado y códigos.
 - **Pruebas:** build, `npm test` (728), Playwright `merendola` y `arcade-library` en móvil (11) y capturas de los 12 con y sin disfraz.
 - **Límite:** falta verlo en un teléfono físico.
+
+## ME01 · Merendola Blindada: cabezas modeladas en 3D (27/12/2026)
+
+- **Pedido del propietario:** las pegatinas no le sirven, se ven igual por los dos lados. Quiere caras hechas de verdad, distintas entre sí y nada cutres.
+- **Hecho:** los 12 pilotos tienen cabeza propia modelada en 3D, con frente, perfil y nuca diferentes, y su propio cuerpo y ropa. Los 12 disfraces se han rehecho al mismo nivel. Sustituye a las pegatinas del punto anterior.
+- **Retratos y portada:** `caras/` son ahora retratos sacados de esos modelos y la portada es `portada-v4.webp`, pendiente de aprobar.
+- **Peso:** `cabezas.js` añade unos 1,2 MB comprimidos y `trajes.js` otros 0,8 MB, que se cargan después de abrir el juego.
+- **Pruebas:** build, `npm test` (728) y Playwright `merendola` y `arcade-library` en móvil (11). **Falta** verlo en teléfonos reales, sobre todo la fluidez.

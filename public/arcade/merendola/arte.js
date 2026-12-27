@@ -114,7 +114,7 @@ const SHELL = {
   blanca: b => b.add(sph(.36, 12, 10), '#ffcf3f').add(sph(.12, 8, 6), '#d99118', .2, .2, .2).add(sph(.1, 8, 6), '#d99118', -.25, .1, .2),
   gambin: b => b.add(sph(.27, 12, 10), '#ffe14a', 0, 0, 0, 0, 0, 0, 1, 1, 1.5).add(sph(.09, 8, 6), '#d9b01c', 0, 0, .42)
 };
-const cache = {}, geo = (k, f) => cache[k] || (cache[k] = (b => (f(b), b.geo()))(new Build()));
+const cache = {}, geo = (k, f) => cache[k] || (cache[k] = (b => (f(b), (b.hecha || b.geo())))(new Build()));
 
 const eyesOf = e => b => { for (const s of [-1, 1]) b.add(sph(e[3], 12, 10), '#ffffff', s * e[0], 0, e[2], 0, 0, 0, 1, 1.12, .6).add(sph(e[3] * .55, 10, 8), INK, s * e[0] * .92, 0, e[2] + e[3] * .42, 0, 0, 0, 1, 1.1, .5).add(sph(e[3] * .2, 6, 6), '#ffffff', s * e[0] * .92 + .04, .05, e[2] + e[3] * .72); };
 

@@ -93,8 +93,10 @@ function tankModel(L, team, pilot) {
   body.add(solid(geo('h' + L.h + team + L.w + col, b => { wheels(b, L.w, team, ...H.dim); HULL[L.h](b, team, col); })));
   if (ADORNO[L.a].f) { const a = solid(geo('a' + L.a, ADORNO[L.a].f)); a.position.set(-.82, H.top - .5, -1.35); body.add(a); }
   const [seat, gy, gz] = TORRE[L.t].m, G = GUN[L.g]; tur.position.y = H.top; tur.add(solid(geo('t' + L.t + team, b => TUR[L.t](b, team)))); gun.position.set(0, gy, gz); gun.add(solid(geo('g' + L.g, G.f))); tur.add(gun);
-  const [cg, eg, ey] = pilotGeo(pilot); crew.position.set(0, seat, -.12); crew.add(solid(cg)); const eyes = new T3.Group(); eyes.position.y = ey;
-  if (pilot.img) crew.add(...avatar(pilot.img)); else if (pilot.cara) crew.add(...(pilot.vestido ? avatar(pilot.cara, .78, 1.02, .62) : avatar(pilot.cara, 1, 1.24))); else if (eg) eyes.add(solid(eg, { flat: true })); crew.add(eyes); tur.add(crew); body.add(tur); g.add(body);
+  crew.position.set(0, seat, -.12); const eyes = new T3.Group();
+  if (pilot.cara) { const [l, f, o, y] = escultura(pilot); for (const q of l) crew.add(solid(q)); crew.add(solid(f, { line: false })); eyes.position.y = y; if (o) eyes.add(solid(o, { flat: true })); }
+  else { const [cg, eg, ey] = pilotGeo(pilot); crew.add(solid(cg)); eyes.position.y = ey; if (pilot.img) crew.add(...avatar(pilot.img)); else if (eg) eyes.add(solid(eg, { flat: true })); }
+  crew.add(eyes); tur.add(crew); body.add(tur); g.add(body);
   // Aro del color del equipo en el suelo: se sabe quién es quién de un vistazo
   const ring = new T3.Mesh(AROG, new T3.MeshBasicMaterial({ color: TEAM[team], transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); ring.rotation.x = -PI / 2; ring.position.y = .1; g.add(ring);
   return { g, body, tur, gun, crew, eyes, seat, top: H.top, muzzle: G.len + gz, gunY: H.top + gy };
