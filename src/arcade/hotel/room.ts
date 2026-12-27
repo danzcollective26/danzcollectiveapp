@@ -1,21 +1,24 @@
-/** El plano del hotel: zonas, muebles y pintura. Mismo píxel que el Idle Studio. */
+/** Las salas del hotel por dentro: muebles, gente de la casa y pintura. Mismo píxel que el Idle Studio. */
 import { GLYPHS } from "../idle/studio/font.ts"
 import { furniSprite } from "../idle/studio/furni.ts"
-import type { FloorStyle, FurniKind, WallDeco } from "../idle/studio/layout.ts"
+import type { FloorStyle, FurniKind } from "../idle/studio/layout.ts"
 import type { Dir } from "../idle/studio/avatar.ts"
-import { box, diamond, dot, fillPoly, hair, hashString, makeHD, px, shade, wallPanel, type Ctx, type Pt } from "../idle/studio/pixel.ts"
+import { box, diamond, dot, fillPoly, hair, hashString, makeHD, px, RES, shade, wallPanel, type Ctx, type Pt } from "../idle/studio/pixel.ts"
 import { deco, tile } from "../idle/studio/room.ts"
 import { PITCH } from "./balon.ts"
 import { paintCircuit } from "./atracciones.ts"
 import { COASTER, MAZE_WALLS, PRIZE } from "./parque.ts"
 import { ARENA, CHAIR_TILES, PATO } from "./partida.ts"
 import { at, C, sprite, type Sprite } from "./pincel.ts"
-import { COLS, inside, ORIGIN, ROWS, WALL_H, WORLD_H, WORLD_W, type Rect, type XY } from "./plano.ts"
+import { CATALOG, FLOORS, PAPERS, shapeOf, type Casa } from "./casa.ts"
+import { muebles, type Mueble } from "./muebles.ts"
+import { COLS, inside, ROWS, worldPt, type Rect, type XY } from "./plano.ts"
+import { PORTALS, roomDef, type Portal, type RoomDef, type RoomId } from "./salas.ts"
 import { RIDES, type Cell, type Ride } from "./toboganes.ts"
 
 type OwnKind = "barra" | "botellero" | "grada" | "maquina" | "porteria" | "pato" | "cama" | "hamaca" | "sombrilla" | "flotador"
   | "muro" | "suelo" | "seto" | "canon" | "hoguera" | "tronco" | "cohetes" | "ruedas" | "arco" | "premio" | "poste" | "quiosco"
-export type Item = { kind: FurniKind | OwnKind; x: number; y: number; w?: number; d?: number; tint?: string; seat?: Dir; flat?: boolean; solid?: boolean }
+export type Item = { kind: FurniKind | OwnKind | Mueble; x: number; y: number; w?: number; d?: number; tint?: string; seat?: Dir; flat?: boolean; solid?: boolean; /** Girado: el dibujo en espejo. */ flip?: boolean; /** No estorba al andar. */ open?: boolean }
 
 export const DANCE: Rect = { x: 3, y: 2, w: 5, d: 5 }
 export const POOL: Rect = { x: 15, y: 21, w: 22, d: 12 }
@@ -30,34 +33,50 @@ export const TRAMPOLINES: Rect[] = [{ x: 39, y: 18, w: 2, d: 2 }, { x: 42, y: 18
 export const DUCK = { x: 5, y: 17 }
 export const DOOR = { x: 0, y: 14 }
 export const SPAWNS = [{ x: 2, y: 14 }, { x: 3, y: 14 }, { x: 4, y: 14 }, { x: 5, y: 14 }, { x: 3, y: 15 }, { x: 5, y: 15 }]
-/** Las dos barras: quién sirve, dónde se toca y desde dónde se pide. */
-export const BARS = [
-  { who: "casa:Amanda", area: { x: 11, y: 0, w: 6, d: 3 }, front: [{ x: 12, y: 3 }, { x: 14, y: 3 }, { x: 16, y: 3 }], dir: "ne" as Dir },
-  { who: "casa:Sol", area: { x: 40, y: 24, w: 5, d: 2 }, front: [{ x: 41, y: 26 }, { x: 42, y: 26 }, { x: 43, y: 26 }], dir: "ne" as Dir },
+/** Las barras: quién sirve, dónde se toca, desde dónde se pide y qué dan. */
+export const BARS: Array<{ who: string | null; area: Rect; front: XY[]; dir: Dir; menu: number[] }> = [
+  { who: "casa:Amanda", area: { x: 11, y: 0, w: 6, d: 3 }, front: [{ x: 12, y: 3 }, { x: 14, y: 3 }, { x: 16, y: 3 }], dir: "ne", menu: [1, 2, 3, 4] },
+  { who: "casa:Sol", area: { x: 40, y: 24, w: 5, d: 2 }, front: [{ x: 41, y: 26 }, { x: 42, y: 26 }, { x: 43, y: 26 }], dir: "ne", menu: [1, 3, 4] },
+  { who: null, area: { x: 2, y: 71, w: 2, d: 1 }, front: [{ x: 2, y: 70 }, { x: 3, y: 70 }], dir: "sw", menu: [5] },
 ]
-/** Sitios a los que se va de un toque desde el mapa. */
+/** Los cuatro grifos de la cafetería: el orden es el de las cuatro bebidas. */
+export const TAPS: XY[] = [0, 1, 2, 3].map((i) => ({ x: 46 + i, y: 60 }))
+/** Donde se sienta la clientela de la cafetería. */
+export const CLIENT_SEATS: XY[] = [{ x: 44, y: 63 }, { x: 47, y: 63 }, { x: 49, y: 63 }, { x: 52, y: 63 }, { x: 44, y: 67 }, { x: 47, y: 67 }, { x: 49, y: 67 }, { x: 52, y: 67 }]
+/** Muebles que abren un panel al tocarlos. */
+export const PANELS: Array<Rect & { what: "jobs" | "shop" | "desk"; from: XY }> = [
+  { what: "jobs", x: 25, y: 58, w: 3, d: 1, from: { x: 26, y: 59 } },
+  { what: "desk", x: 27, y: 61, w: 4, d: 1, from: { x: 28, y: 62 } },
+  { what: "shop", x: 64, y: 60, w: 4, d: 1, from: { x: 65, y: 61 } },
+]
+/** Sitios de las salas grandes a los que se va de un toque. */
 export const PLACES: Array<{ name: string; hint: string } & XY> = [
   { name: "Pista de baile", hint: "Luitzmi pincha", x: 5, y: 7 },
   { name: "Barra", hint: "Invita Amanda", x: 13, y: 4 },
-  { name: "Recreativos", hint: "Máquinas que funcionan", x: 23, y: 3 },
+  { name: "Máquinas", hint: "Funcionan de verdad", x: 23, y: 3 },
   { name: "Escenario", hint: "Lo que digas sale en grande", x: 36, y: 2 },
-  { name: "Fútbol", hint: "Corre hacia el balón", x: 36, y: 13 },
+  { name: "Campo", hint: "Corre hacia el balón", x: 36, y: 13 },
   { name: "Piscina", hint: "Con zona de tiburones", x: 27, y: 20 },
   { name: "Toboganes", hint: "El Rápido y La Culebra", x: 31, y: 16 },
   { name: "Camas elásticas", hint: "Sube y salta", x: 41, y: 21 },
   { name: "Terraza", hint: "Sol sirve zumos", x: 42, y: 28 },
-  { name: "El Pato", hint: "Que no te vea", x: 11, y: 20 },
-  { name: "Karts", hint: "Tres vueltas al circuito", x: 57, y: 14 },
+  { name: "La salida del Pato", hint: "Que no te vea", x: 9, y: 35 },
+  { name: "Recta de meta", hint: "Tres vueltas al circuito", x: 57, y: 15 },
   { name: "La Bomba", hint: "Que no te explote", x: 59, y: 7 },
   { name: "Pintura", hint: "Pisa y mancha", x: 58, y: 10 },
-  { name: "La Noria", hint: "Se ve todo el hotel", x: 33, y: 45 },
+  { name: "La Noria", hint: "Se ve todo desde arriba", x: 33, y: 45 },
   { name: "El Tiovivo", hint: "Dos vueltas a caballo", x: 41, y: 46 },
   { name: "La Rusa", hint: "Montaña rusa entera", x: 15, y: 54 },
   { name: "El Laberinto", hint: "Hay premio en el centro", x: 23, y: 49 },
   { name: "Castillo hinchable", hint: "Aquí se salta", x: 33, y: 50 },
   { name: "La Tirolina", hint: "Del faro al mar", x: 49, y: 38 },
   { name: "El Cañón", hint: "Y al agua", x: 52, y: 44 },
-  { name: "Playa", hint: "Hoguera y fuegos artificiales", x: 57, y: 43 },
+  { name: "Hoguera", hint: "Y fuegos artificiales", x: 57, y: 43 },
+  { name: "Recepción", hint: "Pregunta a Juanfran", x: 29, y: 63 },
+  { name: "Fuente", hint: "Punto de encuentro", x: 28, y: 68 },
+  { name: "Mesas", hint: "Café y charla", x: 45, y: 65 },
+  { name: "Escaparate", hint: "Precio de amigo", x: 66, y: 64 },
+  { name: "Palomitas", hint: "Recién hechas", x: 3, y: 70 },
 ]
 
 /** Recreativas: qué juego abre cada una se decide en machines.tsx. */
@@ -70,7 +89,7 @@ export const MACHINES: Array<XY & { game: string; tint: string }> = [
   { x: 27, y: 0, game: "mike", tint: "#36b37e" },
 ]
 
-const palms = (...at: Array<[number, number]>): Item[] => at.map(([x, y]) => ({ kind: "palm", x, y }))
+const palms = (...at: Array<number[]>): Item[] => at.map(([x, y]) => ({ kind: "palm", x: x!, y: y! }))
 export const ITEMS: Item[] = [
   // el club
   { kind: "dancefloor", ...DANCE, flat: true },
@@ -98,7 +117,7 @@ export const ITEMS: Item[] = [
   // escenario y campo
   { kind: "speaker", x: 30, y: 1 }, { kind: "speaker", x: 41, y: 1 }, { kind: "mic", x: 36, y: 0 },
   { kind: "porteria", x: 29, y: 9, d: 4 }, { kind: "porteria", x: 44, y: 9, d: 4 },
-  { kind: "palm", x: 45, y: 0 }, { kind: "plant", x: 43, y: 0 }, { kind: "lamp", x: 28, y: 6, tint: "#ff7ab8" },
+  { kind: "palm", x: 45, y: 0 }, 
   // el pato
   { kind: "pato", ...DUCK, w: 2, d: 2, solid: true },
   { kind: "palm", x: 0, y: 18 }, { kind: "plant", x: 0, y: 34 }, { kind: "neon", x: 11, y: 17 },
@@ -133,16 +152,38 @@ export const ITEMS: Item[] = [
   { kind: "sombrilla", x: 62, y: 42, tint: "#6ad7ff" }, { kind: "sombrilla", x: 66, y: 42, tint: "#ff7ab8" }, { kind: "sombrilla", x: 69, y: 40, tint: "#ffd23f" },
   { kind: "poste", x: 62, y: 49 }, { kind: "flotador", x: 55, y: 48, tint: "#ff7ab8" }, { kind: "flotador", x: 59, y: 52, tint: "#ffd23f" }, { kind: "flotador", x: 69, y: 48, tint: "#6ad7ff" },
   ...palms([51, 38], [60, 38], [71, 38], [71, 43], [47, 47]),
-  ...palms([14, 19], [14, 34], [27, 18], [26, 35], [38, 23], [38, 34], [45, 17], [45, 24], [45, 34], [12, 28]),
+  ...palms([14, 34], [27, 18], [26, 35], [38, 23], [38, 34], [45, 17], [45, 24], [45, 34], [12, 28]),
+  // vestíbulo
+  { kind: "tablon", x: 25, y: 58, w: 3 }, { kind: "escaparate", x: 27, y: 61, w: 4, tint: "#7a4a28" }, { kind: "maletas", x: 32, y: 61 },
+  { kind: "rug", x: 24, y: 64, w: 7, d: 5, tint: "#8c2f45", flat: true }, { kind: "fuente", x: 26, y: 65, w: 3, d: 3, solid: true },
+  { kind: "sofa", x: 33, y: 62, w: 3, seat: "sw" }, { kind: "table", x: 33, y: 64, w: 2 }, { kind: "pouf", x: 36, y: 64, seat: "nw", tint: "#ff8a3c" },
+  { kind: "barrasube", x: 34, y: 67, open: true }, { kind: "farol", x: 31, y: 59 }, { kind: "farol", x: 23, y: 63 },
+  ...palms([20, 58], [37, 58], [20, 71], [37, 71], [31, 71]), { kind: "pouf", x: 22, y: 70, seat: "se" }, { kind: "pouf", x: 24, y: 71, seat: "ne", tint: "#6ad7ff" },
+  // cafetería
+  ...TAPS.map((t, i): Item => ({ kind: "grifo", ...t, tint: ["#ffe066", "#7a3b22", "#a9e4ff", "#d9ff6b"][i]! })), { kind: "barra", x: 50, y: 60, w: 2 }, { kind: "fridge", x: 46, y: 58 }, { kind: "coffee", x: 48, y: 58 }, { kind: "shelf", x: 50, y: 58 },
+  ...CLIENT_SEATS.map((t, i): Item => ({ kind: "pouf", ...t, seat: i % 2 ? "nw" : "se", tint: ["#ff7ab8", "#6ad7ff", "#ffd23f", "#ff8a3c"][i % 4]! })),
+  ...[[45, 63], [50, 63], [45, 67], [50, 67]].map(([x, y]): Item => ({ kind: "table", x: x!, y: y!, w: 2 })),
+  { kind: "tubo", x: 53, y: 59, tint: "#ff8a3c" }, { kind: "plant", x: 42, y: 58 }, { kind: "plant", x: 55, y: 69 }, { kind: "palm", x: 55, y: 62 }, { kind: "farol", x: 42, y: 65 }, { kind: "jukebox", x: 55, y: 58 },
+  // tienda
+  { kind: "escaparate", x: 64, y: 60, w: 4, tint: "#ff5fa8" }, { kind: "armario", x: 71, y: 58, tint: "#3b8fd1" }, { kind: "estanteria", x: 69, y: 58 }, { kind: "recordshelf", x: 61, y: 58, w: 2 },
+  { kind: "camita", x: 69, y: 62, w: 2, d: 2, tint: "#36b37e", solid: true }, { kind: "tele", x: 71, y: 66 }, { kind: "pecera", x: 60, y: 66 }, { kind: "patito", x: 62, y: 68 }, { kind: "caballete", x: 68, y: 68, tint: "#ff5fa8" }, { kind: "farol", x: 65, y: 68 }, { kind: "pouf", x: 63, y: 65, seat: "sw", tint: "#ff7ab8" }, { kind: "pouf", x: 65, y: 65, seat: "sw", tint: "#6ad7ff" }, { kind: "palm", x: 60, y: 60 },
+  // cine
+  ...[64, 66, 68].flatMap((y) => [3, 4, 5, 6, 9, 10, 11, 12].map((x): Item => ({ kind: "butaca", x, y, seat: "ne", tint: "#c22848" }))),
+  { kind: "quiosco", x: 2, y: 71, w: 1, d: 1, tint: "#e3123d" }, { kind: "quiosco", x: 3, y: 71, w: 1, d: 1, tint: "#e3123d" }, { kind: "speaker", x: 0, y: 59 }, { kind: "speaker", x: 15, y: 59 }, { kind: "farol", x: 0, y: 72 }, { kind: "plant", x: 15, y: 72 },
+  // lo que marca cada conexión
+  { kind: "barrasube", x: 58, y: 2, open: true },
+  ...PORTALS.filter((p) => p.item).map((p): Item => ({ kind: p.way === "barra" ? "barrabaja" : p.way === "tubo" ? "tubo" : p.way === "trampilla" ? "trampilla" : p.way === "senal" ? "senal" : "caseta", ...p.item!, tint: p.way === "tubo" ? (p.room === "cine" ? "#ff8a3c" : "#36b37e") : p.way === "ascensor" ? "#7b4bc4" : p.name === "Hotel" ? "#b0683f" : p.way === "senal" ? "#ffd23f" : "#3d7a4d" })),
 ]
 /** Detrás de las barras solo pasa la casa; los rincones sin salida se cierran. */
 const CLOSED: XY[] = [
   ...Array.from({ length: 7 }, (_, i) => ({ x: 11 + i, y: 1 })), { x: 17, y: 0 },
   { x: 0, y: 1 }, { x: 0, y: 2 }, { x: 0, y: 4 }, { x: 0, y: 5 },
   { x: 40, y: 24 }, { x: 41, y: 24 }, { x: 42, y: 24 }, { x: 43, y: 24 }, { x: 40, y: 25 }, { x: 44, y: 25 }, { x: 44, y: 24 },
+  // detrás del mostrador, de los grifos y de la caja
+  ...Array.from({ length: 4 }, (_, i) => ({ x: 27 + i, y: 60 })), ...Array.from({ length: 6 }, (_, i) => ({ x: 46 + i, y: 59 })), { x: 47, y: 58 }, { x: 49, y: 58 }, { x: 51, y: 58 }, ...Array.from({ length: 4 }, (_, i) => ({ x: 64 + i, y: 59 })),
 ]
 
-export type House = { id: string; name: string; x: number; y: number; dir: Dir; pose: "stand" | "work" | "sit"; plays?: boolean; lines: string[] }
+export type House = { id: string; name: string; x: number; y: number; dir: Dir; pose: "stand" | "work" | "sit"; free?: boolean; lines: string[] }
 /** Gente de la casa: siempre está, aunque no haya nadie más. */
 export const HOUSE: House[] = [
   { id: "casa:Luitzmi", name: "Luitzmi", x: 0, y: 3, dir: "se", pose: "work", lines: ["La siguiente es buena.", "Peticiones, en un papel. Y el papel, a la papelera.", "Cinco minutos más. Siempre son cinco."] },
@@ -150,12 +191,14 @@ export const HOUSE: House[] = [
   { id: "casa:Sol", name: "Sol", x: 42, y: 24, dir: "sw", pose: "stand", lines: ["Aquí el sol lo pongo yo.", "¿Un zumo antes del tobogán?", "No se salta con el vaso en la mano."] },
   { id: "casa:Mono", name: "Mono", x: 1, y: 13, dir: "se", pose: "stand", lines: ["Pasa, estás en la lista.", "Zapatillas blancas, bien. Muy blancas, sospechoso.", "En la piscina no se corre. En el resto, tampoco."] },
   { id: "casa:Taro", name: "Taro", x: 5, y: 8, dir: "sw", pose: "sit", lines: ["¡Guau!", "Zzz…", "*mueve la cola*"] },
-  { id: "casa:Roncero", name: "Roncero", x: 7, y: 7, dir: "nw", pose: "stand", plays: true, lines: ["Yo no bailo. Yo muevo la cabeza.", "¿Echamos una o qué?"] },
-  { id: "casa:Cosa", name: "Cosa", x: 8, y: 1, dir: "ne", pose: "work", plays: true, lines: ["Una partida y voy.", "La máquina hace trampas."] },
-  { id: "casa:Alpi", name: "Alpi", x: 16, y: 18, dir: "sw", pose: "sit", plays: true, lines: ["He venido a mirar.", "Esta hamaca tiene dueño: yo.", "Eso de ahí no era una sombra."] },
+  { id: "casa:Roncero", name: "Roncero", x: 7, y: 7, dir: "nw", pose: "stand", free: true, lines: ["Yo no bailo. Yo muevo la cabeza.", "¿Echamos una o qué?"] },
+  { id: "casa:Cosa", name: "Cosa", x: 8, y: 1, dir: "ne", pose: "work", free: true, lines: ["Una partida y voy.", "La máquina hace trampas."] },
+  { id: "casa:Alpi", name: "Alpi", x: 65, y: 59, dir: "sw", pose: "stand", lines: ["Para ti, precio de amigo. El doble. Digo, la mitad.", "Esto en otra tienda te sale más barato, pero no me tienes a mí.", "Devoluciones, los martes. Los martes cierro."] },
+  { id: "casa:Juanfran", name: "Juanfran", x: 28, y: 60, dir: "sw", pose: "stand", lines: ["El ascensor llega a todas las plantas. Y las barras de bomberos, más rápido.", "En el tablón hay trabajo.", "Tu habitación está arriba. El ascensor sabe cuál es."] },
+  { id: "casa:Mike", name: "Mike", x: 50, y: 59, dir: "sw", pose: "stand", lines: ["¿Vienes a sentarte o a trabajar?", "La cola con hielo es la del grifo marrón.", "Aquí se paga en fichas."] },
 ]
 
-/** Quien pasea por el hotel: cada rato va a otro sitio, el mismo en todas las pantallas. */
+/** Quien pasea por el hotel: cada rato está en otra sala, el mismo en todas las pantallas. */
 export const WALKERS: Array<{ id: string; name: string; lines: string[] }> = [
   { id: "casa:Bau", name: "Bau", lines: ["¿Otra vez tú? Yo ya estaba aquí.", "Vengo de la playa. Y del escenario. Y de la noria.", "Estoy en todas partes."] },
   { id: "casa:Chicharro", name: "Chicharro", lines: ["Me lo estoy pasando bien. Esta es mi cara.", "No, no sonrío en las fotos.", "Ja."] },
@@ -166,7 +209,7 @@ export const WALKERS: Array<{ id: string; name: string; lines: string[] }> = [
 export const linesOf = (id: string): string[] => [...HOUSE, ...WALKERS].find((h) => h.id === id)?.lines ?? ["¡Buenas!"]
 
 const seats = new Map<string, Dir>()
-const SEAT_LIFT: Partial<Record<Item["kind"], number>> = { grada: 5, stool: 6, pouf: 7, sofa: 8, chair: 7, hamaca: 5, tronco: 6 }
+const SEAT_LIFT: Partial<Record<Item["kind"], number>> = { grada: 5, stool: 6, pouf: 7, sofa: 8, chair: 7, hamaca: 5, tronco: 6, butaca: 7, sillon: 7 }
 const lifts = new Map<string, number>()
 const key = (x: number, y: number) => `${x},${y}`
 for (const it of ITEMS) if (it.seat) for (let dx = 0; dx < (it.w ?? 1); dx++) for (let dy = 0; dy < (it.kind === "hamaca" ? 1 : it.d ?? 1); dy++) {
@@ -189,7 +232,7 @@ export const GRID = (() => {
   for (let y = SEA.y; y < SEA.y + SEA.d; y++) for (let x = SEA.x; x < SEA.x + SEA.w; x++) g[y * COLS + x] = 2
   for (const it of ITEMS) {
     if (it.kind === "hamaca") { block(it.x, it.y + 1); continue }
-    if (it.flat || it.seat || ["dogbed", "cama", "flotador", "muro", "suelo", "premio", "poste"].includes(it.kind)) continue
+    if (it.flat || it.seat || it.open || ["dogbed", "cama", "flotador", "muro", "suelo", "premio", "poste"].includes(it.kind)) continue
     if (it.kind === "arco") { block(it.x, it.y); block(it.x, it.y + 4); continue }
     for (let dx = 0; dx < (it.w ?? 1); dx++) for (let dy = 0; dy < (it.d ?? 1); dy++) block(it.x + dx, it.y + dy)
   }
@@ -199,10 +242,39 @@ export const GRID = (() => {
   for (let x = 32; x <= 36; x++) for (let y = 41; y <= 43; y++) block(x, y)
   for (let x = 41; x <= 45; x++) for (let y = 41; y <= 45; y++) block(x, y)
   for (const t of CLOSED) block(t.x, t.y)
-  for (const p of HOUSE) if (!p.plays) block(p.x, p.y)
+  for (const p of HOUSE) if (!p.free) block(p.x, p.y)
   return g
 })()
 export const isWater = (x: number, y: number) => inside(POOL, Math.round(x), Math.round(y)) || inside(SEA, Math.round(x), Math.round(y))
+
+// ---------- la sala en la que estás ----------
+export type Scene = { def: RoomDef; items: Item[]; grid: Uint8Array; casa: Casa | null; seatDir: (x: number, y: number) => Dir | null; seatLift: (x: number, y: number) => number; portals: Array<Portal & { i: number }>; jump: (x: number, y: number) => boolean }
+const portalsOf = (id: RoomId) => PORTALS.map((p, i) => ({ ...p, i })).filter((p) => p.room === id)
+/** Lo que se ve y se pisa en una sala. La habitación propia sale de lo que haya colocado su dueño. */
+export function sceneOf(id: RoomId, casa: Casa | null = null): Scene {
+  const base = roomDef(id), grid = new Uint8Array(COLS * ROWS), portals = portalsOf(id)
+  const fill = (r: Rect, v: (x: number, y: number) => number) => { for (let y = r.y; y < r.y + r.d; y++) for (let x = r.x; x < r.x + r.w; x++) grid[y * COLS + x] = v(x, y) }
+  if (id !== "casa") {
+    fill(base.rect, (x, y) => GRID[y * COLS + x]!)
+    return { def: base, items: ITEMS.filter((it) => inside(base.rect, it.x, it.y)), grid, casa: null, seatDir, seatLift, portals, jump: onTrampoline }
+  }
+  const c: Casa = casa ?? { size: 8, floor: 0, wall: 0, items: [] }, rect = { ...base.rect, w: c.size, d: c.size }
+  const items: Item[] = [], deco: RoomDef["deco"] = [], dirs = new Map<string, Dir>(), up = new Map<string, number>(), beds = new Set<string>()
+  fill(rect, () => 1)
+  for (const p of c.items) {
+    const { def, w, d, seat } = shapeOf(p)
+    if (def.wall) { deco.push({ side: p.x === -1 ? "left" : "right", along: p.x === -1 ? p.y : p.x, kind: def.wall, lv: 1, tint: def.tint }); continue }
+    items.push({ kind: def.kind, x: rect.x + p.x, y: rect.y + p.y, w, d, tint: def.tint, seat, flat: def.flat, flip: p.r === 1, solid: w > 1 && d > 1 && !def.flat })
+    if (def.flat) continue
+    for (let i = 0; i < w * d; i++) {
+      const x = rect.x + p.x + (i % w), y = rect.y + p.y + Math.floor(i / w)
+      if (seat) { dirs.set(key(x, y), seat); up.set(key(x, y), SEAT_LIFT[def.kind] ?? 7) } else if (def.kind === "cama") beds.add(key(x, y)); else if (def.kind !== "dogbed" && def.kind !== "flotador") grid[y * COLS + x] = 0
+    }
+  }
+  const wall = PAPERS[c.wall]![0]
+  return { def: { ...base, rect, deco, walls: [wall, shade(wall, -0.14)] }, items, grid, casa: c, seatDir: (x, y) => dirs.get(key(x, y)) ?? null, seatLift: (x, y) => up.get(key(x, y)) ?? 0, portals, jump: (x, y) => beds.has(key(x, y)) }
+}
+const objItem = (o: number): Item => { const def = CATALOG[o]!; return { kind: def.kind, x: 0, y: 0, w: def.w, d: def.d, tint: def.tint } }
 
 const own: Record<OwnKind, (ctx: Ctx, o: Pt, w: number, d: number, tint: string) => void> = {
   barra(ctx, o, w) {
@@ -341,10 +413,33 @@ const own: Record<OwnKind, (ctx: Ctx, o: Pt, w: number, d: number, tint: string)
     for (let i = 0; i < d; i++) box(ctx, o, 0.16, i + 0.1, 6, 0.68, 0.8, 3, C(i % 2 ? "#e94f9b" : "#7b4bc4"))
   },
 }
+const mirrored = new WeakMap<HTMLCanvasElement, Sprite>()
+/** El mismo mueble visto en espejo: mira hacia el otro lado. */
+function mirror(s: Sprite): Sprite {
+  const hit = mirrored.get(s.canvas)
+  if (hit) return hit
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d")!
+  canvas.width = s.canvas.width; canvas.height = s.canvas.height
+  ctx.scale(-1, 1); ctx.drawImage(s.canvas, -canvas.width, 0)
+  const out = { canvas, ox: canvas.width / RES - s.ox, oy: s.oy }
+  mirrored.set(s.canvas, out)
+  return out
+}
 export function itemSprite(it: Item, frame: number, tint = it.tint): Sprite {
+  if (it.flip) return mirror(itemSprite({ ...it, flip: false, w: it.d, d: it.w }, frame, tint))
   const w = it.w ?? 1, d = it.d ?? 1
+  if (it.kind in muebles) return sprite(`${it.kind}|${w}|${d}|${tint}`, w, d, 104, (ctx, o) => muebles[it.kind as Mueble](ctx, o, w, d, tint ?? "#d9ff6b"))
   if (!(it.kind in own)) return furniSprite(it.kind as FurniKind, w, d, it.tint, it.kind === "dancefloor" ? frame % 5 : 0)
   return sprite(`${it.kind}|${w}|${d}|${tint}`, w, d, 80, (ctx, o) => own[it.kind as OwnKind](ctx, o, w, d, tint ?? "#d9ff6b"))
+}
+
+/** Dibujo suelto de un objeto del catálogo, para la tienda y el inventario. */
+export function objPicture(o: number): HTMLCanvasElement {
+  const def = CATALOG[o]!
+  if (!def.wall) return itemSprite(objItem(o), 0).canvas
+  const { canvas, ctx } = makeHD(34, 66)
+  deco(ctx, { x: 3, y: 56 }, { side: "right", along: 0, kind: def.wall, lv: 1, tint: def.tint }, 0)
+  return canvas
 }
 
 /** Un tramo de tobogán: patas, canal y bordes. */
@@ -394,8 +489,9 @@ function slope(ctx: Ctx, o: Pt, c: Cell, next: Cell, tint: string, wall: number)
   if (!open(1, 0)) { side(b, y0, b, y1, shade(tint, -0.12)); hair(ctx, P(b, y0, wall), P(b, y1, wall), shade(tint, 0.6)) }
 }
 
-type Ground = FloorStyle | "mar" | "adoquin" | "blanco" | "deck" | "grass" | "sand" | "azulejo" | "pista" | "agua"
+type Ground = FloorStyle | "mar" | "adoquin" | "blanco" | "deck" | "grass" | "sand" | "azulejo" | "pista" | "agua" | "marmol" | "cine"
 function floorAt(x: number, y: number): Ground {
+  if (y >= 58) return x < 16 ? "cine" : x < 38 ? "marmol" : x < 56 ? (y < 61 ? "checker" : "wood") : "tiles"
   if (inside(ARENA.silla, x, y)) return "velvet"
   if (inside(POOL, x, y)) return "agua"
   if (inside(ARENA.colores, x, y)) return "tiles"
@@ -411,7 +507,7 @@ function floorAt(x: number, y: number): Ground {
   return x >= POOL.x - 1 && x <= POOL.x + POOL.w && y >= POOL.y - 1 && y <= POOL.y + POOL.d ? "azulejo" : "deck"
 }
 const GROUNDS: Record<Exclude<Ground, FloorStyle>, [string, string]> = {
-  deck: ["#c79a68", "#bd8f5d"], grass: ["#4fae55", "#48a34f"], sand: ["#f0d39a", "#ebcb8e"], azulejo: ["#f4f1fb", "#e3dcf3"], pista: ["#ff9ac4", "#f58ab7"], agua: ["#2fb2e6", "#29a8de"], mar: ["#1fa3c9", "#1c9cc2"], adoquin: ["#e9c9dd", "#dfb9d1"], blanco: ["#fbf8ff", "#f1ecfa"],
+  deck: ["#c79a68", "#bd8f5d"], grass: ["#4fae55", "#48a34f"], sand: ["#f0d39a", "#ebcb8e"], azulejo: ["#f4f1fb", "#e3dcf3"], pista: ["#ff9ac4", "#f58ab7"], agua: ["#2fb2e6", "#29a8de"], mar: ["#1fa3c9", "#1c9cc2"], adoquin: ["#e9c9dd", "#dfb9d1"], blanco: ["#fbf8ff", "#f1ecfa"], marmol: ["#f3e4cf", "#dcc3a0"], cine: ["#45172c", "#3d1427"],
 }
 function ground(ctx: Ctx, o: Pt, x: number, y: number, style: Ground) {
   if (!(style in GROUNDS)) return tile(ctx, o, x, y, style as FloorStyle)
@@ -426,6 +522,8 @@ function ground(ctx: Ctx, o: Pt, x: number, y: number, style: Ground) {
   if (kind === "azulejo") { hair(ctx, Q(0, 0), Q(1, 0), "#c3b6e0"); hair(ctx, Q(0, 0), Q(0, 1), "#c3b6e0"); hair(ctx, Q(0.5, 0), Q(0.5, 1), "#d4cae9"); hair(ctx, Q(0, 0.5), Q(1, 0.5), "#d4cae9") }
   if (kind === "grass" || kind === "sand") for (let i = 0; i < 12; i++) { const p = Q(rnd(i), rnd(i + 30)); dot(ctx, p.x, p.y, shade(base, i % 2 ? 0.18 : -0.16)) }
   if (kind === "adoquin") { for (const k of [0, 0.5]) { hair(ctx, Q(0, k), Q(1, k), shade(base, -0.16)); hair(ctx, Q(k, k ? 0 : 0.5), Q(k, k ? 0.5 : 1), shade(base, -0.16)) } if (h % 5 === 0) diamond(ctx, o, x + 0.52, y + 0.04, 0.44, 0.42, shade(base, 0.25)) }
+  if (kind === "marmol") { hair(ctx, Q(rnd(1), 0), Q(rnd(2), 1), shade(base, -0.1)); hair(ctx, Q(0, 0), Q(1, 0), shade(base, -0.2)); hair(ctx, Q(0, 0), Q(0, 1), shade(base, -0.2)) }
+  if (kind === "cine") for (let i = 0; i < 5; i++) { const p = Q(rnd(i), rnd(i + 30)); dot(ctx, p.x, p.y, i % 2 ? "#6b2a45" : "#2b0d1b") }
   if (kind === "blanco") { hair(ctx, Q(0, 0), Q(1, 0), "#d9d0ea"); hair(ctx, Q(0, 0), Q(0, 1), "#d9d0ea") }
   if (kind === "mar") for (let i = 0; i < 3; i++) { const u = rnd(i) * 0.5, v = rnd(i + 9); hair(ctx, Q(u, v), Q(u + 0.4, v), i ? "#3dbbdc" : "#178bb0") }
   if (kind === "agua") {
@@ -435,101 +533,123 @@ function ground(ctx: Ctx, o: Pt, x: number, y: number, style: Ground) {
   }
 }
 
-const WALLS: WallDeco[] = [
-  { side: "left", along: 6.6, kind: "golddisc", lv: 1 },
-  { side: "left", along: 8.4, kind: "poster", lv: 1, tint: "#e94f6b" },
-  { side: "left", along: 10, kind: "poster", lv: 1, tint: "#3b8fd1" },
-  { side: "left", along: 11.6, kind: "flower", lv: 1 },
-  { side: "left", along: 14, kind: "door", lv: 1 },
-  { side: "left", along: 17, kind: "window", lv: 1 }, { side: "left", along: 19.4, kind: "window", lv: 1 }, { side: "left", along: 29, kind: "window", lv: 1 }, { side: "left", along: 31.4, kind: "window", lv: 1 }, { side: "left", along: 33.8, kind: "window", lv: 1 },
-  { side: "right", along: 0.8, kind: "window", lv: 1 },
-  { side: "right", along: 3.2, kind: "window", lv: 1 },
-  { side: "right", along: 42.4, kind: "window", lv: 1 },
-  { side: "left", along: 38, kind: "window", lv: 1 }, { side: "left", along: 40.4, kind: "window", lv: 1 }, { side: "left", along: 49, kind: "window", lv: 1 }, { side: "left", along: 51.4, kind: "window", lv: 1 },
-  { side: "right", along: 47.6, kind: "poster", lv: 1, tint: "#36b37e" }, { side: "right", along: 58, kind: "window", lv: 1 }, { side: "right", along: 68.8, kind: "golddisc", lv: 1 },
-]
-
-const NEONS: Array<{ text: string; side: "left" | "right"; along: number; z: number; size: number; tint: string }> = [
-  { text: "DANZ", side: "left", along: 2.3, z: 40, size: 0.18, tint: "#d9ff6b" },
-  { text: "BAR", side: "right", along: 13, z: 56, size: 0.14, tint: "#ff9acb" },
-  { text: "RECREATIVOS", side: "right", along: 19.6, z: 60, size: 0.15, tint: "#6ad7ff" },
-  { text: "EL PATO", side: "left", along: 21.6, z: 32, size: 0.24, tint: "#ffd23f" },
-  { text: "LA FERIA", side: "left", along: 42, z: 34, size: 0.24, tint: "#ff9acb" },
-  { text: "PINTURA", side: "right", along: 49.4, z: 46, size: 0.2, tint: "#6ad7ff" },
-  { text: "LA BOMBA", side: "right", along: 60.6, z: 50, size: 0.2, tint: "#ff8a3c" },
-]
 function blocks(text: string, cell: (u: number, v: number) => void) {
   ;[...text].forEach((ch, i) => { const g = GLYPHS[ch]; if (g) for (let k = 0; k < 15; k++) if (g[k] === "1") cell(i * 4 + (k % 3), Math.floor(k / 3)) })
 }
 
-/** El suelo y las paredes se pintan por trozos: solo los que se ven, y el resto cuando hay hueco. */
-export const PIECE = { w: 352, h: 296 }
-export const PIECES = { cols: Math.ceil(WORLD_W / PIECE.w), rows: Math.ceil(WORLD_H / PIECE.h) }
-export function paintClub(col: number, row: number): HTMLCanvasElement {
-  const { canvas, ctx } = makeHD(PIECE.w, PIECE.h)
-  const o = { x: ORIGIN.x - col * PIECE.w, y: ORIGIN.y - row * PIECE.h }
+const SLAB = 20, LIP = 14
+export type Painted = { canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number }
+/** Suelo, paredes y rótulos de una sala, de una vez. x,y es dónde cae su esquina en el plano. */
+export function paintRoom(scene: Scene): Painted {
+  const { def, casa } = scene, r = def.rect, X = r.x + r.w, Y = r.y + r.d
+  const x0 = worldPt(r.x, Y).x - 10, y0 = worldPt(r.x, r.y).y - Math.max(def.wallH, 26) - 10
+  const w0 = (r.w + r.d) * 16 + 20, h0 = worldPt(X, Y).y + SLAB + 4 - y0
+  const { canvas, ctx } = makeHD(w0, h0)
+  const zero = worldPt(0, 0), o = { x: zero.x - x0, y: zero.y - y0 }, corner = at(o, r.x, r.y)
   const q = (x: number, y: number, z = 0) => at(o, x, y, z)
-  const R = "#6a4aa0", L = "#573b88", LIME = "#d9ff6b", SLAB = 20
-  fillPoly(ctx, [q(0, ROWS), q(COLS, ROWS), q(COLS, ROWS, -SLAB), q(0, ROWS, -SLAB)], "#33254c")
-  fillPoly(ctx, [q(COLS, 0), q(COLS, ROWS), q(COLS, ROWS, -SLAB), q(COLS, 0, -SLAB)], "#241a37")
-  fillPoly(ctx, [q(0, ROWS, -4), q(COLS, ROWS, -4), q(COLS, ROWS, -6), q(0, ROWS, -6)], shade(LIME, -0.2))
-  fillPoly(ctx, [q(COLS, 0, -4), q(COLS, ROWS, -4), q(COLS, ROWS, -6), q(COLS, 0, -6)], shade(LIME, -0.4))
-  for (const [side, len, c] of [["right", COLS, R], ["left", ROWS, L]] as const) {
-    wallPanel(ctx, o, side, 0, len, 0, WALL_H, c)
-    for (let i = 0; i < len; i++) wallPanel(ctx, o, side, i, 0.04, 0, WALL_H, shade(c, -0.08))
-    wallPanel(ctx, o, side, 0, len, 5, 15, shade(c, -0.22))
-    wallPanel(ctx, o, side, 0, len, 20, 1.5, shade(c, 0.25))
-    wallPanel(ctx, o, side, 0, len, 0, 5, "#231a33")
-    wallPanel(ctx, o, side, 0, len, WALL_H - 9, 3, LIME)
+  const LIME = "#d9ff6b", H = def.wallH
+  fillPoly(ctx, [q(r.x, Y), q(X, Y), q(X, Y, -SLAB), q(r.x, Y, -SLAB)], "#33254c")
+  fillPoly(ctx, [q(X, r.y), q(X, Y), q(X, Y, -SLAB), q(X, r.y, -SLAB)], "#241a37")
+  fillPoly(ctx, [q(r.x, Y, -4), q(X, Y, -4), q(X, Y, -6), q(r.x, Y, -6)], shade(LIME, -0.2))
+  fillPoly(ctx, [q(X, r.y, -4), q(X, Y, -4), q(X, Y, -6), q(X, r.y, -6)], shade(LIME, -0.4))
+  if (def.walls) {
+    for (const [side, len, c] of [["right", r.w, def.walls[0]], ["left", r.d, def.walls[1]]] as const) {
+      const panel = (a: number, l: number, z: number, h: number, col: string) => wallPanel(ctx, corner, side, a, l, z, h, col)
+      panel(0, len, 0, H, c)
+      for (let i = 0; i < len; i++) panel(i, 0.04, 0, H, shade(c, -0.08))
+      panel(0, len, 5, 15, shade(c, -0.22)); panel(0, len, 20, 1.5, shade(c, 0.25)); panel(0, len, 0, 5, "#231a33"); panel(0, len, H - 9, 3, def.id === "cine" ? "#f2c14e" : LIME)
+    }
+    const top = shade(def.walls[0], 0.35)
+    fillPoly(ctx, [q(r.x - 0.25, r.y - 0.25, H), q(X, r.y - 0.25, H), q(X, r.y, H), q(r.x - 0.25, r.y, H)], top)
+    fillPoly(ctx, [q(r.x - 0.25, r.y - 0.25, H), q(r.x, r.y - 0.25, H), q(r.x, Y, H), q(r.x - 0.25, Y, H)], top)
+    fillPoly(ctx, [q(X, r.y), q(X, r.y - 0.25), q(X, r.y - 0.25, H), q(X, r.y, H)], shade(def.walls[1], -0.35))
+    fillPoly(ctx, [q(r.x, Y), q(r.x - 0.25, Y), q(r.x - 0.25, Y, H), q(r.x, Y, H)], shade(def.walls[1], 0.12))
+  } else {
+    // al aire libre: un murete bajo por detrás, con bombillas en la feria
+    const c = { azotea: "#8f5a9c", feria: "#e0559a", playa: "#d9b070", circuito: "#e3123d" }[def.id as string] ?? "#8f5a9c"
+    for (const [side, len] of [["right", r.w], ["left", r.d]] as const) {
+      const base = side === "right" ? c : shade(c, -0.18)
+      wallPanel(ctx, corner, side, 0, len, 0, LIP, base); wallPanel(ctx, corner, side, 0, len, LIP - 3, 3, shade(base, 0.45))
+      for (let i = 0; i < len; i++) { if (def.id === "circuito" && i % 2) wallPanel(ctx, corner, side, i, 1, 0, LIP - 3, side === "right" ? "#fffdf5" : "#d9d0dc"); wallPanel(ctx, corner, side, i, 0.06, 0, LIP, shade(base, -0.25)); if (def.id !== "playa") { const p = side === "right" ? at(corner, i + 0.5, 0, LIP + 4) : at(corner, 0, i + 0.5, LIP + 4); px(ctx, p.x - 1, p.y, ["#ffd23f", "#6ad7ff", "#ff7ab8"][i % 3]!, 3, 3) } }
+    }
   }
-  fillPoly(ctx, [q(-0.25, -0.25, WALL_H), q(COLS, -0.25, WALL_H), q(COLS, 0, WALL_H), q(-0.25, 0, WALL_H)], "#a88ad8")
-  fillPoly(ctx, [q(-0.25, -0.25, WALL_H), q(0, -0.25, WALL_H), q(0, ROWS, WALL_H), q(-0.25, ROWS, WALL_H)], "#a88ad8")
-  fillPoly(ctx, [q(COLS, 0), q(COLS, -0.25), q(COLS, -0.25, WALL_H), q(COLS, 0, WALL_H)], "#3d2b60")
-  fillPoly(ctx, [q(0, ROWS), q(-0.25, ROWS), q(-0.25, ROWS, WALL_H), q(0, ROWS, WALL_H)], "#7a5bb0")
-  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const p = at(o, x + 0.5, y + 0.5); if (p.x > -20 && p.x < PIECE.w + 20 && p.y > -16 && p.y < PIECE.h + 16) ground(ctx, o, x, y, floorAt(x, y)) }
-  paintPool(ctx, o)
-  paintSea(ctx, o)
-  paintCircuit(ctx, o)
-  paintStage(ctx, o)
-  for (const item of WALLS) deco(ctx, o, item, 0)
+  const style = casa ? FLOORS[casa.floor]![0] : null
+  for (let y = r.y; y < Y; y++) for (let x = r.x; x < X; x++) ground(ctx, o, x, y, style ?? floorAt(x, y))
+  if (def.id === "azotea") paintPool(ctx, o)
+  if (def.id === "playa") paintSea(ctx, o)
+  if (def.id === "circuito") paintCircuit(ctx, o)
+  if (def.id === "estadio") paintStage(ctx, o)
+  if (def.id === "cine") paintScreen(ctx, corner)
+  for (const item of def.deco) deco(ctx, corner, item, 0)
+  for (const p of scene.portals) if (p.wall) paintDoor(ctx, corner, p)
   // rótulos de neón: cada píxel de la letra es un trozo de pared, así no se tuercen
-  for (const n of NEONS) {
+  for (const n of def.neon) {
     const len = (n.text.length * 4 - 1) * n.size
     ctx.globalAlpha = 0.2
-    wallPanel(ctx, o, n.side, n.along - 0.15, len + 0.3, n.z - 3, 5 * n.size * 18 + 6, n.tint)
+    wallPanel(ctx, corner, n.side, n.along - 0.15, len + 0.3, n.z - 3, 5 * n.size * 18 + 6, n.tint)
     ctx.globalAlpha = 1
     // en la pared izquierda se lee de fondo hacia la esquina
-    blocks(n.text, (u, v) => wallPanel(ctx, o, n.side, n.side === "left" ? n.along + len - (u + 1) * n.size : n.along + u * n.size, n.size * 0.98, n.z + (4 - v) * n.size * 18, n.size * 18, n.tint))
+    blocks(n.text, (u, v) => wallPanel(ctx, corner, n.side, n.side === "left" ? n.along + len - (u + 1) * n.size : n.along + u * n.size, n.size * 0.98, n.z + (4 - v) * n.size * 18, n.size * 18, n.tint))
   }
   // cada juego tiene su marco y su rótulo en el suelo
   const frame = ({ x, y, w, d }: Rect, c: string) => { for (const [a, b, e, f] of [[x, y, w, 0.1], [x, y + d - 0.1, w, 0.1], [x, y, 0.1, d], [x + w - 0.1, y, 0.1, d]] as const) diamond(ctx, o, a, b, e, f, c) }
   const write = (text: string, x: number, y: number, size: number, c: string) => blocks(text, (u, v) => diamond(ctx, o, x + u * size, y + v * size, size, size, c))
-  frame(ARENA.silla, LIME); write("LA SILLA", ARENA.silla.x + 0.4, ARENA.silla.y + ARENA.silla.d - 1.05, 0.13, "#ffb3d9")
-  frame({ x: ARENA.colores.x - 0.1, y: ARENA.colores.y - 0.1, w: 8.2, d: 8.2 }, "#ffffff"); write("COLORES", ARENA.colores.x + 0.2, ARENA.colores.y + 8.25, 0.13, "#ffd23f")
-  // campo
-  const { x, y, w, d } = PITCH, WHITE = "#eafbe6"
-  frame(PITCH, WHITE); diamond(ctx, o, x + w / 2 - 0.05, y, 0.1, d, WHITE)
-  for (let i = 0; i < 40; i++) { const t = (i / 40) * Math.PI * 2; diamond(ctx, o, x + w / 2 + Math.cos(t) * 1.5 - 0.06, y + d / 2 + Math.sin(t) * 1.5 - 0.06, 0.14, 0.14, WHITE) }
-  for (const ax of [x, x + w - 2]) frame({ x: ax, y: y + 1.5, w: 2, d: 5 }, WHITE)
-  // la calle del pato: ocho carriles, salida y meta
-  const p = ARENA.pato
-  for (let i = 0; i <= p.w; i++) diamond(ctx, o, p.x + i - 0.03, PATO.finish, 0.06, PATO.start - PATO.finish + 1, "#ffffff")
-  for (let i = 0; i < p.w * 2; i++) for (let j = 0; j < 2; j++) diamond(ctx, o, p.x + i / 2, PATO.finish - 0.5 + j / 2, 0.5, 0.5, (i + j) % 2 ? "#ffffff" : "#17131c")
-  diamond(ctx, o, p.x, PATO.start - 0.1, p.w, 0.12, "#17131c"); write("SALIDA", p.x + 2, PATO.start + 1.15, 0.17, "#ffffff")
-  write("TIBURONES", ARENA.tiburon.x + 1.6, POOL.y + POOL.d + 0.2, 0.15, "#e3123d")
-  write("TOBOGANES", 28.6, POOL.y + POOL.d + 0.2, 0.15, "#2478c4")
-  frame({ x: ARENA.pintura.x - 0.1, y: ARENA.pintura.y - 0.1, w: 10.2, d: 10.2 }, "#6ad7ff"); frame({ x: ARENA.bomba.x - 0.1, y: ARENA.bomba.y - 0.1, w: 9.2, d: 9.2 }, "#ff8a3c")
-  write("PINTURA", ARENA.pintura.x + 0.2, 13.3, 0.15, "#ff5fa8"); write("LA BOMBA", ARENA.bomba.x + 0.2, 12.3, 0.15, "#ff8a3c")
-  write("KARTS", 54.7, 22.8, 0.3, "#ffffff"); write("PLAYA", 53, 36.6, 0.24, "#c98a3c"); write("LABERINTO", 10, 51.3, 0.12, "#fffdf5")
-  // la pista tiene su marco
-  diamond(ctx, o, DANCE.x - 0.12, DANCE.y - 0.12, DANCE.w + 0.24, DANCE.d + 0.24, "#17131c")
-  for (const t of [0.7, 0.4, 0.2]) {
+  switch (def.id) {
+    case "club":
+      frame(ARENA.silla, LIME); write("LA SILLA", ARENA.silla.x + 0.4, ARENA.silla.y + ARENA.silla.d - 1.05, 0.13, "#ffb3d9")
+      diamond(ctx, o, DANCE.x - 0.12, DANCE.y - 0.12, DANCE.w + 0.24, DANCE.d + 0.24, "#17131c")
+      break
+    case "recreativos": frame({ x: ARENA.colores.x - 0.1, y: ARENA.colores.y - 0.1, w: 8.2, d: 8.1 }, "#ffffff"); write("COLORES", ARENA.colores.x + 0.2, ARENA.colores.y - 0.9, 0.13, "#ffd23f"); break
+    case "estadio": {
+      const { x, y, w, d } = PITCH, WHITE = "#eafbe6"
+      frame(PITCH, WHITE); diamond(ctx, o, x + w / 2 - 0.05, y, 0.1, d, WHITE)
+      for (let i = 0; i < 40; i++) { const t = (i / 40) * Math.PI * 2; diamond(ctx, o, x + w / 2 + Math.cos(t) * 1.5 - 0.06, y + d / 2 + Math.sin(t) * 1.5 - 0.06, 0.14, 0.14, WHITE) }
+      for (const ax of [x, x + w - 2]) frame({ x: ax, y: y + 1.5, w: 2, d: 5 }, WHITE)
+      break
+    }
+    case "gallinero": {
+      // la calle del pato: ocho carriles, salida y meta
+      const p = ARENA.pato
+      for (let i = 0; i <= p.w; i++) diamond(ctx, o, p.x + i - 0.03, PATO.finish, 0.06, PATO.start - PATO.finish + 1, "#ffffff")
+      for (let i = 0; i < p.w * 2; i++) for (let j = 0; j < 2; j++) diamond(ctx, o, p.x + i / 2, PATO.finish - 0.5 + j / 2, 0.5, 0.5, (i + j) % 2 ? "#ffffff" : "#17131c")
+      diamond(ctx, o, p.x, PATO.start - 0.1, p.w, 0.12, "#17131c"); write("SALIDA", p.x + 2, PATO.start + 1.15, 0.17, "#ffffff")
+      break
+    }
+    case "azotea": write("TIBURONES", ARENA.tiburon.x + 1.6, POOL.y + POOL.d + 0.2, 0.15, "#e3123d"); write("TOBOGANES", 28.6, POOL.y + POOL.d + 0.2, 0.15, "#2478c4"); break
+    case "gimnasio":
+      frame({ x: ARENA.pintura.x - 0.1, y: ARENA.pintura.y - 0.1, w: 10.2, d: 10.2 }, "#6ad7ff"); frame({ x: ARENA.bomba.x - 0.1, y: ARENA.bomba.y - 0.1, w: 9.2, d: 9.2 }, "#ff8a3c")
+      write("PINTURA", ARENA.pintura.x + 0.2, 13.3, 0.15, "#ff5fa8"); write("LA BOMBA", ARENA.bomba.x + 0.2, 12.3, 0.15, "#ff8a3c")
+      break
+    case "circuito": write("KARTS", 54.7, 22.8, 0.3, "#ffffff"); break
+    case "playa": write("PLAYA", 53, 36.6, 0.24, "#c98a3c"); break
+    case "feria": write("LABERINTO", 10, 51.3, 0.12, "#fffdf5")
+  }
+  if (def.walls) for (const t of [0.7, 0.4, 0.2]) {
     ctx.globalAlpha = 0.08
-    fillPoly(ctx, [q(0, 0), q(COLS, 0), q(COLS, t), q(t, t)], "#000000")
-    fillPoly(ctx, [q(0, 0), q(t, t), q(t, ROWS), q(0, ROWS)], "#000000")
+    fillPoly(ctx, [q(r.x, r.y), q(X, r.y), q(X, r.y + t), q(r.x + t, r.y + t)], "#000000")
+    fillPoly(ctx, [q(r.x, r.y), q(r.x + t, r.y + t), q(r.x + t, Y), q(r.x, Y)], "#000000")
   }
   ctx.globalAlpha = 1
-  return canvas
+  return { canvas, x: x0, y: y0, w: w0, h: h0 }
+}
+
+/** Puerta abierta con luz al otro lado, o las dos hojas del ascensor. */
+function paintDoor(ctx: Ctx, corner: Pt, p: Portal) {
+  const { side, along } = p.wall!, panel = (a: number, l: number, z: number, h: number, c: string) => wallPanel(ctx, corner, side, along + a, l, z, h, c)
+  if (p.way === "ascensor") {
+    panel(-0.12, 1.24, 0, 56, "#26232c"); panel(0, 1, 0, 50, "#8e939c"); panel(0.03, 0.45, 1, 48, "#c9ced8"); panel(0.52, 0.45, 1, 48, "#b3b9c6"); panel(0.36, 0.06, 6, 38, "#e6e9ef")
+    panel(0.2, 0.6, 51, 4, "#d9ff6b"); panel(1.2, 0.18, 22, 9, "#26232c"); panel(1.25, 0.08, 25, 3, "#ffd23f")
+    return
+  }
+  const out = p.out ? roomDef(p.out.room) : null, glow = out?.walls?.[0] ?? out?.sky[0] ?? "#ffd27a"
+  panel(-0.14, 1.28, 0, 54, "#3a2a22"); panel(0, 1, 0, 49, shade(glow, 0.12)); panel(0, 1, 0, 15, shade(glow, -0.3)); panel(0.12, 0.76, 15, 24, shade(glow, 0.35)); panel(0, 0.08, 0, 49, "#1d1420"); panel(-0.14, 1.28, 50, 4, "#f2c14e")
+}
+export const FILM = { along: 1.6, len: 12.8, z: 26, h: 80 }
+function paintScreen(ctx: Ctx, corner: Pt) {
+  const { along, len, z, h } = FILM, panel = (a: number, l: number, y: number, k: number, c: string) => wallPanel(ctx, corner, "right", a, l, y, k, c)
+  // telones a los lados y marco dorado
+  for (let i = 0; i < 5; i++) for (const a of [0.1 + i * 0.28, 16 - 0.1 - (i + 1) * 0.28]) panel(a, 0.28, 8, 104, i % 2 ? "#a3182f" : "#c22040")
+  panel(along - 0.2, len + 0.4, z - 4, h + 8, "#f2c14e"); panel(along - 0.08, len + 0.16, z - 2, h + 4, "#0a0508")
 }
 
 function paintPool(ctx: Ctx, o: Pt) {

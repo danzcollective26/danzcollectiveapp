@@ -8,7 +8,8 @@ const state = (page: Page) => page.evaluate(() => {
   return { silla: w.game, people: Object.fromEntries([...w.people.values()].map((p: any) => [p.name, { x: p.x, y: p.y, dance: p.dance, says: p.says.map((s: any) => s.text) }])) }
 }) as Promise<State>
 
-async function enter(browser: Browser, info: TestInfo, hub: RealtimeHub | null, name: string, signedIn = false) {
+/** Entra en el hotel y, si se pide, va por el mapa a otra sala. */
+async function enter(browser: Browser, info: TestInfo, hub: RealtimeHub | null, name: string, { signedIn = false, room = 'vestibulo' } = {}) {
   const { viewport, userAgent, hasTouch, isMobile } = info.project.use
   const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile, baseURL: info.project.use.baseURL, reducedMotion: 'reduce' })
   if (hub) await hub.attach(context); else await context.routeWebSocket(/realtime/, ws => ws.close())
@@ -19,21 +20,61 @@ async function enter(browser: Browser, info: TestInfo, hub: RealtimeHub | null, 
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
   await page.goto('/?seccion=arcade&juego=hotel')
   await page.getByLabel('¿Cómo te llamas aquí?').fill(name)
-  await page.getByRole('button', { name: 'Entrar al club' }).click()
-  await expect(page.locator('.hd-room')).toHaveAttribute('data-status', hub ? 'online' : 'offline')
+  await page.getByRole('button', { name: 'ENTRAR AL HOTEL' }).click()
+  await arrived(page, 'vestibulo', hub ? 'online' : 'offline')
+  if (room !== 'vestibulo') { await travel(page, room); await arrived(page, room, hub ? 'online' : 'offline') }
   return { page, context, errors }
 }
+async function arrived(page: Page, room: string, status?: string) {
+  await expect(page.locator('.hd-room')).toHaveAttribute('data-room', room, { timeout: 12_000 })
+  if (status) await expect(page.locator('.hd-room')).toHaveAttribute('data-status', status)
+  await expect(page.locator('.hd-dark')).toHaveAttribute('data-on', 'false')
+}
+async function travel(page: Page, room: string) {
+  await page.getByRole('button', { name: 'Mapa', exact: true }).click()
+  await page.locator(`.hd-sheet [data-room=${room}]`).click()
+}
+/** Dos personas en la misma sala, lista la partida y ya empezada. */
+async function pair(browser: Browser, info: TestInfo, room: string) {
+  const hub = new RealtimeHub()
+  const [ana, beto] = [await enter(browser, info, hub, 'Ana', { room }), await enter(browser, info, hub, 'Beto', { room })]
+  await expect(ana.page.getByText('2 de 12 en la sala')).toBeVisible()
+  return { hub, ana, beto }
+}
+async function openGame(page: Page, kind: string, bots = false) {
+  await page.locator('.hd-play').click()
+  await page.locator(`[data-kind=${kind}]`).getByRole('button', { name: bots ? 'Probar con bots' : 'Jugar con gente' }).click()
+}
+async function together(ana: Page, beto: Page, kind: string) {
+  await openGame(beto, kind)
+  await ana.getByRole('button', { name: 'Me apunto' }).click()
+  await expect.poll(async () => (await state(beto)).silla.seats.length).toBe(2)
+  await beto.getByRole('button', { name: 'Empezar ya' }).click()
+}
+const portal = (page: Page, name: string) => page.evaluate(name => { const w = (window as any).__hotel, p = w.scene.portals.find((q: any) => q.name === name); w.go({ x: p.x, y: p.y }, 'portal', p.i) }, name)
 
-test('two people meet in the common room, walk, dance and chat', async ({ browser }, info) => {
+test('rooms are separate: you only see who shares yours, and doors take you to the next one', async ({ browser }, info) => {
   const hub = new RealtimeHub()
   const ana = await enter(browser, info, hub, 'Ana')
-  await expect(ana.page.getByText('Solo la casa y tú')).toBeVisible()
-  const beto = await enter(browser, info, hub, 'Beto', true)
+  await expect(ana.page.getByText('Nadie más por aquí')).toBeVisible()
+  const beto = await enter(browser, info, hub, 'Beto', { signedIn: true })
   await expect(ana.page.getByText('2 de 12 en la sala')).toBeVisible()
   await expect(beto.page.getByText('2 de 12 en la sala')).toBeVisible()
 
+  // Beto walks through the club's door: Ana is left alone and the map says where the others are.
+  await portal(beto.page, 'El Club')
+  await arrived(beto.page, 'club', 'online')
+  await expect(ana.page.getByText('Nadie más por aquí')).toBeVisible()
+  expect((await state(ana.page)).people.Beto).toBeUndefined()
+  expect(await beto.page.evaluate(() => { const w = (window as any).__hotel; return [w.self.x, w.self.y] })).toEqual([0, 14])
+  await ana.page.getByRole('button', { name: 'Mapa', exact: true }).click()
+  await expect(ana.page.locator('.hd-sheet [data-room=club]')).toContainText('1')
+  await ana.page.locator('.hd-sheet [data-room=club]').click()
+  await arrived(ana.page, 'club', 'online')
+  await expect(beto.page.getByText('2 de 12 en la sala')).toBeVisible()
+
   await ana.page.evaluate(() => (window as any).__hotel.walk(5, 5))
-  await expect.poll(async () => { const p = (await state(beto.page)).people.Ana; return p && [p.x, p.y] }).toEqual([5, 5])
+  await expect.poll(async () => { const p = (await state(beto.page)).people.Ana; return p && [p.x, p.y] }, { timeout: 10_000 }).toEqual([5, 5])
   await ana.page.getByRole('button', { name: 'Bailar' }).click()
   await expect.poll(async () => (await state(beto.page)).people.Ana?.dance).toBe(true)
 
@@ -46,7 +87,7 @@ test('two people meet in the common room, walk, dance and chat', async ({ browse
   await beto.page.getByLabel('Mensaje').press('Enter')
   await expect.poll(async () => (await state(ana.page)).people.Beto?.says).toContain('¿Bailas? ···')
 
-  await ana.page.getByRole('button', { name: /Hotel DANZ/ }).click()
+  await ana.page.getByRole('button', { name: /El Club/ }).click()
   await ana.page.getByRole('button', { name: 'Silenciar' }).click()
   await beto.page.getByLabel('Mensaje').fill('¿Me oyes?')
   await beto.page.getByLabel('Mensaje').press('Enter')
@@ -54,7 +95,7 @@ test('two people meet in the common room, walk, dance and chat', async ({ browse
   expect((await state(ana.page)).people.Beto?.says).not.toContain('¿Me oyes?')
 
   await beto.context.close()
-  await expect(ana.page.getByText('Solo la casa y tú')).toBeVisible()
+  await expect(ana.page.getByText('Nadie más por aquí')).toBeVisible()
   expect((await state(ana.page)).people.Beto).toBeUndefined()
   expect([...ana.errors, ...beto.errors]).toEqual([])
   await ana.context.close()
@@ -62,11 +103,10 @@ test('two people meet in the common room, walk, dance and chat', async ({ browse
 
 test('La Silla is shared, a tap takes a chair and the game survives its host leaving', async ({ browser }, info) => {
   test.setTimeout(75_000)
-  const hub = new RealtimeHub()
-  const ana = await enter(browser, info, hub, 'Ana'), beto = await enter(browser, info, hub, 'Beto')
-  await expect(beto.page.getByText('2 de 12 en la sala')).toBeVisible()
-  await beto.page.getByRole('button', { name: 'Jugar en grupo' }).click()
-  await beto.page.locator('[data-kind=silla]').click()
+  const { ana, beto } = await pair(browser, info, 'club')
+  await openGame(beto.page, 'silla')
+  // One person is not enough: the room says so instead of filling it with bots.
+  await expect(beto.page.getByText(/espera gente/)).toBeVisible()
   await ana.page.getByRole('button', { name: 'Me apunto' }).click()
   await expect(beto.page.getByText(/empieza en/)).toBeVisible()
   await expect.poll(async () => (await state(ana.page)).silla.seats.length).toBe(2)
@@ -79,55 +119,94 @@ test('La Silla is shared, a tap takes a chair and the game survives its host lea
     const free = w.game.chairs.filter((c: number) => !w.game.seats.some((s: any) => s.chair === c))
     const [x, y] = free.map((c: number) => tiles[c]).sort((a: number[], b: number[]) => Math.hypot(a[0]! - me.x, a[1]! - me.y) - Math.hypot(b[0]! - me.x, b[1]! - me.y))[0]
     const scale = w.cam.k / Math.min(3, devicePixelRatio)
-    return { x: w.cam.x + (56 * 16 + 24 + (x - y) * 16) * scale, y: w.cam.y + (84 + 24 + (x + y + 1) * 8) * scale }
+    return { x: w.cam.x + (90 * 16 + 24 + (x - y) * 16) * scale, y: w.cam.y + (84 + 24 + (x + y + 1) * 8) * scale }
   })
   await beto.page.mouse.click(spot.x, spot.y)
   await expect.poll(async () => { const s = await state(ana.page); return s.silla.seats[0]!.chair !== null || s.silla.phase }, { timeout: 5_000 }).toBe(true)
   await ana.context.close()
-  await expect(beto.page.getByText('Solo la casa y tú')).toBeVisible()
+  await expect(beto.page.getByText('Nadie más por aquí')).toBeVisible()
   await expect(beto.page.locator('.hd-room')).toHaveAttribute('data-phase', 'win', { timeout: 45_000 })
   expect((await state(beto.page)).silla.champ).toBeTruthy()
   expect([...ana.errors, ...beto.errors]).toEqual([])
   await beto.context.close()
 })
 
-test('without a connection the club still opens with the house crew', async ({ browser }, info) => {
-  const solo = await enter(browser, info, null, 'Sola')
+test('without a connection the hotel still opens, bots are announced and leaving goes step by step', async ({ browser }, info) => {
+  test.setTimeout(60_000)
+  const solo = await enter(browser, info, null, 'Sola', { room: 'club' })
   await expect(solo.page.getByText('Sin conexión', { exact: true })).toBeVisible()
-  await solo.page.getByRole('button', { name: 'Jugar en grupo' }).click()
-  await solo.page.locator('[data-kind=silla]').click()
+  await openGame(solo.page, 'silla', true)
+  await expect(solo.page.getByText(/La Silla con bots empieza en/)).toBeVisible()
   await solo.page.getByRole('button', { name: 'Empezar ya' }).click()
   await expect(solo.page.locator('.hd-room')).toHaveAttribute('data-phase', 'music', { timeout: 10_000 })
-  expect((await state(solo.page)).silla.seats).toHaveLength(4)
+  await expect(solo.page.locator('.hd-banner')).toContainText('Prueba con bots')
+  const { silla, people } = await state(solo.page)
+  expect(silla.seats).toHaveLength(4)
+  expect(Object.keys(people).filter(n => n.startsWith('Bot '))).toHaveLength(3)
   await solo.page.getByRole('button', { name: 'Dejar la partida' }).click()
   await expect(solo.page.locator('.hd-room')).toHaveAttribute('data-phase', 'idle', { timeout: 10_000 })
+  expect(Object.keys((await state(solo.page)).people).filter(n => n.startsWith('Bot '))).toHaveLength(0)
   expect(await solo.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await solo.page.getByRole('button', { name: 'Salir del hotel' }).click()
+  await solo.page.getByRole('button', { name: '← Salir' }).click()
+  await solo.page.getByRole('button', { name: 'Ajustes' }).click()
+  await solo.page.getByRole('button', { name: 'LISTO' }).click()
+  await solo.page.getByRole('button', { name: '← Juegos' }).click()
   await expect(solo.page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
   expect(solo.errors).toEqual([])
   await solo.context.close()
 })
 
-test('slides, football and the arcade machines are shared by everyone in the room', async ({ browser }, info) => {
-  test.setTimeout(75_000)
+test('football: the hotel hears that someone is looking for people, and the match counts on both screens', async ({ browser }, info) => {
+  test.setTimeout(90_000)
   const hub = new RealtimeHub()
-  const ana = await enter(browser, info, hub, 'Ana'), beto = await enter(browser, info, hub, 'Beto')
-  await expect(ana.page.getByText('2 de 12 en la sala')).toBeVisible()
-  const see = (page: Page, who: string) => page.evaluate(who => { const p = [...(window as any).__hotel.people.values()].find((q: any) => q.name === who) as any; return { x: p.x, y: p.y, ride: p.ride?.r ?? null, busy: p.busy } }, who)
+  const ana = await enter(browser, info, hub, 'Ana', { room: 'estadio' }), beto = await enter(browser, info, hub, 'Beto')
+  await openGame(ana.page, 'futbol')
+  await expect(beto.page.getByText('Ana busca gente para Fútbol')).toBeVisible()
+  await beto.page.locator('.hd-toasts').getByRole('button', { name: 'Ir' }).click()
+  await arrived(beto.page, 'estadio', 'online')
+  await beto.page.getByRole('button', { name: 'Me apunto' }).click()
+  await ana.page.getByRole('button', { name: 'Empezar ya' }).click()
+  for (const p of [ana.page, beto.page]) await expect(p.locator('.hd-room')).toHaveAttribute('data-phase', 'music', { timeout: 15_000 })
+  await expect(ana.page.locator('.hd-banner')).toContainText('Vas con el azul')
+  await expect(beto.page.locator('.hd-banner')).toContainText('Vas con el rosa')
+  // Beto is not the host: runs to the ball and presses the real button until it goes in.
+  const shoot = beto.page.getByRole('button', { name: 'Chutar' })
+  await expect.poll(async () => { await beto.page.evaluate(() => { const w = (window as any).__hotel; w.walk(Math.min(43, Math.max(30, Math.floor(w.ball.x))), Math.min(14, Math.max(7, Math.floor(w.ball.y)))) }); await shoot.dispatchEvent('pointerdown', {}, { timeout: 500 }).catch(() => {}); return ana.page.evaluate(() => (window as any).__hotel.game.chairs[1] ?? 0) }, { timeout: 45_000, intervals: [250] }).toBeGreaterThan(0)
+  await expect(beto.page.locator('.hd-banner')).toContainText(/Azul 0 - [1-5] Rosa/)
+  await ana.context.close()
+  await expect(beto.page.locator('.hd-room')).toHaveAttribute('data-phase', 'win', { timeout: 10_000 })
+  await expect(beto.page.locator('.hd-banner')).toContainText('GANA EL ROSA')
+  expect([...ana.errors, ...beto.errors]).toEqual([])
+  await beto.context.close()
+})
 
-  await ana.page.getByRole('button', { name: 'Ir a…' }).click()
-  await ana.page.getByRole('button', { name: /Toboganes/ }).click()
+test('slides, the tube between floors, the ball and the arcade machines are shared', async ({ browser }, info) => {
+  test.setTimeout(90_000)
+  const { ana, beto } = await pair(browser, info, 'azotea')
+  const see = (page: Page, who: string) => page.evaluate(who => { const p = [...(window as any).__hotel.people.values()].find((q: any) => q.name === who) as any; return p && { x: p.x, y: p.y, ride: p.ride?.r ?? null, trip: p.trip?.way ?? null, busy: p.busy } }, who)
+  await ana.page.getByRole('button', { name: 'Mapa', exact: true }).click()
+  await ana.page.getByRole('button', { name: /Toboganes/ }).first().click()
   await expect.poll(async () => { const p = await see(beto.page, 'Ana'); return [p.x, p.y] }, { timeout: 15_000 }).toEqual([31, 16])
   await ana.page.evaluate(() => (window as any).__hotel.go({ x: 33, y: 16 }, 'ride', 1))
   await expect.poll(async () => (await see(beto.page, 'Ana')).ride, { timeout: 10_000 }).toBe(1)
   await expect.poll(async () => { const p = await see(beto.page, 'Ana'); return [p.x, p.y, p.ride] }, { timeout: 12_000 }).toEqual([35, 24, null])
+  // Both go down the tube, one after the other, and splash into the sea of the beach.
+  await portal(ana.page, 'Tubo a la Playa')
+  await expect.poll(async () => (await see(beto.page, 'Ana'))?.trip ?? 'gone', { timeout: 15_000 }).not.toBeNull()
+  await arrived(ana.page, 'playa', 'online')
+  await portal(beto.page, 'Tubo a la Playa')
+  await arrived(beto.page, 'playa', 'online')
+  await expect.poll(async () => { const p = await see(ana.page, 'Beto'); return p && [p.x, p.y] }, { timeout: 10_000 }).toEqual([53, 49])
 
   // Beto runs through the ball; Ana sees it move.
-  await beto.page.evaluate(() => { const w = (window as any).__hotel; w.walk(33, 11) })
+  for (const p of [ana.page, beto.page]) { await travel(p, 'estadio'); await arrived(p, 'estadio', 'online') }
+  await expect(beto.page.getByText('2 de 12 en la sala')).toBeVisible()
+  await beto.page.evaluate(() => (window as any).__hotel.walk(33, 11))
   await expect.poll(async () => (await see(beto.page, 'Beto')).x, { timeout: 20_000 }).toBe(33)
   await beto.page.evaluate(() => (window as any).__hotel.walk(41, 11))
   await expect.poll(() => ana.page.evaluate(() => (window as any).__hotel.ball.x !== 37), { timeout: 8_000 }).toBe(true)
 
+  for (const p of [ana.page, beto.page]) { await travel(p, 'recreativos'); await arrived(p, 'recreativos', 'online') }
   await beto.page.evaluate(() => (window as any).__hotel.go({ x: 19, y: 1 }, 'machine', 1))
   await expect(beto.page.getByRole('dialog', { name: 'TwoHandsJokano' })).toBeVisible({ timeout: 20_000 })
   await expect.poll(async () => (await see(ana.page, 'Beto')).busy).toBe(true)
@@ -142,14 +221,8 @@ test('slides, football and the arcade machines are shared by everyone in the roo
 
 for (const kind of ['colores', 'tiburon'] as const) test(`${kind}: both screens see the same board and only the right tile saves you`, async ({ browser }, info) => {
   test.setTimeout(75_000)
-  const hub = new RealtimeHub()
-  const ana = await enter(browser, info, hub, 'Ana'), beto = await enter(browser, info, hub, 'Beto')
-  await expect(ana.page.getByText('2 de 12 en la sala')).toBeVisible()
-  await beto.page.getByRole('button', { name: 'Jugar en grupo' }).click()
-  await beto.page.locator(`[data-kind=${kind}]`).click()
-  await ana.page.getByRole('button', { name: 'Me apunto' }).click()
-  await expect.poll(async () => (await state(beto.page)).silla.seats.length).toBe(2)
-  await beto.page.getByRole('button', { name: 'Empezar ya' }).click()
+  const { ana, beto } = await pair(browser, info, kind === 'colores' ? 'recreativos' : 'azotea')
+  await together(ana.page, beto.page, kind)
   for (const p of [ana.page, beto.page]) await expect(p.locator('.hd-room')).toHaveAttribute('data-phase', 'stop', { timeout: 15_000 })
   // Beto (not the host) goes to a safe tile, Ana to a wrong one.
   const walk = (page: Page, good: boolean) => page.evaluate(async good => {
@@ -172,13 +245,8 @@ for (const kind of ['colores', 'tiburon'] as const) test(`${kind}: both screens 
 
 test('El Pato: hold to walk, get caught while it looks and win at the line', async ({ browser }, info) => {
   test.setTimeout(75_000)
-  const hub = new RealtimeHub()
-  const ana = await enter(browser, info, hub, 'Ana'), beto = await enter(browser, info, hub, 'Beto')
-  await expect(ana.page.getByText('2 de 12 en la sala')).toBeVisible()
-  await beto.page.getByRole('button', { name: 'Jugar en grupo' }).click()
-  await beto.page.locator('[data-kind=pato]').click()
-  await expect.poll(async () => (await state(beto.page)).silla.seats.length).toBe(1)
-  await beto.page.getByRole('button', { name: 'Empezar ya' }).click()
+  const { ana, beto } = await pair(browser, info, 'gallinero')
+  await together(ana.page, beto.page, 'pato')
   const prog = (page: Page) => page.evaluate(() => ([...(window as any).__hotel.people.values()].find((q: any) => q.name === 'Beto') as any).prog as number)
   const button = beto.page.locator('.hd-run')
   await expect(button).toBeVisible({ timeout: 15_000 })
@@ -199,14 +267,8 @@ test('El Pato: hold to walk, get caught while it looks and win at the line', asy
 
 for (const kind of ['karts', 'bomba', 'pintura'] as const) test(`${kind}: two screens play the same round and agree on the winner`, async ({ browser }, info) => {
   test.setTimeout(100_000)
-  const hub = new RealtimeHub()
-  const ana = await enter(browser, info, hub, 'Ana'), beto = await enter(browser, info, hub, 'Beto')
-  await expect(ana.page.getByText('2 de 12 en la sala')).toBeVisible()
-  await beto.page.getByRole('button', { name: 'Jugar en grupo' }).click()
-  await beto.page.locator(`[data-kind=${kind}]`).click()
-  await ana.page.getByRole('button', { name: 'Me apunto' }).click()
-  await expect.poll(async () => (await state(beto.page)).silla.seats.length).toBe(2)
-  await beto.page.getByRole('button', { name: 'Empezar ya' }).click()
+  const { ana, beto } = await pair(browser, info, kind === 'karts' ? 'circuito' : 'gimnasio')
+  await together(ana.page, beto.page, kind)
   for (const p of [ana.page, beto.page]) await expect(p.locator('.hd-room')).toHaveAttribute('data-phase', 'music', { timeout: 15_000 })
   const see = (page: Page, who: string) => page.evaluate(([who, kind]) => {
     const w = (window as any).__hotel, p = [...w.people.values()].find((q: any) => q.name === who) as any
@@ -237,11 +299,9 @@ for (const kind of ['karts', 'bomba', 'pintura'] as const) test(`${kind}: two sc
 
 test('the park: rides, fireworks and the photo work for the whole room', async ({ browser }, info) => {
   test.setTimeout(90_000)
-  const hub = new RealtimeHub()
-  const ana = await enter(browser, info, hub, 'Ana'), beto = await enter(browser, info, hub, 'Beto')
-  await expect(ana.page.getByText('2 de 12 en la sala')).toBeVisible()
+  const { ana, beto } = await pair(browser, info, 'playa')
   const see = (page: Page, who: string) => page.evaluate(who => { const p = [...(window as any).__hotel.people.values()].find((q: any) => q.name === who) as any; return [Math.round(p.x), Math.round(p.y), p.ride?.r ?? null] }, who)
-  await ana.page.getByRole('button', { name: 'Ir a…' }).click()
+  await ana.page.getByRole('button', { name: 'Mapa', exact: true }).click()
   await ana.page.getByRole('button', { name: /El Cañón/ }).click()
   await expect.poll(() => see(beto.page, 'Ana'), { timeout: 25_000 }).toEqual([52, 44, null])
   await ana.page.evaluate(() => (window as any).__hotel.go({ x: 51, y: 44 }, 'ride', 7))
@@ -256,6 +316,97 @@ test('the park: rides, fireworks and the photo work for the whole room', async (
   await ana.page.getByRole('button', { name: 'Frases y gestos' }).click()
   const [photo] = await Promise.all([ana.page.waitForEvent('download'), ana.page.getByRole('button', { name: 'Hacer una foto de la sala' }).click()])
   expect(photo.suggestedFilename()).toBe('hotel-danz.png')
+  expect([...ana.errors, ...beto.errors]).toEqual([])
+  await ana.context.close(); await beto.context.close()
+})
+
+test('your own room: buy, place, move and store things, then open the door to a visit', async ({ browser }, info) => {
+  test.setTimeout(75_000)
+  const hub = new RealtimeHub()
+  const ana = await enter(browser, info, hub, 'Ana'), beto = await enter(browser, info, hub, 'Beto')
+  const casa = (page: Page) => page.evaluate(() => { const c = (window as any).__hotel.scene.casa; return { size: c.size, floor: c.floor, items: c.items.map((p: any) => [p.o, p.x, p.y, p.r]) } })
+  // By lift, as in the building.
+  await portal(ana.page, 'Ascensor')
+  await ana.page.getByRole('button', { name: /Mi habitación/ }).click()
+  await arrived(ana.page, 'casa')
+  await expect(ana.page.getByText('Puerta cerrada')).toBeVisible()
+  await ana.page.getByRole('button', { name: 'Decorar' }).click()
+  await ana.page.getByRole('button', { name: 'Comprar más cosas' }).click()
+  await ana.page.getByRole('button', { name: 'Comprar Sofá de tres por 60 fichas' }).click()
+  await ana.page.getByRole('region', { name: 'Tienda de Alpi' }).getByRole('button', { name: 'LISTO' }).click()
+  await ana.page.getByRole('button', { name: /Sofá de tres/ }).click()
+  // A real tap on the floor puts it there.
+  const tap = async (x: number, y: number) => {
+    const at = await ana.page.evaluate(([x, y]) => { const w = (window as any).__hotel, r = w.scene.def.rect, s = w.cam.k / Math.min(3, devicePixelRatio), u = r.x + x!, v = r.y + y!; return { x: w.cam.x + (90 * 16 + 24 + (u - v) * 16) * s, y: w.cam.y + (84 + 24 + (u + v + 1) * 8) * s } }, [x, y])
+    await ana.page.waitForTimeout(220)
+    await ana.page.mouse.click(at.x, at.y)
+  }
+  await tap(2, 4)
+  await expect.poll(async () => (await casa(ana.page)).items.at(-1)).toEqual([0, 2, 4, 0])
+  await tap(3, 2)
+  await expect.poll(async () => (await casa(ana.page)).items.at(-1)).toEqual([0, 3, 2, 0])
+  await ana.page.getByRole('button', { name: 'Girar' }).click()
+  await expect.poll(async () => (await casa(ana.page)).items.at(-1)).toEqual([0, 3, 2, 1])
+  await ana.page.getByRole('button', { name: 'Soltar' }).click()
+  await ana.page.getByRole('button', { name: 'Suelo', exact: true }).click()
+  await ana.page.getByRole('button', { name: 'Damero' }).click()
+  await ana.page.getByRole('button', { name: 'Sala', exact: true }).click()
+  await ana.page.getByRole('button', { name: 'Abrir a visitas' }).click()
+  await ana.page.getByRole('region', { name: 'Decorar' }).getByRole('button', { name: 'LISTO' }).click()
+  await expect(ana.page.locator('.hd-room')).toHaveAttribute('data-status', 'online')
+
+  await beto.page.getByRole('button', { name: 'Mapa', exact: true }).click()
+  await beto.page.getByRole('button', { name: /Ana Llama y pasa/ }).click()
+  await arrived(beto.page, 'casa', 'online')
+  await expect(beto.page.getByText('Casa de Ana')).toBeVisible()
+  await expect.poll(() => casa(beto.page)).toEqual(await casa(ana.page))
+  await expect(beto.page.getByRole('button', { name: 'Decorar' })).toHaveCount(0)
+  // The room and the coins are still there after reloading.
+  const mine = await casa(ana.page)
+  await ana.page.reload()
+  await ana.page.getByRole('button', { name: 'Mi habitación' }).click()
+  await ana.page.getByRole('button', { name: 'ENTRAR AL HOTEL' }).click()
+  await arrived(ana.page, 'casa')
+  expect(await casa(ana.page)).toEqual(mine)
+  // Whoever lived there left: the visit goes back to the lobby.
+  await arrived(beto.page, 'vestibulo')
+  expect([...ana.errors, ...beto.errors]).toEqual([])
+  await ana.context.close(); await beto.context.close()
+})
+
+test('jobs pay: a waiter serves what each table asks for and a porter carries bags without the map', async ({ browser }, info) => {
+  test.setTimeout(110_000)
+  const { page, context, errors } = await enter(browser, info, null, 'Ana', { room: 'cafeteria' })
+  const coins = async () => Number((await page.locator('.hd-purse').textContent())!.trim())
+  await page.locator('.hd-play').click()
+  await page.getByRole('button', { name: 'Empezar', exact: true }).click()
+  for (let k = 1; k <= 2; k++) {
+    await expect.poll(() => page.evaluate(() => (window as any).__hotel.clients.length), { timeout: 12_000 }).toBeGreaterThan(0)
+    const c = await page.evaluate(() => { const w = (window as any).__hotel, c = [...w.clients].sort((a: any, b: any) => b.wait - a.wait)[0]; w.go({ x: 46 + c.want, y: 61 }, 'tap', c.want); return c })
+    await expect.poll(() => page.evaluate(() => (window as any).__hotel.self.drink), { timeout: 8_000 }).toBe(c.want + 1)
+    await page.evaluate(seat => { const w = (window as any).__hotel; w.go(w.beside(w.people.get(`cliente:${seat}`)), 'client', seat) }, c.seat)
+    await expect(page.locator('.hd-shift')).toContainText(`${k} servidos`, { timeout: 8_000 })
+  }
+  const before = await coins()
+  await page.locator('.hd-shift').getByRole('button').click()
+  await expect.poll(coins).toBeGreaterThanOrEqual(before + 6)
+
+  await travel(page, 'vestibulo'); await arrived(page, 'vestibulo')
+  await page.getByRole('button', { name: /^Trabajos/ }).click()
+  await page.locator('.hd-job', { hasText: 'Botones' }).getByRole('button', { name: 'Empezar' }).click()
+  await expect(page.locator('.hd-shift')).toContainText('Maleta para:')
+  await page.getByRole('button', { name: 'Mapa', exact: true }).click()
+  await expect(page.locator('.hd-sheet [data-room=club]')).toBeDisabled()
+  expect(errors).toEqual([])
+  await context.close()
+})
+
+test('the cinema: popcorn, a seat and the same film for everyone', async ({ browser }, info) => {
+  const { ana, beto } = await pair(browser, info, 'cine')
+  await ana.page.evaluate(() => (window as any).__hotel.go({ x: 2, y: 70 }, 'drink', 2))
+  await expect.poll(() => beto.page.evaluate(() => ([...(window as any).__hotel.people.values()] as any[]).find(p => p.name === 'Ana').drink), { timeout: 10_000 }).toBe(5)
+  const seat = await ana.page.evaluate(() => { const w = (window as any).__hotel; for (let y = 58; y < 73; y++) for (let x = 0; x < 16; x++) if (w.scene.seatDir(x, y) && w.scene.grid[y * 72 + x]) { w.walk(x, y); return [x, y] } })
+  await expect.poll(() => beto.page.evaluate(() => { const p = ([...(window as any).__hotel.people.values()] as any[]).find(p => p.name === 'Ana'); return [p.x, p.y] }), { timeout: 12_000 }).toEqual(seat)
   expect([...ana.errors, ...beto.errors]).toEqual([])
   await ana.context.close(); await beto.context.close()
 })

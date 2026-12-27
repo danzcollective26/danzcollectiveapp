@@ -1,0 +1,36 @@
+/** Los trabajos del hotel. Son turnos cortos: siempre hay algo que hacer con las manos. */
+import { hops, PUBLIC_ROOMS, type RoomId } from "./salas.ts"
+
+export type Job = "camarero" | "botones" | "limpieza"
+export type Shift = { job: Job; left: number; done: number; miss: number; pay: number; /** Botones: a dónde va la maleta. */ to?: RoomId }
+export const JOBS: Record<Job, { name: string; where: RoomId[]; line: string; how: string; time: number }> = {
+  camarero: { name: "Barra de la cafetería", where: ["cafeteria"], line: "Sirve a cada mesa lo que pide", how: "Mira qué piden, coge ese vaso en la barra y toca a quien lo espera.", time: 75 },
+  botones: { name: "Botones", where: ["vestibulo"], line: "Lleva maletas a otras plantas", how: "Lleva la maleta a la sala del cartel antes de que se acabe el tiempo. Sin mapa: puertas, ascensor, barras y tubos.", time: 0 },
+  limpieza: { name: "Limpieza", where: ["feria", "playa"], line: "Recoge lo que ha dejado la gente", how: "Pasa por encima de cada cosa tirada. Son doce.", time: 60 },
+}
+export const LITTER = 12
+export const BAGS = 3
+const others = (from: RoomId) => PUBLIC_ROOMS.filter((r) => r.id !== from && r.id !== "vestibulo" && hops(from, r.id) >= 1)
+/** Destino de la maleta y segundos para llegar. */
+export function nextBag(from: RoomId, rnd: () => number): { to: RoomId; time: number } {
+  const list = others(from), to = list[Math.floor(rnd() * list.length)]!.id
+  return { to, time: 26 + 13 * hops(from, to) }
+}
+export function startShift(job: Job, from: RoomId, rnd = Math.random): Shift {
+  const s: Shift = { job, left: JOBS[job].time, done: 0, miss: 0, pay: 0 }
+  if (job === "botones") { const b = nextBag(from, rnd); s.left = b.time; s.to = b.to }
+  return s
+}
+/** Encargo cumplido: suma su paga. Con las maletas, además, sale la siguiente. */
+export function serveOne(s: Shift, at: RoomId, rnd = Math.random): Shift {
+  const done = s.done + 1
+  if (s.job === "botones") {
+    const next = nextBag(at, rnd), pay = s.pay + 9
+    return done >= BAGS ? { ...s, done, pay: pay + 8, left: 0, to: undefined } : { ...s, done, pay, left: next.time, to: next.to }
+  }
+  if (s.job === "limpieza") return { ...s, done, pay: s.pay + 1 + (done === LITTER ? 8 : 0), left: done === LITTER ? 0 : s.left }
+  return { ...s, done, pay: s.pay + 3 }
+}
+/** Cada cliente: qué quiere (0 a 3) y cuánta paciencia le queda. */
+export type Client = { seat: number; want: number; wait: number }
+export const PATIENCE = 24

@@ -4,7 +4,9 @@ import { TEE_COLORS, type Accessory, type AvatarSpec } from "../idle/studio/avat
 import { PITCH, type Ball } from "./balon.ts"
 import { KART, KART_GOAL } from "./parque.ts"
 import { CHAIRS, KINDS, MAX_ROUND, MAX_SEATS, PATO_LEN, type Kind, type Partida, type Phase } from "./partida.ts"
+import { parseCasa, packCasa, type Casa, type Wired } from "./casa.ts"
 import { COLS, ROWS } from "./plano.ts"
+import { PORTALS, ROOMS, type RoomId } from "./salas.ts"
 import { RIDES } from "./toboganes.ts"
 
 /** piel, pelo, corte, camiseta, género, pantalón, accesorio */
@@ -55,11 +57,14 @@ export function cleanChat(v: unknown): string {
 
 export const PHRASES = ["¡Buenas!", "¿Jugamos?", "¡Temazo!", "Me lo he ganado", "¡Al agua!", "Voy a la barra", "Eso era mío", "¡Otra!", "Jajaja", "Me piro"]
 export const EMOTES = ["👋", "❤️", "😂", "🔥", "👏", "😴", "🦆", "🦈", "⚽", "👑", "😱", "🍹", "🏁", "💣", "🎨", "🎡"]
+/** Los cuatro primeros los sirve cualquier barra; los de la cafetería son los que se llevan a las mesas. */
 export const DRINKS = [
-  { name: "limonada", color: "#ffe066" }, { name: "cola con hielo", color: "#7a3b22" },
-  { name: "agua con gas", color: "#a9e4ff" }, { name: "zumo de neón", color: "#d9ff6b" },
+  { name: "Una limonada", color: "#ffe066" }, { name: "Una cola con hielo", color: "#7a3b22" },
+  { name: "Un agua con gas", color: "#a9e4ff" }, { name: "Un zumo de neón", color: "#d9ff6b" },
+  { name: "Palomitas", color: "#fff2c2" },
 ]
 
+export type { Casa }
 export type Spot = { id: string; x: number; y: number; dance: boolean; drink: number; busy: boolean }
 export type Score = [number, number]
 export type Wire =
@@ -70,13 +75,18 @@ export type Wire =
   | { t: "say"; m: string }
   | { t: "ph"; i: number }
   | { t: "em"; i: number }
-  | { t: "in"; k: Kind } | { t: "off" } | { t: "go" }
+  | { t: "in"; k: Kind; b: boolean } | { t: "off" } | { t: "go" }
   /** Tobogán o trampolín. */
   | { t: "ride"; r: number }
   /** El Pato y los karts: aprieta o suelta, por dónde va y a qué velocidad. */
   | { t: "run"; on: boolean; p: number; v: number }
   /** Fuegos artificiales. */
   | { t: "fx" }
+  /** Se va por una conexión de la sala, o acaba de llegar por ella. */
+  | { t: "dep"; p: number }
+  | { t: "arr"; p: number }
+  /** La habitación, enviada por quien vive en ella. */
+  | { t: "casa"; c: Wired }
   | { t: "meta" }
   | { t: "back"; id: string }
   | { t: "botrun"; id: string; on: boolean; p: number }
@@ -94,7 +104,7 @@ const isId = (v: unknown): v is string => typeof v === "string" && /^[\w:-]{3,48
 const PHASES: Phase[] = ["idle", "lobby", "ready", "music", "stop", "out", "win"]
 
 export function parsePartida(v: unknown): Partida | null {
-  if (!isObj(v) || !PHASES.includes(v.phase as Phase) || !real(v.t, 60_000) || !real(v.ends, 60_000) || !int(v.round, MAX_ROUND + 1) || !KINDS.includes(v.kind as Kind) || !int(v.seed, 1e9)) return null
+  if (!isObj(v) || !PHASES.includes(v.phase as Phase) || !real(v.t, 90_100) || !real(v.ends, 90_000) || !int(v.round, MAX_ROUND + 1) || !KINDS.includes(v.kind as Kind) || !int(v.seed, 1e9) || typeof v.bots !== "boolean") return null
   if (!(v.champ === null || isId(v.champ)) || !Array.isArray(v.chairs) || v.chairs.length > CHAIRS || !v.chairs.every((c) => int(c, CHAIRS))) return null
   if (!Array.isArray(v.seats) || v.seats.length > MAX_SEATS) return null
   const seats: Partida["seats"] = []
@@ -102,7 +112,7 @@ export function parsePartida(v: unknown): Partida | null {
     if (!isObj(p) || !isId(p.id) || typeof p.alive !== "boolean" || typeof p.bot !== "boolean" || !(p.chair === null || int(p.chair, CHAIRS))) return null
     seats.push({ id: p.id, name: cleanName(p.name) || "Alguien", bot: p.bot, alive: p.alive, chair: p.chair as number | null })
   }
-  return { kind: v.kind as Kind, seed: v.seed, phase: v.phase as Phase, t: v.t, ends: v.ends, round: v.round, chairs: v.chairs.slice(), seats, champ: v.champ as string | null }
+  return { kind: v.kind as Kind, seed: v.seed, phase: v.phase as Phase, t: v.t, ends: v.ends, round: v.round, chairs: v.chairs.slice(), seats, champ: v.champ as string | null, bots: v.bots }
 }
 
 const speed = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 12
@@ -118,7 +128,9 @@ export function parseWire(v: unknown): Wire | null {
   if (!isObj(v)) return null
   switch (v.t) {
     case "hola": case "off": case "go": case "meta": case "fx": return { t: v.t }
-    case "in": return KINDS.includes(v.k as Kind) ? { t: "in", k: v.k as Kind } : null
+    case "in": return KINDS.includes(v.k as Kind) && typeof v.b === "boolean" ? { t: "in", k: v.k as Kind, b: v.b } : null
+    case "dep": case "arr": return int(v.p, PORTALS.length) ? { t: v.t, p: v.p } : null
+    case "casa": { const c = parseCasa(v.c); return c ? { t: "casa", c: packCasa(c) } : null }
     case "ride": return int(v.r, RIDES.length) ? { t: "ride", r: v.r } : null
     case "run": return typeof v.on === "boolean" && real(v.p, Math.max(PATO_LEN, KART_GOAL)) && real(v.v, KART.top) ? { t: "run", on: v.on, p: v.p, v: v.v } : null
     case "botrun": return isId(v.id) && typeof v.on === "boolean" && real(v.p, PATO_LEN) ? { t: "botrun", id: v.id, on: v.on, p: v.p } : null
@@ -147,11 +159,20 @@ export function parseWire(v: unknown): Wire | null {
 /** Ficha de cada persona en la lista de presentes. */
 export type Member = { id: string; name: string; look: Look; at: number; away: boolean; guest: boolean }
 export function parseMember(id: string, v: unknown): Member | null {
-  if (!isId(id) || id.startsWith("casa:") || !isObj(v)) return null
+  if (!isId(id) || /^(casa|bot|cliente):/.test(id) || !isObj(v)) return null
   const look = parseLook(v.l)
   const name = cleanName(v.n)
   if (!look || !name || typeof v.at !== "number" || !Number.isFinite(v.at)) return null
   return { id, name, look, at: v.at, away: v.v === true, guest: v.g !== false }
+}
+
+/** Quién hay en el hotel y dónde: sale de la lista general. */
+export type Abroad = { id: string; name: string; room: RoomId; open: boolean; kind: Kind | null }
+export function parseAbroad(id: string, v: unknown): Abroad | null {
+  if (!isId(id) || /^(casa|bot|cliente):/.test(id) || !isObj(v)) return null
+  const name = cleanName(v.n)
+  if (!name || !ROOMS.some((r) => r.id === v.r)) return null
+  return { id, name, room: v.r as RoomId, open: v.o === true, kind: KINDS.includes(v.k as Kind) ? (v.k as Kind) : null }
 }
 
 /** La anfitriona es quien lleva más tiempo con la sala a la vista. */

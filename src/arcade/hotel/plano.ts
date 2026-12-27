@@ -4,7 +4,7 @@ import { HALF_H, HALF_W, iso, type Pt } from "../idle/studio/pixel.ts"
 export type XY = { x: number; y: number }
 export type Rect = XY & { w: number; d: number }
 export const COLS = 72
-export const ROWS = 56
+export const ROWS = 90
 export const WALL_H = 84
 const MARGIN = 24
 export const WORLD_W = (COLS + ROWS) * HALF_W + MARGIN * 2

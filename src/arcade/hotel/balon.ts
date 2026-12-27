@@ -4,7 +4,6 @@ import type { Rect } from "./plano.ts"
 export type Ball = { x: number; y: number; vx: number; vy: number }
 export const PITCH: Rect = { x: 30, y: 7, w: 14, d: 8 }
 export const MOUTH = { from: PITCH.y + 2, to: PITCH.y + 6 }
-export const GOALS_TO_WIN = 5
 const R = 0.28
 export const centre = (): Ball => ({ x: PITCH.x + PITCH.w / 2, y: PITCH.y + PITCH.d / 2, vx: 0, vy: 0 })
 
@@ -26,6 +25,12 @@ export function rollBall(b: Ball, dt: number): 0 | 1 | null {
   }
   if (Math.hypot(b.vx, b.vy) < 0.12) b.vx = b.vy = 0
   return null
+}
+
+/** Chut a puerta: a cada equipo le toca una portería (0 la de la derecha). */
+export function shootAt(b: Ball, side: 0 | 1, wobble = 0): Ball {
+  const dx = (side === 0 ? PITCH.x + PITCH.w + 0.6 : PITCH.x - 0.6) - b.x, dy = (MOUTH.from + MOUTH.to) / 2 + wobble - b.y, n = Math.hypot(dx, dy) || 1
+  return { x: b.x, y: b.y, vx: (dx / n) * 11.5, vy: (dy / n) * 11.5 }
 }
 
 /** Patada de quien pasa: sale hacia donde apunta el pie. px,py es el centro de la persona. */

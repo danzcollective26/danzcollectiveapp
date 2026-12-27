@@ -1812,3 +1812,10 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Implementado**: mapa de 72 × 56 baldosas; noria, tiovivo, montaña rusa, laberinto, castillo hinchable, tirolina, cañón, playa y fuegos artificiales; tres juegos de grupo nuevos (Karts, La Bomba y Pintura, siete en total); cinco personas de la casa que pasean y foto de la sala.
 - **Probado**: `tests/hotel.test.ts` y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio (dos navegadores con Realtime simulado).
 - **Pendiente**: Supabase real entre dos móviles, fluidez en móvil físico, sonido de oído, nombre, portada y publicación.
+
+### HD04 — HOTEL DANZ por salas, con habitación propia y trabajos, 27/12/2026
+
+- **Pedido**: salas diferentes sin ver las contiguas, juegos de verdad con quien coincida (el partido de fútbol incluido), modo de prueba con bots avisado, toboganes y barras de bomberos entre plantas, cine con asientos, habitación propia que se decora con objetos comprados o ganados, y trabajos.
+- **Implementado**: 14 salas, cada una con su canal; puertas, ascensor, dos barras, dos tubos y una trampilla; ocho juegos de grupo; aviso al hotel cuando alguien busca gente; bots solo a petición; cine con tres cortos; habitación con 49 objetos, tienda, visitas; tres trabajos; desafíos diarios y permanentes.
+- **Probado**: `tests/hotel.test.ts` y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio (dos navegadores con Realtime simulado).
+- **Pendiente**: Supabase real entre dos móviles, fluidez en móvil físico, sonido de oído, equilibrio de precios, guardar la habitación en la cuenta (migración), moderación del chat, nombre, portada y publicación.

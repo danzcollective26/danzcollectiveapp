@@ -1,24 +1,26 @@
 /**
- * Los juegos de grupo de la sala. Reglas puras, sin red ni dibujo.
- * Hay una partida a la vez; solo la persona anfitriona avanza el reloj y el resto recibe la foto.
+ * Los juegos de grupo. Reglas puras, sin red ni dibujo.
+ * Cada sala tiene los suyos y hay una partida a la vez; solo la persona anfitriona avanza el reloj y el resto recibe la foto.
  *
  * Fases: en cada juego "music" es el rato tranquilo y "stop" el momento de actuar.
  */
 import { inside, type Rect, type XY } from "./plano.ts"
 
-export type Kind = "silla" | "colores" | "tiburon" | "pato" | "karts" | "bomba" | "pintura"
-export const KINDS: Kind[] = ["silla", "colores", "tiburon", "pato", "karts", "bomba", "pintura"]
+export type Kind = "silla" | "colores" | "tiburon" | "pato" | "karts" | "bomba" | "pintura" | "futbol"
+export const KINDS: Kind[] = ["silla", "colores", "tiburon", "pato", "karts", "bomba", "pintura", "futbol"]
 export type Phase = "idle" | "lobby" | "ready" | "music" | "stop" | "out" | "win"
 export type Seat = { id: string; name: string; bot: boolean; alive: boolean; chair: number | null }
-export type Partida = { kind: Kind; seed: number; phase: Phase; t: number; round: number; chairs: number[]; seats: Seat[]; champ: string | null; ends: number }
+export type Partida = { kind: Kind; seed: number; phase: Phase; t: number; round: number; chairs: number[]; seats: Seat[]; champ: string | null; ends: number; /** Partida de prueba: se completa con bots y se avisa. */ bots: boolean }
 type Bot = { id: string; name: string }
 /** Lo que el reloj necesita saber de la sala. */
 export type Mundo = { rnd: () => number; house?: Bot[]; tile?: (id: string) => XY | null; progress?: (id: string) => number }
 
 export const MAX_SEATS = 8
+/** Con bots se completa hasta cuatro; sin ellos hacen falta dos personas. */
 export const MIN_SEATS = 4
+export const MIN_PEOPLE = 2
 export const MAX_ROUND = 40
-export const TIMES = { lobby: 14_000, ready: 3_200, stop: 6_000, out: 2_600, win: 5_000 }
+export const TIMES = { lobby: 30_000, probe: 9_000, ready: 3_200, stop: 6_000, out: 2_600, win: 5_000 }
 
 // ---------- dónde se juega ----------
 export const ARENA: Record<Kind, Rect> = {
@@ -29,6 +31,7 @@ export const ARENA: Record<Kind, Rect> = {
   karts: { x: 47, y: 15, w: 24, d: 21 },
   bomba: { x: 60, y: 3, w: 9, d: 9 },
   pintura: { x: 47, y: 3, w: 10, d: 10 },
+  futbol: { x: 30, y: 7, w: 14, d: 8 },
 }
 /** Orden en que se ponen las sillas: repartidas, para que ningún lado salga ganando. */
 export const CHAIR_ORDER = [1, 6, 3, 4, 0, 7, 2, 5]
@@ -54,17 +57,19 @@ export function spotOf(s: Partida, id: string): XY | null {
   if (s.kind === "pato") return { x: a.x + i, y: PATO.start }
   if (s.kind === "karts") return { x: 57 - Math.floor(i / 4), y: 17 + (i % 4) }
   if (s.kind === "pintura") return [{ x: 0, y: 0 }, { x: 9, y: 9 }, { x: 9, y: 0 }, { x: 0, y: 9 }, { x: 4, y: 0 }, { x: 5, y: 9 }, { x: 0, y: 5 }, { x: 9, y: 4 }].map((q) => ({ x: a.x + q.x, y: a.y + q.y }))[i]!
+  // cada equipo en su campo, mirando a la portería contraria
+  if (s.kind === "futbol") { const k = Math.floor(i / 2), left = i % 2 === 0; return { x: left ? a.x + 4 - (k % 2) * 2 : a.x + a.w - 5 + (k % 2) * 2, y: a.y + 1 + k * 2 - (k > 1 ? 1 : 0) } }
   return { x: a.x + 1 + (i % 4) * 2, y: a.y + 2 + Math.floor(i / 4) * 3 }
 }
 
 // ---------- lista y arranque ----------
-export const createPartida = (champ: string | null = null): Partida => ({ kind: "silla", seed: 0, phase: "idle", t: 0, round: 0, chairs: [], seats: [], champ, ends: 0 })
+export const createPartida = (champ: string | null = null): Partida => ({ kind: "silla", seed: 0, phase: "idle", t: 0, round: 0, chairs: [], seats: [], champ, ends: 0, bots: false })
 const go = (s: Partida, phase: Phase, ends: number, more: Partial<Partida> = {}): Partida => ({ ...s, phase, t: 0, ends, ...more })
 export const alive = (s: Partida) => s.seats.filter((p) => p.alive)
 export const running = (s: Partida) => s.phase !== "idle" && s.phase !== "lobby"
 
-export function openPartida(s: Partida, kind: Kind = "silla", seed = 0): Partida {
-  return s.phase === "idle" ? go(s, "lobby", TIMES.lobby, { kind, seed, round: 0, chairs: [], seats: [] }) : s
+export function openPartida(s: Partida, kind: Kind = "silla", seed = 0, bots = false): Partida {
+  return s.phase === "idle" ? go(s, "lobby", bots ? TIMES.probe : TIMES.lobby, { kind, seed, bots, round: 0, chairs: [], seats: [] }) : s
 }
 
 export function joinPartida(s: Partida, id: string, name: string, bot = false): Partida {
@@ -75,17 +80,19 @@ export function joinPartida(s: Partida, id: string, name: string, bot = false): 
 /** Alguien se va (o se le corta): deja de contar y suelta la silla. */
 export function leavePartida(s: Partida, id: string): Partida {
   if (s.phase === "idle" || !s.seats.some((p) => p.id === id)) return s
-  if (s.phase === "lobby") return { ...s, seats: s.seats.filter((p) => p.id !== id) }
+  if (s.phase === "lobby") { const seats = s.seats.filter((p) => p.id !== id); return seats.some((p) => !p.bot) ? { ...s, seats } : createPartida(s.champ) }
   return { ...s, seats: s.seats.map((p) => (p.id === id ? { ...p, alive: false, chair: null } : p)) }
 }
 
-/** Cierra la lista: completa con gente de la casa y coloca la primera ronda. */
+export const people = (s: Partida) => s.seats.filter((p) => !p.bot).length
+export const canStart = (s: Partida) => s.phase === "lobby" && people(s) >= (s.bots ? 1 : MIN_PEOPLE)
+/** Cierra la lista y coloca la primera ronda. Los bots solo entran si la partida es de prueba. */
 export function startPartida(s: Partida, house: Bot[]): Partida {
   if (s.phase !== "lobby") return s
-  if (!s.seats.some((p) => !p.bot)) return createPartida(s.champ)
+  if (!canStart(s)) return createPartida(s.champ)
   let next = s
-  for (const bot of house) if (next.seats.length < MIN_SEATS) next = joinPartida(next, bot.id, bot.name, true)
-  return s.kind === "silla" ? nextChairs(next) : go(next, "ready", TIMES.ready, { round: 1 })
+  if (s.bots) for (const bot of house) if (next.seats.length < MIN_SEATS) next = joinPartida(next, bot.id, bot.name, true)
+  return s.kind === "silla" ? nextChairs(next) : go(next, "ready", TIMES.ready, { round: 1, chairs: s.kind === "futbol" ? [0, 0] : [] })
 }
 
 // ---------- la silla ----------
@@ -178,6 +185,24 @@ export const PAINT_TIME = 30_000
 /** Llega a la meta: El Pato y los karts. */
 export const raceWin = (s: Partida, id: string): Partida => ((s.kind === "pato" || s.kind === "karts") && running(s) && s.phase !== "win" && s.seats.some((p) => p.id === id && p.alive) ? go(s, "win", TIMES.win, { champ: id }) : s)
 
+// ---------- fútbol ----------
+export const MATCH_TIME = 90_000
+export const GOALS = 5
+/** Los pares atacan hacia un lado y los impares hacia el otro. chairs guarda el marcador. */
+export const teamOf = (s: Partida, id: string): 0 | 1 | null => { const i = s.seats.findIndex((p) => p.id === id); return i < 0 ? null : ((i % 2) as 0 | 1) }
+/** Equipo que va ganando; null si hay empate. */
+export const leading = (s: Partida): 0 | 1 | null => { const [a = 0, b = 0] = s.chairs; return a === b ? null : a > b ? 0 : 1 }
+const finish = (s: Partida, side = leading(s)): Partida => go(s, "win", TIMES.win, { champ: side === null ? null : (s.seats.find((p, i) => i % 2 === side && p.alive && !p.bot) ?? s.seats.find((p, i) => i % 2 === side && p.alive))?.id ?? null })
+export function goalFor(s: Partida, side: 0 | 1): Partida {
+  if (s.kind !== "futbol" || s.phase !== "music") return s
+  const chairs = [...s.chairs]; chairs[side] = Math.min(GOALS, (chairs[side] ?? 0) + 1)
+  const next = { ...s, chairs }
+  return chairs[side]! >= GOALS ? finish(next, side) : next
+}
+/** ¿Ha ganado esta persona? En el fútbol gana el equipo entero. */
+export const wonBy = (s: Partida, id: string) => s.phase === "win" && (s.kind === "futbol" ? teamOf(s, id) !== null && teamOf(s, id) === leadOf(s) : s.champ === id)
+const leadOf = (s: Partida) => (s.champ ? teamOf(s, s.champ) : null)
+
 // ---------- reloj ----------
 export function tickPartida(s: Partida, dt: number, m: Mundo): Partida {
   if (s.phase === "idle") return s
@@ -187,7 +212,11 @@ export function tickPartida(s: Partida, dt: number, m: Mundo): Partida {
     if (!left.length) return createPartida(s.champ)
     // si solo queda la casa, no se hace esperar a nadie: se corona a quien siga
     const onlyHouse = !left.some((p) => !p.bot)
-    if (left.length === 1 || onlyHouse) if (s.phase !== "out" || due) return go(s, "win", TIMES.win, { champ: left[Math.floor(rnd() * left.length)]!.id })
+    if (s.kind === "futbol") {
+      // un equipo se ha quedado sin nadie: gana el otro
+      const on = [0, 1].map((k) => s.seats.some((p, i) => p.alive && i % 2 === k))
+      if (onlyHouse || !on[0] || !on[1]) return finish(s, onlyHouse ? undefined : on[0] ? 0 : 1)
+    } else if (left.length === 1 || onlyHouse) if (s.phase !== "out" || due) return go(s, "win", TIMES.win, { champ: left[Math.floor(rnd() * left.length)]!.id })
   }
   // quien llevaba la bomba se ha ido: pasa a otra persona
   if (s.kind === "bomba" && s.phase === "music" && !holderOf(s)?.alive) return lightBomb(s, rnd, s.round)
@@ -196,6 +225,7 @@ export function tickPartida(s: Partida, dt: number, m: Mundo): Partida {
   if (s.phase === "win") return createPartida(s.champ)
   const best = () => alive(s).map((p) => ({ id: p.id, v: (m.progress?.(p.id) ?? 0) + rnd() * 0.01 })).sort((a, b) => b.v - a.v)[0]!.id
   if (s.round >= MAX_ROUND - 1) return go(s, "win", TIMES.win, { champ: best() })
+  if (s.kind === "futbol") return s.phase === "ready" ? go(s, "music", MATCH_TIME) : finish(s)
   if (s.kind === "karts" || s.kind === "pintura") return s.phase === "ready" ? go(s, "music", s.kind === "karts" ? 59_000 : PAINT_TIME) : go(s, "win", TIMES.win, { champ: best() })
   if (s.kind === "bomba") {
     if (s.phase === "ready") return lightBomb(s, rnd, s.round)

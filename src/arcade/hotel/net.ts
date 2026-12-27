@@ -3,13 +3,15 @@
  * base de datos: ni mensajes, ni posiciones, ni nombres. Al salir, desaparece todo.
  */
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js"
-import { hostOf, parseMember, parseWire, Throttle, type Look, type Member, type Wire } from "./wire.ts"
+import type { Kind } from "./partida.ts"
+import type { RoomId } from "./salas.ts"
+import { hostOf, parseAbroad, parseMember, parseWire, Throttle, type Abroad, type Look, type Member, type Wire } from "./wire.ts"
 
 /** Gente por copia de la sala. El plan gratuito reparte 100 mensajes por segundo entre todos. */
 export const ROOM_MAX = 12
 export const ROOM_COPIES = 5
 /** Se cambia al cambiar los mensajes: dos versiones distintas de la app no se mezclan. */
-const TOPIC = "hotel-danz:3"
+const TOPIC = "hotel-danz:4"
 
 const MOVE_MS = 300
 
@@ -32,8 +34,11 @@ export class HotelNet {
   private readonly client: SupabaseClient
   private me: Me
   private readonly on: NetEvents
+  private readonly place: string
 
-  constructor(client: SupabaseClient, me: Me, on: NetEvents) {
+  /** place: la sala, o la habitación de alguien. */
+  constructor(client: SupabaseClient, place: string, me: Me, on: NetEvents) {
+    this.place = place
     this.client = client
     this.me = me
     this.on = on
@@ -42,7 +47,7 @@ export class HotelNet {
   connect(room = 1) {
     this.room = room
     this.on.onStatus("connecting", room)
-    const channel = this.client.channel(`${TOPIC}:${room}`, { config: { broadcast: { self: false, ack: false }, presence: { key: this.me.id } } })
+    const channel = this.client.channel(`${TOPIC}:${this.place}:${room}`, { config: { broadcast: { self: false, ack: false }, presence: { key: this.me.id } } })
     this.channel = channel
     channel
       .on("presence", { event: "sync" }, () => { if (this.channel === channel) this.sync(channel) })
@@ -147,4 +152,37 @@ export class HotelNet {
     if (this.late) window.clearTimeout(this.late.timer)
     this.leaveChannel()
   }
+}
+
+/** La recepción: quién está en cada sala y quién busca gente para jugar. Solo presencia, sin mensajes. */
+export type Here = { name: string; room: RoomId; open: boolean; kind: Kind | null }
+export class HotelDesk {
+  private channel: RealtimeChannel | null
+  private ready = false
+  private here: Here
+  private timer = 0
+  private readonly client: SupabaseClient
+  constructor(client: SupabaseClient, id: string, here: Here, onList: (list: Abroad[]) => void) {
+    this.client = client
+    this.here = here
+    const channel = this.channel = client.channel(`${TOPIC}:todos`, { config: { presence: { key: id } } })
+    channel.on("presence", { event: "sync" }, () => {
+      if (this.channel !== channel) return
+      const list: Abroad[] = []
+      for (const [who, metas] of Object.entries(channel.presenceState<Record<string, unknown>>())) { const p = parseAbroad(who, metas.at(-1)); if (p) list.push(p) }
+      onList(list)
+    }).subscribe((status) => {
+      this.ready = status === "SUBSCRIBED"
+      if (this.ready) this.track(); else if (this.channel === channel) onList([])
+    })
+  }
+  private track() { const { name, room, open, kind } = this.here; if (this.ready) void this.channel?.track({ n: name, r: room, o: open, k: kind }) }
+  /** Cruzar varias salas seguidas cuenta como un solo aviso. */
+  update(here: Here) {
+    if (JSON.stringify(here) === JSON.stringify(this.here)) return
+    this.here = here
+    window.clearTimeout(this.timer)
+    this.timer = window.setTimeout(() => this.track(), 500)
+  }
+  close() { window.clearTimeout(this.timer); const c = this.channel; this.channel = null; if (c) void this.client.removeChannel(c) }
 }

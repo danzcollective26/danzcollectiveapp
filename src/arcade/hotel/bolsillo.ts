@@ -1,0 +1,131 @@
+/** El bolsillo: fichas, inventario, desafíos y habitación. Se guarda solo en este dispositivo. */
+import { CATALOG, firstCasa, FLOORS, MAX_ITEMS, objIndex, packCasa, PAPERS, parseCasa, SIZE_PRICE, SIZES, type Casa, type Placed } from "./casa.ts"
+import type { Kind } from "./partida.ts"
+import { PUBLIC_ROOMS, type RoomId, type Way } from "./salas.ts"
+import { RIDES } from "./toboganes.ts"
+
+export type Event =
+  | { e: "game"; kind: Kind; won: boolean; bots: boolean }
+  | { e: "room"; id: RoomId } | { e: "way"; way: Way } | { e: "ride"; r: number } | { e: "job"; pay: number }
+  | { e: "film" } | { e: "maze" } | { e: "drink" } | { e: "visit" } | { e: "guest" } | { e: "place" } | { e: "serve" } | { e: "bag" } | { e: "clean" }
+export type Challenge = { id: string; name: string; goal: number; coins: number; prize?: string; /** Un texto cuenta cosas distintas; un número suma. */ hit: (e: Event) => string | number }
+const n = (ok: boolean) => (ok ? 1 : 0)
+
+/** Los de siempre. Los seis primeros dan un objeto que no está en la tienda. */
+export const FOREVER: Challenge[] = [
+  { id: "salas", name: "Pisa todas las salas", goal: PUBLIC_ROOMS.length, coins: 40, prize: "hoguera", hit: (e) => (e.e === "room" && e.id !== "casa" ? e.id : 0) },
+  { id: "atracciones", name: "Usa todas las atracciones y toboganes", goal: RIDES.length, coins: 40, prize: "flotador", hit: (e) => (e.e === "ride" ? `r${e.r}` : 0) },
+  { id: "pato", name: "Gana a El Pato", goal: 1, coins: 30, prize: "patito", hit: (e) => n(e.e === "game" && e.kind === "pato" && e.won) },
+  { id: "coronas", name: "Gana 10 partidas", goal: 10, coins: 60, prize: "corona", hit: (e) => n(e.e === "game" && e.won) },
+  { id: "juntos", name: "Juega 10 partidas con gente", goal: 10, coins: 80, prize: "trofeos", hit: (e) => n(e.e === "game" && !e.bots) },
+  { id: "turnos", name: "Completa 10 turnos de trabajo", goal: 10, coins: 60, prize: "canon", hit: (e) => n(e.e === "job" && e.pay > 0) },
+  { id: "todos", name: "Juega a los ocho juegos", goal: 8, coins: 60, hit: (e) => (e.e === "game" ? e.kind : 0) },
+  { id: "vias", name: "Baja por barra, tubo y trampilla", goal: 3, coins: 25, hit: (e) => (e.e === "way" && ["barra", "tubo", "trampilla"].includes(e.way) ? e.way : 0) },
+  { id: "laberinto", name: "Llega al centro del laberinto", goal: 1, coins: 25, hit: (e) => n(e.e === "maze") },
+  { id: "cine", name: "Ve tres cortos enteros en el cine", goal: 3, coins: 30, hit: (e) => n(e.e === "film") },
+  { id: "decorar", name: "Coloca 12 objetos en tu habitación", goal: 12, coins: 40, hit: (e) => n(e.e === "place") },
+  { id: "visitar", name: "Visita la habitación de alguien", goal: 1, coins: 30, hit: (e) => n(e.e === "visit") },
+  { id: "anfitrion", name: "Recibe tres visitas en tu habitación", goal: 3, coins: 40, hit: (e) => n(e.e === "guest") },
+  { id: "camarero", name: "Sirve 30 vasos en la cafetería", goal: 30, coins: 50, hit: (e) => n(e.e === "serve") },
+]
+/** Cada día salen tres, los mismos para todo el mundo. */
+export const DAILY: Challenge[] = [
+  { id: "d-juega", name: "Juega 2 partidas", goal: 2, coins: 20, hit: (e) => n(e.e === "game") },
+  { id: "d-gana", name: "Gana una partida", goal: 1, coins: 25, hit: (e) => n(e.e === "game" && e.won) },
+  { id: "d-salas", name: "Pasa por 5 salas", goal: 5, coins: 15, hit: (e) => (e.e === "room" ? e.id : 0) },
+  { id: "d-atracciones", name: "Súbete a 3 atracciones distintas", goal: 3, coins: 20, hit: (e) => (e.e === "ride" ? `r${e.r}` : 0) },
+  { id: "d-turno", name: "Haz un turno de trabajo", goal: 1, coins: 20, hit: (e) => n(e.e === "job" && e.pay > 0) },
+  { id: "d-barra", name: "Baja por una barra de bomberos", goal: 1, coins: 12, hit: (e) => n(e.e === "way" && e.way === "barra") },
+  { id: "d-corto", name: "Ve un corto entero en el cine", goal: 1, coins: 18, hit: (e) => n(e.e === "film") },
+  { id: "d-limpia", name: "Recoge 8 cosas tiradas", goal: 8, coins: 18, hit: (e) => n(e.e === "clean") },
+  { id: "d-maletas", name: "Entrega 2 maletas", goal: 2, coins: 20, hit: (e) => n(e.e === "bag") },
+  { id: "d-vasos", name: "Sirve 6 vasos en la cafetería", goal: 6, coins: 18, hit: (e) => n(e.e === "serve") },
+]
+export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+const mix = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return (h ^ (h >>> 15)) >>> 0 }
+export const todays = (day: string): Challenge[] => DAILY.map((c) => ({ c, h: mix(day + c.id) })).sort((a, b) => a.h - b.h).slice(0, 3).map((v) => v.c)
+/** Una cosa a mitad de precio cada día, solo en la tienda. */
+export const dealOf = (day: string) => { const list = CATALOG.map((o, i) => ({ o, i })).filter(({ o }) => o.price >= 30); return list[mix(`${day}oferta`) % list.length]!.i }
+
+export type Bolsillo = { v: 1; coins: number; inv: Record<string, number>; casa: Casa; floors: number[]; papers: number[]; day: string; bots: number; daily: Record<string, string[] | number>; ever: Record<string, string[] | number>; done: string[] }
+export const START = 150, GIFT = 40
+/** Partidas con bots que pagan al día: probar siempre se puede, vivir de ello no. */
+export const BOT_PAID = 6
+const FREE_FLOORS = FLOORS.flatMap((f, i) => (f[2] === 0 ? [i] : [])), FREE_PAPERS = PAPERS.flatMap((p, i) => (p[2] === 0 ? [i] : []))
+export const newBolsillo = (day = dayOf()): Bolsillo => ({ v: 1, coins: START, inv: { planta: 1, "cartel-rojo": 1 }, casa: firstCasa(), floors: FREE_FLOORS, papers: FREE_PAPERS, day, bots: 0, daily: {}, ever: {}, done: [] })
+export const countOf = (v: string[] | number | undefined) => (Array.isArray(v) ? v.length : v ?? 0)
+
+/** Día nuevo: regalo de bienvenida y desafíos a cero. */
+export function newDay(b: Bolsillo, day = dayOf()): { b: Bolsillo; gift: number } {
+  return b.day === day ? { b, gift: 0 } : { b: { ...b, day, bots: 0, daily: {}, coins: b.coins + GIFT }, gift: GIFT }
+}
+export function payFor(e: Event, bots: number): number {
+  if (e.e === "job") return e.pay
+  if (e.e !== "game") return 0
+  if (e.bots) return bots >= BOT_PAID ? 0 : e.won ? 8 : 4
+  return e.won ? 25 : 12
+}
+/** Aplica lo que ha pasado y devuelve lo que hay que celebrar. */
+export function happen(b: Bolsillo, e: Event): { b: Bolsillo; news: string[] } {
+  const news: string[] = [], pay = payFor(e, b.bots)
+  let next: Bolsillo = { ...b, coins: b.coins + pay, bots: b.bots + (e.e === "game" && e.bots ? 1 : 0) }
+  if (pay) news.push(`+${pay} fichas`)
+  const run = (list: Challenge[], where: "daily" | "ever") => {
+    for (const c of list) {
+      const id = where === "daily" ? `${next.day}:${c.id}` : c.id, hit = c.hit(e)
+      if (!hit || (where === "daily" ? countOf(next.daily[c.id]) >= c.goal : next.done.includes(id))) continue
+      const old = next[where][c.id]
+      const now = typeof hit === "string" ? (Array.isArray(old) ? (old.includes(hit) ? old : [...old, hit]) : [hit]) : countOf(old) + hit
+      next = { ...next, [where]: { ...next[where], [c.id]: now } }
+      if (countOf(now) < c.goal) continue
+      next = { ...next, coins: next.coins + c.coins, done: where === "ever" ? [...next.done, id] : next.done, inv: c.prize ? add(next.inv, c.prize, 1) : next.inv }
+      news.push(`${c.name}: +${c.coins} fichas${c.prize ? ` y ${CATALOG[objIndex(c.prize)]!.name}` : ""}`)
+    }
+  }
+  run(todays(b.day), "daily"); run(FOREVER, "ever")
+  return next.coins === b.coins && JSON.stringify(next) === JSON.stringify(b) ? { b, news } : { b: next, news }
+}
+const add = (inv: Record<string, number>, id: string, k: number) => { const out = { ...inv, [id]: Math.max(0, (inv[id] ?? 0) + k) }; if (!out[id]) delete out[id]; return out }
+
+// ---------- comprar y colocar ----------
+export const priceOf = (b: Bolsillo, i: number, deal: boolean) => (deal && dealOf(b.day) === i ? Math.ceil(CATALOG[i]!.price / 2) : CATALOG[i]!.price)
+export function buy(b: Bolsillo, i: number, deal = false): Bolsillo | null {
+  const o = CATALOG[i], price = o && priceOf(b, i, deal)
+  return !o || o.won || price! > b.coins ? null : { ...b, coins: b.coins - price!, inv: add(b.inv, o.id, 1) }
+}
+export function buyStyle(b: Bolsillo, what: "floors" | "papers", i: number): Bolsillo | null {
+  const price = (what === "floors" ? FLOORS : PAPERS)[i]?.[2]
+  if (price === undefined) return null
+  const own = b[what].includes(i)
+  if (!own && price > b.coins) return null
+  return { ...b, coins: b.coins - (own ? 0 : price), [what]: own ? b[what] : [...b[what], i], casa: { ...b.casa, [what === "floors" ? "floor" : "wall"]: i } }
+}
+export function grow(b: Bolsillo): Bolsillo | null {
+  const i = SIZES.indexOf(b.casa.size as 8) + 1, price = SIZE_PRICE[i]
+  return !price || price > b.coins ? null : { ...b, coins: b.coins - price, casa: { ...b.casa, size: SIZES[i]! } }
+}
+export function put(b: Bolsillo, p: Placed): Bolsillo | null {
+  const id = CATALOG[p.o]!.id
+  return !b.inv[id] || b.casa.items.length >= MAX_ITEMS ? null : { ...b, inv: add(b.inv, id, -1), casa: { ...b.casa, items: [...b.casa.items, p] } }
+}
+export function store(b: Bolsillo, at: number): Bolsillo {
+  const p = b.casa.items[at]
+  return p ? { ...b, inv: add(b.inv, CATALOG[p.o]!.id, 1), casa: { ...b.casa, items: b.casa.items.filter((_, i) => i !== at) } } : b
+}
+
+// ---------- guardar ----------
+const KEY = "danz-hotel-casa-v1"
+type Box = Pick<Storage, "getItem" | "setItem">
+const whole = (v: unknown, max: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max
+export function parseBolsillo(v: unknown): Bolsillo | null {
+  if (typeof v !== "object" || v === null) return null
+  const q = v as Record<string, unknown>, casa = parseCasa(q.casa)
+  if (q.v !== 1 || !whole(q.coins, 1e7) || !casa || typeof q.day !== "string") return null
+  const inv: Record<string, number> = {}
+  for (const [k, c] of Object.entries((q.inv ?? {}) as object)) if (objIndex(k) >= 0 && whole(c, 999) && c) inv[k] = c
+  const tally = (t: unknown) => Object.fromEntries(Object.entries((t ?? {}) as object).filter(([, c]) => whole(c, 1e6) || (Array.isArray(c) && c.length < 99 && c.every((s) => typeof s === "string")))) as Bolsillo["daily"]
+  const list = (t: unknown, len: number, free: number[]) => [...new Set([...free, ...(Array.isArray(t) ? t.filter((i): i is number => whole(i, len - 1)) : [])])]
+  return { v: 1, coins: q.coins, inv, casa, floors: list(q.floors, FLOORS.length, FREE_FLOORS), papers: list(q.papers, PAPERS.length, FREE_PAPERS), day: q.day, bots: whole(q.bots, 1e6) ? q.bots : 0, daily: tally(q.daily), ever: tally(q.ever), done: Array.isArray(q.done) ? q.done.filter((s): s is string => FOREVER.some((c) => c.id === s)) : [] }
+}
+export function loadBolsillo(box: Box): Bolsillo { try { return parseBolsillo(JSON.parse(box.getItem(KEY) ?? "null")) ?? newBolsillo() } catch { return newBolsillo() } }
+export function saveBolsillo(box: Box, b: Bolsillo) { try { box.setItem(KEY, JSON.stringify({ ...b, casa: packCasa(b.casa) })) } catch { /* se juega igual, sin guardar */ } }
