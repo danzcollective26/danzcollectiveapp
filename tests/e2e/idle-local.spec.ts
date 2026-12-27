@@ -79,9 +79,10 @@ test('the hands, the clothes, the paint, the team and the nights', async ({ page
   // On the mark of the door there is always somebody waiting, with a pass to look at. The card gives way to the next client
   // after four seconds, so it is measured and touched in one go; what counts is that the game took the answer.
   const tries = () => page.evaluate(key => (JSON.parse(localStorage.getItem(key)!) as { done: { tries?: number } }).done.tries ?? 0, KEY)
-  await walk(page, -1.95, -0.5)
   await expect(async () => {
     if (!await tries()) {
+      // A slow machine can slide off the mark, and off it no card ever comes: it steps back in before looking again.
+      await walk(page, -1.95, -0.5)
       const keys = await (await page.waitForFunction(() => {
         const all = [...document.querySelectorAll('section[aria-label="¿Es el pase de hoy?"] button')].map(b => b.getBoundingClientRect())
         return all.length > 1 && all.map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height }))

@@ -1,0 +1,116 @@
+# OPERACIÓN BAFLE (nombre provisional)
+
+Juego de correr y disparar estilo recreativa de los 90, pedido el 27/12/2026. Código en `src/arcade/bafle/`.
+Publicado el 27/12/2026 por orden del propietario («Sí, publícalo ya»): biblioteca del Arcade, recreativa de HOTEL DANZ,
+`/test` y `?seccion=arcade&juego=operacion-bafle`. No concede DANZPOINTS.
+
+**Idea:** son las siete y la comunidad de vecinos se ha llevado los bafles y a medio colectivo. Aquí no muere
+nadie: a quien le das con la música, sale girando del mapa, para que nada en el suelo parezca un enemigo.
+
+| Archivo | Qué hace |
+| --- | --- |
+| `level.ts` | Las misiones escritas como datos (`STREET`, `METRO`, `GARAGE`, `ROOF`), con sus carteles y su jefe |
+| `engine.ts` | Reglas puras y deterministas; no conoce React ni three.js |
+| `crowd3d.ts` | Personas: los luchadores 3D de TEKNO K.O. con proporción adulta, más los vecinos |
+| `things3d.ts`, `street3d.ts` | Armas, furgo, barredora y calle, hechas por código |
+| `stage3d.ts` | Dibujo, en 3D o en píxel (misma escena, pintada pequeña y con pocos colores) |
+| `bosses.ts` | Los jefes de las misiones 3 y 4 |
+| `kit3d.ts`, `garage3d.ts`, `roof3d.ts` | Piezas comunes, garaje y azotea |
+| `metro3d.ts` | Estación, vías, tren en marcha y cocheras |
+| `audio.ts` | Música y efectos sintetizados |
+| `BafleGame.tsx` | Menú, mandos y marcador |
+
+Ya montado en la recreativa de HOTEL DANZ (`src/arcade/hotel/machines.tsx`). Para otro sitio: `<BafleGame cabinet onBack={…}/>`. Con `cabinet`
+arranca siempre en píxel sin cambiar el aspecto guardado. Ocupa la pantalla
+entera, no toca la URL y al desmontarse suelta música, bucle y teclado.
+
+## Vuelta con expertos (27/12/2026)
+
+Petición: «Preséntaselo a un experto de cada cosa […] que le den una vuelta profunda de verdad». Revisaron cuatro
+expertos **simulados** por Claude (arte, diseño de juego, personajes y animación, móvil y sonido), con capturas y datos de una
+partida entera. Aplicado:
+
+- **Mecánica propia, EL BAFLE SE TRAGA EL RUIDO.** Lo que te tiran por la espalda (zapatilla, maceta, chist, basura) entra en el
+  bafle; con cuatro cargas, BOLA pasa a ser DROP. Un discazo carga una y un colega libre, dos. Un golpe quita una.
+- **CONGA:** bailes seguidos multiplican los puntos hasta ×5; se corta al recibir un golpe o a los 2,5 s.
+- **Avisos:** «!» y sonido propio antes de cada ataque. La escoba embiste en línea recta; el dron se para antes de soltar.
+- **Calle:** dos emboscadas más, cubos de agua desde las ventanas y la furgo acaba en los bolardos (antes llegaba al jefe y lo ganaba sola).
+- **LA BARREDORA:** tres fases, chorro bajo, alto o a la altura del andamio, y tras embestir se queda calada y recibe el doble.
+- **Fallos corregidos:** cinco plataformas a las que no se llegaba saltando, megáfono que atacaba fuera de pantalla, jefe cortado en
+  vertical, textos que no seguían a la calle, cuenta atrás que no hacía nada.
+- **Aspecto:** bocacalles con cielo, ventanas que hacen de ecualizador por donde ya has pasado, ondas de altavoz en vez de fuego,
+  y cada vecino con su postura, su paso y su ropa.
+- **Mandos y sonido:** deslizar de FUEGO a SALTAR sin dejar de disparar, pausa mínima en los golpes y música por capas según `heat`.
+
+Propuesto para las siguientes misiones, sin hacer: la escalera o el metro, la junta en el garaje y la azotea.
+
+## Misión 2, EL METRO (27/12/2026)
+
+Tras la vuelta de expertos el propietario dijo «Vale mucho mejor sigamos». El costalero quedó como protagonista hasta que lo sustituyó COSA.
+Los bafles van en el primer tren: vestíbulo, andén de la estación SILENCIO, vías en obras, techo de un tren en marcha y cocheras.
+
+- **Enemigos nuevos:** el revisor (tres billetes en abanico, que el bafle se traga), el que llega tarde (corre sin parar y vuelve),
+  el obrero (la taladradora manda una onda por el suelo) y la paloma (baja en picado). Pueden atacar tres a la vez, no dos.
+- **Trampas nuevas:** vapor del suelo, vagoneta en las vías (súbete a algo; también se lleva a los vecinos) y, en el techo del
+  tren, señales (agáchate) y tubos (salta). Todo lo que cruza avisa antes con texto, franja y sonido.
+- **Jefa, LA TUNELADORA:** taladro por el suelo, corriente en suelo o pasarelas, derrumbe marcado y megafonía. Tras el taladro se queda calada.
+- Récord y medalla por misión. Las dos misiones están a la vista en el menú común; el atrás del móvil pausa y luego vuelve al menú.
+
+
+## COSA, portada y mejora gráfica (27/12/2026)
+
+Peticiones del propietario: «El protagonista debe ser Cosa» (con foto de referencia), «puede mejorar mucho a nivel gráfico» y una
+portada inspirada en Metal Slug con el protagonista.
+
+- **COSA** sustituye al costalero (`cosa` en `crowd3d.ts`): pelo corto, barba larga, camiseta negra con su tira de letras y el bafle a cuestas.
+  La foto no está en el repositorio. Quien tuviera guardado otro personaje que ya no existe pasa a COSA.
+- **`paint3d.ts`:** suciedad y luz de cada lámpara en el decorado, haces de luz, carteles, fuego pintado y resplandor con corrección de color.
+  Si el teléfono no llega, baja la resolución, luego quita el resplandor y al final las sombras. El aspecto píxel no lleva resplandor.
+- **Metro:** arcos con vidriera sobre los azulejos.
+- **Portada:** `portada-v8.webp` (de pie, con rótulo), `portada-ancha-v8.webp` (tumbado) y `portada-menu-v8.webp` (menú del móvil). COSA dibujado desde
+  cero, sin píxeles de su foto, como cartel de acción de los 80: pasamontañas, cinta roja, barba fuera, bate, copa y bandolera de casetes. La v7, hecha
+  con su foto, quedó descartada («Nada la portada, ponle un pasamontañas y vuelve al estilo Rambo»). Pendiente del visto bueno.
+
+## Armas, misiones 3 y 4 y auditoría (27/12/2026)
+
+Petición: «Quiero que tenga diferentes armas y diferentes niveles y enemigos etc.» y una auditoría con expertos de todo.
+
+- **Armas nuevas:** BUMERÁN (vuelve y pega dos veces), CONFETI (solo de cerca), HUMO (pasa las carpetas) y COHETES (buscan solos). Con platos, casetes, graves y láser son ocho.
+- **EL BATE:** si algo está a punto de darte, pulsar FUEGO en ese momento lo devuelve al que lo tiró. Exige pulsación nueva: con el botón mantenido no sale. También es el golpe de cerca.
+- **Misión 3, EL GARAJE:** tres plantas por color, trasteros y sala de juntas. Portero con llaves de ida y vuelta, robot aspirador a ras de suelo, abogada con
+  burofax que te sigue; coches, carritos y aceite. Jefa, LA FOTOCOPIADORA: papel, luz de escáner, sellos, copias de vecinos y atasco, que es cuando recibe el doble.
+- **Misión 4, LA AZOTEA:** de la mañana al atardecer. Socorrista con flotadores, yogui flotante y vecinos en paraguas; viento, sábanas y colchones que lanzan.
+  Jefe, EL MOSCARDÓN: helicóptero con pasada, botes, foco y ráfaga; se enreda en la antena y recibe el doble.
+- Una canción por misión. Récord y medalla por misión; los guardados antes se conservan.
+
+**Auditoría.** Seis expertos **simulados** por Claude, no personas, con capturas del juego y doce partidas automáticas por misión.
+
+| Quién | Qué encontró | Qué se ha hecho |
+| --- | --- | --- |
+| Arte | Textos del marcador ilegibles sobre carteles; en vertical, héroe pequeño | Fondo oscuro tras marcador, avisos y vida del jefe; cámara un 13 % más cerca en vertical |
+| Diseño de juego | Jefe de la calle: 55 de 92 s y casi todos los golpes; embestía a la vez que mandaba escobas | 28 de 65 s; espera a que caigan los refuerzos |
+| Originalidad | La portada llevaba bate y el juego no; poca variedad de armas (65 de 92 s con platos) | Bate jugable, cuatro armas y más cajas; 36 de 65 s con platos |
+| Desarrollo | Dos misiones escritas a mano en ocho sitios del código | Cada misión es un bloque de datos |
+| Funcionamiento | Una emboscada podía dejar a un vecino al otro lado de un hueco y no acabar nunca (misión 4) | Corregido y con prueba para todas las misiones |
+| Sonido | Dos canciones para todo | Una por misión y aviso propio para cada enemigo |
+
+Sin hacer, propuesto: mando de consola, niveles de dificultad y dos jugadores.
+
+## Comprobado y sin comprobar
+
+- `tests/bafle.test.ts`: un jugador automático acaba las cuatro misiones enteras en dos semillas y dos anchos de pantalla; además, bafle, DROP, conga, plataformas, bolardos, jefe calado, armas, bate, viento, colchones, jefes nuevos y que nadie quede al otro lado de un hueco.
+- `tests/e2e/bafle.spec.ts`: menú, mandos, pausa, cambio de aspecto y salida en el navegador.
+- Sin comprobar: fluidez, tacto de los mandos y sonido en un móvil real; la dificultad con personas.
+
+## Pendiente de decidir por el propietario
+
+**27/12, segunda prueba:** «la jugabilidad mola mucho»; el protagonista y los gráficos le parecían genéricos. Propuesta:
+EL COSTALERO (bafle a cuestas, costal y faja). Se probaron tres estilos de pocas tintas (cartel, grabado y gris con
+color) y los descartó: el fondo se entendía peor y todo parecía lo mismo. No repetirlos. Queda el 3D a todo color, con
+colores y locales propios por tramo (`STRETCHES`, `landmarks`) y amanecer según se avanza (`HOURS`).
+Las siguientes misiones deben subir dificultad y cambiar trampas y enemigos.
+
+Decidido el 27/12: 3D en Arcade y píxel en la recreativa. Tras probarlo, el propietario pidió una estética más
+adulta (calle de noche, colores sucios, cuerpos sin cabezón, mandos sobrios) y que no se apelotonaran las cosas:
+los vecinos guardan distancia, atacan como mucho dos a la vez y la calle tiene menos trastos. Faltan nombre, personajes, portada, y qué misiones siguen.
+Ideas: el metro a primera hora, el polígono con la nave, y la junta de propietarios como final; dos jugadores.
