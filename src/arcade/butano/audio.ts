@@ -69,6 +69,9 @@ export function createAudio() {
       case 'climb': tone(right ? 587 : 494, 0.035, 'square', 0.022); right = !right; break
       case 'bounce': for (let i = 0; i < 8; i++) tone(200 * 1.16 ** i, 0.04, 'square', 0.05, i * 0.028); if (e.torn) noise(0.25, 0.14, 0.05, 2600); break
       case 'score': tone(988, 0.06, 'square', 0.04); tone(e.points >= 300 ? 1661 : 1319, 0.16, 'square', 0.04, 0.06); break
+      case 'door': for (let i = 0; i < 6; i++) tone(300 + i * 140, 0.05, 'triangle', 0.09, i * 0.03, 900 + i * 140); break
+      case 'crack': noise(e.state === 'cae' ? 0.2 : 0.06, 0.12, 0, e.state === 'cae' ? 700 : 1800, 'bandpass'); break
+      case 'photo': noise(0.05, 0.14, 0, 4200); tone(1760, 0.08, 'square', 0.04, 0.06); tone(880, 0.2, 'square', 0.04, 0.14); break
       case 'stomp': tone(700, 0.08, 'square', 0.04, 0, 300); for (let i = 0; i < 4; i++) noise(0.04, 0.06, 0.05 + i * 0.05, 1500, 'bandpass'); break
       case 'pot': if (e.state === 'rota') { noise(0.18, 0.18, 0, 2600); tone(190, 0.1, 'square', 0.05, 0, 90) } else tone(1500, 0.05, 'triangle', 0.03); break
       case 'smash': noise(0.12, 0.14, 0, 900, 'bandpass'); if (e.kind === 'bombona' || e.kind === 'loca') metal(0, 0.08, 600); break
