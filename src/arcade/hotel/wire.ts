@@ -74,7 +74,6 @@ export type Wire =
   | { t: "mv"; fx: number; fy: number; x: number; y: number }
   | { t: "bot"; id: string; x: number; y: number }
   | { t: "st"; dance: boolean; drink: number; busy: boolean }
-  | { t: "say"; m: string }
   | { t: "ph"; i: number }
   | { t: "em"; i: number }
   | { t: "in"; k: Kind; b: boolean } | { t: "off" } | { t: "go" }
@@ -148,7 +147,6 @@ export function parseWire(v: unknown): Wire | null {
     case "mv": return real(v.fx, COLS - 1) && real(v.fy, ROWS - 1) && int(v.x, COLS) && int(v.y, ROWS) ? { t: "mv", fx: v.fx, fy: v.fy, x: v.x, y: v.y } : null
     case "bot": return isId(v.id) && int(v.x, COLS) && int(v.y, ROWS) ? { t: "bot", id: v.id, x: v.x, y: v.y } : null
     case "st": return typeof v.dance === "boolean" && typeof v.busy === "boolean" && int(v.drink, DRINKS.length + 1) ? { t: "st", dance: v.dance, drink: v.drink, busy: v.busy } : null
-    case "say": { const m = cleanChat(v.m); return m ? { t: "say", m } : null }
     case "ph": return int(v.i, PHRASES.length) ? { t: "ph", i: v.i } : null
     case "em": return int(v.i, EMOTES.length) ? { t: "em", i: v.i } : null
     case "obj": return int(v.i, THINGS) && int(v.n, TOPE) ? { t: "obj", i: v.i, n: v.n } : null
@@ -167,16 +165,26 @@ export function parseWire(v: unknown): Wire | null {
 }
 
 /** Ficha de cada persona en la lista de presentes. */
-export type Member = { id: string; name: string; look: Look; at: number; away: boolean; guest: boolean }
+export type Member = { id: string; name: string; look: Look; at: number; away: boolean }
 export function parseMember(id: string, v: unknown): Member | null {
   if (!isId(id) || /^(casa|bot|cliente):/.test(id) || !isObj(v)) return null
   const look = parseLook(v.l)
   const name = cleanName(v.n)
   if (!look || !name || typeof v.at !== "number" || !Number.isFinite(v.at)) return null
-  return { id, name, look, at: v.at, away: v.v === true, guest: v.g !== false }
+  return { id, name, look, at: v.at, away: v.v === true }
 }
 
-/** Quién hay en el hotel y dónde: sale de la lista general. */
+/** Cuánta gente hay en cada sala, y quién tiene la puerta abierta o busca con quién jugar. */
+export type Censo = { total: number; /** Suma de los cuadrados de cada sala: lo que cuesta que se mueva todo el mundo. */ load: number; rooms: Record<string, number>; list: Abroad[] }
+export const NADIE: Censo = { total: 0, load: 0, rooms: {}, list: [] }
+export function parseCenso(v: unknown): Censo {
+  if (!isObj(v)) return NADIE
+  const rooms: Record<string, number> = {}
+  if (isObj(v.rooms)) for (const r of ROOMS) { const n = v.rooms[r.id]; if (int(n, 1000)) rooms[r.id] = n }
+  const list = Array.isArray(v.list) ? v.list.slice(0, 40).flatMap((p) => { const a = isObj(p) && typeof p.i === "string" ? parseAbroad(p.i, p) : null; return a ? [a] : [] }) : []
+  return { total: int(v.total, 1000) ? v.total : 0, load: real(v.load, 1e6) ? v.load : 0, rooms, list }
+}
+
 export type Abroad = { id: string; name: string; room: RoomId; open: boolean; kind: Kind | null }
 export function parseAbroad(id: string, v: unknown): Abroad | null {
   if (!isId(id) || /^(casa|bot|cliente):/.test(id) || !isObj(v)) return null

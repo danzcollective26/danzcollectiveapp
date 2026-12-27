@@ -1836,6 +1836,14 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Probado**: unitarias, compilación y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio con Realtime simulado.
 - **Pendiente**: lo mismo que HD05. Sin probar en móvil físico, con Realtime real ni el sonido de oído. Nombres de sitios y frases sin aprobar.
 
+### HD07 — HOTEL DANZ listo para abrirse a todos, 27/12/2026
+
+- **Pedido**: «Haz todos», sobre cerrar chat y salas, moderación, guardar en la cuenta y aforo.
+- **Implementado**: entrada en directo solo con cuenta y canales privados; chat firmado por el servidor; denunciar, expulsar y revisión en el panel de administración; partida guardada en la cuenta; 120 personas en directo con menos mensajes por persona.
+- **Migración**: `supabase/migrations/20261228090000_danz_hotel_live.sql`, **sin aplicar**: espera el sí del propietario. Aplicarla antes de fusionar. Hasta entonces, el hotel funciona a solas.
+- **Probado**: `tests/hotel-database.test.ts` (permisos con PGlite), unitarias y `tests/e2e/hotel.spec.ts` con el servidor simulado.
+- **Pendiente**: Realtime real, dos móviles físicos y aforo medido con gente. `export_my_data` no incluye aún los datos del hotel.
+
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 
 - **Petición:** «Que opus 5.6 revise iddle studio, haga uno de cero y me lo enseñe a ver si es mejor. A nivel gráfico sobre todo».

@@ -5,7 +5,7 @@ import { CATALOG, FLOORS, MAX_ITEMS, objIndex, PAPERS, SIZE_PRICE, SIZES, type G
 import { objPicture, PLACES } from "./room.ts"
 import { BARRIO, floorName, LIFT_STOPS, METRO_STOPS, placesIn, PUBLIC_ROOMS, roomDef, type RoomId } from "./salas.ts"
 import { JOBS, type Job } from "./trabajos.ts"
-import type { Abroad } from "./wire.ts"
+import type { Abroad, Censo } from "./wire.ts"
 
 export function Coins({ n }: { n: number }) { return <span className="hd-coins"><i aria-hidden="true" />{n}</span> }
 
@@ -26,35 +26,34 @@ export function Picture({ o }: { o: number }) {
 }
 
 type Go = (room: RoomId, owner?: string) => void
-const countIn = (list: Abroad[], room: RoomId) => list.filter((p) => p.room === room).length
 const Count = ({ n }: { n: number }) => (n ? <em>{n === 1 ? "1 persona" : `${n} personas`}</em> : null)
 const homes = (list: Abroad[], id: string) => list.filter((p) => p.room === "casa" && p.open && p.id !== id)
 
-export function MapPanel({ here, list, id, busy, carrying, onRoom, onPlace }: { here: RoomId; list: Abroad[]; id: string; busy: boolean; carrying: boolean; onRoom: Go; onPlace: (x: number, y: number) => void }) {
-  const near = placesIn(here, PLACES) as typeof PLACES, floors = [3, 2, 1, 0, BARRIO, -1, null], open = homes(list, id)
+export function MapPanel({ here, censo, id, busy, carrying, onRoom, onPlace }: { here: RoomId; censo: Censo; id: string; busy: boolean; carrying: boolean; onRoom: Go; onPlace: (x: number, y: number) => void }) {
+  const near = placesIn(here, PLACES) as typeof PLACES, floors = [3, 2, 1, 0, BARRIO, -1, null], open = homes(censo.list, id)
   return <section className="hd-sheet" aria-label="Mapa del hotel">
     <h2>Mapa del hotel</h2>
     {carrying && <p>Con la maleta no hay atajos: busca el camino por puertas, ascensor y tubos.</p>}
     {near.length > 1 && <div className="hd-floor"><h3>En esta sala</h3><div className="hd-phrases">{near.map((p) => <button key={p.name} type="button" className="hd-chip" disabled={busy} onClick={() => onPlace(p.x, p.y)}>{p.name}</button>)}</div></div>}
     {floors.map((f) => <div key={String(f)} className="hd-floor"><h3>{floorName(f)}</h3><div className="hd-list">
-      {PUBLIC_ROOMS.filter((r) => r.floor === f).map((r) => <button key={r.id} type="button" data-room={r.id} aria-current={r.id === here} disabled={busy || carrying || r.id === here} onClick={() => onRoom(r.id)}><b>{r.name}</b><small>{r.id === here ? "Estás aquí" : r.hint}</small><Count n={countIn(list, r.id)} /></button>)}
+      {PUBLIC_ROOMS.filter((r) => r.floor === f).map((r) => <button key={r.id} type="button" data-room={r.id} aria-current={r.id === here} disabled={busy || carrying || r.id === here} onClick={() => onRoom(r.id)}><b>{r.name}</b><small>{r.id === here ? "Estás aquí" : r.hint}</small><Count n={censo.rooms[r.id] ?? 0} /></button>)}
       {f === 2 && <button type="button" data-room="casa" disabled={busy || carrying || here === "casa"} onClick={() => onRoom("casa")}><b>Mi habitación</b><small>Tuya: ponla como quieras</small></button>}
     </div></div>)}
     {open.length > 0 && <div className="hd-floor"><h3>Habitaciones abiertas</h3><div className="hd-list">{open.map((p) => <button key={p.id} type="button" disabled={busy || carrying} onClick={() => onRoom("casa", p.id)}><b>{p.name}</b><small>Llama y pasa</small></button>)}</div></div>}
   </section>
 }
 
-export function LiftPanel({ here, list, id, onRoom }: { here: RoomId; list: Abroad[]; id: string; onRoom: Go }) {
-  const stops = [...LIFT_STOPS].sort((a, b) => (roomDef(b.room).floor ?? 0) - (roomDef(a.room).floor ?? 0)), open = homes(list, id)
+export function LiftPanel({ here, censo, id, onRoom }: { here: RoomId; censo: Censo; id: string; onRoom: Go }) {
+  const stops = [...LIFT_STOPS].sort((a, b) => (roomDef(b.room).floor ?? 0) - (roomDef(a.room).floor ?? 0)), open = homes(censo.list, id)
   return <section className="hd-sheet hd-lift" aria-label="Ascensor"><h2>¿A qué planta?</h2>
-    {stops.map((p) => { const r = roomDef(p.room); return <button key={p.room} type="button" data-room={p.room} disabled={p.room === here} onClick={() => onRoom(p.room)}><i>{p.room === "casa" ? "★" : r.floor}</i><b>{r.name}</b><small>{p.room === here ? "Estás aquí" : r.hint}</small><Count n={p.room === "casa" ? 0 : countIn(list, p.room)} /></button> })}
+    {stops.map((p) => { const r = roomDef(p.room); return <button key={p.room} type="button" data-room={p.room} disabled={p.room === here} onClick={() => onRoom(p.room)}><i>{p.room === "casa" ? "★" : r.floor}</i><b>{r.name}</b><small>{p.room === here ? "Estás aquí" : r.hint}</small><Count n={p.room === "casa" ? 0 : censo.rooms[p.room] ?? 0} /></button> })}
     {open.map((p) => <button key={p.id} type="button" onClick={() => onRoom("casa", p.id)}><i>★</i><b>Habitación de {p.name}</b><small>Abierta a visitas</small></button>)}
   </section>
 }
 
 /** El plano de la línea: cinco paradas, y el tren esperando en la tuya. */
-export function MetroPanel({ here, list, onRoom }: { here: RoomId; list: Abroad[]; onRoom: Go }) {
-  return <section className="hd-sheet hd-metro" aria-label="Metro"><h2>Línea 1</h2><ol>{METRO_STOPS.map((p) => { const r = roomDef(p.room), aqui = p.room === here; return <li key={p.room} data-aqui={aqui}><button type="button" data-room={p.room} disabled={aqui} onClick={() => onRoom(p.room)}><i aria-hidden="true">{aqui && <svg viewBox="0 0 28 28"><rect x="4" y="2" width="20" height="20" rx="5" fill="#fffdf5" stroke="#17131c" strokeWidth="2" /><rect x="7" y="6" width="14" height="8" rx="2" fill="#6ad7ff" stroke="#17131c" strokeWidth="1.6" /><path d="M4 16h20" stroke="#e3123d" strokeWidth="3" /><circle cx="9" cy="19" r="1.6" fill="#ffd23f" /><circle cx="19" cy="19" r="1.6" fill="#ffd23f" /><path d="M8 22l-3 4M20 22l3 4" stroke="#17131c" strokeWidth="2" /></svg>}</i><b>{r.name}</b><small>{aqui ? "Estás aquí" : r.hint}</small><Count n={countIn(list, p.room)} /></button></li> })}</ol></section>
+export function MetroPanel({ here, censo, onRoom }: { here: RoomId; censo: Censo; onRoom: Go }) {
+  return <section className="hd-sheet hd-metro" aria-label="Metro"><h2>Línea 1</h2><ol>{METRO_STOPS.map((p) => { const r = roomDef(p.room), aqui = p.room === here; return <li key={p.room} data-aqui={aqui}><button type="button" data-room={p.room} disabled={aqui} onClick={() => onRoom(p.room)}><i aria-hidden="true">{aqui && <svg viewBox="0 0 28 28"><rect x="4" y="2" width="20" height="20" rx="5" fill="#fffdf5" stroke="#17131c" strokeWidth="2" /><rect x="7" y="6" width="14" height="8" rx="2" fill="#6ad7ff" stroke="#17131c" strokeWidth="1.6" /><path d="M4 16h20" stroke="#e3123d" strokeWidth="3" /><circle cx="9" cy="19" r="1.6" fill="#ffd23f" /><circle cx="19" cy="19" r="1.6" fill="#ffd23f" /><path d="M8 22l-3 4M20 22l3 4" stroke="#17131c" strokeWidth="2" /></svg>}</i><b>{r.name}</b><small>{aqui ? "Estás aquí" : r.hint}</small><Count n={censo.rooms[p.room] ?? 0} /></button></li> })}</ol></section>
 }
 
 const GROUPS: Group[] = ["Sentarse", "Muebles", "Fiesta", "Plantas y luz", "Rarezas", "Pared"]

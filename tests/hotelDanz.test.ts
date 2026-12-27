@@ -1,17 +1,20 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { readFile } from "node:fs/promises"
 import { alive, ARENA, boardOf, canStart, CHAIR_TILES, claimChair, createPartida, dangerTime, GOALS, goalFor, freeChairs, holderOf, joinPartida, KINDS, leavePartida, MATCH_TIME, MAX_ROUND, openPartida, passBomb, PATO_LEN, raceWin, RING, ringAt, safeTiles, spotOf, startPartida, teamOf, tickPartida, TIMES, tiroBolos, HECHO, BOLOS, wonBy, type Kind, type Partida } from "../src/arcade/hotel/partida.ts"
 import { centre, MOUTH, PITCH, kickFrom, rollBall, shootAt } from "../src/arcade/hotel/balon.ts"
 import { CIRCUIT, driveKart, houseFoot, KART, KART_GOAL, kartAt, MAZE_WALLS, PRIZE, type Kart } from "../src/arcade/hotel/parque.ts"
 import { rideAt, RIDES } from "../src/arcade/hotel/toboganes.ts"
 import { COLS, findPath, inside, isWalk, ROWS, type XY } from "../src/arcade/hotel/plano.ts"
-import { cleanChat, cleanName, hostOf, parseAbroad, parseLook, parseMember, parsePartida, parseWire, randomLook, specOf, THINGS, Throttle, type Member } from "../src/arcade/hotel/wire.ts"
+import { cleanChat, cleanName, hostOf, parseAbroad, parseLook, parseMember, parsePartida, NADIE, parseCenso, parseWire, randomLook, specOf, THINGS, Throttle, type Member } from "../src/arcade/hotel/wire.ts"
 import { BARS, chairAt, CLIENT_SEATS, GRID, HOUSE, isWater, ITEMS, MACHINES, PANELS, PLACES, sceneOf, seatDir, TAPS } from "../src/arcade/hotel/room.ts"
 import { hops, liftIn, LIFT_STOPS, METRO_STOPS, PORTALS, PUBLIC_ROOMS, roomAt, roomDef, roomOfKind, ROOMS } from "../src/arcade/hotel/salas.ts"
 import { CATALOG, DOOR_AT, firstCasa, fits, MAX_ITEMS, objAt, objIndex, packCasa, parseCasa, SIZES, type Casa } from "../src/arcade/hotel/casa.ts"
 import { BOT_PAID, buy, buyStyle, DAILY, dealOf, FOREVER, GIFT, grow, happen, loadBolsillo, newBolsillo, newDay, openCaja, parseBolsillo, priceOf, put, saveBolsillo, START, store, todays, type Bolsillo, type Event } from "../src/arcade/hotel/bolsillo.ts"
 import { BAGS, LITTER, serveOne, startShift } from "../src/arcade/hotel/trabajos.ts"
 import { DICE_BAU, escondite, frase, GRACIAS, NOTAS, OFICIO, punteria, TOPE, veredicto } from "../src/arcade/hotel/gracias.ts"
+import { paceOf, parseSeat, ROOM_MAX } from "../src/arcade/hotel/net.ts"
+import { elige, packFicha, parseFicha, type Ficha } from "../src/arcade/hotel/cuenta.ts"
 import { largoDe } from "../src/arcade/hotel/pared.ts"
 import { DURACION, INSTRUMENTOS, PRUEBAS } from "../src/arcade/hotel/primerplano.ts"
 import { thingsOf } from "../src/arcade/hotel/tocar.ts"
@@ -121,14 +124,13 @@ test("lo que llega de fuera se comprueba: nada raro entra en la sala", () => {
   assert.equal(parsePartida({ ...s, seats: Array(9).fill(s.seats[0]) }), null); assert.equal(parsePartida({ ...s, chairs: [12] }), null); assert.equal(parsePartida({ ...s, phase: "x" }), null)
   assert.equal(parseLook([0, 0, 0, 99, 0, 0, 0]), null)
   for (let i = 0; i < 50; i++) { const look = randomLook(); assert.deepEqual(parseLook(look), look); assert.ok(specOf(look).shirt) }
-  const m = { n: "Ana", l: [0, 0, 0, 0, 0, 0, 0], at: 1, v: false, g: true }
+  const m = { n: "Ana", l: [0, 0, 0, 0, 0, 0, 0], at: 1, v: false }
   for (const id of ["casa:Amanda", "bot:Paco", "cliente:1"]) { assert.equal(parseMember(id, m), null); assert.equal(parseAbroad(id, { n: "Ana", r: "club" }), null) }
-  assert.equal(parseAbroad("abc", { n: "Ana", r: "sotano" }), null); assert.deepEqual(parseAbroad("abc", { n: "Ana", r: "club", o: 1, k: "x" }), { id: "abc", name: "Ana", room: "club", open: false, kind: null }); assert.equal(parseMember("abc", { ...m, n: "" }), null); assert.equal(parseMember("abc", m)?.guest, true)
-  assert.equal(parseMember("abc", { ...m, g: undefined })?.guest, true)
+  assert.equal(parseAbroad("abc", { n: "Ana", r: "sotano" }), null); assert.deepEqual(parseAbroad("abc", { n: "Ana", r: "club", o: 1, k: "x" }), { id: "abc", name: "Ana", room: "club", open: false, kind: null }); assert.equal(parseMember("abc", { ...m, n: "" }), null); assert.equal(parseMember("abc", m)?.name, "Ana"); assert.equal(parseWire({ t: "say", m: "hola" }), null)
 })
 
 test("manda quien lleva más tiempo mirando la sala, y el freno corta las ráfagas", () => {
-  const m = (id: string, at: number, away = false): Member => ({ id, at, away, name: id, look: [0, 0, 0, 0, 0, 0, 0], guest: true })
+  const m = (id: string, at: number, away = false): Member => ({ id, at, away, name: id, look: [0, 0, 0, 0, 0, 0, 0] })
   assert.equal(hostOf([m("b", 2), m("a", 1)]), "a"); assert.equal(hostOf([m("b", 2), m("a", 1, true)]), "b"); assert.equal(hostOf([m("b", 1), m("a", 1)]), "a"); assert.equal(hostOf([]), null)
   const t = new Throttle(3, 1)
   assert.deepEqual([0, 1, 2, 3].map(() => t.ok("x", 0)), [true, true, true, false]); assert.equal(t.ok("y", 0), true); assert.equal(t.ok("x", 1100), true)
@@ -420,4 +422,31 @@ test("los trabajos del barrio se pueden cumplir siempre y pagan cada encargo", (
     assert.equal(done, 1, job)
     assert.equal(serveOne(startShift(job, JOBS[job].where[0]!), JOBS[job].where[0]!).pay, JOBS[job].paga)
   }
+})
+
+test("la portería: qué gente hay, a qué ritmo se manda y con qué partida se empieza", () => {
+  assert.deepEqual(parseCenso(null), NADIE)
+  const c = parseCenso({ total: 3, load: 5, rooms: { club: 2, sotano: 9, casa: 1 }, list: [{ i: "abc", n: "Ana", r: "casa", o: true, k: null }, { i: "bot:x", n: "X", r: "club" }, 7] })
+  assert.deepEqual(c, { total: 3, load: 5, rooms: { club: 2, casa: 1 }, list: [{ id: "abc", name: "Ana", room: "casa", open: true, kind: null }] })
+  assert.deepEqual(parseSeat({ state: "in", room: 2 }), { state: "in", room: 2 }); assert.deepEqual(parseSeat({ state: "in", room: 99 }), { state: "offline" }); assert.deepEqual(parseSeat({ state: "shut" }), { state: "shut" })
+  // con poca gente, al momento; con el hotel lleno, los toques se agrupan y nunca pasan de dos segundos y medio
+  assert.equal(paceOf(4), 300); assert.equal(paceOf(200), 1200); assert.equal(paceOf(1200), 2500)
+})
+
+test("la cuenta manda, salvo lo que este dispositivo no había subido; lo jugado sin cuenta no se pierde", () => {
+  const look = [0, 0, 0, 0, 0, 0, 0] as [number, number, number, number, number, number, number]
+  const f = (coins: number, done: string[] = []): Ficha => ({ b: { ...newBolsillo("2026-01-01"), coins, done }, name: "Ana", look, wins: 1 })
+  assert.deepEqual(parseFicha(JSON.parse(JSON.stringify(packFicha(f(77, ["pato"]))))), f(77, ["pato"])); assert.equal(parseFicha({ b: {} }), null)
+  const nueva = elige({ rev: 0, ficha: null }, null, f(300)); assert.equal(nueva.copia.b.coins, 300); assert.ok(nueva.sube && nueva.gasta && nueva.copia.dirty)
+  assert.equal(elige({ rev: 0, ficha: null }, { ...f(9), rev: 0, dirty: false }, f(300)).copia.b.coins, 9)
+  const otro = elige({ rev: 4, ficha: f(50) }, { ...f(9), rev: 3, dirty: true }, f(300, ["pato"])); assert.equal(otro.copia.b.coins, 50); assert.equal(otro.otra, null)
+  assert.equal(elige({ rev: 4, ficha: f(50) }, { ...f(9), rev: 4, dirty: true }, f(300)).copia.b.coins, 9)
+  assert.equal(elige({ rev: 4, ficha: f(50) }, null, f(300, ["pato"])).otra?.b.coins, 300); assert.equal(elige({ rev: 4, ficha: f(50) }, null, f(150)).otra, null)
+})
+
+test("el servidor acepta todas las salas y todos los juegos", async () => {
+  const sql = await readFile(new URL("../supabase/migrations/20261228090000_danz_hotel_live.sql", import.meta.url), "utf8")
+  // el mismo patrón que valida danz_private.hotel_pulse
+  assert.ok(sql.includes("'^([a-z]{3,16}|casa-[0-9a-f]{12})$'")); assert.ok(sql.includes("'hotel-danz:7:'")); assert.ok(sql.includes(`and s.room = g) < ${ROOM_MAX} order`))
+  for (const id of [...PUBLIC_ROOMS.map((r) => r.id), ...KINDS]) assert.match(id, /^[a-z]{3,16}$/)
 })

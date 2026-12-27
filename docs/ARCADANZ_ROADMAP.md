@@ -388,6 +388,8 @@ Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escen
 
 Prueba jugable aparte del Idle Studio y de EL EDIFICIO: un hotel de 14 salas y un barrio de cinco sitios en directo con chat, nueve juegos de grupo, cine, feria, playa, recreativas, trabajos y habitación propia para decorar. Todas las salas están llenas de objetos y todos hacen algo al tocarlos (HD05 y HD06). Código en `src/arcade/hotel/`. Pendiente de probar entre dos móviles y de aprobación. Ver `docs/HOTEL_DANZ.md`.
 
+HD07 (27/12): directo solo con cuenta, moderación y partida en la cuenta. Migración preparada y sin aplicar. Detalle en `docs/HOTEL_DANZ.md`.
+
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12
 
 Idle Studio rehecho desde cero en `src/arcade/edificio/`: un edificio 3D que crece planta a planta. Partida propia; se abre desde `/test` y `?seccion=arcade&juego=idle-edificio`. No entra en la biblioteca: el propietario eligió EL LOCAL. Detalle en `docs/DANZ_IDLE_STUDIO.md`.

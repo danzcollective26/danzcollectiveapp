@@ -1,4 +1,4 @@
-/** El bolsillo: fichas, inventario, desafíos y habitación. Se guarda solo en este dispositivo. */
+/** El bolsillo: fichas, inventario, desafíos y habitación. Sin cuenta se guarda en el dispositivo; con ella, además en la cuenta (cuenta.ts). */
 import { CATALOG, firstCasa, FLOORS, MAX_ITEMS, objIndex, packCasa, PAPERS, parseCasa, SIZE_PRICE, SIZES, type Casa, type Placed } from "./casa.ts"
 import { GRACIAS } from "./gracias.ts"
 import { KINDS, type Kind } from "./partida.ts"
@@ -138,7 +138,7 @@ export function store(b: Bolsillo, at: number): Bolsillo {
 }
 
 // ---------- guardar ----------
-const KEY = "danz-hotel-casa-v1"
+export const SIN_CUENTA = "danz-hotel-casa-v1"
 type Box = Pick<Storage, "getItem" | "setItem">
 const whole = (v: unknown, max: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max
 export function parseBolsillo(v: unknown): Bolsillo | null {
@@ -151,5 +151,7 @@ export function parseBolsillo(v: unknown): Bolsillo | null {
   const list = (t: unknown, len: number, free: number[]) => [...new Set([...free, ...(Array.isArray(t) ? t.filter((i): i is number => whole(i, len - 1)) : [])])]
   return { v: 1, coins: q.coins, inv, casa, floors: list(q.floors, FLOORS.length, FREE_FLOORS), papers: list(q.papers, PAPERS.length, FREE_PAPERS), day: q.day, bots: whole(q.bots, 1e6) ? q.bots : 0, daily: tally(q.daily), ever: tally(q.ever), done: Array.isArray(q.done) ? q.done.filter((s): s is string => FOREVER.some((c) => c.id === s)) : [], vistos: Array.isArray(q.vistos) ? [...new Set(q.vistos.filter((s): s is string => typeof s === "string" && s in GRACIAS))] : [], caja: whole(q.caja, 99) ? q.caja : 0 }
 }
-export function loadBolsillo(box: Box): Bolsillo { try { return parseBolsillo(JSON.parse(box.getItem(KEY) ?? "null")) ?? newBolsillo() } catch { return newBolsillo() } }
-export function saveBolsillo(box: Box, b: Bolsillo) { try { box.setItem(KEY, JSON.stringify({ ...b, casa: packCasa(b.casa) })) } catch { /* se juega igual, sin guardar */ } }
+export function loadBolsillo(box: Box): Bolsillo { try { return parseBolsillo(JSON.parse(box.getItem(SIN_CUENTA) ?? "null")) ?? newBolsillo() } catch { return newBolsillo() } }
+/** Tal como se guarda. */
+export const wire = (b: Bolsillo) => ({ ...b, casa: packCasa(b.casa) })
+export function saveBolsillo(box: Box, b: Bolsillo) { try { box.setItem(SIN_CUENTA, JSON.stringify(wire(b))) } catch { /* se juega igual, sin guardar */ } }

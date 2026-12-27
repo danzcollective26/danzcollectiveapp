@@ -29,7 +29,8 @@ Se abre con `?seccion=arcade&juego=hotel` o desde `/test`. No concede DANZPOINTS
 | `cine.ts` | Los tres cortos y su horario |
 | `machines.tsx` | Qué juego abre cada recreativa |
 | `wire.ts` | Mensajes, limpieza de textos y comprobación de todo lo que llega de fuera |
-| `net.ts` | Conexión con Supabase Realtime: una conexión por sala y otra de recepción (quién está dónde) |
+| `net.ts` | La portería (sitio y cuánta gente hay) y la sala en directo |
+| `cuenta.ts` | Partida guardada en la cuenta y su copia en el dispositivo |
 | `room.ts` | Qué hay en cada sala y pintura |
 | `world.ts` | Gente, movimiento, partida, cámara y dibujo |
 | `Sala.tsx` | Una sala: lienzo, conexión, chat y controles |
@@ -38,20 +39,32 @@ Se abre con `?seccion=arcade&juego=hotel` o desde `/test`. No concede DANZPOINTS
 
 ## Cómo funciona en directo
 
-- No hay tablas ni migraciones y no se guarda nada en el servidor: mote, aspecto, posición y mensajes viven en la conexión.
-- Cada sala es un canal distinto. Solo se reciben los mensajes de la sala en la que estás; de las demás solo se sabe cuánta gente hay.
-- Cada toque manda solo el destino, como mucho tres por segundo; en los karts, un aviso cada 0,6 s al apretar o soltar; cada pantalla calcula el mismo camino.
-- Manda («anfitriona») quien lleva más tiempo con la sala a la vista: mueve a los bots en la partida y decide quién llegó antes a cada silla. Si se va u oculta la app, otra persona sigue la partida.
-- 12 personas por sala y 5 copias (El Club, El Club 2…). El plan gratuito de Supabase da 200 conexiones y 100 mensajes por segundo en total, contando cada entrega.
-- Con la app oculta un minuto, se corta la conexión; al volver, se entra de nuevo.
-- Sin conexión se puede jugar igual, con bots.
-- Cada persona ocupa una sola conexión con dos canales: sala y recepción.
+Necesita la migración `20261228090000_danz_hotel_live.sql`. **Sin aplicarla, el hotel funciona pero cada persona va sola.**
 
-## Chat
+- Hace falta cuenta para ver gente. Sin cuenta se juega, se trabaja y se decora igual, a solas.
+- La portería (`HotelDesk`) pide sitio al servidor (`danz_hotel_pulse`) al entrar, al cambiar de sala y cada 20 segundos. Un sitio sin renovar se pierde a los 70 segundos. Cada cuenta ocupa uno: entrar desde otro dispositivo cierra el anterior.
+- Con ese sitio se abre la sala (`HotelNet`): dos canales privados por la misma conexión. En el de la sala van movimientos, gestos y partidas; en el de voz solo escribe el servidor (chat, «busca gente» y expulsiones). Las políticas de `realtime.messages` comprueban el sitio al entrar.
+- Lo que ven los demás es un código de 12 letras, nunca el identificador de la cuenta.
+- Manda («anfitriona») quien lleva más tiempo con la sala a la vista. Si se va u oculta la app, otra persona sigue la partida.
+- Con la app oculta un minuto, se suelta el sitio y la conexión; al volver, se entra de nuevo.
 
-- Sin cuenta: frases hechas y gestos. Con cuenta: texto libre de 90 caracteres.
-- Enlaces, correos y teléfonos se tapan al enviar y al recibir. Cualquiera puede silenciar a otra persona en su pantalla.
-- Límite conocido: el canal es público, así que alguien con conocimientos técnicos podría conectarse sin la app y saltarse «sin cuenta no se escribe» o hacerse pasar por anfitriona. Para cerrarlo hace falta un canal privado con políticas en `realtime.messages` (migración) y un sistema de avisos con moderación.
+## Aforo
+
+- El plan gratuito de Supabase da 200 conexiones y 100 mensajes por segundo para toda la app, contando cada entrega.
+- 120 personas en directo como mucho, 10 por sala y hasta 8 copias de cada una. Lleno, se entra a solas y se pasa al directo cuando alguien sale.
+- Ya no hay canal general: cuánta gente hay lo dice el servidor por HTTP, que no gasta mensajes. En casa con la puerta cerrada no se abre conexión, y a solas en una sala no se manda nada.
+- El destino de cada toque sale al momento con poca gente y se agrupa (hasta 2,5 s) según `load`, la suma de los cuadrados de cada sala.
+- Son cálculos: no se ha medido con gente real. Si muchas salas se llenan a la vez, lo primero que se agota son los mensajes, no las conexiones.
+
+## Chat y moderación
+
+- El servidor firma cada mensaje con la cuenta que lo escribe, tapa enlaces, correos y teléfonos, y limita a 3 cada 3 segundos y 20 por minuto. Se guardan tres días para poder adjuntarlos a una denuncia y después se borran.
+- Tocar a alguien: saludar, silenciar o denunciar. La denuncia lleva lo que esa persona escribió en la sala en la última hora; no dice quién denuncia y silencia a esa persona para ti.
+- Tres denuncias de personas distintas en un día pausan su chat una hora.
+- Quien administra puede expulsar una hora desde la sala. En el panel de administración (con doble factor) se revisan las denuncias: sin problema, silenciar un día, expulsar un día o para siempre, y levantar sanciones.
+- El dueño de una habitación puede echar a una visita durante una hora.
+- Límite conocido: el chat y la entrada no se pueden falsificar, pero los movimientos y las partidas los calcula cada móvil. Alguien con conocimientos técnicos **y con cuenta** podría hacer trampas en un juego o mover a otro personaje; se le puede expulsar. Una expulsión corta el chat y las entradas al instante, y una conexión manipulada puede seguir escuchando esa sala hasta que caduque su sesión.
+- `export_my_data` todavía no incluye los datos del hotel. Al borrar la cuenta se borran con ella.
 
 ## Salas y conexiones
 
@@ -80,7 +93,8 @@ El atrás del móvil va paso a paso (`backStep.ts`): recreativa, panel, partida,
 - Fichas: jugar con gente 12 (25 si se gana), con bots 4 (8), hasta seis partidas con bots al día; trabajos; desafíos; 40 de regalo cada día.
 - Tres desafíos al día, iguales para todo el mundo, y el resto sin prisa.
 - La habitación se puede abrir a visitas mientras su dueño está dentro: se envía al entrar alguien y se comprueba al llegar.
-- Todo se guarda **solo en el dispositivo** (`danz-hotel-casa-v1`). Para llevarlo a la cuenta hacen falta tablas (migración). Las fichas no son DANZPOINTS y no se compran con dinero.
+- Con cuenta, fichas, armario, habitación, mote y personaje se guardan en ella (`cuenta.ts`, `danz_hotel_save`) y siguen en cualquier dispositivo. Los cambios se suben agrupados cada 4 segundos; si otro dispositivo guardó antes, gana lo de la cuenta y se avisa. Lo jugado sin cuenta pasa a una cuenta vacía; si las dos tienen cosas, se pregunta.
+- Sin cuenta se guarda en el dispositivo (`danz-hotel-casa-v1`). Las fichas no son DANZPOINTS, no se compran con dinero y las cuenta el móvil: no deben dar premios reales.
 
 ## Todo se toca
 
@@ -139,4 +153,4 @@ está reservada para el juego de acción que se diseña aparte (`src/arcade/bafl
 
 ## Ideas sin hacer
 
-Guardar la habitación en la cuenta, cambiar o regalar objetos, mensajes privados, más trabajos.
+Cambiar o regalar objetos, mensajes privados, más trabajos.

@@ -274,7 +274,6 @@ export class HotelWorld {
         this.route(p, msg)
         break
       case "st": p.dance = msg.dance; p.drink = msg.drink; p.busy = msg.busy; break
-      case "say": this.say(p, msg.m); break
       case "ph": this.say(p, PHRASES[msg.i]!); break
       case "em": p.emote = { text: EMOTES[msg.i]!, born: performance.now() }; break
       case "in": if (this.isHost && this.scene.def.kinds.includes(msg.k)) this.change(joinPartida(openPartida(this.game, msg.k, seed(), msg.b), from, p.name)); break
@@ -319,7 +318,10 @@ export class HotelWorld {
   }
 
   // ---------- lo que hace quien juega ----------
-  chat(text: string) { this.say(this.self, text); this.send({ t: "say", m: text }) }
+  /** Lo que escribes. Al resto se lo reparte el servidor. */
+  chat(text: string) { this.say(this.self, text) }
+  /** Lo que escribe otra persona, ya firmado por el servidor. */
+  hear(id: string, text: string) { const p = this.people.get(id); if (p && !p.house) this.say(p, text) }
   phrase(i: number) { this.say(this.self, PHRASES[i]!); this.send({ t: "ph", i }) }
   emote(i: number) { this.self.emote = { text: EMOTES[i]!, born: performance.now() }; this.send({ t: "em", i }) }
   toggleDance() {
