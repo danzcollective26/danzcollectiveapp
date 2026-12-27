@@ -1,7 +1,7 @@
 // Partido en directo entre dos móviles. Uno (el jefe, siempre el equipo A del cruce) mueve el partido entero y manda
 // fotos diez veces por segundo; el otro manda su palanca y sus botones y ve el partido girado, atacando hacia el mismo lado.
 const ESTADOS = ['', 'tiro', 'chilena', 'ruleta', 'elastica', 'cano', 'sombrero', 'pisada', 'bici', 'malabar', 'robo', 'barrida', 'caido', 'roto', 'estirada'];
-const EFECTOS = ['turbo', 'cohete', 'gigante', 'mazo', 'oculto', 'lento', 'rosca', 'hielo', 'hilo', 'imp'];
+const EFECTOS_RED = ['turbo', 'cohete', 'gigante', 'mazo', 'oculto', 'lento', 'rosca', 'hielo', 'hilo', 'imp'];
 const FASES_RED = ['saque', 'juego', 'gol', 'fin'], CALLADOS = ['bote', 'aire', 'cambio', 'lejos', 'sinpoder', 'fin'];
 const c2 = v => Math.round(v * 100) / 100, girado = l => [l[1], l[0]];
 
@@ -10,7 +10,7 @@ function fotoDe(M) {
   const b = M.b, ix = p => p ? M.js.indexOf(p) : -1;
   return { r: c2(M.reloj || 0), f: FASES_RED.indexOf(M.fase), tf: c2(M.tf || 0), g: M.goles, ta: M.tantos, fl: M.flow.map(Math.round), pt: M.pts, q: c2(M.t), du: c2(M.dura), o: M.oro ? 1 : 0, sg: M.seg ? 1 : 0, po: M.pod, an: M.anota ?? 0, au: ix(M.autor), mx: M.muroX.map(c2), ct: M.mandos.map(m => ix(m.ctrl)),
     b: [b.x, b.y, b.z, b.vx, b.vy, b.vz].map(c2).concat(ix(b.due), b.ult, b.pase ? 1 : 0),
-    p: M.js.map(p => [c2(p.x), c2(p.z), c2(p.vx), c2(p.vz), c2(p.ang), ESTADOS.indexOf(p.st), c2(p.k), p.lado, EFECTOS.reduce((a, k, i) => a | (p[k] > 0 ? 1 << i : 0), 0)]) };
+    p: M.js.map(p => [c2(p.x), c2(p.z), c2(p.vx), c2(p.vz), c2(p.ang), ESTADOS.indexOf(p.st), c2(p.k), p.lado, EFECTOS_RED.reduce((a, k, i) => a | (p[k] > 0 ? 1 << i : 0), 0)]) };
 }
 // La misma foto vista desde el otro lado: media vuelta al campo y equipos cambiados.
 function giraFoto(s) {
@@ -40,7 +40,7 @@ class PartidoEspejo extends Partido {
     this.reloj = Math.max(0, this.rl); const F = q > .5 ? B : A; this.fase = FASES_RED[F.f]; this.tf = F.tf; this.goles = F.g; this.tantos = F.ta; this.flow = F.fl; this.pts = F.pt; this.t = F.q; this.dura = F.du; this.oro = !!F.o; this.seg = !!F.sg; this.pod = F.po; this.anota = F.an; this.autor = this.js[F.au]; this.muroX = [...F.mx];
     this.js.forEach((p, i) => {
       const a = A.p[i], b = B.p[i], salto = Math.hypot(b[0] - a[0], b[1] - a[1]) > 3, k = salto ? (q > .5 ? 1 : 0) : q; p.x = a[0] + (b[0] - a[0]) * k + b[2] * ex; p.z = a[1] + (b[1] - a[1]) * k + b[3] * ex; p.vx = mz(a[2], b[2]); p.vz = mz(a[3], b[3]); p.ang = giro(a[4], b[4], q);
-      const st = ESTADOS[F.p[i][5]] || '', sigue = a[5] === b[5] && b[6] >= a[6]; p.st = st; p.k = st ? Math.min(1, sigue ? mz(a[6], b[6]) : F.p[i][6]) : 0; p.lado = F.p[i][7]; EFECTOS.forEach((e, n) => { p[e] = F.p[i][8] >> n & 1 ? .3 : 0; }); p.fase += Math.hypot(p.vx, p.vz) * dt;
+      const st = ESTADOS[F.p[i][5]] || '', sigue = a[5] === b[5] && b[6] >= a[6]; p.st = st; p.k = st ? Math.min(1, sigue ? mz(a[6], b[6]) : F.p[i][6]) : 0; p.lado = F.p[i][7]; EFECTOS_RED.forEach((e, n) => { p[e] = F.p[i][8] >> n & 1 ? .3 : 0; }); p.fase += Math.hypot(p.vx, p.vz) * dt;
     });
     const b = this.b, lejos = Math.hypot(B.b[0] - A.b[0], B.b[2] - A.b[2]) > 6, k = lejos ? (q > .5 ? 1 : 0) : q; ['x', 'y', 'z', 'vx', 'vy', 'vz'].forEach((c, i) => { b[c] = A.b[i] + (B.b[i] - A.b[i]) * k + (i < 3 && F.b[6] < 0 ? B.b[i + 3] * ex : 0); }); b.y = Math.max(BR, b.y); b.due = this.js[F.b[6]] || null; b.ult = F.b[7]; b.pase = !!F.b[8]; this.ctrl = this.js[F.ct[0]] || this.js[1];
     // El propio jugador responde al momento: se adelanta con la palanca y se corrige poco a poco con lo que diga el jefe.

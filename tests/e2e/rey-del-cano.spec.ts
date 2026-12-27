@@ -23,10 +23,14 @@ const open = async (page: Page) => {
 
 test('Rey del Caño opens from the test lab and leaves to where it came from', async ({ page }) => {
   test.slow(); await league(page); await still(page)
+  // The game scripts share one scope: a repeated name silently drops a whole file, such as the live match.
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
   await page.goto('/test')
   await page.getByRole('button', { name: /PROBAR REY DEL CAÑO/ }).click()
   const game = page.frameLocator('iframe[title="Rey del Caño"]')
   await expect(game.locator('#menu')).toBeVisible({ timeout: 45_000 })
+  expect(errors).toEqual([])
   await game.getByRole('button', { name: 'Juegos' }).click()
   await expect(page.locator('.cano-game')).toHaveCount(0)
 })

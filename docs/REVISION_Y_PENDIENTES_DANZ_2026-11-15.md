@@ -1863,3 +1863,10 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - Hecho: 15 partidos en 5 capítulos contados con viñetas de tebeo antes y después de cada uno. El malo es Don Palco. El capitán elige entre dos respuestas y cada una cambia algo del partido. Los 12 ayudan y se unen.
 - Comprobado en ordenador, en vertical y apaisado, con simulación del equilibrio. Falta probarlo en un móvil real.
 - Premios de la historia (elegido por el propietario): cada llave da tres prendas o peinados que solo se ganan ahí, quince en total. Salen con candado en el creador hasta conseguir la llave.
+
+### Rey del Caño: personajes nuevos (27/12/2026)
+
+- Petición: los muñecos no convencían; de cuatro estilos presentados se eligió el A, «como los de los tanques».
+- Hecho: caras esculpidas (`cabezas.js`), ojos con párpado, barbas, gafas, puños, zapatillas y proporciones nuevas para los 12, los equipos y los demás seres. Se conservan todas las opciones y los equipos guardados.
+- Corregido: `red.js` y `historia.js` repetían un nombre y el partido en directo no se cargaba. La prueba de la app ahora falla si la página da un error.
+- Pendiente: probarlo en un móvil real.

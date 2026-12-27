@@ -98,7 +98,7 @@
   let hoja = null;
 
   // ---------- muñecos en escena ----------
-  function poner(...bandas) { muj.forEach(soltarMuneco); DETALLE = bandas.length > 1 ? .7 : 1; muj = bandas.flatMap(b => crearMunecos(b)); DETALLE = 1; muj.forEach(m => E.S.add(m.raiz)); }
+  function poner(...bandas) { muj.forEach(soltarMuneco); DETALLE = bandas.length > 1 ? .55 : 1; muj = bandas.flatMap(b => crearMunecos(b)); DETALLE = 1; muj.forEach(m => E.S.add(m.raiz)); }
   function rehacer(i) { pop = 1; soltarMuneco(muj[i]); muj[i] = crearMuneco(miBanda, miBanda.jugadores[i], i); E.S.add(muj[i].raiz); }
 
   // ---------- menú ----------
