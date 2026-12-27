@@ -1,0 +1,260 @@
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { CASE, HAND_Y, landing, left, OVERFLOW, PIECES, radius, type Event, type Game, type Kind, type Level } from './engine.ts'
+import { ACID, COLORS, createPieces, drawIcons, INK, PAPER, PINK } from './pieces3d.ts'
+import { boards, dashes, flowerSticker, lidInside, metal, plate, pow, rays, stripes, tape, wall } from './scenery.ts'
+
+/**
+ * LA MALETA in 3D: a flight case in front of a wall of torn posters. It only draws engine.ts; the rules never look here.
+ * One warm light, no shadow maps: every shadow is a printed one, which looks the same on a slow phone.
+ */
+export type Insets = { top: number; bottom: number; left: number; right: number }
+export type Stage = {
+  /** One per level, then the junk and the fragile strip. */
+  icons: string[]
+  resize: (w: number, h: number, insets: Insets) => void
+  render: (g: Game, dt: number, beat: number) => void
+  effect: (e: Event) => void
+  /** Screen x to case x, and case point to screen. */
+  toCase: (x: number) => number
+  project: (x: number, y: number) => { x: number; y: number }
+  dispose: () => void
+}
+const JOIN = .08, MAX = 72, SCRAPS = 150, D = 1.75
+const ease = (t: number) => 1 - (1 - t) ** 3, back = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
+
+export function createStage(host: HTMLElement, options: { reduced: boolean; onLost: () => void }): Stage | null {
+  let renderer: THREE.WebGLRenderer
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }) } catch { return null }
+  const { reduced } = options, gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
+  const software = /swiftshader|llvmpipe|software|softpipe/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''))
+  // Without a GPU keep it fluid. ?maleta3d=full forces the full resolution for reference screenshots.
+  const full = new URLSearchParams(location.search).get('maleta3d') === 'full', lite = software && !full
+  // A slow phone gives up some sharpness, but never below 1.5: under that the stickers look smudged.
+  const sharp = Math.min(window.devicePixelRatio || 1, 2), least = Math.min(sharp, 1.5)
+  let ratio = lite ? .6 : sharp, slow = 0
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1
+  const el = renderer.domElement; el.className = 'maleta-canvas'; el.setAttribute('aria-hidden', 'true'); host.prepend(el)
+  const lost = (e: globalThis.Event) => { e.preventDefault(); options.onLost() }; el.addEventListener('webglcontextlost', lost)
+  const trash: { dispose: () => void }[] = [], keep = <T extends { dispose: () => void }>(o: T): T => { trash.push(o); return o }
+
+  // --- What the shiny things reflect: a photo studio with dark gaps between the lights ---
+  const studio = new THREE.Scene(); studio.background = new THREE.Color(0x5a5364)
+  const panel = (color: number, power: number, at: [number, number, number], size: [number, number]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(...size), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide })); m.position.set(...at); m.lookAt(0, 0, 0); studio.add(m) }
+  panel(0xfff4e2, 5, [-4, 6, 8], [6, 3]); panel(0xffffff, 5, [5.5, 1, 8], [.8, 7]); panel(0xffffff, 3, [0, 9, 1], [9, 3]); panel(0xffc7e2, 2, [9, 0, 1], [2, 8]); panel(0xc7dcff, 2, [-9, 0, 1], [2, 8]); panel(0x120e16, 1, [1.5, -3, 9], [6, 3]); panel(0x120e16, 1, [0, 0, -9], [14, 12])
+  const pmrem = new THREE.PMREMGenerator(renderer), env = keep(pmrem.fromScene(studio, .02)).texture; pmrem.dispose()
+  studio.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
+
+  const kit = createPieces(keep, env), icons = drawIcons(renderer, [...kit.levels, kit.junk, kit.glass]), scene = new THREE.Scene(); scene.background = new THREE.Color(INK)
+  const camera = new THREE.PerspectiveCamera(22, 1, 1, 220), sun = new THREE.DirectionalLight(0xfff0da, 2.3); sun.position.set(-7, 11, 14); scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x8f7fa8, 1.15))
+  const plane = keep(new THREE.PlaneGeometry(1, 1)), add = <T extends THREE.Object3D>(o: T, at: [number, number, number], size: [number, number, number], parent: THREE.Object3D): T => { o.position.set(...at); o.scale.set(...size); parent.add(o); return o }
+  const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, at: [number, number, number], size: [number, number, number], parent: THREE.Object3D) => add(new THREE.Mesh(geo, mat), at, size, parent)
+  const printed = (map: THREE.Texture | null, o: THREE.MeshBasicMaterialParameters = {}) => kit.flat({ map: map && keep(map), transparent: true, depthWrite: o.transparent === false, ...o })
+
+  // --- The place ---------------------------------------------------------
+  const posters = wall(); posters.wrapS = THREE.RepeatWrapping; const wallMat = printed(posters, { transparent: false }), backdrop = mesh(plane, wallMat, [0, 8, -14], [1, 1, 1], scene)
+  const floor = mesh(plane, printed(boards(), { transparent: false }), [0, -2, -1], [52, 26, 1], scene); floor.rotation.x = -Math.PI / 2
+  const blob = keep(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 p; void main(){ p=position.xy*2.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 p; void main(){ float d=length(p); gl_FragColor=vec4(.04,.03,.05,.85*(1.-smoothstep(.45,1.,d))); }' }))
+  const ground = mesh(plane, blob, [.5, -1.97, .4], [19, 9, 1], scene); ground.rotation.x = -Math.PI / 2
+
+  // --- The flight case ---------------------------------------------------
+  const flight = new THREE.Group(); scene.add(flight)
+  const W = CASE.w, H = CASE.h, POST = .84, PX = W / 2 + .06 + POST / 2
+  const steel = keep(metal()), laminate = kit.std({ color: 0x1d1823, roughness: .55, envMapIntensity: .5 }), alu = kit.std({ map: steel, metalness: .72, roughness: .36, envMapIntensity: 1.05 }), hollow = kit.std({ color: 0x0c090f, roughness: .8, envMapIntensity: .2 })
+  const stock = new Map<THREE.Material, THREE.BufferGeometry[]>()
+  /** Boxes are built at their real size, so every bevel is the same, and merged by material. */
+  const rb = (mat: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, r = .06, rz = 0) => { const g = new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01)); g.rotateZ(rz); g.translate(x, y, z); if (!stock.has(mat)) stock.set(mat, []); stock.get(mat)!.push(g) }
+  const rivet = (x: number, y: number, z: number, r = .085) => { const g = new THREE.SphereGeometry(r, 12, 8).toNonIndexed(); g.scale(1, 1, .6); g.translate(x, y, z); if (!stock.has(kit.chrome)) stock.set(kit.chrome, []); stock.get(kit.chrome)!.push(g) }
+  for (const s of [-1, 1]) {
+    rb(laminate, POST - .1, H + 1.9, D * 2, s * PX, H / 2 - .85, 0)
+    // Aluminium profile with its groove, rivets and stamped corners.
+    rb(alu, POST, H + 2.1, .3, s * PX, H / 2 - .85, D + .05, .07); rb(hollow, .13, H - 1.5, .06, s * (PX - .02), H / 2 - .1, D + .19, .03)
+    for (let i = 0; i < 7; i++) rivet(s * (PX + .27), .95 + i * 1.72, D + .22)
+    rb(alu, 1.5, .5, .2, s * (PX - .3), -1.7, D + .26, .1); rb(alu, .98, 2, .22, s * (PX + .03), -.95, D + .26, .1); rb(alu, 1.02, 1.25, .24, s * (PX + .03), H - .42, D + .24, .1)
+    for (const [x, y] of [[.05, -.25], [.05, -1.62], [-.82, -1.7], [.05, H - .1], [.05, H - .78]]) rivet(s * (PX + x), y, D + .41, .11)
+    // Butterfly latch, sunk in its dish.
+    rb(alu, 1.36, 1.2, .1, s * 3.5, -.98, D + .22, .1); rb(hollow, 1.12, .96, .06, s * 3.5, -.98, D + .27, .16); rb(kit.chrome, .94, .3, .16, s * 3.5, -.98, D + .33, .12, s * .62); rivet(s * 3.5, -.98, D + .42, .2)
+  }
+  rb(laminate, W + POST * 2, 1.8, .4, 0, -.98, D - .02); rb(alu, W + POST * 2, .24, .3, 0, -.12, D + .08, .06); rb(alu, W + POST * 2, .26, .3, 0, -1.84, D + .08, .06); rb(alu, W + POST * 2, .26, .5, 0, H + .06, -D - .3, .06)
+  for (const [mat, list] of stock) flight.add(new THREE.Mesh(keep(mergeGeometries(list)), mat))
+  stock.forEach(list => list.forEach(g => g.dispose()))
+  mesh(plane, printed(plate()), [0, -.98, D + .24], [5.1, 1.03, 1], flight).rotation.z = -.012
+  const petal = [printed(flowerSticker(ACID)), printed(flowerSticker(PINK))]; mesh(plane, petal[0], [PX - .02, 2.3, D + .24], [.92, .92, 1], flight).rotation.z = .3; mesh(plane, petal[1], [-PX + .05, 8.6, D + .24], [.84, .84, 1], flight).rotation.z = -.2
+  // Foam: calm violet with shallow diagonal grooves and a printed vignette. It must never be the first thing you see.
+  const foam = (w: number, h: number, wall = 1) => keep(new THREE.ShaderMaterial({
+    uniforms: { size: { value: new THREE.Vector2(w, h) }, glow: { value: new THREE.Color(0, 0, 0) }, wall: { value: wall } },
+    vertexShader: 'varying vec2 p; uniform vec2 size; void main(){ p=uv*size; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec2 p; uniform vec2 size; uniform vec3 glow; uniform float wall;
+      void main(){ vec3 c=vec3(.40,.195,.70); float s=abs(fract((p.x+p.y)*.62)-.5), w=fwidth(p.x+p.y)*.62;
+        c*=mix(.86,1.,smoothstep(.03,.05+w,s)); c*=1.+.05*smoothstep(.12,.06,abs(s-.12));
+        float e=min(min(p.x,size.x-p.x),p.y*.9), shade=1.-smoothstep(0.,2.6,e), top=1.-smoothstep(0.,2.2,size.y-p.y);
+        vec2 q=mat2(.7071,-.7071,.7071,.7071)*p*3.1; float dot_=length(fract(q)-.5), ink=clamp(shade*.85+top*.35,0.,1.)*.62;
+        c=mix(c,c*.62,(1.-smoothstep(ink-w*2.,ink+w*2.,dot_))*step(.05,ink)); c*=mix(1.,.72,shade*shade); c*=mix(.62,1.,wall);
+        gl_FragColor=vec4(c+glow,1.); }`,
+  }))
+  const backFoam = foam(W, H), sideFoam = foam(D * 2, H, 0), lowFoam = foam(W, D * 2, .25)
+  mesh(plane, backFoam, [0, H / 2, -D], [W, H, 1], flight); for (const s of [-1, 1]) mesh(plane, sideFoam, [s * W / 2, H / 2, 0], [D * 2, H, 1], flight).rotation.y = -s * Math.PI / 2; mesh(plane, lowFoam, [0, 0, 0], [W, D * 2, 1], flight).rotation.x = -Math.PI / 2
+  // The lid, open behind. It flaps with MENEO, sags when the case is about to give up and tries to close at the end.
+  const OPEN = -.4, lid = new THREE.Group(); lid.position.set(0, H + .2, -D - .3); lid.rotation.x = OPEN; flight.add(lid)
+  { const parts: [THREE.Material, THREE.BufferGeometry[]][] = [[laminate, []], [alu, []]], LW = W + POST * 2, bar = (k: number, w: number, h: number, d: number, x: number, y: number, z: number) => { const g = new RoundedBoxGeometry(w, h, d, 2, .06); g.translate(x, y, z); parts[k][1].push(g) }
+    bar(0, LW, 5.5, .5, 0, 2.75, -.34); for (const s of [-1, 1]) { bar(1, .5, 5.6, .7, s * (LW / 2 - .2), 2.8, -.24); bar(1, 1.3, 1.1, .74, s * (LW / 2 - .5), 5.15, -.22) } bar(1, LW, .4, .7, 0, 5.5, -.24)
+    for (const [mat, list] of parts) { lid.add(new THREE.Mesh(keep(mergeGeometries(list)), mat)); list.forEach(g => g.dispose()) } }
+  const lining = lidInside(); mesh(plane, printed(lining, { transparent: false }), [0, 2.7, -.07], [W + .9, 5.3, 1], lid)
+  // The tape says how high you can pack; the striped one takes over when it is about to go wrong.
+  mesh(plane, printed(tape(), { transparent: false }), [0, H - .02, -D + .03], [W, .42, 1], flight)
+  const hazardTex = stripes(); hazardTex.wrapS = THREE.RepeatWrapping; hazardTex.repeat.x = 14; const hazard = printed(hazardTex, { opacity: 0 }), hazardStrip = mesh(plane, hazard, [0, H - .02, -D + .05], [W, .62, 1], flight)
+
+  // Foam that makes the case narrower in some gigs of LA GIRA.
+  const padMat = kit.std({ color: 0x2a1450, roughness: .9, envMapIntensity: .2 }), padEdge = kit.flat({ color: ACID }), padInk = kit.flat({ color: INK }), pads = [-1, 1].map(side => {
+    const box = mesh(keep(new THREE.BoxGeometry(1, 1, 1)), padMat, [0, H / 2, 0], [1, H, D * 2 - .1], flight), rim = mesh(box.geometry, padInk, [0, H / 2, 0], [.2, H, D * 2], flight), edge = mesh(box.geometry, padEdge, [0, H / 2, 0], [.09, H - .1, D * 2 + .04], flight); return { side, box, rim, edge }
+  })
+  const setPad = (pad: number) => { for (const { side, box, rim, edge } of pads) { box.visible = rim.visible = edge.visible = pad > 0; const w = Math.max(.01, pad - .12); box.scale.x = w; box.position.x = side * (W / 2 - w / 2); rim.position.x = side * (W / 2 - pad + .1); edge.position.x = side * (W / 2 - pad + .1) } }
+  setPad(0)
+
+  // --- Pieces: one instanced mesh per part ---------------------------------
+  const pieces = new THREE.Group(); flight.add(pieces)
+  const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, parent: THREE.Object3D) => { const o = new THREE.InstancedMesh(geo, mat, n); o.count = 0; o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); parent.add(o); return keep(o) }
+  const JUNK = 7, GLASS = 8, sets = [...kit.levels, kit.junk, kit.glass]
+  const drawn = sets.map(parts => parts.map(p => instanced(p.geo, p.mat, MAX, pieces)))
+  const shade = keep(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 p; void main(){ p=position.xy*2.5; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 p; void main(){ gl_FragColor=vec4(.09,.03,.17,.62*(1.-smoothstep(.86,1.12,length(p)))); }' })), shadows = instanced(plane, shade, MAX * 2, flight)
+  const m = new THREE.Matrix4(), n = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), c3 = new THREE.Color(), tmp = new THREE.Matrix4(), up = new THREE.Matrix4()
+  const counts = sets.map(() => 0); let shadeCount = 0
+  drawn[GLASS].forEach(o => { o.renderOrder = 3 })
+  type Pose = { x: number; y: number; z?: number; a: number; r: number; flat?: number; tall?: number; pump?: number; blink?: number; scared?: boolean; look?: [number, number]; shadow?: boolean }
+  function put(level: number, id: number, o: Pose) {
+    const i = counts[level]; if (i >= MAX) return
+    counts[level]++; const { x, y, z = 0, a, r, pump = 0 } = o, k = (o.flat ?? 0) - (o.tall ?? 0)
+    s3.set(r * (1 + k), r * (1 - k), r); v.set(x, y, z)
+    // Squash follows the ground, not the spin of the piece.
+    const pose = (turn: number, into: THREE.Matrix4) => { e.set(((id * 37) % 7 - 3) * .012, ((id * 53) % 9 - 4) * .016, turn, 'YXZ'); q.setFromEuler(e); into.makeRotationFromQuaternion(q); n.makeScale(s3.x, s3.y, s3.z); into.premultiply(n); into.setPosition(v) }
+    pose(a, m); if (level === 6) pose(Math.sin(a) * .22, up)
+    sets[level].forEach((part, j) => {
+      n.copy(part.face ? up : m); if (part.face && o.look) n.multiply(tmp.makeTranslation(o.look[0] * .035, o.look[1] * .035, 0))
+      if (part.pump) n.multiply(tmp.makeScale(1 + pump * .07, 1 + pump * .07, 1 + pump * .3))
+      if (part.at) n.multiply(part.at)
+      if (part.only === 'eyes') { const b = clamp(1 - (o.blink ?? 0), .12); n.multiply(tmp.makeScale(1, o.scared ? 1.25 : b, 1)) } else if (part.only) { const live = (part.only === 'scared') === Boolean(o.scared); if (!live) n.multiply(tmp.makeScale(0, 0, 0)) }
+      drawn[level][j].setMatrixAt(i, n)
+    })
+    if (o.shadow !== false) { n.makeScale(r * 2.5, r * 2.5, 1); n.setPosition(x + .1 + r * .07, y - .12 - r * .09, -D + .035); shadows.setMatrixAt(shadeCount++, n) }
+  }
+
+  const wear = (kind: Kind, level: Level, id: number, o: Pose) => { put(kind === 'junk' ? JUNK : level, id, o); if (kind === 'glass') put(GLASS, 0, { ...o, a: level === 6 ? 0 : o.a, shadow: false }) }
+
+  // --- Aim, scraps of paper, bursts ----------------------------------------
+  const dashTex = dashes(); dashTex.wrapT = THREE.RepeatWrapping
+  const guide = mesh(plane, printed(dashTex, { opacity: .85, color: PAPER }), [0, 0, -D + .3], [.13, 1, 1], flight); guide.renderOrder = 2
+  const over = { depthTest: false, depthWrite: false } as const, ghostRings = PIECES.map(p => keep(new THREE.RingGeometry(1 - .09 / p.r, 1, 56))), ghostRing = mesh(ghostRings[0], kit.flat({ transparent: true, depthWrite: false }), [0, 0, .75], [1, 1, 1], flight), ghostFill = mesh(keep(new THREE.CircleGeometry(.95, 48)), kit.flat({ transparent: true, opacity: .28, depthWrite: false }), [0, 0, .74], [1, 1, 1], flight)
+  // Outline for the twin that would join, and the countdown of the piece that sticks out.
+  const twin = mesh(keep(new THREE.RingGeometry(1.03, 1.13, 56)), kit.flat({ color: ACID, transparent: true, ...over }), [0, 0, .4], [1, 1, 1], flight); twin.renderOrder = 6
+  const clock = keep(new THREE.ShaderMaterial({ transparent: true, ...over, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 p; void main(){ p=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 p; uniform float k; void main(){ float a=fract(atan(p.x,p.y)/6.28318+1.); gl_FragColor=a<k?vec4(1.,.18,.24,1.):vec4(.96,.91,.82,.9); }' })), countdown = mesh(keep(new THREE.RingGeometry(1.02, 1.16, 64)), clock, [0, 0, .5], [1, 1, 1], flight); countdown.renderOrder = 7
+  const scrapMesh = instanced(plane, kit.flat({ side: THREE.DoubleSide }), SCRAPS, flight), scraps = Array.from({ length: SCRAPS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, w: 0, s: 0, t: 0 })); let sNext = 0
+  scrapMesh.setColorAt(0, c3.set(PAPER))
+  const burst = (x: number, y: number, r: number, count: number, color: string, power: number) => {
+    for (let i = 0; i < (reduced ? 0 : count); i++) {
+      const k = sNext++ % SCRAPS, a = Math.random() * Math.PI * 2, w = power * (.45 + Math.random() * .75)
+      scraps[k] = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: 1.2 + Math.random() * .6, vx: Math.cos(a) * w, vy: Math.sin(a) * w + 3, vz: Math.random() * 2, a, w: (Math.random() - .5) * 22, s: .13 + Math.random() * .2, t: .4 + Math.random() * .35 }
+      scrapMesh.setColorAt(k, c3.set(i % 4 === 0 ? PAPER : i % 4 === 1 ? INK : color))
+    }
+    if (scrapMesh.instanceColor) scrapMesh.instanceColor.needsUpdate = true
+  }
+  const powTex = keep(pow()), pows = Array.from({ length: 5 }, () => ({ o: mesh(plane, printed(null, { map: powTex, depthWrite: false }), [0, 0, -1.2], [1, 1, 1], flight), t: 1, r: 1 })); let pNext = 0
+  const boom = (x: number, y: number, r: number, color: string) => { const k = pows[pNext++ % pows.length]; k.t = 0; k.r = r; k.o.position.set(x, y, -D + .1 + pNext % 5 * .01); k.o.rotation.z = Math.random() * 3; (k.o.material as THREE.MeshBasicMaterial).color.set(color) }
+  const sunburst = mesh(plane, printed(rays(), { color: PINK, opacity: 0, depthWrite: false }), [0, 0, -D + .06], [11, 11, 1], flight)
+
+  let time = 0, jolt = 0, held = 0, heldX = 0, heldLevel: Level = 0, w = 1, h = 1, unit = 30, party = 0, overAt = 0, wonAt = 0, padNow = 0, alarm = 0, kickAt = 0
+  const last = new Map<number, { level: Level; x: number; y: number; a: number }>(), kicks = new Map<number, number>(), hits = new Map<number, { peak: number; was: number }>(), births = new Map<number, number>()
+  const joins: { level: Level; x: number; y: number }[] = [], pulls: { level: Level; x: number; y: number; a: number; tx: number; ty: number; t: number }[] = [], dancers: { x: number; y: number; side: number; t: number }[] = [], flung: { x: number; y: number; side: number; t: number }[] = []
+  const forget = (level: Level, x: number, y: number) => { const near = [...last].filter(([, o]) => o.level === level).sort(([, a], [, b]) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (near) last.delete(near[0]) }
+  const span = { left: -W / 2 - 1.25, right: W / 2 + 1.25, bottom: -2.1, top: HAND_Y + 1.5 }
+  return {
+    icons,
+    resize(width, height, inset) {
+      w = Math.max(1, width); h = Math.max(1, height); renderer.setPixelRatio(ratio); renderer.setSize(w, h)
+      const bw = Math.max(60, w - inset.left - inset.right), bh = Math.max(60, h - inset.top - inset.bottom); unit = Math.min(bw / (span.right - span.left), bh / (span.top - span.bottom))
+      const cy = (span.top + span.bottom) / 2, tan = Math.tan(camera.fov * Math.PI / 360), dist = h / unit / 2 / tan
+      camera.aspect = w / h; camera.position.set(0, cy + dist * .12, dist); camera.lookAt(0, cy, 0)
+      // Slide the picture so the case sits between the panels, not in the middle of the screen.
+      camera.setViewOffset(w, h, -(inset.left - inset.right) / 2, -(inset.top - inset.bottom) / 2 + (bh - unit * (span.top - span.bottom)) * -.12, w, h); camera.updateProjectionMatrix()
+      // The posters keep their size and repeat sideways on a wide screen.
+      const wide = camera.aspect > 1.15, zoom = wide ? .7 : 1, need = 2.4 * (dist + 14) * tan * Math.max(camera.aspect, .5), high = 32; lining.offset.y = wide ? .2 : 0; backdrop.scale.set(need, high, 1); backdrop.position.y = high / 2 - 3.4; posters.repeat.set(need / high * 1.5 * zoom, zoom); posters.offset.y = wide ? .12 : 0; posters.offset.x = .5 - posters.repeat.x / 2
+    },
+    render(g, dt, beat) {
+      time += dt; kit.time.value = reduced ? 0 : time; if (!lite && !full && dt > 0) { slow = slow * .97 + (dt > .024 ? 1 : 0) * .03; if (slow > .6 && ratio > least) { ratio = Math.max(least, ratio - .25); slow = 0; renderer.setPixelRatio(ratio); renderer.setSize(w, h) } }
+      if (reduced) beat = 0
+      jolt = Math.max(0, jolt - dt * 5); party = Math.max(0, party - dt); counts.fill(0); shadeCount = 0
+      const ended = g.phase === 'over'; overAt = ended ? overAt + dt : 0; const won = g.phase === 'won'; wonAt = won ? wonAt + dt : 0; if (padNow !== g.pad) { padNow = g.pad; setPad(padNow) }
+      // Who joined whom: the engine only keeps the result, so the parents are drawn from where they were last seen.
+      const alive = new Set(g.pieces.map(p => p.id))
+      for (const j of joins.splice(0)) {
+        const child = j.level < 6 && !reduced ? g.pieces.filter(p => p.level === j.level + 1 && p.kind === 'plain').sort((a, b) => a.age - b.age || Math.hypot(a.x - W / 2 - j.x, a.y - j.y) - Math.hypot(b.x - W / 2 - j.x, b.y - j.y))[0] : undefined; if (child) births.set(child.id, 0)
+        ;[...last].filter(([id, o]) => !alive.has(id) && o.level === j.level).sort(([, a], [, b]) => Math.hypot(a.x - j.x, a.y - j.y) - Math.hypot(b.x - j.x, b.y - j.y)).slice(0, 2).forEach(([id, o], i) => { last.delete(id); if (j.level === 6) dancers.push({ x: o.x, y: o.y, side: i ? 1 : -1, t: 0 }); else pulls.push({ ...o, tx: j.x, ty: j.y, t: 0 }) })
+      }
+      last.clear(); let highest = 0, worst: Game['pieces'][number] | null = null
+      const y0 = landing(g), hx = g.handX, near = (p: Game['pieces'][number]) => p.level === g.current && p.kind !== 'junk' && g.currentKind !== 'junk' && Math.hypot(p.x - hx, p.y - y0) < PIECES[p.level].r * 2 + .12, twinPiece = held > .5 ? g.pieces.find(near) : undefined
+      for (const p of g.pieces) {
+        if (wonAt > .45 && p.y > H) continue
+        last.set(p.id, { level: p.level, x: p.x - W / 2, y: p.y, a: p.a }); const r = radius(p), hit = hits.get(p.id) ?? { peak: 0, was: 0 }
+        if (p.squash > hit.was + .02) { hit.peak = p.squash; if (p.level === 4 && p.kind !== 'junk') kicks.set(p.id, 1) }
+        hit.was = p.squash; hits.set(p.id, hit)
+        // The parents meet first and the new piece pops out of them, also while the rules hold their breath.
+        const born = births.get(p.id); if (born !== undefined) { if (born > .4) births.delete(p.id); else births.set(p.id, born + dt); if (born < JOIN) continue }
+        // Flattens on the blow, springs back once and settles; stretches a little while it falls.
+        const k = hit.peak > 0 ? p.squash / hit.peak : 0, flat = reduced || ended ? 0 : k * k * (.04 + hit.peak * .1) * Math.cos((hit.peak - p.squash) * 10), tall = !reduced && p.age < .8 && p.squash < .05 && p.vy < -8 ? Math.min(.07, -p.vy / 420) : 0
+        const swell = born !== undefined ? PIECES[p.level].r / r * (.8 + .2 * back(clamp((born - JOIN) / .28))) : 1, kick = kicks.get(p.id) ?? 0
+        if (kick > 0) { if (kick - dt * 5 > 0) kicks.set(p.id, kick - dt * 5); else kicks.delete(p.id) }
+        if (p.age > .8 && Math.abs(p.vy) < 4) highest = Math.max(highest, p.y + r); if (p.over > .05 && (!worst || p.over > worst.over)) worst = p
+        const blink = (time + p.id * 1.7) % 4.1, yeppo = p.level === 6
+        wear(p.kind, p.level, p.id, { x: p.x - W / 2 + (p.over > .1 && !reduced && !ended ? Math.sin(time * 60) * .05 : 0), y: p.y, z: ((p.id * 29) % 5 - 2) * .05, a: p.a, r: r * swell, flat, tall, pump: Math.max(kick, beat), blink: yeppo ? blink < .14 && !reduced ? 1 : p.age > .45 && p.age < .75 ? 1 : 0 : 0, scared: yeppo && (g.danger > .1 || ended), look: yeppo ? [clamp((hx - p.x) / 4, -1, 1), clamp((HAND_Y - p.y) / 9, -1, 1)] : undefined })
+      }
+      for (const id of hits.keys()) if (!alive.has(id)) hits.delete(id)
+      for (const id of births.keys()) if (!alive.has(id)) births.delete(id)
+      for (let i = pulls.length - 1; i >= 0; i--) { const p = pulls[i]; p.t += dt / JOIN; if (p.t >= 1 || reduced) { pulls.splice(i, 1); continue } const k = p.t * p.t; put(p.level, 0, { x: p.x + (p.tx - p.x) * k, y: p.y + (p.ty - p.y) * k, z: .3, a: p.a, r: PIECES[p.level].r * (1 - k * .3), shadow: false }) }
+      // Two Yeppos leave dancing: two hops on the beat, a spin and over the rim.
+      for (let i = dancers.length - 1; i >= 0; i--) {
+        const d = dancers[i]; d.t += dt / 1.5; if (d.t >= 1 || reduced) { dancers.splice(i, 1); continue }
+        const hop = Math.abs(Math.sin(clamp(d.t / .45) * Math.PI * 2)), out = clamp((d.t - .45) / .55), go = out * out
+        put(6, 3 + d.side, { x: d.x + (d.side * 2.2 - d.x) * ease(clamp(d.t / .45)) + d.side * go * 5, y: d.y + hop * 1.3 + go * 17, z: 2.4, a: Math.sin(d.t * 14) * .4 + d.side * go * -4, r: 2.7 * (1 - go * .25), blink: d.t > .2 && d.t < .4 ? 1 : 0, shadow: false })
+      }
+      // Junk leaves over the rim, spinning.
+      for (let i = flung.length - 1; i >= 0; i--) { const d = flung[i]; d.t += dt / 1.1; if (d.t >= 1 || reduced) { flung.splice(i, 1); continue } put(JUNK, 1, { x: d.x + d.side * d.t * 7, y: d.y + 26 * d.t - 17 * d.t * d.t, z: 2.5 + d.t * 2, a: d.side * d.t * -11, r: 1.1, shadow: false }) }
+      // The piece in your hand.
+      const playing = g.phase === 'playing' && left(g) > 0, r = PIECES[g.current].r; if (heldLevel !== g.current || g.cooldown > .24) { heldLevel = g.current; held = 0 } held = playing ? Math.min(1, held + dt * (g.cooldown > .24 ? 0 : 5)) : 0
+      const dx = hx - W / 2 - heldX; heldX += dx * (1 - Math.exp(-dt * 28)); const show = held > .02, bob = reduced ? 0 : Math.sin(time * 3) * .06
+      if (show) wear(g.currentKind, g.current, 999, { x: heldX, y: HAND_Y + bob, z: 1, a: clamp(dx * -.4, -.5, .5), r: r * (reduced ? held : back(held)), pump: beat, shadow: false })
+      guide.visible = ghostRing.visible = ghostFill.visible = show; twin.visible = show && Boolean(twinPiece)
+      if (show) {
+        const top = HAND_Y - r - .1, low = y0 + r, len = Math.max(.01, top - low); guide.visible = len > .3; guide.position.set(heldX, low + len / 2, -D + .3); guide.scale.y = len; dashTex.repeat.y = len / .62; dashTex.offset.y = reduced ? 0 : -time * 1.2 % 1
+        const color = g.currentKind === 'junk' ? '#ff2e3d' : COLORS[g.current]; ghostRing.geometry = ghostRings[g.current]; for (const o of [ghostRing, ghostFill]) { o.position.set(heldX, y0, o === ghostRing ? .75 : .74); o.scale.setScalar(r); (o.material as THREE.MeshBasicMaterial).color.set(color) } (ghostFill.material as THREE.MeshBasicMaterial).opacity = twinPiece ? .5 : .28
+        if (twinPiece) { twin.position.set(twinPiece.x - W / 2, twinPiece.y, .4); twin.scale.setScalar(r * (reduced ? 1 : 1 + .03 * Math.sin(time * 9))) }
+      }
+      countdown.visible = Boolean(worst) && !ended; if (worst) { clock.uniforms.k.value = clamp(worst.over / OVERFLOW); countdown.position.set(worst.x - W / 2, worst.y, .5); countdown.scale.setScalar(radius(worst)) }
+      sets.forEach((parts, l) => parts.forEach((_, j) => { const o = drawn[l][j]; o.count = counts[l]; o.visible = counts[l] > 0; o.instanceMatrix.needsUpdate = true })); shadows.count = shadeCount; shadows.instanceMatrix.needsUpdate = true
+      // Near the rim, over it, and out of time: three steps you can tell apart without colour.
+      const close = clamp((highest - H + 1.6) / 1), want = g.danger > .02 || ended ? 1 : close * .62; alarm += (want - alarm) * (1 - Math.exp(-dt * 7)); hazard.opacity = alarm > .02 ? clamp(alarm * 1.8) : 0; hazard.color.set(g.danger > .02 || ended ? '#ff4a55' : '#ffb13d'); hazardStrip.scale.y = .42 + alarm * .34 + (reduced ? 0 : beat * alarm * .14); hazardTex.offset.x = reduced ? 0 : time * (g.danger > .02 ? 1.6 : .4) % 1
+      const shaking = reduced ? 0 : g.shaking, wobble = ended ? 0 : Math.sin(shaking * 34); flight.position.x = shaking > 0 ? -wobble * .28 : 0; flight.rotation.z = shaking > 0 ? wobble * .018 : 0; flight.position.y = reduced ? 0 : -jolt * jolt * .12
+      let angle = OPEN + (shaking > 0 ? Math.abs(Math.sin(shaking * 17)) * .16 * Math.min(1, shaking * 2) : 0); if (g.danger > .66 && !ended && !reduced) angle += .1 + Math.sin(time * 46) * .018
+      if (ended) { const t = overAt; angle = reduced ? 1.1 : t < .12 ? OPEN : t < .5 ? OPEN + (1.25 - OPEN) * ((t - .12) / .38) ** 3 : 1.1 + .15 * Math.exp(-(t - .5) * 5) * Math.cos((t - .5) * 17); if (t >= .5 && kickAt === 0) { kickAt = 1; jolt = 1; burst(0, H + .4, 3.5, 26, PINK, 8) } }
+      // The good ending: it swings right over, and shuts with one blow.
+      else if (won) { angle = reduced ? 1.5 : wonAt < .3 ? OPEN - .12 * Math.sin(wonAt / .3 * Math.PI / 2) : wonAt < .62 ? OPEN - .12 + (1.5 - OPEN + .12) * ((wonAt - .3) / .32) ** 3 : 1.5 - .07 * Math.exp(-(wonAt - .62) * 9) * Math.abs(Math.cos((wonAt - .62) * 20)); if (wonAt >= .62 && kickAt === 0) { kickAt = 1; jolt = 1; party = 2.5; burst(-2.5, H + .5, 2.5, 50, ACID, 11); burst(2.5, H + .5, 2.5, 50, PINK, 11) } }
+      else kickAt = 0
+      lid.rotation.x = angle
+      wallMat.color.setScalar(.8 + beat * .1 + (party > 0 && !reduced ? .22 : 0)); backFoam.uniforms.glow.value.setRGB(.05, .02, .06).multiplyScalar(beat * .7 + (party > 0 ? .8 : 0))
+      const shine = sunburst.material as THREE.MeshBasicMaterial; shine.opacity += ((party > 0 ? .55 : 0) - shine.opacity) * Math.min(1, dt * 5); sunburst.visible = shine.opacity > .01; sunburst.rotation.z = reduced ? 0 : time * .35
+      const queen = party > 0 ? g.pieces.filter(p => p.level === 6).pop() : undefined; if (queen) { sunburst.position.x = queen.x - W / 2; sunburst.position.y = queen.y }
+      scraps.forEach((s, i) => { if (s.t > 0) { s.t -= dt; s.vy -= 26 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.a += s.w * dt } const k = s.t > 0 ? s.s * Math.min(1, s.t * 7) : 0; e.set(s.a * .7, s.a, s.a); q.setFromEuler(e); n.compose(v.set(s.x, s.y, s.z), q, s3.set(k, k * 1.5, 1)); scrapMesh.setMatrixAt(i, n) }); scrapMesh.count = SCRAPS; scrapMesh.instanceMatrix.needsUpdate = true
+      for (const k of pows) { k.t = Math.min(1, k.t + dt * 3.2); const live = k.t < 1; k.o.visible = live; if (live) { const o = k.t < .3 ? back(k.t / .3) : 1; k.o.scale.setScalar(k.r * 3.15 * Math.max(.2, o)); (k.o.material as THREE.MeshBasicMaterial).opacity = k.t < .6 ? 1 : (1 - k.t) / .4 } }
+      renderer.render(scene, camera)
+    },
+    effect(ev) {
+      if (ev.type === 'merge') { const r = PIECES[ev.level].r, x = ev.x - W / 2; joins.push({ level: ev.level - 1 as Level, x, y: ev.y }); if (!reduced) boom(x, ev.y, r, ev.level === 2 ? ACID : ev.level === 6 ? PINK : COLORS[ev.level]); burst(x, ev.y, r, 6 + ev.level * 5, COLORS[ev.level], 5 + ev.level * 1.4); if (ev.level > 2) jolt = Math.max(jolt, .3 + ev.level * .1); if (ev.level === 6) party = 3 }
+      else if (ev.type === 'double') { const x = ev.x - W / 2; joins.push({ level: 6, x, y: ev.y }); if (!reduced) boom(x, ev.y, 3.4, PINK); burst(x, ev.y, 2.4, 70, '#ffc82e', 14); party = 3; jolt = 1 }
+      else if (ev.type === 'out') { const x = ev.x - W / 2; forget(2, x, ev.y); flung.push({ x, y: ev.y, side: x < 0 ? -1 : 1, t: 0 }); burst(x, ev.y, .8, 14, '#ff2e3d', 7) }
+      else if (ev.type === 'break') { const x = ev.x - W / 2; forget(ev.level, x, ev.y); if (!reduced) boom(x, ev.y, PIECES[ev.level].r * .8, '#bfefff'); burst(x, ev.y, PIECES[ev.level].r * .5, 26, '#bfefff', 8) }
+      else if (ev.type === 'hit') { if (ev.level > 2) jolt = Math.min(1, Math.max(jolt, PIECES[ev.level].r * ev.speed / 60)); if (ev.speed > 16) burst(ev.x - W / 2, ev.y, .1, 3, PAPER, 3) }
+    },
+    toCase(x) { return (x - w / 2 + (camera.view?.offsetX ?? 0)) / unit + W / 2 },
+    project(x, y) { v.set(x - W / 2, y, 0).project(camera); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h } },
+    dispose() { el.removeEventListener('webglcontextlost', lost); trash.forEach(o => o.dispose()); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
+  }
+}

@@ -114,3 +114,11 @@ Copiar este bloque:
 - Qué era: la versión de `main` del pinball (commit fb92646, «DANZ PINBALL mesa 1 EL ANTRO con motor propio, marcador LED y misiones»): `engine.ts`, `rules.ts`, `render.ts`, `dmd.ts`, con física propia en Canvas 2D y marcador DMD de 128×32.
 - Por qué se apartó: la rama `claude/project-thread-8ntuxl` (TwoHandsJokano) es la que el propietario ha ido probando y aprobando en el móvil: mesas por sala, vista 3D, niveles, rampa elevada. Al traer `main` a esa rama se quedó su versión.
 - Dónde está: historial de `main` hasta f4ea2f8 (`git show f4ea2f8:src/arcade/pinball/engine.ts`). La portada aprobada `public/arcade/twohandsjokano-cover.webp` se conserva y se usa.
+
+### RETO DE YEPPO — frases con reto en Arcade
+
+- **Estado:** apartado el 27/12/2026; lo sustituye «Retos de hoy» en Arcade (AR-HOY).
+- **Qué era:** un botón que enseñaba una frase de Yeppo con un reto para cada juego («Gana una mesa en difícil sin callarte el grito»), distinta cada día.
+- **Por qué se apartó:** el juego no comprobaba si lo cumplías, y convivía con seis retos diarios reales que estaban escondidos dentro de cada juego.
+- **Dónde está:** `YEPPO_DARES` en `src/arcade/ArcadeChooser.tsx`, commit `5d97150`.
+- **Posible reutilización:** las frases como misiones que el juego sí compruebe.
