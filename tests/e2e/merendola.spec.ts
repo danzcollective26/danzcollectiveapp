@@ -41,6 +41,27 @@ test('Merendola opens from the library and returns to it', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('a DANZPORTER head can drive the tank, and phone Back goes one step at a time', async ({ page }) => {
+  await quiet(page); await page.goto('/?seccion=arcade')
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64; canvas.getContext('2d')!.fillRect(16, 8, 32, 48)
+    const open = indexedDB.open('danzporter-heads', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('heads', { keyPath: 'id' })
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => { const tx = open.result.transaction('heads', 'readwrite'); tx.objectStore('heads').put({ id: '11111111-1111-4111-8111-111111111111', name: 'PRUEBA', createdAt: 1, png: canvas.toDataURL('image/png') }); tx.oncomplete = () => { open.result.close(); resolve() } }
+  }))
+  await page.locator('.arcade-choice').filter({ hasText: 'Merendola Blindada' }).click()
+  await game(page).getByRole('button', { name: '+ Crear' }).click({ timeout: 60_000 })
+  await game(page).getByRole('button', { name: 'Usar el cabezón PRUEBA' }).click()
+  await expect(game(page).locator('#en')).toHaveValue('PRUEBA')
+  await game(page).locator('#save').click(); await expect(game(page).locator('#cn')).toHaveText('PRUEBA')
+  await game(page).locator('#tomodes').click(); await expect(game(page).locator('#mopt')).toContainText('Reto del')
+  await game(page).locator('#mgo').click(); await expect(game(page).locator('#hud')).toBeVisible()
+  await page.goBack(); await expect(game(page).locator('#pause')).toBeVisible()
+  await page.goBack(); await expect(game(page).locator('#menu')).toBeVisible()
+  await page.goBack(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
+})
+
 test('two phones meet with a code, play live, and quitting gives the duel to the other', async ({ page, context }) => {
   test.setTimeout(180_000)
   await relay(context); const rival = await context.newPage(); await open(page); await open(rival)

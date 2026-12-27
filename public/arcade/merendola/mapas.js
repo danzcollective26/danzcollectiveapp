@@ -145,5 +145,5 @@ function buildWorld(scene, k, plan) {
   // Servilletas con la flor de DANZ
   const ft = new T3.TextureLoader().load('danz-flower.png'); ft.anisotropy = 4;
   if (!plan) for (const s of [-1, 1]) { const flat2 = (w, y, mat) => { const g = new T3.PlaneGeometry(w, w, 10, 10); g.rotateX(-Math.PI / 2); g.rotateY((s > 0 ? Math.PI : 0) + .2); g.translate(0, 0, s * 32); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)) + y); const m = new T3.Mesh(g, mat); W.add(m); return m; }; flat2(9, .05, new T3.MeshBasicMaterial({ color: '#19181c' })); flat2(6.4, .09, new T3.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false })); }
-  return { W, ring, rain, k, plan, dish() { const m = solid(dg); W.add(m); return m; } };
+  return { W, ring, rain, k, plan, trampa: !plan && typeof TRAMPA !== 'undefined' && TRAMPA[k] ? TRAMPA[k].monta(W) : null, dish() { const m = solid(dg); W.add(m); return m; } };
 }

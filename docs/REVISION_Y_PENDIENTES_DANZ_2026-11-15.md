@@ -1838,3 +1838,17 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Corregido:** en esta rama, sin publicar, DANZ Idle Studio no abría desde el cambio del objetivo; ahora hay una prueba que lo abre.
 - **Sin tocar:** portadas, reglas, récords, controles y direcciones de cada juego. Los juegos de otras ramas (LA MALETA, OPERACIÓN BAFLE, EL LOCAL, HOTEL DANZ) lo aplican en su PR.
 - **Límite:** el atrás se ha probado con el historial del navegador, no con un teléfono Android real. En Idle Studio el atrás funciona como antes.
+
+## ME01 · Merendola Blindada: los seis puntos (27/12/2026)
+
+- **Petición:** «Ha todos los puntos», sobre las seis propuestas: equipos en directo, cabezón en el tanque, reto del día, más escenarios, música y voces, y portada.
+- **En directo:** sala de 2 (duelo) o de 4 (equipos, fútbol, salsas o torneo), con parejas a elegir y huecos para la máquina. Quien crea la sala lleva el reloj, el balón y el resultado. Consumo estimado con 4 móviles: unos 80 mensajes por segundo de los 100 del plan gratuito de Supabase, así que cabe **una** partida de 4 a la vez. No usa tablas.
+- **Cabezones:** el creador enseña los de DANZPORTER guardados en ese móvil (`listHeads`). No se suben ni viajan en directo.
+- **Reto del día:** sale de la fecha de Madrid; misma misión, piloto y tanque para todos. La marca y la racha viven en el móvil y se comparten como texto; no hay clasificación.
+- **Escenarios:** estudio (bombos), club (láser) y furgoneta (curvas y frenazos), en `locales.js`. Seis misiones de historia pasan a ellos.
+- **Música y voz:** una base sintetizada por escenario, sin archivos ni música protegida. La frase de derribar se graba con el micrófono, tres segundos como mucho, y se queda en el móvil.
+- **Permiso cambiado:** `vercel.json` pasa de `microphone=()` a `microphone=(self)` para poder grabar. Afecta a toda la app; el navegador sigue pidiendo permiso.
+- **Atrás del móvil:** usa `useBackStep`: pausa, menú, biblioteca.
+- **Portada:** `portada-v2.webp`, hecha con el propio juego. Pendiente de aprobación.
+- **Pruebas:** build, `npm test` (708) y Playwright `merendola` y `arcade-library` en móvil (10). Equipos, fútbol, salsas, torneo, abandonos y cortes con móviles simulados.
+- **Sin probar:** conexión real de Supabase, teléfonos físicos, FPS, sonido y micrófono reales, y perfiles de tableta y ordenador.

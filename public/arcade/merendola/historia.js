@@ -20,7 +20,7 @@ const piezaDe = s => { const [t, k] = s.split(':'); return t === 'x' ? ['Persona
 const donde = {}; MISIONES.forEach((m, i) => { m.tipo = 'camp'; m.i = i; m.sitio = CAPS[m.c][0]; for (const g of m.gana) donde[g] = [i, false]; donde[m.extra] = [i, true]; });
 
 // ---------- Episodios ----------
-// Cada misión: nombre | texto | reto | sitio p,c,j | nivel 1-3 | rivales (o jefe) | cantidad | locura (hielo, mini, noche)
+// Cada misión: nombre | texto | reto | sitio p,c,j,e,b,f | nivel 1-3 | rivales (o jefe) | cantidad | locura (hielo, mini, noche)
 // La última es siempre un enfrentamiento de los de toda la vida contra su rival de la historia
 const EPIS = {};
 const EPI = {
@@ -29,11 +29,11 @@ Hilvanar a oscuras|Las agujas buenas están en la cocina y hay focos por todas p
 Carrera de medias|Quien cruce antes los aros se queda con la tela. No corras: vuela.|carrera|j|2|patuco,purpurina,astrogato|10
 A medida del gigante|Momirollo se ha enrollado con mi ovillo y ha crecido cuatro tallas. Hay que meterle el bajo.|jefe|j|2|momirollo
 La última puntada|Momirollo quiere la revancha, cara a cara. Le queda grande.|duelo|p|2|momirollo|3`],
-  chichabass: ['Se fue el bajo', `Prueba de sonido|Sin bajo no hay fiesta. Dispara a compás y despiertas los altavoces.|compas|c|1|robotijo,cubito|6
+  chichabass: ['Se fue el bajo', `Prueba de sonido|Sin bajo no hay fiesta. Dispara a compás y despiertas los altavoces.|compas|e|1|robotijo,cubito|6
 Derrama la mezcla|Pinta la cocina de salsa. Que se vea la onda.|pintar|c|1|tostator,robotijo,nuggetzilla
 El rodillo de la resaca|Alguien ha soltado el rodillo de amasar. Suena grave porque viene hacia ti.|huida|j|2
 Bafle a domicilio|El carro lleva mi subwoofer. Si lo rompen, bailamos en silencio.|escolta|p|2|tostator,cubito,patuco
-Batalla de graves|Tostator y su banda contra los nuestros. Sube eso.|puntos|c|2|tostator,robotijo,cubito|60`],
+Batalla de graves|Tostator y su banda contra los nuestros. Sube eso.|puntos|e|2|tostator,robotijo,cubito|60`],
   jokannon: ['Impresión fallida', `Calibrando la boquilla|Unas dianas para ajustar el pulso. Capa a capa, colega.|dianas|j|1||10
 Soporte vital|La tarta es una pieza de veinte horas. Que nadie la mueva de la cama.|defiende|c|1|robotijo,tostator,nigiri|50
 Piezas de recambio|Tienen mi bobina naranja en su base. Voy, la cojo y vuelvo.|roba|j|2|tostator,cubito,robotijo|2
@@ -67,18 +67,18 @@ El escudo es la tarta|Esa tarta es disco de oro. Defiéndela como tal.|defiende|
   bauldozer: ['Montaje y desmontaje', `Entrega de material|El carro va cargado de estructura. Ábrele camino.|escolta|p|1|brocolon,cactusbill,patuco
 Rodillo sin freno|Se ha soltado la apisonadora. Por aquí no era.|huida|c|1
 Mano de pintura|El cliente lo quiere todo azul. Tenemos noventa segundos.|pintar|j|2|cactusbill,nuggetzilla,brocolon
-Demolición controlada|Nuggetzilla se ha subido al escenario. Hay que desmontarlo con cuidado.|jefe|p|2|nuggetzilla
-Hecho a medida|Nuggetzilla ha vuelto a su talla y pide un mano a mano.|duelo|p|2|nuggetzilla|3`],
+Demolición controlada|Nuggetzilla se ha subido al escenario. Hay que desmontarlo con cuidado.|jefe|f|2|nuggetzilla
+Hecho a medida|Nuggetzilla ha vuelto a su talla y pide un mano a mano.|duelo|f|2|nuggetzilla|3`],
   tomyhawk: ['Corte limpio', `Afilar el hacha|Doce dianas. Al centro, como en la feria.|dianas|p|1||12
 Leña al hielo|Han helado la cocina. Derrápales encima.|derribos|c|2|reinapolo,cubito,momirollo|6|hielo
 El trozo grande|La tarta la reparto yo. Tráela a casa.|roba|c|2|reinapolo,cubito,nigiri|3
 Patata al corte|Pásala antes de que se cueza. Rápido y sin mirar.|patata|p|2|reinapolo,nigiri,cubito,palillo
 Corte final|Reina Polo dice que no se derrite por nadie. Ya veremos.|duelo|c|3|reinapolo|3`],
   monolito: ['Tú no entras', `Control de acceso|La tarta está en la lista. Los demás, no.|defiende|j|1|gomialien,patuco,astrogato|50
-Se cuela gente|Vienen por oleadas y todos dicen que conocen al DJ.|oleadas|c|2||4
+Se cuela gente|Vienen por oleadas y todos dicen que conocen al DJ.|oleadas|b|1||4
 Sala oscura|Se ha ido la luz en mitad del turno. Aguanta la puerta.|aguanta|j|2|aguazombi,momirollo,cubito|45|noche
 El invitado enorme|Aguazombi no cabe por la puerta. Explícaselo.|jefe|c|2|aguazombi
-Hoy no|Aguazombi trae refuerzos. Derecho de admisión.|derribos|c|3|aguazombi,momirollo,gomialien|9`],
+Hoy no|Aguazombi trae refuerzos. Derecho de admisión.|derribos|b|3|aguazombi,momirollo,gomialien|9`],
   alpixel: ['Error 404: merienda', `Nivel de prueba|Todos en miniatura. No es un bug, es una feature.|derribos|j|1|gomialien,robotijo,purpurina|7|mini
 Rellenar el lienzo|Cada casilla cuenta. Pinta más píxeles que ellos.|pintar|j|2|gomialien,tostator,robotijo
 Modo pelota|He programado un partido. La física es casi correcta.|futbol|c|2|gomialien,robotijo|3
@@ -157,10 +157,20 @@ Mi Waterloo|Sir Tenedor. Otra vez. Esta la gano.|derribos|p|3|tenedor,tostator,b
 El santo pastel|Está en su castillo. Hay que traerlo tres veces.|roba|j|2|croasan,reinapolo,nuggetzilla|3
 Pinchado con honor|Nuggetzilla es lo más parecido a un dragón que hay en la mesa.|duelo|p|3|nuggetzilla|3`]
 };
-const BASEK = { oleadas: [3, 300], avanza: [100, 210], huida: [100, 150], escolta: [100, 190], carrera: [10, 130], roba: [2, 180], defiende: [50, 60], dianas: [10, 60], sigilo: [5, 160], patata: [4, 180], pintar: [1e9, 80], futbol: [3, 180], duelo: [3, 170], red: [3, 180], derribos: [6, 170], bailes: [3, 170], magdalenas: [14, 90], compas: [6, 110], puntos: [60, 150], aguanta: [45, 45], jefe: [1, 190] };
+const BASEK = { oleadas: [3, 300], avanza: [100, 210], huida: [100, 150], escolta: [100, 190], carrera: [10, 130], roba: [2, 180], defiende: [50, 60], dianas: [10, 60], sigilo: [5, 160], patata: [4, 180], pintar: [1e9, 80], futbol: [3, 180], duelo: [3, 170], red: [3, 180], redeq: [8, 200], redfut: [3, 180], redsal: [1e9, 80], derribos: [6, 170], bailes: [3, 170], magdalenas: [14, 90], compas: [6, 110], puntos: [60, 150], aguanta: [45, 45], jefe: [1, 190] };
 // Monta una misión completa a partir de lo mínimo
 function reto(k, o = {}) {
   const [q, s] = BASEK[k], R = RETOS[k], m = { k, q, s, lv: 'normal', foes: [], pals: R.pals ?? (k === 'aguanta' ? 1 : 2), vidas: R.vidas, sitio: 'picnic', tipo: 'libre', n: '', ...o };
   if (k === 'aguanta' || k === 'defiende') m.s = m.q; if (k === 'aguanta') m.vidas = 4; if (k === 'jefe' && m.foes.length) { m.jefe = [m.foes[0], { facil: 480, normal: 580, dificil: 750 }[m.lv], 1.5]; m.foes = []; m.pals = 2; } return m;
 }
-for (const id in EPI) EPIS[id] = { n: EPI[id][0], m: EPI[id][1].split('\n').map((l, i, a) => { const [n, t, k, s, lv, f, q, mod] = l.split('|'); return reto(k, { n, t, sitio: { p: 'picnic', c: 'cocina', j: 'juguetes' }[s], lv: ['facil', 'normal', 'dificil'][lv - 1], foes: f ? f.split(',') : [], ...(+q ? { q: +q } : {}), mod, by: id, tipo: 'ep', ep: id, i, final: i === a.length - 1 }); }) };
+for (const id in EPI) EPIS[id] = { n: EPI[id][0], m: EPI[id][1].split('\n').map((l, i, a) => { const [n, t, k, s, lv, f, q, mod] = l.split('|'); return reto(k, { n, t, sitio: { p: 'picnic', c: 'cocina', j: 'juguetes', e: 'estudio', b: 'club', f: 'furgoneta' }[s], lv: ['facil', 'normal', 'dificil'][lv - 1], foes: f ? f.split(',') : [], ...(+q ? { q: +q } : {}), mod, by: id, tipo: 'ep', ep: id, i, final: i === a.length - 1 }); }) };
+
+// ---------- Reto del día ----------
+// Sale de la fecha de Madrid: la misma misión, el mismo piloto y el mismo tanque para todo el mundo
+const DIARIO = { derribos: [7, 120], bailes: [4, 150], magdalenas: [16, 90], compas: [8, 110], carrera: [10, 120], roba: [2, 160], dianas: [12, 60], sigilo: [5, 150], avanza: [100, 200], huida: [100, 140], jefe: [1, 170], duelo: [3, 160], futbol: [3, 170], oleadas: [4, 260], defiende: [50, 50] };
+const hoy = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d), dias = f => Math.round(Date.parse(f + 'T12:00:00Z') / 864e5);
+function delDia(f) {
+  const n = dias(f); let x = (n * 2654435761) >>> 0; const az = m => { x = Math.imul(x ^ x >>> 15, 2246822519) + 0x9e3779b9 >>> 0; return (x ^ x >>> 13) % m; }, saca = l => l.splice(az(l.length), 1)[0];
+  const ks = Object.keys(DIARIO), k = ks[(n * 7) % ks.length], [q, s] = DIARIO[k], sitio = Object.keys(ESCENA)[(n * 5) % 6], pil = EQUIPO[(n * 5) % EQUIPO.length], l = [...TODOS, ...NUEVOS].map(p => p.id), foes = Array.from({ length: RETOS[k].foes ?? 3 }, () => saca(l)), mod = az(4) || k === 'avanza' || k === 'huida' ? undefined : ['mini', 'noche', 'hielo'][az(3)];
+  return reto(k, { q, s, sitio, lv: 'normal', foes, mod, tipo: 'diario', dia: f, pil: pil.id, tanque: pil.tank, n: 'Reto del ' + f.slice(8) + '/' + f.slice(5, 7), ...(k === 'duelo' ? { rival: (p => ({ p, L: serie(p.tank) }))([...TODOS, ...NUEVOS].find(p => p.id === foes[0])) } : {}) });
+}

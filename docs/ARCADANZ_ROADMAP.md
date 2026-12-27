@@ -387,3 +387,17 @@ Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escen
 ## Merendola Blindada (ME01) — tanques de juguete en 3D, 27/12
 
 Nació como página suelta y el propietario pidió llevarlo a la app con torneo en directo. En rama, **pendiente de aprobar en móvil real**. El juego entero está en `public/arcade/merendola/` (three.js r128 propio, sin compilar, se abre en un marco del mismo origen) y `src/arcade/merendola/` le presta la conexión. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=merendola`. Es el primer juego de ARCADANZ con partidas entre móviles: salas por código, duelo de 2 y torneo de 4. Detalle, pruebas y pendientes en el registro (ME01).
+
+## ME01 · Merendola Blindada: los seis puntos (27/12/2026)
+
+- **Petición:** «Ha todos los puntos», sobre las seis propuestas: equipos en directo, cabezón en el tanque, reto del día, más escenarios, música y voces, y portada.
+- **En directo:** sala de 2 (duelo) o de 4 (equipos, fútbol, salsas o torneo), con parejas a elegir y huecos para la máquina. Quien crea la sala lleva el reloj, el balón y el resultado. Consumo estimado con 4 móviles: unos 80 mensajes por segundo de los 100 del plan gratuito de Supabase, así que cabe **una** partida de 4 a la vez. No usa tablas.
+- **Cabezones:** el creador enseña los de DANZPORTER guardados en ese móvil (`listHeads`). No se suben ni viajan en directo.
+- **Reto del día:** sale de la fecha de Madrid; misma misión, piloto y tanque para todos. La marca y la racha viven en el móvil y se comparten como texto; no hay clasificación.
+- **Escenarios:** estudio (bombos), club (láser) y furgoneta (curvas y frenazos), en `locales.js`. Seis misiones de historia pasan a ellos.
+- **Música y voz:** una base sintetizada por escenario, sin archivos ni música protegida. La frase de derribar se graba con el micrófono, tres segundos como mucho, y se queda en el móvil.
+- **Permiso cambiado:** `vercel.json` pasa de `microphone=()` a `microphone=(self)` para poder grabar. Afecta a toda la app; el navegador sigue pidiendo permiso.
+- **Atrás del móvil:** usa `useBackStep`: pausa, menú, biblioteca.
+- **Portada:** `portada-v2.webp`, hecha con el propio juego. Pendiente de aprobación.
+- **Pruebas:** build, `npm test` (708) y Playwright `merendola` y `arcade-library` en móvil (10). Equipos, fútbol, salsas, torneo, abandonos y cortes con móviles simulados.
+- **Sin probar:** conexión real de Supabase, teléfonos físicos, FPS, sonido y micrófono reales, y perfiles de tableta y ordenador.
