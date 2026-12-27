@@ -1799,3 +1799,5 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Siguiente**: que el propietario lo pruebe y decida aspecto, nombre, portada y misiones.
 
 **27/12, tras probarlo el propietario:** «Estética más adultos» y «es apelotón de cosas, pero va bien». Hecho: calle de noche, colores sucios, cuerpos con proporción adulta, mandos sobrios, enemigos con distancia entre sí y calle despejada. Pendiente de su visto bueno.
+
+**27/12, segunda prueba:** la jugabilidad gusta mucho; protagonista y gráficos, genéricos; los caídos confundían. Hecho: protagonista nuevo (EL COSTALERO), tres estilos gráficos jugables para elegir y los caídos salen del mapa. Pendiente de que elija.

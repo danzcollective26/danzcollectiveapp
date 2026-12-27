@@ -8,9 +8,10 @@ import { STREET, type Gift, type Level, type Mate } from './level.ts'
 export const STEP = 1 / 60
 export type WeaponId = 'plato' | 'casete' | 'graves' | 'laser'
 export type EnemyKind = 'vecino' | 'escoba' | 'senora' | 'presidente' | 'dron' | 'megafono'
-export type HeroId = 'chicharro' | 'tomyhawk' | 'monolito' | 'cosanostra'
+export type HeroId = 'costalero' | 'chicharro' | 'tomyhawk' | 'monolito' | 'cosanostra'
 /** The hero only changes the looks: every member of the crew plays the same. */
 export const HEROES: readonly { id: HeroId; name: string; note: string }[] = [
+  { id: 'costalero', name: 'EL COSTALERO', note: 'Lleva el bafle a cuestas.' },
   { id: 'chicharro', name: 'CHICHARRO', note: 'No sonríe ni ganando.' },
   { id: 'tomyhawk', name: 'TOMÁS', note: 'La música la pone él.' },
   { id: 'monolito', name: 'MONO', note: 'No ladra. Muerde.' },
@@ -100,11 +101,11 @@ export function spawnFoe(g: Game, kind: EnemyKind, x: number, y = 0, ambush = fa
   const f: Foe = { id: g.ids++, kind, x, y, vx: 0, vy: 0, face: x > g.hero.x ? -1 : 1, hp: FOE[kind].hp, ground: true, state: 'walk', act: 0, wait: .5 + random(g) * .8, age: random(g) * 6, hurt: 0, shield: kind === 'presidente' ? 9 : 0, stride: 0, ambush }
   g.foes.push(f); return f
 }
-/** Nobody gets hurt: the beat gets into them and they stay dancing at the back of the street. */
+/** Nobody gets hurt: the beat gets into them and they leave the street spinning, so nothing on the ground looks like a foe. */
 function dance(g: Game, f: Foe) {
   if (f.state === 'dance') return
   const points = FOE[f.kind].points
-  f.state = 'dance'; f.act = 0; f.vx = 0; f.vy = f.kind === 'dron' || f.kind === 'megafono' ? 0 : 6; g.score += points; g.danced++
+  f.state = 'dance'; f.act = 0; f.vx = (f.x < g.hero.x ? -1 : 1) * 5.5; f.vy = 10.5; f.ground = false; g.score += points; g.danced++
   g.fx.push({ type: 'dance', x: f.x, y: f.y + FOE[f.kind].height * .6, points, kind: f.kind })
   if (f.kind === 'dron' || f.kind === 'megafono') { g.fx.push({ type: 'boom', x: f.x, y: f.y + .6, size: 1.3 }); g.foes.splice(g.foes.indexOf(f), 1) }
 }
@@ -221,13 +222,13 @@ function moveVan(g: Game, input: Input) {
   for (const c of [...g.crates]) if (near(c.x, v.x, T.half + .5) && v.y < c.y + 1) breakCrate(g, c, 99)
 }
 
-/** Space between neighbours, how many may attack at once, and how long the dancers stay before leaving through a doorway. */
-const ROOM = 1.5, ATTACKERS = 2, PARTY = 4.5
+/** Space between neighbours and how many may attack at once. */
+const ROOM = 1.5, ATTACKERS = 2
 const SHOUTS = ['¡Son las siete!', '¡Que madrugo!', '¡Llamo a la poli!', '¡El volumen!', '¡Hay niños!', '¡A la cama!']
 function moveFoe(g: Game, f: Foe) {
   const t = target(g), dx = t.x - f.x, far = Math.abs(dx), side = dx > 0 ? 1 : -1
   f.age += STEP; f.hurt -= STEP; f.wait -= STEP; f.act -= STEP
-  if (f.state === 'dance') { fall(g, f); f.act += 2 * STEP; return }
+  if (f.state === 'dance') { f.act += 2 * STEP; f.vy -= TUNING.gravity * STEP; f.x += f.vx * STEP; f.y += f.vy * STEP; return }
   if (g.phase !== 'play') { f.state = 'walk'; f.vx = 0; if (f.kind !== 'dron') fall(g, f); return }
   if (f.kind === 'dron') {
     f.face = side; const goal = t.x + Math.sin(f.age * .9) * 3.4; f.vx += clamp(goal - f.x, -3, 3) * STEP * 3; f.vx *= .985; f.x += f.vx * STEP; f.y += (4.5 + Math.sin(f.age * 2.3) * .35 - f.y) * .05
@@ -330,7 +331,7 @@ export function step(g: Game, input: Input) {
   const w = g.view / 2, follow = g.boss ? h.x * .45 + (g.boss.x - 1) * .55 : h.x + h.face * g.view * .1, goal = clamp(clamp(follow, h.x - w + 1.2, h.x + w - 1.2), (lock?.from ?? g.back) + w, Math.max((lock?.from ?? g.back) + w, (lock?.to ?? L.length) - w)); g.cam += (goal - g.cam) * .07
   g.back = Math.max(g.back, g.cam - w - 7)
 
-  g.foes = g.foes.filter(f => f.state !== 'dance' || f.act < PARTY)
+  g.foes = g.foes.filter(f => f.state !== 'dance' || f.y > -5)
   if (g.phase === 'play') {
     // Waits for the edge of the screen so nobody pops into view.
     L.spawns.forEach((s, i) => { if (!g.spawned[i] && s.x < g.cam + w + 1.2 && h.x > s.at - w) { g.spawned[i] = true; spawnFoe(g, s.kind, s.x, s.y) } })

@@ -13,10 +13,15 @@ import './bafle.css'
  * mission, playable. Local practice: the record stays in this browser and gives no DANZPOINTS.
  * It can be mounted anywhere (the library or an arcade machine): it takes the whole screen and calls `onBack`.
  */
-const SAVE = 'danz-bafle-v1', ART = '/arcade/bafle/calle-provisional-v2.webp'
+const SAVE = 'danz-bafle-v2', ART = '/arcade/bafle/calle-provisional-v3.webp'
 type Save = { best: number; medal: string; hero: HeroId; look: LookId; music: boolean }
-const FRESH: Save = { best: 0, medal: '', hero: 'chicharro', look: '3d', music: true }
+const FRESH: Save = { best: 0, medal: '', hero: 'costalero', look: 'cartel', music: true }
 const load = (): Save => { try { return { ...FRESH, ...JSON.parse(localStorage.getItem(SAVE) ?? '{}') as Partial<Save> } } catch { return FRESH } }
+const LOOKS: readonly { id: LookId; name: string; note: string }[] = [
+  { id: 'cartel', name: 'CARTEL', note: 'Serigrafía a tres tintas' }, { id: 'grabado', name: 'GRABADO', note: 'Plumilla sobre papel viejo' }, { id: 'musica', name: 'COLOR AL OÍDO', note: 'Todo gris menos lo que suena' },
+  { id: 'pixel', name: 'PÍXEL', note: 'Como una recreativa' }, { id: '3d', name: '3D', note: 'Sin tratamiento' },
+]
+const lookOf = (id: LookId) => LOOKS.find(l => l.id === id) ?? LOOKS[0]
 const GIFT: Record<Gift, string> = { plato: 'PLATOS', casete: 'CASETES', graves: 'GRAVES', laser: 'LÁSER', corazon: '+1 VIDA', bolas: '+6 BOLAS' }
 const num = (n: number) => n.toLocaleString('es-ES')
 type Hud = { score: number; hearts: number; weapon: string; ammo: number; balls: number; van: number; boss: number; phase: Game['phase']; count: number; inVan: boolean; nearVan: boolean; rescued: number }
@@ -123,16 +128,16 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   const button = (name: 'jump' | 'fire' | 'ball') => ({ onPointerDown: (e: PointerEvent) => { hold(e); if (paused) return; held.current[name] = true; if (name !== 'fire') tap.current[name] = true }, onPointerUp: () => { held.current[name] = false }, onPointerCancel: () => { held.current[name] = false }, onLostPointerCapture: () => { held.current[name] = false }, onContextMenu: (e: React.MouseEvent) => e.preventDefault() })
 
   if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" eyebrow="ARCADANZ · EN PRUEBAS" art={ART} accent="#ff9a3c" modeName="MISIÓN 1 · LA CALLE" image={ART}
-    summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${save.look === 'pixel' ? 'PÍXEL' : '3D'}${save.best ? ` · RÉCORD ${num(save.best)}` : ''}`}
+    summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${lookOf(save.look).name}${save.best ? ` · RÉCORD ${num(save.best)}` : ''}`}
     notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} action={{ label: 'A LA CALLE', hint: 'Práctica local, sin DANZPOINTS', onClick: () => void start() }}
     settings={<div className="bafle-settings">
       <h4>Quién sale</h4><div role="group" aria-label="Personaje">{HEROES.map(h => <button key={h.id} type="button" aria-pressed={save.hero === h.id} onClick={() => keep({ hero: h.id })}><b>{h.name}</b><small>{h.note}</small></button>)}</div>
-      <h4>Aspecto</h4><div role="group" aria-label="Aspecto">{([['3d', '3D', 'Como LA FUGA'], ['pixel', 'PÍXEL', 'Como una recreativa']] as const).map(([id, name, note]) => <button key={id} type="button" aria-pressed={save.look === id} onClick={() => keep({ look: id })}><b>{name}</b><small>{note}</small></button>)}</div>
+      <h4>Aspecto</h4><div role="group" aria-label="Aspecto">{LOOKS.map(({ id, name, note }) => <button key={id} type="button" aria-pressed={save.look === id} onClick={() => keep({ look: id })}><b>{name}</b><small>{note}</small></button>)}</div>
       <label><input type="checkbox" checked={save.music} onChange={e => keep({ music: e.target.checked })}/> Música</label>
     </div>}
     help={<>
       <h2>AQUÍ NO MUERE NADIE. BAILAN.</h2>
-      <p>La comunidad se ha llevado los bafles y a medio colectivo. Recupéralos a base de música: a quien le das, se pone a bailar.</p>
+      <p>La comunidad se ha llevado los bafles y a medio colectivo. Recupéralos a base de música: a quien le das, se va bailando de la calle.</p>
       <p><b>Palanca:</b> correr, agacharte y apuntar arriba o en diagonal. En el aire, abajo dispara al suelo.</p>
       <p><b>FUEGO:</b> mantén pulsado. Pegado a alguien, discazo en la cabeza, que vale más.</p>
       <p><b>BOLA:</b> bola de espejos. Revienta cajas y carpetas de presidente.</p>
@@ -165,13 +170,13 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     </div>
     {paused && <div className="bafle-over" role="dialog" aria-modal="true" aria-label="Pausa"><div><h2>PAUSA</h2>
       <button type="button" className="is-main" autoFocus onClick={() => { audio.current?.start(); pause(false) }}>SEGUIR</button>
-      <button type="button" onClick={() => keep({ look: save.look === 'pixel' ? '3d' : 'pixel' })}>ASPECTO: {save.look === 'pixel' ? 'PÍXEL' : '3D'}</button>
+      <button type="button" onClick={() => keep({ look: LOOKS[(LOOKS.indexOf(lookOf(save.look)) + 1) % LOOKS.length].id })}>ASPECTO: {lookOf(save.look).name}</button>
       <button type="button" onClick={() => keep({ music: !save.music })}>MÚSICA: {save.music ? 'SÍ' : 'NO'}</button>
       <button type="button" onClick={leave}>SALIR AL MENÚ</button></div></div>}
     {!paused && h?.phase === 'dead' && g && g.since > .9 && <div className="bafle-over" role="dialog" aria-modal="true" aria-label="Te han mandado a dormir"><div><small>TE HAN MANDADO A DORMIR</small><h2>¿OTRA RONDA?</h2>{h.count > 0 && <strong className="bafle-count">{h.count}</strong>}
       <button type="button" className="is-main" autoFocus onClick={() => { carryOn(g); setHud(hudOf(g)) }}>SEGUIR DESDE EL ÚLTIMO PUNTO</button><p>Te quedas con la mitad de los puntos.</p><button type="button" onClick={leave}>A DORMIR</button></div></div>}
     {!paused && h?.phase === 'win' && g && g.since > 1.6 && <div className="bafle-over is-win" role="dialog" aria-modal="true" aria-label="Misión cumplida"><div><small>MISIÓN CUMPLIDA</small><h2>{medal(g)}</h2><strong className="bafle-count">{num(h.score)}</strong>{record && <em>NUEVO RÉCORD</em>}
-      <ul><li><b>{g.danced}</b> vecinos bailando</li><li><b>{g.rescued}/{g.captives.length}</b> colegas libres</li><li><b>{g.continues}</b> rondas de más</li></ul>
+      <ul><li><b>{g.danced}</b> vecinos a bailar</li><li><b>{g.rescued}/{g.captives.length}</b> colegas libres</li><li><b>{g.continues}</b> rondas de más</li></ul>
       <button type="button" className="is-main" autoFocus onClick={() => void start()}>OTRA VEZ</button><button type="button" onClick={leave}>MENÚ</button></div></div>}
   </div>
 }

@@ -36,9 +36,9 @@ test('a jump reaches the first platforms and a hole costs a heart', () => {
   const g = empty(); g.hero.x = 24; step(g, { ...NO_INPUT, jump: true, jumpPressed: true }); run(g, 1, { jump: true }); assert.equal(g.hero.y, 2.3)
   g.hero.x = 62; g.hero.y = 0; g.hero.safe = 0; run(g, 1); assert.equal(g.hero.hearts, TUNING.hearts - 1); assert.ok(g.hero.x < 61)
 })
-test('hit neighbours dance and stop being a danger', () => {
+test('hit neighbours dance off the map and stop being a danger', () => {
   const g = empty(), f = spawnFoe(g, 'vecino', 6); run(g, .6, { fire: true })
-  assert.equal(f.state, 'dance'); run(g, 4); assert.equal(g.hero.hearts, TUNING.hearts); assert.ok(g.foes.includes(f))
+  assert.equal(f.state, 'dance'); run(g, 4); assert.equal(g.hero.hearts, TUNING.hearts); assert.ok(!g.foes.includes(f))
 })
 test("the president's folder stops records from the front, not a mirror ball", () => {
   const g = empty(), f = spawnFoe(g, 'presidente', 8); run(g, .5, { fire: true }); assert.notEqual(f.state, 'dance')

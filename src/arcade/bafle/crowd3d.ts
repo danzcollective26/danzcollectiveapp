@@ -8,9 +8,30 @@ import { BONES, Body, SIZE, base, buildCast, type Bone, type FighterId, type Loo
 import { inkMaterial } from '../clash/figure3d'
 import { reach } from '../clash/rig3d'
 
-export type Who = FighterId | 'vecino' | 'escoba' | 'senora' | 'presidente'
+export type Who = FighterId | 'costalero' | 'vecino' | 'escoba' | 'senora' | 'presidente'
 type V = [number, number, number]
+const WOOD = '#6b4a30', SACK = '#d8cbb0', SASH = '#d8202c'
 const NEIGHBOURS: Record<Exclude<Who, FighterId>, { look: Look; dress: (s: Body) => void }> = {
+  // The hero carries the sound system the way the bearers of a procession carry theirs: sackcloth on the head,
+  // red sash round the waist and the whole weight on the neck. Nobody else in the street has that outline.
+  costalero: {
+    look: { skin: '#d2a684', top: '#e6e0d2', topDark: '#b8b1a2', legs: '#23222b', shoe: '#e6e0d2', sole: '#8a6a44', sleeve: 0, scale: 1, broad: 1.12, arm: 16.5, brow: '#17110f', eyes: 'none' },
+    dress: s => {
+      s.on('hips').tube(SASH, 32, 32, 34, 0, 12, 0, 0, 0, 16).box(SASH, 15, 62, 6, -27, -24, 14, 2, 0, 0, -.12).on('hips', 0); for (const y of [4, 12, 20]) s.add(new THREE.TorusGeometry(32.4, 1.1, 5, 18), '#8f1019', 0, y, 0, Math.PI / 2)
+      // Sackcloth: a thick roll on the brow and the cloth down the neck.
+      s.on('head').ball(SACK, 34, 0, 47, -5, 1, .82, 1).add(new THREE.TorusGeometry(29, 9.5, 8, 18), SACK, 0, 47, 0, Math.PI / 2 - .12).box(SACK, 56, 46, 12, 0, 22, -29, 5, .16)
+      s.on('head', 0).add(new THREE.TorusGeometry(31, 2, 5, 18), SASH, 0, 53, 0, Math.PI / 2 - .12)
+      // Hard face: broken nose, sunken eyes, moustache and jaw in shadow.
+      s.box('#7a5a48', 48, 15, 44, 0, 4.5, 5, 6).box('#d2a684', 12, 17, 15, 1, 28, 31, 3, 0, 0, .12).box('#17110f', 32, 9, 7, 0, 18.5, 30, 3).box('#17110f', 9, 13, 6, -16, 13, 28, 2).box('#17110f', 9, 13, 6, 16, 13, 28, 2)
+      for (const x of [-13, 13]) s.box('#5e3a28', 17, 9, 4, x, 38, 27, 2).box('#f4efe4', 9, 3.4, 4, x, 37, 28.6, 1).box('#17110f', 3.6, 3.8, 4, x + 1, 37, 29.6, 1)
+      // The bafle, on the back: its cones look at whoever is watching.
+      s.on('chest').box(WOOD, 78, 148, 74, 0, 70, -64, 3).box('#3a271a', 82, 7, 78, 0, 141, -64, 1).box('#3a271a', 82, 7, 78, 0, -1, -64, 1)
+      s.box('#16141b', 5, 128, 62, -39, 70, -64, 1)
+      for (const [y, r] of [[42, 27], [102, 20]]) s.add(new THREE.TorusGeometry(r, 3.4, 7, 22), '#b9b2a4', -42, y, -64, 0, Math.PI / 2).add(new THREE.CylinderGeometry(r * .92, r * .4, 9, 20), SASH, -41, y, -64, 0, 0, Math.PI / 2).ball('#16141b', r * .36, -46, y, -64, .6, 1, 1)
+      for (const x of [-25, 25]) s.box('#a8895a', 9, 84, 6, x, 44, 24, 2, 0, 0, x * .004).box('#a8895a', 9, 8, 66, x, 84, -6, 2)
+      for (const side of ['L', 'R'] as const) s.on(`fore${side}`).tube(SASH, 13.5, 13, 16, 0, -30).on(`shin${side}`).tube(SACK, 15.5, 15, 26, 0, -46)
+    },
+  },
   vecino: {
     look: { skin: '#f0c19a', top: '#5d6f86', topDark: '#465569', legs: '#5d6f86', shoe: '#4a3428', sole: '#8a7a64', sleeve: 2, cuff: '#aab4c0', scale: 1, broad: .98, arm: 13, brow: '#4a3024' },
     dress: s => {

@@ -5,7 +5,7 @@ Se abre con `?seccion=arcade&juego=operacion-bafle` o desde `/test`. Fuera de la
 aprobada: la imagen es una captura provisional. No concede DANZPOINTS.
 
 **Idea:** son las siete y la comunidad de vecinos se ha llevado los bafles y a medio colectivo. Aquí no muere
-nadie: a quien le das con la música, se pone a bailar y se va de fiesta por un portal.
+nadie: a quien le das con la música, sale girando del mapa, para que nada en el suelo parezca un enemigo.
 
 | Archivo | Qué hace |
 | --- | --- |
@@ -14,6 +14,7 @@ nadie: a quien le das con la música, se pone a bailar y se va de fiesta por un 
 | `crowd3d.ts` | Personas: los luchadores 3D de TEKNO K.O. con proporción adulta, más los vecinos |
 | `things3d.ts`, `street3d.ts` | Armas, furgo, barredora y calle, hechas por código |
 | `stage3d.ts` | Dibujo, en 3D o en píxel (misma escena, pintada pequeña y con pocos colores) |
+| `print.ts` | Estilos gráficos: CARTEL (serigrafía), GRABADO y COLOR AL OÍDO; usan la profundidad para apagar el fondo |
 | `audio.ts` | Música y efectos sintetizados |
 | `BafleGame.tsx` | Menú, mandos y marcador |
 
@@ -28,6 +29,10 @@ entera, no toca la URL y al desmontarse suelta música, bucle y teclado.
 - Sin comprobar: fluidez, tacto de los mandos y sonido en un móvil real; la dificultad con personas.
 
 ## Pendiente de decidir por el propietario
+
+**27/12, segunda prueba:** «la jugabilidad mola mucho»; el protagonista y los gráficos le parecían genéricos. Propuesta:
+EL COSTALERO (bafle a cuestas, costal y faja) y tres estilos para elegir. Al elegir uno, quitar los demás del menú.
+Las siguientes misiones deben subir dificultad y cambiar trampas y enemigos.
 
 Decidido el 27/12: 3D en Arcade y píxel en la recreativa. Tras probarlo, el propietario pidió una estética más
 adulta (calle de noche, colores sucios, cuerpos sin cabezón, mandos sobrios) y que no se apelotonaran las cosas:

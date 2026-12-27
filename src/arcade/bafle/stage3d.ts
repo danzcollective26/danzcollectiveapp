@@ -7,8 +7,9 @@ import { BOSS_BOX, jet, type Foe, type Fx, type Game, type HeroId, type ShotKind
 import { Person, crowdInk, forgetCasts, type PoseIn } from './crowd3d'
 import { buildStreet, sign } from './street3d'
 import * as T from './things3d'
+import { PRINTS, SPOTS, createPrint, type PrintId } from './print'
 
-export type LookId = '3d' | 'pixel'
+export type LookId = '3d' | 'pixel' | PrintId
 export interface Stage { /** Units of street that fit across. */ view: number; resize(w: number, h: number): void; render(g: Game, dt: number): void; effect(fx: Fx): void; project(x: number, y: number): { x: number; y: number }; setLook(look: LookId): void; dispose(): void }
 const FOV = 22, TAN = Math.tan(FOV / 2 * Math.PI / 180), PIXEL_ROWS = 208, PUFFS = 90, BITS = 160, NOTES = 40
 const FLOAT_COLORS = ['#ffb04a', '#ff5a4a', '#e8e0d0']
@@ -81,6 +82,10 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       gl_FragColor = vec4(floor(clamp(c, 0., 1.) * 9. + .5 + bayer(u * size) * .3) / 9., 1.); }` }))
   const screen = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); screen.add(new THREE.Mesh(keep(new THREE.PlaneGeometry(2, 2)), post))
 
+  const print = keep(createPrint()), printed = () => look in PRINTS
+  /** Where music is sounding: the colour of `musica` lives there. */
+  let echoes: { x: number; y: number; r: number; age: number; life: number }[] = []
+
   let W = 1, H = 1, tall = 8, base = -1.5, lift = 0
   const api: Stage = {
     view: 16,
@@ -91,6 +96,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
     },
     setLook(next) { look = next; fit() },
     effect(fx) {
+      if (look === 'musica' && ['dance', 'boom', 'melee', 'rescue', 'pickup', 'win'].includes(fx.type)) echoes.push({ x: fx.x, y: fx.y, r: fx.type === 'dance' ? 2 : fx.type === 'win' ? 14 : 1.7, age: 0, life: fx.type === 'win' ? 6 : 1.1 })
       switch (fx.type) {
         case 'shot': kick = 1; pop(fx.x, fx.y, fx.weapon === 'graves' || fx.weapon === 'bajo' ? 4 : 1, ['#fff3b0', '#ffd23f'], 3); break
         case 'spark': pop(fx.x, fx.y, fx.block ? 2 : 3, fx.block ? ['#ffffff', '#8fb2ff'] : ['#ffffff', '#ffc04a', '#ff7a2a'], 4); break
@@ -129,11 +135,11 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       for (const f of g.foes) {
         if (Math.abs(f.x - g.cam) > api.view / 2 + 2.5) continue
         if (f.kind === 'dron' || f.kind === 'megafono') { thingFoe(f); shade(f.x, 0, 0, f.kind === 'dron' ? .9 : 1.5); continue }
-        const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind), back = dancing ? Math.min(1.5, f.act * 1.4) + Math.max(0, f.act - 2.6) * 1.6 : f.kind === 'senora' ? .3 : 0, wind = f.state === 'windup' ? { vecino: .5, senora: .5, escoba: .34, presidente: .5 }[f.kind as 'vecino'] : 0
+        const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind), back = dancing ? -Math.min(1.9, f.act * 4) : f.kind === 'senora' ? .3 : 0, wind = f.state === 'windup' ? { vecino: .5, senora: .5, escoba: .34, presidente: .5 }[f.kind as 'vecino'] : 0
         const swing = f.state === 'windup' ? .65 * (1 - Math.max(0, f.act) / wind) + .05 : f.state === 'recover' ? .85 : 0
-        const act: PoseIn['act'] = dancing ? 'dance' : f.state === 'scared' ? 'panic' : f.kind === 'escoba' ? 'broom' : f.kind === 'presidente' && f.shield > 0 ? 'shield' : 'walk'
-        const m = p.pose({ x: f.x, y: f.y, z: -back, face: f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, style: f.id % 7, flash: f.hurt > 0 && !dancing ? 1 : 0, spin: dancing && f.act < .75 && !o.reduced ? f.face * f.act / .75 * Math.PI * 2 : 0 }, dt)
-        shade(f.x, f.y > .1 && f.ground ? f.y : Math.max(0, floorOf(g, f.x, f.y)), -back, 1)
+        const act: PoseIn['act'] = dancing ? 'cheer' : f.state === 'scared' ? 'panic' : f.kind === 'escoba' ? 'broom' : f.kind === 'presidente' && f.shield > 0 ? 'shield' : 'walk'
+        const m = p.pose({ x: f.x, y: f.y, z: -back, face: f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, style: f.id % 7, flash: f.hurt > 0 && !dancing ? 1 : 0, spin: dancing && !o.reduced ? -f.act * 11 : 0 }, dt)
+        if (!dancing) shade(f.x, f.y > .1 && f.ground ? f.y : Math.max(0, floorOf(g, f.x, f.y)), -back, 1)
         if ((f.kind === 'escoba' || f.kind === 'presidente') && !dancing && (f.kind === 'escoba' || f.shield > 0)) { const t = prop(f); t.matrix.copy(m); t.visible = true; paint(t, f.hurt > 0) }
       }
       for (const [id, t] of held) if (!g.foes.some(f => f.id === id && f.state !== 'dance' && (f.kind === 'escoba' || f.shield > 0))) { t.removeFromParent(); held.delete(id) }
@@ -170,15 +176,24 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       dust = dust.filter(b => { b.age += dt; const k = b.age / b.life; if (k >= 1) return false; if (!b.note) b.vy -= 15 * dt; else { b.vy *= .97; b.vx = b.vx * .96 + Math.sin(b.age * 6 + b.s * 40) * .06 } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.note) place(notes, b.x, b.y, Math.max(b.z, -1), 0, 0, Math.sin(b.age * 5) * .3, b.s * Math.min(1, k * 6) * Math.min(1, (1 - k) * 3), undefined, 1, b.color); else place(bits, b.x, b.y, b.z, b.age * 9, 0, b.age * 7, b.s * (1 - k * .7), undefined, undefined, b.color); return true })
       for (const m of [beam, wave, hush, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0 }
 
-      if (look === 'pixel') { renderer.setRenderTarget(small); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(screen, flat) } else renderer.render(scene, camera)
+      if (look === 'pixel') { renderer.setRenderTarget(small); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(screen, flat) }
+      else if (printed()) {
+        const u = print.uniforms, pxs = u.size.value.y / tall; u.near.value = camera.near; u.far.value = camera.far; u.dist.value = dist; u.style.value = PRINTS[look as PrintId]; u.slide.value.set(cx * pxs, cy * pxs)
+        if (look === 'musica') {
+          echoes = echoes.filter(q => (q.age += dt) < q.life)
+          const from: [number, number, number][] = [...echoes.slice(-6).map(q => { const t = q.age / q.life; return [q.x, q.y, q.r * Math.min(1, t * 6) * Math.min(1, (1 - t) * 2.4)] as [number, number, number] }), ...(h.inVan ? [[v.x, v.y + 1.3, 2.1 + v.recoil * .3] as [number, number, number]] : [[h.x - h.face * .35, h.y + 1.1, .95 + h.recoil * .12] as [number, number, number]]), ...g.shots.filter(s => s.mine).slice(-7).map(s => [s.x, s.y, .32 + s.size] as [number, number, number])]
+          for (let i = 0; i < SPOTS; i++) { const s = from[i]; if (!s) { print.spots[i].set(0, 0, 0); continue } const q = api.project(s[0], s[1]); print.spots[i].set(q.x / W, 1 - q.y / H, s[2] / tall) }
+        }
+        renderer.setRenderTarget(print.target); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(print.scene, flat)
+      } else renderer.render(scene, camera)
       // A phone that cannot keep up gets fewer pixels first and no shadows later.
-      if (!lite && dt > 0) { frames++; spent += dt; if (frames >= 90) { slow = spent / frames > 1 / 42 ? slow + 1 : 0; frames = 0; spent = 0; if (slow >= 2) { slow = 0; if (look === '3d' && ratio > 1) { ratio = Math.max(1, ratio - .5); fit() } else if (renderer.shadowMap.enabled && sun.castShadow) sun.castShadow = false } } }
+      if (!lite && dt > 0) { frames++; spent += dt; if (frames >= 90) { slow = spent / frames > 1 / 42 ? slow + 1 : 0; frames = 0; spent = 0; if (slow >= 2) { slow = 0; if (look !== 'pixel' && ratio > 1) { ratio = Math.max(1, ratio - .5); fit() } else if (renderer.shadowMap.enabled && sun.castShadow) sun.castShadow = false } } }
     },
     dispose() { el.removeEventListener('webglcontextlost', lost); for (const p of people.values()) p.dispose(); street.dispose(); for (const t of trash) t.dispose(); forgetCasts(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
   }
   const fit = () => {
     if (look === 'pixel') { const rows = Math.round(PIXEL_ROWS * Math.max(1, tall / 8)), cols = Math.round(rows * W / H); small.setSize(cols, rows); post.uniforms.size.value.set(cols, rows); renderer.setPixelRatio(lite ? .5 : Math.min(2, window.devicePixelRatio || 1)) } else renderer.setPixelRatio(ratio)
-    renderer.setSize(W, H, false)
+    renderer.setSize(W, H, false); if (printed()) { const r = renderer.getPixelRatio(); print.resize(Math.round(W * r), Math.round(H * r)) }
   }
   const floorOf = (g: Game, x: number, y: number) => { let best = 0; for (const p of g.level.platforms) if (x > p.x && x < p.x + p.w && y >= p.y - .05 && p.y > best) best = p.y; return best }
   const thingFoe = (f: Foe) => {
