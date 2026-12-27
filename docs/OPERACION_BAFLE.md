@@ -66,9 +66,9 @@ portada inspirada en Metal Slug con el protagonista.
 - **`paint3d.ts`:** suciedad y luz de cada lámpara en el decorado, haces de luz, carteles, fuego pintado y resplandor con corrección de color.
   Si el teléfono no llega, baja la resolución, luego quita el resplandor y al final las sombras. El aspecto píxel no lleva resplandor.
 - **Metro:** arcos con vidriera sobre los azulejos.
-- **Portada:** `portada-v6.webp` (de pie, con rótulo) y `portada-ancha-v6.webp` (tumbado), y `portada-menu-v6.webp` para el menú del móvil. Cosa dibujado desde
-  cero en cómic (sin píxeles de ninguna foto), con metralleta de cargador de vinilo en una mano y una copa de balón en la otra, delante de una explosión
-  de bafles. Sin frases, solo el rótulo. No usa arte ni logotipo de Metal Slug ni de ninguna película. Pendiente del visto bueno.
+- **Portada:** `portada-v7.webp` (de pie, con rótulo), `portada-ancha-v7.webp` (tumbado) y `portada-menu-v7.webp` (menú del móvil). Hecha con la segunda foto
+  de Cosa pasada a cartel de cómic (tintas planas, trama y contorno de pegatina), en la familia de las portadas de Groove Ninja y Collecta. Su cara no se ha
+  cambiado. El bate y la copa son pegatinas sueltas, no están en su mano. La foto original no está en el repositorio. Pendiente del visto bueno.
 
 ## Comprobado y sin comprobar
 
