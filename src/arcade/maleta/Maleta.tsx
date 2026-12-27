@@ -5,11 +5,12 @@ import { pulse } from '../../feel/haptics'
 import { createAudio } from './audio'
 import { aim, CASE, createGame, daySeed, drop, left, mult, parseRecords, PIECES, record, shake, SHAKE_NEED, STEP, step, takeEvents, win, type Game, type Kind, type Level, type Records } from './engine'
 import { createStage, type Stage } from './stage3d'
+import { useBackStep } from '../backStep'
 import { complete, done, GIGS, nextGig, parseTour, say, starsFor, type Goal } from './tour'
 import './maleta.css'
 
 /**
- * LA MALETA · playable test (27/12/2026), only linked from /test until the owner approves it.
+ * LA MALETA (27/12/2026), in the Arcade library since the owner approved it.
  * Local practice: records stay in this browser and give no DANZPOINTS.
  */
 type Mode = 'gira' | 'libre' | 'dia'
@@ -146,6 +147,7 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
   const daily = records.daily?.day === today() ? records.daily.best : 0
 
   const total = stars.reduce((a, b) => a + b, 0), upcoming = nextGig(stars)
+  useBackStep(run > 0 || map, () => { if (!run) setMap(false); else if (paused || end || failed) leave(); else setPaused(true) })
   if (!run && map) return <section className="maleta-lobby maleta-map" role="dialog" aria-modal="true" aria-label="LA GIRA" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setMap(false) } }}>
     <header><button type="button" aria-label="Volver" onClick={() => setMap(false)}>←</button><h1>LA GIRA</h1><b aria-label={`${total} de ${GIGS.length * 3} estrellas`}><i/>{total}/{GIGS.length * 3}</b></header>
     <ol>{GIGS.map((g, i) => <li key={g.name}><button type="button" disabled={i > upcoming} data-big={g.big || undefined} data-next={i === upcoming && !stars[i] || undefined} autoFocus={i === upcoming} aria-label={i > upcoming ? `Bolo ${i + 1}, cerrado` : `Bolo ${i + 1}: ${g.name}. ${stars[i]} de 3 estrellas`} onClick={() => start(i)}>

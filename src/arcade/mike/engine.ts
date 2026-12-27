@@ -1,3 +1,4 @@
+import { NO_PERKS, type Perks } from './taller.ts'
 import { BOSS_INFO, buildMap, CITY_QUIPS, cityById, MAP, MIKE_LINES, QUIPS, type BossId, type City, type CityId, type EnemyKind, type Obstacle } from './cities.ts'
 
 /**
@@ -7,6 +8,8 @@ import { BOSS_INFO, buildMap, CITY_QUIPS, cityById, MAP, MIKE_LINES, QUIPS, type
 export const STEP = 1 / 60
 export const MAX_SLOTS = 6
 export const MAX_LEVEL = 5
+/** A maxed weapon plus its matching extra becomes a special version: one level above the maximum. */
+export const FUSION_LEVEL = MAX_LEVEL + 1
 
 export type WeaponId = 'fajo' | 'lluvia' | 'cadena' | 'monedas' | 'impresora' | 'maletin' | 'guardas'
 export type PassiveId = 'reloj' | 'zapatillas' | 'iman' | 'inversion' | 'agua'
@@ -27,6 +30,16 @@ export const PASSIVES: Record<PassiveId, { name: string; text: string }> = {
   iman: { name: 'Imán', text: 'Recoges billetes un 30 % más lejos.' },
   inversion: { name: 'Inversión', text: 'Todas las armas pegan un 12 % más.' },
   agua: { name: 'Agua', text: '+20 de vida máxima, te curas 30 y recuperas vida más rápido.' },
+}
+
+export const FUSIONS: Record<WeaponId, { with: PassiveId; name: string; text: string }> = {
+  fajo: { with: 'inversion', name: 'Cajero loco', text: 'Cinco billetes por disparo que atraviesan zombis.' },
+  lluvia: { with: 'reloj', name: 'Tormenta de pasta', text: 'Dieciséis billetes en círculo, casi sin parar.' },
+  cadena: { with: 'zapatillas', name: 'Cadenón', text: 'Cinco eslabones más pesados y más lejos.' },
+  monedas: { with: 'iman', name: 'Tragaperras', text: 'Tres monedas a la vez que no dejan de rebotar.' },
+  impresora: { with: 'reloj', name: 'Fábrica de moneda', text: 'Las impresoras disparan a tres sitios a la vez.' },
+  maletin: { with: 'inversion', name: 'Maletín nuclear', text: 'Una explosión enorme que barre media calle.' },
+  guardas: { with: 'agua', name: 'Seguridad privada', text: 'Cinco escoltas que pegan mucho más fuerte.' },
 }
 
 export type Mike = { x: number; y: number; r: number; hp: number; maxHp: number; speed: number; invuln: number; rooted: number; rootImmune: number; level: number; xp: number; xpNext: number; money: number; face: number }
@@ -51,20 +64,23 @@ export type Game = {
   /** Mike's own lines: cooldown, next money milestone, and the shared gap for street-stall legends. */
   mikeCd: number; moneyMark: number; minorGap: number; legendGap: number
   dragonPath: { x: number; y: number }[]
+  /** Permanent upgrades bought with the money of earlier runs. */
+  perks: Perks; bailUsed: boolean
 }
 
 export function seeded(seed: number) { let s = (seed >>> 0) || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
 
-export function createGame(cityId: CityId, seed = Date.now()): Game {
-  const rnd = seeded(seed), city = cityById(cityId)
+export function createGame(cityId: CityId, seed = Date.now(), perks: Perks = NO_PERKS): Game {
+  const rnd = seeded(seed), city = cityById(cityId), life = 100 + 8 * perks.chaleco
   // MM41: spawnAcc starts at 6, so a first handful of zombis walks in right away.
   const g: Game = {
     city, rnd, time: 0, phase: 'playing',
-    mike: { x: MAP / 2, y: MAP / 2 + 70, r: 16, hp: 100, maxHp: 100, speed: 178, invuln: 0, rooted: 0, rootImmune: 0, level: 1, xp: 0, xpNext: 8, money: 0, face: 1 },
+    mike: { x: MAP / 2, y: MAP / 2 + 70, r: 16, hp: life, maxHp: life, speed: 178 * (1 + 0.03 * perks.suelas), invuln: 0, rooted: 0, rootImmune: 0, level: 1, xp: 0, xpNext: 8, money: 0, face: 1 },
     enemies: [], shots: [], pickups: [], turrets: [], warnings: [], obstacles: buildMap(cityId, rnd),
     weapons: [{ id: 'fajo', level: 1, cd: 0.3 }], passives: [], choices: [], pendingLevels: 0, drop: 0, kills: 0, nextId: 1, spawnAcc: 6,
     patternsDone: 0, legendCd: {}, minibossSpawned: false, bossSpawned: false, bossAlive: false, winAt: 0, events: [],
     view: { w: 560, h: 900 }, input: { x: 0, y: 0 }, quipCd: 2, chainAngle: 0, guardAngle: 0, dragonPath: [], mikeCd: 4, moneyMark: 40, minorGap: 0, legendGap: 0,
+    perks, bailUsed: false,
   }
   // Three slow pesados walk in straight away, so the first seconds are not empty.
   for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i - 1) * 0.7; addEnemy(g, 'pesado', g.mike.x + Math.cos(a) * 330, g.mike.y + Math.sin(a) * 330) }
@@ -73,8 +89,8 @@ export function createGame(cityId: CityId, seed = Date.now()): Game {
 
 const passive = (g: Game, id: PassiveId) => g.passives.find(p => p.id === id)?.level ?? 0
 const cooldownMult = (g: Game) => 1 - 0.08 * passive(g, 'reloj')
-const damageMult = (g: Game) => 1 + 0.12 * passive(g, 'inversion')
-const pickupRadius = (g: Game) => 135 * (1 + 0.3 * passive(g, 'iman'))
+const damageMult = (g: Game) => (1 + 0.12 * passive(g, 'inversion')) * (1 + 0.04 * g.perks.fajos)
+const pickupRadius = (g: Game) => 135 * (1 + 0.3 * passive(g, 'iman')) * (1 + 0.12 * g.perks.cartera)
 const minuteOf = (g: Game) => g.time / 60
 
 /* ───────────── Spawning ───────────── */
@@ -279,24 +295,24 @@ function fireWeapons(g: Game, dt: number) {
     if (w.id === 'fajo') {
       const t = nearest(g, m.x, m.y, 460); w.cd = 0.5 * cdm
       if (!t) { w.cd = 0.1; continue }
-      const n = [1, 1, 2, 2, 3][L - 1], base = Math.atan2(t.y - m.y, t.x - m.x)
-      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.16; shoot(g, { from: 'mike', kind: 'billete', x: m.x, y: m.y, vx: Math.cos(a) * 540, vy: Math.sin(a) * 540, r: 7, dmg: [12, 14, 16, 18, 21][L - 1] * dm, life: 1, pierce: L >= 4 ? 1 : 0, bounces: 0 }) }
+      const n = [1, 1, 2, 2, 3, 5][L - 1], base = Math.atan2(t.y - m.y, t.x - m.x)
+      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.16; shoot(g, { from: 'mike', kind: 'billete', x: m.x, y: m.y, vx: Math.cos(a) * 540, vy: Math.sin(a) * 540, r: 7, dmg: [12, 14, 16, 18, 21, 24][L - 1] * dm, life: 1, pierce: L >= FUSION_LEVEL ? 3 : L >= 4 ? 1 : 0, bounces: 0 }) }
     } else if (w.id === 'lluvia') {
-      w.cd = [1.9, 1.75, 1.6, 1.45, 1.3][L - 1] * cdm
-      const n = [6, 7, 8, 10, 12][L - 1], off = g.rnd() * Math.PI
-      for (let i = 0; i < n; i++) { const a = off + (i / n) * Math.PI * 2; shoot(g, { from: 'mike', kind: 'billete', x: m.x, y: m.y, vx: Math.cos(a) * 400, vy: Math.sin(a) * 400, r: 7, dmg: [7, 8, 9, 11, 13][L - 1] * dm, life: 0.75, pierce: 0, bounces: 0 }) }
+      w.cd = [1.9, 1.75, 1.6, 1.45, 1.3, 0.9][L - 1] * cdm
+      const n = [6, 7, 8, 10, 12, 16][L - 1], off = g.rnd() * Math.PI
+      for (let i = 0; i < n; i++) { const a = off + (i / n) * Math.PI * 2; shoot(g, { from: 'mike', kind: 'billete', x: m.x, y: m.y, vx: Math.cos(a) * 400, vy: Math.sin(a) * 400, r: 7, dmg: [7, 8, 9, 11, 13, 16][L - 1] * dm, life: 0.75, pierce: L >= FUSION_LEVEL ? 1 : 0, bounces: 0 }) }
     } else if (w.id === 'monedas') {
-      const t = nearest(g, m.x, m.y, 420); w.cd = [1.5, 1.4, 1.3, 1.2, 1.05][L - 1] * cdm
+      const t = nearest(g, m.x, m.y, 420); w.cd = [1.5, 1.4, 1.3, 1.2, 1.05, 0.95][L - 1] * cdm
       if (!t) { w.cd = 0.2; continue }
-      const a = Math.atan2(t.y - m.y, t.x - m.x)
-      shoot(g, { from: 'mike', kind: 'moneda', x: m.x, y: m.y, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, r: 6, dmg: [10, 12, 14, 16, 19][L - 1] * dm, life: 1.4, pierce: 0, bounces: [2, 3, 4, 5, 6][L - 1] })
+      const base = Math.atan2(t.y - m.y, t.x - m.x), n = L >= FUSION_LEVEL ? 3 : 1
+      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.35; shoot(g, { from: 'mike', kind: 'moneda', x: m.x, y: m.y, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, r: 6, dmg: [10, 12, 14, 16, 19, 21][L - 1] * dm, life: 1.4, pierce: 0, bounces: [2, 3, 4, 5, 6, 9][L - 1] }) }
     } else if (w.id === 'impresora') {
-      w.cd = [7.5, 7, 6.5, 6, 5.5][L - 1] * cdm
-      g.turrets.push({ x: m.x, y: m.y, life: [4, 4.5, 5, 5.5, 6.5][L - 1], cd: 0 })
+      w.cd = [7.5, 7, 6.5, 6, 5.5, 5][L - 1] * cdm
+      g.turrets.push({ x: m.x, y: m.y, life: [4, 4.5, 5, 5.5, 6.5, 7][L - 1], cd: 0 })
     } else if (w.id === 'maletin') {
-      const t = nearest(g, m.x, m.y, 380); w.cd = [2.5, 2.3, 2.1, 1.9, 1.7][L - 1] * cdm
+      const t = nearest(g, m.x, m.y, 380); w.cd = [2.5, 2.3, 2.1, 1.9, 1.7, 1.5][L - 1] * cdm
       if (!t) { w.cd = 0.3; continue }
-      shoot(g, { from: 'mike', kind: 'maletin', x: m.x, y: m.y, vx: 0, vy: 0, r: 10, dmg: [20, 24, 28, 32, 38][L - 1] * dm, life: 0.65, pierce: 99, bounces: 0, tx: t.x, ty: t.y, t: 0, total: 0.65, radius: [62, 70, 78, 86, 96][L - 1] })
+      shoot(g, { from: 'mike', kind: 'maletin', x: m.x, y: m.y, vx: 0, vy: 0, r: 10, dmg: [20, 24, 28, 32, 38, 56][L - 1] * dm, life: 0.65, pierce: 99, bounces: 0, tx: t.x, ty: t.y, t: 0, total: 0.65, radius: [62, 70, 78, 86, 96, 150][L - 1] })
     }
   }
   // Printers shoot like a small fajo.
@@ -306,8 +322,8 @@ function fireWeapons(g: Game, dt: number) {
     const lv = g.weapons.find(w => w.id === 'impresora')?.level ?? 1, t = nearest(g, tu.x, tu.y, 380)
     tu.cd = 0.36
     if (!t) continue
-    const a = Math.atan2(t.y - tu.y, t.x - tu.x)
-    shoot(g, { from: 'mike', kind: 'billete', x: tu.x, y: tu.y, vx: Math.cos(a) * 500, vy: Math.sin(a) * 500, r: 6, dmg: [6, 7, 8, 9, 11][lv - 1] * dm, life: 0.9, pierce: 0, bounces: 0 })
+    const base = Math.atan2(t.y - tu.y, t.x - tu.x), n = lv >= FUSION_LEVEL ? 3 : 1
+    for (let i = 0; i < n; i++) { const a = base + (i / n) * Math.PI * 2; shoot(g, { from: 'mike', kind: 'billete', x: tu.x, y: tu.y, vx: Math.cos(a) * 500, vy: Math.sin(a) * 500, r: 6, dmg: [6, 7, 8, 9, 11, 13][lv - 1] * dm, life: 0.9, pierce: 0, bounces: 0 }) }
   }
   g.turrets = g.turrets.filter(t => t.life > 0)
 }
@@ -316,8 +332,8 @@ function fireWeapons(g: Game, dt: number) {
 export function orbiters(g: Game) {
   const out: { x: number; y: number; r: number; kind: 'cadena' | 'guarda'; dmg: number }[] = [], dm = damageMult(g)
   for (const w of g.weapons) {
-    if (w.id === 'cadena') { const n = [1, 2, 3, 3, 4][w.level - 1], rad = w.level >= 4 ? 84 : 72; for (let i = 0; i < n; i++) { const a = g.chainAngle + (i / n) * Math.PI * 2; out.push({ x: g.mike.x + Math.cos(a) * rad, y: g.mike.y + Math.sin(a) * rad, r: 15, kind: 'cadena', dmg: [8, 10, 12, 14, 17][w.level - 1] * dm }) } }
-    if (w.id === 'guardas') { const n = [2, 2, 3, 3, 4][w.level - 1]; for (let i = 0; i < n; i++) { const a = g.guardAngle + (i / n) * Math.PI * 2; out.push({ x: g.mike.x + Math.cos(a) * 118, y: g.mike.y + Math.sin(a) * 118, r: 20, kind: 'guarda', dmg: [11, 13, 15, 18, 22][w.level - 1] * dm }) } }
+    if (w.id === 'cadena') { const n = [1, 2, 3, 3, 4, 5][w.level - 1], rad = w.level >= FUSION_LEVEL ? 98 : w.level >= 4 ? 84 : 72; for (let i = 0; i < n; i++) { const a = g.chainAngle + (i / n) * Math.PI * 2; out.push({ x: g.mike.x + Math.cos(a) * rad, y: g.mike.y + Math.sin(a) * rad, r: 15, kind: 'cadena', dmg: [8, 10, 12, 14, 17, 24][w.level - 1] * dm }) } }
+    if (w.id === 'guardas') { const n = [2, 2, 3, 3, 4, 5][w.level - 1]; for (let i = 0; i < n; i++) { const a = g.guardAngle + (i / n) * Math.PI * 2; out.push({ x: g.mike.x + Math.cos(a) * 118, y: g.mike.y + Math.sin(a) * 118, r: 20, kind: 'guarda', dmg: [11, 13, 15, 18, 22, 32][w.level - 1] * dm }) } }
   }
   return out
 }
@@ -364,6 +380,13 @@ function hurtMike(g: Game, amount: number, x: number, y: number) {
   if (m.invuln > 0 || amount <= 0 || g.phase !== 'playing') return
   m.hp -= amount * g.city.dmg; m.invuln = 0.8
   g.events.push({ type: 'hurt', x, y })
+  // La fianza: once per run Mike pays his way out, with a breather to escape the crowd.
+  if (m.hp <= 0 && g.perks.fianza > 0 && !g.bailUsed) {
+    g.bailUsed = true; m.hp = m.maxHp / 2; m.invuln = 2.5
+    for (const e of g.enemies) if (e.hp > 0 && e.kind !== 'boss') { const a = Math.atan2(e.y - m.y, e.x - m.x), d = Math.hypot(e.x - m.x, e.y - m.y); if (d < 220) { e.x += Math.cos(a) * (220 - d); e.y += Math.sin(a) * (220 - d) } }
+    g.events.push({ type: 'boom', x: m.x, y: m.y, color: '#ffd23f', r: 220 }, { type: 'quip', x: m.x, y: m.y - 60, text: '¡FIANZA PAGADA!', color: '#ffd23f' })
+    return
+  }
   if (m.hp > 0 && m.hp < m.maxHp * 0.35) mikeSays(g, MIKE_LINES.hurt, 0.5)
   if (m.hp <= 0) { m.hp = 0; g.phase = 'lost'; g.events.push({ type: 'lose', x: m.x, y: m.y, text: '¡Te han liado!' }) }
 }
@@ -618,9 +641,12 @@ function updateShots(g: Game, dt: number) {
 
 /* ───────────── Upgrades and DROP ───────────── */
 
+/** True when the next level of this weapon is its special version. */
+export const fusionReady = (g: Game, id: UpgradeId) => id in WEAPONS && g.weapons.find(w => w.id === id)?.level === MAX_LEVEL && passive(g, FUSIONS[id as WeaponId].with) > 0
+
 export function upgradeOptions(g: Game): UpgradeId[] {
   const all: UpgradeId[] = []
-  for (const id of Object.keys(WEAPONS) as WeaponId[]) { const w = g.weapons.find(x => x.id === id); if (w ? w.level < MAX_LEVEL : g.weapons.length < MAX_SLOTS) all.push(id) }
+  for (const id of Object.keys(WEAPONS) as WeaponId[]) { const w = g.weapons.find(x => x.id === id); if (w ? w.level < MAX_LEVEL || fusionReady(g, id) : g.weapons.length < MAX_SLOTS) all.push(id) }
   for (const id of Object.keys(PASSIVES) as PassiveId[]) { const p = g.passives.find(x => x.id === id); if (p ? p.level < MAX_LEVEL : g.passives.length < MAX_SLOTS) all.push(id) }
   return all
 }
@@ -630,6 +656,9 @@ function openLevelUp(g: Game) {
   if (!pool.length) { g.pendingLevels = 0; g.mike.hp = Math.min(g.mike.maxHp, g.mike.hp + 20); return }
   // Prefer new weapons early so the first minutes feel varied.
   const picks: UpgradeId[] = []
+  // A special version is always on the table as soon as it is ready.
+  const ready = pool.findIndex(id => fusionReady(g, id))
+  if (ready >= 0) picks.push(pool.splice(ready, 1)[0])
   while (picks.length < 3 && pool.length) { const i = Math.floor(g.rnd() * pool.length); picks.push(pool.splice(i, 1)[0]) }
   g.choices = picks; g.phase = 'levelup'
   g.events.push({ type: 'level', x: g.mike.x, y: g.mike.y, text: `NIVEL ${g.mike.level}` })

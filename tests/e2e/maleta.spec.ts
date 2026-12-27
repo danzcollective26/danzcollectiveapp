@@ -55,7 +55,7 @@ test('LA GIRA opens its gigs in order, explains the news and MALETA LIBRE stays 
   await expect(page.locator('.maleta-goals li')).toHaveCount(2)
   await page.keyboard.press('p'); await page.getByRole('dialog', { name: 'Pausa' }).getByRole('button', { name: 'VER LA GIRA' }).click()
   await expect(map).toBeVisible(); await map.getByRole('button', { name: 'Volver' }).click()
-  await page.getByRole('button', { name: /LA GIRA/ }).click(); await page.getByRole('button', { name: /MALETA LIBRE/ }).click(); await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await page.locator('.lobby-modes [data-mode="libre"]').click(); await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
   await expect(page.locator('.maleta-canvas')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.maleta-goals')).toHaveCount(0)
 })
 
@@ -67,4 +67,13 @@ test('the library shows LA MALETA with its cover and leaving goes back there', a
   await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible(); await expect(page).toHaveURL(/juego=la-maleta/)
   await page.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ' }).click()
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
+})
+
+test('the phone Back button goes one step at a time: pause, menu, library', async ({ page }) => {
+  await page.goto('/?seccion=arcade'); await page.locator('.arcade-choice-maleta').click()
+  await page.locator('.lobby-modes [data-mode="libre"]').click(); await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await expect(page.locator('.maleta-canvas')).toBeVisible({ timeout: 20_000 })
+  await page.goBack(); await expect(page.getByRole('dialog', { name: 'Pausa' })).toBeVisible()
+  await page.goBack(); await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible()
+  await page.goBack(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })

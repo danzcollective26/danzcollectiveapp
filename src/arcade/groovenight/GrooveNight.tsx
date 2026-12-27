@@ -1,3 +1,4 @@
+import { useBackStep } from '../backStep'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import content from '../../content/collective.json'
 import { parseCollective } from '../../content/collective'
@@ -179,6 +180,7 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
     drop(); if (tune.current.state === 'retry' && tune.current.tries === 1 && !paused && !count) soundOn() // Phones may want a touch before playing a song.
   }
   const take = (i: number) => { if (choose(game.current, i)) { audio.current?.pick(); buzz(20) } }
+  useBackStep(true, () => { if (paused || ['over', 'win'].includes(game.current.phase)) onBack(); else pause() })
   const restart = () => { game.current = fresh(); songFrom.current = 0; tune.current.tries = 0; track.current?.pause(); setResult(null); setBanner(null); setPops([]); setNotice(''); setPaused(false); setCount(0); requestArcadeFullscreen(); soundOn() }
   const toggle = () => { const next = !muted; setMuted(next); audio.current?.mute(next); track.current?.mute(next); store('danz-groove-muted', String(next)) }
 
@@ -208,7 +210,7 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
       <h2>EN PAUSA</h2><p>Tema {hud.tema + 1} · {tema.name}</p>{notice && <p>{notice}</p>}
       <button autoFocus type="button" className="gv-main" onClick={resume}>SEGUIR</button>
       <div><button type="button" aria-pressed={!muted} onClick={toggle}>SONIDO {muted ? 'OFF' : 'ON'}</button><button type="button" onClick={restart}>REINICIAR</button></div>
-      <button type="button" onClick={onBack}>SALIR</button>
+      <button type="button" onClick={onBack}>SALIR AL MENÚ</button>
     </section></div>}
     {result && <div className="gv-veil"><section className="gv-card gv-over" role="dialog" aria-modal="true" aria-label="Fin de la noche" data-medal={medal ?? 'none'}>
       <img src="/arcade/groove-ninja-approved-mobile.webp" alt="" width="1086" height="1448" />
@@ -216,7 +218,7 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
       <p>{medal && <b>VINILO DE {medal.toUpperCase()} · </b>}{result.after.best > result.before.best ? '¡Récord nuevo!' : `Récord: ${number(result.after.best)}`}</p>
       <dl><div><dt>Tema</dt><dd>{hud.tema + 1}/{TEMAS.length}</dd></div><div><dt>Cortes</dt><dd>{g.stats.cuts}</dd></div><div><dt>Mejor combo</dt><dd>{g.best}</dd></div><div><dt>De un tajo</dt><dd>{g.stats.bestMulti || '–'}</dd></div></dl>
       {missing && <p className="gv-next">Te faltan {number(MEDALS[missing] - g.score)} para el vinilo de {missing}.</p>}
-      <button autoFocus type="button" className="gv-main" onClick={restart}>OTRA NOCHE</button><button type="button" onClick={onBack}>SALIR</button>
+      <button autoFocus type="button" className="gv-main" onClick={restart}>OTRA NOCHE</button><button type="button" onClick={onBack}>SALIR AL MENÚ</button>
     </section></div>}
   </div>
 }

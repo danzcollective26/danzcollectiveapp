@@ -495,3 +495,12 @@
   .seis-table .seis-hand .seis-card{width:62px;height:90px}.seis-hand .seis-card .seis-medal.seis-flower>b{font-size:21px}
   .seis-table .seis-hand .seis-play.is-sel{transform:translateY(-10px) scale(1.04)}
 }
+
+/* SE-LECCION (27/12/2026): the guided game shows one voice and one card to touch; nothing to play with yet. */
+.seis-table[data-learning] .seis-toys{display:none}
+.seis-table[data-learning] .seis-coach{font-size:15px}.seis-table[data-learning] .seis-coach b{font-size:11px}
+/* While you have a card to play, drawing is the second option and looks like it. */
+.seis-table .seis-deck:not(.is-next)>span:not(.seis-backart){background:#f3f0e8}.seis-table .seis-deck.is-next>span:not(.seis-backart){background:#d9ff6b}
+/* The button that matters is the lime one, in the card panel and in the shout. */
+.seis-table .seis-info .seis-call{border-color:#d9ff6b;background:#d9ff6b;color:#101011}
+.seis-table .seis-choices .seis-call{flex:1 1 200px;min-height:56px;border-color:#d9ff6b;background:#d9ff6b;color:#101011;font-size:22px}

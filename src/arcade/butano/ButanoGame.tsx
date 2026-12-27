@@ -1,3 +1,4 @@
+import { useBackStep } from '../backStep'
 import { useEffect, useRef, useState } from 'react'
 import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
@@ -164,6 +165,8 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
   }
   const leave = () => { window.clearTimeout(done.current); setPlaying(false); setOutcome(null); pause(false); release() }
 
+  useBackStep(playing, () => { if (paused || outcome) leave(); else pause(true) })
+
   const hold = (e: React.PointerEvent) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* Synthetic pointer. */ } audio.current?.resume() }
   const steer = (e: React.PointerEvent) => {
     if (pausedRef.current || !pad.current) return
@@ -183,10 +186,10 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
       { id: 'casa', name: 'VOLVER A CASA', note: 'Fachada, patio y azotea. Al llegar, otra vuelta más rápida.', badge: '3 PANTALLAS', image: SCENE, stat: records.best ? num(records.best) : undefined },
       { id: 'reto', name: 'RETO DEL DÍA', note: 'El mismo reparto para todo el mundo hoy.', badge: 'CAMBIA A LAS 00:00', image: SCENE, stat: daily ? num(daily) : undefined },
     ]
-    return <ArcadeLobby title={GAME_TITLE} artTitle eyebrow="WiTzMi VUELVE A CASA" art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' || id === 'casa' ? id : 'carrera'; setModeState(m); write(MODE, m) }}
+    return <ArcadeLobby title={GAME_TITLE} artTitle art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' || id === 'casa' ? id : 'carrera'; setModeState(m); write(MODE, m) }}
       summary={mode === 'carrera' ? `Nivel ${pick + 1} · ${CAREER[pick].name}` : mode === 'reto' ? `Récord de hoy ${num(daily)}` : `Récord ${num(records.best)} · ${records.stars.reduce((a, b) => a + b, 0)}/9 estrellas`}
       event={result ? <p className="butano-result" role="status">{result.record ? 'NUEVO RÉCORD · ' : 'WiTzMi · '}{num(result.score)} PUNTOS · VUELTA {result.loop + 1}, PANTALLA {result.stage}</p> : undefined}
-      onBack={onBack} action={{ label: mode === 'carrera' ? `NIVEL ${pick + 1}` : result ? 'OTRA VEZ' : 'A CASA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => start() }}
+      onBack={onBack} action={{ label: mode === 'carrera' ? `JUGAR NIVEL ${pick + 1}` : 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => start() }}
       settings={<div className="butano-settings">
         {mode === 'carrera' ? <>
           {PLACES.map(place => <div key={place.name} className="butano-place" role="group" aria-label={place.name}><h4>{place.name}</h4><div className="butano-pick">{CAREER.slice(place.from, place.from + 3).map((l, n) => { const i = place.from + n, locked = i > open; return <button key={l.id} type="button" data-level={l.number} aria-pressed={pick === i} disabled={locked} aria-label={locked ? `Nivel ${l.number}, cerrado` : `Nivel ${l.number}, ${l.name}, ${career.stars[i]} de 3 estrellas`} onClick={() => setPick(i)}><b>{l.number}</b><span>{locked ? '¿?' : l.name}</span><Stars n={career.stars[i]}/></button> })}</div></div>)}
@@ -246,7 +249,7 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
       <button type="button" className="is-main" autoFocus onClick={() => { audio.current?.resume(); pause(false) }}>SEGUIR SUBIENDO</button>
       <label><input type="checkbox" checked={music} onChange={e => setMusic(e.target.checked)}/> Música</label>
       <label><input type="checkbox" checked={tube} onChange={e => setTube(e.target.checked)}/> Efecto tele antigua</label>
-      <button type="button" onClick={leave}>SALIR</button>
+      <button type="button" onClick={leave}>SALIR AL MENÚ</button>
     </div></div>}
     {outcome && ended && <div className="butano-overlay" role="dialog" aria-modal="true" aria-label={outcome.stars ? 'Nivel superado' : 'Nivel perdido'}><div className="butano-outcome">
       {outcome.stars ? <>

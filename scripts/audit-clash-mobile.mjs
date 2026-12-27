@@ -13,7 +13,7 @@ async function run(name, viewport, mode, throttle) {
   const cdp = await ctx.newCDPSession(page)
   await page.goto(base + '/test?seccion=arcade&juego=danz-clash')
   await page.getByRole('button', { name: mode }).click()
-  await page.getByRole('button', { name: /A PISTA/ }).click()
+  await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
   await page.locator('.clash-stage canvas').waitFor()
   if (throttle) await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle })
   await page.waitForTimeout(1600)

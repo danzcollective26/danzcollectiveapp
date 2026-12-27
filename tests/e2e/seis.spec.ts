@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('danz-yeppo-welcome-v1', 'done')
-    if (!location.search.includes('tutorial=1')) { localStorage.setItem('danz-seis-tutorial-v1', 'done'); localStorage.setItem('danz-seis-met-v1', JSON.stringify(['yeppo','panas','panas-fuerte','drop','resaca','wishlist','vinilo-rallado','luz-estrobo','doble-jack','jack-cruzado','jack-gordo','flor-negra','flor-blanca','cambio'])) }
+    if (!location.search.includes('tutorial=1')) { localStorage.setItem('danz-seis-tutorial-v1', 'done'); localStorage.setItem('danz-seis-lesson-v1', '1'); localStorage.setItem('danz-seis-met-v1', JSON.stringify(['yeppo','panas','panas-fuerte','drop','resaca','wishlist','vinilo-rallado','luz-estrobo','doble-jack','jack-cruzado','jack-gordo','flor-negra','flor-blanca','cambio'])) }
     sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done')
     Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unavailable', 'NotSupportedError'))
   })
@@ -28,6 +28,7 @@ test('SEIS opens from the library, deals a hand and returns', async ({ page }) =
   await expect(table.locator('.seis-yeppo')).not.toHaveText('')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await table.getByRole('button', { name: 'SALIR', exact: true }).click()
+  await page.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ', exact: true }).click()
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
   await expect(page).not.toHaveURL(/juego=/)
 })
@@ -41,31 +42,50 @@ test('the mobile lab opens the real SEIS table', async ({ page }) => {
   await expect(page.locator('.seis-play')).toHaveCount(7)
 })
 
-test('newcomers start with a guided game and can still open the rules', async ({ page }) => {
+test('newcomers get one card to touch per turn and can still open the rules', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?seccion=arcade&juego=seis&tutorial=1')
   await expect(page.locator('.lobby-mode b')).toHaveText('APRENDE CON YEPPO')
+  await expect(page.locator('.seis-lobby-chip')).toContainText('sin cartas')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   const table = page.getByRole('region', { name: 'Partida de SEIS', exact: true })
-  await expect(table.locator('.seis-play')).toHaveCount(7)
+  await expect(table.locator('.seis-play')).toHaveCount(5)
   await expect(page.getByRole('dialog', { name: 'Cómo se juega' })).toHaveCount(0)
-  expect(await page.evaluate(() => localStorage.getItem('danz-seis-tutorial-v1'))).toBeTruthy()
-  await expect(table.locator('.seis-coach')).toContainText('YEPPO TE ENSEÑA')
-  await expect(table.locator('.seis-pile .seis-color')).toContainText('COLOR')
+  await expect(table.locator('.seis-coach')).toContainText('quedarte sin cartas')
+  await expect(table.locator('.seis-play.is-ok')).toHaveCount(1)
+  await expect(table.locator('.seis-play.is-ok')).toHaveAccessibleName('ROSA 7')
   await table.getByRole('button', { name: 'Cómo se juega', exact: true }).click()
   const tut = page.getByRole('dialog', { name: 'Cómo se juega' })
   await expect(tut).toBeVisible()
   await tut.getByRole('button', { name: 'SALTAR' }).click()
   await expect(tut).toBeHidden()
+  await table.locator('.seis-play.is-ok').click()
+  await table.getByRole('button', { name: 'JUGAR ESTA CARTA', exact: true }).click()
+  await expect(table.locator('.seis-play')).toHaveCount(4)
+  await expect(table.locator('.seis-coach')).toContainText('repites número', { timeout: 10_000 })
+  await expect(table.locator('.seis-play.is-ok')).toHaveCount(1)
+})
+
+test('SEIS keeps opening on the guided game until it is finished or another mode is picked', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=seis&tutorial=1')
+  const mode = page.locator('.lobby-mode b')
+  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  await expect(page.locator('.seis-play').first()).toBeVisible()
+  await page.reload()
+  await expect(mode).toHaveText('APRENDE CON YEPPO')
+  await page.locator('[data-mode=ia]').click()
+  await page.reload()
+  await expect(mode).toHaveText('CONTRA LA IA')
 })
 
 test('pasa el móvil covers each hand until its owner holds the button', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?seccion=arcade&juego=seis')
-  await page.locator('.lobby-mode').click()
   await page.locator('[data-mode=movil]').click()
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
   await page.getByLabel('Nombre del jugador 1').fill('Ana')
   await page.getByLabel('Nombre del jugador 2').fill('Leo')
+  await page.locator('.lobby-done').click()
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   const cover = page.getByRole('dialog', { name: 'Pasa el móvil a ANA' })
   await expect(cover).toBeVisible()

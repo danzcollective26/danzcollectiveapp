@@ -1,3 +1,4 @@
+import { useBackStep } from '../backStep'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { wantsDaily } from '../dailyBoard'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
@@ -290,6 +291,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   }
   const skipTrial = () => { trialRef.current = { index: trialRef.current.index + 1, lit: 0 }; setTrial(trialRef.current) }
   const toMenu = () => { setScreen('menu'); setEnding(null); setPaused(false); setResult(null); pausedRef.current = false }
+  useBackStep(screen !== 'menu', () => { if (screen !== 'fight' || paused || result) toMenu(); else pause() })
   const setPad = (player: PlayerId) => (v: PadValue) => { touch.current[player].x = v.x; touch.current[player].y = v.y }
   const setButton = (player: PlayerId) => (button: 'a' | 'b' | 'c', held: boolean) => { touch.current[player][button] = held; if (held) latched.current[player].add(button) }
   const update = (patch: Partial<Setup>) => setSetup(prev => ({ ...prev, ...patch }))
@@ -314,7 +316,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     const rival = climbing ? (ladder[climb.step].boss ? 'JEFE FINAL' : `RIVAL ${climb.step + 1} DE ${ARCADE_STEPS}`) : setup.mode === 'cpu' || today ? 'CPU' : setup.mode === 'training' ? 'SPARRING' : 'P2'
     return <section className="clash clash-menu" aria-label="TEKNO K.O.">
       <header className="clash-menu-head">
-        <button type="button" className="clash-back" onClick={onBack}>← BIBLIOTECA</button>
+        <button type="button" className="clash-back" onClick={onBack}>← Juegos</button>
         <p className="clash-kicker">LUCHA · 12 DEL ESTUDIO</p>
         <h1>TEKNO <span>K.O.</span></h1>
         <p className="clash-sub">Lucha 1 contra 1 del estudio. Los 12 del estudio, todos listos para pelear.</p>
@@ -389,7 +391,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
         </ul>
       </details>
       <div className="clash-menu-actions">
-        <button type="button" className="clash-go" onClick={start}>¡A PISTA!{climbing && climb.step > 0 ? ` COMBATE ${climb.step + 1}` : ''} ↗</button>
+        <button type="button" className="clash-go" onClick={start}>JUGAR AHORA{climbing && climb.step > 0 ? ` COMBATE ${climb.step + 1}` : ''} ↗</button>
         <button type="button" className="clash-mute" aria-pressed={setup.muted} onClick={() => update({ muted: !setup.muted })}>{setup.muted ? 'SONIDO: NO' : 'SONIDO: SÍ'}</button>
       </div>
       <p className="clash-note">Juego local: sin cuentas, sin clasificación y sin modo online. Tekno a 120 BPM sintetizado en el móvil.</p>
@@ -452,9 +454,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       <h2>PAUSA</h2>
       <button type="button" onClick={resume}>CONTINUAR</button>
       <button type="button" onClick={() => setMatchId(id => id + 1)}>REINICIAR</button>
-      <button type="button" onClick={toMenu}>CAMBIAR MODO / LUCHADORES</button>
+      <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
       <button type="button" onClick={() => update({ muted: !setup.muted })}>{setup.muted ? 'ACTIVAR SONIDO' : 'SILENCIAR'}</button>
-      <button type="button" onClick={onBack}>SALIR A LA BIBLIOTECA</button>
     </div>}
     {result && <div className="clash-overlay" role="dialog" aria-label="Fin del combate">
       <h2>{champion ? '¡CAMPEÓN DE LA PISTA!' : result.winner === 'draw' ? 'EMPATE' : result.winner === 0 ? (versus ? 'GANA P1' : '¡GANAS!') : (versus ? 'GANA P2' : 'GANA LA CPU')}</h2>
@@ -466,8 +467,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       {shared && <small role="status">{shared}</small>}
       {champion && <button type="button" className="clash-go" onClick={() => setEnding(bout.fighters[0])}>VER EL FINAL</button>}
       {bout.rung ? !champion && <button type="button" className="clash-go" onClick={() => open(arcade)}>{won ? 'SIGUIENTE COMBATE' : 'CONTINUAR'}</button> : <button type="button" onClick={() => setMatchId(id => id + 1)}>{bout.daily ? 'OTRO INTENTO' : 'REVANCHA'}</button>}
-      <button type="button" onClick={toMenu}>CAMBIAR MODO / LUCHADORES</button>
-      <button type="button" onClick={onBack}>BIBLIOTECA</button>
+      <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
     </div>}
   </section>
 }

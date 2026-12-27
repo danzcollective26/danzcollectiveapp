@@ -80,3 +80,8 @@
  .drop-card h1{font-size:32px}
 }
 @media (orientation:portrait) and (max-width:430px){.is-3d .drop-top .drop-hud>span{font-size:8px}}
+/* Five in the picker: picture on top, name and price under it. */
+.is-3d .drop-picker button span{font-size:12px}.is-3d .drop-picker button.is-locked span{font-size:15px;color:#c9bff0}
+.drop-game.is-3d .drop-aim button[aria-pressed=true]{background:#d9ff3d;border-color:#0b0716;color:#0b0716}
+@media (orientation:landscape) and (max-height:540px){.is-3d .drop-picker button span{font-size:10px}}
+@media (orientation:landscape) and (min-width:900px) and (min-height:541px){.is-3d .drop-picker button span{font-size:16px}}
