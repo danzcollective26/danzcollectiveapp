@@ -310,7 +310,7 @@ class Escena {
     this.pieV = (this.pieV ?? 0) + (this.pie - (this.pieV ?? 0)) * q; C.setViewOffset(this.sw, this.sh, 0, this.pieV / 2 - 22, this.sw, this.sh); C.updateProjectionMatrix();
     const s = en(V.a - .55, 13, 15), o = en(V.a, this.vc < 3 ? 1 : 9.5); this.sol.position.copy(s).add(o); this.sol.target.position.copy(o); this.sol.shadow.camera.top = this.vc < 3 ? 17 : 9; const an = this.vc < 3 ? 15 : 8; if (this.sol.shadow.camera.right !== an) { this.sol.shadow.camera.right = an; this.sol.shadow.camera.left = -an; this.sol.shadow.camera.updateProjectionMatrix(); }
     this.vivir(dt); if (this.temblor > .004) { C.position.x += Math.sin(this.t * 71) * this.temblor; C.position.y += Math.sin(this.t * 93) * this.temblor; }
-    if (this.suave) { const n = performance.now(); if (n < this.pinta) return; this.R.render(this.S, C); this.pinta = n + Math.max(120, (performance.now() - n) * 3); return; }
+    if (this.suave) { const n = performance.now(); if (n < this.pinta) return; this.R.render(this.S, C); const gl = this.R.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.punto ??= new Uint8Array(4)); const c = performance.now() - n; this.pinta = n + Math.max(120, c * 4); return; } // leer un punto espera a que acabe de pintar: sin eso el coste parece cero
     this.R.render(this.S, C);
   }
 }

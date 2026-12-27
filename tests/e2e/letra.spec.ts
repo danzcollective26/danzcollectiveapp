@@ -43,7 +43,8 @@ test('Letra pequeña opens from the library, Back goes one step at a time and it
 
 test('two phones meet through the invitation link and share the same game', async ({ page, context, browser }) => {
   test.setTimeout(180_000)
-  const rooms = new Map<string, Set<WebSocketRoute>>(), other = await browser.newContext({ viewport: page.viewportSize(), hasTouch: true })
+  const phone = { width: 390, height: 844 }; await page.setViewportSize(phone) // two phones in every project
+  const rooms = new Map<string, Set<WebSocketRoute>>(), other = await browser.newContext({ viewport: phone, hasTouch: true })
   await relay(context, rooms); await relay(other, rooms); await quiet(page); await page.goto('/?seccion=arcade&juego=letra-pequena')
   await game(page).locator('#amigos').click({ timeout: 60_000 })
   await game(page).getByRole('button', { name: /Cada uno con el suyo/ }).click()
