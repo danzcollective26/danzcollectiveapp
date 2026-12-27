@@ -178,6 +178,10 @@ class Escena {
     S.add(new T3.HemisphereLight('#ffffff', '#ffd9a8', .5));
     const sol = this.sol = new T3.DirectionalLight('#fff2d6', .62); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); sol.shadow.bias = -.001; sol.shadow.normalBias = .05; Object.assign(sol.shadow.camera, { left: -8, right: 8, top: 9, bottom: -6, near: 5, far: 60 }); S.add(sol, sol.target);
     this.mundo(); this.T = []; this.P = []; this.act = []; this.an = []; this.giro = 0; this.toque = 0; this.pie = 0; this.vista = { a: .3, r: 40, h: 16, y: 1.6, f: 40 }; this.v = { ...this.vista }; this.t = 0; this.poblar();
+    // Sin tarjeta gráfica pinta el procesador: nitidez mínima, sin sombra y con huecos entre imágenes para que los botones respondan.
+    const gl = R.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+    this.suave = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '')) && !location.search.includes('entero');
+    this.pinta = 0; if (this.suave) { this.q = .5; sol.castShadow = false; }
     this.nubes = []; for (let k = 0; k < 9; k++) { const b = new Build(); for (let j = 0; j < 4; j++) b.add(sph(1 - Math.abs(j - 1.5) * .22, 12, 9), '#ffffff', (j - 1.5) * 1.05, (j % 2) * .3, 0, 0, 0, 0, 1, .75, .8); const n = solid(b.geo(), { flat: true }); const a = k / 9 * 6.28; n.position.copy(en(a, 31 + k % 3 * 5, -3 + (k * 7 % 5) * 2.7)); n.rotation.y = a; n.scale.setScalar(1.1 + k % 3 * .4); S.add(n); this.nubes.push(n); }
     let x0 = null; cv.addEventListener('pointerdown', e => { x0 = e.clientX; this.mov = 0; cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', e => { if (x0 == null) return; const d = e.clientX - x0; x0 = e.clientX; this.mov += Math.abs(d); this.giro -= d * .008; this.toque = 3; });
     cv.addEventListener('pointerup', e => { x0 = null; if (this.mov < 8) this.alTocar?.(e.clientX, e.clientY); }); cv.addEventListener('pointercancel', () => x0 = null);
@@ -306,6 +310,7 @@ class Escena {
     this.pieV = (this.pieV ?? 0) + (this.pie - (this.pieV ?? 0)) * q; C.setViewOffset(this.sw, this.sh, 0, this.pieV / 2 - 22, this.sw, this.sh); C.updateProjectionMatrix();
     const s = en(V.a - .55, 13, 15), o = en(V.a, this.vc < 3 ? 1 : 9.5); this.sol.position.copy(s).add(o); this.sol.target.position.copy(o); this.sol.shadow.camera.top = this.vc < 3 ? 17 : 9; const an = this.vc < 3 ? 15 : 8; if (this.sol.shadow.camera.right !== an) { this.sol.shadow.camera.right = an; this.sol.shadow.camera.left = -an; this.sol.shadow.camera.updateProjectionMatrix(); }
     this.vivir(dt); if (this.temblor > .004) { C.position.x += Math.sin(this.t * 71) * this.temblor; C.position.y += Math.sin(this.t * 93) * this.temblor; }
+    if (this.suave) { const n = performance.now(); if (n < this.pinta) return; this.R.render(this.S, C); this.pinta = n + Math.max(120, (performance.now() - n) * 3); return; }
     this.R.render(this.S, C);
   }
 }
