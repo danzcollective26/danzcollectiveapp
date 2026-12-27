@@ -61,6 +61,8 @@ test('Graphics can switch to compatible 2D and back without losing the mode',asy
 })
 
 test('Garage changes real parts and persists them across reloads',async({page})=>{
+  // Loads the 3D garage twice. Slow CI machines already took 19 to 31 s, on the edge of the default 30 s.
+  test.setTimeout(60_000)
   await page.goto('/test?seccion=arcade&juego=kart')
   await menuTab(page,'GARAJE')
   await selectReel(page,'CHASIS','SPRINT')
