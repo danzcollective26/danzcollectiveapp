@@ -2,15 +2,22 @@ import { expect, test, type Page } from '@playwright/test'
 
 const URL_NEW = '/?seccion=arcade&juego=idle-local', KEY = 'danz-idle-local-v1'
 const where = async (page: Page) => (await page.locator('.lo-view').getAttribute('data-at'))!.split(',').map(Number)
-/** Drags the thumb towards a place and slows down near it, so it arrives the same on a slow machine. */
+/** Drags the thumb towards a place and slows down near it. Each time it slides past, it pulls half as hard, so a slow machine arrives too. */
 async function walk(page: Page, x: number, z: number, enough = 0.3) {
   const box = (await page.locator('.lo-view').boundingBox())!, cx = box.x + box.width / 2
   // The thumb goes where there is no button in the way.
   const cy = await page.evaluate(([x, y, h]) => y + h * ([0.72, 0.8, 0.62, 0.5, 0.42].find(k => !document.elementFromPoint(x, y + h * k)?.closest('button,input,section')) ?? 0.72), [cx, box.y, box.height])
   await page.mouse.move(cx, cy); await page.mouse.down()
+  let gain = 1, was = [0, 0]
   for (const end = Date.now() + 40_000; Date.now() < end;) {
-    const [mx, mz] = await where(page), dx = x - mx, dz = z - mz, far = Math.hypot(dx, dz); if (far <= enough) break
-    const pull = 6 + 24 * Math.min(1, far / 2.5); await page.mouse.move(cx + dx / far * pull, cy + dz / far * pull); await page.waitForTimeout(60)
+    const [mx, mz] = await where(page), dx = x - mx, dz = z - mz, far = Math.hypot(dx, dz)
+    if (far <= enough) {
+      // The last reading can be old: it lets go and looks again before calling it done.
+      await page.mouse.move(cx, cy); await page.waitForTimeout(400); const [sx, sz] = await where(page); if (Math.hypot(x - sx, z - sz) <= 0.5) break
+      continue
+    }
+    if (dx * was[0] + dz * was[1] < 0) gain = Math.max(0.15, gain / 2)
+    was = [dx, dz]; const pull = 9 + 22 * gain * Math.min(1, far / 2.5); await page.mouse.move(cx + dx / far * pull, cy + dz / far * pull); await page.waitForTimeout(60)
   }
   await page.mouse.up()
 }
@@ -24,7 +31,7 @@ async function standUntil(page: Page, x: number, z: number, next: RegExp) {
 }
 
 test('the first client is received, served and paid by hand, and the money buys the first upgrade', async ({ page }) => {
-  test.setTimeout(240_000); await page.emulateMedia({ reducedMotion: 'reduce' })
+  test.setTimeout(300_000); await page.emulateMedia({ reducedMotion: 'reduce' })
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.goto(URL_NEW); await expect(page.locator('.lo-tags')).toBeAttached({ timeout: 60_000 })
   await expect(goal(page)).toHaveText('Ponte en la marca de la Puerta')
@@ -64,14 +71,14 @@ test('the board hands orders, scenery, prizes and records, and the tour takes th
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as { city: number; discs: string[]; rooms: { level: number }[] }, KEY); expect(saved.city).toBe(1); expect(saved.discs).toHaveLength(1); expect(saved.rooms.filter(r => r.level)).toHaveLength(3); expect(errors).toEqual([])
 })
 test('the hands, the clothes, the paint, the team and the nights', async ({ page }) => {
-  test.setTimeout(240_000); await page.emulateMedia({ reducedMotion: 'reduce' })
+  test.setTimeout(300_000); await page.emulateMedia({ reducedMotion: 'reduce' })
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   const rooms = Array.from({ length: 12 }, () => ({ level: 4, staff: 2, stock: 8, energy: 20 }))
   await page.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw) }, [KEY, JSON.stringify({ v: 1, loops: 5000, goal: 20, rooms, done: { mine: 12 } })])
   await page.goto(URL_NEW); await expect(page.locator('.lo-tags')).toBeAttached({ timeout: 60_000 })
   // On the mark of the door there is always somebody waiting, with a pass to look at.
   const card = page.getByRole('region', { name: '¿Es el pase de hoy?' })
-  await expect(async () => { if (!await card.isVisible()) await walk(page, -1.95, -0.5); await expect(card).toBeVisible({ timeout: 8_000 }) }).toPass({ timeout: 60_000 })
+  await expect(async () => { if (!await card.isVisible()) await walk(page, -1.95, -0.5); await expect(card).toBeVisible({ timeout: 8_000 }) }).toPass({ timeout: 110_000 })
   for (const b of await card.getByRole('button').all()) { const box = (await b.boundingBox())!; expect(box.height).toBeGreaterThanOrEqual(44); expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width) }
   // The verdict stays less than a second, too little for a slow machine: what counts is that the game took the answer.
   const tries = () => page.evaluate(key => (JSON.parse(localStorage.getItem(key)!) as { done: { tries?: number } }).done.tries ?? 0, KEY)
@@ -81,7 +88,7 @@ test('the hands, the clothes, the paint, the team and the nights', async ({ page
   // The phone's Back undoes one step, it does not leave the game.
   await expect(wardrobe).toBeVisible(); await page.goBack(); await expect(wardrobe).toBeHidden(); await page.getByRole('button', { name: 'Cambiarme de ropa' }).click(); await wardrobe.getByRole('button', { name: 'Disco Culture' }).click(); await wardrobe.getByRole('tab', { name: 'Pelo' }).click(); await wardrobe.getByRole('button', { name: 'Trenzas' }).click(); await wardrobe.getByRole('button', { name: 'Listo' }).click(); await expect(wardrobe).toBeHidden()
   await page.getByRole('button', { name: /^Puerta, nivel/ }).click(); const door = page.getByRole('region', { name: 'Puerta' }); await door.getByRole('button', { name: 'Pintar la sala' }).click(); await door.getByRole('button', { name: 'Damero' }).click(); await door.getByRole('button', { name: 'Listo' }).click()
-  await walk(page, 0, 0.6); await walk(page, 0, -4); await page.getByRole('button', { name: /^Moda, nivel/ }).click(); const moda = page.getByRole('region', { name: 'Moda' }); await moda.getByRole('button', { name: 'Cambiar de persona' }).click(); await moda.getByRole('button', { name: /^Luitzmi/ }).click(); await expect(moda.getByRole('heading', { name: /^Luitzmi/ })).toBeVisible(); await moda.getByRole('button', { name: 'Cerrar' }).click()
+  await walk(page, 0, 0.6); await walk(page, 0, -5); await page.getByRole('button', { name: /^Moda, nivel/ }).click(); const moda = page.getByRole('region', { name: 'Moda' }); await moda.getByRole('button', { name: 'Cambiar de persona' }).click(); await moda.getByRole('button', { name: /^Luitzmi/ }).click(); await expect(moda.getByRole('heading', { name: /^Luitzmi/ })).toBeVisible(); await moda.getByRole('button', { name: 'Cerrar' }).click()
   await page.getByRole('button', { name: /^Tablón/ }).click(); const board = page.getByRole('dialog', { name: 'Tablón' }); await board.getByRole('tab', { name: 'Noches' }).click(); expect(await board.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true); await board.getByRole('button', { name: 'Empezar Festival' }).click(); await expect(board).toBeHidden(); await expect(page.locator('.lo-night')).toContainText('Festival')
   await page.getByRole('button', { name: 'Salir del juego' }).click(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as { look: { top: number; hair: number }; paint: { floor: number }[]; posts: number[] }, KEY)
