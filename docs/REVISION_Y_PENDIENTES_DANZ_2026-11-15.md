@@ -1918,6 +1918,18 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - No probado: móvil físico, iPhone, sonido real ni fluidez con tarjeta gráfica.
 - Revertir: cerrar el PR; `src/arcade/maleta/` y `public/arcade/maleta/` no los usa nadie más.
 
+## Merendola Blindada (ME01) — juego nuevo y en directo (27/12/2026)
+
+- **Petición:** «oleadas, torneo online y no online y duelo 1 vs 1», con los personajes del colectivo. La página pública suelta no admite partidas entre móviles, así que el directo se construye aquí. Hacerlo en una rama de prueba lo decidió Claude; no se ha fusionado.
+- **Antes:** ARCADANZ no tenía este juego ni ningún modo en directo.
+- **Implementado:** entrada en la biblioteca y en `/test`; historia de 12 misiones, 36 episodios, disfraces, taller y modos sueltos, con el progreso en el navegador (`merendola.*`) y sin DANZPOINTS. EN DIRECTO: salas con código de 5 caracteres, duelo de 2 y torneo de 4 (los huecos los lleva la máquina), revancha, abandono y corte del rival.
+- **Cómo funciona:** Supabase Realtime Broadcast (`liveRoom.ts`). Los mensajes pasan de un móvil a otro y no se guardan: **sin tablas, migraciones, RLS ni datos de cuentas**. Solo viajan el personaje, el tanque y la partida; el avatar subido no se envía. Quien tenga el código puede entrar. Todo lo recibido se valida.
+- **Consumo:** 8 envíos por segundo y jugador. El plan gratuito de Supabase admite 100 mensajes por segundo en todo el proyecto (enviados más recibidos): cada duelo gasta unos 32, así que caben unos tres a la vez.
+- **Pruebas:** build y `npm test`; Playwright `merendola` y `arcade-library` en móvil, con dos pestañas y un servidor Realtime simulado. Duelo completo y torneo de tres personas más la máquina jugados por pilotos automáticos con 40-120 ms de retraso.
+- **Sin probar:** la conexión real de Supabase, dos teléfonos físicos, FPS reales y sonido. El juego no se guarda para jugar sin conexión.
+- **Pendiente del propietario:** probar un duelo con dos móviles; portada definitiva (la actual es una captura provisional).
+- **Revertir:** quitar la entrada `merendola` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx` y borrar las dos carpetas. No afecta a otros juegos ni a datos.
+
 ## Sugerencias de la revisión de juegos (27/12/2026)
 
 - **Petición:** «Ejecutemos las sugerencias», sobre el informe de juegos del 24/12.
@@ -1953,6 +1965,38 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Corregido:** en esta rama, sin publicar, DANZ Idle Studio no abría desde el cambio del objetivo; ahora hay una prueba que lo abre.
 - **Sin tocar:** portadas, reglas, récords, controles y direcciones de cada juego. Los juegos de otras ramas (LA MALETA, OPERACIÓN BAFLE, EL LOCAL, HOTEL DANZ) lo aplican en su PR.
 - **Límite:** el atrás se ha probado con el historial del navegador, no con un teléfono Android real. En Idle Studio el atrás funciona como antes.
+
+## ME01 · Merendola Blindada: los seis puntos (27/12/2026)
+
+- **Petición:** «Ha todos los puntos», sobre las seis propuestas: equipos en directo, cabezón en el tanque, reto del día, más escenarios, música y voces, y portada.
+- **En directo:** sala de 2 (duelo) o de 4 (equipos, fútbol, salsas o torneo), con parejas a elegir y huecos para la máquina. Quien crea la sala lleva el reloj, el balón y el resultado. Consumo estimado con 4 móviles: unos 80 mensajes por segundo de los 100 del plan gratuito de Supabase, así que cabe **una** partida de 4 a la vez. No usa tablas.
+- **Cabezones:** el creador enseña los de DANZPORTER guardados en ese móvil (`listHeads`). No se suben ni viajan en directo.
+- **Reto del día:** sale de la fecha de Madrid; misma misión, piloto y tanque para todos. La marca y la racha viven en el móvil y se comparten como texto; no hay clasificación.
+- **Escenarios:** estudio (bombos), club (láser) y furgoneta (curvas y frenazos), en `locales.js`. Seis misiones de historia pasan a ellos.
+- **Música y voz:** una base sintetizada por escenario, sin archivos ni música protegida. La frase de derribar se graba con el micrófono, tres segundos como mucho, y se queda en el móvil.
+- **Permiso cambiado:** `vercel.json` pasa de `microphone=()` a `microphone=(self)` para poder grabar. Afecta a toda la app; el navegador sigue pidiendo permiso.
+- **Atrás del móvil:** usa `useBackStep`: pausa, menú, biblioteca.
+- **Portada:** `portada-v2.webp`, hecha con el propio juego. Pendiente de aprobación.
+- **Pruebas:** build, `npm test` (708) y Playwright `merendola` y `arcade-library` en móvil (10). Equipos, fútbol, salsas, torneo, abandonos y cortes con móviles simulados.
+- **Sin probar:** conexión real de Supabase, teléfonos físicos, FPS, sonido y micrófono reales, y perfiles de tableta y ordenador.
+
+## ME01 · Merendola Blindada: caras de la crew y estética DANZ (27/12/2026)
+
+- **Petición:** «Este juego va en la app de danzapp. Tiene que tener su estética y poner las caras de los chicos ahí».
+- **Caras:** los 12 pilotos llevan su cara dibujada de TEKNO K.O. como pegatina sobre el muñeco, también con el disfraz puesto. Salen en el tanque, la lista de pilotos, los episodios, las salas, los avisos y el resultado. Son recortes de `public/arcade/tekno-ko/*.webp` guardados en `public/arcade/merendola/caras/`; no se usan fotos.
+- **Estética:** fondo oscuro, crema, verde ácido, botón inclinado con sombra rosa y tipografía Anton, como el menú de ARCADANZ. El mundo en 3D de juguete no cambia.
+- **Portada:** `portada-v3.webp`, con los 12. Sustituye a la v2. Pendiente de aprobación.
+- **Sin tocar:** reglas, misiones, historia, guardado y códigos.
+- **Pruebas:** build, `npm test` (728), Playwright `merendola` y `arcade-library` en móvil (11) y capturas de los 12 con y sin disfraz.
+- **Límite:** falta verlo en un teléfono físico.
+
+## ME01 · Merendola Blindada: cabezas modeladas en 3D (27/12/2026)
+
+- **Pedido del propietario:** las pegatinas no le sirven, se ven igual por los dos lados. Quiere caras hechas de verdad, distintas entre sí y nada cutres.
+- **Hecho:** los 12 pilotos tienen cabeza propia modelada en 3D, con frente, perfil y nuca diferentes, y su propio cuerpo y ropa. Los 12 disfraces se han rehecho al mismo nivel. Sustituye a las pegatinas del punto anterior.
+- **Retratos y portada:** `caras/` son ahora retratos sacados de esos modelos y la portada es `portada-v7.webp`. El propietario aprobó las cabezas del juego y rechazó las portadas v4 a v6. Generó él la ilustración militar y pidió a la crew en pequeño, dentro de un emblema: la v7 usa su tanque pintado y once medallas con las caras. Aprobada por el propietario el 27/12; falta la cara de un integrante. Ese día probó el directo con dos móviles reales y le funcionó bien.
+- **Peso:** `cabezas.js` añade unos 1,2 MB comprimidos y `trajes.js` otros 0,8 MB, que se cargan después de abrir el juego.
+- **Pruebas:** build, `npm test` (728) y Playwright `merendola` y `arcade-library` en móvil (11). **Falta** verlo en teléfonos reales, sobre todo la fluidez.
 
 ## Rey del Caño: fútbol callejero y liga dentro de la app (27/12/2026)
 

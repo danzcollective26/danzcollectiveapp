@@ -1,0 +1,41 @@
+import { useEffect, useRef } from 'react'
+import { useOptionalAuth } from '../../auth/AuthProvider'
+import { useBackStep } from '../backStep'
+import { listHeads } from '../kart/head/store'
+import { liveRooms, type OpenLiveRoom } from './liveRoom'
+import './merendola.css'
+
+type Extras = { cabezas: { name: string; png: string }[]; enlace: string }
+type GameWindow = Window & { merendola?: { conecta: (open: OpenLiveRoom | null, exit: () => void, extras: Extras) => void; para: () => void; atras: () => boolean } }
+
+/**
+ * MERENDOLA BLINDADA · tanques de juguete en 3D. El juego vive entero en /arcade/merendola y se abre dentro
+ * de un marco del mismo origen: aquí se le presta la conexión en directo, los cabezones de DANZPORTER guardados en
+ * este móvil, el botón de volver y el atrás del teléfono.
+ * Guarda su progreso en este navegador y no da DANZPOINTS.
+ */
+export default function MerendolaGame({ onBack }: { onBack: () => void }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const client = useOptionalAuth()?.client ?? null
+  const back = useRef(onBack)
+  back.current = onBack
+  const game = () => (frame.current?.contentWindow as GameWindow | null | undefined)?.merendola
+  const connect = async () => {
+    const link = `${window.location.origin}/?seccion=arcade&juego=merendola`, open = client ? liveRooms(client) : null, exit = () => back.current()
+    game()?.conecta(open, exit, { cabezas: [], enlace: link })
+    frame.current?.contentWindow?.focus()
+    try {
+      const heads = await listHeads()
+      if (heads.length) game()?.conecta(open, exit, { cabezas: heads.map(({ name, png }) => ({ name, png })), enlace: link })
+    } catch { /* Sin acceso a los cabezones se juega igual, con los personajes del juego. */ }
+  }
+  useBackStep(true, () => { if (!game()?.atras()) back.current() })
+  useEffect(() => {
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = overflow }
+  }, [])
+  return <div className="merendola-game">
+    <iframe ref={frame} src="/arcade/merendola/index.html" title="Merendola Blindada" allow="fullscreen; clipboard-write; web-share; autoplay; microphone" onLoad={() => void connect()} />
+  </div>
+}

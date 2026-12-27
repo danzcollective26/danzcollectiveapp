@@ -164,6 +164,8 @@ test('signing out stops protected playback and removes the temporary media sourc
   await expect(page.locator('.gn-play-area').getByRole('status')).toContainText('Inicia sesión')
 })
 test('the 3D night plays the chosen song, pauses it and drops it on sign-out', async ({ page }) => {
+  // 3D without a GPU: slow CI machines go past the default 30 s.
+  test.setTimeout(90_000)
   await page.addInitScript(() => localStorage.setItem('danz-arcade-lobby-groove-v1', 'night'))
   await open(page); await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   const night = page.getByRole('application', { name: /^Vinyl Cut/ }), audio = night.locator('audio')

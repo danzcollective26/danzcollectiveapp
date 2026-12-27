@@ -13,7 +13,7 @@ test('every route gets the baseline security headers', () => {
   assert.equal(value('X-Frame-Options'), 'SAMEORIGIN')
   // The kart head studio uses the front camera; everything else stays off.
   assert.match(value('Permissions-Policy') ?? '', /camera=\(self\)/)
-  assert.match(value('Permissions-Policy') ?? '', /microphone=\(\)/)
+  assert.match(value('Permissions-Policy') ?? '', /microphone=\(self\)/)
 })
 
 test('the /test lab rewrites are kept', () => {
