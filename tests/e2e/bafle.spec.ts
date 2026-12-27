@@ -30,6 +30,8 @@ test('OPERACIÓN BAFLE: la misión del metro se elige en el menú y arranca', as
   // The phone's Back pauses first, then returns to the game's menu.
   await page.keyboard.up('ArrowRight'); await page.keyboard.up('j')
   await page.goBack(); await expect(page.getByRole('dialog', { name: 'Pausa' })).toBeVisible()
+  // The game re-arms Back in the next task; a busy renderer can delay it past the dialog.
+  await expect.poll(() => page.evaluate(() => Boolean(window.history.state?.danzStep))).toBe(true)
   await page.goBack(); await expect(lobby).toBeVisible()
   expect(errors).toEqual([])
 })
