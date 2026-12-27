@@ -4,18 +4,18 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { pulse } from '../../feel/haptics'
 import { createAudio, type BafleAudio } from './audio'
 import { conga, HEROES, NO_INPUT, STEP, TUNING, WEAPONS, carryOn, createGame, medal, step, takeFx, type Fx, type Game, type HeroId, type Input } from './engine'
-import type { Gift } from './level'
+import { LEVELS, type Gift, type LevelId } from './level'
 import { createStage, type LookId, type Stage } from './stage3d'
 import './bafle.css'
 
 /**
- * OPERACIÓN BAFLE · provisional name. Run and gun of the crew against the neighbours' committee: first
- * mission, playable. Local practice: the record stays in this browser and gives no DANZPOINTS.
+ * OPERACIÓN BAFLE · provisional name. Run and gun of the crew against the neighbours' committee: two
+ * missions, playable. Local practice: the record stays in this browser and gives no DANZPOINTS.
  * It can be mounted anywhere (the library or an arcade machine): it takes the whole screen and calls `onBack`.
  */
-const SAVE = 'danz-bafle-v3', ART = '/arcade/bafle/calle-provisional-v5.webp'
-type Save = { best: number; medal: string; hero: HeroId; look: LookId; music: boolean }
-const FRESH: Save = { best: 0, medal: '', hero: 'costalero', look: '3d', music: true }
+const SAVE = 'danz-bafle-v3', SHOTS: Record<LevelId, string> = { calle: '/arcade/bafle/calle-provisional-v5.webp', metro: '/arcade/bafle/metro-provisional-v1.webp' }
+type Save = { best: number; medal: string; best2: number; medal2: string; mission: LevelId; hero: HeroId; look: LookId; music: boolean }
+const FRESH: Save = { best: 0, medal: '', best2: 0, medal2: '', mission: 'calle', hero: 'costalero', look: '3d', music: true }
 const load = (): Save => { try { return { ...FRESH, ...JSON.parse(localStorage.getItem(SAVE) ?? '{}') as Partial<Save> } } catch { return FRESH } }
 const LOOKS: readonly { id: LookId; name: string; note: string }[] = [
   { id: '3d', name: '3D', note: 'La calle a todo color' }, { id: 'pixel', name: 'PÍXEL', note: 'Como una recreativa' },
@@ -62,11 +62,12 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     else if (fx.type === 'hurt' || fx.type === 'vanhurt') pulse('confirm')
     else if (fx.type === 'vanin') say('LA FURGO', 'Sube el cañón apuntando arriba', 'good')
     else if (fx.type === 'vanlost') say('SE ACABÓ LA FURGO', 'A pie, como siempre', 'bad')
-    else if (fx.type === 'warning' && !g.boss) say('¡JUNTA DE VECINOS!', 'De aquí no pasa nadie', 'bad')
-    else if (fx.type === 'bossin') say('LIMPIEZA MUNICIPAL', 'Agáchate, salta o súbete al andamio', 'bad', 2600)
+    else if (fx.type === 'sweep') { pop(fx.x - 1, 2.9, { senal: '¡AGÁCHATE!', tubo: '¡SALTA!', vagoneta: '¡SÚBETE!' }[fx.kind], 'warn', 900); pulse('tap') }
+    else if (fx.type === 'warning' && !g.boss) say(g.level.id === 'metro' ? '¡CONTROL DE BILLETES!' : '¡JUNTA DE VECINOS!', 'De aquí no pasa nadie', 'bad')
+    else if (fx.type === 'bossin') if (g.level.id === 'metro') say('LA TUNELADORA', 'Si el suelo avisa, súbete o salta', 'bad', 2600); else say('LIMPIEZA MUNICIPAL', 'Agáchate, salta o súbete al andamio', 'bad', 2600)
     else if (fx.type === 'go') say('¡TIRA!', undefined, 'good', 1100)
     else if (fx.type === 'checkpoint') pop(fx.x, fx.y + .4, 'PUNTO GUARDADO', 'points', 1300)
-    else if (fx.type === 'win') { const s = live.current.save, better = g.score > s.best; setRecord(better); if (better) keep({ best: g.score, medal: medal(g) }) }
+    else if (fx.type === 'win') { const s = live.current.save, two = g.level.id === 'metro', better = g.score > (two ? s.best2 : s.best); setRecord(better); if (better) keep(two ? { best2: g.score, medal2: medal(g) } : { best: g.score, medal: medal(g) }) }
   }
   const reactRef = useRef(react); reactRef.current = react
 
@@ -116,14 +117,15 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', stop); window.removeEventListener('orientationchange', stop); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); document.body.style.overflow = before }
   }, [playing, pause])
 
-  const start = async () => {
+  const start = async (mission: LevelId = save.mission) => {
+    if (mission !== save.mission) keep({ mission }); const level = LEVELS.find(l => l.id === mission) ?? LEVELS[0]
     requestArcadeFullscreen(); if (!audio.current) audio.current = createAudio(save.music)
     audio.current.start()
     // The street's signs are painted once: wait for their lettering, but never for long.
     await Promise.race([document.fonts?.load("40px 'Clash Anton'").catch(() => []), new Promise(r => window.setTimeout(r, 900))])
     if (!mounted.current) return
-    game.current = createGame(Date.now() % 1e9); release(); setHud(null); setPops([]); setTip(''); stop.current = 0; stopped.current = 0; setRecord(false); setPaused(false); setFailed(false)
-    setRun(r => r + 1); setPlaying(true); say('MISIÓN 1', 'La calle del club', '', 2200)
+    game.current = createGame(Date.now() % 1e9, level); release(); setHud(null); setPops([]); setTip(''); stop.current = 0; stopped.current = 0; setRecord(false); setPaused(false); setFailed(false)
+    setRun(r => r + 1); setPlaying(true); say(`MISIÓN ${LEVELS.indexOf(level) + 1}`, level.brief, '', 2200)
   }
   const leave = () => { setPlaying(false); pause(false); audio.current?.hush(true) }
   const hold = (e: PointerEvent) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* Synthetic pointer. */ } }
@@ -144,8 +146,10 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   }
   const button = (name: 'jump' | 'fire' | 'ball') => { const off = () => { held.current[name] = false; if (name === 'fire') held.current.jump = false }; return ({ onPointerDown: (e: PointerEvent) => { hold(e); if (paused) return; held.current[name] = true; if (name !== 'fire') tap.current[name] = true }, onPointerMove: name === 'fire' ? slide : undefined, onPointerUp: off, onPointerCancel: off, onLostPointerCapture: off, onContextMenu: (e: React.MouseEvent) => e.preventDefault() }) }
 
-  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" eyebrow="ARCADANZ · EN PRUEBAS" art={ART} accent="#ff9a3c" modeName="MISIÓN 1 · LA CALLE" image={ART}
-    summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${lookOf(save.look).name}${save.best ? ` · RÉCORD ${num(save.best)}` : ''}`}
+  const best = save.mission === 'metro' ? save.best2 : save.best
+  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" eyebrow="ARCADANZ · EN PRUEBAS" art={SHOTS[save.mission]} accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as LevelId })}
+    modes={LEVELS.map((l, i) => ({ id: l.id, name: `${i + 1} · ${l.title}`, note: l.brief, image: SHOTS[l.id], badge: (i ? save.medal2 : save.medal) || undefined }))}
+    summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${lookOf(save.look).name}${best ? ` · RÉCORD ${num(best)}` : ''}`}
     notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} action={{ label: 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => void start() }}
     settings={<div className="bafle-settings">
       <h4>Quién sale</h4><div role="group" aria-label="Personaje">{HEROES.map(h => <button key={h.id} type="button" aria-pressed={save.hero === h.id} onClick={() => keep({ hero: h.id })}><b>{h.name}</b><small>{h.note}</small></button>)}</div>
@@ -161,6 +165,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       <p><b>CONGA:</b> encadena bailes sin que te den y los puntos valen hasta cinco veces más.</p>
       <p><b>BOLA:</b> bola de espejos. Revienta cajas y carpetas de presidente.</p>
       <p><b>LA FURGO:</b> salta encima para subir. Abajo y SALTAR para bajarte.</p>
+      <p><b>EL METRO:</b> lo que cruza avisa antes. Señal, agáchate. Tubo, salta. Vagoneta, súbete a algo.</p>
       <p><b>Colegas atados:</b> tócalos y te dan algo. Si los sacas a todos sin repetir ronda, ORO.</p>
       <details><summary>TECLADO</summary><small>Flechas o WASD · Espacio o K saltar · J o X fuego · L o C bola · P o Esc pausa.</small></details>
     </>}/>
@@ -175,7 +180,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
         <div className="bafle-arms"><b>{h?.weapon ?? 'PLATOS'}</b><em>{!h || !Number.isFinite(h.ammo) ? '∞' : h.ammo}</em><span className={`bafle-load${(h?.load ?? 0) >= TUNING.load ? ' is-full' : ''}`} role="img" aria-label={`Bafle cargado ${h?.load ?? 0} de ${TUNING.load}`}>{Array.from({ length: TUNING.load }, (_, i) => <i key={i} className={i < (h?.load ?? 0) ? 'is-on' : ''}/>)}</span></div>
         <div className="bafle-score"><b>{num(h?.score ?? 0)}</b><small>{h?.rescued ?? 0}/{g?.captives.length ?? 5} colegas</small>{h && h.conga > 1 && <em key={h.conga}>CONGA ×{h.conga}</em>}</div>
       </header>
-      {(h?.boss ?? -1) >= 0 && <div className="bafle-boss" role="img" aria-label="Energía de la barredora"><b>LA BARREDORA</b><i className="is-thirds"><u style={{ width: `${(h?.boss ?? 0) * 100}%` }}/></i></div>}
+      {(h?.boss ?? -1) >= 0 && <div className="bafle-boss" role="img" aria-label="Energía de la jefa"><b>{g?.level.id === 'metro' ? 'LA TUNELADORA' : 'LA BARREDORA'}</b><i className="is-thirds"><u style={{ width: `${(h?.boss ?? 0) * 100}%` }}/></i></div>}
       {banner && <div key={banner.id} className={`bafle-banner is-${banner.tone}`} role="status"><strong>{banner.title}</strong>{banner.line && <span>{banner.line}</span>}</div>}
       {tip && h?.phase === 'play' && !h.nearVan && <p className="bafle-tip" role="status">{tip}</p>}
       {h?.phase === 'play' && (h.nearVan || (h.inVan && g && g.van.x < g.level.van + 8)) && <p className="bafle-tip">{h.nearVan ? 'SALTA ENCIMA DE LA FURGO' : 'ABAJO + SALTAR PARA BAJARTE'}</p>}
@@ -197,6 +202,6 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       <button type="button" className="is-main" autoFocus onClick={() => { carryOn(g); setHud(hudOf(g)) }}>SEGUIR DESDE EL ÚLTIMO PUNTO</button><p>Te quedas con la mitad de los puntos.</p><button type="button" onClick={leave}>A DORMIR</button></div></div>}
     {!paused && h?.phase === 'win' && g && g.since > 1.6 && <div className="bafle-over is-win" role="dialog" aria-modal="true" aria-label="Misión cumplida"><div><small>MISIÓN CUMPLIDA</small><h2>{medal(g)}</h2><strong className="bafle-count">{num(h.score)}</strong>{record && <em>NUEVO RÉCORD</em>}
       <ul><li><b>{g.danced}</b> vecinos a bailar</li><li><b>{g.rescued}/{g.captives.length}</b> colegas libres</li><li><b>{g.continues}</b> rondas de más</li></ul>
-      <button type="button" className="is-main" autoFocus onClick={() => void start()}>OTRA VEZ</button><button type="button" onClick={leave}>MENÚ</button></div></div>}
+      {g.level.id === 'calle' && <button type="button" className="is-main" autoFocus onClick={() => void start('metro')}>MISIÓN 2 · EL METRO</button>}<button type="button" className={g.level.id === 'calle' ? '' : 'is-main'} autoFocus={g.level.id !== 'calle'} onClick={() => void start()}>OTRA VEZ</button><button type="button" onClick={leave}>MENÚ</button></div></div>}
   </div>
 }

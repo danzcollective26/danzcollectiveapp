@@ -8,7 +8,7 @@ import { BONES, Body, SIZE, base, buildCast, type Bone, type FighterId, type Loo
 import { inkMaterial } from '../clash/figure3d'
 import { reach } from '../clash/rig3d'
 
-export type Who = FighterId | 'costalero' | 'vecino' | 'escoba' | 'senora' | 'presidente'
+export type Who = FighterId | 'costalero' | 'vecino' | 'escoba' | 'senora' | 'presidente' | 'revisor' | 'tardon' | 'obrero'
 type V = [number, number, number]
 const SKIN = '#b9794f', WOOD = '#6b4a30', SACK = '#f4ecd8', SASH = '#d8202c'
 const CONES: readonly (readonly ['tail0' | 'tail1', number, number])[] = [['tail0', 74, 28], ['tail1', 137, 21]]
@@ -72,17 +72,45 @@ const NEIGHBOURS: Record<Exclude<Who, FighterId>, { look: Look; dress: (s: Body)
       for (const x of [-13.5, 13.5]) s.box('#22212a', 24, 3, 3, x, 46, 31, 1).box('#22212a', 24, 3, 3, x, 30, 31, 1)
     },
   },
+  // --- Mission 2 ---
+  revisor: {
+    look: { skin: '#e8b690', top: '#2f4fa0', topDark: '#223a7a', legs: '#27407f', shoe: '#17151d', sleeve: 2, cuff: '#f0b52c', scale: 1, broad: 1.02, arm: 13.5, brow: '#e8e4dc' },
+    dress: s => {
+      s.on('chest', 0).box('#f0b52c', 6, 74, 4, 0, 42, 23, 1).box('#ffffff', 24, 16, 5, 0, 78, 20, 2).box('#d8402f', 9, 22, 6, 0, 66, 25, 1); for (const x of [-30, 30]) s.box('#f0b52c', 22, 6, 26, x, 78, 0, 2)
+      // Peaked cap, white moustache and the ticket machine on the belly.
+      s.on('head').tube('#2f4fa0', 31, 37, 20, 0, 60, -3).tube('#d8402f', 32, 32, 9, 0, 49, -3).box('#17151d', 46, 5, 24, 0, 46, 32, 3, .2).on('head', 0).ball('#f0b52c', 5, 0, 60, 33).box('#f4f0e8', 34, 9, 8, 0, 20, 30, 4)
+      s.on('chest').box('#2a2c38', 42, 34, 20, 4, 12, 30, 5).box('#f4ead0', 22, 5, 16, 4, 30, 32, 1).on('chest', 0).box('#d8402f', 12, 8, 4, 12, 14, 41, 1).box('#8affb0', 12, 8, 4, -6, 14, 41, 1).box('#17151d', 6, 90, 4, -14, 48, 24, 1, 0, 0, -.5)
+    },
+  },
+  tardon: {
+    look: { skin: '#d99a72', top: '#f4f0e8', topDark: '#cfc8ba', legs: '#5a4a86', shoe: '#17151d', sleeve: 2, cuff: '#f4f0e8', scale: 1, broad: .98, arm: 12.5, brow: '#2a1a14' },
+    dress: s => {
+      // Tie over the shoulder, toast in the mouth, one shirt tail out and the briefcase that opens the way.
+      s.on('chest', 0).box('#ff7a2a', 11, 30, 5, 0, 66, 23, 2).box('#ff7a2a', 14, 60, 5, 24, 84, 2, 2, 0, 0, -1.1).on('hips').box('#f4f0e8', 34, 26, 8, 14, -8, 24, 3)
+      s.on('head').hair('#3a2418', 32, 45, -7, .84); for (const [x, y, t] of [[-20, 72, .5], [0, 78, 0], [20, 72, -.5]]) s.box('#3a2418', 11, 24, 12, x, y, -6, 4, 0, 0, t)
+      s.box('#e0a050', 32, 26, 7, 4, 10, 38, 5).on('head', 0).box('#8a5a2a', 32, 5, 8, 4, 23, 38, 2)
+      s.on('foreR').box('#8a4a24', 26, 62, 86, 0, -78, 0, 6).on('foreR', 0).box('#f0b52c', 28, 8, 12, 0, -62, 20, 1).box('#f0b52c', 28, 8, 12, 0, -62, -20, 1)
+    },
+  },
+  obrero: {
+    look: { skin: '#a8683f', top: '#ff8a1f', topDark: '#d96a10', legs: '#3a5a86', shoe: '#5a3a20', sole: '#2a1c12', sleeve: 0, scale: 1.03, broad: 1.18, arm: 16, brow: '#1c1210' },
+    dress: s => {
+      s.on('chest').box('#ff8a1f', 78, 74, 50, 0, 42, 0, 12).on('chest', 0); for (const y of [26, 50]) s.box('#d8ff5a', 81, 9, 53, 0, y, 0, 3); s.box('#2a2c38', 5, 72, 3, 0, 42, 26, 1)
+      s.on('head').ball('#f8f4e4', 35, 0, 47, -3, 1, .84, 1).tube('#f8f4e4', 42, 40, 6, 0, 42, 2).box('#f8f4e4', 10, 12, 60, 0, 73, -3, 4).on('head', 0).box('#1c1210', 48, 18, 42, 0, 6, 6, 7); for (const x of [-32, 32]) s.ball('#d8402f', 12, x, 32, 0, .6, 1, 1)
+      s.box('#2a2c38', 58, 13, 8, 0, 36, 28, 4).box('#8fe4ff', 48, 8, 9, 0, 36, 29, 3)
+    },
+  },
 }
 
 export interface PoseIn {
   x: number; y: number; z: number; face: number; /** Distance walked, for the stride. */ stride: number; /** 0 still, 1 running. */ pace: number; ground: boolean; vy: number; crouch: number
-  act: 'gun' | 'throw' | 'broom' | 'shield' | 'dance' | 'tied' | 'cheer' | 'panic' | 'down' | 'walk'; /** 0–1 through a blow or a throw. */ swing: number; aim: number; recoil: number; time: number; style: number; flash: number; spin?: number; /** Size, for whoever flies off. */ size?: number; /** 0–1, beat of the music, and noise swallowed (0–4). */ beat?: number; load?: number
+  act: 'gun' | 'throw' | 'broom' | 'shield' | 'dance' | 'tied' | 'cheer' | 'panic' | 'down' | 'walk' | 'drill'; /** 0–1 through a blow or a throw. */ swing: number; aim: number; recoil: number; time: number; style: number; flash: number; spin?: number; /** Size, for whoever flies off. */ size?: number; /** 0–1, beat of the music, and noise swallowed (0–4). */ beat?: number; load?: number
 }
 const INDEX = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<Bone, number>
 const I = new THREE.Matrix4(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), out = new THREE.Matrix4()
 /** Nobody in the building stands or walks alike: height of the hips, lean in degrees, length and height of the step. */
 const STANCE: Partial<Record<Who, { hip: number; lean: number; step: number; lift: number }>> = {
-  vecino: { hip: 129, lean: 14, step: .55, lift: .25 }, escoba: { hip: 119, lean: 22, step: 1.1, lift: 1 }, senora: { hip: 136, lean: -5, step: .45, lift: .3 }, presidente: { hip: 139, lean: -9, step: .7, lift: .5 },
+  vecino: { hip: 129, lean: 14, step: .55, lift: .25 }, escoba: { hip: 119, lean: 22, step: 1.1, lift: 1 }, senora: { hip: 136, lean: -5, step: .45, lift: .3 }, revisor: { hip: 139, lean: -4, step: .6, lift: .4 }, tardon: { hip: 124, lean: 27, step: 1.3, lift: 1.35 }, obrero: { hip: 124, lean: 15, step: .7, lift: .5 }, presidente: { hip: 139, lean: -9, step: .7, lift: .5 },
 }
 const LEG = .92, ARM = 1, HEAD = 1.04, HIP = 131, TALL = .0063, RAD = Math.PI / 180
 const casts = new Map<Who, { geometry: THREE.BufferGeometry; tail: Tail; broad: number }>()
@@ -154,8 +182,10 @@ outgoingLight += (vec3(.32, .5, .8) * smoothstep(.1, .6, -normal.x) + vec3(1., .
     let a: V = [grip[0] + ca * 24, grip[1] + sa * 24 - 4, 10], c: V = [grip[0] - ca * 6, grip[1] - sa * 6 - 8, 34]
     const w = Math.sin(s) * 34 * run
     // The lady waits with her fists on her hips; the president lectures with one finger up.
-    if (this.who === 'senora' && p.act === 'walk') { a = [22, hy + 22, -48]; c = p.swing > 0 ? p.swing < .75 ? [-30, hy + 128 + p.swing * 12, 42] : [66, hy + 60, 30] : [-6, hy + 22, 58] }
+    if (this.who === 'revisor' && p.act === 'walk' && p.swing > 0) { a = [30, hy + 20, 0]; c = p.swing < .75 ? [10, hy + 128, 40] : [74, hy + 62, 26] }
+    else if (this.who === 'senora' && p.act === 'walk') { a = [22, hy + 22, -48]; c = p.swing > 0 ? p.swing < .75 ? [-30, hy + 128 + p.swing * 12, 42] : [66, hy + 60, 30] : [-6, hy + 22, 58] }
     else if (p.act === 'walk' || p.act === 'throw') { a = [18 + w, hy + 8 + Math.abs(w) * .3, -26]; c = [14 - w, hy + 8 + Math.abs(w) * .3, 34]; if (p.swing > 0) { const t = p.swing; c = t < .75 ? [-34, hy + 108 + t * 12, 42] : [66, hy + 70, 30] } }
+    else if (p.act === 'drill') { const q = p.swing > 0 && p.swing < .75 ? Math.sin(p.time * 70) * 5 : 0; a = [70, hy + 32 + q, -16]; c = [66, hy + 32 + q, 36] }
     else if (p.act === 'broom') { const t = p.swing, up = t > 0 ? (t < .7 ? 1 : -1) : 0; a = up < 0 ? [68, hy + 44, 4] : [38 - up * 40, hy + 34 + up * 52, 4]; c = up < 0 ? [22, hy + 40, 34] : [6 - up * 22, hy + 16 + up * 78, 34] }
     else if (p.act === 'shield') { const push = p.swing > .7 ? 26 : p.swing > 0 ? -10 : 0; a = [46 + push, hy + 34, -6]; c = p.swing > 0 ? [42 + push, hy + 22, 30] : [66, hy + 122 + Math.sin(p.time * 9) * 7, 40] }
     else if (dance) { const st = Math.floor(p.style * 3) % 3, q = Math.sin(beat); a = st === 0 ? [30, hy + 128 + q * 16, -34] : st === 1 ? [52, hy + 60 + q * 40, -20] : [30 + q * 26, hy + 96, -30]; c = st === 0 ? [-20, hy + 128 - q * 16, 44] : st === 1 ? [-46, hy + 60 - q * 40, 40] : [-14 + q * 26, hy + 34, 44] }
@@ -184,6 +214,7 @@ outgoingLight += (vec3(.32, .5, .8) * smoothstep(.1, .6, -normal.x) + vec3(1., .
     // Where the prop goes: the gun turns with the aim, the broom with the blow.
     const held = new THREE.Matrix4()
     if (p.act === 'broom') held.makeRotationZ(p.swing > .7 ? -1.6 : p.swing > 0 ? .8 : -1).setPosition((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, 24)
+    else if (p.act === 'drill') held.makeScale(1.35, 1.35, 1.35).setPosition(74, a[1] - 6, 10)
     else if (p.act === 'shield') held.makeRotationY(.95).setPosition(a[0] + 12, a[1] - 2, 16)
     else if (own) held.setPosition(...c)
     else held.makeRotationZ(p.aim).setPosition(...grip)

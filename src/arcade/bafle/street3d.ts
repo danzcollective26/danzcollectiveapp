@@ -1,6 +1,6 @@
 /** OPERACIÓN BAFLE · the street at seven in the morning: façades, awnings, roadworks and the committee's banners. */
 import * as THREE from 'three'
-import type { Level } from './level'
+import type { Level, Platform } from './level'
 import { thing } from './things3d'
 import { Body } from '../clash/cast3d'
 
@@ -102,13 +102,14 @@ function car(s: Body, x: number, color: string, z: number) {
   for (const d of [-100, 100]) s.add(new THREE.CylinderGeometry(28, 28, 146, 14), '#17151d', x + d, 28, z, Math.PI / 2).add(new THREE.CylinderGeometry(15, 15, 149, 10), '#c9ced8', x + d, 28, z, Math.PI / 2)
 }
 
-export function buildStreet(level: Level, steps: THREE.Texture, ink: THREE.Material, shadows: boolean) {
-  const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { trash.push(o); return o }
-  const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps })), light = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
-  // The street is the equaliser: behind the hero, each column of windows lights up to its own height with the music.
-  // The colour of a pane is data: r its column, g its storey. Levels glide from beat to beat, nothing flashes.
-  const eq = { uFront: { value: 0 }, uBeat: { value: 0 }, uAll: { value: 0 } }, windows = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
-  windows.onBeforeCompile = s => {
+export interface Scenery { group: THREE.Group; /** `front`: how far the music has got; `beat`: beats played; `all`: 0–1, everything at once. */ listen(front: number, beat: number, all: number): void; follow(cam: number, dt?: number): { sky: THREE.Color; ground: THREE.Color; sun: THREE.Color; fog: THREE.Color }; dispose(): void }
+/**
+ * The scenery is the equaliser: behind the hero, each column of panes lights up to its own height with the music.
+ * The colour of a pane is data: r its column, g its row. Levels glide from beat to beat, nothing flashes.
+ */
+export function equaliser(dark = 'vec3(.012, .016, .032)', power = .9) {
+  const eq = { uFront: { value: 0 }, uBeat: { value: 0 }, uAll: { value: 0 } }, material = new THREE.MeshBasicMaterial({ vertexColors: true })
+  material.onBeforeCompile = s => {
     Object.assign(s.uniforms, eq); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vX;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvX = position.x;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying float vX; uniform float uFront, uBeat, uAll;
@@ -117,8 +118,32 @@ float col = floor(vColor.r * 64. + .5) / 64., row = floor(vColor.g * 8. + .5);
 float turn = uBeat * .5, high = mix(lift(col, floor(turn)), lift(col, floor(turn) + 1.), smoothstep(0., 1., fract(turn))) * 5.2 + .3;
 float awake = max(uAll, smoothstep(0., 2.5, uFront - vX) * smoothstep(-.6, .5, high - row));
 vec3 lamp = col < .34 ? vec3(1., .62, .2) : col < .67 ? vec3(1., .3, .36) : vec3(.36, .82, .86);
-diffuseColor.rgb = mix(vec3(.012, .016, .032), lamp, awake * .9);`)
+diffuseColor.rgb = mix(${dark}, lamp, awake * ${power.toFixed(2)});`)
   }
+  material.customProgramCacheKey = () => `bafle-eq-${dark}-${power}`
+  return { material, listen(front: number, beat: number, all: number) { eq.uFront.value = front; eq.uBeat.value = beat; eq.uAll.value = all } }
+}
+
+export function drawPlatform(s: Body, p: Platform) {
+    const w = p.w * 100, cx = (p.x + p.w / 2) * 100, y = p.y * 100
+    if (p.look === 'toldo') { const m = Math.round(w / 50), q = w / m; for (let i = 0; i < m; i++) s.box(i % 2 ? '#a89e8a' : '#9a2024', q, 12, 300, p.x * 100 + q * (i + .5), y - 6, -160, 0).box(i % 2 ? '#a89e8a' : '#9a2024', q, 30, 8, p.x * 100 + q * (i + .5), y - 24, -10, 0); for (const e of [20, w - 20]) s.tube('#c9ced8', 5, 5, y - 12, p.x * 100 + e, y / 2 - 6, -20) }
+    else if (p.look === 'kiosco') {
+      // A newspaper stand: its roof is the platform and its papers all carry the same headline.
+      s.box('#2f6fb0', w, 16, 300, cx, y - 8, -160, 0).box('#f4ead0', w, 10, 306, cx, y - 20, -160, 0).box('#24507e', w - 50, y - 30, 130, cx, (y - 30) / 2, -240, 0).box('#17131f', w - 90, 92, 8, cx, 138, -172, 0).box('#f4ead0', w - 70, 14, 60, cx, 86, -150, 2)
+      for (let i = 0; i < Math.floor((w - 100) / 44); i++) s.box(['#e8447a', '#f0b030', '#3fc0b0', '#f4ead0'][i % 4], 34, 46, 4, cx - w / 2 + 74 + i * 44, 134 + (i % 2) * 12, -165, 1)
+    }
+    else if (p.look === 'pasarela') {
+      s.box('#7a8496', w, 12, 170, cx, y - 6, -30, 0); const m = Math.round(w / 40); for (let i = 0; i < m; i++) s.box(i % 2 ? '#17151d' : '#f0b52c', w / m, 12, 6, p.x * 100 + w / m * (i + .5), y - 8, 57, 0)
+      for (const e of [14, w - 14]) s.box('#4c5468', 12, y, 12, p.x * 100 + e, y / 2, -106, 0).box('#4c5468', 8, 74, 8, p.x * 100 + e, y + 37, -108, 0); s.box('#f0b52c', w - 20, 7, 7, cx, y + 74, -108, 0).box('#4c5468', w - 20, 5, 5, cx, y + 40, -108, 0)
+    }
+    else if (p.look === 'andamio') { s.box('#5e4a36', w, 12, 150, cx, y - 6, -30, 0).box('#a8812c', w, 12, 6, cx, y - 8, 46, 0); const m = Math.max(1, Math.round(w / 200)); for (let i = 0; i <= m; i++) for (const z of [-96]) s.tube('#6a7078', 5, 5, y, p.x * 100 + 8 + (w - 16) * i / m, y / 2, z, 0, 0, 7); for (let i = 0; i < m; i++) { const q = (w - 16) / m, l = Math.hypot(q, 200); s.add(new THREE.CylinderGeometry(3.4, 3.4, l, 6), '#6a7078', p.x * 100 + 8 + q * (i + .5), y - 110, -98, 0, 0, Math.atan2(q, 200) * (i % 2 ? 1 : -1)) } }
+    else { s.box('#8a7e6c', w, 16, 340, cx, y - 8, -160, 0).box('#6a6052', w - 20, 14, 320, cx, y - 22, -160, 0); for (let i = 0; i <= w / 26; i++) s.box(IRON, 4, 74, 4, p.x * 100 + i * 26, y + 37, -120, 0); s.box(IRON, w, 7, 7, cx, y + 76, -120, 0); for (const e of [40, w - 40]) s.box('#6a6052', 22, 40, 120, p.x * 100 + e, y - 46, -260, 0) }
+}
+
+export function buildStreet(level: Level, steps: THREE.Texture, ink: THREE.Material, shadows: boolean): Scenery {
+  const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { trash.push(o); return o }
+  const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps })), light = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
+  const eq = equaliser(), windows = keep(eq.material)
   const put = (g: THREE.BufferGeometry, m: THREE.Material, line = false) => { keep(g); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = shadows && m === toon; mesh.castShadow = false; group.add(mesh); if (line) { const o = new THREE.Mesh(g, ink); group.add(o); mesh.castShadow = shadows } return mesh }
   const end = Math.ceil((level.length + 14) / WIDE) * WIDE, solid = (x: number) => !level.holes.some(([a, b]) => x > a && x < b)
 
@@ -160,12 +185,7 @@ diffuseColor.rgb = mix(vec3(.012, .016, .032), lamp, awake * .9);`)
   put(thing(s => { [['#5c2229', 15], ['#2e463e', 97.5]].forEach(([color, at]) => car(s, Number(at) * 100, String(color), -178)) }), toon)
 
   // Platforms.
-  for (const p of level.platforms) put(thing(s => {
-    const w = p.w * 100, cx = (p.x + p.w / 2) * 100, y = p.y * 100
-    if (p.look === 'toldo') { const m = Math.round(w / 50), q = w / m; for (let i = 0; i < m; i++) s.box(i % 2 ? '#a89e8a' : '#9a2024', q, 12, 300, p.x * 100 + q * (i + .5), y - 6, -160, 0).box(i % 2 ? '#a89e8a' : '#9a2024', q, 30, 8, p.x * 100 + q * (i + .5), y - 24, -10, 0); for (const e of [20, w - 20]) s.tube('#c9ced8', 5, 5, y - 12, p.x * 100 + e, y / 2 - 6, -20) }
-    else if (p.look === 'andamio') { s.box('#5e4a36', w, 12, 150, cx, y - 6, -30, 0).box('#a8812c', w, 12, 6, cx, y - 8, 46, 0); const m = Math.max(1, Math.round(w / 200)); for (let i = 0; i <= m; i++) for (const z of [-96]) s.tube('#6a7078', 5, 5, y, p.x * 100 + 8 + (w - 16) * i / m, y / 2, z, 0, 0, 7); for (let i = 0; i < m; i++) { const q = (w - 16) / m, l = Math.hypot(q, 200); s.add(new THREE.CylinderGeometry(3.4, 3.4, l, 6), '#6a7078', p.x * 100 + 8 + q * (i + .5), y - 110, -98, 0, 0, Math.atan2(q, 200) * (i % 2 ? 1 : -1)) } }
-    else { s.box('#8a7e6c', w, 16, 340, cx, y - 8, -160, 0).box('#6a6052', w - 20, 14, 320, cx, y - 22, -160, 0); for (let i = 0; i <= w / 26; i++) s.box(IRON, 4, 74, 4, p.x * 100 + i * 26, y + 37, -120, 0); s.box(IRON, w, 7, 7, cx, y + 76, -120, 0); for (const e of [40, w - 40]) s.box('#6a6052', 22, 40, 120, p.x * 100 + e, y - 46, -260, 0) }
-  }), toon, true)
+  for (const p of level.platforms) put(thing(s => drawPlatform(s, p)), toon, true)
 
   // Street furniture: club door with its rope, terrace tables, cones and the square's fountain.
   put(thing(s => {
@@ -190,9 +210,7 @@ diffuseColor.rgb = mix(vec3(.012, .016, .032), lamp, awake * .9);`)
   }
   const sun = new THREE.Mesh(keep(new THREE.CircleGeometry(1.5, 30)), keep(new THREE.MeshBasicMaterial({ color: '#d8dcec', fog: false }))); sun.position.set(12, 17, -46); group.add(sun)
   const dawn = new THREE.Color('#ff8a4a'), moon = new THREE.Color('#d8dcec'), noon = new THREE.Color('#fff0c0'), disc = sun.material
-  /** `front`: how far the music has got; `beat`: beats played; `all`: 0–1, every window at once. */
-  const listen = (front: number, beat: number, all: number) => { eq.uFront.value = front; eq.uBeat.value = beat; eq.uAll.value = all }
   // The moon goes down over the first half; the sun comes up at the end of the side streets.
   const orb = (x: number) => { const day = x > 55, t = Math.max(0, Math.min(1, (x - 60) / 70)); sun.position.set(x + (day ? 5 - t * 11 : 9), day ? 3 + t * 9 : 13 - x * .12, -46); disc.color.copy(day ? dawn : moon); if (day) disc.color.lerp(noon, t); sun.scale.setScalar(day ? 2 : 1) }
-  return { group, listen, follow(cam: number) { far.position.x = cam * .86; dome.position.x = cam; orb(cam); return setHour(cam) }, dispose() { for (const t of trash) t.dispose() } }
+  return { group, listen: eq.listen, follow(cam: number) { far.position.x = cam * .86; dome.position.x = cam; orb(cam); return setHour(cam) }, dispose() { for (const t of trash) t.dispose() } }
 }

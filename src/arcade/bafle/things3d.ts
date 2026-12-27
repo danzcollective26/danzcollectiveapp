@@ -23,7 +23,9 @@ export const folderGeometry = () => thing(s => { s.box('#f0c23c', 12, 112, 82, 0
 const sleeve = (s: Body, c: string, r: number) => s.add(new THREE.CylinderGeometry(r, r, 4, 16), '#17151d', 0, 0, 0, HALF).add(new THREE.CylinderGeometry(r * .42, r * .42, 5, 12), c, 0, 0, 0, HALF).add(new THREE.TorusGeometry(r * .72, .8, 4, 16), '#6a6480', 0, 0, 2.6)
 export const bucketGeometry = () => thing(s => { s.tube('#2f8fd0', 17, 23, 40, 0, 0).tube('#bfeaff', 21, 21, 3, 0, 20).add(new THREE.TorusGeometry(22, 1.6, 5, 16, Math.PI), '#d8dce4', 0, 20, 0).tube('#b9794f', 7, 7, 50, 0, 44, -22, HALF).tube('#8fb0cf', 13, 11, 130, 0, 44, -110, HALF) })
 export const SHOTS = {
-  cubo: () => thing(s => { s.ball('#8fe4ff', 26, 0, 0, 0, 1, 1.2, 1).ball('#dff8ff', 14, 8, 20, 8).ball('#8fe4ff', 12, -20, 18, 0).ball('#8fe4ff', 10, 18, -24, 4) }, 1),
+  billete: () => thing(s => { s.box('#f0b52c', 38, 22, 3, 0, 0, 0, 1).box('#17151d', 26, 4, 4, 0, 4, 0, 0).box('#d8402f', 14, 4, 4, -6, -5, 0, 0) }),
+  roca: () => thing(s => { s.ball('#8a7a6a', 36, 0, 0, 0, 1, .9, 1).box('#6a5a4c', 44, 40, 40, 8, 10, 4, 6, .4, .3, .5).box('#a8947e', 34, 30, 34, -14, -10, 8, 5, .2, .7, .3) }),
+  cubo: () => thing(s => { s.ball('#8fe4ff', 26, 0, 0, 0, 1, 1.2, 1).ball('#dff8ff', 14, 8, 20, 8).ball('#8fe4ff', 12, -20, 18, 0).ball('#8fe4ff', 10, 18, -24, 4) }),
   plato: () => thing(s => { sleeve(s, '#ff3d8b', 21) }),
   casete: () => thing(s => { s.box('#22d3c5', 34, 22, 7, 0, 0, 0, 2).box('#fff6d8', 26, 9, 8, 0, 3, 0, 1).ball('#17151d', 3.4, -7, 3, 4).ball('#17151d', 3.4, 7, 3, 4) }),
   bola: () => thing(s => { s.add(new THREE.IcosahedronGeometry(22, 1), '#dfe9ff').add(new THREE.IcosahedronGeometry(22.6, 0), '#8fb2ff').tube('#c9ced8', 5, 5, 8, 0, 23) }),
@@ -77,3 +79,25 @@ export const binGeometry = () => thing(s => { s.box('#2c4a3e', 140, 92, 96, 0, 6
 export const chairGeometry = () => thing(s => { s.box('#54402c', 60, 9, 56, 0, 42, 0, 3).box('#54402c', 9, 66, 56, -28, 74, 0, 3); for (const x of [-25, 25]) for (const z of [-22, 22]) s.box('#3a2c1e', 7, 42, 7, x, 20, z, 1) })
 export const ropeGeometry = () => thing(s => { for (const y of [82, 96, 110]) s.add(new THREE.TorusGeometry(30, 3.4, 6, 20), '#a8997c', 0, y, 0, HALF) })
 export const postcardGeometry = () => thing(s => { s.box('#ffffff', 46, 32, 3, 0, 72, 6, 1).box('#ff8f9f', 40, 26, 4, 0, 72, 6, 1).ball('#c8283c', 7, 0, 74, 8, 1, 1, .4).box('#ffffff', 40, 8, 4.6, 0, 62, 6, 1) })
+
+// --- Mission 2 --------------------------------------------------------------
+export const hammerGeometry = () => thing(s => { s.box('#f0b52c', 24, 56, 24, 0, -8, 0, 5).box('#2a2c38', 28, 12, 28, 0, -34, 0, 3).tube('#2a2c38', 5, 5, 78, 0, 12, 0, HALF).tube('#c4ccd8', 3, 9, 74, 0, -76, 0) }, 1)
+export const gateGeometry = () => thing(s => { s.box('#d8402f', 84, 96, 92, 0, 48, 0, 10).box('#f4ead0', 88, 12, 96, 0, 92, 0, 4).box('#2a2c38', 88, 14, 96, 0, 8, 0, 3).box('#17151d', 30, 24, 4, 0, 66, 47, 3).box('#8affb0', 16, 12, 5, 0, 66, 48, 2); for (let i = 0; i < 3; i++) s.tube('#c4ccd8', 5, 5, 54, -58, 52, -24 + i * 24, 0, 1.2) })
+export const trolleyGeometry = () => thing(s => { s.box('#f0b52c', 296, 34, 130, 0, 50, 0, 6).box('#17151d', 300, 10, 134, 0, 34, 0, 3).box('#8a4a24', 230, 60, 110, 18, 92, 0, 4); for (let i = 0; i < 5; i++) s.ball('#6a5a50', 30, -60 + i * 40, 122, (i % 2) * 30 - 10, 1, .7, 1); for (let i = 0; i < 4; i++) s.box('#17151d', 26, 34, 133, -118 + i * 76, 50, 0, 0, 0, 0, .5); s.box('#d8402f', 30, 44, 96, -138, 88, 0, 5).ball('#fff6c8', 17, -154, 92, 0, .5); wheel(s, -90, 50, 24); wheel(s, 90, 50, 24); wheel(s, -90, -50, 24); wheel(s, 90, -50, 24) })
+export const signalGeometry = () => thing(s => { s.box('#4c5468', 18, 700, 18, 14, 560, -10, 2).box('#17151d', 58, 118, 34, 0, 172, 0, 8).box('#f0b52c', 66, 10, 38, 0, 116, 0, 3).box('#f0b52c', 66, 10, 38, 0, 228, 0, 3).ball('#ff3b3b', 19, -6, 198, 17, 1, 1, .5).ball('#5a1a1a', 19, -6, 150, 17, 1, 1, .5) })
+export const pipeGeometry = () => thing(s => { s.tube('#f0b52c', 17, 17, 260, 0, 46, 0, HALF).add(new THREE.TorusGeometry(19, 5, 6, 16), '#17151d', 0, 46, 60).add(new THREE.TorusGeometry(19, 5, 6, 16), '#17151d', 0, 46, -60).add(new THREE.TorusGeometry(19, 5, 6, 16), '#17151d', 0, 46, 124).tube('#4c5468', 8, 8, 46, 0, 22, 30).tube('#4c5468', 8, 8, 46, 0, 22, -30) })
+export const pigeonGeometry = () => thing(s => { s.ball('#7a86a8', 24, 0, 24, 0, 1.35, .95, 1).ball('#5f9a8c', 15, 26, 38, 0, 1, 1, .95).ball('#7a86a8', 14, 36, 50, 0).box('#f0a030', 14, 6, 6, 52, 48, 0, 2).ball('#ff5a3c', 4.4, 41, 54, 10).ball('#ff5a3c', 4.4, 41, 54, -10).box('#4a5478', 34, 6, 24, -38, 26, 0, 2, 0, 0, .15) }, .0125)
+export const wingGeometry = () => thing(s => { s.box('#98a4c4', 32, 5, 44, 0, 0, 24, 2).box('#4a5478', 22, 4, 30, -5, 0, 58, 2) }, .0125)
+/** The digger, facing left. Its cutting head is a separate piece because it turns. */
+export const diggerGeometry = () => thing(s => {
+  s.add(new THREE.CylinderGeometry(178, 178, 190, 26), '#f0b52c', 20, 215, 0, 0, 0, HALF).add(new THREE.CylinderGeometry(184, 184, 26, 26), '#17151d', -66, 215, 0, 0, 0, HALF).add(new THREE.CylinderGeometry(184, 184, 26, 26), '#17151d', 92, 215, 0, 0, 0, HALF)
+  s.box('#d8402f', 260, 190, 200, 210, 190, 0, 14).box('#f4ead0', 264, 26, 204, 210, 232, 0, 3).box('#2a2c38', 420, 44, 220, 130, 26, 0, 12); for (const x of [-20, 70, 160, 250]) s.add(new THREE.CylinderGeometry(30, 30, 224, 16), '#7a8296', x, 30, 0, HALF)
+  s.box('#17151d', 90, 60, 206, 250, 316, 0, 8).box('#8fe4ff', 60, 38, 210, 244, 318, 0, 5).tube('#5a6070', 16, 16, 90, 160, 330, -50).tube('#5a6070', 16, 16, 70, 200, 320, 50)
+})
+export const cutterGeometry = () => thing(s => {
+  s.add(new THREE.CylinderGeometry(205, 196, 40, 30), '#e8e4dc', 0, 0, 0, 0, 0, HALF).add(new THREE.TorusGeometry(202, 13, 8, 30), '#d8402f', -8, 0, 0, 0, HALF)
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; s.box('#2a2c38', 22, 180, 40, -24, Math.cos(a) * 100, Math.sin(a) * 100, 4, a); for (const r of [70, 115, 160]) s.add(new THREE.ConeGeometry(14, 34, 7), '#f0b52c', -48, Math.cos(a) * r, Math.sin(a) * r, 0, 0, HALF) }
+  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; s.box('#8f98a8', 34, 30, 26, -12, Math.cos(a) * 208, Math.sin(a) * 208, 3, a) }
+})
+/** Drill bit of length 1 along -x. */
+export const drillGeometry = () => { const g = thing(s => { s.add(new THREE.CylinderGeometry(20, 78, 100, 16), '#c4ccd8', -50, 0, 0, 0, 0, HALF); for (let i = 0; i < 7; i++) s.add(new THREE.TorusGeometry(76 - i * 8.5, 7, 6, 18), i % 2 ? '#d8402f' : '#2a2c38', -6 - i * 14, 0, 0, 0, HALF + .16) }); return g }

@@ -386,4 +386,4 @@ Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escen
 
 ## OPERACIÓN BAFLE — correr y disparar estilo recreativa (OB01), 27/12
 
-Prueba jugable de la misión 1, en 3D o en píxel, con furgo y jefe. Código en `src/arcade/bafle/`. Se podrá jugar también desde la recreativa de HOTEL DANZ. Pendiente de probar en móvil y de aprobación. Ver `docs/OPERACION_BAFLE.md`.
+Prueba jugable de dos misiones (la calle y el metro), en 3D o en píxel, con furgo y jefe. Código en `src/arcade/bafle/`. Se podrá jugar también desde la recreativa de HOTEL DANZ. Pendiente de probar en móvil y de aprobación. Ver `docs/OPERACION_BAFLE.md`.

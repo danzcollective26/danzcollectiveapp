@@ -9,11 +9,12 @@ nadie: a quien le das con la música, sale girando del mapa, para que nada en el
 
 | Archivo | Qué hace |
 | --- | --- |
-| `level.ts` | La misión 1 escrita como datos |
+| `level.ts` | Las misiones escritas como datos (`STREET`, `METRO`) |
 | `engine.ts` | Reglas puras y deterministas; no conoce React ni three.js |
 | `crowd3d.ts` | Personas: los luchadores 3D de TEKNO K.O. con proporción adulta, más los vecinos |
 | `things3d.ts`, `street3d.ts` | Armas, furgo, barredora y calle, hechas por código |
 | `stage3d.ts` | Dibujo, en 3D o en píxel (misma escena, pintada pequeña y con pocos colores) |
+| `metro3d.ts` | Estación, vías, tren en marcha y cocheras |
 | `audio.ts` | Música y efectos sintetizados |
 | `BafleGame.tsx` | Menú, mandos y marcador |
 
@@ -41,9 +42,23 @@ partida entera. Aplicado:
 
 Propuesto para las siguientes misiones, sin hacer: la escalera o el metro, la junta en el garaje y la azotea.
 
+## Misión 2, EL METRO (27/12/2026)
+
+Tras la vuelta de expertos el propietario dijo «Vale mucho mejor sigamos». El costalero queda como protagonista.
+Los bafles van en el primer tren: vestíbulo, andén de la estación SILENCIO, vías en obras, techo de un tren en marcha y cocheras.
+
+- **Enemigos nuevos:** el revisor (tres billetes en abanico, que el bafle se traga), el que llega tarde (corre sin parar y vuelve),
+  el obrero (la taladradora manda una onda por el suelo) y la paloma (baja en picado). Pueden atacar tres a la vez, no dos.
+- **Trampas nuevas:** vapor del suelo, vagoneta en las vías (súbete a algo; también se lleva a los vecinos) y, en el techo del
+  tren, señales (agáchate) y tubos (salta). Todo lo que cruza avisa antes con texto, franja y sonido.
+- **Jefa, LA TUNELADORA:** taladro por el suelo, corriente en suelo o pasarelas, derrumbe marcado y megafonía. Tras el taladro se queda calada.
+- Récord y medalla por misión. Se elige en «Cambiar» o al terminar la primera.
+
+Propuesto, sin hacer: misión 3 (la junta, en el garaje) y misión 4 (la azotea).
+
 ## Comprobado y sin comprobar
 
-- `tests/bafle.test.ts`: un jugador automático acaba la misión entera en dos semillas y dos anchos de pantalla; además, bafle, DROP, conga, plataformas, bolardos y jefe calado.
+- `tests/bafle.test.ts`: un jugador automático acaba las dos misiones enteras en dos semillas y dos anchos de pantalla; además, bafle, DROP, conga, plataformas, bolardos y jefe calado.
 - `tests/e2e/bafle.spec.ts`: menú, mandos, pausa, cambio de aspecto y salida en el navegador.
 - Sin comprobar: fluidez, tacto de los mandos y sonido en un móvil real; la dificultad con personas.
 

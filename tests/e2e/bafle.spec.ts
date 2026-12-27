@@ -4,7 +4,7 @@ test('OPERACIÓN BAFLE: del menú a la calle, con mandos táctiles, pausa y sali
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.goto('/?seccion=arcade&juego=operacion-bafle')
   const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await expect(lobby).toBeVisible()
-  await lobby.getByRole('button', { name: 'JUGAR AHORA' }).click()
+  await expect(lobby.getByText('1 · LA CALLE').first()).toBeVisible(); await lobby.getByRole('button', { name: 'JUGAR AHORA' }).click()
   const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible()
   // Hold FUEGO: records fly and the first neighbours end up dancing.
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowRight')
@@ -15,5 +15,17 @@ test('OPERACIÓN BAFLE: del menú a la calle, con mandos táctiles, pausa y sali
   const pause = page.getByRole('dialog', { name: 'Pausa' }); await pause.getByRole('button', { name: 'ASPECTO: 3D' }).click(); await expect(game).toHaveClass(/look-pixel/)
   await pause.getByRole('button', { name: 'SALIR AL MENÚ' }).click(); await expect(lobby).toBeVisible()
   await lobby.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ' }).click(); await expect(page.getByRole('group', { name: 'Elegir juego de ARCADANZ' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('OPERACIÓN BAFLE: la misión del metro se elige en el menú y arranca', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
+  await page.goto('/?seccion=arcade&juego=operacion-bafle')
+  const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await lobby.locator('.lobby-mode').click()
+  await lobby.getByRole('button', { name: /2 · EL METRO/ }).click(); await lobby.locator('.lobby-play').click()
+  const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible()
+  await expect(game.getByText('Los bafles van en el primer tren')).toBeVisible()
+  await page.keyboard.down('ArrowRight'); await page.keyboard.down('j')
+  await expect.poll(async () => Number(await game.getAttribute('data-score')), { timeout: 20_000 }).toBeGreaterThan(0)
   expect(errors).toEqual([])
 })
