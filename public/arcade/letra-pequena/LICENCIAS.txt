@@ -1,0 +1,2 @@
+three-r128.min.js: Three.js, licencia MIT, https://threejs.org
+Titan One: SIL Open Font License, ver OFL-titan-one.txt. Anton: la fuente de la app, ver /fonts/anton/OFL.txt
