@@ -75,6 +75,7 @@ h1,h2{font-family:var(--tit);font-weight:400;margin:0;line-height:1.05}
 #bT::before{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--rosa);z-index:-1}#bT{isolation:isolate}
 #bT.super{color:var(--tinta)}#bT.super::before{background:var(--ama)}#bT.super{animation:lat .5s infinite alternate}@keyframes lat{to{scale:1.08}}
 #bP{left:0;bottom:4px;width:74px;height:74px;background:#25c08a}#bH{left:4px;top:10px;width:78px;height:78px;background:conic-gradient(rgba(23,18,43,.65) var(--c,0%),#7d4fd0 0);color:#fff;font-size:14px!important}#bR{right:8px;top:-4px;width:74px;height:74px;background:var(--ama)}
+#bR.firma{background:linear-gradient(135deg,#ff3d6e,#ffb02e);color:#fff;animation:firma 1s ease-in-out infinite alternate}@keyframes firma{to{box-shadow:0 0 0 7px rgba(255,176,46,.4)}}@media(prefers-reduced-motion:reduce){#bR.firma{animation:none}}
 @media(orientation:portrait) and (max-width:600px){#marca{left:calc(10px + var(--si));translate:0;width:calc(100% - 74px - var(--si) - var(--sd));grid-template-columns:1fr 38px 60px 38px 1fr}#flow{left:calc(10px + var(--si));translate:0;width:calc(100% - 160px)}#puntos{top:calc(52px + var(--sa));left:auto;right:calc(12px + var(--sd))}}
 @media(orientation:portrait){#consejo{top:auto;bottom:calc(222px + var(--sb))}#anuncio{top:55%;font-size:32px}}
 @media(orientation:landscape){#consejo{top:auto;bottom:calc(18px + var(--sb));max-width:calc(100vw - 420px)}#anuncio{top:24%}}

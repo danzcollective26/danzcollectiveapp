@@ -58,6 +58,11 @@ const cual = (o, k, d) => typeof k === 'string' && Object.hasOwn(o, k) ? k : d;
 const ent = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d;
 const texto = (s, n, d) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n) : '') || d;
 const tono = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : '';
+// Truco de firma del capitán: un comienzo y un remate. Las listas solo crecen por el final.
+const COMIENZOS = { bici: 'Bicicleta', pisada: 'Pisada', elastica: 'Elástica', ruleta: 'Ruleta', malabar: 'Toques', amago: 'Amago' };
+const REMATES = { cano: 'Caño', sombrero: 'Sombrero', ruleta: 'Ruleta', tacon: 'Taconazo', mortal: 'Voltereta', baile: 'Bailecito' };
+// Quien no lo haya montado tiene uno que sale de su nombre, siempre el mismo.
+function firmaDe(j) { let h = 7; for (const c of j.n) h = (h * 31 + c.codePointAt(0)) % 9973; const a = Object.keys(COMIENZOS), b = Object.keys(REMATES); return { a: j.ki || a[h % a.length], b: j.kr || b[(h >> 3) % b.length], n: j.kn || 'La de ' + j.n }; }
 // Un equipo guardado puede venir de otra persona o de un código pegado: aquí se deja solo lo válido.
 function normalizar(e) {
   if (!e || typeof e !== 'object' || !Array.isArray(e.j)) return null;
@@ -66,7 +71,7 @@ function normalizar(e) {
     const a = e.j[i] || {}, t = cual(TIPOS, a.t, 'barrio'), j = { t, n: texto(a.n, 10, TIPOS[t].nombres[i]), a: ent(a.a, 0, 4, 1), c: ent(a.c, 0, 4, 1), piel: ent(a.piel, 0, TIPOS[t].pieles.length - 1, 0), pelo: cual(PELOS, a.pelo, 'calvo'), cp: ent(a.cp, 0, CPELO.length - 1, 0), toc: cual(TOCADOS, a.toc, 'nada'), cara: cual(CARAS, a.cara, 'nada'), ex: cual(EXTRAS, a.ex, 'nada'), f: cual(FIESTAS, a.f, 'voltereta'), v: ent(a.v, 1, 5, 3), s: ent(a.s, 1, 5, 3), r: ent(a.r, 1, 5, 3), h: cual(HABS, a.h, HDEF[t]), x: ent(a.x, 0, 5, 0),
       // campos de la cuarta versión: los equipos antiguos no los traen y se quedan con el valor por defecto
       na: cual(NARIZ, a.na, 'normal'), ma: cual(MANDI, a.ma, 'normal'), ge: cual(GESTO, a.ge, ['sonrisa', 'pillo', 'serio', 'sonrisa'][i]), oj: cual(OJOS, a.oj, 'normal'), cb: cual(VELLO, a.cb, a.cara === 'bigote' || a.cara === 'barba' ? a.cara : 'nada'), tr: cual(TRAJES, a.tr, 'corta'), em: cual(EMBLEMAS, a.em, 'escudo'), k: ent(a.k, -1, CROPA.length - 1, -1), ph: tono(a.ph), hh: tono(a.hh), fr: texto(a.fr, 44, ''),
-      io: ent(a.io, -1, IRIS.length - 1, -1), ce: cual(CEJAS, a.ce, 'normal'), mk: cual(MARCAS, a.mk, 'nada'), kb: ent(a.kb, -1, CROPA.length - 1, -1), nu: ent(a.nu, 0, 99, 0), mx: ent(a.mx, -1, CPELO.length - 1, -1), bz: cual(BRAZOS, a.bz, 'nada'), me: cual(MEDIAS, a.me, 'normal') };
+      io: ent(a.io, -1, IRIS.length - 1, -1), ce: cual(CEJAS, a.ce, 'normal'), mk: cual(MARCAS, a.mk, 'nada'), kb: ent(a.kb, -1, CROPA.length - 1, -1), nu: ent(a.nu, 0, 99, 0), mx: ent(a.mx, -1, CPELO.length - 1, -1), bz: cual(BRAZOS, a.bz, 'nada'), me: cual(MEDIAS, a.me, 'normal'), ki: cual(COMIENZOS, a.ki, ''), kr: cual(REMATES, a.kr, ''), kn: texto(a.kn, 18, '') };
     while (j.v + j.s + j.r > PUNTOS + j.x) j[['v', 's', 'r'].sort((x, y) => j[y] - j[x])[0]]--;
     q.j.push(j);
   }
@@ -84,7 +89,7 @@ const PERSONAJES = {
   abuela: ['Abuela con genio', { c: 4, a: 3, pelo: 'mono', cp: 6, cara: 'gafas', ex: 'rinonera', na: 'larga', ma: 'redonda', ge: 'serio', h: 'nana' }], chef: ['Cocinero', { c: 4, pelo: 'corto', cp: 0, toc: 'chef', cb: 'bigote', na: 'patata', ma: 'redonda', ge: 'sonrisa', h: 'muro' }],
   mago: ['Mago', { c: 0, a: 2, pelo: 'larga', cp: 6, toc: 'chistera', cb: 'barba', ex: 'capa', em: 'luna', ge: 'pillo', h: 'fantasma' }], astronauta: ['Astronauta', { c: 1, pelo: 'corto', cp: 2, cara: 'visor', ex: 'mochila', tr: 'armadura', em: 'estrella', k: 10, ge: 'sonrisa', h: 'turbo' }],
 };
-function vestir(j, id) { const p = PERSONAJES[id][1], t = p.t || 'barrio'; return normalizar({ j: [{ n: j.n, piel: t === j.t ? j.piel : 0, a: 1, v: j.v, s: j.s, r: j.r, f: j.f, x: j.x, fr: j.fr, nu: j.nu, em: 'escudo', ge: 'sonrisa', ...p, t }] }).j[0]; }
+function vestir(j, id) { const p = PERSONAJES[id][1], t = p.t || 'barrio'; return normalizar({ j: [{ n: j.n, piel: t === j.t ? j.piel : 0, a: 1, v: j.v, s: j.s, r: j.r, f: j.f, x: j.x, fr: j.fr, nu: j.nu, ki: j.ki, kr: j.kr, kn: j.kn, em: 'escudo', ge: 'sonrisa', ...p, t }] }).j[0]; }
 // Cuatro humanos distintos para empezar.
 const cuatroHumanos = () => ['heroe', 'capitana', 'crack', 'rockero', 'heroina', 'gamer', 'pirata', 'chef', 'abuela', 'villano', 'vikingo'].sort(() => Math.random() - .5).slice(0, 4).map((id, i) => { const j = vestir(jugadorAzar(i, 'barrio'), id); if (!j.ph) j.piel = Math.floor(Math.random() * 6); return j; }).map((j, i, l) => { if (l.findIndex(q => q.n === j.n) < i) j.n = uno(TIPOS.barrio.nombres.filter(n => !l.some(q => q.n === n))); return j; });
 function jugadorAzar(i, tipo) {

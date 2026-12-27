@@ -312,13 +312,16 @@ function crearMuneco(b, j, i) {
 // pose: calcula ángulos objetivo según el estado y los suaviza
 const CERO = { bx: 0, by: 0, bz: 0, alt: 0, tx: 0, ty: 0, cx: 0, cz: 0, bi: 0, bd: 0, bzi: .2, bzd: -.2, czi: 0, czd: 0, ci: -.35, cd: -.35, pi: 0, pd: 0, ri: .05, rd: .05, pz: 0 };
 function posar(r, st, k, vel, fase, dt, o = {}) {
-  const q = Object.assign({}, CERO), s = Math.sin(k * PI); let suave = 18;
+  const q = Object.assign({}, CERO); let suave = 18;
+  if (st === 'firma') [st, k] = pasoFirma(o.firma || { a: 'bici', b: 'ruleta' }, k); const s = Math.sin(k * PI);
   const n = Math.min(1, vel / 6.5), f = fase * 1.75, sf = Math.sin(f), cf = Math.cos(f);
   if (n > .06) { const a = 1.05 * n; q.pi = -sf * a; q.pd = sf * a; q.ri = Math.max(0, cf) * 1.5 * n + .1; q.rd = Math.max(0, -cf) * 1.5 * n + .1; q.bi = sf * a; q.bd = -sf * a; q.ci = q.cd = -1.25 * n - .2; q.tx = .2 * n; q.alt = Math.abs(cf) * .07 * n; q.ty = sf * .18 * n; q.cx = -.1 * n; suave = 30; }
   else { const t = o.reloj * 3 + (o.i || 0); q.alt = Math.sin(t) * .012 - .02; q.tx = .05; q.bi = q.bd = Math.sin(t) * .06; q.ri = q.rd = .2; q.pi = q.pd = -.1; if (o.por) { q.bzi = .7; q.bzd = -.7; q.ci = q.cd = -1; q.pi = q.pd = -.45; q.ri = q.rd = .8; q.alt = -.09; q.tx = .25; } }
   if (o.carga > 0) { const c = Math.min(1, o.carga); q.pd = .35 + .75 * c; q.rd = 1 + .6 * c; q.bi = -1; q.bd = .8; q.tx = -.05 - .2 * c; }
   if (o.balonMano) { q.bi = q.bd = -1.25; q.ci = q.cd = -.3; q.bzi = -.2; q.bzd = .2; }
   switch (st) {
+    case 'amago': q.bz = Math.sin(k * PI * 2) * .4 * (o.lado || 1); q.ty = -q.bz; q.alt = -.1 * s; q.pi = -.35; q.pd = -.5; q.ri = q.rd = .7; q.bzi = 1.1; q.bzd = -1.1; suave = 40; break;
+    case 'tacon': q.pd = k < .45 ? .9 : -.3; q.rd = k < .45 ? 1.9 : .3; q.tx = .3 - k * .5; q.cx = k > .4 ? -.45 : .2; q.bi = q.bd = -.7 * s; q.bzi = 1.2; q.bzd = -1.2; q.alt = s * .15; suave = 40; break;
     case 'tiro': { const a = k < .2 ? .8 + k : 1 - (k - .2) / .8; q.pd = -1.6 * a; q.rd = .1; q.pi = .25; q.bi = -1 * a; q.bd = .9 * a; q.tx = .2 * a; q.ty = -.45 * a; suave = 70; break; }
     case 'chilena': q.bx = -k * PI * 2; q.alt = s * 1.0; q.pd = -1.9 * s; q.pi = .5 * s; q.bzi = 1.2; q.bzd = -1.2; suave = 60; break;
     case 'ruleta': q.by = k * PI * 2; q.bzi = 1.1; q.bzd = -1.1; q.pd = -.5; q.rd = .6; q.ri = .3; suave = 60; break;
@@ -334,7 +337,7 @@ function posar(r, st, k, vel, fase, dt, o = {}) {
     case 'caido': q.bx = .7 * (1 - k); q.alt = -.3 * (1 - k); q.bi = q.bd = -1.6; q.pd = .5; q.ri = 1; break;
     case 'estirada': q.bz = (o.lado || 1) * 1.3 * Math.min(1, k * 3); q.alt = k < .5 ? .25 : -.35; q.bi = q.bd = -2.9; q.bzi = -.1; q.bzd = .1; q.ci = q.cd = 0; q.pi = -.4; q.pd = .3; suave = 26; break;
     case 'fiesta': { const t = o.reloj * 7 + (o.i || 0); q.bi = q.bd = -2.7; q.bzi = .75 + Math.sin(t) * .2; q.bzd = -.75 + Math.sin(t) * .2; q.ci = q.cd = -.2; q.alt = Math.abs(Math.sin(t)) * .28; q.ri = q.rd = .5; q.pi = q.pd = -.25; q.cx = -.2; break; }
-    case 'voltereta': q.bx = k * PI * 2; q.alt = s * .9; q.bi = q.bd = -2.5; q.pi = q.pd = -1.2 * s; q.ri = q.rd = 1.6 * s; suave = 60; break;
+    case 'mortal': case 'voltereta': q.bx = k * PI * 2; q.alt = s * .9; q.bi = q.bd = -2.5; q.pi = q.pd = -1.2 * s; q.ri = q.rd = 1.6 * s; suave = 60; break;
     case 'baile': { const t = o.reloj * 7 + (o.i || 0); q.bz = Math.sin(t) * .14; q.ty = Math.sin(t) * .5; q.alt = -.07 - Math.abs(Math.cos(t)) * .05; q.pi = -.35 - Math.sin(t) * .25; q.pd = -.35 + Math.sin(t) * .25; q.ri = q.rd = .75; q.bi = -1.3 + Math.sin(t) * .8; q.bd = -1.3 - Math.sin(t) * .8; q.ci = q.cd = -1.5; q.bzi = .4; q.bzd = -.4; q.cz = Math.sin(t) * .15; break; }
     case 'avion': { const t = o.reloj * 6 + (o.i || 0); q.bzi = 1.5; q.bzd = -1.5; q.ci = q.cd = 0; q.bz = Math.sin(t * .4) * .3; q.tx = .3; q.cx = -.2; q.pi = -Math.sin(t) * .5; q.pd = Math.sin(t) * .5; q.ri = Math.max(0, Math.cos(t)); q.rd = Math.max(0, -Math.cos(t)); break; }
     case 'siesta': q.bx = -1.5; q.alt = -.6; q.bi = q.bd = -2.9; q.bzi = -.35; q.bzd = .35; q.ci = q.cd = -1.9; q.pi = -.75; q.ri = 1.3; q.pd = -.2; q.rd = .1; q.cx = .15; suave = 7; break;

@@ -9,8 +9,27 @@ const TRUCOS = {
   ruleta: { n: '¡Ruleta!', dur: .55, inm: .5, pts: 100 }, elastica: { n: '¡Elástica!', dur: .4, inm: .38, pts: 120 },
   cano: { n: '¡CAÑO!', dur: .5, inm: .5, pts: 250 }, sombrero: { n: '¡Sombrero!', dur: .62, inm: .6, pts: 220 },
   pisada: { n: '¡Pisada!', dur: .4, inm: .36, pts: 80 }, bici: { n: 'Bicicleta', dur: .5, inm: .2, pts: 25 },
-  malabar: { n: 'Malabares', dur: .95, inm: 0, pts: 60 },
+  malabar: { n: 'Malabares', dur: .95, inm: 0, pts: 60 }, firma: { n: '¡Truco de firma!', dur: .95, inm: .6, pts: 300 },
 };
+// El de firma son dos trucos seguidos: qué se está viendo en cada momento. Se recarga en RECARGA segundos.
+const RECARGA = 25, pasoFirma = (f, k) => k < .45 ? [f.a, k / .45] : [f.b, (k - .45) / .55];
+// Por dónde va el balón en cada truco: ángulo añadido, distancia al pie y altura.
+function rutaBalon(st, k, lado, r) {
+  const s = Math.sin(k * Math.PI), o = Math.sin(k * Math.PI * 2);
+  switch (st) {
+    case 'ruleta': return [k * Math.PI * 2, r, BR];
+    case 'elastica': return [o * .9 * lado, r, BR];
+    case 'cano': return [0, .58 + s * 1.5, BR];
+    case 'sombrero': return [0, .5 + s * 1.3, BR + s * 2.3];
+    case 'pisada': return [0, .58 - s * .5, BR];
+    case 'malabar': return [0, .42, .45 + Math.abs(Math.sin(k * Math.PI * 3)) * 1.1];
+    case 'amago': return [o * .5 * lado, .55, BR];
+    case 'tacon': return [0, -.4 + k * 1.2, BR + s * 2.5]; // de atrás adelante, por encima de la cabeza
+    case 'mortal': return [0, .3 + s * .25, BR + s * 1.5];
+    case 'baile': return [Math.sin(k * Math.PI * 4) * .8 * lado, .5, BR];
+    default: return [0, r, BR];
+  }
+}
 
 // Poderes que el portero usa bajo palos; con cualquier otro, tira de Muro.
 const PARADORES = ['gigante', 'corten', 'capas'], DEFIENDEN = ['hielo', 'terremoto', 'iman', 'nana', 'turbo', 'hilo', 'bajonazo', 'soborno', 'corten', 'patada', 'lag', 'capas'];
@@ -29,7 +48,7 @@ class Partido {
     this.b = { x: 0, y: BR, z: 0, vx: 0, vy: 0, vz: 0, due: null, ult: 0, recep: null, tiro: null, pase: false };
     this.js = [];
     [a, b].forEach((q, eq) => q.jugadores.forEach((d, i) => this.js.push({
-      eq, i, d, por: i === 0, s: eq ? -1 : 1, x: 0, z: 0, vx: 0, vz: 0, ang: 0, st: '', st2: '', k: 0, dur: 1, cd: 0, cdT: 0, cdH: 0, turbo: 0, cohete: 0, gigante: 0, mazo: 0, oculto: 0, m: d.m || {}, lento: 0, rosca: 0, inm: 0, nop: 0, fase: 0, piensa: 0, mx: 0, mz: 0, pega: 0, tx: 0, tz: 0, lado: 1 })));
+      eq, i, d, por: i === 0, s: eq ? -1 : 1, x: 0, z: 0, vx: 0, vz: 0, ang: 0, st: '', st2: '', k: 0, dur: 1, cd: 0, cdT: 0, cdH: 0, turbo: 0, cohete: 0, gigante: 0, mazo: 0, oculto: 0, m: d.m || {}, firma: i === 1 ? firmaDe(d.look) : null, tF: -99, lento: 0, rosca: 0, inm: 0, nop: 0, fase: 0, piensa: 0, mx: 0, mz: 0, pega: 0, tx: 0, tz: 0, lado: 1 })));
     this.colocar(o.saca ?? 0);
   }
   // El mando del equipo 0, que es el que usa la pantalla.
@@ -170,21 +189,24 @@ class Partido {
     if (!r) tipo = m > .25 ? 'bici' : 'malabar';
     else if (m <= .25) tipo = 'ruleta';
     else { const c = (dx * (r.x - p.x) + dz * (r.z - p.z)) / (rd || 1); tipo = c > .6 ? (r.st === 'robo' || r.st === 'barrida' ? 'sombrero' : 'cano') : c < -.45 ? 'pisada' : 'elastica'; }
+    if (r && this.firmaLista(p)) { tipo = 'firma'; if (m <= .25) { dx = Math.sin(p.ang); dz = Math.cos(p.ang); } }
     const T = TRUCOS[tipo], us = this.usados[p.eq], rep = us.filter(u => u === tipo).length * (p.d.tipo === 'barrio' ? .5 : 1);
     us.push(tipo); if (us.length > 3) us.shift();
     this.estado(p, tipo, T.dur); p.cdT = T.dur + .45; const antes = p.inm; p.inm = Math.max(antes, T.inm); p.lado = Math.random() < .5 ? -1 : 1;
-    const v = { ruleta: 5.5, elastica: 8, cano: 8.4, sombrero: 7.6, pisada: 5, bici: 6.6, malabar: 0 }[tipo];
+    const v = { ruleta: 5.5, elastica: 8, cano: 8.4, sombrero: 7.6, pisada: 5, bici: 6.6, malabar: 0, firma: 5 }[tipo];
     p.tx = dx * v; p.tz = dz * v; if (tipo !== 'pisada') p.ang = Math.atan2(dx, dz);
     let ok = true;
     if (r) {
       const prob = .62 - (tipo === 'cano' ? .1 : 0) + p.d.reg * .07 + (r.st === 'robo' || r.st === 'barrida' ? .4 : 0) - rep * .3 - this.niv[r.eq].lee - (r.por ? .15 : 0) - (rd > 2.5 ? .3 : 0);
       ok = Math.random() < prob;
-      if (ok) { this.estado(r, 'roto', tipo === 'cano' || tipo === 'sombrero' ? 1.25 : .95); r.vx *= .2; r.vz *= .2; this.stats.roturas[p.eq]++; p.imp = T.dur + .6; if (tipo === 'cano' || tipo === 'sombrero') { p.tCano = this.reloj; this.stats.canos[p.eq]++; } }
+      if (ok) { this.estado(r, 'roto', tipo === 'cano' || tipo === 'sombrero' || tipo === 'firma' ? 1.25 : .95); r.vx *= .2; r.vz *= .2; this.stats.roturas[p.eq]++; p.imp = T.dur + .6; if (tipo === 'cano' || tipo === 'sombrero') { p.tCano = this.reloj; this.stats.canos[p.eq]++; } }
       else { p.inm = antes > .5 ? antes : 0; p.tx *= .5; p.tz *= .5; }
     }
+    if (tipo === 'firma') p.tF = (this.reloj || 0) - (ok ? 0 : RECARGA - 8);
     if (ok) this.puntos(p, Math.round(T.pts * (1 - rep * .25)), (r ? T.pts / 7 : T.pts / 8) * (1 - rep * .25));
     this.aviso('truco', p, tipo, ok, r); return true;
   }
+  firmaLista(p) { return !!p.firma && (this.reloj || 0) - p.tF > RECARGA; }
   lleva(p) { return this.hum[p.eq] && this.mandos[p.eq].ctrl === p; }
   robar(p) {
     if (!p || p.cd > 0 || p.st) return; const b = this.b, d = dist(p, b) || 1;
@@ -337,9 +359,7 @@ class Partido {
   balon(dt) {
     const b = this.b, p = b.due;
     if (p) {
-      const k = p.k, s = Math.sin(k * Math.PI); let a = p.ang, r = .58 + Math.sin(p.fase * 2.2) * .12, y = BR;
-      if (p.st === 'ruleta') a += k * Math.PI * 2; else if (p.st === 'elastica') a += Math.sin(k * Math.PI * 2) * .9 * p.lado; else if (p.st === 'cano') r = .58 + s * 1.5;
-      else if (p.st === 'sombrero') { r = .5 + s * 1.3; y = BR + s * 2.3; } else if (p.st === 'pisada') r = .58 - s * .5; else if (p.st === 'malabar') { r = .42; y = .45 + Math.abs(Math.sin(k * Math.PI * 3)) * 1.1; }
+      const [st, k] = p.st === 'firma' ? pasoFirma(p.firma, p.k) : [p.st, p.k]; let [a, r, y] = rutaBalon(st, k, p.lado, .58 + Math.sin(p.fase * 2.2) * .12); a += p.ang;
       if (p.por && !p.st) { r = .42; y = 1; }
       const q = Math.min(1, 22 * dt), x = lim(p.x + Math.sin(a) * r, -L + .25, L - .25), z = lim(p.z + Math.cos(a) * r, -W + .25, W - .25);
       b.x += (x - b.x) * q; b.z += (z - b.z) * q; b.y += (y - b.y) * q; return;

@@ -1,6 +1,6 @@
 // Partido en directo entre dos móviles. Uno (el jefe, siempre el equipo A del cruce) mueve el partido entero y manda
 // fotos diez veces por segundo; el otro manda su palanca y sus botones y ve el partido girado, atacando hacia el mismo lado.
-const ESTADOS = ['', 'tiro', 'chilena', 'ruleta', 'elastica', 'cano', 'sombrero', 'pisada', 'bici', 'malabar', 'robo', 'barrida', 'caido', 'roto', 'estirada'];
+const ESTADOS = ['', 'tiro', 'chilena', 'ruleta', 'elastica', 'cano', 'sombrero', 'pisada', 'bici', 'malabar', 'robo', 'barrida', 'caido', 'roto', 'estirada', 'firma'];
 const EFECTOS_RED = ['turbo', 'cohete', 'gigante', 'mazo', 'oculto', 'lento', 'rosca', 'hielo', 'hilo', 'imp'];
 const FASES_RED = ['saque', 'juego', 'gol', 'fin'], CALLADOS = ['bote', 'aire', 'cambio', 'lejos', 'sinpoder', 'fin'];
 const c2 = v => Math.round(v * 100) / 100, girado = l => [l[1], l[0]];

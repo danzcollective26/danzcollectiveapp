@@ -1903,6 +1903,12 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - Corregido: `red.js` y `historia.js` repetían un nombre y el partido en directo no se cargaba. La prueba de la app ahora falla si la página da un error.
 - Pendiente: probarlo en un móvil real.
 
+### Rey del Caño: truco de firma (27/12/2026)
+
+- Elegido por el propietario: solo lo tiene el capitán, se monta con dos movimientos (comienzo y remate, 36 combinaciones) y nombre propio, y da más flow con un momento especial. No regatea mejor que un truco normal.
+- El botón de truco pone «Firma» cuando está listo y se recarga en 25 segundos. Los equipos ya guardados tienen uno automático. Se monta en el creador y en la plantilla.
+- Comprobado: 140 partidos simulados con y sin él (8,1 y 7,9 goles por partido).
+
 ### Rey del Caño: publicación (27/12/2026)
 
 - Petición del propietario: «Mete lo que tenemos ya en la app de danz».
