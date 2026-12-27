@@ -22,7 +22,7 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   // Provisional art: the game's own lobby scene. It has no approved cover yet.
   { id: 'mike', name: 'MIKE&MONEY', detail: 'Zombis molestos, Mike lo paga todo', art: cover('/arcade/mike-money/lobby-madrid-v4.webp', 780, 1688, 'mike-180') },
   { id: 'butano', name: GAME_TITLE, detail: 'WiTzMi sin llaves, 12 niveles', art: cover('/arcade/butano/portada-y-las-llaves-v1.webp', 900, 1350, 'butano-180') },
-  // Made with the game itself. The owner has not approved it as the final cover yet.
+  // Made with the game itself.
   { id: 'letra', name: 'Letra pequeña', detail: 'Tiendas, trolas y trampas, de 1 a 4', art: cover('/arcade/letra-pequena/portada-v2.webp', 600, 800, 'letra-180') },
   { id: 'idle', name: 'DANZ Idle Studio', detail: 'Monta tu estudio y hazlo crecer', art: cover('/arcade/idle-studio-industrial.webp', 1200, 900, 'idle-288') },
 ]

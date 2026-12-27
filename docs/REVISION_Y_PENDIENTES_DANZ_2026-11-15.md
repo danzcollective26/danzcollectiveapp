@@ -1851,7 +1851,7 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 
 ## Letra pequeña (LP01) — juego nuevo (27/12/2026)
 
-- **Petición:** «Este juego va en danzapp», sobre el juego estilo Monopoly hecho como página suelta. Montarlo en una rama de prueba lo decidió Claude; no se ha fusionado.
+- **Petición:** «Este juego va en danzapp», sobre el juego estilo Monopoly hecho como página suelta. Montarlo en una rama de prueba lo decidió Claude. El 27/12/2026, tras ver la versión con los doce («Me gusta»), el propietario eligió «Sí, publícala ya», avisado de que las salas no se habían probado entre móviles reales.
 - **Antes:** ARCADANZ no tenía este juego.
 - **Implementado:** entrada en la biblioteca y en `/test`; partida contra la máquina, de 2 a 4 pasándose un móvil y de 2 a 4 cada uno en el suyo. En CON AMIGOS se crea una sala con un código de cuatro letras y un botón INVITAR que manda el enlace (`&sala=ABCD`). El atrás del móvil va por pasos: panel, pausa, menú, biblioteca.
 - **Cómo funciona el directo:** Supabase Realtime Broadcast (`liveRoom.ts`). Los mensajes pasan de un móvil a otro y no se guardan: **sin tablas, migraciones, RLS ni datos de cuentas**. Viajan el apodo escrito, el personaje, las decisiones y las bromas de quien crea la sala. Quien tenga el código puede entrar. Todo lo recibido se limpia y se valida. Si alguien se cae, otro móvil decide por él a los 15 segundos y puede volver con el mismo código.
@@ -1862,5 +1862,5 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Los doce del colectivo (27/12/2026):** el propietario eligió «Sí, y menús como la app» y con ello confirmó que los doce están de acuerdo. Son personajes nuevos de cuerpo entero (`colectivo.js` y `gente/*.bin`), hechos sobre las cabezas 3D aprobadas en Merendola Blindada (rama aparte, que no se ha tocado). Cada uno tiene su voz, sus frases y un gesto distinto al mentir; los gestos los propuso Claude. Los rivales salen de los doce. Los ocho vecinos de antes siguen en «Vecinos», con sus retos. Cada modelo pesa unos 100 KB comprimido y se baja solo si sale en la partida. No se ha subido ninguna foto.
 - **Menús:** oscuros, con verde ácido y Anton. Al perder contra la máquina sale PARTY OVER. El pueblo no cambia.
 - **Pruebas de esta parte:** build, `npm test` (728), Playwright `letra` y `arcade-library` en móvil (10), partidas automáticas y salas simuladas de 2 y 3 móviles con caída y vuelta. Los triángulos por imagen suben hasta un 24 % respecto a los personajes anteriores.
-- **Pendiente del propietario:** probarlo con dos móviles, mirar la fluidez y aprobar la portada (`portada-v2.webp`) y los gestos.
+- **Pendiente del propietario:** probarlo con dos móviles y mirar la fluidez.
 - **Revertir:** quitar la entrada `letra` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx` y borrar las dos carpetas. No afecta a otros juegos ni a datos.
