@@ -304,6 +304,7 @@ estilo de los juegos de hotel: mejorar estaciones y a las personas que trabajan 
      duerme, el doble de sucesos).
   - `&muestra=madrid|ibiza|berlin|tokio|mexico|nuevayork` abre un local ya montado para verlo. No se guarda ni toca la
      partida (`sample.ts`).
+- **Portada:** «La noche», elegida por el propietario el 27/12 entre tres, dibujada con las figuras del juego. Sale al cargar.
 - **Dibujo** (`scene.ts`, `parts.ts`, `bubbles.ts`): reutiliza salas, luz y figuras de `src/arcade/edificio` con paredes
   bajas (`makeLow`). Las salas de la derecha son un espejo. Figuras y movimientos comunes en `edificio/people.ts`.
 

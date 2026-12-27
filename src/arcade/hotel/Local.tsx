@@ -191,7 +191,7 @@ export default function Local({ onExit }: { onExit: () => void }) {
         <button type="button" className="ed-link" onClick={() => setPanel('reset')}>Empezar de cero</button><small className="ed-note">Los Loops son del juego: sin valor real ni canje.</small></>
         : <><h2>¿Empezar de cero?</h2><p>Se borra este local. Los otros Idle Studio no se tocan.</p><button type="button" className="ed-main is-wide" onClick={() => setPanel(null)}>No, seguir</button><button type="button" className="ed-link" onClick={doReset}>Sí, borrar</button></>}
     </section></div>}
-    {!ready && <div className="ed-load" role="status">{failed ? <><p>Este navegador no puede dibujar en 3D.</p><button type="button" className="ed-main" onClick={onExit}>Volver</button></> : <><img src="/brand/danz-flower.svg" alt="" width="72" height="72" /><p>Abriendo el local…</p></>}</div>}
+    {!ready && <div className={`ed-load${failed ? '' : ' lo-cover'}`} role="status">{failed ? <><p>Este navegador no puede dibujar en 3D.</p><button type="button" className="ed-main" onClick={onExit}>Volver</button></> : <><img src="/arcade/idle-local/el-local-cover-v1.webp" alt="" width="1080" height="1440" /><p>Abriendo el local…</p></>}</div>}
   </div>
 }
 

@@ -1797,7 +1797,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Estado:** implementado en rama, sin fusionar. **Prioridad:** media.
 - **Revisión del actual:** el píxel está trabajado, pero en el móvil las nueve salas quedan pequeñas y oscuras, los paneles tapan la sala y crecer apenas se nota desde lejos.
 - **Cambio:** juego nuevo en 3D (`src/arcade/edificio/`) con economía y partida propias. El actual no se toca.
-- **Pendiente de decidir por el propietario:** si sustituye al actual, si conviven o si se descarta. Hasta entonces no entra en la biblioteca y no tiene portada.
+- **Pendiente de decidir por el propietario:** si sustituye al actual, si conviven o si se descarta. Hasta entonces no entra en la biblioteca. Portada elegida el 27/12: «La noche».
 - **Sin comprobar:** fluidez en un teléfono real y escucha del sonido.
 - **Siguiente acción:** que lo pruebe en su móvil y compare los dos.
 
@@ -1808,7 +1808,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Segunda petición (27/12, tras jugarlo):** «Esto mola, es la idea. Menos copia de esos juegos a nivel gráfico pero mola mucho la idea» y «Métele mucho más contenido». Hecho: estética de cartel impreso, 4 salas más, sucesos, encargos, discos, decoración, premios y gira.
 - **Tercera petición (27/12, sobre cinco propuestas):** «Sí, empieza con el 1 y haz todas». Hecho: gestos por sala, equipo con habilidades, seis noches especiales, ropa/pintura/decoración a tu gusto y ciudades distintas. Los textos de habilidades y noches son propuesta, sin aprobar.
 - **Cambio:** juego nuevo en una sola planta con personaje propio (`src/arcade/hotel/`). EL EDIFICIO y el Idle Studio actual no cambian.
-- **Pendiente de decidir por el propietario:** si EL LOCAL sustituye a EL EDIFICIO y al actual. Hasta entonces no entra en la biblioteca y no tiene portada.
+- **Pendiente de decidir por el propietario:** si EL LOCAL sustituye a EL EDIFICIO y al actual. Hasta entonces no entra en la biblioteca. Portada elegida el 27/12: «La noche».
 - **Sin comprobar:** fluidez y tacto en un teléfono real, escucha del sonido y dificultad con jugadores de verdad.
 - **Siguiente acción:** que lo juegue en su móvil unos minutos.
 

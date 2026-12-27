@@ -142,3 +142,5 @@
 .lo-root .ed-sheet{background:rgb(17 17 19 / .985)}
 /* The thumb can start walking on the card too; only what is touched in the game stops it. */
 .lo-root .ha-card{pointer-events:none}.lo-root .ha-card :is(button,input,.ha-sign){pointer-events:auto}
+/* The approved cover while the place is being built, always whole. */
+.lo-root .lo-cover{gap:12px;background:#0d0c14}.lo-root .lo-cover img{width:min(100vw,calc((100dvh - 64px)*.75));height:auto;animation:none}
