@@ -13,13 +13,12 @@ import './bafle.css'
  * mission, playable. Local practice: the record stays in this browser and gives no DANZPOINTS.
  * It can be mounted anywhere (the library or an arcade machine): it takes the whole screen and calls `onBack`.
  */
-const SAVE = 'danz-bafle-v2', ART = '/arcade/bafle/calle-provisional-v3.webp'
+const SAVE = 'danz-bafle-v3', ART = '/arcade/bafle/calle-provisional-v4.webp'
 type Save = { best: number; medal: string; hero: HeroId; look: LookId; music: boolean }
-const FRESH: Save = { best: 0, medal: '', hero: 'costalero', look: 'cartel', music: true }
+const FRESH: Save = { best: 0, medal: '', hero: 'costalero', look: '3d', music: true }
 const load = (): Save => { try { return { ...FRESH, ...JSON.parse(localStorage.getItem(SAVE) ?? '{}') as Partial<Save> } } catch { return FRESH } }
 const LOOKS: readonly { id: LookId; name: string; note: string }[] = [
-  { id: 'cartel', name: 'CARTEL', note: 'Serigrafía a tres tintas' }, { id: 'grabado', name: 'GRABADO', note: 'Plumilla sobre papel viejo' }, { id: 'musica', name: 'COLOR AL OÍDO', note: 'Todo gris menos lo que suena' },
-  { id: 'pixel', name: 'PÍXEL', note: 'Como una recreativa' }, { id: '3d', name: '3D', note: 'Sin tratamiento' },
+  { id: '3d', name: '3D', note: 'La calle a todo color' }, { id: 'pixel', name: 'PÍXEL', note: 'Como una recreativa' },
 ]
 const lookOf = (id: LookId) => LOOKS.find(l => l.id === id) ?? LOOKS[0]
 const GIFT: Record<Gift, string> = { plato: 'PLATOS', casete: 'CASETES', graves: 'GRAVES', laser: 'LÁSER', corazon: '+1 VIDA', bolas: '+6 BOLAS' }

@@ -12,7 +12,7 @@ test('OPERACIÓN BAFLE: del menú a la calle, con mandos táctiles, pausa y sali
   await expect.poll(async () => Number(await game.getAttribute('data-score')), { timeout: 20_000 }).toBeGreaterThan(0)
   await fire.dispatchEvent('pointerup', { pointerId: 1, bubbles: true })
   await game.getByRole('button', { name: 'Pausa' }).click()
-  const pause = page.getByRole('dialog', { name: 'Pausa' }); await pause.getByRole('button', { name: 'ASPECTO: CARTEL' }).click(); await expect(game).toHaveClass(/look-grabado/)
+  const pause = page.getByRole('dialog', { name: 'Pausa' }); await pause.getByRole('button', { name: 'ASPECTO: 3D' }).click(); await expect(game).toHaveClass(/look-pixel/)
   await pause.getByRole('button', { name: 'SALIR AL MENÚ' }).click(); await expect(lobby).toBeVisible()
   await lobby.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ' }).click(); await expect(page.getByRole('group', { name: 'Elegir juego de ARCADANZ' })).toBeVisible()
   expect(errors).toEqual([])

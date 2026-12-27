@@ -14,7 +14,6 @@ nadie: a quien le das con la música, sale girando del mapa, para que nada en el
 | `crowd3d.ts` | Personas: los luchadores 3D de TEKNO K.O. con proporción adulta, más los vecinos |
 | `things3d.ts`, `street3d.ts` | Armas, furgo, barredora y calle, hechas por código |
 | `stage3d.ts` | Dibujo, en 3D o en píxel (misma escena, pintada pequeña y con pocos colores) |
-| `print.ts` | Estilos gráficos: CARTEL (serigrafía), GRABADO y COLOR AL OÍDO; usan la profundidad para apagar el fondo |
 | `audio.ts` | Música y efectos sintetizados |
 | `BafleGame.tsx` | Menú, mandos y marcador |
 
@@ -31,7 +30,9 @@ entera, no toca la URL y al desmontarse suelta música, bucle y teclado.
 ## Pendiente de decidir por el propietario
 
 **27/12, segunda prueba:** «la jugabilidad mola mucho»; el protagonista y los gráficos le parecían genéricos. Propuesta:
-EL COSTALERO (bafle a cuestas, costal y faja) y tres estilos para elegir. Al elegir uno, quitar los demás del menú.
+EL COSTALERO (bafle a cuestas, costal y faja). Se probaron tres estilos de pocas tintas (cartel, grabado y gris con
+color) y los descartó: el fondo se entendía peor y todo parecía lo mismo. No repetirlos. Queda el 3D a todo color, con
+colores y locales propios por tramo (`STRETCHES`, `landmarks`) y amanecer según se avanza (`HOURS`).
 Las siguientes misiones deben subir dificultad y cambiar trampas y enemigos.
 
 Decidido el 27/12: 3D en Arcade y píxel en la recreativa. Tras probarlo, el propietario pidió una estética más

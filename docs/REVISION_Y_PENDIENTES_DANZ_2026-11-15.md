@@ -1801,3 +1801,5 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 **27/12, tras probarlo el propietario:** «Estética más adultos» y «es apelotón de cosas, pero va bien». Hecho: calle de noche, colores sucios, cuerpos con proporción adulta, mandos sobrios, enemigos con distancia entre sí y calle despejada. Pendiente de su visto bueno.
 
 **27/12, segunda prueba:** la jugabilidad gusta mucho; protagonista y gráficos, genéricos; los caídos confundían. Hecho: protagonista nuevo (EL COSTALERO), tres estilos gráficos jugables para elegir y los caídos salen del mapa. Pendiente de que elija.
+
+**27/12, tercera prueba:** descarta los tres estilos de pocas tintas (se entiende peor el fondo, todo parece lo mismo) y prefiere el 3D a color. Hecho: color de vuelta, seis tramos con paleta y locales propios, y amanecer según se avanza. Pendiente de su visto bueno.
