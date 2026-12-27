@@ -66,9 +66,9 @@ portada inspirada en Metal Slug con el protagonista.
 - **`paint3d.ts`:** suciedad y luz de cada lámpara en el decorado, haces de luz, carteles, fuego pintado y resplandor con corrección de color.
   Si el teléfono no llega, baja la resolución, luego quita el resplandor y al final las sombras. El aspecto píxel no lleva resplandor.
 - **Metro:** arcos con vidriera sobre los azulejos.
-- **Portada:** `portada-v3.webp` (de pie, con rótulo) y `portada-ancha-v3.webp` (tumbado), y `portada-menu-v3.webp` para el menú del móvil. Retrato de Cosa
-  repintado a partir de su foto (nunca la foto literal), con aire de cartel de cine de acción de los 80: torre de pisos, explosión, bafles por los
-  aires y Cosa colgado de un cable. No usa arte ni logotipo de Metal Slug ni de ninguna película. Pendiente del visto bueno.
+- **Portada:** `portada-v4.webp` (de pie, con rótulo) y `portada-ancha-v4.webp` (tumbado), y `portada-menu-v4.webp` para el menú del móvil. Cosa dibujado desde
+  cero en cómic (sin píxeles de ninguna foto), con metralleta de cargador de vinilo en una mano y una copa en la otra, delante de una explosión
+  de bafles. Sin frases, solo el rótulo. No usa arte ni logotipo de Metal Slug ni de ninguna película. Pendiente del visto bueno.
 
 ## Comprobado y sin comprobar
 
