@@ -19,16 +19,13 @@ const STORE = 'danz-mike-money-v1', LAST_CITY = 'danz-arcade-lobby-mike-v1', MUT
 /** DIORAMA is the lit 3D city (MM50); RETRO is the sprite look the game had before, also used without WebGL. */
 type Look = 'diorama' | 'retro'
 const THUMBS: Record<CityId, string> = { madrid: '/arcade/mike-money/thumb-madrid-v2.webp', pekin: '/arcade/mike-money/thumb-pekin-v2.webp' }
-/** Test build: every city opens so both can be tried on the phone. The final game unlocks them in order. */
-export const TEST_OPEN_ALL = true
-
 type Progress = { beaten: CityId[]; best: Partial<Record<CityId, { time: number; kills: number; won: boolean }>> }
 export function readProgress(): Progress {
   try { const v = JSON.parse(localStorage.getItem(STORE) ?? 'null'); if (v && Array.isArray(v.beaten)) return { beaten: v.beaten, best: v.best ?? {} } } catch { /* Corrupt or blocked storage. */ }
   return { beaten: [], best: {} }
 }
 function saveProgress(p: Progress) { try { localStorage.setItem(STORE, JSON.stringify(p)) } catch { /* Private mode: keep playing. */ } }
-export const isOpen = (p: Progress, id: CityId) => TEST_OPEN_ALL || cityById(id).number === 1 || p.beaten.includes(CITIES[cityById(id).number - 2].id)
+export const isOpen = (p: Progress, id: CityId) => cityById(id).number === 1 || p.beaten.includes(CITIES[cityById(id).number - 2].id)
 
 // MM44 (expert phase 5): the HUD reads as icon + number, without pills or words.
 const ICON = {
@@ -210,6 +207,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   }
 
   const result = hud && (hud.phase === 'won' || hud.phase === 'lost') ? hud : null
+  const locked = CITIES.find(c => !isOpen(progress, c.id))
   const next = result?.phase === 'won' ? CITIES.find(c => c.number === city.number + 1) : undefined
 
   return <section className="mike-game" aria-label={`MIKE&MONEY, ${city.name}`} data-phase={hud?.phase ?? 'menu'} data-look={flat ? 'retro' : 'diorama'} data-city={cityId} data-time={hud ? Math.floor(hud.time) : 0} data-level={hud?.level ?? 1}>
@@ -267,7 +265,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
       modes={CITIES.filter(c => isOpen(progress, c.id)).map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}
-      summary={`Ciudad ${city.number} · jefe a los ${clock(city.duration)} · sonido ${muted ? 'apagado' : 'encendido'}`}
+      summary={`${locked ? `Limpia ${city.name} y se abre ${locked.name}` : `Ciudad ${city.number}`} · jefe a los ${clock(city.duration)} · sonido ${muted ? 'apagado' : 'encendido'}`}
       settings={<><button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button><button type="button" className="outline-btn" aria-pressed={look === 'retro'} onClick={() => setLook(look === 'retro' ? 'diorama' : 'retro')}>{look === 'retro' ? 'ASPECTO: ARCADE RETRO' : 'ASPECTO: DIORAMA 3D'}</button></>}
       help={<><h2>MIKE LO PAGA TODO.</h2><p>Las ciudades más famosas del mundo se han llenado de zombis molestos. Aguanta las oleadas, sube de nivel y acaba con el jefe de cada ciudad.</p><p>Toca y arrastra en cualquier parte para moverte; Mike dispara solo. DROP cuando la barra llegue al 100 %.</p><details><summary>TECLADO</summary><small>WASD o flechas para moverte, Espacio para el DROP, 1-2-3 para las mejoras. Práctica local, sin DANZPOINTS. El dinero es de broma.</small></details></>}
       action={{ label: 'JUGAR AHORA', hint: `${city.name} · ${BOSS_INFO[city.boss].name} te espera`, onClick: () => start(cityId) }}/>}

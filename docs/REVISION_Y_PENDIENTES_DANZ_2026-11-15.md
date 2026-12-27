@@ -1786,3 +1786,21 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Implementado y activado (25/12):** el propietario responde «Sí, actívalo y fusiona». Función `studio-nights`, migración `20261225140000_danz_studio_nights.sql` y «Hora por confirmar» en la agenda. Contrato en `supabase/functions/studio-nights/README.md`; la otra mitad está en `danz-studio` (D090).
 - **Comprobado:** la migración y la función están en Supabase y el envío entre los dos proyectos responde bien con la lista vacía.
 - **Pendiente:** probarlo con un bolo real y en un teléfono, e instalar la parte de Google en la cuenta del sello (`docs/CALENDARIO.md` de `danz-studio`).
+
+## Arreglos de juegos, retos de hoy y prueba de LA MALETA (27/12/2026, rama `claude/project-thread-rapzh9`, sin fusionar)
+
+El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
+
+| ID | Petición | Estado | Siguiente acción |
+|---|---|---|---|
+| SE-MESA | SEIS: mesa en horizontal y un solo ROBAR | En código, probado en navegador | Que el propietario lo pruebe en el móvil |
+| MM-DIF | Mike&Money: MADRID más asequible y PEKÍN cerrado hasta limpiar MADRID | En código, probado con partidas simuladas | Ajustar con partidas reales del propietario |
+| AR-HOY | Arcade: «Retos de hoy» con los 6 juegos que ya tenían reto diario; sustituye al «Reto de Yeppo» | En código, probado en navegador | Aprobación visual del propietario |
+| AR-PESO | Arcade: portadas en miniatura (la destacada pasa de 160 a 71 KB) | En código | Medir en móvil real tras publicar |
+| LM01 | LA MALETA: prueba jugable en 3D, solo enlazada desde `/test` | En código, fuera de la biblioteca | Que el propietario la pruebe y decida |
+
+- MADRID: vida enemiga ×1,1, daño a Mike ×0,65 y jefe con 1.500 de vida (antes 2.100). El mismo jugador simulado pasa de 3 victorias en 20 partidas a 8 en 14. PEKÍN: daño ×0,85, 1 victoria en 10.
+- Los retos leen lo que cada juego ya guarda en este navegador; no hay tablas nuevas ni DANZPOINTS.
+- LA MALETA: siete piezas (chapa, single, LP, bombo, altavoz, bola, Yeppo). Dos iguales se unen; dos Yeppos se van con 500 puntos. MENEO sacude la maleta cada 12 uniones. Maleta de hoy con las mismas piezas para todos. Récord local, sin DANZPOINTS. Sonido sintetizado, sin grabaciones. La portada es una captura del propio juego, **provisional**.
+- No probado: móvil físico, iPhone, sonido real ni fluidez con tarjeta gráfica.
+- Revertir: cerrar el PR; `src/arcade/maleta/` y `public/arcade/maleta/` no los usa nadie más.

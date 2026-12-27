@@ -15,6 +15,7 @@ import { listHeads, rememberPortrait } from './head/store'
 import { readKartPreferences, saveKartPreferences, type KartPreferences } from './preferences'
 import { hapticFor, pulse } from './haptics'
 import { NO_STATS, trackStats, type RaceStats } from './stats'
+import { wantsDaily } from '../dailyBoard'
 import { dailyChallenge, isDaily, saveDailyBest } from './daily'
 import { createRace, startRace, pauseRace, stepRace, raceOrder, withCrew, TRACKS, RACE_LAPS, formatRaceTime, readKartBest, recordKey, saveKartBest, NO_INPUT, DISC_MAX, DRIFT_TIERS, driftTier, type Race, type KartMode, type TrackId, type KartInput } from './engine'
 import '../versusControls.css'
@@ -84,6 +85,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
     choose('time',track)}
   // RETO DEL DÍA: today's circuit, direction and time of day in CONTRARRELOJ.
   const daily=()=>{const d=dailyChallenge();setReverse(d.reverse);if(preferencesRef.current.venue!==d.venue){const next={...preferencesRef.current,venue:d.venue};preferencesRef.current=next;setPreferences(next)}choose('time',d.track)}
+  useEffect(()=>{if(wantsDaily())daily()},[])
   const configure=(player:0|1,build:KartBuild)=>{
     const builds:[KartBuild,KartBuild]=[...preferencesRef.current.builds];builds[player]=build
     const next={...preferencesRef.current,builds};preferencesRef.current=next;setPreferences(next)

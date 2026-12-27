@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import CollectaCarousel from './CollectaCarousel'
+import { wantsDaily } from './dailyBoard'
 import CollectaMenu, { type CollectaScreen, type CollectaSheet } from './CollectaMenu'
 import { readHaptics, saveHaptics } from './arena/haptics'
 import SelectionReel from './SelectionReel'
@@ -35,10 +36,10 @@ function Chips<T extends string | number | boolean>({ label, options, value, onC
 }
 
 export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls, onControls }: { onArena: () => void; onSolo: () => void; onChase: () => void; onBack: () => void; controls: CollectaControls; onControls: (value: CollectaControls) => void }) {
-  const [mode, setModeState] = useState(() => { try { const saved = localStorage.getItem(LAST_MODE); return MODES.some(m => m.id === saved) ? saved! : 'arena' } catch { return 'arena' } })
+  const [mode, setModeState] = useState(() => { if (wantsDaily()) return 'daily'; try { const saved = localStorage.getItem(LAST_MODE); return MODES.some(m => m.id === saved) ? saved! : 'arena' } catch { return 'arena' } })
   const setMode = (id: string) => { setModeState(id); try { localStorage.setItem(LAST_MODE, id) } catch { /* Optional preference. */ } }
   const [resumable, setResumable] = useState(() => { try { return MODES.some(m => m.id === localStorage.getItem(LAST_MODE)) } catch { return false } })
-  const [screen, setScreen] = useState<CollectaScreen>('home'), [sheet, setSheet] = useState<CollectaSheet | null>(null), [asked, setAsked] = useState<Who | null>(null)
+  const [screen, setScreen] = useState<CollectaScreen>(() => wantsDaily() ? 'setup' : 'home'), [sheet, setSheet] = useState<CollectaSheet | null>(null), [asked, setAsked] = useState<Who | null>(null)
   const [prefs, setPrefsState] = useState(readPrefs), [chase, setChaseState] = useState<ChaseConfig>(readChasePrefs)
   const [look, setLookState] = useState<CollectaLook>(readLook), [sound, setSoundState] = useState(readSound)
   const [style, setStyle] = useState(readStyle)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { wantsDaily } from '../dailyBoard'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createClashAudio, type ClashAudio } from './audio'
 import { createCpu, cpuInput, dummyInput, DIFFICULTY_LABEL, type Cpu, type Difficulty, type DummyMode } from './ai'
@@ -65,7 +66,7 @@ const emptyHeld = (): Held => ({ x: 0, y: 0, a: false, b: false, c: false })
 const clampAxis = (v: number): Axis => (v > 0 ? 1 : v < 0 ? -1 : 0)
 
 export default function DanzClash({ onBack }: { onBack: () => void }) {
-  const [setup, setSetup] = useState<Setup>(readSetup)
+  const [setup, setSetup] = useState<Setup>(() => wantsDaily() ? { ...readSetup(), mode: 'daily' } : readSetup())
   const [screen, setScreen] = useState<'menu' | 'fight'>('menu')
   const [picking, setPicking] = useState<PlayerId>(0)
   const [paused, setPaused] = useState(false)

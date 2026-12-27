@@ -18,7 +18,9 @@ test('library displays both complete approved covers without horizontal overflow
   await expect(covers.nth(0)).toHaveAttribute('src', '/arcade/jack-approved-mobile.webp')
   await expect(covers.nth(1)).toHaveAttribute('src', '/arcade/groove-ninja-approved-mobile.webp')
   for (const cover of await covers.all()) {
-    await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(720)
+    // Phones load a smaller copy of the same cover: whole, with the 3:4 shape of the approved art.
+    await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0 && Math.abs(img.naturalWidth / img.naturalHeight - 0.75) < 0.01)).toBe(true)
+    expect(await cover.evaluate((img: HTMLImageElement) => /\/arcade\/(thumbs\/|\w+[-\w]*approved-mobile)/.test(img.currentSrc))).toBe(true)
     await expect(cover).toHaveCSS('object-fit', 'contain')
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -139,4 +141,33 @@ test('Snake keeps a live swipe when a different pointer is cancelled', async ({ 
   } finally {
     await page.mouse.up()
   }
+})
+
+test('«Retos de hoy» shows what is done and opens each game on its daily challenge', async ({ page }) => {
+  await page.goto('/?seccion=arcade')
+  const block = page.locator('.arcade-daily')
+  await expect(block.getByRole('heading', { name: 'Retos de hoy' })).toBeVisible()
+  await expect(block.locator('.arcade-daily-game')).toHaveCount(6)
+  await expect(block).toContainText('0 de 6 hechos')
+  await page.evaluate(() => { const d = new Date(); localStorage.setItem('danz-jack-daily-v1', JSON.stringify({ day: d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(), best: 120 })) })
+  await page.reload()
+  await expect(block).toContainText('1 de 6 hechos')
+  await expect(block.locator('.arcade-daily-game').first()).toContainText('120 puntos')
+  const lobby = page.locator('.lobby-mode b')
+  for (const [name, mode] of [['Jack', 'RETO DEL DÍA'], ['SEIS', 'RETO DEL DÍA'], ['Y las llaves', 'RETO DEL DÍA'], ['DANZPORTER', 'CONTRARRELOJ']] as const) {
+    await block.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+    await expect(lobby).toContainText(mode)
+    await page.goto('/?seccion=arcade')
+  }
+  // TEKNO K.O. has a lobby of its own.
+  await block.getByRole('button', { name: /^TEKNO K\.O\./ }).click()
+  await expect(page.getByText('EL COMBATE DE HOY', { exact: true })).toBeVisible()
+  await page.goto('/?seccion=arcade')
+  await block.getByRole('button', { name: /^Collecta/ }).click()
+  await expect(page.getByRole('button', { name: /RETO DE HOY/ })).toBeVisible()
+  // Leaving forgets the challenge: next time the game opens as usual.
+  await page.goto('/?seccion=arcade&juego=seis&reto=hoy')
+  await expect(lobby).toContainText('RETO DEL DÍA')
+  await page.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ', exact: true }).click()
+  await expect(page).not.toHaveURL(/reto=/)
 })

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
+import { wantsDaily } from '../dailyBoard'
 import { pulse } from '../../feel/haptics'
 import { createAudio, readMusic } from './audio'
 import { NO_INPUT, STEP, TUNING, createGame, daySeed, emptyRecords, multiplier, recordRun, step, takeEvents, type Game, type Records } from './engine'
@@ -32,7 +33,7 @@ function Pixels({ grid, off = false }: { grid: Grid; off?: boolean }) {
 const Stars = ({ n }: { n: number }) => <span className="butano-stars" role="img" aria-label={`${n} de 3 estrellas`}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'is-on' : ''}>★</i>)}</span>
 
 export default function ButanoGame({ onBack }: { onBack: () => void }) {
-  const [mode, setModeState] = useState<Mode>(() => read<string>(MODE, 'casa') === 'reto' ? 'reto' : 'casa')
+  const [mode, setModeState] = useState<Mode>(() => wantsDaily() || read<string>(MODE, 'casa') === 'reto' ? 'reto' : 'casa')
   const [records, setRecords] = useState<Records>(() => ({ ...emptyRecords(), ...read<Partial<Records>>(RECORDS, {}) }))
   const [music, setMusic] = useState(readMusic)
   const [tube, setTube] = useState(() => read<boolean>(TUBE, true))

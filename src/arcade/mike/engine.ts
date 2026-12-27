@@ -362,7 +362,7 @@ function kill(g: Game, e: Enemy) {
 function hurtMike(g: Game, amount: number, x: number, y: number) {
   const m = g.mike
   if (m.invuln > 0 || amount <= 0 || g.phase !== 'playing') return
-  m.hp -= amount; m.invuln = 0.8
+  m.hp -= amount * g.city.dmg; m.invuln = 0.8
   g.events.push({ type: 'hurt', x, y })
   if (m.hp > 0 && m.hp < m.maxHp * 0.35) mikeSays(g, MIKE_LINES.hurt, 0.5)
   if (m.hp <= 0) { m.hp = 0; g.phase = 'lost'; g.events.push({ type: 'lose', x: m.x, y: m.y, text: '¡Te han liado!' }) }

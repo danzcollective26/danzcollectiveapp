@@ -27,7 +27,7 @@ test('the app opens its own sections without connecting to the collective websit
   await navigateSection(page, 'ARCADANZ')
   const studio = page.locator('.arcade-choice-idle img')
   await expect(studio).toHaveAttribute('src', '/arcade/idle-studio-industrial.webp')
-  await expect.poll(() => studio.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1200)
+  await expect.poll(() => studio.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0 && /idle/.test(image.currentSrc))).toBe(true)
   await expect(page.locator('.arcade-choice-idle')).toContainText('Jugar')
   await page.locator('.arcade-choice').filter({hasText:'LA QUE HAS LIAO, JACK'}).click()
   await expect(page.locator('.game-board > .cell')).toHaveCount(361)

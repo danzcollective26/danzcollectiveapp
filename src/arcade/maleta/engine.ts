@@ -1,0 +1,222 @@
+/**
+ * LA MALETA · rules and physics, without any drawing.
+ * You drop round gear into the DJ's flight case; two equal pieces fuse into the next one.
+ * Everything runs on a fixed step and a seeded queue, so the case of the day is the same for everybody.
+ * Units: the case is 10 wide; x goes right, y goes up, the floor is y = 0.
+ */
+export type Level = 0 | 1 | 2 | 3 | 4 | 5 | 6
+export const PIECES: readonly { name: string; r: number; points: number }[] = [
+  { name: 'CHAPA', r: .5, points: 1 },
+  { name: 'SINGLE', r: .72, points: 3 },
+  { name: 'LP', r: .99, points: 6 },
+  { name: 'BOMBO', r: 1.32, points: 12 },
+  { name: 'ALTAVOZ', r: 1.72, points: 24 },
+  { name: 'BOLA DE ESPEJOS', r: 2.18, points: 50 },
+  { name: 'YEPPO', r: 2.7, points: 100 },
+]
+export const TOP: Level = 6
+export const CASE = { w: 10, h: 12 }
+/** Where the held piece waits, above the rim. */
+export const HAND_Y = CASE.h + 1.9
+export const STEP = 1 / 120
+/** Two Yeppos together leave the case dancing: this is what they pay. */
+export const DOUBLE_YEPPO = 500
+/** Seconds a piece may rest above the rim before the case no longer closes. */
+export const OVERFLOW = 1.8
+export const COMBO_WINDOW = 1.4
+/** Fusions needed to load one MENEO (a shake of the case). */
+export const SHAKE_NEED = 12
+const GRAVITY = -34, COOLDOWN = 0.42, ITERATIONS = 8, SWELL = 0.22
+
+export type Piece = { id: number; level: Level; x: number; y: number; vx: number; vy: number; a: number; w: number; age: number; over: number; squash: number; from: number }
+export type Event =
+  | { type: 'drop'; level: Level; x: number }
+  | { type: 'hit'; level: Level; x: number; y: number; speed: number }
+  | { type: 'merge'; level: Level; x: number; y: number; points: number; combo: number; first: boolean }
+  | { type: 'double'; x: number; y: number; points: number; combo: number }
+  | { type: 'shake' } | { type: 'ready' } | { type: 'over' }
+export type Game = {
+  pieces: Piece[]; phase: 'playing' | 'over'; time: number; score: number; combo: number; comboAt: number
+  current: Level; next: Level; handX: number; cooldown: number; drops: number; merges: number; best: Level
+  shake: number; shaking: number; seed: number; ids: number; danger: number; events: Event[]
+}
+
+/** The queue depends only on the seed and on how many pieces have been dropped. */
+export function queueAt(seed: number, index: number): Level {
+  let h = (seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0; h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0; h = (h ^ (h >>> 16)) >>> 0
+  const roll = h / 4294967296
+  // The first pieces are small so the first fusion comes within seconds.
+  if (index < 3) return (index === 2 ? 1 : 0) as Level
+  return (roll < 0.34 ? 0 : roll < 0.64 ? 1 : roll < 0.87 ? 2 : 3) as Level
+}
+export const daySeed = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
+
+export function createGame(seed: number): Game {
+  return {
+    pieces: [], phase: 'playing', time: 0, score: 0, combo: 0, comboAt: -9, current: queueAt(seed, 0), next: queueAt(seed, 1), handX: CASE.w / 2, cooldown: 0, drops: 0, merges: 0, best: 0,
+    shake: 0, shaking: 0, seed, ids: 1, danger: 0, events: [],
+  }
+}
+export const takeEvents = (g: Game) => { const out = g.events; g.events = []; return out }
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+export function aim(g: Game, x: number) { const r = PIECES[g.current].r; g.handX = clamp(x, r, CASE.w - r) }
+
+function add(g: Game, level: Level, x: number, y: number): Piece {
+  const p: Piece = { id: g.ids++, level, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 0, over: 0, squash: 0, from: PIECES[level].r }
+  g.pieces.push(p); return p
+}
+export function drop(g: Game): boolean {
+  if (g.phase !== 'playing' || g.cooldown > 0) return false
+  aim(g, g.handX)
+  const p = add(g, g.current, g.handX, HAND_Y); p.vy = -6
+  // A hair of spin, different every time but always the same for the same case.
+  p.w = ((g.drops * 7) % 5 - 2) * 0.35
+  g.events.push({ type: 'drop', level: g.current, x: g.handX })
+  g.drops++; g.current = g.next; g.next = queueAt(g.seed, g.drops + 1); g.cooldown = COOLDOWN; aim(g, g.handX)
+  return true
+}
+/** MENEO: shakes the case so the pieces settle again. Needs SHAKE_NEED fusions. */
+export function shake(g: Game): boolean {
+  if (g.phase !== 'playing' || g.shake < SHAKE_NEED || g.pieces.length === 0) return false
+  g.shake = 0; g.shaking = 0.9; g.events.push({ type: 'shake' })
+  return true
+}
+export const mult = (combo: number) => Math.min(5, Math.max(1, combo))
+
+/** A fused piece swells to its size instead of appearing inside its neighbours. */
+export const radius = (p: Piece) => { const r = PIECES[p.level].r; return p.age >= SWELL ? r : p.from + (r - p.from) * (p.age / SWELL) }
+const mass = (p: Piece) => PIECES[p.level].r ** 2
+function impulse(g: Game, x: number, y: number, reach: number, power: number, skip: Piece | null) {
+  for (const p of g.pieces) {
+    if (p === skip) continue
+    const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1, k = 1 - (d - PIECES[p.level].r) / reach
+    if (k > 0) { p.vx += dx / d * power * k; p.vy += (dy / d * 0.7 + 0.3) * power * k }
+  }
+}
+
+function fuse(g: Game) {
+  const list = g.pieces
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j]
+    if (a.level !== b.level || a.age < 0.04 || b.age < 0.04) continue
+    if (Math.hypot(a.x - b.x, a.y - b.y) > radius(a) + radius(b) + 0.03) continue
+    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2
+    g.combo = g.time - g.comboAt < COMBO_WINDOW ? g.combo + 1 : 1; g.comboAt = g.time; g.merges++
+    if (g.shake < SHAKE_NEED && ++g.shake === SHAKE_NEED) g.events.push({ type: 'ready' })
+    g.pieces = list.filter(p => p !== a && p !== b)
+    if (a.level === TOP) {
+      const points = DOUBLE_YEPPO * mult(g.combo); g.score += points
+      g.events.push({ type: 'double', x, y, points, combo: g.combo }); impulse(g, x, y, 7, 15, null)
+      return true
+    }
+    const level = (a.level + 1) as Level, points = PIECES[level].points * mult(g.combo), nr = PIECES[level].r
+    const first = level > g.best; if (first) g.best = level
+    g.score += points
+    const p = add(g, level, clamp(x, nr, CASE.w - nr), Math.max(nr, y))
+    p.a = (a.a + b.a) / 2; p.vx = (a.vx + b.vx) / 2; p.vy = Math.max(0, (a.vy + b.vy) / 2) + 2.2; p.squash = 1; p.from = PIECES[a.level].r
+    impulse(g, p.x, p.y, nr + 1.6, 4 + level, p)
+    g.events.push({ type: 'merge', level, x: p.x, y: p.y, points, combo: g.combo, first })
+    return true
+  }
+  return false
+}
+
+type Contact = { a: Piece; b: Piece | null; nx: number; ny: number; speed: number }
+export function step(g: Game) {
+  if (g.phase !== 'playing') return
+  const dt = STEP
+  g.time += dt; g.cooldown = Math.max(0, g.cooldown - dt)
+  const force = g.shaking > 0 ? Math.sin(g.shaking * 34) * 95 : 0, lift = g.shaking > 0 ? 24 : 0
+  g.shaking = Math.max(0, g.shaking - dt)
+  const list = g.pieces, px: number[] = [], py: number[] = [], before: number[] = []
+  for (const p of list) {
+    p.age += dt; p.squash = Math.max(0, p.squash - dt * 3.2)
+    p.vx += force * dt; p.vy += (GRAVITY + lift) * dt
+    const speed = Math.hypot(p.vx, p.vy); if (speed > 42) { p.vx *= 42 / speed; p.vy *= 42 / speed }
+    px.push(p.x); py.push(p.y); before.push(Math.min(speed, 42)); p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.w * dt
+  }
+  // Positions first: pieces and walls push each other apart until the pile holds.
+  const contacts = new Map<string, Contact>()
+  const touch = (a: Piece, b: Piece | null, nx: number, ny: number, key: string) => {
+    if (!contacts.has(key)) contacts.set(key, { a, b, nx, ny, speed: (a.vx - (b?.vx ?? 0)) * nx + (a.vy - (b?.vy ?? 0)) * ny })
+    else { const c = contacts.get(key)!; c.nx = nx; c.ny = ny }
+  }
+  for (let k = 0; k < ITERATIONS; k++) {
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i], ra = radius(a), ma = mass(a)
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j], rr = ra + radius(b), dx = a.x - b.x, dy = a.y - b.y
+        if (Math.abs(dx) >= rr || Math.abs(dy) >= rr) continue
+        const d = Math.hypot(dx, dy); if (d >= rr) continue
+        const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : 1, mb = mass(b), push = (rr - d) / (ma + mb)
+        a.x += nx * push * mb; a.y += ny * push * mb; b.x -= nx * push * ma; b.y -= ny * push * ma
+        touch(a, b, nx, ny, `${a.id}-${b.id}`)
+      }
+    }
+    for (const p of list) {
+      const r = radius(p)
+      if (p.x < r) { p.x = r; touch(p, null, 1, 0, `${p.id}l`) } else if (p.x > CASE.w - r) { p.x = CASE.w - r; touch(p, null, -1, 0, `${p.id}r`) }
+      if (p.y < r) { p.y = r; touch(p, null, 0, 1, `${p.id}f`) }
+    }
+  }
+  for (const [i, p] of list.entries()) {
+    p.vx = (p.x - px[i]) / dt; p.vy = (p.y - py[i]) / dt
+    // Undoing an overlap must never fire a small piece out of the case.
+    const speed = Math.hypot(p.vx, p.vy), most = Math.max(3, before[i])
+    if (speed > most) { p.vx *= most / speed; p.vy *= most / speed }
+  }
+  // Then velocities: a small bounce for real blows, and friction that makes the round things roll.
+  for (const c of contacts.values()) {
+    const { a, b, nx, ny } = c, ma = mass(a), mb = b ? mass(b) : Infinity, ra = radius(a), rb = b ? radius(b) : 0
+    const ia = 1 / ma, ib = b ? 1 / mb : 0
+    if (c.speed < -2.4) {
+      const now = (a.vx - (b?.vx ?? 0)) * nx + (a.vy - (b?.vy ?? 0)) * ny, want = Math.min(6, -c.speed * 0.16), j = Math.max(0, want - now) / (ia + ib)
+      a.vx += nx * j * ia; a.vy += ny * j * ia; if (b) { b.vx -= nx * j * ib; b.vy -= ny * j * ib }
+      if (c.speed < -5) {
+        const loud = -c.speed; a.squash = Math.max(a.squash, Math.min(0.8, loud / 40)); if (b) b.squash = Math.max(b.squash, Math.min(0.5, loud / 60))
+        g.events.push({ type: 'hit', level: a.level, x: a.x - nx * ra, y: a.y - ny * ra, speed: loud })
+      }
+    }
+    const tx = -ny, ty = nx, slip = (a.vx - (b?.vx ?? 0)) * tx + (a.vy - (b?.vy ?? 0)) * ty - a.w * ra - (b ? b.w * rb : 0)
+    // Solid discs: a third of the slip goes into the slide and the rest into the spin.
+    const j = clamp(-slip / (3 * (ia + ib)), -0.5 / (ia + ib), 0.5 / (ia + ib))
+    a.vx += tx * j * ia; a.vy += ty * j * ia; a.w -= 2 * j * ia / ra
+    if (b) { b.vx -= tx * j * ib; b.vy -= ty * j * ib; b.w -= 2 * j * ib / rb }
+  }
+  for (const p of list) { p.vx *= 0.9985; p.w *= 0.996 }
+  while (fuse(g)) { /* A fusion can complete another one. */ }
+  let worst = 0
+  for (const p of g.pieces) {
+    const out = p.y + PIECES[p.level].r * 0.35 > CASE.h && p.age > 0.9
+    p.over = out ? p.over + dt : Math.max(0, p.over - dt * 3); worst = Math.max(worst, p.over)
+  }
+  g.danger = Math.min(1, worst / OVERFLOW)
+  if (worst >= OVERFLOW) { g.phase = 'over'; g.events.push({ type: 'over' }) }
+}
+
+/** Where the held piece would first touch something, for the guide line. */
+export function landing(g: Game): number {
+  const r = PIECES[g.current].r; let y = r
+  for (const p of g.pieces) {
+    const rr = r + PIECES[p.level].r, dx = Math.abs(p.x - g.handX)
+    if (dx < rr && p.age > 0.25) y = Math.max(y, p.y + Math.sqrt(rr * rr - dx * dx))
+  }
+  return Math.min(y, HAND_Y)
+}
+
+export type Records = { best: number; level: Level; daily: { day: number; best: number } | null }
+export const NO_RECORDS: Records = { best: 0, level: 0, daily: null }
+export function parseRecords(raw: string | null): Records {
+  try {
+    const v = JSON.parse(raw ?? 'null') as Partial<Records> | null, whole = (n: unknown) => Number.isSafeInteger(n) && Number(n) >= 0 ? Number(n) : 0
+    if (!v || typeof v !== 'object') return NO_RECORDS
+    return { best: whole(v.best), level: Math.min(TOP, whole(v.level)) as Level, daily: v.daily && whole(v.daily.day) ? { day: whole(v.daily.day), best: whole(v.daily.best) } : null }
+  } catch { return NO_RECORDS }
+}
+export function record(r: Records, g: Pick<Game, 'score' | 'best'>, day: number | null): Records {
+  return {
+    best: day === null ? Math.max(r.best, g.score) : r.best, level: Math.max(r.level, g.best) as Level,
+    daily: day === null ? r.daily : { day, best: Math.max(g.score, r.daily?.day === day ? r.daily.best : 0) },
+  }
+}
