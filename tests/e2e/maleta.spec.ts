@@ -42,8 +42,8 @@ for (const [name, width, height] of [['portrait', 390, 844], ['small phone', 320
 })
 
 test('LA GIRA opens its gigs in order, explains the news and MALETA LIBRE stays as it was', async ({ page }) => {
-  // 3D without a GPU: slow CI machines go past the default 30 s.
-  test.setTimeout(90_000)
+  // Two 3D loads, each allowed 20 s below, do not fit in the default 30 s on a slow machine.
+  test.setTimeout(60_000)
   await page.addInitScript(() => localStorage.setItem('danz-maleta-gira-v1', '[3,2,3,1,3,2]'))
   await page.goto('/?seccion=arcade&juego=la-maleta')
   await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
@@ -76,6 +76,8 @@ test('the phone Back button goes one step at a time: pause, menu, library', asyn
   await page.locator('.lobby-modes [data-mode="libre"]').click(); await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
   await expect(page.locator('.maleta-canvas')).toBeVisible({ timeout: 20_000 })
   await page.goBack(); await expect(page.getByRole('dialog', { name: 'Pausa' })).toBeVisible()
+  // The game re-arms Back in the next task; a busy renderer can delay it past the dialog.
+  await expect.poll(() => page.evaluate(() => Boolean(window.history.state?.danzStep))).toBe(true)
   await page.goBack(); await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible()
   await page.goBack(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })

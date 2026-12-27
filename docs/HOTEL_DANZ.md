@@ -149,7 +149,7 @@ una cuenta fija a partir de la semilla. La foto se hace en el propio móvil (com
 
 Abren juegos de la app a pantalla completa sin salir de la sala: el resto ve que estás jugando. Un juego nuevo
 necesita un componente con `export default` y la prop `onBack`, y una línea en `machines.tsx`. La máquina `bafle`
-está reservada para el juego de acción que se diseña aparte (`src/arcade/bafle/BafleGame.tsx`).
+abre OPERACIÓN BAFLE en píxel (`cabinet`), con el menú propio del juego.
 
 ## Ideas sin hacer
 

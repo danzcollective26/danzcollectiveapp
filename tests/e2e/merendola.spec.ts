@@ -64,20 +64,25 @@ test('a DANZPORTER head can drive the tank, and phone Back goes one step at a ti
   await page.goBack(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })
 
-test('two phones meet with a code, play live, and quitting gives the duel to the other', async ({ page, context, hasTouch }) => {
+test('two phones meet with a code, play live, and quitting gives the duel to the other', async ({ page, context }) => {
   test.setTimeout(180_000)
-  await relay(context); const rival = await context.newPage(); await open(page); await open(rival)
+  await relay(context); const rival = await context.newPage()
+  // Two phones, two phone screens: drawing both at desktop size without a GPU starves the run.
+  for (const p of [page, rival]) await p.setViewportSize({ width: 390, height: 844 })
+  await open(page); await open(rival)
   for (const p of [page, rival]) { await game(p).locator('#tomodes').click(); await game(p).locator('#mk button', { hasText: 'En directo' }).click(); await game(p).locator('#mgo').click() }
-  await game(page).getByRole('button', { name: 'Duelo de 2' }).click()
+  // A tab in the background barely draws, so each phone comes to the front when it is its turn.
+  await page.bringToFront(); await game(page).getByRole('button', { name: 'Duelo de 2' }).click()
   const code = (await game(page).locator('#rdn').innerText()).replace('Sala ', ''); expect(code).toMatch(/^[A-Z2-9]{5}$/)
-  await game(rival).locator('#scod').fill(code); await game(rival).locator('#sbox').getByRole('button', { name: 'Entrar' }).click()
+  await rival.bringToFront(); await game(rival).locator('#scod').fill(code); await game(rival).locator('#sbox').getByRole('button', { name: 'Entrar' }).click()
   await expect(game(page).locator('#sbox')).toContainText('¡Estáis todos!', { timeout: 20_000 })
-  await game(page).getByRole('button', { name: 'Empezar' }).click()
+  await page.bringToFront(); await game(page).getByRole('button', { name: 'Empezar' }).click()
   for (const p of [page, rival]) await expect(game(p).locator('#hud')).toBeVisible({ timeout: 20_000 })
   await rival.bringToFront()
-  // With a mouse the game captures the pointer, so its pause key is the way out; touch screens use the button.
-  if (hasTouch) await game(rival).locator('#bp').click(); else await rival.keyboard.press('p')
-  await game(rival).locator('#quit').click()
+  // The pause key works with a mouse too, when the game holds the pointer. Pressing it while already paused would resume.
+  const quit = game(rival).locator('#quit')
+  await expect(async () => { if (!await quit.isVisible()) await game(rival).locator('body').press('p'); await expect(quit).toBeVisible({ timeout: 3_000 }) }).toPass({ timeout: 60_000 })
+  await quit.click()
   await expect(game(rival).locator('#sala')).toBeVisible()
   await page.bringToFront(); await expect(game(page).locator('#et')).toHaveText('¡Has ganado!', { timeout: 30_000 })
 })
