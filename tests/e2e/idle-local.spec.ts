@@ -13,16 +13,25 @@ async function walk(page: Page, x: number, z: number, enough = 0.3) {
   await page.mouse.up()
 }
 const goal = (page: Page) => page.locator('.ed-goal span')
+/** Stands on a place until the goal moves on. A slow machine can slide past the circle, so it steps back in, as a person would. */
+async function standUntil(page: Page, x: number, z: number, next: RegExp) {
+  await expect(async () => {
+    if (!next.test(await goal(page).innerText())) await walk(page, x, z)
+    await expect(goal(page)).toHaveText(next, { timeout: 12_000 })
+  }).toPass({ timeout: 90_000 })
+}
 
 test('the first client is received, served and paid by hand, and the money buys the first upgrade', async ({ page }) => {
   test.setTimeout(240_000); await page.emulateMedia({ reducedMotion: 'reduce' })
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.goto(URL_NEW); await expect(page.locator('.lo-tags')).toBeAttached({ timeout: 60_000 })
-  await expect(goal(page)).toHaveText('Ponte en el círculo de Recepción'); await walk(page, -1.95, -0.5)
-  await expect(goal(page)).toHaveText('Coge cajas en Envíos', { timeout: 60_000 }); await walk(page, 2.3, 0.2)
-  await expect(goal(page)).toHaveText('Lleva las cajas a Música', { timeout: 40_000 }); await walk(page, 0, 0.2); await walk(page, 0, -5.6); await walk(page, -1.9, -5.6)
-  await expect(goal(page)).toHaveText(/Pisa el dinero|Toca Música/, { timeout: 60_000 })
-  await walk(page, -2.95, -5.05, 0.3); await expect(goal(page)).toHaveText('Toca Música y sube el puesto al 2', { timeout: 40_000 })
+  await expect(goal(page)).toHaveText('Ponte en el círculo de Recepción')
+  // Sliding past the desk can already pick up boxes: that is a later goal, and also fine.
+  await standUntil(page, -1.95, -0.5, /Coge cajas|Lleva las cajas/)
+  await standUntil(page, 2.3, 0.2, /Lleva las cajas a Música/)
+  await walk(page, 0, 0.2); await walk(page, 0, -5.6)
+  await standUntil(page, -1.9, -5.6, /Pisa el dinero|Toca Música/)
+  await standUntil(page, -2.95, -5.05, /Toca Música y sube el puesto al 2/)
   expect(errors).toEqual([])
 })
 test('stations and people are bought from the sign of the room, and the save is its own', async ({ page }) => {

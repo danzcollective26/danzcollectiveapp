@@ -30,6 +30,10 @@ test('a station needs boxes, and the client who waits too long leaves angry', ()
   Object.assign(g.me, cashOf(2)); run(g, 0.1); assert.equal(g.rooms[2].cash, 0); assert.ok(g.loops >= PLACES[2].price)
   const rating = g.rating; assert.ok(run(g, 90).some(e => e.type === 'angry')); assert.ok(g.rating < rating)
 })
+test('nobody leaves while the player learns the first round', () => {
+  const g = createLocal(3); Object.assign(g.me, padOf(0)); run(g, 6); Object.assign(g.me, padOf(1)); assert.ok(!run(g, 300).some(e => e.type === 'angry')); assert.ok(g.clients.some(c => c.state === 'wait' && c.place === 2))
+  Object.assign(g.me, padOf(2)); run(g, 8); assert.equal(g.done.mine, 1); Object.assign(g.me, padOf(1)); assert.ok(run(g, 120).some(e => e.type === 'angry'), 'after that the clock counts')
+})
 test('a tired person works slowly until the player passes by', () => {
   const g = createLocal(3); g.rooms[2].staff = 1; g.rooms[2].energy = 0; Object.assign(g.me, padOf(1)); run(g, 0.2); assert.equal(g.rooms[2].energy, 0)
   Object.assign(g.me, padOf(2)); assert.ok(run(g, 0.1).some(e => e.type === 'awake' && e.place === 2)); assert.ok(g.rooms[2].energy > 0); assert.ok(TIRED < 0.5)

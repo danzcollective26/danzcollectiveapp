@@ -282,3 +282,5 @@ estilo de los juegos de hotel: mejorar estaciones y a las personas que trabajan 
   bajas (`makeLow`). Las salas de la derecha son un espejo. Figuras y movimientos comunes en `edificio/people.ts`.
 
 Sin tarjeta gráfica (`src/arcade/edificio/software.ts`), los dos en 3D dibujan a media resolución y sin suavizado: va el triple de rápido. En un móvil normal no cambia nada. Para capturas nítidas, `&nitido`.
+
+En El Local nadie de la cola ni de las salas se cansa hasta que el jugador atiende a su primer cliente: quien está aprendiendo no se queda con la sala vacía.

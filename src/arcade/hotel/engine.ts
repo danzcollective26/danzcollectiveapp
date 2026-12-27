@@ -115,6 +115,8 @@ export function step(g: Local, input: Input, dt: number): Event[] {
   const on = (i: number) => far(me, padOf(i)) < 0.95
 
   // People arrive while there is room in the queue.
+  // Until the first client is served nobody gets tired: the player is still learning where things are.
+  const learning = !g.done.mine
   const queue = g.clients.filter(c => c.state === 'queue'), open = g.rooms.flatMap((r, i) => i >= FIRST && r.level ? [i] : [])
   g.arrival -= dt
   if (g.arrival <= 0 && queue.length < QUEUE) { g.arrival = arrivalTime(g) * (0.75 + roll(g) * 0.5); g.clients.push({ id: g.nextId++, look: g.nextId * 3 % LOOKS, vip: false, state: 'queue', place: 0, slot: -1, ...DOOR, x: DOOR.x + (roll(g) - 0.5) * 0.6, ry: Math.PI, walking: true, path: [], patience: 1, progress: 0, paid: false, mood: 'ok' }) }
@@ -125,7 +127,7 @@ export function step(g: Local, input: Input, dt: number): Event[] {
   if (g.vipIn <= 0) { const spots = open.filter(i => free(i) >= 0), i = spots[Math.floor(roll(g) * spots.length)]; if (i !== undefined) { g.vipIn = 60 + roll(g) * 30; const c: Client = { id: g.nextId++, look: 0, vip: true, state: 'go', place: i, slot: free(i), ...DOOR, ry: Math.PI, walking: true, path: [], patience: 1, progress: 0, paid: false, mood: 'ok' }; g.clients.push(c); send(c, i, c.slot); out.push({ type: 'vip', client: c }) } }
 
   // Reception: the first of the queue goes to a free place.
-  queue.forEach((c, k) => { const spot = queueSpot(k); if (far(c, spot) > 0.05 && (!c.path.length || far(c.path[c.path.length - 1], spot) > 0.05)) c.path = c.z > 2.1 ? [{ x: 0, z: 2 }, spot] : [spot]; if (walk(c, 2.3, dt)) c.ry = k < 3 ? Math.PI : -Math.PI / 2; if (!c.walking) c.patience -= dt / 75 })
+  queue.forEach((c, k) => { const spot = queueSpot(k); if (far(c, spot) > 0.05 && (!c.path.length || far(c.path[c.path.length - 1], spot) > 0.05)) c.path = c.z > 2.1 ? [{ x: 0, z: 2 }, spot] : [spot]; if (walk(c, 2.3, dt)) c.ry = k < 3 ? Math.PI : -Math.PI / 2; if (!c.walking && !learning) c.patience -= dt / 75 })
   const first = queue[0], desk = g.rooms[0], places = open.filter(i => free(i) >= 0)
   if (first && !first.walking && first.patience > 0 && places.length) {
     g.desk += on(0) ? dt / 0.9 : 0; if (desk.staff) g.desk += dt / staffTime(0, desk.staff) * (tired(desk) ? TIRED : 1)
@@ -162,7 +164,7 @@ export function step(g: Local, input: Input, dt: number): Event[] {
   }
   // Waiting tires, being served does not.
   for (const c of g.clients) {
-    if (c.state === 'wait') c.patience -= dt / (c.vip ? 32 : 48) * (c.paid ? 0.3 : 1)
+    if (c.state === 'wait' && !learning) c.patience -= dt / (c.vip ? 32 : 48) * (c.paid ? 0.3 : 1)
     if ((c.state === 'wait' || c.state === 'queue') && c.patience <= 0) { g.rating = Math.max(1, g.rating - (c.state === 'queue' ? 0.12 : 0.22)); g.done.lost++; leave(c, 'angry'); out.push({ type: 'angry', client: c }) }
   }
   g.clients = g.clients.filter(c => c.state !== 'leave' || c.path.length)
