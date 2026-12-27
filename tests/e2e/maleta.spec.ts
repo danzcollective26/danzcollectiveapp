@@ -33,9 +33,10 @@ test('one finger drops pieces, two alike join, and the case pauses and leaves', 
   await expect(page.getByRole('button', { name: /HACER LA MALETA/ })).toBeVisible()
 })
 
-for (const [name, width, height] of [['portrait', 390, 844], ['small phone', 320, 568], ['landscape', 844, 390]] as const) test(`the panels fit without covering each other: ${name}`, async ({ page }) => {
+for (const [name, width, height] of [['portrait', 390, 844], ['small phone', 320, 568], ['landscape', 844, 390], ['desktop', 1280, 900]] as const) test(`the panels fit without covering each other: ${name}`, async ({ page }) => {
   await page.setViewportSize({ width, height }); await open(page)
   const rects = await page.evaluate(() => ['.maleta-icon', '.maleta-score', '.maleta-next', '.maleta-foot ol', '.maleta-shake'].map(q => { const r = document.querySelector(q)!.getBoundingClientRect(); return { q, l: r.left, t: r.top, r: r.right, b: r.bottom } }))
+  if (width > height * 1.15) for (const r of rects) expect(r.r < width * .32 || r.l > width * .68, `${r.q} leaves the case free`).toBe(true)
   for (const a of rects) {
     expect(a.l, a.q).toBeGreaterThanOrEqual(0); expect(a.t, a.q).toBeGreaterThanOrEqual(0); expect(a.r, a.q).toBeLessThanOrEqual(width); expect(a.b, a.q).toBeLessThanOrEqual(height)
     for (const b of rects) if (a !== b) expect(a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1, `${a.q} / ${b.q}`).toBe(false)
