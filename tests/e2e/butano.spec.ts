@@ -26,9 +26,9 @@ test('WiTzMi opens from /test, plays with the thumbs and pauses when hidden', as
 
 test('the old address still opens it and it can start on the roof', async ({ page }) => {
   await page.goto('/?seccion=arcade&juego=butano')
-  await page.locator('.lobby-mode').click()
-  await page.getByRole('button', { name: /LA AZOTEA/ }).click()
-  await page.locator('.lobby-sheet .lobby-play').click()
+  await page.locator('[data-mode="casa"]').click()
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click(); await page.getByRole('button', { name: /LA AZOTEA/ }).click()
+  await page.locator('.lobby-done').click(); await page.locator('.lobby-play').click()
   await expect(page.locator('.butano-game')).toHaveAttribute('data-stage', '2')
   await expect(page.locator('.butano-items')).toContainText('LLAVES 0/4')
 })
@@ -42,4 +42,19 @@ test('it is in the library with the name and cover the owner chose', async ({ pa
   await card.click()
   await expect(page).toHaveURL(/juego=witzmi/)
   await expect(page.getByRole('heading', { name: '¿Y LAS LLAVES?' })).toBeVisible()
+})
+
+test('the career opens level by level, remembers it and offers the next one', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=witzmi')
+  await expect(page.locator('.lobby-mode')).toContainText('CARRERA')
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await expect(page.locator('[data-level="1"]')).toBeEnabled(); await expect(page.locator('[data-level="2"]')).toBeDisabled()
+  await page.evaluate(() => localStorage.setItem('danz-butano-career-v1', JSON.stringify({ stars: [3, 2, 1, 1, 1, 1, 1], best: [900] })))
+  await page.reload()
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await expect(page.locator('[data-level="8"]')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('[data-level="9"]')).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Sudadera YEPPO' })).toBeEnabled()
+  await page.locator('.lobby-done').click(); await page.locator('.lobby-play').click()
+  await expect(page.locator('.butano-game')).toHaveAttribute('data-stage', '7')
+  await expect(page.locator('.butano-items')).toContainText('CABLES 0/4')
 })

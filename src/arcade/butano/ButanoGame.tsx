@@ -1,9 +1,12 @@
+import { useBackStep } from '../backStep'
 import { useEffect, useRef, useState } from 'react'
 import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { pulse } from '../../feel/haptics'
 import { createAudio, readMusic } from './audio'
-import { NO_INPUT, STEP, TUNING, createGame, daySeed, emptyRecords, multiplier, recordRun, step, takeEvents, type Game, type Records } from './engine'
+import { CAREER, FRIENDS, PLACES } from './career'
+import { CREW, HOODIES } from './crew'
+import { NO_INPUT, STEP, TUNING, careerOpen, createGame, daySeed, emptyRecords, multiplier, heat, recordCareer, recordRun, step, takeEvents, type Career, type Game, type Records } from './engine'
 import { ROUTE } from './levels'
 import { createRenderer } from './render'
 import { HEART, HORNS, PALETTE, type Grid } from './sprites'
@@ -11,14 +14,19 @@ import { GAME_TITLE } from './title'
 import './butano.css'
 
 /**
- * BUTANO · prueba jugable. Tres pantallas (fachada, patio y azotea) y vueltas cada vez más rápidas.
+ * BUTANO · dos maneras de volver a casa: la carrera (doce niveles en cuatro sitios, uno detrás de otro) y
+ * las tres pantallas clásicas (fachada, patio y azotea) con vueltas cada vez más rápidas.
  * WiTzMi vuelve a casa sin llaves. Gráficos de píxel propios, estilo recreativa de los 80.
  * Práctica local: los récords se guardan en este navegador y no dan DANZPOINTS.
  */
-type Mode = 'casa' | 'reto'
+type Mode = 'carrera' | 'casa' | 'reto'
 type Hud = { score: number; hearts: number; sleep: number; horns: number; mult: number; items: number; total: number; keys: boolean; phase: Game['phase']; stage: number; loop: number; water: boolean; stars: number; bonus: number }
+/** Lose and he is off again: he is never here. */
+const AWAY = ['SE HA IDO A BALI', 'ESTABA EN TOKIO', 'SE VUELVE A LIMA', 'OTRO VUELO MENOS']
+/** How a career level ended: `stars` 0 is a loss. */
+type Outcome = { away: string; level: number; stars: number; score: number; record: boolean; hoodie: string | null }
 type Result = { score: number; loop: number; stage: number; record: boolean }
-const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', COVER = '/arcade/butano/portada-y-las-llaves-v1.webp', SCENE = '/arcade/butano/escenario-v1.webp'
+const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', CAREER_KEY = 'danz-butano-career-v1', HOODIE = 'danz-butano-hoodie-v1', COVER = '/arcade/butano/portada-y-las-llaves-v1.webp', SCENE = '/arcade/butano/escenario-v1.webp'
 const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Local practice: storage is optional. */ } }
 const today = () => daySeed(new Date())
@@ -31,8 +39,17 @@ function Pixels({ grid, off = false }: { grid: Grid; off?: boolean }) {
 }
 const Stars = ({ n }: { n: number }) => <span className="butano-stars" role="img" aria-label={`${n} de 3 estrellas`}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'is-on' : ''}>★</i>)}</span>
 
+const readMode = (): Mode => { const m = read<string>(MODE, 'carrera'); return m === 'reto' || m === 'casa' ? m : 'carrera' }
+const readCareer = (): Career => { const c = read<Partial<Career> | null>(CAREER_KEY, null), list = (v: unknown) => Array.isArray(v) ? CAREER.map((_, i) => Number(v[i]) || 0) : CAREER.map(() => 0); return { stars: list(c?.stars), best: list(c?.best) } }
+const finished = (c: Career) => c.stars.filter(n => n > 0).length
+
 export default function ButanoGame({ onBack }: { onBack: () => void }) {
-  const [mode, setModeState] = useState<Mode>(() => read<string>(MODE, 'casa') === 'reto' ? 'reto' : 'casa')
+  const [mode, setModeState] = useState<Mode>(readMode)
+  const [career, setCareer] = useState(readCareer)
+  const [pick, setPick] = useState(() => careerOpen(readCareer(), CAREER.length))
+  const [hoodie, setHoodie] = useState(() => read<string>(HOODIE, 'gris'))
+  const [run, setRun] = useState(0)
+  const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [records, setRecords] = useState<Records>(() => ({ ...emptyRecords(), ...read<Partial<Records>>(RECORDS, {}) }))
   const [music, setMusic] = useState(readMusic)
   const [tube, setTube] = useState(() => read<boolean>(TUBE, true))
@@ -46,19 +63,30 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
   const sim = useRef<Game | null>(null), keys = useRef({ ...NO_INPUT }), taps = useRef({ jump: false, horns: false }), pausedRef = useRef(false)
   const view = useRef<ReturnType<typeof createRenderer> | null>(null)
   const audio = useRef<ReturnType<typeof createAudio> | null>(null), done = useRef(0)
+  const outcomeRef = useRef(false)
+  useEffect(() => { outcomeRef.current = outcome !== null }, [outcome])
   const [dir, setDir] = useState('')
   const release = () => { keys.current = { ...NO_INPUT }; taps.current = { jump: false, horns: false }; setDir('') }
+  const chosen = HOODIES.find(h => h.id === hoodie && h.need <= finished(career)) ?? HOODIES[0]
   const pause = (on: boolean) => { pausedRef.current = on; setPaused(on); if (on) release() }
 
   useEffect(() => { const a = createAudio(); audio.current = a; return () => { a.close(); window.clearTimeout(done.current) } }, [])
   useEffect(() => { audio.current?.setMusic(music) }, [music])
   useEffect(() => { view.current?.setTube(tube); write(TUBE, tube) }, [tube])
 
+  /** Career: the level is written down at once; the card comes after the little party. */
+  const finish = (g: Game, stars: number) => {
+    const level = g.stage, before = readCareer(), next = stars ? recordCareer(before, level, stars, g.score, CAREER.length) : before
+    if (stars) { write(CAREER_KEY, next); setCareer(next); setPick(careerOpen(next, CAREER.length)) }
+    const won = HOODIES.find(h => h.need > finished(before) && h.need <= finished(next))
+    done.current = window.setTimeout(() => { pausedRef.current = true; release(); setOutcome({ away: AWAY[Math.floor(Math.random() * AWAY.length)], level, stars, score: g.score, record: stars > 0 && g.score > (before.best[level] ?? 0), hoodie: won?.name ?? null }) }, stars ? 1700 : 1500)
+  }
+
   useEffect(() => {
     const g = sim.current, box = stage.current, el = canvas.current
     if (!playing || !g || !box || !el) return
     const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches), day = mode === 'reto' ? today() : null
-    const screen = createRenderer(el, reduced, read<boolean>(TUBE, true)); view.current = screen
+    const screen = createRenderer(el, reduced, read<boolean>(TUBE, true), chosen.map); view.current = screen
     const fit = () => { const r = box.getBoundingClientRect(); screen.resize(r.width, r.height) }
     fit(); const watch = new ResizeObserver(fit); watch.observe(box)
     let frame = 0, last = performance.now(), clock = 0, acc = 0, hudAt = 0, last3 = { stars: 0, bonus: 0 }
@@ -74,12 +102,13 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
         taps.current = { jump: false, horns: false }
         step(g, input)
         for (const e of takeEvents(g)) {
-          screen.event(e, g, clock); audio.current?.event(e, g.loop)
+          screen.event(e, g, clock); audio.current?.event(e, heat(g))
           if (e.type === 'hit') { pulse('confirm'); setStatus(`Golpe. Te quedan ${Math.max(0, g.hearts)} corazones.`) }
-          else if (e.type === 'item') { pulse('tap'); setStatus(e.kind === 'llave' ? 'Llave conseguida.' : 'Objeto recuperado.') }
-          else if (e.type === 'unlock') setStatus('Tienes las cuatro llaves. La puerta está abierta.')
-          else if (e.type === 'clear') { last3 = { stars: e.stars, bonus: e.bonus }; pulse('confirm'); setStatus(`Pantalla superada con ${e.stars} estrellas.`) }
+          else if (e.type === 'item') { pulse('tap'); setStatus(e.kind === 'llave' ? 'Llave conseguida.' : e.kind === 'cable' && g.level.goal.needsKeys ? 'Cable enchufado.' : 'Objeto recuperado.') }
+          else if (e.type === 'unlock') setStatus(g.level.dark ? 'Vuelve la luz. La puerta está abierta.' : 'Tienes las cuatro llaves. La puerta está abierta.')
+          else if (e.type === 'clear') { last3 = { stars: e.stars, bonus: e.bonus }; pulse('confirm'); setStatus(`Pantalla superada con ${e.stars} estrellas.`); if (mode === 'carrera') finish(g, e.stars) }
           else if (e.type === 'level') setStatus(`Pantalla ${e.level.number}: ${e.level.name}. ${e.level.brief}.`)
+          else if (e.type === 'over' && mode === 'carrera') finish(g, 0)
           else if (e.type === 'over') {
             const before = { ...emptyRecords(), ...read<Partial<Records>>(RECORDS, {}) }, next = recordRun(before, g, day)
             write(RECORDS, next); setRecords(next)
@@ -102,17 +131,18 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
     const late = window.setTimeout(begin, 1200)
     void Promise.resolve(document.fonts?.load("8px 'Butano Pixel'")).catch(() => {}).then(begin)
     return () => { alive = false; window.clearTimeout(late); cancelAnimationFrame(frame); watch.disconnect(); view.current = null }
-  }, [playing, mode])
+  }, [playing, mode, run])
 
   useEffect(() => {
     if (!playing) return
-    const stop = () => { if (sim.current?.phase !== 'over') pause(true) }
+    const stop = () => { const phase = sim.current?.phase; if (phase !== 'over' && !(mode === 'carrera' && phase === 'clear')) pause(true) }
     const hide = () => { if (document.hidden) stop() }
     document.addEventListener('visibilitychange', hide); window.addEventListener('blur', stop); window.addEventListener('orientationchange', stop)
     const map: Record<string, 'left' | 'right' | 'up' | 'down'> = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down' }
     const jumpKeys = [' ', 'z', 'k'], hornKeys = ['x', 'l']
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
+      if (outcomeRef.current) return
       if (k === 'escape' || k === 'p') { e.preventDefault(); pause(!pausedRef.current); return }
       if (pausedRef.current) return
       if (map[k]) { e.preventDefault(); keys.current[map[k]] = true }
@@ -122,16 +152,19 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
     const up = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (map[k]) keys.current[map[k]] = false; if (jumpKeys.includes(k)) keys.current.jump = false }
     window.addEventListener('keydown', down); window.addEventListener('keyup', up)
     return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', stop); window.removeEventListener('orientationchange', stop); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
-  }, [playing])
+  }, [playing, mode])
 
-  const start = () => {
+  const start = (at = pick) => {
     window.clearTimeout(done.current)
-    sim.current = createGame(mode === 'reto' ? today() : (Math.random() * 2 ** 31) >>> 0, mode === 'reto' ? 0 : startAt)
-    release(); setResult(null); setHud(null); pausedRef.current = false; setPaused(false)
+    const seed = (Math.random() * 2 ** 31) >>> 0
+    sim.current = mode === 'carrera' ? createGame(seed, at, 0, CAREER) : createGame(mode === 'reto' ? today() : seed, mode === 'reto' ? 0 : startAt)
+    release(); setResult(null); setOutcome(null); setHud(null); pausedRef.current = false; setPaused(false); setRun(n => n + 1)
     const l = sim.current.level; setStatus(`Pantalla ${l.number}: ${l.name}. ${l.brief}.`)
     audio.current?.resume(); requestArcadeFullscreen(); setPlaying(true)
   }
-  const leave = () => { window.clearTimeout(done.current); setPlaying(false); pause(false); release() }
+  const leave = () => { window.clearTimeout(done.current); setPlaying(false); setOutcome(null); pause(false); release() }
+
+  useBackStep(playing, () => { if (paused || outcome) leave(); else pause(true) })
 
   const hold = (e: React.PointerEvent) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* Synthetic pointer. */ } audio.current?.resume() }
   const steer = (e: React.PointerEvent) => {
@@ -146,26 +179,33 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
 
   if (!playing) {
     const daily = records.daily?.day === today() ? records.daily.best : 0
+    const open = careerOpen(career, CAREER.length), stars = career.stars.reduce((a, b) => a + b, 0)
     const modes: LobbyMode[] = [
+      { id: 'carrera', name: 'CARRERA', note: 'Alguien del colectivo tiene tus llaves. Doce niveles, cada uno más bestia.', badge: '12 NIVELES', image: SCENE, stat: stars ? `${stars}/36 ★` : undefined },
       { id: 'casa', name: 'VOLVER A CASA', note: 'Fachada, patio y azotea. Al llegar, otra vuelta más rápida.', badge: '3 PANTALLAS', image: SCENE, stat: records.best ? num(records.best) : undefined },
       { id: 'reto', name: 'RETO DEL DÍA', note: 'El mismo reparto para todo el mundo hoy.', badge: 'CAMBIA A LAS 00:00', image: SCENE, stat: daily ? num(daily) : undefined },
     ]
-    return <ArcadeLobby title={GAME_TITLE} artTitle eyebrow="WiTzMi VUELVE A CASA" art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' ? 'reto' : 'casa'; setModeState(m); write(MODE, m) }}
-      summary={mode === 'reto' ? `Récord de hoy ${num(daily)}` : `Récord ${num(records.best)} · ${records.stars.reduce((a, b) => a + b, 0)}/9 estrellas`}
+    return <ArcadeLobby title={GAME_TITLE} artTitle art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' || id === 'casa' ? id : 'carrera'; setModeState(m); write(MODE, m) }}
+      summary={mode === 'carrera' ? `Nivel ${pick + 1} · ${CAREER[pick].name}` : mode === 'reto' ? `Récord de hoy ${num(daily)}` : `Récord ${num(records.best)} · ${records.stars.reduce((a, b) => a + b, 0)}/9 estrellas`}
       event={result ? <p className="butano-result" role="status">{result.record ? 'NUEVO RÉCORD · ' : 'WiTzMi · '}{num(result.score)} PUNTOS · VUELTA {result.loop + 1}, PANTALLA {result.stage}</p> : undefined}
-      onBack={onBack} action={{ label: result ? 'OTRA VEZ' : 'A CASA', hint: 'Práctica local, sin DANZPOINTS', onClick: start }}
+      onBack={onBack} action={{ label: mode === 'carrera' ? `JUGAR NIVEL ${pick + 1}` : 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => start() }}
       settings={<div className="butano-settings">
-        <div className="butano-pick" role="group" aria-label="Empezar en">{ROUTE.map((l, i) => <button key={l.id} type="button" aria-pressed={startAt === i && mode !== 'reto'} disabled={mode === 'reto'} onClick={() => setStartAt(i)}><b>{l.number}</b><span>{l.name}</span><Stars n={records.stars[i] ?? 0}/></button>)}</div>
+        {mode === 'carrera' ? <>
+          {PLACES.map(place => <div key={place.name} className="butano-place" role="group" aria-label={place.name}><h4>{place.name}</h4><div className="butano-pick">{CAREER.slice(place.from, place.from + 3).map((l, n) => { const i = place.from + n, locked = i > open; return <button key={l.id} type="button" data-level={l.number} aria-pressed={pick === i} disabled={locked} aria-label={locked ? `Nivel ${l.number}, cerrado` : `Nivel ${l.number}, ${l.name}, ${career.stars[i]} de 3 estrellas`} onClick={() => setPick(i)}><b>{l.number}</b><span>{locked ? '¿?' : l.name}</span><Stars n={career.stars[i]}/></button> })}</div></div>)}
+          <div className="butano-place" role="group" aria-label="Sudadera"><h4>SUDADERA</h4><div className="butano-hoodies">{HOODIES.map(h => { const locked = h.need > finished(career); return <button key={h.id} type="button" aria-pressed={chosen.id === h.id} disabled={locked} aria-label={locked ? `Sudadera ${h.name}: pasa ${h.need} niveles` : `Sudadera ${h.name}`} onClick={() => { setHoodie(h.id); write(HOODIE, h.id) }}><i style={{ background: PALETTE[h.map.g ?? 'g'] }}/><span>{locked ? `NIVEL ${h.need}` : h.name}</span></button> })}</div></div>
+        </> : <div className="butano-pick" role="group" aria-label="Empezar en">{ROUTE.map((l, i) => <button key={l.id} type="button" aria-pressed={startAt === i && mode !== 'reto'} disabled={mode === 'reto'} onClick={() => setStartAt(i)}><b>{l.number}</b><span>{l.name}</span><Stars n={records.stars[i] ?? 0}/></button>)}</div>}
         <label><input type="checkbox" checked={music} onChange={e => setMusic(e.target.checked)}/> Música (los lanzamientos caen a compás)</label>
         <label><input type="checkbox" checked={tube} onChange={e => setTube(e.target.checked)}/> Efecto tele antigua</label>
       </div>}
       help={<>
         <h2>SUBE. SALTA. NO TE DUERMAS.</h2>
         <p>WiTzMi vuelve a casa a las siete, sin llaves, y el butanero reparte a lo bruto.</p>
+        <p><b>CARRERA</b>: doce niveles por el barrio, el estudio, el club y la azotea. Cada colega te manda al siguiente. Cada tres niveles ganas una sudadera. Y Bau está en todas partes: búscalo.</p>
         <p><b>Cruceta</b> para andar y subir escaleras. <b>SALTAR</b>: mantén pulsado para llegar más alto. En una escalera, saltar te suelta.</p>
         <p><b>Las bombonas</b> ruedan hasta la calle. Si una silba y parpadea, va a bajar por la próxima escalera.</p>
         <p><b>Toldos y colchones</b> te lanzan al piso de arriba, pero acaban rotos.</p>
         <p><b>La vecina</b> tira la zapatilla al círculo: no te quedes dentro. <b>A las palomas</b> se les puede saltar encima; <b>al gato</b>, no.</p>
+        <p><b>Las cintas</b> te arrastran, <b>lo fregado</b> resbala y <b>los láseres</b> parpadean antes de encenderse.</p>
         <p><b>La fuente</b> te da {TUNING.water.toLocaleString('es-ES')} segundos de agua fresca: corres más y nada te para. También quita sueño.</p>
         <p><b>CUERNOS</b> se carga saltando cosas y barre todo lo que tengas cerca.</p>
         <p>Tres estrellas por pantalla: llegar, recuperar todos los objetos y que no te den.</p>
@@ -173,25 +213,25 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
       </>}/>
   }
 
-  const level = ROUTE[hud?.stage ?? sim.current?.stage ?? 0], ready = (hud?.horns ?? 0) >= TUNING.hornsNeed, sleep = hud?.sleep ?? 1
+  const route = mode === 'carrera' ? CAREER : ROUTE, level = route[hud?.stage ?? sim.current?.stage ?? 0], topScore = mode === 'carrera' ? career.best[level.number - 1] : mode === 'reto' ? records.daily?.day === today() ? records.daily.best : 0 : records.best, ended = outcome && CAREER[outcome.level], unit = mode === 'carrera' ? 'NIVEL' : 'PANTALLA', ready = (hud?.horns ?? 0) >= TUNING.hornsNeed, sleep = hud?.sleep ?? 1
   return <section className="butano-game" aria-label={`Pantalla ${level.number}, ${level.name}`} data-phase={hud?.phase ?? 'intro'} data-stage={hud?.stage ?? 0} data-score={hud?.score ?? 0} data-hearts={hud?.hearts ?? TUNING.hearts}>
     <header className="butano-top">
       <button type="button" onClick={leave} aria-label="Salir al menú del juego"><i className="butano-arrow is-left"/></button>
       <div className="butano-score"><small>WiTzMi</small><b>{digits(hud?.score ?? 0)}</b></div>
-      <div className="butano-score is-top"><small>MEJOR</small><b>{digits(Math.max(hud?.score ?? 0, mode === 'reto' ? records.daily?.day === today() ? records.daily.best : 0 : records.best))}</b></div>
+      <div className="butano-score is-top"><small>MEJOR</small><b>{digits(Math.max(hud?.score ?? 0, topScore))}</b></div>
       <button type="button" onClick={() => pause(!paused)} aria-label={paused ? 'Seguir' : 'Pausa'}>{paused ? <i className="butano-arrow is-right"/> : <i className="butano-bars"/>}</button>
     </header>
     <div className="butano-hud">
       <span className="butano-hearts" role="img" aria-label={`${hud?.hearts ?? 3} corazones`}>{[0, 1, 2].map(i => <Pixels key={i} grid={HEART} off={i >= (hud?.hearts ?? 3)}/>)}</span>
       <span className={`butano-sleep${sleep < 0.28 ? ' is-low' : ''}`} role="img" aria-label={`Energía ${Math.round(sleep * 100)} %`}><small>SUEÑO</small><i>{Array.from({ length: 10 }, (_, i) => <b key={i} className={sleep * 10 > i ? 'is-on' : ''}/>)}</i></span>
-      <span className="butano-items"><small>{hud?.keys ? 'LLAVES' : 'COSAS'}</small> <b>{hud?.items ?? 0}/{hud?.total ?? level.items.length}</b></span>
+      <span className="butano-items"><small>{hud?.keys ? level.dark ? 'CABLES' : 'LLAVES' : 'COSAS'}</small> <b>{hud?.items ?? 0}/{hud?.total ?? level.items.length}</b></span>
       {(hud?.mult ?? 1) > 1 && <em className="butano-mult">×{hud?.mult}</em>}
     </div>
     <p className="butano-sr" role="status" aria-live="polite">{status}</p>
     <div className="butano-stage" ref={stage}>
       <canvas ref={canvas} className="butano-canvas" role="img" aria-label={`${level.name}: pisos, escaleras y quien te lanza cosas desde arriba`}/>
-      {(hud?.phase ?? 'intro') === 'intro' && <div className="butano-card is-intro" key={`i${hud?.stage}-${hud?.loop}`} aria-hidden="true"><small>PANTALLA {level.number}{(hud?.loop ?? 0) > 0 && ` · VUELTA ${(hud?.loop ?? 0) + 1}`}</small><strong>{level.name}</strong><span>{level.brief}</span></div>}
-      {hud?.phase === 'clear' && <div className="butano-card" aria-hidden="true"><small>{hud.stage === ROUTE.length - 1 ? 'WiTzMi, POR FIN' : 'SUBE, WiTzMi'}</small><strong>{hud.stage === ROUTE.length - 1 ? '¡EN CASA!' : '¡BIEN!'}</strong><Stars n={hud.stars}/><span>+{num(hud.bonus)}</span></div>}
+      {(hud?.phase ?? 'intro') === 'intro' && <div className="butano-card is-intro" key={`i${hud?.stage}-${hud?.loop}`} aria-hidden="true"><small>{unit} {level.number}{(hud?.loop ?? 0) > 0 && ` · VUELTA ${(hud?.loop ?? 0) + 1}`}</small><strong>{level.name}</strong><span>{level.brief}</span></div>}
+      {hud?.phase === 'clear' && mode !== 'carrera' && <div className="butano-card" aria-hidden="true"><small>{hud.stage === ROUTE.length - 1 ? 'WiTzMi, POR FIN' : 'SUBE, WiTzMi'}</small><strong>{hud.stage === ROUTE.length - 1 ? '¡EN CASA!' : '¡BIEN!'}</strong><Stars n={hud.stars}/><span>+{num(hud.bonus)}</span></div>}
       {hud?.phase === 'over' && <div className="butano-card is-over" aria-hidden="true"><small>HOY, AL PORTAL</small><strong>FIN</strong><span>{digits(hud.score)}</span></div>}
     </div>
     <div className="butano-controls">
@@ -204,11 +244,25 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
       </div>
     </div>
     {paused && <div className="butano-overlay" role="dialog" aria-modal="true" aria-label="Pausa"><div>
-      <small>PANTALLA {level.number} · {level.name}</small><h1>EN PAUSA</h1>
+      <small>{unit} {level.number} · {level.name}</small><h1>EN PAUSA</h1>
       <button type="button" className="is-main" autoFocus onClick={() => { audio.current?.resume(); pause(false) }}>SEGUIR SUBIENDO</button>
       <label><input type="checkbox" checked={music} onChange={e => setMusic(e.target.checked)}/> Música</label>
       <label><input type="checkbox" checked={tube} onChange={e => setTube(e.target.checked)}/> Efecto tele antigua</label>
-      <button type="button" onClick={leave}>SALIR</button>
+      <button type="button" onClick={leave}>SALIR AL MENÚ</button>
+    </div></div>}
+    {outcome && ended && <div className="butano-overlay" role="dialog" aria-modal="true" aria-label={outcome.stars ? 'Nivel superado' : 'Nivel perdido'}><div className="butano-outcome">
+      {outcome.stars ? <>
+        <small>NIVEL {ended.number} · {num(outcome.score)}{outcome.record && ' · MARCA NUEVA'}</small><Stars n={outcome.stars}/>{outcome.stars === 3 && <p className="butano-fiera">¡FIERA!</p>}
+        <div className="butano-talk"><Pixels grid={CREW[ended.friend.id]}/><p><b>{FRIENDS[ended.friend.id]}</b>{ended.line}</p></div>
+        {outcome.hoodie && <p className="butano-prize">SUDADERA NUEVA: {outcome.hoodie}</p>}
+        {outcome.level < CAREER.length - 1 ? <button type="button" className="is-main" autoFocus onClick={() => start(outcome.level + 1)}>NIVEL {outcome.level + 2}</button>
+          : <><h1>¡EN CASA!</h1><div className="butano-crew" aria-hidden="true">{CAREER.slice(0, -1).map(l => <Pixels key={l.id} grid={CREW[l.friend.id]}/>)}</div><p className="butano-sr">Todo el colectivo sale a despedirte.</p></>}
+        <button type="button" onClick={() => start(outcome.level)}>{outcome.stars < 3 ? 'A POR LAS 3 ESTRELLAS' : 'REPETIR'}</button>
+      </> : <>
+        <small>NIVEL {ended.number} · {ended.name}</small><h1>{outcome.away}</h1><p>WiTzMi nunca está, pero vuelve siempre. {FRIENDS[ended.friend.id]} te espera arriba.</p>
+        <button type="button" className="is-main" autoFocus onClick={() => start(outcome.level)}>OTRA VEZ</button>
+      </>}
+      <button type="button" onClick={leave}>MAPA</button>
     </div></div>}
   </section>
 }

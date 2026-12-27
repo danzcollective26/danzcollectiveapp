@@ -1,3 +1,4 @@
+import { useBackStep } from './backStep'
 import GameSurface from './GameSurface'
 import DestructionHub from './destruction/DestructionHub'
 import { lazy, Suspense } from 'react'
@@ -76,8 +77,8 @@ function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: bool
   const color = (dir: SwipeDirection) => ({ left: '#e39a2e', down: '#b5482f', up: '#efe2c0', right: '#8c9a3a' } as const)[dir]
   return <g className="gn-scratch gn-pad" data-turns={scratch.turns} data-pattern={scratch.pattern} data-target={target} data-dir={step.dir} data-live={live}>
     <g transform="translate(320 100)">
-      <text y="7" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="22" fontWeight="900" letterSpacing="2">{pattern.name} · {scratch.turns + 1}/{pattern.steps.length}</text>
-      {warmup && <g transform="translate(0 30)"><rect x="-118" y="-13" width="236" height="26" rx="13" fill="#5a2a10" stroke="#c89a4a" strokeWidth="3"/><text y="5" textAnchor="middle" fill="#ffd27a" fontSize="13" fontWeight="900" letterSpacing="1.5">CALENTAMIENTO · SIN PERDER VIDAS</text></g>}
+      <text y="7" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="8" paintOrder="stroke" fontSize="30" fontWeight="900" letterSpacing="1">{pattern.name} · {scratch.turns + 1}/{pattern.steps.length}</text>
+      {warmup && <g transform="translate(0 33)"><rect x="-190" y="-16" width="380" height="32" rx="16" fill="#2a1206" stroke="#ffd27a" strokeWidth="3"/><text y="7" textAnchor="middle" fill="#ffe3a6" fontSize="20" fontWeight="900" letterSpacing=".5">CALENTAMIENTO · SIN PERDER VIDAS</text></g>}
     </g>
     {/* receptor row: carved markers that breathe with the beat */}
     {SWIPE_DIRECTIONS.map(dir => <g key={dir} className="gn-receptor" transform={`translate(${SWIPE_COLUMNS[dir]} ${SWIPE_RECEPTOR_Y}) scale(${1 + beatPulse * .06})`}>
@@ -106,10 +107,10 @@ function DancePad({ game, calm, solid = false }: { game: GrooveState; calm: bool
     {/* reading at the bottom while learning (warm-up phrases); afterwards the lanes stay clear and the lit marker says when */}
     {warmup && <g transform="translate(320 600)">
       <text y="-8" textAnchor="middle" fill={live ? '#ffd23f' : '#fff3dc'} stroke="#2a1206" strokeWidth="7" paintOrder="stroke" fontSize={live ? 34 : 24} fontWeight="900">{live ? `¡AHORA! ${SWIPE_ARROWS[step.dir]}` : left > 0 ? 'ESPERA A LA MARCA' : 'TARDE'}</text>
-      <text y="22" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="5" paintOrder="stroke" fontSize="18" fontWeight="900" letterSpacing="2">DESLIZA {SWIPE_NAMES[step.dir]}</text>
+      <text y="24" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="22" fontWeight="900" letterSpacing="1">DESLIZA {SWIPE_NAMES[step.dir]}</text>
     </g>}
-    {game.judgement && <text x="320" y={SWIPE_RECEPTOR_Y + 82} textAnchor="middle" fill={judgementColor} stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="26" fontWeight="900">{game.judgement}</text>}
-    {warmup && <text x="320" y="652" textAnchor="middle" fill="#e0bf92" stroke="#2a1206" strokeWidth="4" paintOrder="stroke" fontSize="13" fontWeight="800" letterSpacing="1.5">SIGUIENTE: {SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)].name}</text>}
+    {game.judgement && <text x="320" y={SWIPE_RECEPTOR_Y + 82} textAnchor="middle" fill={judgementColor} stroke="#2a1206" strokeWidth="8" paintOrder="stroke" fontSize="34" fontWeight="900">{game.judgement}</text>}
+    {warmup && <text x="320" y="658" textAnchor="middle" fill="#fff3dc" stroke="#2a1206" strokeWidth="6" paintOrder="stroke" fontSize="20" fontWeight="800" letterSpacing=".5">SIGUIENTE: {SCRATCH_PATTERNS[nextScratchPattern(game, scratch.until, 1)].name}</text>}
   </g>
 }
 /** Final score counts up from 0 (instant with reduced motion). */
@@ -246,6 +247,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   // A new audio calibration applies to the next phrase; never while a phrase is being judged.
   useEffect(() => { if (current.current.latency !== preferences.latency && !current.current.scratch) commit({ ...current.current, latency: preferences.latency }) }, [preferences.latency])
   useEffect(() => { if (optionsOpen) options.current?.querySelector<HTMLButtonElement>('button')?.focus() }, [optionsOpen])
+  useBackStep(running, pause)
   const closeOptions = () => { setOptionsOpen(false); optionsButton.current?.focus() }
 
   function commit(next: GrooveState) {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useBackStep } from '../backStep.ts'
 import { BuildingAudio } from '../edificio/audio.ts'
 import { Board, Coin, Sleeve, type Tab } from './Board.tsx'
 import { drawBubbles, type Note } from './bubbles.ts'
@@ -130,6 +131,10 @@ export default function Local({ onExit }: { onExit: () => void }) {
   const doNight = (id: NightId) => { if (!startNight(game.current, id)) return; const n = NIGHTS.find(n => n.id === id)!; setPanel(null); setOpen(null); audio.current?.riser(); announce(n.name, n.line); refresh() }
   const doMove = (id: DecorId) => { if (holdDecor(game.current, id)) { setPanel(null); refresh() } }
   const doPut = () => { if (putDecor(game.current)) { bought(null); scene.current?.party(undefined, 20) } }
+  /* The phone's Back and Escape undo one step at a time: what is carried, the page of the panel, the panel. */
+  const stepBack = () => { if (hud.holding) { holdDecor(game.current, null); refresh() } else if (panel === 'reset' || panel === 'look') setPanel('me'); else if (panel) setPanel(null); else if (side !== 'main') setSide('main'); else setOpen(null) }
+  const inside = !!hud.holding || panel !== null || open !== null; useBackStep(inside, stepBack)
+  useEffect(() => { if (!inside) return; const key = (e: KeyboardEvent) => { if (e.key === 'Escape') stepBack() }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key) })
   const doSwap = (i: number, k: number) => { if (!swapStaff(game.current, i, k)) return; bought(i); scene.current?.cheer(k); setSide('main') }
   const doReset = () => { game.current = createLocal(1 + Math.floor(Math.random() * 1e6)); save(game.current); setPanel(null); setOpen(null); refresh() }
   const toggleSound = () => { const a = audio.current; if (!a) return; if (a.on) a.stop(); else a.start(); setSound(a.on) }

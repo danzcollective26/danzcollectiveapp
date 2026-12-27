@@ -1778,6 +1778,10 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Pruebas del 25/12:** `npm run build` y `npm test` 524/524 (2 nuevas para los sprites). Playwright `butano` 16/16 en 8 tamaños (320×568 a 1280×900, vertical y horizontal); `test-lab`, `arcade-library` y `pinball` correctos. Dos dedos a la vez comprobados con eventos táctiles emulados. Con CPU ×4, mediana 16,7 ms por fotograma, igual o mejor que DANZ PINBALL. Nivel de sonido medido por software, sin saturación. **Sin teléfono físico, FPS reales ni escucha en un dispositivo.**
 - **Entrada en la biblioteca (25/12):** «Metelo pero no la portada ni el nombre, eso lo decidiremos ahora». El juego entra en la biblioteca y en `main` con ficha sin portada (`src/arcade/butano/title.ts`). El menú usa de fondo el decorado vacío del propio juego (`escenario-v1.webp`), que no es una portada. La portada en píxel sale de `public/`: queda en el commit `07ee0f7`. Dirección `?seccion=arcade&juego=witzmi`; `juego=butano` sigue abriendo. BUTANO queda solo como nombre interno del código.
 - **Nombre (25/12):** el propietario elige «¿Y LAS LLAVES?» y aprueba la portada nueva (`portada-y-las-llaves-v1.webp`), puesta en la biblioteca, el menú y `/test`.
+- **Carrera y bromas (BU02, 27/12):** «Me flipa, metamos más bromas del colectivo y un modo carrera, es decir, niveles que vayan subiendo». Modo CARRERA (`career.ts`): 12 niveles en cuatro sitios (barrio, estudio, club y azotea), cada uno más rápido que el anterior, que se abren uno detrás de otro con tres estrellas. Trucos nuevos: cintas que arrastran, suelo fregado, láseres con aviso, apagón con cables y una paloma jefa. Cada colega (`crew.ts`) espera en la puerta y manda al siguiente, con las bromas y los aspectos que ya usan TEKNO K.O. e Idle Studio; Chicharro y Mike hacen de jefes. Cinco sudaderas de premio. Progreso solo en este navegador (`danz-butano-career-v1`), sin DANZPOINTS. VOLVER A CASA y RETO DEL DÍA conservan motor, récords y reparto; solo ganan carteles.
+- **Cómo es cada uno (BU02, 27/12):** el propietario cuenta el carácter de cada colega y las bromas pasan a salir de ahí: Chicharro no sonríe ni al lanzar vinilos, Roncero es hippie (dibujo nuevo), Bau lleva whisky a palo seco y está escondido en todos los niveles menos el suyo, Cosa trabaja con copa, Tomy es el productor estrella (gafas, cascos y chaqueta de oro, y keytar), León celebra lo imposible, Mono muerde, Alpi cobra 500 «por ser tú» y WiTzMi viene siempre de otro país. No cambia la dificultad.
+- **Un mapa por persona (BU02, 27/12):** «Los mapas se sienten muy parecidos con un fondo diferente». Cada nivel se rehace alrededor de quien espera arriba, con su cara de mural y una dinámica propia: toboganes del revés (Mike), pantalones que rebotan (Juanfran), casi sin gravedad (Roncero), bobinas que giran y cámara que cobra 500 (Alpi), escalones que se imprimen y se derriten (Jokano), lenguas cuesta arriba (Taro), bocas que muerden (Mono), puertas de color a oscuras (León), ecualizador (Tomy), tablas sueltas y gancho de grúa (Bau), azotea que se balancea (Cosa) y un final con cuatro trucos (la paloma). Motor: `chute`, `doors`, `float`, `sway` y tipos de `Mover` y `Beam`. Un piloto automático termina los doce. Sin probar en móvil físico.
+- **Pruebas del 27/12:** un piloto automático termina los 12 niveles (al menos 53 de 60 partidas en el más difícil). **Sin teléfono físico, FPS reales ni escucha.** Falta el visto bueno del propietario a las caricaturas, los textos y la dificultad.
 - **Pendiente de decidir:** dificultad tras jugarlo en un teléfono.
 
 ## Bolos de DANZ Studio en Noches (25/12/2026)
@@ -1807,3 +1811,39 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Pendiente de decidir por el propietario:** si EL LOCAL sustituye a EL EDIFICIO y al actual. Hasta entonces no entra en la biblioteca y no tiene portada.
 - **Sin comprobar:** fluidez y tacto en un teléfono real, escucha del sonido y dificultad con jugadores de verdad.
 - **Siguiente acción:** que lo juegue en su móvil unos minutos.
+
+## Sugerencias de la revisión de juegos (27/12/2026)
+
+- **Petición:** «Ejecutemos las sugerencias», sobre el informe de juegos del 24/12.
+- **Estado:** implementado; pendiente de prueba en móvil físico y de aprobación para publicar.
+
+| Juego | Antes | Ahora |
+| --- | --- | --- |
+| SEIS | Difícil jugaba casi igual que normal; mesas sin fin | Fácil deja escapar alguna carta; difícil simula la mesa sin ver cartas ocultas y empieza con una carta menos; aviso a las 5:55 y cierre a las 6:00 por puntos. Solo en práctica: la partida puntuada y la diaria no cambian |
+| MIKE&MONEY | Cada partida empezaba de cero | EL FONDO DE MIKE: el dinero se guarda y compra cinco mejoras; seis fusiones de arma; rareza en las cartas de mejora |
+| DROP DEFENSE | Se montaba a ciegas con un toque | El primer toque enseña el alcance y el segundo monta; cañón y láser eligen a quién apuntan; LÁSER DE PISTA (2 ★) y TAQUILLA (5 ★) |
+| PINBALL | Sin nada que cambie con el tiempo | Reto de la semana por mesa, igual para todos, cambia el lunes en hora de Madrid |
+| GROOVE NINJA | 7 frases de Scratch y rótulos de 8 px | 14 frases, seis en la segunda fase; rótulos grandes y con contraste |
+| IDLE STUDIO (hotel) | Objetivo cortado a una línea, sala oscura, aviso pequeño | Objetivo entero, sala más clara y cercana, cartel con confeti al abrir un espacio |
+
+- **Riesgos:** montar en DROP DEFENSE pide ahora dos toques. El equilibrio se ha medido con jugadores simulados, no con personas.
+- **Fuera a propósito:** ¡AL BEAT! con temas reales (el tempo es aproximado y no se ha podido medir el máster) y visitar estudios de otros (necesita servidor).
+- **Sin comprobar:** teléfono físico, FPS reales y sonido de oído.
+- **Vuelta atrás:** revertir el PR. Lo guardado en el navegador usa claves nuevas y se ignora: `danz-mike-money-fondo-v1` y `danz-pinball-semana-v1`.
+
+## SEIS más claro al abrirlo (27/12/2026)
+
+- **Petición:** «En 6 no tengo claro cuando lo abres, no es intuitivo, preséntalo a un experto en lo necesario para ver qué mejorar o cambiar».
+- **Qué fallaba:** la portada no decía el objetivo; la primera mano era al azar y podía abrir con un comodín complicado; Yeppo hablaba en dos sitios a la vez; el aviso de turno era genérico; ¡SEIS! y ME LO CALLO pesaban igual; y la guía se perdía si salías de la primera partida.
+- **Ahora:** meta en la portada; primera partida corta y preparada (cinco cartas) que enseña color, número, especial y el grito, con una sola carta encendida en las tres primeras ideas; el aviso dice qué vale («color ROSA, otro 3 o una especial»); la ficha de la carta dice por qué encaja; botones principales en lima; SEIS se abre en la guía hasta que se termina, se elige otro modo o se gana una partida.
+- **Sin tocar:** las reglas, la partida con premio, el reto del día y el reparto normal.
+- **Límite:** revisión hecha por Claude con criterio de experto, no por una persona. Falta probarlo en móvil físico.
+
+## Entrada y salida iguales en todos los juegos (27/12/2026)
+
+- **Petición:** «Los menú de entrada al juego son raros. En general, para elegir modos, para salir atrás, etc».
+- **Qué fallaba:** los modos estaban escondidos detrás de CAMBIAR; volver era una flecha sin texto; el botón de jugar cambiaba de nombre en cada juego; SALIR unas veces iba al menú y otras a la biblioteca; y el atrás del móvil sacaba del juego en plena partida.
+- **Ahora:** «← Juegos» arriba; modos a la vista y, si uno está cerrado, dice cómo se abre; ajustes en su propio panel con LISTO; un solo botón, JUGAR AHORA. SALIR en una partida lleva al menú de ese juego. El atrás del móvil va paso a paso: cierra el panel, pausa, menú, biblioteca (`src/arcade/backStep.ts`).
+- **Corregido:** en esta rama, sin publicar, DANZ Idle Studio no abría desde el cambio del objetivo; ahora hay una prueba que lo abre.
+- **Sin tocar:** portadas, reglas, récords, controles y direcciones de cada juego. Los juegos de otras ramas (LA MALETA, OPERACIÓN BAFLE, EL LOCAL, HOTEL DANZ) lo aplican en su PR.
+- **Límite:** el atrás se ha probado con el historial del navegador, no con un teléfono Android real. En Idle Studio el atrás funciona como antes.
