@@ -387,3 +387,11 @@ Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escen
 ## OPERACIÓN BAFLE — correr y disparar estilo recreativa (OB01), 27/12
 
 Prueba jugable de dos misiones (la calle y el metro), en 3D o en píxel, con furgo y jefe. Código en `src/arcade/bafle/`. Se podrá jugar también desde la recreativa de HOTEL DANZ. Pendiente de probar en móvil y de aprobación. Ver `docs/OPERACION_BAFLE.md`.
+
+## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12
+
+Idle Studio rehecho desde cero en `src/arcade/edificio/`: un edificio 3D que crece planta a planta. Partida propia; se abre desde `/test` y `?seccion=arcade&juego=idle-edificio`. No entra en la biblioteca: el propietario eligió EL LOCAL. Detalle en `docs/DANZ_IDLE_STUDIO.md`.
+
+## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12
+
+Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, puestos y personas que se mejoran; parado no se gana nada. Se abre desde `/test` y `?seccion=arcade&juego=idle-local`. Mecánica aprobada por el propietario el 27/12; ese día se le dio estética propia (cartel a tres tintas) y mucho más contenido: 12 salas, sucesos, encargos, discos, decoración, premios y gira. Después aprobó cinco mejoras, ya hechas: un gesto por sala, equipo con habilidades, noches especiales, ropa y pintura a tu gusto, y seis ciudades con regla propia. El propietario decidió el 27/12 que EL LOCAL sustituye al Idle Studio de píxel en la biblioteca; el antiguo sigue en `?seccion=arcade&juego=idle-studio` con sus partidas. Falta su orden de publicar. La sala común estilo Habbo va aparte. Detalle en `docs/DANZ_IDLE_STUDIO.md`.

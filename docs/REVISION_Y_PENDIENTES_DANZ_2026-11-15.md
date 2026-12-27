@@ -1811,6 +1811,26 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 **27/12, tercera prueba:** descarta los tres estilos de pocas tintas (se entiende peor el fondo, todo parece lo mismo) y prefiere el 3D a color. Hecho: color de vuelta, seis tramos con paleta y locales propios, y amanecer según se avanza. Pendiente de su visto bueno.
 
+## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
+
+- **Petición:** «Que opus 5.6 revise iddle studio, haga uno de cero y me lo enseñe a ver si es mejor. A nivel gráfico sobre todo».
+- **Estado:** implementado en rama, sin fusionar. **Prioridad:** media.
+- **Revisión del actual:** el píxel está trabajado, pero en el móvil las nueve salas quedan pequeñas y oscuras, los paneles tapan la sala y crecer apenas se nota desde lejos.
+- **Cambio:** juego nuevo en 3D (`src/arcade/edificio/`) con economía y partida propias. El actual no se toca.
+- **Decidido (27/12):** el que sustituye al actual es EL LOCAL. EL EDIFICIO queda fuera de la biblioteca.
+- **Sin comprobar:** fluidez en un teléfono real y escucha del sonido.
+
+## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12/2026
+
+- **Petición:** «el juego se siente como si no tuvieras que hacer absolutamente nada (…) funcionaría bien si fuera al estilo de los juegos de hotel típicos, donde vas mejorando estaciones, vas mejorando personas que trabajan en las estaciones».
+- **Estado:** implementado en rama, sin fusionar. **Prioridad:** alta.
+- **Segunda petición (27/12, tras jugarlo):** «Esto mola, es la idea. Menos copia de esos juegos a nivel gráfico pero mola mucho la idea» y «Métele mucho más contenido». Hecho: estética de cartel impreso, 4 salas más, sucesos, encargos, discos, decoración, premios y gira.
+- **Tercera petición (27/12, sobre cinco propuestas):** «Sí, empieza con el 1 y haz todas». Hecho: gestos por sala, equipo con habilidades, seis noches especiales, ropa/pintura/decoración a tu gusto y ciudades distintas. Los textos de habilidades y noches son propuesta, sin aprobar.
+- **Cambio:** juego nuevo en una sola planta con personaje propio (`src/arcade/hotel/`). El código del Idle Studio de píxel no cambia.
+- **Decidido por el propietario (27/12):** «El Local lo sustituye». Ocupa su entrada en la biblioteca; el antiguo sigue abriéndose con `?juego=idle-studio` y conserva sus partidas. Portada elegida el 27/12: «La noche».
+- **Sin comprobar:** fluidez y tacto en un teléfono real, escucha del sonido y dificultad con jugadores de verdad.
+- **Siguiente acción:** su orden de publicar (fusionar el PR 183).
+
 ## Arreglos de juegos, retos de hoy y prueba de LA MALETA (27/12/2026, rama `claude/project-thread-rapzh9`, sin fusionar)
 
 El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».

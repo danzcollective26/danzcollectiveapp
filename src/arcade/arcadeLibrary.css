@@ -22,7 +22,7 @@
 .arcade-library .arcade-choice-copy>span{display:block;font-size:14px;line-height:1.35;color:#a5a49e}
 .arcade-thumb{flex:none;display:grid;place-items:center;width:54px;height:72px;overflow:hidden;border-radius:5px}
 .arcade-library .arcade-thumb img{width:100%;height:100%}
-.arcade-library .arcade-choice-mike .arcade-thumb img,.arcade-library .arcade-choice-idle .arcade-thumb img{object-fit:cover;object-position:center 45%}
+.arcade-library .arcade-choice-mike .arcade-thumb img{object-fit:cover;object-position:center 45%}
 .arcade-clash-art{position:relative;display:block;width:100%;height:100%;overflow:hidden;background:#2b1a44}
 .arcade-library .arcade-clash-art img{position:absolute;bottom:0;width:66%;height:auto}
 .arcade-library .arcade-clash-art img:first-child{left:-9%}

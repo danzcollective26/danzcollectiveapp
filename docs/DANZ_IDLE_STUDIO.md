@@ -3,7 +3,8 @@
 El juego ya está en este repositorio. No es una tarjeta vacía.
 
 - Código: `src/arcade/idle` (economía) y `src/arcade/idle/studio` (gráficos nuevos)
-- Entrada en la app: ARCADANZ, botón DANZ IDLE STUDIO, o `?seccion=arcade&juego=idle-studio`
+- **Sustituido en la biblioteca por EL LOCAL** (decisión del propietario, 27/12/2026; ver más abajo). Sigue abriéndose con
+  `?seccion=arcade&juego=idle-studio` y conserva las partidas guardadas.
 - Identificador: `idle-studio`
 - Los avisos de progreso llevan `claim: false`. Este juego no concede DANZPOINTS.
 
@@ -237,3 +238,77 @@ Lista del experto para pasar de 7,5 a 8,5–9, toda aplicada:
 - Nota del experto tras estos ajustes: **8,5/10**. Para el 9+ pide medir fps en móviles reales y pruebas con 5 jugadores.
 - Bocadillos de Taro sin asteriscos.
 - Rendimiento (Chromium sin GPU, 360×640 a 2×): el trabajo de dibujo en JS es ~1,3 ms por fotograma; los ~49 fps vienen del rasterizado por software del contenedor. Falta medirlo en un móvil real.
+
+## EL EDIFICIO: Idle Studio desde cero (26/12/2026, en prueba)
+
+Prueba anterior a EL LOCAL. No comparte código, economía ni partida con el hotel isométrico.
+
+- Código: `src/arcade/edificio`. Entrada: `?seccion=arcade&juego=idle-edificio` y `/test`. No sale en
+  la biblioteca.
+- Partida propia: `danz-idle-edificio-v1`. Sin DANZPOINTS ni servidor. Los Loops no tienen valor real.
+- **Idea:** un edificio abierto por delante, en 3D, que crece planta a planta: Envíos, Música, Moda,
+  Vídeo, Los Primos, Sello y Azotea. En el móvil cada sala ocupa todo el ancho.
+- **Economía** (`engine.ts`, `floors.ts`): cada planta deja cajas junto al montacargas, el montacargas
+  las baja y la furgoneta paga. Si el montacargas se queda corto hay que mejorar Envíos. Tocar una sala
+  adelanta trabajo y sube el hype; al 100 % se suelta el DROP (×4 durante 14 s). Pasa un disco de oro
+  que se puede cazar. Fuera se gana la mitad, hasta 8 h. Niveles 10, 25 y 50: muebles o gente nueva y ×2.
+  Con la Azotea a nivel 10 se va de gira (Madrid, Ibiza, Berlín) y todo vale ×3.
+- **Dibujo:** todo se modela por código (`sculpt.ts`, `rooms.ts`, `cast.ts`). La luz de cada sala se
+  calcula una vez en segundo plano (`bake.ts`, `bake.worker.ts`) y se guarda en la geometría, así el
+  móvil no calcula sombras. Tres focos aparte dejan que el DROP repinte la luz en directo. Las caras
+  siguen el aspecto del equipo en TEKNO K.O. Si el móvil no llega, baja la resolución.
+- **Sonido:** música sintetizada propia; cada planta añade un instrumento. Empieza apagada.
+- Pruebas: `tests/edificio.test.ts` y `tests/e2e/edificio.spec.ts`.
+
+## EL LOCAL: Idle Studio tipo hotel (27/12/2026)
+
+El propietario probó EL EDIFICIO y dijo que «se siente como si no tuvieras que hacer absolutamente nada». Pidió el
+estilo de los juegos de hotel: mejorar estaciones y a las personas que trabajan en ellas, sin plantas apiladas.
+
+- Código: `src/arcade/hotel`. Entrada: biblioteca de ARCADANZ (ocupa el sitio del
+  Idle Studio de píxel), `?seccion=arcade&juego=idle-local` y `/test`. El antiguo queda en su enlace, con sus partidas.
+- Partida propia: `danz-idle-local-v1`. Sin DANZPOINTS, sin servidor y **sin ganancias fuera del juego**.
+- **Una sola planta** con pasillo: Puerta, Envíos, Música, Moda, Vídeo, Los Primos, Sello, Azotea, Tienda, Radio, Recreativos y Sala.
+- **Bucle** (`engine.ts`): mueves a tu personaje (pulgar en cualquier sitio, o flechas), recibes en la Puerta, llevas
+  cajas de Envíos a los puestos, atiendes desde la marca, pisas el dinero para cobrarlo y lo gastas.
+- **Regla de diseño:** el dinero se queda en el suelo hasta que lo pisas y la caja se llena. Con todo al nivel 10 y todos
+  contratados, media hora sin tocar nada da 0. Lo vigila `tests/hotel.test.ts`.
+- **Mejoras:** puesto (10 niveles; más precio, 2.º cliente al 3 y 3.º al 7, muebles al 3, 6 y 10), persona (contratar y 10
+  niveles) y tú (piernas, brazos, imán). Las personas se duermen tras varios trabajos hasta que pasas a despertarlas.
+- **Tensión:** los clientes pierden la paciencia y bajan las estrellas, que deciden cuánta gente llega. Cada minuto y
+  pico entra un VIP que solo se fía de ti y paga ×8. El DROP paga ×3 durante 12 s y despierta a todos.
+- **Precios:** `local.ts`. `tests/hotelBot.ts` juega solo para ajustarlos: abre la primera sala hacia el minuto 3 y las doce
+  hacia la hora si clava los gestos, o la hora y veinte si los ignora. Una persona tarda bastante más.
+- **Estética propia (27/12):** el propietario aprobó la mecánica («Esto mola, es la idea») y pidió «menos copia de esos
+  juegos a nivel gráfico». Las salas llevan los colores reales de cada cosa, algo más suaves y con un toque del color de la sala («los colores más naturales»), y superficies limpias (la trama de puntos se quitó el mismo día: «el acabado sobre las salas es raro»);
+  la gente es una pegatina a todo color con borde y proporciones de adulto; el suelo es un almacén con cinta y nombres
+  estarcidos; los Loops son flores de seis pétalos; rótulos y botones son tiras de papel sin esquinas redondas.
+  Código: `ink.ts` (tintas), `stencil.ts` (suelo), `props.ts` (piezas sueltas), `newRooms.ts` (salas nuevas).
+- **Contenido (27/12, «Métele mucho más contenido»)**, datos en `more.ts` y pantalla en `Board.tsx`:
+  - Siete sucesos, uno cada vez y ninguno se resuelve solo: apagón, rata, Baul en todas partes, paquete de Luismi,
+    imposible de León, trato de Alpi y autobús.
+  - Tablón: tres encargos siempre distintos, 24 discos (+3 % cada uno), 8 piezas de decoración que se ven en el local,
+    24 premios y gira por seis ciudades (cada una paga un 60 % más).
+- **Cinco mejoras (27/12, «Sí, empieza con el 1 y haz todas»):**
+  1. **Un gesto por sala** (`gestures.ts`, `Hands.tsx`): doce juegos de un dedo y pocos segundos (pase falso, cajas
+     frágiles, ritmo, prenda, encuadre, capas, firma, copa, cambio, dial, botones y secuencia). Son opcionales: quien no
+     toca atiende como antes; quien lo borda cobra hasta 2,6 veces más, y la racha suma. Al ponerte en una marca libre,
+     el primero de la cola va contigo, así siempre hay a quién atender. Empiezan tras las cinco primeras metas.
+  2. **Equipo con carácter** (`team.ts`): cada persona tiene una habilidad y una pega, y se pueden cambiar de sala (fuera
+     de la suya van un 15 % más despacio). Textos escritos a partir de las bromas del colectivo, **sin aprobar**.
+  3. **Seis noches especiales** (`NIGHTS` en `more.ts`): tres minutos con su regla, trofeo en la entrada y +5 % para
+     siempre la primera vez. Perder no quita nada. Se empiezan desde el Tablón.
+  4. **A tu gusto** (`looks.ts`, `me.ts`, `Choose.tsx`): piel, pelo, ropa (Club House, Disco Culture y Tracks & Cocktails
+     son camisetas de la tienda), pintura y suelo de cada sala, y mover la decoración.
+  5. **Ciudades distintas** (`cities.ts`): Ibiza con paseo y playa (el sol cansa a un lado), Berlín (DROP de 20 s que deja
+     al equipo cansado), Tokio (la gente llega en tren), México (más propina y el doble de VIP) y Nueva York (nadie
+     duerme, el doble de sucesos).
+  - `&muestra=madrid|ibiza|berlin|tokio|mexico|nuevayork` abre un local ya montado para verlo. No se guarda ni toca la
+     partida (`sample.ts`).
+- **Portada:** «La noche», elegida por el propietario el 27/12 entre tres, dibujada con las figuras del juego. Sale al cargar.
+- **Dibujo** (`scene.ts`, `parts.ts`, `bubbles.ts`): reutiliza salas, luz y figuras de `src/arcade/edificio` con paredes
+  bajas (`makeLow`). Las salas de la derecha son un espejo. Figuras y movimientos comunes en `edificio/people.ts`.
+
+Sin tarjeta gráfica (`src/arcade/edificio/software.ts`), los dos en 3D dibujan a media resolución y sin suavizado: va el triple de rápido. En un móvil normal no cambia nada. Para capturas nítidas, `&nitido`.
+
+En El Local nadie de la cola ni de las salas se cansa hasta que el jugador atiende a su primer cliente: quien está aprendiendo no se queda con la sala vacía.
