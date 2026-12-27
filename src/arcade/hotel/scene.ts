@@ -1,0 +1,206 @@
+/** EL LOCAL in real 3D, seen from above: rooms, people, boxes and money. It only draws what the rules say. */
+import * as THREE from 'three'
+import type { Baked, Mood } from '../edificio/bake.ts'
+import { DOG_JOINT, sculptTaro, type DogPiece } from '../edificio/cast.ts'
+import type { CastId } from '../edificio/floors.ts'
+import { haloGeometry, haloMaterial, looseGeometry, roomUniforms, setMood, shared, surface, type RoomUniforms } from '../edificio/materials.ts'
+import { createPeople, type Person } from '../edificio/people.ts'
+import { paintAtlas, type Atlas } from '../edificio/signs.ts'
+import { goalOf, isTired, nextPlace, priceAt, rowsOf, type Client, type Local } from './engine.ts'
+import { cashOf, CENTER, COUNT, FIRST, openPadOf, padOf, PLACES, ROW, stackOf, stageAt, type Point } from './local.ts'
+import { CREW, makePart, SIGNS, WIDE, type LocalPart } from './parts.ts'
+
+const NEON = ['#ff3f8e', '#4fd0ff', '#d2ff4a', '#a46bff', '#ffb83f'].map(c => new THREE.Color(c))
+const FOV = 26, TILT = 0.97
+const GUESTS: CastId[] = ['crowd0', 'crowd1', 'crowd2', 'crowd3', 'crowd4', 'crowd5', 'crowd6']
+type Part = { group: THREE.Group; uniforms: RoomUniforms; loose: THREE.ShaderMaterial; baked: THREE.ShaderMaterial; glow: THREE.ShaderMaterial; id: LocalPart; stage: number; wanted: string; ticket: number; meshes: THREE.Mesh[]; crew: (Person | undefined)[]; flash: number; ready: boolean; place: number }
+type Bundle = { from: THREE.Vector3; t: number; place: number }
+
+export type Scene = {
+  ready: Promise<void>
+  render(g: Local, dt: number): void
+  /** From the floor of the place to the screen, in CSS pixels. */
+  spot(x: number, y: number, z: number): { x: number; y: number }
+  cheer(place: number): void
+  party(at?: Point, count?: number): void
+  fly(place: number, amount: number): void
+  resize(): void
+  dispose(): void
+}
+
+export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
+  let renderer: THREE.WebGLRenderer
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }) } catch { return null }
+  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
+  const software = /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))
+  let ratio = software ? 1 : Math.min(2.25, window.devicePixelRatio || 1), slow = 0.016, frames = 0
+  if (new URLSearchParams(location.search).has('nitido')) ratio = window.devicePixelRatio || 1
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(new THREE.Color().setRGB(0.1, 0.07, 0.21, THREE.LinearSRGBColorSpace))
+  Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block' }); host.append(renderer.domElement)
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 4, 80), trash = new Set<{ dispose(): void }>(), keep = <T extends { dispose(): void }>(o: T) => { trash.add(o); return o }
+  const { person, move, shape, boxShape, blob, disc } = createPeople(keep), haloPower = { value: 0.5 }
+
+  /* ---------- pieces of the place ---------- */
+  let atlas: Atlas | null = null
+  const posters = keep(new THREE.MeshBasicMaterial({ transparent: true, color: '#efe6e6' })), tubes = keep(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }))
+  const parts = new Map<string, Part>()
+  const partAt = (key: string, x: number, z: number, place: number) => {
+    let p = parts.get(key); if (p) return p
+    const uniforms = roomUniforms(), group = new THREE.Group(); group.position.set(x, 0, z); group.visible = false; scene.add(group); uniforms.uOrigin.value.copy(group.position)
+    p = { group, uniforms, loose: keep(surface(uniforms, false)), baked: keep(surface(uniforms, true)), glow: keep(haloMaterial(uniforms, haloPower)), id: 'suelo', stage: 0, wanted: '', ticket: 0, meshes: [], crew: [], flash: 0, ready: false, place }; parts.set(key, p); return p
+  }
+  const strip = (p: Part) => { p.meshes.splice(0).forEach(m => { m.removeFromParent(); m.geometry.dispose() }) }
+  function dress(p: Part, id: LocalPart, stage: number, { position, normal, albedo, finish, light, party, index, halos }: Baked, mood: Mood) {
+    const grown = p.ready && p.id === id && stage > p.stage, opened = p.ready && p.id === 'obra' && id !== 'obra'; strip(p); p.id = id; p.stage = stage
+    const g = new THREE.BufferGeometry(), put = (name: string, a: THREE.TypedArray) => g.setAttribute(name, new THREE.BufferAttribute(a, 4, true))
+    g.setAttribute('position', new THREE.BufferAttribute(position, 3)); put('normal', normal); put('albedo', albedo); put('finish', finish); put('light', light); put('party', party); g.setIndex(new THREE.BufferAttribute(index, 1)); setMood(p.uniforms, mood)
+    const glow = new THREE.Mesh(haloGeometry(halos), p.glow); glow.renderOrder = 5; glow.frustumCulled = false; p.meshes.push(new THREE.Mesh(g, p.baked), glow); p.group.add(...p.meshes)
+    const place = PLACES[p.place]
+    if (place && id !== 'obra') {
+      for (const d of SIGNS[place.id] ?? []) if (atlas && (d.from ?? 0) <= stage) {
+        const [u, v, w, h] = atlas.at[d.art], q = new THREE.PlaneGeometry(d.w, d.h), uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u + uv.getX(i) * w, v + uv.getY(i) * h)
+        const m = new THREE.Mesh(q, d.neon ? tubes : posters); m.position.set(d.x * place.side, d.y, d.z); m.rotation.y = (d.ry ?? 0) * place.side; m.renderOrder = d.neon ? 4 : 2; p.group.add(m); p.meshes.push(m)
+      }
+    }
+    if (grown || opened) { p.flash = 1; if (place) burst(padOf(p.place), 46) }
+    p.ready = true; p.group.visible = true
+  }
+  let tickets = 0, done = () => {}
+  const jobs = new Map<number, { p: Part; id: LocalPart; stage: number; mirror: boolean }>(), workers: Worker[] = []
+  const finish = (ticket: number, baked: Baked, mood: Mood) => { const j = jobs.get(ticket); if (!j) return; jobs.delete(ticket); if (j.p.ticket === ticket) dress(j.p, j.id, j.stage, baked, mood); if (![...parts.values()].some(p => !p.ready)) done() }
+  const local = (ticket: number) => { const j = jobs.get(ticket); if (j) { const { baked, mood } = makePart(j.id, j.stage, j.mirror); finish(ticket, baked, mood) } }
+  const giveUp = () => { workers.splice(0).forEach(w => w.terminate()); for (const t of [...jobs.keys()]) local(t) }
+  try { for (let i = 0; i < 2; i++) { const w = new Worker(new URL('./bake.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = e => finish(e.data.ticket, e.data.baked, e.data.mood); w.onerror = giveUp; workers.push(w) } } catch { workers.length = 0 }
+  function ask(p: Part, id: LocalPart, stage: number, mirror: boolean) {
+    const wanted = `${id}${stage}`; if (p.wanted === wanted) return
+    p.wanted = wanted; p.ticket = ++tickets; jobs.set(p.ticket, { p, id, stage, mirror })
+    if (workers.length) workers[p.ticket % workers.length].postMessage({ id, stage, mirror, ticket: p.ticket }); else { const t = p.ticket; setTimeout(() => local(t), 0) }
+  }
+
+  /* ---------- whoever walks ---------- */
+  const air = roomUniforms(); setMood(air, { lamps: [{ p: [-3, 3.4, 1.5], color: '#ffd9a8', power: 6.5 }, { p: [3, 3.4, 1], color: '#ffd0a0', power: 6.5 }, { p: [0, 3.6, -4], color: '#ffc8e8', power: 5 }, { p: [0, 3.2, 4], color: '#ffe0b8', power: 5 }], sky: '#e6dcff', ground: '#a87a86', fill: 0.55 })
+  const skin = keep(surface(air, false)), world = new THREE.Group(); scene.add(world)
+  const me = person(world, skin, 'jefe', { x: 0, z: 0, act: 'stand' }), courier = person(world, skin, 'baul', { x: 0, z: 0, act: 'stand' }); me.root.scale.multiplyScalar(1.06)
+  const guests = new Map<number, Person>()
+  const taro = new THREE.Group(), bone = {} as Record<DogPiece, THREE.Mesh>, dog = sculptTaro(); world.add(taro)
+  for (const k of Object.keys(dog) as DogPiece[]) { const m = new THREE.Mesh(keep(looseGeometry(dog[k])), skin); m.position.set(...DOG_JOINT[k]); taro.add(m); bone[k] = m }
+  const shadow = new THREE.Mesh(disc, blob); shadow.scale.set(0.6, 1, 0.85); shadow.position.y = 0.02; taro.add(shadow); taro.position.set(0.6, 0, 1.6)
+
+  /* ---------- boxes, money, circles and arrow ---------- */
+  const many = (g: THREE.BufferGeometry, n: number) => { const m = new THREE.InstancedMesh(g, skin, n); m.frustumCulled = false; m.count = 0; world.add(m); return m }
+  const boxes = many(boxShape, 200), bill = shape(s => s.box('#4fc27a', 0.36, 0.1, 0.22, 0, 0, 0, { gloss: 0.15, r: 0.015 }).box('#fff6d8', 0.08, 0.105, 0.225, 0, -0.001, 0, { gloss: 0.1, r: 0.01 }).tube('#2f8f55', 0.05, 0.006, 0.11, 0.098, 0, { ghost: true }).tube('#2f8f55', 0.05, 0.006, -0.11, 0.098, 0, { ghost: true })), bills = many(bill, 240)
+  const flying: Bundle[] = []
+  const ringShape = shape(s => { s.ring('#ffffff', 0.62, 0.028, 0, 0.02, 0, { glow: 1, sides: 40 }); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; s.box('#ffffff', 0.2, 0.012, 0.045, Math.cos(a) * 0.44, 0.012, Math.sin(a) * 0.44, { glow: 1, r: 0, ry: -a }) } })
+  const padMaterial = (color: string) => keep(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false }))
+  const pads = PLACES.map((p, i) => { const m = new THREE.Mesh(ringShape, padMaterial(p.color)), at = padOf(i); m.position.set(at.x, 0.01, at.z); m.renderOrder = 1; world.add(m); return m })
+  const openPad = new THREE.Mesh(ringShape, padMaterial('#d9ff6b')); openPad.renderOrder = 1; world.add(openPad)
+  const openFill = new THREE.Mesh(keep(new THREE.CircleGeometry(0.6, 40)), padMaterial('#d9ff6b')); openFill.rotation.x = -Math.PI / 2; openFill.renderOrder = 1; world.add(openFill)
+  const needle = new THREE.Mesh(shape(s => { for (const k of [-1, 1]) s.box('#d9ff6b', 0.09, 0.02, 0.32, k * 0.085, 0.02, 0, { glow: 1, r: 0, ry: k * -0.75 }) }), skin); world.add(needle)
+  const barrier = new THREE.Mesh(shape(s => { for (const x of [-0.7, 0.7]) s.tube('#f0c667', 0.1, 0.03, x, 0, 0, { gloss: 0.8 }).rod('#f0c667', 0.025, [x, 0, 0], [x, 0.62, 0], { gloss: 0.8 }).ball('#f0c667', 0.045, x, 0.64, 0, { gloss: 0.8 }); s.cable('#d0203a', 0.028, [-0.7, 0.58, 0], [0.7, 0.58, 0], 0.17) }), skin); world.add(barrier)
+
+  /* ---------- paper ---------- */
+  const BITS = 220, bits = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(0.09, 0.14)), keep(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), BITS); bits.frustumCulled = false; scene.add(bits)
+  const bit = Array.from({ length: BITS }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), spin: 0 })), hidden = new THREE.Matrix4().makeScale(0, 0, 0); let nextBit = 0
+  for (let i = 0; i < BITS; i++) { bits.setMatrixAt(i, hidden); bits.setColorAt(i, NEON[i % 5]) }
+  const burst = (at: Point, count: number) => { if (reduced) return; for (let i = 0; i < count; i++) { const b = bit[nextBit = (nextBit + 1) % BITS]; b.life = 1.6 + Math.random(); b.p.set(at.x + (Math.random() - 0.5) * 1.6, 0.8 + Math.random(), at.z - 0.6 + (Math.random() - 0.5)); b.v.set((Math.random() - 0.5) * 3.4, 2.4 + Math.random() * 2.4, (Math.random() - 0.5) * 3); b.spin = Math.random() * 9 } }
+
+  /* ---------- camera ---------- */
+  let width = 1, height = 1, clock = 0, near = 0, placed = false, mine: Point = { x: 0, z: 1 }
+  const eye = new THREE.Vector3(0, 0, 0), probe = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), euler = new THREE.Euler()
+  const resize = () => { const r = host.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height); renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); const tan = Math.tan(FOV * Math.PI / 360); near = Math.max((height < 480 ? 6.6 : 9.2) / 2 / tan, 7.6 / 2 / tan / camera.aspect) }
+  resize()
+  const stack = (m: THREE.InstancedMesh, x: number, y: number, z: number, ry = 0, size = 1) => { if (m.count >= m.instanceMatrix.count) return; m.setMatrixAt(m.count++, m4.compose(probe.set(x, y, z), quat.setFromEuler(euler.set(0, ry, 0)), one.setScalar(size))) }
+  const tower = (p: Person, n: number) => { const s = p.root.scale.x, a = p.root.rotation.y; for (let i = 0; i < n; i++) stack(boxes, p.root.position.x + Math.sin(a) * 0.36 * s, 0.4 * s + p.hip.position.y + i * 0.235 * 0.86 + (p.act === 'haul' ? Math.sin(clock * 11 + i * 0.5) * 0.006 * i : 0), p.root.position.z + Math.cos(a) * 0.36 * s, a + ((i * 5) % 3 - 1) * 0.08, 0.86) }
+
+  const ready = new Promise<void>(resolve => { done = resolve })
+  const paint = paintAtlas().then(a => { atlas = a; posters.map = tubes.map = keep(a.texture); posters.needsUpdate = tubes.needsUpdate = true })
+
+  return {
+    ready: paint.then(() => ready), resize, party: (at, count = 60) => burst(at ?? mine, count),
+    cheer(place) { const p = parts.get(`p${place}`); if (p) { p.flash = Math.max(p.flash, 0.4); p.crew.forEach(c => { if (c && c.hop < 0.3) c.hop = 1 }) } },
+    fly(place, amount) { const at = cashOf(place), n = Math.min(14, 2 + Math.ceil(amount)); for (let i = 0; i < n; i++) flying.push({ from: new THREE.Vector3(at.x + (Math.random() - 0.5) * 0.7, 0.1 + i * 0.05, at.z + (Math.random() - 0.5) * 0.5), t: -i * 0.035, place }) },
+    spot(x, y, z) { probe.set(x, y, z).project(camera); return { x: (probe.x + 1) / 2 * width, y: (1 - probe.y) / 2 * height } },
+    render(g, dt) {
+      if (!atlas) return
+      clock += dt; const rows = rowsOf(g), wild = g.drop > 0, beatAt = clock * 124 / 60, beat = (1 - beatAt % 1) ** 2.4; shared.uBeat.value = beat; haloPower.value = wild ? 0.7 : 0.5; mine = g.me
+
+      /* camera first: what is near gets lit first */
+      const tan = Math.tan(FOV * Math.PI / 360), seen = near * tan * 2 * camera.aspect, side = Math.max(0, WIDE + 0.5 - seen / 2), tx = Math.max(-side, Math.min(side, g.me.x)), tz = Math.max(-(rows - 1) * ROW - 0.9, Math.min(-0.9, g.me.z - 1.7)), ease = placed ? Math.min(1, dt * 6) : 1; placed = true
+      eye.x += (tx - eye.x) * ease; eye.z += (tz - eye.z) * ease
+      camera.position.set(eye.x, Math.sin(TILT) * near + 0.4, eye.z + Math.cos(TILT) * near); camera.lookAt(eye.x, 0.4, eye.z); camera.updateMatrixWorld(); air.uOrigin.value.set(eye.x, 0, eye.z)
+
+      for (let r = 0; r < rows; r++) ask(partAt(`r${r}`, 0, -r * ROW, -1), r ? 'suelo' : 'entrada', 0, false)
+      PLACES.forEach((place, i) => {
+        const key = `p${i}`; if (place.row >= rows) return
+        const p = partAt(key, -place.side * CENTER, -place.row * ROW, i), level = g.rooms[i].level; ask(p, level ? place.id : 'obra', level ? stageAt(level) : 0, place.side < 0)
+        if (p.id === 'obra' || !p.ready) return
+        const staff = g.rooms[i].staff
+        CREW[place.id].forEach((s, k) => {
+          const here = staff > 0 && s.from <= p.stage
+          if (here && !p.crew[k]) { p.crew[k] = person(p.group, p.loose, s.id, { ...s, x: s.x * place.side, ry: (s.ry ?? 0) * place.side }); p.crew[k]!.hop = 1 } else if (!here && p.crew[k]) { p.crew[k]!.root.removeFromParent(); p.crew[k] = undefined }
+        })
+      })
+      // A new game after a long one: the rooms that no longer exist go away.
+      for (const [key, p] of parts) if ((p.place >= 0 ? PLACES[p.place].row : Number(key.slice(1))) >= rows) { strip(p); p.crew.forEach(c => c?.root.removeFromParent()); p.group.removeFromParent(); parts.delete(key) }
+      for (const p of parts.values()) {
+        p.flash = Math.max(0, p.flash - dt * 1.4); p.uniforms.uFlash.value = p.flash * p.flash * 0.7; const dim = p.uniforms.uDim; dim.value += ((wild ? 0.2 : p.id === 'obra' ? 0.85 : 1) - dim.value) * Math.min(1, dt * 7)
+        const lights = p.uniforms.uParty.value as THREE.Color[]; lights.forEach((c, i) => { if (wild) c.copy(NEON[(Math.floor(beatAt) + i * 2 + Math.max(0, p.place)) % 5]).multiplyScalar(0.9 + beat * 3); else c.multiplyScalar(Math.max(0, 1 - dt * 6)) })
+        const i = p.place; if (i < 0 || p.id === 'obra') continue
+        const busy = i === 0 ? g.desk > 0 : g.clients.some(c => c.place === i && c.state === 'wait' && c.paid), asleep = isTired(g, i)
+        p.crew.forEach((c, k) => { if (!c) return; const post = CREW[PLACES[i].id][k]; c.act = asleep && !wild ? 'sleep' : busy || k ? post.act : 'stand'; move(c, clock, beat, wild, dt, busy) })
+      }
+
+      boxes.count = bills.count = 0
+      // The player, with the boxes in their arms and Taro behind.
+      const walker = (p: Person, at: Point & { ry: number; walking: boolean }, carry: number) => { p.x = at.x; p.z = at.z; const turn = Math.atan2(Math.sin(at.ry - p.ry), Math.cos(at.ry - p.ry)); p.ry += turn; p.act = at.walking ? carry ? 'haul' : 'walk' : carry ? 'hold' : 'stand'; move(p, clock, beat, false, dt, true) }
+      walker(me, g.me, g.me.carry); tower(me, g.me.carry)
+      courier.root.visible = g.rooms[1].staff > 0
+      if (courier.root.visible) { walker(courier, g.courier, g.courier.carry); if (isTired(g, 1) && !g.courier.walking) { courier.act = 'sleep'; move(courier, clock, beat, false, 0, true) } tower(courier, g.courier.carry) }
+      const back = { x: g.me.x - Math.sin(me.ry) * 0.95, z: g.me.z - Math.cos(me.ry) * 0.95 }, dx = back.x - taro.position.x, dz = back.z - taro.position.z, away = Math.hypot(dx, dz), trot = away > 0.35
+      if (trot) { const v = Math.min(away, dt * Math.max(2.2, away * 3.4)); taro.position.x += dx / away * v; taro.position.z += dz / away * v }
+      const face = trot ? Math.atan2(dx, dz) : Math.atan2(g.me.x - taro.position.x, g.me.z - taro.position.z); taro.rotation.y += Math.atan2(Math.sin(face - taro.rotation.y), Math.cos(face - taro.rotation.y)) * Math.min(1, dt * 9); bone.tail.rotation.y = Math.sin(clock * 14) * 0.6; bone.legA.rotation.x = trot ? Math.sin(clock * 17) * 0.55 : 0; bone.legB.rotation.x = -bone.legA.rotation.x
+      // Clients.
+      const alive = new Set<number>()
+      for (const c of g.clients) {
+        alive.add(c.id); let p = guests.get(c.id)
+        if (!p) { p = person(world, skin, c.vip ? 'vip' : GUESTS[c.look % GUESTS.length], { x: c.x, z: c.z, ry: c.ry, act: 'walk' }); p.root.rotation.y = c.ry; guests.set(c.id, p) }
+        const moving = c.state === 'queue' ? c.walking : c.state !== 'wait', turn = Math.atan2(Math.sin(c.ry - p.ry), Math.cos(c.ry - p.ry)); p.x = c.x; p.z = c.z; p.ry += turn; p.act = moving ? 'walk' : actOf(c); move(p, clock, beat, wild && !moving, dt, true)
+        const edge = Math.max(0.01, Math.min(1, (4.6 - c.z) / 0.5 + 0.01)); p.root.scale.setScalar(edge * (c.vip ? 1.16 : 1.05))
+      }
+      for (const [id, p] of guests) if (!alive.has(id)) { p.root.removeFromParent(); guests.delete(id) }
+
+      // Boxes in Envíos and in each station; money on the floor.
+      const pile = (i: number, n: number, wide: number) => { const at = stackOf(i); for (let k = 0; k < Math.min(24, n); k++) { const layer = Math.floor(k / wide), c = k % wide; stack(boxes, at.x + (wide > 2 ? c % 3 - 1 : -c) * 0.35 * PLACES[i].side, layer * 0.236, at.z - Math.floor(c / 3) * 0.33, ((k * 7) % 5 - 2) * 0.05) } }
+      pile(1, g.boxes, 6)
+      const next = nextPlace(g), goal = goalOf(g)?.at(g) ?? null
+      PLACES.forEach((_, i) => {
+        const r = g.rooms[i], ring = pads[i]; ring.visible = r.level > 0; if (!r.level) return
+        if (i >= FIRST) {
+          pile(i, r.stock, r.stock > 5 ? 2 : 1); const at = cashOf(i), n = r.cash > 0 ? Math.min(30, Math.max(1, Math.round(r.cash / priceAt(i, r.level) * 2))) : 0
+          for (let k = 0; k < n; k++) stack(bills, at.x + ((k % 3) - 1) * 0.39, 0.004 + Math.floor(k / 6) * 0.108, at.z + (Math.floor(k / 3) % 2 - 0.5) * 0.27, ((k * 7) % 5 - 2) * 0.05)
+        }
+        const calls = i === 0 ? g.clients.some(c => c.state === 'queue' && !c.walking) && !r.staff : i > 1 && g.clients.some(c => c.state === 'wait' && c.place === i && (r.stock > 0 || c.paid) && (!r.staff || c.vip)), m = ring.material as THREE.MeshBasicMaterial
+        const on = Math.hypot(g.me.x - ring.position.x, g.me.z - ring.position.z) < 0.95; m.opacity += ((on ? 1 : calls ? 0.72 + Math.sin(clock * 6) * 0.25 : 0.3) - m.opacity) * Math.min(1, dt * 12); ring.scale.setScalar(on ? 1.3 : calls ? 1.2 + Math.sin(clock * 6) * 0.05 : 1.15); ring.rotation.y = clock * (on ? 1.6 : 0.3)
+      })
+      openPad.visible = openFill.visible = next !== null
+      if (next !== null) { const at = openPadOf(next), share = g.opening / PLACES[next].open, rich = g.loops + g.opening >= PLACES[next].open; openPad.position.set(at.x, 0.01, at.z); openPad.scale.setScalar(1.25 + (rich ? Math.sin(clock * 6) * 0.07 : 0)); openPad.rotation.y = clock * 0.4; (openPad.material as THREE.MeshBasicMaterial).opacity = rich ? 1 : 0.45; openFill.position.set(at.x, 0.012, at.z); openFill.scale.setScalar(Math.max(0.001, share * 1.2)); (openFill.material as THREE.MeshBasicMaterial).opacity = 0.6 }
+      for (let i = flying.length - 1; i >= 0; i--) { const f = flying[i]; f.t += dt * 2.6; if (f.t >= 1) { flying.splice(i, 1); continue } const t = Math.max(0, f.t), k = t * t; stack(bills, f.from.x + (g.me.x - f.from.x) * k, f.from.y + (0.8 - f.from.y) * k + Math.sin(t * Math.PI) * 0.7, f.from.z + (g.me.z - f.from.z) * k, clock * 6 + i, 1 - k * 0.4) }
+      boxes.instanceMatrix.needsUpdate = bills.instanceMatrix.needsUpdate = true
+
+      needle.visible = false
+      if (goal) { const d = Math.hypot(goal.x - g.me.x, goal.z - g.me.z); if (d > 2.2) { needle.visible = true; const way = heading(g.me, goal); needle.rotation.y = way + Math.PI; needle.position.set(g.me.x + Math.sin(way) * 0.95, 0.03, g.me.z + Math.cos(way) * 0.95) } }
+      barrier.position.set(0, 0, -(rows - 1) * ROW - 1.05)
+
+      let any = false; for (let i = 0; i < BITS; i++) { const q = bit[i]; if (q.life <= 0) continue; any = true; q.life -= dt; if (q.life <= 0 || q.p.y < 0) { q.life = 0; bits.setMatrixAt(i, hidden); continue } q.v.y -= 5 * dt; q.v.multiplyScalar(1 - dt * 1.3); q.p.addScaledVector(q.v, dt); bits.setMatrixAt(i, m4.compose(q.p, quat.setFromEuler(euler.set(clock * 5 + q.spin, q.spin, clock * 4)), one.setScalar(Math.min(1, q.life * 2.5)))) } if (any) bits.instanceMatrix.needsUpdate = true
+
+      renderer.render(scene, camera)
+      // Give up sharpness before smoothness.
+      if (!software && ++frames > 40 && dt < 0.2) { slow = slow * 0.96 + dt * 0.04; if (slow > 0.026 && ratio > 1.1) { ratio = Math.max(1, ratio * 0.82); slow = 0.016; frames = 0; resize() } }
+    },
+    dispose() { workers.forEach(w => w.terminate()); jobs.clear(); for (const p of parts.values()) strip(p); for (const m of [boxes, bills, bits]) m.dispose(); trash.forEach(o => o.dispose()); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove() },
+  }
+}
+/** Towards a place of another row one goes through the aisle first. */
+function heading(from: Point, to: Point) { const same = Math.abs(from.z - to.z) < 2.6 || Math.abs(from.x) < 0.8, x = same ? to.x : 0, z = same ? to.z : from.z; const near = Math.abs(from.x) < 0.8 && Math.abs(from.z - to.z) > 1.6; return near ? Math.atan2(0, to.z - from.z) : Math.atan2(x - from.x, z - from.z) }
+/** What a client does while being served. */
+const actOf = (c: Client) => c.state !== 'wait' || !c.paid ? 'stand' as const : (['sing', 'stand', 'dance', 'stand', 'stand', 'dance'] as const)[(c.place - FIRST) % (COUNT - FIRST)]

@@ -24,6 +24,12 @@ const LOOK: Record<CastId, Look> = {
   crowd0: { skin: '#d9a06f', top: '#ffd24a', legs: '#34456a', shoe: '#f7f3f5', sleeve: 1, brow: '#2a1a14', mouth: 'grin', size: 0.95 },
   crowd1: { skin: '#f2c8a4', top: '#4fb8d6', legs: '#f1ede4', shoe: '#e2574c', sleeve: 1, shorts: true, brow: '#8a5a24', mouth: 'smile', size: 0.93 },
   crowd2: { skin: '#8d5a3a', top: '#f1ede4', legs: '#7b4bc4', shoe: '#1d1c23', sleeve: 1, brow: '#120e12', mouth: 'grin', size: 0.97 },
+  crowd3: { skin: '#eebd96', top: '#36c98a', legs: '#23212b', shoe: '#f7f3f5', sleeve: 2, brow: '#7a2f1c', mouth: 'smile', size: 0.94 },
+  crowd4: { skin: '#a56a42', top: '#ff7a3c', legs: '#4a4d5c', shoe: '#f7f3f5', sleeve: 1, shorts: true, brow: '#17111a', mouth: 'grin' },
+  crowd5: { skin: '#f0c4a0', top: '#7b4bc4', legs: '#1f1d27', shoe: '#ffd24a', sleeve: 2, brow: '#5a5f6b', size: 0.98 },
+  crowd6: { skin: '#c98a5c', top: '#f7f3f5', legs: '#e2574c', shoe: '#22212a', sleeve: 1, brow: '#1b1419', mouth: 'smile', size: 0.92 },
+  vip: { skin: '#dba679', top: '#f2b92e', legs: '#17151c', shoe: '#f2b92e', sleeve: 2, brow: '#17111a', eyes: false, mouth: 'line', size: 1.06 },
+  jefe: { skin: '#e8b48c', top: '#c9f24e', legs: '#2a2836', shoe: '#ffffff', sleeve: 2, brow: '#2a1a14', mouth: 'smile', size: 1.04 },
 }
 export const sizeOf = (id: CastId) => LOOK[id].size ?? 1
 const SKIN: Finish = { gloss: 0.32 }, CLOTH: Finish = { gloss: 0.08 }, HAIR: Finish = { gloss: 0.35 }, GOLD: Finish = { gloss: 1 }
@@ -78,6 +84,16 @@ const DETAIL: Record<CastId, (p: Parts) => void> = {
   crowd0: ({ body, head }) => { head.tube('#e2574c', 0.305, 0.17, 0, 0.36, -0.02, { gloss: 0.1, r: 0.1, sides: 24 }, 0.26).box('#e2574c', 0.32, 0.03, 0.24, 0, 0.36, 0.3, { r: 0.014 }); cropped(head, '#2a1a14', 0.28); body.box('#e2574c', 0.16, 0.1, 0.012, 0, 0.17, 0.142, { r: 0.03 }) },
   crowd1: ({ body, head }) => { head.ball('#e8b44a', 0.3, 0, 0.33, -0.04, HAIR, 1, 0.86, 1).ball('#e8b44a', 0.13, 0, 0.62, -0.08, HAIR).box('#e8b44a', 0.5, 0.26, 0.2, 0, 0.08, -0.17, { ...HAIR, r: 0.08 }); shades(head, '#ff5f8f', '#ffffff'); body.box('#f1ede4', 0.374, 0.05, 0.278, 0, 0.16, 0, { ...CLOTH, r: 0.015 }) },
   crowd2: ({ body, head }) => { for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i / 26) * 0.3; head.ball(i % 4 ? '#1a1418' : '#2c2228', 0.11, Math.cos(a) * r, 0.58 - r * r * 2.1, Math.sin(a) * r - 0.05, { gloss: 0.05, sides: 9 }) } body.box('#7b4bc4', 0.13, 0.13, 0.012, 0, 0.14, 0.142, { r: 0.004, rz: 0.78 }) },
+  crowd3: ({ body, head }) => { head.ball('#c2512c', 0.302, 0, 0.33, -0.04, HAIR, 1, 0.86, 1); for (const k of [-1, 1]) head.ball('#c2512c', 0.12, k * 0.3, 0.3, -0.08, HAIR).box('#c2512c', 0.09, 0.3, 0.1, k * 0.33, -0.02, -0.08, { ...HAIR, r: 0.04 }); body.box('#f7f3ea', 0.374, 0.07, 0.278, 0, 0.13, 0, { ...CLOTH, r: 0.015 }) },
+  crowd4: ({ head, body }) => { head.ball('#a56a42', 0.285, 0, 0.32, -0.02, { gloss: 0.5 }, 1, 0.84, 0.98).tube('#f7f3f5', 0.3, 0.07, 0, 0.3, -0.01, { gloss: 0.1, r: 0.02, sides: 24 }); beard(head, '#17111a'); body.box('#17151c', 0.12, 0.12, 0.012, 0, 0.16, 0.142, { r: 0.05 }) },
+  crowd5: ({ body, head }) => { head.ball('#aab0bd', 0.302, 0, 0.35, -0.02, { gloss: 0.05 }, 1, 0.84, 0.99).tube('#8f95a3', 0.306, 0.1, 0, 0.29, -0.01, { gloss: 0.04, r: 0.03, sides: 24 }).ball('#ffd24a', 0.075, 0, 0.64, -0.02, { gloss: 0.05 }); for (const x of [-0.115, 0.115]) head.ring('#ffd24a', 0.088, 0.012, x, 0.24, 0.272, { rx: Math.PI / 2, gloss: 0.8 }); body.box('#ffd24a', 0.1, 0.1, 0.012, -0.08, 0.2, 0.142, { r: 0.02 }) },
+  crowd6: ({ body, head }) => { head.ball('#1b1419', 0.3, 0, 0.33, -0.04, HAIR, 1, 0.86, 1).box('#1b1419', 0.54, 0.4, 0.2, 0, -0.04, -0.17, { ...HAIR, r: 0.09 }); cans(head, 0.36, 0, 0.3, '#ff5f8f'); body.box('#ff5f8f', 0.17, 0.13, 0.012, 0, 0.13, 0.142, { r: 0.03 }) },
+  vip: ({ body, head }) => { cropped(head, '#17111a'); shades(head, '#121018', '#ffe08a'); head.tube('#ffcb2e', 0.2, 0.09, 0, 0.56, -0.02, GOLD, 0.23); for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; head.lathe('#ffcb2e', [[0.05, 0], [0.004, 0.13]], Math.cos(a) * 0.2, 0.63, Math.sin(a) * 0.2 - 0.02, { ...GOLD, sides: 6 }) } body.box('#fff6e6', 0.13, 0.3, 0.02, 0, 0.06, 0.137, { r: 0.004 }).box('#17151c', 0.05, 0.2, 0.02, 0, 0.12, 0.147, { r: 0.004 }).ring('#fff6e6', 0.15, 0.05, 0, 0.36, -0.02, { gloss: 0.04 }) },
+  jefe: ({ body, head }) => {
+    // Lime hoodie and cap turned back, easy to find from above, and the white flower on the chest.
+    head.ball('#c9f24e', 0.312, 0, 0.35, -0.02, { gloss: 0.12 }, 1, 0.84, 1).box('#8fb32e', 0.3, 0.035, 0.17, 0, 0.32, -0.34, { gloss: 0.2, r: 0.016 }).ball('#8fb32e', 0.035, 0, 0.615, -0.02).box('#1d1a26', 0.16, 0.07, 0.02, 0, 0.4, 0.28, { r: 0.02 }).box('#2a1a14', 0.36, 0.06, 0.04, 0, 0.31, 0.235, { ...HAIR, r: 0.02 })
+    body.ring('#b2da3d', 0.165, 0.06, 0, 0.35, -0.04, CLOTH).box('#b2da3d', 0.24, 0.12, 0.03, 0, 0.03, 0.135, { r: 0.03 }); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; body.ball('#ffffff', 0.03, Math.cos(a) * 0.045, 0.23 + Math.sin(a) * 0.045, 0.14, CLOTH, 1, 1, 0.4) } body.ball('#ffffff', 0.024, 0, 0.23, 0.145, CLOTH, 1, 1, 0.4); for (const k of [-1, 1]) body.rod('#ffffff', 0.008, [k * 0.05, 0.36, 0.13], [k * 0.06, 0.25, 0.15])
+  },
 }
 
 export function sculptFigure(id: CastId): Parts {

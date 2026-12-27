@@ -1,0 +1,31 @@
+/* IDLE STUDIO · EL LOCAL: on top of the styles of EL EDIFICIO. */
+.lo-view,.lo-view:active{cursor:default}
+.lo-over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lo-shade{position:absolute;inset:0 0 auto;height:150px;pointer-events:none;background:linear-gradient(#140d2ce0,#140d2c00)}
+.lo-stick{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:4px solid #fff6e6aa;background:#16112955;opacity:0;pointer-events:none;transition:opacity .12s}
+.lo-stick i{position:absolute;left:28px;top:28px;width:48px;height:48px;border-radius:50%;background:var(--lime);box-shadow:0 3px 0 #86a62a}
+.lo-tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.lo-root .lo-tag{pointer-events:auto;position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;height:32px;padding:0 6px 0 13px;border-radius:16px;background:var(--ink);color:var(--tone);font-size:15px;white-space:nowrap;will-change:transform}
+.lo-tag::after{content:'';position:absolute;inset:-7px -4px}
+.lo-tag b{font-weight:800}
+.lo-tag em{min-width:22px;height:20px;padding:0 6px;border-radius:10px;background:var(--tone);color:var(--ink);font-style:normal;font-size:13px;line-height:20px;text-align:center}
+.lo-tag span{display:grid;place-items:center;width:28px;height:28px;margin:0 -4px 0 -1px;border-radius:50%;background:var(--lime);color:var(--ink)}
+.lo-tag.can{box-shadow:0 0 0 3px var(--lime)}
+.lo-door{position:absolute;left:0;top:0;display:flex;align-items:center;gap:11px;height:40px;padding:0 15px;border-radius:20px;background:#241a45f2;color:#cfc3ea;white-space:nowrap;will-change:transform}
+.lo-door b{color:var(--tone)}
+.lo-door strong{display:flex;align-items:center;gap:5px;font:400 19px/1 'Edificio Anton',Impact,sans-serif;color:var(--cream)}
+.lo-door.can{background:var(--tone);color:var(--ink)}.lo-door.can b,.lo-door.can strong{color:inherit}
+.lo-root .ed-money small.lo-stars{width:92px;height:17px;margin:4px auto 0;background:linear-gradient(90deg,#ffd24a calc(var(--rate)*100%),#5b4c86 0);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l3.2 6.6 7.2 1-5.2 5.1 1.2 7.2L12 18l-6.4 3.4 1.2-7.2L1.6 9.1l7.2-1z'/%3E%3C/svg%3E") 0 50%/20% 100% repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l3.2 6.6 7.2 1-5.2 5.1 1.2 7.2L12 18l-6.4 3.4 1.2-7.2L1.6 9.1l7.2-1z'/%3E%3C/svg%3E") 0 50%/20% 100% repeat-x}
+.lo-root .ed-goal{display:flex;align-items:center;gap:10px;text-align:center;pointer-events:none}
+.lo-root .ed-goal b{display:flex;align-items:center;gap:4px;flex:none;color:#ffe08a}
+.lo-bar{grid-template-columns:auto auto!important;justify-content:space-between}
+.lo-bar .ed-drop{order:2}
+.lo-sheet{display:grid;gap:10px}
+.lo-card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:12px 12px 13px 15px;border-radius:18px;background:#2a2050}
+.lo-card h3{margin:0;font:400 21px/1.1 'Edificio Anton',Impact,sans-serif}
+.lo-card h3 em{font:800 13px/1 'Edificio Nunito',system-ui,sans-serif;color:#cfc3ea}
+.lo-card p{margin:4px 0 0;font-size:14px;color:var(--cream)}
+.lo-card small{display:block;margin-top:3px;font-size:12.5px;color:#cfc3ea}
+.lo-card .ed-main{justify-content:center!important;gap:6px!important;min-width:96px;min-height:52px!important;padding:6px 14px!important;font:400 22px/1 'Edificio Anton',Impact,sans-serif!important}
+.lo-panel{display:grid;gap:10px}
+@media(min-width:821px),(max-height:480px){.lo-root .lo-stars{margin-left:0!important}}

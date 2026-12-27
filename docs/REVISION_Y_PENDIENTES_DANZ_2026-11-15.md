@@ -1796,3 +1796,12 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Pendiente de decidir por el propietario:** si sustituye al actual, si conviven o si se descarta. Hasta entonces no entra en la biblioteca y no tiene portada.
 - **Sin comprobar:** fluidez en un teléfono real y escucha del sonido.
 - **Siguiente acción:** que lo pruebe en su móvil y compare los dos.
+
+## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12/2026
+
+- **Petición:** «el juego se siente como si no tuvieras que hacer absolutamente nada (…) funcionaría bien si fuera al estilo de los juegos de hotel típicos, donde vas mejorando estaciones, vas mejorando personas que trabajan en las estaciones».
+- **Estado:** implementado en rama, sin fusionar. **Prioridad:** alta.
+- **Cambio:** juego nuevo en una sola planta con personaje propio (`src/arcade/hotel/`). EL EDIFICIO y el Idle Studio actual no cambian.
+- **Pendiente de decidir por el propietario:** si EL LOCAL sustituye a EL EDIFICIO y al actual. Hasta entonces no entra en la biblioteca y no tiene portada.
+- **Sin comprobar:** fluidez y tacto en un teléfono real, escucha del sonido y dificultad con jugadores de verdad.
+- **Siguiente acción:** que lo juegue en su móvil unos minutos.

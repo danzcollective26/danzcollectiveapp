@@ -259,3 +259,24 @@ código, economía ni partida con él.
   siguen el aspecto del equipo en TEKNO K.O. Si el móvil no llega, baja la resolución.
 - **Sonido:** música sintetizada propia; cada planta añade un instrumento. Empieza apagada.
 - Pruebas: `tests/edificio.test.ts` y `tests/e2e/edificio.spec.ts`.
+
+## EL LOCAL: Idle Studio tipo hotel (27/12/2026, en prueba)
+
+El propietario probó EL EDIFICIO y dijo que «se siente como si no tuvieras que hacer absolutamente nada». Pidió el
+estilo de los juegos de hotel: mejorar estaciones y a las personas que trabajan en ellas, sin plantas apiladas.
+
+- Código: `src/arcade/hotel`. Entrada: `?seccion=arcade&juego=idle-local` y `/test`. No sale en la biblioteca.
+- Partida propia: `danz-idle-local-v1`. Sin DANZPOINTS, sin servidor y **sin ganancias fuera del juego**.
+- **Una sola planta** con pasillo: Recepción, Envíos, Música, Moda, Vídeo, Los Primos, Sello y Azotea.
+- **Bucle** (`engine.ts`): mueves a tu personaje (pulgar en cualquier sitio, o flechas), recibes en Recepción, llevas
+  cajas de Envíos a los puestos, atiendes desde el círculo, pisas el dinero para cobrarlo y lo gastas.
+- **Regla de diseño:** el dinero se queda en el suelo hasta que lo pisas y la caja se llena. Con todo al nivel 10 y todos
+  contratados, media hora sin tocar nada da 0. Lo vigila `tests/hotel.test.ts`.
+- **Mejoras:** puesto (10 niveles; más precio, 2.º cliente al 3 y 3.º al 7, muebles al 3, 6 y 10), persona (contratar y 10
+  niveles) y tú (piernas, brazos, imán). Las personas se duermen tras varios trabajos hasta que pasas a despertarlas.
+- **Tensión:** los clientes pierden la paciencia y bajan las estrellas, que deciden cuánta gente llega. Cada minuto y
+  pico entra un VIP que solo se fía de ti y paga ×8. El DROP paga ×3 durante 12 s y despierta a todos.
+- **Precios:** `local.ts`. `tests/hotelBot.ts` juega solo para ajustarlos: abre la primera sala hacia el minuto 4 y todas
+  en menos de una hora.
+- **Dibujo** (`scene.ts`, `parts.ts`, `bubbles.ts`): reutiliza salas, luz y figuras de `src/arcade/edificio` con paredes
+  bajas (`makeLow`). Las salas de la derecha son un espejo. Figuras y movimientos comunes en `edificio/people.ts`.

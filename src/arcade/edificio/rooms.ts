@@ -8,12 +8,15 @@ import { dice, mix, Sculpt, type Finish, type V3 } from './sculpt.ts'
 
 export const ROOM = { w: 4.7, h: 2.75, d: 3.2, slab: 0.3, lift: 1.05 } as const
 export const PITCH = ROOM.h + ROOM.slab
-const X0 = -ROOM.w / 2, X1 = ROOM.w / 2, BACK = -ROOM.d
+export const X0 = -ROOM.w / 2, X1 = ROOM.w / 2, BACK = -ROOM.d
+/** For the single-floor version (src/arcade/hotel): low walls, seen from above, without slab, lift or ceiling. */
+let flat = false
+const LOW = 1.98
 export const LIFT_X = X1 + 0.1 + ROOM.lift / 2
 export type PartId = FloorId | 'tejado' | 'calle'
 
 /** What somebody does in a room when there is no DROP. */
-export type Act = 'desk' | 'decks' | 'sing' | 'film' | 'stand' | 'carry' | 'drink' | 'dance'
+export type Act = 'desk' | 'decks' | 'sing' | 'film' | 'stand' | 'carry' | 'drink' | 'dance' | 'walk' | 'haul' | 'hold' | 'sleep'
 export type Staff = { id: CastId; x: number; z: number; ry?: number; act: Act; from: number; /** Height of the feet. */ y?: number }
 export const STAFF: Record<FloorId, readonly Staff[]> = {
   envios: [{ id: 'baul', x: -0.2, z: -0.75, act: 'carry', from: 0 }, { id: 'mono', x: -1.95, z: -0.4, ry: 0.35, act: 'stand', from: 1 }],
@@ -37,14 +40,14 @@ export const DECALS: Partial<Record<PartId, readonly Decal[]>> = {
   azotea: [{ art: 'flor', x: 0, y: 2.55, z: -3.02, w: 1.5, h: 1.5, neon: true }],
 }
 
-const METAL: Finish = { gloss: 0.7 }, WOOD: Finish = { gloss: 0.3, r: 0.025 }, PLASTIC: Finish = { gloss: 0.5 }
+export const METAL: Finish = { gloss: 0.7 }, WOOD: Finish = { gloss: 0.3, r: 0.025 }, PLASTIC: Finish = { gloss: 0.5 }
 
 /* ---------- pieces used in several rooms ---------- */
-function table(s: Sculpt, color: string, w: number, d: number, h = 0.62, legs = '#2a2630') {
+export function table(s: Sculpt, color: string, w: number, d: number, h = 0.62, legs = '#2a2630') {
   s.box(color, w, 0.07, d, 0, h - 0.07, 0, { ...WOOD, r: 0.03, cell: 0.16 })
   for (const x of [-1, 1]) for (const z of [-1, 1]) s.box(legs, 0.06, h - 0.07, 0.06, x * (w / 2 - 0.08), 0, z * (d / 2 - 0.08), { gloss: 0.4, r: 0.012 })
 }
-function screen(s: Sculpt, w: number, h: number, x: number, y: number, z: number, color: string, ry = 0, back = false) {
+export function screen(s: Sculpt, w: number, h: number, x: number, y: number, z: number, color: string, ry = 0, back = false) {
   s.group(x, y, z, ry, () => {
     s.box('#1b1922', w, h, 0.05, 0, 0.09, 0, { gloss: 0.5, r: 0.02 }).box('#2b2833', 0.05, 0.12, 0.04, 0, 0, -0.02).box('#2b2833', w * 0.45, 0.02, 0.16, 0, 0, 0)
     // Seen from behind there is a small flower-like mark; from the front, moving colour.
@@ -52,14 +55,14 @@ function screen(s: Sculpt, w: number, h: number, x: number, y: number, z: number
     else { s.box(mix(color, '#101018', 0.72), w - 0.05, h - 0.05, 0.012, 0, 0.115, 0.024, { glow: 0.55, r: 0 }); const n = Math.max(3, Math.round(w / 0.09)); for (let i = 0; i < n; i++) s.box(i % 3 ? color : '#ffffff', (w - 0.12) / n * 0.62, 0.03 + (h - 0.16) * (0.3 + 0.7 * Math.abs(Math.sin(i * 1.9 + w * 9))) * 0.8, 0.012, -w / 2 + 0.06 + (i + 0.5) * (w - 0.12) / n, 0.14, 0.032, { glow: 0.85, pulse: 0.8, r: 0 }) }
   })
 }
-function speaker(s: Sculpt, x: number, y: number, z: number, h: number, ry = 0, cone = '#f1ede4', body = '#1f1c27') {
+export function speaker(s: Sculpt, x: number, y: number, z: number, h: number, ry = 0, cone = '#f1ede4', body = '#1f1c27') {
   s.group(x, y, z, ry, () => {
     const w = h * 0.6
     s.box(body, w, h, w * 0.9, 0, 0, 0, { gloss: 0.35, r: 0.03, cell: 0.2 })
     for (const [cy, r] of [[h * 0.33, w * 0.36], [h * 0.76, w * 0.2]]) s.tube('#0f0d14', r, 0.03, 0, cy, w * 0.45, { rx: Math.PI / 2, ghost: true }).ring('#8b8796', r, 0.012, 0, cy + 0.015, w * 0.45 + 0.02, { rx: Math.PI / 2, gloss: 0.9 }).ball(cone, r * 0.72, 0, cy + 0.015, w * 0.45, { gloss: 0.3, pulse: 1 }, 1, 1, 0.35)
   })
 }
-function plant(s: Sculpt, x: number, z: number, size = 1, pot = '#e8e1d2', y = 0) {
+export function plant(s: Sculpt, x: number, z: number, size = 1, pot = '#e8e1d2', y = 0) {
   s.group(x, y, z, x * 3, () => {
     s.tube(pot, 0.13, 0.24, 0, 0, 0, { gloss: 0.4 }, 0.17).tube('#3a2a20', 0.15, 0.02, 0, 0.225, 0)
     for (let i = 0; i < 11; i++) {
@@ -68,18 +71,19 @@ function plant(s: Sculpt, x: number, z: number, size = 1, pot = '#e8e1d2', y = 0
     }
   }, size)
 }
-function vinyl(s: Sculpt, x: number, y: number, z: number, r: number, label: string, f: Finish = {}, disc = '#121017') {
+export function vinyl(s: Sculpt, x: number, y: number, z: number, r: number, label: string, f: Finish = {}, disc = '#121017') {
   s.tube(disc, r, 0.016, x, y, z, { gloss: 1, sides: 26, ghost: true, ...f }).tube(label, r * 0.36, 0.02, x, y, z, { gloss: 0.3, sides: 16, ghost: true, ...f }).ring(mix(disc, '#ffffff', 0.12), r * 0.72, 0.004, x, y + 0.008, z, { ...f, gloss: 1 })
 }
-function goldDisc(s: Sculpt, x: number, y: number, color = '#f2b92e', size = 0.44) {
+export function goldDisc(s: Sculpt, x: number, y: number, color = '#f2b92e', size = 0.44) {
   s.box('#14121a', size, size * 1.12, 0.05, x, y, BACK + 0.05, { gloss: 0.6, r: 0.015 }).box('#e9dfc8', size - 0.05, size * 1.12 - 0.05, 0.012, x, y + 0.025, BACK + 0.08, { r: 0 })
   s.tube(color, size * 0.36, 0.014, x, y + size * 0.6, BACK + 0.095, { rx: Math.PI / 2, gloss: 1, sides: 26, ghost: true }).tube('#7a1f3c', size * 0.12, 0.018, x, y + size * 0.6, BACK + 0.096, { rx: Math.PI / 2, ghost: true }).box(color, size * 0.4, 0.045, 0.014, x, y + 0.07, BACK + 0.09, { gloss: 1, r: 0 })
 }
 /** Ceiling lamp hanging from the slab above. */
 function pendant(s: Sculpt, x: number, z: number, color: string, shade = '#23202b', y = 2.2) {
+  if (flat) return
   s.rod('#17151c', 0.01, [x, y + 0.16, z], [x, ROOM.h, z]).lathe(shade, [[0.19, 0], [0.17, 0.05], [0.07, 0.17], [0.03, 0.2], [0, 0.2]], x, y, z, { gloss: 0.6, ghost: true }).ball(color, 0.085, x, y + 0.01, z, { glow: 1 }).halo(color, 0.75, x, y, z + 0.1)
 }
-function neon(s: Sculpt, color: string, a: V3, b: V3, r = 0.022, pulse = 0.5) {
+export function neon(s: Sculpt, color: string, a: V3, b: V3, r = 0.022, pulse = 0.5) {
   s.rod(color, r, a, b, { glow: 1, pulse, sides: 8 })
   const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.14)), soft = mix(color, '#000000', 0.45)
   for (let i = 0; i <= n; i++) { const t = i / n; s.halo(soft, 0.5, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t + 0.05, pulse) }
@@ -87,7 +91,7 @@ function neon(s: Sculpt, color: string, a: V3, b: V3, r = 0.022, pulse = 0.5) {
 export function crate(s: Sculpt, x: number, y: number, z: number, w: number, color = '#c98f55', ry = 0, h = w * 0.78) {
   s.group(x, y, z, ry, () => { s.box(color, w, h, w * 0.85, 0, 0, 0, { gloss: 0.08, r: 0.012, cell: 0.2 }).box(mix(color, '#ffffff', 0.35), w * 0.2, h + 0.006, w * 0.85 + 0.006, 0, -0.001, 0, { gloss: 0.4, r: 0, ghost: true }) })
 }
-function shelf(s: Sculpt, x: number, z: number, w: number, h: number, rows: number, color: string, fill: (row: number, y: number) => void, y0 = 0) {
+export function shelf(s: Sculpt, x: number, z: number, w: number, h: number, rows: number, color: string, fill: (row: number, y: number) => void, y0 = 0) {
   s.group(x, y0, z, 0, () => {
     for (const k of [-1, 1]) s.box(color, 0.05, h, 0.36, k * (w / 2 - 0.025), 0, 0, { gloss: 0.3, r: 0.01, cell: 0.3 })
     for (let i = 0; i <= rows; i++) s.box(color, w - 0.06, 0.04, 0.36, 0, i * (h - 0.04) / rows, 0, { gloss: 0.3, r: 0.008, cell: 0.2 })
@@ -96,21 +100,23 @@ function shelf(s: Sculpt, x: number, z: number, w: number, h: number, rows: numb
 }
 
 /* ---------- walls and floors ---------- */
-type Paint = (a: number, b: number) => string | null
-const planks = (a: string, b: string, line: string, wide = 0.3): Paint => (x, z) => { const row = Math.floor(z / wide), along = x + (row % 3) * 0.55; return Math.abs(along % 1.6) < 0.05 ? line : mix(a, b, (Math.sin(row * 12.9 + Math.floor(along / 1.6) * 78.2) * 43758.5 % 1 + 1) % 1) }
-const tiles = (a: string, b: string, size = 0.4): Paint => (x, z) => (Math.floor(x / size) + Math.floor(z / size)) % 2 ? a : b
-function shell(s: Sculpt, floor: Paint, wall: Paint, side: Paint, skirting: string, shine: number, accent: string) {
-  const { w, h, d } = ROOM
+export type Paint = (a: number, b: number) => string | null
+export const planks = (a: string, b: string, line: string, wide = 0.3): Paint => (x, z) => { const row = Math.floor(z / wide), along = x + (row % 3) * 0.55; return Math.abs(along % 1.6) < 0.05 ? line : mix(a, b, (Math.sin(row * 12.9 + Math.floor(along / 1.6) * 78.2) * 43758.5 % 1 + 1) % 1) }
+export const tiles = (a: string, b: string, size = 0.4): Paint => (x, z) => (Math.floor(x / size) + Math.floor(z / size)) % 2 ? a : b
+export function shell(s: Sculpt, floor: Paint, wall: Paint, side: Paint, skirting: string, shine: number, accent: string) {
+  const { w, d } = ROOM, h = flat ? LOW : ROOM.h
   s.sheet(floor, [X0, 0, 0], [w, 0, 0], [0, 0, -d], 47, 32, { gloss: shine })
   s.sheet(wall, [X0, 0, BACK], [w, 0, 0], [0, h, 0], 42, 25, { gloss: 0.1 })
   s.sheet(side, [X0, 0, 0], [0, 0, -d], [0, h, 0], 28, 25, { gloss: 0.1 })
   s.box(skirting, w, 0.12, 0.04, 0, 0, BACK + 0.02, { r: 0.01, cell: 0.2, ghost: true }).box(skirting, 0.04, 0.12, d, X0 + 0.02, 0, BACK / 2, { r: 0.01, cell: 0.2, ghost: true })
   frame(s, accent)
+  if (flat) { for (const [bw, bd, x, z] of [[w + 0.26, 0.14, -0.08, BACK - 0.08], [0.14, d + 0.02, X0 - 0.08, BACK / 2]] as const) s.box('#6b647b', bw, h - 0.02, bd, x, 0, z, { gloss: 0.15, r: 0.01, cell: 0.3 }).box(accent, bw + 0.03, 0.07, bd + 0.03, x, h - 0.02, z, { gloss: 0.5, r: 0.02, cell: 0.2 }); return }
   s.block(w + 0.4, 0.3, d, 0, h, BACK / 2)
 }
 /** Slab, outside wall and lift shaft: the same on every floor, so they pile up. */
 function frame(s: Sculpt, accent: string, roofed = true) {
   const { w, h, d, slab, lift } = ROOM, total = w + 0.3 + lift + 0.2, mid = X0 - 0.15 + total / 2
+  if (flat) { neon(s, accent, [X0 + 0.05, 0.012, 0.05], [X1 - 0.05, 0.012, 0.05], 0.02, 0.35); return }
   s.box('#4a4557', total, slab - 0.02, d + 0.12, mid, -slab, BACK / 2, { gloss: 0.18, r: 0.03, cell: 0.35 })
   // The edge of the slab carries the colour of the floor.
   s.box('#26232f', w + 0.02, 0.13, 0.03, 0, -0.225, 0.065, { gloss: 0.5, r: 0.01, ghost: true }); neon(s, accent, [X0 + 0.05, -0.05, 0.07], [X1 - 0.05, -0.05, 0.07], 0.018, 0.35)
@@ -127,8 +133,8 @@ function shaft(s: Sculpt, h: number) {
 }
 
 /* ---------- the rooms ---------- */
-type Maker = (s: Sculpt, stage: number) => Mood
-const warm = (x: number, z: number, power = 3.1, y = 2.02): Lamp => ({ p: [x, y, z], color: '#ffc98a', power, soft: 0.16 })
+export type Maker = (s: Sculpt, stage: number) => Mood
+export const warm = (x: number, z: number, power = 3.1, y = 2.02): Lamp => ({ p: [x, y, z], color: '#ffc98a', power, soft: 0.16 })
 
 const MAKE: Record<PartId, Maker> = {
   envios: (s, stage) => {
@@ -240,7 +246,7 @@ const MAKE: Record<PartId, Maker> = {
     if (stage >= 1) { s.group(-0.62, 0, -0.62, 0.5, () => { s.box('#e2a24a', 0.34, 0.03, 0.3, 0, 0.44, 0.02, { r: 0.015 }).box('#e2a24a', 0.34, 0.16, 0.03, 0, 0.66, -0.13); for (const x of [-0.17, 0.17]) s.rod('#23202b', 0.014, [x, 0, 0.14], [x, 0.85, -0.14]).rod('#23202b', 0.014, [x, 0, -0.14], [x, 0.46, 0.14]) }); s.box('#f1ede4', 0.3, 0.22, 0.03, -0.4, 0.01, -0.35, { rx: -0.35, ry: 0.4 }).box('#17151c', 0.32, 0.06, 0.035, -0.4, 0.22, -0.42, { rx: -0.35, ry: 0.4 }) }
     if (stage >= 2) {
       softbox(0.12, -2.35, 0.9, 1.45); plant(s, -2.05, -0.55, 1, '#4fd6ff')
-      s.rod('#23202b', 0.02, [0.1, 2.3, -1.6], [2.3, 2.3, -1.6], METAL); for (const [x, c] of [[0.6, '#ff5f8f'], [1.3, '#ffd24a'], [2, '#4fd6ff']] as const) s.tube('#17151c', 0.08, 0.2, x, 2.05, -1.62, { gloss: 0.5, rx: -0.3 }).tube(c, 0.065, 0.02, x, 2.04, -1.58, { glow: 1, pulse: 0.8, rx: -0.3 }).halo(c, 0.6, x, 2.02, -1.5, 0.8)
+      s.rod('#23202b', 0.02, [0.1, 2.3, -1.6], [2.3, 2.3, -1.6], METAL); if (flat) for (const x of [0.1, 2.3]) s.rod('#23202b', 0.02, [x, 0, -1.6], [x, 2.3, -1.6], METAL); for (const [x, c] of [[0.6, '#ff5f8f'], [1.3, '#ffd24a'], [2, '#4fd6ff']] as const) s.tube('#17151c', 0.08, 0.2, x, 2.05, -1.62, { gloss: 0.5, rx: -0.3 }).tube(c, 0.065, 0.02, x, 2.04, -1.58, { glow: 1, pulse: 0.8, rx: -0.3 }).halo(c, 0.6, x, 2.02, -1.5, 0.8)
     }
     if (stage >= 3) { s.box('#0f1c27', 1.75, 0.62, 0.06, -1.42, 0.92, BACK + 0.05, { gloss: 0.6 }); for (let i = 0; i < 3; i++) s.group(-1.98 + i * 0.56, 0.96, BACK + 0.09, 0, () => { const c = ['#4fd6ff', '#ff5f8f', '#ffd24a'][i]; s.box(mix(c, '#101018', 0.7), 0.5, 0.54, 0.012, 0, 0, 0, { glow: 0.6, r: 0 }); for (let k = 0; k < 6; k++) s.box(k % 3 ? c : '#fff', 0.05, 0.08 + Math.abs(Math.sin(k * 2 + i)) * 0.36, 0.012, -0.19 + k * 0.077, 0.05, 0.01, { glow: 0.9, pulse: 1, r: 0 }); s.halo(c, 0.8, 0, 0.27, 0.1, 0.6) }) }
     pendant(s, -1.4, -1.2, '#ffe4bd', '#4fd6ff')
@@ -301,7 +307,7 @@ const MAKE: Record<PartId, Maker> = {
     frame(s, '#d9ff6b', false)
     const { w, d } = ROOM, dance = (x: number, z: number) => x > 1.3 && x < 3.95 && z > 0.45 && z < 2.05
     s.sheet((x, z) => stage >= 2 && dance(x, z) ? null : planks('#a9744a', '#bd855a', '#6e4428', 0.2)(x, z), [X0, 0, 0], [w, 0, 0], [0, 0, -d], 47, 32, { gloss: 0.35 })
-    s.box('#4a4557', ROOM.lift + 0.2, 0.1, 1.75, LIFT_X, 0, -0.87, { cell: 0.3 }).box('#5a5468', ROOM.lift + 0.1, 1.1, 1.2, LIFT_X, 0.1, -2.5, { cell: 0.25 })
+    if (!flat) s.box('#4a4557', ROOM.lift + 0.2, 0.1, 1.75, LIFT_X, 0, -0.87, { cell: 0.3 }).box('#5a5468', ROOM.lift + 0.1, 1.1, 1.2, LIFT_X, 0.1, -2.5, { cell: 0.25 })
     // Rail of glass and brass, booth and string lights.
     for (let i = 0; i <= 6; i++) s.box('#e2b765', 0.04, 0.5, 0.04, X0 + 0.06 + i * (w - 0.12) / 6, 0, BACK + 0.05, METAL); s.rod('#e2b765', 0.022, [X0 + 0.06, 0.5, BACK + 0.05], [X1 - 0.06, 0.5, BACK + 0.05], METAL)
     for (let i = 0; i <= 4; i++) s.box('#e2b765', 0.04, 0.5, 0.04, X0 + 0.05, 0, -0.05 - i * 0.77, METAL); s.rod('#e2b765', 0.022, [X0 + 0.05, 0.5, -0.05], [X0 + 0.05, 0.5, BACK + 0.05], METAL)
@@ -360,3 +366,5 @@ export const PART_IDS = Object.keys(MAKE) as PartId[]
 export function makeRoom(id: PartId, stage: number): { baked: Baked; mood: Mood } { const s = new Sculpt(), mood = MAKE[id](s, stage); return { baked: bake(s, mood), mood } }
 /** Lamps only, for whoever walks through the room. */
 export function moodOf(id: PartId, stage: number): Mood { return MAKE[id](new Sculpt(), stage) }
+/** One room of the single-floor version. */
+export function makeLow(make: PartId | Maker, stage: number): { baked: Baked; mood: Mood } { flat = true; try { const s = new Sculpt(), mood = (typeof make === 'string' ? MAKE[make] : make)(s, stage); return { baked: bake(s, mood), mood } } finally { flat = false } }

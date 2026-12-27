@@ -385,3 +385,7 @@ Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escen
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12
 
 Idle Studio rehecho desde cero en `src/arcade/edificio/`: un edificio 3D que crece planta a planta. Convive con el actual, con partida propia, y se abre desde `/test` y `?seccion=arcade&juego=idle-edificio`. Pendiente de que el propietario los compare y elija. Detalle en `docs/DANZ_IDLE_STUDIO.md`.
+
+## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12
+
+Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, puestos y personas que se mejoran; parado no se gana nada. Se abre desde `/test` y `?seccion=arcade&juego=idle-local`. Pendiente de que el propietario la pruebe. La sala común estilo Habbo va aparte. Detalle en `docs/DANZ_IDLE_STUDIO.md`.

@@ -1,6 +1,6 @@
 /** IDLE STUDIO · EL EDIFICIO: what each floor is, who works there and what it costs. */
 export type FloorId = 'envios' | 'musica' | 'moda' | 'video' | 'primos' | 'sello' | 'azotea'
-export type CastId = 'luitzmi' | 'chicharro' | 'roncero' | 'juanfran' | 'cosa' | 'alpi' | 'mike' | 'jokano' | 'leon' | 'tomy' | 'baul' | 'mono' | 'amanda' | 'crowd0' | 'crowd1' | 'crowd2'
+export type CastId = 'luitzmi' | 'chicharro' | 'roncero' | 'juanfran' | 'cosa' | 'alpi' | 'mike' | 'jokano' | 'leon' | 'tomy' | 'baul' | 'mono' | 'amanda' | 'crowd0' | 'crowd1' | 'crowd2' | 'crowd3' | 'crowd4' | 'crowd5' | 'crowd6' | 'vip' | 'jefe'
 
 export type FloorDef = {
   id: FloorId
