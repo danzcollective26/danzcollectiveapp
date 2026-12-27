@@ -19,8 +19,13 @@ export default function LetraGame({ onBack }: { onBack: () => void }) {
   // The invitation link carries the room code. It is read once: leaving the room must not open it again.
   const invited = useRef(new URLSearchParams(window.location.search).get('sala') ?? '')
   const game = () => (frame.current?.contentWindow as GameWindow | null | undefined)?.letra
+  // The frame can finish loading before its scripts have set the town up, so this waits for the game to be there.
+  const waiting = useRef(0)
   const connect = () => {
-    game()?.conecta(client ? liveRooms(client) : null, () => back.current(), `${window.location.origin}/?seccion=arcade&juego=letra-pequena`, invited.current)
+    window.clearTimeout(waiting.current)
+    const letra = game()
+    if (!letra) { waiting.current = window.setTimeout(connect, 150); return }
+    letra.conecta(client ? liveRooms(client) : null, () => back.current(), `${window.location.origin}/?seccion=arcade&juego=letra-pequena`, invited.current)
     invited.current = ''
     frame.current?.contentWindow?.focus()
   }
@@ -28,7 +33,7 @@ export default function LetraGame({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = overflow }
+    return () => { document.body.style.overflow = overflow; window.clearTimeout(waiting.current) }
   }, [])
   return <div className="letra-game">
     <iframe ref={frame} src="/arcade/letra-pequena/index.html" title="Letra pequeña" allow="fullscreen; clipboard-write; web-share; autoplay" onLoad={connect} />

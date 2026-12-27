@@ -40,6 +40,7 @@ function tienda(i, s, color) { // s = {o,f}; mira hacia fuera (+z)
 
 // ---------- personajes ----------
 function muneco(ch, gorro) {
+  if (Gente.es(ch)) return Object.assign(Gente.muneco(ch, gorro), ANIMO());
   const col = Motor.CHARS[ch].color, dk = '#' + new T3.Color(col).multiplyScalar(.7).getHexString(), root = new T3.Group(), J = { root, ch };
   const piel = { remedios: '#f7cfa4', kiko: '#fff8ec', manolo: '#7d4f35', lola: '#f3e7d0', paca: '#7ccb4a', nico: '#d8d0ca', dolores: '#f9bfd2', bartolo: '#cdb592' }[ch], pie = { remedios: '#5a2f1c', kiko: '#f2a324', manolo: '#2b1a2e', lola: '#4a3a30', paca: '#4f9a34', nico: '#8d8580', dolores: '#f2a324', bartolo: '#5c402c' }[ch];
   const body = new T3.Group(); root.add(body); J.body = body;
@@ -100,12 +101,13 @@ function muneco(ch, gorro) {
   const pap = solid(new Build().add(rbox(.46, .58, .03, .01), '#fffbe9').add(rbox(.3, .05, .02, .005), '#a89f8b', 0, .17, .02).add(rbox(.3, .035, .02, .005), '#cfc5ad', 0, .06, .02).add(rbox(.3, .035, .02, .005), '#cfc5ad', 0, -.02, .02).add(sph(.07), '#e2382b', .1, -.17, .03, 0, 0, 0, 1, 1, .4).geo()); pap.position.set(-.06, -.74, .16); pap.rotation.set(1.2, 0, .12); pap.visible = false; J.bD.add(pap); J.papel = pap;
   if (J.alto) { H.position.y += J.alto; H.userData.y = H.position.y; } if (gorro) ponGorro(J, gorro);
   root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-  Object.assign(J, { ch, tic: false, animo: 'normal', anda: 0, fase: Math.random() * 6, ticT: 0, gesto: null, gT: 0, sq: 0, sv: 0, plano: 0, parp: 1 }); return J;
+  return Object.assign(J, ANIMO());
 }
+const ANIMO = () => ({ tic: false, animo: 'normal', anda: 0, fase: Math.random() * 6, ticT: 0, gesto: null, gT: 0, sq: 0, sv: 0, plano: 0, parp: 1 });
 const ANDAR = { remedios: [21, .05], kiko: [18, .15], manolo: [12, .12], lola: [14, .3], paca: [13, .34], nico: [20, .24], dolores: [16, .12], bartolo: [8, .05] }; // ritmo y bote al caminar
 const DURA = { baila: 1.8, bosteza: 1.6, reloj: 1.7, salta: .8, saluda: 1.4, come: 1.5 };
 function mover(J, t, dt) {
-  const k = J.anda, AN = ANDAR[J.ch], w = Math.sin(t * AN[0]), L = T3.MathUtils.lerp, f = t + J.fase; let bdx = -w * k * .8, bix = w * k * .8, bdz = .35, biz = -.35, hx = Math.sin(f * 1.7) * .03, hz = Math.sin(f * 1.1) * .04, hy = 0, by = Math.abs(w) * k * AN[1] + Math.sin(f * 2.4) * .012, ox = 0, oy = 0, ceja = -.12, alt = 0;
+  const k = J.anda, AN = J.D?.paso || ANDAR[J.ch], w = Math.sin(t * AN[0]), L = T3.MathUtils.lerp, f = t + J.fase; let bdx = -w * k * .8, bix = w * k * .8, bdz = .35, biz = -.35, hx = Math.sin(f * 1.7) * .03, hz = Math.sin(f * 1.1) * .04, hy = 0, by = Math.abs(w) * k * AN[1] + Math.sin(f * 2.4) * .012, ox = 0, oy = 0, ceja = -.12, alt = 0;
   J.fI.rotation.x = w * k * .9; J.fD.rotation.x = -w * k * .9;
   if (J.papel.visible) { bdx = -1.15; bdz = -.1; }
   if (J.habla) { hx += Math.sin(t * 13) * .05; bix = -.7 + Math.sin(t * 7) * .3; biz = -.6; }
@@ -130,7 +132,8 @@ function mover(J, t, dt) {
   J.boca.visible = boca > .08; J.boca.scale.set(.9 + boca * .15, Math.max(.05, boca), 1); J.body.rotation.y = ry;
   J.sv += (-230 * J.sq - 11 * J.sv) * dt; J.sq = T3.MathUtils.clamp(J.sq + J.sv * dt, -.55, .5); if (J.plano > 0) { J.plano -= dt; J.sq = -.72; J.sv = 0; if (J.plano <= 0) J.sv = 9; } J.body.scale.set(1 - J.sq * .6, 1 + J.sq, 1 - J.sq * .6);
   const c = J.tic ? (J.ticT += dt) % 2.1 : 0, on = J.tic && c < 1.25, p = on ? Math.sin(c / 1.25 * Math.PI) : 0;
-  if (J.gafas) { J.gafas.position.y = .54 + (on ? Math.sin(c * 16) * .05 * p : 0); J.gafas.rotation.z = on ? Math.sin(c * 11) * .14 * p : 0; if (on) { bix = -2.55 * p; biz = .42 * p; } }
+  if (J.D) ({ bdx = bdx, bix = bix, bdz = bdz, biz = biz, hx = hx, hy = hy, hz = hz, ox = ox } = Gente.cara(J, on, p, c, t));
+  else if (J.gafas) { J.gafas.position.y = .54 + (on ? Math.sin(c * 16) * .05 * p : 0); J.gafas.rotation.z = on ? Math.sin(c * 11) * .14 * p : 0; if (on) { bix = -2.55 * p; biz = .42 * p; } }
   if (J.cresta) { J.cresta.rotation.z = on ? Math.sin(c * 24) * .75 * p : Math.sin(f * 2) * .04; J.cresta.scale.y = 1 + p * .45; }
   if (J.humo) J.humo.forEach(m => { const u = on ? c / 1.25 : 1; m.material.opacity = on ? (1 - u) * .95 : 0; m.position.set(m.userData.s * (.14 + u * .85), .36 + u * .5, .62 + u * .3); m.scale.setScalar(.6 + u * 2.1); });
   if (J.ch === 'lola' && on) { ox = .085 * Math.min(1, p * 2); oy = .05 * p; hy = .5 * Math.min(1, p * 1.6); }
@@ -257,7 +260,7 @@ class Escena {
     if (m === 'poli') this.vista = { a: ang(G.poli) + .1, r: alto ? 24 : 21, h: 7, y: 1.8, f: 40 };
     if (m === 'tienda') this.vista = { a: ang(x) + .07, r: alto ? 21.2 : 19.2, h: 5.2, y: 2 + ((G.S[x].f || 1) - 1) * .5, f: 40 };
     if (m === 'todo') this.vista = { a: this.vista.a + .6, r: alto ? 44 : 35, h: alto ? 25 : 18, y: 1, f: 40 };
-    if (m === 'duelo') this.vista = { a: ang(x), r: alto ? 20.3 : 17.9, h: 2.7, y: 1.5, f: 34 };
+    if (m === 'duelo') this.vista = { a: ang(x), r: alto ? 21.3 : 18.5, h: 2.8, y: 1.66, f: 34 };
     if (m === 'cara') this.vista = { a: x, r: alto ? 20 : 18, h: 2.8, y: 1.35, f: 34 };
     if (m === 'final') this.vista = { a: 0, r: alto ? 33 : 24, h: 4.6, y: alto ? 2.6 : 1.9, f: 34 };
     if (m === 'menu') this.vista = { a: .3, r: alto ? 41 : 33, h: 16, y: 1.2, f: 40 };
@@ -276,7 +279,7 @@ class Escena {
   }
   retrato(ch, gorro) { let r; this.estudio(foto => { const J = muneco(ch, gorro); mover(J, 1, .2); const d = ch === 'dolores' ? .16 : 0; r = foto(J.root, '#' + new T3.Color(Motor.CHARS[ch].color).lerp(new T3.Color('#fff'), .55).getHexString(), 1.9 + d + (gorro ? .12 : 0), gorro ? 5.1 : 4.3, .7, 1.62 + d + (gorro ? .12 : 0)); }); return r; }
   retratos() {
-    const r = {}; for (const ch in Motor.CHARS) r[ch] = this.retrato(ch);
+    const r = {}; for (const ch in Motor.CHARS) r[ch] = Gente.es(ch) ? `gente/${ch}.webp` : this.retrato(ch);
     this.estudio(foto => { const pon = (k, B, bg, z, m, e = 1) => { const b = new Build(); B(b); const o = solid(b.geo()); o.rotation.set(.15, -.25, 0); o.scale.setScalar(e); r[k] = foto(o, bg, m + .38, z, 0, m); };
       for (const k in DIBUJO) pon(k, DIBUJO[k], { mangar: '#9ad6a0', cascara: '#8fd8ea', marron: '#f3b27a', liar: '#ffd0e0', cambiazo: '#c9b4ee', dados: '#9fd3f5' }[k], 4.6, .62);
       for (const k in GORROS) pon('g_' + k, GORROS[k], '#ffe6a3', 3.7, .33); for (const [k, m, e] of [['pato', .6, .8], ['piano', .6, .8], ['abeja', .1, 2.6]]) pon('c_' + k, COSAS[k], '#ffd0c4', 4.2, m, e); });

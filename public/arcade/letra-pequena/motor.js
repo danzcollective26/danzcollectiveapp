@@ -3,6 +3,20 @@
 const SHOPS = [null, 'Panadería', 'Pescadería', 'Heladería', 'Relojería', null, 'Floristería', 'Pizzería', null, 'Sombrerería', null, 'Zapatería', 'Palomitería', 'Joyería', 'Botica', null, 'Juguetería', null, 'Librería', 'Guitarrería'];
 const ESP = { 0: 'salida', 5: 'calabozo', 8: 'callejon', 10: 'regalo', 15: 'comisaria', 17: 'callejon' };
 const CHARS = {
+  // los doce del colectivo: `col` marca de dónde salen los rivales
+  juanfranela: { name: 'Juanfranela', color: '#5fc9f2', lie: .5, tic: 'se baja el gorro', col: 1 },
+  chichabass: { name: 'Chicha-Bass', color: '#f0433a', lie: .35, tic: 'sonríe', col: 1 },
+  jokannon: { name: 'Jokannon', color: '#ff8a1f', lie: .55, tic: 'le da vueltas al palillo', col: 1 },
+  luismisil: { name: 'Luismísil', color: '#ff5fa8', lie: .65, tic: 'se baja las gafas', col: 1 },
+  mike: { name: 'M$M', color: '#f2b91c', lie: .75, tic: 'tira una moneda al aire', col: 1 },
+  ron007: { name: 'Ron007', color: '#2f62e0', lie: .6, tic: 'levanta la coleta', col: 1 },
+  cosanostra: { name: 'Cosa Nostra', color: '#8a5a32', lie: .6, tic: 'se estira la barba', col: 1 },
+  leonidas: { name: 'Leónidas', color: '#a3203a', lie: .4, tic: 'enseña un diente que brilla', col: 1 },
+  bauldozer: { name: 'Bauldozer', color: '#cfe31c', lie: .3, tic: 'hace saltar el casco', col: 1 },
+  tomyhawk: { name: 'Tomyhawk', color: '#2f9e44', lie: .45, tic: 'hace girar un hacha', col: 1 },
+  monolito: { name: 'Monolito', color: '#4b4658', lie: .25, tic: 'junta las manos', col: 1 },
+  alpixel: { name: 'Alpixel', color: '#8b5cf6', lie: .7, tic: 'se queda colgado', col: 1 },
+  // los vecinos de siempre
   remedios: { name: 'Remedios', color: '#8b3fc0', lie: .7, tic: 'se toca las gafas' },
   kiko: { name: 'Kiko', color: '#e2382b', lie: .5, tic: 'sacude la cresta' },
   manolo: { name: 'Manolo', color: '#2467c9', lie: .28, tic: 'echa humo' },
@@ -64,9 +78,9 @@ function puede(G, p, c, q) { // ¿tiene sentido decir esa jugarreta?
 function create(me, seed, tuto, largo = ROUNDS) { // `me`: un personaje, o la lista de personas que comparten el móvil
   const gente = Array.isArray(me) ? me : [{ ch: me }]; me = gente[0].ch;
   const G = { v: 2, seed: seed >>> 0, round: 1, turn: 0, tuto: tuto ? 3 : 0, P: [], S: [], rec: [], poli: POLI, over: null, R: largo, suceso: null, vistos: [], grupo: gente.length > 1 };
-  const rest = Object.keys(CHARS).filter(c => !gente.some(q => q.ch === c));
+  const rest = Object.keys(CHARS).filter(c => CHARS[c].col && !gente.some(q => q.ch === c));
   for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rnd(G) * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
-  if (tuto) { const k = rest.indexOf(me === 'remedios' ? 'lola' : 'remedios'); [rest[0], rest[k]] = [rest[k], rest[0]]; }
+  if (tuto) { const k = rest.indexOf(me === 'chichabass' ? 'mike' : 'chichabass'); [rest[0], rest[k]] = [rest[k], rest[0]]; }
   G.P = [...gente, ...rest.map(ch => ({ ch }))].slice(0, 4).map(({ ch, nick, gorro }, i) => ({ ch, nick, gorro, bot: i >= gente.length, cash: START, pos: 0, out: false, bus: false, preso: false, mano: [roba(G), roba(G)] }));
   G.S = SHOPS.map(() => ({ o: -1, t: 1, f: 1, c: 0 })); G.rec = G.P.map(() => ({ seen: 0, lied: 0 })); G.st = G.P.map(ST); G.man = G.P.map(() => [0, 0, 0, 0]);
   const free = SHOPS.flatMap((s, i) => s && i !== 3 && i !== 6 ? [i] : []), give = (i, p) => { G.S[i].o = p; G.S[i].t = contrato(G); };

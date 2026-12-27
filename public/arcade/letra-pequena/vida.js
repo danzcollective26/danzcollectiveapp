@@ -38,7 +38,7 @@ const GORROS = {
   fiesta: b => { b.add(new T3.ConeGeometry(.34, .8, 20), '#ff5f8f', 0, .4, 0).add(sph(.12), '#ffc93c', 0, .84, 0); for (let k = 0; k < 9; k++) { const a = k * 2.4, y = .12 + (k % 3) * .2, q = .34 * (1 - y / .8); b.add(sph(.055, 6, 5), ['#fff', '#2f7fd0', '#ffc93c'][k % 3], Math.sin(a) * q, y, Math.cos(a) * q); } }
 };
 const PONE = { remedios: [1.3, -.08, .78], kiko: [.3, 0, .72], manolo: [.98, .04, .95], lola: [1, .16, .72], paca: [.86, -.1, .78], nico: [.93, .06, .6], dolores: [.83, .02, .72], bartolo: [.96, -.04, 1] }; // altura, fondo y tamaño en cada cabeza
-function ponGorro(J, k) { const b = new Build(); GORROS[k](b); const m = solid(b.geo()), [y, z, e] = PONE[J.ch]; m.position.set(0, y, z); m.scale.setScalar(e); m.traverse(o => o.frustumCulled = false); (J.cresta || J.head).add(m); }
+function ponGorro(J, k) { const b = new Build(); GORROS[k](b); const m = solid(b.geo()), [y, z, e] = J.D?.gorro || PONE[J.ch]; m.position.set(0, y, z); m.scale.setScalar(e); m.traverse(o => o.frustumCulled = false); if (J.gorro) m.position.sub(J.gorro.userData.b); (J.cresta || J.gorro || J.head).add(m); }
 const moldes = {}, cosa = k => { let g = moldes[k]; if (!g) { const b = new Build(); COSAS[k](b); g = moldes[k] = b.geo(); } return solid(g); };
 
 // ---------- partículas: una sola malla para confeti, polvo, gotas y estrellas ----------

@@ -17,7 +17,7 @@ globalThis.Red = (() => {
   const limpia = (t, n = 10) => String(t ?? '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
   const pesa = o => new TextEncoder().encode(JSON.stringify(o)).length;
   const valida = g => g && Array.isArray(g.P) && g.P.length >= 2 && g.P.length <= 4 && g.P.every(q => q && typeof q.i === 'string' && Motor.CHARS[q.c]) && new Set(g.P.map(q => q.c)).size === g.P.length && Number.isInteger(g.s) && (g.R === 6 || g.R === 12) && Number.isFinite(g.t);
-  function gente() { const v = {}; for (const p of sala?.peers() || []) { const d = p.presence || {}; if (typeof d.id === 'string' && d.id && (!v[d.id] || d.h)) v[d.id] = { id: d.id.slice(0, 20), nick: limpia(d.nick) || 'Alguien', ch: Motor.CHARS[d.ch] ? d.ch : 'kiko', h: d.h ? 1 : 0 }; } return Object.values(v).sort((a, b) => b.h - a.h || (a.id < b.id ? -1 : 1)); }
+  function gente() { const v = {}; for (const p of sala?.peers() || []) { const d = p.presence || {}; if (typeof d.id === 'string' && d.id && (!v[d.id] || d.h)) v[d.id] = { id: d.id.slice(0, 20), nick: limpia(d.nick) || 'Alguien', ch: Motor.CHARS[d.ch] ? d.ch : 'juanfranela', h: d.h ? 1 : 0 }; } return Object.values(v).sort((a, b) => b.h - a.h || (a.id < b.id ? -1 : 1)); }
   function mezcla() {
     if (!alEmpezar) return; // aún no hay pantalla que pueda empezar la partida
     const P = sala.peers().map(p => p.presence || {}); for (const d of P) if (typeof d.id === 'string') visto[d.id] = Date.now();
