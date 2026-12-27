@@ -16,7 +16,7 @@ type Hud = { score: number; next: Level; best: Level; shake: number; danger: boo
 type Pop = { id: number; x: number; y: number; text: string; size: number }
 /** Big fusions hold their breath: the rules stop for a few hundredths, the picture does not. */
 const PAUSE: Partial<Record<Level, number>> = { 3: .02, 4: .035, 5: .06, 6: .09 }
-const RECORDS = 'danz-maleta-v1', MUTED = 'danz-maleta-muted-v1', TAUGHT = 'danz-maleta-meneo-v1', COVER = '/arcade/maleta/portada-provisional-v2.webp'
+const RECORDS = 'danz-maleta-v1', MUTED = 'danz-maleta-muted-v1', TAUGHT = 'danz-maleta-meneo-v1', COVER = '/arcade/maleta/portada-roncero-v1.webp', TALL = '/arcade/maleta/portada-roncero-movil-v1.webp'
 const readRecords = () => { try { return parseRecords(localStorage.getItem(RECORDS)) } catch { return parseRecords(null) } }
 const save = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* Local practice: storage is optional. */ } }
 const taught = () => { try { return localStorage.getItem(TAUGHT) === '1' } catch { return false } }
@@ -123,7 +123,7 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
       { id: 'libre', name: 'MALETA LIBRE', note: 'Cada maleta sale distinta.', badge: 'SIN PRISA', image: COVER, stat: records.best ? num(records.best) : undefined },
       { id: 'dia', name: 'LA MALETA DE HOY', note: 'Las mismas piezas y en el mismo orden para todo el mundo.', badge: 'CAMBIA A LAS 00:00', image: COVER, stat: daily ? num(daily) : undefined },
     ]
-    return <div className="maleta-lobby"><ArcadeLobby title="LA MALETA" eyebrow="PRUEBA JUGABLE" art={COVER} accent="#d8ff1f" artTitle modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => setMode(id === 'dia' ? 'dia' : 'libre')}
+    return <div className="maleta-lobby"><ArcadeLobby title="LA MALETA" eyebrow="PRUEBA JUGABLE" art={TALL} accent="#d8ff1f" artTitle modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => setMode(id === 'dia' ? 'dia' : 'libre')}
       summary={mode === 'dia' ? `Récord de hoy ${num(daily)}` : records.best ? `Récord ${num(records.best)} · ${PIECES[records.level].name}` : 'Junta dos iguales. Que cierre.'}
       onBack={onBack} backLabel="Volver" action={{ label: 'HACER LA MALETA', hint: 'Práctica local, sin DANZPOINTS', onClick: start }}
       settings={<button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>}

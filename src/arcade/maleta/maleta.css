@@ -62,11 +62,12 @@
 .maleta .maleta-over button:focus-visible{outline-color:var(--pink)}
 /* The lobby keeps the shared layout and swaps its teal for ink. */
 .maleta-lobby .arcade-console-menu.arcade-lobby{background:var(--ink)}
-.maleta-lobby .arcade-lobby .lobby-art:after{background:linear-gradient(180deg,#120e1600 52%,#120e16e0 74%,#120e16 100%)}
+.maleta-lobby .arcade-lobby .lobby-art:after{background:linear-gradient(180deg,#120e16d9 0,#120e1600 13%,#120e1600 52%,#120e16e0 74%,#120e16 100%)}
 .maleta-lobby .arcade-console-menu.arcade-lobby :is(.lobby-mode,.lobby-icon,.arcade-menu-back,.arcade-menu-fullscreen,.lobby-sheet){background-color:#1d1823;background-image:none}
 /* …and speaks with the voice of the game. */
 .maleta-lobby .arcade-console-menu.arcade-lobby :is(.lobby-mode-text b,.lobby-play,.lobby-sheet-title){font-family:'LM Display',Impact,sans-serif;font-weight:400;letter-spacing:0}
 .maleta-lobby .arcade-console-menu.arcade-lobby .lobby-play{box-shadow:6px 6px 0 var(--pink)}
+@media(min-aspect-ratio:1/1){.maleta-lobby .arcade-lobby .lobby-art{background-position:center 9%}}
 /* Wide screens (same limit as the stage in Maleta.tsx): the case keeps the full height and the panels go to the sides. */
 @media(min-aspect-ratio:115/100){
   .maleta-top{inset:0 auto 0 0;width:clamp(120px,24vw,230px);grid-template-columns:1fr;grid-template-rows:auto auto 1fr;justify-items:center;gap:14px}
