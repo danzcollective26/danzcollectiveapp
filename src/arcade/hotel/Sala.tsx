@@ -7,7 +7,7 @@ import type { StudioSound } from "../idle/studio/sound.ts"
 import { buy, buyStyle, CURIOSO, grow, put, store as stow, type Bolsillo, type Event } from "./bolsillo.ts"
 import { CATALOG, fits, objAt, shapeOf, type Placed } from "./casa.ts"
 import { GRACIAS } from "./gracias.ts"
-import { FotoPanel, NotasPanel, polaroid, PulsoPanel } from "./manos.tsx"
+import { FotoPanel, InstrumentoPanel, polaroid, PruebaPanel } from "./manos.tsx"
 import { nota, suena } from "./ruidos.ts"
 import { MACHINE_GAMES } from "./machines.tsx"
 import { Banner, GAMES } from "./Marcador.tsx"
@@ -380,7 +380,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     : here === "vestibulo" ? { label: "Trabajos", line: "Gana fichas para tu habitación", act: () => setSheet("jobs") }
     : jobsHere.length ? { label: "Trabajar aquí", line: JOBS[jobsHere[0]!].line, act: () => setSheet("jobs") } : null
 
-  return <div className="hd-room" data-phase={hud.phase} data-game={hud.kind} data-status={status} data-room={here} data-bots={hud.bots}>
+  return <div className="hd-room" data-phase={hud.phase} data-game={hud.kind} data-status={status} data-room={here} data-bots={hud.bots} data-cerca={hands !== null}>
     <canvas ref={canvasRef} className="hd-canvas" aria-label={`${title}, en vista isométrica. Toca el suelo para andar.`} />
     <div className="hd-top">
       <button type="button" className="hd-icon hd-dance" onClick={hotel.onExit}>← Salir</button>
@@ -418,9 +418,6 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
 
       {decor && sheet !== "shop" && <DecorPanel pocket={pocket} decor={decor} setDecor={setDecor} onTurn={turn} onStore={() => { if (decor.sel !== null) { setPocket(stow(pocket, decor.sel)); setDecor({ hold: null, r: 0, sel: null }) } }} onStyle={(what, i) => pay(buyStyle(pocket, what, i), "")} onGrow={() => pay(grow(pocket), "Habitación ampliada")} onShop={() => setSheet("shop")} onDone={() => setDecor(null)} open={saved.open} onOpen={(open) => store({ ...saved, open })} />}
 
-      {hands && !sheet && !decor && (hands.what === "foto" ? <FotoPanel src={hands.src} onSave={() => share(hands.blob)} onClose={() => setHands(null)} />
-        : hands.what === "notas" ? <NotasPanel kind={hands.kind} onNote={(n) => world.touch(hands.i, n)} onClose={() => setHands(null)} />
-        : <PulsoPanel kind={hands.kind} onScore={(n) => world.touch(hands.i, n)} onClose={() => setHands(null)} />)}
       {cta && <button type="button" className="hd-play" onClick={cta.act}><b>{cta.label}</b><small>{cta.line}</small></button>}
       {hud.phase === "lobby" && !sheet && <div className="hd-lobby"><p><b>{game.name}{hud.bots ? " con bots" : ""} {hud.bots || hud.humans >= MIN_PEOPLE ? `empieza en ${hud.left}` : `espera gente · ${hud.left}`}</b><span>{!hud.mine ? hud.seats.map((s) => s.name).join(", ") : hud.bots || hud.humans >= MIN_PEOPLE ? game.how : "Hotel avisado. Falta alguien más."}</span></p>{!hud.mine ? <button type="button" className="hd-main" onClick={() => world.play(hud.kind)}>Me apunto</button> : <><button type="button" className="hd-ghost" onClick={() => world.quit()}>Salir</button>{hud.bots || hud.humans >= MIN_PEOPLE ? <button type="button" className="hd-main" onClick={() => world.startNow()}>Empezar ya</button> : <button type="button" className="hd-main" onClick={withBots}>Con bots</button>}</>}</div>}
       {run && <button type="button" className="hd-run" data-stop={hud.phase === "stop"} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); world.setRun(true) }} onPointerUp={() => world.setRun(false)} onPointerCancel={() => world.setRun(false)} onContextMenu={(e) => e.preventDefault()}>{hud.phase === "stop" ? "¡Quieto!" : hud.kind === "karts" ? "Acelerar" : "Mantén para andar"}</button>}
@@ -436,6 +433,9 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
         <button type="button" className="hd-icon" aria-label="Cambiar de ropa" aria-expanded={sheet === "look"} onClick={() => setSheet(sheet === "look" ? null : "look")}><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M5 2h1v1h4V2h1l4 2v4h-3v6H4V8H1V4z" /></svg></button>
       </div>}
     </div>
+    {hands && !sheet && !decor && (hands.what === "foto" ? <FotoPanel src={hands.src} onSave={() => share(hands.blob)} onClose={() => setHands(null)} />
+      : hands.what === "notas" ? <InstrumentoPanel kind={hands.kind} onNote={(n) => world.touch(hands.i, n)} onClose={() => setHands(null)} />
+      : <PruebaPanel kind={hands.kind} onScore={(n) => world.touch(hands.i, n)} onClose={() => setHands(null)} />)}
     {flash > 0 && <div key={flash} className="hd-flash" />}
     {cabinet?.load && createPortal(<div className="hd-machine" role="dialog" aria-label={cabinet.name}><Suspense fallback={<p role="status">Encendiendo {cabinet.name}…</p>}><cabinet.load onBack={() => setMachine(null)} /></Suspense></div>, document.body)}
   </div>

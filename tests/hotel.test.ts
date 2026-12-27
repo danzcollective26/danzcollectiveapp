@@ -13,6 +13,7 @@ import { BOT_PAID, buy, buyStyle, DAILY, dealOf, FOREVER, GIFT, grow, happen, lo
 import { BAGS, LITTER, serveOne, startShift } from "../src/arcade/hotel/trabajos.ts"
 import { DICE_BAU, escondite, frase, GRACIAS, NOTAS, OFICIO, punteria, TOPE, veredicto } from "../src/arcade/hotel/gracias.ts"
 import { largoDe } from "../src/arcade/hotel/pared.ts"
+import { DURACION, INSTRUMENTOS, PRUEBAS } from "../src/arcade/hotel/primerplano.ts"
 import { thingsOf } from "../src/arcade/hotel/tocar.ts"
 import { BREAK, FILMS, showing, subtitle } from "../src/arcade/hotel/cine.ts"
 
@@ -354,4 +355,14 @@ test("probar objetos paga una sola vez por tipo, y quien ya jugaba recibe su reg
   assert.ok(one.coins >= b.coins + 2); assert.deepEqual(happen(one, { e: "find", id: "sofa" }).b, one)
   const { vistos, caja, ...before } = b, old = parseBolsillo({ ...before, casa: packCasa(b.casa) })!; assert.deepEqual(vistos, []); assert.equal(caja, 1)
   assert.ok(old); const got = openCaja(old); assert.ok(got.news); assert.equal(got.b.inv.gata, 1); assert.equal(openCaja(got.b).news, null); assert.equal(openCaja(b).news, null)
+})
+
+test("todo lo que se juega de cerca tiene su dibujo y cada sonido se toca donde se ve", () => {
+  for (const [kind, gr] of Object.entries(GRACIAS)) { if (gr.abre === "notas") assert.ok(INSTRUMENTOS[kind], kind); if (gr.abre === "pulso") assert.ok(PRUEBAS[kind], kind) }
+  for (const [kind, it] of Object.entries(INSTRUMENTOS)) {
+    assert.equal(it.at.length, NOTAS)
+    it.at.forEach(([x, y], n) => { const got = it.hit(x, y); assert.ok(kind === "bombo" ? got >= 0 : got === n, `${kind} ${n}: ${got}`) })
+    assert.equal(it.hit(-40, -40), -1)
+  }
+  for (const p of Object.values(PRUEBAS)) assert.ok(p.golpe < DURACION)
 })

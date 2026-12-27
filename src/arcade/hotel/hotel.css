@@ -164,18 +164,21 @@
 /* objetos que se usan con las manos y acceso a tu cuarto */
 .hd-home{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 52px);min-height:44px;display:flex;align-items:center;gap:7px;padding:0 13px 0 10px;border-radius:10px;border:2px solid var(--ink);background:#ffd23f;color:var(--ink)!important;font-weight:900!important;font-size:14px!important;box-shadow:0 3px 0 #b88a12}
 .hd-home:active{transform:translateY(2px);box-shadow:0 1px 0 #b88a12}
-.hd-keys{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
-.hd-keys button{height:108px;min-width:0;padding:0;border:2px solid var(--ink);border-radius:8px 8px 12px 12px;color:var(--ink);box-shadow:inset 0 -9px 0 #0003;touch-action:none;display:grid;align-items:end;justify-items:center}
-.hd-keys button{-webkit-tap-highlight-color:transparent}
-.hd-keys button span{padding-bottom:14px;font-size:11px;font-weight:800}
-.hd-keys button[data-on=true]{filter:brightness(1.3);transform:translateY(3px)}
-.hd-pulso{position:relative;height:40px;border:2px solid var(--ink);border-radius:10px;background:linear-gradient(90deg,#e3123d 0 12%,#ff8a3c 12% 27%,#ffd23f 27% 42%,#5fe07a 42% 47.5%,#fffdf5 47.5% 52.5%,#5fe07a 52.5% 58%,#ffd23f 58% 73%,#ff8a3c 73% 88%,#e3123d 88%)}
-.hd-pulso i{position:absolute;top:-6px;bottom:-6px;width:8px;margin-left:-4px;border:2px solid #fffdf5;border-radius:4px;background:var(--ink)}
-.hd-dale{min-height:64px;font-size:19px!important;touch-action:none}
-.hd-foto{grid-template-columns:auto 1fr;align-items:center}
-.hd-foto img{width:min(150px,38vw);transform:rotate(-3deg);box-shadow:0 6px 18px #0007}
-.hd-foto div{display:grid;gap:8px}
+.hd-cerca{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:12px 10px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#0d081a00 8%,#0d081acc 42%,#0d081af2 78%);touch-action:none;user-select:none;-webkit-user-select:none;animation:hd-sube .22s ease-out}
+.hd-cerca canvas{display:block;width:min(100%,620px,calc((100dvh - 190px) * .98));aspect-ratio:200/202;image-rendering:pixelated;flex:none;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hd-room[data-cerca=true]>:is(.hd-top,.hd-home,.hd-bottom,.hd-note,.hd-shift){visibility:hidden}
+.hd-equis{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:52px;height:52px;padding:0;border:2px solid var(--ink);border-radius:50%;background:var(--lime);color:var(--ink);box-shadow:0 4px 0 #8fb02f}
+.hd-equis svg{width:24px;height:24px;display:block;margin:auto;fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round}
+.hd-grito{margin:0;min-height:58px;max-width:min(92vw,520px);display:grid;align-items:end;text-align:center;font-family:Bungee,system-ui,sans-serif;font-size:19px;line-height:1.2;color:#fffdf5;text-shadow:0 2px 0 var(--ink),0 0 12px #0d081a;animation:hd-bota .3s ease-out}
+.hd-grito[data-bien=true]{font-size:28px;color:var(--lime)}
+.hd-mejor{position:absolute;top:calc(22px + env(safe-area-inset-top));left:16px;font-family:Bungee,system-ui,sans-serif;font-size:16px;color:#ffd23f;text-shadow:0 2px 0 var(--ink)}
+.hd-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hd-foto{width:min(74vw,340px);max-height:62dvh;object-fit:contain;margin-bottom:12px;filter:drop-shadow(0 12px 24px #000a);transform:rotate(-3deg);animation:hd-cae .45s cubic-bezier(.2,1.3,.5,1)}
+.hd-cerca .hd-main{min-width:min(74vw,320px)}
+@keyframes hd-sube{from{opacity:0;transform:translateY(24px)}}
+@keyframes hd-bota{from{transform:scale(.6)}}
+@keyframes hd-cae{from{transform:translateY(-60vh) rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){.hd-cerca,.hd-grito,.hd-foto{animation:none}}
 .hd-flash{position:absolute;inset:0;background:#fff;pointer-events:none;animation:hd-flash .5s ease-out forwards}
 @keyframes hd-flash{to{opacity:0}}
-@media (max-width:400px){.hd-keys button span{font-size:10px}}
 @media (prefers-reduced-motion:reduce){.hd-flash{display:none}}

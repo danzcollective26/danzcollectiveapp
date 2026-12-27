@@ -1824,6 +1824,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 - **Pedido**: la habitación propia no se veía; muchos objetos en todas las salas, decoración con lujo de detalles y que todos los objetos sean interactivos y tengan gracia.
 - **Implementado**: 94 dibujos nuevos de suelo y pared, paredes con papel y molduras; todo objeto responde al toque y lo ve la sala entera; instrumentos, pruebas de puntería y fotomatón; Bau escondido cada día; botón «Mi cuarto», habitación ya amueblada y catálogo de 103 objetos; regalo para quien ya tenía partida.
+- **Rehecho (27/12, 19:04)**: el propietario encontró «muy cutre» el menú de batería, martillo y demás. Ahora cada instrumento y cada prueba se dibuja en grande y se juega tocándolo, sin panel.
 - **Corregido**: en salas altas como la feria, la cámara no subía y dejaba objetos bajo los botones.
 - **Probado**: unitarias, compilación y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio con Realtime simulado.
 - **Pendiente**: lo mismo que HD04, más que el usuario apruebe frases y decoración.

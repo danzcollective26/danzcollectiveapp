@@ -17,7 +17,8 @@ Se abre con `?seccion=arcade&juego=hotel` o desde `/test`. No concede DANZPOINTS
 | `cosas.ts`, `pared.ts` | Dibujo de los objetos de suelo y de pared, y el papel de las paredes |
 | `decorado.ts` | Qué objeto va en cada sitio de cada sala |
 | `gracias.ts` | Qué hace cada objeto al tocarlo |
-| `tocar.ts`, `manos.tsx`, `ruidos.ts` | Movimientos, chispas y gorros; teclado, aguja y foto; sonidos |
+| `tocar.ts`, `ruidos.ts` | Movimientos, chispas y gorros; sonidos |
+| `primerplano.ts`, `manos.tsx` | Instrumentos y pruebas dibujados de cerca, y la foto |
 | `casa.ts` | Habitación propia: catálogo, qué cabe dónde y comprobación al recibirla |
 | `bolsillo.ts` | Fichas, inventario, desafíos y guardado en el dispositivo |
 | `trabajos.ts` | Los tres trabajos |
@@ -77,7 +78,7 @@ El atrás del móvil va paso a paso (`backStep.ts`): recreativa, panel, partida,
 
 - Cada objeto de las salas y de la habitación tiene una entrada en `GRACIAS`: gesto, sonido, lo que suelta y, si procede, frase, estados o un efecto en la persona (gorro, bebida, encoger, crecer, flotar). `tests/hotel.test.ts` falla si se coloca uno que no hace nada.
 - El toque mira el dibujo, no la baldosa. El personaje se acerca y lo usa. Lo ve toda la sala (`{t:"obj"}`), y quien llega después encuentra lo que cambia de estado como quedó.
-- Los instrumentos abren ocho teclas; martillo, canasta, diana, saco y patitos, una aguja que hay que parar en el centro; el fotomatón, una foto que no se sube.
+- Los instrumentos y las pruebas se ven de cerca, sin panel: se toca el propio dibujo (varios dedos a la vez; en guitarra, piano y xilófono se puede pasar el dedo). En martillo, canasta, diana, saco y patitos algo va y viene y se toca en el momento bueno. El fotomatón saca una foto que no se sube.
 - Cada tipo de objeto que se prueba por primera vez da 2 fichas. Bau se esconde cada día en un sitio distinto de cada sala.
 
 ## Trabajos

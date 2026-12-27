@@ -438,11 +438,13 @@ test('objects do something for everyone, keep their state for latecomers and you
   await ana.page.mouse.click(spot.x, spot.y)
   await expect(ana.page.getByText(/^Nuevo: /)).toBeVisible({ timeout: 10_000 })
   await expect.poll(() => beto.page.evaluate(i => (window as any).__hotel.objs.has(i), at)).toBe(true)
-  // The hoop opens its needle.
+  // The hoop opens up close: touching it throws, and the result is read out.
   await use(ana.page, 'canasta')
-  await ana.page.locator('.hd-dale').click({ timeout: 10_000 })
-  await expect(ana.page.getByRole('button', { name: 'Otra vez' })).toBeVisible()
-  await ana.page.getByRole('button', { name: 'LISTO' }).click()
+  const hoop = ana.page.getByRole('region', { name: 'Canasta' })
+  await hoop.locator('canvas').click({ timeout: 10_000 })
+  await expect(hoop.getByText(/^Mejor \d+$|Ni aro/).first()).toBeVisible()
+  await hoop.getByRole('button', { name: 'Dejarlo' }).click()
+  await expect(hoop).toHaveCount(0)
   // Whoever arrives later finds things as they were left.
   const board = await use(beto.page, 'bascula')
   await expect.poll(() => stateOf(beto.page, board), { timeout: 10_000 }).toBeGreaterThan(0)
