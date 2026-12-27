@@ -319,6 +319,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const [report, setReport] = useState(false)
   const [decoZone, setDecoZone] = useState("music")
   const [decoSpotId, setDecoSpotId] = useState<string | null>(null)
+  const openingRef = useRef<((id: string, name: string, sub: string) => void) | null>(null)
   const [party, setParty] = useState<{ big: string; title: string; sub: string } | null>(null)
   const [flash, setFlash] = useState(0)
   const held = useRef(false)
@@ -473,15 +474,13 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       if ((result.state.goods?.length ?? 0) >= SHELF_LIMIT) progressRef.current?.(progressReport("shelf-full", playerRef.current, { loops: result.state.currency }))
     }
     if (result.newMilestones.includes("fashion-unlocked")) {
-      say({ kind: "good", icon: "lock", title: "¡Moda abierta!", sub: "Roncero ya ha opinado del burro" })
+      openingRef.current?.("fashion", "Moda", "Roncero ya ha opinado del burro")
       openedAt.current = performance.now()
     }
     for (const st of IDLE_CONFIG.stations) {
       if (st.id === "fashion" || before.stations[st.id]?.unlocked || !result.state.stations[st.id]?.unlocked) continue
-      say({ kind: "good", icon: "lock", title: `¡${st.name} abierto!`, sub: OPEN_TIP[st.id] })
+      openingRef.current?.(st.id, st.name, OPEN_TIP[st.id] ?? "")
       openedAt.current = performance.now()
-      ctl.particles.confetti(st.id)
-      if (soundRef.current) SOUND.fanfare()
     }
     save(result.state, now)
     return true
@@ -885,13 +884,15 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   }
 
   // el panel de «Siguiente paso» se pliega a lo justo si el objetivo no cambia en un rato
-  const goalTitle = studioGoal(state).title
+  const goal = studioGoal(state)
   const [goalCompact, setGoalCompact] = useState(false)
   useEffect(() => {
     setGoalCompact(false)
-    const timer = window.setTimeout(() => setGoalCompact(true), 4000)
+    // El primer objetivo se queda entero hasta que se cumple; los demás dan tiempo a leerlos
+    if (goal.kind === "first") return
+    const timer = window.setTimeout(() => setGoalCompact(true), 9000)
     return () => window.clearTimeout(timer)
-  }, [goalTitle])
+  }, [goal.title, goal.kind])
   if (!loaded) return <Fullscreen><p role="status" className="hs-loading">Abriendo el estudio…</p></Fullscreen>
 
   if (cast) {
@@ -917,7 +918,6 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const goods = state.goods?.length ?? 0
   const order = currentOrder(state.stations, state.ordersDone, state.orderRound ?? 0)
   const orderHave = order ? Math.min(order.count, state.orderHave ?? 0) : 0
-  const goal = studioGoal(state)
   const crewHere = OPERATOR_ROSTER.filter((op) => op.stationId === station.id)
   const product: ReactNode = station.id === "envios"
     ? <><PixelIcon name="box" size={14} /><b>{goods}/{SHELF_LIMIT}</b> en el estante · vale <PixelIcon name="coin" size={14} /><b>{fmt(shelfValue(state.goods ?? []))}</b></>
@@ -1019,6 +1019,17 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
       }, wait)
     }
     tick(400)
+  }
+  // Abrir un espacio es lo más grande que pasa en el juego: cartel, la cámara va allí y confeti en tres tandas
+  openingRef.current = (id, name, sub) => {
+    const canvas = document.querySelector<HTMLCanvasElement>(".hs-canvas")
+    if (canvas) ctl.lookAt(id, canvas.clientWidth, canvas.clientHeight)
+    setParty({ big: name.toUpperCase(), title: "Espacio nuevo abierto", sub })
+    for (let i = 0; i < (ctl.reducedMotion ? 1 : 3); i++) window.setTimeout(() => ctl.particles.confetti(id), i * 420)
+    if (!ctl.reducedMotion) setFlash((v) => v + 1)
+    if (soundRef.current) SOUND.fanfare()
+    buzz(60)
+    window.setTimeout(() => setParty(null), 3600)
   }
   const buy = (count = plan?.n ?? 0, pitch = 0) => {
     if (!plan || count <= 0) return 0

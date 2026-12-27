@@ -103,3 +103,13 @@
 /* Cabinet-style controls: shorter, brushed dark metal with the table colour lit at the edge (expert review 20/12). */
 .pinball-game .pinball-flip{min-height:52px;font-size:20px;border:1px solid color-mix(in srgb,var(--pb-accent) 70%,#000);background:linear-gradient(180deg,#2a2a31,#121216 60%);box-shadow:inset 0 2px 0 rgba(255,255,255,.08),0 0 12px color-mix(in srgb,var(--pb-accent) 35%,transparent)}
 .pinball-game .pinball-plunger{min-height:52px}
+/* Challenge of the week: lobby and menu card. */
+.pinball-week{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:#12121aeb;border:1px solid var(--pb-accent,#ffc94a);color:#f6f1e6;text-align:left}
+.pinball-week small{font-size:11px;font-weight:800;color:#ffd98a}
+.pinball-week b{font-size:15px;line-height:1.2}
+.pinball-week i{display:block;height:8px;border-radius:4px;background:#34343f;overflow:hidden}
+.pinball-week s{display:block;height:100%;background:var(--pb-accent,#ffc94a)}
+.pinball-week span{font-size:12px;color:#cfcabd}
+.pinball-week[data-done] span{color:#b6ff6e;font-weight:800}
+.pinball-levelup.is-long b{font-size:clamp(28px,8.5vw,52px)}
+.pinball-week-chip{margin:22px 0 0;display:inline-block;padding:7px 12px;border-radius:999px;background:#12121aeb;border:1px solid var(--pb-accent,#ffc94a);color:#f6f1e6;font-size:13px;font-weight:800}

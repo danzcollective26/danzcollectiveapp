@@ -1790,3 +1790,39 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Implementado y activado (25/12):** el propietario responde «Sí, actívalo y fusiona». Función `studio-nights`, migración `20261225140000_danz_studio_nights.sql` y «Hora por confirmar» en la agenda. Contrato en `supabase/functions/studio-nights/README.md`; la otra mitad está en `danz-studio` (D090).
 - **Comprobado:** la migración y la función están en Supabase y el envío entre los dos proyectos responde bien con la lista vacía.
 - **Pendiente:** probarlo con un bolo real y en un teléfono, e instalar la parte de Google en la cuenta del sello (`docs/CALENDARIO.md` de `danz-studio`).
+
+## Sugerencias de la revisión de juegos (27/12/2026)
+
+- **Petición:** «Ejecutemos las sugerencias», sobre el informe de juegos del 24/12.
+- **Estado:** implementado; pendiente de prueba en móvil físico y de aprobación para publicar.
+
+| Juego | Antes | Ahora |
+| --- | --- | --- |
+| SEIS | Difícil jugaba casi igual que normal; mesas sin fin | Fácil deja escapar alguna carta; difícil simula la mesa sin ver cartas ocultas y empieza con una carta menos; aviso a las 5:55 y cierre a las 6:00 por puntos. Solo en práctica: la partida puntuada y la diaria no cambian |
+| MIKE&MONEY | Cada partida empezaba de cero | EL FONDO DE MIKE: el dinero se guarda y compra cinco mejoras; seis fusiones de arma; rareza en las cartas de mejora |
+| DROP DEFENSE | Se montaba a ciegas con un toque | El primer toque enseña el alcance y el segundo monta; cañón y láser eligen a quién apuntan; LÁSER DE PISTA (2 ★) y TAQUILLA (5 ★) |
+| PINBALL | Sin nada que cambie con el tiempo | Reto de la semana por mesa, igual para todos, cambia el lunes en hora de Madrid |
+| GROOVE NINJA | 7 frases de Scratch y rótulos de 8 px | 14 frases, seis en la segunda fase; rótulos grandes y con contraste |
+| IDLE STUDIO (hotel) | Objetivo cortado a una línea, sala oscura, aviso pequeño | Objetivo entero, sala más clara y cercana, cartel con confeti al abrir un espacio |
+
+- **Riesgos:** montar en DROP DEFENSE pide ahora dos toques. El equilibrio se ha medido con jugadores simulados, no con personas.
+- **Fuera a propósito:** ¡AL BEAT! con temas reales (el tempo es aproximado y no se ha podido medir el máster) y visitar estudios de otros (necesita servidor).
+- **Sin comprobar:** teléfono físico, FPS reales y sonido de oído.
+- **Vuelta atrás:** revertir el PR. Lo guardado en el navegador usa claves nuevas y se ignora: `danz-mike-money-fondo-v1` y `danz-pinball-semana-v1`.
+
+## SEIS más claro al abrirlo (27/12/2026)
+
+- **Petición:** «En 6 no tengo claro cuando lo abres, no es intuitivo, preséntalo a un experto en lo necesario para ver qué mejorar o cambiar».
+- **Qué fallaba:** la portada no decía el objetivo; la primera mano era al azar y podía abrir con un comodín complicado; Yeppo hablaba en dos sitios a la vez; el aviso de turno era genérico; ¡SEIS! y ME LO CALLO pesaban igual; y la guía se perdía si salías de la primera partida.
+- **Ahora:** meta en la portada; primera partida corta y preparada (cinco cartas) que enseña color, número, especial y el grito, con una sola carta encendida en las tres primeras ideas; el aviso dice qué vale («color ROSA, otro 3 o una especial»); la ficha de la carta dice por qué encaja; botones principales en lima; SEIS se abre en la guía hasta que se termina, se elige otro modo o se gana una partida.
+- **Sin tocar:** las reglas, la partida con premio, el reto del día y el reparto normal.
+- **Límite:** revisión hecha por Claude con criterio de experto, no por una persona. Falta probarlo en móvil físico.
+
+## Entrada y salida iguales en todos los juegos (27/12/2026)
+
+- **Petición:** «Los menú de entrada al juego son raros. En general, para elegir modos, para salir atrás, etc».
+- **Qué fallaba:** los modos estaban escondidos detrás de CAMBIAR; volver era una flecha sin texto; el botón de jugar cambiaba de nombre en cada juego; SALIR unas veces iba al menú y otras a la biblioteca; y el atrás del móvil sacaba del juego en plena partida.
+- **Ahora:** «← Juegos» arriba; modos a la vista y, si uno está cerrado, dice cómo se abre; ajustes en su propio panel con LISTO; un solo botón, JUGAR AHORA. SALIR en una partida lleva al menú de ese juego. El atrás del móvil va paso a paso: cierra el panel, pausa, menú, biblioteca (`src/arcade/backStep.ts`).
+- **Corregido:** en esta rama, sin publicar, DANZ Idle Studio no abría desde el cambio del objetivo; ahora hay una prueba que lo abre.
+- **Sin tocar:** portadas, reglas, récords, controles y direcciones de cada juego. Los juegos de otras ramas (LA MALETA, OPERACIÓN BAFLE, EL LOCAL, HOTEL DANZ) lo aplican en su PR.
+- **Límite:** el atrás se ha probado con el historial del navegador, no con un teléfono Android real. En Idle Studio el atrás funciona como antes.

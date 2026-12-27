@@ -250,7 +250,7 @@ export function paintRoom(levels: Record<string, number>, theme: { wallR: string
         if (open) tile(ctx, o, x, y, zone.floor)
         else {
           tile(ctx, o, x, y, zone.floor)
-          ctx.globalAlpha = 0.72
+          ctx.globalAlpha = 0.58
           diamond(ctx, o, x, y, 1, 1, "#121015")
           ctx.globalAlpha = 1
         }

@@ -1,3 +1,4 @@
+import { enterPage, leaveGame, useBackStep } from './arcade/backStep'
 import { requestArcadeFullscreen, releaseArcadeFullscreen } from './arcade/arcadeFullscreen'
 import SelectionReel from './arcade/SelectionReel'
 import { lazy, Suspense, useEffect, useReducer, useRef, useState, type PointerEvent } from 'react'
@@ -154,13 +155,15 @@ export default function App() {
   const competition=useSnakeCompetition(game,(mode,seed)=>{
     const url = new URL(window.location.href)
     url.searchParams.set('seccion','arcade'); url.searchParams.set('juego','jack')
-    try { window.history.pushState(window.history.state,'',url) } catch { /* The game still opens in memory. */ }
+    try { enterPage(url) } catch { /* The game still opens in memory. */ }
     flushSync(()=>{ setPage('arcade'); setArcadeGame('snake'); setFugaOpen(false); dispatch({type:'ranked',mode,seed}) })
     gameScreen.enter()
   },()=>dispatch({type:'pause'}))
   const turn = (direction: Direction) => {if(game.seed!==undefined&&competition.run?.status!=='active')return;dispatch({ type: 'input', direction, random: game.daily !== undefined ? jackDailyRandom(game.daily, game.steps) : Math.random() })}
   const play = () => { if(game.seed!==undefined&&competition.run?.status!=='active'){if(competition.run?.status!=='saving'&&competition.run?.status!=='error')void competition.start(game.mode);return} if (!game.running) gameScreen.enter(); dispatch({ type: game.running ? 'pause' : 'start' }) }
   useEffect(() => { if (page !== 'arcade' || arcadeGame !== 'snake') { gameScreen.leave(); setFugaOpen(false) } }, [page, arcadeGame])
+  // Jack: the phone's Back pauses the run and shows its menu before leaving the game.
+  useBackStep(page === 'arcade' && arcadeGame === 'snake' && game.running, () => dispatch({ type: 'pause' }))
   const boardOn = gameScreen.active && !fugaOpen && !retro && board3d !== 'failed'
   const [records, setRecords] = useState(() => ({ classic: readSnakeRecord(), maze: readSnakeRecord('maze') }))
   const record = records[game.mode]
@@ -296,7 +299,7 @@ export default function App() {
     else url.searchParams.set('seccion', destination === 'danzin' ? 'musica' : destination)
     if (window.location.href !== url.href) haptic('selection')
     // History changes with the gesture; a snapshot must not delay browser Back.
-    try { if (window.location.href !== url.href) window.history.pushState(window.history.state, '', url) } catch { /* In-memory navigation remains usable. */ }
+    try { if (window.location.href !== url.href && !(arcadeGame !== null && destination === 'arcade' && leaveGame())) enterPage(url) } catch { /* In-memory navigation remains usable. */ }
     const destinationLocation = window.location.href
     transitionSection(() => {
       if (window.location.href !== destinationLocation) return
@@ -310,7 +313,7 @@ export default function App() {
     cancelSectionTransition()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'jack')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* In-memory navigation remains available. */ }
+    try { enterPage(url) } catch { /* In-memory navigation remains available. */ }
     flushSync(() => { setPage('arcade'); setArcadeGame('snake') })
     gameScreen.enter()
     requestArcadeFullscreen()
@@ -328,7 +331,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'groove-ninja')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* In-memory navigation remains available. */ }
+    try { enterPage(url) } catch { /* In-memory navigation remains available. */ }
     setPage('arcade'); setArcadeGame('groove'); window.scrollTo({ top: 0 })
     requestArcadeFullscreen()
   }
@@ -338,7 +341,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'drop-defense')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame('drop')
     requestArcadeFullscreen()
   }
@@ -347,7 +350,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'witzmi')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame('butano')
     requestArcadeFullscreen()
   }
@@ -357,7 +360,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'pinball')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame('pinball')
     requestArcadeFullscreen()
   }
@@ -367,7 +370,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'mike-money')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame('mike')
     requestArcadeFullscreen()
   }
@@ -377,7 +380,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'idle-studio')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* In-memory navigation remains available. */ }
+    try { enterPage(url) } catch { /* In-memory navigation remains available. */ }
     setPage('arcade'); setArcadeGame('idle'); window.scrollTo({ top: 0 })
   }
 
@@ -386,7 +389,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', mode)
-    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame(mode)
     requestArcadeFullscreen()
   }
@@ -395,7 +398,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'pilla-pilla')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame('chase')
     requestArcadeFullscreen()
   }
@@ -404,7 +407,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'kart')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame('kart'); window.scrollTo({top:0})
     requestArcadeFullscreen()
   }
@@ -412,7 +415,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'seis')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* La partida sigue disponible en memoria. */ }
+    try { enterPage(url) } catch { /* La partida sigue disponible en memoria. */ }
     setPage('arcade'); setArcadeGame('seis'); window.scrollTo({ top: 0 })
     requestArcadeFullscreen()
   }
@@ -421,7 +424,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'tekno-ko')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame('clash'); window.scrollTo({ top: 0 })
     requestArcadeFullscreen()
   }
@@ -430,7 +433,7 @@ export default function App() {
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
     url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'collecta')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame('collecta'); window.scrollTo({top:0})
     requestArcadeFullscreen()
   }

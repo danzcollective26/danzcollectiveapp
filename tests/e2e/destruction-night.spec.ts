@@ -13,8 +13,8 @@ async function open(page: Page, room = 0) {
   await selectReel(page, 'Modo de Groove Ninja', 'DESTRUCCIÓN')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Menú de DESTRUCCIÓN', exact: true })).toBeVisible()
-  if (room) { await page.locator('.lobby-mode').click(); await page.getByRole('group', { name: 'Sala de inicio' }).getByRole('button').nth(room).click(); await page.getByRole('button', { name: `ENTRAR EN LA SALA ${room + 1}` }).click() }
-  else await page.getByRole('button', { name: 'EMPEZAR LA NOCHE', exact: true }).click()
+  if (room) { await page.getByRole('button', { name: 'Ajustes', exact: true }).click(); await page.getByRole('group', { name: 'Sala de inicio' }).getByRole('button').nth(room).click(); await page.locator('.lobby-done').click(); await page.getByRole('button', { name: `JUGAR DESDE LA SALA ${room + 1}` }).click() }
+  else await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.locator('.noche[data-phase=play]')).toBeVisible({ timeout: 20_000 })
 }
 
@@ -32,7 +32,7 @@ test('LA NOCHE fills the screen, breaks what you touch and pauses without losing
   const score = await page.locator('.noche').getAttribute('data-score'); await page.waitForTimeout(400)
   await expect(page.locator('.noche')).toHaveAttribute('data-score', score!)
   await page.getByRole('button', { name: 'SEGUIR', exact: true }).click(); await expect(page.getByRole('dialog', { name: 'Pausa' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Pausar', exact: true }).click(); await page.getByRole('button', { name: 'SALIR', exact: true }).click()
+  await page.getByRole('button', { name: 'Pausar', exact: true }).click(); await page.getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Menú de DESTRUCCIÓN', exact: true })).toBeVisible()
   await expect(page.locator('.noche-canvas')).toHaveCount(0)
 })
