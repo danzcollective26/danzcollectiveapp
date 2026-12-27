@@ -1791,6 +1791,65 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Comprobado:** la migración y la función están en Supabase y el envío entre los dos proyectos responde bien con la lista vacía.
 - **Pendiente:** probarlo con un bolo real y en un teléfono, e instalar la parte de Google en la cuenta del sello (`docs/CALENDARIO.md` de `danz-studio`).
 
+## HOTEL DANZ — sala común en directo (HD01), 27/12/2026, rama `claude/project-thread-f4u04z`
+
+- **Petición del propietario (27/12)**: le gusta EL EDIFICIO, pero siente que se pierde la gracia del estilo Habbo; pide aparte un juego de ese estilo con al menos una sala común donde jugar juntos.
+- **Implementado**: juego aparte, con una sala (EL CLUB), personaje propio, chat, frases y gestos, baile, barra, asientos y LA SILLA (sillas musicales de hasta 8, completadas por la casa). Detalle en `docs/HOTEL_DANZ.md`. Se abre con `?seccion=arcade&juego=hotel` y desde `/test`; no está en la biblioteca.
+- **Probado**: reglas y mensajes (`tests/hotelDanz.test.ts`) y dos navegadores en la misma sala con un servidor Realtime simulado (`tests/e2e/hotel.spec.ts`).
+- **Sin probar**: Supabase Realtime real, móvil físico, fluidez y sonido de oído.
+- **Siguiente**: que el propietario entre con otra persona desde dos móviles y decida nombre, portada y si entra en la biblioteca. Antes de publicarlo, decidir la moderación del chat (hoy: silenciar en tu pantalla y filtro de enlaces, correos y teléfonos).
+
+### HD02 — HOTEL DANZ más grande y con más juegos, 27/12/2026
+
+- **Petición del propietario**: sala mucho más grande, toboganes, piscinas, más juegos al estilo de La Silla y una recreativa para un juego de acción que se diseña en otro hilo.
+- **Implementado**: 46 × 36 baldosas (antes 18 × 16), piscina, dos toboganes, trampolín, camas elásticas, fútbol, escenario y terraza; Colores, Tiburones y El Pato; cinco recreativas con juegos de la app.
+- **Probado**: `tests/hotelDanz.test.ts` y `tests/e2e/hotel.spec.ts` (dos navegadores con Realtime simulado).
+- **Pendiente**: conectar el juego de acción a su máquina cuando exista; probar con Supabase real, móvil físico y sonido; aprobación del propietario.
+
+### HD03 — HOTEL DANZ con feria, playa y karts, 27/12/2026
+
+- **Pedido**: «Aún más grande y aún más cosas».
+- **Implementado**: mapa de 72 × 56 baldosas; noria, tiovivo, montaña rusa, laberinto, castillo hinchable, tirolina, cañón, playa y fuegos artificiales; tres juegos de grupo nuevos (Karts, La Bomba y Pintura, siete en total); cinco personas de la casa que pasean y foto de la sala.
+- **Probado**: `tests/hotelDanz.test.ts` y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio (dos navegadores con Realtime simulado).
+- **Pendiente**: Supabase real entre dos móviles, fluidez en móvil físico, sonido de oído, nombre, portada y publicación.
+
+### HD04 — HOTEL DANZ por salas, con habitación propia y trabajos, 27/12/2026
+
+- **Pedido**: salas diferentes sin ver las contiguas, juegos de verdad con quien coincida (el partido de fútbol incluido), modo de prueba con bots avisado, toboganes y barras de bomberos entre plantas, cine con asientos, habitación propia que se decora con objetos comprados o ganados, y trabajos.
+- **Implementado**: 14 salas, cada una con su canal; puertas, ascensor, dos barras, dos tubos y una trampilla; ocho juegos de grupo; aviso al hotel cuando alguien busca gente; bots solo a petición; cine con tres cortos; habitación con 49 objetos, tienda, visitas; tres trabajos; desafíos diarios y permanentes.
+- **Probado**: `tests/hotelDanz.test.ts` y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio (dos navegadores con Realtime simulado).
+- **Pendiente**: Supabase real entre dos móviles, fluidez en móvil físico, sonido de oído, equilibrio de precios, guardar la habitación en la cuenta (migración), moderación del chat, nombre, portada y publicación.
+
+### HD05 — HOTEL DANZ lleno de objetos que hacen algo, 27/12/2026
+
+- **Pedido**: la habitación propia no se veía; muchos objetos en todas las salas, decoración con lujo de detalles y que todos los objetos sean interactivos y tengan gracia.
+- **Implementado**: 94 dibujos nuevos de suelo y pared, paredes con papel y molduras; todo objeto responde al toque y lo ve la sala entera; instrumentos, pruebas de puntería y fotomatón; Bau escondido cada día; botón «Mi cuarto», habitación ya amueblada y catálogo de 103 objetos; regalo para quien ya tenía partida.
+- **Rehecho (27/12, 19:04)**: el propietario encontró «muy cutre» el menú de batería, martillo y demás. Ahora cada instrumento y cada prueba se dibuja en grande y se juega tocándolo, sin panel.
+- **Corregido**: en salas altas como la feria, la cámara no subía y dejaba objetos bajo los botones.
+- **Probado**: unitarias, compilación y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio con Realtime simulado.
+- **Pendiente**: lo mismo que HD04, más que el usuario apruebe frases y decoración.
+
+### HD06 — HOTEL DANZ sale a la calle: el barrio, 27/12/2026
+
+- **Pedido**: «¿Lo de que puedas ir a otros sitios y demás lo has planteado?». El propietario eligió en tarjeta (19:15) «Sí, calle con sitios nuevos».
+- **Implementado**: calle a la que se sale por la puerta del vestíbulo, metro con cinco paradas y viaje dentro del vagón, tienda de discos, bolera, nave y mercadillo; bolos para ocho personas a la vez con física propia; un trabajo en cada sitio, dibujado de cerca (dependiente, mecánico, luces y regateo); objetos nuevos que hacen algo; cuatro desafíos.
+- **Probado**: unitarias, compilación y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio con Realtime simulado.
+- **Pendiente**: lo mismo que HD05. Sin probar en móvil físico, con Realtime real ni el sonido de oído. Nombres de sitios y frases sin aprobar.
+
+### HD07 — HOTEL DANZ listo para abrirse a todos, 27/12/2026
+
+- **Pedido**: «Haz todos», sobre cerrar chat y salas, moderación, guardar en la cuenta y aforo.
+- **Implementado**: entrada en directo solo con cuenta y canales privados; chat firmado por el servidor; denunciar, expulsar y revisión en el panel de administración; partida guardada en la cuenta; 120 personas en directo con menos mensajes por persona.
+- **Migración**: `supabase/migrations/20261228090000_danz_hotel_live.sql`, aplicada por el propietario el 27/12/2026 desde el editor SQL. Comprobado en la base real: funciones idénticas al archivo, sin acceso para quien no tiene cuenta, y entrada, chat, denuncia y guardado con una prueba deshecha al terminar.
+- **Probado**: `tests/hotel-database.test.ts` (permisos con PGlite), unitarias y `tests/e2e/hotel.spec.ts` con el servidor simulado.
+- **Pendiente**: Realtime real, dos móviles físicos y aforo medido con gente. `export_my_data` no incluye aún los datos del hotel.
+
+### HD08 — HOTEL DANZ publicado, 27/12/2026
+
+- **Pedido**: «Publicslo» (publícalo), tras aplicar la migración del directo.
+- **Implementado**: entrada propia en la biblioteca de Arcade, la última de la lista. Va con una imagen del propio juego (`public/arcade/hotel-danz/portada-provisional-v1.webp`), provisional y sin aprobar.
+- **Pendiente**: portada definitiva y nombre, y lo pendiente de HD07.
+
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 
 - **Petición:** «Que opus 5.6 revise iddle studio, haga uno de cero y me lo enseñe a ver si es mejor. A nivel gráfico sobre todo».

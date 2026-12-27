@@ -57,6 +57,11 @@ export class StudioSound {
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(on ? 0.6 : 0, this.ctx.currentTime, 0.05)
   }
 
+  /** Corta o devuelve solo la música; los efectos siguen sonando. */
+  setMusic(on: boolean) {
+    if (this.music && this.ctx) this.music.gain.setTargetAtTime(on ? 0.05 : 0, this.ctx.currentTime, 0.015)
+  }
+
   /** Pausa todo (pestaña oculta). */
   suspend() {
     if (this.ctx && this.ctx.state === "running") void this.ctx.suspend()
