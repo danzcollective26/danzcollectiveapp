@@ -1,9 +1,10 @@
 import { surface } from './engine'
-import { H, W, type Floor, type Level } from './levels'
+import { H, W, type Floor, type Level, type Look } from './levels'
+import { CRATE } from './crew'
 import { BOTTLE, PALETTE as C, sprite } from './sprites'
 
 /**
- * BUTANO · the three sets, painted once per screen on a 180 × 282 board (half the logical size).
+ * BUTANO · the five sets, painted once per screen on a 180 × 282 board (half the logical size).
  * Whole pixels only: no gradients, no smoothing. Black stays black so the cast reads at a glance.
  */
 export const PW = W / 2
@@ -14,26 +15,32 @@ const frame = (c: Ctx, x: number, y: number, w: number, h: number, color: string
 const rng = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed & 0xffff) / 0xffff }
 export const py = (f: Floor, x: number) => Math.round(surface(f, x * 2) / 2)
 
-type Look = { top: string; body: string; dark: string; ladder: string; rung: string }
-const LOOK: Record<Level['id'], Look> = {
+type Paint = { top: string; body: string; dark: string; ladder: string; rung: string }
+const LOOK: Record<Look, Paint> = {
   fachada: { top: '#fcd8a0', body: '#d0582c', dark: '#7c2814', ladder: C.y, rung: '#c89010' },
   patio: { top: '#e0fcf0', body: '#30a890', dark: '#105850', ladder: C.v, rung: '#b0407c' },
   azotea: { top: '#fcc4f0', body: '#a038c0', dark: '#501870', ladder: C.c, rung: '#1c84b8' },
+  estudio: { top: '#fce4b8', body: '#b07038', dark: '#5c3014', ladder: C.l, rung: '#7ca82c' },
+  club: { top: '#fcfcfc', body: '#3c2c88', dark: '#180c40', ladder: C.n, rung: '#208c48' },
 }
 
 /** A floor is five pixels thick: a bright lip, two courses of brick, tile or rivets, and a dark base. */
 function floor(c: Ctx, level: Level, f: Floor) {
-  const look = LOOK[level.id], a = Math.round(f.x0 / 2), b = Math.round(f.x1 / 2)
+  const look = LOOK[level.look], a = Math.round(f.x0 / 2), b = Math.round(f.x1 / 2)
   for (let x = a; x < b; x++) {
     const y = py(f, x), i = x - a
     rect(c, x, y - 1, 1, 8, C.k); rect(c, x, y, 1, 1, look.top)
-    if (level.id === 'fachada') { rect(c, x, y + 1, 1, 2, i % 8 === 7 ? look.dark : look.body); rect(c, x, y + 3, 1, 1, look.dark); rect(c, x, y + 4, 1, 2, i % 8 === 3 ? look.dark : look.body) }
-    else if (level.id === 'patio') { const q = Math.floor(i / 4) % 2; rect(c, x, y + 1, 1, 2, q ? look.body : look.dark); rect(c, x, y + 3, 1, 2, q ? look.dark : look.body); rect(c, x, y + 5, 1, 1, look.dark) }
+    if (f.belt) { rect(c, x, y + 1, 1, 4, '#34344c'); rect(c, x, y + 5, 1, 1, '#1c1c28'); if (i % 6 === 2) rect(c, x, y + 4, 2, 2, C.b) }
+    else if (level.look === 'fachada') { rect(c, x, y + 1, 1, 2, i % 8 === 7 ? look.dark : look.body); rect(c, x, y + 3, 1, 1, look.dark); rect(c, x, y + 4, 1, 2, i % 8 === 3 ? look.dark : look.body) }
+    else if (level.look === 'patio') { const q = Math.floor(i / 4) % 2; rect(c, x, y + 1, 1, 2, q ? look.body : look.dark); rect(c, x, y + 3, 1, 2, q ? look.dark : look.body); rect(c, x, y + 5, 1, 1, look.dark) }
+    else if (level.look === 'estudio') { rect(c, x, y + 1, 1, 2, look.body); rect(c, x, y + 3, 1, 1, look.dark); rect(c, x, y + 4, 1, 1, look.body); rect(c, x, y + 5, 1, 1, look.dark); if (i % 14 === 9) rect(c, x, y + 1, 1, 2, look.dark); if (i % 14 === 3) rect(c, x, y + 4, 1, 1, look.dark) }
+    else if (level.look === 'club') { const q = Math.floor(i / 8) % 4; rect(c, x, y + 1, 1, 4, i % 8 === 7 ? look.dark : [look.body, '#7c2c88', '#2c5cb0', '#7c2c88'][q]); rect(c, x, y + 5, 1, 1, look.dark) }
     else { rect(c, x, y + 1, 1, 4, look.body); rect(c, x, y + 5, 1, 1, look.dark); if (i % 10 === 4) rect(c, x, y + 2, 1, 2, look.top); if (i % 10 === 9) rect(c, x, y + 1, 1, 4, look.dark) }
+    if (f.wet) { rect(c, x, y, 1, 1, i % 9 < 5 ? C.c : C.w); if (i % 9 < 2) rect(c, x, y + 1, 1, 1, C.c) }
   }
 }
 function ladder(c: Ctx, level: Level, i: number) {
-  const l = level.ladders[i], look = LOOK[level.id], x = Math.round(l.x / 2) - 4, low = py(level.floors[l.lower], l.x / 2), high = py(level.floors[l.upper], l.x / 2)
+  const l = level.ladders[i], look = LOOK[level.look], x = Math.round(l.x / 2) - 4, low = py(level.floors[l.lower], l.x / 2), high = py(level.floors[l.upper], l.x / 2)
   const bit = (top: number, bottom: number) => { rect(c, x - 1, top, 11, bottom - top, C.k); for (let y = bottom - 3; y > top; y -= 4) rect(c, x + 1, y, 7, 1, look.rung); rect(c, x, top, 1, bottom - top, look.ladder); rect(c, x + 8, top, 1, bottom - top, look.ladder) }
   if (!l.broken) { bit(high - 5, low); return }
   bit(low - Math.round((low - high) * 0.44), low); bit(high + 6, high + 14)
@@ -48,6 +55,23 @@ function pane(c: Ctx, x: number, y: number, w: number, h: number, lit: string | 
 const LETTERS = [['1111.', '1...1', '1...1', '1...1', '1...1', '1...1', '1111.'], ['.111.', '1...1', '1...1', '11111', '1...1', '1...1', '1...1'], ['1...1', '11..1', '11..1', '1.1.1', '1..11', '1..11', '1...1'], ['11111', '....1', '...1.', '..1..', '.1...', '1....', '11111']]
 function danz(c: Ctx, x: number, y: number, color: string, shade: string) { for (const [o, col] of [[1, shade], [0, color]] as const) LETTERS.forEach((g, n) => g.forEach((r, j) => [...r].forEach((v, i) => { if (v === '1') rect(c, x + n * 7 + i + o, y + j + o, 1, 1, col) }))) }
 
+/** 3 × 5 lettering for notices: small enough to be a joke you find, not a caption. */
+const TINY: Record<string, string> = {
+  A: '757755', B: '656566', C: '744447', D: '655556', E: '746447', F: '746444', G: '745557', H: '557555', I: '722227', J: '311157', K: '556655', L: '444447', M: '577555', N: '655555', O: '755557', P: '757444', Q: '755571', R: '756655', S: '747117', T: '722222', U: '555557', V: '555552', W: '555775', X: '552255', Y: '557222', Z: '712447',
+  0: '755557', 1: '262227', 2: '717447', 3: '717117', 4: '557111', 5: '747117', 6: '747557', 7: '711222', 8: '757557', 9: '757117', '-': '007000', ':': '020020', '.': '000002', ' ': '000000',
+}
+const WIDE: Record<string, string[]> = { N: ['1..1', '11.1', '1111', '1.11', '1..1', '1..1'], M: ['1...1', '11.11', '1.1.1', '1...1', '1...1', '1...1'], W: ['1...1', '1...1', '1...1', '1.1.1', '11.11', '1...1'] }
+const ACCENT: Record<string, string> = { Á: 'A', É: 'E', Í: 'I', Ó: 'O', Ú: 'U' }
+function sign(c: Ctx, x: number, y: number, text: string, ink = 'k') {
+  const letters = [...text].map(ch => WIDE[ch] ?? [...(TINY[ACCENT[ch] ?? ch] ?? TINY['-'])].map(b => Number(b).toString(2).padStart(3, '0').replaceAll('0', '.')))
+  const w = letters.reduce((n, g) => n + g[0].length + 1, 3)
+  rect(c, x, y, w, 10, C.K); rect(c, x, y, w, 9, '#d8c8a0'); rect(c, x, y, w, 1, '#fcf0d0')
+  let px = x + 2
+  letters.forEach((g, n) => { if (ACCENT[text[n]]) rect(c, px + 1, y + 1, 1, 1, C[ink]); g.forEach((r, j) => [...r].forEach((v, i) => { if (v === '1') rect(c, px + i, y + 2 + j, 1, 1, C[ink]) })); px += g[0].length + 1 })
+}
+/** The first spot of the street wall that no ladder or awning covers. */
+const spot = (level: Level, xs: number[]) => xs.find(x => ![...level.ladders.filter(l => l.lower === 0), ...level.bouncers.filter(b => b.floor === 0)].some(o => Math.abs(o.x / 2 - x - 14) < 20)) ?? xs[0]
+
 function fachada(c: Ctx, level: Level) {
   const r = rng(12), dim = '#301434', line = '#48204c'
   // A few loose bricks tell you it is a wall; the rest is night.
@@ -60,7 +84,7 @@ function fachada(c: Ctx, level: Level) {
   // Street level: shutter, front door, the tag on the wall and the delivery truck.
   for (let y = 252; y < 269; y += 2) rect(c, 55, y, 35, 1, '#404868'); frame(c, 54, 250, 37, 20, '#5c6890')
   frame(c, 108, 240, 20, 30, '#7058a8'); rect(c, 110, 242, 7, 26, '#302058'); rect(c, 119, 242, 7, 26, '#302058'); rect(c, 124, 256, 1, 2, C.y)
-  danz(c, 25, 251, '#fc4c9c', '#58104c')
+  danz(c, spot(level, [25, 130]), 251, '#fc4c9c', '#58104c')
   c.drawImage(sprite(BOTTLE), -6, 233); c.drawImage(sprite(BOTTLE), 1, 233)
   rect(c, 0, 248, 12, 15, C.o); rect(c, 0, 253, 12, 2, C.w); rect(c, 0, 261, 12, 2, C.O); rect(c, 11, 258, 2, 2, C.r); rect(c, 0, 263, 8, 5, C.K); rect(c, 1, 264, 4, 3, C.b)
   for (let y = 271; y < PH; y += 4) for (let x = (y % 8 ? 0 : -6); x < PW; x += 12) { rect(c, x, y, 11, 3, '#2c3450') }
@@ -93,16 +117,52 @@ function azotea(c: Ctx, level: Level) {
   for (let j = -9; j <= 9; j++) { const w = Math.floor(Math.sqrt(90 - j * j)); rect(c, 24 - w, 26 + j, w * 2, 1, '#fcf0c0') } for (const [x, y, w] of [[19, 22, 3], [26, 28, 4], [21, 31, 2]] as const) rect(c, x, y, w, 2, '#d8b878')
   for (const [base, ink, light] of [[246, '#2c0c40', '#fca848'], [270, '#140420', '#fcdc6c']] as const) { let x = -4; while (x < PW) { const w = 10 + Math.floor(r() * 15), h = 18 + Math.floor(r() * 40); rect(c, x, base - h, w, PH, ink); if (r() > 0.5) { rect(c, x + 4, base - h - 8, 1, 8, ink); rect(c, x + 2, base - h - 7, 5, 1, ink); rect(c, x + 3, base - h - 4, 3, 1, ink) } for (let k = 0; k < 5; k++) if (r() > 0.45) rect(c, x + 2 + Math.floor(r() * (w - 4)), base - h + 4 + Math.floor(r() * h * 0.8), 1, 2, light); x += w } }
   for (const f of level.floors) if (f.id) for (const x of [f.x0 / 2 + 4, f.x1 / 2 - 7]) if (x > 0 && x < PW - 3) { rect(c, x, f.y0 / 2 + 6, 3, 37, '#380c50'); rect(c, x, f.y0 / 2 + 6, 1, 37, '#681c84') }
-  for (const [x, y, h] of [[14, 228, 24], [167, 144, 22], [153, 102, 20], [10, 144, 18]] as const) { rect(c, x, y - h, 1, h, '#c0a0d8'); for (const [o, w] of [[0, 9], [3, 7], [6, 5]] as const) rect(c, x - (w >> 1), y - h + o, w, 1, '#c0a0d8') }
+  const masts: readonly (readonly [number, number, number])[] = level.id === 'azotea' ? [[14, 228, 24], [167, 144, 22], [153, 102, 20], [10, 144, 18]] : level.floors.slice(1, -1).flatMap((f): [number, number, number][] => f.x0 === 0 && f.x1 > 80 ? [[24, f.y0 / 2, 20 + f.id]] : f.x1 === W && f.x0 < W - 80 ? [[156, f.y0 / 2, 16 + f.id]] : [])
+  for (const [x, y, h] of masts) { rect(c, x, y - h, 1, h, '#c0a0d8'); for (const [o, w] of [[0, 9], [3, 7], [6, 5]] as const) rect(c, x - (w >> 1), y - h + o, w, 1, '#c0a0d8') }
   // Stair head: home is behind this door.
   const x = level.goal.x / 2, y = level.floors[level.goal.floor].y0 / 2
   rect(c, x - 14, y - 34, 28, 34, '#e0a8f0'); rect(c, x - 12, y - 32, 24, 32, '#501870'); rect(c, x - 16, y - 37, 32, 4, C.r); rect(c, x - 16, y - 37, 32, 1, C.p)
 }
 
+/** The studio: foam on the walls, a desk nobody may touch and a red lamp that says RECORDING. */
+function estudio(c: Ctx, level: Level) {
+  const line = '#20305c', r = rng(31)
+  for (let y = 24; y < 270; y += 42) for (let x = 4; x < PW; x += 44) {
+    const k = r()
+    if (k < 0.34) for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { rect(c, x + i * 7, y + j * 7, 6, 6, (i + j) % 2 ? '#141c40' : '#1c2858'); rect(c, x + i * 7, y + j * 7, (i + j) % 2 ? 6 : 1, (i + j) % 2 ? 1 : 6, line) }
+    else if (k < 0.62) { rect(c, x, y + 20, 32, 2, '#4c2c1c'); for (let i = 0; i < 14; i++) rect(c, x + 1 + i * 2 + (i > 8 ? 2 : 0), y + 9 + (i % 4 === 1 ? 1 : 0), 1, 11, ['#8c2c40', '#2c6c88', '#8c7424', '#44346c', '#2c7848'][Math.floor(r() * 5)]) }
+    else if (k < 0.82) { frame(c, x + 3, y, 14, 22, '#30406c'); for (const [dy, w] of [[6, 4], [15, 8]] as const) { rect(c, x + 10 - w / 2, y + dy - w / 2, w, w, '#141c40'); frame(c, x + 10 - w / 2, y + dy - w / 2, w, w, '#40548c') } }
+    else { frame(c, x + 2, y + 2, 26, 15, '#30406c'); for (let i = 0; i < 11; i++) { const h = 2 + Math.floor(r() * 9); rect(c, x + 4 + i * 2, y + 10 - (h >> 1), 1, h, '#2c8c98') } rect(c, x + 12, y + 17, 6, 3, '#30406c') }
+  }
+  // Ground floor: mixing desk, chair and the neon with six petals.
+  rect(c, 118, 256, 44, 3, '#5c6890'); rect(c, 120, 259, 2, 11, '#404868'); rect(c, 158, 259, 2, 11, '#404868')
+  for (let i = 0; i < 12; i++) { rect(c, 121 + i * 3, 251, 1, 5, '#303858'); rect(c, 120 + i * 3, 252 + (i * 5) % 4, 2, 1, [C.r, C.y, C.n][i % 3]) }
+  danz(c, spot(level, [22, 56, 88]), 248, '#fc84c0', '#58184c'); c.drawImage(sprite(CRATE), 2, 260)
+  // The way out: heavy door and the red lamp.
+  const x = level.goal.x / 2, y = py(level.floors[level.goal.floor], x)
+  rect(c, x - 11, y - 31, 22, 31, '#5c6890'); rect(c, x - 9, y - 29, 18, 29, '#28304c'); rect(c, x - 6, y - 25, 12, 9, '#fcc84c'); rect(c, x - 6, y - 25, 12, 1, C.Y); rect(c, x + 5, y - 13, 2, 5, C.W); rect(c, x - 6, y - 37, 12, 5, C.r); rect(c, x - 5, y - 36, 10, 1, C.p)
+}
+
+/** The club: speaker stacks, a mirror ball, the bar and a crowd that never goes home. */
+function club(c: Ctx, level: Level) {
+  const r = rng(9)
+  for (const [x, lean, ink] of [[30, 0.32, '#241048'], [92, -0.24, '#0c2c48'], [146, -0.4, '#381040']] as const) for (let y = 14; y < 262; y++) { const w = 3 + y * 0.12, left = x + y * lean; for (let i = Math.floor(left); i < left + w; i++) if ((i + y) % 2 === 0) rect(c, i, y, 1, 1, ink) }
+  for (let y = 0; y < 8; y++) for (let x = 0; x < PW; x += 12) { rect(c, x, 2, 12, 1, '#40405c'); rect(c, x, 7, 12, 1, '#40405c'); rect(c, x + (y % 8), y === 0 ? 2 : Math.min(7, y), 1, 1, '#40405c') }
+  for (const y of [66, 108, 150, 192, 234]) for (const x of [3, 159]) if (r() > 0.25) { rect(c, x, y, 18, 26, '#141424'); frame(c, x, y, 18, 26, '#303050'); for (const [dy, q] of [[7, 3], [18, 6]] as const) for (let j = -q; j <= q; j++) { const w = Math.floor(Math.sqrt(q * q - j * j)); rect(c, x + 9 - w, y + dy + j, w * 2 + 1, 1, Math.abs(j) < 2 && q > 3 ? '#5c4c90' : '#2c2c48') } }
+  for (let j = -9; j <= 9; j++) { const w = Math.floor(Math.sqrt(90 - j * j)); for (let i = -w; i < w; i++) rect(c, 90 + i, 24 + j, 1, 1, i % 3 === 0 || j % 3 === 0 ? '#383860' : ['#8c98d0', C.w, '#5c6ca0', C.v, C.c][(i * 3 + j * 7 + 90) % 5]) } rect(c, 90, 0, 1, 15, '#8c98d0')
+  // The bar, the taps and the floor full of people seen from behind.
+  rect(c, 120, 248, 60, 3, '#a05c2c'); rect(c, 120, 251, 60, 19, '#48201c'); for (let x = 122; x < PW; x += 10) rect(c, x, 253, 8, 14, '#5c2c24'); for (let i = 0; i < 9; i++) { const x = 124 + i * 6; rect(c, x, 241, 3, 7, ['#2c7c58', '#8c2c40', '#8c7c24'][i % 3]); rect(c, x + 1, 239, 1, 2, '#5c5c80') }
+  for (let i = 0; i < 15; i++) { const x = i * 8 + Math.floor(r() * 4) - 2, h = 9 + Math.floor(r() * 7); if (x < 114) { rect(c, x, 270 - h, 7, h, '#1c1030'); rect(c, x + 1, 266 - h, 5, 5, '#1c1030'); if (i % 3 === 0) rect(c, x + 6, 258 - h, 2, 12, '#1c1030') } }
+  const x = level.goal.x / 2, y = py(level.floors[level.goal.floor], x)
+  rect(c, x - 11, y - 31, 22, 31, '#383860'); rect(c, x - 9, y - 29, 18, 29, '#10081c'); for (let i = 0; i < 18; i += 3) { rect(c, x - 9 + i, y - 29, 2, 29, '#8c1c3c'); rect(c, x - 9 + i, y - 29, 1, 29, '#c8304c') } sign(c, x - 14, y - 41, 'SALIDA', 'N')
+}
+
 export function paint(c: Ctx, level: Level) {
   rect(c, 0, 0, PW, PH, '#000')
-  if (level.id === 'fachada') fachada(c, level); else if (level.id === 'patio') patio(c); else azotea(c, level)
+  const sets: Record<Look, (c: Ctx, level: Level) => void> = { fachada, patio, azotea, estudio, club }
+  sets[level.look](c, level)
+  for (const q of level.signs ?? []) sign(c, q.x, q.y, q.text, q.ink)
   for (const f of level.floors) floor(c, level, f)
-  if (level.id === 'patio' || level.id === 'azotea') { const look = LOOK[level.id]; for (let y = 276; y < PH; y += 4) for (let x = 0; x < PW; x += 8) rect(c, x + (y % 8 ? 0 : 4), y, 7, 3, look.dark) }
+  if (level.look !== 'fachada') { const look = LOOK[level.look]; for (let y = 276; y < PH; y += 4) for (let x = 0; x < PW; x += 8) rect(c, x + (y % 8 ? 0 : 4), y, 7, 3, look.dark) }
   level.ladders.forEach((_, i) => ladder(c, level, i))
 }

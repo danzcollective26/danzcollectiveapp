@@ -1,0 +1,190 @@
+import { FACHADA, W, flat, type Floor, type FriendId, type Level } from './levels.ts'
+
+/**
+ * BUTANO · career. Somebody in the crew has the keys, and everybody swears it is somebody else: twelve
+ * levels in four places, each one faster than the last and each adding a trick. The jokes are the ones
+ * the collective already tells in its other games.
+ */
+export type CareerLevel = Level & { line: string; friend: { id: FriendId; side: -1 | 1 } }
+export const FRIENDS: Record<FriendId, string> = { mike: 'Mike', juanfran: 'Juanfran', roncero: 'Roncero', alpi: 'Alpi', jokano: 'Jokano', taro: 'Taro', mono: 'Mono', leon: 'León', tomy: 'Tomy', bau: 'Bau', cosa: 'Cosa', yeppo: 'Yeppo' }
+const roll = (f: Floor, dir: -1 | 1, more: Partial<Floor> = {}): Floor => ({ ...f, roll: dir, ...more })
+/** The same screen seen from the other side of the street. */
+const mirrored = (l: Level): Pick<Level, 'floors' | 'ladders' | 'bouncers'> => ({
+  floors: l.floors.map(f => ({ ...f, x0: W - f.x1, x1: W - f.x0, y0: f.y1, y1: f.y0, roll: -f.roll as Floor['roll'] })),
+  ladders: l.ladders.map(q => ({ ...q, x: W - q.x })), bouncers: l.bouncers.map(q => ({ ...q, x: W - q.x })),
+})
+const rest = { bouncers: [], movers: [], pots: [], walkers: [] }
+
+export const CAREER: CareerLevel[] = [
+  /* ---------- EL BARRIO ---------- */
+  {
+    ...rest, ...mirrored(FACHADA), id: 'c1', look: 'fachada', number: 1, name: 'CINCO EUROS', brief: 'BUSCA A MIKE, QUE TE DEBE CINCO', heat: 0,
+    items: [{ id: 0, kind: 'movil', x: 48, floor: 1, lift: 16 }, { id: 1, kind: 'mechero', x: 346, floor: 3, lift: 16 }, { id: 2, kind: 'factura', x: 14, floor: 4, lift: 16 }],
+    fountain: { x: 18, floor: 2 }, start: { x: 308, floor: 0 },
+    boss: { kind: 'butanero', x: 324, floor: 5, spots: [324], throws: 'rueda', every: 6 },
+    goal: { x: 214, floor: 5, needsKeys: false }, friend: { id: 'mike', side: -1 },
+    signs: [{ x: 56, y: 243, text: 'SE ALQUILA' }, { x: 94, y: 200, text: 'MIKE DEBE 5' }],
+    line: '¿Las llaves? Te las vendo. Con factura. ¿No? Pues las tiene Juanfran.',
+  },
+  {
+    ...rest, id: 'c2', look: 'patio', number: 2, name: 'NO ES UNA ARRUGA', brief: 'JUANFRAN TIENDE HOY', heat: 0.5,
+    floors: [flat(0, 0, 360, 540), flat(1, 0, 150, 456), flat(2, 230, 360, 456), flat(3, 80, 360, 372), flat(4, 0, 120, 288), flat(5, 240, 360, 288), flat(6, 120, 360, 204), flat(7, 0, 360, 120)],
+    ladders: [{ id: 0, x: 322, lower: 0, upper: 2 }, { id: 1, x: 262, lower: 2, upper: 3 }, { id: 2, x: 98, lower: 3, upper: 4 }, { id: 3, x: 322, lower: 5, upper: 6 }, { id: 4, x: 146, lower: 6, upper: 7 }, { id: 5, x: 26, lower: 0, upper: 1 }, { id: 6, x: 128, lower: 1, upper: 3 }],
+    movers: [{ id: 0, x: 180, y: 288, w: 54, ax: 32, ay: 0, period: 4.8, phase: 0 }],
+    walkers: [{ kind: 'paloma', floor: 3, x0: 160, x1: 230 }],
+    items: [{ id: 0, kind: 'gafas', x: 60, floor: 1, lift: 16 }, { id: 1, kind: 'cartera', x: 14, floor: 4, lift: 16 }, { id: 2, kind: 'movil', x: 348, floor: 6, lift: 16 }],
+    fountain: { x: 346, floor: 5 }, start: { x: 180, floor: 0 },
+    boss: { kind: 'vecina', x: 180, floor: 7, spots: [96, 180, 264], throws: 'zapatilla', every: 5 },
+    goal: { x: 46, floor: 7, needsKeys: false }, friend: { id: 'juanfran', side: 1 },
+    signs: [{ x: 62, y: 251, text: 'ES VOLUMEN' }, { x: 126, y: 164, text: 'SILENCIO' }],
+    line: 'Eso del bolsillo no es una llave, es volumen. Pregúntale a Roncero.',
+  },
+  {
+    ...rest, id: 'c3', look: 'fachada', number: 3, name: 'RON CERO CERO SIETE', brief: 'SALTA LOS HUECOS HASTA RONCERO', heat: 0.9,
+    floors: [
+      { id: 0, x0: 0, x1: 360, y0: 540, y1: 534, roll: -1 }, { id: 1, x0: 0, x1: 322, y0: 450, y1: 458, roll: 1 },
+      { id: 2, x0: 38, x1: 172, y0: 374, y1: 371, roll: -1 }, { id: 3, x0: 208, x1: 360, y0: 369, y1: 366, roll: -1 },
+      { id: 4, x0: 0, x1: 322, y0: 282, y1: 290, roll: 1 }, { id: 5, x0: 38, x1: 360, y0: 206, y1: 198, roll: -1 }, { id: 6, x0: 0, x1: 306, y0: 116, y1: 123, roll: 1 },
+    ],
+    ladders: [{ id: 0, x: 292, lower: 0, upper: 1 }, { id: 1, x: 64, lower: 1, upper: 2 }, { id: 2, x: 292, lower: 3, upper: 4 }, { id: 3, x: 64, lower: 4, upper: 5 }, { id: 4, x: 272, lower: 5, upper: 6 }, { id: 5, x: 180, lower: 4, upper: 5, broken: true }],
+    bouncers: [{ id: 0, x: 116, w: 54, floor: 0, lift: 30, uses: 2 }],
+    pots: [{ id: 0, x: 160, floor: 1, lift: 62 }, { id: 1, x: 130, floor: 4, lift: 60 }],
+    walkers: [{ kind: 'gato', floor: 5, x0: 120, x1: 220 }],
+    items: [{ id: 0, kind: 'mechero', x: 312, floor: 1, lift: 16 }, { id: 1, kind: 'cartera', x: 14, floor: 4, lift: 16 }, { id: 2, kind: 'gafas', x: 346, floor: 5, lift: 16 }],
+    fountain: { x: 342, floor: 3 }, start: { x: 52, floor: 0 },
+    boss: { kind: 'butanero', x: 30, floor: 6, spots: [30], throws: 'rueda', every: 5 },
+    goal: { x: 146, floor: 6, needsKeys: false }, friend: { id: 'roncero', side: 1 },
+    signs: [{ x: 92, y: 236, text: 'SE ALQUILA' }, { x: 70, y: 158, text: 'VECINO 007' }, { x: 96, y: 114, text: 'TOP SECRET' }],
+    line: 'Me llamo Ron. Ron Cero Cero Siete. Las llaves las dejaste en el estudio.',
+  },
+  /* ---------- EL ESTUDIO ---------- */
+  {
+    ...rest, id: 'c4', look: 'estudio', number: 4, name: 'FINAL-FINAL-3', brief: 'CHICHARRO LANZA VINILOS', heat: 1.2,
+    floors: [flat(0, 0, 360, 540), roll(flat(1, 0, 210, 456), 1), roll(flat(2, 260, 360, 456), -1), roll(flat(3, 90, 360, 372), -1), roll(flat(4, 0, 260, 288), 1), roll(flat(5, 110, 360, 204), -1), roll(flat(6, 0, 250, 120), 1)],
+    ladders: [{ id: 0, x: 184, lower: 0, upper: 1 }, { id: 1, x: 110, lower: 1, upper: 3 }, { id: 2, x: 240, lower: 3, upper: 4 }, { id: 3, x: 130, lower: 4, upper: 5 }, { id: 4, x: 226, lower: 5, upper: 6 }, { id: 5, x: 342, lower: 0, upper: 2 }, { id: 6, x: 300, lower: 2, upper: 3 }],
+    bouncers: [{ id: 0, x: 60, w: 58, floor: 1, lift: 14, uses: 3 }],
+    walkers: [{ kind: 'gato', floor: 3, x0: 268, x1: 346 }],
+    items: [{ id: 0, kind: 'casete', x: 274, floor: 2, lift: 16 }, { id: 1, kind: 'vinilo', x: 14, floor: 4, lift: 16 }, { id: 2, kind: 'cafe', x: 346, floor: 5, lift: 16 }],
+    fountain: { x: 346, floor: 3 }, start: { x: 40, floor: 0 },
+    boss: { kind: 'tecnico', x: 28, floor: 6, spots: [28], throws: 'rueda', every: 5 },
+    goal: { x: 130, floor: 6, needsKeys: false }, friend: { id: 'alpi', side: 1 },
+    signs: [{ x: 128, y: 74, text: 'NO TOCAR' }, { x: 128, y: 84, text: 'EL ROJO', ink: 'r' }, { x: 6, y: 172, text: 'FINAL-FINAL-3' }],
+    line: 'He grabado cuatro horas de tus llaves. El plano dura demasiado. Bien. Las cogió Jokano.',
+  },
+  {
+    ...rest, id: 'c5', look: 'estudio', number: 5, name: 'CAPA A CAPA', brief: 'OJO A LAS CINTAS DE LA IMPRESORA', heat: 1.6,
+    floors: [flat(0, 0, 360, 540), roll(flat(1, 0, 330, 456), 1, { belt: 34 }), roll(flat(2, 30, 142, 372), -1, { belt: 30 }), roll(flat(3, 218, 360, 372), -1, { belt: -30 }), roll(flat(4, 0, 330, 288), 1, { belt: 38 }), roll(flat(5, 30, 360, 204), -1, { belt: -38 }), roll(flat(6, 0, 310, 120), 1)],
+    ladders: [{ id: 0, x: 300, lower: 0, upper: 1 }, { id: 1, x: 56, lower: 1, upper: 2 }, { id: 2, x: 300, lower: 3, upper: 4 }, { id: 3, x: 56, lower: 4, upper: 5 }, { id: 4, x: 276, lower: 5, upper: 6 }, { id: 5, x: 170, lower: 4, upper: 5, broken: true }],
+    movers: [{ id: 0, x: 180, y: 372, w: 48, ax: 13, ay: 0, period: 3.8, phase: 0 }],
+    walkers: [{ kind: 'gato', floor: 5, x0: 130, x1: 220 }],
+    items: [{ id: 0, kind: 'factura', x: 316, floor: 1, lift: 16 }, { id: 1, kind: 'mechero', x: 14, floor: 4, lift: 16 }, { id: 2, kind: 'casete', x: 346, floor: 5, lift: 16 }],
+    fountain: { x: 344, floor: 3 }, start: { x: 46, floor: 0 },
+    boss: { kind: 'tecnico', x: 28, floor: 6, spots: [28], throws: 'rueda', every: 7 },
+    goal: { x: 160, floor: 6, needsKeys: false }, friend: { id: 'jokano', side: 1 },
+    signs: [{ x: 62, y: 156, text: 'FALTAN 14 H' }, { x: 94, y: 116, text: 'CAPA 7 DE 900' }, { x: 64, y: 246, text: 'SE COBRA' }],
+    line: 'Te las imprimo. Capa a capa: catorce horas. O pregúntale a Taro, que se come todo.',
+  },
+  {
+    ...rest, id: 'c6', look: 'estudio', number: 6, name: 'ESE SITIO ES DE TARO', brief: 'SUELO FREGADO: SE RESBALA', heat: 2,
+    floors: [flat(0, 0, 360, 540), roll(flat(1, 0, 124, 456), 1), roll(flat(2, 236, 360, 456), -1), flat(3, 88, 272, 372), roll(flat(4, 0, 124, 288), 1), roll(flat(5, 236, 360, 288), -1), flat(6, 88, 272, 204), flat(7, 56, 304, 120)].map(f => f.id === 3 || f.id === 6 || f.id === 0 ? { ...f, wet: true } : f),
+    ladders: [{ id: 0, x: 40, lower: 0, upper: 1 }, { id: 1, x: 320, lower: 0, upper: 2 }, { id: 2, x: 106, lower: 1, upper: 3 }, { id: 3, x: 254, lower: 3, upper: 5 }, { id: 4, x: 106, lower: 3, upper: 4 }, { id: 5, x: 254, lower: 5, upper: 6 }, { id: 6, x: 180, lower: 6, upper: 7 }],
+    bouncers: [{ id: 0, x: 180, w: 62, floor: 0, lift: 14, uses: 4 }, { id: 1, x: 180, w: 56, floor: 3, lift: 14, uses: 4 }],
+    walkers: [{ kind: 'gato', floor: 0, x0: 90, x1: 140 }, { kind: 'gato', floor: 6, x0: 200, x1: 262 }],
+    items: [{ id: 0, kind: 'pizza', x: 12, floor: 1, lift: 16 }, { id: 1, kind: 'pizza', x: 348, floor: 2, lift: 16 }, { id: 2, kind: 'pizza', x: 12, floor: 4, lift: 16 }],
+    fountain: { x: 346, floor: 5 }, start: { x: 70, floor: 0 },
+    boss: { kind: 'tecnico', x: 88, floor: 7, spots: [88], throws: 'loca', every: 5 },
+    goal: { x: 252, floor: 7, needsKeys: false }, friend: { id: 'taro', side: 1 },
+    signs: [{ x: 66, y: 232, text: 'SOFÁ OCUPADO' }, { x: 70, y: 148, text: 'NO ES TUYO' }, { x: 4, y: 106, text: 'FREGANDO' }],
+    line: '¡Guau! (Traducción: olían a pizza. Las escupí en el club. Y el sofá es mío.)',
+  },
+  /* ---------- EL CLUB ---------- */
+  {
+    ...rest, id: 'c7', look: 'club', number: 7, name: 'HOY NO HAY LISTA', brief: 'SUBE LA COLA Y ESQUIVA LA LUZ ROSA', heat: 2.2,
+    floors: [
+      roll(flat(0, 0, 360, 540), -1), roll(flat(1, 104, 162, 512), -1), roll(flat(2, 178, 244, 484), -1), roll(flat(3, 260, 360, 456), -1),
+      roll(flat(4, 236, 344, 372), 1), roll(flat(5, 156, 220, 344), 1), roll(flat(6, 82, 140, 316), 1), roll(flat(7, 0, 66, 288), 1),
+      roll(flat(8, 0, 96, 204), 1), roll(flat(9, 112, 168, 176), -1), roll(flat(10, 184, 232, 148), -1), roll(flat(11, 248, 360, 120), -1),
+    ],
+    ladders: [{ id: 0, x: 328, lower: 3, upper: 4 }, { id: 1, x: 28, lower: 7, upper: 8 }],
+    items: [{ id: 0, kind: 'pase', x: 346, floor: 3, lift: 16 }, { id: 1, kind: 'pase', x: 12, floor: 7, lift: 40 }, { id: 2, kind: 'pase', x: 208, floor: 10, lift: 40 }],
+    fountain: { x: 14, floor: 8 }, start: { x: 30, floor: 0 },
+    boss: { kind: 'mike', x: 334, floor: 11, spots: [334], throws: 'rueda', every: 6 },
+    goal: { x: 272, floor: 11, needsKeys: false }, friend: { id: 'mono', side: -1 },
+    beams: [{ id: 0, floor: 3, x: 292, period: 3.2, phase: 0 }, { id: 1, floor: 4, x: 282, period: 3, phase: 0.5 }, { id: 2, floor: 8, x: 62, period: 2.8, phase: 0.2 }],
+    signs: [{ x: 6, y: 236, text: 'COLA' }, { x: 6, y: 246, text: 'LA QUE HAY' }, { x: 56, y: 196, text: 'AFORO: 6' }, { x: 60, y: 118, text: 'NO INSISTAS' }],
+    line: 'Sin lista no entras y sin llaves no sales. El baño sigue cerrado. Habla con León.',
+  },
+  {
+    ...rest, id: 'c8', look: 'club', number: 8, name: 'LA QUE HAS LIAO', brief: 'ENCHUFA LOS 4 CABLES: SE HA IDO LA LUZ', heat: 2.4, dark: true,
+    floors: [flat(0, 0, 360, 540), flat(1, 60, 300, 456), roll(flat(2, 0, 112, 372), 1), flat(3, 150, 210, 372), roll(flat(4, 248, 360, 372), -1), flat(5, 60, 300, 288), roll(flat(6, 0, 128, 204), 1), roll(flat(7, 232, 360, 204), -1), flat(8, 80, 284, 120)],
+    ladders: [{ id: 0, x: 80, lower: 0, upper: 1 }, { id: 1, x: 280, lower: 0, upper: 1 }, { id: 2, x: 92, lower: 1, upper: 2 }, { id: 3, x: 268, lower: 1, upper: 4 }, { id: 4, x: 92, lower: 2, upper: 5 }, { id: 5, x: 268, lower: 4, upper: 5 }, { id: 6, x: 92, lower: 5, upper: 6 }, { id: 7, x: 268, lower: 5, upper: 7 }, { id: 8, x: 262, lower: 7, upper: 8 }],
+    bouncers: [{ id: 0, x: 180, w: 56, floor: 1, lift: 14, uses: 4 }],
+    movers: [{ id: 0, x: 180, y: 204, w: 50, ax: 24, ay: 0, period: 4.2, phase: 0 }],
+    items: [{ id: 0, kind: 'cable', x: 12, floor: 2, lift: 16 }, { id: 1, kind: 'cable', x: 348, floor: 4, lift: 16 }, { id: 2, kind: 'cable', x: 12, floor: 6, lift: 16 }, { id: 3, kind: 'cable', x: 348, floor: 7, lift: 16 }],
+    fountain: { x: 180, floor: 3 }, start: { x: 180, floor: 0 },
+    boss: { kind: 'mike', x: 104, floor: 8, spots: [104], throws: 'loca', every: 6 },
+    goal: { x: 206, floor: 8, needsKeys: true }, friend: { id: 'leon', side: -1 },
+    beams: [{ id: 0, floor: 5, x: 180, period: 3.4, phase: 0.3 }],
+    signs: [{ x: 60, y: 202, text: 'NO HA SIDO YO' }, { x: 94, y: 126, text: 'HA SIDO MIKE' }],
+    line: 'La que has liao: el cable no perdona. Las llaves son del sello. Firma aquí. Y aquí. Las tiene Tomy.',
+  },
+  {
+    ...rest, id: 'c9', look: 'club', number: 9, name: 'SEIS IN THE MORNING', brief: 'CRUZA LA PISTA ANTES DEL CIERRE', heat: 2.8,
+    floors: [flat(0, 0, 360, 540), flat(1, 0, 360, 456), roll(flat(2, 0, 146, 372), 1), roll(flat(3, 214, 360, 372), -1), flat(4, 0, 360, 288), flat(5, 30, 130, 204), flat(6, 164, 222, 204), flat(7, 256, 350, 204), roll(flat(8, 40, 334, 120), 1)].map(f => f.id === 1 ? { ...f, belt: 30 } : f.id === 4 ? { ...f, belt: -34 } : f),
+    ladders: [{ id: 0, x: 326, lower: 0, upper: 1 }, { id: 1, x: 34, lower: 1, upper: 2 }, { id: 2, x: 326, lower: 3, upper: 4 }, { id: 3, x: 50, lower: 4, upper: 5 }, { id: 4, x: 312, lower: 7, upper: 8 }, { id: 5, x: 326, lower: 1, upper: 3 }],
+    movers: [{ id: 0, x: 180, y: 372, w: 50, ax: 10, ay: 0, period: 3.4, phase: 0 }],
+    walkers: [{ kind: 'gato', floor: 1, x0: 80, x1: 180 }, { kind: 'gato', floor: 4, x0: 150, x1: 206 }, { kind: 'paloma', floor: 8, x0: 240, x1: 290 }],
+    items: [{ id: 0, kind: 'vinilo', x: 14, floor: 1, lift: 16 }, { id: 1, kind: 'pase', x: 346, floor: 4, lift: 16 }, { id: 2, kind: 'cafe', x: 193, floor: 6, lift: 42 }],
+    fountain: { x: 346, floor: 3 }, start: { x: 40, floor: 0 },
+    boss: { kind: 'mike', x: 72, floor: 8, spots: [72], throws: 'rueda', every: 5 },
+    goal: { x: 216, floor: 8, needsKeys: false }, friend: { id: 'tomy', side: -1 },
+    beams: [{ id: 0, floor: 1, x: 214, period: 3.2, phase: 0 }, { id: 1, floor: 4, x: 230, period: 3, phase: 0.4 }, { id: 2, floor: 4, x: 128, period: 3, phase: 0.9 }],
+    signs: [{ x: 58, y: 252, text: 'SEIS IN THE MORNING' }, { x: 60, y: 84, text: 'Y TÚ DORMIDO' }, { x: 6, y: 170, text: 'BARRA LIBRE' }],
+    line: 'Las llaves salen el viernes. O el otro. Sube a la azotea, que Bau está montando.',
+  },
+  /* ---------- LA AZOTEA ---------- */
+  {
+    ...rest, id: 'c10', look: 'azotea', number: 10, name: 'ESTO LO MONTO YO', brief: 'BAU LO HA MONTADO A OJO', heat: 3,
+    floors: [flat(0, 0, 360, 540), flat(1, 96, 264, 456), roll(flat(2, 0, 128, 372), 1), roll(flat(3, 232, 360, 372), -1), roll(flat(4, 90, 300, 288), -1), roll(flat(5, 0, 124, 204), 1), roll(flat(6, 236, 360, 204), -1), roll(flat(7, 40, 360, 120), 1)].map(f => f.id === 1 || f.id === 4 ? { ...f, wet: true } : f),
+    ladders: [{ id: 0, x: 240, lower: 0, upper: 1 }, { id: 1, x: 112, lower: 1, upper: 2 }, { id: 2, x: 280, lower: 3, upper: 4 }, { id: 3, x: 106, lower: 4, upper: 5 }, { id: 4, x: 320, lower: 6, upper: 7 }],
+    bouncers: [{ id: 0, x: 40, w: 54, floor: 0, lift: 16, uses: 2 }],
+    movers: [{ id: 0, x: 180, y: 372, w: 52, ax: 22, ay: 0, period: 4, phase: 0 }, { id: 1, x: 180, y: 204, w: 80, ax: 0, ay: 30, period: 4.4, phase: 0 }],
+    walkers: [{ kind: 'paloma', floor: 4, x0: 150, x1: 230 }, { kind: 'gato', floor: 5, x0: 34, x1: 86 }],
+    items: [{ id: 0, kind: 'cafe', x: 14, floor: 2, lift: 16 }, { id: 1, kind: 'cable', x: 346, floor: 3, lift: 16 }, { id: 2, kind: 'movil', x: 12, floor: 5, lift: 16 }],
+    fountain: { x: 346, floor: 6 }, start: { x: 300, floor: 0 },
+    boss: { kind: 'butanero', x: 76, floor: 7, spots: [76], throws: 'rueda', every: 4 },
+    goal: { x: 190, floor: 7, needsKeys: false }, friend: { id: 'bau', side: -1 },
+    signs: [{ x: 60, y: 238, text: 'EN OBRAS' }, { x: 62, y: 118, text: 'SUELO MOJADO' }],
+    line: 'La puerta la he montado yo. Al revés, pero a medida. Las llaves se las di a Cosa.',
+  },
+  {
+    ...rest, id: 'c11', look: 'azotea', number: 11, name: 'OTRA Y NOS VAMOS', brief: 'LA DE DESPEDIDA. DE VERDAD. CASI', heat: 3.2,
+    floors: [
+      flat(0, 0, 360, 540), roll(flat(1, 0, 94, 456), 1), roll(flat(2, 130, 322, 456), 1), roll(flat(3, 38, 190, 372), -1), roll(flat(4, 226, 360, 372), -1),
+      roll(flat(5, 0, 94, 288), 1), roll(flat(6, 130, 322, 288), 1), roll(flat(7, 38, 190, 204), -1), roll(flat(8, 226, 360, 204), -1), roll(flat(9, 0, 306, 120), 1),
+    ],
+    ladders: [{ id: 0, x: 292, lower: 0, upper: 2 }, { id: 1, x: 60, lower: 1, upper: 3 }, { id: 2, x: 292, lower: 4, upper: 6 }, { id: 3, x: 60, lower: 5, upper: 7 }, { id: 4, x: 272, lower: 8, upper: 9 }],
+    walkers: [{ kind: 'paloma', floor: 3, x0: 96, x1: 140 }],
+    items: [{ id: 0, kind: 'mechero', x: 12, floor: 1, lift: 16 }, { id: 1, kind: 'factura', x: 12, floor: 5, lift: 16 }, { id: 2, kind: 'vinilo', x: 346, floor: 8, lift: 16 }],
+    fountain: { x: 346, floor: 4 }, start: { x: 52, floor: 0 },
+    boss: { kind: 'butanero', x: 30, floor: 9, spots: [30], throws: 'rueda', every: 9 },
+    goal: { x: 146, floor: 9, needsKeys: false }, friend: { id: 'cosa', side: 1 },
+    beams: [{ id: 0, floor: 3, x: 164, period: 3, phase: 0 }, { id: 1, floor: 7, x: 124, period: 3, phase: 0.5 }],
+    signs: [{ x: 96, y: 212, text: 'LA ÚLTIMA' }, { x: 22, y: 170, text: 'LA PENÚLTIMA' }, { x: 118, y: 128, text: 'LA DE ANTES' }],
+    line: 'Esto es cosa nuestra. Y de la paloma, que te las ha robado. ¡Corten!',
+  },
+  {
+    ...rest, id: 'c12', look: 'azotea', number: 12, name: 'LA PALOMA', brief: 'COGE LAS 4 LLAVES Y OJO CON LOS HUEVOS', heat: 3.8,
+    floors: [flat(0, 0, 360, 540), flat(1, 40, 320, 456), roll(flat(2, 0, 138, 372), 1), roll(flat(3, 222, 360, 372), -1), flat(4, 40, 320, 288), roll(flat(5, 0, 138, 204), 1), roll(flat(6, 222, 360, 204), -1), flat(7, 76, 290, 120)],
+    ladders: [{ id: 0, x: 60, lower: 0, upper: 1 }, { id: 1, x: 300, lower: 0, upper: 1 }, { id: 2, x: 104, lower: 1, upper: 2 }, { id: 3, x: 256, lower: 1, upper: 3 }, { id: 4, x: 60, lower: 2, upper: 4 }, { id: 5, x: 300, lower: 3, upper: 4 }, { id: 6, x: 104, lower: 4, upper: 5 }, { id: 7, x: 256, lower: 4, upper: 6 }, { id: 8, x: 100, lower: 5, upper: 7 }],
+    movers: [{ id: 0, x: 180, y: 372, w: 50, ax: 14, ay: 0, period: 3.8, phase: 0 }, { id: 1, x: 180, y: 204, w: 50, ax: 14, ay: 0, period: 3.6, phase: 1 }],
+    walkers: [{ kind: 'paloma', floor: 1, x0: 150, x1: 210 }, { kind: 'paloma', floor: 4, x0: 140, x1: 220 }],
+    items: [{ id: 0, kind: 'llave', x: 12, floor: 2, lift: 16 }, { id: 1, kind: 'llave', x: 348, floor: 3, lift: 16 }, { id: 2, kind: 'llave', x: 348, floor: 6, lift: 16 }, { id: 3, kind: 'llave', x: 12, floor: 5, lift: 16 }],
+    fountain: { x: 306, floor: 4 }, start: { x: 180, floor: 0 },
+    boss: { kind: 'paloma', x: 180, floor: 7, spots: [70, 180, 290, 180], throws: 'zapatilla', every: 4 }, helper: { x: 180, floor: 7 },
+    goal: { x: 250, floor: 7, needsKeys: true }, friend: { id: 'yeppo', side: 1 },
+    signs: [{ x: 58, y: 240, text: 'PALOMA: GRATIS' }],
+    line: '¿Esas? Son del trastero. Las tuyas las llevas en el bolsillo desde el nivel uno.',
+  },
+]
+export const PLACES = [{ name: 'EL BARRIO', from: 0 }, { name: 'EL ESTUDIO', from: 3 }, { name: 'EL CLUB', from: 6 }, { name: 'LA AZOTEA', from: 9 }]

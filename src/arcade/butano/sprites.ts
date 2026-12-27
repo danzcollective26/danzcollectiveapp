@@ -3,6 +3,8 @@
  * the look of an early-eighties arcade board: a black screen, few colours, no gradients. The lead is
  * WiTzMi: curls, moustache, nose ring, hoops, grey zip hoodie, red strap and an orange wristband.
  */
+import type { ItemKind } from './levels.ts'
+
 export const PALETTE: Record<string, string> = {
   k: '#14081c', K: '#38244c', w: '#fcfcfc', W: '#c4ccdc',
   h: '#74401c', H: '#b87034', d: '#482410',
@@ -10,6 +12,7 @@ export const PALETTE: Record<string, string> = {
   g: '#c0ccec', G: '#7c8cc4', t: '#3c50b8', T: '#24307c', r: '#f82c3c', o: '#fc7c14', O: '#c04408', q: '#fcb450',
   y: '#fcdc34', Y: '#d89010', c: '#3cdcfc', C: '#1878d0', b: '#98a8d0', B: '#5c6ca0',
   v: '#fc84c0', V: '#c83c8c', n: '#58d854', N: '#189048', l: '#d8fc5c', a: '#b85c30', A: '#74301c', u: '#6cc8c0', U: '#2c7c80', z: '#7c58b4', Z: '#4c3080',
+  e: '#f4e4c4', E: '#c4a070',
 }
 export type Grid = string[]
 type Part = [Grid, number, number]
@@ -22,7 +25,7 @@ export function stack(w: number, h: number, ...parts: Part[]): Grid {
 }
 export const mirror = (g: Grid): Grid => { const w = Math.max(...g.map(r => r.length)); return g.map(r => [...r.padEnd(w, '.')].reverse().join('')) }
 /** Left half typed, right half reflected: for anyone who looks straight at you. */
-const front = (g: Grid): Grid => { const w = Math.max(...g.map(r => r.length)); return g.map(r => { const l = r.padEnd(w, '.'); return l + [...l].reverse().join('') }) }
+export const front = (g: Grid): Grid => { const w = Math.max(...g.map(r => r.length)); return g.map(r => { const l = r.padEnd(w, '.'); return l + [...l].reverse().join('') }) }
 
 /* ---------- WiTzMi ---------- */
 const HEAD: Grid = [
@@ -171,8 +174,8 @@ const SUIT: Grid = front([
   '..KKKKKKKy',
   '..oooooooo',
 ])
-const BOOTS: Grid = front(['..ooooooo.', '..ooooooO.', '..oooooo..', '..Oooooo..', '..WWWWWW..', '..KKKKKK..', '.kKKKKKK..', 'KKKKKKKK..'])
-const SLEEVE = {
+export const BOOTS: Grid = front(['..ooooooo.', '..ooooooO.', '..oooooo..', '..Oooooo..', '..WWWWWW..', '..KKKKKK..', '.kKKKKKK..', 'KKKKKKKK..'])
+export const SLEEVE = {
   low: ['.oooo', 'ooooo', 'ooooO', 'oooO.', 'oooO.', 'wwww.', 'oooO.', 'ssss.', 'ssss.', '.ss..'],
   beat: ['..oooo', '.ooooo', 'oooooO', 'oooooo', 'wwwwoo', '.oooss', '..osss', '....ss'],
   high: ['.ssss', '.ssss', '.oooo', '.wwww', '.oooO', '.oooO', '.oooO', 'ooooO', 'oooO.', '.ooO.'],
@@ -200,7 +203,7 @@ export const NEIGHBOUR = {
 
 /* ---------- Things that come at you ---------- */
 const ROLL: Grid = ['...oooo...', '.ooqqqooo.', '.oqwwooOo.', 'oqwOOOOooO', 'oqwOWWOooO', 'ooOOWWOwoO', 'oooOOOOwoO', '.oooowwoO.', '.ooooooOO.', '...OOOO...']
-const turn = (g: Grid): Grid => g[0].split('').map((_, x) => g.map(r => r[x]).reverse().join(''))
+export const turn = (g: Grid): Grid => g[0].split('').map((_, x) => g.map(r => r[x]).reverse().join(''))
 export const ROLLING = [ROLL, turn(ROLL), turn(turn(ROLL)), turn(turn(turn(ROLL)))]
 export const TUMBLE = [BOTTLE, turn(BOTTLE), turn(turn(BOTTLE)), turn(turn(turn(BOTTLE)))]
 export const SPIN = [SLIPPER, turn(SLIPPER), mirror(SLIPPER), turn(mirror(SLIPPER))]
@@ -219,11 +222,19 @@ export const CAT = [
 export const POT: Grid = ['...rr..r..', '..rrrrrrr.', '.nrrnnrrn.', 'nnnNnnNnnn', '.nNnnnNnn.', '...nNNn...', 'aaaaaaaaaa', 'AaaaaaaaaA', '.aaaaaaaA.', '.AaaaaaaA.', '..aaaaaA..', '..AAAAAA..']
 
 /* ---------- Pickups and furniture ---------- */
-export const ITEMS: Record<'movil' | 'cartera' | 'gafas' | 'llave', Grid> = {
+export const ITEMS: Record<ItemKind, Grid> = {
   movil: ['.WWWWWW.', 'WkkkkkkW', 'WkccccCW', 'WkcwccCW', 'WkwcccCW', 'WkccccCW', 'WkccccCW', 'WkCCCCCW', 'WkkkkkkW', 'WkkwwkkW', '.WWWWWW.'],
   cartera: ['.aaaaaaaaaa.', 'aqaaaaaaaaaA', 'aaaaaaaaaaaA', 'aaaaaaAAAAAA', 'aaaaaAqyyqaA', 'aaaaaAqyyqaA', 'aaaaaaAAAAAA', 'aqaaaaaaaaaA', '.AAAAAAAAAA.'],
   gafas: ['VV........VV', 'V..........V', 'vvvvv..vvvvv', 'vwVVvvvvwVVv', 'vVVVv..vVVVv', 'vVVVv..vVVVv', '.vvv....vvv.'],
   llave: ['.yyyy.', 'yy..yY', 'yy..yY', '.yyyY.', '..yY..', '..yY..', '..yY..', '..yyyy', '..yY..', '..yyyy', '..YY..'],
+  vinilo: ['...KKKKK...', '..KWWKKKK..', '.KWKKKKKKK.', 'KWKKvvvKKKK', 'KKKvvVvvKKK', 'KKKvVwVvKKK', 'KKKvvVvvKKK', 'KKKKvvvKKWK', '.KKKKKKKWK.', '..KKKKWWK..', '...KKKKK...'],
+  cable: ['..........yy', '.........yyY', '..nnnn..yyY.', '.nNNNNnnKY..', 'nN....NnnN..', 'nN.....nN...', 'nNnnn..nN...', '.nNNNnnN....', '...KyNNN....', '..yyY.......', '.yyY........', 'yyY.........'],
+  factura: ['wwwwwwwww', 'wWWWWWwww', 'wwwwwwwww', 'wKKwwwKKw', 'wwwwwwwww', 'wKKKwwKKw', 'wwwwwwwww', 'wwwwwrrrw', 'wwwwwrrrw', 'wwwwwwwww', 'w.ww.ww.w'],
+  pizza: ['.aaaaaaaaaa.', 'aqqqqqqqqqqa', '.yyrryyyyyy.', '.yyrryyrryy.', '..yyyyyrry..', '..yynyyyyy..', '...yyyyny...', '...yrryyy...', '....rryy....', '....yyyy....', '.....yy.....'],
+  pase: ['.v......v.', '..v....v..', '...v..v...', '....vv....', '.wwwKKwww.', '.wwwwwwww.', '.wVVVVVVw.', '.wwwwwwww.', '.wwCCCCww.', '.wwCCCCww.', '.wwwwwwww.', '.wKKKKKKw.', '.wwwwwwww.'],
+  mechero: ['....o...', '...oy...', '...yyo..', '...ywy..', '...oyo..', '..WWWb..', '..WbWbK.', '.nnnnnN.', '.nlnnnN.', '.nlnnnN.', '.nnnnnN.', '.nnnnnN.', '.NNNNNN.'],
+  casete: ['CCCCCCCCCCCC', 'CwwwwwwwwwwC', 'CwrrrrrrrrwC', 'CwwwwwwwwwwC', 'CwKKKKKKKKwC', 'CwKwKKKKwKwC', 'CwKKKKKKKKwC', 'CwwwwwwwwwwC', 'CCCbbbbbbCCC', 'CCbKbbbbKbCC'],
+  cafe: ['...w..w...', '..w..w....', '...w..w...', '..........', '.aaaaaaa..', '.wwwwwww..', '.wwwwwwwW.', '.wrwrwww.W', '.wrrrwww.W', '.wwrwwwwW.', '.wwwwwww..', '..WWWWW...'],
 }
 export const FOUNTAIN: Grid = ['WWWWWWWW.', 'WbbbbbbW.', '.WWWWWW..', '..KKKK...', '..KBBK...', '..KwwK...', '..KWWK...', '..KBBK...', '..KBBK...', '..KBBK...', '..KBBK...', '..KBBK...', '..KBBK...', '..KBBK...', '.KKKKKK..']
 export const JET = [['..cc..', '.c..c.', 'w....c', '.....w'], ['.cwc..', 'c...c.', '....w.', '.....c']]

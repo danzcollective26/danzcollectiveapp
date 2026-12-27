@@ -1,4 +1,4 @@
-import { H, ROUTE, W, type Floor, type Level } from './levels.ts'
+import { H, ROUTE, W, type Floor, type Item, type Level } from './levels.ts'
 
 /**
  * BUTANO · ARCADANZ. A climb-and-jump platformer in the spirit of the 1980s arcades, with its own cast,
@@ -24,6 +24,7 @@ export const TUNING = {
   awake: 95,
   bombona: 9, roll: 80, slipper: 1.25, potWarn: 0.6, potBack: 8,
   comboWindow: 5,
+  wetAccel: 420, wetBrake: 260, beam: 72, beamOn: 0.4, beamWarn: 0.16,
 } as const
 
 export type Input = { left: boolean; right: boolean; up: boolean; down: boolean; jump: boolean; jumpPressed: boolean; hornsPressed: boolean }
@@ -80,7 +81,15 @@ export const moverAt = (level: Level, id: number, time: number) => {
 }
 export const bouncerY = (level: Level, id: number) => { const b = level.bouncers[id]; return surface(level.floors[b.floor], b.x) - b.lift }
 export const multiplier = (combo: number) => Math.min(5, 1 + Math.floor(combo / 3))
-export const keysLeft = (g: Game) => g.level.items.filter((it, i) => it.kind === 'llave' && !g.items[i]).length
+/** What a locked door asks for: keys, or the cables that bring the lights back. */
+export const isKey = (it: Item) => it.kind === 'llave' || it.kind === 'cable'
+export const keysLeft = (g: Game) => g.level.goal.needsKeys ? g.level.items.filter((it, i) => isKey(it) && !g.items[i]).length : 0
+/** How hard the screen pushes: the vuelta plus whatever the career asks for. */
+export const heat = (g: Game) => g.loop + (g.level.heat ?? 0)
+export function beamAt(level: Level, id: number, time: number): { state: 'on' | 'aviso' | 'off'; until: number } {
+  const b = level.beams![id], u = (((time / b.period + b.phase) % 1) + 1) % 1, warn = 1 - TUNING.beamWarn
+  return { state: u < TUNING.beamOn ? 'on' : u > warn ? 'aviso' : 'off', until: u < TUNING.beamOn ? 0 : (1 - u) * b.period }
+}
 
 export function difficulty(loop: number) {
   const l = Math.min(loop, 6)
@@ -198,7 +207,8 @@ function stepPlayer(g: Game, input: Input, dt: number) {
   }
 
   if (want) p.facing = want > 0 ? 1 : -1
-  const goal = want * top, rate = grounded ? (want ? t.accel : t.brake) : t.air
+  const ground = p.floor !== null ? level.floors[p.floor] : null
+  const goal = want * top, rate = grounded ? ground?.wet && p.water <= 0 ? (want ? t.wetAccel : t.wetBrake) : want ? t.accel : t.brake : t.air
   if (p.knock <= 0) p.vx += Math.max(-rate * dt, Math.min(rate * dt, goal - p.vx))
   p.still = want || !grounded ? 0 : p.still + dt
 
@@ -210,7 +220,7 @@ function stepPlayer(g: Game, input: Input, dt: number) {
       p.x += at.x - before.x; y = at.y; x0 = at.x - at.w / 2; x1 = at.x + at.w / 2
     } else { const f = level.floors[p.floor!]; y = surface(f, p.x); x0 = f.x0; x1 = f.x1 }
     if (p.buffer > 0 && !locked) { p.y = y; takeOff(g); return }
-    p.x = Math.max(6, Math.min(W - 6, p.x + p.vx * dt))
+    p.x = Math.max(6, Math.min(W - 6, p.x + (p.vx + (ground?.belt ?? 0)) * dt))
     if (Math.abs(p.vx) > 8) { const before = Math.floor(p.stride * 5.2); p.stride += dt * Math.abs(p.vx) / t.run; if (Math.floor(p.stride * 5.2) !== before) g.events.push({ type: 'step' }) }
     if (p.x < x0 - 3 || p.x > x1 + 3) { p.floor = null; p.mover = null; p.vy = 0; p.peak = p.y }
     else p.y = p.mover !== null ? y : surface(level.floors[p.floor!], p.x)
@@ -244,8 +254,14 @@ function stepPlayer(g: Game, input: Input, dt: number) {
 }
 
 function launch(g: Game) {
-  const level = g.level, d = difficulty(g.loop), p = g.player, b = level.boss
+  const level = g.level, d = difficulty(heat(g)), p = g.player, b = level.boss
   g.throws++
+  if (level.helper && g.throws % 2 === 0) {
+    const q = level.helper, f = level.floors[q.floor], dir = g.throws % 4 ? 1 : -1
+    g.hazards.push(blank(g, { kind: 'bombona', x: q.x + dir * 20, y: surface(f, q.x) - TUNING.bombona, r: TUNING.bombona, floor: f.id, dir }))
+    g.events.push({ type: 'throw', kind: 'bombona', x: q.x, y: surface(f, q.x) - 20 })
+    return
+  }
   if (b.throws === 'zapatilla') {
     // Aimed at where you are now, a touch ahead if you are running: keep moving and it misses.
     const x = Math.max(14, Math.min(W - 14, p.x + Math.sign(p.vx) * 14)), y = p.y
@@ -256,7 +272,7 @@ function launch(g: Game) {
   const f = level.floors[b.floor], wild = b.throws === 'loca' || (g.throws > 2 && roll(g) < d.wild)
   const kind = wild ? 'loca' : 'bombona'
   // On the roof he drops them to either side; from the second vuelta, to both at once.
-  const dirs: (-1 | 1)[] = b.throws !== 'loca' ? [f.roll === -1 ? -1 : 1] : g.loop > 0 && g.throws % 2 === 0 ? [-1, 1] : [roll(g) < 0.5 ? -1 : 1]
+  const dirs: (-1 | 1)[] = b.throws !== 'loca' ? [f.roll === -1 ? -1 : 1] : heat(g) >= (level.heat ? 3 : 1) && g.throws % 2 === 0 ? [-1, 1] : [roll(g) < 0.5 ? -1 : 1]
   for (const dir of dirs) {
     const x = b.x + dir * 20
     g.hazards.push(blank(g, { kind, x, y: surface(f, x) - TUNING.bombona, r: TUNING.bombona, floor: f.id, dir, clock: 0.4 }))
@@ -265,7 +281,7 @@ function launch(g: Game) {
 }
 
 function stepBoss(g: Game, dt: number) {
-  const d = difficulty(g.loop), len = 60 / d.bpm
+  const d = difficulty(heat(g)), len = 60 / d.bpm
   g.beatClock += dt; g.pose = Math.max(0, g.pose - dt)
   const b = g.level.boss
   if (b.spots.length > 1) { const to = b.spots[Math.floor(g.beat / 8) % b.spots.length]; g.bossX += Math.max(-70 * dt, Math.min(70 * dt, to - g.bossX)) }
@@ -281,7 +297,7 @@ function stepBoss(g: Game, dt: number) {
 function rollOn(g: Game, h: Hazard, floor: number) { const f = g.level.floors[floor]; h.floor = floor; h.y = surface(f, h.x) - h.r; h.vy = 0; h.mode = 'roll'; h.seen = []; if (f.roll) h.dir = f.roll }
 
 function stepHazard(g: Game, h: Hazard, dt: number) {
-  const level = g.level, d = difficulty(g.loop), p = g.player
+  const level = g.level, d = difficulty(heat(g)), p = g.player
   h.clock -= dt
   if (h.mode === 'away') { h.x += h.vx * dt; h.y += h.vy * dt; h.vy -= 120 * dt; if (h.y < -30 || h.x < -30 || h.x > W + 30) h.dead = true; return }
   if (h.kind === 'zapatilla') {
@@ -369,6 +385,10 @@ function contacts(g: Game) {
     if (p.water > 0) { h.dead = true; score(g, 150, h.x, cy - 14); g.events.push({ type: 'smash', x: h.x, y: cy, kind: h.kind }); continue }
     if (p.invuln <= 0) { hurt(g, h.kind, h.x); if (!walker) { h.dead = true; g.events.push({ type: 'smash', x: h.x, y: cy, kind: h.kind }) } return }
   }
+  for (const b of g.level.beams ?? []) {
+    const y = surface(g.level.floors[b.floor], b.x)
+    if (Math.abs(p.x - b.x) < TUNING.halfW + 2 && p.y > y - TUNING.beam + 8 && p.y < y + 3 && beamAt(g.level, b.id, g.levelTime).state === 'on') { hurt(g, 'láser', b.x); break }
+  }
   g.level.items.forEach((it, i) => {
     if (g.items[i]) return
     const y = surface(g.level.floors[it.floor], it.x) - it.lift
@@ -376,7 +396,7 @@ function contacts(g: Game) {
     g.items[i] = true
     const left = g.items.filter(v => !v).length
     score(g, 300, it.x, y - 14); g.events.push({ type: 'item', kind: it.kind, left, x: it.x, y })
-    if (it.kind === 'llave' && keysLeft(g) === 0) g.events.push({ type: 'unlock' })
+    if (isKey(it) && g.level.goal.needsKeys && keysLeft(g) === 0) g.events.push({ type: 'unlock' })
   })
   const f = g.level.fountain
   if (g.fountain && p.floor === f.floor && Math.abs(p.x - f.x) < 14) {
@@ -446,3 +466,11 @@ export function recordRun(r: Records, g: Game, day: number | null): Records {
     daily: day === null ? r.daily : { day, best: Math.max(g.score, r.daily?.day === day ? r.daily.best : 0) },
   }
 }
+/** Career, also kept in this browser: best stars and score of each level. */
+export type Career = { stars: number[]; best: number[] }
+export const recordCareer = (c: Career, level: number, stars: number, score: number, levels: number): Career => ({
+  stars: Array.from({ length: levels }, (_, i) => Math.max(c.stars[i] ?? 0, i === level ? stars : 0)),
+  best: Array.from({ length: levels }, (_, i) => Math.max(c.best[i] ?? 0, i === level ? score : 0)),
+})
+/** Levels open one after another: every one you have finished, plus the next. */
+export const careerOpen = (c: Career, levels: number) => { let n = 0; while (n < levels - 1 && (c.stars[n] ?? 0) > 0) n++; return n }

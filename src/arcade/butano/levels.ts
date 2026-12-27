@@ -1,33 +1,53 @@
 /**
- * BUTANO · the three screens. Logical pixels on a 360 × 564 stage, y grows downwards and a floor's y is
+ * BUTANO · the three classic screens (the career's twelve live in career.ts). Logical pixels on a 360 × 564 stage, y grows downwards and a floor's y is
  * its walking surface. Each screen adds one idea of its own; everything else is shared.
  */
 export const W = 360
 export const H = 564
 
-export type Floor = { id: number; x0: number; x1: number; y0: number; y1: number; roll: -1 | 0 | 1 }
+export type Floor = { id: number; x0: number; x1: number; y0: number; y1: number; roll: -1 | 0 | 1
+  /** Conveyor: carries whoever stands on it, in pixels a second. */
+  belt?: number
+  /** Freshly mopped: slow to start and slower to stop. */
+  wet?: boolean
+}
 export type Ladder = { id: number; x: number; lower: number; upper: number; broken?: boolean }
 /** Awning (toldo) or old mattress: bounces you to the floor above. Gives way after a few uses. */
 export type Bouncer = { id: number; x: number; w: number; floor: number; lift: number; uses: number }
 export type Mover = { id: number; x: number; y: number; w: number; ax: number; ay: number; period: number; phase: number }
 export type Pot = { id: number; x: number; floor: number; lift: number }
 export type Walker = { kind: 'paloma' | 'gato'; floor: number; x0: number; x1: number; fromLoop?: number }
-export type ItemKind = 'movil' | 'cartera' | 'gafas' | 'llave'
+export type ItemKind = 'movil' | 'cartera' | 'gafas' | 'llave' | 'vinilo' | 'cable' | 'factura' | 'pizza' | 'pase' | 'mechero' | 'casete' | 'cafe'
 export type Item = { id: number; kind: ItemKind; x: number; floor: number; lift: number }
+/** Club laser standing on a floor: on for 40 % of its period, and it blinks before it fires. */
+export type Beam = { id: number; floor: number; x: number; period: number; phase: number }
+export type Look = 'fachada' | 'patio' | 'azotea' | 'estudio' | 'club'
+export type FriendId = 'mike' | 'juanfran' | 'roncero' | 'alpi' | 'jokano' | 'taro' | 'mono' | 'leon' | 'tomy' | 'bau' | 'cosa' | 'yeppo'
 export type Level = {
-  id: 'fachada' | 'patio' | 'azotea'; number: number; name: string; brief: string
+  id: string; look: Look; number: number; name: string; brief: string
   floors: Floor[]; ladders: Ladder[]; bouncers: Bouncer[]; movers: Mover[]; pots: Pot[]; walkers: Walker[]; items: Item[]
   fountain: { x: number; floor: number }
   start: { x: number; floor: number }
-  boss: { kind: 'butanero' | 'vecina'; x: number; floor: number; spots: number[]; throws: 'rueda' | 'zapatilla' | 'loca'; every: number }
+  boss: { kind: 'butanero' | 'vecina' | 'tecnico' | 'mike' | 'paloma'; x: number; floor: number; spots: number[]; throws: 'rueda' | 'zapatilla' | 'loca'; every: number }
   goal: { x: number; floor: number; needsKeys: boolean }
+  /** Tiny painted notices, in board pixels (180 × 282). */
+  signs?: { x: number; y: number; text: string; ink?: string }[]
+  beams?: Beam[]
+  /** Added to the vuelta when working out how fast everything goes. */
+  heat?: number
+  /** Lights out until every `llave` or `cable` has been picked up. */
+  dark?: boolean
+  /** A second pair of hands: takes every other throw. */
+  helper?: { x: number; floor: number }
+  /** Who is waiting at the door in the career, and on which side of it. */
+  friend?: { id: FriendId; side: -1 | 1 }
 }
 
-const flat = (id: number, x0: number, x1: number, y: number): Floor => ({ id, x0, x1, y0: y, y1: y, roll: 0 })
+export const flat = (id: number, x0: number, x1: number, y: number): Floor => ({ id, x0, x1, y0: y, y1: y, roll: 0 })
 
 /** 1 · LA FACHADA. Crooked ledges: whatever is dropped at the top zig-zags all the way down. Idea: awnings. */
 export const FACHADA: Level = {
-  id: 'fachada', number: 1, name: 'LA FACHADA', brief: 'SUBE HASTA LA VENTANA ABIERTA',
+  id: 'fachada', look: 'fachada', number: 1, name: 'LA FACHADA', brief: 'SUBE HASTA LA VENTANA ABIERTA',
   floors: [
     { id: 0, x0: 0, x1: 360, y0: 540, y1: 534, roll: -1 },
     { id: 1, x0: 0, x1: 322, y0: 450, y1: 458, roll: 1 },
@@ -54,11 +74,12 @@ export const FACHADA: Level = {
   start: { x: 52, floor: 0 },
   boss: { kind: 'butanero', x: 30, floor: 5, spots: [30], throws: 'rueda', every: 4 },
   goal: { x: 146, floor: 5, needsKeys: false },
+  signs: [{ x: 56, y: 243, text: 'SE ALQUILA' }, { x: 131, y: 252, text: 'NO BUTANO' }],
 }
 
 /** 2 · EL PATIO DE LUCES. Ledges on both walls and laundry in between. Idea: moving clothes lines. */
 export const PATIO: Level = {
-  id: 'patio', number: 2, name: 'EL PATIO', brief: 'CRUZA POR LOS TENDEDEROS',
+  id: 'patio', look: 'patio', number: 2, name: 'EL PATIO', brief: 'CRUZA POR LOS TENDEDEROS',
   floors: [
     flat(0, 0, 360, 540),
     flat(1, 0, 108, 456), flat(2, 252, 360, 456),
@@ -87,11 +108,12 @@ export const PATIO: Level = {
   start: { x: 44, floor: 0 },
   boss: { kind: 'vecina', x: 180, floor: 10, spots: [96, 180, 264], throws: 'zapatilla', every: 5 },
   goal: { x: 46, floor: 10, needsKeys: false },
+  signs: [{ x: 68, y: 221, text: 'SILENCIO' }, { x: 68, y: 264, text: 'NO TENDER' }],
 }
 
 /** 3 · LA AZOTEA. Two ways up and a locked door. Idea: the four keys are scattered on both sides. */
 export const AZOTEA: Level = {
-  id: 'azotea', number: 3, name: 'LA AZOTEA', brief: 'COGE LAS 4 LLAVES Y ABRE LA PUERTA',
+  id: 'azotea', look: 'azotea', number: 3, name: 'LA AZOTEA', brief: 'COGE LAS 4 LLAVES Y ABRE LA PUERTA',
   floors: [
     flat(0, 0, 360, 540),
     // The side terraces send whatever lands on them back towards the middle.
@@ -117,6 +139,7 @@ export const AZOTEA: Level = {
   start: { x: 180, floor: 0 },
   boss: { kind: 'butanero', x: 112, floor: 7, spots: [112], throws: 'loca', every: 4 },
   goal: { x: 246, floor: 7, needsKeys: true },
+  signs: [{ x: 64, y: 238, text: 'NO SUBIR' }],
 }
 
 export const ROUTE: Level[] = [FACHADA, PATIO, AZOTEA]
