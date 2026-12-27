@@ -381,3 +381,7 @@ Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de
 ## Groove — VINYL CUT en 3D (G34), 24/12
 
 Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escena, audio y pantalla). El anterior queda como ARCADE RETRO. Pendiente de aprobar en móvil real.
+
+## OPERACIÓN BAFLE — correr y disparar estilo recreativa (OB01), 27/12
+
+Prueba jugable de la misión 1, en 3D o en píxel, con furgo y jefe. Código en `src/arcade/bafle/`. Se podrá jugar también desde la recreativa de HOTEL DANZ. Pendiente de probar en móvil y de aprobación. Ver `docs/OPERACION_BAFLE.md`.

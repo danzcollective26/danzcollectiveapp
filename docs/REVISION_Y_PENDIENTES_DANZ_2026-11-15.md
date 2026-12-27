@@ -1786,3 +1786,10 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Implementado y activado (25/12):** el propietario responde «Sí, actívalo y fusiona». Función `studio-nights`, migración `20261225140000_danz_studio_nights.sql` y «Hora por confirmar» en la agenda. Contrato en `supabase/functions/studio-nights/README.md`; la otra mitad está en `danz-studio` (D090).
 - **Comprobado:** la migración y la función están en Supabase y el envío entre los dos proyectos responde bien con la lista vacía.
 - **Pendiente:** probarlo con un bolo real y en un teléfono, e instalar la parte de Google en la cuenta del sello (`docs/CALENDARIO.md` de `danz-studio`).
+
+## OPERACIÓN BAFLE — correr y disparar (OB01), 27/12/2026, rama `claude/project-thread-j4ue8u`
+
+- **Petición del propietario (27/12)**: un juego estilo Metal Slug, independiente y jugable además desde una máquina recreativa de HOTEL DANZ, diseñado con él en un hilo aparte.
+- **Implementado como propuesta jugable**: misión 1 (LA CALLE DEL CLUB) con 4 protagonistas, 6 enemigos, 4 armas, rescates, LA FURGO y LA BARREDORA; dos aspectos, 3D y píxel. Detalle en `docs/OPERACION_BAFLE.md`. Se abre desde `/test`; no está en la biblioteca.
+- **Sin probar**: móvil físico, fluidez, sonido de oído y dificultad con personas.
+- **Siguiente**: que el propietario lo pruebe y decida aspecto, nombre, portada y misiones.

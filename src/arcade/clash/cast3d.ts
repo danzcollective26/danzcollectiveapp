@@ -21,7 +21,7 @@ export interface Cast { geometry: THREE.BufferGeometry; tail: Tail; /** Overall 
 type Color = THREE.ColorRepresentation
 const INK = '#17121f'
 
-class Body {
+export class Body {
   private parts: THREE.BufferGeometry[] = []
   private bone = 0
   private line = 1
@@ -70,7 +70,7 @@ class Body {
   build() { const loose = mergeGeometries(this.parts), g = mergeVertices(loose, 1e-3); loose.dispose(); for (const p of this.parts) p.dispose(); this.parts = []; return g }
 }
 
-interface Look {
+export interface Look {
   skin: string; top: string; topDark?: string; legs: string; shoe: string; sole?: string
   /** Sleeve length: none, short or long; trousers may be shorts. */
   sleeve: 0 | 1 | 2; shorts?: boolean; cuff?: string
@@ -93,7 +93,7 @@ const LOOK: Record<FighterId, Look> = {
 }
 
 /** Everything the 12 share: trunk, limbs, fists, shoes and a plain face. */
-function base(s: Body, k: Look) {
+export function base(s: Body, k: Look) {
   const { skin, top, broad: b, arm } = k, dark = k.topDark ?? top, pants = k.legs
   s.on('hips').box(pants, 54 * b, 34, 40, 0, 1, 0, 14).box(INK, 55 * b, 7, 41, 0, 15, 0, 3)
   s.on('chest').box(top, 57 * b, 40, 38, 0, 22, 0, 14).box(top, 78 * b, 50, 46, 0, 56, 0, 18).tube(skin, 14, 13, 24, 0, 86, -1)
