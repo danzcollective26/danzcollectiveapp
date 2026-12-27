@@ -51,8 +51,11 @@ const PinballGame = lazy(() => import('./arcade/pinball/PinballGame'))
 const Maleta = lazy(() => import('./arcade/maleta/Maleta'))
 const ButanoGame = lazy(() => import('./arcade/butano/ButanoGame'))
 const MerendolaGame = lazy(() => import('./arcade/merendola/MerendolaGame'))
+const LetraGame = lazy(() => import('./arcade/letra/LetraGame'))
 const MikeMoney = lazy(() => import('./arcade/mike/MikeMoney'))
 const DanzIdleStudio = lazy(() => import('./arcade/idle/DanzIdleStudio'))
+const Edificio = lazy(() => import('./arcade/edificio/Edificio'))
+const IdleLocal = lazy(() => import('./arcade/hotel/Local'))
 const SeisGame = lazy(() => import('./arcade/seis/SeisGame'))
 const DanzClash = lazy(() => import('./arcade/clash/DanzClash'))
 import { gameReducer, initialGame, GRID, MAZE_STAGES, swipeDirection, gameLevel, gameTickMs, readSnakeRecord, saveSnakeRecord, jackDailySeed, jackDailyRandom, readJackDaily, saveJackDaily, type Direction } from './snake'
@@ -107,9 +110,9 @@ const navGroup = (page: Page): Page => TU_GROUP.includes(page) ? 'tu' : page
 
 const launchPass = captureLaunchPass()
 const testLab = /^\/test\/?$/.test(window.location.pathname)
-function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' | 'collecta' | 'kart' | 'idle' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano' | 'maleta' | 'merendola' | null {
+function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' | 'collecta' | 'kart' | 'idle' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano' | 'edificio' | 'local' | 'maleta' | 'letra' | 'merendola' | null {
   const value = new URLSearchParams(window.location.search).get('juego')
-  return value === 'merendola' ? 'merendola' : value === 'la-maleta' ? 'maleta' : value === 'witzmi' || value === 'butano' ? 'butano' : value === 'mike-money' ? 'mike' : value === 'pinball' ? 'pinball' : value === 'tekno-ko' || value === 'danz-clash' ? 'clash' : value === 'seis' ? 'seis' : value === 'idle-studio' ? 'idle' : value === 'drop-defense' ? 'drop' : value === 'kart' ? 'kart' : value === 'arena-solo' ? 'arena-solo' : value === 'collecta' ? 'collecta' : value === 'pilla-pilla' ? 'chase' : value === 'arena' ? 'arena' : value === 'groove-ninja' ? 'groove' : value === 'jack' || value === 'snake' ? 'snake' : null
+  return value === 'merendola' ? 'merendola' : value === 'letra-pequena' ? 'letra' : value === 'la-maleta' ? 'maleta' : value === 'witzmi' || value === 'butano' ? 'butano' : value === 'mike-money' ? 'mike' : value === 'pinball' ? 'pinball' : value === 'tekno-ko' || value === 'danz-clash' ? 'clash' : value === 'seis' ? 'seis' : value === 'idle-studio' ? 'idle' : value === 'idle-edificio' ? 'edificio' : value === 'idle-local' ? 'local' : value === 'drop-defense' ? 'drop' : value === 'kart' ? 'kart' : value === 'arena-solo' ? 'arena-solo' : value === 'collecta' ? 'collecta' : value === 'pilla-pilla' ? 'chase' : value === 'arena' ? 'arena' : value === 'groove-ninja' ? 'groove' : value === 'jack' || value === 'snake' ? 'snake' : null
 }
 
 export default function App() {
@@ -292,7 +295,7 @@ export default function App() {
     if (page === 'arcade' && destination !== 'arcade') dispatch({ type: 'pause' })
     const url = new URL(window.location.href)
     url.searchParams.delete('panel')
-    url.searchParams.delete('juego'); url.searchParams.delete('reto')
+    url.searchParams.delete('juego'); url.searchParams.delete('reto'); url.searchParams.delete('sala')
     if (destination !== 'danzflor') url.searchParams.delete('producto')
     if (destination !== 'admin' && destination !== 'fotos') url.searchParams.delete('album')
     if (destination !== 'danzers') url.searchParams.delete('noche')
@@ -362,9 +365,17 @@ export default function App() {
     cancelSectionTransition()
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
-    url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'merendola')
-    try { window.history.pushState(window.history.state, '', url) } catch { /* Local navigation remains available. */ }
+    url.searchParams.delete('panel'); url.searchParams.delete('sala'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'merendola')
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame('merendola')
+  }
+  const openLetra = () => {
+    cancelSectionTransition()
+    dispatch({ type: 'pause' }); gameScreen.leave()
+    const url = new URL(window.location.href)
+    url.searchParams.delete('panel'); url.searchParams.delete('sala'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'letra-pequena')
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
+    setPage('arcade'); setArcadeGame('letra')
     requestArcadeFullscreen()
   }
 
@@ -388,13 +399,23 @@ export default function App() {
     requestArcadeFullscreen()
   }
 
-  const openIdle = () => {
+  const openEdificio = () => {
     cancelSectionTransition()
     dispatch({ type: 'pause' }); gameScreen.leave()
     const url = new URL(window.location.href)
-    url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'idle-studio')
-    try { enterPage(url) } catch { /* In-memory navigation remains available. */ }
-    setPage('arcade'); setArcadeGame('idle'); window.scrollTo({ top: 0 })
+    url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'idle-edificio')
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
+    setPage('arcade'); setArcadeGame('edificio')
+    requestArcadeFullscreen()
+  }
+  const openLocal = () => {
+    cancelSectionTransition()
+    dispatch({ type: 'pause' }); gameScreen.leave()
+    const url = new URL(window.location.href)
+    url.searchParams.delete('panel'); url.searchParams.set('seccion', 'arcade'); url.searchParams.set('juego', 'idle-local')
+    try { enterPage(url) } catch { /* Local navigation remains available. */ }
+    setPage('arcade'); setArcadeGame('local')
+    requestArcadeFullscreen()
   }
 
   const openArena = (mode: 'arena' | 'arena-solo' = 'arena') => {
@@ -500,7 +521,7 @@ export default function App() {
       <main className="app-main">
         <ErrorBoundary resetKey={`${page}/${arcadeGame ?? ''}`} backLabel={page === 'arcade' && arcadeGame ? 'VOLVER A LA BIBLIOTECA' : 'VOLVER AL INICIO'} onBack={() => { gameScreen.leave(); go(page === 'arcade' && arcadeGame ? 'arcade' : 'inicio') }}>
         {pendingPass && page !== 'danzers' && page !== 'pasaporte' && page !== 'arcade' && <div className="content pending-pass-banner"><span>{pendingPasses.length === 1 ? 'Tienes un pase de evento guardado.' : `Tienes ${pendingPasses.length} pases de evento guardados.`}</span><button className="outline-btn" onClick={() => go('danzers')}>ABRIR MI PASE ↗</button></div>}
-        {page === 'inicio' && testLab && <Suspense fallback={<p role="status">Abriendo zona de pruebas…</p>}><TestLab onMaleta={openMaleta} onMike={openMike} onButano={openButano} onMerendola={openMerendola} onPinball={openPinball} onKart={openKart} onCollecta={openCollecta} onJack={openSnake} onGroove={()=>openGroove(true)} onSeis={openSeis} onClash={openClash} onLibrary={()=>go('arcade')} onYeppo={move=>{markYeppoWelcomeDone();setYeppoEnabled(true);setYeppoDemo(previous=>({id:previous.id+1,move}))}}/></Suspense>}
+        {page === 'inicio' && testLab && <Suspense fallback={<p role="status">Abriendo zona de pruebas…</p>}><TestLab onMaleta={openMaleta} onMike={openMike} onButano={openButano} onMerendola={openMerendola} onLetra={openLetra} onPinball={openPinball} onEdificio={openEdificio} onLocal={openLocal} onKart={openKart} onCollecta={openCollecta} onJack={openSnake} onGroove={()=>openGroove(true)} onSeis={openSeis} onClash={openClash} onLibrary={()=>go('arcade')} onYeppo={move=>{markYeppoWelcomeDone();setYeppoEnabled(true);setYeppoDemo(previous=>({id:previous.id+1,move}))}}/></Suspense>}
         {page === 'inicio' && !testLab && (
           <HomeScreen artists={collective.artists} nights={nights} go={go} onNight={slug => { const url = new URL(window.location.href); url.searchParams.set('noche', slug); try { window.history.replaceState(window.history.state, '', url) } catch { /* The agenda opens on its list. */ } go('danzers') }}/>
         )}
@@ -524,13 +545,16 @@ export default function App() {
 
         {page === 'arcade' && arcadeGame === null && <section className="content inner-page arcade-library" aria-label="Biblioteca ARCADANZ">
           <header className="arcade-library-heading"><h1>Arcade</h1><p>{ARCADE_GAME_COUNT} juegos hechos en casa.</p></header>
-          <ArcadeChooser onSelect={choice => choice === 'idle' ? openIdle() : choice === 'mike' ? openMike() : choice === 'butano' ? openButano() : choice === 'maleta' ? openMaleta() : choice === 'merendola' ? openMerendola() : choice === 'pinball' ? openPinball() : choice === 'clash' ? openClash() : choice === 'seis' ? openSeis() : choice === 'drop' ? openDrop() : choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} onDaily={openDaily} />
+          <ArcadeChooser onSelect={choice => choice === 'local' ? openLocal() : choice === 'mike' ? openMike() : choice === 'butano' ? openButano() : choice === 'maleta' ? openMaleta() : choice === 'merendola' ? openMerendola() : choice === 'letra' ? openLetra() : choice === 'pinball' ? openPinball() : choice === 'clash' ? openClash() : choice === 'seis' ? openSeis() : choice === 'drop' ? openDrop() : choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} onDaily={openDaily} />
           <SnakeCompetition key={auth.user?.id??'guest'} competition={competition} onSignIn={()=>go('cuenta')} />
         </section>}
         {page === 'arcade' && arcadeGame === 'collecta' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Collecta…</p>}><CollectaHub controls={collectaControls} onControls={setCollectaControls} onArena={() => openArena()} onSolo={() => openArena('arena-solo')} onChase={openChase} onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'idle' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Idle Studio…</p>}><DanzIdleStudio onExit={() => go('arcade')} /></Suspense>}
+        {page === 'arcade' && arcadeGame === 'edificio' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Idle Studio…</p>}><Edificio onExit={() => go('arcade')} /></Suspense>}
+        {page === 'arcade' && arcadeGame === 'local' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Idle Studio…</p>}><IdleLocal onExit={() => go('arcade')} /></Suspense>}
         {page === 'arcade' && arcadeGame === 'butano' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo el juego…</p>}><ButanoGame onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'merendola' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Merendola Blindada…</p>}><MerendolaGame onBack={() => go('arcade')}/></Suspense>}
+        {page === 'arcade' && arcadeGame === 'letra' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Letra pequeña…</p>}><LetraGame onBack={() => go('arcade')}/></Suspense>}
         {/* Playable test, only linked from /test until the owner approves it. */}
         {page === 'arcade' && arcadeGame === 'maleta' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo LA MALETA…</p>}><Maleta onBack={() => go(testLab ? 'inicio' : 'arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'mike' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo MIKE&amp;MONEY…</p>}><MikeMoney onBack={() => go('arcade')}/></Suspense>}
@@ -627,7 +651,7 @@ export default function App() {
       </main>
 
       <DanzRadio arcadeActive={page==='arcade'||page==='admin'||page==='cuenta'} />
-      <Yeppo page={page} gameActive={(page==='arcade'&&(arcadeGame==='arena'||arcadeGame==='arena-solo'||arcadeGame==='chase'||arcadeGame==='kart'||arcadeGame==='drop'||arcadeGame==='seis'||arcadeGame==='clash'||arcadeGame==='pinball'||arcadeGame==='mike'||arcadeGame==='butano'||arcadeGame==='maleta'||arcadeGame==='merendola'))||gameScreen.active||(page==='arcade'&&arcadeGame==='groove'&&launchGroove)} onNavigate={go} demoRequest={testLab?yeppoDemo:undefined} />
+      <Yeppo page={page} gameActive={(page==='arcade'&&(arcadeGame==='arena'||arcadeGame==='arena-solo'||arcadeGame==='chase'||arcadeGame==='kart'||arcadeGame==='drop'||arcadeGame==='seis'||arcadeGame==='clash'||arcadeGame==='pinball'||arcadeGame==='mike'||arcadeGame==='butano'||arcadeGame==='edificio'||arcadeGame==='local'||arcadeGame==='maleta'||arcadeGame==='letra'||arcadeGame==='merendola'))||gameScreen.active||(page==='arcade'&&arcadeGame==='groove'&&launchGroove)} onNavigate={go} demoRequest={testLab?yeppoDemo:undefined} />
       <MobileBottomNav page={page} navigate={go} adminAvailable={admin.member && !admin.loading} />
       <footer className="footer content"><span className="footer-brand"><DanzFlower /> DANZ COLLECTIVE © {new Date().getFullYear()}</span><span>MUSIC · PEOPLE · CULTURE</span></footer>
     </div>

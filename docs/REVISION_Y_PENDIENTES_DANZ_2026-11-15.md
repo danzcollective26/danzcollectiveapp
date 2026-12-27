@@ -1791,6 +1791,26 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Comprobado:** la migración y la función están en Supabase y el envío entre los dos proyectos responde bien con la lista vacía.
 - **Pendiente:** probarlo con un bolo real y en un teléfono, e instalar la parte de Google en la cuenta del sello (`docs/CALENDARIO.md` de `danz-studio`).
 
+## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
+
+- **Petición:** «Que opus 5.6 revise iddle studio, haga uno de cero y me lo enseñe a ver si es mejor. A nivel gráfico sobre todo».
+- **Estado:** implementado en rama, sin fusionar. **Prioridad:** media.
+- **Revisión del actual:** el píxel está trabajado, pero en el móvil las nueve salas quedan pequeñas y oscuras, los paneles tapan la sala y crecer apenas se nota desde lejos.
+- **Cambio:** juego nuevo en 3D (`src/arcade/edificio/`) con economía y partida propias. El actual no se toca.
+- **Decidido (27/12):** el que sustituye al actual es EL LOCAL. EL EDIFICIO queda fuera de la biblioteca.
+- **Sin comprobar:** fluidez en un teléfono real y escucha del sonido.
+
+## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12/2026
+
+- **Petición:** «el juego se siente como si no tuvieras que hacer absolutamente nada (…) funcionaría bien si fuera al estilo de los juegos de hotel típicos, donde vas mejorando estaciones, vas mejorando personas que trabajan en las estaciones».
+- **Estado:** implementado en rama, sin fusionar. **Prioridad:** alta.
+- **Segunda petición (27/12, tras jugarlo):** «Esto mola, es la idea. Menos copia de esos juegos a nivel gráfico pero mola mucho la idea» y «Métele mucho más contenido». Hecho: estética de cartel impreso, 4 salas más, sucesos, encargos, discos, decoración, premios y gira.
+- **Tercera petición (27/12, sobre cinco propuestas):** «Sí, empieza con el 1 y haz todas». Hecho: gestos por sala, equipo con habilidades, seis noches especiales, ropa/pintura/decoración a tu gusto y ciudades distintas. Los textos de habilidades y noches son propuesta, sin aprobar.
+- **Cambio:** juego nuevo en una sola planta con personaje propio (`src/arcade/hotel/`). El código del Idle Studio de píxel no cambia.
+- **Decidido por el propietario (27/12):** «El Local lo sustituye». Ocupa su entrada en la biblioteca; el antiguo sigue abriéndose con `?juego=idle-studio` y conserva sus partidas. Portada elegida el 27/12: «La noche».
+- **Sin comprobar:** fluidez y tacto en un teléfono real, escucha del sonido y dificultad con jugadores de verdad.
+- **Siguiente acción:** su orden de publicar (fusionar el PR 183).
+
 ## Arreglos de juegos, retos de hoy y prueba de LA MALETA (27/12/2026, rama `claude/project-thread-rapzh9`, sin fusionar)
 
 El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
@@ -1889,6 +1909,23 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 
 - **Pedido del propietario:** las pegatinas no le sirven, se ven igual por los dos lados. Quiere caras hechas de verdad, distintas entre sí y nada cutres.
 - **Hecho:** los 12 pilotos tienen cabeza propia modelada en 3D, con frente, perfil y nuca diferentes, y su propio cuerpo y ropa. Los 12 disfraces se han rehecho al mismo nivel. Sustituye a las pegatinas del punto anterior.
-- **Retratos y portada:** `caras/` son ahora retratos sacados de esos modelos y la portada es `portada-v7.webp`. El propietario aprobó las cabezas del juego y rechazó las portadas v4 a v6. Generó él la ilustración militar y pidió a la crew en pequeño, dentro de un emblema: la v7 usa su tanque pintado y once medallas con las caras. Pendiente de aprobar; falta la cara de un integrante.
+- **Retratos y portada:** `caras/` son ahora retratos sacados de esos modelos y la portada es `portada-v7.webp`. El propietario aprobó las cabezas del juego y rechazó las portadas v4 a v6. Generó él la ilustración militar y pidió a la crew en pequeño, dentro de un emblema: la v7 usa su tanque pintado y once medallas con las caras. Aprobada por el propietario el 27/12; falta la cara de un integrante. Ese día probó el directo con dos móviles reales y le funcionó bien.
 - **Peso:** `cabezas.js` añade unos 1,2 MB comprimidos y `trajes.js` otros 0,8 MB, que se cargan después de abrir el juego.
 - **Pruebas:** build, `npm test` (728) y Playwright `merendola` y `arcade-library` en móvil (11). **Falta** verlo en teléfonos reales, sobre todo la fluidez.
+
+## Letra pequeña (LP01) — juego nuevo (27/12/2026)
+
+- **Petición:** «Este juego va en danzapp», sobre el juego estilo Monopoly hecho como página suelta. Montarlo en una rama de prueba lo decidió Claude. El 27/12/2026, tras ver la versión con los doce («Me gusta»), el propietario eligió «Sí, publícala ya», avisado de que las salas no se habían probado entre móviles reales.
+- **Antes:** ARCADANZ no tenía este juego.
+- **Implementado:** entrada en la biblioteca y en `/test`; partida contra la máquina, de 2 a 4 pasándose un móvil y de 2 a 4 cada uno en el suyo. En CON AMIGOS se crea una sala con un código de cuatro letras y un botón INVITAR que manda el enlace (`&sala=ABCD`). El atrás del móvil va por pasos: panel, pausa, menú, biblioteca.
+- **Cómo funciona el directo:** Supabase Realtime Broadcast (`liveRoom.ts`). Los mensajes pasan de un móvil a otro y no se guardan: **sin tablas, migraciones, RLS ni datos de cuentas**. Viajan el apodo escrito, el personaje, las decisiones y las bromas de quien crea la sala. Quien tenga el código puede entrar. Todo lo recibido se limpia y se valida. Si alguien se cae, otro móvil decide por él a los 15 segundos y puede volver con el mismo código.
+- **Consumo:** es por turnos. Cada móvil repite su estado cada 4 segundos y al decidir; una sala de cuatro ronda los 4-6 mensajes por segundo de los 100 del plan gratuito, contando envíos y entregas (estimado).
+- **Guardado:** solo en el navegador (`letra4.*`), sin DANZPOINTS ni clasificación.
+- **Pruebas:** build, `npm test` (728) y Playwright `letra` y `arcade-library` en móvil (10). Partidas automáticas completas de 2, 3 y 4 móviles con una conexión simulada, incluidas una caída y una vuelta: todos acaban con el mismo resultado.
+- **Sin probar:** la conexión real de Supabase, teléfonos físicos, FPS y sonido reales, y perfiles de tableta y ordenador. No se guarda para jugar sin conexión. Con movimiento reducido solo se acortan las animaciones de los paneles, no las del pueblo.
+- **Los doce del colectivo (27/12/2026):** el propietario eligió «Sí, y menús como la app» y con ello confirmó que los doce están de acuerdo. Son personajes nuevos de cuerpo entero (`colectivo.js` y `gente/*.bin`), hechos sobre las cabezas 3D aprobadas en Merendola Blindada (rama aparte, que no se ha tocado). Cada uno tiene su voz, sus frases y un gesto distinto al mentir; los gestos los propuso Claude. Los rivales salen de los doce. Los ocho vecinos de antes siguen en «Vecinos», con sus retos. Cada modelo pesa unos 100 KB comprimido y se baja solo si sale en la partida. No se ha subido ninguna foto.
+- **Menús:** oscuros, con verde ácido y Anton. Al perder contra la máquina sale PARTY OVER. El pueblo no cambia.
+- **Pruebas de esta parte:** build, `npm test` (728), Playwright `letra` y `arcade-library` en móvil (10), partidas automáticas y salas simuladas de 2 y 3 móviles con caída y vuelta. Los triángulos por imagen suben hasta un 24 % respecto a los personajes anteriores.
+- **Equipos lentos:** si el juego va lento baja la nitidez, y por debajo de 14 imágenes por segundo quita también la sombra. Sin tarjeta gráfica (dibujo por software) empieza ya con nitidez mínima, sin sombra y con huecos entre imágenes; `?entero` en la dirección del marco lo evita. Salió de la prueba de dos móviles, que se quedaba sin tiempo en CI: con un solo núcleo compartido con otra prueba 3D tarda 24 segundos. Esa prueba usa tamaño de móvil en todos los perfiles. Sin medir en un teléfono.
+- **Pendiente del propietario:** probarlo con dos móviles y mirar la fluidez.
+- **Revertir:** quitar la entrada `letra` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx` y borrar las dos carpetas. No afecta a otros juegos ni a datos.
