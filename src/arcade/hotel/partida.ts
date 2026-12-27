@@ -6,8 +6,8 @@
  */
 import { inside, type Rect, type XY } from "./plano.ts"
 
-export type Kind = "silla" | "colores" | "tiburon" | "pato" | "karts" | "bomba" | "pintura" | "futbol"
-export const KINDS: Kind[] = ["silla", "colores", "tiburon", "pato", "karts", "bomba", "pintura", "futbol"]
+export type Kind = "silla" | "colores" | "tiburon" | "pato" | "karts" | "bomba" | "pintura" | "futbol" | "bolos"
+export const KINDS: Kind[] = ["silla", "colores", "tiburon", "pato", "karts", "bomba", "pintura", "futbol", "bolos"]
 export type Phase = "idle" | "lobby" | "ready" | "music" | "stop" | "out" | "win"
 export type Seat = { id: string; name: string; bot: boolean; alive: boolean; chair: number | null }
 export type Partida = { kind: Kind; seed: number; phase: Phase; t: number; round: number; chairs: number[]; seats: Seat[]; champ: string | null; ends: number; /** Partida de prueba: se completa con bots y se avisa. */ bots: boolean }
@@ -32,6 +32,7 @@ export const ARENA: Record<Kind, Rect> = {
   bomba: { x: 60, y: 3, w: 9, d: 9 },
   pintura: { x: 47, y: 3, w: 10, d: 10 },
   futbol: { x: 30, y: 7, w: 14, d: 8 },
+  bolos: { x: 23, y: 104, w: 16, d: 1 },
 }
 /** Orden en que se ponen las sillas: repartidas, para que ningún lado salga ganando. */
 export const CHAIR_ORDER = [1, 6, 3, 4, 0, 7, 2, 5]
@@ -55,6 +56,8 @@ export function spotOf(s: Partida, id: string): XY | null {
   const a = ARENA[s.kind]
   if (s.kind === "silla") return s.phase === "lobby" ? RING[Math.floor((i * RING.length) / MAX_SEATS)]! : ringAt(s, id, 0)
   if (s.kind === "pato") return { x: a.x + i, y: PATO.start }
+  // cada cual en su pista
+  if (s.kind === "bolos") return { x: a.x + i * 2, y: a.y }
   if (s.kind === "karts") return { x: 57 - Math.floor(i / 4), y: 17 + (i % 4) }
   if (s.kind === "pintura") return [{ x: 0, y: 0 }, { x: 9, y: 9 }, { x: 9, y: 0 }, { x: 0, y: 9 }, { x: 4, y: 0 }, { x: 5, y: 9 }, { x: 0, y: 5 }, { x: 9, y: 4 }].map((q) => ({ x: a.x + q.x, y: a.y + q.y }))[i]!
   // cada equipo en su campo, mirando a la portería contraria
@@ -92,7 +95,7 @@ export function startPartida(s: Partida, house: Bot[]): Partida {
   if (!canStart(s)) return createPartida(s.champ)
   let next = s
   if (s.bots) for (const bot of house) if (next.seats.length < MIN_SEATS) next = joinPartida(next, bot.id, bot.name, true)
-  return s.kind === "silla" ? nextChairs(next) : go(next, "ready", TIMES.ready, { round: 1, chairs: s.kind === "futbol" ? [0, 0] : [] })
+  return s.kind === "silla" ? nextChairs(next) : go(next, "ready", TIMES.ready, { round: 1, chairs: s.kind === "futbol" ? [0, 0] : s.kind === "bolos" ? next.seats.map(() => 0) : [] })
 }
 
 // ---------- la silla ----------
@@ -203,6 +206,23 @@ export function goalFor(s: Partida, side: 0 | 1): Partida {
 export const wonBy = (s: Partida, id: string) => s.phase === "win" && (s.kind === "futbol" ? teamOf(s, id) !== null && teamOf(s, id) === leadOf(s) : s.champ === id)
 const leadOf = (s: Partida) => (s.champ ? teamOf(s, s.champ) : null)
 
+// ---------- bolos ----------
+/** Tres turnos de dos bolas, todo el mundo a la vez y cada cual en su pista. Si hay empate arriba, se tira otro. */
+export const BOLOS = { rondas: 3, tope: 6, turno: 24_000, premio: 5, medio: 3 }
+/** En `chair` se guarda el turno: null sin tirar, de 0 a 9 lo que cayó con la primera, y HECHO al acabar. En `chairs`, los puntos. */
+export const HECHO = 10
+/** Alguien ha tirado y han caído n. Un pleno son 15; tirarlos todos en dos veces, 13. */
+export function tiroBolos(s: Partida, id: string, n: number): Partida {
+  const i = s.seats.findIndex((p) => p.id === id), me = s.seats[i]
+  if (s.kind !== "bolos" || s.phase !== "music" || !me?.alive || me.chair === HECHO || !Number.isInteger(n) || n < 0 || n > 10 - (me.chair ?? 0)) return s
+  const all = (me.chair ?? 0) + n === 10, points = n + (all ? (me.chair === null ? BOLOS.premio : BOLOS.medio) : 0)
+  const chairs = [...s.chairs]; chairs[i] = (chairs[i] ?? 0) + points
+  const seats = s.seats.map((p, k) => (k === i ? { ...p, chair: me.chair !== null || all ? HECHO : n } : p)), next = { ...s, seats, chairs }
+  // cuando ya ha tirado todo el mundo no se espera al reloj: solo a que caigan los bolos
+  return alive(next).every((p) => p.chair === HECHO) ? { ...next, ends: Math.min(next.ends, next.t + 2_600) } : next
+}
+const cabeza = (s: Partida) => { const live = s.seats.map((p, i) => ({ id: p.id, v: p.alive ? s.chairs[i] ?? 0 : -1 })).sort((a, b) => b.v - a.v); return { id: live[0]!.id, empate: live[1]?.v === live[0]!.v } }
+
 // ---------- reloj ----------
 export function tickPartida(s: Partida, dt: number, m: Mundo): Partida {
   if (s.phase === "idle") return s
@@ -224,6 +244,12 @@ export function tickPartida(s: Partida, dt: number, m: Mundo): Partida {
   if (s.phase === "lobby") return startPartida(s, m.house ?? [])
   if (s.phase === "win") return createPartida(s.champ)
   const best = () => alive(s).map((p) => ({ id: p.id, v: (m.progress?.(p.id) ?? 0) + rnd() * 0.01 })).sort((a, b) => b.v - a.v)[0]!.id
+  if (s.kind === "bolos") {
+    if (s.phase === "music") return go(s, "out", 2_400)
+    const first = s.phase === "ready", top = cabeza(s)
+    if (!first && s.round >= BOLOS.rondas && (!top.empate || s.round >= BOLOS.tope)) return go(s, "win", TIMES.win, { champ: top.id })
+    return go(s, "music", BOLOS.turno, { round: first ? 1 : s.round + 1, seats: s.seats.map((p) => ({ ...p, chair: null })) })
+  }
   if (s.round >= MAX_ROUND - 1) return go(s, "win", TIMES.win, { champ: best() })
   if (s.kind === "futbol") return s.phase === "ready" ? go(s, "music", MATCH_TIME) : finish(s)
   if (s.kind === "karts" || s.kind === "pintura") return s.phase === "ready" ? go(s, "music", s.kind === "karts" ? 59_000 : PAINT_TIME) : go(s, "win", TIMES.win, { champ: best() })

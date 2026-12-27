@@ -2,29 +2,10 @@
  * Los objetos que llenan las salas. Todos se tocan: lo que hace cada uno está en gracias.ts.
  * s: estado (encendido, canal, lado…). f: fotograma de los que se mueven solos.
  */
-import { box, diamond, dot, fillPoly, hair, px, shade, type Ctx, type Pt } from "../idle/studio/pixel.ts"
+import { box, diamond, dot, fillPoly, hair, px, shade } from "../idle/studio/pixel.ts"
 import { at, C } from "./pincel.ts"
-
-type Paint = (ctx: Ctx, o: Pt, w: number, d: number, tint: string, s: number, f: number) => void
-const INK = "#17131c", WOOD = "#8f5a32", DARKWOOD = "#5e3a22", STEEL = "#c9ced8", GOLD = "#f2c14e", CREAM = "#fffdf5", COAL = "#26232c"
-const FUN = ["#ff5fa8", "#ffd23f", "#6ad7ff", "#d9ff6b", "#ff8a3c", "#b18cff"]
-const oval = (ctx: Ctx, p: Pt, rx: number, ry: number, c: string) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(p.x, p.y, rx, ry, 0, 0, 7); ctx.fill() }
-/** Cara que mira a la izquierda (y fija) y cara que mira a la derecha (x fija). */
-const face = (ctx: Ctx, o: Pt, y: number, a: number, b: number, z0: number, z1: number, c: string) => fillPoly(ctx, [at(o, a, y, z0), at(o, b, y, z0), at(o, b, y, z1), at(o, a, y, z1)], c)
-const side = (ctx: Ctx, o: Pt, x: number, a: number, b: number, z0: number, z1: number, c: string) => fillPoly(ctx, [at(o, x, a, z0), at(o, x, b, z0), at(o, x, b, z1), at(o, x, a, z1)], c)
-/** Bola con su luz y su sombra. */
-function ball(ctx: Ctx, p: Pt, r: number, c: string) { oval(ctx, p, r, r, shade(c, -0.25)); oval(ctx, { x: p.x - r * 0.12, y: p.y - r * 0.14 }, r * 0.86, r * 0.84, c); oval(ctx, { x: p.x - r * 0.35, y: p.y - r * 0.4 }, r * 0.3, r * 0.24, shade(c, 0.55)) }
-/** Cilindro de pie: r en baldosas. */
-function drum(ctx: Ctx, o: Pt, x: number, y: number, z: number, r: number, h: number, c: string, top = shade(c, 0.22)) {
-  const p = at(o, x, y, z), rx = r * 22.6, ry = r * 11.3
-  oval(ctx, p, rx, ry, shade(c, -0.22)); ctx.fillStyle = shade(c, -0.06); ctx.fillRect(p.x - rx, p.y - h, rx * 1.2, h); ctx.fillStyle = shade(c, -0.26); ctx.fillRect(p.x + rx * 0.2, p.y - h, rx * 0.8, h)
-  oval(ctx, { x: p.x - rx * 0.1, y: p.y }, rx * 0.88, ry * 0.9, shade(c, -0.14)); ctx.fillStyle = shade(c, 0.12); ctx.fillRect(p.x - rx * 0.72, p.y - h, rx * 0.22, h)
-  oval(ctx, { x: p.x, y: p.y - h }, rx, ry, top)
-}
-const tri = (ctx: Ctx, a: Pt, b: Pt, c: Pt, col: string) => fillPoly(ctx, [a, b, c], col)
-const mv = (p: Pt, x: number, y: number): Pt => ({ x: p.x + x, y: p.y + y })
-const eyes = (ctx: Ctx, p: Pt, gap = 5, c = INK, w = 2, h = 3) => { px(ctx, p.x - gap / 2 - w / 2, p.y, c, w, h); px(ctx, p.x + gap / 2 - w / 2, p.y, c, w, h) }
-const legs = (ctx: Ctx, o: Pt, w: number, d: number, h: number, c: string, t = 0.08) => { for (const [x, y] of [[0.08, 0.1], [w - 0.08 - t, 0.1], [0.08, d - 0.1 - t], [w - 0.08 - t, d - 0.1 - t]] as const) box(ctx, o, x, y, 0, t, t, h, C(c)) }
+import { barrio, BARRIO_VIVO } from "./barrio.ts"
+import { ball, COAL, CREAM, DARKWOOD, drum, eyes, face, FUN, GOLD, INK, legs, mv, oval, side, STEEL, tri, WOOD, type Paint } from "./formas.ts"
 
 export const cosas = {
   // ---------- vestíbulo ----------
@@ -200,10 +181,11 @@ export const cosas = {
   ventiladorpie(ctx, o, _w, _d, tint, s, f) { drum(ctx, o, 0.5, 0.5, 0, 0.28, 3, COAL); box(ctx, o, 0.46, 0.46, 3, 0.08, 0.08, 32, C(STEEL)); const p = at(o, 0.5, 0.56, 44); oval(ctx, p, 13, 13.4, STEEL); oval(ctx, p, 11.4, 11.8, "#2a2433"); for (let i = 0; i < 3; i++) { const a = i * 2.09 + (s ? f * 0.7 : 0.3); oval(ctx, mv(p, Math.cos(a) * 5.4, Math.sin(a) * 5.4), 4.4, 4.4, tint) } oval(ctx, p, 2.4, 2.4, CREAM); for (const r of [6, 9]) { ctx.strokeStyle = "#ffffff55"; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.stroke() } },
   xilofono(ctx, o, w) { legs(ctx, o, w, 1, 16, DARKWOOD); for (let i = 0; i < 8; i++) { const k = i * 0.03; box(ctx, o, 0.12 + i * ((w - 0.24) / 8), 0.14 + k, 17, (w - 0.24) / 8 - 0.04, 0.72 - k * 2, 3, C(["#e3123d", "#ff8a3c", "#ffd23f", "#8fdc4a", "#36b37e", "#3fb8ff", "#7b4bc4", "#ff5fa8"][i]!)) } box(ctx, o, 0.06, 0.26, 15, w - 0.12, 0.08, 2, C(WOOD)); const p = at(o, w * 0.6, 0.6, 23); hair(ctx, p, mv(p, 12, -4), "#d9a066"); ball(ctx, p, 2.4, "#e3123d") },
   tarta(ctx, o, _w, _d, tint, s) { drum(ctx, o, 0.5, 0.5, 0, 0.18, 16, "#d8cdec"); drum(ctx, o, 0.5, 0.5, 16, 0.42, 2, CREAM); drum(ctx, o, 0.5, 0.5, 18, 0.34, 10, tint, CREAM); drum(ctx, o, 0.5, 0.5, 28, 0.22, 8, "#9be2fb", CREAM); const p = at(o, 0.5, 0.5, 36); for (const x of [-3, 0, 3]) { px(ctx, p.x + x - 0.6, p.y - 7, FUN[(x + 3) % 6]!, 1.6, 7); if (!s) oval(ctx, mv(p, x, -9), 1.3, 2.2, "#ffb52c") } for (let i = 0; i < 8; i++) { const a = i * 0.785; oval(ctx, mv(at(o, 0.5, 0.5, 28), Math.cos(a) * 6.6, Math.sin(a) * 3.2), 1.4, 1.1, "#e3123d") } },
+  ...barrio,
 } satisfies Record<string, Paint>
 export type Cosa = keyof typeof cosas
 /** Los que se mueven solos: fotogramas y lo que dura cada uno en ms. */
 export const VIVAS: Partial<Record<string, [frames: number, ms: number]>> = {
   gato: [2, 900], lava: [4, 520], boladisco: [3, 260], gallina: [2, 640], girasol: [2, 1100], proyector: [2, 180], palomitera: [2, 420], barbacoa: [2, 260], jardinera: [2, 1200], aire: [3, 90], gaviota: [2, 1300],
-  globos: [2, 900], patitos: [2, 500], arbol: [2, 1500], cangrejo: [2, 420], bandera: [3, 260], acuario: [6, 420], ventiladorpie: [3, 60],
+  globos: [2, 900], patitos: [2, 500], arbol: [2, 1500], cangrejo: [2, 420], bandera: [3, 260], acuario: [6, 420], ventiladorpie: [3, 60], ...BARRIO_VIVO,
 }

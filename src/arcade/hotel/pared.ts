@@ -51,13 +51,31 @@ export const paredes = {
   rayo({ ctx, W, tint, s }) { const p = W(0.8, 46), c = s ? shade(tint, -0.6) : tint; for (const [w, col, a] of [[7, c, 0.25], [3, c, 1], [1, s ? c : CREAM, 1]] as const) { ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p.x + 4, p.y - 15); ctx.lineTo(p.x - 6, p.y + 2); ctx.lineTo(p.x + 1, p.y + 2); ctx.lineTo(p.x - 4, p.y + 15); ctx.lineTo(p.x + 7, p.y - 3); ctx.lineTo(p.x, p.y - 3); ctx.closePath(); ctx.stroke() } ctx.globalAlpha = 1 },
   toallero({ P, tint }) { P(0, 1.3, 44, 2, STEEL); P(0.14, 0.42, 22, 22, tint); P(0.14, 0.42, 26, 3, CREAM); P(0.7, 0.42, 26, 18, CREAM); P(0.7, 0.42, 30, 3, tint) },
   menu({ P, s }) { for (let j = 0; j < 3; j++) { P(j * 0.9, 0.8, 28, 32, WOOD); P(j * 0.9 + 0.06, 0.68, 30, 28, "#26332c"); P(j * 0.9 + 0.14, 0.5, 52, 3, FUN[(j + s) % 6]!); for (let i = 0; i < 4; i++) P(j * 0.9 + 0.14, 0.3 + ((i * 7 + j * 3) % 4) * 0.06, 46 - i * 4, 1.4, CREAM) } },
+  portadas({ P, tint, s }) {
+    // rejilla de portadas: al tocarla cambian los discos expuestos
+    P(-0.06, 2.32, 20, 47, "#4a2c18"); for (let i = 0; i < 6; i++) { const a = 0.06 + (i % 3) * 0.74, z = i < 3 ? 45 : 23, n = i * 5 + s * 7, c = ["#e3123d", "#3b8fd1", "#ffd23f", "#7b4bc4", "#36b37e", "#ff8a3c", INK, "#ff5fa8", tint][n % 9]!; P(a, 0.66, z, 19, c); if (n % 4 === 0) { P(a + 0.2, 0.26, z + 5, 9, CREAM) } else if (n % 4 === 1) { P(a, 0.66, z, 6, shade(c, -0.35)); P(a + 0.38, 0.16, z + 11, 5, "#ffe066") } else if (n % 4 === 2) { for (let k = 0; k < 3; k++) P(a + 0.08 + k * 0.19, 0.1, z + 3, 5 + ((k * 5 + n) % 9), CREAM) } else { P(a + 0.06, 0.54, z + 8, 3, CREAM); P(a + 0.06, 0.3, z + 4, 2, CREAM) } }
+  },
+  grafiti({ P, W: pared, ctx, tint, s, k }) {
+    // en la pared izquierda se lee al revés si no se le da la vuelta
+    const W = (a: number, z: number) => pared(k < 0 ? 2.8 - a : a, z)
+    const c = [tint, "#6ad7ff", "#d9ff6b"][s % 3]!, d = ["#3a1f5c", "#5c1f3f", "#1f3f5c"][s % 3]!
+    ctx.lineCap = "round"; ctx.lineJoin = "round"
+    const trazo = (pts: Array<[number, number]>, w: number, col: string) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([a, z], i) => { const p = W(a, z); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y) }); ctx.stroke() }
+    const L: Array<Array<[number, number]>> = [[[0.1, 14], [0.1, 32], [0.5, 30], [0.55, 17], [0.1, 14]], [[0.75, 13], [1, 32], [1.25, 13]], [[1.5, 13], [1.5, 32], [1.95, 13], [1.95, 32]], [[2.2, 32], [2.65, 32], [2.2, 14], [2.7, 14]]]
+    for (const [w, col] of [[8, d], [4.6, c], [1.4, CREAM]] as const) for (const l of L) trazo(l, w, col)
+    for (const a of [0.3, 1.2, 2.3]) P(a, 0.05, 5, 8, c)
+  },
+  marcador({ P, tint, f, s }) {
+    P(-0.05, 2.5, 38, 28, INK); P(0.04, 2.32, 40, 24, "#16244a"); P(0.04, 2.32, 59, 5, tint)
+    if (s) { for (let i = 0; i < 5; i++) P(0.2 + i * 0.42, 0.26, 43 + ((i + f) % 2) * 4, 9, FUN[(i + f) % 6]!) } else for (let j = 0; j < 3; j++) { P(0.12, 0.5, 42.4 + j * 5.4, 3.4, "#8fc6e6"); for (let i = 0; i < 6; i++) P(0.74 + i * 0.26, 0.18, 42.4 + j * 5.4, 3.4, (i + j * 2 + f) % 4 === 0 ? "#ffd23f" : "#3f5a94") }
+  },
 } satisfies Record<string, (t: Tools) => void>
 export type Pared = keyof typeof paredes
 export type Colgado = Omit<WallDeco, "kind"> & { kind: WallDeco["kind"] | Pared }
 /** Lo que ocupa cada uno a lo largo de la pared; el resto, algo más de una baldosa. */
-export const LARGO: Partial<Record<Colgado["kind"], number>> = { ventana: 1.6, window: 1.6, marco: 1.9, estante: 2, banderines: 3, bombillas: 3.5, tuberia: 2.4, pizarron: 2.4, pantalla: 2.6, pez: 1.7, llavero: 2.2, diana: 1.5, cuadro: 1.4, corazon: 1.6, rayo: 1.6, menu: 2.6, toallero: 1.3, interruptor: 0.8 }
+export const LARGO: Partial<Record<Colgado["kind"], number>> = { ventana: 1.6, window: 1.6, marco: 1.9, estante: 2, banderines: 3, bombillas: 3.5, tuberia: 2.4, pizarron: 2.4, pantalla: 2.6, pez: 1.7, llavero: 2.2, diana: 1.5, cuadro: 1.4, corazon: 1.6, rayo: 1.6, menu: 2.6, toallero: 1.3, interruptor: 0.8, portadas: 2.3, grafiti: 2.8, marcador: 2.4 }
 export const largoDe = (d: Pick<Colgado, "kind">) => LARGO[d.kind] ?? 1.2
-export const PARED_VIVA: Partial<Record<string, [number, number]>> = { ventana: [4, 200], pantalla: [6, 340], banderines: [2, 900], bombillas: [3, 700], pez: [2, 200] }
+export const PARED_VIVA: Partial<Record<string, [number, number]>> = { ventana: [4, 200], pantalla: [6, 340], banderines: [2, 900], bombillas: [3, 700], pez: [2, 200], marcador: [2, 900] }
 
 const cache = new Map<string, Sprite>()
 /** Origen: donde empieza el objeto, a ras de suelo, en la línea de la pared. */

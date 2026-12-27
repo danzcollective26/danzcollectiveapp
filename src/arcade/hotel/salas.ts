@@ -7,7 +7,7 @@ import type { Colgado } from "./pared.ts"
 import type { Kind } from "./partida.ts"
 import { inside, type Rect, type XY } from "./plano.ts"
 
-export type RoomId = "vestibulo" | "cafeteria" | "tienda" | "estadio" | "club" | "gimnasio" | "gallinero" | "recreativos" | "cine" | "azotea" | "feria" | "playa" | "circuito" | "casa"
+export type RoomId = "vestibulo" | "cafeteria" | "tienda" | "estadio" | "club" | "gimnasio" | "gallinero" | "recreativos" | "cine" | "azotea" | "feria" | "playa" | "circuito" | "casa" | "calle" | "discos" | "nave" | "bolera" | "mercadillo"
 type Neon = { text: string; side: "left" | "right"; along: number; z: number; size: number; tint: string }
 export type RoomDef = {
   id: RoomId; name: string; floor: number | null; rect: Rect; hint: string; kinds: Kind[]; spawn: XY
@@ -18,6 +18,8 @@ export type RoomDef = {
 }
 const NIGHT: [string, string] = ["#241640", "#0f0a1c"], DAY: [string, string] = ["#7cc8f0", "#3f8fc9"], DUSK: [string, string] = ["#f09a7a", "#6a3f8f"]
 
+/** Lo que está fuera del hotel va aparte en el mapa. */
+export const BARRIO = 9
 const SALAS: Array<Omit<RoomDef, "deco">> = [
   { id: "azotea", name: "Azotea", floor: 3, rect: { x: 12, y: 16, w: 34, d: 20 }, hint: "Piscina, toboganes y el bar de Sol", kinds: ["tiburon"], spawn: { x: 14, y: 20 }, walls: null, wallH: 0, sky: DUSK, neon: [], music: "music" },
   { id: "cine", name: "Cine", floor: 2, rect: { x: 0, y: 58, w: 16, d: 15 }, hint: "Coge palomitas y siéntate", kinds: [], spawn: { x: 1, y: 70 }, walls: ["#4a1730", "#3b1226"], wallH: 118, sky: ["#170a14", "#0a0509"], neon: [], music: "" },
@@ -33,24 +35,30 @@ const SALAS: Array<Omit<RoomDef, "deco">> = [
   { id: "estadio", name: "El Estadio", floor: null, rect: { x: 29, y: 0, w: 17, d: 16 }, hint: "Partido de fútbol por equipos", kinds: ["futbol"], spawn: { x: 40, y: 4 }, walls: ["#3d7a4d", "#31663f"], wallH: 84, sky: NIGHT, neon: [], music: "music" },
   { id: "circuito", name: "El Circuito", floor: null, rect: { x: 46, y: 15, w: 26, d: 21 }, hint: "Karts, tres vueltas", kinds: ["karts"], spawn: { x: 50, y: 15 }, walls: null, wallH: 0, sky: DAY, neon: [], music: "music" },
   { id: "casa", name: "Mi habitación", floor: 2, rect: { x: 4, y: 74, w: 14, d: 14 }, hint: "Tuya: ponla como quieras", kinds: [], spawn: { x: 5, y: 77 }, walls: ["#6a4aa0", "#573b88"], wallH: 84, sky: NIGHT, neon: [], music: "manager" },
+  { id: "calle", name: "La Calle", floor: BARRIO, rect: { x: 20, y: 74, w: 36, d: 14 }, hint: "Kiosco, metro y tiendas", kinds: [], spawn: { x: 30, y: 76 }, walls: null, wallH: 128, sky: NIGHT, neon: [], music: "manager" },
+  { id: "discos", name: "Tienda de discos", floor: BARRIO, rect: { x: 58, y: 74, w: 13, d: 12 }, hint: "Escucha, rebusca o despacha", kinds: [], spawn: { x: 60, y: 82 }, walls: ["#2f6f6a", "#255a56"], wallH: 90, sky: NIGHT, neon: [{ text: "DISCOS", side: "right", along: 2.6, z: 58, size: 0.28, tint: "#ffd23f" }], music: "manager" },
+  { id: "bolera", name: "La Bolera", floor: BARRIO, rect: { x: 22, y: 92, w: 22, d: 18 }, hint: "Ocho pistas: bolos con gente", kinds: ["bolos"], spawn: { x: 24, y: 107 }, walls: ["#2b4a8c", "#223c73"], wallH: 90, sky: NIGHT, neon: [{ text: "BOLOS", side: "right", along: 5.2, z: 60, size: 0.36, tint: "#ff7ab8" }], music: "music" },
+  { id: "nave", name: "La Nave", floor: BARRIO, rect: { x: 0, y: 92, w: 20, d: 17 }, hint: "Bafles, humo y mesa de luces", kinds: [], spawn: { x: 2, y: 104 }, walls: ["#5c5a66", "#4a4854"], wallH: 104, sky: NIGHT, neon: [{ text: "NAVE", side: "left", along: 3.4, z: 68, size: 0.34, tint: "#d9ff6b" }], music: "music" },
+  { id: "mercadillo", name: "El Mercadillo", floor: BARRIO, rect: { x: 46, y: 92, w: 25, d: 16 }, hint: "Gangas, trastos y un loro", kinds: [], spawn: { x: 49, y: 96 }, walls: null, wallH: 0, sky: DAY, neon: [], music: "manager" },
 ]
 export const ROOMS: RoomDef[] = SALAS.map((r) => ({ ...r, deco: PAREDES[r.id] ?? [] }))
 export const roomDef = (id: RoomId) => ROOMS.find((r) => r.id === id)!
 export const roomAt = (x: number, y: number) => ROOMS.find((r) => inside(r.rect, x, y))
 export const PUBLIC_ROOMS = ROOMS.filter((r) => r.id !== "casa")
 export const roomOfKind = (k: Kind) => ROOMS.find((r) => r.kinds.includes(k))!
-export const floorName = (f: number | null) => (f === null ? "Exterior" : f === 0 ? "Planta baja" : f < 0 ? "Sótano" : `Planta ${f}`)
+export const floorName = (f: number | null) => (f === BARRIO ? "El barrio" : f === null ? "Exterior" : f === 0 ? "Planta baja" : f < 0 ? "Sótano" : `Planta ${f}`)
 
 // ---------- por dónde se pasa ----------
-export type Way = "puerta" | "ascensor" | "barra" | "tubo" | "trampilla" | "senal"
+export type Way = "puerta" | "ascensor" | "barra" | "tubo" | "trampilla" | "senal" | "metro"
 /** wall: hueco pintado en la pared. item: baldosa del objeto que se toca. Sin `out`, solo se llega. */
 export type Portal = XY & { room: RoomId; way: Way; name: string; out?: { room: RoomId; x: number; y: number; land: Way | "agua" }; wall?: { side: "left" | "right"; along: number }; item?: XY }
 type End = XY & { room: RoomId; wall?: Portal["wall"]; item?: XY }
 /** Ida y vuelta por el mismo sitio. */
-const pair = (way: "puerta" | "senal", a: End, b: End): Portal[] => [[a, b], [b, a]].map(([from, to]) => ({ ...from!, way: from!.wall ? "puerta" : way, name: to!.room === "vestibulo" && !from!.wall ? "Hotel" : roomDef(to!.room).name, out: { room: to!.room, x: to!.x, y: to!.y, land: way } }))
+const pair = (way: "puerta" | "senal", a: End, b: End): Portal[] => [[a, b], [b, a]].map(([from, to]) => ({ ...from!, way: from!.wall ? "puerta" : way, name: to!.room === "vestibulo" && (!from!.wall || from!.room === "calle") ? "Hotel" : roomDef(to!.room).name, out: { room: to!.room, x: to!.x, y: to!.y, land: way } }))
 const left = (room: RoomId, y: number): End => { const r = roomDef(room).rect; return { room, x: r.x, y: r.y + y, wall: { side: "left", along: y } } }
 const right = (room: RoomId, x: number): End => { const r = roomDef(room).rect; return { room, x: r.x + x, y: r.y, wall: { side: "right", along: x } } }
 const lift = (e: End): Portal => ({ ...e, way: "ascensor", name: "Ascensor" })
+const metro = (e: End): Portal => ({ ...e, way: "metro", name: "Metro" })
 export const PORTALS: Portal[] = [
   ...pair("puerta", left("vestibulo", 3), left("cafeteria", 3)),
   ...pair("puerta", left("vestibulo", 8), left("tienda", 4)),
@@ -68,9 +76,18 @@ export const PORTALS: Portal[] = [
   { room: "azotea", x: 45, y: 30, item: { x: 45, y: 29 }, way: "tubo", name: "Tubo a la Playa", out: { room: "playa", x: 53, y: 49, land: "agua" } },
   { room: "cine", x: 14, y: 70, item: { x: 14, y: 71 }, way: "tubo", name: "Tubo a la Cafetería", out: { room: "cafeteria", x: 53, y: 60, land: "tubo" } },
   { room: "gallinero", x: 11, y: 31, item: { x: 11, y: 32 }, way: "trampilla", name: "Trampilla al Club", out: { room: "club", x: 7, y: 14, land: "trampilla" } },
+  // el barrio: a la calle por la puerta del hotel, y por ella o en metro a lo demás
+  ...pair("puerta", left("vestibulo", 11), right("calle", 10)),
+  ...pair("puerta", right("calle", 19), left("discos", 8)),
+  ...pair("puerta", right("calle", 28), left("bolera", 15)),
+  metro({ room: "calle", x: 50, y: 77, item: { x: 50, y: 76 } }), metro(right("discos", 10)), metro(right("bolera", 19)), metro(left("nave", 12)), metro({ room: "mercadillo", x: 47, y: 94, item: { x: 47, y: 93 } }),
 ]
 /** Plantas a las que llega el ascensor. */
 export const LIFT_STOPS = PORTALS.filter((p) => p.way === "ascensor")
+/** Paradas del metro, en el orden de la línea. */
+export const METRO_STOPS = PORTALS.filter((p) => p.way === "metro")
+/** Los sitios a los que llega una conexión sin destino fijo: las demás de su clase. */
+export const stopsOf = (way: Way) => PORTALS.filter((p) => p.way === way && !p.out)
 export const liftIn = (room: RoomId) => LIFT_STOPS.find((p) => p.room === room)
 export const placesIn = (room: RoomId, list: XY[]) => list.filter((q) => inside(roomDef(room).rect, q.x, q.y))
 
@@ -80,7 +97,7 @@ export function hops(from: RoomId, to: RoomId): number {
   while (queue.length) {
     const r = queue.shift()!, n = seen.get(r)!
     if (r === to) return n
-    const next = PORTALS.filter((p) => p.room === r).flatMap((p) => (p.out ? [p.out.room] : LIFT_STOPS.map((l) => l.room)))
+    const next = PORTALS.filter((p) => p.room === r).flatMap((p) => (p.out ? [p.out.room] : stopsOf(p.way).map((l) => l.room)))
     for (const q of next) if (!seen.has(q)) { seen.set(q, n + 1); queue.push(q) }
   }
   return Infinity

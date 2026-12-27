@@ -7,17 +7,18 @@ import type { StudioSound } from "../idle/studio/sound.ts"
 import { buy, buyStyle, CURIOSO, grow, put, store as stow, type Bolsillo, type Event } from "./bolsillo.ts"
 import { CATALOG, fits, objAt, shapeOf, type Placed } from "./casa.ts"
 import { GRACIAS } from "./gracias.ts"
-import { FotoPanel, InstrumentoPanel, polaroid, PruebaPanel } from "./manos.tsx"
-import { nota, suena } from "./ruidos.ts"
+import { BolosPanel, FaenaPanel, FotoPanel, InstrumentoPanel, polaroid, PruebaPanel } from "./manos.tsx"
+import { nota, suena, type Ruido } from "./ruidos.ts"
 import { MACHINE_GAMES } from "./machines.tsx"
 import { Banner, GAMES } from "./Marcador.tsx"
 import { HotelNet, ROOM_MAX, type NetStatus } from "./net.ts"
-import { DecorPanel, JobsPanel, LiftPanel, MapPanel, PocketPanel, ShopPanel, type Decor } from "./paneles.tsx"
-import { MIN_PEOPLE, type Kind } from "./partida.ts"
+import { DecorPanel, JobsPanel, LiftPanel, MapPanel, MetroPanel, PocketPanel, ShopPanel, type Decor } from "./paneles.tsx"
+import { HECHO, MIN_PEOPLE, type Kind } from "./partida.ts"
 import { Doll, LookEditor } from "./personaje.tsx"
 import { floorName, PORTALS, roomDef, type RoomId } from "./salas.ts"
 import { BAGS, JOBS, LITTER, type Job, type Shift } from "./trabajos.ts"
 import { CHAT_MAX, cleanChat, EMOTES, PHRASES, type Abroad, type Look } from "./wire.ts"
+import { MetroViaje } from "./viaje.tsx"
 import { HotelWorld, type Arrival, type Hud } from "./world.ts"
 
 export type Saved = { name: string; look: Look; wins: number; sound: boolean; open: boolean; home: boolean }
@@ -32,10 +33,10 @@ export type HotelApi = {
 }
 /** Lo que suena al ir pasando discos en la jukebox: el primero es el de la sala. */
 const DISCOS = ["", "sala", "fashion", "video", "cocina", "seguridad"]
-type Hands = { i: number; kind: string; what: "notas" | "pulso" } | { what: "foto"; src: string; blob: Blob }
-type Sheet = "phrases" | "look" | "people" | "map" | "games" | "lift" | "shop" | "jobs" | "pocket"
+type Hands = { i: number; kind: string; what: "notas" | "pulso" } | { what: "foto"; src: string; blob: Blob } | { what: "bolos"; pista: number; partida: boolean; ronda: number } | { what: "faena"; job: Job }
+type Sheet = "phrases" | "look" | "people" | "map" | "games" | "lift" | "metro" | "shop" | "jobs" | "pocket"
 
-const EMPTY: Hud = { kind: "silla", target: -1, stat: "", held: false, phase: "idle", round: 0, left: 0, seats: [], mine: false, alive: false, seated: false, free: 0, champ: null, iWon: false, bots: false, humans: 0, team: null, score: [0, 0] }
+const EMPTY: Hud = { kind: "silla", target: -1, stat: "", held: false, phase: "idle", round: 0, left: 0, seats: [], mine: false, alive: false, seated: false, free: 0, champ: null, iWon: false, bots: false, humans: 0, team: null, score: [0, 0], tanteo: [], turno: null }
 
 export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) {
   const { id, saved, store, pocket, setPocket, shift, list, muted } = hotel
@@ -65,6 +66,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   const decorRef = useRef(decor); decorRef.current = decor
   const [hands, setHands] = useState<Hands | null>(null)
   const [flash, setFlash] = useState(0)
+  const [viaje, setViaje] = useState<Arrival | null>(null)
   const nextStop = useRef<Arrival | null>(null)
   const liftRef = useRef<number | null>(null)
 
@@ -74,15 +76,16 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       onPerson: setPerson,
       onNote: setNote,
       onEvent: (e) => hotelRef.current.event(e),
-      onLift: (i) => { liftRef.current = i; setSheet("lift") },
+      onLift: (i) => { liftRef.current = i; setSheet(PORTALS[i]?.way === "metro" ? "metro" : "lift") },
       onGone: (i) => {
         const to = PORTALS[i]?.out, drink = worldRef.current!.self.drink
+        if (nextStop.current && PORTALS[i]?.way === "metro") { setViaje({ ...nextStop.current, drink }); return }
         hotelRef.current.travel(nextStop.current ? { ...nextStop.current, drink } : { room: to?.room ?? "vestibulo", via: to ? i : null, drink })
       },
       onPanel: (what) => setSheet(what === "desk" ? "map" : what),
       onTile: (x, y) => editTile(x, y),
       onJob: (what) => { if (what !== "miss") { hotelRef.current.event({ e: what }); hotelRef.current.served(here) } else setNote("Se ha cansado de esperar") },
-      onOpen: (i, kind, what) => { setSheet(null); setPerson(null); if (what === "notas" || what === "pulso") setHands({ i, kind, what }); else if (what === "foto") snap() },
+      onOpen: (i, kind, what) => { setSheet(null); setPerson(null); if (what === "notas" || what === "pulso") setHands({ i, kind, what }); else if (what === "foto") snap(); else if (what === "bolos") setHands({ what: "bolos", pista: Math.max(0, Math.min(7, Math.round((worldRef.current!.self.x - 23.5) / 2))), partida: false, ronda: 0 }) },
       onFind: (kind) => {
         const { pocket: p } = hotelRef.current
         if (p.vistos.includes(kind)) return
@@ -339,9 +342,9 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     const lift = liftRef.current, to: Arrival = { room, owner: who, via: null }
     setSheet(null)
     if (lift === null) { hotelRef.current.travel({ ...to, drink: world.self.drink }); return }
-    // en ascensor: se abre la puerta de la otra planta
+    // en ascensor o en metro: se sale por la misma puerta del otro sitio
     liftRef.current = null
-    nextStop.current = { ...to, via: PORTALS.findIndex((p) => p.way === "ascensor" && p.room === room) }
+    nextStop.current = { ...to, via: PORTALS.findIndex((p) => p.way === PORTALS[lift]!.way && p.room === room) }
     world.depart(lift)
   }, [world])
   const openMap = () => { liftRef.current = null; setSheet(sheet === "map" ? null : "map") }
@@ -364,17 +367,36 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     return () => { window.removeEventListener("keydown", key); window.removeEventListener("keyup", key); window.removeEventListener("blur", stop); stop() }
   }, [run, world])
 
+  // ---------- bolos: en tu turno se abre tu pista ----------
+  const mia = hud.seats.findIndex((s) => s.id === id), miTurno = playing && hud.kind === "bolos" && hud.phase === "music" && hud.turno !== HECHO
+  const aMiPista = () => { setSheet(null); setPerson(null); setHands({ what: "bolos", pista: mia, partida: true, ronda: hud.round }) }
+  useEffect(() => {
+    if (hud.kind !== "bolos" || !hud.mine) return
+    if (hud.phase === "music") aMiPista()
+    // al cerrar el turno se deja ver la última bola antes de volver a la sala
+    if (hud.phase === "out") { const t = window.setTimeout(() => setHands((h) => (h?.what === "bolos" ? null : h)), 2_100); return () => window.clearTimeout(t) }
+    if (hud.phase === "win" || hud.phase === "idle" || hud.phase === "ready") setHands((h) => (h?.what === "bolos" && (h.partida || hud.phase === "ready") ? null : h))
+    // solo al cambiar de fase o de turno
+  }, [hud.phase, hud.round, hud.kind, hud.mine]) // eslint-disable-line react-hooks/exhaustive-deps
+  // ---------- trabajos con las manos ----------
+  const faena = shift && JOBS[shift.job].mano ? shift.job : null
+  useEffect(() => { setHands((h) => (faena ? { what: "faena", job: faena } : h?.what === "faena" ? null : h)) }, [faena])
+  const enFaena = hands?.what === "faena"
+  useEffect(() => { if (!enFaena) return; world.setBusy(true); return () => world.setBusy(false) }, [enFaena, world])
+  const suelta = () => { if (hands?.what === "faena") hotelRef.current.endShift(); setHands(null) }
+  const ruido = (r: Ruido) => { if (soundRef.current) suena(soundRef.current, r) }
+
   // el atrás del móvil: deja la partida o cierra lo que esté abierto antes de salir del hotel
   useBackStep(hud.mine && !["idle", "win"].includes(hud.phase), () => world.quit())
   useBackStep(decor !== null, () => setDecor(null))
   useBackStep(sheet !== null || person !== null, () => { setSheet(null); setPerson(null) })
-  useBackStep(hands !== null, () => setHands(null))
+  useBackStep(hands !== null, suelta)
   useBackStep(machine !== null, () => setMachine(null))
   const start = (k: Kind, bots: boolean) => { world.play(k, bots); setSheet(null) }
   const withBots = () => { const k = hud.kind; world.quit(); window.setTimeout(() => world.play(k, true), 60) }
   const jobsHere = useMemo(() => (Object.keys(JOBS) as Job[]).filter((j) => JOBS[j].where.includes(here)), [here])
   const cta = shift || hud.phase !== "idle" || sheet || chosen || decor || hands ? null
-    : def.kinds.length ? { label: def.kinds.length > 1 ? "Jugar" : `Jugar a ${GAMES[def.kinds[0]!].name}`, line: "Con gente o prueba con bots", act: () => setSheet("games") }
+    : def.kinds.length ? { label: def.kinds.length > 1 ? "Jugar" : `Jugar a ${GAMES[def.kinds[0]!].name}`, line: jobsHere.length ? "Con gente, con bots o trabajando aquí" : "Con gente o prueba con bots", act: () => setSheet("games") }
     : mineHome ? { label: "Decorar", line: "Coloca lo que tienes guardado", act: () => { setPerson(null); setDecor({ hold: null, r: 0, sel: null }) } }
     : here === "tienda" ? { label: "Comprar muebles", line: "Hoy hay algo a mitad de precio", act: () => setSheet("shop") }
     : here === "vestibulo" ? { label: "Trabajos", line: "Gana fichas para tu habitación", act: () => setSheet("jobs") }
@@ -403,10 +425,11 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       </section>}
       {sheet === "map" && <MapPanel here={here} list={list} id={id} busy={playing} carrying={shift?.job === "botones"} onRoom={go} onPlace={(x, y) => { world.walk(x, y); setSheet(null) }} />}
       {sheet === "lift" && <LiftPanel here={here} list={list} id={id} onRoom={go} />}
+      {sheet === "metro" && <MetroPanel here={here} list={list} onRoom={go} />}
       {sheet === "shop" && <ShopPanel pocket={pocket} deal={here === "tienda"} onBuy={(o, deal) => pay(buy(pocket, o, deal), `${CATALOG[o]!.name}: está en tu armario`)} onClose={() => setSheet(null)} />}
       {sheet === "jobs" && <JobsPanel jobs={jobsHere.length && here !== "vestibulo" ? jobsHere : (Object.keys(JOBS) as Job[])} here={here} onStart={(j) => { hotel.startShift(j, here); setSheet(null) }} onGo={go} />}
       {sheet === "pocket" && <PocketPanel pocket={pocket} onJobs={() => setSheet("jobs")} />}
-      {sheet === "games" && hud.phase === "idle" && <section className="hd-sheet" aria-label="Juegos de la sala">{def.kinds.map((k) => <div key={k} className="hd-game" data-kind={k}><h2>{GAMES[k].name}</h2><p>{GAMES[k].how}</p><div><button type="button" className="hd-main" onClick={() => start(k, false)}>Jugar con gente</button><button type="button" className="hd-ghost" onClick={() => start(k, true)}>Probar con bots</button></div></div>)}<p>Con gente hacen falta {MIN_PEOPLE} personas y se avisa a todo el hotel. Los bots llevan «Bot» en el nombre y antena, y pagan menos fichas.</p></section>}
+      {sheet === "games" && hud.phase === "idle" && <section className="hd-sheet" aria-label="Juegos de la sala">{def.kinds.map((k) => <div key={k} className="hd-game" data-kind={k}><h2>{GAMES[k].name}</h2><p>{GAMES[k].how}</p><div><button type="button" className="hd-main" onClick={() => start(k, false)}>Jugar con gente</button><button type="button" className="hd-ghost" onClick={() => start(k, true)}>Probar con bots</button></div></div>)}{jobsHere.map((j) => <div key={j} className="hd-job"><div><b>{JOBS[j].name}</b><small>{JOBS[j].how}</small></div><button type="button" className="hd-ghost" onClick={() => { hotel.startShift(j, here); setSheet(null) }}>Trabajar</button></div>)}<p>Con gente hacen falta {MIN_PEOPLE} personas y se avisa a todo el hotel. Los bots llevan «Bot» en el nombre y antena, y pagan menos fichas.</p></section>}
       {sheet === "look" && <section className="hd-sheet" aria-label="Tu personaje"><Doll look={look} /><LookEditor look={look} onChange={setLook} /><button type="button" className="hd-main" onClick={applyLook}>Ponérmelo</button></section>}
       {sheet === "phrases" && <section className="hd-sheet is-short" aria-label="Frases y gestos">
         <div className="hd-emotes">{EMOTES.map((e, i) => <button key={e} type="button" aria-label={`Gesto ${e}`} onClick={() => { world.emote(i); setSheet(null) }}>{e}</button>)}</div>
@@ -422,6 +445,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       {hud.phase === "lobby" && !sheet && <div className="hd-lobby"><p><b>{game.name}{hud.bots ? " con bots" : ""} {hud.bots || hud.humans >= MIN_PEOPLE ? `empieza en ${hud.left}` : `espera gente · ${hud.left}`}</b><span>{!hud.mine ? hud.seats.map((s) => s.name).join(", ") : hud.bots || hud.humans >= MIN_PEOPLE ? game.how : "Hotel avisado. Falta alguien más."}</span></p>{!hud.mine ? <button type="button" className="hd-main" onClick={() => world.play(hud.kind)}>Me apunto</button> : <><button type="button" className="hd-ghost" onClick={() => world.quit()}>Salir</button>{hud.bots || hud.humans >= MIN_PEOPLE ? <button type="button" className="hd-main" onClick={() => world.startNow()}>Empezar ya</button> : <button type="button" className="hd-main" onClick={withBots}>Con bots</button>}</>}</div>}
       {run && <button type="button" className="hd-run" data-stop={hud.phase === "stop"} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); world.setRun(true) }} onPointerUp={() => world.setRun(false)} onPointerCancel={() => world.setRun(false)} onContextMenu={(e) => e.preventDefault()}>{hud.phase === "stop" ? "¡Quieto!" : hud.kind === "karts" ? "Acelerar" : "Mantén para andar"}</button>}
       {match && <button type="button" className="hd-run" onPointerDown={() => world.shoot()} onContextMenu={(e) => e.preventDefault()}>Chutar</button>}
+      {miTurno && !hands && <button type="button" className="hd-main" onClick={aMiPista}>Volver a tu pista</button>}
       {playing && hud.phase !== "win" && <button type="button" className="hd-ghost hd-quit" onClick={() => world.quit()}>Dejar la partida</button>}
 
       {!playing && !decor && <div className="hd-bar">
@@ -435,7 +459,10 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     </div>
     {hands && !sheet && !decor && (hands.what === "foto" ? <FotoPanel src={hands.src} onSave={() => share(hands.blob)} onClose={() => setHands(null)} />
       : hands.what === "notas" ? <InstrumentoPanel kind={hands.kind} onNote={(n) => world.touch(hands.i, n)} onClose={() => setHands(null)} />
+      : hands.what === "bolos" ? <BolosPanel key={`${hands.pista}-${hands.ronda}`} ronda={hands.ronda} pista={hands.pista} inicio={hands.partida ? { en: world.pistas[hands.pista]!.en, bolas: hud.turno === null ? 0 : 1 } : null} tanteo={hands.partida ? hud.tanteo.map((p) => ({ name: p.name, puntos: p.puntos, yo: p.id === id, hecho: p.hecho })) : null} onTira={(t, en) => world.bola(hands.pista, t, en)} onRuido={ruido} onFin={() => setHands(null)} onClose={suelta} />
+      : hands.what === "faena" ? (shift ? <FaenaPanel key={hands.job} job={hands.job} name={JOBS[hands.job].name} left={shift.left} done={shift.done} onDone={() => hotelRef.current.served(here)} onRuido={ruido} onClose={suelta} /> : null)
       : <PruebaPanel kind={hands.kind} onScore={(n) => world.touch(hands.i, n)} onClose={() => setHands(null)} />)}
+    {viaje && <MetroViaje look={saved.look} to={roomDef(viaje.room).name} onEnd={() => hotelRef.current.travel(viaje)} />}
     {flash > 0 && <div key={flash} className="hd-flash" />}
     {cabinet?.load && createPortal(<div className="hd-machine" role="dialog" aria-label={cabinet.name}><Suspense fallback={<p role="status">Encendiendo {cabinet.name}…</p>}><cabinet.load onBack={() => setMachine(null)} /></Suspense></div>, document.body)}
   </div>

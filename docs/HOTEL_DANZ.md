@@ -5,15 +5,19 @@ Se abre con `?seccion=arcade&juego=hotel` o desde `/test`. No concede DANZPOINTS
 
 | Archivo | Qué hace |
 | --- | --- |
-| `salas.ts` | Las 14 salas y todas las conexiones entre ellas |
+| `salas.ts` | Las 14 salas del hotel, los cinco sitios del barrio y todas las conexiones entre ellas |
 | `plano.ts` | Medidas y caminos, con agua |
-| `partida.ts` | Reglas de los ocho juegos de grupo, puras |
+| `partida.ts` | Reglas de los nueve juegos de grupo, puras |
 | `balon.ts` | Balón del campo pequeño |
 | `toboganes.ts` | Recorridos de toboganes y trampolín |
 | `parque.ts` | Montaña rusa, noria, tiovivo, circuito de karts y laberinto: solo geometría |
 | `atracciones.ts` | Dibujo del parque y de los karts |
 | `pincel.ts` | Lo que comparten los pintores |
 | `muebles.ts` | Dibujo de los muebles propios |
+| `calle.ts`, `barrio.ts`, `formas.ts` | Fachadas, viaducto, pistas y objetos del barrio |
+| `bolos.ts`, `pista.ts` | Física de los bolos, sin azar, y la pista vista de cerca |
+| `faenas.ts` | Los cuatro trabajos del barrio: reglas y dibujo |
+| `viaje.tsx` | El viaje en metro |
 | `cosas.ts`, `pared.ts` | Dibujo de los objetos de suelo y de pared, y el papel de las paredes |
 | `decorado.ts` | Qué objeto va en cada sitio de cada sala |
 | `gracias.ts` | Qué hace cada objeto al tocarlo |
@@ -21,7 +25,7 @@ Se abre con `?seccion=arcade&juego=hotel` o desde `/test`. No concede DANZPOINTS
 | `primerplano.ts`, `manos.tsx` | Instrumentos y pruebas dibujados de cerca, y la foto |
 | `casa.ts` | Habitación propia: catálogo, qué cabe dónde y comprobación al recibirla |
 | `bolsillo.ts` | Fichas, inventario, desafíos y guardado en el dispositivo |
-| `trabajos.ts` | Los tres trabajos |
+| `trabajos.ts` | Los siete trabajos |
 | `cine.ts` | Los tres cortos y su horario |
 | `machines.tsx` | Qué juego abre cada recreativa |
 | `wire.ts` | Mensajes, limpieza de textos y comprobación de todo lo que llega de fuera |
@@ -59,6 +63,10 @@ Se abre con `?seccion=arcade&juego=hotel` o desde `/test`. No concede DANZPOINTS
 | Baja | Vestíbulo, Cafetería, Tienda de Alpi |
 | Sótano | El Club |
 | Exterior | La Feria, La Playa, El Estadio, El Circuito |
+| El barrio | La Calle, Tienda de discos, La Bolera, La Nave, El Mercadillo |
+
+Al barrio se sale por la puerta del vestíbulo. De la calle se entra andando a la tienda de discos y a la bolera, y el metro
+para en los cinco sitios. El tren que cruza el viaducto sale de la hora: lo ve igual toda la calle.
 
 Se pasa por puertas y carteles, en ascensor (azotea, recreativos, habitación, gimnasio y vestíbulo) y por atajos de
 bajada: barra de Recreativos a Gimnasio, barra de Gimnasio a Vestíbulo, tubo de la Azotea al mar de la Playa, tubo del
@@ -87,6 +95,13 @@ El atrás del móvil va paso a paso (`backStep.ts`): recreativa, panel, partida,
 - **Botones** (Vestíbulo): tres maletas a la sala del cartel, contrarreloj y sin mapa.
 - **Limpieza** (Feria y Playa, 60 s): doce cosas tiradas.
 
+Los del barrio se hacen de cerca, tocando el dibujo, y el turno acaba al cerrarlo:
+
+- **Dependiente de discos** (75 s): describen una portada y hay que encontrarla entre seis parecidas.
+- **Luces de la nave** (80 s): repetir el orden en que se encienden los focos, cada vez más largo.
+- **Mecánico de la bolera** (70 s): levantar los bolos tumbados antes de que llegue la bola, cada vez más deprisa.
+- **Puesto del mercadillo** (75 s): el cliente sube su oferta y se harta; cerrar el trato por encima de lo que costó.
+
 ## Cine
 
 Tres cortos propios dibujados al vuelo, con subtítulos y un descanso entre medias. Salen de la hora: toda la sala ve lo mismo.
@@ -105,6 +120,8 @@ con un botón para ir. «Probar con bots» completa hasta cuatro con bots, siemp
 - **Karts**: tres vueltas; se mantiene pulsado para acelerar y se suelta antes de cada curva. Entrar pasado es un trompo.
 - **La Bomba**: quien la lleva la pasa al chocar; explota entre 7 y 14 s después y elimina.
 - **Pintura**: 30 s para pisar más baldosas que nadie.
+
+- **Bolos**: tres turnos de dos bolas, todo el mundo a la vez y cada cual en su pista. Pleno, 15 puntos; todos en dos bolas, 13; si hay empate, se tira otro turno. Por la red solo va cómo sale la bola: cada pantalla calcula la misma caída y la anfitriona apunta los puntos. Fuera de partida se puede tirar en cualquier pista tocando su retorno de bolas.
 
 - **Fútbol**: dos equipos, 90 segundos o cinco goles. Arrastrar corre y «Chutar» tira a puerta: de lejos se falla más, y un rival en medio lo rebota. Los bots que juegan con una persona hacen de portero. Fuera del partido, el balón sigue suelto para quien pase.
 

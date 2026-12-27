@@ -3,8 +3,9 @@ import { CUTS, HAIRS, SKINS } from "../idle/doll-look.ts"
 import { TEE_COLORS, type Accessory, type AvatarSpec } from "../idle/studio/avatar.ts"
 import { PITCH, type Ball } from "./balon.ts"
 import { KART, KART_GOAL } from "./parque.ts"
-import { CHAIRS, KINDS, MAX_ROUND, MAX_SEATS, PATO_LEN, type Kind, type Partida, type Phase } from "./partida.ts"
+import { CHAIRS, HECHO, KINDS, MAX_ROUND, MAX_SEATS, PATO_LEN, type Kind, type Partida, type Phase } from "./partida.ts"
 import { parseCasa, packCasa, type Casa, type Wired } from "./casa.ts"
+import { PISTAS } from "./bolos.ts"
 import { COLS, ROWS } from "./plano.ts"
 import { TOPE } from "./gracias.ts"
 import { PORTALS, ROOMS, type RoomId } from "./salas.ts"
@@ -95,6 +96,8 @@ export type Wire =
   | { t: "kick"; b: Ball }
   | { t: "gol"; s: Score; w: 0 | 1 }
   | { t: "sit"; c: number }
+  /** Una bola: en qué pista, cómo sale y qué bolos había en pie. Lo que cae lo calcula cada pantalla, y da igual en todas. */
+  | { t: "bola"; l: number; x: number; a: number; q: number }
   | { t: "g"; s: Partida }
   /** Alguien toca un objeto de la sala: cuál y con qué resultado. */
   | { t: "obj"; i: number; n: number }
@@ -110,11 +113,11 @@ const PHASES: Phase[] = ["idle", "lobby", "ready", "music", "stop", "out", "win"
 
 export function parsePartida(v: unknown): Partida | null {
   if (!isObj(v) || !PHASES.includes(v.phase as Phase) || !real(v.t, 90_100) || !real(v.ends, 90_000) || !int(v.round, MAX_ROUND + 1) || !KINDS.includes(v.kind as Kind) || !int(v.seed, 1e9) || typeof v.bots !== "boolean") return null
-  if (!(v.champ === null || isId(v.champ)) || !Array.isArray(v.chairs) || v.chairs.length > CHAIRS || !v.chairs.every((c) => int(c, CHAIRS))) return null
+  if (!(v.champ === null || isId(v.champ)) || !Array.isArray(v.chairs) || v.chairs.length > CHAIRS || !v.chairs.every((c) => int(c, v.kind === "bolos" ? 120 : CHAIRS))) return null
   if (!Array.isArray(v.seats) || v.seats.length > MAX_SEATS) return null
   const seats: Partida["seats"] = []
   for (const p of v.seats) {
-    if (!isObj(p) || !isId(p.id) || typeof p.alive !== "boolean" || typeof p.bot !== "boolean" || !(p.chair === null || int(p.chair, CHAIRS))) return null
+    if (!isObj(p) || !isId(p.id) || typeof p.alive !== "boolean" || typeof p.bot !== "boolean" || !(p.chair === null || int(p.chair, v.kind === "bolos" ? HECHO + 1 : CHAIRS))) return null
     seats.push({ id: p.id, name: cleanName(p.name) || "Alguien", bot: p.bot, alive: p.alive, chair: p.chair as number | null })
   }
   return { kind: v.kind as Kind, seed: v.seed, phase: v.phase as Phase, t: v.t, ends: v.ends, round: v.round, chairs: v.chairs.slice(), seats, champ: v.champ as string | null, bots: v.bots }
@@ -149,6 +152,7 @@ export function parseWire(v: unknown): Wire | null {
     case "ph": return int(v.i, PHRASES.length) ? { t: "ph", i: v.i } : null
     case "em": return int(v.i, EMOTES.length) ? { t: "em", i: v.i } : null
     case "obj": return int(v.i, THINGS) && int(v.n, TOPE) ? { t: "obj", i: v.i, n: v.n } : null
+    case "bola": return int(v.l, PISTAS) && typeof v.x === "number" && Math.abs(v.x) <= 1 && typeof v.a === "number" && Math.abs(v.a) <= 1 && int(v.q, 1024) ? { t: "bola", l: v.l, x: v.x, a: v.a, q: v.q } : null
     case "sit": return int(v.c, CHAIRS) ? { t: "sit", c: v.c } : null
     case "g": { const s = parsePartida(v.s); return s ? { t: "g", s } : null }
     case "w": {

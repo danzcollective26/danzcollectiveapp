@@ -1,13 +1,13 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { alive, ARENA, boardOf, canStart, CHAIR_TILES, claimChair, createPartida, dangerTime, GOALS, goalFor, freeChairs, holderOf, joinPartida, KINDS, leavePartida, MATCH_TIME, MAX_ROUND, openPartida, passBomb, PATO_LEN, raceWin, RING, ringAt, safeTiles, spotOf, startPartida, teamOf, tickPartida, TIMES, wonBy, type Kind, type Partida } from "../src/arcade/hotel/partida.ts"
+import { alive, ARENA, boardOf, canStart, CHAIR_TILES, claimChair, createPartida, dangerTime, GOALS, goalFor, freeChairs, holderOf, joinPartida, KINDS, leavePartida, MATCH_TIME, MAX_ROUND, openPartida, passBomb, PATO_LEN, raceWin, RING, ringAt, safeTiles, spotOf, startPartida, teamOf, tickPartida, TIMES, tiroBolos, HECHO, BOLOS, wonBy, type Kind, type Partida } from "../src/arcade/hotel/partida.ts"
 import { centre, MOUTH, PITCH, kickFrom, rollBall, shootAt } from "../src/arcade/hotel/balon.ts"
 import { CIRCUIT, driveKart, houseFoot, KART, KART_GOAL, kartAt, MAZE_WALLS, PRIZE, type Kart } from "../src/arcade/hotel/parque.ts"
 import { rideAt, RIDES } from "../src/arcade/hotel/toboganes.ts"
 import { COLS, findPath, inside, isWalk, ROWS, type XY } from "../src/arcade/hotel/plano.ts"
 import { cleanChat, cleanName, hostOf, parseAbroad, parseLook, parseMember, parsePartida, parseWire, randomLook, specOf, THINGS, Throttle, type Member } from "../src/arcade/hotel/wire.ts"
 import { BARS, chairAt, CLIENT_SEATS, GRID, HOUSE, isWater, ITEMS, MACHINES, PANELS, PLACES, sceneOf, seatDir, TAPS } from "../src/arcade/hotel/room.ts"
-import { hops, liftIn, LIFT_STOPS, PORTALS, PUBLIC_ROOMS, roomAt, roomDef, roomOfKind, ROOMS } from "../src/arcade/hotel/salas.ts"
+import { hops, liftIn, LIFT_STOPS, METRO_STOPS, PORTALS, PUBLIC_ROOMS, roomAt, roomDef, roomOfKind, ROOMS } from "../src/arcade/hotel/salas.ts"
 import { CATALOG, DOOR_AT, firstCasa, fits, MAX_ITEMS, objAt, objIndex, packCasa, parseCasa, SIZES, type Casa } from "../src/arcade/hotel/casa.ts"
 import { BOT_PAID, buy, buyStyle, DAILY, dealOf, FOREVER, GIFT, grow, happen, loadBolsillo, newBolsillo, newDay, openCaja, parseBolsillo, priceOf, put, saveBolsillo, START, store, todays, type Bolsillo, type Event } from "../src/arcade/hotel/bolsillo.ts"
 import { BAGS, LITTER, serveOne, startShift } from "../src/arcade/hotel/trabajos.ts"
@@ -15,6 +15,9 @@ import { DICE_BAU, escondite, frase, GRACIAS, NOTAS, OFICIO, punteria, TOPE, ver
 import { largoDe } from "../src/arcade/hotel/pared.ts"
 import { DURACION, INSTRUMENTOS, PRUEBAS } from "../src/arcade/hotel/primerplano.ts"
 import { thingsOf } from "../src/arcade/hotel/tocar.ts"
+import { alCanal, enPie, tirar, TODOS } from "../src/arcade/hotel/bolos.ts"
+import { averia, cubetaDe, FAENAS, largoLuces, tratoDe } from "../src/arcade/hotel/faenas.ts"
+import { JOBS, type Job } from "../src/arcade/hotel/trabajos.ts"
 import { BREAK, FILMS, showing, subtitle } from "../src/arcade/hotel/cine.ts"
 
 const HOUSE_LIST = [{ id: "bot:Paco", name: "Bot Paco" }, { id: "bot:Loli", name: "Bot Loli" }, { id: "bot:Puri", name: "Bot Puri" }]
@@ -90,7 +93,7 @@ test("las salas no se tocan y todas están conectadas por puertas, ascensor, bar
   for (const a of ROOMS) for (const b of ROOMS) if (a.id < b.id) assert.ok(a.rect.x + a.rect.w <= b.rect.x || b.rect.x + b.rect.w <= a.rect.x || a.rect.y + a.rect.d <= b.rect.y || b.rect.y + b.rect.d <= a.rect.y, `${a.id} pisa ${b.id}`)
   for (const p of PORTALS) {
     assert.equal(roomAt(p.x, p.y)?.id, p.room, p.name)
-    if (!p.out) { assert.equal(p.way, "ascensor"); continue }
+    if (!p.out) { assert.ok(["ascensor", "metro"].includes(p.way), p.name); continue }
     assert.equal(roomAt(p.out.x, p.out.y)?.id, p.out.room, p.name); assert.ok(isWalk(GRID, p.out.x, p.out.y), p.name)
     // por una puerta se vuelve por la misma puerta
     if (p.way === "puerta" || p.way === "senal") assert.ok(PORTALS.some((q) => q.room === p.out!.room && q.x === p.out!.x && q.y === p.out!.y && q.out?.room === p.room), p.name)
@@ -365,4 +368,56 @@ test("todo lo que se juega de cerca tiene su dibujo y cada sonido se toca donde 
     assert.equal(it.hit(-40, -40), -1)
   }
   for (const p of Object.values(PRUEBAS)) assert.ok(p.golpe < DURACION)
+})
+
+test("el metro para en los cinco sitios del barrio y se llega andando desde el vestíbulo", () => {
+  assert.deepEqual(METRO_STOPS.map((p) => p.room), ["calle", "discos", "bolera", "nave", "mercadillo"])
+  assert.equal(hops("vestibulo", "calle"), 1); assert.equal(hops("vestibulo", "nave"), 2)
+})
+
+test("los bolos: misma bola, mismo resultado; hay plenos, hay canal y lo caído no vuelve", () => {
+  assert.deepEqual(tirar({ x: 0.1, a: 0.05 }, TODOS), tirar({ x: 0.1, a: 0.05 }, TODOS))
+  assert.ok(alCanal({ x: 0, a: 1 })); assert.equal(tirar({ x: 0, a: 1 }, TODOS).caen, 0)
+  let plenos = 0, peor = 10
+  for (let i = -30; i <= 30; i++) { const r = tirar({ x: 0, a: i / 100 }, TODOS); if (r.caen === 10) plenos++; peor = Math.min(peor, r.caen); assert.equal(r.caen + enPie(r.queda), 10) }
+  assert.ok(plenos >= 3 && plenos <= 25, `${plenos} de 61`); assert.ok(peor >= 3)
+  const primera = tirar({ x: 0, a: 0.3 }, TODOS), segunda = tirar({ x: 0, a: -0.3 }, primera.queda)
+  assert.equal(segunda.queda & ~primera.queda, 0)
+})
+
+test("partida de bolos: dos bolas por turno, pleno 15, semipleno 13, y nadie tira de más", () => {
+  let s = startPartida(["ana", "beto"].reduce((q, id) => joinPartida(q, id, id), openPartida(createPartida(), "bolos", 1)), [])
+  const hasta = (phase: string) => { for (let i = 0; i < 900 && s.phase !== phase; i++) s = tickPartida(s, 50, { rnd: () => 0.5 }) }
+  hasta("music")
+  s = tiroBolos(s, "ana", 10); assert.equal(s.chairs[0], 15); assert.equal(s.seats[0]!.chair, HECHO); assert.equal(tiroBolos(s, "ana", 5), s)
+  s = tiroBolos(s, "beto", 6); assert.equal(tiroBolos(s, "beto", 5), s); s = tiroBolos(s, "beto", 4); assert.equal(s.chairs[1], 13)
+  for (let r = 2; r <= BOLOS.rondas; r++) { hasta("out"); hasta("music"); assert.equal(s.round, r); s = tiroBolos(s, "beto", 10); s = tiroBolos(s, "ana", 10) }
+  hasta("win"); assert.equal(s.champ, "ana")
+  assert.ok(parsePartida(JSON.parse(JSON.stringify(s))))
+})
+
+test("los trabajos del barrio se pueden cumplir siempre y pagan cada encargo", () => {
+  let k = 0; const rnd = () => (k = (k * 16807 + 11) % 2147483647) / 2147483647
+  for (let i = 0; i < 400; i++) {
+    const c = cubetaDe(rnd); assert.equal(new Set(c.lista.map((p) => `${p.tinta}${p.motivo}`)).size, 6); assert.ok(c.buena >= 0)
+    const t = tratoDe(rnd); assert.ok(t.tope > t.costo + 3 && t.sale < t.costo)
+  }
+  assert.ok(averia(20).ms < averia(0).ms && averia(99).caen < 10 && largoLuces(99) <= 7)
+  // un lienzo que no pinta nada: solo interesan las reglas
+  const c = new Proxy({}, { get: (_, p) => (p === "createLinearGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true }) as unknown as CanvasRenderingContext2D
+  const serie = () => { let i = 0; return () => [0.05, 0.3, 0.6, 0.9][i++ % 4]! }
+  for (const job of ["discos", "luces", "bolera", "puesto"] as Job[]) {
+    assert.ok(JOBS[job].mano)
+    const g = FAENAS[job]!(serie()), base = performance.now(); let done = 0
+    for (let t = 0; t < 14_000 && !done; t += 50) {
+      const now = base + t; g.pinta(c, now)
+      if (job === "luces") { if (g.grito === "¡Ahora tú!") for (const n of [0, 1]) g.toca(g.botones()[n]!.x, 41, now) }
+      else if (job === "bolera") for (const b of g.botones()) g.toca(b.x, b.y, now)
+      else if (job === "puesto") { if (t > 5_000) g.toca(156, 108, now) }
+      else { const b = g.botones()[Math.floor(t / 400) % 6]!; g.toca(b.x, b.y, now) }
+      done += g.cobra()
+    }
+    assert.equal(done, 1, job)
+    assert.equal(serveOne(startShift(job, JOBS[job].where[0]!), JOBS[job].where[0]!).pay, JOBS[job].paga)
+  }
 })

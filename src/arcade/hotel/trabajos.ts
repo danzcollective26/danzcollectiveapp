@@ -1,12 +1,16 @@
 /** Los trabajos del hotel. Son turnos cortos: siempre hay algo que hacer con las manos. */
 import { hops, PUBLIC_ROOMS, type RoomId } from "./salas.ts"
 
-export type Job = "camarero" | "botones" | "limpieza"
+export type Job = "camarero" | "botones" | "limpieza" | "discos" | "luces" | "bolera" | "puesto"
 export type Shift = { job: Job; left: number; done: number; miss: number; pay: number; /** Botones: a dónde va la maleta. */ to?: RoomId }
-export const JOBS: Record<Job, { name: string; where: RoomId[]; line: string; how: string; time: number }> = {
+export const JOBS: Record<Job, { name: string; where: RoomId[]; line: string; how: string; time: number; /** Fichas por encargo. */ paga?: number; /** Se hace de cerca, con las manos. */ mano?: boolean }> = {
   camarero: { name: "Barra de la cafetería", where: ["cafeteria"], line: "Sirve a cada mesa lo que pide", how: "Mira qué piden, coge ese vaso en la barra y toca a quien lo espera.", time: 75 },
   botones: { name: "Botones", where: ["vestibulo"], line: "Lleva maletas a otras plantas", how: "Lleva la maleta a la sala del cartel antes de que se acabe el tiempo. Sin mapa: puertas, ascensor, barras y tubos.", time: 0 },
   limpieza: { name: "Limpieza", where: ["feria", "playa"], line: "Recoge lo que ha dejado la gente", how: "Pasa por encima de cada cosa tirada. Son doce.", time: 60 },
+  discos: { name: "Dependiente de discos", where: ["discos"], line: "Encuentra la portada que te piden", how: "Te describen un disco a medias. Toca esa portada en la cubeta.", time: 75, paga: 2, mano: true },
+  luces: { name: "Luces de la nave", where: ["nave"], line: "Repite el juego de focos", how: "Mira en qué orden se encienden los focos y tócalos igual. Cada vez, uno más.", time: 80, paga: 4, mano: true },
+  bolera: { name: "Mecánico de la bolera", where: ["bolera"], line: "Pon los bolos de pie a tiempo", how: "La máquina se ha roto. Toca cada bolo tumbado antes de que llegue la bola.", time: 70, paga: 3, mano: true },
+  puesto: { name: "Puesto del mercadillo", where: ["mercadillo"], line: "Regatea y vende a tiempo", how: "Cada cliente va subiendo su oferta. Toca su mano para cerrar el trato antes de que se harte.", time: 75, paga: 4, mano: true },
 }
 export const LITTER = 12
 export const BAGS = 3
@@ -29,7 +33,7 @@ export function serveOne(s: Shift, at: RoomId, rnd = Math.random): Shift {
     return done >= BAGS ? { ...s, done, pay: pay + 8, left: 0, to: undefined } : { ...s, done, pay, left: next.time, to: next.to }
   }
   if (s.job === "limpieza") return { ...s, done, pay: s.pay + 1 + (done === LITTER ? 8 : 0), left: done === LITTER ? 0 : s.left }
-  return { ...s, done, pay: s.pay + 3 }
+  return { ...s, done, pay: s.pay + (JOBS[s.job].paga ?? 3) }
 }
 /** Cada cliente: qué quiere (0 a 3) y cuánta paciencia le queda. */
 export type Client = { seat: number; want: number; wait: number }

@@ -18,7 +18,7 @@ export type Gracia = {
   /** Lo que dice; con estados, una frase por estado. */
   dice?: string[]
   /** Abre algo: un teclado, una prueba de puntería o fuerza, la foto o una recreativa. */
-  abre?: "notas" | "pulso" | "foto" | "maquina"
+  abre?: "notas" | "pulso" | "foto" | "maquina" | "bolos"
   /** Aquí cabe Bau. */
   cabe?: boolean
 }
@@ -223,10 +223,58 @@ export const GRACIAS: Record<string, Gracia> = {
   golddisc: g("Disco de oro", "gira", "scratch", { echa: "notas", dice: ["Medio millón de copias. Todas de la madre de Tomy."] }),
   flower: g("Flor DANZ", "gira", "magia", { echa: "hojas", dice: ["Florece todo el año."] }),
   mirror: g("Espejo", "late", "magia", { echa: "estrellas", don: { t: "voltereta" }, dice: ["Guapura detectada.", "El reflejo ha tardado medio segundo. Raro."] }),
+  // ---------- el barrio ----------
+  coche: g("Coche", "tiembla", "claxon", { estados: 2, cabe: true, dice: ["Luces apagadas.", "¡Pi, piii! Alguien ha dejado las luces puestas."] }),
+  furgoneta: g("Furgoneta", "tiembla", "puerta", { estados: 2, cabe: true, dice: ["Cerrada. Dentro caben ocho bafles o Cosa.", "Abierta: seis bafles y un bocadillo."] }),
+  moto: g("Moto", "tiembla", "motor", { echa: "humo", don: { t: "corre" }, dice: ["¡Brrrum! Corres más un rato."] }),
+  bici: g("Bici", "tiembla", "campanilla", { don: { t: "corre" }, dice: ["¡Ring, ring! Piernas de ciclista."] }),
+  kiosco: g("Kiosco", "tiembla", "papel", { echa: "papeles", dice: ["Titular: «Un pato gana otra vez».", "Titular: «Bau, visto en dos sitios a la vez».", "Titular: «Chicharro casi sonríe. Los expertos dudan».", "Horóscopo: hoy, metro."] }),
+  contenedor: g("Contenedor", "tiembla", "metal", { estados: 2, echa: "papeles", cabe: true, dice: ["Tapa bajada. Se oye masticar.", "Hay un gato. Dice que está ocupado."] }),
+  hidrante: g("Boca de riego", "tiembla", "agua", { estados: 2, echa: "gotas", don: { t: "moja" }, dice: ["Cerrada. Casi del todo.", "¡Fiesta del agua!"] }),
+  alcantarilla: g("Alcantarilla", "nada", "metal", { estados: 2, echa: "humo", cabe: true, dice: ["Tapada.", "Dos ojos te miran. Parpadean."] }),
+  paloma: g("Paloma", "vuela", "hojas", { echa: "plumas", dice: ["¡Fru, fru!", "Volverá. Siempre vuelven."] }),
+  obra: g("Valla de obra", "tiembla", "metal", { dice: ["«Obras hasta el lunes». No dice de qué año."] }),
+  marquesina: g("Marquesina", "late", "clic", { estados: 3, dice: ["Anuncio: discos que suenan redondo.", "Anuncio: una bola rosa. Sin más.", "Anuncio: aquí podría ir tu cara."] }),
+  funda: g("Funda de guitarra", "salta", "moneda", { echa: "fichas", dice: ["Has echado una moneda imaginaria. Se agradece igual.", "Un billete, tres monedas y un botón."] }),
+  cubeta: g("Cubeta de discos", "tiembla", "papel", { estados: 2, echa: "notas", dice: ["Todo en su sitio. Más o menos.", "Has sacado uno sin nombre. Los mejores no lo llevan."] }),
+  escucha: g("Puesto de escucha", "late", "discos", { estados: 6, echa: "notas", don: { t: "baila" }, dice: ["Suena algo con mucho bajo.", "Suena un saxo a las tres de la mañana.", "Suena a verano y a arena.", "Suena un vinilo rayado: suena un vinilo rayado.", "Suena algo que Tomy jura que es suyo.", "Suena lluvia. O estática."] }),
+  gramofono: g("Gramófono", "late", "discos", { echa: "notas", cabe: true, dice: ["Graves no tiene. Dignidad, toda.", "Tu bisabuela ya bailaba con este."] }),
+  torredisco: g("Torre de discos", "tiembla", "madera", { cabe: true, dice: ["Se tambalea. No respires.", "El que quieres está abajo del todo."] }),
+  casete: g("Casete gigante", "tiembla", "clic", { estados: 2, echa: "notas", dice: ["Parado. Busca un boli para rebobinar.", "Cara B. Siempre la cara B."] }),
+  registradora: g("Mostrador", "tiembla", "moneda", { estados: 2, echa: "fichas", dice: ["Cerrada.", "¡Clin! Cuatro monedas y una púa."] }),
+  portadas: g("Portadas", "tiembla", "papel", { estados: 3, dice: ["Novedades de esta semana.", "Novedades de hace veinte años.", "Novedades del año que viene. No preguntes."] }),
+  muralla: g("Muralla de bafles", "late", "bombo", { echa: "notas", don: { t: "gesto", e: "😱" }, dice: ["PUM. PUM. PUM.", "Lo has notado en los empastes."] }),
+  mesaluces: g("Mesa de luces", "late", "laser", { estados: 6, echa: "chispas", dice: ["Todo a azul.", "Todo a rosa.", "Todo a la vez.", "Has tocado el botón que no se toca.", "Goyo hace como que no ha visto nada.", "Todo a negro. Era broma."] }),
+  bidon: g("Bidón con fuego", "tiembla", "fuego", { echa: "chispas", dice: ["Calienta y da ambiente.", "Una nube. ¿Alguien tiene nubes?"] }),
+  pale: g("Palé", "salta", "madera", { echa: "polvo", cabe: true, dice: ["Cajas para Tomy. Todas pone «frágil». Todas suenan a roto."] }),
+  toro: g("Carretilla elevadora", "tiembla", "motor", { estados: 2, cabe: true, dice: ["Abajo.", "Arriba. León quiere subirse."] }),
+  torreluz: g("Torre de luces", "tiembla", "clic", { estados: 6, dice: ["Color fijo.", "Mezcla cálida.", "Color frío.", "Mezcla rara.", "Color de atardecer.", "Mezcla de fiesta."] }),
+  humareda: g("Máquina de humo", "tiembla", "vapor", { echa: "humo", dice: ["¡Fsssss! ¿Hay alguien ahí?", "Ahora sí que parece una nave."] }),
+  flight: g("Caja de material", "tiembla", "cremallera", { estados: 2, cabe: true, dice: ["Cerrada con cuatro cierres y un nudo.", "Un cable. Justo el que no hace falta."] }),
+  maritimo: g("Contenedor marítimo", "tiembla", "puerta", { estados: 2, cabe: true, dice: ["Cerrado. Viene de muy lejos.", "Dentro: globos. Nadie los pidió."] }),
+  grafiti: g("Grafiti", "late", "soplo", { estados: 3, echa: "polvo", dice: ["Firma nueva. Fresca.", "Otra capa encima.", "Este lo ha hecho alguien con prisa."] }),
+  retorno: g("Tu pista", "tiembla", "bolas", { abre: "bolos" }),
+  estantebolas: g("Bolas", "tiembla", "bolas", { dice: ["La roja pesa. La rosa pesa más.", "Mete los dedos. Sácalos antes de tirar.", "Una pone «León». Está cuadrada."] }),
+  zapatero: g("Zapatos", "tiembla", "ropa", { echa: "polvo", dice: ["El 42 izquierdo y el 39 derecho. Pareja de baile.", "Huelen a victoria. A muchas victorias."] }),
+  bolazo: g("Bola gigante", "gira", "bolas", { cabe: true, dice: ["Se ganó en un torneo. Nadie ha podido levantarla."] }),
+  boloazo: g("Bolo gigante", "tiembla", "madera", { cabe: true, dice: ["Mide lo que Mono y habla más.", "Lleva aquí desde el 84. De pie."] }),
+  batidora: g("Batidos", "tiembla", "vapor", { don: { t: "toma", n: 6 }, dice: ["De fresa. O de rosa. Es un color, no un sabor."] }),
+  mesabolera: g("Mesa con batido", "tiembla", "vidrio", { dice: ["Dos pajitas. Un batido. Qué bonito.", "Las patatas son de adorno. Las has mordido."] }),
+  marcador: g("Marcador", "late", "gira", { estados: 2, dice: ["Récord de la casa: 300. De Pili.", "¡PLENO! Bueno, es la animación."] }),
+  puesto: g("Puesto", "tiembla", "moneda", { echa: "fichas", dice: ["Dos por uno. El uno ya no queda.", "Se mira con los ojos y se paga con fichas.", "Hecho a mano. No dice de quién."] }),
+  ropero: g("Ropa de segunda mano", "tiembla", "tela", { echa: "polvo", cabe: true, dice: ["Una chaqueta con hombreras. Y otra dentro.", "Huele a armario y a buenas fiestas."] }),
+  ropa: g("Montón de ropa", "aplasta", "tela", { echa: "polvo", cabe: true, dice: ["Todo a una ficha. El montón, a dos.", "Has encontrado un guante. Izquierdo."] }),
+  trastos: g("Manta de trastos", "tiembla", "sorpresa", { dice: ["Un teléfono sin números.", "Un marco con la foto de otra familia.", "Una llave. A saber.", "Medio ajedrez. La mitad que pierde."] }),
+  naranjas: g("Naranjas", "salta", "globo", { echa: "burbujas", dice: ["¡Que ruedan, que ruedan!", "Dulces. O eso dice el Primo."] }),
+  radiovieja: g("Radio antigua", "tiembla", "radio", { estados: 4, dice: ["Interferencias.", "Un partido de 1974. Van empatados.", "Una emisora que solo da la hora. Mal.", "Música. ¡Música! Se ha ido."] }),
+  genio: g("Lámpara maravillosa", "tiembla", "magia", { echa: "humo", don: { t: "talla", k: 1.5 }, dice: ["Deseo concedido: más grande. No era ese, ¿no?"] }),
+  loro: g("Loro", "salta", "gaviota", { echa: "plumas", dice: ["¡Precio de amigo! ¡Precio de amigo!", "¡Bau! ¡Bau! ¿Dónde está Bau?", "Repite lo que dices. Tú primero.", "¡Alpi no fía! ¡Alpi no fía!"] }),
+  jaulas: g("Pajaritos", "salta", "pollito", { echa: "notas", dice: ["Cantan a tres voces. Una va por libre."] }),
+  relojes: g("Relojes", "tiembla", "cuco", { dice: ["Cada uno da una hora. Uno acierta dos veces al día.", "HORA"] }),
 }
 
 /** Lo de la barra, los grifos, el tablón y las puertas ya hace su trabajo por otro lado. */
-export const OFICIO = new Set(["barra", "botellero", "grifo", "tablon", "escaparate", "maquina", "barrabaja", "barrasube", "tubo", "trampilla", "caseta", "senal", "porteria", "poste", "arco", "seto", "muro", "suelo", "respaldo", "cohetes"])
+export const OFICIO = new Set(["barra", "botellero", "grifo", "tablon", "escaparate", "maquina", "barrabaja", "barrasube", "tubo", "trampilla", "caseta", "senal", "porteria", "poste", "arco", "seto", "muro", "suelo", "respaldo", "cohetes", "boca"])
 export const NOTAS = 8
 /** Pentatónica: toque quien toque a la vez, suena bien. */
 export const ESCALA = [0, 2, 4, 7, 9, 12, 14, 16]

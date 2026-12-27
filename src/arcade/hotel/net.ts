@@ -11,7 +11,7 @@ import { hostOf, parseAbroad, parseMember, parseWire, Throttle, type Abroad, typ
 export const ROOM_MAX = 12
 export const ROOM_COPIES = 5
 /** Se cambia al cambiar los mensajes: dos versiones distintas de la app no se mezclan. */
-const TOPIC = "hotel-danz:5"
+const TOPIC = "hotel-danz:6"
 
 const MOVE_MS = 300
 

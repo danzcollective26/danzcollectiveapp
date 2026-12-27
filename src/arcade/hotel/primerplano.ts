@@ -6,24 +6,24 @@ export const COLORES = ["#ff5fa8", "#ff8a3c", "#ffd23f", "#d9ff6b", "#5fe07a", "
 const TAU = Math.PI * 2, clamp = (v: number) => Math.max(0, Math.min(1, v)), mix = (a: number, b: number, k: number) => a + (b - a) * k
 
 // ---------- pinceles ----------
-function disc(c: Ctx, x: number, y: number, rx: number, ry: number, fill: string, ink = 1.6) {
+export function disc(c: Ctx, x: number, y: number, rx: number, ry: number, fill: string, ink = 1.6) {
   c.beginPath(); c.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, TAU); c.fillStyle = fill; c.fill()
   if (ink) { c.lineWidth = ink; c.strokeStyle = INK; c.stroke() }
 }
-function box(c: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string, ink = 1.6) {
+export function box(c: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string, ink = 1.6) {
   c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill()
   if (ink) { c.lineWidth = ink; c.strokeStyle = INK; c.stroke() }
 }
-function stick(c: Ctx, x0: number, y0: number, x1: number, y1: number, w: number, color: string) {
+export function stick(c: Ctx, x0: number, y0: number, x1: number, y1: number, w: number, color: string) {
   c.lineCap = "round"
   for (const [k, s] of [[w + 3, INK], [w, color]] as const) { c.lineWidth = k; c.strokeStyle = s; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke() }
 }
-function star(c: Ctx, x: number, y: number, r: number, color: string, turn = 0, ink = true) {
+export function star(c: Ctx, x: number, y: number, r: number, color: string, turn = 0, ink = true) {
   c.beginPath(); for (let i = 0; i < 16; i++) { const a = turn + (i / 16) * TAU, k = i % 2 ? r * 0.55 : r; c.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k) } c.closePath()
   c.fillStyle = color; c.fill(); if (ink) { c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke() }
 }
 /** La flor de DANZ, en los parches y los escudos. */
-function flor(c: Ctx, x: number, y: number, r: number, color: string) {
+export function flor(c: Ctx, x: number, y: number, r: number, color: string) {
   for (let i = 0; i < 6; i++) disc(c, x + Math.cos((i / 6) * TAU) * r * 0.62, y + Math.sin((i / 6) * TAU) * r * 0.62, r * 0.36, r * 0.36, color, 0)
   disc(c, x, y, r * 0.3, r * 0.3, CREAM, 0)
 }

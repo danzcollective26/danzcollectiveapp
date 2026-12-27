@@ -1,13 +1,14 @@
 /** El bolsillo: fichas, inventario, desafíos y habitación. Se guarda solo en este dispositivo. */
 import { CATALOG, firstCasa, FLOORS, MAX_ITEMS, objIndex, packCasa, PAPERS, parseCasa, SIZE_PRICE, SIZES, type Casa, type Placed } from "./casa.ts"
 import { GRACIAS } from "./gracias.ts"
-import type { Kind } from "./partida.ts"
+import { KINDS, type Kind } from "./partida.ts"
 import { PUBLIC_ROOMS, type RoomId, type Way } from "./salas.ts"
 import { RIDES } from "./toboganes.ts"
+import { JOBS, type Job } from "./trabajos.ts"
 
 export type Event =
   | { e: "game"; kind: Kind; won: boolean; bots: boolean }
-  | { e: "room"; id: RoomId } | { e: "way"; way: Way } | { e: "ride"; r: number } | { e: "job"; pay: number }
+  | { e: "room"; id: RoomId } | { e: "way"; way: Way } | { e: "ride"; r: number } | { e: "job"; pay: number; job?: Job } | { e: "strike" }
   | { e: "film" } | { e: "maze" } | { e: "drink" } | { e: "visit" } | { e: "guest" } | { e: "place" } | { e: "serve" } | { e: "bag" } | { e: "clean" }
   /** Un tipo de objeto que se prueba por primera vez, Bau en su escondite de hoy y un diez en una prueba. */
   | { e: "find"; id: string } | { e: "bau"; id: RoomId } | { e: "pleno"; id: string }
@@ -22,7 +23,7 @@ export const FOREVER: Challenge[] = [
   { id: "coronas", name: "Gana 10 partidas", goal: 10, coins: 60, prize: "corona", hit: (e) => n(e.e === "game" && e.won) },
   { id: "juntos", name: "Juega 10 partidas con gente", goal: 10, coins: 80, prize: "trofeos", hit: (e) => n(e.e === "game" && !e.bots) },
   { id: "turnos", name: "Completa 10 turnos de trabajo", goal: 10, coins: 60, prize: "canon", hit: (e) => n(e.e === "job" && e.pay > 0) },
-  { id: "todos", name: "Juega a los ocho juegos", goal: 8, coins: 60, hit: (e) => (e.e === "game" ? e.kind : 0) },
+  { id: "todos", name: "Juega a los nueve juegos", goal: KINDS.length, coins: 60, hit: (e) => (e.e === "game" ? e.kind : 0) },
   { id: "vias", name: "Baja por barra, tubo y trampilla", goal: 3, coins: 25, hit: (e) => (e.e === "way" && ["barra", "tubo", "trampilla"].includes(e.way) ? e.way : 0) },
   { id: "laberinto", name: "Llega al centro del laberinto", goal: 1, coins: 25, hit: (e) => n(e.e === "maze") },
   { id: "cine", name: "Ve tres cortos enteros en el cine", goal: 3, coins: 30, hit: (e) => n(e.e === "film") },
@@ -33,6 +34,8 @@ export const FOREVER: Challenge[] = [
   { id: "bau", name: "Encuentra a Bau en todas las salas", goal: PUBLIC_ROOMS.length, coins: 60, prize: "bau", hit: (e) => (e.e === "bau" ? e.id : 0) },
   { id: "curioso", name: "Prueba 40 objetos distintos", goal: 40, coins: 40, prize: "xilofono", hit: (e) => (e.e === "find" ? e.id : 0) },
   { id: "curiosisimo", name: "Prueba 110 objetos distintos", goal: 110, coins: 100, prize: "dino", hit: (e) => (e.e === "find" ? e.id : 0) },
+  { id: "barrio", name: "Haz un turno en los cuatro sitios del barrio", goal: 4, coins: 60, hit: (e) => (e.e === "job" && e.pay > 0 && e.job && JOBS[e.job].mano ? e.job : 0) },
+  { id: "bolos", name: "Haz 10 plenos en la bolera", goal: 10, coins: 50, hit: (e) => n(e.e === "strike") },
   { id: "plenos", name: "Saca un 10 en cuatro pruebas distintas", goal: 4, coins: 50, prize: "copa", hit: (e) => (e.e === "pleno" ? e.id : 0) },
 ]
 /** Cada día salen tres, los mismos para todo el mundo. */
@@ -49,6 +52,8 @@ export const DAILY: Challenge[] = [
   { id: "d-vasos", name: "Sirve 6 vasos en la cafetería", goal: 6, coins: 18, hit: (e) => n(e.e === "serve") },
   { id: "d-bau", name: "Encuentra a Bau en 3 salas", goal: 3, coins: 22, hit: (e) => (e.e === "bau" ? e.id : 0) },
   { id: "d-curioso", name: "Prueba 6 objetos nuevos", goal: 6, coins: 15, hit: (e) => (e.e === "find" ? e.id : 0) },
+  { id: "d-barrio", name: "Haz un turno en el barrio", goal: 1, coins: 25, hit: (e) => n(e.e === "job" && e.pay > 0 && Boolean(e.job && JOBS[e.job].mano)) },
+  { id: "d-bolos", name: "Haz 2 plenos en la bolera", goal: 2, coins: 20, hit: (e) => n(e.e === "strike") },
   { id: "d-pleno", name: "Saca un 10 en una prueba", goal: 1, coins: 18, hit: (e) => n(e.e === "pleno") },
 ]
 export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`

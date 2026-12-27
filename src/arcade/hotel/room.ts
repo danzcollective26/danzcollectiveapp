@@ -6,6 +6,7 @@ import type { Dir } from "../idle/studio/avatar.ts"
 import { box, diamond, dot, fillPoly, hair, hashString, makeHD, px, RES, shade, wallPanel, type Ctx, type Pt } from "../idle/studio/pixel.ts"
 import { tile } from "../idle/studio/room.ts"
 import { PITCH } from "./balon.ts"
+import { esSuelo, granoDe, paintCalzada, paintFachadas, paintPistas, SUELOS, sueloDe, type Suelo } from "./calle.ts"
 import { paintCircuit } from "./atracciones.ts"
 import { COASTER, MAZE_WALLS, PRIZE } from "./parque.ts"
 import { ARENA, CHAIR_TILES, PATO } from "./partida.ts"
@@ -80,6 +81,15 @@ export const PLACES: Array<{ name: string; hint: string } & XY> = [
   { name: "Mesas", hint: "Café y charla", x: 45, y: 65 },
   { name: "Escaparate", hint: "Precio de amigo", x: 66, y: 64 },
   { name: "Palomitas", hint: "Recién hechas", x: 3, y: 70 },
+  { name: "Kiosco", hint: "Ramona lo sabe todo", x: 24, y: 77 },
+  { name: "Paso de cebra", hint: "Punto de encuentro", x: 30, y: 81 },
+  { name: "Cubetas", hint: "Rebusca con calma", x: 65, y: 79 },
+  { name: "Pistas", hint: "Ocho, con sus bolos", x: 31, y: 106 },
+  { name: "Zapatos", hint: "Pili sabe tu número", x: 41, y: 101 },
+  { name: "Centro de la nave", hint: "Aquí se baila", x: 9, y: 101 },
+  { name: "Mesa de luces", hint: "Goyo te la deja", x: 9, y: 95 },
+  { name: "Puestos", hint: "El Primo de Alpi regatea", x: 58, y: 97 },
+  { name: "El loro", hint: "Repite lo que quiere", x: 64, y: 103 },
 ]
 
 /** Recreativas: qué juego abre cada una se decide en machines.tsx. */
@@ -175,7 +185,7 @@ export const ITEMS: Item[] = [
   { kind: "quiosco", x: 2, y: 71, w: 1, d: 1, tint: "#e3123d" }, { kind: "quiosco", x: 3, y: 71, w: 1, d: 1, tint: "#e3123d" }, { kind: "speaker", x: 0, y: 59 }, { kind: "speaker", x: 15, y: 59 }, { kind: "farol", x: 0, y: 72 }, { kind: "plant", x: 15, y: 72 },
   // lo que marca cada conexión
   { kind: "barrasube", x: 58, y: 2, open: true },
-  ...PORTALS.filter((p) => p.item).map((p): Item => ({ kind: p.way === "barra" ? "barrabaja" : p.way === "tubo" ? "tubo" : p.way === "trampilla" ? "trampilla" : p.way === "senal" ? "senal" : "caseta", ...p.item!, tint: p.way === "tubo" ? (p.room === "cine" ? "#ff8a3c" : "#36b37e") : p.way === "ascensor" ? "#7b4bc4" : p.name === "Hotel" ? "#b0683f" : p.way === "senal" ? "#ffd23f" : "#3d7a4d" })),
+  ...PORTALS.filter((p) => p.item).map((p): Item => ({ kind: p.way === "barra" ? "barrabaja" : p.way === "tubo" ? "tubo" : p.way === "trampilla" ? "trampilla" : p.way === "metro" ? "boca" : p.way === "senal" ? "senal" : "caseta", ...p.item!, ...(p.way === "metro" ? { w: 2 } : {}), tint: p.way === "tubo" ? (p.room === "cine" ? "#ff8a3c" : "#36b37e") : p.way === "ascensor" ? "#7b4bc4" : p.name === "Hotel" ? "#b0683f" : p.way === "senal" ? "#ffd23f" : "#3d7a4d" })),
   ...EXTRAS,
 ]
 /** Detrás de las barras solo pasa la casa; los rincones sin salida se cierran. */
@@ -183,6 +193,8 @@ const CLOSED: XY[] = [
   ...Array.from({ length: 7 }, (_, i) => ({ x: 11 + i, y: 1 })), { x: 17, y: 0 },
   { x: 0, y: 1 }, { x: 0, y: 2 }, { x: 0, y: 4 }, { x: 0, y: 5 },
   { x: 40, y: 24 }, { x: 41, y: 24 }, { x: 42, y: 24 }, { x: 43, y: 24 }, { x: 40, y: 25 }, { x: 44, y: 25 }, { x: 44, y: 24 },
+  // las pistas de bolos y el rincón de quien atiende
+  ...Array.from({ length: 17 * 12 }, (_, i) => ({ x: 22 + (i % 17), y: 92 + Math.floor(i / 17) })), ...Array.from({ length: 4 }, (_, i) => ({ x: 40 + i, y: 99 })),
   // detrás del mostrador, de los grifos y de la caja
   ...Array.from({ length: 4 }, (_, i) => ({ x: 27 + i, y: 60 })), ...Array.from({ length: 6 }, (_, i) => ({ x: 46 + i, y: 59 })), { x: 47, y: 58 }, { x: 49, y: 58 }, { x: 51, y: 58 }, ...Array.from({ length: 4 }, (_, i) => ({ x: 64 + i, y: 59 })),
 ]
@@ -200,6 +212,11 @@ export const HOUSE: House[] = [
   { id: "casa:Alpi", name: "Alpi", x: 65, y: 59, dir: "sw", pose: "stand", lines: ["Para ti, precio de amigo. El doble. Digo, la mitad.", "Esto en otra tienda te sale más barato, pero no me tienes a mí.", "Devoluciones, los martes. Los martes cierro."] },
   { id: "casa:Juanfran", name: "Juanfran", x: 28, y: 60, dir: "sw", pose: "stand", lines: ["El ascensor llega a todas las plantas. Y las barras de bomberos, más rápido.", "En el tablón hay trabajo.", "Tu habitación está arriba. El ascensor sabe cuál es."] },
   { id: "casa:Mike", name: "Mike", x: 50, y: 59, dir: "sw", pose: "stand", lines: ["¿Vienes a sentarte o a trabajar?", "La cola con hielo es la del grifo marrón.", "Aquí se paga en fichas."] },
+  { id: "casa:Ramona", name: "Ramona", x: 24, y: 75, dir: "sw", pose: "stand", lines: ["El periódico de hoy es el de ayer, pero con más arrugas.", "¿El metro? En la boca roja. La nave es la cuarta parada.", "Si vas a la bolera, no pises la raya."] },
+  { id: "casa:Vera", name: "Vera", x: 62, y: 81, dir: "se", pose: "stand", lines: ["Busco a alguien que distinga una portada azul de otra azul.", "Ese disco lo tengo. Ese otro también. Encontrarlos ya es otra cosa.", "Se puede tocar. Se debe tocar."] },
+  { id: "casa:Pili", name: "Pili", x: 41, y: 99, dir: "sw", pose: "stand", lines: ["¿Qué número calzas? No mientas.", "La pista tres tira un poco a la izquierda. Y la cuatro. Y tú.", "Si tiras los diez, no hace falta gritar. Bueno, un poco."] },
+  { id: "casa:Goyo", name: "Goyo", x: 7, y: 93, dir: "sw", pose: "work", lines: ["Más humo no arregla nada, pero ayuda.", "Hoy las luces las lleva quien quiera.", "El bafle de la derecha también tiene sentimientos."] },
+  { id: "casa:Primo", name: "Primo de Alpi", x: 59, y: 94, dir: "sw", pose: "stand", lines: ["Esto lo vende mi primo al triple. Yo, al doble.", "Antigüedad auténtica. De esta mañana.", "Regatea, que si no me aburro."] },
 ]
 
 /** Quien pasea por el hotel: cada rato está en otra sala, el mismo en todas las pantallas. */
@@ -493,8 +510,9 @@ function slope(ctx: Ctx, o: Pt, c: Cell, next: Cell, tint: string, wall: number)
   if (!open(1, 0)) { side(b, y0, b, y1, shade(tint, -0.12)); hair(ctx, P(b, y0, wall), P(b, y1, wall), shade(tint, 0.6)) }
 }
 
-type Ground = FloorStyle | "mar" | "adoquin" | "blanco" | "deck" | "grass" | "sand" | "azulejo" | "pista" | "agua" | "marmol" | "cine"
+type Ground = FloorStyle | Suelo | "mar" | "adoquin" | "blanco" | "deck" | "grass" | "sand" | "azulejo" | "pista" | "agua" | "marmol" | "cine"
 function floorAt(x: number, y: number): Ground {
+  if (y >= 74) return sueloDe(x, y)
   if (y >= 58) return x < 16 ? "cine" : x < 38 ? "marmol" : x < 56 ? (y < 61 ? "checker" : "wood") : "tiles"
   if (inside(ARENA.silla, x, y)) return "velvet"
   if (inside(POOL, x, y)) return "agua"
@@ -511,7 +529,7 @@ function floorAt(x: number, y: number): Ground {
   return x >= POOL.x - 1 && x <= POOL.x + POOL.w && y >= POOL.y - 1 && y <= POOL.y + POOL.d ? "azulejo" : "deck"
 }
 const GROUNDS: Record<Exclude<Ground, FloorStyle>, [string, string]> = {
-  deck: ["#c79a68", "#bd8f5d"], grass: ["#4fae55", "#48a34f"], sand: ["#f0d39a", "#ebcb8e"], azulejo: ["#f4f1fb", "#e3dcf3"], pista: ["#ff9ac4", "#f58ab7"], agua: ["#2fb2e6", "#29a8de"], mar: ["#1fa3c9", "#1c9cc2"], adoquin: ["#e9c9dd", "#dfb9d1"], blanco: ["#fbf8ff", "#f1ecfa"], marmol: ["#f3e4cf", "#dcc3a0"], cine: ["#45172c", "#3d1427"],
+  deck: ["#c79a68", "#bd8f5d"], grass: ["#4fae55", "#48a34f"], sand: ["#f0d39a", "#ebcb8e"], azulejo: ["#f4f1fb", "#e3dcf3"], pista: ["#ff9ac4", "#f58ab7"], agua: ["#2fb2e6", "#29a8de"], mar: ["#1fa3c9", "#1c9cc2"], adoquin: ["#e9c9dd", "#dfb9d1"], blanco: ["#fbf8ff", "#f1ecfa"], marmol: ["#f3e4cf", "#dcc3a0"], cine: ["#45172c", "#3d1427"], ...SUELOS,
 }
 function ground(ctx: Ctx, o: Pt, x: number, y: number, style: Ground) {
   if (!(style in GROUNDS)) return tile(ctx, o, x, y, style as FloorStyle)
@@ -522,6 +540,7 @@ function ground(ctx: Ctx, o: Pt, x: number, y: number, style: Ground) {
   const z = kind === "agua" || kind === "mar" ? -5 : 0
   diamond(ctx, o, x, y, 1, 1, base, z)
   const Q = (u: number, v: number) => at(o, x + u, y + v, z)
+  if (esSuelo(kind)) granoDe(ctx, o, x, y, kind, base, h, Q, rnd)
   if (kind === "deck") for (let i = 0; i < 4; i++) { diamond(ctx, o, x + i / 4, y, 0.25, 1, shade(base, (rnd(i) - 0.5) * 0.12)); hair(ctx, Q(i / 4, 0), Q(i / 4, 1), shade(base, -0.25)) }
   if (kind === "azulejo") { hair(ctx, Q(0, 0), Q(1, 0), "#c3b6e0"); hair(ctx, Q(0, 0), Q(0, 1), "#c3b6e0"); hair(ctx, Q(0.5, 0), Q(0.5, 1), "#d4cae9"); hair(ctx, Q(0, 0.5), Q(1, 0.5), "#d4cae9") }
   if (kind === "grass" || kind === "sand") for (let i = 0; i < 12; i++) { const p = Q(rnd(i), rnd(i + 30)); dot(ctx, p.x, p.y, shade(base, i % 2 ? 0.18 : -0.16)) }
@@ -537,8 +556,16 @@ function ground(ctx: Ctx, o: Pt, x: number, y: number, style: Ground) {
   }
 }
 
+/** En tres columnas la N parece una A sin raya: en los rótulos grandes lleva cuatro. */
+const ANCHAS: Record<string, string> = { N: "10011101101110011001" }
+const anchoLetra = (ch: string) => (ANCHAS[ch] ? 5 : 4)
 function blocks(text: string, cell: (u: number, v: number) => void) {
-  ;[...text].forEach((ch, i) => { const g = GLYPHS[ch]; if (g) for (let k = 0; k < 15; k++) if (g[k] === "1") cell(i * 4 + (k % 3), Math.floor(k / 3)) })
+  let x = 0
+  for (const ch of text) {
+    const g = ANCHAS[ch] ?? GLYPHS[ch], w = anchoLetra(ch) - 1
+    if (g) for (let k = 0; k < g.length; k++) if (g[k] === "1") cell(x + (k % w), Math.floor(k / w))
+    x += w + 1
+  }
 }
 
 const SLAB = 20, LIP = 14
@@ -571,9 +598,10 @@ export function paintRoom(scene: Scene): Painted {
     fillPoly(ctx, [q(r.x - 0.25, r.y - 0.25, H), q(r.x, r.y - 0.25, H), q(r.x, Y, H), q(r.x - 0.25, Y, H)], top)
     fillPoly(ctx, [q(X, r.y), q(X, r.y - 0.25), q(X, r.y - 0.25, H), q(X, r.y, H)], shade(def.walls[1], -0.35))
     fillPoly(ctx, [q(r.x, Y), q(r.x - 0.25, Y), q(r.x - 0.25, Y, H), q(r.x, Y, H)], shade(def.walls[1], 0.12))
-  } else {
+  } else if (def.id === "calle") paintFachadas(ctx, corner, blocks)
+  else {
     // al aire libre: un murete bajo por detrás, con bombillas en la feria
-    const c = { azotea: "#8f5a9c", feria: "#e0559a", playa: "#d9b070", circuito: "#e3123d" }[def.id as string] ?? "#8f5a9c"
+    const c = { azotea: "#8f5a9c", feria: "#e0559a", playa: "#d9b070", circuito: "#e3123d", mercadillo: "#a5673a" }[def.id as string] ?? "#8f5a9c"
     for (const [side, len] of [["right", r.w], ["left", r.d]] as const) {
       const base = side === "right" ? c : shade(c, -0.18)
       wallPanel(ctx, corner, side, 0, len, 0, LIP, base); wallPanel(ctx, corner, side, 0, len, LIP - 3, 3, shade(base, 0.45))
@@ -588,10 +616,12 @@ export function paintRoom(scene: Scene): Painted {
   if (def.id === "circuito") paintCircuit(ctx, o)
   if (def.id === "estadio") paintStage(ctx, o)
   if (def.id === "cine") paintScreen(ctx, corner)
+  if (def.id === "calle") paintCalzada(ctx, o)
+  if (def.id === "bolera") paintPistas(ctx, o, corner)
   for (const p of scene.portals) if (p.wall) paintDoor(ctx, corner, p)
   // rótulos de neón: cada píxel de la letra es un trozo de pared, así no se tuercen
   for (const n of def.neon) {
-    const len = (n.text.length * 4 - 1) * n.size
+    const len = ([...n.text].reduce((w, ch) => w + anchoLetra(ch), 0) - 1) * n.size
     ctx.globalAlpha = 0.2
     wallPanel(ctx, corner, n.side, n.along - 0.15, len + 0.3, n.z - 3, 5 * n.size * 18 + 6, n.tint)
     ctx.globalAlpha = 1
@@ -629,6 +659,8 @@ export function paintRoom(scene: Scene): Painted {
       break
     case "circuito": write("KARTS", 54.7, 22.8, 0.3, "#ffffff"); break
     case "playa": write("PLAYA", 53, 36.6, 0.24, "#c98a3c"); break
+    case "nave": write("NAVE", 6, 99, 0.5, "#8a8593"); frame({ x: 4.6, y: 98, w: 10.4, d: 5.2 }, "#d9b53a"); break
+    case "mercadillo": write("MERCADILLO", 57.5, 106.6, 0.16, "#b98f5a"); break
     case "feria": write("LABERINTO", 10, 51.3, 0.12, "#fffdf5")
   }
   if (def.walls) for (const t of [0.7, 0.4, 0.2]) {
@@ -641,7 +673,7 @@ export function paintRoom(scene: Scene): Painted {
 }
 
 /** Un ribete de dos hilos y esquinas que remata el suelo por dentro. */
-const CENEFAS: Partial<Record<RoomId, string>> = { vestibulo: "#a3552f", cafeteria: "#7a3b22", tienda: "#ff9acb", cine: "#f2c14e", recreativos: "#6ad7ff", gimnasio: "#ffd23f", gallinero: "#fffdf5", club: "#d9ff6b", estadio: "#fffdf5", casa: "#fffdf5" }
+const CENEFAS: Partial<Record<RoomId, string>> = { vestibulo: "#a3552f", cafeteria: "#7a3b22", tienda: "#ff9acb", cine: "#f2c14e", recreativos: "#6ad7ff", gimnasio: "#ffd23f", gallinero: "#fffdf5", club: "#d9ff6b", estadio: "#fffdf5", casa: "#fffdf5", discos: "#ffd23f", nave: "#d9ff6b" }
 function cenefa(ctx: Ctx, o: Pt, r: Rect, c: string) {
   ctx.globalAlpha = 0.4
   for (const [k, g] of [[0.2, 0.1], [0.38, 0.04]] as const) for (const [x, y, w, d] of [[r.x + k, r.y + k, r.w - 2 * k, g], [r.x + k, r.y + r.d - k - g, r.w - 2 * k, g], [r.x + k, r.y + k + g, g, r.d - 2 * k - 2 * g], [r.x + r.w - k - g, r.y + k + g, g, r.d - 2 * k - 2 * g]] as const) diamond(ctx, o, x, y, w, d, c)
@@ -655,6 +687,12 @@ function paintDoor(ctx: Ctx, corner: Pt, p: Portal) {
   if (p.way === "ascensor") {
     panel(-0.12, 1.24, 0, 56, "#26232c"); panel(0, 1, 0, 50, "#8e939c"); panel(0.03, 0.45, 1, 48, "#c9ced8"); panel(0.52, 0.45, 1, 48, "#b3b9c6"); panel(0.36, 0.06, 6, 38, "#e6e9ef")
     panel(0.2, 0.6, 51, 4, "#d9ff6b"); panel(1.2, 0.18, 22, 9, "#26232c"); panel(1.25, 0.08, 25, 3, "#ffd23f")
+    return
+  }
+  if (p.way === "metro") {
+    // boca de azulejo con las escaleras hacia abajo
+    panel(-0.24, 1.48, 0, 58, "#f4f1fb"); for (let z = 0; z < 56; z += 7) panel(-0.24, 1.48, z, 0.8, "#c9c2d8"); for (let i = 0; i < 5; i++) panel(-0.24 + i * 0.32, 0.04, 0, 56, "#c9c2d8"); panel(0, 1, 0, 40, "#2a2433"); for (let i = 0; i < 6; i++) panel(0.06, 0.88, 2 + i * 4, 1.6, shade("#b9b3c6", -0.1 * i)); panel(-0.24, 1.48, 42, 15, "#e3123d"); panel(-0.18, 1.36, 43.4, 12, "#fffdf5")
+    ;["10001", "11011", "10101", "10001"].forEach((r, j) => [...r].forEach((v, i) => { if (v === "1") panel(0.2 + i * 0.12, 0.125, 52 - j * 2.3, 2.4, "#e3123d") }))
     return
   }
   const out = p.out ? roomDef(p.out.room) : null, glow = out?.walls?.[0] ?? out?.sky[0] ?? "#ffd27a"

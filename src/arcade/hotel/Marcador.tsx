@@ -1,5 +1,5 @@
 /** Qué es cada juego y el cartel de arriba durante la partida. */
-import { COLORS, dangerTime, type Kind } from "./partida.ts"
+import { COLORS, dangerTime, HECHO, type Kind } from "./partida.ts"
 import { TEAM_NAMES, type Hud } from "./world.ts"
 
 export const GAMES: Record<Kind, { name: string; line: string; how: string }> = {
@@ -10,6 +10,7 @@ export const GAMES: Record<Kind, { name: string; line: string; how: string }> = 
   bomba: { name: "La Bomba", line: "Pásala antes de que explote", how: "Toca el suelo para correr. Si la llevas, choca con alguien; si no, aléjate." },
   pintura: { name: "Pintura", line: "Pisa más baldosas que nadie", how: "Todo lo que pisas se queda de tu color. A los 30 segundos se cuenta." },
   futbol: { name: "Fútbol", line: "Dos equipos, noventa segundos", how: "Arrastra el dedo por el campo para correr y llevar el balón. Chuta cerca de la portería: de lejos se va fuera o rebota." },
+  bolos: { name: "Bolos", line: "Tres turnos, dos bolas cada uno", how: "Lanza la bola hacia arriba con el dedo. Pleno: 15 puntos. Tirarlos todos en dos bolas: 13." },
   pato: { name: "El Pato", line: "Avanza cuando no te mire", how: "Mantén pulsado para andar. Suelta en cuanto el pato se gire." },
 }
 
@@ -37,6 +38,9 @@ export function Banner({ hud }: { hud: Hud }) {
     out: [out ? "¡BUM!" : act ? "¡Sigues dentro!" : "¡Bum!", `Quedan ${left}`],
   } : hud.kind === "futbol" ? {
     music: [hud.stat.split(" · ")[0]!, `${hud.team === null ? "Partido" : `Vas con el ${TEAM_NAMES[hud.team]!.toLowerCase()}`} · quedan ${hud.stat.split(" · ")[1] ?? ""}`],
+  } : hud.kind === "bolos" ? {
+    music: [act ? hud.stat : "Bolos", act ? (hud.turno === HECHO ? "Esperando al resto" : "Tira desde tu pista") : `Turno ${hud.round}`],
+    out: [`Turno ${hud.round}`, [...hud.tanteo].sort((a, b) => b.puntos - a.puntos).slice(0, 3).map((p) => `${p.name} ${p.puntos}`).join(" · ")],
   } : hud.kind === "pintura" ? {
     music: [act ? hud.stat : "¡A pintar!", act ? "Toca el suelo y pisa" : "Gana quien más pise"],
   } : {

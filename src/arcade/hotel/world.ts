@@ -9,7 +9,7 @@ import { dayOf, type Event } from "./bolsillo.ts"
 import { packCasa, parseCasa, type Casa } from "./casa.ts"
 import { H as FILM_H, paintFilm, showing, subtitle, W as FILM_W } from "./cine.ts"
 import { activa, DICE_BAU, escondite, ESCALA, frase, GRACIAS, NOTAS, OFICIO, siguiente, type Don, type Gracia } from "./gracias.ts"
-import { alive, ARENA, boardOf, CHAIR_TILES, claimChair, COLORS, createPartida, freeChairs, GOALS, goalFor, holderOf, joinPartida, leavePartida, MATCH_TIME, openPartida, passBomb, PATO, PATO_LEN, people as humans, raceWin, ringAt, running, safeTiles, spotOf, startPartida, teamOf, tickPartida, wonBy, type Kind, type Partida } from "./partida.ts"
+import { alive, ARENA, boardOf, CHAIR_TILES, claimChair, COLORS, createPartida, freeChairs, GOALS, goalFor, HECHO, holderOf, joinPartida, leavePartida, MATCH_TIME, openPartida, passBomb, PATO, PATO_LEN, people as humans, raceWin, ringAt, running, safeTiles, spotOf, startPartida, teamOf, tickPartida, tiroBolos, wonBy, type Kind, type Partida } from "./partida.ts"
 import { COASTER, COASTER_TIME, coasterAt, driveKart, houseFoot, KART, KART_GOAL, kartAt, NORIA, noriaAt, PRIZE, tiovivoAt, TIOVIVO, type Kart } from "./parque.ts"
 import { findPath, inside, isWalk, ORIGIN, WORLD_H, WORLD_W, worldPt, type XY } from "./plano.ts"
 import { BARS, chairAt, CLIENT_SEATS, DANCE, FILM, FIRE, HOUSE, isWater, itemSprite, linesOf, MACHINES, paintRoom, PANELS, PLACES, POOL, ROCKETS, sceneOf, SCREEN, SEA, slideSprite, STAGE, STAGE_Z, TAPS, WALKERS, type Painted, type Scene, type Sprite } from "./room.ts"
@@ -17,6 +17,9 @@ import { PORTALS, roomAt, type RoomId, type Way } from "./salas.ts"
 import type { Ruido } from "./ruidos.ts"
 import { colorDe, comida, DURA, encendida, gesto, gorro, LUZ, pintaMota, suelta, tallaDe, thingsOf, thingSprite, type Mota, type Thing } from "./tocar.ts"
 import { LITTER, PATIENCE, type Client, type Job } from "./trabajos.ts"
+import { ancho, CAER, enPie, PISTAS, RODAR, SITIOS, tirar, TODOS, type Foto, type Tiro } from "./bolos.ts"
+import { carril, paintTren, PISTA, TREN } from "./calle.ts"
+import { DE_PIE } from "./pista.ts"
 import { CABLE, face2, RIDE_ANGLE, rideAt, RIDES } from "./toboganes.ts"
 import { DRINKS, EMOTES, PHRASES, specOf, type Look, type Member, type Score, type Spot, type Wire } from "./wire.ts"
 
@@ -41,6 +44,8 @@ export type Hud = {
   kind: Kind; phase: Partida["phase"]; round: number; left: number; seats: Array<{ id: string; name: string; alive: boolean }>
   mine: boolean; alive: boolean; seated: boolean; free: number; champ: string | null; iWon: boolean; target: number; stat: string; held: boolean
   bots: boolean; humans: number; team: 0 | 1 | null; score: [number, number]
+  /** Bolos: el marcador entero y lo que llevas tirado en este turno. */
+  tanteo: Array<{ id: string; name: string; puntos: number; hecho: boolean }>; turno: number | null
 }
 export type WorldEvents = { onHud: (hud: Hud) => void; onPerson: (id: string) => void; onNote: (text: string) => void; onMachine: (game: string) => void; onEvent: (e: Event) => void; onLift: (portal: number) => void; onGone: (portal: number) => void; onPanel: (what: "jobs" | "shop" | "desk") => void; /** Objeto que se usa con las manos: un teclado, una prueba o la foto. */ onOpen: (i: number, kind: string, what: NonNullable<Gracia["abre"]>) => void; onFind: (kind: string) => void; onRuido: (r: Ruido) => void; onNota: (kind: string, semis: number, n: number) => void; onZone: (n: number) => void; onTile: (x: number, y: number) => void; onJob: (what: "serve" | "miss" | "clean") => void; onSound: (kind: "say" | "stop" | "alert" | "music" | "win" | "out" | "sit" | "drink" | "splash" | "slide" | "kick" | "goal" | "tick" | "boom" | "fire" | "crash") => void }
 /** Cómo se entra: por qué conexión, con qué en la mano y, si es la habitación de alguien, de quién. */
@@ -64,7 +69,7 @@ const row = (n: number, at: (i: number) => XY) => Array.from({ length: n }, (_, 
 const OUT_SPOTS: Record<Kind, XY[]> = {
   silla: [{ x: 16, y: 13 }, { x: 16, y: 7 }, { x: 8, y: 12 }, { x: 8, y: 10 }, { x: 16, y: 11 }, { x: 16, y: 9 }, { x: 9, y: 14 }, { x: 11, y: 14 }],
   colores: row(8, (i) => ({ x: 28, y: 8 + i })), tiburon: row(8, (i) => ({ x: 14, y: 23 + i })), pato: row(8, (i) => ({ x: 11, y: 21 + i })),
-  karts: row(8, (i) => ({ x: 46, y: 19 + i })), bomba: row(8, (i) => ({ x: 59, y: 3 + i })), pintura: row(8, (i) => ({ x: 58, y: 4 + i })), futbol: row(8, (i) => ({ x: 33 + i, y: 15 })),
+  karts: row(8, (i) => ({ x: 46, y: 19 + i })), bomba: row(8, (i) => ({ x: 59, y: 3 + i })), pintura: row(8, (i) => ({ x: 58, y: 4 + i })), futbol: row(8, (i) => ({ x: 33 + i, y: 15 })), bolos: row(8, (i) => ({ x: 23 + i * 2, y: 106 })),
 }
 type Wish = { at: XY; do: "drink" | "ride" | "machine" | "fx" | "prize" | "portal" | "panel" | "tap" | "client" | "obj"; n: number }
 /** En qué sala y sitio está cada paseante. Sale de la hora, así todas las pantallas coinciden. */
@@ -73,9 +78,9 @@ const STOPS: Array<XY & { room: RoomId }> = [...PLACES, ...RIDES.map((r) => r.la
 const strollTo = (i: number, slot: number) => STOPS[(Math.imul(slot * 31 + i * 977 + 7, 2654435761) >>> 9) % STOPS.length]!
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!
 /** Lo que tarda cada paso entre salas, en segundos: salir y llegar. */
-const TRIP: Record<Way | "agua", [number, number]> = { puerta: [0.45, 0.45], senal: [0.45, 0.45], ascensor: [0.7, 0.5], barra: [0.8, 1], tubo: [0.6, 0.6], trampilla: [0.6, 0.9], agua: [0.6, 1.4] }
+const TRIP: Record<Way | "agua", [number, number]> = { puerta: [0.45, 0.45], senal: [0.45, 0.45], ascensor: [0.7, 0.5], barra: [0.8, 1], tubo: [0.6, 0.6], trampilla: [0.6, 0.9], metro: [0.7, 0.6], agua: [0.6, 1.4] }
 /** Dónde y cómo aparece quien llega por una conexión. */
-export const landingOf = (i: number) => { const p = PORTALS[i]!; return p.out ?? { room: p.room, x: p.x, y: p.y, land: "ascensor" as const } }
+export const landingOf = (i: number) => { const p = PORTALS[i]!; return p.out ?? { room: p.room, x: p.x, y: p.y, land: p.way } }
 const tileOf = (p: XY) => ({ x: Math.round(p.x), y: Math.round(p.y) })
 
 export class HotelWorld {
@@ -276,6 +281,13 @@ export class HotelWorld {
       case "off": if (this.isHost) this.change(leavePartida(this.game, from)); break
       case "go": if (this.isHost && this.playing(from)) this.change(startPartida(this.game, BOTS)); break
       case "obj": if (p.placed && this.valid(msg.i, msg.n)) this.use(msg.i, msg.n, p); break
+      case "bola": {
+        // en partida solo vale tu pista (o la de un bot, si lo dice la anfitriona) y con los bolos que de verdad quedaban
+        const seat = running(this.game) && this.game.kind === "bolos" ? this.game.seats[msg.l] : null
+        if (running(this.game) && this.game.kind === "bolos" && !(seat && (seat.id === from || (host && seat.bot)))) break
+        this.bola(msg.l, msg, msg.q, seat?.id ?? from, false)
+        break
+      }
       case "sit": if (this.isHost) this.change(claimChair(this.game, from, msg.c)); break
       case "ride": if (!this.steered(from)) this.board(p, msg.r); break
       case "run":
@@ -333,6 +345,20 @@ export class HotelWorld {
     if (p.kart) p.kart.on = on
     else this.send({ t: "run", on, p: Math.min(PATO_LEN, p.prog), v: 0 })
   }
+  /** Cada pista: los bolos en pie y la bola que va rodando. */
+  pistas: Array<{ en: number; rueda: { t: Tiro; antes: number; fotos: Foto[]; born: number } | null; desde: number }> = Array.from({ length: PISTAS }, () => ({ en: TODOS, rueda: null, desde: 0 }))
+  /** Alguien tira. Todas las pantallas calculan lo mismo; los puntos los apunta la anfitriona. */
+  bola(l: number, t: Tiro, en: number, who = this.me, tell = true) {
+    const pista = this.pistas[l]
+    if (!pista) return
+    const { queda, caen, fotos } = tirar(t, en), now = performance.now(), p = this.people.get(who), pleno = caen === 10
+    pista.en = queda; pista.desde = now + RODAR + CAER; pista.rueda = { t: { x: t.x, a: t.a }, antes: en, fotos, born: now }
+    if (who === this.me && pleno) this.on.onEvent({ e: "strike" })
+    if (tell) this.send({ t: "bola", l, x: t.x, a: t.a, q: en })
+    if (p && who !== this.me) window.setTimeout(() => { p.emote = { text: pleno ? "🎳" : caen ? "👏" : "😱", born: performance.now() }; if (this.room === "bolera") this.on.onSound("kick") }, RODAR)
+    const seat = this.game.seats.find((s) => s.id === who)
+    if (this.isHost && this.game.kind === "bolos" && seat && enPie(en) === 10 - (seat.chair ?? 0)) this.change(tiroBolos(this.game, who, caen))
+  }
   /** Mientras juega en una recreativa, la sala lo sabe. */
   setBusy(on: boolean) { this.self.busy = on; this.sendState() }
 
@@ -385,7 +411,7 @@ export class HotelWorld {
     const inGame = this.playing(this.me) && !["lobby", "win"].includes(this.game.phase)
     if (inGame) {
       if (this.game.kind === "silla") this.tapChair(tx, ty)
-      else if (this.game.kind !== "pato" && this.game.kind !== "karts" && this.game.phase !== "out") {
+      else if (this.game.kind !== "pato" && this.game.kind !== "karts" && this.game.kind !== "bolos" && this.game.phase !== "out") {
         // dentro de la zona se va a la baldosa tocada, aunque ya haya alguien
         const a = ARENA[this.game.kind]
         this.walk(Math.max(a.x, Math.min(a.x + a.w - 1, tx)), Math.max(a.y, Math.min(a.y + a.d - 1, ty)))
@@ -502,7 +528,7 @@ export class HotelWorld {
     const me = this.self, seated = this.scene.seatDir(Math.round(me.x), Math.round(me.y))
     if (!seated) me.dir = dirFromDelta(t.at.x + (t.at.w - 1) / 2 - (t.deco?.side === "left" ? 1 : 0) - me.x, t.at.y + (t.at.d - 1) / 2 - (t.deco?.side === "right" ? 1 : 0) - me.y, me.dir)
     if (gr.abre === "maquina") { this.on.onFind(t.kind); this.on.onMachine("drop"); return }
-    if ((gr.abre === "notas" || gr.abre === "pulso") && n === undefined) { this.on.onOpen(i, t.kind, gr.abre); return }
+    if ((gr.abre === "notas" || gr.abre === "pulso" || gr.abre === "bolos") && n === undefined) { this.on.onOpen(i, t.kind, gr.abre); return }
     let v = n ?? siguiente(gr, this.stateOf(i), Math.random())
     // dos veces seguidas la misma frase no tiene gracia
     if (n === undefined && !gr.estados && gr.dice && gr.dice.length > 1 && this.objs.has(i) && v % gr.dice.length === this.stateOf(i) % gr.dice.length) v = v ? v - 1 : 1
@@ -650,7 +676,7 @@ export class HotelWorld {
   }
 
   private apply(next: Partida) {
-    const prev = this.game
+    const prev = this.game, { kind } = next
     this.game = next
     // los bots entran en la sala con la partida y se van con ella
     for (const s of next.seats) if (s.bot && !this.people.has(s.id)) { const at = OUT_SPOTS[next.kind][next.seats.indexOf(s)]!; this.people.set(s.id, { ...this.blank(s.id, s.name, specForName(s.name)), house: true, ...at, placed: true }) }
@@ -661,12 +687,12 @@ export class HotelWorld {
     if (next.phase === "lobby") for (const s of next.seats) if (prev.phase !== "lobby" || !prev.seats.some((q) => q.id === s.id)) { const p = this.people.get(s.id); if (p && !p.ride) { p.dance = false; this.route(p, spotOf(next, s.id)!); if (s.id === this.me) { this.wish = null; this.cam.follow = true } } }
     // la silla a la que iba ya no está libre
     const me = next.seats.find((s) => s.id === this.me)
-    if (next.phase === "stop" && me?.alive && me.chair === null) {
+    if (kind === "silla" && next.phase === "stop" && me?.alive && me.chair === null) {
       const goal = this.self.path.at(-1) ?? tileOf(this.self)
       const c = chairAt(goal.x, goal.y)
       if (c >= 0 && !freeChairs(next).includes(c)) { this.self.path = []; this.sent = -1; this.on.onNote("¡Ocupada! Busca otra") }
     }
-    for (const s of next.seats) {
+    if (kind === "silla") for (const s of next.seats) {
       if (s.chair === null || s.id === this.me) continue
       const p = this.people.get(s.id), t = CHAIR_TILES[s.chair]!
       const end = p && (p.path.at(-1) ?? tileOf(p))
@@ -674,7 +700,7 @@ export class HotelWorld {
     }
     const had = holderOf(prev)?.id, has = holderOf(next)?.id
     if (has && has !== had) { this.passedAt = performance.now(); if (has === this.me) this.on.onSound("alert") }
-    if (me && me.chair !== null && prev.seats.find((s) => s.id === this.me)?.chair === null) this.on.onSound("sit")
+    if (kind === "silla" && me && me.chair !== null && prev.seats.find((s) => s.id === this.me)?.chair === null) this.on.onSound("sit")
     this.hud()
   }
 
@@ -684,6 +710,7 @@ export class HotelWorld {
     this.bots.clear()
     const { kind } = next
     if (next.phase === "music" && kind === "silla") this.on.onSound("music")
+    if (kind === "bolos" && next.phase === "music") this.pistas = Array.from({ length: PISTAS }, () => ({ en: TODOS, rueda: null, desde: now }))
     if (next.phase === "ready") { this.paint.fill(-1); if (kind === "futbol") this.ball = centre() }
     if (next.phase === "out" && kind === "bomba") this.on.onSound("boom")
     if (next.phase === "stop") this.on.onSound(kind === "silla" ? "stop" : "alert")
@@ -695,7 +722,8 @@ export class HotelWorld {
       if (next.phase === "music" && kind === "pato" && prev.phase === "ready") { p.ring = 0; p.path = [] }
       if (next.phase === "music" && kind === "karts" && prev.phase === "ready") { p.path = []; p.ring = 0; p.kart = { p: 0, v: 0, on: false, spin: 0, t: 0 }; if (s.id === this.me) this.on.onSound("alert") }
       if (next.phase === "stop" && s.alive) { if (kind === "silla") p.path = []; if (s.bot) this.bots.set(s.id, { at: now + (kind === "pato" ? 120 + Math.random() * 520 : 300 + Math.random() * 1000), chair: null }) }
-      if (next.phase === "music" && s.bot) this.bots.set(s.id, { at: now + 200 + Math.random() * 700, chair: null })
+      if (kind === "bolos" && next.phase === "music") p.dir = "ne"
+      if (next.phase === "music" && s.bot) this.bots.set(s.id, { at: now + (kind === "bolos" ? 1_600 + Math.random() * 4_500 : 200 + Math.random() * 700), chair: null })
       if (next.phase === "out" && !s.alive && prev.seats.find((q) => q.id === s.id)?.alive) {
         p.emote = { text: kind === "tiburon" ? "🦈" : kind === "bomba" ? "💥" : "😭", born: now }
         if (kind !== "silla") { p.path = []; p.fall = { born: now, to: OUT_SPOTS[kind][next.seats.indexOf(s)]! }; if (kind === "tiburon") this.splash(p); if (kind === "bomba") this.burst(p) }
@@ -739,12 +767,15 @@ export class HotelWorld {
     for (let i = 0; i < 60; i++) this.sparks.push({ x: at.x, y: at.y, vx: (Math.random() - 0.5) * 130, vy: -40 - Math.random() * 90, color: pick(PARTY), born })
   }
 
+  /** El marcador de los bolos, para quien juega. */
+  tanteo(): Array<{ id: string; name: string; puntos: number; hecho: boolean }> { const g = this.game; return g.kind === "bolos" ? g.seats.map((s, i) => ({ id: s.id, name: s.name, puntos: g.chairs[i] ?? 0, hecho: s.chair === HECHO })) : [] }
   private stat(): string {
     const s = this.game, i = s.seats.findIndex((p) => p.id === this.me)
     // el marcador lo ve también quien mira desde la grada
     if (s.kind === "futbol" && s.phase === "music") return `${TEAM_NAMES[0]} ${s.chairs[0] ?? 0} - ${s.chairs[1] ?? 0} ${TEAM_NAMES[1]} · ${Math.max(0, Math.ceil((MATCH_TIME - s.t) / 1000))} s`
     if (i < 0 || !["music", "win"].includes(s.phase)) return ""
     const rank = (v: (id: string) => number) => 1 + s.seats.filter((q) => q.id !== this.me && q.alive && v(q.id) > v(this.me)).length
+    if (s.kind === "bolos") return `Turno ${s.round} · ${s.chairs[i] ?? 0} puntos`
     if (s.kind === "karts") return `${rank((id) => this.people.get(id)?.prog ?? 0)}º · Vuelta ${Math.min(KART.laps, 1 + Math.floor(this.self.prog / KART.lap))} de ${KART.laps}`
     if (s.kind === "pintura") return `${rank((id) => this.painted(id))}º · ${this.painted(this.me)} baldosas · ${Math.max(0, Math.ceil((s.ends - s.t) / 1000))} s`
     return ""
@@ -762,7 +793,7 @@ export class HotelWorld {
     const left = Math.max(0, Math.ceil((s.ends - s.t) / 1000))
     const hud: Hud = {
       kind: s.kind, phase: s.phase, round: s.round, left: s.phase === "lobby" ? left : 0, seats: s.seats.map(({ id, name, alive }) => ({ id, name, alive })),
-      stat: this.stat(), held: holderOf(s)?.id === this.me,
+      stat: this.stat(), tanteo: s.phase === "idle" ? [] : this.tanteo(), turno: s.kind === "bolos" ? me?.chair ?? null : null, held: holderOf(s)?.id === this.me,
       mine: Boolean(me), alive: Boolean(me?.alive), seated: me?.chair != null, free: s.phase === "stop" ? freeChairs(s).length : s.chairs.length,
       target: s.kind === "colores" && ["stop", "out"].includes(s.phase) ? boardOf(s).target : -1,
       champ: s.champ ? this.people.get(s.champ)?.name ?? null : null, iWon: s.phase === "win" ? wonBy(s, this.me) : s.champ === this.me,
@@ -957,6 +988,13 @@ export class HotelWorld {
       const plan = this.bots.get(s.id)
       if (!plan || plan.chair !== null || now < plan.at) continue
       if (g.kind === "karts") continue
+      if (g.kind === "bolos") {
+        if (g.phase !== "music" || s.chair === HECHO) continue
+        plan.at = now + 3_600 + Math.random() * 2_600
+        const l = g.seats.indexOf(s), t = { x: 0, a: Math.round(((Math.random() < 0.5 ? -1 : 1) * 0.1 + (Math.random() + Math.random() - 1) * 0.26) * 1000) / 1000 }
+        this.bola(l, t, s.chair === null ? TODOS : this.pistas[l]!.en, s.id)
+        continue
+      }
       if (g.kind === "futbol") {
         if (g.phase !== "music") continue
         plan.at = now + 260 + Math.random() * 160
@@ -1105,7 +1143,7 @@ export class HotelWorld {
     this.ratio = dpr
     const { kind } = this.game
     const watching = running(this.game) && this.playing(this.me)
-    const frameW = kind === "silla" ? 250 : kind === "pato" ? 380 : kind === "karts" ? 235 : kind === "pintura" ? 350 : kind === "bomba" ? 320 : kind === "futbol" ? 372 : 280
+    const frameW = kind === "silla" ? 250 : kind === "pato" ? 380 : kind === "karts" ? 235 : kind === "pintura" ? 350 : kind === "bomba" ? 320 : kind === "futbol" ? 372 : kind === "bolos" ? 440 : 280
     if (watching !== (this.freeK > 0)) {
       // jugando se ve la zona entera; al acabar vuelve el zoom que tenías
       const next = watching ? Math.max(Math.floor(dpr), Math.min(this.cam.k, Math.floor(Math.min((w * dpr) / frameW, (h * dpr) / (frameW * 1.15))))) : this.freeK
@@ -1116,7 +1154,7 @@ export class HotelWorld {
     }
     const k = this.cam.k, scale = k / dpr
     if (this.cam.follow) {
-      const f = watching ? { silla: worldPt(12.5, 10.3), colores: worldPt(23, 12), tiburon: worldPt(21, 27), pato: worldPt(6, 26.5), bomba: worldPt(64.5, 7.5), pintura: worldPt(52, 8), futbol: worldPt(37, 11.5), karts: worldPt(this.self.x + 0.5, this.self.y + 0.5, 10) }[kind] : this.room === "cine" && this.scene.seatDir(Math.round(this.self.x), Math.round(this.self.y)) && !this.self.moving ? worldPt(8, 61, 18) : worldPt(this.self.x + 0.5, this.self.y + 0.5, 22 + (this.self.ride ? rideAt(RIDES[this.self.ride.r]!, this.self.ride.t).z : 0))
+      const f = watching ? { silla: worldPt(12.5, 10.3), colores: worldPt(23, 12), tiburon: worldPt(21, 27), pato: worldPt(6, 26.5), bomba: worldPt(64.5, 7.5), pintura: worldPt(52, 8), futbol: worldPt(37, 11.5), bolos: worldPt(29, 101), karts: worldPt(this.self.x + 0.5, this.self.y + 0.5, 10) }[kind] : this.room === "cine" && this.scene.seatDir(Math.round(this.self.x), Math.round(this.self.y)) && !this.self.moving ? worldPt(8, 61, 18) : worldPt(this.self.x + 0.5, this.self.y + 0.5, 22 + (this.self.ride ? rideAt(RIDES[this.self.ride.r]!, this.self.ride.t).z : 0))
       const gx = w / 2 - f.x * scale, gy = h * 0.45 - f.y * scale
       const e = this.cam.set ? Math.min(1, dt * (watching && kind === "karts" ? 10 : this.self.ride ? 8 : 5)) : 1
       this.cam.x += (gx - this.cam.x) * e; this.cam.y += (gy - this.cam.y) * e
@@ -1133,6 +1171,7 @@ export class HotelWorld {
     ctx.imageSmoothingEnabled = false
     ctx.setTransform(k, 0, 0, k, ox * dpr, oy * dpr)
 
+    this.ctx = ctx
     const list: Drawn[] = []
     const frame = this.reducedMotion ? 0 : Math.floor(now / 480)
     // solo se pinta lo que cabe en la pantalla
@@ -1173,6 +1212,8 @@ export class HotelWorld {
     // jugando a Colores, los toboganes se aclaran para no tapar el suelo
     const faded = watching && kind === "colores"
     for (const r of RIDES) if (this.inRoom(r.ladder.x, r.ladder.y)) r.cells.forEach((c, i) => put(slideSprite(r, i), c.x, c.y, c.x + c.y + 0.1, faded ? 0.3 : 1))
+    if (this.room === "bolera") this.lanes(now, list)
+    if (this.room === "calle") list.push({ depth: -970, draw: () => paintTren(ctx, worldPt(this.scene.def.rect.x, this.scene.def.rect.y), this.reducedMotion ? TREN.dura * 0.6 : Date.now()) })
     if (this.room === "feria") this.park(ctx, put, seen, list, false)
     if (this.room === "playa") this.beach(ctx, now, list)
     list.push({ depth: -950, draw: () => { if (this.room === "azotea" || this.room === "playa") this.water(ctx, now); this.floorGame(ctx, now); if (this.room === "estadio") this.screen(ctx, now); if (this.room === "cine") this.cinema(ctx); this.marks(ctx, now) } })
@@ -1188,7 +1229,7 @@ export class HotelWorld {
       ctx.fillStyle = "#17131c"; for (const o of [0, 2.1, 4.2]) ctx.fillRect(ball.x + Math.cos(a + o) * 2.4 - 0.75, ball.y - 5 - hop + Math.sin(a + o) * 2.4 - 0.75, 1.5, 1.5)
     } })
     }
-    for (const p of this.people.values()) if (p.placed) list.push({ depth: p.x + p.y + (p.ride ? 1.2 : p.trip && !["puerta", "senal", "ascensor"].includes(p.trip.way) ? 0.9 : 0.55), draw: () => this.drawPerson(ctx, p, now) })
+    for (const p of this.people.values()) if (p.placed) list.push({ depth: p.x + p.y + (p.ride ? 1.2 : p.trip && !["puerta", "senal", "ascensor", "metro"].includes(p.trip.way) ? 0.9 : 0.55), draw: () => this.drawPerson(ctx, p, now) })
     for (const p of this.people.values()) if (p.kart) { const at = kartAt(p.kart.p, Math.max(0, this.game.seats.findIndex((s) => s.id === p.id))); put(kartSprite(Math.atan2(at.ty, at.tx) + (p.kart.spin > 0 ? p.kart.spin * 9.7 : 0), SEAT_COLORS[Math.max(0, this.game.seats.findIndex((s) => s.id === p.id))]!), p.x - 0.5, p.y - 0.5, p.x + p.y + 0.5) }
     if (this.marker && now - this.marker.born < 900) {
       const m = worldPt(this.marker.x + 0.5, this.marker.y + 0.5)
@@ -1235,6 +1276,19 @@ export class HotelWorld {
     ctx.globalAlpha = 1
   }
 
+  /** Los bolos y las bolas de las ocho pistas, a su tamaño en la sala. */
+  private lanes(now: number, list: Drawn[]) {
+    this.pistas.forEach((q, l) => {
+      const x0 = carril(l) + PISTA.ancho / 2, r = q.rueda, ms = r ? now - r.born : 0, golpe = ms - RODAR
+      // fuera de partida, la máquina los vuelve a poner sola
+      if (!running(this.game) && q.en !== TODOS && now - q.desde > 3_500) { q.en = TODOS; q.rueda = null }
+      const foto = r && golpe >= 0 ? r.fotos[Math.min(r.fotos.length - 1, Math.floor((golpe / CAER) * r.fotos.length))]! : null
+      const bolos = foto?.bolos ?? DE_PIE(r && golpe < 0 ? r.antes : q.en, SITIOS)
+      for (const b of bolos) if (b && !(b.cae && golpe > CAER + 500)) { const y = PISTA.bolos - b.y, at = worldPt(x0 + b.x, y); list.push({ depth: x0 + y, draw: () => bolito(this.ctx!, at, b.cae ? (b.cae.x >= 0 ? 1 : -1) : 0) }) }
+      if (r && golpe < 450) { const k = Math.min(1, ms / RODAR), y = golpe < 0 ? PISTA.foul + (PISTA.bolos + 0.36 - PISTA.foul) * k : PISTA.bolos - (foto?.bola.y ?? 0), x = golpe < 0 ? ancho(r.t, k) : foto?.bola.x ?? 0; if (y > PISTA.y) { const at = worldPt(x0 + x, y); list.push({ depth: x0 + y + 0.01, draw: () => { const c = this.ctx!; c.fillStyle = "#0006"; c.fillRect(at.x - 4, at.y - 1, 8, 2); c.fillStyle = "#17131c"; c.beginPath(); c.arc(at.x, at.y - 4, 4.6, 0, 7); c.fill(); c.fillStyle = SEAT_COLORS[l]!; c.beginPath(); c.arc(at.x, at.y - 4, 3.7, 0, 7); c.fill(); c.fillStyle = "#ffffffaa"; c.fillRect(at.x - 2, at.y - 6, 1.5, 1.5) } }) } }
+    })
+  }
+  private ctx: CanvasRenderingContext2D | null = null
   /** Lo que se está decorando y dónde cabría. */
   private marks(ctx: CanvasRenderingContext2D, now: number) {
     const m = this.edit, { rect } = this.scene.def
@@ -1482,7 +1536,7 @@ export class HotelWorld {
   private drawTrip(ctx: CanvasRenderingContext2D, p: Person, trip: NonNullable<Person["trip"]>, sprite: HTMLCanvasElement, at: XY) {
     const k = Math.min(1, trip.t / TRIP[trip.way][trip.out ? 0 : 1]), out = trip.out ? k : 1 - k
     let dx = trip.d.x, dy = trip.d.y, z = 0, alpha = 1, show = 1
-    if (["puerta", "senal", "ascensor", "tubo"].includes(trip.way)) { dx *= out * 0.8; dy *= out * 0.8; alpha = Math.min(1, (1 - out) * 1.8); if (trip.way === "tubo") z = out * 18 }
+    if (["puerta", "senal", "ascensor", "tubo", "metro"].includes(trip.way)) { dx *= out * 0.8; dy *= out * 0.8; alpha = Math.min(1, (1 - out) * 1.8); if (trip.way === "tubo") z = out * 18 }
     else if (trip.out) { const step = Math.min(1, k * 2.6), sink = Math.max(0, (k - 0.4) / 0.6); dx *= step; dy *= step; show = 1 - sink }
     else { dx = trip.way === "agua" ? -out * 3 : 0; dy = trip.way === "agua" ? -out * 3 : 0; z = trip.way === "agua" ? out * 110 + Math.sin(k * Math.PI) * 50 : trip.way === "barra" ? out * 120 : out * out * 170 }
     const q = worldPt(p.x + 0.5 + dx, p.y + 0.5 + dy)
@@ -1558,6 +1612,9 @@ export class HotelWorld {
       case "estadio": glow(36, 2, 0, 90, "#ff7ab8", 0.3); break
       case "feria": glow(TIOVIVO.x + 0.5, TIOVIVO.y + 0.5, 30, 80, "#ffd27a", 0.28); break
       case "playa": glow(FIRE.x + 0.5, FIRE.y + 0.5, 6, 80 + (t ? Math.sin(t / 130) * 5 : 0), "#ff9a3c", 0.45); break
+      case "discos": glow(64, 80, 0, 110, "#ffd27a", 0.2); break
+      case "bolera": glow(31, 95, 10, 150, "#ff9ad0", 0.26); glow(35, 106, 0, 110, "#b18cff", 0.18); break
+      case "nave": for (let i = 0; i < 4; i++) glow(5 + i * 3, 100 + (t ? Math.sin(t / 700 + i * 1.7) * 2.6 : 0), 0, 46, PARTY[(i + Math.floor(t / 984)) % PARTY.length]!, 0.42); break
       case "vestibulo": glow(27.5, 66.5, 0, 90, "#ffd27a", 0.24); break
       case "cafeteria": glow(48, 62, 0, 90, "#ffd27a", 0.22); break
       case "tienda": glow(66, 61, 0, 70, "#ff9acb", 0.25); break
@@ -1580,11 +1637,11 @@ export class HotelWorld {
     // a dónde lleva cada conexión
     if (!watchingNow(this)) for (const q of this.scene.portals) {
       const c = this.scene.def.rect, a = q.wall?.along ?? 0
-      const p = q.wall ? (q.wall.side === "right" ? screen(c.x + a + 0.5, c.y, 63) : screen(c.x, c.y + a + 0.5, 63)) : screen(q.item!.x + 0.5, q.item!.y + 0.5, { senal: 54, barra: 84, tubo: 62, trampilla: 36, puerta: 62, ascensor: 62 }[q.way])
+      const p = q.wall ? (q.wall.side === "right" ? screen(c.x + a + 0.5, c.y, 63) : screen(c.x, c.y + a + 0.5, 63)) : screen(q.item!.x + 0.5, q.item!.y + 0.5, { senal: 54, metro: 74, barra: 84, tubo: 62, trampilla: 36, puerta: 62, ascensor: 62 }[q.way])
       ctx.font = "800 11px system-ui, sans-serif"
       const tw = ctx.measureText(q.name).width + 12
       ctx.fillStyle = "#17131c"; ctx.beginPath(); ctx.roundRect(p.x - tw / 2, p.y - 9, tw, 18, 6); ctx.fill()
-      ctx.fillStyle = q.way === "ascensor" ? "#d9ff6b" : ["barra", "tubo", "trampilla"].includes(q.way) ? "#ffb35c" : "#fffdf5"; ctx.fillText(q.name, p.x, p.y + 0.5)
+      ctx.fillStyle = q.way === "metro" ? "#ff8a8a" : q.way === "ascensor" ? "#d9ff6b" : ["barra", "tubo", "trampilla"].includes(q.way) ? "#ffb35c" : "#fffdf5"; ctx.fillText(q.name, p.x, p.y + 0.5)
     }
     // qué pide cada mesa y cuánto aguanta
     for (const c of this.clients) {
@@ -1665,6 +1722,12 @@ export class HotelWorld {
 
 }
 
+/** Un bolo a tamaño de sala: de pie, o tumbado hacia un lado. */
+function bolito(c: CanvasRenderingContext2D, p: XY, cae: number) {
+  c.save(); c.translate(p.x, p.y); if (cae) c.rotate(cae * 1.4)
+  c.fillStyle = "#17131c"; c.beginPath(); c.ellipse(0, -4, 3.1, 4.8, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(0, -10.4, 2.2, 2.6, 0, 0, 7); c.fill()
+  c.fillStyle = "#fffdf5"; c.beginPath(); c.ellipse(0, -4, 2.3, 4, 0, 0, 7); c.fill(); c.fillRect(-1, -9, 2, 4); c.beginPath(); c.ellipse(0, -10.4, 1.5, 1.9, 0, 0, 7); c.fill(); c.fillStyle = "#e3123d"; c.fillRect(-1.3, -8.2, 2.6, 1.3); c.restore()
+}
 const watchingNow = (w: HotelWorld) => running(w.game) && w.game.seats.some((s) => s.id === w.self.id)
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, first: number): string[] {
   const out: string[] = []

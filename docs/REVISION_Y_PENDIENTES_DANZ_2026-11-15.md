@@ -1829,6 +1829,13 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Probado**: unitarias, compilación y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio con Realtime simulado.
 - **Pendiente**: lo mismo que HD04, más que el usuario apruebe frases y decoración.
 
+### HD06 — HOTEL DANZ sale a la calle: el barrio, 27/12/2026
+
+- **Pedido**: «¿Lo de que puedas ir a otros sitios y demás lo has planteado?». El propietario eligió en tarjeta (19:15) «Sí, calle con sitios nuevos».
+- **Implementado**: calle a la que se sale por la puerta del vestíbulo, metro con cinco paradas y viaje dentro del vagón, tienda de discos, bolera, nave y mercadillo; bolos para ocho personas a la vez con física propia; un trabajo en cada sitio, dibujado de cerca (dependiente, mecánico, luces y regateo); objetos nuevos que hacen algo; cuatro desafíos.
+- **Probado**: unitarias, compilación y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio con Realtime simulado.
+- **Pendiente**: lo mismo que HD05. Sin probar en móvil físico, con Realtime real ni el sonido de oído. Nombres de sitios y frases sin aprobar.
+
 ## Arreglos de juegos, retos de hoy y prueba de LA MALETA (27/12/2026, rama `claude/project-thread-rapzh9`, sin fusionar)
 
 El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».

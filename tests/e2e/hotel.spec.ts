@@ -119,7 +119,7 @@ test('La Silla is shared, a tap takes a chair and the game survives its host lea
     const free = w.game.chairs.filter((c: number) => !w.game.seats.some((s: any) => s.chair === c))
     const [x, y] = free.map((c: number) => tiles[c]).sort((a: number[], b: number[]) => Math.hypot(a[0]! - me.x, a[1]! - me.y) - Math.hypot(b[0]! - me.x, b[1]! - me.y))[0]
     const scale = w.cam.k / Math.min(3, devicePixelRatio)
-    return { x: w.cam.x + (90 * 16 + 24 + (x - y) * 16) * scale, y: w.cam.y + (84 + 24 + (x + y + 1) * 8) * scale }
+    return { x: w.cam.x + (112 * 16 + 24 + (x - y) * 16) * scale, y: w.cam.y + (84 + 24 + (x + y + 1) * 8) * scale }
   })
   await beto.page.mouse.click(spot.x, spot.y)
   await expect.poll(async () => { const s = await state(ana.page); return s.silla.seats[0]!.chair !== null || s.silla.phase }, { timeout: 5_000 }).toBe(true)
@@ -155,6 +155,8 @@ test('without a connection the hotel still opens, bots are announced and leaving
   await expect(solo.page.locator('.hd-room')).toHaveAttribute('data-phase', 'lobby')
   await solo.page.goBack()
   await expect(solo.page.locator('.hd-room')).toHaveAttribute('data-phase', 'idle')
+  // The next step is armed in the following task; no finger is faster, but this test can be.
+  await expect.poll(() => solo.page.evaluate(() => history.state?.danzStep)).toBeTruthy()
   await solo.page.goBack()
   await solo.page.getByRole('button', { name: 'ENTRAR AL HOTEL' }).click()
   await arrived(solo.page, 'vestibulo')
@@ -348,7 +350,7 @@ test('your own room: buy, place, move and store things, then open the door to a 
   await ana.page.getByRole('button', { name: /Sofá de tres/ }).click()
   // A real tap on the floor puts it there.
   const tap = async (x: number, y: number) => {
-    const at = await ana.page.evaluate(([x, y]) => { const w = (window as any).__hotel, r = w.scene.def.rect, s = w.cam.k / Math.min(3, devicePixelRatio), u = r.x + x!, v = r.y + y!; return { x: w.cam.x + (90 * 16 + 24 + (u - v) * 16) * s, y: w.cam.y + (84 + 24 + (u + v + 1) * 8) * s } }, [x, y])
+    const at = await ana.page.evaluate(([x, y]) => { const w = (window as any).__hotel, r = w.scene.def.rect, s = w.cam.k / Math.min(3, devicePixelRatio), u = r.x + x!, v = r.y + y!; return { x: w.cam.x + (112 * 16 + 24 + (u - v) * 16) * s, y: w.cam.y + (84 + 24 + (u + v + 1) * 8) * s } }, [x, y])
     await ana.page.waitForTimeout(220)
     await ana.page.mouse.click(at.x, at.y)
   }
@@ -456,4 +458,50 @@ test('objects do something for everyone, keep their state for latecomers and you
   await expect(ana.page.getByRole('button', { name: 'Mi cuarto' })).toHaveCount(0)
   expect([...ana.errors, ...beto.errors, ...cova.errors]).toEqual([])
   await ana.context.close(); await beto.context.close(); await cova.context.close()
+})
+
+test('the neighbourhood: out to the street, by metro to a job done by hand', async ({ browser }, info) => {
+  test.setTimeout(75_000)
+  const { page, context, errors } = await enter(browser, info, null, 'Ana')
+  await portal(page, 'La Calle'); await arrived(page, 'calle')
+  // Still stepping out of the door: walk once both feet are on the pavement.
+  await expect.poll(() => page.evaluate(() => (window as any).__hotel.self.trip)).toBeNull()
+  await portal(page, 'Metro')
+  await page.locator('.hd-metro [data-room=discos]').click({ timeout: 15_000 })
+  await arrived(page, 'discos')
+  await page.locator('.hd-play').click()
+  await page.getByRole('button', { name: 'Empezar', exact: true }).click()
+  const job = page.locator('.hd-cerca')
+  await expect(job.locator('.hd-mejor')).toHaveText('0 hechos')
+  // Tap sleeves on the drawing itself until the customer gets theirs.
+  const box = (await job.locator('canvas').boundingBox())!
+  await expect(async () => {
+    for (const y of [100, 157]) for (const x of [36, 99, 162]) { await page.mouse.click(box.x + box.width * x / 200, box.y + box.height * (y + 12) / 202); await page.waitForTimeout(420) }
+    expect(await job.locator('.hd-mejor').textContent()).not.toBe('0 hechos')
+  }).toPass({ timeout: 20_000 })
+  const before = Number((await page.locator('.hd-purse').textContent())!.trim())
+  await job.getByRole('button', { name: 'Dejarlo' }).click()
+  await expect.poll(async () => Number((await page.locator('.hd-purse').textContent())!.trim())).toBeGreaterThan(before)
+  await expect(page.locator('.hd-room')).toHaveAttribute('data-cerca', 'false')
+  expect(errors).toEqual([])
+  await context.close()
+})
+
+test('bowling: both throw at once, each on their lane, and the score is the same on both screens', async ({ browser }, info) => {
+  test.setTimeout(100_000)
+  const { ana, beto } = await pair(browser, info, 'bolera')
+  await together(ana.page, beto.page, 'bolos')
+  const lane = (p: Page) => p.locator('.hd-cerca canvas[data-kind=bolos]')
+  for (const p of [ana.page, beto.page]) await expect(lane(p)).toBeVisible({ timeout: 12_000 })
+  const flick = async (p: Page) => { const b = (await lane(p).boundingBox())!, at = (x: number, y: number) => [b.x + b.width * x, b.y + b.height * y] as const; await p.mouse.move(...at(.5, .85)); await p.mouse.down(); await p.mouse.move(...at(.5, .6), { steps: 3 }); await p.mouse.move(...at(.52, .45), { steps: 3 }); await p.mouse.up() }
+  await Promise.all([flick(ana.page), flick(beto.page)])
+  const points = (p: Page) => p.evaluate(() => (window as any).__hotel.game.chairs as number[])
+  await expect.poll(async () => (await points(ana.page)).every(n => n > 0), { timeout: 8_000 }).toBe(true)
+  await expect.poll(async () => JSON.stringify(await points(beto.page)) === JSON.stringify(await points(ana.page))).toBe(true)
+  // Whoever leaves mid-game hands the crown to the one who stays.
+  await ana.context.close()
+  await expect(beto.page.locator('.hd-room')).toHaveAttribute('data-phase', 'win', { timeout: 20_000 })
+  await expect(beto.page.locator('.hd-room')).toHaveAttribute('data-cerca', 'false', { timeout: 5_000 })
+  expect([...ana.errors, ...beto.errors]).toEqual([])
+  await beto.context.close()
 })

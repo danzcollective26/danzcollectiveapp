@@ -118,7 +118,7 @@ function Hotel({ saved, store, onExit, onAccount }: { saved: Saved; store: (s: S
     const s = shiftRef.current
     if (!s) return
     put(null)
-    if (s.pay) event({ e: "job", pay: s.pay })
+    if (s.pay) event({ e: "job", pay: s.pay, job: s.job })
     toast(s.pay ? "Turno terminado" : "Turno sin paga: no has llegado a tiempo")
   }, [event, put, toast])
   const working = shift !== null
