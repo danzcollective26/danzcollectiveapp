@@ -1,0 +1,2 @@
+three-r128.min.js: Three.js, licencia MIT, https://threejs.org
+Titan One y Nunito: SIL Open Font License, ver OFL-titan-one.txt y OFL-nunito.txt

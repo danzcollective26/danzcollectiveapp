@@ -1848,3 +1848,16 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Corregido:** en esta rama, sin publicar, DANZ Idle Studio no abría desde el cambio del objetivo; ahora hay una prueba que lo abre.
 - **Sin tocar:** portadas, reglas, récords, controles y direcciones de cada juego. Los juegos de otras ramas (LA MALETA, OPERACIÓN BAFLE, EL LOCAL, HOTEL DANZ) lo aplican en su PR.
 - **Límite:** el atrás se ha probado con el historial del navegador, no con un teléfono Android real. En Idle Studio el atrás funciona como antes.
+
+## Letra pequeña (LP01) — juego nuevo (27/12/2026)
+
+- **Petición:** «Este juego va en danzapp», sobre el juego estilo Monopoly hecho como página suelta. Montarlo en una rama de prueba lo decidió Claude; no se ha fusionado.
+- **Antes:** ARCADANZ no tenía este juego.
+- **Implementado:** entrada en la biblioteca y en `/test`; partida contra la máquina, de 2 a 4 pasándose un móvil y de 2 a 4 cada uno en el suyo. En CON AMIGOS se crea una sala con un código de cuatro letras y un botón INVITAR que manda el enlace (`&sala=ABCD`). El atrás del móvil va por pasos: panel, pausa, menú, biblioteca.
+- **Cómo funciona el directo:** Supabase Realtime Broadcast (`liveRoom.ts`). Los mensajes pasan de un móvil a otro y no se guardan: **sin tablas, migraciones, RLS ni datos de cuentas**. Viajan el apodo escrito, el personaje, las decisiones y las bromas de quien crea la sala. Quien tenga el código puede entrar. Todo lo recibido se limpia y se valida. Si alguien se cae, otro móvil decide por él a los 15 segundos y puede volver con el mismo código.
+- **Consumo:** es por turnos. Cada móvil repite su estado cada 4 segundos y al decidir; una sala de cuatro ronda los 4-6 mensajes por segundo de los 100 del plan gratuito, contando envíos y entregas (estimado).
+- **Guardado:** solo en el navegador (`letra4.*`), sin DANZPOINTS ni clasificación.
+- **Pruebas:** build, `npm test` (728) y Playwright `letra` y `arcade-library` en móvil (10). Partidas automáticas completas de 2, 3 y 4 móviles con una conexión simulada, incluidas una caída y una vuelta: todos acaban con el mismo resultado.
+- **Sin probar:** la conexión real de Supabase, teléfonos físicos, FPS y sonido reales, y perfiles de tableta y ordenador. No se guarda para jugar sin conexión. Con movimiento reducido solo se acortan las animaciones de los paneles, no las del pueblo.
+- **Pendiente del propietario:** probarlo con dos móviles; aprobar la portada (`portada-v1.webp`, hecha con el propio juego); decidir si salen los del colectivo y si los menús toman la estética de la app, como en Merendola Blindada.
+- **Revertir:** quitar la entrada `letra` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx` y borrar las dos carpetas. No afecta a otros juegos ni a datos.

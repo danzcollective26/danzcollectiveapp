@@ -1,0 +1,36 @@
+import { useEffect, useRef } from 'react'
+import { useOptionalAuth } from '../../auth/AuthProvider'
+import { useBackStep } from '../backStep'
+import { liveRooms, type OpenLiveRoom } from './liveRoom'
+import './letra.css'
+
+type GameWindow = Window & { letra?: { conecta: (open: OpenLiveRoom | null, exit: () => void, link: string, room: string) => void; atras: () => boolean } }
+
+/**
+ * LETRA PEQUEÑA · shops, lies and cheating in 3D. The whole game lives in /arcade/letra-pequena and opens inside
+ * a same-origin frame: this lends it the live rooms, the way out and the phone's Back button.
+ * Progress stays in this browser and it gives no DANZPOINTS.
+ */
+export default function LetraGame({ onBack }: { onBack: () => void }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const client = useOptionalAuth()?.client ?? null
+  const back = useRef(onBack)
+  back.current = onBack
+  // The invitation link carries the room code. It is read once: leaving the room must not open it again.
+  const invited = useRef(new URLSearchParams(window.location.search).get('sala') ?? '')
+  const game = () => (frame.current?.contentWindow as GameWindow | null | undefined)?.letra
+  const connect = () => {
+    game()?.conecta(client ? liveRooms(client) : null, () => back.current(), `${window.location.origin}/?seccion=arcade&juego=letra-pequena`, invited.current)
+    invited.current = ''
+    frame.current?.contentWindow?.focus()
+  }
+  useBackStep(true, () => { if (!game()?.atras()) back.current() })
+  useEffect(() => {
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = overflow }
+  }, [])
+  return <div className="letra-game">
+    <iframe ref={frame} src="/arcade/letra-pequena/index.html" title="Letra pequeña" allow="fullscreen; clipboard-write; web-share; autoplay" onLoad={connect} />
+  </div>
+}

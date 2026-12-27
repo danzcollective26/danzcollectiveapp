@@ -383,3 +383,7 @@ Desde el 27/12 (BU02, pendiente de aprobar) tiene modo CARRERA: 12 niveles que s
 ## Groove — VINYL CUT en 3D (G34), 24/12
 
 Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escena, audio y pantalla). El anterior queda como ARCADE RETRO. Pendiente de aprobar en móvil real.
+
+## Letra pequeña (LP01) — tiendas, trolas y trampas en 3D, 27/12
+
+Nació como página suelta y el propietario pidió llevarlo a la app. En rama, **pendiente de aprobar en móvil real**. El juego entero está en `public/arcade/letra-pequena/` (three.js r128 propio, sin compilar, en un marco del mismo origen) y `src/arcade/letra/` le presta la conexión, la salida y el atrás. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=letra-pequena`. De una a cuatro personas: contra la máquina, pasándose un móvil o en directo con código de sala. Detalle, pruebas y pendientes en el registro (LP01).
