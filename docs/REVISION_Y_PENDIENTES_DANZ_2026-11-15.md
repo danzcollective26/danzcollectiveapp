@@ -1794,3 +1794,10 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Probado**: reglas y mensajes (`tests/hotel.test.ts`) y dos navegadores en la misma sala con un servidor Realtime simulado (`tests/e2e/hotel.spec.ts`).
 - **Sin probar**: Supabase Realtime real, móvil físico, fluidez y sonido de oído.
 - **Siguiente**: que el propietario entre con otra persona desde dos móviles y decida nombre, portada y si entra en la biblioteca. Antes de publicarlo, decidir la moderación del chat (hoy: silenciar en tu pantalla y filtro de enlaces, correos y teléfonos).
+
+### HD02 — HOTEL DANZ más grande y con más juegos, 27/12/2026
+
+- **Petición del propietario**: sala mucho más grande, toboganes, piscinas, más juegos al estilo de La Silla y una recreativa para un juego de acción que se diseña en otro hilo.
+- **Implementado**: 46 × 36 baldosas (antes 18 × 16), piscina, dos toboganes, trampolín, camas elásticas, fútbol, escenario y terraza; Colores, Tiburones y El Pato; cinco recreativas con juegos de la app.
+- **Probado**: `tests/hotel.test.ts` y `tests/e2e/hotel.spec.ts` (dos navegadores con Realtime simulado).
+- **Pendiente**: conectar el juego de acción a su máquina cuando exista; probar con Supabase real, móvil físico y sonido; aprobación del propietario.
