@@ -117,7 +117,7 @@ export function step(g: Local, input: Input, dt: number): Event[] {
   // People arrive while there is room in the queue.
   const queue = g.clients.filter(c => c.state === 'queue'), open = g.rooms.flatMap((r, i) => i >= FIRST && r.level ? [i] : [])
   g.arrival -= dt
-  if (g.arrival <= 0 && queue.length < QUEUE) { g.arrival = arrivalTime(g) * (0.75 + roll(g) * 0.5); g.clients.push({ id: g.nextId++, look: Math.floor(roll(g) * LOOKS), vip: false, state: 'queue', place: 0, slot: -1, ...DOOR, x: DOOR.x + (roll(g) - 0.5) * 0.6, ry: Math.PI, walking: true, path: [], patience: 1, progress: 0, paid: false, mood: 'ok' }) }
+  if (g.arrival <= 0 && queue.length < QUEUE) { g.arrival = arrivalTime(g) * (0.75 + roll(g) * 0.5); g.clients.push({ id: g.nextId++, look: g.nextId * 3 % LOOKS, vip: false, state: 'queue', place: 0, slot: -1, ...DOOR, x: DOOR.x + (roll(g) - 0.5) * 0.6, ry: Math.PI, walking: true, path: [], patience: 1, progress: 0, paid: false, mood: 'ok' }) }
   const free = (i: number) => { for (let s = 0; s < slotsAt(g.rooms[i].level); s++) if (!g.clients.some(c => c.place === i && c.slot === s && (c.state === 'go' || c.state === 'wait'))) return s; return -1 }
   const send = (c: Client, i: number, slot: number) => { c.state = 'go'; c.place = i; c.slot = slot; c.patience = 1; c.path = route(c, inside(i, ...SLOTS[slot] as [number, number])) }
   // Now and then somebody important, who only trusts the player.
