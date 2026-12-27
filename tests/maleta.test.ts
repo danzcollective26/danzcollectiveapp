@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { aim, CASE, createGame, daySeed, drop, landing, NO_RECORDS, parseRecords, PIECES, queueAt, radius, record, shake, SHAKE_NEED, step, takeEvents, TOP, type Game, type Level } from '../src/arcade/maleta/engine.ts'
+
+const run = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 120 && g.phase === 'playing'; i++) step(g) }
+const put = (g: Game, level: Level, x: number, y = PIECES[level].r) => { g.pieces.push({ id: g.ids++, kind: 'plain', level, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 1, over: 0, squash: 0, from: PIECES[level].r }); return g.pieces.at(-1)! }
+/** Plays a whole case dropping at pseudo-random spots. */
+function play(seed: number, watch?: (g: Game) => void) {
+  const g = createGame(seed); let r = seed, wait = 0
+  while (g.phase === 'playing' && g.time < 400) {
+    if (g.cooldown <= 0 && (wait -= 1 / 120) <= 0) { r = Math.imul(r ^ 0x5bd1e995, 0x01000193) >>> 0; aim(g, (r % 1000) / 100); drop(g); wait = 0.6 }
+    step(g); watch?.(g)
+  }
+  return g
+}
+
+test('each piece is bigger and worth more than the one before', () => {
+  assert.equal(PIECES.length, TOP + 1)
+  for (let i = 1; i < PIECES.length; i++) assert.ok(PIECES[i].r > PIECES[i - 1].r && PIECES[i].points > PIECES[i - 1].points)
+  assert.ok(PIECES[TOP].r * 2 < CASE.w * 0.6, 'two Yeppos must fit to be able to meet')
+})
+
+test('two equal pieces fuse into the next one and pay', () => {
+  const g = createGame(1); put(g, 1, 4); put(g, 1, 4 + PIECES[1].r * 2)
+  run(g, 0.5)
+  assert.deepEqual(g.pieces.map(p => p.level), [2])
+  assert.equal(g.score, PIECES[2].points)
+  const merge = takeEvents(g).find(e => e.type === 'merge'); assert.ok(merge?.type === 'merge' && merge.first)
+})
+
+test('different pieces never fuse and quick fusions multiply', () => {
+  const g = createGame(1); put(g, 0, 3); put(g, 2, 4.6); run(g, 1); assert.equal(g.pieces.length, 2)
+  const h = createGame(1); put(h, 0, 2); put(h, 0, 3); put(h, 1, 7); put(h, 1, 7 + PIECES[1].r * 2); run(h, 0.3)
+  assert.equal(h.combo, 2); assert.ok(h.score > PIECES[1].points + PIECES[2].points)
+})
+
+test('two Yeppos leave the case and pay the big prize', () => {
+  const g = createGame(1); put(g, TOP, 2.8); put(g, TOP, 2.8 + PIECES[TOP].r * 1.9); run(g, 0.2)
+  assert.equal(g.pieces.length, 0); assert.ok(g.score >= 500)
+})
+
+test('the same case is the same for everybody', () => {
+  const day = daySeed(new Date(2026, 11, 27)); assert.equal(day, 20261227)
+  const a = play(day), b = play(day)
+  assert.equal(a.score, b.score); assert.equal(a.drops, b.drops)
+  assert.deepEqual(a.pieces.map(p => [p.level, p.x, p.y]), b.pieces.map(p => [p.level, p.x, p.y]))
+  assert.notDeepEqual(Array.from({ length: 30 }, (_, i) => queueAt(day, i)), Array.from({ length: 30 }, (_, i) => queueAt(day + 1, i)))
+})
+
+test('the pile stays inside the case, nothing is fired out and every run ends', () => {
+  for (const seed of [3, 77, 154, 2024, 9001]) {
+    let high = 0
+    const g = play(seed, x => { for (const p of x.pieces) { assert.ok(Number.isFinite(p.x + p.y + p.a)); assert.ok(p.x >= radius(p) - 0.01 && p.x <= CASE.w - radius(p) + 0.01 && p.y >= radius(p) - 0.01); if (p.age > 0.5) high = Math.max(high, p.y) } })
+    assert.equal(g.phase, 'over', `seed ${seed}`)
+    assert.ok(high < CASE.h + 5, `seed ${seed} reached ${high}`)
+    assert.ok(g.drops > 20, `seed ${seed} lasted ${g.drops} drops`)
+  }
+})
+
+test('a piece above the rim warns before it loses, and passing by does not count', () => {
+  const g = createGame(5); aim(g, 5); drop(g); run(g, 0.8); assert.equal(g.danger, 0)
+  const h = createGame(5); for (let i = 0; i < 6; i++) put(h, 4, i % 2 ? 1.8 : 5.3, 1.8 + i * 2.05)
+  const tall = put(h, 3, 3.5, CASE.h + 2); tall.over = 1; step(h); assert.ok(h.danger > 0.4 && h.phase === 'playing')
+})
+
+test('MENEO needs its fusions and moves the pile', () => {
+  const g = createGame(1); put(g, 3, 5); assert.equal(shake(g), false)
+  g.shake = SHAKE_NEED; assert.equal(shake(g), true); assert.equal(g.shake, 0)
+  const x = g.pieces[0].x; run(g, 0.2); assert.ok(Math.abs(g.pieces[0].x - x) > 0.05)
+})
+
+test('the guide lands on what is below', () => {
+  const g = createGame(1); g.current = 0; aim(g, 5); assert.equal(landing(g), PIECES[0].r)
+  put(g, 3, 5); assert.ok(Math.abs(landing(g) - (PIECES[3].r * 2 + PIECES[0].r)) < 1e-9)
+})
+
+test('records keep the day apart and survive broken storage', () => {
+  assert.deepEqual(parseRecords('{oops'), NO_RECORDS); assert.deepEqual(parseRecords('{"best":-4,"level":99}'), { best: 0, level: 6, daily: null })
+  let r = record(NO_RECORDS, { score: 300, best: 4 }, null); assert.equal(r.best, 300); assert.equal(r.daily, null)
+  r = record(r, { score: 900, best: 5 }, 20261227); assert.equal(r.best, 300); assert.deepEqual(r.daily, { day: 20261227, best: 900 })
+  r = record(r, { score: 100, best: 1 }, 20261228); assert.deepEqual(r.daily, { day: 20261228, best: 100 }); assert.equal(r.level, 5)
+})

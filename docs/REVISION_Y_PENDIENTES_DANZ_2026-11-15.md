@@ -1828,6 +1828,28 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Probado**: unitarias, compilación y `tests/e2e/hotel.spec.ts` en móvil, tablet y escritorio con Realtime simulado.
 - **Pendiente**: lo mismo que HD04, más que el usuario apruebe frases y decoración.
 
+## Arreglos de juegos, retos de hoy y prueba de LA MALETA (27/12/2026, rama `claude/project-thread-rapzh9`, sin fusionar)
+
+El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
+
+| ID | Petición | Estado | Siguiente acción |
+|---|---|---|---|
+| SE-MESA | SEIS: mesa en horizontal y un solo ROBAR | En código, probado en navegador | Que el propietario lo pruebe en el móvil |
+| MM-DIF | Mike&Money: MADRID más asequible y PEKÍN cerrado hasta limpiar MADRID | En código, probado con partidas simuladas | Ajustar con partidas reales del propietario |
+| AR-HOY | Arcade: «Retos de hoy» con los 6 juegos que ya tenían reto diario; sustituye al «Reto de Yeppo» | En código, probado en navegador | Aprobación visual del propietario |
+| AR-PESO | Arcade: portadas en miniatura (la destacada pasa de 160 a 71 KB) | En código | Medir en móvil real tras publicar |
+| LM01 | LA MALETA: prueba jugable en 3D, solo enlazada desde `/test` | En código, fuera de la biblioteca | Que el propietario la pruebe y decida |
+
+- MADRID: vida enemiga ×1,1, daño a Mike ×0,65 y jefe con 1.500 de vida (antes 2.100). El mismo jugador simulado pasa de 3 victorias en 20 partidas a 8 en 14. PEKÍN: daño ×0,85, 1 victoria en 10.
+- Los retos leen lo que cada juego ya guarda en este navegador; no hay tablas nuevas ni DANZPOINTS.
+- LA MALETA: siete piezas (chapa, single, LP, bombo, altavoz, bola, Yeppo). Dos iguales se unen; dos Yeppos se van con 500 puntos. MENEO sacude la maleta cada 12 uniones. Maleta de hoy con las mismas piezas para todos. Récord local, sin DANZPOINTS. Sonido sintetizado, sin grabaciones. La portada es una captura del propio juego, **provisional**.
+- Rediseño gráfico de LA MALETA (27/12, pedido por el propietario: «Me gusta el juego pero métele un rediseño a nivel gráfico»). Dirección «cartel con volumen»: piezas como pegatinas troqueladas con volumen, maleta de vuelo real, pared de carteles rotos, tintas del cartel de SEIS. Las reglas no cambian. Revisado dos veces por tres revisores (arte, 3D y sensación de juego). Portada pedida por el propietario el 27/12 «estilo las de los demás con Roncero de protagonista»: `portada-roncero-v1.webp` (cartel 2:3) y `portada-roncero-movil-v1.webp` (menú del juego). Roncero parte de su dibujo aprobado de TEKNO K.O., con toque hippie; pendiente de su visto bueno. Falta probarlo en móvil real: fluidez, sonido y tacto.
+- LA GIRA (27/12, elegida por el propietario en tarjeta): modo de 15 bolos con encargo y piezas contadas; si lo cumples, la maleta cierra. Estrellas según las piezas que sobran. Desde el 6 aparecen maleta estrecha, trastos (salen con una unión al lado) y, desde el 11, piezas frágiles. Cada quinto bolo es gordo. Código en `src/arcade/maleta/tour.ts`; progreso solo en el navegador, sin DANZPOINTS. Dificultad ajustada con jugadores simulados, no con personas. Los nombres y frases de los bolos son nuestros, sin aprobar. MALETA LIBRE y la de hoy no cambian.
+- LA MALETA entra en la biblioteca del Arcade (27/12, autorizado por el propietario en tarjeta: «Publicar ya»).
+- Portada con Alpi (27/12, pedida por el propietario): foto de Alpi riéndose con su cámara, enviada por el propietario (descartadas la foto seria y el dibujo; nada encima de la cara). `portada-alpi-v1.webp` sustituye a la de Roncero; en el menú del juego va por capas (`menu-alpi-*`) y Alpi se balancea despacio.
+- No probado: móvil físico, iPhone, sonido real ni fluidez con tarjeta gráfica.
+- Revertir: cerrar el PR; `src/arcade/maleta/` y `public/arcade/maleta/` no los usa nadie más.
+
 ## Sugerencias de la revisión de juegos (27/12/2026)
 
 - **Petición:** «Ejecutemos las sugerencias», sobre el informe de juegos del 24/12.

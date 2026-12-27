@@ -29,9 +29,15 @@ test('MIKE&MONEY opens from the library, plays Madrid with the touch stick and p
   expect(errors).toEqual([])
 })
 
-test('Beijing can be chosen directly in the test build', async ({ page }) => {
+test('Beijing opens once Madrid is clean, and the lobby says so before', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
   await page.goto('/?seccion=arcade&juego=mike-money')
+  const beijing = page.locator('.lobby-modes [data-mode="pekin"]')
+  await beijing.click({ force: true })
+  await expect(page.locator('.lobby-mode')).toContainText('Limpia MADRID y se abre PEKÍN')
+  await expect(beijing).toHaveAttribute('aria-pressed', 'false')
+  await page.evaluate(() => localStorage.setItem('danz-mike-money-v1', JSON.stringify({ beaten: ['madrid'], best: {} })))
+  await page.reload()
   await page.locator('.lobby-modes [data-mode="pekin"]').click()
   await page.getByRole('button', { name: 'JUGAR AHORA' }).click()
   await expect(page.locator('.mike-game')).toHaveAttribute('data-city', 'pekin')
