@@ -30,4 +30,9 @@ function bandaColectivo(ids) {
   const cs = ids.map(DEL), e = { n: 'El Colectivo', l: 'Doce colegas y un local que recuperar.', c1: 11, c2: 9, d: 'rayo', p: 0, cs: -1, pt: 'DANZ', j: cs.map(c => c.j) }, b = montar(e, 'colectivo', 'Colectivo');
   b.jugadores.forEach((j, i) => { j.m = cs[i].m; j.frase = () => uno(cs[i].frases); }); return b;
 }
+// Lo mismo, mezclando el equipo propio (m0 a m3) con quien se le haya unido.
+function bandaHistoria(ids, e) {
+  const b = montar({ ...e, j: ids.map(x => DEL(x) ? DEL(x).j : e.j[x[1]]) }, 'mio');
+  b.jugadores.forEach((j, i) => { const c = DEL(ids[i]); if (c) { j.m = c.m; j.frase = () => uno(c.frases); } }); return b;
+}
 if (typeof module !== 'undefined') module.exports = { COLECTIVO };

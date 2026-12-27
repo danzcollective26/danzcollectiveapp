@@ -1856,3 +1856,9 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Liga:** cada cruce tiene ida y vuelta contra el equipo del otro movido por la máquina (3 puntos cada una) y un directo entre los dos (6 puntos). Fecha acordada, un aplazamiento por cabeza, 3-0 a quien no se presente. Se entra con apodo y PIN, sin correo ni nombre real. Quien administra (código de verificación) acepta equipos, empieza la liga y decide los resultados que no coincidan.
 - **Datos:** esquema `cano`, aparte, sin tocar ninguna tabla existente. Migración `20261227190000_rey_del_cano_liga.sql`; la vuelta atrás está al final del archivo. Todo pasa por funciones `cano_*`; las tablas no se leen desde fuera.
 - **Pruebas:** reglas en PostgreSQL local, partido en directo entre dos páginas con retraso, mensajes perdidos y recargas, y apertura, liga y atrás en la app. **Falta:** móviles físicos, dos teléfonos en redes distintas y aprobación de la portada (hecha con el propio juego).
+
+### Rey del Caño: historia en viñetas (27/12/2026)
+
+- Pedido: una historia chula que acompañe los partidos, con el avatar de cada chaval como capitán y su equipo como protagonista.
+- Hecho: 15 partidos en 5 capítulos contados con viñetas de tebeo antes y después de cada uno. El malo es Don Palco. El capitán elige entre dos respuestas y cada una cambia algo del partido. Los 12 ayudan y se unen.
+- Comprobado en ordenador, en vertical y apaisado, con simulación del equilibrio. Falta probarlo en un móvil real.
