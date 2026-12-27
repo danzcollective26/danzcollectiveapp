@@ -309,3 +309,30 @@ test('AFTER HOURS: a saved night goes on with everything standing, gets harder a
   assert.ok(hpFor('segurata', 15) > hpFor('segurata', 10)); assert.ok(waveQueue(40).length < 220, 'the crowd stays drawable')
   assert.equal(createDrop().after, undefined, 'a new night starts clean')
 })
+
+test('aiming: a cannon shoots who it is told to, and the laser burns everybody in line once', async () => {
+  const { aimDefense, defenseStats, BEAM } = await import('../src/arcade/drop/engine.ts')
+  const crowd = [[1, 40, 30], [2, 90, 100], [3, 120, 50]].map(([id, distance, hp]) => ({ id, type: 'waterparty' as const, distance, hp, maxHp: 100, slowUntil: 0, stunUntil: 0 }))
+  const night = (type: 'altavoz' | 'laser'): DropState => ({ ...startDrop(createDrop()), phase: 'wave', wave: 1, queue: [{ type: 'hippies', at: 1e9 }], enemies: crowd, defenses: [{ pad: 0, type, level: 1, cooldown: 0, shotAt: 0, target: null }] })
+  const s = night('altavoz')
+  assert.equal(stepDrop(s, 10).defenses[0].target, 3); assert.equal(stepDrop(aimDefense(s, 0, 'ultimo'), 10).defenses[0].target, 1); assert.equal(stepDrop(aimDefense(s, 0, 'duro'), 10).defenses[0].target, 2)
+  assert.equal(aimDefense(s, 5, 'duro'), s, 'nothing standing there'); assert.equal(aimDefense(s, 0, 'primero'), s)
+  // Two people on the same radius from the pad, one behind the other, and one well off the line.
+  const pad = PADS[0], spot = (d: number) => pointAt(d), line = night('laser'), near = { ...crowd[0], id: 7, distance: 118 }, behind = { ...crowd[0], id: 8, distance: 112 }, away = { ...crowd[0], id: 9, distance: 20 }
+  const off = (d: number) => { const a = spot(118), p = spot(d), l = Math.hypot(a.x - pad.x, a.y - pad.y); return Math.abs((p.x - pad.x) * (a.y - pad.y) / l - (p.y - pad.y) * (a.x - pad.x) / l) }
+  assert.ok(off(112) < BEAM && off(20) > BEAM)
+  const after = stepDrop({ ...line, enemies: [near, behind, away] }, 1).enemies, hit = defenseStats({ type: 'laser', level: 1 }).damage
+  assert.ok(Math.abs(after[0].hp - (30 - hit)) < 1e-9); assert.ok(Math.abs(after[1].hp - (30 - hit)) < 1e-9); assert.equal(after[2].hp, 30)
+})
+
+test('the ticket booth pays for knock-downs in its zone, never for the stampede, and its black list hurts', async () => {
+  const { defenseStats, unlocked, UNLOCKS } = await import('../src/arcade/drop/engine.ts')
+  const fallen = (cheap: boolean, distance: number): DropState => ({ ...startDrop(createDrop()), phase: 'wave', wave: 1, money: 0, queue: [{ type: 'hippies', at: 1e9 }], enemies: [{ id: 1, type: 'waterparty', distance, hp: 0, maxHp: 6, slowUntil: 0, stunUntil: 0, ...(cheap ? { cheap: true } : {}) }], defenses: [{ pad: 0, type: 'taquilla', level: 1, cooldown: 0, shotAt: 0, target: null }] })
+  const paid = stepDrop(fallen(false, 100), 10)
+  assert.equal(paid.money, 9); assert.equal(paid.defenses[0].earned, 3)
+  assert.equal(stepDrop(fallen(true, 100), 10).money, 1); assert.equal(stepDrop(fallen(false, 900), 10).money, 6)
+  const hurt = (list: boolean) => { const s = fallen(false, 100); return stepDrop({ ...s, enemies: [{ ...s.enemies[0], distance: 285, hp: 50, maxHp: 50 }], defenses: [{ pad: 1, type: 'altavoz', level: 1, cooldown: 0, shotAt: 0, target: null }, ...(list ? [{ ...s.defenses[0], level: 3 as const, branch: 'b' as const }] : [])] }, 10).enemies[0].hp }
+  assert.ok(hurt(true) < hurt(false) && hurt(false) < 50)
+  assert.ok(defenseStats({ type: 'taquilla', level: 3, branch: 'b' }).mark > 0); assert.ok(defenseStats({ type: 'taquilla', level: 4, branch: 'a' }).gate > 0)
+  assert.ok(!unlocked('laser', 1) && unlocked('laser', UNLOCKS.laser!) && unlocked('altavoz', 0))
+})

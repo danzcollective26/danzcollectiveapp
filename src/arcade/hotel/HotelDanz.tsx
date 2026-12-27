@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { createPortal } from "react-dom"
 import { useAuth } from "../../auth/AuthProvider"
 import { loadLook as loadIdleLook } from "../idle/doll-look.ts"
+import { useBackStep } from "../backStep.ts"
 import { StudioSound } from "../idle/studio/sound.ts"
 import { happen, loadBolsillo, newDay, saveBolsillo, type Bolsillo, type Event } from "./bolsillo.ts"
 import { GAMES } from "./Marcador.tsx"
@@ -44,6 +45,7 @@ export default function HotelDanz({ onBack, onAccount }: { onBack: () => void; o
     return () => vv.removeEventListener("resize", fit)
   }, [])
   const store = useCallback((s: Saved) => { setSaved(s); save(s) }, [])
+  useBackStep(inside, () => setInside(false))
   return createPortal(<div className="hd-root" style={height ? { height } : undefined}>
     {inside ? <Hotel saved={saved} store={store} onExit={() => setInside(false)} onAccount={onAccount} /> : <Entrance saved={saved} store={store} onBack={onBack} onEnter={() => setInside(true)} />}
   </div>, document.body)
@@ -53,6 +55,7 @@ function Entrance({ saved, store, onBack, onEnter }: { saved: Saved; store: (s: 
   const [name, setName] = useState(saved.name)
   const [look, setLook] = useState(saved.look)
   const [settings, setSettings] = useState(false)
+  useBackStep(settings, () => setSettings(false))
   const ok = cleanName(name)
   const enter = (e: FormEvent) => { e.preventDefault(); if (!ok) return; store({ ...saved, name: ok, look }); onEnter() }
   if (settings) return <div className="hd-entrance"><header><h1>Ajustes</h1></header><div className="hd-card hd-settings">

@@ -59,6 +59,8 @@ Se pasa por puertas y carteles, en ascensor (azotea, recreativos, habitación, g
 bajada: barra de Recreativos a Gimnasio, barra de Gimnasio a Vestíbulo, tubo de la Azotea al mar de la Playa, tubo del
 Cine a la Cafetería y trampilla de El Gallinero a El Club. El mapa lleva a cualquier sala de un toque.
 
+El atrás del móvil va paso a paso (`backStep.ts`): recreativa, panel, partida, entrada del hotel y biblioteca.
+
 ## Habitación, fichas y desafíos
 
 - Se empieza con 150 fichas y una habitación de 8 × 8, ampliable a 10 y 12. 49 objetos; seis solo se ganan con desafíos.

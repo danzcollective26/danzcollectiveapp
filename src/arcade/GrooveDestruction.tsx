@@ -1,3 +1,4 @@
+import { useBackStep } from './backStep'
 import ArcadeLobby from './ArcadeLobby'
 import GameSurface from './GameSurface'
 import { requestArcadeFullscreen } from './arcadeFullscreen'
@@ -191,6 +192,7 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
   setFrame(f=>f+1)
  }
  const leave=()=>{setRunning(false);onBack()}
+ useBackStep(true,()=>{if(menuOpen)leave();else pause()})
  const resume=()=>{requestArcadeFullscreen();setMenuOpen(false);setRunning(true)}
  const s=g.current,elapsed=s.elapsed,multiplier=Math.min(4,1+Math.floor(s.combo/5)),fever=multiplier===4&&running
  const cooldown=Math.max(0,Math.min(1,1-(elapsed-s.lastFire)/DESTRUCTION_WEAPONS[weapon].cooldown))
@@ -249,7 +251,7 @@ export default function GrooveDestruction({onBack}:{onBack:()=>void}){
    </div>
    <div className="dn-footer"><span role="status">{message}</span><span className="dn-escaped">ESCAPADOS {s.missed}</span></div>
   </div>
-  {menuOpen&&<ArcadeLobby title="DESTRUCCIÓN" eyebrow="GROOVE NINJA / ARSENAL DEL CAOS" art="/arcade/groove/destruction-stage-warm.webp" accent={DESTRUCTION_WEAPONS[weapon].color} modesLabel="Arma de destrucción" modes={keys.map(id=>({id,name:DESTRUCTION_WEAPONS[id].name,note:DESTRUCTION_WEAPONS[id].description,image:`/arcade/groove/weapons/${id}.webp`,stat:`DAÑO ${DESTRUCTION_WEAPONS[id].damage}/3`}))} mode={weapon} onMode={id=>setWeapon(id as DestructionWeapon)} summary="60 SEGUNDOS · PUNTUACIÓN LOCAL" onBack={leave} backLabel="Volver a Groove Ninja"
+  {menuOpen&&<ArcadeLobby title="DESTRUCCIÓN" art="/arcade/groove/destruction-stage-warm.webp" accent={DESTRUCTION_WEAPONS[weapon].color} modesLabel="Arma de destrucción" modes={keys.map(id=>({id,name:DESTRUCTION_WEAPONS[id].name,note:DESTRUCTION_WEAPONS[id].description,image:`/arcade/groove/weapons/${id}.webp`,stat:`DAÑO ${DESTRUCTION_WEAPONS[id].damage}/3`}))} mode={weapon} onMode={id=>setWeapon(id as DestructionWeapon)} summary="60 SEGUNDOS · PUNTUACIÓN LOCAL" onBack={leave} backLabel="Volver a Groove Ninja"
    notice={elapsed>=DESTRUCTION_DURATION?<p className="menu-state dn-result">{medal&&<b className={`dn-medal dn-medal-${medal.toLowerCase()}`}>VINILO DE {medal}</b>}SESIÓN COMPLETA · {s.score.toLocaleString('es-ES')} PUNTOS <small>{s.destroyed} DISCOS ROTOS · {s.best} MEJOR RACHA · {s.missed} ESCAPADOS · {s.bombs} ACOPLES</small></p>:undefined}
    settings={<dl className="dn-stats"><div><dt>DAÑO</dt><dd>{'■'.repeat(DESTRUCTION_WEAPONS[weapon].damage)}{'□'.repeat(3-DESTRUCTION_WEAPONS[weapon].damage)}</dd></div><div><dt>ALCANCE</dt><dd>{'■'.repeat(Math.round(DESTRUCTION_WEAPONS[weapon].radius/35))}</dd></div><div><dt>CADENCIA</dt><dd>{'■'.repeat(Math.max(1,5-Math.round(DESTRUCTION_WEAPONS[weapon].cooldown/220)))}</dd></div></dl>}
    help={<div className="menu-help"><h2>HAZ TRIZAS LA CABINA.</h2><p>Los vinilos salen disparados desde la pista. Toca donde quieras disparar: cada arma tiene su alcance, daño y recarga (el aro del cañón muestra cuándo está lista).</p><p>Cambia de arma en plena partida con la barra inferior. Los <b>dorados</b> puntúan el triple. Los <b>blindados</b> aguantan varios impactos: el rayo y el guante los rompen antes. Los <b>altavoces rojos</b> son acoples: si les das, −150 y racha a cero.</p><p>Cada cinco roturas seguidas sube el multiplicador hasta ×4. Un disco que vuelve a caer rompe la racha.</p><small>Sesión local de 60 segundos, sin afectar los récords competitivos ni DANZPOINTS.</small></div>}

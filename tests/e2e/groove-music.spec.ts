@@ -148,6 +148,7 @@ test('private songs require a session while guest practice stays immediately pla
   await expect(menu.getByRole('status')).toContainText('Inicia sesión')
   await expect(menu.getByRole('button', { name: 'JUGAR AHORA', exact: true })).toBeDisabled()
   expect(requests).toHaveLength(0)
+  await menu.locator('.lobby-done').click()
   await menu.getByRole('button', { name: 'USAR ENSAYO', exact: true }).click()
   await menu.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect.poll(() => elapsed(page)).toBeGreaterThan(250)

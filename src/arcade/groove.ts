@@ -35,13 +35,20 @@ export const SCRATCH_PATTERNS: { name: string; steps: ScratchStep[] }[] = [
   { name: 'SUBE Y BAJA', steps: steps('U D U', [0, 500, 1000]) },
   { name: 'CRUZADO', steps: steps('L U R D', [0, 500, 1000, 1500]) },
   { name: 'DOBLE PASO', steps: steps('L L R R', [0, 500, 1000, 1500]) },
+  { name: 'IDA Y VUELTA', steps: steps('L D R D', [0, 500, 1000, 1500]) },
+  { name: 'PREGUNTA', steps: steps('U L R', [0, 500, 1500]) },
   // Final-stage phrases (from 40 s): faster runs, off-beat entries and longer sequences.
   { name: 'ESCALERA', steps: steps('L D U R U', [0, 250, 500, 750, 1500]) },
   { name: 'CONTRATIEMPO', steps: steps('R L U D', [250, 750, 1250, 1750]) },
   { name: 'RÁFAGA', steps: steps('L R L R U D', [0, 250, 500, 1000, 1250, 1500]) },
+  { name: 'GALOPE', steps: steps('L R R L R R', [0, 250, 500, 1000, 1250, 1500]) },
+  { name: 'MOLINO', steps: steps('U R D L U', [0, 250, 500, 750, 1000]) },
+  { name: 'SÍNCOPA', steps: steps('D U D U R', [0, 750, 1000, 1750, 2000]) },
+  { name: 'LLAMADA Y RESPUESTA', steps: steps('L U R L D R', [0, 250, 500, 1500, 1750, 2000]) },
+  { name: 'TRESILLO', steps: steps('L D R U', [0, 750, 1500, 2000]) },
 ]
-/** Stage 1 teaches two phrases, stage 2 uses the classic four, stage 3 adds the final-stage set. */
-export function scratchPatternCount(time: number) { const stage = grooveStage(time); return stage === 1 ? 2 : stage === 2 ? 4 : SCRATCH_PATTERNS.length }
+/** Stage 1 teaches two phrases, stage 2 uses the six that stay on the pulse, stage 3 adds the final-stage set. */
+export function scratchPatternCount(time: number) { const stage = grooveStage(time); return stage === 1 ? 2 : stage === 2 ? 6 : SCRATCH_PATTERNS.length }
 /** Every phrase (completed or missed) advances the cycle, so a phrase never repeats back to back. */
 export function nextScratchPattern(state: Pick<GrooveState, 'scratches' | 'misses'>, time: number, ahead = 0) { return (state.scratches + state.misses + ahead) % scratchPatternCount(time) }
 /** The first phrases of a Scratch Session are a warm-up: wider timing window and missing them costs no life. */

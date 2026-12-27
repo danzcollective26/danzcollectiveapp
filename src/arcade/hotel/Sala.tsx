@@ -2,6 +2,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import { useAuth } from "../../auth/AuthProvider"
+import { useBackStep } from "../backStep.ts"
 import type { StudioSound } from "../idle/studio/sound.ts"
 import { buy, buyStyle, grow, put, store as stow, type Bolsillo, type Event } from "./bolsillo.ts"
 import { CATALOG, fits, objAt, shapeOf, type Placed } from "./casa.ts"
@@ -334,6 +335,11 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     return () => { window.removeEventListener("keydown", key); window.removeEventListener("keyup", key); window.removeEventListener("blur", stop); stop() }
   }, [run, world])
 
+  // el atrás del móvil: deja la partida o cierra lo que esté abierto antes de salir del hotel
+  useBackStep(hud.mine && !["idle", "win"].includes(hud.phase), () => world.quit())
+  useBackStep(decor !== null, () => setDecor(null))
+  useBackStep(sheet !== null || person !== null, () => { setSheet(null); setPerson(null) })
+  useBackStep(machine !== null, () => setMachine(null))
   const start = (k: Kind, bots: boolean) => { world.play(k, bots); setSheet(null) }
   const withBots = () => { const k = hud.kind; world.quit(); window.setTimeout(() => world.play(k, true), 60) }
   const jobsHere = useMemo(() => (Object.keys(JOBS) as Job[]).filter((j) => JOBS[j].where.includes(here)), [here])

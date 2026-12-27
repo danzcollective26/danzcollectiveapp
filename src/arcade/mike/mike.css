@@ -165,3 +165,31 @@
 .mike-bar.is-hp::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#0b0910 calc(10% - 2px) 10%);pointer-events:none}
 .mike-bar.is-xp{height:6px;border:1px solid #0b0910}
 .mike-top>button i{font-style:normal}
+
+/* EL FONDO DE MIKE (permanent upgrades) and level-up tiers. */
+.mike-fund{display:grid;gap:8px;text-align:left}
+.mike-fund header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.mike-fund header strong{font:400 22px/1 'MM Display',Impact,'Arial Black',sans-serif;letter-spacing:.03em;color:#f3efe4}
+.mike-fund header b{font:400 24px/1 'MM Display',Impact,'Arial Black',sans-serif;color:#5be08a}
+.mike-fund p{margin:0;color:#d6d0dc;font-size:12.5px;line-height:1.4}
+.mike-fund button{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;width:100%;min-height:56px;padding:10px 12px!important;text-align:left;text-transform:none;border:1px solid #4a4256!important;border-radius:12px;background:linear-gradient(135deg,#221b2c,#15111b)!important;color:#f3efe4;letter-spacing:0}
+.mike-fund button strong{font:800 14px/1.2 'MM Body',system-ui,sans-serif}
+.mike-fund button span{grid-column:1;font:600 12px/1.35 'MM Body',system-ui,sans-serif;color:#d6d0dc}
+.mike-fund button em{grid-column:2;grid-row:1/span 2;align-self:center;font:400 18px/1 'MM Display',Impact,'Arial Black',sans-serif;color:#ffd23f}
+.mike-fund button i{grid-column:1;display:flex;gap:4px;margin-top:3px}
+.mike-fund button u{width:18px;height:5px;border-radius:3px;background:#3a3446}
+.mike-fund button u[data-on]{background:#ffd23f}
+.mike-fund button:disabled{opacity:1;filter:none}
+.mike-fund button:disabled em{color:#9d96a8}
+.mike-fund button:not(:disabled){border-color:#ffd23f!important}
+.mike-fund-chip{display:inline-block;margin:0;padding:6px 10px;border-radius:999px;background:#0b0910cc;box-shadow:inset 0 0 0 1px #ffd23f55;color:#f3efe4;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.03em}
+.mike-can-buy{border-color:#ffd23f!important;color:#ffd23f!important}
+.mike-choice{--tier:#b9b2c4}
+.mike-choice[data-tier=rara]{--tier:#5cc8ff}
+.mike-choice[data-tier=epica]{--tier:#c58bff}
+.mike-choice[data-tier=especial]{--tier:#ffd23f;background:linear-gradient(135deg,#4a3608,#1c1408)!important;box-shadow:0 0 22px #ffd23f55,0 4px 0 #0b0910}
+.mike-choice[data-tier]{border-color:color-mix(in srgb,var(--tier) 70%,#1a1622)!important}
+.mike-choice small i{font-style:normal;color:var(--tier)}
+.mike-choice .mike-icon{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--tier) 55%,transparent))}
+.mike-choice .mike-fusion{color:#ffd23f;font-size:11px}
+.mike-choice>.mike-icon{grid-row:1/span 4}
