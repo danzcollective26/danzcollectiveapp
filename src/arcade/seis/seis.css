@@ -87,7 +87,6 @@
 .seis-hand .seis-card{width:70px;height:102px}
 .seis-info{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid #d9ff6b55;border-radius:10px;background:#0d1512ee}.seis-info b{font:900 14px system-ui,sans-serif}.seis-info p{margin:4px 0 8px;font:600 12.5px/1.35 system-ui,sans-serif;color:#d7d3c8}
 .seis-choices{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px;border:1px solid #efc26755;border-radius:10px;background:#16130fee}.seis-choices p{width:100%;margin:0;text-align:center;font:900 12px system-ui,sans-serif;letter-spacing:.06em;color:#efc267}
-.seis-draw{justify-self:center;min-width:160px}
 .is-next{box-shadow:0 0 0 3px #d9ff6b,0 0 22px #d9ff6baa!important;animation:seis-next 1s ease-in-out infinite}
 @keyframes seis-next{50%{box-shadow:0 0 0 5px #d9ff6b55,0 0 30px #d9ff6b}}
 .seis-tutorial .seis-tut-icon{margin:0;font-size:56px}.seis-tutorial p{max-width:32ch;line-height:1.5}
@@ -461,3 +460,12 @@
 /* SE-VUELTA: overlays sit above the table toys, bubbles and the colour wave; the main action stands out. */
 .seis-table .seis-over{z-index:20}
 .seis-table .seis-over .seis-call{background:#d9ff6b;border-color:#d9ff6b;color:#101011;font-size:15px;min-width:min(100%,220px)}
+
+/* SE-LECCION (27/12/2026): the guided game shows one voice and one card to touch; nothing to play with yet. */
+.seis-table[data-learning] .seis-toys{display:none}
+.seis-table[data-learning] .seis-coach{font-size:15px}.seis-table[data-learning] .seis-coach b{font-size:11px}
+/* While you have a card to play, drawing is the second option and looks like it. */
+.seis-table .seis-deck:not(.is-next)>span:not(.seis-backart){background:#f3f0e8}.seis-table .seis-deck.is-next>span:not(.seis-backart){background:#d9ff6b}
+/* The button that matters is the lime one, in the card panel and in the shout. */
+.seis-table .seis-info .seis-call{border-color:#d9ff6b;background:#d9ff6b;color:#101011}
+.seis-table .seis-choices .seis-call{flex:1 1 200px;min-height:56px;border-color:#d9ff6b;background:#d9ff6b;color:#101011;font-size:22px}

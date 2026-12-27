@@ -1805,3 +1805,11 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Fuera a propósito:** ¡AL BEAT! con temas reales (el tempo es aproximado y no se ha podido medir el máster) y visitar estudios de otros (necesita servidor).
 - **Sin comprobar:** teléfono físico, FPS reales y sonido de oído.
 - **Vuelta atrás:** revertir el PR. Lo guardado en el navegador usa claves nuevas y se ignora: `danz-mike-money-fondo-v1` y `danz-pinball-semana-v1`.
+
+## SEIS más claro al abrirlo (27/12/2026)
+
+- **Petición:** «En 6 no tengo claro cuando lo abres, no es intuitivo, preséntalo a un experto en lo necesario para ver qué mejorar o cambiar».
+- **Qué fallaba:** la portada no decía el objetivo; la primera mano era al azar y podía abrir con un comodín complicado; Yeppo hablaba en dos sitios a la vez; el aviso de turno era genérico; ¡SEIS! y ME LO CALLO pesaban igual; y la guía se perdía si salías de la primera partida.
+- **Ahora:** meta en la portada; primera partida corta y preparada (cinco cartas) que enseña color, número, especial y el grito, con una sola carta encendida en las tres primeras ideas; el aviso dice qué vale («color ROSA, otro 3 o una especial»); la ficha de la carta dice por qué encaja; botones principales en lima; SEIS se abre en la guía hasta que se termina, se elige otro modo o se gana una partida.
+- **Sin tocar:** las reglas, la partida con premio, el reto del día y el reparto normal.
+- **Límite:** revisión hecha por Claude con criterio de experto, no por una persona. Falta probarlo en móvil físico.
