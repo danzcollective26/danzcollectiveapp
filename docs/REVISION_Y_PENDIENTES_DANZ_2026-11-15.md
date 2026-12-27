@@ -1795,6 +1795,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 - **Petición del propietario (27/12)**: un juego estilo Metal Slug, independiente y jugable además desde una máquina recreativa de HOTEL DANZ, diseñado con él en un hilo aparte.
 - **Implementado como propuesta jugable**: misión 1 (LA CALLE DEL CLUB) con 4 protagonistas, 6 enemigos, 4 armas, rescates, LA FURGO y LA BARREDORA; dos aspectos, 3D y píxel. Detalle en `docs/OPERACION_BAFLE.md`. Se abre desde `/test`; no está en la biblioteca.
+- **OB02 · 27/12/2026 · Vuelta con expertos simulados.** Petición: que un experto de cada disciplina diga qué mejorar, «una vuelta profunda de verdad». **Implementado y probado en navegador:** mecánica del bafle que se traga los golpes y los devuelve en un DROP, conga, avisos, jefe en tres fases, dos emboscadas más, calle con cielo y ventanas al ritmo, posturas propias, sonido por capas. Detalle en `docs/OPERACION_BAFLE.md`. **Sin probar:** móvil real, sonido y dificultad con personas. **Siguiente:** opinión del propietario y misión 2.
 - **Sin probar**: móvil físico, fluidez, sonido de oído y dificultad con personas.
 - **Siguiente**: que el propietario lo pruebe y decida aspecto, nombre, portada y misiones.
 

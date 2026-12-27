@@ -17,11 +17,13 @@ export const gunGeometry = () => thing(s => {
   s.add(new THREE.CylinderGeometry(24, 24, 4, 20), '#17151d', 0, 17, 0).add(new THREE.CylinderGeometry(9, 9, 5, 14), '#c8323c', 0, 18, 0).add(new THREE.TorusGeometry(17, .9, 4, 20), '#57526a', 0, 19.6, 0, HALF)
   s.add(new THREE.CylinderGeometry(7, 8, 24, 12), '#8f7440', 44, 4, 0, 0, 0, -HALF).add(new THREE.CylinderGeometry(20, 8, 22, 16, 1, true), '#b08d4a', 64, 4, 0, 0, 0, -HALF).add(new THREE.CylinderGeometry(19, 7, 20, 16, 1, true), '#5a4420', 65.5, 4, 0, 0, 0, -HALF).add(new THREE.CylinderGeometry(9, 9, 2, 12), '#2a1c08', 56, 4, 0, 0, 0, -HALF)
 }, 1.2)
-export const broomGeometry = () => thing(s => { s.tube('#c98a4a', 3.4, 3.4, 150, 0, 8, 0).box('#ffcf4a', 40, 12, 14, 0, 84, 0, 4).box('#2fb8a0', 38, 26, 12, 0, 100, 0, 3) }, 1)
-export const folderGeometry = () => thing(s => { s.box('#2c3a5c', 12, 112, 82, 0, 0, 0, 4).box('#ffffff', 5, 104, 74, 5, 0, 0, 2).box('#1c2740', 14, 116, 14, 0, 0, -40, 4).box('#ffd23f', 3, 26, 46, 9.5, 22, 0, 1).box('#c8283c', 3, 6, 40, 9.5, -8, 0, 1).box('#c8283c', 3, 6, 40, 9.5, -22, 0, 1) }, 1)
+export const broomGeometry = () => thing(s => { s.tube('#e0a860', 4.4, 4.4, 160, 0, 8, 0).box('#ffcf4a', 46, 14, 18, 0, 86, 0, 4).box('#2fb8a0', 46, 32, 16, 0, 106, 0, 3) }, 1)
+export const folderGeometry = () => thing(s => { s.box('#f0c23c', 12, 112, 82, 0, 0, 0, 4).box('#ffffff', 5, 104, 74, 5, 0, 0, 2).box('#b88a1c', 14, 116, 14, 0, 0, -40, 4).box('#2c3a5c', 3, 26, 46, 9.5, 22, 0, 1).box('#c8283c', 3, 6, 40, 9.5, -8, 0, 1).box('#c8283c', 3, 6, 40, 9.5, -22, 0, 1) }, 1)
 
 const sleeve = (s: Body, c: string, r: number) => s.add(new THREE.CylinderGeometry(r, r, 4, 16), '#17151d', 0, 0, 0, HALF).add(new THREE.CylinderGeometry(r * .42, r * .42, 5, 12), c, 0, 0, 0, HALF).add(new THREE.TorusGeometry(r * .72, .8, 4, 16), '#6a6480', 0, 0, 2.6)
+export const bucketGeometry = () => thing(s => { s.tube('#2f8fd0', 17, 23, 40, 0, 0).tube('#bfeaff', 21, 21, 3, 0, 20).add(new THREE.TorusGeometry(22, 1.6, 5, 16, Math.PI), '#d8dce4', 0, 20, 0).tube('#b9794f', 7, 7, 50, 0, 44, -22, HALF).tube('#8fb0cf', 13, 11, 130, 0, 44, -110, HALF) })
 export const SHOTS = {
+  cubo: () => thing(s => { s.ball('#8fe4ff', 26, 0, 0, 0, 1, 1.2, 1).ball('#dff8ff', 14, 8, 20, 8).ball('#8fe4ff', 12, -20, 18, 0).ball('#8fe4ff', 10, 18, -24, 4) }, 1),
   plato: () => thing(s => { sleeve(s, '#ff3d8b', 21) }),
   casete: () => thing(s => { s.box('#22d3c5', 34, 22, 7, 0, 0, 0, 2).box('#fff6d8', 26, 9, 8, 0, 3, 0, 1).ball('#17151d', 3.4, -7, 3, 4).ball('#17151d', 3.4, 7, 3, 4) }),
   bola: () => thing(s => { s.add(new THREE.IcosahedronGeometry(22, 1), '#dfe9ff').add(new THREE.IcosahedronGeometry(22.6, 0), '#8fb2ff').tube('#c9ced8', 5, 5, 8, 0, 23) }),
@@ -51,8 +53,8 @@ export const vanGeometry = () => thing(s => {
 export const cannonGeometry = () => thing(s => { s.ball('#2b2838', 30).add(new THREE.CylinderGeometry(13, 16, 70, 14), '#7d6638', 44, 0, 0, 0, 0, -HALF).add(new THREE.CylinderGeometry(42, 14, 46, 20, 1, true), '#a8874a', 100, 0, 0, 0, 0, -HALF).add(new THREE.CylinderGeometry(41, 12, 44, 20, 1, true), '#4c3818', 102, 0, 0, 0, 0, -HALF).add(new THREE.CylinderGeometry(20, 20, 3, 14), '#2a1c08', 86, 0, 0, 0, 0, -HALF).add(new THREE.TorusGeometry(42, 4, 6, 22), '#c4a566', 123, 0, 0, 0, HALF) })
 /** The street sweeper, facing left. */
 export const bossGeometry = () => thing(s => {
-  s.box('#b9bab4', 250, 170, 170, 76, 196, 0, 8).box('#c4641c', 254, 26, 173, 76, 214, 0, 2).box('#b9bab4', 150, 190, 164, -118, 176, 0, 13).box('#c4641c', 154, 26, 168, -118, 96, 0, 3).box('#6a5444', 252, 34, 172, 76, 122, 0, 3)
-  s.box('#1c2636', 34, 82, 146, -184, 212, 0, 10, 0, 0, -.12).box('#3d5468', 30, 68, 134, -190, 212, 0, 8, 0, 0, -.12).box('#1c2636', 74, 70, 170, -122, 214, 0, 10).box('#3d5468', 62, 58, 173, -122, 214, 0, 8)
+  s.box('#f2eee0', 250, 170, 170, 76, 196, 0, 8).box('#ff5a1f', 254, 30, 173, 76, 214, 0, 2).box('#f2eee0', 150, 190, 164, -118, 176, 0, 13).box('#ff5a1f', 154, 30, 168, -118, 96, 0, 3).box('#6a5444', 252, 34, 172, 76, 122, 0, 3)
+  s.box('#1c2636', 34, 82, 146, -184, 212, 0, 10, 0, 0, -.12).box('#17151d', 30, 68, 134, -190, 212, 0, 8, 0, 0, -.12).box('#1c2636', 74, 70, 170, -122, 214, 0, 10).box('#3d5468', 62, 58, 173, -122, 214, 0, 8)
   // An angry face: brows over the headlights and a grille of teeth.
   for (const z of [52, -52]) s.ball('#fff6c8', 24, -192, 136, z, .5).box('#17151d', 16, 13, 60, -204, 164, z, 4, z > 0 ? -.35 : .35)
   s.box('#17151d', 20, 38, 128, -190, 94, 0, 6); for (let i = -2; i <= 2; i++) s.box('#8d8f94', 24, 26, 7, -194, 94, i * 23, 3)

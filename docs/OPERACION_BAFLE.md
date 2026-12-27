@@ -21,9 +21,29 @@ Para montarlo en otro sitio (la recreativa de HOTEL DANZ): `<BafleGame cabinet o
 arranca siempre en píxel sin cambiar el aspecto guardado. Ocupa la pantalla
 entera, no toca la URL y al desmontarse suelta música, bucle y teclado.
 
+## Vuelta con expertos (27/12/2026)
+
+Petición: «Preséntaselo a un experto de cada cosa […] que le den una vuelta profunda de verdad». Revisaron cuatro
+expertos **simulados** por Claude (arte, diseño de juego, personajes y animación, móvil y sonido), con capturas y datos de una
+partida entera. Aplicado:
+
+- **Mecánica propia, EL BAFLE SE TRAGA EL RUIDO.** Lo que te tiran por la espalda (zapatilla, maceta, chist, basura) entra en el
+  bafle; con cuatro cargas, BOLA pasa a ser DROP. Un discazo carga una y un colega libre, dos. Un golpe quita una.
+- **CONGA:** bailes seguidos multiplican los puntos hasta ×5; se corta al recibir un golpe o a los 2,5 s.
+- **Avisos:** «!» y sonido propio antes de cada ataque. La escoba embiste en línea recta; el dron se para antes de soltar.
+- **Calle:** dos emboscadas más, cubos de agua desde las ventanas y la furgo acaba en los bolardos (antes llegaba al jefe y lo ganaba sola).
+- **LA BARREDORA:** tres fases, chorro bajo, alto o a la altura del andamio, y tras embestir se queda calada y recibe el doble.
+- **Fallos corregidos:** cinco plataformas a las que no se llegaba saltando, megáfono que atacaba fuera de pantalla, jefe cortado en
+  vertical, textos que no seguían a la calle, cuenta atrás que no hacía nada.
+- **Aspecto:** bocacalles con cielo, ventanas que hacen de ecualizador por donde ya has pasado, ondas de altavoz en vez de fuego,
+  y cada vecino con su postura, su paso y su ropa.
+- **Mandos y sonido:** deslizar de FUEGO a SALTAR sin dejar de disparar, pausa mínima en los golpes y música por capas según `heat`.
+
+Propuesto para las siguientes misiones, sin hacer: la escalera o el metro, la junta en el garaje y la azotea.
+
 ## Comprobado y sin comprobar
 
-- `tests/bafle.test.ts`: un jugador automático acaba la misión entera en dos semillas y dos anchos de pantalla.
+- `tests/bafle.test.ts`: un jugador automático acaba la misión entera en dos semillas y dos anchos de pantalla; además, bafle, DROP, conga, plataformas, bolardos y jefe calado.
 - `tests/e2e/bafle.spec.ts`: menú, mandos, pausa, cambio de aspecto y salida en el navegador.
 - Sin comprobar: fluidez, tacto de los mandos y sonido en un móvil real; la dificultad con personas.
 

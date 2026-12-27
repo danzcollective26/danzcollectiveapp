@@ -19,13 +19,13 @@ export function sign(text: string, w: number, h: number, back: string, front: st
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, transparent: !back, fog: !o.neon })); m.rotation.z = o.tilt ?? 0; return m
 }
 /** The street changes every few doors: walls, blinds and the bands that split the storeys. x is where the stretch ends. */
-const STRETCHES: { to: number; walls: string[]; trim: string; shut: string[] }[] = [
-  { to: 29, walls: ['#3d3560', '#4a3a6e', '#33406a'], trim: '#8d86ac', shut: ['#7a2f56', '#2b5c78'] },
-  { to: 55, walls: ['#b0623a', '#c08a3e', '#a04e3c'], trim: '#dcc49a', shut: ['#2c6a5e', '#365a86'] },
-  { to: 75, walls: ['#66705f', '#7a7f78', '#5a6660'], trim: '#a9ac9c', shut: ['#4a4f48', '#8a6a2a'] },
-  { to: 101, walls: ['#2f7072', '#3f8478', '#2b5c70'], trim: '#c9c0a0', shut: ['#a83e34', '#d09a3c'] },
-  { to: 117, walls: ['#8e3f56', '#a65a5e', '#74365c'], trim: '#e0bfa4', shut: ['#3c4478', '#2f6a66'] },
-  { to: 999, walls: ['#c8a886', '#d4b692', '#b89a86'], trim: '#f0e0c4', shut: ['#5c7f8e', '#8a5a54'] },
+const STRETCHES: { to: number; /** Street level: lighter than the walls, so whoever stands in front is read at once. */ base: string; walls: string[]; trim: string; shut: string[] }[] = [
+  { to: 29, base: '#75689a', walls: ['#3d3560', '#4a3a6e', '#33406a'], trim: '#8d86ac', shut: ['#7a2f56', '#2b5c78'] },
+  { to: 55, base: '#b58a72', walls: ['#b0623a', '#c08a3e', '#a04e3c'], trim: '#dcc49a', shut: ['#2c6a5e', '#365a86'] },
+  { to: 75, base: '#8f9a86', walls: ['#66705f', '#7a7f78', '#5a6660'], trim: '#a9ac9c', shut: ['#4a4f48', '#8a6a2a'] },
+  { to: 101, base: '#6fa39a', walls: ['#2f7072', '#3f8478', '#2b5c70'], trim: '#c9c0a0', shut: ['#a83e34', '#d09a3c'] },
+  { to: 117, base: '#b98088', walls: ['#8e3f56', '#a65a5e', '#74365c'], trim: '#e0bfa4', shut: ['#3c4478', '#2f6a66'] },
+  { to: 999, base: '#c9b49a', walls: ['#c8a886', '#d4b692', '#b89a86'], trim: '#f0e0c4', shut: ['#5c7f8e', '#8a5a54'] },
 ]
 const stretch = (x: number) => STRETCHES.find(s => x < s.to)!
 /** It is almost seven when the mission starts and broad day at the square: the sky says how far you have gone. */
@@ -37,16 +37,16 @@ const HOURS: { x: number; top: string; mid: string; low: string; sky: string; gr
 ]
 /** What the neighbours hang from the balconies, and the shops. x, y, width, height, text, background, ink. */
 const SIGNS: [number, number, number, number, string, string, string, boolean?][] = [
-  [3.4, 3.55, 3.3, 1.1, 'DANZ', '#17131f', '#ff2f4a', true], [10.5, 5.1, 3.6, .95, 'QUEREMOS DORMIR', '#b8b2a2', '#7a1c22'], [19, 2.7, 2.6, .5, 'ULTRAMARINOS PACO', '#1f3a30', '#c4b894'], [30.6, 5.3, 3, .9, 'SON LAS SIETE', '#b8b2a2', '#1f2c4a'],
-  [38.6, 5.1, 3.4, .9, '¿OTRA VEZ TECHNO?', '#b8b2a2', '#7a1c22'], [50, 2.9, 2.5, .6, 'CHURROS', '#5c1a20', '#d8c49a'], [53.4, 1.7, 1.3, .9, 'VUELVO\nEL LUNES', '#a8965a', '#17151d'], [66.8, 6.4, 3.4, .9, 'OBRA SIN PERMISO', '#a8812c', '#17151d'],
+  [3.4, 3.55, 3.3, 1.1, 'DANZ', '#17131f', '#ff2f4a', true], [10.5, 5.1, 3.6, .95, 'QUEREMOS DORMIR', '#b8b2a2', '#7a1c22'], [19, 2.7, 2.6, .5, 'ULTRAMARINOS PACO', '#1f3a30', '#c4b894'], [24.4, 5.3, 3, .9, 'SON LAS SIETE', '#b8b2a2', '#1f2c4a'],
+  [38.6, 5.1, 3.4, .9, '¿OTRA VEZ TECHNO?', '#b8b2a2', '#7a1c22'], [50, 2.9, 2.5, .6, 'CHURROS', '#5c1a20', '#d8c49a'], [66.8, 6.4, 3.4, .9, 'OBRA SIN PERMISO', '#a8812c', '#17151d'],
   [79.5, 5, 3.4, .9, 'EL ACTA ES LEY', '#b8b2a2', '#1f2c4a'], [90, 2.8, 2.6, .6, 'BAR EL ÚLTIMO', '#101016', '#ff9a3c', true], [98, 5.3, 3.4, .9, 'MIS TAPONES, MI TESORO', '#b8b2a2', '#7a1c22'], [112, 5, 3.2, .9, 'MIKE DEBE 5 €', '#b8b2a2', '#23483a'],
   [126.5, 5.6, 5.4, 1.2, 'PLAZA DEL SILENCIO', '#1f2c4a', '#c4c8d0'], [139, 4.6, 3.4, .9, 'AFTER NO', '#b8b2a2', '#7a1c22'],
 ]
 
 /** Fat letters nobody can read, like on every shutter. */
 function graffiti(s: Body, x: number, z: number, w: number, n: number) {
-  const ink = ['#e8447a', '#3fc0b0', '#f0b030', '#7a6ae0', '#f06a3a'][Math.floor(hash(n) * 5)], q = w / 4
-  for (let i = 0; i < 4; i++) { const cx = x - w / 2 + q * (i + .5), y = 104 + (hash(n + i) - .5) * 22, t = (hash(n + i * 7) - .5) * .5; s.box('#14121c', q * 1.12, 92, 2, cx + 3, y - 4, z, 1, 0, 0, t).box(ink, q * .98, 82, 3, cx, y, z + 1, 1, 0, 0, t).box('#14121c', q * .3, 22 + hash(n + i * 3) * 18, 4, cx + (hash(n + i * 2) - .5) * 14, y + (i % 2 ? 14 : -14), z + 1.4, 1, 0, 0, t) }
+  const ink = ['#c05a80', '#4f9a94', '#c09a54', '#7a70b4', '#b86a50'][Math.floor(hash(n) * 5)], q = w / 4
+  for (let i = 0; i < 4; i++) { const cx = x - w / 2 + q * (i + .5), y = 104 + (hash(n + i) - .5) * 22, t = (hash(n + i * 7) - .5) * .5; s.box('#4a4458', q * 1.12, 92, 2, cx + 3, y - 4, z, 1, 0, 0, t).box(ink, q * .98, 82, 3, cx, y, z + 1, 1, 0, 0, t).box('#4a4458', q * .3, 22 + hash(n + i * 3) * 18, 4, cx + (hash(n + i * 2) - .5) * 14, y + (i % 2 ? 14 : -14), z + 1.4, 1, 0, 0, t) }
 }
 /** Places with a face of their own, so every stretch is recognised at a glance. */
 function landmarks(s: Body, glow: Body) {
@@ -64,24 +64,27 @@ function landmarks(s: Body, glow: Body) {
   front('#1f1838', 10600, 440); for (let i = 0; i < 4; i++) { const x = 10600 - 150 + i * 100; s.box(['#e8447a', '#3f8fe0', '#f0b030', '#3fc0a0'][i], 74, 170, 40, x, 85, z + 20, 3); glow.box(['#7affe0', '#ffe070', '#ff90c0', '#a0c8ff'][i], 54, 44, 4, x, 124, z + 41, 0) } glow.box('#ff4f9a', 400, 7, 6, 10600, 256, z + 16, 0).box('#50e0ff', 400, 7, 6, 10600, 236, z + 16, 0)
   // Town hall of the square: arches and a clock that says seven. It stands forward, over the balconies behind.
   const h = z + 62
-  s.box('#e8d6b4', 1500, 980, 40, 13300, 490, h - 6, 0).box('#b89a78', 1540, 30, 70, 13300, 330, h, 0).box('#b89a78', 1540, 36, 80, 13300, 980, h, 0).box('#e8d6b4', 340, 300, 60, 13300, 1120, h - 6, 0)
-  for (let i = 0; i < 6; i++) { const x = 12700 + i * 240; s.box('#4a3a48', 140, 170, 8, x, 85, h + 18, 0).add(new THREE.CylinderGeometry(70, 70, 8, 24), '#4a3a48', x, 170, h + 18, Math.PI / 2).box('#5c7f8e', 100, 210, 8, x, 560, h + 18, 0).box('#f6ead0', 130, 14, 26, x, 676, h + 20, 0).box('#f6ead0', 130, 14, 40, x, 448, h + 24, 0) }
+  s.box('#6f8fb0', 1500, 980, 40, 13300, 490, h - 6, 0).box('#a9c0d2', 1540, 30, 70, 13300, 330, h, 0).box('#a9c0d2', 1540, 36, 80, 13300, 980, h, 0).box('#7f9dbb', 340, 300, 60, 13300, 1120, h - 6, 0)
+  for (let i = 0; i < 6; i++) { const x = 12700 + i * 240; s.box('#3f5570', 140, 170, 8, x, 85, h + 18, 0).add(new THREE.CylinderGeometry(70, 70, 8, 24), '#3f5570', x, 170, h + 18, Math.PI / 2).box('#38506c', 100, 210, 8, x, 560, h + 18, 0).box('#a9c0d2', 130, 14, 26, x, 676, h + 20, 0).box('#a9c0d2', 130, 14, 40, x, 448, h + 24, 0) }
   s.add(new THREE.CylinderGeometry(92, 92, 10, 30), '#fff6e0', 13300, 1120, h + 30, Math.PI / 2).add(new THREE.TorusGeometry(92, 9, 8, 30), '#7a4a3a', 13300, 1120, h + 34).box('#2a1c22', 9, 70, 6, 13300, 1150, h + 38, 1).box('#2a1c22', 11, 48, 6, 13288, 1100, h + 38, 1, 0, 0, -.52)
 }
 
-function facade(s: Body, glow: Body, x0: number, w: number, n: number) {
+const mix = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`
+/** Side streets: the sky comes down to the ground and every stretch ends in one. */
+const GAPS: readonly (readonly [number, number])[] = [[13.5, 17], [73.5, 77.5], [92, 96], [117, 122]]
+function facade(s: Body, glow: Body, panes: Body, x0: number, w: number, n: number) {
   const own = stretch(x0 / 100 + w / 200), TRIM = own.trim, wall = own.walls[Math.floor(hash(n) * own.walls.length)], floors = 3 + Math.floor(hash(n + 9) * 3), h = 330 + floors * 290, z = -330, cx = x0 + w / 2, shut = own.shut[Math.floor(hash(n + 3) * own.shut.length)]
-  s.box(wall, w - 4, h, 200, cx, h / 2, z - 100, 0).box(TRIM, w, 22, 224, cx, h, z - 100, 0).box(TRIM, w, 16, 216, cx, 318, z - 100, 0).box('#38323e', w - 2, 110, 206, cx, 55, z - 100, 0)
+  s.box(wall, w - 4, h, 200, cx, h / 2, z - 100, 0).box(TRIM, w, 22, 224, cx, h, z - 100, 0).box(TRIM, w, 16, 216, cx, 318, z - 100, 0).box(own.base, w - 2, 316, 206, cx, 158, z - 100, 0).box(TRIM, w, 26, 214, cx, 13, z - 100, 0)
   // Ground floor: a shop with its shutter down, or a doorway.
   const bays = Math.max(2, Math.round(w / 260)), bay = w / bays
   for (let b = 0; b < bays; b++) {
     const x = x0 + bay * (b + .5), k = hash(n * 7 + b)
-    if (k < .55) { s.box('#4a4d58', bay * .72, 220, 8, x, 118, z + 2, 0); for (let i = 0; i < 9; i++) s.box('#363944', bay * .72, 5, 12, x, 24 + i * 24, z + 3, 0); s.box(TRIM, bay * .8, 14, 20, x, 236, z + 4, 0); if (k < .3) graffiti(s, x, z + 11, bay * .6, n * 5 + b) }
+    if (k < .55) { s.box(mix(own.base, '#7c8090', .55), bay * .72, 220, 8, x, 118, z + 4, 0); for (let i = 0; i < 9; i++) s.box(mix(own.base, '#4c5060', .6), bay * .72, 5, 12, x, 24 + i * 24, z + 5, 0); s.box(TRIM, bay * .8, 14, 20, x, 236, z + 4, 0); if (k < .16) graffiti(s, x, z + 11, bay * .6, n * 5 + b) }
     else if (k < .8) { s.box('#33221c', bay * .44, 236, 12, x, 118, z + 2, 0).box('#432d25', bay * .16, 84, 16, x - bay * .1, 168, z + 3, 0).box('#432d25', bay * .16, 84, 16, x + bay * .1, 168, z + 3, 0).box('#432d25', bay * .16, 74, 16, x - bay * .1, 66, z + 3, 0).box('#432d25', bay * .16, 74, 16, x + bay * .1, 66, z + 3, 0).box(TRIM, bay * .54, 16, 22, x, 244, z + 4, 0) }
     else { glow.box('#d99a48', bay * .7, 150, 6, x, 150, z + 2, 0); s.box(IRON, bay * .74, 10, 12, x, 72, z + 4, 0).box(IRON, 8, 150, 12, x, 150, z + 5, 0).box(IRON, bay * .74, 10, 12, x, 228, z + 4, 0) }
     for (let f = 0; f < floors; f++) {
       const y = 330 + f * 290 + 128, lit = hash(n * 13 + b * 5 + f) < .16, open = hash(n + b * 3 + f * 11)
-      s.box(TRIM, 118, 196, 8, x, y, z + 1, 0); (lit ? glow : s).box(lit ? '#e8ab58' : '#151824', 88, 168, 6, x, y, z + 5, 0)
+      s.box(TRIM, 118, 196, 8, x, y, z + 1, 0); if (lit) glow.box('#e8ab58', 88, 168, 6, x, y, z + 5, 0); else panes.box(new THREE.Color().setRGB(Math.floor(hash(Math.round(x / 130)) * 64) / 64, f / 8, 0, THREE.LinearSRGBColorSpace), 88, 168, 6, x, y, z + 5, 0)
       if (open < .4 && !lit) s.box(shut, 88, 168 * (.4 + open), 6, x, y + 84 - 84 * (.4 + open), z + 8, 0)
       else for (const d of [-1, 1]) s.box(shut, 34, 176, 6, x + d * 68, y, z + 7, 0)
       if (hash(n + b + f * 2) < .68) {
@@ -102,6 +105,20 @@ function car(s: Body, x: number, color: string, z: number) {
 export function buildStreet(level: Level, steps: THREE.Texture, ink: THREE.Material, shadows: boolean) {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { trash.push(o); return o }
   const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps })), light = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
+  // The street is the equaliser: behind the hero, each column of windows lights up to its own height with the music.
+  // The colour of a pane is data: r its column, g its storey. Levels glide from beat to beat, nothing flashes.
+  const eq = { uFront: { value: 0 }, uBeat: { value: 0 }, uAll: { value: 0 } }, windows = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
+  windows.onBeforeCompile = s => {
+    Object.assign(s.uniforms, eq); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vX;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvX = position.x;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying float vX; uniform float uFront, uBeat, uAll;
+float lift(float c, float b){ return fract(sin(c * 91.7 + b * 17.3) * 4375.5); }`).replace('#include <color_fragment>', `// Rounded, or the tiny differences of interpolation would show as streaks.
+float col = floor(vColor.r * 64. + .5) / 64., row = floor(vColor.g * 8. + .5);
+float turn = uBeat * .5, high = mix(lift(col, floor(turn)), lift(col, floor(turn) + 1.), smoothstep(0., 1., fract(turn))) * 5.2 + .3;
+float awake = max(uAll, smoothstep(0., 2.5, uFront - vX) * smoothstep(-.6, .5, high - row));
+vec3 lamp = col < .34 ? vec3(1., .62, .2) : col < .67 ? vec3(1., .3, .36) : vec3(.36, .82, .86);
+diffuseColor.rgb = mix(vec3(.012, .016, .032), lamp, awake * .9);`)
+  }
   const put = (g: THREE.BufferGeometry, m: THREE.Material, line = false) => { keep(g); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = shadows && m === toon; mesh.castShadow = false; group.add(mesh); if (line) { const o = new THREE.Mesh(g, ink); group.add(o); mesh.castShadow = shadows } return mesh }
   const end = Math.ceil((level.length + 14) / WIDE) * WIDE, solid = (x: number) => !level.holes.some(([a, b]) => x > a && x < b)
 
@@ -121,15 +138,22 @@ export function buildStreet(level: Level, steps: THREE.Texture, ink: THREE.Mater
     for (const [p, q] of level.holes) { s.box('#2a1c1e', (q - p) * 100, 20, 470, (p + q) * 50, -75, -105, 0); for (const e of [p, q]) for (let k = 0; k < 4; k++) s.box(k % 2 ? '#ffffff' : '#e8492f', 10, 14, 100, e * 100 + (e === p ? -12 : 12), 6, -60 + k * 50 - 60, 0) }
   }), toon)
 
+  for (const [a, b] of GAPS) put(thing(s => {
+    const w = (b - a) * 100, x = (a + b) * 50, own = stretch(a - 1), z = -330
+    s.box('#6a6672', w + 60, 20, 2300, x, -12, z - 1160, 0).box('#8a8690', 60, 14, 2300, x - w / 2 + 30, 0, z - 1160, 0).box('#8a8690', 60, 14, 2300, x + w / 2 - 30, 0, z - 1160, 0)
+    // The houses down the side street, lower the further they are.
+    for (const d of [-1, 1]) for (let i = 0; i < 4; i++) { const h = 760 - i * 150, at = z - 210 - i * 430; s.box(mix(own.walls[i % 3], own.base, .35), 60, h, 424, x + d * (w / 2 + 34), h / 2, at, 0).box(own.trim, 74, 18, 428, x + d * (w / 2 + 32), h, at, 0); for (let f = 0; f < 2; f++) s.box('#e8ab58', 6, 110, 70, x + d * (w / 2 + 2), 200 + f * 230, at + 60, 0) }
+  }), toon)
+
   // Buildings by stretches, so what is off screen costs nothing.
-  let x = -14, n = 0; const blocks: [number, number, number][] = []; while (x < end) { const w = 6 + Math.floor(hash(n + 50) * 4) * 1.3; blocks.push([x, w, n++]); x += w }
+  let x = -14, n = 0; const blocks: [number, number, number][] = []; while (x < end) { const gap = GAPS.find(([a, b]) => x >= a - .1 && x < b); if (gap) { x = gap[1]; continue } const next = GAPS.find(([a]) => a > x)?.[0] ?? 1e9; let w = 6 + Math.floor(hash(n + 50) * 4) * 1.3; if (x + w > next - 3) w = next - x > 12 ? (next - x) / 2 : next - x; blocks.push([x, w, n++]); x += w }
   for (let c = -WIDE; c < end; c += WIDE) {
-    const lights = new Body(); lights.on('hips'); let any = false
+    const lights = new Body(), panes = new Body(); lights.on('hips'); panes.on('hips'); let any = false
     put(thing(s => {
-      for (const [bx, bw, bn] of blocks) if (bx >= c && bx < c + WIDE) { any = true; facade(s, lights, bx * 100, bw * 100, bn) }
+      for (const [bx, bw, bn] of blocks) if (bx >= c && bx < c + WIDE) { any = true; facade(s, lights, panes, bx * 100, bw * 100, bn) }
       for (let k = 0; k < 2; k++) { const lx = c + 3 + k * 9; if (solid(lx)) { lamp(s, lights, lx * 100); any = true } const tx = lx + 4.6; if (k && solid(tx - .6) && solid(tx + .6) && !level.platforms.some(p => tx > p.x - 1 && tx < p.x + p.w + 1)) tree(s, tx * 100, c + k) }
     }), toon)
-    if (any) { const g = lights.build(); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.scale(.01, .01, .01); put(g, light) }
+    if (any) for (const [b, m] of [[lights, light], [panes, windows]] as const) { const g = b.build(); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.scale(.01, .01, .01); put(g, m) }
   }
   { const lights = new Body(); lights.on('hips'); put(thing(s => landmarks(s, lights)), toon); const g = lights.build(); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.scale(.01, .01, .01); put(g, light) }
   // Parked cars, always behind the action.
@@ -147,14 +171,14 @@ export function buildStreet(level: Level, steps: THREE.Texture, ink: THREE.Mater
   put(thing(s => {
     s.box('#17131f', 300, 280, 30, 340, 140, -320, 0).box('#8a1f2c', 316, 8, 34, 340, 286, -318, 0).box('#ff3d8b', 12, 280, 34, 184, 140, -318, 0).box('#ff3d8b', 12, 280, 34, 496, 140, -318, 0)
     for (const q of [150, 240]) s.tube('#ffd23f', 12, 4, 90, q, 45, -120).ball('#ffd23f', 8, q, 94, -120); s.add(new THREE.TorusGeometry(45, 5, 6, 14, Math.PI), '#c8283c', 195, 86, -120, 0, 0, Math.PI)
-    for (const q of [33, 50]) { const u = q * 100; s.tube('#c9ced8', 5, 5, 72, u, 36, -225).add(new THREE.CylinderGeometry(42, 42, 5, 16), '#8f8c84', u, 74, -225).tube('#ffd23f', 6, 5, 18, u - 12, 86, -225).tube('#8fd0ff', 5, 6, 16, u + 14, 85, -215).tube('#3c3c44', 4, 4, 230, u, 190, -233).add(new THREE.ConeGeometry(110, 50, 8), '#3a1a20', u, 318, -233) }
+    for (const q of [33]) { const u = q * 100; s.tube('#c9ced8', 5, 5, 72, u, 36, -225).add(new THREE.CylinderGeometry(42, 42, 5, 16), '#8f8c84', u, 74, -225).tube('#ffd23f', 6, 5, 18, u - 12, 86, -225).tube('#8fd0ff', 5, 6, 16, u + 14, 85, -215).tube('#3c3c44', 4, 4, 230, u, 190, -233).add(new THREE.ConeGeometry(110, 50, 8), '#3a1a20', u, 318, -233) }
     for (const q of [60.4, 63.5, 67.9, 71.4]) s.add(new THREE.ConeGeometry(17, 52, 10), '#a8481c', q * 100, 28, 70).box('#a8481c', 44, 6, 44, q * 100, 3, 70, 0).tube('#ffffff', 13, 10, 12, q * 100, 28, 70)
     s.add(new THREE.CylinderGeometry(190, 200, 60, 24), '#66646e', 13900, 30, -240).add(new THREE.CylinderGeometry(172, 172, 6, 24), '#2c4a5c', 13900, 58, -240).tube('#66646e', 26, 18, 150, 13900, 130, -240).add(new THREE.CylinderGeometry(80, 26, 30, 18), '#66646e', 13900, 214, -240)
   }), toon, true)
   for (const [sx, sy, w, h, text, back, front, neon] of SIGNS) { const m = sign(text, w, h, back, front, { neon, tilt: neon ? 0 : (hash(sx) - .5) * .06 }); keep(m.geometry); keep(m.material as THREE.Material); keep((m.material as THREE.MeshBasicMaterial).map!); m.position.set(sx, sy, sx > 124 ? -2.05 : neon ? -2.5 : -2.55); group.add(m) }
 
   // Skyline and sky, following the camera.
-  const far = put(thing(s => { for (let i = 0; i < 46; i++) { const w = 180 + hash(i) * 260, h = 500 + hash(i + 70) * 900; s.box(i % 3 ? '#2a2740' : '#232038', w, h, 60, (i - 23) * 330, h / 2 - 200, hash(i + 5) * 400, 0) } s.box('#1f1c32', 160, 2300, 160, 1500, 900, 200, 0).add(new THREE.ConeGeometry(90, 500, 4), '#1f1c32', 1500, 2280, 200) }), light); far.position.z = -26
+  const far = put(thing(s => { for (let i = 0; i < 46; i++) { const w = 180 + hash(i) * 260, h = 260 + hash(i + 70) * 560; s.box(i % 3 ? '#6a6488' : '#5a5478', w, h, 60, (i - 23) * 330, h / 2 - 200, hash(i + 5) * 400, 0) } s.box('#5a5478', 130, 1300, 130, 1500, 500, 200, 0).add(new THREE.ConeGeometry(80, 300, 4), '#5a5478', 1500, 1300, 200) }), light); far.position.z = -26
   const skyG = keep(new THREE.PlaneGeometry(170, 46, 1, 3)), paint = new THREE.BufferAttribute(new Float32Array(skyG.attributes.position.count * 3), 3); skyG.setAttribute('color', paint)
   const dome = new THREE.Mesh(skyG, keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false }))); dome.position.set(0, 13, -50); dome.renderOrder = -2; group.add(dome)
   const now = { sky: new THREE.Color(), ground: new THREE.Color(), sun: new THREE.Color(), fog: new THREE.Color() }, band = new THREE.Color(), other = new THREE.Color()
@@ -165,5 +189,10 @@ export function buildStreet(level: Level, steps: THREE.Texture, ink: THREE.Mater
     return now
   }
   const sun = new THREE.Mesh(keep(new THREE.CircleGeometry(1.5, 30)), keep(new THREE.MeshBasicMaterial({ color: '#d8dcec', fog: false }))); sun.position.set(12, 17, -46); group.add(sun)
-  return { group, follow(cam: number) { far.position.x = cam * .86; dome.position.x = cam; sun.position.x = cam * .97 + 9; return setHour(cam) }, dispose() { for (const t of trash) t.dispose() } }
+  const dawn = new THREE.Color('#ff8a4a'), moon = new THREE.Color('#d8dcec'), noon = new THREE.Color('#fff0c0'), disc = sun.material
+  /** `front`: how far the music has got; `beat`: beats played; `all`: 0–1, every window at once. */
+  const listen = (front: number, beat: number, all: number) => { eq.uFront.value = front; eq.uBeat.value = beat; eq.uAll.value = all }
+  // The moon goes down over the first half; the sun comes up at the end of the side streets.
+  const orb = (x: number) => { const day = x > 55, t = Math.max(0, Math.min(1, (x - 60) / 70)); sun.position.set(x + (day ? 5 - t * 11 : 9), day ? 3 + t * 9 : 13 - x * .12, -46); disc.color.copy(day ? dawn : moon); if (day) disc.color.lerp(noon, t); sun.scale.setScalar(day ? 2 : 1) }
+  return { group, listen, follow(cam: number) { far.position.x = cam * .86; dome.position.x = cam; orb(cam); return setHour(cam) }, dispose() { for (const t of trash) t.dispose() } }
 }

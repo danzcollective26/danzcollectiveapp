@@ -16,7 +16,7 @@ export interface Level {
   name: string; brief: string; length: number
   holes: readonly (readonly [number, number])[]; platforms: readonly Platform[]; spawns: readonly Spawn[]
   captives: readonly Captive[]; crates: readonly Crate[]; ambushes: readonly Ambush[]; checkpoints: readonly number[]
-  van: number; boss: { x: number; from: number; to: number }
+  van: number; /** Bollards: the van goes no further. */ vanEnd: number; /** Neighbours emptying buckets from a window, in turns. */ buckets: readonly { x: number; phase: number }[]; boss: { x: number; from: number; to: number }
 }
 
 export const STREET: Level = {
@@ -33,8 +33,8 @@ export const STREET: Level = {
     { at: 34, kind: 'senora', x: 37.5, y: 2.4 }, { at: 38, kind: 'escoba', x: 43 },
     { at: 55, kind: 'presidente', x: 59 }, { at: 58, kind: 'senora', x: 63.5, y: 4.5 }, { at: 60, kind: 'vecino', x: 65 }, { at: 63, kind: 'dron', x: 68, y: 4.8 }, { at: 67, kind: 'presidente', x: 73 },
     { at: 78, kind: 'vecino', x: 82 }, { at: 80, kind: 'escoba', x: 85 }, { at: 84, kind: 'megafono', x: 90 },
-    { at: 88, kind: 'dron', x: 94, y: 4.6 }, { at: 91, kind: 'presidente', x: 96 }, { at: 94, kind: 'escoba', x: 99.5 },
-    { at: 101, kind: 'vecino', x: 104 }, { at: 102, kind: 'senora', x: 108, y: 2.3 }, { at: 107, kind: 'presidente', x: 112 },
+    
+    { at: 101, kind: 'vecino', x: 104 }, { at: 102, kind: 'senora', x: 108, y: 2.3 },
   ],
   captives: [
     { x: 25.5, y: 2.3, who: 'roncero', gift: 'corazon', line: 'Paz, hermano. Toma, una flor.' },
@@ -44,13 +44,15 @@ export const STREET: Level = {
     { x: 115, y: 0, who: 'leonidas', gift: 'bolas', line: '¿Imposible? Dame dos.' },
   ],
   crates: [
-    { x: 18.5, y: 0, kind: 'caja', gift: 'casete' }, { x: 32, y: 0, kind: 'contenedor' }, { x: 43, y: 0, kind: 'caja', gift: 'bolas' },
-    { x: 59, y: 2.3, kind: 'caja', gift: 'laser' }, { x: 93, y: 0, kind: 'contenedor', gift: 'corazon' }, { x: 109, y: 0, kind: 'caja', gift: 'graves' },
+    { x: 27, y: 0, kind: 'caja', gift: 'casete' }, { x: 34.5, y: 0, kind: 'contenedor' }, { x: 43, y: 0, kind: 'caja', gift: 'bolas' },
+    { x: 59, y: 2.3, kind: 'caja', gift: 'laser' }, { x: 84, y: 0, kind: 'contenedor' }, { x: 98.5, y: 0, kind: 'contenedor', gift: 'corazon' }, { x: 109, y: 0, kind: 'caja', gift: 'graves' },
     { x: 117.5, y: 0, kind: 'caja', gift: 'corazon' },
   ],
   ambushes: [
     { x: 46, from: 36, to: 53.5, waves: [[{ kind: 'vecino', side: 1 }, { kind: 'escoba', side: -1 }, { kind: 'vecino', side: 1 }], [{ kind: 'presidente', side: 1 }, { kind: 'dron', side: -1, y: 4.6 }, { kind: 'escoba', side: 1 }]] },
+    { x: 89, from: 80, to: 100.5, waves: [[{ kind: 'escoba', side: -1 }, { kind: 'escoba', side: 1 }], [{ kind: 'presidente', side: 1 }, { kind: 'vecino', side: 1 }, { kind: 'dron', side: -1, y: 4.6 }]] },
+    { x: 108, from: 100, to: 116, waves: [[{ kind: 'escoba', side: -1 }, { kind: 'presidente', side: 1 }], [{ kind: 'vecino', side: 1 }, { kind: 'escoba', side: -1 }, { kind: 'vecino', side: 1 }]] },
   ],
   checkpoints: [2, 47, 74, 114],
-  van: 76, boss: { x: 122, from: 117, to: 136 },
+  van: 76, vanEnd: 101, buckets: [{ x: 30, phase: 0 }, { x: 33, phase: 1.3 }], boss: { x: 122, from: 117, to: 136 },
 }

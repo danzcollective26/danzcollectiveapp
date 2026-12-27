@@ -3,13 +3,13 @@
  * looks: full 3D, and `pixel`, painted small with few colours and a dither, like the arcade boards of the 90s.
  */
 import * as THREE from 'three'
-import { BOSS_BOX, jet, type Foe, type Fx, type Game, type HeroId, type ShotKind } from './engine'
+import { BOSS_BOX, jet, stuck, type Foe, type Fx, type Game, type HeroId, type ShotKind } from './engine'
 import { Person, crowdInk, forgetCasts, type PoseIn } from './crowd3d'
 import { buildStreet, sign } from './street3d'
 import * as T from './things3d'
 
 export type LookId = '3d' | 'pixel'
-export interface Stage { /** Units of street that fit across. */ view: number; resize(w: number, h: number): void; render(g: Game, dt: number): void; effect(fx: Fx): void; project(x: number, y: number): { x: number; y: number }; setLook(look: LookId): void; dispose(): void }
+export interface Stage { /** Units of street that fit across. */ view: number; resize(w: number, h: number): void; /** `beats`: music played, in beats; without it the stage keeps its own time. */ render(g: Game, dt: number, beats?: number): void; effect(fx: Fx): void; project(x: number, y: number): { x: number; y: number }; setLook(look: LookId): void; dispose(): void }
 const FOV = 22, TAN = Math.tan(FOV / 2 * Math.PI / 180), PIXEL_ROWS = 208, PUFFS = 90, BITS = 160, NOTES = 40
 const FLOAT_COLORS = ['#ffb04a', '#ff5a4a', '#e8e0d0']
 
@@ -19,7 +19,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), software = /swiftshader|llvmpipe|software|softpipe/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''))
   // Without a graphics card, fewer pixels and no shadows. ?bafle=full forces everything for screenshots.
   const lite = software && new URLSearchParams(location.search).get('bafle') !== 'full'
-  let ratio = lite ? .5 : Math.min(2, window.devicePixelRatio || 1), look = o.look, slow = 0, frames = 0, spent = 0
+  let ratio = lite ? .5 : Math.min(window.matchMedia?.('(pointer: coarse)').matches ? 1.5 : 2, window.devicePixelRatio || 1), look = o.look, slow = 0, frames = 0, spent = 0
   renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = THREE.PCFShadowMap
   const el = renderer.domElement; el.className = 'bafle-canvas'; el.setAttribute('aria-hidden', 'true'); host.prepend(el)
   const lost = (e: Event) => { e.preventDefault(); o.onLost() }; el.addEventListener('webglcontextlost', lost)
@@ -30,7 +30,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const hemi = new THREE.HemisphereLight('#aab4d8', '#4a3a48', 1.7), sun = new THREE.DirectionalLight('#ffc890', 2.6); sun.castShadow = !lite; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.002; sun.shadow.normalBias = .03
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 12, bottom: -8, near: 1, far: 50 }); scene.add(hemi, sun, sun.target)
   const steps = keep(new THREE.DataTexture(new Uint8Array([125, 190, 255]), 3, 1, THREE.RedFormat)); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true
-  const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps })), hot = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps, emissive: '#ffffff', emissiveIntensity: .6 }))
+  const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps })), hot = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps, emissive: '#ffffff', emissiveIntensity: .28 }))
   const inkBody = keep(crowdInk(3.4)), inkThing = keep(crowdInk(.028)), inkProp = keep(crowdInk(3.2))
   const street = buildStreet(o.game.level, steps, inkThing, !lite); scene.add(street.group)
 
@@ -46,9 +46,10 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const boss = new THREE.Group(), nozzle = solid(T.nozzleGeometry()), brushes = [0, 1].map(() => solid(T.brushGeometry())), beacons = [0, 1].map(() => new THREE.Mesh(keep(T.beaconGeometry()), hot))
   boss.add(solid(T.bossGeometry()), nozzle, ...brushes, ...beacons); nozzle.position.set(-1.1, 3.05, 0); brushes[0].position.set(-2.25, .05, .75); brushes[1].position.set(-2.25, .05, -.75); beacons[0].position.set(-1.5, 2.72, .6); beacons[1].position.set(-.7, 2.72, .6); boss.visible = false; scene.add(boss)
   const plate = sign('LIMPIEZA 3000', 1.6, .5, '#d0cfc8', '#1f2c4a', { tilt: 0 }); plate.position.set(.84, 1.7, .92); keep(plate.geometry); keep(plate.material as THREE.MeshBasicMaterial); keep((plate.material as THREE.MeshBasicMaterial).map!); boss.add(plate)
-  const water = new THREE.Mesh(keep(new THREE.CylinderGeometry(.3, .34, 1, 14, 1, true)), keep(new THREE.MeshBasicMaterial({ color: '#8fe4ff', transparent: true, opacity: .85 }))), foam = new THREE.Mesh(keep(new THREE.CylinderGeometry(.13, .16, 1, 10, 1, true)), keep(new THREE.MeshBasicMaterial({ color: '#ffffff' })))
+  const water = new THREE.Mesh(keep(new THREE.CylinderGeometry(.3, .34, 1, 14, 1, true)), keep(new THREE.MeshBasicMaterial({ color: '#8fe4ff', transparent: true, opacity: .5, depthWrite: false }))), foam = new THREE.Mesh(keep(new THREE.CylinderGeometry(.13, .16, 1, 10, 1, true)), keep(new THREE.MeshBasicMaterial({ color: '#ffffff' })))
   water.rotation.z = foam.rotation.z = Math.PI / 2; scene.add(water, foam)
   const aim = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ color: '#ff3b4c', transparent: true, opacity: .3, depthWrite: false }))); scene.add(aim)
+  const pailG = keep(T.bucketGeometry()), pails = o.game.level.buckets.map(() => { const p = solid(pailG); p.scale.setScalar(1.05); scene.add(p); return p })
   const drones = new Map<number, THREE.Group>(), droneG = keep(T.droneGeometry()), rotorG = keep(T.rotorGeometry()), mega = new Map<number, THREE.Group>(), megaG = keep(T.megaphoneGeometry())
   const crateG = { caja: keep(T.boxGeometry()), contenedor: keep(T.binGeometry()) }, crates = new Map<number, THREE.Group>(), giftG = Object.fromEntries(Object.entries(T.GIFTS).map(([k, f]) => [k, keep(f())])), gifts = new Map<number, THREE.Group>()
   const chairG = keep(T.chairGeometry()), ropeG = keep(T.ropeGeometry()), cardG = keep(T.postcardGeometry())
@@ -58,7 +59,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const at = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pos = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color()
   const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number, z = 0) => { const i = new THREE.InstancedMesh(g, m, n); i.count = 0; i.frustumCulled = false; i.renderOrder = z; scene.add(i); trash.push(i); return i }
   const shotG = Object.fromEntries(Object.entries(T.SHOTS).map(([k, f]) => { const g = keep(f()); return [k, [many(g, inkThing, 60), many(g, toon, 60)]] })) as unknown as Record<string, THREE.InstancedMesh[]>
-  const glow = keep(new THREE.MeshBasicMaterial({ color: '#ffffff' })), beam = many(keep(new THREE.BoxGeometry(1.5, .09, .09)), glow, 60), wave = many(keep(new THREE.TorusGeometry(1, .11, 8, 26, Math.PI * 1.1)), glow, 40), hush = many(keep(new THREE.TorusGeometry(1, .16, 8, 22)), glow, 30)
+  const glow = keep(new THREE.MeshBasicMaterial({ color: '#ffffff' })), beam = many(keep(new THREE.BoxGeometry(1.5, .09, .09)), glow, 60), wave = many(keep(new THREE.TorusGeometry(1, .11, 8, 26, Math.PI * 1.1)), glow, 40), hush = many(keep(new THREE.TorusGeometry(1, .065, 6, 40)), glow, 46)
   const puffM = keep(new THREE.MeshToonMaterial({ gradientMap: steps, emissive: '#442211', emissiveIntensity: .5 })), puffG = keep(new THREE.IcosahedronGeometry(1, 2)), puffs = many(puffG, puffM, PUFFS), bits = many(keep(new THREE.BoxGeometry(1, 1, 1)), glow, BITS)
   const noteMap = keep((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; x.font = '900 60px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = '#17121f'; x.strokeText('♪', 32, 34); x.fillStyle = '#fff'; x.fillText('♪', 32, 34); return new THREE.CanvasTexture(c) })())
   const notes = many(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: noteMap, transparent: true, alphaTest: .4, fog: false })), NOTES, 6)
@@ -66,7 +67,10 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const blobs = many(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: blobMap, transparent: true, depthWrite: false })), 60, 1)
   type Puff = { x: number; y: number; z: number; vx: number; vy: number; r: number; age: number; life: number; color: string }
   type Bit = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; age: number; life: number; color: string; note?: boolean }
-  let smoke: Puff[] = [], dust: Bit[] = [], shake = 0, time = 0, noteAt = 0, kick = 0
+  type Ring = { x: number; y: number; z: number; from: number; to: number; age: number; life: number; color: string }
+  /** Everything that bursts here is a loudspeaker: rings of pressure, not fire. */
+  const ring = (x: number, y: number, from: number, to: number, life: number, color: string, late = 0, z = .5) => { rings.push({ x, y, z, from, to, age: -late, life, color }); if (rings.length > 14) rings.shift() }
+  let smoke: Puff[] = [], dust: Bit[] = [], shake = 0, time = 0, noteAt = 0, kick = 0, blast = 0, wide = 0, framed = 0, rings: Ring[] = []
   const rnd = (a = 1) => (Math.random() - .5) * 2 * a
   const place = (m: THREE.InstancedMesh, x: number, y: number, z: number, rx: number, ry: number, rz: number, sx: number, sy = sx, sz = sx, color?: string) => { if (m.count >= m.instanceMatrix.count) return; at.compose(pos.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), size.set(sx, sy, sz)); m.setMatrixAt(m.count, at); if (color) m.setColorAt(m.count, tint.set(color)); m.count++ }
   const pop = (x: number, y: number, n: number, colors: string[], speed: number, note = false) => { for (let i = 0; i < n; i++) dust.push({ x, y, z: rnd(.3) + .3, vx: rnd(speed), vy: Math.random() * speed, vz: rnd(1.4), s: note ? .5 : .07 + Math.random() * .1, age: 0, life: note ? 1.1 + Math.random() * .6 : .35 + Math.random() * .3, color: colors[i % colors.length], note }) }
@@ -86,8 +90,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
     view: 16,
     resize(w, h) {
       W = Math.max(1, w); H = Math.max(1, h); const aspect = W / H
-      tall = aspect > 1.2 ? 7.8 : 9.4; if (tall * aspect < 11) tall = 11 / aspect; if (tall * aspect > 18.5) tall = 18.5 / aspect
-      base = aspect > 1.2 ? -1.75 : -1.5; api.view = tall * aspect; camera.aspect = aspect; camera.updateProjectionMatrix(); fit()
+      camera.aspect = aspect; camera.updateProjectionMatrix(); frame(); fit()
     },
     setLook(next) { look = next; fit() },
     effect(fx) {
@@ -97,20 +100,26 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
         case 'melee': pop(fx.x, fx.y, 9, ['#ffffff', '#ff7a2a', '#ffc04a'], 6); shake = Math.max(shake, .1); break
         case 'dance': pop(fx.x, fx.y, 2, FLOAT_COLORS, 2.4, true); break
         case 'boom': {
-          const n = (fx.size < 1.25 ? 3 : Math.round(3 + fx.size * 1.6)); shake = Math.max(shake, .12 + fx.size * .07)
-          for (let i = 0; i < n; i++) { const a = i / n * 6.28, r = fx.size * (.25 + Math.random() * .5); smoke.push({ x: fx.x + Math.cos(a) * r * .5, y: fx.y + Math.sin(a) * r * .5, z: .2 + rnd(.4), vx: Math.cos(a) * fx.size * 2.6, vy: Math.sin(a) * fx.size * 2.2 + 1, r: Math.min(.62, fx.size * (.2 + Math.random() * .16)), age: -Math.random() * .06, life: .2 + Math.random() * .16, color: ['#ffe9b0', '#ff9a2e', '#e8501e', '#7a2a18'][i % 4] }) }
-          pop(fx.x, fx.y, 8, ['#fff3b0', '#ff7a1a', '#ffb04a'], 8); break
+          const n = fx.size < 1.25 ? 1 : 3; shake = Math.max(shake, .12 + fx.size * .07); { const s = Math.min(1.9, fx.size); ring(fx.x, fx.y, .2, s * 1.15, .24, '#ff2f4a'); ring(fx.x, fx.y, .1, s * .8, .26, '#ffd08a', .05) }
+          smoke.push({ x: fx.x, y: fx.y, z: .3, vx: 0, vy: 0, r: fx.size * .42, age: 0, life: .11, color: '#ffffff' })
+          for (let i = 0; i < n; i++) { const a = i / n * 6.28, r = fx.size * (.25 + Math.random() * .5); smoke.push({ x: fx.x + Math.cos(a) * r * .5, y: fx.y + Math.sin(a) * r * .5, z: -.6, vx: Math.cos(a) * fx.size * 2.6, vy: Math.sin(a) * fx.size * 2.2 + 1, r: Math.min(.34, fx.size * .16), age: 0, life: .24 + Math.random() * .12, color: '#8a6a78' }) }
+          pop(fx.x, fx.y, 11, ['#17151d', '#ff2f4a', '#ffd08a', '#6b4a30'], 9); break
         }
         case 'land': case 'jump': for (const d of [-1, 1]) smoke.push({ x: fx.x, y: fx.y + .1, z: .3, vx: d * 1.6, vy: .5, r: .14, age: 0, life: .3, color: '#8a8590' }); break
         case 'hurt': case 'vanhurt': shake = Math.max(shake, .24); pop(fx.x, fx.y, 8, ['#ff3b4c', '#ffffff'], 5); break
         case 'rescue': case 'win': case 'checkpoint': pop(fx.x, fx.y, fx.type === 'win' ? 26 : 9, FLOAT_COLORS, fx.type === 'win' ? 7 : 3.4, true); break
+        case 'absorb': ring(fx.x, fx.y, 1.5, .25, .22, '#ff2f4a', 0, .9); pop(fx.x, fx.y, 3, ['#ff2f4a', '#ffd08a'], 2.6, true); break
+        case 'drop': blast = 1; shake = .5; for (let i = 0; i < 4; i++) ring(fx.x, fx.y, .4, 6.4 - i * .8, .5, i % 2 ? '#ffd08a' : '#ff2f4a', i * .07, .9 - i * .1); pop(fx.x, fx.y, 14, FLOAT_COLORS, 9, true); break
+        case 'windup': case 'drip': break
         case 'pickup': pop(fx.x, fx.y, 10, ['#ffffff', '#d9fa69'], 4); break
         case 'bossin': shake = .35; break
       }
     },
     project(x, y) { const v = new THREE.Vector3(x, y, 0).project(camera); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H } },
-    render(g, dt) {
-      time += dt; kick = Math.max(0, kick - dt * 9); shake = Math.max(0, shake - dt * .9)
+    render(g, dt, beats) {
+      time += dt; blast = Math.max(0, blast - dt * .8); wide += ((g.boss ? 1 : 0) - wide) * Math.min(1, dt * 2.5); if (Math.abs(wide - framed) > .004 || (g.boss ? wide > .99 && framed !== 1 : false)) { if (g.boss && wide > .99) wide = 1; framed = wide; frame() }
+      const count = o.reduced ? 0 : beats ?? time * 2.3, beat = o.reduced ? 0 : Math.exp(-4 * (count - Math.floor(count)))
+      street.listen(g.boss ? g.phase === 'win' ? 999 : 116 + 26 * (1 - g.boss.hp / g.boss.max) : g.hero.x, count, Math.max(blast, g.phase === 'win' ? 1 : 0)); kick = Math.max(0, kick - dt * 9); shake = Math.max(0, shake - dt * .9)
       const amount = o.reduced ? 0 : shake, dist = tall / 2 / TAN, high = Math.max(0, g.hero.y + 3.1 - (base + tall)); lift += (high - lift) * Math.min(1, dt * 5)
       const cy = base + tall / 2 + lift, cx = g.cam + rnd(amount) * .5
       camera.position.set(cx, cy + 1.5 + rnd(amount) * .5, dist); camera.lookAt(cx, cy, 0); camera.updateMatrixWorld()
@@ -121,18 +130,20 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
 
       // Hero
       const h = g.hero, blink = h.safe > 0 && g.phase === 'play' && Math.floor(time * 16) % 2 === 0, me = person('hero', o.hero), dead = g.phase === 'dead', won = g.phase === 'win' && !h.inVan
-      const hero: PoseIn = { x: h.x, y: h.y, z: 0, face: h.face, stride: h.stride, pace: Math.abs(h.vx) / 5.8, ground: h.ground, vy: h.vy, crouch: h.crouch ? 1 : 0, act: dead ? 'down' : won ? 'cheer' : 'gun', swing: h.throwing > 0 ? h.throwing / .25 : h.melee > 0 ? h.melee / .25 : 0, aim: h.aim, recoil: h.recoil, time, style: 0, flash: h.hurt > .22 ? 1 : 0 }
+      const hero: PoseIn = { x: h.x, y: h.y, z: 0, face: h.face, stride: h.stride, pace: Math.abs(h.vx) / 5.8, ground: h.ground, vy: h.vy, crouch: h.crouch ? 1 : 0, act: dead ? 'down' : won ? 'cheer' : 'gun', swing: h.throwing > 0 ? h.throwing / .25 : h.melee > 0 ? h.melee / .25 : 0, aim: h.aim, recoil: h.recoil, time, style: 0, flash: h.hurt > .1 ? 2 : blink ? .3 : 0, beat, load: h.load }
       if (h.inVan) { me.group.visible = false; gun.visible = false }
-      else { gun.matrix.copy(me.pose(hero, dt)); me.group.visible = !blink; gun.visible = !blink && !dead && !won; shade(h.x, Math.max(0, floorOf(g, h.x, h.y)), 0, 1.1) }
+      else { gun.matrix.copy(me.pose(hero, dt)); me.group.visible = true; if (h.load >= 4 && !o.reduced) { const s = .62 + beat * .3; place(hush, h.x - h.face * .42, h.y + 1.45, -.5, 0, 0, 0, s, s, .4, '#ff2f4a') } gun.visible = !dead && !won; shade(h.x, Math.max(0, floorOf(g, h.x, h.y)), 0, 1.1) }
 
       // Neighbours: awake at the front, dancing at the back.
       for (const f of g.foes) {
         if (Math.abs(f.x - g.cam) > api.view / 2 + 2.5) continue
         if (f.kind === 'dron' || f.kind === 'megafono') { thingFoe(f); shade(f.x, 0, 0, f.kind === 'dron' ? .9 : 1.5); continue }
-        const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind), back = dancing ? -Math.min(1.9, f.act * 4) : f.kind === 'senora' ? .3 : 0, wind = f.state === 'windup' ? { vecino: .5, senora: .5, escoba: .34, presidente: .5 }[f.kind as 'vecino'] : 0
-        const swing = f.state === 'windup' ? .65 * (1 - Math.max(0, f.act) / wind) + .05 : f.state === 'recover' ? .85 : 0
+        const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind), back = dancing ? Math.min(1.2, f.act * 3) : f.kind === 'senora' ? .3 : 0, wind = f.state === 'windup' ? { vecino: .5, senora: .5, escoba: .43, presidente: .5 }[f.kind as 'vecino'] : 0
+        const swing = f.state === 'windup' ? .65 * (1 - Math.max(0, f.act) / wind) + .05 : f.state === 'recover' && f.kind !== 'escoba' || f.state === 'lunge' ? .85 : 0
         const act: PoseIn['act'] = dancing ? 'cheer' : f.state === 'scared' ? 'panic' : f.kind === 'escoba' ? 'broom' : f.kind === 'presidente' && f.shield > 0 ? 'shield' : 'walk'
-        const m = p.pose({ x: f.x, y: f.y, z: -back, face: f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, style: f.id % 7, flash: f.hurt > 0 && !dancing ? 1 : 0, spin: dancing && !o.reduced ? -f.act * 11 : 0 }, dt)
+        const m = p.pose({ x: f.x, y: f.y, z: -back, face: f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, style: f.id % 7, flash: f.hurt > 0 && !dancing ? 1 : 0, spin: dancing && !o.reduced ? -f.face * f.act * 8 : 0, size: dancing ? 1 - Math.max(0, f.act - .8) * .8 : 1 }, dt)
+        // What is about to fly is seen in the hand first.
+        if (f.state === 'windup' && (f.kind === 'vecino' || f.kind === 'senora')) for (const i of shotG[f.kind === 'vecino' ? 'zapatilla' : 'maceta']) place(i, m.elements[12], m.elements[13] + .12, m.elements[14], 0, 0, f.kind === 'vecino' ? .6 : 0, 1.15)
         if (!dancing) shade(f.x, f.y > .1 && f.ground ? f.y : Math.max(0, floorOf(g, f.x, f.y)), -back, 1)
         if ((f.kind === 'escoba' || f.kind === 'presidente') && !dancing && (f.kind === 'escoba' || f.shield > 0)) { const t = prop(f); t.matrix.copy(m); t.visible = true; paint(t, f.hurt > 0) }
       }
@@ -151,6 +162,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       const v = g.van; van.visible = !v.gone && Math.abs(v.x - g.cam) < api.view / 2 + 3
       if (van.visible) { const drive = h.inVan ? 1 : 0, bump = Math.sin(time * 26) * .018 * drive + Math.abs(Math.sin(time * 6.6)) * .05; van.position.set(v.x, v.y + bump, -.1); van.rotation.z = -v.vx * .006 + (v.ground ? 0 : v.vy * .012); van.scale.set(1, 1 + Math.abs(Math.sin(time * 6.6)) * .018, 1); cannon.rotation.set(0, h.face < 0 && drive ? Math.PI : 0, drive ? v.aim : .25); cannon.scale.setScalar(1 + v.recoil * .13); paint(van, v.hurt > 0); shade(v.x, 0, 0, 3.8) }
       drawBoss(g)
+      o.game.level.buckets.forEach((b, i) => { const t = (g.time + b.phase) % 2.6, pail = pails[i]; pail.visible = Math.abs(b.x - g.cam) < api.view / 2 + 1; if (!pail.visible) return; pail.position.set(b.x - .3, 4.75, -1.45); pail.rotation.z = t < .87 ? -t * .9 : Math.min(0, -2.1 + (t - .87) * 2); if (t < .87 && !g.boss) { if (Math.random() < .5) dust.push({ x: b.x + rnd(.12), y: 4.5, z: 0, vx: 0, vy: -1, vz: 0, s: .1, age: 0, life: .6, color: '#8fe4ff' }); place(blobs, b.x, .04, 0, -Math.PI / 2, 0, 0, 1.2, .6, 1) } })
       sync(g.crates, crates, c => crateG[c.kind], (t, c) => { t.position.set(c.x, c.y, -.15); t.rotation.z = c.hurt > 0 ? .05 : 0; paint(t, c.hurt > 0) }, g.cam)
       sync(g.pickups, gifts, p => giftG[p.gift], (t, p) => { t.position.set(p.x, p.y + .12 + Math.sin(time * 4) * .07, .25); t.rotation.y = Math.sin(time * 2.4) * .7; t.scale.setScalar(1.15) }, g.cam)
 
@@ -166,7 +178,8 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       // Notes rise from the party; everything loose falls and fades by shrinking.
       noteAt -= dt; if (noteAt <= 0) { noteAt = .4; const party = g.foes.filter(f => f.state === 'dance' && Math.abs(f.x - g.cam) < api.view / 2), f = party[Math.floor(Math.random() * party.length)]; if (f) dust.push({ x: f.x + rnd(.4), y: f.y + 1.9, z: -1, vx: rnd(.5), vy: 1.3, vz: 0, s: .42, age: 0, life: 1.3, color: FLOAT_COLORS[Math.floor(Math.random() * 4)], note: true }) }
       if (smoke.length > PUFFS) smoke = smoke.slice(-PUFFS); if (dust.length > BITS) dust = dust.slice(-BITS)
-      smoke = smoke.filter(p => { p.age += dt; if (p.age < 0) return true; const k = p.age / p.life; if (k >= 1) return false; p.vx *= .93; p.vy *= .94; p.x += p.vx * dt; p.y += (p.vy + .8) * dt; place(puffs, p.x, p.y, p.z, 0, 0, 0, p.r * (k < .25 ? .6 + k * 2.4 : 1.2 * (1 - (k - .25) / .75)), undefined, undefined, k < .3 ? p.color : k < .5 ? '#b8481e' : '#38323a'); return true })
+      smoke = smoke.filter(p => { p.age += dt; if (p.age < 0) return true; const k = p.age / p.life; if (k >= 1) return false; p.vx *= .93; p.vy *= .94; p.x += p.vx * dt; p.y += (p.vy + .8) * dt; place(puffs, p.x, p.y, p.z, 0, 0, 0, p.r * (k < .25 ? .6 + k * 2.4 : 1.2 * (1 - (k - .25) / .75)), undefined, undefined, p.color); return true })
+      rings = rings.filter(r => { r.age += dt; if (r.age < 0) return true; const k = r.age / r.life; if (k >= 1) return false; const s = r.from + (r.to - r.from) * (1 - (1 - k) ** 2); place(hush, r.x, r.y, r.z, 0, 0, 0, s, s, .5 * (1 - k * .8), r.color); return true })
       dust = dust.filter(b => { b.age += dt; const k = b.age / b.life; if (k >= 1) return false; if (!b.note) b.vy -= 15 * dt; else { b.vy *= .97; b.vx = b.vx * .96 + Math.sin(b.age * 6 + b.s * 40) * .06 } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.note) place(notes, b.x, b.y, Math.max(b.z, -1), 0, 0, Math.sin(b.age * 5) * .3, b.s * Math.min(1, k * 6) * Math.min(1, (1 - k) * 3), undefined, 1, b.color); else place(bits, b.x, b.y, b.z, b.age * 9, 0, b.age * 7, b.s * (1 - k * .7), undefined, undefined, b.color); return true })
       for (const m of [beam, wave, hush, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0 }
 
@@ -175,6 +188,11 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       if (!lite && dt > 0) { frames++; spent += dt; if (frames >= 90) { slow = spent / frames > 1 / 42 ? slow + 1 : 0; frames = 0; spent = 0; if (slow >= 2) { slow = 0; if (look === '3d' && ratio > 1) { ratio = Math.max(1, ratio - .5); fit() } else if (renderer.shadowMap.enabled && sun.castShadow) sun.castShadow = false } } }
     },
     dispose() { el.removeEventListener('webglcontextlost', lost); for (const p of people.values()) p.dispose(); street.dispose(); for (const t of trash) t.dispose(); forgetCasts(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
+  }
+  /** How much street fits; against the machine an upright phone steps back until both are in the picture. */
+  const frame = () => {
+    const aspect = W / H, least = 11 + 4.5 * framed; tall = aspect > 1.2 ? 7.8 : 9.4; if (tall * aspect < least) tall = least / aspect; if (tall * aspect > 18.5) tall = 18.5 / aspect
+    base = aspect > 1.2 ? -1.75 : -1.5; api.view = tall * aspect
   }
   const fit = () => {
     if (look === 'pixel') { const rows = Math.round(PIXEL_ROWS * Math.max(1, tall / 8)), cols = Math.round(rows * W / H); small.setSize(cols, rows); post.uniforms.size.value.set(cols, rows); renderer.setPixelRatio(lite ? .5 : Math.min(2, window.devicePixelRatio || 1)) } else renderer.setPixelRatio(ratio)
@@ -190,13 +208,14 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   }
   const drawBoss = (g: Game) => {
     const b = g.boss; boss.visible = Boolean(b); water.visible = foam.visible = aim.visible = false; if (!b) return
-    const shakeIt = b.move === 'carga' && b.t < .8 ? rnd(.06) : b.move === 'fuera' ? rnd(.09) : 0; boss.position.set(b.x + shakeIt, Math.abs(Math.sin(time * 14)) * .03, -.2); boss.rotation.z = b.move === 'fuera' ? -.05 : 0
+    const shakeIt = b.move === 'carga' && b.t < 1 ? rnd(.06) : b.move === 'fuera' ? rnd(.09) : 0; boss.position.set(b.x + shakeIt, Math.abs(Math.sin(time * 14)) * .03, -.2); boss.rotation.z = b.move === 'fuera' ? -.05 : 0
     brushes.forEach((t, i) => { t.rotation.y = time * (b.move === 'carga' ? 22 : 7) * (i ? -1 : 1) }); beacons.forEach((t, i) => t.scale.setScalar(Math.floor(time * 6 + i) % 2 ? 1.35 : .8)); paint(boss, b.hurt > 0)
     place(blobs, b.x, .03, 0, -Math.PI / 2, 0, 0, 5.6, 2.4, 1)
-    const j = jet(b), y = b.low ? .4 : 1.5, from = b.x - BOSS_BOX.half, to = g.level.boss.from - 2; nozzle.rotation.z = b.move === 'agua' ? (b.low ? .75 : .5) : b.move === 'basura' ? -.7 : .1
+    const j = jet(b), y = b.roof ? 3.1 : b.low ? .4 : 1.5, from = b.x - BOSS_BOX.half, to = g.level.boss.from - 2; nozzle.rotation.z = b.move === 'agua' ? (b.roof ? -.05 : b.low ? .75 : .5) : b.move === 'basura' ? -.7 : .1
     if (b.move === 'agua' && !j && b.t <= .95) { aim.visible = Math.floor(b.t * 12) % 2 === 0; aim.position.set((from + to) / 2, y, .3); aim.scale.set(from - to, b.low ? .7 : .85, 1) }
-    if (j) { water.visible = foam.visible = true; for (const w of [water, foam]) { w.position.set((from + to) / 2, y, 0); w.scale.set(1 + Math.sin(time * 50) * .1, from - to, 1 + Math.sin(time * 40) * .1) } foam.position.y += Math.sin(time * 30) * .08; for (let i = 0; i < 2; i++) dust.push({ x: to + Math.random() * (from - to), y: y + rnd(.3), z: .3, vx: -5, vy: 1 + Math.random() * 2, vz: rnd(1), s: .13, age: 0, life: .35, color: i ? '#ffffff' : '#8fe4ff' }) }
-    if (b.hp < b.max * .5 && b.move !== 'fuera' && Math.random() < .12) smoke.push({ x: b.x + 1.2, y: 3.6, z: 0, vx: .4, vy: 1.4, r: .32, age: .25, life: .9, color: '#38323a' })
+    if (j) { water.visible = foam.visible = true; for (const w of [water, foam]) { w.position.set((from + to) / 2, y, -.55); w.scale.set(1 + Math.sin(time * 50) * .1, from - to, 1 + Math.sin(time * 40) * .1) } foam.position.y += Math.sin(time * 30) * .08; for (let i = 0; i < 2; i++) dust.push({ x: to + Math.random() * (from - to), y: y + rnd(.3), z: .3, vx: -5, vy: 1 + Math.random() * 2, vz: rnd(1), s: .13, age: 0, life: .35, color: i ? '#ffffff' : '#8fe4ff' }) }
+    if (stuck(b) && b.move === 'carga') { boss.rotation.z = .035; beacons.forEach(t => t.scale.setScalar(.5)) }
+    if ((stuck(b) ? Math.random() < .5 : b.hp < b.max * .66 && b.move !== 'fuera' && Math.random() < (b.hp < b.max * .33 ? .2 : .08))) smoke.push({ x: b.x + 1.2, y: 3.6, z: 0, vx: .4, vy: 1.4, r: .32, age: .25, life: .9, color: '#5a525e' })
   }
   function sync<I extends { id: number; x: number }>(items: I[], map: Map<number, THREE.Group>, shape: (i: I) => THREE.BufferGeometry, set: (t: THREE.Group, i: I) => void, cam: number) {
     const live = new Set(items.map(i => i.id)); for (const [id, t] of map) if (!live.has(id)) { t.removeFromParent(); map.delete(id) }
