@@ -21,9 +21,9 @@ test('the library features one game, lists the rest and shows no internal text',
   await page.goto('/?seccion=arcade')
   const library = page.getByLabel('Biblioteca ARCADANZ')
   const entries = library.locator('.arcade-choice')
-  await expect(entries).toHaveCount(13)
+  await expect(entries).toHaveCount(14)
   await expect(library.locator('.arcade-featured')).toHaveCount(1)
-  await expect(library.locator('.arcade-library-heading')).toContainText('13 juegos')
+  await expect(library.locator('.arcade-library-heading')).toContainText('14 juegos')
   await expect(library).not.toContainText('src/')
   await expect(library).not.toContainText('repositorio')
   for (const entry of await entries.all()) {

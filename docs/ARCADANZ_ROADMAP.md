@@ -384,6 +384,10 @@ Desde el 27/12 (BU02, pendiente de aprobar) tiene modo CARRERA: 12 niveles que s
 
 Modo principal nuevo en `src/arcade/groovenight/` (motor puro con semilla, escena, audio y pantalla). El anterior queda como ARCADE RETRO. Pendiente de aprobar en móvil real.
 
+## Rey del Caño, 27/12
+
+Fútbol callejero cuatro contra cuatro en 3D: historia con los doce, equipo propio, carrera, copa, reto diario y liga por jornadas con partidos en directo. Publicación pedida por el propietario el 27/12. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=rey-del-cano`. Pendiente: probarlo en dos móviles reales, aprobar la portada, torneo mensual con equipos de fuera y dos jugadores en la misma pantalla.
+
 ## Letra pequeña (LP01) — tiendas, trolas y trampas en 3D, 27/12
 
 Nació como página suelta y el propietario pidió llevarlo a la app. Publicación pedida por él el 27/12; **salas y fluidez pendientes de probar en móviles reales**. El juego entero está en `public/arcade/letra-pequena/` (three.js r128 propio, sin compilar, en un marco del mismo origen) y `src/arcade/letra/` le presta la conexión, la salida y el atrás. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=letra-pequena`. De una a cuatro personas: contra la máquina, pasándose un móvil o en directo con código de sala. Los personajes son los doce del colectivo, modelados en 3D (`colectivo.js`, `gente/`), más ocho vecinos. Detalle, pruebas y pendientes en el registro (LP01).
