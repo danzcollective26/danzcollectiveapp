@@ -8,14 +8,13 @@ import { STREET, type CrateKind, type Gift, type Level, type Mate, type SweepKin
 export const STEP = 1 / 60
 export type WeaponId = 'plato' | 'casete' | 'graves' | 'laser'
 export type EnemyKind = 'vecino' | 'escoba' | 'senora' | 'presidente' | 'dron' | 'megafono' | 'revisor' | 'tardon' | 'obrero' | 'paloma'
-export type HeroId = 'costalero' | 'chicharro' | 'tomyhawk' | 'monolito' | 'cosanostra'
+export type HeroId = 'cosa' | 'chicharro' | 'tomyhawk' | 'monolito'
 /** The hero only changes the looks: every member of the crew plays the same. */
 export const HEROES: readonly { id: HeroId; name: string; note: string }[] = [
-  { id: 'costalero', name: 'EL COSTALERO', note: 'Lleva el bafle a cuestas.' },
+  { id: 'cosa', name: 'COSA', note: 'Lleva el bafle a cuestas.' },
   { id: 'chicharro', name: 'CHICHARRO', note: 'No sonríe ni ganando.' },
   { id: 'tomyhawk', name: 'TOMÁS', note: 'La música la pone él.' },
   { id: 'monolito', name: 'MONO', note: 'No ladra. Muerde.' },
-  { id: 'cosanostra', name: 'COSA', note: 'Rinde más con una copa.' },
 ]
 export interface Weapon { name: string; every: number; speed: number; damage: number; life: number; ammo: number; pierce: boolean; spread: number; size: number }
 export const WEAPONS: Record<WeaponId, Weapon> = {

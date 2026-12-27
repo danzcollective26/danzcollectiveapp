@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import type { Level, Platform } from './level'
 import { thing } from './things3d'
 import { Body } from '../clash/cast3d'
+import { posters, shafts, worn, type Lamps } from './paint3d'
 
 const hash = (n: number) => { const s = Math.sin(n * 91.7 + 4.3) * 43758.5453; return s - Math.floor(s) }
 const IRON = '#15141c'
@@ -13,8 +14,8 @@ export function sign(text: string, w: number, h: number, back: string, front: st
   if (back) { x.fillStyle = back; x.fillRect(0, 0, c.width, c.height) }
   const lines = text.split('\n'); let size = c.height / lines.length * .78; x.font = `${size}px ${o.font ?? "'Clash Anton', Impact, 'Arial Black', sans-serif"}`
   const wide = Math.max(...lines.map(l => x.measureText(l).width)); if (wide > c.width * .9) { size *= c.width * .9 / wide; x.font = `${size}px ${o.font ?? "'Clash Anton', Impact, 'Arial Black', sans-serif"}` }
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = front; if (o.neon) { x.shadowColor = front; x.shadowBlur = 22 }
-  lines.forEach((l, i) => { const y = c.height * (i + .5) / lines.length + size * .04; x.fillText(l, c.width / 2, y); if (o.neon) x.fillText(l, c.width / 2, y) })
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = front; if (o.neon) { x.shadowColor = front; x.shadowBlur = 13 }
+  lines.forEach((l, i) => { const y = c.height * (i + .5) / lines.length + size * .04; x.fillText(l, c.width / 2, y); if (o.neon) { x.save(); x.shadowBlur = 0; x.fillStyle = '#fff3e4'; x.globalAlpha = .72; x.fillText(l, c.width / 2, y); x.restore() } })
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, transparent: !back, fog: !o.neon })); m.rotation.z = o.tilt ?? 0; return m
 }
@@ -142,7 +143,7 @@ export function drawPlatform(s: Body, p: Platform) {
 
 export function buildStreet(level: Level, steps: THREE.Texture, ink: THREE.Material, shadows: boolean): Scenery {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { trash.push(o); return o }
-  const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps })), light = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
+  const lamps: Lamps = { every: 9, first: 3.8, high: 4.1, color: '#ffab5a', power: { value: 1 } }, toon = keep(worn(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps }), lamps)), light = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
   const eq = equaliser(), windows = keep(eq.material)
   const put = (g: THREE.BufferGeometry, m: THREE.Material, line = false) => { keep(g); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = shadows && m === toon; mesh.castShadow = false; group.add(mesh); if (line) { const o = new THREE.Mesh(g, ink); group.add(o); mesh.castShadow = shadows } return mesh }
   const end = Math.ceil((level.length + 14) / WIDE) * WIDE, solid = (x: number) => !level.holes.some(([a, b]) => x > a && x < b)
@@ -197,6 +198,8 @@ export function buildStreet(level: Level, steps: THREE.Texture, ink: THREE.Mater
   }), toon, true)
   for (const [sx, sy, w, h, text, back, front, neon] of SIGNS) { const m = sign(text, w, h, back, front, { neon, tilt: neon ? 0 : (hash(sx) - .5) * .06 }); keep(m.geometry); keep(m.material as THREE.Material); keep((m.material as THREE.MeshBasicMaterial).map!); m.position.set(sx, sy, sx > 124 ? -2.05 : neon ? -2.5 : -2.55); group.add(m) }
 
+  const cones = shafts(lamps, -14, end, 4.6, -1.9, x => !solid(x - .8)); keep(cones.geometry); keep(cones.material as THREE.Material); group.add(cones)
+  const pasted = posters([[8.1, 1.7, 0, .03], [9.2, 1.62, 4, -.04], [21.6, 1.7, 1, -.03], [35.2, 1.7, 3, .02], [36.3, 1.78, 0, .05], [43.4, 1.66, 2, -.03], [56, 1.75, 4, .03], [64.6, 1.7, 1, -.05], [65.7, 1.62, 3, .02], [84.6, 1.7, 2, .03], [88, 1.72, 0, -.04], [100, 1.66, 4, .02], [110.4, 1.7, 1, .04], [115.4, 1.72, 2, -.02]], -3.06); keep(pasted.geometry); keep(pasted.material as THREE.MeshBasicMaterial); keep((pasted.material as THREE.MeshBasicMaterial).map!); group.add(pasted)
   // Skyline and sky, following the camera.
   const far = put(thing(s => { for (let i = 0; i < 46; i++) { const w = 180 + hash(i) * 260, h = 260 + hash(i + 70) * 560; s.box(i % 3 ? '#6a6488' : '#5a5478', w, h, 60, (i - 23) * 330, h / 2 - 200, hash(i + 5) * 400, 0) } s.box('#5a5478', 130, 1300, 130, 1500, 500, 200, 0).add(new THREE.ConeGeometry(80, 300, 4), '#5a5478', 1500, 1300, 200) }), light); far.position.z = -26
   const skyG = keep(new THREE.PlaneGeometry(170, 46, 1, 3)), paint = new THREE.BufferAttribute(new Float32Array(skyG.attributes.position.count * 3), 3); skyG.setAttribute('color', paint)
@@ -212,5 +215,5 @@ export function buildStreet(level: Level, steps: THREE.Texture, ink: THREE.Mater
   const dawn = new THREE.Color('#ff8a4a'), moon = new THREE.Color('#d8dcec'), noon = new THREE.Color('#fff0c0'), disc = sun.material
   // The moon goes down over the first half; the sun comes up at the end of the side streets.
   const orb = (x: number) => { const day = x > 55, t = Math.max(0, Math.min(1, (x - 60) / 70)); sun.position.set(x + (day ? 5 - t * 11 : 9), day ? 3 + t * 9 : 13 - x * .12, -46); disc.color.copy(day ? dawn : moon); if (day) disc.color.lerp(noon, t); sun.scale.setScalar(day ? 2 : 1) }
-  return { group, listen: eq.listen, follow(cam: number) { far.position.x = cam * .86; dome.position.x = cam; orb(cam); return setHour(cam) }, dispose() { for (const t of trash) t.dispose() } }
+  return { group, listen: eq.listen, follow(cam: number) { far.position.x = cam * .86; dome.position.x = cam; orb(cam); lamps.power.value = 1 - .85 * Math.max(0, Math.min(1, (cam - 60) / 50)); return setHour(cam) }, dispose() { for (const t of trash) t.dispose() } }
 }

@@ -44,7 +44,7 @@ Propuesto para las siguientes misiones, sin hacer: la escalera o el metro, la ju
 
 ## Misión 2, EL METRO (27/12/2026)
 
-Tras la vuelta de expertos el propietario dijo «Vale mucho mejor sigamos». El costalero queda como protagonista.
+Tras la vuelta de expertos el propietario dijo «Vale mucho mejor sigamos». El costalero quedó como protagonista hasta que lo sustituyó COSA.
 Los bafles van en el primer tren: vestíbulo, andén de la estación SILENCIO, vías en obras, techo de un tren en marcha y cocheras.
 
 - **Enemigos nuevos:** el revisor (tres billetes en abanico, que el bafle se traga), el que llega tarde (corre sin parar y vuelve),
@@ -55,6 +55,19 @@ Los bafles van en el primer tren: vestíbulo, andén de la estación SILENCIO, v
 - Récord y medalla por misión. Las dos misiones están a la vista en el menú común; el atrás del móvil pausa y luego vuelve al menú.
 
 Propuesto, sin hacer: misión 3 (la junta, en el garaje) y misión 4 (la azotea).
+
+## COSA, portada y mejora gráfica (27/12/2026)
+
+Peticiones del propietario: «El protagonista debe ser Cosa» (con foto de referencia), «puede mejorar mucho a nivel gráfico» y una
+portada inspirada en Metal Slug con el protagonista.
+
+- **COSA** sustituye al costalero (`cosa` en `crowd3d.ts`): pelo corto, barba larga, camiseta negra con su tira de letras y el bafle a cuestas.
+  La foto no está en el repositorio. Quien tuviera guardado otro personaje que ya no existe pasa a COSA.
+- **`paint3d.ts`:** suciedad y luz de cada lámpara en el decorado, haces de luz, carteles, fuego pintado y resplandor con corrección de color.
+  Si el teléfono no llega, baja la resolución, luego quita el resplandor y al final las sombras. El aspecto píxel no lleva resplandor.
+- **Metro:** arcos con vidriera sobre los azulejos.
+- **Portada:** `portada-v1.webp` (de pie, con rótulo) y `portada-ancha-v1.webp` (tumbado). Hecha con los modelos del juego y rótulo propio; no
+  usa arte ni logotipo de Metal Slug. Pendiente del visto bueno.
 
 ## Comprobado y sin comprobar
 

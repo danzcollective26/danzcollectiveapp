@@ -14,10 +14,10 @@ import './bafle.css'
  * missions, playable. Local practice: the record stays in this browser and gives no DANZPOINTS.
  * It can be mounted anywhere (the library or an arcade machine): it takes the whole screen and calls `onBack`.
  */
-const SAVE = 'danz-bafle-v3', SHOTS: Record<LevelId, string> = { calle: '/arcade/bafle/calle-provisional-v5.webp', metro: '/arcade/bafle/metro-provisional-v1.webp' }
+const SAVE = 'danz-bafle-v3', SHOTS: Record<LevelId, string> = { calle: '/arcade/bafle/calle-v6.webp', metro: '/arcade/bafle/metro-v2.webp' }
 type Save = { best: number; medal: string; best2: number; medal2: string; mission: LevelId; hero: HeroId; look: LookId; music: boolean }
-const FRESH: Save = { best: 0, medal: '', best2: 0, medal2: '', mission: 'calle', hero: 'costalero', look: '3d', music: true }
-const load = (): Save => { try { return { ...FRESH, ...JSON.parse(localStorage.getItem(SAVE) ?? '{}') as Partial<Save> } } catch { return FRESH } }
+const FRESH: Save = { best: 0, medal: '', best2: 0, medal2: '', mission: 'calle', hero: 'cosa', look: '3d', music: true }
+const load = (): Save => { try { const kept = { ...FRESH, ...JSON.parse(localStorage.getItem(SAVE) ?? '{}') as Partial<Save> }; return HEROES.some(h => h.id === kept.hero) ? kept : { ...kept, hero: FRESH.hero } } catch { return FRESH } }
 const LOOKS: readonly { id: LookId; name: string; note: string }[] = [
   { id: '3d', name: '3D', note: 'La calle a todo color' }, { id: 'pixel', name: 'PÍXEL', note: 'Como una recreativa' },
 ]
@@ -148,8 +148,12 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   }
   const button = (name: 'jump' | 'fire' | 'ball') => { const off = () => { held.current[name] = false; if (name === 'fire') held.current.jump = false }; return ({ onPointerDown: (e: PointerEvent) => { hold(e); if (paused) return; held.current[name] = true; if (name !== 'fire') tap.current[name] = true }, onPointerMove: name === 'fire' ? slide : undefined, onPointerUp: off, onPointerCancel: off, onLostPointerCapture: off, onContextMenu: (e: React.MouseEvent) => e.preventDefault() }) }
 
+  // Lying down, the cover has no lettering: the menu writes the title itself.
+  const [wide, setWide] = useState(() => window.matchMedia?.('(orientation: landscape)').matches ?? false)
+  useEffect(() => { const m = window.matchMedia?.('(orientation: landscape)'), turn = () => setWide(m.matches); m?.addEventListener('change', turn); return () => m?.removeEventListener('change', turn) }, [])
+
   const best = save.mission === 'metro' ? save.best2 : save.best
-  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art={SHOTS[save.mission]} accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as LevelId })}
+  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art={wide ? '/arcade/bafle/portada-ancha-v1.webp' : '/arcade/bafle/portada-v1.webp'} artTitle accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as LevelId })}
     modes={LEVELS.map((l, i) => ({ id: l.id, name: `${i + 1} · ${l.title}`, note: l.brief, image: SHOTS[l.id], badge: (i ? save.medal2 : save.medal) || undefined }))}
     summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${lookOf(save.look).name}${best ? ` · RÉCORD ${num(best)}` : ''}`}
     notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} action={{ label: 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => void start() }}

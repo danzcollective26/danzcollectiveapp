@@ -8,6 +8,7 @@ import { Person, crowdInk, forgetCasts, type PoseIn } from './crowd3d'
 import { buildMetro } from './metro3d'
 import { buildStreet, sign } from './street3d'
 import * as T from './things3d'
+import { createGlow, puffMaterial } from './paint3d'
 
 export type LookId = '3d' | 'pixel'
 export interface Stage { /** Units of street that fit across. */ view: number; resize(w: number, h: number): void; /** `beats`: music played, in beats; without it the stage keeps its own time. */ render(g: Game, dt: number, beats?: number): void; effect(fx: Fx): void; project(x: number, y: number): { x: number; y: number }; setLook(look: LookId): void; dispose(): void }
@@ -30,7 +31,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const camera = new THREE.PerspectiveCamera(FOV, 1, 4, 150)
   const hemi = new THREE.HemisphereLight('#aab4d8', '#4a3a48', 1.7), sun = new THREE.DirectionalLight('#ffc890', 2.6); sun.castShadow = !lite; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.002; sun.shadow.normalBias = .03
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 12, bottom: -8, near: 1, far: 50 }); scene.add(hemi, sun, sun.target)
-  const steps = keep(new THREE.DataTexture(new Uint8Array([125, 190, 255]), 3, 1, THREE.RedFormat)); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true
+  const steps = keep(new THREE.DataTexture(new Uint8Array([92, 150, 212, 255]), 4, 1, THREE.RedFormat)); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true
   const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps })), hot = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps, emissive: '#ffffff', emissiveIntensity: .28 }))
   const inkBody = keep(crowdInk(3.4)), inkThing = keep(crowdInk(.028)), inkProp = keep(crowdInk(3.2))
   const metro = o.game.level.id === 'metro', street = (metro ? buildMetro : buildStreet)(o.game.level, steps, inkThing, !lite); scene.add(street.group)
@@ -66,12 +67,13 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number, z = 0) => { const i = new THREE.InstancedMesh(g, m, n); i.count = 0; i.frustumCulled = false; i.renderOrder = z; scene.add(i); trash.push(i); return i }
   const shotG = Object.fromEntries(Object.entries(T.SHOTS).map(([k, f]) => { const g = keep(f()); return [k, [many(g, inkThing, 60), many(g, toon, 60)]] })) as unknown as Record<string, THREE.InstancedMesh[]>
   const glow = keep(new THREE.MeshBasicMaterial({ color: '#ffffff' })), beam = many(keep(new THREE.BoxGeometry(1.5, .09, .09)), glow, 60), wave = many(keep(new THREE.TorusGeometry(1, .11, 8, 26, Math.PI * 1.1)), glow, 40), hush = many(keep(new THREE.TorusGeometry(1, .065, 6, 40)), glow, 46)
-  const puffM = keep(new THREE.MeshToonMaterial({ gradientMap: steps, emissive: '#442211', emissiveIntensity: .5 })), puffG = keep(new THREE.IcosahedronGeometry(1, 2)), puffs = many(puffG, puffM, PUFFS), bits = many(keep(new THREE.BoxGeometry(1, 1, 1)), glow, BITS)
+  const puffG = keep(new THREE.PlaneGeometry(2.9, 2.9)), puffs = many(puffG, keep(puffMaterial()), PUFFS, 5), puffAt = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 3), 3), bits = many(keep(new THREE.BoxGeometry(1, 1, 1)), glow, BITS)
   const noteMap = keep((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; x.font = '900 60px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = '#17121f'; x.strokeText('♪', 32, 34); x.fillStyle = '#fff'; x.fillText('♪', 32, 34); return new THREE.CanvasTexture(c) })())
   const notes = many(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: noteMap, transparent: true, alphaTest: .4, fog: false })), NOTES, 6)
   const blobMap = keep((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, r = x.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, '#07070ccc'); r.addColorStop(.6, '#07070c88'); r.addColorStop(1, '#07070c00'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })())
   const blobs = many(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: blobMap, transparent: true, depthWrite: false })), 60, 1)
-  type Puff = { x: number; y: number; z: number; vx: number; vy: number; r: number; age: number; life: number; color: string }
+  puffG.setAttribute('puff', puffAt)
+  type Puff = { /** 1 burns, 0 is only smoke. */ heat?: number; seed?: number; x: number; y: number; z: number; vx: number; vy: number; r: number; age: number; life: number; color: string }
   type Bit = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; age: number; life: number; color: string; note?: boolean }
   let marks: { x: number; age: number }[] = []
   type Ring = { x: number; y: number; z: number; from: number; to: number; age: number; life: number; color: string }
@@ -92,6 +94,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       gl_FragColor = vec4(floor(clamp(c, 0., 1.) * 9. + .5 + bayer(u * size) * .3) / 9., 1.); }` }))
   const screen = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); screen.add(new THREE.Mesh(keep(new THREE.PlaneGeometry(2, 2)), post))
 
+  const after = lite ? null : createGlow(renderer); let glowing = Boolean(after)
   let W = 1, H = 1, tall = 8, base = -1.5, lift = 0
   const api: Stage = {
     view: 16,
@@ -102,13 +105,14 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
     setLook(next) { look = next; fit() },
     effect(fx) {
       switch (fx.type) {
-        case 'shot': kick = 1; pop(fx.x, fx.y, fx.weapon === 'graves' || fx.weapon === 'bajo' ? 4 : 1, ['#fff3b0', '#ffd23f'], 3); break
+        case 'shot': kick = 1; smoke.push({ x: fx.x, y: fx.y, z: .25, vx: 0, vy: 0, r: fx.weapon === 'graves' || fx.weapon === 'bajo' ? .5 : .24, age: 0, life: .07, color: '#ffffff', heat: 1 }); pop(fx.x, fx.y, fx.weapon === 'graves' || fx.weapon === 'bajo' ? 4 : 1, ['#fff3b0', '#ffd23f'], 3); break
         case 'spark': pop(fx.x, fx.y, fx.block ? 2 : 3, fx.block ? ['#ffffff', '#8fb2ff'] : ['#ffffff', '#ffc04a', '#ff7a2a'], 4); break
         case 'melee': pop(fx.x, fx.y, 9, ['#ffffff', '#ff7a2a', '#ffc04a'], 6); shake = Math.max(shake, .1); break
         case 'dance': pop(fx.x, fx.y, 2, FLOAT_COLORS, 2.4, true); break
         case 'boom': {
           const n = fx.size < 1.25 ? 1 : 3; shake = Math.max(shake, .12 + fx.size * .07); { const s = Math.min(1.9, fx.size); ring(fx.x, fx.y, .2, s * 1.15, .24, '#ff2f4a'); ring(fx.x, fx.y, .1, s * .8, .26, '#ffd08a', .05) }
-          smoke.push({ x: fx.x, y: fx.y, z: .3, vx: 0, vy: 0, r: fx.size * .42, age: 0, life: .11, color: '#ffffff' })
+          smoke.push({ x: fx.x, y: fx.y, z: .3, vx: 0, vy: 0, r: fx.size * .42, age: 0, life: .11, color: '#ffffff', heat: 1 })
+          for (let i = 0; i < n * 2 + 2; i++) { const a = Math.random() * 6.28, r = fx.size * Math.random() * .45; smoke.push({ x: fx.x + Math.cos(a) * r, y: fx.y + Math.sin(a) * r * .8, z: -.35 + i * .02, vx: Math.cos(a) * fx.size * 1.5, vy: Math.sin(a) * fx.size + 1.3, r: Math.min(.95, fx.size * (.26 + Math.random() * .2)), age: -i * .025, life: .34 + Math.random() * .2, color: '#8a6a78', heat: 1 }) }
           for (let i = 0; i < n; i++) { const a = i / n * 6.28, r = fx.size * (.25 + Math.random() * .5); smoke.push({ x: fx.x + Math.cos(a) * r * .5, y: fx.y + Math.sin(a) * r * .5, z: -.6, vx: Math.cos(a) * fx.size * 2.6, vy: Math.sin(a) * fx.size * 2.2 + 1, r: Math.min(.34, fx.size * .16), age: 0, life: .24 + Math.random() * .12, color: '#8a6a78' }) }
           pop(fx.x, fx.y, 11, ['#17151d', '#ff2f4a', '#ffd08a', '#6b4a30'], 9); break
         }
@@ -191,16 +195,17 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       // Notes rise from the party; everything loose falls and fades by shrinking.
       noteAt -= dt; if (noteAt <= 0) { noteAt = .4; const party = g.foes.filter(f => f.state === 'dance' && Math.abs(f.x - g.cam) < api.view / 2), f = party[Math.floor(Math.random() * party.length)]; if (f) dust.push({ x: f.x + rnd(.4), y: f.y + 1.9, z: -1, vx: rnd(.5), vy: 1.3, vz: 0, s: .42, age: 0, life: 1.3, color: FLOAT_COLORS[Math.floor(Math.random() * 4)], note: true }) }
       if (smoke.length > PUFFS) smoke = smoke.slice(-PUFFS); if (dust.length > BITS) dust = dust.slice(-BITS)
-      smoke = smoke.filter(p => { p.age += dt; if (p.age < 0) return true; const k = p.age / p.life; if (k >= 1) return false; p.vx *= .93; p.vy *= .94; p.x += p.vx * dt; p.y += (p.vy + .8) * dt; place(puffs, p.x, p.y, p.z, 0, 0, 0, p.r * (k < .25 ? .6 + k * 2.4 : 1.2 * (1 - (k - .25) / .75)), undefined, undefined, p.color); return true })
+      smoke = smoke.filter(p => { p.age += dt; if (p.age < 0) return true; const k = p.age / p.life; if (k >= 1) return false; p.vx *= .93; p.vy *= .94; p.x += p.vx * dt; p.y += (p.vy + .8) * dt; p.seed ??= Math.random(); if (puffs.count < PUFFS) puffAt.setXYZ(puffs.count, p.seed, k, p.heat ?? 0); place(puffs, p.x, p.y, p.z, 0, 0, 0, p.r * (k < .25 ? .6 + k * 2.4 : 1.2 * (1 - (k - .25) / .75)), undefined, undefined, p.color); return true })
       rings = rings.filter(r => { r.age += dt; if (r.age < 0) return true; const k = r.age / r.life; if (k >= 1) return false; const s = r.from + (r.to - r.from) * (1 - (1 - k) ** 2); place(hush, r.x, r.y, r.z, 0, 0, 0, s, s, .5 * (1 - k * .8), r.color); return true })
       dust = dust.filter(b => { b.age += dt; const k = b.age / b.life; if (k >= 1) return false; if (!b.note) b.vy -= 15 * dt; else { b.vy *= .97; b.vx = b.vx * .96 + Math.sin(b.age * 6 + b.s * 40) * .06 } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.note) place(notes, b.x, b.y, Math.max(b.z, -1), 0, 0, Math.sin(b.age * 5) * .3, b.s * Math.min(1, k * 6) * Math.min(1, (1 - k) * 3), undefined, 1, b.color); else place(bits, b.x, b.y, b.z, b.age * 9, 0, b.age * 7, b.s * (1 - k * .7), undefined, undefined, b.color); return true })
       for (const m of [beam, wave, hush, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0 }
+      puffAt.needsUpdate = true
 
-      if (look === 'pixel') { renderer.setRenderTarget(small); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(screen, flat) } else renderer.render(scene, camera)
+      if (look === 'pixel') { renderer.setRenderTarget(small); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(screen, flat) } else if (glowing) after!.draw(scene, camera); else renderer.render(scene, camera)
       // A phone that cannot keep up gets fewer pixels first and no shadows later.
-      if (!lite && dt > 0) { frames++; spent += dt; if (frames >= 90) { slow = spent / frames > 1 / 42 ? slow + 1 : 0; frames = 0; spent = 0; if (slow >= 2) { slow = 0; if (look === '3d' && ratio > 1) { ratio = Math.max(1, ratio - .5); fit() } else if (renderer.shadowMap.enabled && sun.castShadow) sun.castShadow = false } } }
+      if (!lite && dt > 0) { frames++; spent += dt; if (frames >= 90) { slow = spent / frames > 1 / 42 ? slow + 1 : 0; frames = 0; spent = 0; if (slow >= 2) { slow = 0; if (look === '3d' && ratio > 1) { ratio = Math.max(1, ratio - .5); fit() } else if (glowing && look === '3d') glowing = false; else if (renderer.shadowMap.enabled && sun.castShadow) sun.castShadow = false } } }
     },
-    dispose() { el.removeEventListener('webglcontextlost', lost); for (const p of people.values()) p.dispose(); street.dispose(); for (const t of trash) t.dispose(); forgetCasts(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
+    dispose() { el.removeEventListener('webglcontextlost', lost); for (const p of people.values()) p.dispose(); street.dispose(); for (const t of trash) t.dispose(); after?.dispose(); forgetCasts(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
   }
   /** How much street fits; against the machine an upright phone steps back until both are in the picture. */
   const frame = () => {
@@ -209,7 +214,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   }
   const fit = () => {
     if (look === 'pixel') { const rows = Math.round(PIXEL_ROWS * Math.max(1, tall / 8)), cols = Math.round(rows * W / H); small.setSize(cols, rows); post.uniforms.size.value.set(cols, rows); renderer.setPixelRatio(lite ? .5 : Math.min(2, window.devicePixelRatio || 1)) } else renderer.setPixelRatio(ratio)
-    renderer.setSize(W, H, false)
+    renderer.setSize(W, H, false); if (glowing) after!.size(el.width, el.height)
   }
   const floorOf = (g: Game, x: number, y: number) => { let best = 0; for (const p of g.level.platforms) if (x > p.x && x < p.x + p.w && y >= p.y - .05 && p.y > best) best = p.y; return best }
   const thingFoe = (f: Foe) => {

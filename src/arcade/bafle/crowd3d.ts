@@ -8,23 +8,32 @@ import { BONES, Body, SIZE, base, buildCast, type Bone, type FighterId, type Loo
 import { inkMaterial } from '../clash/figure3d'
 import { reach } from '../clash/rig3d'
 
-export type Who = FighterId | 'costalero' | 'vecino' | 'escoba' | 'senora' | 'presidente' | 'revisor' | 'tardon' | 'obrero'
+export type Who = FighterId | 'cosa' | 'vecino' | 'escoba' | 'senora' | 'presidente' | 'revisor' | 'tardon' | 'obrero'
 type V = [number, number, number]
-const SKIN = '#b9794f', WOOD = '#6b4a30', SACK = '#f4ecd8', SASH = '#d8202c'
+const SKIN = '#e3ae8b', HAIR = '#1b161b', WOOD = '#6b4a30', SASH = '#d8202c'
 const CONES: readonly (readonly ['tail0' | 'tail1', number, number])[] = [['tail0', 74, 28], ['tail1', 137, 21]]
 const NEIGHBOURS: Record<Exclude<Who, FighterId>, { look: Look; dress: (s: Body) => void }> = {
-  // The hero carries the sound system the way the bearers of a procession carry theirs: sackcloth on the head,
-  // red sash round the waist and the whole weight on the neck. Nobody else in the street has that outline.
-  costalero: {
-    look: { skin: SKIN, top: '#e6e0d2', topDark: '#b8b1a2', legs: '#23222b', shoe: '#e6e0d2', sole: '#8a6a44', sleeve: 0, scale: 1, broad: 1.12, arm: 16.5, brow: '#17110f', eyes: 'none' },
+  // COSA, drawn from the owner's photo: cropped black hair, a beard down to the chest, a black T-shirt with its strip of
+  // letter tiles, and the whole sound system on the back. Nobody else in the street has that outline.
+  cosa: {
+    look: { skin: SKIN, top: '#23222b', topDark: '#3a3946', legs: '#46546f', shoe: '#efece4', sole: SASH, sleeve: 1, scale: 1, broad: 1.12, arm: 15.5, brow: HAIR, eyes: 'none' },
     dress: s => {
-      s.on('hips').tube(SASH, 32, 32, 34, 0, 12, 0, 0, 0, 16).box(SASH, 15, 62, 6, -27, -24, 14, 2, 0, 0, -.12).on('hips', 0); for (const y of [4, 12, 20]) s.add(new THREE.TorusGeometry(32.4, 1.1, 5, 18), '#8f1019', 0, y, 0, Math.PI / 2)
-      // Sackcloth: a thick roll on the brow and the cloth down the neck.
-      s.on('head').ball(SACK, 34, 0, 47, -5, 1, .82, 1).add(new THREE.TorusGeometry(30, 13, 8, 18), SACK, 0, 49, 0, Math.PI / 2 - .12).box(SACK, 56, 46, 12, 0, 22, -29, 5, .16)
-      s.on('head', 0).add(new THREE.TorusGeometry(37, 2.6, 5, 18), SASH, 0, 56, 0, Math.PI / 2 - .12)
-      // Hard face: broken nose, sunken eyes, moustache and jaw in shadow.
-      s.box('#6a4430', 48, 15, 44, 0, 4.5, 5, 6).box(SKIN, 12, 17, 15, 1, 28, 31, 3, 0, 0, .12).box('#17110f', 32, 9, 7, 0, 18.5, 30, 3).box('#17110f', 9, 13, 6, -16, 13, 28, 2).box('#17110f', 9, 13, 6, 16, 13, 28, 2).box('#17110f', 46, 7, 8, 0, 44, 29, 3)
-      for (const x of [-13, 13]) s.box('#5e3a28', 17, 9, 4, x, 38, 27, 2).box('#f4efe4', 9, 3.4, 4, x, 37, 28.6, 1).box('#17110f', 3.6, 3.8, 4, x + 1, 37, 29.6, 1)
+      s.on('hips').box('#a8895a', 62, 9, 45, 0, 14, 0, 3).box('#e8c25a', 12, 11, 4, 0, 14, 23, 2)
+      // Hair cut short with an uneven fringe, faded at the sides.
+      s.on('head').hair(HAIR, 32.5, 47, -5, .84).box(HAIR, 46, 12, 12, 0, 58, 21, 5)
+      s.on('head', 0).box('#4a3530', 60.6, 20, 34, 0, 41, -9, 6); for (const [x, h] of [[-15, 9], [-4, 13], [8, 10], [17, 7]]) s.box(HAIR, 9, h, 6, x, 53, 27, 2, 0, 0, x * .01)
+      // The beard: full at the jaw, then long and tapering, always in front of the chest.
+      s.on('head').box(HAIR, 62, 27, 46, 0, 9, 7, 10).box(HAIR, 54, 30, 32, 0, -10, 18, 11).box(HAIR, 42, 28, 25, 0, -30, 24, 10).box(HAIR, 26, 20, 17, 0, -47, 27, 7)
+      s.on('head', 0).box(HAIR, 36, 9, 9, 0, 21, 29, 4).box(HAIR, 9, 16, 8, -17, 15, 28, 3).box(HAIR, 9, 16, 8, 17, 15, 28, 3).box('#c0736a', 19, 6, 6, 0, 13.5, 30, 2.5)
+      for (const [x, y, h] of [[-13, -12, 26], [2, -18, 34], [14, -10, 24]]) s.box('#3d343c', 3, h, 3, x, y, 34 - Math.abs(y) * .02, 1, 0, 0, x * -.006)
+      s.box(SKIN, 12, 17, 14, 0, 29, 31, 4)
+      for (const x of [-13, 13]) s.box('#a86f5a', 18, 5, 4, x, 41, 27, 2).box('#f4efe4', 11, 5, 4, x, 37, 28.4, 2).box('#17110f', 5, 5, 4, x + 1, 37, 29.4, 1.5)
+      // The print: a waving strip with two rows of tiles, a round face and a yellow stick.
+      s.on('chest', 0)
+      s.box('#e9e6ee', 64, 29, 3, 0, 27, 21.6, 1).box('#17161d', 61, 26, 3.4, 0, 27, 21.8, 1)
+      for (let i = 0; i < 7; i++) s.box('#b9b4c4', 4.6, 5, 3, -26 + i * 6.4, 34 - Math.sin(i / 6 * Math.PI) * 2, 22.6, .6)
+      for (let i = 0; i < 5; i++) s.box('#f4f2f6', 7, 9, 3, -25 + i * 8.6, 23 - Math.sin(i / 4 * Math.PI) * 2, 22.6, .8)
+      s.ball('#f4f2f6', 5.5, 18, 24, 22, 1, 1, .35).box('#ffc93a', 6.5, 14, 3, 26, 30, 22.6, 1).box('#f4ecd8', 6.5, 7, 3, 26, 19, 22.6, 1)
       // The bafle, on the back: its cones look at whoever is watching.
       s.on('chest').box(WOOD, 84, 150, 78, 0, 104, -66, 3).box('#3a271a', 90, 9, 84, 0, 176, -66, 1).box('#3a271a', 90, 9, 84, 0, 32, -66, 1)
       s.box('#16141b', 5, 130, 66, -42, 104, -66, 1)
@@ -32,8 +41,8 @@ const NEIGHBOURS: Record<Exclude<Who, FighterId>, { look: Look; dress: (s: Body)
       // Each cone hangs from a free bone: it beats with the music.
       for (const [bone, , r] of CONES) s.on(bone).add(new THREE.CylinderGeometry(r, r * .4, 10, 20), SASH, 0, 0, 0, 0, 0, Math.PI / 2).ball('#16141b', r * .38, -5, 0, 0, .6, 1, 1)
       s.on('chest')
-      for (const x of [-25, 25]) s.box('#a8895a', 9, 84, 6, x, 44, 24, 2, 0, 0, x * .004).box('#a8895a', 9, 8, 66, x, 84, -6, 2)
-      for (const side of ['L', 'R'] as const) s.on(`fore${side}`).tube(SASH, 13.5, 13, 16, 0, -30).on(`shin${side}`).tube(SACK, 15.5, 15, 26, 0, -46)
+      for (const x of [-29, 29]) s.box(SASH, 9, 84, 6, x, 44, 24, 2, 0, 0, x * .004).box(SASH, 9, 8, 66, x, 84, -6, 2)
+      for (const side of ['L', 'R'] as const) s.on(`fore${side}`).tube(SASH, 13.5, 13, 13, 0, -31)
     },
   },
   vecino: {
@@ -136,7 +145,7 @@ export class Person {
     this.toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.steps })
     // Rim of street light: sodium on one side, cold sky on the other. It lifts dark clothes off a dark street.
     this.toon.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float edge = smoothstep(.42, .7, 1. - abs(normal.z));
-outgoingLight += (vec3(.32, .5, .8) * smoothstep(.1, .6, -normal.x) + vec3(1., .5, .2) * smoothstep(.1, .6, normal.x) + vec3(.3, .32, .42) * smoothstep(.3, .8, normal.y)) * edge * .75;
+outgoingLight += (vec3(.32, .5, .8) * smoothstep(.1, .6, -normal.x) + vec3(1., .5, .2) * smoothstep(.1, .6, normal.x) + vec3(.3, .32, .42) * smoothstep(.3, .8, normal.y)) * edge * 1.05;
 #include <opaque_fragment>`) }; this.toon.customProgramCacheKey = () => 'bafle-person'
     this.meshes = [this.ink, this.toon].map(m => { const mesh = new THREE.SkinnedMesh(this.cast.geometry, m); mesh.bind(this.skeleton, I); mesh.frustumCulled = false; this.group.add(mesh); return mesh })
     this.meshes[1].castShadow = shadow
@@ -208,7 +217,7 @@ outgoingLight += (vec3(.32, .5, .8) * smoothstep(.1, .6, -normal.x) + vec3(1., .
       const cape = this.cast.tail === 'cape', size = SIZE.tail * .9; let from = new THREE.Vector3(0, cape ? 78 : 50, cape ? -25 : -30).applyMatrix4(cape ? chest : head).toArray() as V
       for (let i = 0; i < 3; i++) { const t = Math.max(-.4, Math.min(1.5, .22 + run * .75 + i * .06 - p.vy * .05 + Math.sin(p.time * 5 - i) * .07)), to: V = [from[0] - Math.sin(t) * size, from[1] - Math.cos(t) * size, from[2] - Math.sin(t) * 7]; this.limb(`tail${i as 0 | 1 | 2}`, from, to, [1, .01, .45], .9, .9); from = to }
     }
-    if (this.who === 'costalero') for (const [bone, y, r] of CONES) { const pump = 1 + (p.beat ?? 0) * (.1 + (p.load ?? 0) * .07); this.set(bone, new THREE.Matrix4().multiplyMatrices(chest, new THREE.Matrix4().makeScale(1 + (p.beat ?? 0) * .8, pump, pump).setPosition(-46 - (p.beat ?? 0) * (r / 5), y, -66))) }
+    if (this.who === 'cosa') for (const [bone, y, r] of CONES) { const pump = 1 + (p.beat ?? 0) * (.1 + (p.load ?? 0) * .07); this.set(bone, new THREE.Matrix4().multiplyMatrices(chest, new THREE.Matrix4().makeScale(1 + (p.beat ?? 0) * .8, pump, pump).setPosition(-46 - (p.beat ?? 0) * (r / 5), y, -66))) }
     this.skeleton.boneTexture!.needsUpdate = true
     if (p.flash > 1) this.toon.emissive.setRGB(.9, .04, .06); else this.toon.emissive.setScalar(p.flash > 0 ? p.flash * .5 : 0)
     // Where the prop goes: the gun turns with the aim, the broom with the blow.
