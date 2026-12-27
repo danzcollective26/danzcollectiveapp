@@ -1,8 +1,8 @@
 # OPERACIÓN BAFLE (nombre provisional)
 
 Juego de correr y disparar estilo recreativa de los 90, pedido el 27/12/2026. Código en `src/arcade/bafle/`.
-Se abre con `?seccion=arcade&juego=operacion-bafle` o desde `/test`. Fuera de la biblioteca y sin portada
-aprobada: la imagen es una captura provisional. No concede DANZPOINTS.
+Publicado el 27/12/2026 por orden del propietario («Sí, publícalo ya»): biblioteca del Arcade, recreativa de HOTEL DANZ,
+`/test` y `?seccion=arcade&juego=operacion-bafle`. No concede DANZPOINTS.
 
 **Idea:** son las siete y la comunidad de vecinos se ha llevado los bafles y a medio colectivo. Aquí no muere
 nadie: a quien le das con la música, sale girando del mapa, para que nada en el suelo parezca un enemigo.

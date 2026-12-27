@@ -48,3 +48,11 @@ for (const [id, name] of [['garaje', '3 · EL GARAJE'], ['azotea', '4 · LA AZOT
   await expect.poll(async () => Number(await game.getAttribute('data-score')), { timeout: 20_000 }).toBeGreaterThan(0)
   await page.keyboard.up('ArrowRight'); await page.keyboard.up('j'); expect(errors).toEqual([])
 })
+
+test('OPERACIÓN BAFLE: se abre desde la biblioteca y al salir vuelve a ella', async ({ page }) => {
+  await page.goto('/?seccion=arcade')
+  await page.locator('.arcade-choice-bafle').click()
+  const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await expect(lobby).toBeVisible()
+  await lobby.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ' }).click()
+  await expect(page.locator('.arcade-choice-bafle')).toBeVisible()
+})
