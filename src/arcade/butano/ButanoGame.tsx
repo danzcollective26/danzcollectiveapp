@@ -20,8 +20,10 @@ import './butano.css'
  */
 type Mode = 'carrera' | 'casa' | 'reto'
 type Hud = { score: number; hearts: number; sleep: number; horns: number; mult: number; items: number; total: number; keys: boolean; phase: Game['phase']; stage: number; loop: number; water: boolean; stars: number; bonus: number }
+/** Lose and he is off again: he is never here. */
+const AWAY = ['SE HA IDO A BALI', 'ESTABA EN TOKIO', 'SE VUELVE A LIMA', 'OTRO VUELO MENOS']
 /** How a career level ended: `stars` 0 is a loss. */
-type Outcome = { level: number; stars: number; score: number; record: boolean; hoodie: string | null }
+type Outcome = { away: string; level: number; stars: number; score: number; record: boolean; hoodie: string | null }
 type Result = { score: number; loop: number; stage: number; record: boolean }
 const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', CAREER_KEY = 'danz-butano-career-v1', HOODIE = 'danz-butano-hoodie-v1', COVER = '/arcade/butano/portada-y-las-llaves-v1.webp', SCENE = '/arcade/butano/escenario-v1.webp'
 const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
@@ -76,7 +78,7 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
     const level = g.stage, before = readCareer(), next = stars ? recordCareer(before, level, stars, g.score, CAREER.length) : before
     if (stars) { write(CAREER_KEY, next); setCareer(next); setPick(careerOpen(next, CAREER.length)) }
     const won = HOODIES.find(h => h.need > finished(before) && h.need <= finished(next))
-    done.current = window.setTimeout(() => { pausedRef.current = true; release(); setOutcome({ level, stars, score: g.score, record: stars > 0 && g.score > (before.best[level] ?? 0), hoodie: won?.name ?? null }) }, stars ? 1700 : 1500)
+    done.current = window.setTimeout(() => { pausedRef.current = true; release(); setOutcome({ away: AWAY[Math.floor(Math.random() * AWAY.length)], level, stars, score: g.score, record: stars > 0 && g.score > (before.best[level] ?? 0), hoodie: won?.name ?? null }) }, stars ? 1700 : 1500)
   }
 
   useEffect(() => {
@@ -195,7 +197,7 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
       help={<>
         <h2>SUBE. SALTA. NO TE DUERMAS.</h2>
         <p>WiTzMi vuelve a casa a las siete, sin llaves, y el butanero reparte a lo bruto.</p>
-        <p><b>CARRERA</b>: doce niveles por el barrio, el estudio, el club y la azotea. Cada colega te manda al siguiente. Cada tres niveles ganas una sudadera.</p>
+        <p><b>CARRERA</b>: doce niveles por el barrio, el estudio, el club y la azotea. Cada colega te manda al siguiente. Cada tres niveles ganas una sudadera. Y Bau está en todas partes: búscalo.</p>
         <p><b>Cruceta</b> para andar y subir escaleras. <b>SALTAR</b>: mantén pulsado para llegar más alto. En una escalera, saltar te suelta.</p>
         <p><b>Las bombonas</b> ruedan hasta la calle. Si una silba y parpadea, va a bajar por la próxima escalera.</p>
         <p><b>Toldos y colchones</b> te lanzan al piso de arriba, pero acaban rotos.</p>
@@ -247,14 +249,14 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
     </div></div>}
     {outcome && ended && <div className="butano-overlay" role="dialog" aria-modal="true" aria-label={outcome.stars ? 'Nivel superado' : 'Nivel perdido'}><div className="butano-outcome">
       {outcome.stars ? <>
-        <small>NIVEL {ended.number} · {num(outcome.score)}{outcome.record && ' · MARCA NUEVA'}</small><Stars n={outcome.stars}/>
+        <small>NIVEL {ended.number} · {num(outcome.score)}{outcome.record && ' · MARCA NUEVA'}</small><Stars n={outcome.stars}/>{outcome.stars === 3 && <p className="butano-fiera">¡FIERA!</p>}
         <div className="butano-talk"><Pixels grid={CREW[ended.friend.id]}/><p><b>{FRIENDS[ended.friend.id]}</b>{ended.line}</p></div>
         {outcome.hoodie && <p className="butano-prize">SUDADERA NUEVA: {outcome.hoodie}</p>}
         {outcome.level < CAREER.length - 1 ? <button type="button" className="is-main" autoFocus onClick={() => start(outcome.level + 1)}>NIVEL {outcome.level + 2}</button>
           : <><h1>¡EN CASA!</h1><div className="butano-crew" aria-hidden="true">{CAREER.slice(0, -1).map(l => <Pixels key={l.id} grid={CREW[l.friend.id]}/>)}</div><p className="butano-sr">Todo el colectivo sale a despedirte.</p></>}
         <button type="button" onClick={() => start(outcome.level)}>{outcome.stars < 3 ? 'A POR LAS 3 ESTRELLAS' : 'REPETIR'}</button>
       </> : <>
-        <small>NIVEL {ended.number} · {ended.name}</small><h1>HOY, AL PORTAL</h1><p>{FRIENDS[ended.friend.id]} te sigue esperando arriba.</p>
+        <small>NIVEL {ended.number} · {ended.name}</small><h1>{outcome.away}</h1><p>WiTzMi nunca está, pero vuelve siempre. {FRIENDS[ended.friend.id]} te espera arriba.</p>
         <button type="button" className="is-main" autoFocus onClick={() => start(outcome.level)}>OTRA VEZ</button>
       </>}
       <button type="button" onClick={leave}>MAPA</button>

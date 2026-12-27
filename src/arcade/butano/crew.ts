@@ -40,8 +40,8 @@ export const CREW: Record<FriendId, Grid> = {
   mike: friend({ h: 'd', x: 'w', X: 'W', t: 'K' }, HAIR.messy, [STUBBLE, 2, 13], [front(['...yssss', '...yy...', '....yyyy', '......yY']), 2, 16], [['yy', 'yw'], 17, 21]),
   // Beanie, thin moustache and ice-blue piping, with the tape measure round his neck.
   juanfran: friend({ h: 'K', x: 'T', X: 'K', t: 'T' }, front(['....BBBB', '..BBBBBB', '..BBBBBB', '..KKKKKK', '..KKKKKK']), [front(['.....ddd']), 2, 13], [['cc', 'cc', 'cc', 'cc', 'cc', 'cc', 'cc'], 9, 17], [front(['..yy....', '..y.....', '..yy....', '..y.....', '..yy....']), 3, 17]),
-  // Dinner jacket, blue bow tie, goatee and a match he never lights.
-  roncero: friend({ h: 'k', H: 'k', x: 'K', X: 'k', t: 'K', w: 'w' }, front(['...KKKKK', '..KKKKKK', '..KKKKKK', '..KKKsss', '..K.....']), [front(['.....KKK', '....KmKm', '......KK', '......KK']), 2, 13], [front(['......ww', '......ww', '.......w', '.......w', '.......w']), 2, 17], [['C.CC.C', 'CCCCCC', 'C.CC.C'], 7, 16], [['.r', 'q.', 'q.'], 15, 11]),
+  // Long hair, headband with a flower, round glasses, tie-dye and all the time in the world.
+  roncero: friend({ h: 'k', x: 'v', X: 'z', t: 'C' }, null, [front(['....KKKK', '..KKKKKK', '..KKKKKK', '..nynyny', '.KKKs...', '.KK.....', '.KK.....', '.KK.....', '.KK.....', '.KKK....', '.KKK....', '.KKK....', '.KKK....', '..KK....']), 2, 4], [['.vvv...vvv.', 'vcccvkvcccv', 'vcccv.vcccv', '.vvv...vvv.'], 5, 10], [front(['....kk.k', '....kkkk', '.....kkk']), 2, 14], [['.yyyyyy.', 'y.cccc.y', 'y.cvvc.y', 'yycvvcyy', '..cccc..'], 6, 18], [['.p.', 'pyp', '.p.'], 14, 5]),
   // Rainbow visor, RGB stripes and the camera that has been rolling for four hours.
   alpi: friend({ h: 'a', x: 'K', X: 'k', t: 'U' }, HAIR.messy, [STUBBLE, 2, 13], [['kkkkkkkkkkkkkk', 'krroyynnccCzzk', 'kwroyynnccCzzk', 'kkkkkkkkkkkkkk'], 3, 9], [front(['CCCCCC', 'nnnnnn', 'rrrrrr']), 4, 19], [['..KKK..', 'KKKKKKr', 'KbccbKK', 'KcwCcKK', 'KbccbKK', 'KKKKKKK'], 13, 20]),
   // Glasses, grey hoodie and the gauntlet he printed himself. Layer by layer.
@@ -51,29 +51,31 @@ export const CREW: Record<FriendId, Grid> = {
   mono: friend({ h: 'K', H: 'K', x: 'K', X: 'k', t: 'K' }, HAIR.fade, [BEARD, 2, 13], [['yyy', 'yyy'], 2, 18], [['w', 'w', 'w'], 18, 11], [['.yyy', 'KKK.', '.yyy'], 16, 21]),
   // THIS IS DANZ: bronze helmet, shades and the red cape.
   leon: friend({ h: 'Y', x: 's', X: 'S', t: 'a' }, front(['.......r', '......rr', '....YYYY', '..YYYyyy', '.YYYyyyy', '.YYYYYYY']), [front(['.YYkkkkk', '.YYkkWkk', '.YYSkkks', '.YY.....', '.YY.....']), 2, 9], [front(['rr......', 'rr......', 'rr......', 'rr......', 'rr......', 'rr......', 'rr......', '.r......', '.r......']), 1, 17], [front(['rrrrrrrr']), 2, 17], [front(['..aaaaaa', '..aaaaay']), 2, 22]),
-  // Fringe, green jumper and a record that comes out on Friday. Or the next one.
-  tomy: friend({ h: 'K', x: 'N', X: 'K', t: 'T' }, HAIR.fringe, [['..KKKK..', '.KWKKKK.', 'KWKvvKKK', 'KKvwwvKK', 'KKvwwvKK', 'KKKvvKWK', '.KKKKWK.', '..KKKK..'], 12, 18]),
-  // Hard hat and hi-vis vest: he builds everything, sometimes the right way round.
-  bau: friend({ h: 'K', x: 'l', X: 'n', t: 'T' }, front(['......yy', '...yyyYy', '..yyyyYy', '..yyyyYy', '.YYYYYYY']), [STUBBLE, 2, 13], [front(['...WW...', '...WW...', '...WWWWW', '...WWWWW']), 2, 18], [['bb.b', 'bbbb', '.bb.', '.rr.', '.rr.', '.rr.'], 16, 17]),
-  // Long beard, white hoodie and a black coat over the shoulders.
-  cosa: friend({ h: 'K', H: 'K', x: 'w', X: 'W', t: 'b' }, HAIR.short, [BEARD, 2, 13], [front(['.KKKKKKK', '..KKKKKK', '....KKKK', '.....KKK']), 2, 16], [front(['KKK.....', 'KKK.....', 'KKK.....', 'KKK.....', 'KKK.....', 'KKK.....', 'KKK.....', 'KK......', 'KK......']), 1, 17], [['y'], 3, 23]),
+  // Fringe, green jumper and the keyboard: he is the one who makes the music.
+  tomy: friend({ h: 'K', x: 'N', X: 'K', t: 'T' }, HAIR.fringe, [['KKKKKKKKKKKKKKKKKKKK', 'KrKyKnKbbbbbbbbccccK', 'KwkwwkwkwwkwkwwkwkwK', 'KwwwwwwwwwwwwwwwwwwK', 'KKKKKKKKKKKKKKKKKKKK'], 0, 20]),
+  // Hard hat, hi-vis vest and a whisky, neat. He is in every level if you look.
+  bau: friend({ h: 'K', x: 'l', X: 'n', t: 'T' }, front(['......yy', '...yyyYy', '..yyyyYy', '..yyyyYy', '.YYYYYYY']), [STUBBLE, 2, 13], [front(['...WW...', '...WW...', '...WWWWW', '...WWWWW']), 2, 18], [['W...W', 'WqqqW', 'WoowW', 'WOOOW', '.WWW.'], 15, 20]),
+  // Long beard, white hoodie, a black coat over the shoulders and a drink: he is working.
+  cosa: friend({ h: 'K', H: 'K', x: 'w', X: 'W', t: 'b' }, HAIR.short, [BEARD, 2, 13], [front(['.KKKKKKK', '..KKKKKK', '....KKKK', '.....KKK']), 2, 16], [front(['KKK.....', 'KKK.....', 'KKK.....', 'KKK.....', 'KKK.....', 'KKK.....', 'KKK.....', 'KK......', 'KK......']), 1, 17], [['y'], 3, 23], [['W...W', 'WrrrW', 'WrwrW', '.WWW.', '..W..', '.WWW.'], 15, 19]),
   yeppo: YEPPO,
 }
 
 /* ---------- The ones who throw: 38 × 50, feet on the last row ---------- */
 const MUG: Grid = front(['....ssssss', '..ssssssss', '..ssssssss', '..ssssssss', '..sskkksss', '..ssswksss', '.Sssskksss', '.SsssssssS', '..ssssssSS', '..ssssmmmm', '..Ssssssss', '...Sssssss', '....SSSSSS'])
 const YELL: Grid = front(['..sssmmmmm', '..sssmwwww', '..sssmpppp', '...ssmmmmm'])
+/** Chicharro does not smile. Not even when he throws a record at you. */
+const SERIOUS: Grid = front(['..ssssssSS', '..ssssssss', '..ssssmmmm', '..sssmsSss'])
 const TOP: Grid = front(['.....xxxss', '..xxxxxxxs', '.xxxxxxxxx', '.xxxxxxxxx', '.xxxxxxxxX', '..xxxxxxxX', '..xxxxxxxX', '..xxxxxxxX', '..xxxxxxxX', '..XXXXXXXX', '..KKKKKKKy', '..tttttttt'])
-const big = (inks: Inks, extra: Part[], prop: Grid) => {
+const big = (inks: Inks, extra: Part[], prop: Grid, shout = YELL) => {
   const sleeve = (g: Grid) => ink(g, { o: 'x', O: 'X', w: 'x', q: 'x' }), legs = ink(BOOTS, { o: 't', O: 't' })
-  const pose = (yell: boolean, bob: number, arms: Part[]): Grid => ink(stack(38, 50, [legs, 9, 42], [TOP, 9, 31 + bob], [MUG, 9, 19 + bob], ...(yell ? [[YELL, 9, 27 + bob] as Part] : []), ...extra.map(([g, x, y]): Part => [g, x, y + bob]), ...arms), inks)
+  const pose = (yell: boolean, bob: number, arms: Part[]): Grid => ink(stack(38, 50, [legs, 9, 42], [TOP, 9, 31 + bob], [MUG, 9, 19 + bob], ...(yell ? [[shout, 9, 27 + bob] as Part] : []), ...extra.map(([g, x, y]): Part => [g, x, y + bob]), ...arms), inks)
   const up = (dy: number): Part[] => [[sleeve(SLEEVE.high), 6, 25 - dy], [mirror(sleeve(SLEEVE.high)), 27, 25 - dy], [prop, 19 - (prop[0].length >> 1), 5 - dy]]
   const low = sleeve(SLEEVE.low), beat = sleeve(SLEEVE.beat)
   return { idle: [pose(false, 0, [[low, 6, 33], [mirror(low), 27, 33]]), pose(false, 1, [[beat, 5, 34], [mirror(beat), 27, 34]])], windup: [pose(true, 0, up(0)), pose(true, 0, up(1))], throw: [pose(true, 1, [[beat, 5, 34], [mirror(low), 27, 35]])] }
 }
 const DISC: Grid = ['.....KKKKK.....', '...KKBBBBBKK...', '..KBWWKKKKKBK..', '.KBWKKKKKKKKBK.', '.KWKKKKKKKKKBK.', 'KBKKKKvvvKKKKBK', 'KBKKKvvVvvKKKBK', 'KBKKKvVwVvKKKBK', 'KBKKKvvVvvKKKBK', 'KBKKKKvvvKKKKBK', '.KBKKKKKKKKKWK.', '.KBKKKKKKKKWBK.', '..KBKKKKKWWBK..', '...KKBBBBBKK...', '.....KKKKK.....']
 const SACK: Grid = ['.....aaa.....', '....aEEEa....', '.....yyy.....', '...aEEEEEa...', '..aEEEEEEEa..', '.aEEEkkkEEEa.', '.aEEkkEEEEEa.', 'aEEkkkkkEEEEa', 'aEEEkkEEEEEEa', 'aEEkkkkEEEEEa', 'aEEEkkEEEEEEa', '.aEEEkkkEEEa.', '..aaaaaaaaa..']
-export const CHICHARRO = big({ x: 'r', X: 'm', t: 'B', h: 'a' }, [[front(['.....hhhhh', '...hhhhhhh', '..hhhhhhhh', '..hhhhhhhh', '..hhhhssss', '..hh......']), 9, 16], [front(['......KKKK', '...KKK....', '..KK......', '..K.......', '.KK.......', '.K........', '.rK.......', 'rrK.......', 'rrK.......', '.rK.......']), 9, 15], [front(['....w.....', '...www..w.', '....w..www', '........w.', '....w.....', '...www..w.', '....w..www']), 9, 34]], DISC)
+export const CHICHARRO = big({ x: 'r', X: 'm', t: 'B', h: 'a' }, [[front(['.....hhhhh', '...hhhhhhh', '..hhhhhhhh', '..hhhhhhhh', '..hhhhssss', '..hh......']), 9, 16], [front(['......KKKK', '...KKK....', '..KK......', '..K.......', '.KK.......', '.K........', '.rK.......', 'rrK.......', 'rrK.......', '.rK.......']), 9, 15], [front(['....w.....', '...www..w.', '....w..www', '........w.', '....w.....', '...www..w.', '....w..www']), 9, 34]], DISC, SERIOUS)
 export const MIKE = big({ x: 'w', X: 'W', t: 'K' }, [[['....d..dd...d..dd...', '...dddddddddddddd...', '..dddddddddddddddd..', '.dddddddddddddddddd.', '..dddddddddddddddd..', '..dddsddsssddsddsd..', '..dd............dd..'], 9, 15], [front(['..Sssss...', '..SSss....', '..SSSs....', '...SSSSSSS', '....SSSSSS']), 9, 27], [front(['....y.....', '.....yy...', '......yyy.', '........yy', '.........Y']), 9, 32]], SACK)
 export const CRATE: Grid = ['.vKcKyKnKrK.', '.vKcKyKnKrK.', 'aaaaaaaaaaaa', 'aAAAAAAAAAAa', 'aaaaaaaaaaaa', 'aAAAwwwwAAAa', 'aAAAAAAAAAAa', 'aaaaaaaaaaaa']
 export const BILLS: Grid = ['..nnnnnnnn..', '..nllwwlln..', '..NNNNNNNN..', '.nnnnnnnnn..', '.nllwwlllnn.', '.NNNNNNNNNN.', 'nnnnnnnnnnnn', 'nlllwwwwllln', 'NNNNNNNNNNNN']

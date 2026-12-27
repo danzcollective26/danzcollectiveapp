@@ -17,7 +17,7 @@ export type Bouncer = { id: number; x: number; w: number; floor: number; lift: n
 export type Mover = { id: number; x: number; y: number; w: number; ax: number; ay: number; period: number; phase: number }
 export type Pot = { id: number; x: number; floor: number; lift: number }
 export type Walker = { kind: 'paloma' | 'gato'; floor: number; x0: number; x1: number; fromLoop?: number }
-export type ItemKind = 'movil' | 'cartera' | 'gafas' | 'llave' | 'vinilo' | 'cable' | 'factura' | 'pizza' | 'pase' | 'mechero' | 'casete' | 'cafe'
+export type ItemKind = 'movil' | 'cartera' | 'gafas' | 'llave' | 'vinilo' | 'cable' | 'factura' | 'pizza' | 'pase' | 'mechero' | 'casete' | 'cafe' | 'copa' | 'pasaporte'
 export type Item = { id: number; kind: ItemKind; x: number; floor: number; lift: number }
 /** Club laser standing on a floor: on for 40 % of its period, and it blinks before it fires. */
 export type Beam = { id: number; floor: number; x: number; period: number; phase: number }
@@ -39,6 +39,8 @@ export type Level = {
   dark?: boolean
   /** A second pair of hands: takes every other throw. */
   helper?: { x: number; floor: number }
+  /** Bau is everywhere: where he is standing this time, glass in hand, minding his own business. */
+  bau?: { x: number; floor: number }
   /** Who is waiting at the door in the career, and on which side of it. */
   friend?: { id: FriendId; side: -1 | 1 }
 }

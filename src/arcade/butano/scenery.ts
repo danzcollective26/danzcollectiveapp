@@ -1,6 +1,6 @@
 import { surface } from './engine'
 import { H, W, type Floor, type Level, type Look } from './levels'
-import { CRATE } from './crew'
+import { CRATE, CREW } from './crew'
 import { BOTTLE, PALETTE as C, sprite } from './sprites'
 
 /**
@@ -163,6 +163,9 @@ export function paint(c: Ctx, level: Level) {
   sets[level.look](c, level)
   for (const q of level.signs ?? []) sign(c, q.x, q.y, q.text, q.ink)
   for (const f of level.floors) floor(c, level, f)
+  if (level.bau) { // Half in the shadows, so nobody takes him for something to jump over.
+    const s = sprite(CREW.bau), x = level.bau.x / 2; c.globalAlpha = 0.5; c.drawImage(s, Math.round(x) - 10, py(level.floors[level.bau.floor], x) - s.height + 1); c.globalAlpha = 1
+  }
   if (level.look !== 'fachada') { const look = LOOK[level.look]; for (let y = 276; y < PH; y += 4) for (let x = 0; x < PW; x += 8) rect(c, x + (y % 8 ? 0 : 4), y, 7, 3, look.dark) }
   level.ladders.forEach((_, i) => ladder(c, level, i))
 }

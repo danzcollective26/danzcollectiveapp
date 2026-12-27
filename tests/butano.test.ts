@@ -163,6 +163,7 @@ test('the career: twelve levels, always harder, each with its own friend and som
   assert.equal(CAREER.length, 12); assert.equal(new Set(CAREER.map(l => l.id)).size, 12); assert.equal(new Set(CAREER.map(l => l.friend.id)).size, 12)
   CAREER.forEach((l, i) => { assert.equal(l.number, i + 1); assert.ok(FRIENDS[l.friend.id] && l.line.length > 20 && l.line.length < 110, l.id); if (i) assert.ok(l.heat! > CAREER[i - 1].heat!, `${l.id} is faster than the one before`) })
   assert.equal(heat(createGame(1, 11, 0, CAREER)), 3.8)
+  for (const l of CAREER) if (l.friend.id !== 'bau') { const f = l.floors[l.bau!.floor]; assert.ok(l.bau!.x > f.x0 + 14 && l.bau!.x < f.x1 - 14, `Bau stands on something in ${l.id}`) }
   // Lasers never stand on a ladder: you would have nowhere to wait.
   for (const l of CAREER) for (const b of l.beams ?? []) for (const s of l.ladders) if (s.lower === b.floor || s.upper === b.floor) assert.ok(Math.abs(s.x - b.x) > 24, `${l.id}: laser ${b.id} and ladder ${s.id}`)
 })

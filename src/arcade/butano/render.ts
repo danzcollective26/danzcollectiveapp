@@ -11,8 +11,8 @@ export const PIXEL = "'Butano Pixel',monospace"
 type Bit = { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; size: number; color: string }
 type Ring = { x: number; y: number; size: number; color: string; life: number; max: number }
 type Popup = { x: number; y: number; text: string; born: number; color: string }
-const SHOUTS = { butanero: ['¡BUTANO!', '¡VA!', '¡TOMA YA!'], vecina: ['¡SON LAS 7!', '¡GAMBERRO!', '¡TOMA!', '¡NO ES UN BAJO!'], tecnico: ['¡TOMA 47!', '¡UNA MÁS!', '¡ESE NO!', '¡QUE SE ENFRÍA!'], mike: ['¿ME DEJAS 5?', '¡CON FACTURA!', '¡LO COMPRO!', '¡EL LUNES!'], paloma: ['¡CURRUCÚ!', '¡SON MÍAS!', '¡CURRUCÚ!'] }
-const GRUMBLES = ['¡TÍO!', '¡OYE!', '¡BUAH!', '¡QUE MADRUGO!', '¡MIS RIZOS!']
+const SHOUTS = { butanero: ['¡BUTANO!', '¡VA!', '¡TOMA YA!'], vecina: ['¡SON LAS 7!', '¡GAMBERRO!', '¡TOMA!', '¡NO ES UN BAJO!'], tecnico: ['ESTOY CONTENTO.', '¡TOMA 47!', 'NO ME HACE GRACIA.', 'ESTA ES MI RISA.'], mike: ['¿ME DEJAS 5?', '¡CON FACTURA!', '¡LO COMPRO!', '¡EL LUNES!'], paloma: ['¡CURRUCÚ!', '¡SON MÍAS!', '¡CURRUCÚ!'] }
+const GRUMBLES = ['¡TÍO!', '¡OYE!', '¡BUAH!', '¡EN BALI NO PASA!', '¡ME VUELVO A TOKIO!']
 const WET = { g: 'c', G: 'C', t: 'w', T: 'W', h: 'C', H: 'c', d: 'C' } as Record<string, string>
 const wetSuit = new Map<Grid, Grid>()
 const wet = (g: Grid) => { let v = wetSuit.get(g); if (!v) { v = g.map(r => [...r].map(c => WET[c] ?? c).join('')); wetSuit.set(g, v) } return v }
@@ -24,6 +24,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
   let set: HTMLCanvasElement | null = null, setFor = '', glass: HTMLCanvasElement | null = null
   let shake = 0, flash = 0, flashColor = '#fff', beatAt = -1e9, shouts = 0
   const bits: Bit[] = [], rings: Ring[] = [], popups: Popup[] = [], words = new Map<string, HTMLCanvasElement>()
+  /** Where he was yesterday. He is never here. */
+  const TRIPS = ['VENGO DE TOKIO', 'AYER, EN LIMA', '¿ESTO ES MADRID?', 'SALGO PARA BALI']
+  let trips = 0, sawBau = ''
   let bubble: { who: 'boss' | 'hero'; text: string; until: number } | null = null
   const stars = Array.from({ length: 12 }, (_, i) => ({ x: (i * 47 + 9) % PW, y: (i * 29 + 5) % 92, p: i * 1.7 }))
 
@@ -162,6 +165,11 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     if (p.stun > 0) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; rect(p.x / 2 + Math.cos(a) * 9, p.y / 2 - 27 + Math.sin(a) * 2, 2, 2, C.y) }
   }
   function speech(g: Game, now: number) {
+    const p = g.player, bau = g.level.bau
+    if (!bubble && g.phase === 'play') {
+      if (bau && sawBau !== g.level.id && p.floor === bau.floor && Math.abs(p.x - bau.x) < 26) { sawBau = g.level.id; say('hero', '¿OTRA VEZ BAU?', now, 1300) }
+      else if (p.still > 5 && p.still < 5.1) say('hero', TRIPS[trips++ % TRIPS.length], now, 1900)
+    }
     if (!bubble || now > bubble.until) { bubble = null; return }
     const b = g.level.boss, text = word(bubble.text, '#000', null), w = text.width + 5
     const [x, y] = bubble.who === 'hero' ? [g.player.x / 2, g.player.y / 2 - 30] : b.kind === 'vecina' ? [g.bossX / 2, 16] : b.kind === 'paloma' ? [g.bossX / 2, 22] : [b.x / 2 + 8, surface(g.level.floors[b.floor], b.x) / 2 - 46]

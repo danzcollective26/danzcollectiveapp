@@ -234,6 +234,8 @@ export const ITEMS: Record<ItemKind, Grid> = {
   pase: ['.v......v.', '..v....v..', '...v..v...', '....vv....', '.wwwKKwww.', '.wwwwwwww.', '.wVVVVVVw.', '.wwwwwwww.', '.wwCCCCww.', '.wwCCCCww.', '.wwwwwwww.', '.wKKKKKKw.', '.wwwwwwww.'],
   mechero: ['....o...', '...oy...', '...yyo..', '...ywy..', '...oyo..', '..WWWb..', '..WbWbK.', '.nnnnnN.', '.nlnnnN.', '.nlnnnN.', '.nnnnnN.', '.nnnnnN.', '.NNNNNN.'],
   casete: ['CCCCCCCCCCCC', 'CwwwwwwwwwwC', 'CwrrrrrrrrwC', 'CwwwwwwwwwwC', 'CwKKKKKKKKwC', 'CwKwKKKKwKwC', 'CwKKKKKKKKwC', 'CwwwwwwwwwwC', 'CCCbbbbbbCCC', 'CCbKbbbbKbCC'],
+  copa: ['.........', 'WW.....WW', 'W.qqqqq.W', 'W.owwoo.W', 'W.owwow.W', 'W.oooww.W', 'W.OOOOO.W', 'WWWWWWWWW', '.WWWWWWW.'],
+  pasaporte: ['mmmmmmmmm', 'mrrrrrrrm', 'mrryyyrrm', 'mryrrryrm', 'mryyyyyrm', 'mryrrryrm', 'mrryyyrrm', 'mrrrrrrrm', 'mryyyyyrm', 'mrrrrrrrm', 'mmmmmmmmm'],
   cafe: ['...w..w...', '..w..w....', '...w..w...', '..........', '.aaaaaaa..', '.wwwwwww..', '.wwwwwwwW.', '.wrwrwww.W', '.wrrrwww.W', '.wwrwwwwW.', '.wwwwwww..', '..WWWWW...'],
 }
 export const FOUNTAIN: Grid = ['WWWWWWWW.', 'WbbbbbbW.', '.WWWWWW..', '..KKKK...', '..KBBK...', '..KwwK...', '..KWWK...', '..KBBK...', '..KBBK...', '..KBBK...', '..KBBK...', '..KBBK...', '..KBBK...', '..KBBK...', '.KKKKKK..']

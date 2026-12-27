@@ -58,6 +58,7 @@
 .lobby-settings .butano-hoodies button[aria-pressed=true]{border-color:#fcdc34;background:#1c1838}.butano-hoodies button:disabled{opacity:.45}
 .butano-overlay p{margin:0;line-height:1.7}.butano-overlay>.butano-outcome{max-height:100%;overflow-y:auto}.butano-outcome .butano-stars{justify-content:center;font-size:34px}
 .butano-talk{display:grid;grid-template-columns:72px 1fr;align-items:end;gap:12px}.butano-talk svg{width:72px;height:auto}.butano-talk p{padding:12px;background:#fcfcfc;color:#000}.butano-talk p b{display:block;color:#c0182c}
+.butano-fiera{color:#d8fc5c;text-align:center;font-size:16px}
 .butano-prize{padding:10px;background:#d8fc5c;color:#000;text-align:center}
 .butano-crew{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.butano-crew svg{width:100%;height:auto}
 @media (max-width:379px){.butano-hud{gap:9px}.butano-items small{display:none}.butano-score b{font-size:13px}}
