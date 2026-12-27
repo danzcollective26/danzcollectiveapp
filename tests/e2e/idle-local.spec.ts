@@ -76,13 +76,22 @@ test('the hands, the clothes, the paint, the team and the nights', async ({ page
   const rooms = Array.from({ length: 12 }, () => ({ level: 4, staff: 2, stock: 8, energy: 20 }))
   await page.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw) }, [KEY, JSON.stringify({ v: 1, loops: 5000, goal: 20, rooms, done: { mine: 12 } })])
   await page.goto(URL_NEW); await expect(page.locator('.lo-tags')).toBeAttached({ timeout: 60_000 })
-  // On the mark of the door there is always somebody waiting, with a pass to look at.
-  const card = page.getByRole('region', { name: '¿Es el pase de hoy?' })
-  await expect(async () => { if (!await card.isVisible()) await walk(page, -1.95, -0.5); await expect(card).toBeVisible({ timeout: 8_000 }) }).toPass({ timeout: 110_000 })
-  for (const b of await card.getByRole('button').all()) { const box = (await b.boundingBox())!; expect(box.height).toBeGreaterThanOrEqual(44); expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width) }
-  // The verdict stays less than a second, too little for a slow machine: what counts is that the game took the answer.
+  // On the mark of the door there is always somebody waiting, with a pass to look at. The card gives way to the next client
+  // after four seconds, so it is measured and touched in one go; what counts is that the game took the answer.
   const tries = () => page.evaluate(key => (JSON.parse(localStorage.getItem(key)!) as { done: { tries?: number } }).done.tries ?? 0, KEY)
-  await expect(async () => { if (!await tries()) await card.getByRole('button').first().click({ timeout: 4_000 }); await expect.poll(tries, { timeout: 8_000 }).toBeGreaterThan(0) }).toPass({ timeout: 60_000 })
+  await walk(page, -1.95, -0.5)
+  await expect(async () => {
+    if (!await tries()) {
+      const keys = await (await page.waitForFunction(() => {
+        const all = [...document.querySelectorAll('section[aria-label="¿Es el pase de hoy?"] button')].map(b => b.getBoundingClientRect())
+        return all.length > 1 && all.map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height }))
+      }, undefined, { timeout: 15_000 })).jsonValue()
+      if (!keys) throw new Error('No card')
+      await page.mouse.click(keys[0].x + keys[0].width / 2, keys[0].y + keys[0].height / 2)
+      for (const k of keys) { expect(k.height).toBeGreaterThanOrEqual(44); expect(k.x).toBeGreaterThanOrEqual(0); expect(k.x + k.width).toBeLessThanOrEqual(page.viewportSize()!.width) }
+    }
+    await expect.poll(tries, { timeout: 8_000 }).toBeGreaterThan(0)
+  }).toPass({ timeout: 110_000 })
   await page.getByRole('button', { name: /^Tú/ }).click(); await page.getByRole('button', { name: 'Cambiarme de ropa' }).click()
   const wardrobe = page.getByRole('region', { name: 'Tu ropa' });
   // The phone's Back undoes one step, it does not leave the game.
