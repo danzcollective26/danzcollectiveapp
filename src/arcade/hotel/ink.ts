@@ -1,6 +1,6 @@
 /**
- * The print of EL LOCAL. Every room is a poster in three inks (black, its colour and paper) with clean
- * surfaces and soft shadows, and people are stickers in full colour stuck on top. Nothing here changes the rules.
+ * The look of EL LOCAL: clean surfaces in natural colours with a touch of the colour of the room, and people
+ * as stickers in full colour stuck on top. Nothing here changes the rules.
  */
 import * as THREE from 'three'
 import { LAMPS, shared, TONE, VERTEX, type RoomUniforms } from '../edificio/materials.ts'
@@ -22,14 +22,12 @@ varying vec3 vParty; varying vec3 vLight;
 ${HEAD}
 void main(){
   vec3 light = vLight * uDim, party = uParty[0] * vParty.r + uParty[1] * vParty.g + uParty[2] * vParty.b;
-  // Clean surfaces: the paint of each thing says which ink it is, and the light only makes it a little darker or lighter.
-  float paint = pow(dot(vC, LUM), 1. / 2.2), lamp = dot(light, LUM);
-  vec3 deep = mix(uInk, uTone, .68), c = paint < .5 ? mix(uInk, deep, smoothstep(.12, .34, paint)) : deep;
-  c = mix(c, uTone, smoothstep(.38, .62, paint)); c = mix(c, uPaper, smoothstep(.74, .93, paint));
-  // A thing with a strong colour of its own keeps part of it, so a room is not a single stain.
-  vec3 own = pow(vC, vec3(1. / 2.2)); float sat = max(own.r, max(own.g, own.b)) - min(own.r, min(own.g, own.b));
-  c = mix(c, own, smoothstep(.3, .75, sat) * .55);
-  float shade = clamp(lamp / (lamp + .55) * 1.75, 0., 1.12); c = mix(mix(uInk, c, .42), c, shade) + uFlash * .25;
+  // Clean surfaces in the colour that each thing has in real life, a little calmer than the paint in the tin.
+  vec3 own = pow(vC, vec3(1. / 2.2)); own = mix(vec3(dot(own, LUM)), own, .86); own = mix(own, uPaper * own, .5);
+  // The room keeps a breath of its colour, so one still knows where one is from afar.
+  vec3 c = mix(own, mix(uTone * (.35 + dot(own, LUM)), uTone, .15), .13);
+  float lamp = dot(light, LUM), shade = clamp(lamp / (lamp + .55) * 1.7, 0., 1.1); vec3 warmth = mix(vec3(1.), light / max(.001, max(light.r, max(light.g, light.b))), .22);
+  c = mix(mix(uInk, c, .5), c * 1.06 * warmth, shade) + uFlash * .25;
   float v = dot(c, LUM);
   // The DROP paints over the inks with light.
   c += tone(party * .55) * .75 * (.35 + v);
