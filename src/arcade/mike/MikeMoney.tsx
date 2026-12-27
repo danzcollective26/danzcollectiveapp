@@ -1,14 +1,16 @@
+import { useBackStep } from '../backStep'
 import { useEffect, useRef, useState } from 'react'
 import ArcadeLobby from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { joystickVector, STICK_REACH } from '../joystick'
 import { BOSS_INFO, CITIES, cityById, type CityId } from './cities.ts'
-import { bosses, choose, createGame, fireDrop, levelOf, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId } from './engine.ts'
+import { bosses, choose, createGame, fireDrop, FUSIONS, fusionReady, levelOf, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId } from './engine.ts'
 import { createMikeAudio, type MikeAudio } from './audio.ts'
 import { loadModels } from './models3d.ts'
 import { createRenderer } from './render.ts'
 import { createStage3D, type Stage3D } from './stage3d.ts'
 import { upgradeIcon } from './sprites.ts'
+import { buy, canBuy, costOf, earn, PERK_IDS, PERKS, readFund, saveFund, type Fund, type PerkId } from './taller.ts'
 import './mike.css'
 
 /**
@@ -57,12 +59,36 @@ function UpgradeIcon({ id }: { id: UpgradeId }) {
   return <canvas ref={ref} className="mike-icon" aria-hidden="true"/>
 }
 
+/** Colour tier of a level-up card: how far along that upgrade is, and gold for a special version. */
+const TIERS = { comun: 'COMÚN', rara: 'RARA', epica: 'ÉPICA', especial: 'ESPECIAL' } as const
+function tierOf(level: number, fused: boolean): keyof typeof TIERS { return fused ? 'especial' : level >= 3 ? 'epica' : level >= 1 ? 'rara' : 'comun' }
+/** Shows which extra a weapon still needs for its special version. */
+function fusionHint(g: Game | null, id: UpgradeId) {
+  if (!g || !(id in WEAPONS)) return null
+  const fusion = FUSIONS[id as keyof typeof WEAPONS]
+  return levelOf(g, fusion.with) ? null : `Al máximo y con ${PASSIVES[fusion.with].name}: ${fusion.name}.`
+}
+function MikeFund({ fund, onBuy }: { fund: Fund; onBuy: (id: PerkId) => void }) {
+  return <section className="mike-fund" aria-label="El fondo de Mike">
+    <header><strong>EL FONDO DE MIKE</strong><b>{fund.money} €</b></header>
+    <p>Lo que recoges en cada partida, ganes o pierdas, se queda aquí. Es dinero de broma.</p>
+    {PERK_IDS.map(id => { const cost = costOf(fund, id), max = PERKS[id].costs.length, level = fund.perks[id]; return <button key={id} type="button" disabled={!canBuy(fund, id)} onClick={() => onBuy(id)} aria-label={`${PERKS[id].name}, nivel ${level} de ${max}. ${PERKS[id].text} ${cost === null ? 'Completa' : `Cuesta ${cost} euros`}`}>
+      <strong>{PERKS[id].name}</strong><span>{PERKS[id].text}</span><i aria-hidden="true">{Array.from({ length: max }, (_, i) => <u key={i} data-on={i < level ? '' : undefined}/>)}</i><em>{cost === null ? 'LISTO' : `${cost} €`}</em>
+    </button> })}
+  </section>
+}
+
 export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const [progress, setProgress] = useState<Progress>(() => readProgress())
   // The lobby replays the last city played or chosen.
   const [cityId, setCityIdState] = useState<CityId>(() => { try { const saved = localStorage.getItem(LAST_CITY); return CITIES.some(c => c.id === saved) && isOpen(readProgress(), saved as CityId) ? saved as CityId : 'madrid' } catch { return 'madrid' } })
   const setCityId = (id: CityId) => { setCityIdState(id); try { localStorage.setItem(LAST_CITY, id) } catch { /* Optional preference. */ } }
   const [hud, setHud] = useState<Hud | null>(null)
+  const [fund, setFund] = useState<Fund>(() => readFund()), [shop, setShop] = useState(false)
+  const spend = (id: PerkId) => { const next = buy(fund, id); if (next === fund) return; saveFund(next); setFund(next) }
+  // Each run is banked once, even if its end is seen by two frames.
+  const banked = useRef<Game | null>(null)
+  const bank = (g: Game) => { if (banked.current === g) return; banked.current = g; setFund(before => { const next = earn(before, g.mike.money); saveFund(next); return next }) }
   const [muted, setMutedState] = useState(() => { try { return localStorage.getItem(MUTED) === '1' } catch { return false } })
   const setMuted = (value: boolean) => { setMutedState(value); try { localStorage.setItem(MUTED, value ? '1' : '0') } catch { /* Optional preference. */ } }
   const [look, setLookState] = useState<Look>(() => { try { return localStorage.getItem(LOOK) === 'retro' ? 'retro' : 'diorama' } catch { return 'diorama' } })
@@ -151,7 +177,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     const before = readProgress(), prev = before.best[g.city.id]
     const best = !prev || (g.phase === 'won' && !prev.won) || (g.phase === 'won') === prev.won && (g.phase === 'won' ? g.time < prev.time : g.time > prev.time) ? { time: Math.round(g.time), kills: g.kills, won: g.phase === 'won' } : prev
     const next: Progress = { beaten: g.phase === 'won' && !before.beaten.includes(g.city.id) ? [...before.beaten, g.city.id] : before.beaten, best: { ...before.best, [g.city.id]: best } }
-    saveProgress(next); setProgress(next)
+    saveProgress(next); setProgress(next); bank(g); setShop(false)
     const won = g.phase === 'won', lines = won ? WIN_LINES : LOSE_LINES
     setRecap({ record: !prev ? 'first' : best !== prev ? 'new' : null, prev: prev && prev.won === won ? prev.time : undefined, weapons: g.weapons.map(w => w.id), line: lines[(g.kills + Math.round(g.time)) % lines.length] })
   }
@@ -180,12 +206,16 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   }, [])
 
   const start = (id: CityId = cityId) => {
-    game.current = createGame(id)
+    game.current = createGame(id, Date.now(), fund.perks)
     if (!audio.current) { audio.current = createMikeAudio(); audio.current.setMuted(muted) }
     audio.current.setRunning(true)
     setCityId(id); release(); setPaused(false); setHud(hudOf(game.current)); requestArcadeFullscreen()
   }
   const drop = () => { const g = game.current; if (g && !pausedRef.current && fireDrop(g)) { setHud(hudOf(g)); if (navigator.vibrate && !reduced) navigator.vibrate(40) } }
+  const quit = () => { setQuitArmed(false); setPaused(false); setHud(null); if (game.current) bank(game.current); game.current = null }
+  const toLobby = () => { setHud(null); setRecap(null); game.current = null }
+  // One step per press: shop, pause, and only then the menu (the money is already in the fund).
+  useBackStep(hud !== null, () => { if (shop) setShop(false); else if (result) toLobby(); else if (paused) quit(); else setPaused(true) })
   const pick = (id: UpgradeId) => { const g = game.current; if (!g) return; choose(g, id); setHud(hudOf(g)) }
 
   // Floating joystick: touch anywhere on the street, drag to move, let go to stop.
@@ -214,7 +244,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
 
   return <section className="mike-game" aria-label={`MIKE&MONEY, ${city.name}`} data-phase={hud?.phase ?? 'menu'} data-look={flat ? 'retro' : 'diorama'} data-city={cityId} data-time={hud ? Math.floor(hud.time) : 0} data-level={hud?.level ?? 1}>
     <header className="mike-top">
-      <button type="button" onClick={() => running ? setPaused(true) : onBack()} aria-label="Salir de MIKE&MONEY"><i aria-hidden="true">←</i><b> ARCADE</b></button>
+      <button type="button" onClick={() => running ? setPaused(true) : onBack()} aria-label="Pausar y ver opciones"><i aria-hidden="true">←</i><b> MENÚ</b></button>
       <div><strong>MIKE<em>&amp;</em>MONEY</strong><span>{city.number} · {city.name}</span></div>
       <button type="button" onClick={() => setPaused(p => !p)} disabled={!running || hud?.phase !== 'playing'} aria-label={paused ? 'SEGUIR' : 'PAUSA'}><i aria-hidden="true">{paused ? '▶' : 'II'}</i><b>{paused ? 'SEGUIR' : 'PAUSA'}</b></button>
     </header>
@@ -256,20 +286,21 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       <div className="mike-card">
         <span className="mike-kicker">NIVEL {hud.level} · ELIGE UNA MEJORA</span>
         <div className="mike-choices">
-          {hud.choices.map(id => { const info = upgradeInfo(id), lv = game.current ? levelOf(game.current, id) : 0; return <button key={id} type="button" className="mike-choice" onClick={() => { if (performance.now() - levelAt.current > 350) pick(id) }}>
-            <UpgradeIcon id={id}/><small>{lv ? `NIVEL ${lv + 1}` : 'NUEVO'} · {id in WEAPONS ? 'ARMA' : 'EXTRA'}</small><strong>{info.name}</strong><span>{info.text}</span>
+          {hud.choices.map(id => { const g = game.current, lv = g ? levelOf(g, id) : 0, fused = g ? fusionReady(g, id) : false, info = fused ? FUSIONS[id as keyof typeof WEAPONS] : upgradeInfo(id), tier = tierOf(lv, fused), hint = fused ? null : fusionHint(g, id); return <button key={id} type="button" className="mike-choice" data-tier={tier} onClick={() => { if (performance.now() - levelAt.current > 350) pick(id) }}>
+            <UpgradeIcon id={id}/><small>{fused ? 'FUSIÓN' : lv ? `NIVEL ${lv + 1}` : 'NUEVO'} · {id in WEAPONS ? 'ARMA' : 'EXTRA'} · <i>{TIERS[tier]}</i></small><strong>{info.name}</strong><span>{info.text}</span>{hint && <span className="mike-fusion">{hint}</span>}
           </button> })}
         </div>
       </div>
     </div>}
 
-    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" eyebrow="SHOOTER DE OLEADAS" art="/arcade/mike-money/lobby-madrid-v4.webp" accent="#ffd23f"
+    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" art="/arcade/mike-money/lobby-madrid-v4.webp" accent="#ffd23f"
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
       modes={CITIES.filter(c => isOpen(progress, c.id)).map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}
       summary={`Ciudad ${city.number} · jefe a los ${clock(city.duration)} · sonido ${muted ? 'apagado' : 'encendido'}`}
-      settings={<><button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button><button type="button" className="outline-btn" aria-pressed={look === 'retro'} onClick={() => setLook(look === 'retro' ? 'diorama' : 'retro')}>{look === 'retro' ? 'ASPECTO: ARCADE RETRO' : 'ASPECTO: DIORAMA 3D'}</button></>}
-      help={<><h2>MIKE LO PAGA TODO.</h2><p>Las ciudades más famosas del mundo se han llenado de zombis molestos. Aguanta las oleadas, sube de nivel y acaba con el jefe de cada ciudad.</p><p>Toca y arrastra en cualquier parte para moverte; Mike dispara solo. DROP cuando la barra llegue al 100 %.</p><details><summary>TECLADO</summary><small>WASD o flechas para moverte, Espacio para el DROP, 1-2-3 para las mejoras. Práctica local, sin DANZPOINTS. El dinero es de broma.</small></details></>}
+      event={<p className="mike-fund-chip">💰 Fondo de Mike: {fund.money} €{PERK_IDS.some(id => canBuy(fund, id)) ? ' · puedes mejorar' : ''}</p>}
+      settings={<><MikeFund fund={fund} onBuy={spend}/><button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button><button type="button" className="outline-btn" aria-pressed={look === 'retro'} onClick={() => setLook(look === 'retro' ? 'diorama' : 'retro')}>{look === 'retro' ? 'ASPECTO: ARCADE RETRO' : 'ASPECTO: DIORAMA 3D'}</button></>}
+      help={<><h2>MIKE LO PAGA TODO.</h2><p>Las ciudades más famosas del mundo se han llenado de zombis molestos. Aguanta las oleadas, sube de nivel y acaba con el jefe de cada ciudad.</p><p>Toca y arrastra en cualquier parte para moverte; Mike dispara solo. DROP cuando la barra llegue al 100 %.</p><p>Un arma al nivel 5, con el extra que le va, se convierte en su versión especial. Y el dinero de cada partida paga mejoras permanentes en el Fondo de Mike.</p><details><summary>TECLADO</summary><small>WASD o flechas para moverte, Espacio para el DROP, 1-2-3 para las mejoras. Práctica local, sin DANZPOINTS. El dinero es de broma.</small></details></>}
       action={{ label: 'JUGAR AHORA', hint: `${city.name} · ${BOSS_INFO[city.boss].name} te espera`, onClick: () => start(cityId) }}/>}
     {(paused || result) && <div className="mike-overlay" role="dialog" aria-label="Menú de MIKE&MONEY">
       <div className="mike-card">
@@ -279,7 +310,10 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
           <p>Los zombis esperan. Mike también.</p>
           <button type="button" className="mike-play" onClick={() => setPaused(false)}>SEGUIR</button>
           <button type="button" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>
-          <button type="button" className={quitArmed ? 'is-danger' : undefined} onClick={() => { if (!quitArmed) { setQuitArmed(true); return } setQuitArmed(false); setPaused(false); setHud(null); game.current = null }}>{quitArmed ? '¿SEGURO? TOCA OTRA VEZ PARA SALIR' : 'ABANDONAR LA CIUDAD'}</button>
+          <button type="button" className={quitArmed ? 'is-danger' : undefined} onClick={() => { if (!quitArmed) { setQuitArmed(true); return } quit() }}>{quitArmed ? '¿SEGURO? TOCA OTRA VEZ PARA SALIR' : 'SALIR AL MENÚ'}</button>
+        </> : result && shop ? <>
+          <MikeFund fund={fund} onBuy={spend}/>
+          <button type="button" className="mike-play" onClick={() => setShop(false)}>VOLVER</button>
         </> : result && <>
           <h1>{result.phase === 'won' ? `¡${city.name} LIMPIA!` : 'TE HAN LIADO.'}</h1>
           {recap && <p className="mike-line">{recap.line}</p>}
@@ -289,12 +323,13 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
             <div><strong>{clock(result.time)}</strong><small>{result.phase === 'won' ? 'TIEMPO' : 'AGUANTANDO'}</small></div>
             <div><strong>{result.level}</strong><small>NIVEL</small></div>
             <div><strong>{result.kills}</strong><small>ZOMBIS</small></div>
-            <div><strong>{result.money} €</strong><small>DE BROMA</small></div>
+            <div><strong>{result.money} €</strong><small>AL FONDO</small></div>
           </div>
           {recap && recap.weapons.length > 0 && <div className="mike-used" aria-label="Armas usadas">{recap.weapons.map(id => <span key={id} title={upgradeInfo(id).name}><UpgradeIcon id={id}/></span>)}</div>}
           <button type="button" className="mike-play" onClick={() => start(next ? next.id : cityId)}>{next ? `IR A ${next.name}` : 'OTRA VEZ'}</button>
+          <button type="button" className={PERK_IDS.some(id => canBuy(fund, id)) ? 'mike-can-buy' : undefined} onClick={() => setShop(true)}>FONDO DE MIKE · {fund.money} €{PERK_IDS.some(id => canBuy(fund, id)) ? ' · MEJORAR' : ''}</button>
           {next && <button type="button" onClick={() => start(cityId)}>REPETIR {city.name}</button>}
-          <button type="button" onClick={() => { setHud(null); setRecap(null); game.current = null }}>MENÚ</button>
+          <button type="button" onClick={toLobby}>SALIR AL MENÚ</button>
         </>}
       </div>
     </div>}

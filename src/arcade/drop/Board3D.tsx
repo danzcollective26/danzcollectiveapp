@@ -54,14 +54,14 @@ export default function Board3D({ ref, live, game, view, selected, running, redu
     if (!running || (e.target as Element).closest('button')) return
     const box = e.currentTarget.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top; let best = -1, far = 40
     map.pads.forEach((p, i) => { for (const h of [0, .8]) { const q = at(p, h), d = Math.hypot(q.x - x, q.y - y); if (d < far) { far = d; best = i } } })
-    if (best >= 0) onPad(best)
+    onPad(best)
   }
   const boss = game.enemies.find(e => ENEMIES[e.type].boss)
   return <div ref={host} className="drop-stage3d" onClick={near} role="group" aria-label={`${map.name}: ${game.defenses.length} defensas y ${game.enemies.length} colados en pista`}>
     {map.pads.map((p, i) => {
       const d = game.defenses.find(x => x.pad === i), q = at(p, d ? .35 : 0)
-      return <button key={i} type="button" className={`drop-pad drop-pad3d${d ? ' is-built' : ''}`} style={{ left: q.x, top: q.y }} tabIndex={running ? 0 : -1} onClick={() => onPad(i)}
-        aria-label={d ? `${towerName(d)} nivel ${d.level}: ver, mejorar o vender` : `Placa ${i + 1}: montar ${DEFENSES[selected].name} por ${DEFENSES[selected].cost}`}><span className="drop-pad-hit"/></button>
+      return <button key={i} type="button" className={`drop-pad drop-pad3d${d ? ' is-built' : ''}${view.plan?.pad === i ? ' is-plan' : ''}`} style={{ left: q.x, top: q.y }} tabIndex={running ? 0 : -1} onClick={() => onPad(i)}
+        aria-label={d ? `${towerName(d)} nivel ${d.level}: ver, mejorar o vender` : `Placa ${i + 1}: ${view.plan?.pad === i ? 'confirmar y montar' : 'ver el alcance de'} ${DEFENSES[selected].name} por ${DEFENSES[selected].cost}`}><span className="drop-pad-hit"/></button>
     })}
     <div className="drop-labels" aria-hidden="true">
       {floaters.map(f => { const q = at(f, .8); return <span key={f.id} className={`drop-pop3d is-${f.kind}`} style={{ left: q.x, top: q.y }}>{f.text}</span> })}

@@ -8,7 +8,7 @@ test('first person shares the live race and returns to track view without resett
  await page.goto('/test?seccion=arcade&juego=kart')
  await menuTab(page,'AJUSTES');await selectReel(page,'Cámara','PRIMERA PERSONA')
  await expect(page.locator('.kart-board')).toHaveAttribute('data-projection','cockpit')
- await page.getByRole('button',{name:'SALIR A PISTA',exact:true}).click()
+ await menuTab(page,'JUGAR');await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
  await expect(page.locator('.kart-game')).toHaveAttribute('data-phase','playing',{timeout:8000})
  await expect(page.locator('.kart-cockpit')).toBeVisible()
  await page.keyboard.down('w');await expect.poll(async()=>Number(await page.locator('.kart-game').getAttribute('data-speed'))).toBeGreaterThan(25);await page.keyboard.up('w')
@@ -19,7 +19,7 @@ test('first person shares the live race and returns to track view without resett
  await expect(page.locator('.kart-game')).toHaveAttribute('data-elapsed',before!)
  await expect(page.locator('.kart-game')).toHaveAttribute('data-build',build!)
  await expect(page.locator('.kart-board canvas')).toHaveCount(1)
- await page.getByRole('button',{name:'VOLVER A PISTA',exact:true}).click()
+ await menuTab(page,'JUGAR');await page.getByRole('button',{name:'SEGUIR',exact:true}).click()
  await expect.poll(async()=>Number(await page.locator('.kart-game').getAttribute('data-elapsed'))).toBeGreaterThan(Number(before))
 })
 test('cockpit preference persists but a local duel always keeps the shared circuit',async({page})=>{
@@ -38,7 +38,7 @@ for(const [name,width,height] of [['portrait',390,844],['landscape',844,390],['s
  await page.addInitScript(()=>localStorage.setItem('danzporter-preferences-v3',JSON.stringify({quality:'flat',camera:'cockpit',cameraDefaults:2,autoThrottle:true,sound:false})))
  await page.goto('/test?seccion=arcade&juego=kart')
  await expect(page.locator('.kart-board')).toHaveAttribute('data-ready','true',{timeout:15000})
- await page.getByRole('button',{name:'SALIR A PISTA',exact:true}).click()
+ await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
  await expect(page.locator('.kart-game')).toHaveClass(/kart-immersive/)
  await expect(page.locator('.kart-game')).toHaveAttribute('data-phase',/countdown|playing/)
  const slot=(await page.locator('.kart-board-slot').boundingBox())!

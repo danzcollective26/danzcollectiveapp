@@ -1,3 +1,4 @@
+import { useBackStep } from '../backStep'
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { swipeDirection, type Direction, type Point } from '../../snake'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
@@ -128,6 +129,7 @@ export default function JackFuga({ faces, flower, startRoom = 0, buttons, onButt
   }, [attempt, failed])
 
   const pause = useCallback(() => { gesture.current = null; const p = game.current.phase; if (p !== 'over') setPaused(true) }, [])
+  useBackStep(true, () => { if (paused || ['over', 'win'].includes(game.current.phase)) onExit(); else pause() })
   const resume = () => { requestArcadeFullscreen(); audio.current?.unlock(); audio.current?.play(); setPaused(false); setCount(game.current.phase === 'play' ? 3 : 0) }
   useEffect(() => { if (paused) audio.current?.stop() }, [paused])
   useEffect(() => {
@@ -181,7 +183,7 @@ export default function JackFuga({ faces, flower, startRoom = 0, buttons, onButt
       <h2>EN PAUSA</h2><p>Sala {hud.room + 1} · {ROOMS[hud.room].name}</p>
       <button autoFocus type="button" className="fuga-main" onClick={resume}>SEGUIR</button>
       <div className="fuga-pair"><button type="button" aria-pressed={!muted} onClick={toggleMute}>SONIDO {muted ? 'OFF' : 'ON'}</button><button type="button" aria-pressed={buttons} onClick={onButtons}>BOTONES {buttons ? 'ON' : 'OFF'}</button></div>
-      <div className="fuga-pair"><button type="button" onClick={() => restart()}>REINICIAR</button><button type="button" onClick={onExit}>SALIR</button></div>
+      <div className="fuga-pair"><button type="button" onClick={() => restart()}>REINICIAR</button><button type="button" onClick={onExit}>SALIR AL MENÚ</button></div>
     </section></div>}
     {over && <div className="fuga-veil"><section className="fuga-card fuga-over" role="dialog" aria-modal="true" aria-label="Fin de la fuga">
       <img src="/arcade/jack/tecnico-head.webp" alt="" width="384" height="384" />
@@ -190,7 +192,7 @@ export default function JackFuga({ faces, flower, startRoom = 0, buttons, onButt
       <p>{over && result.after.best > result.before.best ? '¡RÉCORD NUEVO!' : g.startRoom ? 'El récord solo cuenta desde la sala 1' : `Récord: ${result.after.best.toLocaleString('es-ES')}`}</p>
       <dl><div><dt>Salas</dt><dd>{g.stats.rooms}</dd></div><div><dt>Crew</dt><dd>{g.stats.crew}</dd></div><div><dt>Mejor enchufe</dt><dd>{g.stats.bestDrop}</dd></div><div><dt>Líos</dt><dd>{g.stats.ties}</dd></div></dl>
       <button autoFocus type="button" className="fuga-main" onClick={() => restart()}>OTRA FUGA</button>
-      <div className="fuga-pair">{g.room > 0 && g.room !== startRoom && <button type="button" onClick={() => restart(g.room)}>DESDE LA SALA {g.room + 1}</button>}<button type="button" onClick={onExit}>SALIR</button></div>
+      <div className="fuga-pair">{g.room > 0 && g.room !== startRoom && <button type="button" onClick={() => restart(g.room)}>DESDE LA SALA {g.room + 1}</button>}<button type="button" onClick={onExit}>SALIR AL MENÚ</button></div>
     </section></div>}
   </div>
 }

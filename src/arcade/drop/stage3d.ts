@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { BOARD, ENEMIES, MAPS, TUNE, defenseStats, enemyPoint, jammedPads, pathLength, pointAt, type Defense, type DropDifficulty, type DropEvent, type DropState, type EnemyType, type Point } from './engine'
+import { BOARD, ENEMIES, MAPS, TUNE, defenseStats, enemyPoint, jammedPads, pathLength, pointAt, type Defense, type DefenseType, type DropDifficulty, type DropEvent, type DropState, type EnemyType, type Point } from './engine'
 import { BRANCH_TONE, CROWD, FOOT, GOLD, LIME, MIKE, THEMES, build, buildTower, disposeLibrary, post, stickerMaterials, type Model, type TowerModel } from './models3d'
 
 /**
@@ -9,7 +9,7 @@ import { BRANCH_TONE, CROWD, FOOT, GOLD, LIME, MIKE, THEMES, build, buildTower, 
  */
 export type Insets = { top: number; bottom: number; left: number; right: number }
 /** What the player is doing: pad with its range shown, first-tower hint, whether the chosen defense is affordable. */
-export type StageView = { focus: number | null; hint: boolean; canPay: boolean }
+export type StageView = { focus: number | null; hint: boolean; canPay: boolean; /** Empty pad being considered and the defense that would go there. */ plan: { pad: number; type: DefenseType } | null }
 export type DropStage = {
   resize: (width: number, height: number, insets: Insets) => void
   render: (game: DropState, view: StageView, now: number, dt: number) => void
@@ -195,7 +195,8 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
   const hoop = keep(new THREE.TorusGeometry(1, .2, 6, 18)), notes = crowdMesh(hoop, keep(new THREE.MeshBasicMaterial()), 90, 5)
   type Shot = { from: THREE.Vector3; to: THREE.Vector3; born: number; tone: THREE.Color; size: number; done: boolean }
   const shots: Shot[] = []
-  const beams = Array.from({ length: 6 }, () => { const o = new THREE.Mesh(keep(new THREE.BoxGeometry(1, 1, 1)), glass('#bff8ff', 1, null, true)); o.visible = false; o.renderOrder = 7; scene.add(o); return { o, born: -9 } }); let beamNext = 0
+  const beams = Array.from({ length: 24 }, () => { const o = new THREE.Mesh(keep(new THREE.BoxGeometry(1, 1, 1)), glass('#bff8ff', 1, null, true)); o.visible = false; o.renderOrder = 7; scene.add(o); return { o, born: -9 } }); let beamNext = 0
+  const beam = (from: THREE.Vector3, to: THREE.Vector3, tone: THREE.ColorRepresentation, now: number) => { const b = beams[beamNext++ % beams.length]; b.born = now; b.o.position.lerpVectors(from, to, .5); b.o.lookAt(to); b.o.scale.set(.2, .2, from.distanceTo(to)); b.o.material.color.set(tone) }
   const waves = Array.from({ length: 26 }, () => { const o = new THREE.Mesh(keep(new THREE.RingGeometry(.82, 1, 48).rotateX(-Math.PI / 2)), glass('#ffffff', 0, null, true)); o.visible = false; o.renderOrder = 3; scene.add(o); return { o, born: 0, size: 1, life: .45 } }); let waveNext = 0
   const wave = (x: number, z: number, tone: THREE.ColorRepresentation, size: number, now: number, life = .45) => { const v = waves[waveNext++ % waves.length]; v.o.position.set(x, .09, z); v.o.material.color.set(tone); v.born = now; v.size = size; v.life = life; v.o.visible = true }
   const sparks = Array.from({ length: SPARKS }, () => ({ vx: 0, vy: 0, vz: 0, life: 0, max: 1, color: new THREE.Color() })); let sparkNext = 0
@@ -242,14 +243,20 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
         v.shot = d.shotAt
         if (d.shotAt > 0) {
           v.fired = now
-          if (d.type === 'altavoz') for (const id of d.targets ?? (d.target === null ? [] : [d.target])) {
+          if (d.type === 'altavoz' || d.type === 'laser') for (const id of d.targets ?? (d.target === null ? [] : [d.target])) {
             const e = seen.get(id); if (!e) continue
             const yaw = Math.atan2(e.x - x, e.z - z); v.yaw = yaw
             const from = new THREE.Vector3(x + Math.sin(yaw) * TOWER * .8, .95, z + Math.cos(yaw) * TOWER * .8), to = new THREE.Vector3(e.x, .7, e.z)
-            if (st.loud) { const b = beams[beamNext++ % beams.length]; b.born = now; b.o.position.lerpVectors(from, to, .5); b.o.lookAt(to); b.o.scale.set(.2, .2, from.distanceTo(to)); burst(e.x, .7, e.z, 5, ['#bff8ff', '#ffffff'], 3, 3) }
+            if (d.type === 'laser') {
+              // The beam runs past its target, to its reach or to the edge of the floor.
+              const dx = Math.sin(yaw), dz = Math.cos(yaw), wall = Math.min(dx ? (wide() / 2 * Math.sign(dx) - x) / dx : 99, dz ? (deep() / 2 * Math.sign(dz) - z) / dz : 99), end = Math.max(1, Math.min(wall, st.beam / U)), tone = d.branch === 'a' ? LIME : d.branch === 'b' ? '#5ff0ff' : '#39e6a0'
+              from.y = to.y = .85; to.x = x + dx * end; to.z = z + dz * end; beam(from, to, tone, now); burst(e.x, .8, e.z, 4, [tone, '#ffffff'], 3, 3)
+            }
+            else if (st.loud) { beam(from, to, '#bff8ff', now); burst(e.x, .7, e.z, 5, ['#bff8ff', '#ffffff'], 3, 3) }
             else if (shots.length < 30) shots.push({ from, to, born: now, tone: new THREE.Color(d.branch ? BRANCH_TONE[d.branch] : '#ffd23f'), size: .2 + d.level * .05, done: false })
           }
           else if (d.type === 'luz') { const tone = d.branch === 'b' ? '#ffd23f' : d.branch === 'a' ? '#d9ff3d' : '#ff5fc0'; wave(x, z, tone, st.range / U, now, .42); if (d.level > 2) wave(x, z, '#ffffff', st.range / U * .7, now, .34) }
+          else if (d.type === 'taquilla') { wave(x, z, GOLD, 1.7, now, .35); burst(x, 1.6, z, 6, [GOLD, '#fff2a8'], 1.6, 5) }
           else { wave(x, z, '#5ff0ff', st.range / U, now, .3); let n = 0; for (const e of seen.values()) if (n < 4 && Math.hypot(e.x - x, e.z - z) < st.range / U) { n++; burst(e.x, .9, e.z, 3, ['#d9ff3d', '#ffffff'], 2, 2) } }
         }
       }
@@ -356,9 +363,10 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
       crowdRows.forEach((o, i) => { o.position.y = .1 + (reduced ? 0 : Math.abs(Math.sin(now * BPM / 60 * Math.PI + i * 1.1)) * .32) })
       const busy = new Set(g.defenses.map(d => d.pad))
       padMat.color.set(view.canPay ? LIME : '#9a8fc0')
-      pads.forEach((o, i) => { const p = map.pads[i]; o.visible = Boolean(p) && !busy.has(i); if (!o.visible) return; o.position.set(X(p), .05, Z(p)); const s = 1.34 * (view.hint ? 1.12 + Math.sin(now * 6 + i * .5) * .1 : 1); o.scale.set(s, 1, s) })
-      const focus = view.focus === null ? undefined : g.defenses.find(d => d.pad === view.focus); rangeRing.visible = rangeDisc.visible = Boolean(focus)
-      if (focus) { const p = map.pads[focus.pad], r = defenseStats(focus).range / U; for (const o of [rangeRing, rangeDisc]) { o.position.x = X(p); o.position.z = Z(p); o.scale.set(r, 1, r); o.material.color.set(focus.branch ? BRANCH_TONE[focus.branch] : LIME) } }
+      pads.forEach((o, i) => { const p = map.pads[i]; o.visible = Boolean(p) && !busy.has(i); if (!o.visible) return; o.position.set(X(p), .05, Z(p)); const s = 1.34 * (view.plan?.pad === i ? 1.3 : view.hint && !view.plan ? 1.12 + Math.sin(now * 6 + i * .5) * .1 : 1); o.scale.set(s, 1, s) })
+      const plan = view.plan, focus = plan || view.focus === null ? undefined : g.defenses.find(d => d.pad === view.focus); rangeRing.visible = rangeDisc.visible = Boolean(focus || plan)
+      const spot: Pick<Defense, 'pad' | 'type' | 'level' | 'branch'> | null = plan ? { ...plan, level: 1 } : focus ?? null
+      if (spot) { const p = map.pads[spot.pad], r = defenseStats(spot).range / U; for (const o of [rangeRing, rangeDisc]) { o.position.x = X(p); o.position.z = Z(p); o.scale.set(r, 1, r); o.material.color.set(plan && !view.canPay ? '#ff5d73' : spot.branch ? BRANCH_TONE[spot.branch] : LIME) } }
       mike.visible = mikeOn; if (mikeOn) { const t = now - mikeAt, land = Math.max(0, 1 - t / .22), left = (g.mikeUntil - g.elapsed) / 1000, k = 2.7 * Math.min(1, left * 5); mike.position.set(0, land * 9 + (reduced ? 0 : Math.abs(Math.sin(now * 9)) * .16), .6); mike.rotation.set(-.42, Math.sin(now * 5) * .22, 0); mike.scale.set(k, k * (t > .22 && t < .36 ? .82 : 1), k) }
       for (let i = 0; i < SPARKS; i++) { const s = sparks[i]; if (s.life <= 0) continue; s.life -= dt; const k = i * 3; if (s.life <= 0) { sparkPos[k + 1] = -99; continue } s.vy -= 14 * dt; sparkPos[k] += s.vx * dt; sparkPos[k + 1] = Math.max(.08, sparkPos[k + 1] + s.vy * dt); sparkPos[k + 2] += s.vz * dt; sparkCol[k] = s.color.r; sparkCol[k + 1] = s.color.g; sparkCol[k + 2] = s.color.b }
       sparkGeo.attributes.position.needsUpdate = sparkGeo.attributes.color.needsUpdate = true

@@ -1,14 +1,16 @@
 /**
  * DROP DEFENSE: la culpa es de Mike — pure, deterministic tower defense engine.
- * One path, fixed build pads (touch-friendly), three defenses, ten waves and Mike's ability.
+ * One path, fixed build pads (touch-friendly), five defenses, ten waves and Mike's ability.
  * No DANZPOINTS, no randomness: the same inputs always give the same game.
  */
-export type DefenseType = 'altavoz' | 'luz' | 'barrera'
+export type DefenseType = 'altavoz' | 'luz' | 'barrera' | 'laser' | 'taquilla'
+/** Who a cannon or a laser shoots at; the one furthest along the path unless the player says otherwise. */
+export type DefenseAim = 'primero' | 'ultimo' | 'duro' | 'cerca'
 export type EnemyType = 'waterparty' | 'guysong' | 'tentacion' | 'hippies' | 'multipasao' | 'patinetero' | 'segurata'
 export type Point = { x: number; y: number }
 export type DefenseBranch = 'a' | 'b'
 export type DefenseLevel = 1 | 2 | 3 | 4
-export type Defense = { spent?: number; pad: number; type: DefenseType; level: DefenseLevel; cooldown: number; shotAt: number; target: number | null; branch?: DefenseBranch; targets?: number[]; dealt?: number }
+export type Defense = { spent?: number; pad: number; type: DefenseType; level: DefenseLevel; cooldown: number; shotAt: number; target: number | null; branch?: DefenseBranch; targets?: number[]; dealt?: number; aim?: DefenseAim; /** Extra caja a ticket booth has made tonight. */ earned?: number }
 /** cheap: part of a closing stampede, worth 1 of caja. jitter: small sideways offset so a queue doesn't stack into one blob. */
 export type Enemy = { id: number; type: EnemyType; lane?: number; distance: number; hp: number; maxHp: number; slowUntil: number; stunUntil: number; cheap?: boolean }
 /** Lobby modes: how busy the night is. Normal keeps the original tuning. */
@@ -48,9 +50,16 @@ export const DEFENSES: Record<DefenseType, { name: string; cost: number; range: 
   altavoz: { name: 'CAÑÓN BAFLE', cost: 50, range: 125, damage: 2.2, cooldown: 800, note: 'Dispara por el woofer: un objetivo, mucho daño' },
   luz: { name: 'MORTERO BOMBO', cost: 60, range: 95, damage: 1.1, cooldown: 1000, note: 'Cada golpe de bombo es una onda que daña a todos en su radio' },
   barrera: { name: 'AMPLI ALAMBRADA', cost: 40, range: 90, damage: 0, cooldown: 0, note: 'Amplis con alambre de cuerdas de guitarra: frena a la mitad' },
+  laser: { name: 'LÁSER DE PISTA', cost: 70, range: 150, damage: 2, cooldown: 1000, note: 'El rayo atraviesa a todos los que pille en línea' },
+  taquilla: { name: 'TAQUILLA', cost: 45, range: 100, damage: 0, cooldown: 0, note: 'No dispara: los que caen a su lado dejan más caja' },
 }
+/** Stars (all nights together) that open the two extra defenses. The first three are always there. */
+export const UNLOCKS: Partial<Record<DefenseType, number>> = { laser: 2, taquilla: 5 }
+export const unlocked = (type: DefenseType, stars: number) => stars >= (UNLOCKS[type] ?? 0)
+/** Half the width of a laser beam, in board units. */
+export const BEAM = 24
 /** Balance knobs, checked by the bot simulations in tests/drop.test.ts. */
-export const TUNE = { hpGrowth: .45, hpCompound: 1.05, waveBonus: 8, sellBack: .7, swarmFrom: 5, swarmPerWave: 3, swarmGap: 140, rampWaves: 5, jamRange: 95, zapEvery: 500, zapDamage: .18, stunMs: 250, starCost: 6, starCrew: 6, starDamage: 1.45, afterHp: 1.09, afterBoss: .3, afterCrowd: 45 }
+export const TUNE = { hpGrowth: .45, hpCompound: 1.05, waveBonus: 8, sellBack: .7, swarmFrom: 5, swarmPerWave: 3, swarmGap: 140, rampWaves: 5, jamRange: 95, zapEvery: 500, zapDamage: .18, stunMs: 250, starCost: 6, starCrew: 6, starDamage: 1.45, afterHp: 1.09, afterBoss: .3, afterCrowd: 45, dazzleMs: 180 }
 /**
  * single / area: share of cannon (one target) and bombo (area) damage that gets through.
  * Each enemy asks for a different answer: sequins shrug off the bombo, afros soak the cannon.
@@ -171,23 +180,32 @@ export const BRANCHES: Record<DefenseType, Record<DefenseBranch, { name: string;
   altavoz: { a: { name: 'SUBWOOFER', note: 'Más daño. Nivel 3: doble cono, dispara a dos' }, b: { name: 'LINE ARRAY', note: 'Más alcance y cadencia' } },
   luz: { a: { name: 'DOBLE BOMBO', note: 'Más daño en el área' }, b: { name: 'GONG DE ASEDIO', note: 'Más alcance. Nivel 3: cada golpe aturde' } },
   barrera: { a: { name: 'CUERDAS DE ACERO', note: 'Frena más. Nivel 3: da calambre' }, b: { name: 'MURO DE AMPLIS', note: 'Cubre más pista' } },
+  laser: { a: { name: 'PRISMA', note: 'Más daño. Nivel 3: dos rayos a la vez' }, b: { name: 'CABEZA MÓVIL', note: 'Más alcance y cadencia. Nivel 3: deslumbra' } },
+  taquilla: { a: { name: 'ENTRADA ANTICIPADA', note: 'Cada caído paga todavía más' }, b: { name: 'LISTA NEGRA', note: 'Los de su zona reciben más daño' } },
 }
 /** Level 4, the headliner: one per branch, expensive, and it changes a rule instead of only a number. */
 export const HEADLINERS: Record<DefenseType, Record<DefenseBranch, { name: string; note: string }>> = {
   altavoz: { a: { name: 'TRIPLE GRAVE', note: 'Triple cono: dispara a tres a la vez' }, b: { name: 'LÁSER DE ESTADIO', note: 'El walkie del Segurata no lo apaga' } },
   luz: { a: { name: 'BATERÍA TOTAL', note: 'Atraviesa las lentejuelas de Tentación' }, b: { name: 'GONG DEL JUICIO', note: 'Aturde el doble y pega más fuerte' } },
   barrera: { a: { name: 'VALLA ELÉCTRICA', note: 'Calambre a lo bestia a todo el que pasa' }, b: { name: 'MURO TOTAL', note: 'Frena hasta al patinetero' } },
+  laser: { a: { name: 'MATRIZ LÁSER', note: 'Tres rayos a la vez' }, b: { name: 'RAYO DE FESTIVAL', note: 'El rayo cruza la sala de pared a pared' } },
+  taquilla: { a: { name: 'SOLD OUT', note: 'Cada oleada superada paga un extra' }, b: { name: 'PERSONA NON GRATA', note: 'Mucho más daño, y el walkie no la apaga' } },
 }
 export const defenseStats = (d: Pick<Defense, 'type' | 'level' | 'branch'>) => {
   const base = DEFENSES[d.type], n = Math.min(3, d.level) - 1, star = d.level === MAX_LEVEL
   let range = base.range + n * 14, damage = base.damage * (1 + n * 0.45), cooldown = base.cooldown, slow = d.type === 'barrera' ? 0.5 - n * 0.08 : 1
-  if (d.branch === 'a') { if (d.type === 'barrera') slow -= n * 0.06; else damage *= 1 + n * 0.25 }
+  if (d.branch === 'a') { if (d.type === 'barrera') slow -= n * 0.06; else if (d.type !== 'taquilla') damage *= 1 + n * 0.25 }
   if (d.branch === 'b') { range += n * (d.type === 'barrera' ? 28 : 18); if (d.type !== 'barrera') cooldown *= 1 - n * 0.12 }
   const top = d.level >= 3, a = d.branch === 'a', b = d.branch === 'b'
   if (star) { damage *= TUNE.starDamage; range += b ? 24 : 8; if (d.type === 'barrera') slow -= .05 }
-  return { range, damage, cooldown, slow: Math.max(0.15, slow), shots: top && d.type === 'altavoz' && a ? star ? 3 : 2 : 1, stun: top && d.type === 'luz' && b ? TUNE.stunMs * (star ? 2 : 1) : 0, zap: top && d.type === 'barrera' && a ? TUNE.zapDamage * (star ? 5 : 1) : 0,
+  const booth = d.type === 'taquilla'
+  return { range, damage, cooldown, slow: Math.max(0.15, slow), shots: top && (d.type === 'altavoz' || d.type === 'laser') && a ? star ? 3 : 2 : 1, stun: top && d.type === 'luz' && b ? TUNE.stunMs * (star ? 2 : 1) : top && d.type === 'laser' && b ? TUNE.dazzleMs : 0, zap: top && d.type === 'barrera' && a ? TUNE.zapDamage * (star ? 5 : 1) : 0,
     /** Headliner rules: immune to the walkie, least share of area damage that gets through, slows even the calm ones. */
-    loud: star && d.type === 'altavoz' && b, pierce: star && d.type === 'luz' && a ? .9 : 0, grip: star && d.type === 'barrera' && b }
+    loud: star && (d.type === 'altavoz' || booth) && b, pierce: star && d.type === 'luz' && a ? .9 : 0, grip: star && d.type === 'barrera' && b,
+    /** The laser's beam: how far it goes past the target. */
+    beam: d.type !== 'laser' ? 0 : star && b ? 1200 : range,
+    /** Ticket booth: extra share of caja per knock-down in its zone, extra damage taken there, caja per cleared wave. */
+    pay: booth ? .5 + (a ? n * .25 : 0) : 0, mark: booth && b ? n * .1 + (star ? .15 : 0) : 0, gate: booth && star && a ? 25 : 0 }
 }
 /** Defenses near a segurata go silent. */
 export function jammed(s: Pick<DropState, 'difficulty' | 'enemies'>, d: Defense) { return !defenseStats(d).loud && jammedPads(s).has(d.pad) }
@@ -246,6 +264,11 @@ export function upgradeDefense(s: DropState, pad: number, branch: DefenseBranch)
   const chosen = existing.branch ?? branch
   return { ...s, money: s.money - cost, defenses: s.defenses.map(d => d === existing ? { ...d, level: (d.level + 1) as DefenseLevel, branch: chosen, spent: (d.spent ?? DEFENSES[d.type].cost) + cost } : d), message: `${towerName({ type: existing.type, branch: chosen, level: (existing.level + 1) as DefenseLevel })} · nivel ${existing.level + 1}.` }
 }
+/** Tells a cannon or a laser who to shoot first. */
+export function aimDefense(s: DropState, pad: number, aim: DefenseAim): DropState {
+  return s.defenses.some(d => d.pad === pad && canAim(d.type) && (d.aim ?? 'primero') !== aim) ? { ...s, defenses: s.defenses.map(d => d.pad === pad ? { ...d, aim } : d) } : s
+}
+export const canAim = (type: DefenseType) => type === 'altavoz' || type === 'laser'
 export const sellValue = (d: Defense) => Math.floor((d.spent ?? DEFENSES[d.type].cost) * TUNE.sellBack)
 /** Sell a defense for 70% of everything spent on it, freeing the pad. */
 export function sellDefense(s: DropState, pad: number): DropState {
@@ -258,8 +281,10 @@ export function sellDefense(s: DropState, pad: number): DropState {
 export const earlyBonus = (s: DropState) => s.phase === 'build' && s.defenses.length ? Math.max(0, Math.ceil((s.buildEndsAt - s.elapsed) / 1000)) : 0
 /** Once a wave has fully walked in, the next one can be called on top of it: the clear bonus and the whole build time are paid now. */
 export const canRush = (s: DropState) => s.phase === 'wave' && !s.queue.length && (s.after || s.wave < WAVES) && s.enemies.length > 0
-export const rushBonus = (s: DropState) => { const d = DIFFICULTIES[s.difficulty ?? 'normal']; return clearBonus(s) + Math.round(d.buildMs / 1000) }
+export const rushBonus = (s: DropState) => { const d = DIFFICULTIES[s.difficulty ?? 'normal']; return clearBonus(s) + gateBonus(s) + Math.round(d.buildMs / 1000) }
 const clearBonus = (s: DropState) => Math.round((TUNE.waveBonus + s.wave) * DIFFICULTIES[s.difficulty ?? 'normal'].bonus)
+/** SOLD OUT: a level 4 booth sells the next wave's tickets. */
+const gateBonus = (s: DropState) => s.defenses.reduce((sum, d) => Math.max(sum, defenseStats(d).gate), 0)
 export function callWave(s: DropState): DropState {
   if (canRush(s)) { const bonus = rushBonus(s), next = beginWave({ ...s, money: s.money + bonus }); return { ...next, message: `${next.message} · +${bonus} por no esperar` } }
   if (s.phase !== 'build') return s
@@ -290,19 +315,37 @@ export function useMike(s: DropState): DropState {
   const mikeLevel = Math.min(MIKE_MAX_LEVEL, s.mikeLevel + 1)
   return settle({ ...s, mikeWave: s.wave, mikeUses: (s.mikeUses ?? 0) + 1, events: [...(s.events ?? []), { kind: 'mike' }], mike: 0, mikeUntil: s.elapsed + stunMs, mikeLevel, enemies, message: mikeLevel > s.mikeLevel ? `¡MIKE LO PARA TODO! Sube a nivel ${mikeLevel}.` : '¡MIKE LO PARA TODO!' })
 }
+/** Standing defenses of a type that no walkie is silencing, with where they are and what they do. */
+function working(s: DropState, type: DefenseType) {
+  const list = s.defenses.filter(d => d.type === type); if (!list.length) return []
+  const quiet = jammedPads(s)
+  return list.map(d => ({ pad: d.pad, at: mapOf(s).pads[d.pad], stats: defenseStats(d) })).filter(d => d.stats.loud || !quiet.has(d.pad))
+}
+/** Best target first, for each way of aiming. */
+const PICK: Record<DefenseAim, (pad: Point, s: DropState) => (a: Enemy, b: Enemy) => number> = {
+  primero: () => (a, b) => b.distance - a.distance,
+  ultimo: () => (a, b) => a.distance - b.distance,
+  duro: () => (a, b) => b.hp - a.hp || b.distance - a.distance,
+  cerca: (pad, s) => { const far = (e: Enemy) => { const p = enemyPoint(s, e); return Math.hypot(p.x - pad.x, p.y - pad.y) }; return (a, b) => far(a) - far(b) },
+}
 function settle(s: DropState): DropState {
   let { money, kills, mike, nextId } = s
+  const booths = working(s, 'taquilla'), paid = new Map<number, number>()
   const survivors: Enemy[] = [], events = [...(s.events ?? [])]
   for (const e of s.enemies) {
     if (e.hp > 0) { survivors.push(e); continue }
     const reward = e.cheap ? 1 : Math.max(1, Math.round(ENEMIES[e.type].reward * DIFFICULTIES[s.difficulty ?? 'normal'].bonus))
     const at = enemyPoint(s, e)
-    money += reward; kills++; mike = Math.min(mikeNeed(s.mikeLevel), mike + (e.type === 'hippies' ? .5 : 1))
-    events.push({ kind: 'kill', x: at.x, y: at.y, amount: reward, type: e.type })
+    // The best ticket booth in reach charges its extra; the 1-caja stampede has nothing to charge.
+    const booth = e.cheap ? undefined : booths.filter(b => Math.hypot(b.at.x - at.x, b.at.y - at.y) <= b.stats.range).sort((a, b) => b.stats.pay - a.stats.pay)[0], extra = booth ? Math.round(reward * booth.stats.pay) : 0
+    if (booth) paid.set(booth.pad, (paid.get(booth.pad) ?? 0) + extra)
+    money += reward + extra; kills++; mike = Math.min(mikeNeed(s.mikeLevel), mike + (e.type === 'hippies' ? .5 : 1))
+    events.push({ kind: 'kill', x: at.x, y: at.y, amount: reward + extra, type: e.type })
     // A multipasao splits into two hippies where it falls.
     if (e.type === 'multipasao') for (const offset of [-10, 10]) survivors.push({ id: nextId++, type: 'hippies', cheap: e.cheap, lane: e.lane, distance: Math.max(0, e.distance + offset), hp: hpFor('hippies', s.wave, s.difficulty), maxHp: hpFor('hippies', s.wave, s.difficulty), slowUntil: 0, stunUntil: e.stunUntil })
   }
-  return { ...s, enemies: survivors, money, kills, mike, nextId, events }
+  const defenses = paid.size ? s.defenses.map(d => paid.has(d.pad) ? { ...d, earned: (d.earned ?? 0) + paid.get(d.pad)!, shotAt: s.elapsed } : d) : s.defenses
+  return { ...s, defenses, enemies: survivors, money, kills, mike, nextId, events }
 }
 export function stepDrop(previous: DropState, ms: number): DropState {
   if (!['build', 'wave'].includes(previous.phase) || !Number.isFinite(ms) || ms <= 0) return previous
@@ -343,26 +386,43 @@ export function stepDrop(previous: DropState, ms: number): DropState {
   const defenses = s.defenses.map(d => ({ ...d, cooldown: Math.max(0, d.cooldown - dt) }))
   let enemies = s.enemies.map(e => ({ ...e }))
   const quiet = jammedPads({ ...s, enemies })
+  // Whoever stands in a black-list zone takes more from everybody.
+  const lists = working({ ...s, enemies }, 'taquilla').filter(b => b.stats.mark > 0)
+  const marked = (e: Enemy) => { if (!lists.length) return 1; const p = enemyPoint(s, e); return 1 + lists.reduce((m, b) => Math.hypot(b.at.x - p.x, b.at.y - p.y) <= b.stats.range ? Math.max(m, b.stats.mark) : m, 0) }
   for (const d of defenses) {
     if (d.cooldown > 0) continue
     const st = defenseStats(d)
-    if (d.type === 'barrera' && !st.zap) continue
+    if (d.type === 'taquilla' || (d.type === 'barrera' && !st.zap)) continue
     if (quiet.has(d.pad) && !st.loud) continue
     const pad = mapOf(s).pads[d.pad]
     const inRange = enemies.filter(e => { const p = enemyPoint(s, e); return e.hp > 0 && Math.hypot(pad.x - p.x, pad.y - p.y) <= st.range })
     if (!inRange.length) { d.target = null; d.targets = undefined; continue }
     let dealt = 0
     if (d.type === 'altavoz') {
-      // Front-most first; the SUBWOOFER's double cone takes the next one too.
-      const picks = [...inRange].sort((a, b) => b.distance - a.distance).slice(0, st.shots)
-      for (const e of picks) { const hit = st.damage * ENEMIES[e.type].single; dealt += Math.min(hit, e.hp); e.hp -= hit }
+      // Front-most first unless told otherwise; the SUBWOOFER's double cone takes the next one too.
+      const picks = [...inRange].sort(PICK[d.aim ?? 'primero'](pad, s)).slice(0, st.shots)
+      for (const e of picks) { const hit = st.damage * ENEMIES[e.type].single * marked(e); dealt += Math.min(hit, e.hp); e.hp -= hit }
       d.target = picks[0].id; d.targets = picks.map(e => e.id)
       d.cooldown = st.cooldown
+    } else if (d.type === 'laser') {
+      // Each beam goes through everybody standing on its line, but nobody is burnt twice by the same shot.
+      const picks = [...inRange].sort(PICK[d.aim ?? 'primero'](pad, s)).slice(0, st.shots), burnt = new Set<number>()
+      for (const pick of picks) {
+        const to = enemyPoint(s, pick), l = Math.hypot(to.x - pad.x, to.y - pad.y) || 1, ux = (to.x - pad.x) / l, uy = (to.y - pad.y) / l
+        for (const e of enemies) {
+          if (e.hp <= 0 || burnt.has(e.id)) continue
+          const p = enemyPoint(s, e), along = (p.x - pad.x) * ux + (p.y - pad.y) * uy, off = Math.abs((p.x - pad.x) * uy - (p.y - pad.y) * ux)
+          if (along < 0 || along > st.beam || off > BEAM) continue
+          burnt.add(e.id); const hit = st.damage * ENEMIES[e.type].single * marked(e); dealt += Math.min(hit, e.hp); e.hp -= hit
+          if (st.stun && e.type !== 'segurata') e.stunUntil = Math.max(e.stunUntil, s.elapsed + st.stun)
+        }
+      }
+      d.target = picks[0].id; d.targets = picks.map(e => e.id); d.cooldown = st.cooldown
     } else if (d.type === 'luz') {
-      for (const e of inRange) { const hit = st.damage * Math.max(ENEMIES[e.type].area, st.pierce); dealt += Math.min(hit, e.hp); e.hp -= hit; if (st.stun && e.type !== 'segurata') e.stunUntil = Math.max(e.stunUntil, s.elapsed + st.stun) }
+      for (const e of inRange) { const hit = st.damage * Math.max(ENEMIES[e.type].area, st.pierce) * marked(e); dealt += Math.min(hit, e.hp); e.hp -= hit; if (st.stun && e.type !== 'segurata') e.stunUntil = Math.max(e.stunUntil, s.elapsed + st.stun) }
       d.target = null; d.cooldown = st.cooldown
     } else {
-      for (const e of inRange) { const hit = st.zap * ENEMIES[e.type].area; dealt += Math.min(hit, e.hp); e.hp -= hit }
+      for (const e of inRange) { const hit = st.zap * ENEMIES[e.type].area * marked(e); dealt += Math.min(hit, e.hp); e.hp -= hit }
       d.cooldown = TUNE.zapEvery
     }
     d.dealt = (d.dealt ?? 0) + dealt
@@ -372,7 +432,7 @@ export function stepDrop(previous: DropState, ms: number): DropState {
   if (s.lives <= 0) return { ...s, lives: 0, phase: 'lost', queue: [], events: [...(s.events ?? []), { kind: 'lost' }], message: s.after ? `EL AFTER ACABA EN LA OLEADA ${s.wave}.` : 'AFORO DESBORDADO. La culpa, de Mike.' }
   if (!s.queue.length && !s.enemies.length) {
     if (s.wave >= WAVES && !s.after) return { ...s, phase: 'won', events: [...(s.events ?? []), { kind: 'won' }], message: '¡NOCHE SALVADA! Mike invita a la última.' }
-    const d = DIFFICULTIES[s.difficulty ?? 'normal'], bonus = clearBonus(s)
+    const d = DIFFICULTIES[s.difficulty ?? 'normal'], bonus = clearBonus(s) + gateBonus(s)
     return { ...s, phase: 'build', buildEndsAt: s.elapsed + d.buildMs, money: s.money + bonus, events: [...(s.events ?? []), { kind: 'clear', bonus }], message: `Oleada ${s.wave} superada. +${bonus} de caja.` }
   }
   return s
