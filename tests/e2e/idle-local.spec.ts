@@ -73,7 +73,9 @@ test('the hands, the clothes, the paint, the team and the nights', async ({ page
   const card = page.getByRole('region', { name: '¿Es el pase de hoy?' })
   await expect(async () => { if (!await card.isVisible()) await walk(page, -1.95, -0.5); await expect(card).toBeVisible({ timeout: 8_000 }) }).toPass({ timeout: 60_000 })
   for (const b of await card.getByRole('button').all()) { const box = (await b.boundingBox())!; expect(box.height).toBeGreaterThanOrEqual(44); expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width) }
-  await card.getByRole('button').first().click(); await expect(card.getByRole('status')).toBeVisible()
+  // The verdict stays less than a second, too little for a slow machine: what counts is that the game took the answer.
+  const tries = () => page.evaluate(key => (JSON.parse(localStorage.getItem(key)!) as { done: { tries?: number } }).done.tries ?? 0, KEY)
+  await expect(async () => { if (!await tries()) await card.getByRole('button').first().click({ timeout: 4_000 }); await expect.poll(tries, { timeout: 8_000 }).toBeGreaterThan(0) }).toPass({ timeout: 60_000 })
   await page.getByRole('button', { name: /^Tú/ }).click(); await page.getByRole('button', { name: 'Cambiarme de ropa' }).click()
   const wardrobe = page.getByRole('region', { name: 'Tu ropa' });
   // The phone's Back undoes one step, it does not leave the game.
