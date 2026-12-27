@@ -1,0 +1,102 @@
+// Merendola Blindada: el tanque por piezas. Cada pieza cambia el aspecto y algo de cómo se juega; ninguna es mejor en todo.
+'use strict';
+const PI = Math.PI;
+Object.assign(HULL, {
+  pato(b, t, m) {
+    b.add(sph(1.5), m, 0, 1.35, -.1, 0, 0, 0, .95, .72, 1.4).add(sph(.5), m, 0, 1.9, -2, -.5, 0, 0, .9, .7, 1).add(rbox(2.7, .26, 3.7, .12), TEAM[t], 0, 1.05, -.1);
+    b.add(sph(.72), m, 0, 1.65, 1.75).add(sph(.36), '#ff8a1f', 0, 1.55, 2.4, 0, 0, 0, 1.15, .4, 1); for (const s of [-1, 1]) b.add(sph(.17, 10, 8), '#fff', s * .3, 1.92, 2.25).add(sph(.09, 8, 6), INK, s * .3, 1.94, 2.39).add(sph(.7), m, s * 1.25, 1.5, -.4, 0, 0, s * .25, .35, .65, 1.2);
+  },
+  micro(b, t, m) {
+    b.add(rbox(2.5, 1.45, 3.4, .16), m, 0, 1.45, -.1).add(rbox(2.54, .22, 3.44, .1), TEAM[t], 0, .95, -.1).add(rbox(1.55, .95, .12, .06), '#2f3440', -.35, 1.55, 1.62).add(rbox(1.2, .65, .12, .05), '#ffd98a', -.35, 1.55, 1.66).add(rbox(.1, .9, .16, .05), '#c9d2dc', .5, 1.55, 1.7);
+    for (let i = 0; i < 3; i++) b.add(cyl(.11, .1, .11, 10), ['#3cc45b', '#ffc233', '#f0433a'][i], .86, 1.85 - i * .3, 1.63, PI / 2); for (let i = 0; i < 4; i++) b.add(rbox(.06, .1, 1.3, .02, 2), '#5d6573', 1.25, 1.25 + i * .22, -.5);
+  },
+  coche(b, t, m) {
+    b.add(rbox(2, .85, 4.1, .4), m, 0, 1.05, 0).add(rbox(1.8, .75, 2.1, .35), m, 0, 1.55, -.35).add(rbox(2.05, .2, 4.15, .1), TEAM[t], 0, .95, 0).add(rbox(1.6, .4, .1, .05), '#8fd9f2', 0, 1.62, .7, -.35);
+    for (const s of [-1, 1]) b.add(sph(.22, 10, 8), '#ffe27a', s * .62, 1.15, 2, 0, 0, 0, 1, 1, .5).add(rbox(.05, .36, 1.3, .02), '#8fd9f2', s * .92, 1.62, -.35);
+    b.add(cyl(.09, .6, .09, 8), '#c9d2dc', 0, 1.35, -2.2, PI / 2).add(tor(.28, .1), '#c9d2dc', -.28, 1.35, -2.5, 0, 0, 0).add(tor(.28, .1), '#c9d2dc', .28, 1.35, -2.5);
+  },
+  bloques(b, t, m) {
+    const B = (w, h, d, c, x, y, z) => { b.add(rbox(w, h, d, .06), c, x, y, z); for (let i = 0; i < w / .6 - .3; i++) for (let j = 0; j < d / .6 - .3; j++) b.add(cyl(.17, .16, .17, 10), c, x - w / 2 + .3 + i * .6, y + h / 2 + .06, z - d / 2 + .3 + j * .6); };
+    B(2.4, .55, 3.6, m, 0, .95, 0); b.add(rbox(2.46, .2, 3.66, .06), TEAM[t], 0, .85, 0); B(1.2, .6, 1.2, '#ffc233', -.6, 1.52, -1.2); B(1.2, .6, 1.2, '#3cc45b', .6, 1.52, -1.2); B(2.4, .6, 1.8, m, 0, 1.52, .3);
+  }
+});
+Object.assign(TUR, {
+  magdalena(b, t) { b.add(cyl(.85, .55, 1.1), '#7a5bd8', 0, .26, 0).add(sph(1.12), '#ffb1cf', 0, .6, 0, 0, 0, 0, 1, .5, 1).add(cyl(.34, .5), '#ffd3e4', 0, .4, .95, PI / 2); for (let i = 0; i < 12; i++) b.add(rbox(.07, .07, .2, .03, 2), ['#1f8fe0', '#ffc233', '#3cc45b'][i % 3], Math.sin(i * 2.4) * .8, .98 - (i % 3) * .06, Math.cos(i * 2.4) * .8, 0, i, 0); },
+  cubo(b, t) { b.add(cyl(1.1, .85, .82), '#ffc233', 0, .42, 0).add(tor(.86, .08), '#f0433a', 0, .84, 0, PI / 2).add(tor(1.02, .06, PI), '#f7f5ee', 0, .3, 0, -.5).add(cyl(.32, .5), '#f0433a', 0, .4, .95, PI / 2); for (let i = 0; i < 5; i++) b.add(sph(.16, 8, 6), '#f7f5ee', Math.sin(i * 1.25 + .6) * 1, .42, Math.cos(i * 1.25 + .6) * 1, 0, 0, 0, 1, 1, .5); },
+  dado(b, t) { b.add(rbox(1.75, .95, 1.75, .22), '#f7f5ee', 0, .46, 0).add(cyl(.32, .4), INK, 0, .42, .95, PI / 2); for (const s of [-1, 1]) for (const [y, z] of [[.22, -.45], [.46, 0], [.7, .45]]) b.add(sph(.13, 8, 6), INK, s * .87, y, z, 0, 0, 0, .3, 1, 1); for (const x of [-.5, .5]) for (const y of [.25, .68]) b.add(sph(.12, 8, 6), INK, x, y, -.87, 0, 0, 0, 1, 1, .3); },
+  pinata(b, t) { ['#ff789f', '#ffc233', '#3cc45b', '#1f8fe0'].forEach((c, i) => b.add(cyl(1.05 - i * .1, .24), c, 0, .14 + i * .22, 0)); for (let i = 0; i < 6; i++) b.add(new T3.ConeGeometry(.2, .7, 8), ['#f0433a', '#7a5bd8'][i % 2], Math.sin(i * 1.05 + .5) * 1.25, .4, Math.cos(i * 1.05 + .5) * 1.25, Math.cos(i * 1.05 + .5) * PI / 2, 0, -Math.sin(i * 1.05 + .5) * PI / 2); b.add(cyl(.3, .4), '#ff789f', 0, .42, 1, PI / 2); }
+});
+// [nombre, dato que se lee, ...ajustes]
+const BASE = {
+  pura: { n: 'Olla exprés', hp: 135, sp: 10.5, tn: 2.6, dim: [1.25, 3.9], top: 2.12, col: '#dfe6ee', ab: 'pura' }, kiko: { n: 'Tostadora', hp: 115, sp: 14, tn: 3.6, dim: [1.1, 3.4], top: 1.92, col: '#ff8fb0', ab: 'kiko' },
+  blanca: { n: 'Tetrabrik', hp: 170, sp: 8.3, tn: 2, dim: [1.5, 4.5], top: 2.27, col: '#ffffff', ab: 'blanca' }, gambin: { n: 'Lata', hp: 115, sp: 10.6, tn: 2.6, dim: [1.35, 4], top: 1.7, col: '#ffd34d', ab: 'gambin' },
+  pato: { n: 'Pato de goma', hp: 130, sp: 10.4, tn: 3, dim: [1.4, 3.8], top: 2.3, col: '#ffd83d', ab: 'pompa' }, micro: { n: 'Microondas', hp: 160, sp: 8.6, tn: 2.2, dim: [1.45, 4], top: 2.18, col: '#dfe6ee', ab: 'ding' },
+  coche: { n: 'Coche de cuerda', hp: 110, sp: 13.6, tn: 3.2, dim: [1.2, 4], top: 1.92, col: '#f0433a', ab: 'kiko' }, bloques: { n: 'Bloques', hp: 150, sp: 9.6, tn: 2.5, dim: [1.4, 4], top: 1.86, col: '#1f8fe0', ab: 'piezas' }
+};
+const TORRE = {   // asiento del piloto, altura y avance del cañón
+  pura: { n: 'Tapa de olla', hp: 0, tt: 5, m: [.5, .38, .95] }, kiko: { n: 'Huevera', hp: -5, tt: 6.5, m: [.42, .34, .75] }, blanca: { n: 'Queso', hp: 10, tt: 4, m: [.72, .42, 1.1] }, gambin: { n: 'Medio limón', hp: 0, tt: 5, m: [.5, .38, .8] },
+  magdalena: { n: 'Magdalena', hp: 5, tt: 4.6, m: [.95, .4, 1.05] }, cubo: { n: 'Cubo de playa', hp: 12, tt: 3.8, m: [.6, .4, 1.05] }, dado: { n: 'Dado', hp: 8, tt: 4.4, m: [.85, .42, 1] }, pinata: { n: 'Piñata', hp: -8, tt: 7, m: [.8, .42, 1.1] }
+};
+const GUN = {   // w: lo que frena; rng: distancia a la que la usa la máquina
+  pura: { n: 'Sartén', dmg: 26, re: 1.5, sh: 50, w: .05, rng: 15, len: GUN0.pura[0], f: GUN0.pura[1] }, kiko: { n: 'Pajita', dmg: 15, re: .85, sh: 54, w: 0, rng: 10, len: GUN0.kiko[0], f: GUN0.kiko[1] },
+  blanca: { n: 'Botella de leche', dmg: 32, re: 1.9, sh: 44, w: .08, rng: 14, len: GUN0.blanca[0], f: GUN0.blanca[1] }, gambin: { n: 'Pimentero', dmg: 44, re: 2.3, sh: 72, w: .1, rng: 26, len: GUN0.gambin[0], f: GUN0.gambin[1] },
+  agua: { n: 'Pistola de agua', dmg: 11, re: .62, sh: 44, w: 0, rng: 9, len: 1.9, f: b => b.add(cyl(.2, 1.3), '#3cc45b', 0, 0, .65, PI / 2).add(cyl(.12, .4), '#ff8a1f', 0, 0, 1.5, PI / 2).add(cyl(.17, .14), '#ff8a1f', 0, 0, 1.75, PI / 2).add(sph(.34), '#8fd9f2', 0, .42, .5, 0, 0, 0, .9, 1, 1.3) },
+  batidora: { n: 'Batidora', dmg: 8, re: .45, sh: 50, w: .02, rng: 9, len: 2.2, f: b => { b.add(cyl(.26, .8), '#f7f5ee', 0, 0, .4, PI / 2).add(cyl(.28, .14), '#f0433a', 0, 0, .7, PI / 2); for (const s of [-1, 1]) { b.add(cyl(.04, .6, .04, 6), '#c9d2dc', s * .15, 0, 1.05, PI / 2); for (const r of [0, PI / 2]) b.add(tor(.2, .03, PI * 2, 14), '#c9d2dc', s * .17, 0, 1.75, r, PI / 2, 0, 2, 1, 1); } } },
+  lapiz: { n: 'Lápiz', dmg: 34, re: 1.9, sh: 66, w: .06, rng: 20, len: 2.8, f: b => b.add(cyl(.22, 2, .22, 6), '#ffc233', 0, 0, 1.1, PI / 2).add(cyl(.22, .5, .05, 6), '#f3d9b0', 0, 0, 2.35, PI / 2).add(cyl(.09, .2, .02, 6), INK, 0, 0, 2.62, PI / 2).add(cyl(.24, .2), '#c9d2dc', 0, 0, .15, PI / 2) },
+  rodillo: { n: 'Rodillo de amasar', dmg: 54, re: 3, sh: 46, w: .12, rng: 14, len: 2.6, f: b => b.add(cyl(.42, 1.7), '#d9a566', 0, 0, 1.15, PI / 2).add(cyl(.16, .5), '#8a5a32', 0, 0, 2.25, PI / 2).add(sph(.2, 10, 8), '#8a5a32', 0, 0, 2.5) },
+  trompeta: { n: 'Trompeta', dmg: 21, re: 1.2, sh: 48, w: .03, rng: 13, len: 2.2, f: b => { b.add(cyl(.13, 1.6), '#ffd34d', 0, 0, .8, PI / 2).add(cyl(.5, .6, .14), '#ffd34d', 0, 0, 1.85, -PI / 2, 0, 0).add(tor(.3, .08), '#e0a82a', 0, -.1, .8, 0, PI / 2, 0, 1.4, 1, 1); for (let i = 0; i < 3; i++) b.add(cyl(.07, .3, .07, 8), '#f7f5ee', 0, .22, .55 + i * .22); } }
+};
+const RUEDA = {
+  galletas: { n: 'Galletas', hp: 0, sp: 1, tn: 1 }, donuts: { n: 'Donuts', hp: 10, sp: .95, tn: 1 }, limones: { n: 'Limones', hp: 0, sp: 1.02, tn: .92 }, vinilos: { n: 'Vinilos', hp: -10, sp: 1.08, tn: 1 }, juguete: { n: 'De juguete', hp: -5, sp: .98, tn: 1.3 }
+};
+function wheels(b, k, team, w, l) {
+  const guard = y => { for (const s of [-1, 1]) b.add(rbox(.95, .2, l * .98, .1), TEAM[team], s * w, y, 0); };
+  for (const s of [-1, 1]) {
+    const x = s * w, track = k === 'galletas' || k === 'donuts' || k === 'limones';
+    if (track) { b.add(rbox(.8, 1.05, l, .5), '#4a3648', x, .55, 0); for (let i = 0; i < 7; i++) b.add(rbox(.86, .12, .2, .05, 2), '#2f2030', x, .06, (i - 3) * l * .125); } else b.add(rbox(.5, .4, l * .8, .15), '#4a3648', x, .75, 0);
+    const n = track ? 4 : k === 'vinilos' ? 3 : 2;
+    for (let i = 0; i < n; i++) {
+      const z = (i - (n - 1) / 2) * l * (track ? .225 : n === 3 ? .31 : .58), X = x + s * (track ? .4 : .22), c = (g, col, dx = 0, y = .5) => b.add(g, col, X + s * dx, y, z, 0, 0, PI / 2);
+      if (k === 'galletas') { c(cyl(.4, .16, .4, 14), '#c98544'); c(cyl(.17, .2, .17, 8), '#5b3420', .02); }
+      if (k === 'donuts') { b.add(tor(.28, .15, PI * 2, 16), '#d9a566', X, .5, z, 0, PI / 2, 0).add(tor(.28, .13, PI * 2, 16), i % 2 ? '#ff8fb8' : '#8a4b2c', X + s * .07, .5, z, 0, PI / 2, 0); }
+      if (k === 'limones') { c(cyl(.42, .16, .42, 16), '#ffd83d'); c(cyl(.34, .18, .34, 16), '#fff7c2', .01); for (let j = 0; j < 6; j++) b.add(rbox(.04, .28, .1, .02, 2), '#ffe14a', X + s * .1, .5 + Math.cos(j * 1.05) * .17, z + Math.sin(j * 1.05) * .17, j * 1.05); }
+      if (k === 'vinilos') { c(cyl(.62, .16, .62, 22), '#2a2530', .1, .62); c(cyl(.24, .2), ['#ff789f', '#d9ff6b', '#8dd8c8'][i], .1, .62); b.add(tor(.43, .02), '#6a6474', X + s * .19, .62, z, 0, PI / 2, 0); }
+      if (k === 'juguete') { c(cyl(.68, .55, .68, 18), '#35303d', .1, .68); c(cyl(.4, .6, .4, 14), i ? '#ffc233' : '#3cc45b', .1, .68); c(cyl(.14, .66, .14, 8), '#f7f5ee', .1, .68); }
+    }
+  }
+  guard(k === 'vinilos' || k === 'juguete' ? 1.32 : 1.13);
+}
+const ADORNO = {
+  nada: { n: 'Nada' }, molinillo: { n: 'Molinillo', f: b => { b.add(cyl(.05, 1.5, .05, 6), '#f7f5ee', 0, .7, 0); for (let i = 0; i < 4; i++) b.add(new T3.ConeGeometry(.24, .6, 4), ['#f0433a', '#ffc233', '#1f8fe0', '#3cc45b'][i], Math.sin(i * PI / 2) * .32, 1.5 + Math.cos(i * PI / 2) * .32, -.06, 0, 0, -i * PI / 2, 1, 1, .3); b.add(sph(.09, 8, 6), '#fff', 0, 1.5, -.16); } },
+  sombrilla: { n: 'Sombrilla', f: b => { b.add(cyl(.05, 1.7, .05, 6), '#e9c27a', 0, .8, 0).add(cyl(.9, .4, .06, 10), '#ff789f', 0, 1.65, 0, PI).add(cyl(.62, .3, .05, 10), '#fff', 0, 1.74, 0, PI); } },
+  vela: { n: 'Vela', f: b => b.add(cyl(.15, 1), '#8fd9f2', 0, .5, 0).add(tor(.15, .04), '#fff', 0, .4, 0, PI / 2 - .4).add(tor(.15, .04), '#fff', 0, .7, 0, PI / 2 - .4).add(sph(.17, 10, 8), '#ffb020', 0, 1.2, 0, 0, 0, 0, 1, 1.6, 1) },
+  globo: { n: 'Globo', f: b => b.add(cyl(.02, 1.6, .02, 5), '#f7f5ee', 0, .8, 0).add(sph(.52), '#f0433a', 0, 2.1, 0, 0, 0, 0, 1, 1.18, 1).add(new T3.ConeGeometry(.1, .16, 8), '#f0433a', 0, 1.5, 0) },
+  altavoz: { n: 'Altavoz', f: b => b.add(rbox(.8, 1.2, .6, .1), '#2a2530', 0, .6, 0).add(cyl(.27, .1), '#d9ff6b', 0, .42, -.31, PI / 2).add(cyl(.12, .14), '#2a2530', 0, .42, -.33, PI / 2).add(cyl(.15, .1), '#ff789f', 0, .92, -.31, PI / 2) },
+  banderin: { n: 'Banderín', f: b => { b.add(cyl(.05, 1.8, .05, 6), '#f7f5ee', 0, .9, 0); for (let i = 0; i < 3; i++) b.add(rbox(.12, .5 - i * .12, .34, .03), ['#d9ff6b', '#ff789f', '#8dd8c8'][i], 0, 1.5, -.2 - i * .3); } },
+  cuchara: { n: 'Cuchara', f: b => b.add(cyl(.06, 1.4, .06, 8), '#dfe6ee', 0, .7, 0, .15).add(sph(.32), '#dfe6ee', 0, 1.6, .12, .15, 0, 0, .8, 1.25, .35) },
+  flamenco: { n: 'Flamenco', f: b => b.add(cyl(.07, .7, .07, 6), '#ff8a5c', 0, .35, 0).add(sph(.36), '#ff8fb8', 0, .85, 0, 0, 0, 0, .8, .8, 1.25).add(tor(.25, .08, PI, 10), '#ff8fb8', 0, 1.25, -.2, 0, PI / 2, PI / 2).add(sph(.16, 10, 8), '#ff8fb8', 0, 1.52, -.15).add(new T3.ConeGeometry(.08, .28, 8), INK, 0, 1.45, -.36, -2) },
+  bola: { n: 'Bola de disco', f: b => { b.add(cyl(.05, .8, .05, 6), '#c9d2dc', 0, .4, 0).add(sph(.45, 12, 8), '#dfe6ee', 0, 1.15, 0); for (let i = 0; i < 20; i++) { const a = i * 2.4, y = 1 - i / 10; b.add(rbox(.13, .13, .06, .02, 2), ['#ff789f', '#8fd9f2', '#d9ff6b', '#fff'][i % 4], Math.sin(a) * Math.sqrt(1 - y * y) * .43, 1.15 + y * .43, Math.cos(a) * Math.sqrt(1 - y * y) * .43, 0, a, 0); } } }
+};
+const PINTURA = { fabrica: { n: 'De fábrica' }, chicle: { n: 'Chicle', c: '#ff8fb8' }, menta: { n: 'Menta', c: '#7fd6b8' }, mostaza: { n: 'Mostaza', c: '#e3a92b' }, tomate: { n: 'Tomate', c: '#e5493a' }, uva: { n: 'Uva', c: '#8a63d2' }, cielo: { n: 'Cielo', c: '#5fb3e8' }, regaliz: { n: 'Regaliz', c: '#3b3644' }, acido: { n: 'Ácido', c: '#c9ee5a' }, rosa: { n: 'Rosa DANZ', c: '#ff5f8f' }, oro: { n: 'Oro', c: '#f2c230' } };
+const PIEZAS = { h: ['Base', BASE], t: ['Torreta', TORRE], g: ['Cañón', GUN], w: ['Ruedas', RUEDA], a: ['Adorno', ADORNO], p: ['Pintura', PINTURA] };
+const LIBRES = { h: ['pura', 'kiko', 'blanca', 'gambin'], t: ['pura', 'kiko', 'blanca', 'gambin'], g: ['pura', 'kiko', 'blanca', 'gambin'], w: ['galletas'], a: ['nada'], p: ['fabrica'] };
+const serie = k => ({ h: k, t: k, g: k, w: 'galletas', a: 'nada', p: 'fabrica' });
+const TRUCO = {
+  pura: { abl: 'Croquetón', ablText: 'el siguiente disparo revienta media mesa', cd: 12, use: '¡Croquetón va!' }, kiko: { abl: 'Modo muelle', ablText: 'turbo que embiste y hace daño', cd: 10, use: '¡Pista, que voy!' },
+  blanca: { abl: 'Buena leche', ablText: 'escudo unos segundos y recupera vida', cd: 14, use: '¡Calcio a tope!' }, gambin: { abl: 'Salsa brava', ablText: 'deja un charco que quema y frena', cd: 11, use: '¡Pica, pica!' },
+  pompa: { abl: 'Pompas', ablText: 'escudo corto para ti y tus aliados cercanos', cd: 15, use: '¡Pompas para todos!' }, ding: { abl: '¡Ding!', ablText: 'onda que golpea y frena a quien esté cerca', cd: 13, use: '¡Ding!' }, piezas: { abl: 'Reconstruir', ablText: 'repara 35 de vida a todo el equipo', cd: 16, use: '¡Encajad las piezas!' }
+};
+function statsOf(L) { const H = BASE[L.h], T = TORRE[L.t], G = GUN[L.g], W = RUEDA[L.w]; return { hp: H.hp + T.hp + W.hp, speed: H.sp * W.sp * (1 - G.w), turn: H.tn * W.tn, reload: G.re, dmg: G.dmg, shell: G.sh, rng: G.rng, tt: T.tt, ab: H.ab, ...TRUCO[H.ab] }; }
+
+function tankModel(L, team, pilot) {
+  const g = new T3.Group(), body = new T3.Group(), tur = new T3.Group(), gun = new T3.Group(), crew = new T3.Group(), H = BASE[L.h], col = PINTURA[L.p].c || H.col;
+  body.add(solid(geo('h' + L.h + team + L.w + col, b => { wheels(b, L.w, team, ...H.dim); HULL[L.h](b, team, col); })));
+  if (ADORNO[L.a].f) { const a = solid(geo('a' + L.a, ADORNO[L.a].f)); a.position.set(-.82, H.top - .5, -1.35); body.add(a); }
+  const [seat, gy, gz] = TORRE[L.t].m, G = GUN[L.g]; tur.position.y = H.top; tur.add(solid(geo('t' + L.t + team, b => TUR[L.t](b, team)))); gun.position.set(0, gy, gz); gun.add(solid(geo('g' + L.g, G.f))); tur.add(gun);
+  const [cg, eg, ey] = pilotGeo(pilot); crew.position.set(0, seat, -.12); crew.add(solid(cg)); const eyes = new T3.Group(); eyes.position.y = ey;
+  if (pilot.img) crew.add(...avatar(pilot.img)); else if (eg) eyes.add(solid(eg, { flat: true })); crew.add(eyes); tur.add(crew); body.add(tur); g.add(body);
+  // Aro del color del equipo en el suelo: se sabe quién es quién de un vistazo
+  const ring = new T3.Mesh(AROG, new T3.MeshBasicMaterial({ color: TEAM[team], transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); ring.rotation.x = -PI / 2; ring.position.y = .1; g.add(ring);
+  return { g, body, tur, gun, crew, eyes, seat, top: H.top, muzzle: G.len + gz, gunY: H.top + gy };
+}
+const AROG = new T3.RingGeometry(2.75, 3.05, 36);

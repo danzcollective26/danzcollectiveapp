@@ -1,0 +1,120 @@
+// Merendola Blindada: modelos y escenario. Todo se construye con formas simples y color por vértice.
+'use strict';
+const T3 = THREE, INK = '#2b1a2e';
+const grad = new T3.DataTexture(new Uint8Array([120, 190, 255]), 3, 1, T3.LuminanceFormat);
+grad.magFilter = grad.minFilter = T3.NearestFilter; grad.needsUpdate = true;
+const toon = new T3.MeshToonMaterial({ vertexColors: true, gradientMap: grad });
+const flat = new T3.MeshBasicMaterial({ vertexColors: true });
+const line = new T3.ShaderMaterial({
+  side: T3.BackSide,
+  vertexShader: 'attribute vec3 on;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*on);p.xyz+=n*min(.035+.0028*-p.z,.16);gl_Position=projectionMatrix*p;}',
+  fragmentShader: 'void main(){gl_FragColor=vec4(.17,.10,.18,1.);}'
+});
+
+// Caja redondeada
+function rbox(w, h, d, r = .2, s = 4) {
+  const g = new T3.BoxGeometry(w, h, d, s, s, s), p = g.attributes.position, n = g.attributes.normal, v = new T3.Vector3(), c = new T3.Vector3();
+  r = Math.min(r, w / 2, h / 2, d / 2);
+  // Las filas interiores se llevan al borde del redondeo
+  const snap = (a, half) => { const t = a / half; return Math.abs(t) > .99 ? a : Math.abs(t) < .01 ? 0 : Math.sign(a) * (half - r); };
+  for (let i = 0; i < p.count; i++) {
+    v.set(snap(p.getX(i), w / 2), snap(p.getY(i), h / 2), snap(p.getZ(i), d / 2));
+    c.set(T3.MathUtils.clamp(v.x, r - w / 2, w / 2 - r), T3.MathUtils.clamp(v.y, r - h / 2, h / 2 - r), T3.MathUtils.clamp(v.z, r - d / 2, d / 2 - r));
+    v.sub(c).normalize(); n.setXYZ(i, v.x, v.y, v.z); c.addScaledVector(v, r); p.setXYZ(i, c.x, c.y, c.z);
+  }
+  return g;
+}
+const sph = (r, a = 16, b = 12) => new T3.SphereGeometry(r, a, b);
+const dome = (r, a = 20) => new T3.SphereGeometry(r, a, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+const cyl = (r, h, r2 = r, s = 20) => new T3.CylinderGeometry(r2, r, h, s);
+const tor = (r, t, arc = Math.PI * 2, s = 20) => new T3.TorusGeometry(r, t, 8, s, arc);
+const lathe = (pts, s = 28) => new T3.LatheGeometry(pts.map(p => new T3.Vector2(p[0], p[1])), s);
+function prism(pts, depth, bevel = .12) {
+  const s = new T3.Shape(pts.map(p => new T3.Vector2(p[0], p[1])));
+  const g = new T3.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 }); g.translate(0, 0, -depth / 2); return g;
+}
+
+// El escenario va con menos saturación que los tanques, para que la pelea se lea
+const calma = c => { const k = new T3.Color(c), h = k.getHSL({}); return h.s < .02 ? k.multiplyScalar(.95) : k.setHSL(h.h, h.s * .6, h.l * .84 + .1); };
+// Junta muchas piezas en una sola malla (una llamada de dibujo más su contorno)
+class Build {
+  constructor(soft) { this.soft = soft; this.p = []; this.n = []; this.c = []; this.o = []; }
+  add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+    g = g.index ? g.toNonIndexed() : g.clone();
+    g.applyMatrix4(new T3.Matrix4().compose(new T3.Vector3(x, y, z), new T3.Quaternion().setFromEuler(new T3.Euler(rx, ry, rz)), new T3.Vector3(sx, sy, sz)));
+    const p = g.attributes.position.array, n = g.attributes.normal.array, col = this.soft ? calma(color) : new T3.Color(color), m = new Map(), k = i => Math.round(p[i] * 200) + ',' + Math.round(p[i + 1] * 200) + ',' + Math.round(p[i + 2] * 200);
+    for (let i = 0; i < p.length; i += 3) { const q = k(i), a = m.get(q) || [0, 0, 0]; a[0] += n[i]; a[1] += n[i + 1]; a[2] += n[i + 2]; m.set(q, a); }
+    for (let i = 0; i < p.length; i += 3) { const a = m.get(k(i)), l = Math.hypot(...a) || 1; this.p.push(p[i], p[i + 1], p[i + 2]); this.n.push(n[i], n[i + 1], n[i + 2]); this.c.push(col.r, col.g, col.b); this.o.push(a[0] / l, a[1] / l, a[2] / l); }
+    return this;
+  }
+  geo() {
+    const g = new T3.BufferGeometry(), f = (k, a) => g.setAttribute(k, new T3.Float32BufferAttribute(a, 3));
+    f('position', this.p); f('normal', this.n); f('color', this.c); f('on', this.o); g.computeBoundingSphere(); return g;
+  }
+}
+function solid(geo, o = {}) {
+  const m = new T3.Mesh(geo, o.flat ? flat : toon); m.castShadow = o.cast !== false && !o.flat; m.receiveShadow = !!o.recv;
+  if (!o.flat && o.line !== false) m.add(new T3.Mesh(geo, line));
+  return m;
+}
+
+// ---------- Personajes ----------
+const TEAM = ['#1f8fe0', '#f0433a'], TEAMD = ['#145f9b', '#a82620'];
+const HULL = {
+  pura(b, t, m) {
+    b.add(rbox(2, .6, 3.4, .25), '#8d97a8', 0, .85, 0).add(cyl(1.36, 1.05), m, 0, 1.6, 0).add(cyl(1.4, .24), TEAM[t], 0, 1.5, 0).add(tor(1.36, .09), '#f8fbff', 0, 2.1, 0, Math.PI / 2);
+    for (const s of [-1, 1]) b.add(rbox(.5, .22, .7, .1), '#3a2a35', s * 1.52, 1.95, 0);
+    b.add(cyl(.09, .9, .09, 8), '#8d97a8', .75, 1.6, -1.6).add(sph(.2, 10, 8), '#fff', .75, 2.1, -1.6);
+  },
+  kiko(b, t, m) {
+    b.add(rbox(1.9, 1.35, 3, .45), m, 0, 1.25, 0).add(rbox(1.95, .24, 3.05, .12), TEAM[t], 0, 1.05, 0).add(rbox(1.2, .1, .28, .04), '#5a2438', 0, 1.93, -.75).add(rbox(1.2, .1, .28, .04), '#5a2438', 0, 1.93, -1.15);
+    for (const z of [-.75, -1.15]) b.add(rbox(1.05, .9, .2, .12), '#b9692c', 0, 2.1, z).add(rbox(.82, .66, .24, .1), '#ffd58c', 0, 2.1, z);
+    b.add(rbox(.14, .2, .4, .06), '#fff', 1, 1.45, .4).add(cyl(.2, .1, .2, 12), '#fff', -.45, 1.25, 1.52, Math.PI / 2).add(cyl(.2, .1, .2, 12), '#ffe27a', .45, 1.25, 1.52, Math.PI / 2);
+  },
+  blanca(b, t, m) {
+    b.add(rbox(2.4, 1.6, 3.6, .16), m, 0, 1.45, -.3).add(rbox(2.44, .5, 3.64, .12), TEAM[t], 0, 1.15, -.3)
+      .add(prism([[-.8, 0], [.8, 0], [0, 1.1]], 2.1, .06), '#eaf4ff', 0, 1.45, 1.5, Math.PI / 2, Math.PI / 2, 0).add(rbox(2.2, .75, .16, .06), '#ffffff', 0, 1.45, 2.55, Math.PI / 2);
+    for (const s of [-1, 1]) b.add(sph(.45, 10, 8), '#2f2633', s * 1.12, 1.85, -.8, 0, 0, 0, .35, .75, 1.2).add(sph(.3, 10, 8), '#2f2633', s * 1.13, 1.9, .7, 0, 0, 0, .35, .8, 1);
+    b.add(cyl(.5, .3, .5, 14), '#f0433a', 0, 2.3, -1.6);
+  },
+  gambin(b, t, m) {
+    b.add(rbox(2.3, .95, 3.8, .45), m, 0, 1.15, 0).add(rbox(2.36, .3, 3.86, .15), TEAM[t], 0, 1.1, 0).add(rbox(2.1, .12, 3.5, .06), '#c9d2dc', 0, 1.64, 0)
+      .add(cyl(.42, 2), '#c9d2dc', 0, 1.98, -1.65, 0, 0, Math.PI / 2).add(tor(.24, .07, 5, 14), '#7d8796', 1.02, 1.98, -1.65, 0, Math.PI / 2, 0);
+    for (const s of [-1, 1]) b.add(sph(.34, 10, 8), '#8fb6d8', s * .62, 1.72, -.85, 0, 0, 0, .7, .4, 2.1).add(sph(.07, 6, 6), INK, s * .62, 1.83, -.3);
+  }
+};
+const TUR = {
+  pura(b, t) { b.add(dome(1.28), '#eef3f8', 0, 0, 0, 0, 0, 0, 1, .55, 1).add(tor(1.25, .1), '#8d97a8', 0, .03, 0, Math.PI / 2).add(rbox(.34, .24, 1.1, .12), '#3a2a35', 0, .5, -.95).add(cyl(.42, .3), '#8d97a8', 0, .35, .95, Math.PI / 2); },
+  kiko(b, t) { b.add(lathe([[0, 0], [.5, 0], [.62, .15], [.85, .6], [.8, .68], [.7, .6], [0, .5]]), '#ffffff').add(tor(.72, .07), TEAM[t], 0, .34, 0, Math.PI / 2).add(cyl(.3, .4), '#ff8fb0', 0, .32, .72, Math.PI / 2); },
+  blanca(b, t) { b.add(cyl(1.2, .8), '#ffcf3f', 0, .4, 0).add(cyl(1.23, .14), '#f29a2e', 0, .1, 0); for (const [a, y, r] of [[.9, .5, .2], [2, .35, .26], [3, .55, .16], [4.1, .4, .24], [5.3, .5, .18]]) b.add(sph(r, 10, 8), '#d99118', Math.sin(a) * 1.16, y, Math.cos(a) * 1.16, 0, a, 0, 1, 1, .3); b.add(cyl(.5, .5), '#f29a2e', 0, .42, 1.1, Math.PI / 2); },
+  gambin(b, t) { b.add(dome(.98), '#ffe14a', 0, .02, 0, 0, 0, 0, 1, .75, 1).add(cyl(.98, .14), '#fff7c2', 0, .05, 0).add(cyl(.32, .4), '#c9d2dc', 0, .35, .85, Math.PI / 2); }
+};
+const GUN0 = {
+  pura: [2.2, b => b.add(cyl(.24, 1.9), '#3a2a35', 0, 0, .95, Math.PI / 2).add(cyl(.34, .4), '#f0433a', 0, 0, 1.95, Math.PI / 2), .38, .95],
+  kiko: [1.7, b => b.add(cyl(.17, 1.4), '#f4f6fa', 0, 0, .7, Math.PI / 2).add(cyl(.27, .28), '#5a2438', 0, 0, 1.45, Math.PI / 2), .34, .75],
+  blanca: [2.5, b => b.add(cyl(.42, 1.6, .42), '#ffffff', 0, 0, .8, Math.PI / 2).add(cyl(.42, .5, .27), '#ffffff', 0, 0, 1.85, Math.PI / 2).add(cyl(.33, .35), '#1f8fe0', 0, 0, 2.2, Math.PI / 2), .42, 1.1],
+  gambin: [3.1, b => b.add(cyl(.17, 2.8), '#7d8796', 0, 0, 1.4, Math.PI / 2).add(cyl(.26, .5), '#ffd34d', 0, 0, 2.85, Math.PI / 2).add(cyl(.23, .16), '#ffd34d', 0, 0, 1.2, Math.PI / 2), .38, .8]
+};
+const smile = (b, y, z, r = .16, c = INK) => b.add(tor(r, .035, Math.PI, 10), c, 0, y, z, 0, 0, Math.PI);
+const HEAD = {   // [dibujo, altura en la torreta, ojos: [x, y, z, radio]]
+  pura: [b => { b.add(sph(.62), '#a45bd0', 0, .1, 0, 0, 0, 0, 1.1, .8, .9).add(tor(.36, .07), '#ffffff', 0, .5, 0, Math.PI / 2).add(sph(.56), '#ffcfa6', 0, 1, 0).add(sph(.6), '#dcdfe8', 0, 1.13, -.13, 0, 0, 0, 1.02, .92, .92).add(sph(.29), '#dcdfe8', 0, 1.8, -.12).add(tor(.17, .06), '#f0433a', 0, 1.62, -.12, Math.PI / 2);
+    for (const s of [-1, 1]) b.add(tor(.2, .035), '#f0433a', s * .22, 1.05, .56).add(sph(.1, 8, 6), '#ff9d8c', s * .37, .84, .42).add(sph(.07, 8, 6), '#ffd34d', s * .56, .85, .02); b.add(sph(.1, 8, 6), '#ffb48a', 0, .93, .58); smile(b, .82, .5); }, .5, [.22, 1.05, .5, .15]],
+  kiko: [b => { b.add(sph(.72), '#ffd83d', 0, .62, 0, 0, 0, 0, 1, 1.05, .95).add(new T3.ConeGeometry(.2, .42, 10), '#ff8a1f', 0, .66, .82, Math.PI / 2, 0, 0, 1.3, 1, .8);
+    b.add(dome(.62), '#fffaf0', 0, 1.02, -.04, -.12, 0, .12); for (let i = 0; i < 7; i++) b.add(new T3.ConeGeometry(.15, .26, 4), '#fffaf0', Math.sin(i * .9) * .57, .98, Math.cos(i * .9) * .57 - .04, Math.PI);
+    for (const s of [-1, 1]) b.add(sph(.3, 10, 8), '#ffc21a', s * .74, .5, 0, 0, 0, s * .5, .45, 1, .8).add(sph(.09, 8, 6), '#ff9a6b', s * .46, .55, .55); }, .42, [.25, .8, .6, .2]],
+  blanca: [b => { b.add(sph(.72), '#ffffff', 0, .15, 0, 0, 0, 0, 1.15, .8, 1).add(tor(.44, .08), '#f0433a', 0, .52, .05, Math.PI / 2).add(sph(.17, 10, 8), '#ffd34d', 0, .42, .56).add(sph(.58), '#ffffff', 0, 1.1, 0, 0, 0, 0, .95, 1.1, .95).add(sph(.42), '#ffb3b8', 0, .84, .4, 0, 0, 0, 1.15, .72, .85).add(sph(.34), '#2f2633', .27, 1.27, .17, 0, 0, 0, 1, 1.15, 1.1);
+    for (const s of [-1, 1]) b.add(sph(.075, 8, 6), '#b85e6c', s * .17, .92, .74).add(new T3.ConeGeometry(.13, .42, 8), '#f3dfb5', s * .33, 1.75, 0, 0, 0, -s * .35).add(sph(.26, 10, 8), s > 0 ? '#2f2633' : '#ffffff', s * .74, 1.3, 0, 0, 0, s * .4, 1.2, .55, .5); b.add(sph(.22, 10, 8), '#ffffff', 0, 1.65, .15); smile(b, .74, .74, .13, '#b85e6c'); }, .72, [.23, 1.23, .46, .16]],
+  gambin: [b => { for (let i = 0; i < 4; i++) b.add(sph(.5 - i * .035), i % 2 ? '#ff9a6e' : '#ff7247', 0, .1 + i * .3, -.18 + Math.pow(i - 1.6, 2) * .07, 0, 0, 0, 1, .62, 1); b.add(sph(.5), '#ff7247', 0, 1.2, .16, 0, 0, 0, .95, .85, 1.12);
+    for (const s of [-1, 1]) { b.add(tor(.7, .03, 1.7, 12), '#d94a26', s * .2, 1.2, .55, 0, s * .5 + Math.PI / 2, .6).add(sph(.24, 10, 8), '#4b2b20', s * .2, .98, .64, 0, 0, s * .45, 1.15, .42, .5).add(sph(.2, 8, 6), '#ff9a6e', s * .56, .55, .2, 0, 0, s * .6, .6, 1.3, .6); }
+    b.add(cyl(.47, .2), '#22345f', 0, 1.6, .08).add(cyl(.45, .24, .62), '#ffffff', 0, 1.8, .06).add(sph(.1, 8, 6), '#ffd34d', 0, 1.62, .54).add(rbox(.7, .07, .4, .03), '#22345f', 0, 1.52, .48, .25); }, .5, [.2, 1.3, .56, .16]]
+};
+const SHELL = {
+  pura: b => b.add(cyl(.24, .5), '#c9822f', 0, 0, 0, Math.PI / 2).add(sph(.24, 10, 8), '#c9822f', 0, 0, .25).add(sph(.24, 10, 8), '#c9822f', 0, 0, -.25),
+  kiko: b => b.add(rbox(.55, .55, .16, .1), '#b9692c').add(rbox(.4, .4, .2, .08), '#ffd58c'),
+  blanca: b => b.add(sph(.36, 12, 10), '#ffcf3f').add(sph(.12, 8, 6), '#d99118', .2, .2, .2).add(sph(.1, 8, 6), '#d99118', -.25, .1, .2),
+  gambin: b => b.add(sph(.27, 12, 10), '#ffe14a', 0, 0, 0, 0, 0, 0, 1, 1, 1.5).add(sph(.09, 8, 6), '#d9b01c', 0, 0, .42)
+};
+const cache = {}, geo = (k, f) => cache[k] || (cache[k] = (b => (f(b), b.geo()))(new Build()));
+
+const eyesOf = e => b => { for (const s of [-1, 1]) b.add(sph(e[3], 12, 10), '#ffffff', s * e[0], 0, e[2], 0, 0, 0, 1, 1.12, .6).add(sph(e[3] * .55, 10, 8), INK, s * e[0] * .92, 0, e[2] + e[3] * .42, 0, 0, 0, 1, 1.1, .5).add(sph(e[3] * .2, 6, 6), '#ffffff', s * e[0] * .92 + .04, .05, e[2] + e[3] * .72); };
+
