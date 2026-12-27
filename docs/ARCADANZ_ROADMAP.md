@@ -401,3 +401,13 @@ Nació como página suelta y el propietario pidió llevarlo a la app con torneo 
 - **Portada:** `portada-v2.webp`, hecha con el propio juego. Pendiente de aprobación.
 - **Pruebas:** build, `npm test` (708) y Playwright `merendola` y `arcade-library` en móvil (10). Equipos, fútbol, salsas, torneo, abandonos y cortes con móviles simulados.
 - **Sin probar:** conexión real de Supabase, teléfonos físicos, FPS, sonido y micrófono reales, y perfiles de tableta y ordenador.
+
+## ME01 · Merendola Blindada: caras de la crew y estética DANZ (27/12/2026)
+
+- **Petición:** «Este juego va en la app de danzapp. Tiene que tener su estética y poner las caras de los chicos ahí».
+- **Caras:** los 12 pilotos llevan su cara dibujada de TEKNO K.O. como pegatina sobre el muñeco, también con el disfraz puesto. Salen en el tanque, la lista de pilotos, los episodios, las salas, los avisos y el resultado. Son recortes de `public/arcade/tekno-ko/*.webp` guardados en `public/arcade/merendola/caras/`; no se usan fotos.
+- **Estética:** fondo oscuro, crema, verde ácido, botón inclinado con sombra rosa y tipografía Anton, como el menú de ARCADANZ. El mundo en 3D de juguete no cambia.
+- **Portada:** `portada-v3.webp`, con los 12. Sustituye a la v2. Pendiente de aprobación.
+- **Sin tocar:** reglas, misiones, historia, guardado y códigos.
+- **Pruebas:** build, `npm test` (728), Playwright `merendola` y `arcade-library` en móvil (11) y capturas de los 12 con y sin disfraz.
+- **Límite:** falta verlo en un teléfono físico.

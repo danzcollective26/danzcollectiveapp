@@ -1791,6 +1791,27 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Comprobado:** la migración y la función están en Supabase y el envío entre los dos proyectos responde bien con la lista vacía.
 - **Pendiente:** probarlo con un bolo real y en un teléfono, e instalar la parte de Google en la cuenta del sello (`docs/CALENDARIO.md` de `danz-studio`).
 
+## Arreglos de juegos, retos de hoy y prueba de LA MALETA (27/12/2026, rama `claude/project-thread-rapzh9`, sin fusionar)
+
+El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
+
+| ID | Petición | Estado | Siguiente acción |
+|---|---|---|---|
+| SE-MESA | SEIS: mesa en horizontal y un solo ROBAR | En código, probado en navegador | Que el propietario lo pruebe en el móvil |
+| MM-DIF | Mike&Money: MADRID más asequible y PEKÍN cerrado hasta limpiar MADRID | En código, probado con partidas simuladas | Ajustar con partidas reales del propietario |
+| AR-HOY | Arcade: «Retos de hoy» con los 6 juegos que ya tenían reto diario; sustituye al «Reto de Yeppo» | En código, probado en navegador | Aprobación visual del propietario |
+| AR-PESO | Arcade: portadas en miniatura (la destacada pasa de 160 a 71 KB) | En código | Medir en móvil real tras publicar |
+| LM01 | LA MALETA: prueba jugable en 3D, solo enlazada desde `/test` | En código, fuera de la biblioteca | Que el propietario la pruebe y decida |
+
+- MADRID: vida enemiga ×1,1, daño a Mike ×0,65 y jefe con 1.500 de vida (antes 2.100). El mismo jugador simulado pasa de 3 victorias en 20 partidas a 8 en 14. PEKÍN: daño ×0,85, 1 victoria en 10.
+- Los retos leen lo que cada juego ya guarda en este navegador; no hay tablas nuevas ni DANZPOINTS.
+- LA MALETA: siete piezas (chapa, single, LP, bombo, altavoz, bola, Yeppo). Dos iguales se unen; dos Yeppos se van con 500 puntos. MENEO sacude la maleta cada 12 uniones. Maleta de hoy con las mismas piezas para todos. Récord local, sin DANZPOINTS. Sonido sintetizado, sin grabaciones. La portada es una captura del propio juego, **provisional**.
+- Rediseño gráfico de LA MALETA (27/12, pedido por el propietario: «Me gusta el juego pero métele un rediseño a nivel gráfico»). Dirección «cartel con volumen»: piezas como pegatinas troqueladas con volumen, maleta de vuelo real, pared de carteles rotos, tintas del cartel de SEIS. Las reglas no cambian. Revisado dos veces por tres revisores (arte, 3D y sensación de juego). Portada pedida por el propietario el 27/12 «estilo las de los demás con Roncero de protagonista»: `portada-roncero-v1.webp` (cartel 2:3) y `portada-roncero-movil-v1.webp` (menú del juego). Roncero parte de su dibujo aprobado de TEKNO K.O., con toque hippie; pendiente de su visto bueno. Falta probarlo en móvil real: fluidez, sonido y tacto.
+- LA GIRA (27/12, elegida por el propietario en tarjeta): modo de 15 bolos con encargo y piezas contadas; si lo cumples, la maleta cierra. Estrellas según las piezas que sobran. Desde el 6 aparecen maleta estrecha, trastos (salen con una unión al lado) y, desde el 11, piezas frágiles. Cada quinto bolo es gordo. Código en `src/arcade/maleta/tour.ts`; progreso solo en el navegador, sin DANZPOINTS. Dificultad ajustada con jugadores simulados, no con personas. Los nombres y frases de los bolos son nuestros, sin aprobar. MALETA LIBRE y la de hoy no cambian.
+- LA MALETA entra en la biblioteca del Arcade (27/12, autorizado por el propietario en tarjeta: «Publicar ya»).
+- No probado: móvil físico, iPhone, sonido real ni fluidez con tarjeta gráfica.
+- Revertir: cerrar el PR; `src/arcade/maleta/` y `public/arcade/maleta/` no los usa nadie más.
+
 ## Merendola Blindada (ME01) — juego nuevo y en directo (27/12/2026)
 
 - **Petición:** «oleadas, torneo online y no online y duelo 1 vs 1», con los personajes del colectivo. La página pública suelta no admite partidas entre móviles, así que el directo se construye aquí. Hacerlo en una rama de prueba lo decidió Claude; no se ha fusionado.
@@ -1852,3 +1873,13 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Portada:** `portada-v2.webp`, hecha con el propio juego. Pendiente de aprobación.
 - **Pruebas:** build, `npm test` (708) y Playwright `merendola` y `arcade-library` en móvil (10). Equipos, fútbol, salsas, torneo, abandonos y cortes con móviles simulados.
 - **Sin probar:** conexión real de Supabase, teléfonos físicos, FPS, sonido y micrófono reales, y perfiles de tableta y ordenador.
+
+## ME01 · Merendola Blindada: caras de la crew y estética DANZ (27/12/2026)
+
+- **Petición:** «Este juego va en la app de danzapp. Tiene que tener su estética y poner las caras de los chicos ahí».
+- **Caras:** los 12 pilotos llevan su cara dibujada de TEKNO K.O. como pegatina sobre el muñeco, también con el disfraz puesto. Salen en el tanque, la lista de pilotos, los episodios, las salas, los avisos y el resultado. Son recortes de `public/arcade/tekno-ko/*.webp` guardados en `public/arcade/merendola/caras/`; no se usan fotos.
+- **Estética:** fondo oscuro, crema, verde ácido, botón inclinado con sombra rosa y tipografía Anton, como el menú de ARCADANZ. El mundo en 3D de juguete no cambia.
+- **Portada:** `portada-v3.webp`, con los 12. Sustituye a la v2. Pendiente de aprobación.
+- **Sin tocar:** reglas, misiones, historia, guardado y códigos.
+- **Pruebas:** build, `npm test` (728), Playwright `merendola` y `arcade-library` en móvil (11) y capturas de los 12 con y sin disfraz.
+- **Límite:** falta verlo en un teléfono físico.

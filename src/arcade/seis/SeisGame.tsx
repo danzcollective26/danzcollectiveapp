@@ -1,5 +1,6 @@
 import { useBackStep } from '../backStep'
 import { useEffect, useRef, useState } from 'react'
+import { wantsDaily } from '../dailyBoard'
 import ArcadeLobby from '../ArcadeLobby'
 import SelectionReel from '../SelectionReel'
 import { useAuth } from '../../auth/AuthProvider'
@@ -77,7 +78,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const [level, setLevel] = useState<Level>(saved.level)
   const [prize, setPrize] = useState(saved.prize)
   const [length, setLength] = useState(saved.length)
-  const [mode, setMode] = useState(() => { try { return localStorage.getItem(LESSON_KEY) || readSeisProgress().wins > 0 ? saved.mode : 'aprende' } catch { return saved.mode } })
+  const [mode, setMode] = useState(() => { if (wantsDaily()) return 'reto'; try { return localStorage.getItem(LESSON_KEY) || readSeisProgress().wins > 0 ? saved.mode : 'aprende' } catch { return saved.mode } })
   const [seats, setSeats] = useState(saved.seats)
   const [names, setNames] = useState(saved.names)
   const [house, setHouse] = useState<HouseRules>(() => { try { return JSON.parse(localStorage.getItem('danz-seis-house-v1') ?? '{}') as HouseRules } catch { return {} } })
@@ -433,7 +434,8 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     if (learning && selected === id) taught.current.add(stepOf(match, id))
     if (blind || selected === id) { setSelected(null); act(`p${id}`) } else setSelected(id)
   }
-  const sel = selected !== null && you.hand.includes(selected) ? cardOf(selected) : null
+  // A card kept selected from an earlier turn stops being an offer once it no longer fits.
+  const sel = selected !== null && you.hand.includes(selected) && (blind || legal.includes(selected)) ? cardOf(selected) : null
   const others = match.players.map((_, i) => i).filter(i => i !== me)
   const lesson = learning && yourTurn ? nextLesson(match, taught.current) : null
   const coach = learning && !hot && match.phase !== 'over' ? coachTip(match, lesson?.text ?? null, { yourTurn, legal: legal.length, selected: sel !== null, done: coachDone.current }) : null

@@ -111,3 +111,21 @@ test('pasa el móvil covers each hand until its owner holds the button', async (
   await expect(next).toContainText('ANA')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('the landscape table keeps messages, deck, colour and hand apart, with a single ROBAR', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.goto('/?seccion=arcade&juego=seis&tutorial=1')
+  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  const table = page.getByRole('region', { name: 'Partida de SEIS', exact: true })
+  await expect(table.locator('.seis-coach')).toBeVisible()
+  await expect(table.getByText('ROBAR', { exact: true })).toHaveCount(1)
+  const boxes = await Promise.all(['.seis-rivals', '.seis-deck', '.seis-color', '.seis-yeppo', '.seis-coach', '.seis-top'].map(async name => ({ name, box: (await table.locator(name).boundingBox())! })))
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) {
+    const apart = a.box.x + a.box.width <= b.box.x + 1 || b.box.x + b.box.width <= a.box.x + 1 || a.box.y + a.box.height <= b.box.y + 1 || b.box.y + b.box.height <= a.box.y + 1
+    expect(apart, `${a.name} over ${b.name}`).toBe(true)
+  }
+  for (const { name, box } of boxes) expect(box.x >= 0 && box.x + box.width <= 844, name).toBe(true)
+  // The deck answers over its whole face, also next to the glow of the pile.
+  const hit = await table.locator('.seis-deck').evaluate(deck => { const r = deck.getBoundingClientRect(); return [0.1, 0.5, 0.9].every(k => deck.contains(document.elementFromPoint(r.left + r.width * k, r.top + r.height / 2))) })
+  expect(hit).toBe(true)
+})

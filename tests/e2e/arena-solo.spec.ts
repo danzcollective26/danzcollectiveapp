@@ -57,13 +57,22 @@ test(`solo joystick stays upright and responds at ${size.width}x${size.height}`,
       expect(canvas.height).toBeGreaterThan(280)
       expect(rect.x + rect.width).toBeLessThan(canvas.x)
     }
+    // PAUSAR is pressed from inside the page on the first step: on a slow machine the round can end before Playwright gets there.
+    await page.evaluate(() => {
+      const game = document.querySelector('.arena-game')!
+      const watch = new MutationObserver(() => {
+        if (game.getAttribute('data-phase') !== 'playing' || game.getAttribute('data-p1') === '1,1') return
+        const pause = [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'PAUSAR' && !button.disabled)
+        if (pause) { watch.disconnect(); pause.click() }
+      })
+      watch.observe(game, { attributes: true, subtree: true, childList: true })
+    })
     await page.getByRole('button',{name:'EMPEZAR TURNO',exact:true}).click()
-    await expect(page.locator('.arena-game')).toHaveAttribute('data-phase','playing')
     await stick.focus(); await page.keyboard.down('ArrowRight')
     await expect.poll(() => page.locator('.arena-game').getAttribute('data-p1')).not.toBe('1,1')
     await page.keyboard.up('ArrowRight')
     await expect(stick).toHaveAttribute('data-engaged', 'false')
-    await page.getByRole('button', { name: 'PAUSAR', exact: true }).click()
+    await expect(page.locator('.arena-game')).toHaveAttribute('data-phase', 'paused')
     await testInfo.attach(`Collecta solo ${size.width}x${size.height}`, { body: await page.screenshot(), contentType: 'image/png' })
 })
 }

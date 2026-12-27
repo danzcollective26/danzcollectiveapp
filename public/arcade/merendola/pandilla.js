@@ -65,6 +65,9 @@ const TODOS = [
   P('astrogato', 'Astrogato', 'kiko', { base: 12, muni: 13, voz: 2, baile: 2 }, 'Miau, Houston.', 'Tirado de la mesa.', '¡Me quedan seis vidas!'),
   P('nigiri', 'Nigiri-san', 'gambin', { base: 13, muni: 6, voz: 1, baile: 1 }, 'Silencio y wasabi.', 'Ni lo viste venir.', '¡Me deshago!')
 ];
+// La cara dibujada de cada miembro (la misma de TEKNO K.O.) va de pegatina sobre el muñeco
+for (const p of EQUIPO) p.cara = 'caras/' + p.id + '.webp';
+let sinCabeza = false;
 const MARQUES = P('marques', 'Marq. Táper', 'blanca', { base: 14, muni: 8, voz: 1, baile: 1 }, '¡Todo al táper!', 'Cerrado al vacío.', '¡Mi tapa! ¡Que cierra mal!');
 const TANQUES = ['pura', 'kiko', 'blanca', 'gambin'], CAMPOS = ['base', 'piel', 'pelo', 'cpelo', 'barba', 'gafas', 'gorro', 'cgorro', 'ropa', 'c1', 'c2', 'extra', 'muni', 'baile', 'voz'];
 const TOPE = k => (k === 'cgorro' || k === 'c1' || k === 'c2' ? TELA : OPC[k]).length;
@@ -92,7 +95,8 @@ function persona(b, s, soloCuerpo) {
   if (s.ropa === 5) { torso(A); cuello('#ffffff'); banda(B, .05, .075); banda(B, .28, .06); b.add(rbox(.05, .6, .06, .02), INK, 0, .15, .6, -.25); }
   if (s.ropa === 6) { torso(A); cuello('#ffffff'); b.add(rbox(.72, .17, .1, .04), B, 0, .2, .56, -.2); for (let i = 0; i < 5; i++) b.add(rbox(.07, .09, .05, .02, 2), INK, i * .13 - .26, .21, .62, -.2); b.add(tor(.2, .06), B, .68, .1, .05, 0, PI / 2, .3); }
   if (s.ropa === 7) { torso(A); banda('#f0433a', .32, .05); banda('#3cc45b', .19, .05); banda('#1f8fe0', .06, .05); }
-  if (soloCuerpo) { b.add(cyl(.16, .3), S, 0, .52, 0); return; }
+  if (soloCuerpo || sinCabeza) b.add(cyl(.16, .3), S, 0, .52, 0); if (soloCuerpo) return;
+  if (!sinCabeza) {
   // Cabeza
   b.add(cyl(.2, .25), S, 0, .52, 0).add(sph(.56), S, 0, 1, 0).add(sph(.1, 10, 8), S, 0, .96, .57);
   for (const q of [-1, 1]) b.add(sph(.13, 10, 8), S, q * .57, .98, 0, 0, 0, 0, .6, 1.1, 1).add(rbox(.22, .06, .06, .03, 2), H, q * .22, 1.27, .5, -.3, 0, q * -.12);
@@ -119,8 +123,9 @@ function persona(b, s, soloCuerpo) {
   if (k === 6) { b.add(tor(.46, .07), INK, 0, .54, .04, PI / 2 - .25); for (const q of [-1, 1]) b.add(cyl(.2, .18), '#3a3542', q * .34, .42, .46, PI / 2 - .3).add(cyl(.12, .2), '#c9d2dc', q * .34, .42, .47, PI / 2 - .3); }
   if (k === 7) { b.add(cyl(.42, .22), ORO, 0, 1.6, -.02); for (let i = 0; i < 6; i++) b.add(new T3.ConeGeometry(.12, .3, 6), ORO, Math.sin(i * 1.05) * .36, 1.82, Math.cos(i * 1.05) * .36 - .02).add(sph(.06, 6, 6), G, Math.sin(i * 1.05 + .5) * .42, 1.6, Math.cos(i * 1.05 + .5) * .42 - .02); }
   if (k === 8) b.add(cyl(.5, .2), G, 0, 1.47, 0).add(cyl(.46, .24, .64), '#ffffff', 0, 1.68, -.02).add(sph(.1, 8, 6), ORO, 0, 1.5, .47); if (k === 9) { b.add(cyl(.48, .34), '#ffffff', 0, 1.55, -.02); for (let i = 0; i < 6; i++) b.add(sph(.3), '#ffffff', Math.sin(i * 1.05) * .3, 1.9, Math.cos(i * 1.05) * .3 - .02); }
+  }
   // Complementos
-  const x = s.extra; if (x === 1) b.add(tor(.4, .06), ORO, 0, .4, .16, PI / 2 - .5).add(cyl(.13, .06), ORO, 0, .2, .62, PI / 2 - .2); if (x === 2) b.add(cyl(.022, .4, .022, 6), '#e9c27a', .2, .78, .68, 1.2, 0, -.4); if (x === 3) for (const q of [-1, 1]) b.add(tor(.1, .028), '#dfe6ee', q * .62, .8, 0, 0, .5, 0);
+  const x = sinCabeza && [2, 3].includes(s.extra) ? 0 : s.extra; if (x === 1) b.add(tor(.4, .06), ORO, 0, .4, .16, PI / 2 - .5).add(cyl(.13, .06), ORO, 0, .2, .62, PI / 2 - .2); if (x === 2) b.add(cyl(.022, .4, .022, 6), '#e9c27a', .2, .78, .68, 1.2, 0, -.4); if (x === 3) for (const q of [-1, 1]) b.add(tor(.1, .028), '#dfe6ee', q * .62, .8, 0, 0, .5, 0);
   if (x === 4) b.add(tor(.36, .06), '#ffe14a', 0, .47, .06, PI / 2 - .2).add(rbox(.12, .6, .05, .02), '#ffe14a', .24, .18, .57, -.3).add(rbox(.12, .5, .05, .02), '#ffe14a', -.24, .22, .57, -.3);
   const mano = c => b.add(sph(.18, 10, 8), c, .86, .28, .24); if (x === 5) b.add(rbox(.5, .5, .55, .1), '#ff8a1f', .92, .36, .26).add(rbox(.54, .06, .6, .02), '#ffb066', .92, .28, .26).add(rbox(.54, .06, .6, .02), '#ffb066', .92, .44, .26).add(cyl(.13, .1, .13, 6), '#7d8796', .92, .36, .56, PI / 2);
   if (x === 6) { mano(S); b.add(cyl(.05, 1.2, .05, 8), '#a5652c', .9, .6, .28).add(rbox(.42, .36, .1, .05), '#dfe6ee', 1.08, 1.05, .28).add(rbox(.1, .46, .12, .04), '#f0433a', 1.28, 1.05, .28); } if (x === 7) { mano(S); b.add(cyl(.1, .5), '#26232b', .88, .36, .45, PI / 2).add(cyl(.17, .16, .13), '#ffe27a', .88, .36, .75, PI / 2); }
@@ -142,7 +147,7 @@ const CARA2 = {
 };
 // Avatar: una imagen propia (por ejemplo, el cabezón de DANZPORTER) recortada como una pegatina de juguete
 const AVG = (() => { const g = new T3.PlaneGeometry(1.9, 1.9, 8, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -(p.getX(i) ** 2) * .16); return g; })(), avt = {};
-function avatar(url) { let m = avt[url]; if (!m) { const t = new T3.Texture(), im = new Image(); im.onload = () => { t.image = im; t.needsUpdate = true; }; im.src = url; m = avt[url] = new T3.MeshBasicMaterial({ map: t, alphaTest: .5, side: T3.DoubleSide }); } const a = new T3.Mesh(AVG, m), z = new T3.Mesh(AVG, m); a.position.set(0, 1.3, .16); z.position.set(0, 1.3, -.02); z.rotation.y = PI; a.castShadow = true; return [a, z]; }
+function avatar(url, k = 1, y = 1.3, z0 = .16) { let m = avt[url]; if (!m) { const t = new T3.Texture(), im = new Image(); im.onload = () => { t.image = im; t.needsUpdate = true; }; im.src = url; m = avt[url] = new T3.MeshBasicMaterial({ map: t, alphaTest: .5, side: T3.DoubleSide }); } const a = new T3.Mesh(AVG, m), z = new T3.Mesh(AVG, m); a.position.set(0, y, z0); z.position.set(0, y, k === 1 ? -.02 : -z0); a.scale.setScalar(k); z.scale.setScalar(k); z.rotation.y = PI; a.castShadow = true; return [a, z]; }
 async function pegatina(file) {
   if (!file || !/^image\//.test(file.type)) throw 0; const bm = await createImageBitmap(file), N = 224, mk = () => { const c = document.createElement('canvas'); c.width = c.height = N; return [c, c.getContext('2d')]; };
   const [c, x] = mk(), R = N - 28, e = document.createElement('canvas'); e.width = e.height = 32; const ex = e.getContext('2d', { willReadFrequently: true }); ex.drawImage(bm, 0, 0, 32, 32); const d = ex.getImageData(0, 0, 32, 32).data, trans = [0, 31, 992, 1023].filter(i => d[i * 4 + 3] < 40).length > 2;
@@ -156,6 +161,7 @@ const guarda = (k, f) => { if (!cache[k]) { pkeys.push(k); if (pkeys.length > 24
 function pilotGeo(p) {   // [cuerpo, ojos, altura de los ojos]
   if (p.oro) { const [g, e, y] = pilotGeo({ ...p, oro: false }), k = 'oro' + p.id; if (!cache[k]) { const q = g.clone(), c = q.attributes.color.array, d = new Float32Array(c.length); for (let i = 0; i < c.length; i += 3) { const l = Math.min(1, .35 + .75 * (c[i] * .3 + c[i + 1] * .59 + c[i + 2] * .11)); d[i] = Math.min(1, l * 1.06); d[i + 1] = l * .8; d[i + 2] = l * l * .3; } q.setAttribute('color', new T3.Float32BufferAttribute(d, 3)); cache[k] = q; } return [cache[k], e, y]; }
   if (p.img) return [guarda('q' + [p.ropa, p.c1, p.c2, p.piel].join('_'), b => persona(b, p, true)), null, 1];
+  if (p.cara) return [geo('k' + p.id + p.base, b => { sinCabeza = true; try { p.base ? CARA2[p.base][0](b) : persona(b, p); } finally { sinCabeza = false; } }), null, 1];
   if (p.base > 4) { const [f, e] = CARA2[p.base]; return [geo('c' + p.base, f), geo('e' + p.base, eyesOf(e)), e[1]]; }
   if (p.base) { const k = CARAS[p.base], e = HEAD[k][2]; return [geo('c' + k, HEAD[k][0]), geo('e' + k, eyesOf(e)), e[1]]; }
   return [guarda('p' + CAMPOS.slice(1, 12).map(f => p[f].toString(36)).join(''), b => persona(b, p)), geo('ep', eyesOf(EYE)), EYE[1]];
