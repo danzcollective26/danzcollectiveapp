@@ -1,3 +1,4 @@
+import { useBackStep } from './backStep'
 import GameSurface from './GameSurface'
 import DestructionHub from './destruction/DestructionHub'
 import { lazy, Suspense } from 'react'
@@ -246,6 +247,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   // A new audio calibration applies to the next phrase; never while a phrase is being judged.
   useEffect(() => { if (current.current.latency !== preferences.latency && !current.current.scratch) commit({ ...current.current, latency: preferences.latency }) }, [preferences.latency])
   useEffect(() => { if (optionsOpen) options.current?.querySelector<HTMLButtonElement>('button')?.focus() }, [optionsOpen])
+  useBackStep(running, pause)
   const closeOptions = () => { setOptionsOpen(false); optionsButton.current?.focus() }
 
   function commit(next: GrooveState) {

@@ -884,7 +884,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   }
 
   // el panel de «Siguiente paso» se pliega a lo justo si el objetivo no cambia en un rato
-  const goalTitle = studioGoal(state).title
+  const goal = studioGoal(state)
   const [goalCompact, setGoalCompact] = useState(false)
   useEffect(() => {
     setGoalCompact(false)
@@ -892,7 +892,7 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
     if (goal.kind === "first") return
     const timer = window.setTimeout(() => setGoalCompact(true), 9000)
     return () => window.clearTimeout(timer)
-  }, [goalTitle])
+  }, [goal.title, goal.kind])
   if (!loaded) return <Fullscreen><p role="status" className="hs-loading">Abriendo el estudio…</p></Fullscreen>
 
   if (cast) {
@@ -918,7 +918,6 @@ export default function DanzIdleStudio({ onExit, storageKey = DEFAULT_STORAGE_KE
   const goods = state.goods?.length ?? 0
   const order = currentOrder(state.stations, state.ordersDone, state.orderRound ?? 0)
   const orderHave = order ? Math.min(order.count, state.orderHave ?? 0) : 0
-  const goal = studioGoal(state)
   const crewHere = OPERATOR_ROSTER.filter((op) => op.stationId === station.id)
   const product: ReactNode = station.id === "envios"
     ? <><PixelIcon name="box" size={14} /><b>{goods}/{SHELF_LIMIT}</b> en el estante · vale <PixelIcon name="coin" size={14} /><b>{fmt(shelfValue(state.goods ?? []))}</b></>

@@ -50,7 +50,8 @@ test('TEKNO K.O. training: walk in with the keyboard, land a hit, pause and leav
   await expect(pause).toHaveCount(0)
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')) })
   await expect(page.getByRole('dialog', { name: 'Pausa' })).toBeVisible()
-  await page.getByRole('button', { name: 'SALIR A LA BIBLIOTECA' }).click()
+  await page.getByRole('button', { name: 'SALIR AL MENÚ' }).click()
+  await page.getByRole('button', { name: '← Juegos' }).click()
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })
 
@@ -99,7 +100,7 @@ test('ARCADE keeps the climb of each fighter and opens the boss fight at the doo
   await expect(menu.getByRole('list', { name: 'Escalera: combate 1 de 11' })).toBeVisible()
   await menu.locator('.clash-fighters').getByRole('button', { name: /^CHICHA-BASS/ }).click()
   await menu.getByRole('button', { name: 'RETRO' }).click()
-  await menu.getByRole('button', { name: /A PISTA! COMBATE 11/ }).click()
+  await menu.getByRole('button', { name: /JUGAR AHORA COMBATE 11/ }).click()
   const fight = page.getByRole('region', { name: /TEKNO K\.O\. — ARCADE/ })
   await expect(fight.locator('.clash-name').nth(1)).toContainText('MONOLITO · CPU DIFÍCIL')
   await expect(fight.locator('.clash-stage canvas')).toHaveCount(1)

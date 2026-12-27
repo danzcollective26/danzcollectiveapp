@@ -1,3 +1,4 @@
+import { useBackStep } from './backStep'
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import { requestArcadeFullscreen } from './arcadeFullscreen'
 import { keepTabInside, useOnlySurface } from './menuSurface'
@@ -27,12 +28,13 @@ export default function CollectaMenu({ screen, title, onBack, backLabel, sheet, 
     panel.current?.querySelector<HTMLElement>('[aria-pressed=true],button')?.focus({ preventScroll: true, focusVisible: false } as FocusOptions)
   }, [sheet])
   const close = () => onSheet(null)
+  useBackStep(sheet !== null || screen !== 'home', () => { if (sheet) close(); else onBack() })
   return <section ref={menu} role="dialog" aria-modal="true" aria-label="Menú de DANZ COLLECTA" className={`arcade-console-menu arcade-lobby collecta-menu${sheet ? ' is-sheet-open' : ''}`} data-screen={screen} style={{ '--menu-art': 'url("/arcade/collecta-mobile-v1.webp")', '--menu-accent': '#efc267' } as CSSProperties}
     onKeyDown={e => { e.stopPropagation(); keepTabInside(e, sheet ? panel.current : e.currentTarget); if (e.key === 'Escape') { e.preventDefault(); if (sheet) close(); else onBack() } }}>
     <div className="lobby-art" aria-hidden="true"/>
     <div className="collecta-screen" inert={sheet !== null} onClickCapture={e => { opener.current = (e.target as HTMLElement).closest('button') }}>
       <header className="arcade-menu-header collecta-top">
-        <button type="button" className="arcade-menu-back" aria-label={backLabel} onClick={onBack}>←</button>
+        <button type="button" className="arcade-menu-back" aria-label={backLabel} onClick={onBack}><i aria-hidden="true">←</i>{screen === 'home' ? 'Juegos' : 'Atrás'}</button>
         <h1 className={screen === 'home' ? 'lobby-title-sr' : undefined}>{title}</h1>
         <button type="button" className="lobby-icon" aria-label="Cómo jugar" onClick={() => onSheet('help')}>?</button>
         <button type="button" className="lobby-icon" aria-label="Ajustes" onClick={() => onSheet('settings')}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>

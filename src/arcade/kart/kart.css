@@ -248,11 +248,13 @@
 .kart-game .arcade-lobby{--display:'Kart Anton',Impact,'Arial Narrow',sans-serif;--ink:#0b0716;--cream:#fff8e6;--panel:#1b1233;background:var(--ink);color:var(--cream)}
 .kart-game .arcade-lobby .lobby-art::after{background:linear-gradient(180deg,#0b0716d9 0%,#0b071614 20%,#0b071600 42%,#160b2ee8 70%,#160b2e 100%)}
 .kart-game .arcade-lobby .arcade-menu-back,.kart-game .arcade-lobby .arcade-menu-fullscreen,.kart-game .arcade-lobby .lobby-icon,.kart-game .arcade-lobby .lobby-close{border:2px solid var(--cream);background:#1b1233e6;color:var(--cream)}
-.kart-game .arcade-lobby .lobby-mode{border:2px solid var(--cream);background:#1b1233f2;box-shadow:0 5px 0 var(--ink)}
+.kart-game .arcade-lobby .lobby-pick{border:2px solid var(--cream);background:#1b1233f2;box-shadow:0 5px 0 var(--ink)}
 .kart-game .arcade-lobby .lobby-thumb{background-color:var(--panel)}
 .kart-game .arcade-lobby .lobby-mode-text b,.kart-game .arcade-lobby .lobby-sheet-title,.kart-game .arcade-lobby .selection-reel.is-list .reel-options strong,.kart-game .arcade-lobby .reel-choice strong{font-family:var(--display);font-weight:400;letter-spacing:.02em;color:var(--cream)}
 .kart-game .arcade-lobby .lobby-mode-text em,.kart-game .arcade-lobby .lobby-hint,.kart-game .arcade-lobby .lobby-sheet h3,.kart-game .arcade-lobby .reel-options span,.kart-game .arcade-lobby .reel-label{color:#cfc4ee}
-.kart-game .arcade-lobby .lobby-change{border:2px solid var(--cream);background:none;color:var(--cream)}
+.kart-game .arcade-lobby .lobby-settings-open{border:2px solid var(--cream);background:none;color:var(--cream)}
+.kart-game .arcade-lobby .lobby-dock>.lobby-modes>button[aria-pressed=true]{background:#d9ff3d;color:#1b1233}
+.kart-game .arcade-lobby .arcade-menu-back{font-size:15px}
 .kart-game .arcade-lobby .arcade-menu-start.lobby-play{border:3px solid var(--ink);border-radius:12px;background:#d9ff3d;color:var(--ink);box-shadow:0 0 0 2px var(--cream),0 8px 0 2px #ff1fc7;font:400 25px/1 var(--display);letter-spacing:.02em;transform:none}
 .kart-game .arcade-lobby .lobby-play>*{transform:none}
 .kart-game .arcade-lobby .arcade-menu-start.lobby-play:active{transform:translateY(5px);box-shadow:0 0 0 2px var(--cream),0 3px 0 2px #ff1fc7}

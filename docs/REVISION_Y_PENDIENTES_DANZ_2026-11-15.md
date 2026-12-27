@@ -1817,3 +1817,12 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Ahora:** meta en la portada; primera partida corta y preparada (cinco cartas) que enseña color, número, especial y el grito, con una sola carta encendida en las tres primeras ideas; el aviso dice qué vale («color ROSA, otro 3 o una especial»); la ficha de la carta dice por qué encaja; botones principales en lima; SEIS se abre en la guía hasta que se termina, se elige otro modo o se gana una partida.
 - **Sin tocar:** las reglas, la partida con premio, el reto del día y el reparto normal.
 - **Límite:** revisión hecha por Claude con criterio de experto, no por una persona. Falta probarlo en móvil físico.
+
+## Entrada y salida iguales en todos los juegos (27/12/2026)
+
+- **Petición:** «Los menú de entrada al juego son raros. En general, para elegir modos, para salir atrás, etc».
+- **Qué fallaba:** los modos estaban escondidos detrás de CAMBIAR; volver era una flecha sin texto; el botón de jugar cambiaba de nombre en cada juego; SALIR unas veces iba al menú y otras a la biblioteca; y el atrás del móvil sacaba del juego en plena partida.
+- **Ahora:** «← Juegos» arriba; modos a la vista y, si uno está cerrado, dice cómo se abre; ajustes en su propio panel con LISTO; un solo botón, JUGAR AHORA. SALIR en una partida lleva al menú de ese juego. El atrás del móvil va paso a paso: cierra el panel, pausa, menú, biblioteca (`src/arcade/backStep.ts`).
+- **Corregido:** en esta rama, sin publicar, DANZ Idle Studio no abría desde el cambio del objetivo; ahora hay una prueba que lo abre.
+- **Sin tocar:** portadas, reglas, récords, controles y direcciones de cada juego. Los juegos de otras ramas (LA MALETA, OPERACIÓN BAFLE, EL LOCAL, HOTEL DANZ) lo aplican en su PR.
+- **Límite:** el atrás se ha probado con el historial del navegador, no con un teléfono Android real. En Idle Studio el atrás funciona como antes.

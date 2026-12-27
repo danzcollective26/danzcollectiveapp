@@ -26,7 +26,7 @@ test('VINYL CUT in 3D is the main mode: it opens, cuts, pauses and goes back to 
   const score = await game(page).getAttribute('data-score'); await page.waitForTimeout(700); expect(await game(page).getAttribute('data-score')).toBe(score)
   await pause.getByRole('button', { name: 'SEGUIR', exact: true }).click(); await expect(pause).toHaveCount(0)
   await page.getByRole('button', { name: 'Pausar', exact: true }).click()
-  await page.getByRole('button', { name: 'SALIR', exact: true }).click()
+  await page.getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Menú de GROOVE NINJA', exact: true })).toBeVisible(); await expect(page.locator('.gv-canvas')).toHaveCount(0)
   expect(errors).toEqual([])
 })

@@ -1,3 +1,4 @@
+import { useBackStep } from '../backStep'
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import ArcadeLobby from '../ArcadeLobby'
 import GameSurface from '../GameSurface'
@@ -156,6 +157,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const goAfter = () => { commit(startAfter(state.current)); requestArcadeFullscreen() }
   const nextNight = () => { const next = NEXT_MODE[state.current.difficulty]; if (!next) return; setMode(next); start(next) }
   const toMenu = () => { setSheetPad(null); setPlan(null); setFloaters([]); setPops([]); writeSaved(null); commit(createDrop(modeRef.current)) }
+  useBackStep(game.phase !== 'ready', () => { if (sheetPad !== null) setSheetPad(null); else if (running) pause(); else toMenu() })
   // Save the night once it ends; only a strictly better night counts as a new record.
   useEffect(() => {
     if (game.phase !== 'won' && game.phase !== 'lost') return
@@ -250,11 +252,11 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   if (game.phase === 'ready') {
     const modes = MODE_ORDER.map(id => ({ id, name: DIFFICULTIES[id].name, badge: DIFFICULTIES[id].badge, note: `${MAPS[id].name} · ${DIFFICULTIES[id].note}`, image: enemyArt(MODE_ART[id], shown), stat: recordLabel(records[id], id) }))
     const d = DIFFICULTIES[mode], stars = total
-    return <ArcadeLobby title="DROP DEFENSE" eyebrow="LA CULPA ES DE MIKE / TOWER DEFENSE" art={`${ART}${is3d ? '3d/' : ''}cover.webp`} accent="#ff6fa8" modesLabel="Noche de DROP DEFENSE" modes={modes} mode={mode} onMode={setMode}
+    return <ArcadeLobby title="DROP DEFENSE" art={`${ART}${is3d ? '3d/' : ''}cover.webp`} accent="#ff6fa8" modesLabel="Noche de DROP DEFENSE" modes={modes} mode={mode} onMode={setMode}
       summary={`${MAPS[mode].name} · ${WAVES} oleadas · aforo ${d.lives} · caja ${d.money}`}
       event={stars > 0 ? <p className="drop-lobby-chip">★ {stars}/{MODE_ORDER.length * 3} estrellas</p> : undefined}
       onBack={onBack}
-      action={{ label: 'ABRIR PUERTAS', hint: 'Práctica local · sin DANZPOINTS', onClick: () => start() }}
+      action={{ label: 'JUGAR AHORA', hint: 'Práctica local · sin DANZPOINTS', onClick: () => start() }}
       settings={<div className="drop-lobby-settings">
         <LookPicker look={shown} onLook={setLook}/>
         <p className="drop-lobby-note"><b>{MAPS[mode].name}.</b> {MAPS[mode].note}</p>
