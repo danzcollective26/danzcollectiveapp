@@ -19,7 +19,9 @@ test('WiTzMi opens from /test, plays with the thumbs and pauses when hidden', as
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')) })
   await page.getByRole('button', { name: 'SEGUIR SUBIENDO' }).click()
   await expect(page.getByRole('dialog', { name: 'Pausa' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Salir al menú del juego' }).click()
+  // The arrow asks first: it pauses, and from there it leaves.
+  await page.getByRole('button', { name: 'Pausar para salir' }).click(); await expect(page.getByRole('dialog', { name: 'Pausa' })).toBeVisible()
+  await page.getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
   await expect(page.locator('.lobby-play').first()).toBeVisible()
   expect(errors).toEqual([])
 })
@@ -57,4 +59,36 @@ test('the career opens level by level, remembers it and offers the next one', as
   await page.locator('.lobby-done').click(); await page.locator('.lobby-play').click()
   await expect(page.locator('.butano-game')).toHaveAttribute('data-stage', '7')
   await expect(page.locator('.butano-items')).toContainText('CABLES 0/4')
+})
+
+test('damaged records never keep the menu from opening, and a run can start over from the pause', async ({ page }) => {
+  await page.addInitScript(() => { if (!sessionStorage.getItem('once')) { sessionStorage.setItem('once', '1'); localStorage.setItem('danz-butano-mode-v1', '"casa"'); localStorage.setItem('danz-butano-records-v1', '{"best":null,"stars":null}') } })
+  await page.goto('/?seccion=arcade&juego=witzmi')
+  await expect(page.locator('.lobby-play').first()).toBeVisible()
+  await page.locator('.lobby-play').first().click()
+  await expect(page.locator('.butano-game')).toHaveAttribute('data-phase', 'play', { timeout: 10_000 })
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click(); await page.getByRole('button', { name: 'EMPEZAR DE NUEVO' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('.butano-game')).toHaveAttribute('data-phase', 'play', { timeout: 10_000 })
+})
+
+test('a challenge link goes straight into the level, waits for a tap and does not come back', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=witzmi&pique=1-5-0-7-1s0-abc-')
+  const game = page.locator('.butano-game')
+  await expect(game).toHaveAttribute('aria-label', /CAPA A CAPA/, { timeout: 15_000 })
+  await expect(page.locator('.butano-card')).toContainText('TE PICAN'); await expect(page.locator('.butano-card')).toContainText('TOCA PARA EMPEZAR')
+  await expect(page).not.toHaveURL(/pique/)
+  await page.waitForTimeout(1500); await page.locator('.butano-canvas').click()
+  await expect(game).toHaveAttribute('data-stage', '4'); await expect(game).toHaveAttribute('data-phase', 'play', { timeout: 10_000 })
+  await page.getByRole('button', { name: 'Pausar para salir' }).click(); await page.getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click(); await expect(page.locator('[data-level="2"]')).toBeDisabled()
+})
+
+test('the challenge of the day says its rule, and the second round opens after the twelfth level', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('danz-butano-career-v1', JSON.stringify({ stars: Array(12).fill(2) })))
+  await page.goto('/?seccion=arcade&juego=witzmi')
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Sudadera BARRIO' })).toBeEnabled(); await expect(page.getByRole('button', { name: /Sudadera JAPÓN: consigue 27/ })).toBeDisabled()
+  await page.getByRole('button', { name: 'OTRA RONDA' }).click(); await expect(page.locator('[data-level="1"]')).toBeEnabled(); await expect(page.locator('[data-level="2"]')).toBeDisabled()
+  await page.locator('.lobby-done').click(); await page.locator('[data-mode="reto"]').click(); await page.locator('.lobby-play').click()
+  await expect(page.locator('.butano-card')).toContainText('HOY:'); await expect(page.locator('.butano-game')).toHaveAttribute('data-phase', 'play', { timeout: 10_000 })
 })

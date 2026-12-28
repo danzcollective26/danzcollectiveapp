@@ -37,14 +37,26 @@ const musica = () => { if (!ac) return; if (opt.mudo || opt.sinMusica || documen
 Musica.modo(() => E.duelos != null ? 'duelo' : 'calle'); document.addEventListener('visibilitychange', musica);
 
 // ---------- piezas de pantalla ----------
-let salta = null; const espera = ms => Red.atrasado() ? Promise.resolve() : new Promise(r => { const t = setTimeout(fin, ms); function fin() { clearTimeout(t); salta = null; r(); } salta = fin; }); // tocar el pueblo acelera
+let salta = null; // tocar el pueblo acelera, salvo las esperas fijas
+let parada = false, enPausa = false; const relojes = new Set();
+const espera = (ms, fija) => Red.atrasado() ? Promise.resolve() : new Promise(r => {
+  let t = null, t0 = 0, queda = ms;
+  const c = { para() { if (t == null) return; clearTimeout(t); t = null; queda -= Date.now() - t0; }, sigue() { t0 = Date.now(); t = setTimeout(fin, Math.max(0, queda)); } };
+  function fin() { clearTimeout(t); relojes.delete(c); if (salta === fin) salta = null; r(); }
+  relojes.add(c); if (!parada) c.sigue(); if (!fija) salta = fin;
+});
+function congela(si) { // para de verdad la partida; con otros móviles en la sala no se puede
+  si = si && !!G && !Red.R; if (si === parada) return; parada = E.parado = si; document.body.classList.toggle('parada', si); relojes.forEach(c => si ? c.para() : c.sigue());
+}
+let luz = null; const despierto = async () => { try { if (Red.R && !document.hidden) luz = await navigator.wakeLock?.request('screen'); else { await luz?.release(); luz = null; } } catch {} }; // en sala la pantalla no se apaga sola
+document.addEventListener('visibilitychange', () => { congela(document.hidden || enPausa); despierto(); });
 E.alAbducir = () => son.ovni();
 let callado = 0; E.alTocar = (x, y) => { // tocar cosas del pueblo las hace reaccionar
   const q = E.que(x, y); if (!q) return salta?.();
   if (q.J) { E.bote(q.J, -.4); son.boing(); if (!salta && G && $('voz').hidden) { voz(dice(q.p, 'dedo'), 'nadie'); const id = ++callado; setTimeout(() => id === callado && !salta && $('voz').classList.contains('nadie') && voz(''), 1500); } }
   if (q.poli) { son.guau(); E.anim(.35, k => E.poli.root.position.y = .14 + Math.sin(k * Math.PI) * .6); } if (q.gato) { son.miau(); E.gato.userData.anda = true; E.gato.userData.t = 2; E.gato.userData.v *= -1; } if (q.paloma) E.espanta(q.paloma, q.paloma.userData.a + .8); if (q.i != null) { E.botaTienda(q.i, 2.4); son.boing(); } salta?.();
 };
-const panel = html => { $('pan').innerHTML = html || ''; $('pan').hidden = !html; E.pie = html ? Math.min(230, $('pan').offsetHeight) : 40; };
+const panel = html => { $('pan').innerHTML = html || ''; $('pan').hidden = !html; E.pie = html && innerWidth <= innerHeight ? Math.min(230, $('pan').offsetHeight) : 40; };
 const voz = (html, c = '') => { $('voz').hidden = true; if (!html) return; void $('voz').offsetWidth; $('voz').innerHTML = html; $('voz').className = c; $('voz').hidden = false; };
 const elige = html => new Promise(r => { panel(html); $('pan').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; $('pan').onclick = null; panel(''); nota(660, 0, .06); r(JSON.parse(b.dataset.v)); }; });
 const velo = html => new Promise(r => { $('velo').innerHTML = `<div class="cuad">${html}</div>`; $('velo').hidden = false; $('velo').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { $('velo').hidden = true; r(b.dataset.v); } }; });
@@ -75,6 +87,8 @@ const AVISO = {
   buscado: `<h2>¡Se busca!</h2><p>Quien roba queda <b>buscado</b>. Al acabar cada ronda el poli avanza y detiene a los buscados que se encuentra.</p><p>Te libras si llegas a la salida o si le cargas el marrón a otro.</p>`
 };
 async function aviso(k) { if (Red.atrasado() || opt.avisos[k]) return; opt.avisos[k] = 1; guarda(OPT, opt); await velo(AVISO[k] + '<button class="go" data-v="1">Entendido</button>'); }
+// lo que de verdad paga quien pierde: a veces no le llega
+const paga = (p, k = M.MULTA) => { const c = Math.min(k, G.P[p].cash); return c ? `${X(p) ? n(p) + ' paga' : 'Pagas'} ${mon(c)}` : `${X(p) ? n(p) + ' no tiene' : 'No tienes'} con qué pagar`; };
 const quien = p => X(p) ? M.name(G, p) : 'ti', minus = i => tienda(i)[0].toLowerCase() + tienda(i).slice(1);
 const DICE = { // lo que se anuncia, y la misma frase cuando la víctima eres tú
   mangar: (p, q) => X(q) ? `Le robo ${M.ROBO} a ${n(q)}` : `Te robo ${M.ROBO}`, cascara: p => 'Pongo un plátano ante mi tienda', marron: (p, q) => X(q) ? `¡Ha sido ${n(q)}!` : '¡Has sido tú!',
@@ -96,7 +110,7 @@ const noticia = (w, p, t, x) => (G.crono ??= []).push({ w: w + Math.random(), p,
 const alMonedas = () => { for (const J of E.P) if (J.root.visible) E.ch.echa(E.cabeza(J).setY(5), { n: 16, col: ['#ffc93c', '#ffe05a'], v: .7, up: 1, g: 6, vida: 1.3, r: .13 }); };
 async function periodico(k) {
   const e = (G.crono || []).sort((a, b) => b.w - a.w)[0], c = saca('calma', GAGS.calma); G.crono = []; son.casa();
-  $('papel').innerHTML = `<div class="diario"><h3>El Chismoso</h3><img src="${fotos[e?.p ?? 0]}" alt=""><h2>${e ? e.t : c[0]}</h2><p>${e ? e.x : c[1]}</p><hr>${k ? `<div class="hoy"><b>${M.SUCESOS[k].name}</b>${M.SUCESOS[k].que}</div>` : `<small>${suma('anuncios', GAGS.anuncios)}</small>`}</div>`; $('papel').hidden = false; await espera(6000); $('papel').hidden = true;
+  $('papel').innerHTML = `<div class="diario"><h3>El Chismoso</h3><img src="${fotos[e?.p ?? 0]}" alt=""><h2>${e ? e.t : c[0]}</h2><p>${e ? e.x : c[1]}</p><hr>${k ? `<div class="hoy"><b>${M.SUCESOS[k].name}</b>${M.SUCESOS[k].que}</div>` : ''}<small>${suma('anuncios', GAGS.anuncios)}</small></div>`; $('papel').hidden = false; await espera(6000); $('papel').hidden = true;
 }
 
 // ---------- decisiones ----------
@@ -130,11 +144,11 @@ const ASK = {
   },
   fantasma: async ({ p, L }) => {
     E.mirar('todo'); const me = G.P[p]; for (;;) {
-      const v = await elige(`<h2>${pasan() ? n(p) + ', fantasma' : 'Eres un fantasma'}</h2><p>Tienes ${me.alma || 0} de ${M.ALMA} monedas para volver a la vida.</p><button class="oro" data-v='"susto"'>Dar un susto<small>Se le caen 2 monedas y te las quedas</small></button><div class="fila"><button data-v='"bulo"' ${L.some(q => !G.P[q].bus) ? '' : 'disabled'}>Soltar un bulo<small>La policía le busca</small></button><button data-v='"platano"' ${G.S.some(s => s.o >= 0 && !s.c) ? '' : 'disabled'}>Dejar un plátano<small>Ante una tienda</small></button></div>`);
-      if (v === 'platano') return { k: v, q: null }; const q = await elige(rivales(v === 'bulo' ? L.filter(q => !G.P[q].bus) : L, '¿A quién?') + '<button data-v="null">Volver</button>'); if (q != null) return { k: v, q };
+      const v = await elige(`<h2>${pasan() ? n(p) + ', fantasma' : 'Eres un fantasma'}</h2><p>Tienes ${me.alma || 0} de ${M.ALMA} monedas para volver a la vida.</p><button class="oro" data-v='"susto"'>Dar un susto<small>Se le caen 2 monedas y te las quedas</small></button><div class="fila"><button data-v='"bulo"' ${L.some(q => !G.P[q].bus && !G.P[q].preso) ? '' : 'disabled'}>Soltar un bulo<small>La policía le busca</small></button><button data-v='"platano"' ${G.S.some(s => s.o >= 0 && !s.c) ? '' : 'disabled'}>Dejar un plátano<small>Ante una tienda</small></button></div>`);
+      if (v === 'platano') return { k: v, q: null }; const q = await elige(rivales(v === 'bulo' ? L.filter(q => !G.P[q].bus && !G.P[q].preso) : L, '¿A quién?') + '<button data-v="null">Volver</button>'); if (q != null) return { k: v, q };
     }
   },
-  doubt: async ({ p, o, n: k, tic, lesson }) => { const r = await elige((lesson && tic ? `<p class="pista">¡Mira! ${M.name(G, o)} ${info(o).tic}. Eso es que miente. ¡A por ello!</p>` : decide(p, H(o) ? pasan() || G.inv ? `Mírale a la cara a ${n(o)}: ¿miente?` : `¿Te fías de ${n(o)}?` : `Cuando miente, a menudo ${info(o).tic}.`)) + `<div class="fila"><button data-v="false">Pagar<b>${mon(k)}</b></button><button class="go" data-v="true">¡Mentira!<small>Aciertas: cobras ${k}<br>Fallas: pagas ${k * 2}</small></button></div>`); if (H(o) || tiene !== p) tiene = pasan() ? p : null; return r; }
+  doubt: async ({ p, o, n: k, tic, lesson, votos }) => { const r = await elige(corro(votos) + (pasan() && G.P.filter((q, v) => !q.bot && !q.out && v !== p && v !== o).length ? '<p>Los demás: a la de tres, pulgar arriba si cuela y abajo si es trola.</p>' : '') + (lesson && tic ? `<p class="pista">¡Mira! ${M.name(G, o)} ${info(o).tic}. Casi siempre es que miente. ¡A por ello!</p>` : decide(p, H(o) ? pasan() || G.inv ? `Mírale a la cara a ${n(o)}: ¿miente?` : `¿Te fías de ${n(o)}?` : `Cuando miente, a menudo ${info(o).tic}.`)) + `<div class="fila"><button data-v="false">Pagar<b>${mon(k)}</b></button><button class="go" data-v="true">¡Mentira!<small>Aciertas: cobras ${k}<br>Fallas: pagas ${k * 2}</small></button></div>`); if (H(o) || tiene !== p) tiene = pasan() ? p : null; return r; }
 };
 const CASTIGOS = ['tomate', 'yunque', 'tarta', 'nube', 'pez'];
 
@@ -161,7 +175,8 @@ async function vitrina() {
 const PIDE = (i, c, k) => `<div class="anuncio pide"><span class="t">${mon(k)}</span><p>${dicho(i, c) || `Escucha bien a ${n(G.S[i].o)}.`}</p></div>`;
 
 // ---------- lo que cuenta el motor ----------
-const TITULOS = { cuela: 'Nariz de Pinocho', pica: 'Se lo traga todo', pilla: 'Ojo de lince', robo: 'Dedos largos', falsa: 'Dedo acusador', celda: 'Cliente fijo del calabozo', cazado: 'Miente fatal', tumba: 'Rey del plátano' };
+const TITULOS = { cuela: 'Nariz de Pinocho', pica: 'Se lo traga todo', pilla: 'Ojo de lince', robo: 'Dedos largos', falsa: 'Dedo acusador', celda: 'Cliente fijo del calabozo', cazado: 'Miente fatal', tumba: 'Rey del plátano', malo: 'Mal consejero' };
+const corro = L => L?.length ? `<div class="corro">${L.map(({ v, t }) => `<span class="${t ? 'no' : ''}"><img src="${fotos[v]}" alt=""><b>${X(v) ? n(v) : 'Tú'}</b>${t ? 'Huele a trola' : 'Cuela'}</span>`).join('')}</div>` : ''; // lo que opinan los que miran
 const titulos = () => { const t = {}; for (const k in TITULOS) { const p = [0, 1, 2, 3].filter(p => !t[p]).sort((a, b) => G.st[b][k] - G.st[a][k])[0]; if (p != null && G.st[p][k] > 0 && G.st.every(x => x[k] <= G.st[p][k])) t[p] = TITULOS[k]; } return t; };
 function pantalla(run) {
   let ultC = 1; // último precio pedido, de 1 a 3
@@ -170,28 +185,44 @@ function pantalla(run) {
   const io = {
     vigila: async (p, tic, lesson, ojos) => Red.R ? Red.vigila(ojos, async () => await io.mira(p, tic, lesson, [yo]) === yo) : io.mira(p, tic, lesson, ojos),
     mira: async (p, tic, lesson, ojos) => {
-      const ms = (opt.lento ? 3400 : 2300) + (H(p) ? 1500 : 0);
-      panel((lesson ? `<p class="pista">¡Ojo! ${n(p)} ${info(p).tic}: ha trucado los dados. ¡Dale!</p>` : H(p) ? `<p>¿Habrá trucado ${n(p)} los dados?</p>` : '') + `<button class="go ojo" id="trampa">¡Trampa!<small>Si fallas, pagas ${M.MULTA}</small>${lesson ? '' : `<i style="animation-duration:${ms}ms"></i>`}</button>`);
-      let si = false; await new Promise(r => { $('trampa').onclick = () => { si = true; r(); }; if (!lesson) espera(ms).then(r); }); panel(''); if (!si) return -1; return ojos.length > 1 ? elige(rivales(ojos, '¿Quién acusa?')) : ojos[0];
+      const ms = (opt.lento ? 4500 : 3000) + (H(p) ? 1500 : 0); E.P[p].ticT = 0;
+      panel((lesson ? `<p class="pista">¡Ojo! ${n(p)} ${info(p).tic}: ha trucado los dados. ¡Dale!</p>` : `<p>${H(p) ? `¿Habrá trucado ${n(p)} los dados?` : `Si truca, a menudo ${info(p).tic}.`}</p>`) + `<button class="go ojo" id="trampa">¡Trampa!<small>Si fallas, pagas ${M.MULTA}</small>${lesson ? '' : `<i style="animation-duration:${ms}ms"></i>`}</button>`);
+      let si = false; await new Promise(r => { $('trampa').onclick = () => { si = true; r(); }; if (!lesson) espera(ms, true).then(r); }); panel(''); if (!si) return -1; return ojos.length > 1 ? elige(rivales(ojos, '¿Quién acusa?')) : ojos[0];
     },
-    acusa: async (p, v, si) => { voz(''); son.habla(v); voz(`${X(v) ? n(v) + ' grita' : 'Gritas'}: <span class="t">¡Trampa!</span>`, 'nadie'); E.P[p].tic = false; await espera(1100); E.P[p].animo = si ? 'susto' : 'feliz'; if (si) castiga(E.P[p], golpe()); son[pasan() || (v === yo) === si || (p === yo && !si) ? 'bien' : 'mal'](); await di(si ? `¡Dados trucados! ${X(p) ? n(p) + ' paga' : 'Pagas'} ${mon(M.MULTA)}` : `Estaban limpios. ${X(v) ? n(v) + ' paga' : 'Pagas'} ${mon(M.MULTA)}`, 1700); E.P[p].animo = 'normal'; E.recoge(); },
-    dice: async (p, v, c, q, tic) => {
+    corrillo: async (ojos, d) => {
+      if (pasan()) return []; // con un solo móvil se opina con el pulgar
+      const vota = () => new Promise(r => {
+        const ms = opt.lento ? 8000 : 5000, fin = v => { panel(''); $('pan').onclick = null; r(v); };
+        panel(`<p>¿Qué le dices a ${n(d.p)}?${H(d.o) ? '' : ` Cuando miente, ${n(d.o)} a menudo ${info(d.o).tic}.`}</p><div class="fila voto"><button data-v="1">Cuela</button><button class="go" data-v="2">Huele a trola</button><i style="animation-duration:${ms}ms"></i></div><p class="chico">Si grita «¡Mentira!», acertar te da 1 y fallar te quita 1. Puedes aconsejar mal.</p>`);
+        $('pan').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { nota(660, 0, .06); fin(+b.dataset.v); } }; espera(ms, true).then(() => fin(0));
+      });
+      if (!Red.R) return [await vota()];
+      if (!ojos.includes(yo)) panel('<p>El corrillo está opinando</p>'); const v = await Red.corrillo(ojos, vota); panel(''); return v;
+    },
+    votos: async (p, o, L) => { if (!H(p) || (!pasan() && X(p))) { panel(corro(L)); await espera(1300); panel(''); } },
+    corro: async (p, o, L, lie) => {
+      chips(); if (Red.atrasado()) return; const mio = L.find(x => x.v === yo), malo = !X(p) && L.find(x => X(x.v) && x.t !== lie);
+      if (mio) { const si = mio.t === lie; son[si ? 'bien' : 'mal'](); await di(si ? `Buen ojo: +${mon(1)}` : `Mal consejo: −${mon(1)}`, 1300); }
+      else if (malo) await di(`${n(malo.v)} te dijo que ${malo.t ? 'era trola' : 'colaba'}${cita(saca('corrillo', GAGS.corrillo))}`, 1900);
+    },
+    acusa: async (p, v, si) => { voz(''); son.habla(v); voz(`${X(v) ? n(v) + ' grita' : 'Gritas'}: <span class="t">¡Trampa!</span>`, 'nadie'); E.P[p].tic = false; await espera(1100); E.P[p].animo = si ? 'susto' : 'feliz'; if (si) castiga(E.P[p], golpe()); son[pasan() || (v === yo) === si || (p === yo && !si) ? 'bien' : 'mal'](); await di(si ? `¡Dados trucados! ${paga(p)}` : `Estaban limpios. ${paga(v)}`, 1700); E.P[p].animo = 'normal'; E.recoge(); },
+    dice: async (p, v, c, q, tic) => { G.dicha = c;
       suelta(); E.duelo(v, p, G.P[p].pos); const B = E.act[p], A = E.act[v]; voz(''); await espera(350); B.habla = true; son.habla(p); B.ticT = 0; B.tic = tic;
       voz(`<div class="anuncio"><img src="${cara[c]}" alt=""><p><span class="t">¡${M.CARTAS[c].name}!</span>${DICE[c](p, q)}</p></div>`); await espera(X(v) ? 1500 : 900); B.habla = false; if (!H(v)) { A.animo = 'duda'; await espera(X(p) ? 700 : 1300); }
     },
-    cuela: async (p, v) => { E.act[p].tic = false; E.act[v].animo = 'normal'; if (!H(v)) { voz(X(p) ? 'Vale, cuela.' : dice(v, 'cree'), 'izq'); son.habla(v); await espera(X(p) ? 700 : 1400); } voz(''); },
+    cuela: async (p, v) => { E.act[p].tic = false; E.act[v].animo = 'normal'; if (!H(v)) { voz(M.pesado(G, p, G.dicha) > 2 && Math.random() < .7 ? saca('harto', GAGS.harto).replace('#', M.CARTAS[G.dicha].name) : dice(v, 'cree'), 'izq'); son.habla(v); await espera(X(p) ? 700 : 1400); } voz(''); },
     destapa: async (p, v, c, ok) => {
-      const B = E.act[p], A = E.act[v]; B.tic = false; A.animo = 'enfado'; B.animo = 'susto'; E.bote(A, .3); voz(`<span class="t">¡Mentira!</span>${X(v) ? cita(dice(v, 'acusa')) : ''}`, 'izq'); son.grito(G.P[v].ch); await espera(X(v) ? 1300 : 900); voz(''); B.papel.visible = false; son.sello();
+      const B = E.act[p], A = E.act[v]; B.tic = false; A.animo = 'enfado'; B.animo = 'susto'; E.bote(A, .3); voz(`<span class="t">¡Mentira!</span>${X(v) ? cita(!H(v) && M.pesado(G, p, c) > 2 ? saca('calado', GAGS.calado).replace('#', M.CARTAS[c].name) : dice(v, 'acusa')) : ''}`, 'izq'); son.grito(G.P[v].ch); await espera(X(v) ? 1300 : 900); voz(''); B.papel.visible = false; son.sello();
       $('papel').innerHTML = `<div>${ok ? `<img src="${cara[c]}" alt="">` : '<div class="t">?</div>'}<h2>${ok ? M.CARTAS[c].name : 'No la lleva'}</h2><hr><span class="s ${ok ? '' : 'no'}">${ok ? 'Era verdad' : '¡Farol!'}</span></div>`; $('papel').hidden = false; await espera(X(p) && X(v) ? 1500 : 2000); $('papel').hidden = true;
-      A.animo = ok ? 'triste' : 'feliz'; B.animo = ok ? 'feliz' : 'triste'; if (pasan() || !X(p) || !X(v)) son[pasan() || (v === yo) !== ok ? 'bien' : 'mal'](); castiga(ok ? A : B, golpe()); voz(ok ? `${X(v) ? n(v) + ' paga' : 'Pagas'} ${mon(M.MULTA)}${cita(dice(p, 'digno'))}` : `${X(p) ? n(p) + ' paga' : 'Pagas'} ${mon(M.MULTA)}${cita(dice(p, 'excusa'))}`, 'nadie'); await espera(600);
+      A.animo = ok ? 'triste' : 'feliz'; B.animo = ok ? 'feliz' : 'triste'; if (pasan() || !X(p) || !X(v)) son[pasan() || (v === yo) !== ok ? 'bien' : 'mal'](); castiga(ok ? A : B, golpe()); voz(ok ? `${paga(v)}${cita(dice(p, 'digno'))}` : `${paga(p)}${cita(dice(p, 'excusa'))}`, 'nadie'); await espera(600);
     },
     finCareo: async () => { voz(''); suelta(); chips(); },
     efecto: async (p, q, c, a, b) => {
-      if (c === 'mangar') { noticia(4, p, `Vuelan ${M.ROBO} monedas`, `${nom(q)} denuncia un robo. ${nom(p)} silba y mira a una farola.`); E.mirar('sigue', q); await di(`${X(p) ? n(p) + ' le mete' : 'Le metes'} mano ${X(q) ? 'a ' + n(q) : 'a tu bolsillo'}`, 900); }
+      if (c === 'mangar') { const k = Math.min(M.ROBO, G.P[q].cash); noticia(4, p, `Vuela${k === 1 ? '' : 'n'} ${monedas(k)}`, `${nom(q)} denuncia un robo. ${nom(p)} silba y mira a una farola.`); E.mirar('sigue', q); await di(!k ? `${X(q) ? n(q) + ' no lleva' : 'No llevas'} ni una moneda` : X(q) ? `${X(p) ? n(p) + ' le birla' : 'Le birlas'} ${mon(k)} a ${n(q)}` : `${n(p)} te birla ${mon(k)}`, 1300); }
       if (c === 'cascara') { E.mirar('tienda', a); E.cascara(a, true); son.casa(); await di(`Plátano ante ${X(p) ? 'la ' + minus(a) + ' de ' + n(p) : 'tu ' + minus(a)}`, 1700); }
       if (c === 'marron') { E.mirar('sigue', q); son.mal(); await di(`¡${X(q) ? n(q) + ' se come' : 'Te comes'} el marrón!`, 1100); }
       if (c === 'liar') { voz(`${X(p) ? n(p) + ' lía' : 'Lías'} ${X(q) ? 'a ' + n(q) : 'contigo'}`.replace('lía contigo', 'te lía'), 'nadie'); await E.llevar(q); son.casa(); await espera(500); voz(''); }
-      if (c === 'cambiazo') { E.mirar('tienda', b); await espera(500); E.tienda(b, true); son.casa(); await di(`¡${X(p) ? n(p) + ' se queda' : 'Te quedas'} ${X(q) ? 'la ' + minus(b) + ' de ' + n(q) : 'tu ' + minus(b)}!`, 1500); E.mirar('tienda', a); E.tienda(a, true); [a, b].forEach(i => E.cascara(i, false)); await di(`${X(q) ? 'A ' + n(q) + ' le' : 'A ti te'} deja la ${minus(a)}`, 1400); }
+      if (c === 'cambiazo') { E.mirar('tienda', b); await espera(500); E.tienda(b, true); son.casa(); await di(`¡${X(p) ? n(p) + ' se queda' : 'Te quedas'} ${X(q) ? 'la ' + minus(b) + ' de ' + n(q) : 'tu ' + minus(b)}!`, 1500); E.mirar('tienda', a); E.tienda(a, true); [a, b].forEach(i => E.cascara(i, false)); await di(X(p) ? `${X(q) ? 'A ' + n(q) + ' le' : 'A ti te'} deja la ${minus(a)}` : `A cambio, le dejas tu ${minus(a)}`, 1400); }
     },
     busca: async p => { chips(); E.mirar('sigue', p); son.sirena(); await di(X(p) ? `${n(p)} está en busca y captura` : '¡Te busca la policía!', 1300); await aviso('buscado'); },
     libre: async (p, k) => { chips(); if (k === 'soborno') await di(`${X(p) ? n(p) + ' suelta' : 'Sueltas'} un soborno y a la calle`, 1100); },
@@ -204,7 +235,7 @@ function pantalla(run) {
     suceso: async (k, L) => { suelta(); await periodico(k); son.boing(); if (k === 'platanos') for (const i of L) { E.mirar('tienda', i); E.cascara(i, true); son.paso(); await espera(450); } if (k === 'propina') { E.mirar('todo'); alMonedas(); son.moneda(); await espera(900); } if (k === 'doble') E.T.forEach((t, i) => t && E.botaTienda(i, 2.4)); chips(); },
     chivato: async (p, q) => { suelta(); await di(X(p) ? X(q) ? `${n(p)} delata a ${n(q)}` : `${n(p)} te delata` : `Delatas a ${n(q)}`, 1300); }, saltaPoli: async () => { son.sirena(); await E.saltaPoli(); },
     carta: async p => { E.mirar('tienda', G.P[p].pos); const c = G.P[p].mano.at(-1); son.casa(); await di(X(p) ? `${n(p)} pilla una carta en el callejón` : `<img class="carta" src="${cara[c]}" alt="">Carta nueva: <b>${M.CARTAS[c].name}</b>`, X(p) ? 1100 : 2200); },
-    resbala: async (p, i) => { noticia(3.5, p, `Un plátano tumba a ${nom(p)}`, 'El plátano no ha querido hacer declaraciones.'); son.boing(); E.cascara(i, false); E.mirar('sigue', p); son.mal(); voz(`¡${X(p) ? n(p) + ' resbala' : 'Resbalas'} con el plátano ${X(G.S[i].o) ? 'de ' + n(G.S[i].o) : 'que pusiste'}!`, 'nadie'); await E.salto(E.P[p], E.sitio(p, i).v, E.sitio(p, i).a + .35, .8); await espera(700); voz(''); },
+    resbala: async (p, i, de) => { noticia(3.5, p, `Un plátano tumba a ${nom(p)}`, 'El plátano no ha querido hacer declaraciones.'); son.boing(); E.cascara(i, false); E.mirar('sigue', p); son.mal(); voz(`¡${X(p) ? n(p) + ' resbala' : 'Resbalas'} con ${de < 0 ? 'un plátano' : X(de) ? 'el plátano de ' + n(de) : 'el plátano que pusiste'}!`, 'nadie'); await E.salto(E.P[p], E.sitio(p, i).v, E.sitio(p, i).a + .35, .8); await espera(700); voz(''); },
     save: () => { if (Red.R) return; saved = structuredClone(G); guarda(KEY, saved); },
     turn: async p => { E.ocio = 0; if (G.hola != null) { const b = G.hola; delete G.hola; E.mirar('sigue', b); E.P[b].animo = 'enfado'; son.grito(G.P[b].ch); await di(`${n(b)} no ha olvidado lo de la otra partida${cita(dice(b, 'mania'))}`, 2300); E.P[b].animo = 'normal'; } if (!G.tuto && !p && G.round % 3 === 2) E.vuelo(suma('pancartas', GAGS.pancartas).toUpperCase()); chips(); panel(''); voz(''); G.P[p].out || E.mirar('sigue', p); if (!H(p)) await espera(500); },
     ask: async (q, d) => {
@@ -230,6 +261,7 @@ function pantalla(run) {
       ultC = c; const B = E.act[o], A = E.act[p]; A.animo = 'normal'; B.habla = true; son.habla(o); voz(PIDE(i, c, k)); B.ticT = 0; B.tic = tic; await espera(X(p) ? 1500 : 1100); B.habla = false; if (!H(p)) { A.animo = 'duda'; await espera(X(o) ? 900 : 1500); }
     },
     believe: async (p, o, i, k) => { E.act[o].tic = false; E.act[p].animo = 'normal';
+      if (G.tuto === 3 && !X(p)) { voz(''); son.sello(); $('papel').innerHTML = `<div><p>Has pagado ${mon(k)}. En realidad…</p><h2 style="margin:8px 0">${cuento(i, G.S[i].t)}</h2><hr><div class="t" style="font-size:58px">${mon(G.S[i].t * G.S[i].f)}</div><span class="s no">¡Te la ha colado!</span></div>`; $('papel').hidden = false; await espera(3400); $('papel').hidden = true; }
       const c = ultC, s = G.S[i]; if (c > s.t) { noticia(X(p) ? 3 : 5 + k, p, `${nom(p)} pica y paga ${k}`, `Compró: «${trola(i, c)}» En realidad: «${cuento(i, s.t)}»`); if ((pasan() ? H(p) : p === yo) && !(G.timo?.k > k)) G.timo = { k, o, p, a: trola(i, c), b: cuento(i, s.t) }; }
       if (!H(p)) { E.act[p].habla = true; voz(c === 3 && s.x == null && !bromas.tiendas[i]?.h[2][s.h] ? REPLICAS[i][s.h ?? 0] : dice(p, 'cree'), 'izq'); son.habla(p); await espera(X(o) ? 1100 : 1700); E.act[p].habla = false; } E.act[o].animo = 'feliz'; if (G.P[o].ch === 'lola' && Math.random() < .6) { E.act[o].animo = 'normal'; E.gesto(E.act[o], 'come'); } },
     reveal: async (p, o, i, r) => {
@@ -241,12 +273,12 @@ function pantalla(run) {
       voz(r.lie ? `${X(o) ? n(o) + ' paga' : 'Pagas'} ${mon(r.claim)}${cita(dice(o, 'excusa'))}` : `${X(p) ? n(p) + ' paga' : 'Pagas'} el doble: ${mon(r.claim * 2)}${cita(dice(o, 'digno'))}`, 'nadie'); await espera(600);
     },
     money: async (a, b, k) => { await vuelan(a, b, k); await espera(450); },
-    give: async (p, o, i) => { E.finDuelo(); E.tienda(i, true); E.mirar('tienda', i); son.mal(); voz(`${X(p) ? 'A ' + n(p) + ' no le' : 'No te'} llega. ${X(o) ? n(o) + ' se queda' : 'Te quedas'} ${X(p) ? 'su' : 'tu'} ${minus(i)} y en paz.`.replace('Te quedas tu', 'Te quedas su'), 'nadie'); await espera(2500); voz(''); },
+    give: async (p, o, i) => { E.finDuelo(); E.cascara(i, false); E.tienda(i, true); E.mirar('tienda', i); son.mal(); voz(`${X(p) ? 'A ' + n(p) + ' no le' : 'No te'} llega. ${X(o) ? n(o) + ' se queda' : 'Te quedas'} ${X(p) ? 'su' : 'tu'} ${minus(i)} y en paz.`.replace('Te quedas tu', 'Te quedas su'), 'nadie'); await espera(2500); voz(''); },
     out: async (p, o) => { chips(); son.mal(); voz(X(p) ? `${n(p)} se queda sin nada. Volverá como fantasma.` : 'Te has quedado sin nada. Ahora eres un fantasma.', 'nadie'); E.muere(p); await espera(2300); },
-    endDuel: async p => { await espera(500); voz(''); E.finDuelo(); chips(); if (G.tuto === 3) await velo('<h2>Así se juega</h2><p>Te cuentan qué venden hoy y te piden un precio. Tú pagas o gritas «¡Mentira!».</p><p>La próxima vez venderán otra cosa, así que fíjate siempre en su gesto.</p><button class="go" data-v="1">Entendido</button>'); if (G.tuto === 2) await velo('<h2>Mentir da dinero</h2><p>Cada visita trae otro producto y otro precio, y solo tú sabes cuál es. Pero si te pillan a menudo, dejarán de creerte.</p><p>A las doce rondas gana quien más tenga entre monedas y tiendas.</p><button class="go" data-v="1">¡A mentir!</button>'); },
+    endDuel: async p => { await espera(500); voz(''); E.finDuelo(); chips(); if (G.tuto === 3) await velo('<h2>Así se juega</h2><p>Te cuentan qué venden hoy y te piden un precio. Tú pagas o gritas «¡Mentira!».</p><p>La próxima vez venderán otra cosa, así que fíjate siempre en su gesto.</p><button class="go" data-v="1">Entendido</button>'); if (G.tuto === 2) await velo(`<h2>Mentir da dinero</h2>${ultC === 1 ? '<p>Has dicho la verdad y has cobrado 1. Con una mentira podías sacar 3.</p>' : ''}<p>Cada visita trae otro producto y otro precio, y solo tú sabes cuál es. Pero si te pillan a menudo, dejarán de creerte.</p><p>A las ${G.R === 6 ? 'seis' : 'doce'} rondas gana quien más tenga entre monedas y tiendas.</p><button class="go" data-v="1">¡A mentir!</button>`); },
     over: async R => {
-      if (!Red.R) { saved = null; guarda(KEY, null); } if (!G.grupo) { prog.man ??= {}; G.P.forEach((q, b) => { if (b) prog.man[q.ch] = +(G.man[b][0]).toFixed(1); }); } const enRed = !!Red.R; Red.acaba(); opt.visto = true; guarda(OPT, opt); chips(); panel(''); voz(''); E.podio(R); son.bien(); son.grito(G.P[R[0]].ch); await espera(3200); await premios(R); const titulo = titulos();
-      for (;;) { const v = await velo(`${!pasan() && X(R[0]) ? '<p class="over">PARTY OVER</p>' : ''}<h2>${X(R[0]) ? `Gana ${n(R[0])}` : '¡Has ganado!'}</h2>${R.map(p => `<div class="rk${X(p) ? '' : ' yo'}"><img src="${fotos[p]}" alt=""><span>${n(p)}${titulo[p] ? `<em>${titulo[p]}</em>` : ''}<small>${G.P[p].out ? 'Sin nada' : `${monedas(G.P[p].cash)} y ${M.mine(G, p).length === 1 ? '1 tienda' : M.mine(G, p).length + ' tiendas'}`}</small></span><b>${mon(M.total(G, p))}</b></div>`).join('')}${G.timo ? `<p class="timo"><b>${pasan() ? `Se la colaron a ${n(G.timo.p ?? 0)}.` : 'Te la colaron.'}</b> ${n(G.timo.o)} ${pasan() ? 'vendió' : 'te vendió'}: «${G.timo.a}». Era: «${G.timo.b}»</p>` : ''}<button class="go" data-v="1">Otra partida</button><div class="fila"><button data-v="2">Compartir</button><button data-v="0">Menú</button></div>`);
+      if (!Red.R) { saved = null; guarda(KEY, null); } if (!G.grupo) { prog.man ??= {}; G.P.forEach((q, b) => { if (b) prog.man[q.ch] = +(G.man[b][0]).toFixed(1); }); } const enRed = !!Red.R; Red.acaba(); opt.visto = true; guarda(OPT, opt); chips(); panel(''); voz(''); E.podio(R); son.bien(); son.grito(G.P[R[0]].ch); await espera(3200); await premios(R); const titulo = titulos(), igual = M.total(G, R[0]) === M.total(G, R[1]);
+      for (;;) { const v = await velo(`${!pasan() && X(R[0]) ? '<p class="over">PARTY OVER</p>' : ''}<h2>${X(R[0]) ? `Gana ${n(R[0])}` : '¡Has ganado!'}</h2>${igual ? '<p style="text-align:center">Empate: decide quien tiene más monedas sueltas.</p>' : ''}${R.map(p => `<div class="rk${X(p) ? '' : ' yo'}"><img src="${fotos[p]}" alt=""><span>${n(p)}${titulo[p] ? `<em>${titulo[p]}</em>` : ''}<small>${G.P[p].out ? 'Sin nada' : `${monedas(G.P[p].cash)} y ${M.mine(G, p).length === 1 ? '1 tienda' : M.mine(G, p).length + ' tiendas'}`}</small></span><b>${mon(M.total(G, p))}</b></div>`).join('')}${G.timo ? `<p class="timo"><b>${pasan() ? `Se la colaron a ${n(G.timo.p ?? 0)}.` : 'Te la colaron.'}</b> ${n(G.timo.o)} ${pasan() ? 'vendió' : 'te vendió'}: «${G.timo.a}». Era: «${G.timo.b}»</p>` : ''}<button class="go" data-v="1">Otra partida</button><div class="fila"><button data-v="2">Compartir</button><button data-v="0">Menú</button></div>`);
       if (v === '2') { await comparte(R, titulo); continue; }
       if (v === '1') enRed ? vestibulo() : G.grupo ? conAmigos(true) : nueva(); else menu(); return; }
     }
@@ -260,7 +292,7 @@ async function trae(L) {
   for (let k = 0; ; k++) try { await Gente.carga(falta); $('carga').hidden = true; return; } catch { if (k > 1) $('carga').textContent = 'Sin conexión. Sigo intentándolo.'; await new Promise(r => setTimeout(r, 700 * (k + 1))); }
 }
 function juega(g) { const L = g.P.map(q => q.ch); if (L.every(Gente.lista)) return empieza(g); const id = ++cur; trae(L).then(() => id === cur && empieza(g)); }
-function empieza(g) { yo = Red.R ? Red.R.yo : g.grupo ? -1 : 0; E.yo = yo; E.demo = false; $('velo').classList.remove('tapa', 'arriba'); G = g; tiene = null; fotos = G.P.map(q => q.gorro ? E.retrato(q.ch, q.gorro) : cara[q.ch]); const run = ++cur; salta = null; E.duelos = null; E.poner(G); $('menu').hidden = true; $('velo').hidden = true; $('papel').hidden = true; $('top').hidden = $('bar').hidden = false; chips(); E.mirar('sigue', Math.max(0, yo)); globalThis.partida = G; M.run(G, pantalla(run)); }
+function empieza(g) { enPausa = false; congela(false); despierto(); yo = Red.R ? Red.R.yo : g.grupo ? -1 : 0; E.yo = yo; E.demo = false; $('velo').classList.remove('tapa', 'arriba'); G = g; tiene = null; fotos = G.P.map(q => q.gorro ? E.retrato(q.ch, q.gorro) : cara[q.ch]); const run = ++cur; salta = null; E.duelos = null; E.poner(G); $('menu').hidden = true; $('velo').hidden = true; $('papel').hidden = true; $('top').hidden = $('bar').hidden = false; chips(); E.mirar('sigue', Math.max(0, yo)); globalThis.partida = Red.R ? null : G; M.run(G, pantalla(run)); }
 const semilla = () => (Date.now() ^ Math.random() * 2 ** 31) >>> 0, largo = () => opt.corta ? 6 : 12;
 const nueva = () => { const g = M.create([{ ch: opt.ch, gorro: opt.gorro }], semilla(), !opt.visto, largo()); g.P.forEach((q, b) => { if (b) g.man[b][0] = Math.min(2.2, (prog.man?.[q.ch] || 0) * .6); }); const b = [1, 2, 3].sort((a, b) => g.man[b][0] - g.man[a][0])[0]; if (g.man[b][0] > 1.4 && !g.tuto) g.hola = b; juega(g); }; // los rivales recuerdan la partida anterior
 // Dos a cuatro personas con un solo móvil; el resto de sitios los lleva la máquina
@@ -298,7 +330,7 @@ function enLinea(aviso = '') {
 function vestibulo() { // lista de quien ha entrado; quien creó la sala da la salida
   $('velo').classList.remove('arriba'); $('velo').hidden = false; let antes = '', cambia = false;
   const pinta = e => { if (e === 'fin') { menu(); return enLinea('Se ha cortado la conexión.'); } if (Red.R) return; const L = Red.gente(), h = Red.host && (L.length > 1 || !!L[0]?.h), clave = JSON.stringify([cambia, copiado, L, h, opt.inv, opt.corta, Red.cola()]); if (clave === antes) return; antes = clave; if (cambia) return $('velo').innerHTML = eleccion(L.find(q => q.id === Red.id)?.ch, L.filter(q => q.id !== Red.id).map(q => q.ch));
-    $('velo').innerHTML = `<div class="cuad"><h2>Sala ${Red.codigo}</h2><p style="text-align:center">${Red.cola() && Red.aviso ? Red.aviso(Red.cola()) : h || L.length > 1 ? 'Podéis ser de dos a cuatro.' : 'Ya estás dentro. En cuanto tu amigo vuelva al juego, empezáis.'}</p>${L.map((q, k) => `<div class="gente"><button ${q.id === Red.id ? 'data-a="cara"' : 'disabled'}><img src="${cara[q.ch]}" alt="${M.CHARS[q.ch].name}"></button><b>${q.nick}${q.id === Red.id ? ' (tú)' : ''}</b>${k > 3 ? '<i>Espera</i>' : ''}</div>`).join('')}<p class="nota">Toca tu cara para cambiar de personaje.</p>${h ? inventa() + `<button class="go" data-a="ya" ${L.length < 2 ? 'disabled' : ''}>${L.length < 2 ? 'Falta alguien' : Red.cola() ? 'Salir de la cola' : 'Empezar'}</button>` : '<p class="nota"><b>Empieza quien creó la sala.</b></p>'}${Red.invita && L.length < 4 ? `<button class="oro" data-a="invita">${copiado || 'Invitar'}</button>` : ''}<button data-a="no">Salir</button></div>`; };
+    $('velo').innerHTML = `<div class="cuad"><h2>Sala ${Red.codigo}</h2><p style="text-align:center">${Red.cola() && Red.aviso ? Red.aviso(Red.cola()) : h || L.length > 1 ? 'Podéis ser de dos a cuatro.' : 'Ya estás dentro. En cuanto tu amigo vuelva al juego, empezáis.'}</p>${L.map((q, k) => `<div class="gente"><button ${q.id === Red.id ? 'data-a="cara"' : 'disabled'}><img src="${cara[q.ch]}" alt="${M.CHARS[q.ch].name}"></button><b>${q.nick}${q.id === Red.id ? ' (tú)' : ''}</b>${k > 3 ? '<i>Espera</i>' : ''}</div>`).join('')}<p class="nota">Toca tu cara para cambiar de personaje.</p>${h && L.length < 2 ? '<p class="nota">¿No aparece nadie? Que vuelva a abrir el juego desde el enlace.</p>' : ''}${h ? inventa() + `<button class="go" data-a="ya" ${L.length < 2 ? 'disabled' : ''}>${L.length < 2 ? 'Falta alguien' : Red.cola() ? 'Salir de la cola' : 'Empezar'}</button>` : '<p class="nota"><b>Empieza quien creó la sala.</b></p>'}${Red.invita && L.length < 4 ? `<button class="oro" data-a="invita">${copiado || 'Invitar'}</button>` : ''}<button data-a="no">Salir</button></div>`; };
   $('velo').onclick = e => { const b = e.target.closest('button'), d = b?.dataset; if (!d) return; nota(660, 0, .06); if (d.inv) { opt.inv = d.inv === '1'; guarda(OPT, opt); } if (d.a === 'invita') { invita(); return; } if (d.a === 'cara') cambia = true; if (d.a === 'atras') cambia = false; if (d.ch) { cambia = false; Red.soy({ ch: d.ch }); } if (d.a === 'no') { repinta = null; $('velo').hidden = true; return menu(); } if (d.a === 'ya') { const x = { s: semilla(), R: largo(), inv: opt.inv !== false }, b = lee('letra4.bromas'); if (b && new TextEncoder().encode(JSON.stringify(b)).length < 1500) x.b = b; if (Red.deja) { Red.suelta(); return pinta(); } if (!Red.turno) return Red.empieza(x); const s = Red.codigo; Red.deja = Red.turno(Math.min(4, Red.gente().length), c => { if (Red.R || Red.codigo !== s) return; if (c) { Red.soy({ q: c }); pinta(); return; } if (Red.gente().length < 2) { Red.suelta(); return pinta(); } Red.soy({ q: null }); Red.empieza(x); }); return; } pinta(); };
   repinta = pinta; Red.al(pinta, g => { repinta = null; ponBromas(g.b); const u = M.create(g.P.map(q => ({ ch: q.c, nick: limpia(q.n) || M.CHARS[q.c].name })), g.s >>> 0, false, g.R); u.inv = !!g.inv; juega(u); }); pinta();
 }
@@ -335,20 +367,30 @@ async function comparte(R, titulo) {
     try { if (v === '1') await navigator.share({ files: [f] }); else await descargas.save({ filename: 'letra-pequena.png', data: f }); } catch (e) { if (e?.name !== 'AbortError') { if (v === '1') puede = false; nota2 = 'Aquí no se ha podido. Mantén el dedo sobre la imagen para guardarla.'; } } }
 }
 function menu() {
-  cur++; salta = null; G = null; voz(''); panel(''); E.duelos = null; $('top').hidden = $('bar').hidden = $('velo').hidden = $('papel').hidden = true; $('velo').hidden = true; $('menu').hidden = false;
+  enPausa = false; congela(false); relojes.clear(); cur++; salta = null; G = null; voz(''); panel(''); E.duelos = null; $('top').hidden = $('bar').hidden = $('velo').hidden = $('papel').hidden = true; $('velo').hidden = true; $('menu').hidden = false;
   const lista = [...new Set([opt.ch, ...CASA12, ...VECINOS])].filter(Gente.lista).slice(0, 4), demo = M.create(lista.map(ch => ({ ch, gorro: ch === opt.ch ? opt.gorro : undefined })), 77); $('velo').classList.remove('tapa'); let k = 0; demo.S.forEach((x, i) => { if (M.SHOPS[i]) { x.o = k++ % 4; x.f = 1 + (k * 5 % 3); } }); demo.P.forEach((q, p) => q.pos = p * 5 + 1); E.demo = true; yo = E.yo = 0; if (Red.codigo) { Red.sal(); Red.codigo = ''; ponBromas(lee('letra4.bromas')); } E.poner(demo); E.vuelo('MIENTE CON ESTILO'); E.T.forEach(t => t && (t.userData.cartel.visible = false)); E.mirar('menu');
   $('seguir').hidden = !saved; $('jugar').textContent = saved ? 'Partida nueva' : 'Jugar'; $('jugar').className = saved ? '' : 'go'; E.pie = $('menu').querySelector('.cuad').offsetHeight - 110; marca();
 }
 let vecinos = !CASA12.includes(opt.ch);
-const eligeCh = () => { $('quien').innerHTML = caras(vecinos ? VECINOS : CASA12, opt.ch); $('quien').className = 'caras' + (vecinos ? ' ocho' : ''); $('ficha').innerHTML = `<b>${M.CHARS[opt.ch].name}</b><span>Cuando miente, ${M.CHARS[opt.ch].tic}</span><button data-a="vecinos">${vecinos ? 'Colectivo' : 'Vecinos'}</button>`; };
+const eligeCh = () => { $('quien').innerHTML = caras(vecinos ? VECINOS : CASA12, opt.ch); $('quien').className = 'caras' + (vecinos ? ' ocho' : ''); $('ficha').innerHTML = `<b>${M.CHARS[opt.ch].name}</b><span>De rival, cuando miente ${M.CHARS[opt.ch].tic}</span><button data-a="vecinos">${vecinos ? 'Colectivo' : 'Vecinos'}</button>`; };
 const marca = () => { $('largo').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.l === '6') === !!opt.corta)); eligeCh(); };
 $('largo').onclick = e => { const b = e.target.closest('button'); if (b) { opt.corta = b.dataset.l === '6'; guarda(OPT, opt); marca(); nota(660, 0, .06); } }; $('bromas').onclick = editaBromas; $('amigos').onclick = () => enLinea(); $('retos').onclick = vitrina;
 $('quien').onclick = e => { const b = e.target.closest('button'); if (b && !abierto(b.dataset.ch)) return vitrina(); if (b) { opt.ch = b.dataset.ch; guarda(OPT, opt); marca(); nota(660, 0, .06); } };
 $('ficha').onclick = e => { if (e.target.closest('button')) { vecinos = !vecinos; eligeCh(); nota(660, 0, .06); } };
 $('jugar').onclick = nueva; $('seguir').onclick = () => juega(structuredClone(saved));
-const reglas = () => velo(`<h2>Cómo se juega</h2>${['Tira los dados y compra tiendas. Cuanto más altas, más cobran.', 'Cada vez que alguien cae en una tienda, el producto y el precio cambian. Solo el dueño sabe la verdad, y puede contar otra historia. Quien cae paga o grita «¡Mentira!».', 'Cada turno puedes hacer una trampa: una jugarreta o trucar los dados.', 'Las jugarretas se anuncian, las lleves o no. Si es un farol y cuela, te guardas tus cartas.', `Si te pillan, pagas ${M.MULTA} y vas al calabozo. Quien acusa y falla paga ${M.MULTA}.`, 'El poli patrulla cada ronda y detiene a los buscados. En la salida te libras, cobras y robas carta.', 'De vez en cuando el periódico anuncia un suceso que cambia la ronda siguiente.'].map((t, k) => `<div class="regla"><b>${k + 1}</b><p>${t}</p></div>`).join('')}<button data-v="c">Ver las jugarretas</button><button class="go" data-v="1">Entendido</button>`).then(v => { if (v === 'c') velo(`<h2>Jugarretas</h2>${Object.entries(M.CARTAS).map(([k, c]) => `<div class="regla"><img src="${cara[k]}" alt=""><p><b>${c.name}.</b> ${c.que}</p></div>`).join('')}<button class="go" data-v="1">Entendido</button>`); });
+const reglas = () => velo(`<h2>Cómo se juega</h2>${['Tira los dados y compra tiendas. Cuanto más altas, más cobran.', 'Cada vez que alguien cae en una tienda, el producto y el precio cambian. Solo el dueño sabe la verdad, y puede contar otra historia. Quien cae paga o grita «¡Mentira!».', 'Los que miran opinan: cuela o huele a trola. Pueden aconsejar mal a propósito. Si se destapa, acertar da 1 moneda y fallar la quita.', 'Cada turno puedes hacer una trampa: una jugarreta o trucar los dados.', 'Las jugarretas se anuncian, las lleves o no. Si es un farol y cuela, te guardas tus cartas.', `Si te pillan, pagas ${M.MULTA} y vas al calabozo. Quien acusa y falla paga ${M.MULTA}.`, 'El poli patrulla cada ronda y detiene a los buscados. En la salida te libras, cobras y robas carta.', 'De vez en cuando el periódico anuncia un suceso que cambia la ronda siguiente.'].map((t, k) => `<div class="regla"><b>${k + 1}</b><p>${t}</p></div>`).join('')}<button data-v="c">Ver las jugarretas</button><button class="go" data-v="1">Entendido</button>`).then(v => { if (v === 'c') return velo(`<h2>Jugarretas</h2>${Object.entries(M.CARTAS).map(([k, c]) => `<div class="regla"><img src="${cara[k]}" alt=""><p><b>${c.name}.</b> ${c.que}</p></div>`).join('')}<button class="go" data-v="1">Entendido</button>`); });
 $('como').onclick = reglas;
-$('pausa').onclick = async () => { const v = await velo(`<h2>Pausa</h2><button class="go" data-v="s">Seguir</button><button data-v="r">Cómo se juega</button><button data-v="l">Tiempo para acusar: ${opt.lento ? 'largo' : 'normal'}</button><button data-v="m">${opt.mudo ? 'Poner sonido' : 'Quitar sonido'}</button><button data-v="t">${opt.sinMusica ? 'Poner música' : 'Quitar música'}</button><button data-v="x">Salir al menú</button>`); if (v === 't') { opt.sinMusica = !opt.sinMusica; guarda(OPT, opt); musica(); $('pausa').onclick(); } if (v === 'r') reglas(); if (v === 'l') { opt.lento = !opt.lento; guarda(OPT, opt); $('pausa').onclick(); } if (v === 'm') { opt.mudo = !opt.mudo; guarda(OPT, opt); musica(); $('pausa').onclick(); } if (v === 'x') menu(); };
+$('pausa').onclick = async () => {
+  const run = cur, enSala = !!Red.R; enPausa = true; congela(true);
+  for (;;) {
+    const v = await velo(`<h2>${enSala ? 'Menú' : 'Pausa'}</h2>${enSala ? '<p style="text-align:center">La partida sigue para todos.</p>' : ''}<button class="go" data-v="s">Seguir</button><button data-v="r">Cómo se juega</button><button data-v="l">Tiempo para acusar: ${opt.lento ? 'largo' : 'normal'}</button><button data-v="m">${opt.mudo ? 'Poner sonido' : 'Quitar sonido'}</button><button data-v="t">${opt.sinMusica ? 'Poner música' : 'Quitar música'}</button><button data-v="x">${enSala ? 'Salir de la sala' : 'Salir al menú'}</button>`);
+    if (run !== cur) return;
+    if (v === 'r') await reglas(); else if (v === 'x') { if (!enSala || await velo('<h2>¿Salir de la sala?</h2><p style="text-align:center">La máquina jugará por ti. Puedes volver con el mismo código.</p><button class="go" data-v="n">Quedarme</button><button data-v="x">Salir</button>') === 'x') return menu(); }
+    else if (v === 's') break; else { const k = { l: 'lento', m: 'mudo', t: 'sinMusica' }[v]; opt[k] = !opt[k]; guarda(OPT, opt); musica(); }
+    if (run !== cur) return;
+  }
+  enPausa = false; congela(false);
+};
 // Al actualizarse la página se vuelve a la partida abierta.
 window.claude?.hot?.snapshot?.(() => ({ game: G && !G.over ? saved : null }));
 let montado; const listo = new Promise(r => montado = r), boot = async d => { await Promise.race([Gente.carga([...new Set([opt.ch, ...CASA12])].slice(0, 4)).catch(() => {}), new Promise(r => setTimeout(r, 9000))]); menu(); $('carga').hidden = true; montado(); if (d?.game) juega(d.game); }; globalThis.E = E;
@@ -362,7 +404,9 @@ globalThis.letra = {
   atras() { // el botón de atrás del móvil, un paso cada vez; false: volver a la biblioteca
     const v = !$('velo').hidden, no = $('velo').querySelector('form button[type=button]:last-child,[data-a=no]');
     if (!G) { if (!v) return false; if (no) no.click(); else $('velo').hidden = true; return true; }
-    if (v && no) no.click(); else if (v) menu(); else $('pausa').click(); return true;
+    if (!v) $('pausa').click(); else if (no) no.click(); else if ($('velo').classList.contains('tapa')) return true; // el móvil está cambiando de manos
+    else if (!G.over && $('velo').querySelector('.go[data-v]')) $('velo').querySelector('.go[data-v]').click(); else menu();
+    return true;
   }
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
