@@ -1530,6 +1530,18 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Pruebas:** build, `npm test` 922/922 y Playwright de Mike en ordenador, tableta y móvil simulados, con una prueba nueva del DROP con dos dedos. Simulación con robots (14 partidas por caso): en Madrid ya no queda ninguna sin acabar; Pekín sin mejoras sigue igual de dura que antes (0/14 ganadas). Sonido medido, no escuchado: la vuelta del DROP sube unos 9 dB en la banda de un móvil. Sin prueba en móvil físico ni medida de fluidez.
 - **Revertir:** deshacer el commit de MM51. No hay migraciones; la clave local `danz-mike-money-pendiente-v1` se puede quedar.
 
+### MM52 · MIKE&MONEY · equilibrio (28/12/2026)
+- **Petición:** «Sigamos», leído como seguir con el punto 4 del informe de expertos simulados (equilibrio).
+- **Antes:** los jefes soltaban sus ráfagas sin avisar y el del taichí daba su salto de golpe; Pekín era un muro sin mejoras; las cartas salían todas con la misma probabilidad; el Fondo se completaba en pocas partidas.
+- **Cambio:**
+  - Avisos: 0,6 s antes de cada ráfaga se cierra un anillo rojo sobre el jefe y suena un aviso; el abanico del guía va hacia donde estaba Mike al avisar. El taichí se para 0,45 s y marca su carril antes de saltar.
+  - Pekín: menos vida, velocidad, daño y cantidad de zombis. Sigue siendo más dura que Madrid. Los zombis de Madrid tienen algo más de vida para compensar las cartas.
+  - Cartas: el arma que ya llevas pesa el doble y la mejora que la fusiona, 1,7. La carta dice qué fusión desbloquea.
+  - Fondo: los primeros niveles cuestan casi lo mismo y los últimos bastante más. Lo ya comprado se conserva.
+- **Riesgos:** completar el Fondo cuesta unas tres veces más dinero. El equilibrio está medido con robots, no con personas.
+- **Pruebas:** `npm test` 925/925, build y Playwright de Mike en móvil simulado; tres pruebas nuevas (aviso antes de cada ráfaga, taichí y cartas). Robots, 24 partidas por caso: el medio sin mejoras pasa en Pekín de 0/24 a 3/24, y en Madrid gana 18/24. Con una versión de Pekín casi igual y el Fondo completo, 22/24. Completar el Fondo lleva 11-12 partidas de robot. Capturas de los avisos en 3D; en ARCADE RETRO están programados y sin mirar. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM52. No hay migraciones.
+
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
 - **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.
 - **G14 · 13/12/2026 · Vinyl Cut en motor 3D real (Three.js).** Petición: «se sigue viendo un poco cutre… llévalo más allá»; el propietario eligió la opción 2 (motor 3D). Estado: implementado en `claude/project-thread-ps90fd` (PR 153); `npm test`, build y Playwright de Groove; pendiente de prueba en el móvil (rendimiento real sin medir). Siguiente paso: si gusta, llevar Scratch Session al mismo motor.

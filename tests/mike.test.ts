@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BOSS_INFO, CITIES, CITY_QUIPS, cityById, MAP, MIKE_LINES, QUIPS, ROAD_HALF, ROADS } from '../src/arcade/mike/cities.ts'
-import { bosses, choose, createGame, fireDrop, MAX_PICKUPS, MAX_SLOTS, step, upgradeOptions, type Game } from '../src/arcade/mike/engine.ts'
+import { bosses, BURST_WARN, choose, createGame, fireDrop, MAX_PICKUPS, MAX_SLOTS, step, TAICHI_WARN, upgradeOptions, type Game } from '../src/arcade/mike/engine.ts'
 
 const run = (g: Game, seconds: number, each?: (g: Game) => void) => {
   const end = g.time + seconds
@@ -295,4 +295,49 @@ test('the 3D models of the diorama are complete and light enough for a phone', a
   }
   // Everything a city can put on the street has a model.
   for (const c of CITIES) for (const o of createGame(c.id, 7).obstacles) assert.ok(models.has(o.look), `${c.id}: ${o.look}`)
+})
+
+test('every boss burst is announced before it leaves', () => {
+  for (const [city, id] of [['madrid', 'turista'], ['pekin', 'banderin']] as const) {
+    const g = createGame(city, 3); immortal(g)
+    while (!bosses(g).length && g.time < 400) run(g, 1)
+    const b = bosses(g)[0]
+    assert.equal(b.boss, id)
+    b.hp = b.maxHp = 1e9; g.shots = []
+    let warned = -1, seen = 0
+    run(g, 12, q => {
+      if (q.events.some(e => e.type === 'windup')) warned = q.time
+      q.events.length = 0
+      const fresh = q.shots.filter(s => s.from === 'zombi' && s.kind === (id === 'turista' ? 'mapa' : 'banderin'))
+      if (fresh.length && !seen) { seen = q.time - warned; assert.ok(warned >= 0, `${id} fired without a warning`) }
+    })
+    assert.ok(seen >= BURST_WARN - 0.05, `${id} warned ${seen} s before`)
+  }
+})
+
+test('the taichi stops and points before stepping, and steps where he pointed', () => {
+  const g = createGame('pekin', 5); immortal(g)
+  let t: Game['enemies'][number] | undefined
+  while (!t && g.time < 200) { run(g, 1); t = g.enemies.find(e => e.kind === 'taichi') }
+  assert.ok(t)
+  g.weapons = []; t.hp = 1e9; t.x = g.mike.x + 160; t.y = g.mike.y; t.state = 'go'; t.cd = 0
+  step(g)
+  assert.equal(t.state, 'aim')
+  const from = g.time, target = [t.aimX, t.aimY]
+  while (t.state === 'aim' && g.phase === 'playing') step(g)
+  assert.ok(g.time - from >= TAICHI_WARN - 0.05)
+  assert.deepEqual([t.aimX, t.aimY], target)
+})
+
+test('the cards favour what Mike already carries', () => {
+  let owned = 0
+  const rounds = 400
+  for (let i = 0; i < rounds; i++) {
+    const g = createGame('madrid', i + 1)
+    g.mike.xp = g.mike.xpNext; step(g)
+    assert.equal(new Set(g.choices).size, 3)
+    if (g.choices.includes(g.weapons[0].id)) owned++
+  }
+  // Three plain cards out of the whole deck would show it about one time in four.
+  assert.ok(owned / rounds > 0.33 && owned / rounds < 0.65, `${owned / rounds}`)
 })

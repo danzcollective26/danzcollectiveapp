@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { MAP, type Obstacle } from './cities.ts'
-import { orbiters, seeded, WAVE_SPEED, type Enemy, type Game, type GameEvent } from './engine.ts'
+import { orbiters, seeded, WAVE_SPEED, BURST_WARN, TAICHI_DASH, TAICHI_WARN, type Enemy, type Game, type GameEvent } from './engine.ts'
 import { Batch, CARD, DISC, ghostMaterials, GLOW, ink, modelMaterials, PUFF, RING, SHADE, Sprites, STAR, type Shared } from './batch3d.ts'
 import { buildGround, groundAt, type Ground } from './ground3d.ts'
 import { boneTexture, MAX_BONES, type Clip, type Model } from './models3d.ts'
@@ -300,6 +300,17 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     shots(g, now)
     // Boss attacks: one red language for all of them, filling up as they charge.
     for (const w of g.warnings) { const h = groundAt(w.x, w.y) + 2, k = Math.min(1, w.t / w.total); danger.add(DISC, w.x, h, w.y, w.r, w.r, RED, .16); danger.add(DISC, w.x, h + .2, w.y, w.r * k, w.r * k, RED, .36); danger.add(RING, w.x, h + .4, w.y, w.r, w.r, RED, .95) }
+    for (const e of g.enemies) {
+      const h = groundAt(e.x, e.y) + 2.2
+      // A burst about to leave: a red ring closes on the boss; the guide's fan also shows where it goes.
+      if (e.wind) {
+        const k = 1 - e.wind / BURST_WARN, r = e.r + 14 + 70 * (1 - k); danger.add(DISC, e.x, h, e.y, e.r + 14 + 70, e.r + 14 + 70, RED, .1 + .2 * k); danger.add(RING, e.x, h + .2, e.y, r, r, RED, 1)
+        if (e.boss === 'banderin') for (let i = -2; i <= 2; i++) { const a = Math.atan2(e.aimY! - e.y, e.aimX! - e.x) + i * .2, len = 60 + 170 * k; danger.add(CARD, e.x + Math.cos(a) * (e.r + len / 2), h + .3, e.y + Math.sin(a) * (e.r + len / 2), len / 2, 5, RED, .6, .6, a) }
+      } else if (e.kind === 'taichi' && e.state === 'aim') {
+        const a = Math.atan2(e.aimY! - e.y, e.aimX! - e.x), k = Math.max(0, Math.min(1, 1 - e.timer / TAICHI_WARN)), run = e.speed * 7 * TAICHI_DASH + e.r
+        for (const [len, alpha] of [[run, .22], [run * k, .4]]) danger.add(CARD, e.x + Math.cos(a) * len / 2, h, e.y + Math.sin(a) * len / 2, len / 2, e.r + 4, RED, alpha, alpha, a)
+      }
+    }
     for (const e of g.enemies) if (e.boss === 'tapon' && e.state === 'aim' && e.aimX !== undefined) { const a = Math.atan2(e.aimY! - e.y, e.aimX - e.x), k = Math.max(0, Math.min(1, 1 - e.timer / (e.raged ? .6 : .85))); const wide = e.r + 18, dx = Math.cos(a), dy = Math.sin(a), run = 560 * .85 + 18 // as wide and as long as the hit itself
       for (const [len, alpha] of [[run, .2], [run * k, .36]]) danger.add(CARD, e.x + dx * len / 2, 2.4, e.y + dy * len / 2, len / 2, wide, RED, alpha, alpha, a)
       for (const side of [-1, 1]) danger.add(CARD, e.x + dx * run / 2 - dy * side * wide, 2.6, e.y + dy * run / 2 + dx * side * wide, run / 2, 2.6, C('#fff1c8'), .8, .8, a) }

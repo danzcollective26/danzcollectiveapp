@@ -61,9 +61,13 @@ const TIERS = { comun: 'COMÚN', rara: 'RARA', epica: 'ÉPICA', especial: 'ESPEC
 function tierOf(level: number, fused: boolean): keyof typeof TIERS { return fused ? 'especial' : level >= 3 ? 'epica' : level >= 1 ? 'rara' : 'comun' }
 /** Shows which extra a weapon still needs for its special version. */
 function fusionHint(g: Game | null, id: UpgradeId) {
-  if (!g || !(id in WEAPONS)) return null
+  if (!g) return null
+  if (!(id in WEAPONS)) {
+    const weapon = levelOf(g, id) ? undefined : g.weapons.find(w => FUSIONS[w.id].with === id)
+    return weapon ? `Es lo que le falta a ${WEAPONS[weapon.id].name} para ser ${FUSIONS[weapon.id].name}.` : null
+  }
   const fusion = FUSIONS[id as keyof typeof WEAPONS]
-  return levelOf(g, fusion.with) ? null : `Al máximo y con ${PASSIVES[fusion.with].name}: ${fusion.name}.`
+  return levelOf(g, fusion.with) ? `Ya tienes ${PASSIVES[fusion.with].name}: al máximo será ${fusion.name}.` : `Al máximo y con ${PASSIVES[fusion.with].name}: ${fusion.name}.`
 }
 function MikeFund({ fund, onBuy }: { fund: Fund; onBuy: (id: PerkId) => void }) {
   return <section className="mike-fund" aria-label="El fondo de Mike">

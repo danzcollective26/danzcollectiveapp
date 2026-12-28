@@ -109,6 +109,7 @@ export function createMikeAudio(): MikeAudio {
         case 'level': [0, 4, 7, 12].forEach((s, i) => tone(523 * 2 ** (s / 12), 523 * 2 ** (s / 12), 0.16, 0.2, 'square', i * 0.07)); break
         case 'ready': tone(784, 784, 0.12, 0.2, 'square'); tone(1175, 1175, 0.22, 0.2, 'square', 0.11); break
         case 'drop': tone(180, 60, 0.5, 0.7, 'sine'); burst(0.04, 0.6, 2400); burst(0.45, 0.45, 700, 0, master, 'lowpass'); tone(1200, 200, 0.4, 0.12, 'sawtooth'); fall(); break
+        case 'windup': if (gate('windup', 0.25)) { tone(330, 740, 0.5, 0.14, 'sawtooth'); burst(0.4, 0.1, 3000) } break
         case 'rage': [0, 0.12, 0.24].forEach((at, i) => tone(300 + i * 90, 240 + i * 90, 0.14, 0.24, 'sawtooth', at)); break
         case 'bossdown': tone(420, 45, 0.9, 0.5, 'sawtooth'); burst(0.6, 0.5, 900); [0, 7, 12, 19].forEach((s, i) => tone(523 * 2 ** (s / 12), 523 * 2 ** (s / 12), 0.3, 0.16, 'square', 0.35 + i * 0.09)); break
         case 'boom': if (gate('boom', 0.1)) { burst(0.3, 0.45, 500, 0, master, 'lowpass'); tone(110, 40, 0.25, 0.4) } break

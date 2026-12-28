@@ -1,5 +1,5 @@
 import { barrioName, inPark, MAP, PARKS, ROADS, ROAD_HALF, WALK, type Obstacle } from './cities.ts'
-import { orbiters, seeded, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
+import { BURST_WARN, orbiters, seeded, TAICHI_DASH, TAICHI_WARN, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
 import type { Stage3D } from './stage3d.ts'
 import { PROPS, PROPS_PX_PER_UNIT, PROPS_URL } from './props3d.ts'
 import { carXY, makeStreet, stepStreet, type Car, type Pigeon, type Street } from './street.ts'
@@ -474,6 +474,21 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       ctx.fillStyle = 'rgba(255,59,48,.35)'; ellipse(w.x, w.y, w.r * k, w.r * k * FORE); ctx.fill()
       ctx.strokeStyle = '#FF3B30'; ctx.lineWidth = 3; ellipse(w.x, w.y, w.r, w.r * FORE); ctx.stroke()
       light(w.x, w.y, w.r * 1.3, '#ff4a3d', 0.25)
+    }
+
+    for (const e of g.enemies) if (inView(e.x, e.y, 200)) {
+      // Bursts and steps that are about to happen, in the same red.
+      if (e.wind) {
+        const k = 1 - e.wind / BURST_WARN, r = e.r + 14 + 70 * (1 - k)
+        ctx.fillStyle = `rgba(255,59,48,${(0.1 + 0.2 * k).toFixed(2)})`; ellipse(e.x, e.y, e.r + 84, (e.r + 84) * FORE); ctx.fill()
+        ctx.strokeStyle = '#FF3B30'; ctx.lineWidth = 3; ellipse(e.x, e.y, r, r * FORE); ctx.stroke()
+        if (e.boss === 'banderin') { ctx.lineWidth = 7; ctx.globalAlpha = 0.6; for (let i = -2; i <= 2; i++) { const a = Math.atan2((e.aimY ?? 0) - e.y, (e.aimX ?? 0) - e.x) + i * 0.2, to = e.r + 60 + 170 * k; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * e.r, e.y + Math.sin(a) * e.r); ctx.lineTo(e.x + Math.cos(a) * to, e.y + Math.sin(a) * to); ctx.stroke() } ctx.globalAlpha = 1 }
+      } else if (e.kind === 'taichi' && e.state === 'aim') {
+        const a = Math.atan2((e.aimY ?? 0) - e.y, (e.aimX ?? 0) - e.x), k = clamp(1 - e.timer / TAICHI_WARN, 0, 1), run = e.speed * 7 * TAICHI_DASH + e.r
+        ctx.strokeStyle = '#FF3B30'; ctx.lineWidth = (e.r + 4) * 2
+        for (const [len, alpha] of [[run, 0.18], [run * k, 0.35]]) { ctx.globalAlpha = alpha; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(a) * len, e.y + Math.sin(a) * len); ctx.stroke() }
+        ctx.globalAlpha = 1
+      }
     }
 
     // Pickups bob and shine.

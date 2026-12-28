@@ -46,7 +46,7 @@ export type Mike = { x: number; y: number; r: number; hp: number; maxHp: number;
 export type Enemy = {
   id: number; kind: EnemyKind | 'boss'; boss?: BossId; x: number; y: number; vx: number; vy: number; r: number
   hp: number; maxHp: number; speed: number; dmg: number; age: number; cd: number; state: string; timer: number
-  leader?: number; lost?: number; aimX?: number; aimY?: number; raged?: boolean; hits: Record<string, number>; value: number; segment?: number; flash: number
+  leader?: number; lost?: number; wind?: number; aimX?: number; aimY?: number; raged?: boolean; hits: Record<string, number>; value: number; segment?: number; flash: number
 }
 export type Shot = { id: number; from: 'mike' | 'zombi'; kind: string; x: number; y: number; vx: number; vy: number; r: number; dmg: number; life: number; pierce: number; bounces: number; hit: number[]; tx?: number; ty?: number; t?: number; total?: number; radius?: number }
 export type Pickup = { id: number; kind: 'billete' | 'agua' | 'caja'; x: number; y: number; value: number }
@@ -55,7 +55,7 @@ export type Warning = { x: number; y: number; r: number; t: number; total: numbe
 /** The DROP on its way out from where Mike fired it: everything it reaches is swept once. */
 export type Wave = { x: number; y: number; t: number; rx: number; ry: number; bosses: number[] }
 /** `mike` marks the lines he says himself. */
-export type GameEvent = { mike?: boolean; type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'rage' | 'bossdown' | 'situation' | 'legend' | 'level' | 'ready' | 'drop' | 'boom' | 'pickup' | 'chest' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number; items?: UpgradeId[] }
+export type GameEvent = { mike?: boolean; type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'rage' | 'bossdown' | 'situation' | 'legend' | 'level' | 'ready' | 'windup' | 'drop' | 'boom' | 'pickup' | 'chest' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number; items?: UpgradeId[] }
 
 export type Game = {
   city: City; rnd: () => number; time: number; phase: 'playing' | 'levelup' | 'won' | 'lost'
@@ -459,9 +459,10 @@ function updateEnemy(g: Game, e: Enemy, dt: number, byId: Map<number, Enemy>) {
       break
     }
     case 'taichi': {
-      // Slow, slow… and a sudden step.
+      // Slow, slow… he stops, points where he is going, and a sudden step.
       if (e.state === 'dash') { if (e.timer <= 0) { e.state = 'go'; e.cd = 2 + g.rnd() * 1.5 } }
-      else { seek(e, m.x, m.y, e.speed * 0.7); if (e.cd <= 0 && dist < 300) { seek(e, m.x, m.y, e.speed * 7); e.state = 'dash'; e.timer = 0.35; quip(g, e, 0.3) } }
+      else if (e.state === 'aim') { e.vx = e.vy = 0; if (e.timer <= 0) { seek(e, e.aimX ?? m.x, e.aimY ?? m.y, e.speed * 7); e.state = 'dash'; e.timer = TAICHI_DASH } }
+      else { seek(e, m.x, m.y, e.speed * 0.7); if (e.cd <= 0 && dist < 300) { e.state = 'aim'; e.timer = TAICHI_WARN; e.aimX = m.x; e.aimY = m.y; e.vx = e.vy = 0; quip(g, e, 0.3) } }
       break
     }
     case 'boss': updateBoss(g, e, dist, byId); break
@@ -480,6 +481,19 @@ function updateEnemy(g: Game, e: Enemy, dt: number, byId: Map<number, Enemy>) {
   }
 }
 
+/** The taichi step: how long he points before it, and how long it lasts. */
+export const TAICHI_WARN = 0.45, TAICHI_DASH = 0.35
+/** Every boss burst is announced this long before it leaves. */
+export const BURST_WARN = 0.6
+function windUp(g: Game, e: Enemy) { e.wind = BURST_WARN; e.aimX = g.mike.x; e.aimY = g.mike.y; g.events.push({ type: 'windup', x: e.x, y: e.y, r: e.r }) }
+function burst(g: Game, e: Enemy, angry: boolean) {
+  if (e.boss === 'turista') ring(g, e, angry ? 12 : 8, 230, 'mapa', 9, e.age)
+  else if (e.boss === 'tapon') ring(g, e, angry ? 20 : 14, 210, 'claxon', 10, e.age)
+  else if (e.boss === 'dragon') ring(g, e, angry ? 24 : 18, 220, 'chispa', 11, e.age)
+  // The fan goes where Mike was when the guide raised the flag.
+  else for (let a = Math.atan2((e.aimY ?? 0) - e.y, (e.aimX ?? 0) - e.x), i = -2; i <= 2; i++) zombiShot(g, 'banderin', e.x, e.y, a + i * 0.2, 280, 10)
+}
+
 function updateBoss(g: Game, e: Enemy, dist: number, byId: Map<number, Enemy>) {
   const m = g.mike, angry = e.hp < e.maxHp / 2
   // MM43: crossing half health is announced, so the second phase reads as a change, not as a random speed-up.
@@ -496,13 +510,14 @@ function updateBoss(g: Game, e: Enemy, dist: number, byId: Map<number, Enemy>) {
   if (e.boss !== 'dragon') {
     e.lost = dist > Math.max(460, Math.hypot(g.view.w, g.view.h) / 2) ? (e.lost ?? 0) + STEP : 0
     if (e.lost > 3 && e.state !== 'charge') {
-      const p = edgePoint(g, 20, e.r); e.x = p.x; e.y = p.y; e.lost = 0; e.state = 'chase'; e.cd = Math.max(e.cd, 1)
+      const p = edgePoint(g, 20, e.r); e.x = p.x; e.y = p.y; e.lost = 0; e.wind = 0; e.state = 'chase'; e.cd = Math.max(e.cd, 1)
       g.events.push({ type: 'situation', x: e.x, y: e.y, text: `¡VUELVE ${BOSS_INFO[e.boss ?? 'tapon'].name}!`, color: '#ff4a3d' }, { type: 'boom', x: e.x, y: e.y, color: '#fff1c8', r: e.r * 1.6 })
     }
   }
+  if (e.wind) { e.wind = Math.max(0, e.wind - STEP); if (!e.wind) burst(g, e, angry) }
   if (e.boss === 'turista') {
     seek(e, m.x, m.y, 64)
-    if (e.cd <= 0) { e.cd = angry ? 2.6 : 3.6; ring(g, e, angry ? 12 : 8, 230, 'mapa', 9, e.age); quip(g, e) }
+    if (e.cd <= 0) { e.cd = angry ? 2.6 : 3.6; windUp(g, e); quip(g, e) }
     if (e.timer <= 0) { e.timer = 6; for (let i = 0; i < 4; i++) addEnemy(g, 'pesado', e.x + (i - 1.5) * 30, e.y + 40) }
   } else if (e.boss === 'tapon') {
     if (e.state === 'chase') {
@@ -514,13 +529,13 @@ function updateBoss(g: Game, e: Enemy, dist: number, byId: Map<number, Enemy>) {
     } else if (e.state === 'charge') {
       if (e.timer <= 0) {
         e.state = 'chase'; e.cd = angry ? 1.6 : 2.4
-        ring(g, e, angry ? 20 : 14, 210, 'claxon', 10, e.age)
+        windUp(g, e)
         if (angry) for (let i = 0; i < 3; i++) spawnOne(g, 'patinete')
       }
     }
   } else if (e.boss === 'banderin') {
     if (dist < 220) seek(e, e.x * 2 - m.x, e.y * 2 - m.y, 90); else seek(e, m.x, m.y, 80)
-    if (e.cd <= 0) { e.cd = angry ? 1.6 : 2.2; const a = Math.atan2(m.y - e.y, m.x - e.x); for (let i = -2; i <= 2; i++) zombiShot(g, 'banderin', e.x, e.y, a + i * 0.2, 280, 10); quip(g, e, 0.5) }
+    if (e.cd <= 0) { e.cd = angry ? 1.6 : 2.2; windUp(g, e); quip(g, e, 0.5) }
     if (e.timer <= 0) { e.timer = angry ? 4 : 5.5; const lead = excursion(g, angry ? 8 : 6); lead.x = e.x + 40; lead.y = e.y }
   } else if (e.boss === 'dragon') {
     // The head weaves towards Mike; the body follows its path and hurts on contact.
@@ -535,7 +550,7 @@ function updateBoss(g: Game, e: Enemy, dist: number, byId: Map<number, Enemy>) {
       for (let i = 0; i < n; i++) { const r = 40 + g.rnd() * 150, b = g.rnd() * Math.PI * 2; g.warnings.push({ x: m.x + Math.cos(b) * r * (i ? 1 : 0), y: m.y + Math.sin(b) * r * (i ? 1 : 0), r: 46, t: 0, total: 1.1, dmg: 16 }) }
       quip(g, e)
     }
-    if (e.timer <= 0) { e.timer = angry ? 3.8 : 5; ring(g, e, angry ? 24 : 18, 220, 'chispa', 11, e.age) }
+    if (e.timer <= 0) { e.timer = angry ? 3.8 : 5; windUp(g, e) }
   }
 }
 
@@ -688,6 +703,8 @@ export function upgradeOptions(g: Game): UpgradeId[] {
   return all
 }
 
+/** Odds of each card against a plain one. */
+export const CARD_ODDS = { owned: 2, fuses: 1.7 }
 function openLevelUp(g: Game) {
   const pool = upgradeOptions(g)
   if (!pool.length) { g.pendingLevels = 0; g.mike.hp = Math.min(g.mike.maxHp, g.mike.hp + 20); return }
@@ -696,7 +713,13 @@ function openLevelUp(g: Game) {
   // A special version is always on the table as soon as it is ready.
   const ready = pool.findIndex(id => fusionReady(g, id))
   if (ready >= 0) picks.push(pool.splice(ready, 1)[0])
-  while (picks.length < 3 && pool.length) { const i = Math.floor(g.rnd() * pool.length); picks.push(pool.splice(i, 1)[0]) }
+  // What Mike already carries comes up more often, and so does the upgrade that fuses it: a run builds a plan.
+  const weigh = (id: UpgradeId) => g.weapons.some(w => w.id === id) ? CARD_ODDS.owned : g.weapons.some(w => FUSIONS[w.id].with === id) && !passive(g, id as PassiveId) ? CARD_ODDS.fuses : 1
+  while (picks.length < 3 && pool.length) {
+    let at = g.rnd() * pool.reduce((n, id) => n + weigh(id), 0)
+    const i = pool.findIndex(id => (at -= weigh(id)) < 0)
+    picks.push(pool.splice(i < 0 ? pool.length - 1 : i, 1)[0])
+  }
   g.choices = picks; g.phase = 'levelup'
   g.events.push({ type: 'level', x: g.mike.x, y: g.mike.y, text: `NIVEL ${g.mike.level}` })
   mikeSays(g, MIKE_LINES.level, 0.6)
