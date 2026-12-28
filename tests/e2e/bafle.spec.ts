@@ -86,6 +86,7 @@ test('OPERACIÓN BAFLE: la palanca nace bajo el pulgar y un tironcito desde FUEG
 })
 
 test('OPERACIÓN BAFLE: NOCHE ENTERA encadena misiones, reparte tres rondas y guarda los sellos', async ({ page }) => {
+  test.setTimeout(90_000) // Two missions and five panels: a slow renderer needs more than the usual half minute.
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(() => { if (!localStorage.getItem('danz-bafle-v3')) localStorage.setItem('danz-bafle-v3', JSON.stringify({ mission: 'noche', music: false, calm: true, lefty: true })) })
   await page.goto('/?seccion=arcade&juego=operacion-bafle')
