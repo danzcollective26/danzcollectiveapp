@@ -374,6 +374,19 @@ Petición: «Sigamos». Se siguió con las propuestas del 24/12 en su orden; que
 - Si el móvil no llega se bajan resolución, sombras, reflejos y estelas, en ese orden.
 - Pruebas: build, `npm test` 526/526, Playwright clash 18/18 y PWA 16/16. Sin teléfono físico: la fluidez real sigue por comprobar.
 
+### Bloque 1 tras la revisión de expertos, 28/12 (que pegue y no falle)
+
+El propietario eligió hacer los cuatro bloques de la revisión en orden, con un enlace al acabar cada uno. Sin publicar.
+
+- **Fallos corregidos**: en los golpes y agarres a la vez el jugador 1 tenía ventaja; no salía RONDA 1; un proyectil se quedaba quieto al acabar la ronda; salir durante el K.O. perdía la victoria; el reto cambiaba a medianoche sin avisar; al girar el móvil al empezar saltaba la pausa.
+- **Golpes**: el DROP congela la imagen al salir y guarda la mitad del daño para el último golpe (mismo total); la pausa del impacto depende del golpe; K.O. con más pausa y cartel retrasado; un solo rótulo por luchador; AL BEAT! es una chispa dorada y el texto sale cada tres seguidos.
+- **Sonido**: sintetizado en tres capas, con música y golpes por separado. En la misma pelea de 24 s pasa de −29,2 a −23,1 LUFS, y lo que oye un altavoz de móvil (300 Hz a 4 kHz) del 5 al 19 % de la energía. Las muestras de Kenney no se han podido descargar desde este entorno y no se usan.
+- **Mandos**: 3 fotogramas de margen entre botón y dirección, botones sin huecos, salto en diagonal solo a partir de 35 grados, joystick que se centra donde apoyas. AJUSTES en la pausa: mando, tamaño, transparencia, lado, vibración y sonido. Cuenta atrás de 3 al volver. Sin vibración en iPhone (el navegador no la permite).
+- **Imagen**: ritmo atado al refresco de la pantalla e interpolación fuera de 60 Hz; el pie apoyado resbala 2,4 px por fotograma en vez de 7,5; fondo más apagado; público más ligero (de 268.000 a 194.000 triángulos en una pelea en LA NOCHE); calidad que se recuerda por dispositivo. `&medir=1` en la dirección enseña FPS y carga.
+- **Online**: `RULES` sube a 2 en `room.ts`, para que no peleen dos versiones distintas.
+- **Pruebas nuevas**: `tests/clash-fuzz.test.ts` (fast-check, solo desarrollo): combates al azar, cambiar de lado da el mismo resultado.
+- **Límite**: sin probar en un teléfono físico.
+
 ## ¿Y LAS LLAVES? (nombre interno BUTANO) — plataformas de escaleras y saltos, 24/12
 
 Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de protagonista, personaje nuevo dibujado a partir de las fotos del propietario. Desde el 25/12 el arte es de píxel propio, estilo recreativa de los 80. Código en `src/arcade/butano/`, abierta desde la biblioteca, `/test` y `?seccion=arcade&juego=witzmi`. El 25/12 el propietario elige el nombre «¿Y LAS LLAVES?»; también aprueba la portada nueva (`portada-y-las-llaves-v1.webp`). Detalle, pruebas y pendientes en el registro (BU01).
@@ -445,3 +458,12 @@ Idle Studio rehecho desde cero en `src/arcade/edificio/`: un edificio 3D que cre
 ## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12
 
 Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, puestos y personas que se mejoran; parado no se gana nada. Se abre desde `/test` y `?seccion=arcade&juego=idle-local`. Mecánica aprobada por el propietario el 27/12; ese día se le dio estética propia (cartel a tres tintas) y mucho más contenido: 12 salas, sucesos, encargos, discos, decoración, premios y gira. Después aprobó cinco mejoras, ya hechas: un gesto por sala, equipo con habilidades, noches especiales, ropa y pintura a tu gusto, y seis ciudades con regla propia. El propietario decidió el 27/12 que EL LOCAL sustituye al Idle Studio de píxel en la biblioteca; el antiguo sigue en `?seccion=arcade&juego=idle-studio` con sus partidas. Falta su orden de publicar. La sala común estilo Habbo va aparte. Detalle en `docs/DANZ_IDLE_STUDIO.md`.
+
+## Online y clasificaciones (OC), 28/12/2026
+
+- Una sola clasificación para todos los juegos (`src/arcade/ranking/`, tablas `danz_private.arcade_*`): alias elegido, semana desde el lunes y siempre, sin DANZPOINTS. Los juegos con competición propia (Jack Clásico y Laberinto, Collecta, Rey del Caño y SEIS con premio) conservan la suya.
+- Fuera a propósito: MIKE&MONEY, porque sus mejoras permanentes harían injusta la tabla, y EL LOCAL, porque no tiene partida que comparar.
+- TEKNO K.O. online (`src/arcade/clash/rollback.ts` y `room.ts`): los dos móviles calculan el mismo combate y solo se mandan los botones, por el canal en directo que ya usaba LETRA PEQUEÑA.
+- SEIS online: el servidor reparte y valida cada jugada; hace falta cuenta.
+- Cola de entrada (`src/arcade/turno.ts`, `danz_live_turn`): el plan gratuito da 100 mensajes por segundo; se reparten como mucho 96. Quien juega conserva el sitio aunque lleguen otros; un móvil que desaparece lo suelta a los 50 segundos. Migración aplicada el 28/12.
+- Salas en Cloudflare (`cloudflare/salas`, `src/arcade/directo.ts`): TEKNO K.O., Merendola, Letra pequeña y Rey del Caño. El hotel, SEIS y las cuentas siguen en Supabase. Plan gratuito: 100.000 peticiones al día (20 mensajes entrantes = 1) y 13.000 GB-s (unas 28 horas de sala). El portero abre hasta 20 salas a la vez y deja de abrir al 70 % del día, para que las que están en marcha acaben; las siguientes van por Supabase con cola. `GET /estado` dice el gasto. Prueba en local: `wrangler dev` en esa carpeta y `DANZ_DIRECTO_URL=ws://127.0.0.1:8799 npx playwright test --grep "two phones"`.

@@ -1,4 +1,6 @@
 import { useBackStep } from '../backStep'
+import { inRanking } from '../menuSurface'
+import { ScoreRank } from '../ranking/Ranking'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { readGroovePreferences } from '../groovePreferences'
@@ -133,6 +135,7 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
   const drop = () => { if (!live.current.paused) dropTheBass(game.current) }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (inRanking(e)) return
       const n = Number(e.key)
       if (n >= 1 && n <= 8) equip(WEAPON_IDS[n - 1])
       else if (e.key === 'Escape' || e.key.toLowerCase() === 'p') { e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat || result) return; if (live.current.paused) resume(); else pause() }
@@ -189,6 +192,7 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
       <p>{g.startRoom ? 'El récord solo cuenta desde la sala 1' : result.after.best > result.before.best ? '¡RÉCORD NUEVO!' : `Récord: ${result.after.best.toLocaleString('es-ES')}`}</p>
       <ol className="noche-medals" aria-label="Medallas por sala">{ROOMS.map((r, i) => <li key={r.name} data-medal={g.medals[i]} aria-label={`${r.name}: ${MEDAL_NAMES[g.medals[i]]}`}>{i + 1}</li>)}</ol>
       <dl><div><dt>Rotos</dt><dd>{g.stats.broken}</dd></div><div><dt>Racha</dt><dd>{g.stats.bestCombo}</dd></div><div><dt>Puntería</dt><dd>{g.stats.shots ? Math.round(g.stats.hits / g.stats.shots * 100) : 0}%</dd></div></dl>
+      {!g.startRoom && <ScoreRank board="destruccion" score={g.score}/>}
       {favourite && <p>Tu arma: {WEAPONS[favourite[0]].name}</p>}
       <button autoFocus type="button" className="noche-main" onClick={() => restart(won ? 0 : g.room)}>{won ? 'OTRA NOCHE' : g.room ? `REINTENTAR LA SALA ${g.room + 1}` : 'OTRA VEZ'}</button>
       <div className="noche-pair">{!won && g.room > 0 && <button type="button" onClick={() => restart(0)}>DESDE LA PUERTA</button>}<button type="button" onClick={onExit}>SALIR AL MENÚ</button></div>

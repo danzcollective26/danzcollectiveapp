@@ -67,13 +67,13 @@ Reglas:
 | Dardos «La diana del garito» | Propuesta DU01, 08/12 | Cuarto en el orden de duelos |
 | Más poses dibujadas por luchador en TEKNO K.O. (golpe recibido, caída, victoria) | 08/12 | Seis por luchador ya en uso (PR 147); el resto se consigue deformando el dibujo |
 | Cuarto botón BARRIDO en TEKNO K.O. | PR 147 | Apartado el 24/12: tres botones caben mejor en el móvil y abajo + GOLPE ya barre |
-| Modo ARCADE de TEKNO K.O.: 11 rivales seguidos con jefe final | 24/12 | Hecho en la PR 172, sin mergear |
-| TEKNO K.O.: luchadores modelados en 3D en lugar de dibujados | 24/12 | Hecho el 25/12 en la PR 172, sin mergear |
-| TEKNO K.O.: final propio por luchador al completar el ARCADE | 24/12 | Hecho el 25/12 en la PR 172, sin mergear |
-| TEKNO K.O.: reto del día (rival y regla iguales para todos) | 24/12 | Hecho el 25/12 en la PR 172, sin mergear |
+| Modo ARCADE de TEKNO K.O.: 11 rivales seguidos con jefe final | 24/12 | Hecho en la PR 172, publicado |
+| TEKNO K.O.: luchadores modelados en 3D en lugar de dibujados | 24/12 | Hecho el 25/12 en la PR 172, publicado |
+| TEKNO K.O.: final propio por luchador al completar el ARCADE | 24/12 | Hecho el 25/12 en la PR 172, publicado |
+| TEKNO K.O.: reto del día (rival y regla iguales para todos) | 24/12 | Hecho el 25/12 en la PR 172, publicado |
 | TEKNO K.O.: repetición del K.O. para compartir en vídeo | 24/12 | Propuesta; el motor determinista permite volver a jugarlo |
 | TEKNO K.O.: voces grabadas por cada persona del estudio | 24/12 | Propuesta; hace falta que cada uno grabe |
-| TEKNO K.O.: duelo a distancia | 24/12 | Propuesta; el motor lo admite, falta servidor y probar latencia |
+| TEKNO K.O.: duelo a distancia | 24/12 | Hecho en la PR 194, publicado el 28/12 |
 | QR artísticos | Decisión del propietario | Aplazados hasta que se pidan (ver AGENTS.md) |
 | DANZ Idle Studio | Concepto previo | Independiente; sin prioridad actual |
 
@@ -129,3 +129,10 @@ Copiar este bloque:
 - **Por qué se apartó:** el juego no comprobaba si lo cumplías, y convivía con seis retos diarios reales que estaban escondidos dentro de cada juego.
 - **Dónde está:** `YEPPO_DARES` en `src/arcade/ArcadeChooser.tsx`, commit `5d97150`.
 - **Posible reutilización:** las frases como misiones que el juego sí compruebe.
+
+### Más online y clasificaciones
+
+- **Estado:** ideas de Claude del 28/12/2026, sin decidir.
+- Clasificación de MIKE&MONEY con una partida igual para todos, sin mejoras permanentes.
+- Collecta Arena entre móviles con el mismo sistema de TEKNO K.O.
+- Marcas comprobadas por el servidor repitiendo la partida, como en Jack Clásico, si algún día dan DANZPOINTS.

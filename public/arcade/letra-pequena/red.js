@@ -37,7 +37,7 @@ globalThis.Red = (() => {
     } return dec(q, r.L[i], d);
   }
   return {
-    presta(r) { room = r; }, enlace: '', limpia, gente, id: '', cod, dec, auto, get R() { return R; }, get host() { return gente()[0]?.id === Red.id; }, codigo: '', al(c, e) { alCambiar = c; alEmpezar = e; mezcla(); },
+    presta(r) { room = r; }, turno: null, deja: null, cola: () => +(sala?.peers().find(p => p.presence?.q)?.presence.q || 0), enlace: '', limpia, gente, id: '', cod, dec, auto, get R() { return R; }, get host() { return gente()[0]?.id === Red.id; }, codigo: '', al(c, e) { alCambiar = c; alEmpezar = e; mezcla(); },
     async abre() { room ??= await Promise.race([Promise.resolve(globalThis.claude?.use?.('room') ?? null).catch(() => null), new Promise(r => setTimeout(r, 15000, null))]); return !!room; },
     async entra(codigo, yo, h) { sala = await room.join('lp-' + codigo.toLowerCase()); Red.codigo = codigo; visto = {}; await sala.presence({ ...yo, id: Red.id, h: h ? 1 : null }); off = sala.onPeers(mezcla, () => alCambiar?.('fin')); },
     soy(p) { sala?.presence(p).catch(() => {}); },
@@ -45,6 +45,7 @@ globalThis.Red = (() => {
     decide(quien, q, d, local) { return resuelve(R.k++, quien, q, d, local); },
     async vigila(ojos, local) { const b = R.k; R.k += ojos.length; const v = await Promise.all(ojos.map((o, j) => resuelve(b + j, o, 'vigila', {}, local))); const j = v.indexOf(true); return j < 0 ? -1 : ojos[j]; },
     atrasado: () => !!R && R.L.length > R.k + 8,
-    acaba() { if (R) sala?.presence({ f: R.g.t }).catch(() => {}); R = null; }, sal() { R = null; ult = 0; alCambiar = alEmpezar = null; off?.(); sala?.leave().catch(() => {}); sala = null; }
+    suelta() { Red.deja?.(); Red.deja = null; if (sala) sala.presence({ q: null }).catch(() => {}); },
+    acaba() { Red.suelta(); if (R) sala?.presence({ f: R.g.t }).catch(() => {}); R = null; }, sal() { Red.deja?.(); Red.deja = null; R = null; ult = 0; alCambiar = alEmpezar = null; off?.(); sala?.leave().catch(() => {}); sala = null; }
   };
 })();

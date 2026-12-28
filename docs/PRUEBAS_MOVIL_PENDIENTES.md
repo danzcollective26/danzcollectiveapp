@@ -146,6 +146,16 @@ Abrir `/test` → DANZ CLASH. Personajes provisionales (siluetas con iniciales).
 - [ ] La base techno acompaña y no cansa; SONIDO la apaga.
 - [ ] Dos personas en el mismo móvil: flechas y joystick por separado.
 
+Bloque 1 (28/12, vista previa del PR):
+
+- [ ] El sonido se oye fuerte y claro por el altavoz del móvil, sin petar con volumen alto.
+- [ ] La vibración acompaña (Android) y se apaga en AJUSTES.
+- [ ] Deslizar el pulgar entre GOLPE y ESPECIAL no deja golpes sin salir.
+- [ ] AJUSTES en la pausa: cambiar tamaño, lado y transparencia se nota al volver, con cuenta atrás de 3.
+- [ ] Girar el móvil al empezar no abre la pausa.
+- [ ] Con `&medir=1` al final de la dirección, los FPS se quedan cerca de 60 en LA NOCHE.
+- [ ] ONLINE entre dos móviles con la misma versión: la pelea va igual en los dos.
+
 ## Build de integración 07–10/12 — DANZ PINBALL (mesa 1) y TEKNO K.O.
 
 **Enlace:** https://danzcollectiveapp-git-integration-64ce07-danzcollectiveapp-5608.vercel.app/test

@@ -60,7 +60,7 @@ test('the library opens TEKNO K.O. and local duel shows one control set per play
   await page.goto('/?seccion=arcade')
   await page.locator('.arcade-choice').filter({ hasText: 'TEKNO K.O.' }).click()
   const menu = page.getByRole('region', { name: 'TEKNO K.O.' })
-  await menu.getByRole('button', { name: 'DUELO LOCAL' }).click()
+  await menu.getByRole('button', { name: 'CON UN AMIGO' }).click(); await menu.getByRole('button', { name: 'LOS DOS EN ESTE MÓVIL' }).click()
   await expect(menu.getByText('CONTROL P2')).toBeVisible()
   await menu.locator('fieldset').filter({ hasText: 'CONTROL P2' }).getByRole('button', { name: 'JOYSTICK' }).click()
   await menu.getByRole('button', { name: /JUGAR AHORA/ }).click()

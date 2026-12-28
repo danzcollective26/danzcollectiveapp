@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { useOptionalAuth } from '../../auth/AuthProvider'
 import { useBackStep } from '../backStep'
+import { forgetInvite, invitedRoom, shareInvite, type InviteResult } from '../invite'
 import { listHeads } from '../kart/head/store'
-import { liveRooms, type OpenLiveRoom } from './liveRoom'
+import { directo } from '../directo'
+import { turnCode, turnText } from '../turno'
+import type { OpenLiveRoom } from '../letra/liveRoom'
 import './merendola.css'
 
-type Extras = { cabezas: { name: string; png: string }[]; enlace: string }
+type Extras = { cabezas: { name: string; png: string }[]; enlace: string; turno: ((size: number, on: (code: number) => void) => () => void) | null; aviso: typeof turnText; codigo?: string; invita: (code: string) => Promise<InviteResult> }
 type GameWindow = Window & { merendola?: { conecta: (open: OpenLiveRoom | null, exit: () => void, extras: Extras) => void; para: () => void; atras: () => boolean } }
 
 /**
@@ -20,17 +23,23 @@ export default function MerendolaGame({ onBack }: { onBack: () => void }) {
   const back = useRef(onBack)
   back.current = onBack
   const game = () => (frame.current?.contentWindow as GameWindow | null | undefined)?.merendola
+  // The invitation link carries the room code. It is used once: leaving the room must not open it again.
+  const invited = useRef(invitedRoom())
   const connect = async () => {
-    const link = `${window.location.origin}/?seccion=arcade&juego=merendola`, open = client ? liveRooms(client) : null, exit = () => back.current()
-    game()?.conecta(open, exit, { cabezas: [], enlace: link })
+    const invita = (code: string) => shareInvite('merendola', code), codigo = invited.current
+    const live = client ? directo(client) : null, ask = live?.ask ?? null, turno: Extras['turno'] = ask && ((size, on) => ask('merendola', size, t => on(turnCode(t)))), aviso = turnText
+    invited.current = ''
+    const link = `${window.location.origin}/?seccion=arcade&juego=merendola`, open = live?.open ?? null, exit = () => back.current()
+    game()?.conecta(open, exit, { cabezas: [], enlace: link, codigo, invita, turno, aviso })
     frame.current?.contentWindow?.focus()
     try {
       const heads = await listHeads()
-      if (heads.length) game()?.conecta(open, exit, { cabezas: heads.map(({ name, png }) => ({ name, png })), enlace: link })
+      if (heads.length) game()?.conecta(open, exit, { cabezas: heads.map(({ name, png }) => ({ name, png })), enlace: link, invita, turno, aviso })
     } catch { /* Sin acceso a los cabezones se juega igual, con los personajes del juego. */ }
   }
   useBackStep(true, () => { if (!game()?.atras()) back.current() })
   useEffect(() => {
+    forgetInvite()
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = overflow }
