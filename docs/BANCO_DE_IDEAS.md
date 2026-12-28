@@ -73,6 +73,7 @@ Reglas:
 | TEKNO K.O.: reto del día (rival y regla iguales para todos) | 24/12 | Hecho el 25/12 en la PR 172, publicado |
 | TEKNO K.O.: repetición del K.O. para compartir en vídeo | 24/12 | Propuesta; el motor determinista permite volver a jugarlo |
 | TEKNO K.O.: voces grabadas por cada persona del estudio | 24/12 | Propuesta; hace falta que cada uno grabe |
+| TEKNO K.O.: una regla propia por luchador y seis rivalidades con frases | 28/12 | Hecho en la PR 203, sin publicar; las frases esperan el visto bueno de cada persona |
 | TEKNO K.O.: duelo a distancia | 24/12 | Hecho en la PR 194, publicado el 28/12 |
 | QR artísticos | Decisión del propietario | Aplazados hasta que se pidan (ver AGENTS.md) |
 | DANZ Idle Studio | Concepto previo | Independiente; sin prioridad actual |

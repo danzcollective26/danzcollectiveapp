@@ -82,9 +82,9 @@ export interface Look {
   /** Sleeve length: none, short or long; trousers may be shorts. */
   sleeve: 0 | 1 | 2; shorts?: boolean; cuff?: string
   /** Height, width of shoulders, thickness of the limbs and width of the chin. */
-  scale: number; broad: number; arm: number; jaw: number
+  scale: number; broad: number; arm: number; jaw?: number
   /** Width of shoulders its clothes below are drawn for. */
-  cut: number
+  cut?: number
   /** Sleeves pushed up to the elbow. */
   rolled?: boolean; browSize?: number
   brow?: string; eyes?: 'open' | 'none'; iris?: string; mouth?: 'line' | 'grin' | 'smirk'
@@ -290,7 +290,7 @@ export function castOf(id: FighterId): Cast {
 }
 export function buildCast(id: FighterId): Cast {
   const s = new Body(), look = LOOK[id]
-  s.jaw = look.jaw; base(s, look); s.wide = look.broad / look.cut
+  s.jaw = look.jaw ?? 1; base(s, look); s.wide = look.broad / (look.cut ?? look.broad)
   const tail = DETAIL[id](s, look)
   return { geometry: s.build(), tail, scale: look.scale, broad: look.broad }
 }

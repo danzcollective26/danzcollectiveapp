@@ -399,6 +399,21 @@ Sin publicar.
 - **RETO DEL DÍA**: más fácil entre semana, algo más el fin de semana; la racha cuenta por pelear y perdona un día suelto a la semana; reiniciar o salir a medias gasta el intento.
 - **Online**: `RULES` sube a 3.
 
+### Bloque 3 tras la revisión de expertos, 28/12 (doce luchadores de verdad)
+
+Sin publicar.
+
+- **Cuerpos**: altura, hombros, brazos, mandíbula y cabeza de cada uno, con cejas que se mueven y cuatro gestos (tranquilo, esfuerzo, dolor y victoria). Antes compartían casi el mismo muñeco.
+- **Movimiento**: guardia, paso y golpe fuerte propios; agarre con las dos figuras sujetas, tres reacciones según la altura del golpe y levantada seguida. El hacha de TOMYHAWK sale de la mano y vuelve.
+- **Regla propia** (`perk` en `fighters.ts`, visible en el menú y en GOLPES): A MEDIDA, AL COMPÁS, CAPA SOBRE CAPA, SEGUNDA FASE, TODO TIENE PRECIO, SANGRE FRÍA, OFERTA IRRECHAZABLE, FICHAJE CERRADO, CARGA PESADA, BUMERÁN, PUERTA CERRADA y GLITCH. Vidas reajustadas.
+- **Rivalidades** (`rivals.ts`): seis parejas con pregunta, respuesta y última palabra. Frases escritas por Claude, pendientes del visto bueno de cada persona.
+- **CPU con carácter**: cada luchador pelea a su manera (`TEMPER` en `ai.ts`).
+- **Presentación**: dura 2,6 s y se salta con un toque; al perder pone quién te gana. LA PUERTA existe también en RETRO, y M$M y ALPIXEL van en pantalón corto como en 3D.
+- **OPERACIÓN BAFLE** usa los mismos muñecos: se adapta `crowd3d.ts` a los huesos nuevos (cejas y hacha) y se compara con la versión anterior.
+- **Online**: `RULES` sube a 4.
+- **Medido**: CPU contra CPU, del 41 al 57 % de victorias por luchador; repetir un solo botón gana como mucho un 14 % contra DIFÍCIL (solo agarrar).
+- **Límite**: sin probar en un teléfono físico.
+
 ## ¿Y LAS LLAVES? (nombre interno BUTANO) — plataformas de escaleras y saltos, 24/12
 
 Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de protagonista, personaje nuevo dibujado a partir de las fotos del propietario. Desde el 25/12 el arte es de píxel propio, estilo recreativa de los 80. Código en `src/arcade/butano/`, abierta desde la biblioteca, `/test` y `?seccion=arcade&juego=witzmi`. El 25/12 el propietario elige el nombre «¿Y LAS LLAVES?»; también aprueba la portada nueva (`portada-y-las-llaves-v1.webp`). Detalle, pruebas y pendientes en el registro (BU01).

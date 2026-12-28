@@ -164,6 +164,14 @@ Bloque 2 (28/12, vista previa del PR):
 - [ ] En el suelo, un toque atrás rueda y un toque abajo espera, sin que salga por accidente.
 - [ ] GOLPES en la pausa se lee entero en horizontal y en vertical.
 
+Bloque 3 (28/12, vista previa del PR):
+
+- [ ] Se distingue a los 12 por la silueta y la forma de pegar, y se parecen a su persona.
+- [ ] La regla de cada luchador se entiende en el menú y se nota peleando.
+- [ ] La presentación se salta con un toque y las frases de las seis parejas rivales se leen.
+- [ ] El segundo salto de LUISMÍSIL y la carrera de ALPIXEL salen con el dedo.
+- [ ] OPERACIÓN BAFLE se ve igual que antes.
+
 ## Build de integración 07–10/12 — DANZ PINBALL (mesa 1) y TEKNO K.O.
 
 **Enlace:** https://danzcollectiveapp-git-integration-64ce07-danzcollectiveapp-5608.vercel.app/test

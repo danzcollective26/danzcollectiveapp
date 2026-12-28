@@ -155,7 +155,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   luismisil: {
     id: 'luismisil', name: 'LUISMÍSIL', studio: 'Música · aéreo', initials: 'LM', color: '#ff4fa8', accent: '#f4f0e6',
-    walk: 5, backWalk: 4.4, jumpVelocity: 23, jumpSpeed: 6.6, health: 1005,
+    walk: 5, backWalk: 4.4, jumpVelocity: 23, jumpSpeed: 6.6, health: 985,
     perk: { name: 'SEGUNDA FASE', how: 'Salta otra vez en el aire, y su misil persigue.', jumps: 1 },
     quotes: { intro: 'Tres, dos, uno…', win: 'Impacto confirmado.', super: '¡CUENTA ATRÁS!' },
     moves: {
@@ -183,7 +183,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   cosanostra: {
     id: 'cosanostra', name: 'COSA NOSTRA', studio: 'Vídeo y diseño · pesado', initials: 'CN', color: '#c9a227', accent: '#0b0b0f',
-    walk: 4, backWalk: 3.6, jumpVelocity: 18, jumpSpeed: 5, health: 1165,
+    walk: 4, backWalk: 3.6, jumpVelocity: 18, jumpSpeed: 5, health: 1140,
     perk: { name: 'OFERTA IRRECHAZABLE', how: 'Bloquearle gasta la guardia mucho antes.', grind: 0.25 },
     quotes: { intro: 'Esto es cosa nuestra.', win: 'Y… ¡corten!', super: '¡AFTERMOVIE!' },
     moves: {
@@ -225,7 +225,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   tomyhawk: {
     id: 'tomyhawk', name: 'TOMYHAWK', studio: 'Música y sello · distancia', initials: 'TH', color: '#2fbf4f', accent: '#a8743a',
-    walk: 5.1, backWalk: 4.5, jumpVelocity: 20, jumpSpeed: 5.8, health: 995,
+    walk: 5.1, backWalk: 4.5, jumpVelocity: 20, jumpSpeed: 5.8, health: 1015,
     perk: { name: 'BUMERÁN', how: 'El hacha vuelve y puede dar otra vez.', back: 0.5 },
     quotes: { intro: 'Afilando el lanzamiento.', win: 'Corte final.', super: '¡LLUVIA DE HACHAS!' },
     moves: {
