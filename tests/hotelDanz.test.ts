@@ -14,7 +14,7 @@ import { BOT_PAID, buy, buyStyle, DAILY, dealOf, FOREVER, GIFT, grow, happen, lo
 import { BAGS, LITTER, serveOne, startShift } from "../src/arcade/hotel/trabajos.ts"
 import { DICE_BAU, escondite, frase, GRACIAS, NOTAS, OFICIO, punteria, TOPE, veredicto } from "../src/arcade/hotel/gracias.ts"
 import { paceOf, parseSeat, ROOM_MAX } from "../src/arcade/hotel/net.ts"
-import { elige, packFicha, parseFicha, type Ficha } from "../src/arcade/hotel/cuenta.ts"
+import { elige, Guardado, packFicha, parseFicha, type Ficha } from "../src/arcade/hotel/cuenta.ts"
 import { largoDe } from "../src/arcade/hotel/pared.ts"
 import { DURACION, INSTRUMENTOS, PRUEBAS } from "../src/arcade/hotel/primerplano.ts"
 import { thingsOf } from "../src/arcade/hotel/tocar.ts"
@@ -442,6 +442,45 @@ test("la cuenta manda, salvo lo que este dispositivo no había subido; lo jugado
   const otro = elige({ rev: 4, ficha: f(50) }, { ...f(9), rev: 3, dirty: true }, f(300, ["pato"])); assert.equal(otro.copia.b.coins, 50); assert.equal(otro.otra, null)
   assert.equal(elige({ rev: 4, ficha: f(50) }, { ...f(9), rev: 4, dirty: true }, f(300)).copia.b.coins, 9)
   assert.equal(elige({ rev: 4, ficha: f(50) }, null, f(300, ["pato"])).otra?.b.coins, 300); assert.equal(elige({ rev: 4, ficha: f(50) }, null, f(150)).otra, null)
+})
+
+test("un mueble que esta versión no conoce no borra la partida ni se pierde", () => {
+  const b = { ...newBolsillo("2026-01-01"), coins: 670 }, guardada = JSON.parse(JSON.stringify(packFicha({ b, name: "Ana", look: null, wins: 0 })))
+  guardada.b.casa.i.push([9999, 3, 3, 0]); guardada.b.inv["mueble-del-futuro"] = 2
+  const f = parseFicha(guardada)!
+  assert.equal(f.b.coins, 670); assert.deepEqual(f.b.casa, b.casa); assert.deepEqual(JSON.parse(JSON.stringify(packFicha(f))), guardada)
+  // uno conocido que ya no cabe vuelve al armario
+  const torcida = JSON.parse(JSON.stringify(packFicha({ b, name: "Ana", look: null, wins: 0 }))), [o] = torcida.b.casa.i[0]
+  torcida.b.casa.i.push([o, -5, -5, 0])
+  const g = parseFicha(torcida)!, id = CATALOG[o]!.id
+  assert.equal(g.b.inv[id], (b.inv[id] ?? 0) + 1); assert.equal(g.b.casa.items.length, b.casa.items.length)
+})
+
+test("una respuesta perdida al guardar no devuelve a una versión vieja", async () => {
+  const box = new Map<string, string>()
+  Object.assign(globalThis, { window: globalThis, localStorage: { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v), removeItem: (k: string) => void box.delete(k) } })
+  const server = { rev: 1, data: null as unknown }
+  let pierde = true, viejo = 0
+  const client = { rpc: (_: string, { p_data, p_rev }: { p_data: object; p_rev: number }) => ({ abortSignal: async () => {
+    if (p_rev !== server.rev) return { data: { state: "old", rev: server.rev, data: server.data }, error: null }
+    server.rev++; server.data = Object.fromEntries(Object.entries(JSON.parse(JSON.stringify(p_data))).reverse())
+    if (pierde) { pierde = false; throw new Error("sin red") }
+    return { data: { state: "saved", rev: server.rev }, error: null }
+  } }) }
+  const f = (coins: number): Ficha => ({ b: { ...newBolsillo("2026-01-01"), coins }, name: "Ana", look: null, wins: 0 })
+  const caja = new Guardado(client as never, "u", { ...f(150), rev: 1, dirty: false })
+  caja.onOld = () => { viejo++ }
+  caja.put(f(200)); await caja.flush()
+  caja.put(f(260)); await caja.flush()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(viejo, 0); assert.equal(caja.ficha.b.coins, 260); assert.equal(parseFicha(server.data)!.b.coins, 260)
+})
+
+test("el desafío de probar objetos se puede cumplir con los ya conocidos, sin volver a cobrar", () => {
+  const day = Array.from({ length: 60 }, (_, i) => `2026-03-${i}`).find((d) => todays(d).some((c) => c.id === "d-curioso"))!
+  const ids = Object.keys(GRACIAS).slice(0, 6); let b: Bolsillo = { ...newBolsillo(day), vistos: ids, done: FOREVER.map((c) => c.id) }
+  for (const id of ids) b = happen(b, { e: "find", id }).b
+  assert.equal(b.coins, 150 + 15); assert.equal(b.vistos.length, 6)
 })
 
 test("el servidor acepta todas las salas y todos los juegos", async () => {

@@ -586,3 +586,72 @@ test('the hotel opens from the library and leaving goes back to it', async ({ pa
   await page.getByRole('button', { name: '← Juegos' }).click()
   await expect(page.locator('.arcade-choice-hotel')).toBeVisible()
 })
+
+const coins = (page: Page) => page.locator('.hd-purse').innerText().then(t => Number(t.replace(/\D/g, '')))
+/** Sale a la entrada y vuelve a entrar sin recargar. */
+async function reenter(page: Page) {
+  await page.getByRole('button', { name: '← Salir' }).click()
+  await page.getByRole('button', { name: 'ENTRAR AL HOTEL' }).click()
+  await arrived(page, 'vestibulo')
+}
+
+test('leaving and coming back keeps what you earned, and leaving a shift halfway still pays', async ({ browser }, info) => {
+  test.setTimeout(75_000)
+  const { page, context, errors } = await enter(browser, info, null, 'Ana', { room: 'tienda' })
+  await page.locator('.hd-play').click()
+  await page.getByRole('button', { name: /^Comprar .* por \d+ fichas$/ }).nth(1).click()
+  await expect.poll(() => coins(page)).toBeLessThan(150)
+  const left = await coins(page)
+  await page.getByRole('button', { name: 'LISTO' }).click()
+  await reenter(page)
+  expect(await coins(page)).toBe(left)
+  // The phone's Back ends the shift and pays it; «← Salir» does too.
+  for (const way of ['back', 'exit'] as const) {
+    const before = await coins(page)
+    if (way === 'back') { await travel(page, 'playa'); await arrived(page, 'playa') }
+    await page.locator('.hd-play').click()
+    await page.getByRole('button', { name: 'Empezar' }).click()
+    await expect(page.locator('.hd-shift')).toBeVisible()
+    await page.evaluate(() => { const w = (window as any).__hotel; w.walk(w.litter[0].x, w.litter[0].y) })
+    await expect(page.locator('.hd-shift')).toContainText(/[1-9] de 12/, { timeout: 15_000 })
+    if (way === 'back') { await page.goBack(); await expect(page.locator('.hd-shift')).toHaveCount(0); await expect(page.locator('.hd-room')).toBeVisible() }
+    else await reenter(page)
+    expect(await coins(page)).toBeGreaterThan(before)
+  }
+  expect(errors).toEqual([])
+  await context.close()
+})
+
+test('closing the lift without choosing a floor does not break the next trip', async ({ browser }, info) => {
+  const { page, context, errors } = await enter(browser, info, null, 'Ana')
+  await portal(page, 'Ascensor')
+  await expect(page.getByRole('region', { name: 'Ascensor' })).toBeVisible({ timeout: 12_000 })
+  await page.goBack()
+  await page.locator('.hd-play').click()
+  await page.locator('.hd-job', { hasText: 'Barra de la cafetería' }).getByRole('button', { name: 'Ir' }).click()
+  await arrived(page, 'cafeteria')
+  expect(errors).toEqual([])
+  await context.close()
+})
+
+test('whoever steps out of the app goes to the back of the queue and does not rewind the match', async ({ browser }, info) => {
+  test.setTimeout(75_000)
+  const { ana, beto } = await pair(browser, info, 'estadio')
+  await together(ana.page, beto.page, 'futbol')
+  await expect(beto.page.locator('.hd-room')).toHaveAttribute('data-phase', 'music', { timeout: 15_000 })
+  const hide = (page: Page, hidden: boolean) => page.evaluate(hidden => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden }); document.dispatchEvent(new Event('visibilitychange')) }, hidden)
+  const boss = (page: Page) => page.evaluate(() => { const w = (window as any).__hotel; return w.people.get(w.hostId)?.name })
+  // Ana came in first, so she runs the match until she steps out.
+  await expect.poll(() => boss(beto.page)).toBe('Ana')
+  await hide(ana.page, true)
+  await expect.poll(() => boss(beto.page)).toBe('Beto')
+  await beto.page.waitForTimeout(1500)
+  await hide(ana.page, false)
+  await expect.poll(() => boss(ana.page)).toBe('Beto')
+  await beto.page.waitForTimeout(1500)
+  expect(await boss(beto.page)).toBe('Beto')
+  for (const p of [ana.page, beto.page]) await expect(p.locator('.hd-room')).toHaveAttribute('data-game', 'futbol')
+  expect((await state(ana.page)).silla.seats).toHaveLength(2)
+  expect([...ana.errors, ...beto.errors]).toEqual([])
+  await ana.context.close(); await beto.context.close()
+})

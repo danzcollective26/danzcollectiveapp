@@ -180,15 +180,17 @@ export function objAt(c: Casa, x: number, y: number): number {
 /** Compacta para enviarla a quien visita, y comprobada al llegar. */
 export type Wired = { z: number; f: number; w: number; i: number[][] }
 export const packCasa = (c: Casa): Wired => ({ z: c.size, f: c.floor, w: c.wall, i: c.items.map((p) => [p.o, p.x, p.y, p.r]) })
-export function parseCasa(v: unknown): Casa | null {
+/** Con `aparta`, lo que no se entiende o no cabe se deja ahí en vez de dar por mala la habitación entera. */
+export function parseCasa(v: unknown, aparta?: number[][]): Casa | null {
   if (typeof v !== "object" || v === null) return null
   const { z, f, w, i } = v as Record<string, unknown>
   if (!(SIZES as readonly unknown[]).includes(z) || !Number.isInteger(f) || !FLOORS[f as number] || !Number.isInteger(w) || !PAPERS[w as number] || !Array.isArray(i) || i.length > MAX_ITEMS) return null
   const c: Casa = { size: z as number, floor: f as number, wall: w as number, items: [] }
   for (const q of i) {
-    if (!Array.isArray(q) || q.length !== 4 || !q.every(Number.isInteger) || !CATALOG[q[0]] || (q[3] !== 0 && q[3] !== 1)) return null
+    if (!Array.isArray(q) || q.length !== 4 || !q.every(Number.isInteger) || q[0] < 0 || (q[3] !== 0 && q[3] !== 1)) return null
+    if (!CATALOG[q[0]]) { if (!aparta) return null; aparta.push(q); continue }
     const p: Placed = { o: q[0], x: q[1], y: q[2], r: q[3] }
-    if (!fits(c, p)) return null
+    if (!fits(c, p)) { if (!aparta) return null; aparta.push(q); continue }
     c.items.push(p)
   }
   return c

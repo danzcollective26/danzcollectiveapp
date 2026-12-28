@@ -94,14 +94,14 @@ export function JobsPanel({ jobs, here, onStart, onGo }: { jobs: Job[]; here: Ro
   return <section className="hd-sheet" aria-label="Trabajos"><h2>Trabajos</h2>{jobs.map((j) => { const q = JOBS[j], at = q.where.includes(here); return <div key={j} className="hd-job"><div><b>{q.name}</b><small>{q.how}</small></div>{at ? <button type="button" className="hd-main" onClick={() => onStart(j)}>Empezar</button> : <button type="button" className="hd-ghost" onClick={() => onGo(q.where[0]!)}>Ir</button>}</div> })}</section>
 }
 
-export function PocketPanel({ pocket, onJobs }: { pocket: Bolsillo; onJobs: () => void }) {
+export function PocketPanel({ pocket, cuenta, busy, onJobs }: { pocket: Bolsillo; cuenta: boolean; /** En un turno o una partida no se cambia de trabajo. */ busy: boolean; onJobs: () => void }) {
   const line = (c: Challenge, n: number, done: boolean) => <li key={c.id} className="hd-goal" data-done={done}><div><b>{c.name}</b><progress max={c.goal} value={done ? c.goal : n} aria-label={c.name} /></div><small>{done ? "Hecho" : `${Math.min(n, c.goal)} de ${c.goal}`}</small><span>{c.prize && <Picture o={objIndex(c.prize)} />}<Coins n={c.coins} /></span></li>
   return <section className="hd-sheet" aria-label="Fichas y desafíos">
     <h2>Tienes {pocket.coins} fichas</h2>
     <p>Jugar con gente da 12 y ganar, 25. Con bots, 4 y 8, hasta {BOT_PAID} partidas al día. Cada día que entras, 40 de regalo.</p>
-    <button type="button" className="hd-ghost" onClick={onJobs}>Buscar trabajo</button>
+    <button type="button" className="hd-ghost" disabled={busy} onClick={onJobs}>Buscar trabajo</button>
     <h3>Para hoy</h3><ul>{todays(pocket.day).map((c) => line(c, countOf(pocket.daily[c.id]), countOf(pocket.daily[c.id]) >= c.goal))}</ul>
     <h3>Sin prisa</h3><ul>{FOREVER.map((c) => line(c, countOf(pocket.ever[c.id]), pocket.done.includes(c.id)))}</ul>
-    <p><small>Las fichas y tus cosas se guardan en este dispositivo. No son DANZPOINTS ni se compran con dinero.</small></p>
+    <p><small>{cuenta ? "Tus fichas y tus cosas van con tu cuenta: las tendrás en cualquier móvil." : "Tus fichas y tus cosas se guardan solo en este móvil. Con cuenta, van contigo."} No son DANZPOINTS ni se compran con dinero.</small></p>
   </section>
 }

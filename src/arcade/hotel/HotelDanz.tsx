@@ -5,7 +5,7 @@ import { useAuth } from "../../auth/AuthProvider"
 import { loadLook as loadIdleLook } from "../idle/doll-look.ts"
 import { useBackStep } from "../backStep.ts"
 import { StudioSound } from "../idle/studio/sound.ts"
-import { happen, loadBolsillo, newDay, openCaja, saveBolsillo, type Bolsillo, type Event } from "./bolsillo.ts"
+import { happen, loadBolsillo, newDay, openCaja, saveBolsillo, SIN_CUENTA, type Bolsillo, type Event } from "./bolsillo.ts"
 import { abre, elige, Guardado, loadCopia, saveCopia, vacia, type Ficha, type Portal } from "./cuenta.ts"
 import { GAMES } from "./Marcador.tsx"
 import { HotelDesk } from "./net.ts"
@@ -33,10 +33,10 @@ function load(): Saved {
 const save = (s: Saved) => { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* sigue sin guardar */ } }
 
 /** Con qué se entra: quién eres para los demás, tu bolsillo y dónde se guarda. */
-type Llave = { key: number; id: string; portal: Portal; pocket: Bolsillo; caja: Guardado | null; otra: Ficha | null }
+type Llave = { key: number; id: string; portal: Portal; pocket: Bolsillo; caja: Guardado | null; otra: Ficha | null; ilegible: boolean }
 
 /** La cuenta se consulta mientras se elige el personaje, para no esperar en la puerta. */
-function useLlave(saved: { current: Saved }, intento: number, onFicha: (f: Ficha) => void): Llave | null {
+function useLlave(saved: { current: Saved }, intento: number, onFicha: (f: Ficha) => void) {
   const { client, user, loading } = useAuth()
   // al volver a la pestaña la sesión se comprueba otra vez: mientras tanto sigues siendo quien eras
   const [who, setWho] = useState<string | null | undefined>(undefined)
@@ -48,10 +48,11 @@ function useLlave(saved: { current: Saved }, intento: number, onFicha: (f: Ficha
     if (who === undefined) return
     let on = true, caja: Guardado | null = null
     setLlave(null)
-    const suelto = (portal: Portal) => setLlave({ key: Math.random(), id: portal.me ?? crypto.randomUUID(), portal, pocket: loadBolsillo(localStorage), caja: null, otra: null })
+    const suelto = (portal: Portal, ilegible = false) => setLlave({ key: Math.random(), id: portal.me ?? crypto.randomUUID(), portal, pocket: loadBolsillo(localStorage), caja: null, otra: null, ilegible })
     if (!who || !client) { suelto({ me: null, why: who ? "red" : "cuenta" }); return }
-    void abre(client).then(({ portal, rev, ficha, ok }) => {
+    void abre(client).then(({ portal, rev, ficha, ok, ilegible }) => {
       if (!on) return
+      if (ilegible) { suelto(portal, true); return }
       const copia = loadCopia(localStorage, who), { name, look, wins } = saved.current
       if (!ok && !copia) { suelto(portal); return }
       const e = ok ? elige({ rev, ficha }, copia, { b: loadBolsillo(localStorage), name, look, wins }) : { copia: copia!, otra: null, gasta: false }
@@ -59,11 +60,11 @@ function useLlave(saved: { current: Saved }, intento: number, onFicha: (f: Ficha
       if (e.gasta) vacia(localStorage)
       caja = new Guardado(client, who, e.copia)
       fichaRef.current(e.copia)
-      setLlave({ key: Math.random(), id: portal.me ?? crypto.randomUUID(), portal, pocket: e.copia.b, caja, otra: e.otra })
+      setLlave({ key: Math.random(), id: portal.me ?? crypto.randomUUID(), portal, pocket: e.copia.b, caja, otra: e.otra, ilegible: false })
     })
     return () => { on = false; caja?.close() }
   }, [who, client, saved, intento])
-  return llave
+  return [llave, setLlave] as const
 }
 
 export default function HotelDanz({ onBack, onAccount }: { onBack: () => void; onAccount: () => void }) {
@@ -84,14 +85,16 @@ export default function HotelDanz({ onBack, onAccount }: { onBack: () => void; o
   useBackStep(inside, () => { setFicha(null); setInside(false) })
   const savedRef = useRef(saved); savedRef.current = saved
   const [intento, setIntento] = useState(0)
-  const llave = useLlave(savedRef, intento, (f) => {
+  const [llave, setLlave] = useLlave(savedRef, intento, (f) => {
     const s = savedRef.current
     if (f.wins > s.wins) store({ ...s, wins: f.wins })
     setFicha(f)
   })
+  // lo ganado sigue aquí al salir a la entrada y volver a entrar
+  const lleva = useCallback((key: number, b: Bolsillo, otra: Ficha | null) => setLlave((k) => (k?.key === key ? { ...k, pocket: b, otra } : k)), [setLlave])
   return createPortal(<div className="hd-root" style={height ? { height } : undefined}>
     {!inside ? <Entrance saved={saved} ficha={ficha} store={store} portal={llave?.portal ?? null} onBack={onBack} onAccount={onAccount} onEnter={() => setInside(true)} />
-      : llave ? <Hotel key={llave.key} llave={llave} saved={saved} store={store} onExit={() => { setFicha(null); setInside(false); if (llave.portal.why === "red") setIntento((n) => n + 1) }} onAccount={onAccount} />
+      : llave ? <Hotel key={llave.key} llave={llave} lleva={lleva} saved={saved} store={store} onExit={() => { setFicha(null); setInside(false); if (llave.portal.why === "red") setIntento((n) => n + 1) }} onAccount={onAccount} />
       : <p className="hd-opening" role="status">Abriendo la puerta…</p>}
   </div>, document.body)
 }
@@ -132,14 +135,17 @@ function Entrance({ saved, ficha, store, portal, onBack, onAccount, onEnter }: {
   </form>
 }
 
+const CALLADOS = "danz-hotel-callados-v1"
+/** A quién has silenciado: dura aunque recargues. */
+const loadMuted = (): ReadonlySet<string> => { try { const v = JSON.parse(localStorage.getItem(CALLADOS) ?? "[]") as unknown; return new Set(Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : []) } catch { return new Set() } }
 type Toast = { key: number; text: string; go?: RoomId }
 /** El hotel entero: en qué sala estás, tu bolsillo, tu turno y quién hay en las demás. */
-function Hotel({ llave, saved, store, onExit, onAccount }: { llave: Llave; saved: Saved; store: (s: Saved) => void; onExit: () => void; onAccount: () => void }) {
+function Hotel({ llave, lleva, saved, store, onExit: leave, onAccount }: { llave: Llave; lleva: (key: number, b: Bolsillo, otra: Ficha | null) => void; saved: Saved; store: (s: Saved) => void; onExit: () => void; onAccount: () => void }) {
   const auth = useAuth()
   const { id, portal, caja } = llave
   const [stop, setStop] = useState<{ key: number; at: Arrival }>(() => ({ key: 0, at: { room: saved.home ? "casa" : "vestibulo", via: null, greet: true } }))
   const [dark, setDark] = useState(false)
-  const [pocket, setPocketState] = useState<Bolsillo>(llave.pocket)
+  const [pocket, setPocketState] = useState<Bolsillo>(() => caja?.ficha.b ?? llave.pocket)
   const pocketRef = useRef(pocket)
   const savedRef = useRef(saved); savedRef.current = saved
   const [censo, setCenso] = useState<Censo>(NADIE)
@@ -147,7 +153,8 @@ function Hotel({ llave, saved, store, onExit, onAccount }: { llave: Llave; saved
   const [mod, setMod] = useState(false)
   const [otra, setOtra] = useState(llave.otra)
   const [seeking, setSeeking] = useState<Kind | null>(null)
-  const [muted, setMuted] = useState<ReadonlySet<string>>(new Set())
+  const [muted, setMutedState] = useState<ReadonlySet<string>>(loadMuted)
+  const setMuted = useCallback((m: ReadonlySet<string>) => { setMutedState(m); try { localStorage.setItem(CALLADOS, JSON.stringify([...m].slice(-300))) } catch { /* dura lo que la visita */ } }, [])
   const [shift, setShift] = useState<Shift | null>(null)
   const shiftRef = useRef<Shift | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -159,10 +166,26 @@ function Hotel({ llave, saved, store, onExit, onAccount }: { llave: Llave; saved
     setToasts((t) => [...t, { key, text, go }].slice(-3))
     window.setTimeout(() => setToasts((t) => t.filter((v) => v.key !== key)), go ? 9000 : 3800)
   }, [])
-  const setPocket = useCallback((b: Bolsillo) => { pocketRef.current = b; setPocketState(b); if (!caja) saveBolsillo(localStorage, b) }, [caja])
   // con cuenta, cada cambio de fichas, cuarto o personaje se sube solo
   const { name, look, wins } = saved
   const guardada = useRef(JSON.stringify([pocket, name, look, wins]))
+  const setPocket = useCallback((b: Bolsillo) => {
+    pocketRef.current = b; setPocketState(b)
+    if (!caja) { saveBolsillo(localStorage, b); return }
+    // se apunta ya: al salir del hotel no hay otra ocasión
+    const { name, look, wins } = savedRef.current
+    guardada.current = JSON.stringify([b, name, look, wins])
+    caja.put({ b, name, look, wins })
+  }, [caja])
+  const otraRef = useRef(otra); otraRef.current = otra
+  useEffect(() => () => lleva(llave.key, pocketRef.current, otraRef.current), [lleva, llave.key])
+  // sin cuenta, dos pestañas comparten bolsillo: manda la última que lo cambió
+  useEffect(() => {
+    if (caja) return
+    const changed = (e: StorageEvent) => { if (e.key === SIN_CUENTA && e.newValue) { pocketRef.current = loadBolsillo(localStorage); setPocketState(pocketRef.current) } }
+    window.addEventListener("storage", changed)
+    return () => window.removeEventListener("storage", changed)
+  }, [caja])
   useEffect(() => {
     const now = JSON.stringify([pocket, name, look, wins])
     if (!caja || now === guardada.current) return
@@ -174,12 +197,12 @@ function Hotel({ llave, saved, store, onExit, onAccount }: { llave: Llave; saved
     caja.onOld = (f) => {
       const s = savedRef.current, next = { ...s, name: f.name || s.name, look: f.look ?? s.look, wins: f.wins }
       guardada.current = JSON.stringify([f.b, next.name, next.look, next.wins])
-      setPocket(f.b); store(next); toast("Has jugado en otro sitio: aquí tienes lo último de tu cuenta")
+      pocketRef.current = f.b; setPocketState(f.b); store(next); toast("Has jugado en otro sitio: aquí tienes lo último de tu cuenta")
     }
     const hide = () => { if (document.hidden) void caja.flush() }
     document.addEventListener("visibilitychange", hide)
     return () => { caja.onOld = null; document.removeEventListener("visibilitychange", hide) }
-  }, [caja, setPocket, store, toast])
+  }, [caja, store, toast])
   const event = useCallback((e: Event) => {
     const day = newDay(pocketRef.current)
     const { b, news } = happen(day.b, e)
@@ -191,16 +214,21 @@ function Hotel({ llave, saved, store, onExit, onAccount }: { llave: Llave; saved
 
   // quien ya tenía cuarto recibe los objetos nuevos de una vez
   useEffect(() => { const { b, news } = openCaja(pocketRef.current); if (news) { setPocket(b); toast(news) } }, [setPocket, toast])
+  useEffect(() => { if (llave.ilegible) toast("Tu partida guardada es de una versión más nueva. Cierra y abre la app para recuperarla: está a salvo") }, [llave.ilegible, toast])
 
   // ---------- turno de trabajo ----------
   const put = useCallback((s: Shift | null) => { shiftRef.current = s; setShift(s) }, [])
-  const endShift = useCallback(() => {
+  const closeShift = useCallback((dejado: boolean) => {
     const s = shiftRef.current
     if (!s) return
     put(null)
     if (s.pay) event({ e: "job", pay: s.pay, job: s.job })
-    toast(s.pay ? "Turno terminado" : "Turno sin paga: no has llegado a tiempo")
+    toast(s.pay ? "Turno terminado" : dejado ? "Turno dejado" : "Se acabó el tiempo: esta vez, sin fichas")
   }, [event, put, toast])
+  const endShift = useCallback(() => closeShift(true), [closeShift])
+  // salir del hotel o cerrar la app a medio turno paga lo hecho
+  const onExit = useCallback(() => { endShift(); leave() }, [endShift, leave])
+  useEffect(() => { window.addEventListener("pagehide", endShift); return () => window.removeEventListener("pagehide", endShift) }, [endShift])
   const working = shift !== null
   useEffect(() => {
     if (!working) return
@@ -209,10 +237,10 @@ function Hotel({ llave, saved, store, onExit, onAccount }: { llave: Llave; saved
       const now = performance.now(), s = shiftRef.current
       if (!s) return
       const left = s.left - (now - last) / 1000; last = now
-      if (left <= 0) endShift(); else put({ ...s, left })
+      if (left <= 0) closeShift(false); else put({ ...s, left })
     }, 250)
     return () => window.clearInterval(t)
-  }, [working, endShift, put])
+  }, [working, closeShift, put])
   const served = useCallback((at: RoomId) => { const s = shiftRef.current; if (!s) return; const next = serveOne(s, at); put(next); if (next.left <= 0) endShift() }, [endShift, put])
 
   // ---------- cambiar de sala ----------
@@ -235,12 +263,15 @@ function Hotel({ llave, saved, store, onExit, onAccount }: { llave: Llave; saved
   }, [stop.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- sonido y recepción ----------
+  const callado = useRef(false)
+  /** Con una recreativa abierta el hotel no suena, se toque lo que se toque. */
+  const calla = useCallback((on: boolean) => { callado.current = on; if (on) sound.current?.suspend(); else sound.current?.resume() }, [])
   useEffect(() => {
     const s = new StudioSound()
     s.on = saved.sound
     s.zone = roomDef(here).music
     sound.current = s
-    const unlock = () => s.unlock(), hide = () => (document.hidden ? s.suspend() : s.resume())
+    const unlock = () => { if (!callado.current) s.unlock() }, hide = () => { if (document.hidden) s.suspend(); else if (!callado.current) s.resume() }
     window.addEventListener("pointerdown", unlock); document.addEventListener("visibilitychange", hide)
     unlock()
     return () => { window.removeEventListener("pointerdown", unlock); document.removeEventListener("visibilitychange", hide); s.dispose(); sound.current = null }
@@ -269,7 +300,7 @@ function Hotel({ llave, saved, store, onExit, onAccount }: { llave: Llave; saved
     }
   }, [list, id, here, toast])
 
-  const api: HotelApi = { id, desk: deskNow, why: portal.why, mod, saved, store, pocket, setPocket, event, sound, censo, setSeeking, muted, setMuted, shift, startShift: (j: Job, at: RoomId) => { put(startShift(j, at)); sound.current?.blip(660, 0.12, "square", 0.06) }, served, endShift, travel, onExit, onAccount }
+  const api: HotelApi = { id, desk: deskNow, why: portal.why, mod, saved, store, pocket, setPocket, event, sound, calla, cuenta: caja !== null, censo, setSeeking, muted, setMuted, shift, startShift: (j: Job, at: RoomId) => { put(startShift(j, at)); sound.current?.blip(660, 0.12, "square", 0.06) }, served, endShift, travel, onExit, onAccount }
   return <>
     <Sala key={stop.key} arrival={stop.at} hotel={api} />
     {otra && <div className="hd-ask" role="dialog" aria-modal="true" aria-label="Dos partidas"><section><h2>Tienes dos partidas</h2><p>En este dispositivo habías jugado sin cuenta. ¿Con cuál sigues? La otra se pierde.</p>

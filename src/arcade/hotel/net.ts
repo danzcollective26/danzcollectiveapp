@@ -159,7 +159,7 @@ export class HotelNet {
       voice.subscribe()
       channel.subscribe((status) => {
         if (!mine()) return
-        if (status === "SUBSCRIBED") void this.track()
+        if (status === "SUBSCRIBED") { this.at = Date.now(); void this.track() }
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           // la librería reintenta sola; al volver se entra como la primera vez
           this.members = []
@@ -234,6 +234,8 @@ export class HotelNet {
   setAway(away: boolean) {
     if (this.away === away) return
     this.away = away
+    // quien vuelve se pone a la cola: no puede mandar con una partida vieja
+    if (!away) this.at = Date.now()
     void this.track()
   }
 
