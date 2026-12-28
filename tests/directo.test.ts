@@ -77,6 +77,15 @@ test('a cut in the middle of a match comes back to the same place', async t => {
   assert.deepEqual(x.ready, [true, false]); reach = 'in'; mock.timers.tick(5000); await settle(); assert.deepEqual(x.ready, [true, false, true]); x.room.cierra()
 })
 
+test('a connection that dies without a word is noticed before the room gives up', async t => {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] }); t.after(() => mock.timers.reset())
+  const w = world(), x = w.join(w.phone(() => 'in'), 'clash-ABCDE'); await settle()
+  for (let i = 0; i < 20; i++) { mock.timers.tick(1000); await settle() }
+  assert.deepEqual(x.ready, [true]); for (const s of w.sockets) s.send = () => {}
+  for (let i = 0; i < 11; i++) { mock.timers.tick(1000); await settle() }
+  assert.deepEqual(x.ready, [true, false, true]); x.room.cierra()
+})
+
 test('the doorman opens rooms until there are too many or the day is nearly spent, and never closes one', async () => {
   const saved = new Map<string, unknown>(), storage = { get: async (k: string) => saved.get(k), put: async (k: string, v: unknown) => { saved.set(k, structuredClone(v)) } }
   const door = new Portero({ storage }), ask = async (path: string, d = door) => (await d.fetch(new Request(`https://p${path}`))).json() as Promise<{ si: boolean; peticiones: number }>

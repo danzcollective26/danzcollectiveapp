@@ -11,7 +11,7 @@ import { liveTurns, type AskTurn } from './turno.ts'
  * message there means that somebody could not get in, and then the whole room moves.
  */
 const SERVER: string = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_DIRECTO_URL ?? 'wss://danz-salas.danzcollective.workers.dev'
-const FULL = 4001, TRY_MS = 3000, TRIES = 2, PING_MS = 20000, MOVE = 'pasa'
+const FULL = 4001, TRY_MS = 3000, TRIES = 2, PING_MS = 3000, DEAD_MS = 5000, MOVE = 'pasa'
 type Side = 'cloudflare' | 'supabase'
 type Client = Pick<SupabaseClient, 'channel' | 'removeChannel' | 'rpc'>
 type Socket = Pick<WebSocket, 'send' | 'close' | 'readyState' | 'onopen' | 'onmessage' | 'onclose'>
@@ -26,7 +26,7 @@ export function directo(client: Client, server = SERVER, socket: (url: string) =
   const open: OpenLiveRoom = (name, onMessage, onReady) => {
     const parent = [...sides.keys()].find(k => name.startsWith(`${k}-`)), given = parent && sides.get(parent)
     if (given === 'supabase') return supabase(name, onMessage, onReady)
-    let side: Side = 'cloudflare', closed = false, ws: Socket | null = null, ever = false, fails = 0, heard = 0
+    let side: Side = 'cloudflare', closed = false, ws: Socket | null = null, ever = false, fails = 0, asked = 0, answered = true
     let retry: ReturnType<typeof setTimeout> | undefined, limit: ReturnType<typeof setTimeout> | undefined, spare: LiveRoom | null = null, spareReady = false
     const settle = (s: Side) => { side = last = s; if (!parent) sides.set(name, s) }
     const drop = () => { const w = ws; ws = null; clearTimeout(limit); if (w) { w.onopen = w.onmessage = w.onclose = null; try { w.close() } catch { /* already closed */ } } }
@@ -48,10 +48,9 @@ export function directo(client: Client, server = SERVER, socket: (url: string) =
       let w: Socket
       try { w = socket(`${server}/sala/${name}`) } catch { again(); return }
       ws = w; limit = setTimeout(() => { drop(); again() }, TRY_MS)
-      w.onopen = () => { heard = Date.now() }
       w.onmessage = ({ data }: MessageEvent) => {
         if (closed || ws !== w) return
-        heard = Date.now()
+        answered = true
         // The first beat back means that the room let us in: a refusal also opens the socket for a moment.
         if (data === 'p') { if (limit !== undefined) { clearTimeout(limit); limit = undefined; ever = true; fails = 0; settle('cloudflare'); onReady(true) } return }
         if (data === MOVE) { move(); return }
@@ -59,11 +58,12 @@ export function directo(client: Client, server = SERVER, socket: (url: string) =
         onMessage(m)
       }
       w.onclose = e => { if (ws !== w) return; const was = limit === undefined; drop(); if (was) onReady(false); if (e.code === FULL) move(); else again() }
-      const hello = w.onopen; w.onopen = e => { hello?.call(w as WebSocket, e); w.send('p') }
+      w.onopen = () => { w.send('p') }
     }
     const ping = setInterval(() => {
       if (ws?.readyState !== 1 || limit !== undefined) return
-      if (Date.now() - heard > PING_MS * 2.2) { drop(); onReady(false); again() } else ws.send('p')
+      // A connection can die without a word: a beat with no answer means that it is gone.
+      if (answered) { answered = false; asked = Date.now(); ws.send('p') } else if (Date.now() - asked > DEAD_MS) { answered = true; drop(); onReady(false); again() }
     }, PING_MS)
     connect(); if (!parent) spare = listen()
     return {

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 import { ClashRoom, type RoomView } from '../src/arcade/clash/room.ts'
+import { createClash } from '../src/arcade/clash/engine.ts'
+import { Rollback, type InputPacket } from '../src/arcade/clash/rollback.ts'
 import type { OpenLiveRoom } from '../src/arcade/letra/liveRoom.ts'
 import { liveTurns, parseTurn, PLAY_MS, turnCode, turnText, WAIT_MS, type AskTurn, type Turn } from '../src/arcade/turno.ts'
 
@@ -47,4 +49,14 @@ test('TEKNO K.O. starts only with a place, shows the queue to both and gives it 
   guest.ready(); await settle(); assert.equal(asked, 2); tell({ state: 'in' }); await settle()
   assert.deepEqual([host.view.status, guest.view.status], ['fight', 'fight']); assert.equal(left, 1)
   guest.close(); await settle(); assert.equal(host.view.status, 'left'); assert.equal(left, 2)
+})
+
+test('a tap while the fight waits for the rival is not lost', () => {
+  const sent: InputPacket[] = [], net = new Rollback(createClash({ p1: 'roncero', p2: 'roncero' }), 0, p => sent.push(p)), idle = { x: 0, y: 0, a: false, b: false, c: false } as const
+  while (!net.waiting) net.step(idle)
+  net.step({ ...idle, a: true }); net.step(idle); const stopped = net.n
+  net.receive({ t: 'i', s: 3, d: [5, 60], a: 2, n: stopped, l: 0 })
+  while (net.n < stopped + 8) net.step(idle)
+  for (let i = 0; i < 12; i++) net.step(idle)
+  assert.ok(sent.some(p => p.d.some((v, i) => i % 2 === 0 && v & 16)))
 })
