@@ -427,6 +427,16 @@ Sin publicar.
 - **Fuera**: vídeo MP4 (Mediabunny) y PostHog. El enlace ya enseña la pelea; las estadísticas exigen revisar antes la privacidad.
 - **Límite**: sin probar en un teléfono, una tele ni un mando físicos.
 
+### CHICHA-BASS esculpido, 28/12 (prueba con un luchador)
+
+Sin publicar. El propietario pidió un aspecto de primera; se rehace uno antes de decidir los otros once.
+
+- **Cuerpo de una pieza** con manos de cinco dedos (puño y abierta), pliegues con línea dibujada y ropa según su dibujo aprobado. Se esculpe por código en `scripts/tekno-sculpt` (`bake.mjs`) y viaja hecho en `public/arcade/tekno-ko/cuerpos`.
+- **Ocho caras** pintadas (`faces.mjs`): tranquilo, parpadeo, esfuerzo, grito, dolor, ganar, mareado y cubriéndose. No sonríe ni al ganar.
+- **Codos, hombros, rodillas y caderas** reparten el giro (`sculpt3d.ts`), así no se pellizcan. Las posturas y las reglas de pelea son las mismas, salvo que sube las manos en guardia.
+- **Peso**: 1,8 MB por luchador (0,7 MB comprimidos) y unos 75.000 triángulos. Si no llega, pelea el muñeco anterior.
+- **Pendiente**: los otros once, el público, los escenarios y volver a sacar los carteles del menú. Fluidez sin medir en un teléfono físico.
+
 ## ¿Y LAS LLAVES? (nombre interno BUTANO) — plataformas de escaleras y saltos, 24/12
 
 Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de protagonista, personaje nuevo dibujado a partir de las fotos del propietario. Desde el 25/12 el arte es de píxel propio, estilo recreativa de los 80. Código en `src/arcade/butano/`, abierta desde la biblioteca, `/test` y `?seccion=arcade&juego=witzmi`. El 25/12 el propietario elige el nombre «¿Y LAS LLAVES?»; también aprueba la portada nueva (`portada-y-las-llaves-v1.webp`). Detalle, pruebas y pendientes en el registro (BU01).
