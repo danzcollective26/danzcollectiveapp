@@ -1,4 +1,6 @@
 import { useBackStep } from '../backStep'
+import { ScoreRank } from '../ranking/Ranking'
+import type { BoardId } from '../ranking/boards'
 import { useEffect, useRef, useState } from 'react'
 import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
@@ -30,7 +32,7 @@ const AWAY = ['SE HA IDO A BALI', 'ESTABA EN TOKIO', 'SE VUELVE A LIMA', 'OTRO V
 type Outcome = { away: string; by: string; time: number; before: number; items: [number, number]; clean: boolean; /** What was just played, ready to be sent, and who it was against. */ mine: Challenge; rival: Challenge | null; level: number; stars: number; score: number; record: boolean; hoodie: string | null }
 /** What is being played: how it was dealt, over which maps, which round of the career and against whose shadow. */
 type Run = { seed: number; route: Level[]; day: number; round: 0 | 1; rival: Challenge | null; wait: boolean }
-type Result = { score: number; loop: number; stage: number; record: boolean }
+type Result = { score: number; loop: number; stage: number; record: boolean; board: BoardId | null; day?: number }
 const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', CAREER_KEY = 'danz-butano-career-v1', GHOSTS = 'danz-butano-ghosts-v1', ROUND_KEY = 'danz-butano-round-v1', SECOND = 'danz-butano-career-2-v1', LEFTY = 'danz-butano-lefty-v1', HOODIE = 'danz-butano-hoodie-v1', COVER = '/arcade/butano/portada-y-las-llaves-v1.webp', SCENE = '/arcade/butano/escenario-v1.webp'
 const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Local practice: storage is optional. */ } }
@@ -44,6 +46,7 @@ const secs = (n: number) => `${n.toFixed(1).replace('.', ',')} s`
 /** Your best run of each level: where you were ten times a second. */
 const readGhosts = (): Record<string, number[]> => { const v = read<unknown>(GHOSTS, {}); return v && typeof v === 'object' ? v as Record<string, number[]> : {} }
 const today = () => daySeed(new Date())
+const TABLES = ['llaves-casa', 'llaves-hoy'] as const
 const num = (n: number) => n.toLocaleString('es-ES')
 const digits = (n: number) => String(n).padStart(6, '0')
 /** A sprite as crisp SVG, for the scoreboard and the buttons. */
@@ -177,7 +180,7 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
           else if (e.type === 'over' && mode === 'carrera') finish(g, 0, path)
           else if (e.type === 'over') {
             const best = save(g)
-            setResult({ score: g.score, loop: g.loop, stage: g.level.number, record: g.score > best })
+            setResult({ score: g.score, loop: g.loop, stage: g.level.number, record: g.score > best, board: mode === 'reto' ? 'llaves-hoy' : startAt === 0 ? 'llaves-casa' : null, day: mode === 'reto' ? runNow.current.day : undefined })
             done.current = window.setTimeout(() => { setPlaying(false); release() }, 1900)
           }
         }
@@ -265,8 +268,8 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
     ]
     return <ArcadeLobby title={GAME_TITLE} artTitle art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' || id === 'casa' ? id : 'carrera'; setModeState(m); write(MODE, m) }}
       summary={mode === 'carrera' ? `${round ? 'Otra ronda · ' : ''}Nivel ${pick + 1} · ${CAREER[pick].name}` : mode === 'reto' ? `${plan.rule.name} · Récord de hoy ${num(daily)}` : `Récord ${num(records.best)} · ${records.stars.reduce((a, b) => a + b, 0)}/9 estrellas`}
-      event={result ? <p className="butano-result" role="status">{result.record ? 'NUEVO RÉCORD · ' : 'WiTzMi · '}{num(result.score)} PUNTOS · VUELTA {result.loop + 1}, PANTALLA {result.stage}</p> : undefined}
-      onBack={onBack} action={{ label: mode === 'carrera' ? `JUGAR NIVEL ${pick + 1}` : 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => start() }}
+      event={result ? <p className="butano-result" role="status">{result.record ? 'NUEVO RÉCORD · ' : 'WiTzMi · '}{num(result.score)} PUNTOS · VUELTA {result.loop + 1}, PANTALLA {result.stage}{result.board && <ScoreRank board={result.board} score={result.score} day={result.day} boards={TABLES}/>}</p> : undefined}
+      ranking={{ boards: TABLES, start: mode === 'reto' ? 'llaves-hoy' : 'llaves-casa' }} onBack={onBack} action={{ label: mode === 'carrera' ? `JUGAR NIVEL ${pick + 1}` : 'JUGAR AHORA', hint: 'Sin DANZPOINTS', onClick: () => start() }}
       settings={<div className="butano-settings">
         {mode === 'carrera' ? <>
           {levelsDone === CAREER.length && <div className="butano-rounds" role="group" aria-label="Ronda">{([0, 1] as const).map(r => <button key={r} type="button" aria-pressed={round === r} onClick={() => setRound(r)}>{r ? 'OTRA RONDA' : 'PRIMERA RONDA'}</button>)}</div>}
