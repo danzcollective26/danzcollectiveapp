@@ -314,3 +314,20 @@
 .clash-friend{flex:1 1 130px;min-height:58px!important;border:2px solid #ffd23f!important;font-weight:900!important}
 @media (max-width:480px){.clash-menu-actions .clash-mute{flex:0 0 auto;font-size:12px!important;padding-inline:8px!important}.clash-friend{font-size:13px!important;padding-inline:6px!important}}
 @media (max-width:360px){.clash-menu-actions{flex-wrap:wrap}.clash-menu-actions .clash-go{flex:1 0 100%;min-height:50px}.clash-friend{min-height:46px!important}}
+
+/* Learning: what to press now glows, and advice after losing. */
+.clash-fight[data-teach=jab] .clash-btn-a,.clash-fight[data-teach=heavy] .clash-btn-a,.clash-fight[data-teach=special] .clash-btn-b,.clash-fight[data-teach=super] .clash-btn-c,.clash-fight[data-teach=heavy] .clash-arrows .right,.clash-fight[data-teach=block] .clash-arrows .left{animation:clash-teach .6s ease-in-out infinite alternate}
+.clash-fight[data-teach] .clash-arrows span{border-radius:50%}
+@keyframes clash-teach{to{box-shadow:0 0 0 5px #fff,0 0 26px 8px currentColor}}
+@media (prefers-reduced-motion:reduce){.clash-fight[data-teach] .clash-btn,.clash-fight[data-teach] .clash-arrows span{animation-duration:0s!important;animation-iteration-count:1!important;animation-fill-mode:forwards!important}}
+.clash-overlay .clash-tip{max-width:44ch;padding:8px 14px;border-radius:12px;background:#ffd23f1f;font-size:15px;line-height:1.35}
+.clash-tip b{color:#ffd23f;letter-spacing:.06em}
+.clash-overlay .clash-softer{border-color:#7dffda;color:#7dffda}
+.clash-overlay.clash-moves{overflow-y:auto;align-content:start}
+.clash-moves h2{font-size:clamp(28px,6vw,44px)}
+.clash-moves ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px 20px;width:min(860px,100%);text-align:left}
+.clash-moves li{display:grid;gap:1px;padding:5px 0;border-bottom:1px solid #ffffff22}
+.clash-moves li b{font-size:12px;letter-spacing:.05em;color:#ffd23f}
+.clash-moves li span{font-size:16px;font-weight:800}
+.clash-overlay.clash-moves small{font-size:13px}
+.clash-overlay.clash-moves .clash-go{flex:none}

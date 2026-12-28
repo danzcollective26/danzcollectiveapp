@@ -70,7 +70,7 @@ const common = {
 export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   chicharro: {
     id: 'chicharro', name: 'CHICHA-BASS', studio: 'Música · técnico', initials: 'CB', color: '#e8213a', accent: '#f4f0e6',
-    walk: 5.2, backWalk: 4.2, jumpVelocity: 21, jumpSpeed: 6, health: 1035,
+    walk: 5.2, backWalk: 4.2, jumpVelocity: 21, jumpSpeed: 6, health: 1050,
     quotes: { intro: 'Una más y nos vamos.', win: 'Era la última. Ahora sí.', super: '¡HIPHOP BASS!' },
     moves: {
       ...common,
@@ -83,7 +83,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   roncero: {
     id: 'roncero', name: 'RON007', studio: 'Moda y gestión · distancia', initials: 'R7', color: '#1f7bff', accent: '#9fd2ff',
-    walk: 5, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.6, health: 990,
+    walk: 5, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.6, health: 980,
     quotes: { intro: 'Me llamo Ron. Ron Cero Cero Siete.', win: 'Agitado, no removido.', super: '¡LICENCIA PARA BAILAR!' },
     moves: {
       ...common,
@@ -175,7 +175,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   bauldozer: {
     id: 'bauldozer', name: 'BAULDOZER', studio: 'Producción · cargas', initials: 'BZ', color: '#ffd21f', accent: '#0b0b0f',
-    walk: 4.6, backWalk: 4, jumpVelocity: 19, jumpSpeed: 5.4, health: 1068,
+    walk: 4.6, backWalk: 4, jumpVelocity: 19, jumpSpeed: 5.4, health: 1052,
     quotes: { intro: 'Esto lo monto yo.', win: 'Hecho a medida.', super: '¡DESMONTAJE!' },
     moves: {
       ...common,
@@ -214,7 +214,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   monolito: {
     id: 'monolito', name: 'MONOLITO', studio: 'Seguridad · jefe final', initials: 'MO', color: '#ffd400', accent: '#0b0b0f',
-    walk: 4.4, backWalk: 3.6, jumpVelocity: 18, jumpSpeed: 5, health: 1220,
+    walk: 4.4, backWalk: 3.6, jumpVelocity: 18, jumpSpeed: 5, health: 1235,
     quotes: { intro: 'Hoy no entras.', win: 'Fuera. Y no vuelvas.', super: '¡LISTA NEGRA!' },
     moves: {
       ...common,

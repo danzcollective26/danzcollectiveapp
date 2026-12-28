@@ -4,7 +4,7 @@
  * same `fighterMotion` as the drawn look, so both read the fight in the same way. No three.js here.
  */
 import type { Fighter } from './engine.ts'
-import { moveOf } from './engine.ts'
+import { moveOf, risen } from './engine.ts'
 import { TILE, type Motion } from './motion.ts'
 
 /** x forward, y up, z towards the camera, from the feet, in world units. Angles in degrees. */
@@ -65,7 +65,8 @@ export function rigName(f: Fighter, m: Motion): RigName {
     case 'blockstun': return f.crouchBlock ? 'blockLow' : 'block'
     case 'hitstun': return f.y > 0 ? 'fly' : f.combo % 2 ? 'hurtBack' : 'hurtFront'
     case 'dizzy': return 'limp'
-    case 'knockdown': return f.frame > 33 ? 'crouch' : 'lie'
+    case 'land': return 'crouch'
+    case 'knockdown': return f.wake === 'roll' && f.frame > 30 || risen(f) > 33 ? 'crouch' : 'lie'
     case 'ko': return f.y > 0 ? 'fly' : 'lie'
     case 'win': return f.frame < 8 ? 'crouch' : WIN[f.def]
     case 'jump': return f.frame >= 4 && f.vy <= 9 && f.vy > -9 ? 'tuck' : 'rise'

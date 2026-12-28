@@ -2,7 +2,7 @@
  * TEKNO K.O. — RETO DEL DÍA: one fight a day with a fighter, a rival, a place and a rule chosen by
  * the date, the same for everybody. It needs no server: the calendar is the seed.
  */
-import type { Difficulty } from './ai.ts'
+import { levelName, type Difficulty } from './ai.ts'
 import { GUARD_MAX, HYPE_MAX, FPS, type ClashInput, type ClashState } from './engine.ts'
 import { FIGHTERS, FIGHTER_IDS, type FighterDef } from './fighters.ts'
 import type { ClashStageName } from './scenery.ts'
@@ -19,9 +19,9 @@ export const RULES: Record<DailyRule, [name: string, how: string]> = {
 }
 const RULE_IDS = Object.keys(RULES) as DailyRule[], PLACES: ClashStageName[] = ['pista', 'estudio', 'puerta']
 
-export interface Daily { day: string; seed: number; fighters: [FighterId, FighterId]; stage: ClashStageName; rule: DailyRule; difficulty: Difficulty }
-/** `stars` and `tries` belong to `day`; `streak` counts days in a row won, up to `won`. */
-export interface DailySave { day: string; stars: number; tries: number; streak: number; won: string }
+export interface Daily { day: string; seed: number; fighters: [FighterId, FighterId]; stage: ClashStageName; rule: DailyRule; level: number; difficulty: Difficulty }
+/** `stars` and `tries` belong to `day`; `streak` counts days fought, win or lose, up to `last`. One missed day a week is forgiven: `pardon` is the last time. */
+export interface DailySave { day: string; stars: number; tries: number; streak: number; last: string; pardon: string }
 
 export const DAILY_KEY = 'danz-clash-daily-v1'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -33,9 +33,11 @@ export function dailyFor(day: string): Daily {
   const n = dayNumber(day), total = FIGHTER_IDS.length, lap = Math.floor(n / total)
   // Everybody in the roster comes round every 12 days, with a different rule on each lap.
   const me = (n * 5 + lap) % total, rival = (me + 1 + (Math.imul(n, 2654435761) >>> 8) % (total - 1)) % total, weekday = (n + 4) % 7
+  // The rule already makes it special: easy on weekdays, a bit more on Saturday and Sunday.
+  const level = weekday === 0 || weekday === 6 ? 0.6 : 0.3
   return {
     day, seed: Math.imul(n, 7919) >>> 0, fighters: [FIGHTER_IDS[me], FIGHTER_IDS[rival]], stage: PLACES[(n + lap) % PLACES.length],
-    rule: RULE_IDS[n % RULE_IDS.length], difficulty: weekday === 0 || weekday === 6 ? 'dificil' : 'normal',
+    rule: RULE_IDS[n % RULE_IDS.length], level, difficulty: levelName(level),
   }
 }
 
@@ -61,19 +63,27 @@ export function dailyStars(state: ClashState, daily: Daily): number {
   const [me, rival] = state.fighters, lost = rival.rounds - (daily.rule === 'debajo' ? 1 : 0)
   return 1 + (lost <= 0 ? 1 : 0) + (me.hp >= startLife(daily) / 2 ? 1 : 0)
 }
-export function dailyResult(save: DailySave, day: string, stars: number): DailySave {
-  const today = save.day === day ? save : { ...save, day, stars: 0, tries: 0 }, first = stars > 0 && save.won !== day
-  const follows = DAY.test(save.won) && dayNumber(day) - dayNumber(save.won) === 1
-  return { day, tries: today.tries + 1, stars: Math.max(today.stars, stars), streak: first ? (follows ? save.streak + 1 : 1) : save.streak, won: first ? day : save.won }
+/** Whether the streak goes on at `day`: yes with yesterday or today, and with one day missing if none was forgiven that week. */
+function follows(save: DailySave, day: string): 'yes' | 'pardon' | 'no' {
+  const gap = DAY.test(save.last) ? dayNumber(day) - dayNumber(save.last) : Infinity
+  if (gap === 0 || gap === 1) return 'yes'
+  return gap === 2 && !(DAY.test(save.pardon) && dayNumber(day) - dayNumber(save.pardon) < 7) ? 'pardon' : 'no'
 }
-/** What the menu shows on `day`: a streak is alive while yesterday or today is won. */
+/** Score a try. Giving up in the middle (`finished` false) counts as a try, but not for the streak. */
+export function dailyResult(save: DailySave, day: string, stars: number, finished = true): DailySave {
+  const today = save.day === day ? save : { ...save, day, stars: 0, tries: 0 }, first = finished && save.last !== day, next = follows(save, day)
+  return {
+    day, tries: today.tries + 1, stars: Math.max(today.stars, stars),
+    streak: first ? (next === 'no' ? 1 : save.streak + 1) : save.streak, last: first ? day : save.last, pardon: first && next === 'pardon' ? day : save.pardon,
+  }
+}
+/** What the menu shows on `day`: a streak is alive while it can still go on. */
 export function dailyView(save: DailySave, day: string) {
-  const gap = DAY.test(save.won) ? dayNumber(day) - dayNumber(save.won) : Infinity
-  return { stars: save.day === day ? save.stars : 0, tries: save.day === day ? save.tries : 0, streak: gap === 0 || gap === 1 ? save.streak : 0 }
+  return { stars: save.day === day ? save.stars : 0, tries: save.day === day ? save.tries : 0, streak: follows(save, day) === 'no' ? 0 : save.streak }
 }
 export function parseDaily(raw: string | null): DailySave {
   const count = (n: unknown, max = 1e6) => Number.isInteger(n) && (n as number) >= 0 ? Math.min(n as number, max) : 0, date = (d: unknown) => typeof d === 'string' && DAY.test(d) ? d : ''
-  try { const v = JSON.parse(raw ?? 'null'); return { day: date(v?.day), stars: count(v?.stars, 3), tries: count(v?.tries), streak: count(v?.streak), won: date(v?.won) } } catch { return { day: '', stars: 0, tries: 0, streak: 0, won: '' } }
+  try { const v = JSON.parse(raw ?? 'null'); return { day: date(v?.day), stars: count(v?.stars, 3), tries: count(v?.tries), streak: count(v?.streak), /* Older saves counted days won. */ last: date(v?.last) || date(v?.won), pardon: date(v?.pardon) } } catch { return { day: '', stars: 0, tries: 0, streak: 0, last: '', pardon: '' } }
 }
 export function shareDaily(daily: Daily, view: ReturnType<typeof dailyView>) {
   const [me, rival] = daily.fighters.map(id => FIGHTERS[id].name), [, month, day] = daily.day.split('-')

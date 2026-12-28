@@ -5,7 +5,7 @@
  * effects and drawings stay aligned however much the place turns behind them.
  */
 import * as THREE from 'three'
-import { BEAT_FRAMES, STAGE, defOf, type ClashState, type Fighter, type PlayerId } from './engine'
+import { BEAT_FRAMES, STAGE, defOf, risen, type ClashState, type Fighter, type PlayerId } from './engine'
 import { moveFx, superFx } from './fx'
 import { Figure, softwareGl, toonSteps } from './figure3d'
 import { fighterMotion } from './motion'
@@ -71,7 +71,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
 
   const drawFighter = (state: ClashState, i: PlayerId, front: boolean, k: number, view: ReturnType<Show['view']>) => {
     const f = state.fighters[i], other = state.fighters[i ? 0 : 1], { zoom, sx, sy } = view, figure = figures[i], motion = fighterMotion(f, state.frame, reduced)
-    const lying = f.y <= 0 && (f.state === 'ko' || (f.state === 'knockdown' && f.frame < 34)), wide = (lying ? 280 : 200) - Math.min(100, f.y / 3), x = f.x - STAGE.width / 2 + show.rattle(f, state, 1)
+    const lying = f.y <= 0 && (f.state === 'ko' || (f.state === 'knockdown' && risen(f) < 34)), wide = (lying ? 280 : 200) - Math.min(100, f.y / 3), x = f.x - STAGE.width / 2 + show.rattle(f, state, 1)
     blobs[i].position.set(x - (lying ? f.facing * 60 : 0), 3 + i * 0.4, 0); blobs[i].scale.set(wide, lying ? 90 : 74, 1)
     const aura = auras[i]; aura.visible = f.state === 'attack' && f.move === 'super'
     if (aura.visible) { aura.position.set(x, f.y + 150, 0); const m = aura.material; m.color.set(defOf(f).color); m.opacity = 0.75 }
@@ -85,7 +85,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     const X = sx(f.x), Y = sy(f.y)
     if (!reduced) show.swing(pen, f, X, Y, zoom, reduced)
     moveFx(pen, f, sx, sy, zoom, reduced, true); show.status(pen, f, state, X, Y, zoom)
-    if (state.training) show.trainingBoxes(pen, f, sx, sy, zoom, inkRatio)
+    if (hooks.boxes) show.trainingBoxes(pen, f, sx, sy, zoom, inkRatio)
   }
 
   const draw = (state: ClashState, k: number) => {

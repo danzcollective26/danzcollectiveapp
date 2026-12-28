@@ -5,7 +5,7 @@
  * requestAnimationFrame.
  */
 import Phaser from 'phaser'
-import { BEAT_FRAMES, STAGE, defOf, type ClashState, type Fighter, type PlayerId } from './engine'
+import { BEAT_FRAMES, STAGE, defOf, risen, type ClashState, type Fighter, type PlayerId } from './engine'
 import { fighterArt } from './fighters'
 import { drawShot, moveFx, superFx } from './fx'
 import { POSES, TILE, bend, fighterMotion, motionArt, type Motion } from './motion'
@@ -203,7 +203,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
     drawFighter(state: ClashState, index: PlayerId, depth: number, sx: (x: number) => number, sy: (y: number) => number, zoom: number, k: number, reduced: boolean) {
       const f = state.fighters[index], puppet = this.puppets[index], g = this.under, x = sx(f.x), y = sy(f.y)
       const motion = fighterMotion(f, state.frame, reduced)
-      const lying = f.y <= 0 && (f.state === 'ko' || (f.state === 'knockdown' && f.frame < 34))
+      const lying = f.y <= 0 && (f.state === 'ko' || (f.state === 'knockdown' && risen(f) < 34))
       const wide = (lying ? 250 : 170) - Math.min(90, f.y / 3)
       const shadowX = x - (lying ? f.facing * 60 * zoom : 0)
       g.fillStyle(0x05030a, 0.3).fillEllipse(shadowX, sy(0) + 3 * zoom, wide * zoom, 26 * zoom)
@@ -232,7 +232,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
       if (!reduced) show.swing(this.over, f, x, y, zoom, reduced)
       moveFx(this.over, f, sx, sy, zoom, reduced)
       show.status(this.over, f, state, x, y, zoom)
-      if (state.training) show.trainingBoxes(this.over, f, sx, sy, zoom, retro ? 1 : ratio)
+      if (hooks.boxes) show.trainingBoxes(this.over, f, sx, sy, zoom, retro ? 1 : ratio)
     }
 
     tint(body: Phaser.GameObjects.Mesh2D, f: Fighter, state: ClashState, white: number) {

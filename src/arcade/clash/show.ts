@@ -14,6 +14,8 @@ export interface ClashStageHooks {
   read(): ClashState
   paused(): boolean
   reducedMotion: boolean
+  /** Draw the hit boxes, to learn distances. */
+  boxes: boolean
   /** Backdrop: the club floor, the DANZ studio or the club door. */
   stage?: ClashStageName
   /** The 3D context died: the page can switch to the other stage. */

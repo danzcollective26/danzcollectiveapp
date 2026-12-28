@@ -5,14 +5,16 @@ import { invitedRoom } from '../invite'
 import { turnText } from '../turno'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createClashAudio, type ClashAudio } from './audio'
-import { createCpu, cpuInput, dummyInput, DIFFICULTY_LABEL, type Cpu, type Difficulty, type DummyMode } from './ai'
+import { createCpu, cpuInput, dummyInput, levelName, DIFFICULTY_LABEL, LEVEL, type Cpu, type Difficulty, type DummyMode } from './ai'
 import { GUARD_MAX, HYPE_MAX, NO_INPUT, ROUNDS_TO_WIN, ROUND_FRAMES, createClash, stepClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
 import { FIGHTERS, FIGHTER_IDS, ROSTER, fighterArt, fighterFace, type FighterDef } from './fighters'
-import { ARCADE_KEY, ARCADE_STEPS, arcadeLadder, arcadeResult, climbOf, parseArcade, type ArcadeSave, type Rung } from './arcade'
+import { ARCADE_KEY, ARCADE_STEPS, PATIENCE, arcadeLadder, arcadeResult, climbOf, easeRung, rungLevel, parseArcade, type ArcadeSave, type Rung } from './arcade'
 import { DAILY_KEY, RULES, dailyFor, dailyResult, dailyStars, dailyView, dayKey, holdDailyRule, parseDaily, shareDaily, startDailyRound, type Daily } from './daily'
 import { ENDINGS } from './endings'
 import { ClashPodium } from './ClashPodium'
-import { TRIALS, trackTrial, type TrialRun } from './trials'
+import { FIRST_LESSON, TRIALS, trackTrial, wantsAttack, type TrialRun } from './trials'
+import { easyChain, newTally, tallyUp, tipFor } from './help'
+import { ClashMoves } from './ClashMoves'
 import type { ClashStageName } from './scenery'
 import type { ClashStage, ClashStageHooks } from './show'
 import { ClashOnline } from './ClashOnline'
@@ -26,11 +28,12 @@ type Mode = 'arcade' | 'daily' | 'cpu' | 'versus' | 'online' | 'training'
 type FighterId = FighterDef['id']
 interface Setup { mode: Mode; difficulty: Difficulty; fighters: [FighterId, FighterId]; controls: [ClashControlKind, ClashControlKind]; dummy: DummyMode; muted: boolean; pad: PadSetup; stage: ClashStageName; /** 3D place, or the pixelated arcade look. */ look: '3d' | 'retro' }
 /** What is on right now: the menu choice, or the rung of the arcade ladder. */
-interface Bout { fighters: Setup['fighters']; difficulty: Difficulty; stage: ClashStageName; look: Setup['look']; rung: Rung | null; step: number; daily: Daily | null }
+interface Bout { fighters: Setup['fighters']; /** 0 FÁCIL, 1 NORMAL, 2 DIFÍCIL. */ level: number; stage: ClashStageName; look: Setup['look']; /** The first fight ever is a lesson. */ lesson: boolean; rung: Rung | null; step: number; daily: Daily | null }
 interface Held { x: Axis; y: Axis; a: boolean; b: boolean; c: boolean }
 
 const SETUP_KEY = 'danz-clash-setup-v1'
 const RECORD_KEY = 'danz-clash-record-v1'
+const LESSON_KEY = 'danz-clash-lesson-v1'
 const DEFAULT_SETUP: Setup = { mode: 'arcade', difficulty: 'normal', fighters: ['chicharro', 'roncero'], controls: ['arrows', 'arrows'], dummy: 'quieto', muted: false, pad: DEFAULT_PAD, stage: 'pista', look: '3d' }
 const MODE_LABEL: Record<Mode, string> = { arcade: 'ARCADE', daily: 'RETO DEL DÍA', cpu: 'CONTRA LA MÁQUINA', versus: 'DUELO LOCAL', online: 'ONLINE', training: 'ENTRENAMIENTO' }
 
@@ -67,6 +70,8 @@ const readArcade = () => { try { return parseArcade(localStorage.getItem(ARCADE_
 const readDaily = () => { try { return parseDaily(localStorage.getItem(DAILY_KEY)) } catch { return parseDaily(null) } }
 const readRecord = (): { wins: number; losses: number } => { try { const v = JSON.parse(localStorage.getItem(RECORD_KEY) ?? 'null'); return { wins: Number(v?.wins) || 0, losses: Number(v?.losses) || 0 } } catch { return { wins: 0, losses: 0 } } }
 
+/** Nobody who has already fought gets the lesson. */
+const isFirstTime = () => { try { return localStorage.getItem(LESSON_KEY) === null && [ARCADE_KEY, DAILY_KEY, RECORD_KEY].every(k => localStorage.getItem(k) === null) } catch { return false } }
 const KEYS: Record<string, [PlayerId, keyof Held, number]> = {
   KeyA: [0, 'x', -1], KeyD: [0, 'x', 1], KeyW: [0, 'y', -1], KeyS: [0, 'y', 1], KeyF: [0, 'a', 1], KeyG: [0, 'b', 1], KeyH: [0, 'c', 1],
   ArrowLeft: [1, 'x', -1], ArrowRight: [1, 'x', 1], ArrowUp: [1, 'y', -1], ArrowDown: [1, 'y', 1], KeyK: [1, 'a', 1], KeyL: [1, 'b', 1], Semicolon: [1, 'c', 1],
@@ -84,7 +89,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const [screen, setScreen] = useState<'menu' | 'fight'>('menu')
   const [picking, setPicking] = useState<PlayerId>(0)
   const [paused, setPaused] = useState(false)
-  const [result, setResult] = useState<{ winner: PlayerId | 'draw'; text: string } | null>(null)
+  const [result, setResult] = useState<{ winner: PlayerId | 'draw'; text: string; tip: string } | null>(null)
   const [record, setRecord] = useState(readRecord)
   const [arcade, setArcade] = useState(readArcade)
   const [daily, setDaily] = useState(readDaily)
@@ -108,7 +113,10 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const pausedRef = useRef(false)
   /** 3, 2, 1 before going on after a pause. */
   const [count, setCount] = useState(0), counting = useRef(0)
-  const [adjusting, setAdjusting] = useState(false)
+  const [panel, setPanel] = useState<'settings' | 'moves' | null>(null)
+  const tally = useRef(newTally())
+  /** Losses in a row against the machine at this level. */
+  const [falls, setFalls] = useState(0)
   /** Day of the challenge on screen; after midnight the menu says so before changing the fight. */
   const [day, setDay] = useState(() => dayKey(new Date())), [newDay, setNewDay] = useState(false)
   const settled = useRef(false)
@@ -130,7 +138,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const stopCount = () => { window.clearInterval(counting.current); counting.current = 0; setCount(0) }
   const resume = () => {
     if (setupRef.current.mode === 'online') { pausedRef.current = false; setPaused(false); audio.current?.resume(); return }
-    stopCount(); setPaused(false); setAdjusting(false); audio.current?.resume(); setCount(3)
+    stopCount(); setPaused(false); setPanel(null); audio.current?.resume(); setCount(3)
     let left = 3
     counting.current = window.setInterval(() => { left -= 1; setCount(left); if (left <= 0) { stopCount(); pausedRef.current = false } }, 500)
   }
@@ -217,25 +225,30 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       const events = link.step(inputFor(0)), s = link.net?.state
       if (!s) return []
       state.current = s; sense(s, events, link.view.me); updateHud(s, events)
-      if (events.some(e => e.type === 'over') && s.winner !== null) setResult({ winner: s.winner, text: verdict(s.winner, s) })
+      if (events.some(e => e.type === 'over') && s.winner !== null) setResult({ winner: s.winner, text: verdict(s.winner, s), tip: '' })
       return events
     }
     const s = state.current; if (!s) return []
     const today = boutRef.current?.daily ?? null
-    const p1 = today ? holdDailyRule(s, today, inputFor(0)) : inputFor(0)
-    const p2 = cfg.mode === 'versus' ? inputFor(1) : cfg.mode === 'training' ? dummyInput(s, 1, TRIALS[trialRef.current.index]?.steps[0].slot === 'cut' ? 'ataca' : cfg.dummy) : cpu.current ? cpuInput(cpu.current, s) : { ...NO_INPUT }
+    const learning = boutRef.current?.lesson ? FIRST_LESSON : cfg.mode === 'training' ? TRIALS : null, lesson = learning?.[trialRef.current.index]
+    let p1 = today ? holdDailyRule(s, today, inputFor(0)) : inputFor(0)
+    if (!learning && cfg.mode !== 'versus' && levelName(boutRef.current?.level ?? 1) === 'facil') p1 = easyChain(s, p1)
+    // In the first lesson the bar is empty until it is time to give the DROP away.
+    if (boutRef.current?.lesson) { s.fighters[0].hype = lesson?.steps[0].slot === 'super' || s.fighters[0].move === 'super' ? HYPE_MAX : 0; s.fighters[1].hype = 0 }
+    const p2 = cfg.mode === 'versus' ? inputFor(1) : learning ? dummyInput(s, 1, wantsAttack(lesson) ? 'ataca' : cfg.mode === 'training' ? cfg.dummy : 'quieto') : cpu.current ? cpuInput(cpu.current, s) : { ...NO_INPUT }
     stepClash(s, [p1, p2])
     const events = s.events
     if (today && events.some(e => e.type === 'round')) startDailyRound(s, today)
     sense(s, events, cfg.mode === 'versus' ? null : 0)
     updateHud(s, events)
-    if (cfg.mode === 'training') {
-      const next = trackTrial(trialRef.current, s)
+    tallyUp(tally.current, s, events)
+    if (learning) {
+      const next = trackTrial(trialRef.current, s, learning)
       if (next !== trialRef.current) { trialRef.current = next; setTrial(next) }
     }
     if (events.some(e => e.type === 'over') && s.winner !== null) {
       const winner = s.winner
-      setResult({ winner, text: verdict(winner, s) })
+      setResult({ winner, text: verdict(winner, s), tip: winner === 1 && cfg.mode !== 'versus' ? tipFor(tally.current) : '' })
     }
     // Saved with the blow that decides it, so leaving during the K.O. does not lose the win.
     const ahead = s.fighters.findIndex(f => f.rounds >= ROUNDS_TO_WIN)
@@ -258,6 +271,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
         })
       }
       if (cfg.mode === 'cpu' && winner !== 'draw') {
+        setFalls(n => winner === 0 ? 0 : n + 1)
         setRecord(prev => {
           const next = winner === 0 ? { ...prev, wins: prev.wins + 1 } : { ...prev, losses: prev.losses + 1 }
           try { localStorage.setItem(RECORD_KEY, JSON.stringify(next)) } catch { /* Record stays in memory. */ }
@@ -273,18 +287,18 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (screen !== 'fight' || !stage.current) return
     const cfg = boutRef.current!, mode = setupRef.current.mode
-    state.current = (mode === 'online' && room.current?.net?.state) || createClash({ p1: cfg.fighters[0], p2: cfg.fighters[1], training: mode === 'training' })
+    state.current = (mode === 'online' && room.current?.net?.state) || createClash({ p1: cfg.fighters[0], p2: cfg.fighters[1], training: mode === 'training' || cfg.lesson })
     if (cfg.daily) startDailyRound(state.current, cfg.daily)
     // The rival of the day thinks the same for everybody.
-    cpu.current = mode === 'versus' || mode === 'online' || mode === 'training' ? null : createCpu(1, cfg.difficulty, cfg.daily?.seed ?? 0x5eed + matchId * 7919)
-    pausedRef.current = false; settled.current = false; setPaused(false); setAdjusting(false); setResult(null); stopCount(); releaseAll()
+    cpu.current = mode === 'versus' || mode === 'online' || mode === 'training' || cfg.lesson ? null : createCpu(1, cfg.level, cfg.daily?.seed ?? 0x5eed + matchId * 7919)
+    pausedRef.current = false; settled.current = false; tally.current = newTally(); setPaused(false); setPanel(null); setResult(null); stopCount(); releaseAll()
     let destroy: (() => void) | null = null, cancelled = false
     const open = async (look: Setup['look'] | 'plain') => {
       let handle: ClashStage | null = null
       // Signs and labels are painted once, so the lettering has to be there first; a slow network does not hold the fight.
       await Promise.race([document.fonts?.load('40px "Clash Anton"').catch(() => undefined), new Promise(done => setTimeout(done, 900))])
       if (cancelled || !stage.current) return
-      const hooks: ClashStageHooks = { tick: () => tickRef.current(), read: () => state.current!, paused: () => pausedRef.current, reducedMotion: reduced, stage: cfg.stage, lost: () => { destroy?.(); destroy = null; void open('plain') } }
+      const hooks: ClashStageHooks = { tick: () => tickRef.current(), read: () => state.current!, paused: () => pausedRef.current, reducedMotion: reduced, boxes: mode === 'training', stage: cfg.stage, lost: () => { destroy?.(); destroy = null; void open('plain') } }
       if (look === '3d') { const { createStage3d } = await import('./stage3d'); if (cancelled || !stage.current) return; handle = createStage3d(stage.current, hooks) }
       if (!handle) { const { createClashStage } = await import('./render'); if (cancelled || !stage.current) return; handle = createClashStage(stage.current, hooks, look === 'retro') }
       destroy = handle.destroy
@@ -333,17 +347,49 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     if (setup.mode === 'daily' && now !== day) { setDay(now); setNewDay(true); return }
     setNewDay(false); prepare()
     trialRef.current = { index: 0, lit: 0 }; setTrial(trialRef.current)
-    open(arcade); setScreen('fight')
+    setFalls(0); open(arcade, { lesson: setup.mode === 'arcade' && isFirstTime() }); setScreen('fight')
   }
   /** Fix who fights, where and how hard, and start. */
-  const open = (save: ArcadeSave) => {
+  const open = (save: ArcadeSave, { lesson = false, difficulty = setup.difficulty } = {}) => {
     const today = setup.mode === 'daily' ? dailyFor(day) : null
-    const { step } = climbOf(save, setup.fighters[0]), rung = setup.mode === 'arcade' ? arcadeLadder(setup.fighters[0])[step] : null
+    const climb = climbOf(save, setup.fighters[0]), { step } = climb, rung = setup.mode === 'arcade' ? arcadeLadder(setup.fighters[0])[step] : null
     const next: Bout = rung
-      ? { fighters: [setup.fighters[0], rung.rival], difficulty: rung.difficulty, stage: rung.stage, look: setup.look, rung, step, daily: null }
-      : today ? { fighters: today.fighters, difficulty: today.difficulty, stage: today.stage, look: setup.look, rung: null, step: 0, daily: today }
-      : { fighters: setup.fighters, difficulty: setup.difficulty, stage: setup.stage, look: setup.look, rung: null, step: 0, daily: null }
+      ? { fighters: [setup.fighters[0], rung.rival], level: rungLevel(rung, climb), stage: rung.stage, look: setup.look, lesson, rung, step, daily: null }
+      : today ? { fighters: today.fighters, level: today.level, stage: today.stage, look: setup.look, lesson, rung: null, step: 0, daily: today }
+      : { fighters: setup.fighters, level: LEVEL[difficulty], stage: setup.stage, look: setup.look, lesson, rung: null, step: 0, daily: null }
     setShared(''); boutRef.current = next; setBout(next); setMatchId(id => id + 1)
+  }
+  /** The lesson is over, or skipped: straight into the first fight. */
+  const endLesson = () => {
+    try { localStorage.setItem(LESSON_KEY, 'done') } catch { /* It will be offered again next time. */ }
+    open(arcade)
+  }
+  const endLessonRef = useRef(endLesson); endLessonRef.current = endLesson
+  const learnt = screen === 'fight' && Boolean(bout?.lesson) && trial.index >= FIRST_LESSON.length
+  useEffect(() => {
+    if (!learnt) return
+    const t = window.setTimeout(() => endLessonRef.current(), 1600)
+    return () => window.clearTimeout(t)
+  }, [learnt])
+  /** Leaving or starting again in the middle of the daily fight spends the try. */
+  const giveUp = () => {
+    const s = state.current, today = boutRef.current?.daily
+    if (!today || !s || settled.current || (s.phase === 'intro' && s.round === 1)) return
+    settled.current = true
+    setDaily(prev => {
+      const next = dailyResult(prev, today.day, 0, false)
+      try { localStorage.setItem(DAILY_KEY, JSON.stringify(next)) } catch { /* The try stays in memory. */ }
+      return next
+    })
+  }
+  const softer = () => {
+    if (boutRef.current?.rung) {
+      const next = easeRung(arcade, setup.fighters[0])
+      try { localStorage.setItem(ARCADE_KEY, JSON.stringify(next)) } catch { /* The climb stays in memory. */ }
+      setArcade(next); open(next); return
+    }
+    const difficulty: Difficulty = setup.difficulty === 'dificil' ? 'normal' : 'facil'
+    setFalls(0); update({ difficulty }); open(arcade, { difficulty })
   }
   const skipTrial = () => { trialRef.current = { index: trialRef.current.index + 1, lit: 0 }; setTrial(trialRef.current) }
   /** The room decides when a fight starts; every new `match` is one. */
@@ -352,14 +398,14 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (!match || !room.current) return
     const { fighters, stage } = room.current.view
-    const next: Bout = { fighters, difficulty: 'normal', stage, look: setupRef.current.look, rung: null, step: 0, daily: null }
+    const next: Bout = { fighters, level: 1, stage, look: setupRef.current.look, lesson: false, rung: null, step: 0, daily: null }
     setShared(''); boutRef.current = next; setBout(next); setMatchId(id => id + 1); setScreen('fight')
   }, [match])
   useEffect(() => () => { room.current?.close(); room.current = null }, [])
   const leaveRoom = () => { room.current?.close(); room.current = null; setOnline(null) }
-  const toMenu = () => { const now = dayKey(new Date()); if (setup.mode === 'daily' && now !== day) { setDay(now); setNewDay(true) } if (setupRef.current.mode === 'online') leaveRoom(); stopCount(); setScreen('menu'); setEnding(null); setPaused(false); setResult(null); pausedRef.current = false }
+  const toMenu = () => { if (screen === 'fight') giveUp(); const now = dayKey(new Date()); if (setup.mode === 'daily' && now !== day) { setDay(now); setNewDay(true) } if (setupRef.current.mode === 'online') leaveRoom(); stopCount(); setScreen('menu'); setEnding(null); setPaused(false); setResult(null); pausedRef.current = false }
   useBackStep(screen === 'menu' && (setup.mode === 'online' || setup.mode === 'versus'), () => { if (online) leaveRoom(); else update({ mode: setup.mode === 'versus' ? 'online' : 'arcade' }) })
-  useBackStep(screen !== 'menu', () => { if (screen !== 'fight' || paused || result) toMenu(); else pause() })
+  useBackStep(screen !== 'menu', () => { if (panel) setPanel(null); else if (screen !== 'fight' || paused || result) toMenu(); else pause() })
   const setPad = (player: PlayerId) => (v: PadValue) => { touch.current[player].x = v.x; touch.current[player].y = v.y }
   const setButton = (player: PlayerId) => (button: 'a' | 'b' | 'c', held: boolean) => { touch.current[player][button] = held; if (held) latched.current[player].add(button) }
   const update = (patch: Partial<Setup>) => setSetup(prev => ({ ...prev, ...patch }))
@@ -458,7 +504,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
           <li><b>Combo:</b> si aciertas GOLPE, sigue con adelante+GOLPE, después ESPECIAL y remata con DROP.</li>
           <li><b>Repetir no vale:</b> el mismo golpe seguido sale más lento y pega menos. Bloquear siempre rompe tu guardia (barra azul).</li>
           <li><b>Dos toques</b> adelante o atrás para correr o esquivar. Si te agarran, pulsa GOLPE a la vez para soltarte.</li>
-          <li><b>AL BEAT:</b> golpear al ritmo del metrónomo (120 BPM) llena más HYPE; no hace más daño.</li>
+          <li><b>En el suelo:</b> un toque atrás rueda lejos y un toque abajo espera un poco más.</li>
+          <li><b>AL BEAT:</b> dos golpes seguidos o más al ritmo del metrónomo (120 BPM) llenan más HYPE; no hacen más daño.</li>
           <li><b>DROP:</b> con la barra de HYPE llena, el súper de tu personaje.</li>
           <li>Teclado: P1 WASD + F/G/H · P2 flechas + K/L/Ñ · Esc pausa.</li>
         </ul>
@@ -474,16 +521,17 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
 
   const versus = setup.mode === 'versus'
   const together = setup.mode === 'online', side: PlayerId = together ? online?.me ?? 0 : 0, gone = together && !result && (online?.status === 'left' || online?.status === 'broken')
-  const cpuFight = setup.mode !== 'versus' && !together && setup.mode !== 'training'
-  const lesson = setup.mode === 'training' ? TRIALS[trial.index] : undefined
+  const cpuFight = setup.mode !== 'versus' && !together && setup.mode !== 'training' && !bout.lesson
+  const lessons = bout.lesson ? FIRST_LESSON : setup.mode === 'training' ? TRIALS : null, lesson = lessons?.[trial.index]
+  const climb = climbOf(arcade, bout.fighters[0]), stuck = result?.winner === 1 && bout.level > 0 && (bout.rung ? (climb.losses ?? 0) >= PATIENCE : setup.mode === 'cpu' && falls >= PATIENCE)
   const won = result?.winner === side, champion = Boolean(bout.rung?.boss && won)
   const active = !paused && !result && !gone
   const names = bout.fighters.map(id => FIGHTERS[id].name)
-  return <section className={`clash clash-fight${versus ? ' clash-versus' : ''}`} aria-label={`TEKNO K.O. — ${MODE_LABEL[setup.mode]}`} data-hand={setup.pad.left ? 'left' : undefined} style={{ '--pad': setup.pad.size / 100, '--pad-see': setup.pad.see / 100 } as CSSProperties}>
+  return <section className={`clash clash-fight${versus ? ' clash-versus' : ''}`} aria-label={`TEKNO K.O. — ${MODE_LABEL[setup.mode]}`} data-hand={setup.pad.left ? 'left' : undefined} data-teach={bout.lesson ? lesson?.steps[0].slot : undefined} style={{ '--pad': setup.pad.size / 100, '--pad-see': setup.pad.see / 100 } as CSSProperties}>
     <div className="clash-stage" ref={stage} aria-hidden="true" />
     <div className="clash-hud" ref={hud}>
       {([0, 1] as PlayerId[]).map(i => <div key={i} className={`clash-side clash-side-${i}`}>
-        <div className="clash-name"><img src={fighterFace(bout.fighters[i])} alt="" width={40} height={40} decoding="async" />{names[i]}{i === 1 && cpuFight && <span className="clash-level"> · CPU {DIFFICULTY_LABEL[bout.difficulty]}</span>}{together && i === side && <b className="clash-you">TÚ</b>}</div>
+        <div className="clash-name"><img src={fighterFace(bout.fighters[i])} alt="" width={40} height={40} decoding="async" />{names[i]}{i === 1 && cpuFight && <span className="clash-level"> · CPU {DIFFICULTY_LABEL[levelName(bout.level)]}</span>}{together && i === side && <b className="clash-you">TÚ</b>}</div>
         <div className="clash-bar clash-hp" data-hp={i} role="img" aria-label={`Vida ${names[i]}`}><u /><i /></div>
         <div className="clash-bar clash-guard" data-guard={i} role="img" aria-label={`Guardia ${names[i]}`}><i /></div>
         <div className="clash-bar clash-hype" data-hype={i} role="img" aria-label={`HYPE ${names[i]}`}><i /><span>HYPE</span></div>
@@ -492,7 +540,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       </div>)}
       <div className="clash-center">
         <div className="clash-beat" data-beat title="AL BEAT" />
-        <div className="clash-timer" data-timer>{setup.mode === 'training' ? '∞' : ROUND_FRAMES / 60}</div>
+        <div className="clash-timer" data-timer>{lessons ? '∞' : ROUND_FRAMES / 60}</div>
       </div>
       <div className="clash-banner" data-banner aria-live="assertive" />
       <div className="clash-cutin" data-cutin aria-hidden="true"><img alt="" width={96} height={96} /><span /></div>
@@ -502,16 +550,16 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
         <img src={fighterArt(f.id)} alt="" width={262} height={560} decoding="async" /><figcaption>{f.name}<small>«{f.quotes.intro}»</small></figcaption>
       </figure> })}
       <b>VS</b>
-      {bout.rung && <em>{bout.rung.boss ? 'JEFE FINAL' : `COMBATE ${bout.step + 1} DE ${ARCADE_STEPS}`}</em>}
+      {bout.lesson ? <em>PRIMERA CLASE</em> : bout.rung && <em>{bout.rung.boss ? 'JEFE FINAL' : `COMBATE ${bout.step + 1} DE ${ARCADE_STEPS}`}</em>}
       {bout.daily && <em>{RULES[bout.daily.rule][0]}</em>}
     </div>
-    {setup.mode === 'training' && <div className="clash-trial" role="status">
+    {lessons && <div className="clash-trial" role="status">
       {lesson ? <>
-        <strong>{trial.index + 1}/{TRIALS.length} · {lesson.name}</strong>
+        <strong>{trial.index + 1}/{lessons.length} · {lesson.name}</strong>
         <span>{lesson.steps.map((st, i) => <i key={st.slot} data-lit={i < trial.lit || undefined}>{st.label}</i>)}</span>
         <small>{lesson.how}</small>
-        <button type="button" onClick={skipTrial}>SALTAR</button>
-      </> : <><strong>LECCIONES COMPLETAS</strong><small>Practica libre: ya sabes todo lo que hace falta para el ARCADE.</small></>}
+        <button type="button" onClick={bout.lesson ? endLesson : skipTrial}>{bout.lesson ? 'YA SÉ JUGAR' : 'SALTAR'}</button>
+      </> : bout.lesson ? <><strong>¡YA LO TIENES!</strong><small>Ahora de verdad: contra {names[1]}.</small></> : <><strong>LECCIONES COMPLETAS</strong><small>Practica libre: ya sabes todo lo que hace falta para el ARCADE.</small></>}
     </div>}
     <button type="button" className="clash-pause" aria-label="Pausa" onClick={() => paused ? resume() : pause()}>II</button>
     <div className="clash-controls">
@@ -526,7 +574,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     </div>
     <div className="clash-rotate" aria-hidden="true">Gira el móvil en horizontal para jugar más cómodo.</div>
     {count > 0 && <div className="clash-count" key={`n${count}`} role="status">{count}</div>}
-    {paused && !result && adjusting && <ClashSettings pad={setup.pad} control={setup.controls[0]} muted={setup.muted} vibration={canVibrate()} onPad={pad => { update({ pad }); if (pad.vibrate && !setup.pad.vibrate) navigator.vibrate?.(25) }} onControl={k => pickControl(0, k)} onMuted={muted => update({ muted })} onDone={() => setAdjusting(false)} />}
+    {paused && !result && panel === 'settings' && <ClashSettings pad={setup.pad} control={setup.controls[0]} muted={setup.muted} vibration={canVibrate()} onPad={pad => { update({ pad }); if (pad.vibrate && !setup.pad.vibrate) navigator.vibrate?.(25) }} onControl={k => pickControl(0, k)} onMuted={muted => update({ muted })} onDone={() => setPanel(null)} />}
+    {paused && !result && panel === 'moves' && <ClashMoves fighter={bout.fighters[0]} onDone={() => setPanel(null)} />}
     {together && !gone && !result && online?.quiet && <p className="clash-wait" role="status">SIN SEÑAL DE TU RIVAL. ESPERANDO…</p>}
     {gone && <div className="clash-overlay" role="dialog" aria-label="Combate cortado">
       <h2>{online?.status === 'left' ? 'TU RIVAL SE HA IDO' : 'COMBATE CORTADO'}</h2>
@@ -539,16 +588,18 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       <button type="button" onClick={() => update({ muted: !setup.muted })}>{setup.muted ? 'ACTIVAR SONIDO' : 'SILENCIAR'}</button>
       <button type="button" onClick={toMenu}>ABANDONAR</button>
     </div>}
-    {!together && paused && !result && !adjusting && <div className="clash-overlay" role="dialog" aria-label="Pausa">
+    {!together && paused && !result && !panel && <div className="clash-overlay" role="dialog" aria-label="Pausa">
       <h2>PAUSA</h2>
       <button type="button" onClick={resume}>CONTINUAR</button>
-      <button type="button" onClick={() => setMatchId(id => id + 1)}>REINICIAR</button>
+      <button type="button" onClick={() => { giveUp(); setMatchId(id => id + 1) }}>REINICIAR</button>
       <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
-      <button type="button" onClick={() => setAdjusting(true)}>AJUSTES</button>
+      <button type="button" onClick={() => setPanel('moves')}>GOLPES</button>
+      <button type="button" onClick={() => setPanel('settings')}>AJUSTES</button>
     </div>}
     {result && !gone && <div className="clash-overlay" role="dialog" aria-label="Fin del combate">
       <h2>{champion ? '¡CAMPEÓN DE LA PISTA!' : result.winner === 'draw' ? 'EMPATE' : together ? (won ? '¡GANAS!' : 'GANA TU RIVAL') : result.winner === 0 ? (versus ? 'GANA P1' : '¡GANAS!') : (versus ? 'GANA P2' : 'GANA LA CPU')}</h2>
       <p>{result.text}</p>
+      {result.tip && <p className="clash-tip"><b>CONSEJO</b> {result.tip}</p>}
       {setup.mode === 'cpu' && <small>Récord local: {record.wins} G · {record.losses} P</small>}
       {together && online && <><small>En esta sala: tú {online.wins[side]}, tu rival {online.wins[side === 0 ? 1 : 0]}</small>
         {online.status === 'left' ? <small role="status">Tu rival se ha ido.</small> : <button type="button" className="clash-go" disabled={online.ready[side]} onClick={() => { prepare(); room.current?.ready() }}>{online.ready[side] ? online.queue ? 'EN LA COLA…' : 'ESPERANDO A TU RIVAL…' : online.ready[side === 0 ? 1 : 0] ? 'TU RIVAL QUIERE LA REVANCHA' : 'REVANCHA'}</button>}{online.queue !== 0 && online.status === 'over' && <small role="status">{turnText(online.queue)}</small>}</>}
@@ -557,6 +608,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       {bout.daily && won && <button type="button" className="clash-go" onClick={() => void share(bout.daily!)}>COMPARTIR</button>}
       {shared && <small role="status">{shared}</small>}
       {champion && <button type="button" className="clash-go" onClick={() => setEnding(bout.fighters[0])}>VER EL FINAL</button>}
+      {stuck && <button type="button" className="clash-softer" onClick={softer}>{bout.rung ? 'QUE AFLOJE UN POCO' : `BAJAR A ${setup.difficulty === 'dificil' ? 'NORMAL' : 'FÁCIL'}`}</button>}
       {bout.rung ? !champion && <button type="button" className="clash-go" onClick={() => open(arcade)}>{won ? 'SIGUIENTE COMBATE' : 'CONTINUAR'}</button> : !together && <button type="button" onClick={() => { if (bout.daily && bout.daily.day !== dayKey(new Date())) toMenu(); else setMatchId(id => id + 1) }}>{bout.daily ? 'OTRO INTENTO' : 'REVANCHA'}</button>}
       <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
     </div>}
@@ -569,7 +621,7 @@ function DailyCard({ daily, view }: { daily: Daily; view: ReturnType<typeof dail
   return <div className="clash-daily">
     <strong>{name}</strong><span>{how}</span>
     <b role="img" aria-label={`${view.stars} de 3 estrellas`}>{[0, 1, 2].map(i => <i key={i} data-on={i < view.stars || undefined}>★</i>)}</b>
-    <small>★ ganar · ★ sin perder ronda · ★ con media vida o más</small>
+    <small>★ ganar · ★ sin perder ronda · ★ con media vida o más</small><small>Pelear cada día suma racha, ganes o pierdas. Un día suelto a la semana se perdona.</small>
     <small>{view.tries === 0 ? 'Hoy todavía no lo has intentado.' : `${view.tries} ${view.tries === 1 ? 'intento' : 'intentos'} hoy.`}{view.streak > 0 ? ` Racha: ${view.streak} ${view.streak === 1 ? 'día' : 'días'}.` : ''} Cambia a medianoche.</small>
   </div>
 }

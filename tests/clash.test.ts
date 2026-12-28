@@ -94,17 +94,25 @@ test('Chicharro\'s armoured special absorbs one hit and keeps going', () => {
   assert.ok(events.some(e => e.type === 'hit' && e.player === 0), 'the armoured move still lands')
 })
 
-test('AL BEAT: an attack started on the beat grants extra HYPE but no extra damage', () => {
-  const onBeat = ready(), offBeat = ready()
-  while ((onBeat.frame + 1) % BEAT_FRAMES !== 0) stepClash(onBeat, [N, N])
-  while ((offBeat.frame + 1) % BEAT_FRAMES !== BEAT_FRAMES / 2) stepClash(offBeat, [N, N])
-  const before = [onBeat.fighters[0].hype, offBeat.fighters[0].hype]
-  const a = run(onBeat, 20, tap({ a: true })).find(e => e.type === 'hit')
-  const b = run(offBeat, 20, tap({ a: true })).find(e => e.type === 'hit')
-  assert.equal(a?.onBeat, true); assert.equal(b?.onBeat, false)
-  assert.equal(a?.value, b?.value, 'same damage')
-  assert.equal(onBeat.fighters[0].hype - before[0], HYPE.beatHit)
-  assert.equal(offBeat.fighters[0].hype - before[1], HYPE.hit)
+test('AL BEAT: from the second attack in a row on the beat there is extra HYPE, never extra damage', () => {
+  // Two jabs one beat apart; `late` moves both off the beat.
+  const pair = (late: number) => {
+    const s = ready(), got: ClashEvent[] = []
+    while ((s.frame + 1 - late) % BEAT_FRAMES !== 0) stepClash(s, [N, N])
+    const from = s.frame, press = new Set([0, 60])
+    let start = s.fighters[0].hype
+    const gains: number[] = []
+    for (let i = 0; i < 100; i++) {
+      s.fighters[1].x = s.fighters[0].x + 120
+      stepClash(s, [press.has(s.frame - from) ? input({ a: true }) : N, N])
+      const hit = s.events.find(e => e.type === 'hit'); if (hit) { got.push(hit); gains.push(s.fighters[0].hype - start); start = s.fighters[0].hype }
+    }
+    return { got, gains }
+  }
+  const on = pair(0), off = pair(BEAT_FRAMES / 2)
+  assert.deepEqual(on.got.map(e => e.onBeat), [false, true]); assert.deepEqual(off.got.map(e => e.onBeat), [false, false])
+  assert.deepEqual(on.got.map(e => e.value), off.got.map(e => e.value), 'same damage')
+  assert.deepEqual(on.gains, [HYPE.hit, HYPE.beatHit]); assert.deepEqual(off.gains, [HYPE.hit, HYPE.hit])
 })
 
 test('DROP needs a full HYPE bar, spends it and lands a multi-hit super', () => {
@@ -346,4 +354,44 @@ test('no projectile is left hanging once the round is over', () => {
   s.timer = 1
   run(s, 60, () => N)
   assert.equal(s.phase, 'ko'); assert.equal(s.projectiles.length, 0)
+})
+
+test('blocking a heavy leaves time to answer; a kick that touches nobody leaves you open on landing', () => {
+  const s = ready('chicharro', 'roncero', 150)
+  let me = 0, rival = 0
+  for (let i = 0; i < 80; i++) { stepClash(s, [i === 0 ? input({ x: 1, a: true }) : N, input({ x: 1 })]); if (s.fighters[0].state === 'attack') me = i; if (s.fighters[1].state === 'blockstun') rival = i }
+  assert.ok(rival > 0 && me - rival >= 6, `the blocker is free ${me - rival} frames before`)
+  const land = (kick: boolean) => {
+    const j = ready('chicharro', 'roncero', 500); let open = 0
+    for (let i = 0; i < 90; i++) { stepClash(j, [i === 0 ? input({ y: -1 }) : kick && i === 12 ? input({ a: true }) : N, N]); if (j.fighters[0].state === 'land') open++ }
+    return open
+  }
+  assert.equal(land(false), 4); assert.equal(land(true), 8)
+})
+
+test('three ways of getting up: straight away, rolling back or a little later', () => {
+  const up = (press: Partial<ClashInput> | null) => {
+    const s = ready('chicharro', 'roncero', 115); s.fighters[1].hp = 5000
+    let down = -1, at = 0, frames = 0
+    for (let i = 0; i < 260; i++) {
+      const r = s.fighters[1]
+      if (r.state === 'knockdown' && down < 0) { down = i; at = r.x }
+      stepClash(s, [i === 0 ? input({ x: 1, a: true }) : N, down >= 0 && i === down + 14 && press ? input(press) : N])
+      if (down >= 0 && r.state === 'knockdown') frames++
+      else if (down >= 0 && i > down) return { frames, moved: r.x - at }
+    }
+    throw new Error('never got up')
+  }
+  const plain = up(null), roll = up({ x: 1 }), wait = up({ y: 1 })
+  assert.ok(Math.abs(roll.moved - plain.moved - 120) < 8, `rolls ${roll.moved - plain.moved}`); assert.equal(roll.frames, plain.frames); assert.equal(wait.frames, plain.frames + 12)
+})
+
+test('the CPU does not get stuck behind someone who only shoots', () => {
+  let near = 0
+  for (let seed = 0; seed < 8; seed++) {
+    const s = createClash({ p1: 'roncero', p2: 'chicharro' }), cpu = createCpu(1, 1, seed * 31 + 7)
+    until(s, 'fight'); s.fighters[0].x = 200; s.fighters[1].x = 1000
+    for (let i = 0; i < 60 * 12 && s.phase === 'fight'; i++) { stepClash(s, [input({ b: i % 50 === 0 }), cpuInput(cpu, s)]); if (Math.abs(s.fighters[1].x - s.fighters[0].x) < 175) { near++; break } }
+  }
+  assert.ok(near >= 7, `arrives ${near} of 8 times`)
 })

@@ -25,17 +25,26 @@ const DROP_SHARE = [0.12, 0.12, 0.12, 0.14, 0.5]
 const LATE_AIM = 3
 export const ROUNDS_TO_WIN = 2
 export const MAX_ROUNDS = 5
-/** AL BEAT: 120 BPM at 60 Hz is one beat every 30 frames, with a ±4 frame window. */
+/** AL BEAT: 120 BPM at 60 Hz is one beat every 30 frames, with a ±3 frame window. One lucky hit is not
+ *  rhythm: the reward starts with the second attack in a row on the beat. */
 export const BEAT_FRAMES = 30
-export const BEAT_WINDOW = 4
+export const BEAT_WINDOW = 3
 export const HYPE_MAX = 100
 export const HYPE = { hit: 6, beatHit: 12, taken: 4, block: 3 } as const
 export const BODY = { half: 45, stand: 260, crouch: 170 } as const
 const GRAVITY = 1.1
 const PUSH_MIN = 112
-export const THROW_RANGE = 145
+/** How close a grab starts, and how far it still reaches if the rival steps back meanwhile. */
+export const THROW_RANGE = 128
+const THROW_REACH = 145
 const BUFFER_FRAMES = 8
 const KNOCKDOWN_FRAMES = 48
+/** On the floor: a tap back rolls away, a tap down stays a little longer. */
+const WAKE = { from: 6, until: 30, roll: 120, wait: 12 } as const
+/** Coming down from a jump leaves you open, twice as long if the kick touched nobody. */
+const LANDING = 4
+/** A blocked heavy or sweep: slower to recover and hardly pushed away, so the blocker can answer. */
+const BLOCKED = { recovery: 3, push: 0.35 } as const
 /** Stamina of the guard: blocking spends it and an empty guard breaks into a long stun. */
 export const GUARD_MAX = 100
 const GUARD_REST = 45
@@ -56,7 +65,7 @@ export type Axis = -1 | 0 | 1
 export interface ClashInput { x: Axis; y: Axis; a: boolean; b: boolean; c: boolean }
 export const NO_INPUT: Readonly<ClashInput> = Object.freeze({ x: 0, y: 0, a: false, b: false, c: false })
 
-export type FighterState = 'idle' | 'walk' | 'crouch' | 'jump' | 'attack' | 'hitstun' | 'blockstun' | 'knockdown' | 'ko' | 'win' | 'dash' | 'backdash' | 'dizzy'
+export type FighterState = 'idle' | 'walk' | 'crouch' | 'jump' | 'attack' | 'hitstun' | 'blockstun' | 'knockdown' | 'ko' | 'win' | 'dash' | 'backdash' | 'dizzy' | 'land'
 export interface Fighter {
   def: FighterDef['id']
   x: number; y: number; vx: number; vy: number
@@ -69,6 +78,10 @@ export interface Fighter {
   move: MoveSlot | null
   moveHits: number
   moveOnBeat: boolean
+  /** Attacks in a row started on the beat. */
+  beats: number
+  /** How to leave the floor: straight up, rolling back or a little later. */
+  wake: 0 | 'roll' | 'wait'
   armorUsed: boolean
   airUsed: boolean
   crouchBlock: boolean
@@ -91,7 +104,7 @@ export interface Fighter {
   streak: number
   sinceMove: number
   /** Repetition count before the current attack, in case a late direction turns it into another. */
-  before: [MoveSlot | null, number, number]
+  before: [MoveSlot | null, number, number, number]
   /** Attacks started this round; tells two uses of the same move apart. */
   attacks: number
   /** Frames holding back, and frames since it was last released. */
@@ -131,14 +144,16 @@ export interface ClashState {
 
 export const isOnBeat = (frame: number) => { const m = frame % BEAT_FRAMES; return m <= BEAT_WINDOW || m >= BEAT_FRAMES - BEAT_WINDOW }
 export const defOf = (f: Fighter) => FIGHTERS[f.def]
+/** Frames on the floor as if getting up straight away, so everybody draws the same rise. */
+export const risen = (f: Fighter) => f.wake === 'wait' && f.frame > WAKE.until ? Math.max(WAKE.until, f.frame - WAKE.wait) : f.frame
 export const moveOf = (f: Fighter): MoveData | null => f.move ? defOf(f).moves[f.move] : null
 
 function makeFighter(def: FighterDef['id'], player: PlayerId): Fighter {
   return {
     def, x: player === 0 ? 480 : 920, y: 0, vx: 0, vy: 0, facing: player === 0 ? 1 : -1, hp: FIGHTERS[def].health, hype: 0,
-    state: 'idle', frame: 0, stun: 0, move: null, moveHits: 0, moveOnBeat: false, armorUsed: false, airUsed: false, crouchBlock: false,
+    state: 'idle', frame: 0, stun: 0, move: null, moveHits: 0, moveOnBeat: false, beats: 0, wake: 0, armorUsed: false, airUsed: false, crouchBlock: false,
     pushVx: 0, pushFrames: 0, combo: 0, comboDamage: 0, rounds: 0, calm: 0,
-    guard: GUARD_MAX, guardRest: 0, contact: null, contactAge: 0, extra: 0, rep: 0, lastSlot: null, streak: 0, sinceMove: STALE_FRAMES, before: [null, 0, STALE_FRAMES], attacks: 0,
+    guard: GUARD_MAX, guardRest: 0, contact: null, contactAge: 0, extra: 0, rep: 0, lastSlot: null, streak: 0, sinceMove: STALE_FRAMES, before: [null, 0, STALE_FRAMES, 0], attacks: 0,
     backAge: 0, backRest: CUT_REST, aimX: 0, aimY: 0, aimAge: 99, tapDir: 0, tapAge: 99, dash: 0, dashBuffer: 0, throwSafe: 0, buffer: { a: 0, b: 0, c: 0 }, prev: { ...NO_INPUT },
   }
 }
@@ -192,9 +207,10 @@ export function hitbox(f: Fighter, move: MoveData) {
 const overlap = (a: { x0: number; x1: number; y0: number; y1: number }, b: { x0: number; x1: number; y0: number; y1: number }) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
 
 function startMove(state: ClashState, f: Fighter, slot: MoveSlot, player: PlayerId) {
-  f.before = [f.lastSlot, f.streak, f.sinceMove]
+  f.before = [f.lastSlot, f.streak, f.sinceMove, f.beats]
   f.state = 'attack'; f.move = slot; f.frame = 0; f.moveHits = 0; f.armorUsed = false
-  f.moveOnBeat = isOnBeat(state.frame)
+  f.beats = !isOnBeat(state.frame) ? 0 : f.sinceMove < STALE_FRAMES ? f.beats + 1 : 1
+  f.moveOnBeat = f.beats > 1
   f.streak = f.lastSlot === slot && f.sinceMove < STALE_FRAMES ? f.streak + 1 : 0
   f.lastSlot = slot; f.sinceMove = 0; f.attacks += 1; f.contact = null; f.contactAge = 0
   // Three jabs in a row are fair game; any other move is stale from its second use.
@@ -260,12 +276,12 @@ function lateAim(state: ClashState, f: Fighter, input: ClashInput, player: Playe
   const down = input.y === 1, forward = input.x === f.facing
   if (!down && !forward) return
   const slot: MoveSlot = f.move === 'special' ? (down ? 'antiair' : 'special2') : down ? 'low' : grab ? 'throw' : 'heavy'
-  const onBeat = f.moveOnBeat
+  const { moveOnBeat, beats } = f
   ;[f.lastSlot, f.streak, f.sinceMove] = f.before
   startMove(state, f, slot, player)
-  f.moveOnBeat = onBeat; f.aimX = input.x; f.aimY = input.y
+  f.moveOnBeat = moveOnBeat; f.beats = beats; f.aimX = input.x; f.aimY = input.y
 }
-const canGrab = (f: Fighter, opp: Fighter) => Math.abs(opp.x - f.x) < THROW_RANGE && grounded(opp) && !['hitstun', 'blockstun', 'knockdown', 'ko', 'dizzy'].includes(opp.state)
+const canGrab = (f: Fighter, opp: Fighter) => Math.abs(opp.x - f.x) < THROW_RANGE && grounded(opp) && opp.throwSafe <= 0 && !['hitstun', 'blockstun', 'knockdown', 'ko', 'dizzy'].includes(opp.state)
 
 /** Cancel ladder: jab, then heavy or sweep (only if the jab landed), then a special, then the DROP. */
 const RANK: Record<MoveSlot, number> = { jab: 1, low: 2, heavy: 2, special: 3, special2: 3, antiair: 3, super: 4, air: 9, throw: 9 }
@@ -310,8 +326,16 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
     case 'blockstun':
       if (--f.stun <= 0) { f.throwSafe = 6; setIdle(f, input) }
       break
+    case 'land':
+      if (--f.stun <= 0) setIdle(f, input)
+      break
     case 'knockdown':
-      if (f.frame >= KNOCKDOWN_FRAMES && f.hp > 0) { f.combo = 0; f.comboDamage = 0; f.throwSafe = 14; setIdle(f, input) }
+      if (live && f.frame >= WAKE.from && f.frame <= WAKE.until) {
+        if (input.y === 0 && input.x === -f.facing && f.prev.x !== input.x) f.wake = 'roll'
+        else if (input.y === 1 && f.prev.y !== 1) f.wake = 'wait'
+      }
+      f.vx = f.wake === 'roll' && f.frame > WAKE.until ? -f.facing * WAKE.roll / (KNOCKDOWN_FRAMES - WAKE.until) : f.vx
+      if (risen(f) >= KNOCKDOWN_FRAMES && f.hp > 0) { f.combo = 0; f.comboDamage = 0; f.throwSafe = 14; setIdle(f, input) }
       break
     case 'attack': {
       if (live && cancel(state, f, player)) break
@@ -363,10 +387,10 @@ function physics(state: ClashState, player: PlayerId) {
   if (f.y > 0 || f.vy > 0) { f.y += f.vy; f.vy -= GRAVITY }
   if (f.y <= 0 && wasAir) {
     f.y = 0; f.vy = 0
-    if (f.state === 'hitstun' || (f.state === 'ko')) { if (f.state === 'hitstun') { f.state = 'knockdown'; f.frame = 0 } f.vx = 0 }
+    if (f.state === 'hitstun' || (f.state === 'ko')) { if (f.state === 'hitstun') { f.state = 'knockdown'; f.frame = 0; f.wake = 0 } f.vx = 0 }
     else if (f.state === 'jump' || (f.state === 'attack' && (f.move === 'air' || f.move === 'antiair'))) {
       if (f.state === 'attack' && f.move === 'antiair' && f.frame <= moveLength(moveOf(f)!) + f.extra) { f.vx = 0 }
-      else { f.state = 'idle'; f.frame = 0; f.move = null; f.vx = 0 }
+      else { f.stun = f.state === 'attack' && !f.contact ? LANDING * 2 : LANDING; f.state = 'land'; f.frame = 0; f.move = null; f.vx = 0 }
       state.events.push({ type: 'land', player, x: f.x, y: 0 })
     }
   }
@@ -410,12 +434,12 @@ function separate(state: ClashState) {
 function faceEachOther(state: ClashState) {
   const [a, b] = state.fighters
   for (const [f, o] of [[a, b], [b, a]] as const) {
-    if (grounded(f) && (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch') && Math.abs(o.x - f.x) > 1) f.facing = o.x > f.x ? 1 : -1
+    if (grounded(f) && (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch' || f.state === 'land') && Math.abs(o.x - f.x) > 1) f.facing = o.x > f.x ? 1 : -1
   }
 }
 
 function canBlock(f: Fighter, input: ClashInput, level: MoveData['level']) {
-  if (!grounded(f) || !['idle', 'walk', 'crouch', 'blockstun'].includes(f.state)) return false
+  if (!grounded(f) || !(['idle', 'walk', 'crouch', 'blockstun'].includes(f.state) || (f.state === 'land' && f.stun <= LANDING))) return false
   if (input.x !== -f.facing) return false
   if (level === 'throw') return false
   if (level === 'low') return input.y === 1
@@ -475,7 +499,9 @@ function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, o
       if (!ranged) {
         attacker.contact = 'block'; attacker.contactAge = 0
         // The blocker holds the ground; whoever attacks a guard is the one pushed away.
-        if ((move.hits ?? 1) === 1) { attacker.pushVx = -away * (Math.abs(move.push) * 0.7 + 1 + rep); attacker.pushFrames = 8 }
+        const open = slot === 'heavy' || slot === 'low'
+        if (open) attacker.extra += BLOCKED.recovery
+        if ((move.hits ?? 1) === 1) { attacker.pushVx = -away * (Math.abs(move.push) * (open ? BLOCKED.push : 0.7) + 1 + rep); attacker.pushFrames = 8 }
       }
       d.pushVx = away * Math.abs(move.push) * 0.6; d.pushFrames = 8
       d.guard -= (4 + move.damage * 0.15) * fresh; d.guardRest = GUARD_REST
@@ -529,7 +555,7 @@ function resolveAttacks(state: ClashState, inputs: [ClashInput, ClashInput]) {
     if (index < f.moveHits) continue
     if (invulnerable(d) || (f.move !== 'super' && d.combo >= JUGGLE_MAX && !grounded(d))) continue
     if (move.level === 'throw') {
-      const ok = Math.abs(d.x - f.x) < THROW_RANGE && grounded(d) && d.throwSafe <= 0 && ['idle', 'walk', 'crouch', 'attack', 'dash', 'backdash', 'dizzy'].includes(d.state)
+      const ok = Math.abs(d.x - f.x) < THROW_REACH && grounded(d) && d.throwSafe <= 0 && ['idle', 'walk', 'crouch', 'attack', 'dash', 'backdash', 'dizzy', 'land'].includes(d.state)
       if (!ok) continue
     } else if (!overlap(hitbox(f, move), hurtbox(d))) continue
     f.moveHits = index + 1

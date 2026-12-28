@@ -387,6 +387,18 @@ El propietario eligió hacer los cuatro bloques de la revisión en orden, con un
 - **Pruebas nuevas**: `tests/clash-fuzz.test.ts` (fast-check, solo desarrollo): combates al azar, cambiar de lado da el mismo resultado.
 - **Límite**: sin probar en un teléfono físico.
 
+### Bloque 2 tras la revisión de expertos, 28/12 (que enganche)
+
+Sin publicar.
+
+- **Primera pelea**: quien nunca ha jugado empieza con una clase de cinco pasos (GOLPE, fuerte, ESPECIAL, bloquear y un DROP de regalo). Se salta con YA SÉ JUGAR y no vuelve. Quien ya tiene partidas guardadas no la ve.
+- **Dificultad continua**: la escala va de 0 (FÁCIL) a 2 (DIFÍCIL) y el ARCADE sube un poco en cada rival, de 0 a 1,4 en el jefe. Antes eran tres escalones. Tras dos derrotas seguidas se ofrece aflojar solo a ese rival.
+- **Rival**: reacción de 12 a 16 fotogramas en DIFÍCIL (antes 9 fijos, más rápido que una persona), avanza contra quien solo dispara, comprueba el alcance antes del golpe fuerte y busca la pelea si va perdiendo y queda poco tiempo.
+- **Defensa**: bloquear un golpe fuerte o un barrido deja tiempo para responder; aterrizar tiene 4 fotogramas de recuperación (8 si la patada falla); el agarre solo sale pegado y si se puede agarrar; en el suelo, atrás rueda y abajo espera. AL BEAT premia desde el segundo golpe seguido al ritmo.
+- **Ayudas**: en FÁCIL el tercer GOLPE seguido se convierte en el fuerte; un consejo al perder según lo que ha pasado; GOLPES en la pausa con los de tu luchador; dos lecciones nuevas en ENTRENAMIENTO.
+- **RETO DEL DÍA**: más fácil entre semana, algo más el fin de semana; la racha cuenta por pelear y perdona un día suelto a la semana; reiniciar o salir a medias gasta el intento.
+- **Online**: `RULES` sube a 3.
+
 ## ¿Y LAS LLAVES? (nombre interno BUTANO) — plataformas de escaleras y saltos, 24/12
 
 Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de protagonista, personaje nuevo dibujado a partir de las fotos del propietario. Desde el 25/12 el arte es de píxel propio, estilo recreativa de los 80. Código en `src/arcade/butano/`, abierta desde la biblioteca, `/test` y `?seccion=arcade&juego=witzmi`. El 25/12 el propietario elige el nombre «¿Y LAS LLAVES?»; también aprueba la portada nueva (`portada-y-las-llaves-v1.webp`). Detalle, pruebas y pendientes en el registro (BU01).

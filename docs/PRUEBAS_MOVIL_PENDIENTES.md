@@ -156,6 +156,14 @@ Bloque 1 (28/12, vista previa del PR):
 - [ ] Con `&medir=1` al final de la dirección, los FPS se quedan cerca de 60 en LA NOCHE.
 - [ ] ONLINE entre dos móviles con la misma versión: la pelea va igual en los dos.
 
+Bloque 2 (28/12, vista previa del PR):
+
+- [ ] Primera vez (ventana de incógnito): la clase se entiende sin explicaciones y dura cerca de un minuto.
+- [ ] El ARCADE sube de dificultad sin saltos; tras dos derrotas aparece QUE AFLOJE UN POCO.
+- [ ] Tras bloquear un golpe fuerte da tiempo a responder.
+- [ ] En el suelo, un toque atrás rueda y un toque abajo espera, sin que salga por accidente.
+- [ ] GOLPES en la pausa se lee entero en horizontal y en vertical.
+
 ## Build de integración 07–10/12 — DANZ PINBALL (mesa 1) y TEKNO K.O.
 
 **Enlace:** https://danzcollectiveapp-git-integration-64ce07-danzcollectiveapp-5608.vercel.app/test

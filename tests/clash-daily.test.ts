@@ -22,8 +22,8 @@ test('the same day gives everybody the same challenge, and the year is varied', 
   assert.equal(new Set(year.map(d => d.stage)).size, 3)
   // A fighter meets several rules, not always the same one.
   for (const id of FIGHTER_IDS) assert.ok(new Set(year.filter(d => d.fighters[0] === id).map(d => d.rule)).size >= 4, id)
-  assert.equal(dailyFor('2026-12-26').difficulty, 'dificil') // Saturday
-  assert.equal(dailyFor('2026-12-25').difficulty, 'normal')
+  assert.equal(dailyFor('2026-12-26').difficulty, 'normal') // Saturday
+  assert.equal(dailyFor('2026-12-25').difficulty, 'facil')
 })
 
 test('each rule does what its text says', () => {
@@ -48,11 +48,18 @@ test('stars, tries and streak', () => {
   s.fighters[0].hp = 1; assert.equal(dailyStars(s, d), 2)
   s.fighters[1].rounds = 2; assert.equal(dailyStars(s, d), 1)
   let save = parseDaily(null)
-  save = dailyResult(save, day(0), 0); assert.deepEqual(dailyView(save, day(0)), { stars: 0, tries: 1, streak: 0 })
+  save = dailyResult(save, day(0), 0); assert.deepEqual(dailyView(save, day(0)), { stars: 0, tries: 1, streak: 1 }, 'losing also counts')
   save = dailyResult(save, day(0), 2); save = dailyResult(save, day(0), 1); assert.deepEqual(dailyView(save, day(0)), { stars: 2, tries: 3, streak: 1 })
   save = dailyResult(save, day(1), 1); assert.deepEqual(dailyView(save, day(1)), { stars: 1, tries: 1, streak: 2 })
-  assert.equal(dailyView(save, day(2)).streak, 2); assert.equal(dailyView(save, day(3)).streak, 0)
-  assert.equal(dailyResult(save, day(3), 1).streak, 1)
+  assert.equal(dailyView(save, day(2)).streak, 2); assert.equal(dailyView(save, day(3)).streak, 2, 'one missed day is forgiven'); assert.equal(dailyView(save, day(4)).streak, 0)
+  const forgiven = dailyResult(save, day(3), 0); assert.equal(forgiven.streak, 3); assert.equal(forgiven.pardon, day(3))
+  assert.equal(dailyResult(forgiven, day(5), 1).streak, 1, 'only one a week')
+  let week = forgiven; for (let n = 4; n <= 9; n++) week = dailyResult(week, day(n), 1)
+  assert.equal(dailyResult(week, day(11), 1).streak, 10, 'a week later there is another')
+  assert.equal(dailyResult(save, day(4), 1).streak, 1)
+  const quit = dailyResult(save, day(2), 0, false); assert.deepEqual(dailyView(quit, day(2)), { stars: 0, tries: 1, streak: 2 }, 'giving up spends the try and nothing else')
+  assert.equal(dailyResult(quit, day(2), 0).streak, 3)
+  assert.equal(parseDaily('{"day":"2026-12-24","streak":4,"won":"2026-12-24"}').last, '2026-12-24', 'older saves keep their streak')
   assert.deepEqual(parseDaily(JSON.stringify(save)), save)
   assert.equal(parseDaily('{"stars":99,"day":"x"}').stars, 3); assert.equal(parseDaily('nope').tries, 0)
   assert.match(shareDaily(d, { stars: 2, tries: 1, streak: 3 }), /25\/12[\s\S]*★★☆ en 1 intento · racha de 3 días/)
@@ -71,7 +78,7 @@ test('3D bodies: limbs keep their length and every state has a pose', () => {
   }
   for (const id of FIGHTER_IDS) {
     const f = createClash({ p1: id, p2: id, training: true }).fighters[0]
-    for (const state of ['idle', 'walk', 'crouch', 'jump', 'hitstun', 'blockstun', 'knockdown', 'ko', 'win', 'dash', 'backdash', 'dizzy'] as const) for (const frame of [0, 5, 40]) {
+    for (const state of ['idle', 'walk', 'crouch', 'jump', 'hitstun', 'blockstun', 'knockdown', 'ko', 'win', 'dash', 'backdash', 'dizzy', 'land'] as const) for (const frame of [0, 5, 40]) {
       Object.assign(f, { state, frame }); const m = fighterMotion(f, frame, false), name = rigName(f, m)
       assert.ok(RIGS[name], `${id} ${state}`); assert.ok(Object.values(settle(RIGS[name], m)).every(Number.isFinite))
     }
