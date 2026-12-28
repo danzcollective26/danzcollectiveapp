@@ -1,4 +1,6 @@
 import { useBackStep } from '../backStep'
+import { inRanking } from '../menuSurface'
+import { ScoreRank } from '../ranking/Ranking'
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { swipeDirection, type Direction, type Point } from '../../snake'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
@@ -140,6 +142,7 @@ export default function JackFuga({ faces, flower, startRoom = 0, buttons, onButt
   const turn = (d: Direction) => { if (!live.current.paused) { audio.current?.unlock(); steer(game.current, d) } }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (inRanking(e)) return
       const dir = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]
       if (dir) { e.preventDefault(); if (!e.repeat) turn(dir) }
       else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P' || (e.code === 'Space' && !(e.target instanceof HTMLButtonElement))) { e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat || game.current.phase === 'over') return; if (live.current.paused) resume(); else pause() }
@@ -191,6 +194,7 @@ export default function JackFuga({ faces, flower, startRoom = 0, buttons, onButt
       <strong className="fuga-total">{g.score.toLocaleString('es-ES')}</strong>
       <p>{over && result.after.best > result.before.best ? '¡RÉCORD NUEVO!' : g.startRoom ? 'El récord solo cuenta desde la sala 1' : `Récord: ${result.after.best.toLocaleString('es-ES')}`}</p>
       <dl><div><dt>Salas</dt><dd>{g.stats.rooms}</dd></div><div><dt>Crew</dt><dd>{g.stats.crew}</dd></div><div><dt>Mejor enchufe</dt><dd>{g.stats.bestDrop}</dd></div><div><dt>Líos</dt><dd>{g.stats.ties}</dd></div></dl>
+      {!g.startRoom && <ScoreRank board="jack-fuga" score={g.score}/>}
       <button autoFocus type="button" className="fuga-main" onClick={() => restart()}>OTRA FUGA</button>
       <div className="fuga-pair">{g.room > 0 && g.room !== startRoom && <button type="button" onClick={() => restart(g.room)}>DESDE LA SALA {g.room + 1}</button>}<button type="button" onClick={onExit}>SALIR AL MENÚ</button></div>
     </section></div>}

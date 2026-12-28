@@ -1,3 +1,5 @@
+import { sentLink, stubShare } from './helpers/share'
+import { Turns } from './helpers/turns'
 import { expect, test, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test'
 
 const quiet = (page: Page) => page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
@@ -47,17 +49,21 @@ test('two phones meet through the invitation link and share the same game', asyn
   test.setTimeout(180_000)
   const phone = { width: 390, height: 844 }; await page.setViewportSize(phone) // two phones in every project
   const rooms = new Map<string, Set<WebSocketRoute>>(), other = await browser.newContext({ viewport: phone, hasTouch: true })
-  await relay(context, rooms); await relay(other, rooms); await quiet(page); await page.goto('/?seccion=arcade&juego=letra-pequena')
+  await relay(context, rooms); await relay(other, rooms); const turns = new Turns(1); turns.playing.add('another match'); await turns.serve(context); await turns.serve(other); await quiet(page); await stubShare(page); await page.goto('/?seccion=arcade&juego=letra-pequena')
   await game(page).locator('#amigos').click({ timeout: 60_000 })
-  await game(page).getByRole('button', { name: /Cada uno con el suyo/ }).click()
-  await game(page).locator('#ln').fill('Ana'); await game(page).getByRole('button', { name: 'Crear una sala' }).click()
+  await game(page).locator('#ln').fill('Ana'); await game(page).getByRole('button', { name: /Invitar a mis amigos/ }).click()
   const title = game(page).getByRole('heading', { name: /^Sala [A-Z]{4}$/ }); await expect(title).toBeVisible({ timeout: 20_000 })
   const code = (await title.innerText()).slice(-4)
-  const friend = await other.newPage(); await quiet(friend); await friend.goto(`/?seccion=arcade&juego=letra-pequena&sala=${code}`)
-  await expect(game(friend).locator('#lc')).toHaveValue(code, { timeout: 60_000 })
-  await game(friend).locator('#ln').fill('Bea'); await game(friend).getByRole('button', { name: 'Entrar', exact: true }).click()
-  await page.bringToFront(); await expect(game(page).locator('#velo')).toContainText('Bea', { timeout: 20_000 })
+  const friend = await other.newPage(); await quiet(friend); const link = await sentLink(page)
+  expect(link).toBe(`/?seccion=arcade&juego=letra-pequena&sala=${code}`)
+  await friend.goto(link)
+  // The link leaves the friend inside the room, with nothing to press.
+  await expect(game(friend).locator('#velo')).toContainText('Ana', { timeout: 60_000 })
+  await page.bringToFront(); await expect(game(page).locator('#velo')).toContainText('Podéis ser', { timeout: 20_000 })
   await game(page).getByRole('button', { name: 'Empezar' }).click()
+  // Over Cloudflare (DANZ_DIRECTO_URL, see cloudflare/salas) there is no queue to wait in.
+  if (!process.env.DANZ_DIRECTO_URL) for (const p of [page, friend]) { await p.bringToFront(); await expect(game(p).locator('#velo')).toContainText('Sois los siguientes', { timeout: 20_000 }) }
+  turns.playing.delete('another match'); await page.bringToFront()
   for (const p of [page, friend]) { await p.bringToFront(); await expect(game(p).locator('#ronda')).toContainText('Ronda 1', { timeout: 20_000 }) }
   const state = (p: Page) => game(p).locator('#top img').evaluateAll(faces => faces.map(face => (face as HTMLImageElement).src))
   expect(await state(friend)).toEqual(await state(page))

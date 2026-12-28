@@ -211,3 +211,7 @@
 .hd-ask h2,.hd-ask p{margin:0}
 .hd-ask .hd-main{display:grid;gap:2px;text-align:left;height:auto;padding:12px 16px}
 .hd-ask .hd-main small{font-weight:600;opacity:.8}
+
+/* Invitar a alguien a la sala en la que estás, debajo de «Mi cuarto». */
+.hd-invite{top:calc(max(8px,env(safe-area-inset-top)) + 104px);padding:0 13px;background:#fff}
+@media (max-height:460px){.hd-invite{top:calc(max(8px,env(safe-area-inset-top)) + 52px);right:calc(max(10px,env(safe-area-inset-right)) + 126px)}}

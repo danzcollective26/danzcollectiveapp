@@ -63,6 +63,7 @@ globalThis.FRASES = {
   }
 };
 globalThis.GAGS = {
+  corrillo: ['Era una opinión, no un aval.', 'Yo hablaba de otra tienda.', 'Uy, qué torpe soy.', 'Te lo dije con cariño.', 'A mí me sonaba bien.', '¿Y desde cuándo me haces caso?'],
   harto: ['¿Otra vez #? Venga, la última.', '# otra vez… Me empiezo a mosquear.', 'Mucho # llevas tú hoy.', 'Cuela. Pero ya van unas cuantas de #.'],
   calado: ['¿Otra vez #? ¡Te tengo calado!', 'Con # me la cuelas una vez, no tres.', 'En la baraja no hay tantos #.', '¿Tú te crees que nací ayer?'],
   poli: ['El agente Chusco patrulla: avanza #', 'Chusco huele algo raro: avanza #', 'Chusco sigue un rastro de salchicha: avanza #', 'Chusco finge que trabaja: avanza #', 'Ronda del agente Chusco: avanza #'],

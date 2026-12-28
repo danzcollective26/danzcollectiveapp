@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormE
 import { createPortal } from "react-dom"
 import { useAuth } from "../../auth/AuthProvider"
 import { useBackStep } from "../backStep.ts"
+import { shareInvite } from "../invite"
 import type { StudioSound } from "../idle/studio/sound.ts"
 import { buy, buyStyle, CURIOSO, grow, put, store as stow, type Bolsillo, type Event } from "./bolsillo.ts"
 import type { Portal } from "./cuenta.ts"
@@ -442,6 +443,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     </div>
 
     {!mineHome && !playing && !shift && !decor && <button type="button" className="hd-home" onClick={() => { liftRef.current = null; go("casa") }}><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 1 1 7h2v8h4v-5h2v5h4V7h2z" /></svg>Mi cuarto</button>}
+    {here !== "casa" && desk !== null && !playing && !shift && !decor && <button type="button" className="hd-home hd-invite" onClick={() => void shareInvite("hotel", here).then((r) => { if (r === "copied") setNote("Enlace copiado: quien lo abra aparece en esta sala"); if (r === "failed") setNote(`Diles que estás en ${title}`) })}>Invitar</button>}
     <Banner hud={hud} />
     {shift && !playing && <div className="hd-shift" role="status"><div><b>{shift.job === "botones" ? `Maleta para: ${roomDef(shift.to!).name}` : JOBS[shift.job].name}</b><span>{shift.job === "botones" ? `${floorName(roomDef(shift.to!).floor)} · ${shift.done + 1} de ${BAGS}` : shift.job === "limpieza" ? `${shift.done} de ${LITTER}` : `${shift.done} servidos`}</span></div><strong data-late={shift.left < 10}>{Math.ceil(shift.left)}</strong><button type="button" className="hd-chip" onClick={hotel.endShift}>Dejarlo</button></div>}
     {note && <p className="hd-note" role="status">{note}</p>}

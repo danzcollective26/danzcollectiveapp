@@ -12,7 +12,8 @@ import { HotelDesk } from "./net.ts"
 import type { Kind } from "./partida.ts"
 import { Doll, LookEditor } from "./personaje.tsx"
 import { Sala, type HotelApi, type Saved } from "./Sala.tsx"
-import { roomDef, type RoomId } from "./salas.ts"
+import { forgetInvite, invitedRoom, keepInvite } from "../invite"
+import { roomDef, ROOMS, type RoomId } from "./salas.ts"
 import { serveOne, startShift, type Job, type Shift } from "./trabajos.ts"
 import { cleanName, DEFAULT_LOOK, NADIE, NAME_MAX, parseLook, randomLook, type Censo } from "./wire.ts"
 import type { Arrival } from "./world.ts"
@@ -66,7 +67,13 @@ function useLlave(saved: { current: Saved }, intento: number, onFicha: (f: Ficha
   return llave
 }
 
-export default function HotelDanz({ onBack, onAccount }: { onBack: () => void; onAccount: () => void }) {
+/** La sala de una invitación, si existe. Los cuartos no van por enlace: se entra visitando a su dueño. */
+const citada = (): RoomId | null => { const asked = invitedRoom(); return ROOMS.find((r) => r.id === asked && r.id !== "casa")?.id ?? null }
+
+export default function HotelDanz({ onBack, onAccount: toAccount }: { onBack: () => void; onAccount: () => void }) {
+  const [asked] = useState(citada)
+  useEffect(forgetInvite, [])
+  const onAccount = () => { if (asked) keepInvite("hotel", asked); toAccount() }
   const [saved, setSaved] = useState(load)
   const [inside, setInside] = useState(false)
   const [ficha, setFicha] = useState<Ficha | null>(null)
@@ -91,7 +98,7 @@ export default function HotelDanz({ onBack, onAccount }: { onBack: () => void; o
   })
   return createPortal(<div className="hd-root" style={height ? { height } : undefined}>
     {!inside ? <Entrance saved={saved} ficha={ficha} store={store} portal={llave?.portal ?? null} onBack={onBack} onAccount={onAccount} onEnter={() => setInside(true)} />
-      : llave ? <Hotel key={llave.key} llave={llave} saved={saved} store={store} onExit={() => { setFicha(null); setInside(false); if (llave.portal.why === "red") setIntento((n) => n + 1) }} onAccount={onAccount} />
+      : llave ? <Hotel key={llave.key} asked={asked} llave={llave} saved={saved} store={store} onExit={() => { setFicha(null); setInside(false); if (llave.portal.why === "red") setIntento((n) => n + 1) }} onAccount={onAccount} />
       : <p className="hd-opening" role="status">Abriendo la puerta…</p>}
   </div>, document.body)
 }
@@ -134,10 +141,10 @@ function Entrance({ saved, ficha, store, portal, onBack, onAccount, onEnter }: {
 
 type Toast = { key: number; text: string; go?: RoomId }
 /** El hotel entero: en qué sala estás, tu bolsillo, tu turno y quién hay en las demás. */
-function Hotel({ llave, saved, store, onExit, onAccount }: { llave: Llave; saved: Saved; store: (s: Saved) => void; onExit: () => void; onAccount: () => void }) {
+function Hotel({ asked, llave, saved, store, onExit, onAccount }: { asked: RoomId | null; llave: Llave; saved: Saved; store: (s: Saved) => void; onExit: () => void; onAccount: () => void }) {
   const auth = useAuth()
   const { id, portal, caja } = llave
-  const [stop, setStop] = useState<{ key: number; at: Arrival }>(() => ({ key: 0, at: { room: saved.home ? "casa" : "vestibulo", via: null, greet: true } }))
+  const [stop, setStop] = useState<{ key: number; at: Arrival }>(() => ({ key: 0, at: { room: asked ?? (saved.home ? "casa" : "vestibulo"), via: null, greet: true } }))
   const [dark, setDark] = useState(false)
   const [pocket, setPocketState] = useState<Bolsillo>(llave.pocket)
   const pocketRef = useRef(pocket)

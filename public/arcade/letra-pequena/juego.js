@@ -148,7 +148,7 @@ const ASK = {
       if (v === 'platano') return { k: v, q: null }; const q = await elige(rivales(v === 'bulo' ? L.filter(q => !G.P[q].bus && !G.P[q].preso) : L, '¿A quién?') + '<button data-v="null">Volver</button>'); if (q != null) return { k: v, q };
     }
   },
-  doubt: async ({ p, o, n: k, tic, lesson }) => { const r = await elige((lesson && tic ? `<p class="pista">¡Mira! ${M.name(G, o)} ${info(o).tic}. Casi siempre es que miente. ¡A por ello!</p>` : decide(p, H(o) ? pasan() || G.inv ? `Mírale a la cara a ${n(o)}: ¿miente?` : `¿Te fías de ${n(o)}?` : `Cuando miente, a menudo ${info(o).tic}.`)) + `<div class="fila"><button data-v="false">Pagar<b>${mon(k)}</b></button><button class="go" data-v="true">¡Mentira!<small>Aciertas: cobras ${k}<br>Fallas: pagas ${k * 2}</small></button></div>`); if (H(o) || tiene !== p) tiene = pasan() ? p : null; return r; }
+  doubt: async ({ p, o, n: k, tic, lesson, votos }) => { const r = await elige(corro(votos) + (pasan() && G.P.filter((q, v) => !q.bot && !q.out && v !== p && v !== o).length ? '<p>Los demás: a la de tres, pulgar arriba si cuela y abajo si es trola.</p>' : '') + (lesson && tic ? `<p class="pista">¡Mira! ${M.name(G, o)} ${info(o).tic}. Casi siempre es que miente. ¡A por ello!</p>` : decide(p, H(o) ? pasan() || G.inv ? `Mírale a la cara a ${n(o)}: ¿miente?` : `¿Te fías de ${n(o)}?` : `Cuando miente, a menudo ${info(o).tic}.`)) + `<div class="fila"><button data-v="false">Pagar<b>${mon(k)}</b></button><button class="go" data-v="true">¡Mentira!<small>Aciertas: cobras ${k}<br>Fallas: pagas ${k * 2}</small></button></div>`); if (H(o) || tiene !== p) tiene = pasan() ? p : null; return r; }
 };
 const CASTIGOS = ['tomate', 'yunque', 'tarta', 'nube', 'pez'];
 
@@ -175,7 +175,8 @@ async function vitrina() {
 const PIDE = (i, c, k) => `<div class="anuncio pide"><span class="t">${mon(k)}</span><p>${dicho(i, c) || `Escucha bien a ${n(G.S[i].o)}.`}</p></div>`;
 
 // ---------- lo que cuenta el motor ----------
-const TITULOS = { cuela: 'Nariz de Pinocho', pica: 'Se lo traga todo', pilla: 'Ojo de lince', robo: 'Dedos largos', falsa: 'Dedo acusador', celda: 'Cliente fijo del calabozo', cazado: 'Miente fatal', tumba: 'Rey del plátano' };
+const TITULOS = { cuela: 'Nariz de Pinocho', pica: 'Se lo traga todo', pilla: 'Ojo de lince', robo: 'Dedos largos', falsa: 'Dedo acusador', celda: 'Cliente fijo del calabozo', cazado: 'Miente fatal', tumba: 'Rey del plátano', malo: 'Mal consejero' };
+const corro = L => L?.length ? `<div class="corro">${L.map(({ v, t }) => `<span class="${t ? 'no' : ''}"><img src="${fotos[v]}" alt=""><b>${X(v) ? n(v) : 'Tú'}</b>${t ? 'Huele a trola' : 'Cuela'}</span>`).join('')}</div>` : ''; // lo que opinan los que miran
 const titulos = () => { const t = {}; for (const k in TITULOS) { const p = [0, 1, 2, 3].filter(p => !t[p]).sort((a, b) => G.st[b][k] - G.st[a][k])[0]; if (p != null && G.st[p][k] > 0 && G.st.every(x => x[k] <= G.st[p][k])) t[p] = TITULOS[k]; } return t; };
 function pantalla(run) {
   let ultC = 1; // último precio pedido, de 1 a 3
@@ -187,6 +188,22 @@ function pantalla(run) {
       const ms = (opt.lento ? 4500 : 3000) + (H(p) ? 1500 : 0); E.P[p].ticT = 0;
       panel((lesson ? `<p class="pista">¡Ojo! ${n(p)} ${info(p).tic}: ha trucado los dados. ¡Dale!</p>` : `<p>${H(p) ? `¿Habrá trucado ${n(p)} los dados?` : `Si truca, a menudo ${info(p).tic}.`}</p>`) + `<button class="go ojo" id="trampa">¡Trampa!<small>Si fallas, pagas ${M.MULTA}</small>${lesson ? '' : `<i style="animation-duration:${ms}ms"></i>`}</button>`);
       let si = false; await new Promise(r => { $('trampa').onclick = () => { si = true; r(); }; if (!lesson) espera(ms, true).then(r); }); panel(''); if (!si) return -1; return ojos.length > 1 ? elige(rivales(ojos, '¿Quién acusa?')) : ojos[0];
+    },
+    corrillo: async (ojos, d) => {
+      if (pasan()) return []; // con un solo móvil se opina con el pulgar
+      const vota = () => new Promise(r => {
+        const ms = opt.lento ? 8000 : 5000, fin = v => { panel(''); $('pan').onclick = null; r(v); };
+        panel(`<p>¿Qué le dices a ${n(d.p)}?${H(d.o) ? '' : ` Cuando miente, ${n(d.o)} a menudo ${info(d.o).tic}.`}</p><div class="fila voto"><button data-v="1">Cuela</button><button class="go" data-v="2">Huele a trola</button><i style="animation-duration:${ms}ms"></i></div><p class="chico">Si grita «¡Mentira!», acertar te da 1 y fallar te quita 1. Puedes aconsejar mal.</p>`);
+        $('pan').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { nota(660, 0, .06); fin(+b.dataset.v); } }; espera(ms, true).then(() => fin(0));
+      });
+      if (!Red.R) return [await vota()];
+      if (!ojos.includes(yo)) panel('<p>El corrillo está opinando</p>'); const v = await Red.corrillo(ojos, vota); panel(''); return v;
+    },
+    votos: async (p, o, L) => { if (!H(p) || (!pasan() && X(p))) { panel(corro(L)); await espera(1300); panel(''); } },
+    corro: async (p, o, L, lie) => {
+      chips(); if (Red.atrasado()) return; const mio = L.find(x => x.v === yo), malo = !X(p) && L.find(x => X(x.v) && x.t !== lie);
+      if (mio) { const si = mio.t === lie; son[si ? 'bien' : 'mal'](); await di(si ? `Buen ojo: +${mon(1)}` : `Mal consejo: −${mon(1)}`, 1300); }
+      else if (malo) await di(`${n(malo.v)} te dijo que ${malo.t ? 'era trola' : 'colaba'}${cita(saca('corrillo', GAGS.corrillo))}`, 1900);
     },
     acusa: async (p, v, si) => { voz(''); son.habla(v); voz(`${X(v) ? n(v) + ' grita' : 'Gritas'}: <span class="t">¡Trampa!</span>`, 'nadie'); E.P[p].tic = false; await espera(1100); E.P[p].animo = si ? 'susto' : 'feliz'; if (si) castiga(E.P[p], golpe()); son[pasan() || (v === yo) === si || (p === yo && !si) ? 'bien' : 'mal'](); await di(si ? `¡Dados trucados! ${paga(p)}` : `Estaban limpios. ${paga(v)}`, 1700); E.P[p].animo = 'normal'; E.recoge(); },
     dice: async (p, v, c, q, tic) => { G.dicha = c;
@@ -293,23 +310,29 @@ function conAmigos(ya) {
 }
 // ---------- cada persona en su móvil ----------
 const CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-async function enLinea(aviso = '', codigo = '') {
-  Red.id = opt.id ??= Math.random().toString(36).slice(2, 12); guarda(OPT, opt);
-  $('velo').innerHTML = `<form class="cuad"><h2>Cada uno con el suyo</h2>${aviso ? `<p class="nota mal">${aviso}</p>` : ''}<label>Tu nombre<input id="ln" maxlength="10" autocomplete="off" placeholder="${M.CHARS[opt.ch].name}"></label><button class="go" type="button" data-a="crea">Crear una sala</button><label>¿Te han pasado un código?<input id="lc" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></label><button class="oro" data-a="entra">Entrar</button><button type="button" data-a="no">Volver</button></form>`; $('velo').hidden = false; $('velo').classList.add('arriba'); $('ln').value = opt.nick || ''; $('lc').value = codigo || opt.sala || '';
-  const ve = async crea => {
-    const c = crea ? Array.from({ length: 4 }, () => alAzar([...CODIGO])).join('') : $('lc').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return enLinea('El código tiene cuatro letras.');
-    opt.nick = limpia($('ln').value); opt.sala = c; guarda(OPT, opt); $('velo').innerHTML = '<div class="cuad"><h2>Conectando</h2></div>'; $('velo').onclick = null;
-    if (!await Red.abre()) return enLinea('Ahora mismo no hay conexión para jugar en directo.');
-    try { await Red.entra(c, { nick: opt.nick || M.CHARS[opt.ch].name, ch: opt.ch }, crea); } catch { return enLinea('No se ha podido entrar en la sala. Prueba otra vez.'); } vestibulo();
+// La invitación la manda la app, con el compartir del móvil: el enlace abre el juego ya dentro de la sala.
+let copiado = '', repinta = null;
+async function invita() { const c = Red.codigo, r = c && Red.invita ? await Red.invita(c) : ''; copiado = r === 'copied' ? 'Enlace copiado' : r === 'failed' ? 'Pasa el código' : ''; if (!Red.R) repinta?.(); }
+const conectando = () => { $('velo').hidden = false; $('velo').classList.remove('arriba'); $('velo').innerHTML = '<div class="cuad"><h2>Conectando</h2></div>'; $('velo').onclick = null; };
+async function entraEn(c, crea) {
+  Red.id = opt.id ??= Math.random().toString(36).slice(2, 12); opt.sala = c; guarda(OPT, opt); conectando();
+  if (!await Red.abre()) return enLinea('Ahora mismo no hay conexión para jugar en directo.');
+  try { await Red.entra(c, { nick: opt.nick || M.CHARS[opt.ch].name, ch: opt.ch }, crea); } catch { return enLinea('No se ha podido entrar en la sala. Prueba otra vez.'); } vestibulo();
+}
+function enLinea(aviso = '') {
+  $('velo').innerHTML = `<form class="cuad"><h2>Con amigos</h2>${aviso ? `<p class="nota mal">${aviso}</p>` : ''}<label>Tu nombre<input id="ln" maxlength="10" autocomplete="off" placeholder="${M.CHARS[opt.ch].name}"></label>${Red.hay ? `<button class="go" type="button" data-a="crea">Invitar a mis amigos<small>Quien toque el enlace entra directo</small></button><button class="oro" type="button" data-a="uno">Un solo móvil<small>Os lo vais pasando</small></button><label>¿Te han pasado un código?<input id="lc" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></label><button data-a="entra">Entrar</button>` : '<button class="go" type="button" data-a="uno">Un solo móvil<small>Os lo vais pasando</small></button>'}<button type="button" data-a="no">Volver</button></form>`; $('velo').hidden = false; $('velo').classList.add('arriba'); $('ln').value = opt.nick || ''; if ($('lc')) $('lc').value = opt.sala || '';
+  const ve = crea => {
+    const c = crea ? Array.from({ length: 4 }, () => alAzar([...CODIGO])).join('') : $('lc')?.value.toUpperCase().replace(/[^A-Z]/g, '') || ''; if (c.length !== 4) return enLinea('El código tiene cuatro letras.');
+    opt.nick = limpia($('ln').value); if (crea) { Red.codigo = c; invita(); } entraEn(c, crea);
   };
-  $('velo').firstChild.onsubmit = e => { e.preventDefault(); ve(false); }; $('velo').onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'crea') ve(true); if (a === 'no') { $('velo').hidden = true; $('velo').classList.remove('arriba'); } };
+  $('velo').firstChild.onsubmit = e => { e.preventDefault(); ve(false); }; $('velo').onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'crea') ve(true); if (a === 'uno') { $('velo').classList.remove('arriba'); conAmigos(); } if (a === 'no') { $('velo').hidden = true; $('velo').classList.remove('arriba'); } };
 }
 function vestibulo() { // lista de quien ha entrado; quien creó la sala da la salida
-  $('velo').classList.remove('arriba'); $('velo').hidden = false; let antes = '', copiado = false, cambia = false;
-  const pinta = e => { if (e === 'fin') { menu(); return enLinea('Se ha cortado la conexión.'); } if (Red.R) return; const L = Red.gente(), h = Red.host, clave = JSON.stringify([cambia, copiado, L, h, opt.inv, opt.corta]); if (clave === antes) return; antes = clave; if (cambia) return $('velo').innerHTML = eleccion(L.find(q => q.id === Red.id)?.ch, L.filter(q => q.id !== Red.id).map(q => q.ch));
-    $('velo').innerHTML = `<div class="cuad"><h2>Sala ${Red.codigo}</h2><p style="text-align:center">Pasa el código a tus amigos. Podéis ser de dos a cuatro.</p>${L.map((q, k) => `<div class="gente"><button ${q.id === Red.id ? 'data-a="cara"' : 'disabled'}><img src="${cara[q.ch]}" alt="${M.CHARS[q.ch].name}"></button><b>${q.nick}${q.id === Red.id ? ' (tú)' : ''}</b>${k > 3 ? '<i>Espera</i>' : ''}</div>`).join('')}<p class="nota">Toca tu cara para cambiar de personaje.</p>${L.length < 2 ? '<p class="nota">¿No aparece nadie? Mirad que el código sea el mismo y volved a abrir el juego en los dos móviles.</p>' : ''}${h ? inventa() + `<button class="go" data-a="ya" ${L.length < 2 ? 'disabled' : ''}>${L.length < 2 ? 'Falta alguien' : 'Empezar'}</button>` : '<p class="nota"><b>Empieza quien creó la sala.</b></p>'}${Red.enlace && L.length < 4 ? `<button class="oro" data-a="invita">${copiado ? 'Enlace copiado' : 'Invitar'}</button>` : ''}<button data-a="no">Salir</button></div>`; };
-  $('velo').onclick = e => { const b = e.target.closest('button'), d = b?.dataset; if (!d) return; nota(660, 0, .06); if (d.inv) { opt.inv = d.inv === '1'; guarda(OPT, opt); } if (d.a === 'invita') { const url = `${Red.enlace}&sala=${Red.codigo}`, copia = () => navigator.clipboard?.writeText(url).then(() => { copiado = true; pinta(); }).catch(() => {}); if (navigator.share) navigator.share({ title: 'Letra pequeña', text: `Entra en mi sala: ${Red.codigo}`, url }).catch(e => { if (e?.name !== 'AbortError') copia(); }); else copia(); return; } if (d.a === 'cara') cambia = true; if (d.a === 'atras') cambia = false; if (d.ch) { cambia = false; Red.soy({ ch: d.ch }); } if (d.a === 'no') { $('velo').hidden = true; return menu(); } if (d.a === 'ya') { const x = { s: semilla(), R: largo(), inv: opt.inv !== false }, b = lee('letra4.bromas'); if (b && new TextEncoder().encode(JSON.stringify(b)).length < 1500) x.b = b; return Red.empieza(x); } pinta(); };
-  Red.al(pinta, g => { ponBromas(g.b); const u = M.create(g.P.map(q => ({ ch: q.c, nick: limpia(q.n) || M.CHARS[q.c].name })), g.s >>> 0, false, g.R); u.inv = !!g.inv; juega(u); }); pinta();
+  $('velo').classList.remove('arriba'); $('velo').hidden = false; let antes = '', cambia = false;
+  const pinta = e => { if (e === 'fin') { menu(); return enLinea('Se ha cortado la conexión.'); } if (Red.R) return; const L = Red.gente(), h = Red.host && (L.length > 1 || !!L[0]?.h), clave = JSON.stringify([cambia, copiado, L, h, opt.inv, opt.corta, Red.cola()]); if (clave === antes) return; antes = clave; if (cambia) return $('velo').innerHTML = eleccion(L.find(q => q.id === Red.id)?.ch, L.filter(q => q.id !== Red.id).map(q => q.ch));
+    $('velo').innerHTML = `<div class="cuad"><h2>Sala ${Red.codigo}</h2><p style="text-align:center">${Red.cola() && Red.aviso ? Red.aviso(Red.cola()) : h || L.length > 1 ? 'Podéis ser de dos a cuatro.' : 'Ya estás dentro. En cuanto tu amigo vuelva al juego, empezáis.'}</p>${L.map((q, k) => `<div class="gente"><button ${q.id === Red.id ? 'data-a="cara"' : 'disabled'}><img src="${cara[q.ch]}" alt="${M.CHARS[q.ch].name}"></button><b>${q.nick}${q.id === Red.id ? ' (tú)' : ''}</b>${k > 3 ? '<i>Espera</i>' : ''}</div>`).join('')}<p class="nota">Toca tu cara para cambiar de personaje.</p>${h && L.length < 2 ? '<p class="nota">¿No aparece nadie? Que vuelva a abrir el juego desde el enlace.</p>' : ''}${h ? inventa() + `<button class="go" data-a="ya" ${L.length < 2 ? 'disabled' : ''}>${L.length < 2 ? 'Falta alguien' : Red.cola() ? 'Salir de la cola' : 'Empezar'}</button>` : '<p class="nota"><b>Empieza quien creó la sala.</b></p>'}${Red.invita && L.length < 4 ? `<button class="oro" data-a="invita">${copiado || 'Invitar'}</button>` : ''}<button data-a="no">Salir</button></div>`; };
+  $('velo').onclick = e => { const b = e.target.closest('button'), d = b?.dataset; if (!d) return; nota(660, 0, .06); if (d.inv) { opt.inv = d.inv === '1'; guarda(OPT, opt); } if (d.a === 'invita') { invita(); return; } if (d.a === 'cara') cambia = true; if (d.a === 'atras') cambia = false; if (d.ch) { cambia = false; Red.soy({ ch: d.ch }); } if (d.a === 'no') { repinta = null; $('velo').hidden = true; return menu(); } if (d.a === 'ya') { const x = { s: semilla(), R: largo(), inv: opt.inv !== false }, b = lee('letra4.bromas'); if (b && new TextEncoder().encode(JSON.stringify(b)).length < 1500) x.b = b; if (Red.deja) { Red.suelta(); return pinta(); } if (!Red.turno) return Red.empieza(x); const s = Red.codigo; Red.deja = Red.turno(Math.min(4, Red.gente().length), c => { if (Red.R || Red.codigo !== s) return; if (c) { Red.soy({ q: c }); pinta(); return; } if (Red.gente().length < 2) { Red.suelta(); return pinta(); } Red.soy({ q: null }); Red.empieza(x); }); return; } pinta(); };
+  repinta = pinta; Red.al(pinta, g => { repinta = null; ponBromas(g.b); const u = M.create(g.P.map(q => ({ ch: q.c, nick: limpia(q.n) || M.CHARS[q.c].name })), g.s >>> 0, false, g.R); u.inv = !!g.inv; juega(u); }); pinta();
 }
 
 // ---------- editor de bromas ----------
@@ -351,11 +374,11 @@ function menu() {
 let vecinos = !CASA12.includes(opt.ch);
 const eligeCh = () => { $('quien').innerHTML = caras(vecinos ? VECINOS : CASA12, opt.ch); $('quien').className = 'caras' + (vecinos ? ' ocho' : ''); $('ficha').innerHTML = `<b>${M.CHARS[opt.ch].name}</b><span>De rival, cuando miente ${M.CHARS[opt.ch].tic}</span><button data-a="vecinos">${vecinos ? 'Colectivo' : 'Vecinos'}</button>`; };
 const marca = () => { $('largo').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.l === '6') === !!opt.corta)); eligeCh(); };
-$('largo').onclick = e => { const b = e.target.closest('button'); if (b) { opt.corta = b.dataset.l === '6'; guarda(OPT, opt); marca(); nota(660, 0, .06); } }; $('bromas').onclick = editaBromas; $('amigos').onclick = async () => { const v = await velo('<h2>Con amigos</h2><button class="go" data-v="1">Un solo móvil<small>Os lo vais pasando</small></button><button class="oro" data-v="2">Cada uno con el suyo<small>Entráis con un código</small></button><button data-v="0">Volver</button>'); if (v === '1') conAmigos(); if (v === '2') enLinea(); }; $('retos').onclick = vitrina;
+$('largo').onclick = e => { const b = e.target.closest('button'); if (b) { opt.corta = b.dataset.l === '6'; guarda(OPT, opt); marca(); nota(660, 0, .06); } }; $('bromas').onclick = editaBromas; $('amigos').onclick = () => enLinea(); $('retos').onclick = vitrina;
 $('quien').onclick = e => { const b = e.target.closest('button'); if (b && !abierto(b.dataset.ch)) return vitrina(); if (b) { opt.ch = b.dataset.ch; guarda(OPT, opt); marca(); nota(660, 0, .06); } };
 $('ficha').onclick = e => { if (e.target.closest('button')) { vecinos = !vecinos; eligeCh(); nota(660, 0, .06); } };
 $('jugar').onclick = nueva; $('seguir').onclick = () => juega(structuredClone(saved));
-const reglas = () => velo(`<h2>Cómo se juega</h2>${['Tira los dados y compra tiendas. Cuanto más altas, más cobran.', 'Cada vez que alguien cae en una tienda, el producto y el precio cambian. Solo el dueño sabe la verdad, y puede contar otra historia. Quien cae paga o grita «¡Mentira!».', 'Cada turno puedes hacer una trampa: una jugarreta o trucar los dados.', 'Las jugarretas se anuncian, las lleves o no. Si es un farol y cuela, te guardas tus cartas.', `Si te pillan, pagas ${M.MULTA} y vas al calabozo. Quien acusa y falla paga ${M.MULTA}.`, 'El poli patrulla cada ronda y detiene a los buscados. En la salida te libras, cobras y robas carta.', 'De vez en cuando el periódico anuncia un suceso que cambia la ronda siguiente.'].map((t, k) => `<div class="regla"><b>${k + 1}</b><p>${t}</p></div>`).join('')}<button data-v="c">Ver las jugarretas</button><button class="go" data-v="1">Entendido</button>`).then(v => { if (v === 'c') return velo(`<h2>Jugarretas</h2>${Object.entries(M.CARTAS).map(([k, c]) => `<div class="regla"><img src="${cara[k]}" alt=""><p><b>${c.name}.</b> ${c.que}</p></div>`).join('')}<button class="go" data-v="1">Entendido</button>`); });
+const reglas = () => velo(`<h2>Cómo se juega</h2>${['Tira los dados y compra tiendas. Cuanto más altas, más cobran.', 'Cada vez que alguien cae en una tienda, el producto y el precio cambian. Solo el dueño sabe la verdad, y puede contar otra historia. Quien cae paga o grita «¡Mentira!».', 'Los que miran opinan: cuela o huele a trola. Pueden aconsejar mal a propósito. Si se destapa, acertar da 1 moneda y fallar la quita.', 'Cada turno puedes hacer una trampa: una jugarreta o trucar los dados.', 'Las jugarretas se anuncian, las lleves o no. Si es un farol y cuela, te guardas tus cartas.', `Si te pillan, pagas ${M.MULTA} y vas al calabozo. Quien acusa y falla paga ${M.MULTA}.`, 'El poli patrulla cada ronda y detiene a los buscados. En la salida te libras, cobras y robas carta.', 'De vez en cuando el periódico anuncia un suceso que cambia la ronda siguiente.'].map((t, k) => `<div class="regla"><b>${k + 1}</b><p>${t}</p></div>`).join('')}<button data-v="c">Ver las jugarretas</button><button class="go" data-v="1">Entendido</button>`).then(v => { if (v === 'c') return velo(`<h2>Jugarretas</h2>${Object.entries(M.CARTAS).map(([k, c]) => `<div class="regla"><img src="${cara[k]}" alt=""><p><b>${c.name}.</b> ${c.que}</p></div>`).join('')}<button class="go" data-v="1">Entendido</button>`); });
 $('como').onclick = reglas;
 $('pausa').onclick = async () => {
   const run = cur, enSala = !!Red.R; enPausa = true; congela(true);
@@ -371,12 +394,12 @@ $('pausa').onclick = async () => {
 // Al actualizarse la página se vuelve a la partida abierta.
 window.claude?.hot?.snapshot?.(() => ({ game: G && !G.over ? saved : null }));
 let montado; const listo = new Promise(r => montado = r), boot = async d => { await Promise.race([Gente.carga([...new Set([opt.ch, ...CASA12])].slice(0, 4)).catch(() => {}), new Promise(r => setTimeout(r, 9000))]); menu(); $('carga').hidden = true; montado(); if (d?.game) juega(d.game); }; globalThis.E = E;
-// Lo que presta la app: el canal para las salas, la salida a la biblioteca y el enlace de invitación.
+// Lo que presta la app: el canal para las salas, la salida a la biblioteca y el botón de invitar.
 globalThis.letra = {
-  conecta(abre, salir, enlace, codigo) {
-    Red.presta(abre && Sala(abre)); Red.enlace = enlace; $('casa').hidden = false; $('casa').onclick = salir;
+  conecta(abre, salir, invita, codigo, turno, aviso) {
+    Red.presta(abre && Sala(abre)); Red.hay = !!abre; Red.invita = invita; Red.turno = turno || null; Red.aviso = aviso; $('casa').hidden = false; $('casa').onclick = salir;
     descargas ??= { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } };
-    codigo = codigo.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (codigo.length === 4 && abre) listo.then(() => enLinea('', codigo));
+    codigo = codigo.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (codigo.length === 4 && abre) listo.then(() => entraEn(codigo, false));
   },
   atras() { // el botón de atrás del móvil, un paso cada vez; false: volver a la biblioteca
     const v = !$('velo').hidden, no = $('velo').querySelector('form button[type=button]:last-child,[data-a=no]');

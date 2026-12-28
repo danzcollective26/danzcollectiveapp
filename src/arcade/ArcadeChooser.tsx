@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { GAME_TITLE } from './butano/title'
 import { dailyBoard, type DailyGame } from './dailyBoard'
+import { RankingButton } from './ranking/Ranking'
+import { ALL_BOARDS } from './ranking/boards'
 import './arcadeChooser.css'
 
 type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano' | 'maleta' | 'merendola' | 'letra' | 'bafle' | 'cano' | 'local' | 'hotel'
@@ -52,7 +54,7 @@ export default function ArcadeChooser({ onSelect, onDaily }: { onSelect: (choice
       </button></li>)}</ul>
       <p>El mismo reto para todo el mundo. Cambia cada noche y no da DANZPOINTS.</p>
     </section>
-    <h2 className="arcade-list-title">Todos los juegos</h2>
+    <div className="arcade-list-head"><h2 className="arcade-list-title">Todos los juegos</h2><RankingButton boards={ALL_BOARDS} label="Clasificaciones"/></div>
     <div className="arcade-list">
       {rest.map(game => <button type="button" key={game.id} className={`arcade-choice arcade-choice-${game.id}`} onClick={() => onSelect(game.id)}>
         <span className="arcade-thumb">{game.art}</span>
