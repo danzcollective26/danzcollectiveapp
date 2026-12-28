@@ -82,7 +82,7 @@ function malla(id, partes, k, y) {
 }
 const CON_PELO = { chichabass: 1, ron007: 1, monolito: 1, bauldozer: 1 };   // con disfraz, solo estos conservan su pelo
 function escultura(p) {   // [piezas con contorno, piezas finas, ojos]
-  const id = p.id, v = p.vestido && MALLA[id].length > 6, K = .62, Y = 1.05, ge = (n, l, y = Y) => l.some(i => MALLA[id][i]) ? geo('m' + n + id, malla(id, l, K, y)) : null;
+  const id = p.cabeza || p.id, v = p.vestido && MALLA[id].length > 6, K = .62, Y = 1.05, ge = (n, l, y = Y) => l.some(i => MALLA[id][i]) ? geo('m' + n + id, malla(id, l, K, y)) : null;
   const l = [v ? ge('t', [0, ...(CON_PELO[id] ? [1] : []), 6, 8]) : ge('c', [0, 1, 2])]; if (p.extra > 4 && (!v || id === 'jokannon')) l.push(geo('mm' + p.extra, b => { soloMano = true; try { persona(b, p); } finally { soloMano = false; } }));
   if (v && id === 'monolito') verde(l[0]); return [l, ge(v ? 'u' : 'f', v ? [3, 7, 9] : [3, 4]), ge('o', [5], 0), Y];
 }
@@ -95,10 +95,12 @@ const TOPE = k => (k === 'cgorro' || k === 'c1' || k === 'c2' ? TELA : OPC[k]).l
 function limpia(o) {
   if (!o || typeof o !== 'object') return null; const t = (v, n, d) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, n) : '') || d;
   const r = { id: /^c[a-z0-9]{1,14}$/.test(o.id) ? o.id : 'c' + Math.random().toString(36).slice(2, 10), n: t(o.n, 12, 'Sin nombre'), tank: TANQUES.includes(o.tank) ? o.tank : 'pura', go: t(o.go, 30, '¡A merendar!'), kill: t(o.kill, 30, '¡Toma!'), die: t(o.die, 30, '¡Ay!') };
-  for (const k of CAMPOS) r[k] = Number.isInteger(o[k]) && o[k] >= 0 && o[k] < TOPE(k) ? o[k] : 0; r.poder = Object.prototype.hasOwnProperty.call(PODER, o.poder) ? o.poder : 'aguanta'; return r;
+  for (const k of CAMPOS) r[k] = Number.isInteger(o[k]) && o[k] >= 0 && o[k] < TOPE(k) ? o[k] : 0; r.poder = Object.prototype.hasOwnProperty.call(PODER, o.poder) ? o.poder : 'aguanta';
+  // Copia de un miembro: lleva su cabeza esculpida y su retrato
+  if (EQUIPO.some(p => p.id === o.cabeza)) { r.cabeza = o.cabeza; r.cara = 'caras/' + o.cabeza + '.webp'; } return r;
 }
-const aCodigo = p => 'MB1-' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([p.n, TANQUES.indexOf(p.tank), CAMPOS.map(k => p[k].toString(36)).join(''), p.go, p.kill, p.die, p.poder])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-function deCodigo(s) { try { const m = /MB1-([\w-]{8,600})/.exec(s); if (!m) return null; const a = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); if (!Array.isArray(a) || (a.length !== 6 && a.length !== 7) || typeof a[2] !== 'string' || a[2].length !== CAMPOS.length) return null; const o = { n: a[0], tank: TANQUES[a[1]], go: a[3], kill: a[4], die: a[5], poder: a[6] }; CAMPOS.forEach((k, i) => o[k] = parseInt(a[2][i], 36)); return limpia(o); } catch { return null; } }
+const aCodigo = p => 'MB1-' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([p.n, TANQUES.indexOf(p.tank), CAMPOS.map(k => p[k].toString(36)).join(''), p.go, p.kill, p.die, p.poder, ...(p.cabeza ? [p.cabeza] : [])])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function deCodigo(s) { try { const m = /MB1-([\w-]{8,600})/.exec(s); if (!m) return null; const a = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); if (!Array.isArray(a) || a.length < 6 || a.length > 8 || typeof a[2] !== 'string' || a[2].length !== CAMPOS.length) return null; const o = { n: a[0], tank: TANQUES[a[1]], go: a[3], kill: a[4], die: a[5], poder: a[6], cabeza: a[7] }; CAMPOS.forEach((k, i) => o[k] = parseInt(a[2][i], 36)); return limpia(o); } catch { return null; } }
 const azar = () => { const r = n => Math.random() * n | 0, o = { n: ['Migas', 'Churro', 'Tapita', 'Bravas', 'Vermut', 'Pincho', 'Buñuelo', 'Gominola'][r(8)], tank: TANQUES[r(4)], go: ['¡Que empiece la pista!', '¿Quién ha traído hielo?', 'Vengo sin merendar.'][r(3)], kill: ['¡Pa casa!', '¡Otra ronda!', '¡Ni las migas!'][r(3)], die: ['¡Mi bocata!', '¡Se me enfría!', '¡Ay, mi peinado!'][r(3)] }; for (const k of CAMPOS) o[k] = r(TOPE(k)); o.poder = Object.keys(PODER)[r(12)]; if (r(6)) o.base = 0; if (r(5)) o.piel = r(5); return limpia(o); };
 
 // ---------- Dibujo de una persona ----------

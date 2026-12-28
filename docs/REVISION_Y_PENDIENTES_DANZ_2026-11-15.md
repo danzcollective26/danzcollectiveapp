@@ -2112,3 +2112,16 @@ Estado: en rama `claude/letra-expertos`, **sin publicar**; falta que el propieta
 - Prueba nueva: `tests/letraRules.test.ts` (ninguna receta repetida puede ganar el 45 %).
 - El corrillo (28/12): cuando alguien pide un precio, los que miran opinan «Cuela» o «Huele a trola» en 5 s (8 con tiempo largo). El visitante lo ve antes de decidir y las máquinas hacen algo de caso. Si se destapa, acertar da 1 moneda y fallar la quita; con ojeriza se aconseja mal a propósito. Con un solo móvil las personas opinan con el pulgar. Simulado: unas 14 votaciones por partida, y votar bien sube la victoria unos 2 puntos.
 - Pendiente: probar en móviles reales; personalidad propia de cada rival; cortes de cobertura largos en sala; sonido.
+
+### ME01 · Merendola Blindada: fallos y partidas justas (28/12/2026)
+
+Estado: en rama `claude/merendola-expertos`, **sin publicar**; falta que el propietario lo pruebe y diga que sí. Sale de la revisión de 15 expertos simulados.
+
+- Creador: «Personalizar» salía vacío con los 12; ahora conserva su cabeza 3D y deja cambiar nombre, baile, voz, poder y frases. Texto de los campos legible. Avisa si sales sin guardar o si no queda sitio en el móvil. Los códigos MB1 llevan un octavo campo opcional con la cabeza; los antiguos siguen valiendo.
+- Misiones: ninguna de la campaña se gana ya quieto (antes, hasta 20 de 20 simulaciones). Una cuarta parte de derribos o bailes tiene que ser tuya; el equipo te espera si no juegas; «Aguanta el hervor» cuenta solo si disparas y da 5 vidas.
+- Tanques: vida ajustada en siete bases; en duelos simulados las medias quedan entre el 67 y el 78 % (antes, del 33 al 100 %).
+- En directo: si alguien se va, se le espera 20 s con el tanque protegido y puede volver; pasado ese tiempo pierde. Un solo resultado para los dos móviles.
+- Palillo de Ron007 con la punta en verde aceituna (antes roja, parecía un cigarrillo).
+- Pruebas: `tests/e2e/merendola.spec.ts` (los 12 se personalizan y guardan su cabeza; ninguna misión de la campaña se gana quieto). La ausencia en directo, solo con dos páginas y conexión simulada.
+- Sin probar: móvil real y dos móviles con la espera nueva. «Al ritmo del grifo» no se puede medir con la máquina, que no baila al compás.
+- Versiones distintas en una misma sala no reparten el resultado igual: recargar los dos móviles al publicar.

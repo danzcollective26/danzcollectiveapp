@@ -6,6 +6,7 @@ const RED = (() => {
   // El sitio para jugar: con el directo lleno, la partida espera su turno en la cola. m.cola lo cuenta a toda la sala
   const suelta = s => { if (s && s.sitio) { s.sitio(); s.sitio = null; } if (s) { s.turno = false; if (s.m && s.m.cola) s.m.cola = 0; } };
   const azar = (n, l = L) => Array.from(crypto.getRandomValues(new Uint8Array(n)), v => l[v % l.length]).join(''), num = (v, a, b, d = 0) => Number.isFinite(v) ? C(v, a, b) : d;
+  const AUSENTE = 20;   // segundos que se espera a quien sale de la app
   const r = { abre: null, yo: azar(12), sala: null, aviso: '', aplica: false, u: null };   // u = lo que presta juego.js
 
   // Lo que se puede jugar en una sala. eq: dos equipos de dos; reto y q: lo que pide cada partida
@@ -81,9 +82,9 @@ const RED = (() => {
   r.modo = k => { const m = soy() && S().m; if (m && m.fase === 'sala' && !m.cola && MODO[k].tam === m.tam) { m.modo = k; late(); pinta(); } };
   r.pareja = () => { const m = soy() && S().m; if (m && m.fase === 'sala') { m.par = m.par % 3 + 1; late(); pinta(); } };
   r.deja = () => { const s = r.sala; if (!s) return; manda({ a: s.host ? 'cierra' : 'adios' }); corta(s); clearInterval(s.reloj); suelta(s); const c = s.canal; r.sala = null; if (c) setTimeout(() => c.cierra(), 400); };
-  const corta = s => { const P = s.partida; s.partida = null; if (P) setTimeout(() => P.canal.cierra(), 1500); };
+  const corta = s => { const P = s.partida; s.partida = null; if (P) setTimeout(() => P.canal.cierra(), 4000); };
   // Fin de mi partida: lo cuento a la sala
-  r.acaba = ok => { const s = S(); if (!s || s.i === undefined) return; const w = s.c[ok ? s.lado : 1 - s.lado]; corta(s); if (s.host) gana(s.i, w); else { const o = { a: 'gana', n: s.n, i: s.i, w }; manda(o); setTimeout(() => { if (r.sala === s) manda(o); }, 1200); } s.i = undefined; };
+  r.acaba = ok => { const s = S(); if (!s || s.i === undefined) return; const w = s.c[ok ? s.lado : 1 - s.lado]; corta(s); if (s.host) gana(s.i, w); else { const o = { a: 'gana', n: s.n, i: s.i, w }; let n = 0; const di = () => { if (r.sala !== s || !s.m || s.m.n !== o.n || s.m.g[o.i] !== null || n++ > 8) return; manda(o); setTimeout(di, 1200); }; di(); } s.i = undefined; };
   r.abandona = () => { const s = S(), P = s && s.partida; if (P) P.canal.manda({ de: r.yo, ido: 1 }); r.acaba(false); };
   addEventListener('pagehide', () => { if (S()) { if (S().partida) r.abandona(); r.deja(); } });
 
@@ -96,11 +97,11 @@ const RED = (() => {
     if (p.jefe === r.yo) { o.T = R2(g.T); if (R.manda) R.manda(g, o, p); } p.canal.manda(o); p.cola = [];
   }
   const gano = (g, z, p) => { g.cerrada = true; g.fin(z === p.lado, z === p.lado ? '' : g.mis.vs ? 'Esta vez el duelo es suyo.' : 'Esta vez gana el otro equipo.'); };
-  const falla = (g, z) => { const p = P(); if (!p || g.cerrada) return; for (const ms of [0, 250, 600]) setTimeout(() => p.canal.manda({ de: r.yo, z }), ms); envia(g); gano(g, z, p); };
+  const falla = (g, z) => { const p = P(); if (!p || g.cerrada) return; for (const ms of [0, 250, 600, 1500, 3000]) setTimeout(() => p.canal.manda({ de: r.yo, z }), ms); envia(g); gano(g, z, p); };
   // Alguien se va o deja de responder: sus tanques salen del mapa
   function fuera(g, p, id) {
     const o = p.otros[id]; if (o.fuera) return; o.fuera = true; for (const t of g.tanks) if (t.o.due === id) { t.ido = true; t.dead = 1e9; t.m.g.visible = false; } g.feed(o.n + ' se ha ido');
-    if (g.tanks.every(t => !t.team || t.ido)) falla(g, p.lado); else if (id === p.jefe) { g.cerrada = true; g.fin(false, 'Se ha ido quien llevaba la partida.'); }
+    if (g.tanks.every(t => !t.team || t.ido)) falla(g, p.lado); else if (id === p.jefe) { const [a, b] = RETOS[g.mis.k].tantos(g); g.cerrada = true; g.fin(a > b, 'Se ha ido quien llevaba la partida.'); }
   }
   function aplica(g, p, k) {
     const o = p.otros[k.de]; if (o.fuera) return; if (k.z === 0 || k.z === 1) return gano(g, k.z, p); if (k.ido) return fuera(g, p, k.de); if (!(k.q > o.vis)) return; o.vis = k.q; const es = k.de === p.jefe, lista = v => Array.isArray(v) ? v : [], de = n => g.tanks.find(t => t.n === n && t.o.due === k.de);
@@ -123,9 +124,14 @@ const RED = (() => {
     salida: (g, t) => { const q = { x: g.mis.vs ? g.rnd(12, -12) : (t.slot ? 10 : -10) + g.rnd(3, -3), z: t.team ? 30 : -30, yaw: t.team ? PI : 0 }; g.pushOut(q, 3); return q; },
     ini(g) { g.reloj = g.mis.s; g.env = 0; g.T = 0; g.esp = P() ? P().esp : 1; }, juego() {},
     paso(g, dt) {
-      const p = P(); if (!p) return g.fin(false, 'Se ha cortado la sala.'); g.T += dt; for (const k of p.ent.splice(0)) { aplica(g, p, k); if (g.cerrada) return; }
+      const p = P(), s = S(); if (!p) return g.fin(false, 'Se ha cortado la sala.');
+      // Este móvil ha estado parado (otra app, pantalla apagada). La sala manda: si ya hay resultado, vale ese; si no, quien ha faltado soy yo y no los demás
+      const ya = Date.now(), hueco = (ya - (p.reloj || ya)) / 1000, dicho = s.m && s.m.n === s.n && s.m.g[s.i]; p.reloj = ya;
+      if (Number.isInteger(dicho)) return gano(g, dicho === s.c[s.lado] ? p.lado : 1 - p.lado, p);
+      if (hueco > 2) { for (const id in p.otros) p.otros[id].ult = ya; if (hueco > AUSENTE) { g.cerrada = true; return g.fin(false, 'Has estado fuera demasiado tiempo.'); } }
+      g.T += dt; for (const k of p.ent.splice(0)) { aplica(g, p, k); if (g.cerrada) return; }
       this.juego(g, dt, p); if ((g.env -= dt) <= 0) { g.env = RITMO[p.nh] || .22; envia(g); }
-      let espera = ''; for (const id in p.otros) { const o = p.otros[id]; if (o.fuera) continue; const calla = (Date.now() - o.ult) / 1000; if (calla > (o.hay ? 9 : 16)) { fuera(g, p, id); if (g.cerrada) return; } else if (calla > 2.5) espera = o.n; if (!o.hay) g.me.inv = 1; }
+      let espera = ''; for (const id in p.otros) { const o = p.otros[id]; if (o.fuera) continue; const calla = (Date.now() - o.ult) / 1000; if (calla > AUSENTE) { fuera(g, p, id); if (g.cerrada) return; } else if (calla > 2.5) { espera = o.n; for (const t of g.tanks) if (t.o.due === id) t.sh = Math.max(t.sh, .3); } if (!o.hay) g.me.inv = 1; }
       if (espera && (g.av || 0) < g.now) { g.av = g.now + 2; g.say('Esperando a ' + espera + '…', 1.5); }
       const [a, b] = this.tantos(g), tarde = g.T > g.mis.s; if (tarde && a === b && !g.oro) { g.oro = true; g.say('¡Empate! Gana el próximo tanto', 2.4); }
       if (Math.max(a, b) >= g.mis.q || tarde && a !== b) { g.ci = (g.ci || 0) + dt; if (g.ci > (p.jefe === r.yo ? .6 : 4)) falla(g, a > b ? p.lado : a < b ? 1 - p.lado : 0); }

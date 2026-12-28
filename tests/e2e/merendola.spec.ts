@@ -94,3 +94,29 @@ test('two phones meet with one tap and a link, play live, and quitting gives the
   await expect(game(rival).locator('#sala')).toBeVisible()
   await page.bringToFront(); await expect(game(page).locator('#et')).toHaveText('¡Has ganado!', { timeout: 30_000 })
 })
+
+/** The game page on its own, with its clock stopped so that the test moves it. */
+async function alone(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/arcade/merendola/index.html')
+  await expect(page.locator('#menu')).toBeVisible({ timeout: 60_000 }); await page.evaluate('merendola.stop()')
+}
+
+test('each member can be customised and keeps their own head', async ({ page }) => {
+  test.setTimeout(120_000); await alone(page)
+  const heads = await page.evaluate(`EQUIPO.map(q => {
+    merendola.menu(); [...document.querySelectorAll('#pick button')].find(b => b.textContent.includes(q.n)).click()
+    document.querySelector('#cust').click(); if (!document.querySelector('#opts').children.length) return q.id + ' is empty'
+    document.querySelector('#save').click(); const saved = JSON.parse(localStorage.getItem('merendola.mine'))[0]
+    document.querySelector('#cust').click(); document.querySelector('#del').click(); document.querySelector('#del').click()
+    return saved.cabeza
+  })`)
+  expect(heads).toEqual(await page.evaluate('EQUIPO.map(q => q.id)'))
+})
+
+test('no mission of the main story is won by standing still', async ({ page }) => {
+  test.setTimeout(180_000); await alone(page)
+  expect(await page.evaluate(`MISIONES.filter(m => {
+    merendola.start(m); for (let i = 0; i < 12000 && merendola.s.state === 'play'; i++) merendola.step(1 / 30)
+    return !document.querySelector('#et').textContent.includes('PARTY OVER')
+  }).map(m => m.n)`)).toEqual([])
+})

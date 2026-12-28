@@ -9,7 +9,7 @@ const MISIONES = [
   { c: 0, n: 'Brocolón se crece', by: 'bauldozer', t: 'Se ha comido toda la verdura y ahora es enorme. Dale por detrás.', k: 'jefe', q: 1, s: 180, lv: 'normal', jefe: ['brocolon', 750, 1.5, { h: 'kiko', t: 'kiko', g: 'rodillo' }], foes: ['momirollo'], pals: 2, gana: ['h:pato', 'p:mostaza'], extra: 'a:globo' },
   { c: 1, n: 'Ocupa la encimera', by: 'ron007', t: 'El rastro llega a la cocina. Quien controle el plato controla la nevera.', k: 'puntos', q: 60, s: 150, lv: 'normal', foes: ['nigiri', 'cubito', 'robotijo'], pals: 2, gana: ['w:limones', 'g:lapiz'], extra: 'a:cuchara' },
   { c: 1, n: 'Al ritmo del grifo', by: 'chichabass', t: 'Dispara justo cuando el aro se cierra sobre la mira. Escucha la gota.', k: 'compas', q: 8, s: 120, lv: 'facil', foes: ['robotijo', 'nigiri', 'momirollo'], pals: 1, gana: ['t:cubo', 'p:cielo'], extra: 'a:altavoz' },
-  { c: 1, n: 'Aguanta el hervor', by: 'monolito', t: 'Vienen cuatro. No hace falta ganar: hace falta seguir en pie.', k: 'aguanta', q: 50, vidas: 4, s: 50, lv: 'normal', foes: ['cubito', 'nigiri', 'robotijo', 'purpurina'], pals: 1, gana: ['g:rodillo', 'w:vinilos'], extra: 'p:regaliz' },
+  { c: 1, n: 'Aguanta el hervor', by: 'monolito', t: 'Vienen cuatro. No hace falta ganar: hace falta seguir en pie.', k: 'aguanta', q: 50, vidas: 5, s: 50, lv: 'normal', foes: ['cubito', 'nigiri', 'robotijo', 'purpurina'], pals: 1, gana: ['g:rodillo', 'w:vinilos'], extra: 'p:regaliz' },
   { c: 1, n: 'El Conde descongelado', by: 'cosanostra', t: 'El Conde Cubito guarda la llave del cuarto de juguetes. Toma buena, a la primera.', k: 'jefe', q: 1, s: 180, lv: 'normal', jefe: ['cubito', 680, 1.4, { h: 'micro', t: 'dado', g: 'lapiz' }], foes: ['robotijo', 'nigiri'], pals: 2, gana: ['h:micro', 't:dado'], extra: 'a:banderin' },
   { c: 2, n: 'Motín de juguetes', by: 'jokannon', t: 'Los juguetes se han puesto de parte del Marqués. Desmonta a diez.', k: 'derribos', q: 10, s: 180, lv: 'normal', foes: ['robotijo', 'astrogato', 'purpurina', 'brocolon'], pals: 2, gana: ['h:coche', 'p:uva'], extra: 'a:flamenco' },
   { c: 2, n: 'Conga en la alfombra', by: 'juanfranela', t: 'Seis bailes y se nos une media caja de juguetes.', k: 'bailes', q: 6, s: 180, lv: 'normal', foes: ['momirollo', 'servilleta', 'patuco'], pals: 2, gana: ['g:trompeta', 't:pinata'], extra: 'p:rosa' },
@@ -39,7 +39,7 @@ Soporte vital|La tarta es una pieza de veinte horas. Que nadie la mueva de la ca
 Piezas de recambio|Tienen mi bobina naranja en su base. Voy, la cojo y vuelvo.|roba|j|2|tostator,cubito,robotijo|2
 Todo a escala|He impreso a todos en pequeño y ahora no hay quien les acierte.|derribos|j|2|patuco,astrogato,purpurina|8|mini
 A la primera, sin soportes|Robotijo dice que lo hecho a mano es mejor. Que lo demuestre.|duelo|j|2|robotijo|3`],
-  luismisil: ['Cuenta atrás', `Tres, dos, uno…|Doce aros antes que Astrogato. YEEEEEPOOOO.|carrera|p|1|astrogato,gomialien,kiko|10
+  luismisil: ['Cuenta atrás', `Tres, dos, uno…|Diez aros antes que Astrogato. YEEEEEPOOOO.|carrera|p|1|astrogato,gomialien,kiko|10
 Lluvia de meteoritos|Son magdalenas, pero caen igual. Aplástalas todas.|magdalenas|p|1|gomialien,astrogato|14
 Zona de lanzamiento|Los cañones no me dejan llegar a la rampa. De escondite en escondite.|avanza|j|2
 Fuga de combustible|El suelo está helado y no frena nadie. Aguanta en pie.|aguanta|c|2|astrogato,gomialien,cubito|45|hielo
@@ -66,12 +66,12 @@ El escudo es la tarta|Esa tarta es disco de oro. Defiéndela como tal.|defiende|
 ¡Esto es DANZ!|Sir Tenedor trae a su ejército. Nosotros traemos ganas.|derribos|p|3|tenedor,croasan,brocolon|9`],
   bauldozer: ['Montaje y desmontaje', `Entrega de material|El carro va cargado de estructura. Ábrele camino.|escolta|p|1|brocolon,cactusbill,patuco
 Rodillo sin freno|Se ha soltado la apisonadora. Por aquí no era.|huida|c|1
-Mano de pintura|El cliente lo quiere todo azul. Tenemos noventa segundos.|pintar|j|2|cactusbill,nuggetzilla,brocolon
+Mano de pintura|El cliente lo quiere todo azul. Tenemos ochenta segundos.|pintar|j|2|cactusbill,nuggetzilla,brocolon
 Demolición controlada|Nuggetzilla se ha subido al escenario. Hay que desmontarlo con cuidado.|jefe|f|2|nuggetzilla
 Hecho a medida|Nuggetzilla ha vuelto a su talla y pide un mano a mano.|duelo|f|2|nuggetzilla|3`],
   tomyhawk: ['Corte limpio', `Afilar el hacha|Doce dianas. Al centro, como en la feria.|dianas|p|1||12
 Leña al hielo|Han helado la cocina. Derrápales encima.|derribos|c|2|reinapolo,cubito,momirollo|6|hielo
-El trozo grande|La tarta la reparto yo. Tráela a casa.|roba|c|2|reinapolo,cubito,nigiri|3
+El trozo grande|La tarta la reparto yo. Tráela a casa.|roba|c|2|reinapolo,cubito,nigiri|2
 Patata al corte|Pásala antes de que se cueza. Rápido y sin mirar.|patata|p|2|reinapolo,nigiri,cubito,palillo
 Corte final|Reina Polo dice que no se derrite por nadie. Ya veremos.|duelo|c|3|reinapolo|3`],
   monolito: ['Tú no entras', `Control de acceso|La tarta está en la lista. Los demás, no.|defiende|j|1|gomialien,patuco,astrogato|50

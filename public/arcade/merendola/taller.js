@@ -28,10 +28,10 @@ Object.assign(TUR, {
 });
 // [nombre, dato que se lee, ...ajustes]
 const BASE = {
-  pura: { n: 'Olla exprés', hp: 135, sp: 10.5, tn: 2.6, dim: [1.25, 3.9], top: 2.12, col: '#dfe6ee', ab: 'pura' }, kiko: { n: 'Tostadora', hp: 115, sp: 14, tn: 3.6, dim: [1.1, 3.4], top: 1.92, col: '#ff8fb0', ab: 'kiko' },
-  blanca: { n: 'Tetrabrik', hp: 170, sp: 8.3, tn: 2, dim: [1.5, 4.5], top: 2.27, col: '#ffffff', ab: 'blanca' }, gambin: { n: 'Lata', hp: 115, sp: 10.6, tn: 2.6, dim: [1.35, 4], top: 1.7, col: '#ffd34d', ab: 'gambin' },
-  pato: { n: 'Pato de goma', hp: 130, sp: 10.4, tn: 3, dim: [1.4, 3.8], top: 2.3, col: '#ffd83d', ab: 'pompa' }, micro: { n: 'Microondas', hp: 160, sp: 8.6, tn: 2.2, dim: [1.45, 4], top: 2.18, col: '#dfe6ee', ab: 'ding' },
-  coche: { n: 'Coche de cuerda', hp: 110, sp: 13.6, tn: 3.2, dim: [1.2, 4], top: 1.92, col: '#f0433a', ab: 'kiko' }, bloques: { n: 'Bloques', hp: 150, sp: 9.6, tn: 2.5, dim: [1.4, 4], top: 1.86, col: '#1f8fe0', ab: 'piezas' }
+  pura: { n: 'Olla exprés', hp: 142, sp: 10.5, tn: 2.6, dim: [1.25, 3.9], top: 2.12, col: '#dfe6ee', ab: 'pura' }, kiko: { n: 'Tostadora', hp: 132, sp: 14, tn: 3.6, dim: [1.1, 3.4], top: 1.92, col: '#ff8fb0', ab: 'kiko' },
+  blanca: { n: 'Tetrabrik', hp: 142, sp: 8.3, tn: 2, dim: [1.5, 4.5], top: 2.27, col: '#ffffff', ab: 'blanca' }, gambin: { n: 'Lata', hp: 123, sp: 10.6, tn: 2.6, dim: [1.35, 4], top: 1.7, col: '#ffd34d', ab: 'gambin' },
+  pato: { n: 'Pato de goma', hp: 130, sp: 10.4, tn: 3, dim: [1.4, 3.8], top: 2.3, col: '#ffd83d', ab: 'pompa' }, micro: { n: 'Microondas', hp: 150, sp: 8.6, tn: 2.2, dim: [1.45, 4], top: 2.18, col: '#dfe6ee', ab: 'ding' },
+  coche: { n: 'Coche de cuerda', hp: 124, sp: 13.6, tn: 3.2, dim: [1.2, 4], top: 1.92, col: '#f0433a', ab: 'kiko' }, bloques: { n: 'Bloques', hp: 145, sp: 9.6, tn: 2.5, dim: [1.4, 4], top: 1.86, col: '#1f8fe0', ab: 'piezas' }
 };
 const TORRE = {   // asiento del piloto, altura y avance del cañón
   pura: { n: 'Tapa de olla', hp: 0, tt: 5, m: [.5, .38, .95] }, kiko: { n: 'Huevera', hp: -5, tt: 6.5, m: [.42, .34, .75] }, blanca: { n: 'Queso', hp: 10, tt: 4, m: [.72, .42, 1.1] }, gambin: { n: 'Medio limón', hp: 0, tt: 5, m: [.5, .38, .8] },
@@ -83,7 +83,7 @@ const LIBRES = { h: ['pura', 'kiko', 'blanca', 'gambin'], t: ['pura', 'kiko', 'b
 const serie = k => ({ h: k, t: k, g: k, w: 'galletas', a: 'nada', p: 'fabrica' });
 const TRUCO = {
   pura: { abl: 'Croquetón', ablText: 'el siguiente disparo revienta media mesa', cd: 12, use: '¡Croquetón va!' }, kiko: { abl: 'Modo muelle', ablText: 'turbo que embiste y hace daño', cd: 10, use: '¡Pista, que voy!' },
-  blanca: { abl: 'Buena leche', ablText: 'escudo unos segundos y recupera vida', cd: 14, use: '¡Calcio a tope!' }, gambin: { abl: 'Salsa brava', ablText: 'deja un charco que quema y frena', cd: 11, use: '¡Pica, pica!' },
+  blanca: { abl: 'Buena leche', ablText: 'escudo unos segundos y recupera vida', cd: 16, use: '¡Calcio a tope!' }, gambin: { abl: 'Salsa brava', ablText: 'deja un charco que quema y frena', cd: 11, use: '¡Pica, pica!' },
   pompa: { abl: 'Pompas', ablText: 'escudo corto para ti y tus aliados cercanos', cd: 15, use: '¡Pompas para todos!' }, ding: { abl: '¡Ding!', ablText: 'onda que golpea y frena a quien esté cerca', cd: 13, use: '¡Ding!' }, piezas: { abl: 'Reconstruir', ablText: 'repara 35 de vida a todo el equipo', cd: 16, use: '¡Encajad las piezas!' }
 };
 function statsOf(L) { const H = BASE[L.h], T = TORRE[L.t], G = GUN[L.g], W = RUEDA[L.w]; return { hp: H.hp + T.hp + W.hp, speed: H.sp * W.sp * (1 - G.w), turn: H.tn * W.tn, reload: G.re, dmg: G.dmg, shell: G.sh, rng: G.rng, tt: T.tt, ab: H.ab, ...TRUCO[H.ab] }; }
@@ -94,7 +94,7 @@ function tankModel(L, team, pilot) {
   if (ADORNO[L.a].f) { const a = solid(geo('a' + L.a, ADORNO[L.a].f)); a.position.set(-.82, H.top - .5, -1.35); body.add(a); }
   const [seat, gy, gz] = TORRE[L.t].m, G = GUN[L.g]; tur.position.y = H.top; tur.add(solid(geo('t' + L.t + team, b => TUR[L.t](b, team)))); gun.position.set(0, gy, gz); gun.add(solid(geo('g' + L.g, G.f))); tur.add(gun);
   crew.position.set(0, seat, -.12); const eyes = new T3.Group();
-  if (pilot.cara) { const [l, f, o, y] = escultura(pilot); for (const q of l) crew.add(solid(q)); crew.add(solid(f, { line: false })); eyes.position.y = y; if (o) eyes.add(solid(o, { flat: true })); }
+  if (pilot.cara && !pilot.img) { const [l, f, o, y] = escultura(pilot); for (const q of l) crew.add(solid(q)); crew.add(solid(f, { line: false })); eyes.position.y = y; if (o) eyes.add(solid(o, { flat: true })); }
   else { const [cg, eg, ey] = pilotGeo(pilot); crew.add(solid(cg)); eyes.position.y = ey; if (pilot.img) crew.add(...avatar(pilot.img)); else if (eg) eyes.add(solid(eg, { flat: true })); }
   crew.add(eyes); tur.add(crew); body.add(tur); g.add(body);
   // Aro del color del equipo en el suelo: se sabe quién es quién de un vistazo

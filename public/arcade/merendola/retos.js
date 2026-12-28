@@ -4,6 +4,8 @@
 const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return solid(b.geo()); };
 {
   const H = Math.hypot, C = T3.MathUtils.clamp, cuenta = k => g => g.cnt[k] || 0;
+  // Lo que suma el equipo vale, pero una parte tiene que ser tuya: el marcador se queda a las puertas hasta que la pones
+  const minimo = q => Math.ceil(q / 4), tuyo = (k, mio) => g => Math.min(g.cnt[k] || 0, g.mis.q - Math.max(0, minimo(g.mis.q) - mio(g))), avisa = (mio, que) => g => { const f = minimo(g.mis.q) - mio(g); if (f > 0 && !g.me.dead && (g.cnt[que] || 0) >= g.mis.q - f && (g.ay || 0) < g.t) { g.ay = g.t + 7; g.say(que === 'bailes' ? '¡Te toca! Baila tú en un plato' : '¡Te toca! Derriba tú a uno', 2.4); } }, misDerribos = g => g.me.kills, misBailes = g => g.me.danced;
   const disco = (r, c, o = .5) => { const m = new T3.Mesh(new T3.CircleGeometry(r, 36), new T3.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); m.rotation.x = -PI / 2; return m; };
   const aro = (R, c) => new T3.Mesh(new T3.TorusGeometry(R, .32, 8, 30), new T3.MeshBasicMaterial({ color: c, transparent: true, opacity: .95 }));
   const cerca = (g, t, l) => l.reduce((a, o) => { const d = H(o.x - t.x, o.z - t.z); return d < a[0] ? [d, o] : a; }, [1e9, null]);
@@ -20,13 +22,15 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
   const est = o => ({ hp: 40, speed: 0, turn: 0, reload: .42, dmg: 16, shell: 28, rng: 30, tt: 3.2, ab: '', cd: 99, use: '', ...o });
 
   // ---------- Los de siempre ----------
-  RETOS.derribos = { n: 'Derribos del equipo', meta: q => `Derribad ${q} tanques entre todos`, grito: '¡A por ellos!', val: cuenta('derribos') };
-  RETOS.bailes = { n: 'Bailes en platos rivales', meta: q => `Sumad ${q} bailes en platos rivales`, grito: '¡A bailar!', val: cuenta('bailes') };
+  RETOS.derribos = { n: 'Derribos del equipo', meta: q => `Derribad ${q} tanques entre todos`, grito: '¡A por ellos!', val: tuyo('derribos', misDerribos), paso: avisa(misDerribos, 'derribos') };
+  RETOS.bailes = { n: 'Bailes en platos rivales', meta: q => `Sumad ${q} bailes en platos rivales`, grito: '¡A bailar!', val: tuyo('bailes', misBailes), paso: avisa(misBailes, 'bailes') };
   RETOS.magdalenas = { n: 'Magdalenas aplastadas', meta: q => `Aplastad ${q} magdalenas`, grito: '¡Aplasta!', val: cuenta('magdalenas') };
   RETOS.compas = { n: 'Disparos a compás', meta: q => `Acierta ${q} disparos a compás`, grito: '¡Sigue el aro!', val: cuenta('compas') };
   RETOS.jefe = { n: 'Jefe', meta: () => 'Vence al jefe', grito: '¡Dale por detrás!', val: cuenta('jefe'), hud: g => { const b = g.tanks.find(t => t.boss); return [Math.ceil(b.hp / b.d.hp * 100), 100, Math.ceil(b.hp / b.d.hp * 100) + ' %']; } };
   RETOS.puntos = { n: '', meta: q => `Llegad a ${q} puntos antes que ellos`, grito: '¡Al plato!', val: g => g.score[0], contra: g => g.score[1], pierde: 'Se han comido los puntos antes que vosotros.' };
-  RETOS.aguanta = { n: 'Segundos en pie', meta: q => `Aguanta ${q} segundos`, grito: '¡Aguanta!', val: g => g.t };
+  RETOS.aguanta = { n: 'Segundos en pie', meta: q => `Aguanta ${q} segundos dando guerra`, grito: '¡Aguanta!', ini(g) { g.S = 0; },
+    // El reloj de aguantar solo corre si disparas: escondido y quieto no cuenta
+    paso(g, dt) { if (g.t < 6 || g.me.dead || g.now - g.me.shotT < 6) g.S += dt; else if ((g.ay || 0) < g.t) { g.ay = g.t + 5; g.say('¡Dispara, que si no no cuenta!', 2); } }, val: g => g.S };
 
   // ---------- Avanzar a cubierto ----------
   const tramo = g => { g.S = avance(g.me.x, g.me.z, g.S); for (const c of [TRAMO[0] + 15, TRAMO[0] + TRAMO[1] + TRAMO[2] + 15]) if (g.S > c && g.CP < c) { g.CP = c; g.say('¡Punto de control!', 1.2); g.snd.heal(); g.me.hp = Math.min(g.me.d.hp, g.me.hp + 50); } g.guia = g.S > LARGO - 24 ? { ...enRuta(LARGO), n: 'Meta' } : enRuta(g.S + 16); };
