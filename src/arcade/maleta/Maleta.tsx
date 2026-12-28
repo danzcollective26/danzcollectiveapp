@@ -6,6 +6,7 @@ import { createAudio } from './audio'
 import { aim, CASE, createGame, daySeed, drop, left, mult, parseRecords, PIECES, record, shake, SHAKE_NEED, STEP, step, takeEvents, win, type Game, type Kind, type Level, type Records } from './engine'
 import { createStage, type Stage } from './stage3d'
 import { useBackStep } from '../backStep'
+import { isOpen, parseSkin, prizeOf, SKINS, type Skin } from './skins'
 import { complete, done, GIGS, nextGig, parseTour, say, starsFor, type Goal } from './tour'
 import './maleta.css'
 
@@ -15,15 +16,16 @@ import './maleta.css'
  */
 type Mode = 'gira' | 'libre' | 'dia'
 type Hud = { score: number; next: Level; best: Level; shake: number; danger: boolean; phase: Game['phase']; nextKind: Kind; left: number; goals: string }
-type End = { score: number; best: Level; isRecord: boolean; record: number; gig?: { won: boolean; stars: number; left: number; text: string } }
+type End = { score: number; best: Level; isRecord: boolean; record: number; gig?: { won: boolean; stars: number; left: number; text: string; prize?: Skin } }
 type Pop = { id: number; x: number; y: number; text: string; size: number }
 /** Big fusions hold their breath: the rules stop for a few hundredths, the picture does not. */
 const PAUSE: Partial<Record<Level, number>> = { 3: .02, 4: .035, 5: .06, 6: .09 }
-const RECORDS = 'danz-maleta-v1', MUTED = 'danz-maleta-muted-v1', TAUGHT = 'danz-maleta-meneo-v1', TOUR = 'danz-maleta-gira-v1', COVER = '/arcade/maleta/portada-alpi-v1.webp', ART = '/arcade/maleta/menu-alpi-'
+const RECORDS = 'danz-maleta-v1', MUTED = 'danz-maleta-muted-v1', TAUGHT = 'danz-maleta-meneo-v1', TOUR = 'danz-maleta-gira-v1', SKIN = 'danz-maleta-caja-v1', COVER = '/arcade/maleta/portada-alpi-v1.webp', ART = '/arcade/maleta/menu-alpi-'
 /** The cover in pieces: Alpi sways slowly between the case and what is packed in front. */
 const ALPI = <div className="maleta-alpi"><div><img src={`${ART}alpi-v1.webp`} alt="" width="753" height="641"/></div><img src={`${ART}frente-v1.webp`} alt="" width="900" height="1348"/></div>
 const readRecords = () => { try { return parseRecords(localStorage.getItem(RECORDS)) } catch { return parseRecords(null) } }
 const readTour = () => { try { return parseTour(localStorage.getItem(TOUR)) } catch { return parseTour(null) } }
+const readSkin = (stars: readonly number[]) => { try { return parseSkin(localStorage.getItem(SKIN), stars) } catch { return SKINS[0] } }
 const save = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* Local practice: storage is optional. */ } }
 const taught = () => { try { return localStorage.getItem(TAUGHT) === '1' } catch { return false } }
 const today = () => daySeed(new Date())
@@ -39,12 +41,22 @@ function GoalIcon({ goal, icons }: { goal: Goal; icons: string[] }) {
 }
 const Stars = ({ n }: { n: number }) => <span className="maleta-stars" role="img" aria-label={`${n} de 3 estrellas`}>{[1, 2, 3].map(i => <i key={i} data-on={i <= n || undefined}/>)}</span>
 
+/** A small case in the colours of its prize. */
+const CaseIcon = ({ skin }: { skin: Skin }) => <svg className="maleta-case" viewBox="0 0 64 52" aria-hidden="true" stroke="#120e16" strokeWidth="3" strokeLinejoin="round">
+  <path d="M22 13V6q0-3 3-3h14q3 0 3 3v7" fill="none" strokeWidth="5"/><rect x="3" y="12" width="58" height="37" rx="6" fill={skin.id === 'serie' ? '#c9cdd6' : skin.metal}/><rect x="10" y="19" width="44" height="23" rx="3" fill={skin.foam}/>
+  <g fill="#f6e9d2" stroke="none">{[0, 1, 2, 3, 4, 5].map(i => <circle key={i} cx={32 + Math.cos(i * Math.PI / 3) * 6} cy={30.5 + Math.sin(i * Math.PI / 3) * 6} r="3.6"/>)}<circle cx="32" cy="30.5" r="2.8" fill="#120e16"/></g></svg>
+function CasePicker({ skin, stars, onPick }: { skin: Skin; stars: readonly number[]; onPick: (skin: Skin) => void }) {
+  return <div className="maleta-cases" role="group" aria-label="Tu maleta">{SKINS.map(s => { const open = isOpen(s, stars); return <button key={s.id} type="button" disabled={!open} aria-pressed={s.id === skin.id} aria-label={open ? s.name : `${s.name}: se gana en el bolo ${(s.gig ?? 0) + 1}`} onClick={() => onPick(s)}><CaseIcon skin={s}/><span>{open ? s.name : `BOLO ${(s.gig ?? 0) + 1}`}</span></button> })}</div>
+}
+
 export default function Maleta({ onBack }: { onBack: () => void }) {
-  const [mode, setMode] = useState<Mode>('gira'), [stars, setStars] = useState(readTour), [gig, setGig] = useState(0), [map, setMap] = useState(false), [intro, setIntro] = useState(false), [records, setRecords] = useState<Records>(readRecords), [muted, setMuted] = useState(() => { try { return localStorage.getItem(MUTED) === '1' } catch { return false } })
+  const [mode, setMode] = useState<Mode>('gira'), [stars, setStars] = useState(readTour), [skin, setSkin] = useState(() => readSkin(readTour())), [gig, setGig] = useState(0), [map, setMap] = useState(false), [intro, setIntro] = useState(false), [records, setRecords] = useState<Records>(readRecords), [muted, setMuted] = useState(() => { try { return localStorage.getItem(MUTED) === '1' } catch { return false } })
   const [run, setRun] = useState(0), [paused, setPausedState] = useState(false), [hud, setHud] = useState<Hud | null>(null), [pops, setPops] = useState<Pop[]>([]), [banner, setBanner] = useState<{ id: number; text: string; note?: string } | null>(null)
   const [icons, setIcons] = useState<string[]>([]), [failed, setFailed] = useState(false), [status, setStatus] = useState(''), [hint, setHint] = useState(0), [chain, setChain] = useState<{ id: number; n: number } | null>(null), [end, setEnd] = useState<End | null>(null), [count, setCount] = useState(0)
-  const host = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null), stage = useRef<Stage | null>(null), game = useRef<Game | null>(null), audio = useRef<ReturnType<typeof createAudio> | null>(null), pausedRef = useRef(false), ids = useRef(0), keys = useRef(0), seeds = useRef(0), gigRef = useRef(0), ending = useRef(0)
+  const host = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null), stage = useRef<Stage | null>(null), game = useRef<Game | null>(null), audio = useRef<ReturnType<typeof createAudio> | null>(null), pausedRef = useRef(false), ids = useRef(0), keys = useRef(0), seeds = useRef(0), gigRef = useRef(0), ending = useRef(0), skinRef = useRef(skin)
   const setPaused = (on: boolean) => { if (on && game.current && game.current.phase !== 'playing') return; pausedRef.current = on; setPausedState(on); if (on) audio.current?.pause(); else audio.current?.resume() }
+
+  const wearSkin = (next: Skin) => { skinRef.current = next; setSkin(next); save(SKIN, next.id); stage.current?.setSkin(next) }
 
   useEffect(() => { const a = createAudio(); audio.current = a; return () => a.dispose() }, [])
   useEffect(() => { audio.current?.mute(muted); save(MUTED, muted ? '1' : '0') }, [muted])
@@ -53,7 +65,7 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
     const box = host.current; if (!run || !box) return
     const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches), view = createStage(box, { reduced, onLost: () => setFailed(true) })
     if (!view) { setFailed(true); return }
-    stage.current = view; setIcons(view.icons)
+    stage.current = view; view.setSkin(skinRef.current); setIcons(view.icons)
     const day = mode === 'dia' ? today() : null
     const fit = () => {
       const r = box.getBoundingClientRect(), at = (q: string) => root.current?.querySelector(q)?.getBoundingClientRect(), top = at('.maleta-top'), foot = at('.maleta-foot'), side = r.width > r.height * 1.15
@@ -93,11 +105,12 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
         }
         else if (g.rules && (e.type === 'won' || e.type === 'short' || e.type === 'over')) {
           const i = gigRef.current, won = e.type === 'won', rest = left(g), got = won ? starsFor(GIGS[i], rest) : 0; keys.current = 0; audio.current?.stop(); if (won) audio.current?.won(); else audio.current?.over(); pulse('confirm')
+          const prize = won && !readTour()[i] ? prizeOf(i) : undefined
           if (won) { const next = readTour().map((s, n) => n === i ? Math.max(s, got) : s); save(TOUR, JSON.stringify(next)); setStars(next) }
           const missing = GIGS[i].goals.find(goal => done(goal, g) < goal.n)
           const text = won ? rest === 0 ? 'Con la última pieza.' : rest === 1 ? 'Te sobra una pieza.' : `Te sobran ${rest} piezas.` : missing ? `${say(missing)}: llevabas ${done(missing, g)} de ${missing.n}.` : ''
-          setStatus(won ? `La maleta cierra. ${got} de 3 estrellas.` : `La maleta no cierra. ${text}`)
-          ending.current = window.setTimeout(() => setEnd({ score: g.score, best: g.best, isRecord: false, record: 0, gig: { won, stars: got, left: rest, text } }), won ? 1900 : e.type === 'over' ? 1500 : 500)
+          setStatus(won ? `La maleta cierra. ${got} de 3 estrellas.${prize ? ` Premio: ${prize.name}.` : ''}` : `La maleta no cierra. ${text}`)
+          ending.current = window.setTimeout(() => { if (prize) wearSkin(prize); setEnd({ score: g.score, best: g.best, isRecord: false, record: 0, gig: { won, stars: got, left: rest, text, prize } }) }, won ? 1900 : e.type === 'over' ? 1500 : 500)
         }
         else if (e.type === 'over') {
           audio.current?.over(); audio.current?.stop(); pulse('confirm'); keys.current = 0
@@ -152,8 +165,9 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
   useBackStep(run > 0 || map, () => { if (!run) setMap(false); else if (paused || end || failed) leave(); else setPaused(true) })
   if (!run && map) return <section className="maleta-lobby maleta-map" role="dialog" aria-modal="true" aria-label="LA GIRA" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setMap(false) } }}>
     <header><button type="button" aria-label="Volver" onClick={() => setMap(false)}>←</button><h1>LA GIRA</h1><b aria-label={`${total} de ${GIGS.length * 3} estrellas`}><i/>{total}/{GIGS.length * 3}</b></header>
+    <CasePicker skin={skin} stars={stars} onPick={wearSkin}/>
     <ol>{GIGS.map((g, i) => <li key={g.name}><button type="button" disabled={i > upcoming} data-big={g.big || undefined} data-next={i === upcoming && !stars[i] || undefined} autoFocus={i === upcoming} aria-label={i > upcoming ? `Bolo ${i + 1}, cerrado` : `Bolo ${i + 1}: ${g.name}. ${stars[i]} de 3 estrellas`} onClick={() => start(i)}>
-      <strong>{i + 1}</strong><span>{i > upcoming ? '···' : g.name}</span><Stars n={stars[i]}/></button></li>)}</ol>
+      <strong>{i + 1}</strong><span>{i > upcoming ? '···' : g.name}</span><Stars n={stars[i]}/>{!stars[i] && prizeOf(i) && <CaseIcon skin={prizeOf(i)!}/>}</button></li>)}</ol>
   </section>
   if (!run) {
     const modes: LobbyMode[] = [
@@ -164,8 +178,8 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
     return <div className="maleta-lobby"><ArcadeLobby title="LA MALETA" art={`${ART}fondo-v1.webp`} artLayers={ALPI} accent="#d8ff1f" artTitle modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => setMode(id === 'dia' || id === 'libre' ? id : 'gira')}
       summary={mode === 'gira' ? stars.every(Boolean) ? 'Gira completa. Ve a por las estrellas.' : `Bolo ${upcoming + 1} de ${GIGS.length}: ${GIGS[upcoming].name}` : mode === 'dia' ? `Récord de hoy ${num(daily)}` : records.best ? `Récord ${num(records.best)} · ${PIECES[records.level].name}` : 'Junta dos iguales. Que cierre.'}
       onBack={onBack} action={{ label: 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => start() }}
-      settings={<button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>}
-      help={<><h2>JUNTA DOS IGUALES.</h2><p>Arrastra el dedo para apuntar y suelta para dejar caer la pieza en la maleta.</p><p>Dos piezas iguales que se tocan se convierten en la siguiente: {PIECES.map(p => p.name.toLowerCase()).join(', ')}.</p><p><b>Dos Yeppos</b> juntos salen bailando y te dejan el hueco: 500 puntos.</p><p>En <b>LA GIRA</b> cada bolo te pide algo con las piezas contadas. Cuantas más te sobren, más estrellas.</p><p><b>MENEO</b> se carga con {SHAKE_NEED} uniones y sacude la maleta para que las piezas se recoloquen.</p><p>Si algo se queda por encima del borde, la luz se pone roja y la maleta no cierra.</p><details><summary>TECLADO</summary><small>Flechas o A y D para mover, Espacio para soltar, M para el meneo, P o Esc para la pausa.</small></details></>}/></div>
+      settings={<><button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button><CasePicker skin={skin} stars={stars} onPick={wearSkin}/></>}
+      help={<><h2>JUNTA DOS IGUALES.</h2><p>Arrastra el dedo para apuntar y suelta para dejar caer la pieza en la maleta.</p><p>Dos piezas iguales que se tocan se convierten en la siguiente: {PIECES.map(p => p.name.toLowerCase()).join(', ')}.</p><p><b>Dos Yeppos</b> juntos salen bailando y te dejan el hueco: 500 puntos.</p><p>En <b>LA GIRA</b> cada bolo te pide algo con las piezas contadas. Cuantas más te sobren, más estrellas. Los bolos gordos regalan una maleta nueva, que solo cambia el aspecto.</p><p><b>MENEO</b> se carga con {SHAKE_NEED} uniones y sacude la maleta para que las piezas se recoloquen.</p><p>Si algo se queda por encima del borde, la luz se pone roja y la maleta no cierra.</p><details><summary>TECLADO</summary><small>Flechas o A y D para mover, Espacio para soltar, M para el meneo, P o Esc para la pausa.</small></details></>}/></div>
   }
 
   const ready = (hud?.shake ?? 0) >= SHAKE_NEED, best = mode === 'dia' ? daily : records.best, point = (e: React.PointerEvent) => { const g = game.current, box = host.current; if (g && box && stage.current && !pausedRef.current) aim(g, stage.current.toCase(e.clientX - box.getBoundingClientRect().left)) }
@@ -187,8 +201,8 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
     </footer>
     {(paused || end || failed) && <div className="maleta-over" role="dialog" aria-modal="true" aria-label={failed ? 'Sin 3D' : intro ? `Bolo ${gig + 1}: ${GIGS[gig].name}` : end ? 'Fin de la partida' : 'Pausa'}><div>
       {failed ? <><h1>ESTE MÓVIL NO ABRE EL 3D</h1><p>La prueba de LA MALETA lo necesita. Cierra otras pestañas y vuelve a intentarlo.</p><button type="button" className="is-main" autoFocus onClick={() => start(gig)}>REINTENTAR</button></>
-        : intro ? <><small>BOLO {gig + 1}</small><h1 className="is-name">{GIGS[gig].name}</h1><p>{GIGS[gig].line}</p><ul className="maleta-ask">{GIGS[gig].goals.map(goal => <li key={say(goal)}><GoalIcon goal={goal} icons={icons}/><b>{say(goal)}</b></li>)}</ul><p><b>Con {GIGS[gig].pieces} piezas.</b></p>{GIGS[gig].news && <p className="maleta-news"><b>{GIGS[gig].news?.title}</b> {GIGS[gig].news?.text}</p>}<button type="button" className="is-main" autoFocus onClick={go}>VAMOS</button></>
-        : end?.gig ? <><small>{end.gig.won ? 'LA MALETA CIERRA' : 'LA MALETA NO CIERRA'}</small>{end.gig.won ? <Stars n={end.gig.stars}/> : <h1 className="is-name">CASI</h1>}<p>{end.gig.won && gig === GIGS.length - 1 ? 'Gira terminada. Yeppo quiere otra.' : end.gig.text}</p>{end.gig.won && gig < GIGS.length - 1 ? <><button type="button" className="is-main" autoFocus onClick={() => start(gig + 1)}>SIGUIENTE BOLO</button><button type="button" onClick={() => start(gig)}>REPETIR</button></> : <button type="button" className="is-main" autoFocus onClick={() => start(gig)}>OTRA VEZ</button>}</>
+        : intro ? <><small>BOLO {gig + 1}</small><h1 className="is-name">{GIGS[gig].name}</h1><p>{GIGS[gig].line}</p><ul className="maleta-ask">{GIGS[gig].goals.map(goal => <li key={say(goal)}><GoalIcon goal={goal} icons={icons}/><b>{say(goal)}</b></li>)}</ul><p><b>Con {GIGS[gig].pieces} piezas.</b></p>{!stars[gig] && prizeOf(gig) && <div className="maleta-prize"><CaseIcon skin={prizeOf(gig)!}/><span><small>PREMIO</small><b>{prizeOf(gig)!.name}</b></span></div>}{GIGS[gig].news && <p className="maleta-news"><b>{GIGS[gig].news?.title}</b> {GIGS[gig].news?.text}</p>}<button type="button" className="is-main" autoFocus onClick={go}>VAMOS</button></>
+        : end?.gig ? <><small>{end.gig.won ? 'LA MALETA CIERRA' : 'LA MALETA NO CIERRA'}</small>{end.gig.won ? <Stars n={end.gig.stars}/> : <h1 className="is-name">CASI</h1>}<p>{end.gig.won && gig === GIGS.length - 1 ? 'Gira terminada. Yeppo quiere otra.' : end.gig.text}</p>{end.gig.prize && <div className="maleta-prize is-won"><CaseIcon skin={end.gig.prize}/><span><small>PREMIO</small><b>{end.gig.prize.name}</b><em>Ya la llevas puesta.</em></span></div>}{end.gig.won && gig < GIGS.length - 1 ? <><button type="button" className="is-main" autoFocus onClick={() => start(gig + 1)}>SIGUIENTE BOLO</button><button type="button" onClick={() => start(gig)}>REPETIR</button></> : <button type="button" className="is-main" autoFocus onClick={() => start(gig)}>OTRA VEZ</button>}</>
         : end ? <><small>{end.isRecord ? '¡NUEVO RÉCORD!' : 'LA MALETA NO CIERRA'}</small><h1 aria-label={num(end.score)}>{num(count)}</h1>{icons[end.best] && <img src={icons[end.best]} alt={PIECES[end.best].name} width="104" height="104"/>}<p>{ENDINGS[end.best]}{!end.isRecord && end.record > end.score && <><br/>A {num(end.record - end.score)} de tu récord.</>}</p><button type="button" className="is-main" autoFocus onClick={() => start()}>OTRA MALETA</button></>
           : <><h1>EN PAUSA</h1><button type="button" className="is-main" autoFocus onClick={() => setPaused(false)}>SEGUIR</button><button type="button" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button></>}
       <button type="button" onClick={() => leave(mode === 'gira' && stars[0] > 0)}>{mode === 'gira' && stars[0] > 0 ? 'VER LA GIRA' : 'SALIR'}</button>

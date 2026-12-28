@@ -1915,6 +1915,7 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - LA GIRA (27/12, elegida por el propietario en tarjeta): modo de 15 bolos con encargo y piezas contadas; si lo cumples, la maleta cierra. Estrellas según las piezas que sobran. Desde el 6 aparecen maleta estrecha, trastos (salen con una unión al lado) y, desde el 11, piezas frágiles. Cada quinto bolo es gordo. Código en `src/arcade/maleta/tour.ts`; progreso solo en el navegador, sin DANZPOINTS. Dificultad ajustada con jugadores simulados, no con personas. Los nombres y frases de los bolos son nuestros, sin aprobar. MALETA LIBRE y la de hoy no cambian.
 - LA MALETA entra en la biblioteca del Arcade (27/12, autorizado por el propietario en tarjeta: «Publicar ya»).
 - Portada con Alpi (27/12, pedida por el propietario): foto de Alpi riéndose con su cámara, enviada por el propietario (descartadas la foto seria y el dibujo; nada encima de la cara). `portada-alpi-v1.webp` sustituye a la de Roncero; en el menú del juego va por capas (`menu-alpi-*`) y Alpi se balancea despacio.
+- Premios de LA GIRA (28/12, «Dale» del propietario): los tres bolos gordos (5, 10 y 15) regalan una maleta, LA ÁCIDA, LA DEL AFTER y LA DE ORO. Solo cambian el aspecto y valen en los tres modos; se eligen en LA GIRA y en Ajustes (`src/arcade/maleta/skins.ts`). Quien ya pasó esos bolos las tiene abiertas. Nombres y colores de Claude.
 - No probado: móvil físico, iPhone, sonido real ni fluidez con tarjeta gráfica.
 - Revertir: cerrar el PR; `src/arcade/maleta/` y `public/arcade/maleta/` no los usa nadie más.
 

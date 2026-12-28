@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CASE, HAND_Y, landing, left, OVERFLOW, PIECES, radius, type Event, type Game, type Kind, type Level } from './engine.ts'
 import { ACID, COLORS, createPieces, drawIcons, INK, PAPER, PINK } from './pieces3d.ts'
+import { SKINS, type Skin } from './skins.ts'
 import { boards, dashes, flowerSticker, lidInside, metal, plate, pow, rays, stripes, tape, wall } from './scenery.ts'
 
 /**
@@ -16,6 +17,7 @@ export type Stage = {
   resize: (w: number, h: number, insets: Insets) => void
   render: (g: Game, dt: number, beat: number) => void
   effect: (e: Event) => void
+  setSkin: (skin: Skin) => void
   /** Screen x to case x, and case point to screen. */
   toCase: (x: number) => number
   project: (x: number, y: number) => { x: number; y: number }
@@ -82,11 +84,11 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   mesh(plane, printed(plate()), [0, -.98, D + .24], [5.1, 1.03, 1], flight).rotation.z = -.012
   const petal = [printed(flowerSticker(ACID)), printed(flowerSticker(PINK))]; mesh(plane, petal[0], [PX - .02, 2.3, D + .24], [.92, .92, 1], flight).rotation.z = .3; mesh(plane, petal[1], [-PX + .05, 8.6, D + .24], [.84, .84, 1], flight).rotation.z = -.2
   // Foam: calm violet with shallow diagonal grooves and a printed vignette. It must never be the first thing you see.
-  const foam = (w: number, h: number, wall = 1) => keep(new THREE.ShaderMaterial({
-    uniforms: { size: { value: new THREE.Vector2(w, h) }, glow: { value: new THREE.Color(0, 0, 0) }, wall: { value: wall } },
+  const tint = { value: new THREE.Color() }, foam = (w: number, h: number, wall = 1) => keep(new THREE.ShaderMaterial({
+    uniforms: { size: { value: new THREE.Vector2(w, h) }, glow: { value: new THREE.Color(0, 0, 0) }, tint, wall: { value: wall } },
     vertexShader: 'varying vec2 p; uniform vec2 size; void main(){ p=uv*size; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec2 p; uniform vec2 size; uniform vec3 glow; uniform float wall;
-      void main(){ vec3 c=vec3(.40,.195,.70); float s=abs(fract((p.x+p.y)*.62)-.5), w=fwidth(p.x+p.y)*.62;
+    fragmentShader: `varying vec2 p; uniform vec2 size; uniform vec3 glow, tint; uniform float wall;
+      void main(){ vec3 c=tint; float s=abs(fract((p.x+p.y)*.62)-.5), w=fwidth(p.x+p.y)*.62;
         c*=mix(.86,1.,smoothstep(.03,.05+w,s)); c*=1.+.05*smoothstep(.12,.06,abs(s-.12));
         float e=min(min(p.x,size.x-p.x),p.y*.9), shade=1.-smoothstep(0.,2.6,e), top=1.-smoothstep(0.,2.2,size.y-p.y);
         vec2 q=mat2(.7071,-.7071,.7071,.7071)*p*3.1; float dot_=length(fract(q)-.5), ink=clamp(shade*.85+top*.35,0.,1.)*.62;
@@ -100,7 +102,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   { const parts: [THREE.Material, THREE.BufferGeometry[]][] = [[laminate, []], [alu, []]], LW = W + POST * 2, bar = (k: number, w: number, h: number, d: number, x: number, y: number, z: number) => { const g = new RoundedBoxGeometry(w, h, d, 2, .06); g.translate(x, y, z); parts[k][1].push(g) }
     bar(0, LW, 5.5, .5, 0, 2.75, -.34); for (const s of [-1, 1]) { bar(1, .5, 5.6, .7, s * (LW / 2 - .2), 2.8, -.24); bar(1, 1.3, 1.1, .74, s * (LW / 2 - .5), 5.15, -.22) } bar(1, LW, .4, .7, 0, 5.5, -.24)
     for (const [mat, list] of parts) { lid.add(new THREE.Mesh(keep(mergeGeometries(list)), mat)); list.forEach(g => g.dispose()) } }
-  const lining = lidInside(); mesh(plane, printed(lining, { transparent: false }), [0, 2.7, -.07], [W + .9, 5.3, 1], lid)
+  let lining = lidInside(...SKINS[0].lid), lined = SKINS[0]; const liningMat = printed(lining, { transparent: false }); mesh(plane, liningMat, [0, 2.7, -.07], [W + .9, 5.3, 1], lid)
   // The tape says how high you can pack; the striped one takes over when it is about to go wrong.
   mesh(plane, printed(tape(), { transparent: false }), [0, H - .02, -D + .03], [W, .42, 1], flight)
   const hazardTex = stripes(); hazardTex.wrapS = THREE.RepeatWrapping; hazardTex.repeat.x = 14; const hazard = printed(hazardTex, { opacity: 0 }), hazardStrip = mesh(plane, hazard, [0, H - .02, -D + .05], [W, .62, 1], flight)
@@ -111,6 +113,9 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   })
   const setPad = (pad: number) => { for (const { side, box, rim, edge } of pads) { box.visible = rim.visible = edge.visible = pad > 0; const w = Math.max(.01, pad - .12); box.scale.x = w; box.position.x = side * (W / 2 - w / 2); rim.position.x = side * (W / 2 - pad + .1); edge.position.x = side * (W / 2 - pad + .1) } }
   setPad(0)
+  // The shader of the foam writes screen colours as they are, so its tint is not converted.
+  const setSkin = (skin: Skin) => { laminate.color.set(skin.body); alu.color.set(skin.metal); padMat.color.set(skin.pad); tint.value.setStyle(skin.foam, THREE.LinearSRGBColorSpace); if (skin !== lined) { const next = keep(lidInside(...skin.lid)); next.offset.copy(lining.offset); liningMat.map = lining = next; lined = skin } }
+  setSkin(SKINS[0])
 
   // --- Pieces: one instanced mesh per part ---------------------------------
   const pieces = new THREE.Group(); flight.add(pieces)
@@ -253,6 +258,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       else if (ev.type === 'break') { const x = ev.x - W / 2; forget(ev.level, x, ev.y); if (!reduced) boom(x, ev.y, PIECES[ev.level].r * .8, '#bfefff'); burst(x, ev.y, PIECES[ev.level].r * .5, 26, '#bfefff', 8) }
       else if (ev.type === 'hit') { if (ev.level > 2) jolt = Math.min(1, Math.max(jolt, PIECES[ev.level].r * ev.speed / 60)); if (ev.speed > 16) burst(ev.x - W / 2, ev.y, .1, 3, PAPER, 3) }
     },
+    setSkin,
     toCase(x) { return (x - w / 2 + (camera.view?.offsetX ?? 0)) / unit + W / 2 },
     project(x, y) { v.set(x - W / 2, y, 0).project(camera); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h } },
     dispose() { el.removeEventListener('webglcontextlost', lost); trash.forEach(o => o.dispose()); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
