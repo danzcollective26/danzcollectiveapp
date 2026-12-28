@@ -70,7 +70,7 @@ button:disabled{opacity:.4}.nums{display:grid;grid-template-columns:repeat(4,min
 .bromas{display:grid;gap:12px}.bromas h2{font-size:26px!important}#velo .bromas textarea,#velo .bromas input,#velo .bromas select{font-size:16px;padding:9px 11px;border-width:3px}
 .par{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--lin);border-radius:16px;overflow:hidden}.par button{border:0;border-radius:0;box-shadow:none;font-size:15px;min-height:48px;padding:4px 8px;transform:none}.par [aria-pressed=true]{background:var(--gold)}
 .gente b{flex:1;font:400 21px Anton,Impact,sans-serif}.gente button:disabled{opacity:1;box-shadow:none}.mal{background:#ffd9d4;border:3px solid var(--red);border-radius:14px;padding:8px 10px}
-.alma{font-size:15px!important}#casa{position:absolute;left:10px;top:calc(10px + var(--st));min-height:48px;font-size:17px;border-width:3px;box-shadow:none}.mini{min-height:44px;font-size:16px;box-shadow:none}.lamina{width:min(100%,46vh);margin:auto;border-radius:14px;border:1px solid var(--lin);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+.alma{font-size:15px!important}#casa{position:absolute;left:10px;top:calc(10px + var(--st));min-height:48px;font-size:17px;border-width:3px;box-shadow:none}#mudo{position:absolute;right:10px;top:calc(10px + var(--st));width:48px;height:48px;min-height:48px;padding:0;display:grid;place-items:center;border-width:3px;box-shadow:none}#mudo[aria-pressed=false] .si,#mudo[aria-pressed=true] .no{display:none}.mini{min-height:44px;font-size:16px;box-shadow:none}.lamina{width:min(100%,46vh);margin:auto;border-radius:14px;border:1px solid var(--lin);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
 #pan .espera{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;text-align:left;padding:8px 12px}.espera img{width:52px;border-radius:12px}#pan .cuentos+p{order:-1}
 @media(max-height:720px){#menu .cuad>p{display:none}#menu button{min-height:44px}}
 .carta{width:92px;border-radius:16px;border:1px solid var(--lin);display:block;margin:2px auto 6px}#papel img{width:130px;border-radius:18px;display:block;margin:0 auto 8px}
@@ -100,7 +100,7 @@ button:disabled{opacity:.4}.nums{display:grid;grid-template-columns:repeat(4,min
 .voto{position:relative;padding-bottom:14px}.voto i{position:absolute;left:0;bottom:0;height:8px;width:100%;background:var(--papel);border-radius:4px;transform-origin:left;animation:baja 5s linear forwards}#pan>p.chico{font-size:14px;padding:7px 12px}
 #menu{overflow-y:auto}#menu .cuad{grid-auto-rows:max-content}.parada *{animation-play-state:paused!important}
 @media (orientation:landscape) and (max-height:520px){
-#menu{grid-template:1fr/1fr minmax(320px,48%);align-items:center}#menu h1{margin:auto;font-size:clamp(44px,11vw,84px)}#menu .cuad{align-self:center;width:auto;margin:10px 12px 10px 0;max-height:calc(100dvh - 20px);overflow-y:auto}
+#menu{grid-template:1fr/1fr minmax(320px,48%);align-items:center}#menu h1{margin:auto;font-size:clamp(44px,11vw,84px)}#mudo{right:auto;left:10px;top:auto;bottom:10px}#menu .cuad{align-self:center;width:auto;margin:10px 12px 10px 0;max-height:calc(100dvh - 20px);overflow-y:auto}
 #pan{left:auto;right:0;width:min(44vw,360px);margin:0;max-height:100dvh;overflow-y:auto;padding-right:12px}#pan .cuad{max-height:none}}
 </style></head><body>
 <canvas id="gl" aria-label="Pueblo del juego"></canvas>
@@ -109,7 +109,7 @@ button:disabled{opacity:.4}.nums{display:grid;grid-template-columns:repeat(4,min
 <div id="voz" role="status" hidden></div>
 <div id="papel" hidden></div>
 <div id="pan" hidden></div>
-<main id="menu" hidden><button id="casa" hidden>← Arcade</button><h1>Letra<br><em>pequeña</em></h1><div class="cuad">
+<main id="menu" hidden><button id="casa" hidden>← Arcade</button><button id="mudo" aria-label="Sonido"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path class="si" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="no" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button><h1>Letra<br><em>pequeña</em></h1><div class="cuad">
   <p style="text-align:center">Compra tiendas, miente sobre lo que cobras y pilla a los demás.</p>
   <div id="quien" class="caras"></div><div id="ficha"></div><button class="go" id="seguir" hidden>Seguir</button><button class="go" id="jugar">Jugar</button><div id="largo"><button data-l="6">Corta: 6 rondas</button><button data-l="12">Normal: 12</button></div><button class="oro" id="amigos">Con amigos</button><div class="tres"><button id="retos">Retos</button><button id="bromas">Bromas</button><button id="como">Cómo se juega</button></div></div></main>
 <div id="velo" role="dialog" hidden></div>
