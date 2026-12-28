@@ -218,5 +218,7 @@
 .hd-ask{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:rgb(15 10 28/.78)}
 .hd-ask section{display:grid;gap:12px;width:min(100%,400px);padding:20px;border-radius:16px;background:#241a3b;color:#fff}
 .hd-ask h2,.hd-ask p{margin:0}
+.hd-normas{margin:0;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.35}
+.hd-normas+.hd-main{justify-items:center}
 .hd-ask .hd-main{display:grid;gap:2px;text-align:left;height:auto;padding:12px 16px}
 .hd-ask .hd-main small{font-weight:600;opacity:.8}

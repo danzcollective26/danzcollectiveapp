@@ -9,7 +9,9 @@ import { happen, loadBolsillo, newDay, openCaja, saveBolsillo, SIN_CUENTA, type 
 import { abre, elige, Guardado, loadCopia, saveCopia, vacia, type Ficha, type Portal } from "./cuenta.ts"
 import { GAMES } from "./Marcador.tsx"
 import { horaDanz } from "./hora.ts"
-import { HotelDesk } from "./net.ts"
+import { bloquea, junta, loadBloqueo, saveBloqueo, type Bloqueado } from "./bloqueo.ts"
+import { HUESPED, moteMalo, NORMAS } from "./modales.ts"
+import { HotelDesk, type Aviso } from "./net.ts"
 import type { Kind } from "./partida.ts"
 import { Doll, LookEditor } from "./personaje.tsx"
 import { Sala, type HotelApi, type Saved } from "./Sala.tsx"
@@ -113,8 +115,8 @@ function Entrance({ saved, ficha, store, portal, onBack, onAccount, onEnter }: {
     if (ficha.name) setName(ficha.name)
     if (ficha.look) setLook(ficha.look)
   }, [ficha])
-  const ok = cleanName(name)
-  const enter = (e: FormEvent) => { e.preventDefault(); if (!ok) return; store({ ...saved, name: ok, look }); onEnter() }
+  const ok = cleanName(name), malo = ok ? moteMalo(ok) : null
+  const enter = (e: FormEvent) => { e.preventDefault(); if (!ok || malo) return; store({ ...saved, name: ok, look }); onEnter() }
   if (settings) return <div className="hd-entrance"><header><h1>Ajustes</h1></header><div className="hd-card hd-settings">
     <button type="button" className="hd-chip" aria-pressed={saved.sound} onClick={() => store({ ...saved, sound: !saved.sound })}>{saved.sound ? "Sonido: sí" : "Sonido: no"}</button>
     <button type="button" className="hd-chip" aria-pressed={saved.open} onClick={() => store({ ...saved, open: !saved.open })}>{saved.open ? "Mi habitación: abierta a visitas" : "Mi habitación: cerrada"}</button>
@@ -129,16 +131,15 @@ function Entrance({ saved, ficha, store, portal, onBack, onAccount, onEnter }: {
       <div className="hd-row hd-look" role="group" aria-label="Empezar en"><span>Empezar en</span><div><button type="button" className="hd-chip" aria-pressed={!saved.home} onClick={() => store({ ...saved, home: false })}>Vestíbulo</button><button type="button" className="hd-chip" aria-pressed={saved.home} onClick={() => store({ ...saved, home: true })}>Mi habitación</button></div></div>
       <LookEditor look={look} onChange={setLook} />
     </div>
-    <footer><button type="submit" className="hd-main" disabled={!ok}>{ok ? "ENTRAR AL HOTEL" : "Pon un mote para entrar"}</button>{portal?.why === "cuenta"
+    <footer><button type="submit" className="hd-main" disabled={!ok || malo !== null}>{malo ?? (ok ? "ENTRAR AL HOTEL" : "Pon un mote para entrar")}</button>{portal?.why === "cuenta"
       ? <small>Sin cuenta puedes jugar, trabajar y decorar, pero no verás a nadie. <button type="button" className="hd-link" onClick={onAccount}>Entrar en mi cuenta</button></small>
       : portal?.why === "cerrado" ? <small>El hotel en directo todavía no está abierto. De momento entras tú solo.</small>
-      : <small>Quien esté en tu sala verá tu mote, tu personaje y lo que escribas. Los mensajes se borran a los tres días.</small>}</footer>
+      : <small>Quien esté en tu sala verá tu mote, tu personaje y lo que escribas. Los mensajes se borran a los tres días, salvo los que acompañen a una denuncia.</small>}</footer>
   </form>
 }
 
-const CALLADOS = "danz-hotel-callados-v1"
-/** A quién has silenciado: dura aunque recargues. */
-const loadMuted = (): ReadonlySet<string> => { try { const v = JSON.parse(localStorage.getItem(CALLADOS) ?? "[]") as unknown; return new Set(Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : []) } catch { return new Set() } }
+const LEIDAS = "danz-hotel-normas-v1"
+const leidas = () => { try { return localStorage.getItem(LEIDAS) === "1" } catch { return true } }
 type Toast = { key: number; text: string; go?: RoomId }
 /** El hotel entero: en qué sala estás, tu bolsillo, tu turno y quién hay en las demás. */
 function Hotel({ llave, lleva, saved, store, onExit: leave, onAccount }: { llave: Llave; lleva: (key: number, b: Bolsillo, otra: Ficha | null) => void; saved: Saved; store: (s: Saved) => void; onExit: () => void; onAccount: () => void }) {
@@ -151,11 +152,14 @@ function Hotel({ llave, lleva, saved, store, onExit: leave, onAccount }: { llave
   const savedRef = useRef(saved); savedRef.current = saved
   const [censo, setCenso] = useState<Censo>(NADIE)
   const list = censo.list
-  const [mod, setMod] = useState(false)
+  const [aviso, setAviso] = useState<Aviso>({ mod: false, chat: true, renamed: false, pending: 0 })
+  const { mod } = aviso
   const [otra, setOtra] = useState(llave.otra)
   const [seeking, setSeeking] = useState<Kind | null>(null)
-  const [muted, setMutedState] = useState<ReadonlySet<string>>(loadMuted)
-  const setMuted = useCallback((m: ReadonlySet<string>) => { setMutedState(m); try { localStorage.setItem(CALLADOS, JSON.stringify([...m].slice(-300))) } catch { /* dura lo que la visita */ } }, [])
+  const [bloqueo, setBloqueo] = useState(() => loadBloqueo(localStorage))
+  const bloqueoRef = useRef(bloqueo)
+  const guardaBloqueo = useCallback((v: typeof bloqueo) => { bloqueoRef.current = v; setBloqueo(v); saveBloqueo(localStorage, v) }, [])
+  const muted = useMemo<ReadonlySet<string>>(() => new Set(bloqueo.list.map((p) => p.id)), [bloqueo])
   const [shift, setShift] = useState<Shift | null>(null)
   const shiftRef = useRef<Shift | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -284,7 +288,7 @@ function Hotel({ llave, lleva, saved, store, onExit: leave, onAccount }: { llave
   const [deskNow, setDesk] = useState<HotelDesk | null>(null)
   useEffect(() => {
     if (!client || !live) return
-    const { name, open, kind } = mineRef.current, d = desk.current = new HotelDesk(client, { place: "vestibulo", name, open, kind }, { onCenso: setCenso, onMod: setMod })
+    const { name, open, kind } = mineRef.current, d = desk.current = new HotelDesk(client, { place: "vestibulo", name, open, kind }, { onCenso: setCenso, onAviso: (a) => setAviso((v) => (JSON.stringify(v) === JSON.stringify(a) ? v : a)) })
     setDesk(d)
     return () => { d.close(); desk.current = null; setDesk(null); setCenso(NADIE) }
   }, [client, live])
@@ -302,15 +306,30 @@ function Hotel({ llave, lleva, saved, store, onExit: leave, onAccount }: { llave
     for (const p of list) {
       const k = `${p.id}:${p.kind}`
       if (!p.kind) { for (const t of [...told.current]) if (t.startsWith(`${p.id}:`)) told.current.delete(t); continue }
-      if (p.id === id || p.room === here || told.current.has(k)) continue
+      if (p.id === id || p.room === here || muted.has(p.id) || told.current.has(k)) continue
       told.current.add(k)
       toast(`${p.name} busca gente para ${GAMES[p.kind].name}`, p.room)
     }
-  }, [list, id, here, toast])
+  }, [list, id, here, muted, toast])
 
-  const api: HotelApi = { id, desk: deskNow, why: portal.why, mod, saved, store, pocket, setPocket, event, sound, calla, cuenta: caja !== null, censo, setSeeking, muted, setMuted, shift, startShift: (j: Job, at: RoomId) => { put(startShift(j, at)); sound.current?.blip(660, 0.12, "square", 0.06) }, served, endShift, travel, onExit, onAccount }
+  // ---------- convivencia ----------
+  const bloquear = useCallback((p: Bloqueado, on: boolean) => {
+    const v = bloqueoRef.current
+    // se deja de oír ya; la cuenta se entera después
+    guardaBloqueo({ ...v, list: [...v.list.filter((q) => q.id !== p.id), ...(on ? [p] : [])] })
+    void bloquea(live ? client : null, v, p, on).then((n) => guardaBloqueo({ list: bloqueoRef.current.list, alDia: n.alDia }))
+  }, [client, live, guardaBloqueo])
+  useEffect(() => { if (client && live) void junta(client, bloqueoRef.current).then(guardaBloqueo) }, [client, live, guardaBloqueo])
+  // un mote que no vale, o que alguien del hotel ha retirado
+  useEffect(() => { if (!aviso.renamed) return; store({ ...savedRef.current, name: HUESPED }); toast("Ese mote no vale aquí. Ahora te llamas Huésped: elige otro en la entrada") }, [aviso.renamed, store, toast])
+  useEffect(() => { if (aviso.pending) toast(aviso.pending === 1 ? "Hay una denuncia por revisar en Administración" : `Hay denuncias de ${aviso.pending} personas por revisar en Administración`) }, [aviso.pending, toast])
+  const [normas, setNormas] = useState(() => live && !leidas())
+  const aceptar = () => { try { localStorage.setItem(LEIDAS, "1") } catch { /* volverán a salir */ } setNormas(false) }
+
+  const api: HotelApi = { id, desk: deskNow, why: portal.why, mod, saved, store, pocket, setPocket, event, sound, calla, cuenta: caja !== null, censo, setSeeking, chat: aviso.chat || mod, muted, bloqueados: bloqueo.list, bloquear, shift, startShift: (j: Job, at: RoomId) => { put(startShift(j, at)); sound.current?.blip(660, 0.12, "square", 0.06) }, served, endShift, travel, onExit, onAccount }
   return <>
     <Sala key={stop.key} arrival={stop.at} hotel={api} />
+    {normas && !otra && <div className="hd-ask" role="dialog" aria-modal="true" aria-label="Normas del hotel"><section><h2>Antes de pasar</h2><ol className="hd-normas">{NORMAS.map((n) => <li key={n}>{n}</li>)}</ol><button type="button" className="hd-main" onClick={aceptar}>De acuerdo</button></section></div>}
     {otra && <div className="hd-ask" role="dialog" aria-modal="true" aria-label="Dos partidas"><section><h2>Tienes dos partidas</h2><p>En este dispositivo habías jugado sin cuenta. ¿Con cuál sigues? La otra se pierde.</p>
       {([["De tu cuenta", pocket, () => setOtra(null)], ["De este dispositivo", otra.b, () => { setPocket(openCaja(otra.b).b); vacia(localStorage); setOtra(null) }]] as const).map(([what, b, pick]) => <button key={what} type="button" className="hd-main" onClick={pick}><b>{what}</b><small>{b.coins} fichas · {b.casa.items.length + Object.values(b.inv).reduce((n, v) => n + v, 0)} objetos · {b.done.length} desafíos</small></button>)}
     </section></div>}

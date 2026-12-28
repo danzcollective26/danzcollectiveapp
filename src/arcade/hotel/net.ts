@@ -23,6 +23,8 @@ export const paceOf = (load: number) => Math.round(Math.max(300, Math.min(2500, 
 export type NetStatus = "connecting" | "online" | "offline" | "full" | "shut" | "banned" | "moved"
 export type Seat = { state: "in"; room: number } | { state: "full" | "shut" | "moved" | "offline" } | { state: "banned"; until: number }
 export type Me = { id: string; name: string; look: Look }
+/** Lo que cambia para ti desde fuera: si moderas, si se puede escribir, si te han quitado el mote y cuánto hay por revisar. */
+export type Aviso = { mod: boolean; chat: boolean; renamed: boolean; pending: number }
 type Here = { place: string; name: string; open: boolean; kind: Kind | null }
 
 export function parseSeat(v: unknown): Seat {
@@ -46,8 +48,8 @@ export class HotelDesk {
   private soon = 0
   private queue: Promise<unknown> = Promise.resolve()
   private readonly client: Client
-  private readonly on: { onCenso: (c: Censo) => void; onMod: (mod: boolean) => void }
-  constructor(client: Client, here: Here, on: { onCenso: (c: Censo) => void; onMod: (mod: boolean) => void }) { this.client = client; this.here = here; this.on = on }
+  private readonly on: { onCenso: (c: Censo) => void; onAviso: (a: Aviso) => void }
+  constructor(client: Client, here: Here, on: { onCenso: (c: Censo) => void; onAviso: (a: Aviso) => void }) { this.client = client; this.here = here; this.on = on }
 
   /** De una en una: dos latidos a la vez podrían llegar cambiados de orden. */
   private pulse(): Promise<Seat> {
@@ -62,7 +64,8 @@ export class HotelDesk {
           seat = parseSeat(data)
           this.enter = false
           if (seat.state !== "moved" && seat.state !== "banned") { this.censo = parseCenso(data); this.on.onCenso(this.censo) }
-          this.on.onMod((data as { mod?: unknown }).mod === true)
+          const q = data as { mod?: unknown; chat?: unknown; renamed?: unknown; pending?: unknown }
+          if (seat.state === "in") this.on.onAviso({ mod: q.mod === true, chat: q.chat !== false, renamed: q.renamed === true, pending: Number.isInteger(q.pending) ? (q.pending as number) : 0 })
         }
       } catch { /* sin red: el siguiente latido lo vuelve a intentar */ }
       if (this.closed || this.asleep) return { state: "offline" }
@@ -100,7 +103,7 @@ export type NetEvents = {
   onWire: (from: string, msg: Wire) => void
   onSay: (from: string, text: string) => void
 }
-export type Said = { state: "said" | "empty" | "slow" | "out" } | { state: "muted"; until: number }
+export type Said = { state: "said" | "empty" | "slow" | "out" | "closed" } | { state: "muted"; until: number }
 
 export class HotelNet {
   private channel: RealtimeChannel | null = null
@@ -225,7 +228,7 @@ export class HotelNet {
       const { data, error } = await this.client.rpc("danz_hotel_say", { p_text: text })
       const q = (error || !data ? { state: "out" } : data) as { state: string; until?: string }
       if (q.state === "muted") return { state: "muted", until: Date.parse(q.until ?? "") || 0 }
-      return { state: q.state === "said" || q.state === "empty" || q.state === "slow" ? q.state : "out" }
+      return { state: q.state === "said" || q.state === "empty" || q.state === "slow" || q.state === "closed" ? q.state : "out" }
     } catch { return { state: "out" } }
   }
 

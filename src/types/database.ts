@@ -312,6 +312,8 @@ export type Database = {
       danz_hotel_kick: { Args: { p_who: string }; Returns: Json }
       danz_hotel_desk: { Args: Record<string, never>; Returns: Json }
       danz_hotel_judge: { Args: { p_report: string; p_outcome: string }; Returns: undefined }
+      danz_hotel_chat: { Args: { p_on: boolean }; Returns: undefined }
+      danz_hotel_block: { Args: { p_who?: string; p_on?: boolean }; Returns: Json }
       danz_hotel_pardon: { Args: { p_who: string }; Returns: undefined }
       danz_hotel_load: { Args: Record<string, never>; Returns: Json }
       danz_hotel_save: { Args: { p_data: Json; p_rev: number }; Returns: Json }

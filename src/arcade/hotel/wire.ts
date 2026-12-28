@@ -7,6 +7,7 @@ import { CHAIRS, HECHO, KINDS, MAX_ROUND, MAX_SEATS, PATO_LEN, type Kind, type P
 import { parseCasa, packCasa, type Casa, type Wired } from "./casa.ts"
 import { PISTAS } from "./bolos.ts"
 import { COLS, ROWS } from "./plano.ts"
+import { HUESPED, moteMalo, sinFeas } from "./modales.ts"
 import { TOPE } from "./gracias.ts"
 import { PORTALS, ROOMS, type RoomId } from "./salas.ts"
 import { RIDES } from "./toboganes.ts"
@@ -49,12 +50,13 @@ export function cleanName(v: unknown): string {
 
 /** Sin enlaces, correos ni teléfonos: la sala es para charlar, no para dejar datos. */
 export function cleanChat(v: unknown): string {
-  return clean(v, CHAT_MAX)
+  return sinFeas(clean(v, CHAT_MAX)
     .replace(/(?:https?:\/\/|www\.)\S+/gi, "···")
     .replace(/\S+@\S+\.\S+/g, "···")
     .replace(/\b[\w-]+\.(?:com|es|net|org|io|gg|me|app|link|xyz)\b\S*/gi, "···")
+    .replace(/(^|\s)@[\w.]{3,}/g, "$1···")
     .replace(/(?:\+?\d[\s.-]?){9,}/g, "··· ")
-    .trim()
+    .trim())
 }
 
 export const PHRASES = ["¡Buenas!", "¿Jugamos?", "¡Temazo!", "Me lo he ganado", "¡Al agua!", "Voy a la barra", "Eso era mío", "¡Otra!", "Jajaja", "Me piro"]
@@ -174,7 +176,7 @@ export function parseMember(id: string, v: unknown): Member | null {
   const look = parseLook(v.l)
   const name = cleanName(v.n)
   if (!look || !name || typeof v.at !== "number" || !Number.isFinite(v.at)) return null
-  return { id, name, look, at: v.at, away: v.v === true }
+  return { id, name: moteMalo(name) ? HUESPED : name, look, at: v.at, away: v.v === true }
 }
 
 /** Cuánta gente hay en cada sala, y quién tiene la puerta abierta o busca con quién jugar. */
@@ -193,7 +195,7 @@ export function parseAbroad(id: string, v: unknown): Abroad | null {
   if (!isId(id) || /^(casa|bot|cliente):/.test(id) || !isObj(v)) return null
   const name = cleanName(v.n)
   if (!name || !ROOMS.some((r) => r.id === v.r)) return null
-  return { id, name, room: v.r as RoomId, open: v.o === true, kind: KINDS.includes(v.k as Kind) ? (v.k as Kind) : null }
+  return { id, name: moteMalo(name) ? HUESPED : name, room: v.r as RoomId, open: v.o === true, kind: KINDS.includes(v.k as Kind) ? (v.k as Kind) : null }
 }
 
 /** La anfitriona es quien lleva más tiempo con la sala a la vista. */
