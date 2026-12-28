@@ -178,3 +178,18 @@
 /* CON OBSTÁCULOS: how many pieces until what is inside changes. */
 .maleta-score .maleta-change{background:var(--pink);white-space:nowrap}
 .maleta-hint[data-low]{top:auto;bottom:29%}
+
+/* LA BOLA: a road that climbs, with one knot per level. */
+.maleta-road{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.maleta-road>div{position:relative;width:min(100%,460px);margin:0 auto}
+.maleta-road svg{position:absolute;inset:0;width:100%;height:100%}
+.maleta-road path{fill:none;stroke:#6d6078;stroke-width:12;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.maleta-road path[data-back]{stroke:var(--ink);stroke-width:24}
+.maleta-road path[data-done]{stroke:var(--acid)}
+.maleta-road h2{position:absolute;left:50%;margin:0;padding:7px 16px;border:3px solid var(--ink);border-radius:6px;background:var(--pink);color:var(--ink);font:400 22px/1 'LM Display',Impact,sans-serif;white-space:nowrap;transform:translate(-50%,-50%) rotate(-2deg)}
+.maleta-map .maleta-road ol{display:block;width:auto;margin:0;padding:0;overflow:visible}
+.maleta-map .maleta-road li,.maleta-map .maleta-road li:nth-child(odd),.maleta-map .maleta-road li:nth-child(even){position:absolute;display:grid;justify-items:center;transform:translate(-50%,-50%)}
+.maleta-map .maleta-road li button{display:grid;place-items:center;grid-template-rows:1fr;width:58px;height:58px;min-height:0;padding:0;border-radius:50%;font:400 26px/1 'LM Display',Impact,sans-serif}
+.maleta-map .maleta-road li button[data-big]{width:72px;height:72px;font-size:32px}
+.maleta-road .maleta-stars{position:absolute;top:calc(100% - 9px);padding:2px 5px;border-radius:9px;background:var(--ink)}
+.maleta-road .maleta-stars i{width:13px;height:13px}

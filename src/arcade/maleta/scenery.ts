@@ -83,3 +83,8 @@ export const chevrons = () => paint(128, 128, g => {
   g.fillStyle = INK; g.fillRect(0, 0, 128, 128); g.strokeStyle = ACID; g.lineWidth = 26; g.lineJoin = 'miter'
   g.beginPath(); g.moveTo(36, 14); g.lineTo(88, 64); g.lineTo(36, 114); g.stroke()
 })
+/** The front of the box of LA BOLA: a flower between two arrows that point into it. */
+export const boxSign = () => paint(256, 128, g => {
+  flower(g, 128, 64, 96, INK, PAPER, 7); g.fillStyle = INK
+  for (const x of [32, 224]) { g.beginPath(); g.moveTo(x - 24, 48); g.lineTo(x + 24, 48); g.lineTo(x, 92); g.fill() }
+})

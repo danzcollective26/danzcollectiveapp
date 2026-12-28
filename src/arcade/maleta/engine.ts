@@ -35,7 +35,7 @@ export type Kind = 'plain' | 'junk' | 'glass'
  * `move` and back, or turn around its middle. `tilt` leans the case from side to side and `belt` drags whatever touches the floor,
  * changing direction. Everything depends only on the time of the game.
  */
-export type Bar = { x1: number; y1: number; x2: number; y2: number; r: number; move?: { x: number; y: number; every: number }; spin?: number }
+export type Bar = { x1: number; y1: number; x2: number; y2: number; r: number; move?: { x: number; y: number; every: number }; spin?: number; /** A bumper: throws whatever touches it at this speed. */ kick?: number }
 export type Twist = { bars?: readonly Bar[]; tilt?: { power: number; every: number }; belt?: { speed: number; every: number } }
 export type Placed = { x1: number; y1: number; x2: number; y2: number; r: number; cx: number; cy: number; vx: number; vy: number; w: number }
 const wave = (time: number, every: number) => Math.sin(time / every * Math.PI * 2), slope = (time: number, every: number) => Math.cos(time / every * Math.PI * 2) * Math.PI * 2 / every
@@ -55,14 +55,14 @@ export type Rules = { seed: number; pieces: number; pad?: number; glass?: number
 export const LAST_WAIT = 2.6, LAST_SHAKE = 7
 /** Speed at which a blow from above breaks a fragile piece. */
 const BREAK = 9
-export type Piece = { id: number; kind: Kind; level: Level; x: number; y: number; vx: number; vy: number; a: number; w: number; age: number; over: number; squash: number; from: number }
+export type Piece = { id: number; kind: Kind; level: Level; x: number; y: number; vx: number; vy: number; a: number; w: number; age: number; over: number; squash: number; from: number; size?: number }
 export type Event =
   | { type: 'drop'; level: Level; x: number }
   | { type: 'hit'; level: Level; x: number; y: number; speed: number }
   | { type: 'merge'; level: Level; x: number; y: number; points: number; combo: number; first: boolean }
   | { type: 'double'; x: number; y: number; points: number; combo: number }
   | { type: 'out'; x: number; y: number } | { type: 'break'; level: Level; x: number; y: number }
-  | { type: 'shake' } | { type: 'ready' } | { type: 'over' } | { type: 'won' } | { type: 'short' } | { type: 'twist'; index: number }
+  | { type: 'shake' } | { type: 'ready' } | { type: 'over' } | { type: 'won' } | { type: 'short' } | { type: 'twist'; index: number } | { type: 'in'; x: number; y: number } | { type: 'lost'; x: number; y: number }
 export type Game = {
   pieces: Piece[]; phase: 'playing' | 'over' | 'won' | 'short'; time: number; score: number; combo: number; comboAt: number
   current: Level; next: Level; handX: number; cooldown: number; drops: number; merges: number; best: Level
@@ -70,6 +70,8 @@ export type Game = {
   rules: Rules | null; pad: number; currentKind: Kind; nextKind: Kind; made: number[]; chain: number; thrown: number; doubles: number; idle: number
   /** Obstacles, one after another every `change` pieces. `twistAt` is when the current one came in. */
   course: readonly Twist[]; change: number; twist: Twist | null; twistAt: number
+  /** LA BOLA (shots.ts): balls thrown at a box on the floor. */
+  shots?: { balls: number; need: number; in: number; size: number; box: { x: number; w: number; move?: { x: number; every: number } } }
 }
 
 /** The queue depends only on the seed and on how many pieces have been dropped. */
@@ -93,7 +95,7 @@ export function kindAt(rules: Rules | null, index: number): Kind {
 const JUNK_SIZE: Level = 2
 const turn = (g: Pick<Game, 'seed' | 'rules'>, index: number) => { const kind = kindAt(g.rules, index); return { kind, level: kind === 'junk' ? JUNK_SIZE : queueAt(g.seed, index) } }
 /** Pieces you can still drop. */
-export const left = (g: Pick<Game, 'rules' | 'drops'>) => g.rules ? Math.max(0, g.rules.pieces - g.drops) : Infinity
+export const left = (g: Pick<Game, 'rules' | 'drops' | 'shots'>) => g.shots ? g.shots.balls - g.drops : g.rules ? Math.max(0, g.rules.pieces - g.drops) : Infinity
 
 export function createGame(seed: number, rules: Rules | null = null, course: readonly Twist[] = [], change = Infinity): Game {
   const a = turn({ seed, rules }, 0), b = turn({ seed, rules }, 1)
@@ -108,7 +110,9 @@ export function createGame(seed: number, rules: Rules | null = null, course: rea
 }
 export const takeEvents = (g: Game) => { const out = g.events; g.events = []; return out }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
-export function aim(g: Game, x: number) { const r = PIECES[g.current].r; g.handX = clamp(x, g.pad + r, CASE.w - g.pad - r) }
+/** Radius of the piece in hand. */
+export const heldRadius = (g: Pick<Game, 'current' | 'shots'>) => g.shots?.size ?? PIECES[g.current].r
+export function aim(g: Game, x: number) { const r = heldRadius(g); g.handX = clamp(x, g.pad + r, CASE.w - g.pad - r) }
 
 function add(g: Game, level: Level, x: number, y: number, kind: Kind = 'plain'): Piece {
   const p: Piece = { id: g.ids++, kind, level, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 0, over: 0, squash: 0, from: PIECES[level].r }
@@ -133,7 +137,7 @@ export function shake(g: Game): boolean {
 export const mult = (combo: number) => Math.min(5, Math.max(1, combo))
 
 /** A fused piece swells to its size instead of appearing inside its neighbours. */
-export const radius = (p: Piece) => { const r = PIECES[p.level].r; return p.age >= SWELL ? r : p.from + (r - p.from) * (p.age / SWELL) }
+export const radius = (p: Piece) => { if (p.size) return p.size; const r = PIECES[p.level].r; return p.age >= SWELL ? r : p.from + (r - p.from) * (p.age / SWELL) }
 const mass = (p: Piece) => PIECES[p.level].r ** 2
 function impulse(g: Game, x: number, y: number, reach: number, power: number, skip: Piece | null) {
   for (const p of g.pieces) {
@@ -277,8 +281,8 @@ export function win(g: Game) { if (g.phase === 'playing') { g.phase = 'won'; g.d
 
 /** Where the held piece would first touch something, for the guide line. */
 export function landing(g: Game): number {
-  const r = PIECES[g.current].r; let y = r
-  for (const p of g.pieces) {
+  const r = heldRadius(g); let y = r
+  if (!g.shots) for (const p of g.pieces) {
     const rr = r + PIECES[p.level].r, dx = Math.abs(p.x - g.handX)
     if (dx < rr && p.age > 0.25) y = Math.max(y, p.y + Math.sqrt(rr * rr - dx * dx))
   }
