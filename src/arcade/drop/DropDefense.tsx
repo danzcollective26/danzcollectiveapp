@@ -26,8 +26,8 @@ const towerArt = (type: DefenseType, level: number, branch: DefenseBranch | unde
   ? `${ART}3d/${type}${level >= 2 && branch ? `-${level}${branch}` : ''}.webp`
   : `${ART}${DEFENSE_ART[type]}${level >= 2 && branch ? `-${Math.min(3, level)}${branch}` : ''}.webp`
 const LAST_MODE = 'danz-drop-mode-v1', RECORDS = 'danz-drop-records-v1', TUTORIAL = 'danz-drop-first-tower-v1', SAVED = 'danz-drop-night-v1'
+const HOW_HARD: Record<DropDifficulty, string> = { tranquila: 'Fácil', normal: 'Normal', lleno: 'Difícil' }
 const MODE_ORDER: DropDifficulty[] = ['tranquila', 'normal', 'lleno']
-const MODE_ART: Record<DropDifficulty, EnemyType> = { tranquila: 'waterparty', normal: 'multipasao', lleno: 'tentacion' }
 /** Best night per mode in this browser: a win beats any loss, then more aforo left, then further waves. */
 type DropRecord = { won: boolean; lives: number; wave: number; stars?: number; /** Furthest AFTER HOURS wave. */ after?: number }
 const better = (a: DropRecord, b?: DropRecord) => !b || (a.won !== b.won ? a.won : a.won ? (a.stars ?? 0) > (b.stars ?? 0) || ((a.stars ?? 0) === (b.stars ?? 0) && a.lives > b.lives) : a.wave > b.wave)
@@ -252,7 +252,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const firstTower = game.phase === 'build' && game.wave === 0 && !game.defenses.length
 
   if (game.phase === 'ready') {
-    const modes = MODE_ORDER.map(id => ({ id, name: DIFFICULTIES[id].name, badge: DIFFICULTIES[id].badge, note: `${MAPS[id].name} · ${DIFFICULTIES[id].note}`, image: enemyArt(MODE_ART[id], shown), stat: recordLabel(records[id], id) }))
+    const modes = MODE_ORDER.map(id => ({ id, name: DIFFICULTIES[id].name, note: HOW_HARD[id], image: `/arcade/modos/drop-${id}.webp`, stat: recordLabel(records[id], id) }))
     const d = DIFFICULTIES[mode], stars = total
     return <ArcadeLobby title="DROP DEFENSE" art={`${ART}${is3d ? '3d/' : ''}cover.webp`} accent="#ff6fa8" modesLabel="Noche de DROP DEFENSE" modes={modes} mode={mode} onMode={setMode}
       summary={`${MAPS[mode].name} · ${WAVES} oleadas · aforo ${d.lives} · caja ${d.money}`}

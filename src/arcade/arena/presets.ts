@@ -15,8 +15,3 @@ export function rulesNote(rules: ArenaRules) {
   const extras = [rules.powerups === 'none' && 'sin mejoras', rules.powerups === 'classic' && 'mejoras clásicas', !rules.suddenDeath && 'sin muerte súbita', !rules.revenge && 'sin revancha', rules.golden === false && 'sin ronda de oro', (rules.players ?? 2) > 2 && `${rules.players} en pista`].filter(Boolean)
   return `${rules.wins === 1 ? 'Gana quien se lleve una ronda' : `Gana quien llegue a ${rules.wins} rondas`} de ${rules.roundMs / 1000} s${extras.length ? `, ${extras.join(', ')}` : ', con todas las mejoras'}.`
 }
-
-/** Who holds the phone decides which modes make sense. */
-export type Who = 'one' | 'two'
-export const MODES_FOR: Record<Who, readonly string[]> = { one: ['campaign', 'daily', 'solo', 'chase'], two: ['arena', 'chase'] }
-export const whoPlays = (mode: string, chaseCpu: boolean): Who => mode === 'arena' || (mode === 'chase' && !chaseCpu) ? 'two' : 'one'

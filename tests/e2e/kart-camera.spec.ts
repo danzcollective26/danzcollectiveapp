@@ -26,7 +26,7 @@ test('cockpit preference persists but a local duel always keeps the shared circu
  await page.goto('/test?seccion=arcade&juego=kart')
  await menuTab(page,'AJUSTES');await selectReel(page,'Cámara','PRIMERA PERSONA');await page.reload()
  await expect(page.locator('.kart-game')).toHaveAttribute('data-camera','cockpit')
- await selectReel(page,'Modo de DANZPORTER','DUELO LOCAL')
+ await selectReel(page,'Modo de DANZPORTER','DUELO')
  await expect(page.locator('.kart-game')).toHaveAttribute('data-camera','track')
  await menuTab(page,'AJUSTES');await expect(page.getByRole('group',{name:'Cámara',exact:true})).toContainText('PISTA COMPARTIDA')
  await menuTab(page,'CORRER');await selectReel(page,'Modo de DANZPORTER','CONTRARRELOJ')

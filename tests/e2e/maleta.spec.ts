@@ -1,3 +1,4 @@
+import { startMode } from './consoleMenus'
 import { expect, test, type Page } from '@playwright/test'
 
 const open = async (page: Page) => {
@@ -57,7 +58,7 @@ test('LA GIRA opens its gigs in order, explains the news and MALETA LIBRE stays 
   await expect(page.locator('.maleta-goals li')).toHaveCount(2)
   await page.keyboard.press('p'); await page.getByRole('dialog', { name: 'Pausa' }).getByRole('button', { name: 'VER LA GIRA' }).click()
   await expect(map).toBeVisible(); await map.getByRole('button', { name: 'Volver' }).click()
-  await page.locator('.lobby-modes [data-mode="libre"]').click(); await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await startMode(page, 'LIBRE')
   await expect(page.locator('.maleta-canvas')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.maleta-goals')).toHaveCount(0)
 })
 
@@ -73,7 +74,7 @@ test('the library shows LA MALETA with its cover and leaving goes back there', a
 
 test('the phone Back button goes one step at a time: pause, menu, library', async ({ page }) => {
   await page.goto('/?seccion=arcade'); await page.locator('.arcade-choice-maleta').click()
-  await page.locator('.lobby-modes [data-mode="libre"]').click(); await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await startMode(page, 'LIBRE')
   await expect(page.locator('.maleta-canvas')).toBeVisible({ timeout: 20_000 })
   await page.goBack(); await expect(page.getByRole('dialog', { name: 'Pausa' })).toBeVisible()
   // The game re-arms Back in the next task; a busy renderer can delay it past the dialog.
