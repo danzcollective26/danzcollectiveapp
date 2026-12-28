@@ -1542,6 +1542,18 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Pruebas:** `npm test` 925/925, build y Playwright de Mike en móvil simulado; tres pruebas nuevas (aviso antes de cada ráfaga, taichí y cartas). Robots, 24 partidas por caso: el medio sin mejoras pasa en Pekín de 0/24 a 3/24, y en Madrid gana 18/24. Con una versión de Pekín casi igual y el Fondo completo, 22/24. Completar el Fondo lleva 11-12 partidas de robot. Capturas de los avisos en 3D; en ARCADE RETRO están programados y sin mirar. Sin prueba en móvil físico.
 - **Revertir:** deshacer el commit de MM52. No hay migraciones.
 
+### MM53 · MIKE&MONEY · mejora gráfica (28/12/2026)
+- **Petición:** «Yo gráficamente lo veo idéntico […] como no has mejorado nada».
+- **Antes:** luz plana, un solo adoquín repetido por toda la calle, casas con ventanas oscuras iguales, árboles de una pieza y zombis apagados.
+- **Cambio:**
+  - Madrid pasa a un atardecer de verbena y Pekín a una noche nevada con farolillos. Cada ciudad tiene su tratamiento de color, y las luces brillan (`post3d.ts`).
+  - Suelo con dibujo grande de piedra, zonas mojadas, nieve y un rosetón nuevo en la plaza central.
+  - Casas rehechas: ventanas encendidas, balcones, rótulos, tejados y colores distintos. Árboles por capas, bombillas y farolillos colgados sobre las avenidas.
+  - Zombis más claros, con ojos que brillan y contorno del color de cada pieza.
+- **Riesgos:** más trabajo para la gráfica del móvil. El juego baja solo de calidad si no llega; en el nivel más bajo no hay brillos ni tratamiento de color.
+- **Pruebas:** `npm test` 937/937, build y Playwright de Mike en ordenador, tableta y móvil simulados (13 pasan, 2 no aplican). Capturas de las dos ciudades, jefes, avisos rojos, DROP y nivel bajo. Fluidez en móvil real sin medir.
+- **Revertir:** deshacer el commit de MM53. No hay migraciones.
+
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
 - **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.
 - **G14 · 13/12/2026 · Vinyl Cut en motor 3D real (Three.js).** Petición: «se sigue viendo un poco cutre… llévalo más allá»; el propietario eligió la opción 2 (motor 3D). Estado: implementado en `claude/project-thread-ps90fd` (PR 153); `npm test`, build y Playwright de Groove; pendiente de prueba en el móvil (rendimiento real sin medir). Siguiente paso: si gusta, llevar Scratch Session al mismo motor.

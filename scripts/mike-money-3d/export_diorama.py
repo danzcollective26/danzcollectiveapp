@@ -24,7 +24,8 @@ from mathutils.bvhtree import BVHTree
 import build_sprites as B
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GLOWS = {'#fff3b0', '#ffe7a8', '#fff1c0', '#ff4a3d'}
+GLOWS = {'#fff3b0', '#ffe7a8', '#fff1c0', '#ff4a3d', '#ffb13d', '#ff3fa1', '#3fe0fe', '#ff4a3e'}
+PANES = {'#2a2238'}
 
 
 # ── A low-poly version of part() and friends. The builders look these names up when they run. ──
@@ -234,7 +235,7 @@ for i in range(40):
 def lin(hexa): return [int(hexa.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)]
 
 
-def extract(basis, clips=None, ground=True, tint=None):
+def extract(basis, clips=None, ground=True, tint=None, lean=False):
     """clips: list of (name, frames, pose(t)). Returns arrays in game units."""
     clips = clips or [('rest', 1, lambda t: None)]
     clips[0][2](0); bpy.context.view_layer.update()
@@ -256,6 +257,8 @@ def extract(basis, clips=None, ground=True, tint=None):
         W = basis @ Matrix.Scale(74, 4) @ o.matrix_world
         hexa = (me.materials[0] or o.data.materials[0])['hex'] if me.materials else '#888888'
         kind = 255 if hexa.lower() in GLOWS and tint != 'noglow' else 128 if hexa == tint or o.get('tag') == 'tint' else 0
+        # Evening windows: two thirds of the dark panes of a landmark have somebody at home.
+        if hexa.lower() in PANES and len(me.vertices) == 8 and (round(o.location.x * 97) + round(o.location.z * 61)) % 3: hexa, kind = '#ffb13d', 255
         edge = o.get('edge', 0); rgb = lin(hexa)
         me.calc_loop_triangles(); cn = me.corner_normals
         smooth = {}
@@ -265,11 +268,14 @@ def extract(basis, clips=None, ground=True, tint=None):
         off = len(soup_v); soup_v += [W @ v.co for v in me.vertices]
         for t in me.loop_triangles:
             if t.area < 1e-12: continue
+            if lean and not edge:  # trim of the houses: the camera never sees its back or its underside
+                f = (N @ Vector(t.normal)).normalized()
+                if f.z < -.7 or f.y < -.7: continue
             soup_f.append([off + i for i in t.vertices])
             tri = []
             for vi, li in zip(t.vertices, t.loops):
                 co = me.vertices[vi].co; n = (N @ Vector(cn[li].vector)).normalized(); h = (N @ smooth[tuple(round(x, 5) for x in co)]).normalized()
-                verts.append((*(L @ co), bone, *n, edge, *rgb, kind, *h, *(W @ co), *((W.to_3x3().inverted().transposed() @ Vector(cn[li].vector)).normalized())))
+                verts.append((*(L @ co), bone, *n, edge, *rgb, kind, *(h if edge else (0, 0, 0)), *(W @ co), *((W.to_3x3().inverted().transposed() @ Vector(cn[li].vector)).normalized())))
                 tri.append(len(verts) - 1)
             index += tri[::-1] if flip else tri
         ev.to_mesh_clear()
@@ -333,7 +339,7 @@ def main():
     add('paloma', paloma, C, lambda p: [('rest', 6, lambda t: p('rest', t)), ('fly', 6, lambda t: p('fly', t))])
     for name, build in BP.SET:
         if name.startswith('car_') and not name.endswith('_side'): continue
-        add(name[:-5] if name.startswith('car_') else name, build, CP)
+        add(name[:-5] if name.startswith('car_') else name, build, CP, lean=name.startswith('casa_'))
     for f in (muralla, maletin, moneda, cadena, petardo, mapa): add(f.__name__, f, CP, ground=f is muralla)
     head, blobs, at = {}, [], 0
     for n, m in OUTM.items():

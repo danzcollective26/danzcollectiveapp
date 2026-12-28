@@ -3,6 +3,7 @@ import { MAP, type Obstacle } from './cities.ts'
 import { orbiters, seeded, WAVE_SPEED, BURST_WARN, TAICHI_DASH, TAICHI_WARN, type Enemy, type Game, type GameEvent } from './engine.ts'
 import { Batch, CARD, DISC, ghostMaterials, GLOW, ink, modelMaterials, PUFF, RING, SHADE, Sprites, STAR, type Shared } from './batch3d.ts'
 import { buildGround, groundAt, type Ground } from './ground3d.ts'
+import { createPost, type Grade } from './post3d.ts'
 import { boneTexture, MAX_BONES, type Clip, type Model } from './models3d.ts'
 import { carXY, makeStreet, stepStreet, type Street } from './street.ts'
 
@@ -29,15 +30,20 @@ const SHIRTS = ['#a29cb4', '#3fb2c0', '#d8604a', '#d9a63c', '#d85a92', '#5180dc'
 const PIGEONS = ['#a9afc0', '#c4c7d2', '#858a9a'].map(c => ink(c)), CONFETTI = ['#ffd23f', '#ff5fa2', '#6bd5ff', '#9be564', '#ffffff'].map(c => ink(c))
 const CARS = { madrid: ['m0', 'm0', 'm2', 'm3', 'm4'], pekin: ['p0', 'p1', 'p2', 'p3'] }
 const HOUSES = { madrid: ['casa_m1', 'casa_m2', 'casa_m3'], pekin: ['casa_p1', 'casa_p2', 'casa_p3'] }
+/** Colours a city gives its trees and its walls, one per tree and per house. */
+const TREES = { madrid: ['#4f9a3a', '#7fae34', '#e0a52e', '#3f8a4a', '#c8742a'].map(c => ink(c)), pekin: ['#ff8ab4', '#f26a9a', '#2f7a5e', '#ffa9c8', '#3a8a6a'].map(c => ink(c)) }
+const WALLS = { madrid: ['#f0a648', '#e8705a', '#f2cf9a', '#d85a78', '#e88a4a', '#8a86d0'].map(c => ink(c)), pekin: ['#8a86b8', '#b85a5a', '#6a8ab0', '#a87aa0', '#c89a6a'].map(c => ink(c)) }
 /** Footprint each prop was modelled for (radius or width), as in render.ts. */
 const BASE: Record<string, number> = { farola: 12, farolillo: 12, arbol: 12, fuente: 70, estatua: 46, pagoda: 60, terraza: 90, kiosco: 90, metro: 160, puerta: 50, bicis: 100, alcala: 220, cibeles: 70, churreria: 90, ratonperez: 60, chimeneas: 140, cielo: 92, leon: 16, baozi: 90, dragones: 230, reloj: 216, estanque: 100, cristal: 130, debod: 150, felipe: 20, bocata: 90, rastro: 90, tiananmen: 216, tambor: 100, houhai: 90, siheyuan: 76, mahjong: 26, tanghulu: 52, rickshaw: 56, muralla: 200, casa_m1: 170, casa_m2: 170, casa_m3: 170, casa_p1: 170, casa_p2: 170, casa_p3: 170 }
 /** Places that spill light on the street: colour, radius and strength. */
 const LIT: Record<string, [string, number, number]> = { kiosco: ['#ffdf9a', 90, .3], churreria: ['#ffcf7a', 95, .34], bocata: ['#ffcf7a', 95, .34], rastro: ['#ffcf7a', 80, .24], terraza: ['#ffcf7a', 85, .26], ratonperez: ['#ffcf7a', 80, .4], baozi: ['#ff9a5a', 100, .42], tanghulu: ['#ff7a5a', 70, .36], siheyuan: ['#ff7a5a', 80, .34], metro: ['#ff8a7a', 110, .3], tiananmen: ['#ffb05a', 220, .36], tambor: ['#ffb05a', 130, .32], pagoda: ['#ffb05a', 150, .34], cielo: ['#ffd23f', 170, .3], alcala: ['#ffe2a0', 190, .24], cibeles: ['#bfe6ff', 130, .2], fuente: ['#bfe6ff', 110, .2] }
-const MOOD = {
-  // Late sun over Madrid, long and golden; a violet dusk in Beijing, where the lanterns do the talking.
-  madrid: { sun: '#ffd9a0', power: 3, from: [-.58, .8, .72], sky: '#c9d8ff', earth: '#d99a72', fill: 1.9, haze: '#f0c79a', rim: '#ffd9a0', rimK: .55, lamp: .32 },
-  pekin: { sun: '#ffb088', power: 2.3, from: [-.66, .7, .66], sky: '#aab0f4', earth: '#8a5a72', fill: 2, haze: '#5a4a78', rim: '#ff9a7a', rimK: .6, lamp: .62 },
-} as const
+type Mood = { sun: string; power: number; from: [number, number, number]; sky: string; earth: string; fill: number; haze: string; rim: string; rimK: number; lamp: number; snow: number; lift: number; grade: Grade }
+const MOOD: Record<'madrid' | 'pekin', Mood> = {
+  // The last sun of a verbena evening: long orange light, violet shadows and every lamp already on.
+  madrid: { sun: '#ffab62', power: 3.7, from: [-.86, .5, .42], sky: '#9a9cf0', earth: '#b06a80', fill: 1.55, haze: '#d9718a', rim: '#ffb45e', rimK: 1.5, lamp: .3, snow: 0, lift: 1.2, grade: { dark: '#120428', light: '#1c0c00', contrast: .5, colour: 1.1, bloom: .42, edge: .42 } },
+  // A snowy night: blue moonlight, white roofs and red lanterns.
+  pekin: { sun: '#c8d2ff', power: 1.9, from: [-.6, .78, .5], sky: '#8a96dc', earth: '#58407e', fill: 1.4, haze: '#2b2f6e', rim: '#8fb4ff', rimK: 1.3, lamp: .5, snow: 1, lift: 1.75, grade: { dark: '#04072a', light: '#0c0806', contrast: .42, colour: 1.12, bloom: .45, edge: .46 } },
+}
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 const TAU = Math.PI * 2
@@ -58,7 +64,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   const lost = (e: Event) => { e.preventDefault(); options.onLost?.() }
   canvas.addEventListener('webglcontextlost', lost)
 
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 200, 5200), shared: Shared = { uHole: { value: new THREE.Vector4(0, 0, 1, 0) }, uTime: { value: 0 }, uRim: { value: new THREE.Color() } }
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 200, 5200), shared: Shared = { uHole: { value: new THREE.Vector4(0, 0, 1, 0) }, uTime: { value: 0 }, uRim: { value: new THREE.Color() }, uSnow: { value: 0 }, uLift: { value: 1 } }, post = createPost(renderer)
   const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1), sun = new THREE.DirectionalLight(0xffffff, 1)
   sun.castShadow = true; sun.shadow.bias = -.0006; sun.shadow.normalBias = 1.2; sun.shadow.intensity = .78
   scene.add(hemi, sun, sun.target)
@@ -83,14 +89,14 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   const WHITE = C('#ffffff'), GOLD = C('#ffd23f'), BLACK = C('#120a1a'), RED = C('#ff3b30'), MINT = C('#5ef2a0')
 
   // ── The city ──
-  let city = '', ground: Ground | null = null, street: Street | null = null, things: { o: Obstacle; name: string; x: number; y: number; s: number; r: number; turn: number; tall: number }[] = [], lamp = .3, chimneys: Obstacle | null = null
+  let city = '', ground: Ground | null = null, street: Street | null = null, things: { o: Obstacle; name: string; x: number; y: number; s: number; r: number; turn: number; tall: number; tint: THREE.Color }[] = [], lamp = .3, chimneys: Obstacle | null = null
   function build(g: Game) {
-    city = g.city.id; const mood = MOOD[g.city.id]; ground?.dispose(); ground = buildGround(g.city, Math.min(8, renderer.capabilities.getMaxAnisotropy())); scene.add(ground.group)
+    city = g.city.id; const mood = MOOD[g.city.id]; ground?.dispose(); ground = buildGround(g.city, g.obstacles, Math.min(8, renderer.capabilities.getMaxAnisotropy())); scene.add(ground.group)
     street = makeStreet(g.city.id, seeded(g.city.id === 'madrid' ? 77 : 88)); lamp = mood.lamp; chimneys = g.obstacles.find(o => o.look === 'chimeneas') ?? null
     sun.color.set(mood.sun); sun.intensity = mood.power; hemi.color.set(mood.sky); hemi.groundColor.set(mood.earth); hemi.intensity = mood.fill
-    scene.background = new THREE.Color(mood.haze); scene.fog = new THREE.Fog(mood.haze, 1, 2); shared.uRim.value.set(mood.rim).multiplyScalar(mood.rimK)
+    scene.background = new THREE.Color(mood.haze); scene.fog = new THREE.Fog(mood.haze, 1, 2); shared.uRim.value.set(mood.rim).multiplyScalar(mood.rimK); shared.uSnow.value = mood.snow; shared.uLift.value = mood.lift; post.grade(mood.grade)
     things = []
-    const put = (o: Obstacle, name: string, x: number, y: number, s: number, spin = 0) => { const m = models.get(name); if (!m) return; m.geometry.computeBoundingSphere(); things.push({ o, name, x, y, s, r: m.geometry.boundingSphere!.radius * s, turn: spin, tall: m.height * s }) }
+    const put = (o: Obstacle, name: string, x: number, y: number, s: number, spin = 0) => { const m = models.get(name); if (!m) return; const paints = name === 'arbol' ? TREES[g.city.id] : WALLS[g.city.id]; m.geometry.computeBoundingSphere(); things.push({ o, name, x, y, s, r: m.geometry.boundingSphere!.radius * s, turn: spin, tall: m.height * s, tint: paints[Math.abs(Math.floor(x * 3.7 + y * 1.3)) % paints.length] }) }
     for (const o of g.obstacles) put(o, o.look, o.kind === 'circle' ? o.x : o.x + o.w / 2, o.kind === 'circle' ? o.y : o.y + o.h / 2, (o.kind === 'circle' ? o.r : o.w) / (BASE[o.look] ?? (o.kind === 'circle' ? o.r : o.w)), o.look === 'arbol' ? (o.x * 7 + o.y) % 6.28 : 0)
     // The city goes on beyond the playable streets, so the edge of the map is a row of houses and not a void.
     const rnd = seeded(41), list = HOUSES[g.city.id], wall = (x: number, y: number, s: number) => put({ kind: 'rect', x, y, w: 1, h: 1, look: 'x' }, list[Math.floor(rnd() * 3)], x, y, s)
@@ -104,7 +110,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   const eye = new THREE.Vector3(), look = new THREE.Vector3(), V = new THREE.Vector3(), ray = new THREE.Vector3(); let distance = 1500, leadX = 0, leadY = 0, visW = 400, visH = 900, near = 300, farAway = 700
   function applyQuality() {
     const dpr = window.devicePixelRatio || 1; renderer.setPixelRatio(quality === 2 ? Math.min(forced ? 6 : 2, dpr) : quality === 1 ? Math.min(1.4, dpr) : software ? .6 : 1)
-    renderer.setSize(W, H, false); sun.castShadow = quality > 0; const size = quality === 2 ? 2048 : 1024
+    renderer.setSize(W, H, false); const px = renderer.getDrawingBufferSize(new THREE.Vector2()); if (quality) post.resize(px.x, px.y); sun.castShadow = quality > 0; const size = quality === 2 ? 2048 : 1024
     if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null }
     canvas.dataset.quality = ['low', 'mid', 'full'][quality]
   }
@@ -252,7 +258,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     for (const t of things) {
       if (t.x + t.r < left - 40 || t.x - t.r > right + 60 || t.y + t.r < back - 60 || t.y - t.tall * 1.05 > front + 40) continue
       const sway = t.name === 'arbol' && !reduced ? Math.sin(now / 900 + t.x) * .018 : 0
-      batch(t.name, 70, true, true).add(t.x, 0, t.y, t.turn, t.s, { roll: sway })
+      batch(t.name, 70, true, true).add(t.x, 0, t.y, t.turn, t.s, { roll: sway, tint: t.tint })
       const lit = LIT[t.name]
       if (t.name === 'farola' || t.name === 'farolillo') { const red = t.name === 'farolillo', c = C(red ? '#ff6a3a' : '#ffcf7a'), lx = t.x + (red ? 10 * t.s : 0), ly = (red ? 96 : 171) * t.s; air.add(GLOW, lx, ly, t.y, 46, 46, c, 0, .5 + lamp * .6, 0, 8); floorFx.add(GLOW, lx, 2, t.y, 130, 130, c, 0, lamp) }
       else if (lit && t.o.look !== 'x') floorFx.add(GLOW, t.x, 2, t.y + (t.o.kind === 'rect' ? t.o.h * .5 + 24 : 0), lit[1] * 1.5, lit[1] * 1.1, C(lit[0]), 0, lit[2] * (.5 + lamp))
@@ -317,7 +323,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
 
     particles(dt, now, g)
     for (const b of batches.values()) b.flush(quality > 0 || b === mikeBatch || b === ghost)
-    floorFx.flush(); danger.flush(); air.flush(); top.flush(); renderer.render(scene, camera)
+    floorFx.flush(); danger.flush(); air.flush(); top.flush(); if (quality) post.render(scene, camera); else renderer.render(scene, camera)
   }
 
   function shots(g: Game, now: number) {
@@ -371,7 +377,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     resize, consume, draw, project, inView, labels,
     dispose() {
       canvas.removeEventListener('webglcontextlost', lost); ground?.dispose(); batches.forEach(b => b.dispose()); for (const s of [floorFx, danger, air, top]) s.dispose(); for (const m of [still, open, alive, mikeMat, ghostMat]) m.dispose()
-      texture.dispose(); heroTexture.dispose(); sun.shadow.map?.dispose(); renderer.dispose()
+      texture.dispose(); heroTexture.dispose(); post.dispose(); sun.shadow.map?.dispose(); renderer.dispose()
     },
   }
 }

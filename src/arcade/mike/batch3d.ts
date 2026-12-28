@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import type { Model } from './models3d.ts'
 
 /** Shared by every material of the scene and refreshed once a frame. */
-export type Shared = { uHole: { value: THREE.Vector4 }; uTime: { value: number }; uRim: { value: THREE.Color } }
+export type Shared = { uHole: { value: THREE.Vector4 }; uTime: { value: number }; uRim: { value: THREE.Color }; uSnow: { value: number }; uLift: { value: number } }
 
 const VERTEX_HEAD = /* glsl */`
 attribute vec4 aCol; attribute vec4 aHull; attribute float aBone; attribute vec4 aAnim; attribute vec3 aTint;
-varying vec4 vCol; varying float vFlash;
+varying vec4 vCol; varying float vFlash; varying float vUp;
 uniform float uHull;
 #ifdef BONES
 uniform sampler2D uBones;
@@ -41,24 +41,27 @@ export function modelMaterials(shared: Shared, bones: THREE.Texture | null, hole
     Object.assign(s.uniforms, uniforms)
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
       .replace('#include <beginnormal_vertex>', `${boneOf}vec3 objectNormal = normal;\n#ifdef BONES\nobjectNormal = mat3(bone) * objectNormal;\n#endif`)
-      .replace('#include <begin_vertex>', `vec3 transformed = position;\n#ifdef BONES\ntransformed = (bone * vec4(transformed, 1.)).xyz;\n#endif\nvec3 paint = aCol.a > .3 && aCol.a < .7 ? aTint * (.35 + aCol.g * 1.25) : aCol.rgb; vCol = vec4(pow(paint, vec3(2.2)), step(.9, aCol.a)); vFlash = aAnim.w;`)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCol; varying float vFlash; uniform vec4 uHole; uniform vec3 uRim;')
-      .replace('#include <color_fragment>', `diffuseColor.rgb = vCol.rgb;${HOLE}`)
+      .replace('#include <begin_vertex>', `vec3 transformed = position;\n#ifdef BONES\ntransformed = (bone * vec4(transformed, 1.)).xyz;\n#endif\nvec3 paint = aCol.a > .3 && aCol.a < .7 ? aTint * (.35 + aCol.g * 1.25) : aCol.rgb; vCol = vec4(pow(paint, vec3(2.2)), step(.9, aCol.a)); vFlash = aAnim.w; vUp = normalize(mat3(instanceMatrix) * objectNormal).y;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCol; varying float vFlash; varying float vUp; uniform vec4 uHole; uniform vec3 uRim; uniform float uSnow, uLift;')
+      .replace('#include <color_fragment>', `diffuseColor.rgb = vCol.rgb;\n#ifdef HOLE\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .68, .9), uSnow * smoothstep(.45, .7, vUp) * (1. - vCol.a));\n#endif\n${HOLE}`)
       .replace('#include <opaque_fragment>', /* glsl */`
         // A warm light from behind catches the upper edges, like a lamp over a model table.
         float edge = pow(1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.), 3.) * smoothstep(-.1, .7, vNormal.y);
+        #ifndef HOLE
+        outgoingLight *= uLift; // the cast is lit a little more than the street, so nobody gets lost in the dark
+        #endif
         outgoingLight += uRim * edge * (.25 + vCol.rgb);
         outgoingLight = mix(outgoingLight, vCol.rgb * 1.9, vCol.a);
         outgoingLight = vFlash < 0. ? mix(outgoingLight, vec3(1., .08, .12), -vFlash) : mix(outgoingLight, vec3(1.25), vFlash);
         #include <opaque_fragment>`)
   }
-  const edge = new THREE.MeshBasicMaterial({ color: 0x1a1024, side: THREE.BackSide }); edge.defines = { ...defines }
+  const edge = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide }); edge.defines = { ...defines }
   edge.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms, { uHull: { value: 1.25 } })
+    Object.assign(s.uniforms, uniforms, { uHull: { value: 1.05 } })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
-      .replace('#include <begin_vertex>', `${boneOf}vec3 transformed = position; vec3 grow = aHull.xyz;\n#ifdef BONES\ntransformed = (bone * vec4(transformed, 1.)).xyz; grow = mat3(bone) * grow;\n#endif\ntransformed += normalize(grow + 1e-5) * uHull * aHull.w; vCol = vec4(aHull.w); vFlash = aAnim.w;`)
+      .replace('#include <begin_vertex>', `${boneOf}vec3 transformed = position; vec3 grow = aHull.xyz;\n#ifdef BONES\ntransformed = (bone * vec4(transformed, 1.)).xyz; grow = mat3(bone) * grow;\n#endif\ntransformed += normalize(grow + 1e-5) * uHull * aHull.w; vec3 paint = aCol.a > .3 && aCol.a < .7 ? aTint * (.35 + aCol.g * 1.25) : aCol.rgb; vCol = vec4(pow(paint, vec3(2.2)) * .1 + vec3(.012, .004, .024), aHull.w);`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCol; varying float vFlash; uniform vec4 uHole;')
-      .replace('#include <color_fragment>', `if (vCol.x < .004) discard;${HOLE}`)
+      .replace('#include <color_fragment>', `if (vCol.a < .004) discard; diffuseColor.rgb = vCol.rgb;${HOLE}`)
   }
   const depth = new THREE.MeshDepthMaterial(); depth.defines = bones ? { BONES: '' } : {}
   depth.onBeforeCompile = s => {

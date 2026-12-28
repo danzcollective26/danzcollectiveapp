@@ -196,8 +196,8 @@ def face_mike(h):
 def face_zombi(h, c):
     hd = h['head']
     # Droopy eyes: one big, one small; heavy lids; silly grin with one tooth.
-    part('sphere', (0.15, -0.07, 0.03), (0.05, 0.06, 0.065), '#ffffff', hd, subdiv=2, outline=0.01)
-    part('sphere', (0.15, 0.08, 0.02), (0.04, 0.045, 0.048), '#ffffff', hd, subdiv=2, outline=0.01)
+    part('sphere', (0.15, -0.07, 0.03), (0.055, 0.066, 0.071), '#fff3b0', hd, subdiv=2, outline=0.01)
+    part('sphere', (0.15, 0.08, 0.02), (0.044, 0.05, 0.053), '#fff3b0', hd, subdiv=2, outline=0.01)
     part('sphere', (0.19, -0.06, 0.02), (0.018, 0.022, 0.022), '#1a1014', hd, subdiv=1, outline=0)
     part('sphere', (0.18, 0.085, 0.01), (0.014, 0.016, 0.016), '#1a1014', hd, subdiv=1, outline=0)
     part('cube', (0.16, -0.07, 0.085), (0.04, 0.065, 0.016), c['skin_shade'], hd, subdiv=1, outline=0)
@@ -222,17 +222,17 @@ def face_zombi(h, c):
 
 # ───────────── cast ─────────────
 
-ZOMBI_SKIN = ('#98ad6a', '#5e703e')  # MM34: olive, bright green is for money only
+ZOMBI_SKIN = ('#bfd873', '#7c9450')  # MM34: olive, bright green is for money only
 LOOKS = {
-    'pesado':    dict(shirt='#8a8496', pants='#3a3550', hat='hair', hair='#4a3a2a', scale=1.0),
-    'prestame':  dict(shirt='#7b4fd0', pants='#2b2440', hat='cap', hat_color='#ffd23f', scale=0.92),
-    'selfi':     dict(shirt='#ff5fa2', pants='#2b2b3a', hat='hair', hair='#f2c230', prop='phone', scale=0.95),
-    'patinete':  dict(shirt='#3fb0d8', pants='#2b2b3a', hat='helmet', hat_color='#ff8a1f', vehicle='scooter', scale=0.95),
-    'guia':      dict(shirt='#ff8a1f', pants='#3a3550', hat='cap', hat_color='#ff4a3d', prop='flag', scale=1.0),
-    'excursion': dict(shirt='#3f6fd8', pants='#2b2b3a', hat='cap', hat_color='#ffd23f', scale=0.82),
+    'pesado':    dict(shirt='#8a8496', pants='#554c80', hat='hair', hair='#7a4a2c', scale=1.0),
+    'prestame':  dict(shirt='#7b4fd0', pants='#4c3c80', hat='cap', hat_color='#ffd23f', scale=0.92),
+    'selfi':     dict(shirt='#ff5fa2', pants='#4a4a72', hat='hair', hair='#f2c230', prop='phone', scale=0.95),
+    'patinete':  dict(shirt='#3fb0d8', pants='#4a4a72', hat='helmet', hat_color='#ff8a1f', vehicle='scooter', scale=0.95),
+    'guia':      dict(shirt='#ff8a1f', pants='#554c80', hat='cap', hat_color='#ff4a3c', prop='flag', scale=1.0),
+    'excursion': dict(shirt='#3f6fd8', pants='#4a4a72', hat='cap', hat_color='#ffd23f', scale=0.82),
     'mochila':   dict(shirt='#6b8a3a', pants='#4a3a2a', hat='cap', hat_color='#ff5fa2', prop='backpack', scale=1.15),
     'foto':      dict(shirt='#ffb04a', pants='#e8e2d2', hat='cap', hat_color='#f3efe4', prop='camera', scale=0.95),
-    'timbre':    dict(shirt='#e8362b', pants='#2b2b3a', hat='helmet', hat_color='#f3efe4', vehicle='bike', scale=1.0),
+    'timbre':    dict(shirt='#e8362b', pants='#4a4a72', hat='helmet', hat_color='#f3efe4', vehicle='bike', scale=1.0),
     'taichi':    dict(shirt='#f3efe4', pants='#f3efe4', hat='hair', hair='#d6d0dc', belt='#2b2733', scale=1.0),
 }
 
@@ -276,7 +276,7 @@ def build_zombi(kind):
     if prop == 'flag':
         # The guide's pennant, held up high so the group can follow it.
         part('cyl', (0.12, 0.2, 0.66), (0.014, 0.014, 0.36), '#d6d0dc', ROOT, subdiv=0, outline=0.006)
-        part('cube', (0.22, 0.2, 0.95), (0.1, 0.008, 0.06), '#ff4a3d', ROOT, bevel=0.0, subdiv=0, outline=0.008)
+        part('cube', (0.22, 0.2, 0.95), (0.1, 0.008, 0.06), '#ff4a3c', ROOT, bevel=0.0, subdiv=0, outline=0.008)
         part('sphere', (0.12, 0.2, 1.03), (0.025, 0.025, 0.025), '#ffd23f', ROOT, subdiv=1, outline=0.006)
     if prop == 'backpack':
         part('cube', (-0.16, 0, 0.17), (0.08, 0.13, 0.15), '#c86b2b', b, bevel=0.05, subdiv=2)
