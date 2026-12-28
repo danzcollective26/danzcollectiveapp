@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { aim, CASE, createGame, drop, HAND_Y, kindAt, left, PIECES, radius, shake, step, takeEvents, win, type Game, type Kind, type Level, type Rules } from '../src/arcade/maleta/engine.ts'
 import { complete, done, GIGS, nextGig, parseTour, say, starsFor } from '../src/arcade/maleta/tour.ts'
+import { parseSkin, SKINS } from '../src/arcade/maleta/skins.ts'
 
 const run = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 120 && g.phase === 'playing'; i++) step(g) }
 const put = (g: Game, level: Level, x: number, y = PIECES[level].r, kind: Kind = 'plain') => { g.pieces.push({ id: g.ids++, kind, level, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 1, over: 0, squash: 0, from: PIECES[level].r }); return g.pieces.at(-1)! }
@@ -76,4 +77,10 @@ test('goals count what they say and the stars survive broken storage', () => {
   assert.equal(done({ type: 'make', level: 3, n: 2 }, state), 1); assert.equal(done({ type: 'throw', n: 2 }, state), 2); assert.equal(complete({ goals: [{ type: 'chain', n: 3 }] }, state), false)
   assert.deepEqual(parseTour('{no'), GIGS.map(() => 0)); assert.equal(nextGig(parseTour(null)), 0)
   const saved = parseTour('[3,9,0,2]'); assert.deepEqual(saved.slice(0, 5), [3, 3, 0, 0, 0]); assert.equal(nextGig(saved), 2); assert.equal(nextGig(GIGS.map(() => 1)), 14)
+})
+
+test('each big gig gives one case, and a case not won cannot be worn', () => {
+  assert.deepEqual(GIGS.flatMap((gig, i) => gig.big ? [i] : []), SKINS.flatMap(skin => skin.gig ?? []))
+  const none = GIGS.map(() => 0), five = GIGS.map((_, i) => i < 5 ? 1 : 0)
+  assert.equal(parseSkin('acida', none).id, 'serie'); assert.equal(parseSkin('acida', five).id, 'acida'); assert.equal(parseSkin('oro', five).id, 'serie'); assert.equal(parseSkin('nada', five).id, 'serie'); assert.equal(parseSkin(null, five).id, 'serie')
 })

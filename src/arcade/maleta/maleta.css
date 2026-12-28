@@ -106,6 +106,25 @@
 .maleta-map li button:disabled{outline-color:#6d6078;background:#2b2333;color:#9a8ca8;cursor:default}
 .maleta-map button:focus-visible{outline:4px solid #fff}
 @keyframes maleta-pass{to{outline-color:var(--acid);box-shadow:0 0 0 7px var(--ink),0 0 0 10px var(--acid)}}
+/* Prizes of the big gigs: a case to wear. */
+.maleta-case{display:block;width:64px;height:52px}
+.maleta-cases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:min(100%,680px);margin:0 auto;font-family:'LM Display',Impact,sans-serif}
+.maleta-map .maleta-cases{padding:10px 16px 2px}
+.maleta-cases button{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;min-height:76px;padding:7px 3px 6px;border:3px solid var(--ink,#120e16);border-radius:9px;outline:3px solid #0000;background:var(--paper,#f6e9d2);color:var(--ink,#120e16);cursor:pointer;touch-action:manipulation}
+.maleta-cases button[aria-pressed=true]{outline-color:var(--acid,#d8ff1f)}
+.maleta-cases button:disabled{background:#2b2333;color:#b7a9c5;cursor:default}
+.maleta-cases button:disabled svg{filter:grayscale(1) brightness(.62)}
+.maleta-cases span{font-size:clamp(10px,2.9vw,13px);line-height:1.05;text-align:center}
+.maleta-cases .maleta-case{width:46px;height:37px}
+.maleta-map li button{position:relative}
+.maleta-map li .maleta-case{position:absolute;right:-7px;top:-9px;width:44px;height:36px;transform:rotate(9deg)}
+.maleta-prize{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:8px 10px;border-radius:10px;background:var(--ink);color:var(--paper);text-align:left}
+.maleta-prize span{display:grid;gap:2px}
+.maleta-over .maleta-prize small{justify-self:start;color:var(--acid)}
+.maleta-prize b{font:400 24px/1 'LM Display',Impact,sans-serif}
+.maleta-prize em{font-size:14px;font-style:normal}
+.maleta-prize path{stroke:var(--paper)}
+.maleta-prize.is-won svg{width:84px;height:68px;animation:maleta-star .45s .55s cubic-bezier(.2,.9,.3,1.6) both}
 /* The lobby keeps the shared layout and swaps its teal for ink. */
 .maleta-lobby .arcade-console-menu.arcade-lobby{background:var(--ink)}
 .maleta-lobby .arcade-lobby .lobby-art:after{background:linear-gradient(180deg,#120e16d9 0,#120e1600 13%,#120e1600 52%,#120e16e0 74%,#120e16 100%)}
@@ -145,12 +164,12 @@
 @media(max-height:640px){.maleta-over{padding:10px}.maleta-over>div:has(.maleta-ask){gap:7px;padding:14px 16px}.maleta-ask li{padding:3px 8px;font-size:18px}.maleta-ask img{width:36px;height:36px}.maleta-over p.maleta-news{padding:6px 9px;font-size:13px}.maleta .maleta-over button,.maleta .maleta-over button.is-main{min-height:48px;padding:8px 14px}.maleta-over .maleta-stars i{width:54px;height:54px}}
 @media(max-height:480px){.maleta-over img{display:none}.maleta .maleta-over button,.maleta .maleta-over button.is-main{min-height:48px}}
 /* On a phone held sideways the order of the gig goes in two columns. */
-@media(max-height:480px) and (min-width:600px){.maleta-over>div:has(.maleta-ask){grid-template-columns:1fr 1fr;width:min(100%,640px);column-gap:16px}.maleta-over>div:has(.maleta-ask)>:is(small,.is-name){grid-column:1/-1}.maleta-ask,.maleta-over p.maleta-news{align-self:center}.maleta-over>div:has(.maleta-ask)>p:not(.maleta-news){align-self:center}.maleta-over .maleta-ask img{display:block}}
+@media(max-height:480px) and (min-width:600px){.maleta-over>div:has(.maleta-ask){grid-template-columns:1fr 1fr;width:min(100%,640px);column-gap:16px}.maleta-over>div:has(.maleta-ask)>:is(small,.is-name){grid-column:1/-1}.maleta-ask,.maleta-over p.maleta-news{align-self:center}.maleta-over>div:has(.maleta-ask)>p:not(.maleta-news){align-self:center}.maleta-over .maleta-ask img{display:block}.maleta-over>div:has(.is-won){grid-template-columns:1fr 1fr;align-items:center;width:min(100%,640px);column-gap:16px}.maleta-over>div:has(.is-won)>small{grid-column:1/-1}}
 /* Less motion: nothing jumps or loops, but every message still stays long enough to be read. */
 @media(prefers-reduced-motion:reduce){
   .maleta-fx>b,.maleta-banner{animation-name:maleta-fade}
   .maleta-fx>b{transform:translate(-50%,-70%)}
-  .maleta-score b,.maleta-next img,.maleta-foot li[data-best] img,.maleta-shake[data-ready] span,.maleta-over>div,.maleta-chain:after,.maleta-next>div,.maleta-over .maleta-stars i[data-on],.maleta-map li button[data-next]{animation:none}
+  .maleta-score b,.maleta-next img,.maleta-foot li[data-best] img,.maleta-shake[data-ready] span,.maleta-over>div,.maleta-chain:after,.maleta-next>div,.maleta-over .maleta-stars i[data-on],.maleta-prize.is-won svg,.maleta-map li button[data-next]{animation:none}
   .maleta-chain{animation-name:maleta-fade}
 }
 @keyframes maleta-fade{0%{opacity:0}12%,80%{opacity:1}100%{opacity:0}}
