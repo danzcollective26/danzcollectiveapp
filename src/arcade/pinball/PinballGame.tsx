@@ -25,8 +25,6 @@ const fresh = (def: TableDef, guided = false): PinballState => ({ ...createPinba
 const fmt = (n: number) => n.toLocaleString('es-ES')
 const LAST_KEY = 'danz-pinball-last-table'
 const readLast = (): TableId | null => { try { return localStorage.getItem(LAST_KEY) as TableId | null } catch { return null } }
-/** Lobby thumbnails rendered from the 3D tables; drafts fall back to the cover. */
-const THUMBS: Partial<Record<TableId, string>> = { antro: '/arcade/pinball-antro.webp', amazonia: '/arcade/pinball-amazonia.webp', shango: '/arcade/pinball-shango.webp' }
 const LIVE = ['launch', 'playing', 'tilt'] as const
 const isLive = (s: PinballState) => (LIVE as readonly string[]).includes(s.phase)
 /** A phone lying on its side has no room for a table that is taller than wide. */
@@ -418,13 +416,13 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     </div>}
     {choosing && (() => {
       const choice = tableById(lobbyId)
-      return <ArcadeLobby title="PINBALL" art="/arcade/twohandsjokano-cover.webp" accent={choice.palette.css}
+      return <ArcadeLobby title="PINBALL" artTitle art="/arcade/twohandsjokano-cover.webp" accent={choice.palette.css}
         modesLabel="Mesa" mode={lobbyId} onMode={id => { const t = tableById(id as TableId); if (unlocked(t)) setLobbyId(t.id) }}
         modes={shownTables().map(t => {
           const open = unlocked(t), best = bests[t.id] ?? 0, r = rankFor(t, best), req = t.unlock ? tableById(t.unlock.table) : null
-          return { id: t.id, name: t.name, badge: `${t.order < 9 ? `MESA ${t.order}` : 'EXTRA'} · ${t.size.toUpperCase()} · ${'★'.repeat(t.tier + 1)}${'☆'.repeat(2 - t.tier)}`, image: THUMBS[t.id] ?? '/arcade/twohandsjokano-cover.webp',
-            note: open ? t.tagline : `Bloqueada · ${RANK_NAMES[t.unlock!.rank]} en ${req!.name} (${fmt(req!.ranks[t.unlock!.rank])})`,
-            locked: open ? undefined : `Consigue ${RANK_NAMES[t.unlock!.rank]} en ${req!.name} (${fmt(req!.ranks[t.unlock!.rank])} puntos) o tres de sus misiones: llevas ${missionsTowards(progress, t.id)} de ${MISSIONS_TO_OPEN}.`,
+          return { id: t.id, name: t.name, image: `/arcade/modos/pinball-${t.id}.webp`,
+            note: `${['Fácil', 'Media', 'Difícil'][t.tier]} · ${t.size.toLowerCase()}`,
+            locked: open ? undefined : `Consigue ${RANK_NAMES[t.unlock!.rank]} en ${req!.name} o tres de sus misiones: llevas ${missionsTowards(progress, t.id)} de ${MISSIONS_TO_OPEN}.`,
             stat: open ? (best ? `${fmt(best)}${r >= 0 ? ` · ${RANK_NAMES[r]}` : ''}` : 'Sin récord') : undefined }
         })}
         summary={`${choice.size} · dificultad ${['suave', 'media', 'alta'][choice.tier]} · récord ${fmt(bests[choice.id] ?? 0)}`}

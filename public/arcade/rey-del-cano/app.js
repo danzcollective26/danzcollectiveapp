@@ -126,7 +126,7 @@
       const f = PARTIDAS[selH], c = CAPS[f.cap], r = rivalHist(selH), ya = selH < G.hist, tope = Math.min(G.hist, PARTIDAS.length - 1);
       return cab('Historia', `<b>${selH + 1} de ${PARTIDAS.length}</b>`) + `<div class="banda"><button class="fl" data-a="hAnt" aria-label="Partido anterior" ${selH ? '' : 'disabled'}>‹</button><div><small>Capítulo ${f.cap + 1}: ${c.n}</small><b>${f.jefe ? 'Jefe: ' : ''}${esc(r.nombre)}</b></div><button class="fl" data-a="hSig" aria-label="Partido siguiente" ${selH < tope ? '' : 'disabled'}>›</button></div>
       <div class="nota"><p>${c.t}</p><p>${f.regla ? REGLAS[f.regla] + (f.regla === 'estilo' ? ' (3.000)' : '') : `Gana quien llegue antes a ${f.meta} goles`}. ${ya ? 'Ya superado.' : f.jefe ? 'Si ganas, consigues una llave y tres premios.' : f.une ? 'Si ganas, se une alguien nuevo.' : ''}</p><p class="llaves" role="img" aria-label="Llaves: ${Math.floor(G.hist / 3)} de 5">${[0, 1, 2, 3, 4].map(i => `<i class="${i < Math.floor(G.hist / 3) ? 'on' : ''}"></i>`).join('')}</p></div>
-      <button class="cuarto" data-a="cuarteto" aria-label="Cambiar quién juega">${G.once.map(caraC).join('')}<span>Cambiar</span></button><button class="gordo" data-a="jHist">Jugar contra ${esc(r.corto)}</button>`;
+      <button class="cuarto" data-a="cuarteto" aria-label="Cambiar quién juega">${G.once.map(caraC).join('')}<span>Cambiar</span></button><button class="gordo" data-a="jHistoria">Jugar contra ${esc(r.corto)}</button>`;
     },
     cuarteto() {
       const l = unidos(G.hist), id = G.once[hueco], cara = (id, n) => `<button data-co="${id}" aria-label="${esc(n)}" aria-pressed="${G.once.includes(id)}" ${hueco === 1 ? 'disabled' : ''}>${caraC(id)}</button>`;
@@ -141,12 +141,10 @@
       if (hoja !== null) { const b = BANDAS[hoja], ll = G.cromos[hoja] === 15; return cab(esc(b.nombre), `<b>${G.chapas} chapas</b>`) + `<div class="cromos">${[0, 1, 2, 3].map(i => cromo(hoja, i)).join('')}</div>` + (ll ? `<p>Equipo completo. Ficha a quien quieras por ${FICHAJE} chapas:</p><div class="jug">${b.eq.j.map((j, i) => `<button data-fi="${i}" ${G.chapas < FICHAJE || G.banco.length > 7 ? 'disabled' : ''}>${esc(j.n)}</button>`).join('')}</div><p id="alAviso" role="status">${G.banco.length > 7 ? 'Tu banquillo está lleno.' : 'Irá a tu banquillo, en Editar mi equipo.'}</p>` : '<p>Gánales un partido y te llevas uno de sus cromos. Si completas el equipo, podrás ficharlos.</p>'); }
       return cab('Cromos', `<b>${nCromos()} de 64</b>`) + `<div class="lista">${ORDEN.map(x => { const b = BANDAS[x], n = [0, 1, 2, 3].filter(i => tiene(x, i)).length; return `<button class="eq" data-h="${x}"><i style="--a:${b.color};--b:${b.color2}"></i><b>${esc(b.nombre)}</b><small>${n === 4 ? 'Completo' : n + ' de 4'}</small></button>`; }).join('')}</div><button class="gordo" data-a="sobre" ${G.chapas < SOBRE ? 'disabled' : ''}>Abrir un sobre<small>${SOBRE} chapas. Tienes ${G.chapas}</small></button>`;
     },
-    inicio() {
-      const b = propia(), h = G.est.filter(Boolean).length, c = G.copa;
-      return `<div class="banda"><button class="fl" data-a="ant" aria-label="Equipo anterior">‹</button><div><h2>${esc(b.nombre)}</h2><p>${esc(b.lema)}</p></div><button class="fl" data-a="sig" aria-label="Equipo siguiente">›</button></div>
-      <div class="fila"><button class="mio" data-a="editar">${S.banda < 0 ? 'Editar mi equipo' : 'Ir a mi equipo'}</button><button data-a="equipos">Ver equipos</button></div>
-      <div class="modos ${puente ? 'con' : ''}">${puente ? `<button class="gordo b8" data-a="liga">Liga<small>${esc(LG.resumen())}</small></button>` : ''}<button class="gordo b6" data-a="historia">Historia<small>${G.hist >= PARTIDAS.length ? 'Completada. El local es vuestro' : G.hist ? CAPS[PARTIDAS[G.hist].cap].n + ', partido ' + (G.hist + 1) + ' de ' + PARTIDAS.length : 'Del barrio a la galaxia'}</small></button><button class="gordo" data-a="carrera">Carrera<small>${h === FASES.length ? 'Completada. Mejora tus estrellas' : 'Partido ' + (libreHasta() + 1) + ' de ' + FASES.length}</small></button><button class="gordo b2" data-a="copa">Copa<small>${c && !c.fin ? RONDAS[c.rondas.length - 1] : G.copas ? 'Ganadas: ' + G.copas : 'Ocho equipos'}</small></button><button class="gordo b3" data-a="pachanga">Pachanga<small>Un partido suelto</small></button><button class="gordo b4" data-a="reto">Reto diario<small>${retoYa() ? 'Hecho. Racha: ' + racha() : racha() ? 'Racha: ' + racha() : 'Uno nuevo cada día'}</small></button><button class="gordo b5" data-a="album">Cromos<small>${nCromos()} de 64</small></button><button class="gordo b7" data-a="plantilla">Plantilla<small>Diseña y manda un equipo</small></button></div>
-      <div class="fila">${sacar ? '<button data-a="juegos">‹ Juegos</button>' : ''}<button data-a="ayuda">Cómo se juega</button><button data-a="sonido">${S.mudo ? 'Sonido: no' : 'Sonido: sí'}</button></div>`;
+    equipo() {
+      const b = propia();
+      return cab('Mi equipo') + `<div class="banda"><button class="fl" data-a="ant" aria-label="Equipo anterior">‹</button><div><h2>${esc(b.nombre)}</h2><p>${esc(b.lema)}</p></div><button class="fl" data-a="sig" aria-label="Equipo siguiente">›</button></div>
+      <div class="fila"><button class="mio" data-a="editar">${S.banda < 0 ? 'Editar mi equipo' : 'Ir a mi equipo'}</button><button data-a="equipos">Ver equipos</button></div><button data-a="plantilla">Diseñar un equipo</button>`;
     },
     equipos() { return cab('Equipos') + `<div class="lista">${[-1, ...ORDEN].map(x => [x, x < 0 ? miBanda : BANDAS[x]]).map(([x, b]) => `<button class="eq" data-e="${x}" aria-pressed="${S.banda === x}"><i style="--a:${b.color};--b:${b.color2}"></i><b>${esc(b.nombre)}${x < 0 ? ' (el tuyo)' : ''}</b><small>${esc(b.lema)}</small></button>`).join('')}</div>`; },
     carrera() {
@@ -163,7 +161,24 @@
   // ---------- liga: solo dentro de la app, que presta la conexión ----------
   let puente = null, sacar = null, dosL = ''; const LG = crearLiga({ $, esc, cab, editar: () => ACC.miCap(), caja: (...a) => caja(...a), puente: () => puente, vista: () => vista, ir: v => ir(v), pinta: () => { if (modo === 'menu') pintaMenu(); }, menu: v => menu(v), mio: () => mio, dossier: () => dosL, monta: (e, id) => montar(normalizar(e) || mio, id), pantalla: () => completa(),
     jugar: (c, est) => { completa(); jugar({ ...c, b: visitante(c.b, c.a), can: CANCHAS[c.can % CANCHAS.length] }, est || undefined); } }); Object.assign(VISTAS, LG.vistas);
+  // Portada y carteles: cada modo con una escena suya. Lo que llevas hecho sale en la placa de la portada.
+  const MODOS = {
+    historia: ['HISTORIA', 'Un cómic con partidos', () => G.hist >= PARTIDAS.length ? 'Completada' : 'Partido ' + (G.hist + 1) + ' de ' + PARTIDAS.length], carrera: ['CARRERA', 'Rivales cada vez mejores', () => libreHasta() + 1 === FASES.length && G.est[FASES.length - 1] ? 'Completada' : 'Partido ' + (libreHasta() + 1) + ' de ' + FASES.length],
+    copa: ['COPA', 'Si pierdes, fuera', () => G.copa && !G.copa.fin ? RONDAS[G.copa.rondas.length - 1] : G.copas ? 'Ganadas: ' + G.copas : ''], pachanga: ['PACHANGA', 'Un partido suelto', () => ''], reto: ['EL DE HOY', 'Igual para todos', () => retoYa() ? 'Hecho hoy' : racha() ? 'Racha: ' + racha() : ''], liga: ['LIGA', 'Contra tus amigos', () => LG.resumen()],
+  };
+  const cual = () => MODOS[S.jugado] && (S.jugado !== 'liga' || puente) ? S.jugado : 'historia';
+  const PO = Portada({
+    titulo: 'Rey del Caño', arte: 'portada-v1.webp', acento: '#ffd23f', actual: cual, salir: () => sacar && (() => sacar()), amigo: () => null,
+    carteles: () => Object.entries(MODOS).filter(([k]) => k !== 'liga' || puente).map(([k, [n, q, va]]) => ({ id: k, n, q, dato: va(), hoy: k === 'reto', img: '/arcade/modos/cano-' + k + '.webp', ir() { Sonido.de('clic'); S.jugado = k; guardar(); ACC[k](); } })),
+    // Jugar va derecho al partido; en la liga y en una copa sin sortear, a su pantalla
+    jugar() { Sonido.de('clic'); const k = cual(); ACC[k](); if (k !== 'liga' && (k !== 'copa' || G.copa && !G.copa.fin)) ACC['j' + k[0].toUpperCase() + k.slice(1)](); },
+    lado: () => [{ t: 'MI EQUIPO', f: () => ir('equipo') }, { t: `CROMOS ${nCromos()}/64`, f: () => ACC.album() }],
+    mas: () => [{ t: 'Cómo se juega', f: () => ACC.ayuda() }, { t: S.mudo ? 'Poner sonido' : 'Quitar sonido', sigue: true, f: () => ACC.sonido() }],
+  });
   function pintaMenu(forzar) {
+    // La portada lo tapa todo: ni panel ni cancha hasta entrar en algún sitio
+    if (vista === 'inicio') { $('menu').hidden = true; PO.abre(); return; }
+    PO.cierra(); $('menu').hidden = false;
     const l = $('mPanel').querySelector('.lista'), y = l ? l.scrollTop : 0, antes = $('mPanel').dataset.v; $('mPanel').innerHTML = VISTAS[vista](); $('mPanel').dataset.v = vista; if (antes === vista && $('mPanel').querySelector('.lista')) $('mPanel').querySelector('.lista').scrollTop = y;
     const enH = vista === 'historia' || vista === 'cuarteto', can = enH ? canHist(selH) : vista === 'carrera' ? CANCHAS[FASES[sel].cancha] : vista === 'reto' ? CANCHAS[retoDe(dia()).can] : CANCHAS[3], q = vista === 'historia' ? rivalHist(selH) : vista === 'cuarteto' ? bandaHistoria(G.once, mio) : vista === 'reto' ? rivReto(retoDe(dia())) : vista === 'album' && hoja !== null ? BANDAS[hoja] : vista.startsWith('liga') && LG.fondo() ? LG.fondo() : vista === 'pachanga' ? pRival() : vista === 'carrera' ? porId(FASES[sel].rival) : propia(), k = can.nombre + q.id + (vista === 'cuarteto' ? G.once.join() + mioTs : q.id === 'mio' ? mioTs : q.id === 'colectivo' ? G.once.join() : ''); // en carrera y pachanga se ve al rival
     if (forzar || k !== puesta) { puesta = k; E.cancha(can, propia(), q === propia() ? BANDAS[1] : q); poner(q); poseMenu = reloj; }
@@ -173,25 +188,24 @@
   const lanza = (m, k) => { completa(); const f = () => jugar(contexto(m, k)); f(); };
   const pReto = n => 60 + Math.min(5, n - 1) * 10, FICHAJE = 200;
   const ACC = {
-    juegos() { sacar?.(); },
     historia: () => { selH = Math.min(selH ?? G.hist, G.hist, PARTIDAS.length - 1); ir('historia'); }, hAnt: () => { selH = Math.max(0, selH - 1); pintaMenu(); }, hSig: () => { selH = Math.min(selH + 1, G.hist, PARTIDAS.length - 1); pintaMenu(); }, cuarteto: () => { hueco = 0; ir('cuarteto'); },
-    jHist: () => { const f = PARTIDAS[selH], k = selH; completa(); $('menu').hidden = true; VI.abre({ l: f.d, e: f.e, rival: rivalHist(k), fondo: CAPS[f.cap].fondo, titulo: `Capítulo ${f.cap + 1}: ${CAPS[f.cap].n}`, atras: () => { $('menu').hidden = false; }, f: i => { G.elec[k] = i; guardarG(); lanza('historia', k); } }); },
+    jHistoria: () => { const f = PARTIDAS[selH], k = selH; completa(); $('menu').hidden = true; VI.abre({ l: f.d, e: f.e, rival: rivalHist(k), fondo: CAPS[f.cap].fondo, titulo: `Capítulo ${f.cap + 1}: ${CAPS[f.cap].n}`, atras: () => { $('menu').hidden = false; }, f: i => { G.elec[k] = i; guardarG(); lanza('historia', k); } }); },
     miCap: () => { S.banda = -1; guardar(); editar(); Editor.ve('ficha', 1); },
     inicio: () => { if (vista === 'album' && hoja !== null) { hoja = null; return ir('album'); } ir('inicio'); }, reto: () => ir('reto'), jReto: () => lanza('reto'), album: () => { hoja = null; ir('album'); },
     sobre: () => { if (G.chapas < SOBRE) return; G.chapas -= SOBRE; const l = darCromos(3); guardarG(); pintaMenu(); caja('<h2>Sobre abierto</h2>' + cromosHTML(l), [['Al álbum', () => { $('capa').hidden = true; }]]); Sonido.de('lleno'); }, equipos: () => ir('equipos'), carrera: () => ir('carrera'), copa: () => ir('copa'), pachanga: () => ir('pachanga'),
     ant: () => cambia(-1), sig: () => cambia(1), rAnt: () => cambiaR(-1), rSig: () => cambiaR(1),
-    editar: () => { if (S.banda < 0) editar(); else { S.banda = -1; guardar(); ir('inicio'); } },
+    editar: () => { if (S.banda < 0) editar(); else { S.banda = -1; guardar(); ir('equipo'); } },
     plantilla: () => plantilla(), liga: () => LG.abre(),
     ayuda: () => ayuda(() => { $('capa').hidden = true; }, 'Entendido'), sonido: () => { S.mudo = !S.mudo; Sonido.mudo(S.mudo); guardar(); pintaMenu(); },
     jCarrera: () => lanza('carrera', sel), jCopa: () => lanza('copa'), jPachanga: () => lanza('pachanga'), sorteo: () => { sorteo(); pintaMenu(); },
     codigo: () => { caja('<h2>Traer un equipo</h2><p>Pega aquí el código o el mensaje entero que te hayan pasado.</p><textarea id="codT" rows="3" aria-label="Código del equipo"></textarea><p id="codE" role="status"></p>', [['Añadir rival', () => { const e = Editor.leer($('codT').value); if (!e) { $('codE').textContent = 'Ese código no es válido. Cópialo entero e inténtalo otra vez.'; return; } S.amigos = [...S.amigos, e].slice(-12); S.riv = BANDAS.length + S.amigos.length - 1 - (S.banda < 0 ? 0 : 1); guardar(); $('capa').hidden = true; pintaMenu(); }], ['Cancelar', () => { $('capa').hidden = true; }]]); $('codT').focus(); },
   };
-  $('mPanel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; Sonido.de('clic'); if (d.l) LG.clic(d); else if (d.a) ACC[d.a](); else if (d.hu) { hueco = +d.hu; pintaMenu(); } else if (d.co) { const o = G.once.indexOf(d.co), era = G.once[hueco]; if (o >= 0) G.once[o] = era; G.once[hueco] = d.co; guardarG(); pintaMenu(); } else if (d.s) { S[d.s] = +d.v; guardar(); pintaMenu(); } else if (d.h) { hoja = +d.h; pintaMenu(); } else if (d.fi) { if (G.chapas >= FICHAJE && G.banco.length < 8) { const j = BANDAS[hoja].eq.j[+d.fi]; G.chapas -= FICHAJE; G.banco.push({ ...j }); guardarG(); pintaMenu(); $('alAviso').textContent = j.n + ' ya está en tu banquillo.'; } } else if (d.f) { sel = +d.f; pintaMenu(); } else if (d.e) { S.banda = +d.e; guardar(); ir('inicio'); } });
+  $('mPanel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; Sonido.de('clic'); if (d.l) LG.clic(d); else if (d.a) ACC[d.a](); else if (d.hu) { hueco = +d.hu; pintaMenu(); } else if (d.co) { const o = G.once.indexOf(d.co), era = G.once[hueco]; if (o >= 0) G.once[o] = era; G.once[hueco] = d.co; guardarG(); pintaMenu(); } else if (d.s) { S[d.s] = +d.v; guardar(); pintaMenu(); } else if (d.h) { hoja = +d.h; pintaMenu(); } else if (d.fi) { if (G.chapas >= FICHAJE && G.banco.length < 8) { const j = BANDAS[hoja].eq.j[+d.fi]; G.chapas -= FICHAJE; G.banco.push({ ...j }); guardarG(); pintaMenu(); $('alAviso').textContent = j.n + ' ya está en tu banquillo.'; } } else if (d.f) { sel = +d.f; pintaMenu(); } else if (d.e) { S.banda = +d.e; guardar(); ir('equipo'); } });
   const cambia = d => { const o = [-1, ...ORDEN]; S.banda = o[(o.indexOf(S.banda) + d + o.length) % o.length]; guardar(); pintaMenu(); }, cambiaR = d => { const n = lista().length; S.riv = (S.riv + d + n) % n; guardar(); pintaMenu(); };
   const llaves = () => Math.floor(G.hist / 3);
   // Los tres premios de una llave, puestos en el propio capitán.
   const regalo = c => caja(`<h2>¡Llave ${c + 1}: tres premios!</h2><div class="regalo">${PREMIOS[c].map(([k, id, n]) => { const e = normalizar({ ...mio, j: mio.j.map((j, i) => i === 1 ? { ...j, ...(k === 'pelo' ? { toc: 'nada' } : {}), [k]: id } : j) }), b = montar(e), al = b.jugadores[1].look.alto, ca = k === 'pelo' || k === 'toc'; return `<figure><img alt="" src="${retrato(b, 1, 150, 190, ca ? 1.35 : 2.15 * al, ca ? 1.68 * al : .99 * al, mezclaC(b.color), ca ? '' : 'brazos')}"><figcaption>${n}</figcaption></figure>`; }).join('')}</div><p>Solo se ganan aquí. Son para todo tu equipo.</p>`, [['Vestir a mi capitán', () => { $('capa').hidden = true; ACC.miCap(); Editor.tab = 'ropa'; Editor.pinta(); document.querySelector('#eCuerpo [aria-label="Premios de la historia"]')?.scrollIntoView({ block: 'center' }); }], ['Seguir', () => { $('capa').hidden = true; }]]);
-  function editar() { modo = 'equipo'; $('menu').hidden = true; $('editor').hidden = false; E.corte = true; if (puesta.indexOf('mio') < 0) poner(miBanda); puesta = 'mio'; Editor.abrir({ llaves, equipo: () => mio, progreso: () => G, guardaG: guardarG, pon: e => { mio = e; }, cambio: i => { guardarEquipo(); if (i === undefined) poner(miBanda); else rehacer(i); }, guarda: () => guardarEquipo(), vista: v => { modo = v; E.corte = false; }, salir: () => { guardarEquipo(true); menu(); }, reloj: () => { poseMenu = reloj; } }); }
+  function editar() { modo = 'equipo'; $('menu').hidden = true; PO.cierra(); $('editor').hidden = false; E.corte = true; if (puesta.indexOf('mio') < 0) poner(miBanda); puesta = 'mio'; Editor.abrir({ llaves, equipo: () => mio, progreso: () => G, guardaG: guardarG, pon: e => { mio = e; }, cambio: i => { guardarEquipo(); if (i === undefined) poner(miBanda); else rehacer(i); }, guarda: () => guardarEquipo(), vista: v => { modo = v; E.corte = false; }, salir: () => { guardarEquipo(true); menu(); }, reloj: () => { poseMenu = reloj; } }); }
   // ---------- plantilla: cada persona diseña un equipo y lo manda como dossier ----------
   const HIST = { per: 12, tq: 90, extra: 200, cambio: 120, quien: 60, insp: 80, rasgos: 160, mania: 100, ...Object.fromEntries(Object.keys(OTRAS).map(k => ['o_' + k, 120])) }, limpiaPL = p => { p = p && typeof p === 'object' ? p : {}; const e = normalizar(p.e); return e && { e, v: texto(p.v, 10, 'p0'), i: ent(p.i, 0, 3, 0), apodo: texto(p.apodo, 24, ''), idea: texto(p.idea, 400, ''), te: texto(p.te, 60, ''), gus: (Array.isArray(p.gus) ? p.gus : []).filter(g => GUSTOS.includes(g)), h: [0, 1, 2, 3].map(i => { const o = {}; for (const k in HIST) o[k] = texto(p.h && p.h[i] && p.h[i][k], HIST[k], ''); return o; }) }; };
   let PL = null; try { PL = limpiaPL(JSON.parse(localStorage.getItem('reydelcano-plantilla') || 'null')); } catch (e) {}
@@ -199,7 +213,7 @@
   function plantilla() {
     // una plantilla sin nada escrito se renueva con personas
     if (!PL || PL.v === 'p0' && !PL.apodo && !PL.idea && !PL.gus.length) { const e = equipoAzar(); e.j = cuatroHumanos(); e.n = 'Mi equipo'; e.l = 'Todavía sin lema.'; PL = limpiaPL({ e }); } guardaPL(); let bP = montar(PL.e);
-    modo = 'equipo'; $('menu').hidden = true; $('capa').hidden = true; $('editor').hidden = false; E.corte = true; if (!S.visto3) E.cancha(CANCHAS[3], bP, BANDAS[1]); poner(bP); poseMenu = reloj; puesta = 'plantilla';
+    modo = 'equipo'; $('menu').hidden = true; PO.cierra(); $('capa').hidden = true; $('editor').hidden = false; E.corte = true; if (!S.visto3) E.cancha(CANCHAS[3], bP, BANDAS[1]); poner(bP); poseMenu = reloj; puesta = 'plantilla';
     Editor.abrir({ PL, llaves, equipo: () => PL.e, progreso: () => ({ banco: [], chapas: 0 }), guardaG() {}, pon: e => { PL.e = e; }, reloj: () => { poseMenu = reloj; }, guarda: guardaPL, vista: v => { modo = v; E.corte = false; },
       cambio: i => { guardaPL(); PL.e = normalizar(PL.e); bP = montar(PL.e); if (i === undefined) poner(bP); else { pop = 1; soltarMuneco(muj[i]); muj[i] = crearMuneco(bP, bP.jugadores[i], i); E.S.add(muj[i].raiz); } },
       salir: () => { guardaPL(); menu(); }, limpiar: () => { PL = null; try { localStorage.removeItem('reydelcano-plantilla'); } catch (e) {} plantilla(); },
@@ -226,7 +240,7 @@
   // ---------- partido ----------
   function jugar(c, o) {
     ctx = c; const { a, b, can } = c;
-    $('capa').hidden = true; $('menu').hidden = true; $('hud').hidden = false; modo = 'juego'; pausa = false; animo = .3; lento = 1; acu = 0; vistos = o ? { x: 1 } : {}; Sonido.musica = .35; puesta = '';
+    $('capa').hidden = true; $('menu').hidden = true; PO.cierra(); $('hud').hidden = false; modo = 'juego'; pausa = false; animo = .3; lento = 1; acu = 0; vistos = o ? { x: 1 } : {}; Sonido.musica = .35; puesta = '';
     E.bola.visible = true; E.cancha(can, a, b); poner(a, b); muj.forEach(m => { m.raiz.scale.multiplyScalar(1.2); m.base = m.raiz.scale.x; }); E.corte = true; freno = 0; gT = ''; gQ = 0; gFin = 0; E.hist = [];
     const R = c.red, op = { meta: c.meta, t: c.t, regla: c.regla, vida2: c.vida2 && !(o && o.segunda), dos: !!R, ...(c.flow ? { flow: [...c.flow] } : {}), ...o };
     M = R && !R.jefe ? new PartidoEspejo(a, b, aviso, op) : new Partido(a, b, c.niv, R ? (e, ...x) => { R.suceso(e, x); aviso(e, ...x); } : aviso, R && !o ? { ...op, saca: Math.random() < .5 ? 1 : 0 } : op);
@@ -399,7 +413,7 @@
   }
   let camAnt = '', fRepe = null;
   function bucle(t) {
-    requestAnimationFrame(bucle); if (window.__quieto) { ult = t; return; } const dt = Math.min(.1, (t - ult) / 1000 || .016); ult = t; cuadro(dt);
+    requestAnimationFrame(bucle); if (window.__quieto || PO.abierta) { ult = t; return; } const dt = Math.min(.1, (t - ult) / 1000 || .016); ult = t; cuadro(dt);
     if (modo === 'juego' && !pausa) { tiempo.push(dt); if (tiempo.length > 120) { const m = tiempo.sort((a, b) => a - b)[60]; if (m > .024) E.bajar(); tiempo = []; } }
   }
   const medir = () => { const w = innerWidth, h = innerHeight; if (w && h) { E.tamano(w, h); E.corte = true; } };
@@ -409,7 +423,7 @@
     medir(); addEventListener('resize', medir); if (d && d.S) { Object.assign(S, d.S); const e = normalizar(d.eq); if (e) { mio = e; miBanda = montar(e); } if (d.G) G = limpiaG(d.G); PL = limpiaPL(d.PL) || PL; } menu(); if (location.hash === '#plantilla' || d && d.enPL) plantilla(); if (d && d.p && d.p.m) { jugar(contexto(d.p.m, d.p.k), d.p); pausar(); }
     E.R.compile(E.S, E.C); $('carga').remove(); requestAnimationFrame(bucle);
     // Lo que usa la app: presta la conexión y pregunta si «atrás» lo atiende el juego.
-    window.cano = { conecta: (p, fuera) => { puente = p; sacar = fuera || null; if (modo === 'menu') { pintaMenu(); if (p?.cita) LG.invitado(p.cita); else if (vista === 'liga') LG.carga(); } }, atras: () => { if (VI.cierra()) return true; if (modo === 'juego') { if ($('capa').hidden) pausar(); return true; } if (!$('capa').hidden) { if (LG.red) return true; $('capa').hidden = true; return true; } if (!$('editor').hidden) { Editor.api.salir(); return true; } if (vista !== 'inicio') { ACC.inicio(); return true; } return false; } }; window.canoListo?.();
+    window.cano = { conecta: (p, fuera) => { puente = p; sacar = fuera || null; if (modo === 'menu') { pintaMenu(); if (p?.cita) LG.invitado(p.cita); else if (vista === 'liga') LG.carga(); } }, atras: () => { if (VI.cierra()) return true; if (modo === 'juego') { if ($('capa').hidden) pausar(); return true; } if (!$('capa').hidden) { if (LG.red) return true; $('capa').hidden = true; return true; } if (!$('editor').hidden) { Editor.api.salir(); return true; } if (vista !== 'inicio') { ACC.inicio(); return true; } return PO.atras(); } }; window.canoListo?.();
     window.juego = { VI, regalo, retrato, LG, ACC, set selH(v) { selH = v; }, get M() { return M; }, get modo() { return modo; }, get mio() { return mio; }, editar, E, S, get G() { return G; }, contexto, cuadro, jugar, menu, ir, plantilla, get PL() { return PL; } };
   }
   const hot = window.claude?.hot; hot?.snapshot?.(() => ({ S: { ...S }, eq: mio, G, PL, enPL: puesta === 'plantilla' && modo !== 'juego', p: modo === 'juego' && M && M.fase !== 'fin' ? { m: ctx.m, k: ctx.k, goles: M.goles, flow: M.flow, pts: M.pts, t: M.t, oro: M.oro, segunda: !!M.previo } : null }));

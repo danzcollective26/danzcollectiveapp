@@ -76,7 +76,7 @@ test('turning the phone keeps the room, pauses it and everything still fits', as
 
 test('the last mode is remembered and Classic stays one tap away', async ({ page }) => {
   await page.goto('/?seccion=arcade&juego=jack'); await selectReel(page, 'Modo de Snake', 'CLÁSICO'); await page.reload()
-  await expect(page.locator('.lobby-mode')).toContainText('CLÁSICO')
+  await expect(page.locator('.lobby-now')).toContainText('CLÁSICO')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(fuga(page)).toHaveCount(0); await expect(page.locator('.game-panel')).toHaveClass(/is-3d/); await expect(page.locator('.jack3d canvas')).toBeVisible()
   await expect(page.locator('.game-board .head')).toHaveCount(1)
@@ -85,9 +85,9 @@ test('the last mode is remembered and Classic stays one tap away', async ({ page
 test('Classic, Maze and daily are in 3D; ARCADE RETRO keeps the 2D board and is remembered', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.goto('/?seccion=arcade&juego=jack')
-  for (const name of ['LABERINTO', 'RETO DEL DÍA', 'CLÁSICO']) { await selectReel(page, 'Modo de Snake', name); await expect(page.locator('.game-panel')).toHaveClass(/is-3d/, { timeout: 15000 }) }
-  await selectReel(page, 'Modo de Snake', 'ARCADE RETRO'); await page.reload()
-  await expect(page.locator('.lobby-mode')).toContainText('ARCADE RETRO')
+  for (const name of ['LABERINTO', 'EL DE HOY', 'CLÁSICO']) { await selectReel(page, 'Modo de Snake', name); await expect(page.locator('.game-panel')).toHaveClass(/is-3d/, { timeout: 15000 }) }
+  await selectReel(page, 'Modo de Snake', 'RETRO'); await page.reload()
+  await expect(page.locator('.lobby-now')).toContainText('RETRO')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.locator('.game-panel')).toHaveClass(/is-retro/); await expect(page.locator('.jack3d')).toHaveCount(0)
   await expect(page.locator('.game-board .head')).toBeVisible(); expect(errors).toEqual([])

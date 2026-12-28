@@ -42,7 +42,7 @@ test('Groove Ninja and its sound-free practice reopen offline from the cached ga
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.getByRole('application', { name: /^Vinyl Cut/ })).toHaveAttribute('data-phase', 'play', { timeout: 20_000 })
   await page.getByRole('button', { name: 'Pausar', exact: true }).click(); await page.getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
-  await selectReel(page, 'Modo de Groove Ninja', 'ARCADE RETRO')
+  await selectReel(page, 'Modo de Groove Ninja', 'RETRO')
   await menuTab(page,'AJUSTES');await page.getByRole('dialog').getByRole('button', { name: 'SONIDO ON', exact: true }).click();await menuTab(page,'JUGAR')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.getByRole('button', { name: 'PAUSAR ↗', exact: true })).toBeVisible()

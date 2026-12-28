@@ -20,7 +20,6 @@ import './mike.css'
 const STORE = 'danz-mike-money-v1', LAST_CITY = 'danz-arcade-lobby-mike-v1', MUTED = 'danz-mike-money-muted-v1', LOOK = 'danz-mike-money-look-v1'
 /** DIORAMA is the lit 3D city (MM50); RETRO is the sprite look the game had before, also used without WebGL. */
 type Look = 'diorama' | 'retro'
-const THUMBS: Record<CityId, string> = { madrid: '/arcade/mike-money/thumb-madrid-v2.webp', pekin: '/arcade/mike-money/thumb-pekin-v2.webp' }
 type Progress = { beaten: CityId[]; best: Partial<Record<CityId, { time: number; kills: number; won: boolean }>> }
 export function readProgress(): Progress {
   try { const v = JSON.parse(localStorage.getItem(STORE) ?? 'null'); if (v && Array.isArray(v.beaten)) return { beaten: v.beaten, best: v.best ?? {} } } catch { /* Corrupt or blocked storage. */ }
@@ -292,7 +291,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
 
     {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" art="/arcade/mike-money/lobby-madrid-v4.webp" accent="#ffd23f"
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
-      modes={CITIES.map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, locked: isOpen(progress, c.id) ? undefined : `Limpia ${CITIES[CITIES.indexOf(c) - 1]?.name} y se abre ${c.name}`, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
+      modes={CITIES.map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, locked: isOpen(progress, c.id) ? undefined : `Limpia ${CITIES[CITIES.indexOf(c) - 1]?.name} y se abre`, image: `/arcade/modos/mike-${c.id}.webp`, note: `Jefe: ${BOSS_INFO[c.boss].name}`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}
       summary={`Ciudad ${city.number} · jefe a los ${clock(city.duration)} · sonido ${muted ? 'apagado' : 'encendido'}`}
       event={<p className="mike-fund-chip">💰 Fondo de Mike: {fund.money} €{PERK_IDS.some(id => canBuy(fund, id)) ? ' · puedes mejorar' : ''}</p>}

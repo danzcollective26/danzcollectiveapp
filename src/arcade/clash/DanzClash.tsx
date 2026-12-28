@@ -12,6 +12,8 @@ import { ARCADE_KEY, ARCADE_STEPS, arcadeLadder, arcadeResult, climbOf, parseArc
 import { DAILY_KEY, RULES, dailyFor, dailyResult, dailyStars, dailyView, dayKey, holdDailyRule, parseDaily, shareDaily, startDailyRound, type Daily } from './daily'
 import { ENDINGS } from './endings'
 import { ClashPodium } from './ClashPodium'
+import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
+import SelectionReel from '../SelectionReel'
 import { TRIALS, trackTrial, type TrialRun } from './trials'
 import type { ClashStageName } from './scenery'
 import type { ClashStage, ClashStageHooks } from './show'
@@ -30,8 +32,30 @@ interface Held { x: Axis; y: Axis; a: boolean; b: boolean; c: boolean }
 const SETUP_KEY = 'danz-clash-setup-v1'
 const RECORD_KEY = 'danz-clash-record-v1'
 const DEFAULT_SETUP: Setup = { mode: 'arcade', difficulty: 'normal', fighters: ['chicharro', 'roncero'], controls: ['arrows', 'arrows'], dummy: 'quieto', muted: false, stage: 'pista', look: '3d' }
-const MODE_LABEL: Record<Mode, string> = { arcade: 'ARCADE', daily: 'RETO DEL DÍA', cpu: 'CONTRA LA MÁQUINA', versus: 'DUELO LOCAL', online: 'ONLINE', training: 'ENTRENAMIENTO' }
+const POSTERS: (LobbyMode & { id: Mode })[] = [
+  { id: 'arcade', name: 'ARCADE', note: 'Escalera hasta el jefe', image: '/arcade/modos/tekno-arcade.webp', at: '14% 50%' },
+  { id: 'daily', name: 'EL DE HOY', note: 'Igual para todos', image: '/arcade/modos/tekno-hoy.webp', today: true },
+  { id: 'cpu', name: 'CONTRA LA IA', note: 'Eliges tú el rival', image: '/arcade/modos/tekno-ia.webp' },
+  { id: 'training', name: 'APRENDE', note: 'Los golpes, sin perder', image: '/arcade/modos/tekno-aprende.webp' },
+]
+const MODE_LABEL: Record<Mode, string> = { arcade: 'ARCADE', daily: 'EL DE HOY', cpu: 'CONTRA LA IA', versus: 'DUELO LOCAL', online: 'ONLINE', training: 'APRENDE' }
 
+const HELP = <ul>
+    <li><b>Mover</b> izquierda/derecha · <b>arriba</b> salta · <b>abajo</b> agacha.</li>
+    <li><b>Bloquear:</b> mantén hacia atrás. Los barridos se bloquean agachado; los ataques en salto, de pie. Los agarres no se bloquean.</li>
+    <li><b>GOLPE</b> rápido · adelante+GOLPE fuerte (o agarre si estás pegado) · abajo+GOLPE barrido.</li>
+    <li><b>ESPECIAL</b> · adelante+ESPECIAL segundo especial · abajo+ESPECIAL antiaéreo invulnerable.</li>
+    <li><b>¡CORTE!</b> Pulsa atrás justo antes de recibir el golpe: el rival se queda abierto y puedes castigar.</li>
+    <li><b>Combo:</b> si aciertas GOLPE, sigue con adelante+GOLPE, después ESPECIAL y remata con DROP.</li>
+    <li><b>Repetir no vale:</b> el mismo golpe seguido sale más lento y pega menos. Bloquear siempre rompe tu guardia (barra azul).</li>
+    <li><b>Dos toques</b> adelante o atrás para correr o esquivar. Si te agarran, pulsa GOLPE a la vez para soltarte.</li>
+    <li><b>AL BEAT:</b> golpear al ritmo del metrónomo (120 BPM) llena más HYPE; no hace más daño.</li>
+    <li><b>DROP:</b> con la barra de HYPE llena, el súper de tu personaje.</li>
+    <li>Teclado: P1 WASD + F/G/H · P2 flechas + K/L/Ñ · Esc pausa.</li>
+  </ul>
+const LOOKS = [{ id: '3d', name: '3D' }, { id: 'retro', name: 'RETRO' }] as const
+const CONTROLS = [{ id: 'arrows', name: 'FLECHAS' }, { id: 'joystick', name: 'JOYSTICK' }] as const
+const SOUND = [{ id: 'si', name: 'SÍ' }, { id: 'no', name: 'NO' }] as const
 const DUMMY_LABEL: Record<DummyMode, string> = { quieto: 'SE QUEDA QUIETO', bloquea: 'BLOQUEA TODO', ataca: 'ATACA DESPACIO' }
 const STAGES: Record<ClashStageName, [string, string]> = {
   pista: ['LA NOCHE', 'Noche DANZ: cabina, focos y público al ritmo.'],
@@ -77,7 +101,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const [setup, setSetup] = useState<Setup>(() => wantsDaily() ? { ...readSetup(), mode: 'daily' } : invitedRoom() ? { ...readSetup(), mode: 'online' } : startSetup())
   /** The room with a friend, and what it says right now. */
   const room = useRef<ClashRoom | null>(null), [online, setOnline] = useState<RoomView | null>(null)
-  const [screen, setScreen] = useState<'menu' | 'fight'>('menu')
+  /** The cover, the fighter select of the chosen mode (and the room with a friend), and the fight. */
+  const [screen, setScreen] = useState<'lobby' | 'menu' | 'fight'>(() => setup.mode === 'online' ? 'menu' : 'lobby')
   const [picking, setPicking] = useState<PlayerId>(0)
   const [paused, setPaused] = useState(false)
   const [result, setResult] = useState<{ winner: PlayerId | 'draw'; text: string } | null>(null)
@@ -322,9 +347,10 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   }, [match])
   useEffect(() => () => { room.current?.close(); room.current = null }, [])
   const leaveRoom = () => { room.current?.close(); room.current = null; setOnline(null) }
-  const toMenu = () => { if (setupRef.current.mode === 'online') leaveRoom(); setScreen('menu'); setEnding(null); setPaused(false); setResult(null); pausedRef.current = false }
-  useBackStep(screen === 'menu' && (setup.mode === 'online' || setup.mode === 'versus'), () => { if (online) leaveRoom(); else update({ mode: setup.mode === 'versus' ? 'online' : 'arcade' }) })
-  useBackStep(screen !== 'menu', () => { if (screen !== 'fight' || paused || result) toMenu(); else pause() })
+  const toMenu = () => { const friend = setupRef.current.mode === 'online'; if (friend) leaveRoom(); setScreen(friend ? 'menu' : 'lobby'); setEnding(null); setPaused(false); setResult(null); pausedRef.current = false }
+  const toLobby = () => { if (setup.mode === 'online' || setup.mode === 'versus') { leaveRoom(); update({ mode: 'arcade' }) } setScreen('lobby') }
+  useBackStep(screen === 'menu', () => { if (online) leaveRoom(); else if (setup.mode === 'versus') update({ mode: 'online' }); else toLobby() })
+  useBackStep(screen === 'fight', () => { if (screen !== 'fight' || paused || result) toMenu(); else pause() })
   const setPad = (player: PlayerId) => (v: PadValue) => { touch.current[player].x = v.x; touch.current[player].y = v.y }
   const setButton = (player: PlayerId) => (button: 'a' | 'b' | 'c', held: boolean) => { touch.current[player][button] = held; if (held) latched.current[player].add(button) }
   const update = (patch: Partial<Setup>) => setSetup(prev => ({ ...prev, ...patch }))
@@ -341,6 +367,20 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
 
   if (ending) return <ClashEnding id={ending} look={setup.look} reduced={reduced} onDone={toMenu} />
 
+  if (screen === 'lobby') {
+    const me = setup.fighters[0], today = dailyView(daily, dailyFor(dayKey(new Date())).day), { step } = climbOf(arcade, me), name = FIGHTERS[me].name
+    const summary = setup.mode === 'daily' ? (today.tries ? `${today.stars} de 3 estrellas` : 'Hoy sin jugar') : setup.mode === 'cpu' ? `${name} contra ${FIGHTERS[setup.fighters[1]].name}` : setup.mode === 'training' ? `${TRIALS.length} lecciones con ${name}` : `${name}, rival ${step + 1} de ${ARCADE_STEPS}`
+    return <ArcadeLobby title="TEKNO K.O." art="/arcade/tekno-ko/portada-v1.webp" artTitle accent="#ffd23f" modesLabel="Modo" onBack={onBack}
+      modes={POSTERS.map(m => ({ ...m, setup: () => setScreen('menu') }))} mode={setup.mode} onMode={id => update({ mode: id as Mode })} summary={summary}
+      action={{ label: 'JUGAR AHORA', onClick: start }} onFriend={() => { update({ mode: 'online' }); setScreen('menu') }}
+      settings={<>
+        <SelectionReel label="Aspecto" choices={LOOKS} value={setup.look} onChange={look => update({ look: look as Setup['look'] })}/>
+        <SelectionReel label="Control" choices={CONTROLS} value={setup.controls[0]} onChange={kind => pickControl(0, kind as ClashControlKind)}/>
+        <SelectionReel label="Sonido" choices={SOUND} value={setup.muted ? 'no' : 'si'} onChange={v => update({ muted: v === 'no' })}/>
+      </>}
+      help={HELP}/>
+  }
+
   if (screen === 'menu' || !bout) {
     const climbing = setup.mode === 'arcade', today = setup.mode === 'daily' ? dailyFor(dayKey(new Date())) : null, together = setup.mode === 'online', local = setup.mode === 'versus'
     const inRoom = together && online !== null && ['connecting', 'waiting', 'room', 'over'].includes(online.status), pickers = !together || inRoom
@@ -351,17 +391,12 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     const rival = climbing ? (ladder[climb.step].boss ? 'JEFE FINAL' : `RIVAL ${climb.step + 1} DE ${ARCADE_STEPS}`) : setup.mode === 'cpu' || today ? 'CPU' : setup.mode === 'training' ? 'SPARRING' : together ? 'TU RIVAL' : 'P2'
     return <section className="clash clash-menu" aria-label="TEKNO K.O.">
       <header className="clash-menu-head">
-        <button type="button" className="clash-back" onClick={onBack}>← Juegos</button>
-        <p className="clash-kicker">LUCHA · 12 DEL ESTUDIO</p>
-        <h1>TEKNO <span>K.O.</span></h1>
-        <p className="clash-sub">Lucha 1 contra 1 del estudio. Los 12 del estudio, todos listos para pelear.</p>
+        <button type="button" className="clash-back" onClick={toLobby}>← Volver</button>
+        <h1>{together ? 'CON AMIGO' : MODE_LABEL[setup.mode]}</h1>
       </header>
       <div className="clash-menu-grid">
         {local && <fieldset className="clash-field"><legend>LOS DOS EN ESTE MÓVIL</legend><button type="button" onClick={() => update({ mode: 'online' })}>← VOLVER</button></fieldset>}
-        {!together && !local && <fieldset className="clash-field"><legend>MODO</legend>
-          {(['arcade', 'daily', 'cpu', 'training'] as Mode[]).map(m => <button key={m} type="button" aria-pressed={setup.mode === m} onClick={() => update({ mode: m })}>{MODE_LABEL[m]}</button>)}
-        </fieldset>}
-        {together && <ClashOnline room={room} view={online} fighter={me} stage={setup.stage} invited={invitedRoom} onView={onRoom} onReady={prepare} onLocal={() => update({ mode: 'versus' })} onBack={() => update({ mode: 'arcade' })} />}
+        {together && <ClashOnline room={room} view={online} fighter={me} stage={setup.stage} invited={invitedRoom} onView={onRoom} onReady={prepare} onLocal={() => update({ mode: 'versus' })} onBack={toLobby} />}
         {pickers && <fieldset className="clash-field clash-select"><legend>{today ? 'EL COMBATE DE HOY' : 'SELECCIONA LUCHADOR'}</legend>
           <div className="clash-select-vs" aria-hidden="true">
             {setup.look === '3d' && !unknown && <ClashPodium fighters={pair} pose="guard" reduced={reduced}>{null}</ClashPodium>}
@@ -412,27 +447,10 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
           {(['arrows', 'joystick'] as ClashControlKind[]).map(k => <button key={k} type="button" aria-pressed={setup.controls[player] === k} onClick={() => pickControl(player, k)}>{k === 'arrows' ? 'FLECHAS' : 'JOYSTICK'}</button>)}
         </fieldset>)}
       </div>
-      <details className="clash-help"><summary>CÓMO SE JUEGA</summary>
-        <ul>
-          <li><b>Mover</b> izquierda/derecha · <b>arriba</b> salta · <b>abajo</b> agacha.</li>
-          <li><b>Bloquear:</b> mantén hacia atrás. Los barridos se bloquean agachado; los ataques en salto, de pie. Los agarres no se bloquean.</li>
-          <li><b>GOLPE</b> rápido · adelante+GOLPE fuerte (o agarre si estás pegado) · abajo+GOLPE barrido.</li>
-          <li><b>ESPECIAL</b> · adelante+ESPECIAL segundo especial · abajo+ESPECIAL antiaéreo invulnerable.</li>
-          <li><b>¡CORTE!</b> Pulsa atrás justo antes de recibir el golpe: el rival se queda abierto y puedes castigar.</li>
-          <li><b>Combo:</b> si aciertas GOLPE, sigue con adelante+GOLPE, después ESPECIAL y remata con DROP.</li>
-          <li><b>Repetir no vale:</b> el mismo golpe seguido sale más lento y pega menos. Bloquear siempre rompe tu guardia (barra azul).</li>
-          <li><b>Dos toques</b> adelante o atrás para correr o esquivar. Si te agarran, pulsa GOLPE a la vez para soltarte.</li>
-          <li><b>AL BEAT:</b> golpear al ritmo del metrónomo (120 BPM) llena más HYPE; no hace más daño.</li>
-          <li><b>DROP:</b> con la barra de HYPE llena, el súper de tu personaje.</li>
-          <li>Teclado: P1 WASD + F/G/H · P2 flechas + K/L/Ñ · Esc pausa.</li>
-        </ul>
-      </details>
       <div className="clash-menu-actions">
         {!together && <button type="button" className="clash-go" onClick={start}>JUGAR AHORA{climbing && climb.step > 0 ? ` COMBATE ${climb.step + 1}` : ''} ↗</button>}
-        {!together && !local && <button type="button" className="clash-friend" onClick={() => { update({ mode: 'online' }); window.scrollTo({ top: 0 }) }}>CON UN AMIGO</button>}
         <button type="button" className="clash-mute" aria-pressed={setup.muted} onClick={() => update({ muted: !setup.muted })}>{setup.muted ? 'SONIDO: NO' : 'SONIDO: SÍ'}</button>
       </div>
-      <p className="clash-note">Sin cuentas y sin DANZPOINTS. CON UN AMIGO junta dos móviles con un enlace. Tekno a 120 BPM sintetizado en el móvil.</p>
     </section>
   }
 
