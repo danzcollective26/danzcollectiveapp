@@ -344,3 +344,64 @@
 
 .clash-perk{margin:4px 0;padding:8px 12px;border-left:4px solid var(--c,#ffd23f);background:#ffffff0f;font-size:15px;line-height:1.35;text-align:left}
 .clash-perk b{color:#ffd23f;letter-spacing:.04em}
+
+/* Replays and sharing. */
+.clash-film{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:3;margin:0;padding:5px 12px;border-radius:6px;background:#0b0b0fcc;color:#ffd23f;font-weight:900;font-size:13px;letter-spacing:.14em}
+.clash-film::before{content:'';display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;background:#ff2f6d}
+.clash-visit{display:grid;align-content:center;justify-items:center;gap:16px;min-height:100dvh;padding:20px;text-align:center}
+.clash-visit h1{margin:0;font:400 clamp(44px,12vw,84px)/1 'Clash Anton',Impact,sans-serif;text-shadow:4px 4px 0 #ff2f6d}
+.clash-visit h1 span{color:#4ad4ff}
+.clash-visit p{margin:0;max-width:34ch;font-size:18px;line-height:1.4}
+.clash-visit button{flex:none;width:min(360px,86vw)}
+.clash-visit-pair{position:relative;display:flex;gap:44px}
+.clash-visit-pair figure{margin:0;width:120px}
+.clash-visit-pair img{width:120px;height:120px;border:4px solid var(--c);border-radius:14px;background:var(--c)}
+.clash-visit-pair figure:nth-child(2) img{scale:-1 1}
+.clash-visit-pair figcaption{margin-top:6px;font:400 22px/1.1 'Clash Anton',Impact,sans-serif;white-space:nowrap;display:grid;justify-items:center}
+.clash-visit-pair b{position:absolute;left:50%;top:42px;translate:-50% 0;font:400 34px/1 'Clash Anton',Impact,sans-serif;color:#ffd23f}
+.clash-ending .clash-ending-go{display:flex;gap:12px;width:100%;margin-top:14px}
+.clash-ending .clash-ending-go button{flex:1 1 0;width:auto;min-width:0;min-height:52px!important;margin:0;padding:0 8px}
+@media (orientation:landscape) and (max-height:500px){.clash-visit{gap:9px;padding:10px}.clash-visit h1{font-size:44px}.clash-visit-pair img{width:84px;height:84px}.clash-visit-pair b{top:26px}}
+
+/* Club night: read from across the room. */
+.clash-night h1,.clash-night h2,.clash-night strong,.clash-night-call,.clash-night-clock,.clash-night-qr figcaption{font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-weight:400}
+.clash-night[data-phase=show] .clash-hud,.clash-night[data-phase=pick] .clash-hud{display:none}
+.clash-night-show{position:absolute;inset:0;z-index:3;display:grid;grid-template-rows:auto 1fr auto auto;gap:1vh;justify-items:center;padding:4vh 4vw 5vh;text-align:center;pointer-events:none;background:linear-gradient(#0b0b0fb3,transparent 42%,transparent 58%,#0b0b0fd9)}
+.clash-night-show h1{margin:0;font-size:min(17vh,13vw);line-height:1;text-shadow:.05em .05em 0 #ff2f6d}
+.clash-night-show h1 span{color:#4ad4ff}
+.clash-night-show p{margin:0;font-size:min(4vh,3.4vw);font-weight:800;text-shadow:0 2px 6px #000}
+.clash-night-show .clash-night-call{align-self:end;font-size:min(10vh,8vw);color:#ffd23f;animation:clash-night-call 1s steps(2,jump-none) infinite}
+.clash-night-show .clash-night-best{color:#7dffda}
+@keyframes clash-night-call{to{opacity:.25}}
+.clash-night-qr{position:absolute;right:3vw;bottom:5vh;z-index:4;margin:0;text-align:center}
+.clash-night-qr img{width:min(24vh,17vw);height:auto;border-radius:1vh;display:block}
+.clash-night-qr figcaption{margin-top:.6vh;font-size:min(3vh,2.2vw)}
+.clash-night-pads{position:absolute;left:3vw;bottom:5vh;z-index:4;max-width:24vw;margin:0;padding:10px 14px;border-radius:10px;background:#0b0b0fd9;font-size:min(2.6vh,2vw);font-weight:700}
+.clash-night-pick{position:absolute;inset:0;z-index:5;display:grid;grid-template:minmax(0,1fr) auto/1fr 1fr;gap:1vh 0;background:#0b0b0fe6}
+.clash-night-seat{position:relative;display:grid;align-content:end;overflow:hidden;padding:3vh 3vw;background:linear-gradient(0deg,#0b0b0f,color-mix(in srgb,var(--c) 45%,#0b0b0f))}
+.clash-night-seat-1{justify-items:end;text-align:right}
+.clash-night-seat img{position:absolute;top:2vh;left:50%;height:105%;width:auto;translate:-20% 0}
+.clash-night-seat-1 img{translate:-80% 0;scale:-1 1}
+.clash-night-seat>*{position:relative}
+.clash-night-seat h2{margin:0;font-size:min(11vh,7vw);line-height:1;text-shadow:.05em .05em 0 #0b0b0f}
+.clash-night-seat p{margin:.6vh 0;font-size:min(3.2vh,2.4vw);font-weight:900;color:#ffd23f;text-shadow:0 2px 4px #000}
+.clash-night-seat strong{justify-self:inherit;padding:.8vh 1.4vw;background:#0b0b0f;font-size:min(4vh,3vw);width:max-content}
+.clash-night-seat[data-ready] strong{background:#c8ff3f;color:#0b0b0f}
+.clash-night-seat .clash-night-join{place-self:center;margin:auto;background:none;font-size:min(8vh,5vw);text-align:center;animation:clash-night-call 1s steps(2,jump-none) infinite}
+.clash-night-pick ul{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,min(13vh,14vw));justify-content:center;gap:1vh;margin:0;padding:0 0 3vh;list-style:none}
+.clash-night-pick li{position:relative;border:.6vh solid #ffffff22;border-radius:1vh;background:#241b33}
+.clash-night-pick li img{display:block;width:100%;height:auto;border-radius:.5vh}
+.clash-night-pick li[data-p1]{border-color:#ff2f6d}
+.clash-night-pick li[data-p2]{border-color:#4ad4ff}
+.clash-night-pick li[data-p1][data-p2]{border-color:#ff2f6d #4ad4ff #4ad4ff #ff2f6d}
+.clash-night-pick li[data-p1]::before,.clash-night-pick li[data-p2]::after{position:absolute;top:-1vh;padding:.2vh .7vh;border-radius:.5vh;color:#0b0b0f;font-weight:900;font-size:2.2vh}
+.clash-night-pick li[data-p1]::before{content:'P1';left:-.6vh;background:#ff2f6d}
+.clash-night-pick li[data-p2]::after{content:'P2';right:-.6vh;background:#4ad4ff}
+.clash-night-clock{position:absolute;left:50%;top:3vh;z-index:2;translate:-50% 0;font-size:min(12vh,8vw);line-height:1;color:#ffd23f;text-shadow:.05em .05em 0 #0b0b0f}
+.clash-night-result{position:absolute;inset:auto 0 0;z-index:4;padding:6vh 4vw 6vh;text-align:center;background:linear-gradient(transparent,#0b0b0fe6 45%)}
+.clash-night-result h2{margin:0;font-size:min(14vh,9vw);line-height:1.05;text-shadow:.05em .05em 0 #ff2f6d}
+.clash-night-result p{margin:1vh 0;font-size:min(4vh,3vw);font-weight:700}
+.clash-night-result strong{font-size:min(6vh,4vw);color:#c8ff3f}
+@media (prefers-reduced-motion:reduce){.clash-night-call,.clash-night-join{animation:none!important}}
+.clash-night-out{position:absolute!important;left:3vw;top:4vh;z-index:6;min-height:44px;padding:0 16px;opacity:.75}
+@media (orientation:landscape) and (max-height:500px){.clash-ending .clash-ending-text h2{font-size:38px}}

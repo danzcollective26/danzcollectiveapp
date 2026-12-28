@@ -414,6 +414,19 @@ Sin publicar.
 - **Medido**: CPU contra CPU, del 41 al 57 % de victorias por luchador; repetir un solo botón gana como mucho un 14 % contra DIFÍCIL (solo agarrar).
 - **Límite**: sin probar en un teléfono físico.
 
+### Bloque 4 tras la revisión de expertos, 28/12 (que se enseñe)
+
+Sin publicar.
+
+- **Repetición del K.O. por enlace** (`replay.ts`): viaja la última ronda escrita como botones, unos 500 a 1.100 caracteres, sin servidor ni vídeo. Quien la abre ve el final y pelea contra el ganador. Un enlace de otra versión del juego lo dice y no se abre.
+- **COMPARTIR** (`card.ts`, `useClashShare.ts`): tras ganar, entre amigos y en el final del ARCADE sale una imagen de 1080×1920 con el campeón en 3D y el enlace. En el ordenador guarda la imagen y copia el enlace.
+- **VER EL K.O.** al acabar cualquier pelea que no sea online.
+- **PANTALLA GRANDE** (`night.ts`, `ClashNight.tsx`, `&pantalla=grande` o CON UN AMIGO): dos mandos, rondas de 45 segundos, el que gana se queda con su racha. Sin nadie, dos CPU pelean en silencio con un QR al juego.
+- **Mandos físicos** (`pads.ts`) también en los modos normales; los menús siguen siendo táctiles o de ratón.
+- **Voces**: guion para grabar en `docs/TEKNO_KO_VOCES.md`. Faltan los audios y el permiso de cada persona; el juego aún no los reproduce.
+- **Fuera**: vídeo MP4 (Mediabunny) y PostHog. El enlace ya enseña la pelea; las estadísticas exigen revisar antes la privacidad.
+- **Límite**: sin probar en un teléfono, una tele ni un mando físicos.
+
 ## ¿Y LAS LLAVES? (nombre interno BUTANO) — plataformas de escaleras y saltos, 24/12
 
 Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de protagonista, personaje nuevo dibujado a partir de las fotos del propietario. Desde el 25/12 el arte es de píxel propio, estilo recreativa de los 80. Código en `src/arcade/butano/`, abierta desde la biblioteca, `/test` y `?seccion=arcade&juego=witzmi`. El 25/12 el propietario elige el nombre «¿Y LAS LLAVES?»; también aprueba la portada nueva (`portada-y-las-llaves-v1.webp`). Detalle, pruebas y pendientes en el registro (BU01).

@@ -13,7 +13,7 @@ type FighterId = FighterDef['id']
 /** Add one when engine.ts changes how a fight plays out. */
 const RULES = 4
 /** Both phones must compute the same fight: a change in any blow is noticed by itself. */
-const VERSION = hash(`${RULES}${JSON.stringify(FIGHTERS)}`), BEAT = 800
+export const VERSION = hash(`${RULES}${JSON.stringify(FIGHTERS)}`), BEAT = 800
 /** Silence that shows the waiting sign, and silence that ends the fight. */
 export const QUIET = 1500, GONE = 12000
 /** Out of the fight there is no hurry: one hello every few beats leaves more room for those who are fighting. */

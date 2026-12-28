@@ -60,6 +60,8 @@ export class Rollback {
   private send: (p: InputPacket) => void
   constructor(state: ClashState, me: PlayerId, send: (p: InputPacket) => void) { this.state = state; this.me = me; this.send = send }
 
+  /** Buttons of P1 and P2 in every frame played, for the replay. */
+  get said(): [number[], number[]] { const mine = this.mine.slice(0, this.n), theirs = this.theirs.slice(0, this.n); return this.me === 0 ? [mine, theirs] : [theirs, mine] }
   /** Last frame known of the rival. */
   get known() { return this.theirs.length - 1 }
 

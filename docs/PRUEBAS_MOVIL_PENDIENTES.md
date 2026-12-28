@@ -172,6 +172,13 @@ Bloque 3 (28/12, vista previa del PR):
 - [ ] El segundo salto de LUISMÍSIL y la carrera de ALPIXEL salen con el dedo.
 - [ ] OPERACIÓN BAFLE se ve igual que antes.
 
+Bloque 4 (28/12, vista previa del PR):
+
+- [ ] COMPARTIR tras ganar abre el menú del teléfono con la imagen y el enlace, y llega bien a WhatsApp e Instagram.
+- [ ] El enlace recibido en otro móvil enseña el K.O. y TE TOCA CONTRA… empieza la pelea.
+- [ ] PANTALLA GRANDE en un ordenador o una tele con dos mandos: entrar, elegir, pelear y que el ganador se quede.
+- [ ] La pantalla no se apaga en una hora de PANTALLA GRANDE y el equipo no se calienta.
+
 ## Build de integración 07–10/12 — DANZ PINBALL (mesa 1) y TEKNO K.O.
 
 **Enlace:** https://danzcollectiveapp-git-integration-64ce07-danzcollectiveapp-5608.vercel.app/test

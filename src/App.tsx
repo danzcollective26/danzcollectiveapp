@@ -299,7 +299,7 @@ export default function App() {
     if (page === 'arcade' && destination !== 'arcade') dispatch({ type: 'pause' })
     const url = new URL(window.location.href)
     url.searchParams.delete('panel')
-    url.searchParams.delete('juego'); url.searchParams.delete('reto'); url.searchParams.delete('sala')
+    url.searchParams.delete('juego'); url.searchParams.delete('reto'); url.searchParams.delete('sala'); url.searchParams.delete('ver'); url.searchParams.delete('pantalla')
     if (destination !== 'danzflor') url.searchParams.delete('producto')
     if (destination !== 'admin' && destination !== 'fotos') url.searchParams.delete('album')
     if (destination !== 'danzers') url.searchParams.delete('noche')

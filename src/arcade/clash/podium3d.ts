@@ -12,12 +12,12 @@ import type { ClashStageName } from './scenery'
 import { hex } from './show'
 import { buildVenue, type Venue } from './venue3d'
 
-export interface PodiumOptions { fighters: FighterId[]; pose: 'guard' | 'win'; place?: ClashStageName; reduced: boolean }
+export interface PodiumOptions { fighters: FighterId[]; pose: 'guard' | 'win'; place?: ClashStageName; reduced: boolean; /** One picture of this many pixels, off the page, instead of a moving one that fills its parent. */ size?: [number, number] }
 /** Null when the browser cannot do WebGL. */
-export function createPodium(parent: HTMLElement, { fighters, pose, place, reduced }: PodiumOptions): { destroy(): void } | null {
+export function createPodium(parent: HTMLElement, { fighters, pose, place, reduced, size }: PodiumOptions): { destroy(): void; /** Paint and hand over the canvas: read it at once. */ picture(): HTMLCanvasElement } | null {
   let renderer: THREE.WebGLRenderer
   try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !place }) } catch { return null }
-  const software = softwareGl(renderer), still = software || reduced, el = renderer.domElement
+  const software = softwareGl(renderer), still = software || reduced || Boolean(size), el = renderer.domElement
   Object.assign(el.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' }); el.dataset.podium = pose; parent.append(el)
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, 60, 3200), venue: Venue | null = place ? buildVenue(place) : null
   const light: FigureLight = { left: venue?.mood.left ?? 0xff4f8b, right: venue?.mood.right ?? 0x4ab8ff, steps: toonSteps() }
@@ -45,11 +45,11 @@ export function createPodium(parent: HTMLElement, { fighters, pose, place, reduc
     renderer.render(scene, camera)
   }
   const fit = () => {
-    const w = Math.max(1, parent.clientWidth), h = Math.max(1, parent.clientHeight), wide = w / h
-    renderer.setPixelRatio(software ? 1 : Math.min(1.5, window.devicePixelRatio || 1)); renderer.setSize(w, h, false); camera.aspect = wide
+    const [w, h] = size ?? [Math.max(1, parent.clientWidth), Math.max(1, parent.clientHeight)], wide = w / h
+    renderer.setPixelRatio(software || size ? 1 : Math.min(1.5, window.devicePixelRatio || 1)); renderer.setSize(w, h, false); camera.aspect = wide
     // Menu: the pair fills the height, one in each half. Ending: the champion leaves room for the text.
-    const tall = venue ? (wide > 1 ? 470 : 640) : Math.max(330, 420 / wide), far = tall / 2 / Math.tan(camera.fov * Math.PI / 360)
-    camera.userData.far = far; camera.userData.high = wide > 1 ? 172 : 62; camera.userData.aim = venue && wide > 1 ? tall * wide * 0.2 : 0
+    const tall = size ? 700 : venue ? (wide > 1 ? 470 : 640) : Math.max(330, 420 / wide), far = tall / 2 / Math.tan(camera.fov * Math.PI / 360)
+    camera.userData.far = far; camera.userData.high = size ? 136 : wide > 1 ? 172 : 62; camera.userData.aim = venue && wide > 1 ? tall * wide * 0.2 : 0
     camera.position.set(0, venue ? 190 : tall / 2 - 14, far); camera.lookAt(0, venue ? 172 : tall / 2 - 14, 0)
     actors.forEach((a, i) => { a.x = actors.length > 1 ? (i ? 1 : -1) * Math.min(170, tall * wide / 4) : 0 })
     camera.updateProjectionMatrix(); draw(0)
@@ -68,6 +68,7 @@ export function createPodium(parent: HTMLElement, { fighters, pose, place, reduc
   const sight = new IntersectionObserver(list => { seen = list[list.length - 1].isIntersecting }); sight.observe(parent)
   if (!still) { last = performance.now(); running = requestAnimationFrame(loop) }
   return {
+    picture() { draw(0); return el },
     destroy() {
       disposed = true; cancelAnimationFrame(running); observer.disconnect(); sight.disconnect(); for (const a of actors) a.figure.dispose(); venue?.dispose(); light.steps.dispose()
       if (flakes) { flakes.geometry.dispose(); (flakes.material as THREE.Material).dispose(); flakes.dispose() }

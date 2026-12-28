@@ -15,7 +15,7 @@ const STOPPED: Partial<Record<RoomView['status'], string>> = {
 }
 
 /** With a friend: one tap opens a room and sends the link; whoever opens the link is already inside. */
-export function ClashOnline({ room, view, fighter, stage, invited, onView, onReady, onLocal, onBack }: { room: RefObject<ClashRoom | null>; view: RoomView | null; fighter: FighterDef['id']; stage: ClashStageName; invited: () => string; onView: (view: RoomView | null) => void; onReady: () => void; onLocal: () => void; onBack: () => void }) {
+export function ClashOnline({ room, view, fighter, stage, invited, onView, onReady, onLocal, onNight, onBack }: { room: RefObject<ClashRoom | null>; view: RoomView | null; fighter: FighterDef['id']; stage: ClashStageName; invited: () => string; onView: (view: RoomView | null) => void; onReady: () => void; onLocal: () => void; onNight: () => void; onBack: () => void }) {
   const [code, setCode] = useState(''), [note, setNote] = useState(''), [busy, setBusy] = useState(false)
   const enter = async (with_: string, host: boolean, patience?: number) => {
     setNote(''); setBusy(true)
@@ -51,7 +51,9 @@ export function ClashOnline({ room, view, fighter, stage, invited, onView, onRea
         </form>
       </details>
       <button type="button" onClick={onLocal}>LOS DOS EN ESTE MÓVIL</button>
+      <button type="button" onClick={onNight}>PANTALLA GRANDE</button>
       <button type="button" onClick={onBack}>JUGAR SOLO</button>
+      <small>PANTALLA GRANDE es para un ordenador o una tele con dos mandos: el que gana se queda.</small>
     </> : <>
       {view.status === 'connecting' ? <p role="status">Conectando…</p>
         : view.status === 'waiting' ? view.me === 0
