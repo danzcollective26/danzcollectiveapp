@@ -20,6 +20,9 @@ test('Kart opens from the library, drives, pauses and returns',async({page})=>{
   const paused=await game.getAttribute('data-elapsed');await page.waitForTimeout(150)
   await expect(game).toHaveAttribute('data-elapsed',paused!)
   await game.getByRole('button',{name:'Salir de DANZPORTER',exact:true}).click()
+  // A race in progress asks before it is thrown away.
+  const confirm=page.getByRole('alertdialog',{name:'¿SALIR DE LA CARRERA?'})
+  await expect(confirm).toBeVisible();await confirm.getByRole('button',{name:'SALIR',exact:true}).click()
   await expect(page.getByRole('region',{name:'Biblioteca ARCADANZ',exact:true})).toBeVisible()
   await expect(page.locator('.arcade-choice-kart')).toBeVisible()
 })

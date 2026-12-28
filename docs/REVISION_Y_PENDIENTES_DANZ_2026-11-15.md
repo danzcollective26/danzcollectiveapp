@@ -2081,3 +2081,13 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Pruebas:** `tests/debris.test.ts`, `npm test`, build y Playwright de los dos juegos en ordenador, tableta y móvil simulados.
 - **Sin probar:** móvil real, fluidez, y gasto de memoria (Jolt reserva 134 MB de memoria virtual).
 - **Revertir:** deshacer el PR; no toca datos.
+
+## DANZPORTER v13 · revisión de 12 expertos (28/12/2026) — PR nueva, sin mergear
+Informe: Claude Doc «DANZPORTER: herramientas y panel de 12 expertos». El usuario eligió «Todo» (bloques A–E); el bloque F (online y social) necesita migración y aprobación aparte.
+- **A:** RALLY ISOMÉTRICA gira el joystick con la cámara (arriba = alejarse de la cámara); Escape pausa en vez de salir; salir a mitad de carrera pide confirmación; REINICIAR CARRERA en la pausa; AUTO ya no pasa a 2D a mitad de carrera (primero quita sombras, luego baja resolución, y el 2D espera a la siguiente salida); audio con limitador, motor más bajo, fanfarria solo al ganar; sombras horneadas; textos (CLAXON, NO HAS TERMINADO).
+- **B:** turbo de derrape con empuje inmediato por nivel; niveles de derrape más rápidos con sonido y vibración propios; choques con rebote; cámara isométrica que se abre con la velocidad y tiembla al chocar (sin movimiento reducido); dorsal en el casco y placa trasera.
+- **C:** rivales normalizados al kart de serie (gana el estilo, no las piezas); CREW RACE a .92 (entre COPA PLATA y ORO, calibrado con simulación: sin derrapar se ganan 2 de 7 circuitos, derrapando 6); copas .92/1.00/1.06/1.12/1.17; objetos y vinilos también en las copas; la copa siguiente se abre desde el 2.º puesto; repetir copa ganada paga la mitad; SIGUIENTE OBJETIVO tras la contrarreloj; racha de días del RETO DEL DÍA.
+- **D:** vueltas por circuito en carrera (Speedway 5, Dock y Terraza 4, resto 3; la contrarreloj sigue a 3 para no romper récords, fantasmas ni medallas); bordillos rojos y blancos en el vértice de cada curva cerrada y carteles de frenada 100/50.
+- **E:** mando por Gamepad API (P1: stick o cruceta, A/RT gas, B/LT freno, RB/X derrape, Y objeto, LB boxes, START pausa); teclas por posición física (AZERTY); MOVIMIENTO SUAVE y TEXTO GRANDE en ajustes; RIVALES RELAJADA/NORMAL/PICANTE en CREW RACE; estelas y chispas sin parpadeo; letra mínima de 10 px.
+- Pendiente de esta revisión: tienda de cosméticos con fichas, tablero de medallas y logros, 3 estrellas por copa, formas distintas por nivel de derrape, reequilibrio del taller, bloque F.
+- Verificado: tsc, `npm test` (863), `npm run build`, Playwright de kart, cámara y menús, capturas de bordillos y dorsal. Sin probar: móvil físico, FPS reales y un mando físico.
