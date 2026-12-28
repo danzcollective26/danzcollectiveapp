@@ -32,6 +32,7 @@ test('Arena is reachable from /test and the library, with its own local duel', a
 })
 
 test('keyboard movement, live timer, self-elimination and next round work end to end', async ({ page }) => {
+  test.slow() // 3D on software graphics: this one needs about 30 s on the shared runner.
   // Classic rules: without revenge from the stands, falling to your own disc ends the round at once.
   await page.addInitScript(() => localStorage.setItem('danz-collecta-prefs-v1', JSON.stringify({ rules: { stage: 'club', wins: 3, roundMs: 60000, suddenDeath: false, revenge: false, powerups: 'classic' }, botLevel: 'normal' })))
   await start(page)
