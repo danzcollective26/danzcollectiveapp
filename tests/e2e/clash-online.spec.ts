@@ -1,0 +1,44 @@
+import { expect, test, type Browser } from '@playwright/test'
+import { RealtimeHub } from './helpers/realtimeHub'
+import { mockSupabase } from './helpers/supabase'
+
+const phone = async (browser: Browser, hub: RealtimeHub, url: string) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' })
+  await hub.attach(context)
+  const page = await context.newPage(); await mockSupabase(page)
+  // The flat look: this browser has no graphics card for two 3D stages.
+  await page.addInitScript(() => localStorage.setItem('danz-clash-setup-v1', JSON.stringify({ mode: 'online', look: 'retro', muted: true })))
+  await page.goto(url); return page
+}
+
+test('two phones meet with a code, fight the same fight and say goodbye', async ({ browser }, info) => {
+  test.setTimeout(80_000)
+  const hub = new RealtimeHub(), a = await phone(browser, hub, '/?seccion=arcade&juego=tekno-ko')
+  await a.getByRole('button', { name: 'CREAR SALA' }).click()
+  await expect(a.getByText('Esperando a tu rival')).toBeVisible()
+  const code = (await a.locator('.clash-code b').textContent())!
+  await a.locator('.clash-online').scrollIntoViewIfNeeded(); await a.screenshot({ path: info.outputPath('room.png') })
+  // The invitation link goes straight into the room.
+  const b = await phone(browser, hub, `/?seccion=arcade&juego=tekno-ko&sala=${code}`)
+  await expect(b.getByText('Tu rival ha llegado')).toBeVisible(); await expect(b).not.toHaveURL(/sala=/)
+  await b.getByRole('button', { name: /^M\$M/ }).first().click()
+  await expect(a.locator('.clash-select-side-1 figcaption')).toContainText('M$M')
+  await b.getByRole('button', { name: 'LISTO', exact: true }).click(); await expect(a.getByText('Tu rival está listo.')).toBeVisible()
+  await a.screenshot({ path: info.outputPath('ready.png') })
+  await a.getByRole('button', { name: 'LISTO', exact: true }).click()
+  for (const p of [a, b]) await expect(p.locator('.clash-fight canvas')).toBeVisible({ timeout: 30_000 })
+  await expect(a.locator('.clash-side-0 .clash-name')).toContainText('TÚ'); await expect(b.locator('.clash-side-1 .clash-name')).toContainText('TÚ')
+  const life = (p: typeof a, i: number) => p.locator(`[data-hp="${i}"]`).evaluate(el => Number((el as HTMLElement).style.getPropertyValue('--v') || 1))
+  // Player A walks in and hits until the rival has lost life on both phones.
+  await a.keyboard.down('KeyD')
+  await expect.poll(async () => { await a.keyboard.press('KeyF', { delay: 60 }); return Math.max(await life(a, 1), await life(b, 1)) }, { timeout: 40_000, intervals: [80] }).toBeLessThan(1)
+  await a.keyboard.up('KeyD'); await expect.poll(async () => await life(a, 1) - await life(b, 1), { timeout: 10_000 }).toBe(0)
+  await a.screenshot({ path: info.outputPath('fight.png') })
+  // Leaving asks first and the fight goes on; the other one is told.
+  await b.getByRole('button', { name: 'Pausa' }).click(); await expect(b.getByText('Contra un amigo no hay pausa.')).toBeVisible()
+  await b.getByRole('button', { name: 'ABANDONAR' }).click()
+  await expect(a.getByRole('dialog', { name: 'Combate cortado' })).toContainText('TU RIVAL SE HA IDO')
+  await a.screenshot({ path: info.outputPath('left.png') })
+  await a.getByRole('button', { name: 'SALIR AL MENÚ' }).click(); await expect(a.getByRole('button', { name: 'CREAR SALA' })).toBeVisible()
+  await a.context().close(); await b.context().close()
+})
