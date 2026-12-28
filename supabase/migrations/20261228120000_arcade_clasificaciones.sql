@@ -1,4 +1,4 @@
--- Propuesta del 28/12/2026: PENDIENTE de aplicar en «danzcollectiveapp Project».
+-- Aplicada el 28/12/2026 en «danzcollectiveapp Project» desde el editor SQL (no figura en schema_migrations: no repetirla).
 -- Clasificaciones de ARCADANZ: una tabla por juego, de la semana y de siempre (o solo de hoy en los retos).
 --
 -- Privacidad:
