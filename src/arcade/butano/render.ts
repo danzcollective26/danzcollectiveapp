@@ -252,7 +252,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
   }
 
   function draw(g: Game, now: number, dt: number, ghost: { x: number; y: number; flip: boolean } | null = null) {
-    const t = now / 1000, level = g.level, blackout = level.dark && keysLeft(g) > 0; frozen = dt === 0
+    const t = now / 1000, level = g.level, blackout = level.night || (level.dark && keysLeft(g) > 0); frozen = dt === 0
     if (!set || setFor !== level.id) { set = document.createElement('canvas'); set.width = PW; set.height = PH; paint(set.getContext('2d')!, level); setFor = level.id }
     ctx.drawImage(set, 0, 0)
     if (level.look === 'azotea' && !reduced) for (const s of stars) if (Math.sin(t * 2 + s.p) > 0.4) rect(s.x, s.y, 1, 1, C.w)

@@ -140,7 +140,7 @@ function loadLevel(g: Game, stage: number) {
 export function createGame(seed = 1, stage = 0, loop = 0, route: Level[] = ROUTE): Game {
   const g: Game = {
     route, stage, level: route[stage], loop, rand: seed >>> 0, time: 0, phase: 'intro', phaseAt: 0, levelTime: 0,
-    score: 0, hearts: TUNING.hearts, sleep: 1, hits: 0, hitBy: '', paid: [], horns: 0, combo: 0, comboAt: -99,
+    score: 0, hearts: route[stage].lives ?? TUNING.hearts, sleep: 1, hits: 0, hitBy: '', paid: [], horns: 0, combo: 0, comboAt: -99,
     player: freshPlayer(route[stage]), hazards: [], pots: [], bouncers: [], planks: [], photoAt: -9, doorAt: -9, items: [], fountain: true,
     nextId: 1, beat: 0, beatClock: 0, wait: 3, windup: false, pose: 0, bossX: 0, throws: 0, stars: [], cleared: 0, events: [],
   }
@@ -489,7 +489,7 @@ export function step(g: Game, input: Input, dt = STEP): Game {
       g.cleared++
       const next = g.stage + 1
       if (next >= g.route.length) { g.loop++; loadLevel(g, 0) } else loadLevel(g, next)
-      g.hearts = Math.min(TUNING.hearts, g.hearts + 1)
+      g.hearts = Math.min(g.level.lives ?? TUNING.hearts, g.hearts + 1)
       g.events.push({ type: 'level', level: g.level, loop: g.loop })
     }
     return g
@@ -525,11 +525,9 @@ export function cleanRecords(raw: unknown): Records {
   return { best: n(r.best), loop: n(r.loop), stars: [0, 1, 2].map(i => Math.min(3, n(Array.isArray(r.stars) ? r.stars[i] : 0))), daily: day ? { day, best: n(r.daily?.best) } : null }
 }
 export function recordRun(r: Records, g: Game, day: number | null): Records {
-  return {
-    best: day === null ? Math.max(r.best, g.score) : r.best, loop: Math.max(r.loop, g.loop),
-    stars: r.stars.map((s, i) => Math.max(s, g.stars[i] ?? 0)),
-    daily: day === null ? r.daily : { day, best: Math.max(g.score, r.daily?.day === day ? r.daily.best : 0) },
-  }
+  // The day's challenge has its own maps: its stars and laps are not those of the three classic screens.
+  if (day !== null) return { ...r, daily: { day, best: Math.max(g.score, r.daily?.day === day ? r.daily.best : 0) } }
+  return { ...r, best: Math.max(r.best, g.score), loop: Math.max(r.loop, g.loop), stars: r.stars.map((s, i) => Math.max(s, g.stars[i] ?? 0)) }
 }
 /** Career, also kept in this browser: best stars and score of each level. */
 export type Career = { stars: number[]; best: number[]; /** Best time of each level in seconds; 0 is none yet. */ time: number[] }

@@ -3,6 +3,9 @@ import { test } from 'node:test'
 import { NO_INPUT, STEP, TUNING, beamAt, bouncerY, careerOpen, cleanRecords, createGame, daySeed, difficulty, emptyRecords, heat, keysLeft, moverAt, multiplier, recordCareer, recordRun, step, surface, takeEvents, type Game, type GameEvent, type Hazard, type Input } from '../src/arcade/butano/engine.ts'
 import { AZOTEA, FACHADA, PATIO, ROUTE, W } from '../src/arcade/butano/levels.ts'
 import { CAREER, FRIENDS } from '../src/arcade/butano/career.ts'
+import { challengeLink, packChallenge, packPath, unpackChallenge, unpackPath } from '../src/arcade/butano/challenge.ts'
+import { HOODIES, earned } from '../src/arcade/butano/crew.ts'
+import { RULES, dailyPlan } from '../src/arcade/butano/daily.ts'
 import { createBot } from './butanoBot.ts'
 
 const run = (g: Game, seconds: number, input: Partial<Input> | ((t: number) => Partial<Input>) = {}) => {
@@ -148,7 +151,7 @@ test('records keep the best of each kind', () => {
   const g = createGame(1); g.score = 900; g.stars = [2]; const a = recordRun(emptyRecords(), g, null)
   assert.deepEqual([a.best, a.stars], [900, [2, 0, 0]])
   g.score = 400; g.stars = [1, 3]; const b = recordRun(a, g, 20261224)
-  assert.deepEqual([b.best, b.stars, b.daily], [900, [2, 3, 0], { day: 20261224, best: 400 }])
+  assert.deepEqual([b.best, b.stars, b.daily], [900, [2, 0, 0], { day: 20261224, best: 400 }], 'the day has its own maps: no stars for the classic screens')
 })
 
 test('a simple autopilot gets home on all three screens: they are fair', () => {
@@ -256,4 +259,54 @@ test('nothing rolls for ever, and waiting below pays less and less', () => {
 test('damaged records are read as empty ones', () => {
   for (const raw of [null, 7, 'x', { stars: null }, { best: null }, { stars: ['a'], daily: { day: 'x' } }]) assert.deepEqual(cleanRecords(raw), emptyRecords())
   assert.deepEqual(cleanRecords({ best: 9, loop: 1, stars: [3, 9], daily: { day: 5, best: 2 } }), { best: 9, loop: 1, stars: [3, 3, 0], daily: { day: 5, best: 2 } })
+})
+
+/** Plays a level with the autopilot, keeping the shadow the way the game does. */
+const played = (route: Game['route'], stage: number, seed: number, loop = 0) => {
+  const g = createGame(seed, stage, loop, route), bot = createBot(), path: number[] = []
+  for (let i = 0; i < 120 * 100 && g.phase !== 'clear' && g.phase !== 'over'; i++) { step(g, bot(g)); takeEvents(g); if (g.phase === 'play' && g.levelTime * 10 >= path.length / 2) path.push(Math.round(g.player.x), Math.round(g.player.y)) }
+  return { g, path }
+}
+
+test('a challenge fits in a link and comes out the same: level, deal, time and shadow', () => {
+  for (const stage of [0, 7, 11]) {
+    const { g, path } = played(CAREER, stage, 5), sent = { level: stage, round: 0 as const, seed: 5, time: g.levelTime, path }, code = packChallenge(sent, CAREER), back = unpackChallenge(code, CAREER)!
+    assert.match(code, /^[0-9A-Za-z-]+$/); assert.ok(challengeLink(code, 'https://danzcollectiveapp.vercel.app').length < 1200, `${code.length}`)
+    assert.deepEqual([back.level, back.round, back.seed], [stage, 0, 5]); assert.ok(Math.abs(back.time - g.levelTime) < 0.01)
+    assert.ok(Math.abs(back.path.length - path.length) <= 8)
+    // Doors jump across the board: skip those and the shadow stays within a few pixels.
+    const cut = (i: number) => [0, 2, 4, 6].some(d => i - d >= 2 && Math.hypot(path[i - d] - path[i - d - 2], path[i - d + 1] - path[i - d - 1]) > 80)
+    let near = 0; for (let i = 0; i < back.path.length; i += 2) if (cut(i) || Math.hypot(back.path[i] - path[i], back.path[i + 1] - path[i + 1]) < 14) near++
+    assert.ok(near / (back.path.length / 2) > 0.93, `level ${stage + 1}: ${near} of ${back.path.length / 2}`)
+  }
+  assert.deepEqual(unpackPath(packPath([])), [])
+})
+
+test('a broken or made-up link is not a challenge, and a rebuilt level drops the old shadow', () => {
+  const code = packChallenge({ level: 2, round: 1, seed: 9, time: 20, path: [10, 20, 14, 24, 18, 28] }, CAREER)
+  for (const bad of [null, '', 'x', '1-0-0-1-zz-abc-', '1-13-0-1-zz-abc-', '1-1-0-zzzzzzz-zz-abc-', code.replace(/^1/, '2'), `${code}<script>`]) assert.equal(unpackChallenge(bad, CAREER), null, String(bad))
+  const moved = CAREER.map(l => ({ ...l, start: { x: l.start.x + 1, floor: 0 } })), old = unpackChallenge(code, moved)!
+  assert.equal(old.time, 20); assert.deepEqual(old.path, [])
+})
+
+test('the challenge of the day: three maps and a rule, never the ones from yesterday', () => {
+  let last = dailyPlan(20261227); const maps = new Set<string>(), rules = new Set<string>()
+  for (let d = 0; d < 120; d++) {
+    const t = new Date(2026, 11, 28 + d), plan = dailyPlan(daySeed(t)); assert.deepEqual(plan.route.map(l => l.number), [1, 2, 3])
+    assert.notEqual(plan.rule.id, last.rule.id); plan.route.forEach((l, i) => { assert.notEqual(l.id, last.route[i].id); maps.add(l.id) }); rules.add(plan.rule.id); last = plan
+  }
+  assert.equal(maps.size, 15); assert.equal(rules.size, RULES.length)
+  const two = RULES.find(r => r.id === 'corazon')!, g = createGame(1, 0, 0, [{ ...FACHADA, ...two.bend(FACHADA) }]); assert.equal(g.hearts, 2)
+})
+
+test('every map can be finished under every rule, and the whole career in its second round', () => {
+  const seen = new Set<string>()
+  for (let d = 0; d < 150; d++) { const plan = dailyPlan(daySeed(new Date(2026, 11, 28 + d))); plan.route.forEach((l, i) => { const key = `${plan.rule.id} ${l.id}`; if (seen.has(key)) return; seen.add(key); let wins = 0; for (let s = 1; s <= 6 && wins < 2; s++) if (played(plan.route, i, s).g.phase === 'clear') wins++; assert.ok(wins >= 2, key) }) }
+  assert.ok(seen.size > 70, `${seen.size}`)
+  CAREER.forEach((l, i) => { let wins = 0; for (let s = 1; s <= 8; s++) if (played(CAREER, i, s, 1).g.phase === 'clear') wins++; assert.ok(wins >= 4, `second round, level ${l.number}: ${wins} of 8`) })
+})
+
+test('hoodies come with levels first and with stars after', () => {
+  const got = (levels: number, stars: number) => HOODIES.filter(h => earned(h, levels, stars)).length
+  assert.deepEqual([got(0, 0), got(6, 6), got(12, 12), got(12, 18), got(12, 35), got(12, 36)], [1, 3, 5, 6, 7, 8])
 })

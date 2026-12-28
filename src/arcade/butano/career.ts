@@ -46,7 +46,7 @@ export const CAREER: CareerLevel[] = [
     goal: { x: 46, floor: 7, needsKeys: false }, friend: { id: 'juanfran', side: 1 },
     signs: [{ x: 6, y: 251, text: 'ES VOLUMEN' }, { x: 132, y: 251, text: 'TALLA XXXL' }],
     lose: 'Juanfran no lo llama caída. Lo llama volumen.',
-    line: 'Eso del bolsillo no es una llave, es volumen. Pregúntale a Roncero.',
+    line: '¿Ese tintineo? Volumen, que también suena. Pregúntale a Roncero.',
   },
   { // Roncero: nothing weighs anything where he lives.
     ...rest, id: 'c3', look: 'nube', number: 3, name: 'LICENCIA PARA FLUIR', brief: 'AQUI NADA PESA: SALTA DE NUBE EN NUBE', heat: 0.9, bau: { x: 246, floor: 2 }, float: 0.4,
@@ -88,7 +88,7 @@ export const CAREER: CareerLevel[] = [
     goal: { x: 160, floor: 4, needsKeys: false }, friend: { id: 'jokano', side: 1 },
     signs: [{ x: 6, y: 156, text: 'FALTAN 14 H' }, { x: 6, y: 112, text: 'CAPA 7 DE 900' }, { x: 134, y: 246, text: 'SE COBRA' }],
     lose: 'Jokano te imprime otro. Catorce horas.',
-    line: 'Te las imprimo. Capa a capa: catorce horas. O pregúntale a Taro, que se come todo.',
+    line: 'Te las imprimo: catorce horas. ¿Eso que suena eres tú? Será la impresora. Pregunta a Taro.',
   },
   { // Taro: three licks, all of them uphill.
     ...rest, id: 'c6', look: 'estudio', number: 6, name: 'ESE SITIO ES DE TARO', brief: 'SUBE POR LAS LENGUAS. RESBALAN', heat: 2, bau: { x: 180, floor: 0 },
@@ -101,7 +101,7 @@ export const CAREER: CareerLevel[] = [
     goal: { x: 206, floor: 8, needsKeys: false }, friend: { id: 'taro', side: 1 },
     signs: [{ x: 128, y: 251, text: 'NO ES TUYO' }, { x: 130, y: 76, text: 'FREGANDO' }],
     lose: 'Taro ya está en tu sitio. Bueno, en el suyo.',
-    line: '¡Guau! (Traducción: olían a pizza. Las escupí en el club. Y el sofá es mío.)',
+    line: '¡Guau! (Traducción: algo tintinea y no es mi collar. Pregunta en el club. Y el sofá es mío.)',
   },
   /* ---------- EL CLUB ---------- */
   { // Mono: he does not bark. The doors do the biting.
@@ -139,7 +139,7 @@ export const CAREER: CareerLevel[] = [
     goal: { x: 116, floor: 7, needsKeys: true }, friend: { id: 'leon', side: -1 },
     signs: [{ x: 32, y: 70, text: 'HA SIDO MIKE' }, { x: 96, y: 70, text: 'IMPOSIBLE: SÍ' }],
     lose: 'Imposible, dice León. Y aplaude.',
-    line: '¿A oscuras, con láseres y cuatro cables? Imposible. Me encanta. Las llaves, Tomy.',
+    line: '¿A oscuras, con láseres y sonando a cascabel? Imposible. Me encanta. Las llaves, Tomy.',
   },
   { // Tomy: you climb the equaliser, on the beat.
     ...rest, id: 'c9', look: 'club', number: 9, name: 'SEIS IN THE MORNING', brief: 'SUBE POR EL ECUALIZADOR DE TOMY', heat: 2.8, bau: { x: 310, floor: 0 },
@@ -153,7 +153,7 @@ export const CAREER: CareerLevel[] = [
     goal: { x: 246, floor: 3, needsKeys: false }, friend: { id: 'tomy', side: -1 },
     signs: [{ x: 76, y: 78, text: 'SEIS IN THE MORNING' }, { x: 116, y: 206, text: 'N. 1 EN JAPÓN' }],
     lose: 'Tomy pide otra toma. La caída iba a compás.',
-    line: 'He sampleado tu caída por la escalera. Número uno en Japón. De nada. Las llaves, Bau.',
+    line: 'He sampleado ese clin, clin que haces al saltar. Número uno en Japón. Las llaves, Bau.',
   },
   /* ---------- LA AZOTEA ---------- */
   { // Bau: he built it by eye, with a whisky in the other hand. Do not stand still.
@@ -167,7 +167,7 @@ export const CAREER: CareerLevel[] = [
     goal: { x: 190, floor: 5, needsKeys: false }, friend: { id: 'bau', side: -1 },
     signs: [{ x: 96, y: 240, text: 'EN OBRAS' }, { x: 126, y: 170, text: 'A OJO' }],
     lose: 'Bau te ha visto caer. Desde seis sitios.',
-    line: '¿Que si me has visto antes? En todas partes. Whisky a palo seco y sigo. Las llaves, Cosa.',
+    line: 'Te oigo llegar desde todas partes, y eso que estoy en todas. Whisky a palo seco. Las llaves, Cosa.',
   },
   { // Cosa: one more and we go. The roof will not stay still.
     ...rest, id: 'c11', look: 'azotea', number: 11, name: 'OTRA Y NOS VAMOS', brief: 'TODO SE MUEVE. O ERES TU', heat: 3.2, bau: { x: 160, floor: 2 }, sway: { push: 46, period: 5.6 },
@@ -183,7 +183,7 @@ export const CAREER: CareerLevel[] = [
     goal: { x: 146, floor: 9, needsKeys: false }, friend: { id: 'cosa', side: 1 },
     signs: [{ x: 96, y: 212, text: 'LA ULTIMA' }, { x: 36, y: 170, text: 'LA PENULTIMA' }, { x: 118, y: 128, text: 'LA DE ANTES' }],
     lose: 'Cosa brinda por ti. Está trabajando.',
-    line: 'Estoy trabajando, ¿no ves la copa? Las tiene la paloma. Esto es cosa nuestra. ¡Corten!',
+    line: 'Estoy trabajando, ¿no ves la copa? Y deja de tintinear. Las tiene la paloma. ¡Corten!',
   },
   { // The pigeon: everybody lends you their trick, one key each.
     ...rest, id: 'c12', look: 'azotea', number: 12, name: 'LA PALOMA', brief: '4 LLAVES, 4 TRUCOS Y MUCHOS HUEVOS', heat: 3.8, bau: { x: 250, floor: 0 },
