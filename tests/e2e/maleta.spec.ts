@@ -109,13 +109,15 @@ test('CON OBSTÁCULOS starts at once, says what is inside and changes it as piec
 })
 
 test('LA BOLA opens level after level: throw, miss, get it in and go on', async ({ page }) => {
-  await page.route('**/maleta/shotLevels.ts*', async route => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace(/SHOT_LEVELS = \[/, 'SHOT_LEVELS = [{ box: { x: 5, w: 3 }, bars: [], need: 1, balls: 5 },') }) })
+  await page.route('**/maleta/shotLevels.ts*', async route => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace(/SHOT_LEVELS = /, 'SHOT_LEVELS = [0, 1].map(goal => ({ box: { x: 5, w: 3 }, bars: [], goal, queue: [0, 0, 0, 0, 0, 0] })) || ') }) })
   await page.goto('/?seccion=arcade&juego=la-maleta')
   await page.locator('.lobby-modes [data-mode="bola"]').click(); await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
   const map = page.getByRole('dialog', { name: 'LA BOLA' }); await expect(map.getByRole('button', { name: 'Nivel 2, cerrado' })).toBeDisabled()
   await map.getByRole('button', { name: /^Nivel 1\./ }).click(); await expect(page.locator('.maleta-goals')).toContainText('0/1')
   await page.keyboard.press('Space')
   const end = page.getByRole('dialog', { name: 'Fin de la partida' }); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 15000 })
-  await end.getByRole('button', { name: 'VER NIVELES' }).click(); await expect(map.getByRole('button', { name: /^Nivel 2\. 0/ })).toBeEnabled(); await expect(map).toContainText('3/')
+  await end.getByRole('button', { name: 'SIGUIENTE NIVEL' }).click(); await expect(page.locator('.maleta-next')).toHaveAttribute('aria-label', 'Sigue: bola rosa'); await page.waitForTimeout(500)
+  await page.keyboard.press('Space'); await page.waitForTimeout(1500); await page.keyboard.press('Space'); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 15000 })
+  await end.getByRole('button', { name: 'VER NIVELES' }).click(); await expect(map.getByRole('button', { name: /^Nivel 2\. 3/ })).toBeEnabled(); await expect(map).toContainText('6/')
   await map.getByRole('button', { name: 'Volver' }).click(); await expect(page.locator('.lobby-modes [data-mode="bola"]')).toBeVisible()
 })

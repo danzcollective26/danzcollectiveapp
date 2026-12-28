@@ -193,3 +193,10 @@
 .maleta-map .maleta-road li button[data-big]{width:72px;height:72px;font-size:32px}
 .maleta-road .maleta-stars{position:absolute;top:calc(100% - 9px);padding:2px 5px;border-radius:9px;background:var(--ink)}
 .maleta-road .maleta-stars i{width:13px;height:13px}
+/* The colours of LA BOLA in order: two of one make the next. */
+.maleta-foot.is-balls ol{--b:min(38px,8vw);--g:min(24px,4.4vw);flex:none;justify-content:center;gap:8px var(--g);max-width:100%;box-sizing:border-box;margin:0 auto;padding:9px min(18px,3.6vw)}
+.maleta-foot.is-balls li:not(.is-pair)+li:not(.is-wild):after{content:'→';position:absolute;top:50%;left:calc(var(--g)*-.5);translate:-50% -50%;color:var(--ink);opacity:1;font:900 13px/1 system-ui}
+.maleta-foot.is-balls li img{width:var(--b)}
+.maleta-foot.is-balls .is-wild{display:flex;align-items:center;gap:5px;padding-left:8px;margin-left:calc(8px - var(--g));border-left:3px solid var(--ink)}
+.maleta-foot.is-balls small{color:var(--ink);font:400 min(11px,2.8vw)/1.05 'LM Display',Impact,sans-serif;white-space:nowrap}
+@media (orientation:landscape) and (max-height:560px){.maleta-foot.is-balls ol{--b:min(28px,3.2vw);--g:min(16px,1.7vw);display:flex;flex-wrap:wrap;padding:12px 10px}.maleta-foot.is-balls .is-wild{margin-left:0;border:0;padding:0}.maleta-foot.is-balls .is-pair{width:100%;text-align:center}}

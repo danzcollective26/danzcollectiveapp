@@ -15,6 +15,8 @@ export function useOnlySurface(menu: RefObject<HTMLElement | null>, first: strin
     return () => { cancelAnimationFrame(frame); for (const [element, inert] of saved) element.inert = inert }
   }, [menu, first])
 }
+/** Someone is using the shared tables on top of the game: its keys are theirs. */
+export const inRanking = (e: Event) => e.target instanceof Element && e.target.closest('.rank-veil') !== null
 /** Tab goes round inside `root` instead of leaving the menu. */
 export function keepTabInside(e: KeyboardEvent, root: HTMLElement | null) {
   if (e.key !== 'Tab') return

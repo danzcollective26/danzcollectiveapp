@@ -55,14 +55,14 @@ export type Rules = { seed: number; pieces: number; pad?: number; glass?: number
 export const LAST_WAIT = 2.6, LAST_SHAKE = 7
 /** Speed at which a blow from above breaks a fragile piece. */
 const BREAK = 9
-export type Piece = { id: number; kind: Kind; level: Level; x: number; y: number; vx: number; vy: number; a: number; w: number; age: number; over: number; squash: number; from: number; size?: number }
+export type Piece = { id: number; kind: Kind; level: Level; x: number; y: number; vx: number; vy: number; a: number; w: number; age: number; over: number; squash: number; from: number; size?: number; /** Colour of a ball of LA BOLA. */ tone?: number }
 export type Event =
   | { type: 'drop'; level: Level; x: number }
   | { type: 'hit'; level: Level; x: number; y: number; speed: number }
   | { type: 'merge'; level: Level; x: number; y: number; points: number; combo: number; first: boolean }
   | { type: 'double'; x: number; y: number; points: number; combo: number }
   | { type: 'out'; x: number; y: number } | { type: 'break'; level: Level; x: number; y: number }
-  | { type: 'shake' } | { type: 'ready' } | { type: 'over' } | { type: 'won' } | { type: 'short' } | { type: 'twist'; index: number } | { type: 'in'; x: number; y: number } | { type: 'lost'; x: number; y: number }
+  | { type: 'shake' } | { type: 'ready' } | { type: 'over' } | { type: 'won' } | { type: 'short' } | { type: 'twist'; index: number } | { type: 'in'; x: number; y: number; tone: number } | { type: 'join'; x: number; y: number; tone: number } | { type: 'lost'; x: number; y: number }
 export type Game = {
   pieces: Piece[]; phase: 'playing' | 'over' | 'won' | 'short'; time: number; score: number; combo: number; comboAt: number
   current: Level; next: Level; handX: number; cooldown: number; drops: number; merges: number; best: Level
@@ -71,7 +71,7 @@ export type Game = {
   /** Obstacles, one after another every `change` pieces. `twistAt` is when the current one came in. */
   course: readonly Twist[]; change: number; twist: Twist | null; twistAt: number
   /** LA BOLA (shots.ts): balls thrown at a box on the floor. */
-  shots?: { balls: number; need: number; in: number; size: number; box: { x: number; w: number; move?: { x: number; every: number } } }
+  shots?: { queue: readonly number[]; goal: number; inside: number[]; size: number; box: { x: number; w: number; move?: { x: number; every: number } } }
 }
 
 /** The queue depends only on the seed and on how many pieces have been dropped. */
@@ -95,7 +95,7 @@ export function kindAt(rules: Rules | null, index: number): Kind {
 const JUNK_SIZE: Level = 2
 const turn = (g: Pick<Game, 'seed' | 'rules'>, index: number) => { const kind = kindAt(g.rules, index); return { kind, level: kind === 'junk' ? JUNK_SIZE : queueAt(g.seed, index) } }
 /** Pieces you can still drop. */
-export const left = (g: Pick<Game, 'rules' | 'drops' | 'shots'>) => g.shots ? g.shots.balls - g.drops : g.rules ? Math.max(0, g.rules.pieces - g.drops) : Infinity
+export const left = (g: Pick<Game, 'rules' | 'drops' | 'shots'>) => g.shots ? g.shots.queue.length - g.drops : g.rules ? Math.max(0, g.rules.pieces - g.drops) : Infinity
 
 export function createGame(seed: number, rules: Rules | null = null, course: readonly Twist[] = [], change = Infinity): Game {
   const a = turn({ seed, rules }, 0), b = turn({ seed, rules }, 1)
