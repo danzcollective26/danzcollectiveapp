@@ -35,7 +35,9 @@ test('Letra pequeña opens from the library, Back goes one step at a time and it
   await game(page).locator('#jugar').click({ timeout: 60_000 })
   await expect(game(page).locator('#tirar')).toBeVisible({ timeout: 30_000 })
   await page.goBack(); await expect(game(page).getByRole('heading', { name: 'Pausa' })).toBeVisible()
-  await page.goBack(); await expect(game(page).locator('#menu')).toBeVisible()
+  await page.goBack(); await expect(game(page).getByRole('heading', { name: 'Pausa' })).toBeHidden() // Back again: on with the game
+  await expect(game(page).locator('#tirar')).toBeVisible()
+  await page.goBack(); await game(page).getByRole('button', { name: 'Salir al menú' }).click(); await expect(game(page).locator('#menu')).toBeVisible()
   await game(page).locator('#casa').click()
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
   await expect(page.locator('.letra-game')).toHaveCount(0)
@@ -63,8 +65,8 @@ test('two phones meet through the invitation link and share the same game', asyn
   if (!process.env.DANZ_DIRECTO_URL) for (const p of [page, friend]) { await p.bringToFront(); await expect(game(p).locator('#velo')).toContainText('Sois los siguientes', { timeout: 20_000 }) }
   turns.playing.delete('another match'); await page.bringToFront()
   for (const p of [page, friend]) { await p.bringToFront(); await expect(game(p).locator('#ronda')).toContainText('Ronda 1', { timeout: 20_000 }) }
-  const state = (p: Page) => game(p).locator('body').evaluate(() => { const g = (window as unknown as { partida: { S: { t: number }[]; P: { ch: string }[] } }).partida; return JSON.stringify([g.P.map(q => q.ch)]) })
-  expect(await state(friend)).toBe(await state(page))
+  const state = (p: Page) => game(p).locator('#top img').evaluateAll(faces => faces.map(face => (face as HTMLImageElement).src))
+  expect(await state(friend)).toEqual(await state(page))
   await expect(game(friend).locator('#pan')).toContainText('Ana', { timeout: 30_000 })
   await other.close()
 })

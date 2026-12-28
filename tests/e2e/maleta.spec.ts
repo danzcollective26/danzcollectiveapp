@@ -116,8 +116,10 @@ test('LA BOLA opens level after level: throw, miss, get it in and go on', async 
   await map.getByRole('button', { name: /^Nivel 1\./ }).click(); await expect(page.locator('.maleta-goals')).toContainText('0/1')
   await page.keyboard.press('Space')
   const end = page.getByRole('dialog', { name: 'Fin de la partida' }); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 15000 })
-  await end.getByRole('button', { name: 'SIGUIENTE NIVEL' }).click(); await expect(page.locator('.maleta-next')).toHaveAttribute('aria-label', 'Sigue: bola rosa'); await page.waitForTimeout(500)
-  await page.keyboard.press('Space'); await page.waitForTimeout(1500); await page.keyboard.press('Space'); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 15000 })
+  await end.getByRole('button', { name: 'SIGUIENTE NIVEL' }).click(); await expect(page.locator('.maleta-next')).toHaveAttribute('aria-label', 'Sigue: bola rosa'); const balls = page.locator('.maleta-score b')
+  // One throw at a time, however slow the machine draws: a press does nothing until the ball before is on its way.
+  for (const rest of ['5', '4']) await expect(async () => { if (await balls.textContent() !== rest) await page.keyboard.press('Space'); await expect(balls).toHaveText(rest, { timeout: 700 }) }).toPass({ timeout: 12000 })
+  await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 15000 })
   await end.getByRole('button', { name: 'VER NIVELES' }).click(); await expect(map.getByRole('button', { name: /^Nivel 2\. 3/ })).toBeEnabled(); await expect(map).toContainText('6/')
   await map.getByRole('button', { name: 'Volver' }).click(); await expect(page.locator('.lobby-modes [data-mode="bola"]')).toBeVisible()
 })

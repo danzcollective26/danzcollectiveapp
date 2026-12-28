@@ -198,7 +198,7 @@ class Escena {
     else return false;
     this.tam(); return true;
   }
-  tam() { const w = innerWidth, h = innerHeight; this.R.setPixelRatio(this.q); this.R.setSize(w, h, false); this.C.aspect = w / h; this.sw = w; this.sh = h; }
+  tam() { const w = innerWidth, h = innerHeight; this.R.setPixelRatio(this.q); this.R.setSize(w, h, false); this.C.aspect = w / h; this.sw = w; this.sh = h; if (this.parado) this.cuadro(0); }
   mundo() {
     const b = new Build(), S = this.S;
     const cielo = new T3.Mesh(new T3.SphereGeometry(90, 24, 16), new T3.ShaderMaterial({ side: T3.BackSide, depthWrite: false, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){float k=smoothstep(-.55,.45,normalize(p).y);gl_FragColor=vec4(mix(vec3(.62,.93,.95),vec3(.10,.62,.82),k),1.);}' })); S.add(cielo);
@@ -223,7 +223,7 @@ class Escena {
     this.recoge(); this.fiesta = 0; this.ocio = 0; this.visto = false;
     this.quitaDados(); (this.pla ??= []).forEach(b => b && this.S.remove(b)); this.pla = []; this.poli.root.position.copy(en(ang(G.poli), PIE - .9, .14)); this.poli.root.rotation.y = ang(G.poli) + .4; this.duelos = null;
     this.T.forEach(m => m && this.S.remove(m, m.userData.cartel)); [...this.P, ...this.act].forEach(j => this.S.remove(j.root)); this.G = G; this.T = []; this.P = []; this.act = [];
-    G.P.forEach((q, p) => { const J = muneco(q.ch, q.gorro), A = muneco(q.ch, q.gorro); this.S.add(J.root, A.root); if (q.out) this.muere(p); A.root.visible = false; J.root.scale.setScalar(.82); this.P.push(J); this.act.push(A); J.root.visible = !q.out; this.situar(p); });
+    G.P.forEach((q, p) => { const J = muneco(q.ch, q.gorro), A = muneco(q.ch, q.gorro); this.S.add(J.root, A.root); A.root.visible = false; J.root.scale.setScalar(.82); this.P.push(J); this.act.push(A); J.root.visible = !q.out; this.situar(p); if (q.out) this.muere(p); });
     G.S.forEach((s, i) => { this.tienda(i); if (s.c) this.cascara(i, true); }); this.marcas();
   }
   sitio(p, pos) { if (this.G.P[p].preso) { const a = ang(pos) + (p - 1.5) * .06; return { v: en(a, CASA + .15, .35), a }; } const k = p - 1.5, a = ang(pos) + k * .052; return { v: en(a, PIE + .15 + (p % 2 ? .38 : -.38), .14), a }; }

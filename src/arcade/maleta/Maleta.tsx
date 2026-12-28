@@ -178,7 +178,9 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
     let frame = 0; const from = performance.now(), tick = (now: number) => { const k = Math.min(1, (now - from) / 650); setCount(Math.round(end.score * (1 - (1 - k) ** 3))); if (k < 1) frame = requestAnimationFrame(tick) }
     frame = requestAnimationFrame(tick); return () => cancelAnimationFrame(frame)
   }, [end])
-  useEffect(() => { if (!banner) return; const t = window.setTimeout(() => setBanner(null), 1500); return () => window.clearTimeout(t) }, [banner])
+  // The opening notice waits for the first frame: on a slow phone it would be gone before the case shows.
+  const shown = !!hud
+  useEffect(() => { if (!banner || !shown) return; const t = window.setTimeout(() => setBanner(null), 1500); return () => window.clearTimeout(t) }, [banner, shown])
   useEffect(() => {
     if (!run) return
     const hide = () => { if (document.hidden) setPaused(true) }, blur = () => setPaused(true)

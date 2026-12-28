@@ -12,41 +12,51 @@ type Bit = { x: number; y: number; vx: number; vy: number; g: number; life: numb
 type Ring = { x: number; y: number; size: number; color: string; life: number; max: number }
 type Popup = { x: number; y: number; text: string; born: number; color: string }
 const SHOUTS = { butanero: ['¡BUTANO!', '¡VA!', '¡TOMA YA!'], vecina: ['¡SON LAS 7!', '¡GAMBERRO!', '¡TOMA!', '¡NO ES UN BAJO!'], tecnico: ['ESTOY CONTENTO.', '¡TOMA 47!', 'NO ME HACE GRACIA.', 'ESTA ES MI RISA.'], mike: ['¿ME DEJAS 5?', '¡CON FACTURA!', '¡LO COMPRO!', '¡EL LUNES!'], paloma: ['¡CURRUCÚ!', '¡SON MÍAS!', '¡CURRUCÚ!'] }
+/** One look per level: he keeps running into the same man. */
+const BAU = ['¿ESE ES BAU?', '¿OTRA VEZ BAU?', 'BAU, ¿EN UNA NUBE?', '¿TAMBIÉN MONTAS, BAU?', '¿TE HAN IMPRESO, BAU?', '¿TARO TE DEJA SITIO?', 'BAU NO HACE COLA.', 'BAU, ¿VES ALGO?', '¿TÚ NO DUERMES, BAU?', '¡CUÁNTO BAU!', 'VEO DOS BAUS.', 'VALE, VIVES AQUÍ.']
 const GRUMBLES = ['¡TÍO!', '¡OYE!', '¡BUAH!', '¡EN BALI NO PASA!', '¡ME VUELVO A TOKIO!']
 const WET = { g: 'c', G: 'C', t: 'w', T: 'W', h: 'C', H: 'c', d: 'C' } as Record<string, string>
 const wetSuit = new Map<Grid, Grid>()
 const wet = (g: Grid) => { let v = wetSuit.get(g); if (!v) { v = g.map(r => [...r].map(c => WET[c] ?? c).join('')); wetSuit.set(g, v) } return v }
 
+/** Falling asleep: a dithered hole that closes in around him. Drawn once and kept, or every retry would stutter. */
+let hole: HTMLCanvasElement | null = null
+function holeMask() {
+  if (hole) return hole
+  hole = document.createElement('canvas'); hole.width = PW * 2; hole.height = PH * 2
+  const d = hole.getContext('2d')!, img = d.createImageData(PW * 2, PH * 2), px = new Uint32Array(img.data.buffer), ink = new Uint32Array(new Uint8Array([0, 0, 0, 255]).buffer)[0]
+  for (let y = 0; y < PH * 2; y++) for (let x = 0; x < PW * 2; x++) { const r = Math.hypot(x - PW, y - PH); if (r > 74 || (r > 58 && (x + y) % 2 === 0) || (r > 46 && x % 2 === 0 && y % 2 === 0)) px[y * PW * 2 + x] = ink }
+  d.putImageData(img, 0, 0); return hole
+}
+/** A sign for each pair of doors, so that colour is never the only clue. */
+const MARKS: Record<string, string[]> = { r: ['.###.', '#...#', '#...#', '#...#', '.###.'], c: ['..#..', '..#..', '#####', '..#..', '..#..'], y: ['..#..', '.###.', '.###.', '#####', '#####'], n: ['#####', '#...#', '#...#', '#...#', '#####'], v: ['..#..', '.###.', '#####', '.###.', '..#..'], o: ['#####', '.....', '#####', '.....', '#####'], w: ['#...#', '.#.#.', '..#..', '.#.#.', '#...#'] }
+
 export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube = true, hoodie: Record<string, string> = {}) {
-  const out = canvas.getContext('2d')!, board = document.createElement('canvas'), dark = document.createElement('canvas')
-  board.width = PW; board.height = PH; dark.width = PW * 2; dark.height = PH * 2
+  const out = canvas.getContext('2d')!, board = document.createElement('canvas'), dark = holeMask()
+  board.width = PW; board.height = PH
   const ctx = board.getContext('2d')!
   let set: HTMLCanvasElement | null = null, setFor = '', glass: HTMLCanvasElement | null = null
   let shake = 0, flash = 0, flashColor = '#fff', beatAt = -1e9, shouts = 0
   const bits: Bit[] = [], rings: Ring[] = [], popups: Popup[] = [], words = new Map<string, HTMLCanvasElement>()
   /** Where he was yesterday. He is never here. */
   const TRIPS = ['VENGO DE TOKIO', 'AYER, EN LIMA', '¿ESTO ES MADRID?', 'SALGO PARA BALI']
-  let trips = 0, sawBau = ''
+  let trips = 0, sawBau = '', frozen = false
   let bubble: { who: 'boss' | 'hero'; text: string; until: number } | null = null
   const stars = Array.from({ length: 12 }, (_, i) => ({ x: (i * 47 + 9) % PW, y: (i * 29 + 5) % 92, p: i * 1.7 }))
-
-  { // Falling asleep: a dithered hole that closes in around him.
-    const d = dark.getContext('2d')!; d.fillStyle = '#000'
-    for (let y = 0; y < PH * 2; y++) for (let x = 0; x < PW * 2; x++) { const r = Math.hypot(x - PW, y - PH); if (r > 74 || (r > 58 && (x + y) % 2 === 0) || (r > 46 && x % 2 === 0 && y % 2 === 0)) d.fillRect(x, y, 1, 1) }
-  }
 
   function resize(w: number, h: number) {
     // Whole screen pixels per board pixel when that costs under 8 % of the size; otherwise fill the space.
     const dpr = Math.min(4, window.devicePixelRatio || 1), full = Math.min(w / PW, h / PH) * dpr, whole = Math.floor(full), k = whole >= 2 && whole / full >= 0.92 ? whole : Math.max(0.5, full)
-    const pw = Math.round(PW * k), ph = Math.round(PH * k)
-    canvas.style.width = `${pw / dpr}px`; canvas.style.height = `${ph / dpr}px`
+    canvas.style.width = `${Math.round(PW * k) / dpr}px`; canvas.style.height = `${Math.round(PH * k) / dpr}px`
+    // A board pixel never needs more than three of ours: the page enlarges the rest by a whole number, just as sharp and far cheaper.
+    const cut = k === whole && k > 3 ? [3, 2].find(n => k % n === 0) ?? k : k, pw = Math.round(PW * cut), ph = Math.round(PH * cut)
     if (canvas.width === pw && canvas.height === ph) return
     canvas.width = pw; canvas.height = ph
     glass = document.createElement('canvas'); glass.width = pw; glass.height = ph
     // Scan lines follow the board rows, so they never beat against the picture.
-    const g = glass.getContext('2d')!, line = Math.max(1, Math.round(k / 3)); g.fillStyle = 'rgba(0,0,0,.3)'
-    if (k >= 2) for (let y = 1; y <= PH; y++) g.fillRect(0, Math.round(y * k) - line, pw, line)
-    const v = g.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.height * 0.32, canvas.width / 2, canvas.height / 2, canvas.height * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.42)'); g.fillStyle = v; g.fillRect(0, 0, canvas.width, canvas.height)
+    const g = glass.getContext('2d')!, line = Math.max(1, Math.round(cut / 3)); g.fillStyle = 'rgba(0,0,0,.24)'
+    if (cut >= 2) for (let y = 1; y <= PH; y++) g.fillRect(0, Math.round(y * cut) - line, pw, line)
+    const v = g.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.height * 0.32, canvas.width / 2, canvas.height / 2, canvas.height * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.24)'); g.fillStyle = v; g.fillRect(0, 0, canvas.width, canvas.height)
   }
 
   const rect = (x: number, y: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h) }
@@ -79,6 +89,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
       case 'beat': beatAt = now; break
       case 'windup': { const lines = SHOUTS[g.level.boss.kind]; if (shouts % 3 === 0) say('boss', lines[(shouts / 3) % lines.length], now); shouts++; break }
       case 'jump': burst(p.x, p.y, 3, [C.W, C.b], 30, 30); break
+      case 'empty': popups.push({ x: p.x, y: p.y - 46, text: `${g.horns}/${TUNING.hornsNeed}`, born: now, color: C.l }); break
       case 'land': burst(p.x, p.y, e.hard ? 10 : 4, [C.W, C.b], e.hard ? 80 : 40, 30); if (e.hard) { if (!reduced) shake = 0.25; say('hero', '¡AY!', now, 800) } break
       case 'bounce': ring(e.x, e.y, 30, C.w, 0.3); if (e.torn) popups.push({ x: e.x, y: e.y - 10, text: '¡RAS!', born: now, color: C.y }); break
       case 'score': popups.push({ x: e.x, y: e.y, text: e.label.replace(/^\+/, ''), born: now, color: e.points >= 300 ? C.y : C.w }); break
@@ -181,6 +192,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     const f = level.fountain, fy = surface(level.floors[f.floor], f.x) / 2, flip = f.x < PW; put(FOUNTAIN, f.x / 2, fy, flip); if (g.fountain) put(JET[Math.floor(t * 6) % 2], f.x / 2, fy - 15, flip)
     level.items.forEach((it, i) => { if (!g.items[i]) mid(ITEMS[it.kind], it.x / 2, surface(level.floors[it.floor], it.x) / 2 - it.lift / 2 + (reduced ? 0 : Math.round(Math.sin(t * 4 + i)))) })
   }
+  function doorMarks(g: Game) {
+    for (const d of g.level.doors ?? []) { const x = Math.round(d.x / 2), y = Math.round(surface(g.level.floors[d.floor], d.x) / 2) - 21; rect(x - 4, y - 2, 9, 9, C.k); MARKS[d.ink].forEach((r, j) => [...r].forEach((v, i) => { if (v === '#') rect(x - 2 + i, y + j, 1, 1, C.w) })) }
+  }
+  /** Reduced motion keeps the picture still, so the push of the roof is told with arrows instead. */
+  function lean(g: Game) {
+    const s = swayAt(g.level, g.levelTime), n = Math.ceil(Math.abs(s) * 3 - 0.3), way = Math.sign(s)
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) for (const q of [-k, k]) rect(g.player.x / 2 + way * (13 + i * 5 - k), g.player.y / 2 - 14 + q, 2, 1, C.y)
+  }
   function goal(g: Game, t: number) {
     const go = g.level.goal, x = go.x / 2, y = surface(g.level.floors[go.floor], go.x) / 2, locked = go.needsKeys && keysLeft(g) > 0
     const f = g.level.friend; if (f) { const hop = g.phase === 'clear' && !reduced ? Math.floor(t * 6) % 2 : 0; put(CREW[f.id], x + f.side * 21, y - hop, f.side > 0)
@@ -213,16 +232,16 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     if (p.invuln > 0 && p.horns <= 0 && g.phase === 'play' && Math.floor(t * 14) % 2) return
     const dance = WITZMI.horns[Math.floor(t * 5) % 2]
     const pose: Grid = g.phase === 'clear' || p.horns > 0 ? dance : g.phase === 'over' || p.stun > 0 ? WITZMI.stun : p.knock > 0 ? WITZMI.hurt : p.ladder !== null ? WITZMI.climb[Math.floor(p.stride * 6) % 2] : air ? (p.vy < 40 ? WITZMI.jump : WITZMI.fall)
-      : Math.abs(p.vx) > 14 ? WITZMI.run[Math.floor(p.stride * 10.4) % 4] : g.sleep < 0.25 && p.still > 0.8 ? WITZMI.sleepy : p.still > 5 ? dance : t % 3.7 < 0.14 ? WITZMI.blink : WITZMI.idle
+      : p.landed < 0.08 ? WITZMI.land      : Math.abs(p.vx) > 14 ? WITZMI.run[Math.floor(p.stride * 10.4) % 4] : g.sleep < 0.25 && p.still > 0.8 ? WITZMI.sleepy : p.still > 5 ? dance : t % 3.7 < 0.14 ? WITZMI.blink : WITZMI.idle
     const soaked = p.water > 0 && (p.water > 1.6 || Math.floor(t * 10) % 2 === 0)
     put(soaked && (reduced || Math.floor(t * 12) % 2) ? wet(pose) : suit(pose), p.x / 2, p.y / 2, p.facing < 0)
-    if (soaked && !reduced && Math.random() < 0.5) bits.push({ x: p.x / 2 + (Math.random() - 0.5) * 12, y: p.y / 2 - Math.random() * 20, vx: -p.vx * 0.15, vy: -10, g: 130, life: 0, max: 0.4, size: 1, color: C.c })
+    if (soaked && !reduced && !frozen && Math.random() < 0.5) bits.push({ x: p.x / 2 + (Math.random() - 0.5) * 12, y: p.y / 2 - Math.random() * 20, vx: -p.vx * 0.15, vy: -10, g: 130, life: 0, max: 0.4, size: 1, color: C.c })
     if (p.stun > 0) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; rect(p.x / 2 + Math.cos(a) * 9, p.y / 2 - 27 + Math.sin(a) * 2, 2, 2, C.y) }
   }
   function speech(g: Game, now: number) {
-    const p = g.player, bau = g.level.bau
+    const p = g.player, bau = (g.level.crowd ?? (g.level.bau ? [g.level.bau] : [])).find(b => p.floor === b.floor && Math.abs(p.x - b.x) < 26)
     if (!bubble && g.phase === 'play') {
-      if (bau && sawBau !== g.level.id && p.floor === bau.floor && Math.abs(p.x - bau.x) < 26) { sawBau = g.level.id; say('hero', '¿OTRA VEZ BAU?', now, 1300) }
+      if (bau && sawBau !== g.level.id) { sawBau = g.level.id; say('hero', BAU[g.level.number - 1], now, 1500) }
       else if (p.still > 5 && p.still < 5.1) say('hero', TRIPS[trips++ % TRIPS.length], now, 1900)
     }
     if (!bubble || now > bubble.until) { bubble = null; return }
@@ -232,12 +251,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     rect(left, top + 1, w, 11, C.k); rect(left + 1, top, w - 2, 13, C.k); rect(left + 1, top + 1, w - 2, 11, '#fff'); rect(tip - 1, top + 12, 3, 1, '#fff'); rect(tip, top + 13, 1, 1, '#fff'); ctx.drawImage(text, left + 2, top)
   }
 
-  function draw(g: Game, now: number, dt: number) {
-    const t = now / 1000, level = g.level
+  function draw(g: Game, now: number, dt: number, ghost: { x: number; y: number; flip: boolean } | null = null) {
+    const t = now / 1000, level = g.level, blackout = level.night || (level.dark && keysLeft(g) > 0); frozen = dt === 0
     if (!set || setFor !== level.id) { set = document.createElement('canvas'); set.width = PW; set.height = PH; paint(set.getContext('2d')!, level); setFor = level.id }
     ctx.drawImage(set, 0, 0)
     if (level.look === 'azotea' && !reduced) for (const s of stars) if (Math.sin(t * 2 + s.p) > 0.4) rect(s.x, s.y, 1, 1, C.w)
-    goal(g, t); furniture(g, t)
+    goal(g, t); furniture(g, t); if (!blackout) doorMarks(g)
     const b = level.boss, by = surface(level.floors[b.floor], b.x) / 2, up = !reduced && now - beatAt < 170 ? 1 : 0
     const helping = Boolean(level.helper) && g.throws % 2 === (g.windup ? 1 : 0), swing = Math.floor(t * 14) % 2
     const cast = (who: typeof GASMAN, on: boolean, x: number, y: number) => put(on && g.windup ? who.windup[swing] : on && g.pose > 0 ? who.throw[0] : who.idle[up], x, y)
@@ -251,13 +270,16 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     // Which ladder a hissing cylinder is about to take.
     for (const h of g.hazards) if (h.pending !== null && (reduced || Math.floor(t * 9) % 2)) { const l = level.ladders[h.pending], x = l.x / 2, y = surface(level.floors[l.upper], l.x) / 2 + 9; for (let k = 0; k < 4; k++) rect(x - 3 + k, y + k, 7 - k * 2, 1, C.r) }
     for (const h of g.hazards) if (h.kind !== 'zapatilla') hazard(h, t, g)
-    if (level.dark && keysLeft(g) > 0) {
+    if (blackout) {
       // Lights out: you see around you, the cables spark and whatever rolls glints.
       ctx.globalAlpha = reduced ? 0.7 : 0.82; ctx.drawImage(dark, Math.round(g.player.x / 2 - PW), Math.round(g.player.y / 2 - 14 - PH)); ctx.globalAlpha = 1
       for (const h of g.hazards) hazard(h, t, g)
       level.items.forEach((it, i) => { if (isKey(it) && !g.items[i]) { const x = it.x / 2, y = surface(level.floors[it.floor], it.x) / 2 - it.lift / 2; mid(ITEMS[it.kind], x, y); if (reduced || Math.floor(t * 5 + i) % 3 === 0) for (const [dx, dy] of [[-8, -3], [7, 2], [2, -8]] as const) rect(x + dx, y + dy, 1, 1, C.w) } })
     }
-    hero(g, t)
+    if (blackout) doorMarks(g)
+    // Your own best run, thin as smoke.
+    if (ghost && g.phase === 'play') { ctx.globalAlpha = 0.34; put(wet(WITZMI.idle), ghost.x / 2, ghost.y / 2, ghost.flip); ctx.globalAlpha = 1 }
+    hero(g, t); if (reduced && level.sway && g.phase === 'play') lean(g)
     for (const h of g.hazards) if (h.kind === 'zapatilla') hazard(h, t, g)
     for (let i = bits.length - 1; i >= 0; i--) { const q = bits[i]; q.life += dt; if (q.life >= q.max) { bits.splice(i, 1); continue } q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; rect(q.x, q.y, q.size, q.size, q.color) }
     for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.life += dt; if (q.life >= q.max) { rings.splice(i, 1); continue } const u = q.life / q.max, r = q.size * (0.25 + 0.75 * Math.sqrt(u)), n = Math.max(12, Math.round(r * (u > 0.6 ? 1.6 : 3.2))); for (let k = 0; k < n; k++) rect(q.x + Math.cos(k / n * Math.PI * 2) * r, q.y + Math.sin(k / n * Math.PI * 2) * r, u < 0.4 ? 2 : 1, u < 0.4 ? 2 : 1, q.color) }
@@ -266,12 +288,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     if (g.sleep < 0.28 && g.phase === 'play') { const a = Math.min(1, (0.28 - g.sleep) / 0.16); ctx.globalAlpha = 0.3 + 0.5 * a; ctx.drawImage(dark, Math.round(g.player.x / 2 - PW), Math.round(g.player.y / 2 - 12 - PH)); ctx.globalAlpha = 1 }
     if (flash > 0) { flash = Math.max(0, flash - dt); ctx.globalAlpha = reduced ? 0.1 : 0.26; rect(0, 0, PW, PH, flashColor); ctx.globalAlpha = 1 }
     // Enlarge without smoothing; shake moves by whole board pixels.
-    const k = canvas.width / PW; shake = Math.max(0, shake - dt); const lean = reduced ? 0 : swayAt(level, g.levelTime) * 9, jolt = () => shake ? Math.round(Math.round((Math.random() - 0.5) * 9 * shake) * k) : 0, sx = jolt(), sy = jolt()
+    const k = canvas.width / PW; shake = Math.max(0, shake - dt); const tilt = reduced ? 0 : swayAt(level, g.levelTime) * 9, jolt = () => shake && !frozen ? Math.round(Math.round((Math.random() - 0.5) * 9 * shake) * k) : 0, sx = jolt(), sy = jolt()
     out.imageSmoothingEnabled = false; if (shake) { out.fillStyle = '#000'; out.fillRect(0, 0, canvas.width, canvas.height) }
     // One too many: the picture leans, column by column.
-    if (Math.abs(lean) > 0.5) { out.fillStyle = '#000'; out.fillRect(0, 0, canvas.width, canvas.height); for (let x = 0; x < PW; x += 5) { const a = Math.round(x * k), b = Math.round((x + 5) * k); out.drawImage(board, x, 0, 5, PH, a + sx, Math.round((x / PW * 2 - 1) * lean) * k + sy, b - a, canvas.height) } }
+    if (Math.abs(tilt) > 0.5) { out.fillStyle = '#000'; out.fillRect(0, 0, canvas.width, canvas.height); for (let x = 0; x < PW; x += 5) { const a = Math.round(x * k), b = Math.round((x + 5) * k); out.drawImage(board, x, 0, 5, PH, a + sx, Math.round((x / PW * 2 - 1) * tilt) * k + sy, b - a, canvas.height) } }
     else out.drawImage(board, sx, sy, canvas.width, canvas.height)
     if (tube && glass) out.drawImage(glass, 0, 0)
   }
-  return { resize, draw, event, setTube: (on: boolean) => { tube = on } }
+  return { resize, draw, event, chink: (g: Game, now: number) => popups.push({ x: g.player.x, y: g.player.y - 24, text: '¡CLIN!', born: now, color: C.y }), setTube: (on: boolean) => { tube = on } }
 }

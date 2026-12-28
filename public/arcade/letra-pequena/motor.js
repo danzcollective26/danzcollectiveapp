@@ -28,7 +28,7 @@ const CHARS = {
 };
 // Cada tres rondas (dos en la partida corta) la ronda siguiente trae un suceso.
 const SUCESOS = {
-  huelga: { name: 'Huelga de policía', que: 'Chusco se ha tumbado. Esta ronda no patrulla.' },
+  huelga: { name: 'Huelga de policía', que: 'Chusco se ha tumbado. Esta ronda no patrulla ni detiene a quien pasa.' },
   sinceridad: { name: 'Inspección de precios', que: 'Esta ronda nadie puede mentir sobre lo que vende.' },
   rebajas: { name: 'Rebajas', que: 'Comprar tiendas y subir pisos cuesta 1 moneda.' },
   propina: { name: 'Llueven monedas', que: 'Todo el mundo recoge 2.' },
@@ -54,7 +54,7 @@ const contrato = G => { const x = rnd(G); return x < .42 ? 1 : x < .76 ? 2 : 3; 
 const MAZO = Object.entries(CARTAS).flatMap(([k, c]) => Array(c.n).fill(k)), roba = G => MAZO[Math.floor(rnd(G) * MAZO.length)];
 const name = (G, p) => G.P[p].nick || CHARS[G.P[p].ch].name;
 const coste = G => G.suceso === 'rebajas' ? 1 : PRICE, mult = G => G.suceso === 'doble' ? 2 : 1;
-const ST = () => ({ cuela: 0, pica: 0, pilla: 0, cazado: 0, falsa: 0, farol: 0, celda: 0, robo: 0, tumba: 0 }); // lo que ha hecho cada cual, para premios y títulos
+const ST = () => ({ cuela: 0, pica: 0, pilla: 0, cazado: 0, falsa: 0, farol: 0, celda: 0, robo: 0, tumba: 0, malo: 0 }); // lo que ha hecho cada cual, para premios y títulos
 const alive = G => G.P.flatMap((q, i) => q.out ? [] : [i]);
 const mine = (G, p) => G.S.flatMap((s, i) => s.o === p ? [i] : []);
 const total = (G, p) => G.P[p].out ? 0 : G.P[p].cash + mine(G, p).reduce((a, i) => a + PRICE + (G.S[i].f - 1) * FLOOR, 0);
@@ -70,7 +70,7 @@ function puede(G, p, c, q) { // ¿tiene sentido decir esa jugarreta?
   if (q == null) return alive(G).some(r => r !== p && puede(G, p, c, r));
   if (q === p || G.P[q].out) return false;
   if (c === 'mangar') return G.P[q].cash > 0;
-  if (c === 'marron') return !G.P[q].bus;
+  if (c === 'marron') return !G.P[q].bus && !G.P[q].preso;
   if (c === 'liar') return !G.P[q].preso && mine(G, p).length > 0;
   return mine(G, p).length > 0 && mine(G, q).length > 0;
 }
@@ -95,10 +95,15 @@ function botPrecio(G, o, i) {
   const { t } = G.S[i]; if (t === 3 || rnd(G) > CHARS[G.P[o].ch].lie * (G.P[o].cash < 3 ? .5 : 1)) return t;
   return t === 2 || rnd(G) < .5 ? 3 : 2;
 }
-function botDuda(G, p, o, i, c, tic) {
-  let q = fama(G, o, c === 3 ? .42 : .3) + (tic ? .1 : 0) + (rnd(G) - .5) * .44; q += Math.min(.14, G.man[p][o] * .035); if (G.P[p].cash < c * G.S[i].f * mult(G) * 2) q -= .1; return q > .4;
+// el corrillo: quien mira opina si la historia cuela; con ojeriza al que paga, aconseja mal a propósito
+const opina = (G, v, p, o, i, c, tic) => botDuda(G, v, o, i, c, tic) !== G.man[v][p] >= 2.5;
+const consejo = (G, p, votos) => votos.reduce((a, { v, t }) => a + (t ? .07 : -.07) * (G.man[p][v] >= 2.5 ? -.5 : 1), 0);
+function botDuda(G, p, o, i, c, tic, votos = []) {
+  let q = fama(G, o, c === 3 ? .42 : .3) + (tic ? .1 : 0) + (rnd(G) - .5) * .44 + consejo(G, p, votos); q += Math.min(.14, G.man[p][o] * .035); if (G.P[p].cash < c * G.S[i].f * mult(G) * 2) q -= .1; return q > .4;
 }
-const dudaCarta = (G, o, c, tic) => fama(G, o, c === 'cambiazo' ? .5 : .33, 4) + (tic ? .1 : 0) + (rnd(G) - .5) * .42 > .52;
+// cuantas más jugarretas suelta alguien sin enseñar la carta, menos cuelan; sobre todo si repite la misma
+const pesado = (G, o, c) => G.hab?.[o]?.[c] || 0;
+const dudaCarta = (G, o, c, tic) => Math.min(.4, pesado(G, o, c) * .03 + Object.values(G.hab?.[o] || {}).reduce((x, y) => x + y, 0) * .04) + fama(G, o, c === 'cambiazo' ? .5 : .33, 4) + (tic ? .1 : 0) + (rnd(G) - .5) * .42 > .52;
 function agrado(G, p, i) { // lo bien que le viene caer en la casilla i
   const s = G.S[i], q = G.P[p];
   if (ESP[i]) return i === POLI ? (q.bus ? -6 : 1) : i === 10 ? 3 : i === CELDA ? 0 : 1.5;
@@ -131,7 +136,7 @@ function botTruco(G, p) { // número que le conviene si decide trucar los dados
 }
 
 async function run(G, io) {
-  const P = G.P, S = G.S; G.R ??= ROUNDS; G.vistos ??= []; G.st ??= P.map(ST); G.man ??= P.map(() => [0, 0, 0, 0]); const st = G.st;
+  const P = G.P, S = G.S; G.R ??= ROUNDS; G.vistos ??= []; G.st ??= P.map(ST); G.man ??= P.map(() => [0, 0, 0, 0]); const st = G.st; for (const x of st) x.malo ??= 0;
   async function quema(b, q, k) { // un rival recuerda quién se la ha hecho
     if (q == null || b === q || !P[b].bot || P[b].out) return; const a = G.man[b][q]; G.man[b][q] = Math.min(6, a + k); if (a < 3 && G.man[b][q] >= 3 && !P[q].out) await io.mania(b, q);
   }
@@ -155,11 +160,22 @@ async function run(G, io) {
     if (typeof c === 'object') { s.x = c.x; c = c.c; } c = Math.max(s.t, Math.min(3, c)); // `x`: lo que cuenta con sus palabras; vacío si lo dice en voz alta
     const lie = c > s.t, tic = P[o].bot && (lesson === 3 ? lie : rnd(G) < (lie ? .68 : .2)), n = c * s.f * mult(G);
     await io.claim(p, o, i, n, tic, c);
-    const no = c > 1 && G.suceso !== 'sinceridad' && (P[p].bot ? botDuda(G, p, o, i, c, tic) : await io.ask('doubt', { p, o, i, n, tic, lesson }));
+    const votos = []; if (c > 1 && !lesson && G.suceso !== 'sinceridad') {
+      const L = alive(G).filter(v => v !== p && v !== o), H = L.filter(v => !P[v].bot);
+      for (const v of L) if (P[v].bot) votos.push({ v, t: opina(G, v, p, o, i, c, tic) });
+      if (H.length) (await io.corrillo(H, { p, o, i, tic }) || []).forEach((x, k) => x && votos.push({ v: H[k], t: x === 2 }));
+      for (const x of votos) if (x.t !== lie) st[x.v].malo++;
+      votos.sort((a, b) => a.v - b.v); if (votos.length) await io.votos(p, o, votos);
+    }
+    const no = c > 1 && G.suceso !== 'sinceridad' && (P[p].bot ? lesson !== 2 && botDuda(G, p, o, i, c, tic, votos) : await io.ask('doubt', { p, o, i, n, tic, lesson, votos }));
     if (!no) { if (lie) { st[o].cuela++; st[p].pica++; } await io.believe(p, o, i, n); await pay(p, n, o); }
     else {
       anota(o, lie); if (lie) { st[p].pilla++; st[o].cazado++; } else st[p].falsa++; await io.reveal(p, o, i, { lie, claim: n, real: s.t * s.f * mult(G), t: s.t });
       if (lie) await pay(o, n, p); else await pay(p, n * 2, o);
+    }
+    if (no && votos.length) { // se destapó: quien acertó gana 1 y quien aconsejó mal la pierde
+      for (const x of votos) P[x.v].cash = Math.max(0, P[x.v].cash + (x.t === lie ? 1 : -1));
+      await io.corro(p, o, votos, lie);
     }
     await io.endDuel(p); if (no) await (lie ? quema(p, o, 1.2) : quema(o, p, .8));
   }
@@ -170,6 +186,7 @@ async function run(G, io) {
     await io.dice(p, v, c, q, tic);
     const no = P[v].bot ? dudaCarta(G, p, c, tic) : await io.ask('dudaCarta', { p, v, c, q, tic });
     if (tengo) P[p].mano.splice(P[p].mano.indexOf(c), 1); // un farol que cuela no gasta carta
+    G.hab ??= P.map(() => ({})); G.hab[p][c] = no && tengo ? 0 : pesado(G, p, c) + 1;
     if (no) {
       anota(p, !tengo); if (tengo) st[v].falsa++; else { st[v].pilla++; st[p].cazado++; } await io.destapa(p, v, c, tengo);
       if (!tengo) { await da(p, v, MULTA); await io.finCareo(); await celda(p, v); return; }
@@ -177,7 +194,7 @@ async function run(G, io) {
     } else { if (!tengo) st[p].farol++; await io.cuela(p, v, c); }
     await io.finCareo();
     if (c === 'mangar') { await io.efecto(p, q, c); st[p].robo++; await da(q, p, ROBO); await busca(p); await quema(q, p, 1.6); }
-    if (c === 'cascara') { const i = paraCascara(G, p); S[i].c = 1; await io.efecto(p, null, c, i); }
+    if (c === 'cascara') { const i = paraCascara(G, p); S[i].c = 1; S[i].q = p; await io.efecto(p, null, c, i); }
     if (c === 'marron') { await io.efecto(p, q, c); if (P[p].bus) { P[p].bus = false; await io.libre(p, 'marron'); } await busca(q); await quema(q, p, 1.2); }
     if (c === 'liar') { await quema(q, p, .6); const i = mejor(G, p); P[q].pos = i; await io.efecto(p, q, c, i); await duel(q, p, i); }
     if (c === 'cambiazo') { const a = peor(G, p), b = alta(G, q); [S[a].o, S[b].o] = [q, p]; S[a].c = S[b].c = 0; await io.efecto(p, q, c, a, b); await quema(q, p, 2.2); }
@@ -188,9 +205,11 @@ async function run(G, io) {
     for (let k = 0; k < d; k++) {
       P[p].pos = (P[p].pos + 1) % N; await io.step(p); const i = P[p].pos;
       if (i === 0) { P[p].cash += PASS; P[p].bus = false; const carta = coge(p); await io.pass(p, PASS, carta); }
-      if (P[p].bus && i === G.poli) { await io.pilla(p); await da(p, null, MULTA); await celda(p); return false; }
-      if (S[i].c && S[i].o !== p && k < d - 1) { S[i].c = 0; st[S[i].o].tumba++; await io.resbala(p, i); await quema(p, S[i].o, .7); return true; }
-      if (S[i].c && S[i].o !== p) { S[i].c = 0; st[S[i].o].tumba++; await io.resbala(p, i); await quema(p, S[i].o, .7); }
+      if (P[p].bus && i === G.poli && G.suceso !== 'huelga') { await io.pilla(p); await da(p, null, MULTA); await celda(p); return false; }
+      if (S[i].c && S[i].o !== p) { // `q`: quién puso el plátano; -1 si fue un suceso
+        const de = S[i].q ?? S[i].o; S[i].c = 0; if (de >= 0 && de !== p) st[de].tumba++;
+        await io.resbala(p, i, de); if (de >= 0) await quema(p, de, .7); if (k < d - 1) return true;
+      }
     }
     return true;
   }
@@ -206,7 +225,7 @@ async function run(G, io) {
   async function suceso() { // sortea lo que pasa en la ronda siguiente
     G.suceso = null; if (G.round % (G.R > 6 ? 3 : 2) || G.round >= G.R) return;
     const L = Object.keys(SUCESOS).filter(k => !G.vistos.includes(k)), k = L[Math.floor(rnd(G) * L.length)]; G.vistos.push(k); let c = null;
-    if (k === 'platanos') { c = S.flatMap((s, i) => s.o >= 0 && !s.c ? [i] : []); while (c.length > 3) c.splice(Math.floor(rnd(G) * c.length), 1); for (const i of c) S[i].c = 1; }
+    if (k === 'platanos') { c = S.flatMap((s, i) => s.o >= 0 && !s.c ? [i] : []); while (c.length > 3) c.splice(Math.floor(rnd(G) * c.length), 1); for (const i of c) { S[i].c = 1; S[i].q = -1; } }
     if (k === 'propina') for (const p of alive(G)) P[p].cash += 2;
     G.suceso = k; await io.suceso(k, c);
   }
@@ -234,11 +253,11 @@ async function run(G, io) {
   // Quien se arruina vuelve como fantasma: cada turno fastidia a alguien, y con 6 monedas robadas resucita.
   async function fantasma(p) {
     const q = P[p], L = alive(G), T = S.flatMap((s, i) => s.o >= 0 && !s.c ? [i] : []); q.alma ??= 0;
-    let a; if (q.bot) { const v = [...L].sort((a, b) => G.man[p][b] * 4 + total(G, b) / 4 - G.man[p][a] * 4 - total(G, a) / 4)[0]; a = rnd(G) < .65 || !T.length ? { k: 'susto', q: v } : rnd(G) < .5 && !P[v].bus ? { k: 'bulo', q: v } : { k: 'platano' }; } else a = await io.ask('fantasma', { p, L });
-    if (a.k === 'platano' && !T.length || a.k === 'bulo' && P[a.q].bus) a = { k: 'susto', q: a.q ?? L[0] };
+    let a; if (q.bot) { const v = [...L].sort((a, b) => G.man[p][b] * 4 + total(G, b) / 4 - G.man[p][a] * 4 - total(G, a) / 4)[0]; a = rnd(G) < .65 || !T.length ? { k: 'susto', q: v } : rnd(G) < .5 && !P[v].bus && !P[v].preso ? { k: 'bulo', q: v } : { k: 'platano' }; } else a = await io.ask('fantasma', { p, L });
+    if (a.k === 'platano' && !T.length || a.k === 'bulo' && (P[a.q].bus || P[a.q].preso)) a = { k: 'susto', q: a.q ?? L[0] };
     if (a.k === 'susto') { const k = Math.min(2, P[a.q].cash); await io.espanto(p, 'susto', a.q, k); P[a.q].cash -= k; q.alma += k; await io.alma(p, a.q, k); }
     if (a.k === 'bulo') { await io.espanto(p, 'bulo', a.q); await busca(a.q); }
-    if (a.k === 'platano') { const i = T.sort((x, y) => S[y].f - S[x].f)[Math.floor(rnd(G) * Math.min(3, T.length))]; S[i].c = 1; await io.espanto(p, 'platano', null, 0, i); }
+    if (a.k === 'platano') { const i = T.sort((x, y) => S[y].f - S[x].f)[Math.floor(rnd(G) * Math.min(3, T.length))]; S[i].c = 1; S[i].q = p; await io.espanto(p, 'platano', null, 0, i); }
     if (q.alma >= ALMA) { q.out = false; q.pos = 0; q.cash = q.alma; q.alma = 0; await io.resucita(p); }
   }
   async function turno(p) {
@@ -252,14 +271,14 @@ async function run(G, io) {
       else if (G.tuto === 1) truco = 7;
     } else {
       let a = await io.ask('roll', { p, solo: !!guion });
-      if (a.k === 'jugada' && puede(G, p, a.c, a.q)) { await jugarreta(p, a.c, a.q); if (P[p].out || P[p].preso || fin()) return; a = await io.ask('roll', { p, solo: true }); }
+      if (a.k === 'jugada' && (a.q != null || !conVictima(a.c)) && puede(G, p, a.c, a.q)) { await jugarreta(p, a.c, a.q); if (P[p].out || P[p].preso || fin()) return; a = await io.ask('roll', { p, solo: true }); }
       if (a.k === 'truco') truco = Math.max(2, Math.min(12, a.d));
     }
     if (P[p].out || P[p].preso || fin()) return;
     let x = d6(G), y = d6(G);
     if (truco) { x = Math.max(1, truco - 6) + Math.floor(rnd(G) * (Math.min(6, truco - 1) - Math.max(1, truco - 6) + 1)); y = truco - x; }
     if (G.tuto === 3) [x, y] = [1, 2]; if (G.tuto === 2) [x, y] = [4, 2];
-    const tic = P[p].bot && !(G.tuto > 1) && (G.tuto === 1 || rnd(G) < (truco ? .68 : .16)), cae = (P[p].pos + x + y) % N;
+    const tic = P[p].bot && !(G.tuto > 1) && (G.tuto === 1 || rnd(G) < (truco ? .68 : .06)), cae = (P[p].pos + x + y) % N;
     await io.roll(p, x, y, tic);
     let acusa = -1;
     if (!(G.tuto > 1)) {
@@ -280,8 +299,8 @@ async function run(G, io) {
     if (fin()) break;
     G.turn = (p + 1) % 4; if (!G.turn) { await patrulla(); await suceso(); G.round++; G.man = G.man.map(L => L.map(x => x * .85)); }
   }
-  G.over = [0, 1, 2, 3].sort((a, b) => total(G, b) - total(G, a));
+  G.over = [0, 1, 2, 3].sort((a, b) => total(G, b) - total(G, a) || G.P[b].cash - G.P[a].cash); // en empate, quien tiene más monedas sueltas
   await io.over(G.over); return G;
 }
-globalThis.Motor = { ALMA, SUCESOS, coste, mult, SHOPS, ESP, CHARS, CARTAS, N, START, PRICE, FLOOR, PASS, ROUNDS, MAXF, MAXM, ROBO, MULTA, CELDA, create, run, name, alive, mine, total, puede, conVictima, mejor, peor, alta, paraCascara };
+globalThis.Motor = { ALMA, SUCESOS, coste, mult, SHOPS, ESP, CHARS, CARTAS, N, START, PRICE, FLOOR, PASS, ROUNDS, MAXF, MAXM, ROBO, MULTA, CELDA, pesado, create, run, name, alive, mine, total, puede, conVictima, mejor, peor, alta, paraCascara };
 })();
