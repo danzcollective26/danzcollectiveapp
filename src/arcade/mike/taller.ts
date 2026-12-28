@@ -32,4 +32,12 @@ export function cleanFund(value: unknown): Fund {
   return { money: whole(raw.money, 9_999_999), perks: Object.fromEntries(PERK_IDS.map(id => [id, whole(raw.perks?.[id], PERKS[id].costs.length)])) as Perks }
 }
 export function readFund(): Fund { try { return cleanFund(JSON.parse(localStorage.getItem(STORE) ?? 'null')) } catch { return cleanFund(null) } }
+
+const HELD = 'danz-mike-money-pendiente-v1'
+/** Leaving the app mid-run writes its money down, so a phone that closes it does not lose the run. */
+export function holdRun(money: number) { try { localStorage.setItem(HELD, String(Math.max(0, Math.floor(money) || 0))) } catch { /* Private mode. */ } }
+/** Takes that note away and returns its amount (0 when there is none). */
+export function takeHeld(): number { try { const v = Number(localStorage.getItem(HELD)); localStorage.removeItem(HELD); return Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0 } catch { return 0 } }
+/** The fund at the start of a visit, with the money of a run that was cut short. */
+export function openFund(): Fund { const held = takeHeld(), fund = readFund(); if (!held) return fund; const next = earn(fund, held); saveFund(next); return next }
 export function saveFund(fund: Fund) { try { localStorage.setItem(STORE, JSON.stringify(fund)) } catch { /* Private mode: the fund lasts this visit. */ } }

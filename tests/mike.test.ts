@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BOSS_INFO, CITIES, CITY_QUIPS, cityById, MIKE_LINES, QUIPS, ROAD_HALF, ROADS } from '../src/arcade/mike/cities.ts'
-import { bosses, choose, createGame, fireDrop, MAX_SLOTS, step, upgradeOptions, type Game } from '../src/arcade/mike/engine.ts'
+import { BOSS_INFO, CITIES, CITY_QUIPS, cityById, MAP, MIKE_LINES, QUIPS, ROAD_HALF, ROADS } from '../src/arcade/mike/cities.ts'
+import { bosses, choose, createGame, fireDrop, MAX_PICKUPS, MAX_SLOTS, step, upgradeOptions, type Game } from '../src/arcade/mike/engine.ts'
 
 const run = (g: Game, seconds: number, each?: (g: Game) => void) => {
   const end = g.time + seconds
@@ -101,8 +101,54 @@ test('Mike can lose, and the DROP clears the screen', () => {
   assert.equal(fireDrop(d), false, 'needs a full bar')
   d.drop = 100
   assert.equal(fireDrop(d), true)
+  // The wave takes about half a second to cross the screen, and Mike is safe meanwhile.
+  assert.ok(d.wave && d.mike.invuln > 0.3)
   step(d)
-  assert.ok(d.enemies.filter(e => e.kind !== 'boss').length < before / 2)
+  const kills = d.kills
+  run(d, 1)
+  assert.equal(d.wave, null)
+  assert.ok(d.kills - kills > before / 2, 'the wave sweeps the screen')
+})
+
+test('the DROP hits a boss once, and wipes the zombi shots it passes', () => {
+  const g = createGame('madrid', 3); immortal(g)
+  while (!bosses(g).length && g.time < 400) run(g, 1)
+  const b = bosses(g)[0]
+  assert.ok(b)
+  g.weapons = []; g.shots = []
+  b.x = g.mike.x + 120; b.y = g.mike.y; b.hp = b.maxHp
+  g.drop = 100; fireDrop(g)
+  run(g, 1)
+  assert.equal(g.wave, null)
+  // Once is 12 %; the rest is whatever Mike's own weapons add in that second.
+  assert.ok(b.hp / b.maxHp <= 0.881 && b.hp / b.maxHp > 0.8, `boss at ${b.hp / b.maxHp}`)
+})
+
+test('a boss left behind comes back to the fight', () => {
+  const g = createGame('madrid', 3); immortal(g)
+  while (!bosses(g).length && g.time < 400) run(g, 1)
+  const b = bosses(g)[0]
+  b.hp = b.maxHp = 1e9; b.state = 'chase'
+  b.x = g.mike.x > MAP / 2 ? 60 : MAP - 60; b.y = g.mike.y > MAP / 2 ? 60 : MAP - 60
+  const far = Math.hypot(b.x - g.mike.x, b.y - g.mike.y)
+  let said = false
+  run(g, 5, q => { said ||= q.events.some(e => e.text?.startsWith('¡VUELVE')) })
+  assert.ok(said)
+  assert.ok(Math.hypot(b.x - g.mike.x, b.y - g.mike.y) < far / 2)
+})
+
+test('too many bills pile up without losing money, safes or water', () => {
+  const g = createGame('madrid', 4); immortal(g); g.weapons = []
+  const far = g.mike.x > MAP / 2 ? 100 : MAP - 300
+  const put = (kind: 'billete' | 'caja' | 'agua', value: number, i: number) => g.pickups.push({ id: 1e6 + i, kind, x: far + (i % 20) * 8, y: 100 + Math.floor(i / 20) * 8, value } as (typeof g.pickups)[number])
+  put('caja', 25, 0); put('agua', 20, 1)
+  for (let i = 2; i < MAX_PICKUPS + 100; i++) put('billete', 1, i)
+  const mine = () => g.pickups.filter(p => p.id >= 1e6)
+  const total = () => mine().filter(p => p.kind === 'billete').reduce((n, p) => n + p.value, 0), before = total()
+  step(g)
+  assert.ok(g.pickups.length <= MAX_PICKUPS)
+  assert.equal(total(), before)
+  assert.deepEqual(mine().filter(p => p.kind !== 'billete').map(p => p.kind), ['caja', 'agua'])
 })
 
 test('upgrades respect six slots and level five', () => {
@@ -238,7 +284,7 @@ test('a boss far away from Mike is never dropped, so the city stays winnable', (
 test('the 3D models of the diorama are complete and light enough for a phone', async () => {
   const { readFileSync } = await import('node:fs')
   const { parseModels, MAX_BONES } = await import('../src/arcade/mike/models3d.ts')
-  const file = readFileSync(new URL('../public/arcade/mike-money/diorama-v1.bin', import.meta.url))
+  const file = readFileSync(new URL('../public/arcade/mike-money/diorama-v2.bin', import.meta.url))
   assert.ok(file.length < 1.1e6, `${file.length} bytes`)
   const models = parseModels(new Uint8Array(file))
   for (const clip of ['idle', 'walk', 'throw', 'win']) assert.ok(models.get('mike')?.clips[clip], `Mike can ${clip}`)

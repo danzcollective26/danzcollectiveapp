@@ -124,7 +124,7 @@ export const cityById = (id: CityId) => CITIES.find(c => c.id === id)!
 /** Short, silly lines. Zombies here annoy, they never scare. */
 export const QUIPS: Record<EnemyKind | BossId, string[]> = {
   pesado: ['Oye, una cosa…', '¿Tú no eras…?', 'Te cuento mi vida', 'Escúchame un segundo'],
-  prestame: ['¿Me prestas 5 €?', 'Te lo devuelvo el lunes', 'Invítame, anda', 'Bizum y olvidamos'],
+  prestame: ['¿Me prestas 5 €?', 'Te lo devuelvo el lunes', 'Invítame, anda', 'Hazme un ingreso y olvidamos'],
   selfi: ['¡Sonríe!', '¡Dale like!', 'Uno más, que salí mal', '¡Directo!'],
   patinete: ['¡Paso, paso!', '¡Sin frenos!', '¡Por la acera!'],
   guia: ['¡Seguidme!', '¡Por aquí, grupo!'],

@@ -508,7 +508,7 @@ def bocata():
         P('cyl', x, -d - 4, 19, 5, 2.2, 1.6, ('#e8c070', '#a8803a', '#fff0b0'), rot=(0, 0, 0), subdiv=0, outline=0.5)
     P('cube', 0, 0, 48, w + 3, d + 3, 3, ('#1c4a33', '#123022', '#2f6b4f'), subdiv=0, outline=1.2)
     P('cube', 0, -d - 1, 54, 30, 1, 6, ('#ffd23f', '#a88a10', '#fff0a0'), subdiv=0, outline=0.8)
-    t = text('CALAMARES', (0, (-d - 2) * D, 54 * H), 6.5, '#2b2733', B.ROOT); t.scale = (1, 1, H)
+    t = text('CALAMARES', (0, (-d - 2.8) * D, 54 * H), 6.5, '#2b2733', B.ROOT); t.scale = (1, 1, H)
     P('cube', 44, -d - 6, 12, 7, 1, 10, ('#2b2733', '#16131a', '#4a4555'), subdiv=0, outline=0.8)
 
 

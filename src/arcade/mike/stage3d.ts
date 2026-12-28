@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { MAP, type Obstacle } from './cities.ts'
-import { orbiters, seeded, type Enemy, type Game, type GameEvent } from './engine.ts'
-import { Batch, CARD, DISC, GLOW, ink, modelMaterials, PUFF, RING, SHADE, Sprites, STAR, type Shared } from './batch3d.ts'
+import { orbiters, seeded, WAVE_SPEED, type Enemy, type Game, type GameEvent } from './engine.ts'
+import { Batch, CARD, DISC, ghostMaterials, GLOW, ink, modelMaterials, PUFF, RING, SHADE, Sprites, STAR, type Shared } from './batch3d.ts'
 import { buildGround, groundAt, type Ground } from './ground3d.ts'
 import { boneTexture, MAX_BONES, type Clip, type Model } from './models3d.ts'
 import { carXY, makeStreet, stepStreet, type Street } from './street.ts'
@@ -41,6 +41,10 @@ const MOOD = {
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 const TAU = Math.PI * 2
+/** Bodies big enough to hide Mike, like the buildings and the cars: his silhouette shows through them. */
+const COVERS = new Set(['tapon', 'tapon-rojo', 'dragon', 'seg-a', 'seg-b'])
+/** The DROP's bodyguards: how many run out, how far and for how long. */
+const RUNNERS = 8, RUN = 430, RUN_TIME = .75, SHOUT = .8
 
 export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Model>, options: { reduced: boolean; onHonk?: () => void; onLost?: () => void }): Stage3D | null {
   let renderer: THREE.WebGLRenderer
@@ -64,14 +68,17 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   const hero = models.get('mike')!, heroData = new Float32Array(MAX_BONES * 12), heroTexture = new THREE.DataTexture(heroData, MAX_BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType)
   const still = modelMaterials(shared, null, true), open = modelMaterials(shared, null, false), alive = modelMaterials(shared, texture, false), mikeMat = modelMaterials(shared, heroTexture, false)
   const batches = new Map<string, Batch>()
-  const batch = (name: string, max: number, outline = true, hole = false) => { let b = batches.get(name); if (!b) { const m = models.get(name)!; b = new Batch(scene, m, m.rows.length ? alive : hole ? still : open, max, outline); batches.set(name, b) } return b }
-  const mikeBatch = new Batch(scene, hero, mikeMat, 1); batches.set('mike', mikeBatch)
+  const batch = (name: string, max: number, outline = true, hole = false, own = name) => { let b = batches.get(own); if (!b) { const m = models.get(name)!; b = new Batch(scene, m, m.rows.length ? alive : hole ? still : open, max, outline).order(hole || COVERS.has(name) || name.startsWith('car_') ? 0 : 3); batches.set(own, b) } return b }
+  // The city and the bosses go first, then Mike's violet silhouette over whatever hides him, then the crowd and Mike.
+  const ghostMat = ghostMaterials(shared, heroTexture, 0x9a5cff, 0xfff1c8), ghost = new Batch(scene, hero, ghostMat, 1).order(2, 1); ghost.body.castShadow = ghost.body.receiveShadow = false; batches.set('silueta', ghost)
+  const mikeBatch = new Batch(scene, hero, mikeMat, 1).order(3); batches.set('mike', mikeBatch)
   const clip = (name: string, which = 'walk'): Clip => { const c = models.get(name)!.clips[which]; return [first[name] + c[0], c[1]] }
   const clips = Object.fromEntries(animated.map(n => [n, models.get(n)!.clips.walk ? clip(n) : clip(n, 'rest')])), fly = clip('paloma', 'fly')
   /** The two frames around a moment of a looping clip, and how far between them. */
   const at = ([row, n]: Clip, t: number) => { const f = ((t % 1) + 1) % 1 * n, i = Math.floor(f); return { a: row + i % n, b: row + (i + 1) % n, mix: f - i } }
 
-  const floorFx = new Sprites(scene, 420, true, 3), air = new Sprites(scene, 1500, false, 8), top = new Sprites(scene, 160, false, 9); (top.mesh.material as THREE.ShaderMaterial).depthTest = false
+  // Danger has a layer of its own: money on the street can never leave a warning without room.
+  const floorFx = new Sprites(scene, 900, true, 3), danger = new Sprites(scene, 320, true, 4), air = new Sprites(scene, 1500, false, 8), top = new Sprites(scene, 160, false, 9); (top.mesh.material as THREE.ShaderMaterial).depthTest = false
   const C = (hex: string) => tones.get(hex) ?? (tones.set(hex, ink(hex)), tones.get(hex)!), tones = new Map<string, THREE.Color>()
   const WHITE = C('#ffffff'), GOLD = C('#ffd23f'), BLACK = C('#120a1a'), RED = C('#ff3b30'), MINT = C('#5ef2a0')
 
@@ -129,7 +136,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     for (let i = 0; i < n && bits.length < SPARKS; i++) { const a = Math.random() * TAU, v = speed * (.35 + Math.random() * .75); bits.push({ kind, x, y: h, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: lift * (.5 + Math.random() * .8), t: 0, life: life * (.7 + Math.random() * .6), size: size * (.7 + Math.random() * .6), color: color(i), spin: (Math.random() - .5) * 12, bill }) }
   }
   const party = (i: number) => CONFETTI[i % CONFETTI.length], one = (hex: string) => { const c = C(hex); return () => c }
-  let hurtAt = -1e9, hurtA = 0, winAt = -1e9, throwAt = -1e9, throwA = 0, maxShot = 0, lastDust = 0, clock = 0, mx = MAP / 2, my = MAP / 2, rain = 0
+  let dropAt = -1e9, dropX = 0, dropY = 0, hurtAt = -1e9, hurtA = 0, winAt = -1e9, throwAt = -1e9, throwA = 0, maxShot = 0, lastDust = 0, clock = 0, mx = MAP / 2, my = MAP / 2, rain = 0
   function consume(events: GameEvent[]) {
     for (const e of events) {
       const big = (e.r ?? 12) > 30
@@ -141,7 +148,8 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
       else if (e.type === 'hurt') { hurtAt = clock; hurtA = Math.atan2(my - e.y, mx - e.x); spray(STAR, mx, my, 60, 4, 130, 160, .4, 7, one('#ff8a8a')) }
       else if (e.type === 'win') winAt = clock
       else if (e.type === 'level') { rings.push({ x: mx, y: my, r: 130, t: 0, life: .7, color: GOLD }); spray(STAR, mx, my, 40, 16, 160, 330, .9, 7, one('#ffe27a')) }
-      else if (e.type === 'drop') { rings.push({ x: e.x, y: e.y, r: 480, t: 0, life: .7, color: GOLD }, { x: e.x, y: e.y, r: 340, t: -.12, life: .7, color: WHITE }); spray(CARD, e.x, e.y, 40, 40, 420, 420, 1.3, 5, party); rain = reduced ? 0 : 1.1 }
+      else if (e.type === 'drop') { dropAt = clock; dropX = e.x; dropY = e.y; spray(CARD, e.x, e.y, 60, 40, 420, 420, 1.3, 5, party); spray(STAR, e.x, e.y, 50, 14, 260, 300, .8, 8, one('#ffe27a')); rain = reduced ? 0 : 1.1 }
+      else if (e.type === 'ready') { rings.push({ x: mx, y: my, r: 110, t: 0, life: .6, color: GOLD }); spray(STAR, mx, my, 60, 10, 120, 260, .7, 7, one('#ffe27a')) }
       else if (e.type === 'rage') spray(GLOW, e.x, e.y, 50, 20, 300, 260, .6, 14, one('#ff6a4a'))
       else if (e.type === 'bossdown') { spray(CARD, e.x, e.y, 60, 60, 330, 620, 1.9, 11, () => MINT, true); spray(CARD, e.x, e.y, 60, 30, 420, 480, 1.4, 6, party); spray(PUFF, e.x, e.y, 30, 16, 200, 120, .9, 40, one('#fff0cf')); rings.push({ x: e.x, y: e.y, r: 320, t: 0, life: .7, color: WHITE }) }
       else if (e.type === 'legend') spray(STAR, e.x, e.y, 50, 12, 110, 200, .8, 6, one('#bfe6ff'))
@@ -150,10 +158,13 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
 
   // ── Characters ──
   type Seen = { x: number; y: number; yaw: number; kind: string; size: number; r: number; tint?: THREE.Color; tick: number; phase: number }
-  const seen = new Map<number, Seen>(), fallen: (Seen & { t: number; dx: number; dy: number })[] = [], labels: Label[] = []; let tick = 0, yawMike = 0, walk = 0, pace = 0, throwK = 0, lastTurn = 0
+  const flashed = new Map<number, number>(), seen = new Map<number, Seen>(), fallen: (Seen & { t: number; dx: number; dy: number })[] = [], labels: Label[] = []; let tick = 0, yawMike = 0, walk = 0, pace = 0, throwK = 0, lastTurn = 0
   const nameOf = (e: Enemy) => e.kind !== 'boss' ? e.kind : e.state === 'segment' ? (e.segment ?? 0) % 2 ? 'seg-b' : 'seg-a' : e.boss === 'tapon' ? e.state === 'charge' ? 'tapon-rojo' : 'tapon' : e.boss === 'dragon' ? 'dragon' : e.boss === 'banderin' ? 'guia' : 'foto'
   const spot = (x: number, y: number, r: number, h = 0) => { floorFx.add(SHADE, x, groundAt(x, y) + 1.4, y, r * 1.15, r * 1.15, BLACK, (quality ? .2 : .46) * Math.max(.3, 1 - h / 160)) }
   const meter = (x: number, y: number, h: number, w: number, k: number, color: THREE.Color) => { const base = groundAt(x, y) + h; top.add(CARD, x, base, y, w / 2 + 2, 4.4, BLACK, 1); top.add(CARD, x - w / 2 * (1 - k), base, y, Math.max(.01, w / 2 * k), 2.8, color, 1) }
+
+  /** A boss under constant fire blinks four times a second at most, so its colours stay on screen. */
+  const blinks = (id: number, now: number) => { const t = flashed.get(id) ?? -1e9; if (now - t > 250) { flashed.set(id, now); return true } return now - t < 70 }
 
   function enemies(g: Game, now: number, dt: number) {
     const m = g.mike; tick++
@@ -166,9 +177,9 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
       s.yaw = turn(s.yaw, aim, ease(boss ? 7 : 9, dt)); s.x = e.x; s.y = e.y; s.kind = name; s.tick = tick; s.size = size
       s.phase += dt * (boss ? e.state === 'charge' ? 4.5 : 1.7 : rides ? 1.2 : Math.min(2.6, .75 + e.speed / 75))
       if (Math.abs(e.x - look.x) > visW * .5 + 120 || e.y < look.z - farAway - 60 || e.y > look.z + near + 160) continue
-      const d = Math.hypot(e.x - m.x, e.y - m.y) || 1, hit = e.flash > 0 ? Math.min(1, e.flash / .08) : 0, kick = boss ? 2 : 7 * hit, x = e.x + (e.x - m.x) / d * kick, y = e.y + (e.y - m.y) / d * kick
+      const d = Math.hypot(e.x - m.x, e.y - m.y) || 1, hit = e.flash > 0 && (!boss || blinks(e.id, now)) ? Math.min(1, e.flash / .08) : 0, kick = boss ? 2 : 7 * hit, x = e.x + (e.x - m.x) / d * kick, y = e.y + (e.y - m.y) / d * kick
       const h = dragon ? 46 + Math.sin(now / 260 - (e.segment ?? -1) * .55) * (reduced ? 0 : 14) : groundAt(e.x, e.y), f = at(clips[name], reduced ? 0 : s.phase)
-      batch(name, boss ? 30 : CROWD).add(x, h, y, s.yaw + (name === 'dragon' || e.state === 'segment' ? 0 : 0), size, { ...f, flash: hit * (boss ? .22 : .7), squash: 1 - hit * .16, tint: s.tint, pitch: hit * -.12, roll: rides && !reduced ? Math.sin(now / 160 + e.id) * .07 : 0 })
+      batch(name, boss ? 30 : CROWD).add(x, h, y, s.yaw + (name === 'dragon' || e.state === 'segment' ? 0 : 0), size, { ...f, flash: hit * (boss ? .16 : .7), squash: 1 - hit * .16, tint: s.tint, pitch: hit * -.12, roll: rides && !reduced ? Math.sin(now / 160 + e.id) * .07 : 0 })
       spot(x, y, e.r * (dragon ? 1.5 : boss ? 1.7 : 1.35), dragon ? 60 : 0)
       const tall = models.get(name)!.height * size
       if (boss && e.state !== 'segment') { const p = reduced ? .5 : .5 + .5 * Math.sin(now / 220), r = e.r * (1.75 + p * .15); floorFx.add(RING, e.x, groundAt(e.x, e.y) + 1.6, e.y, r, r, RED, .35 + p * .3) }
@@ -202,12 +213,16 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     const before = yawMike; yawMike = turn(yawMike, want, ease(15, dt)); if (dt) lastTurn += (Math.max(-1, Math.min(1, (yawMike - before) / dt / 9)) - lastTurn) * ease(10, dt)
     if (moving) walk += dt * m.speed / 105; heroRow.fill(0)
     const blend = (clip: Clip, t: number, k: number) => { if (k < .002) return; const f = at(clip, t); mixRow(heroRow, f.a, k * (1 - f.mix)); mixRow(heroRow, f.b, k * f.mix) }
-    const c = hero.clips, w = won ? 1 : 0, upper = throwK * (1 - w)
-    blend(c.win, now / 760, w); blend(c.walk, walk, (1 - w) * pace * (1 - upper * .75)); blend(c.idle, reduced ? 0 : now / 1500, (1 - w) * (1 - pace) * (1 - upper * .85)); blend(c.throw, 0, (1 - w) * upper * (pace * .75 + (1 - pace) * .85))
+    // The DROP takes over his whole body: he crouches, bursts open and holds it, once.
+    const shout = (now - dropAt) / 1000 / SHOUT, d = shout < 1 && !won ? Math.min(1, shout * 9, (1 - shout) * 6) : 0
+    const c = hero.clips, w = Math.max(won ? 1 : 0, d), upper = throwK * (1 - w)
+    if (d) { const [row, n] = c.drop, f = Math.min(n - 1.001, shout * n), i = Math.floor(f); mixRow(heroRow, row + i, d * (1 - f + i)); mixRow(heroRow, row + i + 1, d * (f - i)) }
+    else blend(c.win, now / 760, w)
+     blend(c.walk, walk, (1 - w) * pace * (1 - upper * .75)); blend(c.idle, reduced ? 0 : now / 1500, (1 - w) * (1 - pace) * (1 - upper * .85)); blend(c.throw, 0, (1 - w) * upper * (pace * .75 + (1 - pace) * .85))
     // Packed as three texels per bone.
     heroData.set(heroRow); heroTexture.needsUpdate = true
-    const hurt = Math.max(0, 1 - (now - hurtAt) / 250), ox = Math.cos(hurtA) * 9 * hurt, oy = Math.sin(hurtA) * 9 * hurt, blink = m.invuln > 0 && !reduced && Math.floor(now / 70) % 2 === 0, x = m.x + ox, y = m.y + oy, h = groundAt(x, y)
-    mikeBatch.add(x, h, y, yawMike, 1.02, { flash: hurt > .2 ? -hurt * .7 : blink ? .14 : 0, pitch: pace * .06 - hurt * .3, roll: reduced ? 0 : -lastTurn * .16 * pace, squash: 1 - hurt * .12 })
+    const hurt = Math.max(0, 1 - (now - hurtAt) / 250), ox = Math.cos(hurtA) * 9 * hurt, oy = Math.sin(hurtA) * 9 * hurt, blink = m.invuln > 0 && !g.wave && !reduced && Math.floor(now / 70) % 2 === 0, x = m.x + ox, y = m.y + oy, h = groundAt(x, y)
+    const pose = { flash: hurt > .2 ? -hurt * .7 : blink ? .14 : 0, pitch: pace * .06 - hurt * .3, roll: reduced ? 0 : -lastTurn * .16 * pace, squash: 1 - hurt * .12 }; mikeBatch.add(x, h, y, yawMike, 1.02, pose); ghost.add(x, h, y, yawMike, 1.02, pose)
     const pulse = reduced ? 1 : 1 + Math.sin(now / 300) * .06; spot(x, y, 26)
     floorFx.add(GLOW, x, h + 1.7, y, 92 * pulse, 92 * pulse, GOLD, 0, .42); floorFx.add(RING, x, h + 1.8, y, 37 * pulse, 37 * pulse, GOLD, .75)
     if (moving && !reduced && now - lastDust > 130) { lastDust = now; spray(PUFF, x - Math.sin(yawMike) * 14, y - Math.cos(yawMike) * 14, 5, 1, 22, 26, .45, 9, one('#f3dfc0')) }
@@ -222,7 +237,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     if (city !== g.city.id) build(g)
     clock = now; measure(dt, now)
     const m = g.mike; mx = m.x; my = m.y; labels.length = 0; shared.uTime.value = now / 1000
-    for (const b of batches.values()) b.reset(); floorFx.reset(); air.reset(); top.reset()
+    for (const b of batches.values()) b.reset(); floorFx.reset(); danger.reset(); air.reset(); top.reset()
     // Camera: ahead of Mike's walk, and swinging to a boss when it arrives.
     if (!reduced && g.phase === 'playing') { const k = ease(2.5, dt); leadX += (g.input.x * 46 - leadX) * k; leadY += (g.input.y * 60 - leadY) * k }
     let cx = m.x + leadX, cy = m.y + leadY
@@ -258,8 +273,16 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
 
     enemies(g, now, dt); mike(g, now, dt)
     for (const o of orbiters(g)) {
-      if (o.kind === 'guarda') { const a = Math.atan2(o.y - m.y, o.x - m.x); batch('guarda', 6).add(o.x, groundAt(o.x, o.y), o.y, Math.atan2(-Math.sin(a), Math.cos(a)), 1.12, at(clips.guarda, reduced ? 0 : now / 560)); spot(o.x, o.y, 26) }
+      if (o.kind === 'guarda') { const a = Math.atan2(o.y - m.y, o.x - m.x); batch('guarda', 16).add(o.x, groundAt(o.x, o.y), o.y, Math.atan2(-Math.sin(a), Math.cos(a)), 1.12, at(clips.guarda, reduced ? 0 : now / 560)); spot(o.x, o.y, 26) }
       else { batch('cadena', 6).add(o.x, 34, o.y, now / 130, 1.05, { pitch: .5 }); air.add(GLOW, o.x, 34, o.y, 44, 44, GOLD, 0, .4); spot(o.x, o.y, 16, 40) }
+    }
+    // The DROP: bodyguards burst out in a star behind the golden front that sweeps the street.
+    const since = (now - dropAt) / 1000
+    if (since < .6) { const reach = Math.max(8, since * WAVE_SPEED), a = 1 - (since / .6) ** 3, h = groundAt(dropX, dropY) + 4; danger.add(GLOW, dropX, h, dropY, reach * 1.25, reach * 1.25, GOLD, 0, .55 * a); danger.add(RING, dropX, h + .2, dropY, reach, reach, GOLD, a) }
+    if (since < RUN_TIME && !reduced) for (let i = 0; i < RUNNERS; i++) {
+      const a = (i + .5) / RUNNERS * TAU, k = since / RUN_TIME, far = 24 + RUN * (1 - (1 - k) ** 2), x = dropX + Math.cos(a) * far, y = dropY + Math.sin(a) * far
+      batch('guarda', 16).add(x, groundAt(x, y), y, Math.atan2(Math.cos(a), Math.sin(a)), 1.25 * Math.min(1, k * 8, (1 - k) * 5), { ...at(clips.guarda, since * 4), pitch: .3 }); spot(x, y, 24)
+      if (Math.random() < .35) spray(PUFF, x, y, 8, 1, 40, 40, .5, 16, one('#fff0cf'))
     }
     for (const t of g.turrets) { batch('impresora', 6).add(t.x, groundAt(t.x, t.y), t.y, 0, 1.7, { squash: reduced ? 1 : 1 + Math.sin(now / 70) * .04 }); spot(t.x, t.y, 34); air.add(GLOW, t.x, 34, t.y, 60, 60, MINT, 0, .28) }
 
@@ -267,32 +290,38 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     for (const p of g.pickups) {
       if (p.x < left - 30 || p.x > right + 30 || p.y < back || p.y > front + 40) continue
       const h = groundAt(p.x, p.y), bob = reduced ? 0 : Math.sin(now / 240 + p.id) * 3, rich = p.kind === 'billete' && p.value > 3, tone = p.kind === 'caja' || rich ? GOLD : p.kind === 'agua' ? C('#6bd5ff') : MINT
-      const size = p.kind === 'caja' ? 1.5 : 1.15; batch(p.kind === 'billete' ? rich ? 'billete_oro' : 'billete' : p.kind, 160).add(p.x, h + (p.kind === 'caja' ? 3 : 11) + bob, p.y, reduced ? 0 : Math.sin(now / 520 + p.id * 1.7) * .9, size)
-      const beat = .5 + .5 * Math.sin(now / 260 + p.id), r = p.kind === 'caja' ? 44 : 15; floorFx.add(GLOW, p.x, h + 1.6, p.y, r * 1.9, r * 1.9, tone, 0, .5); floorFx.add(RING, p.x, h + 1.8, p.y, r + beat * 3, r + beat * 3, tone, .3 + .4 * beat)
+      const size = p.kind === 'caja' ? 1.5 : 1.15; batch(p.kind === 'billete' ? rich ? 'billete_oro' : 'billete' : p.kind, 400).add(p.x, h + (p.kind === 'caja' ? 3 : 11) + bob, p.y, reduced ? 0 : Math.sin(now / 520 + p.id * 1.7) * .9, size)
+      // Bills only shine near Mike; far ones wait quietly, so a carpet of money never outshines the crowd. Prizes always do.
+      const prize = p.kind !== 'billete' || rich, close = prize ? 1 : Math.max(0, Math.min(1, (230 - Math.hypot(p.x - m.x, p.y - m.y)) / 70))
+      const beat = .5 + .5 * Math.sin(now / 260 + p.id), r = p.kind === 'caja' ? 44 : 15; floorFx.add(GLOW, p.x, h + 1.6, p.y, r * 1.9, r * 1.9, tone, 0, prize ? .5 : .1 + .25 * close); if (close > 0) floorFx.add(RING, p.x, h + 1.8, p.y, r + beat * 3, r + beat * 3, tone, (.3 + .4 * beat) * (prize ? 1 : close * .8))
       if (p.kind === 'caja') air.add(GLOW, p.x, h + 60, p.y, 20, 110, GOLD, 0, .5)
-      const tw = (now / 1000 + p.id * .37) % 2.2; if (tw < .35 && !reduced) air.add(STAR, p.x + 8, h + 24 + bob, p.y + 4, Math.sin(tw / .35 * Math.PI) * 9, Math.sin(tw / .35 * Math.PI) * 9, WHITE, 1, 1, tw * 4, 10)
+      const tw = (now / 1000 + p.id * .37) % 2.2; if (tw < .35 && !reduced && close > .5) air.add(STAR, p.x + 8, h + 24 + bob, p.y + 4, Math.sin(tw / .35 * Math.PI) * 9, Math.sin(tw / .35 * Math.PI) * 9, WHITE, 1, 1, tw * 4, 10)
     }
     shots(g, now)
     // Boss attacks: one red language for all of them, filling up as they charge.
-    for (const w of g.warnings) { const h = groundAt(w.x, w.y) + 2, k = Math.min(1, w.t / w.total); floorFx.add(DISC, w.x, h, w.y, w.r, w.r, RED, .16); floorFx.add(DISC, w.x, h + .2, w.y, w.r * k, w.r * k, RED, .36); floorFx.add(RING, w.x, h + .4, w.y, w.r, w.r, RED, .95) }
-    for (const e of g.enemies) if (e.boss === 'tapon' && e.state === 'aim' && e.aimX !== undefined) { const a = Math.atan2(e.aimY! - e.y, e.aimX - e.x), k = Math.max(0, Math.min(1, 1 - e.timer / (e.raged ? .6 : .85))); for (const [len, alpha] of [[560, .2], [560 * k, .36]]) floorFx.add(CARD, e.x + Math.cos(a) * len / 2, 2.4, e.y + Math.sin(a) * len / 2, len / 2, e.r * .8, RED, alpha, alpha, a) }
+    for (const w of g.warnings) { const h = groundAt(w.x, w.y) + 2, k = Math.min(1, w.t / w.total); danger.add(DISC, w.x, h, w.y, w.r, w.r, RED, .16); danger.add(DISC, w.x, h + .2, w.y, w.r * k, w.r * k, RED, .36); danger.add(RING, w.x, h + .4, w.y, w.r, w.r, RED, .95) }
+    for (const e of g.enemies) if (e.boss === 'tapon' && e.state === 'aim' && e.aimX !== undefined) { const a = Math.atan2(e.aimY! - e.y, e.aimX - e.x), k = Math.max(0, Math.min(1, 1 - e.timer / (e.raged ? .6 : .85))); const wide = e.r + 18, dx = Math.cos(a), dy = Math.sin(a), run = 560 * .85 + 18 // as wide and as long as the hit itself
+      for (const [len, alpha] of [[run, .2], [run * k, .36]]) danger.add(CARD, e.x + dx * len / 2, 2.4, e.y + dy * len / 2, len / 2, wide, RED, alpha, alpha, a)
+      for (const side of [-1, 1]) danger.add(CARD, e.x + dx * run / 2 - dy * side * wide, 2.6, e.y + dy * run / 2 + dx * side * wide, run / 2, 2.6, C('#fff1c8'), .8, .8, a) }
 
     particles(dt, now, g)
-    for (const b of batches.values()) b.flush(quality > 0 || b === mikeBatch)
-    floorFx.flush(); air.flush(); top.flush(); renderer.render(scene, camera)
+    for (const b of batches.values()) b.flush(quality > 0 || b === mikeBatch || b === ghost)
+    floorFx.flush(); danger.flush(); air.flush(); top.flush(); renderer.render(scene, camera)
   }
 
   function shots(g: Game, now: number) {
     for (const s of g.shots) {
       const a = Math.atan2(s.vx, s.vy), sp = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp, h = groundAt(s.x, s.y) + 36
-      if (s.kind === 'billete') { batch('billete', 160).add(s.x, h, s.y, a + Math.PI / 2, 1.35, { pitch: reduced ? 0 : Math.sin(now / 60 + s.id) * .7, roll: .1 }); if (quality) for (let i = 1; i < 4; i++) air.add(GLOW, s.x - ux * i * 13, h + 6, s.y - uy * i * 13, 15 - i * 3, 11 - i * 2, MINT, 0, .5 - i * .12) }
+      if (s.kind === 'billete') { batch('billete', 200, true, false, 'billete-tiro').add(s.x, h, s.y, a + Math.PI / 2, 1.35, { pitch: reduced ? 0 : Math.sin(now / 60 + s.id) * .7, roll: .1 }); if (quality) for (let i = 1; i < 4; i++) air.add(GLOW, s.x - ux * i * 13, h + 6, s.y - uy * i * 13, 15 - i * 3, 11 - i * 2, MINT, 0, .5 - i * .12) }
       else if (s.kind === 'moneda') { batch('moneda', 60).add(s.x, h, s.y, now / 60 + s.id, 1.35); air.add(GLOW, s.x, h, s.y, 24, 24, GOLD, 0, .5) }
       else if (s.kind === 'maletin') { const k = s.t && s.total ? s.t / s.total : 0, up = Math.sin(k * Math.PI) * 90; batch('maletin', 12).add(s.x, up + 14, s.y, now / 300, 1.4, { pitch: reduced ? 0 : k * 6 }); spot(s.x, s.y, 22, up); if (s.tx !== undefined && s.ty !== undefined) floorFx.add(RING, s.tx, groundAt(s.tx, s.ty) + 2, s.ty, s.radius ?? 60, s.radius ?? 60, GOLD, .5) }
-      else if (s.from !== 'zombi') continue
-      else if (s.kind === 'mapa') { batch('mapa', 40).add(s.x, h, s.y, now / 170, 1.05, { pitch: .4 }); spot(s.x, s.y, 14, 30); air.add(GLOW, s.x, h, s.y, 26, 26, C('#ff8ab8'), 0, .5) }
-      else if (s.kind === 'flash') { air.add(DISC, s.x, h, s.y, 8, 8, C('#6bd5ff'), 1); air.add(DISC, s.x, h, s.y, 5, 5, WHITE, 1, 1, 0, 2); air.add(GLOW, s.x, h, s.y, 36, 36, C('#bfe8ff'), 0, .8); floorFx.add(RING, s.x, h - 34, s.y, 11, 11, C('#6bd5ff'), .6) }
-      else if (s.kind === 'claxon') { for (let i = 0; i < 3; i++) air.add(RING, s.x - ux * i * 9, h, s.y - uy * i * 9, 15 - i * 3, 15 - i * 3, GOLD, 1 - i * .28); air.add(GLOW, s.x, h, s.y, 34, 34, GOLD, 0, .5); floorFx.add(RING, s.x, h - 34, s.y, 11, 11, GOLD, .5) }
-      else { const flag = s.kind === 'banderin', tone = C(flag ? '#ff5a4a' : '#ff9a3a'); batch('petardo', 80).add(s.x, h, s.y, a - Math.PI / 2, flag ? 1.1 : 1.35, { roll: reduced ? 0 : now / 200 }); air.add(GLOW, s.x - ux * 8, h, s.y - uy * 8, 32 + Math.sin(now / 40 + s.id) * 5, 32, tone, 0, .85); floorFx.add(RING, s.x, h - 34, s.y, 11, 11, tone, .6) }
+      if (s.from !== 'zombi') continue
+      // Whatever a zombi throws carries the same red ring, in the air and on the street: red hurts, gold and green are yours.
+      danger.add(DISC, s.x, h - 34, s.y, 15, 15, RED, .3); danger.add(RING, s.x, h - 34, s.y, 16, 16, RED, .95); air.add(GLOW, s.x, h, s.y, 40, 40, RED, 0, .55)
+      if (s.kind === 'mapa') { batch('mapa', 40).add(s.x, h, s.y, now / 170, 1.05, { pitch: .4 }); spot(s.x, s.y, 14, 30); air.add(GLOW, s.x, h, s.y, 26, 26, C('#ff8ab8'), 0, .5) }
+      else if (s.kind === 'flash') { air.add(DISC, s.x, h, s.y, 8, 8, C('#6bd5ff'), 1); air.add(DISC, s.x, h, s.y, 5, 5, WHITE, 1, 1, 0, 2); air.add(GLOW, s.x, h, s.y, 36, 36, C('#bfe8ff'), 0, .8) }
+      else if (s.kind === 'claxon') { for (let i = 0; i < 3; i++) air.add(RING, s.x - ux * i * 9, h, s.y - uy * i * 9, 15 - i * 3, 15 - i * 3, i ? RED : C('#fff1c8'), 1 - i * .28) }
+      else { const flag = s.kind === 'banderin', tone = C(flag ? '#ff5a4a' : '#ff9a3a'); batch('petardo', 80).add(s.x, h, s.y, a - Math.PI / 2, flag ? 1.1 : 1.35, { roll: reduced ? 0 : now / 200 }); air.add(GLOW, s.x - ux * 8, h, s.y - uy * 8, 32 + Math.sin(now / 40 + s.id) * 5, 32, tone, 0, .85) }
     }
   }
 
@@ -304,7 +333,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
       const p = bits[i]; p.t += dt; if (p.t >= p.life) { bits[i] = bits[bits.length - 1]; bits.pop(); continue }
       const k = p.t / p.life, puff = p.kind === PUFF; p.vy -= (puff ? 40 : p.bill ? 420 : 620) * dt; if (p.bill) p.vy = Math.max(-190, p.vy); if (puff) { p.vx *= .93; p.vz *= .93 }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < 3) { p.y = 3; p.vy = Math.abs(p.vy) * .35; p.vx *= .6; p.vz *= .6 }
-      if (p.bill) { batch('billete', 160).add(p.x, p.y, p.z, p.t * p.spin, p.size / 10 * 1.3, { pitch: p.t * p.spin * .7 }); continue }
+      if (p.bill) { batch('billete', 200, true, false, 'billete-lluvia').add(p.x, p.y, p.z, p.t * p.spin, p.size / 10 * 1.3, { pitch: p.t * p.spin * .7 }); continue }
       const fade = Math.min(1, (1 - k) * 2.4)
       if (puff) air.add(PUFF, p.x, p.y, p.z, p.size * (.5 + k), p.size * (.5 + k), p.color, .62 * (1 - k)); else if (p.kind === GLOW) air.add(GLOW, p.x, p.y, p.z, p.size, p.size, p.color, 0, fade)
       else air.add(p.kind, p.x, p.y, p.z, p.size * (p.kind === CARD ? Math.abs(Math.cos(p.t * p.spin)) + .15 : 1), p.size, p.color, fade, fade, p.t * p.spin)
@@ -330,7 +359,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   return {
     resize, consume, draw, project, inView, labels,
     dispose() {
-      canvas.removeEventListener('webglcontextlost', lost); ground?.dispose(); batches.forEach(b => b.dispose()); for (const s of [floorFx, air, top]) s.dispose(); for (const m of [still, open, alive, mikeMat]) m.dispose()
+      canvas.removeEventListener('webglcontextlost', lost); ground?.dispose(); batches.forEach(b => b.dispose()); for (const s of [floorFx, danger, air, top]) s.dispose(); for (const m of [still, open, alive, mikeMat, ghostMat]) m.dispose()
       texture.dispose(); heroTexture.dispose(); sun.shadow.map?.dispose(); renderer.dispose()
     },
   }

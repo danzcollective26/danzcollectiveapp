@@ -12,7 +12,7 @@ import { billSprite, coinSprite, groundTile, guardSprite, mikeSprite, printerSpr
  * a night layer with holes cut out by street lights, Mike's glow and the money, plus additive glows.
  * Only what the camera sees is drawn and every effect list is capped, so it holds 60 fps on a mid phone.
  */
-type Fx = { kind: 'text' | 'ring' | 'flash' | 'cash'; x: number; y: number; t: number; life: number; text?: string; color: string; r: number; big?: boolean }
+type Fx = { kind: 'text' | 'ring' | 'flash' | 'cash'; x: number; y: number; t: number; life: number; text?: string; color: string; r: number; big?: boolean; mike?: boolean; story?: boolean }
 type Particle = { kind: 'smoke' | 'spark' | 'coin' | 'confetti' | 'bill'; x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string; rot: number; spin: number }
 type Light = { x: number; y: number; r: number; color: string; glow: number }
 type Decal = { x: number; y: number; kind: string; rot: number; s: number }
@@ -324,11 +324,18 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     stage?.consume(events)
     for (const e of events) {
       if (e.type === 'quip' || e.type === 'level' || e.type === 'win' || e.type === 'lose' || e.type === 'drop') {
+        // Mike's own line hangs over his head, follows him and takes the place of small talk, never of a legend.
+        if (e.type === 'quip' && e.mike) {
+          if (fx.some(f => f.story)) continue
+          for (const f of fx.filter(f => f.kind === 'text' && !f.big)) fx.splice(fx.indexOf(f), 1)
+          fx.push({ kind: 'text', x: g0x, y: g0y, t: 0, life: 2, text: e.text, color: e.color ?? '#d9b8ff', r: 0, big: false, mike: true }); continue
+        }
         // At most two speech bubbles at once, never stacked on top of each other (MM34).
         // MM41: one speech bubble at a time, never within about one Mike-height of him.
         if (e.type === 'quip' && (fx.some(f => f.kind === 'text' && !f.big) || Math.hypot(e.x - g0x, e.y - g0y) < 110)) continue
-        if (e.type === 'level') { fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.08, color: 'rgba(255,255,255,.25)', r: 0 }); fx.push({ kind: 'text', x: g0x, y: g0y - (cssH * 0.22) / zoom, t: 0, life: 0.9, text: e.text, color: '#ffd23f', r: 0, big: true }); continue }
-        fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: e.type === 'quip' ? 2.5 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
+        if (e.type === 'drop') { for (const f of fx.filter(f => f.kind === 'text')) fx.splice(fx.indexOf(f), 1); fx.push({ kind: 'text', x: g0x, y: g0y - (cssH * 0.25) / zoom, t: 0, life: 1.3, text: e.text, color: '#ffd23f', r: 0, big: true, mike: true }) }
+        else if (e.type === 'level') { fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.08, color: 'rgba(255,255,255,.25)', r: 0 }); fx.push({ kind: 'text', x: g0x, y: g0y - (cssH * 0.22) / zoom, t: 0, life: 0.9, text: e.text, color: '#ffd23f', r: 0, big: true }) }
+        else fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: e.type === 'quip' ? 2.5 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
       }
       if (e.type === 'kill') {
         const big = (e.r ?? 12) > 30
@@ -361,11 +368,14 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.4, color: e.color ?? '#ffd23f', r: e.r ?? 60 })
         if (!reduced) for (let i = 0; i < 10; i++) particle('spark', e.x, e.y, 320, 0.3, 2.5, e.color ?? '#ffd23f')
       }
-      if (e.type === 'hurt') { hurtAt = performance.now(); hurtA = Math.atan2(g0y - e.y, g0x - e.x); if (!reduced) shake = 0.18 }
+      if (e.type === 'hurt') { hurtAt = performance.now(); hurtA = Math.atan2(g0y - e.y, g0x - e.x); if (!reduced) { shake = 0.18; shakeAmp = 9 } }
       if (e.type === 'win') winAt = performance.now()
       if (e.type === 'drop') {
-        fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: reduced ? 0.25 : 0.6, color: '#ffd23f', r: 0 })
+        fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.25, color: 'rgba(255,210,63,.6)', r: 0 })
         if (!reduced) {
+          // A held breath, then the street shakes while the wave goes out.
+          freeze = 0.08; shake = 0.4; shakeAmp = 10
+          if (!stage) fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.45, color: '#ffd23f', r: 480 })
           for (let i = 0; i < 40; i++) particle('confetti', e.x, e.y, 420, 1.2, 3.5, CONFETTI[i % CONFETTI.length])
           // Money rain: bills tumble down across the whole screen.
           const vw = cssW / zoom, vh = cssH / zoom
@@ -395,7 +405,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       if (e.type === 'legend') {
         // A legend outranks small talk: it takes the place of the oldest bubble if two are up.
         for (const f of fx.filter(f => f.kind === 'text' && !f.big)) fx.splice(fx.indexOf(f), 1)
-        fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 3, text: e.text ?? '', color: e.color ?? '#bfe6ff', r: 0, big: false })
+        fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 3, text: e.text ?? '', color: e.color ?? '#bfe6ff', r: 0, big: false, story: true })
         if (!reduced) for (let i = 0; i < 14; i++) particle('spark', e.x, e.y + 40, 120, 0.6, 2, '#bfe6ff')
       }
     }
@@ -582,7 +592,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
 
   /** Texts, arrows and banners, on their own layer above the world. In 3D the stage says where each point lands. */
   /** The same text, moved to where the 3D camera sees its place in the city. */
-  function onStage(f: Fx): Fx { const p = stage!.project(f.x, f.kind === 'cash' ? f.y + 52 : f.big ? f.y : f.y + 34, f.kind === 'cash' ? 104 : f.big ? 0 : 98); return { ...f, x: p.x / zoom, y: p.y / zoom } }
+  function onStage(f: Fx): Fx { const p = stage!.project(f.x, f.kind === 'cash' ? f.y + 52 : f.big ? f.y : f.y + 34, f.kind === 'cash' ? 104 : f.big ? 0 : f.mike ? 116 : 98); return { ...f, x: p.x / zoom, y: p.y / zoom } }
   function overlay(g: Game, dt: number, now: number, anim: number, cx: number, cy: number, sx: number, sy: number, inView: (x: number, y: number) => boolean) {
     const m = g.mike
     // Speech bubbles and big text sit above the night so they always read.
@@ -606,7 +616,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (!needUi) { for (let i = fx.length - 1; i >= 0; i--) { fx[i].t += dt; if (fx[i].t >= fx[i].life) fx.splice(i, 1) } ctx = main; return }
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (-cx * zoom + sx), dpr * (-cy * zoom + sy))
     viewL = cx - sx / zoom; viewR = cx + (cssW - sx) / zoom; viewT = cy - sy / zoom + (hudBottom(now) + (banner || barrioToast ? 64 : 8)) / zoom
-    for (const f of fx) { f.t += dt; const p = stage && (f.kind === 'text' || f.kind === 'cash') ? onStage(f) : f; if (f.kind === 'text') bubble(p, f.t / f.life); else if (f.kind === 'cash') cash(p, f.t / f.life) }
+    for (const f of fx) { f.t += dt; if (f.mike) { f.x = m.x; f.y = f.big ? m.y - (cssH * 0.25) / zoom : stage ? m.y - 34 : m.y - 96 } const p = stage && (f.kind === 'text' || f.kind === 'cash') ? onStage(f) : f; if (f.kind === 'text') bubble(p, f.t / f.life); else if (f.kind === 'cash') cash(p, f.t / f.life) }
     if (stage) for (const l of stage.labels) { const p = stage.project(l.x, l.y, l.h); if (p.x > -30 && p.x < cssW + 30 && p.y > 0 && p.y < cssH) floatText(l.text, p.x / zoom, p.y / zoom, l.size, l.color) }
 
     // Screen space.
@@ -1377,7 +1387,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx.globalAlpha = 0.5; ctx.drawImage(soft('#ffd23f', 0.3), m.x - 58 * pulse, m.y + 12 - 20 * pulse, 116 * pulse, 40 * pulse); ctx.globalAlpha = 1
     ctx.fillStyle = 'rgba(10,6,16,.45)'; ctx.beginPath(); ctx.ellipse(m.x, m.y + 12, 15, 5.5, 0, 0, Math.PI * 2); ctx.fill()
     ctx.strokeStyle = 'rgba(255,210,63,.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(m.x, m.y + 12, 34 * pulse, 12 * pulse, 0, 0, Math.PI * 2); ctx.stroke()
-    const blink = m.invuln > 0 && !reduced && Math.floor(now / 70) % 2 === 0
+    const blink = m.invuln > 0 && !g.wave && !reduced && Math.floor(now / 70) % 2 === 0
     if (blink) ctx.globalAlpha = 0.45
     const ready = face.complete && face.naturalWidth > 0
     // Standing still: the 3D Mike breathes and faces the camera instead of freezing mid-stride.
@@ -1424,7 +1434,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (s.from !== 'zombi') return
     if (kind === 'flash') { ctx.fillStyle = '#ffffff'; circle(x, y, 8); ctx.fill(); ctx.fillStyle = '#6bd5ff'; circle(x, y, 4); ctx.fill(); light(x, y, 50, '#ffffff', 0.5) }
     else if (kind === 'mapa') { ctx.save(); ctx.translate(x, y); ctx.rotate(anim / 150); rect(-8, -7, 16, 14, 2, '#efe6cf', 1.5); ctx.fillStyle = '#ff5fa2'; ctx.fillRect(-1, -7, 2, 14); ctx.restore() }
-    else if (kind === 'claxon') { ctx.lineWidth = 3; ctx.strokeStyle = '#ffd23f'; for (let i = 0; i < 3; i++) { ctx.globalAlpha = 1 - i * 0.3; ctx.beginPath(); ctx.arc(x, y, 5 + i * 5, -0.8, 0.8); ctx.stroke() } ctx.globalAlpha = 1; light(x, y, 40, '#ffd23f', 0.3) }
+    else if (kind === 'claxon') { ctx.lineWidth = 3; ctx.strokeStyle = '#ff3b30'; for (let i = 0; i < 3; i++) { ctx.globalAlpha = 1 - i * 0.3; ctx.beginPath(); ctx.arc(x, y, 5 + i * 5, -0.8, 0.8); ctx.stroke() } ctx.globalAlpha = 1; light(x, y, 40, '#ff3b30', 0.3) }
     else if (kind === 'banderin') { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(vy, vx)); ctx.fillStyle = '#ff4a3d'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-8, -8); ctx.lineTo(10, 0); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); light(x, y, 36, '#ff4a3d', 0.35) }
     else { const fl = reduced ? 1 : 1 + Math.sin(anim / 40 + s.id) * 0.2; ctx.fillStyle = '#ff8a1f'; circle(x, y, 8 * fl); ctx.fill(); ctx.fillStyle = '#ffe27a'; circle(x, y, 4 * fl); ctx.fill(); light(x, y, 60, '#ff8a1f', 0.5) }
   }

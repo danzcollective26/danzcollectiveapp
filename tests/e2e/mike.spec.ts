@@ -61,9 +61,35 @@ test('the 3D city is the normal look and ARCADE RETRO brings the sprites back', 
 
 test('without the 3D models the game still starts, with the sprites', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
-  await page.route('**/diorama-v1.bin', route => route.abort())
+  await page.route('**/diorama-v2.bin', route => route.abort())
   await page.goto('/?seccion=arcade&juego=mike-money')
   await page.getByRole('button', { name: 'JUGAR AHORA' }).click()
   await expect(page.locator('.mike-game')).toHaveAttribute('data-look', 'retro')
   await expect.poll(async () => Number(await page.locator('.mike-game').getAttribute('data-time')), { timeout: 10000 }).toBeGreaterThanOrEqual(1)
+})
+
+test('the DROP goes off with one thumb on the stick, and the stick keeps going', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'two thumbs need a phone')
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
+  await page.route('**/diorama-v2.bin', route => route.abort())
+  // Start with the bar full instead of playing a minute to fill it.
+  await page.route('**/arcade/mike/engine.ts*', async route => { const r = await route.fetch(), body = (await r.text()).replace(/\bdrop: 0\b/, 'drop: 100'); await route.fulfill({ response: r, body }) })
+  await page.goto('/?seccion=arcade&juego=mike-money')
+  await page.getByRole('button', { name: 'JUGAR AHORA' }).click()
+  const button = page.locator('.mike-drop'), stick = page.locator('.mike-stick')
+  await expect(button).toBeEnabled()
+  const box = (await page.locator('.mike-stage').boundingBox())!, b = (await button.boundingBox())!
+  const thumb = { x: box.x + box.width / 3, y: box.y + box.height * 0.6, id: 1 }, other = { x: b.x + b.width / 2, y: b.y + b.height / 2, id: 2 }
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: typeof thumb[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  await touch('touchStart', [thumb])
+  await touch('touchMove', [{ ...thumb, x: thumb.x + 30 }])
+  await expect(stick).toBeVisible()
+  await touch('touchStart', [{ ...thumb, x: thumb.x + 30 }, other])
+  await expect(button).toBeDisabled()
+  // Lifting the second thumb only: the first one is still down.
+  await touch('touchMove', [{ ...thumb, x: thumb.x + 34 }])
+  await expect(stick).toBeVisible()
+  await touch('touchEnd', [])
+  await expect(stick).toHaveCount(0)
 })

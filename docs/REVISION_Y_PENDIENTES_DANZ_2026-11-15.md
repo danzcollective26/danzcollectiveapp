@@ -1517,6 +1517,19 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Pruebas:** build, `npm test` 555/555 (ya con el último `main`), Playwright de MIKE&MONEY y `/test` 15/15, pruebas sin conexión 16/16 (el service worker acepta ahora el archivo `.bin` de los modelos), capturas de las dos ciudades y sus jefes. Código por fotograma: 2–2,5 ms en este servidor. **Los fps no se han podido medir** (aquí no hay tarjeta gráfica) y no se ha probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM50, o elegir ARCADE RETRO en Ajustes.
 
+### MM51 · MIKE&MONEY · fallos, claridad y gran DROP (28/12/2026)
+- **Petición:** presentar el juego a expertos simulados por separado; de su informe, el propietario eligió «Fallos, claridad y gran DROP».
+- **Antes:** el DROP no salía con un pulgar en el mando; el jefe podía quedarse atascado lejos y la partida no acababa; había golpes sin aviso rojo; la música de victoria y derrota se cortaba; Mike apenas hablaba; el dinero viejo del suelo desaparecía; cerrar la app a mitad perdía lo ganado; Mike se perdía detrás de casas, taxi y dragón.
+- **Cambio:**
+  - Fallos: el DROP responde al tocarlo aunque el otro pulgar mueva a Mike; un jefe a pie que pasa más de 3 s lejos vuelve por el borde de la pantalla; los billetes sobrantes se juntan sin perder valor; el dinero de una partida interrumpida se cobra al volver; las músicas finales suenan enteras.
+  - Claridad: silueta violeta de Mike cuando algo lo tapa; todo lo que hace daño va en rojo y el carril del Tapón mide lo que golpea; los billetes solo brillan cerca de Mike; el bocadillo lo sigue.
+  - Gran DROP: una oleada dorada sale de Mike en medio segundo, con ocho escoltas, un gesto propio, silencio, subida y vuelta de la música con más fuerza. Mike no recibe daño mientras pasa. Al llenarse la barra suena un aviso.
+  - `diorama-v2.bin` (969 KB) sustituye a `diorama-v1.bin`.
+- **No hecho:** el resto del informe (equilibrio de Pekín, precios del Fondo, avisos de ráfaga de los jefes, música por ciudad, contenido nuevo).
+- **Riesgos:** más objetos en pantalla durante el DROP. El dinero que deja una partida larga es menor, porque ya no se alarga con el jefe atascado.
+- **Pruebas:** build, `npm test` 922/922 y Playwright de Mike en ordenador, tableta y móvil simulados, con una prueba nueva del DROP con dos dedos. Simulación con robots (14 partidas por caso): en Madrid ya no queda ninguna sin acabar; Pekín sin mejoras sigue igual de dura que antes (0/14 ganadas). Sonido medido, no escuchado: la vuelta del DROP sube unos 9 dB en la banda de un móvil. Sin prueba en móvil físico ni medida de fluidez.
+- **Revertir:** deshacer el commit de MM51. No hay migraciones; la clave local `danz-mike-money-pendiente-v1` se puede quedar.
+
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
 - **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.
 - **G14 · 13/12/2026 · Vinyl Cut en motor 3D real (Three.js).** Petición: «se sigue viendo un poco cutre… llévalo más allá»; el propietario eligió la opción 2 (motor 3D). Estado: implementado en `claude/project-thread-ps90fd` (PR 153); `npm test`, build y Playwright de Groove; pendiente de prueba en el móvil (rendimiento real sin medir). Siguiente paso: si gusta, llevar Scratch Session al mismo motor.

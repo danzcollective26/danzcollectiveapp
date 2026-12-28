@@ -10,7 +10,7 @@ import { loadModels } from './models3d.ts'
 import { createRenderer } from './render.ts'
 import { createStage3D, type Stage3D } from './stage3d.ts'
 import { upgradeIcon } from './sprites.ts'
-import { buy, canBuy, costOf, earn, PERK_IDS, PERKS, readFund, saveFund, type Fund, type PerkId } from './taller.ts'
+import { buy, canBuy, costOf, earn, holdRun, openFund, PERK_IDS, PERKS, saveFund, takeHeld, type Fund, type PerkId } from './taller.ts'
 import './mike.css'
 
 /**
@@ -43,7 +43,7 @@ const hudOf = (g: Game): Hud => {
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const upgradeInfo = (id: UpgradeId) => (id in WEAPONS ? WEAPONS[id as keyof typeof WEAPONS] : PASSIVES[id as keyof typeof PASSIVES])
 
-const LOSE_LINES = ['Los zombis no aceptan Bizum.', 'Mike pidió la cuenta antes de tiempo.', 'Te han cobrado hasta el IVA.', 'Ni con propina te dejan escapar.', 'Hoy pagan ellos. Mañana, Mike.']
+const LOSE_LINES = ['Los zombis solo aceptan efectivo.', 'Mike pidió la cuenta antes de tiempo.', 'Te han cobrado hasta el IVA.', 'Ni con propina te dejan escapar.', 'Hoy pagan ellos. Mañana, Mike.']
 const WIN_LINES = ['La ciudad respira. Mike invita.', 'Ni un zombi sin su factura.', 'Cuenta saldada. Ronda para todos.', 'El jefe ha pagado a escote.']
 
 function UpgradeIcon({ id }: { id: UpgradeId }) {
@@ -81,11 +81,11 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const [cityId, setCityIdState] = useState<CityId>(() => { try { const saved = localStorage.getItem(LAST_CITY); return CITIES.some(c => c.id === saved) && isOpen(readProgress(), saved as CityId) ? saved as CityId : 'madrid' } catch { return 'madrid' } })
   const setCityId = (id: CityId) => { setCityIdState(id); try { localStorage.setItem(LAST_CITY, id) } catch { /* Optional preference. */ } }
   const [hud, setHud] = useState<Hud | null>(null)
-  const [fund, setFund] = useState<Fund>(() => readFund()), [shop, setShop] = useState(false)
+  const [fund, setFund] = useState<Fund>(() => openFund()), [shop, setShop] = useState(false)
   const spend = (id: PerkId) => { const next = buy(fund, id); if (next === fund) return; saveFund(next); setFund(next) }
   // Each run is banked once, even if its end is seen by two frames.
   const banked = useRef<Game | null>(null)
-  const bank = (g: Game) => { if (banked.current === g) return; banked.current = g; setFund(before => { const next = earn(before, g.mike.money); saveFund(next); return next }) }
+  const bank = (g: Game) => { if (banked.current === g) return; banked.current = g; takeHeld(); setFund(before => { const next = earn(before, g.mike.money); saveFund(next); return next }) }
   const [muted, setMutedState] = useState(() => { try { return localStorage.getItem(MUTED) === '1' } catch { return false } })
   const setMuted = (value: boolean) => { setMutedState(value); try { localStorage.setItem(MUTED, value ? '1' : '0') } catch { /* Optional preference. */ } }
   const [look, setLookState] = useState<Look>(() => { try { return localStorage.getItem(LOOK) === 'retro' ? 'retro' : 'diorama' } catch { return 'diorama' } })
@@ -182,7 +182,12 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   // Pause when the page hides, the window loses focus or the phone turns; release the stick.
   useEffect(() => {
     const stop = () => { if (game.current && game.current.phase === 'playing') setPaused(true); release() }
-    const hide = () => { if (document.hidden) stop() }
+    const live = () => game.current && (game.current.phase === 'playing' || game.current.phase === 'levelup') ? game.current : null
+    const hide = () => {
+      const g = live()
+      if (document.hidden) { stop(); if (g) { holdRun(g.mike.money); audio.current?.setRunning(false) } }
+      else if (g) { takeHeld(); if (g.phase === 'levelup') audio.current?.setRunning(true) }
+    }
     document.addEventListener('visibilitychange', hide); window.addEventListener('blur', stop); window.addEventListener('orientationchange', stop)
     return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', stop); window.removeEventListener('orientationchange', stop) }
   }, [])
@@ -195,7 +200,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       if (k === 'escape' && g.phase === 'playing') { setPaused(true); return }
       if (g.phase === 'levelup' && ['1', '2', '3'].includes(k)) { const id = g.choices[Number(k) - 1]; if (id) { choose(g, id); setHud(hudOf(g)) } return }
       if (map[k] && !pausedRef.current) { e.preventDefault(); keys.current.add(map[k]) }
-      if (k === ' ' && !e.repeat) { e.preventDefault(); drop() }
+      if (k === ' ' && !e.repeat && g.phase === 'playing' && !pausedRef.current) { e.preventDefault(); drop() }
     }
     const up = (e: KeyboardEvent) => { const k = map[e.key.toLowerCase()]; if (k) keys.current.delete(k) }
     window.addEventListener('keydown', down); window.addEventListener('keyup', up)
@@ -213,8 +218,9 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const toLobby = () => { setHud(null); setRecap(null); game.current = null }
   // One step per press: shop, pause, and only then the menu (the money is already in the fund).
   useBackStep(hud !== null, () => { if (shop) setShop(false); else if (result) toLobby(); else if (paused) quit(); else setPaused(true) })
-  const pick = (id: UpgradeId) => { const g = game.current; if (!g) return; choose(g, id); setHud(hudOf(g)) }
+  const pick = (id: UpgradeId) => { const g = game.current; if (!g) return; choose(g, id); levelAt.current = performance.now(); setHud(hudOf(g)) }
 
+  const letGo = (e: React.PointerEvent) => { if (touch.current?.id === e.pointerId) release() }
   // Floating joystick: touch anywhere on the street, drag to move, let go to stop.
   const stickHandlers = {
     onPointerDown: (e: React.PointerEvent) => {
@@ -227,12 +233,15 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     },
     onPointerMove: (e: React.PointerEvent) => {
       const t = touch.current; if (!t || t.id !== e.pointerId) return
-      const dx = e.clientX - t.x, dy = e.clientY - t.y
+      const len = Math.hypot(e.clientX - t.x, e.clientY - t.y)
+      // The stick follows a thumb that strays, so turning back answers at once.
+      if (len > STICK_REACH) { const k = 1 - STICK_REACH / len; t.x += (e.clientX - t.x) * k; t.y += (e.clientY - t.y) * k }
+      const dx = e.clientX - t.x, dy = e.clientY - t.y, box = stage.current!.getBoundingClientRect()
       touchVec.current = joystickVector(dx, dy)
-      const len = Math.hypot(dx, dy), k = len > STICK_REACH ? STICK_REACH / len : 1
-      setStick(s => s && { ...s, dx: dx * k, dy: dy * k })
+      setStick({ x: t.x - box.left, y: t.y - box.top, dx, dy })
     },
-    onPointerUp: release, onPointerCancel: release, onLostPointerCapture: release,
+    // Only the thumb on the stick lets go of it: the other one is free for the DROP.
+    onPointerUp: letGo, onPointerCancel: letGo, onLostPointerCapture: letGo,
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   }
 
@@ -267,7 +276,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       {loading && running && <p className="mike-hint" role="status">Montando la ciudad…</p>}
       {stick && <div className="mike-stick" style={{ left: stick.x, top: stick.y }} aria-hidden="true"><i style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }}/></div>}
       {running && !loading && !stick && hud?.phase === 'playing' && hud.time < 6 && <p className="mike-hint">Toca y arrastra para moverte. Mike dispara solo.</p>}
-      {running && <button type="button" className="mike-drop" disabled={(hud?.drop ?? 0) < 100 || paused} onPointerDown={e => e.stopPropagation()} onClick={drop} style={{ ['--fill' as string]: (hud?.drop ?? 0) / 100 }} aria-label={`DROP, ${hud?.drop ?? 0} por ciento`}>DROP<small>{(hud?.drop ?? 0) >= 100 ? 'LO COMPRO TODO' : `${hud?.drop ?? 0}%`}</small></button>}
+      {running && <button type="button" className="mike-drop" disabled={(hud?.drop ?? 0) < 100 || paused} onPointerDown={e => { e.stopPropagation(); drop() }} onClick={e => { if (e.detail === 0) drop() }} style={{ ['--fill' as string]: (hud?.drop ?? 0) / 100 }} aria-label={`DROP, ${hud?.drop ?? 0} por ciento`}>DROP<small>{(hud?.drop ?? 0) >= 100 ? 'LO COMPRO TODO' : `${hud?.drop ?? 0}%`}</small></button>}
     </div>
     <p className="mike-sr" role="status" aria-live="polite">{hud?.boss ? `Jefe: ${hud.boss.name}` : ''}</p>
 

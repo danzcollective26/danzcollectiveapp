@@ -5,7 +5,7 @@ It runs the same builders that made the sprites (build_props, build_sprites, bui
 adds the models that only existed as flat drawings (the hero, the Great Wall, a pigeon, the briefcase...), bakes
 ambient occlusion into the vertex colours and writes one compressed file:
 
-  public/arcade/mike-money/diorama-v1.bin   zlib( u32 header length | JSON header | vertex and index data )
+  public/arcade/mike-money/diorama-v2.bin   zlib( u32 header length | JSON header | vertex and index data )
 
 Vertex (20 bytes): int16 x,y,z,bone · int8 normal xyz + outline flag · uint8 r,g,b,kind · int8 smooth normal xyz, 0
 kind: 0 painted, 128 takes the instance's own colour (shirts), 255 glows.
@@ -166,6 +166,13 @@ def pose_mike(h, clip, t):
         h['hips'].location.z = 0.41 + 0.09 * abs(s); E(h['body'], 0, -0.1, 0.08 * s); E(h['head'], 0.05 * s, -0.14, 0)
         for th, sh, k in ((tl, sl, 1), (tr, sr, -1)): E(th, 0.12 * k, -0.35 * abs(s), 0); E(sh, 0, 0.6 * abs(s), 0)
         E(ul, 0.55, -2.75 + 0.15 * s, 0); E(fl, 0, -0.35, 0); E(ur, -0.55, -2.75 - 0.15 * s, 0); E(fr, 0, -0.35, 0)
+    elif clip == 'drop':
+        # «¡Lo compro todo!»: he gathers himself, bursts open with a jump and holds it. The game plays it once.
+        k = min(1, t / 0.2); k = k * k * (3 - 2 * k); u = max(0, min(1, (t - 0.2) / 0.16)); u = 1 - (1 - u) ** 3; hop = math.sin(math.pi * max(0, min(1, (t - 0.2) / 0.5)))
+        crouch = k * (1 - u); mix = lambda low, high: low * crouch + high * u
+        h['hips'].location.z = 0.42 - 0.13 * crouch + 0.2 * hop; E(h['body'], 0, mix(0.55, -0.24), 0); E(h['head'], 0, mix(0.2, -0.22), 0)
+        for th, sh, q in ((tl, sl, -1), (tr, sr, 1)): E(th, 0.34 * q * u, mix(-1.05, -0.1 - 0.35 * hop), 0); E(sh, 0, mix(1.5, 0.15 + 0.7 * hop), 0)
+        E(ul, mix(0.1, 0.8), mix(-0.9, -2.55), 0); E(fl, 0, mix(-1.7, -0.12), 0); E(ur, mix(-0.1, -0.8), mix(-0.9, -2.55), 0); E(fr, 0, mix(-1.7, -0.12), 0)
 
 
 # ── Models that were flat drawings ──
@@ -312,7 +319,7 @@ def add(name, build, basis, clips=None, **kw):
 
 
 def main():
-    add('mike', build_mike, C, lambda h: [(n, f, (lambda t, n=n: pose_mike(h, n, t))) for n, f in (('idle', 12), ('walk', 12), ('throw', 1), ('win', 12))], tint='noglow')
+    add('mike', build_mike, C, lambda h: [(n, f, (lambda t, n=n: pose_mike(h, n, t))) for n, f in (('idle', 12), ('walk', 12), ('throw', 1), ('win', 12), ('drop', 12))], tint='noglow')
     def cast(kind):
         def f():
             r = B.build_guard() if kind == 'guarda' else B.build_zombi(kind); return r
@@ -335,7 +342,7 @@ def main():
         if len(planes[4]) % 4: planes[4] += b'\0\0'
         data = b''.join(planes); head[n] = dict(at=at, v=nv, i=len(m['i']), q=round(m['q'], 8), bones=m['bones'], clips=m['clips'], rows=len(m['rows'])); blobs.append(data); at += len(data)
     h = json.dumps(head, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4)
-    raw = struct.pack('<I', len(h)) + h + b''.join(blobs); out = B.arg('--out', os.path.join(HERE, '../../public/arcade/mike-money/diorama-v1.bin'))
+    raw = struct.pack('<I', len(h)) + h + b''.join(blobs); out = B.arg('--out', os.path.join(HERE, '../../public/arcade/mike-money/diorama-v2.bin'))
     open(out, 'wb').write(zlib.compress(raw, 9)); print(out, len(raw) // 1024, 'KB ->', os.path.getsize(out) // 1024, 'KB', sum(len(m['v']) for m in OUTM.values()), 'v')
 
 

@@ -46,13 +46,16 @@ export type Mike = { x: number; y: number; r: number; hp: number; maxHp: number;
 export type Enemy = {
   id: number; kind: EnemyKind | 'boss'; boss?: BossId; x: number; y: number; vx: number; vy: number; r: number
   hp: number; maxHp: number; speed: number; dmg: number; age: number; cd: number; state: string; timer: number
-  leader?: number; aimX?: number; aimY?: number; raged?: boolean; hits: Record<string, number>; value: number; segment?: number; flash: number
+  leader?: number; lost?: number; aimX?: number; aimY?: number; raged?: boolean; hits: Record<string, number>; value: number; segment?: number; flash: number
 }
 export type Shot = { id: number; from: 'mike' | 'zombi'; kind: string; x: number; y: number; vx: number; vy: number; r: number; dmg: number; life: number; pierce: number; bounces: number; hit: number[]; tx?: number; ty?: number; t?: number; total?: number; radius?: number }
 export type Pickup = { id: number; kind: 'billete' | 'agua' | 'caja'; x: number; y: number; value: number }
 export type Turret = { x: number; y: number; life: number; cd: number }
 export type Warning = { x: number; y: number; r: number; t: number; total: number; dmg: number }
-export type GameEvent = { type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'rage' | 'bossdown' | 'situation' | 'legend' | 'level' | 'drop' | 'boom' | 'pickup' | 'chest' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number; items?: UpgradeId[] }
+/** The DROP on its way out from where Mike fired it: everything it reaches is swept once. */
+export type Wave = { x: number; y: number; t: number; rx: number; ry: number; bosses: number[] }
+/** `mike` marks the lines he says himself. */
+export type GameEvent = { mike?: boolean; type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'rage' | 'bossdown' | 'situation' | 'legend' | 'level' | 'ready' | 'drop' | 'boom' | 'pickup' | 'chest' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number; items?: UpgradeId[] }
 
 export type Game = {
   city: City; rnd: () => number; time: number; phase: 'playing' | 'levelup' | 'won' | 'lost'
@@ -66,6 +69,7 @@ export type Game = {
   dragonPath: { x: number; y: number }[]
   /** Permanent upgrades bought with the money of earlier runs. */
   perks: Perks; bailUsed: boolean
+  wave: Wave | null
 }
 
 export function seeded(seed: number) { let s = (seed >>> 0) || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
@@ -80,7 +84,7 @@ export function createGame(cityId: CityId, seed = Date.now(), perks: Perks = NO_
     weapons: [{ id: 'fajo', level: 1, cd: 0.3 }], passives: [], choices: [], pendingLevels: 0, drop: 0, kills: 0, nextId: 1, spawnAcc: 6,
     patternsDone: 0, legendCd: {}, minibossSpawned: false, bossSpawned: false, bossAlive: false, winAt: 0, events: [],
     view: { w: 560, h: 900 }, input: { x: 0, y: 0 }, quipCd: 2, chainAngle: 0, guardAngle: 0, dragonPath: [], mikeCd: 4, moneyMark: 40, minorGap: 0, legendGap: 0,
-    perks, bailUsed: false,
+    perks, bailUsed: false, wave: null,
   }
   // Three slow pesados walk in straight away, so the first seconds are not empty.
   for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i - 1) * 0.7; addEnemy(g, 'pesado', g.mike.x + Math.cos(a) * 330, g.mike.y + Math.sin(a) * 330) }
@@ -120,13 +124,13 @@ function addEnemy(g: Game, kind: EnemyKind, x: number, y: number): Enemy {
  * A point just outside the visible rectangle (MM40). Before, zombis appeared on a circle around the screen's
  * half-diagonal, so on a tall phone the ones at the sides started far off-screen and the first half-minute looked empty.
  */
-function edgePoint(g: Game, extra = 60) {
+function edgePoint(g: Game, extra = 60, r = 16) {
   const hw = g.view.w / 2 + extra * 0.6 + 20, hh = g.view.h / 2 + extra * 0.6 + 20
   const reach = (a: number) => Math.min(hw / Math.max(1e-6, Math.abs(Math.cos(a))), hh / Math.max(1e-6, Math.abs(Math.sin(a))))
   const radius = Math.hypot(hw, hh)
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < (r > 16 ? 40 : 8); i++) {
     const a = g.rnd() * Math.PI * 2, d = reach(a), x = g.mike.x + Math.cos(a) * d, y = g.mike.y + Math.sin(a) * d
-    if (x > 30 && y > 30 && x < MAP - 30 && y < MAP - 30 && !blocked(g, x, y, 16)) return { x, y, a }
+    if (x > 30 && y > 30 && x < MAP - 30 && y < MAP - 30 && !blocked(g, x, y, r)) return { x, y, a }
   }
   const a = g.rnd() * Math.PI * 2
   return { x: clamp(g.mike.x + Math.cos(a) * radius, 30, MAP - 30), y: clamp(g.mike.y + Math.sin(a) * radius, 30, MAP - 30), a }
@@ -160,7 +164,7 @@ function runPatterns(g: Game) {
     if (p.type === 'ring') {
       const radius = Math.min(g.view.w, g.view.h) * 0.62 + 40
       for (let i = 0; i < p.count; i++) { const a = (i / p.count) * Math.PI * 2, x = clamp(g.mike.x + Math.cos(a) * radius, 30, MAP - 30), y = clamp(g.mike.y + Math.sin(a) * radius, 30, MAP - 30); addEnemy(g, p.kind, x, y) }
-      g.events.push({ type: 'quip', x: g.mike.x, y: g.mike.y - 60, text: '¡Te rodean!', color: '#ffd23f' })
+      g.events.push({ type: 'quip', x: g.mike.x, y: g.mike.y - 60, text: '¡Te rodean!', color: '#ffd23f', mike: true })
     } else if (p.type === 'stampede') {
       const a = g.rnd() * Math.PI * 2, radius = Math.hypot(g.view.w, g.view.h) / 2 + 40
       for (let i = 0; i < p.count; i++) {
@@ -168,13 +172,13 @@ function runPatterns(g: Game) {
         const e = addEnemy(g, p.kind, clamp(x, 30, MAP - 30), clamp(y, 30, MAP - 30))
         if (p.kind === 'patinete') { e.vx = -Math.cos(a) * e.speed; e.vy = -Math.sin(a) * e.speed; e.state = 'cross' } else e.state = i % 2 ? 'cw' : 'ccw'
       }
-      g.events.push({ type: 'quip', x: g.mike.x, y: g.mike.y - 60, text: p.kind === 'patinete' ? '¡Estampida de patinetes!' : '¡Carrera de bicis!', color: '#ffd23f' })
+      g.events.push({ type: 'quip', x: g.mike.x, y: g.mike.y - 60, text: p.kind === 'patinete' ? '¡Estampida de patinetes!' : '¡Carrera de bicis!', color: '#ffd23f', mike: true })
     } else excursion(g, p.count)
   }
 }
 
 function spawnBoss(g: Game, id: BossId) {
-  const info = BOSS_INFO[id], p = edgePoint(g, 20)
+  const info = BOSS_INFO[id], p = edgePoint(g, 20, id === 'dragon' ? 16 : info.r)
   const hp = Math.round(info.hp * (1 + 0.02 * (g.mike.level - 1)))
   const e: Enemy = { id: g.nextId++, kind: 'boss', boss: id, x: p.x, y: p.y, vx: 0, vy: 0, r: info.r, hp, maxHp: hp, speed: 60, dmg: id === 'dragon' ? 22 : id === 'tapon' ? 16 : 14, age: 0, cd: 2, state: 'chase', timer: 3, hits: {}, value: 30, flash: 0 }
   g.enemies.push(e)
@@ -346,12 +350,18 @@ function damage(g: Game, e: Enemy, amount: number, push = 0, fromX = g.mike.x, f
   if (e.state === 'segment') { const head = g.enemies.find(h => h.id === e.leader); if (head) { e.flash = 0.08; damage(g, head, amount * 0.5) } return }
   e.hp -= amount; e.flash = 0.08
   if (push && e.kind !== 'boss') { const a = Math.atan2(e.y - fromY, e.x - fromX); e.x += Math.cos(a) * push; e.y += Math.sin(a) * push }
-  if (e.kind === 'boss') g.drop = Math.min(100, g.drop + amount * 0.02)
+  if (e.kind === 'boss') charge(g, amount * 0.02)
   if (e.hp <= 0) kill(g, e)
 }
 
+/** Fills the DROP and says so once, when it gets to the top. */
+function charge(g: Game, amount: number) {
+  const before = g.drop; g.drop = Math.min(100, before + amount)
+  if (before < 100 && g.drop >= 100) g.events.push({ type: 'ready', x: g.mike.x, y: g.mike.y })
+}
+
 function kill(g: Game, e: Enemy) {
-  g.kills++; g.drop = Math.min(100, g.drop + (e.kind === 'boss' ? 25 : 1.1))
+  g.kills++; charge(g, e.kind === 'boss' ? 25 : 1.1)
   g.events.push({ type: 'kill', x: e.x, y: e.y, color: e.kind === 'boss' ? '#ffd23f' : '#9be564', r: e.r })
   const value = e.value
   if (e.kind === 'boss') {
@@ -384,7 +394,7 @@ function hurtMike(g: Game, amount: number, x: number, y: number) {
   if (m.hp <= 0 && g.perks.fianza > 0 && !g.bailUsed) {
     g.bailUsed = true; m.hp = m.maxHp / 2; m.invuln = 2.5
     for (const e of g.enemies) if (e.hp > 0 && e.kind !== 'boss') { const a = Math.atan2(e.y - m.y, e.x - m.x), d = Math.hypot(e.x - m.x, e.y - m.y); if (d < 220) { e.x += Math.cos(a) * (220 - d); e.y += Math.sin(a) * (220 - d) } }
-    g.events.push({ type: 'boom', x: m.x, y: m.y, color: '#ffd23f', r: 220 }, { type: 'quip', x: m.x, y: m.y - 60, text: '¡FIANZA PAGADA!', color: '#ffd23f' })
+    g.events.push({ type: 'boom', x: m.x, y: m.y, color: '#ffd23f', r: 220 }, { type: 'quip', x: m.x, y: m.y - 60, text: '¡FIANZA PAGADA!', color: '#ffd23f', mike: true })
     return
   }
   if (m.hp > 0 && m.hp < m.maxHp * 0.35) mikeSays(g, MIKE_LINES.hurt, 0.5)
@@ -481,6 +491,15 @@ function updateBoss(g: Game, e: Enemy, dist: number, byId: Map<number, Enemy>) {
     e.x = p.x; e.y = p.y
     return
   }
+  // A boss on foot can get wedged between houses. Three seconds out of reach and it comes back in from the edge
+  // of the screen, so the end of a city is a fight and not a search.
+  if (e.boss !== 'dragon') {
+    e.lost = dist > Math.max(460, Math.hypot(g.view.w, g.view.h) / 2) ? (e.lost ?? 0) + STEP : 0
+    if (e.lost > 3 && e.state !== 'charge') {
+      const p = edgePoint(g, 20, e.r); e.x = p.x; e.y = p.y; e.lost = 0; e.state = 'chase'; e.cd = Math.max(e.cd, 1)
+      g.events.push({ type: 'situation', x: e.x, y: e.y, text: `¡VUELVE ${BOSS_INFO[e.boss ?? 'tapon'].name}!`, color: '#ff4a3d' }, { type: 'boom', x: e.x, y: e.y, color: '#fff1c8', r: e.r * 1.6 })
+    }
+  }
   if (e.boss === 'turista') {
     seek(e, m.x, m.y, 64)
     if (e.cd <= 0) { e.cd = angry ? 2.6 : 3.6; ring(g, e, angry ? 12 : 8, 230, 'mapa', 9, e.age); quip(g, e) }
@@ -554,6 +573,7 @@ export function step(g: Game, dt = STEP) {
   }
 
   updateShots(g, dt)
+  if (g.wave) sweep(g, g.wave, dt)
 
   // Firecracker warnings.
   for (const w of g.warnings) { w.t += dt; if (w.t >= w.total) { g.events.push({ type: 'boom', x: w.x, y: w.y, color: '#ff4a3d', r: w.r }); if (Math.hypot(m.x - w.x, m.y - w.y) < w.r + m.r) hurtMike(g, w.dmg, w.x, w.y) } }
@@ -567,12 +587,12 @@ export function step(g: Game, dt = STEP) {
     if (d < m.r + 8) {
       p.value = -p.value
       if (p.kind === 'caja') openChest(g, p.x, p.y)
-      else if (p.kind === 'agua') { m.hp = Math.min(m.maxHp, m.hp - p.value); g.events.push({ type: 'quip', x: m.x, y: m.y - 30, text: '¡Hidratado!', color: '#6bd5ff' }) }
+      else if (p.kind === 'agua') { m.hp = Math.min(m.maxHp, m.hp - p.value); g.events.push({ type: 'quip', x: m.x, y: m.y - 30, text: '¡Hidratado!', color: '#6bd5ff', mike: true }) }
       else { m.xp -= p.value; m.money -= p.value; g.events.push({ type: 'pickup', x: p.x, y: p.y, r: -p.value }) }
     }
   }
   g.pickups = g.pickups.filter(p => p.value > 0)
-  if (g.pickups.length > 400) g.pickups.splice(0, g.pickups.length - 400)
+  tidyMoney(g)
 
   // Stragglers far off the screen are dropped, but never a boss: losing the final boss made the city unwinnable (MM49).
   g.enemies = g.enemies.filter(e => e.hp > 0 && (e.kind === 'boss' || (Math.abs(e.x - m.x) < 2600 && Math.abs(e.y - m.y) < 2600)))
@@ -580,6 +600,23 @@ export function step(g: Game, dt = STEP) {
   // Level up. MM41: the crowd is ~1.7x denser, so each level needs 1.4x the experience.
   while (m.xp >= m.xpNext) { m.xp -= m.xpNext; m.level++; m.xpNext = Math.round((3 + m.level * 2.5 + m.level * m.level * 0.15) * 1.4); g.pendingLevels++ }
   if (g.pendingLevels > 0 && g.phase === 'playing') openLevelUp(g)
+}
+
+/** Too much on the street: the oldest bills join the pile next to them. Nothing is lost, and safes and water stay. */
+export const MAX_PICKUPS = 400
+function tidyMoney(g: Game) {
+  let extra = g.pickups.length - MAX_PICKUPS
+  if (extra <= 0) return
+  const gone = new Set<number>()
+  for (const p of g.pickups) {
+    if (extra <= 0) break
+    if (p.kind !== 'billete') continue
+    let best: Pickup | null = null, bd = Infinity
+    for (const o of g.pickups) if (o !== p && o.kind === 'billete' && !gone.has(o.id)) { const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2; if (d < bd) { bd = d; best = o } }
+    if (!best) break
+    best.value += p.value; gone.add(p.id); extra--
+  }
+  g.pickups = g.pickups.filter(p => !gone.has(p.id))
 }
 
 function separate(g: Game) {
@@ -669,7 +706,7 @@ function openLevelUp(g: Game) {
 function mikeSays(g: Game, lines: string[], chance = 1) {
   if (g.mikeCd > 0 || g.rnd() > chance) return
   g.mikeCd = 7
-  g.events.push({ type: 'quip', x: g.mike.x, y: g.mike.y - 70, text: lines[Math.floor(g.rnd() * lines.length)], color: '#d9b8ff' })
+  g.events.push({ type: 'quip', x: g.mike.x, y: g.mike.y - 70, text: lines[Math.floor(g.rnd() * lines.length)], color: '#d9b8ff', mike: true })
 }
 
 /** A safe: one, two or (rarely) three free upgrades, rolled like a slot machine. */
@@ -701,18 +738,29 @@ export function choose(g: Game, id: UpgradeId) {
   if (g.pendingLevels > 0) openLevelUp(g)
 }
 
-/** DROP · «Lo compro todo»: bodyguards clear every normal zombi on screen and slap the bosses. */
+/** How fast the DROP sweeps the street, in units per second. */
+export const WAVE_SPEED = 1100
+/** DROP · «Lo compro todo»: a wave of bodyguards clears every normal zombi on screen and slaps the bosses. */
 export function fireDrop(g: Game) {
   if (g.drop < 100 || g.phase !== 'playing') return false
-  g.drop = 0
-  const m = g.mike, rx = g.view.w / 2 + 40, ry = g.view.h / 2 + 40
-  for (const e of g.enemies) {
-    if (e.hp <= 0 || Math.abs(e.x - m.x) > rx || Math.abs(e.y - m.y) > ry) continue
-    if (e.kind === 'boss') { if (e.state !== 'segment') damage(g, e, e.maxHp * 0.12) } else damage(g, e, 99999)
-  }
-  g.shots = g.shots.filter(s => s.from === 'mike')
+  const m = g.mike
+  g.drop = 0; g.wave = { x: m.x, y: m.y, t: 0, rx: g.view.w / 2 + 40, ry: g.view.h / 2 + 40, bosses: [] }
+  // Nothing can hurt Mike until the wave has passed.
+  m.invuln = Math.max(m.invuln, Math.hypot(g.wave.rx, g.wave.ry) / WAVE_SPEED + 0.1)
   g.events.push({ type: 'drop', x: m.x, y: m.y, text: '¡LO COMPRO TODO!' })
   return true
+}
+
+function sweep(g: Game, w: Wave, dt: number) {
+  w.t += dt
+  const reach = w.t * WAVE_SPEED, inside = (x: number, y: number) => Math.abs(x - w.x) <= w.rx && Math.abs(y - w.y) <= w.ry && Math.hypot(x - w.x, y - w.y) <= reach
+  for (const e of g.enemies) {
+    if (e.hp <= 0 || e.state === 'segment' || !inside(e.x, e.y)) continue
+    if (e.kind !== 'boss') damage(g, e, 99999)
+    else if (!w.bosses.includes(e.id)) { w.bosses.push(e.id); damage(g, e, e.maxHp * 0.12) }
+  }
+  g.shots = g.shots.filter(s => s.from === 'mike' || !inside(s.x, s.y))
+  if (reach > Math.hypot(w.rx, w.ry)) g.wave = null
 }
 
 export const bosses = (g: Game) => g.enemies.filter(e => e.kind === 'boss' && e.state !== 'segment' && e.hp > 0)

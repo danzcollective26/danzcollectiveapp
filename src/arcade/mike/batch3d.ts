@@ -25,7 +25,7 @@ const HOLE = /* glsl */`
   float k = 1. - length(gl_FragCoord.xy - uHole.xy) / uHole.z;
   if (k > 0. && gl_FragCoord.z < uHole.w) {
     ivec2 p = ivec2(gl_FragCoord.xy) & 3; int v = ((p.x ^ p.y) & 1) * 8 + (p.y & 1) * 4 + (((p.x ^ p.y) >> 1) & 1) * 2 + ((p.y >> 1) & 1);
-    if (min(.86, k * 3.) > (float(v) + .5) / 16.) discard;
+    if (min(1., k * 3.) > (float(v) + .5) / 16.) discard;
   }
 }
 #endif
@@ -68,7 +68,25 @@ export function modelMaterials(shared: Shared, bones: THREE.Texture | null, hole
   const key = `mm${bones ? 1 : 0}${hole ? 1 : 0}`; body.customProgramCacheKey = () => `${key}b`; edge.customProgramCacheKey = () => `${key}e`; depth.customProgramCacheKey = () => `${key}d`
   return { body, edge, depth, dispose() { body.dispose(); edge.dispose(); depth.dispose() } }
 }
-export type ModelMaterials = ReturnType<typeof modelMaterials>
+export type ModelMaterials = { body: THREE.Material; edge: THREE.Material; depth: THREE.Material; dispose: () => void }
+
+/**
+ * A flat figure with a sticker edge, painted only where something nearer to the camera covers the model.
+ * Drawn before the model itself and without touching the depth, so it never shows over the model.
+ */
+export function ghostMaterials(shared: Shared, bones: THREE.Texture, fill: number, line: number): ModelMaterials {
+  const flat = (color: number, hull: number, side: THREE.Side) => {
+    const m = new THREE.MeshBasicMaterial({ color, side, fog: false, depthFunc: THREE.GreaterDepth, depthWrite: false }); m.defines = { BONES: '' }
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, { uBones: { value: bones }, ...shared }, { uHull: { value: hull } })
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+        .replace('#include <begin_vertex>', `${boneOf}vec3 transformed = (bone * vec4(position, 1.)).xyz; transformed += normalize(mat3(bone) * aHull.xyz + 1e-5) * uHull * aHull.w;`)
+    }
+    m.customProgramCacheKey = () => 'mmghost'; return m
+  }
+  const body = flat(fill, 0, THREE.FrontSide), edge = flat(line, 2.6, THREE.BackSide), depth = new THREE.MeshDepthMaterial()
+  return { body, edge, depth, dispose() { body.dispose(); edge.dispose(); depth.dispose() } }
+}
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), T = new THREE.Vector3(), S = new THREE.Vector3()
 /** Many copies of one model in two draw calls: the body and its ink line. Refilled every frame. */
@@ -88,6 +106,8 @@ export class Batch {
     for (const m of [this.body, this.edge]) if (m) { m.frustumCulled = false; m.count = 0; scene.add(m) }
     if (this.edge) this.edge.instanceMatrix = this.body.instanceMatrix
   }
+  /** Later orders are drawn over earlier ones; the ink line can go before its body. */
+  order(body: number, edge = body) { this.body.renderOrder = body; if (this.edge) this.edge.renderOrder = edge; return this }
   reset() { this.n = 0 }
   /** Position in game units (z is the game's y), turn around the vertical, tilt forwards and to the side, size, and squash. */
   add(x: number, y: number, z: number, yaw: number, size: number, o: { pitch?: number; roll?: number; squash?: number; a?: number; b?: number; mix?: number; flash?: number; tint?: THREE.Color } = {}) {
