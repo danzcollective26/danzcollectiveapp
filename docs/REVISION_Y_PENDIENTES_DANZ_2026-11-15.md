@@ -1874,7 +1874,13 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 - **Pedido**: «Publicslo» (publícalo), tras aplicar la migración del directo.
 - **Implementado**: entrada propia en la biblioteca de Arcade, la última de la lista. Va con una imagen del propio juego (`public/arcade/hotel-danz/portada-provisional-v1.webp`), provisional y sin aprobar.
-- **Pendiente**: portada definitiva y nombre, y lo pendiente de HD07.
+- **Pendiente**: nombre, y lo pendiente de HD07.
+
+### HD09 — Portada de HOTEL DANZ, 28/12/2026
+
+- **Pedido**: «Sorprendeme», al ofrecerle preparar la portada.
+- **Implementado**: `public/arcade/hotel-danz/portada-v1.webp`, el hotel visto por sus ventanas con gente del colectivo en cada sala. Sustituye a la imagen provisional de HD08. Hecha con los dibujos del propio juego.
+- **Pendiente**: visto bueno del propietario y publicarla.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 
