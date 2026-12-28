@@ -52,6 +52,13 @@ Reglas:
 - **Dónde está:** `public/arcade/groove/destruction-stage.webp` se conserva en el repositorio (ya no se precachea); las armas y colores originales están en el historial de la PR 153, antes del commit «Destrucción: estilo cálido sin neón».
 - **Posible reutilización:** un evento o tema nocturno puntual, si algún día se quiere.
 
+### GROOVE NINJA — Chispas de Effekseer en Vinyl Cut 3D
+- **Estado:** apartada (28/12/2026)
+- **Qué era:** el efecto ToonHit de Effekseer en los cortes de oro y maxi, la maleta y los jefes.
+- **Por qué se apartó:** probado en capturas, tapaba el disco partido durante el golpe y no casa con el dibujo de línea negra. El propietario pidió usarlo solo donde aporte.
+- **Dónde está:** el reproductor es `src/arcade/effekseer.ts`, en uso en OPERACIÓN BAFLE. La integración en Groove no se subió.
+- **Posible reutilización:** un efecto propio, con línea negra, hecho en el editor de Effekseer.
+
 ## Ideas buenas pendientes de su momento
 
 | Idea | Origen | Estado |

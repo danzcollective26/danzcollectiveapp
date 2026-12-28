@@ -5,6 +5,7 @@ import { EYE, ROOF, type Fx, type Night, type Prop, type View } from './engine'
 import { createKit, CREAM, INK, paint } from './kit3d'
 import { ENEMIES, ROOMS, WEAPONS, type EnemyKind, type WeaponId } from './rooms'
 import { BPM } from './audio'
+import { createRubble, type Rubble } from './rubble3d'
 
 /**
  * LA NOCHE in first person: a club stage you take apart. The camera never turns, so a point of the
@@ -51,7 +52,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; lite
   let W = 1, H = 1, k = 400, horizon = 1, gunY = -1, landscape = false, clock = 0, shake = 0, roomKey = ''
 
   // --- The room: rebuilt for each room and each screen shape ---------------------
-  type PropView = { prop: Prop; group: THREE.Group; whole: THREE.Object3D; broken: THREE.Object3D; hitAt: number; tick?: (now: number, beat: number, alive: boolean) => void }
+  type PropView = { prop: Prop; group: THREE.Group; whole: THREE.Object3D; broken: THREE.Object3D; hitAt: number; /** Parts that fall from their place once broken, with the box around them. */ loose: { o: THREE.Object3D; size: [number, number, number] }[]; tick?: (now: number, beat: number, alive: boolean) => void }
   let room = new THREE.Group(), own: { dispose: () => void }[] = [], props: PropView[] = [], tiles: THREE.InstancedMesh | null = null, columns = 0, moving: ((now: number, beat: number) => void)[] = []
   const mine = <T extends { dispose: () => void }>(o: T): T => { own.push(o); return o }
   const wallC = new THREE.Color(), floorC = new THREE.Color(), neonC = new THREE.Color(), accentC = new THREE.Color(), c1 = new THREE.Color(), c2 = new THREE.Color()
@@ -103,7 +104,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; lite
     tiles = mine(new THREE.InstancedMesh(mine(new THREE.PlaneGeometry(size * .93, size * .93).rotateX(-Math.PI / 2)), mine(new THREE.MeshBasicMaterial()), columns * rows)); const m = new THREE.Matrix4()
     for (let i = 0; i < columns * rows; i++) { m.makeTranslation((i % columns - (columns - 1) / 2) * size, .02, -1 - Math.floor(i / columns) * size); tiles.setMatrixAt(i, m); tiles.setColorAt(i, floorC) } room.add(tiles)
     mesh(geo.plane, flat(css(floorC, .45)), [half * 2 + 6, DEPTH + 8, 1], [0, -.02, -DEPTH / 2 + 4], room).rotation.x = -Math.PI / 2
-    props = g.props.map(p => propView(p, half, theme.neon, theme.accent))
+    props = g.props.map(p => propView(p, half, theme.neon, theme.accent)); rubble?.room(walls())
     crowdColors()
   }
   /** What makes each room itself. */
@@ -122,25 +123,31 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; lite
   const beamTex = keep(paint(4, 64, g => { const r = g.createLinearGradient(0, 0, 0, 64); r.addColorStop(0, '#fff'); r.addColorStop(.75, '#0000'); g.fillStyle = r; g.fillRect(0, 0, 4, 64) }))
   function propView(p: Prop, half: number, neon: string, accent: string): PropView {
     const group = new THREE.Group(), whole = new THREE.Group(), broken = new THREE.Group(); group.position.set(p.fx * half, p.y, -p.d); group.add(whole, broken); room.add(group); broken.visible = false
-    const v: PropView = { prop: p, group, whole, broken, hitAt: -9 }
+    const v: PropView = { prop: p, group, whole, broken, hitAt: -9, loose: [] }
     if (p.kind === 'foco') {
       const color = p.id % 2 ? neon : accent; mesh(geo.box, toon(INK), [.12, .9, .12], [0, .7, 0], group)
       const head = new THREE.Group(); whole.add(head); solid(geo.rod, 0x2c2145, [.44, .8, .44], [0, 0, 0], head, .06, CREAM); mesh(geo.ball, flat(color), [.4, .2, .4], [0, -.42, 0], head); const cone = mesh(geo.beam, glow(color, .2, beamTex), [2.9, 13, 2.9], [0, -.4, 0], head); mesh(geo.plane, glow(color, .8, tex.soft), [2.2, 2.2, 1], [0, -.4, .5], whole)
-      const dead = solid(geo.rod, 0x4a4360, [.44, .8, .44], [.2, -.35, 0], broken, .06); dead.rotation.z = 1.1; mesh(geo.ball, toon(INK), [.3, .3, .3], [-.12, -.55, 0], broken)
+      const dead = solid(geo.rod, 0x4a4360, [.44, .8, .44], [.2, -.35, 0], broken, .06); dead.rotation.z = 1.1; v.loose.push({ o: dead, size: [.9, .84, .9] }); mesh(geo.ball, toon(INK), [.3, .3, .3], [-.12, -.55, 0], broken)
       v.tick = (now, beat) => { head.rotation.set(reduced ? -.35 : -.45 + Math.sin(now * .8 + p.id) * .28, 0, reduced ? 0 : Math.sin(now * 1.1 + p.id * 2) * .4); (cone.material as THREE.MeshBasicMaterial).opacity = .24 + beat * .2 }
     } else if (p.kind === 'altavoz') {
       const cone = (to: THREE.Object3D, c: string | number) => { const o = solid(geo.disc, c, [1.02, 1.02, .3], [0, -.18, 1], to, .07); mesh(geo.disc, toon(INK), [.74, .74, .32], [0, 0, .02], o); mesh(geo.ball, toon(c), [.34, .34, .25], [0, 0, .15], o); return o }
       solid(geo.box, 0x2c2145, [2.9, 2.85, 2], [0, 0, 0], whole, .11, CREAM); const c = cone(whole, accent); solid(geo.box, neon, [1.7, .3, .1], [0, 1.1, 1], whole, .04)
-      const box = solid(geo.box, 0x1a1428, [2.9, 2.85, 2], [0, -.1, 0], broken, .11, 0x5a5074); box.rotation.z = p.fx > 0 ? -.1 : .1; const hang = cone(broken, 0x5a5074); hang.position.set(.5, -.9, 1.5); hang.rotation.set(.8, .4, 0); mesh(geo.plane, sticker(tex.splat, { color: INK }), [2.6, 2.6, 1], [0, 0, 1.06], broken)
+      const crate = new THREE.Group(); broken.add(crate); const box = solid(geo.box, 0x1a1428, [2.9, 2.85, 2], [0, -.1, 0], crate, .11, 0x5a5074); box.rotation.z = p.fx > 0 ? -.1 : .1; const hang = cone(broken, 0x5a5074); hang.position.set(.5, -.9, 1.5); hang.rotation.set(.8, .4, 0); mesh(geo.plane, sticker(tex.splat, { color: INK }), [2.6, 2.6, 1], [0, 0, 1.06], crate)
+      v.loose.push({ o: hang, size: [2.04, 2.04, .34] }, { o: crate, size: [2.95, 2.9, 2.05] })
       v.tick = (_, beat) => { const q = 1 + beat * .14; c.scale.set(q, q, 1 + beat * .8) }
     } else if (p.kind === 'pantalla') {
       const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 160; const map = mine(new THREE.CanvasTexture(canvas)); map.colorSpace = THREE.SRGBColorSpace; const g = canvas.getContext('2d')!; let drawn = -1
       solid(geo.box, 0x2c2145, [9.6, 6.4, .5], [0, 0, 0], group, .13, CREAM); mesh(geo.plane, mine(new THREE.MeshBasicMaterial({ map, fog: false })), [9, 5.8, 1], [0, 0, .3], whole)
       v.tick = now => { const frame = Math.floor(now * (reduced ? 1 : 14)); if (frame === drawn) return; drawn = frame; screen(g, now, neon, accent, 1 - p.hp / 6); map.needsUpdate = true }
-      const dead = mine(paint(256, 160, c => { c.fillStyle = '#0d0818'; c.fillRect(0, 0, 256, 160); c.lineWidth = 3; for (let i = 0; i < 16; i++) { const a = i * .41; c.strokeStyle = i % 3 ? '#4b4370' : '#fff3d6'; c.beginPath(); c.moveTo(120, 84); let x = 120, y = 84; for (let j = 1; j < 6; j++) { x += Math.cos(a + (hash(i * 9 + j) - .5)) * 34; y += Math.sin(a + (hash(i * 7 + j) - .5)) * 26; c.lineTo(x, y) } c.stroke() } c.fillStyle = '#000'; c.beginPath(); for (let i = 0; i < 14; i++) { const r = i % 2 ? 14 : 34; c.lineTo(120 + Math.cos(i * .449) * r, 84 + Math.sin(i * .449) * r) } c.fill() })); mesh(geo.plane, mine(new THREE.MeshBasicMaterial({ map: dead, fog: false })), [9, 5.8, 1], [0, 0, .3], broken)
+      const dead = mine(paint(256, 160, c => { c.fillStyle = '#0d0818'; c.fillRect(0, 0, 256, 160); c.lineWidth = 3; for (let i = 0; i < 16; i++) { const a = i * .41; c.strokeStyle = i % 3 ? '#4b4370' : '#fff3d6'; c.beginPath(); c.moveTo(120, 84); let x = 120, y = 84; for (let j = 1; j < 6; j++) { x += Math.cos(a + (hash(i * 9 + j) - .5)) * 34; y += Math.sin(a + (hash(i * 7 + j) - .5)) * 26; c.lineTo(x, y) } c.stroke() } c.fillStyle = '#000'; c.beginPath(); for (let i = 0; i < 14; i++) { const r = i % 2 ? 14 : 34; c.lineTo(120 + Math.cos(i * .449) * r, 84 + Math.sin(i * .449) * r) } c.fill() })); const ruin = mine(new THREE.MeshBasicMaterial({ map: dead, fog: false })); mesh(geo.plane, flat(0x05030a), [9, 5.8, 1], [0, 0, .28], broken)
+      // The screen comes down in eight panels, each with its part of the crack.
+      for (let i = 0; i < 8; i++) {
+        const panel = new THREE.Group(), x = i % 4, y = Math.floor(i / 4), part = mine(new THREE.PlaneGeometry(2.25, 2.9)), uv = part.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setXY(j, (x + uv.getX(j)) / 4, (y + uv.getY(j)) / 2)
+        panel.position.set((x - 1.5) * 2.25, (y - .5) * 2.9, .42); broken.add(panel); mesh(geo.box, toon(0x4b4370), [2.25, 2.9, .2], [0, 0, 0], panel); mesh(part, ruin, [1, 1, 1], [0, 0, .11], panel); v.loose.push({ o: panel, size: [2.2, 2.85, .22] })
+      }
     } else {
       const text = p.fx < 0 ? 'BOOM' : 'DANZ', sign = (on: boolean) => mine(paint(256, 128, c => { c.font = "400 88px 'Groove Anton', Impact, sans-serif"; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 16; c.strokeStyle = '#120a1e'; c.strokeText(text, 128, 98); c.lineWidth = 7; c.strokeStyle = on ? neon : '#4b4370'; c.strokeText(text, 128, 98); c.fillStyle = on ? '#fffbe8' : '#2c2145'; c.fillText(text, 128, 98) }))
-      const lit = mesh(geo.plane, mine(new THREE.MeshBasicMaterial({ map: sign(true), transparent: true, fog: false })), [3, 1.5, 1], [0, 0, .1], whole), halo = mesh(geo.plane, glow(neon, .5, tex.soft), [5, 3.4, 1], [0, 0, 0], whole); const off = mesh(geo.plane, mine(new THREE.MeshBasicMaterial({ map: sign(false), transparent: true })), [3, 1.5, 1], [.1, -.5, .1], broken); off.rotation.z = -.5
+      const lit = mesh(geo.plane, mine(new THREE.MeshBasicMaterial({ map: sign(true), transparent: true, fog: false })), [3, 1.5, 1], [0, 0, .1], whole), halo = mesh(geo.plane, glow(neon, .5, tex.soft), [5, 3.4, 1], [0, 0, 0], whole); const off = mesh(geo.plane, mine(new THREE.MeshBasicMaterial({ map: sign(false), transparent: true })), [3, 1.5, 1], [.1, -.5, .1], broken); off.rotation.z = -.5; v.loose.push({ o: off, size: [2.6, 1.1, .16] })
       group.rotation.y = p.fx < 0 ? .5 : -.5; v.tick = (now, beat) => { lit.visible = p.hp > 1 || Math.sin(now * 31) > -.3; (halo.material as THREE.MeshBasicMaterial).opacity = .3 + beat * .3 }
     }
     return v
@@ -175,13 +182,16 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; lite
   // --- Pieces, sparks and comic bursts ------------------------------------------------
   const wedge = new THREE.Shape(); wedge.moveTo(.18, 0); wedge.lineTo(1, -.42); wedge.lineTo(1.1, .05); wedge.lineTo(.92, .44); wedge.closePath()
   const shardGeo = keep(new THREE.ExtrudeGeometry(wedge, { depth: .16, bevelEnabled: false }).translate(-.62, 0, -.08)), shardMesh = inst(shardGeo, keep(new THREE.MeshToonMaterial({ color: 0xffffff, side: THREE.DoubleSide })), SHARDS), shardRim = inst(shardGeo, kit.shell(CREAM), SHARDS)
+  // Real physics for what breaks. The light look skips it: fewer things on screen and nothing to download.
+  const rubble: Rubble | null = options.lite ? null : createRubble(kit, scene, shardGeo)
   const shards = Array.from({ length: SHARDS }, () => ({ life: 0, p: new THREE.Vector3(0, -50, 0), v: new THREE.Vector3(), r: new THREE.Euler(), spin: 0, size: 1 })); let shardNext = 0, seed = 1
   for (let i = 0; i < SHARDS; i++) shardMesh.setColorAt(i, c1.set(0xffffff))
   const sparkGeo = keep(new THREE.BufferGeometry()), sparkPos = new Float32Array(SPARKS * 3).fill(-99), sparkCol = new Float32Array(SPARKS * 3); sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3)); sparkGeo.setAttribute('color', new THREE.BufferAttribute(sparkCol, 3))
   const sparkPoints = new THREE.Points(sparkGeo, keep(new THREE.PointsMaterial({ size: .55, vertexColors: true, transparent: true, depthWrite: false, map: tex.soft, blending: THREE.AdditiveBlending, fog: false }))); sparkPoints.frustumCulled = false; scene.add(sparkPoints)
   const sparks = Array.from({ length: SPARKS }, () => ({ life: 0, max: 1, v: new THREE.Vector3(), color: new THREE.Color() })); let sparkNext = 0
   const at = (x: number, y: number, d: number) => new THREE.Vector3(x * d, EYE + y * d, -d)
-  function scatter(p: THREE.Vector3, n: number, colors: readonly (string | number)[], size: number, speed: number) {
+  function scatter(p: THREE.Vector3, n: number, colors: readonly (string | number)[], size: number, speed: number, simple = false) {
+    if (!simple && rubble?.ready()) { rubble.chips(p, reduced ? Math.ceil(n / 3) : n, colors, size, speed); return }
     for (let i = 0; i < (reduced ? Math.ceil(n / 3) : n); i++) {
       const j = shardNext++ % SHARDS, s = shards[j], a = i / n * Math.PI * 2 + hash(seed++) * .7, v = speed * (.5 + hash(seed++) * .8)
       s.life = 1.1 + hash(seed++) * .5; s.p.copy(p); s.v.set(Math.cos(a) * v, Math.sin(a) * v + speed * .45, (hash(seed++) - .2) * v); s.r.set(hash(seed++) * 6, hash(seed++) * 6, a); s.spin = (hash(seed++) - .5) * 18; s.size = size * (.6 + hash(seed++) * .6); shardMesh.setColorAt(j, c1.set(colors[i % colors.length]))
@@ -195,6 +205,25 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; lite
   const boom = (p: THREE.Vector3, size: number) => { const b = take(booms); b.o.position.copy(p); b.o.position.z += .6; b.o.rotation.z = hash(seed++) * 6; b.born = clock; b.size = size; b.o.visible = true }
   const waves = pool(12, () => { const o = mesh(geo.ring, light(0xffffff, 0), [1, 1, 1], [0, 0, 0], scene); o.visible = false; o.renderOrder = 10; return { o, born: 0, size: 1, time: .5 } })
   const wave = (p: THREE.Vector3, color: string | number, size: number, delay = 0, time = .45) => { const w = take(waves); w.o.position.copy(p); (w.o.material as THREE.MeshBasicMaterial).color.set(color); w.born = clock + delay; w.size = size; w.time = time; w.o.visible = true }
+
+  /** What the pieces hit: floor, stage, booth, sides, and the loudspeakers still in their place. */
+  function walls() {
+    const h = view.half, list: { size: [number, number, number]; at: [number, number, number] }[] = [
+      { size: [h * 2 + 6, 1, DEPTH + 14], at: [0, -.5, -DEPTH / 2 + 4] }, { size: [h * 1.95, 1.1, 5], at: [0, .55, -DEPTH + 2.6] }, { size: [5.4, 1.5, 1.3], at: [0, 1.9, -DEPTH + 4] },
+      { size: [h * 2 + 6, 30, 1], at: [0, 14, -DEPTH - .5] }, { size: [1, 30, DEPTH + 14], at: [-h - .5, 14, -DEPTH / 2 + 4] }, { size: [1, 30, DEPTH + 14], at: [h + .5, 14, -DEPTH / 2 + 4] },
+      // In front of you: nothing may land so close that it hides a target.
+      { size: [h * 2 + 6, 30, 1], at: [0, 14, -4.5] },
+    ]
+    for (const v of props) if (v.prop.kind === 'altavoz' && v.loose.length === 2) list.push({ size: [2.9, 2.85, 2], at: [v.prop.fx * h, v.prop.y, -v.prop.d] })
+    return list
+  }
+  /** The broken part leaves its place. A loudspeaker with another one on top only loses its cone. */
+  function fall(v: PropView) {
+    if (!rubble?.ready() || !v.loose.length) return
+    const p = v.prop, above = p.kind === 'altavoz' && props.some(o => o !== v && o.prop.kind === 'altavoz' && o.prop.fx === p.fx && o.prop.y > p.y && o.loose.length === 2), go = above ? v.loose.splice(0, 1) : v.loose.splice(0), r = (a: number) => (hash(seed++) * 2 - 1) * a
+    v.group.position.x = p.fx * view.half; if (p.kind === 'altavoz') rubble.walls(walls())
+    for (const { o, size } of go) { room.attach(o); if (p.kind === 'altavoz') o.position.y = Math.max(o.position.y, 1.2 + size[1] / 2); rubble.loosen(o, size, p.kind === 'altavoz' ? [-p.fx * 3 + r(1), 3.5, 2.6] : p.kind === 'pantalla' ? [r(2.5), r(2) + 1, 1.5 + hash(seed++) * 3] : [r(2), 1.5, 1 + hash(seed++) * 2], p.kind === 'altavoz' ? [1.6, r(1.2), p.fx * 1.5] : [r(4), r(3), r(4)]) }
+  }
 
   // --- Shots in flight -------------------------------------------------------------------
   type Flight = { o: THREE.Object3D; path: THREE.Vector3[]; born: number; time: number; spin: number; size: number; arc: number }
@@ -260,10 +289,10 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; lite
     if (fx.weapon === 'laser') { const d = 21; pillar.position.set(fx.x * d, 6, -d); pillar.scale.set(2 * WEAPONS.laser.reach * d, 30, 1); pillarCore.position.copy(pillar.position); pillarCore.position.z += .1; pillarCore.scale.set(.5, 30, 1); pillarAt = clock; for (let i = -2; i < 4; i++) burst(at(fx.x, i * .15, Math.max(6, fx.d)), 5, [color, '#ffffff'], 6) }
     else if (fx.weapon === 'scatter') for (let i = 0; i < 8; i++) { const a = i * .785, r = (i ? WEAPONS.scatter.reach * .75 : 0) * (i % 2 ? 1 : .55); fly('scatter', [from, at(fx.x + Math.cos(a) * r, fx.y + Math.sin(a) * r, Math.max(8, fx.d))], far, 9) }
     else if (fx.weapon === 'boomerang') fly('boomerang', [from, to, ...fx.chain.map(c => at(c.x, c.y, c.d)), from], .22 + (fx.chain.length + 1) * .1, 26)
-    else if (fx.weapon === 'cannon') { fly('cannon', [from, to], far + .04, 0, 1.8); for (let i = 0; i < 3; i++) wave(to, i ? color : '#ffffff', WEAPONS.cannon.reach * fx.d * (.6 + i * .25), far + i * .06) }
+    else if (fx.weapon === 'cannon') { rubble?.push(to, 9, 11); fly('cannon', [from, to], far + .04, 0, 1.8); for (let i = 0; i < 3; i++) wave(to, i ? color : '#ffffff', WEAPONS.cannon.reach * fx.d * (.6 + i * .25), far + i * .06) }
     else if (fx.weapon === 'paint') { fly('paint', [from, to], far + .04, 6, 1.2, .8); burst(to, 22, ['#6fe04a', '#b8ff9a', '#ffe45c'], 9); wave(to, '#6fe04a', WEAPONS.paint.reach * fx.d, far) }
     else fly(fx.weapon, [from, fx.weapon === 'flower' ? at(fx.x, fx.y, 10) : to], fx.weapon === 'yeppo' ? .13 : far, fx.weapon === 'flower' ? 12 : 0, fx.weapon === 'yeppo' ? 1.3 : 1)
-    if (fx.weapon === 'yeppo') shake = Math.max(shake, .35); if (fx.weapon === 'cannon') shake = Math.max(shake, .3)
+    if (fx.weapon === 'yeppo') { shake = Math.max(shake, .35); rubble?.push(to, 6, 9) } if (fx.weapon === 'cannon') shake = Math.max(shake, .3)
   }
   const COLORS: Partial<Record<EnemyKind, readonly (string | number)[]>> = { single: ['#ff5fa8', '#38e0d0', '#ffd21f'], blindado: ['#c4d2de', '#8fa2b5', '#2c2145'], fantasma: ['#9df6ff', '#ffffff', '#38bfe0'], maxi: ['#3b1f6e', '#ff5a3c', '#ffd21f'], gemelo: ['#7a35d8', '#c79bff', '#2c2145'], casete: ['#ff7b2e', '#fff3d6', '#2c2145'], bola: ['#e6ecff', '#aab8ff', '#ffffff'], dorado: ['#ffc21f', '#ffe45c', '#ffffff'], acople: ['#d3182c', '#2a0810', '#ffd21f'], puno: ['#2c2145', '#ff3d33', '#ffd21f'], plato: ['#fff3d6', '#2c2145', '#ff3d33'], nucleo: ['#ffd21f', '#ff5a2a', '#ffffff'] }
 
@@ -288,15 +317,15 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; lite
     aim: (px, py) => ({ x: (px - W / 2) / k, y: (horizon - py) / k }), project: (x, y) => ({ x: W / 2 + x * k, y: horizon - y * k }), point(x, y) { target.x = x; target.y = y },
     effect(fx, g) {
       if (fx.type === 'shot') shoot(fx)
-      else if (fx.type === 'break') { const t = fx.target, p = at(t.x, t.y, t.d), colors = COLORS[t.kind] ?? ['#2c2145', '#2c2145', LABEL[t.id % 4]], big = t.kind === 'maxi' || t.kind === 'bola' || ENEMIES[t.kind].speed === 0 && t.kind !== 'dorado'; boom(p, t.radius * (fx.weak || big ? 4.6 : 3.4)); scatter(p, t.kind === 'single' || t.kind === 'aguja' ? 5 : big ? 22 : 11, colors, t.radius * .62, 5 + t.radius * 2); burst(p, big ? 34 : 12, ['#ffffff', '#ffd21f', ...colors.map(String)], 7); if (big) { shake = Math.max(shake, .5); wave(p, '#fff3d6', t.radius * 4) } }
+      else if (fx.type === 'break') { const t = fx.target, p = at(t.x, t.y, t.d), colors = COLORS[t.kind] ?? ['#2c2145', '#2c2145', LABEL[t.id % 4]], big = t.kind === 'maxi' || t.kind === 'bola' || ENEMIES[t.kind].speed === 0 && t.kind !== 'dorado'; boom(p, t.radius * (fx.weak || big ? 4.6 : 3.4)); scatter(p, t.kind === 'single' || t.kind === 'aguja' ? 5 : big ? 22 : 11, colors, t.radius * .62, 5 + t.radius * 2); burst(p, big ? 34 : 12, ['#ffffff', '#ffd21f', ...colors.map(String)], 7); if (big) { rubble?.push(p, 7, 8); shake = Math.max(shake, .5); wave(p, '#fff3d6', t.radius * 4) } }
       else if (fx.type === 'hit') { const p = at(fx.target.x, fx.target.y, fx.target.d - fx.target.radius * .5); burst(p, fx.weak ? 14 : 6, fx.weak ? ['#ffffff', '#ffd21f'] : ['#ffd21f', '#ff8a2b'], 6); if (fx.target.kind === 'puno' || fx.target.kind === 'plato' || fx.target.kind === 'nucleo') bossHurt = .15 }
       else if (fx.type === 'clank') burst(at(fx.target.x, fx.target.y, fx.target.d - 1), 8, ['#ffffff', '#c4d2de'], 8)
-      else if (fx.type === 'prop') { const p = new THREE.Vector3(fx.prop.fx * view.half, fx.prop.y, -fx.prop.d + 1.2), v = props.find(q => q.prop.id === fx.prop.id); if (v) v.hitAt = clock; burst(p, 10, ['#ffffff', ROOMS[g.room].neon], 7); if (fx.points) { boom(p, fx.prop.radius * 3.4); scatter(p, 14, ['#2c2145', ROOMS[g.room].accent, ROOMS[g.room].neon], .8, 7); burst(p, 26, ['#ffffff', '#ffd21f', ROOMS[g.room].neon], 9); shake = Math.max(shake, .35) } }
+      else if (fx.type === 'prop') { const p = new THREE.Vector3(fx.prop.fx * view.half, fx.prop.y, -fx.prop.d + 1.2), v = props.find(q => q.prop.id === fx.prop.id); if (v) v.hitAt = clock; if (v && fx.points) fall(v); burst(p, 10, ['#ffffff', ROOMS[g.room].neon], 7); if (fx.points) { boom(p, fx.prop.radius * 3.4); scatter(p, 14, ['#2c2145', ROOMS[g.room].accent, ROOMS[g.room].neon], .8, 7); burst(p, 26, ['#ffffff', '#ffd21f', ROOMS[g.room].neon], 9); shake = Math.max(shake, .35) } }
       else if (fx.type === 'jam') { const p = at(fx.target.x, fx.target.y, fx.target.d); boom(p, 5); for (let i = 0; i < 4; i++) wave(p, '#ff2f3e', 5 + i * 4, i * .07, .6); scatter(p, 12, COLORS.acople!, .7, 8); shake = .5 }
-      else if (fx.type === 'hurt') { shake = 1; scatter(at(fx.target.x, fx.target.y, 4), 10, ['#2c2145', '#ff3d33'], .3, 4) }
+      else if (fx.type === 'hurt') { shake = 1; scatter(at(fx.target.x, fx.target.y, 4), 10, ['#2c2145', '#ff3d33'], .3, 4, true) }
       else if (fx.type === 'life') { const p = at(fx.target.x, fx.target.y, fx.target.d); burst(p, 40, ['#9dff6a', '#ffffff'], 8); wave(p, '#9dff6a', 5) }
       else if (fx.type === 'counter') { const p = at(fx.target.x, fx.target.y, fx.target.d - 2); boom(p, 7); burst(p, 30, ['#ffffff', '#38e0ff'], 10); wave(p, '#38e0ff', 7); shake = .5 }
-      else if (fx.type === 'drop') { const p = new THREE.Vector3(0, EYE, -4); for (let i = 0; i < 6; i++) wave(p, ['#ffd21f', '#ff3dbb', '#38e0ff'][i % 3], 14 + i * 5, i * .07, .8); shake = 1 }
+      else if (fx.type === 'drop') { const p = new THREE.Vector3(0, EYE, -4); rubble?.push(new THREE.Vector3(0, 0, -13), 16, 13); for (let i = 0; i < 6; i++) wave(p, ['#ffd21f', '#ff3dbb', '#38e0ff'][i % 3], 14 + i * 5, i * .07, .8); shake = 1 }
       else if (fx.type === 'boss' || fx.type === 'bossdead' || fx.type === 'stage') shake = .9
       else if (fx.type === 'clear') for (let i = 0; i < 6; i++) { const p = new THREE.Vector3((hash(seed++) - .5) * view.half * 1.4, 4 + hash(seed++) * 5, -8 - hash(seed++) * 9); burst(p, 26, ['#ffd21f', '#ff3dbb', '#38e0ff', '#ffffff'], 10); scatter(p, 8, ['#ffd21f', '#ff3dbb', '#38e0ff', '#6fe04a'], .4, 9) }
     },
@@ -313,13 +342,14 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; lite
       const p = 1 - (now - pillarAt) / .26; pillar.visible = pillarCore.visible = p > 0 && p <= 1; (pillar.material as THREE.MeshBasicMaterial).opacity = p * .75; (pillarCore.material as THREE.MeshBasicMaterial).opacity = p
       for (const b of booms.list) { if (!b.o.visible) continue; const q = (now - b.born) / .26; if (q >= 1) { b.o.visible = false; continue } b.o.scale.setScalar(b.size * (q < .35 ? .4 + q / .35 * .6 : 1 - (q - .35) * .35)); (b.o.material as THREE.MeshBasicMaterial).opacity = q < .6 ? 1 : (1 - q) / .4 }
       for (const w of waves.list) { if (!w.o.visible) continue; const q = (now - w.born) / w.time; if (q >= 1) { w.o.visible = false; continue } w.o.scale.setScalar(Math.max(.01, Math.max(0, q) ** .6 * w.size)); (w.o.material as THREE.MeshBasicMaterial).opacity = q < 0 ? 0 : 1 - q }
+      rubble?.update(dt)
       shards.forEach((s, i) => { if (s.life <= 0) { put(shardMesh, i, 0, -60, 0, .01, .01, .01); put(shardRim, i, 0, -60, 0, .01, .01, .01); return } s.life -= dt; s.v.y -= 15 * dt; s.p.addScaledVector(s.v, dt); if (s.p.y < .15) { s.p.y = .15; s.v.y *= -.35; s.v.x *= .7; s.v.z *= .7 } s.r.x += s.spin * dt; s.r.y += s.spin * .7 * dt; const z = s.size * Math.min(1, s.life * 3); dummy.position.copy(s.p); dummy.rotation.copy(s.r); dummy.scale.setScalar(Math.max(.01, z)); dummy.updateMatrix(); shardMesh.setMatrixAt(i, dummy.matrix); dummy.scale.set(z * 1.22, z * 1.22, z * 1.6); dummy.updateMatrix(); shardRim.setMatrixAt(i, dummy.matrix) }); shardMesh.instanceMatrix.needsUpdate = shardRim.instanceMatrix.needsUpdate = true
       for (let i = 0; i < SPARKS; i++) { const s = sparks[i]; if (s.life <= 0) continue; s.life -= dt; const j = i * 3; if (s.life <= 0) { sparkPos[j + 1] = -99; continue } s.v.y -= 9 * dt; sparkPos[j] += s.v.x * dt; sparkPos[j + 1] += s.v.y * dt; sparkPos[j + 2] += s.v.z * dt; const f = s.life / s.max; sparkCol[j] = s.color.r * f; sparkCol[j + 1] = s.color.g * f; sparkCol[j + 2] = s.color.b * f } sparkGeo.attributes.position.needsUpdate = sparkGeo.attributes.color.needsUpdate = true
       shake = Math.max(0, shake - dt * 2.6); const j = reduced ? 0 : shake * shake * .22; camera.position.set((hash(now * 61) - .5) * j, EYE + (hash(now * 67) - .5) * j, 0)
       renderer.info.reset(); renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(hands, camera); measure(dt)
     },
     cost: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
-    dispose() { el.removeEventListener('webglcontextlost', lost); own.forEach(o => o.dispose()); kit.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
+    dispose() { el.removeEventListener('webglcontextlost', lost); rubble?.dispose(); own.forEach(o => o.dispose()); kit.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
   }
 }
 const LABEL = ['#ffd21f', '#ff4b3e', '#19c3c0', '#ff8a2b']

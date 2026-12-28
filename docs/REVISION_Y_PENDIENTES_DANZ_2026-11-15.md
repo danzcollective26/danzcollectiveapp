@@ -2063,3 +2063,14 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Equipos lentos:** si el juego va lento baja la nitidez, y por debajo de 14 imágenes por segundo quita también la sombra. Sin tarjeta gráfica (dibujo por software) empieza ya con nitidez mínima, sin sombra y con huecos entre imágenes; `?entero` en la dirección del marco lo evita. Salió de la prueba de dos móviles, que se quedaba sin tiempo en CI: con un solo núcleo compartido con otra prueba 3D tarda 24 segundos. Esa prueba usa tamaño de móvil en todos los perfiles. Sin medir en un teléfono.
 - **Pendiente del propietario:** probarlo con dos móviles y mirar la fluidez.
 - **Revertir:** quitar la entrada `letra` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx` y borrar las dos carpetas. No afecta a otros juegos ni a datos.
+
+## Jolt y Effekseer en los juegos (28/12/2026) — en prueba, sin publicar
+
+- **Petición:** «Prepara las 2 útiles y úsalas solo en lo que de verdad aporte». De los otros ocho repositorios que pasó no se instala ninguno sin que lo diga.
+- **Jolt Physics 1.1.2 (Destrucción, LA NOCHE):** los trozos de lo que rompes caen, chocan y se quedan unos segundos en el suelo; focos, altavoces, carteles y los ocho paneles de la pantalla se descuelgan; el cañón, el guante y el DROP empujan los restos. Código en `src/arcade/physics/` y `destruction/rubble3d.ts`. Las reglas, los puntos y la dificultad no cambian.
+- **Effekseer 1.80.8 (OPERACIÓN BAFLE, aspecto 3D):** chispas en el HOME RUN y en el DROP. La recreativa y el aspecto píxel no lo cargan. Archivos y licencias en `public/vendor/`.
+- **Descartado:** Effekseer en Groove Ninja (ver banco de ideas) y muñecos de Jolt en OPERACIÓN BAFLE, porque en ese juego a quien le das se va bailando.
+- **Peso comprimido:** Jolt, unos 0,9 MB al empezar LA NOCHE; Effekseer, unos 0,6 MB al empezar una misión en 3D. No entran en la descarga sin conexión ni se bajan con el ahorro de datos del navegador (donde lo indica). Si no cargan, cada juego usa sus efectos de antes. Efectos ligeros quita Jolt; movimiento reducido quita Effekseer.
+- **Pruebas:** `tests/debris.test.ts`, `npm test`, build y Playwright de los dos juegos en ordenador, tableta y móvil simulados.
+- **Sin probar:** móvil real, fluidez, y gasto de memoria (Jolt reserva 134 MB de memoria virtual).
+- **Revertir:** deshacer el PR; no toca datos.
