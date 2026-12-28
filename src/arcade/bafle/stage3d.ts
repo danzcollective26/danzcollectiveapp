@@ -13,6 +13,7 @@ import { buildRoof } from './roof3d'
 import { buildStreet, sign } from './street3d'
 import * as T from './things3d'
 import { createGlow, puffMaterial } from './paint3d'
+import { createSparks, type Sparks } from '../effekseer'
 
 export type LookId = '3d' | 'pixel'
 export interface Stage { /** Units of street that fit across. */ view: number; resize(w: number, h: number): void; /** `beats`: music played, in beats; without it the stage keeps its own time. */ render(g: Game, dt: number, beats?: number): void; effect(fx: Fx): void; project(x: number, y: number): { x: number; y: number }; setLook(look: LookId): void; dispose(): void }
@@ -109,6 +110,11 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       gl_FragColor = vec4(floor(clamp(c, 0., 1.) * 9. + .5 + bayer(u * size) * .3) / 9., 1.); }` }))
   const screen = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); screen.add(new THREE.Mesh(keep(new THREE.PlaneGeometry(2, 2)), post))
 
+  // Effekseer only for the two star moves, the home run and the DROP: bullets must stay readable the rest of the time.
+  // The arcade-board look keeps its own bursts (these would not be pixels) and never downloads it.
+  let sparks: Sparks | null = null
+  const light = () => { if (look === '3d' && !lite && !o.reduced) sparks ??= createSparks(renderer, 'toon-hit/ToonHit.efkefc', 40) }, flare = (x: number, y: number, radius: number) => { if (look === '3d') sparks?.play({ x, y, z: .6 }, radius / 4.6, { skip: 13, speed: 1.4, turn: Math.random() * 6 }) }
+  light()
   const after = lite ? null : createGlow(renderer); let glowing = Boolean(after)
   let W = 1, H = 1, tall = 8, base = -1.5, lift = 0
   const api: Stage = {
@@ -117,7 +123,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       W = Math.max(1, w); H = Math.max(1, h); const aspect = W / H
       camera.aspect = aspect; camera.updateProjectionMatrix(); frame(); fit()
     },
-    setLook(next) { look = next; fit() },
+    setLook(next) { look = next; light(); fit() },
     effect(fx) {
       switch (fx.type) {
         case 'shot': kick = 1; smoke.push({ x: fx.x, y: fx.y, z: .25, vx: 0, vy: 0, r: fx.weapon === 'graves' || fx.weapon === 'bajo' ? .5 : .24, age: 0, life: .07, color: '#ffffff', heat: 1 }); pop(fx.x, fx.y, fx.weapon === 'graves' || fx.weapon === 'bajo' ? 4 : 1, ['#fff3b0', '#ffd23f'], 3); break
@@ -135,8 +141,8 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
         case 'hurt': case 'vanhurt': shake = Math.max(shake, .24); pop(fx.x, fx.y, 8, ['#ff3b4c', '#ffffff'], 5); break
         case 'rescue': case 'win': case 'checkpoint': pop(fx.x, fx.y, fx.type === 'win' ? 26 : 9, FLOAT_COLORS, fx.type === 'win' ? 7 : 3.4, true); break
         case 'absorb': ring(fx.x, fx.y, 1.5, .25, .22, '#ff2f4a', 0, .9); pop(fx.x, fx.y, 3, ['#ff2f4a', '#ffd08a'], 2.6, true); break
-        case 'drop': blast = 1; shake = .5; for (let i = 0; i < 4; i++) ring(fx.x, fx.y, .4, 6.4 - i * .8, .5, i % 2 ? '#ffd08a' : '#ff2f4a', i * .07, .9 - i * .1); pop(fx.x, fx.y, 14, FLOAT_COLORS, 9, true); break
-        case 'homer': shake = Math.max(shake, .26); ring(fx.x, fx.y, .1, 1.7, .26, '#ffffff', 0, .9); pop(fx.x, fx.y, 9, ['#ffffff', '#ffd23f'], 8); break
+        case 'drop': blast = 1; flare(fx.x, fx.y, 5.5); shake = .5; for (let i = 0; i < 4; i++) ring(fx.x, fx.y, .4, 6.4 - i * .8, .5, i % 2 ? '#ffd08a' : '#ff2f4a', i * .07, .9 - i * .1); pop(fx.x, fx.y, 14, FLOAT_COLORS, 9, true); break
+        case 'homer': flare(fx.x, fx.y, 1.7); shake = Math.max(shake, .26); ring(fx.x, fx.y, .1, 1.7, .26, '#ffffff', 0, .9); pop(fx.x, fx.y, 9, ['#ffffff', '#ffd23f'], 8); break
         case 'spring': ring(fx.x, fx.y + .1, .3, 1.3, .25, '#7ae0ff'); pop(fx.x, fx.y + .2, 3, FLOAT_COLORS, 3, true); break
         case 'windup': case 'drip': case 'steam': case 'sweep': case 'swing': case 'wind': break
         case 'mark': marks.push({ x: fx.x, age: 0 }); break
@@ -224,10 +230,11 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       puffAt.needsUpdate = true
 
       if (look === 'pixel') { renderer.setRenderTarget(small); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(screen, flat) } else if (glowing) after!.draw(scene, camera); else renderer.render(scene, camera)
+      if (look === '3d') sparks?.draw(camera, dt)
       // A phone that cannot keep up gets fewer pixels first and no shadows later.
       if (!lite && dt > 0) { frames++; spent += dt; if (frames >= 90) { slow = spent / frames > 1 / 42 ? slow + 1 : 0; frames = 0; spent = 0; if (slow >= 2) { slow = 0; if (look === '3d' && ratio > 1) { ratio = Math.max(1, ratio - .5); fit() } else if (glowing && look === '3d') glowing = false; else if (renderer.shadowMap.enabled && sun.castShadow) sun.castShadow = false } } }
     },
-    dispose() { el.removeEventListener('webglcontextlost', lost); for (const p of people.values()) p.dispose(); street.dispose(); for (const t of trash) t.dispose(); after?.dispose(); forgetCasts(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
+    dispose() { sparks?.dispose(); el.removeEventListener('webglcontextlost', lost); for (const p of people.values()) p.dispose(); street.dispose(); for (const t of trash) t.dispose(); after?.dispose(); forgetCasts(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
   }
   /** How much street fits; against the machine an upright phone steps back until both are in the picture. */
   const frame = () => {

@@ -8,7 +8,8 @@ import { FIGHTER_IDS, fighterArt, fighterFace } from '../src/arcade/clash/fighte
 
 const root = resolve('dist')
 const runtime = await readFile(new URL('./service-worker.js', import.meta.url), 'utf8')
-const assets = (await readdir(resolve(root, 'assets'))).filter(name => /\.(?:js|css)$/.test(name)).map(name => `/assets/${name}`)
+// Jolt is left out: it is large, only one game uses it and that game also works without it.
+const assets = (await readdir(resolve(root, 'assets'))).filter(name => /\.(?:js|css)$/.test(name) && !/^jolt-physics/.test(name)).map(name => `/assets/${name}`)
 const artwork = collectiveAssets(parseCollective(content))
 for (const path of artwork) {
   const bytes = await readFile(resolve(root, `.${path}`))
