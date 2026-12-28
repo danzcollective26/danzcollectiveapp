@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
-import { alive, ARENA, boardOf, canStart, CHAIR_TILES, claimChair, createPartida, dangerTime, GOALS, goalFor, freeChairs, holderOf, joinPartida, KINDS, leavePartida, MATCH_TIME, MAX_ROUND, openPartida, passBomb, PATO_LEN, raceWin, RING, ringAt, safeTiles, spotOf, startPartida, teamOf, tickPartida, TIMES, tiroBolos, HECHO, BOLOS, wonBy, type Kind, type Partida } from "../src/arcade/hotel/partida.ts"
+import { alive, ARENA, boardOf, canStart, CHAIR_TILES, claimChair, createPartida, dangerTime, GOALS, goalFor, freeChairs, holderOf, joinPartida, KINDS, leavePartida, MATCH_TIME, MAX_ROUND, nextPartida, openPartida, passBomb, PATO_LEN, raceWin, RING, ringAt, safeTiles, spotOf, startPartida, teamOf, tickPartida, TIMES, tiroBolos, HECHO, BOLOS, wonBy, type Kind, type Partida } from "../src/arcade/hotel/partida.ts"
 import { centre, MOUTH, PITCH, kickFrom, rollBall, shootAt } from "../src/arcade/hotel/balon.ts"
 import { CIRCUIT, driveKart, houseFoot, KART, KART_GOAL, kartAt, MAZE_WALLS, PRIZE, type Kart } from "../src/arcade/hotel/parque.ts"
 import { rideAt, RIDES } from "../src/arcade/hotel/toboganes.ts"
@@ -19,6 +19,7 @@ import { largoDe } from "../src/arcade/hotel/pared.ts"
 import { DURACION, INSTRUMENTOS, PRUEBAS } from "../src/arcade/hotel/primerplano.ts"
 import { thingsOf } from "../src/arcade/hotel/tocar.ts"
 import { alCanal, enPie, tirar, TODOS } from "../src/arcade/hotel/bolos.ts"
+import { calendarioHora, horaDanz } from "../src/arcade/hotel/hora.ts"
 import { averia, cubetaDe, FAENAS, largoLuces, tratoDe } from "../src/arcade/hotel/faenas.ts"
 import { JOBS, type Job } from "../src/arcade/hotel/trabajos.ts"
 import { BREAK, FILMS, showing, subtitle } from "../src/arcade/hotel/cine.ts"
@@ -32,7 +33,7 @@ test("con bots se completa hasta cuatro y siempre hay una silla menos que gente"
   const s = startPartida(lobby("ana"), HOUSE_LIST)
   assert.equal(s.phase, "ready"); assert.equal(s.seats.length, 4); assert.equal(s.chairs.length, 3)
   const full = startPartida(lobby(..."abcdefgh"), HOUSE_LIST)
-  assert.equal(full.seats.filter((p) => p.bot).length, 0); assert.equal(full.chairs.length, 7)
+  assert.equal(full.seats.filter((p) => p.bot).length, 0); assert.equal(full.chairs.length, 6)
   assert.equal(joinPartida(lobby(..."abcdefgh"), "i", "i").seats.length, 8)
 })
 
@@ -67,6 +68,42 @@ test("si nadie se sienta, la ronda se repite; si todos se van, se acaba", () => 
   s = tickPartida(leavePartida(until(startPartida(lobby("ana"), HOUSE_LIST), "music"), "ana"), 50, { rnd: half })
   assert.equal(s.phase, "win"); assert.match(s.champ!, /^bot:/)
   assert.equal(tickPartida(leavePartida(lobby("ana"), "ana"), TIMES.lobby, { rnd: half }).phase, "idle")
+})
+
+test("con seis o más sobran dos sillas, y al final queda una sola corona", () => {
+  let s = startPartida(lobby(..."abcdefgh"), []); const quedan = [8]
+  while (s.phase !== "win") { s = until(s, "stop"); for (const p of alive(s)) if (freeChairs(s).length) s = claimChair(s, p.id, freeChairs(s)[0]!); quedan.push(alive(s).length); for (let i = 0; i < 400 && !["win", "music"].includes(s.phase); i++) s = tickPartida(s, 50, { rnd: half }) }
+  assert.deepEqual(quedan, [8, 6, 4, 3, 2, 1])
+})
+
+test("la siguiente: se apunta quien mira o quien repite, y al acabar la lista ya está hecha", () => {
+  const de = (s: Partida, ...ids: string[]) => ids.reduce((q, id) => nextPartida(q, id, id, true), s)
+  let s = until(startPartida(lobby("ana"), HOUSE_LIST), "music")
+  assert.equal(nextPartida(lobby("ana"), "beto", "beto", true).next.length, 0)
+  s = de(s, "beto", "beto"); assert.deepEqual(s.next.map((p) => p.id), ["beto"])
+  assert.deepEqual(parsePartida(JSON.parse(JSON.stringify(s))), s)
+  const { next: _, ...vieja } = s; assert.deepEqual(parsePartida(JSON.parse(JSON.stringify(vieja)))!.next, [])
+  assert.equal(nextPartida(s, "beto", "beto", false).next.length, 0); assert.equal(leavePartida(s, "beto").next.length, 0)
+  // con dos personas ya no hacen falta bots
+  let w = until(leavePartida(s, "nadie"), "stop"); w = until(leavePartida(w, "ana"), "win"); w = until(de(w, "ana"), "lobby")
+  assert.deepEqual(w.seats.map((p) => p.id), ["beto", "ana"]); assert.equal(w.bots, false); assert.equal(w.ends, TIMES.otra); assert.equal(w.next.length, 0)
+  // quien juega con bots y repite, sigue con ellos y casi sin espera
+  const solo = until(leavePartida(until(startPartida(lobby("ana"), HOUSE_LIST), "music"), "ana"), "win"), again = de(solo, "ana")
+  assert.ok(again.ends - again.t <= 900); const l = until(again, "lobby"); assert.equal(l.bots, true); assert.equal(l.ends, TIMES.otraBots)
+  // con la lista llena se pasa a la siguiente
+  const llena = lobby(..."abcdefgh"); assert.deepEqual(de(llena, "a", "i").next.map((p) => p.id), ["i"])
+})
+
+test("La Hora DANZ: jueves a las 21:00 de Madrid, en verano y en invierno, y cada semana otro juego", () => {
+  const de = (iso: string) => horaDanz(Date.parse(iso)), sale = (iso: string) => new Date(de(iso).empieza).toISOString()
+  assert.equal(sale("2026-12-28T18:00:00Z"), "2026-12-31T20:00:00.000Z"); assert.equal(sale("2027-07-05T10:00:00Z"), "2027-07-08T19:00:00.000Z")
+  // la semana del cambio de hora
+  assert.equal(sale("2027-03-26T12:00:00Z"), "2027-04-01T19:00:00.000Z"); assert.equal(sale("2027-10-30T12:00:00Z"), "2027-11-04T20:00:00.000Z")
+  assert.equal(de("2026-12-31T20:10:00Z").ya, true); assert.equal(de("2026-12-31T19:59:00Z").ya, false); assert.equal(de("2026-12-31T19:59:00Z").hoy, true)
+  assert.equal(sale("2026-12-31T20:30:00Z"), "2027-01-07T20:00:00.000Z")
+  assert.equal(new Set(Array.from({ length: KINDS.length }, (_, i) => horaDanz(Date.parse("2026-12-28T18:00:00Z") + i * 7 * 864e5).kind)).size, KINDS.length)
+  const h = de("2026-12-28T18:00:00Z"), ics = calendarioHora(h, "La Silla", "El Club", "https://ejemplo.test", 0)
+  assert.match(ics, /DTSTART:20261231T200000Z\r\nDTEND:20261231T203000Z/); assert.match(ics, /LOCATION:HOTEL DANZ\\, El Club/)
 })
 
 test("el corro es un camino cerrado y reparte a la gente sin pisarse", () => {
@@ -161,6 +198,13 @@ test("quien no llega a la baldosa buena cae; si no llega nadie, no cae nadie", (
   run("out", { ana: good, beto: good }); assert.deepEqual(alive(s).map((p) => p.id), ["ana", "beto"])
   run("stop", {}); const next = safeTiles(s)[0]!
   run("out", { beto: next }); run("win", {}); assert.equal(s.champ, "beto")
+})
+
+test("si ya está todo el mundo a salvo no se espera al reloj", () => {
+  let s = until(danger("tiburon"), "stop"); const good = safeTiles(s)[0]!, m = { rnd: half, tile: () => good }
+  for (let i = 0; i < 6; i++) s = tickPartida(s, 100, { ...m, quieto: () => true }); assert.equal(s.phase, "stop")
+  assert.equal(tickPartida(tickPartida(s, 150, { ...m, quieto: () => false }), 50, { ...m, quieto: () => false }).phase, "stop")
+  s = tickPartida(s, 150, { ...m, quieto: () => true }); assert.equal(s.phase, "out"); assert.equal(alive(s).length, 4)
 })
 
 test("el pato: gira sin echar a nadie y gana quien llega", () => {

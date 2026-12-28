@@ -9,7 +9,7 @@ import { dayOf, type Event } from "./bolsillo.ts"
 import { packCasa, parseCasa, type Casa } from "./casa.ts"
 import { H as FILM_H, paintFilm, showing, subtitle, W as FILM_W } from "./cine.ts"
 import { activa, DICE_BAU, escondite, ESCALA, frase, GRACIAS, NOTAS, OFICIO, siguiente, type Don, type Gracia } from "./gracias.ts"
-import { alive, ARENA, boardOf, CHAIR_TILES, claimChair, COLORS, createPartida, freeChairs, GOALS, goalFor, HECHO, holderOf, joinPartida, leavePartida, MATCH_TIME, openPartida, passBomb, PATO, PATO_LEN, people as humans, raceWin, ringAt, running, safeTiles, spotOf, startPartida, teamOf, tickPartida, tiroBolos, wonBy, type Kind, type Partida } from "./partida.ts"
+import { alive, ARENA, boardOf, CHAIR_TILES, claimChair, COLORS, createPartida, freeChairs, GOALS, goalFor, HECHO, holderOf, joinPartida, leavePartida, MATCH_TIME, nextPartida, openPartida, passBomb, PATO, PATO_LEN, people as humans, raceWin, ringAt, running, safeTiles, spotOf, startPartida, teamOf, tickPartida, tiroBolos, wonBy, type Kind, type Partida } from "./partida.ts"
 import { COASTER, COASTER_TIME, coasterAt, driveKart, houseFoot, KART, KART_GOAL, kartAt, NORIA, noriaAt, PRIZE, tiovivoAt, TIOVIVO, type Kart } from "./parque.ts"
 import { findPath, inside, isWalk, ORIGIN, WORLD_H, WORLD_W, worldPt, type XY } from "./plano.ts"
 import { BARS, chairAt, CLIENT_SEATS, DANCE, FILM, FIRE, HOUSE, isWater, itemSprite, linesOf, MACHINES, paintRoom, PANELS, PLACES, POOL, ROCKETS, sceneOf, SCREEN, SEA, slideSprite, STAGE, STAGE_Z, TAPS, WALKERS, type Painted, type Scene, type Sprite } from "./room.ts"
@@ -46,6 +46,8 @@ export type Hud = {
   bots: boolean; humans: number; team: 0 | 1 | null; score: [number, number]
   /** Bolos: el marcador entero y lo que llevas tirado en este turno. */
   tanteo: Array<{ id: string; name: string; puntos: number; hecho: boolean }>; turno: number | null
+  /** Apuntados a la siguiente, y si eres uno de ellos. */
+  next: string[]; otra: boolean
 }
 export type WorldEvents = { onHud: (hud: Hud) => void; onPerson: (id: string) => void; onNote: (text: string) => void; onMachine: (game: string) => void; onEvent: (e: Event) => void; onLift: (portal: number) => void; onGone: (portal: number) => void; onPanel: (what: "jobs" | "shop" | "desk") => void; /** Objeto que se usa con las manos: un teclado, una prueba o la foto. */ onOpen: (i: number, kind: string, what: NonNullable<Gracia["abre"]>) => void; onFind: (kind: string) => void; onRuido: (r: Ruido) => void; onNota: (kind: string, semis: number, n: number) => void; onZone: (n: number) => void; onTile: (x: number, y: number) => void; onJob: (what: "serve" | "miss" | "clean") => void; onSound: (kind: "say" | "stop" | "alert" | "music" | "win" | "out" | "sit" | "drink" | "splash" | "slide" | "kick" | "goal" | "tick" | "boom" | "fire" | "crash") => void }
 /** Cómo se entra: por qué conexión, con qué en la mano y, si es la habitación de alguien, de quién. */
@@ -277,6 +279,7 @@ export class HotelWorld {
       case "ph": this.say(p, PHRASES[msg.i]!); break
       case "em": p.emote = { text: EMOTES[msg.i]!, born: performance.now() }; break
       case "in": if (this.isHost && this.scene.def.kinds.includes(msg.k)) this.change(joinPartida(openPartida(this.game, msg.k, seed(), msg.b), from, p.name)); break
+      case "nx": if (this.isHost) this.change(nextPartida(this.game, from, p.name, msg.on)); break
       case "off": if (this.isHost) this.change(leavePartida(this.game, from)); break
       case "go": if (this.isHost && this.playing(from)) this.change(startPartida(this.game, BOTS)); break
       case "obj": if (p.placed && this.valid(msg.i, msg.n)) this.use(msg.i, msg.n, p); break
@@ -334,6 +337,8 @@ export class HotelWorld {
   }
   play(kind: Kind, bots = false) { if (this.isHost) this.change(joinPartida(openPartida(this.game, kind, seed(), bots), this.me, this.self.name)); else this.send({ t: "in", k: kind, b: bots }) }
   quit() { if (this.isHost) this.change(leavePartida(this.game, this.me)); else this.send({ t: "off" }) }
+  /** Repetir, o apuntarse a la siguiente si ahora no se juega. */
+  again(on: boolean) { if (this.isHost) this.change(nextPartida(this.game, this.me, this.self.name, on)); else this.send({ t: "nx", on }) }
   startNow() { if (humans(this.game) < 2 && !this.game.bots) return; if (this.isHost) this.change(startPartida(this.game, BOTS)); else this.send({ t: "go" }) }
 
   /** El Pato: se anda mientras se aprieta. */
@@ -582,6 +587,17 @@ export class HotelWorld {
     return { x: at.x - s.ox + (m.x0 + m.x1) / 2, y: at.y - s.oy + m.y0 }
   }
 
+  // ---------- lo que hace el botón grande de la sala ----------
+  subir(ride: number) { this.go(RIDES[ride]!.ladder, "ride", ride) }
+  /** La butaca libre más cercana. */
+  sentarse() {
+    const { rect } = this.scene.def, me = tileOf(this.self), libres: XY[] = []
+    for (let y = rect.y; y < rect.y + rect.d; y++) for (let x = rect.x; x < rect.x + rect.w; x++) if (this.scene.seatDir(x, y) && isWalk(this.scene.grid, x, y) && !this.taken(x, y)) libres.push({ x, y })
+    const at = libres.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).find((q) => findPath(this.scene.grid, me, q).length)
+    if (at) this.walk(at.x, at.y); else this.on.onNote("Está todo ocupado")
+  }
+  metro() { const p = this.scene.portals.find((q) => q.way === "metro"); if (p) this.go(p, "portal", p.i) }
+
   /** Va hasta un sitio y, al llegar, hace lo que tocaba. */
   private go(at: XY, what: Wish["do"], n: number) {
     this.walk(at.x, at.y)
@@ -682,7 +698,7 @@ export class HotelWorld {
     this.game = next
     // los bots entran en la sala con la partida y se van con ella
     for (const s of next.seats) if (s.bot && !this.people.has(s.id)) { const at = OUT_SPOTS[next.kind][next.seats.indexOf(s)]!; this.people.set(s.id, { ...this.blank(s.id, s.name, specForName(s.name)), house: true, ...at, placed: true }) }
-    if (next.phase === "idle") for (const id of [...this.people.keys()]) if (id.startsWith("bot:")) this.people.delete(id)
+    if (next.phase === "idle" || (next.phase === "lobby" && prev.phase === "win")) for (const id of [...this.people.keys()]) if (id.startsWith("bot:")) this.people.delete(id)
     if (prev.phase === "lobby" && next.phase === "idle" && prev.seats.some((q) => q.id === this.me) && !prev.bots && humans(prev) < 2 && prev.t > 5_000) this.on.onNote("No ha venido nadie. Puedes probarlo con bots")
     if (prev.phase !== next.phase || prev.round !== next.round) this.enter(prev, next)
     // quien se apunta va ya hacia la zona
@@ -742,7 +758,7 @@ export class HotelWorld {
       this.on.onSound("win")
       if (next.seats.some((q) => q.id === this.me)) this.on.onEvent({ e: "game", kind, won: wonBy(next, this.me), bots: humans(next) < 2 })
     }
-    if (next.phase === "idle" && prev.phase !== "idle") {
+    if ((next.phase === "idle" && prev.phase !== "idle") || (next.phase === "lobby" && running(prev))) {
       for (const p of this.people.values()) { p.run = false; p.prog = 0; if (p.kart) { p.kart = null; if (!p.house) { p.x = Math.round(p.x); p.y = Math.round(p.y) } } }
       const c = this.people.get(next.champ ?? "")
       if (c && c.id !== this.me) c.dance = false
@@ -800,6 +816,7 @@ export class HotelWorld {
       target: s.kind === "colores" && ["stop", "out"].includes(s.phase) ? boardOf(s).target : -1,
       champ: s.champ ? this.people.get(s.champ)?.name ?? null : null, iWon: s.phase === "win" ? wonBy(s, this.me) : s.champ === this.me,
       bots: s.bots, humans: humans(s), team: s.kind === "futbol" ? teamOf(s, this.me) : null, score: [s.chairs[0] ?? 0, s.chairs[1] ?? 0],
+      next: s.next.map((p) => p.name), otra: s.next.some((p) => p.id === this.me),
     }
     const key = JSON.stringify(hud)
     if (key !== this.hudKey) { this.hudKey = key; this.on.onHud(hud) }
@@ -827,7 +844,7 @@ export class HotelWorld {
     const s = this.game
     if (s.phase !== "idle") {
       if (this.isHost) {
-        const next = tickPartida(s, dt * 1000, { rnd: Math.random, house: BOTS, tile: (id) => { const p = this.people.get(id); return p ? tileOf(p) : null }, progress: (id) => (s.kind === "pintura" ? this.painted(id) : this.people.get(id)?.prog ?? 0) })
+        const next = tickPartida(s, dt * 1000, { rnd: Math.random, house: BOTS, tile: (id) => { const p = this.people.get(id); return p ? tileOf(p) : null }, quieto: (id) => !this.people.get(id)?.path.length, progress: (id) => (s.kind === "pintura" ? this.painted(id) : this.people.get(id)?.prog ?? 0) })
         if (next.phase !== s.phase) this.change(next); else this.game = next
       } else this.game = { ...s, t: s.t + dt * 1000 }
       this.hud()

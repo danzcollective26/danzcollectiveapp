@@ -8,6 +8,7 @@ import { StudioSound } from "../idle/studio/sound.ts"
 import { happen, loadBolsillo, newDay, openCaja, saveBolsillo, SIN_CUENTA, type Bolsillo, type Event } from "./bolsillo.ts"
 import { abre, elige, Guardado, loadCopia, saveCopia, vacia, type Ficha, type Portal } from "./cuenta.ts"
 import { GAMES } from "./Marcador.tsx"
+import { horaDanz } from "./hora.ts"
 import { HotelDesk } from "./net.ts"
 import type { Kind } from "./partida.ts"
 import { Doll, LookEditor } from "./personaje.tsx"
@@ -288,6 +289,13 @@ function Hotel({ llave, lleva, saved, store, onExit: leave, onAccount }: { llave
     return () => { d.close(); desk.current = null; setDesk(null); setCenso(NADIE) }
   }, [client, live])
   useEffect(() => { desk.current?.update(mine) }, [mine])
+  // La Hora DANZ se avisa una vez, al empezar o al llegar con ella empezada
+  const cita = useRef(0)
+  useEffect(() => {
+    const mira = () => { const h = horaDanz(); if (!h.ya || cita.current === h.empieza) return; cita.current = h.empieza; toast(`La Hora DANZ: ${GAMES[h.kind].name} en ${roomDef(h.room).name}`, h.room) }
+    const first = window.setTimeout(mira, 1_500), t = window.setInterval(mira, 20_000)
+    return () => { window.clearTimeout(first); window.clearInterval(t) }
+  }, [toast])
   // alguien busca gente en otra sala
   const told = useRef(new Set<string>())
   useEffect(() => {

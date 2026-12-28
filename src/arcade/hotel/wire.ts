@@ -76,7 +76,7 @@ export type Wire =
   | { t: "st"; dance: boolean; drink: number; busy: boolean }
   | { t: "ph"; i: number }
   | { t: "em"; i: number }
-  | { t: "in"; k: Kind; b: boolean } | { t: "off" } | { t: "go" }
+  | { t: "in"; k: Kind; b: boolean } | { t: "off" } | { t: "go" } | { t: "nx"; on: boolean }
   /** Tobogán o trampolín. */
   | { t: "ride"; r: number }
   /** El Pato y los karts: aprieta o suelta, por dónde va y a qué velocidad. */
@@ -119,7 +119,9 @@ export function parsePartida(v: unknown): Partida | null {
     if (!isObj(p) || !isId(p.id) || typeof p.alive !== "boolean" || typeof p.bot !== "boolean" || !(p.chair === null || int(p.chair, v.kind === "bolos" ? HECHO + 1 : CHAIRS))) return null
     seats.push({ id: p.id, name: cleanName(p.name) || "Alguien", bot: p.bot, alive: p.alive, chair: p.chair as number | null })
   }
-  return { kind: v.kind as Kind, seed: v.seed, phase: v.phase as Phase, t: v.t, ends: v.ends, round: v.round, chairs: v.chairs.slice(), seats, champ: v.champ as string | null, bots: v.bots }
+  // las versiones anteriores no mandan la lista de la siguiente
+  const next = Array.isArray(v.next) ? v.next.slice(0, MAX_SEATS).flatMap((p) => (isObj(p) && isId(p.id) ? [{ id: p.id, name: cleanName(p.name) || "Alguien" }] : [])) : []
+  return { kind: v.kind as Kind, seed: v.seed, phase: v.phase as Phase, t: v.t, ends: v.ends, round: v.round, chairs: v.chairs.slice(), seats, champ: v.champ as string | null, bots: v.bots, next }
 }
 
 const speed = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 12
@@ -135,6 +137,7 @@ export function parseWire(v: unknown): Wire | null {
   if (!isObj(v)) return null
   switch (v.t) {
     case "hola": case "off": case "go": case "meta": case "fx": return { t: v.t }
+    case "nx": return typeof v.on === "boolean" ? { t: "nx", on: v.on } : null
     case "in": return KINDS.includes(v.k as Kind) && typeof v.b === "boolean" ? { t: "in", k: v.k as Kind, b: v.b } : null
     case "dep": case "arr": return int(v.p, PORTALS.length) ? { t: v.t, p: v.p } : null
     case "casa": { const c = parseCasa(v.c); return c ? { t: "casa", c: packCasa(c) } : null }

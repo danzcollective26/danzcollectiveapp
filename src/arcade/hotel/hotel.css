@@ -109,6 +109,15 @@
 .hd-shift .hd-chip{color:#fff}
 .hd-banner em{font-style:normal;font-size:12px;font-weight:800;padding:1px 8px;border-radius:6px;background:var(--ink);color:#6ad7ff}
 
+/* jugar juntos */
+.hd-hora{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;border:2px solid #ffd23f;background:#1f1436}
+.hd-hora div{flex:1;min-width:0;display:grid;gap:2px}
+.hd-hora b{font-size:15px;color:#ffd23f}
+.hd-hora small{font-size:13px;line-height:1.35}
+.hd-hora small::first-letter{text-transform:uppercase}
+.hd-ahora button{border-color:var(--lime)}
+.hd-otra .hd-main{min-width:96px;min-height:56px;font-size:19px!important}
+
 /* paneles */
 .hd-sheet h3{margin:0;font-size:14px;color:var(--lime)}
 .hd-sheet header{display:flex;align-items:center;gap:10px}

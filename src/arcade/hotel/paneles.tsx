@@ -2,8 +2,12 @@
 import { useEffect, useRef, useState } from "react"
 import { BOT_PAID, countOf, dealOf, FOREVER, priceOf, todays, type Bolsillo, type Challenge } from "./bolsillo.ts"
 import { CATALOG, FLOORS, MAX_ITEMS, objIndex, PAPERS, SIZE_PRICE, SIZES, type Group } from "./casa.ts"
+import { calendarioHora, horaDanz } from "./hora.ts"
+import { GAMES } from "./Marcador.tsx"
+import { KINDS, type Kind } from "./partida.ts"
 import { objPicture, PLACES } from "./room.ts"
-import { BARRIO, floorName, LIFT_STOPS, METRO_STOPS, placesIn, PUBLIC_ROOMS, roomDef, type RoomId } from "./salas.ts"
+import { BARRIO, floorName, LIFT_STOPS, METRO_STOPS, placesIn, PUBLIC_ROOMS, roomDef, roomOfKind, type RoomId } from "./salas.ts"
+import { RIDES } from "./toboganes.ts"
 import { JOBS, type Job } from "./trabajos.ts"
 import type { Abroad, Censo } from "./wire.ts"
 
@@ -29,11 +33,53 @@ type Go = (room: RoomId, owner?: string) => void
 const Count = ({ n }: { n: number }) => (n ? <em>{n === 1 ? "1 persona" : `${n} personas`}</em> : null)
 const homes = (list: Abroad[], id: string) => list.filter((p) => p.room === "casa" && p.open && p.id !== id)
 
+/** Lo primero al buscar sitio: quién espera gente y dónde hay alguien ahora mismo. */
+function Ahora({ here, censo, id, busy, onRoom }: { here: RoomId; censo: Censo; id: string; busy: boolean; onRoom: Go }) {
+  const buscan = censo.list.filter((p) => p.kind && p.id !== id && p.room !== here), llenas = PUBLIC_ROOMS.filter((r) => r.id !== here && (censo.rooms[r.id] ?? 0) > 0).sort((a, b) => censo.rooms[b.id]! - censo.rooms[a.id]!)
+  if (!buscan.length && !llenas.length) return null
+  return <div className="hd-floor hd-ahora">
+    {buscan.length > 0 && <><h3>Buscan gente</h3><div className="hd-list">{buscan.map((p) => <button key={p.id} type="button" disabled={busy} onClick={() => onRoom(p.room)}><b>{GAMES[p.kind!].name}</b><small>{p.name} espera en {roomDef(p.room).name}</small></button>)}</div></>}
+    {llenas.length > 0 && <><h3>Con gente ahora</h3><div className="hd-list">{llenas.slice(0, 6).map((r) => <button key={r.id} type="button" disabled={busy} onClick={() => onRoom(r.id)}><b>{r.name}</b><Count n={censo.rooms[r.id]!} /></button>)}</div></>}
+  </div>
+}
+
+const cuandoHora = new Intl.DateTimeFormat("es-ES", { weekday: "long", hour: "2-digit", minute: "2-digit" })
+/** La cita de la semana: ahora mismo, hoy o el próximo jueves. */
+export function HoraDanz({ here, busy, onRoom }: { here: RoomId; busy: boolean; onRoom: Go }) {
+  const h = horaDanz(), juego = GAMES[h.kind].name, sala = roomDef(h.room).name
+  const apunta = () => {
+    const url = URL.createObjectURL(new Blob([calendarioHora(h, juego, sala, `${window.location.origin}/?seccion=arcade&juego=hotel`)], { type: "text/calendar" })), a = document.createElement("a")
+    a.href = url; a.download = "la-hora-danz.ics"; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 5_000)
+  }
+  return <div className="hd-hora" data-ya={h.ya}><div><b>La Hora DANZ</b><small>{h.ya ? `Ahora mismo: ${juego} en ${sala}` : `${h.hoy ? `Hoy a las ${cuandoHora.formatToParts(h.empieza).filter((p) => ["hour", "minute"].includes(p.type)).map((p) => p.value).join(":")}` : cuandoHora.format(h.empieza)}: ${juego} en ${sala}`}</small></div>
+    {h.ya ? here !== h.room && <button type="button" className="hd-main" disabled={busy} onClick={() => onRoom(h.room)}>Ir</button> : <button type="button" className="hd-ghost" onClick={apunta}>Al calendario</button>}</div>
+}
+
+/** Todos los juegos del hotel, para elegir sin saberse las salas. */
+export function PlayPanel({ here, censo, id, busy, onRoom, onHere, onJobs }: { here: RoomId; censo: Censo; id: string; busy: boolean; onRoom: Go; /** El juego está en esta misma sala. */ onHere: (k: Kind) => void; onJobs: () => void }) {
+  return <section className="hd-sheet" aria-label="Juegos del hotel"><h2>¿A qué jugamos?</h2>
+    <Ahora here={here} censo={censo} id={id} busy={busy} onRoom={onRoom} />
+    <HoraDanz here={here} busy={busy} onRoom={onRoom} />
+    <div className="hd-list">{KINDS.map((k) => { const r = roomOfKind(k); return <button key={k} type="button" data-juego={k} disabled={busy} onClick={() => (r.id === here ? onHere(k) : onRoom(r.id))}><b>{GAMES[k].name}</b><small>{GAMES[k].line}. {r.id === here ? "Aquí mismo" : r.name}</small><Count n={r.id === here ? 0 : censo.rooms[r.id] ?? 0} /></button> })}</div>
+    <button type="button" className="hd-ghost" disabled={busy} onClick={onJobs}>Mejor trabajo un rato</button>
+  </section>
+}
+
+/** Atracciones y toboganes de la sala. */
+export function RidePanel({ here, jobs, onRide, onJob }: { here: RoomId; jobs: Job[]; onRide: (i: number) => void; onJob: (j: Job) => void }) {
+  const mine = placesIn(here, RIDES.map((r, i) => ({ ...r.ladder, i }))) as Array<{ x: number; y: number; i: number }>
+  return <section className="hd-sheet" aria-label="Atracciones"><h2>¿Dónde te subes?</h2>
+    <div className="hd-list">{mine.map(({ i }) => <button key={i} type="button" onClick={() => onRide(i)}><b>{RIDES[i]!.name}</b></button>)}</div>
+    {jobs.map((j) => <div key={j} className="hd-job"><div><b>{JOBS[j].name}</b><small>{JOBS[j].how}</small></div><button type="button" className="hd-ghost" onClick={() => onJob(j)}>Trabajar</button></div>)}
+  </section>
+}
+
 export function MapPanel({ here, censo, id, busy, carrying, onRoom, onPlace }: { here: RoomId; censo: Censo; id: string; busy: boolean; carrying: boolean; onRoom: Go; onPlace: (x: number, y: number) => void }) {
   const near = placesIn(here, PLACES) as typeof PLACES, floors = [3, 2, 1, 0, BARRIO, -1, null], open = homes(censo.list, id)
   return <section className="hd-sheet" aria-label="Mapa del hotel">
     <h2>Mapa del hotel</h2>
     {carrying && <p>Con la maleta no hay atajos: busca el camino por puertas, ascensor y tubos.</p>}
+    <Ahora here={here} censo={censo} id={id} busy={busy || carrying} onRoom={onRoom} />
     {near.length > 1 && <div className="hd-floor"><h3>En esta sala</h3><div className="hd-phrases">{near.map((p) => <button key={p.name} type="button" className="hd-chip" disabled={busy} onClick={() => onPlace(p.x, p.y)}>{p.name}</button>)}</div></div>}
     {floors.map((f) => <div key={String(f)} className="hd-floor"><h3>{floorName(f)}</h3><div className="hd-list">
       {PUBLIC_ROOMS.filter((r) => r.floor === f).map((r) => <button key={r.id} type="button" data-room={r.id} aria-current={r.id === here} disabled={busy || carrying || r.id === here} onClick={() => onRoom(r.id)}><b>{r.name}</b><small>{r.id === here ? "Estás aquí" : r.hint}</small><Count n={censo.rooms[r.id] ?? 0} /></button>)}

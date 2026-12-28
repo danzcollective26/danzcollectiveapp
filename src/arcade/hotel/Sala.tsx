@@ -13,8 +13,8 @@ import { nota, suena, type Ruido } from "./ruidos.ts"
 import { MACHINE_GAMES } from "./machines.tsx"
 import { Banner, GAMES } from "./Marcador.tsx"
 import { HotelNet, ROOM_MAX, type HotelDesk, type NetStatus } from "./net.ts"
-import { DecorPanel, JobsPanel, LiftPanel, MapPanel, MetroPanel, PocketPanel, ShopPanel, type Decor } from "./paneles.tsx"
-import { HECHO, MIN_PEOPLE, type Kind } from "./partida.ts"
+import { DecorPanel, JobsPanel, LiftPanel, MapPanel, MetroPanel, PlayPanel, PocketPanel, RidePanel, ShopPanel, type Decor } from "./paneles.tsx"
+import { HECHO, MAX_SEATS, MIN_PEOPLE, type Kind } from "./partida.ts"
 import { Doll, LookEditor } from "./personaje.tsx"
 import { floorName, PORTALS, roomDef, type RoomId } from "./salas.ts"
 import { BAGS, JOBS, LITTER, type Job, type Shift } from "./trabajos.ts"
@@ -39,9 +39,9 @@ type Hands = { i: number; kind: string; what: "notas" | "pulso" } | { what: "fot
 const MOTIVOS = [["insultos", "Insulta"], ["acoso", "Me molesta o me acosa"], ["datos", "Pide o cuenta datos personales"], ["nombre", "Su mote ofende"], ["otro", "Otra cosa"]] as const
 const hora = (t: number) => new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })
 const cuando = (t: number) => (t - Date.now() < 12 * 36e5 ? `las ${hora(t)}` : `el ${new Date(t).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}`)
-type Sheet = "phrases" | "look" | "people" | "map" | "games" | "lift" | "metro" | "shop" | "jobs" | "pocket"
+type Sheet = "phrases" | "look" | "people" | "map" | "games" | "lift" | "metro" | "shop" | "jobs" | "pocket" | "play" | "rides"
 
-const EMPTY: Hud = { kind: "silla", target: -1, stat: "", held: false, phase: "idle", round: 0, left: 0, seats: [], mine: false, alive: false, seated: false, free: 0, champ: null, iWon: false, bots: false, humans: 0, team: null, score: [0, 0], tanteo: [], turno: null }
+const EMPTY: Hud = { kind: "silla", target: -1, stat: "", held: false, phase: "idle", round: 0, left: 0, seats: [], mine: false, alive: false, seated: false, free: 0, champ: null, iWon: false, bots: false, humans: 0, team: null, score: [0, 0], tanteo: [], turno: null, next: [], otra: false }
 
 export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) {
   const { id, desk, why, mod, saved, store, pocket, setPocket, shift, censo, muted } = hotel
@@ -154,7 +154,12 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   useEffect(() => { if (hud.phase === "win" && hud.iWon) store({ ...savedRef.current, wins: savedRef.current.wins + 1 }) }, [hud.phase, hud.iWon, store])
   useEffect(() => { if (!note) return; const t = window.setTimeout(() => setNote(""), 2600); return () => window.clearTimeout(t) }, [note])
   // en el resto del hotel se ve que aquí se busca gente
-  const seeking = hud.mine && hud.phase === "lobby" && !hud.bots ? hud.kind : null
+  // también mientras se entretiene con bots, si los ha puesto porque no venía nadie
+  const [busca, setBusca] = useState(false)
+  const seeking = hud.mine && ((hud.phase === "lobby" && !hud.bots) || (hud.bots && busca && hud.humans < MIN_PEOPLE)) ? hud.kind : null
+  useEffect(() => { if (!busca || hud.phase !== "idle") return; const t = window.setTimeout(() => setBusca(false), 600); return () => window.clearTimeout(t) }, [busca, hud.phase])
+  // ha venido alguien: quien buscaba repite con esa persona sin tener que tocar nada
+  useEffect(() => { if (busca && hud.mine && hud.bots && hud.next.length && !hud.otra) { world.again(true); setNote(`${hud.next[0]} juega contigo la siguiente`) } }, [busca, hud.mine, hud.bots, hud.next, hud.otra, world])
   useEffect(() => { hotelRef.current.setSeeking(seeking); return () => hotelRef.current.setSeeking(null) }, [seeking])
   // el trabajo de esta sala
   const job = shift && shift.job !== "botones" && JOBS[shift.job].where.includes(here) ? shift.job : shift?.job === "botones" ? "botones" : null
@@ -378,13 +383,15 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     world.depart(lift)
   }, [world])
   // quien mira dónde hay gente la ve al día
-  const asks = sheet === "map" || sheet === "lift" || sheet === "metro"
+  const asks = ["map", "lift", "metro", "people", "play"].includes(sheet ?? "")
   useEffect(() => { if (asks && desk) void desk.go(place) }, [asks, desk, place])
   // cerrar el panel del ascensor o del metro es no cogerlo
   useEffect(() => { if (sheet !== "lift" && sheet !== "metro") liftRef.current = null }, [sheet])
   const openMap = () => { liftRef.current = null; setSheet(sheet === "map" ? null : "map") }
 
-  const game = GAMES[hud.kind]
+  const game = GAMES[hud.kind], llena = hud.phase === "lobby" && !hud.mine && hud.seats.length >= MAX_SEATS
+  /** Hay partida y no la juegas: miras, o ya te han echado. */
+  const fuera = !["idle", "lobby", "win"].includes(hud.phase) && !(hud.mine && hud.alive) || (hud.phase === "win" && !hud.mine)
   const cabinet = machine ? MACHINE_GAMES[machine] : null
   const run = playing && ((hud.kind === "pato" && ["music", "stop"].includes(hud.phase)) || (hud.kind === "karts" && hud.phase === "music"))
   const match = playing && hud.kind === "futbol" && hud.phase === "music"
@@ -430,13 +437,16 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   useBackStep(hands !== null, suelta)
   useBackStep(machine !== null, () => setMachine(null))
   const start = (k: Kind, bots: boolean) => { world.play(k, bots); setSheet(null) }
-  const withBots = () => { const k = hud.kind; world.quit(); window.setTimeout(() => world.play(k, true), 60) }
+  const withBots = () => { const k = hud.kind; setBusca(true); world.quit(); window.setTimeout(() => world.play(k, true), 60) }
   const jobsHere = useMemo(() => (Object.keys(JOBS) as Job[]).filter((j) => JOBS[j].where.includes(here)), [here])
   const cta = shift || hud.phase !== "idle" || sheet || chosen || decor || hands ? null
     : def.kinds.length ? { label: def.kinds.length > 1 ? "Jugar" : `Jugar a ${GAMES[def.kinds[0]!].name}`, line: jobsHere.length ? "Con gente, con bots o trabajando aquí" : "Con gente o prueba con bots", act: () => setSheet("games") }
     : mineHome ? { label: "Decorar", line: "Coloca lo que tienes guardado", act: () => { setPerson(null); setDecor({ hold: null, r: 0, sel: null }) } }
     : here === "tienda" ? { label: "Comprar muebles", line: "Hoy hay algo a mitad de precio", act: () => setSheet("shop") }
-    : here === "vestibulo" ? { label: "Trabajos", line: "Gana fichas para tu habitación", act: () => setSheet("jobs") }
+    : here === "vestibulo" ? { label: "Jugar", line: "Elige un juego y te llevo", act: () => setSheet("play") }
+    : here === "feria" || here === "playa" ? { label: "Subirse a algo", line: here === "feria" ? "Noria, tiovivo y montaña rusa" : "Tirolina y cañón", act: () => setSheet("rides") }
+    : here === "cine" ? { label: "Sentarse", line: "La butaca libre más cercana", act: () => world.sentarse() }
+    : here === "calle" ? { label: "Coger el metro", line: "Discos, bolera, nave y mercadillo", act: () => world.metro() }
     : jobsHere.length ? { label: "Trabajar aquí", line: JOBS[jobsHere[0]!].line, act: () => setSheet("jobs") } : null
 
   return <div className="hd-room" data-phase={hud.phase} data-game={hud.kind} data-status={status} data-room={here} data-bots={hud.bots} data-cerca={hands !== null}>
@@ -468,6 +478,8 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       {sheet === "jobs" && <JobsPanel jobs={jobsHere.length && here !== "vestibulo" ? jobsHere : (Object.keys(JOBS) as Job[])} here={here} onStart={(j) => { hotel.startShift(j, here); setSheet(null) }} onGo={go} />}
       {sheet === "pocket" && <PocketPanel pocket={pocket} cuenta={hotel.cuenta} busy={shift !== null || (hud.mine && hud.phase !== "idle")} onJobs={() => setSheet("jobs")} />}
       {sheet === "games" && hud.phase === "idle" && <section className="hd-sheet" aria-label="Juegos de la sala">{def.kinds.map((k) => <div key={k} className="hd-game" data-kind={k}><h2>{GAMES[k].name}</h2><p>{GAMES[k].how}</p><div>{guest ? <button type="button" className="hd-main" onClick={hotel.onAccount}>Con gente: entra en tu cuenta</button> : <button type="button" className="hd-main" onClick={() => start(k, false)}>Jugar con gente</button>}<button type="button" className="hd-ghost" onClick={() => start(k, true)}>Probar con bots</button></div></div>)}{jobsHere.map((j) => <div key={j} className="hd-job"><div><b>{JOBS[j].name}</b><small>{JOBS[j].how}</small></div><button type="button" className="hd-ghost" onClick={() => { hotel.startShift(j, here); setSheet(null) }}>Trabajar</button></div>)}<p>Con gente hacen falta {MIN_PEOPLE} personas y se avisa a todo el hotel. Los bots llevan «Bot» en el nombre y antena, y pagan menos fichas.</p></section>}
+      {sheet === "play" && <PlayPanel here={here} censo={censo} id={id} busy={shift !== null} onRoom={go} onHere={() => setSheet("games")} onJobs={() => setSheet("jobs")} />}
+      {sheet === "rides" && <RidePanel here={here} jobs={shift ? [] : jobsHere} onRide={(i) => { setSheet(null); world.subir(i) }} onJob={(j) => { hotel.startShift(j, here); setSheet(null) }} />}
       {sheet === "look" && <section className="hd-sheet" aria-label="Tu personaje"><Doll look={look} /><LookEditor look={look} onChange={setLook} /><button type="button" className="hd-main" onClick={applyLook}>Ponérmelo</button></section>}
       {sheet === "phrases" && <section className="hd-sheet is-short" aria-label="Frases y gestos">
         <div className="hd-emotes">{EMOTES.map((e, i) => <button key={e} type="button" aria-label={`Gesto ${e}`} onClick={() => { world.emote(i); setSheet(null) }}>{e}</button>)}</div>
@@ -480,7 +492,9 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       {decor && sheet !== "shop" && <DecorPanel pocket={pocket} decor={decor} setDecor={setDecor} onTurn={turn} onStore={() => { if (decor.sel !== null) { setPocket(stow(pocket, decor.sel)); setDecor({ hold: null, r: 0, sel: null }) } }} onStyle={(what, i) => pay(buyStyle(pocket, what, i), "")} onGrow={() => pay(grow(pocket), "Habitación ampliada")} onShop={() => setSheet("shop")} onDone={() => setDecor(null)} open={saved.open} onOpen={(open) => store({ ...saved, open })} />}
 
       {cta && <button type="button" className="hd-play" onClick={cta.act}><b>{cta.label}</b><small>{cta.line}</small></button>}
-      {hud.phase === "lobby" && !sheet && <div className="hd-lobby"><p><b>{game.name}{hud.bots ? " con bots" : ""} {hud.bots || hud.humans >= MIN_PEOPLE ? `empieza en ${hud.left}` : `espera gente · ${hud.left}`}</b><span>{!hud.mine ? hud.seats.map((s) => s.name).join(", ") : hud.bots || hud.humans >= MIN_PEOPLE ? game.how : "Hotel avisado. Falta alguien más."}</span></p>{!hud.mine ? <button type="button" className="hd-main" onClick={() => world.play(hud.kind)}>Me apunto</button> : <><button type="button" className="hd-ghost" onClick={() => world.quit()}>Salir</button>{hud.bots || hud.humans >= MIN_PEOPLE ? <button type="button" className="hd-main" onClick={() => world.startNow()}>Empezar ya</button> : <button type="button" className="hd-main" onClick={withBots}>Con bots</button>}</>}</div>}
+      {hud.phase === "lobby" && !sheet && <div className="hd-lobby"><p><b>{game.name}{hud.bots ? " con bots" : ""} {hud.bots || hud.humans >= MIN_PEOPLE ? `empieza en ${hud.left}` : `espera gente · ${hud.left}`}</b><span>{!hud.mine ? (llena ? `Lista completa: ${MAX_SEATS} personas. Entras en la siguiente` : hud.seats.map((s) => s.name).join(", ")) : hud.bots && busca ? "Seguimos avisando al hotel: quien venga juega contigo la siguiente." : hud.bots || hud.humans >= MIN_PEOPLE ? game.how : "Hotel avisado. Falta alguien más."}</span></p>{!hud.mine ? (llena ? <button type="button" className={hud.otra ? "hd-ghost" : "hd-main"} onClick={() => world.again(!hud.otra)}>{hud.otra ? "Me borro" : "A la siguiente"}</button> : <button type="button" className="hd-main" onClick={() => world.play(hud.kind)}>Me apunto</button>) : <><button type="button" className="hd-ghost" onClick={() => world.quit()}>Salir</button>{hud.bots || hud.humans >= MIN_PEOPLE ? <button type="button" className="hd-main" onClick={() => world.startNow()}>Empezar ya</button> : <button type="button" className="hd-main" onClick={withBots}>Con bots</button>}</>}</div>}
+      {hud.phase === "win" && hud.mine && !sheet && <div className="hd-lobby hd-otra"><p><b>{hud.otra ? "Repites" : "¿Otra?"}</b><span>{hud.next.length ? `Juegan la siguiente: ${hud.next.join(", ")}` : `${game.name} otra vez, con quien se apunte`}</span></p><button type="button" className="hd-ghost" onClick={() => { if (hud.otra) world.again(false); else setSheet("play") }}>{hud.otra ? "Me borro" : "Otro juego"}</button>{!hud.otra && <button type="button" className="hd-main" onClick={() => world.again(true)}>Otra</button>}</div>}
+      {fuera && !sheet && !chosen && <div className="hd-lobby"><p><b>Siguiente partida</b><span>{hud.next.length ? hud.next.join(", ") : `Apúntate y entras en cuanto acabe esta`}</span></p><button type="button" className={hud.otra ? "hd-ghost" : "hd-main"} onClick={() => world.again(!hud.otra)}>{hud.otra ? "Me borro" : "Me apunto"}</button></div>}
       {run && <button type="button" className="hd-run" data-stop={hud.phase === "stop"} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); world.setRun(true) }} onPointerUp={() => world.setRun(false)} onPointerCancel={() => world.setRun(false)} onContextMenu={(e) => e.preventDefault()}>{hud.phase === "stop" ? "¡Quieto!" : hud.kind === "karts" ? "Acelerar" : "Mantén para andar"}</button>}
       {match && <button type="button" className="hd-run" onPointerDown={() => world.shoot()} onContextMenu={(e) => e.preventDefault()}>Chutar</button>}
       {miTurno && !hands && <button type="button" className="hd-main" onClick={aMiPista}>Volver a tu pista</button>}
