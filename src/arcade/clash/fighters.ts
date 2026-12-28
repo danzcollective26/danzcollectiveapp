@@ -83,7 +83,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   roncero: {
     id: 'roncero', name: 'RON007', studio: 'Moda y gestión · distancia', initials: 'R7', color: '#1f7bff', accent: '#9fd2ff',
-    walk: 5, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.6, health: 1005,
+    walk: 5, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.6, health: 990,
     quotes: { intro: 'Me llamo Ron. Ron Cero Cero Siete.', win: 'Agitado, no removido.', super: '¡LICENCIA PARA BAILAR!' },
     moves: {
       ...common,
@@ -149,7 +149,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   cosanostra: {
     id: 'cosanostra', name: 'COSA NOSTRA', studio: 'Vídeo y diseño · pesado', initials: 'CN', color: '#c9a227', accent: '#0b0b0f',
-    walk: 4, backWalk: 3.6, jumpVelocity: 18, jumpSpeed: 5, health: 1150,
+    walk: 4, backWalk: 3.6, jumpVelocity: 18, jumpSpeed: 5, health: 1135,
     quotes: { intro: 'Esto es cosa nuestra.', win: 'Y… ¡corten!', super: '¡AFTERMOVIE!' },
     moves: {
       ...common,

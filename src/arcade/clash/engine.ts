@@ -237,7 +237,7 @@ function startAction(state: ClashState, f: Fighter, slot: MoveSlot, player: Play
   return true
 }
 
-function act(state: ClashState, f: Fighter, opp: Fighter, input: ClashInput, player: PlayerId) {
+function act(state: ClashState, f: Fighter, input: ClashInput, player: PlayerId, grab: boolean) {
   const forward = input.x === f.facing
   const airborne = !grounded(f)
   if (f.buffer.c && f.hype >= HYPE_MAX && !airborne) return startAction(state, f, 'super', player)
@@ -248,17 +248,17 @@ function act(state: ClashState, f: Fighter, opp: Fighter, input: ClashInput, pla
   }
   if (f.buffer.a) {
     if (airborne) { if (f.airUsed) { f.buffer.a = 0; return false } return startAction(state, f, 'air', player) }
-    return startAction(state, f, input.y === 1 ? 'low' : forward && canGrab(f, opp) ? 'throw' : forward ? 'heavy' : 'jab', player)
+    return startAction(state, f, input.y === 1 ? 'low' : forward && grab ? 'throw' : forward ? 'heavy' : 'jab', player)
   }
   return false
 }
 
 /** The button came first and the direction a couple of frames later: it was meant to be one press. */
-function lateAim(state: ClashState, f: Fighter, opp: Fighter, input: ClashInput, player: PlayerId) {
+function lateAim(state: ClashState, f: Fighter, input: ClashInput, player: PlayerId, grab: boolean) {
   if (f.frame > LATE_AIM || f.contact || !grounded(f) || f.aimX !== 0 || f.aimY !== 0 || (f.move !== 'jab' && f.move !== 'special')) return
   const down = input.y === 1, forward = input.x === f.facing
   if (!down && !forward) return
-  const slot: MoveSlot = f.move === 'special' ? (down ? 'antiair' : 'special2') : down ? 'low' : canGrab(f, opp) ? 'throw' : 'heavy'
+  const slot: MoveSlot = f.move === 'special' ? (down ? 'antiair' : 'special2') : down ? 'low' : grab ? 'throw' : 'heavy'
   const onBeat = f.moveOnBeat
   ;[f.lastSlot, f.streak, f.sinceMove] = f.before
   startMove(state, f, slot, player)
@@ -281,8 +281,8 @@ function cancel(state: ClashState, f: Fighter, player: PlayerId) {
   return false
 }
 
-function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, live: boolean) {
-  const f = state.fighters[player], opp = state.fighters[player === 0 ? 1 : 0]
+function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, live: boolean, grab: boolean) {
+  const f = state.fighters[player]
   const def = defOf(f)
   if (live) readActions(f, input); else input = NO_INPUT
   f.frame += 1
@@ -302,7 +302,7 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
     case 'dash': case 'backdash': {
       const back = f.state === 'backdash', length = back ? DASH.back : DASH.forward
       f.vx = (back ? -f.facing * def.backWalk : f.facing * def.walk) * DASH.speed * (f.frame > length - 5 ? 0.4 : 1)
-      if (!back && f.frame > DASH.free && live && act(state, f, opp, input, player)) break
+      if (!back && f.frame > DASH.free && live && act(state, f, input, player, grab)) break
       if (f.frame >= length) setIdle(f, input)
       break
     }
@@ -314,7 +314,7 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
       break
     case 'attack': {
       if (live && cancel(state, f, player)) break
-      if (live) lateAim(state, f, opp, input, player)
+      if (live) lateAim(state, f, input, player, grab)
       const move = moveOf(f)!
       const end = moveLength(move) + f.extra
       if (grounded(f) && move.advance && f.frame <= move.startup + move.active) f.vx = f.facing * move.advance
@@ -331,7 +331,7 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
     }
     case 'ko': case 'win': f.vx = grounded(f) ? 0 : f.vx; break
     default: {
-      if (live && act(state, f, opp, input, player)) break
+      if (live && act(state, f, input, player, grab)) break
       if (!grounded(f)) break
       if (live && f.dashBuffer > 0) {
         f.dashBuffer = 0; f.state = f.dash === f.facing ? 'dash' : 'backdash'; f.frame = 0
@@ -355,7 +355,7 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
 }
 
 function physics(state: ClashState, player: PlayerId) {
-  const f = state.fighters[player], opp = state.fighters[player === 0 ? 1 : 0]
+  const f = state.fighters[player]
   const wasAir = !grounded(f)
   f.x += f.vx
   if (f.pushFrames > 0) { f.x += f.pushVx; f.pushFrames -= 1 }
@@ -371,7 +371,21 @@ function physics(state: ClashState, player: PlayerId) {
   }
   if (f.y < 0) f.y = 0
   f.x = Math.max(STAGE.left, Math.min(STAGE.right, f.x))
-  f.x = Math.max(opp.x - STAGE.maxGap, Math.min(opp.x + STAGE.maxGap, f.x))
+}
+
+/** Whole 64ths of a pixel, measured from the middle: rounding dust never decides a hit. */
+function snap(state: ClashState) {
+  const middle = STAGE.width / 2
+  for (const f of state.fighters) f.x = middle + Math.sign(f.x - middle) * Math.round(Math.abs(f.x - middle) * 64) / 64
+}
+
+/** Nobody leaves the picture: past the widest gap, each gives back what they walked away. */
+function leash(state: ClashState, from: number[]) {
+  const [a, b] = state.fighters, over = Math.abs(b.x - a.x) - STAGE.maxGap
+  if (over <= 0) return
+  const side = Math.sign(b.x - a.x), awayA = Math.max(0, (from[0] - a.x) * side), awayB = Math.max(0, (b.x - from[1]) * side), away = awayA + awayB
+  const share = (part: number) => Math.round(over * (away ? part / away : 0.5) * 64) / 64
+  a.x += side * share(awayA); b.x -= side * share(awayB)
 }
 
 function separate(state: ClashState) {
@@ -380,7 +394,8 @@ function separate(state: ClashState) {
   const dx = b.x - a.x
   const gap = Math.abs(dx)
   if (gap >= PUSH_MIN) return
-  const dir = dx === 0 ? (a.facing > 0 ? 1 : -1) : Math.sign(dx)
+  // One exactly on top of the other: whoever is higher comes out towards the middle.
+  const dir = Math.sign(dx) || (a.x < STAGE.width / 2 ? 1 : -1) * (a.y > b.y ? -1 : 1)
   const push = (PUSH_MIN - gap) / 2
   a.x -= dir * push; b.x += dir * push
   for (const f of state.fighters) f.x = Math.max(STAGE.left, Math.min(STAGE.right, f.x))
@@ -421,7 +436,7 @@ const comboScale = (combo: number) => Math.max(0.4, 1 - 0.1 * Math.max(0, combo)
 
 function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, onBeat: boolean, defenderInput: ClashInput, isSuper: boolean, fromX: number, rep: number, slot: MoveSlot, hit = 0, ranged = false, counter = openTo(state.fighters[attackerId === 0 ? 1 : 0])) {
   const attacker = state.fighters[attackerId], defenderId: PlayerId = attackerId === 0 ? 1 : 0, d = state.fighters[defenderId]
-  const away = d.x >= fromX ? 1 : -1
+  const away = Math.sign(d.x - fromX) || attacker.facing
   const fresh = 1 - 0.17 * rep
   const final = isSuper && hit === (move.hits ?? 1) - 1, by = attacker.def
   if (move.level === 'throw') {
@@ -543,7 +558,7 @@ function updateProjectiles(state: ClashState, inputs: [ClashInput, ClashInput]) 
     if (!overlap(box, hurtbox(target))) continue
     p.life = 0
     const move = defOf(state.fighters[p.owner]).moves.special
-    applyContact(state, p.owner, move, p.onBeat, inputs[targetId], false, p.x - p.vx * 10, p.rep, 'special', 0, true)
+    applyContact(state, p.owner, move, p.onBeat, inputs[targetId], false, p.x - p.vx * 40, p.rep, 'special', 0, true)
   }
   state.projectiles = state.projectiles.filter(p => p.life > 0 && p.x > 0 && p.x < STAGE.width)
 }
@@ -598,11 +613,16 @@ export function stepClash(state: ClashState, inputs: [ClashInput, ClashInput]): 
     state.events.push({ type: 'fight', player: 0, x: 700, y: 200 })
   }
   const live = state.phase === 'fight'
-  updateFighter(state, 0, inputs[0], live)
-  updateFighter(state, 1, inputs[1], live)
+  // Whether each one can grab is decided before either moves, so both see the same picture.
+  const [a, b] = state.fighters, grabs = [canGrab(a, b), canGrab(b, a)], from = [a.x, b.x]
+  updateFighter(state, 0, inputs[0], live, grabs[0])
+  updateFighter(state, 1, inputs[1], live, grabs[1])
   physics(state, 0)
   physics(state, 1)
+  snap(state)
+  leash(state, from)
   separate(state)
+  snap(state)
   faceEachOther(state)
   if (live) {
     resolveAttacks(state, inputs)
@@ -613,7 +633,6 @@ export function stepClash(state: ClashState, inputs: [ClashInput, ClashInput]): 
     const w = state.roundWinner
     if (w !== null && w !== 'draw') { const f = state.fighters[w]; if (grounded(f) && f.state !== 'attack') f.state = 'win' }
     if (state.phaseFrame >= KO_FRAMES) {
-      const [a, b] = state.fighters
       const done = a.rounds >= ROUNDS_TO_WIN || b.rounds >= ROUNDS_TO_WIN || state.round >= MAX_ROUNDS
       if (done) {
         state.phase = 'over'
