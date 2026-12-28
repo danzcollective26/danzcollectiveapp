@@ -60,6 +60,7 @@ export function cleanChat(v: unknown): string {
 }
 
 export const PHRASES = ["¡Buenas!", "¿Jugamos?", "¡Temazo!", "Me lo he ganado", "¡Al agua!", "Voy a la barra", "Eso era mío", "¡Otra!", "Jajaja", "Me piro"]
+export const BAILES = ["De lado", "Manos arriba", "La vuelta"]
 export const EMOTES = ["👋", "❤️", "😂", "🔥", "👏", "😴", "🦆", "🦈", "⚽", "👑", "😱", "🍹", "🏁", "💣", "🎨", "🎡"]
 /** Los cuatro primeros los sirve cualquier barra; los de la cafetería son los que se llevan a las mesas. */
 export const DRINKS = [
@@ -69,13 +70,13 @@ export const DRINKS = [
 ]
 
 export type { Casa }
-export type Spot = { id: string; x: number; y: number; dance: boolean; drink: number; busy: boolean }
+export type Spot = { id: string; x: number; y: number; dance: boolean; /** Qué baile. */ b?: number; drink: number; busy: boolean }
 export type Score = [number, number]
 export type Wire =
   | { t: "hola" }
   | { t: "mv"; fx: number; fy: number; x: number; y: number }
   | { t: "bot"; id: string; x: number; y: number }
-  | { t: "st"; dance: boolean; drink: number; busy: boolean }
+  | { t: "st"; dance: boolean; b?: number; drink: number; busy: boolean }
   | { t: "ph"; i: number }
   | { t: "em"; i: number }
   | { t: "in"; k: Kind; b: boolean } | { t: "off" } | { t: "go" } | { t: "nx"; on: boolean }
@@ -151,7 +152,7 @@ export function parseWire(v: unknown): Wire | null {
     case "gol": { const s = parseScore(v.s); return s && (v.w === 0 || v.w === 1) ? { t: "gol", s, w: v.w } : null }
     case "mv": return real(v.fx, COLS - 1) && real(v.fy, ROWS - 1) && int(v.x, COLS) && int(v.y, ROWS) ? { t: "mv", fx: v.fx, fy: v.fy, x: v.x, y: v.y } : null
     case "bot": return isId(v.id) && int(v.x, COLS) && int(v.y, ROWS) ? { t: "bot", id: v.id, x: v.x, y: v.y } : null
-    case "st": return typeof v.dance === "boolean" && typeof v.busy === "boolean" && int(v.drink, DRINKS.length + 1) ? { t: "st", dance: v.dance, drink: v.drink, busy: v.busy } : null
+    case "st": return typeof v.dance === "boolean" && typeof v.busy === "boolean" && int(v.drink, DRINKS.length + 1) ? { t: "st", dance: v.dance, b: int(v.b, BAILES.length) ? v.b : 0, drink: v.drink, busy: v.busy } : null
     case "ph": return int(v.i, PHRASES.length) ? { t: "ph", i: v.i } : null
     case "em": return int(v.i, EMOTES.length) ? { t: "em", i: v.i } : null
     case "obj": return int(v.i, THINGS) && int(v.n, TOPE) ? { t: "obj", i: v.i, n: v.n } : null
@@ -163,7 +164,7 @@ export function parseWire(v: unknown): Wire | null {
       const b = parseBall(v.b), sc = parseScore(v.sc)
       if (!s || !b || !sc || !Array.isArray(v.p) || v.p.length > 40 || !Array.isArray(v.o) || v.o.length > THINGS) return null
       const p = v.p.filter((q): q is Spot => isObj(q) && isId(q.id) && int(q.x, COLS) && int(q.y, ROWS) && typeof q.dance === "boolean" && typeof q.busy === "boolean" && int(q.drink, DRINKS.length + 1))
-      return { t: "w", p: p.map(({ id, x, y, dance, drink, busy }) => ({ id, x, y, dance, drink, busy })), s, b, sc, o: v.o.filter((q): q is [number, number] => Array.isArray(q) && q.length === 2 && int(q[0], THINGS) && int(q[1], TOPE)).map(([i, n]) => [i, n]) }
+      return { t: "w", p: p.map(({ id, x, y, dance, b, drink, busy }) => ({ id, x, y, dance, b: int(b, BAILES.length) ? b : 0, drink, busy })), s, b, sc, o: v.o.filter((q): q is [number, number] => Array.isArray(q) && q.length === 2 && int(q[0], THINGS) && int(q[1], TOPE)).map(([i, n]) => [i, n]) }
     }
     default: return null
   }

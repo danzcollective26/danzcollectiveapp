@@ -4,7 +4,6 @@ import { createPortal } from "react-dom"
 import { useAuth } from "../../auth/AuthProvider"
 import { loadLook as loadIdleLook } from "../idle/doll-look.ts"
 import { useBackStep } from "../backStep.ts"
-import { StudioSound } from "../idle/studio/sound.ts"
 import { happen, loadBolsillo, newDay, openCaja, saveBolsillo, SIN_CUENTA, type Bolsillo, type Event } from "./bolsillo.ts"
 import { abre, elige, Guardado, loadCopia, saveCopia, vacia, type Ficha, type Portal } from "./cuenta.ts"
 import { GAMES } from "./Marcador.tsx"
@@ -16,6 +15,7 @@ import type { Kind } from "./partida.ts"
 import { Doll, LookEditor } from "./personaje.tsx"
 import { Sala, type HotelApi, type Saved } from "./Sala.tsx"
 import { roomDef, type RoomId } from "./salas.ts"
+import { HotelSound } from "./sonido.ts"
 import { serveOne, startShift, type Job, type Shift } from "./trabajos.ts"
 import { cleanName, DEFAULT_LOOK, NADIE, NAME_MAX, parseLook, randomLook, type Censo } from "./wire.ts"
 import type { Arrival } from "./world.ts"
@@ -24,10 +24,10 @@ import "./hotel.css"
 const KEY = "danz-hotel-v1"
 
 function load(): Saved {
-  const fresh = { wins: 0, sound: true, open: false, home: false }
+  const fresh = { wins: 0, sound: true, musica: true, vibra: true, open: false, home: false }
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Saved> | null
-    if (raw) return { name: cleanName(raw.name), look: parseLook(raw.look) ?? DEFAULT_LOOK, wins: Number.isInteger(raw.wins) && raw.wins! >= 0 ? raw.wins! : 0, sound: raw.sound !== false, open: raw.open === true, home: raw.home === true }
+    if (raw) return { name: cleanName(raw.name), look: parseLook(raw.look) ?? DEFAULT_LOOK, wins: Number.isInteger(raw.wins) && raw.wins! >= 0 ? raw.wins! : 0, sound: raw.sound !== false, musica: raw.musica !== false, vibra: raw.vibra !== false, open: raw.open === true, home: raw.home === true }
     // quien ya jugaba al Idle Studio entra con su misma cara
     const d = loadIdleLook(localStorage)
     return { name: "", look: parseLook([d.skin, d.hair, d.cut, d.tee, d.gender, 0, 0]) ?? DEFAULT_LOOK, ...fresh }
@@ -119,6 +119,8 @@ function Entrance({ saved, ficha, store, portal, onBack, onAccount, onEnter }: {
   const enter = (e: FormEvent) => { e.preventDefault(); if (!ok || malo) return; store({ ...saved, name: ok, look }); onEnter() }
   if (settings) return <div className="hd-entrance"><header><h1>Ajustes</h1></header><div className="hd-card hd-settings">
     <button type="button" className="hd-chip" aria-pressed={saved.sound} onClick={() => store({ ...saved, sound: !saved.sound })}>{saved.sound ? "Sonido: sí" : "Sonido: no"}</button>
+    <button type="button" className="hd-chip" aria-pressed={saved.musica} disabled={!saved.sound} onClick={() => store({ ...saved, musica: !saved.musica })}>{saved.musica ? "Música: sí" : "Música: no, solo efectos"}</button>
+    <button type="button" className="hd-chip" aria-pressed={saved.vibra} onClick={() => store({ ...saved, vibra: !saved.vibra })}>{saved.vibra ? "Vibración: sí" : "Vibración: no"}</button>
     <button type="button" className="hd-chip" aria-pressed={saved.open} onClick={() => store({ ...saved, open: !saved.open })}>{saved.open ? "Mi habitación: abierta a visitas" : "Mi habitación: cerrada"}</button>
   </div><footer><button type="button" className="hd-main" onClick={() => setSettings(false)}>LISTO</button></footer></div>
   return <form className="hd-entrance" onSubmit={enter}>
@@ -163,7 +165,7 @@ function Hotel({ llave, lleva, saved, store, onExit: leave, onAccount }: { llave
   const [shift, setShift] = useState<Shift | null>(null)
   const shiftRef = useRef<Shift | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
-  const sound = useRef<StudioSound | null>(null)
+  const sound = useRef<HotelSound | null>(null)
   const here = stop.at.room
 
   const toast = useCallback((text: string, go?: RoomId) => {
@@ -249,17 +251,19 @@ function Hotel({ llave, lleva, saved, store, onExit: leave, onAccount }: { llave
   const served = useCallback((at: RoomId) => { const s = shiftRef.current; if (!s) return; const next = serveOne(s, at); put(next); if (next.left <= 0) endShift() }, [endShift, put])
 
   // ---------- cambiar de sala ----------
-  const moving = useRef(false)
+  const moving = useRef(false), telon = useRef(0)
+  /** La sala ya ha pintado su primer fotograma entero. */
+  const lista = useCallback(() => { window.clearTimeout(telon.current); setDark(false); moving.current = false }, [])
   const travel = useCallback((at: Arrival) => {
     if (moving.current) return
     moving.current = true
     setDark(true)
     window.setTimeout(() => {
       setStop((s) => ({ key: s.key + 1, at }))
-      // la sala nueva se pinta con el telón echado
-      window.setTimeout(() => { setDark(false); moving.current = false }, 160)
+      // la sala nueva se pinta con el telón echado; si algo fallara, se abre igual
+      telon.current = window.setTimeout(() => lista(), 3_000)
     }, 220)
-  }, [])
+  }, [lista])
   useEffect(() => {
     event({ e: "room", id: here })
     const s = shiftRef.current
@@ -272,14 +276,14 @@ function Hotel({ llave, lleva, saved, store, onExit: leave, onAccount }: { llave
   /** Con una recreativa abierta el hotel no suena, se toque lo que se toque. */
   const calla = useCallback((on: boolean) => { callado.current = on; if (on) sound.current?.suspend(); else sound.current?.resume() }, [])
   useEffect(() => {
-    const s = new StudioSound()
-    s.on = saved.sound
+    const s = new HotelSound()
+    s.on = saved.sound; s.musica = saved.musica
     s.zone = roomDef(here).music
     sound.current = s
     const unlock = () => { if (!callado.current) s.unlock() }, hide = () => { if (document.hidden) s.suspend(); else if (!callado.current) s.resume() }
-    window.addEventListener("pointerdown", unlock); document.addEventListener("visibilitychange", hide)
+    window.addEventListener("pointerdown", unlock); window.addEventListener("pointerup", unlock); document.addEventListener("visibilitychange", hide)
     unlock()
-    return () => { window.removeEventListener("pointerdown", unlock); document.removeEventListener("visibilitychange", hide); s.dispose(); sound.current = null }
+    return () => { window.removeEventListener("pointerdown", unlock); window.removeEventListener("pointerup", unlock); document.removeEventListener("visibilitychange", hide); s.dispose(); sound.current = null }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const desk = useRef<HotelDesk | null>(null)
   const mine = useMemo(() => ({ name: saved.name, room: here, open: here === "casa" && !stop.at.owner && saved.open, kind: seeking }), [saved.name, saved.open, here, stop.at.owner, seeking])
@@ -326,7 +330,7 @@ function Hotel({ llave, lleva, saved, store, onExit: leave, onAccount }: { llave
   const [normas, setNormas] = useState(() => live && !leidas())
   const aceptar = () => { try { localStorage.setItem(LEIDAS, "1") } catch { /* volverán a salir */ } setNormas(false) }
 
-  const api: HotelApi = { id, desk: deskNow, why: portal.why, mod, saved, store, pocket, setPocket, event, sound, calla, cuenta: caja !== null, censo, setSeeking, chat: aviso.chat || mod, muted, bloqueados: bloqueo.list, bloquear, shift, startShift: (j: Job, at: RoomId) => { put(startShift(j, at)); sound.current?.blip(660, 0.12, "square", 0.06) }, served, endShift, travel, onExit, onAccount }
+  const api: HotelApi = { id, desk: deskNow, why: portal.why, mod, saved, store, pocket, setPocket, event, sound, calla, cuenta: caja !== null, censo, setSeeking, chat: aviso.chat || mod, muted, bloqueados: bloqueo.list, bloquear, shift, startShift: (j: Job, at: RoomId) => { put(startShift(j, at)); sound.current?.blip(660, 0.12, "square", 0.06) }, served, endShift, travel, lista, onExit, onAccount }
   return <>
     <Sala key={stop.key} arrival={stop.at} hotel={api} />
     {normas && !otra && <div className="hd-ask" role="dialog" aria-modal="true" aria-label="Normas del hotel"><section><h2>Antes de pasar</h2><ol className="hd-normas">{NORMAS.map((n) => <li key={n}>{n}</li>)}</ol><button type="button" className="hd-main" onClick={aceptar}>De acuerdo</button></section></div>}

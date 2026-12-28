@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormE
 import { createPortal } from "react-dom"
 import { useAuth } from "../../auth/AuthProvider"
 import { useBackStep } from "../backStep.ts"
-import type { StudioSound } from "../idle/studio/sound.ts"
+import { medioTiempo, type HotelSound } from "./sonido.ts"
 import { buy, buyStyle, CURIOSO, grow, put, store as stow, type Bolsillo, type Event } from "./bolsillo.ts"
 import type { Bloqueado } from "./bloqueo.ts"
 import type { Portal } from "./cuenta.ts"
@@ -19,21 +19,21 @@ import { HECHO, MAX_SEATS, MIN_PEOPLE, type Kind } from "./partida.ts"
 import { Doll, LookEditor } from "./personaje.tsx"
 import { floorName, PORTALS, roomDef, type RoomId } from "./salas.ts"
 import { BAGS, JOBS, LITTER, type Job, type Shift } from "./trabajos.ts"
-import { CHAT_MAX, cleanChat, EMOTES, PHRASES, type Censo, type Look } from "./wire.ts"
+import { BAILES, CHAT_MAX, cleanChat, EMOTES, PHRASES, type Censo, type Look } from "./wire.ts"
 import { MetroViaje } from "./viaje.tsx"
 import { HotelWorld, type Arrival, type Hud } from "./world.ts"
 
-export type Saved = { name: string; look: Look; wins: number; sound: boolean; open: boolean; home: boolean }
+export type Saved = { name: string; look: Look; wins: number; sound: boolean; musica: boolean; vibra: boolean; open: boolean; home: boolean }
 export type HotelApi = {
   id: string; desk: HotelDesk | null; why: Portal["why"]; mod: boolean; saved: Saved; store: (s: Saved) => void
   pocket: Bolsillo; setPocket: (b: Bolsillo) => void; event: (e: Event) => void
-  sound: { current: StudioSound | null }; /** Calla el hotel mientras hay otra cosa sonando. */ calla: (on: boolean) => void
+  sound: { current: HotelSound | null }; /** Calla el hotel mientras hay otra cosa sonando. */ calla: (on: boolean) => void
   /** Se guarda en la cuenta, no solo en el dispositivo. */ cuenta: boolean
   censo: Censo; setSeeking: (k: Kind | null) => void
   /** Se puede escribir; si no, frases y gestos. */ chat: boolean
   muted: ReadonlySet<string>; bloqueados: Bloqueado[]; bloquear: (p: Bloqueado, on: boolean) => void
   shift: Shift | null; startShift: (j: Job, at: RoomId) => void; served: (at: RoomId) => void; endShift: () => void
-  travel: (a: Arrival) => void; onExit: () => void; onAccount: () => void
+  travel: (a: Arrival) => void; /** La sala ya se ve: se abre el telón. */ lista: () => void; onExit: () => void; onAccount: () => void
 }
 /** Lo que suena al ir pasando discos en la jukebox: el primero es el de la sala. */
 const DISCOS = ["", "sala", "fashion", "video", "cocina", "seguridad"]
@@ -85,9 +85,11 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   const [hands, setHands] = useState<Hands | null>(null)
   const [flash, setFlash] = useState(0)
   const [viaje, setViaje] = useState<Arrival | null>(null)
+  const tapada = useRef(false); tapada.current = sheet !== null || viaje !== null || (hands !== null && hands.what !== "bolos")
   const nextStop = useRef<Arrival | null>(null)
   const liftRef = useRef<number | null>(null)
 
+  const vibra = (ms: number) => { if (savedRef.current.vibra) navigator.vibrate?.(ms) }
   if (!worldRef.current) {
     worldRef.current = new HotelWorld({ id, name: saved.name, look: saved.look }, {
       onHud: setHud,
@@ -114,7 +116,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       },
       onRuido: (r) => { if (soundRef.current) suena(soundRef.current, r) },
       onNota: (kind, semis, n) => { if (soundRef.current) nota(soundRef.current, kind, semis, n) },
-      onZone: (n) => { const s = soundRef.current; if (s) { s.zone = DISCOS[n] || def.music || "music"; s.setMusic(true) } },
+      onZone: (n) => { const s = soundRef.current, g = worldRef.current!.game; if (g.kind === "silla" && !["idle", "lobby"].includes(g.phase)) { setNote("En La Silla manda la música de la sala"); return } if (s) { s.zone = DISCOS[n] || def.music || "music"; s.setMusic(true) } },
       onMachine: (game) => { if (MACHINE_GAMES[game]?.load) setMachine(game); else setNote("Esta máquina llega pronto") },
       onSound: (kind) => {
         const s = soundRef.current
@@ -122,15 +124,15 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
         if (kind === "say") s.blip(740, 0.05, "square", 0.03)
         if (kind === "sit") s.blip(330, 0.12, "triangle", 0.14)
         if (kind === "drink") { s.blip(1200, 0.06, "sine", 0.08); window.setTimeout(() => s.blip(1500, 0.08, "sine", 0.08), 80) }
-        if (kind === "alert") { s.blip(880, 0.1, "square", 0.07); window.setTimeout(() => s.blip(880, 0.1, "square", 0.07), 140); navigator.vibrate?.(40) }
+        if (kind === "alert") { s.blip(880, 0.1, "square", 0.07); window.setTimeout(() => s.blip(880, 0.1, "square", 0.07), 140); vibra(40) }
         if (kind === "splash") { s.blip(420, 0.18, "sine", 0.16); window.setTimeout(() => s.blip(190, 0.22, "sine", 0.14), 60) }
         if (kind === "slide") [300, 380, 470, 580].forEach((f, i) => window.setTimeout(() => s.blip(f, 0.12, "triangle", 0.08), i * 330))
         if (kind === "kick") s.blip(140, 0.09, "sine", 0.22)
         if (kind === "goal") s.fanfare()
-        if (kind === "boom") { s.blip(90, 0.4, "sawtooth", 0.2); window.setTimeout(() => s.blip(50, 0.5, "triangle", 0.25), 60); navigator.vibrate?.(120) }
+        if (kind === "boom") { s.blip(90, 0.4, "sawtooth", 0.2); window.setTimeout(() => s.blip(50, 0.5, "triangle", 0.25), 60); vibra(120) }
         if (kind === "fire") { s.blip(620, 0.08, "square", 0.03); window.setTimeout(() => s.blip(110, 0.2, "triangle", 0.1), 70) }
-        if (kind === "crash") { s.blip(260, 0.35, "sawtooth", 0.09); navigator.vibrate?.(60) }
-        if (kind === "stop") { s.setMusic(false); s.blip(180, 0.25, "sawtooth", 0.12); navigator.vibrate?.(60) }
+        if (kind === "crash") { s.blip(260, 0.35, "sawtooth", 0.09); vibra(60) }
+        if (kind === "stop") { s.setMusic(false); s.blip(180, 0.25, "sawtooth", 0.12); vibra(60) }
         if (kind === "music" || kind === "win") s.setMusic(true)
         if (kind === "out") { s.blip(220, 0.2, "triangle", 0.12); window.setTimeout(() => s.blip(165, 0.35, "triangle", 0.12), 160) }
         if (kind === "win") s.fanfare()
@@ -138,6 +140,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     }, { ...arrival, owner: owner ?? undefined, casa: mineHome ? pocket.casa : null })
   }
   const world = worldRef.current
+  world.compas = medioTiempo(def.music)
   // solo en desarrollo: las pruebas miran dónde está cada persona
   if ((import.meta as ImportMeta & { env: Record<string, unknown> }).env.DEV) (window as unknown as { __hotel?: HotelWorld }).__hotel = world
   useEffect(() => { world.muted = new Set(muted) }, [world, muted])
@@ -233,27 +236,30 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     const ctx = canvas?.getContext("2d", { alpha: false })
     if (!canvas || !ctx) return
     world.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const pointers = new Map<number, { x: number; y: number }>()
     let raf = 0, last = performance.now(), w = 0, h = 0, dpr = 1
     const resize = () => {
       const r = canvas.getBoundingClientRect()
-      dpr = Math.min(3, window.devicePixelRatio || 1); w = r.width; h = r.height
+      dpr = Math.min(2, window.devicePixelRatio || 1); w = r.width; h = r.height
       canvas.width = Math.max(1, Math.round(w * dpr)); canvas.height = Math.max(1, Math.round(h * dpr))
-      if (!world.cam.k) world.cam.k = Math.max(1, w < 700 ? Math.floor(1.55 * dpr) : Math.round(2 * dpr))
+      if (!world.cam.k) world.cam.k = world.encaja(w, h, dpr)
       world.cam.set = false
     }
     resize()
     const observer = new ResizeObserver(resize)
     observer.observe(canvas)
+    let shown = 0, first = true
     const loop = (now: number) => {
       const dt = Math.min(0.25, (now - last) / 1000)
       last = now
       world.update(dt, now)
-      world.render(ctx, w, h, dpr, now, dt)
+      // el reloj no para, pero con un panel delante o sin nada que se mueva no hace falta pintar tan seguido
+      const cada = pointers.size ? 0 : tapada.current ? 80 : world.tranquila(now) ? 32 : 0
+      if (now - shown >= cada - 4) { world.render(ctx, w, h, dpr, now, Math.min(0.25, (now - (shown || now)) / 1000) || dt); shown = now; if (first) { first = false; hotelRef.current.lista() } }
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
 
-    const pointers = new Map<number, { x: number; y: number }>()
     let start: { x: number; y: number; cx: number; cy: number } | null = null, dragged = false, steered = false, pinch: { d: number; k: number } | null = null
     const local = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
     const zoom = (k: number, x: number, y: number) => {
@@ -483,7 +489,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
         {idos.length > 0 && <><h3>Han estado aquí</h3><ul>{idos.map((p) => <li key={p.id}><b>{p.name}</b><button type="button" className="hd-chip" aria-label={`Opciones de ${p.name}`} onClick={() => { setSheet(null); setPerson(p.id) }}>Opciones</button></li>)}</ul></>}
         {hotel.bloqueados.length > 0 && <><h3>Personas bloqueadas</h3><div className="hd-phrases">{hotel.bloqueados.map((p) => <button key={p.id} type="button" className="hd-chip" aria-label={`Desbloquear a ${p.name}`} onClick={() => hotel.bloquear(p, false)}>{p.name} ✕</button>)}</div></>}
         {saved.wins > 0 && <p className="hd-wins">Has ganado {saved.wins} {saved.wins === 1 ? "corona" : "coronas"}.</p>}
-        <div className="hd-phrases"><button type="button" className="hd-chip" aria-pressed={saved.sound} onClick={toggleSound}>{saved.sound ? "Quitar sonido" : "Poner sonido"}</button><button type="button" className="hd-chip" onClick={() => { world.cam.follow = true; setSheet(null) }}>Centrar en mi personaje</button></div>
+        <div className="hd-phrases"><button type="button" className="hd-chip" aria-pressed={saved.sound} onClick={toggleSound}>{saved.sound ? "Quitar sonido" : "Poner sonido"}</button>{saved.sound && <button type="button" className="hd-chip" aria-pressed={saved.musica} onClick={() => { const on = !saved.musica; store({ ...saved, musica: on }); soundRef.current?.setMusica(on) }}>{saved.musica ? "Quitar música" : "Poner música"}</button>}<button type="button" className="hd-chip" onClick={() => { world.cam.follow = true; setSheet(null) }}>Centrar en mi personaje</button></div>
       </section>}
       {sheet === "map" && <MapPanel here={here} censo={censo} id={id} busy={playing} carrying={shift?.job === "botones"} onRoom={go} onPlace={(x, y) => { world.walk(x, y); setSheet(null) }} />}
       {sheet === "lift" && <LiftPanel here={here} censo={censo} id={id} onRoom={go} />}
@@ -498,6 +504,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       {sheet === "phrases" && <section className="hd-sheet is-short" aria-label="Frases y gestos">
         <div className="hd-emotes">{EMOTES.map((e, i) => <button key={e} type="button" aria-label={`Gesto ${e}`} onClick={() => { world.emote(i); setSheet(null) }}>{e}</button>)}</div>
         <div className="hd-phrases">{PHRASES.map((p, i) => <button key={p} type="button" className="hd-chip" onClick={() => { world.phrase(i); setSheet(null) }}>{p}</button>)}</div>
+        <div className="hd-phrases" role="group" aria-label="Bailes">{BAILES.map((b, i) => <button key={b} type="button" className="hd-chip" aria-pressed={dance && world.self.baile === i} onClick={() => { world.baila(i); setDance(true); setSheet(null) }}>{b}</button>)}</div>
         <button type="button" className="hd-ghost" onClick={photo}>Hacer una foto de la sala</button>
         {guest && <button type="button" className="hd-link" onClick={hotel.onAccount}>Entra en tu cuenta para ver gente y escribir lo que quieras</button>}
       </section>}
