@@ -17,6 +17,14 @@ import { buildVenue } from './venue3d'
 /** Distance from the lens to the fight and height of the lens, in world units. */
 const FAR = 1080, EYE = 250
 
+/** Pixels per screen point at each quality step; the last step also drops shadows and reflections. */
+const SHARP = [2, 1.4, 1, 1]
+const VEIL = { pista: 0.2, estudio: 0.38, puerta: 0.2 } as const
+const LEVEL_KEY = 'danz-clash-quality-v1', WEEK = 7 * 24 * 3600 * 1000
+/** What this device could hold last time. A week later it tries one step better. */
+const readLevel = () => { try { const v = JSON.parse(localStorage.getItem(LEVEL_KEY) ?? 'null'), n = Number(v?.level); return Number.isInteger(n) && n > 0 && n < 4 ? (Date.now() - Number(v.at) > WEEK ? n - 1 : n) : 0 } catch { return 0 } }
+const saveLevel = (level: number) => { try { localStorage.setItem(LEVEL_KEY, JSON.stringify({ level, at: Date.now() })) } catch { /* It will be measured again. */ } }
+
 /** Null when the browser cannot do WebGL; the page then uses the 2D stage. */
 export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): ClashStage | null {
   let renderer: THREE.WebGLRenderer
@@ -24,9 +32,12 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
   const reduced = hooks.reducedMotion, show = new Show(hooks)
   // Without a GPU: fewer pixels and no shadows.
   const software = softwareGl(renderer)
-  let ratio = software ? 0.5 : Math.min(2, Math.max(1, window.devicePixelRatio || 1))
-  const inkRatio = software ? 1 : ratio
-  renderer.shadowMap.enabled = !software; renderer.shadowMap.type = THREE.PCFShadowMap
+  const sharp = Math.min(2, Math.max(1, window.devicePixelRatio || 1))
+  let level = software ? 0 : readLevel()
+  const pixels = () => software ? 0.5 : Math.min(sharp, SHARP[level])
+  let ratio = pixels()
+  const inkRatio = software ? 1 : Math.min(1.5, sharp), shadows = !software && level < 3
+  renderer.shadowMap.enabled = shadows; renderer.shadowMap.type = THREE.PCFShadowMap
   const el = renderer.domElement, ink = document.createElement('canvas'), pen = new CanvasPen(ink.getContext('2d')!)
   for (const c of [el, ink]) Object.assign(c.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' })
   parent.append(el, ink)
@@ -34,7 +45,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
   const scene = new THREE.Scene(), venue = buildVenue(hooks.stage ?? 'pista'), { mood } = venue
   scene.background = new THREE.Color(mood.back); scene.fog = new THREE.Fog(mood.back, FAR + 380, FAR + 1900); scene.add(venue.group)
   scene.add(new THREE.HemisphereLight(mood.sky, mood.soil, mood.ambient))
-  const sun = new THREE.DirectionalLight(mood.key, mood.keyPower); sun.position.set(-260, 760, 620); sun.target.position.set(0, 0, -60); sun.castShadow = !software
+  const sun = new THREE.DirectionalLight(mood.key, mood.keyPower); sun.position.set(-260, 760, 620); sun.target.position.set(0, 0, -60); sun.castShadow = shadows
   sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002; Object.assign(sun.shadow.camera, { left: -900, right: 900, top: 520, bottom: -420, near: 100, far: 1900 }); scene.add(sun, sun.target)
   const camera = new THREE.PerspectiveCamera(30, 1, 60, 3200)
 
@@ -48,8 +59,8 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
   const dim = new THREE.Mesh(plane, keep(new THREE.MeshBasicMaterial({ color: 0x07040c, transparent: true, depthWrite: false, depthTest: false, fog: false }))); dim.scale.set(6000, 4000, 1); dim.renderOrder = 6; scene.add(dim)
 
   const steps = keep(toonSteps())
-  const figures = hooks.read().fighters.map((f, i) => new Figure(scene, f.def, i as PlayerId, { left: mood.left, right: mood.right, steps }, hex(defOf(f).color), !software))
-  const objects = new Objects(scene, steps, !software, reduced)
+  const figures = hooks.read().fighters.map((f, i) => new Figure(scene, f.def, i as PlayerId, { left: mood.left, right: mood.right, steps }, hex(defOf(f).color), shadows))
+  const objects = new Objects(scene, steps, shadows, reduced)
   let disposed = false, running = 0, frame = 0, sway = 0, rise = 0
 
   const words = new Map<LabelName, HTMLCanvasElement>()
@@ -69,7 +80,8 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     figure.pose(f, motion, x, f.y, state.hitstop > 0 && f.state === 'attack' ? 0 : k, front ? 14 : 10, show.fast(f), reduced, state.frame, Math.abs(f.y - other.y) < 190 ? Math.abs(f.x - other.x) : Infinity)
     // A DROP bathes the rival in the attacker's colour; a clean hit warms the body for the freeze frame.
     const bathed = other.state === 'attack' && other.move === 'super'
-    figure.glow.set(f.state === 'hitstun' && state.hitstop > 0 ? 0x8a4a30 : f.state === 'attack' && f.move === 'super' ? 0x22160a : bathed ? defOf(other).color : 0); if (bathed) figure.glow.multiplyScalar(0.14)
+    const white = show.white[i] > 0; if (white) show.white[i] -= k
+    figure.glow.set(white ? 0xd8cfc4 : f.state === 'hitstun' && state.hitstop > 0 ? 0x8a4a30 : f.state === 'attack' && f.move === 'super' ? 0x22160a : bathed ? defOf(other).color : 0); if (bathed && !white) figure.glow.multiplyScalar(0.14)
     const X = sx(f.x), Y = sy(f.y)
     if (!reduced) show.swing(pen, f, X, Y, zoom, reduced)
     moveFx(pen, f, sx, sy, zoom, reduced, true); show.status(pen, f, state, X, Y, zoom)
@@ -90,7 +102,8 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     camera.projectionMatrix.makePerspective((left - lensX) * near, (left + W / zoom - lensX) * near, (ground / zoom - lensY) * near, ((ground - H) / zoom - lensY) * near, camera.near, camera.far)
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
 
-    dim.visible = show.superDim > 0; if (dim.visible) { dim.position.set(lensX, 300, -30); dim.material.opacity = Math.min(0.62, show.superDim / 34); show.superDim -= k }
+    // Always a thin veil between the place and the fighters, so they stand out; thicker during a DROP.
+    dim.position.set(lensX, 300, -30); dim.material.opacity = Math.max(VEIL[hooks.stage ?? 'pista'], Math.min(0.62, show.superDim / 34)); if (show.superDim > 0) show.superDim -= k
     const order: PlayerId[] = a.state === 'attack' || (b.state !== 'attack' && a.state === 'win') ? [1, 0] : [0, 1]
     order.forEach((i, n) => drawFighter(state, i, n === 1, k, view))
     const time = state.frame / 60 * 1000
@@ -105,21 +118,27 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     const w = Math.max(1, parent.clientWidth), h = Math.max(1, parent.clientHeight)
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); ink.width = Math.round(w * inkRatio); ink.height = Math.round(h * inkRatio)
   }
-  const loop = () => {
+  const loop = (now: number) => {
     if (disposed) return
     running = requestAnimationFrame(loop)
-    const took = show.advance(), paused = hooks.paused()
+    const took = show.advance(now), paused = hooks.paused()
     // A paused fight does not move: repaint only now and then, in case the window changed.
     if (paused && frame++ % 20) return
-    if (!software && (ratio > 1 || renderer.shadowMap.enabled) && show.struggling(took, 24)) {
-      if (ratio > 1) { ratio = ratio > 1.4 ? 1.4 : 1; fit() } else { renderer.shadowMap.enabled = false; sun.castShadow = false; for (const f of figures) f.plain = true }
+    if (!software && level < 3 && show.struggling(took)) {
+      do level += 1; while (level < 3 && pixels() === ratio)
+      saveLevel(level); ratio = pixels(); fit()
+      // Shadows go with the next fight: dropping them now would rebuild every material and stall this one.
+      if (level === 3) for (const f of figures) f.plain = true
     }
-    draw(hooks.read(), paused ? 0 : Math.min(3, took / STEP))
+    draw(show.picture(hooks.read()), paused ? 0 : Math.min(3, took / STEP))
   }
   const lost = (e: Event) => { e.preventDefault(); if (!disposed) hooks.lost?.() }
   el.addEventListener('webglcontextlost', lost)
   const observer = new ResizeObserver(() => { if (!disposed) fit() }); observer.observe(parent)
-  fit(); running = requestAnimationFrame(loop)
+  if (level === 3) for (const f of figures) f.plain = true
+  // Specials and DROPs are prepared during the presentation, not on their first use.
+  objects.warm(hooks.read())
+  fit(); void renderer.compileAsync(scene, camera).catch(() => undefined).then(() => { if (!disposed) running = requestAnimationFrame(loop) })
   return {
     destroy() {
       disposed = true; cancelAnimationFrame(running); observer.disconnect(); el.removeEventListener('webglcontextlost', lost)

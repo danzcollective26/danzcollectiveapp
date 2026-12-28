@@ -1,6 +1,6 @@
 /** TEKNO K.O. — one 3D fighter on stage: skinned body, ink, player outline, reflection and afterimages. */
 import * as THREE from 'three'
-import { BONES, SIZE, buildCast, type Bone, type Cast, type FighterId } from './cast3d'
+import { BONES, SIZE, castOf, type Bone, type Cast, type FighterId } from './cast3d'
 import type { Fighter } from './engine'
 import type { Motion } from './motion'
 import { RIGS, blend, copyRig, reach, rigName, settle, speed } from './rig3d'
@@ -50,7 +50,7 @@ export class Figure {
   private root = new THREE.Matrix4()
   private add = { value: new THREE.Color(0) }
   constructor(scene: THREE.Object3D, id: FighterId, player: 0 | 1, light: FigureLight, color: number, shadow: boolean) {
-    const cast = this.cast = buildCast(id), keep = <T extends { dispose(): void }>(o: T) => { this.trash.push(o); return o }
+    const cast = this.cast = castOf(id), keep = <T extends { dispose(): void }>(o: T) => { this.trash.push(o); return o }
     keep(cast.geometry); keep(this.skeleton)
     const left = { value: new THREE.Color(light.left) }, right = { value: new THREE.Color(light.right) }
     const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: light.steps, transparent: true, fog: false }))
@@ -70,7 +70,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     this.meshes[2].castShadow = shadow
     // Reflection on the floor first, then two afterimages; the stencil paints each pixel of those once.
     for (let i = 0; i < 3; i++) {
-      const material = keep(new THREE.MeshBasicMaterial(i ? { color, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1 + player * 2 + i, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp } : { vertexColors: true, transparent: true, opacity: 0.2, fog: false, side: THREE.DoubleSide }))
+      const material = keep(new THREE.MeshBasicMaterial(i ? { color, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, stencilWrite: true, stencilRef: 1 + player * 2 + i, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp } : { vertexColors: true, transparent: true, opacity: 0.2, fog: false, side: THREE.DoubleSide, forceSinglePass: true }))
       const skeleton = keep(freeSkeleton()), mesh = new THREE.SkinnedMesh(cast.geometry, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
     }
     scene.add(this.group)

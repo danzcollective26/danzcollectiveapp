@@ -264,6 +264,14 @@ function glasses(s: Body, color: string) {
   s.box(color, 6, 3, 4, 0, 40, 32, 1).box(color, 3, 3, 34, -29, 41, 16, 1).box(color, 3, 3, 34, 29, 41, 16, 1)
 }
 
+const ready = new Map<FighterId, Cast>()
+/** The last four bodies stay modelled, so a rematch opens at once. Disposing the geometry only frees the graphics card. */
+export function castOf(id: FighterId): Cast {
+  const cast = ready.get(id) ?? buildCast(id)
+  ready.delete(id); ready.set(id, cast)
+  if (ready.size > 4) ready.delete(ready.keys().next().value!)
+  return cast
+}
 export function buildCast(id: FighterId): Cast {
   const s = new Body(), look = LOOK[id]
   base(s, look)

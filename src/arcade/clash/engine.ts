@@ -503,6 +503,8 @@ function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, o
   d.combo += 1; d.comboDamage += damage
   d.state = 'hitstun'; d.frame = 0; d.stun = Math.max(6, move.hitstun - rep * 2 + (counter ? 6 : 0)); d.move = null; d.vx = 0
   if (final) { d.vy = 13; d.y = Math.max(d.y, 1) }
+  // The first hits of a DROP hold the rival on the floor: the one that sends them flying is the last.
+  else if (isSuper && grounded(d)) { d.vy = 0 }
   else if (move.launch || !grounded(d)) { d.vy = move.launch ?? 7; d.y = Math.max(d.y, 1) }
   else if (move.knockdown) { d.vy = 8; d.y = 1 }
   d.pushVx = away * move.push; d.pushFrames = 8

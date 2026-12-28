@@ -67,12 +67,13 @@ export function fighterMotion(f: Fighter, beat: number, reduced = false): Motion
       m.stretch = 1 - bounce * 0.022; m.lean = 1 + bounce * 2.4; m.head = -bounce * 2; m.stance = 1 + bounce * 0.03
       break
     case 'walk': {
-      // Boxer's shuffle: feet close and open again, never crossing.
-      const t = reduced ? 0 : (f.frame % 18) / 18, ahead = f.vx * f.facing >= 0
+      // Boxer's shuffle: feet close and open again, never crossing. The foot that travels is the one
+      // in the air; the other holds the floor, and slower fighters take longer steps in time.
+      const beat = Math.max(14, Math.min(24, 91 / Math.max(1, Math.abs(f.vx)))), t = reduced ? 0 : (f.frame % beat) / beat, ahead = f.vx * f.facing >= 0
       const close = Math.sin(t * Math.PI)
       m.stance = 1.06 - close * 0.5
-      if (t < 0.5) { if (ahead) m.front = Math.sin(t * 2 * Math.PI) * 13; else m.back = Math.sin(t * 2 * Math.PI) * 13 }
-      else if (ahead) m.back = Math.sin((t - 0.5) * 2 * Math.PI) * 11; else m.front = Math.sin((t - 0.5) * 2 * Math.PI) * 11
+      const lift = Math.abs(Math.sin(t * 2 * Math.PI)) * 13
+      if (t < 0.5 === ahead) m.back = lift; else m.front = lift
       m.dy = close * 5; m.lean = ahead ? 6 : -5; m.head = ahead ? -3 : 3
       break
     }

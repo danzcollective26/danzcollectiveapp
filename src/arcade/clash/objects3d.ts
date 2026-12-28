@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three'
 import { STAGE, defOf, moveOf, type ClashState, type Fighter } from './engine'
+import type { MoveSlot } from './fighters'
 import { inkMaterial, slice } from './figure3d'
 import { PROPS } from './fx'
 import { Sculpt } from './venue3d'
@@ -98,6 +99,21 @@ export class Objects {
     if (Math.min(Math.abs(this.size.x), Math.abs(this.size.y)) < 0.02) return
     p.body.setMatrixAt(p.used, this.m.compose(this.at.set(x - STAGE.width / 2, y, z), this.q.setFromEuler(this.e.set(rx, ry, rz)), this.size))
     p.body.setColorAt(p.used++, this.tint.set(color ?? '#ffffff'))
+  }
+
+  /** Models everything these two can throw, so nothing is built in the middle of the fight. */
+  warm(state: ClashState) {
+    const [a, b] = state.fighters
+    for (const [f, rival] of [[a, b], [b, a]]) {
+      const def = defOf(f), shot = def.moves.special.projectile
+      if (shot) this.shot({ owner: 0, x: 0, y: shot.y, vx: 1, w: shot.w, h: shot.h, life: 1, onBeat: false, rep: 0 }, def, 0)
+      for (const move of Object.keys(def.moves) as MoveSlot[]) {
+        const m = def.moves[move], fake = { ...f, state: 'attack' as const, move }
+        if (move === 'super') for (const t of [0.2, 0.5, 0.85, 1]) this.drop({ ...fake, frame: (m.startup + m.active) * t }, rival, 0)
+        else this.prop({ ...fake, frame: m.startup + 2 })
+      }
+    }
+    for (const p of this.pools.values()) { p.used = 0; p.body.visible = p.ink.visible = false }
   }
 
   frame(state: ClashState, time: number) {

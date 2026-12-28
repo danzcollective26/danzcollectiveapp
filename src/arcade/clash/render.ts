@@ -143,10 +143,10 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
 
     update() {
       if (disposed) return
-      const took = show.advance()
+      const took = show.advance(this.game.loop.now)
       // Going under the screen's own pixels blurs the picture, so only a really slow device gets there.
-      if (!retro && ratio > 0.6 && show.struggling(took, ratio > 1 ? 25 : 40)) { ratio = ratio > 1.4 ? 1.4 : ratio > 1 ? 1 : 0.6; fit() }
-      this.draw(hooks.read(), hooks.paused() ? 0 : Math.min(3, took / STEP))
+      if (!retro && ratio > 0.6 && show.struggling(took, ratio > 1 ? 18.5 : 40)) { ratio = ratio > 1.4 ? 1.4 : ratio > 1 ? 1 : 0.6; fit() }
+      this.draw(show.picture(hooks.read()), hooks.paused() ? 0 : Math.min(3, took / STEP))
     }
 
     draw(state: ClashState, k: number) {
@@ -216,7 +216,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
         puppet.body.setPosition(x + rattle, y).setDepth(depth)
         this.shape(motion, f.facing, zoom, puppet.mirror.vertices, -0.42)
         puppet.mirror.setPosition(x + rattle, sy(0) + (f.y * 0.42 + 4) * zoom)
-        this.tint(puppet.body, f, state)
+        this.tint(puppet.body, f, state, show.white[index]); if (show.white[index] > 0) show.white[index] -= k
         const fast = show.fast(f)
         if (state.hitstop === 0) { puppet.trail.push({ vertices: puppet.body.vertices.slice(), x: f.x }); if (puppet.trail.length > 7) puppet.trail.shift() }
         puppet.ghosts.forEach((ghost, i) => {
@@ -235,7 +235,8 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
       if (state.training) show.trainingBoxes(this.over, f, sx, sy, zoom, retro ? 1 : ratio)
     }
 
-    tint(body: Phaser.GameObjects.Mesh2D, f: Fighter, state: ClashState) {
+    tint(body: Phaser.GameObjects.Mesh2D, f: Fighter, state: ClashState, white: number) {
+      if (white > 0) { paintOver(body, Phaser.TintModes.FILL, 0xfff6e8); return }
       if (f.state === 'hitstun' && state.hitstop > 0) paintOver(body, Phaser.TintModes.ADD, 0x28110a)
       else if (f.state === 'attack' && f.move === 'super') paintOver(body, Phaser.TintModes.ADD, 0x2a1c08)
       else paintOver(body, Phaser.TintModes.MULTIPLY, 0xffffff)

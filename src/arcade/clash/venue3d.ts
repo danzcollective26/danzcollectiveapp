@@ -34,7 +34,7 @@ export class Sculpt {
     return this.add(r > 0.5 ? new RoundedBoxGeometry(w, h, d, 1, r) : new THREE.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz)
   }
   tube(color: Color, r: number, h: number, x = 0, y = 0, z = 0, rx = 0, rz = 0, top = r, sides = 18) { return this.add(new THREE.CylinderGeometry(top, r, h, sides), color, x, y, z, rx, 0, rz) }
-  ball(color: Color, r: number, x = 0, y = 0, z = 0) { return this.add(new THREE.SphereGeometry(r, 16, 12), color, x, y, z) }
+  ball(color: Color, r: number, x = 0, y = 0, z = 0, sides = 16, rows = 12) { return this.add(new THREE.SphereGeometry(r, sides, rows), color, x, y, z) }
   ring(color: Color, r: number, thick: number, x = 0, y = 0, z = 0, rx = 0, ry = 0) { return this.add(new THREE.TorusGeometry(r, thick, 8, 28), color, x, y, z, rx, ry) }
   build() { const g = mergeGeometries(this.parts); for (const p of this.parts) p.dispose(); this.parts = []; return g }
 }
@@ -53,7 +53,7 @@ function kit() {
   const put = (geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = group, shadow = false) => {
     const m = new THREE.Mesh(keep(geometry), material); m.position.set(x, y, z); m.castShadow = shadow; parent.add(m); return m
   }
-  const light = (color: Color, opacity: number, map: THREE.Texture | null = soft) => keep(new THREE.MeshBasicMaterial({ color, map, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }))
+  const light = (color: Color, opacity: number, map: THREE.Texture | null = soft) => keep(new THREE.MeshBasicMaterial({ color, map, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false }))
   /** Pool of coloured light lying on the floor. */
   const pool = (color: Color, x: number, z: number, w: number, d: number, opacity: number) => { const m = put(new THREE.PlaneGeometry(w, d), light(color, opacity), x, 1.5, z); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; return m }
   const halo = (color: Color, x: number, y: number, z: number, w: number, h: number, opacity: number) => { const m = put(new THREE.PlaneGeometry(w, h), light(color, opacity), x, y, z); m.renderOrder = 2; return m }
@@ -76,12 +76,13 @@ if (position.y > 178.) transformed.x += sin(uTime * 6.28 + own * 9.) * uHop * .8
     material.customProgramCacheKey = () => 'tekno-crowd'
     const kinds = [0, 1, 2].map(kind => {
       const s = new Sculpt(), body = kind === 1 ? 0xffffff : 0xe8e0f4
-      s.box(body, 62, 82, 34, 0, 108, 0, 16).ball(0xffd9c0, 25, 0, 176, 0).box(0x3a3348, 24, 74, 26, -16, 34, 0, 8).box(0x3a3348, 24, 74, 26, 16, 34, 0, 8)
-      s.ball(kind === 2 ? 0x9a5a34 : 0x33283c, 27, 0, 183, -5)
-      s.ball(0x1b1428, 3.6, -9, 176, 23).ball(0x1b1428, 3.6, 9, 176, 23).box(kind ? 0xc4405a : 0x1b1428, 13, 4, 4, 0, 165, 23, 1)
-      if (kind === 0) s.tube(body, 10, 96, -44, 180, 0, 0, 0.28).tube(body, 10, 70, 42, 112, 6, 0, 0.3)
-      else if (kind === 1) s.tube(body, 10, 96, -42, 184, 0, 0, 0.2).tube(body, 10, 96, 42, 184, 0, 0, -0.2)
-      else s.tube(body, 10, 92, 44, 180, 4, 0, -0.35).tube(body, 10, 70, -42, 112, 8, 0, -0.3)
+      s.box(body, 62, 82, 34, 0, 108, 0, 16).ball(0xffd9c0, 25, 0, 176, 0, 10, 7).box(0x3a3348, 24, 74, 26, -16, 34, 0, 0).box(0x3a3348, 24, 74, 26, 16, 34, 0, 0)
+      s.ball(kind === 2 ? 0x9a5a34 : 0x33283c, 27, 0, 183, -5, 10, 7)
+      s.box(0x1b1428, 6, 6, 4, -9, 176, 23, 0).box(0x1b1428, 6, 6, 4, 9, 176, 23, 0).box(kind ? 0xc4405a : 0x1b1428, 13, 4, 4, 0, 165, 23, 0)
+      const arm = (h: number, x: number, y: number, z: number, rz: number) => s.tube(body, 10, h, x, y, z, 0, rz, 10, 8)
+      if (kind === 0) { arm(96, -44, 180, 0, 0.28); arm(70, 42, 112, 6, 0.3) }
+      else if (kind === 1) { arm(96, -42, 184, 0, 0.2); arm(96, 42, 184, 0, -0.2) }
+      else { arm(92, 44, 180, 4, -0.35); arm(70, -42, 112, 8, -0.3) }
       return s.build()
     })
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color()
@@ -126,7 +127,7 @@ function night(): Venue {
   // Speaker stacks.
   const cones: THREE.Mesh[] = [], cone = new Sculpt().tube(0x2b2440, 62, 26, 0, 0, 0, Math.PI / 2, 0, 46).ball(0xd9d0e8, 20, 0, 0, 8).build(); k.keep(cone)
   for (const side of [-1, 1]) for (const [dx, top] of [[0, 4], [205, 3]]) for (let i = 0; i < top; i++) {
-    const x = side * (520 + dx), y = 84 + i * 164; solid.box(0x231a36, 190, 156, 150, x, y, -800, 10); lamps.ring(i % 2 ? 0x2fc6d6 : 0xff4f8f, 68, 4, x, y, -724)
+    const x = side * (520 + dx), y = 84 + i * 164; solid.box(0x231a36, 190, 156, 150, x, y, -800, 10); lamps.ring(i % 2 ? 0x4a5f96 : 0x6b4a86, 68, 4, x, y, -724)
     const c = new THREE.Mesh(cone, k.toon); c.position.set(x, y, -728); group.add(c); cones.push(c)
   }
   // Truss with moving heads.
