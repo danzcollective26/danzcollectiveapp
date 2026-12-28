@@ -59,7 +59,7 @@ test('a DANZPORTER head can drive the tank, and phone Back goes one step at a ti
   await game(page).getByRole('button', { name: 'Usar el cabezón PRUEBA' }).click()
   await expect(game(page).locator('#en')).toHaveValue('PRUEBA')
   await game(page).locator('#save').click(); await expect(game(page).locator('#cn')).toHaveText('PRUEBA')
-  await game(page).locator('#tomodes').click(); await expect(game(page).locator('#mopt')).toContainText('Reto del')
+  await game(page).locator('#tomodes').click(); await game(page).getByRole('button', { name: 'Reto del día' }).click(); await expect(game(page).locator('#mopt')).toContainText('Reto del')
   await game(page).locator('#mgo').click(); await expect(game(page).locator('#hud')).toBeVisible()
   await page.goBack(); await expect(game(page).locator('#pause')).toBeVisible()
   await page.goBack(); await expect(game(page).locator('#menu')).toBeVisible()

@@ -16,22 +16,22 @@ const RED = (() => {
   const S = () => r.sala, pinta = () => r.u.pinta();
   const manda = o => S() && S().canal && S().canal.manda({ ...o, de: r.yo });
   const idx = (s = S()) => s.m ? s.m.jug.findIndex(j => j.id === r.yo) : -1, soy = () => !!S() && S().host;
-  const buena = m => m && typeof m.modo === 'string' && Object.hasOwn(MODO, m.modo) && MODO[m.modo].tam === m.tam && [1, 2, 3].includes(m.par) && (!MODO[m.modo].eq || m.fase === 'sala' || Array.isArray(m.eq) && m.eq.length === 2 && m.jug.length === 4 && [...m.eq.flat()].sort().join('') === '0123' && m.eq.every(l => l.length === 2)) && ['sala', 'juego', 'fin'].includes(m.fase) && r.u.sitios.includes(m.sitio) && Array.isArray(m.jug) && m.jug.length <= 4 && m.jug.every(j => j && typeof j.id === 'string' && j.id.length < 20 && r.u.ficha(j.f)) && Array.isArray(m.cr) && Array.isArray(m.g) && m.cr.length <= 2 && m.cr.every(c => Array.isArray(c) && c.length === 2 && c.every(i => m.jug[i])) && m.g.length === m.cr.length && m.g.every((g, i) => g === null || m.cr[i].includes(g)) && Number.isInteger(m.n) && (m.fase === 'sala' || m.cr.length > 0);
+  const buena = m => m && typeof m.modo === 'string' && Object.hasOwn(MODO, m.modo) && MODO[m.modo].tam === m.tam && [1, 2, 3].includes(m.par) && (!MODO[m.modo].eq || m.fase === 'sala' || Array.isArray(m.eq) && m.eq.length === 2 && m.jug.length === 4 && [...m.eq.flat()].sort().join('') === '0123' && m.eq.every(l => l.length === 2)) && ['sala', 'juego', 'fin'].includes(m.fase) && r.u.sitios.includes(m.sitio) && Array.isArray(m.jug) && m.jug.length <= 4 && m.jug.every(j => j && typeof j.id === 'string' && j.id.length < 20 && r.u.ficha(j.f)) && Array.isArray(m.cr) && Array.isArray(m.g) && m.cr.length <= 2 && m.cr.every(c => Array.isArray(c) && c.length === 2 && c.every(i => m.jug[i])) && m.g.length === m.cr.length && m.g.every((g, i) => g === null || m.cr[i].includes(g)) && Number.isInteger(m.n) && (m.q === undefined || Array.isArray(m.q) && m.q.length <= 4 && m.q.every(i => typeof i === 'string')) && (m.fase === 'sala' || m.cr.length > 0);
   function entra(cod, host, modo, paciencia = 8000) {
     r.deja(); const s = r.sala = { cod, host, m: null, t0: Date.now(), visto: {}, n: -1, paciencia, estado: 'Conectando…', oye: Date.now() };
     if (host) s.m = { tam: MODO[modo].tam, modo, par: 3, fase: 'sala', sitio: 'picnic', jug: [{ id: r.yo, f: r.u.mia() }], cr: [], g: [], r: 0, n: 0 };
-    s.canal = r.abre('merendola-' + cod, o => { if (r.sala === s) llega(o); }, ok => { if (r.sala !== s) return; if (!ok) { s.estado = 'Sin conexión. Reintentando…'; } else { s.lista = true; s.t0 = Date.now(); s.estado = host ? '' : paciencia > 8000 ? 'Ya estás dentro. En cuanto tu amigo vuelva al juego, empezáis.' : 'Buscando la sala…'; late(); } pinta(); });
+    s.canal = r.abre('merendola-' + cod, o => { if (r.sala === s) llega(o); }, ok => { if (r.sala !== s) return; if (!ok) { s.estado = 'Sin conexión. Reintentando…'; } else { s.lista = true; s.t0 = Date.now(); s.estado = host ? '' : paciencia > 8000 ? 'Entrando en la sala de tu amigo…' : 'Buscando la sala…'; late(); } pinta(); });
     s.reloj = setInterval(late, 2000); pinta();
   }
   // Latido: el anfitrión reparte la mesa y los demás dicen que siguen ahí
   function late() {
-    const s = S(); if (!s || !s.lista || s.muerta) return; const a = Date.now();
+    const s = S(); if (!s || !s.lista || s.muerta) return; const a = Date.now(); pide();
     if (s.host) {
       const m = s.m; if (m.fase === 'sala') { const l = m.jug.filter(j => j.id === r.yo || a - (s.visto[j.id] || 0) < 9000); if (l.length !== m.jug.length) { m.jug = l; if (l.length < 2) suelta(s); pinta(); } }
       if (m.fase === 'juego' && a - s.ini > 260000) m.g.forEach((g, i) => { if (g === null) gana(i, m.cr[i][Math.random() * 2 | 0]); });
       manda({ a: 'mesa', m });
     } else {
-      manda({ a: 'hola', f: r.u.mia() }); if (!s.m && a - s.t0 > s.paciencia) { r.deja(); r.aviso = 'No encuentro la sala ' + s.cod + '. Mira que el código esté bien y que siga abierta.'; pinta(); }
+      manda({ a: 'hola', f: r.u.mia() }); if (!s.m && s.paciencia > 8000 && a - s.t0 > 5000 && s.estado.startsWith('Entrando')) { s.estado = 'Tu amigo ha salido un momento del juego. En cuanto vuelva, entras solo.'; pinta(); } if (!s.m && a - s.t0 > s.paciencia) { r.deja(); r.aviso = 'No encuentro la sala ' + s.cod + '. Mira que el código esté bien y que siga abierta.'; pinta(); }
       // En la sala, quien invita puede estar en otra aplicación mandando el enlace: su móvil duerme la página y no por eso se ha ido
       else if (s.m && a - s.oye > (s.m.fase === 'sala' ? 180000 : 12000) && !r.u.jugando()) { r.deja(); r.aviso = 'Quien creó la sala se ha ido.'; pinta(); }
     }
@@ -39,13 +39,15 @@ const RED = (() => {
   function llega(o) {
     const s = S(); if (!o || typeof o !== 'object' || typeof o.de !== 'string' || o.de.length > 20 || o.de === r.yo) return;
     if (s.host) {
-      const m = s.m, j = m.jug.findIndex(p => p.id === o.de); s.visto[o.de] = Date.now();
+      const m = s.m, j = m.jug.findIndex(p => p.id === o.de); if (s.fueraDe && s.fueraDe.has(o.de)) { if (o.a === 'hola') manda({ a: 'echa', a_: o.de }); return; } s.visto[o.de] = Date.now();
       if (o.a === 'hola' && m.fase === 'sala' && r.u.ficha(o.f)) { if (j >= 0) { if (m.jug[j].f === o.f) return; m.jug[j].f = o.f; } else if (m.jug.length < m.tam) m.jug.push({ id: o.de, f: o.f }); else return manda({ a: 'llena', a_: o.de }); s.estado = ''; pinta(); late(); }
       if (o.a === 'adios' && j >= 0 && m.fase === 'sala') { m.jug.splice(j, 1); if (m.jug.length < 2) suelta(s); pinta(); late(); }
+      if (o.a === 'otra' && o.n === m.n && j >= 0) quiere(o.de);
       if (o.a === 'gana' && m.fase === 'juego' && o.n === m.n && m.cr[o.i] && (m.eq ? j >= 0 : m.cr[o.i].includes(j)) && m.cr[o.i].includes(o.w)) gana(o.i, o.w);
       return;
     }
     if (o.a === 'llena' && o.a_ === r.yo) { r.deja(); r.aviso = 'Esa sala ya está completa.'; return pinta(); }
+    if (o.a === 'echa' && o.a_ === r.yo && (!s.jefe || s.jefe === o.de)) { if (r.u.jugando()) return; r.deja(); r.aviso = 'Quien creó la sala te ha sacado.'; return pinta(); }
     if (o.a === 'cierra' && s.jefe === o.de) { if (r.u.jugando()) { s.muerta = true; return; } r.deja(); r.aviso = 'Quien creó la sala la ha cerrado.'; pinta(); return; }
     if (o.a === 'mesa' && buena(o.m) && (!s.jefe || s.jefe === o.de) && o.m.jug[0].id !== r.yo) {
       if (!o.m.jug.some(p => p.id === r.yo)) { if (o.m.fase !== 'sala') { if (!s.m) { r.deja(); r.aviso = 'En esa sala ya están jugando. Espera a que acaben.'; pinta(); } } return; }
@@ -53,7 +55,7 @@ const RED = (() => {
     }
   }
   // ---------- Cruces ----------
-  function lanza(cr) { const s = S(), m = s.m; m.cr = cr; m.g = cr.map(() => null); m.n++; m.fase = 'juego'; s.ini = Date.now(); cr.forEach((c, i) => { if (!m.eq && c.every(j => m.jug[j].bot)) m.g[i] = c[Math.random() * 2 | 0]; }); late(); juega(); }
+  function lanza(cr) { const s = S(), m = s.m; m.q = []; m.cr = cr; m.g = cr.map(() => null); m.n++; m.fase = 'juego'; s.ini = Date.now(); cr.forEach((c, i) => { if (!m.eq && c.every(j => m.jug[j].bot)) m.g[i] = c[Math.random() * 2 | 0]; }); late(); juega(); }
   function gana(i, w) {
     const s = S(), m = s.m; if (m.g[i] !== null) return; m.g[i] = w;
     if (m.g.every(g => g !== null)) { if (m.g.length > 1) { const n = m.n; setTimeout(() => { if (r.sala === s && m.n === n) { m.r = 1; lanza([[...m.g]]); } }, 6000); } else { m.fase = 'fin'; suelta(s); } }
@@ -63,12 +65,12 @@ const RED = (() => {
   function juega() {
     const s = S(), m = s.m, yo = idx(), D = MODO[m.modo], i = m.eq ? 0 : m.cr.findIndex(c => c.includes(yo)); if (m.fase !== 'juego' || i < 0 || m.g[i] !== null || s.n === m.n) { if (!r.u.jugando()) pinta(); return; }
     const lados = m.eq || m.cr[i].map(j => [j]), lado = lados.findIndex(l => l.includes(yo)), o = { sitio: m.sitio, tipo: 'red', q: D.q, s: D.s, lv: 'normal' }; s.n = m.n; s.i = i; s.c = m.eq ? [0, 1] : m.cr[i]; s.lado = lado; s.partida = null;
-    if (!m.eq && m.jug[s.c[1 - lado]].bot) return r.u.empieza('duelo', { ...o, s: 170, rival: r.u.ficha(m.jug[s.c[1 - lado]].f) });
+    if (!m.eq && m.jug[s.c[1 - lado]].bot) return r.u.empieza('duelo', { ...o, s: 170, rival: r.u.quien(m, s.c[1 - lado]) });
     // jefe: el móvil que decide el resultado, mueve a los de la máquina y manda el balón y el reloj
-    const jefe = m.jug[m.eq ? 0 : m.cr[i][0]].id, gente = []; lados.forEach((l, k) => l.forEach((j, slot) => { const q = m.jug[j], due = q.bot ? jefe : q.id; gente.push({ ...r.u.ficha(q.f), n: j, slot, due, yo: j === yo, red: due !== r.yo, team: k === lado ? 0 : 1 }); }));
-    const P = s.partida = { cola: [], ent: [], seq: 0, lado, jefe, esp: lado ? -1 : 1, otros: Object.create(null), nh: 0 }; for (const q of gente) if (!m.jug[q.n].bot) { P.nh++; if (q.red) P.otros[q.due] = { ult: Date.now(), hay: false, vis: 0, n: q.p.n }; }
+    const jefe = m.jug[m.eq ? 0 : m.cr[i][0]].id, gente = []; lados.forEach((l, k) => l.forEach((j, slot) => { const q = m.jug[j], due = q.bot ? jefe : q.id; gente.push({ ...r.u.quien(m, j), n: j, slot, due, yo: j === yo, red: due !== r.yo, team: k === lado ? 0 : 1 }); }));
+    const P = s.partida = { pend: [], ng: 0, ok: [], cola: [], ent: [], seq: 0, lado, jefe, esp: lado ? -1 : 1, otros: Object.create(null), nh: 0 }; for (const q of gente) if (!m.jug[q.n].bot) { P.nh++; if (q.red) P.otros[q.due] = { ult: Date.now(), hay: false, vis: 0, n: q.p.n, ya: new Set(), cupo: {} }; }
     P.canal = r.abre('merendola-' + s.cod + '-' + m.n + '-' + i, k => { const q = k && typeof k.de === 'string' && P.otros[k.de]; if (q && P.ent.length < 200) { P.ent.push(k); q.ult = Date.now(); q.hay = true; } }, () => {});
-    r.u.empieza(D.reto, { ...o, gente, vs: m.eq ? '' : m.jug[s.c[1 - lado]] && r.u.ficha(m.jug[s.c[1 - lado]].f).p.n });
+    r.u.empieza(D.reto, { ...o, gente, vs: m.eq ? '' : m.jug[s.c[1 - lado]] && r.u.quien(m, s.c[1 - lado]).p.n });
   }
   r.crea = modo => entra(azar(5), true, modo);
   r.une = (c, invitado) => { c = String(c).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length !== 5) { r.aviso = 'El código tiene 5 letras o números.'; return pinta(); } r.aviso = ''; entra(c, false, '', invitado ? 180000 : 8000); };
@@ -76,10 +78,17 @@ const RED = (() => {
     const s = S(), m = s.m; if (!soy() || m.jug.length < 2 || m.fase === 'juego') return;
     if (r.turno && !s.turno) { if (!s.sitio) s.sitio = r.turno(m.tam, c => { if (r.sala !== s || m.fase === 'juego') return; s.turno = !c; if (m.cola !== c) { m.cola = c; late(); pinta(); } if (!c) { if (m.jug.length < 2) { suelta(s); pinta(); } else r.arranca(); } }); return; }
     m.cola = 0; if (m.tam === 4) { const b = r.u.bots(4 - m.jug.length); b.forEach((f, i) => m.jug.push({ id: 'bot' + i, f, bot: 1 })); } m.r = 0; const o = m.jug.map((_, i) => i).sort(() => Math.random() - .5); m.eq = MODO[m.modo].eq ? [[0, m.par], [1, 2, 3].filter(i => i !== m.par)] : null; lanza(m.tam === 4 && !m.eq ? [o.slice(0, 2), o.slice(2)] : [[0, 1]]); };
+  // Revancha: cada cual la pide desde su móvil y, cuando la quieren todos, empieza sola
+  const quiere = id => { const s = S(), m = s.m; if (m.fase !== 'fin') return; m.q = m.q || []; if (!m.q.includes(id)) m.q.push(id); if (m.jug.every(j => j.bot || m.q.includes(j.id))) { r.otra(); r.arranca(); } else { late(); if (!r.u.jugando()) pinta(); } };
+  const pide = () => { const s = S(); if (!s || !s.m || s.quiero === undefined) return; if (s.quiero !== s.m.n) { s.quiero = undefined; return; } if (s.m.fase !== 'fin' || (s.m.q || []).includes(r.yo)) return; if (s.host) quiere(r.yo); else manda({ a: 'otra', n: s.m.n }); };
+  r.quiere = () => { const s = S(); if (!s || !s.m) return; s.quiero = s.m.n; pide(); pinta(); };
   r.nocola = () => { suelta(S()); late(); pinta(); };
   r.otra = () => { const m = S().m; if (!soy()) return; m.fase = 'sala'; m.jug = m.jug.filter(j => !j.bot); m.cr = []; m.g = []; m.eq = null; late(); pinta(); };
   r.pon = k => { if (soy()) { S().m.sitio = k; late(); pinta(); } };
   r.modo = k => { const m = soy() && S().m; if (m && m.fase === 'sala' && !m.cola && MODO[k].tam === m.tam) { m.modo = k; late(); pinta(); } };
+  // Quien creó la sala puede echar a alguien: no vuelve a entrar en esta sala
+  r.echa = id => { const s = S(); if (!soy() || id === r.yo || s.m.fase !== 'sala') return; const j = s.m.jug.findIndex(p => p.id === id); if (j < 0) return; (s.fueraDe ||= new Set()).add(id); s.m.jug.splice(j, 1); manda({ a: 'echa', a_: id }); if (s.m.jug.length < 2) suelta(s); late(); pinta(); };
+  r.cambia = () => { const s = S(); if (!s || !s.m || s.m.fase !== 'sala') return; if (s.host) s.m.jug[0].f = r.u.mia(); late(); pinta(); };
   r.pareja = () => { const m = soy() && S().m; if (m && m.fase === 'sala') { m.par = m.par % 3 + 1; late(); pinta(); } };
   r.deja = () => { const s = r.sala; if (!s) return; manda({ a: s.host ? 'cierra' : 'adios' }); corta(s); clearInterval(s.reloj); suelta(s); const c = s.canal; r.sala = null; if (c) setTimeout(() => c.cierra(), 400); };
   const corta = s => { const P = s.partida; s.partida = null; if (P) setTimeout(() => P.canal.cierra(), 4000); };
@@ -91,9 +100,9 @@ const RED = (() => {
   // ---------- Partida ----------
   // Cada móvil se ve abajo y de azul: quien juega en el lado 1 gira el mapa media vuelta (esp = -1) al mandar y al recibir
   const P = () => S() && S().partida, R2 = v => Math.round(v * 100) / 100, enc = e => { const p = P(); if (p && p.cola.length < 60) p.cola.push(e); }, giro = p => p.esp < 0 ? PI : 0;
-  r.golpe = (t, by, n) => enc(['g', t.n, by.n, Math.round(n)]); r.tiro = (t, p, beat, mega) => { const q = P(); if (q) enc(['d', t.n, R2(p.x * q.esp), R2(p.y), R2(p.z * q.esp), beat ? 1 : 0, mega ? 1 : 0]); }; r.especial = t => enc(['e', t.n]);
+  r.golpe = (t, by, n) => { const p = P(); if (!p) return; if (p.pend.length < 40) p.pend.push({ e: ['g', t.n, by.n, Math.round(n), ++p.ng], t: Date.now(), de: t.o.due }); }; r.tiro = (t, p, beat, mega) => { const q = P(); if (q) enc(['d', t.n, R2(p.x * q.esp), R2(p.y), R2(p.z * q.esp), beat ? 1 : 0, mega ? 1 : 0]); }; r.especial = t => enc(['e', t.n]);
   function envia(g, extra) {
-    const p = P(), R = RETOS[g.mis.k]; if (!p) return; const o = { de: r.yo, q: ++p.seq, l: g.tanks.filter(t => !t.o.red).map(t => [t.n, R2(t.x * p.esp), R2(t.z * p.esp), R2(t.yaw + giro(p)), R2(t.tyaw + giro(p)), R2(t.v), Math.ceil(t.hp), t.deaths, t.dead ? 1 : 0, R2(Math.max(t.sh, t.inv)), t.mato ?? -1]), e: p.cola, ...extra };
+    const p = P(), R = RETOS[g.mis.k]; if (!p) return; const ya = Date.now(); p.pend = p.pend.filter(x => ya - x.t < 1500 && !(p.otros[x.de] && p.otros[x.de].fuera)); const o = { de: r.yo, q: ++p.seq, ...(p.ok.length ? { c: p.ok.splice(0, 60) } : {}), l: g.tanks.filter(t => !t.o.red).map(t => [t.n, R2(t.x * p.esp), R2(t.z * p.esp), R2(t.yaw + giro(p)), R2(t.tyaw + giro(p)), R2(t.v), Math.ceil(t.hp), t.deaths, t.dead ? 1 : 0, R2(Math.max(t.sh, t.inv)), t.mato ?? -1]), e: p.cola.concat(p.pend.map(x => x.e)), ...extra };
     if (p.jefe === r.yo) { o.T = R2(g.T); if (R.manda) R.manda(g, o, p); } p.canal.manda(o); p.cola = [];
   }
   const gano = (g, z, p) => { g.cerrada = true; g.fin(z === p.lado, z === p.lado ? '' : g.mis.vs ? 'Esta vez el duelo es suyo.' : 'Esta vez gana el otro equipo.'); };
@@ -103,8 +112,12 @@ const RED = (() => {
     const o = p.otros[id]; if (o.fuera) return; o.fuera = true; for (const t of g.tanks) if (t.o.due === id) { t.ido = true; t.dead = 1e9; t.m.g.visible = false; } g.feed(o.n + ' se ha ido');
     if (g.tanks.every(t => !t.team || t.ido)) falla(g, p.lado); else if (id === p.jefe) { const [a, b] = RETOS[g.mis.k].tantos(g); g.cerrada = true; g.fin(a > b, 'Se ha ido quien llevaba la partida.'); }
   }
+  // El resultado se cree si lo canta quien lleva la partida, si quien habla se da por perdido o si aquí el marcador ya lo dice
+  function creible(g, p, k) { if (k.de === p.jefe || k.z === p.lado) return true; const [a, b] = RETOS[g.mis.k].tantos(g); return b > a && (b >= g.mis.q || g.T > g.mis.s - 2); }
+  // Tope de daño por tanque: 150 por segundo, con algo de margen para un especial
+  function cupo(o, n, d) { const a = Date.now(), c = o.cupo[n] ||= { v: 170, t: a }; c.v = Math.min(170, c.v + (a - c.t) * .15); c.t = a; const x = Math.min(d, c.v); c.v -= x; return x; }
   function aplica(g, p, k) {
-    const o = p.otros[k.de]; if (o.fuera) return; if (k.z === 0 || k.z === 1) return gano(g, k.z, p); if (k.ido) return fuera(g, p, k.de); if (!(k.q > o.vis)) return; o.vis = k.q; const es = k.de === p.jefe, lista = v => Array.isArray(v) ? v : [], de = n => g.tanks.find(t => t.n === n && t.o.due === k.de);
+    const o = p.otros[k.de]; if (o.fuera) return; if (k.z === 0 || k.z === 1) { if (creible(g, p, k)) gano(g, k.z, p); return; } if (k.ido) return fuera(g, p, k.de); const lista = v => Array.isArray(v) ? v : []; for (const c of lista(k.c).slice(0, 60)) if (Array.isArray(c) && c[0] === r.yo) p.pend = p.pend.filter(x => !(x.e[4] === c[1] && x.de === k.de)); if (!(k.q > o.vis)) return; o.vis = k.q; const es = k.de === p.jefe, de = n => g.tanks.find(t => t.n === n && t.o.due === k.de);
     if (es && Number.isFinite(k.T)) { const d = k.T - g.T; g.T += Math.abs(d) > 1 ? d : d * .15; }
     for (const a of lista(k.l).slice(0, 4)) {
       const u = Array.isArray(a) && de(a[0]); if (!u) continue; const [, x, z, y, t, v, h, c, m, s, w] = a; u.red = { x: num(x, -46, 46) * p.esp, z: num(z, -46, 46) * p.esp, y: num(y, -99, 99) + giro(p), t: num(t, -99, 99) + giro(p), v: num(v, -40, 40), en: g.now };
@@ -115,7 +128,7 @@ const RED = (() => {
       if (!Array.isArray(e)) continue; const u = de(e[1]);
       if (e[0] === 'd' && u && u.red && !u.dead) { u.cool = u.dance = 0; u.mega = !!e[6]; u.tyaw = u.red.t; u.shoot({ x: num(e[2], -99, 99) * p.esp, y: num(e[3], -20, 60), z: num(e[4], -99, 99) * p.esp }, !!e[5]); }
       if (e[0] === 'e' && u && !u.dead) { u.acd = 0; u.special(); }
-      if (e[0] === 'g') { const t = g.tanks.find(t => t.n === e[1] && !t.o.red), by = de(e[2]); if (t && by && by.team !== t.team) { r.aplica = true; t.damage(num(e[3], 1, 95, 1), by, 0, ''); r.aplica = false; } }
+      if (e[0] === 'g') { if (Number.isInteger(e[4])) { p.ok.push([k.de, e[4]]); if (o.ya.has(e[4])) continue; o.ya.add(e[4]); } const t = g.tanks.find(t => t.n === e[1] && !t.o.red), by = de(e[2]); if (t && by && by.team !== t.team) { r.aplica = true; const d = cupo(o, by.n, num(e[3], 1, 95, 1)); if (d >= 1) t.damage(d, by, 0, ''); r.aplica = false; } }
     }
     const R = RETOS[g.mis.k]; if (es && R.llega) R.llega(g, k, p);
   }

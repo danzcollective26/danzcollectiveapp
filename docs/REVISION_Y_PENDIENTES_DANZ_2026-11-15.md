@@ -2125,3 +2125,17 @@ Estado: en rama `claude/merendola-expertos`, **sin publicar**; falta que el prop
 - Pruebas: `tests/e2e/merendola.spec.ts` (los 12 se personalizan y guardan su cabeza; ninguna misión de la campaña se gana quieto). La ausencia en directo, solo con dos páginas y conexión simulada.
 - Sin probar: móvil real y dos móviles con la espera nueva. «Al ritmo del grifo» no se puede medir con la máquina, que no baila al compás.
 - Versiones distintas en una misma sala no reparten el resultado igual: recargar los dos móviles al publicar.
+
+### ME01 · Merendola Blindada: el resto de la revisión (28/12/2026)
+
+Estado: misma rama `claude/merendola-expertos` (PR #208), **sin publicar**. Petición del propietario: «Solucionemos todo lo que han dicho expertos».
+
+- **Mandos y sonido:** aprendizaje de mandos la primera vez, zurdos, vibración, ajuste del compás, flechas de quién te da, música y efectos por separado.
+- **Celebrar:** baile a compás, escena final, foto para compartir, final de la historia, ayuda tras varias derrotas y revancha en directo.
+- **Aspecto y carga:** luz propia en cada sitio, seis planos distintos, ruedas que giran, boca y ojos nuevos en el creador, miniaturas de piezas. `cabezas.js` y `trajes.js` ya no existen: cada cabeza y cada disfraz va en `gente/<id>.js` y `gente/<id>-traje.js`, se piden cuando hacen falta y llevan caché de un año (`vercel.json`). **Si se cambia uno, hay que subir el `?v=` de `pideCabeza` en `pandilla.js`.**
+- **Disfraces rehechos** por parecerse demasiado a personajes conocidos: Chispíxel (una pila), El Portón Verde, Capataz Bau y Son Rizos (rulos y batín).
+- **Motivos para volver:** vitrina con 11 adornos y pinturas (estrellas de episodios y sellos por día jugado, que no se pierden), reto de hoy con otra puntuación, premio en 3D con «Ponérmelo», código `MP1-` para pasar el progreso a otro móvil. Los disfraces no dan ventaja en el reto de hoy ni en directo.
+- **En directo:** los golpes van numerados y se repiten hasta que el otro móvil los confirma; tope de daño por tanque; el resultado se comprueba; elegir piloto dentro de la sala; ocultar nombre y echar. Los nombres de fuera pasan un filtro y sus frases salen de una lista cerrada. El latido de `directo.ts`, que comparten los demás juegos, pasa de 3 s/5 s a 1,5 s/2,5 s y se reconecta al volver la red.
+- **Datos:** fotos y voces pasan a IndexedDB (`merendola`, almacén `medios`), con traslado automático. `RETIRADOS` en `pandilla.js` quita nombre, cara y disfraz a quien pida salir.
+- **Falta y depende del propietario:** página de privacidad (hacen falta responsable y contacto), permiso por escrito de los 12 y, si se quiere el progreso en la cuenta, una tabla en Supabase.
+- **Sin probar:** móviles reales (fluidez, vibración, sonido) y directo real; solo conexión simulada.

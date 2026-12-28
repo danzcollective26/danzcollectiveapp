@@ -10,6 +10,17 @@ const line = new T3.ShaderMaterial({
   vertexShader: 'attribute vec3 on;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*on);p.xyz+=n*min(.035+.0028*-p.z,.16);gl_Position=projectionMatrix*p;}',
   fragmentShader: 'void main(){gl_FragColor=vec4(.17,.10,.18,1.);}'
 });
+// El escenario se deshace en puntos justo delante de la cámara, para que nada tape la pelea
+const TRAMA = 'if(q<5.5&&fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.0058))))>(q-1.5)*.25)discard;';
+const toonE = toon.clone(); toonE.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() {\nfloat q=length(vViewPosition);' + TRAMA); };
+const lineE = new T3.ShaderMaterial({ side: T3.BackSide, vertexShader: line.vertexShader.replace('void main(){', 'varying float q;void main(){').replace('vec3 n=', 'q=length(p.xyz);vec3 n='), fragmentShader: line.fragmentShader.replace('void main(){', 'varying float q;void main(){' + TRAMA) });
+// Cada tanque lleva su par de materiales: así giran sus ruedas (rd: centro de la rueda de cada vértice) y puede destellar al recibir
+const RUEDAN = 'attribute vec3 rd;uniform float giro;vec3 rueda(vec3 v,vec2 c){if(rd.z<.5)return v;float s=sin(giro),k=cos(giro);vec2 u=v.yz-c;return vec3(v.x,c.x+u.x*k-u.y*s,c.y+u.x*s+u.y*k);}\n';
+function pinturas() {
+  const giro = { value: 0 }, M = new T3.MeshToonMaterial({ vertexColors: true, gradientMap: grad }), L = new T3.ShaderMaterial({ side: T3.BackSide, uniforms: { giro }, vertexShader: RUEDAN + line.vertexShader.replace('vec4(position,1.)', 'vec4(rueda(position,rd.xy),1.)').replace('normalMatrix*on', 'normalMatrix*rueda(on,vec2(0.))'), fragmentShader: line.fragmentShader });
+  M.onBeforeCompile = s => { s.uniforms.giro = giro; s.vertexShader = RUEDAN + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=rueda(objectNormal,vec2(0.));').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=rueda(transformed,rd.xy);'); };
+  return { M, L, giro };
+}
 
 // Caja redondeada
 function rbox(w, h, d, r = .2, s = 4) {
@@ -38,23 +49,27 @@ function prism(pts, depth, bevel = .12) {
 const calma = c => { const k = new T3.Color(c), h = k.getHSL({}); return h.s < .02 ? k.multiplyScalar(.95) : k.setHSL(h.h, h.s * .6, h.l * .84 + .1); };
 // Junta muchas piezas en una sola malla (una llamada de dibujo más su contorno)
 class Build {
-  constructor(soft) { this.soft = soft; this.p = []; this.n = []; this.c = []; this.o = []; }
+  constructor(soft) { this.soft = soft; this.p = []; this.n = []; this.c = []; this.o = []; this.r = []; this.eje = null; }
   add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
     g = g.index ? g.toNonIndexed() : g.clone();
     g.applyMatrix4(new T3.Matrix4().compose(new T3.Vector3(x, y, z), new T3.Quaternion().setFromEuler(new T3.Euler(rx, ry, rz)), new T3.Vector3(sx, sy, sz)));
     const p = g.attributes.position.array, n = g.attributes.normal.array, col = this.soft ? calma(color) : new T3.Color(color), m = new Map(), k = i => Math.round(p[i] * 200) + ',' + Math.round(p[i + 1] * 200) + ',' + Math.round(p[i + 2] * 200);
     for (let i = 0; i < p.length; i += 3) { const q = k(i), a = m.get(q) || [0, 0, 0]; a[0] += n[i]; a[1] += n[i + 1]; a[2] += n[i + 2]; m.set(q, a); }
-    for (let i = 0; i < p.length; i += 3) { const a = m.get(k(i)), l = Math.hypot(...a) || 1; this.p.push(p[i], p[i + 1], p[i + 2]); this.n.push(n[i], n[i + 1], n[i + 2]); this.c.push(col.r, col.g, col.b); this.o.push(a[0] / l, a[1] / l, a[2] / l); }
+    if (this.eje) this.rueda = true; const [ey, ez] = this.eje || [0, 0]; for (let i = 0; i < p.length; i += 3) { const a = m.get(k(i)), l = Math.hypot(...a) || 1; this.p.push(p[i], p[i + 1], p[i + 2]); this.n.push(n[i], n[i + 1], n[i + 2]); this.c.push(col.r, col.g, col.b); this.o.push(a[0] / l, a[1] / l, a[2] / l); this.r.push(ey, ez, this.eje ? 1 : 0); }
     return this;
   }
   geo() {
     const g = new T3.BufferGeometry(), f = (k, a) => g.setAttribute(k, new T3.Float32BufferAttribute(a, 3));
-    f('position', this.p); f('normal', this.n); f('color', this.c); f('on', this.o); g.computeBoundingSphere(); return g;
+    f('position', this.p); f('normal', this.n); f('color', this.c); f('on', this.o); if (this.rueda) f('rd', this.r); g.computeBoundingSphere(); return g;
+  }
+  // Lo mismo partido en cuatro, para no dibujar lo que queda a la espalda
+  cuartos() {
+    const q = [0, 1, 2, 3].map(() => new Build()); for (let i = 0; i < this.p.length; i += 9) { const d = q[(this.p[i] > 0 ? 1 : 0) + (this.p[i + 2] > 0 ? 2 : 0)]; for (const k of 'pnco') for (let h = 0; h < 9; h++) d[k].push(this[k][i + h]); } return q.filter(d => d.p.length).map(d => d.geo());
   }
 }
 function solid(geo, o = {}) {
-  const m = new T3.Mesh(geo, o.flat ? flat : toon); m.castShadow = o.cast !== false && !o.flat; m.receiveShadow = !!o.recv;
-  if (!o.flat && o.line !== false) m.add(new T3.Mesh(geo, line));
+  const m = new T3.Mesh(geo, o.mat || (o.flat || o.plano ? flat : o.esc ? toonE : toon)); m.castShadow = o.cast !== false && !o.flat; m.receiveShadow = !!o.recv;
+  if (!o.flat && o.line !== false) m.add(new T3.Mesh(geo, o.lin || (o.esc ? lineE : line)));
   return m;
 }
 
@@ -62,23 +77,23 @@ function solid(geo, o = {}) {
 const TEAM = ['#1f8fe0', '#f0433a'], TEAMD = ['#145f9b', '#a82620'];
 const HULL = {
   pura(b, t, m) {
-    b.add(rbox(2, .6, 3.4, .25), '#8d97a8', 0, .85, 0).add(cyl(1.36, 1.05), m, 0, 1.6, 0).add(cyl(1.4, .24), TEAM[t], 0, 1.5, 0).add(tor(1.36, .09), '#f8fbff', 0, 2.1, 0, Math.PI / 2);
+    b.add(rbox(2, .6, 3.4, .25), '#8d97a8', 0, .85, 0).add(cyl(1.36, 1.05), m, 0, 1.6, 0).add(cyl(1.4, .4), TEAM[t], 0, 1.42, 0).add(tor(1.36, .09), '#f8fbff', 0, 2.1, 0, Math.PI / 2);
     for (const s of [-1, 1]) b.add(rbox(.5, .22, .7, .1), '#3a2a35', s * 1.52, 1.95, 0);
     b.add(cyl(.09, .9, .09, 8), '#8d97a8', .75, 1.6, -1.6).add(sph(.2, 10, 8), '#fff', .75, 2.1, -1.6);
   },
   kiko(b, t, m) {
-    b.add(rbox(1.9, 1.35, 3, .45), m, 0, 1.25, 0).add(rbox(1.95, .24, 3.05, .12), TEAM[t], 0, 1.05, 0).add(rbox(1.2, .1, .28, .04), '#5a2438', 0, 1.93, -.75).add(rbox(1.2, .1, .28, .04), '#5a2438', 0, 1.93, -1.15);
+    b.add(rbox(1.9, 1.35, 3, .45), m, 0, 1.25, 0).add(rbox(1.96, .4, 3.06, .14), TEAM[t], 0, 1.02, 0).add(rbox(1.2, .1, .28, .04), '#5a2438', 0, 1.93, -.75).add(rbox(1.2, .1, .28, .04), '#5a2438', 0, 1.93, -1.15);
     for (const z of [-.75, -1.15]) b.add(rbox(1.05, .9, .2, .12), '#b9692c', 0, 2.1, z).add(rbox(.82, .66, .24, .1), '#ffd58c', 0, 2.1, z);
     b.add(rbox(.14, .2, .4, .06), '#fff', 1, 1.45, .4).add(cyl(.2, .1, .2, 12), '#fff', -.45, 1.25, 1.52, Math.PI / 2).add(cyl(.2, .1, .2, 12), '#ffe27a', .45, 1.25, 1.52, Math.PI / 2);
   },
   blanca(b, t, m) {
-    b.add(rbox(2.4, 1.6, 3.6, .16), m, 0, 1.45, -.3).add(rbox(2.44, .5, 3.64, .12), TEAM[t], 0, 1.15, -.3)
+    b.add(rbox(2.4, 1.6, 3.6, .16), m, 0, 1.45, -.3).add(rbox(2.44, .66, 3.64, .12), TEAM[t], 0, 1.1, -.3)
       .add(prism([[-.8, 0], [.8, 0], [0, 1.1]], 2.1, .06), '#eaf4ff', 0, 1.45, 1.5, Math.PI / 2, Math.PI / 2, 0).add(rbox(2.2, .75, .16, .06), '#ffffff', 0, 1.45, 2.55, Math.PI / 2);
     for (const s of [-1, 1]) b.add(sph(.45, 10, 8), '#2f2633', s * 1.12, 1.85, -.8, 0, 0, 0, .35, .75, 1.2).add(sph(.3, 10, 8), '#2f2633', s * 1.13, 1.9, .7, 0, 0, 0, .35, .8, 1);
     b.add(cyl(.5, .3, .5, 14), '#f0433a', 0, 2.3, -1.6);
   },
   gambin(b, t, m) {
-    b.add(rbox(2.3, .95, 3.8, .45), m, 0, 1.15, 0).add(rbox(2.36, .3, 3.86, .15), TEAM[t], 0, 1.1, 0).add(rbox(2.1, .12, 3.5, .06), '#c9d2dc', 0, 1.64, 0)
+    b.add(rbox(2.3, .95, 3.8, .45), m, 0, 1.15, 0).add(rbox(2.36, .46, 3.86, .18), TEAM[t], 0, 1.05, 0).add(rbox(2.1, .12, 3.5, .06), '#c9d2dc', 0, 1.64, 0)
       .add(cyl(.42, 2), '#c9d2dc', 0, 1.98, -1.65, 0, 0, Math.PI / 2).add(tor(.24, .07, 5, 14), '#7d8796', 1.02, 1.98, -1.65, 0, Math.PI / 2, 0);
     for (const s of [-1, 1]) b.add(sph(.34, 10, 8), '#8fb6d8', s * .62, 1.72, -.85, 0, 0, 0, .7, .4, 2.1).add(sph(.07, 6, 6), INK, s * .62, 1.83, -.3);
   }

@@ -11,7 +11,7 @@ import { liveTurns, type AskTurn } from './turno.ts'
  * message there means that somebody could not get in, and then the whole room moves.
  */
 const SERVER: string = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_DIRECTO_URL ?? 'wss://danz-salas.danzcollective.workers.dev'
-const FULL = 4001, TRY_MS = 3000, TRIES = 2, PING_MS = 3000, DEAD_MS = 5000, MOVE = 'pasa'
+const FULL = 4001, TRY_MS = 3000, TRIES = 2, PING_MS = 1500, DEAD_MS = 2500, MOVE = 'pasa'
 type Side = 'cloudflare' | 'supabase'
 type Client = Pick<SupabaseClient, 'channel' | 'removeChannel' | 'rpc'>
 type Socket = Pick<WebSocket, 'send' | 'close' | 'readyState' | 'onopen' | 'onmessage' | 'onclose'>
@@ -65,10 +65,13 @@ export function directo(client: Client, server = SERVER, socket: (url: string) =
       // A connection can die without a word: a beat with no answer means that it is gone.
       if (answered) { answered = false; asked = Date.now(); ws.send('p') } else if (Date.now() - asked > DEAD_MS) { answered = true; drop(); onReady(false); again() }
     }, PING_MS)
+    // The phone is back online: do not wait for the next try.
+    const online = () => { if (closed || side === 'supabase' || ws) return; clearTimeout(retry); fails = 0; drop(); connect() }
+    globalThis.addEventListener?.('online', online)
     connect(); if (!parent) spare = listen()
     return {
       manda: m => { if (closed) return; if (side === 'supabase') spare?.manda(m); else if (ws?.readyState === 1 && limit === undefined) ws.send(JSON.stringify(m)) },
-      cierra: () => { if (closed) return; closed = true; clearTimeout(retry); clearInterval(ping); drop(); spare?.cierra(); if (!parent) sides.delete(name) },
+      cierra: () => { if (closed) return; closed = true; globalThis.removeEventListener?.('online', online); clearTimeout(retry); clearInterval(ping); drop(); spare?.cierra(); if (!parent) sides.delete(name) },
     }
   }
   /** On Cloudflare there is nothing to wait for. */
