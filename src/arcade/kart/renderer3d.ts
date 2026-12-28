@@ -67,6 +67,46 @@ function placeFans(track:Track){
   for(let n=0;n<8;n++)spots.push({x:-350+n*100,y:-5+n%3*6,z:413+n%3*14,face:Math.PI})
   return spots
 }
+/** v13 CURVAS (expert review, circuits): red and white kerbs on the inside of every sharp bend and
+ * 100/50 braking boards on the outside before it, so a new player reads a corner before reaching it. Decorative only. */
+export function cornerApexes(track:Track){
+  const step=.004,bendAt=(t:number)=>{const a=trackPoint(track,t-.012),b=trackPoint(track,t+.012);return Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle))}
+  const apexes:{at:number;side:number}[]=[]
+  for(let t=0;t<1;t+=step){
+    const here=bendAt(t);if(Math.abs(here)<.42)continue
+    if(Math.abs(here)<Math.abs(bendAt(t-step))||Math.abs(here)<Math.abs(bendAt(t+step)))continue
+    if(apexes.some(a=>Math.abs(((a.at-t+1.5)%1)-.5)*track.length<160))continue
+    apexes.push({at:t,side:Math.sign(here)})
+  }
+  return apexes
+}
+function addCornerMarks(scene:THREE.Scene,track:Track,open:(side:number,at:number,x:number,y:number)=>boolean){
+  const apexes=cornerApexes(track);if(!apexes.length)return
+  const kerb=new THREE.PlaneGeometry(9,6),slots=apexes.length*14
+  const red=new THREE.InstancedMesh(kerb,new THREE.MeshStandardMaterial({color:'#e8323c',roughness:.7}),slots),white=new THREE.InstancedMesh(kerb,new THREE.MeshStandardMaterial({color:'#f2f2f2',roughness:.7}),slots)
+  const o=new THREE.Object3D();let nRed=0,nWhite=0
+  const pole=new THREE.MeshStandardMaterial({color:'#2b3a40',roughness:.6,metalness:.4})
+  const boards=[100,50].map(n=>new THREE.MeshBasicMaterial({map:canvasTexture(64,64,c=>{c.fillStyle='#f2f2f2';c.fillRect(0,0,64,64);c.fillStyle='#14181b';c.fillRect(3,3,58,58);c.fillStyle='#f2f2f2';c.font='900 30px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(String(n),32,34)})}))
+  for(const {at,side} of apexes){
+    // Kerb along the inside edge (a left turn has its inside on the left of the racing line).
+    for(let i=-6;i<=7;i++){
+      const t=at+i*9/track.length,p=trackPoint(track,t),edge=ROAD_WIDTH/2-3,nx=-Math.sin(p.angle)*side,ny=Math.cos(p.angle)*side,x=p.x+nx*edge,y=p.y+ny*edge
+      if(open(side,((t%1)+1)%1,x,y))continue
+      o.position.set(x-500,5.32+heightAt(track,((t%1)+1)%1),y-360);o.rotation.set(-Math.PI/2,0,-p.angle);o.updateMatrix()
+      if(i%2===0)red.setMatrixAt(nRed++,o.matrix);else white.setMatrixAt(nWhite++,o.matrix)
+    }
+    // Braking boards on the outside, 100 and 50 units of road before the bend starts.
+    boards.forEach((material,i)=>{
+      const t=((at-(i?110:170)/track.length)%1+1)%1,p=trackPoint(track,t),off=ROAD_WIDTH/2+20,x=p.x-Math.sin(p.angle)*-side*off,y=p.y+Math.cos(p.angle)*-side*off
+      if(!clearOfRoad(track,x,y,8))return
+      const g=new THREE.Group();g.position.set(x-500,heightAt(track,t),y-360);g.rotation.y=-p.angle-Math.PI/2
+      const face=mesh(new THREE.PlaneGeometry(12,12),material,0,17,1.1);face.castShadow=false
+      g.add(box(1.6,12,1.6,pole,0,6,0,.4),box(13,13,1.8,pole,0,17,0,.4),face);scene.add(g)
+    })
+  }
+  red.count=nRed;white.count=nWhite
+  for(const m of [red,white]){m.castShadow=false;m.receiveShadow=true;m.instanceMatrix.needsUpdate=true;scene.add(m)}
+}
 /** v11 RAÍL DE NEÓN: a lit strip at the foot of both barriers with its glow on the floor, like the frame of LA FUGA's board. */
 function addNeonRail(scene:THREE.Scene,track:Track,color:string,night:boolean,open:(side:number,at:number,x:number,y:number)=>boolean){
   const strip:number[]=[],stripIndex:number[]=[],pool:number[]=[],poolColor:number[]=[],poolIndex:number[]=[],steps=Math.ceil(track.length/9)
@@ -494,6 +534,7 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const transform=new THREE.Object3D();let count=0
   const gapInFence=(side:number,at:number)=>side===-1&&at>PIT_ENTRY-.01&&at<PIT_EXIT+.01,mouth=(x:number,y:number)=>Boolean(track.shortcut?.points.some(q=>Math.hypot(q.x-x,q.y-y)<track.shortcut!.width/2+16))
   addNeonRail(scene,track,venue.curb,club,(side,at,x,y)=>gapInFence(side,at)||mouth(x,y))
+  addCornerMarks(scene,track,(side,at,x,y)=>gapInFence(side,at)||mouth(x,y))
   for(const side of [-1,1])for(let distance=0;distance<track.length-32;distance+=32){
     if(gapInFence(side,distance/track.length))continue
     const p=trackPoint(track,distance/track.length),offset=side*(ROAD_WIDTH/2+13),bx=p.x-Math.sin(p.angle)*offset,by=p.y+Math.cos(p.angle)*offset,lift=heightAt(track,distance/track.length)
