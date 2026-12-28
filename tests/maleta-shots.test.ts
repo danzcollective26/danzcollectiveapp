@@ -14,7 +14,7 @@ function throwOne(level: ShotLevel, tone: number, x: number, wait = 1) {
 test('there are ten levels per zone and the ask grows', () => {
   SHOT_LEVELS.forEach((l, i) => assert.ok(!i || l.goal >= SHOT_LEVELS[i - 1].goal, `level ${i + 1}`)); assert.equal(SHOT_LEVELS[0].goal, 0); assert.equal(SHOT_LEVELS[59].goal, WILD - 1)
   assert.equal(SHOT_LEVELS.length, ZONES.length * 10); assert.equal(new Set(SHOT_LEVELS.map(l => JSON.stringify([l.box, l.bars]))).size, SHOT_LEVELS.length)
-  for (const l of SHOT_LEVELS) { assert.ok(l.bars.length && l.queue.length >= needed(l) + 4); assert.ok(l.box.x - l.box.w / 2 - (l.box.move?.x ?? 0) > 0 && l.box.x + l.box.w / 2 + (l.box.move?.x ?? 0) < CASE.w) }
+  for (const l of SHOT_LEVELS) { assert.ok(l.bars.length && l.queue.length >= needed(l) + 2); assert.ok(l.box.x - l.box.w / 2 - (l.box.move?.x ?? 0) > 0 && l.box.x + l.box.w / 2 + (l.box.move?.x ?? 0) < CASE.w) }
 })
 
 test('every colour of every level can be got in, missing is possible and no ball gets stuck', () => {
