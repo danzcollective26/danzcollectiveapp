@@ -230,7 +230,7 @@
     E.bola.visible = true; E.cancha(can, a, b); poner(a, b); muj.forEach(m => { m.raiz.scale.multiplyScalar(1.2); m.base = m.raiz.scale.x; }); E.corte = true; freno = 0; gT = ''; gQ = 0; gFin = 0; E.hist = [];
     const R = c.red, op = { meta: c.meta, t: c.t, regla: c.regla, vida2: c.vida2 && !(o && o.segunda), dos: !!R, ...(c.flow ? { flow: [...c.flow] } : {}), ...o };
     M = R && !R.jefe ? new PartidoEspejo(a, b, aviso, op) : new Partido(a, b, c.niv, R ? (e, ...x) => { R.suceso(e, x); aviso(e, ...x); } : aviso, R && !o ? { ...op, saca: Math.random() < .5 ? 1 : 0 } : op);
-    if (R) { M.red = R; if (o) Object.assign(M, { dura: o.dura, seg: o.seg, pod: [...o.pod], mitad: 75 }); R.arranca(M); } if (o && o.segunda) M.meta = 3; cinta = []; rep = null; $('repe').hidden = true; $('mA').textContent = a.corto; $('mB').textContent = b.corto; for (const [i, q] of [['mA', a], ['mB', b]]) { $(i).style.background = q.color; $(i).style.color = claro(q.color) ? '#17122b' : '#fff'; }
+    if (R) { M.red = R; if (o) Object.assign(M, { dura: o.dura, seg: o.seg, pod: [...o.pod], mitad: 75 }); R.arranca(M); } if (o && o.segunda) M.meta = 3; cinta = []; rep = null; goles = []; resumen = -1; rotulo(); $('repe').hidden = true; $('mA').textContent = a.corto; $('mB').textContent = b.corto; for (const [i, q] of [['mA', a], ['mB', b]]) { $(i).style.background = q.color; $(i).style.color = claro(q.color) ? '#17122b' : '#fff'; }
     $('marca').classList.toggle('estilo', c.regla === 'estilo'); $('regla').textContent = { doble: 'Voleas y supertiros valen doble', estilo: 'Primero en llegar a 3.000 de estilo', oro: 'El primer gol gana' }[c.regla] || '';
     botonesModo = null; anuncio(o ? 'Seguimos' : c.m === 'copa' ? RONDAS[c.k] : c.m === 'historia' ? CAPS[PARTIDAS[c.k].cap].n : c.m === 'reto' ? 'Reto diario' : c.m === 'directo' ? 'En directo' : c.m === 'liga' ? 'Liga' : 'A jugar', o ? '' : can.nombre, 1.4); consejo(c.r && !o ? c.r.o.t : o || c.regla || !S.guia ? '' : 'Regatea cuando tengas un rival cerca', 4);
   }
@@ -300,6 +300,7 @@
         guardarG();
       } else { const pr = [10, 20, 35][S.dif] || 10; if (gana) { G.chapas += pr; guardarG(); } txt = gana ? `La próxima merienda la paga ${riv}. Ganas ${pr} chapas.` : `La cancha es para ${riv}.`; bs.push(['Revancha', () => jugar(contexto('pachanga'))], ['Volver al menú', menu]); }
       const cierre = () => caja(`<h2>${tit}</h2><div class="res">${pt[0]} - ${pt[1]}</div><p>${txt}</p>${extra}${crs.length ? cromosHTML(crs) : ''}<table ${extra ? 'hidden' : ''}>${m.regla === 'estilo' ? f('Goles', g) : f('Puntos de estilo', m.pts)}${f('Tiros', st.tiros)}${f('Regates', st.roturas)}${f('Caños y sombreros', st.canos)}${f('Robos', st.robos)}</table>`, bs);
+      if (goles.length) { trasGoles = cierre; bs.unshift([goles.length > 1 ? 'Ver los goles' : 'Ver el gol', () => verGol(0)]); }
       if (ficha) { const F = ficha; fichar(F, c.b.nombre, cierre); } else cierre();
     }, 2600);
   }
@@ -308,6 +309,7 @@
     caja(`<h2>¡Victoria!</h2><p>Ficha gratis a un jugador de ${esc(de)}. Irá a tu banquillo.</p><div class="fichas">${l.map((j, i) => `<button data-b="${i + 1}"><b>${esc(j.n)}</b><small>${TIPOS[j.t].n}<br>${HABS[j.h].n}<br>Vel. ${j.v}, tiro ${j.s}, reg. ${j.r}</small></button>`).join('')}</div>`, [['No fichar a nadie', sigue], ...l.map(j => ['', () => { G.banco.push({ ...j }); guardarG(); sigue(); }])], true);
   }
   function pausar() {
+    if (resumen >= 0) return cierraGoles();
     if (modo !== 'juego' || pausa || M.fase === 'fin') return;
     if (M.red) { soltarTodo(); return caja('<h2>En directo</h2><p>El partido sigue mientras lees esto.</p>', [['Seguir', () => { $('capa').hidden = true; }], ['Salir y seguir otro día', () => { LG.corta(); menu('liga'); LG.carga(true); }]]); }
     pausa = true; soltarTodo(); caja('<h2>Pausa</h2>', [['Seguir', () => { pausa = false; $('capa').hidden = true; }], ['Cómo se juega', () => ayuda(() => { pausa = false; $('capa').hidden = true; }, 'Seguir')], [S.mudo ? 'Activar sonido' : 'Quitar sonido', () => { S.mudo = !S.mudo; Sonido.mudo(S.mudo); guardar(); pausa = false; pausar(); }], [S.repe === false ? 'Repeticiones: no' : 'Repeticiones: sí', () => { S.repe = S.repe === false; guardar(); pausa = false; pausar(); }], [ctx.m === 'copa' ? 'Salir (sigue la copa)' : ctx.m === 'liga' ? 'Dejarlo a medias' : 'Salir', () => { menu(ctx.m); if (ctx.m === 'liga') LG.carga(true); }]]); }
@@ -330,7 +332,7 @@
   const TE = { ArrowLeft: 'i', KeyA: 'i', ArrowRight: 'd', KeyD: 'd', ArrowUp: 'a', KeyW: 'a', ArrowDown: 'b', KeyS: 'b' }, TB = { KeyJ: 'bP', KeyK: 'bT', KeyL: 'bR', KeyI: 'bH', Space: 'bT' };
   addEventListener('keydown', e => { if (e.repeat || modo !== 'juego' || e.ctrlKey || e.metaKey) return; if (e.code === 'Escape' || e.code === 'KeyP') return pausar(); if (pausa) return; if (TE[e.code]) { tec[TE[e.code]] = 1; e.preventDefault(); } if (TB[e.code]) { e.preventDefault(); baja(TB[e.code]); } });
   addEventListener('keyup', e => { if (TE[e.code]) tec[TE[e.code]] = 0; if (TB[e.code]) sube(TB[e.code]); });
-  $('hud').addEventListener('pointerdown', e => { if (M && !M.red && !pausa && M.fase === 'gol' && (rep || M.tf < 1.8) && !e.target.closest('button')) { repeOk = false; finRepe(); M.tf = 0; } }); // tocar salta la celebración
+  $('hud').addEventListener('pointerdown', e => { if (resumen >= 0) return otroGol(); if (M && !M.red && !pausa && M.fase === 'gol' && (rep || M.tf < 1.8) && !e.target.closest('button')) { repeOk = false; finRepe(); M.tf = 0; } }); // tocar salta la celebración
   function soltarTodo() { for (const k in tec) tec[k] = 0; finPal(); for (const i in pulsa) $(i).classList.remove('ap'); if (M) M.carga = -1; }
   let gx = null; $('cv').addEventListener('pointerdown', e => { gx = e.clientX; }); addEventListener('pointermove', e => { if (gx !== null && modo === 'ficha') { Editor.giro += (e.clientX - gx) * .012; gx = e.clientX; } }); addEventListener('pointerup', () => { gx = null; });
   addEventListener('blur', soltarTodo); addEventListener('contextmenu', e => e.preventDefault());
@@ -344,7 +346,17 @@
   }
   // ---------- repetición: se guardan los últimos dos segundos y pico y se ven a media velocidad ----------
   let cinta = [], rep = null, repeOk = false, tGolpe = 0;
+  // En directo no se para el partido: la jugada de cada gol se guarda y se ven todas al acabar. No sale del móvil.
+  let goles = [], resumen = -1, trasGoles = null;
+  const rotulo = (t = 'Repetición', d = 'Toca para seguir') => { const r = $('repe'); r.firstElementChild.textContent = t; r.lastElementChild.textContent = d; };
+  function verGol(i) {
+    const g = goles[i]; $('capa').hidden = true; resumen = i; cinta = g.cinta; tGolpe = g.golpe; rep = { t: Math.max(cinta[0].t, tGolpe - .9), i: 0, lado: g.lado };
+    rotulo(`${g.quien}, ${g.van[0]} - ${g.van[1]}`, `Gol ${i + 1} de ${goles.length}. Toca para ${i + 1 < goles.length ? 'pasar al siguiente' : 'terminar'}`); $('repe').hidden = false;
+  }
+  const otroGol = () => resumen + 1 < goles.length ? verGol(resumen + 1) : cierraGoles();
+  function cierraGoles() { resumen = -1; finRepe(); rotulo(); trasGoles(); }
   function graba() {
+    if (M.red && M.fase === 'gol' && M.tf <= 2.55 && !cinta.ya && cinta.length > 12) { cinta.ya = true; goles.push({ cinta, golpe: tGolpe, lado: M.b.z > 0 ? -1 : 1, van: [...M.goles], quien: M.autor ? M.autor.d.nombre : 'Gol' }); }
     if (M.fase === 'saque') { cinta = []; return; } if (M.fase !== 'juego' && !(M.fase === 'gol' && M.tf > 2.55)) return; const b = M.b;
     cinta.push({ t: M.reloj, f: E.fuego, b: { x: b.x, y: b.y, z: b.z, vx: b.vx, vz: b.vz }, p: M.js.map(p => ({ x: p.x, z: p.z, ang: p.ang, st: p.st, k: p.k, v: Math.hypot(p.vx, p.vz), fase: p.fase, lado: p.st === 'estirada' ? p.lado * Math.sign(Math.sin(p.ang) || 1) : p.lado, m: p.por && b.due === p })) }); while (cinta[0].t < M.reloj - 2.3) cinta.shift();
   }
@@ -354,7 +366,7 @@
     while (rep.i < cinta.length - 2 && cinta[rep.i + 1].t < rep.t) rep.i++; const A = cinta[rep.i], B = cinta[rep.i + 1], q = Math.max(0, Math.min(1, (rep.t - A.t) / (B.t - A.t || 1))), mz = (a, b) => a + (b - a) * q;
     M.js.forEach((_, i) => { const a = A.p[i], b = B.p[i], m = muj[i], x = mz(a.x, b.x), z = mz(a.z, b.z); m.raiz.position.set(x, 0, z); m.raiz.rotation.y = a.ang; m.raiz.visible = Math.hypot(E.pos.x - x, E.pos.z - z) > 1.9; posar(m, a.st, a.st && a.st === b.st ? mz(a.k, b.k) : a.k, a.v, a.st ? a.fase : mz(a.fase, b.fase), dt * .5, { reloj, i, firma: M.js[i].firma, por: i % 4 === 0, lado: a.lado, carga: 0, balonMano: a.m }); });
     E.fuego = A.f; const b = { ...A.b, x: mz(A.b.x, B.b.x), y: mz(A.b.y, B.b.y), z: mz(A.b.z, B.b.z) }; E.anillo.visible = E.anilloR.visible = E.flecha.visible = E.punta.visible = false; E.discos.forEach(d => { d.visible = false; }); E.efectos(dt * .5, reloj, b, .6);
-    const f = { x: b.x, z: b.z, lado: rep.lado }; if (rep.t >= cinta[cinta.length - 1].t) { finRepe(); M.tf = 0; } return f;
+    const f = { x: b.x, z: b.z, lado: rep.lado }; if (rep.t >= cinta[cinta.length - 1].t) { if (resumen >= 0) otroGol(); else { finRepe(); M.tf = 0; } } return f;
   }
   let pop = 0;
   function cuadro(dt) {
@@ -366,7 +378,7 @@
       E.anillo.visible = E.anilloR.visible = E.flecha.visible = E.punta.visible = false; E.discos.forEach(d => { d.visible = false; }); if (!fi || !Editor.firma()) { E.bola.visible = modo === 'menu'; E.bola.position.set(3.5, .25, E.vert ? .4 : .5); } E.hist = []; E.efectos(dt, reloj, null, animo);
     } else {
       if (!pausa && !rep && !M.red && M.fase === 'gol' && M.tf < .9 && repeOk && S.repe !== false && cinta.length > 12) { repeOk = false; rep = { t: Math.max(cinta[0].t, tGolpe - .9), i: 0, lado: M.b.z > 0 ? -1 : 1 }; $('repe').hidden = false; }
-      if (rep) fRepe = pausa ? fRepe : repite(dt);
+      if (rep) { fRepe = pausa ? fRepe : repite(dt); if (M.red) M.red.tic(dt); }
       else if (!pausa) {
         mandar(); if (M.red) { lento = 1; tLento = freno = 0; } if (tLento > 0) { tLento -= dt; if (tLento <= 0) lento = 1; } freno > 0 ? freno -= dt : acu += Math.min(dt, .1) * lento; guia(dt); while (acu >= 1 / 60) { if (!(M.red && M.red.jefe && M.red.espera)) M.paso(1 / 60); acu -= 1 / 60; } if (M.red) M.red.tic(dt); graba(); animo += ((Math.abs(M.b.x) > 9 ? .45 : .2) - animo) * dt * .6;
         const d2 = dt * lento, b = M.b;

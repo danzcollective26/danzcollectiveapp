@@ -92,8 +92,9 @@ class Directo {
   tic(dt) {
     const M = this.M; if (!M) return; const corta = performance.now() - this.oido > 2500 && M.fase !== 'fin'; if (corta !== this.espera) { this.espera = corta; this.cambia(); }
     this.acum += dt; if (M.fase !== 'fin' && (this.gua = (this.gua || 0) + dt) > 1) { this.gua = 0; this.est = this.estado(); this.guarda(this.est); }
-    if (this.jefe) { if (this.acum < .1) return; this.acum = 0; if (M.fase === 'fin') { this.suelta(); if ((this.acaba += .1) > 25) return; } this.manda({ t: 's', k: this.serie, n: ++this.n, ...fotoDe(M), e: this.suc.filter(s => s[1] > (M.reloj || 0) - .7) }); }
-    else { const { x, z } = M.in, mu = Math.hypot(x - (this.ux || 0), z - (this.uz || 0)) > .08; if (!(M.prisa || this.acum > .25 || mu && this.acum > .09)) return; this.acum = 0; M.prisa = false; this.ux = x; this.uz = z; this.manda({ t: 'i', s: this.serie, n: ++this.n, x: c2(-x), z: c2(-z), b: M.pulsadas }); }
+    // Acabado el partido ya no gasta: el jefe repite el final de vez en cuando, por si el otro móvil no lo oyó.
+    if (this.jefe) { if (this.acum < (this.acaba > .5 ? 1 : .1)) return; if (M.fase === 'fin') { this.suelta(); if ((this.acaba += this.acum) > 25) return; } this.acum = 0; this.manda({ t: 's', k: this.serie, n: ++this.n, ...fotoDe(M), e: this.suc.filter(s => s[1] > (M.reloj || 0) - .7) }); }
+    else if (M.fase !== 'fin') { const { x, z } = M.in, mu = Math.hypot(x - (this.ux || 0), z - (this.uz || 0)) > .08; if (!(M.prisa || this.acum > .25 || mu && this.acum > .09)) return; this.acum = 0; M.prisa = false; this.ux = x; this.uz = z; this.manda({ t: 'i', s: this.serie, n: ++this.n, x: c2(-x), z: c2(-z), b: M.pulsadas }); }
   }
   // Marcador y tiempo, siempre vistos desde el equipo A, para seguir si se corta.
   estado() { const M = this.M, g = l => this.jefe ? [...l] : girado(l); return { goles: g(M.goles), tantos: g(M.tantos), flow: g(M.flow), pts: g(M.pts), pod: g(M.pod), t: M.t, dura: M.dura, oro: !!M.oro, seg: !!M.seg }; }
