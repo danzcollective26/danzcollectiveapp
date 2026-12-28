@@ -46,7 +46,7 @@ test('game selection opens Groove directly in full viewport, ready to play', asy
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'ready')
   await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()
   await page.waitForTimeout(3200)
-  await selectReel(page,'Modo de Groove Ninja','SCRATCH SESSION')
+  await selectReel(page,'Modo de Groove Ninja','SCRATCH')
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-mode', 'scratch')
   await expect(page.locator('.gn-panel')).toHaveClass(/gn-immersive/)
   await page.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ', exact: true }).click()
@@ -154,7 +154,7 @@ async function swipe(page: Page, dir: keyof typeof SWIPE) {
 }
 test('scratch is a dance pad: early swipes wait, and swiping each arrow on its pulse completes the phrase', async ({ page }) => {
   await openGroove(page)
-  await selectReel(page,'Modo de Groove Ninja','SCRATCH SESSION')
+  await selectReel(page,'Modo de Groove Ninja','SCRATCH')
   await start(page)
   for (const dir of ['left', 'right', 'up'] as const) await swipe(page, dir)
   await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '0')
@@ -171,7 +171,7 @@ test('scratch is a dance pad: early swipes wait, and swiping each arrow on its p
 })
 test('a wrong arrow does not advance, and a missed warm-up arrow costs no life', async ({ page }) => {
   await openGroove(page)
-  await selectReel(page,'Modo de Groove Ninja','SCRATCH SESSION')
+  await selectReel(page,'Modo de Groove Ninja','SCRATCH')
   await start(page); await keyboardPhrase(page); await page.clock.runFor(700)
   await expect(page.locator('.gn-scratch')).toHaveAttribute('data-pattern', '1')
   const dir = await page.locator('.gn-scratch').getAttribute('data-dir') as keyof typeof SWIPE
@@ -287,7 +287,7 @@ test('changing modes starts the selected challenge and keeps each local record s
   await page.locator('.arcade-choice').filter({hasText:'GROOVE NINJA'}).click()
   await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()
   await page.clock.runFor(3000)
-  await selectReel(page,'Modo de Groove Ninja','SCRATCH SESSION')
+  await selectReel(page,'Modo de Groove Ninja','SCRATCH')
   await expect(page.locator('.gn-bottom')).toContainText('RÉCORD LOCAL 0')
   await start(page)
   await expect(page.locator('.gn-vinyl')).toHaveCount(0)
@@ -297,7 +297,7 @@ test('changing modes starts the selected challenge and keeps each local record s
   await page.locator('.arcade-choice').filter({hasText:'GROOVE NINJA'}).click()
   await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()
   await page.clock.runFor(3000)
-  await selectReel(page,'Modo de Groove Ninja','ARCADE RETRO')
+  await selectReel(page,'Modo de Groove Ninja','RETRO')
   await expect(page.locator('.gn-bottom')).toContainText('RÉCORD LOCAL 100')
   await expect(page.getByTestId('groove-score')).toHaveText('00000')
 })
@@ -469,7 +469,7 @@ test('cancelling a secondary pointer does not pause an active Groove cut', async
 test('first Scratch Session opens a guided practice that teaches swiping each way and on time', async ({ page }) => {
   await page.addInitScript(() => localStorage.removeItem('danz-groove-scratch-tutorial-v2'))
   await page.goto('/?seccion=arcade&juego=groove-ninja')
-  await selectReel(page,'Modo de Groove Ninja','SCRATCH SESSION')
+  await selectReel(page,'Modo de Groove Ninja','SCRATCH')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.getByRole('dialog', { name: /DESLIZA → A LA DERECHA/ })).toBeVisible()
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'ready')

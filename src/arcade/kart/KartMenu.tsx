@@ -2,7 +2,7 @@ import { canVibrate } from './haptics'
 import { statLines, type RaceStats } from './stats'
 import { dailyChallenge, isDaily, readDailyBest } from './daily'
 import { lazy, Suspense, useCallback, useEffect, useState, type CSSProperties } from 'react'
-import ArcadeLobby from '../ArcadeLobby'
+import ArcadeLobby,{type LobbyMode} from '../ArcadeLobby'
 import { ScoreRank } from '../ranking/Ranking'
 import { MenuTabs } from '../ArcadeMenu'
 import SelectionReel, { ReelLayout } from '../SelectionReel'
@@ -18,7 +18,7 @@ import { TRACKS, RIVALS, racerName, recordKey, withCrew, courseOf, formatRaceTim
 import type { KartPreferences, KartQuality, KartCamera } from './preferences'
 
 const KartPodium3D=lazy(()=>import('./KartPodium3D'))
-const MODES=[{id:'race',name:'CREW RACE',note:'Tú contra tres pilotos de la crew.',badge:'PARRILLA DE CUATRO'},{id:'time',name:'CONTRARRELOJ',note:'Tu kart. Tu mejor marca.',badge:'EN SOLITARIO'},{id:'duel',name:'DUELO LOCAL',note:'Uno a cada extremo del móvil.',badge:'DOS JUGADORES'},{id:'career',name:'MODO CARRERA',note:'Copas, fichas y taller. Cada copa aprieta más.',badge:'TEMPORADA'}]
+const MODES:LobbyMode[]=[{id:'race',name:'CARRERA',note:'Contra tres rivales',image:'/arcade/modos/kart-carrera.webp'},{id:'time',name:'CONTRARRELOJ',note:'Tú solo contra el reloj',image:'/arcade/modos/kart-crono.webp'},{id:'duel',name:'DUELO',note:'Dos en este móvil',image:'/arcade/modos/kart-duelo.webp'},{id:'career',name:'COPAS',note:'Gana y mejora tu kart',image:'/arcade/modos/kart-copas.webp'}]
 const MODE_COLORS:Record<string,string>={race:'#ff2fb0',time:'#2fd0ff',duel:'#a779ff',career:'#d9ff3d'}
 const QUALITY=[{id:'auto',name:'3D AUTOMÁTICO'},{id:'lite',name:'3D LIGERO'},{id:'high',name:'3D ALTA CALIDAD'},{id:'flat',name:'RETRO 2D',note:'El circuito desde arriba, como en las recreativas. Va en cualquier móvil.'}]
 /** Small picture of a circuit for the lobby thumbnails. */
@@ -37,7 +37,7 @@ export default function KartMenu({race,prefs,ready,error,renderMode,newBest,unlo
   const course=courseOf(race),points=course.points.map(p=>`${p.x},${p.y}`).join(' '),event=nextEvent(career)
   const venue=careerMode&&event.venue?VENUES.find(v=>v.id===event.venue)!:VENUES.find(v=>v.id===prefs.venue)!
   const label=error?'RECARGAR PARRILLA':!ready?'PREPARANDO…':paused?'SEGUIR':finished?(careerMode?(outcome?.done?'NUEVA COPA':'SIGUIENTE CARRERA'):'REVANCHA'):careerMode?(career.active?'JUGAR CARRERA':'EMPEZAR COPA'):'JUGAR AHORA'
-  const modes=paused?[]:MODES.map(m=>({...m,image:thumb(course,MODE_COLORS[m.id]),stat:m.id==='career'?`${career.fichas} fichas`:undefined}))
+  const modes=paused?[]:MODES.map(m=>({...m,stat:m.id==='career'?`${career.fichas} fichas`:undefined}))
   const summary=careerMode?`${CUPS[event.cup].name} · carrera ${event.event+1}/${event.total} · ${TRACKS[event.track].name}${event.venue?' · de noche':''}`:`${course.name}${race.reverse?' · inverso':''} · ${venue.name.toLowerCase()} · música: ${songFor(race.track).name.toLowerCase()}`
   const sections=paused?[{id:'settings',label:'AJUSTES'}]:[{id:'track',label:careerMode?'COPA Y TALLER':'CIRCUITO'},{id:'garage',label:'GARAJE'},{id:'settings',label:'AJUSTES'}]
   const shown=sections.some(t=>t.id===section)?section:sections[0].id

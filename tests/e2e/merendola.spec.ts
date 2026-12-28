@@ -36,7 +36,7 @@ test('Merendola opens from the library and returns to it', async ({ page }) => {
   await quiet(page); await page.goto('/?seccion=arcade')
   await page.locator('.arcade-choice').filter({ hasText: 'Merendola Blindada' }).click()
   await expect(page).toHaveURL(/juego=merendola/)
-  await expect(game(page).getByRole('button', { name: /Historia/ })).toBeVisible({ timeout: 60_000 })
+  await expect(game(page).locator('.p-ya')).toBeVisible({ timeout: 60_000 })
   await game(page).locator('#casa').click()
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
   await expect(page.locator('.merendola-game')).toHaveCount(0)
@@ -55,14 +55,15 @@ test('a DANZPORTER head can drive the tank, and phone Back goes one step at a ti
     open.onsuccess = () => { const tx = open.result.transaction('heads', 'readwrite'); tx.objectStore('heads').put({ id: '11111111-1111-4111-8111-111111111111', name: 'PRUEBA', createdAt: 1, png: canvas.toDataURL('image/png') }); tx.oncomplete = () => { open.result.close(); resolve() } }
   }))
   await page.locator('.arcade-choice').filter({ hasText: 'Merendola Blindada' }).click()
-  await game(page).getByRole('button', { name: '+ Crear' }).click({ timeout: 60_000 })
+  await game(page).getByRole('button', { name: 'MI TANQUE' }).click({ timeout: 60_000 })
+  await game(page).getByRole('button', { name: '+ Crear' }).click()
   await game(page).getByRole('button', { name: 'Usar el cabezón PRUEBA' }).click()
   await expect(game(page).locator('#en')).toHaveValue('PRUEBA')
   await game(page).locator('#save').click(); await expect(game(page).locator('#cn')).toHaveText('PRUEBA')
-  await game(page).locator('#tomodes').click(); await expect(game(page).locator('#mopt')).toContainText('Reto del')
-  await game(page).locator('#mgo').click(); await expect(game(page).locator('#hud')).toBeVisible()
+  await game(page).locator('#gavuelve').click(); await game(page).locator('.p-cambiar').click()
+  await game(page).locator('[data-m=diario]').click(); await expect(game(page).locator('#hud')).toBeVisible()
   await page.goBack(); await expect(game(page).locator('#pause')).toBeVisible()
-  await page.goBack(); await expect(game(page).locator('#menu')).toBeVisible()
+  await page.goBack(); await expect(game(page).locator('.portada')).toBeVisible()
   await page.goBack(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })
 
@@ -73,7 +74,7 @@ test('two phones meet with one tap and a link, play live, and quitting gives the
   // Two phones, two phone screens: drawing both at desktop size without a GPU starves the run.
   for (const p of [page, rival]) await p.setViewportSize({ width: 390, height: 844 })
   await stubShare(page); await open(page)
-  await game(page).locator('#toamigo').click()
+  await game(page).locator('#pamigo').click()
   // A tab in the background barely draws, so each phone comes to the front when it is its turn.
   await page.bringToFront(); await game(page).getByRole('button', { name: 'Invitar a un amigo' }).click()
   const code = (await game(page).locator('#rdn').innerText()).replace('Sala ', ''); expect(code).toMatch(/^[A-Z2-9]{5}$/)
