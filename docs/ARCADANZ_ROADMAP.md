@@ -445,3 +445,10 @@ Idle Studio rehecho desde cero en `src/arcade/edificio/`: un edificio 3D que cre
 ## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12
 
 Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, puestos y personas que se mejoran; parado no se gana nada. Se abre desde `/test` y `?seccion=arcade&juego=idle-local`. Mecánica aprobada por el propietario el 27/12; ese día se le dio estética propia (cartel a tres tintas) y mucho más contenido: 12 salas, sucesos, encargos, discos, decoración, premios y gira. Después aprobó cinco mejoras, ya hechas: un gesto por sala, equipo con habilidades, noches especiales, ropa y pintura a tu gusto, y seis ciudades con regla propia. El propietario decidió el 27/12 que EL LOCAL sustituye al Idle Studio de píxel en la biblioteca; el antiguo sigue en `?seccion=arcade&juego=idle-studio` con sus partidas. Falta su orden de publicar. La sala común estilo Habbo va aparte. Detalle en `docs/DANZ_IDLE_STUDIO.md`.
+
+## Online y clasificaciones (OC), 28/12/2026
+
+- Una sola clasificación para todos los juegos (`src/arcade/ranking/`, tablas `danz_private.arcade_*`): alias elegido, semana desde el lunes y siempre, sin DANZPOINTS. Los juegos con competición propia (Jack Clásico y Laberinto, Collecta, Rey del Caño y SEIS con premio) conservan la suya.
+- Fuera a propósito: MIKE&MONEY, porque sus mejoras permanentes harían injusta la tabla, y EL LOCAL, porque no tiene partida que comparar.
+- TEKNO K.O. online (`src/arcade/clash/rollback.ts` y `room.ts`): los dos móviles calculan el mismo combate y solo se mandan los botones, por el canal en directo que ya usaba LETRA PEQUEÑA.
+- SEIS online: el servidor reparte y valida cada jugada; hace falta cuenta.

@@ -122,3 +122,10 @@ Copiar este bloque:
 - **Por qué se apartó:** el juego no comprobaba si lo cumplías, y convivía con seis retos diarios reales que estaban escondidos dentro de cada juego.
 - **Dónde está:** `YEPPO_DARES` en `src/arcade/ArcadeChooser.tsx`, commit `5d97150`.
 - **Posible reutilización:** las frases como misiones que el juego sí compruebe.
+
+### Más online y clasificaciones
+
+- **Estado:** ideas de Claude del 28/12/2026, sin decidir.
+- Clasificación de MIKE&MONEY con una partida igual para todos, sin mejoras permanentes.
+- Collecta Arena entre móviles con el mismo sistema de TEKNO K.O.
+- Marcas comprobadas por el servidor repitiendo la partida, como en Jack Clásico, si algún día dan DANZPOINTS.

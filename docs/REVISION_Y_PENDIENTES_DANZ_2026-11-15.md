@@ -2063,3 +2063,15 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Equipos lentos:** si el juego va lento baja la nitidez, y por debajo de 14 imágenes por segundo quita también la sombra. Sin tarjeta gráfica (dibujo por software) empieza ya con nitidez mínima, sin sombra y con huecos entre imágenes; `?entero` en la dirección del marco lo evita. Salió de la prueba de dos móviles, que se quedaba sin tiempo en CI: con un solo núcleo compartido con otra prueba 3D tarda 24 segundos. Esa prueba usa tamaño de móvil en todos los perfiles. Sin medir en un teléfono.
 - **Pendiente del propietario:** probarlo con dos móviles y mirar la fluidez.
 - **Revertir:** quitar la entrada `letra` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx` y borrar las dos carpetas. No afecta a otros juegos ni a datos.
+
+## Online y clasificaciones en los juegos (OC), 28/12/2026
+
+**Petición del propietario:** «Creo que lo suyo es meterle online y clasificaciones a los juegos que lo necesiten ahora.» La elección de juegos, los nombres y los textos son de Claude, sin aprobar.
+
+| ID | Asunto | Estado | Prioridad y siguiente acción |
+| --- | --- | --- | --- |
+| OC01 | Clasificación común con alias elegido, de la semana y de siempre: Vinyl Cut, Destrucción LA NOCHE, Jack LA FUGA, LA MALETA, ¿Y LAS LLAVES?, TwoHandsJokano, OPERACIÓN BAFLE y Drop Defense. Los retos de hoy de LA MALETA, ¿Y LAS LLAVES? y DANZPORTER tienen tabla del día. | Implementado y probado con simulación. **Migración `20261228120000_arcade_clasificaciones` sin aplicar.** Sin ella la app avisa y los juegos siguen igual. | P1. El propietario aprueba la migración. |
+| OC02 | TEKNO K.O.: duelo online con código o enlace, sin cuenta y sin guardar nada. | Implementado y probado entre dos navegadores con red simulada. | P1. Probar entre dos móviles reales. |
+| OC03 | SEIS online con amigos (PR 156), pasado a la versión actual. | Implementado. Sus migraciones `20261213090000` y `20261215080000` ya estaban aplicadas: no repetirlas. | P1. Probar entre dos móviles reales y cerrar el PR 156 al publicar. |
+
+Límites conocidos: la marca la envía el móvil y el servidor solo comprueba topes y ritmo, así que un tramposo podría colar una falsa. Por eso no da DANZPOINTS. El plan gratuito de Supabase permite 100 mensajes por segundo para todo el proyecto: con las simulaciones, uno o dos duelos de TEKNO K.O. a la vez.
