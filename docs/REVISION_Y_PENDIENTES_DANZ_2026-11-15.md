@@ -2101,9 +2101,11 @@ Límites conocidos: la marca la envía el móvil y el servidor solo comprueba to
 ## Modos que se entienden a la primera (MO), 28/12/2026 — en prueba, sin publicar
 
 - **Petición del propietario:** «hay 4 modos que yo en realidad cuando abro la aplicación de nuevas no sé qué son… Tiene que ser más intuitivo y eso pasa en todos los juegos».
-- **Antes:** cada modo era una casilla con su nombre y una miniatura parecida a las demás; solo se explicaba el elegido.
-- **Ahora:** una fila por modo con su dibujo y una frase que dice qué se hace. El dibujo es el mismo en todos los juegos (calendario = reto del día, escalera = niveles). «Empieza aquí» marca el primero hasta que se juega una vez. Común en `ArcadeLobby.tsx` y `ModeIcon.tsx`; adaptado en TEKNO K.O., Merendola, Rey del Caño y Letra pequeña. En DANZ Collecta solo cambian los textos.
-- **Para un modo nuevo:** `note` (una frase, qué haces y en qué se diferencia) e `icon`. Si es un sitio (mesa, ciudad, misión), `image` en vez de `icon`.
-- **Depende de** el PR 194 (menús con amigo y clasificación). Textos y dibujos de Claude, sin aprobar.
+- **Rechazado:** una lista de filas con icono y frase («no conozco ningún juego que los tenga así»). **Elegido por él (boceto A):** «Así mucho mejores, cambiamos en todos los juegos por este estilo a».
+- **Ahora, en todos los juegos:** portada entera, placa con el modo actual, un botón grande de jugar y CAMBIAR. CAMBIAR abre carteles, cada uno con una escena real de ese modo y pocas palabras; tocar uno empieza (o abre su pantalla si falta elegir algo). Calendario = el de hoy, candado = cerrado. Ajustes, ayuda y pantalla completa, tras el icono de ajustes; CON AMIGO junto a jugar en los juegos con online.
+- **Dónde:** `ArcadeLobby.tsx`, y `public/arcade/comun/portada.js` para Merendola, Rey del Caño y Letra pequeña. Escenas en `public/arcade/modos/`.
+- **Para un modo nuevo:** `note` de pocas palabras e `image` con una escena propia; `today` si cambia cada día y `setup` si hay que preguntar algo antes.
+- **Arreglado de paso:** el atrás del móvil en Jack salía a la biblioteca desde los modos en vez de volver a la portada.
+- **Depende de** el PR 194 (menús con amigo y clasificación). Nombres, frases y escenas de Claude, sin aprobar.
 - **Sin probar:** móvil real.
 - **Revertir:** deshacer el PR; no toca datos ni récords.
