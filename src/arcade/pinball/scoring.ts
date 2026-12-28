@@ -7,6 +7,12 @@
 import type { Mission, MissionKey, TableText } from './tables'
 
 export type HitKind = 'sling' | 'pop' | 'spinner' | 'drop' | 'ramp' | 'loop' | 'jko' | 'inlane' | 'saucer' | 'mover' | 'kickback' | 'skyramp' | 'toplane' | 'boss'
+/** Everything the display, the sound and the vibration react to. The wording never decides anything. */
+export type GameEvent = 'tilt' | 'over' | 'multiball' | 'wizard' | 'super' | 'modeDone' | 'bossDown' | 'extraBall' | 'jackpot' | 'modeStart' | 'combo' | 'skill' | 'mini' | 'lock' | 'lockLit' | 'level' | 'mission' | 'set' | 'bank' | 'bossHit' | 'lanes' | 'ramp' | 'letter' | 'saved' | 'bonus' | 'ball' | 'warning' | 'kickback' | 'modeEnd' | 'lostBall'
+/** A call-out: `big` fits the display at double size (10 characters) and `line` at normal size (21). */
+export type Call = { event: GameEvent; big: string; line: string; text: string }
+/** When one shot sets off several, the first of these leads. */
+const PRIORITY: GameEvent[] = ['tilt', 'over', 'multiball', 'wizard', 'super', 'modeDone', 'bossDown', 'extraBall', 'jackpot', 'modeStart', 'combo', 'skill', 'mini', 'lock', 'lockLit', 'level', 'mission', 'set', 'bank', 'bossHit', 'lanes', 'ramp', 'letter', 'saved', 'bonus', 'ball', 'warning', 'kickback', 'modeEnd', 'lostBall']
 export type PinballPhase = 'ready' | 'launch' | 'playing' | 'tilt' | 'over'
 export type PinballState = {
   phase: PinballPhase
@@ -24,12 +30,18 @@ export type PinballState = {
   minis: number
   superLit: boolean
   ballSaveUntil: number
+  /** Tilt meter: each nudge adds one and it cools down by one every NUDGE_COOL_MS. */
   nudges: number
+  nudgeAt: number
   rage: { until: number; hits: number; multiplier: number } | null
   rageDone: number
   stats: { ramps: number; loops: number; drops: number }
   lastLoopAt: number
   message: string
+  /** What the last change set off, most important first. A new array each time something happens. */
+  events: Call[]
+  /** First game on this phone: a longer ball save on the first ball. */
+  guided: boolean
   best: number
   /** Words of the table being played (letters, mode name, messages). */
   text: TableText
@@ -60,6 +72,10 @@ export type PinballState = {
   wizardDone: number
   /** The ball in the lane was given back by the ball save: it relaunches by itself with a short save. */
   shootAgain: boolean
+  /** The ball save gives each ball back once. */
+  saveUsed: boolean
+  /** Multiball: the saucer pays its jackpot again only after a loop or a ramp. */
+  saucerJackpot: boolean
   /** Top rollover lanes lit this ball; the flippers move the lit lanes (lane change). */
   topLanes: [boolean, boolean, boolean]
   /** End-of-ball bonus multiplier, raised by completing the top lanes (up to ×5). */
@@ -78,15 +94,20 @@ export const BOSS_BONUS = 50_000, BOSS_REST_MS = 25_000
 /** Hits the boss has left right now; 0 while it is away (or on a table without one). */
 export const bossLeft = (s: PinballState, now: number) => s.bossHp > 0 ? s.bossHp : s.bossMax && now >= s.bossBackAt ? s.bossMax : 0
 
-export const SKILL_POINTS = 75_000, JACKPOT = 100_000, WIZARD_MS = 45_000
+export const JACKPOT = 50_000, JACKPOT_STEP = 10_000, SUPER = 150_000, MODE_PRIZE = 100_000, WIZARD_SHOT = 100_000, WIZARD_MS = 45_000
+export const skillPoints = (tier: number) => 25_000 * (tier + 1)
+/** Shots a timed mode asks for: four the first time, then five, then six. */
+export const modeShots = (done: number) => Math.min(6, 4 + done)
 
 export const MISSION_BONUS = 100_000
 /** Combo on tables with two ramps. */
 export const COMBO_MS = 8000, COMBO_POINTS = 60_000
 
-export const BALLS = 3, BALL_SAVE_MS = 8000, CHAIN_MS = 4000, MAX_NUDGES = 3, RAGE_MS = 60_000
+export const BALLS = 3, BALL_SAVE_MS = 8000, CHAIN_MS = 4000, MAX_NUDGES = 3, NUDGE_COOL_MS = 5000, GUIDED_SAVE_MS = 15_000, RAGE_MS = 60_000
 export const POINTS: Record<HitKind, number> = { sling: 110, pop: 500, spinner: 150, drop: 1000, ramp: 7500, loop: 6000, jko: 2500, inlane: 250, saucer: 5000, mover: 5000, kickback: 2500, skyramp: 15000, toplane: 1000, boss: 10000 }
 const MAJOR: HitKind[] = ['ramp', 'loop', 'skyramp']
+/** Shots that count for a mode, a jackpot and the final mode. */
+const AIMED: HitKind[] = [...MAJOR, 'saucer', 'boss']
 
 /**
  * Levels make the table harder as the session goes on (owner's request, 11/12/2026). Progress comes from letter sets,
@@ -102,12 +123,12 @@ export const LEVELS = [
 export type LevelInfo = { at: number; speed: number; saveMs: number; leftOpen: boolean; rightOpen: boolean; mover: number }
 /**
  * Each venue starts harder than the one before (owner's request, 25/12/2026). Tier 0 is LEVELS as it stands; tier 1
- * opens a side lane from the start, and tier 2 opens both and brings out the moving target at once.
+ * opens a side lane from the start, and tier 2 opens both; its moving target waits for level 2 so the second ramp can be hit.
  */
 const TIERS = [
   { speed: 0, save: 0, left: 2, right: 4, mover: [0, 0, 1, 1.6] },
   { speed: 0.08, save: 2000, left: 1, right: 2, mover: [0, 1, 1.3, 1.8] },
-  { speed: 0.15, save: 3500, left: 1, right: 1, mover: [1, 1.3, 1.7, 2.1] },
+  { speed: 0.15, save: 3500, left: 1, right: 1, mover: [0, 1.3, 1.7, 2.1] },
 ]
 export function levelInfo(level: number, tier = 0): LevelInfo {
   const n = Math.max(1, Math.min(LEVELS.length, level)), base = LEVELS[n - 1], t = TIERS[tier] ?? TIERS[0]
@@ -117,8 +138,8 @@ export function levelInfo(level: number, tier = 0): LevelInfo {
 export function levelProgress(c: Record<MissionKey, number>) { return c.letterSets + c.banks + c.ragesDone * 2 + (c.bosses ?? 0) * 2 + Math.floor((c.skyramps ?? 0) / 3) }
 export function levelFor(c: Record<MissionKey, number>) { const p = levelProgress(c); let l = 1; LEVELS.forEach((x, i) => { if (p >= x.at) l = i + 1 }); return l }
 export function levelLine(level: number, text: TableText, tier = 0) {
-  if (tier === 1) return ['', '', `Sale ${text.mover ?? 'el portero'}. Se abre el pasillo derecho.`, 'Más ritmo y menos ball save.', 'Velocidad máxima. Ball save mínimo.'][level] ?? ''
-  if (tier === 2) return ['', '', `${text.mover ?? 'El portero'} se acelera. Más ritmo.`, 'Más ritmo y ball save mínimo.', 'Velocidad máxima. Sin red.'][level] ?? ''
+  if (tier === 1) return ['', '', `Sale ${text.mover ?? 'el portero'}. Se abre el pasillo derecho.`, 'Más ritmo y menos red.', 'Velocidad máxima. Casi sin red.'][level] ?? ''
+  if (tier === 2) return ['', '', `Sale ${text.mover ?? 'el portero'}. Más ritmo.`, 'Más ritmo y casi sin red.', 'Velocidad máxima. Sin red.'][level] ?? ''
   return ['', '', 'Se abre el pasillo izquierdo. Sube el ritmo.', `Sale ${text.mover ?? 'el portero'}. Más ritmo.`, 'Se abre el pasillo derecho. Velocidad máxima.'][level] ?? ''
 }
 
@@ -126,21 +147,32 @@ export function multiplierFor(chain: number) { return chain >= 12 ? 5 : chain >=
 
 /** Wizard mode opens after one multiball, one completed timed mode and three letter sets (once per session at first). */
 const wizardReady = (s: PinballState) => !s.wizard && s.counts.multiballs > s.wizardDone && s.counts.ragesDone > s.wizardDone && s.counts.letterSets >= 3 * (s.wizardDone + 1)
-export const JOKANO_TEXT: TableText = { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'BALL SAVE. Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '' }
+export const JOKANO_TEXT: TableText = { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '', short: { mode: 'RABIA', saucer: '', last: 'ÚLTIMA BOLA', tilt: 'SIN FLIPPERS' } }
 
 export function createPinball(best = 0, text: TableText = JOKANO_TEXT, dropCount = 4, missions: Mission[] = [], tier = 0, bossHits = 0): PinballState {
   return { tier, bossMax: bossHits, bossHp: bossHits, bossBackAt: 0, counts: { bosses: 0, letterSets: 0, banks: 0, saucers: 0, bestChain: 0, rages: 0, ragesDone: 0, supers: 0, minis: 0, multiballs: 0, skyramps: 0 }, missions, missionsDone: missions.map(() => false), extraBalls: 0, level: 1, phase: 'ready', score: 0, ball: 1, balls: BALLS, chain: 0, lastMajorAt: -1e9, multiplier: 1, pops: 0, drops: Array(dropCount).fill(false), banks: 0, text, dropCount,
     jko: [false, false, false], miniLit: false, minis: 0, superLit: false, ballSaveUntil: 0, nudges: 0, rage: null, rageDone: 0,
-    stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: text.idle, best,
+    stats: { ramps: 0, loops: 0, drops: 0 }, lastLoopAt: -1e9, message: text.idle, events: [], guided: false, nudgeAt: 0, saveUsed: false, saucerJackpot: true, best,
     skill: 0, skillUntil: 0, lockLit: false, locks: 0, jackpots: 0, extraGiven: false, wizard: null, wizardDone: 0, shootAgain: false, topLanes: [false, false, false], bonusX: 1, lastRamp: -1, lastRampAt: -1e9 }
 }
 
+/** Records what happened. In `hit` the most important call leads the display and the message line. */
+function say(s: PinballState, event: GameEvent, big: string, line: string, text = `${big} · ${line}`) { s.events.push({ event, big, line, text }) }
+const num = (n: number) => n.toLocaleString('es-ES')
+/** The table's own names for its lanes: nobody has to know what a loop is. */
+export const loopName = (t: TableText) => t.sideNames?.[0] || 'EL LOOP'
+export const rampName = (t: TableText) => t.ramps?.join(' O ') || t.ramp || t.sideNames?.[1] || 'LA RAMPA'
+
 /** A new ball sits in the plunger lane. */
 export function readyBall(s: PinballState): PinballState {
-  return { ...s, phase: 'launch', chain: 0, multiplier: 1, nudges: 0, message: s.ball === 1 ? s.text.first : `BOLA ${s.ball}` }
+  const last = s.ball === s.balls && s.ball > 1
+  const call: Call = { event: 'ball', big: `BOLA ${s.ball}`, line: s.ball === 1 ? '' : last ? s.text.short.last : 'OTRA VEZ A LA PISTA', text: s.ball === 1 ? s.text.first : last ? `BOLA ${s.ball} · ${s.text.short.last}` : `BOLA ${s.ball}` }
+  return { ...s, phase: 'launch', chain: 0, multiplier: 1, nudges: 0, saveUsed: false, shootAgain: false, message: call.text, events: s.ball === 1 ? [] : [call] }
 }
 export function launch(s: PinballState, now: number): PinballState {
-  return s.phase === 'launch' ? { ...s, phase: 'playing', ballSaveUntil: now + (s.shootAgain ? 3000 : levelInfo(s.level, s.tier).saveMs), skillUntil: s.shootAgain ? 0 : now + 5000, shootAgain: false } : s
+  if (s.phase !== 'launch') return s
+  const save = s.saveUsed ? 0 : now + (s.guided && s.ball === 1 ? GUIDED_SAVE_MS : levelInfo(s.level, s.tier).saveMs)
+  return { ...s, phase: 'playing', ballSaveUntil: save, skillUntil: s.shootAgain ? 0 : now + 5000, shootAgain: false }
 }
 /** While the ball waits in the lane the skill-shot letter moves on (the game calls this every 0,7 s). */
 export function cycleSkill(s: PinballState): PinballState {
@@ -154,22 +186,28 @@ function add(s: PinballState, base: number, now: number) {
 
 export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): PinballState {
   if (prev.phase !== 'playing') return prev
-  const s: PinballState = { ...prev, counts: { ...prev.counts }, missionsDone: [...prev.missionsDone], drops: [...prev.drops], jko: [...prev.jko] as [boolean, boolean, boolean], stats: { ...prev.stats }, rage: prev.rage && prev.rage.until > now ? { ...prev.rage } : null }
-  if (prev.rage && prev.rage.until <= now && !s.rage) s.message = `Se acabó ${s.text.mode}. Vuelve a por ella.`
-  if (s.wizard && s.wizard.until <= now) { s.wizard = null; s.wizardDone++; s.message = `${s.text.wizard ?? 'MODO FINAL'} TERMINADO` }
+  if (kind === 'drop' && prev.drops[index]) return prev
+  if (kind === 'boss' && bossLeft(prev, now) < 1) return prev
+  const s: PinballState = { ...prev, events: [], counts: { ...prev.counts }, missionsDone: [...prev.missionsDone], drops: [...prev.drops], jko: [...prev.jko] as [boolean, boolean, boolean], stats: { ...prev.stats }, rage: prev.rage && prev.rage.until > now ? { ...prev.rage } : null }
+  const t = s.text, set = t.letters.join('-'), loop = loopName(t)
+  if (prev.rage && !s.rage) say(s, 'modeEnd', 'SE ACABÓ', 'TUMBA LAS DIANAS', `Se acabó ${t.mode}. Tumba las dianas y vuelve.`)
+  if (s.wizard && s.wizard.until <= now) { s.wizard = null; s.wizardDone++; say(s, 'modeEnd', 'SE ACABÓ', t.short.mode, `${t.wizard ?? 'MODO FINAL'} TERMINADO`) }
   let base = POINTS[kind]
   // Skill shot: the lit letter hit within 5 s of the launch.
-  if ((kind === 'jko' || kind === 'toplane') && now <= s.skillUntil && index === s.skill) { base += SKILL_POINTS; s.skillUntil = 0; s.message = `¡SKILL SHOT! ${(kind === 'jko' ? s.text.letters : s.text.lanes ?? s.text.letters)[index]}` }
+  if ((kind === 'jko' || kind === 'toplane') && now <= s.skillUntil && index === s.skill) {
+    const prize = skillPoints(s.tier); base += prize; s.skillUntil = 0
+    say(s, 'skill', '¡CLAVADO!', `SKILL SHOT +${num(prize)}`, `¡SKILL SHOT! ${(kind === 'jko' ? t.letters : t.lanes ?? t.letters)[index]}`)
+  }
   if (kind !== 'jko' && kind !== 'toplane' && kind !== 'sling' && kind !== 'pop' && kind !== 'inlane' && kind !== 'spinner') s.skillUntil = 0
   if (kind === 'pop') { s.pops++; base = Math.min(1000, 500 + Math.floor(s.pops / 10) * 50) }
   if (kind === 'drop') {
-    if (s.drops[index]) return prev
     s.drops[index] = true; s.stats.drops++
     if (s.drops.every(Boolean)) {
       s.banks++; s.counts.banks++; base += 10_000; s.drops = Array(s.dropCount).fill(false)
       if (s.banks % 2 === 0) s.miniLit = true
-      s.message = s.miniLit ? '¡BANCO COMPLETO! Mini Jackpot en la rampa.' : '¡BANCO COMPLETO!'
-      if (s.banks % 2 === 0 && !s.rage) s.rage = startRage(s, now)
+      say(s, 'bank', '¡DIANAS!', s.miniLit ? `MINI EN ${rampName(t)}` : 'TODAS ABAJO', s.miniLit ? `¡DIANAS ABAJO! Mini Jackpot en ${rampName(t)}.` : '¡DIANAS ABAJO!')
+      // The banks take turns: the first opens the timed mode, the next lights the Mini Jackpot, and so on.
+      if (!s.rage && s.banks % 2 === 1) s.rage = startRage(s, now)
     }
   }
   if (kind === 'toplane') {
@@ -179,37 +217,42 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
       if (s.topLanes.every(Boolean)) {
         s.topLanes = [false, false, false]; base += 20_000
         if (s.bonusX < 5) s.bonusX++
-        s.message = `${(s.text.lanes ?? ['1', '2', '3']).join('-')} · BONUS ×${s.bonusX}`
+        const lanes = (t.lanes ?? ['1', '2', '3']).join('-')
+        say(s, 'lanes', lanes, `BONUS DE BOLA ×${s.bonusX}`, `${lanes} · BONUS ×${s.bonusX}`)
       }
     }
   }
   if (kind === 'boss') {
-    const left = bossLeft(s, now) - 1, name = s.text.boss ?? 'EL JEFE'
-    if (left < 0) return prev
+    const left = bossLeft(s, now) - 1, name = t.boss ?? 'EL JEFE'
     s.bossHp = left
-    if (left) s.message = `${name} · ${left === 1 ? 'QUEDA 1 GOLPE' : `QUEDAN ${left} GOLPES`}`
-    else { base += BOSS_BONUS * s.bossMax; s.counts.bosses++; s.bossMax++; s.bossBackAt = now + BOSS_REST_MS; s.superLit = true; s.message = `¡${name} DERROTAD${/^LA /.test(name) ? 'A' : 'O'}! Super Jackpot en el loop.` }
+    if (left) say(s, 'bossHit', left === 1 ? 'QUEDA 1' : `QUEDAN ${left}`, name, `${name} · ${left === 1 ? 'QUEDA 1 GOLPE' : `QUEDAN ${left} GOLPES`}`)
+    else {
+      const o = /^LA /.test(name) ? 'A' : 'O'
+      base += BOSS_BONUS * s.bossMax; s.counts.bosses++; s.bossMax++; s.bossBackAt = now + BOSS_REST_MS; s.superLit = true
+      say(s, 'bossDown', `DERROTAD${o}`, name, `¡${name} DERROTAD${o}! Super Jackpot en ${loop}.`)
+    }
   }
-  if (kind === 'kickback') s.message = 'KICKBACK. La bola vuelve a la mesa.'
-  const lockTable = Boolean(s.text.saucer)
-  if (kind === 'saucer' && lockTable && s.lockLit && s.extraBalls === 0) {
+  if (kind === 'kickback') say(s, 'kickback', 'REBOTE', 'VUELVE A LA MESA', 'REBOTE. La bola vuelve a la mesa.')
+  const lockTable = Boolean(t.saucer), inMultiball = prev.extraBalls > 0
+  if (kind === 'saucer' && lockTable && s.lockLit && !inMultiball) {
     s.locks++; s.lockLit = false
-    if (s.locks >= 2) { s.locks = 0; s.extraBalls = 2; s.jackpots = 0; s.counts.multiballs++; s.message = '¡MULTIBALL! Jackpots en todos los tiros.' }
-    else s.message = `BOLA ${s.locks} BLOQUEADA · ${s.text.saucer}`
+    if (s.locks >= 2) { s.locks = 0; startMultiball(s) }
+    else say(s, 'lock', `BLOQUEO ${s.locks}`, 'OTRA Y MULTIBALL', `BOLA ${s.locks} BLOQUEADA · ${t.saucer}`)
   }
   if (kind === 'saucer') {
     s.counts.saucers++
     // The saucer spots the next unlit letter.
     const next = s.jko.indexOf(false)
-    if (next >= 0) { index = next; if (!/MULTIBALL|BLOQUEADA/.test(s.message)) s.message = `${s.text.saucer || 'SAUCER'} · ${s.text.letters[next]}` }
+    if (next >= 0) { index = next; say(s, 'letter', t.letters[next], t.saucer || 'LETRA DE REGALO', `${t.saucer || 'SAUCER'} · ${t.letters[next]}`) }
   }
   if (kind === 'jko' || (kind === 'saucer' && !s.jko[index])) {
     s.jko[index] = true
     if (s.jko.every(Boolean)) {
-      s.jko = [false, false, false]; s.counts.letterSets++; base += 25_000; s.superLit = true; s.message = `${s.text.letters.join('-')}. Super Jackpot en el loop.`
+      s.jko = [false, false, false]; s.counts.letterSets++; base += 25_000; s.superLit = true
       // Tables with a saucer light the lock; the others start a three-ball multiball every second set.
-      if (lockTable) { if (s.extraBalls === 0) { s.lockLit = true; s.message = `${s.text.letters.join('-')} · LOCK ENCENDIDO en ${s.text.saucer}` } }
-      else if (s.counts.letterSets % 2 === 0 && s.extraBalls === 0) { s.extraBalls = 2; s.counts.multiballs++; s.message = '¡MULTIBALL! Tres bolas, puntos dobles.' }
+      if (lockTable && s.extraBalls === 0) { s.lockLit = true; say(s, 'lockLit', set, `BLOQUEO: ${t.short.saucer}`, `${set} · BLOQUEO ENCENDIDO en ${t.saucer}`) }
+      else say(s, 'set', set, `SUPER EN ${loop}`, `${set}. Super Jackpot en ${loop}.`)
+      if (!lockTable && s.counts.letterSets % 2 === 0 && s.extraBalls === 0) startMultiball(s)
     }
   }
   if (MAJOR.includes(kind)) {
@@ -217,49 +260,60 @@ export function hit(prev: PinballState, kind: HitKind, now: number, index = 0): 
     s.lastMajorAt = now
     s.counts.bestChain = Math.max(s.counts.bestChain, s.chain)
     s.multiplier = Math.max(s.multiplier, multiplierFor(s.chain))
-    if (kind === 'skyramp') { s.counts.skyramps++; s.message = `${s.text.ramps?.[index] ?? 'RAMPA ELEVADA'} ×${s.counts.skyramps}`
+    if (kind === 'skyramp') {
+      const name = t.ramps?.[index] ?? t.ramp ?? 'RAMPA'
+      s.counts.skyramps++; say(s, 'ramp', name, `VAN ${s.counts.skyramps}`, `${name} ×${s.counts.skyramps}`)
       // Two ramps: going from one to the other within 8 s is the RELÁMPAGO combo.
-      if (s.text.ramps && s.lastRamp >= 0 && s.lastRamp !== index && now - s.lastRampAt <= COMBO_MS) { base += COMBO_POINTS; s.message = '¡RELÁMPAGO! RAYO + TRUENO' }
-      s.lastRamp = index; s.lastRampAt = now }
+      if (t.ramps && s.lastRamp >= 0 && s.lastRamp !== index && now - s.lastRampAt <= COMBO_MS) { base += COMBO_POINTS; say(s, 'combo', 'RELÁMPAGO', 'RAYO + TRUENO', '¡RELÁMPAGO! RAYO + TRUENO') }
+      s.lastRamp = index; s.lastRampAt = now
+    }
     if (kind === 'ramp' || kind === 'skyramp') {
       s.stats.ramps++
-      if (s.miniLit) { base += 50_000 + 10_000 * s.minis; s.minis++; s.counts.minis++; s.miniLit = false; s.message = `MINI JACKPOT ×${s.minis}`; if (s.minis % 3 === 0) s.superLit = true }
+      if (s.miniLit) { base += 50_000 + 10_000 * s.minis; s.minis++; s.counts.minis++; s.miniLit = false; say(s, 'mini', `MINI ×${s.minis}`, 'MINI JACKPOT', `MINI JACKPOT ×${s.minis}`); if (s.minis % 3 === 0) s.superLit = true }
       if (now - s.lastLoopAt <= 5000 && !s.rage) s.rage = startRage(s, now)
     } else {
       s.stats.loops++; s.lastLoopAt = now
-      if (s.superLit) { base += 250_000; s.counts.supers++; s.superLit = false; s.message = '¡SUPER JACKPOT!' }
-    }
-    if (s.rage) {
-      s.rage.hits++
-      if (s.rage.hits % 3 === 0) s.rage.multiplier = Math.min(6, s.rage.multiplier + 1)
-      if (s.rage.hits >= 6 - Math.min(2, s.rageDone)) { base += 500_000 * s.rage.multiplier; s.rage = null; s.rageDone++; s.counts.ragesDone++; s.superLit = true; s.message = `¡${s.text.mode} COMPLETADO!` }
+      if (s.superLit) { base += SUPER; s.counts.supers++; s.superLit = false; say(s, 'super', '¡SUPER!', 'SUPER JACKPOT', '¡SUPER JACKPOT!') }
     }
   }
-  // Multiball: every major shot and the saucer pay a jackpot that grows; the third lights the Super Jackpot.
-  if (s.extraBalls > 0 && (MAJOR.includes(kind) || kind === 'saucer') && !/MULTIBALL/.test(s.message)) {
-    s.jackpots++; base += JACKPOT + 25_000 * (s.jackpots - 1); s.message = `¡JACKPOT ×${s.jackpots}!`
-    if (s.jackpots % 3 === 0) { s.superLit = true; s.message = `¡JACKPOT ×${s.jackpots}! Super Jackpot en el loop.` }
+  // Timed mode: ramps, loops, the saucer and the boss all count.
+  if (s.rage && prev.rage && AIMED.includes(kind)) {
+    s.rage.hits++
+    if (s.rage.hits % 3 === 0) s.rage.multiplier = Math.min(6, s.rage.multiplier + 1)
+    if (s.rage.hits >= modeShots(s.rageDone)) { base += MODE_PRIZE * s.rage.multiplier; s.rage = null; s.rageDone++; s.counts.ragesDone++; s.superLit = true; say(s, 'modeDone', '¡HECHO!', t.mode, `${t.mode}: ¡HECHO!`) }
   }
-  // Wizard mode: every major shot pays big while it lasts.
-  if (s.wizard && (MAJOR.includes(kind) || kind === 'saucer')) { base += 250_000; s.message = `${s.text.wizard ?? 'MODO FINAL'} · +250.000` }
-  if (wizardReady(s)) { s.wizard = { until: now + WIZARD_MS }; s.message = `¡${s.text.wizard ?? 'MODO FINAL'}! Todo ×3 durante 45 s.` }
+  // Multiball: major shots and the saucer pay a jackpot that grows; the third lights the Super Jackpot.
+  if (inMultiball && (MAJOR.includes(kind) || (kind === 'saucer' && s.saucerJackpot))) {
+    s.saucerJackpot = kind !== 'saucer'
+    base += JACKPOT + Math.min(50_000, JACKPOT_STEP * s.jackpots); s.jackpots++
+    const lit = s.jackpots % 3 === 0; if (lit) s.superLit = true
+    say(s, 'jackpot', `JACKPOT ×${s.jackpots}`.slice(0, 10), lit ? `SUPER EN ${loop}` : 'SIGUE, QUE HAY MÁS', `¡JACKPOT ×${s.jackpots}!${lit ? ` Super Jackpot en ${loop}.` : ''}`)
+  }
+  // Wizard mode: every aimed shot pays big while it lasts.
+  if (s.wizard && (MAJOR.includes(kind) || kind === 'saucer')) { base += WIZARD_SHOT; say(s, 'jackpot', `+${num(WIZARD_SHOT)}`, t.short.mode, `${t.wizard ?? 'MODO FINAL'} · +${num(WIZARD_SHOT)}`) }
+  if (wizardReady(s)) { s.wizard = { until: now + WIZARD_MS }; say(s, 'wizard', 'MODO FINAL', 'TODO ×3 DURANTE 45 S', `¡${t.wizard ?? 'MODO FINAL'}! Todo ×3 durante 45 s.`) }
   s.score += add(s, base, now)
   const level = levelFor(s.counts)
-  // The level-up banner always shows; the message line keeps a jackpot or multiball call if this hit made one.
-  if (level > s.level) { s.level = level; s.score += 25_000 * level; if (s.message === prev.message) s.message = `NIVEL ${level} · ${levelLine(level, s.text, s.tier)}` }
+  if (level > s.level) { s.level = level; s.score += 25_000 * level; say(s, 'level', `NIVEL ${level}`, s.tier || level < 4 ? 'MÁS RÁPIDO' : 'VELOCIDAD MÁXIMA', `NIVEL ${level} · ${levelLine(level, t, s.tier)}`) }
   // Missions pay a flat bonus once per session.
   s.missions.forEach((m, i) => {
-    if (!s.missionsDone[i] && s.counts[m.key] >= m.target) { s.missionsDone[i] = true; s.score += MISSION_BONUS; if (!/MULTIBALL|JACKPOT|COMPLETADO|NIVEL|DERROTAD/.test(s.message)) s.message = `MISIÓN CUMPLIDA · ${m.label}` }
+    if (!s.missionsDone[i] && s.counts[m.key] >= m.target) { s.missionsDone[i] = true; s.score += MISSION_BONUS; say(s, 'mission', 'MISIÓN', `+${num(MISSION_BONUS)}`, `MISIÓN CUMPLIDA · ${m.label}`) }
   })
   // Three missions give one extra ball per session.
-  if (!s.extraGiven && s.missionsDone.filter(Boolean).length >= 3) { s.extraGiven = true; s.balls++; s.message = '¡BOLA EXTRA!' }
+  if (!s.extraGiven && s.missionsDone.filter(Boolean).length >= 3) { s.extraGiven = true; s.balls++; say(s, 'extraBall', 'BOLA EXTRA', 'POR TRES MISIONES', '¡BOLA EXTRA!') }
   if (s.score > s.best) s.best = s.score
+  if (s.events.length) { s.events.sort((a, b) => PRIORITY.indexOf(a.event) - PRIORITY.indexOf(b.event)); s.message = s.events[0].text }
+  else s.events = prev.events
   return s
 }
 
+function startMultiball(s: PinballState) {
+  s.extraBalls = 2; s.jackpots = 0; s.saucerJackpot = true; s.counts.multiballs++
+  say(s, 'multiball', 'MULTIBALL', 'TIROS EN BLANCO: ORO', '¡MULTIBALL! Tres bolas y puntos dobles. Los tiros en blanco dan JACKPOT.')
+}
 function startRage(s: PinballState, now: number) {
   s.counts.rages++
-  s.message = `¡${s.text.mode}! Rampas y loops, rápido.`
+  say(s, 'modeStart', s.text.short.mode, `${modeShots(s.rageDone)} TIROS EN 60 S`, `¡${s.text.mode}! ${modeShots(s.rageDone)} tiros a las luces naranjas en 60 s.`)
   return { until: now + RAGE_MS, hits: 0, multiplier: 2 }
 }
 
@@ -273,15 +327,18 @@ export function laneChange(s: PinballState, dir: -1 | 1): PinballState {
   return { ...s, topLanes: next }
 }
 
-/** The ball went down the drain. Ball save returns it; otherwise bonus (lost on tilt) and the next ball. */
+/** The ball went down the drain. Ball save returns it once; otherwise bonus (lost on tilt) and the next ball. */
 export function drain(prev: PinballState, now: number): PinballState {
   if (prev.phase !== 'playing' && prev.phase !== 'tilt') return prev
-  if (prev.phase === 'playing' && now < prev.ballSaveUntil) return { ...prev, phase: 'launch', message: `SHOOT AGAIN · ${prev.text.save}`, shootAgain: true }
-  const bonus = prev.phase === 'tilt' ? 0 : ballBonus(prev)
+  if (prev.phase === 'playing' && !prev.saveUsed && now < prev.ballSaveUntil) return { ...prev, phase: 'launch', saveUsed: true, shootAgain: true, message: `BOLA SALVADA · ${prev.text.save}`, events: [{ event: 'saved', big: 'SALVADA', line: 'OTRA VEZ', text: `BOLA SALVADA · ${prev.text.save}` }] }
+  const tilted = prev.phase === 'tilt', bonus = tilted ? 0 : ballBonus(prev)
   const score = prev.score + bonus
+  const call: Call = tilted ? { event: 'lostBall', big: 'TILT', line: 'BONUS PERDIDO', text: 'TILT. Bonus perdido.' }
+    : { event: 'bonus', big: bonus ? bonus < 10_000_000 ? `+${num(bonus)}` : num(bonus) : 'SIN BONUS', line: bonus ? `BONUS DE BOLA${prev.bonusX > 1 ? ` ×${prev.bonusX}` : ''}` : 'RAMPAS Y DIANAS SUMAN', text: bonus ? `BONUS ${num(bonus)}` : 'Sin bonus.' }
   const base = { ...prev, score, best: Math.max(prev.best, score), stats: { ramps: 0, loops: 0, drops: 0 }, rage: null, chain: 0, multiplier: 1, bonusX: 1, topLanes: [false, false, false] as [boolean, boolean, boolean], extraBalls: 0, wizard: null, wizardDone: prev.wizard ? prev.wizardDone + 1 : prev.wizardDone, ballSaveUntil: 0, shootAgain: false }
-  if (prev.ball >= prev.balls) return { ...base, phase: 'over', message: `FIN DE LA SESIÓN · ${score.toLocaleString('es-ES')}` }
-  return readyBall({ ...base, ball: prev.ball + 1, message: bonus ? `BONUS ${bonus.toLocaleString('es-ES')}` : 'TILT. Bonus perdido.' })
+  if (prev.ball >= prev.balls) return { ...base, phase: 'over', message: `${call.text} · FIN DE LA SESIÓN · ${num(score)}`, events: [call, { event: 'over', big: 'FIN', line: 'FIN DE LA SESIÓN', text: 'FIN DE LA SESIÓN' }] }
+  const next = readyBall({ ...base, ball: prev.ball + 1 })
+  return { ...next, message: `${call.text} · ${next.message}`, events: [call, ...next.events] }
 }
 
 /** One ball of a multiball drained while others are still in play: no bonus, the session goes on. */
@@ -291,12 +348,48 @@ export function drainExtra(prev: PinballState): PinballState {
   return { ...prev, extraBalls, message: extraBalls ? 'Quedan dos bolas.' : 'Fin del multiball.' }
 }
 
-/** Nudge: three per ball; the third warns, the fourth tilts (flippers die, bonus lost, the game goes on). */
-export function nudge(prev: PinballState): PinballState {
+/** What is left on the tilt meter right now. */
+export const nudgesNow = (s: PinballState, now: number) => Math.max(0, s.nudges - Math.floor((now - s.nudgeAt) / NUDGE_COOL_MS))
+/** Nudge: three in a row at most; the third warns, the fourth tilts (flippers die, bonus lost, the game goes on). */
+export function nudge(prev: PinballState, now = 0): PinballState {
   if (prev.phase !== 'playing') return prev
-  const nudges = prev.nudges + 1
-  if (nudges > MAX_NUDGES) return { ...prev, nudges, phase: 'tilt', message: 'TILT. Los flippers se apagan.' }
-  return { ...prev, nudges, message: nudges === MAX_NUDGES ? 'TILT WARNING' : prev.message }
+  const nudges = nudgesNow(prev, now) + 1, s = { ...prev, nudges, nudgeAt: now }
+  if (nudges > MAX_NUDGES) return { ...s, phase: 'tilt', message: `TILT · ${s.text.short.tilt}. Los flippers se apagan.`, events: [{ event: 'tilt', big: 'TILT', line: s.text.short.tilt, text: 'TILT. Los flippers se apagan.' }] }
+  return nudges === MAX_NUDGES ? { ...s, message: 'CUIDADO: otro empujón y TILT', events: [{ event: 'warning', big: 'CUIDADO', line: 'OTRO MÁS Y TILT', text: 'CUIDADO: otro empujón y TILT' }] } : s
+}
+
+/** What each shot is worth right now, for the arrows on the playfield: white = jackpot, amber = mode, blue = lock. */
+export type ShotLight = 'jackpot' | 'mode' | 'lock' | null
+export type ShotLights = { loop: ShotLight; ramp: ShotLight; saucer: ShotLight; boss: ShotLight }
+export function shotLights(s: PinballState, now: number): ShotLights {
+  if (s.phase !== 'playing') return { loop: null, ramp: null, saucer: null, boss: null }
+  const multi = s.extraBalls > 0, final = Boolean(s.wizard && s.wizard.until > now), mode: ShotLight = s.rage && s.rage.until > now ? 'mode' : null
+  return {
+    loop: multi || final || s.superLit ? 'jackpot' : mode,
+    ramp: multi || final || s.miniLit ? 'jackpot' : mode,
+    saucer: final || (multi && s.saucerJackpot) ? 'jackpot' : !multi && s.lockLit ? 'lock' : mode,
+    boss: bossLeft(s, now) > 0 ? mode : null,
+  }
+}
+
+const secs = (until: number, now: number) => `${Math.max(0, Math.ceil((until - now) / 1000))}s`
+/** Fixed lines of the display while nothing is being called out: what is running, and what to shoot. Up to 21 characters each. */
+export function displayLines(s: PinballState, now: number): { top: string; bottom: string } {
+  const top = `BOLA ${Math.min(s.ball, s.balls)}/${s.balls}`, t = s.text.short, right = (v: string) => `${top}${' '.repeat(Math.max(1, 21 - top.length - v.length))}${v}`
+  const mult = `N${s.level} ×${s.multiplier}`
+  if (s.phase === 'tilt') return { top: right(mult), bottom: 'TILT · SIN FLIPPERS' }
+  if (s.phase === 'launch' && !s.shootAgain) return { top: right(mult), bottom: `APUNTA A: ${(s.text.lanes ?? s.text.letters)[s.skill]}` }
+  if (s.phase !== 'playing') return { top: right(mult), bottom: '' }
+  if (s.wizard && s.wizard.until > now) return { top: right(secs(s.wizard.until, now)), bottom: 'FINAL: TODO VALE ×3' }
+  if (s.extraBalls > 0) return { top: right('PUNTOS ×2'), bottom: s.superLit ? `SUPER EN ${loopName(s.text)}` : 'JACKPOT EN LO BLANCO' }
+  if (s.rage && s.rage.until > now) return { top: right(`${secs(s.rage.until, now)} ×${s.rage.multiplier}`), bottom: `${t.mode}: FALTAN ${modeShots(s.rageDone) - s.rage.hits}` }
+  if (s.lockLit) return { top: right(mult), bottom: `BLOQUEO: ${t.saucer}` }
+  if (s.superLit) return { top: right(mult), bottom: `SUPER EN ${loopName(s.text)}` }
+  if (s.miniLit) return { top: right(mult), bottom: `MINI EN ${rampName(s.text)}` }
+  const left = s.drops.filter(d => !d).length
+  // The goal closest to being done.
+  if (left <= 2 && s.drops.some(Boolean)) return { top: right(mult), bottom: left === 1 ? 'FALTA 1 DIANA' : `FALTAN ${left} DIANAS` }
+  return { top: right(mult), bottom: `ENCIENDE ${s.text.letters.filter((_, i) => !s.jko[i]).join('-')}` }
 }
 
 /** Local record per table. TWO HANDS JOKANO keeps its original key so earlier records survive. */
