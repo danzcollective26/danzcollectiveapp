@@ -60,21 +60,22 @@ class PartidoEspejo extends Partido {
 class Directo {
   // o: { abre, sala, jefe, est, empieza(est | null), cambia() }
   constructor(o) {
-    Object.assign(this, o); this.listo = false; this.rival = null; this.M = null; this.serie = Math.random().toString(36).slice(2, 8); this.n = 0; this.nS = 0; this.suc = []; this.uId = 0; this.acum = 0; this.oido = 0; this.dentro = false; this.espera = false;
+    Object.assign(this, o); this.listo = false; this.rival = null; this.M = null; this.serie = Math.random().toString(36).slice(2, 8); this.n = 0; this.nS = 0; this.suc = []; this.uId = 0; this.acum = 0; this.oido = 0; this.dentro = false; this.espera = false; this.cola = 0; this.sitio = null;
     this.canal = this.abre('cano-' + this.sala, m => { try { this.oye(m); } catch (e) { console.warn(e); } }, si => { this.dentro = si; this.cambia(); });
     this.lat = setInterval(() => this.late(), 1000);
   }
   manda(m) { this.canal.manda(m); }
   late() {
-    const hay = !!this.rival && performance.now() - this.rival.t < 4000; if (this.hay !== hay) { this.hay = hay; this.cambia(); }
-    if (!this.M || this.pide) this.manda({ t: 'l', j: this.jefe ? 1 : 0, listo: this.listo, est: this.est || null }); this.pide = false;
+    const hay = !!this.rival && performance.now() - this.rival.t < 4000; if (this.hay !== hay) { this.hay = hay; if (!hay && !this.jefe) this.cola = 0; this.cambia(); }
+    if (this.jefe && !this.M && this.sitio && !(this.listo && hay && this.rival.listo)) { this.suelta(); this.cambia(); }
+    if (!this.M || this.pide) this.manda({ t: 'l', j: this.jefe ? 1 : 0, listo: this.listo, est: this.est || null, q: this.jefe ? this.cola : 0 }); this.pide = false;
   }
   oye(m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'l' && !!m.j !== this.jefe) {
-      const antes = this.rival; this.rival = { t: performance.now(), listo: !!m.listo, est: m.est }; if (!antes || antes.listo !== this.rival.listo) this.cambia();
+      const antes = this.rival; this.rival = { t: performance.now(), listo: !!m.listo, est: m.est }; const q = !this.jefe && Number.isInteger(m.q) ? m.q : this.cola; if (!antes || antes.listo !== this.rival.listo || q !== this.cola) { this.cola = q; this.cambia(); }
       if (this.M && !this.jefe && m.listo) this.pide = true; // el jefe ha vuelto a entrar: se le dice por dónde íbamos
-      if (this.jefe && !this.M && this.listo && m.listo) { const e = estVale(m.est), mia = estVale(this.est); this.empieza(e && (!mia || e.dura > mia.dura) ? e : mia); }
+      if (this.jefe && !this.M && this.listo && m.listo && this.cabe()) { const e = estVale(m.est), mia = estVale(this.est); this.empieza(e && (!mia || e.dura > mia.dura) ? e : mia); }
     } else if (m.t === 's' && !this.jefe) { if (!this.M && this.listo) this.empieza(null); this.oido = performance.now(); if (this.M) this.M.recibe(m); }
     else if (m.t === 'i' && this.jefe && this.M) {
       this.oido = performance.now(); const M = this.M, q = M.mandos[1], num = v => Number.isFinite(v) ? lim(v, -1, 1) : 0; if (m.n > (this.nI || 0) || m.s !== this.sI) { this.nI = m.n; if (m.s !== this.sI) { this.sI = m.s; this.uId = 0; } } else return;
@@ -82,18 +83,22 @@ class Directo {
       q.in = { x: num(m.x), z: num(m.z) };
     }
   }
+  // Con el directo lleno, el partido espera su turno. El jefe hace la cola y se lo cuenta al otro móvil.
+  cabe() { if (!this.turno) return true; this.sitio ||= this.turno(c => { this.tengo = !c; if (this.cola !== c) { this.cola = c; this.cambia(); this.late(); } }); return !!this.tengo; }
+  suelta() { this.sitio?.(); this.sitio = null; this.tengo = false; this.cola = 0; }
   // El jefe apunta lo que pasa para que el otro móvil lo cuente igual.
   suceso(e, a) { if (!this.jefe || CALLADOS.includes(e)) return; const M = this.M, cod = v => v === undefined ? null : Array.isArray(v) ? v.map(cod) : v && typeof v === 'object' ? v === M.b || v.i === undefined ? { b: [v.x, v.y, v.z, v.vx, v.vz].map(c2) } : { j: M.js.indexOf(v) } : v; this.suc.push([++this.nS, c2(M.reloj || 0), e, ...a.map(cod)]); if (this.suc.length > 14) this.suc.shift(); }
   arranca(M) { this.M = M; this.oido = performance.now() + 3000; this.acum = 1; this.acaba = 0; }
   tic(dt) {
     const M = this.M; if (!M) return; const corta = performance.now() - this.oido > 2500 && M.fase !== 'fin'; if (corta !== this.espera) { this.espera = corta; this.cambia(); }
     this.acum += dt; if (M.fase !== 'fin' && (this.gua = (this.gua || 0) + dt) > 1) { this.gua = 0; this.est = this.estado(); this.guarda(this.est); }
-    if (this.jefe) { if (this.acum < .1) return; this.acum = 0; if (M.fase === 'fin' && (this.acaba += .1) > 25) return; this.manda({ t: 's', k: this.serie, n: ++this.n, ...fotoDe(M), e: this.suc.filter(s => s[1] > (M.reloj || 0) - .7) }); }
-    else { const { x, z } = M.in, mu = Math.hypot(x - (this.ux || 0), z - (this.uz || 0)) > .08; if (!(M.prisa || this.acum > .25 || mu && this.acum > .09)) return; this.acum = 0; M.prisa = false; this.ux = x; this.uz = z; this.manda({ t: 'i', s: this.serie, n: ++this.n, x: c2(-x), z: c2(-z), b: M.pulsadas }); }
+    // Acabado el partido ya no gasta: el jefe repite el final de vez en cuando, por si el otro móvil no lo oyó.
+    if (this.jefe) { if (this.acum < (this.acaba > .5 ? 1 : .1)) return; if (M.fase === 'fin') { this.suelta(); if ((this.acaba += this.acum) > 25) return; } this.acum = 0; this.manda({ t: 's', k: this.serie, n: ++this.n, ...fotoDe(M), e: this.suc.filter(s => s[1] > (M.reloj || 0) - .7) }); }
+    else if (M.fase !== 'fin') { const { x, z } = M.in, mu = Math.hypot(x - (this.ux || 0), z - (this.uz || 0)) > .08; if (!(M.prisa || this.acum > .25 || mu && this.acum > .09)) return; this.acum = 0; M.prisa = false; this.ux = x; this.uz = z; this.manda({ t: 'i', s: this.serie, n: ++this.n, x: c2(-x), z: c2(-z), b: M.pulsadas }); }
   }
   // Marcador y tiempo, siempre vistos desde el equipo A, para seguir si se corta.
   estado() { const M = this.M, g = l => this.jefe ? [...l] : girado(l); return { goles: g(M.goles), tantos: g(M.tantos), flow: g(M.flow), pts: g(M.pts), pod: g(M.pod), t: M.t, dura: M.dura, oro: !!M.oro, seg: !!M.seg }; }
-  cierra() { clearInterval(this.lat); this.canal.cierra(); this.M = null; }
+  cierra() { this.suelta(); clearInterval(this.lat); this.canal.cierra(); this.M = null; }
 }
 const estVale = e => { try { const p = (l, a, b) => Array.isArray(l) && l.length === 2 && l.every(v => Number.isFinite(v) && v >= a && v <= b); return e && p(e.goles, 0, 5) && p(e.flow, 0, 100) && p(e.pts, 0, 1e6) && p(e.pod, 0, 2) && e.t >= 0 && e.t <= 150 && e.dura >= 0 && Array.isArray(e.tantos) && e.tantos.length === 2 && e.tantos.every(l => Array.isArray(l) && l.length === 4 && l.every(n => Number.isInteger(n) && n >= 0 && n < 6)) && Math.max(...e.goles) < 5 ? e : null; } catch (x) { return null; } };
 if (typeof module !== 'undefined') module.exports = { PartidoEspejo, Directo };

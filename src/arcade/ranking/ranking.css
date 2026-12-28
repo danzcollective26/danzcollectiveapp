@@ -1,0 +1,43 @@
+@font-face{font-family:'Rank Anton';src:url('/fonts/anton/anton-latin-400.woff2') format('woff2');font-weight:400;font-display:swap}
+/* Shared tables. Self-contained: it opens over games with very different styles. */
+.rank-open{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 14px;border:0;background:none;color:inherit;font:800 14px/1.2 system-ui,sans-serif;letter-spacing:.03em;cursor:pointer}
+.rank-open .rank-cup{flex:none}
+.rank-open:focus-visible{outline:3px solid currentColor;outline-offset:-3px}
+.arcade-console-menu .lobby-dock>.rank-open{justify-self:center;min-height:44px;padding:6px 16px;border:0;border-radius:12px;background:#0b1f27cc;color:#f5f1df;font:800 14px/1.2 system-ui,sans-serif;letter-spacing:.03em}
+.rank-veil{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:end center;background:#000b;touch-action:auto;cursor:default;user-select:text;-webkit-user-select:text}
+.rank-sheet,.rank-sheet *{box-sizing:border-box}
+.rank-sheet{display:flex;flex-direction:column;gap:12px;width:min(100%,520px);height:min(88dvh,720px);padding:14px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));border-radius:20px 20px 0 0;background:#14120f;color:#f5f1df;font:500 15px/1.4 system-ui,sans-serif;text-align:left;animation:rank-up .22s ease-out}
+@keyframes rank-up{from{transform:translateY(40px);opacity:0}}
+.rank-sheet:focus{outline:0}
+.rank-sheet header{display:flex;align-items:center;justify-content:space-between}
+.rank-sheet h2{margin:0;font:400 30px/1 'Rank Anton',Impact,'Arial Narrow',sans-serif;letter-spacing:.01em;color:inherit}
+.rank-sheet p{margin:0;font:inherit;color:inherit}
+.rank-sheet button,.rank-sheet .rank-main{min-height:44px;margin:0;padding:8px 14px;border:0;border-radius:10px;background:#2b2823;color:#f5f1df;font:800 14px/1.2 system-ui,sans-serif;letter-spacing:.02em;text-transform:none;text-decoration:none;box-shadow:none;transform:none;cursor:pointer}
+.rank-sheet button:disabled{opacity:.45;cursor:default}
+.rank-sheet .rank-close{width:44px;padding:0;border-radius:50%}
+.rank-sheet .rank-main{display:grid;place-items:center;width:100%;min-height:50px;background:#d9fa69;color:#15170c;font-size:16px}
+.rank-sheet :is(button,a,select,input):focus-visible{outline:3px solid #f5f1df;outline-offset:2px}
+.rank-tabs{display:flex;gap:6px}
+.rank-sheet .rank-tabs button{flex:1 1 0;min-width:0;padding:8px 6px}
+.rank-sheet :is(.rank-tabs,.rank-scope) button[aria-pressed=true]{background:#f5f1df;color:#14120f}
+.rank-pick{display:grid;gap:4px}.rank-pick span,.rank-alias span{font-size:14px;color:#c2bbab}
+.rank-pick select,.rank-alias input{width:100%;min-height:48px;padding:8px 12px;border:1px solid #6b6557;border-radius:10px;background:#211e1a;color:#f5f1df;font:700 16px system-ui,sans-serif}
+.rank-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rank-head strong{display:grid;font-size:18px;line-height:1.2}.rank-head small{font-size:14px;font-weight:500;color:#c2bbab}.rank-head em{font-style:normal;color:#c2bbab}
+.rank-scope{display:flex;gap:4px}
+.rank-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;border-block:1px solid #35312a}
+.rank-body ol{margin:0;padding:0;list-style:none}
+.rank-body li{display:grid;grid-template-columns:36px minmax(0,1fr) auto auto;align-items:center;gap:8px;min-height:44px;padding:0 6px;border-bottom:1px solid #26231e;font-variant-numeric:tabular-nums}
+.rank-body li i{font:400 19px/1 'Rank Anton',Impact,'Arial Narrow',sans-serif;color:#c2bbab}.rank-body li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-body li small{font-weight:800;font-size:12px}.rank-body li span{grid-column:4;font-weight:800}
+.rank-body li[data-place='1'] i{color:#ffd23f;font-size:26px}.rank-body li[data-place='2'] i{color:#dfe6ea;font-size:23px}.rank-body li[data-place='3'] i{color:#e39a5c;font-size:23px}
+.rank-body li[data-me]{background:#d9fa69;color:#15170c}.rank-body li[data-me] i{color:inherit}
+.rank-body .rank-far{margin-top:10px}
+.rank-empty{display:grid;gap:14px;padding:28px 6px;text-align:center}
+.rank-sheet footer,.rank-sheet form{display:grid;gap:10px}
+.rank-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.rank-row p{flex:1 0 100%}.rank-row button{flex:1 1 0}
+.rank-alias{display:grid;gap:4px}
+.rank-agree{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;font-size:14px;line-height:1.35}.rank-agree input{width:22px;height:22px;margin:0;accent-color:#d9fa69}
+@media(min-width:700px) and (min-height:600px){.rank-veil{place-items:center}.rank-sheet{border-radius:20px}}
+@media(max-height:480px){.rank-sheet{height:100dvh;width:min(100%,720px);border-radius:0;gap:6px;padding-top:6px;overflow-y:auto}.rank-body{flex:none;overflow:visible}}
+@media(prefers-reduced-motion:reduce){.rank-sheet{animation:none}}

@@ -24,6 +24,8 @@ export default defineConfig({
   ],
   webServer: {
     env: {
+      // The live rooms go over the Supabase stand-in; the Cloudflare server is tried apart (cloudflare/salas).
+      VITE_DIRECTO_URL: process.env.DANZ_DIRECTO_URL || '',
       VITE_SNAKE_COMPETITION_ENABLED: 'true',
       VITE_SUPABASE_URL: 'https://danz-test.supabase.co',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_danz_test_key',

@@ -1,4 +1,5 @@
 import { useBackStep } from '../backStep'
+import { ScoreRank } from '../ranking/Ranking'
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import ArcadeLobby from '../ArcadeLobby'
 import GameSurface from '../GameSurface'
@@ -42,6 +43,7 @@ function writeSaved(s: DropState | null) { try { if (s) sessionStorage.setItem(S
 const lower = (t: string) => t[0].toLowerCase() + t.slice(1)
 const allStars = (records: Partial<Record<DropDifficulty, DropRecord>>) => MODE_ORDER.reduce((sum, id) => sum + starsFor(records[id], id), 0)
 const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n)
+const TABLES = ['drop-tranquila', 'drop-normal', 'drop-lleno'] as const
 const recordLabel = (r: DropRecord | undefined, mode: DropDifficulty) => !r ? 'Sin jugar' : r.won ? `${starText(starsFor(r, mode))} · ${r.lives} de aforo${r.after ? ` · AFTER ${r.after}` : ''}` : `Hasta oleada ${r.wave}`
 const ENEMY_SIZE: Record<EnemyType, number> = { waterparty: 15, guysong: 14, tentacion: 19, hippies: 12, multipasao: 16, patinetero: 15, segurata: 25 }
 /** Waddle period per type in ms: Guy Song hurries, Tentación struts, the bouncer plods. Computed per frame (no CSS animation per sprite). */
@@ -256,7 +258,8 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       summary={`${MAPS[mode].name} · ${WAVES} oleadas · aforo ${d.lives} · caja ${d.money}`}
       event={stars > 0 ? <p className="drop-lobby-chip">★ {stars}/{MODE_ORDER.length * 3} estrellas</p> : undefined}
       onBack={onBack}
-      action={{ label: 'JUGAR AHORA', hint: 'Práctica local · sin DANZPOINTS', onClick: () => start() }}
+      ranking={{ boards: TABLES, start: `drop-${mode}` }}
+      action={{ label: 'JUGAR AHORA', hint: 'Clasifica la oleada a la que llegas en AFTER HOURS', onClick: () => start() }}
       settings={<div className="drop-lobby-settings">
         <LookPicker look={shown} onLook={setLook}/>
         <p className="drop-lobby-note"><b>{MAPS[mode].name}.</b> {MAPS[mode].note}</p>
@@ -408,6 +411,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
           <li className={game.phase === 'won' && game.lives >= level.lives * .75 ? 'is-done' : undefined}>Guardar tres cuartos del aforo</li>
           <li className={game.phase === 'won' && challenge.done(game) ? 'is-done' : undefined}>Reto: {lower(challenge.label)}</li>
         </ul>}
+        {over && game.after && <ScoreRank board={`drop-${game.difficulty}`} score={game.wave} boards={TABLES}/>}
         {opened.map(t => <p key={t} className="drop-mvp drop-opened"><img src={towerArt(t, 1, undefined, shown)} alt="" width="56" height="56"/><span><small>DEFENSA NUEVA</small><b>{DEFENSES[t].name}</b> {DEFENSES[t].note}</span></p>)}
         {mvp && <p className="drop-mvp"><img src={towerArt(mvp.type, mvp.level, mvp.branch, shown)} alt="" width="56" height="56"/><span><small>MVP DE LA NOCHE</small><b>{towerName(mvp)}</b> {Math.round(mvp.dealt ?? 0).toLocaleString('es-ES')} de daño</span></p>}
         {game.phase === 'won' && NEXT_MODE[game.difficulty] && <button type="button" className="drop-play" onClick={nextNight}>SIGUIENTE NOCHE: {DIFFICULTIES[NEXT_MODE[game.difficulty]!].name}</button>}
