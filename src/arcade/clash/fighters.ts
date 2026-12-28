@@ -110,7 +110,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   jokannon: {
     id: 'jokannon', name: 'JOKANNON', studio: 'Impresión 3D · agresivo', initials: 'JK', color: '#ff8a1f', accent: '#3a3a40',
-    walk: 5.6, backWalk: 4.4, jumpVelocity: 21, jumpSpeed: 6.2, health: 950,
+    walk: 5.6, backWalk: 4.4, jumpVelocity: 21, jumpSpeed: 6.2, health: 930,
     quotes: { intro: 'Capa a capa, como debe ser.', win: 'Impresión terminada.', super: '¡IMPRESIÓN XL!' },
     moves: {
       ...common,
