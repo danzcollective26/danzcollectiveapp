@@ -97,6 +97,9 @@ export const STYLE: Record<Fighter['def'], Style> = {
   alpixel: style({ hy: 136, lean: -4, yaw: 14, look: 26, ax: 48, bx: -48, px: 78, py: 226, pz: 26, qx: 30, qy: 206, qz: 54 }, { yaw: 70, lean: -4, px: -6, py: 214, pz: 54, qx: -46, qy: 186, qz: 50 }, { hx: 20, hy: 126, lean: 10, yaw: -16, look: 52, px: 166, py: 212, pz: -22, qx: -36, qy: 190, qz: 62 }, 1.3, 1.2, 0.9),
 }
 
+/** Where the heavy blow of each one lands, from the feet. */
+export const heavyHeight = (def: Fighter['def']) => { const { ax, ay, px, py, qx, qy } = STYLE[def].heavy; return [[px, py], [qx, qy], [ax - 20, ay]].sort((a, b) => b[0] - a[0])[0][1] }
+
 /** Faces: opening of eyes and mouth, width of the mouth, height and tilt of the brows. */
 export const FACE = {
   calm: { eyes: 0.82, mouth: 1, wide: 1, brow: 0, tilt: 0 },

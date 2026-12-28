@@ -11,7 +11,7 @@ import type { ClashStageName } from './scenery.ts'
 
 type FighterId = FighterDef['id']
 /** Add one when engine.ts changes how a fight plays out. */
-const RULES = 3
+const RULES = 4
 /** Both phones must compute the same fight: a change in any blow is noticed by itself. */
 const VERSION = hash(`${RULES}${JSON.stringify(FIGHTERS)}`), BEAT = 800
 /** Silence that shows the waiting sign, and silence that ends the fight. */

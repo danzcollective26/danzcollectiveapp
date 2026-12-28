@@ -4,7 +4,7 @@ import { createClash, stepClash, GUARD_MAX, HYPE_MAX, NO_INPUT } from '../src/ar
 import { FIGHTERS, FIGHTER_IDS } from '../src/arcade/clash/fighters.ts'
 import { RULES, dailyFor, dailyResult, dailyStars, dailyView, dayKey, holdDailyRule, parseDaily, shareDaily, startDailyRound, type DailyRule } from '../src/arcade/clash/daily.ts'
 import { ENDINGS } from '../src/arcade/clash/endings.ts'
-import { RIGS, reach, rigName, settle } from '../src/arcade/clash/rig3d.ts'
+import { RIGS, reach, rigFor, rigName, settle } from '../src/arcade/clash/rig3d.ts'
 import { fighterMotion } from '../src/arcade/clash/motion.ts'
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, 25) + n * 86_400_000).toISOString().slice(0, 10)
@@ -80,7 +80,7 @@ test('3D bodies: limbs keep their length and every state has a pose', () => {
     const f = createClash({ p1: id, p2: id, training: true }).fighters[0]
     for (const state of ['idle', 'walk', 'crouch', 'jump', 'hitstun', 'blockstun', 'knockdown', 'ko', 'win', 'dash', 'backdash', 'dizzy', 'land'] as const) for (const frame of [0, 5, 40]) {
       Object.assign(f, { state, frame }); const m = fighterMotion(f, frame, false), name = rigName(f, m)
-      assert.ok(RIGS[name], `${id} ${state}`); assert.ok(Object.values(settle(RIGS[name], m)).every(Number.isFinite))
+      assert.ok(RIGS[name], `${id} ${state}`); assert.ok(Object.values(settle(rigFor(f, m), m, f)).every(Number.isFinite))
     }
     f.state = 'attack'
     for (const move of Object.keys(FIGHTERS[id].moves) as (keyof typeof FIGHTERS[typeof id]['moves'])[]) for (let frame = 0; frame < 60; frame += 3) { Object.assign(f, { move, frame }); assert.ok(RIGS[rigName(f, fighterMotion(f, frame, false))], `${id} ${move}`) }

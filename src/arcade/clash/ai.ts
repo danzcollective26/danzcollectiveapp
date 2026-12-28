@@ -10,7 +10,7 @@
  * between exists, so a ladder can climb without steps.
  */
 import { HYPE_MAX, defOf, moveOf, NO_INPUT, type Axis, type ClashInput, type ClashState, type PlayerId } from './engine.ts'
-import { moveLength, type HitLevel, type MoveSlot } from './fighters.ts'
+import { moveLength, type FighterDef, type HitLevel, type MoveSlot } from './fighters.ts'
 
 export type Difficulty = 'facil' | 'normal' | 'dificil'
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = { facil: 'FÁCIL', normal: 'NORMAL', dificil: 'DIFÍCIL' }
@@ -29,6 +29,23 @@ const MEMORY = 30
 export function profileAt(level: number): Profile {
   const at = Math.max(0, Math.min(2, level)), low = PROFILES[Math.min(1, Math.floor(at))], high = PROFILES[Math.min(1, Math.floor(at)) + 1], t = at - Math.min(1, Math.floor(at))
   return Object.fromEntries((Object.keys(low) as (keyof Profile)[]).map(k => [k, low[k] + (high[k] - low[k]) * t])) as unknown as Profile
+}
+
+/** How much each one likes every idea; 1 is the common amount. The level says how well they do it, this says what they do. */
+type Taste = 'walk' | 'run' | 'poke' | 'rush' | 'hop' | 'shoot' | 'wait' | 'jab' | 'low' | 'close' | 'special' | 'slip'
+const TEMPER: Record<FighterDef['id'], Partial<Record<Taste, number>>> = {
+  juanfranela: { poke: 1.8, rush: 1.6, slip: 1.8, wait: 1.2, hop: 0.4, run: 0.6, close: 0.7 },
+  chicharro: { jab: 1.6, rush: 1.3, run: 1.3, special: 1.2, shoot: 1, wait: 0.7 },
+  jokannon: { run: 1.8, rush: 1.6, jab: 1.3, special: 1.5, wait: 0.4, slip: 0.4 },
+  luismisil: { hop: 2.3, shoot: 1.5, walk: 0.7, low: 0.6, close: 0.7 },
+  mesm: { shoot: 1.7, wait: 1.5, slip: 1.6, run: 1.3 },
+  roncero: { wait: 1.9, slip: 1.6, poke: 1.5, shoot: 1.3, run: 0.5, hop: 0.4, special: 0.7 },
+  cosanostra: { walk: 1.5, wait: 0.9, poke: 1.3, special: 2.2, run: 0.7, hop: 0.2, slip: 0.4 },
+  leonidas: { walk: 1.6, run: 1.4, close: 2.6, hop: 0.9, poke: 0.7, slip: 0.4 },
+  bauldozer: { run: 1.4, rush: 0.9, poke: 1.3, low: 1.3, wait: 0.5, slip: 0.3 },
+  tomyhawk: { shoot: 2.2, poke: 1.5, slip: 1.5, run: 0.6, close: 0.7 },
+  monolito: { walk: 2, wait: 1.2, close: 2, special: 1.4, run: 0.3, hop: 0.15, slip: 0.2 },
+  alpixel: { run: 1.4, hop: 1.1, shoot: 1.4, jab: 1.4, special: 1.3, slip: 1.3, low: 1.3, wait: 0.8 },
 }
 
 interface View {
@@ -66,7 +83,7 @@ function random(cpu: Cpu) {
 function observe(state: ClashState, player: PlayerId): View {
   const self = state.fighters[player], opp = state.fighters[player === 0 ? 1 : 0]
   const move = opp.state === 'attack' ? moveOf(opp) : null
-  const shot = state.projectiles.find(p => p.owner !== player && Math.sign(self.x - p.x) === Math.sign(p.vx))
+  const shot = state.projectiles.find(p => p.owner !== player && p.power > 0 && Math.sign(self.x - p.x) === Math.sign(p.vx))
   return {
     oppX: opp.x, oppY: opp.y, oppVy: opp.vy, oppAir: opp.y > 30, oppMove: move ? opp.move : null, oppLevel: move ? move.level : null,
     oppBusy: move ? Math.max(0, moveLength(move) + opp.extra - opp.frame) : opp.state === 'dizzy' ? opp.stun : 0,
@@ -100,6 +117,11 @@ function decide(cpu: Cpu, state: ClashState, view: View) {
   const toward = (view.oppX >= self.x ? 1 : -1) as Axis
   const back = -toward as Axis
   const hasShot = Boolean(moves.special.projectile), grabs = moves.special.level === 'throw'
+  if (self.y > 0) {
+    // Second jump to change where it comes down; otherwise, kick on the way down.
+    if ((defOf(self).perk.jumps ?? 0) > self.airJumps && self.vy < 4 && dist > 90 && random(cpu) < 0.4) return go(cpu, step(toward, -1, null, 2))
+    return go(cpu, dist < 190 && self.vy < 6 ? step(0, 0, 'a', 4) : step(0, 0, null, 3))
+  }
   // Nobody reacts equally fast every time.
   cpu.lag = Math.round(p.delay + random(cpu) * p.drift)
   if (random(cpu) < p.idle) return go(cpu, step(0, 0, null, 12))
@@ -132,28 +154,36 @@ function decide(cpu: Cpu, state: ClashState, view: View) {
     return go(cpu, step(back, level === 'low' ? 1 : 0, null, 20, true))
   }
   if (self.hype >= HYPE_MAX && dist < 210 && random(cpu) < p.aggression * 0.5) return go(cpu, step(0, 0, 'c', 3))
-  const roll = random(cpu)
-  if (dist > 420) {
-    if (hasShot && roll < 0.3) return go(cpu, step(0, 0, 'b', 3))
-    if (roll < 0.3 + p.aggression * 0.35) return go(cpu, step(toward, 0, null, 2), step(0, 0, null, 2), step(toward, 0, null, 12))
-    return go(cpu, step(toward, 0, null, 16))
-  }
-  if (dist > 175) {
-    if (roll < 0.28) return go(cpu, step(toward, 0, null, 9))
+  const taste = TEMPER[self.def], { aggression } = p, heavy = dist <= reachOf(state, cpu.player, 'heavy')
+  const run = (frames: number) => [step(toward, 0, null, 2), step(0, 0, null, 2), step(toward, 0, null, frames)]
+  if (dist > 420) return pick(cpu, taste, [
+    ['shoot', hasShot ? 0.3 : 0, [step(0, 0, 'b', 3)]], ['run', aggression * 0.35, run(12)], ['walk', 0.55, [step(toward, 0, null, 16)]],
+  ])
+  if (dist > 175) return pick(cpu, taste, [
+    ['walk', 0.28, [step(toward, 0, null, 9)]],
     // A heavy that cannot arrive is a gift: walk in instead.
-    if (roll < 0.28 + p.aggression * 0.18) return go(cpu, step(toward, 0, dist <= reachOf(state, cpu.player, 'heavy') ? 'a' : null, dist <= reachOf(state, cpu.player, 'heavy') ? 3 : 7))
-    if (roll < 0.28 + p.aggression * 0.3) return go(cpu, step(toward, 0, moves.special2.projectile || dist <= reachOf(state, cpu.player, 'special2') + 20 ? 'b' : null, 5))
-    if (roll < 0.28 + p.aggression * 0.42) return go(cpu, step(toward, -1, null, 20), step(0, 0, 'a', 4))
-    if (roll < 0.28 + p.aggression * 0.55 && hasShot) return go(cpu, step(0, 0, 'b', 3))
-    if (roll < 0.86) return go(cpu, step(back, 0, null, 10, true))
-    return go(cpu, step(toward, 0, null, 2), step(0, 0, null, 2), step(toward, 0, null, 9))
-  }
-  if (roll < 0.28) return go(cpu, step(0, 0, 'a', 3))
-  if (roll < 0.42) return go(cpu, step(0, 1, 'a', 3))
-  if (roll < 0.58) return go(cpu, step(toward, 0, 'a', 3))
-  if (roll < 0.58 + p.aggression * 0.14) return go(cpu, grabs || random(cpu) < 0.4 ? step(0, 0, 'b', 3) : step(toward, 0, 'b', 3))
-  if (roll < 0.76) return go(cpu, step(back, 0, null, 2), step(0, 0, null, 2), step(back, 0, null, 3))
-  return go(cpu, step(back, random(cpu) < 0.4 ? 1 : 0, null, 14, true))
+    ['poke', aggression * 0.18, [step(toward, 0, heavy ? 'a' : null, heavy ? 3 : 7)]],
+    ['rush', aggression * 0.12, [step(toward, 0, moves.special2.projectile || dist <= reachOf(state, cpu.player, 'special2') + 20 ? 'b' : null, 5)]],
+    ['hop', aggression * 0.12, [step(toward, -1, null, 20), step(0, 0, 'a', 4)]],
+    ['shoot', hasShot ? aggression * 0.13 : 0, [step(0, 0, 'b', 3)]],
+    ['wait', 0.58 - aggression * 0.55, [step(back, 0, null, 10, true)]],
+    ['run', 0.14, run(9)],
+  ])
+  return pick(cpu, taste, [
+    ['jab', 0.28, [step(0, 0, 'a', 3)]], ['low', 0.14, [step(0, 1, 'a', 3)]], ['close', 0.16, [step(toward, 0, 'a', 3)]],
+    ['special', aggression * 0.14, [grabs || random(cpu) < 0.4 ? step(0, 0, 'b', 3) : step(toward, 0, 'b', 3)]],
+    ['slip', 0.18 - aggression * 0.14, [step(back, 0, null, 2), step(0, 0, null, 2), step(back, 0, null, 3)]],
+    // Through the rival and out behind them.
+    ['run', defOf(self).perk.ghost ? 0.07 : 0, [...run(14), step(0, 0, 'a', 3)]],
+    ['wait', 0.24, [step(back, random(cpu) < 0.4 ? 1 : 0, null, 14, true)]],
+  ])
+}
+
+/** One idea by weight, bent by the taste of the fighter. */
+function pick(cpu: Cpu, taste: Partial<Record<Taste, number>>, ideas: [Taste, number, Plan[]][]) {
+  const weights = ideas.map(([name, weight]) => Math.max(0, weight) * (taste[name] ?? 1))
+  let left = random(cpu) * weights.reduce((a, b) => a + b, 0)
+  go(cpu, ...ideas[Math.max(0, weights.findIndex(w => (left -= w) < 0))][2])
 }
 
 /** One look per attack seen: remember it and, if it can arrive, raise the guard. */
@@ -195,7 +225,7 @@ export function cpuInput(cpu: Cpu, state: ClashState): ClashInput {
       cpu.rolled = id
       if (random(cpu) < p.combo * (self.contact === 'hit' ? 1 : 0.35)) {
         const drop = self.hype >= HYPE_MAX && self.contact === 'hit' && self.move !== 'jab'
-        const next = drop ? step(0, 0, 'c', 3) : self.move === 'jab' ? step(toward, 0, 'a', 3) : self.move === 'heavy' || self.move === 'low' ? step(toward, 0, 'b', 3) : null
+        const next = drop ? step(0, 0, 'c', 3) : self.move === 'jab' ? step(toward, 0, 'a', 3) : self.move === 'heavy' || self.move === 'low' ? step(toward, 0, 'b', 3) : self.move === 'special2' && self.hype >= (defOf(self).perk.buy ?? Infinity) && !drop ? step(0, 0, 'b', 3) : null
         if (next) go(cpu, next)
       }
     }

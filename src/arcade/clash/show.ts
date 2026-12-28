@@ -5,6 +5,7 @@
 import { BEAT_FRAMES, BODY, STAGE, defOf, moveOf, type ClashEvent, type ClashState, type Fighter, type PlayerId, ROUNDS_TO_WIN } from './engine'
 import { crescent, star } from './fx'
 import { strikePoses } from './motion'
+import { heavyHeight } from './rig3d'
 import type { Pen } from './pen'
 import type { ClashStageName } from './scenery'
 
@@ -32,14 +33,14 @@ export const hex = (color: string) => Number.parseInt(color.slice(1), 16)
 
 interface Burst { x: number; y: number; age: number; life: number; size: number; color: number; kind: 'hit' | 'block' | 'cut' | 'ring'; dir: number; turn: number }
 interface Shard { x: number; y: number; vx: number; vy: number; age: number; life: number; color: number; size: number }
-export type LabelName = 'beat' | 'armor' | 'cut' | 'counter' | 'break' | 'tech' | 'stale'
+export type LabelName = 'beat' | 'armor' | 'cut' | 'counter' | 'break' | 'tech' | 'stale' | 'buy'
 export interface Label { name: LabelName; age: number; x: number; y: number; player: PlayerId }
 /** Only one word per fighter at a time: the most important one stays. */
-const WEIGHT: Record<LabelName, number> = { break: 6, cut: 5, counter: 4, armor: 3, tech: 3, beat: 2, stale: 1 }
+const WEIGHT: Record<LabelName, number> = { break: 6, cut: 5, counter: 4, armor: 3, tech: 3, buy: 3, beat: 2, stale: 1 }
 export const LABEL_LIFE = 48
 export const LABELS: Record<LabelName, [string, string, number]> = {
   beat: ['AL BEAT!', '#ffd23f', 30], armor: ['AGUANTA', '#ff9a5f', 24], cut: ['¡CORTE!', '#7dffda', 38], counter: ['¡A LA CONTRA!', '#ff6f4f', 30],
-  break: ['¡GUARDIA ROTA!', '#ffffff', 36], tech: ['SE SUELTA', '#d9ff6b', 26], stale: ['MUY VISTO', '#a99fba', 22],
+  break: ['¡GUARDIA ROTA!', '#ffffff', 36], tech: ['SE SUELTA', '#d9ff6b', 26], stale: ['MUY VISTO', '#a99fba', 22], buy: ['¡COMPRADO!', '#ffd23f', 30],
 }
 export const labelPop = (l: Label) => l.age < 6 ? 1.5 - l.age / 12 : 1
 export const labelY = (l: Label) => Math.min(352, l.y) + l.age * 0.7
@@ -183,7 +184,7 @@ export class Show {
       const by = state.fighters[e.player], dir = by.facing
       // The impact goes where the drawn fist or foot is, not at a fixed height.
       const strike = by.state === 'attack' && !moveOf(by)?.projectile ? strikePoses(by)[0] : null
-      const at = strike ? by.y + { jab: 232, cross: 192, upper: 236, sweep: by.y > 0 ? 120 : 44, guard: 170, crouch: 90 }[strike] : e.y
+      const at = strike && by.move === 'heavy' ? by.y + heavyHeight(by.def) : strike ? by.y + { jab: 232, cross: 192, upper: 236, sweep: by.y > 0 ? 120 : 44, guard: 170, crouch: 90 }[strike] : e.y
       switch (e.type) {
         case 'hit': case 'throw': {
           const value = e.value ?? 0
@@ -206,6 +207,8 @@ export class Show {
         case 'break': this.burst('ring', e.x, e.y - 40, 190, 0xffffff, dir); this.burst('hit', e.x, e.y - 40, 90, 0x55d6ff, dir); this.say('break', e.player, e.x, e.y + 60); jolt(14, dir); break
         case 'tech': this.burst('ring', e.x, e.y, 90, 0xd9ff6b, dir); this.say('tech', e.player, e.x, e.y + 80); break
         case 'armor': this.burst('ring', e.x, e.y, 110, 0xff9a3f, dir); this.say('armor', e.player, e.x, e.y + 90); break
+        case 'buy': this.burst('ring', e.x, e.y, 130, 0xffd23f, dir); this.say('buy', e.player, e.x, e.y + 90); break
+        case 'back': this.burst('ring', e.x, e.y, 50, 0x8fe07a, dir); break
         case 'clash': this.burst('hit', e.x, e.y, 70, 0xc8ff3f, dir); break
         case 'super': this.superDim = 70; if (!reduced) { this.flash = 6; this.punch = 0.12 } break
         case 'ko': {

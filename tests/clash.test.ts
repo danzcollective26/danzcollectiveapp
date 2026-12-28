@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { BEAT_FRAMES, FREEZE, GUARD_MAX, HYPE, HYPE_MAX, NO_INPUT, clashSignature, createClash, stepClash, type ClashInput, type ClashState, type ClashEvent } from '../src/arcade/clash/engine.ts'
 import { createCpu, cpuInput, dummyInput } from '../src/arcade/clash/ai.ts'
 import { existsSync } from 'node:fs'
-import { FIGHTERS, FIGHTER_IDS, moveLength } from '../src/arcade/clash/fighters.ts'
+import { FIGHTERS, FIGHTER_IDS, moveLength, type FighterDef } from '../src/arcade/clash/fighters.ts'
 
 const N = NO_INPUT
 const input = (partial: Partial<ClashInput>): ClashInput => ({ ...N, ...partial })
@@ -11,7 +11,7 @@ const input = (partial: Partial<ClashInput>): ClashInput => ({ ...N, ...partial 
 /** Nobody touches anything until the fight reaches that phase. */
 function until(s: ClashState, ...phases: ClashState['phase'][]) { for (let i = 0; i < 600 && !phases.includes(s.phase); i++) stepClash(s, [N, N]) }
 
-function ready(p1: 'chicharro' | 'roncero' = 'chicharro', p2: 'chicharro' | 'roncero' = 'roncero', gap = 120) {
+function ready(p1: FighterDef['id'] = 'chicharro', p2: FighterDef['id'] = 'roncero', gap = 120) {
   const s = createClash({ p1, p2 })
   until(s, 'fight')
   assert.equal(s.phase, 'fight')
@@ -97,7 +97,7 @@ test('Chicharro\'s armoured special absorbs one hit and keeps going', () => {
 test('AL BEAT: from the second attack in a row on the beat there is extra HYPE, never extra damage', () => {
   // Two jabs one beat apart; `late` moves both off the beat.
   const pair = (late: number) => {
-    const s = ready(), got: ClashEvent[] = []
+    const s = ready('jokannon'), got: ClashEvent[] = []
     while ((s.frame + 1 - late) % BEAT_FRAMES !== 0) stepClash(s, [N, N])
     const from = s.frame, press = new Set([0, 60])
     let start = s.fighters[0].hype

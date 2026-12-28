@@ -15,7 +15,7 @@ export type MoveSlot = 'jab' | 'heavy' | 'low' | 'air' | 'throw' | 'special' | '
 
 /** Drawing used for a projectile; the hitbox stays the plain rectangle in the engine. */
 export type ShotLook = 'pins' | 'match' | 'bills' | 'missile' | 'axe' | 'pixel' | 'tag'
-export interface ProjectileData { speed: number; w: number; h: number; y: number; life: number; look?: ShotLook }
+export interface ProjectileData { speed: number; w: number; h: number; y: number; life: number; look?: ShotLook; /** Climbs or drops towards the rival, px per frame. */ seek?: number }
 export interface MoveData {
   name: string
   startup: number
@@ -44,6 +44,33 @@ export interface MoveData {
   rise?: number
 }
 
+/** What only this fighter can do. The engine reads the numbers; `name` and `how` explain them to the player. */
+export interface Perk {
+  name: string; how: string
+  /** Extra damage from this distance on. */
+  far?: [distance: number, extra: number]
+  /** One attack on the beat is already rhythm, and on the beat the counter skips these frames. */
+  beat?: number
+  /** Damage lost per hit of a combo (0.1 for everybody else). */
+  fade?: number
+  /** Jumps in the air. */
+  jumps?: number
+  /** HYPE paid to chain a special that has landed into another one. */
+  buy?: number
+  /** Extra frames to do a CORTE. */
+  cut?: number
+  /** How much more its blows spend the guard of the rival. */
+  grind?: number
+  /** Extra reach of the grabs. */
+  grip?: number
+  /** Its shot turns round and comes back, this strong. */
+  back?: number
+  /** Share of the pushes it takes, and how much faster its guard recovers. */
+  rock?: [push: number, guard: number]
+  /** Its dash goes through the rival. */
+  ghost?: boolean
+}
+
 export interface FighterDef {
   id: 'juanfranela' | 'chicharro' | 'jokannon' | 'luismisil' | 'mesm' | 'roncero' | 'cosanostra' | 'leonidas' | 'bauldozer' | 'tomyhawk' | 'monolito' | 'alpixel'
   name: string
@@ -56,6 +83,7 @@ export interface FighterDef {
   jumpVelocity: number
   jumpSpeed: number
   health: number
+  perk: Perk
   moves: Record<MoveSlot, MoveData>
   quotes: { intro: string; win: string; super: string }
 }
@@ -70,7 +98,8 @@ const common = {
 export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   chicharro: {
     id: 'chicharro', name: 'CHICHA-BASS', studio: 'Música · técnico', initials: 'CB', color: '#e8213a', accent: '#f4f0e6',
-    walk: 5.2, backWalk: 4.2, jumpVelocity: 21, jumpSpeed: 6, health: 1050,
+    walk: 5.2, backWalk: 4.2, jumpVelocity: 21, jumpSpeed: 6, health: 1070,
+    perk: { name: 'AL COMPÁS', how: 'Le basta un golpe al ritmo para tener premio, y al ritmo su contragolpe sale antes.', beat: 6 },
     quotes: { intro: 'Una más y nos vamos.', win: 'Era la última. Ahora sí.', super: '¡HIPHOP BASS!' },
     moves: {
       ...common,
@@ -83,7 +112,8 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   roncero: {
     id: 'roncero', name: 'RON007', studio: 'Moda y gestión · distancia', initials: 'R7', color: '#1f7bff', accent: '#9fd2ff',
-    walk: 5, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.6, health: 980,
+    walk: 5, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.6, health: 990,
+    perk: { name: 'SANGRE FRÍA', how: 'Tiene más margen para hacer el CORTE.', cut: 4 },
     quotes: { intro: 'Me llamo Ron. Ron Cero Cero Siete.', win: 'Agitado, no removido.', super: '¡LICENCIA PARA BAILAR!' },
     moves: {
       ...common,
@@ -97,7 +127,8 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
 
   juanfranela: {
     id: 'juanfranela', name: 'JUANFRANELA', studio: 'Moda · distancia', initials: 'JF', color: '#5fd4ff', accent: '#0b0b0f',
-    walk: 5.1, backWalk: 4.5, jumpVelocity: 20, jumpSpeed: 5.6, health: 1010,
+    walk: 5.1, backWalk: 4.5, jumpVelocity: 20, jumpSpeed: 5.6, health: 1030,
+    perk: { name: 'A MEDIDA', how: 'Sus golpes desde lejos pegan un 20 % más.', far: [165, 0.2] },
     quotes: { intro: 'Te tomo medidas en un segundo.', win: 'Te queda grande.', super: '¡MORDISCO A MEDIDA!' },
     moves: {
       ...common,
@@ -110,7 +141,8 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   jokannon: {
     id: 'jokannon', name: 'JOKANNON', studio: 'Impresión 3D · agresivo', initials: 'JK', color: '#ff8a1f', accent: '#3a3a40',
-    walk: 5.6, backWalk: 4.4, jumpVelocity: 21, jumpSpeed: 6.2, health: 930,
+    walk: 5.6, backWalk: 4.4, jumpVelocity: 21, jumpSpeed: 6.2, health: 920,
+    perk: { name: 'CAPA SOBRE CAPA', how: 'Sus combos casi no pierden fuerza.', fade: 0.06 },
     quotes: { intro: 'Capa a capa, como debe ser.', win: 'Impresión terminada.', super: '¡IMPRESIÓN XL!' },
     moves: {
       ...common,
@@ -123,12 +155,13 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   luismisil: {
     id: 'luismisil', name: 'LUISMÍSIL', studio: 'Música · aéreo', initials: 'LM', color: '#ff4fa8', accent: '#f4f0e6',
-    walk: 5, backWalk: 4.4, jumpVelocity: 23, jumpSpeed: 6.6, health: 980,
+    walk: 5, backWalk: 4.4, jumpVelocity: 23, jumpSpeed: 6.6, health: 1005,
+    perk: { name: 'SEGUNDA FASE', how: 'Salta otra vez en el aire, y su misil persigue.', jumps: 1 },
     quotes: { intro: 'Tres, dos, uno…', win: 'Impacto confirmado.', super: '¡CUENTA ATRÁS!' },
     moves: {
       ...common,
       heavy: { name: 'Propulsor', startup: 9, active: 5, recovery: 19, damage: 85, hitstun: 20, blockstun: 14, push: 5, box: [40, 40, 110, 60], level: 'mid', advance: 2 },
-      special: { name: 'Misil teledirigido', startup: 14, active: 1, recovery: 24, damage: 56, hitstun: 20, blockstun: 12, push: 4, box: [40, 140, 40, 40], level: 'mid', projectile: { speed: 6, w: 50, h: 28, y: 170, life: 170, look: 'missile' } },
+      special: { name: 'Misil teledirigido', startup: 14, active: 1, recovery: 24, damage: 56, hitstun: 20, blockstun: 12, push: 4, box: [40, 140, 40, 40], level: 'mid', projectile: { speed: 6, w: 50, h: 28, y: 170, life: 170, seek: 1.5, look: 'missile' } },
       special2: { name: 'Picado', startup: 9, active: 12, recovery: 20, damage: 97, hitstun: 22, blockstun: 14, push: 6, box: [20, 40, 100, 180], level: 'high', advance: 11, knockdown: true },
       antiair: { name: 'Despegue', startup: 3, active: 10, recovery: 27, damage: 114, hitstun: 30, blockstun: 18, push: 3, box: [10, 140, 70, 160], level: 'mid', invuln: [1, 9], rise: 16, launch: 13, knockdown: true },
       super: { name: 'DROP: Cuenta atrás', startup: 12, active: 18, recovery: 30, damage: 66, hitstun: 24, blockstun: 12, push: 2, box: [0, 0, 180, 300], level: 'mid', advance: 10, hits: 5, invuln: [1, 14], knockdown: true },
@@ -136,7 +169,8 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   mesm: {
     id: 'mesm', name: 'M$M', studio: 'Impresión · tramposo', initials: 'M$', color: '#f2c230', accent: '#f4f0e6',
-    walk: 4.9, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.8, health: 945,
+    walk: 4.9, backWalk: 4.4, jumpVelocity: 20, jumpSpeed: 5.8, health: 1035,
+    perk: { name: 'TODO TIENE PRECIO', how: 'Si acierta un especial, paga 25 de HYPE y encadena otro.', buy: 25 },
     quotes: { intro: '¿Cuánto cuesta esta pista?', win: 'Comprado. Con factura.', super: '¡LO COMPRO TODO!' },
     moves: {
       ...common,
@@ -149,7 +183,8 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   cosanostra: {
     id: 'cosanostra', name: 'COSA NOSTRA', studio: 'Vídeo y diseño · pesado', initials: 'CN', color: '#c9a227', accent: '#0b0b0f',
-    walk: 4, backWalk: 3.6, jumpVelocity: 18, jumpSpeed: 5, health: 1135,
+    walk: 4, backWalk: 3.6, jumpVelocity: 18, jumpSpeed: 5, health: 1165,
+    perk: { name: 'OFERTA IRRECHAZABLE', how: 'Bloquearle gasta la guardia mucho antes.', grind: 0.25 },
     quotes: { intro: 'Esto es cosa nuestra.', win: 'Y… ¡corten!', super: '¡AFTERMOVIE!' },
     moves: {
       ...common,
@@ -162,7 +197,8 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   leonidas: {
     id: 'leonidas', name: 'LEÓNIDAS', studio: 'Música y sello · agarres', initials: 'LE', color: '#d8202c', accent: '#c9923a',
-    walk: 4.5, backWalk: 3.9, jumpVelocity: 19, jumpSpeed: 5.2, health: 1090,
+    walk: 4.5, backWalk: 3.9, jumpVelocity: 19, jumpSpeed: 5.2, health: 1050,
+    perk: { name: 'FICHAJE CERRADO', how: 'Agarra desde más lejos que nadie.', grip: 18 },
     quotes: { intro: '¡Esto es DANZ!', win: 'Esta noche cenamos en la pista.', super: '¡DISCO DE ORO!' },
     moves: {
       ...common,
@@ -175,11 +211,12 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   bauldozer: {
     id: 'bauldozer', name: 'BAULDOZER', studio: 'Producción · cargas', initials: 'BZ', color: '#ffd21f', accent: '#0b0b0f',
-    walk: 4.6, backWalk: 4, jumpVelocity: 19, jumpSpeed: 5.4, health: 1052,
+    walk: 4.6, backWalk: 4, jumpVelocity: 19, jumpSpeed: 5.4, health: 945,
+    perk: { name: 'CARGA PESADA', how: 'Su golpe fuerte aguanta un golpe sin pararse.' },
     quotes: { intro: 'Esto lo monto yo.', win: 'Hecho a medida.', super: '¡DESMONTAJE!' },
     moves: {
       ...common,
-      heavy: { name: 'Flight case', startup: 11, active: 5, recovery: 20, damage: 112, hitstun: 22, blockstun: 15, push: 7, box: [40, 60, 105, 90], level: 'mid', advance: 2 },
+      heavy: { name: 'Flight case', startup: 11, active: 5, recovery: 20, damage: 100, hitstun: 22, blockstun: 15, push: 7, box: [40, 60, 105, 90], level: 'mid', advance: 2, armor: [5, 12] },
       special: { name: 'Carretilla', startup: 12, active: 14, recovery: 28, damage: 98, hitstun: 26, blockstun: 16, push: 10, box: [30, 30, 100, 130], level: 'mid', advance: 13, armor: [4, 10], knockdown: true },
       special2: { name: 'Truss', startup: 13, active: 6, recovery: 24, damage: 66, hitstun: 22, blockstun: 12, push: 6, box: [30, 0, 200, 50], level: 'low', knockdown: true },
       antiair: { name: 'Mesa personalizada', startup: 5, active: 10, recovery: 26, damage: 115, hitstun: 28, blockstun: 16, push: 5, box: [10, 140, 90, 140], level: 'mid', armor: [1, 9], rise: 6, launch: 10, knockdown: true },
@@ -188,7 +225,8 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   tomyhawk: {
     id: 'tomyhawk', name: 'TOMYHAWK', studio: 'Música y sello · distancia', initials: 'TH', color: '#2fbf4f', accent: '#a8743a',
-    walk: 5.1, backWalk: 4.5, jumpVelocity: 20, jumpSpeed: 5.8, health: 1010,
+    walk: 5.1, backWalk: 4.5, jumpVelocity: 20, jumpSpeed: 5.8, health: 995,
+    perk: { name: 'BUMERÁN', how: 'El hacha vuelve y puede dar otra vez.', back: 0.5 },
     quotes: { intro: 'Afilando el lanzamiento.', win: 'Corte final.', super: '¡LLUVIA DE HACHAS!' },
     moves: {
       ...common,
@@ -201,7 +239,8 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   },
   alpixel: {
     id: 'alpixel', name: 'ALPIXEL', studio: 'Vídeo y diseño · glitch', initials: 'AP', color: '#ff2fd6', accent: '#30e6ff',
-    walk: 5.1, backWalk: 4.6, jumpVelocity: 21, jumpSpeed: 6, health: 970,
+    walk: 5.1, backWalk: 4.6, jumpVelocity: 21, jumpSpeed: 6, health: 1015,
+    perk: { name: 'GLITCH', how: 'Su carrera atraviesa al rival y le sale por la espalda.', ghost: true },
     quotes: { intro: 'Esto no es un bug, es una feature.', win: 'Error 404: rival no encontrado.', super: '¡EXPORTANDO!' },
     moves: {
       ...common,
@@ -215,6 +254,7 @@ export const FIGHTERS: Record<FighterDef['id'], FighterDef> = {
   monolito: {
     id: 'monolito', name: 'MONOLITO', studio: 'Seguridad · jefe final', initials: 'MO', color: '#ffd400', accent: '#0b0b0f',
     walk: 4.4, backWalk: 3.6, jumpVelocity: 18, jumpSpeed: 5, health: 1235,
+    perk: { name: 'PUERTA CERRADA', how: 'Casi no retrocede y recupera antes la guardia.', rock: [0.4, 2] },
     quotes: { intro: 'Hoy no entras.', win: 'Fuera. Y no vuelvas.', super: '¡LISTA NEGRA!' },
     moves: {
       ...common,

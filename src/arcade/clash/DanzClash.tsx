@@ -6,11 +6,12 @@ import { turnText } from '../turno'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createClashAudio, type ClashAudio } from './audio'
 import { createCpu, cpuInput, dummyInput, levelName, DIFFICULTY_LABEL, LEVEL, type Cpu, type Difficulty, type DummyMode } from './ai'
-import { GUARD_MAX, HYPE_MAX, NO_INPUT, ROUNDS_TO_WIN, ROUND_FRAMES, createClash, stepClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
+import { FIRST_SIGN, GUARD_MAX, HYPE_MAX, NO_INPUT, ROUNDS_TO_WIN, ROUND_FRAMES, createClash, stepClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
 import { FIGHTERS, FIGHTER_IDS, ROSTER, fighterArt, fighterFace, type FighterDef } from './fighters'
 import { ARCADE_KEY, ARCADE_STEPS, PATIENCE, arcadeLadder, arcadeResult, climbOf, easeRung, rungLevel, parseArcade, type ArcadeSave, type Rung } from './arcade'
 import { DAILY_KEY, RULES, dailyFor, dailyResult, dailyStars, dailyView, dayKey, holdDailyRule, parseDaily, shareDaily, startDailyRound, type Daily } from './daily'
 import { ENDINGS } from './endings'
+import { talkOf } from './rivals'
 import { ClashPodium } from './ClashPodium'
 import { FIRST_LESSON, TRIALS, trackTrial, wantsAttack, type TrialRun } from './trials'
 import { easyChain, newTally, tallyUp, tipFor } from './help'
@@ -77,7 +78,11 @@ const KEYS: Record<string, [PlayerId, keyof Held, number]> = {
   ArrowLeft: [1, 'x', -1], ArrowRight: [1, 'x', 1], ArrowUp: [1, 'y', -1], ArrowDown: [1, 'y', 1], KeyK: [1, 'a', 1], KeyL: [1, 'b', 1], Semicolon: [1, 'c', 1],
 }
 const lockLandscape = () => { try { void (window.screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape')?.catch(() => undefined) } catch { /* Orientation lock is optional. */ } }
-const verdict = (winner: PlayerId | 'draw', s: ClashState) => winner === 'draw' ? 'EMPATE — «Nadie cierra la pista hoy.»' : `${FIGHTERS[s.fighters[winner].def].name} GANA — «${FIGHTERS[s.fighters[winner].def].quotes.win}»`
+const verdict = (winner: PlayerId | 'draw', s: ClashState) => {
+  if (winner === 'draw') return 'EMPATE — «Nadie cierra la pista hoy.»'
+  const { def } = s.fighters[winner]
+  return `${FIGHTERS[def].name} GANA — «${talkOf(def, s.fighters[winner ? 0 : 1].def).win}»`
+}
 const continues = (n: number) => n === 0 ? 'ninguna continuación' : n === 1 ? '1 continuación' : `${n} continuaciones`
 const emptyHeld = (): Held => ({ x: 0, y: 0, a: false, b: false, c: false })
 const clampAxis = (v: number): Axis => (v > 0 ? 1 : v < 0 ? -1 : 0)
@@ -100,7 +105,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const boutRef = useRef<Bout | null>(null)
   const [trial, setTrial] = useState<TrialRun>({ index: 0, lit: 0 })
   const trialRef = useRef(trial)
-  const [matchId, setMatchId] = useState(0)
+  const [matchId, setMatchId] = useState(0), [skipped, setSkipped] = useState(-1)
   const [reduced] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
   const stage = useRef<HTMLDivElement>(null)
   const hud = useRef<HTMLDivElement>(null)
@@ -204,7 +209,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
           cut.dataset.side = String(e.player)
           cut.style.setProperty('--c', FIGHTERS[f.def].color)
           const img = cut.querySelector('img'); if (img) img.src = fighterFace(f.def)
-          const label = cut.querySelector('span'); if (label) label.textContent = e.move ?? 'DROP'
+          const label = cut.querySelector('span'); if (label) label.textContent = FIGHTERS[f.def].quotes.super
+          const under = cut.querySelector('small'); if (under) under.textContent = FIGHTERS[f.def].name
           cut.classList.remove('on'); void cut.offsetWidth; cut.classList.add('on')
         } else text = e.move ?? 'DROP'
       }
@@ -313,7 +319,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) { if (pausedRef.current && !counting.current) resume(); else pause() } return }
       if (!KEYS[e.code] || pausedRef.current) return
-      e.preventDefault(); keys.current.add(e.code)
+      e.preventDefault(); keys.current.add(e.code); if (!e.repeat) skipIntroRef.current()
       const [owner, field] = KEYS[e.code]
       if (field === 'a' || field === 'b' || field === 'c') latched.current[setupRef.current.mode === 'versus' ? owner : 0].add(field)
     }
@@ -391,6 +397,13 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     const difficulty: Difficulty = setup.difficulty === 'dificil' ? 'normal' : 'facil'
     setFalls(0); update({ difficulty }); open(arcade, { difficulty })
   }
+  /** The presentation can be cut short, except online, where both phones count the same frames. */
+  const skipIntro = () => {
+    const s = state.current
+    if (!s || setupRef.current.mode === 'online' || s.phase !== 'intro' || s.round > 1 || s.phaseFrame >= FIRST_SIGN - 1) return
+    s.phaseFrame = FIRST_SIGN - 1; setSkipped(matchId)
+  }
+  const skipIntroRef = useRef(skipIntro); skipIntroRef.current = skipIntro
   const skipTrial = () => { trialRef.current = { index: trialRef.current.index + 1, lit: 0 }; setTrial(trialRef.current) }
   /** The room decides when a fight starts; every new `match` is one. */
   const onRoom = useCallback((view: RoomView | null) => setOnline(view), [])
@@ -472,6 +485,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
           </div>}
           {climbing && arcade.cleared[me] !== undefined && <button type="button" onClick={() => setEnding(me)}>VER EL FINAL DE {FIGHTERS[me].name}</button>}
           {climbing && <small>{arcade.cleared[me] !== undefined ? `★ ARCADE completado con ${continues(arcade.cleared[me])}. ` : ''}{climb.continues > 0 ? `Continuaciones: ${climb.continues}. ` : ''}Cada luchador guarda su propia escalera.</small>}
+          <p className="clash-perk" style={{ '--c': FIGHTERS[pair[side]].color } as CSSProperties}><b>{FIGHTERS[pair[side]].perk.name}</b> {FIGHTERS[pair[side]].perk.how}</p>
           <small>{FIGHTERS[pair[side]].studio} · Especial: {FIGHTERS[pair[side]].moves.special.name} · {FIGHTERS[pair[side]].moves.super.name}</small>
         </fieldset>}
         {setup.mode === 'cpu' && <fieldset className="clash-field"><legend>DIFICULTAD</legend>
@@ -543,13 +557,15 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
         <div className="clash-timer" data-timer>{lessons ? '∞' : ROUND_FRAMES / 60}</div>
       </div>
       <div className="clash-banner" data-banner aria-live="assertive" />
-      <div className="clash-cutin" data-cutin aria-hidden="true"><img alt="" width={96} height={96} /><span /></div>
+      <div className="clash-cutin" data-cutin aria-hidden="true"><img alt="" width={96} height={96} /><div><span /><small /></div></div>
     </div>
-    <div className="clash-intro" key={matchId} aria-hidden="true">
-      {([0, 1] as PlayerId[]).map(i => { const f = FIGHTERS[bout.fighters[i]]; return <figure key={i} className={`clash-intro-side clash-intro-side-${i}`} style={{ '--c': f.color } as CSSProperties}>
-        <img src={fighterArt(f.id)} alt="" width={262} height={560} decoding="async" /><figcaption>{f.name}<small>«{f.quotes.intro}»</small></figcaption>
+    <div className="clash-intro" key={matchId} data-skip={!together || undefined} data-gone={skipped === matchId || undefined} aria-hidden="true" onPointerDown={skipIntro}>
+      {([0, 1] as PlayerId[]).map(i => { const f = FIGHTERS[bout.fighters[i]], talk = talkOf(bout.fighters[i], bout.fighters[i ? 0 : 1]); return <figure key={i} className={`clash-intro-side clash-intro-side-${i}`} style={{ '--c': f.color } as CSSProperties}>
+        <img src={fighterArt(f.id)} alt="" width={262} height={560} decoding="async" /><figcaption>{f.name}<small data-late={(talk.rivals ? talk.answers : i === 1) || undefined}>«{talk.intro}»</small></figcaption>
       </figure> })}
       <b>VS</b>
+      {talkOf(...bout.fighters).rivals && <i>RIVALES</i>}
+      {!together && <span>TOCA PARA EMPEZAR</span>}
       {bout.lesson ? <em>PRIMERA CLASE</em> : bout.rung && <em>{bout.rung.boss ? 'JEFE FINAL' : `COMBATE ${bout.step + 1} DE ${ARCADE_STEPS}`}</em>}
       {bout.daily && <em>{RULES[bout.daily.rule][0]}</em>}
     </div>
@@ -597,7 +613,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       <button type="button" onClick={() => setPanel('settings')}>AJUSTES</button>
     </div>}
     {result && !gone && <div className="clash-overlay" role="dialog" aria-label="Fin del combate">
-      <h2>{champion ? '¡CAMPEÓN DE LA PISTA!' : result.winner === 'draw' ? 'EMPATE' : together ? (won ? '¡GANAS!' : 'GANA TU RIVAL') : result.winner === 0 ? (versus ? 'GANA P1' : '¡GANAS!') : (versus ? 'GANA P2' : 'GANA LA CPU')}</h2>
+      <h2>{champion ? '¡CAMPEÓN DE LA PISTA!' : result.winner === 'draw' ? 'EMPATE' : together ? (won ? '¡GANAS!' : 'GANA TU RIVAL') : result.winner === 0 ? (versus ? 'GANA P1' : '¡GANAS!') : (versus ? 'GANA P2' : `TE GANA ${names[1]}`)}</h2>
       <p>{result.text}</p>
       {result.tip && <p className="clash-tip"><b>CONSEJO</b> {result.tip}</p>}
       {setup.mode === 'cpu' && <small>Récord local: {record.wins} G · {record.losses} P</small>}

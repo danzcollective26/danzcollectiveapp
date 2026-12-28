@@ -106,7 +106,7 @@ export class Objects {
     const [a, b] = state.fighters
     for (const [f, rival] of [[a, b], [b, a]]) {
       const def = defOf(f), shot = def.moves.special.projectile
-      if (shot) this.shot({ owner: 0, x: 0, y: shot.y, vx: 1, w: shot.w, h: shot.h, life: 1, onBeat: false, rep: 0 }, def, 0)
+      if (shot) this.shot({ owner: 0, x: 0, y: shot.y, vx: 1, w: shot.w, h: shot.h, life: 1, onBeat: false, rep: 0, power: 1 }, def, 0)
       for (const move of Object.keys(def.moves) as MoveSlot[]) {
         const m = def.moves[move], fake = { ...f, state: 'attack' as const, move }
         if (move === 'super') for (const t of [0.2, 0.5, 0.85, 1]) this.drop({ ...fake, frame: (m.startup + m.active) * t }, rival, 0)

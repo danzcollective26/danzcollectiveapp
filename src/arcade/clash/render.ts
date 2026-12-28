@@ -34,7 +34,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
     if (retro) ratio = RETRO_LINES / (parent.clientHeight || 540)
     return [Math.max(1, Math.round((parent.clientWidth || 960) * ratio)), Math.max(1, Math.round((parent.clientHeight || 540) * ratio))] as const
   }
-  const stageName = hooks.stage === 'estudio' ? 'estudio' : 'pista'
+  const stageName = hooks.stage ?? 'pista'
 
   class ClashScene extends Phaser.Scene {
     layers: { image: Phaser.GameObjects.Image; layer: Layer }[] = []
@@ -181,6 +181,15 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
           for (const [r, alpha] of [[58, 0.07], [34, 0.12], [20, 0.2]]) g.fillStyle(0xffc46a, alpha + pulse * 0.07).fillCircle(x, y, r * zoom)
           g.fillStyle(0xfff0c8, 1).fillCircle(x, y, 9 * zoom)
         }
+        return
+      }
+      if (stageName === 'puerta') {
+        // Rain, slanted, brighter near the lamps.
+        for (let i = 0; i < 90; i++) {
+          const fall = reduced ? 0 : t * (640 + i % 5 * 90), x = lx((i * 173.3) % 1700 - 150, 0.8), y = (((i * 97.7 + fall) % 620) - 20) * zoom
+          g.lineStyle(Math.max(1, 1.6 * zoom), 0xbcd4ff, i % 3 ? 0.16 : 0.32).lineBetween(x, y, x - 7 * zoom, y + 30 * zoom)
+        }
+        g.fillStyle(0xff4f8f, 0.04 + pulse * 0.05).fillCircle(lx(700, 0.65), ground - 500 * zoom, 260 * zoom)
         return
       }
       // Equaliser running along the LED wall.

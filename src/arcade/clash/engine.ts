@@ -12,8 +12,9 @@ export const STAGE = { width: 1400, left: 70, right: 1330, maxGap: 820 } as cons
 export const ROUND_FRAMES = 60 * FPS
 export const INTRO_FRAMES = 90
 /** The first round waits for the presentation of both fighters, then shows its own sign. */
-export const FIRST_INTRO_FRAMES = 156
-const FIRST_SIGN = 90
+export const FIRST_INTRO_FRAMES = 222
+/** Frame of the first sign: the card of the presentation is gone by then. */
+export const FIRST_SIGN = 156
 export const KO_FRAMES = 130
 /** Everything stops for a moment: when a DROP starts, on a K.O. and on the one that ends the match. */
 export const FREEZE = { super: 24, ko: 22, last: 30 } as const
@@ -84,6 +85,8 @@ export interface Fighter {
   wake: 0 | 'roll' | 'wait'
   armorUsed: boolean
   airUsed: boolean
+  /** Jumps already done in the air. */
+  airJumps: number
   crouchBlock: boolean
   pushVx: number
   pushFrames: number
@@ -123,8 +126,8 @@ export interface Fighter {
   buffer: { a: number; b: number; c: number }
   prev: ClashInput
 }
-export interface Projectile { owner: PlayerId; x: number; y: number; vx: number; w: number; h: number; life: number; onBeat: boolean; rep: number }
-export type ClashEventType = 'round' | 'fight' | 'beat' | 'hit' | 'block' | 'armor' | 'throw' | 'super' | 'projectile' | 'clash' | 'swing' | 'ko' | 'timeup' | 'over' | 'jump' | 'land' | 'cut' | 'break' | 'tech' | 'dash'
+export interface Projectile { owner: PlayerId; x: number; y: number; vx: number; w: number; h: number; life: number; onBeat: boolean; rep: number; /** Strength of the hit: less on the way back. */ power: number }
+export type ClashEventType = 'round' | 'fight' | 'beat' | 'hit' | 'block' | 'armor' | 'throw' | 'super' | 'projectile' | 'clash' | 'swing' | 'ko' | 'timeup' | 'over' | 'jump' | 'land' | 'cut' | 'break' | 'tech' | 'dash' | 'buy' | 'back'
 export interface ClashEvent { type: ClashEventType; counter?: boolean; stale?: boolean; /** Last hit of a DROP. */ final?: boolean; /** Attack behind a swing, a hit or a block, and whose it is. */ slot?: MoveSlot; by?: FighterDef['id']; player: PlayerId; x: number; y: number; value?: number; onBeat?: boolean; move?: string }
 export interface ClashOptions { p1: FighterDef['id']; p2: FighterDef['id']; training?: boolean }
 export interface ClashState {
@@ -151,7 +154,7 @@ export const moveOf = (f: Fighter): MoveData | null => f.move ? defOf(f).moves[f
 function makeFighter(def: FighterDef['id'], player: PlayerId): Fighter {
   return {
     def, x: player === 0 ? 480 : 920, y: 0, vx: 0, vy: 0, facing: player === 0 ? 1 : -1, hp: FIGHTERS[def].health, hype: 0,
-    state: 'idle', frame: 0, stun: 0, move: null, moveHits: 0, moveOnBeat: false, beats: 0, wake: 0, armorUsed: false, airUsed: false, crouchBlock: false,
+    state: 'idle', frame: 0, stun: 0, move: null, moveHits: 0, moveOnBeat: false, beats: 0, wake: 0, armorUsed: false, airUsed: false, airJumps: 0, crouchBlock: false,
     pushVx: 0, pushFrames: 0, combo: 0, comboDamage: 0, rounds: 0, calm: 0,
     guard: GUARD_MAX, guardRest: 0, contact: null, contactAge: 0, extra: 0, rep: 0, lastSlot: null, streak: 0, sinceMove: STALE_FRAMES, before: [null, 0, STALE_FRAMES, 0], attacks: 0,
     backAge: 0, backRest: CUT_REST, aimX: 0, aimY: 0, aimAge: 99, tapDir: 0, tapAge: 99, dash: 0, dashBuffer: 0, throwSafe: 0, buffer: { a: 0, b: 0, c: 0 }, prev: { ...NO_INPUT },
@@ -210,7 +213,9 @@ function startMove(state: ClashState, f: Fighter, slot: MoveSlot, player: Player
   f.before = [f.lastSlot, f.streak, f.sinceMove, f.beats]
   f.state = 'attack'; f.move = slot; f.frame = 0; f.moveHits = 0; f.armorUsed = false
   f.beats = !isOnBeat(state.frame) ? 0 : f.sinceMove < STALE_FRAMES ? f.beats + 1 : 1
-  f.moveOnBeat = f.beats > 1
+  const { beat } = defOf(f).perk
+  f.moveOnBeat = f.beats > (beat ? 0 : 1)
+  if (beat && slot === 'special2' && f.beats) f.frame = beat
   f.streak = f.lastSlot === slot && f.sinceMove < STALE_FRAMES ? f.streak + 1 : 0
   f.lastSlot = slot; f.sinceMove = 0; f.attacks += 1; f.contact = null; f.contactAge = 0
   // Three jabs in a row are fair game; any other move is stale from its second use.
@@ -257,6 +262,11 @@ function startAction(state: ClashState, f: Fighter, slot: MoveSlot, player: Play
 function act(state: ClashState, f: Fighter, input: ClashInput, player: PlayerId, grab: boolean) {
   const forward = input.x === f.facing
   const airborne = !grounded(f)
+  if (airborne && f.state === 'jump' && input.y === -1 && f.prev.y !== -1 && f.airJumps < (defOf(f).perk.jumps ?? 0)) {
+    f.airJumps += 1; f.frame = 0; f.vy = defOf(f).jumpVelocity * 0.72; f.vx = input.x * defOf(f).jumpSpeed
+    state.events.push({ type: 'jump', player, x: f.x, y: f.y })
+    return true
+  }
   if (f.buffer.c && f.hype >= HYPE_MAX && !airborne) return startAction(state, f, 'super', player)
   if (f.buffer.b && !airborne) {
     const slot: MoveSlot = input.y === 1 ? 'antiair' : forward ? 'special2' : 'special'
@@ -281,7 +291,7 @@ function lateAim(state: ClashState, f: Fighter, input: ClashInput, player: Playe
   startMove(state, f, slot, player)
   f.moveOnBeat = moveOnBeat; f.beats = beats; f.aimX = input.x; f.aimY = input.y
 }
-const canGrab = (f: Fighter, opp: Fighter) => Math.abs(opp.x - f.x) < THROW_RANGE && grounded(opp) && opp.throwSafe <= 0 && !['hitstun', 'blockstun', 'knockdown', 'ko', 'dizzy'].includes(opp.state)
+const canGrab = (f: Fighter, opp: Fighter) => Math.abs(opp.x - f.x) < THROW_RANGE + (defOf(f).perk.grip ?? 0) && grounded(opp) && opp.throwSafe <= 0 && !['hitstun', 'blockstun', 'knockdown', 'ko', 'dizzy'].includes(opp.state)
 
 /** Cancel ladder: jab, then heavy or sweep (only if the jab landed), then a special, then the DROP. */
 const RANK: Record<MoveSlot, number> = { jab: 1, low: 2, heavy: 2, special: 3, special2: 3, antiair: 3, super: 4, air: 9, throw: 9 }
@@ -289,9 +299,12 @@ function cancel(state: ClashState, f: Fighter, player: PlayerId) {
   if (!f.move || !f.contact || f.contactAge > CANCEL_FRAMES || !grounded(f)) return false
   const rank = RANK[f.move], forward = f.aimX === f.facing, down = f.aimY === 1
   if (f.buffer.c && f.hype >= HYPE_MAX && rank < 4) return startAction(state, f, 'super', player)
-  if (f.buffer.b && rank < 3) {
+  const { buy } = defOf(f).perk, paid = rank === 3 && buy !== undefined && f.contact === 'hit' && f.hype >= buy
+  if (f.buffer.b && (rank < 3 || paid)) {
     const slot: MoveSlot = down ? 'antiair' : forward ? 'special2' : 'special'
+    if (paid && slot === f.move) return false
     if (defOf(f).moves[slot].level === 'throw' || (slot === 'special' && defOf(f).moves.special.projectile && state.projectiles.some(p => p.owner === player))) return false
+    if (paid) { f.hype -= buy!; state.events.push({ type: 'buy', player, x: f.x, y: 200, value: buy }) }
     return startAction(state, f, slot, player)
   }
   if (f.buffer.a && rank < 2 && f.contact === 'hit' && (forward || down)) return startAction(state, f, down ? 'low' : 'heavy', player)
@@ -307,7 +320,7 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
   if (f.contact) f.contactAge += 1
   if (f.throwSafe > 0) f.throwSafe -= 1
   if (f.guardRest > 0) f.guardRest -= 1
-  else if (f.state !== 'blockstun' && f.guard < GUARD_MAX) f.guard = Math.min(GUARD_MAX, f.guard + 0.4)
+  else if (f.state !== 'blockstun' && f.guard < GUARD_MAX) f.guard = Math.min(GUARD_MAX, f.guard + 0.4 * (def.perk.rock?.[1] ?? 1))
   switch (f.state) {
     case 'hitstun':
       if (f.stun > 0) f.stun -= 1
@@ -318,7 +331,8 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
       break
     case 'dash': case 'backdash': {
       const back = f.state === 'backdash', length = back ? DASH.back : DASH.forward
-      f.vx = (back ? -f.facing * def.backWalk : f.facing * def.walk) * DASH.speed * (f.frame > length - 5 ? 0.4 : 1)
+      if (def.perk.ghost && !back) { const o = state.fighters[player === 0 ? 1 : 0]; f.facing = Math.sign(o.x - f.x) as 1 | -1 || f.facing }
+      f.vx = (back ? -f.facing * def.backWalk : f.dash * def.walk) * DASH.speed * (f.frame > length - 5 ? 0.4 : 1)
       if (!back && f.frame > DASH.free && live && act(state, f, input, player, grab)) break
       if (f.frame >= length) setIdle(f, input)
       break
@@ -348,7 +362,7 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
       if (move.rise && f.frame === move.startup) { f.vy = move.rise; f.y = Math.max(f.y, 1) }
       if (live && move.projectile && f.frame === move.startup && !state.projectiles.some(p => p.owner === player)) {
         const p = move.projectile
-        state.projectiles.push({ owner: player, x: f.x + f.facing * 60, y: p.y, vx: f.facing * p.speed, w: p.w, h: p.h, life: p.life, onBeat: f.moveOnBeat, rep: f.rep })
+        state.projectiles.push({ owner: player, x: f.x + f.facing * 60, y: p.y, vx: f.facing * p.speed, w: p.w, h: p.h, life: p.life, onBeat: f.moveOnBeat, rep: f.rep, power: 1 })
         state.events.push({ type: 'projectile', player, x: f.x, y: p.y })
       }
       if (f.frame > end && grounded(f) && f.move !== 'air') setIdle(f, input)
@@ -364,7 +378,7 @@ function updateFighter(state: ClashState, player: PlayerId, input: ClashInput, l
         break
       }
       if (live && input.y === -1) {
-        f.state = 'jump'; f.frame = 0; f.vy = def.jumpVelocity; f.y = 1; f.vx = input.x * def.jumpSpeed; f.airUsed = false
+        f.state = 'jump'; f.frame = 0; f.vy = def.jumpVelocity; f.y = 1; f.vx = input.x * def.jumpSpeed; f.airUsed = false; f.airJumps = 0
         state.events.push({ type: 'jump', player, x: f.x, y: 0 })
         break
       }
@@ -416,6 +430,7 @@ function leash(state: ClashState, from: number[]) {
 function separate(state: ClashState) {
   const [a, b] = state.fighters
   if (a.y > 110 || b.y > 110) return
+  if (state.fighters.some(f => f.state === 'dash' && defOf(f).perk.ghost)) return
   const dx = b.x - a.x
   const gap = Math.abs(dx)
   if (gap >= PUSH_MIN) return
@@ -452,17 +467,18 @@ function addHype(f: Fighter, amount: number) { f.hype = Math.min(HYPE_MAX, f.hyp
 /** Caught in the middle of an attack that has not touched anything yet. */
 const openTo = (d: Fighter) => d.state === 'attack' && !d.contact
 /** Damage of one hit of a DROP: the whole adds up to what five equal hits did, combo scaling included. */
-function dropDamage(move: MoveData, combo: number, hit: number) {
+function dropDamage(move: MoveData, combo: number, hit: number, fade?: number) {
   const n = move.hits ?? 1; let whole = 0
-  for (let i = 0; i < n; i++) whole += move.damage * comboScale(combo - hit + i)
+  for (let i = 0; i < n; i++) whole += move.damage * comboScale(combo - hit + i, fade)
   return whole * (n === DROP_SHARE.length ? DROP_SHARE[hit] : 1 / n)
 }
-const comboScale = (combo: number) => Math.max(0.4, 1 - 0.1 * Math.max(0, combo))
+const comboScale = (combo: number, fade = 0.1) => Math.max(0.4, 1 - fade * Math.max(0, combo))
 
-function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, onBeat: boolean, defenderInput: ClashInput, isSuper: boolean, fromX: number, rep: number, slot: MoveSlot, hit = 0, ranged = false, counter = openTo(state.fighters[attackerId === 0 ? 1 : 0])) {
+function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, onBeat: boolean, defenderInput: ClashInput, isSuper: boolean, fromX: number, rep: number, slot: MoveSlot, hit = 0, ranged = false, counter = openTo(state.fighters[attackerId === 0 ? 1 : 0]), power = 1) {
   const attacker = state.fighters[attackerId], defenderId: PlayerId = attackerId === 0 ? 1 : 0, d = state.fighters[defenderId]
   const away = Math.sign(d.x - fromX) || attacker.facing
-  const fresh = 1 - 0.17 * rep
+  const { perk } = defOf(attacker), hold = defOf(d).perk.rock?.[0] ?? 1
+  const fresh = (1 - 0.17 * rep) * power * (perk.far && !ranged && Math.abs(d.x - attacker.x) >= perk.far[0] ? 1 + perk.far[1] : 1)
   const final = isSuper && hit === (move.hits ?? 1) - 1, by = attacker.def
   if (move.level === 'throw') {
     // Pressing GOLPE at the same moment breaks the grab: both step away unhurt.
@@ -485,13 +501,13 @@ function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, o
     return
   }
   if (canBlock(d, defenderInput, move.level)) {
-    const chip = isSuper ? Math.round(dropDamage(move, hit, hit) * 0.15) : 0
-    const cut = !isSuper && d.backAge > 0 && d.backAge <= CUT_WINDOW
+    const chip = isSuper ? Math.round(dropDamage(move, hit, hit, perk.fade) * 0.15) : 0
+    const cut = !isSuper && d.backAge > 0 && d.backAge <= CUT_WINDOW + (defOf(d).perk.cut ?? 0)
     d.hp = Math.max(0, d.hp - chip)
     d.state = 'blockstun'; d.frame = 0; d.stun = cut ? 4 : Math.max(4, move.blockstun - rep); d.crouchBlock = defenderInput.y === 1; d.vx = 0
     state.hitstop = Math.max(state.hitstop, cut ? 9 : isSuper && !final ? 3 : 5)
     if (cut) {
-      d.backAge = CUT_WINDOW + 1
+      d.backAge = 99
       if (!ranged) { attacker.extra += CUT_PENALTY; attacker.contact = null }
       addHype(d, HYPE.beatHit)
       state.events.push({ type: 'cut', player: defenderId, x: d.x - away * 40, y: d.y + 170 })
@@ -503,8 +519,8 @@ function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, o
         if (open) attacker.extra += BLOCKED.recovery
         if ((move.hits ?? 1) === 1) { attacker.pushVx = -away * (Math.abs(move.push) * (open ? BLOCKED.push : 0.7) + 1 + rep); attacker.pushFrames = 8 }
       }
-      d.pushVx = away * Math.abs(move.push) * 0.6; d.pushFrames = 8
-      d.guard -= (4 + move.damage * 0.15) * fresh; d.guardRest = GUARD_REST
+      d.pushVx = away * Math.abs(move.push) * 0.6 * hold; d.pushFrames = 8
+      d.guard -= (4 + move.damage * 0.15) * fresh * (1 + (perk.grind ?? 0)); d.guardRest = GUARD_REST
       addHype(d, HYPE.block)
     }
     state.events.push({ type: 'block', player: attackerId, x: d.x - away * 30, y: d.y + 150, value: chip, slot, by })
@@ -524,7 +540,7 @@ function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, o
     return
   }
   // Catching the rival in the middle of an attack hurts more and holds longer.
-  const damage = Math.round((isSuper ? dropDamage(move, d.combo, hit) : move.damage * comboScale(d.combo)) * fresh * (counter ? 1.2 : 1))
+  const damage = Math.round((isSuper ? dropDamage(move, d.combo, hit, perk.fade) : move.damage * comboScale(d.combo, perk.fade)) * fresh * (counter ? 1.2 : 1))
   if (!ranged) { attacker.contact = 'hit'; attacker.contactAge = 0 }
   d.hp = Math.max(0, d.hp - damage)
   d.combo += 1; d.comboDamage += damage
@@ -534,7 +550,7 @@ function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, o
   else if (isSuper && grounded(d)) { d.vy = 0 }
   else if (move.launch || !grounded(d)) { d.vy = move.launch ?? 7; d.y = Math.max(d.y, 1) }
   else if (move.knockdown) { d.vy = 8; d.y = 1 }
-  d.pushVx = away * move.push; d.pushFrames = 8
+  d.pushVx = away * move.push * (d.y > 0 ? 1 : hold); d.pushFrames = 8
   if (!isSuper) addHype(attacker, onBeat ? HYPE.beatHit : HYPE.hit)
   addHype(d, HYPE.taken)
   state.hitstop = Math.max(state.hitstop, final ? 18 : (move.hits ?? 1) > 1 && !isSuper ? IMPACT.jab : IMPACT[slot] + (counter ? 3 : 0))
@@ -555,7 +571,7 @@ function resolveAttacks(state: ClashState, inputs: [ClashInput, ClashInput]) {
     if (index < f.moveHits) continue
     if (invulnerable(d) || (f.move !== 'super' && d.combo >= JUGGLE_MAX && !grounded(d))) continue
     if (move.level === 'throw') {
-      const ok = Math.abs(d.x - f.x) < THROW_REACH && grounded(d) && d.throwSafe <= 0 && ['idle', 'walk', 'crouch', 'attack', 'dash', 'backdash', 'dizzy', 'land'].includes(d.state)
+      const ok = Math.abs(d.x - f.x) < THROW_REACH + (defOf(f).perk.grip ?? 0) && grounded(d) && d.throwSafe <= 0 && ['idle', 'walk', 'crouch', 'attack', 'dash', 'backdash', 'dizzy', 'land'].includes(d.state)
       if (!ok) continue
     } else if (!overlap(hitbox(f, move), hurtbox(d))) continue
     f.moveHits = index + 1
@@ -572,22 +588,36 @@ function resolveAttacks(state: ClashState, inputs: [ClashInput, ClashInput]) {
   hits.forEach(h => h.land())
 }
 
+/** Frames left when a shot that comes back turns round by itself. */
+const AXE_TURN = 55
+/** `spent`: it already hit on the way out, so it only flies home. */
+function turnBack(p: Projectile, power: number, spent = false) { p.vx = -p.vx * 1.1; p.power = spent ? 0 : power }
+
 function updateProjectiles(state: ClashState, inputs: [ClashInput, ClashInput]) {
-  for (const p of state.projectiles) { p.x += p.vx; p.life -= 1 }
+  for (const p of state.projectiles) {
+    const owner = state.fighters[p.owner], target = state.fighters[p.owner === 0 ? 1 : 0], { back } = defOf(owner).perk, seek = defOf(owner).moves.special.projectile?.seek
+    p.x += p.vx; p.life -= 1
+    if (seek && Math.sign(target.x - p.x) === Math.sign(p.vx)) p.y += Math.max(-seek, Math.min(seek, Math.max(60, target.y + 130) - p.y))
+    if (!back) continue
+    // The axe turns round near the edge or when it runs out of strength, and ends in the hand.
+    if (p.power === 1) { if (p.life <= AXE_TURN || p.x < 40 || p.x > STAGE.width - 40) turnBack(p, back) }
+    else if (Math.sign(owner.x - p.x) !== Math.sign(p.vx)) { p.life = 0; state.events.push({ type: 'back', player: p.owner, x: owner.x, y: p.y }) }
+    else p.life = Math.max(p.life, 2)
+  }
   const [a, b] = [state.projectiles.find(p => p.owner === 0), state.projectiles.find(p => p.owner === 1)]
   if (a && b && Math.abs(a.x - b.x) < (a.w + b.w) / 2) {
     a.life = 0; b.life = 0
     state.events.push({ type: 'clash', player: 0, x: (a.x + b.x) / 2, y: a.y })
   }
   for (const p of state.projectiles) {
-    if (p.life <= 0) continue
+    if (p.life <= 0 || p.power === 0) continue
     const targetId: PlayerId = p.owner === 0 ? 1 : 0, target = state.fighters[targetId]
     if (invulnerable(target)) continue
     const box = { x0: p.x - p.w / 2, x1: p.x + p.w / 2, y0: p.y - p.h / 2, y1: p.y + p.h / 2 }
     if (!overlap(box, hurtbox(target))) continue
-    p.life = 0
-    const move = defOf(state.fighters[p.owner]).moves.special
-    applyContact(state, p.owner, move, p.onBeat, inputs[targetId], false, p.x - p.vx * 40, p.rep, 'special', 0, true)
+    const { moves: { special }, perk: { back } } = defOf(state.fighters[p.owner]), { power, vx } = p
+    if (back) { if (power === 1) turnBack(p, back, true); else p.power = 0 } else p.life = 0
+    applyContact(state, p.owner, special, p.onBeat, inputs[targetId], false, p.x - vx * 40, p.rep, 'special', 0, true, undefined, power)
   }
   state.projectiles = state.projectiles.filter(p => p.life > 0 && p.x > 0 && p.x < STAGE.width)
 }
