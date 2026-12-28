@@ -78,3 +78,8 @@ export const pow = () => paint(512, 512, g => {
 })
 export const rays = () => paint(512, 512, g => { g.fillStyle = '#fff'; g.save(); g.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; g.moveTo(256, 256); g.arc(256, 256, 256, a, a + Math.PI / 16) } g.clip(); g.fillRect(0, 0, 512, 512); g.restore(); g.globalCompositeOperation = 'destination-in'; const r = g.createRadialGradient(256, 256, 60, 256, 256, 256); r.addColorStop(0, '#000'); r.addColorStop(1, '#0000'); g.fillStyle = r; g.fillRect(0, 0, 512, 512) })
 export const metal = () => paint(64, 256, g => { const rnd = random(4); g.fillStyle = '#c9cdd6'; g.fillRect(0, 0, 64, 256); for (let i = 0; i < 90; i++) { g.fillStyle = rnd() > .5 ? '#ffffff30' : '#6d728033'; g.fillRect(rnd() * 64, 0, 1, 256) } })
+/** Arrows of the belt, one per tile: they point right and the stage slides them. */
+export const chevrons = () => paint(128, 128, g => {
+  g.fillStyle = INK; g.fillRect(0, 0, 128, 128); g.strokeStyle = ACID; g.lineWidth = 26; g.lineJoin = 'miter'
+  g.beginPath(); g.moveTo(36, 14); g.lineTo(88, 64); g.lineTo(36, 114); g.stroke()
+})

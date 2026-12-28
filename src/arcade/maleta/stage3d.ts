@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { CASE, HAND_Y, landing, left, OVERFLOW, PIECES, radius, type Event, type Game, type Kind, type Level } from './engine.ts'
+import { beltAt, CASE, HAND_Y, landing, left, OVERFLOW, PIECES, placeBar, radius, tiltAt, type Event, type Game, type Kind, type Level, type Twist } from './engine.ts'
 import { ACID, COLORS, createPieces, drawIcons, INK, PAPER, PINK } from './pieces3d.ts'
 import { SKINS, type Skin } from './skins.ts'
-import { boards, dashes, flowerSticker, lidInside, metal, plate, pow, rays, stripes, tape, wall } from './scenery.ts'
+import { boards, chevrons, dashes, flowerSticker, lidInside, metal, plate, pow, rays, stripes, tape, wall } from './scenery.ts'
 
 /**
  * LA MALETA in 3D: a flight case in front of a wall of torn posters. It only draws engine.ts; the rules never look here.
@@ -113,6 +113,23 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   })
   const setPad = (pad: number) => { for (const { side, box, rim, edge } of pads) { box.visible = rim.visible = edge.visible = pad > 0; const w = Math.max(.01, pad - .12); box.scale.x = w; box.position.x = side * (W / 2 - w / 2); rim.position.x = side * (W / 2 - pad + .1); edge.position.x = side * (W / 2 - pad + .1) } }
   setPad(0)
+
+  // What a challenge puts inside: pink pins and bars with the same ink and paper edge as the pieces, a belt and a spirit level.
+  const twistBox = new THREE.Group(), barInk = kit.flat({ color: INK }), barPaper = kit.flat({ color: PAPER }), barSide = kit.flat({ color: '#8a1256' }), barBody = kit.std({ color: PINK, roughness: .32, envMapIntensity: .9 }), capGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 28).rotateX(Math.PI / 2)), boxGeo = keep(new THREE.BoxGeometry(1, 1, 1)); flight.add(twistBox)
+  let twistNow: Twist | undefined, bars: THREE.Group[] = [], beltRun = 0, leaning = 0
+  const arrowTex = keep(chevrons()); arrowTex.wrapS = THREE.RepeatWrapping; arrowTex.repeat.x = 9
+  const beltMat = kit.flat({ map: arrowTex }), belt = new THREE.Group(); mesh(plane, beltMat, [0, .02, 0], [W, D * 2, 1], belt).rotation.x = -Math.PI / 2; mesh(plane, beltMat, [0, -.12, D + .27], [W + .2, .62, 1], belt); for (const s of [-1, 1]) mesh(capGeo, alu, [s * (W / 2 + .1), -.12, D + .2], [.4, .4, .34], belt); belt.visible = false; flight.add(belt)
+  const level = new THREE.Group(); mesh(boxGeo, barInk, [0, 0, -.06], [4.5, .92, .1], level); mesh(boxGeo, barPaper, [0, 0, -.03], [4.3, .72, .1], level); mesh(boxGeo, kit.flat({ color: '#4d2794' }), [0, 0, 0], [4, .46, .1], level); for (const s of [-1, 1]) mesh(boxGeo, barPaper, [s * .52, 0, .02], [.07, .46, .1], level); const bubble = mesh(capGeo, kit.flat({ color: ACID }), [0, 0, .06], [.42, .18, .08], level); level.position.set(0, -.98, D + .46); level.visible = false; flight.add(level)
+  const setTwist = (twist?: Twist) => {
+    twistNow = twist; twistBox.clear(); beltRun = 0; belt.visible = Boolean(twist?.belt); level.visible = Boolean(twist?.tilt)
+    bars = (twist?.bars ?? []).map(b => {
+      const o = new THREE.Group(), long = Math.hypot(b.x2 - b.x1, b.y2 - b.y1), deep = 1.1
+      // Nested shapes, each one a little closer: dark sides, ink edge, paper inside it and the pink body on top.
+      for (const [r, mat, z, d] of [[b.r, barSide, 0, deep], [b.r, barInk, deep / 2 - .01, .06], [b.r - .06, barPaper, .04, deep], [b.r - .11, barBody, .07, deep]] as const) { for (const s of long > 0 ? [-1, 1] : [0]) mesh(capGeo, mat, [s * long / 2, 0, z], [r, r, d], o); if (long > 0) mesh(boxGeo, mat, [0, 0, z], [long, r * 2, d], o) }
+      if (b.spin) mesh(capGeo, kit.chrome, [0, 0, .12], [b.r * .62, b.r * .62, deep], o)
+      twistBox.add(o); return o
+    })
+  }
   // The shader of the foam writes screen colours as they are, so its tint is not converted.
   const setSkin = (skin: Skin) => { laminate.color.set(skin.body); alu.color.set(skin.metal); padMat.color.set(skin.pad); tint.value.setStyle(skin.foam, THREE.LinearSRGBColorSpace); if (skin !== lined) { const next = keep(lidInside(...skin.lid)); next.offset.copy(lining.offset); liningMat.map = lining = next; lined = skin } }
   setSkin(SKINS[0])
@@ -189,6 +206,10 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       if (reduced) beat = 0
       jolt = Math.max(0, jolt - dt * 5); party = Math.max(0, party - dt); counts.fill(0); shadeCount = 0
       const ended = g.phase === 'over'; overAt = ended ? overAt + dt : 0; const won = g.phase === 'won'; wonAt = won ? wonAt + dt : 0; if (padNow !== g.pad) { padNow = g.pad; setPad(padNow) }
+      const twist = g.rules?.twist; if (twist !== twistNow) setTwist(twist)
+      twist?.bars?.forEach((b, i) => { const at = placeBar(b, g.time); bars[i].position.set(at.cx - W / 2, at.cy, 0); bars[i].rotation.z = Math.atan2(at.y2 - at.y1, at.x2 - at.x1) })
+      beltRun += beltAt(twist?.belt, g.time) * dt; arrowTex.offset.x = -beltRun / W * arrowTex.repeat.x % 1
+      const lean = twist?.tilt ? tiltAt(twist.tilt, g.time) / twist.tilt.power : 0; leaning = twist?.tilt ? lean : leaning * Math.exp(-dt * 6); bubble.position.x = -lean * 1.5
       // Who joined whom: the engine only keeps the result, so the parents are drawn from where they were last seen.
       const alive = new Set(g.pieces.map(p => p.id))
       for (const j of joins.splice(0)) {
@@ -237,7 +258,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       sets.forEach((parts, l) => parts.forEach((_, j) => { const o = drawn[l][j]; o.count = counts[l]; o.visible = counts[l] > 0; o.instanceMatrix.needsUpdate = true })); shadows.count = shadeCount; shadows.instanceMatrix.needsUpdate = true
       // Near the rim, over it, and out of time: three steps you can tell apart without colour.
       const close = clamp((highest - H + 1.6) / 1), want = g.danger > .02 || ended ? 1 : close * .62; alarm += (want - alarm) * (1 - Math.exp(-dt * 7)); hazard.opacity = alarm > .02 ? clamp(alarm * 1.8) : 0; hazard.color.set(g.danger > .02 || ended ? '#ff4a55' : '#ffb13d'); hazardStrip.scale.y = .42 + alarm * .34 + (reduced ? 0 : beat * alarm * .14); hazardTex.offset.x = reduced ? 0 : time * (g.danger > .02 ? 1.6 : .4) % 1
-      const shaking = reduced ? 0 : g.shaking, wobble = ended ? 0 : Math.sin(shaking * 34); flight.position.x = shaking > 0 ? -wobble * .28 : 0; flight.rotation.z = shaking > 0 ? wobble * .018 : 0; flight.position.y = reduced ? 0 : -jolt * jolt * .12
+      const shaking = reduced ? 0 : g.shaking, wobble = ended ? 0 : Math.sin(shaking * 34); flight.position.x = (shaking > 0 ? -wobble * .28 : 0) - leaning * .045 * 6; flight.rotation.z = -leaning * .045 + (shaking > 0 ? wobble * .018 : 0); flight.position.y = reduced ? 0 : -jolt * jolt * .12
       let angle = OPEN + (shaking > 0 ? Math.abs(Math.sin(shaking * 17)) * .16 * Math.min(1, shaking * 2) : 0); if (g.danger > .66 && !ended && !reduced) angle += .1 + Math.sin(time * 46) * .018
       if (ended) { const t = overAt; angle = reduced ? 1.1 : t < .12 ? OPEN : t < .5 ? OPEN + (1.25 - OPEN) * ((t - .12) / .38) ** 3 : 1.1 + .15 * Math.exp(-(t - .5) * 5) * Math.cos((t - .5) * 17); if (t >= .5 && kickAt === 0) { kickAt = 1; jolt = 1; burst(0, H + .4, 3.5, 26, PINK, 8) } }
       // The good ending: it swings right over, and shuts with one blow.
