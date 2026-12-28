@@ -111,6 +111,7 @@
 .kart-medals .medal-oro b{color:#f3c64b}.kart-medals .medal-plata b{color:#cfd8dc}.kart-medals .medal-bronce b{color:#d28b54}
 .kart-medals span.is-won{opacity:1;border-color:currentColor;background:#ffffff10}
 .kart-medal-result{margin:4px 0;font:900 13px system-ui;letter-spacing:.06em;color:#f3c64b}
+.kart-next-goal{margin:2px 0 6px;font:800 12px system-ui;letter-spacing:.05em;color:#d9ff3d}
 /* v8 revisión gráfica: en horizontal (un jugador) el volante va a la izquierda y los pedales a la derecha, uno por pulgar. */
 @media(orientation:landscape){.kart-game.kart-solo .kart-layout{grid-template-columns:148px minmax(0,1fr) 148px;align-items:center}
 .kart-game.kart-solo .kart-controller,.kart-game.kart-solo .kart-controller .versus-face{display:contents}
