@@ -32,12 +32,12 @@ test('Letra pequeña opens from the library, Back goes one step at a time and it
   await quiet(page); await page.goto('/?seccion=arcade')
   await page.locator('.arcade-choice').filter({ hasText: 'Letra pequeña' }).click()
   await expect(page).toHaveURL(/juego=letra-pequena/)
-  await game(page).locator('#jugar').click({ timeout: 60_000 })
+  await game(page).locator('.p-ya').click({ timeout: 60_000 })
   await expect(game(page).locator('#tirar')).toBeVisible({ timeout: 30_000 })
   await page.goBack(); await expect(game(page).getByRole('heading', { name: 'Pausa' })).toBeVisible()
   await page.goBack(); await expect(game(page).getByRole('heading', { name: 'Pausa' })).toBeHidden() // Back again: on with the game
   await expect(game(page).locator('#tirar')).toBeVisible()
-  await page.goBack(); await game(page).getByRole('button', { name: 'Salir al menú' }).click(); await expect(game(page).locator('#menu')).toBeVisible()
+  await page.goBack(); await game(page).getByRole('button', { name: 'Salir al menú' }).click(); await expect(game(page).locator('.portada')).toBeVisible()
   await game(page).locator('#casa').click()
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
   await expect(page.locator('.letra-game')).toHaveCount(0)
@@ -50,7 +50,7 @@ test('two phones meet through the invitation link and share the same game', asyn
   const phone = { width: 390, height: 844 }; await page.setViewportSize(phone) // two phones in every project
   const rooms = new Map<string, Set<WebSocketRoute>>(), other = await browser.newContext({ viewport: phone, hasTouch: true })
   await relay(context, rooms); await relay(other, rooms); const turns = new Turns(1); turns.playing.add('another match'); await turns.serve(context); await turns.serve(other); await quiet(page); await stubShare(page); await page.goto('/?seccion=arcade&juego=letra-pequena')
-  await game(page).locator('#amigos').click({ timeout: 60_000 })
+  await game(page).locator('#pamigo').click({ timeout: 60_000 })
   await game(page).locator('#ln').fill('Ana'); await game(page).getByRole('button', { name: /Invitar a mis amigos/ }).click()
   const title = game(page).getByRole('heading', { name: /^Sala [A-Z]{4}$/ }); await expect(title).toBeVisible({ timeout: 20_000 })
   const code = (await title.innerText()).slice(-4)

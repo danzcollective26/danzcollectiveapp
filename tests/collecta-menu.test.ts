@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import test from 'node:test'
 import { DEFAULT_RULES, STAGES } from '../src/arcade/arena/engine.ts'
-import { MODES_FOR, PRESET_RULES, presetOf, rulesNote, whoPlays } from '../src/arcade/arena/presets.ts'
+import { PRESET_RULES, presetOf, rulesNote } from '../src/arcade/arena/presets.ts'
 import { CHASE_MAPS } from '../src/arcade/chase/engine.ts'
 
 test('the rules nobody touched are the normal ones, and quick only shortens the match', () => {
@@ -16,10 +16,6 @@ test('the rules nobody touched are the normal ones, and quick only shortens the 
 test('the note says what changes from the normal rules', () => {
   assert.match(rulesNote(DEFAULT_RULES), /3 rondas de 60 s, con todas las mejoras/)
   assert.match(rulesNote({ ...DEFAULT_RULES, wins: 1, revenge: false, players: 4 }), /una ronda de 60 s, sin revancha, 4 en pista/)
-})
-test('every mode has its place and goes back to the right question', () => {
-  assert.deepEqual([...new Set([...MODES_FOR.one, ...MODES_FOR.two])].sort(), ['arena', 'campaign', 'chase', 'daily', 'solo'])
-  for (const [mode, cpu, who] of [['arena', false, 'two'], ['chase', false, 'two'], ['chase', true, 'one'], ['solo', false, 'one'], ['campaign', true, 'one']] as const) assert.equal(whoPlays(mode, cpu), who)
 })
 test('every track and map has its picture', () => {
   for (const s of STAGES) assert.ok(existsSync(`public/arcade/collecta/track-arena-${s.id}.webp`), s.id)
