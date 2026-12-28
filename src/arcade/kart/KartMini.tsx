@@ -24,7 +24,7 @@ import { recordResult } from './unlocks'
 import { createGhostRecorder, crewGhost, readGhost, saveGhost } from './ghost'
 import { raceCallout, tutorialHint, TUTORIAL_KEY, TUTORIAL_MS } from './callouts'
 import { friendGhostFor, setFriendGhost, type FriendGhost } from './ghostShare'
-import { CUPS, buyUpgrade, nextEvent, readCareer, recordCareerRace, saveCareer, startCup, type Career, type CareerOutcome } from './career'
+import { CUPS, buyCosmetic, buyUpgrade, nextEvent, readCareer, recordCareerRace, saveCareer, startCup, type Career, type CareerOutcome } from './career'
 import type { CareerAction } from './KartCareer'
 import './kart.css'
 import './kartFx.css'
@@ -109,7 +109,10 @@ export default function KartMini({onBack}:{onBack:()=>void}){
     clear();sync(grid(state.current.mode,state.current.track,next,careerRef.current));setBest(readKartBest(recordKey(state.current),builds[0]))
   }
   const onCareer=(action:CareerAction)=>{
-    const c=careerRef.current,next=action.type==='cup'?startCup(c,action.cup):action.type==='buy'?buyUpgrade(c,action.id):{...c,active:null}
+    const c=careerRef.current
+    // A cosmetic bought in the shop changes nothing on track: no new grid needed.
+    if(action.type==='cosmetic'){const next=buyCosmetic(c,action.key);if(next!==c)setCareer(next);return}
+    const next=action.type==='cup'?startCup(c,action.cup):action.type==='buy'?buyUpgrade(c,action.id):{...c,active:null}
     if(next!==c){setCareer(next);clear();sync(grid('career',state.current.track,preferencesRef.current,next))}
   }
   useEffect(()=>{saveKartPreferences(preferences);renderer.current?.wake()},[preferences])
@@ -196,6 +199,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       {/* Kart v2: speed streaks, boost glow and drift sparks for the solo driver. Visual only. */}
       {active&&!duel&&<div className="kart-fx" aria-hidden="true" data-boost={p1.boosting>0||undefined} data-drift={p1.drifting||undefined} data-tier={p1.drifting?driftTier(p1.charge):undefined} data-draft={(p1.draft??0)>.35||undefined} data-waved={p1.waved!==undefined&&hud.elapsed-p1.waved<500||undefined} style={{'--v':Math.max(0,Math.min(1,p1.speed*.46/90))} as CSSProperties}/>}
       {active&&immersive&&p1.drifting&&<div className="kart-drift-meter" aria-hidden="true" data-tier={driftTier(p1.charge)}><i style={{transform:`scaleX(${p1.charge})`}}/>{DRIFT_TIERS.slice(0,2).map(t=><b key={t} style={{left:`${t*100}%`}}/>)}</div>}
+      {active&&immersive&&p1.drifting&&driftTier(p1.charge)>0&&<span className="kart-drift-tier" aria-hidden="true" data-tier={driftTier(p1.charge)}>{'›'.repeat(driftTier(p1.charge))}</span>}
       {active&&immersive&&hud.discs&&<div className="kart-discs" key={`d${p1.discs??0}`} data-full={(p1.discs??0)>=DISC_MAX||undefined} aria-label={`Vinilos: ${p1.discs??0} de ${DISC_MAX}`}><i aria-hidden="true"/><b>{p1.discs??0}</b></div>}
       {active&&immersive&&release.current.until>hud.elapsed&&<div className="kart-pop" key={release.current.until} data-tier={release.current.tier} aria-hidden="true">{['','¡TURBO!','¡SÚPER TURBO!','¡MEGA TURBO!'][release.current.tier]}</div>}
       {active&&<><div className="kart-speed"><strong>{Math.round(p1.speed*.46)}</strong><small>KM/H</small>{p1.boosting>0&&<b>IMPULSO</b>}</div>{serviceText&&<div className="kart-service-banner" role="status">{serviceText}</div>}{p1.health<.35&&!serviceText&&<div className="kart-service-banner damaged">KART DAÑADO · PIDE BOXES</div>}</>}

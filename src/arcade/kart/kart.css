@@ -51,7 +51,7 @@
 .kart-career-shop{display:grid;gap:6px}.kart-career-fichas{display:flex;justify-content:space-between;margin:0!important;font:900 10px system-ui!important;color:#b7c5ab;letter-spacing:.08em}.kart-career-fichas b{color:#edc45e;font-size:13px}
 .kart-career-upgrade{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:#0c222ca6}.kart-career-upgrade>span{flex:1;display:grid;gap:3px;text-align:left}.kart-career-upgrade>span b{font:900 11px system-ui;color:#f4efe0}.kart-career-upgrade>span small{font:600 9px/1.35 system-ui;color:#b7c5ab}.kart-career-upgrade i{display:flex;gap:3px}.kart-career-upgrade em{width:16px;height:5px;border-radius:2px;background:#ffffff22}.kart-career-upgrade em.on{background:#edc45e;box-shadow:0 0 6px #edc45e99}
 .kart-career-upgrade button{min-width:64px;min-height:44px;font:900 11px system-ui}.kart-career-upgrade button:not(:disabled)::after{content:' F';font-size:8px}
-.kart-career-shop>small{font:600 8px/1.4 system-ui;color:#8fa093}
+.kart-career-shop>small{font:600 10px/1.4 system-ui;color:#8fa093}
 .kart-career-result{margin:4px 0 10px;padding:8px 10px;border-radius:6px;background:#edc45e1f;text-align:center;font:900 11px system-ui;color:#f4efe0}.kart-career-result p{margin:3px 0!important}.kart-career-result b{color:#edc45e}
 .kart-horn-recorder{display:grid;gap:6px;padding:8px;border:1px dashed #edc45e66;border-radius:8px}.kart-horn-recorder>button{min-height:44px;font:900 11px system-ui}.kart-horn-recorder small{font:600 9px/1.4 system-ui;color:#b7c5ab}.kart-horn-recorder label{display:flex;align-items:center;justify-content:space-between;gap:8px;font:800 9px system-ui;color:#b7c5ab}.kart-horn-recorder input{flex:1;min-height:40px;border:1px solid #c4caae;background:#102b32;color:#f4efe0;padding:4px 8px;font:800 12px system-ui;text-transform:uppercase}
 .kart-horn-actions{display:flex;gap:6px}.kart-horn-actions button{flex:1;min-height:44px;font-size:9px}.kart-horn-rec{margin:0!important;text-align:center;font:900 12px system-ui!important;color:#ff6f6f}.kart-horn-rec b{color:#f4efe0}
@@ -308,3 +308,15 @@
 .kart-confirm .is-primary{background:#d9ff3d;color:#10181a}
 /* v13 TEXTO GRANDE: the race HUD, calls and pedal labels a quarter bigger. */
 [data-big-text] .kart-hud,[data-big-text] .kart-callout,[data-big-text] .kart-control-meta,[data-big-text] .kart-minimap{zoom:1.25}
+/* v13 TIENDA y LOGROS inside the career hub. */
+.kart-career-store{display:grid;gap:6px;border-radius:6px;background:#0c222c80;padding:6px 8px}
+.kart-career-store>summary{cursor:pointer;font:900 11px system-ui;letter-spacing:.08em;color:#d9ff3d;min-height:32px;display:flex;align-items:center}
+.kart-career-store>p{margin:0;font:600 11px/1.4 system-ui;color:#b7c5ab}
+.kart-achievements{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.kart-achievements li{display:grid;gap:2px;padding:5px 8px;border-radius:6px;background:#0c222ca6;opacity:.6}
+.kart-achievements li.is-done{opacity:1;box-shadow:inset 3px 0 #d9ff3d}
+.kart-achievements b{font:900 11px system-ui;letter-spacing:.05em}.kart-achievements small{font:600 10px system-ui;color:#b7c5ab}
+/* v13: each drift tier also has its own mark (› ›› ›››), not only its colour. */
+.kart-drift-tier{position:absolute;z-index:4;left:50%;bottom:calc(var(--safe-b) + 226px);transform:translateX(-50%);font:900 14px/1 system-ui;letter-spacing:-.1em;color:#e8eef0;text-shadow:0 1px 2px #000}
+.kart-immersive .kart-drift-tier{bottom:calc(var(--safe-b) + 16px)}
+.kart-drift-tier[data-tier="1"]{color:#5ac8ff}.kart-drift-tier[data-tier="2"]{color:#ff9a3c}.kart-drift-tier[data-tier="3"]{color:#c77dff}
