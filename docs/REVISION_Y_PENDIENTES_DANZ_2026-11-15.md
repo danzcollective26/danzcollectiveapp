@@ -1550,6 +1550,7 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
   - Suelo con dibujo grande de piedra, zonas mojadas, nieve y un rosetón nuevo en la plaza central.
   - Casas rehechas: ventanas encendidas, balcones, rótulos, tejados y colores distintos. Árboles por capas, bombillas y farolillos colgados sobre las avenidas.
   - Zombis más claros, con ojos que brillan y contorno del color de cada pieza.
+  - Los carteles de Madrid y Pekín del menú nuevo (PR 198) enseñan el aspecto nuevo.
 - **Riesgos:** más trabajo para la gráfica del móvil. El juego baja solo de calidad si no llega; en el nivel más bajo no hay brillos ni tratamiento de color.
 - **Pruebas:** `npm test` 937/937, build y Playwright de Mike en ordenador, tableta y móvil simulados (13 pasan, 2 no aplican). Capturas de las dos ciudades, jefes, avisos rojos, DROP y nivel bajo. Fluidez en móvil real sin medir.
 - **Revertir:** deshacer el commit de MM53. No hay migraciones.
