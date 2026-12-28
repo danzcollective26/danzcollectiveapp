@@ -63,6 +63,8 @@ globalThis.FRASES = {
   }
 };
 globalThis.GAGS = {
+  harto: ['¿Otra vez #? Venga, la última.', '# otra vez… Me empiezo a mosquear.', 'Mucho # llevas tú hoy.', 'Cuela. Pero ya van unas cuantas de #.'],
+  calado: ['¿Otra vez #? ¡Te tengo calado!', 'Con # me la cuelas una vez, no tres.', 'En la baraja no hay tantos #.', '¿Tú te crees que nací ayer?'],
   poli: ['El agente Chusco patrulla: avanza #', 'Chusco huele algo raro: avanza #', 'Chusco sigue un rastro de salchicha: avanza #', 'Chusco finge que trabaja: avanza #', 'Ronda del agente Chusco: avanza #'],
   pancartas: ['VENDO AVIONETA', 'TE QUIERO, PURI', 'AQUÍ NO HAY WIFI', 'COMPRO ORO Y EXCUSAS', '¿ALGUIEN SABE ATERRIZAR?', 'HOY MACARRONES', 'SE ALQUILA CIELO', 'LA PANCARTA ERA MÁS LARGA PER'],
   anuncios: ['Vendo paracaídas. Usado una vez. No se abrió.', 'Se busca gato. No por perderse: por estafa.', 'Cambio suegra por sofá. Escucho ofertas.', 'El tiempo: hará el que le dé la gana.', 'Horóscopo: hoy alguien te mentirá. Fijo.', 'Perdido señor mayor. Dice que no está perdido.', 'Clases de sinceridad. Mentira, de guitarra.', 'Fe de erratas: ayer pusimos «alcalde». Era «alcornoque».', 'Se vende burro. Motivo: sabe demasiado.', 'Sudoku: rellénelo usted, que nos vamos a comer.'],

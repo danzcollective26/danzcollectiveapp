@@ -13,11 +13,12 @@ globalThis.Red = (() => {
     return d.L.includes(+v) ? +v : d.L[0]; // chivato
   };
   const auto = (q, d) => cod(q, { roll: { k: 'limpio' }, claim: 1, buy: true, floor: true, soborno: true, chivato: d.L?.[0], fantasma: { k: 'susto', q: d.L?.[0] } }[q] ?? false); // juega por quien no está
+  const REGLAS = 2; // sube si cambian las reglas: dos móviles con reglas distintas no deben encontrarse
   let room = null, sala = null, R = null, alCambiar = null, alEmpezar = null, visto = {}, off = null, ult = 0;
   const limpia = (t, n = 10) => String(t ?? '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
   const pesa = o => new TextEncoder().encode(JSON.stringify(o)).length;
-  const valida = g => g && Array.isArray(g.P) && g.P.length >= 2 && g.P.length <= 4 && g.P.every(q => q && typeof q.i === 'string' && Motor.CHARS[q.c]) && new Set(g.P.map(q => q.c)).size === g.P.length && Number.isInteger(g.s) && (g.R === 6 || g.R === 12) && Number.isFinite(g.t);
-  function gente() { const v = {}; for (const p of sala?.peers() || []) { const d = p.presence || {}; if (typeof d.id === 'string' && d.id && (!v[d.id] || d.h)) v[d.id] = { id: d.id.slice(0, 20), nick: limpia(d.nick) || 'Alguien', ch: Motor.CHARS[d.ch] ? d.ch : 'juanfranela', h: d.h ? 1 : 0 }; } return Object.values(v).sort((a, b) => b.h - a.h || (a.id < b.id ? -1 : 1)); }
+  const valida = g => g && Array.isArray(g.P) && g.P.length >= 2 && g.P.length <= 4 && g.P.every(q => q && typeof q.i === 'string' && Object.hasOwn(Motor.CHARS, q.c)) && new Set(g.P.map(q => q.c)).size === g.P.length && Number.isInteger(g.s) && (g.R === 6 || g.R === 12) && Number.isFinite(g.t) && g.t < Date.now() + 864e5;
+  function gente() { const v = {}; for (const p of sala?.peers() || []) { const d = p.presence || {}; if (typeof d.id === 'string' && d.id && (!v[d.id] || d.h)) v[d.id] = { id: d.id.slice(0, 20), nick: limpia(d.nick) || 'Alguien', ch: Object.hasOwn(Motor.CHARS, d.ch) ? d.ch : 'juanfranela', h: d.h ? 1 : 0 }; } return Object.values(v).sort((a, b) => b.h - a.h || (a.id < b.id ? -1 : 1)); }
   function mezcla() {
     if (!alEmpezar) return; // aún no hay pantalla que pueda empezar la partida
     const P = sala.peers().map(p => p.presence || {}); for (const d of P) if (typeof d.id === 'string') visto[d.id] = Date.now();
@@ -39,7 +40,7 @@ globalThis.Red = (() => {
   return {
     presta(r) { room = r; }, enlace: '', limpia, gente, id: '', cod, dec, auto, get R() { return R; }, get host() { return gente()[0]?.id === Red.id; }, codigo: '', al(c, e) { alCambiar = c; alEmpezar = e; mezcla(); },
     async abre() { room ??= await Promise.race([Promise.resolve(globalThis.claude?.use?.('room') ?? null).catch(() => null), new Promise(r => setTimeout(r, 15000, null))]); return !!room; },
-    async entra(codigo, yo, h) { sala = await room.join('lp-' + codigo.toLowerCase()); Red.codigo = codigo; visto = {}; await sala.presence({ ...yo, id: Red.id, h: h ? 1 : null }); off = sala.onPeers(mezcla, () => alCambiar?.('fin')); },
+    async entra(codigo, yo, h) { sala = await room.join('lp' + REGLAS + '-' + codigo.toLowerCase()); Red.codigo = codigo; visto = {}; await sala.presence({ ...yo, id: Red.id, h: h ? 1 : null }); off = sala.onPeers(mezcla, () => alCambiar?.('fin')); },
     soy(p) { sala?.presence(p).catch(() => {}); },
     empieza(x) { const L = gente().slice(0, 4), K = Object.keys(Motor.CHARS), u = []; const P = L.map(q => { let c = q.ch; if (u.includes(c)) c = K.find(k => !u.includes(k) && !L.some(z => z.ch === k)); u.push(c); return { i: q.id, n: q.nick, c }; }); sala.presence({ g: { ...x, P, t: Math.max(Date.now(), ult + 1) }, L: null }).then(mezcla).catch(() => {}); },
     decide(quien, q, d, local) { return resuelve(R.k++, quien, q, d, local); },
