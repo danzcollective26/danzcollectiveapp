@@ -56,7 +56,7 @@ test('with the online full, the fight waits its turn on both phones and starts b
   const b = await phone(browser, hub, await sentLink(a), turns)
   await expect(b.getByText('Tu rival ha llegado')).toBeVisible()
   for (const p of [a, b]) await p.getByRole('button', { name: 'LISTO', exact: true }).click()
-  for (const p of [a, b]) await expect(p.getByText('Sois los siguientes')).toBeVisible()
+  for (const p of [a, b]) { await expect(p.getByText('Sois los siguientes')).toBeVisible(); await expect(p.getByText(/Bizum/)).toBeVisible() }
   await a.screenshot({ path: info.outputPath('queue.png') }); await expect(a.locator('.clash-fight')).toHaveCount(0)
   // The other match ends: nobody has to press anything.
   turns.playing.delete('another match')

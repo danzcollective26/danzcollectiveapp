@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { useOptionalAuth } from '../../auth/AuthProvider'
 import { useBackStep } from '../backStep'
 import { forgetInvite, invitedRoom, keepInvite, shareInvite, type InviteResult } from '../invite'
+import { apoyo } from '../apoyo'
 import { directo } from '../directo'
 import { turnCode, turnText } from '../turno'
 import type { OpenLiveRoom } from '../letra/liveRoom'
@@ -10,7 +11,7 @@ import './cano.css'
 
 type LeagueCall = (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message: string } | null }>
 /** `yo`: la cuenta con la que se ha entrado en la app, o vacío. La liga solo se juega con cuenta; `cuenta` lleva a esa pantalla. */
-type Bridge = { rpc: LeagueCall; abre: OpenLiveRoom; yo: string; cuenta: () => void; invita: (match: string) => Promise<InviteResult>; cita: string; turno: (on: (code: number) => void) => () => void; aviso: typeof turnText }
+type Bridge = { rpc: LeagueCall; abre: OpenLiveRoom; yo: string; cuenta: () => void; invita: (match: string) => Promise<InviteResult>; cita: string; turno: (on: (code: number) => void) => () => void; aviso: typeof turnText; apoyo: () => string }
 type GameWindow = Window & { cano?: { conecta: (bridge: Bridge | null, leave: () => void) => void; atras: () => boolean }; canoListo?: () => void }
 
 /**
@@ -33,7 +34,7 @@ export default function ReyDelCano({ onBack, onAccount }: { onBack: () => void; 
       rpc: async (name, args) => { const { data, error } = await (client as SupabaseClient).rpc(name, args); return { data, error } },
       abre: live.open, yo: me, cuenta: () => { if (invited.current) keepInvite('rey-del-cano', invited.current); account.current() },
       invita: match => shareInvite('rey-del-cano', match), cita: invited.current,
-      turno: on => live.ask('rey-del-cano', 2, t => on(turnCode(t))), aviso: turnText,
+      turno: on => live.ask('rey-del-cano', 2, t => on(turnCode(t))), aviso: turnText, apoyo,
     } : null
     // The game starts after its fonts load, later than the frame itself.
     const leave = () => exit.current()

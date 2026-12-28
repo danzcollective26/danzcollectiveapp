@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { forgetInvite, shareInvite } from '../invite'
+import { apoyo } from '../apoyo'
 import { directo } from '../directo'
 import { turnText } from '../turno'
 import type { FighterDef } from './fighters'
@@ -59,6 +60,7 @@ export function ClashOnline({ room, view, fighter, stage, invited, onView, onRea
           : <p role="status">Ya estás dentro. En cuanto tu amigo vuelva al juego, empezáis. Ve eligiendo luchador.</p>
         : <><p role="status">{view.queue ? turnText(view.queue) : view.quiet ? 'Tu rival está fuera un momento. No cierres esta pantalla.' : view.ready[rival] ? 'Tu rival está listo.' : view.ready[me] ? 'Esperando a que tu rival esté listo.' : 'Tu rival ha llegado. Elige luchador.'}</p>
           <button type="button" className="clash-go" aria-pressed={view.ready[me]} onClick={() => { onReady(); room.current?.ready(!view.ready[me]) }}>{view.ready[me] ? view.queue ? 'SALIR DE LA COLA' : 'ESPERA, CAMBIO' : 'LISTO'}</button></>}
+      {(view.status === 'waiting' || view.queue !== 0) && <small>{apoyo()}</small>}
       <p className="clash-code"><span>SALA</span><b>{view.code}</b></p>
       <button type="button" onClick={leave}>SALIR DE LA SALA</button>
     </>}

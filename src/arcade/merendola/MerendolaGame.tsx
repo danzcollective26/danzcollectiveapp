@@ -3,12 +3,13 @@ import { useOptionalAuth } from '../../auth/AuthProvider'
 import { useBackStep } from '../backStep'
 import { forgetInvite, invitedRoom, shareInvite, type InviteResult } from '../invite'
 import { listHeads } from '../kart/head/store'
+import { apoyo } from '../apoyo'
 import { directo } from '../directo'
 import { turnCode, turnText } from '../turno'
 import type { OpenLiveRoom } from '../letra/liveRoom'
 import './merendola.css'
 
-type Extras = { cabezas: { name: string; png: string }[]; enlace: string; turno: ((size: number, on: (code: number) => void) => () => void) | null; aviso: typeof turnText; codigo?: string; invita: (code: string) => Promise<InviteResult> }
+type Extras = { cabezas: { name: string; png: string }[]; enlace: string; turno: ((size: number, on: (code: number) => void) => () => void) | null; aviso: typeof turnText; apoyo: () => string; codigo?: string; invita: (code: string) => Promise<InviteResult> }
 type GameWindow = Window & { merendola?: { conecta: (open: OpenLiveRoom | null, exit: () => void, extras: Extras) => void; para: () => void; atras: () => boolean } }
 
 /**
@@ -30,11 +31,11 @@ export default function MerendolaGame({ onBack }: { onBack: () => void }) {
     const live = client ? directo(client) : null, ask = live?.ask ?? null, turno: Extras['turno'] = ask && ((size, on) => ask('merendola', size, t => on(turnCode(t)))), aviso = turnText
     invited.current = ''
     const link = `${window.location.origin}/?seccion=arcade&juego=merendola`, open = live?.open ?? null, exit = () => back.current()
-    game()?.conecta(open, exit, { cabezas: [], enlace: link, codigo, invita, turno, aviso })
+    game()?.conecta(open, exit, { cabezas: [], enlace: link, codigo, invita, turno, aviso, apoyo })
     frame.current?.contentWindow?.focus()
     try {
       const heads = await listHeads()
-      if (heads.length) game()?.conecta(open, exit, { cabezas: heads.map(({ name, png }) => ({ name, png })), enlace: link, invita, turno, aviso })
+      if (heads.length) game()?.conecta(open, exit, { cabezas: heads.map(({ name, png }) => ({ name, png })), enlace: link, invita, turno, aviso, apoyo })
     } catch { /* Sin acceso a los cabezones se juega igual, con los personajes del juego. */ }
   }
   useBackStep(true, () => { if (!game()?.atras()) back.current() })
