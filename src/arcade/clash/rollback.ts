@@ -20,7 +20,7 @@ export type InputPacket = { t: 'i'; s: number; d: number[]; /** Last frame known
 export const packInput = (i: ClashInput) => (i.x + 1) | (i.y + 1) << 2 | (i.a ? 16 : 0) | (i.b ? 32 : 0) | (i.c ? 64 : 0)
 export const unpackInput = (v: number): ClashInput => ({ x: Math.min(1, (v & 3) - 1) as Axis, y: Math.min(1, (v >> 2 & 3) - 1) as Axis, a: Boolean(v & 16), b: Boolean(v & 32), c: Boolean(v & 64) })
 const NEUTRAL = packInput(NO_INPUT)
-function hash(text: string) { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
+export function hash(text: string) { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
 const whole = (v: unknown): v is number => Number.isInteger(v)
 export function isPacket(m: unknown): m is InputPacket {
   const p = m as InputPacket
@@ -50,6 +50,8 @@ export class Rollback {
   private sinceSend = IDLE_GAP
   private sinceSkip = 0
   private changed = false
+  /** Buttons tapped while no frame was played: they go in the next one. */
+  private owed = 0
   private checks = new Map<number, number>()
   private theirChecks = new Map<number, number>()
   private lastCheck: [number, number] | undefined
@@ -85,11 +87,11 @@ export class Rollback {
     const skip = !this.waiting && this.sinceSkip > 12 && this.lead - this.theirLead > 3
     if (skip) this.sinceSkip = 0
     if (!this.waiting && !skip) {
-      const v = packInput(input)
+      const v = packInput(input) | this.owed; this.owed = 0
       if (v !== this.mine.at(-1)) this.changed = true
       this.mine.push(v)
       this.play(this.n, out); this.n++
-    }
+    } else this.owed |= packInput(input) & 112
     this.settle(out)
     if (this.changed ? this.sinceSend >= MIN_GAP : this.sinceSend >= IDLE_GAP) this.flush()
     return out
