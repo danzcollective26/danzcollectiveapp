@@ -1909,9 +1909,10 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
   - Fichas: jugar con gente es lo que mejor paga; turnos con tope diario; caprichos, ahorro y marcas por trabajo.
   - La llave de la 207, el rastro de Luismi y las noches reales de la agenda en los carteles.
   - Fondos ya pintados y menos fotogramas en reposo.
+- **Directo por Cloudflare** (`linea.ts`): escrito y probado con el código del servidor en local y dos móviles simulados. Falta actualizar el servidor publicado `danz-salas`; mientras, el hotel sigue por Supabase.
 - **Migración sin aplicar**: `20261228210000_danz_hotel_safe.sql`. Sin ella el hotel funciona, pero no se puede cerrar el chat ni llevar los bloqueos en la cuenta.
 - **Decide el propietario**: quién vigila el chat, día y hora de La Hora DANZ, y los textos nuevos.
-- **Pendiente**: dos móviles reales, sonido de oído, equilibrio de precios con gente, directo del hotel en Cloudflare y revisión legal para menores.
+- **Pendiente**: dos móviles reales, sonido de oído, equilibrio de precios con gente y revisión legal para menores.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 

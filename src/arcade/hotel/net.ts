@@ -1,10 +1,13 @@
 /**
  * El hotel en directo. La portería (HotelDesk) pide sitio al servidor y dice cuánta gente hay; la sala (HotelNet)
- * se abre solo con ese sitio, en canales privados de Supabase Realtime. Los gestos y movimientos no se guardan;
+ * se abre solo con ese sitio, en canales privados de Supabase Realtime. Si toda la sala llega a Cloudflare, los
+ * pasos y las partidas van por ahí (linea.ts). Los gestos y movimientos no se guardan;
  * lo que se escribe pasa por el servidor, que lo firma, lo limpia y lo borra a los tres días.
  */
 import type { RealtimeChannel } from "@supabase/supabase-js"
+import { SERVER } from "../directo.ts"
 import type { Client } from "./cuenta.ts"
+import { claveNueva, esClave, Linea, type Enchufe } from "./linea.ts"
 import type { Kind } from "./partida.ts"
 import { cleanChat, hostOf, NADIE, parseAbroad, parseCenso, parseMember, parseWire, Throttle, type Censo, type Look, type Member, type Wire } from "./wire.ts"
 
@@ -119,9 +122,18 @@ export class HotelNet {
   private me: Me
   private readonly on: NetEvents
   private readonly place: string
+  private readonly linea: Linea
+  /** La clave que propongo si llevo la sala, y las que ya no valen porque se ha echado a alguien que las sabía. */
+  private clave: string | null = null
+  private quemadas = new Set<string>()
+  /** Con qué clave está cada uno en la línea rápida, y cuál propone. */
+  private lineas = new Map<string, { k: string | null; c: string | null }>()
 
   /** place: la sala, o la habitación de alguien. */
-  constructor(client: Client, desk: HotelDesk, place: string, me: Me, on: NetEvents) { this.client = client; this.desk = desk; this.place = place; this.me = me; this.on = on }
+  constructor(client: Client, desk: HotelDesk, place: string, me: Me, on: NetEvents, server = SERVER, socket?: (url: string) => Enchufe) {
+    this.client = client; this.desk = desk; this.place = place; this.me = me; this.on = on
+    this.linea = new Linea(server, { cambio: () => void this.track(), mensaje: (m) => this.receive(m) }, socket)
+  }
 
   connect() {
     this.on.onStatus("connecting", 1)
@@ -155,7 +167,13 @@ export class HotelNet {
         if (mine() && typeof i === "string" && i !== this.me.id && text) this.on.onSay(i, text)
       })
       .on("broadcast", { event: "busca" }, ({ payload }) => { if (mine()) this.desk.heard(payload) })
-      .on("broadcast", { event: "fuera" }, ({ payload }) => { if (mine() && (payload as { i?: unknown } | null)?.i === this.me.id) void this.desk.go(this.place) })
+      .on("broadcast", { event: "fuera" }, ({ payload }) => {
+        if (!mine()) return
+        if ((payload as { i?: unknown } | null)?.i === this.me.id) { void this.desk.go(this.place); return }
+        // quien se va echado sabía la clave: la sala cambia de línea
+        for (const v of this.lineas.values()) if (v.k) this.quemadas.add(v.k)
+        this.cambiaLinea()
+      })
     // los canales privados miran quién eres al entrar
     void this.client.realtime.setAuth().then(() => {
       if (!mine()) return
@@ -166,23 +184,40 @@ export class HotelNet {
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           // la librería reintenta sola; al volver se entra como la primera vez
           this.members = []
+          this.linea.ve(null)
           this.on.onStatus("offline", room)
         }
       })
     }).catch(() => { if (mine()) { this.leaveChannel(); this.on.onStatus("offline", room) } })
   }
 
-  private track() { return this.channel?.track({ n: this.me.name, l: this.me.look, at: this.at, v: this.away }) }
+  private track() { return this.channel?.track({ n: this.me.name, l: this.me.look, at: this.at, v: this.away, ...(this.clave ? { k: this.clave } : {}), ...(this.linea.dentro ? { c: this.linea.dentro } : {}) }) }
+
+  /** Quien lleva la sala propone la clave y los demás la siguen. A solas no se abre línea. */
+  private cambiaLinea() {
+    if (!this.members.some((m) => m.id === this.me.id)) return
+    const host = hostOf(this.members), buena = (k: string | null | undefined) => (k && !this.quemadas.has(k) ? k : null)
+    if (this.members.length < 2) { this.linea.ve(null); return }
+    if (host === this.me.id && !buena(this.clave)) {
+      // si ya había línea se hereda, para no cortar a nadie
+      this.clave = buena(this.linea.dentro) ?? claveNueva()
+      void this.track()
+    }
+    this.linea.ve(buena(host === this.me.id ? this.clave : this.lineas.get(host ?? "")?.k))
+  }
+  /** Toda la sala está en la misma línea que yo. */
+  private get todos() { const c = this.linea.dentro; return c !== null && this.members.every((m) => m.id === this.me.id || this.lineas.get(m.id)?.c === c) }
 
   private sync(channel: RealtimeChannel) {
-    const members: Member[] = []
-    for (const [id, metas] of Object.entries(channel.presenceState<Record<string, unknown>>())) { const m = parseMember(id, metas.at(-1)); if (m) members.push(m) }
+    const members: Member[] = [], lineas: HotelNet["lineas"] = new Map()
+    for (const [id, metas] of Object.entries(channel.presenceState<Record<string, unknown>>())) { const meta = metas.at(-1), m = parseMember(id, meta); if (m) { members.push(m); lineas.set(id, { k: esClave(meta?.k) ? meta.k : null, c: esClave(meta?.c) ? meta.c : null }) } }
     if (!members.some((m) => m.id === this.me.id)) return
     const first = !this.members.some((m) => m.id === this.me.id)
-    this.members = members
+    this.members = members; this.lineas = lineas
     if (first) this.on.onStatus("online", this.room)
     this.on.onMembers(members, hostOf(members))
     if (first) this.send({ t: "hola" })
+    this.cambiaLinea()
   }
 
   private receive(payload: unknown) {
@@ -205,7 +240,7 @@ export class HotelNet {
       this.flush()
       return this.post(msg)
     }
-    const wait = paceOf(this.desk.censo.load) - (performance.now() - this.movedAt)
+    const wait = paceOf(this.todos ? 0 : this.desk.censo.load) - (performance.now() - this.movedAt)
     if (this.late) { this.late.msg = msg; return }
     if (wait <= 0) { this.movedAt = performance.now(); return this.post(msg) }
     this.late = { msg, timer: window.setTimeout(() => this.flush(), wait) }
@@ -220,6 +255,7 @@ export class HotelNet {
   }
   private post(msg: Wire) {
     if (!this.members.some((m) => m.id === this.me.id)) return
+    if (this.todos && this.linea.manda({ i: this.me.id, m: msg })) return
     void this.channel?.send({ type: "broadcast", event: "m", payload: { i: this.me.id, m: msg } })
   }
 
@@ -245,6 +281,7 @@ export class HotelNet {
   private leaveChannel() {
     const { channel, voice } = this
     this.channel = this.voice = null
+    this.linea.cierra(); this.clave = null; this.quemadas.clear(); this.lineas.clear()
     this.members = []
     this.room = 0
     if (channel) void this.client.removeChannel(channel)

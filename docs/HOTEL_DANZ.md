@@ -48,6 +48,13 @@ Usa la migración `20261228090000_danz_hotel_live.sql`, aplicada el 27/12/2026. 
 - Manda («anfitriona») quien lleva más tiempo con la sala a la vista. Si se va u oculta la app, otra persona sigue la partida.
 - Con la app oculta un minuto, se suelta el sitio y la conexión; al volver, se entra de nuevo.
 
+### Línea rápida por Cloudflare
+
+- Los pasos, gestos y partidas van por `cloudflare/salas` cuando toda la sala está conectada ahí (`linea.ts`). Si falta uno, o Cloudflare está lleno o no contesta, van por Supabase como siempre, sin cortar la partida.
+- Quién entra, quién está, el chat y las expulsiones siguen en Supabase. El nombre de la línea es una clave al azar que solo ven quienes tienen sitio en la sala, y cambia cuando se echa a alguien.
+- El hotel gasta como mucho la mitad del plan gratuito, para no dejar sin sitio a los juegos rápidos. A solas no abre línea.
+- **Servidor sin actualizar**: hasta que se suba el `worker.js` nuevo, rechaza las salas del hotel y todo sigue por Supabase.
+
 ## Aforo
 
 - El plan gratuito de Supabase da 200 conexiones y 100 mensajes por segundo para toda la app, contando cada entrega.

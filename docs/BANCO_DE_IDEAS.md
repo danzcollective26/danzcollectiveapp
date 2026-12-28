@@ -141,4 +141,3 @@ Copiar este bloque:
 
 - Chicharro sonríe una vez al año. Amanda y Sol contestan cuando les hablas. Hacen falta frases aprobadas.
 - Insignias junto al mote. Orden de quien lleva la partida decidido por el servidor.
-- Directo del hotel en Cloudflare, aprovechando `src/arcade/directo.ts`.
