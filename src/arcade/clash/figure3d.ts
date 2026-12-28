@@ -3,10 +3,12 @@ import * as THREE from 'three'
 import { BONES, SIZE, castOf, type Bone, type Cast, type FighterId } from './cast3d'
 import type { Fighter } from './engine'
 import type { Motion } from './motion'
-import { RIGS, blend, copyRig, reach, rigName, settle, speed } from './rig3d'
+import { FACE, STYLE, type Rig, blend, copyRig, faceOf, reach, react, rigFor, settle, speed } from './rig3d'
 import { RIM } from './show'
 
 type V = [number, number, number]
+/** Heads are drawn a little big so the face reads on a phone, but not a mask. */
+const SKULL = 0.86
 const RAD = Math.PI / 180, INDEX = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<Bone, number>
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), local = new THREE.Matrix4(), scaled = new THREE.Matrix4(), IDENTITY = new THREE.Matrix4()
 
@@ -43,14 +45,16 @@ export class Figure {
   private still: { skeleton: THREE.Skeleton; mesh: THREE.SkinnedMesh; material: THREE.MeshBasicMaterial }[] = []
   private meshes: THREE.SkinnedMesh[] = []
   private trash: { dispose(): void }[] = []
-  private base = copyRig(RIGS.guard)
+  private base: Rig
+  private face = { ...FACE.calm }
   private tail = [0, 0, 0]
   private lastX = 0
   private trail: Float32Array[] = []
   private root = new THREE.Matrix4()
   private add = { value: new THREE.Color(0) }
   constructor(scene: THREE.Object3D, id: FighterId, player: 0 | 1, light: FigureLight, color: number, shadow: boolean) {
-    const cast = this.cast = castOf(id), keep = <T extends { dispose(): void }>(o: T) => { this.trash.push(o); return o }
+    const cast = this.cast = castOf(id); this.base = copyRig(STYLE[id].guard)
+    const keep = <T extends { dispose(): void }>(o: T) => { this.trash.push(o); return o }
     keep(cast.geometry); keep(this.skeleton)
     const left = { value: new THREE.Color(light.left) }, right = { value: new THREE.Color(light.right) }
     const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: light.steps, transparent: true, fog: false }))
@@ -77,6 +81,10 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
   }
   /** For a device that struggles: no reflection and no afterimages. */
   plain = false
+  /** The rival: grabs, falls and hits taken depend on what they are doing. */
+  foe: Fighter | null = null
+  /** What the rear hand holds is flying around the stage. */
+  bare = false
   /** Colour poured over the whole body this frame. */
   get glow() { return this.add.value }
 
@@ -89,10 +97,10 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
   }
 
   /** `k` is how many 60 Hz frames have passed; 0 while the fight is frozen. `gap` is the distance to the rival. */
-  pose(f: Fighter, m: Motion, x: number, y: number, k: number, order: number, fast: boolean, reduced: boolean, time: number, gap = Infinity) {
-    const target = RIGS[rigName(f, m)], dead = f.state === 'ko' || f.state === 'knockdown'
+  pose(f: Fighter, raw: Motion, x: number, y: number, k: number, order: number, fast: boolean, reduced: boolean, time: number, gap = Infinity) {
+    const m = react(f, raw, this.foe), target = rigFor(f, m, this.foe), dead = f.state === 'ko' || f.state === 'knockdown'
     blend(this.base, target, k ? 1 - (1 - speed(f)) ** k : 0)
-    const r = settle(this.base, m), { scale, broad } = this.cast
+    const r = settle(this.base, m, f), { scale, broad } = this.cast
     // Fists and feet stop on the rival's body instead of going through it.
     if (f.state === 'attack' && gap < 400) { const skin = gap / scale - 24; r.px = Math.min(r.px, Math.max(52, skin)); r.qx = Math.min(r.qx, Math.max(52, skin)); if (r.ax > 100) r.ax = Math.max(66, Math.min(r.ax, skin + 12)) }
     // Whole body: falls turn around the hips and end lying on the floor.
@@ -106,11 +114,15 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     const lean = -r.lean * RAD, chest = new THREE.Matrix4().makeRotationZ(lean).multiply(local.makeRotationY(r.yaw * RAD)).setPosition(r.hx, r.hy + 8, 0)
     this.set('chest', chest)
     this.set('hips', new THREE.Matrix4().makeRotationZ(lean * 0.3).multiply(local.makeRotationY((r.yaw * 0.7 + 10) * RAD)).setPosition(r.hx, r.hy, 0))
-    const neck = v1.set(0, SIZE.neck, 0).applyMatrix4(chest), head = new THREE.Matrix4().makeRotationZ(lean * 0.45).multiply(local.makeRotationY(r.look * RAD)).multiply(local.makeRotationX(r.nod * RAD)).setPosition(neck)
+    const neck = v1.set(0, SIZE.neck, 0).applyMatrix4(chest), head = new THREE.Matrix4().makeRotationZ(lean * 0.45).multiply(local.makeRotationY(r.look * RAD)).multiply(local.makeRotationX(r.nod * RAD)).scale(v2.setScalar(SKULL)).setPosition(neck)
     this.set('head', head)
-    const shut = f.state === 'hitstun' || dead || f.state === 'dizzy' ? 0.16 : !reduced && time % 190 < 6 ? 0.12 : 1, shout = f.state === 'win' || (f.state === 'attack' && f.move !== 'jab') ? 2.2 : f.state === 'hitstun' ? 2.8 : 1
-    this.set('eyes', new THREE.Matrix4().multiplyMatrices(head, local.makeScale(1, shut, 1).setPosition(0, 36.5, 27)))
-    this.set('mouth', new THREE.Matrix4().multiplyMatrices(head, local.makeScale(shout > 1 ? 0.85 : 1, shout, 1).setPosition(0, 12.5, 28.6)))
+    // Four faces, one flowing into the next; only the blink is instant.
+    const goal = FACE[faceOf(f)], ease = k ? 1 - 0.55 ** k : 0
+    for (const key of ['eyes', 'mouth', 'wide', 'brow', 'tilt'] as const) this.face[key] += (goal[key] - this.face[key]) * ease
+    const { eyes, mouth, wide, brow, tilt } = this.face, blink = !reduced && time % 190 < 6 ? 0.12 : 1
+    this.set('eyes', new THREE.Matrix4().multiplyMatrices(head, local.makeScale(1, eyes * blink, 1).setPosition(0, 36.5, 27)))
+    this.set('mouth', new THREE.Matrix4().multiplyMatrices(head, local.makeScale(wide, mouth, 1).setPosition(0, 12.5, 28.6)))
+    for (const side of [-1, 1]) this.set(side < 0 ? 'browL' : 'browR', new THREE.Matrix4().multiplyMatrices(head, local.makeRotationZ(side * tilt).setPosition(side * 13, 47.5 + brow, 27.5)))
 
     const fists = f.state === 'attack' && ['jab', 'cross', 'upper'].includes(m.pose)
     for (const side of ['L', 'R'] as const) {
@@ -119,6 +131,14 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
       this.limb(`arm${side}`, shoulder, arm.joint, [0.6, 0.2, 0.8])
       // The striking fist swells a little, like a drawn smear.
       this.limb(`fore${side}`, arm.joint, arm.end, [0.35, 0.5, 0.8], fists && (m.pose === 'jab') === lead ? 1.16 : 1)
+      if (!lead) {
+        // An axe rests over the shoulder and points ahead when it falls.
+        const swing = f.state === 'attack' && !this.bare, reach = SIZE.fore + 6, l = SIZE.fore
+        v2.set(...(swing ? [0.92, 0.34, 0.12] : [-0.5, 0.82, 0.3]) as V).normalize(); v1.set(...(swing ? [-0.2, 1, 0] : [1, 0.5, 0]) as V)
+        v3.crossVectors(v1, v2).normalize(); v1.crossVectors(v2, v3)
+        const at = (i: number) => arm.joint[i] + (arm.end[i] - arm.joint[i]) * reach / l
+        this.set('item', local.makeBasis(v3, v1, v2).scale(v1.setScalar(this.bare ? 0.001 : 1)).setPosition(at(0), at(1), at(2)))
+      }
       const hip: V = [r.hx + (lead ? 6 : -6), r.hy - 6, lead ? -SIZE.hip : SIZE.hip], foot: V = lead ? [r.ax, r.ay + SIZE.ankle, r.az] : [r.bx, r.by + SIZE.ankle, r.bz], toes = lead ? r.at : r.bt
       if (toes > 0) foot[1] += toes * 0.3
       const leg = reach(hip, foot, SIZE.thigh, SIZE.shin, [1, 0.1, lead ? 0.1 : 0.45])

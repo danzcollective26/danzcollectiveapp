@@ -77,6 +77,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     if (aura.visible) { aura.position.set(x, f.y + 150, 0); const m = aura.material; m.color.set(defOf(f).color); m.opacity = 0.75 }
     if (show.land[i] > 0) { motion.stretch *= 1 - 0.1 * show.land[i] / 9; show.land[i] -= k }
     // The body holds still during a freeze frame, whatever the screen's refresh rate.
+    figure.foe = other; figure.bare = state.projectiles.some(p => p.owner === i)
     figure.pose(f, motion, x, f.y, state.hitstop > 0 && f.state === 'attack' ? 0 : k, front ? 14 : 10, show.fast(f), reduced, state.frame, Math.abs(f.y - other.y) < 190 ? Math.abs(f.x - other.x) : Infinity)
     // A DROP bathes the rival in the attacker's colour; a clean hit warms the body for the freeze frame.
     const bathed = other.state === 'attack' && other.move === 'super'

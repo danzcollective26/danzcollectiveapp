@@ -9,8 +9,8 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import type { FighterDef } from './fighters'
 
 export type FighterId = FighterDef['id']
-/** `L` is the lead side, away from the camera; `R` the rear one. `tail` bones are cloth or hair. */
-export const BONES = ['hips', 'chest', 'head', 'eyes', 'mouth', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'tail0', 'tail1', 'tail2'] as const
+/** `L` is the lead side, away from the camera; `R` the rear one. `tail` bones are cloth or hair, `item` is what the rear hand holds. */
+export const BONES = ['hips', 'chest', 'head', 'eyes', 'mouth', 'browL', 'browR', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'tail0', 'tail1', 'tail2', 'item'] as const
 export type Bone = typeof BONES[number]
 /** Lengths of the skeleton, in world units (a standing fighter is about 300 tall). */
 export const SIZE = { thigh: 72, shin: 70, ankle: 13, arm: 47, fore: 45, shoulderX: 39, shoulderY: 74, neck: 88, hip: 17, tail: 52 } as const
@@ -25,12 +25,18 @@ export class Body {
   private parts: THREE.BufferGeometry[] = []
   private bone = 0
   private line = 1
+  /** Clothes were cut for one width of shoulders: this stretches them to the body that wears them. */
+  wide = 1
+  /** Width of the chin; beards and stubble follow the face. */
+  jaw = 1
   /** Following pieces belong to this bone. `line` 0 leaves them without ink outline (face details). */
   on(bone: Bone, line = 1) { this.bone = BONES.indexOf(bone); this.line = line; return this }
   add(geometry: THREE.BufferGeometry, color: Color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry.clone(); geometry.dispose()
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name)
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)))
+    if (this.wide !== 1 && this.bone < 2) g.scale(this.wide, 1, 1)
+    if (this.jaw !== 1 && this.bone === 2) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 + (this.jaw - 1) * Math.max(0, Math.min(1, (34 - p.getY(i)) / 26)))) }
     const c = new THREE.Color(color), n = g.attributes.position.count, colors = new Float32Array(n * 3), index = new Uint16Array(n * 4), weight = new Float32Array(n * 4), line = new Float32Array(n).fill(this.line)
     for (let i = 0; i < n; i++) { colors.set([c.r, c.g, c.b], i * 3); index[i * 4] = this.bone; weight[i * 4] = 1 }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4)); g.setAttribute('ink', new THREE.BufferAttribute(line, 1))
@@ -49,6 +55,7 @@ export class Body {
   limb(color: Color, top: number, bottom: number, length: number, from = 0) { return this.ball(color, top, 0, -from).tube(color, bottom, top, length, 0, -from - length / 2).ball(color, bottom, 0, -from - length) }
   /** Cloth hanging over the three tail bones; the faces between two bones stretch and bend it. */
   cloth(color: Color, lining: Color, top: number, bottom: number, length: number, thick = 5) {
+    top *= this.wide
     const g = new THREE.BoxGeometry(1, length, thick, 8, 12, 1), p = g.attributes.position, seg = SIZE.tail
     const n0 = p.count, bones: number[] = []
     for (let i = 0; i < n0; i++) {
@@ -74,22 +81,27 @@ export interface Look {
   skin: string; top: string; topDark?: string; legs: string; shoe: string; sole?: string
   /** Sleeve length: none, short or long; trousers may be shorts. */
   sleeve: 0 | 1 | 2; shorts?: boolean; cuff?: string
-  scale: number; broad: number; arm: number
+  /** Height, width of shoulders, thickness of the limbs and width of the chin. */
+  scale: number; broad: number; arm: number; jaw: number
+  /** Width of shoulders its clothes below are drawn for. */
+  cut: number
+  /** Sleeves pushed up to the elbow. */
+  rolled?: boolean; browSize?: number
   brow?: string; eyes?: 'open' | 'none'; iris?: string; mouth?: 'line' | 'grin' | 'smirk'
 }
 const LOOK: Record<FighterId, Look> = {
-  juanfranela: { skin: '#efc29c', top: '#24222d', topDark: '#17161f', legs: '#282632', shoe: '#17161f', sole: '#1f8fff', sleeve: 2, scale: 0.99, broad: 0.96, arm: 12.5, brow: '#1b1419' },
-  chicharro: { skin: '#f0c4a0', top: '#e3243a', topDark: '#a81528', legs: '#4a4b50', shoe: '#22212a', sleeve: 2, cuff: '#f7f3ea', scale: 1, broad: 1, arm: 13, brow: '#3b2a22', iris: '#2f8fe0' },
-  jokannon: { skin: '#eebf99', top: '#4b4d56', topDark: '#33353d', legs: '#42454d', shoe: '#4a2f22', sleeve: 2, scale: 0.99, broad: 0.98, arm: 12.5, brow: '#16121a' },
-  luismisil: { skin: '#d79d6f', top: '#1b1a22', topDark: '#0f0e15', legs: '#1b1a21', shoe: '#f5f2f6', sole: '#ff4fa8', sleeve: 1, scale: 0.98, broad: 0.99, arm: 13, brow: '#120e12', eyes: 'none' },
-  mesm: { skin: '#efbf98', top: '#f5f4f2', topDark: '#cfcfd8', legs: '#3d3d43', shoe: '#1d1c23', sleeve: 1, shorts: true, scale: 0.97, broad: 1, arm: 13, brow: '#38241c', mouth: 'smirk' },
-  roncero: { skin: '#eabb93', top: '#1c1b24', topDark: '#0e0d14', legs: '#1b1a22', shoe: '#0d0c12', sleeve: 2, cuff: '#f7f3ea', scale: 1.02, broad: 0.97, arm: 12.5, brow: '#17111a' },
-  cosanostra: { skin: '#edc09c', top: '#f4f3f5', topDark: '#c9c8d3', legs: '#9b9ba1', shoe: '#1b1a21', sleeve: 2, scale: 1.02, broad: 1.08, arm: 14.5, brow: '#17131a' },
-  leonidas: { skin: '#e2a878', top: '#e2a878', topDark: '#c4854f', legs: '#54565f', shoe: '#6b4428', sleeve: 0, scale: 1, broad: 1.12, arm: 16, brow: '#4a2f1c', eyes: 'none', mouth: 'grin' },
-  bauldozer: { skin: '#e8b28a', top: '#1d1c23', topDark: '#111017', legs: '#2c3444', shoe: '#1b1a21', sleeve: 1, scale: 1, broad: 1.1, arm: 15.5, brow: '#4b4648', mouth: 'grin' },
-  tomyhawk: { skin: '#eebd96', top: '#2f9a45', topDark: '#1d6d30', legs: '#3a435c', shoe: '#25242d', sole: '#d9d6de', sleeve: 2, scale: 0.96, broad: 1, arm: 13.5, brow: '#1b161c', mouth: 'smirk' },
-  monolito: { skin: '#dba679', top: '#201f27', topDark: '#121118', legs: '#201f27', shoe: '#111017', sleeve: 1, scale: 1.07, broad: 1.12, arm: 16, brow: '#17131a' },
-  alpixel: { skin: '#efc3a0', top: '#1a1922', topDark: '#0e0d15', legs: '#2f3d42', shoe: '#1a1920', sleeve: 1, shorts: true, scale: 0.99, broad: 0.98, arm: 12.8, brow: '#5a3522', eyes: 'none' },
+  juanfranela: { skin: '#efc29c', top: '#24222d', topDark: '#17161f', legs: '#282632', shoe: '#17161f', sole: '#1f8fff', sleeve: 2, scale: 1.03, broad: 0.92, arm: 11.5, jaw: 0.86, cut: 0.96, brow: '#1b1419' },
+  chicharro: { skin: '#f0c4a0', top: '#e3243a', topDark: '#a81528', legs: '#4a4b50', shoe: '#22212a', sleeve: 2, cuff: '#f7f3ea', scale: 1.0, broad: 0.98, arm: 12.8, jaw: 0.9, cut: 1, brow: '#3b2a22', iris: '#2f8fe0' },
+  jokannon: { skin: '#eebf99', top: '#4b4d56', topDark: '#33353d', legs: '#42454d', shoe: '#4a2f22', sleeve: 2, scale: 0.98, broad: 1.0, arm: 12.8, jaw: 0.92, cut: 0.98, brow: '#16121a' },
+  luismisil: { skin: '#d79d6f', top: '#1b1a22', topDark: '#0f0e15', legs: '#1b1a21', shoe: '#f5f2f6', sole: '#ff4fa8', sleeve: 1, scale: 0.97, broad: 0.95, arm: 12.4, jaw: 0.88, cut: 0.99, brow: '#120e12', eyes: 'none' },
+  mesm: { skin: '#efbf98', top: '#f5f4f2', topDark: '#cfcfd8', legs: '#3d3d43', shoe: '#1d1c23', sleeve: 1, shorts: true, scale: 0.94, broad: 0.98, arm: 13, jaw: 0.94, cut: 1, brow: '#38241c', mouth: 'smirk' },
+  roncero: { skin: '#eabb93', top: '#1c1b24', topDark: '#0e0d14', legs: '#1b1a22', shoe: '#0d0c12', sleeve: 2, cuff: '#f7f3ea', scale: 1.08, broad: 0.92, arm: 12, jaw: 0.8, cut: 0.97, brow: '#17111a' },
+  cosanostra: { skin: '#edc09c', top: '#f4f3f5', topDark: '#c9c8d3', legs: '#9b9ba1', shoe: '#1b1a21', sleeve: 2, scale: 1.0, broad: 1.16, arm: 16, jaw: 0.96, cut: 1.08, brow: '#17131a' },
+  leonidas: { skin: '#e2a878', top: '#e2a878', topDark: '#c4854f', legs: '#54565f', shoe: '#6b4428', sleeve: 0, scale: 1.03, broad: 1.22, arm: 17.5, jaw: 1.02, cut: 1.12, brow: '#4a2f1c', eyes: 'none', mouth: 'grin' },
+  bauldozer: { skin: '#e8b28a', top: '#1d1c23', topDark: '#111017', legs: '#2c3444', shoe: '#1b1a21', sleeve: 1, scale: 1.04, broad: 1.2, arm: 17, jaw: 1.0, cut: 1.1, brow: '#4b4648', mouth: 'grin' },
+  tomyhawk: { skin: '#eebd96', top: '#2f9a45', topDark: '#1d6d30', legs: '#3a435c', shoe: '#25242d', sole: '#d9d6de', sleeve: 2, rolled: true, scale: 0.92, broad: 1.04, arm: 14.2, jaw: 1.06, cut: 1, brow: '#1b161c', mouth: 'smirk' },
+  monolito: { skin: '#dba679', top: '#201f27', topDark: '#121118', legs: '#201f27', shoe: '#111017', sleeve: 1, scale: 1.15, broad: 1.24, arm: 18, jaw: 1.08, cut: 1.12, brow: '#17131a' },
+  alpixel: { skin: '#efc3a0', top: '#1a1922', topDark: '#0e0d15', legs: '#2f3d42', shoe: '#1a1920', sleeve: 1, shorts: true, scale: 1.05, broad: 0.92, arm: 11.5, jaw: 0.92, cut: 0.98, brow: '#5a3522', eyes: 'none' },
 }
 
 /** Everything the 12 share: trunk, limbs, fists, shoes and a plain face. */
@@ -98,13 +110,12 @@ export function base(s: Body, k: Look) {
   s.on('hips').box(pants, 54 * b, 34, 40, 0, 1, 0, 14).box(INK, 55 * b, 7, 41, 0, 15, 0, 3)
   s.on('chest').box(top, 57 * b, 40, 38, 0, 22, 0, 14).box(top, 78 * b, 50, 46, 0, 56, 0, 18).tube(skin, 14, 13, 24, 0, 86, -1)
   s.on('head').box(skin, 58, 62, 56, 0, 33, 0, 22).box(skin, 42, 20, 40, 0, 9, 5, 9).ball(skin, 8, -29, 31, -2, 0.6, 1, 1).ball(skin, 8, 29, 31, -2, 0.6, 1, 1)
-  s.on('head', 0).box(skin, 9, 13, 11, 0, 28, 29, 4)
+  s.on('head', 0).box(skin, 9.5, 15, 13, 0, 27.5, 29, 4)
   if (k.eyes !== 'none') {
     s.on('eyes', 0)
-    for (const x of [-12.5, 12.5]) s.ball('#ffffff', 8, x, 0, 0, 1, 0.92, 0.45).ball(k.iris ?? '#2a1a18', 4.4, x * 0.94, -0.4, 2.6, 1, 1.15, 0.45).ball('#ffffff', 1.4, x * 0.94 + 1.6, 1.8, 4.4)
+    for (const x of [-12.5, 12.5]) s.box(INK, 18.5, 3.2, 5, x * 1.03, 6.6, 1.4, 1.2, 0, 0, Math.sign(x) * 0.12).ball('#ffffff', 8, x, 0, 0, 1, 0.92, 0.45).ball(k.iris ?? '#2a1a18', 4.4, x * 0.94, -0.4, 2.6, 1, 1.15, 0.45).ball('#ffffff', 1.4, x * 0.94 + 1.6, 1.8, 4.4)
   }
-  s.on('head', 0)
-  for (const side of [-1, 1]) s.box(k.brow ?? INK, 18, 5.5, 6, side * 13, 47.5, 27, 2, 0, 0, side * 0.3)
+  for (const side of [-1, 1]) s.on(side < 0 ? 'browL' : 'browR', 0).box(k.brow ?? INK, 19, 5.5 * (k.browSize ?? 1), 6, 0, 0, 0, 2, 0, 0, side * 0.24)
   s.on('mouth', 0)
   if (k.mouth === 'grin') s.box('#6d1f26', 27, 11, 4, 0, 0, 0, 4).box('#ffffff', 24, 6.5, 5, 0, 1, 0.6, 2)
   else if (k.mouth === 'smirk') s.box('#7c2f2a', 19, 4, 4, 1, 0, 0, 2, 0, 0, 0.16).box('#ffffff', 11, 2, 4.4, 2, 0.8, 0.4, 0.5, 0, 0, 0.16)
@@ -113,28 +124,33 @@ export function base(s: Body, k: Look) {
     const u: Bone = `arm${side}`, f: Bone = `fore${side}`
     s.on(u).ball(k.sleeve ? top : skin, arm * 1.32, 0, -1).limb(k.sleeve === 2 ? top : skin, arm * 1.08, arm * 0.86, SIZE.arm)
     if (k.sleeve === 1) s.tube(top, arm * 1.36, arm * 1.24, 27, 0, -15).tube(dark, arm * 1.38, arm * 1.36, 4, 0, -28)
-    s.on(f).limb(k.sleeve === 2 ? top : skin, arm * 0.88, arm * 0.72, SIZE.fore - 8)
-    if (k.sleeve === 2) s.tube(k.cuff ?? dark, arm * 0.95, arm * 0.92, 9, 0, -SIZE.fore + 9)
+    s.on(f).limb(k.sleeve === 2 && !k.rolled ? top : skin, arm * 0.88, arm * 0.72, SIZE.fore - 8)
+    if (k.rolled) s.tube(top, arm * 1.12, arm * 1.08, 15, 0, -6).tube(dark, arm * 1.16, arm * 1.14, 4, 0, -14)
+    else if (k.sleeve === 2) s.tube(k.cuff ?? dark, arm * 0.95, arm * 0.92, 9, 0, -SIZE.fore + 9)
     // Fist: palm, knuckles and thumb.
     s.box(skin, 24, 22, 24, 0, -SIZE.fore - 6, 1, 9).box(skin, 25, 9, 10, 0, -SIZE.fore - 13, 9, 4).box(skin, 9, 15, 9, side === 'L' ? -10 : 10, -SIZE.fore - 4, 11, 4)
     const t: Bone = `thigh${side}`, h: Bone = `shin${side}`
-    if (k.shorts) s.on(t).ball(pants, 21).tube(pants, 23, 21, 54, 0, -25).limb(skin, 15, 13.5, 30, 42).on(h).limb(skin, 14.5, 10, SIZE.shin - 6).tube('#f4f2f6', 11.5, 11, 9, 0, -SIZE.shin + 9)
-    else s.on(t).limb(pants, 21, 16.5, SIZE.thigh).on(h).limb(pants, 17, 13.5, SIZE.shin - 8).tube(pants, 16, 13.5, 16, 0, -SIZE.shin + 8)
+    const big = 0.55 + 0.45 * arm / 13
+    if (k.shorts) s.on(t).ball(pants, 21).tube(pants, 23, 21, 54, 0, -25).limb(skin, 15 * big, 13.5 * big, 30, 42).on(h).limb(skin, 14.5 * big, 10 * big, SIZE.shin - 6).tube('#f4f2f6', 11.5, 11, 9, 0, -SIZE.shin + 9)
+    else s.on(t).limb(pants, 21 * big, 16.5 * big, SIZE.thigh).on(h).limb(pants, 17 * big, 13.5 * big, SIZE.shin - 8).tube(pants, 16 * big, 13.5 * big, 16, 0, -SIZE.shin + 8)
     s.on(`foot${side}`).box(k.shoe, 25, 20, 46, 0, -3, 8, 9).box(k.shoe, 22, 16, 26, 0, 6, -2, 8).box(k.sole ?? '#0c0b11', 27, 6, 50, 0, -10.5, 8, 2.5)
   }
 }
 const diamonds = (s: Body, mark: string, collar: string) => {
-  s.on('chest', 0).box(mark, 31, 31, 4, 0, 50, 22.5, 1, 0, 0, Math.PI / 4).box(mark, 13, 40, 3, -31, 60, 21.6, 1, 0, 0, 0.5).box(mark, 13, 40, 3, 31, 60, 21.6, 1, 0, 0, -0.5)
+  // Argyle: a tall diamond in the middle and one at each side, touching at the corners.
+  s.on('chest', 0).add(new THREE.CylinderGeometry(23, 23, 4, 4), mark, 0, 51, 22.8, Math.PI / 2, 0, 0, 1, 1, 1.35)
+  for (const x of [-33.5, 33.5]) s.add(new THREE.CylinderGeometry(13, 13, 9, 4), mark, x, 51, 18, Math.PI / 2, Math.sign(x) * 0.35, 0, 1, 1, 1.75)
   s.on('chest').tube(collar, 18, 15, 16, 0, 84, 0).box(collar, 59, 10, 40, 0, 6, 0, 5)
 }
 
 const DETAIL: Record<FighterId, (s: Body, k: Look) => Tail> = {
   juanfranela: s => {
     // Beanie, thin moustache, tracksuit with ice-blue piping and the tape measure round the neck.
-    s.on('head').hair('#22212c', 34, 49, -1, 0.92).box('#33323f', 66, 13, 64, 0, 49, -1, 6)
-    s.on('head', 0).box('#241a1c', 11, 3, 4, -6, 19.5, 28, 1.3, 0, 0, 0.2).box('#241a1c', 11, 3, 4, 6, 19.5, 28, 1.3, 0, 0, -0.2)
+    s.on('head').ball('#22212c', 33.5, 0, 50, -1, 1, 1.06, 1).tube('#2c2b38', 35, 34, 19, 0, 55, -1, 0, 0, 22)
+    for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; s.on('head', 0).box('#17161f', 2.4, 18, 2.4, Math.cos(a) * 34.6, 55, Math.sin(a) * 34.6 - 1, 0.6, 0, -a) }
+    s.on('head', 0).box('#241a1c', 13, 3.2, 4, -6.5, 19.5, 28, 1.3, 0, 0, 0.24).box('#241a1c', 13, 3.2, 4, 6.5, 19.5, 28, 1.3, 0, 0, -0.24).box('#7d6358', 7, 5, 4, 0, 4, 25.5, 2)
     s.on('chest').ring('#1c1b24', 22, 10, 0, 82, -2, Math.PI / 2)
-    s.on('chest', 0).box('#1f8fff', 2.6, 72, 3, 0, 40, 23.5, 1).box('#57d3ff', 5, 50, 3, -13, 58, 23.4, 1, 0, 0, 0.32).box('#57d3ff', 5, 50, 3, 13, 58, 23.4, 1, 0, 0, -0.32).box('#ffd23f', 8, 12, 4, 0, 32, 24.5, 1.5)
+    s.on('chest', 0).box('#1f8fff', 2.6, 72, 3, 0, 40, 23.5, 1).box('#57d3ff', 7, 54, 3, -13, 57, 24, 1, 0, 0, 0.32).box('#57d3ff', 7, 54, 3, 13, 57, 24, 1, 0, 0, -0.32).box('#ffd23f', 10, 14, 5, 0, 29, 25, 1.5).on('chest').ring('#57d3ff', 21, 3.4, 0, 84, 2, Math.PI / 2 - 0.2)
     for (const side of ['L', 'R'] as const) { const x = side === 'L' ? 1 : -1; s.on(`arm${side}`, 0).box('#1f8fff', 3, 42, 5, x * 12, -22, 0, 1); s.on(`fore${side}`, 0).box('#1f8fff', 3, 34, 5, x * 10, -18, 0, 1); s.on(`thigh${side}`, 0).box('#1f8fff', 3, 54, 6, x * 18, -34, 0, 1); s.on(`shin${side}`, 0).box('#1f8fff', 3, 50, 6, x * 14.6, -34, 0, 1) }
     s.on('foreL', 0).tube('#dfe6f2', 0.8, 0.8, 26, 0, -SIZE.fore - 8, 22, Math.PI / 2).ball('#ff5fa8', 2.6, 0, -SIZE.fore - 8, 35)
     return 'none'
@@ -180,8 +196,8 @@ const DETAIL: Record<FighterId, (s: Body, k: Look) => Tail> = {
   },
   roncero: s => {
     // Dinner jacket with satin lapels, blue bow tie, goatee, match and the long hair tied back.
-    s.on('head').hair('#15111a', 32.5, 46, -5).box('#15111a', 61, 40, 26, 0, 38, -18, 12)
-    s.on('head', 0).box('#15111a', 21, 6, 5, 0, 20, 28, 2).box('#15111a', 5, 16, 5, -10, 12, 27.5, 2).box('#15111a', 5, 16, 5, 10, 12, 27.5, 2).box('#15111a', 17, 11, 7, 0, 4, 25.5, 3).tube('#e2c08a', 1.1, 1.1, 18, 8, 13, 34, Math.PI / 2.3, -0.4).ball('#ff4a3d', 2.4, 13, 17, 41)
+    s.on('head').hair('#15111a', 32.5, 46, -5).box('#15111a', 61, 40, 26, 0, 38, -18, 12).box('#15111a', 8, 52, 18, -30, 26, -4, 4, 0, 0, -0.06).box('#15111a', 8, 52, 18, 30, 26, -4, 4, 0, 0, 0.06)
+    s.on('head', 0).add(new THREE.ConeGeometry(9, 13, 4), '#15111a', 0, 62, 24, Math.PI - 0.5, 0, 0).box('#15111a', 21, 5, 5, 0, 20, 28, 2).box('#15111a', 5, 16, 5, -10, 12, 27.5, 2).box('#15111a', 5, 16, 5, 10, 12, 27.5, 2).box('#15111a', 17, 11, 7, 0, 4, 25.5, 3).tube('#e2c08a', 1.1, 1.1, 18, 8, 13, 34, Math.PI / 2.3, -0.4).ball('#ff4a3d', 2.4, 13, 17, 41)
     s.on('chest', 0).box('#f7f3ea', 24, 52, 4, 0, 56, 22.6, 1).box('#3c3a4c', 9, 56, 5, -15, 52, 23, 1, 0, 0, 0.3).box('#3c3a4c', 9, 56, 5, 15, 52, 23, 1, 0, 0, -0.3).ball(INK, 2, 0, 58, 25).ball(INK, 2, 0, 46, 25).box('#f7f3ea', 10, 6, 3, 25, 62, 23, 1)
     s.on('chest').box('#2f6bff', 14, 13, 8, -8, 80, 21, 3, 0, 0, 0.25).box('#2f6bff', 14, 13, 8, 8, 80, 21, 3, 0, 0, -0.25).box('#1f4bd0', 6, 8, 10, 0, 80, 21, 2).box('#1c1b24', 60, 26, 44, 0, 2, 0, 8)
     s.on('tail0').ball('#15111a', 9, 0, 0, 0).limb('#15111a', 9, 10, 34).on('tail1').limb('#15111a', 10, 7, 32, -4).on('tail2').limb('#15111a', 7, 2, 24, -4)
@@ -189,7 +205,7 @@ const DETAIL: Record<FighterId, (s: Body, k: Look) => Tail> = {
   },
   cosanostra: s => {
     // White hoodie, the long beard and a black coat over the shoulders.
-    s.on('head').hair('#17131a', 31.5, 47).box('#17131a', 40, 13, 34, 0, 70, 1, 6).box('#17131a', 56, 24, 22, 0, 9, 18, 9).box('#17131a', 44, 34, 20, 0, -8, 21, 9).box('#17131a', 27, 24, 15, 0, -26, 23, 7)
+    s.on('head').hair('#17131a', 31.5, 47).box('#17131a', 40, 13, 34, 0, 70, 1, 6).box('#17131a', 56, 24, 22, 0, 9, 18, 9).box('#17131a', 46, 38, 22, 0, -8, 27, 9).box('#17131a', 32, 36, 18, 0, -30, 34, 8)
     s.on('head', 0).box('#4c3c38', 60.4, 18, 38, 0, 44, -10, 6).box('#17131a', 25, 5, 5, 0, 20.5, 28.5, 2)
     s.on('chest').ring('#dedde6', 24, 11, 0, 82, -5, Math.PI / 2).box('#dedde6', 40, 21, 6, 0, 20, 19, 4).box('#17161d', 24, 62, 52, -39, 50, -4, 9).box('#17161d', 24, 62, 52, 39, 50, -4, 9)
     s.on('chest', 0).box('#c9c8d3', 2.4, 24, 3, -8, 66, 26, 1).box('#c9c8d3', 2.4, 24, 3, 8, 66, 26, 1)
@@ -224,8 +240,8 @@ const DETAIL: Record<FighterId, (s: Body, k: Look) => Tail> = {
     s.on('head').hair('#1d1a20', 33, 45, -3).box('#1d1a20', 61, 26, 34, 0, 42, -13, 8)
     for (let i = 0; i < 6; i++) s.box('#1d1a20', 11, 17, 8, -24 + i * 9.6, 53 - (i % 2) * 3, 27, 3, 0, 0, 0.18)
     s.on('chest').ring('#1d6d30', 17, 5, 0, 81, 0, Math.PI / 2).box('#1d6d30', 60, 9, 41, 0, 4, 0, 4)
-    const y = -SIZE.fore - 6
-    s.on('foreR').tube('#a8743a', 4.5, 4.5, 128, 0, y, 40, Math.PI / 2).tube('#6e4820', 5.4, 5.4, 22, 0, y, -12, Math.PI / 2).box('#8f97a5', 14, 22, 24, 0, y, 92, 3)
+    const y = 0 // The item hangs from the fist, not from the elbow.
+    s.on('item').tube('#a8743a', 4.5, 4.5, 128, 0, y, 40, Math.PI / 2).tube('#6e4820', 5.4, 5.4, 22, 0, y, -12, Math.PI / 2).box('#8f97a5', 14, 22, 24, 0, y, 92, 3)
     s.box('#aeb6c4', 9, 40, 34, 0, y - 24, 92, 3).box('#e8ecf4', 5, 10, 46, 0, y - 46, 92, 2).box('#aeb6c4', 9, 24, 24, 0, y + 18, 92, 3)
     return 'none'
   },
@@ -274,7 +290,7 @@ export function castOf(id: FighterId): Cast {
 }
 export function buildCast(id: FighterId): Cast {
   const s = new Body(), look = LOOK[id]
-  base(s, look)
+  s.jaw = look.jaw; base(s, look); s.wide = look.broad / look.cut
   const tail = DETAIL[id](s, look)
   return { geometry: s.build(), tail, scale: look.scale, broad: look.broad }
 }
