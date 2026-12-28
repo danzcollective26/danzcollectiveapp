@@ -136,3 +136,9 @@ Copiar este bloque:
 - Clasificación de MIKE&MONEY con una partida igual para todos, sin mejoras permanentes.
 - Collecta Arena entre móviles con el mismo sistema de TEKNO K.O.
 - Marcas comprobadas por el servidor repitiendo la partida, como en Jack Clásico, si algún día dan DANZPOINTS.
+
+## HOTEL DANZ, ideas de la revisión sin hacer (28/12/2026)
+
+- Chicharro sonríe una vez al año. Amanda y Sol contestan cuando les hablas. Hacen falta frases aprobadas.
+- Insignias junto al mote. Orden de quien lleva la partida decidido por el servidor.
+- Directo del hotel en Cloudflare, aprovechando `src/arcade/directo.ts`.

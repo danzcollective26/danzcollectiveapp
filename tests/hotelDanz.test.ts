@@ -366,7 +366,7 @@ test("a partir del sexto turno se cobra la mitad, y atrasar el reloj no regala n
 })
 
 test("la llave de la 207: cada nota está en un objeto que existe en su sala, y al final hay premio una vez", () => {
-  for (const n of NOTAS_207) assert.ok(thingsOf(sceneOf(n.room)).some((t) => t.kind === n.kind), n.kind)
+  for (const n of NOTAS_207) assert.ok(thingsOf(sceneOf(n.room).items, roomDef(n.room).deco, roomDef(n.room).rect).some((t) => t.kind === n.kind), n.kind)
   let b = newBolsillo()
   NOTAS_207.forEach((_, n) => { for (let k = 0; k < 2; k++) b = happen(b, { e: "pista", n }).b })
   assert.ok(b.done.includes("llave")); assert.equal(b.inv.casillero, 1); const c = b.coins

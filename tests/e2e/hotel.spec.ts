@@ -92,7 +92,7 @@ test('rooms are separate: you only see who shares yours, and doors take you to t
 
   await ana.page.getByRole('button', { name: /El Club/ }).click()
   await ana.page.getByRole('button', { name: 'Opciones de Beto' }).click()
-  await ana.page.getByRole('button', { name: 'Silenciar' }).click()
+  await ana.page.getByRole('button', { name: 'Bloquear' }).click()
   await beto.page.getByLabel('Mensaje').fill('¿Me oyes?')
   await beto.page.getByLabel('Mensaje').press('Enter')
   await ana.page.waitForTimeout(500)
@@ -122,7 +122,7 @@ test('La Silla is shared, a tap takes a chair and the game survives its host lea
     const w = (window as any).__hotel, me = w.self, tiles = [[11, 8], [11, 9], [11, 10], [11, 11], [13, 8], [13, 9], [13, 10], [13, 11]]
     const free = w.game.chairs.filter((c: number) => !w.game.seats.some((s: any) => s.chair === c))
     const [x, y] = free.map((c: number) => tiles[c]).sort((a: number[], b: number[]) => Math.hypot(a[0]! - me.x, a[1]! - me.y) - Math.hypot(b[0]! - me.x, b[1]! - me.y))[0]
-    const scale = w.cam.k / Math.min(3, devicePixelRatio)
+    const scale = w.cam.k / Math.min(2, devicePixelRatio)
     return { x: w.cam.x + (112 * 16 + 24 + (x - y) * 16) * scale, y: w.cam.y + (84 + 24 + (x + y + 1) * 8) * scale }
   })
   await beto.page.mouse.click(spot.x, spot.y)
@@ -361,7 +361,7 @@ test('your own room: buy, place, move and store things, then open the door to a 
   await ana.page.getByRole('button', { name: /Sofá de tres/ }).click()
   // A real tap on the floor puts it there.
   const tap = async (x: number, y: number) => {
-    const at = await ana.page.evaluate(([x, y]) => { const w = (window as any).__hotel, r = w.scene.def.rect, s = w.cam.k / Math.min(3, devicePixelRatio), u = r.x + x!, v = r.y + y!; return { x: w.cam.x + (112 * 16 + 24 + (u - v) * 16) * s, y: w.cam.y + (84 + 24 + (u + v + 1) * 8) * s } }, [x, y])
+    const at = await ana.page.evaluate(([x, y]) => { const w = (window as any).__hotel, r = w.scene.def.rect, s = w.cam.k / Math.min(2, devicePixelRatio), u = r.x + x!, v = r.y + y!; return { x: w.cam.x + (112 * 16 + 24 + (u - v) * 16) * s, y: w.cam.y + (84 + 24 + (u + v + 1) * 8) * s } }, [x, y])
     await ana.page.waitForTimeout(220)
     await ana.page.mouse.click(at.x, at.y)
   }
@@ -403,7 +403,7 @@ test('your own room: buy, place, move and store things, then open the door to a 
 test('jobs pay: a waiter serves what each table asks for and a porter carries bags without the map', async ({ browser }, info) => {
   test.setTimeout(110_000)
   const { page, context, errors } = await enter(browser, info, null, 'Ana', { room: 'cafeteria' })
-  const coins = async () => Number((await page.locator('.hd-purse').textContent())!.trim())
+  const coins = async () => Number((await page.locator('.hd-purse .hd-coins').textContent())!.trim())
   await page.locator('.hd-play').click()
   await page.getByRole('button', { name: 'Empezar', exact: true }).click()
   for (let k = 1; k <= 2; k++) {
@@ -469,7 +469,7 @@ test('objects do something for everyone, keep their state for latecomers and you
   await expect.poll(() => stateOf(cova.page, board)).toBe(left)
   await ana.page.getByRole('button', { name: 'Mi habitación' }).click()
   await arrived(ana.page, 'casa')
-  await expect(ana.page.getByRole('button', { name: 'Mi habitación' })).toHaveCount(0)
+  await expect(ana.page.locator('.hd-home')).toHaveCount(0)
   expect([...ana.errors, ...beto.errors, ...cova.errors]).toEqual([])
   await ana.context.close(); await beto.context.close(); await cova.context.close()
 })
@@ -493,9 +493,9 @@ test('the neighbourhood: out to the street, by metro to a job done by hand', asy
     for (const y of [100, 157]) for (const x of [36, 99, 162]) { await page.mouse.click(box.x + box.width * x / 200, box.y + box.height * (y + 12) / 202); await page.waitForTimeout(420) }
     expect(await job.locator('.hd-mejor').textContent()).not.toBe('0 hechos')
   }).toPass({ timeout: 20_000 })
-  const before = Number((await page.locator('.hd-purse').textContent())!.trim())
+  const before = Number((await page.locator('.hd-purse .hd-coins').textContent())!.trim())
   await job.getByRole('button', { name: 'Dejarlo' }).click()
-  await expect.poll(async () => Number((await page.locator('.hd-purse').textContent())!.trim())).toBeGreaterThan(before)
+  await expect.poll(async () => Number((await page.locator('.hd-purse .hd-coins').textContent())!.trim())).toBeGreaterThan(before)
   await expect(page.locator('.hd-room')).toHaveAttribute('data-cerca', 'false')
   expect(errors).toEqual([])
   await context.close()
@@ -589,7 +589,7 @@ test('the hotel opens from the library and leaving goes back to it', async ({ pa
   await expect(page.locator('.arcade-choice-hotel')).toBeVisible()
 })
 
-const coins = (page: Page) => page.locator('.hd-purse').innerText().then(t => Number(t.replace(/\D/g, '')))
+const coins = (page: Page) => page.locator('.hd-purse .hd-coins').innerText().then(t => Number(t.replace(/\D/g, '')))
 /** Sale a la entrada y vuelve a entrar sin recargar. */
 async function reenter(page: Page) {
   await page.getByRole('button', { name: '← Salir' }).click()

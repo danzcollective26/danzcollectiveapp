@@ -90,8 +90,11 @@ El atrás del móvil va paso a paso (`backStep.ts`): recreativa, panel, partida,
 
 ## Habitación, fichas y desafíos
 
-- Se empieza con 150 fichas y una habitación de 8 × 8, ampliable a 10 y 12, ya amueblada con 18 cosas. El botón «Mi cuarto» lleva a ella desde cualquier sala. 103 objetos; algunos solo se ganan con desafíos.
-- Fichas: jugar con gente 12 (25 si se gana), con bots 4 (8), hasta seis partidas con bots al día; trabajos; desafíos; 40 de regalo cada día.
+- Se empieza con 150 fichas y una habitación de 8 × 8, ampliable a 10 y 12, ya amueblada con 18 cosas. El botón «Mi habitación» lleva a ella desde cualquier sala. 112 objetos; algunos solo se ganan con desafíos.
+- Fichas: jugar con gente 30 (45 si se gana), con bots 4 (8), hasta seis partidas con bots al día. Una partida de menos de 15 segundos no paga. Cinco turnos de trabajo al día se cobran enteros y los demás a la mitad; desafíos; 40 de regalo cada día.
+- Ocho caprichos de 600 a 2.500 fichas. Lo que no alcanza se puede marcar para ahorrar y se ve cuánto falta.
+- La llave de la 207 (`llave.ts`): cinco notas en cinco salas, cada una lleva a la siguiente. El rastro de Luismi: seis objetos que hablan de él.
+- Atrasar el reloj del móvil no da otro regalo diario.
 - Tres desafíos al día, iguales para todo el mundo, y el resto sin prisa.
 - La habitación se puede abrir a visitas mientras su dueño está dentro: se envía al entrar alguien y se comprueba al llegar.
 - Con cuenta, fichas, armario, habitación, mote y personaje se guardan en ella (`cuenta.ts`, `danz_hotel_save`) y siguen en cualquier dispositivo. Los cambios se suben agrupados cada 4 segundos; si otro dispositivo guardó antes, gana lo de la cuenta y se avisa. Lo jugado sin cuenta pasa a una cuenta vacía; si las dos tienen cosas, se pregunta.
@@ -139,6 +142,18 @@ con un botón para ir. «Probar con bots» completa hasta cuatro con bots, siemp
 - **Bolos**: tres turnos de dos bolas, todo el mundo a la vez y cada cual en su pista. Pleno, 15 puntos; todos en dos bolas, 13; si hay empate, se tira otro turno. Por la red solo va cómo sale la bola: cada pantalla calcula la misma caída y la anfitriona apunta los puntos. Fuera de partida se puede tirar en cualquier pista tocando su retorno de bolas.
 
 - **Fútbol**: dos equipos, 90 segundos o cinco goles. Arrastrar corre y «Chutar» tira a puerta: de lejos se falla más, y un rival en medio lo rebota. Los bots que juegan con una persona hacen de portero. Fuera del partido, el balón sigue suelto para quien pase.
+
+## Jugar juntos
+
+- En el Vestíbulo, «Jugar» lista los juegos con quién busca gente. Al acabar, «Otra» apunta a la siguiente partida, que empieza sola con quien se haya apuntado. Quien llega a media partida también se apunta.
+- Mientras se espera se puede jugar con bots y el hotel sigue avisando a la gente.
+- **La Hora DANZ**: jueves de 21:00 a 21:30 (Madrid), un juego distinto cada semana (`hora.ts`). Día y hora elegidos por Claude, sin aprobar.
+
+## Noche, música y fluidez
+
+- El Club y La Nave se ven de noche, con focos lentos y sin destellos; con «reducir movimiento» quedan quietos. Tres bailes al compás de la sala.
+- Sonido propio en `sonido.ts` (ya no usa el de Idle Studio): house a 124 en El Club y techno a 134 en La Nave, con limitador. Medido con un filtro que imita el altavoz de un móvil, la música suena unos 15 dB más que antes; **falta oírla en un móvil**. Sonido, música y vibración se quitan por separado.
+- El cielo y la viñeta se guardan ya pintados. En reposo se pinta a unos 30 fotogramas y con un panel abierto a unos 12. **Sin medir en un móvil real.**
 
 ## Lo que se mueve solo
 

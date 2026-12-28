@@ -1898,6 +1898,21 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Probado**: unitarias y `tests/e2e/hotel.spec.ts` en móvil, que ahora también corre en cada PR.
 - **Pendiente**: móviles reales, y que el propietario elija qué mejoras del informe se hacen.
 
+### HD11 — Mejoras de HOTEL DANZ tras la revisión, 28/12/2026
+
+- **Pedido**: «Vamos con las mejoras».
+- **Implementado en rama, sin publicar**:
+  - Jugar juntos: quién busca gente, otra ronda sin salir, apuntarse a la siguiente, bots mientras se espera y La Hora DANZ.
+  - Chat: normas al entrar, bloqueo que sigue a la cuenta, filtro de insultos y de arrobas, motes reservados, denuncias que guardan la primera prueba, y en Administración un interruptor para cerrar el chat.
+  - Noche en El Club y La Nave, tres bailes, siluetas y sonido propio del hotel.
+  - Primera entrada corta, frase de ayuda hasta el primer paso, «Cerrar» en los paneles, Escape, lo que se dice para lectores de pantalla y cada bebida con su forma.
+  - Fichas: jugar con gente es lo que mejor paga; turnos con tope diario; caprichos, ahorro y marcas por trabajo.
+  - La llave de la 207, el rastro de Luismi y las noches reales de la agenda en los carteles.
+  - Fondos ya pintados y menos fotogramas en reposo.
+- **Migración sin aplicar**: `20261228210000_danz_hotel_safe.sql`. Sin ella el hotel funciona, pero no se puede cerrar el chat ni llevar los bloqueos en la cuenta.
+- **Decide el propietario**: quién vigila el chat, día y hora de La Hora DANZ, y los textos nuevos.
+- **Pendiente**: dos móviles reales, sonido de oído, equilibrio de precios con gente, directo del hotel en Cloudflare y revisión legal para menores.
+
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 
 - **Petición:** «Que opus 5.6 revise iddle studio, haga uno de cero y me lo enseñe a ver si es mejor. A nivel gráfico sobre todo».

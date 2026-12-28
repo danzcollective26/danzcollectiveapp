@@ -432,7 +432,7 @@ Fútbol callejero cuatro contra cuatro en 3D: historia con los doce, equipo prop
 
 Prueba jugable aparte del Idle Studio y de EL EDIFICIO: un hotel de 14 salas y un barrio de cinco sitios en directo con chat, nueve juegos de grupo, cine, feria, playa, recreativas, trabajos y habitación propia para decorar. Todas las salas están llenas de objetos y todos hacen algo al tocarlos (HD05 y HD06). Código en `src/arcade/hotel/`. Pendiente de probar entre dos móviles y de aprobación. Ver `docs/HOTEL_DANZ.md`.
 
-HD07 (27/12): directo solo con cuenta, moderación y partida en la cuenta. Migración aplicada. HD08 (27/12): publicación pedida por el propietario, con entrada en la biblioteca y portada provisional; **directo entre móviles reales pendiente de probar**. HD10 (28/12): revisión con once especialistas simulados; fallos claros arreglados en rama. Detalle en `docs/HOTEL_DANZ.md`.
+HD07 (27/12): directo solo con cuenta, moderación y partida en la cuenta. Migración aplicada. HD08 (27/12): publicación pedida por el propietario, con entrada en la biblioteca y portada provisional; **directo entre móviles reales pendiente de probar**. HD10 (28/12): revisión con once especialistas simulados; fallos claros arreglados en rama. Detalle en `docs/HOTEL_DANZ.md`. HD10 y HD11 (28/12): revisión con especialistas simulados y sus mejoras (jugar juntos, chat, noche, economía, primera visita), en rama y sin publicar; migración `20261228210000_danz_hotel_safe.sql` sin aplicar.
 
 ## Letra pequeña (LP01) — tiendas, trolas y trampas en 3D, 27/12
 

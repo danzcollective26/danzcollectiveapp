@@ -499,8 +499,8 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     <div className="hd-oculto" role="log" aria-label="Lo que se dice en la sala">{dicho.map((d) => <p key={d.key}>{d.text}</p>)}</div>
 
     <div className="hd-bottom">
-      {novato && !shift && !sheet && !decor && !hands && hud.phase === "idle" && <p className="hd-guia">Toca el suelo para andar. Toca cualquier cosa para usarla.</p>}
-      {((sheet && sheet !== "shop" && (sheet !== "games" || hud.phase === "idle")) || (chosen && !decor)) && <button type="button" className="hd-cerrar" onClick={() => { setSheet(null); setPerson(null) }}>Cerrar ✕</button>}
+      {novato && !shift && !sheet && !chosen && !decor && !hands && hud.phase === "idle" && <p className="hd-guia">Toca el suelo para andar. Toca cualquier cosa para usarla.</p>}
+      {sheet && sheet !== "shop" && (sheet !== "games" || hud.phase === "idle") && <button type="button" className="hd-cerrar" onClick={() => { setSheet(null); setPerson(null) }}>Cerrar ✕</button>}
       {sheet === "people" && <section className="hd-sheet" aria-label="Gente en la sala">
         <h2>{title}</h2><p>{floorName(def.floor)}. {def.hint}.</p>
         {others ? <ul>{people.filter((p) => p.id !== id).map((p) => <li key={p.id}><b>{p.name}</b><button type="button" className="hd-chip" aria-label={`Opciones de ${p.name}`} onClick={() => { setSheet(null); setPerson(p.id) }}>{muted.has(p.id) ? "Bloqueado" : "Opciones"}</button></li>)}</ul> : <p>{guest ? "Para ver a la gente y hablar hace falta cuenta: así sabemos quién entra y podemos expulsar a quien moleste." : status === "banned" ? "Te han expulsado del hotel. Puedes seguir jugando y decorando por tu cuenta." : status === "full" ? "El hotel está lleno. En cuanto se vaya alguien, entras sin hacer nada." : status === "moved" ? "Tu cuenta está dentro desde otro dispositivo. Sal y vuelve a entrar para seguir aquí." : censo.total > 1 ? `Hay ${censo.total} personas en el hotel. Mira en el mapa dónde están.` : "Ahora mismo no hay nadie más en el hotel. En cuanto entre alguien, lo verás en el mapa."}</p>}
