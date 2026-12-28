@@ -46,6 +46,8 @@ export type Level = {
   sway?: { push: number; period: number }
   /** Added to the vuelta when working out how fast everything goes. */
   heat?: number
+  /** Beats of peace before the first throw, 3 by default: for levels that teach something at the start. */
+  calm?: number
   /** Lights out until every `llave` or `cable` has been picked up. */
   dark?: boolean
   /** A second pair of hands: takes every other throw. */

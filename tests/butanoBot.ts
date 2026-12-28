@@ -112,7 +112,7 @@ const rise = (...ids: string[]): Step[] => ids.slice(0, -1).map((on, i) => ({ on
 export const STEPS: Record<string, Step[]> = {
   c1: [{ on: 'f0', walk: 200 }, { on: 'f1', walk: 60 }, { on: 'f2', climb: 0 }, { on: 'f3', walk: 200 }, { on: 'f4', walk: 330 }, { on: 'f5', climb: 1 }, { on: 'f6', climb: 2 }, { on: 'f7', goal: true }],
   c2: [{ on: 'f0', pad: 0, to: 'f1' }, { on: 'f2', pad: 1, to: 'f3' }, { on: 'f1', pad: 1, to: 'f3' }, { on: 'f3', pad: 2, to: 'f4' }, { on: 'f5', pad: 3, to: 'f6' }, { on: 'f4', pad: 3, to: 'f6' }, { on: 'f6', pad: 4, to: 'f7' }, { on: 'f7', goal: true }],
-  c3: [...rise('f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6'), { on: 'f6', goal: true }, { on: 'm0', jump: 'f3' }, { on: 'm1', jump: 'f5' }],
+  c3: [...rise('f0', 'f1', 'f2', 'f3', 'm0', 'f4', 'f5'), { on: 'f5', goal: true }, { on: 'm1', jump: 'f4' }],
   c4: [{ on: 'f0', jump: 'm*0', at: 150 }, { on: 'm*0', jump: 'f1' }, { on: 'f1', jump: 'm*4' }, { on: 'm*4', jump: 'f2' }, { on: 'f2', climb: 0 }, { on: 'f3', goal: true }],
   c5: [...rise('f0', 'm0', 'm1', 'm2', 'f1', 'm3', 'm4', 'f2', 'm5', 'm6', 'f3'), { on: 'f3', climb: 0 }, { on: 'f4', goal: true }],
   c6: [{ on: 'f0', walk: 200 }, { on: 'f1', walk: 340 }, { on: 'f2', get: 0 }, { on: 'f2', walk: 60 }, { on: 'f3', walk: 60 }, { on: 'f4', get: 1 }, { on: 'f4', walk: 200 }, { on: 'f5', walk: 300 }, { on: 'f6', climb: 0 }, { on: 'f7', climb: 1 }, { on: 'f8', goal: true }],

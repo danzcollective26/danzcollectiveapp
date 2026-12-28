@@ -85,7 +85,7 @@ export const BILLS: Grid = ['..nnnnnnnn..', '..nllwwlln..', '..NNNNNNNN..', '.nn
 
 /** What they roll at you, four quarter turns each. */
 const spin = (g: Grid) => [g, turn(g), turn(turn(g)), turn(turn(turn(g)))]
-export const RECORDS_ROLL = spin(['...BBBB...', '.BBKKKKBB.', '.BWWKKKKB.', 'BKWKvvKKKB', 'BKKvwwvKKB', 'BKKvwwvKKB', 'BKKKvvKWKB', '.BKKKKWWB.', '.BBKKKKBB.', '...BBBB...'])
+export const RECORDS_ROLL = spin(['...rrrr...', '.rrKKKKrr.', '.rWWKKKKr.', 'rKWKooKKKr', 'rKKowwoKKr', 'rKKowwoKKr', 'rKKKooKWKr', '.rKKKKWWr.', '.rrKKKKrr.', '...rrrr...'])
 export const COINS_ROLL = spin(['...yyyy...', '.yywwyyyY.', '.ywYYYYyY.', 'ywYkkkYYyY', 'ywYkYYYYyY', 'yyYkkkYYyY', 'yyYYYkYYyY', '.yYkkkYyY.', '.yyyyyyYY.', '...YYYY...'])
 export const RAT: Grid[] = [
   ['...........p..p.', '..........pBBBp.', '...BBBBB..BBwkB.', '.BBBBBBBBBBBkkBp', '.BBBBBBBBBBBBBB.', 'pBBBKBBBBKBBBB..', 'p.BBBBBBBBBB....', '.p.pp....pp.....'],
