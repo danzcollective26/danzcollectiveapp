@@ -31,7 +31,7 @@ const GRAVITY = -34, COOLDOWN = 0.42, ITERATIONS = 8, SWELL = 0.22
 /** A `junk` piece never fuses and leaves when a fusion happens beside it; a `glass` one breaks if something different falls on it. */
 export type Kind = 'plain' | 'junk' | 'glass'
 /**
- * What a challenge puts inside the case. A bar is a thick segment (a pin when both ends are the same point); it may slide along
+ * What the mode with obstacles puts inside the case. A bar is a thick segment (a pin when both ends are the same point); it may slide along
  * `move` and back, or turn around its middle. `tilt` leans the case from side to side and `belt` drags whatever touches the floor,
  * changing direction. Everything depends only on the time of the game.
  */
@@ -44,11 +44,13 @@ export function placeBar(b: Bar, time: number): Placed {
   const cx = (b.x1 + b.x2) / 2 + mx * k, cy = (b.y1 + b.y2) / 2 + my * k, hx = (b.x2 - b.x1) / 2, hy = (b.y2 - b.y1) / 2, a = (b.spin ?? 0) * time, c = Math.cos(a), s = Math.sin(a), dx = hx * c - hy * s, dy = hx * s + hy * c
   return { x1: cx - dx, y1: cy - dy, x2: cx + dx, y2: cy + dy, r: b.r, cx, cy, vx: mx * v, vy: my * v, w: b.spin ?? 0 }
 }
+/** The bars of a case right now. They grow when they come in, so a piece that was there is pushed aside, not shot away. */
+export const barsOf = (g: Pick<Game, 'twist' | 'twistAt' | 'time'>) => (g.twist?.bars ?? []).map(b => { const age = g.time - g.twistAt, at = placeBar(b, age); at.r *= Math.min(1, age / .8); return at })
 /** Sideways pull of a leaning case, and speed of the belt right now. Both start still, so the first piece falls straight. */
 export const tiltAt = (t: Twist['tilt'], time: number) => t ? t.power * wave(time, t.every) : 0
 export const beltAt = (b: Twist['belt'], time: number) => b ? b.speed * Math.max(-1, Math.min(1, wave(time, b.every) * 3)) : 0
 /** What a gig of LA GIRA changes: counted pieces, foam on both sides, junk at fixed turns and fragile pieces. */
-export type Rules = { seed: number; pieces: number; pad?: number; glass?: number; twist?: Twist; junk?: readonly number[]; start?: readonly { kind: Kind; level: Level; x: number }[] }
+export type Rules = { seed: number; pieces: number; pad?: number; glass?: number; junk?: readonly number[]; start?: readonly { kind: Kind; level: Level; x: number }[] }
 /** Seconds of calm after the last piece before the gig is lost. A loaded MENEO buys some more. */
 export const LAST_WAIT = 2.6, LAST_SHAKE = 7
 /** Speed at which a blow from above breaks a fragile piece. */
@@ -60,12 +62,14 @@ export type Event =
   | { type: 'merge'; level: Level; x: number; y: number; points: number; combo: number; first: boolean }
   | { type: 'double'; x: number; y: number; points: number; combo: number }
   | { type: 'out'; x: number; y: number } | { type: 'break'; level: Level; x: number; y: number }
-  | { type: 'shake' } | { type: 'ready' } | { type: 'over' } | { type: 'won' } | { type: 'short' }
+  | { type: 'shake' } | { type: 'ready' } | { type: 'over' } | { type: 'won' } | { type: 'short' } | { type: 'twist'; index: number }
 export type Game = {
   pieces: Piece[]; phase: 'playing' | 'over' | 'won' | 'short'; time: number; score: number; combo: number; comboAt: number
   current: Level; next: Level; handX: number; cooldown: number; drops: number; merges: number; best: Level
   shake: number; shaking: number; seed: number; ids: number; danger: number; events: Event[]
   rules: Rules | null; pad: number; currentKind: Kind; nextKind: Kind; made: number[]; chain: number; thrown: number; doubles: number; idle: number
+  /** Obstacles, one after another every `change` pieces. `twistAt` is when the current one came in. */
+  course: readonly Twist[]; change: number; twist: Twist | null; twistAt: number
 }
 
 /** The queue depends only on the seed and on how many pieces have been dropped. */
@@ -91,12 +95,13 @@ const turn = (g: Pick<Game, 'seed' | 'rules'>, index: number) => { const kind = 
 /** Pieces you can still drop. */
 export const left = (g: Pick<Game, 'rules' | 'drops'>) => g.rules ? Math.max(0, g.rules.pieces - g.drops) : Infinity
 
-export function createGame(seed: number, rules: Rules | null = null): Game {
+export function createGame(seed: number, rules: Rules | null = null, course: readonly Twist[] = [], change = Infinity): Game {
   const a = turn({ seed, rules }, 0), b = turn({ seed, rules }, 1)
   const g: Game = {
     pieces: [], phase: 'playing', time: 0, score: 0, combo: 0, comboAt: -9, current: a.level, next: b.level, handX: CASE.w / 2, cooldown: 0, drops: 0, merges: 0, best: 0,
     shake: 0, shaking: 0, seed, ids: 1, danger: 0, events: [],
     rules, pad: rules?.pad ?? 0, currentKind: a.kind, nextKind: b.kind, made: PIECES.map(() => 0), chain: 0, thrown: 0, doubles: 0, idle: 0,
+    course, change, twist: course[0] ?? null, twistAt: 0,
   }
   for (const o of rules?.start ?? []) add(g, o.level, o.x, PIECES[o.level].r, o.kind).age = 1
   return g
@@ -182,7 +187,9 @@ export function step(g: Game) {
   g.time += dt; g.cooldown = Math.max(0, g.cooldown - dt)
   const force = g.shaking > 0 ? Math.sin(g.shaking * 34) * 95 : 0, lift = g.shaking > 0 ? 24 : 0
   g.shaking = Math.max(0, g.shaking - dt)
-  const twist = g.rules?.twist, lean = tiltAt(twist?.tilt, g.time), belt = beltAt(twist?.belt, g.time), bars = twist?.bars?.map(b => placeBar(b, g.time)) ?? []
+  const turnNow = g.course.length ? g.course[Math.floor(g.drops / g.change) % g.course.length] : null
+  if (g.phase === 'playing' && turnNow !== g.twist) { g.twist = turnNow; g.twistAt = g.time; g.events.push({ type: 'twist', index: g.course.indexOf(turnNow!) }) }
+  const age = g.time - g.twistAt, lean = tiltAt(g.twist?.tilt, age), belt = beltAt(g.twist?.belt, age), bars = barsOf(g)
   const list = g.pieces, px: number[] = [], py: number[] = [], before: number[] = []
   for (const p of list) {
     p.age += dt; p.squash = Math.max(0, p.squash - dt * 3.2)
@@ -275,8 +282,8 @@ export function landing(g: Game): number {
     const rr = r + PIECES[p.level].r, dx = Math.abs(p.x - g.handX)
     if (dx < rr && p.age > 0.25) y = Math.max(y, p.y + Math.sqrt(rr * rr - dx * dx))
   }
-  for (const bar of g.rules?.twist?.bars ?? []) {
-    const b = placeBar(bar, g.time), rr = r + b.r
+  for (const b of barsOf(g)) {
+    const rr = r + b.r
     for (const [x, at] of [[b.x1, b.y1], [b.x2, b.y2]]) { const dx = Math.abs(x - g.handX); if (dx < rr) y = Math.max(y, at + Math.sqrt(rr * rr - dx * dx)) }
     const right = b.x2 >= b.x1 ? 1 : -1, ex = (b.x2 - b.x1) * right, ey = (b.y2 - b.y1) * right, long = Math.hypot(ex, ey); if (ex < 1e-6) continue
     const t = (g.handX - (right > 0 ? b.x1 : b.x2) + ey / long * rr) / ex; if (t >= 0 && t <= 1) y = Math.max(y, (right > 0 ? b.y1 : b.y2) + ey * t + ex / long * rr)

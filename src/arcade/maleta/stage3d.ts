@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { beltAt, CASE, HAND_Y, landing, left, OVERFLOW, PIECES, placeBar, radius, tiltAt, type Event, type Game, type Kind, type Level, type Twist } from './engine.ts'
+import { barsOf, beltAt, CASE, HAND_Y, landing, left, OVERFLOW, PIECES, radius, tiltAt, type Event, type Game, type Kind, type Level, type Twist } from './engine.ts'
 import { ACID, COLORS, createPieces, drawIcons, INK, PAPER, PINK } from './pieces3d.ts'
 import { SKINS, type Skin } from './skins.ts'
 import { boards, chevrons, dashes, flowerSticker, lidInside, metal, plate, pow, rays, stripes, tape, wall } from './scenery.ts'
@@ -114,13 +114,13 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   const setPad = (pad: number) => { for (const { side, box, rim, edge } of pads) { box.visible = rim.visible = edge.visible = pad > 0; const w = Math.max(.01, pad - .12); box.scale.x = w; box.position.x = side * (W / 2 - w / 2); rim.position.x = side * (W / 2 - pad + .1); edge.position.x = side * (W / 2 - pad + .1) } }
   setPad(0)
 
-  // What a challenge puts inside: pink pins and bars with the same ink and paper edge as the pieces, a belt and a spirit level.
+  // What the mode with obstacles puts inside: pink pins and bars with the same ink and paper edge as the pieces, a belt and a spirit level.
   const twistBox = new THREE.Group(), barInk = kit.flat({ color: INK }), barPaper = kit.flat({ color: PAPER }), barSide = kit.flat({ color: '#8a1256' }), barBody = kit.std({ color: PINK, roughness: .32, envMapIntensity: .9 }), capGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 28).rotateX(Math.PI / 2)), boxGeo = keep(new THREE.BoxGeometry(1, 1, 1)); flight.add(twistBox)
-  let twistNow: Twist | undefined, bars: THREE.Group[] = [], beltRun = 0, leaning = 0
+  let twistNow: Twist | null = null, bars: THREE.Group[] = [], beltRun = 0, leaning = 0
   const arrowTex = keep(chevrons()); arrowTex.wrapS = THREE.RepeatWrapping; arrowTex.repeat.x = 9
   const beltMat = kit.flat({ map: arrowTex }), belt = new THREE.Group(); mesh(plane, beltMat, [0, .02, 0], [W, D * 2, 1], belt).rotation.x = -Math.PI / 2; mesh(plane, beltMat, [0, -.12, D + .27], [W + .2, .62, 1], belt); for (const s of [-1, 1]) mesh(capGeo, alu, [s * (W / 2 + .1), -.12, D + .2], [.4, .4, .34], belt); belt.visible = false; flight.add(belt)
   const level = new THREE.Group(); mesh(boxGeo, barInk, [0, 0, -.06], [4.5, .92, .1], level); mesh(boxGeo, barPaper, [0, 0, -.03], [4.3, .72, .1], level); mesh(boxGeo, kit.flat({ color: '#4d2794' }), [0, 0, 0], [4, .46, .1], level); for (const s of [-1, 1]) mesh(boxGeo, barPaper, [s * .52, 0, .02], [.07, .46, .1], level); const bubble = mesh(capGeo, kit.flat({ color: ACID }), [0, 0, .06], [.42, .18, .08], level); level.position.set(0, -.98, D + .46); level.visible = false; flight.add(level)
-  const setTwist = (twist?: Twist) => {
+  const setTwist = (twist: Twist | null) => {
     twistNow = twist; twistBox.clear(); beltRun = 0; belt.visible = Boolean(twist?.belt); level.visible = Boolean(twist?.tilt)
     bars = (twist?.bars ?? []).map(b => {
       const o = new THREE.Group(), long = Math.hypot(b.x2 - b.x1, b.y2 - b.y1), deep = 1.1
@@ -206,10 +206,10 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       if (reduced) beat = 0
       jolt = Math.max(0, jolt - dt * 5); party = Math.max(0, party - dt); counts.fill(0); shadeCount = 0
       const ended = g.phase === 'over'; overAt = ended ? overAt + dt : 0; const won = g.phase === 'won'; wonAt = won ? wonAt + dt : 0; if (padNow !== g.pad) { padNow = g.pad; setPad(padNow) }
-      const twist = g.rules?.twist; if (twist !== twistNow) setTwist(twist)
-      twist?.bars?.forEach((b, i) => { const at = placeBar(b, g.time); bars[i].position.set(at.cx - W / 2, at.cy, 0); bars[i].rotation.z = Math.atan2(at.y2 - at.y1, at.x2 - at.x1) })
-      beltRun += beltAt(twist?.belt, g.time) * dt; arrowTex.offset.x = -beltRun / W * arrowTex.repeat.x % 1
-      const lean = twist?.tilt ? tiltAt(twist.tilt, g.time) / twist.tilt.power : 0; leaning = twist?.tilt ? lean : leaning * Math.exp(-dt * 6); bubble.position.x = -lean * 1.5
+      const twist = g.twist, age = g.time - g.twistAt; if (twist !== twistNow) setTwist(twist)
+      if (twist?.bars) { const grown = Math.max(.01, Math.min(1, age / .8)); barsOf(g).forEach((at, i) => { bars[i].position.set(at.cx - W / 2, at.cy, 0); bars[i].rotation.z = Math.atan2(at.y2 - at.y1, at.x2 - at.x1); bars[i].scale.set(at.x1 === at.x2 && at.y1 === at.y2 ? grown : 1, grown, grown) }) }
+      beltRun += beltAt(twist?.belt, age) * dt; arrowTex.offset.x = -beltRun / W * arrowTex.repeat.x % 1
+      const lean = twist?.tilt ? tiltAt(twist.tilt, age) / twist.tilt.power : 0; leaning = twist?.tilt ? lean : leaning * Math.exp(-dt * 6); bubble.position.x = -lean * 1.5
       // Who joined whom: the engine only keeps the result, so the parents are drawn from where they were last seen.
       const alive = new Set(g.pieces.map(p => p.id))
       for (const j of joins.splice(0)) {
