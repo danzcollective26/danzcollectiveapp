@@ -13,7 +13,7 @@ function goleadoresDe(v) {
 }
 function crearLiga(A) {
   const { $, esc, cab, caja } = A, K = (() => { try { return JSON.parse(localStorage.getItem('reydelcano-liga')) || {}; } catch (e) { return {}; } })(), guarda = () => { try { localStorage.setItem('reydelcano-liga', JSON.stringify(K)); } catch (e) {} };
-  let V = null, AD = null, pest = 0, cargando = false, fallo = '', visto = null, red = null, lat = 0, cual = null, enSala = false, envio = null, sinEquipo = false;
+  let V = null, AD = null, pest = 0, cargando = false, fallo = '', visto = null, red = null, lat = 0, cual = null, enSala = false, envio = null, sinEquipo = false, cita = 0;
   const pide = async (fn, args = {}) => { let r; try { r = await A.puente().rpc('cano_' + fn, args); } catch (e) { r = { error: { message: 'red' } }; } if (r.error) { const m = r.error; throw new Error(m.code === 'P0001' ? m.message : m.code === '42501' ? 'No tienes permiso.' : 'No hay conexión con la liga. Inténtalo otra vez.'); } return r.data; };
   const cierra = () => { $('capa').hidden = true; }, mal = e => caja(`<h2>Vaya</h2><p>${esc(e.message)}</p>`, [['Vale', cierra]]);
   const eq = id => V.equipos.find(e => e.id === id), nom = id => esc(eq(id)?.apodo || '¿?'), banda = id => A.monta(eq(id)?.banda, 'liga' + id);
@@ -23,8 +23,10 @@ function crearLiga(A) {
   async function carga(mudo) {
     if (!yo() || cargando) return; if (K.yo !== yo()) { V = null; sinEquipo = false; } cargando = true; if (!mudo) { fallo = ''; pinta(); }
     try { if (!dentroYa()) sinEquipo = !await busca({}); if (sinEquipo) { cargando = false; fallo = ''; return pinta(); } await reenvia(); let v = await pide('liga', { p_llave: K.llave }); if (!v && !(sinEquipo = !await busca({}))) v = await pide('liga', { p_llave: K.llave }); if (!v) V = null; else { V = v; fallo = ''; if (v.equipos) K.apodo = eq(v.yo)?.apodo || K.apodo; else K.apodo = v.apodo; } } catch (e) { fallo = e.message; }
-    cargando = false; pinta();
+    cargando = false; pinta(); acude();
   }
+  // Quien llega por la invitación de su rival va directo al vestuario de ese partido.
+  function acude() { if (!cita || !V?.liga) return; const c = cr(cita); cita = 0; if (c && [c.a, c.b].includes(V.yo) && !c.res.directo && !c.revisar && !c.parte) sala(c); }
   const pinta = () => { if (A.vista() === 'liga' || A.vista() === 'ligaAdmin') A.pinta(); };
   // Un resultado que no pudo salir por falta de conexión se guarda y se vuelve a intentar.
   function reenvia() {
@@ -112,13 +114,13 @@ apunta: entrar, cuenta: () => A.puente().cuenta(), crear: () => A.editar(),
     await mira(); if (cual === c) lat = setInterval(mira, 10000);
   }
   function abre(c, clave) {
-    red = new Directo({ abre: A.puente().abre, sala: clave, jefe: soyA(c), est: lee(c.id), cambia: () => { if (red && cual === c) red.M ? espera() : pintaSala(); }, guarda: est => { try { localStorage.setItem('reydelcano-directo', JSON.stringify({ cruce: c.id, est })); } catch (e) {} },
+    red = new Directo({ abre: A.puente().abre, turno: A.puente().turno, sala: clave, jefe: soyA(c), est: lee(c.id), cambia: () => { if (red && cual === c) red.M ? espera() : pintaSala(); }, guarda: est => { try { localStorage.setItem('reydelcano-directo', JSON.stringify({ cruce: c.id, est })); } catch (e) {} },
       empieza: est => { enSala = false; A.jugar({ m: 'directo', k: 0, cruce: c.id, a: banda(V.yo), b: banda(rival(c)), niv: 1.4, meta: 5, t: 150, regla: '', soyA: soyA(c), can: c.j, red }, est); } });
     pintaSala();
   }
   function pintaSala(aviso) {
-    if (!enSala) return; const c = cual, r = nom(rival(c)), si = red?.hay, ellos = si && red.rival.listo, h = !red ? aviso || 'Entrando al vestuario' : aviso ? aviso : !red.dentro ? 'Conectando' : si ? ellos ? `${r} está listo.` : `${r} está en el vestuario.` : c.esta ? `${r} está entrando.` : `${r} todavía no ha llegado. Deja esta pantalla abierta.`;
-    caja(`<h2>Vestuario</h2><p>Contra ${r}, los dos a la vez. Gana quien llegue antes a 5 goles o vaya por delante a los dos minutos y medio.</p><p class="nota" role="status">${h}</p>${red && red.est ? `<p>Seguís donde lo dejasteis: ${red.est.goles.join(' a ')}.</p>` : ''}`, [[red && red.listo ? 'Esperando a tu rival' : 'Estoy listo', () => { if (red && !red.listo) { red.listo = true; A.pantalla(); red.late(); pintaSala(); } }], ['Salir del vestuario', () => { corta(); cierra(); carga(true); }]]);
+    if (!enSala) return; const c = cual, r = nom(rival(c)), si = red?.hay, ellos = si && red.rival.listo, h = !red ? aviso || 'Entrando al vestuario' : aviso ? aviso : !red.dentro ? 'Conectando' : red.cola && A.puente().aviso ? A.puente().aviso(red.cola) : si ? ellos ? `${r} está listo.` : `${r} está en el vestuario.` : c.esta ? `${r} está entrando.` : `${r} todavía no ha llegado. Deja esta pantalla abierta.`;
+    caja(`<h2>Vestuario</h2><p>Contra ${r}, los dos a la vez. Gana quien llegue antes a 5 goles o vaya por delante a los dos minutos y medio.</p><p class="nota" role="status">${h}</p>${red && red.est ? `<p>Seguís donde lo dejasteis: ${red.est.goles.join(' a ')}.</p>` : ''}`, [[red && red.listo ? 'Esperando a tu rival' : 'Estoy listo', () => { if (red && !red.listo) { red.listo = true; A.pantalla(); red.late(); pintaSala(); } }], ...A.puente()?.invita && !si ? [['Avisar a mi rival', async () => { const q = await A.puente().invita(String(c.id)); if (cual === c && !red?.M && q === 'copied') pintaSala('Enlace copiado. Pégaselo a tu rival.'); }]] : [], ['Salir del vestuario', () => { corta(); cierra(); carga(true); }]]);
   }
   function espera() { if (red.espera) caja(`<h2>Se ha cortado</h2><p>Esperando a que vuelva ${nom(rival(cual))}. El marcador está guardado.</p>`, [['Seguir esperando', () => {}], ['Salir y seguir otro día', () => { corta(); A.menu('liga'); carga(true); }]]); else if ($('capa').querySelector('h2')?.textContent === 'Se ha cortado') cierra(); }
   // Final de un partido de liga: manda el resultado, siempre contado desde el equipo A.
@@ -128,6 +130,6 @@ apunta: entrar, cuenta: () => A.puente().cuenta(), crear: () => A.editar(),
     manda(c.m === 'directo' ? 'directo' : 'resultado', args).then(() => carga(true), () => { fallo = 'No hay conexión. El resultado está guardado y se enviará al volver.'; });
     return { txt: c.m === 'directo' ? 'El directo vale 6 puntos. El resultado cuenta cuando llegue el de los dos móviles.' : 'Resultado enviado a la liga.', bs: [['Volver a la liga', () => { corta(); A.menu('liga'); carga(true); }]] };
   }
-  return { vistas, fin, corta, carga, clic: d => clics[d.l]?.(d.x), fondo: () => visto, abre: () => { visto = null; A.ir('liga'); carga(); }, resumen: () => !yo() ? 'Entra con tu cuenta' : !dentroYa() ? 'Apúntate con tu equipo' : V && V.pendiente ? 'Esperando a que te acepten' : V && V.liga ? V.liga.nombre : 'Tu apodo: ' + (K.apodo || ''), get red() { return red; }, get V() { return V; } };
+  return { invitado: x => { cita = +x || 0; visto = null; A.ir('liga'); carga(); }, vistas, fin, corta, carga, clic: d => clics[d.l]?.(d.x), fondo: () => visto, abre: () => { visto = null; A.ir('liga'); carga(); }, resumen: () => !yo() ? 'Entra con tu cuenta' : !dentroYa() ? 'Apúntate con tu equipo' : V && V.pendiente ? 'Esperando a que te acepten' : V && V.liga ? V.liga.nombre : 'Tu apodo: ' + (K.apodo || ''), get red() { return red; }, get V() { return V; } };
 }
 if (typeof module !== 'undefined') module.exports = { tablaDe, goleadoresDe };

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { liveRooms } from '../src/arcade/merendola/liveRoom.ts'
+import { liveRooms } from '../src/arcade/letra/liveRoom.ts'
 
 function fakeClient() {
   const sent: unknown[] = [], removed: unknown[] = []

@@ -25,6 +25,7 @@ import TuHub from './ui/TuHub'
 import HomeScreen from './ui/HomeScreen'
 import { useAdminAccess } from './admin/access'
 import type { AdminMfaEnrollment } from './admin/AdminMfa'
+const InviteWaiting = lazy(() => import('./arcade/InviteWaiting'))
 const AdminPanel = lazy(() => import('./admin/AdminPanel'))
 const Account = lazy(() => import('./auth/Account'))
 const PhotoGallery = lazy(() => import('./PhotoGallery'))
@@ -571,6 +572,7 @@ export default function App() {
         {page === 'cuenta' && <section className="content inner-page">
           <button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button>
           {admin.member && !admin.loading && <button className="outline-btn admin-link" onClick={() => go('admin')}>ABRIR ADMINISTRACIÓN</button>}
+          <Suspense fallback={null}><InviteWaiting key={auth.user?.id ?? 'guest'} /></Suspense>
           <Suspense fallback={<p role="status">Abriendo tu cuenta…</p>}><Account key={auth.user?.id ?? 'guest'} focusInstagram={instagramRequested} /></Suspense>
         </section>}
         {page === 'admin' && <section className="content inner-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><Suspense fallback={<p role="status">Abriendo administración…</p>}><AdminPanel key={auth.user?.id ?? 'guest'} client={auth.client} userId={auth.user?.id ?? null} authLoading={auth.loading} access={admin} setup={adminMfaSetup} onSignIn={() => go('cuenta')} /></Suspense></section>}

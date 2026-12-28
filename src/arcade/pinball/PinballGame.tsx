@@ -1,4 +1,6 @@
 import { useBackStep } from '../backStep'
+import { ScoreRank } from '../ranking/Ranking'
+import { isBoard, type BoardId } from '../ranking/boards'
 import { useEffect, useRef, useState } from 'react'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import ArcadeLobby from '../ArcadeLobby'
@@ -14,6 +16,7 @@ const params = () => typeof window === 'undefined' ? new URLSearchParams() : new
 /** Every table open for testing: /test or ?mesas=todas. Records stay local practice either way. */
 const openAll = () => typeof window !== 'undefined' && (/^\/test\/?$/.test(window.location.pathname) || params().get('mesas') === 'todas')
 /** Testing only (with every table open): ?nivel=3 starts the session at that level. */
+const TABLES_SHARED = ['pinball-antro', 'pinball-amazonia', 'pinball-shango'] as const
 /** Tables on show: the approved ones, plus the drafts while testing. */
 const shownTables = () => TABLES.filter(t => !t.draft || openAll())
 const startLevel = () => { const n = Number(params().get('nivel')); return openAll() && n >= 1 && n <= 4 ? Math.floor(n) : 1 }
@@ -271,8 +274,8 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         summary={`${choice.size} · dificultad ${['suave', 'media', 'alta'][choice.tier]} · récord ${fmt(bests[choice.id] ?? 0)}`}
         event={<p className="pinball-week-chip">{weekly.tables[choice.id]?.done ? '✓ Reto de la semana conseguido' : `Reto de la semana: ${weeklyGoal(choice.id, weekly.week).label}`}</p>}
         settings={<>{weekCard(choice)}<button type="button" className="pinball-lobby-sound" aria-pressed={!muted} onClick={toggleMute}>{muted ? '🔇 SONIDO: NO' : '🔊 SONIDO: SÍ'}</button></>}
-        help={<><p>Pulsa los botones FLIPPER o toca la mitad izquierda o derecha de la mesa. Mantén LANZAR y suelta.</p><p>Consigue PLATA en una mesa para abrir la siguiente. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</p><p>Cada mesa tiene un <b>reto de la semana</b>, el mismo para todo el mundo. Cambia los lunes y cuenta tu mejor sesión.</p><p>Práctica local, sin DANZPOINTS.</p></>}
-        onBack={onBack} action={{ label: 'JUGAR AHORA', hint: `${choice.name} · 3 bolas`, onClick: () => playTable(choice), disabled: !unlocked(choice) }} />
+        help={<><p>Pulsa los botones FLIPPER o toca la mitad izquierda o derecha de la mesa. Mantén LANZAR y suelta.</p><p>Consigue PLATA en una mesa para abrir la siguiente. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</p><p>Cada mesa tiene un <b>reto de la semana</b>, el mismo para todo el mundo. Cambia los lunes y cuenta tu mejor sesión.</p><p>La clasificación no da DANZPOINTS.</p></>}
+        onBack={onBack} ranking={{ boards: TABLES_SHARED, start: isBoard(`pinball-${choice.id}`) ? `pinball-${choice.id}` as BoardId : undefined }} action={{ label: 'JUGAR AHORA', hint: `${choice.name} · 3 bolas`, onClick: () => playTable(choice), disabled: !unlocked(choice) }} />
     })()}
     {tableId && (!running || paused) && <div className="pinball-overlay" role="dialog" aria-label="Menú del pinball">
       <div className="pinball-card">
@@ -281,6 +284,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         {game.phase === 'over'
           ? <p>{fmt(game.score)} puntos · {rank >= 0 ? `rango ${RANK_NAMES[rank]}` : 'sin rango'} · récord {fmt(game.best)}{nextTable && unlocked(nextTable) && !openAll() && rank >= nextTable.unlock!.rank ? ` · ¡${nextTable.name} desbloqueada!` : ''}</p>
           : <p>{def.story}</p>}
+        {game.phase === 'over' && !openAll() && isBoard(`pinball-${def.id}`) && <ScoreRank board={`pinball-${def.id}` as BoardId} score={game.score} boards={TABLES_SHARED}/>}
         {weekCard(def)}
         {def.missions.length > 0 && <ul className="pinball-missions" aria-label="Misiones">{def.missions.map((m, i) => <li key={m.label} data-done={(game.phase !== 'ready' && game.missionsDone[i]) || undefined}>{m.label}</li>)}</ul>}
         <div className="pinball-ranks">{def.ranks.map((r, i) => <span key={i} data-on={(game.phase === 'over' ? rankFor(def, game.score) : rankFor(def, game.best)) >= i || undefined}>{RANK_NAMES[i]}<b>{fmt(r)}</b></span>)}</div>

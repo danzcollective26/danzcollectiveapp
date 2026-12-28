@@ -5,7 +5,7 @@ import ArcadeLobby from '../ArcadeLobby'
 import SelectionReel from '../SelectionReel'
 import { useAuth } from '../../auth/AuthProvider'
 import { useIdentity } from '../../auth/useIdentity'
-import { aiAction, apply, asFriendly, lapsToClose, cardLabel, cardOf, pairName, partnerOf, specialName, SPECIALS, colorName, COLORS, createHotseat, createMatch, humanWon, nameOf, PEEK_FINE, legalPlays, needsHuman, personaOf, QUICK_MS, seatName, stepAi, timeUp, symbolName, SYMBOLS, type Level, type SeisState, type Special, withRules, type HouseRules } from './engine.ts'
+import { aiAction, apply, asFriendly, lapsToClose, cardLabel, cardOf, pairName, partnerOf, specialName, SPECIALS, colorName, createHotseat, createMatch, humanWon, nameOf, PEEK_FINE, legalPlays, needsHuman, personaOf, QUICK_MS, seatName, stepAi, timeUp, symbolName, type Level, type SeisState, type Special, withRules, type HouseRules } from './engine.ts'
 import { earnedLogros, GOLD_AT, LOGROS, readLogros, unlockLogros, type LogroId, chooseSeisBack, chooseSeisFelt, readSeisFelt, unlockedFelts, SEIS_FELTS, dailyDay, dailySeed, readDaily, readSeisProgress, recordDaily, recordSeisResult, unlockedBacks, type SeisDaily, readLifetime, recordLifetime, SHOUTS, readShout, chooseShout, shoutText } from './progress.ts'
 import YeppoMascot from '../../yeppo/YeppoMascot'
 import { SPECIAL_INFO } from './cardInfo'
@@ -13,6 +13,9 @@ import { Card, CardBack, ColorPip, SPECIAL_QUIP } from './cardArt'
 import { playToy, type SeisToy, musicOn, setMusicOn, startMusic, stopMusic, RIVAL_TALK, rivalReaction, awardsFor, blankStats, diffTable, playCue, readMet, rememberMet, seisMuted, setSeisMuted, tally, type SeisStats } from './feel.ts'
 import { createLesson, nextLesson, raceLine, stepOf, whatFits, whyFits } from './lesson.ts'
 import { shareResult } from './share.ts'
+import { choices, COLOR_HEX, PHASE_HELP } from './tableParts'
+import SeisOnline from './SeisOnline'
+import { forgetInvite, invitedRoom } from '../invite'
 import './seis.css'
 
 const LENGTHS = [{ id: 'full', name: 'MESA COMPLETA', note: 'Hasta que alguien se quede sin cartas.' }, { id: 'quick', name: 'RÁPIDA · 3 MIN', note: 'Al acabar el tiempo gana quien tenga menos cartas. Solo práctica.' }]
@@ -78,6 +81,10 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const [level, setLevel] = useState<Level>(saved.level)
   const [prize, setPrize] = useState(saved.prize)
   const [length, setLength] = useState(saved.length)
+  // Invitation link (?sala=CODE): goes straight to the online table.
+  const [invite, setInvite] = useState(invitedRoom)
+  useEffect(forgetInvite, [])
+  const [online, setOnline] = useState(Boolean(invite))
   const [mode, setMode] = useState(() => { if (wantsDaily()) return 'reto'; try { return localStorage.getItem(LESSON_KEY) || readSeisProgress().wins > 0 ? saved.mode : 'aprende' } catch { return saved.mode } })
   const [seats, setSeats] = useState(saved.seats)
   const [names, setNames] = useState(saved.names)
@@ -372,6 +379,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     else setPaused(true)
   })
 
+  if (online) return <SeisOnline initialCode={invite} onBack={() => { setInvite(''); setOnline(false) }} />
   if (!match) {
     const friendly = (mode === 'ia' && prize === 'local') || mode === 'movil'
     const rulesOn = HOUSE.filter(rule => house[rule.id]).map(rule => rule.name.toLowerCase())
@@ -382,7 +390,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     return <ArcadeLobby title="SEIS" artTitle art="/arcade/seis-cover-v1.webp" accent="#d9ff6b" modesLabel="Modo de SEIS" modes={modes} mode={mode} onMode={id => { lessonDone(); setMode(id) }} summary={summary}
       event={progress.wins === 0 ? <p className="seis-lobby-chip">🎯 Gana quien se quede antes sin cartas</p> : <p className="seis-lobby-chip">🏆 {logros.size}/{LOGROS.length} logros{logros.size < GOLD_AT ? ` · ${GOLD_AT - logros.size} para el dorso de ORO` : ' · dorso de ORO listo'}</p>}
       notice={notice ? <p role="alert" className="seis-note">{notice}</p> : undefined}
-      onBack={onBack}
+      onBack={onBack} onFriend={() => setOnline(true)}
       action={{ label: 'JUGAR AHORA', hint: mode === 'aprende' ? 'No hace falta leer nada antes' : mode === 'reto' ? 'Misma mesa para todos hoy · sin DANZPOINTS' : mode === 'movil' ? 'Un solo móvil · sin DANZPOINTS' : prize === 'ranked' ? '10 DANZPOINTS si el servidor valida la victoria' : 'Práctica local · sin DANZPOINTS', onClick: () => void start() }}
       help={<><h2>QUÉDATE SIN CARTAS.</h2><p>Juega una carta del mismo color o del mismo símbolo. Si no puedes, roba una: si encaja, sale sola.</p><p>Con una carta hay que decir <b>SEIS</b> antes del turno siguiente. Si no, robas dos.</p><p>Las especiales salen sobre cualquier color, menos Jack gordo: solo sobre un Jack o si no tienes otra jugada.</p><small>Yeppo vacila y, a veces, tapa un marrón. La práctica no suma DANZPOINTS. En el modo con premio el servidor reparte la semilla y rejuega tus decisiones.</small></>}
       settings={<div className="menu-setup-stack seis-lobby-settings">
@@ -554,39 +562,12 @@ const RIVAL_COLOR = ['#d9ff6b', '#ff789f', '#ba9efa']
 const PLAYER_COLOR = ['#c8f04a', '#ff5c8a', '#9b7dff', '#35c6d8']
 /** Parejas: lima for J1+J3, rosa for J2+J4. */
 const seatColor = (match: SeisState, seat: number) => match.teams ? (seat % 2 ? '#ff5c8a' : '#c8f04a') : PLAYER_COLOR[seat]
-const COLOR_HEX: Record<string, string> = { negro: '#e8c46a', lima: '#c8f04a', rosa: '#ff5c8a', violeta: '#9b7dff', agua: '#35c6d8' }
-const PHASE_HELP: Record<string, string> = {
-  seis: 'Te queda una: grita o robas dos.',
-  swap: 'Cambio de pareja: ¿con quién cambias tu mano entera?',
-  color: 'Elige el color que manda ahora.', demand: 'Si quieres, exige un símbolo o número (o ninguno).',
-  'panas-who': '¿Con quién haces panas?', 'panas-how': '¿Protección mutua o intercambio de carta?',
-  wishlist: 'Wishlist: quédate una de estas tres.', order: 'Ordena las que vuelven al mazo.',
-  resaca: 'Estás de resaca: elige cómo pasarla.', discard: 'Descarta una carta.', strobe: 'Luz estrobo: quédate con una de las enseñadas.',
-  give: '¿Te la quedas o se la das a alguien?', yeppo: 'Yeppo te ayuda: ¿escudo o robar y jugar?', boon: 'Flor negra: ¿escudo o consejo?',
-}
 const TUTORIAL = [
   { icon: '🃏', title: 'QUÉDATE SIN CARTAS', text: 'Juega una carta del mismo COLOR o del mismo SÍMBOLO que la de la mesa. Las que puedes jugar salen resaltadas. Si no tienes ninguna, ROBA.' },
   { icon: '✨', title: 'LAS ESPECIALES LA LÍAN', text: 'Toca una carta para ver qué hace y vuelve a tocarla para jugarla. Panas, Drop, Resaca, Vinilo rallado… cada una tiene su truco.' },
   { icon: '6️⃣', title: 'GRITA ¡SEIS!', text: 'Cuando te quede UNA carta, pulsa ¡SEIS! antes de que pase el turno. Si te lo callas, robas dos y Yeppo te vacila.' },
 ] as const
 
-function choices(match: SeisState, act: (action: string) => void, shout = '¡SEIS!') {
-  if (match.phase === 'swap') return <>{match.players.map((seat, index) => index === match.current || !seat.hand.length ? null : <button key={index} type="button" onClick={() => act(`k${index}`)}>{nameOf(match, index)} · {seat.hand.length} CARTAS</button>)}<button type="button" onClick={() => act('k-')}>ME QUEDO LAS MÍAS</button></>
-  if (match.phase === 'color') return COLORS.map((color, index) => <button key={color} type="button" className={`seis-c-${color}`} onClick={() => act(`c${index}`)}><ColorPip color={color} />{colorName(color)}</button>)
-  if (match.phase === 'demand') return <>{SYMBOLS.map(symbol => <button key={symbol} type="button" onClick={() => act(`y${symbol === 'flor' ? 'f' : symbol === 'vinilo' ? 'v' : symbol === 'jack' ? 'j' : 'l'}`)}>{symbolName(symbol)}</button>)}{'0123456789'.split('').map(number => <button key={number} type="button" onClick={() => act(`y${number}`)}>{number}</button>)}<button type="button" onClick={() => act('y-')}>NINGUNO</button></>
-  if (match.phase === 'panas-who') return match.players.map((_, index) => index === match.current ? null : <button key={index} type="button" onClick={() => act(`a${index}`)}>{nameOf(match, index)}</button>)
-  if (match.phase === 'panas-how') return <><button type="button" onClick={() => act('m0')}>PROTECCIÓN</button><button type="button" onClick={() => act('m1')}>INTERCAMBIAR</button></>
-  if (match.phase === 'wishlist') return match.wish.map((id, index) => <button key={id} type="button" className="seis-choice" aria-label={`Quedarme ${cardLabel(id)}`} onClick={() => act(`w${index}`)}><Card id={id} /></button>)
-  if (match.phase === 'order') return <><button type="button" onClick={() => act('o0')}>ARRIBA {cardLabel(match.wish[0])}</button><button type="button" onClick={() => act('o1')}>ARRIBA {cardLabel(match.wish[1])}</button></>
-  if (match.phase === 'resaca') return <><button type="button" onClick={() => act('r0')}>DESCARTAR UNA</button><button type="button" onClick={() => act('r1')}>ROBAR DOS Y ELEGIR</button></>
-  if (match.phase === 'discard') return match.players[match.current].hand.map(id => <button key={id} type="button" className="seis-choice" aria-label={`Descartar ${cardLabel(id)}`} onClick={() => act(`q${id}`)}><Card id={id} /></button>)
-  if (match.phase === 'strobe') return match.strobe.map((item, index) => <button key={`${item.player}-${item.card}`} type="button" className="seis-choice" aria-label={`Elegir ${cardLabel(item.card)} de ${nameOf(match, item.player)}`} onClick={() => act(`l${index}`)}><Card id={item.card} /></button>)
-  if (match.phase === 'give') return <><button type="button" onClick={() => act('g-')}>QUEDÁRMELA</button>{match.players.map((_, index) => index === match.current ? null : <button key={index} type="button" onClick={() => act(`g${index}`)}>DAR A {nameOf(match, index)}</button>)}</>
-  if (match.phase === 'yeppo') return <><button type="button" onClick={() => act('e0')}>ESCUDO</button><button type="button" onClick={() => act('e1')}>ROBAR Y JUGAR</button></>
-  if (match.phase === 'boon') return <><button type="button" onClick={() => act('b0')}>ESCUDO</button><button type="button" onClick={() => act('b1')}>CONSEJO</button></>
-  if (match.phase === 'seis') return <><button type="button" className="seis-call" onClick={() => act('s')}>{shout}</button><button type="button" onClick={() => act('n')}>ME LO CALLO</button></>
-  return null
-}
 function object(value: unknown) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 }

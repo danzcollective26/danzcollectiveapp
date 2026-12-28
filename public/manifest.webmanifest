@@ -6,6 +6,7 @@
   "description": "Tus fiestas, tus recuerdos y DANZ Snake.",
   "start_url": "/",
   "scope": "/",
+  "launch_handler": { "client_mode": "navigate-existing" },
   "display": "standalone",
   "background_color": "#101011",
   "theme_color": "#101011",
