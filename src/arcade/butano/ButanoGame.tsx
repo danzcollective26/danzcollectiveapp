@@ -1,4 +1,6 @@
 import { useBackStep } from '../backStep'
+import { ScoreRank } from '../ranking/Ranking'
+import type { BoardId } from '../ranking/boards'
 import { useEffect, useRef, useState } from 'react'
 import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
@@ -26,11 +28,12 @@ type Hud = { score: number; hearts: number; sleep: number; horns: number; mult: 
 const AWAY = ['SE HA IDO A BALI', 'ESTABA EN TOKIO', 'SE VUELVE A LIMA', 'OTRO VUELO MENOS']
 /** How a career level ended: `stars` 0 is a loss. */
 type Outcome = { away: string; level: number; stars: number; score: number; record: boolean; hoodie: string | null }
-type Result = { score: number; loop: number; stage: number; record: boolean }
+type Result = { score: number; loop: number; stage: number; record: boolean; board: BoardId | null; day?: number }
 const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', CAREER_KEY = 'danz-butano-career-v1', HOODIE = 'danz-butano-hoodie-v1', COVER = '/arcade/butano/portada-y-las-llaves-v1.webp', SCENE = '/arcade/butano/escenario-v1.webp'
 const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Local practice: storage is optional. */ } }
 const today = () => daySeed(new Date())
+const TABLES = ['llaves-casa', 'llaves-hoy'] as const
 const num = (n: number) => n.toLocaleString('es-ES')
 const digits = (n: number) => String(n).padStart(6, '0')
 /** A sprite as crisp SVG, for the scoreboard and the buttons. */
@@ -114,7 +117,7 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
             const before = { ...emptyRecords(), ...read<Partial<Records>>(RECORDS, {}) }, next = recordRun(before, g, day)
             write(RECORDS, next); setRecords(next)
             const best = day === null ? before.best : before.daily?.day === day ? before.daily.best : 0
-            setResult({ score: g.score, loop: g.loop, stage: g.level.number, record: g.score > best })
+            setResult({ score: g.score, loop: g.loop, stage: g.level.number, record: g.score > best, board: day !== null ? 'llaves-hoy' : startAt === 0 ? 'llaves-casa' : null, day: day ?? undefined })
             done.current = window.setTimeout(() => { setPlaying(false); release() }, 1900)
           }
         }
@@ -188,8 +191,8 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
     ]
     return <ArcadeLobby title={GAME_TITLE} artTitle art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' || id === 'casa' ? id : 'carrera'; setModeState(m); write(MODE, m) }}
       summary={mode === 'carrera' ? `Nivel ${pick + 1} · ${CAREER[pick].name}` : mode === 'reto' ? `Récord de hoy ${num(daily)}` : `Récord ${num(records.best)} · ${records.stars.reduce((a, b) => a + b, 0)}/9 estrellas`}
-      event={result ? <p className="butano-result" role="status">{result.record ? 'NUEVO RÉCORD · ' : 'WiTzMi · '}{num(result.score)} PUNTOS · VUELTA {result.loop + 1}, PANTALLA {result.stage}</p> : undefined}
-      onBack={onBack} action={{ label: mode === 'carrera' ? `JUGAR NIVEL ${pick + 1}` : 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => start() }}
+      event={result ? <p className="butano-result" role="status">{result.record ? 'NUEVO RÉCORD · ' : 'WiTzMi · '}{num(result.score)} PUNTOS · VUELTA {result.loop + 1}, PANTALLA {result.stage}{result.board && <ScoreRank board={result.board} score={result.score} day={result.day} boards={TABLES}/>}</p> : undefined}
+      ranking={{ boards: TABLES, start: mode === 'reto' ? 'llaves-hoy' : 'llaves-casa' }} onBack={onBack} action={{ label: mode === 'carrera' ? `JUGAR NIVEL ${pick + 1}` : 'JUGAR AHORA', hint: 'Sin DANZPOINTS', onClick: () => start() }}
       settings={<div className="butano-settings">
         {mode === 'carrera' ? <>
           {PLACES.map(place => <div key={place.name} className="butano-place" role="group" aria-label={place.name}><h4>{place.name}</h4><div className="butano-pick">{CAREER.slice(place.from, place.from + 3).map((l, n) => { const i = place.from + n, locked = i > open; return <button key={l.id} type="button" data-level={l.number} aria-pressed={pick === i} disabled={locked} aria-label={locked ? `Nivel ${l.number}, cerrado` : `Nivel ${l.number}, ${l.name}, ${career.stars[i]} de 3 estrellas`} onClick={() => setPick(i)}><b>{l.number}</b><span>{locked ? '¿?' : l.name}</span><Stars n={career.stars[i]}/></button> })}</div></div>)}
