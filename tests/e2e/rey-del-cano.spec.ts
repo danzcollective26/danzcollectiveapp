@@ -22,7 +22,7 @@ const open = async (page: Page) => {
   await still(page)
   await page.goto('/?seccion=arcade&juego=rey-del-cano')
   const game = page.frameLocator('iframe[title="Rey del Caño"]')
-  await expect(game.locator('#menu')).toBeVisible({ timeout: 45_000 })
+  await expect(game.locator('.portada')).toBeVisible({ timeout: 45_000 })
   return game
 }
 
@@ -34,15 +34,15 @@ test('Rey del Caño opens from the test lab and leaves to where it came from', a
   await page.goto('/test')
   await page.getByRole('button', { name: /PROBAR REY DEL CAÑO/ }).click()
   const game = page.frameLocator('iframe[title="Rey del Caño"]')
-  await expect(game.locator('#menu')).toBeVisible({ timeout: 45_000 })
+  await expect(game.locator('.portada')).toBeVisible({ timeout: 45_000 })
   expect(errors).toEqual([])
-  await game.getByRole('button', { name: 'Juegos' }).click()
+  await game.locator('#casa').click()
   await expect(page.locator('.cano-game')).toHaveCount(0)
 })
 
 test('the league asks for the app account and leads to it', async ({ page }) => {
   test.slow(); const calls = await league(page), game = await open(page)
-  await game.getByRole('button', { name: /^Liga/ }).click()
+  await game.locator('.p-cambiar').click(); await game.locator('[data-m=liga]').click()
   await game.getByRole('button', { name: /^Entrar con mi cuenta/ }).click()
   await expect(page.locator('.cano-game')).toHaveCount(0)
   await expect(page).toHaveURL(/seccion=cuenta/)
@@ -51,7 +51,7 @@ test('the league asks for the app account and leads to it', async ({ page }) => 
 
 test('with the account open, joining takes only a nickname', async ({ page }) => {
   test.slow(); const calls = await league(page, true), game = await open(page)
-  await game.getByRole('button', { name: /^Liga/ }).click()
+  await game.locator('.p-cambiar').click(); await game.locator('[data-m=liga]').click()
   await game.getByLabel('Tu apodo en la liga').fill('Ana')
   await expect(game.getByLabel(/PIN/)).toHaveCount(0)
   await game.getByRole('button', { name: /^Apuntarme/ }).click()
@@ -105,10 +105,10 @@ test('after a live match both phones can watch every goal', async ({ page, conte
 
 test('the phone back button steps through the game before leaving it', async ({ page }) => {
   test.slow(); await league(page); const game = await open(page)
-  await game.getByRole('button', { name: /^Historia/ }).click()
+  await game.locator('.p-cambiar').click(); await game.locator('[data-m=historia]').click()
   await expect(game.getByRole('heading', { name: 'Historia' })).toBeVisible()
   await page.goBack()
-  await expect(game.getByRole('button', { name: /^Historia/ })).toBeVisible()
+  await expect(game.locator('.portada')).toBeVisible()
   await expect(page.locator('.cano-game')).toBeVisible()
 })
 
