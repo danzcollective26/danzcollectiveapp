@@ -2071,6 +2071,22 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - **Pendiente del propietario:** probarlo con dos móviles y mirar la fluidez.
 - **Revertir:** quitar la entrada `letra` de `App.tsx`, `ArcadeChooser.tsx` y `TestLab.tsx` y borrar las dos carpetas. No afecta a otros juegos ni a datos.
 
+## Online y clasificaciones en los juegos (OC), 28/12/2026
+
+**Petición del propietario:** «Creo que lo suyo es meterle online y clasificaciones a los juegos que lo necesiten ahora.» La elección de juegos, los nombres y los textos son de Claude, sin aprobar.
+
+| ID | Asunto | Estado | Prioridad y siguiente acción |
+| --- | --- | --- | --- |
+| OC01 | Clasificación común con alias elegido, de la semana y de siempre: Vinyl Cut, Destrucción LA NOCHE, Jack LA FUGA, LA MALETA, ¿Y LAS LLAVES?, TwoHandsJokano, OPERACIÓN BAFLE y Drop Defense. Los retos de hoy de LA MALETA, ¿Y LAS LLAVES? y DANZPORTER tienen tabla del día. | Implementado y probado con simulación. Migración `20261228120000_arcade_clasificaciones` aplicada por el propietario desde el editor SQL el 28/12 y comprobada; no figura en `schema_migrations`, no repetirla. | P1. Probar en el móvil antes de publicar. |
+| OC02 | TEKNO K.O.: duelo online con código o enlace, sin cuenta y sin guardar nada. | Implementado y probado entre dos navegadores con red simulada. | P1. Probar entre dos móviles reales. |
+| OC03 | SEIS online con amigos (PR 156), pasado a la versión actual. | Implementado. Sus migraciones `20261213090000` y `20261215080000` ya estaban aplicadas: no repetirlas. | P1. Probar entre dos móviles reales y cerrar el PR 156 al publicar. |
+| OC04 | Invitar con el botón de compartir en todos los juegos con online, y menos modos a la vista (petición del propietario, 28/12). Un solo sistema (`src/arcade/invite.ts`): el enlace abre el juego dentro de la sala. TEKNO K.O., SEIS, Merendola Blindada y Letra pequeña: «Jugar con un amigo»; Rey del Caño: «Avisar a mi rival»; HOTEL DANZ: «Invitar» a la sala. Si el juego pide cuenta, la invitación espera una hora y sale en «Tu cuenta». Quien llega por enlace espera hasta tres minutos a quien invita. | Implementado y probado entre navegadores con red simulada. Sin probar: móviles reales, y si en iPhone el enlace abre la app instalada. | P1. Probar entre dos móviles. Todo juego nuevo con online usa este sistema. |
+| OC05 | Cola de entrada para el online (petición del propietario, 28/12: «que eso sí o sí exista»). Con el directo lleno, una partida nueva espera su turno por orden y empieza sola cuando cabe; la que está en marcha no se corta. TEKNO K.O., Merendola, Letra pequeña y Rey del Caño; el hotel y SEIS cuentan y el hotel cede sitio. Caben a la vez un TEKNO K.O., o dos duelos de tanques, o una partida de tanques de cuatro, o un Rey del Caño, más unas cuantas de Letra pequeña. | Implementado y probado con servidor simulado y base local; migración `20261228160000` aplicada por el propietario y comprobada el 28/12; sin medir con móviles reales | Alta | Prueba con cuatro móviles |
+| OC06 | Resumen de goles en el directo de Rey del Caño (petición del propietario, 28/12: «solo del que se juega online»). Cada móvil guarda la jugada de cada gol y al acabar sale «Ver los goles»; tocar pasa al siguiente. No gasta mensajes ni se guarda después. | Implementado y probado con dos pantallas simuladas; sin móviles reales | Media | Probarlo en un partido de liga en directo |
+| OC07 | Pasar a Cloudflare el directo de los juegos rápidos (petición del propietario, 28/12: «Haz lo de cloudfare»). Servidor en `cloudflare/salas`, cliente en `src/arcade/directo.ts`. Si Cloudflare está lleno, gastado o bloqueado por la red de alguien, toda la sala pasa sola a Supabase, con su cola. | Servidor `danz-salas` publicado el 28/12 en la cuenta gratuita del propietario (`danz-salas.danzcollective.workers.dev`); la app que lo usa está en el PR 194, sin publicar. Probado en local con dos móviles simulados; falta con móviles reales | Alta | Probarlo con dos móviles y publicar |
+
+Límites conocidos: la marca la envía el móvil y el servidor solo comprueba topes y ritmo, así que un tramposo podría colar una falsa. Por eso no da DANZPOINTS. El plan gratuito de Supabase permite 100 mensajes por segundo para todo el proyecto: con las simulaciones, uno o dos duelos de TEKNO K.O. a la vez.
+
 ## Jolt y Effekseer en los juegos (28/12/2026) — en prueba, sin publicar
 
 - **Petición:** «Prepara las 2 útiles y úsalas solo en lo que de verdad aporte». De los otros ocho repositorios que pasó no se instala ninguno sin que lo diga.
