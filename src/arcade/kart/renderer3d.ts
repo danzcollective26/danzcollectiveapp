@@ -762,7 +762,7 @@ const CHASE_BACK=122,CHASE_HEIGHT=78
 /** Actual 3D presentation over the same deterministic, tested race simulation. */
 export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advance:(dt:number)=>void,ready:()=>void,options:()=>KartPreferences,onFailure:()=>void){
   let followImpacts=0,followShakeAt=-1e9,disposed=false,frame=0,last=performance.now(),lastReport=last,lastRaf=last,budget=0,slowFrames=0
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)'),prefs=options(),lite=prefs.quality==='lite',shadows=!lite,venue=resolveVenue(read().track,prefs.venue)
+  const media=window.matchMedia('(prefers-reduced-motion: reduce)'),reduced={get matches(){return media.matches||options().calm}},prefs=options(),lite=prefs.quality==='lite',shadows=!lite,venue=resolveVenue(read().track,prefs.venue)
   setPlainBoxes(true)
   // With bloom the scene is drawn into its own multisampled target, so the canvas needs no antialias of its own.
   const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',alpha:false})
