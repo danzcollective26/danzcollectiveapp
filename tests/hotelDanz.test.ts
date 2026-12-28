@@ -10,11 +10,12 @@ import { cleanChat, cleanName, hostOf, parseAbroad, parseLook, parseMember, pars
 import { BARS, chairAt, CLIENT_SEATS, GRID, HOUSE, isWater, ITEMS, MACHINES, PANELS, PLACES, sceneOf, seatDir, TAPS } from "../src/arcade/hotel/room.ts"
 import { hops, liftIn, LIFT_STOPS, METRO_STOPS, PORTALS, PUBLIC_ROOMS, roomAt, roomDef, roomOfKind, ROOMS } from "../src/arcade/hotel/salas.ts"
 import { CATALOG, DOOR_AT, firstCasa, fits, MAX_ITEMS, objAt, objIndex, packCasa, parseCasa, SIZES, type Casa } from "../src/arcade/hotel/casa.ts"
-import { BOT_PAID, buy, buyStyle, DAILY, dealOf, FOREVER, GIFT, grow, happen, loadBolsillo, newBolsillo, newDay, openCaja, parseBolsillo, priceOf, put, saveBolsillo, START, store, todays, type Bolsillo, type Event } from "../src/arcade/hotel/bolsillo.ts"
+import { BOT_PAID, buy, buyStyle, DAILY, dealOf, FOREVER, GIFT, grow, happen, loadBolsillo, newBolsillo, newDay, openCaja, parseBolsillo, priceOf, put, saveBolsillo, quiero, START, store, todays, TURNOS, wire, type Bolsillo, type Event } from "../src/arcade/hotel/bolsillo.ts"
 import { BAGS, LITTER, serveOne, startShift } from "../src/arcade/hotel/trabajos.ts"
 import { DICE_BAU, escondite, frase, GRACIAS, NOTAS, OFICIO, punteria, TOPE, veredicto } from "../src/arcade/hotel/gracias.ts"
 import { paceOf, parseSeat, ROOM_MAX } from "../src/arcade/hotel/net.ts"
 import { elige, Guardado, packFicha, parseFicha, type Ficha } from "../src/arcade/hotel/cuenta.ts"
+import { NOTAS_207, RASTROS } from "../src/arcade/hotel/llave.ts"
 import { largoDe } from "../src/arcade/hotel/pared.ts"
 import { DURACION, INSTRUMENTOS, PRUEBAS } from "../src/arcade/hotel/primerplano.ts"
 import { thingsOf } from "../src/arcade/hotel/tocar.ts"
@@ -349,8 +350,28 @@ test("desafíos: pagan una vez, dan su objeto y los bots no son una mina", () =>
   run({ e: "game", kind: "pato", won: true, bots: true }); assert.equal(b.inv.patito, 1)
   for (let i = 0; i < 30; i++) run({ e: "game", kind: "pato", won: false, bots: true })
   const flat = b.coins; run({ e: "game", kind: "pato", won: false, bots: true }); assert.equal(b.coins, flat); assert.ok(b.bots > BOT_PAID)
-  run({ e: "game", kind: "pato", won: false, bots: false }); assert.ok(b.coins >= flat + 12)
+  run({ e: "game", kind: "pato", won: false, bots: false }); assert.ok(b.coins >= flat + 30)
   const next = newDay(b, "2026-12-28"); assert.equal(next.gift, GIFT); assert.equal(next.b.coins, b.coins + GIFT); assert.equal(next.b.bots, 0); assert.equal(newDay(next.b, "2026-12-28").gift, 0)
+})
+
+test("a partir del sexto turno se cobra la mitad, y atrasar el reloj no regala nada", () => {
+  let b = newBolsillo("2026-12-27")
+  const turno = (n: number) => { const r = happen(b, { e: "job", pay: 24, job: "discos", n }); b = r.b; return r.news }
+  for (let i = 0; i < TURNOS; i++) assert.ok(turno(12).includes("+24 fichas"))
+  assert.ok(turno(15).some((t) => t.startsWith("+12 fichas"))); assert.equal(b.marcas.discos, 15); assert.equal(b.turnos, TURNOS + 1)
+  assert.equal(parseBolsillo(JSON.parse(JSON.stringify(wire(b))))!.marcas.discos, 15)
+  assert.deepEqual(newDay(b, "2026-12-26"), { b, gift: 0 }); assert.equal(newDay(b, "2026-12-28").b.turnos, 0)
+  // ahorrar para algo se apunta, y al comprarlo se borra
+  b = quiero({ ...b, coins: 5_000 }, "coche"); assert.equal(b.meta, "coche"); assert.equal(buy(b, objIndex("coche"))!.meta, null); assert.equal(quiero(b, "coche").meta, null)
+})
+
+test("la llave de la 207: cada nota está en un objeto que existe en su sala, y al final hay premio una vez", () => {
+  for (const n of NOTAS_207) assert.ok(thingsOf(sceneOf(n.room)).some((t) => t.kind === n.kind), n.kind)
+  let b = newBolsillo()
+  NOTAS_207.forEach((_, n) => { for (let k = 0; k < 2; k++) b = happen(b, { e: "pista", n }).b })
+  assert.ok(b.done.includes("llave")); assert.equal(b.inv.casillero, 1); const c = b.coins
+  assert.equal(happen(b, { e: "pista", n: 0 }).b.coins, c)
+  for (const k of RASTROS) assert.ok(GRACIAS[k], k)
 })
 
 test("los turnos se pueden acabar y pagan por lo hecho", () => {
@@ -474,7 +495,7 @@ test("la portería: qué gente hay, a qué ritmo se manda y con qué partida se 
   assert.deepEqual(c, { total: 3, load: 5, rooms: { club: 2, casa: 1 }, list: [{ id: "abc", name: "Ana", room: "casa", open: true, kind: null }] })
   assert.deepEqual(parseSeat({ state: "in", room: 2 }), { state: "in", room: 2 }); assert.deepEqual(parseSeat({ state: "in", room: 99 }), { state: "offline" }); assert.deepEqual(parseSeat({ state: "shut" }), { state: "shut" })
   // con poca gente, al momento; con el hotel lleno, los toques se agrupan y nunca pasan de dos segundos y medio
-  assert.equal(paceOf(4), 300); assert.equal(paceOf(200), 1200); assert.equal(paceOf(1200), 2500)
+  assert.equal(paceOf(4), 300); assert.equal(paceOf(100), 1200); assert.equal(paceOf(1200), 2500)
 })
 
 test("la cuenta manda, salvo lo que este dispositivo no había subido; lo jugado sin cuenta no se pierde", () => {

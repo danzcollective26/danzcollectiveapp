@@ -6,7 +6,7 @@ import type { Mueble } from "./muebles.ts"
 import { largoDe, type Colgado } from "./pared.ts"
 import type { XY } from "./plano.ts"
 
-export type Group = "Sentarse" | "Muebles" | "Fiesta" | "Plantas y luz" | "Rarezas" | "Pared"
+export type Group = "Sentarse" | "Muebles" | "Fiesta" | "Plantas y luz" | "Rarezas" | "Pared" | "Caprichos"
 export type Obj = {
   id: string; name: string; price: number; group: Group; kind: FurniKind | Mueble | Cosa | "maquina" | "sombrilla" | "flotador" | "cama" | "hoguera" | "canon"
   w?: number; d?: number; tint?: string; seat?: Dir; flat?: boolean
@@ -122,6 +122,16 @@ export const CATALOG: Obj[] = [
   { id: "dino", name: "Dinosaurio", price: 0, group: "Rarezas", kind: "dino", tint: "#36b37e", won: "Prueba 110 objetos distintos" },
   { id: "bau", name: "Bau de cartón", price: 0, group: "Rarezas", kind: "bau", won: "Encuentra a Bau en todas las salas" },
   { id: "copa", name: "La Copa", price: 0, group: "Rarezas", kind: "copa", won: "Saca un 10 en cuatro pruebas" },
+  // para quien ya lo tiene todo: cuestan varios días de ahorro
+  { id: "loro", name: "Loro bocazas", price: 600, group: "Caprichos", kind: "loro", tint: "#36b37e" },
+  { id: "torre-luz", name: "Torre de focos", price: 700, group: "Caprichos", kind: "torreluz" },
+  { id: "genio", name: "Lámpara del genio", price: 900, group: "Caprichos", kind: "genio", tint: "#f2c14e" },
+  { id: "adivina", name: "Adivina mecánica", price: 1000, group: "Caprichos", kind: "adivina", tint: "#7b4bc4" },
+  { id: "barca", name: "Barca de remos", price: 1200, group: "Caprichos", kind: "barca", w: 2, tint: "#3b8fd1" },
+  { id: "muralla", name: "Pared de bafles", price: 1500, group: "Caprichos", kind: "muralla", w: 3, tint: "#ff5fa8" },
+  { id: "moto", name: "Moto en el salón", price: 1800, group: "Caprichos", kind: "moto", w: 2, tint: "#7b4bc4" },
+  { id: "coche", name: "Coche en el salón", price: 2500, group: "Caprichos", kind: "coche", w: 2, tint: "#ffc21a" },
+  { id: "casillero", name: "Casillero de la 207", price: 0, group: "Pared", kind: "lamp", wall: "llavero", won: "Encuentra la llave de la 207" },
 ]
 export const objIndex = (id: string) => CATALOG.findIndex((o) => o.id === id)
 

@@ -25,7 +25,7 @@ const STYLES: Record<string, Style> = {
 }
 /** Lo que dura medio tiempo en cada sala, para bailar a compás. */
 export const medioTiempo = (zone: string) => 30_000 / (STYLES[zone] ?? STYLES.music!).bpm
-const VOLUMEN = 0.16
+const VOLUMEN = 0.2
 
 export class HotelSound {
   private ctx: AudioContext | null = null

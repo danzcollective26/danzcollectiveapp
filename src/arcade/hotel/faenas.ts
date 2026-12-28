@@ -14,6 +14,8 @@ export type Juego = {
   botones: () => Boton[]
   /** Encargos cumplidos desde la última vez que se miró. */
   cobra: () => number
+  /** Lo que vale el último encargo, si no valen todos igual. */
+  vale?: number
 }
 const INK = "#17131c", CREAM = "#fffdf5", GOLD = "#e8b93c", STEEL = "#aeb4c2", TAU = Math.PI * 2
 const clamp = (v: number) => Math.max(0, Math.min(1, v)), mix = (a: number, b: number, k: number) => a + (b - a) * k
@@ -217,7 +219,7 @@ function puesto(rnd = Math.random): Juego {
       if (fin || now < from || x < 104 || y < 70 || y > 146) return null
       const v = Math.min(t.tope, oferta(now)); fin = { at: now, ok: v > t.costo, v }
       if (v <= t.costo) { g.grito = "Lo has vendido perdiendo"; g.bien = false; return "mal" }
-      cobro++; const gana = v - t.costo; g.grito = v >= t.tope - 1 ? `¡Al límite! +${gana}` : `Trato. Has ganado ${gana}`; g.bien = true; return "bien"
+      cobro++; const gana = v - t.costo; g.vale = v >= t.tope - 1 ? 7 : gana * 2 >= t.tope - t.costo ? 4 : 2; g.grito = v >= t.tope - 1 ? `¡Al límite! +${gana}` : `Trato. Has ganado ${gana}`; g.bien = true; return "bien"
     },
     botones: () => [{ name: "Cerrar el trato", x: 156, y: 108 }],
     cobra: () => { const v = cobro; cobro = 0; return v },

@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test'
 import { RealtimeHub } from './helpers/realtimeHub'
+import { fakeShare, sentLink } from './helpers/share'
 import { installMockSession, mockSupabase } from './helpers/supabase'
 
 type State = { silla: { phase: string; seats: Array<{ id: string; alive: boolean; chair: number | null }>; chairs: number[]; champ: string | null }; people: Record<string, { x: number; y: number; dance: boolean; says: string[] }> }
@@ -466,9 +467,9 @@ test('objects do something for everyone, keep their state for latecomers and you
   const left = await stateOf(beto.page, board)
   const cova = await enter(browser, info, hub, 'Cova', { room: 'gimnasio' })
   await expect.poll(() => stateOf(cova.page, board)).toBe(left)
-  await ana.page.getByRole('button', { name: 'Mi cuarto' }).click()
+  await ana.page.getByRole('button', { name: 'Mi habitación' }).click()
   await arrived(ana.page, 'casa')
-  await expect(ana.page.getByRole('button', { name: 'Mi cuarto' })).toHaveCount(0)
+  await expect(ana.page.getByRole('button', { name: 'Mi habitación' })).toHaveCount(0)
   expect([...ana.errors, ...beto.errors, ...cova.errors]).toEqual([])
   await ana.context.close(); await beto.context.close(); await cova.context.close()
 })
@@ -721,4 +722,19 @@ test('the chat can be closed, a block follows the account and covers whoever has
   await expect(otra.page.getByRole('dialog')).toHaveCount(0)
   expect([...ana.errors, ...otra.errors]).toEqual([])
   await otra.context.close()
+})
+
+test('an invitation link puts a friend in the same room', async ({ browser }, info) => {
+  const hub = new RealtimeHub(), ana = await enter(browser, info, hub, 'Ana', { room: 'bolera' })
+  await ana.page.evaluate(fakeShare)
+  await ana.page.screenshot({ path: info.outputPath('invite.png') })
+  await ana.page.getByRole('button', { name: 'Invitar', exact: true }).click()
+  const link = await sentLink(ana.page); expect(link).toBe('/?seccion=arcade&juego=hotel&sala=bolera')
+  const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport, reducedMotion: 'reduce' })
+  await hub.attach(context); const beto = await context.newPage(); await installMockSession(beto, userOf('Beto')); await hub.serve(beto)
+  await beto.addInitScript(() => localStorage.setItem('danz-yeppo-welcome-v1', 'done')); await beto.goto(link)
+  await beto.getByLabel('¿Cómo te llamas aquí?').fill('Beto'); await beto.getByRole('button', { name: 'ENTRAR AL HOTEL' }).click()
+  await arrived(beto, 'bolera', 'online'); await expect(beto).not.toHaveURL(/sala=/)
+  await expect(ana.page.getByText('2 de 10 en la sala')).toBeVisible()
+  await ana.context.close(); await context.close()
 })

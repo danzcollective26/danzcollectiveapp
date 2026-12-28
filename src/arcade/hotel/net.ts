@@ -18,7 +18,7 @@ const PULSE_MS = 20_000
  * Cada cuánto manda su destino cada persona. Un paso se reparte a toda la sala y el plan gratuito da 100 mensajes
  * por segundo para toda la app: con poca gente va al momento y con mucha se agrupan los toques.
  */
-export const paceOf = (load: number) => Math.round(Math.max(300, Math.min(2500, load * 6)))
+export const paceOf = (load: number) => Math.round(Math.max(300, Math.min(2500, load * 12)))
 
 export type NetStatus = "connecting" | "online" | "offline" | "full" | "shut" | "banned" | "moved"
 export type Seat = { state: "in"; room: number } | { state: "full" | "shut" | "moved" | "offline" } | { state: "banned"; until: number }

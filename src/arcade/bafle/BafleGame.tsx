@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import ArcadeLobby from '../ArcadeLobby'
 import { useBackStep } from '../backStep'
+import { ScoreRank } from '../ranking/Ranking'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { pulse } from '../../feel/haptics'
 import { createAudio, type BafleAudio } from './audio'
@@ -39,6 +40,7 @@ const hudOf = (g: Game): Hud => ({ score: g.score, hearts: g.hero.hearts, weapon
 type Pop = { id: number; x: number; y: number; text: string; kind: 'points' | 'say' | 'boom' | 'warn' }
 const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'jump' | 'fire' | 'ball'> = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', ' ': 'jump', k: 'jump', z: 'jump', j: 'fire', x: 'fire', l: 'ball', c: 'ball' }
 
+const TABLES = ['bafle-calle', 'bafle-metro', 'bafle-garaje', 'bafle-azotea'] as const
 /** `cabinet`: played on an arcade machine, so it always starts in pixel and leaves the saved look alone. */
 export default function BafleGame({ onBack, cabinet = false }: { onBack: () => void; cabinet?: boolean }) {
   const [save, setSave] = useState(() => cabinet ? { ...load(), look: 'pixel' as LookId } : load()), [playing, setPlaying] = useState(false), [run, setRun] = useState(0), [paused, setPaused] = useState(false), [failed, setFailed] = useState(false)
@@ -168,7 +170,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art={wide ? '/arcade/bafle/portada-ancha-v8.webp' : '/arcade/bafle/portada-menu-v8.webp'} artTitle accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as LevelId })}
     modes={LEVELS.map((l, i) => ({ id: l.id, name: `${i + 1} · ${l.title}`, note: l.brief, image: SHOTS[l.id], badge: save.records[l.id]?.medal || undefined }))}
     summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${lookOf(save.look).name}${best ? ` · RÉCORD ${num(best)}` : ''}`}
-    notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} action={{ label: 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => void start() }}
+    notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} ranking={{ boards: TABLES, start: `bafle-${save.mission}` }} action={{ label: 'JUGAR AHORA', hint: 'Sin DANZPOINTS', onClick: () => void start() }}
     settings={<div className="bafle-settings">
       <h4>Quién sale</h4><div role="group" aria-label="Personaje">{HEROES.map(h => <button key={h.id} type="button" aria-pressed={save.hero === h.id} onClick={() => keep({ hero: h.id })}><b>{h.name}</b><small>{h.note}</small></button>)}</div>
       <h4>Aspecto</h4><div role="group" aria-label="Aspecto">{LOOKS.map(({ id, name, note }) => <button key={id} type="button" aria-pressed={save.look === id} onClick={() => keep({ look: id })}><b>{name}</b><small>{note}</small></button>)}</div>
@@ -224,6 +226,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       <button type="button" className="is-main" autoFocus onClick={() => { carryOn(g); setHud(hudOf(g)) }}>SEGUIR DESDE EL ÚLTIMO PUNTO</button><p>Te quedas con la mitad de los puntos.</p><button type="button" onClick={leave}>A DORMIR</button></div></div>}
     {!paused && h?.phase === 'win' && g && g.since > 1.6 && <div className="bafle-over is-win" role="dialog" aria-modal="true" aria-label="Misión cumplida"><div><small>MISIÓN CUMPLIDA</small><h2>{medal(g)}</h2><strong className="bafle-count">{num(h.score)}</strong>{record && <em>NUEVO RÉCORD</em>}
       <ul><li><b>{g.danced}</b> vecinos a bailar</li><li><b>{g.rescued}/{g.captives.length}</b> colegas libres</li><li><b>{g.continues}</b> rondas de más</li></ul>
+      <ScoreRank board={`bafle-${g.level.id}`} score={g.score} boards={TABLES}/>
       {after && <button type="button" className="is-main" autoFocus onClick={() => void start(after.id)}>MISIÓN {LEVELS.indexOf(after) + 1} · {after.title}</button>}<button type="button" className={after ? '' : 'is-main'} autoFocus={!after} onClick={() => void start()}>OTRA VEZ</button><button type="button" onClick={leave}>MENÚ</button></div></div>}
   </div>
 }

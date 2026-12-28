@@ -8,11 +8,12 @@ import { centre, kickFrom, MOUTH, PITCH, rollBall, shootAt, type Ball } from "./
 import { dayOf, type Event } from "./bolsillo.ts"
 import { packCasa, parseCasa, type Casa } from "./casa.ts"
 import { H as FILM_H, paintFilm, showing, subtitle, W as FILM_W } from "./cine.ts"
+import { NOTAS_207 } from "./llave.ts"
 import { activa, DICE_BAU, escondite, ESCALA, frase, GRACIAS, NOTAS, OFICIO, siguiente, type Don, type Gracia } from "./gracias.ts"
 import { alive, ARENA, boardOf, CHAIR_TILES, claimChair, COLORS, createPartida, freeChairs, GOALS, goalFor, HECHO, holderOf, joinPartida, leavePartida, MATCH_TIME, nextPartida, openPartida, passBomb, PATO, PATO_LEN, people as humans, raceWin, ringAt, running, safeTiles, spotOf, startPartida, teamOf, tickPartida, tiroBolos, wonBy, type Kind, type Partida } from "./partida.ts"
 import { COASTER, COASTER_TIME, coasterAt, driveKart, houseFoot, KART, KART_GOAL, kartAt, NORIA, noriaAt, PRIZE, tiovivoAt, TIOVIVO, type Kart } from "./parque.ts"
 import { findPath, inside, isWalk, ORIGIN, WORLD_H, WORLD_W, worldPt, type XY } from "./plano.ts"
-import { BARS, chairAt, CLIENT_SEATS, DANCE, FILM, FIRE, HOUSE, isWater, itemSprite, linesOf, MACHINES, paintRoom, PANELS, PLACES, POOL, ROCKETS, sceneOf, SCREEN, SEA, slideSprite, STAGE, STAGE_Z, TAPS, WALKERS, type Painted, type Scene, type Sprite } from "./room.ts"
+import { BARS, chairAt, CLIENT_SEATS, DANCE, FILM, FIRE, HOUSE, isWater, itemSprite, linesOf, MACHINES, paintNeon, paintRoom, PANELS, PLACES, POOL, ROCKETS, sceneOf, SCREEN, SEA, slideSprite, STAGE, STAGE_Z, TAPS, WALKERS, type Painted, type Scene, type Sprite } from "./room.ts"
 import { PORTALS, roomAt, type RoomId, type Way } from "./salas.ts"
 import type { Ruido } from "./ruidos.ts"
 import { colorDe, comida, DURA, encendida, gesto, gorro, LUZ, pintaMota, suelta, tallaDe, thingsOf, thingSprite, type Mota, type Thing } from "./tocar.ts"
@@ -49,7 +50,7 @@ export type Hud = {
   /** Apuntados a la siguiente, y si eres uno de ellos. */
   next: string[]; otra: boolean
 }
-export type WorldEvents = { onHud: (hud: Hud) => void; onPerson: (id: string) => void; onNote: (text: string) => void; onMachine: (game: string) => void; onEvent: (e: Event) => void; onLift: (portal: number) => void; onGone: (portal: number) => void; onPanel: (what: "jobs" | "shop" | "desk") => void; /** Objeto que se usa con las manos: un teclado, una prueba o la foto. */ onOpen: (i: number, kind: string, what: NonNullable<Gracia["abre"]>) => void; onFind: (kind: string) => void; onRuido: (r: Ruido) => void; onNota: (kind: string, semis: number, n: number) => void; onZone: (n: number) => void; onTile: (x: number, y: number) => void; onJob: (what: "serve" | "miss" | "clean") => void; onSound: (kind: "say" | "stop" | "alert" | "music" | "win" | "out" | "sit" | "drink" | "splash" | "slide" | "kick" | "goal" | "tick" | "boom" | "fire" | "crash") => void }
+export type WorldEvents = { onHud: (hud: Hud) => void; onPerson: (id: string) => void; onNote: (text: string) => void; /** Lo que dice cada persona, para quien usa lector de pantalla. */ onSay: (name: string, text: string) => void; onMachine: (game: string) => void; onEvent: (e: Event) => void; onLift: (portal: number) => void; onGone: (portal: number) => void; onPanel: (what: "jobs" | "shop" | "desk") => void; /** Objeto que se usa con las manos: un teclado, una prueba o la foto. */ onOpen: (i: number, kind: string, what: NonNullable<Gracia["abre"]>) => void; onFind: (kind: string) => void; onRuido: (r: Ruido) => void; onNota: (kind: string, semis: number, n: number) => void; onZone: (n: number) => void; onTile: (x: number, y: number) => void; onJob: (what: "serve" | "miss" | "clean") => void; onSound: (kind: "say" | "stop" | "alert" | "music" | "win" | "out" | "sit" | "drink" | "splash" | "slide" | "kick" | "goal" | "tick" | "boom" | "fire" | "crash") => void }
 /** Cómo se entra: por qué conexión, con qué en la mano y, si es la habitación de alguien, de quién. */
 export type Arrival = { room: RoomId; via: number | null; drink?: number; greet?: boolean; owner?: string; casa?: Casa | null }
 type Drawn = { depth: number; draw: () => void }
@@ -130,6 +131,7 @@ export class HotelWorld {
   private nextLine = 0
   private lastSay = 0
   private lastTap = 0
+  private arranque = 0
   private greetAt = 0
   private hudKey = ""
   private wish: Wish | null = null
@@ -376,7 +378,7 @@ export class HotelWorld {
     const now = performance.now()
     p.says = [...p.says.filter((s) => now - s.born < SAY_MS), { text, born: now }].slice(-2)
     this.lastSay = now
-    if (!p.house) this.on.onSound("say")
+    if (!p.house) { this.on.onSound("say"); this.on.onSay(p.name, text) }
   }
 
   private route(p: Person, to: XY) { p.path = findPath(this.scene.grid, tileOf(p), to); p.fast = gait(p.path.length) }
@@ -537,6 +539,8 @@ export class HotelWorld {
     if (!seated) me.dir = dirFromDelta(t.at.x + (t.at.w - 1) / 2 - (t.deco?.side === "left" ? 1 : 0) - me.x, t.at.y + (t.at.d - 1) / 2 - (t.deco?.side === "right" ? 1 : 0) - me.y, me.dir)
     if (gr.abre === "maquina") { this.on.onFind(t.kind); this.on.onMachine("drop"); return }
     if ((gr.abre === "notas" || gr.abre === "pulso" || gr.abre === "bolos") && n === undefined) { this.on.onOpen(i, t.kind, gr.abre); return }
+    const nota = n === undefined ? NOTAS_207[this.pista] : undefined
+    if (nota && nota.kind === t.kind && nota.room === this.room) { this.burst(me); this.on.onSound("win"); this.on.onFind(t.kind); this.on.onNote(nota.dice); this.on.onEvent({ e: "pista", n: this.pista }); return }
     let v = n ?? siguiente(gr, this.stateOf(i), Math.random())
     // dos veces seguidas la misma frase no tiene gracia
     if (n === undefined && !gr.estados && gr.dice && gr.dice.length > 1 && this.objs.has(i) && v % gr.dice.length === this.stateOf(i) % gr.dice.length) v = v ? v - 1 : 1
@@ -549,6 +553,10 @@ export class HotelWorld {
     if (i === this.bauAt) this.on.onEvent({ e: "bau", id: this.room })
   }
   private touchedAt = 0
+  /** Por qué nota de la llave de la 207 vas; −1, ya la tienes. */
+  pista = -1
+  /** Las próximas noches de verdad, para los carteles. */
+  noches: string[] = []
   private noteAt = 0
   private valid(i: number, n: number) { const gr = GRACIAS[this.things[i]?.kind ?? ""]; return Boolean(gr) && n < (gr!.estados ?? (gr!.abre === "pulso" ? 11 : gr!.abre === "notas" ? NOTAS : 60)) }
   /** Lo que pasa en todas las pantallas cuando alguien usa un objeto. */
@@ -559,7 +567,7 @@ export class HotelWorld {
     if (gr.abre === "notas") { this.motas.push(...suelta("notas", top.x, top.y, now, true).slice(0, 1)); if (near) this.on.onNota(t.kind, ESCALA[n]!, n); return }
     if (gr.echa && on) this.motas.push(...suelta(gr.echa, top.x, top.y + 8, now, this.reducedMotion))
     if (near) this.on.onRuido(gr.ruido)
-    const text = frase(t.kind, gr, n)
+    const text = t.kind === "cartelera" && this.noches.length ? this.noches[n % this.noches.length]! : frase(t.kind, gr, n)
     if (text) this.dichos = [...this.dichos.filter((d) => d.i !== i), { i, text, born: now }].slice(-6)
     if (gr.abre === "pulso" && n >= 10) this.burst({ x: t.at.x, y: t.at.y })
     if (t.kind === "jukebox") this.on.onZone(n)
@@ -770,11 +778,13 @@ export class HotelWorld {
     }
     // quien no juega deja libre la zona
     if (next.phase === "ready") for (const p of this.people.values()) if (!next.seats.some((s) => s.id === p.id) && inside(ARENA[kind], Math.round(p.x), Math.round(p.y))) this.route(p, OUT_SPOTS[kind][p.id.length % 8]!)
+    if (running(next) && !running(prev)) this.arranque = now
     if (next.phase === "win") {
       const p = this.people.get(next.champ ?? "")
       if (p) { p.dance = true; p.run = false; p.path = []; this.burst(p); if (p.house) this.say(p, "Bip. He ganado.") }
       this.on.onSound("win")
-      if (next.seats.some((q) => q.id === this.me)) this.on.onEvent({ e: "game", kind, won: wonBy(next, this.me), bots: humans(next) < 2 })
+      // una partida que se acaba nada más empezar, porque los demás se van, no se cobra
+      if (next.seats.some((q) => q.id === this.me)) { if (now - this.arranque >= 15_000) this.on.onEvent({ e: "game", kind, won: wonBy(next, this.me), bots: humans(next) < 2 }); else this.on.onNote("Demasiado corta: esta partida no da fichas") }
     }
     if ((next.phase === "idle" && prev.phase !== "idle") || (next.phase === "lobby" && running(prev))) {
       for (const p of this.people.values()) { p.run = false; p.prog = 0; if (p.kart) { p.kart = null; if (!p.house) { p.x = Math.round(p.x); p.y = Math.round(p.y) } } }
@@ -1577,10 +1587,7 @@ export class HotelWorld {
     } else if (p.drink > 5) comida(ctx, p.drink, x + (dir === "se" || dir === "ne" ? 17 : 1), y + (pose === "sit" ? 27 : 21))
     else if (p.drink) {
       const right = dir === "se" || dir === "ne"
-      const hx = x + (right ? 18 : 1), hy = y + (pose === "sit" ? 26 : 20)
-      ctx.fillStyle = "#1b1522"; ctx.fillRect(hx - 1, hy - 1, 5, 7)
-      ctx.fillStyle = DRINKS[p.drink - 1]!.color; ctx.fillRect(hx, hy + 1, 3, 4)
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(hx, hy, 3, 1)
+      vaso(ctx, p.drink - 1, x + (right ? 18 : 1) + 1.5, y + (pose === "sit" ? 32 : 26), 0.5)
     }
     if (this.game.champ === p.id) {
       this.crown(ctx, x, y - 6 + (pose === "sit" ? 6 : 0) + (this.reducedMotion ? 0 : Math.round(Math.sin(now / 300))))
@@ -1686,6 +1693,7 @@ export class HotelWorld {
     ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = club ? "#8d7fd0" : "#7f8bc4"
     ctx.beginPath(); for (const q of [worldPt(x, y + d, H), worldPt(x, y, H), worldPt(x + w, y, H), worldPt(x + w, y), worldPt(x + w, y + d, -20), worldPt(x, y + d, -20)]) ctx.lineTo(q.x, q.y); ctx.fill()
     ctx.globalCompositeOperation = "lighter"
+    paintNeon(ctx, worldPt(x, y), this.scene.def, 0.55)
     const pista = club ? DANCE : { x: 4, y: 96, w: 11, d: 8 }, tonos = club ? ["#ff5fa8", "#6ad7ff", "#d9ff6b"] : ["#6ad7ff", "#b18cff", "#6ad7ff", "#ff5fa8"]
     tonos.forEach((c, i) => {
       // cada foco cuelga de la pared del fondo y mira a un punto de la pista que se mueve muy despacio
@@ -1693,7 +1701,7 @@ export class HotelWorld {
       const b = worldPt(pista.x + pista.w * (0.5 + 0.42 * Math.sin(t / 2300 + i * 2.1)), pista.y + pista.d * (0.55 + 0.4 * Math.cos(t / 3100 + i * 1.7)))
       const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y); g.addColorStop(0, `${c}70`); g.addColorStop(1, `${c}14`)
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(a.x - 2, a.y); ctx.lineTo(a.x + 2, a.y); ctx.lineTo(b.x + 24, b.y); ctx.ellipse(b.x, b.y, 24, 12, 0, 0, Math.PI); ctx.closePath(); ctx.fill()
-      ctx.fillStyle = `${c}40`; ctx.beginPath(); ctx.ellipse(b.x, b.y, 24, 12, 0, 0, 7); ctx.fill()
+      ctx.fillStyle = `${c}2e`; ctx.beginPath(); ctx.ellipse(b.x, b.y, 24, 12, 0, 0, 7); ctx.fill()
       ctx.fillStyle = "#ffffffcc"; ctx.beginPath(); ctx.arc(a.x, a.y, 2.4, 0, 7); ctx.fill()
     })
   }
@@ -1720,10 +1728,10 @@ export class HotelWorld {
     }
     // qué pide cada mesa y cuánto aguanta
     for (const c of this.clients) {
-      const q = CLIENT_SEATS[c.seat]!, p = screen(q.x + 0.5, q.y + 0.5, 62), d = DRINKS[c.want]!, k = c.wait / PATIENCE
+      const q = CLIENT_SEATS[c.seat]!, p = screen(q.x + 0.5, q.y + 0.5, 62), k = c.wait / PATIENCE
       ctx.fillStyle = "#17131c"; ctx.beginPath(); ctx.roundRect(p.x - 16, p.y - 19, 32, 36, 8); ctx.fill()
       ctx.fillStyle = "#fffdf5"; ctx.beginPath(); ctx.roundRect(p.x - 14, p.y - 17, 28, 32, 6); ctx.fill()
-      ctx.fillStyle = "#17131c"; ctx.fillRect(p.x - 7, p.y - 12, 14, 17); ctx.fillStyle = d.color; ctx.fillRect(p.x - 5, p.y - 8, 10, 11)
+      vaso(ctx, c.want, p.x, p.y + 6, 1.35)
       ctx.fillStyle = "#cbbfe0"; ctx.fillRect(p.x - 11, p.y + 8, 22, 4); ctx.fillStyle = k > 0.35 ? "#36b37e" : "#e3123d"; ctx.fillRect(p.x - 11, p.y + 8, 22 * Math.max(0, k), 4)
     }
     const held = holderOf(this.game), hp = held && this.people.get(held.id)
@@ -1814,6 +1822,16 @@ function bomba(c: CanvasRenderingContext2D, x: number, y: number, k: number, now
   c.fillStyle = "#fffdf5"; c.beginPath(); c.arc(0, 2, 14.5, 0, 7); c.fill(); c.fillStyle = "#2a2433"; c.beginPath(); c.arc(0, 2, 12.5, 0, 7); c.fill(); c.fillRect(2, -13, 8, 6)
   c.fillStyle = "#6d6480"; c.beginPath(); c.arc(-5, -3, 3.4, 0, 7); c.fill()
   const f = Math.floor(now / 90) % 2; c.fillStyle = "#ff8a3c"; c.beginPath(); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + f * 0.4, q = i % 2 ? 3 : 7; c.lineTo(17 + Math.cos(a) * q, -15 + Math.sin(a) * q) } c.fill(); c.fillStyle = "#ffe066"; c.beginPath(); c.arc(17, -15, 2.4, 0, 7); c.fill()
+  c.restore()
+}
+/** Cada bebida con su forma, para no depender del color: limonada, cola, agua y zumo. x es el centro y y la base. */
+function vaso(c: CanvasRenderingContext2D, n: number, x: number, y: number, k: number) {
+  const r = (a: number, b: number, w: number, h: number, t: string) => { c.fillStyle = t; c.fillRect(a, b, w, h) }, tinta = "#17131c", color = DRINKS[n]!.color
+  c.save(); c.translate(x, y); c.scale(k, k)
+  if (n === 0) { r(-5, -11, 10, 11, tinta); r(-4, -9, 8, 8, color); r(3, -15, 6, 6, tinta); r(4, -14, 4, 4, "#ffd23f"); r(5, -13, 2, 2, "#fff8d0") }
+  else if (n === 1) { r(-5, -15, 10, 15, tinta); r(-4, -12, 8, 11, color); r(-3, -11, 3, 3, "#e8f6ff"); r(1, -8, 3, 3, "#e8f6ff"); r(1, -19, 2, 7, "#e3123d") }
+  else if (n === 2) { r(-2, -18, 4, 5, tinta); r(-1, -17, 2, 3, "#3b8fd1"); r(-4, -14, 8, 14, tinta); r(-3, -12, 6, 11, color); r(-3, -8, 6, 4, "#ffffff") }
+  else { r(-7, -15, 14, 8, tinta); r(-6, -13, 12, 5, color); r(-1, -8, 2, 7, tinta); r(-4, -2, 8, 2, tinta); r(2, -20, 5, 3, "#ff5fa8"); r(4, -18, 1, 5, tinta) }
   c.restore()
 }
 /** Está jugando a una máquina. */

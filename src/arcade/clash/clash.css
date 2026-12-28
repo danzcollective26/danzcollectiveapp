@@ -277,3 +277,24 @@
 @media (prefers-reduced-motion:reduce){.clash-ending-text p{animation:none}}
 /* On a phone lying down the buttons go in a row, so the whole result fits. */
 @media (orientation:landscape) and (max-height:500px){.clash-overlay{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;overflow-y:auto}.clash-overlay>:not(button){flex:0 0 100%;max-width:none}.clash-overlay h2{font-size:38px}.clash-overlay button{width:auto;min-width:190px}.clash-overlay .clash-daily{padding:0;background:none}}
+/* ONLINE: the room comes right after the mode, because nothing starts without it. */
+.clash-online{grid-column:1/-1;align-items:center}
+.clash-online p{flex-basis:100%;margin:0;font-size:15px;line-height:1.4}
+.clash-online form{display:flex;flex:2 1 220px;gap:8px}
+.clash-online input{flex:1 1 0;min-width:0;min-height:48px;padding:0 12px;border:1px solid #6d5a86;border-radius:10px;background:#0b0b0f;color:#f4f0e6;font:800 20px/1 ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;user-select:text;-webkit-user-select:text}
+.clash-online input:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
+.clash-online form button{flex:0 0 auto;padding:0 18px}
+.clash-code{display:flex;align-items:baseline;gap:12px}
+.clash-code b{font:400 44px/1 'Clash Anton',Impact,sans-serif;letter-spacing:.1em;color:#ffd23f;user-select:all;-webkit-user-select:all}
+.clash button:disabled{opacity:.5;cursor:default}
+.clash-wait{position:absolute;left:50%;top:34%;z-index:4;translate:-50% 0;margin:0;padding:10px 16px;border-radius:10px;background:#0b0b0fe6;font-weight:850;text-align:center}
+.clash-select-side[data-unknown] img{filter:brightness(0) drop-shadow(0 0 1px #ffffff66)}
+.clash-you{padding:2px 6px;border-radius:5px;background:#d9ff6b;color:#0b0b0f;font:850 12px/1.2 system-ui,sans-serif}
+
+.clash-online details{flex-basis:100%}
+.clash-online summary{display:flex;align-items:center;min-height:44px;font-weight:800;letter-spacing:.06em;cursor:pointer}
+.clash-online summary::before{content:'+';margin-right:10px;color:#ffd23f;font-size:18px}
+.clash-online details[open]>summary::before{content:'–'}
+.clash-friend{flex:1 1 130px;min-height:58px!important;border:2px solid #ffd23f!important;font-weight:900!important}
+@media (max-width:480px){.clash-menu-actions .clash-mute{flex:0 0 auto;font-size:11px!important;padding-inline:8px!important}.clash-friend{font-size:13px!important;padding-inline:6px!important}}
+@media (max-width:360px){.clash-menu-actions{flex-wrap:wrap}.clash-menu-actions .clash-go{flex:1 0 100%;min-height:50px}.clash-friend{min-height:46px!important}}

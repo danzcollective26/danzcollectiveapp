@@ -1,4 +1,6 @@
 import { useBackStep } from '../backStep'
+import { inRanking } from '../menuSurface'
+import { ScoreRank } from '../ranking/Ranking'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import content from '../../content/collective.json'
 import { parseCollective } from '../../content/collective'
@@ -152,6 +154,7 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
   useEffect(() => { const hide = () => { if (document.hidden) pause() }; document.addEventListener('visibilitychange', hide); window.addEventListener('blur', pause); return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', pause) } }, [pause])
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (inRanking(e)) return
       const g = game.current, angle = ARROWS[e.key.length === 1 ? e.key.toLowerCase() : e.key], button = e.target instanceof HTMLButtonElement
       if (e.key === 'Escape' || e.key.toLowerCase() === 'p') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { if (live.current.paused) resume(); else pause() } }
       else if (g.phase === 'shop' && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); take(Number(e.key) - 1) }
@@ -218,6 +221,7 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
       <p>{medal && <b>VINILO DE {medal.toUpperCase()} · </b>}{result.after.best > result.before.best ? '¡Récord nuevo!' : `Récord: ${number(result.after.best)}`}</p>
       <dl><div><dt>Tema</dt><dd>{hud.tema + 1}/{TEMAS.length}</dd></div><div><dt>Cortes</dt><dd>{g.stats.cuts}</dd></div><div><dt>Mejor combo</dt><dd>{g.best}</dd></div><div><dt>De un tajo</dt><dd>{g.stats.bestMulti || '–'}</dd></div></dl>
       {missing && <p className="gv-next">Te faltan {number(MEDALS[missing] - g.score)} para el vinilo de {missing}.</p>}
+      <ScoreRank board="vinyl-cut" score={g.score}/>
       <button autoFocus type="button" className="gv-main" onClick={restart}>OTRA NOCHE</button><button type="button" onClick={onBack}>SALIR AL MENÚ</button>
     </section></div>}
   </div>

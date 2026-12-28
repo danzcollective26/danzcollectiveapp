@@ -4,6 +4,8 @@ import { useBackStep } from './backStep'
 import { menuIndex } from './menuNavigation'
 import { keepTabInside, useOnlySurface } from './menuSurface'
 import { ReelLayout } from './SelectionReel'
+import { RankingButton } from './ranking/Ranking'
+import type { BoardId } from './ranking/boards'
 import './arcadeMenu.css'
 import './arcadeLobby.css'
 
@@ -14,7 +16,7 @@ export type LobbyMode = { id: string; name: string; note?: string; badge?: strin
  * "← Juegos" leaves, every mode is in sight and picked with one tap, the chosen
  * one explains itself, and one button plays. Settings live apart, in their own panel.
  */
-export default function ArcadeLobby({ title, art, artLayers, accent = '#d9fa69', modesLabel = 'Modo', modes = [], mode = '', modeName, image, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', backText = 'Juegos', action, initialSheet = null, artTitle = false }: {
+export default function ArcadeLobby({ title, art, artLayers, accent = '#d9fa69', modesLabel = 'Modo', modes = [], mode = '', modeName, image, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', backText = 'Juegos', action, initialSheet = null, artTitle = false, ranking, onFriend }: {
   title: string; art: string; accent?: string
   /** Moving pieces of the cover, drawn over `art`. */
   artLayers?: ReactNode
@@ -28,6 +30,10 @@ export default function ArcadeLobby({ title, art, artLayers, accent = '#d9fa69',
   initialSheet?: null | 'setup' | 'help'
   /** The cover art already shows the game's logo: keep the title for screen readers only. */
   artTitle?: boolean
+  /** Shared tables of this game; `start` is the one that opens first. */
+  ranking?: { boards: readonly BoardId[]; start?: BoardId }
+  /** Online games: the way to play with a friend, always in sight instead of being one more mode. */
+  onFriend?: () => void
 }) {
   const [sheet, setSheet] = useState<null | 'setup' | 'help'>(initialSheet)
   const menu = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null), panel = useRef<HTMLDivElement>(null), drag = useRef<number | null>(null)
@@ -86,6 +92,8 @@ export default function ArcadeLobby({ title, art, artLayers, accent = '#d9fa69',
         {settings && summary && !peeked && shown.note && <p className="lobby-summary">{summary}</p>}
       </div>
       {play}
+      {onFriend && <button type="button" className="lobby-friend" onClick={onFriend}>JUGAR CON UN AMIGO</button>}
+      {ranking && <RankingButton boards={ranking.boards} start={ranking.start}/>}
       {action.hint && <small className="lobby-hint" id={hint}>{action.hint}</small>}
     </div>
     <div className="lobby-veil" aria-hidden="true" onClick={close} />

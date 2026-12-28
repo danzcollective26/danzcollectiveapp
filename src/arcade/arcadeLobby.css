@@ -192,3 +192,13 @@ body:has(.arcade-lobby) .yeppo-chat-launcher{display:none}
   .arcade-lobby .lobby-pick .lobby-summary,.arcade-lobby .lobby-pick .lobby-mode-text small{display:none}
   .arcade-console-menu .lobby-settings-open{min-height:44px}
 }
+
+/* Online games: one step from the menu to inviting someone. */
+.arcade-console-menu .lobby-friend{width:100%;min-height:52px;border:2px solid var(--menu-accent);border-radius:6px;background:#0b1f27e6;color:#f7f4dc;font:900 17px/1 Impact,'Arial Narrow',system-ui,sans-serif;letter-spacing:.05em;cursor:pointer;touch-action:manipulation}
+.arcade-console-menu .lobby-friend:focus-visible{outline:3px solid var(--menu-accent);outline-offset:3px}
+@media (max-height:460px){.arcade-console-menu .lobby-friend{min-height:44px}}
+/* In the account page: the way back to the room someone invited you to. */
+.invite-waiting{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 16px;padding:12px 14px;border:2px solid #d9ff6b;border-radius:10px;background:#15201a;color:#f7f4dc}
+.invite-waiting p{flex:1 1 90px;margin:0;font-size:16px}
+.invite-waiting button{min-height:46px;padding:0 16px;border:1px solid #d9ff6b;border-radius:8px;background:#d9ff6b;color:#101011;font:900 14px/1 system-ui,sans-serif}
+.invite-waiting button:last-child{background:none;color:#f7f4dc;border-color:#ffffff40}

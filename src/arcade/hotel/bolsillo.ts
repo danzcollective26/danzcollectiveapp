@@ -1,6 +1,7 @@
 /** El bolsillo: fichas, inventario, desafíos y habitación. Sin cuenta se guarda en el dispositivo; con ella, además en la cuenta (cuenta.ts). */
 import { CATALOG, firstCasa, FLOORS, MAX_ITEMS, objIndex, packCasa, PAPERS, parseCasa, SIZE_PRICE, SIZES, type Casa, type Placed } from "./casa.ts"
 import { GRACIAS } from "./gracias.ts"
+import { NOTAS_207, RASTROS } from "./llave.ts"
 import { KINDS, type Kind } from "./partida.ts"
 import { PUBLIC_ROOMS, type RoomId, type Way } from "./salas.ts"
 import { RIDES } from "./toboganes.ts"
@@ -8,12 +9,16 @@ import { JOBS, type Job } from "./trabajos.ts"
 
 export type Event =
   | { e: "game"; kind: Kind; won: boolean; bots: boolean }
-  | { e: "room"; id: RoomId } | { e: "way"; way: Way } | { e: "ride"; r: number } | { e: "job"; pay: number; job?: Job } | { e: "strike" }
+  | { e: "room"; id: RoomId } | { e: "way"; way: Way } | { e: "ride"; r: number } | { e: "job"; pay: number; job?: Job; /** Encargos cumplidos. */ n?: number } | { e: "strike" }
   | { e: "film" } | { e: "maze" } | { e: "drink" } | { e: "visit" } | { e: "guest" } | { e: "place" } | { e: "serve" } | { e: "bag" } | { e: "clean" }
   /** Un tipo de objeto que se prueba por primera vez, Bau en su escondite de hoy y un diez en una prueba. */
   | { e: "find"; id: string } | { e: "bau"; id: RoomId } | { e: "pleno"; id: string }
+  /** Una nota de la llave de la 207, en su orden. */
+  | { e: "pista"; n: number }
 export type Challenge = { id: string; name: string; goal: number; coins: number; prize?: string; /** Un texto cuenta cosas distintas; un número suma. */ hit: (e: Event) => string | number }
 const n = (ok: boolean) => (ok ? 1 : 0)
+/** Un turno cuenta para los desafíos si se ha trabajado de verdad. */
+const turno = (e: Event) => e.e === "job" && e.pay >= 6
 
 /** Los de siempre. Los seis primeros dan un objeto que no está en la tienda. */
 export const FOREVER: Challenge[] = [
@@ -22,7 +27,7 @@ export const FOREVER: Challenge[] = [
   { id: "pato", name: "Gana a El Pato", goal: 1, coins: 30, prize: "patito", hit: (e) => n(e.e === "game" && e.kind === "pato" && e.won) },
   { id: "coronas", name: "Gana 10 partidas", goal: 10, coins: 60, prize: "corona", hit: (e) => n(e.e === "game" && e.won) },
   { id: "juntos", name: "Juega 10 partidas con gente", goal: 10, coins: 80, prize: "trofeos", hit: (e) => n(e.e === "game" && !e.bots) },
-  { id: "turnos", name: "Completa 10 turnos de trabajo", goal: 10, coins: 60, prize: "canon", hit: (e) => n(e.e === "job" && e.pay > 0) },
+  { id: "turnos", name: "Completa 10 turnos de trabajo", goal: 10, coins: 60, prize: "canon", hit: (e) => n(turno(e)) },
   { id: "todos", name: "Juega a los nueve juegos", goal: KINDS.length, coins: 60, hit: (e) => (e.e === "game" ? e.kind : 0) },
   { id: "vias", name: "Baja por barra, tubo y trampilla", goal: 3, coins: 25, hit: (e) => (e.e === "way" && ["barra", "tubo", "trampilla"].includes(e.way) ? e.way : 0) },
   { id: "laberinto", name: "Llega al centro del laberinto", goal: 1, coins: 25, hit: (e) => n(e.e === "maze") },
@@ -34,9 +39,11 @@ export const FOREVER: Challenge[] = [
   { id: "bau", name: "Encuentra a Bau en todas las salas", goal: PUBLIC_ROOMS.length, coins: 60, prize: "bau", hit: (e) => (e.e === "bau" ? e.id : 0) },
   { id: "curioso", name: "Prueba 40 objetos distintos", goal: 40, coins: 40, prize: "xilofono", hit: (e) => (e.e === "find" ? e.id : 0) },
   { id: "curiosisimo", name: "Prueba 110 objetos distintos", goal: 110, coins: 100, prize: "dino", hit: (e) => (e.e === "find" ? e.id : 0) },
-  { id: "barrio", name: "Haz un turno en los cuatro sitios del barrio", goal: 4, coins: 60, hit: (e) => (e.e === "job" && e.pay > 0 && e.job && JOBS[e.job].mano ? e.job : 0) },
+  { id: "barrio", name: "Haz un turno en los cuatro sitios del barrio", goal: 4, coins: 60, hit: (e) => (e.e === "job" && turno(e) && e.job && JOBS[e.job].mano ? e.job : 0) },
   { id: "bolos", name: "Haz 10 plenos en la bolera", goal: 10, coins: 50, hit: (e) => n(e.e === "strike") },
   { id: "plenos", name: "Saca un 10 en cuatro pruebas distintas", goal: 4, coins: 50, prize: "copa", hit: (e) => (e.e === "pleno" ? e.id : 0) },
+  { id: "llave", name: "Encuentra la llave de la 207. Empieza por el casillero de recepción", goal: NOTAS_207.length, coins: 80, prize: "casillero", hit: (e) => (e.e === "pista" ? `p${e.n}` : 0) },
+  { id: "luismi", name: "¿Dónde está Luismi? Prueba 6 cosas que sepan de él", goal: 6, coins: 60, hit: (e) => (e.e === "find" && RASTROS.includes(e.id) ? e.id : 0) },
 ]
 /** Cada día salen tres, los mismos para todo el mundo. */
 export const DAILY: Challenge[] = [
@@ -44,7 +51,7 @@ export const DAILY: Challenge[] = [
   { id: "d-gana", name: "Gana una partida", goal: 1, coins: 25, hit: (e) => n(e.e === "game" && e.won) },
   { id: "d-salas", name: "Pasa por 5 salas", goal: 5, coins: 15, hit: (e) => (e.e === "room" ? e.id : 0) },
   { id: "d-atracciones", name: "Súbete a 3 atracciones distintas", goal: 3, coins: 20, hit: (e) => (e.e === "ride" ? `r${e.r}` : 0) },
-  { id: "d-turno", name: "Haz un turno de trabajo", goal: 1, coins: 20, hit: (e) => n(e.e === "job" && e.pay > 0) },
+  { id: "d-turno", name: "Haz un turno de trabajo", goal: 1, coins: 20, hit: (e) => n(turno(e)) },
   { id: "d-barra", name: "Baja por una barra de bomberos", goal: 1, coins: 12, hit: (e) => n(e.e === "way" && e.way === "barra") },
   { id: "d-corto", name: "Ve un corto entero en el cine", goal: 1, coins: 18, hit: (e) => n(e.e === "film") },
   { id: "d-limpia", name: "Recoge 8 cosas tiradas", goal: 8, coins: 18, hit: (e) => n(e.e === "clean") },
@@ -52,7 +59,7 @@ export const DAILY: Challenge[] = [
   { id: "d-vasos", name: "Sirve 6 vasos en la cafetería", goal: 6, coins: 18, hit: (e) => n(e.e === "serve") },
   { id: "d-bau", name: "Encuentra a Bau en 3 salas", goal: 3, coins: 22, hit: (e) => (e.e === "bau" ? e.id : 0) },
   { id: "d-curioso", name: "Prueba 6 objetos distintos", goal: 6, coins: 15, hit: (e) => (e.e === "find" ? e.id : 0) },
-  { id: "d-barrio", name: "Haz un turno en el barrio", goal: 1, coins: 25, hit: (e) => n(e.e === "job" && e.pay > 0 && Boolean(e.job && JOBS[e.job].mano)) },
+  { id: "d-barrio", name: "Haz un turno en el barrio", goal: 1, coins: 25, hit: (e) => n(e.e === "job" && turno(e) && Boolean(e.job && JOBS[e.job].mano)) },
   { id: "d-bolos", name: "Haz 2 plenos en la bolera", goal: 2, coins: 20, hit: (e) => n(e.e === "strike") },
   { id: "d-pleno", name: "Saca un 10 en una prueba", goal: 1, coins: 18, hit: (e) => n(e.e === "pleno") },
 ]
@@ -62,19 +69,22 @@ export const todays = (day: string): Challenge[] => DAILY.map((c) => ({ c, h: mi
 /** Una cosa a mitad de precio cada día, solo en la tienda. */
 export const dealOf = (day: string) => { const list = CATALOG.map((o, i) => ({ o, i })).filter(({ o }) => o.price >= 30); return list[mix(`${day}oferta`) % list.length]!.i }
 
-export type Bolsillo = { v: 1; coins: number; inv: Record<string, number>; casa: Casa; floors: number[]; papers: number[]; day: string; bots: number; daily: Record<string, string[] | number>; ever: Record<string, string[] | number>; done: string[]; /** Tipos de objeto ya probados. */ vistos: string[]; /** Regalos de una sola vez ya entregados. */ caja: number; /** Muebles puestos que esta versión no conoce: se guardan tal cual para no perderlos. */ raros?: number[][] }
+export type Bolsillo = { v: 1; coins: number; inv: Record<string, number>; casa: Casa; floors: number[]; papers: number[]; day: string; bots: number; /** Turnos cobrados hoy. */ turnos: number; /** Lo más que has hecho en un turno de cada trabajo. */ marcas: Record<string, number>; /** El objeto para el que ahorras. */ meta: string | null; daily: Record<string, string[] | number>; ever: Record<string, string[] | number>; done: string[]; /** Tipos de objeto ya probados. */ vistos: string[]; /** Regalos de una sola vez ya entregados. */ caja: number; /** Muebles puestos que esta versión no conoce: se guardan tal cual para no perderlos. */ raros?: number[][] }
 /** Lo que da probar un objeto nuevo. */
 export const CURIOSO = 2
 export const START = 150, GIFT = 40
 /** Partidas con bots que pagan al día: probar siempre se puede, vivir de ello no. */
 export const BOT_PAID = 6
+/** Turnos que se cobran enteros cada día; los demás, a la mitad. */
+export const TURNOS = 5
 const FREE_FLOORS = FLOORS.flatMap((f, i) => (f[2] === 0 ? [i] : [])), FREE_PAPERS = PAPERS.flatMap((p, i) => (p[2] === 0 ? [i] : []))
-export const newBolsillo = (day = dayOf()): Bolsillo => ({ v: 1, coins: START, inv: { planta: 1, "cartel-rojo": 1 }, casa: firstCasa(), floors: FREE_FLOORS, papers: FREE_PAPERS, day, bots: 0, daily: {}, ever: {}, done: [], vistos: [], caja: CAJA })
+export const newBolsillo = (day = dayOf()): Bolsillo => ({ v: 1, coins: START, inv: { planta: 1, "cartel-rojo": 1 }, casa: firstCasa(), floors: FREE_FLOORS, papers: FREE_PAPERS, day, bots: 0, turnos: 0, marcas: {}, meta: null, daily: {}, ever: {}, done: [], vistos: [], caja: CAJA })
 export const countOf = (v: string[] | number | undefined) => (Array.isArray(v) ? v.length : v ?? 0)
 
 /** Día nuevo: regalo de bienvenida y desafíos a cero. */
 export function newDay(b: Bolsillo, day = dayOf()): { b: Bolsillo; gift: number } {
-  return b.day === day ? { b, gift: 0 } : { b: { ...b, day, bots: 0, daily: {}, coins: b.coins + GIFT }, gift: GIFT }
+  // atrasar el reloj del móvil no trae otro regalo
+  return day <= b.day ? { b, gift: 0 } : { b: { ...b, day, bots: 0, turnos: 0, daily: {}, coins: b.coins + GIFT }, gift: GIFT }
 }
 /** Lo que recibe quien ya tenía habitación cuando llegaron los objetos que hacen cosas. Una vez. */
 export const CAJA = 1
@@ -82,18 +92,20 @@ const REGALO = ["gata", "guitarra", "lava", "caja-sorpresa", "corazon", "interru
 export function openCaja(b: Bolsillo): { b: Bolsillo; news: string | null } {
   return b.caja >= CAJA ? { b, news: null } : { b: { ...b, caja: CAJA, inv: REGALO.reduce((inv, id) => add(inv, id, 1), b.inv) }, news: `Regalo del hotel: ${REGALO.length} objetos nuevos en tu armario` }
 }
-export function payFor(e: Event, bots: number): number {
-  if (e.e === "job") return e.pay
+/** Lo que se cobra. Jugar con gente es lo que mejor paga del hotel. */
+export function payFor(e: Event, bots: number, turnos = 0): number {
+  if (e.e === "job") return turnos >= TURNOS ? Math.ceil(e.pay / 2) : e.pay
   if (e.e !== "game") return 0
   if (e.bots) return bots >= BOT_PAID ? 0 : e.won ? 8 : 4
-  return e.won ? 25 : 12
+  return e.won ? 45 : 30
 }
 /** Aplica lo que ha pasado y devuelve lo que hay que celebrar. */
 export function happen(b: Bolsillo, e: Event): { b: Bolsillo; news: string[] } {
   // lo ya probado no vuelve a pagar, pero cuenta para el desafío del día
-  const news: string[] = [], pay = payFor(e, b.bots), nuevo = e.e === "find" && !b.vistos.includes(e.id)
-  let next: Bolsillo = { ...b, coins: b.coins + pay + (nuevo ? CURIOSO : 0), vistos: nuevo ? [...b.vistos, e.id] : b.vistos, bots: b.bots + (e.e === "game" && e.bots ? 1 : 0) }
-  if (pay) news.push(`+${pay} fichas`)
+  const news: string[] = [], pay = payFor(e, b.bots, b.turnos), nuevo = e.e === "find" && !b.vistos.includes(e.id)
+  let next: Bolsillo = { ...b, coins: b.coins + pay + (nuevo ? CURIOSO : 0), vistos: nuevo ? [...b.vistos, e.id] : b.vistos, bots: b.bots + (e.e === "game" && e.bots ? 1 : 0), turnos: b.turnos + (e.e === "job" && pay ? 1 : 0) }
+  if (pay) news.push(e.e === "job" && b.turnos >= TURNOS ? `+${pay} fichas: a partir del sexto turno del día se cobra la mitad` : `+${pay} fichas`)
+  if (e.e === "job" && e.job && e.n && e.n > (b.marcas[e.job] ?? 0)) { if (b.marcas[e.job]) news.push(`Tu mejor turno: ${e.n}`); next.marcas = { ...b.marcas, [e.job]: e.n } }
   const run = (list: Challenge[], where: "daily" | "ever") => {
     for (const c of list) {
       const id = where === "daily" ? `${next.day}:${c.id}` : c.id, hit = c.hit(e)
@@ -112,10 +124,12 @@ export function happen(b: Bolsillo, e: Event): { b: Bolsillo; news: string[] } {
 const add = (inv: Record<string, number>, id: string, k: number) => { const out = { ...inv, [id]: Math.max(0, (inv[id] ?? 0) + k) }; if (!out[id]) delete out[id]; return out }
 
 // ---------- comprar y colocar ----------
+/** Apunta un objeto para ahorrar, o lo quita si ya lo era. */
+export const quiero = (b: Bolsillo, id: string): Bolsillo => ({ ...b, meta: b.meta === id ? null : id })
 export const priceOf = (b: Bolsillo, i: number, deal: boolean) => (deal && dealOf(b.day) === i ? Math.ceil(CATALOG[i]!.price / 2) : CATALOG[i]!.price)
 export function buy(b: Bolsillo, i: number, deal = false): Bolsillo | null {
   const o = CATALOG[i], price = o && priceOf(b, i, deal)
-  return !o || o.won || price! > b.coins ? null : { ...b, coins: b.coins - price!, inv: add(b.inv, o.id, 1) }
+  return !o || o.won || price! > b.coins ? null : { ...b, coins: b.coins - price!, inv: add(b.inv, o.id, 1), meta: b.meta === o.id ? null : b.meta }
 }
 export function buyStyle(b: Bolsillo, what: "floors" | "papers", i: number): Bolsillo | null {
   const price = (what === "floors" ? FLOORS : PAPERS)[i]?.[2]
@@ -152,7 +166,7 @@ export function parseBolsillo(v: unknown): Bolsillo | null {
   for (const [o] of fuera) { const id = CATALOG[o!]?.id; if (id) inv[id] = (inv[id] ?? 0) + 1 }
   const tally = (t: unknown) => Object.fromEntries(Object.entries((t ?? {}) as object).filter(([, c]) => whole(c, 1e6) || (Array.isArray(c) && c.length < 300 && c.every((s) => typeof s === "string")))) as Bolsillo["daily"]
   const list = (t: unknown, len: number, free: number[]) => [...new Set([...free, ...(Array.isArray(t) ? t.filter((i): i is number => whole(i, len - 1)) : [])])]
-  return { v: 1, coins: q.coins, inv, casa, floors: list(q.floors, FLOORS.length, FREE_FLOORS), papers: list(q.papers, PAPERS.length, FREE_PAPERS), day: q.day, bots: whole(q.bots, 1e6) ? q.bots : 0, daily: tally(q.daily), ever: tally(q.ever), done: Array.isArray(q.done) ? q.done.filter((s): s is string => FOREVER.some((c) => c.id === s)) : [], vistos: Array.isArray(q.vistos) ? [...new Set(q.vistos.filter((s): s is string => typeof s === "string" && s in GRACIAS))] : [], caja: whole(q.caja, 99) ? q.caja : 0, ...(raros.length ? { raros } : {}) }
+  return { v: 1, coins: q.coins, inv, casa, floors: list(q.floors, FLOORS.length, FREE_FLOORS), papers: list(q.papers, PAPERS.length, FREE_PAPERS), day: q.day, bots: whole(q.bots, 1e6) ? q.bots : 0, turnos: whole(q.turnos, 1e6) ? q.turnos : 0, marcas: Object.fromEntries(Object.entries((q.marcas ?? {}) as object).filter(([k, c]) => k in JOBS && whole(c, 999))), meta: typeof q.meta === "string" && CATALOG.some((o) => o.id === q.meta && !o.won) ? q.meta : null, daily: tally(q.daily), ever: tally(q.ever), done: Array.isArray(q.done) ? q.done.filter((s): s is string => FOREVER.some((c) => c.id === s)) : [], vistos: Array.isArray(q.vistos) ? [...new Set(q.vistos.filter((s): s is string => typeof s === "string" && s in GRACIAS))] : [], caja: whole(q.caja, 99) ? q.caja : 0, ...(raros.length ? { raros } : {}) }
 }
 export function loadBolsillo(box: Box): Bolsillo { try { return parseBolsillo(JSON.parse(box.getItem(SIN_CUENTA) ?? "null")) ?? newBolsillo() } catch { return newBolsillo() } }
 /** Tal como se guarda. */
