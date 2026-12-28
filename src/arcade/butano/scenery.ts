@@ -134,7 +134,7 @@ function patio(c: Ctx) {
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 function azotea(c: Ctx, level: Level) {
   // Dawn in five inks, ordered dither between them. No orange: the cylinders need that colour to themselves.
-  const inks = ['#000000', '#1c0838', '#441058', '#741c70', '#a42c78', '#d04c84']
+  const inks = ['#000000', '#12062a', '#260a40', '#3c1050', '#54165c', '#681c60']
   for (let y = 84; y < PH; y++) { const v = Math.min(1, (y - 84) / 128) * (inks.length - 1.01), n = Math.floor(v); for (let x = 0; x < PW; x++) rect(c, x, y, 1, 1, inks[(v - n) * 16 > BAYER[(y % 4) * 4 + (x % 4)] ? n + 1 : n]) }
   const r = rng(77)
   for (let i = 0; i < 46; i++) rect(c, Math.floor(r() * PW), Math.floor(r() * 120), 1, 1, i % 5 ? '#7868a8' : C.w)
@@ -193,8 +193,10 @@ function nube(c: Ctx, level: Level) {
 /** Whoever waits upstairs is also painted on the wall, two storeys of face. */
 function mural(c: Ctx, level: Level) {
   if (!level.friend || level.look === 'nube') return
-  const g = CREW[level.friend.id].slice(0, 19), k = 8, x0 = Math.round((PW - 20 * k) / 2), y0 = 78
-  c.globalAlpha = level.look === 'azotea' ? 0.34 : 0.27; g.forEach((r, j) => [...r].forEach((v, i) => { if (v !== '.') rect(c, x0 + i * k, y0 + j * k, k, k, C[v]) })); c.globalAlpha = 1
+  // One ink and every other row: a face on the wall, never something in the way.
+  const g = CREW[level.friend.id].slice(0, 19), k = 8, x0 = Math.round((PW - 20 * k) / 2), y0 = 78, look = paintOf(level)
+  const light = (v: string) => { const h = C[v] ?? '#000000', n = (i: number) => parseInt(h.length === 4 ? h[i].repeat(2) : h.slice(i * 2 - 1, i * 2 + 1), 16); return (n(1) * 0.3 + n(2) * 0.6 + n(3) * 0.1) / 255 }
+  g.forEach((r, j) => [...r].forEach((v, i) => { if (v === '.') return; c.globalAlpha = 0.1 + 0.42 * light(v); for (let q = 0; q < k; q += 2) rect(c, x0 + i * k, y0 + j * k + q, k, 1, look.body) })); c.globalAlpha = 1
 }
 
 export function paint(c: Ctx, level: Level) {
