@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createRace, locate, slopeAt, startRace, pauseRace, stepRace, cpuInput, TRACKS, REVERSE_TRACKS, courseOf, hazardState, pitPoint, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
+import { lapsOf, createRace, locate, slopeAt, startRace, pauseRace, stepRace, cpuInput, TRACKS, REVERSE_TRACKS, courseOf, hazardState, pitPoint, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
 
 const GAS:KartInput={...NO_INPUT,throttle:1}
 function advance(s:Race,time:number,frame:number,input:KartInput=GAS){let remaining=time;while(remaining>0){const dt=Math.min(remaining,frame);s=stepRace(s,[input,input],dt);remaining-=dt}return s}
@@ -30,10 +30,10 @@ test('Kart physics is independent of 16, 33 and 50 ms render cadence',()=>{
   const states=[16,33,50].map(dt=>advance(startRace(createRace('time')),9000,dt))
   for(const state of states){assert.ok(Math.abs(state.elapsed-6000)<.001);assert.ok(Math.abs(state.cars[0].x-states[0].cars[0].x)<.001);assert.ok(Math.abs(state.cars[0].y-states[0].cars[0].y)<.001)}
 })
-for(const reverse of [false,true])for(const id of Object.keys(TRACKS) as TrackId[])test(`A complete three-lap race is possible on ${id}${reverse?' in reverse':''}`,()=>{
+for(const reverse of [false,true])for(const id of Object.keys(TRACKS) as TrackId[])test(`A complete race is possible on ${id}${reverse?' in reverse':''}`,()=>{
   let s=startRace(createRace('race',id,[],reverse)),frames=0
-  while(s.phase!=='finished'&&frames++<11000)s=stepRace(s,s.phase==='countdown'?[NO_INPUT]:s.cars.map(c=>cpuInput(s,c)),1000/60)
-  assert.equal(s.phase,'finished');assert.equal(s.cars[0].laps,RACE_LAPS);assert.ok(s.elapsed<90000)
+  while(s.phase!=='finished'&&frames++<18000)s=stepRace(s,s.phase==='countdown'?[NO_INPUT]:s.cars.map(c=>cpuInput(s,c)),1000/60)
+  assert.equal(s.phase,'finished');assert.equal(s.cars[0].laps,lapsOf(s));assert.ok(s.elapsed<150000)
   assert.ok(s.cars.slice(1).every(c=>c.laps>=1))
   // On the road or on its ATAJO (LA ZURDA takes it with a turbo).
   for(const car of s.cars.filter(c=>c.pit===null)){const at=locate(courseOf(s),car,car.progress);assert.ok(at.distance<=at.edge+.001)}

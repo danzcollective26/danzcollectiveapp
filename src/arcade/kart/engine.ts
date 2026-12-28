@@ -66,6 +66,7 @@ export type Race = {
 }
 export const KART_WIDTH = 1000, KART_HEIGHT = 720, ROAD_WIDTH = 116, KART_RADIUS = 18
 export const LAUNCH_WINDOW = 500, EARLY_REV = 1500
+/** Time trials keep three laps so records, ghosts and medals stay comparable. */
 export const RACE_LAPS = 3, RACE_LIMIT = 180000, KART_RECORD_KEY = 'danzporter-best-v4'
 export const PIT_ENTRY=.015,PIT_EXIT=.15,PIT_OFFSET=ROAD_WIDTH/2+32,SERVICE_MS=3500,TOW_MS=3000
 /** Drift charge tiers, as in the genre: blue (short), orange (medium) and purple (long) release boosts. */
@@ -486,19 +487,22 @@ function hit(car:Car,closingSpeed:number):Car{
   const stats=kartStats(car.build,car.tune),severity=Math.min(.22,(closingSpeed-40)*.0009)
   return {...spill(car),health:Math.max(0,car.health-severity/stats.durability),tires:Math.max(.05,car.tires-severity*.5/stats.tireDurability),damageCooldown:.65,impacts:car.impacts+1,charge:0}
 }
-function serviceCar(car:Car,track:Track,dt:number,elapsed:number):Car{
+function serviceCar(car:Car,track:Track,dt:number,elapsed:number,laps:number):Car{
   if(car.service>0){
     const ms=Math.min(car.service,dt*1000),fraction=ms/car.service,service=Math.max(0,car.service-ms)
     return {...car,speed:0,service,health:car.health+(1-car.health)*fraction,tires:car.tires+(1-car.tires)*fraction}
   }
   const length=track.length*(PIT_EXIT-PIT_ENTRY),next=Math.min(1,(car.pit??0)+72*dt/length)
   const arriving=(car.pit??0)<.5&&next>=.5,t=arriving?.5:next,p=pitPoint(track,t)
-  const updated=updateCheckpoint({...car,...p,speed:arriving?0:72,drifting:false,charge:0,boosting:0,pit:next>=1?null:t,service:arriving?SERVICE_MS:0,pitRequested:false},PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*t,elapsed)
+  const updated=updateCheckpoint({...car,...p,speed:arriving?0:72,drifting:false,charge:0,boosting:0,pit:next>=1?null:t,service:arriving?SERVICE_MS:0,pitRequested:false},PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*t,elapsed,laps)
   return next>=1?{...updated,damageCooldown:.8}:updated
 }
 
 /** Ordered quarters prevent reverse laps and shortcuts from counting. */
-export function updateCheckpoint(car: Car, progress: number, elapsed: number): Car {
+/** v13: short circuits run more laps in a race so each one lasts about the same (expert review, circuits). */
+export const TRACK_LAPS: Record<TrackId, number> = { dock: 4, backstage: 3, speedway: 5, vinilo: 3, terraza: 4, ocho: 3, cuesta: 3 }
+export const lapsOf = (s: { mode: string; track: TrackId }) => s.mode === 'time' ? RACE_LAPS : TRACK_LAPS[s.track]
+export function updateCheckpoint(car: Car, progress: number, elapsed: number, laps: number = RACE_LAPS): Car {
   const delta = ((progress-car.progress+1.5)%1)-.5
   if (Math.abs(delta) > .08) return { ...car, progress }
   let next = { ...car, progress, distance: car.distance+delta }
@@ -506,7 +510,7 @@ export function updateCheckpoint(car: Car, progress: number, elapsed: number): C
   if (delta > 0 && gap <= delta + .000001) {
     if (car.checkpoint === 4) {
       const lap = elapsed-car.lapAt
-      next = { ...next, laps: car.laps+1, checkpoint: 1, lapAt: elapsed, bestLap: car.bestLap === null ? lap : Math.min(car.bestLap,lap), finishedAt: car.laps+1 === RACE_LAPS ? elapsed : null }
+      next = { ...next, laps: car.laps+1, checkpoint: 1, lapAt: elapsed, bestLap: car.bestLap === null ? lap : Math.min(car.bestLap,lap), finishedAt: car.laps+1 === laps ? elapsed : null }
     } else next.checkpoint++
   }
   return next
@@ -528,10 +532,10 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       return {...car,...p,tow:0,pit:.5,service:SERVICE_MS,speed:0,stops:car.stops+1,checkpoint:1,progress:PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*.5,distance:car.laps+PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*.5}
     }
     if(car.health<=0&&car.pit===null)return {...car,tow:car.progress>.25?TOW_MS+SERVICE_MS:TOW_MS,speed:0,boosting:0,drifting:false,charge:0,pitRequested:false}
-    if(car.pit!==null)return serviceCar(car,track,dt,elapsed)
+    if(car.pit!==null)return serviceCar(car,track,dt,elapsed,lapsOf(s))
     if(car.pitRequested&&car.progress>=PIT_ENTRY&&car.progress<=PIT_ENTRY+.025){
       const t=(car.progress-PIT_ENTRY)/(PIT_EXIT-PIT_ENTRY)
-      return serviceCar({...car,pit:t,stops:car.stops+1,pitRequested:false},track,dt,elapsed)
+      return serviceCar({...car,pit:t,stops:car.stops+1,pitRequested:false},track,dt,elapsed,lapsOf(s))
     }
     // OBJETOS: a fresh press uses what you carry.
     if(car.shield)car={...car,shield:Math.max(0,car.shield-dt)}
@@ -590,9 +594,9 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       // Brushing the barrier mid-drift pauses the charge instead of throwing it away; a real hit still ends it.
       const brushed=drifting&&outward<48
       charge=brushed?car.charge:0
-      return updateCheckpoint({...car,x,y,z:projection.z,angle:correctedAngle,steering,speed:nextSpeed,drifting:brushed,driftDir:brushed?driftDir:undefined,charge,boosting,draft:0,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},locate(track,{x,y},car.progress).progress,elapsed)
+      return updateCheckpoint({...car,x,y,z:projection.z,angle:correctedAngle,steering,speed:nextSpeed,drifting:brushed,driftDir:brushed?driftDir:undefined,charge,boosting,draft:0,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},locate(track,{x,y},car.progress).progress,elapsed,lapsOf(s))
     }
-    return updateCheckpoint({...car,x,y,z:projection.z,angle,steering,speed:nextSpeed,drifting,driftDir,charge,boosting,draft,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},projection.progress,elapsed)
+    return updateCheckpoint({...car,x,y,z:projection.z,angle,steering,speed:nextSpeed,drifting,driftDir,charge,boosting,draft,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},projection.progress,elapsed,lapsOf(s))
   })
   // Separate vehicles physically; only closing impacts cause damage, never resting contact.
   for(let a=0;a<cars.length;a++)for(let b=a+1;b<cars.length;b++){

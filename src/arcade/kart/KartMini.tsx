@@ -18,7 +18,7 @@ import { hapticFor, pulse } from './haptics'
 import { NO_STATS, trackStats, type RaceStats } from './stats'
 import { wantsDaily } from '../dailyBoard'
 import { dailyChallenge, isDaily, saveDailyBest } from './daily'
-import { createRace, startRace, pauseRace, stepRace, raceOrder, withCrew, TRACKS, RACE_LAPS, formatRaceTime, readKartBest, recordKey, saveKartBest, NO_INPUT, DISC_MAX, DRIFT_TIERS, driftTier, type Race, type KartMode, type TrackId, type KartInput } from './engine'
+import { createRace, startRace, pauseRace, stepRace, raceOrder, withCrew, TRACKS, lapsOf, formatRaceTime, readKartBest, recordKey, saveKartBest, NO_INPUT, DISC_MAX, DRIFT_TIERS, driftTier, type Race, type KartMode, type TrackId, type KartInput } from './engine'
 import '../versusControls.css'
 import { recordResult } from './unlocks'
 import { createGhostRecorder, crewGhost, readGhost, saveGhost } from './ghost'
@@ -166,14 +166,14 @@ export default function KartMini({onBack}:{onBack:()=>void}){
   },[])
   const hold=(id:0|1,key:Pedal,value:boolean)=>{inputs.current[id]={...inputs.current[id],[key]:key==='throttle'?(value?1:0):value}}
   const order=raceOrder(hud),position=order.findIndex(c=>c.id===0)+1,p1=hud.cars[0]
-  const controller=(id:0|1)=><KartController car={hud.cars[id]} active={moving} automatic={preferences.autoThrottle} firstPerson={relative} onVector={v=>{inputs.current[id]={...inputs.current[id],vector:v}}} onHold={(key,held)=>hold(id,key,held)} onPit={()=>{inputs.current[id].pit=true}} onItem={()=>{inputs.current[id].item=true}} onHorn={()=>honk(id)}/>
-  const lastLapBanner=p1.laps===RACE_LAPS-1&&p1.finishedAt===null&&hud.elapsed-p1.lapAt<1800
+  const controller=(id:0|1)=><KartController car={hud.cars[id]} laps={lapsOf(hud)} active={moving} automatic={preferences.autoThrottle} firstPerson={relative} onVector={v=>{inputs.current[id]={...inputs.current[id],vector:v}}} onHold={(key,held)=>hold(id,key,held)} onPit={()=>{inputs.current[id].pit=true}} onItem={()=>{inputs.current[id].item=true}} onHorn={()=>honk(id)}/>
+  const lastLapBanner=p1.laps===lapsOf(hud)-1&&p1.finishedAt===null&&hud.elapsed-p1.lapAt<1800
   const tutorialText=tutorial&&hud.phase==='playing'&&!duel?tutorialHint(hud.elapsed,{items:Boolean(hud.items),relative,auto:preferences.autoThrottle}):null
   useEffect(()=>{if(tutorial&&(hud.phase==='finished'||(hud.phase==='playing'&&hud.elapsed>=TUTORIAL_MS))){setTutorial(false);try{localStorage.setItem(TUTORIAL_KEY,'1')}catch{/* shown again next time */}}},[tutorial,hud.phase,hud.elapsed])
   const serviceText=p1.tow>0?`GRÚA EN ${Math.ceil(p1.tow/1000)} S`:p1.service>0?`REPARANDO · ${Math.ceil(p1.service/1000)} S`:p1.pit!==null?'ASISTENCIA EN BOXES':p1.pitRequested?'BOXES EN LA PRÓXIMA ENTRADA':''
   return <section ref={panel} tabIndex={-1} className={`kart-game${duel?' kart-duel':' kart-solo'}${cockpit?' kart-first-person':''}${immersive?' kart-immersive':''}`} aria-label="DANZPORTER" data-camera={camera} data-phase={hud.phase} data-mode={hud.mode} data-track={hud.track} data-elapsed={Math.floor(hud.elapsed)} data-p1={`${p1.x.toFixed(1)},${p1.y.toFixed(1)}`} data-laps={p1.laps} data-drifting={p1.drifting} data-render-mode={renderMode} data-health={p1.health.toFixed(3)} data-speed={p1.speed.toFixed(1)} data-pit={p1.pit===null?'none':p1.service>0?'repair':'lane'} data-build={buildKey(p1.build)}>
     <header className="kart-top" aria-hidden={!moving}><button type="button" onClick={exit} aria-label="Salir de DANZPORTER">{immersive?'←':'← Juegos'}</button><div><strong>DANZ<em>PORTER</em></strong><small>COLLECTIVE RACING DEPARTMENT</small></div><button type="button" aria-label="Ajustes del kart" onClick={()=>{pause();setSettingsOpen(true)}}>···</button><button type="button" disabled={!moving&&hud.phase!=='paused'} aria-label={hud.phase==='paused'?'REANUDAR':'PAUSAR'} onClick={()=>hud.phase==='paused'?play():pause()}>{immersive?<i className="kart-pause-icon" aria-hidden="true"/>:hud.phase==='paused'?'REANUDAR':'PAUSAR'}</button></header>
-    <div className="kart-hud" aria-hidden={!moving}><span>VUELTA <b>{Math.min(RACE_LAPS,p1.laps+1)}/{RACE_LAPS}</b></span><strong>{formatRaceTime(hud.elapsed)}</strong><span>{hud.mode==='time'?'RÉCORD':'POSICIÓN'} <b>{hud.mode==='time'?formatRaceTime(best):<>{position}<i>/{hud.cars.length}</i></>}</b></span></div>
+    <div className="kart-hud" aria-hidden={!moving}><span>VUELTA <b>{Math.min(lapsOf(hud),p1.laps+1)}/{lapsOf(hud)}</b></span><strong>{formatRaceTime(hud.elapsed)}</strong><span>{hud.mode==='time'?'RÉCORD':'POSICIÓN'} <b>{hud.mode==='time'?formatRaceTime(best):<>{position}<i>/{hud.cars.length}</i></>}</b></span></div>
     <div className="kart-layout" aria-hidden={!moving}>{duel&&controller(1)}<GameSurface ratio={1000/720} className={`kart-board-slot${renderMode==='3d'||cockpit?' kart-board-3d':''}`}><div className="kart-board" ref={host} role="img" aria-label={`Circuito ${TRACKS[hud.track].name}${hud.reverse?' en sentido inverso':''}, ${hud.cars.length} karts`} data-ready={ready}/>
       {moving&&camera!=='track'&&!duel&&(renderMode==='3d'||cockpit)&&<KartMinimap race={hud}/>}
       {moving&&cockpit&&<Cockpit car={p1}/>}

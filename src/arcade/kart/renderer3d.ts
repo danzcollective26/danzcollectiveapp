@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { racerName, boxPoint, driftTier, courseOf, hazardState, DISC_RESPAWN, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, crossingOf, type Race, type Track, withCrew } from './engine'
+import { racerName, boxPoint, driftTier, courseOf, hazardState, DISC_RESPAWN, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, lapsOf, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, crossingOf, type Race, type Track, withCrew } from './engine'
 import type { KartPreferences } from './preferences'
 import { resolveVenue, type ResolvedVenue } from './garage'
 import { cabezonPose } from './bigHead'
@@ -970,7 +970,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     discs(s,now)
     if(floor&&!reduced.matches){const beat=1-now*127/60000%1;asphalt.emissiveIntensity=.12+beat*beat*.6}
     if(paddock){
-      const position=raceOrder(s).findIndex(c=>c.id===0)+1,text=`P1 · ${position}º`,sub=`DE ${s.cars.length} · VUELTA ${Math.min(RACE_LAPS,s.cars[0].laps+1)}/${RACE_LAPS}`
+      const position=raceOrder(s).findIndex(c=>c.id===0)+1,text=`P1 · ${position}º`,sub=`DE ${s.cars.length} · VUELTA ${Math.min(lapsOf(s),s.cars[0].laps+1)}/${lapsOf(s)}`
       if(paddock.led.last!==text+sub){paddock.led.last=text+sub;paddock.led.draw(text,sub)}
     }
     smoke?.step(now)

@@ -1,4 +1,4 @@
-import { RACE_LAPS, driftTier, raceOrder, type Race } from './engine.ts'
+import { lapsOf, driftTier, raceOrder, type Race } from './engine.ts'
 import { KartMusic } from './music.ts'
 import { micHornId, type HornRef } from './garage.ts'
 
@@ -102,7 +102,7 @@ export class KartAudio {
     this.engine?.frequency.setTargetAtTime(48+car.speed*.62,now,.08);this.harmonic?.frequency.setTargetAtTime(72+car.speed*.93,now,.1)
     this.motor?.gain.setTargetAtTime(playing ? .06+car.speed*.00018 : 0,now,.06);this.tires?.gain.setTargetAtTime(playing&&car.drifting ? .08 : 0,now,.035)
     const music=this.music,wantMusic=enabled&&this.musicOn&&s.phase==='playing'
-    if(music){if(wantMusic){music.play(s.track);music.setFinal(car.laps>=RACE_LAPS-1)}else if(music.playing)music.stop()}
+    if(music){if(wantMusic){music.play(s.track);music.setFinal(car.laps>=lapsOf(s)-1)}else if(music.playing)music.stop()}
     const count=Math.ceil(s.countdown/1000)
     if(enabled&&s.phase==='countdown'&&count!==this.count)this.tone(270,.09)
     if(enabled&&this.phase==='countdown'&&s.phase==='playing')this.tone(810,.32)
