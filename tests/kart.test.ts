@@ -331,3 +331,9 @@ test('VINILOS: every record is on the road, adds top speed, comes back later and
   const spilled=stepRace({...s,drops:[{x:s.cars[0].x,y:s.cars[0].y,z:0,until:1e9,owner:1}],cars:s.cars.map((c,i)=>i?c:{...c,discs:DISC_MAX})},[NO_INPUT,NO_INPUT],20)
   assert.equal(spilled.cars[0].discs,DISC_MAX-DISC_SPILL)
 })
+test('RALLY ISOMÉTRICA: stick up drives away from the camera, not north',async()=>{
+  const { isometricVector, FOLLOW_OFFSET } = await import('../src/arcade/kart/camera.ts')
+  const up=isometricVector({x:0,y:-1}),len=Math.hypot(FOLLOW_OFFSET.x,FOLLOW_OFFSET.z)
+  assert.ok(Math.abs(up.x+FOLLOW_OFFSET.x/len)<1e-9&&Math.abs(up.y+FOLLOW_OFFSET.z/len)<1e-9)
+  const right=isometricVector({x:1,y:0});assert.ok(Math.abs(right.x*up.x+right.y*up.y)<1e-9,'right stays at a right angle')
+})

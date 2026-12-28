@@ -10,6 +10,7 @@ export function hapticFor(previous: Race, next: Race): Pulse | null {
   if (b.launch === 'perfect' && previous.phase === 'countdown') return 35
   if ((b.spun !== undefined && b.spun !== a.spun) || (b.waved !== undefined && b.waved !== a.waved)) return [60, 40, 60]
   if (b.impacts > a.impacts) return 45
+  if (b.drifting && driftTier(b.charge) > driftTier(a.charge)) return 6+driftTier(b.charge)*4
   if (a.drifting && !b.drifting && b.boosting > a.boosting && driftTier(a.charge) > 0) return 12+driftTier(a.charge)*8
   return null
 }

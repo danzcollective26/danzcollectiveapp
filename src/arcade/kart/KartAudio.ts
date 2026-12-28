@@ -1,4 +1,4 @@
-import { RACE_LAPS, type Race } from './engine.ts'
+import { RACE_LAPS, driftTier, raceOrder, type Race } from './engine.ts'
 import { KartMusic } from './music.ts'
 import { micHornId, type HornRef } from './garage.ts'
 
@@ -63,6 +63,7 @@ export class KartAudio {
   private shield=false
   private spun:number|undefined
   private waved:number|undefined
+  private tier=0
   private phase='ready'
   private timer:ReturnType<typeof setTimeout>|null=null
   private music:KartMusic|null=null
@@ -73,7 +74,9 @@ export class KartAudio {
     if(!this.context){
       const Audio=window.AudioContext??(window as Window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext
       if(!Audio)return
-      const ctx=this.context=new Audio(),master=this.master=ctx.createGain();master.gain.value=.32;master.connect(ctx.destination)
+      // Master → limiter: the game used to sit ~15 dB under other apps. The limiter lets it be loud without clipping.
+      const ctx=this.context=new Audio(),master=this.master=ctx.createGain(),limiter=ctx.createDynamicsCompressor();master.gain.value=.72
+      limiter.threshold.value=-14;limiter.knee.value=6;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.25;master.connect(limiter);limiter.connect(ctx.destination)
       const motor=this.motor=ctx.createGain(),filter=ctx.createBiquadFilter();motor.gain.value=0;filter.type='lowpass';filter.frequency.value=800;filter.Q.value=.8;motor.connect(filter);filter.connect(master)
       this.engine=ctx.createOscillator();this.engine.type='sawtooth';this.engine.frequency.value=50;this.engine.connect(motor);this.engine.start()
       const h=this.harmonic=ctx.createOscillator();h.type='triangle';h.frequency.value=76;h.detune.value=7;h.connect(motor);h.start()
@@ -82,21 +85,22 @@ export class KartAudio {
       const source=this.source=ctx.createBufferSource();source.buffer=buffer;source.loop=true
       const band=ctx.createBiquadFilter();band.type='bandpass';band.frequency.value=1700;band.Q.value=.8
       this.tires=ctx.createGain();this.tires.gain.value=0;source.connect(band);band.connect(this.tires);this.tires.connect(master);source.start()
-      this.music=new KartMusic(ctx,master,.42)
+      this.music=new KartMusic(ctx,master,.3)
     }
     if(this.context.state==='suspended')void this.context.resume().catch(()=>{})
   }
   private tone(frequency:number,duration=.12,delay=0){
-    const ctx=this.context;if(!ctx||ctx.state!=='running'||!this.master)return
+    // Scheduled even while Android is still resuming the context, so the first countdown beep is not lost.
+    const ctx=this.context;if(!ctx||ctx.state==='closed'||!this.master)return
     const oscillator=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+delay
-    oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,at);gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.2,at+.012);gain.gain.exponentialRampToValueAtTime(.001,at+duration)
+    oscillator.type='triangle';oscillator.frequency.setValueAtTime(frequency,at);gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.2,at+.012);gain.gain.exponentialRampToValueAtTime(.001,at+duration)
     oscillator.connect(gain);gain.connect(this.master);oscillator.start(at);oscillator.stop(at+duration+.02);oscillator.onended=()=>{gain.disconnect();oscillator.disconnect()}
   }
   tick(s:Race,enabled:boolean){
     const ctx=this.context;if(!ctx||ctx.state!=='running')return
     const car=s.cars[0],now=ctx.currentTime,playing=s.phase==='playing'&&enabled&&car.health>0&&car.service===0&&car.tow===0
     this.engine?.frequency.setTargetAtTime(48+car.speed*.62,now,.08);this.harmonic?.frequency.setTargetAtTime(72+car.speed*.93,now,.1)
-    this.motor?.gain.setTargetAtTime(playing ? .035+car.speed*.0001 : 0,now,.06);this.tires?.gain.setTargetAtTime(playing&&car.drifting ? .08 : 0,now,.035)
+    this.motor?.gain.setTargetAtTime(playing ? .06+car.speed*.00018 : 0,now,.06);this.tires?.gain.setTargetAtTime(playing&&car.drifting ? .08 : 0,now,.035)
     const music=this.music,wantMusic=enabled&&this.musicOn&&s.phase==='playing'
     if(music){if(wantMusic){music.play(s.track);music.setFinal(car.laps>=RACE_LAPS-1)}else if(music.playing)music.stop()}
     const count=Math.ceil(s.countdown/1000)
@@ -108,9 +112,13 @@ export class KartAudio {
     if(enabled&&car.service===0&&this.inService){this.tone(660,.12);this.tone(880,.16,.12)}
     if(enabled&&car.laps>this.lap&&s.phase!=='finished'){this.tone(660,.15);this.tone(990,.18,.13)}
     if(enabled&&s.phase==='finished'&&this.phase!=='finished'){
-      for(const [i,note] of [523,659,784,1047].entries())this.tone(note,.24,i*.12)
+      // The fanfare is for a win; anything else gets a short, kind sign-off.
+      if(car.finishedAt!==null&&raceOrder(s)[0]?.id===0)for(const [i,note] of [523,659,784,1047].entries())this.tone(note,.24,i*.12)
+      else{this.tone(523,.16);this.tone(392,.24,.14)}
       this.timer=setTimeout(()=>this.pause(),900)
     }
+    // DERRAPE: a rising ping each time the charge reaches a new turbo level (blue, orange, purple).
+    const tier=car.drifting?driftTier(car.charge):0;if(enabled&&tier>this.tier&&s.phase==='playing')this.tone(600+tier*200,.08);this.tier=tier
     // VINILOS: each record is a note higher than the last; a spill falls back down.
     const discs=car.discs??0;if(enabled&&discs>this.discs)this.tone(523*2**([0,2,4,7,9,12,14,16,19,21,24][discs]/12),.09);else if(enabled&&discs<this.discs&&s.phase==='playing'&&s.elapsed>100){this.tone(392,.08);this.tone(294,.12,.06)}
     this.discs=discs

@@ -9,10 +9,10 @@ import type { KartPreferences } from './preferences'
 import { resolveVenue, type ResolvedVenue } from './garage'
 import { cabezonPose } from './bigHead'
 import { ghostAt } from './ghost'
-import { mesh, box, buildKart, palm, canvasTexture, signTexture } from './models3d'
+import { mesh, box, buildKart, setPlainBoxes, palm, canvasTexture, signTexture } from './models3d'
 import { batchMeshes } from './batch3d'
 import { addFans, CREAM, danceFloor, inkScenery, skyDome, toon, toonify, type Fans } from './look3d'
-import { chaseFov, chaseLift, cockpitFov, cockpitPose, effectiveCamera } from './camera'
+import { FOLLOW_OFFSET, chaseFov, chaseLift, cockpitFov, cockpitPose, effectiveCamera } from './camera'
 
 const point=(x:number,z:number,y=0)=>new THREE.Vector3(x-500,y,z-360)
 /** Signs are read from both sides: two front faces back to back, so the text is never mirrored. */
@@ -722,21 +722,25 @@ const CHASE_BACK=122,CHASE_HEIGHT=78
 export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advance:(dt:number)=>void,ready:()=>void,options:()=>KartPreferences,onFailure:()=>void){
   let disposed=false,frame=0,last=performance.now(),lastReport=last,lastRaf=last,budget=0,slowFrames=0
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)'),prefs=options(),lite=prefs.quality==='lite',shadows=!lite,venue=resolveVenue(read().track,prefs.venue)
-  const renderer=new THREE.WebGLRenderer({antialias:!lite,powerPreference:'high-performance',alpha:false})
+  setPlainBoxes(true)
+  // With bloom the scene is drawn into its own multisampled target, so the canvas needs no antialias of its own.
+  const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',alpha:false})
   // Cap the total pixel workload on large/high-DPR phones without forcing
   // the cockpit down to a blurry 1x canvas on ordinary devices.
   const maxDpr=lite?1:Math.min(window.devicePixelRatio||1,prefs.quality==='high'?2.25:1.75)
-  let activeDpr=maxDpr
+  let activeDpr=maxDpr,dprCap=maxDpr
   const updateResolution=(width:number,height:number)=>{
     const pixelBudget=lite?750_000:prefs.quality==='high'?3_200_000:2_100_000
     const budgetDpr=Math.sqrt(pixelBudget/Math.max(1,width*height))
-    const next=Math.max(.75,Math.min(maxDpr,budgetDpr))
+    const next=Math.max(.75,Math.min(dprCap,budgetDpr))
     if(Math.abs(next-activeDpr)>.02){activeDpr=next;renderer.setPixelRatio(activeDpr)}
     parent.dataset.pixelRatio=activeDpr.toFixed(2)
   }
   renderer.setPixelRatio(activeDpr);renderer.setClearColor(venue.sky)
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping // v11: flat colours reach the screen exactly as picked
   renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=THREE.PCFShadowMap
+  // The set never moves: its shadows are drawn once, not every frame (karts carry their own contact shadow).
+  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
   renderer.domElement.style.cssText='display:block;width:100%;height:100%;touch-action:none';parent.appendChild(renderer.domElement);parent.dataset.renderMode='3d'
   const scene=new THREE.Scene();scene.fog=new THREE.Fog(venue.dome[2],1400,3500)
   const camera=new THREE.OrthographicCamera(-600,600,432,-432,.5,4000)
@@ -853,7 +857,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     target.set(follow?p.x-500+Math.cos(p.angle)*lead:0,follow?(p.z??0):0,follow?p.y-360+Math.sin(p.angle)*lead:0)
     if(!initialized||reduced.matches){focus.copy(target);initialized=true}else focus.lerp(target,1-Math.exp(-dt/100))
     const fog=scene.fog as THREE.Fog,fogNear=follow?700:perspective?650:1400,fogFar=follow?1700:perspective?1900:3500;if(fog.near!==fogNear){fog.near=fogNear;fog.far=fogFar}
-    camera.position.set(focus.x+(follow?160:0),(follow?390:1050)+focus.y,focus.z+(follow?260:780));look.set(focus.x,focus.y,focus.z);camera.lookAt(look)
+    camera.position.set(focus.x+(follow?FOLLOW_OFFSET.x:0),(follow?FOLLOW_OFFSET.y:1050)+focus.y,focus.z+(follow?FOLLOW_OFFSET.z:780));look.set(focus.x,focus.y,focus.z);camera.lookAt(look)
     if(firstPerson){
       const pose=cockpitPose(p),motion=!reduced.matches&&s.phase==='playing'
       const blend=1-Math.exp(-dt/85)
@@ -1002,12 +1006,24 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     const paint=performance.now()-paintAt
     if(composer){bloomSlow=dt>34||paint>30?bloomSlow+1:Math.max(0,bloomSlow-1);if(bloomSlow>45){composer.dispose();composer=null;renderPass=null;parent.dataset.bloom='dropped'}}
     slowFrames=paint>95?slowFrames+1:0
-    if(prefs.quality==='auto'&&slowFrames>=3&&['playing','countdown'].includes(s.phase)){parent.dataset.compatibleReason='slow-render';onFailure();return}
+    // AUTO steps down in place (shadows, then resolution) and never swaps the whole view mid-race:
+    // the 2D fallback waits for the next countdown so controls and HUD do not jump under the thumbs.
+    if(prefs.quality==='auto'&&slowFrames>=3){
+      slowFrames=0
+      if(renderer.shadowMap.enabled){renderer.shadowMap.enabled=false;sun.castShadow=false;scene.traverse(o=>{const m=(o as THREE.Mesh).material as THREE.Material|undefined;if(m)m.needsUpdate=true});parent.dataset.shadows='dropped'}
+      else if(activeDpr>1){activeDpr=1;dprCap=1;renderer.setPixelRatio(1);composer?.setPixelRatio(1);parent.dataset.pixelRatio='1.00'}
+      else if(s.phase==='countdown'&&s.elapsed===0){parent.dataset.compatibleReason='slow-render';onFailure();return}
+      else parent.dataset.compatiblePending='true'
+    }
+    if(parent.dataset.compatiblePending&&s.phase==='countdown'){parent.dataset.compatibleReason='slow-render';onFailure();return}
     if(now-lastReport>1000){lastReport=now;parent.dataset.drawCalls=String(renderer.info.render.calls);parent.dataset.triangles=String(renderer.info.render.triangles)}
     if(['playing','countdown'].includes(s.phase))frame=requestAnimationFrame(render)
   }
   function wake(reset=false){if(disposed)return;if(reset||!frame){last=performance.now();lastRaf=last;budget=0}if(!frame)frame=requestAnimationFrame(render)}
   const lost=(event:Event)=>{event.preventDefault();if(!disposed)onFailure()};renderer.domElement.addEventListener('webglcontextlost',lost)
+  setPlainBoxes(false)
+  for(const c of cars)c.root.traverse(o=>{o.castShadow=false})
+  renderer.shadowMap.needsUpdate=true
   observer.observe(parent);resize();ready();wake(true)
   return {wake,destroy(){
     if(disposed)return;disposed=true;for(const m of cutMaterials){m.clippingPlanes=null;m.clipIntersection=false}cancelAnimationFrame(frame);observer.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost)

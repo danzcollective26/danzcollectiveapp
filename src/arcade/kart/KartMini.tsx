@@ -9,7 +9,7 @@ import KartMinimap from './KartMinimap'
 import KartController, { type Pedal } from './KartController'
 import KartMenu from './KartMenu'
 import Cockpit from './Cockpit'
-import { cockpitSteering, effectiveCamera } from './camera'
+import { cockpitSteering, effectiveCamera, isometricVector } from './camera'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { buildKey, buildName, type KartBuild } from './garage'
 import { listHeads, rememberPortrait } from './head/store'
@@ -69,6 +69,8 @@ export default function KartMini({onBack}:{onBack:()=>void}){
     sync(startRace(state.current));panel.current?.focus({preventScroll:true})
     requestArcadeFullscreen()
   }
+  // REINICIAR: the same race again from the grid (a career race is not counted until it ends).
+  const restart=()=>{clear();sync(grid(state.current.mode,state.current.track,preferencesRef.current,careerRef.current));play()}
   const exit=()=>{pause();if(document.fullscreenElement===panel.current)void document.exitFullscreen().catch(()=>{});onBack()}
   const honk=(id:0|1)=>{const car=state.current.cars[id];if(car&&preferencesRef.current.sound&&state.current.phase==='playing')audio.current?.horn(car.build.horn)}
   useBackStep(moving,pause)
@@ -109,7 +111,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
         const turn=(keys.current.has(id===0?'d':'ArrowRight')?1:0)-(keys.current.has(id===0?'a':'ArrowLeft')?1:0)
         // At the wheel and in PERSECUCIÓN (3D) the stick steers left/right, because the view turns with the kart.
         const cam=effectiveCamera(preferencesRef.current.camera,state.current.mode),firstPerson=cam==='cockpit'||(cam==='chase'&&parent.dataset.renderMode!=='2d')
-        const vector=firstPerson?undefined:input.vector&&(view.current.duel?worldVector(input.vector,id as 0|1,view.current.landscape):input.vector)
+        const vector=firstPerson?undefined:input.vector&&(view.current.duel?worldVector(input.vector,id as 0|1,view.current.landscape):cam==='follow'&&parent.dataset.renderMode!=='2d'?isometricVector(input.vector):input.vector)
         return {...input,vector,turn:firstPerson?cockpitSteering(input.vector,turn):turn,throttle:(preferencesRef.current.autoThrottle&&state.current.phase!=='countdown')||input.throttle===1||keys.current.has(id===0?'w':'ArrowUp')?1:0,drift:input.drift||keys.current.has(id===0?'f':'l'),brake:input.brake||keys.current.has(id===0?'s':'ArrowDown')}
       })
       const previous=state.current,next=stepRace(previous,control,dt);state.current=next
@@ -148,7 +150,8 @@ export default function KartMini({onBack}:{onBack:()=>void}){
     const fullscreen=()=>{if(document.fullscreenElement)native=true;else if(native){native=false;actions.current.pause()}}
     const key=(e:KeyboardEvent,down:boolean)=>{
       if((e.target as HTMLElement)?.closest('input,select,textarea')||e.defaultPrevented)return
-      if(e.key==='Escape'&&down){actions.current.exit();return}
+      // Escape pauses (like Android Back); leaving is a choice in the pause menu.
+      if(e.key==='Escape'&&down){actions.current.pause();return}
       const k=e.key.length===1?e.key.toLowerCase():e.key
       if((k==='b'||k==='o')&&down&&!e.repeat){e.preventDefault();inputs.current[k==='b'?0:1].pit=true;return}
       if((k==='e'||k==='i')&&down&&!e.repeat){e.preventDefault();inputs.current[k==='e'?0:1].item=true;return}
@@ -186,7 +189,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       {tutorialText?<div className="kart-callout kart-tutorial" role="status">{tutorialText}</div>:hud.phase==='playing'&&!lastLapBanner&&callout.current.until>hud.elapsed&&<div className="kart-callout" role="status">{callout.current.text}</div>}
     </GameSurface>{controller(0)}</div>
     <footer className="kart-foot" aria-hidden={!moving}>{hud.mode==='time'?`CONTRARRELOJ · ${buildName(p1.build)}`:hud.mode==='career'?`MODO CARRERA · ${CUPS[nextEvent(career).cup].name}`:'CARRERA LOCAL · SIN DANZPOINTS'}<span>GAS acelera · FRENO detiene · DERRAPE también da gas · BOXES repara</span></footer>
-    {!moving&&<KartMenu race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onDaily={daily} stats={raceStats} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);// Paused: never wipe the race in progress; the change applies to the next one.
+    {!moving&&<KartMenu race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onRestart={restart} onDaily={daily} stats={raceStats} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);// Paused: never wipe the race in progress; the change applies to the next one.
       if(('reverse' in change||'items' in change)&&hud.phase!=='paused')choose(hud.mode,hud.track)}} onReset={()=>choose(hud.mode,hud.track)} onStudio={setStudio} onFriend={friend} medals={{crewMs,best}}/>}
   </section>
 }

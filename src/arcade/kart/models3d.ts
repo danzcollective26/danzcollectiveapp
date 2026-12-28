@@ -16,7 +16,10 @@ const tail=new THREE.MeshBasicMaterial({color:'#ff3b5c'})
 const visor=toon('#1d2f52',{emissive:'#2fd0ff',emissiveIntensity:.18})
 
 export function mesh(geometry:THREE.BufferGeometry,material:THREE.Material,x=0,y=0,z=0){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return m}
-export function box(w:number,h:number,d:number,material:THREE.Material,x=0,y=0,z=0,r=.7){return mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/3,h/3,d/3)),material,x,y,z)}
+/** Scenery seen from afar uses plain boxes (12 triangles instead of 300); karts keep their rounded edges. */
+let plainBoxes=false
+export function setPlainBoxes(on:boolean){plainBoxes=on}
+export function box(w:number,h:number,d:number,material:THREE.Material,x=0,y=0,z=0,r=.7){return mesh(plainBoxes?new THREE.BoxGeometry(w,h,d):new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/3,h/3,d/3)),material,x,y,z)}
 function rod(a:THREE.Vector3,b:THREE.Vector3,r:number,material:THREE.Material){const m=mesh(new THREE.CylinderGeometry(r,r,a.distanceTo(b),8),material);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());return m}
 export function canvasTexture(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;draw(canvas.getContext('2d')!);const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
 export function flowerTexture(color='#182c2d') {return canvasTexture(128,128,c=>{c.fillStyle=color;for(let n=0;n<6;n++){const a=n*Math.PI/3;c.beginPath();c.arc(64+Math.cos(a)*28,64+Math.sin(a)*28,22,0,Math.PI*2);c.fill()}c.beginPath();c.arc(64,64,28,0,Math.PI*2);c.fill()})}
@@ -62,6 +65,10 @@ function addSpoiler(root:THREE.Group,build:KartBuild,paint:THREE.Material){
   wing(kind==='doble'?24:22,30);if(kind==='doble')wing(19,26)
 }
 export function buildKart(build:KartBuild,id:number):KartModel{
+  const plain=plainBoxes;plainBoxes=false
+  try{return buildKartModel(build,id)}finally{plainBoxes=plain}
+}
+function buildKartModel(build:KartBuild,id:number):KartModel{
   const color=build.color,driver=driverLook(build.driver)
   const suit=toon(driver.color),helmet=ivory.clone();helmet.color.set(driver.helmet)
   const root=new THREE.Group(),wheels:THREE.Group[]=[],front:THREE.Group[]=[]

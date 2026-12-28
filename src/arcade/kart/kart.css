@@ -298,3 +298,10 @@
 .kart-game .arcade-lobby :where(.reel-dots button){background:none}
 .kart-game .arcade-lobby .kart-ghost-share{border:2px solid #fff8e633;border-radius:12px;background:var(--panel)}
 .kart-game .arcade-lobby .kart-console-direction[aria-pressed=true]{border-color:#d9ff3d;background:#35245f;color:var(--cream)}
+/* Salir de una carrera a medias pide confirmación. */
+.kart-confirm{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:#05090bcc;padding:24px}
+.kart-confirm>div{display:grid;gap:10px;width:min(340px,100%);padding:20px;border-radius:16px;background:#14282e;border:1px solid #ffffff2a;text-align:center}
+.kart-confirm p{margin:0;font-size:18px;font-weight:900;letter-spacing:.06em}
+.kart-confirm small{font-size:13px;opacity:.8}
+.kart-confirm button{min-height:48px;font-size:14px;font-weight:800;border-radius:10px}
+.kart-confirm .is-primary{background:#d9ff3d;color:#10181a}
