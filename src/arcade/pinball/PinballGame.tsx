@@ -262,12 +262,12 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     </div>}
     {!tableId && !running && (() => {
       const choice = tableById(lobbyId)
-      return <ArcadeLobby title="PINBALL" art="/arcade/twohandsjokano-cover.webp" accent={choice.palette.css}
+      return <ArcadeLobby title="PINBALL" startWith="antro" art="/arcade/twohandsjokano-cover.webp" accent={choice.palette.css}
         modesLabel="Mesa" mode={lobbyId} onMode={id => { const t = tableById(id as TableId); if (unlocked(t)) setLobbyId(t.id) }}
         modes={shownTables().map(t => {
           const open = unlocked(t), best = bests[t.id] ?? 0, r = rankFor(t, best), req = t.unlock ? tableById(t.unlock.table) : null
           return { id: t.id, name: t.name, badge: `${t.order < 9 ? `MESA ${t.order}` : 'EXTRA'} · ${t.size.toUpperCase()} · ${'★'.repeat(t.tier + 1)}${'☆'.repeat(2 - t.tier)}`, image: THUMBS[t.id] ?? '/arcade/twohandsjokano-cover.webp',
-            note: open ? t.tagline : `Bloqueada · ${RANK_NAMES[t.unlock!.rank]} en ${req!.name} (${fmt(req!.ranks[t.unlock!.rank])})`,
+            note: open ? `${['Fácil', 'Media', 'Difícil'][t.tier]}, ${t.size.toLowerCase()}. ${t.tagline}` : `Bloqueada · ${RANK_NAMES[t.unlock!.rank]} en ${req!.name} (${fmt(req!.ranks[t.unlock!.rank])})`,
             locked: open ? undefined : `Consigue ${RANK_NAMES[t.unlock!.rank]} en ${req!.name} (${fmt(req!.ranks[t.unlock!.rank])} puntos) y se abre.`,
             stat: open ? (best ? `${fmt(best)}${r >= 0 ? ` · ${RANK_NAMES[r]}` : ''}` : 'Sin récord') : undefined }
         })}

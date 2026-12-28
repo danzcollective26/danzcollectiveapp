@@ -175,3 +175,6 @@
 @keyframes maleta-fade{0%{opacity:0}12%,80%{opacity:1}100%{opacity:0}}
 @font-face{font-family:'LM Body';src:url('/fonts/nunito-latin-800-normal.woff2') format('woff2');font-weight:800;font-style:normal;font-display:swap}
 @font-face{font-family:'LM Display';src:url('/fonts/lilita-one-latin-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+
+/* Every mode now explains itself and covers the logo drawn on the poster on tall screens: the header says the name instead. */
+@media(orientation:portrait) and (max-width:600px){.maleta-lobby .arcade-lobby:has([data-explained]) .lobby-art{bottom:0}.maleta-lobby .arcade-lobby:has([data-explained]) .lobby-art:after{background:linear-gradient(180deg,#120e16d9 0,#120e1600 13%,#120e1600 34%,#120e16e0 56%,#120e16 100%)}}

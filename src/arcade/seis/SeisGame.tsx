@@ -1,7 +1,7 @@
 import { useBackStep } from '../backStep'
 import { useEffect, useRef, useState } from 'react'
 import { wantsDaily } from '../dailyBoard'
-import ArcadeLobby from '../ArcadeLobby'
+import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
 import SelectionReel from '../SelectionReel'
 import { useAuth } from '../../auth/AuthProvider'
 import { useIdentity } from '../../auth/useIdentity'
@@ -29,11 +29,11 @@ const RIVALS = [
   { id: '2', name: '2 RIVALES', note: 'Más jaleo, mismas reglas.' },
   { id: '3', name: '3 RIVALES', note: 'La mesa llena.' },
 ]
-const MODES = [
-  { id: 'aprende', name: 'APRENDE CON YEPPO', note: 'Una partida corta: Yeppo te enseña una cosa en cada turno.' },
-  { id: 'ia', name: 'CONTRA LA IA', note: 'Tú contra 1-3 rivales de Yeppo.' },
-  { id: 'movil', name: 'PASA EL MÓVIL', note: '2-4 personas, un solo móvil. Tus cartas solo se ven cuando tú lo pides.' },
-  { id: 'reto', name: 'RETO DEL DÍA', note: 'La misma mesa para todo el mundo hoy: 2 rivales, nivel normal. Compara con tus amigos.' },
+const MODES: LobbyMode[] = [
+  { id: 'aprende', name: 'APRENDE CON YEPPO', note: 'Tu primera partida: Yeppo te dice qué carta jugar y por qué.', icon: 'learn' },
+  { id: 'ia', name: 'CONTRA LA IA', note: 'Una partida normal contra uno, dos o tres rivales de la máquina.', icon: 'machine' },
+  { id: 'movil', name: 'PASA EL MÓVIL', note: 'De dos a cuatro personas con un solo móvil, que se pasa en cada turno.', icon: 'shared' },
+  { id: 'reto', name: 'RETO DEL DÍA', note: 'La misma mesa para todo el mundo. Cambia cada noche.', icon: 'today' },
 ]
 const HOUSE: { id: keyof HouseRules; name: string; note: string }[] = [
   { id: 'basic', name: 'MESA BÁSICA', note: 'Solo 6 especiales fáciles (cambios de color, Jacks, Drop y cambio de sentido). Ideal para quien empieza.' },
@@ -47,7 +47,6 @@ const SEATS = [
   { id: '3', name: '3 JUGADORES', note: 'Trío de madrugada.' },
   { id: '4', name: '4 JUGADORES', note: 'La mesa llena.' },
 ]
-const MODE_ART: Record<string, string> = { aprende: '/arcade/seis/av-conservadora.webp', ia: '/arcade/seis/av-agresiva.webp', movil: '/arcade/seis/felt.webp', reto: '/arcade/seis-cover-v1.webp' }
 const SETUP_KEY = 'danz-seis-setup-v1'
 /** Set once the guided game is finished or the person picks another mode: until then SEIS opens on it. */
 const LESSON_KEY = 'danz-seis-lesson-v1'
@@ -386,8 +385,8 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     const summary = mode === 'aprende' ? 'Partida corta · se aprende jugando' : mode === 'reto' ? `Reto del ${dailyLabel(daily.day)} · ${daily.played ? `jugado ${daily.played}×` : 'sin jugar'}`
       : mode === 'movil' ? `${seats} jugadores${teams && seats === '4' ? ' · parejas' : ''}${turnClock ? ' · reloj 10 s' : ''}${rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
       : `${rivals} rival${rivals === '1' ? '' : 'es'} · ${LEVELS.find(item => item.id === level)?.name.toLowerCase()} · ${prize === 'ranked' ? 'con premio' : 'práctica'}${friendly && rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
-    const modes = MODES.map(item => ({ ...item, image: MODE_ART[item.id], stat: item.id === 'reto' ? (daily.best ? `Mejor ${daily.best}` : daily.played ? 'Jugado' : 'Hoy') : item.id === 'ia' ? `${progress.wins} victorias` : undefined }))
-    return <ArcadeLobby title="SEIS" artTitle art="/arcade/seis-cover-v1.webp" accent="#d9ff6b" modesLabel="Modo de SEIS" modes={modes} mode={mode} onMode={id => { lessonDone(); setMode(id) }} summary={summary}
+    const modes = MODES.map(item => ({ ...item, stat: item.id === 'reto' ? (daily.best ? `Mejor ${daily.best}` : daily.played ? 'Jugado' : 'Hoy') : item.id === 'ia' ? `${progress.wins} victorias` : undefined }))
+    return <ArcadeLobby title="SEIS" startWith="aprende" artTitle art="/arcade/seis-cover-v1.webp" accent="#d9ff6b" modesLabel="Modo de SEIS" modes={modes} mode={mode} onMode={id => { lessonDone(); setMode(id) }} summary={summary}
       event={progress.wins === 0 ? <p className="seis-lobby-chip">🎯 Gana quien se quede antes sin cartas</p> : <p className="seis-lobby-chip">🏆 {logros.size}/{LOGROS.length} logros{logros.size < GOLD_AT ? ` · ${GOLD_AT - logros.size} para el dorso de ORO` : ' · dorso de ORO listo'}</p>}
       notice={notice ? <p role="alert" className="seis-note">{notice}</p> : undefined}
       onBack={onBack} onFriend={() => setOnline(true)}

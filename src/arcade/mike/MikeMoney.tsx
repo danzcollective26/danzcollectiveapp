@@ -290,7 +290,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       </div>
     </div>}
 
-    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" art="/arcade/mike-money/lobby-madrid-v4.webp" accent="#ffd23f"
+    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" startWith="madrid" art="/arcade/mike-money/lobby-madrid-v4.webp" accent="#ffd23f"
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
       modes={CITIES.map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, locked: isOpen(progress, c.id) ? undefined : `Limpia ${CITIES[CITIES.indexOf(c) - 1]?.name} y se abre ${c.name}`, image: THUMBS[c.id], badge: `CIUDAD ${c.number} · ${c.country.toUpperCase()}`, note: `${c.tagline} Jefe: ${BOSS_INFO[c.boss].name}.`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}

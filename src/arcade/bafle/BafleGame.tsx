@@ -167,8 +167,8 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   useEffect(() => { const m = window.matchMedia?.('(orientation: landscape)'), turn = () => setWide(m.matches); m?.addEventListener('change', turn); return () => m?.removeEventListener('change', turn) }, [])
 
   const best = save.records[save.mission]?.score ?? 0
-  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art={wide ? '/arcade/bafle/portada-ancha-v8.webp' : '/arcade/bafle/portada-menu-v8.webp'} artTitle accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as LevelId })}
-    modes={LEVELS.map((l, i) => ({ id: l.id, name: `${i + 1} · ${l.title}`, note: l.brief, image: SHOTS[l.id], badge: save.records[l.id]?.medal || undefined }))}
+  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" startWith="calle" art={wide ? '/arcade/bafle/portada-ancha-v8.webp' : '/arcade/bafle/portada-menu-v8.webp'} artTitle accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as LevelId })}
+    modes={LEVELS.map((l, i) => ({ id: l.id, name: `${i + 1} · ${l.title}`, note: `${l.brief}. Jefe: ${l.bossName}.`, image: SHOTS[l.id], badge: save.records[l.id]?.medal || undefined }))}
     summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${lookOf(save.look).name}${best ? ` · RÉCORD ${num(best)}` : ''}`}
     notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} ranking={{ boards: TABLES, start: `bafle-${save.mission}` }} action={{ label: 'JUGAR AHORA', hint: 'Sin DANZPOINTS', onClick: () => void start() }}
     settings={<div className="bafle-settings">

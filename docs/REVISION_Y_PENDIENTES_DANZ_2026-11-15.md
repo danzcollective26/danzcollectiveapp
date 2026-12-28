@@ -2097,3 +2097,13 @@ Límites conocidos: la marca la envía el móvil y el servidor solo comprueba to
 - **Pruebas:** `tests/debris.test.ts`, `npm test`, build y Playwright de los dos juegos en ordenador, tableta y móvil simulados.
 - **Sin probar:** móvil real, fluidez, y gasto de memoria (Jolt reserva 134 MB de memoria virtual).
 - **Revertir:** deshacer el PR; no toca datos.
+
+## Modos que se entienden a la primera (MO), 28/12/2026 — en prueba, sin publicar
+
+- **Petición del propietario:** «hay 4 modos que yo en realidad cuando abro la aplicación de nuevas no sé qué son… Tiene que ser más intuitivo y eso pasa en todos los juegos».
+- **Antes:** cada modo era una casilla con su nombre y una miniatura parecida a las demás; solo se explicaba el elegido.
+- **Ahora:** una fila por modo con su dibujo y una frase que dice qué se hace. El dibujo es el mismo en todos los juegos (calendario = reto del día, escalera = niveles). «Empieza aquí» marca el primero hasta que se juega una vez. Común en `ArcadeLobby.tsx` y `ModeIcon.tsx`; adaptado en TEKNO K.O., Merendola, Rey del Caño y Letra pequeña. En DANZ Collecta solo cambian los textos.
+- **Para un modo nuevo:** `note` (una frase, qué haces y en qué se diferencia) e `icon`. Si es un sitio (mesa, ciudad, misión), `image` en vez de `icon`.
+- **Depende de** el PR 194 (menús con amigo y clasificación). Textos y dibujos de Claude, sin aprobar.
+- **Sin probar:** móvil real.
+- **Revertir:** deshacer el PR; no toca datos ni récords.

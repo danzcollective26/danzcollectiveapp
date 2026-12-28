@@ -29,7 +29,7 @@ const AWAY = ['SE HA IDO A BALI', 'ESTABA EN TOKIO', 'SE VUELVE A LIMA', 'OTRO V
 /** How a career level ended: `stars` 0 is a loss. */
 type Outcome = { away: string; level: number; stars: number; score: number; record: boolean; hoodie: string | null }
 type Result = { score: number; loop: number; stage: number; record: boolean; board: BoardId | null; day?: number }
-const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', CAREER_KEY = 'danz-butano-career-v1', HOODIE = 'danz-butano-hoodie-v1', COVER = '/arcade/butano/portada-y-las-llaves-v1.webp', SCENE = '/arcade/butano/escenario-v1.webp'
+const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', CAREER_KEY = 'danz-butano-career-v1', HOODIE = 'danz-butano-hoodie-v1', COVER = '/arcade/butano/portada-y-las-llaves-v1.webp'
 const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Local practice: storage is optional. */ } }
 const today = () => daySeed(new Date())
@@ -185,11 +185,11 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
     const daily = records.daily?.day === today() ? records.daily.best : 0
     const open = careerOpen(career, CAREER.length), stars = career.stars.reduce((a, b) => a + b, 0)
     const modes: LobbyMode[] = [
-      { id: 'carrera', name: 'CARRERA', note: 'Alguien del colectivo tiene tus llaves. Doce niveles, cada uno más bestia.', badge: '12 NIVELES', image: SCENE, stat: stars ? `${stars}/36 ★` : undefined },
-      { id: 'casa', name: 'VOLVER A CASA', note: 'Fachada, patio y azotea. Al llegar, otra vuelta más rápida.', badge: '3 PANTALLAS', image: SCENE, stat: records.best ? num(records.best) : undefined },
-      { id: 'reto', name: 'RETO DEL DÍA', note: 'El mismo reparto para todo el mundo hoy.', badge: 'CAMBIA A LAS 00:00', image: SCENE, stat: daily ? num(daily) : undefined },
+      { id: 'carrera', name: 'CARRERA', note: 'Doce niveles distintos, cada uno más difícil. Pasas uno y se abre el siguiente.', badge: '12 NIVELES', icon: 'levels', stat: stars ? `${stars}/36 ★` : undefined },
+      { id: 'casa', name: 'VOLVER A CASA', note: 'Tres pantallas que se repiten cada vez más rápido. Vas a por puntos.', badge: '3 PANTALLAS', icon: 'home', stat: records.best ? num(records.best) : undefined },
+      { id: 'reto', name: 'RETO DEL DÍA', note: 'Volver a casa, pero igual para todo el mundo. Cambia cada noche.', badge: 'CAMBIA A LAS 00:00', icon: 'today', stat: daily ? num(daily) : undefined },
     ]
-    return <ArcadeLobby title={GAME_TITLE} artTitle art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' || id === 'casa' ? id : 'carrera'; setModeState(m); write(MODE, m) }}
+    return <ArcadeLobby title={GAME_TITLE} startWith="carrera" artTitle art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' || id === 'casa' ? id : 'carrera'; setModeState(m); write(MODE, m) }}
       summary={mode === 'carrera' ? `Nivel ${pick + 1} · ${CAREER[pick].name}` : mode === 'reto' ? `Récord de hoy ${num(daily)}` : `Récord ${num(records.best)} · ${records.stars.reduce((a, b) => a + b, 0)}/9 estrellas`}
       event={result ? <p className="butano-result" role="status">{result.record ? 'NUEVO RÉCORD · ' : 'WiTzMi · '}{num(result.score)} PUNTOS · VUELTA {result.loop + 1}, PANTALLA {result.stage}{result.board && <ScoreRank board={result.board} score={result.score} day={result.day} boards={TABLES}/>}</p> : undefined}
       ranking={{ boards: TABLES, start: mode === 'reto' ? 'llaves-hoy' : 'llaves-casa' }} onBack={onBack} action={{ label: mode === 'carrera' ? `JUGAR NIVEL ${pick + 1}` : 'JUGAR AHORA', hint: 'Sin DANZPOINTS', onClick: () => start() }}

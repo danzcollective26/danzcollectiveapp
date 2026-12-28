@@ -50,3 +50,13 @@ test('Idle Studio opens on its real screen', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Crea tu personaje' })).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('Se ha ido la luz')).toHaveCount(0)
 })
+
+for (const id of ['jack', 'la-maleta', 'groove-ninja', 'kart', 'seis', 'drop-defense', 'pinball', 'mike-money', 'witzmi', 'operacion-bafle']) test(`${id}: every mode says what it is before choosing, with room for the text`, async ({ page }) => {
+  await quiet(page); await page.goto(`/?seccion=arcade&juego=${id}`)
+  const modes = page.locator('.lobby-dock .lobby-modes [data-mode]')
+  await expect(modes.first()).toBeVisible({ timeout: 20_000 })
+  const said = await modes.evaluateAll(list => list.map(b => ({ text: b.querySelector('em')?.textContent ?? '', fits: b.scrollHeight <= b.clientHeight + 1 })))
+  for (const mode of said) { expect(mode.text.length).toBeGreaterThan(15); expect(mode.fits).toBe(true) }
+  expect(new Set(said.map(m => m.text)).size).toBe(said.length)
+  await expect(page.locator('.lobby-play')).toBeInViewport({ ratio: 1 })
+})

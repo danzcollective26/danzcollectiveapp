@@ -12,6 +12,7 @@ import { ARCADE_KEY, ARCADE_STEPS, arcadeLadder, arcadeResult, climbOf, parseArc
 import { DAILY_KEY, RULES, dailyFor, dailyResult, dailyStars, dailyView, dayKey, holdDailyRule, parseDaily, shareDaily, startDailyRound, type Daily } from './daily'
 import { ENDINGS } from './endings'
 import { ClashPodium } from './ClashPodium'
+import ModeIcon, { type ModeIconName } from '../ModeIcon'
 import { TRIALS, trackTrial, type TrialRun } from './trials'
 import type { ClashStageName } from './scenery'
 import type { ClashStage, ClashStageHooks } from './show'
@@ -30,6 +31,12 @@ interface Held { x: Axis; y: Axis; a: boolean; b: boolean; c: boolean }
 const SETUP_KEY = 'danz-clash-setup-v1'
 const RECORD_KEY = 'danz-clash-record-v1'
 const DEFAULT_SETUP: Setup = { mode: 'arcade', difficulty: 'normal', fighters: ['chicharro', 'roncero'], controls: ['arrows', 'arrows'], dummy: 'quieto', muted: false, stage: 'pista', look: '3d' }
+const MODES: { id: Mode; icon: ModeIconName; note: string }[] = [
+  { id: 'arcade', icon: 'levels', note: 'Eliges luchador y ganas a todos los demás, uno a uno, hasta el jefe final.' },
+  { id: 'daily', icon: 'today', note: 'Un solo combate, igual para todo el mundo. Cambia cada noche.' },
+  { id: 'cpu', icon: 'machine', note: 'Un combate suelto: eliges tu rival y la dificultad.' },
+  { id: 'training', icon: 'learn', note: 'Lecciones para aprender los golpes. Aquí no se pierde.' },
+]
 const MODE_LABEL: Record<Mode, string> = { arcade: 'ARCADE', daily: 'RETO DEL DÍA', cpu: 'CONTRA LA MÁQUINA', versus: 'DUELO LOCAL', online: 'ONLINE', training: 'ENTRENAMIENTO' }
 
 const DUMMY_LABEL: Record<DummyMode, string> = { quieto: 'SE QUEDA QUIETO', bloquea: 'BLOQUEA TODO', ataca: 'ATACA DESPACIO' }
@@ -358,8 +365,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       </header>
       <div className="clash-menu-grid">
         {local && <fieldset className="clash-field"><legend>LOS DOS EN ESTE MÓVIL</legend><button type="button" onClick={() => update({ mode: 'online' })}>← VOLVER</button></fieldset>}
-        {!together && !local && <fieldset className="clash-field"><legend>MODO</legend>
-          {(['arcade', 'daily', 'cpu', 'training'] as Mode[]).map(m => <button key={m} type="button" aria-pressed={setup.mode === m} onClick={() => update({ mode: m })}>{MODE_LABEL[m]}</button>)}
+        {!together && !local && <fieldset className="clash-field clash-modes"><legend>MODO</legend>
+          {MODES.map(m => <button key={m.id} type="button" aria-label={MODE_LABEL[m.id]} aria-describedby={`clash-mode-${m.id}`} aria-pressed={setup.mode === m.id} onClick={() => update({ mode: m.id })}><ModeIcon name={m.icon}/><span><b>{MODE_LABEL[m.id]}</b><em id={`clash-mode-${m.id}`}>{m.note}</em></span></button>)}
         </fieldset>}
         {together && <ClashOnline room={room} view={online} fighter={me} stage={setup.stage} invited={invitedRoom} onView={onRoom} onReady={prepare} onLocal={() => update({ mode: 'versus' })} onBack={() => update({ mode: 'arcade' })} />}
         {pickers && <fieldset className="clash-field clash-select"><legend>{today ? 'EL COMBATE DE HOY' : 'SELECCIONA LUCHADOR'}</legend>

@@ -58,7 +58,7 @@ button:disabled{opacity:.4}.nums{display:grid;grid-template-columns:repeat(4,min
 #voz q{display:block;font-size:16px;margin-top:5px;font-style:italic;quotes:"«" "»"}
 #papel .diario{width:min(84vw,340px);border-radius:4px;padding:12px 16px 14px;transform:rotate(-2deg)}.diario h3{font:400 27px/1 Anton,Impact,sans-serif;margin:0 0 10px;padding-bottom:7px;border-bottom:4px double var(--ink)}#papel .diario img{float:left;width:84px;margin:0 12px 4px 0;border:1px solid var(--lin);border-radius:8px}.diario h2{font-size:23px;text-align:left;margin-bottom:7px}.diario p{text-align:left;font-size:16px;line-height:1.25}#papel .diario hr{clear:both;border-top:3px solid var(--ink);margin:0;position:relative;top:9px}.diario small{display:block;font-size:14px;line-height:1.2;padding-top:16px}
 .timo{font-size:15px;line-height:1.25;background:#fff;border:1px solid var(--lin);border-radius:14px;padding:8px 11px}
-.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tres button{font-size:15px;min-height:50px;padding:4px;box-shadow:none;border-radius:16px}
+.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tres small{font-weight:700;font-size:13px;margin-top:1px}#jugar small,#amigos small{font:700 14px/1.2 system-ui,sans-serif;letter-spacing:0}.tres button{font-size:15px;min-height:50px;padding:4px;box-shadow:none;border-radius:16px}
 #largo{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--lin);border-radius:16px;overflow:hidden}#largo button{border:0;border-radius:0;box-shadow:none;font-size:15px;min-height:44px;padding:4px;transform:none}#largo [aria-pressed=true]{background:var(--gold)}
 #menu .cuad{gap:10px;padding:13px}
 #velo.tapa{background:#3cc0d8}.gran{width:150px;margin:auto;border-radius:30px;border:1px solid var(--lin)}
@@ -105,7 +105,7 @@ button:disabled{opacity:.4}.nums{display:grid;grid-template-columns:repeat(4,min
 <div id="pan" hidden></div>
 <main id="menu" hidden><button id="casa" hidden>← Arcade</button><h1>Letra<br><em>pequeña</em></h1><div class="cuad">
   <p style="text-align:center">Compra tiendas, miente sobre lo que cobras y pilla a los demás.</p>
-  <div id="quien" class="caras"></div><div id="ficha"></div><button class="go" id="seguir" hidden>Seguir</button><button class="go" id="jugar">Jugar</button><div id="largo"><button data-l="6">Corta: 6 rondas</button><button data-l="12">Normal: 12</button></div><button class="oro" id="amigos">Con amigos</button><div class="tres"><button id="retos">Retos</button><button id="bromas">Bromas</button><button id="como">Cómo se juega</button></div></div></main>
+  <div id="quien" class="caras"></div><div id="ficha"></div><button class="go" id="seguir" hidden>Seguir</button><button class="go" id="jugar">Jugar solo<small>Tú contra tres vecinos de la máquina</small></button><div id="largo"><button data-l="6">Corta: 6 rondas</button><button data-l="12">Normal: 12</button></div><button class="oro" id="amigos">Con amigos<small>De 2 a 4 personas, cada una en su móvil</small></button><div class="tres"><button id="retos">Retos<small>Ganas sombreros</small></button><button id="bromas">Bromas<small>Pon tus frases</small></button><button id="como">Cómo se juega</button></div></div></main>
 <div id="velo" role="dialog" hidden></div>
 <div id="carga">Montando el pueblo</div>
 <script src="three-r128.min.js"></script>

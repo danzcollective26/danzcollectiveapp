@@ -298,3 +298,12 @@
 .clash-friend{flex:1 1 130px;min-height:58px!important;border:2px solid #ffd23f!important;font-weight:900!important}
 @media (max-width:480px){.clash-menu-actions .clash-mute{flex:0 0 auto;font-size:11px!important;padding-inline:8px!important}.clash-friend{font-size:13px!important;padding-inline:6px!important}}
 @media (max-width:360px){.clash-menu-actions{flex-wrap:wrap}.clash-menu-actions .clash-go{flex:1 0 100%;min-height:50px}.clash-friend{min-height:46px!important}}
+/* Every mode says what it is before you pick it. */
+.clash-modes{display:grid;grid-template-columns:1fr}
+.clash-modes button{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:center;padding:9px 12px;text-align:left}
+.clash-modes .mode-icon{width:30px;height:30px}
+.clash-modes span{display:grid;gap:2px}
+.clash-modes b{font:inherit}
+.clash-modes em{font:600 13px/1.3 system-ui,sans-serif;letter-spacing:0;text-transform:none;opacity:.85}
+.clash-modes button[aria-pressed=true] em{opacity:1}
+@media(min-width:760px),(orientation:landscape) and (min-width:560px){.clash-modes{grid-template-columns:1fr 1fr}}

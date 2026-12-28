@@ -202,3 +202,41 @@ body:has(.arcade-lobby) .yeppo-chat-launcher{display:none}
 .invite-waiting p{flex:1 1 90px;margin:0;font-size:16px}
 .invite-waiting button{min-height:46px;padding:0 16px;border:1px solid #d9ff6b;border-radius:8px;background:#d9ff6b;color:#101011;font:900 14px/1 system-ui,sans-serif}
 .invite-waiting button:last-child{background:none;color:#f7f4dc;border-color:#ffffff40}
+
+/* MODOS QUE SE EXPLICAN (28/12/2026): una fila por modo, con su dibujo y una frase que dice qué se hace. */
+.arcade-lobby .lobby-dock{display:flex;flex-direction:column;max-height:calc(100dvh - max(10px,env(safe-area-inset-top)) - 52px - max(16px,env(safe-area-inset-bottom)))}
+.arcade-lobby .lobby-dock>*{flex:none}
+.arcade-lobby .lobby-dock>.rank-open{align-self:center}
+.arcade-lobby .lobby-art::after{background:linear-gradient(180deg,#07181fd9 0%,#07181f14 18%,#07181f00 26%,#07181fe0 52%,#07181f 100%)}
+.arcade-lobby .lobby-dock>.lobby-modes[data-explained][data-explained]{flex:0 1 auto;min-height:62px;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(min-content,max-content);align-content:start;gap:6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.arcade-lobby .lobby-dock>.lobby-modes[data-explained]::-webkit-scrollbar{display:none}
+.arcade-console-menu.arcade-lobby .lobby-dock>.lobby-modes[data-explained]>button:nth-child(n):nth-child(n):nth-child(n):nth-child(n){grid-column:auto;flex-direction:row;align-items:center;justify-content:flex-start;gap:11px;min-height:58px;padding:6px 10px 6px 7px;text-align:left}
+.arcade-lobby .lobby-dock>.lobby-modes[data-explained] .lobby-thumb.lobby-thumb{display:block;flex:none;width:44px;height:44px}
+.arcade-lobby .lobby-dock>.lobby-modes[data-explained] .lobby-thumb.is-icon{display:grid;place-items:center;background:#ffffff14;color:var(--menu-accent);box-shadow:none}
+.arcade-lobby .lobby-thumb .mode-icon{width:28px;height:28px}
+.arcade-lobby .lobby-dock>.lobby-modes[data-explained] [aria-pressed=true] .lobby-thumb.is-icon{background:#10232b;color:var(--menu-accent)}
+.arcade-lobby .lobby-mode-say{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}
+.arcade-console-menu.arcade-lobby .lobby-dock>.lobby-modes[data-explained]>button b{flex:none;width:auto;font-size:15px;line-height:1.1}
+.arcade-lobby .lobby-mode-say em{flex:1 0 100%;font:600 13px/1.25 system-ui;font-style:normal;letter-spacing:0;text-transform:none;color:#dbe5de}
+.arcade-lobby [aria-pressed=true]>.lobby-mode-say em{color:#10232b}
+.arcade-lobby .lobby-mode-say small{padding:3px 7px;border-radius:6px;background:#f5f1df;color:#10232b;font:800 11px/1 system-ui;letter-spacing:0;text-transform:none}
+.arcade-console-menu.arcade-lobby .lobby-dock>.lobby-modes[data-explained]>button:nth-child(n) i{position:static;flex:none;transform:none;padding:0;background:none;font-size:16px}
+/* Con la explicación en cada fila, el panel de abajo solo dice dónde vas a entrar. */
+.arcade-lobby .lobby-modes[data-explained]+.lobby-pick{padding-block:7px}
+.arcade-lobby .lobby-modes[data-explained]+.lobby-pick .lobby-mode-text b{font-size:17px}
+.arcade-lobby .lobby-modes[data-explained]+.lobby-pick .lobby-settings-open{min-height:48px}
+/* De pie, el cartel ocupa solo la parte de arriba: se ven entero el logo y la cara, y los modos no los tapan. */
+@media(orientation:portrait) and (max-width:600px){.arcade-lobby:has([data-explained]) .lobby-art{bottom:34%}.arcade-lobby:has([data-explained]) .lobby-art::after{background:linear-gradient(180deg,#07181fb3 0%,#07181f00 16%,#07181f00 55%,#07181f 100%)}}
+@media(max-height:760px) and (orientation:portrait){
+  .arcade-lobby .lobby-dock{gap:7px}
+  .arcade-lobby .lobby-modes[data-explained]+.lobby-pick .lobby-mode-text small,.arcade-lobby .lobby-hint{display:none}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .arcade-lobby .lobby-dock{gap:6px;width:min(640px,76vw);max-width:none;max-height:calc(100dvh - 72px)}
+  .arcade-lobby .lobby-dock>.lobby-modes[data-explained][data-explained]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .arcade-console-menu.arcade-lobby .lobby-dock>.lobby-modes[data-explained]>button:nth-child(n):nth-child(n):nth-child(n):nth-child(n){min-height:52px;padding:4px 8px 4px 5px;gap:8px}
+  .arcade-lobby .lobby-dock>.lobby-modes[data-explained] .lobby-thumb.lobby-thumb{width:34px;height:34px}
+  .arcade-lobby .lobby-mode-say em{font-size:12px}
+  .arcade-lobby .lobby-modes[data-explained]+.lobby-pick{padding-block:3px}
+  .arcade-lobby .lobby-modes[data-explained]+.lobby-pick .lobby-settings-open{min-height:44px;padding-block:3px}
+}

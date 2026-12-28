@@ -337,7 +337,7 @@ async function comparte(R, titulo) {
 function menu() {
   cur++; salta = null; G = null; voz(''); panel(''); E.duelos = null; $('top').hidden = $('bar').hidden = $('velo').hidden = $('papel').hidden = true; $('velo').hidden = true; $('menu').hidden = false;
   const lista = [...new Set([opt.ch, ...CASA12, ...VECINOS])].filter(Gente.lista).slice(0, 4), demo = M.create(lista.map(ch => ({ ch, gorro: ch === opt.ch ? opt.gorro : undefined })), 77); $('velo').classList.remove('tapa'); let k = 0; demo.S.forEach((x, i) => { if (M.SHOPS[i]) { x.o = k++ % 4; x.f = 1 + (k * 5 % 3); } }); demo.P.forEach((q, p) => q.pos = p * 5 + 1); E.demo = true; yo = E.yo = 0; if (Red.codigo) { Red.sal(); Red.codigo = ''; ponBromas(lee('letra4.bromas')); } E.poner(demo); E.vuelo('MIENTE CON ESTILO'); E.T.forEach(t => t && (t.userData.cartel.visible = false)); E.mirar('menu');
-  $('seguir').hidden = !saved; $('jugar').textContent = saved ? 'Partida nueva' : 'Jugar'; $('jugar').className = saved ? '' : 'go'; E.pie = $('menu').querySelector('.cuad').offsetHeight - 110; marca();
+  $('seguir').hidden = !saved; $('jugar').firstChild.data = saved ? 'Partida nueva' : 'Jugar solo'; $('jugar').className = saved ? '' : 'go'; E.pie = $('menu').querySelector('.cuad').offsetHeight - 110; marca();
 }
 let vecinos = !CASA12.includes(opt.ch);
 const eligeCh = () => { $('quien').innerHTML = caras(vecinos ? VECINOS : CASA12, opt.ch); $('quien').className = 'caras' + (vecinos ? ' ocho' : ''); $('ficha').innerHTML = `<b>${M.CHARS[opt.ch].name}</b><span>Cuando miente, ${M.CHARS[opt.ch].tic}</span><button data-a="vecinos">${vecinos ? 'Colectivo' : 'Vecinos'}</button>`; };

@@ -19,11 +19,11 @@ import './collecta.css'
 const CollectaCrews = lazy(() => import('./CollectaCrews'))
 
 const MODES = [
-  { id: 'arena', name: 'ARENA', badge: 'CIERRE DE PISTA', note: 'Siete pistas, mejoras, muerte súbita y venganza desde la grada.', image: '/arcade/collecta/mode-arena-3d.webp' },
-  { id: 'chase', name: 'PERSECUCIÓN', badge: 'PASA EL MARRÓN', note: 'Cuatro mapas, objetos y Marrón caliente. Quien más tiempo lleve la factura, pierde.', image: '/arcade/collecta/mode-chase-3d.webp' },
-  { id: 'solo', name: 'CONTRA LA MÁQUINA', badge: 'ÚLTIMO TURNO', note: 'Tú cierras. La crew automática se resiste. Tres dificultades.', image: '/arcade/collecta/mode-solo-3d.webp' },
-  { id: 'campaign', name: 'TURNO DE NOCHE', badge: 'CAMPAÑA', note: 'Cinco locales, veinte noches y un jefe al final de cada local.', image: '/arcade/collecta/mode-campaign-3d.webp' },
-  { id: 'daily', name: 'RETO DIARIO', badge: 'UNA PISTA AL DÍA', note: 'La misma pista y el mismo rival todo el día. Bate tu tiempo.', image: '/arcade/collecta/mode-daily-3d.webp' },
+  { id: 'arena', name: 'ARENA', badge: 'CIERRE DE PISTA', note: 'Ponéis discos que explotan. Gana quien se quede en pie.', image: '/arcade/collecta/mode-arena-3d.webp' },
+  { id: 'chase', name: 'PERSECUCIÓN', badge: 'PASA EL MARRÓN', note: 'Un pillapilla con una factura: pásala. Quien más tiempo la lleve, pierde.', image: '/arcade/collecta/mode-chase-3d.webp' },
+  { id: 'solo', name: 'CONTRA LA MÁQUINA', badge: 'ÚLTIMO TURNO', note: 'Una partida suelta de discos que explotan contra la máquina. Eliges la dificultad.', image: '/arcade/collecta/mode-solo-3d.webp' },
+  { id: 'campaign', name: 'TURNO DE NOCHE', badge: '20 NIVELES', note: 'Pasas veinte noches, una a una, con un jefe al final de cada local.', image: '/arcade/collecta/mode-campaign-3d.webp' },
+  { id: 'daily', name: 'RETO DIARIO', badge: 'UNA PISTA AL DÍA', note: 'La misma pista para todo el mundo. Gana en el menor tiempo.', image: '/arcade/collecta/mode-daily-3d.webp' },
 ]
 const LAST_MODE = 'danz-arcade-lobby-collecta-v1'
 const CONTROLS = [{ id: 'arrows', name: 'FLECHAS', note: 'Cuatro direcciones a tu lado.' }, { id: 'joystick', name: 'JOYSTICK', note: 'Arrastra y suelta para centrar.' }]

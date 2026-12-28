@@ -178,3 +178,9 @@ h1,h2{font-family:var(--tit);font-weight:400;margin:0;line-height:1.05}
 .panel .fams button{flex:none;min-height:44px;padding:8px 13px;font-size:15px;border-radius:22px}.panel .fams [aria-checked=true]{background:var(--tinta);color:#fff}
 .panel [data-bus]{width:100%}.tira>p,.cuadros>p{grid-column:1/-1}.tira>p{width:min(80vw,340px)}
 .panel .cuadros button,.panel .tira button{content-visibility:auto;contain-intrinsic-size:90px 120px}
+
+/* Menú: una fila por modo, con su explicación */
+#menu .modos{grid-template-columns:1fr;grid-auto-rows:max-content;gap:7px;max-height:52vh;overflow-y:auto;scrollbar-width:none;padding-bottom:4px}
+#menu .modos .gordo:nth-child(n){grid-column:auto;display:grid;grid-template-columns:1fr auto;gap:1px 8px;align-items:baseline;text-align:left;min-height:54px;padding:7px 12px 8px}
+#menu .modos .gordo b{font:inherit}#menu .modos .gordo i{font:700 13px/1.2 Barlow,sans-serif;text-align:right;max-width:130px}#menu .modos .gordo small{grid-column:1/-1;margin:0;font-weight:600}
+@media(orientation:landscape) and (min-width:620px){#menu .modos{grid-template-columns:1fr 1fr}}
