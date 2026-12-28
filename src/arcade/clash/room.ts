@@ -3,6 +3,7 @@
  * the fight starts. Nothing is stored, and no name or account travels: only the fighter and the buttons.
  */
 import type { OpenLiveRoom, LiveRoom } from '../letra/liveRoom.ts'
+import { turnCode, type AskTurn } from '../turno.ts'
 import { createClash, type ClashEvent, type ClashInput, type PlayerId } from './engine.ts'
 import { FIGHTER_IDS, type FighterDef } from './fighters.ts'
 import { Rollback, isPacket } from './rollback.ts'
@@ -12,6 +13,8 @@ type FighterId = FighterDef['id']
 const VERSION = 1, BEAT = 800
 /** Silence that shows the waiting sign, and silence that ends the fight. */
 export const QUIET = 1500, GONE = 12000
+/** Out of the fight there is no hurry: one hello every few beats leaves more room for those who are fighting. */
+const CALM = 3, QUIET_CALM = 6000
 /** Extra patience while the other phone builds its stage. */
 const LOADING = 30000
 /** Before the fight, the friend who invited may be in another app sending the link: whoever is invited waits this long. */
@@ -21,10 +24,10 @@ export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)
 export const cleanCode = (text: string) => text.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 5)
 
 export type Status = 'connecting' | 'waiting' | 'missing' | 'full' | 'old' | 'room' | 'fight' | 'over' | 'left' | 'broken'
-export interface RoomView { status: Status; code: string; me: PlayerId; fighters: [FighterId, FighterId]; ready: [boolean, boolean]; stage: ClashStageName; /** Fights won in this room. */ wins: [number, number]; /** Changes with every fight. */ match: number; quiet: boolean }
+export interface RoomView { status: Status; code: string; me: PlayerId; fighters: [FighterId, FighterId]; ready: [boolean, boolean]; stage: ClashStageName; /** Fights won in this room. */ wins: [number, number]; /** Changes with every fight. */ match: number; quiet: boolean; /** Waiting for a place to fight, see turnText. 0: not waiting. */ queue: number }
 /** Sent by both every moment, so a lost message fixes itself. Only the host's `go`, `wins` and `stage` count. */
-type Hello = { t: 'h'; v: number; id: string; to: string; host: boolean; f: FighterId; r: number; go: number; stage: ClashStageName }
-const isHello = (m: unknown): m is Hello => { const h = m as Hello; return Boolean(h) && h.t === 'h' && typeof h.id === 'string' && typeof h.to === 'string' && Number.isInteger(h.r) && Number.isInteger(h.go) && (FIGHTER_IDS as string[]).includes(h.f) }
+type Hello = { t: 'h'; v: number; id: string; to: string; host: boolean; f: FighterId; r: number; go: number; stage: ClashStageName; q: number }
+const isHello = (m: unknown): m is Hello => { const h = m as Hello; return Boolean(h) && h.t === 'h' && typeof h.id === 'string' && typeof h.to === 'string' && Number.isInteger(h.r) && Number.isInteger(h.go) && Number.isInteger(h.q) && (FIGHTER_IDS as string[]).includes(h.f) }
 
 export class ClashRoom {
   view: RoomView
@@ -46,22 +49,27 @@ export class ClashRoom {
   private now: () => number
   /** How long to look for the room. A code typed by hand may be wrong, so that one says so soon. */
   private patience: number
-  constructor(open: OpenLiveRoom, code: string, host: boolean, fighter: FighterId, stage: ClashStageName, changed: (view: RoomView) => void, now = () => Date.now(), patience = 6000) {
-    this.patience = patience
+  private ask: AskTurn | null
+  /** Gives back the place, or leaves the queue. */
+  private drop: (() => void) | null = null
+  private seated = false
+  constructor(open: OpenLiveRoom, code: string, host: boolean, fighter: FighterId, stage: ClashStageName, changed: (view: RoomView) => void, now = () => Date.now(), patience = 6000, ask: AskTurn | null = null) {
+    this.patience = patience; this.ask = ask
     this.host = host; this.changed = changed; this.now = now
     const me: PlayerId = host ? 0 : 1
-    this.view = { status: 'connecting', code, me, fighters: [fighter, fighter], ready: [false, false], stage, wins: [0, 0], match: 0, quiet: false }
+    this.view = { status: 'connecting', code, me, fighters: [fighter, fighter], ready: [false, false], stage, wins: [0, 0], match: 0, quiet: false, queue: 0 }
     this.opened = now()
     this.live = open(`clash-${code}`, m => this.receive(m), ready => {
       if (ready) { this.opened = this.now(); if (this.view.status === 'connecting') this.set({ status: 'waiting' }); this.hello() }
       else if (this.view.status === 'waiting') this.set({ status: 'connecting' })
     })
-    this.timer = setInterval(() => this.beat(), BEAT)
+    let n = 0
+    this.timer = setInterval(() => { if (this.view.status === 'fight' || ++n % CALM === 0) this.beat() }, BEAT)
   }
   private get me() { return this.view.me }
   private get other(): PlayerId { return this.me === 0 ? 1 : 0 }
   private set(patch: Partial<RoomView>) { if (this.closed) return; this.view = { ...this.view, ...patch }; this.changed(this.view) }
-  private hello() { this.live.manda({ t: 'h', v: VERSION, id: this.id, to: this.rival, host: this.host, f: this.view.fighters[this.me], r: this.wants[this.me], go: this.host ? this.view.match : 0, stage: this.view.stage } satisfies Hello) }
+  private hello() { this.live.manda({ t: 'h', v: VERSION, id: this.id, to: this.rival, host: this.host, f: this.view.fighters[this.me], r: this.wants[this.me], go: this.host ? this.view.match : 0, stage: this.view.stage, q: this.host ? this.view.queue : 0 } satisfies Hello) }
 
   /** Every moment: say you are here, and notice if the other one is not. */
   beat() {
@@ -72,9 +80,10 @@ export class ClashRoom {
     if (!this.rival) { if (!this.host && (status === 'waiting' || status === 'connecting') && this.now() - this.opened > this.patience) this.set({ status: 'missing' }); return }
     // Phones put a hidden page to sleep, so a guest does not take that silence for goodbye.
     if (silence > (status === 'room' && !this.host ? AWAY : GONE)) { this.lose(true); return }
-    const quiet = silence > QUIET; if (quiet !== this.view.quiet) this.set({ quiet })
+    const quiet = silence > (status === 'fight' ? QUIET : QUIET_CALM); if (quiet !== this.view.quiet) this.set({ quiet })
   }
   private lose(tell = false) {
+    this.giveUp()
     if (tell && this.view.status === 'fight') this.live.manda({ t: 'adios', id: this.id })
     this.net = null
     // Between fights the host keeps the room open for whoever comes back with the code.
@@ -98,6 +107,7 @@ export class ClashRoom {
     const fighters = [...this.view.fighters] as RoomView['fighters'], playing = this.view.status === 'fight'
     if (!playing) fighters[this.other] = m.f
     this.wants[this.other] = m.r
+    if (!this.host && !playing && m.q !== this.view.queue) this.set({ queue: m.q })
     const next = this.view.match + 1, ready: RoomView['ready'] = [this.wants[0] >= next, this.wants[1] >= next]
     if (!playing && (fighters[this.other] !== this.view.fighters[this.other] || ready.join() !== this.view.ready.join() || (!this.host && m.stage !== this.view.stage))) this.set({ fighters, ready, stage: this.host ? this.view.stage : m.stage })
     if (this.host) this.maybeStart(); else if (m.go > this.view.match) this.start(m.go)
@@ -112,26 +122,42 @@ export class ClashRoom {
     const ready = [...this.view.ready] as RoomView['ready']; ready[this.me] = on
     this.set({ ready }); this.hello(); if (this.host) this.maybeStart()
   }
-  private maybeStart() { const next = this.view.match + 1; if ((this.view.status === 'room' || this.view.status === 'over') && this.wants[0] >= next && this.wants[1] >= next) { this.start(next); this.hello() } }
+  private maybeStart() {
+    if (this.view.status !== 'room' && this.view.status !== 'over') return
+    const next = this.view.match + 1
+    if (this.wants[0] < next || this.wants[1] < next) { this.giveUp(); return }
+    // Both are ready: the fight starts when there is a place for it.
+    if (this.ask && !this.seated) {
+      this.drop ??= this.ask('tekno-ko', 2, turn => {
+        if (this.closed) return
+        this.seated = turn.state === 'in'; const queue = turnCode(turn)
+        if (queue !== this.view.queue) { this.set({ queue }); this.hello() }
+        if (this.seated) this.maybeStart()
+      })
+      return
+    }
+    this.start(next); this.hello()
+  }
+  private giveUp() { this.drop?.(); this.drop = null; this.seated = false; if (this.view.queue) { this.set({ queue: 0 }); this.hello() } }
   private start(match: number) {
     const [p1, p2] = this.view.fighters
     this.net = new Rollback(createClash({ p1, p2 }), this.me, p => this.live.manda({ ...p, id: this.id, m: match }))
     this.fed = this.now() + LOADING
-    this.set({ status: 'fight', match, ready: [false, false], quiet: false })
+    this.set({ status: 'fight', match, ready: [false, false], quiet: false, queue: 0 })
   }
 
   /** One frame of the fight, called by the stage. */
   step(input: ClashInput): ClashEvent[] {
     const net = this.net; if (!net || (this.view.status !== 'fight' && this.view.status !== 'over')) return []
     const events = net.step(input)
-    if (net.broken) { this.set({ status: 'broken' }); return events }
+    if (net.broken) { this.giveUp(); this.set({ status: 'broken' }); return events }
     const over = events.find(e => e.type === 'over')
     if (over && this.counted < this.view.match) {
       this.counted = this.view.match
       const wins = [...this.view.wins] as RoomView['wins']; if (net.state.winner === 0 || net.state.winner === 1) wins[net.state.winner]++
-      this.set({ status: 'over', wins })
+      this.giveUp(); this.set({ status: 'over', wins })
     }
     return events
   }
-  close() { if (this.closed) return; this.live.manda({ t: 'adios', id: this.id }); this.closed = true; clearInterval(this.timer); this.net = null; this.live.cierra() }
+  close() { if (this.closed) return; this.giveUp(); this.live.manda({ t: 'adios', id: this.id }); this.closed = true; clearInterval(this.timer); this.net = null; this.live.cierra() }
 }

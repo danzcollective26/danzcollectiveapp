@@ -2,6 +2,7 @@ import { useBackStep } from '../backStep'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { wantsDaily } from '../dailyBoard'
 import { invitedRoom } from '../invite'
+import { turnText } from '../turno'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createClashAudio, type ClashAudio } from './audio'
 import { createCpu, cpuInput, dummyInput, DIFFICULTY_LABEL, type Cpu, type Difficulty, type DummyMode } from './ai'
@@ -512,7 +513,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       <p>{result.text}</p>
       {setup.mode === 'cpu' && <small>Récord local: {record.wins} G · {record.losses} P</small>}
       {together && online && <><small>En esta sala: tú {online.wins[side]}, tu rival {online.wins[side === 0 ? 1 : 0]}</small>
-        {online.status === 'left' ? <small role="status">Tu rival se ha ido.</small> : <button type="button" className="clash-go" disabled={online.ready[side]} onClick={() => { prepare(); room.current?.ready() }}>{online.ready[side] ? 'ESPERANDO A TU RIVAL…' : online.ready[side === 0 ? 1 : 0] ? 'TU RIVAL QUIERE LA REVANCHA' : 'REVANCHA'}</button>}</>}
+        {online.status === 'left' ? <small role="status">Tu rival se ha ido.</small> : <button type="button" className="clash-go" disabled={online.ready[side]} onClick={() => { prepare(); room.current?.ready() }}>{online.ready[side] ? online.queue ? 'EN LA COLA…' : 'ESPERANDO A TU RIVAL…' : online.ready[side === 0 ? 1 : 0] ? 'TU RIVAL QUIERE LA REVANCHA' : 'REVANCHA'}</button>}{online.queue !== 0 && online.status === 'over' && <small role="status">{turnText(online.queue)}</small>}</>}
       {bout.rung && <small>{champion ? `ARCADE completado con ${FIGHTERS[bout.fighters[0]].name}. Mejor marca: ${continues(arcade.cleared[bout.fighters[0]] ?? 0)}.` : won ? `Llevas ${bout.step + 1} de ${ARCADE_STEPS}. Siguiente: ${FIGHTERS[arcadeLadder(bout.fighters[0])[bout.step + 1].rival].name}.` : 'No pierdes el sitio: el mismo rival te espera.'}</small>}
       {bout.daily && <DailyCard daily={bout.daily} view={dailyView(daily, bout.daily.day)} />}
       {bout.daily && won && <button type="button" className="clash-go" onClick={() => void share(bout.daily!)}>COMPARTIR</button>}

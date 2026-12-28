@@ -54,6 +54,7 @@ Usa la migración `20261228090000_danz_hotel_live.sql`, aplicada el 27/12/2026. 
 - 120 personas en directo como mucho, 10 por sala y hasta 8 copias de cada una. Lleno, se entra a solas y se pasa al directo cuando alguien sale.
 - Ya no hay canal general: cuánta gente hay lo dice el servidor por HTTP, que no gasta mensajes. En casa con la puerta cerrada no se abre conexión, y a solas en una sala no se manda nada.
 - El destino de cada toque sale al momento con poca gente y se agrupa (hasta 2,5 s) según `load`, la suma de los cuadrados de cada sala.
+- Con partidas de otros juegos en marcha, a una sala con gente solo se entra si queda sitio en el directo (`danz_live_turns`); si no, a solas.
 - Son cálculos: no se ha medido con gente real. Si muchas salas se llenan a la vez, lo primero que se agota son los mensajes, no las conexiones.
 
 ## Chat y moderación

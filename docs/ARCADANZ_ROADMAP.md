@@ -452,3 +452,4 @@ Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, p
 - Fuera a propósito: MIKE&MONEY, porque sus mejoras permanentes harían injusta la tabla, y EL LOCAL, porque no tiene partida que comparar.
 - TEKNO K.O. online (`src/arcade/clash/rollback.ts` y `room.ts`): los dos móviles calculan el mismo combate y solo se mandan los botones, por el canal en directo que ya usaba LETRA PEQUEÑA.
 - SEIS online: el servidor reparte y valida cada jugada; hace falta cuenta.
+- Cola de entrada (`src/arcade/turno.ts`, `danz_live_turn`): el plan gratuito da 100 mensajes por segundo; se reparten como mucho 96. Quien juega conserva el sitio aunque lleguen otros; un móvil que desaparece lo suelta a los 50 segundos. Sin la migración aplicada no empieza ninguna partida rápida, así que va antes de publicar.

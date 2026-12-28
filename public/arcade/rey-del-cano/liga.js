@@ -114,12 +114,12 @@ apunta: entrar, cuenta: () => A.puente().cuenta(), crear: () => A.editar(),
     await mira(); if (cual === c) lat = setInterval(mira, 10000);
   }
   function abre(c, clave) {
-    red = new Directo({ abre: A.puente().abre, sala: clave, jefe: soyA(c), est: lee(c.id), cambia: () => { if (red && cual === c) red.M ? espera() : pintaSala(); }, guarda: est => { try { localStorage.setItem('reydelcano-directo', JSON.stringify({ cruce: c.id, est })); } catch (e) {} },
+    red = new Directo({ abre: A.puente().abre, turno: A.puente().turno, sala: clave, jefe: soyA(c), est: lee(c.id), cambia: () => { if (red && cual === c) red.M ? espera() : pintaSala(); }, guarda: est => { try { localStorage.setItem('reydelcano-directo', JSON.stringify({ cruce: c.id, est })); } catch (e) {} },
       empieza: est => { enSala = false; A.jugar({ m: 'directo', k: 0, cruce: c.id, a: banda(V.yo), b: banda(rival(c)), niv: 1.4, meta: 5, t: 150, regla: '', soyA: soyA(c), can: c.j, red }, est); } });
     pintaSala();
   }
   function pintaSala(aviso) {
-    if (!enSala) return; const c = cual, r = nom(rival(c)), si = red?.hay, ellos = si && red.rival.listo, h = !red ? aviso || 'Entrando al vestuario' : aviso ? aviso : !red.dentro ? 'Conectando' : si ? ellos ? `${r} está listo.` : `${r} está en el vestuario.` : c.esta ? `${r} está entrando.` : `${r} todavía no ha llegado. Deja esta pantalla abierta.`;
+    if (!enSala) return; const c = cual, r = nom(rival(c)), si = red?.hay, ellos = si && red.rival.listo, h = !red ? aviso || 'Entrando al vestuario' : aviso ? aviso : !red.dentro ? 'Conectando' : red.cola && A.puente().aviso ? A.puente().aviso(red.cola) : si ? ellos ? `${r} está listo.` : `${r} está en el vestuario.` : c.esta ? `${r} está entrando.` : `${r} todavía no ha llegado. Deja esta pantalla abierta.`;
     caja(`<h2>Vestuario</h2><p>Contra ${r}, los dos a la vez. Gana quien llegue antes a 5 goles o vaya por delante a los dos minutos y medio.</p><p class="nota" role="status">${h}</p>${red && red.est ? `<p>Seguís donde lo dejasteis: ${red.est.goles.join(' a ')}.</p>` : ''}`, [[red && red.listo ? 'Esperando a tu rival' : 'Estoy listo', () => { if (red && !red.listo) { red.listo = true; A.pantalla(); red.late(); pintaSala(); } }], ...A.puente()?.invita && !si ? [['Avisar a mi rival', async () => { const q = await A.puente().invita(String(c.id)); if (cual === c && !red?.M && q === 'copied') pintaSala('Enlace copiado. Pégaselo a tu rival.'); }]] : [], ['Salir del vestuario', () => { corta(); cierra(); carga(true); }]]);
   }
   function espera() { if (red.espera) caja(`<h2>Se ha cortado</h2><p>Esperando a que vuelva ${nom(rival(cual))}. El marcador está guardado.</p>`, [['Seguir esperando', () => {}], ['Salir y seguir otro día', () => { corta(); A.menu('liga'); carga(true); }]]); else if ($('capa').querySelector('h2')?.textContent === 'Se ha cortado') cierra(); }

@@ -1,4 +1,5 @@
 import { sentLink, stubShare } from './helpers/share'
+import { Turns } from './helpers/turns'
 import { expect, test, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test'
 
 const quiet = (page: Page) => page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
@@ -67,6 +68,7 @@ test('a DANZPORTER head can drive the tank, and phone Back goes one step at a ti
 
 test('two phones meet with one tap and a link, play live, and quitting gives the duel to the other', async ({ page, context }) => {
   test.setTimeout(180_000)
+  const turns = new Turns(1); turns.playing.add('another match'); await turns.serve(context)
   await relay(context); const rival = await context.newPage()
   // Two phones, two phone screens: drawing both at desktop size without a GPU starves the run.
   for (const p of [page, rival]) await p.setViewportSize({ width: 390, height: 844 })
@@ -80,6 +82,8 @@ test('two phones meet with one tap and a link, play live, and quitting gives the
   await rival.bringToFront(); await rival.goto(link); await expect(game(rival).locator('#rdn')).toHaveText(`Sala ${code}`, { timeout: 60_000 })
   await expect(game(page).locator('#sbox')).toContainText('¡Estáis todos!', { timeout: 20_000 })
   await page.bringToFront(); await game(page).getByRole('button', { name: 'Empezar' }).click()
+  for (const p of [page, rival]) { await p.bringToFront(); await expect(game(p).locator('#sbox')).toContainText('Sois los siguientes', { timeout: 20_000 }) }
+  turns.playing.delete('another match'); await page.bringToFront()
   for (const p of [page, rival]) await expect(game(p).locator('#hud')).toBeVisible({ timeout: 20_000 })
   await rival.bringToFront()
   // The pause key works with a mouse too, when the game holds the pointer. Pressing it while already paused would resume.

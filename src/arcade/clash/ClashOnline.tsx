@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { forgetInvite, shareInvite } from '../invite'
+import { liveTurns, turnText } from '../turno'
 import { liveRooms } from '../letra/liveRoom'
 import type { FighterDef } from './fighters'
 import { AWAY, ClashRoom, cleanCode, newCode, type RoomView } from './room'
@@ -22,7 +23,7 @@ export function ClashOnline({ room, view, fighter, stage, invited, onView, onRea
     setBusy(false)
     if (!client) { setNote('El online no está disponible ahora mismo.'); return }
     room.current?.close()
-    const next: ClashRoom = new ClashRoom(liveRooms(client), with_, host, fighter, stage, v => { if (room.current === next || room.current === null) onView(v) }, undefined, patience)
+    const next: ClashRoom = new ClashRoom(liveRooms(client), with_, host, fighter, stage, v => { if (room.current === next || room.current === null) onView(v) }, undefined, patience, liveTurns(client))
     room.current = next; onView(next.view)
   }
   useEffect(() => {
@@ -55,8 +56,8 @@ export function ClashOnline({ room, view, fighter, stage, invited, onView, onRea
         : view.status === 'waiting' ? view.me === 0
           ? <><p role="status">Esperando a tu amigo. Puedes ir eligiendo luchador.</p><button type="button" className="clash-go" onClick={() => void send(view.code)}>INVITAR</button></>
           : <p role="status">Ya estás dentro. En cuanto tu amigo vuelva al juego, empezáis. Ve eligiendo luchador.</p>
-        : <><p role="status">{view.quiet ? 'Tu rival está fuera un momento. No cierres esta pantalla.' : view.ready[rival] ? 'Tu rival está listo.' : view.ready[me] ? 'Esperando a que tu rival esté listo.' : 'Tu rival ha llegado. Elige luchador.'}</p>
-          <button type="button" className="clash-go" aria-pressed={view.ready[me]} onClick={() => { onReady(); room.current?.ready(!view.ready[me]) }}>{view.ready[me] ? 'ESPERA, CAMBIO' : 'LISTO'}</button></>}
+        : <><p role="status">{view.queue ? turnText(view.queue) : view.quiet ? 'Tu rival está fuera un momento. No cierres esta pantalla.' : view.ready[rival] ? 'Tu rival está listo.' : view.ready[me] ? 'Esperando a que tu rival esté listo.' : 'Tu rival ha llegado. Elige luchador.'}</p>
+          <button type="button" className="clash-go" aria-pressed={view.ready[me]} onClick={() => { onReady(); room.current?.ready(!view.ready[me]) }}>{view.ready[me] ? view.queue ? 'SALIR DE LA COLA' : 'ESPERA, CAMBIO' : 'LISTO'}</button></>}
       <p className="clash-code"><span>SALA</span><b>{view.code}</b></p>
       <button type="button" onClick={leave}>SALIR DE LA SALA</button>
     </>}

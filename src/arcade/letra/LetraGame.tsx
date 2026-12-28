@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react'
 import { useOptionalAuth } from '../../auth/AuthProvider'
 import { useBackStep } from '../backStep'
 import { forgetInvite, invitedRoom, shareInvite, type InviteResult } from '../invite'
+import { liveTurns, turnCode, turnText } from '../turno'
 import { liveRooms, type OpenLiveRoom } from './liveRoom'
 import './letra.css'
 
-type GameWindow = Window & { letra?: { conecta: (open: OpenLiveRoom | null, exit: () => void, invite: (code: string) => Promise<InviteResult>, room: string) => void; atras: () => boolean } }
+type GameWindow = Window & { letra?: { conecta: (open: OpenLiveRoom | null, exit: () => void, invite: (code: string) => Promise<InviteResult>, room: string, turno: ((size: number, on: (code: number) => void) => () => void) | null, aviso: typeof turnText) => void; atras: () => boolean } }
 
 /**
  * LETRA PEQUEÑA · shops, lies and cheating in 3D. The whole game lives in /arcade/letra-pequena and opens inside
@@ -26,7 +27,8 @@ export default function LetraGame({ onBack }: { onBack: () => void }) {
     window.clearTimeout(waiting.current)
     const letra = game()
     if (!letra) { waiting.current = window.setTimeout(connect, 150); return }
-    letra.conecta(client ? liveRooms(client) : null, () => back.current(), code => shareInvite('letra-pequena', code), invited.current)
+    const ask = client ? liveTurns(client) : null
+    letra.conecta(client ? liveRooms(client) : null, () => back.current(), code => shareInvite('letra-pequena', code), invited.current, ask && ((size, on) => ask('letra-pequena', size, t => on(turnCode(t)))), turnText)
     invited.current = ''
     frame.current?.contentWindow?.focus()
   }

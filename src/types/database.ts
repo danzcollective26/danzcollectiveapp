@@ -306,6 +306,8 @@ export type Database = {
       danz_snake_start: { Args: {p_id:string;p_mode:string;p_alias:string}; Returns:Json }
       danz_snake_submit: { Args: {p_id:string;p_moves:string}; Returns:Json }
       danz_hotel_pulse: { Args: { p_tab: string; p_place: string; p_name: string; p_open?: boolean; p_kind?: string | null; p_enter?: boolean }; Returns: Json }
+      danz_live_turn: { Args: { p_key: string; p_game: string; p_size: number }; Returns: Json }
+      danz_live_leave: { Args: { p_key: string }; Returns: undefined }
       danz_hotel_leave: { Args: { p_tab: string }; Returns: undefined }
       danz_hotel_say: { Args: { p_text: string }; Returns: Json }
       danz_hotel_report: { Args: { p_who: string; p_reason: string }; Returns: Json }

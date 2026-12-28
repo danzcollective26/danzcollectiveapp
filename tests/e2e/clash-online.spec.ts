@@ -1,12 +1,13 @@
 import { expect, test, type Browser } from '@playwright/test'
 import { RealtimeHub } from './helpers/realtimeHub'
 import { sentLink, stubShare } from './helpers/share'
+import { Turns } from './helpers/turns'
 import { mockSupabase } from './helpers/supabase'
 
-const phone = async (browser: Browser, hub: RealtimeHub, url: string) => {
+const phone = async (browser: Browser, hub: RealtimeHub, url: string, turns = new Turns()) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' })
   await hub.attach(context)
-  const page = await context.newPage(); await mockSupabase(page); await stubShare(page)
+  const page = await context.newPage(); await mockSupabase(page); await turns.serve(page); await stubShare(page)
   // The flat look: this browser has no graphics card for two 3D stages.
   await page.addInitScript(() => localStorage.setItem('danz-clash-setup-v1', JSON.stringify({ mode: 'arcade', look: 'retro', muted: true })))
   await page.goto(url); return page
@@ -43,5 +44,25 @@ test('two phones meet with one tap and a link, fight the same fight and say good
   await expect(a.getByRole('dialog', { name: 'Combate cortado' })).toContainText('TU RIVAL SE HA IDO')
   await a.screenshot({ path: info.outputPath('left.png') })
   await a.getByRole('button', { name: 'SALIR AL MENÚ' }).click(); await expect(a.getByRole('button', { name: 'INVITAR A UN AMIGO' })).toBeVisible()
+  await a.context().close(); await b.context().close()
+})
+
+test('with the online full, the fight waits its turn on both phones and starts by itself', async ({ browser }, info) => {
+  test.setTimeout(80_000)
+  const hub = new RealtimeHub(), turns = new Turns(1); turns.playing.add('another match')
+  const a = await phone(browser, hub, '/?seccion=arcade&juego=tekno-ko', turns)
+  await a.getByRole('button', { name: 'CON UN AMIGO' }).click(); await a.getByRole('button', { name: 'INVITAR A UN AMIGO' }).click()
+  await expect(a.getByText('Esperando a tu amigo')).toBeVisible()
+  const b = await phone(browser, hub, await sentLink(a), turns)
+  await expect(b.getByText('Tu rival ha llegado')).toBeVisible()
+  for (const p of [a, b]) await p.getByRole('button', { name: 'LISTO', exact: true }).click()
+  for (const p of [a, b]) await expect(p.getByText('Sois los siguientes')).toBeVisible()
+  await a.screenshot({ path: info.outputPath('queue.png') }); await expect(a.locator('.clash-fight')).toHaveCount(0)
+  // The other match ends: nobody has to press anything.
+  turns.playing.delete('another match')
+  for (const p of [a, b]) await expect(p.locator('.clash-fight canvas')).toBeVisible({ timeout: 30_000 })
+  expect(turns.playing.size).toBe(1)
+  await a.getByRole('button', { name: 'Pausa' }).click(); await a.getByRole('button', { name: 'ABANDONAR' }).click()
+  await expect.poll(() => turns.playing.size).toBe(0)
   await a.context().close(); await b.context().close()
 })

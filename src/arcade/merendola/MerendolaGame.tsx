@@ -3,10 +3,11 @@ import { useOptionalAuth } from '../../auth/AuthProvider'
 import { useBackStep } from '../backStep'
 import { forgetInvite, invitedRoom, shareInvite, type InviteResult } from '../invite'
 import { listHeads } from '../kart/head/store'
+import { liveTurns, turnCode, turnText } from '../turno'
 import { liveRooms, type OpenLiveRoom } from './liveRoom'
 import './merendola.css'
 
-type Extras = { cabezas: { name: string; png: string }[]; enlace: string; codigo?: string; invita: (code: string) => Promise<InviteResult> }
+type Extras = { cabezas: { name: string; png: string }[]; enlace: string; turno: ((size: number, on: (code: number) => void) => () => void) | null; aviso: typeof turnText; codigo?: string; invita: (code: string) => Promise<InviteResult> }
 type GameWindow = Window & { merendola?: { conecta: (open: OpenLiveRoom | null, exit: () => void, extras: Extras) => void; para: () => void; atras: () => boolean } }
 
 /**
@@ -25,13 +26,14 @@ export default function MerendolaGame({ onBack }: { onBack: () => void }) {
   const invited = useRef(invitedRoom())
   const connect = async () => {
     const invita = (code: string) => shareInvite('merendola', code), codigo = invited.current
+    const ask = client ? liveTurns(client) : null, turno: Extras['turno'] = ask && ((size, on) => ask('merendola', size, t => on(turnCode(t)))), aviso = turnText
     invited.current = ''
     const link = `${window.location.origin}/?seccion=arcade&juego=merendola`, open = client ? liveRooms(client) : null, exit = () => back.current()
-    game()?.conecta(open, exit, { cabezas: [], enlace: link, codigo, invita })
+    game()?.conecta(open, exit, { cabezas: [], enlace: link, codigo, invita, turno, aviso })
     frame.current?.contentWindow?.focus()
     try {
       const heads = await listHeads()
-      if (heads.length) game()?.conecta(open, exit, { cabezas: heads.map(({ name, png }) => ({ name, png })), enlace: link, invita })
+      if (heads.length) game()?.conecta(open, exit, { cabezas: heads.map(({ name, png }) => ({ name, png })), enlace: link, invita, turno, aviso })
     } catch { /* Sin acceso a los cabezones se juega igual, con los personajes del juego. */ }
   }
   useBackStep(true, () => { if (!game()?.atras()) back.current() })
