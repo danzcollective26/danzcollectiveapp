@@ -24,6 +24,8 @@ before(async () => {
   await db.exec(snake.replace('create extension if not exists pg_cron;', '-- cron fixture'))
   await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_snake_podium_identity.sql'))}`))
   await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_seis.sql'))}`))
+  // Las salas online cambian el SEIS para varios humanos: la partida en solitario debe rejugarse igual.
+  await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_game_rooms.sql'))}`))
   for (const [id, handle] of [[A, 'fixture_a'], [B, 'fixture_b']] as const) {
     await db.query('update auth.users set email=$2, email_confirmed_at=now() where id=$1', [id, `${handle}@example.invalid`])
     await db.query("insert into danz_private.instagram_links(user_id, handle, status, challenge, verified_at) values($1,$2,'verified','local-fixture',now())", [id, handle])

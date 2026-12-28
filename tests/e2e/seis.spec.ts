@@ -129,3 +129,15 @@ test('the landscape table keeps messages, deck, colour and hand apart, with a si
   const hit = await table.locator('.seis-deck').evaluate(deck => { const r = deck.getBoundingClientRect(); return [0.1, 0.5, 0.9].every(k => deck.contains(document.elementFromPoint(r.left + r.width * k, r.top + r.height / 2))) })
   expect(hit).toBe(true)
 })
+
+test('online con amigos opens from the menu and from an invite link, and asks to sign in', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/?seccion=arcade&juego=seis')
+  await page.getByRole('button', { name: 'JUGAR CON UN AMIGO' }).click()
+  await expect(page.getByRole('heading', { name: 'SEIS ONLINE' })).toBeVisible()
+  await expect(page.getByText(/iniciar sesión/)).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('button', { name: 'JUGAR AHORA', exact: true })).toBeVisible()
+  await page.goto('/?seccion=arcade&juego=seis&sala=K7QXP')
+  await expect(page.getByRole('heading', { name: 'SEIS ONLINE' })).toBeVisible()
+})
