@@ -1,7 +1,7 @@
 # HOTEL DANZ
 
 Un hotel por salas, en directo, con el píxel isométrico del Idle Studio. Código en `src/arcade/hotel/`, carpeta que comparte con EL LOCAL (`Local.tsx` y los archivos que nombra `docs/DANZ_IDLE_STUDIO.md`).
-Se abre desde la biblioteca de Arcade (portada provisional), con `?seccion=arcade&juego=hotel` o desde `/test`. No concede DANZPOINTS.
+Se abre desde la biblioteca de Arcade (portada `public/arcade/hotel-danz/portada-v1.webp`, dibujada con los muñecos y objetos del juego), con `?seccion=arcade&juego=hotel` o desde `/test`. No concede DANZPOINTS.
 
 | Archivo | Qué hace |
 | --- | --- |

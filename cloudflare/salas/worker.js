@@ -33,7 +33,7 @@ const portero = (env, ruta) => env.PORTERO.get(env.PORTERO.idFromName('unico')).
 export class Sala {
   constructor(ctx, env) {
     this.ctx = ctx; this.env = env
-    this.mensajes = 0; this.desde = Date.now(); this.nombre = ''; this.ritmo = new WeakMap()
+    this.mensajes = 0; this.desde = Date.now(); this.ritmo = new WeakMap()
     // El latido lo contesta Cloudflare sin despertar la sala.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('p', 'p'))
   }
@@ -44,7 +44,7 @@ export class Sala {
     // Solo se pide permiso para abrir la sala: a quien llega a una abierta se le deja entrar siempre.
     if (!dentro) {
       this.desde = Date.now(); this.mensajes = 0
-      try { if (!(await (await portero(this.env, `/abre?sala=${base(nombre)}`)).json()).si) no = LLENO } catch { no = LLENO }
+      try { if (!(await (await portero(this.env, '/abre?sala=' + base(nombre))).json()).si) no = LLENO } catch { no = LLENO }
     }
     if (no) { servidor.accept(); servidor.close(no, 'lleno') }
     else { this.ctx.acceptWebSocket(servidor); servidor.serializeAttachment(nombre); this.mensajes += 20 }
@@ -69,7 +69,7 @@ export class Sala {
     const m = this.mensajes, s = Math.min(3600, Math.ceil((Date.now() - this.desde) / 1000)), nombre = ws.deserializeAttachment()
     this.mensajes = 0; this.desde = Date.now()
     // El canal de una partida se cierra antes que su sala: no la da por acabada.
-    try { await portero(this.env, `/gasta?sala=${base(nombre)}&m=${m}&s=${s}&fin=${fin && nombre === base(nombre) ? 1 : 0}`) } catch { /* se pierde una cuenta, no una partida */ }
+    try { await portero(this.env, '/gasta?sala=' + base(nombre) + '&m=' + m + '&s=' + s + '&fin=' + (fin && nombre === base(nombre) ? 1 : 0)) } catch { /* se pierde una cuenta, no una partida */ }
   }
 }
 

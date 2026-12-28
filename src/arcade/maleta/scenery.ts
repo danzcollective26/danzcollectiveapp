@@ -54,8 +54,8 @@ export const boards = () => paint(1024, 512, g => {
 })
 
 /** Inside of the lid. The lower half stays clear: that is where the held piece travels. */
-export const lidInside = () => paint(1024, 500, g => {
-  g.fillStyle = '#4a2391'; g.fillRect(0, 0, 1024, 500); g.save(); g.lineWidth = 9; g.strokeStyle = '#3f1c80'; for (let x = -500; x < 1100; x += 74) { g.beginPath(); g.moveTo(x, 510); g.lineTo(x + 510, 0); g.stroke() } g.restore()
+export const lidInside = (base: string, line: string) => paint(1024, 500, g => {
+  g.fillStyle = base; g.fillRect(0, 0, 1024, 500); g.save(); g.lineWidth = 9; g.strokeStyle = line; for (let x = -500; x < 1100; x += 74) { g.beginPath(); g.moveTo(x, 510); g.lineTo(x + 510, 0); g.stroke() } g.restore()
   const v = g.createLinearGradient(0, 0, 0, 500); v.addColorStop(0, '#120e1600'); v.addColorStop(1, '#120e1688'); g.fillStyle = v; g.fillRect(0, 0, 1024, 500)
   g.save(); g.translate(512, 104); g.rotate(-.03); g.fillStyle = INK; g.beginPath(); g.roundRect(-150, -72, 300, 144, 26); g.fill(); g.lineWidth = 8; g.strokeStyle = ACID; g.beginPath(); g.roundRect(-136, -58, 272, 116, 18); g.stroke(); g.fillStyle = ACID; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `92px ${FONT}`; g.fillText('06:00', 0, 6); g.restore()
   sticker(g, 186, 100, -.09, 230, 78, ACID, INK, 'FRÁGIL (YO)', 38); sticker(g, 836, 104, .08, 250, 72, PINK, PAPER, 'NO ES EQUIPAJE', 32)

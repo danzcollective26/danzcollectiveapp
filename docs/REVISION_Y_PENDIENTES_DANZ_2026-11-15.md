@@ -1874,7 +1874,13 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 - **Pedido**: «Publicslo» (publícalo), tras aplicar la migración del directo.
 - **Implementado**: entrada propia en la biblioteca de Arcade, la última de la lista. Va con una imagen del propio juego (`public/arcade/hotel-danz/portada-provisional-v1.webp`), provisional y sin aprobar.
-- **Pendiente**: portada definitiva y nombre, y lo pendiente de HD07.
+- **Pendiente**: nombre, y lo pendiente de HD07.
+
+### HD09 — Portada de HOTEL DANZ, 28/12/2026
+
+- **Pedido**: «Sorprendeme», al ofrecerle preparar la portada.
+- **Implementado**: `public/arcade/hotel-danz/portada-v1.webp`, el hotel visto por sus ventanas con gente del colectivo en cada sala. Sustituye a la imagen provisional de HD08. Hecha con los dibujos del propio juego.
+- **Pendiente**: visto bueno del propietario y publicarla.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 
@@ -1915,6 +1921,7 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 - LA GIRA (27/12, elegida por el propietario en tarjeta): modo de 15 bolos con encargo y piezas contadas; si lo cumples, la maleta cierra. Estrellas según las piezas que sobran. Desde el 6 aparecen maleta estrecha, trastos (salen con una unión al lado) y, desde el 11, piezas frágiles. Cada quinto bolo es gordo. Código en `src/arcade/maleta/tour.ts`; progreso solo en el navegador, sin DANZPOINTS. Dificultad ajustada con jugadores simulados, no con personas. Los nombres y frases de los bolos son nuestros, sin aprobar. MALETA LIBRE y la de hoy no cambian.
 - LA MALETA entra en la biblioteca del Arcade (27/12, autorizado por el propietario en tarjeta: «Publicar ya»).
 - Portada con Alpi (27/12, pedida por el propietario): foto de Alpi riéndose con su cámara, enviada por el propietario (descartadas la foto seria y el dibujo; nada encima de la cara). `portada-alpi-v1.webp` sustituye a la de Roncero; en el menú del juego va por capas (`menu-alpi-*`) y Alpi se balancea despacio.
+- Premios de LA GIRA (28/12, «Dale» del propietario): los tres bolos gordos (5, 10 y 15) regalan una maleta, LA ÁCIDA, LA DEL AFTER y LA DE ORO. Solo cambian el aspecto y valen en los tres modos; se eligen en LA GIRA y en Ajustes (`src/arcade/maleta/skins.ts`). Quien ya pasó esos bolos las tiene abiertas. Nombres y colores de Claude.
 - No probado: móvil físico, iPhone, sonido real ni fluidez con tarjeta gráfica.
 - Revertir: cerrar el PR; `src/arcade/maleta/` y `public/arcade/maleta/` no los usa nadie más.
 
@@ -2076,7 +2083,7 @@ El propietario eligió el 27/12 «Arreglos y LA MALETA a la vez».
 | OC04 | Invitar con el botón de compartir en todos los juegos con online, y menos modos a la vista (petición del propietario, 28/12). Un solo sistema (`src/arcade/invite.ts`): el enlace abre el juego dentro de la sala. TEKNO K.O., SEIS, Merendola Blindada y Letra pequeña: «Jugar con un amigo»; Rey del Caño: «Avisar a mi rival»; HOTEL DANZ: «Invitar» a la sala. Si el juego pide cuenta, la invitación espera una hora y sale en «Tu cuenta». Quien llega por enlace espera hasta tres minutos a quien invita. | Implementado y probado entre navegadores con red simulada. Sin probar: móviles reales, y si en iPhone el enlace abre la app instalada. | P1. Probar entre dos móviles. Todo juego nuevo con online usa este sistema. |
 | OC05 | Cola de entrada para el online (petición del propietario, 28/12: «que eso sí o sí exista»). Con el directo lleno, una partida nueva espera su turno por orden y empieza sola cuando cabe; la que está en marcha no se corta. TEKNO K.O., Merendola, Letra pequeña y Rey del Caño; el hotel y SEIS cuentan y el hotel cede sitio. Caben a la vez un TEKNO K.O., o dos duelos de tanques, o una partida de tanques de cuatro, o un Rey del Caño, más unas cuantas de Letra pequeña. | Implementado y probado con servidor simulado y base local; migración `20261228160000` aplicada por el propietario y comprobada el 28/12; sin medir con móviles reales | Alta | Prueba con cuatro móviles |
 | OC06 | Resumen de goles en el directo de Rey del Caño (petición del propietario, 28/12: «solo del que se juega online»). Cada móvil guarda la jugada de cada gol y al acabar sale «Ver los goles»; tocar pasa al siguiente. No gasta mensajes ni se guarda después. | Implementado y probado con dos pantallas simuladas; sin móviles reales | Media | Probarlo en un partido de liga en directo |
-| OC07 | Pasar a Cloudflare el directo de los juegos rápidos (petición del propietario, 28/12: «Haz lo de cloudfare»). Servidor en `cloudflare/salas`, cliente en `src/arcade/directo.ts`. Si Cloudflare está lleno, gastado o bloqueado por la red de alguien, toda la sala pasa sola a Supabase, con su cola. | Implementado y probado contra el servidor en local; sin publicar en Cloudflare (`VITE_DIRECTO_URL` vacío: la app sigue por Supabase) | Alta | El propietario conecta su cuenta; publicar `danz-salas` y poner su dirección |
+| OC07 | Pasar a Cloudflare el directo de los juegos rápidos (petición del propietario, 28/12: «Haz lo de cloudfare»). Servidor en `cloudflare/salas`, cliente en `src/arcade/directo.ts`. Si Cloudflare está lleno, gastado o bloqueado por la red de alguien, toda la sala pasa sola a Supabase, con su cola. | Servidor `danz-salas` publicado el 28/12 en la cuenta gratuita del propietario (`danz-salas.danzcollective.workers.dev`); la app que lo usa está en el PR 194, sin publicar. Probado en local con dos móviles simulados; falta con móviles reales | Alta | Probarlo con dos móviles y publicar |
 
 Límites conocidos: la marca la envía el móvil y el servidor solo comprueba topes y ritmo, así que un tramposo podría colar una falsa. Por eso no da DANZPOINTS. El plan gratuito de Supabase permite 100 mensajes por segundo para todo el proyecto: con las simulaciones, uno o dos duelos de TEKNO K.O. a la vez.
 

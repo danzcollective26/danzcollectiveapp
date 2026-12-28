@@ -81,3 +81,17 @@ test('the phone Back button goes one step at a time: pause, menu, library', asyn
   await page.goBack(); await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible()
   await page.goBack(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })
+
+test('the big gigs give a case that can be worn in every mode', async ({ page }) => {
+  await page.addInitScript(() => { if (!localStorage.getItem('danz-maleta-gira-v1')) localStorage.setItem('danz-maleta-gira-v1', '[3,2,3,1,3,2,1,1,1]') })
+  await page.goto('/?seccion=arcade&juego=la-maleta')
+  await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  const map = page.getByRole('dialog', { name: 'LA GIRA' }), cases = map.getByRole('group', { name: 'Tu maleta' })
+  await expect(cases.getByRole('button', { name: 'LA DE ORO: se gana en el bolo 15' })).toBeDisabled()
+  await cases.getByRole('button', { name: 'LA ÁCIDA' }).click()
+  await expect(cases.getByRole('button', { name: 'LA ÁCIDA' })).toHaveAttribute('aria-pressed', 'true')
+  await map.getByRole('button', { name: /Bolo 10: EL AFTER/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Bolo 10: EL AFTER' }).getByText('LA DEL AFTER')).toBeVisible({ timeout: 20_000 })
+  await page.reload(); await page.getByRole('button', { name: 'Ajustes' }).click()
+  await expect(page.getByRole('group', { name: 'Tu maleta' }).getByRole('button', { name: 'LA ÁCIDA' })).toHaveAttribute('aria-pressed', 'true')
+})

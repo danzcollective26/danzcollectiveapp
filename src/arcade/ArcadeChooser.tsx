@@ -34,8 +34,8 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   { id: 'letra', name: 'Letra pequeña', detail: 'Tiendas, trolas y trampas, de 1 a 4', art: cover('/arcade/letra-pequena/portada-v2.webp', 600, 800, 'letra-180') },
   // Takes the place of the pixel Idle Studio, which still opens from its own link with its own save.
   { id: 'local', name: 'EL LOCAL', detail: 'El nuevo Idle Studio, lo llevas tú', art: cover('/arcade/idle-local/el-local-cover-v1.webp', 1080, 1440, 'local-180') },
-  // Provisional art: the game's own street. It has no approved cover yet.
-  { id: 'hotel', name: 'HOTEL DANZ', detail: 'Salas en directo, juegos y tu cuarto', art: cover('/arcade/hotel-danz/portada-provisional-v1.webp', 600, 800, 'hotel-180') },
+  // Made with the game's own figures and furniture.
+  { id: 'hotel', name: 'HOTEL DANZ', detail: 'Salas en directo, juegos y tu cuarto', art: cover('/arcade/hotel-danz/portada-v1.webp', 1080, 1440, 'hotel-180') },
 ]
 export const ARCADE_GAME_COUNT = GAMES.length
 export default function ArcadeChooser({ onSelect, onDaily }: { onSelect: (choice: ArcadeChoice) => void; onDaily: (game: DailyGame) => void }) {
