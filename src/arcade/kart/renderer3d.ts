@@ -720,7 +720,7 @@ function addPitLane(scene:THREE.Scene,track:Track,accent:THREE.Material,metal:TH
 const CHASE_BACK=122,CHASE_HEIGHT=78
 /** Actual 3D presentation over the same deterministic, tested race simulation. */
 export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advance:(dt:number)=>void,ready:()=>void,options:()=>KartPreferences,onFailure:()=>void){
-  let disposed=false,frame=0,last=performance.now(),lastReport=last,lastRaf=last,budget=0,slowFrames=0
+  let followImpacts=0,followShakeAt=-1e9,disposed=false,frame=0,last=performance.now(),lastReport=last,lastRaf=last,budget=0,slowFrames=0
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)'),prefs=options(),lite=prefs.quality==='lite',shadows=!lite,venue=resolveVenue(read().track,prefs.venue)
   setPlainBoxes(true)
   // With bloom the scene is drawn into its own multisampled target, so the canvas needs no antialias of its own.
@@ -850,14 +850,18 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     const view=effectiveCamera(options().camera,s.mode),firstPerson=view==='cockpit',chase=view==='chase',perspective=firstPerson||chase
     const follow=view==='follow'&&['playing','countdown'].includes(s.phase)
     const ratio=Math.max(.3,parent.clientWidth/Math.max(1,parent.clientHeight))
-    const desired=follow?Math.max(310,Math.min(480,ratio*450)):Math.max(1180,ratio*850)
+    // v13: the isometric view widens a little with speed and a turbo, so pace reads on screen.
+    const pace=follow&&!reduced.matches&&s.phase==='playing'?1+.08*Math.min(1,Math.abs(p.speed)/230)+(p.boosting>0?.06:0):1
+    const desired=follow?Math.max(310,Math.min(480,ratio*450))*pace:Math.max(1180,ratio*850)
     if(Math.abs(viewWidth-desired)>.1){viewWidth=reduced.matches?desired:viewWidth+(desired-viewWidth)*Math.min(1,dt/180);resize(false)}
     // Look further ahead the faster you go (presentation only); reduced motion keeps a fixed lead.
     const lead=reduced.matches?70:40+Math.min(230,Math.abs(p.speed))*.45
     target.set(follow?p.x-500+Math.cos(p.angle)*lead:0,follow?(p.z??0):0,follow?p.y-360+Math.sin(p.angle)*lead:0)
     if(!initialized||reduced.matches){focus.copy(target);initialized=true}else focus.lerp(target,1-Math.exp(-dt/100))
     const fog=scene.fog as THREE.Fog,fogNear=follow?700:perspective?650:1400,fogFar=follow?1700:perspective?1900:3500;if(fog.near!==fogNear){fog.near=fogNear;fog.far=fogFar}
-    camera.position.set(focus.x+(follow?FOLLOW_OFFSET.x:0),(follow?FOLLOW_OFFSET.y:1050)+focus.y,focus.z+(follow?FOLLOW_OFFSET.z:780));look.set(focus.x,focus.y,focus.z);camera.lookAt(look)
+    if(p.impacts!==followImpacts){followImpacts=p.impacts;followShakeAt=now}
+    const shakeAge=(now-followShakeAt)/250,shake=follow&&!reduced.matches&&shakeAge<1?6*(1-shakeAge):0,sx=shake*Math.sin(now*.09),sz=shake*Math.cos(now*.11)
+    camera.position.set(focus.x+(follow?FOLLOW_OFFSET.x:0)+sx,(follow?FOLLOW_OFFSET.y:1050)+focus.y,focus.z+(follow?FOLLOW_OFFSET.z:780)+sz);look.set(focus.x+sx,focus.y,focus.z+sz);camera.lookAt(look)
     if(firstPerson){
       const pose=cockpitPose(p),motion=!reduced.matches&&s.phase==='playing'
       const blend=1-Math.exp(-dt/85)

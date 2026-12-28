@@ -78,7 +78,8 @@ export function driftTier(charge: number): 0 | 1 | 2 | 3 { return charge >= DRIF
  * wheel only opens or tightens the arc) and its release kicks the kart forward besides the turbo.
  */
 export const TYRE_SCRUB = .2
-const DRIFT_KICK = 9
+/** v13: the release punches (expert review): 22/34/46 by tier instead of 9 per tier. */
+const DRIFT_KICK = [0, 22, 34, 46]
 export function driftSteer(dir: 1 | -1, steering: number) { return dir*clamp(.6+.4*steering*dir, .2, 1) }
 /** Crew top speed before each driver's own step. Crew Race: tuned so that drifting wins and just
  * following the road rarely does. The career keeps its own ladder (each cup multiplies this by its pace). */
@@ -545,9 +546,9 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const driftDir=drifting?(car.drifting&&car.driftDir)||(steering>0?1:-1):undefined
     const arc=driftDir?driftSteer(driftDir,steering):steering
     const pad=padAt(track,car,car.progress),zone=(car.shield??0)>0?null:hazardZoneAt(hazards,car),grip=pad?.kind==='slick'||zone==='sprinkler'?.5:1
-    let kick=0,charge=drifting?Math.min(1,car.charge+dt*.85*Math.abs(arc)*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
+    let kick=0,charge=drifting?Math.min(1,car.charge+dt*1.1*Math.max(.35,Math.abs(arc))*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
     if(pad?.kind==='boost')boosting=Math.max(boosting,.6*stats.boostTime)
-    if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)]*stats.boostTime;kick=DRIFT_KICK*driftTier(car.charge);charge=0}
+    if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)]*stats.boostTime;kick=DRIFT_KICK[driftTier(car.charge)];charge=0}
     // A jumped start stalls the engine for a moment (steering still works).
     const stall=Math.max(0,(car.stall??0)-dt)
     const pedal=stall>0?0:clamp(Number.isFinite(input.throttle)?input.throttle!:0,0,1)
@@ -557,7 +558,8 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     // Drift also applies gas, allowing steering + drift with two thumbs.
     const throttle=input.brake||stall>0?0:boosting>0||input.drift?1:pedal
     const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(CREW_PACE[s.mode==='race'?'race':'career']+car.id*.025)*(s.cpuPace??1)*crewBand(s,car):1)*(1+DISC_SPEED*(car.discs??0))*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*(drifting?1:1-TYRE_SCRUB*steering*steering)*(boosting<=0?1+(cpu?.03:.07)*draft:1)*throttle
-    const rate=input.brake?7:throttle>0?stats.acceleration:.38
+    // A turbo shoves you to its speed fast; it should feel like a kick, not a slope.
+    const rate=input.brake?7:boosting>0?Math.max(4,stats.acceleration):throttle>0?stats.acceleration:.38
     const speed=Math.max(0,car.speed+kick+(target-car.speed)*Math.min(1,dt*rate))
     const angle=car.angle+arc*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
     const slip=(drifting?-arc*.28*stats.drift/stats.grip:0)+(grip<1?-steering*.18:0)
@@ -593,9 +595,12 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const first=cars[a],second=cars[b],dx=second.x-first.x,dy=second.y-first.y,d=Math.hypot(dx,dy)
     if(first.finishedAt!==null||second.finishedAt!==null||first.pit!==null||second.pit!==null||first.tow>0||second.tow>0||d>=KART_RADIUS*2||d<.001||Math.abs((first.z??0)-(second.z??0))>12)continue
     const nx=dx/d,ny=dy/d,closing=Math.max(0,-((Math.cos(second.angle)*second.speed-Math.cos(first.angle)*first.speed)*nx+(Math.sin(second.angle)*second.speed-Math.sin(first.angle)*first.speed)*ny))
-    const push=(KART_RADIUS*2-d)/2
-    cars[a]={...hit(first,closing),x:first.x-nx*push,y:first.y-ny*push}
-    cars[b]={...hit(second,closing),x:second.x+nx*push,y:second.y+ny*push}
+    // v13: contact bounces a little instead of sticking: the kart that runs into the other loses speed, the one hit gets nudged.
+    const push=(KART_RADIUS*2-d)/2+Math.min(6,closing*.03)
+    const firstBehind=dx*Math.cos(first.angle)+dy*Math.sin(first.angle)>0,bounce=Math.min(40,closing*.35)
+    const a1=hit(first,closing),b1=hit(second,closing)
+    cars[a]={...a1,x:first.x-nx*push,y:first.y-ny*push,speed:Math.max(0,a1.speed-(firstBehind?bounce:-bounce*.3))}
+    cars[b]={...b1,x:second.x+nx*push,y:second.y+ny*push,speed:Math.max(0,b1.speed-(firstBehind?-bounce*.3:bounce))}
   }
   // Solid hazards shove the kart clear and cost speed once per contact.
   cars=cars.map(car=>{
