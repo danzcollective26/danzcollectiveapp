@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 test('Reto diario shows the crews board with consent before anything is shared', async ({ page }, info) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.goto('/test?seccion=arcade&juego=collecta')
-  await menuTab(page, 'JUGAR'); await selectReel(page, 'Modo de DANZ Collecta', 'RETO DIARIO')
+  await menuTab(page, 'JUGAR'); await selectReel(page, 'Modo de DANZ Collecta', 'EL DE HOY')
   await menuTab(page, 'HOY')
   const crews = page.getByRole('region', { name: 'Clasificación entre amigos' })
   await expect(crews).toBeVisible()

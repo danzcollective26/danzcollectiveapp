@@ -2103,9 +2103,21 @@ Límites conocidos: la marca la envía el móvil y el servidor solo comprueba to
 - **Sin probar:** móvil real, fluidez, y gasto de memoria (Jolt reserva 134 MB de memoria virtual).
 - **Revertir:** deshacer el PR; no toca datos.
 
+## Modos que se entienden a la primera (MO), 28/12/2026 — en prueba, sin publicar
+
+- **Petición del propietario:** «hay 4 modos que yo en realidad cuando abro la aplicación de nuevas no sé qué son… Tiene que ser más intuitivo y eso pasa en todos los juegos».
+- **Rechazado:** una lista de filas con icono y frase («no conozco ningún juego que los tenga así»). **Elegido por él (boceto A):** «Así mucho mejores, cambiamos en todos los juegos por este estilo a».
+- **Ahora, en todos los juegos:** portada entera, placa con el modo actual, un botón grande de jugar y CAMBIAR. CAMBIAR abre carteles, cada uno con una escena real de ese modo y pocas palabras; tocar uno empieza (o abre su pantalla si falta elegir algo). Calendario = el de hoy, candado = cerrado. Ajustes, sonido, ayuda y pantalla completa, tras el icono de ajustes; CON AMIGO junto a jugar en los juegos con online.
+- **Dónde:** `ArcadeLobby.tsx`, y `public/arcade/comun/portada.js` para Merendola, Rey del Caño y Letra pequeña. Escenas en `public/arcade/modos/`.
+- **Para un modo nuevo:** `note` de pocas palabras e `image` con una escena propia; `today` si cambia cada día y `setup` si hay que preguntar algo antes.
+- **Arreglado de paso:** el atrás del móvil en Jack salía a la biblioteca desde los modos en vez de volver a la portada.
+- **Depende de** el PR 194 (menús con amigo y clasificación). Nombres, frases y escenas de Claude, sin aprobar.
+- **Sin probar:** móvil real.
+- **Revertir:** deshacer el PR; no toca datos ni récords.
+
 ### LP01 · Arreglos tras la revisión de 14 expertos simulados (28/12/2026)
 
-Estado: en rama `claude/letra-expertos`, **sin publicar**; falta que el propietario lo pruebe en el móvil.
+Estado: **publicado el 28/12/2026** (PR 200), a petición del propietario; falta su opinión tras probarlo en el móvil.
 
 - Partidas: «Seguir» ya abre una partida con alguien arruinado; la pausa (y ocultar la app) detiene de verdad reloj y animaciones, salvo en sala, donde se llama «Menú»; tocar el pueblo no cierra «¡Trampa!», que dura 3 s, enseña la cuenta atrás y recuerda el gesto; Atrás cierra la pausa en vez de abandonar; móvil tumbado con menú y botones a la derecha.
 - Rivales: cada jugarreta que se dice sin enseñar la carta hace que cuele menos, sobre todo si se repite, y lo dicen en voz alta. Con dados limpios el gesto sale el 6 % de las veces (antes 16 %). Simulado: repetir «Liar» ganaba el 75-89 % y queda en el 6 % (12 rondas) y el 27 % (6 rondas); leer gestos y usar cartas de verdad gana alrededor de la mitad.
@@ -2114,4 +2126,13 @@ Estado: en rama `claude/letra-expertos`, **sin publicar**; falta que el propieta
 - Salas: un mensaje sin víctima o con un personaje inventado ya no rompe la partida; móviles con reglas distintas no se encuentran (`REGLAS` en `red.js`, subirlo al cambiar reglas); pantalla encendida; la partida ya no queda a la vista en la consola.
 - Prueba nueva: `tests/letraRules.test.ts` (ninguna receta repetida puede ganar el 45 %).
 - El corrillo (28/12): cuando alguien pide un precio, los que miran opinan «Cuela» o «Huele a trola» en 5 s (8 con tiempo largo). El visitante lo ve antes de decidir y las máquinas hacen algo de caso. Si se destapa, acertar da 1 moneda y fallar la quita; con ojeriza se aconseja mal a propósito. Con un solo móvil las personas opinan con el pulgar. Simulado: unas 14 votaciones por partida, y votar bien sube la victoria unos 2 puntos.
-- Pendiente: probar en móviles reales; personalidad propia de cada rival; cortes de cobertura largos en sala; sonido.
+- Pendiente: probar en móviles reales; personalidad propia de cada rival; cortes de cobertura largos en sala.
+
+### LP01 · Sonido (28/12/2026)
+
+Estado: en rama `claude/letra-sonido`, **sin publicar**; falta que el propietario lo escuche y lo apruebe.
+
+- Música electrónica propia a 124, hecha con osciladores (`musica.js`, sin audios ajenos): va sumando capas según pasan las rondas, se queda en vilo en los duelos, se corta en seco con «¡Mentira!» y vuelve al saberse la verdad.
+- Música y efectos por canales separados a un compresor. Medido sin altavoz: unos 11 dB más que antes en la calle y 5 dB en los duelos, con pico de 0,65 sobre 1.
+- El sonido arranca al levantar el dedo (lo que pide iPhone) y se reanuda al volver a la app. Botón de silencio en el menú.
+- Sin probar: altavoz de móvil real, iPhone.

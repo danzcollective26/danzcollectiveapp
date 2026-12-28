@@ -10,7 +10,6 @@ const steps: Step[] = []
 const here = () => { const q = new URLSearchParams(window.location.search); return `${q.get('seccion') ?? ''}/${q.get('juego') ?? ''}` }
 const onGuard = () => window.history.state?.danzStep === here()
 let guard: string | null = null
-let listening = false
 
 function arm() {
   if (!steps.length) return
@@ -27,6 +26,10 @@ function pop(event: PopStateEvent) {
   top.run()
   window.setTimeout(arm)
 }
+
+// Registered on load, before the app's own listener, which would read the address and leave the game:
+// Chrome calls window listeners in the order they were added, even those in capture.
+if (typeof window !== 'undefined') window.addEventListener('popstate', pop, true)
 
 /** Opens a page or a game in the browser history, remembering what is right under it. */
 export function enterPage(url: URL) {
@@ -46,8 +49,6 @@ export function useBackStep(active: boolean, onStep: () => void) {
   useEffect(() => { step.current = onStep })
   useEffect(() => {
     if (!active) return
-    // Capture runs before the app's own listener, which would read the address and leave the game.
-    if (!listening) { listening = true; window.addEventListener('popstate', pop, true) }
     const entry = { run: () => step.current() }
     steps.push(entry); arm()
     return () => { steps.splice(steps.indexOf(entry), 1) }

@@ -44,7 +44,7 @@ test('arcade retro se elige en Ajustes, se recuerda y deja la pista plana', asyn
   await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done') })
   await page.goto('/test?seccion=arcade&juego=collecta')
-  await collectaMode(page, 'YO', 'CONTRA LA MÁQUINA'); await menuTab(page, 'LOOK')
+  await collectaMode(page, 'YO', 'CONTRA LA IA'); await menuTab(page, 'LOOK')
   await expect(page.locator('.collecta-cast canvas')).toBeVisible({ timeout: 15_000 })
   await menuTab(page, 'MANDOS'); await page.getByRole('button', { name: 'ARCADE RETRO', exact: true }).click(); await menuTab(page, 'LOOK')
   await expect(page.locator('.collecta-cast')).toHaveCount(0)

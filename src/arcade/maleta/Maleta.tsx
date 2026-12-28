@@ -6,8 +6,8 @@ import { createAudio } from './audio'
 import { aim, CASE, createGame, daySeed, drop, left, mult, parseRecords, PIECES, record, shake, SHAKE_NEED, STEP, step, takeEvents, win, type Game, type Kind, type Level, type Records } from './engine'
 import { createStage, type Stage } from './stage3d'
 import { useBackStep } from '../backStep'
-import { ScoreRank } from '../ranking/Ranking'
 import { isOpen, parseSkin, prizeOf, SKINS, type Skin } from './skins'
+import { ScoreRank } from '../ranking/Ranking'
 import { complete, done, GIGS, nextGig, parseTour, say, starsFor, type Goal } from './tour'
 import { CHANGE, OBSTACLES } from './obstacles'
 import { createShots, shoot, shotStars, stepShots, TONES, WILD } from './shots'
@@ -25,9 +25,7 @@ type Pop = { id: number; x: number; y: number; text: string; size: number }
 /** Big fusions hold their breath: the rules stop for a few hundredths, the picture does not. */
 const PAUSE: Partial<Record<Level, number>> = { 3: .02, 4: .035, 5: .06, 6: .09 }
 const TABLES = ['maleta-libre', 'maleta-hoy'] as const
-const RECORDS = 'danz-maleta-v1', OBSTACLE_RECORDS = 'danz-maleta-obstaculos-v1', SHOTS = 'danz-maleta-bola-v1', MUTED = 'danz-maleta-muted-v1', TAUGHT = 'danz-maleta-meneo-v1', TOUR = 'danz-maleta-gira-v1', SKIN = 'danz-maleta-caja-v1', COVER = '/arcade/maleta/portada-alpi-v1.webp', ART = '/arcade/maleta/menu-alpi-'
-/** The cover in pieces: Alpi sways slowly between the case and what is packed in front. */
-const ALPI = <div className="maleta-alpi"><div><img src={`${ART}alpi-v1.webp`} alt="" width="753" height="641"/></div><img src={`${ART}frente-v1.webp`} alt="" width="900" height="1348"/></div>
+const RECORDS = 'danz-maleta-v1', OBSTACLE_RECORDS = 'danz-maleta-obstaculos-v1', SHOTS = 'danz-maleta-bola-v1', MUTED = 'danz-maleta-muted-v1', TAUGHT = 'danz-maleta-meneo-v1', TOUR = 'danz-maleta-gira-v1', SKIN = 'danz-maleta-caja-v1'
 const readRecords = (key = RECORDS) => { try { return parseRecords(localStorage.getItem(key)) } catch { return parseRecords(null) } }
 const readTour = () => { try { return parseTour(localStorage.getItem(TOUR)) } catch { return parseTour(null) } }
 const readShots = () => { try { return parseShots(localStorage.getItem(SHOTS)) } catch { return parseShots(null) } }
@@ -218,13 +216,13 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
   </section>
   if (!run) {
     const modes: LobbyMode[] = [
-      { id: 'gira', name: 'LA GIRA', note: 'Quince bolos con encargo. Si lo cumples, la maleta cierra.', badge: '15 NIVELES', image: COVER, stat: total ? `${total}/${GIGS.length * 3} ★` : undefined },
-      { id: 'bola', name: 'LA BOLA', note: 'Cuela las bolas en la caja y une las iguales. Cada nivel tiene más obstáculos.', badge: `${SHOT_LEVELS.length} NIVELES`, image: COVER, stat: shots[0] ? `NIVEL ${nextShot(shots) + 1}` : undefined },
-      { id: 'obstaculos', name: 'CON OBSTÁCULOS', note: `La maleta trae cosas en medio y cambian cada ${CHANGE} piezas.`, badge: 'MÁS DIFÍCIL', image: COVER, stat: hard.best ? num(hard.best) : undefined },
-      { id: 'libre', name: 'MALETA LIBRE', note: 'Cada maleta sale distinta.', badge: 'SIN PRISA', image: COVER, stat: records.best ? num(records.best) : undefined },
-      { id: 'dia', name: 'LA MALETA DE HOY', note: 'Las mismas piezas y en el mismo orden para todo el mundo.', badge: 'CAMBIA A LAS 00:00', image: COVER, stat: daily ? num(daily) : undefined },
+      { id: 'gira', name: 'LA GIRA', note: '15 niveles', image: '/arcade/modos/maleta-gira.webp', stat: total ? `${total}/${GIGS.length * 3} ★` : undefined },
+      { id: 'bola', name: 'LA BOLA', note: `${SHOT_LEVELS.length} niveles`, image: '/arcade/modos/maleta-bola.webp', stat: shots[0] ? `NIVEL ${nextShot(shots) + 1}` : undefined },
+      { id: 'obstaculos', name: 'CON OBSTÁCULOS', note: 'Cosas en medio', image: '/arcade/modos/maleta-obstaculos.webp', stat: hard.best ? num(hard.best) : undefined },
+      { id: 'libre', name: 'LIBRE', note: 'Hasta que se llene', image: '/arcade/modos/maleta-libre.webp', stat: records.best ? num(records.best) : undefined },
+      { id: 'dia', name: 'LA DE HOY', note: 'Igual para todos', today: true, image: '/arcade/modos/maleta-hoy.webp', stat: daily ? num(daily) : undefined },
     ]
-    return <div className="maleta-lobby"><ArcadeLobby title="LA MALETA" art={`${ART}fondo-v1.webp`} artLayers={ALPI} accent="#d8ff1f" artTitle modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => setMode(id === 'dia' || id === 'libre' || id === 'obstaculos' || id === 'bola' ? id : 'gira')}
+    return <div className="maleta-lobby"><ArcadeLobby title="LA MALETA" artTitle art="/arcade/maleta/portada-alpi-v1.webp" accent="#d8ff1f" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => setMode(id === 'dia' || id === 'libre' || id === 'obstaculos' || id === 'bola' ? id : 'gira')}
       summary={mode === 'gira' ? stars.every(Boolean) ? 'Gira completa. Ve a por las estrellas.' : `Bolo ${upcoming + 1} de ${GIGS.length}: ${GIGS[upcoming].name}` : mode === 'bola' ? `Vas por el nivel ${nextShot(shots) + 1} de ${SHOT_LEVELS.length}` : mode === 'obstaculos' ? hard.best ? `Récord ${num(hard.best)}` : 'Aguanta todo lo que puedas.' : mode === 'dia' ? `Récord de hoy ${num(daily)}` : records.best ? `Récord ${num(records.best)} · ${PIECES[records.level].name}` : 'Junta dos iguales. Que cierre.'}
       onBack={onBack} ranking={{ boards: TABLES, start: mode === 'dia' ? 'maleta-hoy' : 'maleta-libre' }} action={{ label: 'JUGAR AHORA', hint: 'Sin DANZPOINTS', onClick: () => start() }}
       settings={<><button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button><CasePicker skin={skin} stars={stars} onPick={wearSkin}/></>}
