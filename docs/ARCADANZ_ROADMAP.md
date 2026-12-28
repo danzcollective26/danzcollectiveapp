@@ -449,3 +449,12 @@ Idle Studio rehecho desde cero en `src/arcade/edificio/`: un edificio 3D que cre
 ## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12
 
 Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, puestos y personas que se mejoran; parado no se gana nada. Se abre desde `/test` y `?seccion=arcade&juego=idle-local`. Mecánica aprobada por el propietario el 27/12; ese día se le dio estética propia (cartel a tres tintas) y mucho más contenido: 12 salas, sucesos, encargos, discos, decoración, premios y gira. Después aprobó cinco mejoras, ya hechas: un gesto por sala, equipo con habilidades, noches especiales, ropa y pintura a tu gusto, y seis ciudades con regla propia. El propietario decidió el 27/12 que EL LOCAL sustituye al Idle Studio de píxel en la biblioteca; el antiguo sigue en `?seccion=arcade&juego=idle-studio` con sus partidas. Falta su orden de publicar. La sala común estilo Habbo va aparte. Detalle en `docs/DANZ_IDLE_STUDIO.md`.
+
+## Online y clasificaciones (OC), 28/12/2026
+
+- Una sola clasificación para todos los juegos (`src/arcade/ranking/`, tablas `danz_private.arcade_*`): alias elegido, semana desde el lunes y siempre, sin DANZPOINTS. Los juegos con competición propia (Jack Clásico y Laberinto, Collecta, Rey del Caño y SEIS con premio) conservan la suya.
+- Fuera a propósito: MIKE&MONEY, porque sus mejoras permanentes harían injusta la tabla, y EL LOCAL, porque no tiene partida que comparar.
+- TEKNO K.O. online (`src/arcade/clash/rollback.ts` y `room.ts`): los dos móviles calculan el mismo combate y solo se mandan los botones, por el canal en directo que ya usaba LETRA PEQUEÑA.
+- SEIS online: el servidor reparte y valida cada jugada; hace falta cuenta.
+- Cola de entrada (`src/arcade/turno.ts`, `danz_live_turn`): el plan gratuito da 100 mensajes por segundo; se reparten como mucho 96. Quien juega conserva el sitio aunque lleguen otros; un móvil que desaparece lo suelta a los 50 segundos. Migración aplicada el 28/12.
+- Salas en Cloudflare (`cloudflare/salas`, `src/arcade/directo.ts`): TEKNO K.O., Merendola, Letra pequeña y Rey del Caño. El hotel, SEIS y las cuentas siguen en Supabase. Plan gratuito: 100.000 peticiones al día (20 mensajes entrantes = 1) y 13.000 GB-s (unas 28 horas de sala). El portero abre hasta 20 salas a la vez y deja de abrir al 70 % del día, para que las que están en marcha acaben; las siguientes van por Supabase con cola. `GET /estado` dice el gasto. Prueba en local: `wrangler dev` en esa carpeta y `DANZ_DIRECTO_URL=ws://127.0.0.1:8799 npx playwright test --grep "two phones"`.

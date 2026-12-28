@@ -123,12 +123,12 @@ Pedido del propietario: buscar herramientas útiles, decidir qué expertos tendr
 
 El propietario pidió «Hagamos todo eso». En rama, sin publicar:
 
-- **NOCHE ENTERA:** quinto modo. Las cuatro misiones seguidas; se conservan armas, bolas y puntos, y hay tres rondas para toda la noche (`carryOver`, `carryOn(g, true)`). Medalla según las rondas gastadas.
+- **NOCHE ENTERA:** quinto modo. Las cuatro misiones seguidas; se conservan armas, bolas y puntos, y hay tres rondas para toda la noche (`carryOver`, `carryOn(g, true)`). Medalla según las rondas gastadas. No tiene tabla en la clasificación común: haría falta una migración.
 - **Discos de oro y sellos:** tres discos por misión, uno dentro de un bafle de la pared que se abre a tiros, y tres sellos por misión (`SEALS`) que se guardan entre partidas.
 - **Garaje:** barra de altura en la −1, apagón en la −2, vecinos que salen de los trasteros y agua que frena en la −3.
 - **Metro:** trenes que pasan en sentido contrario y empujan (hay que agacharse) y una estación en la que el tren no para.
 - **Animaciones:** carrera, andares, lanzamientos, golpes y victoria salen de «KayKit Character Animations 1.1» de Kay Lousberg (CC0), convertidas con `scripts/bafle-moves.mjs` a 20 KB en `moves.ts`. Los bailes y saltos siguen hechos a mano: KayKit no trae bailes.
-- **Ajustes:** zurdos, con calma (cinco vidas y un 20 % más lento, con el mismo récord), vibración y mando de consola (`pad.ts`).
+- **Ajustes:** zurdos, con calma (cinco vidas y un 20 % más lento; no entra en la clasificación común), vibración y mando de consola (`pad.ts`).
 
 **Falta lo que depende del propietario:** temas y voces del colectivo (hay que recibir los archivos), BrowserStack y PostHog (hay que conectar las cuentas; no hay nada preparado en el código).
 
