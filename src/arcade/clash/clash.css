@@ -290,3 +290,11 @@
 .clash-wait{position:absolute;left:50%;top:34%;z-index:4;translate:-50% 0;margin:0;padding:10px 16px;border-radius:10px;background:#0b0b0fe6;font-weight:850;text-align:center}
 .clash-select-side[data-unknown] img{filter:brightness(0) drop-shadow(0 0 1px #ffffff66)}
 .clash-you{padding:2px 6px;border-radius:5px;background:#d9ff6b;color:#0b0b0f;font:850 12px/1.2 system-ui,sans-serif}
+
+.clash-online details{flex-basis:100%}
+.clash-online summary{display:flex;align-items:center;min-height:44px;font-weight:800;letter-spacing:.06em;cursor:pointer}
+.clash-online summary::before{content:'+';margin-right:10px;color:#ffd23f;font-size:18px}
+.clash-online details[open]>summary::before{content:'–'}
+.clash-friend{flex:1 1 130px;min-height:58px!important;border:2px solid #ffd23f!important;font-weight:900!important}
+@media (max-width:480px){.clash-menu-actions .clash-mute{flex:0 0 auto;font-size:11px!important;padding-inline:8px!important}.clash-friend{font-size:13px!important;padding-inline:6px!important}}
+@media (max-width:360px){.clash-menu-actions{flex-wrap:wrap}.clash-menu-actions .clash-go{flex:1 0 100%;min-height:50px}.clash-friend{min-height:46px!important}}

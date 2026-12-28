@@ -2,12 +2,13 @@ import { useEffect, useRef } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useOptionalAuth } from '../../auth/AuthProvider'
 import { useBackStep } from '../backStep'
+import { forgetInvite, invitedRoom, keepInvite, shareInvite, type InviteResult } from '../invite'
 import { liveRooms, type OpenLiveRoom } from './liveRoom'
 import './cano.css'
 
 type LeagueCall = (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message: string } | null }>
 /** `yo`: la cuenta con la que se ha entrado en la app, o vacío. La liga solo se juega con cuenta; `cuenta` lleva a esa pantalla. */
-type Bridge = { rpc: LeagueCall; abre: OpenLiveRoom; yo: string; cuenta: () => void }
+type Bridge = { rpc: LeagueCall; abre: OpenLiveRoom; yo: string; cuenta: () => void; invita: (match: string) => Promise<InviteResult>; cita: string }
 type GameWindow = Window & { cano?: { conecta: (bridge: Bridge | null, leave: () => void) => void; atras: () => boolean }; canoListo?: () => void }
 
 /**
@@ -20,12 +21,15 @@ export default function ReyDelCano({ onBack, onAccount }: { onBack: () => void; 
   const auth = useOptionalAuth(), client = auth?.client ?? null, me = auth?.user?.id ?? ''
   const exit = useRef(onBack), account = useRef(onAccount)
   useEffect(() => { exit.current = onBack; account.current = onAccount })
+  // The rival's invitation names the match: with the session open it goes straight to its dressing room.
+  const invited = useRef(invitedRoom())
   const game = () => frame.current?.contentWindow as GameWindow | null | undefined
   const connect = () => {
     const view = game(); if (!view) return
     const bridge: Bridge | null = client ? {
       rpc: async (name, args) => { const { data, error } = await (client as SupabaseClient).rpc(name, args); return { data, error } },
-      abre: liveRooms(client), yo: me, cuenta: () => account.current(),
+      abre: liveRooms(client), yo: me, cuenta: () => { if (invited.current) keepInvite('rey-del-cano', invited.current); account.current() },
+      invita: match => shareInvite('rey-del-cano', match), cita: invited.current,
     } : null
     // The game starts after its fonts load, later than the frame itself.
     const leave = () => exit.current()
@@ -35,6 +39,7 @@ export default function ReyDelCano({ onBack, onAccount }: { onBack: () => void; 
   useEffect(() => { if (loaded.current) connect() }, [client, me]) // the session can arrive later than the game
   useBackStep(true, () => { if (!game()?.cano?.atras()) onBack() })
   useEffect(() => {
+    forgetInvite()
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = overflow }

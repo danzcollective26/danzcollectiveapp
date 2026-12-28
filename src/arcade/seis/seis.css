@@ -539,3 +539,10 @@
 .seis-online-score{margin:0;padding:6px 10px;border-radius:8px;background:#ffffff10;font:800 13px/1.4 system-ui,sans-serif;letter-spacing:.04em;color:#e7ffb0}
 .seis-guide.is-late{background:#3d0f1b;color:#ffd7e0;animation:seis-hot .8s ease-in-out infinite alternate}
 @media(prefers-reduced-motion:reduce){.seis-guide.is-late{animation:none}}
+
+.seis-online details{display:block}
+.seis-online summary{display:flex;align-items:center;min-height:44px;font:800 13px/1.2 system-ui,sans-serif;letter-spacing:.06em;cursor:pointer}
+.seis-online summary::before{content:'+';margin-right:10px;color:#d9ff6b;font-size:18px}
+.seis-online details[open]>summary::before{content:'–'}
+.seis-online details[open]>*+*{margin-top:8px}
+.seis-online details>button{width:100%}

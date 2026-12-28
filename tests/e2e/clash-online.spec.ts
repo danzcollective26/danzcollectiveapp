@@ -1,25 +1,28 @@
 import { expect, test, type Browser } from '@playwright/test'
 import { RealtimeHub } from './helpers/realtimeHub'
+import { sentLink, stubShare } from './helpers/share'
 import { mockSupabase } from './helpers/supabase'
 
 const phone = async (browser: Browser, hub: RealtimeHub, url: string) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' })
   await hub.attach(context)
-  const page = await context.newPage(); await mockSupabase(page)
+  const page = await context.newPage(); await mockSupabase(page); await stubShare(page)
   // The flat look: this browser has no graphics card for two 3D stages.
-  await page.addInitScript(() => localStorage.setItem('danz-clash-setup-v1', JSON.stringify({ mode: 'online', look: 'retro', muted: true })))
+  await page.addInitScript(() => localStorage.setItem('danz-clash-setup-v1', JSON.stringify({ mode: 'arcade', look: 'retro', muted: true })))
   await page.goto(url); return page
 }
 
-test('two phones meet with a code, fight the same fight and say goodbye', async ({ browser }, info) => {
+test('two phones meet with one tap and a link, fight the same fight and say goodbye', async ({ browser }, info) => {
   test.setTimeout(80_000)
   const hub = new RealtimeHub(), a = await phone(browser, hub, '/?seccion=arcade&juego=tekno-ko')
-  await a.getByRole('button', { name: 'CREAR SALA' }).click()
-  await expect(a.getByText('Esperando a tu rival')).toBeVisible()
-  const code = (await a.locator('.clash-code b').textContent())!
+  await a.getByRole('button', { name: 'CON UN AMIGO' }).click(); await a.screenshot({ path: info.outputPath('friend.png') })
+  await a.getByRole('button', { name: 'INVITAR A UN AMIGO' }).click()
+  await expect(a.getByText('Esperando a tu amigo')).toBeVisible()
+  const code = (await a.locator('.clash-code b').textContent())!, link = await sentLink(a)
+  expect(link).toBe(`/?seccion=arcade&juego=tekno-ko&sala=${code}`)
   await a.locator('.clash-online').scrollIntoViewIfNeeded(); await a.screenshot({ path: info.outputPath('room.png') })
   // The invitation link goes straight into the room.
-  const b = await phone(browser, hub, `/?seccion=arcade&juego=tekno-ko&sala=${code}`)
+  const b = await phone(browser, hub, link)
   await expect(b.getByText('Tu rival ha llegado')).toBeVisible(); await expect(b).not.toHaveURL(/sala=/)
   await b.getByRole('button', { name: /^M\$M/ }).first().click()
   await expect(a.locator('.clash-select-side-1 figcaption')).toContainText('M$M')
@@ -39,6 +42,6 @@ test('two phones meet with a code, fight the same fight and say goodbye', async 
   await b.getByRole('button', { name: 'ABANDONAR' }).click()
   await expect(a.getByRole('dialog', { name: 'Combate cortado' })).toContainText('TU RIVAL SE HA IDO')
   await a.screenshot({ path: info.outputPath('left.png') })
-  await a.getByRole('button', { name: 'SALIR AL MENÚ' }).click(); await expect(a.getByRole('button', { name: 'CREAR SALA' })).toBeVisible()
+  await a.getByRole('button', { name: 'SALIR AL MENÚ' }).click(); await expect(a.getByRole('button', { name: 'INVITAR A UN AMIGO' })).toBeVisible()
   await a.context().close(); await b.context().close()
 })

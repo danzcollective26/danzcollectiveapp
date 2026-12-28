@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test'
 import { RealtimeHub } from './helpers/realtimeHub'
+import { fakeShare, sentLink } from './helpers/share'
 import { installMockSession, mockSupabase } from './helpers/supabase'
 
 type State = { silla: { phase: string; seats: Array<{ id: string; alive: boolean; chair: number | null }>; chairs: number[]; champ: string | null }; people: Record<string, { x: number; y: number; dance: boolean; says: string[] }> }
@@ -585,4 +586,19 @@ test('the hotel opens from the library and leaving goes back to it', async ({ pa
   await expect(page.getByLabel('¿Cómo te llamas aquí?')).toBeVisible()
   await page.getByRole('button', { name: '← Juegos' }).click()
   await expect(page.locator('.arcade-choice-hotel')).toBeVisible()
+})
+
+test('an invitation link puts a friend in the same room', async ({ browser }, info) => {
+  const hub = new RealtimeHub(), ana = await enter(browser, info, hub, 'Ana', { room: 'bolera' })
+  await ana.page.evaluate(fakeShare)
+  await ana.page.screenshot({ path: info.outputPath('invite.png') })
+  await ana.page.getByRole('button', { name: 'Invitar', exact: true }).click()
+  const link = await sentLink(ana.page); expect(link).toBe('/?seccion=arcade&juego=hotel&sala=bolera')
+  const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport, reducedMotion: 'reduce' })
+  await hub.attach(context); const beto = await context.newPage(); await installMockSession(beto, userOf('Beto')); await hub.serve(beto)
+  await beto.addInitScript(() => localStorage.setItem('danz-yeppo-welcome-v1', 'done')); await beto.goto(link)
+  await beto.getByLabel('¿Cómo te llamas aquí?').fill('Beto'); await beto.getByRole('button', { name: 'ENTRAR AL HOTEL' }).click()
+  await arrived(beto, 'bolera', 'online'); await expect(beto).not.toHaveURL(/sala=/)
+  await expect(ana.page.getByText('2 de 10 en la sala')).toBeVisible()
+  await ana.context.close(); await context.close()
 })

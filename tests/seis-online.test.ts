@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cleanAlias, cleanCode, entryCue, freshEntries, logLine, present, roomError, roomLink, secondsLeft, seatNames, toState, validCode, type RoomView } from '../src/arcade/seis/online.ts'
+import { inviteLink } from '../src/arcade/invite.ts'
+import { cleanAlias, cleanCode, entryCue, freshEntries, logLine, present, roomError, secondsLeft, seatNames, toState, validCode, type RoomView } from '../src/arcade/seis/online.ts'
 
 const view: RoomView = {
   id: 'r', code: 'K7QXP', game: 'seis', status: 'playing', seats: 3, bots: true, version: 4, round: 1,
@@ -30,7 +31,7 @@ test('codes, names, links and the turn clock are cleaned for the phone', () => {
   assert.equal(validCode('K7QXP'), true)
   assert.equal(validCode('K7QX0'), false, 'sin 0 ni O ni I ni 1 para no confundir')
   assert.equal(cleanAlias(' <laura@> '), 'LAURA')
-  assert.equal(roomLink('https://danz.example', 'K7QXP'), 'https://danz.example/?seccion=arcade&juego=seis&sala=K7QXP')
+  assert.equal(inviteLink('seis', 'K7QXP', 'https://danz.example'), 'https://danz.example/?seccion=arcade&juego=seis&sala=K7QXP')
   const fetched = Date.parse('2026-12-13T10:00:05.000Z') // el móvil va 5 s adelantado
   assert.equal(secondsLeft(view, fetched + 10_000, fetched), 35)
   assert.equal(secondsLeft({ ...view, deadline: null }, fetched, fetched), null)

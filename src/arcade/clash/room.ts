@@ -14,6 +14,8 @@ const VERSION = 1, BEAT = 800
 export const QUIET = 1500, GONE = 12000
 /** Extra patience while the other phone builds its stage. */
 const LOADING = 30000
+/** Before the fight, the friend who invited may be in another app sending the link: whoever is invited waits this long. */
+export const AWAY = 180000
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), n => ALPHABET[n % 32]).join('')
 export const cleanCode = (text: string) => text.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 5)
@@ -42,7 +44,10 @@ export class ClashRoom {
   readonly host: boolean
   private changed: (view: RoomView) => void
   private now: () => number
-  constructor(open: OpenLiveRoom, code: string, host: boolean, fighter: FighterId, stage: ClashStageName, changed: (view: RoomView) => void, now = () => Date.now()) {
+  /** How long to look for the room. A code typed by hand may be wrong, so that one says so soon. */
+  private patience: number
+  constructor(open: OpenLiveRoom, code: string, host: boolean, fighter: FighterId, stage: ClashStageName, changed: (view: RoomView) => void, now = () => Date.now(), patience = 6000) {
+    this.patience = patience
     this.host = host; this.changed = changed; this.now = now
     const me: PlayerId = host ? 0 : 1
     this.view = { status: 'connecting', code, me, fighters: [fighter, fighter], ready: [false, false], stage, wins: [0, 0], match: 0, quiet: false }
@@ -64,8 +69,9 @@ export class ClashRoom {
     const { status } = this.view, silence = this.now() - (status === 'fight' ? this.fed : this.heard)
     if (status === 'left' || status === 'broken' || status === 'full' || status === 'old') return
     this.hello()
-    if (!this.rival) { if (!this.host && (status === 'waiting' || status === 'connecting') && this.now() - this.opened > 6000) this.set({ status: 'missing' }); return }
-    if (silence > GONE) { this.lose(true); return }
+    if (!this.rival) { if (!this.host && (status === 'waiting' || status === 'connecting') && this.now() - this.opened > this.patience) this.set({ status: 'missing' }); return }
+    // Phones put a hidden page to sleep, so a guest does not take that silence for goodbye.
+    if (silence > (status === 'room' && !this.host ? AWAY : GONE)) { this.lose(true); return }
     const quiet = silence > QUIET; if (quiet !== this.view.quiet) this.set({ quiet })
   }
   private lose(tell = false) {

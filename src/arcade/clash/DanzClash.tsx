@@ -1,6 +1,7 @@
 import { useBackStep } from '../backStep'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { wantsDaily } from '../dailyBoard'
+import { invitedRoom } from '../invite'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createClashAudio, type ClashAudio } from './audio'
 import { createCpu, cpuInput, dummyInput, DIFFICULTY_LABEL, type Cpu, type Difficulty, type DummyMode } from './ai'
@@ -56,8 +57,8 @@ export function parseClashSetup(raw: string | null): Setup {
   } catch { return DEFAULT_SETUP }
 }
 const readSetup = () => { try { return parseClashSetup(localStorage.getItem(SETUP_KEY)) } catch { return DEFAULT_SETUP } }
-/** The invitation link carries the room code. */
-const invitedRoom = () => new URLSearchParams(window.location.search).get('sala') ?? ''
+/** Playing with a friend starts from its own button, so the menu always opens on a mode for one. */
+const startSetup = (): Setup => { const s = readSetup(); return s.mode === 'online' || s.mode === 'versus' ? { ...s, mode: 'arcade' } : s }
 const readArcade = () => { try { return parseArcade(localStorage.getItem(ARCADE_KEY)) } catch { return parseArcade(null) } }
 const readDaily = () => { try { return parseDaily(localStorage.getItem(DAILY_KEY)) } catch { return parseDaily(null) } }
 const readRecord = (): { wins: number; losses: number } => { try { const v = JSON.parse(localStorage.getItem(RECORD_KEY) ?? 'null'); return { wins: Number(v?.wins) || 0, losses: Number(v?.losses) || 0 } } catch { return { wins: 0, losses: 0 } } }
@@ -72,7 +73,7 @@ const emptyHeld = (): Held => ({ x: 0, y: 0, a: false, b: false, c: false })
 const clampAxis = (v: number): Axis => (v > 0 ? 1 : v < 0 ? -1 : 0)
 
 export default function DanzClash({ onBack }: { onBack: () => void }) {
-  const [setup, setSetup] = useState<Setup>(() => wantsDaily() ? { ...readSetup(), mode: 'daily' } : invitedRoom() ? { ...readSetup(), mode: 'online' } : readSetup())
+  const [setup, setSetup] = useState<Setup>(() => wantsDaily() ? { ...readSetup(), mode: 'daily' } : invitedRoom() ? { ...readSetup(), mode: 'online' } : startSetup())
   /** The room with a friend, and what it says right now. */
   const room = useRef<ClashRoom | null>(null), [online, setOnline] = useState<RoomView | null>(null)
   const [screen, setScreen] = useState<'menu' | 'fight'>('menu')
@@ -321,7 +322,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   useEffect(() => () => { room.current?.close(); room.current = null }, [])
   const leaveRoom = () => { room.current?.close(); room.current = null; setOnline(null) }
   const toMenu = () => { if (setupRef.current.mode === 'online') leaveRoom(); setScreen('menu'); setEnding(null); setPaused(false); setResult(null); pausedRef.current = false }
-  useBackStep(screen === 'menu' && online !== null, leaveRoom)
+  useBackStep(screen === 'menu' && (setup.mode === 'online' || setup.mode === 'versus'), () => { if (online) leaveRoom(); else update({ mode: setup.mode === 'versus' ? 'online' : 'arcade' }) })
   useBackStep(screen !== 'menu', () => { if (screen !== 'fight' || paused || result) toMenu(); else pause() })
   const setPad = (player: PlayerId) => (v: PadValue) => { touch.current[player].x = v.x; touch.current[player].y = v.y }
   const setButton = (player: PlayerId) => (button: 'a' | 'b' | 'c', held: boolean) => { touch.current[player][button] = held; if (held) latched.current[player].add(button) }
@@ -340,7 +341,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   if (ending) return <ClashEnding id={ending} look={setup.look} reduced={reduced} onDone={toMenu} />
 
   if (screen === 'menu' || !bout) {
-    const climbing = setup.mode === 'arcade', today = setup.mode === 'daily' ? dailyFor(dayKey(new Date())) : null, together = setup.mode === 'online'
+    const climbing = setup.mode === 'arcade', today = setup.mode === 'daily' ? dailyFor(dayKey(new Date())) : null, together = setup.mode === 'online', local = setup.mode === 'versus'
+    const inRoom = together && online !== null && ['connecting', 'waiting', 'room', 'over'].includes(online.status), pickers = !together || inRoom
     const me = setup.fighters[0], ladder = arcadeLadder(me), climb = climbOf(arcade, me)
     const pair: Setup['fighters'] = together ? (online && ['room', 'over'].includes(online.status) ? [me, online.fighters[online.me === 0 ? 1 : 0]] : [me, setup.fighters[1]]) : today ? today.fighters : climbing ? [me, ladder[climb.step].rival] : setup.fighters
     const unknown = together && !(online && ['room', 'over'].includes(online.status))
@@ -354,11 +356,12 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
         <p className="clash-sub">Lucha 1 contra 1 del estudio. Los 12 del estudio, todos listos para pelear.</p>
       </header>
       <div className="clash-menu-grid">
-        <fieldset className="clash-field"><legend>MODO</legend>
-          {(['arcade', 'daily', 'cpu', 'versus', 'online', 'training'] as Mode[]).map(m => <button key={m} type="button" aria-pressed={setup.mode === m} onClick={() => { if (m !== 'online') leaveRoom(); update({ mode: m }) }}>{MODE_LABEL[m]}</button>)}
-        </fieldset>
-        {together && <ClashOnline room={room} view={online} fighter={me} stage={setup.stage} invited={invitedRoom} onView={onRoom} onReady={prepare} />}
-        <fieldset className="clash-field clash-select"><legend>{today ? 'EL COMBATE DE HOY' : 'SELECCIONA LUCHADOR'}</legend>
+        {local && <fieldset className="clash-field"><legend>LOS DOS EN ESTE MÓVIL</legend><button type="button" onClick={() => update({ mode: 'online' })}>← VOLVER</button></fieldset>}
+        {!together && !local && <fieldset className="clash-field"><legend>MODO</legend>
+          {(['arcade', 'daily', 'cpu', 'training'] as Mode[]).map(m => <button key={m} type="button" aria-pressed={setup.mode === m} onClick={() => update({ mode: m })}>{MODE_LABEL[m]}</button>)}
+        </fieldset>}
+        {together && <ClashOnline room={room} view={online} fighter={me} stage={setup.stage} invited={invitedRoom} onView={onRoom} onReady={prepare} onLocal={() => update({ mode: 'versus' })} onBack={() => update({ mode: 'arcade' })} />}
+        {pickers && <fieldset className="clash-field clash-select"><legend>{today ? 'EL COMBATE DE HOY' : 'SELECCIONA LUCHADOR'}</legend>
           <div className="clash-select-vs" aria-hidden="true">
             {setup.look === '3d' && !unknown && <ClashPodium fighters={pair} pose="guard" reduced={reduced}>{null}</ClashPodium>}
             {([0, 1] as PlayerId[]).map(player => { const f = FIGHTERS[pair[player]]; return <figure key={player} className={`clash-select-side clash-select-side-${player}`} data-unknown={player === 1 && unknown || undefined} style={{ '--c': f.color } as CSSProperties}>
@@ -387,7 +390,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
           {climbing && arcade.cleared[me] !== undefined && <button type="button" onClick={() => setEnding(me)}>VER EL FINAL DE {FIGHTERS[me].name}</button>}
           {climbing && <small>{arcade.cleared[me] !== undefined ? `★ ARCADE completado con ${continues(arcade.cleared[me])}. ` : ''}{climb.continues > 0 ? `Continuaciones: ${climb.continues}. ` : ''}Cada luchador guarda su propia escalera.</small>}
           <small>{FIGHTERS[pair[side]].studio} · Especial: {FIGHTERS[pair[side]].moves.special.name} · {FIGHTERS[pair[side]].moves.super.name}</small>
-        </fieldset>
+        </fieldset>}
         {setup.mode === 'cpu' && <fieldset className="clash-field"><legend>DIFICULTAD</legend>
           {(['facil', 'normal', 'dificil'] as Difficulty[]).map(d => <button key={d} type="button" aria-pressed={setup.difficulty === d} onClick={() => update({ difficulty: d })}>{DIFFICULTY_LABEL[d]}</button>)}
           <small>Récord local contra la máquina: {record.wins} G · {record.losses} P</small>
@@ -396,15 +399,15 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
           {(['quieto', 'bloquea', 'ataca'] as DummyMode[]).map(d => <button key={d} type="button" aria-pressed={setup.dummy === d} onClick={() => update({ dummy: d })}>{DUMMY_LABEL[d]}</button>)}
           <small>{TRIALS.length} lecciones guiadas. Vida y HYPE se recargan y se ven las cajas de golpe.</small>
         </fieldset>}
-        {!climbing && !today && !(together && online?.me === 1) && <fieldset className="clash-field"><legend>ESCENARIO</legend>
+        {!climbing && !today && pickers && !(together && online?.me === 1) && <fieldset className="clash-field"><legend>ESCENARIO</legend>
           {(Object.keys(STAGES) as ClashStageName[]).map(st => <button key={st} type="button" aria-pressed={setup.stage === st} onClick={() => { update({ stage: st }); room.current?.place(st) }}>{STAGES[st][0]}</button>)}
           <small>{STAGES[setup.stage][1]}</small>
         </fieldset>}
-        <fieldset className="clash-field"><legend>ASPECTO</legend>
+        {!together && <fieldset className="clash-field"><legend>ASPECTO</legend>
           {(['3d', 'retro'] as const).map(look => <button key={look} type="button" aria-pressed={setup.look === look} onClick={() => update({ look })}>{look === '3d' ? '3D' : 'RETRO'}</button>)}
           <small>{setup.look === '3d' ? 'Luchadores y locales en 3D, con focos, sombras y reflejos.' : 'Recreativa de los 90: dibujo plano y píxel gordo.'}</small>
-        </fieldset>
-        {([0, 1] as PlayerId[]).filter(p => p === 0 || setup.mode === 'versus').map(player => <fieldset key={`c${player}`} className="clash-field"><legend>CONTROL P{player + 1}</legend>
+        </fieldset>}
+        {pickers && ([0, 1] as PlayerId[]).filter(p => p === 0 || local).map(player => <fieldset key={`c${player}`} className="clash-field"><legend>CONTROL P{player + 1}</legend>
           {(['arrows', 'joystick'] as ClashControlKind[]).map(k => <button key={k} type="button" aria-pressed={setup.controls[player] === k} onClick={() => pickControl(player, k)}>{k === 'arrows' ? 'FLECHAS' : 'JOYSTICK'}</button>)}
         </fieldset>)}
       </div>
@@ -425,9 +428,10 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       </details>
       <div className="clash-menu-actions">
         {!together && <button type="button" className="clash-go" onClick={start}>JUGAR AHORA{climbing && climb.step > 0 ? ` COMBATE ${climb.step + 1}` : ''} ↗</button>}
+        {!together && !local && <button type="button" className="clash-friend" onClick={() => { update({ mode: 'online' }); window.scrollTo({ top: 0 }) }}>CON UN AMIGO</button>}
         <button type="button" className="clash-mute" aria-pressed={setup.muted} onClick={() => update({ muted: !setup.muted })}>{setup.muted ? 'SONIDO: NO' : 'SONIDO: SÍ'}</button>
       </div>
-      <p className="clash-note">Sin cuentas y sin DANZPOINTS. ONLINE junta dos móviles con un código. Tekno a 120 BPM sintetizado en el móvil.</p>
+      <p className="clash-note">Sin cuentas y sin DANZPOINTS. CON UN AMIGO junta dos móviles con un enlace. Tekno a 120 BPM sintetizado en el móvil.</p>
     </section>
   }
 

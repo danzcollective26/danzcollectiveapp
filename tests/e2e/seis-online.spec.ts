@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { sentLink, stubShare } from './helpers/share'
 import { installMockSession, supabaseHost } from './helpers/supabase'
 
 /** The real dealing and validation live in tests/game-rooms-database.test.ts; here the server is a script of views. */
@@ -30,7 +31,7 @@ test('a table from the code to the first card, and Back asks before leaving', as
   await page.goto('/?seccion=arcade&juego=seis&sala=K7QXP')
   await page.getByLabel('TU NOMBRE EN LA MESA').fill('Laura')
   await page.screenshot({ path: info.outputPath('entry.png') })
-  await page.getByRole('button', { name: /ENTRAR EN LA MESA K7QXP COMO LAURA/ }).click()
+  await page.getByRole('button', { name: 'ENTRAR EN LA MESA' }).click()
   await expect(page.getByLabel('Quién está en la mesa')).toContainText('PEPA')
   await page.screenshot({ path: info.outputPath('room.png') })
   await page.getByRole('button', { name: 'EMPEZAR PARTIDA' }).click()
@@ -47,4 +48,28 @@ test('a table from the code to the first card, and Back asks before leaving', as
   await page.getByRole('button', { name: 'VOLVER AL MENÚ' }).click()
   await expect(page.getByRole('button', { name: 'JUGAR AHORA', exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('one tap opens a table and sends the link, and a known name walks straight in', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.addInitScript(() => localStorage.setItem('danz-yeppo-welcome-v1', 'done'))
+  await installMockSession(page); await stubShare(page)
+  await page.route(`${supabaseHost}/rest/v1/rpc/danz_room_*`, route => route.fulfill({ json: route.request().url().endsWith('danz_room_mine') ? [] : room({}) }))
+  await page.goto('/?seccion=arcade&juego=seis')
+  await page.screenshot({ path: info.outputPath('menu.png') })
+  await page.getByRole('button', { name: 'JUGAR CON UN AMIGO' }).click()
+  await page.getByLabel('TU NOMBRE EN LA MESA').fill('Laura')
+  await page.screenshot({ path: info.outputPath('friend.png') })
+  await page.getByRole('button', { name: 'INVITAR A MIS AMIGOS' }).click()
+  await expect(page.getByLabel('Quién está en la mesa')).toContainText('PEPA')
+  const link = await sentLink(page); expect(link).toBe('/?seccion=arcade&juego=seis&sala=K7QXP')
+  await page.goto(link); await expect(page.getByLabel('Quién está en la mesa')).toContainText('PEPA'); await expect(page).not.toHaveURL(/sala=/)
+})
+
+test('an invitation opened without an account is waiting after signing in', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); localStorage.setItem('danz-invite-v1', JSON.stringify({ game: 'seis', room: 'K7QXP', at: Date.now() })) })
+  await installMockSession(page); await page.goto('/?seccion=cuenta')
+  await expect(page.getByText('Te esperan en SEIS')).toBeVisible(); await page.screenshot({ path: info.outputPath('waiting.png') })
+  await page.getByRole('button', { name: 'ENTRAR AHORA' }).click(); await expect(page.getByRole('heading', { name: 'SEIS ONLINE' })).toBeVisible()
 })

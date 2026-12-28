@@ -14,7 +14,8 @@ import { playToy, type SeisToy, musicOn, setMusicOn, startMusic, stopMusic, RIVA
 import { createLesson, nextLesson, raceLine, stepOf, whatFits, whyFits } from './lesson.ts'
 import { shareResult } from './share.ts'
 import { choices, COLOR_HEX, PHASE_HELP } from './tableParts'
-import SeisOnline, { INVITE_KEY } from './SeisOnline'
+import SeisOnline from './SeisOnline'
+import { forgetInvite, invitedRoom } from '../invite'
 import './seis.css'
 
 const LENGTHS = [{ id: 'full', name: 'MESA COMPLETA', note: 'Hasta que alguien se quede sin cartas.' }, { id: 'quick', name: 'RÁPIDA · 3 MIN', note: 'Al acabar el tiempo gana quien tenga menos cartas. Solo práctica.' }]
@@ -33,7 +34,6 @@ const MODES = [
   { id: 'ia', name: 'CONTRA LA IA', note: 'Tú contra 1-3 rivales de Yeppo.' },
   { id: 'movil', name: 'PASA EL MÓVIL', note: '2-4 personas, un solo móvil. Tus cartas solo se ven cuando tú lo pides.' },
   { id: 'reto', name: 'RETO DEL DÍA', note: 'La misma mesa para todo el mundo hoy: 2 rivales, nivel normal. Compara con tus amigos.' },
-  { id: 'online', name: 'ONLINE CON AMIGOS', note: 'De 2 a 4, cada uno en su móvil. Crea una mesa y comparte el código.' },
 ]
 const HOUSE: { id: keyof HouseRules; name: string; note: string }[] = [
   { id: 'basic', name: 'MESA BÁSICA', note: 'Solo 6 especiales fáciles (cambios de color, Jacks, Drop y cambio de sentido). Ideal para quien empieza.' },
@@ -47,7 +47,7 @@ const SEATS = [
   { id: '3', name: '3 JUGADORES', note: 'Trío de madrugada.' },
   { id: '4', name: '4 JUGADORES', note: 'La mesa llena.' },
 ]
-const MODE_ART: Record<string, string> = { aprende: '/arcade/seis/av-conservadora.webp', ia: '/arcade/seis/av-agresiva.webp', movil: '/arcade/seis/felt.webp', reto: '/arcade/seis-cover-v1.webp', online: '/arcade/seis/felt.webp' }
+const MODE_ART: Record<string, string> = { aprende: '/arcade/seis/av-conservadora.webp', ia: '/arcade/seis/av-agresiva.webp', movil: '/arcade/seis/felt.webp', reto: '/arcade/seis-cover-v1.webp' }
 const SETUP_KEY = 'danz-seis-setup-v1'
 /** Set once the guided game is finished or the person picks another mode: until then SEIS opens on it. */
 const LESSON_KEY = 'danz-seis-lesson-v1'
@@ -82,9 +82,10 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const [prize, setPrize] = useState(saved.prize)
   const [length, setLength] = useState(saved.length)
   // Invitation link (?sala=CODE): goes straight to the online table.
-  const [invite] = useState(() => { try { return new URLSearchParams(window.location.search).get('sala') ?? localStorage.getItem(INVITE_KEY) ?? '' } catch { return '' } })
+  const [invite, setInvite] = useState(invitedRoom)
+  useEffect(forgetInvite, [])
   const [online, setOnline] = useState(Boolean(invite))
-  const [mode, setMode] = useState(() => { if (invite) return 'online'; if (wantsDaily()) return 'reto'; try { return localStorage.getItem(LESSON_KEY) || readSeisProgress().wins > 0 ? saved.mode : 'aprende' } catch { return saved.mode } })
+  const [mode, setMode] = useState(() => { if (wantsDaily()) return 'reto'; try { return localStorage.getItem(LESSON_KEY) || readSeisProgress().wins > 0 ? saved.mode : 'aprende' } catch { return saved.mode } })
   const [seats, setSeats] = useState(saved.seats)
   const [names, setNames] = useState(saved.names)
   const [house, setHouse] = useState<HouseRules>(() => { try { return JSON.parse(localStorage.getItem('danz-seis-house-v1') ?? '{}') as HouseRules } catch { return {} } })
@@ -278,7 +279,6 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   }, [match?.phase, quickLeft === null, paused, tutorial, intro])
 
   async function start(round?: HouseRules) {
-    if (mode === 'online' && !round) { setOnline(true); return }
     const opponents = Number(rivals)
     const rules = round ?? house
     const friendly = mode === 'movil' || (mode === 'ia' && prize === 'local')
@@ -379,22 +379,22 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     else setPaused(true)
   })
 
-  if (online) return <SeisOnline initialCode={invite} onBack={() => setOnline(false)} />
+  if (online) return <SeisOnline initialCode={invite} onBack={() => { setInvite(''); setOnline(false) }} />
   if (!match) {
     const friendly = (mode === 'ia' && prize === 'local') || mode === 'movil'
     const rulesOn = HOUSE.filter(rule => house[rule.id]).map(rule => rule.name.toLowerCase())
-    const summary = mode === 'online' ? 'De 2 a 4 amigos · con código' : mode === 'aprende' ? 'Partida corta · se aprende jugando' : mode === 'reto' ? `Reto del ${dailyLabel(daily.day)} · ${daily.played ? `jugado ${daily.played}×` : 'sin jugar'}`
+    const summary = mode === 'aprende' ? 'Partida corta · se aprende jugando' : mode === 'reto' ? `Reto del ${dailyLabel(daily.day)} · ${daily.played ? `jugado ${daily.played}×` : 'sin jugar'}`
       : mode === 'movil' ? `${seats} jugadores${teams && seats === '4' ? ' · parejas' : ''}${turnClock ? ' · reloj 10 s' : ''}${rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
       : `${rivals} rival${rivals === '1' ? '' : 'es'} · ${LEVELS.find(item => item.id === level)?.name.toLowerCase()} · ${prize === 'ranked' ? 'con premio' : 'práctica'}${friendly && rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
     const modes = MODES.map(item => ({ ...item, image: MODE_ART[item.id], stat: item.id === 'reto' ? (daily.best ? `Mejor ${daily.best}` : daily.played ? 'Jugado' : 'Hoy') : item.id === 'ia' ? `${progress.wins} victorias` : undefined }))
     return <ArcadeLobby title="SEIS" artTitle art="/arcade/seis-cover-v1.webp" accent="#d9ff6b" modesLabel="Modo de SEIS" modes={modes} mode={mode} onMode={id => { lessonDone(); setMode(id) }} summary={summary}
       event={progress.wins === 0 ? <p className="seis-lobby-chip">🎯 Gana quien se quede antes sin cartas</p> : <p className="seis-lobby-chip">🏆 {logros.size}/{LOGROS.length} logros{logros.size < GOLD_AT ? ` · ${GOLD_AT - logros.size} para el dorso de ORO` : ' · dorso de ORO listo'}</p>}
       notice={notice ? <p role="alert" className="seis-note">{notice}</p> : undefined}
-      onBack={onBack}
-      action={{ label: 'JUGAR AHORA', hint: mode === 'online' ? 'Cada uno en su móvil · hace falta cuenta · sin DANZPOINTS' : mode === 'aprende' ? 'No hace falta leer nada antes' : mode === 'reto' ? 'Misma mesa para todos hoy · sin DANZPOINTS' : mode === 'movil' ? 'Un solo móvil · sin DANZPOINTS' : prize === 'ranked' ? '10 DANZPOINTS si el servidor valida la victoria' : 'Práctica local · sin DANZPOINTS', onClick: () => void start() }}
+      onBack={onBack} onFriend={() => setOnline(true)}
+      action={{ label: 'JUGAR AHORA', hint: mode === 'aprende' ? 'No hace falta leer nada antes' : mode === 'reto' ? 'Misma mesa para todos hoy · sin DANZPOINTS' : mode === 'movil' ? 'Un solo móvil · sin DANZPOINTS' : prize === 'ranked' ? '10 DANZPOINTS si el servidor valida la victoria' : 'Práctica local · sin DANZPOINTS', onClick: () => void start() }}
       help={<><h2>QUÉDATE SIN CARTAS.</h2><p>Juega una carta del mismo color o del mismo símbolo. Si no puedes, roba una: si encaja, sale sola.</p><p>Con una carta hay que decir <b>SEIS</b> antes del turno siguiente. Si no, robas dos.</p><p>Las especiales salen sobre cualquier color, menos Jack gordo: solo sobre un Jack o si no tienes otra jugada.</p><small>Yeppo vacila y, a veces, tapa un marrón. La práctica no suma DANZPOINTS. En el modo con premio el servidor reparte la semilla y rejuega tus decisiones.</small></>}
       settings={<div className="menu-setup-stack seis-lobby-settings">
-      {mode === 'online' ? <p className="seis-note">Crea una mesa de 2 a 4 sitios, comparte el código o el enlace y jugad cada uno en su móvil. El servidor reparte y comprueba cada jugada, y nadie ve las cartas de los demás. Hace falta iniciar sesión. Sin DANZPOINTS.</p> : mode === 'aprende' ? <p className="seis-note">Cinco cartas y un rival fácil. En cada turno, Yeppo te señala una carta y te dice por qué vale: mismo color, mismo número, especiales y el grito del SEIS. Sin DANZPOINTS.</p> : mode === 'reto' ? <p className="seis-note seis-daily-note">Reto del {dailyLabel(daily.day)}. {daily.played ? `Lo has jugado ${daily.played} ${daily.played === 1 ? 'vez' : 'veces'}${daily.best ? `; tu mejor victoria: ${daily.best} turnos de mesa` : ''}.` : 'Aún no lo has jugado.'} Sin reglas de casa, sin DANZPOINTS. Mañana, mesa nueva.</p> : mode === 'ia' ? <>
+      {mode === 'aprende' ? <p className="seis-note">Cinco cartas y un rival fácil. En cada turno, Yeppo te señala una carta y te dice por qué vale: mismo color, mismo número, especiales y el grito del SEIS. Sin DANZPOINTS.</p> : mode === 'reto' ? <p className="seis-note seis-daily-note">Reto del {dailyLabel(daily.day)}. {daily.played ? `Lo has jugado ${daily.played} ${daily.played === 1 ? 'vez' : 'veces'}${daily.best ? `; tu mejor victoria: ${daily.best} turnos de mesa` : ''}.` : 'Aún no lo has jugado.'} Sin reglas de casa, sin DANZPOINTS. Mañana, mesa nueva.</p> : mode === 'ia' ? <>
         <SelectionReel label="Rivales" choices={RIVALS} value={rivals} onChange={setRivals} />
         <SelectionReel label="Nivel de la IA" choices={LEVELS} value={level} onChange={id => setLevel(id as Level)} />
         <SelectionReel label="Premio" choices={PRIZES} value={prize} onChange={setPrize} />

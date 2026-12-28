@@ -1,3 +1,4 @@
+import { sentLink, stubShare } from './helpers/share'
 import { expect, test, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test'
 
 const quiet = (page: Page) => page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
@@ -64,17 +65,19 @@ test('a DANZPORTER head can drive the tank, and phone Back goes one step at a ti
   await page.goBack(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })
 
-test('two phones meet with a code, play live, and quitting gives the duel to the other', async ({ page, context }) => {
+test('two phones meet with one tap and a link, play live, and quitting gives the duel to the other', async ({ page, context }) => {
   test.setTimeout(180_000)
   await relay(context); const rival = await context.newPage()
   // Two phones, two phone screens: drawing both at desktop size without a GPU starves the run.
   for (const p of [page, rival]) await p.setViewportSize({ width: 390, height: 844 })
-  await open(page); await open(rival)
-  for (const p of [page, rival]) { await game(p).locator('#tomodes').click(); await game(p).locator('#mk button', { hasText: 'En directo' }).click(); await game(p).locator('#mgo').click() }
+  await stubShare(page); await open(page)
+  await game(page).locator('#toamigo').click()
   // A tab in the background barely draws, so each phone comes to the front when it is its turn.
-  await page.bringToFront(); await game(page).getByRole('button', { name: 'Duelo de 2' }).click()
+  await page.bringToFront(); await game(page).getByRole('button', { name: 'Invitar a un amigo' }).click()
   const code = (await game(page).locator('#rdn').innerText()).replace('Sala ', ''); expect(code).toMatch(/^[A-Z2-9]{5}$/)
-  await rival.bringToFront(); await game(rival).locator('#scod').fill(code); await game(rival).locator('#sbox').getByRole('button', { name: 'Entrar' }).click()
+  const link = await sentLink(page); expect(link).toBe(`/?seccion=arcade&juego=merendola&sala=${code}`)
+  // The link leaves the friend inside the room, with nothing to press.
+  await rival.bringToFront(); await rival.goto(link); await expect(game(rival).locator('#rdn')).toHaveText(`Sala ${code}`, { timeout: 60_000 })
   await expect(game(page).locator('#sbox')).toContainText('¡Estáis todos!', { timeout: 20_000 })
   await page.bringToFront(); await game(page).getByRole('button', { name: 'Empezar' }).click()
   for (const p of [page, rival]) await expect(game(p).locator('#hud')).toBeVisible({ timeout: 20_000 })

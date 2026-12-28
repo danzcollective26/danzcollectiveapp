@@ -21,7 +21,6 @@ const CODE = /^[A-HJ-NP-Z2-9]{5}$/
 export const cleanCode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5)
 export const validCode = (value: string) => CODE.test(value)
 export const cleanAlias = (value: string) => value.replace(/[@<>\p{Cc}]/gu, '').trim().toUpperCase().slice(0, 14)
-export const roomLink = (origin: string, code: string) => `${origin}/?seccion=arcade&juego=seis&sala=${code}`
 
 /** Nombres por asiento: alias de quien se sienta ahí; si se fue, «ALIAS (YEPPO)»; los bots de relleno, por asiento. */
 export function seatNames(view: RoomView) {

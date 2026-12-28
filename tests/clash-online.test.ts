@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { FIGHTER_IDS } from '../src/arcade/clash/fighters.ts'
 import { clashSignature, createClash, type ClashEvent, type ClashInput, type PlayerId } from '../src/arcade/clash/engine.ts'
 import { MAX_AHEAD, Rollback, isPacket, packInput, unpackInput } from '../src/arcade/clash/rollback.ts'
-import { ClashRoom, GONE, cleanCode, type RoomView } from '../src/arcade/clash/room.ts'
+import { AWAY, ClashRoom, GONE, cleanCode, type RoomView } from '../src/arcade/clash/room.ts'
 
 function random(seed: number) { return () => { seed = Math.imul(seed ^ seed >>> 15, seed | 1); seed ^= seed + Math.imul(seed ^ seed >>> 7, seed | 61); return ((seed ^ seed >>> 14) >>> 0) / 4294967296 } }
 /** Somebody mashing: holds a direction for a while and taps buttons. */
@@ -100,4 +100,13 @@ test('leaving, silence and a wrong code say so', async t => {
   const c = await pair(t); c.host.ready(); c.guest.ready(); c.host.close(); assert.equal(c.guest.view.status, 'left')
   const clock = { t: 0 }, lost = new ClashRoom(hub(), 'ZZZZZ', false, 'roncero', 'pista', () => {}, () => clock.t); t.after(() => lost.close()); await settle(); clock.t = 7000; lost.beat(); assert.equal(lost.view.status, 'missing')
   assert.equal(cleanCode(' ab-c0d e'), 'ABCDE')
+})
+
+test('whoever comes by invitation waits while the friend is away sending it', async t => {
+  const clock = { t: 0 }, open = hub(), guest = new ClashRoom(open, 'ABCDE', false, 'roncero', 'pista', () => {}, () => clock.t, AWAY); t.after(() => guest.close())
+  await settle(); clock.t = 60000; guest.beat(); assert.equal(guest.view.status, 'waiting')
+  const host = new ClashRoom(open, 'ABCDE', true, 'roncero', 'pista', () => {}, () => clock.t); t.after(() => host.close())
+  await settle(); guest.beat(); host.beat(); assert.equal(guest.view.status, 'room')
+  // The host's phone goes quiet again before the fight: the guest stays, for three minutes at most.
+  clock.t += 60000; guest.beat(); assert.equal(guest.view.status, 'room'); clock.t += AWAY; guest.beat(); assert.equal(guest.view.status, 'left')
 })
