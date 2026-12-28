@@ -2100,6 +2100,18 @@ Límites conocidos: la marca la envía el móvil y el servidor solo comprueba to
 - **Sin probar:** móvil real, fluidez, y gasto de memoria (Jolt reserva 134 MB de memoria virtual).
 - **Revertir:** deshacer el PR; no toca datos.
 
+## Modos que se entienden a la primera (MO), 28/12/2026 — en prueba, sin publicar
+
+- **Petición del propietario:** «hay 4 modos que yo en realidad cuando abro la aplicación de nuevas no sé qué son… Tiene que ser más intuitivo y eso pasa en todos los juegos».
+- **Rechazado:** una lista de filas con icono y frase («no conozco ningún juego que los tenga así»). **Elegido por él (boceto A):** «Así mucho mejores, cambiamos en todos los juegos por este estilo a».
+- **Ahora, en todos los juegos:** portada entera, placa con el modo actual, un botón grande de jugar y CAMBIAR. CAMBIAR abre carteles, cada uno con una escena real de ese modo y pocas palabras; tocar uno empieza (o abre su pantalla si falta elegir algo). Calendario = el de hoy, candado = cerrado. Ajustes, sonido, ayuda y pantalla completa, tras el icono de ajustes; CON AMIGO junto a jugar en los juegos con online.
+- **Dónde:** `ArcadeLobby.tsx`, y `public/arcade/comun/portada.js` para Merendola, Rey del Caño y Letra pequeña. Escenas en `public/arcade/modos/`.
+- **Para un modo nuevo:** `note` de pocas palabras e `image` con una escena propia; `today` si cambia cada día y `setup` si hay que preguntar algo antes.
+- **Arreglado de paso:** el atrás del móvil en Jack salía a la biblioteca desde los modos en vez de volver a la portada.
+- **Depende de** el PR 194 (menús con amigo y clasificación). Nombres, frases y escenas de Claude, sin aprobar.
+- **Sin probar:** móvil real.
+- **Revertir:** deshacer el PR; no toca datos ni récords.
+
 ### LP01 · Arreglos tras la revisión de 14 expertos simulados (28/12/2026)
 
 Estado: **publicado el 28/12/2026** (PR 200), a petición del propietario; falta su opinión tras probarlo en el móvil.

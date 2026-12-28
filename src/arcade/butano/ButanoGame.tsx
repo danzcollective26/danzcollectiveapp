@@ -33,7 +33,7 @@ type Outcome = { away: string; by: string; time: number; before: number; items: 
 /** What is being played: how it was dealt, over which maps, which round of the career and against whose shadow. */
 type Run = { seed: number; route: Level[]; day: number; round: 0 | 1; rival: Challenge | null; wait: boolean }
 type Result = { score: number; loop: number; stage: number; record: boolean; board: BoardId | null; day?: number }
-const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', CAREER_KEY = 'danz-butano-career-v1', GHOSTS = 'danz-butano-ghosts-v1', ROUND_KEY = 'danz-butano-round-v1', SECOND = 'danz-butano-career-2-v1', LEFTY = 'danz-butano-lefty-v1', HOODIE = 'danz-butano-hoodie-v1', COVER = '/arcade/butano/portada-y-las-llaves-v1.webp', SCENE = '/arcade/butano/escenario-v1.webp'
+const MODE = 'danz-butano-mode-v1', RECORDS = 'danz-butano-records-v1', TUBE = 'danz-butano-tube-v1', CAREER_KEY = 'danz-butano-career-v1', GHOSTS = 'danz-butano-ghosts-v1', ROUND_KEY = 'danz-butano-round-v1', SECOND = 'danz-butano-career-2-v1', LEFTY = 'danz-butano-lefty-v1', HOODIE = 'danz-butano-hoodie-v1', COVER = '/arcade/butano/portada-y-las-llaves-v1.webp'
 const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Local practice: storage is optional. */ } }
 /** What hit him and what to do about it, in one line. */
@@ -262,9 +262,9 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
     const daily = records.daily?.day === today() ? records.daily.best : 0
     const open = careerOpen(career, CAREER.length), stars = starsOf(career), plan = dailyPlan(today())
     const modes: LobbyMode[] = [
-      { id: 'carrera', name: 'CARRERA', note: 'Alguien del colectivo tiene tus llaves. Doce niveles, cada uno más bestia.', badge: '12 NIVELES', image: SCENE, stat: stars ? `${stars}/36 ★` : undefined },
-      { id: 'casa', name: 'VOLVER A CASA', note: 'Fachada, patio y azotea. Al llegar, otra vuelta más rápida.', badge: '3 PANTALLAS', image: SCENE, stat: records.best ? num(records.best) : undefined },
-      { id: 'reto', name: 'RETO DEL DÍA', note: `${plan.rule.name}: ${plan.rule.text} Hoy: ${plan.route.map(l => l.name).join(' · ')}.`, badge: 'CAMBIA A LAS 00:00', image: SCENE, stat: daily ? num(daily) : undefined },
+      { id: 'carrera', name: 'NIVELES', note: '12 pantallas distintas', image: '/arcade/modos/llaves-niveles.webp', stat: stars ? `${stars}/36 ★` : undefined },
+      { id: 'casa', name: 'VOLVER A CASA', note: 'Aguanta y suma puntos', image: '/arcade/modos/llaves-casa.webp', stat: records.best ? `Récord ${num(records.best)}` : undefined },
+      { id: 'reto', name: 'EL DE HOY', note: plan.rule.name, today: true, image: '/arcade/modos/llaves-hoy.webp', stat: daily ? `Hoy ${num(daily)}` : undefined },
     ]
     return <ArcadeLobby title={GAME_TITLE} artTitle art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' || id === 'casa' ? id : 'carrera'; setModeState(m); write(MODE, m) }}
       summary={mode === 'carrera' ? `${round ? 'Otra ronda · ' : ''}Nivel ${pick + 1} · ${CAREER[pick].name}` : mode === 'reto' ? `${plan.rule.name} · Récord de hoy ${num(daily)}` : `Récord ${num(records.best)} · ${records.stars.reduce((a, b) => a + b, 0)}/9 estrellas`}
@@ -284,9 +284,9 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
       help={<>
         <h2>SUBE. SALTA. NO TE DUERMAS.</h2>
         <p>WiTzMi vuelve a casa a las siete, sin llaves, y el butanero reparte a lo bruto.</p>
-        <p><b>CARRERA</b>: doce niveles por el barrio, el estudio, el club y la azotea. Cada colega te manda al siguiente. Ganas sudaderas cada tres niveles y con 18, 27 y 36 estrellas. Al terminar se abre OTRA RONDA, más rápida. Y Bau está en todas partes: búscalo.</p>
+        <p><b>NIVELES</b>: doce niveles por el barrio, el estudio, el club y la azotea. Cada colega te manda al siguiente. Ganas sudaderas cada tres niveles y con 18, 27 y 36 estrellas. Al terminar se abre OTRA RONDA, más rápida. Y Bau está en todas partes: búscalo.</p>
         <p><b>PÍCALE</b>: al pasar un nivel puedes mandarlo por enlace. Quien lo abra corre contra tu sombra, con las mismas bombonas.</p>
-        <p><b>RETO DEL DÍA</b>: tres mapas y una regla que cambian cada día, iguales para todos.</p>
+        <p><b>EL DE HOY</b>: tres mapas y una regla que cambian cada día, iguales para todos.</p>
         <p><b>Cruceta</b> para andar y subir escaleras. <b>SALTAR</b>: mantén pulsado para llegar más alto. En una escalera, saltar te suelta.</p>
         <p><b>Las bombonas</b> ruedan hasta la calle. Si una silba y parpadea, va a bajar por la próxima escalera.</p>
         <p><b>Toldos y colchones</b> te lanzan al piso de arriba, pero acaban rotos.</p>
@@ -360,7 +360,7 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
       <div className="butano-more">
         {outcome.stars > 0 && (!outcome.rival || outcome.time >= outcome.rival.time) && <button type="button" onClick={() => void challenge(outcome.mine)}>PICAR A UN COLEGA</button>}
         {outcome.stars > 0 && (!outcome.rival || outcome.time < outcome.rival.time) && <button type="button" onClick={() => again(outcome.level)}>{!outcome.rival && outcome.stars < 3 ? 'A POR LAS 3 ESTRELLAS' : 'REPETIR'}</button>}
-        <button type="button" onClick={leave}>{outcome.rival ? 'A MI CARRERA' : 'MAPA'}</button>
+        <button type="button" onClick={leave}>{outcome.rival ? 'A MIS NIVELES' : 'MAPA'}</button>
       </div>
     </div></div>}
   </section>

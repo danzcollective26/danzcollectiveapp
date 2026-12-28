@@ -37,11 +37,11 @@ const TestLab = lazy(() => import('./testlab/TestLab'))
 const JackFuga = lazy(() => import('./arcade/jack/JackFuga'))
 const JackBoard = lazy(() => import('./arcade/jack/JackBoard'))
 const JACK_MODES = [
-  { id: 'fuga', name: 'LA FUGA', note: 'Enchufa la sala entera antes de que te pille el técnico.', image: '/arcade/jack-approved-mobile.webp', badge: 'NUEVO · 3D', stat: 'NUEVO · 8 salas' },
-  { id: 'classic', name: 'CLÁSICO', note: 'El cable crece. La crew no espera.', image: '/arcade/jack/mode-classic-3d.webp', badge: 'AHORA EN 3D' },
-  { id: 'maze', name: 'LABERINTO', note: 'Doce recorridos. Cero choques.', image: '/arcade/jack/mode-maze-3d.webp', stat: '12 niveles', badge: 'AHORA EN 3D' },
-  { id: 'daily', name: 'RETO DEL DÍA', note: 'Misma comida para todos hoy.', image: '/arcade/jack/mode-daily-3d.webp', stat: 'Hoy', badge: 'AHORA EN 3D' },
-  { id: 'retro', name: 'ARCADE RETRO', note: 'El Clásico en 2D, en un monitor de tubo. Mismas reglas y mismo récord.', image: '/arcade/jack/mode-retro.webp', stat: '2D' },
+  { id: 'fuga', name: 'LA FUGA', note: 'Que no te pille', badge: 'NUEVO', image: '/arcade/modos/jack-fuga.webp' },
+  { id: 'classic', name: 'CLÁSICO', note: 'Come y crece', image: '/arcade/modos/jack-clasico.webp' },
+  { id: 'maze', name: 'LABERINTO', note: '12 niveles con paredes', image: '/arcade/modos/jack-laberinto.webp' },
+  { id: 'daily', name: 'EL DE HOY', note: 'Igual para todos', today: true, image: '/arcade/modos/jack-hoy.webp' },
+  { id: 'retro', name: 'RETRO', note: 'En 2D, como antes', image: '/arcade/modos/jack-retro.webp' },
 ] as const
 const ArenaDuel = lazy(() => import('./arcade/arena/ArenaDuel'))
 const YeppoChase = lazy(() => import('./arcade/chase/YeppoChase'))

@@ -125,25 +125,6 @@
 .maleta-prize em{font-size:14px;font-style:normal}
 .maleta-prize path{stroke:var(--paper)}
 .maleta-prize.is-won svg{width:84px;height:68px;animation:maleta-star .45s .55s cubic-bezier(.2,.9,.3,1.6) both}
-/* The lobby keeps the shared layout and swaps its teal for ink. */
-.maleta-lobby .arcade-console-menu.arcade-lobby{background:var(--ink)}
-.maleta-lobby .arcade-lobby .lobby-art:after{background:linear-gradient(180deg,#120e16d9 0,#120e1600 13%,#120e1600 52%,#120e16e0 74%,#120e16 100%)}
-.maleta-lobby .arcade-console-menu.arcade-lobby :is(.lobby-mode,.lobby-icon,.arcade-menu-back,.arcade-menu-fullscreen,.lobby-sheet){background-color:#1d1823;background-image:none}
-/* The moving cover: same box as a `cover` background, so the layers land on their gaps. A slow, small sway: it is a photo. */
-.maleta-lobby .arcade-lobby .lobby-art{--at:22%;background-position:center var(--at);container-type:size;overflow:hidden}
-.maleta-alpi{position:absolute;left:50%;top:var(--at);width:max(100cqw,100cqh*900/1950);aspect-ratio:900/1950;transform:translate(-50%,calc(var(--at)*-1))}
-.maleta-alpi img{position:absolute;display:block;height:auto}
-.maleta-alpi>img{left:0;top:7.846%;width:100%}
-.maleta-alpi>div{position:absolute;inset:0;transform-origin:50% 42%;animation:maleta-sway 5.9s ease-in-out infinite}
-.maleta-alpi>div>img{left:4.556%;top:14.205%;width:83.667%}
-@keyframes maleta-sway{0%,100%{transform:rotate(-.6deg)}50%{transform:translateY(-.4%) rotate(.7deg)}}
-@media(prefers-reduced-motion:reduce){.maleta-alpi>div{animation:none}}
-/* …and speaks with the voice of the game. */
-.maleta-lobby .arcade-console-menu.arcade-lobby :is(.lobby-mode-text b,.lobby-play,.lobby-sheet-title){font-family:'LM Display',Impact,sans-serif;font-weight:400;letter-spacing:0}
-.maleta-lobby .arcade-console-menu.arcade-lobby .lobby-play{box-shadow:6px 6px 0 var(--pink)}
-/* Wide screens: the controls take the left, so the whole poster stands on the right and nothing covers his face. */
-@media(min-aspect-ratio:1/1){.maleta-lobby .arcade-lobby .lobby-art{--at:9%;background-color:#2c1550;background-size:60% auto;background-position:right var(--at)}.maleta-alpi{left:auto;right:0;width:60cqw;transform:translateY(calc(var(--at)*-1))}.maleta-lobby .arcade-lobby .lobby-art:after{background:linear-gradient(90deg,#1b0f33 0,#1b0f33 40%,#1b0f3300 52%),linear-gradient(180deg,#120e16cc 0,#120e1600 22%)}}
-@media(min-aspect-ratio:1/1) and (max-height:520px){.maleta-lobby .arcade-lobby .lobby-art{--at:11%;background-size:52% auto}.maleta-alpi{width:52cqw}.maleta-lobby .arcade-lobby .lobby-art:after{background:linear-gradient(90deg,#1b0f33 48%,#1b0f3300 57%),linear-gradient(180deg,#120e16cc 0,#120e1600 22%)}}
 /* Wide screens (same limit as the stage in Maleta.tsx): the case keeps the full height and the panels go to the sides. */
 @media(min-aspect-ratio:115/100){
   .maleta-top{inset:0 auto 0 0;width:clamp(120px,24vw,230px);grid-template-columns:1fr;grid-template-rows:auto auto 1fr;justify-items:center;gap:14px}
@@ -175,3 +156,4 @@
 @keyframes maleta-fade{0%{opacity:0}12%,80%{opacity:1}100%{opacity:0}}
 @font-face{font-family:'LM Body';src:url('/fonts/nunito-latin-800-normal.woff2') format('woff2');font-weight:800;font-style:normal;font-display:swap}
 @font-face{font-family:'LM Display';src:url('/fonts/lilita-one-latin-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+
