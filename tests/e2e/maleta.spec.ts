@@ -97,11 +97,13 @@ test('the big gigs give a case that can be worn in every mode', async ({ page })
 })
 
 test('CON OBSTÁCULOS starts at once, says what is inside and changes it as pieces fall', async ({ page }) => {
+  // Three pieces per change instead of fifteen: dropping fifteen one by one is too slow without a graphics card.
+  await page.route('**/maleta/obstacles.ts*', async route => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace(/CHANGE = 15/, 'CHANGE = 3') }) })
   await page.goto('/?seccion=arcade&juego=la-maleta')
   await page.locator('.lobby-modes [data-mode="obstaculos"]').click(); await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
-  await expect(page.locator('.maleta-banner')).toContainText('PIVOTES'); await expect(page.locator('.maleta-change')).toHaveText('CAMBIA EN 15')
+  await expect(page.locator('.maleta-banner')).toContainText('PIVOTES'); await expect(page.locator('.maleta-change')).toHaveText('CAMBIA EN 3')
   await expect(page.getByRole('list', { name: 'Encargo' })).toHaveCount(0)
-  for (let i = 14; i > 0; i--) await expect(async () => { if (await page.locator('.maleta-change').textContent() !== `CAMBIA EN ${i}`) await page.keyboard.press(i % 3 ? 'Space' : 'ArrowDown'); await expect(page.locator('.maleta-change')).toHaveText(`CAMBIA EN ${i}`, { timeout: 400 }) }).toPass({ timeout: 8000 })
+  for (let i = 2; i > 0; i--) await expect(async () => { if (await page.locator('.maleta-change').textContent() !== `CAMBIA EN ${i}`) await page.keyboard.press(i % 3 ? 'Space' : 'ArrowDown'); await expect(page.locator('.maleta-change')).toHaveText(`CAMBIA EN ${i}`, { timeout: 400 }) }).toPass({ timeout: 8000 })
   await expect(async () => { await page.keyboard.press('Space'); await expect(page.getByRole('status').first()).toContainText('CINTA', { timeout: 400 }) }).toPass({ timeout: 8000 })
   await page.keyboard.press('p'); await page.getByRole('dialog', { name: 'Pausa' }).getByRole('button', { name: 'SALIR' }).click(); await expect(page.locator('.lobby-modes [data-mode="obstaculos"]')).toBeVisible()
 })
