@@ -1,3 +1,4 @@
+import { startMode } from './consoleMenus'
 import { expect, test } from '@playwright/test'
 
 test('OPERACIÓN BAFLE: del menú a la calle, con mandos táctiles, pausa y salida', async ({ page }) => {
@@ -22,8 +23,7 @@ test('OPERACIÓN BAFLE: del menú a la calle, con mandos táctiles, pausa y sali
 test('OPERACIÓN BAFLE: la misión del metro se elige en el menú y arranca', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.goto('/?seccion=arcade&juego=operacion-bafle')
-  const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await lobby.getByRole('button', { name: /2 · EL METRO/ }).click()
-  await lobby.getByRole('button', { name: 'JUGAR AHORA' }).click()
+  const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await startMode(page, '2 · EL METRO')
   const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible()
   await expect(game).toHaveAttribute('data-mission', 'metro')
   await page.keyboard.down('ArrowRight'); await page.keyboard.down('j')
@@ -42,8 +42,7 @@ for (const [id, name] of [['garaje', '3 · EL GARAJE'], ['azotea', '4 · LA AZOT
   await page.addInitScript(() => { if (!localStorage.getItem('danz-bafle-v3')) localStorage.setItem('danz-bafle-v3', JSON.stringify({ best: 12340, medal: 'PLATA', music: false })) })
   await page.goto('/?seccion=arcade&juego=operacion-bafle')
   const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await expect(lobby.getByText(/RÉCORD 12.340/)).toBeVisible()
-  const mission = lobby.getByRole('button', { name: new RegExp(name) }); await expect(mission).toBeInViewport(); await mission.click()
-  await lobby.getByRole('button', { name: 'JUGAR AHORA' }).click()
+  await startMode(page, name)
   const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible(); await expect(game).toHaveAttribute('data-mission', id)
   await page.keyboard.down('ArrowRight'); await page.keyboard.down('j')
   await expect.poll(async () => Number(await game.getAttribute('data-score')), { timeout: 20_000 }).toBeGreaterThan(0)

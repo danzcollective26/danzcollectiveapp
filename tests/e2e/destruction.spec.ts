@@ -6,7 +6,7 @@ async function open(page:import('@playwright/test').Page,query=''){
  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
  await expect(page.getByRole('dialog',{name:'Menú de DESTRUCCIÓN',exact:true})).toBeVisible()
  // The original 60-second game lives on as ARCADE RETRO.
- await selectReel(page,'Modo de Destrucción','ARCADE RETRO')
+ await selectReel(page,'Modo de Destrucción','RETRO')
  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
  await expect(page.getByRole('button',{name:'EMPEZAR DESTRUCCIÓN',exact:true})).toBeVisible()
 }

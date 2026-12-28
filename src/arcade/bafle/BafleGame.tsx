@@ -18,7 +18,7 @@ import './bafle.css'
  * missions, playable. Local practice: the record stays in this browser and gives no DANZPOINTS.
  * It can be mounted anywhere (the library or an arcade machine): it takes the whole screen and calls `onBack`.
  */
-const SAVE = 'danz-bafle-v3', SHOTS: Record<LevelId, string> = { calle: '/arcade/bafle/calle-v6.webp', metro: '/arcade/bafle/metro-v2.webp', garaje: '/arcade/bafle/garaje-v1.webp', azotea: '/arcade/bafle/azotea-v1.webp' }
+const SAVE = 'danz-bafle-v3'
 type Best = { score: number; medal: string }
 const RANK = ['', 'BRONCE', 'PLATA', 'ORO']
 /** The best score and the best medal are kept apart: neither may erase the other. */
@@ -225,13 +225,10 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   }
   const button = (name: 'jump' | 'fire' | 'ball') => { const off = () => { held.current[name] = false; if (name === 'fire') held.current.jump = false }; return ({ onPointerDown: (e: PointerEvent) => { hold(e); if (paused) return; held.current[name] = true; tap.current[name] = true; if (name === 'fire') from.current.jump = e.clientY }, onPointerMove: name === 'fire' ? slide : undefined, onPointerUp: off, onPointerCancel: off, onLostPointerCapture: off, onContextMenu: (e: React.MouseEvent) => e.preventDefault() }) }
 
-  // Lying down, the cover has no lettering: the menu writes the title itself.
-  const [wide, setWide] = useState(() => window.matchMedia?.('(orientation: landscape)').matches ?? false)
-  useEffect(() => { const m = window.matchMedia?.('(orientation: landscape)'), turn = () => setWide(m.matches); m?.addEventListener('change', turn); return () => m?.removeEventListener('change', turn) }, [])
 
   const best = save.records[save.mission]?.score ?? 0
-  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art={wide ? '/arcade/bafle/portada-ancha-v8.webp' : '/arcade/bafle/portada-menu-v8.webp'} artTitle accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as Mission })}
-    modes={[...LEVELS.map((l, i) => ({ id: l.id as string, name: `${i + 1} · ${l.title}`, note: l.brief, image: SHOTS[l.id], badge: [save.records[l.id]?.medal, save.seals[l.id]?.length ? `${save.seals[l.id]!.length}/3 SELLOS` : ''].filter(Boolean).join(' · ') || undefined })), { id: 'noche', name: 'NOCHE ENTERA', note: 'Las cuatro del tirón, con tres rondas para toda la noche', image: SHOTS.azotea, badge: save.records.noche?.medal || undefined }]}
+  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art="/arcade/bafle/portada-v8.webp" artTitle accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as Mission })}
+    modes={[...LEVELS.map((l, i) => ({ id: l.id as string, name: `${i + 1} · ${l.title}`, note: `Jefe: ${l.bossName}`, image: `/arcade/modos/bafle-${l.id}.webp`, badge: [save.records[l.id]?.medal, save.seals[l.id]?.length ? `${save.seals[l.id]!.length}/3 SELLOS` : ''].filter(Boolean).join(' · ') || undefined })), { id: 'noche', name: 'NOCHE ENTERA', note: 'Las cuatro seguidas', image: '/arcade/modos/bafle-noche.webp', badge: save.records.noche?.medal || undefined }]}
     summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${lookOf(save.look).name}${best ? ` · RÉCORD ${num(best)}` : ''}`}
     notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} ranking={{ boards: TABLES, start: `bafle-${save.mission === 'noche' ? 'calle' : save.mission}` }} action={{ label: 'JUGAR AHORA', hint: 'Sin DANZPOINTS', onClick: () => void start() }}
     settings={<div className="bafle-settings">

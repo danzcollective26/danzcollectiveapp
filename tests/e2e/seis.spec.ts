@@ -1,3 +1,4 @@
+import { pickMode, startMode } from './consoleMenus'
 import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
@@ -45,7 +46,7 @@ test('the mobile lab opens the real SEIS table', async ({ page }) => {
 test('newcomers get one card to touch per turn and can still open the rules', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?seccion=arcade&juego=seis&tutorial=1')
-  await expect(page.locator('.lobby-mode b')).toHaveText('APRENDE CON YEPPO')
+  await expect(page.locator('.lobby-now b')).toHaveText('APRENDE')
   await expect(page.locator('.seis-lobby-chip')).toContainText('sin cartas')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   const table = page.getByRole('region', { name: 'Partida de SEIS', exact: true })
@@ -68,12 +69,12 @@ test('newcomers get one card to touch per turn and can still open the rules', as
 
 test('SEIS keeps opening on the guided game until it is finished or another mode is picked', async ({ page }) => {
   await page.goto('/?seccion=arcade&juego=seis&tutorial=1')
-  const mode = page.locator('.lobby-mode b')
+  const mode = page.locator('.lobby-now b')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.locator('.seis-play').first()).toBeVisible()
   await page.reload()
-  await expect(mode).toHaveText('APRENDE CON YEPPO')
-  await page.locator('[data-mode=ia]').click()
+  await expect(mode).toHaveText('APRENDE')
+  await pickMode(page, 'CONTRA LA IA')
   await page.reload()
   await expect(mode).toHaveText('CONTRA LA IA')
 })
@@ -81,12 +82,10 @@ test('SEIS keeps opening on the guided game until it is finished or another mode
 test('pasa el móvil covers each hand until its owner holds the button', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?seccion=arcade&juego=seis')
-  await page.locator('[data-mode=movil]').click()
-  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await startMode(page, 'PASA EL MÓVIL')
   await page.getByLabel('Nombre del jugador 1').fill('Ana')
   await page.getByLabel('Nombre del jugador 2').fill('Leo')
   await page.locator('.lobby-done').click()
-  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   const cover = page.getByRole('dialog', { name: 'Pasa el móvil a ANA' })
   await expect(cover).toBeVisible()
   await expect(page.locator('.seis-play')).toHaveCount(0)

@@ -85,7 +85,7 @@ export const BILLS: Grid = ['..nnnnnnnn..', '..nllwwlln..', '..NNNNNNNN..', '.nn
 
 /** What they roll at you, four quarter turns each. */
 const spin = (g: Grid) => [g, turn(g), turn(turn(g)), turn(turn(turn(g)))]
-export const RECORDS_ROLL = spin(['...BBBB...', '.BBKKKKBB.', '.BWWKKKKB.', 'BKWKvvKKKB', 'BKKvwwvKKB', 'BKKvwwvKKB', 'BKKKvvKWKB', '.BKKKKWWB.', '.BBKKKKBB.', '...BBBB...'])
+export const RECORDS_ROLL = spin(['...rrrr...', '.rrKKKKrr.', '.rWWKKKKr.', 'rKWKooKKKr', 'rKKowwoKKr', 'rKKowwoKKr', 'rKKKooKWKr', '.rKKKKWWr.', '.rrKKKKrr.', '...rrrr...'])
 export const COINS_ROLL = spin(['...yyyy...', '.yywwyyyY.', '.ywYYYYyY.', 'ywYkkkYYyY', 'ywYkYYYYyY', 'yyYkkkYYyY', 'yyYYYkYYyY', '.yYkkkYyY.', '.yyyyyyYY.', '...YYYY...'])
 export const RAT: Grid[] = [
   ['...........p..p.', '..........pBBBp.', '...BBBBB..BBwkB.', '.BBBBBBBBBBBkkBp', '.BBBBBBBBBBBBBB.', 'pBBBKBBBBKBBBB..', 'p.BBBBBBBBBB....', '.p.pp....pp.....'],
@@ -102,11 +102,16 @@ const EGG: Grid = ['...ww...', '..wwww..', '.wwwwwW.', '.wwwwwW.', 'wwwwwwWW', '
 export const EGGS = spin(EGG)
 
 /** Hoodies earned along the career: `need` is how many levels have to be finished. */
-export const HOODIES: { id: string; name: string; need: number; map: Inks }[] = [
+export const HOODIES: { id: string; name: string; /** Levels finished, or stars where it says so. */ need: number; stars?: true; map: Inks }[] = [
   { id: 'gris', name: 'LA DE SIEMPRE', need: 0, map: {} },
   { id: 'butano', name: 'BUTANO', need: 3, map: { g: 'o', G: 'O' } },
   { id: 'yeppo', name: 'YEPPO', need: 6, map: { g: 'y', G: 'Y' } },
   { id: 'pista', name: 'PISTA', need: 9, map: { g: 'v', G: 'V' } },
   { id: 'oro', name: 'LAS LLAVES', need: 12, map: { g: 'l', G: 'n', t: 'z', T: 'Z' } },
+  { id: 'barrio', name: 'BARRIO', need: 18, stars: true, map: { g: 'c', G: 'C' } },
+  { id: 'japon', name: 'JAPÓN', need: 27, stars: true, map: { g: 'w', G: 'W', t: 'r', T: 'm' } },
+  { id: 'fiera', name: 'FIERA', need: 36, stars: true, map: { g: 'K', G: 'k', t: 'y', T: 'Y' } },
 ]
+/** What this many finished levels and stars have earned. */
+export const earned = (h: { need: number; stars?: true }, levels: number, stars: number) => h.need <= (h.stars ? stars : levels)
 export const dress = (g: Grid, map: Inks) => ink(g, map)
