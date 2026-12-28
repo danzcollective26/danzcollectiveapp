@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { NO_INPUT, STEP, TUNING, beamAt, bouncerY, careerOpen, createGame, daySeed, difficulty, emptyRecords, heat, keysLeft, moverAt, multiplier, recordCareer, recordRun, step, surface, takeEvents, type Game, type GameEvent, type Hazard, type Input } from '../src/arcade/butano/engine.ts'
+import { NO_INPUT, STEP, TUNING, beamAt, bouncerY, careerOpen, cleanRecords, createGame, daySeed, difficulty, emptyRecords, heat, keysLeft, moverAt, multiplier, recordCareer, recordRun, step, surface, takeEvents, type Game, type GameEvent, type Hazard, type Input } from '../src/arcade/butano/engine.ts'
 import { AZOTEA, FACHADA, PATIO, ROUTE, W } from '../src/arcade/butano/levels.ts'
 import { CAREER, FRIENDS } from '../src/arcade/butano/career.ts'
+import { challengeLink, packChallenge, packPath, unpackChallenge, unpackPath } from '../src/arcade/butano/challenge.ts'
+import { HOODIES, earned } from '../src/arcade/butano/crew.ts'
+import { RULES, dailyPlan } from '../src/arcade/butano/daily.ts'
 import { createBot } from './butanoBot.ts'
 
 const run = (g: Game, seconds: number, input: Partial<Input> | ((t: number) => Partial<Input>) = {}) => {
@@ -13,7 +16,7 @@ const run = (g: Game, seconds: number, input: Partial<Input> | ((t: number) => P
 /** Past the title card, nobody throwing, nobody walking about. */
 const quiet = (stage = 0, loop = 0) => { const g = createGame(7, stage, loop); run(g, 1.5); g.wait = 1e9; g.windup = false; g.hazards = []; g.pots.forEach(p => { p.state = 'rota'; p.clock = 1e9 }); return g }
 const stand = (g: Game, floor: number, x: number) => { Object.assign(g.player, { floor, mover: null, ladder: null, x, y: surface(g.level.floors[floor], x), vx: 0, vy: 0, jumping: false, bouncing: false }) }
-const cylinder = (g: Game, floor: number, x: number, dir: -1 | 1): Hazard => { const h: Hazard = { id: g.nextId++, kind: 'bombona', x, y: surface(g.level.floors[floor], x) - TUNING.bombona, vx: 0, vy: 0, r: TUNING.bombona, dir, floor, mode: 'roll', ladder: null, pending: null, seen: g.level.ladders.map(l => l.id), spin: 0, clock: 0, jumped: 0, x0: 0, x1: W, sx: 0, sy: 0, dead: false }; g.hazards.push(h); return h }
+const cylinder = (g: Game, floor: number, x: number, dir: -1 | 1): Hazard => { const h: Hazard = { id: g.nextId++, kind: 'bombona', x, y: surface(g.level.floors[floor], x) - TUNING.bombona, vx: 0, vy: 0, r: TUNING.bombona, dir, floor, mode: 'roll', ladder: null, pending: null, seen: g.level.ladders.map(l => l.id), spin: 0, clock: 0, age: 0, jumped: 0, x0: 0, x1: W, sx: 0, sy: 0, dead: false }; g.hazards.push(h); return h }
 
 test('every screen is well formed: ids are indexes, ladders and objects sit on their floors', () => {
   for (const l of [...ROUTE, ...CAREER]) {
@@ -148,7 +151,7 @@ test('records keep the best of each kind', () => {
   const g = createGame(1); g.score = 900; g.stars = [2]; const a = recordRun(emptyRecords(), g, null)
   assert.deepEqual([a.best, a.stars], [900, [2, 0, 0]])
   g.score = 400; g.stars = [1, 3]; const b = recordRun(a, g, 20261224)
-  assert.deepEqual([b.best, b.stars, b.daily], [900, [2, 3, 0], { day: 20261224, best: 400 }])
+  assert.deepEqual([b.best, b.stars, b.daily], [900, [2, 0, 0], { day: 20261224, best: 400 }], 'the day has its own maps: no stars for the classic screens')
 })
 
 test('a simple autopilot gets home on all three screens: they are fair', () => {
@@ -171,10 +174,10 @@ test('the career: twelve levels, always harder, each with its own friend and som
 })
 
 test('the career opens level by level and keeps the best of each', () => {
-  let c = { stars: [] as number[], best: [] as number[] }; assert.equal(careerOpen(c, 12), 0)
-  c = recordCareer(c, 0, 1, 500, 12); assert.equal(careerOpen(c, 12), 1)
-  c = recordCareer(c, 0, 3, 200, 12); assert.deepEqual([c.stars[0], c.best[0]], [3, 500])
-  for (let i = 1; i < 12; i++) c = recordCareer(c, i, 2, 10, 12); assert.equal(careerOpen(c, 12), 11)
+  let c = { stars: [] as number[], best: [] as number[], time: [] as number[] }; assert.equal(careerOpen(c, 12), 0)
+  c = recordCareer(c, 0, 1, 500, 21, 12); assert.equal(careerOpen(c, 12), 1)
+  c = recordCareer(c, 0, 3, 200, 18, 12); assert.deepEqual([c.stars[0], c.best[0], c.time[0]], [3, 500, 18]); assert.equal(recordCareer(c, 0, 1, 10, 30, 12).time[0], 18)
+  for (let i = 1; i < 12; i++) c = recordCareer(c, i, 2, 10, 30, 12); assert.equal(careerOpen(c, 12), 11)
 })
 
 test('belts carry you, wet floors slide, lasers warn before they burn', () => {
@@ -232,4 +235,78 @@ test('the same autopilot finishes the twelve career levels: hard, never unfair',
     for (let seed = 1; seed <= 12; seed++) { const g = createGame(seed, stage, 0, CAREER), bot = createBot(); for (let i = 0; i < 120 * 100 && g.phase !== 'clear' && g.phase !== 'over'; i++) { step(g, bot(g)); takeEvents(g) } if (g.phase === 'clear') wins++ }
     assert.ok(wins >= 9, `level ${l.number}: ${wins} of 12`)
   })
+})
+
+test('the jump button always answers: on a ladder, in front of one and going up at the same time', () => {
+  const g = quiet(), l = FACHADA.ladders[0]; stand(g, 0, l.x); run(g, 0.05, t => ({ up: true, right: true, jump: true, jumpPressed: t === 0 })); assert.equal(g.player.jumpId, 1); assert.ok(g.player.vy < 0)
+  const h = quiet(); stand(h, 0, l.x); run(h, 0.4, { up: true }); assert.equal(h.player.ladder, l.id); run(h, 0.05, t => ({ up: true, right: true, jump: true, jumpPressed: t === 0 })); assert.equal(h.player.ladder, null)
+  // Caught by a ladder while running past: keep pushing sideways and you walk off it.
+  const w = quiet(); stand(w, 0, l.x); run(w, 0.05, { up: true }); run(w, 0.5, { right: true }); assert.equal(w.player.ladder, null); assert.ok(w.player.x > l.x + 15)
+})
+
+test('a door takes one push, however long; standing on the very edge does not rattle', () => {
+  const g = career('c8'), d = g.level.doors![0]; stand(g, d.floor, d.x); const e = run(g, 4, { up: true }); assert.equal(e.filter(v => v.type === 'door' && !v.exit).length, 1)
+  const q = quiet(1); stand(q, 1, PATIO.floors[1].x1 + 3.5); assert.ok(run(q, 1).filter(v => v.type === 'land').length <= 1)
+})
+
+test('nothing rolls for ever, and waiting below pays less and less', () => {
+  for (const [i, l] of CAREER.entries()) { const g = createGame(1, i, 0, CAREER); let old = 0; run(g, 70, () => { g.phase = g.phase === 'over' ? 'play' : g.phase; g.hearts = 3; g.sleep = 1; g.player.invuln = 1; for (const h of g.hazards) if (h.mode !== 'walk') old = Math.max(old, h.age); return {} }); assert.ok(old < 20, `${l.id}: ${old}`) }
+  const g = quiet(); stand(g, 0, 150)
+  for (let i = 0; i < 6; i++) { g.player.cleared = 1; g.player.floor = null; g.player.y -= 5; run(g, 0.4) }
+  assert.equal(g.paid[0], 6); const s = g.score; g.player.cleared = 1; g.player.floor = null; g.player.y -= 5; run(g, 0.4); assert.equal(g.score, s)
+})
+
+test('damaged records are read as empty ones', () => {
+  for (const raw of [null, 7, 'x', { stars: null }, { best: null }, { stars: ['a'], daily: { day: 'x' } }]) assert.deepEqual(cleanRecords(raw), emptyRecords())
+  assert.deepEqual(cleanRecords({ best: 9, loop: 1, stars: [3, 9], daily: { day: 5, best: 2 } }), { best: 9, loop: 1, stars: [3, 3, 0], daily: { day: 5, best: 2 } })
+})
+
+/** Plays a level with the autopilot, keeping the shadow the way the game does. */
+const played = (route: Game['route'], stage: number, seed: number, loop = 0) => {
+  const g = createGame(seed, stage, loop, route), bot = createBot(), path: number[] = []
+  for (let i = 0; i < 120 * 100 && g.phase !== 'clear' && g.phase !== 'over'; i++) { step(g, bot(g)); takeEvents(g); if (g.phase === 'play' && g.levelTime * 10 >= path.length / 2) path.push(Math.round(g.player.x), Math.round(g.player.y)) }
+  return { g, path }
+}
+
+test('a challenge fits in a link and comes out the same: level, deal, time and shadow', () => {
+  for (const stage of [0, 7, 11]) {
+    const { g, path } = played(CAREER, stage, 5), sent = { level: stage, round: 0 as const, seed: 5, time: g.levelTime, path }, code = packChallenge(sent, CAREER), back = unpackChallenge(code, CAREER)!
+    assert.match(code, /^[0-9A-Za-z-]+$/); assert.ok(challengeLink(code, 'https://danzcollectiveapp.vercel.app').length < 1200, `${code.length}`)
+    assert.deepEqual([back.level, back.round, back.seed], [stage, 0, 5]); assert.ok(Math.abs(back.time - g.levelTime) < 0.01)
+    assert.ok(Math.abs(back.path.length - path.length) <= 8)
+    // Doors jump across the board: skip those and the shadow stays within a few pixels.
+    const cut = (i: number) => [0, 2, 4, 6].some(d => i - d >= 2 && Math.hypot(path[i - d] - path[i - d - 2], path[i - d + 1] - path[i - d - 1]) > 80)
+    let near = 0; for (let i = 0; i < back.path.length; i += 2) if (cut(i) || Math.hypot(back.path[i] - path[i], back.path[i + 1] - path[i + 1]) < 14) near++
+    assert.ok(near / (back.path.length / 2) > 0.93, `level ${stage + 1}: ${near} of ${back.path.length / 2}`)
+  }
+  assert.deepEqual(unpackPath(packPath([])), [])
+})
+
+test('a broken or made-up link is not a challenge, and a rebuilt level drops the old shadow', () => {
+  const code = packChallenge({ level: 2, round: 1, seed: 9, time: 20, path: [10, 20, 14, 24, 18, 28] }, CAREER)
+  for (const bad of [null, '', 'x', '1-0-0-1-zz-abc-', '1-13-0-1-zz-abc-', '1-1-0-zzzzzzz-zz-abc-', code.replace(/^1/, '2'), `${code}<script>`]) assert.equal(unpackChallenge(bad, CAREER), null, String(bad))
+  const moved = CAREER.map(l => ({ ...l, start: { x: l.start.x + 1, floor: 0 } })), old = unpackChallenge(code, moved)!
+  assert.equal(old.time, 20); assert.deepEqual(old.path, [])
+})
+
+test('the challenge of the day: three maps and a rule, never the ones from yesterday', () => {
+  let last = dailyPlan(20261227); const maps = new Set<string>(), rules = new Set<string>()
+  for (let d = 0; d < 120; d++) {
+    const t = new Date(2026, 11, 28 + d), plan = dailyPlan(daySeed(t)); assert.deepEqual(plan.route.map(l => l.number), [1, 2, 3])
+    assert.notEqual(plan.rule.id, last.rule.id); plan.route.forEach((l, i) => { assert.notEqual(l.id, last.route[i].id); maps.add(l.id) }); rules.add(plan.rule.id); last = plan
+  }
+  assert.equal(maps.size, 15); assert.equal(rules.size, RULES.length)
+  const two = RULES.find(r => r.id === 'corazon')!, g = createGame(1, 0, 0, [{ ...FACHADA, ...two.bend(FACHADA) }]); assert.equal(g.hearts, 2)
+})
+
+test('every map can be finished under every rule, and the whole career in its second round', () => {
+  const seen = new Set<string>()
+  for (let d = 0; d < 150; d++) { const plan = dailyPlan(daySeed(new Date(2026, 11, 28 + d))); plan.route.forEach((l, i) => { const key = `${plan.rule.id} ${l.id}`; if (seen.has(key)) return; seen.add(key); let wins = 0; for (let s = 1; s <= 6 && wins < 2; s++) if (played(plan.route, i, s).g.phase === 'clear') wins++; assert.ok(wins >= 2, key) }) }
+  assert.ok(seen.size > 70, `${seen.size}`)
+  CAREER.forEach((l, i) => { let wins = 0; for (let s = 1; s <= 8; s++) if (played(CAREER, i, s, 1).g.phase === 'clear') wins++; assert.ok(wins >= 4, `second round, level ${l.number}: ${wins} of 8`) })
+})
+
+test('hoodies come with levels first and with stars after', () => {
+  const got = (levels: number, stars: number) => HOODIES.filter(h => earned(h, levels, stars)).length
+  assert.deepEqual([got(0, 0), got(6, 6), got(12, 12), got(12, 18), got(12, 35), got(12, 36)], [1, 3, 5, 6, 7, 8])
 })

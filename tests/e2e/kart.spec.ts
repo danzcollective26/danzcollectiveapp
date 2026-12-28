@@ -29,7 +29,7 @@ test('Kart opens from the library, drives, pauses and returns',async({page})=>{
 test('Kart local duel exposes opposed, independent sticks and clears on rotation',async({page})=>{
   await page.setViewportSize({width:390,height:844})
   await page.goto('/test?seccion=arcade&juego=kart')
-  await selectReel(page,'Modo de DANZPORTER','DUELO LOCAL')
+  await selectReel(page,'Modo de DANZPORTER','DUELO')
   await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
   await expect(page.locator('.kart-game')).toHaveAttribute('data-phase','playing',{timeout:8000})
   for(const p of [1,2]){
@@ -168,14 +168,14 @@ test('The new circuits load in 3D with their names',async({page})=>{
 test('Career mode runs the cup race with its workshop and keeps cup rewards locked',async({page})=>{
   await page.addInitScript(()=>{if(!localStorage.getItem('danzporter-career-v1'))localStorage.setItem('danzporter-career-v1',JSON.stringify({fichas:260,tune:{engine:0,turbo:0,grip:0,armor:0},unlocked:0,won:[],podiums:[],active:null}))})
   await page.goto('/test?seccion=arcade&juego=kart')
-  await selectReel(page,'Modo de DANZPORTER','MODO CARRERA')
+  await selectReel(page,'Modo de DANZPORTER','COPAS')
   const game=page.locator('.kart-game')
   await expect(game).toHaveAttribute('data-mode','career');await expect(game).toHaveAttribute('data-track','dock')
   await menuTab(page,'COPA Y TALLER')
   const shop=page.getByLabel('Taller');await expect(shop).toContainText('260 FICHAS')
   await shop.getByRole('button',{name:'Mejorar MOTOR por 200 fichas'}).click()
   await expect(shop).toContainText('60 FICHAS');await expect(shop.getByRole('button',{name:'Mejorar TURBO por 160 fichas'})).toBeDisabled()
-  await page.reload();await selectReel(page,'Modo de DANZPORTER','MODO CARRERA');await menuTab(page,'COPA Y TALLER')
+  await page.reload();await selectReel(page,'Modo de DANZPORTER','COPAS');await menuTab(page,'COPA Y TALLER')
   await expect(page.getByLabel('Taller')).toContainText('60 FICHAS')
   await menuTab(page,'GARAJE')
   await page.getByRole('navigation',{name:'Piezas del garaje'}).getByRole('button',{name:'ALERÓN',exact:true}).click();await selectReel(page,'ALERÓN','ALERÓN GT')

@@ -7,6 +7,12 @@
 .butano-top{display:grid;grid-template-columns:44px 1fr 1fr 44px;align-items:center;gap:8px}
 .butano-top>button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:#24307c;box-shadow:inset -4px -4px 0 #14184c,inset 4px 4px 0 #5c74dc}
 .butano-score{display:grid;justify-items:center;gap:5px;min-width:0}.butano-score small{color:#fc4c5c}.butano-score.is-top small{color:#3cdcfc}.butano-score b{font-size:15px;line-height:1}
+/* A little margin around the stick: a thumb that lands just outside still counts. */
+.butano-pad::before{content:"";position:absolute;inset:-20px;border-radius:50%}
+.butano-card>em{color:#8c8ca8;animation:butano-ready 1s steps(2,jump-none) infinite}
+.butano-game.is-lefty .butano-controls{flex-direction:row-reverse}.butano-game.is-lefty .butano-actions{flex-direction:row-reverse}
+.butano-brief{color:#fcdc34}.butano-lesson{color:#fcdc34}.butano-time{text-align:center;color:#3cdcfc}
+.butano-goals{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:6px;margin:0;padding:0;list-style:none;font-size:9px;color:#6c6480}.butano-goals .is-on{color:#fcdc34}
 /* Square-edged arrows, drawn with a stepped polygon. */
 .butano-arrow{display:block;width:16px;height:16px;background:currentColor;clip-path:polygon(0 37.5%,25% 37.5%,25% 25%,37.5% 25%,37.5% 12.5%,50% 12.5%,50% 0,62.5% 0,62.5% 100%,50% 100%,50% 87.5%,37.5% 87.5%,37.5% 75%,25% 75%,25% 62.5%,0 62.5%)}
 .butano-top .butano-arrow.is-left{translate:-2px 0}.butano-arrow.is-right{transform:scaleX(-1)}.butano-arrow.is-up{transform:rotate(90deg)}.butano-arrow.is-down{transform:rotate(-90deg)}
@@ -20,9 +26,9 @@
 .butano-mult{position:absolute;right:0;top:calc(100% + 14px);z-index:1;padding:5px 7px;background:#fcdc34;color:#000;font-size:14px;line-height:1}
 .butano-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .butano-stage{position:relative;min-height:0;min-width:0;display:grid;place-items:center}
-.butano-canvas{display:block;border-radius:10px;box-shadow:0 0 0 4px #1c1c28,0 0 0 6px #44445c}
+.butano-canvas{display:block;image-rendering:pixelated;border-radius:10px;box-shadow:0 0 0 4px #1c1c28,0 0 0 6px #44445c}
 .butano-card{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:12px;width:max-content;max-width:84%;box-sizing:border-box;padding:18px 16px;background:#000;border:4px solid #3c50b8;outline:4px solid #000;pointer-events:none;text-align:center}
-.butano-card small{color:#fc4c5c}.butano-card strong{font:400 21px/1.25 var(--bt);color:#fcfcfc}.butano-card>span:last-child{color:#fcdc34;line-height:1.6}
+.butano-card small{color:#fc4c5c}.butano-card strong{font:400 21px/1.25 var(--bt);color:#fcfcfc}.butano-card>span:not(.butano-stars){color:#fcdc34;line-height:1.6}
 .butano-card.is-over{border-color:#f82c3c}
 .butano-stars{display:inline-flex;gap:4px;font:400 22px/1 system-ui,sans-serif}.butano-stars i{font-style:normal;color:#3c3048}.butano-stars i.is-on{color:#fcdc34}
 .butano-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 4px 0}
@@ -53,16 +59,19 @@
 .butano-pick b{font:400 20px/1 'Butano Pixel',monospace}.butano-pick span{font-size:12px;font-weight:750;line-height:1.15}.butano-pick .butano-stars{font-size:14px;gap:2px}
 .lobby-settings .butano-pick button[aria-pressed=true]{border-color:#fcdc34;background:#1c1838}.butano-pick button:disabled{opacity:.5}
 .butano-place{display:grid;gap:8px}.lobby-settings .butano-place h4{margin:6px 0 0;font:400 11px/1.4 'Butano Pixel',monospace;color:#fcdc34}
-.butano-hoodies{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.butano-hoodies{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .lobby-settings .butano-hoodies button{display:grid;justify-items:center;align-content:center;gap:6px;min-height:66px;padding:6px 2px;border-radius:0;border:4px solid #34344c;background:#000;color:#fcfcfc}.butano-hoodies button i{width:22px;height:22px}.butano-hoodies span{font-size:11px;font-weight:750;line-height:1.1}
 .lobby-settings .butano-hoodies button[aria-pressed=true]{border-color:#fcdc34;background:#1c1838}.butano-hoodies button:disabled{opacity:.45}
-.butano-overlay p{margin:0;line-height:1.7}.butano-overlay>.butano-outcome{max-height:100%;overflow-y:auto}.butano-outcome .butano-stars{justify-content:center;font-size:34px}
+.butano-overlay p{margin:0;line-height:1.7}.butano-overlay>.butano-outcome,.butano-overlay>.butano-pause{max-height:100%;overflow-y:auto}.butano-outcome .butano-stars{justify-content:center;font-size:34px}
 .butano-talk{display:grid;grid-template-columns:72px 1fr;align-items:end;gap:12px}.butano-talk svg{width:72px;height:auto}.butano-talk p{padding:12px;background:#fcfcfc;color:#000}.butano-talk p b{display:block;color:#c0182c}
+.butano-more{display:grid;gap:14px}
+.butano-versus{text-align:center;color:#d8fc5c}.butano-sent{text-align:center;color:#3cdcfc}.butano-game .butano-rule{color:#d8fc5c}
+.butano-rounds{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lobby-settings .butano-rounds button{min-height:48px;border-radius:0;border:4px solid #34344c;background:#000;color:#fcfcfc;font-weight:750}.lobby-settings .butano-rounds button[aria-pressed=true]{border-color:#fcdc34;background:#1c1838}
 .butano-fiera{color:#d8fc5c;text-align:center;font-size:16px}
 .butano-prize{padding:10px;background:#d8fc5c;color:#000;text-align:center}
 .butano-crew{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.butano-crew svg{width:100%;height:auto}
 @media (max-width:379px){.butano-hud{gap:9px}.butano-items small{display:none}.butano-score b{font-size:13px}}
-@media (orientation:portrait) and (max-height:700px){.butano-pad{width:min(38vw,130px)}.butano-game .butano-jump{width:min(29vw,98px);font-size:12px}.butano-game .butano-horns{width:min(17vw,58px)}.butano-pad .is-up{top:11px}.butano-pad .is-down{bottom:11px}.butano-pad .is-left{left:11px}.butano-pad .is-right{right:11px}}
+@media (orientation:portrait) and (max-height:700px){.butano-overlay{padding:8px}.butano-overlay>.butano-pause{gap:6px;padding:12px 14px}.butano-pause label{min-height:44px}.butano-pause button{min-height:44px}.butano-pad{width:min(38vw,130px)}.butano-game .butano-jump{width:min(29vw,98px);font-size:12px}.butano-game .butano-horns{width:min(17vw,58px)}.butano-pad .is-up{top:11px}.butano-pad .is-down{bottom:11px}.butano-pad .is-left{left:11px}.butano-pad .is-right{right:11px}}
 /* Landscape: the screen in the middle, a thumb on each side. */
 @media (orientation:landscape) and (max-height:600px){
   .butano-game{grid-template-columns:minmax(176px,1fr) auto minmax(176px,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:18px}
@@ -73,10 +82,10 @@
   .butano-stage{grid-area:1/2/-1/3;width:calc((100dvh - 28px)*.638)}
   .butano-pad{grid-area:3/1;align-self:end;justify-self:start;width:min(42vh,160px)}
   .butano-actions{grid-area:3/3;align-self:end;justify-self:end}
+  .butano-game.is-lefty .butano-pad{grid-area:3/3;justify-self:end}.butano-game.is-lefty .butano-actions{grid-area:3/1;justify-self:start}
   .butano-game .butano-jump{width:min(31vh,118px)}.butano-game .butano-horns{width:min(18vh,64px)}
   .butano-card{max-width:96%;padding:12px 8px;gap:8px}.butano-card strong{font-size:15px}.butano-game .butano-card{font-size:9px}
 }
-@media (orientation:landscape) and (max-height:600px){.butano-overlay{padding:8px}.butano-overlay>.butano-outcome{width:min(470px,100%);gap:8px;padding:12px 16px}.butano-outcome button{min-height:44px}.butano-outcome .butano-stars{font-size:24px}.butano-crew{grid-template-columns:repeat(11,1fr)}}
-@media (prefers-reduced-motion:reduce){.butano-horns.is-ready{animation:none}.butano-stick{transition:none}}
-/* The cover carries the name: in portrait show its full width under the top bar instead of cropping the lettering. */
-@media (orientation:portrait){.arcade-lobby[style*="portada-y-las-llaves"] .lobby-art{background:#000 var(--menu-art) center calc(max(12px,env(safe-area-inset-top)) + 56px)/100% auto no-repeat}.arcade-lobby[style*="portada-y-las-llaves"] .lobby-art::after{background:linear-gradient(180deg,#07181f00 48%,#07181fe8 74%,#07181f 100%)}}
+@media (orientation:landscape) and (max-height:600px){.butano-overlay{padding:8px}.butano-overlay>.butano-pause{width:min(560px,100%);grid-template-columns:1fr 1fr;gap:8px 14px;padding:12px 16px}.butano-pause>small,.butano-pause>h1,.butano-pause>p{grid-column:1/-1}.butano-pause>button:last-child{grid-column:1/-1}.butano-overlay>.butano-outcome{width:min(470px,100%);gap:8px;padding:12px 16px}.butano-outcome button{min-height:44px}.butano-more{grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.butano-game .butano-more button{padding:4px;font-size:10px}.butano-fiera{display:none}.butano-overlay>.butano-outcome p{line-height:1.45}.butano-game .butano-talk{grid-template-columns:52px 1fr}.butano-talk svg{width:52px}.butano-talk p{padding:8px 10px}.butano-outcome .butano-stars{font-size:24px}.butano-crew{grid-template-columns:repeat(11,1fr)}}
+@media (orientation:portrait) and (max-height:700px){.butano-overlay>.butano-outcome{gap:9px;padding:12px 14px}.butano-fiera{display:none}.butano-outcome .butano-stars{font-size:26px}.butano-overlay>.butano-outcome p{line-height:1.5}.butano-game .butano-talk{grid-template-columns:52px 1fr;font-size:10px}.butano-talk svg{width:52px}.butano-talk p{padding:9px}.butano-overlay .butano-outcome button{min-height:44px}.butano-more{grid-template-columns:1fr 1fr;gap:8px}.butano-game .butano-more button{padding:4px;font-size:10px}.butano-more button:first-child:nth-last-child(odd){grid-column:1/-1}}
+@media (prefers-reduced-motion:reduce){.butano-card>em{animation:none}.butano-horns.is-ready{animation:none}.butano-stick{transition:none}}
