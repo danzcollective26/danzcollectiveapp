@@ -59,7 +59,8 @@ test('two phones meet through the invitation link and share the same game', asyn
   await expect(game(friend).locator('#velo')).toContainText('Ana', { timeout: 60_000 })
   await page.bringToFront(); await expect(game(page).locator('#velo')).toContainText('Podéis ser', { timeout: 20_000 })
   await game(page).getByRole('button', { name: 'Empezar' }).click()
-  for (const p of [page, friend]) { await p.bringToFront(); await expect(game(p).locator('#velo')).toContainText('Sois los siguientes', { timeout: 20_000 }) }
+  // Over Cloudflare (DANZ_DIRECTO_URL, see cloudflare/salas) there is no queue to wait in.
+  if (!process.env.DANZ_DIRECTO_URL) for (const p of [page, friend]) { await p.bringToFront(); await expect(game(p).locator('#velo')).toContainText('Sois los siguientes', { timeout: 20_000 }) }
   turns.playing.delete('another match'); await page.bringToFront()
   for (const p of [page, friend]) { await p.bringToFront(); await expect(game(p).locator('#ronda')).toContainText('Ronda 1', { timeout: 20_000 }) }
   const state = (p: Page) => game(p).locator('body').evaluate(() => { const g = (window as unknown as { partida: { S: { t: number }[]; P: { ch: string }[] } }).partida; return JSON.stringify([g.P.map(q => q.ch)]) })

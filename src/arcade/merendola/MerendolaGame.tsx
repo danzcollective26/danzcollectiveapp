@@ -3,8 +3,9 @@ import { useOptionalAuth } from '../../auth/AuthProvider'
 import { useBackStep } from '../backStep'
 import { forgetInvite, invitedRoom, shareInvite, type InviteResult } from '../invite'
 import { listHeads } from '../kart/head/store'
-import { liveTurns, turnCode, turnText } from '../turno'
-import { liveRooms, type OpenLiveRoom } from './liveRoom'
+import { directo } from '../directo'
+import { turnCode, turnText } from '../turno'
+import type { OpenLiveRoom } from '../letra/liveRoom'
 import './merendola.css'
 
 type Extras = { cabezas: { name: string; png: string }[]; enlace: string; turno: ((size: number, on: (code: number) => void) => () => void) | null; aviso: typeof turnText; codigo?: string; invita: (code: string) => Promise<InviteResult> }
@@ -26,9 +27,9 @@ export default function MerendolaGame({ onBack }: { onBack: () => void }) {
   const invited = useRef(invitedRoom())
   const connect = async () => {
     const invita = (code: string) => shareInvite('merendola', code), codigo = invited.current
-    const ask = client ? liveTurns(client) : null, turno: Extras['turno'] = ask && ((size, on) => ask('merendola', size, t => on(turnCode(t)))), aviso = turnText
+    const live = client ? directo(client) : null, ask = live?.ask ?? null, turno: Extras['turno'] = ask && ((size, on) => ask('merendola', size, t => on(turnCode(t)))), aviso = turnText
     invited.current = ''
-    const link = `${window.location.origin}/?seccion=arcade&juego=merendola`, open = client ? liveRooms(client) : null, exit = () => back.current()
+    const link = `${window.location.origin}/?seccion=arcade&juego=merendola`, open = live?.open ?? null, exit = () => back.current()
     game()?.conecta(open, exit, { cabezas: [], enlace: link, codigo, invita, turno, aviso })
     frame.current?.contentWindow?.focus()
     try {

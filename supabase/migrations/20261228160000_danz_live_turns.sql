@@ -1,4 +1,4 @@
--- Aforo del directo: PENDIENTE de aplicar en «danzcollectiveapp Project». Va antes de publicar la versión que lo usa.
+-- Aforo del directo: aplicada el 28/12/2026 por el propietario desde el editor SQL de «danzcollectiveapp Project» y comprobada. No figura en schema_migrations: no repetirla.
 --
 -- El plan gratuito de Supabase reparte 100 mensajes por segundo entre toda la app y, si se pasan, corta conexiones.
 -- Por eso una partida en directo solo empieza si cabe. Si no, espera su turno por orden y entra sola cuando acaba otra.

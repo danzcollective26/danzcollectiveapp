@@ -82,7 +82,8 @@ test('two phones meet with one tap and a link, play live, and quitting gives the
   await rival.bringToFront(); await rival.goto(link); await expect(game(rival).locator('#rdn')).toHaveText(`Sala ${code}`, { timeout: 60_000 })
   await expect(game(page).locator('#sbox')).toContainText('¡Estáis todos!', { timeout: 20_000 })
   await page.bringToFront(); await game(page).getByRole('button', { name: 'Empezar' }).click()
-  for (const p of [page, rival]) { await p.bringToFront(); await expect(game(p).locator('#sbox')).toContainText('Sois los siguientes', { timeout: 20_000 }) }
+  // Over Cloudflare (DANZ_DIRECTO_URL, see cloudflare/salas) there is no queue to wait in.
+  if (!process.env.DANZ_DIRECTO_URL) for (const p of [page, rival]) { await p.bringToFront(); await expect(game(p).locator('#sbox')).toContainText('Sois los siguientes', { timeout: 20_000 }) }
   turns.playing.delete('another match'); await page.bringToFront()
   for (const p of [page, rival]) await expect(game(p).locator('#hud')).toBeVisible({ timeout: 20_000 })
   await rival.bringToFront()

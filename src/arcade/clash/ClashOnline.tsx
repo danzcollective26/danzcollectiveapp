@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { forgetInvite, shareInvite } from '../invite'
-import { liveTurns, turnText } from '../turno'
-import { liveRooms } from '../letra/liveRoom'
+import { directo } from '../directo'
+import { turnText } from '../turno'
 import type { FighterDef } from './fighters'
 import { AWAY, ClashRoom, cleanCode, newCode, type RoomView } from './room'
 import type { ClashStageName } from './scenery'
@@ -23,7 +23,8 @@ export function ClashOnline({ room, view, fighter, stage, invited, onView, onRea
     setBusy(false)
     if (!client) { setNote('El online no está disponible ahora mismo.'); return }
     room.current?.close()
-    const next: ClashRoom = new ClashRoom(liveRooms(client), with_, host, fighter, stage, v => { if (room.current === next || room.current === null) onView(v) }, undefined, patience, liveTurns(client))
+    const { open, ask } = directo(client)
+    const next: ClashRoom = new ClashRoom(open, with_, host, fighter, stage, v => { if (room.current === next || room.current === null) onView(v) }, undefined, patience, ask)
     room.current = next; onView(next.view)
   }
   useEffect(() => {
