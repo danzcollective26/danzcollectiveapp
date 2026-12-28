@@ -185,11 +185,11 @@ export default function ButanoGame({ onBack }: { onBack: () => void }) {
     const daily = records.daily?.day === today() ? records.daily.best : 0
     const open = careerOpen(career, CAREER.length), stars = career.stars.reduce((a, b) => a + b, 0)
     const modes: LobbyMode[] = [
-      { id: 'carrera', name: 'CARRERA', note: 'Doce niveles distintos, cada uno más difícil. Pasas uno y se abre el siguiente.', badge: '12 NIVELES', icon: 'levels', stat: stars ? `${stars}/36 ★` : undefined },
-      { id: 'casa', name: 'VOLVER A CASA', note: 'Tres pantallas que se repiten cada vez más rápido. Vas a por puntos.', badge: '3 PANTALLAS', icon: 'home', stat: records.best ? num(records.best) : undefined },
-      { id: 'reto', name: 'RETO DEL DÍA', note: 'Volver a casa, pero igual para todo el mundo. Cambia cada noche.', badge: 'CAMBIA A LAS 00:00', icon: 'today', stat: daily ? num(daily) : undefined },
+      { id: 'carrera', name: 'NIVELES', note: '12 pantallas distintas', image: '/arcade/modos/llaves-niveles.webp', stat: stars ? `${stars}/36 ★` : undefined },
+      { id: 'casa', name: 'VOLVER A CASA', note: 'Aguanta y suma puntos', image: '/arcade/modos/llaves-casa.webp', stat: records.best ? `Récord ${num(records.best)}` : undefined },
+      { id: 'reto', name: 'EL DE HOY', note: 'Igual para todos', today: true, image: '/arcade/modos/llaves-hoy.webp', stat: daily ? `Hoy ${num(daily)}` : undefined },
     ]
-    return <ArcadeLobby title={GAME_TITLE} startWith="carrera" artTitle art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' || id === 'casa' ? id : 'carrera'; setModeState(m); write(MODE, m) }}
+    return <ArcadeLobby title={GAME_TITLE} artTitle art={COVER} accent="#ffb13d" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => { const m: Mode = id === 'reto' || id === 'casa' ? id : 'carrera'; setModeState(m); write(MODE, m) }}
       summary={mode === 'carrera' ? `Nivel ${pick + 1} · ${CAREER[pick].name}` : mode === 'reto' ? `Récord de hoy ${num(daily)}` : `Récord ${num(records.best)} · ${records.stars.reduce((a, b) => a + b, 0)}/9 estrellas`}
       event={result ? <p className="butano-result" role="status">{result.record ? 'NUEVO RÉCORD · ' : 'WiTzMi · '}{num(result.score)} PUNTOS · VUELTA {result.loop + 1}, PANTALLA {result.stage}{result.board && <ScoreRank board={result.board} score={result.score} day={result.day} boards={TABLES}/>}</p> : undefined}
       ranking={{ boards: TABLES, start: mode === 'reto' ? 'llaves-hoy' : 'llaves-casa' }} onBack={onBack} action={{ label: mode === 'carrera' ? `JUGAR NIVEL ${pick + 1}` : 'JUGAR AHORA', hint: 'Sin DANZPOINTS', onClick: () => start() }}

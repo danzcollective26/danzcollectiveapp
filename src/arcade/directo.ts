@@ -10,7 +10,7 @@ import { liveTurns, type AskTurn } from './turno.ts'
  * Everybody in a room must be on the same side. So whoever is on Cloudflare also listens to the Supabase channel: a
  * message there means that somebody could not get in, and then the whole room moves.
  */
-const SERVER: string = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_DIRECTO_URL ?? ''
+const SERVER: string = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_DIRECTO_URL ?? 'wss://danz-salas.danzcollective.workers.dev'
 const FULL = 4001, TRY_MS = 3000, TRIES = 2, PING_MS = 20000, MOVE = 'pasa'
 type Side = 'cloudflare' | 'supabase'
 type Client = Pick<SupabaseClient, 'channel' | 'removeChannel' | 'rpc'>

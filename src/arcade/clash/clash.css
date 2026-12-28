@@ -10,11 +10,8 @@
 .clash-menu{overflow-y:auto;touch-action:pan-y;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:radial-gradient(ellipse at 20% 0,#3a1530,transparent 60%),radial-gradient(ellipse at 90% 10%,#0f3346,transparent 55%),#0d0b14;display:flex;flex-direction:column;gap:12px}
 .clash-menu-head{display:grid;gap:4px}
 .clash-back{justify-self:start;padding:0 14px}
-.clash-kicker{margin:6px 0 0;font-size:12px;letter-spacing:.22em;color:#c8ff3f;font-weight:800}
 .clash-menu h1{margin:0;font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(44px,11vw,88px);line-height:.9;letter-spacing:.02em;text-shadow:4px 4px 0 #ff2f6d}
 .clash-menu h1 span{color:#3fd0ff;text-shadow:4px 4px 0 #0b0b0f}
-.clash-sub,.clash-note{margin:0;max-width:60ch;color:#cfc6da;font-size:14px;line-height:1.4}
-.clash-note{font-size:12px;color:#9c92ab}
 .clash-menu-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 .clash-field{margin:0;border:1px solid #3a2e4c;border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;background:#15101ecc}
 .clash-field legend{padding:0 6px;font-size:12px;letter-spacing:.2em;color:#ffd23f;font-weight:900}
@@ -43,9 +40,6 @@
 .clash-fighter-tags em{font-style:normal;font-size:9px;font-weight:900;padding:1px 3px;border-radius:3px;background:#ff2f6d;color:#fff}
 .clash-fighter-tags em[data-tag="CPU"],.clash-fighter-tags em[data-tag="P2"]{background:#3fd0ff;color:#0b0b0f}
 @media (orientation:landscape) and (max-height:500px){.clash-fighters{grid-template-columns:repeat(12,minmax(0,1fr))}.clash-select-vs{height:170px}}
-.clash-help{border:1px solid #3a2e4c;border-radius:14px;padding:10px 14px;background:#15101ecc;font-size:14px;line-height:1.45}
-.clash-help summary{cursor:pointer;font-weight:900;letter-spacing:.12em;min-height:32px;display:flex;align-items:center}
-.clash-help ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
 .clash-menu-actions{display:flex;gap:10px;flex-wrap:wrap}
 .clash-go{flex:2 1 220px;min-height:58px!important;font-size:20px;background:#ffd23f!important;color:#0b0b0f!important;border-color:#ffd23f!important;box-shadow:5px 5px 0 #ff2f6d}
 .clash-mute{flex:1 1 140px}
@@ -242,7 +236,6 @@
 @media (orientation:landscape) and (max-height:500px){
   .clash-menu{gap:8px}
   .clash-menu-head{grid-template-columns:auto auto 1fr;align-items:center;gap:0 14px}
-  .clash-menu-head .clash-kicker,.clash-menu-head .clash-sub{display:none}
   .clash-menu h1{font-size:38px}
   .clash-menu-actions{padding-top:6px}
   .clash-go{min-height:48px!important}
@@ -295,15 +288,6 @@
 .clash-online summary{display:flex;align-items:center;min-height:44px;font-weight:800;letter-spacing:.06em;cursor:pointer}
 .clash-online summary::before{content:'+';margin-right:10px;color:#ffd23f;font-size:18px}
 .clash-online details[open]>summary::before{content:'–'}
-.clash-friend{flex:1 1 130px;min-height:58px!important;border:2px solid #ffd23f!important;font-weight:900!important}
-@media (max-width:480px){.clash-menu-actions .clash-mute{flex:0 0 auto;font-size:11px!important;padding-inline:8px!important}.clash-friend{font-size:13px!important;padding-inline:6px!important}}
-@media (max-width:360px){.clash-menu-actions{flex-wrap:wrap}.clash-menu-actions .clash-go{flex:1 0 100%;min-height:50px}.clash-friend{min-height:46px!important}}
+@media (max-width:480px){.clash-menu-actions .clash-mute{flex:0 0 auto;font-size:11px!important;padding-inline:8px!important}}
+@media (max-width:360px){.clash-menu-actions{flex-wrap:wrap}.clash-menu-actions .clash-go{flex:1 0 100%;min-height:50px}}
 /* Every mode says what it is before you pick it. */
-.clash-modes{display:grid;grid-template-columns:1fr}
-.clash-modes button{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:center;padding:9px 12px;text-align:left}
-.clash-modes .mode-icon{width:30px;height:30px}
-.clash-modes span{display:grid;gap:2px}
-.clash-modes b{font:inherit}
-.clash-modes em{font:600 13px/1.3 system-ui,sans-serif;letter-spacing:0;text-transform:none;opacity:.85}
-.clash-modes button[aria-pressed=true] em{opacity:1}
-@media(min-width:760px),(orientation:landscape) and (min-width:560px){.clash-modes{grid-template-columns:1fr 1fr}}

@@ -260,7 +260,7 @@ async function trae(L) {
   for (let k = 0; ; k++) try { await Gente.carga(falta); $('carga').hidden = true; return; } catch { if (k > 1) $('carga').textContent = 'Sin conexión. Sigo intentándolo.'; await new Promise(r => setTimeout(r, 700 * (k + 1))); }
 }
 function juega(g) { const L = g.P.map(q => q.ch); if (L.every(Gente.lista)) return empieza(g); const id = ++cur; trae(L).then(() => id === cur && empieza(g)); }
-function empieza(g) { yo = Red.R ? Red.R.yo : g.grupo ? -1 : 0; E.yo = yo; E.demo = false; $('velo').classList.remove('tapa', 'arriba'); G = g; tiene = null; fotos = G.P.map(q => q.gorro ? E.retrato(q.ch, q.gorro) : cara[q.ch]); const run = ++cur; salta = null; E.duelos = null; E.poner(G); $('menu').hidden = true; $('velo').hidden = true; $('papel').hidden = true; $('top').hidden = $('bar').hidden = false; chips(); E.mirar('sigue', Math.max(0, yo)); globalThis.partida = G; M.run(G, pantalla(run)); }
+function empieza(g) { yo = Red.R ? Red.R.yo : g.grupo ? -1 : 0; E.yo = yo; E.demo = false; $('velo').classList.remove('tapa', 'arriba'); G = g; tiene = null; fotos = G.P.map(q => q.gorro ? E.retrato(q.ch, q.gorro) : cara[q.ch]); const run = ++cur; salta = null; E.duelos = null; E.poner(G); E.parado = false; P.cierra(); $('menu').hidden = true; $('velo').hidden = true; $('papel').hidden = true; $('top').hidden = $('bar').hidden = false; chips(); E.mirar('sigue', Math.max(0, yo)); globalThis.partida = G; M.run(G, pantalla(run)); }
 const semilla = () => (Date.now() ^ Math.random() * 2 ** 31) >>> 0, largo = () => opt.corta ? 6 : 12;
 const nueva = () => { const g = M.create([{ ch: opt.ch, gorro: opt.gorro }], semilla(), !opt.visto, largo()); g.P.forEach((q, b) => { if (b) g.man[b][0] = Math.min(2.2, (prog.man?.[q.ch] || 0) * .6); }); const b = [1, 2, 3].sort((a, b) => g.man[b][0] - g.man[a][0])[0]; if (g.man[b][0] > 1.4 && !g.tuto) g.hola = b; juega(g); }; // los rivales recuerdan la partida anterior
 // Dos a cuatro personas con un solo móvil; el resto de sitios los lleva la máquina
@@ -334,20 +334,28 @@ async function comparte(R, titulo) {
   for (;;) { const v = await velo(`<img class="lamina" src="${url}" alt="Resultado de la partida"><p class="nota">${nota2}</p>${puede ? '<button class="go" data-v="1">Compartir</button>' : ''}${descargas ? '<button data-v="2">Guardar</button>' : ''}<button data-v="0">Volver</button>`); if (v === '0') return;
     try { if (v === '1') await navigator.share({ files: [f] }); else await descargas.save({ filename: 'letra-pequena.png', data: f }); } catch (e) { if (e?.name !== 'AbortError') { if (v === '1') puede = false; nota2 = 'Aquí no se ha podido. Mantén el dedo sobre la imagen para guardarla.'; } } }
 }
+let fuera = null;
+const deRondas = corta => { opt.corta = corta; guarda(OPT, opt); nueva(); };
+const P = Portada({
+  titulo: 'Letra pequeña', arte: 'portada-v2.webp', acento: '#d9ff6b', salir: () => fuera, amigo: () => Red.hay ? () => enLinea() : null,
+  // Con una partida a medias, lo primero es seguirla
+  actual: () => saved ? 'seguir' : opt.corta ? 'corta' : 'larga',
+  carteles: () => [saved && ['seguir', 'SEGUIR', 'Tu partida a medias', () => juega(structuredClone(saved))], ['larga', 'NORMAL', 'Doce rondas', () => deRondas(false)], ['corta', 'CORTA', 'Seis rondas', () => deRondas(true)], Red.hay && ['amigos', 'CON AMIGOS', 'Cada uno en su móvil', () => enLinea()]].filter(Boolean).map(([id, n, q, ir]) => ({ id, n, q, ir, img: `/arcade/modos/letra-${id}.webp`, at: '50% 85%' })),
+  rotulo: () => saved ? 'SEGUIR' : 'JUGAR AHORA', jugar: () => saved ? juega(structuredClone(saved)) : nueva(),
+  lado: () => [{ t: 'PERSONAJE', f: () => { P.cierra(); E.parado = false; $('menu').hidden = false; E.pie = $('menu').querySelector('.cuad').offsetHeight - 110; eligeCh(); } }, { t: 'RETOS', f: () => vitrina() }],
+  mas: () => [{ t: 'Cómo se juega', f: () => reglas() }, { t: 'Vuestras bromas', f: () => editaBromas() }, { t: opt.mudo ? 'Poner sonido' : 'Quitar sonido', sigue: true, f: () => { opt.mudo = !opt.mudo; guarda(OPT, opt); musica(); } }, { t: opt.sinMusica ? 'Poner música' : 'Quitar música', sigue: true, f: () => { opt.sinMusica = !opt.sinMusica; guarda(OPT, opt); musica(); } }]
+});
 function menu() {
-  cur++; salta = null; G = null; voz(''); panel(''); E.duelos = null; $('top').hidden = $('bar').hidden = $('velo').hidden = $('papel').hidden = true; $('velo').hidden = true; $('menu').hidden = false;
+  cur++; salta = null; G = null; voz(''); panel(''); E.duelos = null; $('top').hidden = $('bar').hidden = $('velo').hidden = $('papel').hidden = true; $('velo').hidden = $('menu').hidden = true;
   const lista = [...new Set([opt.ch, ...CASA12, ...VECINOS])].filter(Gente.lista).slice(0, 4), demo = M.create(lista.map(ch => ({ ch, gorro: ch === opt.ch ? opt.gorro : undefined })), 77); $('velo').classList.remove('tapa'); let k = 0; demo.S.forEach((x, i) => { if (M.SHOPS[i]) { x.o = k++ % 4; x.f = 1 + (k * 5 % 3); } }); demo.P.forEach((q, p) => q.pos = p * 5 + 1); E.demo = true; yo = E.yo = 0; if (Red.codigo) { Red.sal(); Red.codigo = ''; ponBromas(lee('letra4.bromas')); } E.poner(demo); E.vuelo('MIENTE CON ESTILO'); E.T.forEach(t => t && (t.userData.cartel.visible = false)); E.mirar('menu');
-  $('seguir').hidden = !saved; $('jugar').firstChild.data = saved ? 'Partida nueva' : 'Jugar solo'; $('jugar').className = saved ? '' : 'go'; E.pie = $('menu').querySelector('.cuad').offsetHeight - 110; marca();
+  E.parado = true; P.abre(); // la portada lo tapa todo: el pueblo no se dibuja
 }
 let vecinos = !CASA12.includes(opt.ch);
 const eligeCh = () => { $('quien').innerHTML = caras(vecinos ? VECINOS : CASA12, opt.ch); $('quien').className = 'caras' + (vecinos ? ' ocho' : ''); $('ficha').innerHTML = `<b>${M.CHARS[opt.ch].name}</b><span>Cuando miente, ${M.CHARS[opt.ch].tic}</span><button data-a="vecinos">${vecinos ? 'Colectivo' : 'Vecinos'}</button>`; };
-const marca = () => { $('largo').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.l === '6') === !!opt.corta)); eligeCh(); };
-$('largo').onclick = e => { const b = e.target.closest('button'); if (b) { opt.corta = b.dataset.l === '6'; guarda(OPT, opt); marca(); nota(660, 0, .06); } }; $('bromas').onclick = editaBromas; $('amigos').onclick = () => enLinea(); $('retos').onclick = vitrina;
-$('quien').onclick = e => { const b = e.target.closest('button'); if (b && !abierto(b.dataset.ch)) return vitrina(); if (b) { opt.ch = b.dataset.ch; guarda(OPT, opt); marca(); nota(660, 0, .06); } };
+$('quien').onclick = e => { const b = e.target.closest('button'); if (b && !abierto(b.dataset.ch)) return vitrina(); if (b) { opt.ch = b.dataset.ch; guarda(OPT, opt); eligeCh(); nota(660, 0, .06); } };
 $('ficha').onclick = e => { if (e.target.closest('button')) { vecinos = !vecinos; eligeCh(); nota(660, 0, .06); } };
-$('jugar').onclick = nueva; $('seguir').onclick = () => juega(structuredClone(saved));
+$('listo').onclick = menu;
 const reglas = () => velo(`<h2>Cómo se juega</h2>${['Tira los dados y compra tiendas. Cuanto más altas, más cobran.', 'Cada vez que alguien cae en una tienda, el producto y el precio cambian. Solo el dueño sabe la verdad, y puede contar otra historia. Quien cae paga o grita «¡Mentira!».', 'Cada turno puedes hacer una trampa: una jugarreta o trucar los dados.', 'Las jugarretas se anuncian, las lleves o no. Si es un farol y cuela, te guardas tus cartas.', `Si te pillan, pagas ${M.MULTA} y vas al calabozo. Quien acusa y falla paga ${M.MULTA}.`, 'El poli patrulla cada ronda y detiene a los buscados. En la salida te libras, cobras y robas carta.', 'De vez en cuando el periódico anuncia un suceso que cambia la ronda siguiente.'].map((t, k) => `<div class="regla"><b>${k + 1}</b><p>${t}</p></div>`).join('')}<button data-v="c">Ver las jugarretas</button><button class="go" data-v="1">Entendido</button>`).then(v => { if (v === 'c') velo(`<h2>Jugarretas</h2>${Object.entries(M.CARTAS).map(([k, c]) => `<div class="regla"><img src="${cara[k]}" alt=""><p><b>${c.name}.</b> ${c.que}</p></div>`).join('')}<button class="go" data-v="1">Entendido</button>`); });
-$('como').onclick = reglas;
 $('pausa').onclick = async () => { const v = await velo(`<h2>Pausa</h2><button class="go" data-v="s">Seguir</button><button data-v="r">Cómo se juega</button><button data-v="l">Tiempo para acusar: ${opt.lento ? 'largo' : 'normal'}</button><button data-v="m">${opt.mudo ? 'Poner sonido' : 'Quitar sonido'}</button><button data-v="t">${opt.sinMusica ? 'Poner música' : 'Quitar música'}</button><button data-v="x">Salir al menú</button>`); if (v === 't') { opt.sinMusica = !opt.sinMusica; guarda(OPT, opt); musica(); $('pausa').onclick(); } if (v === 'r') reglas(); if (v === 'l') { opt.lento = !opt.lento; guarda(OPT, opt); $('pausa').onclick(); } if (v === 'm') { opt.mudo = !opt.mudo; guarda(OPT, opt); musica(); $('pausa').onclick(); } if (v === 'x') menu(); };
 // Al actualizarse la página se vuelve a la partida abierta.
 window.claude?.hot?.snapshot?.(() => ({ game: G && !G.over ? saved : null }));
@@ -355,13 +363,13 @@ let montado; const listo = new Promise(r => montado = r), boot = async d => { aw
 // Lo que presta la app: el canal para las salas, la salida a la biblioteca y el botón de invitar.
 globalThis.letra = {
   conecta(abre, salir, invita, codigo, turno, aviso) {
-    Red.presta(abre && Sala(abre)); Red.hay = !!abre; Red.invita = invita; Red.turno = turno || null; Red.aviso = aviso; $('casa').hidden = false; $('casa').onclick = salir;
+    Red.presta(abre && Sala(abre)); Red.hay = !!abre; Red.invita = invita; Red.turno = turno || null; Red.aviso = aviso; fuera = salir; P.pinta();
     descargas ??= { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } };
     codigo = codigo.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (codigo.length === 4 && abre) listo.then(() => entraEn(codigo, false));
   },
   atras() { // el botón de atrás del móvil, un paso cada vez; false: volver a la biblioteca
     const v = !$('velo').hidden, no = $('velo').querySelector('form button[type=button]:last-child,[data-a=no]');
-    if (!G) { if (!v) return false; if (no) no.click(); else $('velo').hidden = true; return true; }
+    if (!G) { if (!v) { if (P.abierta) return P.atras(); menu(); return true; } if (no) no.click(); else $('velo').hidden = true; return true; }
     if (v && no) no.click(); else if (v) menu(); else $('pausa').click(); return true;
   }
 };

@@ -30,10 +30,10 @@ const RIVALS = [
   { id: '3', name: '3 RIVALES', note: 'La mesa llena.' },
 ]
 const MODES: LobbyMode[] = [
-  { id: 'aprende', name: 'APRENDE CON YEPPO', note: 'Tu primera partida: Yeppo te dice qué carta jugar y por qué.', icon: 'learn' },
-  { id: 'ia', name: 'CONTRA LA IA', note: 'Una partida normal contra uno, dos o tres rivales de la máquina.', icon: 'machine' },
-  { id: 'movil', name: 'PASA EL MÓVIL', note: 'De dos a cuatro personas con un solo móvil, que se pasa en cada turno.', icon: 'shared' },
-  { id: 'reto', name: 'RETO DEL DÍA', note: 'La misma mesa para todo el mundo. Cambia cada noche.', icon: 'today' },
+  { id: 'aprende', name: 'APRENDE', note: 'Yeppo te enseña jugando', image: '/arcade/modos/seis-aprende.webp' },
+  { id: 'ia', name: 'CONTRA LA IA', note: 'De uno a tres rivales', image: '/arcade/modos/seis-ia.webp' },
+  { id: 'movil', name: 'PASA EL MÓVIL', note: 'De 2 a 4 en un móvil', setup: true, image: '/arcade/modos/seis-movil.webp' },
+  { id: 'reto', name: 'EL DE HOY', note: 'La misma mesa para todos', today: true, image: '/arcade/modos/seis-hoy.webp' },
 ]
 const HOUSE: { id: keyof HouseRules; name: string; note: string }[] = [
   { id: 'basic', name: 'MESA BÁSICA', note: 'Solo 6 especiales fáciles (cambios de color, Jacks, Drop y cambio de sentido). Ideal para quien empieza.' },
@@ -386,7 +386,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       : mode === 'movil' ? `${seats} jugadores${teams && seats === '4' ? ' · parejas' : ''}${turnClock ? ' · reloj 10 s' : ''}${rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
       : `${rivals} rival${rivals === '1' ? '' : 'es'} · ${LEVELS.find(item => item.id === level)?.name.toLowerCase()} · ${prize === 'ranked' ? 'con premio' : 'práctica'}${friendly && rulesOn.length ? ` · ${rulesOn.length} regla${rulesOn.length > 1 ? 's' : ''} de casa` : ''}`
     const modes = MODES.map(item => ({ ...item, stat: item.id === 'reto' ? (daily.best ? `Mejor ${daily.best}` : daily.played ? 'Jugado' : 'Hoy') : item.id === 'ia' ? `${progress.wins} victorias` : undefined }))
-    return <ArcadeLobby title="SEIS" startWith="aprende" artTitle art="/arcade/seis-cover-v1.webp" accent="#d9ff6b" modesLabel="Modo de SEIS" modes={modes} mode={mode} onMode={id => { lessonDone(); setMode(id) }} summary={summary}
+    return <ArcadeLobby title="SEIS" artTitle art="/arcade/seis-cover-v1.webp" accent="#d9ff6b" modesLabel="Modo de SEIS" modes={modes} mode={mode} onMode={id => { lessonDone(); setMode(id) }} summary={summary}
       event={progress.wins === 0 ? <p className="seis-lobby-chip">🎯 Gana quien se quede antes sin cartas</p> : <p className="seis-lobby-chip">🏆 {logros.size}/{LOGROS.length} logros{logros.size < GOLD_AT ? ` · ${GOLD_AT - logros.size} para el dorso de ORO` : ' · dorso de ORO listo'}</p>}
       notice={notice ? <p role="alert" className="seis-note">{notice}</p> : undefined}
       onBack={onBack} onFriend={() => setOnline(true)}

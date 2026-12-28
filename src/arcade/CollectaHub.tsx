@@ -1,12 +1,13 @@
 import { lazy, Suspense, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import CollectaCarousel from './CollectaCarousel'
 import { wantsDaily } from './dailyBoard'
+import ArcadeLobby from './ArcadeLobby'
 import CollectaMenu, { type CollectaScreen, type CollectaSheet } from './CollectaMenu'
 import { readHaptics, saveHaptics } from './arena/haptics'
 import SelectionReel from './SelectionReel'
 import type { CollectaControls } from './collectaControls'
 import { LAYOUT_IDS, MECHANIC_NAMES, STAGES, type ArenaRules, type StageId, type Mechanic, type PowerupSet } from './arena/engine'
-import { MODES_FOR, PRESET_RULES, presetOf, rulesNote, whoPlays, type RulePreset, type Who } from './arena/presets'
+import { PRESET_RULES, presetOf, rulesNote, type RulePreset } from './arena/presets'
 import { BOT_LEVELS, type BotLevel } from './arena/bot'
 import { ASSIST_AFTER, CAMPAIGN, campaignSetup, readLosses, totalStars as countStars, campaignUnlocked, dailySetup, parseStageCode, readCampaign, readChasePrefs, readDaily, readPrefs, saveChasePrefs, savePrefs, setPendingSetup, stageCode } from './arena/collectaSession'
 import { DANCES, LOOK_COLORS, SKINS, readLook, saveLook, unlocked, type CollectaLook, type CollectaSkin } from './arena/crew'
@@ -19,11 +20,11 @@ import './collecta.css'
 const CollectaCrews = lazy(() => import('./CollectaCrews'))
 
 const MODES = [
-  { id: 'arena', name: 'ARENA', badge: 'CIERRE DE PISTA', note: 'Ponéis discos que explotan. Gana quien se quede en pie.', image: '/arcade/collecta/mode-arena-3d.webp' },
-  { id: 'chase', name: 'PERSECUCIÓN', badge: 'PASA EL MARRÓN', note: 'Un pillapilla con una factura: pásala. Quien más tiempo la lleve, pierde.', image: '/arcade/collecta/mode-chase-3d.webp' },
-  { id: 'solo', name: 'CONTRA LA MÁQUINA', badge: 'ÚLTIMO TURNO', note: 'Una partida suelta de discos que explotan contra la máquina. Eliges la dificultad.', image: '/arcade/collecta/mode-solo-3d.webp' },
-  { id: 'campaign', name: 'TURNO DE NOCHE', badge: '20 NIVELES', note: 'Pasas veinte noches, una a una, con un jefe al final de cada local.', image: '/arcade/collecta/mode-campaign-3d.webp' },
-  { id: 'daily', name: 'RETO DIARIO', badge: 'UNA PISTA AL DÍA', note: 'La misma pista para todo el mundo. Gana en el menor tiempo.', image: '/arcade/collecta/mode-daily-3d.webp' },
+  { id: 'campaign', name: 'TURNO DE NOCHE', note: '20 noches con jefes', image: '/arcade/modos/collecta-noches.webp' },
+  { id: 'solo', name: 'CONTRA LA IA', note: 'Una partida suelta', image: '/arcade/modos/collecta-ia.webp' },
+  { id: 'arena', name: 'ARENA', note: 'Dos en este móvil', image: '/arcade/modos/collecta-arena.webp' },
+  { id: 'chase', name: 'PERSECUCIÓN', note: 'Pasa la factura', image: '/arcade/modos/collecta-persecucion.webp' },
+  { id: 'daily', name: 'EL DE HOY', note: 'Igual para todos', today: true, image: '/arcade/modos/collecta-hoy.webp' },
 ]
 const LAST_MODE = 'danz-arcade-lobby-collecta-v1'
 const CONTROLS = [{ id: 'arrows', name: 'FLECHAS', note: 'Cuatro direcciones a tu lado.' }, { id: 'joystick', name: 'JOYSTICK', note: 'Arrastra y suelta para centrar.' }]
@@ -36,10 +37,9 @@ function Chips<T extends string | number | boolean>({ label, options, value, onC
 }
 
 export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls, onControls }: { onArena: () => void; onSolo: () => void; onChase: () => void; onBack: () => void; controls: CollectaControls; onControls: (value: CollectaControls) => void }) {
-  const [mode, setModeState] = useState(() => { if (wantsDaily()) return 'daily'; try { const saved = localStorage.getItem(LAST_MODE); return MODES.some(m => m.id === saved) ? saved! : 'arena' } catch { return 'arena' } })
+  const [mode, setModeState] = useState(() => { if (wantsDaily()) return 'daily'; try { const saved = localStorage.getItem(LAST_MODE); return MODES.some(m => m.id === saved) ? saved! : 'campaign' } catch { return 'campaign' } })
   const setMode = (id: string) => { setModeState(id); try { localStorage.setItem(LAST_MODE, id) } catch { /* Optional preference. */ } }
-  const [resumable, setResumable] = useState(() => { try { return MODES.some(m => m.id === localStorage.getItem(LAST_MODE)) } catch { return false } })
-  const [screen, setScreen] = useState<CollectaScreen>(() => wantsDaily() ? 'setup' : 'home'), [sheet, setSheet] = useState<CollectaSheet | null>(null), [asked, setAsked] = useState<Who | null>(null)
+  const [screen, setScreen] = useState<CollectaScreen>(() => wantsDaily() ? 'setup' : 'home'), [sheet, setSheet] = useState<CollectaSheet | null>(null)
   const [prefs, setPrefsState] = useState(readPrefs), [chase, setChaseState] = useState<ChaseConfig>(readChasePrefs)
   const [look, setLookState] = useState<CollectaLook>(readLook), [sound, setSoundState] = useState(readSound)
   const [style, setStyle] = useState(readStyle)
@@ -76,13 +76,8 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
   const summary = mode === 'campaign' ? `Noche ${current.id} · ${current.title} · ${totalStars}/60 ★` : mode === 'daily' ? `${today.title} · ${STAGES.find(st => st.id === today.rules.stage)?.name.toLowerCase()}${daily?.won ? ` · mejor ${daily.seconds} s` : ''}`
     : mode === 'chase' ? `${CHASE_MAPS.find(m => m.id === chase.map)?.name.toLowerCase()} · ${chase.mode === 'hot' ? 'marrón caliente' : 'pasa el marrón'}${chase.items ? ' · objetos' : ''}${chase.bestOf === 3 ? ' · al mejor de 3' : ''} · ${chase.cpu ? `contra ${BOT_LEVELS.find(b => b.id === chase.cpu)?.name.toLowerCase()}` : 'duelo'}`
     : mode === 'solo' ? `${stageName} · crew ${BOT_LEVELS.find(b => b.id === prefs.botLevel)?.name.toLowerCase()}` : `${stageName}${(rules.players ?? 2) > 2 ? ` · ${rules.players} en pista` : ''} · ${rules.wins === 1 ? 'a una ronda' : `a ${rules.wins} rondas`}`
-  const who = asked ?? whoPlays(mode, Boolean(chase.cpu)), preset = presetOf(rules)
-  const ask = (next: Who) => { setAsked(next); setScreen('mode') }
-  const pick = (id: string) => {
-    setMode(id); setResumable(true); setScreen('setup')
-    if (id === 'chase') setChase({ cpu: who === 'one' ? chase.cpu ?? 'normal' : undefined })
-  }
-  const back = () => { if (screen === 'setup') { setAsked(who); setScreen('mode') } else if (screen === 'mode') setScreen('home'); else onBack() }
+  const preset = presetOf(rules)
+  const back = () => setScreen('home')
   const live = sheet === null
   const modeName = MODES.find(m => m.id === mode)!.name
 
@@ -140,27 +135,18 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
       <p><b>ARENA:</b> abre camino con discos y escapa de tu propia onda. Cada pista tiene su truco: cintas, anillo giratorio, suelo mojado, taquillas, puertas y focos.</p>
       <p><b>MEJORAS:</b> + alcance, + disco, zapatillas (más rápido), patada (empuja discos), guante (pulsa DISCO encima de un disco para lanzarlo), mando (el siguiente toque detona tus discos) y resaca: una maldición que se pasa al rival si te pegas a él.</p>
       <p><b>MUERTE SÚBITA:</b> en los últimos 15 s la limpieza cierra la pista en espiral. <b>REVANCHA:</b> si caes, lanzas discos desde la grada 10 s; si aciertas, vuelves a la pista.</p>
-      <p><b>PERSECUCIÓN:</b> cada captura pasa la factura. Gana quien menos tiempo la lleve. En <b>MARRÓN CALIENTE</b> la factura explota: quien la lleve regala el punto. Objetos: cono, pase VIP (casi invisible) y foco (frena al rival). Si eliges YO, el rival es la máquina; si eliges DOS, la otra persona.</p>
+      <p><b>PERSECUCIÓN:</b> cada captura pasa la factura. Gana quien menos tiempo la lleve. En <b>MARRÓN CALIENTE</b> la factura explota: quien la lleve regala el punto. Objetos: cono, pase VIP (casi invisible) y foco (frena al rival). El rival puede ser la máquina u otra persona en este móvil.</p>
       <p><b>TURNO DE NOCHE:</b> 20 noches con tres estrellas cada una: ganar, no perder ninguna ronda y romper las cajas que pide la noche. <b>RETO DIARIO:</b> una pista al día; guarda tu mejor tiempo.</p>
       <details><summary>MANDOS Y TECLADO</summary><p>En duelo, cada mando mira hacia su jugador. Arena usa casillas; Persecución admite diagonales.</p><small>P1: WASD + F · P2: flechas + L. Al girar se pausa. Práctica local; sin premios competitivos ni salas online.</small></details></> },
   }
 
-  return <CollectaMenu screen={screen} title={screen === 'home' ? 'DANZ COLLECTA' : screen === 'mode' ? (who === 'one' ? 'Juegas tú' : 'Jugáis dos') : modeName} onBack={back} backLabel={screen === 'home' ? 'Volver a la biblioteca ARCADANZ' : 'Volver'}
+  if (screen === 'home') return <ArcadeLobby title="DANZ COLLECTA" artTitle art="/arcade/collecta-mobile-v1.webp" accent="#efc267" modesLabel="Modo de DANZ Collecta" onBack={onBack}
+    modes={MODES.map(m => ({ ...m, setup: () => setScreen('setup') }))} mode={mode} onMode={setMode} summary={summary.charAt(0).toUpperCase() + summary.slice(1)}
+    settings={<div className="collecta-settings">{sheets.settings.body()}</div>} help={sheets.help.body()} action={{ label: 'JUGAR AHORA', onClick: start }}/>
+  return <CollectaMenu title={modeName} onBack={back}
     sheet={sheet} sheetTitle={sheet ? sheets[sheet].title : ''} sheetBody={sheet && sheets[sheet].body()} onSheet={setSheet}
-    action={screen === 'setup' ? { label: actionLabel, onClick: start, disabled: mode === 'campaign' && !campaignUnlocked(progress, levelIndex) } : undefined}>
-    {screen === 'home' && <div className="collecta-home">
-      {resumable && <button type="button" className="collecta-resume" onClick={start}><span><small>SEGUIR DONDE LO DEJASTE</small><b>{modeName}</b><em>{summary}</em></span><i aria-hidden="true">→</i></button>}
-      <div className="collecta-who" role="group" aria-labelledby="collecta-who"><h2 id="collecta-who">¿Quién juega?</h2>
-        <button type="button" onClick={() => ask('one')}><b>YO</b><span>Noches, reto diario y contra la máquina</span></button>
-        <button type="button" onClick={() => ask('two')}><b>DOS</b><span>Arena y Persecución, cada cual a su lado</span></button>
-      </div>
-    </div>}
-    {screen === 'mode' && <div className="lobby-modes" role="group" aria-label="Modo de DANZ Collecta">
-      {MODES_FOR[who].map(id => MODES.find(m => m.id === id)!).map(m => <button key={m.id} type="button" data-mode={m.id} aria-pressed={m.id === mode} onClick={() => pick(m.id)}>
-        <span className="lobby-thumb" style={{ backgroundImage: `url("${m.image}")` }} aria-hidden="true"/><span className="lobby-mode-text"><small>{m.badge}</small><b>{m.name}</b><em>{m.note}</em></span>
-      </button>)}
-    </div>}
-    {screen === 'setup' && <div className="collecta-setup" data-kind={mode}>
+    action={{ label: actionLabel, onClick: start, disabled: mode === 'campaign' && !campaignUnlocked(progress, levelIndex) }}>
+    <div className="collecta-setup" data-kind={mode}>
       {mode === 'campaign' && <>
         <CollectaStagePreview caption look={look} show={{ game: 'arena', rules: campaignSetup(current).rules, boss: current.boss }}/>
         <div><Chips label="Local" options={VENUES.map(v => ({ value: v, name: v }))} value={venue} onChange={setVenue}/>
@@ -188,11 +174,12 @@ export default function CollectaHub({ onArena, onSolo, onChase, onBack, controls
       {mode === 'chase' && <>
         <CollectaCarousel label="Mapa de Persecución" items={CHASE_MAPS.map(m => ({ id: m.id, name: m.name, note: m.note, poster: trackPoster('chase', m.id) }))} value={chase.map} onChange={id => setChase({ map: id as ChaseConfig['map'] })}>{live && <CollectaStagePreview look={look} show={{ game: 'chase', map: chase.map }}/>}</CollectaCarousel>
         <div className="collecta-options">
+          <Chips label="Quién juega" options={[{ value: true, name: 'YO SOLO' }, { value: false, name: 'DOS PERSONAS' }]} value={Boolean(chase.cpu)} onChange={alone => setChase({ cpu: alone ? 'normal' : undefined })}/>
           {chase.cpu && <Chips label="Rival" options={BOT_LEVELS.map(b => ({ value: b.id, name: b.name }))} value={chase.cpu} onChange={cpu => setChase({ cpu })}/>}
           <Chips label="Variante" options={[{ value: 'tag', name: 'PASA EL MARRÓN' }, { value: 'hot', name: 'MARRÓN CALIENTE' }]} value={chase.mode} onChange={v => setChase({ mode: v as ChaseConfig['mode'] })}/>
           <div className="collecta-extras"><button type="button" onClick={() => setSheet('look')}>LOOK</button><button type="button" onClick={() => setSheet('rules')}>A MI GUSTO</button></div>
         </div>
       </>}
-    </div>}
+    </div>
   </CollectaMenu>
 }
