@@ -4,7 +4,7 @@
  * seed, input and view width; it knows nothing about React, three.js or the DOM.
  */
 import { bossBody, moveCopier, moveHelicopter } from './bosses.ts'
-import { STREET, type CrateKind, type Gift, type Level, type Mate, type SweepKind } from './level.ts'
+import { STREET, type CrateKind, type Gift, type Level, type Mate, type SealId, type SweepKind } from './level.ts'
 
 export const STEP = 1 / 60
 export type WeaponId = 'plato' | 'casete' | 'graves' | 'laser' | 'vinilo' | 'confeti' | 'humo' | 'cohete'
@@ -78,6 +78,7 @@ export type Fx =
   | { type: 'rescue'; x: number; y: number; who: Mate; line: string; away: boolean } | { type: 'pickup'; gift: Gift; x: number; y: number }
   | { type: 'throw'; kind: ShotKind; x: number; y: number } | { type: 'say'; x: number; y: number; line: string } | { type: 'checkpoint'; x: number; y: number }
   | { type: 'windup'; kind: EnemyKind; x: number; y: number } | { type: 'absorb'; x: number; y: number; load: number } | { type: 'drop'; x: number; y: number } | { type: 'drip'; x: number; y: number }
+  | { type: 'secret'; x: number; y: number; found: number } | { type: 'open' | 'dark' | 'gate'; x: number; y: number }
   | { type: 'sweep'; kind: SweepKind; x: number; y: number } | { type: 'mark' | 'quake' | 'shock' | 'steam' | 'homer' | 'wind' | 'spring' | 'swing'; x: number; y: number }
 export interface Game {
   level: Level; phase: 'play' | 'dead' | 'win'; time: number; /** Seconds since the phase began. */ since: number; seed: number; ids: number
@@ -86,17 +87,22 @@ export interface Game {
   score: number; danced: number; rescued: number; continues: number; checkpoint: number; spawned: boolean[]; ambush: { index: number; wave: number } | null; ambushed: boolean[]; fx: Fx[]
   /** LA CONGA: how many in a row are dancing, what is left to keep it going, and how warm the street is (0–8). */ conga: number; congaTime: number; heat: number; reinforced: boolean
   sweeps: Sweep[]; sweepWait: number; /** Seconds of an ambush without anybody dancing. */ lull: number; /** Last complaint heard. */ said: string
+  /** Lives when full. */ most: number; secrets: { x: number; y: number; vy: number; shut: boolean; found: boolean }[]; /** What the seals look at. */ tally: { homers: number; drops: number; top: number; vanLost: boolean; bossHits: number }
 }
 const BATTED: ReadonlySet<ShotKind> = new Set<ShotKind>(['zapatilla', 'maceta', 'billete', 'basura', 'multa', 'llaves', 'burofax', 'flotador', 'papel', 'om', 'bote'])
 
-const newHero = (x: number): Hero => ({ x, y: 0, vx: 0, vy: 0, face: 1, ground: true, crouch: false, aim: 0, hearts: TUNING.hearts, safe: TUNING.safe, weapon: 'plato', ammo: Infinity, balls: TUNING.balls, wait: 0, ballWait: 0, recoil: 0, melee: 0, throwing: 0, drop: 0, inVan: false, stride: 0, coyote: 0, hurt: 0, buffer: 0, load: 0, bang: 0, held: false, homer: 0, eager: 0, sprung: false, spare: null })
+const newHero = (x: number, hearts: number): Hero => ({ x, y: 0, vx: 0, vy: 0, face: 1, ground: true, crouch: false, aim: 0, hearts, safe: TUNING.safe, weapon: 'plato', ammo: Infinity, balls: TUNING.balls, wait: 0, ballWait: 0, recoil: 0, melee: 0, throwing: 0, drop: 0, inVan: false, stride: 0, coyote: 0, hurt: 0, buffer: 0, load: 0, bang: 0, held: false, homer: 0, eager: 0, sprung: false, spare: null })
 const newVan = (x: number): Van => ({ x, y: 0, vx: 0, vy: 0, hp: TUNING.van.hp, ground: true, gone: false, face: 1, aim: 0, recoil: 0, hurt: 0, rejoin: 0 })
-export function createGame(seed = 1, level: Level = STREET): Game {
-  let ids = 1
+/** What goes with you from one mission to the next when the whole night is played in a row. */
+export type Carry = Pick<Hero, 'hearts' | 'balls' | 'weapon' | 'ammo' | 'spare'> & { score: number }
+export const carryOver = (g: Game): Carry => ({ hearts: Math.min(g.most, g.hero.hearts + 1), balls: Math.max(g.hero.balls, 4), weapon: g.hero.weapon, ammo: g.hero.ammo, spare: g.hero.spare, score: g.score })
+export function createGame(seed = 1, level: Level = STREET, o: { most?: number; carry?: Carry } = {}): Game {
+  let ids = 1; const most = o.most ?? TUNING.hearts, { score = 0, ...kit } = o.carry ?? {}
   return {
-    level, phase: 'play', time: 0, since: 0, seed: seed % 2147483646 + 1, ids: 100, hero: newHero(level.checkpoints[0]), van: { ...newVan(level.van), gone: level.van < 0 }, foes: [], shots: [], pickups: [],
+    level, phase: 'play', time: 0, since: 0, seed: seed % 2147483646 + 1, ids: 100, hero: { ...newHero(level.checkpoints[0], most), ...kit }, van: { ...newVan(level.van), gone: level.van < 0 }, foes: [], shots: [], pickups: [],
     captives: level.captives.map(c => ({ ...c, away: Boolean(c.away), free: false, age: 0 })), crates: level.crates.map(c => ({ ...c, id: ids++, hp: c.kind === 'caja' ? 3 : c.kind === 'torno' ? 5 : 12, hurt: 0 })), boss: null,
-    view: 16, cam: 8, back: 0, score: 0, danced: 0, rescued: 0, continues: 0, checkpoint: 0, spawned: level.spawns.map(() => false), ambush: null, ambushed: level.ambushes.map(() => false), fx: [], conga: 0, congaTime: 0, heat: 0, reinforced: false, sweeps: [], sweepWait: 1.5, lull: 0, said: '',
+    view: 16, cam: 8, back: 0, score, danced: 0, rescued: 0, continues: 0, checkpoint: 0, spawned: level.spawns.map(() => false), ambush: null, ambushed: level.ambushes.map(() => false), fx: [], conga: 0, congaTime: 0, heat: 0, reinforced: false, sweeps: [], sweepWait: 1.5, lull: 0, said: '',
+    most, secrets: level.secrets.map(s => ({ x: s.x, y: s.y, vy: 0, shut: Boolean(s.shut), found: false })), tally: { homers: 0, drops: 0, top: 1, vanLost: false, bossHits: 0 },
   }
 }
 
@@ -148,7 +154,7 @@ const shout = (g: Game, kind: EnemyKind) => { const list = SHOUTS[kind] ?? THANK
 function dance(g: Game, f: Foe) {
   if (f.state === 'dance') return
   g.conga++; g.congaTime = TUNING.conga; g.lull = 0; g.heat = Math.min(8, g.heat + 1)
-  const points = FOE[f.kind].points * conga(g)
+  const points = FOE[f.kind].points * conga(g); g.tally.top = Math.max(g.tally.top, conga(g))
   f.groove = f.ground && !FLIES.has(f.kind) && g.foes.filter(o => (o.groove ?? 0) > 0).length < GROOVERS ? GROOVE : 0
   f.state = 'dance'; f.act = 0; f.vx = (f.x < g.hero.x ? -1 : 1) * 8; f.vy = 13; f.ground = f.groove > 0; g.score += points; g.danced++
   // One in six says something on the way out, never over a boss.
@@ -188,9 +194,10 @@ export function hurt(g: Game) {
   if (h.safe > 0 || g.phase !== 'play' || g.boss?.move === 'fuera') return
   if (h.inVan) {
     v.hp--; v.hurt = .15; h.safe = .55; g.fx.push({ type: 'vanhurt', x: v.x, y: v.y + 1 })
-    if (v.hp <= 0) { leaveVan(g); v.gone = true; h.safe = 2; explode(g, v.x, 1, 3, 6); g.fx.push({ type: 'vanlost', x: v.x, y: 1 }) }
+    if (v.hp <= 0) { leaveVan(g); v.gone = true; g.tally.vanLost = true; h.safe = 2; explode(g, v.x, 1, 3, 6); g.fx.push({ type: 'vanlost', x: v.x, y: 1 }) }
     return
   }
+  if (g.boss) g.tally.bossHits++
   h.load = Math.max(0, h.load - 1); g.conga = 0; g.heat = Math.max(0, g.heat - 3)
   // It pushes you back, but never into a hole.
   if (!g.level.holes.some(([a, b]) => h.x > a - 3 && h.x < b + 3)) h.vx = -h.face * 9
@@ -199,11 +206,11 @@ export function hurt(g: Game) {
 }
 function leaveVan(g: Game) { const h = g.hero, v = g.van; h.inVan = false; h.x = v.x; h.y = v.y + TUNING.van.height; h.vy = 9; h.ground = false; v.vx = 0; v.rejoin = .8; g.fx.push({ type: 'vanout', x: h.x, y: h.y }) }
 
-/** Back on your feet at the last checkpoint, for half the points. */
-export function carryOn(g: Game) {
+/** Back on your feet at the last checkpoint, for half the points; `whole` keeps them, when what is spent is one of the rounds of the night. */
+export function carryOn(g: Game, whole = false) {
   if (g.phase !== 'dead') return
   const x = g.level.checkpoints[g.checkpoint], balls = Math.max(g.hero.balls, 4)
-  g.hero = { ...newHero(x), balls, safe: 2.5 }; g.score = Math.floor(g.score / 2 / 10) * 10; g.continues++; g.phase = 'play'; g.since = 0
+  g.hero = { ...newHero(x, g.most), balls, safe: 2.5 }; if (!whole) g.score = Math.floor(g.score / 2 / 10) * 10; g.continues++; g.phase = 'play'; g.since = 0
   g.shots = []; g.foes = g.foes.filter(f => f.state === 'dance')
   // An ambush that was not finished has to be faced again, even if its checkpoint is inside.
   if (g.ambush) g.ambushed[g.ambush.index] = false
@@ -219,7 +226,7 @@ export function carryOn(g: Game) {
 
 function gift(g: Game, what: Gift, x: number, y: number) {
   const h = g.hero; g.score += 100; g.fx.push({ type: 'pickup', gift: what, x, y })
-  if (what === 'corazon') h.hearts = Math.min(TUNING.hearts, h.hearts + 1)
+  if (what === 'corazon') h.hearts = Math.min(g.most, h.hearts + 1)
   else if (what === 'bolas') h.balls = Math.min(30, h.balls + 6)
   // What you were carrying is kept, at half, for when the new one runs out.
   else { if (h.weapon !== what && h.weapon !== 'plato') h.spare = { weapon: h.weapon, ammo: Math.ceil(h.ammo / 2) }; if (h.spare?.weapon === what) h.spare = null; h.ammo = h.weapon === what ? Math.min(h.ammo + WEAPONS[what].ammo, WEAPONS[what].ammo * 2) : WEAPONS[what].ammo; h.weapon = what }
@@ -229,7 +236,7 @@ function moveHero(g: Game, input: Input) {
   const h = g.hero
   h.crouch = input.down && h.ground; if (input.x && !h.crouch) h.face = input.x > 0 ? 1 : -1; else if (input.x) h.face = input.x > 0 ? 1 : -1
   h.aim = input.up ? (Math.abs(input.x) > .3 ? Math.PI / 4 : Math.PI / 2) : input.down && !h.ground ? -Math.PI / 2 : 0
-  const goal = h.crouch ? 0 : clamp(input.x, -1, 1) * TUNING.run; h.vx += (goal - h.vx) * (h.ground ? slippery(g, h) ? .045 : .35 : .2)
+  const goal = h.crouch ? 0 : clamp(input.x, -1, 1) * TUNING.run * (wading(g) ? .8 : 1); h.vx += (goal - h.vx) * (h.ground ? slippery(g, h) ? .045 : .35 : .2)
   if (h.ground) h.coyote = .1; else h.coyote -= STEP
   h.drop -= STEP
   h.buffer = input.jumpPressed ? .12 : h.buffer - STEP; h.bang -= STEP
@@ -265,7 +272,7 @@ function moveHero(g: Game, input: Input) {
 }
 /** The loudspeaker gives back everything it swallowed: whoever is near dances, and nothing is left flying. */
 function drop(g: Game) {
-  const h = g.hero, x = h.x, y = h.y + 1.2; h.load = 0; h.bang = .55; h.ballWait = .6; h.safe = Math.max(h.safe, .8); g.heat = 8
+  const h = g.hero, x = h.x, y = h.y + 1.2; h.load = 0; h.bang = .55; h.ballWait = .6; h.safe = Math.max(h.safe, .8); g.heat = 8; g.tally.drops++
   g.fx.push({ type: 'drop', x, y }); g.shots = g.shots.filter(s => s.mine || Math.abs(s.x - x) > g.view)
   for (const f of [...g.foes]) if (f.state !== 'dance' && Math.abs(f.x - x) < TUNING.drop && Math.abs(f.y - h.y) < 5) hitFoe(g, f, 5, x, true, f.x, f.y + 1)
   for (const c of [...g.crates]) if (Math.hypot(c.x - x, c.y - h.y) < TUNING.drop) breakCrate(g, c, 9)
@@ -284,7 +291,7 @@ function sendBack(g: Game) {
   const foe = g.foes.filter(f => f.state !== 'dance' && (f.x - h.x) * h.face > 1).sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0], b = g.boss && bossBody(g, g.boss)
   const to = foe ? { x: foe.x, y: foe.y + FOE[foe.kind].height * .55 } : g.boss && b && (g.boss.x - h.x) * h.face > 0 ? { x: g.boss.x, y: (b.y0 + b.y1) / 2 } : { x: h.x + h.face * 9, y: h.y + 2.4 }, a = Math.atan2(to.y - s.y, to.x - s.x)
   s.was = s.kind; s.kind = 'bateada'; s.mine = true; s.vx = Math.cos(a) * TUNING.homer; s.vy = Math.sin(a) * TUNING.homer; s.g = 0; s.ax = 0; s.age = 0; s.life = .9; s.damage = 5; s.size = .3; s.pierce = true; s.hit = []
-  keepConga(g); h.homer = .5; h.safe = Math.max(h.safe, .12); g.score += 150; g.fx.push({ type: 'homer', x: s.x, y: s.y })
+  g.tally.homers++; keepConga(g); h.homer = .5; h.safe = Math.max(h.safe, .12); g.score += 150; g.fx.push({ type: 'homer', x: s.x, y: s.y })
 }
 function fire(g: Game) {
   const h = g.hero, w = WEAPONS[h.weapon]
@@ -520,6 +527,23 @@ const slippery = (g: Game, h: Hero) => h.y < .1 && Boolean(g.level.slicks?.some(
 export const GUST = { warn: 1, blow: 1.5 }
 export const windAt = (g: Game) => { const z = g.level.winds?.find(z => g.hero.x > z.from && g.hero.x < z.to); return z ? { z, t: g.time % z.every } : null }
 export const gust = (g: Game) => { if (g.boss?.move === 'rafaga' && g.boss.t > .8 && g.boss.t < 3) return -2.6; const w = windAt(g); return w && !g.boss && w.t > GUST.warn && w.t < GUST.warn + GUST.blow ? w.z.push : 0 }
+/** Water up to the ankles, on the lowest floor. */
+export const wading = (g: Game) => Boolean(g.level.flood && g.hero.y < .1 && g.hero.x > g.level.flood[0] && g.hero.x < g.level.flood[1])
+/** A barrier blinks, comes down at head height and goes up again. 0 is up, 1 is down. */
+export const GATE = { every: 3.6, warn: .9, down: 1.1, y0: 1.05, y1: 2.2 }
+export const barrier = (g: Game, v: { phase: number }) => { const t = (g.time + v.phase) % GATE.every - GATE.warn; return t < 0 ? 0 : t < .12 ? t / .12 : t < GATE.down ? 1 : Math.max(0, 1 - (t - GATE.down) / .3) }
+/** The lights of the second floor: 0 on, 1 out. Never against a boss. */
+export const DARK = { every: 9, from: 5.4 }
+export const dark = (g: Game) => { const z = g.level.blackout; if (!z || g.hero.x < z[0] || g.hero.x > z[1] || g.phase !== 'play') return 0; const t = g.time % DARK.every - DARK.from; return t < 0 ? 0 : Math.min(1, t * 5, (DARK.every - DARK.from - t) * 3) }
+function moveSecrets(g: Game) {
+  const h = g.hero, x = h.inVan ? g.van.x : h.x, y = (h.inVan ? g.van.y : h.y) + .9
+  for (const s of g.secrets) {
+    if (s.found) continue
+    if (s.shut) { if (g.shots.some(o => o.mine && Math.abs(o.x - s.x) < .6 + o.size && Math.abs(o.y - s.y) < .6 + o.size)) { s.shut = false; s.vy = 4; g.fx.push({ type: 'open', x: s.x, y: s.y }) } continue }
+    if (s.vy) { s.vy -= 20 * STEP; const was = s.y; s.y += s.vy * STEP; const f = floorAt(g, s.x, was); if (s.y < f + .7) { s.y = f + .7; s.vy = 0 } }
+    if (near(s.x, x, h.inVan ? 1.8 : .75) && near(s.y, y, 1.15)) { s.found = true; g.score += 2000; keepConga(g); g.fx.push({ type: 'secret', x: s.x, y: s.y, found: g.secrets.filter(o => o.found).length }) }
+  }
+}
 function moveSweeps(g: Game) {
   const h = g.hero, zone = g.level.sweeps.find(z => h.x > z.from && h.x < z.to), w = g.view / 2
   if (zone) { g.sweepWait -= STEP; if (g.sweepWait <= 0) { g.sweepWait = zone.every; const kind = zone.kinds[Math.floor(random(g) * zone.kinds.length)]; g.sweeps.push({ kind, x: 0, wait: SWEEP[kind].warn, hit: false }); g.fx.push({ type: 'sweep', kind, x: g.cam + w - .7, y: (SWEEP[kind].y0 + SWEEP[kind].y1) / 2 }) } }
@@ -552,10 +576,12 @@ export function step(g: Game, input: Input) {
     if (g.congaTime > 0) { g.congaTime -= STEP; if (g.congaTime <= 0) g.conga = 0 } g.heat = Math.max(0, g.heat - STEP * .3)
     for (const b of L.buckets) if (!g.boss && near(b.x, g.cam, w)) { const t = (g.time + b.phase) % 2.6; if (t < STEP) g.fx.push({ type: 'drip', x: b.x, y: 4.4 }); else if (t >= .87 && t - STEP < .87) { addShot(g, { kind: 'cubo', mine: false, x: b.x, y: 4.6, vx: 0, vy: -3, g: 16, size: .42 }); g.fx.push({ type: 'throw', kind: 'cubo', x: b.x, y: 4.6 }) } }
     for (const v of L.vents) if (near(v.x, g.cam, w + 1)) { const t = (g.time + v.phase) % VENT.every; if (t < STEP) g.fx.push({ type: 'steam', x: v.x, y: 0 }); if (blowing(g, v) && near(h.x, v.x, .4 + .32) && h.y < 2.3) hurt(g) }
-    moveSweeps(g)
+    for (const v of L.gates ?? []) if (near(v.x, g.cam, w + 1)) { if ((g.time + v.phase) % GATE.every < STEP) g.fx.push({ type: 'gate', x: v.x, y: 2.6 }); if (barrier(g, v) > .6 && near(h.x, v.x, .4) && h.y < GATE.y1 && h.y + heroBox(h).height > GATE.y0) hurt(g) }
+    if (dark(g) > 0 && g.time % DARK.every - DARK.from < STEP) g.fx.push({ type: 'dark', x: h.x, y: h.y + 2.4 })
+    moveSweeps(g); moveSecrets(g)
     { const w = windAt(g); if (w && !g.boss && w.t < STEP) g.fx.push({ type: 'wind', x: h.x, y: h.y + 2.4 }) }
     // Waits for the edge of the screen so nobody pops into view.
-    L.spawns.forEach((s, i) => { if (!g.spawned[i] && s.x < g.cam + w + 1.2 && h.x > s.at - w) { g.spawned[i] = true; spawnFoe(g, s.kind, s.x, s.y) } })
+    L.spawns.forEach((s, i) => { if (!g.spawned[i] && s.x < g.cam + w + 1.2 && h.x > (s.door ? s.x - 3.6 : s.at - w)) { g.spawned[i] = true; const f = spawnFoe(g, s.kind, s.x, s.y); if (s.door) { f.state = 'recover'; f.act = .8; g.fx.push({ type: 'open', x: s.x, y: 1.2 }) } } })
     L.ambushes.forEach((a, i) => { if (!g.ambushed[i] && !g.ambush && h.x > a.x && h.x < a.to) { g.ambushed[i] = true; g.lull = 0; g.ambush = { index: i, wave: -1 }; g.fx.push({ type: 'warning', x: h.x, y: 3 }) } })
     if (g.ambush && !g.foes.some(f => f.ambush && f.state !== 'dance')) {
       const a = L.ambushes[g.ambush.index]; g.ambush.wave++
@@ -581,3 +607,15 @@ export function step(g: Game, input: Input) {
 
 export type Medal = 'ORO' | 'PLATA' | 'BRONCE'
 export const medal = (g: Game): Medal => g.continues === 0 && g.rescued === g.captives.length ? 'ORO' : g.continues <= 1 && g.rescued >= 3 ? 'PLATA' : 'BRONCE'
+
+/** Seals: something else to play each mission for. They are kept once won, medal or not. */
+export const SEALS: Record<SealId, { name: string; how: string; won: (g: Game) => boolean }> = {
+  discos: { name: 'DISCOS DE ORO', how: 'Encuentra los tres', won: g => g.secrets.every(s => s.found) },
+  conga: { name: 'CONGA ×8', how: 'Llega a ×8 sin que te den', won: g => g.tally.top >= 8 },
+  furgo: { name: 'FURGO ENTERA', how: 'Que no te la revienten', won: g => !g.tally.vanLost },
+  bate: { name: 'BATEADOR', how: 'Cinco HOME RUN', won: g => g.tally.homers >= 5 },
+  drop: { name: 'TRES DROPS', how: 'Llena el bafle y suéltalo tres veces', won: g => g.tally.drops >= 3 },
+  limpio: { name: 'NI ME ROZA', how: 'Al Moscardón, sin que te dé', won: g => g.tally.bossHits === 0 && g.continues === 0 },
+}
+export const sealsOf = (level: Level): readonly SealId[] => ['discos', 'conga', level.seal]
+export const sealsWon = (g: Game) => sealsOf(g.level).filter(s => SEALS[s].won(g))

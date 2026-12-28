@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three'
 import { scan } from './bosses'
-import { BOSS_BOX, GUST, SWEEP, VENT, blowing, drill, gust, jet, live, stuck, windAt, windup, type EnemyKind, type Foe, type Fx, type Game, type HeroId, type WeaponId } from './engine'
+import { BOSS_BOX, GUST, SWEEP, VENT, barrier, blowing, dark, drill, wading, gust, jet, live, stuck, windAt, windup, type EnemyKind, type Foe, type Fx, type Game, type HeroId, type WeaponId } from './engine'
 import { Person, castReady, crowdInk, releaseCasts, type Who, type PoseIn } from './crowd3d'
 import { buildGarage } from './garage3d'
 import type { LevelId, SweepKind } from './level'
@@ -79,6 +79,13 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const wings = keep(T.wingGeometry()), pigeonG = keep(T.pigeonGeometry()), birds = new Map<number, THREE.Group>()
   const objects = new Map<number, THREE.Group>(), rotorG = keep(T.rotorGeometry()), objectG: Record<ThingKind, THREE.BufferGeometry> = { dron: keep(T.droneGeometry()), megafono: keep(T.megaphoneGeometry()), robot: keep(T.robotGeometry()) }
   const crateG = { caja: keep(T.boxGeometry()), contenedor: keep(T.binGeometry()), torno: keep(T.gateGeometry()) }, crates = new Map<number, THREE.Group>(), giftG = Object.fromEntries(Object.entries(T.GIFTS).map(([k, f]) => [k, keep(f())])), gifts = new Map<number, THREE.Group>()
+  // Gold records, loud and turning, and the loudspeakers on the wall that hide some of them.
+  const goldG = keep(T.goldGeometry()), nookG = keep(T.nookGeometry()), golds = o.game.secrets.map(s => { const disc = solid(goldG), nook = s.shut ? solid(nookG) : null; scene.add(disc); if (nook) { nook.position.set(s.x, s.y, -1.5); scene.add(nook) } return { disc, nook } })
+  // What each floor of the car park has of its own: the height bar and the water. In the tunnel, the train the other way.
+  const barG = o.game.level.gates ? keep(T.barGeometry()) : null, bars = (o.game.level.gates ?? []).map(v => { const b = solid(barG!), t = sign('ALTURA MÁX. 1 M', 1.5, .42, '#f4ead0', '#17131f', { tilt: 0 }); t.position.set(0, .56, .3); keep(t.geometry); keep(t.material as THREE.MeshBasicMaterial); keep((t.material as THREE.MeshBasicMaterial).map!); b.add(t); b.position.set(v.x, 3.4, 0); scene.add(b); return b })
+  const pool = keep(new THREE.MeshBasicMaterial({ color: '#7fd0b0', transparent: true, opacity: .34, depthWrite: false }))
+  if (o.game.level.flood) { const [a, b] = o.game.level.flood, cuts = [a, ...o.game.level.holes.filter(h => h[0] > a && h[1] < b).flat(), b]; for (let i = 0; i < cuts.length; i += 2) { const w = cuts[i + 1] - cuts[i], m = new THREE.Mesh(keep(new THREE.BoxGeometry(w, .16, 4.6)), pool); m.position.set(cuts[i] + w / 2, .08, -1.05); scene.add(m) } }
+  const other = o.game.level.winds?.some(w => w.train) ? solid(T.passingGeometry()) : null; if (other) { other.visible = false; scene.add(other) }
   const chairG = keep(T.chairGeometry()), ropeG = keep(T.ropeGeometry()), cardG = keep(T.postcardGeometry())
   const seats = o.game.captives.map(c => { const s = solid(chairG), rope = solid(ropeG), card = c.away ? solid(cardG) : null; if (card) s.add(card); else s.add(rope); s.position.set(c.x, c.y, -.55); scene.add(s); return { s, rope } })
 
@@ -152,7 +159,9 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
         case 'drop': blast = 1; flare(fx.x, fx.y, 5.5); shake = .5; for (let i = 0; i < 4; i++) ring(fx.x, fx.y, .4, 6.4 - i * .8, .5, i % 2 ? '#fff3d8' : '#ffa53c', i * .07, .9 - i * .1); pop(fx.x, fx.y, 14, FLOAT_COLORS, 9, true); break
         case 'homer': flare(fx.x, fx.y, 1.7); shake = Math.max(shake, .26); ring(fx.x, fx.y, .1, 1.7, .26, '#ffffff', 0, .9); pop(fx.x, fx.y, 9, ['#ffffff', '#ffd23f'], 8); break
         case 'spring': ring(fx.x, fx.y + .1, .3, 1.3, .25, '#7ae0ff'); pop(fx.x, fx.y + .2, 3, FLOAT_COLORS, 3, true); break
-        case 'windup': case 'drip': case 'steam': case 'sweep': case 'swing': case 'wind': break
+        case 'secret': ring(fx.x, fx.y, .2, 2.2, .4, '#ffd23f'); ring(fx.x, fx.y, .1, 1.4, .34, '#fff3b0', .08); pop(fx.x, fx.y, 16, ['#ffd23f', '#fff3b0', '#ffffff'], 5, true); break
+        case 'open': shake = Math.max(shake, .14); pop(fx.x, fx.y, 9, ['#6b4a30', '#ffd08a', '#17151d'], 5); for (const d of [-1, 1]) smoke.push({ x: fx.x, y: fx.y, z: -.8, vx: d * 2, vy: .6, r: .4, age: 0, life: .4, color: '#8a8590' }); break
+        case 'gate': case 'dark': case 'windup': case 'drip': case 'steam': case 'sweep': case 'swing': case 'wind': break
         case 'mark': marks.push({ x: fx.x, age: 0 }); break
         case 'quake': shake = Math.max(shake, .22); ring(fx.x, fx.y + .1, .3, 1.5, .25, '#ff7a2a'); pop(fx.x, fx.y + .2, 6, ['#c4b09a', '#8a7a6a'], 4); break
         case 'shock': shake = Math.max(shake, .2); break
@@ -215,6 +224,15 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       for (const [key, p] of people) if (!used.has(key)) { p.dispose(); people.delete(key) }
 
       crossing(g, dt); drawWind(g, dt)
+      g.secrets.forEach((s, i) => {
+        const { disc, nook } = golds[i], near = Math.abs(s.x - g.cam) < api.view / 2 + 1; disc.visible = near && !s.shut && !s.found; if (nook) nook.visible = near && s.shut
+        if (disc.visible) { disc.position.set(s.x, s.y + Math.sin(time * 3) * .08, .1); disc.rotation.y = time * 2.6; const p = o.reduced ? .5 : (time * .8 + i * .3) % 1; place(hush, s.x, s.y, -.1, 0, 0, 0, .45 + p * .5, .45 + p * .5, .3, '#ffd23f') }
+        else if (nook?.visible) nook.scale.setScalar(1 + beat * .07)
+      })
+      ;(g.level.gates ?? []).forEach((v, i) => { const b = bars[i], k = barrier(g, v), t = (g.time + v.phase) % 3.6; b.visible = Math.abs(v.x - g.cam) < api.view / 2 + 1.5; b.position.y = 3.3 - 2.25 * k; b.rotation.z = t < .9 && !o.reduced ? Math.sin(time * 40) * .02 : 0; paint(b, t < .9 && Math.floor(t * 5) % 2 === 0) })
+      if (wading(g) && Math.abs(h.vx) > 1 && dt > 0 && Math.random() < .5) dust.push({ x: h.x, y: .15, z: .3, vx: -h.vx * .3 + rnd(1), vy: 2.4 + Math.random(), vz: rnd(1), s: .1, age: 0, life: .35, color: '#c8f4e0' })
+      if (other) { const w = windAt(g), t = w ? w.t - GUST.warn : -1; other.visible = !g.boss && t > -.35 && t < GUST.blow + .4; other.position.set(g.cam + api.view / 2 + 26 - (t + .35) * 36, 0, -2.5) }
+      const night = dark(g); hemi.intensity = 1.7 * (1 - night * .74); sun.intensity = 2.6 * (1 - night * .82); (scene.fog as THREE.Fog).color.multiplyScalar(1 - night * .7)
       const v = g.van; van.visible = !v.gone && Math.abs(v.x - g.cam) < api.view / 2 + 3
       if (van.visible) { const drive = h.inVan ? 1 : 0, bump = Math.sin(time * 26) * .018 * drive + Math.abs(Math.sin(time * 6.6)) * .05; van.position.set(v.x, v.y + bump, -.1); van.rotation.z = -v.vx * .006 + (v.ground ? 0 : v.vy * .012); van.scale.set(1, 1 + Math.abs(Math.sin(time * 6.6)) * .018, 1); cannon.rotation.set(0, h.face < 0 && drive ? Math.PI : 0, drive ? v.aim : .25); cannon.scale.setScalar(1 + v.recoil * .13); paint(van, v.hurt > 0); shade(v.x, 0, 0, 3.8) }
       drawBoss(g)

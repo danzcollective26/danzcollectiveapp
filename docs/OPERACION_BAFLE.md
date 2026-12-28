@@ -119,13 +119,24 @@ Pedido del propietario: buscar herramientas útiles, decidir qué expertos tendr
 
 **Textos (de Claude, sin aprobar):** final de la azotea, hilo entre misiones, cada vecino con sus frases, rótulos distintos en cada emboscada.
 
-**Propuesto y sin hacer:** NOCHE ENTERA (las cuatro misiones seguidas), sellos por misión, secretos, zurdos y modo con calma, mando de consola, un rasgo único por planta del garaje, sucesos en el túnel del metro, voces y temas del colectivo.
+## Todo lo propuesto (28/12, OB16)
+
+El propietario pidió «Hagamos todo eso». En rama, sin publicar:
+
+- **NOCHE ENTERA:** quinto modo. Las cuatro misiones seguidas; se conservan armas, bolas y puntos, y hay tres rondas para toda la noche (`carryOver`, `carryOn(g, true)`). Medalla según las rondas gastadas.
+- **Discos de oro y sellos:** tres discos por misión, uno dentro de un bafle de la pared que se abre a tiros, y tres sellos por misión (`SEALS`) que se guardan entre partidas.
+- **Garaje:** barra de altura en la −1, apagón en la −2, vecinos que salen de los trasteros y agua que frena en la −3.
+- **Metro:** trenes que pasan en sentido contrario y empujan (hay que agacharse) y una estación en la que el tren no para.
+- **Animaciones:** carrera, andares, lanzamientos, golpes y victoria salen de «KayKit Character Animations 1.1» de Kay Lousberg (CC0), convertidas con `scripts/bafle-moves.mjs` a 20 KB en `moves.ts`. Los bailes y saltos siguen hechos a mano: KayKit no trae bailes.
+- **Ajustes:** zurdos, con calma (cinco vidas y un 20 % más lento, con el mismo récord), vibración y mando de consola (`pad.ts`).
+
+**Falta lo que depende del propietario:** temas y voces del colectivo (hay que recibir los archivos), BrowserStack y PostHog (hay que conectar las cuentas; no hay nada preparado en el código).
 
 ## Comprobado y sin comprobar
 
 - `tests/bafle.test.ts`: un jugador automático acaba las cuatro misiones enteras en dos semillas y dos anchos de pantalla; además, bafle, DROP, conga, plataformas, bolardos, jefe calado, armas, bate, viento, colchones, jefes nuevos y que nadie quede al otro lado de un hueco.
 - `tests/e2e/bafle.spec.ts`: menú, mandos, pausa, cambio de aspecto y salida en el navegador.
-- Sin comprobar: fluidez, tacto de los mandos y sonido en un móvil real; la dificultad con personas.
+- Sin comprobar: un mando de consola de verdad (solo su lectura con datos simulados), fluidez, tacto de los mandos y sonido en un móvil real; la dificultad con personas.
 
 ## Pendiente de decidir por el propietario
 

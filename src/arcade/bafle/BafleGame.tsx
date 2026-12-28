@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'rea
 import ArcadeLobby from '../ArcadeLobby'
 import { useBackStep } from '../backStep'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
-import { pulse } from '../../feel/haptics'
+import { pulse as vibrate, type Pulse } from '../../feel/haptics'
 import { createAudio, type BafleAudio } from './audio'
-import { conga, incoming, HEROES, NO_INPUT, STEP, TUNING, WEAPONS, carryOn, createGame, medal, step, takeFx, type Fx, type Game, type HeroId, type Input, type Medal } from './engine'
-import { LEVELS, type Gift, type LevelId } from './level'
+import { SEALS, carryOver, conga, incoming, HEROES, NO_INPUT, STEP, TUNING, WEAPONS, carryOn, createGame, medal, sealsOf, sealsWon, step, takeFx, type Fx, type Game, type HeroId, type Input, type Medal } from './engine'
+import { LEVELS, type Gift, type LevelId, type SealId } from './level'
+import { REST, currentPad } from './pad'
 import { forgetCasts } from './crowd3d'
 import { createSmooth } from './smooth'
 import { createStage, type LookId, type Stage } from './stage3d'
@@ -21,9 +22,13 @@ type Best = { score: number; medal: string }
 const RANK = ['', 'BRONCE', 'PLATA', 'ORO']
 /** The best score and the best medal are kept apart: neither may erase the other. */
 const better = (old: Best | undefined, score: number, won: Medal): Best => ({ score: Math.max(old?.score ?? 0, score), medal: RANK[Math.max(RANK.indexOf(old?.medal ?? ''), RANK.indexOf(won))] })
-type Save = { records: Partial<Record<LevelId, Best>>; mission: LevelId; hero: HeroId; look: LookId; music: boolean; /** What has been done at least once: the hints on the controls stop. `bat` counts home runs. */ learned: Learned }
+/** `noche`: the four missions in a row, with three rounds for all of them. */
+type Mission = LevelId | 'noche'
+const NIGHT = { rounds: 3 }, CALM = { most: 5, speed: .8 }
+type Night = { index: number; used: number; danced: number; rescued: number; mates: number }
+type Save = { records: Partial<Record<Mission, Best>>; seals: Partial<Record<LevelId, SealId[]>>; mission: Mission; /** Left-handed, slower with five lives, and vibration. */ lefty: boolean; calm: boolean; buzz: boolean; hero: HeroId; look: LookId; music: boolean; /** What has been done at least once: the hints on the controls stop. `bat` counts home runs. */ learned: Learned }
 type Learned = { run?: true; fire?: true; jump?: true; bat?: number }
-const FRESH: Save = { records: {}, mission: 'calle', hero: 'cosa', look: '3d', music: true, learned: {} }
+const FRESH: Save = { records: {}, seals: {}, lefty: false, calm: false, buzz: true, mission: 'calle', hero: 'cosa', look: '3d', music: true, learned: {} }
 /** Records of the first two missions were kept with other names. */
 type Old = Partial<{ best: number; medal: string; best2: number; medal2: string }>
 const load = (): Save => {
@@ -31,17 +36,18 @@ const load = (): Save => {
     const { best, medal: first, best2, medal2, ...kept } = { ...FRESH, ...JSON.parse(localStorage.getItem(SAVE) ?? '{}') as Partial<Save> & Old }
     if (best && !kept.records.calle) kept.records = { ...kept.records, calle: { score: best, medal: first ?? '' } }
     if (best2 && !kept.records.metro) kept.records = { ...kept.records, metro: { score: best2, medal: medal2 ?? '' } }
-    return { ...kept, hero: HEROES.some(h => h.id === kept.hero) ? kept.hero : FRESH.hero, mission: LEVELS.some(l => l.id === kept.mission) ? kept.mission : FRESH.mission }
+    return { ...kept, hero: HEROES.some(h => h.id === kept.hero) ? kept.hero : FRESH.hero, mission: kept.mission === 'noche' || LEVELS.some(l => l.id === kept.mission) ? kept.mission : FRESH.mission }
   } catch { return FRESH }
 }
+const nightMedal = (n: Night): Medal => n.used === 0 ? 'ORO' : n.used === 1 ? 'PLATA' : 'BRONCE'
 const LOOKS: readonly { id: LookId; name: string; note: string }[] = [
   { id: '3d', name: '3D', note: 'La calle a todo color' }, { id: 'pixel', name: 'PÍXEL', note: 'Como una recreativa' },
 ]
 const lookOf = (id: LookId) => LOOKS.find(l => l.id === id) ?? LOOKS[0]
 const GIFT: Record<Gift, string> = { plato: 'PLATOS', casete: 'CASETES', graves: 'GRAVES', laser: 'LÁSER', vinilo: 'BUMERÁN', confeti: 'CONFETI', humo: 'HUMO', cohete: 'COHETES', corazon: '+1 VIDA', bolas: '+6 BOLAS' }
 const num = (n: number) => n.toLocaleString('es-ES')
-type Hud = { score: number; hearts: number; weapon: string; ammo: number; balls: number; van: number; boss: number; phase: Game['phase']; load: number; conga: number; inVan: boolean; nearVan: boolean; rescued: number; spare: string; /** Time to show the panel of the end. */ over: boolean }
-const hudOf = (g: Game): Hud => ({ score: g.score, hearts: g.hero.hearts, weapon: g.hero.inVan ? 'BAJO' : WEAPONS[g.hero.weapon].name, ammo: g.hero.inVan ? Infinity : g.hero.ammo, balls: g.hero.balls, van: g.van.hp, boss: g.boss ? Math.ceil(g.boss.hp / g.boss.max * 50) / 50 : -1, phase: g.phase, load: g.hero.inVan ? 0 : g.hero.load, conga: conga(g), inVan: g.hero.inVan, nearVan: !g.van.gone && !g.hero.inVan && Math.abs(g.van.x - g.hero.x) < 4, rescued: g.rescued, spare: g.hero.spare && !g.hero.inVan ? WEAPONS[g.hero.spare.weapon].name : '', over: g.phase === 'dead' ? g.since > .9 : g.phase === 'win' && g.since > 1.6 })
+type Hud = { score: number; hearts: number; weapon: string; ammo: number; balls: number; van: number; boss: number; phase: Game['phase']; load: number; conga: number; inVan: boolean; nearVan: boolean; rescued: number; discs: number; spare: string; /** Time to show the panel of the end. */ over: boolean }
+const hudOf = (g: Game): Hud => ({ score: g.score, hearts: g.hero.hearts, weapon: g.hero.inVan ? 'BAJO' : WEAPONS[g.hero.weapon].name, ammo: g.hero.inVan ? Infinity : g.hero.ammo, balls: g.hero.balls, van: g.van.hp, boss: g.boss ? Math.ceil(g.boss.hp / g.boss.max * 50) / 50 : -1, phase: g.phase, load: g.hero.inVan ? 0 : g.hero.load, conga: conga(g), inVan: g.hero.inVan, nearVan: !g.van.gone && !g.hero.inVan && Math.abs(g.van.x - g.hero.x) < 4, rescued: g.rescued, discs: g.secrets.filter(s => s.found).length, spare: g.hero.spare && !g.hero.inVan ? WEAPONS[g.hero.spare.weapon].name : '', over: g.phase === 'dead' ? g.since > .9 : g.phase === 'win' && g.since > 1.6 })
 const MATES = { roncero: ['RONCERO, LIBRE', 'Ya lo era'], leonidas: ['LEÓN, LIBRE', 'Lo difícil le aburría'], bauldozer: ['BAU, LIBRE', 'Whisky a palo seco, y sigue'], alpixel: ['ALPI, LIBRE', 'Revisa tu cartera. Es broma'], jokannon: ['JOKA, LIBRE', '+1.000'] } as const
 /** Luismi is never there, each time a bit closer. */
 const POSTCARD: Record<LevelId, [string, string]> = { calle: ['LUISMI NO ESTÁ', 'Está en Tokio'], metro: ['SIGUE SIN ESTAR', 'Ahora, en Lima'], garaje: ['TAMPOCO HOY', 'Tánger, dice'], azotea: ['CASI', 'Te pasa por encima'] }
@@ -54,11 +60,13 @@ const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'jump' | 'fire' | 
 export default function BafleGame({ onBack, cabinet = false }: { onBack: () => void; cabinet?: boolean }) {
   const [save, setSave] = useState(() => cabinet ? { ...load(), look: 'pixel' as LookId } : load()), [playing, setPlaying] = useState(false), [run, setRun] = useState(0), [paused, setPaused] = useState(false), [failed, setFailed] = useState(false)
   const [hud, setHud] = useState<Hud | null>(null), [pops, setPops] = useState<Pop[]>([]), [banner, setBanner] = useState<{ id: number; title: string; line?: string; tone?: string } | null>(null), [record, setRecord] = useState(false), [loading, setLoading] = useState(0), loaded = useRef(0)
+  const night = useRef<Night | null>(null), pads = useRef(REST), [fresh, setFresh] = useState<SealId[]>([])
   const root = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), words = useRef<HTMLDivElement>(null), stick = useRef<HTMLDivElement>(null), game = useRef<Game | null>(null), stage = useRef<Stage | null>(null), audio = useRef<BafleAudio | null>(null)
   const held = useRef({ left: false, right: false, up: false, down: false, jump: false, fire: false, ball: false }), pad = useRef({ x: 0, up: false, down: false }), tap = useRef({ jump: false, ball: false, fire: false }), jumpKey = useRef<HTMLButtonElement>(null)
   const live = useRef({ paused, save }); live.current = { paused, save }
   const ids = useRef(1), stop = useRef(0), stopped = useRef(0), taught = useRef({ back: false, drop: false }), slowed = useRef(0), lessons = useRef(0), [tip, setTip] = useState(''), timers = useRef(new Set<number>()), knob = useRef<HTMLElement>(null), from = useRef({ x: 0, y: 0, jump: 0 })
   const keep = (change: Partial<Save>) => setSave(s => { const next = { ...s, ...change }; try { localStorage.setItem(SAVE, JSON.stringify(cabinet ? { ...next, look: load().look } : next)) } catch { /* Optional. */ } return next })
+  const pulse = (kind: Pulse) => { if (live.current.save.buzz) vibrate(kind) }
   const later = (f: () => void, ms: number) => { const t = window.setTimeout(() => { timers.current.delete(t); f() }, ms); timers.current.add(t) }
   const learn = (what: Learned) => { const l = live.current.save.learned; if (Object.entries(what).some(([k, v]) => l[k as keyof Learned] !== v)) keep({ learned: { ...l, ...what } }) }
   /** The knob moves on its own, without painting the page again. */
@@ -79,7 +87,10 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     else if (fx.type === 'windup') pop(fx.x, fx.y + .35, '!', 'warn', 420)
     else if (fx.type === 'homer') { pop(fx.x, fx.y + .9, '¡HOME RUN!', 'boom', 620); pulse('confirm'); learn({ bat: Math.min(3, (live.current.save.learned.bat ?? 0) + 1) }) }
     else if (fx.type === 'jump') learn({ jump: true })
-    else if (fx.type === 'wind') pop(fx.x, fx.y, '¡VIENTO! AGÁCHATE', 'warn', 900)
+    else if (fx.type === 'wind') pop(fx.x, fx.y, g.level.winds?.some(w => w.train) ? '¡TREN! AGÁCHATE' : '¡VIENTO! AGÁCHATE', 'warn', 900)
+    else if (fx.type === 'secret') { pop(fx.x, fx.y + 1, `DISCO DE ORO ${fx.found}/${g.secrets.length}`, 'boom', 1100); pulse('confirm') }
+    else if (fx.type === 'dark') pop(fx.x, fx.y, '¡APAGÓN!', 'warn', 900)
+    else if (fx.type === 'gate') pop(fx.x, 3.1, '¡AGÁCHATE!', 'warn', 900)
     else if (fx.type === 'absorb') { pop(fx.x, fx.y + .9, fx.load >= TUNING.load ? '¡LLENO!' : 'TRAGADO', 'points', 700); pulse('tap'); taught.current.back = true; if (fx.load >= TUNING.load && !taught.current.drop) { taught.current.drop = true; teach('BAFLE LLENO: PULSA DROP') } }
     else if (fx.type === 'drop') { pop(fx.x, fx.y + 1.6, '¡DROP!', 'boom', 700); pulse('confirm'); taught.current.drop = true }
     else if (fx.type === 'throw' && fx.kind !== 'cubo' && !g.hero.inVan && !g.boss && !g.ambush && !taught.current.back && live.current.save.learned.bat && !tip) { taught.current.back = true; teach('DE ESPALDAS, EL BAFLE SE TRAGA LO QUE TE TIREN') }
@@ -95,8 +106,16 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     else if (fx.type === 'bossin') say(g.level.bossTitle, g.level.bossTip, 'bad', 2600)
     else if (fx.type === 'go') say('¡TIRA!', undefined, 'good', 1100)
     else if (fx.type === 'checkpoint') pop(fx.x, fx.y + .4, 'PUNTO GUARDADO', 'points', 1300)
-    else if (fx.type === 'win') { const { records } = live.current.save, old = records[g.level.id]; setRecord(g.score > (old?.score ?? 0)); keep({ records: { ...records, [g.level.id]: better(old, g.score, medal(g)) } }); const lines = QUIP[live.current.save.hero]; pop(g.hero.x, g.hero.y + 2.2, lines[g.danced % lines.length], 'say', 2400) }
+    else if (fx.type === 'dead' && night.current && night.current.used >= NIGHT.rounds) endNight(g)
+    else if (fx.type === 'win') {
+      const { records, seals } = live.current.save, had = seals[g.level.id] ?? [], won = sealsWon(g).filter(s => !had.includes(s)), kept = { seals: { ...seals, [g.level.id]: [...had, ...won] } }, n = night.current
+      setFresh(won)
+      if (!n) { const old = records[g.level.id]; setRecord(g.score > (old?.score ?? 0)); keep({ ...kept, records: { ...records, [g.level.id]: better(old, g.score, medal(g)) } }) }
+      else { n.danced += g.danced; n.rescued += g.rescued; n.mates += g.captives.length; keep(kept); if (n.index === LEVELS.length - 1) endNight(g) }
+      const lines = QUIP[live.current.save.hero]; pop(g.hero.x, g.hero.y + 2.2, lines[g.danced % lines.length], 'say', 2400) }
   }
+  /** The night has one score for all of it, and its medal depends on the rounds spent. */
+  const endNight = (g: Game) => { const n = night.current; if (!n) return; const { records } = live.current.save, old = records.noche, whole = g.phase === 'win'; setRecord(g.score > (old?.score ?? 0)); keep({ records: { ...records, noche: whole ? better(old, g.score, nightMedal(n)) : { score: Math.max(old?.score ?? 0, g.score), medal: old?.medal ?? '' } } }) }
   /** Every blow taken paints the edge of the picture for a moment. */
   const [ouch, setOuch] = useState(0)
   const reactRef = useRef(react); reactRef.current = react
@@ -117,11 +136,20 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     const smooth = createSmooth(), start = g.hero.x
     let frame = 0, last = performance.now(), acc = 0, shown = '', still = 0
     const advance = (): void => {
-      const k = held.current, p = pad.current, input: Input = { ...NO_INPUT, x: (k.right ? 1 : 0) - (k.left ? 1 : 0) || p.x, up: k.up || p.up, down: k.down || p.down, jump: k.jump, jumpPressed: tap.current.jump, fire: k.fire, firePressed: tap.current.fire, ball: tap.current.ball }
+      const k = held.current, p = pad.current, c = pads.current, input: Input = { ...NO_INPUT, x: (k.right ? 1 : 0) - (k.left ? 1 : 0) || p.x || c.x, up: k.up || p.up || c.up, down: k.down || p.down || c.down, jump: k.jump || c.jump, jumpPressed: tap.current.jump, fire: k.fire || c.fire, firePressed: tap.current.fire, ball: tap.current.ball }
       tap.current = { jump: false, ball: false, fire: false }; step(g, input); for (const fx of takeFx(g)) reactRef.current(fx, g)
+    }
+    /** A console controller: it plays, pauses with START and moves through the panels. */
+    const controller = (g: Game) => {
+      const was = pads.current, c = currentPad() ?? REST; pads.current = c; if (c === was) return
+      const panel = root.current?.querySelector('.bafle-over')
+      if (c.pause && !was.pause && g.phase === 'play') { pause(!live.current.paused); return }
+      if (panel) { const all = [...panel.querySelectorAll('button')], at = all.indexOf(document.activeElement as HTMLButtonElement), go = (c.down && !was.down || c.x > was.x && c.x > 0 ? 1 : 0) - (c.up && !was.up || c.x < was.x && c.x < 0 ? 1 : 0); if (go) all[(at + go + all.length) % all.length]?.focus(); if (c.ok && !was.ok) (all[at] ?? all[0])?.click(); return }
+      for (const k of ['jump', 'fire', 'ball'] as const) if (c[k] && !was[k]) tap.current[k] = true
     }
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick); const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now
+      controller(g)
       if (live.current.paused) { still += dt; if (still < .5) view.render(g, 0); return }
       still = 0; g.view = view.view
       // Everybody who may appear is built before the first step, one per frame, so nobody costs a jerk later.
@@ -130,7 +158,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
         // The first throws arrive in slow motion, until the bat has worked three times.
         const teachBat = (live.current.save.learned.bat ?? 0) < 3 && lessons.current < 5 && slowed.current < 1.3 && g.phase === 'play' && !g.boss && incoming(g, 3.4)
         if (teachBat) { if (!slowed.current) setTip('SUELTA Y PULSA FUEGO: BATAZO'); slowed.current += dt } else if (slowed.current && !incoming(g, 6)) { slowed.current = 0; lessons.current++; setTip(t => t.endsWith('BATAZO') ? '' : t) }
-        acc += teachBat ? dt * .25 : dt; while (acc >= STEP) { acc -= STEP; smooth.remember(g); advance() }
+        acc += (teachBat ? dt * .25 : dt) * (g.most > TUNING.hearts ? CALM.speed : 1); while (acc >= STEP) { acc -= STEP; smooth.remember(g); advance() }
         if (Math.abs(g.hero.x - start) > 2) learn({ run: true })
       }
       smooth.lend(g, acc / STEP)
@@ -158,15 +186,17 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', stop); window.removeEventListener('orientationchange', stop); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); document.body.style.overflow = before }
   }, [playing, pause])
 
-  const start = async (mission: LevelId = save.mission) => {
-    if (mission !== save.mission) keep({ mission }); const level = LEVELS.find(l => l.id === mission) ?? LEVELS[0]
+  const start = async (mission: Mission = save.mission, on?: Game) => {
+    if (mission !== save.mission) keep({ mission })
+    night.current = mission !== 'noche' ? null : on && night.current ? { ...night.current, index: night.current.index + 1 } : { index: 0, used: 0, danced: 0, rescued: 0, mates: 0 }
+    const level = night.current ? LEVELS[night.current.index] : LEVELS.find(l => l.id === mission) ?? LEVELS[0]
     requestArcadeFullscreen(); if (!audio.current) audio.current = createAudio(save.music)
     audio.current.start()
     // The street's signs are painted once: wait for their lettering, but never for long.
     await Promise.race([document.fonts?.load("40px 'Clash Anton'").catch(() => []), new Promise(r => window.setTimeout(r, 900))])
     if (!mounted.current) return
-    game.current = createGame(Date.now() % 1e9, level); release(); setHud(null); setPops([]); setTip(''); setOuch(0); slowed.current = 0; stop.current = 0; stopped.current = 0; setRecord(false); setPaused(false); setFailed(false)
-    setRun(r => r + 1); setPlaying(true); say(`MISIÓN ${LEVELS.indexOf(level) + 1}`, level.brief, '', 2200)
+    game.current = createGame(Date.now() % 1e9, level, { most: save.calm ? CALM.most : undefined, carry: on && carryOver(on) }); setFresh([]); pads.current = currentPad() ?? REST; release(); setHud(null); setPops([]); setTip(''); setOuch(0); slowed.current = 0; stop.current = 0; stopped.current = 0; setRecord(false); setPaused(false); setFailed(false)
+    setRun(r => r + 1); setPlaying(true); say(night.current ? `NOCHE ENTERA · ${night.current.index + 1}/4` : `MISIÓN ${LEVELS.indexOf(level) + 1}`, level.brief, '', 2200)
   }
   const leave = () => { setPlaying(false); pause(false); audio.current?.hush(true) }
   useBackStep(playing, () => { if (paused || game.current?.phase !== 'play') leave(); else pause(true) })
@@ -198,14 +228,18 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   useEffect(() => { const m = window.matchMedia?.('(orientation: landscape)'), turn = () => setWide(m.matches); m?.addEventListener('change', turn); return () => m?.removeEventListener('change', turn) }, [])
 
   const best = save.records[save.mission]?.score ?? 0
-  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art={wide ? '/arcade/bafle/portada-ancha-v8.webp' : '/arcade/bafle/portada-menu-v8.webp'} artTitle accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as LevelId })}
-    modes={LEVELS.map((l, i) => ({ id: l.id, name: `${i + 1} · ${l.title}`, note: l.brief, image: SHOTS[l.id], badge: save.records[l.id]?.medal || undefined }))}
+  if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art={wide ? '/arcade/bafle/portada-ancha-v8.webp' : '/arcade/bafle/portada-menu-v8.webp'} artTitle accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as Mission })}
+    modes={[...LEVELS.map((l, i) => ({ id: l.id as string, name: `${i + 1} · ${l.title}`, note: l.brief, image: SHOTS[l.id], badge: [save.records[l.id]?.medal, save.seals[l.id]?.length ? `${save.seals[l.id]!.length}/3 SELLOS` : ''].filter(Boolean).join(' · ') || undefined })), { id: 'noche', name: 'NOCHE ENTERA', note: 'Las cuatro del tirón, con tres rondas para toda la noche', image: SHOTS.azotea, badge: save.records.noche?.medal || undefined }]}
     summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${lookOf(save.look).name}${best ? ` · RÉCORD ${num(best)}` : ''}`}
     notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} action={{ label: 'JUGAR AHORA', hint: 'Práctica local, sin DANZPOINTS', onClick: () => void start() }}
     settings={<div className="bafle-settings">
       <h4>Quién sale</h4><div role="group" aria-label="Personaje">{HEROES.map(h => <button key={h.id} type="button" aria-pressed={save.hero === h.id} onClick={() => keep({ hero: h.id })}><b>{h.name}</b><small>{h.note}</small></button>)}</div>
       <h4>Aspecto</h4><div role="group" aria-label="Aspecto">{LOOKS.map(({ id, name, note }) => <button key={id} type="button" aria-pressed={save.look === id} onClick={() => keep({ look: id })}><b>{name}</b><small>{note}</small></button>)}</div>
       <label><input type="checkbox" checked={save.music} onChange={e => keep({ music: e.target.checked })}/> Música</label>
+      <label><input type="checkbox" checked={save.calm} onChange={e => keep({ calm: e.target.checked })}/> Con calma: más lento y con cinco vidas</label>
+      <label><input type="checkbox" checked={save.lefty} onChange={e => keep({ lefty: e.target.checked })}/> Zurdos: palanca a la derecha</label>
+      <label><input type="checkbox" checked={save.buzz} onChange={e => keep({ buzz: e.target.checked })}/> Vibración</label>
+      {save.mission !== 'noche' && <><h4>Sellos de la misión</h4><ul className="bafle-seals">{sealsOf(LEVELS.find(l => l.id === save.mission)!).map(s => <li key={s} className={save.seals[save.mission as LevelId]?.includes(s) ? 'is-won' : ''}><b>{SEALS[s].name}</b> {SEALS[s].how}</li>)}</ul></>}
     </div>}
     help={<>
       <h2>AQUÍ NO MUERE NADIE. BAILAN.</h2>
@@ -219,22 +253,25 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       <p><b>BOLA:</b> bola de espejos. Revienta cajas y carpetas de presidente.</p>
       <p><b>LA FURGO:</b> salta encima para subir. Abajo y SALTAR para bajarte.</p>
       <p><b>EL METRO:</b> lo que cruza avisa antes. Señal, agáchate. Tubo, salta. Vagoneta, súbete a algo.</p>
-      <p><b>EL GARAJE:</b> el robot va a ras de suelo, agáchate para darle. El aceite resbala.</p>
+      <p><b>EL GARAJE:</b> el robot va a ras de suelo, agáchate para darle. El aceite resbala, el agua frena y la barra de altura te da en la cabeza.</p>
       <p><b>LA AZOTEA:</b> los colchones te lanzan arriba. Con viento, agáchate y no te mueve.</p>
+      <p><b>DISCOS DE ORO:</b> hay tres por misión. Alguno está dentro de un bafle de la pared con el aro dorado: dispárale.</p>
+      <p><b>NOCHE ENTERA:</b> las cuatro misiones seguidas. Conservas armas y puntos, y tienes tres rondas para toda la noche.</p>
       <p><b>Colegas atados:</b> tócalos y te dan algo. Si los sacas a todos sin repetir ronda, ORO.</p>
       <details><summary>TECLADO</summary><small>Flechas o WASD · Espacio o K saltar · J o X fuego · L o C bola · P o Esc pausa.</small></details>
+      <details><summary>MANDO DE CONSOLA</summary><small>Palanca o cruceta · A saltar · X o gatillo derecho fuego · B bola · START pausa.</small></details>
     </>}/>
 
-  const g = game.current, h = hud, after = g ? LEVELS[LEVELS.indexOf(g.level) + 1] : undefined
+  const g = game.current, h = hud, after = g ? LEVELS[LEVELS.indexOf(g.level) + 1] : undefined, n = night.current, left = n ? NIGHT.rounds - n.used : 1
   const hint = !save.learned.run ? '' : !save.learned.fire ? 'fire' : !save.learned.jump ? 'jump' : ''
-  return <div ref={root} className={`bafle look-${save.look}`} role="application" aria-label="Operación Bafle" data-mission={g?.level.id} data-phase={h?.phase ?? 'play'} data-score={h?.score ?? 0}>
+  return <div ref={root} className={`bafle look-${save.look}${save.lefty ? ' is-lefty' : ''}`} role="application" aria-label="Operación Bafle" data-mission={g?.level.id} data-phase={h?.phase ?? 'play'} data-score={h?.score ?? 0}>
     <div className="bafle-stage" ref={host}>
       <div className="bafle-pops" ref={words} aria-hidden="true">{pops.map(p => <span key={p.id} className={`is-${p.kind}`} data-x={p.x} data-y={p.y} style={{ visibility: 'hidden' }}>{p.text}</span>)}</div>
       <header className="bafle-top">
         <button type="button" className="bafle-icon" aria-label="Pausa" onClick={() => pause(!paused)}>II</button>
-        <div className="bafle-life"><span role="img" aria-label={`${h?.hearts ?? 3} vidas`}>{Array.from({ length: TUNING.hearts }, (_, i) => <i key={i} className={i < (h?.hearts ?? 3) ? 'is-on' : ''}/>)}</span>{h?.inVan && <span className="is-van" role="img" aria-label={`Furgo ${h.van} de ${TUNING.van.hp}`}>{Array.from({ length: TUNING.van.hp }, (_, i) => <i key={i} className={i < h.van ? 'is-on' : ''}/>)}</span>}</div>
+        <div className="bafle-life"><span role="img" aria-label={`${h?.hearts ?? 3} vidas`}>{Array.from({ length: g?.most ?? TUNING.hearts }, (_, i) => <i key={i} className={i < (h?.hearts ?? 3) ? 'is-on' : ''}/>)}</span>{h?.inVan && <span className="is-van" role="img" aria-label={`Furgo ${h.van} de ${TUNING.van.hp}`}>{Array.from({ length: TUNING.van.hp }, (_, i) => <i key={i} className={i < h.van ? 'is-on' : ''}/>)}</span>}</div>
         <div className="bafle-arms"><b>{h?.weapon ?? 'PLATOS'}</b><em>{!h || !Number.isFinite(h.ammo) ? '∞' : h.ammo}</em>{h?.spare && <small>+ {h.spare}</small>}<span className={`bafle-load${(h?.load ?? 0) >= TUNING.load ? ' is-full' : ''}`} role="img" aria-label={`Bafle cargado ${h?.load ?? 0} de ${TUNING.load}`}>{Array.from({ length: TUNING.load }, (_, i) => <i key={i} className={i < (h?.load ?? 0) ? 'is-on' : ''}/>)}</span></div>
-        <div className="bafle-score"><b>{num(h?.score ?? 0)}</b><small>{h?.rescued ?? 0}/{g?.captives.length ?? 5} colegas</small>{h && h.conga > 1 && <em key={h.conga}>CONGA ×{h.conga}</em>}</div>
+        <div className="bafle-score"><b>{num(h?.score ?? 0)}</b><small>{h?.rescued ?? 0}/{g?.captives.length ?? 5} colegas</small>{h?.discs ? <small className="bafle-discs">{h.discs}/3 discos</small> : null}{h && h.conga > 1 && <em key={h.conga}>CONGA ×{h.conga}</em>}</div>
       </header>
       {(h?.boss ?? -1) >= 0 && <div className="bafle-boss" role="img" aria-label="Energía de la jefa"><b>{g?.level.bossName}</b><i className="is-thirds"><u style={{ width: `${(h?.boss ?? 0) * 100}%` }}/></i></div>}
       {ouch > 0 && <div key={`ouch${ouch}`} className="bafle-ouch" aria-hidden="true"/>}
@@ -256,13 +293,15 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       <button type="button" onClick={() => keep({ look: LOOKS[(LOOKS.indexOf(lookOf(save.look)) + 1) % LOOKS.length].id })}>ASPECTO: {lookOf(save.look).name}</button>
       <button type="button" onClick={() => keep({ music: !save.music })}>MÚSICA: {save.music ? 'SÍ' : 'NO'}</button>
       <button type="button" onClick={leave}>SALIR AL MENÚ</button></div></div>}
-    {!paused && h?.phase === 'dead' && h.over && g && <div className="bafle-over" role="dialog" aria-modal="true" aria-label="Te han mandado a dormir"><div><small>TE HAN MANDADO A DORMIR</small><h2>¿OTRA RONDA?</h2>
-      <button type="button" className="is-main" autoFocus onClick={() => { carryOn(g); setHud(hudOf(g)) }}>SEGUIR DESDE EL ÚLTIMO PUNTO</button><p>Te quedas con la mitad de los puntos.</p><button type="button" onClick={leave}>A DORMIR</button></div></div>}
-    {!paused && h?.phase === 'win' && h.over && g && <div className={`bafle-over is-win${after ? '' : ' is-last'}`} role="dialog" aria-modal="true" aria-label="Misión cumplida"><div><small>{after ? 'MISIÓN CUMPLIDA' : 'BAFLES RECUPERADOS'}</small><h2>{after ? medal(g) : <>SON LAS SIETE. <br/>OTRA VEZ.</>}</h2>{!after && <b className="bafle-medal">{medal(g)}</b>}<strong className="bafle-count">{num(h.score)}</strong>{record && <em>NUEVO RÉCORD</em>}
+    {!paused && h?.phase === 'dead' && h.over && g && <div className="bafle-over" role="dialog" aria-modal="true" aria-label="Te han mandado a dormir"><div><small>TE HAN MANDADO A DORMIR</small><h2>{left > 0 ? '¿OTRA RONDA?' : 'SE ACABÓ LA NOCHE'}</h2>
+      {left > 0 ? <><button type="button" className="is-main" autoFocus onClick={() => { if (n) n.used++; carryOn(g, Boolean(n)); setHud(hudOf(g)) }}>SEGUIR DESDE EL ÚLTIMO PUNTO</button><p>{n ? left === 1 ? 'Es la última ronda de la noche.' : `Quedan ${left} rondas para toda la noche.` : 'Te quedas con la mitad de los puntos.'}</p></>
+        : <><strong className="bafle-count">{num(h.score)}</strong><p>Has llegado a la misión {n!.index + 1} de 4.</p><button type="button" className="is-main" autoFocus onClick={() => void start()}>EMPEZAR OTRA NOCHE</button></>}<button type="button" onClick={leave}>A DORMIR</button></div></div>}
+    {!paused && h?.phase === 'win' && h.over && g && <div className={`bafle-over is-win${after ? '' : ' is-last'}`} role="dialog" aria-modal="true" aria-label="Misión cumplida"><div><small>{after ? n ? `NOCHE ENTERA · ${n.index + 1} DE 4` : 'MISIÓN CUMPLIDA' : 'BAFLES RECUPERADOS'}</small><h2>{after ? n ? 'SIGUE LA NOCHE' : medal(g) : <>SON LAS SIETE. <br/>OTRA VEZ.</>}</h2>{!after && <b className="bafle-medal">{n ? nightMedal(n) : medal(g)}</b>}<strong className="bafle-count">{num(h.score)}</strong>{record && <em>NUEVO RÉCORD</em>}
       <p>{g.level.outro}{!after && g.rescued === g.captives.length ? ' Están todos. Bueno, Luismi no.' : ''}</p>
-      <ul><li><b>{g.danced}</b> vecinos a bailar</li><li><b>{g.rescued}/{g.captives.length}</b> colegas libres</li><li><b>{g.continues}</b> rondas de más</li></ul>
-      {medal(g) !== 'ORO' && <p>Para el ORO: los cinco colegas y sin repetir ronda.</p>}
+      <ul><li><b>{n?.danced ?? g.danced}</b> vecinos a bailar</li><li><b>{n?.rescued ?? g.rescued}/{n?.mates ?? g.captives.length}</b> colegas libres</li><li><b>{n?.used ?? g.continues}</b> rondas de más</li></ul>
+      <p className="bafle-won" role="group" aria-label="Sellos">{sealsOf(g.level).map(s => <span key={s} className={fresh.includes(s) ? 'is-new' : save.seals[g.level.id]?.includes(s) ? 'is-won' : ''} title={SEALS[s].how}>{SEALS[s].name}</span>)}</p>
+      {!n && medal(g) !== 'ORO' && <p>Para el ORO: los cinco colegas y sin repetir ronda.</p>}
       {!after && <p>«Aterrizo ya. ¿Qué me he perdido?» Luismi</p>}
-      {after && <button type="button" className="is-main" autoFocus onClick={() => void start(after.id)}>MISIÓN {LEVELS.indexOf(after) + 1} · {after.title}</button>}<button type="button" className={after ? '' : 'is-main'} autoFocus={!after} onClick={() => void start()}>{after ? 'OTRA VEZ' : 'OTRA RONDA'}</button><button type="button" onClick={leave}>MENÚ</button></div></div>}
+      {after && <button type="button" className="is-main" autoFocus onClick={() => void (n ? start('noche', g) : start(after.id))}>{n ? 'SIGUE' : `MISIÓN ${LEVELS.indexOf(after) + 1}`} · {after.title}</button>}{!(n && after) && <button type="button" className={after ? '' : 'is-main'} autoFocus={!after} onClick={() => void start()}>{after ? 'OTRA VEZ' : 'OTRA RONDA'}</button>}<button type="button" onClick={leave}>MENÚ</button></div></div>}
   </div>
 }

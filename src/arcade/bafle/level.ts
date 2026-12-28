@@ -7,7 +7,11 @@ import type { EnemyKind, WeaponId } from './engine'
 export type Mate = 'roncero' | 'leonidas' | 'bauldozer' | 'alpixel' | 'luismisil' | 'jokannon'
 export type Gift = WeaponId | 'corazon' | 'bolas'
 export interface Platform { x: number; w: number; y: number; look: 'toldo' | 'andamio' | 'balcon' | 'kiosco' | 'pasarela' | 'furgon' | 'conducto' | 'estante' | 'mesa' | 'caseta' | 'deposito' | 'tendedero' | 'colchon'; /** Throws whoever lands on it back up. */ spring?: true }
-export interface Spawn { at: number; kind: EnemyKind; x: number; y?: number }
+export interface Spawn { at: number; kind: EnemyKind; x: number; y?: number; /** Bursts out of a door when you are next to it. */ door?: true }
+/** A gold record. `shut`: inside a loudspeaker on the wall, which has to be shot open. */
+export interface Secret { x: number; y: number; shut?: true }
+/** The seal each mission has of its own; the other two, the records and the conga, are for all. */
+export type SealId = 'discos' | 'conga' | 'furgo' | 'bate' | 'drop' | 'limpio'
 export interface Captive { x: number; y: number; who: Mate; gift: Gift; line: string; /** Nobody on the chair, only a postcard. */ away?: boolean }
 export type CrateKind = 'caja' | 'contenedor' | 'torno'
 export interface Crate { x: number; y: number; kind: CrateKind; gift?: Gift }
@@ -19,13 +23,14 @@ export interface SweepZone { from: number; to: number; kinds: readonly SweepKind
 export type BossKind = 'barredora' | 'tuneladora' | 'fotocopiadora' | 'helicoptero'
 export type LevelId = 'calle' | 'metro' | 'garaje' | 'azotea'
 /** Gusts that push whoever is on their feet; crouching holds the ground. */
-export interface WindZone { from: number; to: number; push: number; every: number }
+export interface WindZone { from: number; to: number; push: number; every: number; /** What brings the air: nothing, or a train the other way. */ train?: true }
 export interface Level {
   id: LevelId; title: string; /** How many may attack at once. */ attackers: number
   name: string; brief: string; length: number
   holes: readonly (readonly [number, number])[]; platforms: readonly Platform[]; spawns: readonly Spawn[]
   captives: readonly Captive[]; crates: readonly Crate[]; ambushes: readonly Ambush[]; checkpoints: readonly number[]
   /** Below 0, there is no van. */ van: number; /** Bollards: the van goes no further. */ vanEnd: number; /** Neighbours emptying buckets from a window, in turns. */ buckets: readonly { x: number; phase: number }[]; /** Steam from the floor, in turns. */ vents: readonly { x: number; phase: number }[]; sweeps: readonly SweepZone[]; /** Oil or water: the feet take a while to answer. */ slicks?: readonly (readonly [number, number])[]; winds?: readonly WindZone[]
+  secrets: readonly Secret[]; seal: SealId; /** Car park barriers at head height, in turns. */ gates?: readonly { x: number; phase: number }[]; /** Water up to the ankles: slower on foot. */ flood?: readonly [number, number]; /** Where the lights go out now and then. */ blackout?: readonly [number, number]
   /** Told after the medal: where the loudspeakers have gone. */ outro: string; /** Banners of the boss, and what it says when it falls. */ bossOut: string; bossTitle: string; bossName: string; bossTip: string; boss: { kind: BossKind; hp: number; /** What falls at two thirds and at one third of its energy. */ gifts: readonly [Gift, Gift]; x: number; from: number; to: number }
 }
 
@@ -64,6 +69,7 @@ export const STREET: Level = {
     { title: '¡RUEGOS Y PREGUNTAS!', line: 'Más bien ruegos', x: 108, from: 100, to: 116, waves: [[{ kind: 'escoba', side: -1 }, { kind: 'presidente', side: 1 }], [{ kind: 'vecino', side: 1 }, { kind: 'escoba', side: -1 }, { kind: 'vecino', side: 1 }]] },
   ],
   checkpoints: [2, 47, 74, 114],
+  secrets: [{ x: 44, y: 5.6 }, { x: 62.4, y: 7.7 }, { x: 94, y: 4.4, shut: true }], seal: 'furgo',
   van: 76, vanEnd: 101, buckets: [{ x: 30, phase: 0 }, { x: 33, phase: 1.3 }], vents: [], sweeps: [],
   outro: 'La barredora iba vacía. Los bafles van en metro.', bossTitle: 'LIMPIEZA MUNICIPAL', bossName: 'LA BARREDORA', bossTip: 'Agua: agáchate o salta. Si embiste, atrás del todo', bossOut: 'PUES LIMPIA TÚ',
   boss: { kind: 'barredora', hp: 145, gifts: ['graves', 'laser'], x: 122, from: 117, to: 136 },
@@ -103,6 +109,7 @@ export const METRO: Level = {
   ],
   checkpoints: [2, 34, 57.5, 82.5, 120, 133],
   van: -99, vanEnd: 0, buckets: [], vents: [{ x: 22.4, phase: 0 }, { x: 48.5, phase: .6 }, { x: 137, phase: 1 }],
+  secrets: [{ x: 44.6, y: 7.5 }, { x: 97, y: 2.9 }, { x: 71.6, y: 4.6, shut: true }], seal: 'bate', winds: [{ from: 83, to: 93, push: -2, every: 5.4, train: true }],
   sweeps: [{ from: 58, to: 78, kinds: ['vagoneta'], every: 5 }, { from: 83, to: 128, kinds: ['senal', 'tubo'], every: 4.2 }],
   outro: 'Final de línea: el garaje de la comunidad.', bossOut: 'FIN DE TRAYECTO', bossTitle: 'LA TUNELADORA', bossName: 'LA TUNELADORA', bossTip: 'Si el suelo avisa, súbete o salta',
   boss: { kind: 'tuneladora', hp: 255, gifts: ['cohete', 'vinilo'], x: 146, from: 141, to: 160 },
@@ -122,7 +129,7 @@ export const GARAGE: Level = {
   spawns: [
     { at: 8, kind: 'portero', x: 14 }, { at: 12, kind: 'robot', x: 20 }, { at: 14, kind: 'vecino', x: 17.5, y: 2.1 }, { at: 20, kind: 'robot', x: 28 }, { at: 24, kind: 'portero', x: 31, y: 4.3 }, { at: 27, kind: 'escoba', x: 35 },
     { at: 38, kind: 'abogada', x: 42.5, y: 2.1 }, { at: 41, kind: 'robot', x: 45 }, { at: 47, kind: 'portero', x: 53 },
-    { at: 60, kind: 'abogada', x: 66, y: 2.1 }, { at: 64, kind: 'portero', x: 71 }, { at: 73, kind: 'robot', x: 79 }, { at: 75, kind: 'abogada', x: 83, y: 4.5 }, { at: 78, kind: 'presidente', x: 86 }, { at: 86, kind: 'portero', x: 95, y: 2.3 }, { at: 90, kind: 'robot', x: 97 },
+    { at: 60, kind: 'abogada', x: 66, y: 2.1 }, { at: 64, kind: 'portero', x: 71 }, { at: 73, kind: 'robot', x: 79 }, { at: 75, kind: 'abogada', x: 83, y: 4.5 }, { at: 78, kind: 'presidente', x: 86 }, { at: 80, kind: 'vecino', x: 84.7, door: true }, { at: 90, kind: 'escoba', x: 94.6, door: true }, { at: 86, kind: 'portero', x: 95, y: 2.3 }, { at: 90, kind: 'robot', x: 97 },
     { at: 112, kind: 'abogada', x: 119 }, { at: 116, kind: 'robot', x: 121 }, { at: 119, kind: 'portero', x: 124, y: 2.3 }, { at: 124, kind: 'presidente', x: 131 }, { at: 128, kind: 'abogada', x: 135 }, { at: 132, kind: 'robot', x: 139 }, { at: 134, kind: 'robot', x: 141 },
   ],
   captives: [
@@ -142,6 +149,7 @@ export const GARAGE: Level = {
   ],
   checkpoints: [2, 35, 66, 92, 126, 146],
   van: -99, vanEnd: 0, buckets: [], vents: [{ x: 98.8, phase: 0 }, { x: 118, phase: 1.2 }], sweeps: [{ from: 34, to: 51, kinds: ['coche', 'carrito'], every: 5 }, { from: 64, to: 72, kinds: ['coche', 'carrito'], every: 4.6 }, { from: 126, to: 142, kinds: ['carrito', 'coche'], every: 4.4 }],
+  secrets: [{ x: 31, y: 7.4 }, { x: 114.2, y: 2.9 }, { x: 70.6, y: 4.6, shut: true }], seal: 'drop', gates: [{ x: 13, phase: 0 }, { x: 31.6, phase: 1.7 }], blackout: [GARAGE_PARTS.one, GARAGE_PARTS.two], flood: [GARAGE_PARTS.store, GARAGE_PARTS.three],
   slicks: [[33, 37.5], [67, 72], [104, 109], [129, 134]],
   outro: 'Consta en acta: están en la azotea.', bossOut: 'SIN TÓNER', bossTitle: 'LA FOTOCOPIADORA', bossName: 'LA FOTOCOPIADORA', bossTip: 'Salta la luz. Si te subes, te busca arriba',
   boss: { kind: 'fotocopiadora', hp: 330, gifts: ['laser', 'graves'], x: 154, from: 149, to: 169 },
@@ -182,6 +190,7 @@ export const ROOF: Level = {
   ],
   checkpoints: [2, 41, 73.5, 95.5, 122, 146.5],
   van: -99, vanEnd: 0, buckets: [], vents: [{ x: 65, phase: 0 }, { x: 101.5, phase: 1.1 }], sweeps: [{ from: 41, to: 48, kinds: ['sabana'], every: 5 }, { from: 107, to: 134, kinds: ['sabana'], every: 4.6 }],
+  secrets: [{ x: 48.6, y: 8 }, { x: 120.2, y: 2.9 }, { x: 103.4, y: 4.4, shut: true }], seal: 'limpio',
   slicks: [[78, 85]], winds: [{ from: 57, to: 70, push: -2.1, every: 4.6 }, { from: 106, to: 135, push: -2.3, every: 4.8 }],
   outro: 'La comunidad ha votado: una más y a casa.', bossOut: 'ME BAJO YA', bossTitle: 'EL MOSCARDÓN', bossName: 'EL MOSCARDÓN', bossTip: 'Apunta arriba. Cuando baje, agáchate',
   boss: { kind: 'helicoptero', hp: 260, gifts: ['cohete', 'casete'], x: 156, from: 151.5, to: 171.5 },

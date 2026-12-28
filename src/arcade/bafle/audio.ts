@@ -102,6 +102,10 @@ export function createAudio(on: boolean) {
         // Willow on whatever they threw, and the crowd that comes after it.
         case 'swing': noise('bandpass', 900, t, .12, .28); break
         case 'homer': noise('highpass', 2200, t, .03, .8); tone('triangle', 900, 520, t, .07, .7); [0, 2, 4].forEach((m, i) => tone('square', key(m), key(m), t + .06 + i * .05, .1, .13)); break
+        case 'secret': [0, 2, 4, 7, 9].forEach((m, i) => tone('triangle', key(m), key(m), t + i * .06, .2, .3)); break
+        case 'open': noise('lowpass', 1400, t, .2, .6); tone('triangle', 240, 70, t, .16, .4); break
+        case 'dark': tone('sawtooth', 220, 40, t, .6, .3); noise('lowpass', 300, t, .3, .5); break
+        case 'gate': aside(t); for (const d of [0, .22, .44]) tone('square', 1320, 1320, t + d, .1, .14); break
         case 'spring': tone('sine', 180, 720, t, .24, .4); break
         case 'wind': noise('bandpass', 620, t, 1, .2); break
         case 'steam': noise('highpass', 3400, t, .7, .1); break

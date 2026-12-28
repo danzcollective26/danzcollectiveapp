@@ -84,3 +84,24 @@ test('OPERACIÓN BAFLE: la palanca nace bajo el pulgar y un tironcito desde FUEG
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 32)
   await expect.poll(async () => (await hero()).y, { intervals: [30] }).toBeGreaterThan(.2); expect((await hero()).shots).toBeGreaterThan(0); await page.mouse.up()
 })
+
+test('OPERACIÓN BAFLE: NOCHE ENTERA encadena misiones, reparte tres rondas y guarda los sellos', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => { if (!localStorage.getItem('danz-bafle-v3')) localStorage.setItem('danz-bafle-v3', JSON.stringify({ mission: 'noche', music: false, calm: true, lefty: true })) })
+  await page.goto('/?seccion=arcade&juego=operacion-bafle')
+  await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
+  const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible(); await expect(game.locator('.bafle-loading')).toHaveCount(0)
+  await expect(game).toHaveAttribute('data-mission', 'calle'); await expect(game).toHaveClass(/is-lefty/); await expect(game.getByLabel('5 vidas')).toBeVisible()
+  // Left-handed: FUEGO is on the left of the stick.
+  const fire = (await game.getByRole('button', { name: 'FUEGO' }).boundingBox())!, zone = (await game.getByRole('group', { name: /Palanca/ }).boundingBox())!; expect(fire.x).toBeLessThan(zone.x + zone.width / 2)
+  test.skip(!await page.evaluate(() => '__bafle' in window), 'sin acceso a las reglas')
+  type Debug = { g: { hero: { hearts: number; safe: number }; phase: string; since: number; score: number; fx: unknown[]; secrets: { found: boolean }[] } }
+  const end = (phase: 'dead' | 'win') => page.evaluate(phase => { const { g } = (window as unknown as { __bafle: Debug }).__bafle; if (phase === 'win') { g.secrets.forEach(s => { s.found = true }); g.score = 7000; g.fx.push({ type: 'win', x: 0, y: 0 }) } g.phase = phase; g.since = 0 }, phase)
+  await end('win'); const won = page.getByRole('dialog', { name: 'Misión cumplida' }); await expect(won).toBeVisible({ timeout: 15_000 }); await won.getByRole('button', { name: 'SIGUE · EL METRO' }).click()
+  await expect(game).toHaveAttribute('data-mission', 'metro'); await expect(game.locator('.bafle-loading')).toHaveCount(0); await expect.poll(async () => Number(await game.getAttribute('data-score'))).toBeGreaterThanOrEqual(7000)
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-bafle-v3')!).seals.calle)).toContain('discos')
+  const down = page.getByRole('dialog', { name: 'Te han mandado a dormir' })
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => { (window as unknown as { __bafle: Debug }).__bafle.g.hero.hearts = 0 }); await end('dead'); await expect(down).toBeVisible({ timeout: 15_000 }); await down.getByRole('button', { name: /SEGUIR/ }).click(); await expect(down).toHaveCount(0) }
+  await end('dead'); await expect(down.getByText('SE ACABÓ LA NOCHE')).toBeVisible({ timeout: 15_000 }); await expect(down.getByRole('button', { name: /SEGUIR/ })).toHaveCount(0)
+  expect(errors).toEqual([])
+})

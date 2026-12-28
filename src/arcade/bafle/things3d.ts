@@ -158,3 +158,12 @@ export const helicopterGeometry = () => thing(s => {
   for (const z of [62, -62]) { s.tube('#2a2c38', 6, 6, 230, -30, 8, z, 0, HALF).ball('#2a2c38', 8, -144, 14, z); for (const x of [-90, 30]) s.tube('#2a2c38', 5, 5, 52, x, 32, z) }
 })
 export const bladeGeometry = () => thing(s => { s.box('#2a2c38', 520, 5, 26, 0, 0, 0, 2).box('#f0b52c', 40, 6, 27, 240, 0, 0, 1).box('#f0b52c', 40, 6, 27, -240, 0, 0, 1).tube('#5a6070', 14, 14, 16, 0, 0) })
+
+/** A gold record, with its label, seen from both sides. */
+export const goldGeometry = () => thing(s => { s.add(new THREE.CylinderGeometry(40, 40, 7, 28), '#ffc62e', 0, 0, 0, Math.PI / 2).add(new THREE.TorusGeometry(29, 1.8, 5, 28), '#a8740e', 0, 0, 4).add(new THREE.TorusGeometry(29, 1.8, 5, 28), '#a8740e', 0, 0, -4).add(new THREE.CylinderGeometry(14, 14, 9, 18), '#d8202c', 0, 0, 0, Math.PI / 2).add(new THREE.CylinderGeometry(4, 4, 11, 10), '#17151d', 0, 0, 0, Math.PI / 2) })
+/** A loudspeaker nobody took from the wall. Its gold ring gives it away. */
+export const nookGeometry = () => thing(s => { s.box('#6b4a30', 104, 118, 46, 0, 0, 0, 5).box('#3a271a', 88, 102, 8, 0, 0, 22, 3).add(new THREE.TorusGeometry(31, 5, 8, 26), '#ffc62e', 0, -12, 28).add(new THREE.CylinderGeometry(28, 14, 10, 22), '#d8202c', 0, -12, 26, Math.PI / 2).ball('#17151d', 11, 0, -12, 32, 1, 1, .6).add(new THREE.CylinderGeometry(11, 11, 6, 16), '#17151d', 0, 34, 27, Math.PI / 2); for (const x of [-34, 34]) s.box('#2a2c38', 8, 16, 60, x, 66, -8, 1) })
+/** The height bar of the car park, on its two chains: it comes down to a metre from the floor. */
+export const barGeometry = () => thing(s => { for (const x of [-62, 62]) s.box('#8a8f9a', 5, 700, 5, x, 460, 0, 0); s.box('#f0b52c', 170, 112, 44, 0, 56, 0, 6); for (let i = 0; i < 6; i++) s.box('#17151d', 15, 20, 46, -70 + i * 28, 12, 0, 0, 0, 0, -.5); s.box('#d8202c', 172, 8, 46, 0, 2, 0, 2) })
+/** Three carriages of the train that goes the other way. */
+export const passingGeometry = () => thing(s => { for (let c = 0; c < 3; c++) { const x = c * 1040 - 1040; s.box('#2f7fc0', 1010, 300, 60, x, 190, 0, 22).box('#f4ead0', 1012, 26, 62, x, 116, 0, 3).box('#2a2c38', 980, 40, 56, x, 26, 0, 3); for (let i = 0; i < 7; i++) s.box('#ffe9b0', 104, 100, 8, x - 426 + i * 142, 226, 29, 8).box('#3a4a66', 34, 60, 8, x - 440 + i * 142, 206, 32, 8).ball('#3a4a66', 17, x - 440 + i * 142, 250, 30, 1, 1, .3) } })

@@ -62,3 +62,9 @@
 /* With less movement everything still has to be read: nothing may end invisible. */
 @media (prefers-reduced-motion:reduce){.bafle *{animation:none!important}.bafle-ouch{opacity:.5}}
 .bafle-boss .is-thirds::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 32.6%,#fff 32.6% 33.4%,transparent 33.4% 65.6%,#fff 65.6% 66.4%,transparent 66.4%)}
+.bafle-seals{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}.bafle-seals li{padding:8px 10px;border-radius:8px;background:#ffffff12;border-left:4px solid #ffffff3d}.bafle-seals .is-won{border-color:#ffc62e}
+.bafle-over .bafle-won{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font:13px 'Clash Anton',Impact,sans-serif;letter-spacing:.02em}.bafle-won span{padding:3px 8px;border:1px dashed #ffffff80;border-radius:3px;color:#ffffffb8}.bafle-won .is-won,.bafle-won .is-new{border:1px solid #ffc62e;color:#ffc62e}.bafle-won .is-new{background:#ffc62e;color:#101016;animation:bafle-in .3s ease-out both}
+.bafle-score .bafle-discs{color:#ffc62e}
+/* Left-handed: the stick goes to the right thumb. */
+.is-lefty .bafle-pad{flex-direction:row-reverse}.is-lefty .is-fire{right:auto;left:0}.is-lefty .is-jump{left:auto;right:0}.is-lefty .is-ball{left:auto;right:62px}
+@media (orientation:landscape){.is-lefty .bafle-zone{place-items:end}.is-lefty .bafle-buttons .is-jump{left:auto;right:72px}.is-lefty .bafle-buttons .is-ball{left:auto;right:0}}

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { GARAGE, LEVELS, METRO, ROOF, STREET, type Level } from '../src/arcade/bafle/level.ts'
 import { scan } from '../src/arcade/bafle/bosses.ts'
 import { createSmooth } from '../src/arcade/bafle/smooth.ts'
-import { NO_INPUT, STEP, TUNING, carryOn, conga, createGame, WEAPONS, addShot, gust, jet, landing, spawnFoe, step, takeFx, SWEEP, VENT, type BossMove, type EnemyKind, type Game, type Input } from '../src/arcade/bafle/engine.ts'
+import { readPad } from '../src/arcade/bafle/pad.ts'
+import { sample, blowAt } from '../src/arcade/bafle/moves.ts'
+import { DARK, GATE, SEALS, barrier, carryOver, dark, sealsOf, sealsWon, NO_INPUT, STEP, TUNING, carryOn, conga, createGame, WEAPONS, addShot, gust, jet, landing, spawnFoe, step, takeFx, SWEEP, VENT, type BossMove, type EnemyKind, type Game, type Input } from '../src/arcade/bafle/engine.ts'
 
 const run = (g: Game, seconds: number, input: Partial<Input> = {}) => { for (let i = 0; i < seconds / STEP; i++) step(g, { ...NO_INPUT, ...input }) }
 /** An empty street, to test one thing at a time. */
@@ -244,4 +246,50 @@ test('the picture is lent a place between two steps and the game gets its own ba
   const g = at(STREET, 5), smooth = createSmooth(), f = spawnFoe(g, 'escoba', 12); run(g, .5, { x: 1 }); smooth.remember(g); const a = g.hero.x, cam = g.cam; step(g, { ...NO_INPUT, x: 1 }); const b = g.hero.x, foe = f.x, copy = structuredClone(g)
   smooth.lend(g, .5); assert.ok(Math.abs(g.hero.x - (a + b) / 2) < 1e-9); assert.ok(g.cam >= Math.min(cam, copy.cam) && g.cam <= Math.max(cam, copy.cam)); smooth.giveBack(g); assert.equal(f.x, foe); assert.deepEqual(g, copy)
   smooth.remember(g); g.hero.x += 9; smooth.lend(g, .5); assert.equal(g.hero.x, b + 9)
+})
+
+// --- The whole list (28/12, night) ---
+test('every gold record can be reached, and the shut ones only once they are shot open', () => {
+  for (const level of LEVELS) {
+    assert.equal(level.secrets.length, 3); assert.equal(level.secrets.filter(s => s.shut).length, 1)
+    level.secrets.forEach((s, i) => {
+      // Somebody who runs and jumps from any place around, on the street or on a platform.
+      const tries = [0, ...level.platforms.filter(p => Math.abs(p.x + p.w / 2 - s.x) < 7).map(p => p.y)].flatMap(y => [-3, -2, -1, 0, 1].map(d => [s.x + d, y] as const)).filter(([x, y]) => y ? level.platforms.some(p => p.y === y && x > p.x && x < p.x + p.w) : !level.holes.some(([a, b]) => x > a - .1 && x < b + .1))
+      const found = tries.some(([x, y]) => { const g = createGame(3, level); g.spawned.fill(true); g.ambushed.fill(true); g.crates = []; g.captives = []; g.hero.x = x; g.hero.y = y; g.cam = x; g.hero.safe = 99; g.sweepWait = 99
+        if (s.shut) { run(g, .7, { jump: true, jumpPressed: true }); assert.equal(g.secrets[i].found, false); run(g, 1.5, { up: true, fire: true, x: Math.sign(s.x - x) * .29 }); if (g.secrets[i].shut) return false; run(g, 1.2, {}); return g.secrets[i].found || Math.abs(g.secrets[i].y - .7) < 3 }
+        for (let k = 0; k < 70; k++) step(g, { ...NO_INPUT, x: Math.abs(s.x - g.hero.x) > .15 ? Math.sign(s.x - g.hero.x) : 0, jump: true, jumpPressed: k === 0 }); return g.secrets[i].found })
+      assert.ok(found, `${level.id} ${i}`)
+    })
+  }
+})
+test('the whole night: what you carry goes on, the score adds up and a round does not halve it', () => {
+  const a = at(STREET, 5); Object.assign(a.hero, { hearts: 1, weapon: 'laser', ammo: 40, balls: 9 }); a.score = 5000
+  const b = createGame(1, METRO, { carry: carryOver(a) }); assert.equal(b.score, 5000); assert.equal(b.hero.hearts, 2); assert.equal(b.hero.weapon, 'laser'); assert.equal(b.hero.ammo, 40); assert.equal(b.hero.x, METRO.checkpoints[0])
+  b.phase = 'dead'; carryOn(b, true); assert.equal(b.score, 5000); b.phase = 'dead'; carryOn(b); assert.equal(b.score, 2500)
+})
+test('taking it easy starts, continues and heals with five lives', () => {
+  const g = createGame(1, STREET, { most: 5 }); assert.equal(g.hero.hearts, 5); g.phase = 'dead'; carryOn(g); assert.equal(g.hero.hearts, 5)
+})
+test('each mission has three seals and none is won by standing still', () => {
+  for (const level of LEVELS) { assert.equal(new Set(sealsOf(level)).size, 3); const g = createGame(1, level); assert.ok(!sealsWon(g).includes('discos')); assert.ok(!sealsWon(g).includes('conga')) }
+  const g = at(STREET, 5); g.secrets.forEach(s => { s.found = true }); assert.ok(sealsWon(g).includes('discos')); g.tally.vanLost = true; assert.equal(SEALS.furgo.won(g), false)
+})
+test('the height bar hits whoever stands under it and lets whoever crouches go', () => {
+  const under = (down: boolean) => { const g = at(GARAGE, 13); g.time = GATE.every - .05; run(g, 1.6, { down }); return g.hero.hearts }
+  assert.equal(under(false), 2); assert.equal(under(true), 3); const g = at(GARAGE, 13); g.time = 0; assert.equal(barrier(g, { phase: 0 }), 0)
+})
+test('the lights go out only on the second floor, and the water only slows whoever is in it', () => {
+  const g = at(GARAGE, 50); g.time = DARK.from + 1; assert.equal(dark(g), 1); g.hero.x = 20; assert.equal(dark(g), 0)
+  const far = (x: number) => { const g = at(GARAGE, x); g.hero.safe = 99; g.sweepWait = 99; const from = g.hero.x; run(g, .8, { x: 1 }); return g.hero.x - from }; assert.ok(far(110.2) < far(8) * .88)
+})
+test('a neighbour behind a door gives you time before attacking', () => {
+  const g = createGame(1, GARAGE); g.spawned.fill(true); g.crates = []; const i = GARAGE.spawns.findIndex(s => s.door), s = GARAGE.spawns[i]; g.spawned[i] = false; g.hero.x = s.x - 3; g.cam = g.hero.x; step(g, NO_INPUT); assert.equal(g.foes.length, 1); const hearts = g.hero.hearts; run(g, .75); assert.equal(g.foes[0].state, 'recover'); assert.equal(g.hero.hearts, hearts)
+})
+test('a console controller: stick, cross and triggers', () => {
+  const raw = (axes: number[], ...on: number[]) => readPad({ axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: on.includes(i) })) })
+  assert.equal(raw([.1, 0]).x, 0); assert.equal(raw([-.8, 0]).x, -1); assert.ok(raw([0, -.9]).up); assert.ok(raw([0, 0], 15).x === 1); assert.ok(raw([0, 0], 7).fire && raw([0, 0], 0).jump && raw([0, 0], 9).pause)
+})
+test('the recorded movements loop without a jerk and blows land when the rules say', () => {
+  for (const move of ['rifle', 'run', 'walk', 'sleepy'] as const) { const a = [...sample(move, .999)], b = [...sample(move, .001)]; assert.equal(a.length, 19); a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < .06, `${move} ${i}`)) }
+  assert.equal(blowAt('throw', 0, .75), 0); assert.equal(blowAt('throw', 1, .75), 1)
 })

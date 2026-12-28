@@ -424,7 +424,9 @@ Nació como página suelta y el propietario pidió llevarlo a la app con torneo 
 
 Prueba jugable de cuatro misiones (calle, metro, garaje y azotea), en 3D o en píxel, con ocho armas, bate, furgo y un jefe por misión. Código en `src/arcade/bafle/`. Publicado el 27/12 por orden del propietario en la biblioteca y en la recreativa de HOTEL DANZ. Pendiente de probar en móvil real. Ver `docs/OPERACION_BAFLE.md`.
 
-28/12 (OB15): revisión de diez expertos simulados por separado aplicada en rama, sin publicar. Siguiente decisión del propietario: NOCHE ENTERA (cuatro misiones seguidas) y sellos por misión.
+28/12 (OB15): revisión de diez expertos simulados por separado aplicada en rama, sin publicar. 
+
+28/12 (OB16): NOCHE ENTERA, sellos, discos de oro, sucesos de garaje y metro, animaciones CC0 y ajustes (zurdos, con calma, vibración, mando) hechos en la misma rama, sin publicar. Faltan los temas y voces del colectivo.
 
 ## Rey del Caño, 27/12
 
