@@ -149,8 +149,9 @@ export const copierGeometry = () => thing(s => {
 export const sheetGeometry = () => thing(s => { for (let i = 0; i < 5; i++) s.box(i % 2 ? '#e4e8f4' : '#ffffff', 26, 150 - (i % 2) * 8, 5, -52 + i * 26, 200, Math.sin(i * 1.4) * 14, 1, 0, Math.cos(i * 1.4) * .5); s.box('#7ab0e0', 132, 10, 18, 0, 252, 0, 2).box('#f0a0b8', 132, 10, 18, 0, 236, 0, 2); for (const x of [-46, 0, 46]) s.box('#e0a860', 7, 20, 9, x, 278, 0, 1) })
 /** The helicopter, facing left, with its feet at 0. */
 export const helicopterGeometry = () => thing(s => {
-  s.ball('#e8b730', 96, -40, 104, 0, 1.25, .86, .84).ball('#1c3a52', 80, -82, 112, 0, 1, .74, .82).box('#e8b730', 260, 42, 40, 150, 134, 0, 16, 0, 0, .06).box('#d8402f', 262, 10, 43, 150, 128, 0, 3, 0, 0, .06).box('#e8b730', 40, 92, 14, 274, 172, 0, 6, 0, 0, -.35).box('#d8402f', 60, 16, 92, 262, 144, 0, 5)
-  s.box('#d8402f', 190, 15, 166, -28, 84, 0, 6).tube('#2a2c38', 9, 12, 44, -30, 198).box('#5a6070', 78, 26, 56, -24, 184, 0, 9)
+  s.ball('#eef2f0', 96, -40, 104, 0, 1.25, .86, .84).ball('#1c3a52', 80, -82, 112, 0, 1, .74, .82).box('#eef2f0', 260, 42, 40, 150, 134, 0, 16, 0, 0, .06).box('#12a3a0', 262, 12, 43, 150, 128, 0, 3, 0, 0, .06).box('#12a3a0', 40, 92, 14, 274, 172, 0, 6, 0, 0, -.35).box('#eef2f0', 60, 16, 92, 262, 144, 0, 5)
+  // White and turquoise, the colours of the committee's circulars: it used to be lost against the sunset.
+  s.box('#12a3a0', 190, 15, 166, -28, 84, 0, 6).tube('#2a2c38', 9, 12, 44, -30, 198).box('#5a6070', 78, 26, 56, -24, 184, 0, 9)
   // Angry brows on the glass, a megaphone and the searchlight under the nose.
   for (const z of [30, -30]) s.box('#17151d', 14, 12, 50, -150, 142, z, 3, z > 0 ? -.35 : .35).ball('#fff6c8', 13, -152, 122, z, .6)
   s.add(new THREE.CylinderGeometry(12, 32, 48, 16, 1, true), '#c9ced8', -118, 34, 0, 0, 0, HALF - .5).ball('#fff6c8', 15, -110, 37, 0)
