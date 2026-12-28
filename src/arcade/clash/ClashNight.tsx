@@ -63,7 +63,7 @@ export default function ClashNight({ look, reduced, onExit }: { look: '3d' | 're
       await Promise.race([document.fonts?.load('40px "Clash Anton"').catch(() => undefined), new Promise(done => setTimeout(done, 900))])
       if (gone || !stage.current) return
       const hooks: ClashStageHooks = { tick: () => tickRef.current(), read: () => state.current!, paused: () => night.current!.phase === 'pick', reducedMotion: reduced, boxes: false, stage: placeOf(now), lost: () => { destroy?.(); destroy = null; void open('plain') } }
-      if (kind === '3d') { const { createStage3d } = await import('./stage3d'); if (gone || !stage.current) return; handle = createStage3d(stage.current, hooks) }
+      if (kind === '3d') { const [{ createStage3d }] = await Promise.all([import('./stage3d'), import('./sculpt3d').then(m => m.loadSculpts([p1, p2]))]); if (gone || !stage.current) return; handle = createStage3d(stage.current, hooks) }
       if (!handle) { const { createClashStage } = await import('./render'); if (gone || !stage.current) return; handle = createClashStage(stage.current, hooks, kind === 'retro') }
       destroy = handle.destroy
     }

@@ -6,7 +6,7 @@ export function ClashPodium({ fighters, pose, place, reduced, children }: Podium
   const box = useRef<HTMLDivElement>(null), [ready, setReady] = useState(false), key = fighters.join()
   useEffect(() => {
     let gone = false, handle: { destroy(): void } | null = null
-    void import('./podium3d').then(({ createPodium }) => {
+    void Promise.all([import('./podium3d'), import('./sculpt3d').then(m => m.loadSculpts(key.split(',') as PodiumOptions['fighters']))]).then(([{ createPodium }]) => {
       if (gone || !box.current) return
       handle = createPodium(box.current, { fighters: key.split(',') as PodiumOptions['fighters'], pose, place, reduced }); setReady(Boolean(handle))
     }).catch(() => undefined)

@@ -3,7 +3,8 @@ import * as THREE from 'three'
 import { BONES, SIZE, castOf, type Bone, type Cast, type FighterId } from './cast3d'
 import type { Fighter } from './engine'
 import type { Motion } from './motion'
-import { FACE, STYLE, type Rig, blend, copyRig, faceOf, reach, react, rigFor, settle, speed } from './rig3d'
+import { FACE, STYLE, type Rig, blend, copyRig, faceOf, reach, react, rigFor, rigName, settle, speed } from './rig3d'
+import { SculptPose, faceCell, sculptMaterial, sculptOf, shareOf, type Sculpt } from './sculpt3d'
 import { RIM } from './show'
 
 type V = [number, number, number]
@@ -22,7 +23,7 @@ export const softwareGl = (r: THREE.WebGLRenderer) => {
 export const toonSteps = () => { const t = new THREE.DataTexture(new Uint8Array([120, 176, 226, 255]), 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t }
 
 /** Skeleton whose matrices are written by hand each frame. */
-const freeSkeleton = () => { const s = new THREE.Skeleton(BONES.map(() => new THREE.Bone())); s.update = () => {}; s.computeBoneTexture(); return s }
+const freeSkeleton = (bones: number) => { const s = new THREE.Skeleton(Array.from({ length: bones }, () => new THREE.Bone())); s.update = () => {}; s.computeBoneTexture(); return s }
 /** The fighters always draw over the place, but hide each other and themselves by depth. */
 export const slice = (mesh: THREE.Mesh, near: number, far: number) => {
   mesh.onBeforeRender = r => r.getContext().depthRange(near, far)
@@ -40,8 +41,14 @@ export const inkMaterial = (size: number) => { const m = new THREE.MeshBasicMate
 export interface FigureLight { left: number; right: number; steps: THREE.Texture }
 export class Figure {
   private group = new THREE.Group()
-  private cast: Cast
-  private skeleton = freeSkeleton()
+  private cast: Cast | null = null
+  /** A sculpted body, when this fighter has one and it has arrived. */
+  private sculpt: Sculpt | null
+  private body: SculptPose | null = null
+  private cell = { value: new THREE.Vector2() }
+  private size: { scale: number; broad: number }
+  private bones: number
+  private skeleton: THREE.Skeleton
   private still: { skeleton: THREE.Skeleton; mesh: THREE.SkinnedMesh; material: THREE.MeshBasicMaterial }[] = []
   private meshes: THREE.SkinnedMesh[] = []
   private trash: { dispose(): void }[] = []
@@ -53,29 +60,32 @@ export class Figure {
   private root = new THREE.Matrix4()
   private add = { value: new THREE.Color(0) }
   constructor(scene: THREE.Object3D, id: FighterId, player: 0 | 1, light: FigureLight, color: number, shadow: boolean) {
-    const cast = this.cast = castOf(id); this.base = copyRig(STYLE[id].guard)
+    const sculpt = this.sculpt = sculptOf(id), cast = this.cast = sculpt ? null : castOf(id), geometry = sculpt ? shareOf(sculpt) : cast!.geometry; this.base = copyRig(STYLE[id].guard)
+    this.size = sculpt ? { scale: sculpt.scale, broad: 1 } : cast!; this.bones = sculpt?.bones.length ?? BONES.length; this.skeleton = freeSkeleton(this.bones)
+    if (sculpt) this.body = new SculptPose(sculpt, (bone, matrix) => { scaled.multiplyMatrices(this.root, matrix).toArray(this.skeleton.boneMatrices!, bone * 16) })
     const keep = <T extends { dispose(): void }>(o: T) => { this.trash.push(o); return o }
-    keep(cast.geometry); keep(this.skeleton)
+    keep(geometry); keep(this.skeleton); if (sculpt) keep(sculpt.face)
     const left = { value: new THREE.Color(light.left) }, right = { value: new THREE.Color(light.right) }
-    const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: light.steps, transparent: true, fog: false }))
-    toon.onBeforeCompile = s => {
+    const plain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: light.steps, transparent: true, fog: false })
+    plain.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uLeft: left, uRight: right, uAdd: this.add })
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLeft; uniform vec3 uRight; uniform vec3 uAdd;')
         .replace('#include <opaque_fragment>', `float edge = smoothstep(.45, .62, 1. - abs(normal.z));
 outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.35, .6, normal.x)) * edge * .36 + uAdd;
 #include <opaque_fragment>`)
     }
-    toon.customProgramCacheKey = () => 'tekno-figure'
+    plain.customProgramCacheKey = () => 'tekno-figure'
+    const toon = keep(sculpt ? sculptMaterial(sculpt.face, { uLeft: left, uRight: right, uAdd: this.add, uCell: this.cell }) : plain)
     const ink = keep(inkMaterial(2.1))
     const rim = keep(new THREE.MeshBasicMaterial({ color: RIM[player], side: THREE.BackSide, transparent: true, depthWrite: false, fog: false })); swell(rim, 5.2, true)
     for (const material of [rim, ink, toon]) {
-      const m = new THREE.SkinnedMesh(cast.geometry, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
+      const m = new THREE.SkinnedMesh(geometry, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
     }
     this.meshes[2].castShadow = shadow
     // Reflection on the floor first, then two afterimages; the stencil paints each pixel of those once.
     for (let i = 0; i < 3; i++) {
       const material = keep(new THREE.MeshBasicMaterial(i ? { color, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, stencilWrite: true, stencilRef: 1 + player * 2 + i, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp } : { vertexColors: true, transparent: true, opacity: 0.2, fog: false, side: THREE.DoubleSide, forceSinglePass: true }))
-      const skeleton = keep(freeSkeleton()), mesh = new THREE.SkinnedMesh(cast.geometry, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
+      const skeleton = keep(freeSkeleton(this.bones)), mesh = new THREE.SkinnedMesh(geometry, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
     }
     scene.add(this.group)
   }
@@ -100,7 +110,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
   pose(f: Fighter, raw: Motion, x: number, y: number, k: number, order: number, fast: boolean, reduced: boolean, time: number, gap = Infinity) {
     const m = react(f, raw, this.foe), target = rigFor(f, m, this.foe), dead = f.state === 'ko' || f.state === 'knockdown'
     blend(this.base, target, k ? 1 - (1 - speed(f)) ** k : 0)
-    const r = settle(this.base, m, f), { scale, broad } = this.cast
+    const r = settle(this.base, m, f), { scale, broad } = this.size
     // Fists and feet stop on the rival's body instead of going through it.
     if (f.state === 'attack' && gap < 400) { const skin = gap / scale - 24; r.px = Math.min(r.px, Math.max(52, skin)); r.qx = Math.min(r.qx, Math.max(52, skin)); if (r.ax > 100) r.ax = Math.max(66, Math.min(r.ax, skin + 12)) }
     // Whole body: falls turn around the hips and end lying on the floor.
@@ -111,6 +121,12 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     if (m.rot) this.root.multiply(local.makeTranslation(0, pivot, 0)).multiply(local.makeRotationZ(turn)).multiply(local.makeTranslation(0, -r.hy, 0))
     for (const mesh of [...this.meshes, ...this.still.map(s => s.mesh)]) mesh.scale.x = f.facing
 
+    if (this.body) {
+      const cell = faceCell(f, !reduced && time % 190 < 6); this.cell.value.set(cell % 4, 1 - Math.floor(cell / 4))
+      this.body.write(r, f, rigName(f, m), k); if (k) this.lastX = x
+      const hands = this.body.open ? this.sculpt!.open : this.sculpt!.shut; this.meshes[0].geometry.setDrawRange(hands[0], hands[1])
+      this.finish(k, order, fast); return
+    }
     const lean = -r.lean * RAD, chest = new THREE.Matrix4().makeRotationZ(lean).multiply(local.makeRotationY(r.yaw * RAD)).setPosition(r.hx, r.hy + 8, 0)
     this.set('chest', chest)
     this.set('hips', new THREE.Matrix4().makeRotationZ(lean * 0.3).multiply(local.makeRotationY((r.yaw * 0.7 + 10) * RAD)).setPosition(r.hx, r.hy, 0))
@@ -147,7 +163,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     }
 
     // Cloth and hair hang by weight and drag behind the movement.
-    if (this.cast.tail !== 'none') {
+    if (this.cast && this.cast.tail !== 'none') {
       const speedX = k ? (x - this.lastX) / k * f.facing : 0, cape = this.cast.tail === 'cape', back = v1.set(0, 0, -1).transformDirection(cape ? chest : head).toArray() as V
       let from = v1.set(0, cape ? 78 : 50, cape ? -25 : -30).applyMatrix4(cape ? chest : head).toArray() as V
       for (let i = 0; i < 3; i++) {
@@ -159,6 +175,10 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
       }
     }
     if (k) this.lastX = x
+    this.finish(k, order, fast)
+  }
+  /** Reflection and afterimages follow the bones just written. */
+  private finish(k: number, order: number, fast: boolean) {
     this.skeleton.boneTexture!.needsUpdate = true
 
     const now = this.skeleton.boneMatrices!
@@ -169,7 +189,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
       if (!s.mesh.visible) return
       s.mesh.renderOrder = i ? order - 1 : 3; if (i) s.material.opacity = 0.1 + i * 0.1
       if (i) s.skeleton.boneMatrices!.set(old!)
-      else for (let b = 0; b < BONES.length; b++) { local.fromArray(now, b * 16); scaled.makeScale(1, -0.6, 1).setPosition(0, -3, 0).multiply(local).toArray(s.skeleton.boneMatrices!, b * 16) }
+      else for (let b = 0; b < this.bones; b++) { local.fromArray(now, b * 16); scaled.makeScale(1, -0.6, 1).setPosition(0, -3, 0).multiply(local).toArray(s.skeleton.boneMatrices!, b * 16) }
       s.skeleton.boneTexture!.needsUpdate = true
     })
   }

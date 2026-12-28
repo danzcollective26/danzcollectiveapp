@@ -295,7 +295,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       await Promise.race([document.fonts?.load('40px "Clash Anton"').catch(() => undefined), new Promise(done => setTimeout(done, 900))])
       if (cancelled || !stage.current) return
       const hooks: ClashStageHooks = { tick: () => tickRef.current(), read: () => state.current!, paused: () => pausedRef.current, reducedMotion: reduced, boxes: mode === 'training' && !cfg.film, stage: cfg.stage, lost: () => { destroy?.(); destroy = null; void open('plain') } }
-      if (look === '3d') { const { createStage3d } = await import('./stage3d'); if (cancelled || !stage.current) return; handle = createStage3d(stage.current, hooks) }
+      if (look === '3d') { const [{ createStage3d }] = await Promise.all([import('./stage3d'), import('./sculpt3d').then(m => m.loadSculpts(state.current!.fighters.map(f => f.def)))]); if (cancelled || !stage.current) return; handle = createStage3d(stage.current, hooks) }
       if (!handle) { const { createClashStage } = await import('./render'); if (cancelled || !stage.current) return; handle = createClashStage(stage.current, hooks, look === 'retro') }
       destroy = handle.destroy
     }

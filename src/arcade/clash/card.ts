@@ -32,7 +32,8 @@ export async function paintCard({ who, over, place, tag, quote, line }: Card): P
   // The champion with the place behind; a phone that cannot do it gets the drawing.
   let solid = false
   try {
-    const { createPodium } = await import('./podium3d'), podium = createPodium(document.createElement('div'), { fighters: [who], pose: 'win', place, reduced: false, size: [W, H] })
+    const [{ createPodium }, { loadSculpts }] = await Promise.all([import('./podium3d'), import('./sculpt3d')]); await loadSculpts([who])
+    const podium = createPodium(document.createElement('div'), { fighters: [who], pose: 'win', place, reduced: false, size: [W, H] })
     if (podium) { g.drawImage(podium.picture(), 0, 0); podium.destroy(); solid = true }
   } catch { /* The drawing below. */ }
   if (!solid) {

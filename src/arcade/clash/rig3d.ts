@@ -74,7 +74,7 @@ export const STYLE: Record<Fighter['def'], Style> = {
   // A tailor measuring: side on, needle ahead, and a fencer's lunge.
   juanfranela: style({ hy: 139, lean: 0, yaw: 6, ax: 46, bx: -44, px: 98, py: 188, pz: 22, qx: -30, qy: 226, qz: 44 }, { px: 44, py: 214, pz: 26, qx: -56, qy: 232, qz: 44, yaw: 14 }, { hx: 36, hy: 108, lean: 15, yaw: 4, look: 58, ax: 96, bx: -76, px: 178, py: 196, pz: -2, qx: -64, qy: 226, qz: 48, bt: 26 }, 0.8, 0.7, 0.6),
   // Nods to the beat with the hands on two decks; pushes the fader with both palms.
-  chicharro: style({ hy: 132, lean: 8, ax: 52, bx: -50, px: 86, py: 176, pz: 6, qx: 28, qy: 172, qz: 66 }, { px: 30, py: 182, pz: 4, qx: -14, qy: 178, qz: 60, lean: -8 }, { hx: 28, hy: 122, lean: 22, yaw: 52, look: 62, px: 168, py: 188, pz: -14, qx: 160, qy: 176, qz: 34 }, 1.9, 1.3, 1),
+  chicharro: style({ hy: 132, lean: 8, ax: 52, bx: -50, px: 82, py: 204, pz: 14, qx: 10, qy: 214, qz: 60 }, { px: 30, py: 182, pz: 4, qx: -14, qy: 178, qz: 60, lean: -8 }, { hx: 28, hy: 122, lean: 22, yaw: 52, look: 62, px: 168, py: 188, pz: -14, qx: 160, qy: 176, qz: 34 }, 1.9, 1.3, 1),
   // Crouched behind the printed gauntlet; a wide hook with all its weight.
   jokannon: style({ hy: 124, lean: 12, yaw: 48, ax: 60, bx: -58, px: 60, py: 204, pz: -6, qx: 58, qy: 190, qz: 56 }, { hx: -10, hy: 116, lean: 6, yaw: -18, qx: -84, qy: 182, qz: 70, px: 76, py: 206, pz: 20 }, { hx: 28, hy: 116, lean: 20, yaw: 104, look: 66, qx: 150, qy: 196, qz: -8, px: 20, py: 176, pz: -52 }, 1, 0.9, 1.4),
   // On his toes with open arms; his heavy is a side kick.
