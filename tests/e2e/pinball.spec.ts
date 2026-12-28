@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openPosters } from './consoleMenus'
 
 const init = async (page: import('@playwright/test').Page) => page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
 
@@ -10,12 +11,12 @@ test('TwoHandsJokano opens from the library on El Antro, launches a ball and pau
   await expect(page).toHaveURL(/juego=pinball/)
   const lobby = page.locator('.arcade-lobby')
   await expect(lobby).toBeVisible()
-  await expect(lobby.locator('[data-mode]')).toHaveCount(3)  // El After is a draft: only on /test
+  await openPosters(page); await expect(lobby.locator('[data-mode]')).toHaveCount(3)  // El After is a draft: only on /test
   await lobby.locator('[data-mode="amazonia"]').click({ force: true })  // Locked: explains what opens it and stays unselected
-  await expect(lobby.locator('.lobby-mode')).toContainText('Consigue PLATA en EL ANTRO')
+  await expect(lobby.locator('[data-mode="amazonia"]')).toContainText('EL ANTRO')
   await expect(lobby.locator('[data-mode="amazonia"]')).toHaveAttribute('aria-pressed', 'false')
   await expect(lobby.locator('[data-mode="shango"]')).toHaveAttribute('aria-disabled', 'true')
-  await lobby.locator('[data-mode="antro"]').click()
+  await page.keyboard.press('Escape')
   const game = page.locator('.pinball-game')
   await lobby.getByRole('button', { name: /JUGAR AHORA/ }).first().click()
   await expect(page).toHaveURL(/mesa=antro/)

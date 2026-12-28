@@ -83,7 +83,7 @@ test('WTHIMH selection persists and decoded media clocks the first Scratch gestu
   await menuTab(page, 'AJUSTES'); await selectReel(page, 'Música de Groove', 'WTHIMH')
   await page.reload()
   await expect(page.locator('.gn-track-name')).toHaveAttribute('data-track', 'wthimh')
-  await selectReel(page, 'Modo de Groove Ninja', 'SCRATCH SESSION')
+  await selectReel(page, 'Modo de Groove Ninja', 'SCRATCH')
   await realPlayback(page)
   await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '0')
   await page.evaluate(() => new Promise<void>((resolve, reject) => {

@@ -32,7 +32,7 @@ const RIVALS = [
 const MODES: LobbyMode[] = [
   { id: 'aprende', name: 'APRENDE', note: 'Yeppo te enseña jugando', image: '/arcade/modos/seis-aprende.webp' },
   { id: 'ia', name: 'CONTRA LA IA', note: 'De uno a tres rivales', image: '/arcade/modos/seis-ia.webp' },
-  { id: 'movil', name: 'PASA EL MÓVIL', note: 'De 2 a 4 en un móvil', setup: true, image: '/arcade/modos/seis-movil.webp' },
+  { id: 'movil', name: 'PASA EL MÓVIL', note: 'De 2 a 4 personas', setup: true, image: '/arcade/modos/seis-movil.webp' },
   { id: 'reto', name: 'EL DE HOY', note: 'La misma mesa para todos', today: true, image: '/arcade/modos/seis-hoy.webp' },
 ]
 const HOUSE: { id: keyof HouseRules; name: string; note: string }[] = [

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openPosters, startMode } from './consoleMenus'
 
 test('MIKE&MONEY opens from the library, plays Madrid with the touch stick and pauses when hidden', async ({ page }) => {
   const errors: string[] = []
@@ -9,7 +10,7 @@ test('MIKE&MONEY opens from the library, plays Madrid with the touch stick and p
   await expect(page).toHaveURL(/juego=mike-money/)
   // The shared ARCADANZ lobby: art, the last city and one big start button.
   await expect(page.locator('.arcade-lobby')).toBeVisible()
-  await expect(page.locator('.lobby-mode')).toContainText('MADRID')
+  await expect(page.locator('.lobby-now')).toContainText('MADRID')
   await page.getByRole('button', { name: 'JUGAR AHORA' }).click()
   const game = page.locator('.mike-game')
   await expect(game).toHaveAttribute('data-phase', 'playing')
@@ -32,14 +33,13 @@ test('MIKE&MONEY opens from the library, plays Madrid with the touch stick and p
 test('Beijing opens once Madrid is clean, and the lobby says so before', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
   await page.goto('/?seccion=arcade&juego=mike-money')
-  const beijing = page.locator('.lobby-modes [data-mode="pekin"]')
-  await beijing.click({ force: true })
-  await expect(page.locator('.lobby-mode')).toContainText('Limpia MADRID y se abre PEKÍN')
+  await openPosters(page); const beijing = page.locator('[data-mode="pekin"]')
+  await expect(beijing).toContainText('Limpia MADRID')
+  await beijing.click({ force: true }); await expect(page.locator('.lobby-posters')).toBeVisible() // locked: it does not start
   await expect(beijing).toHaveAttribute('aria-pressed', 'false')
   await page.evaluate(() => localStorage.setItem('danz-mike-money-v1', JSON.stringify({ beaten: ['madrid'], best: {} })))
   await page.reload()
-  await page.locator('.lobby-modes [data-mode="pekin"]').click()
-  await page.getByRole('button', { name: 'JUGAR AHORA' }).click()
+  await startMode(page, 'PEKÍN')
   await expect(page.locator('.mike-game')).toHaveAttribute('data-city', 'pekin')
   await expect(page.locator('.mike-game')).toHaveAttribute('data-phase', 'playing')
 })

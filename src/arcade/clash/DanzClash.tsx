@@ -33,12 +33,12 @@ const SETUP_KEY = 'danz-clash-setup-v1'
 const RECORD_KEY = 'danz-clash-record-v1'
 const DEFAULT_SETUP: Setup = { mode: 'arcade', difficulty: 'normal', fighters: ['chicharro', 'roncero'], controls: ['arrows', 'arrows'], dummy: 'quieto', muted: false, stage: 'pista', look: '3d' }
 const POSTERS: (LobbyMode & { id: Mode })[] = [
-  { id: 'arcade', name: 'ARCADE', note: 'Uno a uno hasta el jefe', image: '/arcade/modos/tekno-arcade.webp', at: '14% 50%' },
+  { id: 'arcade', name: 'ARCADE', note: 'Escalera hasta el jefe', image: '/arcade/modos/tekno-arcade.webp', at: '14% 50%' },
   { id: 'daily', name: 'EL DE HOY', note: 'Igual para todos', image: '/arcade/modos/tekno-hoy.webp', today: true },
   { id: 'cpu', name: 'CONTRA LA IA', note: 'Eliges tú el rival', image: '/arcade/modos/tekno-ia.webp' },
   { id: 'training', name: 'APRENDE', note: 'Los golpes, sin perder', image: '/arcade/modos/tekno-aprende.webp' },
 ]
-const MODE_LABEL: Record<Mode, string> = { arcade: 'ARCADE', daily: 'EL DE HOY', cpu: 'CONTRA LA IA', versus: 'DUELO LOCAL', online: 'ONLINE', training: 'ENTRENAMIENTO' }
+const MODE_LABEL: Record<Mode, string> = { arcade: 'ARCADE', daily: 'EL DE HOY', cpu: 'CONTRA LA IA', versus: 'DUELO LOCAL', online: 'ONLINE', training: 'APRENDE' }
 
 const HELP = <ul>
     <li><b>Mover</b> izquierda/derecha · <b>arriba</b> salta · <b>abajo</b> agacha.</li>
@@ -371,7 +371,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     const me = setup.fighters[0], today = dailyView(daily, dailyFor(dayKey(new Date())).day), { step } = climbOf(arcade, me), name = FIGHTERS[me].name
     const summary = setup.mode === 'daily' ? (today.tries ? `${today.stars} de 3 estrellas` : 'Hoy sin jugar') : setup.mode === 'cpu' ? `${name} contra ${FIGHTERS[setup.fighters[1]].name}` : setup.mode === 'training' ? `${TRIALS.length} lecciones con ${name}` : `${name}, rival ${step + 1} de ${ARCADE_STEPS}`
     return <ArcadeLobby title="TEKNO K.O." art="/arcade/tekno-ko/portada-v1.webp" artTitle accent="#ffd23f" modesLabel="Modo" onBack={onBack}
-      modes={POSTERS.map(m => m.id === 'daily' ? m : { ...m, setup: () => setScreen('menu') })} mode={setup.mode} onMode={id => update({ mode: id as Mode })} summary={summary}
+      modes={POSTERS.map(m => ({ ...m, setup: () => setScreen('menu') }))} mode={setup.mode} onMode={id => update({ mode: id as Mode })} summary={summary}
       action={{ label: 'JUGAR AHORA', onClick: start }} onFriend={() => { update({ mode: 'online' }); setScreen('menu') }}
       settings={<>
         <SelectionReel label="Aspecto" choices={LOOKS} value={setup.look} onChange={look => update({ look: look as Setup['look'] })}/>

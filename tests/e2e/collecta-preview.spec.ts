@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { collectaMode, menuTab } from './consoleMenus'
+import { collectaMode, menuTab, openPosters } from './consoleMenus'
 test.use({ hasTouch: true })
 test.beforeEach(async ({ page }) => {
   test.slow() // 3D on software graphics: every frame is slow on a shared runner.
@@ -34,13 +34,12 @@ test('el carrusel enseña en 3D la pista y el mapa que se eligen, y lo deslizado
   expect(errors).toEqual([])
 })
 
-test('quién juega, atrás paso a paso y seguir donde lo dejaste', async ({ page }) => {
+test('quién juega, atrás paso a paso y jugar lo último', async ({ page }) => {
   await page.goto('/test?seccion=arcade&juego=collecta')
   const menu = page.locator('.collecta-menu')
-  await expect(page.locator('.collecta-resume')).toHaveCount(0) // Nothing to resume on a first visit.
-  await page.getByRole('button', { name: /^YO/ }).click()
-  await expect(page.locator('[data-mode]')).toHaveCount(4)
-  await page.keyboard.press('Escape'); await expect(menu).toHaveAttribute('data-screen', 'home')
+  await openPosters(page); await expect(page.locator('.lobby-poster')).toHaveCount(5)
+  await collectaMode(page, 'YO', 'CONTRA LA IA')
+  await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0); await expect(page.locator('.lobby-play')).toBeVisible()
   await collectaMode(page, 'YO', 'PERSECUCIÓN')
   await expect(page.getByRole('group', { name: 'Rival', exact: true })).toBeVisible()
   await collectaMode(page, 'DOS', 'PERSECUCIÓN')
@@ -49,14 +48,14 @@ test('quién juega, atrás paso a paso y seguir donde lo dejaste', async ({ page
   await page.getByRole('button', { name: 'RÁPIDA', exact: true }).click()
   await expect(page.locator('.collecta-hint')).toContainText('una ronda')
   await page.reload()
-  await expect(page.locator('.collecta-resume')).toContainText('ARENA')
-  await page.locator('.collecta-resume').click()
+  await expect(page.locator('.lobby-now')).toContainText('ARENA')
+  await page.locator('.lobby-play').click()
   await expect(page.getByRole('button', { name: 'EMPEZAR DUELO', exact: true })).toBeVisible({ timeout: 20_000 })
 })
 
 test('A mi gusto se marca solo al cambiar una regla y se puede volver a las normales', async ({ page }) => {
   await page.goto('/test?seccion=arcade&juego=collecta')
-  await collectaMode(page, 'YO', 'CONTRA LA MÁQUINA')
+  await collectaMode(page, 'YO', 'CONTRA LA IA')
   const mine = page.getByRole('button', { name: 'A MI GUSTO', exact: true })
   await expect(page.getByRole('button', { name: 'NORMAL', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await menuTab(page, 'REGLAS')
@@ -75,8 +74,8 @@ test('cada pantalla cabe a lo ancho, con botones de dedo, y en arcade retro la p
     for (const button of await page.locator('.collecta-screen button:visible').all()) { const r = (await button.boundingBox())!; expect(r.width).toBeGreaterThanOrEqual(44); expect(r.height).toBeGreaterThanOrEqual(44) }
   }
   for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
-    await page.setViewportSize(size); await fits()
-    for (const mode of ['TURNO DE NOCHE', 'RETO DIARIO', 'CONTRA LA MÁQUINA', 'PERSECUCIÓN']) {
+    await page.setViewportSize(size)
+    for (const mode of ['TURNO DE NOCHE', 'EL DE HOY', 'CONTRA LA IA', 'PERSECUCIÓN']) {
       await collectaMode(page, 'YO', mode); await fits()
       await expect(page.locator('.lobby-play')).toBeInViewport({ ratio: 1 })
     }
