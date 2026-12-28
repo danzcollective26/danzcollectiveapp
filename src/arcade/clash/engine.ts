@@ -100,6 +100,7 @@ export interface Fighter {
   /** Direction held when the last button went down, so a combo pressed during the freeze keeps it. */
   aimX: Axis
   aimY: Axis
+  aimAge: number
   tapDir: Axis
   tapAge: number
   dash: Axis
@@ -138,7 +139,7 @@ function makeFighter(def: FighterDef['id'], player: PlayerId): Fighter {
     state: 'idle', frame: 0, stun: 0, move: null, moveHits: 0, moveOnBeat: false, armorUsed: false, airUsed: false, crouchBlock: false,
     pushVx: 0, pushFrames: 0, combo: 0, comboDamage: 0, rounds: 0, calm: 0,
     guard: GUARD_MAX, guardRest: 0, contact: null, contactAge: 0, extra: 0, rep: 0, lastSlot: null, streak: 0, sinceMove: STALE_FRAMES, before: [null, 0, STALE_FRAMES], attacks: 0,
-    backAge: 0, backRest: CUT_REST, aimX: 0, aimY: 0, tapDir: 0, tapAge: 99, dash: 0, dashBuffer: 0, throwSafe: 0, buffer: { a: 0, b: 0, c: 0 }, prev: { ...NO_INPUT },
+    backAge: 0, backRest: CUT_REST, aimX: 0, aimY: 0, aimAge: 99, tapDir: 0, tapAge: 99, dash: 0, dashBuffer: 0, throwSafe: 0, buffer: { a: 0, b: 0, c: 0 }, prev: { ...NO_INPUT },
   }
 }
 
@@ -223,9 +224,9 @@ function readActions(f: Fighter, input: ClashInput) {
     if (input.y === 0 && f.tapDir === input.x && f.tapAge <= DASH.tap) { f.dash = input.x; f.dashBuffer = 6 }
     f.tapDir = input.x; f.tapAge = 0
   }
-  if ((input.a && !f.prev.a) || (input.b && !f.prev.b)) { f.aimX = input.x; f.aimY = input.y }
-  // Still waiting to come out: a direction pressed a moment later counts too.
-  else if ((f.buffer.a > 0 || f.buffer.b > 0) && f.aimX === 0 && f.aimY === 0) { f.aimX = input.x; f.aimY = input.y }
+  if ((input.a && !f.prev.a) || (input.b && !f.prev.b)) { f.aimX = input.x; f.aimY = input.y; f.aimAge = 0 }
+  // A direction pressed a moment later counts too, also while the move waits to come out.
+  else if (++f.aimAge <= LATE_AIM && (f.buffer.a > 0 || f.buffer.b > 0) && f.aimX === 0 && f.aimY === 0) { f.aimX = input.x; f.aimY = input.y }
   if (input.a && !f.prev.a) f.buffer.a = BUFFER_FRAMES
   if (input.b && !f.prev.b) f.buffer.b = BUFFER_FRAMES
   if (input.c && !f.prev.c) f.buffer.c = BUFFER_FRAMES

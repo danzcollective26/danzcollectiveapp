@@ -118,10 +118,19 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     const w = Math.max(1, parent.clientWidth), h = Math.max(1, parent.clientHeight)
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); ink.width = Math.round(w * inkRatio); ink.height = Math.round(h * inkRatio)
   }
+  // Hidden gauge for trying real phones: add &medir=1 to the address.
+  const gauge = new URLSearchParams(location.search).has('medir') ? document.createElement('output') : null, laps: number[] = []
+  if (gauge) { gauge.style.cssText = 'position:absolute;left:50%;top:76px;translate:-50% 0;z-index:3;padding:4px 8px;background:#000c;color:#c8ff3f;font:700 13px/1.4 monospace;white-space:pre'; parent.append(gauge) }
+  const measure = (took: number) => {
+    laps.push(took); if (!gauge || laps.length < 60) return
+    laps.sort((a, b) => a - b); const { render } = renderer.info
+    gauge.textContent = `${Math.round(1000 / laps[30])} FPS · peor ${Math.round(laps[57])} ms · nivel ${level}\n${render.calls} dibujos · ${Math.round(render.triangles / 1000)}k triángulos`; laps.length = 0
+  }
   const loop = (now: number) => {
     if (disposed) return
     running = requestAnimationFrame(loop)
     const took = show.advance(now), paused = hooks.paused()
+    if (gauge) measure(took)
     // A paused fight does not move: repaint only now and then, in case the window changed.
     if (paused && frame++ % 20) return
     if (!software && level < 3 && show.struggling(took)) {
@@ -142,7 +151,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
   return {
     destroy() {
       disposed = true; cancelAnimationFrame(running); observer.disconnect(); el.removeEventListener('webglcontextlost', lost)
-      venue.dispose(); objects.dispose(); for (const f of figures) f.dispose(); for (const t of trash) t.dispose(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove(); ink.remove()
+      venue.dispose(); objects.dispose(); for (const f of figures) f.dispose(); for (const t of trash) t.dispose(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove(); ink.remove(); gauge?.remove()
     },
   }
 }

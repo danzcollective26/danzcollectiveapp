@@ -4,7 +4,7 @@ import { wantsDaily } from '../dailyBoard'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createClashAudio, type ClashAudio } from './audio'
 import { createCpu, cpuInput, dummyInput, DIFFICULTY_LABEL, type Cpu, type Difficulty, type DummyMode } from './ai'
-import { GUARD_MAX, HYPE_MAX, NO_INPUT, ROUND_FRAMES, createClash, stepClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
+import { GUARD_MAX, HYPE_MAX, NO_INPUT, ROUNDS_TO_WIN, ROUND_FRAMES, createClash, stepClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
 import { FIGHTERS, FIGHTER_IDS, ROSTER, fighterArt, fighterFace, type FighterDef } from './fighters'
 import { ARCADE_KEY, ARCADE_STEPS, arcadeLadder, arcadeResult, climbOf, parseArcade, type ArcadeSave, type Rung } from './arcade'
 import { DAILY_KEY, RULES, dailyFor, dailyResult, dailyStars, dailyView, dayKey, holdDailyRule, parseDaily, shareDaily, startDailyRound, type Daily } from './daily'
@@ -14,18 +14,20 @@ import { TRIALS, trackTrial, type TrialRun } from './trials'
 import type { ClashStageName } from './scenery'
 import type { ClashStage, ClashStageHooks } from './show'
 import { ClashButtons, ClashDirection, type ClashControlKind, type PadValue } from './ClashPad'
+import { canVibrate, createFeel } from './feel'
+import { DEFAULT_PAD, ClashSettings, parsePad, type PadSetup } from './ClashSettings'
 import './clash.css'
 
 type Mode = 'arcade' | 'daily' | 'cpu' | 'versus' | 'training'
 type FighterId = FighterDef['id']
-interface Setup { mode: Mode; difficulty: Difficulty; fighters: [FighterId, FighterId]; controls: [ClashControlKind, ClashControlKind]; dummy: DummyMode; muted: boolean; stage: ClashStageName; /** 3D place, or the pixelated arcade look. */ look: '3d' | 'retro' }
+interface Setup { mode: Mode; difficulty: Difficulty; fighters: [FighterId, FighterId]; controls: [ClashControlKind, ClashControlKind]; dummy: DummyMode; muted: boolean; pad: PadSetup; stage: ClashStageName; /** 3D place, or the pixelated arcade look. */ look: '3d' | 'retro' }
 /** What is on right now: the menu choice, or the rung of the arcade ladder. */
 interface Bout { fighters: Setup['fighters']; difficulty: Difficulty; stage: ClashStageName; look: Setup['look']; rung: Rung | null; step: number; daily: Daily | null }
 interface Held { x: Axis; y: Axis; a: boolean; b: boolean; c: boolean }
 
 const SETUP_KEY = 'danz-clash-setup-v1'
 const RECORD_KEY = 'danz-clash-record-v1'
-const DEFAULT_SETUP: Setup = { mode: 'arcade', difficulty: 'normal', fighters: ['chicharro', 'roncero'], controls: ['arrows', 'arrows'], dummy: 'quieto', muted: false, stage: 'pista', look: '3d' }
+const DEFAULT_SETUP: Setup = { mode: 'arcade', difficulty: 'normal', fighters: ['chicharro', 'roncero'], controls: ['arrows', 'arrows'], dummy: 'quieto', muted: false, pad: DEFAULT_PAD, stage: 'pista', look: '3d' }
 const MODE_LABEL: Record<Mode, string> = { arcade: 'ARCADE', daily: 'RETO DEL DÍA', cpu: 'CONTRA LA MÁQUINA', versus: 'DUELO LOCAL', training: 'ENTRENAMIENTO' }
 
 const DUMMY_LABEL: Record<DummyMode, string> = { quieto: 'SE QUEDA QUIETO', bloquea: 'BLOQUEA TODO', ataca: 'ATACA DESPACIO' }
@@ -48,6 +50,7 @@ export function parseClashSetup(raw: string | null): Setup {
       controls: [control(v.controls?.[0]), control(v.controls?.[1])],
       dummy: v.dummy === 'bloquea' || v.dummy === 'ataca' ? v.dummy : 'quieto',
       muted: v.muted === true,
+      pad: parsePad(v.pad),
       stage: v.stage === 'estudio' || v.stage === 'puerta' ? v.stage : 'pista',
       look: v.look === 'retro' ? 'retro' : '3d',
     }
@@ -62,6 +65,7 @@ const KEYS: Record<string, [PlayerId, keyof Held, number]> = {
   KeyA: [0, 'x', -1], KeyD: [0, 'x', 1], KeyW: [0, 'y', -1], KeyS: [0, 'y', 1], KeyF: [0, 'a', 1], KeyG: [0, 'b', 1], KeyH: [0, 'c', 1],
   ArrowLeft: [1, 'x', -1], ArrowRight: [1, 'x', 1], ArrowUp: [1, 'y', -1], ArrowDown: [1, 'y', 1], KeyK: [1, 'a', 1], KeyL: [1, 'b', 1], Semicolon: [1, 'c', 1],
 }
+const lockLandscape = () => { try { void (window.screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape')?.catch(() => undefined) } catch { /* Orientation lock is optional. */ } }
 const continues = (n: number) => n === 0 ? 'ninguna continuación' : n === 1 ? '1 continuación' : `${n} continuaciones`
 const emptyHeld = (): Held => ({ x: 0, y: 0, a: false, b: false, c: false })
 const clampAxis = (v: number): Axis => (v > 0 ? 1 : v < 0 ? -1 : 0)
@@ -93,6 +97,13 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   // Taps shorter than one frame still count: presses latch until the next engine step reads them.
   const latched = useRef<[Set<'a' | 'b' | 'c'>, Set<'a' | 'b' | 'c'>]>([new Set(), new Set()])
   const pausedRef = useRef(false)
+  /** 3, 2, 1 before going on after a pause. */
+  const [count, setCount] = useState(0), counting = useRef(0)
+  const [adjusting, setAdjusting] = useState(false)
+  /** Day of the challenge on screen; after midnight the menu says so before changing the fight. */
+  const [day, setDay] = useState(() => dayKey(new Date())), [newDay, setNewDay] = useState(false)
+  const settled = useRef(false)
+  const [feel] = useState(() => createFeel())
   const audio = useRef<ClashAudio | null>(null)
   const setupRef = useRef(setup); setupRef.current = setup
 
@@ -103,9 +114,16 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const releaseAll = useCallback(() => { touch.current = [emptyHeld(), emptyHeld()]; keys.current.clear(); latched.current[0].clear(); latched.current[1].clear() }, [])
   const pause = useCallback(() => {
     if (!state.current || state.current.phase === 'over') return
+    window.clearInterval(counting.current); setCount(0)
     pausedRef.current = true; setPaused(true); releaseAll()
   }, [releaseAll])
-  const resume = () => { pausedRef.current = false; setPaused(false); audio.current?.resume() }
+  const stopCount = () => { window.clearInterval(counting.current); counting.current = 0; setCount(0) }
+  const resume = () => {
+    stopCount(); setPaused(false); setAdjusting(false); audio.current?.resume(); setCount(3)
+    let left = 3
+    counting.current = window.setInterval(() => { left -= 1; setCount(left); if (left <= 0) { stopCount(); pausedRef.current = false } }, 500)
+  }
+  useEffect(() => () => window.clearInterval(counting.current), [])
 
   const inputFor = (player: PlayerId): ClashInput => {
     const t = touch.current[player]
@@ -185,18 +203,25 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     stepClash(s, [p1, p2])
     const events = s.events
     if (today && events.some(e => e.type === 'round')) startDailyRound(s, today)
-    audio.current?.events(events)
+    const hot = s.fighters.some(f => f.hype >= HYPE_MAX || f.hp / FIGHTERS[f.def].health < 0.25)
+    audio.current?.events(events, { heat: hot && !s.training ? 1 : 0 })
+    if (cfg.pad.vibrate) feel(events, cfg.mode === 'versus' ? null : 0)
     updateHud(s, events)
     if (cfg.mode === 'training') {
       const next = trackTrial(trialRef.current, s)
       if (next !== trialRef.current) { trialRef.current = next; setTrial(next) }
     }
-    const over = events.find(e => e.type === 'over')
-    if (over && s.winner !== null) {
+    if (events.some(e => e.type === 'over') && s.winner !== null) {
       const winner = s.winner
       const quote = winner === 'draw' ? 'Nadie cierra la pista hoy.' : FIGHTERS[s.fighters[winner].def].quotes.win
       const name = winner === 'draw' ? 'EMPATE' : `${FIGHTERS[s.fighters[winner].def].name} GANA`
       setResult({ winner, text: `${name} — «${quote}»` })
+    }
+    // Saved with the blow that decides it, so leaving during the K.O. does not lose the win.
+    const ahead = s.fighters.findIndex(f => f.rounds >= ROUNDS_TO_WIN)
+    if (!settled.current && !s.training && (ahead >= 0 || s.winner !== null)) {
+      settled.current = true
+      const winner: PlayerId | 'draw' = s.winner ?? ahead as PlayerId
       if (cfg.mode === 'arcade' && winner !== 'draw') {
         setArcade(prev => {
           const next = arcadeResult(prev, cfg.fighters[0], winner === 0)
@@ -205,7 +230,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
         })
       }
       if (today) {
-        const stars = dailyStars(s, today)
+        const stars = dailyStars({ ...s, winner }, today)
         setDaily(prev => {
           const next = dailyResult(prev, today.day, stars)
           try { localStorage.setItem(DAILY_KEY, JSON.stringify(next)) } catch { /* The streak stays in memory. */ }
@@ -232,7 +257,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     if (cfg.daily) startDailyRound(state.current, cfg.daily)
     // The rival of the day thinks the same for everybody.
     cpu.current = mode === 'versus' || mode === 'training' ? null : createCpu(1, cfg.difficulty, cfg.daily?.seed ?? 0x5eed + matchId * 7919)
-    pausedRef.current = false; setPaused(false); setResult(null); releaseAll()
+    pausedRef.current = false; settled.current = false; setPaused(false); setAdjusting(false); setResult(null); stopCount(); releaseAll()
     let destroy: (() => void) | null = null, cancelled = false
     const open = async (look: Setup['look'] | 'plain') => {
       let handle: ClashStage | null = null
@@ -252,7 +277,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (screen !== 'fight') return
     const down = (e: KeyboardEvent) => {
-      if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (pausedRef.current) resume(); else pause(); return }
+      if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) { if (pausedRef.current && !counting.current) resume(); else pause() } return }
       if (!KEYS[e.code] || pausedRef.current) return
       e.preventDefault(); keys.current.add(e.code)
       const [owner, field] = KEYS[e.code]
@@ -260,20 +285,26 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     }
     const up = (e: KeyboardEvent) => { if (KEYS[e.code]) { e.preventDefault(); keys.current.delete(e.code) } }
     const hide = () => { if (document.hidden) pause() }
+    // The game itself turns the screen when it starts: that is not a reason to stop.
+    const turn = () => { if (state.current?.phase !== 'intro' || state.current.round > 1) pause() }
     const orientation = window.matchMedia?.('(orientation: portrait)')
     window.addEventListener('keydown', down); window.addEventListener('keyup', up)
     window.addEventListener('blur', pause); document.addEventListener('visibilitychange', hide)
-    orientation?.addEventListener?.('change', pause)
+    orientation?.addEventListener?.('change', turn)
     return () => {
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up)
       window.removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hide)
-      orientation?.removeEventListener?.('change', pause)
+      orientation?.removeEventListener?.('change', turn)
     }
   }, [screen, pause])
 
   const start = () => {
+    const now = dayKey(new Date())
+    if (setup.mode === 'daily' && now !== day) { setDay(now); setNewDay(true); return }
+    setNewDay(false)
     requestArcadeFullscreen()
-    try { void (window.screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape')?.catch(() => undefined) } catch { /* Orientation lock is optional. */ }
+    // Phones only accept the lock once the page is in full screen.
+    if (document.fullscreenElement) lockLandscape(); else document.addEventListener('fullscreenchange', lockLandscape, { once: true })
     if (!audio.current) { audio.current = createClashAudio(); audio.current.setMuted(setup.muted) }
     audio.current.resume()
     trialRef.current = { index: 0, lit: 0 }; setTrial(trialRef.current)
@@ -281,7 +312,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   }
   /** Fix who fights, where and how hard, and start. */
   const open = (save: ArcadeSave) => {
-    const today = setup.mode === 'daily' ? dailyFor(dayKey(new Date())) : null
+    const today = setup.mode === 'daily' ? dailyFor(day) : null
     const { step } = climbOf(save, setup.fighters[0]), rung = setup.mode === 'arcade' ? arcadeLadder(setup.fighters[0])[step] : null
     const next: Bout = rung
       ? { fighters: [setup.fighters[0], rung.rival], difficulty: rung.difficulty, stage: rung.stage, look: setup.look, rung, step, daily: null }
@@ -290,7 +321,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     setShared(''); boutRef.current = next; setBout(next); setMatchId(id => id + 1)
   }
   const skipTrial = () => { trialRef.current = { index: trialRef.current.index + 1, lit: 0 }; setTrial(trialRef.current) }
-  const toMenu = () => { setScreen('menu'); setEnding(null); setPaused(false); setResult(null); pausedRef.current = false }
+  const toMenu = () => { const now = dayKey(new Date()); if (setup.mode === 'daily' && now !== day) { setDay(now); setNewDay(true) } stopCount(); setScreen('menu'); setEnding(null); setPaused(false); setResult(null); pausedRef.current = false }
   useBackStep(screen !== 'menu', () => { if (screen !== 'fight' || paused || result) toMenu(); else pause() })
   const setPad = (player: PlayerId) => (v: PadValue) => { touch.current[player].x = v.x; touch.current[player].y = v.y }
   const setButton = (player: PlayerId) => (button: 'a' | 'b' | 'c', held: boolean) => { touch.current[player][button] = held; if (held) latched.current[player].add(button) }
@@ -309,7 +340,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   if (ending) return <ClashEnding id={ending} look={setup.look} reduced={reduced} onDone={toMenu} />
 
   if (screen === 'menu' || !bout) {
-    const climbing = setup.mode === 'arcade', today = setup.mode === 'daily' ? dailyFor(dayKey(new Date())) : null
+    const climbing = setup.mode === 'arcade', today = setup.mode === 'daily' ? dailyFor(day) : null
     const me = setup.fighters[0], ladder = arcadeLadder(me), climb = climbOf(arcade, me)
     const pair: Setup['fighters'] = today ? today.fighters : climbing ? [me, ladder[climb.step].rival] : setup.fighters
     const side: PlayerId = climbing || today ? 0 : picking
@@ -323,7 +354,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       </header>
       <div className="clash-menu-grid">
         <fieldset className="clash-field"><legend>MODO</legend>
-          {(['arcade', 'daily', 'cpu', 'versus', 'training'] as Mode[]).map(m => <button key={m} type="button" aria-pressed={setup.mode === m} onClick={() => update({ mode: m })}>{MODE_LABEL[m]}</button>)}
+          {(['arcade', 'daily', 'cpu', 'versus', 'training'] as Mode[]).map(m => <button key={m} type="button" aria-pressed={setup.mode === m} onClick={() => { update({ mode: m }); setDay(dayKey(new Date())); setNewDay(false) }}>{MODE_LABEL[m]}</button>)}
         </fieldset>
         <fieldset className="clash-field clash-select"><legend>{today ? 'EL COMBATE DE HOY' : 'SELECCIONA LUCHADOR'}</legend>
           <div className="clash-select-vs" aria-hidden="true">
@@ -334,6 +365,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
             </figure> })}
             <b className="clash-select-vs-mark">VS</b>
           </div>
+          {today && newDay && <p className="clash-news" role="status">Ha pasado la medianoche: este es el reto de hoy.</p>}
           {today ? <DailyCard daily={today} view={dailyView(daily, today.day)} /> : climbing ? <ol className="clash-ladder" aria-label={`Escalera: combate ${climb.step + 1} de ${ARCADE_STEPS}`}>
             {ladder.map((r, i) => <li key={r.rival} data-state={i < climb.step ? 'won' : i === climb.step ? 'next' : 'later'} data-boss={r.boss || undefined}><img src={fighterFace(r.rival)} alt={FIGHTERS[r.rival].name} width={96} height={96} decoding="async" /></li>)}
           </ol> : <div className="clash-select-who" role="group" aria-label="Elegir luchador para">
@@ -404,7 +436,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const won = result?.winner === 0, champion = Boolean(bout.rung?.boss && won)
   const active = !paused && !result
   const names = bout.fighters.map(id => FIGHTERS[id].name)
-  return <section className={`clash clash-fight${versus ? ' clash-versus' : ''}`} aria-label={`TEKNO K.O. — ${MODE_LABEL[setup.mode]}`}>
+  return <section className={`clash clash-fight${versus ? ' clash-versus' : ''}`} aria-label={`TEKNO K.O. — ${MODE_LABEL[setup.mode]}`} data-hand={setup.pad.left ? 'left' : undefined} style={{ '--pad': setup.pad.size / 100, '--pad-see': setup.pad.see / 100 } as CSSProperties}>
     <div className="clash-stage" ref={stage} aria-hidden="true" />
     <div className="clash-hud" ref={hud}>
       {([0, 1] as PlayerId[]).map(i => <div key={i} className={`clash-side clash-side-${i}`}>
@@ -450,12 +482,14 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       </div>}
     </div>
     <div className="clash-rotate" aria-hidden="true">Gira el móvil en horizontal para jugar más cómodo.</div>
-    {paused && !result && <div className="clash-overlay" role="dialog" aria-label="Pausa">
+    {count > 0 && <div className="clash-count" key={`n${count}`} role="status">{count}</div>}
+    {paused && !result && adjusting && <ClashSettings pad={setup.pad} control={setup.controls[0]} muted={setup.muted} vibration={canVibrate()} onPad={pad => { update({ pad }); if (pad.vibrate && !setup.pad.vibrate) navigator.vibrate?.(25) }} onControl={k => pickControl(0, k)} onMuted={muted => update({ muted })} onDone={() => setAdjusting(false)} />}
+    {paused && !result && !adjusting && <div className="clash-overlay" role="dialog" aria-label="Pausa">
       <h2>PAUSA</h2>
       <button type="button" onClick={resume}>CONTINUAR</button>
       <button type="button" onClick={() => setMatchId(id => id + 1)}>REINICIAR</button>
       <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
-      <button type="button" onClick={() => update({ muted: !setup.muted })}>{setup.muted ? 'ACTIVAR SONIDO' : 'SILENCIAR'}</button>
+      <button type="button" onClick={() => setAdjusting(true)}>AJUSTES</button>
     </div>}
     {result && <div className="clash-overlay" role="dialog" aria-label="Fin del combate">
       <h2>{champion ? '¡CAMPEÓN DE LA PISTA!' : result.winner === 'draw' ? 'EMPATE' : result.winner === 0 ? (versus ? 'GANA P1' : '¡GANAS!') : (versus ? 'GANA P2' : 'GANA LA CPU')}</h2>
@@ -466,7 +500,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       {bout.daily && won && <button type="button" className="clash-go" onClick={() => void share(bout.daily!)}>COMPARTIR</button>}
       {shared && <small role="status">{shared}</small>}
       {champion && <button type="button" className="clash-go" onClick={() => setEnding(bout.fighters[0])}>VER EL FINAL</button>}
-      {bout.rung ? !champion && <button type="button" className="clash-go" onClick={() => open(arcade)}>{won ? 'SIGUIENTE COMBATE' : 'CONTINUAR'}</button> : <button type="button" onClick={() => setMatchId(id => id + 1)}>{bout.daily ? 'OTRO INTENTO' : 'REVANCHA'}</button>}
+      {bout.rung ? !champion && <button type="button" className="clash-go" onClick={() => open(arcade)}>{won ? 'SIGUIENTE COMBATE' : 'CONTINUAR'}</button> : <button type="button" onClick={() => { if (bout.daily && bout.daily.day !== dayKey(new Date())) toMenu(); else setMatchId(id => id + 1) }}>{bout.daily ? 'OTRO INTENTO' : 'REVANCHA'}</button>}
       <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
     </div>}
   </section>
