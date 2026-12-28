@@ -131,7 +131,9 @@ export const WITZMI = {
     hero(HEAD, 1, 0, LEGS.a, [[mirror(ARM.fore), 3, 1], [STRAP.fly, 3, 6]], [[ARM.fore, 13, 1]]),
     hero(HEAD, 1, 1, LEGS.b, [[ARM.downFar, 17, 1], [STRAP.fly, 4, 6]], [[ARM.down, 9, 1]], -1),
   ],
-  jump: hero(withFace(LAUGH), 0, 0, LEGS.jump, [[ARM.upFar, 19, -4], [STRAP.hang, 6, 6]], [[ARM.up, 2, -4]]),
+  jump: hero(HEAD, 0, 0, LEGS.jump, [[ARM.upFar, 19, -4], [STRAP.hang, 6, 6]], [[ARM.back, 4, 1]]),
+  /** Knees bent for a blink after touching down. */
+  land: hero(HEAD, 0, 2, LEGS.sit, [[ARM.outFar, 17, 1], [STRAP.up, 6, 4]], [[ARM.out, 1, 2]]),
   fall: hero(HEAD, 0, 0, LEGS.fall, [[ARM.outFar, 17, 0], [STRAP.up, 6, 2]], [[ARM.out, 1, 0]]),
   climb: [climbing, mirror(climbing)],
   hurt: hero(withFace(OUCH), -1, 0, LEGS.fall, [[ARM.outFar, 17, -1], [STRAP.up, 6, 2]], [[ARM.out, 1, -1]]),
@@ -227,7 +229,8 @@ export const ITEMS: Record<ItemKind, Grid> = {
   cartera: ['.aaaaaaaaaa.', 'aqaaaaaaaaaA', 'aaaaaaaaaaaA', 'aaaaaaAAAAAA', 'aaaaaAqyyqaA', 'aaaaaAqyyqaA', 'aaaaaaAAAAAA', 'aqaaaaaaaaaA', '.AAAAAAAAAA.'],
   gafas: ['VV........VV', 'V..........V', 'vvvvv..vvvvv', 'vwVVvvvvwVVv', 'vVVVv..vVVVv', 'vVVVv..vVVVv', '.vvv....vvv.'],
   llave: ['.yyyy.', 'yy..yY', 'yy..yY', '.yyyY.', '..yY..', '..yY..', '..yY..', '..yyyy', '..yY..', '..yyyy', '..YY..'],
-  vinilo: ['...KKKKK...', '..KWWKKKK..', '.KWKKKKKKK.', 'KWKKvvvKKKK', 'KKKvvVvvKKK', 'KKKvVwVvKKK', 'KKKvvVvvKKK', 'KKKKvvvKKWK', '.KKKKKKKWK.', '..KKKKWWK..', '...KKKKK...'],
+  // In its sleeve: a bare disc is what gets thrown at you.
+  vinilo: ['.kkkkkkkkkk..', 'kllllllllllk.', 'klwwwwwwwllkK', 'klwvvvvvwllKK', 'klwvyyyvwllKKK', 'klwvyyyvwllKKK', 'klwvyyyvwllKK', 'klwvvvvvwllkK', 'klwwwwwwwllk.', 'kllllllllllk.', '.kkkkkkkkkk..'].map(r => r.padEnd(14, '.')),
   cable: ['..........yy', '.........yyY', '..nnnn..yyY.', '.nNNNNnnKY..', 'nN....NnnN..', 'nN.....nN...', 'nNnnn..nN...', '.nNNNnnN....', '...KyNNN....', '..yyY.......', '.yyY........', 'yyY.........'],
   factura: ['wwwwwwwww', 'wWWWWWwww', 'wwwwwwwww', 'wKKwwwKKw', 'wwwwwwwww', 'wKKKwwKKw', 'wwwwwwwww', 'wwwwwrrrw', 'wwwwwrrrw', 'wwwwwwwww', 'w.ww.ww.w'],
   pizza: ['.aaaaaaaaaa.', 'aqqqqqqqqqqa', '.yyrryyyyyy.', '.yyrryyrryy.', '..yyyyyrry..', '..yynyyyyy..', '...yyyyny...', '...yrryyy...', '....rryy....', '....yyyy....', '.....yy.....'],
