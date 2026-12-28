@@ -15,11 +15,11 @@ export const UPGRADES: { id: UpgradeId; name: string; note: string; costs: numbe
 ]
 export type Cup = { id: string; name: string; note: string; pace: number; pay: number; events: [TrackId, boolean][]; reward: string; venue?: VenueId }
 export const CUPS: Cup[] = [
-  { id:'bronce', name:'COPA BRONCE', note:'La crew va suave. Aprende los circuitos.', pace:.86, pay:1, events:[['dock',false],['speedway',false],['backstage',false]], reward:'ALERÓN GT' },
-  { id:'plata', name:'COPA PLATA', note:'Ya no regalan nada. Pasa por el taller.', pace:.95, pay:1.4, events:[['vinilo',false],['terraza',false],['dock',true]], reward:'LLANTAS ORO' },
-  { id:'oro', name:'COPA ORO', note:'La crew a fondo, inversos y EL OCHO.', pace:1.08, pay:1.8, events:[['backstage',true],['ocho',false],['vinilo',true]], reward:'VINILO TIGRE' },
-  { id:'danz', name:'COPA DANZ', note:'La final. Sin taller completo, ni lo intentes.', pace:1.2, pay:2.3, events:[['terraza',true],['cuesta',false],['vinilo',false],['ocho',true]], reward:'VINILO ESTRELLAS' },
-  { id:'noche', name:'COPA DE LA NOCHE', note:'Cinco carreras de noche, solo faros y farolas. La crew no perdona.', pace:1.24, pay:2.8, venue:'night', events:[['cuesta',true],['dock',false],['ocho',false],['speedway',true],['backstage',false]], reward:'NEÓN LUNA' },
+  { id:'bronce', name:'COPA BRONCE', note:'La crew va suave. Aprende los circuitos.', pace:.92, pay:1, events:[['dock',false],['speedway',false],['backstage',false]], reward:'ALERÓN GT' },
+  { id:'plata', name:'COPA PLATA', note:'Ya no regalan nada. Pasa por el taller.', pace:1.00, pay:1.4, events:[['vinilo',false],['terraza',false],['dock',true]], reward:'LLANTAS ORO' },
+  { id:'oro', name:'COPA ORO', note:'La crew a fondo, inversos y EL OCHO.', pace:1.06, pay:1.8, events:[['backstage',true],['ocho',false],['vinilo',true]], reward:'VINILO TIGRE' },
+  { id:'danz', name:'COPA DANZ', note:'La final. Sin taller completo, ni lo intentes.', pace:1.12, pay:2.3, events:[['terraza',true],['cuesta',false],['vinilo',false],['ocho',true]], reward:'VINILO ESTRELLAS' },
+  { id:'noche', name:'COPA DE LA NOCHE', note:'Cinco carreras de noche, solo faros y farolas. La crew no perdona.', pace:1.17, pay:2.8, venue:'night', events:[['cuesta',true],['dock',false],['ocho',false],['speedway',true],['backstage',false]], reward:'NEÓN LUNA' },
 ]
 export const POINTS = [10, 6, 3, 1], FICHAS = [300, 200, 120, 60]
 export type CupRun = { cup: number; event: number; points: number[] }
@@ -65,13 +65,15 @@ export type CareerOutcome = { place: number; fichas: number; done: boolean; stan
 export function recordCareerRace(c: Career, order: number[]): { career: Career; outcome: CareerOutcome } {
   const run = c.active ?? { cup: Math.min(c.unlocked, CUPS.length-1), event: 0, points: [0, 0, 0, 0] }, cup = CUPS[run.cup]
   const points = [...run.points]; order.forEach((id, place) => { if (id >= 0 && id < 4) points[id] += POINTS[place] ?? 0 })
-  const place = order.indexOf(0)+1, fichas = Math.round((FICHAS[place-1] ?? 0)*cup.pay)
+  // A cup you already won pays half: new cups are where the fichas are.
+  const place = order.indexOf(0)+1, fichas = Math.round((FICHAS[place-1] ?? 0)*cup.pay*(c.won.includes(cup.id) ? .5 : 1))
   let next: Career = { ...c, fichas: Math.min(999999, c.fichas+fichas) }
   if (run.event+1 < cup.events.length) return { career: { ...next, active: { cup: run.cup, event: run.event+1, points } }, outcome: { place, fichas, done: false } }
   // Cup over: standings by points; the player wins ties.
   const standing = 1+points.slice(1).filter(p => p > points[0]).length, champion = standing === 1
   const bonus = champion ? Math.round(250*cup.pay) : standing <= 3 ? Math.round(100*cup.pay) : 0
-  const opens = standing <= 3 && run.cup+1 < CUPS.length && run.cup+1 > c.unlocked
+  // v13: the next cup opens from 2nd place up (a 3rd of 4 used to be enough).
+  const opens = standing <= 2 && run.cup+1 < CUPS.length && run.cup+1 > c.unlocked
   next = { ...next, fichas: Math.min(999999, next.fichas+bonus), active: null, unlocked: opens ? run.cup+1 : next.unlocked,
     won: champion ? [...new Set([...next.won, cup.id])] : next.won, podiums: standing <= 3 ? [...new Set([...next.podiums, cup.id])] : next.podiums }
   return { career: next, outcome: { place, fichas: fichas+bonus, done: true, standing, champion, reward: champion && !c.won.includes(cup.id) ? cup.reward : undefined, unlockedCup: opens ? CUPS[run.cup+1].name : undefined } }

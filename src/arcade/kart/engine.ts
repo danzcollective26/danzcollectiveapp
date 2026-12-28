@@ -83,7 +83,10 @@ const DRIFT_KICK = [0, 22, 34, 46]
 export function driftSteer(dir: 1 | -1, steering: number) { return dir*clamp(.6+.4*steering*dir, .2, 1) }
 /** Crew top speed before each driver's own step. Crew Race: tuned so that drifting wins and just
  * following the road rarely does. The career keeps its own ladder (each cup multiplies this by its pace). */
-export const CREW_PACE = { race: .97, career: .88 }
+/** v13 ladder (expert review): CREW RACE sits between COPA PLATA and COPA ORO instead of above ORO. */
+export const CREW_PACE = { race: .92, career: .88 }
+/** Each rival's pace is normalised to the stock kart, so their style (not their parts) decides who is fast. */
+const RIVAL_TRIM = [1, 1, .99, 1.01], STOCK_SPEED = kartStats(DEFAULT_BUILD).speed
 export const NO_INPUT: KartInput = { turn: 0, drift: false, brake: false, throttle:0, pit:false }
 const STEP = 1000 / 120
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -404,7 +407,8 @@ export function createRace(mode: KartMode = 'race', track: TrackId = 'dock',buil
     const build=normalizeBuild(builds[id],{...DEFAULT_BUILD,color:KART_COLORS[id%KART_COLORS.length],chassis:id===2?'hauler':id===3?'sprint':'club',wheels:id===1?'grip':id===2?'endurance':'street',livery:id===1?'rayas':id===2?'cuadros':id===3?'llamas':'liso',glow:id===3?'#ff6fa8':id===1?'#2fd3e0':'off'})
     return { ...(id===0&&career.tune?{tune:career.tune}:{}), id, x: p.x-Math.sin(p.angle)*side, y: p.y+Math.cos(p.angle)*side, angle: p.angle, speed: 0, progress: wrap(progress), distance: progress, laps: 0, checkpoint: 1, charge: 0, boosting: 0, drifting: false, finishedAt: null, lapAt: 0, bestLap: null,build,steering:0,health:1,tires:1,damageCooldown:0,impacts:0,pitRequested:false,pitHeld:false,pit:null,service:0,tow:0,stops:0 }
   })
-  const items = mode === 'race' || mode === 'duel'
+  // v13: the cups have boxes too; the career was the only mode without the chaos.
+  const items = mode === 'race' || mode === 'duel' || mode === 'career'
   return { mode, track, reverse, cpuPace: career.cpuPace, phase: 'ready', resume: 'playing', cars, elapsed: 0, countdown: 3000, carry: 0, ...(items ? { items, boxes: course.boxes.map(() => 0), drops: [], discs: course.discs.map(() => 0) } : {}) }
 }
 export function startRace(s: Race): Race {
@@ -557,7 +561,7 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const draft=clamp((car.draft??0)+(tucked?dt*1.4:-dt*2.5),0,1)
     // Drift also applies gas, allowing steering + drift with two thumbs.
     const throttle=input.brake||stall>0?0:boosting>0||input.drift?1:pedal
-    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(CREW_PACE[s.mode==='race'?'race':'career']+car.id*.025)*(s.cpuPace??1)*crewBand(s,car):1)*(1+DISC_SPEED*(car.discs??0))*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*(drifting?1:1-TYRE_SCRUB*steering*steering)*(boosting<=0?1+(cpu?.03:.07)*draft:1)*throttle
+    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:(cpu?STOCK_SPEED*CREW_PACE[s.mode==='race'?'race':'career']*(RIVAL_TRIM[car.id]??1)*(s.cpuPace??1)*crewBand(s,car):stats.speed)*(1+DISC_SPEED*(car.discs??0))*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*(drifting?1:1-TYRE_SCRUB*steering*steering)*(boosting<=0?1+(cpu?.03:.07)*draft:1)*throttle
     // A turbo shoves you to its speed fast; it should feel like a kick, not a slope.
     const rate=input.brake?7:boosting>0?Math.max(4,stats.acceleration):throttle>0?stats.acceleration:.38
     const speed=Math.max(0,car.speed+kick+(target-car.speed)*Math.min(1,dt*rate))

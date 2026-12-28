@@ -194,7 +194,7 @@ test('RIVALES: each crew driver has a name and a style of their own',async()=>{
 test('OBJETOS: boxes give an item, TURBO boosts, ESCUDO soaks a hit and a CHARCO spins the next kart',async()=>{
   const { boxPoint, rollItem } = await import('../src/arcade/kart/engine.ts')
   for(const track of [...Object.values(TRACKS),...Object.values(REVERSE_TRACKS)]){assert.ok(track.boxes.length>=3,`${track.id} has boxes`);for(const b of track.boxes){const p=boxPoint(track,b);assert.ok(projectTrack(track,p).distance<ROAD_WIDTH/2)}}
-  assert.equal(createRace('time','dock').items,undefined);assert.equal(createRace('career','dock').items,undefined);assert.equal(createRace('race','dock').items,true)
+  assert.equal(createRace('time','dock').items,undefined);assert.equal(createRace('career','dock').items,true);assert.equal(createRace('race','dock').items,true)
   assert.equal(startRace({...createRace('race','dock'),items:false}).items,false,'switched off stays off')
   // The leader rarely gets a turbo, last place mostly does.
   const share=(rank:number)=>[...Array(400).keys()].filter(n=>rollItem(rank,4,n)==='turbo').length
@@ -319,7 +319,7 @@ test('Only EL OCHO and LA CUESTA pass over themselves, and the crossing sits on 
 test('VINILOS: every record is on the road, adds top speed, comes back later and spills on a hard hit; time trials have none', async () => {
   const { boxPoint, DISC_MAX, DISC_RESPAWN, DISC_SPILL } = await import('../src/arcade/kart/engine.ts')
   for(const track of [...Object.values(TRACKS),...Object.values(REVERSE_TRACKS)]){assert.ok(track.discs.length>=12,`${track.id} has records`);for(const d of track.discs)assert.ok(projectTrack(track,boxPoint(track,d)).distance<ROAD_WIDTH/2-KART_RADIUS+1,`${track.id}: reachable`)}
-  assert.equal(createRace('time').discs,undefined);assert.equal(createRace('career').discs,undefined)
+  assert.equal(createRace('time').discs,undefined);assert.ok(createRace('career').discs)
   const off=createRace('race');assert.equal(startRace({...off,items:false}).discs,undefined)
   const track=TRACKS.dock,disc=track.discs[0],p=boxPoint(track,disc),at=trackPoint(track,disc.at)
   let s=startRace(createRace('duel','dock'));s={...s,phase:'playing',countdown:0,cars:s.cars.map((c,i)=>i?c:{...c,x:p.x,y:p.y,angle:at.angle,progress:disc.at,speed:0})}
