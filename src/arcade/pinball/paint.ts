@@ -1,5 +1,5 @@
 import { fontsFor, type TableFonts } from './fonts'
-import { LANE_STUBS, RETURN_GUIDES, dropSpots, inFront, rampGeometry, rampsOf, sideLanes, topLaneGuides, type TableDef } from './tables'
+import { INLANE_GUIDES, LANE_STUBS, RETURN_GUIDES, dropSpots, inFront, rampGeometry, rampsOf, sideLanes, topLaneGuides, type TableDef } from './tables'
 
 /**
  * DANZ PINBALL · painted playfields (owner, 12/12/2026: "too many joined polygons, the Windows 98 PC pinball looked
@@ -86,14 +86,6 @@ function speaker(c: C, x: number, y: number, w: number, h: number, rim: number) 
     c.fillStyle = radial(c, x + w / 2, cy, 0, r * 0.35, [[0, '#4a4a55'], [1, '#0c0c0f']]); c.beginPath(); c.arc(x + w / 2, cy, r * 0.35, 0, TAU); c.fill()
   }
 }
-function discoBall(c: C, x: number, y: number, r: number) {
-  c.strokeStyle = 'rgba(150,150,160,0.8)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x, y - r - 60); c.lineTo(x, y - r); c.stroke()
-  shadowed(c, () => { c.fillStyle = radial(c, x - r * 0.35, y - r * 0.35, r * 0.1, r * 1.1, [[0, '#ffffff'], [0.35, '#c8c6d2'], [1, '#3a3842']]); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill() }, 8, 0.6, 3, 8)
-  c.save(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip()
-  const rnd = rng(x * 7 + y)
-  for (let gy = -r; gy < r; gy += 2.6) for (let gx = -r; gx < r; gx += 2.6) { c.fillStyle = `rgba(${rnd() > 0.85 ? '255,255,255,0.8' : rnd() > 0.5 ? '40,38,48,0.35' : '210,210,225,0.25'})`; c.fillRect(x + gx + 0.3, y + gy + 0.3, 2, 2) }
-  c.restore()
-}
 function crowd(c: C, rim: number, seed: number) {
   const rnd = rng(seed)
   for (let i = 0; i < 19; i++) {
@@ -133,7 +125,7 @@ function contactShadows(c: C, def: TableDef) {
   c.save(); c.filter = `blur(${2.5 * S}px)`; c.fillStyle = 'rgba(0,0,0,0.55)'; c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineCap = 'round'
   for (const p of L.pops) { c.beginPath(); c.ellipse(p.x + 2, p.y + 4, p.r + 3, p.r + 2, 0, 0, TAU); c.fill() }
   for (const p of L.posts) { c.beginPath(); c.arc(p.x + 1.5, p.y + 3, p.r + 2, 0, TAU); c.fill() }
-  const lines: number[][] = [[320, 200 - E, 320, 626], [40, 520, 92, 560], [286, 520, 234, 560], [40, 456, 40, 520], [286, 456, 286, 520], ...laneRails(def), ...L.guides, ...LANE_STUBS, ...RETURN_GUIDES]
+  const lines: number[][] = [[320, 200 - E, 320, 626], ...INLANE_GUIDES, [40, 456, 40, 516], [286, 456, 286, 516], ...laneRails(def), ...L.guides, ...LANE_STUBS, ...RETURN_GUIDES]
   c.lineWidth = 7
   for (const [a, b, d, e] of lines) { c.beginPath(); c.moveTo(a + 2, b + 3.5); c.lineTo(d + 2, e + 3.5); c.stroke() }
   c.beginPath(); c.moveTo(71, 456); c.lineTo(98, 508); c.lineTo(71, 508); c.closePath(); c.fill()
@@ -587,7 +579,6 @@ function paintAntro(c: C, def: TableDef) {
   c.fillStyle = linear(c, 156, 0, 172, 0, [[0, '#1a1a20'], [0.5, '#34343e'], [1, '#141418']]); c.fillRect(156, 80, 16, 26)
   for (let i = 0; i < 3; i++) { c.fillStyle = css(p.accent3, 0.9); c.fillRect(158.5 + i * 4.5, 84 + i * 4, 2.2, 7) }
   speaker(c, 72, 66, 30, 52, p.accent2); speaker(c, 226, 66, 30, 52, p.accent2)
-  discoBall(c, 164, 198, 13)
   // Dance floor: a chrome-edged stage, then glass tiles with depth, lit from below by drawLights.
   shadowed(c, () => { c.fillStyle = '#07050a'; c.fillRect(107, 374, 112, 80) }, 4)
   c.strokeStyle = linear(c, 107, 374, 219, 454, [[0, '#f2f3f8'], [0.5, '#8d8f9c'], [1, '#e6e8ef']]); c.lineWidth = 2; c.strokeRect(107, 374, 112, 80)
@@ -680,7 +671,7 @@ function paintAmazonia(c: C, def: TableDef) {
     shadowed(c, () => { c.fillStyle = radial(c, x - 6, y - 10, 2, 28, [[0, '#9ccc5c'], [1, '#3f6420']]); c.beginPath(); c.ellipse(x, y - 4, 22, 26, 0, 0, TAU); c.fill() }, 6)
     c.fillStyle = 'rgba(20,45,10,0.9)'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * 10, y - 26); c.lineTo(x + s * 18, y - 34); c.lineTo(x + s * 19, y - 22); c.closePath(); c.fill() }
   }
-  for (const [x, y] of [[92, 330], [238, 300]] as const) discoBall(c, x, y, 9)
+
   printText(c, 36, 154 - E, 'MURAL', p.accent, 7); printText(c, 291, 154 - E, 'RELIEVE', p.accent3, 7); printText(c, 40, 412, 'JAGUAR', p.accent2, 6)
   
 }

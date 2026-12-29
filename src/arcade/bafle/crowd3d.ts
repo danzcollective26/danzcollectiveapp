@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { BONES, Body, SIZE, base, buildCast, type Bone, type FighterId, type Look, type Tail } from '../clash/cast3d'
 import { inkMaterial } from '../clash/figure3d'
 import { reach } from '../clash/rig3d'
+import { blowAt, sample, type Move } from './moves'
 
 export type Who = FighterId | 'cosa' | 'vecino' | 'escoba' | 'senora' | 'presidente' | 'revisor' | 'tardon' | 'obrero' | 'portero' | 'abogada' | 'socorrista' | 'yogui' | 'paraguas'
 type V = [number, number, number]
@@ -27,6 +28,8 @@ const NEIGHBOURS: Record<Exclude<Who, FighterId>, { look: Look; dress: (s: Body)
       s.on('head', 0).box(HAIR, 36, 9, 9, 0, 21, 29, 4).box(HAIR, 9, 16, 8, -17, 15, 28, 3).box(HAIR, 9, 16, 8, 17, 15, 28, 3).box('#c0736a', 19, 6, 6, 0, 13.5, 30, 2.5)
       for (const [x, y, h] of [[-13, -12, 26], [2, -18, 34], [14, -10, 24]]) s.box('#3d343c', 3, h, 3, x, y, 34 - Math.abs(y) * .02, 1, 0, 0, x * -.006)
       s.box(SKIN, 12, 17, 14, 0, 29, 31, 4)
+      // As on the cover: the red band round the forehead, knotted behind, and a belt of cassettes across the chest.
+      s.box(SASH, 67, 9, 66, 0, 50.5, -1, 5).box('#a3141d', 9, 13, 12, -34, 50, -8, 3)
       for (const x of [-13, 13]) s.box('#a86f5a', 18, 5, 4, x, 41, 27, 2).box('#f4efe4', 11, 5, 4, x, 37, 28.4, 2).box('#17110f', 5, 5, 4, x + 1, 37, 29.4, 1.5)
       // The print: a waving strip with two rows of tiles, a round face and a yellow stick.
       s.on('chest', 0)
@@ -34,6 +37,9 @@ const NEIGHBOURS: Record<Exclude<Who, FighterId>, { look: Look; dress: (s: Body)
       for (let i = 0; i < 7; i++) s.box('#b9b4c4', 4.6, 5, 3, -26 + i * 6.4, 34 - Math.sin(i / 6 * Math.PI) * 2, 22.6, .6)
       for (let i = 0; i < 5; i++) s.box('#f4f2f6', 7, 9, 3, -25 + i * 8.6, 23 - Math.sin(i / 4 * Math.PI) * 2, 22.6, .8)
       s.ball('#f4f2f6', 5.5, 18, 24, 22, 1, 1, .35).box('#ffc93a', 6.5, 14, 3, 26, 30, 22.6, 1).box('#f4ecd8', 6.5, 7, 3, 26, 19, 22.6, 1)
+      for (let i = 0; i < 7; i++) { const k = i / 6, x = -27 + k * 54, y = 70 - k * 60; s.box('#2a2320', 15, 5, 3, x, y, 23.4, 1, 0, 0, -.84).box(['#ffb03c', '#3fc7c0', '#f0ece2', '#ff6a3c'][i % 4], 11, 8, 4, x, y, 25.4, 1.4, 0, 0, -.84).box('#17161d', 7, 2.6, 2, x, y, 27.6, .6, 0, 0, -.84) }
+      // The two ends of the band fly from a free bone.
+      s.on('tail2').box(SASH, 34, 7, 2.4, -17, 2, 3, 1).box('#a3141d', 27, 6, 2.4, -14, -5, -3, 1, 0, 0, .16)
       // The bafle, on the back: its cones look at whoever is watching.
       s.on('chest').box(WOOD, 84, 150, 78, 0, 104, -66, 3).box('#3a271a', 90, 9, 84, 0, 176, -66, 1).box('#3a271a', 90, 9, 84, 0, 32, -66, 1)
       s.box('#16141b', 5, 130, 66, -42, 104, -66, 1)
@@ -160,7 +166,7 @@ const NEIGHBOURS: Record<Exclude<Who, FighterId>, { look: Look; dress: (s: Body)
 
 export interface PoseIn {
   x: number; y: number; z: number; face: number; /** Distance walked, for the stride. */ stride: number; /** 0 still, 1 running. */ pace: number; ground: boolean; vy: number; crouch: number
-  act: 'gun' | 'throw' | 'broom' | 'shield' | 'dance' | 'tied' | 'cheer' | 'panic' | 'down' | 'walk' | 'drill' | 'lotus' | 'bat' | 'umbrella'; /** 0–1 through a blow or a throw. */ swing: number; aim: number; recoil: number; time: number; style: number; flash: number; spin?: number; /** Size, for whoever flies off. */ size?: number; /** 0–1, beat of the music, and noise swallowed (0–4). */ beat?: number; load?: number
+  act: 'gun' | 'throw' | 'broom' | 'shield' | 'dance' | 'tied' | 'cheer' | 'panic' | 'down' | 'walk' | 'drill' | 'lotus' | 'bat' | 'umbrella'; /** 0–1 through a blow or a throw. */ swing: number; aim: number; recoil: number; time: number; style: number; flash: number; spin?: number; /** Size, for whoever flies off. */ size?: number; /** 0–1, beat of the music, and noise swallowed (0–4). */ beat?: number; load?: number; /** How hard the weapon kicks, 0–1, and a blow just taken, 0–1. */ force?: number; ouch?: number
 }
 const INDEX = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<Bone, number>
 const I = new THREE.Matrix4(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), out = new THREE.Matrix4(), grip4 = new THREE.Matrix4(), axe = new THREE.Matrix4()
@@ -169,6 +175,13 @@ const STANCE: Partial<Record<Who, { hip: number; lean: number; step: number; lif
   vecino: { hip: 129, lean: 14, step: .55, lift: .25 }, escoba: { hip: 119, lean: 22, step: 1.1, lift: 1 }, senora: { hip: 136, lean: -5, step: .45, lift: .3 }, revisor: { hip: 139, lean: -4, step: .6, lift: .4 }, tardon: { hip: 124, lean: 27, step: 1.3, lift: 1.35 }, obrero: { hip: 124, lean: 15, step: .7, lift: .5 }, presidente: { hip: 139, lean: -9, step: .7, lift: .5 },
   portero: { hip: 128, lean: -7, step: .6, lift: .3 }, abogada: { hip: 141, lean: 2, step: .8, lift: .5 }, socorrista: { hip: 134, lean: -6, step: 1, lift: .8 }, yogui: { hip: 131, lean: 0, step: .5, lift: .3 }, paraguas: { hip: 128, lean: 10, step: .9, lift: .9 },
 }
+/** How each one goes about, and the metres of a whole cycle: the foot that stands must not slide. The crew run with the weapon up. */
+const GAIT: Partial<Record<Who, readonly [Move, number]>> = {
+  vecino: ['sleepy', 1.35], escoba: ['dash', 2.6], senora: ['shuffle', 1.25], revisor: ['walk', 1.6], tardon: ['dash', 2.9], obrero: ['walk', 1.55], presidente: ['stroll', 1.75], portero: ['shuffle', 1.35], abogada: ['stroll', 1.8], socorrista: ['run', 2.8], paraguas: ['run', 2.5],
+}
+const RUN: readonly [Move, number] = ['rifle', 2.95], ARMS = 92, LEGS = 130.6
+/** From the clip (forward, up, to its right) to the picture, where bodies run along x turned a little towards the camera. */
+const facing = (f: number, u: number, side: number, turn: number, size: number): V => [(f * Math.cos(turn) - side * Math.sin(turn)) * size, u * size, (f * Math.sin(turn) + side * Math.cos(turn)) * size]
 const LEG = .92, ARM = 1, HEAD = 1.04, HIP = 131, TALL = .0063, RAD = Math.PI / 180
 const casts = new Map<Who, { geometry: THREE.BufferGeometry; tail: Tail; broad: number }>()
 const castOf = (who: Who) => {
@@ -176,8 +189,11 @@ const castOf = (who: Who) => {
   if (!c) { if (who in NEIGHBOURS) { const n = NEIGHBOURS[who as keyof typeof NEIGHBOURS], s = new Body(); base(s, n.look); n.dress(s); c = { geometry: s.build(), tail: 'none', broad: n.look.broad } } else c = buildCast(who as FighterId); casts.set(who, c) }
   return c
 }
-/** Bodies are shared between games; the page lets go of them when it closes. */
-export function forgetCasts() { for (const c of casts.values()) c.geometry.dispose(); casts.clear() }
+export const castReady = (who: Who) => casts.has(who)
+/** Bodies are shared between games: closing a mission frees the graphics card but keeps the shapes, so OTRA VEZ starts at once. */
+export function releaseCasts() { for (const c of casts.values()) c.geometry.dispose() }
+/** Leaving the game lets go of them. */
+export function forgetCasts() { releaseCasts(); casts.clear() }
 
 export class Person {
   readonly group = new THREE.Group()
@@ -186,8 +202,10 @@ export class Person {
   private toon: THREE.MeshToonMaterial
   private meshes: THREE.SkinnedMesh[]
   private cast: ReturnType<typeof castOf>
-  private blend = { crouch: 0, lean: 0, air: 0 }
+  private blend = { crouch: 0, lean: 0, air: 0, sink: 0, fell: 0, blow: 0, band: 0 }
   private hands: [V, V] | null = null
+  private clip: number[] = []
+  private act: number[] = []
   constructor(readonly who: Who, private steps: THREE.Texture, private ink: THREE.Material, shadow: boolean) {
     this.cast = castOf(who); this.skeleton = new THREE.Skeleton(BONES.map(() => new THREE.Bone())); this.skeleton.update = () => {}; this.skeleton.computeBoneTexture()
     this.toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.steps })
@@ -206,15 +224,24 @@ outgoingLight += (vec3(.32, .5, .8) * smoothstep(.1, .6, -normal.x) + vec3(1., .
   /** Poses the body and returns where a held object goes (hands), as a matrix in the street. */
   pose(p: PoseIn, dt: number): THREE.Matrix4 {
     const b = this.blend, own = STANCE[this.who], k = 1 - Math.exp(-18 * dt), air = p.ground ? 0 : 1, dance = p.act === 'dance' && p.ground
-    b.crouch += (p.crouch - b.crouch) * k; b.air += (air - b.air) * k; b.lean += ((own ? own.lean + (p.pace > .1 ? 4 : 0) : p.pace > .1 && p.act !== 'dance' ? 13 : 3) - b.lean) * k
-    const s = p.stride * 2, run = Math.min(1, p.pace) * (1 - b.air), beat = p.time * Math.PI * 2 * 1.05 + p.style, bop = Math.abs(Math.sin(beat))
+    b.crouch += (p.crouch - b.crouch) * k; b.air += (air - b.air) * k; b.lean += ((own ? own.lean + (p.pace > .1 ? 4 : 0) : p.pace > .1 && p.act !== 'dance' ? 7 : 3) - b.lean) * k
+    // Weight: whoever lands bends the knees as much as the fall was long.
+    if (p.ground && b.fell < -4) b.sink = Math.min(1, -b.fell / 14); b.fell = p.ground ? 0 : p.vy; b.sink *= Math.exp(-13 * dt)
+    // A blow is given with the whole trunk: back while it is announced, forward when it lands.
+    const winding = p.swing > 0 && p.act !== 'bat' && p.act !== 'gun' && p.act !== 'lotus' ? p.swing < .75 ? -1 : 1 : 0; b.blow += (winding - b.blow) * (1 - Math.exp(-(winding > 0 ? 34 : 12) * dt))
+    const kick = p.recoil * (p.force ?? .3), ouch = p.ouch ?? 0
+    // Whole movements recorded by an animator: the way of walking, and on top of it the blow, the pain or the party.
+    const [gait, cycle] = GAIT[this.who] ?? RUN, s = p.stride / cycle * Math.PI * 2, go = sample(gait, p.stride / cycle, this.clip), hurls = p.swing > 0 && (p.act === 'walk' || p.act === 'throw' || p.act === 'gun')
+    const over: Move | null = ouch > 0 && (p.act === 'gun' || p.act === 'bat') ? 'hit' : hurls ? 'throw' : p.act === 'cheer' ? 'cheer' : p.act === 'bat' ? 'swing' : null
+    const act = over && sample(over, over === 'hit' ? 1 - ouch : over === 'cheer' ? p.time / 1.67 + p.style : blowAt(over, p.swing, over === 'swing' ? .4 : .75), this.act)
+    const run = Math.min(1, p.pace) * (1 - b.air), beat = p.time * Math.PI * 2 * 1.05 + p.style, bop = Math.abs(Math.sin(beat))
     const lotus = p.act === 'lotus', sit = p.act === 'tied' || lotus, idle = Math.sin(p.time * 3.2 + p.style) * 1.6 * (1 - run)
-    let hy = (own?.hip ?? HIP) - b.crouch * 86 + idle + Math.abs(Math.cos(s)) * 9 * run * (own?.lift ?? 1) - (dance ? (1 - bop) * 16 : 0) - (sit ? 60 : 0) + b.air * 5, hx = -b.crouch * 14
-    if (dance) hx += Math.sin(beat) * 9
+    let hy = (own?.hip ?? HIP) - b.crouch * 86 + idle + (go[0] - .89) * LEGS * .55 * run - (dance ? (1 - bop) * 16 : 0) - (sit ? 60 : 0) + b.air * 5 - b.sink * 30, hx = -b.crouch * 14 + b.blow * 13 - kick * 10 - ouch * 12
+    if (dance) hx += Math.sin(beat) * 9; if (act && over !== 'cheer') hx += act[1] * 60; if (over === 'cheer') hy += (act![0] - .9) * 90
     // Feet: run cycle on the ground, tucked in the air, one knee down when crouching.
     const foot = (o: number): V => {
-      const a = s + o * Math.PI, rest: V = [o ? -21 : 21, 0, o ? 17 : -17], go: V = [Math.cos(a) * 68 * (own?.step ?? 1), Math.max(0, -Math.sin(a)) * 52 * (own?.lift ?? 1), o ? 13 : -13]
-      const f: V = [0, 1, 2].map(i => rest[i] + (go[i] - rest[i]) * run) as V, up = p.vy > 0 ? 1 : .55
+      const j = 11 + o * 4, rest: V = [o ? -21 : 21, 0, o ? 17 : -17], step: V = [go[j] * LEGS * .92, Math.max(0, go[j + 1]) * LEGS, (o ? 14 : -14) + go[j + 2] * 20]
+      const f: V = [0, 1, 2].map(i => rest[i] + (step[i] - rest[i]) * run) as V, up = p.vy > 0 ? 1 : .55
       f[0] += (o ? -26 : 34) * b.air * up; f[1] += (o ? 34 : 76) * b.air * up; f[0] += (o ? -34 : 30) * b.crouch
       if (dance) { f[0] = o ? -26 : 26; f[1] = Math.max(0, Math.sin(beat + o * Math.PI)) * 22 } if (lotus) return [o ? 34 : 10, 44, o ? -26 : 28]; if (sit) return [64, 0, o ? 15 : -15]
       return f
@@ -225,13 +252,13 @@ outgoingLight += (vec3(.32, .5, .8) * smoothstep(.1, .6, -normal.x) + vec3(1., .
     if (spin) this.root.multiply(new THREE.Matrix4().makeTranslation(0, 130, 0)).multiply(new THREE.Matrix4().makeRotationZ(spin)).multiply(new THREE.Matrix4().makeTranslation(0, -130, 0))
     if (p.act === 'down') this.root.multiply(new THREE.Matrix4().makeRotationZ(1.35)).multiply(new THREE.Matrix4().makeTranslation(20, 0, 0))
     for (const m of this.meshes) m.scale.x = p.face
-    const yaw = (dance || p.act === 'cheer' ? 12 + Math.sin(beat / 2) * 26 : sit ? 34 : p.act === 'walk' ? 44 : 56) * RAD, lean = -(b.lean * (dance ? 0 : 1) + b.crouch * 22) * RAD
+    const yaw = (dance || p.act === 'cheer' ? 12 + Math.sin(beat / 2) * 26 : sit ? 34 : p.act === 'walk' ? 44 : 56) * RAD + go[3] * .7 * run + (act && over !== 'cheer' ? act[3] * .55 : 0), lean = -((go[2] * 32 * run) + (act ? act[2] * 34 : 0) + b.lean * (dance ? 0 : 1) + b.crouch * 22 + b.blow * 18 - kick * 9 - ouch * 26 + b.sink * 9) * RAD
     const chest = new THREE.Matrix4().makeRotationZ(lean + (dance ? Math.sin(beat) * .13 : 0)).multiply(new THREE.Matrix4().makeRotationY(yaw)).scale(new THREE.Vector3(.96, .95, .96)).setPosition(hx, hy + 8, 0)
     this.set('chest', chest); this.set('hips', new THREE.Matrix4().makeRotationZ(lean * .3).multiply(new THREE.Matrix4().makeRotationY(yaw * .8)).scale(new THREE.Vector3(.97, 1, .97)).setPosition(hx, hy, 0))
     const neck = new THREE.Vector3(0, SIZE.neck, 0).applyMatrix4(chest), look = p.act === 'gun' ? p.aim : 0
-    const head = new THREE.Matrix4().makeRotationZ(lean * .3 + look * .32 + (dance ? Math.sin(beat) * -.18 : 0)).multiply(new THREE.Matrix4().makeRotationY(yaw * (dance ? .6 : .86))).scale(new THREE.Vector3(HEAD, HEAD * (1 + p.recoil * .03), HEAD)).setPosition(neck.x + 2, neck.y - 3, 0)
+    const head = new THREE.Matrix4().makeRotationZ(lean * .3 + look * .32 - go[4] * .35 * run - (act ? act[4] * .5 : 0) + (dance ? Math.sin(beat) * -.18 : 0)).multiply(new THREE.Matrix4().makeRotationY(yaw * (dance ? .6 : .86))).scale(new THREE.Vector3(HEAD, HEAD * (1 + p.recoil * .03), HEAD)).setPosition(neck.x + 2, neck.y - 3, 0)
     this.set('head', head)
-    const blink = (p.time + p.style) % 3.1 < .12 || dance || p.flash >= 1 ? .2 : 1, shout = p.act === 'panic' || p.act === 'cheer' || dance ? 2.4 : p.recoil > .5 ? 1.7 : 1
+    const blink = (p.time + p.style) % 3.1 < .12 || dance || p.flash >= 1 ? .2 : 1, shout = ouch > 0 || p.act === 'panic' || p.act === 'cheer' || dance ? 2.4 : p.recoil > .5 ? 1.7 : 1
     this.set('eyes', new THREE.Matrix4().multiplyMatrices(head, new THREE.Matrix4().makeScale(1, blink, 1).setPosition(0, 36.5, 27))); this.set('mouth', new THREE.Matrix4().multiplyMatrices(head, new THREE.Matrix4().makeScale(1, shout, 1).setPosition(0, 12.5, 28.6)))
     for (const side of [-1, 1]) this.set(side < 0 ? 'browL' : 'browR', new THREE.Matrix4().multiplyMatrices(head, new THREE.Matrix4().setPosition(side * 13, 47.5, 27)))
 
@@ -239,10 +266,15 @@ outgoingLight += (vec3(.32, .5, .8) * smoothstep(.1, .6, -normal.x) + vec3(1., .
     const sy = hy + 60, ca = Math.cos(p.aim), sa = Math.sin(p.aim), grip: V = [hx + 14 + ca * (26 - p.recoil * 11), sy + sa * (28 - p.recoil * 9) - 6 * ca, 24]
     let a: V = [grip[0] + ca * 24, grip[1] + sa * 24 - 4, 10], c: V = [grip[0] - ca * 6, grip[1] - sa * 6 - 8, 34]
     const w = Math.sin(s) * 34 * run
+    const swinging = p.act === 'walk' || p.act === 'throw' || over === 'hit' || over === 'cheer'
     // The lady waits with her fists on her hips; the president lectures with one finger up.
-    if (this.who === 'revisor' && p.act === 'walk' && p.swing > 0) { a = [30, hy + 20, 0]; c = p.swing < .75 ? [10, hy + 128, 40] : [74, hy + 62, 26] }
-    else if (this.who === 'senora' && p.act === 'walk') { a = [22, hy + 22, -48]; c = p.swing > 0 ? p.swing < .75 ? [-30, hy + 128 + p.swing * 12, 42] : [66, hy + 60, 30] : [-6, hy + 22, 58] }
-    else if (p.act === 'walk' || p.act === 'throw') { a = [18 + w, hy + 8 + Math.abs(w) * .3, -26]; c = [14 - w, hy + 8 + Math.abs(w) * .3, 34]; if (p.swing > 0) { const t = p.swing; c = t < .75 ? [-34, hy + 108 + t * 12, 42] : [66, hy + 70, 30] } }
+    if (this.who === 'senora' && !p.swing && p.act === 'walk') { a = [22, hy + 22, -48]; c = [-6, hy + 22, 58] }
+    else if (swinging || p.act === 'gun' && p.swing > 0) {
+      // Arms of the clip, hung from this body's own shoulders. The hero only lets go of the weapon with one hand.
+      const from = act ?? go, still = act ? 1 : run, hang = [[.1, -.86, -.3], [.02, -.86, .3]]
+      const at = (o: 0 | 1): V => { const v = [0, 1, 2].map(i => hang[o][i] + (from[5 + o * 3 + i] - hang[o][i]) * still), d = facing(v[0], v[1], v[2], .55, ARMS), q = v1.set((o ? -1 : 1) * SIZE.shoulderX * this.cast.broad, SIZE.shoulderY - 4, 0).applyMatrix4(chest); return [q.x + d[0], q.y + d[1], q.z + d[2]] }
+      if (swinging) a = at(0); c = at(1)
+    }
     else if (p.act === 'drill') { const q = p.swing > 0 && p.swing < .75 ? Math.sin(p.time * 70) * 5 : 0; a = [70, hy + 32 + q, -16]; c = [66, hy + 32 + q, 36] }
     else if (p.act === 'broom') { const t = p.swing, up = t > 0 ? (t < .7 ? 1 : -1) : 0; a = up < 0 ? [68, hy + 44, 4] : [38 - up * 40, hy + 34 + up * 52, 4]; c = up < 0 ? [22, hy + 40, 34] : [6 - up * 22, hy + 16 + up * 78, 34] }
     else if (lotus) { const up = p.swing > 0 ? 1 : 0; a = up ? [18, hy + 122, -30] : [44, hy + 8, -44]; c = up ? [14, hy + 122, 30] : [30, hy + 8, 50] }
@@ -250,20 +282,18 @@ outgoingLight += (vec3(.32, .5, .8) * smoothstep(.1, .6, -normal.x) + vec3(1., .
     else if (p.act === 'shield') { const push = p.swing > .7 ? 26 : p.swing > 0 ? -10 : 0; a = [46 + push, hy + 34, -6]; c = p.swing > 0 ? [42 + push, hy + 22, 30] : [66, hy + 122 + Math.sin(p.time * 9) * 7, 40] }
     else if (dance) { const st = Math.floor(p.style * 3) % 3, q = Math.sin(beat); a = st === 0 ? [30, hy + 128 + q * 16, -34] : st === 1 ? [52, hy + 60 + q * 40, -20] : [30 + q * 26, hy + 96, -30]; c = st === 0 ? [-20, hy + 128 - q * 16, 44] : st === 1 ? [-46, hy + 60 - q * 40, 40] : [-14 + q * 26, hy + 34, 44] }
     else if (p.act === 'panic') { a = [30, hy + 132 + w * .3, -34]; c = [-10, hy + 132 - w * .3, 44] }
-    else if (p.act === 'cheer') { const q = bop * 14; a = [34, hy + 118 + q, -36]; c = [-22, hy + 126 + q, 44] }
     else if (sit) { a = [-18, hy + 10, -16]; c = [-20, hy + 10, 18] }
     else if (p.act === 'down') { a = [30, 120, -40]; c = [-30, 110, 40] }
     // The bat: both hands go from behind the ear, through the ball, to over the shoulder.
     const cut = p.act === 'bat' ? 1 - (1 - p.swing) ** 2.2 : 0, turn = 2.5 - cut * 4.1
     if (p.act === 'bat') { const q: V = [hx + 12 + Math.sin(cut * Math.PI) * 44, sy + 22 - cut * 12, 34 - cut * 30]; a = [q[0] + Math.cos(turn) * 12, q[1] + Math.sin(turn) * 12, q[2]]; c = q }
-    if (p.act === 'gun' && p.swing > 0) c = p.swing > .5 ? [-20, hy + 116, 40] : [60, hy + 66, 34]
     // Arms take a moment to arrive: anticipation is what makes a blow readable.
     if (own) { if (this.hands) { const e = 1 - Math.exp(-(p.act === 'broom' && p.swing > .7 ? 40 : 20) * dt); a = this.hands[0].map((q, i) => q + (a[i] - q) * e) as V; c = this.hands[1].map((q, i) => q + (c[i] - q) * e) as V } this.hands = [a, c] }
     for (const side of ['L', 'R'] as const) {
       const lead = side === 'L', from = new THREE.Vector3((lead ? 1 : -1) * SIZE.shoulderX * this.cast.broad, SIZE.shoulderY - 4, 0).applyMatrix4(chest).toArray() as V, arm = reach(from, lead ? a : c, SIZE.arm * ARM, SIZE.fore * ARM, [-.4, -1, lead ? -.4 : .6])
       this.limb(`arm${side}`, from, arm.joint, [.6, .2, .8], 1, ARM); this.limb(`fore${side}`, arm.joint, arm.end, [.35, .5, .8], 1.12, ARM)
       const hip: V = [hx + (lead ? 5 : -5), hy - 6, lead ? -15 : 15], f = foot(lead ? 0 : 1); f[1] += SIZE.ankle
-      const leg = reach(hip, f, SIZE.thigh * LEG, SIZE.shin * LEG, [1, .1, lead ? .1 : .4]), toes = run * Math.max(0, Math.sin(s + (lead ? 0 : Math.PI))) * .7 + b.air * .5
+      const leg = reach(hip, f, SIZE.thigh * LEG, SIZE.shin * LEG, [1, .1, lead ? .1 : .4]), toes = run * Math.max(-.5, Math.min(1.1, go[lead ? 14 : 18])) * .75 + b.air * .5
       this.limb(`thigh${side}`, hip, leg.joint, [1, .2, .35], .96, LEG); this.limb(`shin${side}`, leg.joint, leg.end, [1, .2, .35], .96, LEG)
       this.set(`foot${side}`, new THREE.Matrix4().makeRotationZ(-toes).multiply(new THREE.Matrix4().makeRotationY(68 * RAD)).scale(new THREE.Vector3(1.05, 1, 1.05)).setPosition(...leg.end))
     }
@@ -276,6 +306,8 @@ outgoingLight += (vec3(.32, .5, .8) * smoothstep(.1, .6, -normal.x) + vec3(1., .
       for (let i = 0; i < 3; i++) { const t = Math.max(-.4, Math.min(1.5, .22 + run * .75 + i * .06 - p.vy * .05 + Math.sin(p.time * 5 - i) * .07)), to: V = [from[0] - Math.sin(t) * size, from[1] - Math.cos(t) * size, from[2] - Math.sin(t) * 7]; this.limb(`tail${i as 0 | 1 | 2}`, from, to, [1, .01, .45], .9, .9); from = to }
     }
     if (this.who === 'cosa') for (const [bone, y, r] of CONES) { const pump = 1 + (p.beat ?? 0) * (.1 + (p.load ?? 0) * .07); this.set(bone, new THREE.Matrix4().multiplyMatrices(chest, new THREE.Matrix4().makeScale(1 + (p.beat ?? 0) * .8, pump, pump).setPosition(-46 - (p.beat ?? 0) * (r / 5), y, -66))) }
+    // The ends of the band: down when standing, flat when running, up when falling.
+    if (this.who === 'cosa') { const goal = 1.15 - run * 1.05 + (p.ground ? 0 : p.vy > 0 ? .5 : -.7) + Math.sin(p.time * 11) * .12 * (run + .3); b.band += (goal - b.band) * (1 - Math.exp(-12 * dt)); const knot = v1.set(-35, 51, -8).applyMatrix4(head); this.set('tail2', new THREE.Matrix4().makeRotationZ(b.band).setPosition(knot.x, knot.y, knot.z + 5)) }
     this.skeleton.boneTexture!.needsUpdate = true
     if (p.flash > 1) this.toon.emissive.setRGB(.9, .04, .06); else this.toon.emissive.setScalar(p.flash > 0 ? p.flash * .5 : 0)
     // Where the prop goes: the gun turns with the aim, the broom with the blow.

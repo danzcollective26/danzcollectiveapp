@@ -102,14 +102,14 @@ export function FotoPanel({ src, onSave, onClose }: { src: string; onSave: () =>
 }
 
 /** Un trabajo de cerca: el turno entero se hace tocando el dibujo. */
-export function FaenaPanel({ job, name, left, done, onDone, onRuido, onClose }: { job: Job; name: string; left: number; done: number; onDone: () => void; onRuido: (r: Ruido) => void; onClose: () => void }) {
+export function FaenaPanel({ job, name, left, done, onDone, onRuido, onClose }: { job: Job; name: string; left: number; done: number; onDone: (paga?: number) => void; onRuido: (r: Ruido) => void; onClose: () => void }) {
   const juego = useRef<Juego | null>(null), [, repinta] = useState(0), visto = useRef("")
   juego.current ??= FAENAS[job]!()
   const g = juego.current, cobra = useRef(onDone), ruido = useRef(onRuido)
   useEffect(() => { cobra.current = onDone; ruido.current = onRuido })
   const ref = useLienzo((c, now) => {
     g.pinta(c, now)
-    for (let i = g.cobra(); i > 0; i--) cobra.current()
+    for (let i = g.cobra(); i > 0; i--) cobra.current(g.vale)
     // los botones ocultos y el rótulo siguen al dibujo sin repintar React a cada fotograma
     const k = `${g.grito}|${g.botones().map((b) => b.name).join()}`
     if (k !== visto.current) { visto.current = k; repinta((v) => v + 1); if (g.bien && /PLENO|nave/.test(g.grito)) ruido.current(job === "bolera" ? "bolas" : "palmas") }

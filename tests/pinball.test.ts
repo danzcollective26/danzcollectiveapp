@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BALL_SAVE_MS, COMBO_MS, COMBO_POINTS, SKILL_POINTS, ballBonus, createPinball, drain, hit, laneChange, launch, multiplierFor, nudge, readyBall } from '../src/arcade/pinball/scoring.ts'
+import { BALL_SAVE_MS, COMBO_MS, COMBO_POINTS, SUPER, ballBonus, createPinball, drain, hit, laneChange, launch, multiplierFor, displayLines, modeShots, nudge, readyBall, shotLights, skillPoints } from '../src/arcade/pinball/scoring.ts'
 
 const playing = (now = 0) => launch(readyBall(createPinball()), now)
 
@@ -19,7 +19,7 @@ test('major shots within 4 s build the chain into the multiplier', () => {
   s = hit(s, 'loop', 5 * 3000 + 4100); assert.equal(s.chain, 1, 'a gap over 4 s breaks the chain'); assert.equal(s.multiplier, 3, 'the multiplier is kept until the drain')
 })
 
-test('drop bank and J-K-O light the jackpots; two banks also start Jokano Rage', () => {
+test('drop bank and J-K-O light the jackpots; a bank starts the mode', () => {
   let s = playing()
   for (let bank = 0; bank < 2; bank++) for (let i = 0; i < 4; i++) s = hit(s, 'drop', bank * 1000 + i, i)
   assert.equal(s.banks, 2); assert.equal(s.miniLit, true); assert.ok(s.rage)
@@ -65,7 +65,7 @@ test('missions pay 100.000 once per session', async () => {
   const antro = tableById('antro')
   let s = launch(readyBall(createPinball(0, antro.text, antro.layout.drops.count, antro.missions)), 0)
   for (const i of [0, 1, 2]) s = hit(s, 'jko', i * 10, i)
-  assert.equal(s.missionsDone[0], true); assert.match(s.message, /MISIÓN CUMPLIDA/)
+  assert.equal(s.missionsDone[0], true); assert.ok(s.events.some(e => /MISIÓN CUMPLIDA/.test(e.text)))
   const after = s.score
   for (const i of [0, 1, 2]) s = hit(s, 'jko', 1000 + i * 10, i)
   // The second set also starts multiball and reaches level 2 (flat 25.000 × level), but no second mission bonus.
@@ -123,14 +123,14 @@ test('Shangó: the raised ramp climbs, stays up, lands at its exit and scores as
 
 test('deeper rules: skill shot, ball lock to multiball with jackpots, extra ball and the wizard mode', async () => {
   const { tableById } = await import('../src/arcade/pinball/tables.ts')
-  const { cycleSkill, SKILL_POINTS, JACKPOT, WIZARD_MS } = await import('../src/arcade/pinball/scoring.ts')
+  const { cycleSkill, JACKPOT, WIZARD_MS } = await import('../src/arcade/pinball/scoring.ts')
   const antro = tableById('antro')
   // Skill shot: the letter lit when the ball is launched pays if it is hit within 5 s.
   let s = readyBall(createPinball(0, antro.text, antro.layout.drops.count, antro.missions))
   s = cycleSkill(s); assert.equal(s.skill, 1)
   s = launch(s, 0)
   let before = s.score; s = hit(s, 'jko', 1000, 1)
-  assert.ok(s.score - before >= SKILL_POINTS, 'skill shot paid'); assert.match(s.message, /SKILL SHOT/)
+  assert.ok(s.score - before >= skillPoints(0), 'skill shot paid'); assert.match(s.message, /SKILL SHOT/)
   // Lock: a letter set lights it, two saucer visits lock two balls and start multiball.
   for (const i of [0, 2]) s = hit(s, 'jko', 2000 + i, i)
   assert.equal(s.lockLit, true); assert.equal(s.extraBalls, 0, 'tables with a saucer do not start multiball from letters alone')
@@ -141,8 +141,9 @@ test('deeper rules: skill shot, ball lock to multiball with jackpots, extra ball
   assert.ok(s.score - before >= JACKPOT, 'major shots pay jackpots during multiball'); assert.match(s.message, /JACKPOT/)
   // Ball save gives the ball back once, with a short save after the automatic relaunch.
   let b = launch(readyBall(createPinball(0, antro.text)), 0)
-  b = drain(b, 1000); assert.equal(b.phase, 'launch'); assert.equal(b.shootAgain, true); assert.match(b.message, /SHOOT AGAIN/)
-  b = launch(b, 2000); assert.equal(b.ballSaveUntil, 5000)
+  b = drain(b, 1000); assert.equal(b.phase, 'launch'); assert.equal(b.shootAgain, true); assert.match(b.message, /BOLA SALVADA/)
+  b = launch(b, 2000); assert.equal(b.ballSaveUntil, 0, 'each ball is saved once')
+  b = drain(b, 2500); assert.equal(b.ball, 2)
   // Wizard: one multiball, one completed mode and three letter sets.
   let w = { ...s, counts: { ...s.counts, ragesDone: 1, letterSets: 3 } }
   w = hit(w, 'sling', 20_000); assert.ok(w.wizard && w.wizard.until === 20_000 + WIZARD_MS); assert.match(w.message, /AFTER HASTA EL AMANECER/)
@@ -183,8 +184,8 @@ test('Shangó: RAYO then TRUENO in a row pays the lightning combo once', async (
 test('the skill shot also counts on the blinking top lane, once', () => {
   const s = launch({ ...readyBall(createPinball()), skill: 1 }, 0)
   const first = hit(s, 'toplane', 500, s.skill)
-  assert.match(first.message ?? '', /SKILL SHOT/); assert.ok(first.score >= SKILL_POINTS)
-  assert.ok(hit(first, 'toplane', 600, s.skill).score - first.score < SKILL_POINTS, 'only once')
+  assert.match(first.message ?? '', /SKILL SHOT/); assert.ok(first.score >= skillPoints(0))
+  assert.ok(hit(first, 'toplane', 600, s.skill).score - first.score < skillPoints(0), 'only once')
 })
 
 test('each venue is bigger and harder than the one before', async () => {
@@ -225,4 +226,73 @@ test('bosses: only the bigger venues have one, each takes more hits, pays, rests
   assert.equal(bossLeft(s, 10_000 + BOSS_REST_MS), hits + 1, 'it comes back with one more hit')
   s = hit(s, 'boss', 10_000 + BOSS_REST_MS); assert.equal(s.bossHp, hits)
   assert.equal(bossLeft(createPinball(), 1e9), 0, 'a table without a boss never shows one')
+})
+
+test('a jackpot pays whatever the last call-out said, and the saucer needs a ramp in between', async () => {
+  const { tableById } = await import('../src/arcade/pinball/tables.ts')
+  const antro = tableById('antro')
+  let s = launch(readyBall(createPinball(0, antro.text, antro.layout.drops.count)), 0)
+  s = { ...s, locks: 1, lockLit: true }
+  s = hit(s, 'saucer', 10); assert.equal(s.extraBalls, 2); assert.equal(s.jackpots, 0, 'the lock that starts it pays none')
+  for (let i = 0; i < 3; i++) s = hit(s, 'ramp', 1000 * (i + 1))
+  assert.equal(s.jackpots, 3)
+  s = hit(s, 'saucer', 5000); assert.equal(s.jackpots, 4)
+  s = hit(s, 'saucer', 7000); assert.equal(s.jackpots, 4); assert.equal(shotLights(s, 7000).saucer, null)
+  s = hit(s, 'loop', 8000); s = hit(s, 'saucer', 9000); assert.equal(s.jackpots, 6)
+})
+
+test('the bonus and the tilt are told before the next ball', () => {
+  let s = playing(); s = hit(s, 'ramp', 20_000); s = drain(s, 30_000)
+  assert.deepEqual(s.events.map(e => e.event), ['bonus', 'ball']); assert.match(s.message, /BONUS/)
+  s = launch(s, 31_000); for (let i = 0; i < 4; i++) s = nudge(s, 31_000)
+  s = drain(s, 60_000); assert.deepEqual(s.events.map(e => e.event), ['lostBall', 'ball'])
+})
+
+test('the tilt meter cools down: spaced nudges never tilt', () => {
+  let s = playing(); for (let i = 0; i < 12; i++) s = nudge(s, i * 5000)
+  assert.equal(s.phase, 'playing')
+  for (let i = 0; i < 4; i++) s = nudge(s, 100_000 + i * 100)
+  assert.equal(s.phase, 'tilt')
+})
+
+test('one bank opens the mode; it asks for four, five and then six shots, and the saucer counts', () => {
+  assert.deepEqual([0, 1, 2, 5].map(modeShots), [4, 5, 6, 6])
+  let s = playing(); for (let i = 0; i < 4; i++) s = hit(s, 'drop', i, i)
+  assert.ok(s.rage); assert.equal(s.rage!.hits, 0); assert.equal(shotLights(s, 10).ramp, 'mode')
+  s = hit(s, 'ramp', 10_000); s = hit(s, 'saucer', 12_000); s = hit(s, 'ramp', 20_000); assert.ok(s.rage)
+  s = hit(s, 'ramp', 30_000); assert.equal(s.rage, null); assert.equal(s.counts.ragesDone, 1); assert.ok(s.events.some(e => e.event === 'modeDone'))
+  const before = s.score; s = hit(s, 'loop', 40_000); assert.ok(s.score - before >= SUPER)
+})
+
+test('every text of the display fits in its 128 dots, on every table', async () => {
+  const { TABLES, tableById } = await import('../src/arcade/pinball/tables.ts')
+  const { dmdWidth } = await import('../src/arcade/pinball/dmdFont.ts')
+  const { drainExtra } = await import('../src/arcade/pinball/scoring.ts')
+  const kinds = ['drop', 'ramp', 'loop', 'jko', 'saucer', 'boss', 'skyramp', 'toplane', 'kickback', 'pop'] as const
+  let seed = 5; const rnd = (n: number) => (seed = (seed * 16807) % 2147483647) % n
+  const seen = new Set<string>()
+  for (const { id } of TABLES) for (let g = 0; g < 25; g++) {
+    const t = tableById(id); let now = 0, s = readyBall(createPinball(0, t.text, t.layout.drops.count, t.missions, t.tier, t.layout.boss?.hits))
+    for (let i = 0; i < 900 && s.phase !== 'over'; i++) {
+      now += 400; const was = s.events
+      s = s.phase === 'launch' ? launch(s, now) : rnd(150) === 0 ? (s.extraBalls ? drainExtra(s) : drain(s, now)) : rnd(200) === 0 ? nudge(nudge(nudge(nudge(s, now), now), now), now) : hit(s, kinds[rnd(kinds.length)], now, rnd(3))
+      if (s.events !== was) for (const e of s.events) { seen.add(e.event); assert.ok(dmdWidth(e.big, 2) <= 128, `${id}: ${e.big}`); assert.ok(dmdWidth(e.line) <= 128, `${id}: ${e.line}`) }
+      const d = displayLines(s, now); assert.ok(dmdWidth(d.top) <= 128 && dmdWidth(d.bottom) <= 128, `${id}: ${d.top} / ${d.bottom}`)
+    }
+  }
+  for (const e of ['multiball', 'wizard', 'super', 'modeDone', 'jackpot', 'bossDown', 'extraBall', 'combo', 'tilt', 'saved', 'over']) assert.ok(seen.has(e), `${e} was tried`)
+})
+
+test('settings, progress and challenges read only what makes sense', async () => {
+  const { cleanProgress, cleanSettings, markProgress, parseChallenge, tableOpen } = await import('../src/arcade/pinball/settings.ts')
+  assert.deepEqual(cleanSettings({ sound: 'x', vibration: 0 }, true, true), { effects: 'soft', vibration: true, saver: false, sound: 'off' })
+  for (const bad of [null, '', '0', '-5', '1e9', '12.5', '9999999999', '12a']) assert.equal(parseChallenge(bad), null)
+  assert.equal(parseChallenge('412000'), 412_000)
+  let p = cleanProgress({ opened: ['nope'], tables: { antro: { missions: [0, 0, 99, 'x'], games: -1 } } })
+  assert.deepEqual(p, { opened: [], tables: { antro: { missions: [0], games: 0 } } })
+  const none = () => 0
+  assert.equal(tableOpen(p, 'amazonia', none), false)
+  p = markProgress(p, 'antro', [false, true, true, false], none, true)
+  assert.equal(tableOpen(p, 'amazonia', none), true, 'three missions in any number of games open the next table'); assert.deepEqual(p.opened, ['amazonia'])
+  assert.equal(tableOpen({ opened: ['amazonia'], tables: {} }, 'amazonia', none), true, 'an open table stays open')
 })
