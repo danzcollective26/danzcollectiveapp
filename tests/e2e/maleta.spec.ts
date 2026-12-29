@@ -96,3 +96,38 @@ test('the big gigs give a case that can be worn in every mode', async ({ page })
   await page.reload(); await page.getByRole('button', { name: 'Ajustes' }).click()
   await expect(page.getByRole('group', { name: 'Tu maleta' }).getByRole('button', { name: 'LA ÁCIDA' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('CON OBSTÁCULOS starts at once, says what is inside and changes it as pieces fall', async ({ page }) => {
+  // Three pieces per change instead of fifteen: dropping fifteen one by one is too slow without a graphics card.
+  await page.route('**/maleta/obstacles.ts*', async route => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace(/CHANGE = 15/, 'CHANGE = 3') }) })
+  await page.goto('/?seccion=arcade&juego=la-maleta')
+  await startMode(page, 'CON OBSTÁCULOS')
+  await expect(page.locator('.maleta-banner')).toContainText('PIVOTES'); await expect(page.locator('.maleta-change')).toHaveText('CAMBIA EN 3')
+  await expect(page.getByRole('list', { name: 'Encargo' })).toHaveCount(0)
+  for (let i = 2; i > 0; i--) await expect(async () => { if (await page.locator('.maleta-change').textContent() !== `CAMBIA EN ${i}`) await page.keyboard.press(i % 3 ? 'Space' : 'ArrowDown'); await expect(page.locator('.maleta-change')).toHaveText(`CAMBIA EN ${i}`, { timeout: 400 }) }).toPass({ timeout: 8000 })
+  await expect(async () => { await page.keyboard.press('Space'); await expect(page.getByRole('status').first()).toContainText('CINTA', { timeout: 400 }) }).toPass({ timeout: 8000 })
+  await page.keyboard.press('p'); await page.getByRole('dialog', { name: 'Pausa' }).getByRole('button', { name: 'SALIR' }).click(); await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible()
+})
+
+// Two levels with nothing in the way: one asks for a ball, the other for two that join.
+const easyShots = (page: Page) => page.route('**/maleta/shotLevels.ts*', async route => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace(/SHOT_LEVELS = /, 'SHOT_LEVELS = [0, 1].map(goal => ({ box: { x: 5, w: 3 }, bars: [], goal, queue: [0, 0, 0, 0, 0, 0] })) || ') }) })
+
+test('LA BOLA opens level after level: get the ball in and the next one opens', async ({ page }) => {
+  await easyShots(page); await page.goto('/?seccion=arcade&juego=la-maleta'); await startMode(page, 'LA BOLA')
+  const map = page.getByRole('dialog', { name: 'LA BOLA' }); await expect(map.getByRole('button', { name: 'Nivel 2, cerrado' })).toBeDisabled()
+  await map.getByRole('button', { name: /^Nivel 1\./ }).click(); await expect(page.locator('.maleta-goals')).toContainText('0/1')
+  await page.keyboard.press('Space')
+  const end = page.getByRole('dialog', { name: 'Fin de la partida' }); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 15000 })
+  await end.getByRole('button', { name: 'SIGUIENTE NIVEL' }).click(); await expect(page.locator('.maleta-next')).toHaveAttribute('aria-label', 'Sigue: bola rosa')
+})
+
+test('LA BOLA joins two balls alike and keeps the stars', async ({ page }) => {
+  await page.addInitScript(() => { if (!localStorage.getItem('danz-maleta-bola-v1')) localStorage.setItem('danz-maleta-bola-v1', '[3]') })
+  await easyShots(page); await page.goto('/?seccion=arcade&juego=la-maleta'); await startMode(page, 'LA BOLA')
+  const map = page.getByRole('dialog', { name: 'LA BOLA' }), end = page.getByRole('dialog', { name: 'Fin de la partida' })
+  await map.getByRole('button', { name: /^Nivel 2\. 0/ }).click(); await expect(page.locator('.maleta-goals')).toContainText('0/1')
+  // However slow the machine draws, it throws again only while the level is not over. A third ball still leaves three stars.
+  await expect(async () => { if (!await end.isVisible()) await page.keyboard.press('Space'); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 2500 }) }).toPass({ timeout: 20000 })
+  await end.getByRole('button', { name: 'VER NIVELES' }).click(); await expect(map.getByRole('button', { name: /^Nivel 2\. 3/ })).toBeEnabled(); await expect(map).toContainText('6/')
+  await map.getByRole('button', { name: 'Volver' }).click(); await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible()
+})

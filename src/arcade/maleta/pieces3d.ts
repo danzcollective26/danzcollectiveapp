@@ -93,8 +93,8 @@ export function createPieces(keep: <T extends { dispose: () => void }>(o: T) => 
   const ribs: [number, number][] = [[.68, .1], [.62, .03], [.575, .05], [.53, -.03], [.47, -.09], [.425, -.07], [.38, -.15], [.32, -.2], [.2, -.22]]
   // 5 · BOLA DE ESPEJOS: big tiles in a few printed tones that catch the light one by one.
   const time = { value: 0 }
-  const mirror = keep(new THREE.ShaderMaterial({
-    uniforms: { time },
+  const mirrorOf = (tint: string, dyed: number) => keep(new THREE.ShaderMaterial({
+    uniforms: { time, dye: { value: new THREE.Color().setStyle(tint, THREE.LinearSRGBColorSpace) }, dyed: { value: dyed } },
     vertexShader: `attribute float seed; varying vec3 vN; varying float vS; uniform float time;
       void main() { float a = time * .35, c = cos(a), s = sin(a); mat3 r = mat3(c, 0., -s, 0., 1., 0., s, 0., c); mat3 tilt = mat3(1., 0., 0., 0., .9, .43, 0., -.43, .9);
         vec3 p = tilt * r * position, n = tilt * r * normal; p.z *= .74; vS = seed; mat4 m = modelViewMatrix;
@@ -102,12 +102,13 @@ export function createPieces(keep: <T extends { dispose: () => void }>(o: T) => 
           m = m * instanceMatrix;
         #endif
         vN = mat3(m) * n; gl_Position = projectionMatrix * m * vec4(p, 1.); }`,
-    fragmentShader: `varying vec3 vN; varying float vS; uniform float time;
+    fragmentShader: `varying vec3 vN; varying float vS; uniform float time, dyed; uniform vec3 dye;
       void main() { float k = dot(normalize(vN), normalize(vec3(-.5, .62, .6))) + (vS - .5) * .5, two = fract(vS * 17.3);
         vec3 c = k > .93 ? vec3(1.) : k > .66 ? vec3(.75, .94, 1.) : k > .3 ? vec3(.53, .6, .86) : k > -.05 ? vec3(.35, .34, .62) : vec3(.2, .17, .38);
         if (two < .07 && k > .15) c = vec3(1., .3, .64); else if (two > .95 && k > .15) c = vec3(.85, 1., .12);
+        c = mix(c, k > .93 ? vec3(1.) : k > .66 ? mix(dye, vec3(1.), .45) : k > .3 ? dye : k > -.05 ? dye * .72 : dye * .45, dyed);
         if (sin(time * 2.1 + vS * 90.) > .975) c = vec3(1.); gl_FragColor = vec4(c, 1.); }`,
-  }))
+  })), mirror = mirrorOf('#ffffff', 0)
   const tiles = () => {
     const pos: number[] = [], nor: number[] = [], seeds: number[] = [], v = new THREE.Vector3(), rows = 12, R = .875; let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
     for (let i = 0; i < rows; i++) {
@@ -162,7 +163,9 @@ export function createPieces(keep: <T extends { dispose: () => void }>(o: T) => 
     dot(g, 250, '#bfefff30'); g.lineWidth = 30; g.strokeStyle = INK; g.beginPath(); g.arc(256, 256, 236, 0, 7); g.stroke(); g.lineWidth = 17; g.strokeStyle = '#bfefff'; g.setLineDash([62, 20]); g.stroke(); g.setLineDash([])
     g.save(); g.beginPath(); g.arc(256, 256, 244, 0, 7); g.clip(); g.translate(256, 256); g.rotate(-.5); g.fillStyle = INK; g.fillRect(-300, -58, 600, 116); g.fillStyle = PAPER; g.fillRect(-300, -48, 600, 96); g.fillStyle = '#ff2e3d'; g.font = `92px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FRÁGIL', 0, 5); g.restore()
   })) }) }]
-  return { levels, junk, glass, chrome, rubber, cone, std, flat, time, ink }
+  // The balls of LA BOLA: the same mirror ball dyed, and the plain one for the wild ball.
+  const facets = levels[5][2].geo, balls: Part[][] = [PINK, '#2f7bff', '#ff6a1f', '#ffc82e', ''].map(tint => [levels[5][0], levels[5][1], { geo: facets, mat: tint ? mirrorOf(tint, 1) : mirror }])
+  return { levels, balls, junk, glass, chrome, rubber, cone, std, flat, time, ink }
 }
 
 /** One picture of each piece for the panels, drawn with the same models. */
