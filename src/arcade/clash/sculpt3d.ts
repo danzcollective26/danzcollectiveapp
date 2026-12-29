@@ -173,7 +173,7 @@ export class SculptPose {
       const held = !lead && this.holds
       if (held) {
         // An axe rests over the shoulder and points ahead when it falls; the hand closes round it.
-        const swing = f.state === 'attack' && f.move !== 'jab' && f.move !== 'low' && !this.bare, way = (swing ? az.set(0.78, 0.6, 0.12) : f.state === 'hitstun' || f.state === 'attack' ? az.set(-0.86, 0.46, 0.22) : az.set(-0.5, 0.82, 0.3)).normalize().clone(), grip: V = [arm.end[0] + ay.x * 11, arm.end[1] + ay.y * 11, arm.end[2] + ay.z * 11]
+        const swing = f.state === 'attack' && f.move !== 'jab' && f.move !== 'low' && f.move !== 'super' && !this.bare, way = (swing ? az.set(0.78, 0.6, 0.12) : f.state === 'hitstun' || f.state === 'attack' ? az.set(-0.86, 0.46, 0.22) : az.set(-0.5, 0.82, 0.3)).normalize().clone(), grip: V = [arm.end[0] + ay.x * 11, arm.end[1] + ay.y * 11, arm.end[2] + ay.z * 11]
         turned(arm.joint, arm.end, h.crossVectors(moved.copy(ay).negate(), way).normalize(), b).multiply(rest.fore)
         ax.crossVectors(swing ? moved.set(-0.2, 1, 0) : moved.set(1, 0.5, 0), way).normalize()
         this.set('item', a.setFromRotationMatrix(m4.makeBasis(ax, moved.crossVectors(way, ax), way)), j.item, grip, !this.bare)
