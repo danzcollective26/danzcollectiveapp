@@ -17,6 +17,6 @@ export function sitio(i, mx, nombre) { // la sala i, o la mesa propia
 }
 const rgb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)), dist = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
 export function separa(a, b) { // que nunca jueguen dos equipos con el mismo color
-  if (dist(a.shirt, b.shirt) > 95) return [a, b]; const giro = { ...b, shirt: b.alt, alt: b.shirt, sock: b.alt }; if (dist(a.shirt, giro.shirt) > 95) return [a, giro];
-  const c = ['#f3f0e8', '#17171a', '#1f5fbf'].sort((p, q) => dist(a.shirt, q) - dist(a.shirt, p))[0]; return [a, { ...b, shirt: c, sock: c, alt: dist(c, b.alt) > 95 ? b.alt : '#ff789f' }];
+  const claro = (h) => Math.max(...rgb(h)) > 110; if (dist(a.shirt, b.shirt) > 150) return [a, b]; const giro = { ...b, shirt: b.alt, alt: b.shirt, sock: b.alt }; if (claro(b.alt) && dist(a.shirt, giro.shirt) > 150) return [a, giro];
+  const c = ['#2f7bf0', '#f0452e', '#8a4dff', '#f3f0e8'].sort((p, q) => dist(a.shirt, q) - dist(a.shirt, p))[0]; return [a, { ...b, shirt: c, sock: c, alt: dist(c, b.alt) > 95 ? b.alt : '#f3f0e8' }];
 }

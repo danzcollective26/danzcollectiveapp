@@ -1,4 +1,4 @@
-import { Game, MARRONES, Bot, RODS, MINE, DIR, T, AIM, REACH, pickRod, seatRods, slot } from './sim.js';
+import { Game, MARRONES, Bot, RODS, MINE, DIR, T, RITMO, AIM, REACH, pickRod, seatRods, slot } from './sim.js';
 import { open as openTable, newCode, cleanCode, IN_CLAUDE } from './net.js';
 import { makeTable } from './table.js';
 import { BARES, stars } from './bares.js';
@@ -338,7 +338,7 @@ function interpolate(now) {
   if (!snaps.length) return view; const t = now - offset - 60; let i = snaps.length - 1; while (i > 0 && snaps[i].t > t) i--;
   const A = snaps[i], B = snaps[i + 1], v = { ...A.s, x: [...A.s.x], a: [...A.s.a], b: [...A.s.b] };
   if (B && B.s.f === A.s.f) { const k = clamp((t - A.t) / (B.t - A.t), 0, 1), mix = (p, q) => p.map((n, j) => n + (q[j] - n) * k); v.x = mix(A.s.x, B.s.x); v.a = mix(A.s.a, B.s.a); v.b = mix(A.s.b, B.s.b); }
-  else if (!B && A.s.f === 'play') { const k = clamp((t - A.t) / 1000, 0, 0.08); v.b[0] = clamp(v.b[0] + v.b[2] * k, -T.W + T.R, T.W - T.R); v.b[1] += v.b[3] * k; }
+  else if (!B && A.s.f === 'play') { const k = clamp((t - A.t) / 1000, 0, 0.08) * RITMO; v.b[0] = clamp(v.b[0] + v.b[2] * k, -T.W + T.R, T.W - T.R); v.b[1] += v.b[3] * k; }
   return v;
 }
 // Quien se une ve moverse su barra al instante, sin esperar a la red.
@@ -376,7 +376,7 @@ function turn(now) {
       if (there) game.input[s] = g.slot ? [g.slot] : []; else if (mode === 'host' && !cfg.pairs && s === 3 && seat !== 3 || (mode === 'host' && !cfg.pairs && s === 1 && seat !== 1)) { paused = true; game.input[s] = []; }
       else if (bots[s]) game.input[s] = bots[s].update(game, Math.max(dt, 0.001)); else if (s !== seat && mode !== 'duo') game.input[s] = [];
     }
-    for (const b of bots) if (b) b.dark = night > 0.5; if (!paused && !stopped()) game.step(dt); view = game.snapshot();
+    for (const b of bots) if (b) b.dark = night > 0.5; if (!paused && !stopped()) game.step(dt * RITMO); view = game.snapshot();
   }
   if (coach < 3 && mode !== 'menu') teach(dt);
   $('aviso').hidden = !paused || mode === 'menu'; $('aviso').textContent = hostAway ? 'Quien abrió la mesa ha salido un momento. La partida os espera.' : 'Esperando al otro jugador…'; $('ms').textContent = mode === 'guest' && ping ? Math.round(ping) + ' ms' : '';

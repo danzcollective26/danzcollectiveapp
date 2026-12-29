@@ -1,5 +1,7 @@
 // Física y reglas del futbolín. No depende del navegador: sirve igual en la web, en otra app o en un servidor.
 // Ejes: x = a lo ancho, z = a lo largo. El equipo 0 (rojo) defiende +z; el 1 (azul) defiende -z.
+// Ritmo de la partida: 1 es tiempo real. Frena por igual bola, barras y máquina, sin cambiar el equilibrio
+export const RITMO = 0.88;
 export const T = {
   W: 0.34, L: 0.60, GOAL: 0.105, R: 0.0175,   // medio ancho, medio largo, media portería, radio de la bola
   LEG: 0.075, H: 0.080, FW: 0.016, FD: 0.011, // largo de pierna, altura de barra, medio ancho y fondo del pie
@@ -108,7 +110,7 @@ export class Game {
       for (const t of [0, 1, 2, 3]) if (this.fx[t] && (this.fx[t].t -= DT) <= 0) this.fx[t] = null;
       if (this.ghost && (this.ghost.t -= DT) <= 0) this.ghost = null;
       if (this.curve && (this.curve.t -= DT) <= 0) this.curve = null;
-      if (this.clock > 0 && (this.clock -= DT) <= 0) {
+      if (this.clock > 0 && (this.clock -= DT / RITMO) <= 0) {
         this.clock = 0;
         if (this.rules.seco || this.score[0] !== this.score[1]) { this.winner = this.score[0] > this.score[1] ? 0 : 1; this.phase = 'fin'; return; }
         this.golden = true; // empate: gol de oro
