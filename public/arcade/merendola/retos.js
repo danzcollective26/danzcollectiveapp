@@ -5,7 +5,7 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
 {
   const H = Math.hypot, C = T3.MathUtils.clamp, cuenta = k => g => g.cnt[k] || 0;
   // Lo que suma el equipo vale, pero una parte tiene que ser tuya: el marcador se queda a las puertas hasta que la pones
-  const minimo = q => Math.ceil(q / 4), tuyo = (k, mio) => g => Math.min(g.cnt[k] || 0, g.mis.q - Math.max(0, minimo(g.mis.q) - mio(g))), avisa = (mio, que) => g => { const f = minimo(g.mis.q) - mio(g); if (f > 0 && !g.me.dead && (g.cnt[que] || 0) >= g.mis.q - f && (g.ay || 0) < g.t) { g.ay = g.t + 7; g.say(que === 'bailes' ? '¡Te toca! Baila tú en un plato' : '¡Te toca! Derriba tú a uno', 2.4); } }, misDerribos = g => g.me.kills, misBailes = g => { if (Math.abs(g.me.v) > 2) g.anduvo = 1; return g.anduvo ? g.me.danced : 0; };   // sin moverse del sitio, un baile de rebote no cuenta
+  const minimo = q => Math.ceil(q / 4), tuyo = (k, mio) => g => Math.min(g.cnt[k] || 0, g.mis.q - Math.max(0, minimo(g.mis.q) - mio(g))), avisa = (mio, que) => g => { const f = minimo(g.mis.q) - mio(g); if (f > 0 && !g.me.dead && (g.cnt[que] || 0) >= g.mis.q - f && (g.ay || 0) < g.t) { g.ay = g.t + 7; g.say({ bailes: '¡Te toca! Baila tú en un plato', magdalenas: '¡Te toca! Aplasta tú alguna' }[que] || '¡Te toca! Derriba tú a uno', 2.4); } }, misDerribos = g => g.me.kills, misBailes = g => { if (Math.abs(g.me.v) > 2) g.anduvo = 1; return g.anduvo ? g.me.danced : 0; };   // sin moverse del sitio, un baile de rebote no cuenta
   const disco = (r, c, o = .5) => { const m = new T3.Mesh(new T3.CircleGeometry(r, 36), new T3.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); m.rotation.x = -PI / 2; return m; };
   const aro = (R, c) => new T3.Mesh(new T3.TorusGeometry(R, .32, 8, 30), new T3.MeshBasicMaterial({ color: c, transparent: true, opacity: .95 }));
   const cerca = (g, t, l) => l.reduce((a, o) => { const d = H(o.x - t.x, o.z - t.z); return d < a[0] ? [d, o] : a; }, [1e9, null]);
@@ -24,7 +24,7 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
   // ---------- Los de siempre ----------
   RETOS.derribos = { n: 'Derribos del equipo', meta: q => `Derribad ${q} tanques entre todos`, grito: '¡A por ellos!', val: tuyo('derribos', misDerribos), paso: avisa(misDerribos, 'derribos') };
   RETOS.bailes = { n: 'Bailes en platos rivales', meta: q => `Sumad ${q} bailes en platos rivales`, grito: '¡A bailar!', val: tuyo('bailes', misBailes), paso: avisa(misBailes, 'bailes') };
-  RETOS.magdalenas = { n: 'Magdalenas aplastadas', meta: q => `Aplastad ${q} magdalenas`, grito: '¡Aplasta!', val: cuenta('magdalenas') };
+  RETOS.magdalenas = { n: 'Magdalenas aplastadas', meta: q => `Aplastad ${q} magdalenas`, grito: '¡Aplasta!', val: tuyo('magdalenas', g => g.me.dulces | 0), paso: avisa(g => g.me.dulces | 0, 'magdalenas') };
   RETOS.compas = { n: 'Disparos a compás', meta: q => `Acierta ${q} disparos a compás`, grito: '¡Sigue el aro!', val: cuenta('compas') };
   RETOS.jefe = { n: 'Jefe', meta: () => 'Vence al jefe', grito: '¡Dale por detrás!', val: cuenta('jefe'), hud: g => { const b = g.tanks.find(t => t.boss); return [Math.ceil(b.hp / b.d.hp * 100), 100, Math.ceil(b.hp / b.d.hp * 100) + ' %']; } };
   RETOS.puntos = { n: '', meta: q => `Llegad a ${q} puntos antes que ellos`, grito: '¡Al plato!', val: g => g.score[0], contra: g => g.score[1], pierde: 'Se han comido los puntos antes que vosotros.' };
@@ -44,10 +44,10 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
   // ---------- Que te pilla el rodillo ----------
   RETOS.huida = {
     n: '¡Corre, que viene!', plan: 'pasillo', meta: () => 'Llega a la meta antes de que te aplaste el rodillo', grito: '¡CORRE!', q: 100, pals: 0, vidas: 4, tres: 'vidas',
-    ini(g) { g.S = 0; g.CP = 0; g.R = -28; meta(g); g.rod = new T3.Group(); g.rod2 = bolsa(b => { b.add(cyl(4.6, 21, 4.6, 26), '#d9a566', 0, 0, 0, 0, 0, PI / 2).add(cyl(1.2, 27), '#a5652c', 0, 0, 0, 0, 0, PI / 2); for (let i = 0; i < 6; i++) b.add(rbox(21, .3, 1.1, .1), '#c08a4a', 0, Math.cos(i * 1.047) * 4.55, Math.sin(i * 1.047) * 4.55, i * 1.047, 0, 0); }); g.rod.add(g.rod2); g.pon(g.rod); },
+    ini(g) { g.S = 0; g.CP = 0; g.R = -20; meta(g); g.rod = new T3.Group(); g.rod2 = bolsa(b => { b.add(cyl(4.6, 21, 4.6, 26), '#d9a566', 0, 0, 0, 0, 0, PI / 2).add(cyl(1.2, 27), '#a5652c', 0, 0, 0, 0, 0, PI / 2); for (let i = 0; i < 6; i++) b.add(rbox(21, .3, 1.1, .1), '#c08a4a', 0, Math.cos(i * 1.047) * 4.55, Math.sin(i * 1.047) * 4.55, i * 1.047, 0, 0); }); g.rod.add(g.rod2); g.pon(g.rod); },
     salida: (g, t) => { g.R = Math.min(g.R, (g.CP || 0) - 24); return enCarril(g, g.CP || 0); },
     paso(g, dt) {
-      if (!g.me.dead) { tramo(g); const k = { facil: .68, normal: .78, dificil: .82 }[g.mis.lv], lejos = g.S - g.R; g.R += g.me.d.speed * (k + (lejos > 42 ? .35 : 0)) * (g.t < 3 ? 0 : 1) * dt; if (lejos < 6) { g.me.inv = g.me.sh = 0; g.me.boom(null); g.say('¡Aplastado!', 1.4); } if (lejos < 26) g.shake(.12 + (26 - lejos) * .012); }
+      if (!g.me.dead) { tramo(g); const k = { facil: .62, normal: .7, dificil: .78 }[g.mis.lv], lejos = g.S - g.R; g.R += g.me.d.speed * (k + (lejos > 28 ? .45 : 0) + (lejos > 42 ? .1 : 0)) * (g.t < 3 ? 0 : 1) * dt; if (lejos < 6) { g.me.inv = g.me.sh = 0; g.me.boom(null); g.say('¡Aplastado!', 1.4); } if (lejos < 26) g.shake(.12 + (26 - lejos) * .012); }
       const p = g.R < 0 ? { x: RUTA[0][0], z: -40 + g.R, a: 0 } : enRuta(g.R); g.rod.position.set(p.x, 4.6, p.z); g.rod.rotation.y += Math.atan2(Math.sin(p.a - g.rod.rotation.y), Math.cos(p.a - g.rod.rotation.y)) * Math.min(1, dt * 5); g.rod2.rotation.x = g.now * 2.4; if (Math.random() < .5) g.bit(p.x + g.rnd(9, -9), .5, p.z, 0, 3, 0, .7, .5, '#fff3d2', -1);
     }, val: g => g.S / (LARGO - 5) * 100, hud: g => [g.S, LARGO, Math.min(99, Math.floor(g.S / LARGO * 100)) + ' %', C(1 - (g.S - g.R - 6) / 40, 0, 1), 1, 'a ' + Math.max(0, Math.round(g.S - g.R - 6)) + ' m']
   };
@@ -79,7 +79,7 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
   // ---------- Defender la tarta ----------
   RETOS.defiende = {
     n: 'Protege la tarta', meta: q => `Protege la tarta ${q} segundos`, grito: '¡Que nadie toque la tarta!', foes: 3, pals: 1,
-    ini(g) { const p = { x: 0, z: -23 }; g.pushOut(p, 4); g.obj = g.crea({ ...FIJA, n: 'La tarta' }, null, 0, { ...p, fijo: true, unico: true, modelo: MOD.tarta(), d: est({ hp: { facil: 950, normal: 1150, dificil: 1150 }[g.mis.lv] }), cerebro: 'nada' }); },
+    ini(g) { const p = { x: 0, z: -23 }; g.pushOut(p, 4); g.obj = g.crea({ ...FIJA, n: 'La tarta' }, null, 0, { ...p, fijo: true, unico: true, modelo: MOD.tarta(), d: est({ hp: g.mis.tarta || { facil: 950, normal: 1150, dificil: 1150 }[g.mis.lv] }), cerebro: 'nada' }); },
     salida: (g, t) => t.team ? { x: (t.slot - 1) * 17, z: t.slot === 1 ? 39 : 24, yaw: PI } : t.fijo ? null : { x: t.human ? 0 : 12, z: -38, yaw: 0 },
     paso(g) { if (g.obj.dead) return g.fin(false, 'Se han zampado la tarta.'); g.guia = H(g.me.x - g.obj.x, g.me.z - g.obj.z) > 20 ? { x: g.obj.x, z: g.obj.z, n: 'Tarta' } : null; }, prefiere: g => g.obj,
     ir: (g, t) => { const a = g.rnd(6.3), r = t.team ? g.rnd(20, 12) : g.rnd(12, 6); return { x: g.obj.x + Math.sin(a) * r, z: g.obj.z + Math.cos(a) * r, t: 3 }; }, val: g => g.t, hud: g => [g.t, g.mis.q, Math.floor(g.t) + ' / ' + g.mis.q, g.obj.hp, g.obj.d.hp, 'Tarta ' + Math.ceil(g.obj.hp / g.obj.d.hp * 100)]
@@ -161,7 +161,13 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
   // ---------- Duelo ----------
   RETOS.duelo = {
     n: 'Duelo', meta: q => `Gana el duelo: ${q} derribos`, grito: '¡En guardia!', foes: 1, pals: 0,
-    salida: (g, t) => { const p = { x: g.rnd(12, -12), z: t.team ? 30 : -30, yaw: t.team ? PI : 0 }; g.pushOut(p, 3); return p; }, paso(g) { if (g.me.deaths >= g.mis.q) g.fin(false, 'Esta vez el duelo es suyo.'); }, val: cuenta('derribos'), contra: g => g.me.deaths, tiempo: g => (g.cnt.derribos || 0) > g.me.deaths, pierde: 'Se acabó el tiempo sin ir ganando.'
+    salida: (g, t) => { const p = { x: g.rnd(12, -12), z: t.team ? 30 : -30, yaw: t.team ? PI : 0 }; g.pushOut(p, 3); return p; }, paso(g, dt) {
+      if (g.me.deaths >= g.mis.q) return g.fin(false, 'Esta vez el duelo es suyo.'); if (g.oroT !== undefined) return;
+      // Cinco segundos sin verse y sale la flecha
+      const o = g.tanks.find(t => t.team && !t.fijo); if ((g.mira = (g.mira || 0) - dt) > 0 || !o) return; g.mira = .3; g.sinVer = o.dead || g.me.dead || g.sees(g.me, o) ? 0 : (g.sinVer || 0) + .3; g.guia = g.sinVer > 5 ? { x: o.x, z: o.z, n: o.p.n } : null;
+    }, val: cuenta('derribos'), contra: g => g.me.deaths, tiempo: g => (g.cnt.derribos || 0) > g.me.deaths, pierde: 'Se acabó el tiempo sin ir ganando.',
+    // Quien no ve a su rival va a buscarlo
+    ir: (g, t) => t.team && !t.ai.tgt ? { x: g.me.x + g.rnd(4, -4), z: g.me.z + g.rnd(4, -4), t: 2 } : null
   };
   // Lo que hacen los que no conducen
   RETOS.cerebros = {

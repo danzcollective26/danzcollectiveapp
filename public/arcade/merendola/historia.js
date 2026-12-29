@@ -9,8 +9,8 @@ const MISIONES = [
   { c: 0, n: 'Brocolón se crece', by: 'bauldozer', t: 'Se ha comido toda la verdura y ahora es enorme. Dale por detrás.', k: 'jefe', q: 1, s: 180, lv: 'normal', jefe: ['brocolon', 750, 1.5, { h: 'kiko', t: 'kiko', g: 'rodillo' }], foes: ['momirollo'], pals: 2, gana: ['h:pato', 'p:mostaza'], extra: 'a:globo' },
   { c: 1, n: 'Ocupa la encimera', by: 'ron007', t: 'El rastro acaba en la nevera. Ocupad el plato y disimulad.', k: 'puntos', q: 60, s: 150, lv: 'normal', foes: ['nigiri', 'cubito', 'pulpo'], pals: 2, gana: ['w:limones', 'g:lapiz'], extra: 'a:cuchara' },
   { c: 1, n: 'Al ritmo del grifo', by: 'chichabass', t: 'Dispara justo cuando el aro se cierra sobre la mira. Escucha la gota.', k: 'compas', q: 5, s: 120, lv: 'facil', foes: ['pulpo', 'nigiri', 'momirollo'], pals: 1, gana: ['t:cubo', 'p:cielo'], extra: 'a:altavoz' },
-  { c: 1, n: 'Aguanta el hervor', by: 'monolito', t: 'Vienen cuatro. Ninguno está en la lista. Aguanta la puerta.', k: 'aguanta', q: 50, vidas: 5, s: 50, lv: 'normal', foes: ['cubito', 'nigiri', 'pulpo', 'cleopatata'], pals: 1, gana: ['g:rodillo', 'w:vinilos'], extra: 'p:regaliz' },
-  { c: 1, n: 'El Conde descongelado', by: 'cosanostra', t: 'El Conde tiene la llave y cero carisma. Una toma y a casa.', k: 'jefe', q: 1, s: 180, lv: 'normal', jefe: ['cubito', 680, 1.4, { h: 'micro', t: 'dado', g: 'lapiz' }], foes: ['mapachin', 'nigiri'], pals: 2, gana: ['h:micro', 't:dado'], extra: 'a:banderin' },
+  { c: 1, n: 'Aguanta el hervor', by: 'monolito', t: 'Vienen tres. Ninguno está en la lista. Aguanta la puerta.', k: 'aguanta', q: 50, vidas: 5, s: 50, lv: 'normal', foes: ['cubito', 'nigiri', 'pulpo'], pals: 1, gana: ['g:rodillo', 'w:vinilos'], extra: 'p:regaliz' },
+  { c: 1, n: 'El Conde descongelado', by: 'cosanostra', t: 'El Conde tiene la llave y cero carisma. Una toma y a casa.', k: 'jefe', q: 1, s: 180, lv: 'normal', jefe: ['cubito', 680, 1.4, { h: 'micro', t: 'dado', g: 'lapiz' }], foes: ['nigiri'], pals: 2, gana: ['h:micro', 't:dado'], extra: 'a:banderin' },
   { c: 2, n: 'Motín de juguetes', by: 'jokannon', t: 'Zanahorios me ha revuelto a los juguetes. Diez al suelo y los reimprimo.', k: 'derribos', q: 10, s: 180, lv: 'normal', foes: ['mapachin', 'gomialien', 'tenedor', 'brocolon'], pals: 2, gana: ['h:coche', 'p:uva'], extra: 'a:flamenco' },
   { c: 2, n: 'Conga en la alfombra', by: 'juanfranela', t: 'Seis bailes. Si los juguetes se pican, se pasan a nuestro bando.', k: 'bailes', q: 6, s: 180, lv: 'normal', foes: ['momirollo', 'mozarte', 'cunado'], pals: 2, gana: ['g:trompeta', 't:pinata'], extra: 'p:rosa' },
   { c: 2, sitio: 'estudio', n: 'Sin refuerzos', by: 'leonidas', t: 'Hoy el ejército eres tú. Los otros trescientos tenían ensayo.', k: 'derribos', q: 5, s: 180, lv: 'normal', foes: ['nigiri', 'tenedor'], pals: 0, gana: ['w:juguete', 'p:tomate'], extra: 'p:acido' },
@@ -22,7 +22,7 @@ const donde = {}; MISIONES.forEach((m, i) => { m.tipo = 'camp'; m.i = i; m.sitio
 // ---------- Episodios ----------
 // Cada misión: nombre | texto | reto | sitio p,c,j,e,b,f | nivel 1-3 | rivales (o jefe) | cantidad | locura (hielo, mini, noche)
 // La última es siempre un enfrentamiento de los de toda la vida contra su rival de la historia
-const EPIS = {};
+const EPIS = {}, AJUSTE = { leonidas4: { vidas: 5 }, monolito4: { vidas: 5 }, paraguas1: { tarta: 1450 } };   // retoques de una misión suelta: episodio y número, contando desde cero
 const EPI = {
   juanfranela: ['El hilo perdido', `La percha vacía|Alguien ha robado el ovillo con el que coso el escenario. Sigue el hilo, pero agáchate.|avanza|p|1
 Hilvanar a oscuras|Las agujas buenas están en la cocina y hay focos por todas partes. Ni un ruido.|sigilo|c|1||4
@@ -71,7 +71,7 @@ Demolición controlada|Troncoso se ha subido al escenario y sigue creciendo. Hay
 Hecho a medida|Troncoso ha vuelto a su talla y pide un mano a mano.|duelo|f|2|troncoso|3`],
   tomyhawk: ['Corte limpio', `Afilar el hacha|Doce dianas. Al centro, como en la feria.|dianas|p|1||12
 Leña al hielo|Han helado la cocina. Derrápales encima.|derribos|c|2|cubito,momirollo,paraguas|6|hielo
-El trozo grande|La tarta la reparto yo. Tráela a casa.|roba|f|2|cubito,nigiri,cesar|2
+El trozo grande|La tarta la reparto yo. Tráela a casa.|roba|f|2|cubito,nigiri|2
 Patata al corte|Pásala antes de que se cueza. Rápido y sin mirar.|patata|p|2|cubito,nigiri,cesar,cleopatata
 Corte final|El Conde Cubito dice que no se derrite por nadie. Ya veremos.|duelo|f|3|cubito|3`],
   monolito: ['Tú no entras', `Control de acceso|La tarta está en la lista. Los demás, no.|defiende|j|1|gomialien,bocachancla,mapachin|50
@@ -106,7 +106,7 @@ Se me ha ido el hueso|Gengis Can lo encontró y no me lo devuelve.|duelo|p|2|gen
 Abducción silenciosa|Recoger cinco muestras metálicas. Evitar los focos.|sigilo|p|2||5
 Mi casa… teléfono|Mapachín tiene nuestra antena. La vende por piezas.|duelo|f|2|mapachin|3`],
   tenedor: ['En guardia, servilleta', `La justa|Quien antes cruce los aros será armado caballero.|carrera|p|1|juana,bonaparche,guiri|10
-El santo pastel|Está en su castillo. Hay que traerlo tres veces.|roba|j|2|cesar,juana,bonaparche|3
+El santo pastel|Está en su castillo. Hay que traerlo tres veces.|roba|j|2|cesar,juana|3
 Pinchado con honor|Brocolón es lo más parecido a un dragón que hay en la mesa. Al menos es verde.|duelo|p|3|brocolon|3`]
 };
 const BASEK = { oleadas: [3, 300], avanza: [100, 210], huida: [100, 150], escolta: [100, 190], carrera: [10, 130], roba: [2, 180], defiende: [50, 60], dianas: [10, 60], sigilo: [5, 160], patata: [4, 180], pintar: [1e9, 80], futbol: [3, 180], duelo: [3, 170], red: [3, 180], redeq: [8, 200], redfut: [3, 180], redsal: [1e9, 80], derribos: [6, 170], bailes: [3, 170], magdalenas: [14, 90], compas: [6, 110], puntos: [60, 150], aguanta: [45, 45], jefe: [1, 190] };
@@ -116,7 +116,7 @@ function reto(k, o = {}) {
   if (k === 'aguanta' || k === 'defiende') m.s = m.q; if (k === 'aguanta') m.vidas = 4; if (k === 'jefe' && m.foes.length) { m.jefe = [m.foes[0], { facil: 480, normal: 580, dificil: 750 }[m.lv], 1.5]; m.foes = []; m.pals = 2; } return m;
 }
 Object.assign(EPI, EPI_FAMOSOS);
-for (const id in EPI) EPIS[id] = { n: EPI[id][0], m: EPI[id][1].split('\n').map((l, i, a) => { const [n, t, k, s, lv, f, q, mod] = l.split('|'); return reto(k, { n, t, sitio: { p: 'picnic', c: 'cocina', j: 'juguetes', e: 'estudio', b: 'club', f: 'furgoneta' }[s], lv: ['facil', 'normal', 'dificil'][lv - 1], foes: f ? f.split(',') : [], ...(+q ? { q: +q } : {}), mod, by: id, tipo: 'ep', ep: id, i, final: i === a.length - 1 }); }) };
+for (const id in EPI) EPIS[id] = { n: EPI[id][0], m: EPI[id][1].split('\n').map((l, i, a) => { const [n, t, k, s, lv, f, q, mod] = l.split('|'); return reto(k, { n, t, sitio: { p: 'picnic', c: 'cocina', j: 'juguetes', e: 'estudio', b: 'club', f: 'furgoneta' }[s], lv: ['facil', 'normal', 'dificil'][lv - 1], foes: f ? f.split(',') : [], ...(+q ? { q: +q } : {}), mod, by: id, tipo: 'ep', ep: id, i, final: i === a.length - 1, ...AJUSTE[id + i] }); }) };
 
 // ---------- Reto del día ----------
 // Sale de la fecha de Madrid: la misma misión, el mismo piloto y el mismo tanque para todo el mundo

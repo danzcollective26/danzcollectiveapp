@@ -96,6 +96,41 @@ test('two phones meet with one tap and a link, play live, and quitting gives the
   await page.bringToFront(); await expect(game(page).locator('#et')).toHaveText('¡Has ganado!', { timeout: 30_000 })
 })
 
+/** Two phones already playing a duel. Returns the frame of the game in each one. */
+async function duel(page: Page, rival: Page, context: BrowserContext) {
+  await new Turns(1).serve(context); await relay(context)
+  for (const p of [page, rival]) await p.setViewportSize({ width: 390, height: 844 })
+  await stubShare(page); await open(page); await game(page).locator('#pamigo').click()
+  await game(page).locator('#apodo').fill('Nora'); await game(page).locator('#apodo').blur()
+  await game(page).getByRole('button', { name: 'Invitar a un amigo' }).click()
+  await rival.bringToFront(); await rival.goto(await sentLink(page)); await expect(game(rival).locator('#sbox')).toContainText('Nora, con', { timeout: 60_000 })
+  await page.bringToFront(); await expect(game(page).locator('#sbox')).toContainText('¡Estáis todos!', { timeout: 20_000 })
+  await game(page).getByRole('button', { name: 'Empezar' }).click()
+  for (const p of [page, rival]) { await p.bringToFront(); await expect(game(p).locator('#hud')).toBeVisible({ timeout: 30_000 }) }
+}
+const inside = (page: Page) => page.frames().find(f => f.url().includes('/merendola/index.html'))!
+
+test('a phone that reloads in the middle of a duel comes back to it with the same score', async ({ page, context }) => {
+  test.setTimeout(180_000); const rival = await context.newPage(); await duel(page, rival, context)
+  await inside(rival).evaluate('merendola.s.me.inv = 0; merendola.s.me.boom(merendola.s.tanks.find(t => t.team))')
+  await expect.poll(() => inside(rival).evaluate('merendola.s.me.deaths')).toBe(1)
+  await rival.reload(); await expect(game(rival).locator('#hud')).toBeVisible({ timeout: 60_000 })
+  expect(await inside(rival).evaluate('merendola.s.me.deaths')).toBe(1)
+  await page.bringToFront(); await expect.poll(() => inside(page).evaluate('merendola.s.tanks.find(t => t.team).deaths'), { timeout: 20_000 }).toBe(1)
+  await expect(game(page).locator('#end')).toBeHidden()
+})
+
+test('a rematch does not wait for somebody who has left, and the friend is remembered by nickname', async ({ page, context }) => {
+  test.setTimeout(180_000); const rival = await context.newPage(); await duel(page, rival, context)
+  await inside(rival).evaluate('merendola.RED.abandona(); merendola.RED.deja()')
+  await page.bringToFront(); await expect(game(page).locator('#et')).toHaveText('¡Has ganado!', { timeout: 30_000 })
+  await game(page).locator('#revancha').click()
+  await expect(game(page).locator('#sbox')).toContainText('se ha ido', { timeout: 20_000 })
+  await expect(game(page).getByRole('button', { name: 'Esperando' })).toHaveCount(0)
+  const seen = await inside(page).evaluate(`JSON.parse(localStorage.getItem('merendola.duelos'))`) as Record<string, number[]>
+  expect(Object.keys(seen)[0]).toMatch(/^#[a-z0-9]{12}$/); expect(Object.values(seen)[0]).toEqual([1, 0])
+})
+
 /** The game page on its own, with its clock stopped so that the test moves it. */
 async function alone(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/arcade/merendola/index.html')
