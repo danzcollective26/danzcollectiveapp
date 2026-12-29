@@ -47,3 +47,15 @@ test('NOCHE DE CLUB is the default look: an old DÍA save moves over once, a lat
     saveKartPreferences({...DEFAULT_KART_PREFERENCES,venue:'harbor'});assert.equal(readKartPreferences().venue,'harbor')
   }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
 })
+
+test('ACCESIBILIDAD: calm motion, big text and rival difficulty are kept, and bad values fall back',()=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage'),data=new Map<string,string>()
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>data.set(k,v)}})
+  try{
+    assert.equal(DEFAULT_KART_PREFERENCES.calm,false);assert.equal(DEFAULT_KART_PREFERENCES.bigText,false);assert.equal(DEFAULT_KART_PREFERENCES.difficulty,'normal')
+    saveKartPreferences({...DEFAULT_KART_PREFERENCES,calm:true,bigText:true,difficulty:'picante'})
+    const back=readKartPreferences();assert.equal(back.calm,true);assert.equal(back.bigText,true);assert.equal(back.difficulty,'picante')
+    data.set(KART_PREFERENCES_KEY,JSON.stringify({calm:'yes',bigText:1,difficulty:'imposible'}))
+    const bad=readKartPreferences();assert.equal(bad.calm,false);assert.equal(bad.bigText,false);assert.equal(bad.difficulty,'normal')
+  }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
+})

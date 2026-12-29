@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createRace, locate, slopeAt, startRace, pauseRace, stepRace, cpuInput, TRACKS, REVERSE_TRACKS, courseOf, hazardState, pitPoint, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
+import { lapsOf, createRace, locate, slopeAt, startRace, pauseRace, stepRace, cpuInput, TRACKS, REVERSE_TRACKS, courseOf, hazardState, pitPoint, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
 
 const GAS:KartInput={...NO_INPUT,throttle:1}
 function advance(s:Race,time:number,frame:number,input:KartInput=GAS){let remaining=time;while(remaining>0){const dt=Math.min(remaining,frame);s=stepRace(s,[input,input],dt);remaining-=dt}return s}
@@ -30,10 +30,10 @@ test('Kart physics is independent of 16, 33 and 50 ms render cadence',()=>{
   const states=[16,33,50].map(dt=>advance(startRace(createRace('time')),9000,dt))
   for(const state of states){assert.ok(Math.abs(state.elapsed-6000)<.001);assert.ok(Math.abs(state.cars[0].x-states[0].cars[0].x)<.001);assert.ok(Math.abs(state.cars[0].y-states[0].cars[0].y)<.001)}
 })
-for(const reverse of [false,true])for(const id of Object.keys(TRACKS) as TrackId[])test(`A complete three-lap race is possible on ${id}${reverse?' in reverse':''}`,()=>{
+for(const reverse of [false,true])for(const id of Object.keys(TRACKS) as TrackId[])test(`A complete race is possible on ${id}${reverse?' in reverse':''}`,()=>{
   let s=startRace(createRace('race',id,[],reverse)),frames=0
-  while(s.phase!=='finished'&&frames++<11000)s=stepRace(s,s.phase==='countdown'?[NO_INPUT]:s.cars.map(c=>cpuInput(s,c)),1000/60)
-  assert.equal(s.phase,'finished');assert.equal(s.cars[0].laps,RACE_LAPS);assert.ok(s.elapsed<90000)
+  while(s.phase!=='finished'&&frames++<18000)s=stepRace(s,s.phase==='countdown'?[NO_INPUT]:s.cars.map(c=>cpuInput(s,c)),1000/60)
+  assert.equal(s.phase,'finished');assert.equal(s.cars[0].laps,lapsOf(s));assert.ok(s.elapsed<150000)
   assert.ok(s.cars.slice(1).every(c=>c.laps>=1))
   // On the road or on its ATAJO (LA ZURDA takes it with a turbo).
   for(const car of s.cars.filter(c=>c.pit===null)){const at=locate(courseOf(s),car,car.progress);assert.ok(at.distance<=at.edge+.001)}
@@ -194,7 +194,7 @@ test('RIVALES: each crew driver has a name and a style of their own',async()=>{
 test('OBJETOS: boxes give an item, TURBO boosts, ESCUDO soaks a hit and a CHARCO spins the next kart',async()=>{
   const { boxPoint, rollItem } = await import('../src/arcade/kart/engine.ts')
   for(const track of [...Object.values(TRACKS),...Object.values(REVERSE_TRACKS)]){assert.ok(track.boxes.length>=3,`${track.id} has boxes`);for(const b of track.boxes){const p=boxPoint(track,b);assert.ok(projectTrack(track,p).distance<ROAD_WIDTH/2)}}
-  assert.equal(createRace('time','dock').items,undefined);assert.equal(createRace('career','dock').items,undefined);assert.equal(createRace('race','dock').items,true)
+  assert.equal(createRace('time','dock').items,undefined);assert.equal(createRace('career','dock').items,true);assert.equal(createRace('race','dock').items,true)
   assert.equal(startRace({...createRace('race','dock'),items:false}).items,false,'switched off stays off')
   // The leader rarely gets a turbo, last place mostly does.
   const share=(rank:number)=>[...Array(400).keys()].filter(n=>rollItem(rank,4,n)==='turbo').length
@@ -319,7 +319,7 @@ test('Only EL OCHO and LA CUESTA pass over themselves, and the crossing sits on 
 test('VINILOS: every record is on the road, adds top speed, comes back later and spills on a hard hit; time trials have none', async () => {
   const { boxPoint, DISC_MAX, DISC_RESPAWN, DISC_SPILL } = await import('../src/arcade/kart/engine.ts')
   for(const track of [...Object.values(TRACKS),...Object.values(REVERSE_TRACKS)]){assert.ok(track.discs.length>=12,`${track.id} has records`);for(const d of track.discs)assert.ok(projectTrack(track,boxPoint(track,d)).distance<ROAD_WIDTH/2-KART_RADIUS+1,`${track.id}: reachable`)}
-  assert.equal(createRace('time').discs,undefined);assert.equal(createRace('career').discs,undefined)
+  assert.equal(createRace('time').discs,undefined);assert.ok(createRace('career').discs)
   const off=createRace('race');assert.equal(startRace({...off,items:false}).discs,undefined)
   const track=TRACKS.dock,disc=track.discs[0],p=boxPoint(track,disc),at=trackPoint(track,disc.at)
   let s=startRace(createRace('duel','dock'));s={...s,phase:'playing',countdown:0,cars:s.cars.map((c,i)=>i?c:{...c,x:p.x,y:p.y,angle:at.angle,progress:disc.at,speed:0})}
@@ -330,4 +330,10 @@ test('VINILOS: every record is on the road, adds top speed, comes back later and
   assert.ok(top(DISC_MAX)>top(0)*1.03,'a full bag is faster')
   const spilled=stepRace({...s,drops:[{x:s.cars[0].x,y:s.cars[0].y,z:0,until:1e9,owner:1}],cars:s.cars.map((c,i)=>i?c:{...c,discs:DISC_MAX})},[NO_INPUT,NO_INPUT],20)
   assert.equal(spilled.cars[0].discs,DISC_MAX-DISC_SPILL)
+})
+test('RALLY ISOMÉTRICA: stick up drives away from the camera, not north',async()=>{
+  const { isometricVector, FOLLOW_OFFSET } = await import('../src/arcade/kart/camera.ts')
+  const up=isometricVector({x:0,y:-1}),len=Math.hypot(FOLLOW_OFFSET.x,FOLLOW_OFFSET.z)
+  assert.ok(Math.abs(up.x+FOLLOW_OFFSET.x/len)<1e-9&&Math.abs(up.y+FOLLOW_OFFSET.z/len)<1e-9)
+  const right=isometricVector({x:1,y:0});assert.ok(Math.abs(right.x*up.x+right.y*up.y)<1e-9,'right stays at a right angle')
 })

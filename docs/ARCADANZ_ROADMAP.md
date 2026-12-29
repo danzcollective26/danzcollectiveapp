@@ -320,7 +320,11 @@ Implementado y probado en navegador (Chromium sin GPU física), sin publicar:
 - Decimocuarta tanda, 15/12 («haz todo lo que has propuesto»; mismo PR, sin publicar). Cada circuito tiene su propio entorno en lugar de cuatro gradas iguales: grúas, contenedores y ferry en EL MUELLE; truss, altavoces y pantalla LED en BACKSTAGE; gradas, torre de control y torres de luz en SPEEDWAY; altavoces gigantes y portadas de discos en VINILO; rascacielos con ventanas encendidas de noche en LA TERRAZA; fábricas con chimeneas en EL OCHO; colinas y pinos en LA CUESTA. Queda una sola grada con público junto a la recta. Fuera los reflejos rectos del agua. LA TERRAZA pasa a baldosa con una piscina grande en el interior. LA CUESTA tiene taludes más oscuros y flechas amarillas en cada rampa. Nueva cámara PERSECUCIÓN (perspectiva detrás del kart, gira con él, joystick a izquierda o derecha; sin retardo ni zoom con movimiento reducido; en 2D cae a pista completa). Tutorial de cuatro frases en la primera carrera del dispositivo. El gas automático viene activado para jugadores nuevos en pantallas táctiles. Pruebas: `npm test` 404/404, build, Playwright 45/45 y capturas. Sin teléfono físico ni medición de FPS.
 - Propuestas pendientes: ninguna nueva.
 
-## DANZPORTER — ronda 16, 20/12 (PR nueva, sin mergear)
+## DANZPORTER v13 — revisión de 12 expertos, 28/12 (PR nueva, sin mergear)
+
+Bloques A–E aplicados (controles, sensación, dificultad y progreso, circuitos, accesibilidad). Detalle y pendientes en `docs/REVISION_Y_PENDIENTES_DANZ_2026-11-15.md`, sección «DANZPORTER v13». Falta la prueba del propietario en el móvil.
+
+## DANZPORTER — ronda 16, 20/12 (fusionada el 20/12, PR 168)
 
 PR 152 publicado en `main` el 20/12 con las migraciones de claxon y fantasmas aplicadas. Petición: «continúa mejorando todo lo que veas posible… sin mergear nada». Implementado y probado en navegador (Chromium sin GPU física):
 

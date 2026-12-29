@@ -86,7 +86,7 @@ function kartArt(c: CanvasRenderingContext2D, build:KartBuild) {
 /** Artwork textures are created once. RAF sleeps on all menus and pauses. */
 export function createKartRenderer(parent:HTMLElement,read:()=>Race,advance:(delta:number)=>void,ready:()=>void,options:()=>KartPreferences) {
   let disposed=false,lastTick=performance.now();parent.dataset.projection='track'
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
+  const media=window.matchMedia('(prefers-reduced-motion: reduce)'),reduced={get matches(){return media.matches||options().calm}}
   class KartScene extends Phaser.Scene {
     private cars: Phaser.GameObjects.Image[]=[]
     private heads: Phaser.GameObjects.Image[]=[]
