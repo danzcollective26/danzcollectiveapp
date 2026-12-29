@@ -152,11 +152,13 @@ function tankModel(L, team, pilot) {
   if (pilot.cara && !pilot.img) { const [l, f, o, y] = escultura(pilot); for (const q of l) crew.add(solid(q, o1)); if (f) crew.add(solid(f, { mat: mt.M, line: false })); eyes.position.y = y; if (o) eyes.add(solid(o, { flat: true })); }
   else { const [cg, eg, ey] = pilotGeo(pilot); crew.add(solid(cg, o1)); eyes.position.y = ey; if (pilot.img) crew.add(...avatar(pilot.img)); else if (eg) eyes.add(solid(eg, { flat: true })); }
   // Guantes: solo salen para bailar
-  const manos = [-1, 1].map(s => { const q = solid(geo('guante', b => { b.add(sph(.24, 12, 9), '#ffffff').add(cyl(.17, .14), '#ff789f', 0, -.24, 0); for (let i = -1; i < 2; i++) b.add(sph(.1, 8, 6), '#ffffff', i * .14, .2, 0); }), o1); q.position.set(s * .95, .5, .2); q.visible = false; crew.add(q); return q; });
+  // (los esculpidos ya traen las suyas)
+  const manos = (pilot.cara && !pilot.img ? [] : [-1, 1]).map(s => { const q = solid(geo('guante', b => { b.add(sph(.24, 12, 9), '#ffffff').add(cyl(.17, .14), '#ff789f', 0, -.24, 0); for (let i = -1; i < 2; i++) b.add(sph(.1, 8, 6), '#ffffff', i * .14, .2, 0); }), o1); q.position.set(s * .95, .5, .2); q.visible = false; crew.add(q); return q; });
   crew.add(eyes); tur.add(crew); body.add(tur); g.add(body);
   // Aro del color del equipo en el suelo: se sabe quién es quién de un vistazo
   const ring = new T3.Mesh(AROG, new T3.MeshBasicMaterial({ color: TEAM[team], transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); ring.rotation.x = -PI / 2; ring.position.y = .1; g.add(ring);
+  const pie = new T3.Mesh(PIEG, new T3.MeshBasicMaterial({ color: INK, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); pie.rotation.x = -PI / 2; pie.position.y = .08; pie.visible = false; g.add(pie);
   const lineas = []; body.traverse(o => { if (o.material && o.material.side === T3.BackSide) lineas.push(o); });
-  return { g, body, tur, gun, crew, eyes, manos, lineas, mt, seat, top: H.top, muzzle: G.len + gz, gunY: H.top + gy };
+  return { g, pie, body, tur, gun, crew, eyes, manos, lineas, mt, seat, top: H.top, muzzle: G.len + gz, gunY: H.top + gy };
 }
-const AROG = new T3.RingGeometry(2.75, 3.05, 36);
+const PIEG = new T3.CircleGeometry(2.4, 24), AROG = new T3.RingGeometry(2.75, 3.05, 36);

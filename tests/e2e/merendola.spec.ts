@@ -175,3 +175,24 @@ test('a retired character hands over to a stand-in and what was won still counts
     strangers: [...MISIONES, ...Object.values(EPIS).flatMap(e => e.m)].flatMap(m => [...m.foes, ...(m.jefe ? [m.jefe[0]] : [])]).filter(id => !merendola.byId(id)) })`))
     .toEqual({ who: 'Cap. Gambín', stars: 6, missions: 3, left: [], strangers: [] })
 })
+
+test('the gallery shows the forty and opens the episode of the one that is tapped', async ({ page }) => {
+  await alone(page)
+  const total = await page.evaluate(`(() => { merendola.garaje(); [...document.querySelectorAll('#pick button')].find(b => b.textContent.includes('Ver los 40')).click()
+    return [...document.querySelectorAll('#gal button')].filter(b => /\\d+$/.test(b.textContent.trim()) && !b.querySelector('img')).map(b => +b.textContent.match(/\\d+$/)[0]) })()`) as number[]
+  expect(total).toEqual([12, 20, 8])
+  await expect(page.locator('#gal')).toBeVisible()
+})
+
+test('eight good beats turn the special into the golden star, and it is spent once', async ({ page }) => {
+  await alone(page)
+  expect(await page.evaluate(`(() => { merendola.start(MISIONES[3]); const me = merendola.s.me; for (let i = 0; i < 60; i++) merendola.step(1 / 30)
+    const before = !!me.num; me.arma(); const armed = !!me.num; merendola.inp.abl = true; merendola.step(1 / 30); return [before, armed, !!me.num, Object.keys(NUMERO).length] })()`)).toEqual([false, true, false, 12])
+})
+
+test('a dare link shows the mark to beat and leaves the address clean', async ({ page }) => {
+  const day = await page.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date()))
+  await page.goto(`/?seccion=arcade&juego=merendola&reto=${day}_1640_Nora`)
+  await expect(page.frameLocator('.merendola-game iframe').getByText('Supera a Nora: 1640')).toBeVisible({ timeout: 60_000 })
+  expect(page.url()).not.toContain('reto=')
+})
