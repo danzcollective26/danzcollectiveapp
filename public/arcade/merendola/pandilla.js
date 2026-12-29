@@ -11,7 +11,7 @@ const OPC = {
   gorro: ['Sin gorro', 'Gorro de lana', 'Casco de obra', 'Casco espartano', 'Gorra', 'Cascos de DJ', 'Cascos al cuello', 'Corona', 'Marinero', 'Chef'],
   ropa: ['Lisa', 'Rombos', 'Esmoquin', 'Abrigo de capo', 'Capa', 'Chaleco', 'Seguridad', 'Franjas RGB'],
   extra: ['Nada', 'Cadena de oro', 'Palillo', 'Aros', 'Cinta métrica', 'Guantelete 3D', 'Hacha', 'Linterna', 'Cámara'],
-  baile: ['Botes', 'Peonza', 'Cabezazos', 'Conga'], voz: ['Grave', 'Media', 'Aguda', 'De pito']
+  baile: ['Botes', 'Peonza', 'Cabezazos', 'Conga'], voz: ['Grave', 'Media', 'Aguda', 'De pito'], boca: ['Sonrisa', 'Carcajada', 'Media sonrisa', 'Dientes']
 };
 const TELA = ['#26232b', '#f7f5ee', '#f0433a', '#1f8fe0', '#ffc233', '#2f8f4e', '#7a5bd8', '#ff789f', '#8fd9f2', '#d9ff6b', '#8a5a32', '#7d8796'], VOZ = [160, 270, 420, 700];
 const MUNI = [
@@ -39,7 +39,7 @@ const EQUIPO = [
   P('jokannon', 'Jokannon', 'kiko', { pelo: 4, barba: 4, gafas: 1, c1: 11, c2: 0, extra: 5, muni: 11, voz: 2 }, 'Capa a capa, colega.', 'A la primera, sin soportes.', '¡Se ha despegado!'),
   P('luismisil', 'Luismísil', 'kiko', { pelo: 5, barba: 3, gafas: 2, ropa: 1, extra: 3, muni: 13, voz: 2 }, 'YEEEEEPOOOO', '¡Impacto confirmado!', '¡Cancelad el despegue!'),
   P('mike', 'M$M', 'pura', { barba: 4, c1: 1, c2: 4, extra: 1, muni: 5, baile: 1 }, '¿Cuánto vale tu derrota?', 'Quédese con el cambio.', '¡Mi inversión!'),
-  P('ron007', 'Ron007', 'gambin', { pelo: 6, barba: 3, ropa: 2, c2: 3, extra: 2, muni: 8, baile: 1 }, 'Agitado, no mezclado.', 'Archivado.', '¡Me han descubierto!'),
+  P('ron007', 'Ron007', 'gambin', { pelo: 6, barba: 3, ropa: 2, c2: 3, extra: 2, muni: 8, baile: 1 }, 'Merendado, no agitado.', 'Archivado.', '¡Me han descubierto!'),
   P('cosanostra', 'Cosa Nostra', 'blanca', { barba: 5, ropa: 3, c2: 4, muni: 10, voz: 0, baile: 2 }, 'Esto es cosa nuestra.', 'Y… ¡corten!', 'Esa toma no vale.'),
   P('leonidas', 'Leónidas', 'blanca', { pelo: 7, gafas: 3, gorro: 3, cgorro: 2, ropa: 4, c1: 10, c2: 2, muni: 7, voz: 0 }, '¡Esto es DANZ!', 'Hoy cenamos en la pista.', '¡Rescindo el contrato!'),
   P('bauldozer', 'Bauldozer', 'blanca', { barba: 3, gorro: 2, cgorro: 4, ropa: 5, c1: 4, c2: 1, muni: 14, voz: 0, baile: 3 }, 'Esto lo monto yo.', 'Hecho a medida.', '¡Se desmonta!'),
@@ -57,7 +57,7 @@ const CASA = [
 const TODOS = [
   P('brocolon', 'Brocolón', 'blanca', { base: 5, muni: 15, voz: 0 }, '¡BRÓCOLI… APLASTA!', '¡Come verdura!', 'Me he pasado de cocción…'),
   P('patuco', 'Patuco', 'pura', { base: 6, muni: 3, voz: 3, baile: 2 }, '¿Quién ha tocado mi bañera?', '¡Cuá, cuá y recuá!', '¡Me quejaré por escrito!'),
-  P('servilleta', 'Cap. Servi', 'gambin', { base: 7, muni: 7, voz: 2, baile: 1 }, '¡Ninguna mancha escapará!', '¡Limpio y doblado!', '¡Me he arrugado!'),
+  P('servilleta', 'Servilleta', 'gambin', { base: 7, muni: 7, voz: 2, baile: 1 }, '¡Ninguna mancha escapará!', '¡Limpio y doblado!', '¡Me he arrugado!'),
   P('robotijo', 'Robotijo', 'pura', { base: 8, muni: 14, voz: 1, baile: 3 }, 'AGUA FRESCA ACTIVADA.', 'OBJETIVO: HIDRATADO.', 'FUGA. FUGA. FUGA.'),
   P('cubito', 'Conde Cubito', 'gambin', { base: 9, muni: 9, voz: 1, baile: 1 }, 'Buenas y frías noches.', 'Te has quedado helado.', '¡El sol no!'),
   P('purpurina', 'Purpurina', 'kiko', { base: 10, muni: 1, voz: 3 }, '¡Brilla o aparta!', '¡Arcoíris en tu cara!', '¡Mi crin!'),
@@ -66,7 +66,9 @@ const TODOS = [
   P('nigiri', 'Nigiri-san', 'gambin', { base: 13, muni: 6, voz: 1, baile: 1 }, 'Silencio y wasabi.', 'Ni lo viste venir.', '¡Me deshago!')
 ];
 // Cada miembro tiene su propia escultura (cabezas.js) y un retrato sacado de ella para los menús
-for (const p of EQUIPO) p.cara = 'caras/' + p.id + '.webp';
+// Quien pida salir del juego va en RETIRADOS: pierde nombre, cara y disfraz y en su sitio queda un muñeco sin parecido
+const RETIRADOS = [];
+for (const p of EQUIPO) if (RETIRADOS.includes(p.id)) { p.n = 'Piloto ' + (EQUIPO.indexOf(p) + 1); p.go = '¡A merendar!'; p.kill = '¡Toma!'; p.die = '¡Ay!'; } else p.cara = 'caras/' + p.id + '.webp';
 let soloMano = false;
 // Une partes de la escultura (0 cara, 1 pelo, 2 cuerpo, 3 rasgos, 4 dibujos de la ropa, 5 ojos) ya escaladas al asiento
 function malla(id, partes, k, y) {
@@ -81,24 +83,32 @@ function malla(id, partes, k, y) {
   };
 }
 const CON_PELO = { chichabass: 1, ron007: 1, monolito: 1, bauldozer: 1 };   // con disfraz, solo estos conservan su pelo
-function escultura(p) {   // [piezas con contorno, piezas finas, ojos]
-  const id = p.id, v = p.vestido && MALLA[id].length > 6, K = .62, Y = 1.05, ge = (n, l, y = Y) => l.some(i => MALLA[id][i]) ? geo('m' + n + id, malla(id, l, K, y)) : null;
-  const l = [v ? ge('t', [0, ...(CON_PELO[id] ? [1] : []), 6, 8]) : ge('c', [0, 1, 2])]; if (p.extra > 4 && (!v || id === 'jokannon')) l.push(geo('mm' + p.extra, b => { soloMano = true; try { persona(b, p); } finally { soloMano = false; } }));
-  if (v && id === 'monolito') verde(l[0]); return [l, ge(v ? 'u' : 'f', v ? [3, 7, 9] : [3, 4]), ge('o', [5], 0), Y];
+// Cada cabeza y cada disfraz va en su archivo y se pide cuando hace falta. Hasta que llega sale un muñeco liso
+const MALLA = {}, pedidas = {}; let llegaCabeza = () => {};
+function pideCabeza(id, traje) {
+  const n = id + (traje ? '-traje' : ''); return pedidas[n] || (pedidas[n] = new Promise(ok => { const s = document.createElement('script'); s.src = 'gente/' + n + '.js?v=2'; s.async = true; s.onload = () => { ok(true); llegaCabeza(id); }; s.onerror = () => { s.remove(); delete pedidas[n]; ok(false); }; document.head.append(s); }));
 }
-// La Mole se pone verde también de cara: se cambia el tono de la piel y se respetan barba, pelo y ropa
-function verde(g) { if (g.verde) return; g.verde = 1; const c = g.attributes.color.array; for (let i = 0; i < c.length; i += 3) { const [r, q, b] = [c[i], c[i + 1], c[i + 2]]; if (r > .42 && r > q * 1.12 && q > b) { c[i] = r * .58; c[i + 1] = r * .86; c[i + 2] = b * .74; } } }
-const MARQUES = P('marques', 'Marq. Táper', 'blanca', { base: 14, muni: 8, voz: 1, baile: 1 }, '¡Todo al táper!', 'Cerrado al vacío.', '¡Mi tapa! ¡Que cierra mal!');
-const TANQUES = ['pura', 'kiko', 'blanca', 'gambin'], CAMPOS = ['base', 'piel', 'pelo', 'cpelo', 'barba', 'gafas', 'gorro', 'cgorro', 'ropa', 'c1', 'c2', 'extra', 'muni', 'baile', 'voz'];
+const trajeDe = {}, viene = (id, l) => { MALLA[id] = l; if (trajeDe[id]) l.push(...trajeDe[id]); }, vieneTraje = (id, l) => { trajeDe[id] = l; if (MALLA[id]) MALLA[id].push(...l); };
+function escultura(p) {   // [piezas con contorno, piezas finas, ojos]
+  if (!MALLA[p.cabeza || p.id]) { pideCabeza(p.cabeza || p.id); return [[geo('liso', b => persona(b, { ...P('', '', '', {}, '', '', ''), c1: 11, pelo: 0 }))], null, null, 1.05]; }
+  if (p.vestido && !p.oro && !trajeDe[p.cabeza || p.id]) pideCabeza(p.cabeza || p.id, true);
+  const id = p.cabeza || p.id, v = p.vestido && MALLA[id].length > 6, K = .62, Y = 1.05, ge = (n, l, y = Y) => l.some(i => MALLA[id][i]) ? geo('m' + n + id, malla(id, l, K, y)) : null;
+  const l = [v ? ge('t', [0, ...(CON_PELO[id] ? [1] : []), 6, 8]) : ge('c', [0, 1, 2])]; if (p.extra > 4 && (!v || id === 'jokannon')) l.push(geo('mm' + p.extra, b => { soloMano = true; try { persona(b, p); } finally { soloMano = false; } }));
+  const f = ge(v ? 'u' : 'f', v ? [3, 7, 9] : [3, 4]); return [p.oro ? l.map((g, i) => dora('oro' + i + id, g)) : l, p.oro && f ? dora('orof' + id, f) : f, ge('o', [5], 0), Y];
+}
+const MARQUES = P('marques', 'Marqués', 'blanca', { base: 14, muni: 8, voz: 1, baile: 1 }, '¡Todo al táper!', 'Cerrado al vacío.', '¡Mi tapa! ¡Que cierra mal!');
+const TANQUES = ['pura', 'kiko', 'blanca', 'gambin'], CAMPOS = ['base', 'piel', 'pelo', 'cpelo', 'barba', 'gafas', 'gorro', 'cgorro', 'ropa', 'c1', 'c2', 'extra', 'muni', 'baile', 'voz', 'boca'];
 const TOPE = k => (k === 'cgorro' || k === 'c1' || k === 'c2' ? TELA : OPC[k]).length;
 // Todo lo que llega de fuera (código pegado o guardado) se valida campo a campo
 function limpia(o) {
   if (!o || typeof o !== 'object') return null; const t = (v, n, d) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, n) : '') || d;
   const r = { id: /^c[a-z0-9]{1,14}$/.test(o.id) ? o.id : 'c' + Math.random().toString(36).slice(2, 10), n: t(o.n, 12, 'Sin nombre'), tank: TANQUES.includes(o.tank) ? o.tank : 'pura', go: t(o.go, 30, '¡A merendar!'), kill: t(o.kill, 30, '¡Toma!'), die: t(o.die, 30, '¡Ay!') };
-  for (const k of CAMPOS) r[k] = Number.isInteger(o[k]) && o[k] >= 0 && o[k] < TOPE(k) ? o[k] : 0; r.poder = Object.prototype.hasOwnProperty.call(PODER, o.poder) ? o.poder : 'aguanta'; return r;
+  for (const k of CAMPOS) r[k] = Number.isInteger(o[k]) && o[k] >= 0 && o[k] < TOPE(k) ? o[k] : 0; r.poder = Object.prototype.hasOwnProperty.call(PODER, o.poder) ? o.poder : 'aguanta';
+  // Copia de un miembro: lleva su cabeza esculpida y su retrato
+  if (EQUIPO.some(p => p.id === o.cabeza && p.cara)) { r.cabeza = o.cabeza; r.cara = 'caras/' + o.cabeza + '.webp'; } return r;
 }
-const aCodigo = p => 'MB1-' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([p.n, TANQUES.indexOf(p.tank), CAMPOS.map(k => p[k].toString(36)).join(''), p.go, p.kill, p.die, p.poder])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-function deCodigo(s) { try { const m = /MB1-([\w-]{8,600})/.exec(s); if (!m) return null; const a = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); if (!Array.isArray(a) || (a.length !== 6 && a.length !== 7) || typeof a[2] !== 'string' || a[2].length !== CAMPOS.length) return null; const o = { n: a[0], tank: TANQUES[a[1]], go: a[3], kill: a[4], die: a[5], poder: a[6] }; CAMPOS.forEach((k, i) => o[k] = parseInt(a[2][i], 36)); return limpia(o); } catch { return null; } }
+const aCodigo = p => 'MB1-' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([p.n, TANQUES.indexOf(p.tank), CAMPOS.map(k => p[k].toString(36)).join(''), p.go, p.kill, p.die, p.poder, ...(p.cabeza ? [p.cabeza] : [])])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function deCodigo(s) { try { const m = /MB1-([\w-]{8,600})/.exec(s); if (!m) return null; const a = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); if (!Array.isArray(a) || a.length < 6 || a.length > 8 || typeof a[2] !== 'string' || a[2].length !== CAMPOS.length && a[2].length !== CAMPOS.length - 1) return null; const o = { n: a[0], tank: TANQUES[a[1]], go: a[3], kill: a[4], die: a[5], poder: a[6], cabeza: a[7] }; CAMPOS.forEach((k, i) => o[k] = parseInt(a[2][i], 36)); return limpia(o); } catch { return null; } }
 const azar = () => { const r = n => Math.random() * n | 0, o = { n: ['Migas', 'Churro', 'Tapita', 'Bravas', 'Vermut', 'Pincho', 'Buñuelo', 'Gominola'][r(8)], tank: TANQUES[r(4)], go: ['¡Que empiece la pista!', '¿Quién ha traído hielo?', 'Vengo sin merendar.'][r(3)], kill: ['¡Pa casa!', '¡Otra ronda!', '¡Ni las migas!'][r(3)], die: ['¡Mi bocata!', '¡Se me enfría!', '¡Ay, mi peinado!'][r(3)] }; for (const k of CAMPOS) o[k] = r(TOPE(k)); o.poder = Object.keys(PODER)[r(12)]; if (r(6)) o.base = 0; if (r(5)) o.piel = r(5); return limpia(o); };
 
 // ---------- Dibujo de una persona ----------
@@ -121,7 +131,7 @@ function persona(b, s, soloCuerpo) {
   if (!soloMano) {
   // Cabeza
   b.add(cyl(.2, .25), S, 0, .52, 0).add(sph(.56), S, 0, 1, 0).add(sph(.1, 10, 8), S, 0, .96, .57);
-  for (const q of [-1, 1]) b.add(sph(.13, 10, 8), S, q * .57, .98, 0, 0, 0, 0, .6, 1.1, 1).add(rbox(.22, .06, .06, .03, 2), H, q * .22, 1.27, .5, -.3, 0, q * -.12);
+  for (const q of [-1, 1]) b.add(sph(.13, 10, 8), S, q * .57, .98, 0, 0, 0, 0, .6, 1.1, 1).add(rbox(.25, .085, .08, .035, 2), H, q * .22, 1.265, .5, -.3, 0, q * -.12).add(dome(.155, 12), S, q * .21, 1.075, .455, .35, 0, 0, 1.06, .8, .8);
   const tapa = [1, 2, 3, 4, 8, 9].includes(s.gorro), rap = c => b.add(sph(.575), c, 0, 1.05, -.05, 0, 0, 0, 1, 1, .95), corto = () => b.add(sph(.6), H, 0, 1.15, -.1, 0, 0, 0, 1.02, .85, .95), h = s.pelo;
   if (h === 1) rap(H); if (h === 2) { rap(new T3.Color(H).lerp(new T3.Color(S), .45).getStyle()); if (!tapa) b.add(rbox(.8, .3, .8, .14), H, 0, 1.5, -.04); }
   if ([3, 4, 6, 7, 9, 10].includes(h)) corto();
@@ -132,9 +142,9 @@ function persona(b, s, soloCuerpo) {
   if (h === 8) tapa ? corto() : b.add(sph(.86), H, 0, 1.4, -.22, 0, 0, 0, 1, .95, .85); if (h === 9 && !tapa) b.add(sph(.27), H, 0, 1.78, -.12); if (h === 10) for (const q of [-1, 1]) b.add(sph(.3), H, q * .5, .8, -.1, 0, 0, 0, .7, 1.7, .9);
   // Barba y boca
   const w = s.barba; if (w > 3) b.add(sph(.53), H, 0, .86, .03, 0, 0, 0, 1.02, .95, 1); if (w === 5) b.add(sph(.36), H, 0, .5, .4, -.2, 0, 0, 1, 1.25, .7); if (w === 1 || w > 2) for (const q of [-1, 1]) b.add(sph(.13, 10, 8), H, q * .1, .87, .56, 0, 0, q * -.25, 1.15, .4, .6); if (w === 2 || w === 3) b.add(sph(.13, 10, 8), H, 0, .58, .45, 0, 0, 0, .8, 1.1, .7);
-  b.add(tor(.14, .045, PI, 10), w > 3 ? '#fff4ea' : '#8a2f35', 0, .82, w > 3 ? .57 : .53, 0, 0, PI);
+  const B0 = w > 3 ? .57 : .53, bc = w > 3 ? '#fff4ea' : '#8a2f35', bo = s.boca || 0; if (bo === 0) b.add(tor(.14, .045, PI, 10), bc, 0, .82, B0, 0, 0, PI); if (bo === 1) b.add(sph(.15, 12, 8), '#7a2530', 0, .76, B0 - .05, 0, 0, 0, 1.15, .75, .5).add(rbox(.24, .06, .06, .02, 2), '#ffffff', 0, .83, B0); if (bo === 2) b.add(rbox(.26, .05, .06, .02, 2), bc, 0, .77, B0, 0, 0, .12); if (bo === 3) b.add(rbox(.32, .13, .08, .04, 2), '#ffffff', 0, .78, B0 - .01).add(rbox(.33, .025, .09, .01, 2), INK, 0, .78, B0);
   // Gafas
-  const g = s.gafas; for (const q of [-1, 1]) { if (g === 1) b.add(tor(.2, .045, PI * 2, 16), INK, q * .22, 1.05, .6, 0, 0, 0, 1.05, .85, 1); if (g === 5) b.add(tor(.21, .045), '#f0433a', q * .22, 1.05, .6); if (g === 2) b.add(sph(.22), '#6b4024', q * .22, 1.03, .6, 0, 0, q * .15, 1, .95, .55).add(tor(.215, .025), ORO, q * .22, 1.03, .62, 0, 0, q * .15, 1, .95, 1); if (g === 3) b.add(rbox(.42, .27, .2, .06), '#17141c', q * .22, 1.05, .63); if (g) b.add(rbox(.04, .05, .56, .02, 2), g === 5 ? '#f0433a' : INK, q * .52, 1.08, .34); }
+  const g = s.gafas; for (const q of [-1, 1]) { if (g === 1) b.add(tor(.21, .03, PI * 2, 18), '#8a5a32', q * .22, 1.05, .6, 0, 0, 0, 1.05, .85, 1); if (g === 5) b.add(tor(.215, .03), '#f0433a', q * .22, 1.05, .6); if (g === 2) b.add(sph(.22), '#6b4024', q * .22, 1.03, .6, 0, 0, q * .15, 1, .95, .55).add(tor(.215, .025), ORO, q * .22, 1.03, .62, 0, 0, q * .15, 1, .95, 1); if (g === 3) b.add(rbox(.42, .27, .2, .06), '#17141c', q * .22, 1.05, .63); if (g) b.add(rbox(.04, .05, .56, .02, 2), g === 5 ? '#f0433a' : INK, q * .52, 1.08, .34); }
   if (g && g !== 4) b.add(rbox(.14, .05, .05, .02, 2), g === 5 ? '#f0433a' : INK, 0, 1.08, .66); if (g === 4) ['#f0433a', '#3cc45b', '#1f8fe0'].forEach((c, i) => b.add(rbox(.33, .27, .2, .07), c, (i - 1) * .3, 1.06, i === 1 ? .66 : .6, 0, (i - 1) * .35, 0));
   // Gorros
   const k = s.gorro; if (k === 1) b.add(dome(.65), G, 0, 1.18, -.04, -.1).add(tor(.6, .1), G, 0, 1.23, -.03, PI / 2 - .1).add(sph(.1, 8, 6), B, 0, 1.83, -.1);
@@ -178,12 +188,14 @@ async function pegatina(file) {
   const borde = (col, r) => { const [s, y] = mk(); for (let i = 0; i < 24; i++) y.drawImage(c, Math.sin(i * PI / 12) * r, Math.cos(i * PI / 12) * r); y.globalCompositeOperation = 'source-in'; y.fillStyle = col; y.fillRect(0, 0, N, N); return s; }; const [o, z] = mk(); z.drawImage(borde(INK, 11), 0, 0); z.drawImage(borde('#ffffff', 7), 0, 0); z.drawImage(c, 0, 0);
   const u = o.toDataURL('image/webp', .86); return u.startsWith('data:image/webp') ? u : o.toDataURL('image/png');
 }
-const CARAS = [null, 'pura', 'kiko', 'blanca', 'gambin'], EYE = [.21, 1.05, .46, .145], pkeys = [];
+const CARAS = [null, 'pura', 'kiko', 'blanca', 'gambin'], EYE = [.21, 1.05, .47, .118], pkeys = [];
 const guarda = (k, f) => { if (!cache[k]) { pkeys.push(k); if (pkeys.length > 24) { const q = pkeys.shift(); cache[q].dispose(); delete cache[q]; } } return geo(k, f); };
+// Versión dorada de una pieza: mismos tonos claros y oscuros, en oro
+function dora(k, g) { if (!cache[k]) { const q = g.clone(), c = q.attributes.color.array, d = new Float32Array(c.length); for (let i = 0; i < c.length; i += 3) { const l = Math.min(1, .35 + .75 * (c[i] * .3 + c[i + 1] * .59 + c[i + 2] * .11)); d[i] = Math.min(1, l * 1.06); d[i + 1] = l * .8; d[i + 2] = l * l * .3; } q.setAttribute('color', new T3.Float32BufferAttribute(d, 3)); cache[k] = q; } return cache[k]; }
 function pilotGeo(p) {   // [cuerpo, ojos, altura de los ojos]
-  if (p.oro) { const [g, e, y] = pilotGeo({ ...p, oro: false }), k = 'oro' + p.id; if (!cache[k]) { const q = g.clone(), c = q.attributes.color.array, d = new Float32Array(c.length); for (let i = 0; i < c.length; i += 3) { const l = Math.min(1, .35 + .75 * (c[i] * .3 + c[i + 1] * .59 + c[i + 2] * .11)); d[i] = Math.min(1, l * 1.06); d[i + 1] = l * .8; d[i + 2] = l * l * .3; } q.setAttribute('color', new T3.Float32BufferAttribute(d, 3)); cache[k] = q; } return [cache[k], e, y]; }
+  if (p.oro) { const [g, e, y] = pilotGeo({ ...p, oro: false }); return [dora('oro' + p.id, g), e, y]; }
   if (p.img) return [guarda('q' + [p.ropa, p.c1, p.c2, p.piel].join('_'), b => persona(b, p, true)), null, 1];
   if (p.base > 4) { const [f, e] = CARA2[p.base]; return [geo('c' + p.base, f), geo('e' + p.base, eyesOf(e)), e[1]]; }
   if (p.base) { const k = CARAS[p.base], e = HEAD[k][2]; return [geo('c' + k, HEAD[k][0]), geo('e' + k, eyesOf(e)), e[1]]; }
-  return [guarda('p' + CAMPOS.slice(1, 12).map(f => p[f].toString(36)).join(''), b => persona(b, p)), geo('ep', eyesOf(EYE)), EYE[1]];
+  return [guarda('p' + [...CAMPOS.slice(1, 12), 'boca'].map(f => (p[f] || 0).toString(36)).join(''), b => persona(b, p)), geo('ep', eyesOf(EYE)), EYE[1]];
 }
