@@ -107,6 +107,8 @@ test('OPERACIÓN BAFLE: NOCHE ENTERA encadena misiones, reparte tres rondas y gu
 })
 
 test('OPERACIÓN BAFLE: en un móvil estrecho caben todos los mandos, sin pisarse', async ({ page }) => {
+  // En pantalla completa el navegador no deja cambiar el tamaño de la ventana.
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 720 }); await page.goto('/?seccion=arcade&juego=operacion-bafle')
     await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
