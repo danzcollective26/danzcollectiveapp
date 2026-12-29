@@ -1,0 +1,6 @@
+three.js r180 y sus complementos (RoundedBoxGeometry, BufferGeometryUtils, RoomEnvironment, EXRLoader): MIT, https://threejs.org
+fflate: MIT, https://github.com/101arrowz/fflate
+PeerJS 1.5.5: MIT, https://peerjs.com
+Reflejos (workshop.exr) de @pmndrs/assets y sonidos de @fastmotion/sfx: CC0
+Barlow Semi Condensed y Bowlby One: SIL Open Font License 1.1, https://fonts.google.com
+Muñecos, mesas, texturas y portada: hechos para DANZ.
