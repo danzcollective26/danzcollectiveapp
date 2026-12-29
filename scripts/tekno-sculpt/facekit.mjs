@@ -17,7 +17,7 @@ export const jawline = (x, y) => { const a = Math.abs(x); return y < 7.5 + a * 0
 export const moustache = (x, y) => Math.abs(x) < 7.6 && y > 16.8 - Math.max(0, Math.abs(x) - 4.5) * 0.9 && y < 20 - Math.abs(x) * 0.22
 export const chin = (x, y) => Math.abs(x) < 4.6 && y > 3 && y < 9.6
 
-export function facesOf({ iris = '#3a2a22', rim = '#1c1214', line: LINE = '#8a5138', lip: LIP = '#b8714f', brow: { thick = 1, color: BROW = INK, up = 0, tilt = 0 } = {}, eyes: seen = true, lids = 0, lash = 0.95, grow = '', over = '', calm = 'stern', win = 'smile', nose: noseWide = 1, frown: stern = true } = {}) {
+export function facesOf({ iris = '#3a2a22', rim = '#1c1214', line: LINE = '#8a5138', lip: LIP = '#b8714f', brow: { thick = 1, color: BROW = INK, up = 0, tilt = 0 } = {}, eyes: seen = true, lids = 0, lash = 0.95, grow = '', over = '', calm = 'stern', win = 'smile', nose: noseWide = 1, frown: stern = true, gaunt = true } = {}) {
   let n = 0
   const eyes = (open, low = 0, gaze = 0, size = 1) => !seen ? '' : both(s => {
     const id = `e${n++}`, top = 31 + open - lids, lid = `M4.1 30.5 Q6 ${top + 0.2} 9.4 ${top + 0.5} Q12.2 ${top + 0.4} 13.7 32.4`, under = `Q12.6 ${29.4 + low} 9.2 ${28.9 + low} Q6 ${28.8 + low} 4.1 30.5`, x = 8.7 + gaze * s
@@ -28,7 +28,7 @@ export function facesOf({ iris = '#3a2a22', rim = '#1c1214', line: LINE = '#8a51
   const brows = (a, b, c = a, d = b) => brow(1, a, b) + brow(-1, c, d)
   const frown = stern ? path('M1.2 34.6 L.9 38 M-1.4 35 L-1.1 37.4', LINE, 0.5) : ''
   const w = noseWide, nose = path('M1.9 30.5 Q2.3 27.4 3.4 24.9', LINE, 0.5) + path(`M${-3.8 * w} 23 Q${-3 * w} 21.6 ${-1.6 * w} 22.2 Q0 21.2 ${1.6 * w} 22.2 Q${3 * w} 21.6 ${3.8 * w} 23`, LINE, 0.6)
-  const cheeks = path('M-14.4 24.5 L-11.6 19.5 M14.4 24.5 L11.6 19.5', LINE, 0.4, 'opacity=".7"')
+  const cheeks = !gaunt ? `<ellipse cx="-12" cy="21.5" rx="3.4" ry="2" fill="#ff6f7d" opacity=".28"/><ellipse cx="12" cy="21.5" rx="3.4" ry="2" fill="#ff6f7d" opacity=".28"/>` : path('M-14.4 24.5 L-11.6 19.5 M14.4 24.5 L11.6 19.5', LINE, 0.4, 'opacity=".7"')
   const lowLip = y => path(`M-2.6 ${y} Q0 ${y - 0.6} 2.6 ${y}`, LIP, 0.6)
   const teeth = (w, top, low) => blot(`M${-w} ${top - 0.6} Q0 ${top + 1.4} ${w} ${top - 0.6} Q${w + 0.6} ${(top + low) / 2} ${w - 0.8} ${low + 0.4} Q0 ${low - 1} ${-w + 0.8} ${low + 0.4} Q${-w - 0.6} ${(top + low) / 2} ${-w} ${top - 0.6}Z`, WHITE, `stroke="${INK}" stroke-width=".85"`) + path(`M${-w} ${(top + low) / 2} L${w} ${(top + low) / 2} M-3.6 ${top} V${low} M0 ${top + 0.3} V${low - 0.3} M3.6 ${top} V${low}`, '#8c8792', 0.35)
   const shout = (w, top, low) => blot(`M${-w} ${top - 1} Q0 ${top + 1.6} ${w} ${top - 1} Q${w + 0.8} ${low + 3} ${w * 0.6} ${low} Q0 ${low - 1.4} ${-w * 0.6} ${low} Q${-w - 0.8} ${low + 3} ${-w} ${top - 1}Z`, '#4a1119', `stroke="${INK}" stroke-width=".9"`) + blot(`M${-w + 1} ${top - 0.9} Q0 ${top + 0.9} ${w - 1} ${top - 0.9} L${w - 1.4} ${top - 2.6} Q0 ${top - 1.4} ${-w + 1.4} ${top - 2.6}Z`, WHITE) + blot(`M${-w * 0.45} ${low + 0.6} Q0 ${low + 3} ${w * 0.45} ${low + 0.6} Q0 ${low - 0.6} ${-w * 0.45} ${low + 0.6}Z`, '#c9525a')

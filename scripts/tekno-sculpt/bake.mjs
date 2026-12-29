@@ -1,10 +1,11 @@
-/** node scripts/tekno-sculpt/bake.mjs chicharro [-v] → public/arcade/tekno-ko/cuerpos/chicharro.bin */
+/** node scripts/tekno-sculpt/bake.mjs chicharro [-v] → public/arcade/tekno-ko/cuerpos/chicharro.bin. `gente:ana` bakes one of the crowd, for crowd.mjs; OUT is another folder. */
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { deflateSync, constants } from 'node:zlib'
 import { add, clamp, dot, norm, skinOf, slope, split, step, sub } from './sdf.mjs'
 import { BONES, armAxes } from './skeleton.mjs'
 
-const id = process.argv[2] ?? 'chicharro', { parts, body } = await import(`./${id}.mjs`), { J } = body, used = BONES.filter(b => !(b.startsWith('tail') && !J.tail) && !(b === 'item' && !parts.some(p => p.rig === b))), B = name => used.indexOf(name)
+const id = process.argv[2] ?? 'chicharro', [file, who] = id.split(':'), { parts, body } = await import(`./${file}.mjs`).then(m => who ? m.people[who] : m), { J } = body, used = BONES.filter(b => !(b.startsWith('tail') && !J.tail) && !(b === 'item' && !parts.some(p => p.rig === b))), B = name => used.indexOf(name)
 const MATS = ['cloth', 'skin', 'hair', 'leather', 'metal']
 
 /** Two bones and the half-turned one between them, over `r` at each side of the joint. */
@@ -99,7 +100,7 @@ const head = Buffer.from(JSON.stringify({ count, index: index.length, fist: cuts
 /** Column by column, each value as the step from the one before: neighbours are alike, so it packs to a third. */
 const wide = (rows, size, k) => { const lo = [], hi = []; for (let c = 0; c < size; c++) { let last = 0; for (const r of rows) { const v = Math.round(r[c] * k) & 65535, d = v - last & 65535; last = v; const z = d & 32768 ? (~d & 32767) << 1 | 1 : d << 1; lo.push(z & 255); hi.push(z >> 8) } } return Buffer.from([...lo, ...hi]) }
 const byte = (rows, size, k = 1) => { const out = []; for (let c = 0; c < size; c++) { let last = 0; for (const r of rows) { const v = Math.round(r[c] * k) & 255; out.push(v - last & 255); last = v } } return Buffer.from(out) }
-const dir = new URL('../../public/arcade/tekno-ko/cuerpos/', import.meta.url); mkdirSync(dir, { recursive: true })
-const plain = Buffer.concat([head, wide(V.p, 3, 64), wide(V.uv, 2, 65535), wide(index.map(i => [i]), 1, 1), byte(V.n, 3, 127), byte(V.c, 3), byte(V.m, 2), byte(V.i, 4), byte(V.w, 4)]), file = deflateSync(plain, { level: 9, strategy: constants.Z_DEFAULT_STRATEGY })
-writeFileSync(new URL(`${id}.bin`, dir), file)
-console.log(`${id}: ${count} puntos, ${index.length / 3} triángulos, ${Math.round(file.length / 1024)} KB`); if (process.argv.includes('-v')) console.log(report.join(' · '))
+const dir = process.env.OUT ? pathToFileURL(process.env.OUT + '/') : new URL('../../public/arcade/tekno-ko/cuerpos/', import.meta.url); mkdirSync(dir, { recursive: true })
+const plain = Buffer.concat([head, wide(V.p, 3, 64), wide(V.uv, 2, 65535), wide(index.map(i => [i]), 1, 1), byte(V.n, 3, 127), byte(V.c, 3), byte(V.m, 2), byte(V.i, 4), byte(V.w, 4)]), packed = deflateSync(plain, { level: 9, strategy: constants.Z_DEFAULT_STRATEGY })
+writeFileSync(new URL(`${who ?? id}.bin`, dir), packed)
+console.log(`${id}: ${count} puntos, ${index.length / 3} triángulos, ${Math.round(packed.length / 1024)} KB`); if (process.argv.includes('-v')) console.log(report.join(' · '))
