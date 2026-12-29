@@ -1,5 +1,5 @@
 /** OPERACIÓN BAFLE · the bosses of missions 3 and 4. Same rules as engine.ts: pure, and every blow is announced before it lands. */
-import { BOSS_BOX, addShot, clamp, hurt, near, random, spawnFoe, target, STEP, type Boss, type BossMove, type Game } from './engine.ts'
+import { BOSS_BOX, addShot, announce, clamp, hurt, near, random, spawnFoe, target, STEP, type Boss, type BossMove, type Game } from './engine.ts'
 
 type Next = (m: BossMove) => void
 /** Heights where the boss can be hit and hurts to touch. The helicopter is the only one that leaves the ground. */
@@ -18,11 +18,11 @@ export const scan = (g: Game, b: Boss) => {
 export function moveCopier(g: Game, b: Boss, next: Next) {
   const { from, to } = g.level.boss, h = g.hero, rest = to - 3, left = b.hp / b.max, angry = left < .66, last = left < .33
   b.x += (rest - b.x) * .06
-  if (b.move === 'idle') { if (b.t > (angry ? .55 : .9)) { const order: BossMove[] = last && !g.reinforced ? ['copias'] : angry ? ['escaner', 'papel', 'atasco', 'sellos', 'escaner', 'atasco'] : ['papel', 'escaner', 'atasco', 'sellos']; const m = order[b.turn++ % order.length]; next(m); if (m === 'escaner') b.warned = angry; g.fx.push({ type: 'warning', x: b.x, y: 3 }) } }
+  if (b.move === 'idle') { if (b.t > (angry ? .55 : .9)) { const order: BossMove[] = last && !g.reinforced ? ['copias'] : angry ? ['escaner', 'papel', 'atasco', 'sellos', 'escaner', 'atasco'] : ['papel', 'escaner', 'atasco', 'sellos']; const m = order[b.turn++ % order.length]; next(m); if (m === 'escaner') { b.warned = angry; b.roof = h.y > 1.8 } announce(g, b) } }
   // Three fans of paper with a gap: at the feet, at the head, at the feet.
   else if (b.move === 'papel') { const n = angry ? 4 : 3; for (let i = 0; i < n; i++) if (now(b, .75 + i * .85)) { const low = i % 2 === 0; for (const a of low ? [.02, -.09] : [.02, .13]) addShot(g, { kind: 'papel', mine: false, x: b.x - BOSS_BOX.half, y: low ? .5 : 1.75, vx: -7.4, vy: Math.sin(a) * 2, size: .24, life: 4 }); g.fx.push({ type: 'throw', kind: 'papel', x: b.x - 2, y: 1.6 }) } if (b.t > 1.2 + n * .85) next('idle') }
-  else if (b.move === 'escaner') { const x = scan(g, b); if (now(b, .9)) g.fx.push({ type: 'shock', x: b.x - 2, y: .4 }); if (x !== null && near(h.x, x, .42) && h.y < 1.05) hurt(g); if (b.t > (b.warned ? 3.6 : 2.4)) next('idle') }
-  else if (b.move === 'atasco') { if (now(b, .25)) g.fx.push({ type: 'say', x: b.x - 1.4, y: 4.2, line: 'ATASCO EN BANDEJA 2' }); if (b.t > 2.6) next('idle') }
+  else if (b.move === 'escaner') { const x = scan(g, b); if (now(b, .9)) g.fx.push({ type: 'shock', x: b.x - 2, y: .4 }); if (x !== null && near(h.x, x, .42) && (b.roof ? h.y > 1.7 && h.y < 3.3 : h.y < 1.05)) hurt(g); if (b.t > (b.warned ? 3.6 : 2.4)) next('idle') }
+  else if (b.move === 'atasco') { if (now(b, .25)) g.fx.push({ type: 'say', x: b.x - 1.4, y: 4.2, line: 'ATASCO EN BANDEJA 2' }); if (b.t > (angry ? 2.1 : 2.6)) next('idle') }
   else if (b.move === 'sellos') { const n = angry ? 7 : 5; for (let i = 0; i < n; i++) if (now(b, .3 + i * .42)) { const x = i % 3 === 2 ? from + 1 + random(g) * (rest - from - 4) : clamp(h.x + (i % 2 ? h.vx * .35 : 0), from + .6, rest - 2.6); addShot(g, { kind: 'sello', mine: false, x, y: 9.4, vx: 0, vy: 0, g: 18, size: .44, life: 4 }); g.fx.push({ type: 'mark', x, y: 0 }) } if (b.t > 1.3 + n * .42) next('idle') }
   else if (b.move === 'copias') { if (now(b, .5)) { g.reinforced = true; b.turn = 0; for (const [k, d] of [['vecino', 0], ['vecino', 1.6], ['portero', 3.2]] as const) spawnFoe(g, k, from - .5 - d, 0, true); g.fx.push({ type: 'say', x: b.x - 1.4, y: 4.2, line: 'COPIANDO: 3 VECINOS' }) } if (b.t > 1.5) next('idle') }
   wall(g, b)
@@ -34,7 +34,7 @@ export function moveHelicopter(g: Game, b: Boss, next: Next) {
   const go = (x: number, y: number, k = .05) => { b.x += clamp((x - b.x) * k, -.22, .22); b.y += clamp((y - b.y) * k, -.16, .16) }
   if (b.move === 'idle') {
     go(mid + 1.5 + Math.sin(g.time * 1.1) * 4.6, 3.5 + Math.sin(g.time * 2.3) * .3, .06)
-    if (b.t > (angry ? 1.5 : 2.1)) { const order: BossMove[] = last && !g.reinforced ? ['refuerzos'] : angry ? ['pasada', 'foco', 'botes', 'rafaga'] : ['botes', 'pasada', 'foco']; next(order[b.turn++ % order.length]); g.fx.push({ type: 'warning', x: b.x, y: 3 }) }
+    if (b.t > (angry ? 1.5 : 2.1)) { const order: BossMove[] = last && !g.reinforced ? ['refuerzos'] : angry ? ['pasada', 'foco', 'botes', 'rafaga'] : ['botes', 'pasada', 'foco']; next(order[b.turn++ % order.length]); announce(g, b) }
   }
   // Goes to the right, comes down to head height and crosses the whole roof.
   else if (b.move === 'pasada') { if (b.t < 1.25) go(to + .4, 1.2, .1); else if (b.t < 2.6) { b.y = 1.2; b.x -= 15.5 * STEP } if (b.t >= 2.6) next('enredo') }

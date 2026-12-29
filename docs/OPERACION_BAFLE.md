@@ -96,11 +96,47 @@ Petición: «Quiero que tenga diferentes armas y diferentes niveles y enemigos e
 
 Sin hacer, propuesto: mando de consola, niveles de dificultad y dos jugadores.
 
+## Diez expertos por separado (28/12/2026)
+
+Pedido del propietario: buscar herramientas útiles, decidir qué expertos tendría un estudio y pasarles el juego sin que se comuniquen. Son expertos simulados por Claude, cada uno con el mismo material y sin ver a los demás. Notas: diseño 7, niveles 7, tacto 7, arte 7, animación 6,5, sonido 5, interfaz 6,5, gráficos y fluidez 6,5, fallos 6, guion 7.
+
+**Fallos corregidos**
+- Al morir o ganar, el panel no salía hasta tocar algo (`over` en `BafleGame.tsx`).
+- El ORO se perdía si no batías la puntuación, y al revés. Récord y medalla se guardan aparte.
+- Tragar ruido parado daba puntos sin fin. Con el bafle lleno ya no puntúa.
+- Morir dentro de una emboscada se la saltaba. Había sitios donde nadie llegaba: pasados 14 s sin bailes, baja una paloma.
+- En pantalla ancha, los vecinos de las emboscadas aparecían a la vista. Los colchones se cortaban si no mantenías SALTAR. La furgo no acertaba de cerca y flotaba sobre un hueco.
+
+**Mandos y pantalla:** tirón del pulgar hacia arriba en FUEGO para saltar, palanca que nace bajo el pulgar, tumbado con el suelo por encima de los botones, cámara lenta en los primeros batazos, avisos que se leen también con movimiento reducido, franja de peligro sin parpadeo y con rayas, borde rojo y empujón al recibir.
+
+**Jefes y ritmo:** chorro bajo de la Barredora saltable, refugio en la embestida, la Fotocopiadora busca a quien se sube a la mesa, caja con arma a dos tercios y a un tercio de su energía, azotea y metro con menos peligros a la vez, arma de reserva a la mitad, conga hasta ×8.
+
+**Imagen:** los vecinos bailan 0,4 s antes de salir (tres a la vez como mucho), golpes con el tronco, peso al caer, retroceso por arma, jefes que se encogen al avisar y bailan al caer, rojo solo para lo que hace daño, Moscardón blanco y turquesa, y COSA con la cinta roja y la canana de casetes de la portada (sin pasamontañas).
+
+**Sonido (medido, no oído):** bombo con cuerpo, DROP en el siguiente pulso, arreglo que crece con la misión, avisos entre 900 y 2.400 Hz que apartan disparos y música, aviso del jefe que dice si saltar (sube) o agacharse (baja), victoria a tiempo.
+
+**Fluidez:** los cuerpos y sombreadores se preparan antes de empezar, movimiento intercalado para 90 y 120 Hz (`smooth.ts`), quitar sombras sin recompilar, sonido dormido en pausa. Falta medirlo en un móvil.
+
+**Textos (de Claude, sin aprobar):** final de la azotea, hilo entre misiones, cada vecino con sus frases, rótulos distintos en cada emboscada.
+
+## Todo lo propuesto (28/12, OB16)
+
+El propietario pidió «Hagamos todo eso». En rama, sin publicar:
+
+- **NOCHE ENTERA:** quinto modo. Las cuatro misiones seguidas; se conservan armas, bolas y puntos, y hay tres rondas para toda la noche (`carryOver`, `carryOn(g, true)`). Medalla según las rondas gastadas. No tiene tabla en la clasificación común: haría falta una migración.
+- **Discos de oro y sellos:** tres discos por misión, uno dentro de un bafle de la pared que se abre a tiros, y tres sellos por misión (`SEALS`) que se guardan entre partidas.
+- **Garaje:** barra de altura en la −1, apagón en la −2, vecinos que salen de los trasteros y agua que frena en la −3.
+- **Metro:** trenes que pasan en sentido contrario y empujan (hay que agacharse) y una estación en la que el tren no para.
+- **Animaciones:** carrera, andares, lanzamientos, golpes y victoria salen de «KayKit Character Animations 1.1» de Kay Lousberg (CC0), convertidas con `scripts/bafle-moves.mjs` a 20 KB en `moves.ts`. Los bailes y saltos siguen hechos a mano: KayKit no trae bailes.
+- **Ajustes:** zurdos, con calma (cinco vidas y un 20 % más lento; no entra en la clasificación común), vibración y mando de consola (`pad.ts`).
+
+**Falta lo que depende del propietario:** temas y voces del colectivo (hay que recibir los archivos), BrowserStack y PostHog (hay que conectar las cuentas; no hay nada preparado en el código).
+
 ## Comprobado y sin comprobar
 
 - `tests/bafle.test.ts`: un jugador automático acaba las cuatro misiones enteras en dos semillas y dos anchos de pantalla; además, bafle, DROP, conga, plataformas, bolardos, jefe calado, armas, bate, viento, colchones, jefes nuevos y que nadie quede al otro lado de un hueco.
 - `tests/e2e/bafle.spec.ts`: menú, mandos, pausa, cambio de aspecto y salida en el navegador.
-- Sin comprobar: fluidez, tacto de los mandos y sonido en un móvil real; la dificultad con personas.
+- Sin comprobar: un mando de consola de verdad (solo su lectura con datos simulados), fluidez, tacto de los mandos y sonido en un móvil real; la dificultad con personas.
 
 ## Pendiente de decidir por el propietario
 

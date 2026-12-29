@@ -85,6 +85,8 @@ void main(){
       pass(full.texture, a, 1, 0, 1); pass(a.texture, b, 0, 1, 0); pass(b.texture, a, 2.6, 0, 0); pass(a.texture, b, 0, 2.6, 0)
       quad.material = last; renderer.setRenderTarget(null); renderer.render(scene, flat)
     },
+    /** Builds the shaders as they will be used here: painting into a texture is another program. */
+    compile(world: THREE.Scene, camera: THREE.Camera) { renderer.setRenderTarget(full); renderer.compile(world, camera); renderer.setRenderTarget(null) },
     dispose() { for (const d of [full, a, b, blur, last, quad.geometry]) d.dispose() },
   }
 }
