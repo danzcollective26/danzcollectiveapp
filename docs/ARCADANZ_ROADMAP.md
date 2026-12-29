@@ -434,8 +434,18 @@ Sin publicar. El propietario pidió un aspecto de primera; se rehace uno antes d
 - **Cuerpo de una pieza** con manos de cinco dedos (puño y abierta), pliegues con línea dibujada y ropa según su dibujo aprobado. Se esculpe por código en `scripts/tekno-sculpt` (`bake.mjs`) y viaja hecho en `public/arcade/tekno-ko/cuerpos`.
 - **Ocho caras** pintadas (`faces.mjs`): tranquilo, parpadeo, esfuerzo, grito, dolor, ganar, mareado y cubriéndose. No sonríe ni al ganar.
 - **Codos, hombros, rodillas y caderas** reparten el giro (`sculpt3d.ts`), así no se pellizcan. Las posturas y las reglas de pelea son las mismas, salvo que sube las manos en guardia.
-- **Peso**: 1,8 MB por luchador (0,7 MB comprimidos) y unos 75.000 triángulos. Si no llega, pelea el muñeco anterior.
-- **Pendiente**: los otros once, el público, los escenarios y volver a sacar los carteles del menú. Fluidez sin medir en un teléfono físico.
+- Aprobado el 29/12: «Si, haz el resto».
+
+### Los doce esculpidos, público y escenarios, 29/12
+
+Sin publicar. No cambian las reglas de pelea ni `RULES`.
+
+- **Los otros once** con el mismo método: piezas comunes en `wardrobe.mjs` y `facekit.mjs`, un archivo por luchador, capa, melena y hacha con hueso propio.
+- **Peso**: los cuerpos van comprimidos, de 450 a 592 KB cada uno (7 MB los doce con sus caras). En una pelea solo se cargan dos; la descarga para jugar sin conexión crece unos 7,5 MB. Si un cuerpo no llega, pelea el muñeco anterior.
+- **Público**: ocho personas inventadas y el DJ, esculpidos igual y fotografiados en poses de baile (`gente.mjs`, `crowd.mjs`). En la escena son láminas en una sola llamada de dibujo.
+- **Escenarios**: contorno de tinta, sombras violetas, ladrillo, baldosas, valla, carteles, estanterías, plantas y alfombra dibujados por código.
+- **Portada y carteles** se sacan de la escena real con `posters.mjs`. Repetirlo si cambian los muñecos o los sitios.
+- **Pendiente**: visto bueno del parecido de los doce y fluidez en un teléfono físico.
 
 ## ¿Y LAS LLAVES? (nombre interno BUTANO) — plataformas de escaleras y saltos, 24/12
 

@@ -178,7 +178,9 @@ Bloque 4 (28/12, vista previa del PR):
 - [ ] El enlace recibido en otro móvil enseña el K.O. y TE TOCA CONTRA… empieza la pelea.
 - [ ] PANTALLA GRANDE en un ordenador o una tele con dos mandos: entrar, elegir, pelear y que el ganador se quede.
 - [ ] La pantalla no se apaga en una hora de PANTALLA GRANDE y el equipo no se calienta.
-- [ ] CHICHA-BASS nuevo: se ve bien y va fluido, también contra sí mismo (`&medir=1` enseña los FPS).
+- [ ] Los doce luchadores nuevos se parecen a cada persona y van fluidos, también con capa, melena y hacha (`&medir=1` enseña los FPS).
+- [ ] El público y los tres escenarios se ven bien y no distraen de la pelea.
+- [ ] La pelea empieza sin esperas largas con datos móviles (cada luchador pesa unos 0,5 MB).
 
 ## Build de integración 07–10/12 — DANZ PINBALL (mesa 1) y TEKNO K.O.
 
