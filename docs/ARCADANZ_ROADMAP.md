@@ -426,7 +426,7 @@ Nació como página suelta y el propietario pidió llevarlo a la app con torneo 
 
 ## OPERACIÓN BAFLE — correr y disparar estilo recreativa (OB01), 27/12
 
-Prueba jugable de cuatro misiones (calle, metro, garaje y azotea), en 3D o en píxel, con ocho armas, bate, furgo y un jefe por misión. Código en `src/arcade/bafle/`. Publicado el 27/12 por orden del propietario en la biblioteca y en la recreativa de HOTEL DANZ. Pendiente de probar en móvil real. Ver `docs/OPERACION_BAFLE.md`.
+Prueba jugable de cuatro misiones (calle, metro, garaje y azotea), en 3D o en píxel, con ocho armas, bate, furgo y un jefe por misión. Código en `src/arcade/bafle/`. Publicado el 27/12 por orden del propietario en la biblioteca y en la recreativa de HOTEL DANZ. Segunda tanda (NOCHE ENTERA, sellos, discos) publicada el 29/12. Abierto en Samsung S23 e iPhone 15 reales el 29/12: dos fallos corregidos y medición anónima preparada, en rama sin publicar. Falta probar palanca, fluidez y sonido en un móvil real. Ver `docs/OPERACION_BAFLE.md`.
 
 28/12 (OB15): revisión de diez expertos simulados por separado aplicada en rama, sin publicar. 
 

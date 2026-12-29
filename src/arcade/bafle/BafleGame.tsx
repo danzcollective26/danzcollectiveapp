@@ -12,6 +12,7 @@ import { forgetCasts } from './crowd3d'
 import { createSmooth } from './smooth'
 import { createStage, type LookId, type Stage } from './stage3d'
 import './bafle.css'
+import { createTally, type Tally } from './stats'
 
 /**
  * OPERACIÓN BAFLE · provisional name. Run and gun of the crew against the neighbours' committee: four
@@ -27,9 +28,9 @@ const better = (old: Best | undefined, score: number, won: Medal): Best => ({ sc
 type Mission = LevelId | 'noche'
 const NIGHT = { rounds: 3 }, CALM = { most: 5, speed: .8 }
 type Night = { index: number; used: number; danced: number; rescued: number; mates: number }
-type Save = { records: Partial<Record<Mission, Best>>; seals: Partial<Record<LevelId, SealId[]>>; mission: Mission; /** Left-handed, slower with five lives, and vibration. */ lefty: boolean; calm: boolean; buzz: boolean; hero: HeroId; look: LookId; music: boolean; /** What has been done at least once: the hints on the controls stop. `bat` counts home runs. */ learned: Learned }
+type Save = { records: Partial<Record<Mission, Best>>; seals: Partial<Record<LevelId, SealId[]>>; mission: Mission; /** Left-handed, slower with five lives, and vibration. */ lefty: boolean; calm: boolean; buzz: boolean; /** Counts, without names, where each game ends. */ tally: boolean; hero: HeroId; look: LookId; music: boolean; /** What has been done at least once: the hints on the controls stop. `bat` counts home runs. */ learned: Learned }
 type Learned = { run?: true; fire?: true; jump?: true; bat?: number }
-const FRESH: Save = { records: {}, seals: {}, lefty: false, calm: false, buzz: true, mission: 'calle', hero: 'cosa', look: '3d', music: true, learned: {} }
+const FRESH: Save = { records: {}, seals: {}, lefty: false, calm: false, buzz: true, tally: true, mission: 'calle', hero: 'cosa', look: '3d', music: true, learned: {} }
 /** Records of the first two missions were kept with other names. */
 type Old = Partial<{ best: number; medal: string; best2: number; medal2: string }>
 const load = (): Save => {
@@ -62,7 +63,7 @@ const TABLES = ['bafle-calle', 'bafle-metro', 'bafle-garaje', 'bafle-azotea'] as
 export default function BafleGame({ onBack, cabinet = false }: { onBack: () => void; cabinet?: boolean }) {
   const [save, setSave] = useState(() => cabinet ? { ...load(), look: 'pixel' as LookId } : load()), [playing, setPlaying] = useState(false), [run, setRun] = useState(0), [paused, setPaused] = useState(false), [failed, setFailed] = useState(false)
   const [hud, setHud] = useState<Hud | null>(null), [pops, setPops] = useState<Pop[]>([]), [banner, setBanner] = useState<{ id: number; title: string; line?: string; tone?: string } | null>(null), [record, setRecord] = useState(false), [loading, setLoading] = useState(0), loaded = useRef(0)
-  const night = useRef<Night | null>(null), pads = useRef(REST), [fresh, setFresh] = useState<SealId[]>([])
+  const tally = useRef<Tally | null>(null), gone = useRef(true), night = useRef<Night | null>(null), pads = useRef(REST), [fresh, setFresh] = useState<SealId[]>([])
   const root = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), words = useRef<HTMLDivElement>(null), stick = useRef<HTMLDivElement>(null), game = useRef<Game | null>(null), stage = useRef<Stage | null>(null), audio = useRef<BafleAudio | null>(null)
   const held = useRef({ left: false, right: false, up: false, down: false, jump: false, fire: false, ball: false }), pad = useRef({ x: 0, up: false, down: false }), tap = useRef({ jump: false, ball: false, fire: false }), jumpKey = useRef<HTMLButtonElement>(null)
   const live = useRef({ paused, save }); live.current = { paused, save }
@@ -72,7 +73,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   const later = (f: () => void, ms: number) => { const t = window.setTimeout(() => { timers.current.delete(t); f() }, ms); timers.current.add(t) }
   const learn = (what: Learned) => { const l = live.current.save.learned; if (Object.entries(what).some(([k, v]) => l[k as keyof Learned] !== v)) keep({ learned: { ...l, ...what } }) }
   /** The knob moves on its own, without painting the page again. */
-  const turn = (x: number, y: number) => { if (knob.current) knob.current.style.transform = `translate(${x * 34}px, ${y * 34}px)` }
+  const turn = (x: number, y: number) => { if (knob.current) knob.current.style.transform = `translate(${x * 57}%, ${y * 57}%)` }
   const release = () => { held.current = { left: false, right: false, up: false, down: false, jump: false, fire: false, ball: false }; pad.current = { x: 0, up: false, down: false }; tap.current = { jump: false, ball: false, fire: false }; turn(0, 0) }
   const pause = useCallback((on: boolean) => { setPaused(on); audio.current?.hush(on); if (on) release() }, [])
   const say = (title: string, line?: string, tone = '', ms = 1700) => { const id = ids.current++; setBanner({ id, title, line, tone }); later(() => setBanner(b => b?.id === id ? null : b), ms) }
@@ -108,8 +109,9 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     else if (fx.type === 'bossin') say(g.level.bossTitle, g.level.bossTip, 'bad', 2600)
     else if (fx.type === 'go') say('¡TIRA!', undefined, 'good', 1100)
     else if (fx.type === 'checkpoint') pop(fx.x, fx.y + .4, 'PUNTO GUARDADO', 'points', 1300)
-    else if (fx.type === 'dead' && night.current && night.current.used >= NIGHT.rounds) endNight(g)
+    else if (fx.type === 'dead') { tally.current?.mark('cae', g); if (night.current && night.current.used >= NIGHT.rounds) endNight(g) }
     else if (fx.type === 'win') {
+      tally.current?.mark('gana', g, { medalla: medal(g) }); gone.current = true
       const { records, seals } = live.current.save, had = seals[g.level.id] ?? [], won = sealsWon(g).filter(s => !had.includes(s)), kept = { seals: { ...seals, [g.level.id]: [...had, ...won] } }, n = night.current
       setFresh(won)
       if (!n) { const old = records[g.level.id]; setRecord(g.score > (old?.score ?? 0)); keep({ ...kept, records: { ...records, [g.level.id]: better(old, g.score, medal(g)) } }) }
@@ -121,9 +123,11 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   /** Every blow taken paints the edge of the picture for a moment. */
   const [ouch, setOuch] = useState(0)
   const reactRef = useRef(react); reactRef.current = react
+  /** Said once per game: a phone in the background may never come back. */
+  const quit = useCallback((how: string) => { if (gone.current || !game.current) return; gone.current = true; tally.current?.mark('sale', game.current, { como: how, tras: game.current.phase === 'dead' ? 'caer' : 'jugar' }) }, [])
 
   const mounted = useRef(true)
-  useEffect(() => { mounted.current = true; const pending = timers.current; return () => { mounted.current = false; pending.forEach(clearTimeout); pending.clear(); audio.current?.dispose(); audio.current = null; forgetCasts() } }, [])
+  useEffect(() => { mounted.current = true; const pending = timers.current; return () => { mounted.current = false; quit('biblioteca'); pending.forEach(clearTimeout); pending.clear(); audio.current?.dispose(); audio.current = null; forgetCasts() } }, [quit])
   useEffect(() => { audio.current?.setMusic(save.music) }, [save.music])
   useEffect(() => { stage.current?.setLook(save.look) }, [save.look])
 
@@ -150,12 +154,13 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       for (const k of ['jump', 'fire', 'ball'] as const) if (c[k] && !was[k]) tap.current[k] = true
     }
     const tick = (now: number) => {
-      frame = requestAnimationFrame(tick); const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now
+      frame = requestAnimationFrame(tick); const real = (now - last) / 1000, dt = Math.min(.1, Math.max(0, real)); last = now
       controller(g)
       if (live.current.paused) { still += dt; if (still < .5) view.render(g, 0); return }
       still = 0; g.view = view.view
       // Everybody who may appear is built before the first step, one per frame, so nobody costs a jerk later.
       const left = view.warm(g); if (left > 0) { if (left !== loaded.current) { loaded.current = left; setLoading(left) } last = performance.now(); return } if (loaded.current) { loaded.current = 0; setLoading(0) }
+      tally.current?.frame(real)
       if (stop.current > 0) stop.current -= dt; else {
         // The first throws arrive in slow motion, until the bat has worked three times.
         const teachBat = (live.current.save.learned.bat ?? 0) < 3 && lessons.current < 5 && slowed.current < 1.3 && g.phase === 'play' && !g.boss && incoming(g, 3.4)
@@ -176,7 +181,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
 
   useEffect(() => {
     if (!playing) return
-    const stop = () => { if (game.current?.phase === 'play') pause(true); else release() }, hide = () => { if (document.hidden) stop() }
+    const stop = () => { if (game.current?.phase === 'play') pause(true); else release() }, hide = () => { if (document.hidden) { stop(); quit('segundo plano') } }
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase(); if (k === 'escape' || k === 'p') { e.preventDefault(); e.stopPropagation(); pause(!live.current.paused); return }
       const a = KEYS[k]; if (!a || live.current.paused || game.current?.phase !== 'play') return
@@ -186,7 +191,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     document.addEventListener('visibilitychange', hide); window.addEventListener('blur', stop); window.addEventListener('orientationchange', stop); window.addEventListener('keydown', down); window.addEventListener('keyup', up)
     const before = document.body.style.overflow; document.body.style.overflow = 'hidden'
     return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', stop); window.removeEventListener('orientationchange', stop); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); document.body.style.overflow = before }
-  }, [playing, pause])
+  }, [playing, pause, quit])
 
   const start = async (mission: Mission = save.mission, on?: Game) => {
     if (mission !== save.mission) keep({ mission })
@@ -198,9 +203,10 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     await Promise.race([document.fonts?.load("40px 'Clash Anton'").catch(() => []), new Promise(r => window.setTimeout(r, 900))])
     if (!mounted.current) return
     game.current = createGame(Date.now() % 1e9, level, { most: save.calm ? CALM.most : undefined, carry: on && carryOver(on) }); setFresh([]); pads.current = currentPad() ?? REST; release(); setHud(null); setPops([]); setTip(''); setOuch(0); slowed.current = 0; stop.current = 0; stopped.current = 0; setRecord(false); setPaused(false); setFailed(false)
+    tally.current = createTally({ modo: night.current ? 'noche' : 'mision', personaje: save.hero, aspecto: save.look, con_calma: save.calm, sitio: cabinet ? 'hotel' : 'arcade' }, save.tally); gone.current = false; tally.current.mark('empieza', game.current)
     setRun(r => r + 1); setPlaying(true); say(night.current ? `NOCHE ENTERA · ${night.current.index + 1}/4` : `MISIÓN ${LEVELS.indexOf(level) + 1}`, level.brief, '', 2200)
   }
-  const leave = () => { setPlaying(false); pause(false); audio.current?.hush(true) }
+  const leave = () => { quit('menu'); setPlaying(false); pause(false); audio.current?.hush(true) }
   useBackStep(playing, () => { if (paused || game.current?.phase !== 'play') leave(); else pause(true) })
   const hold = (e: PointerEvent) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* Synthetic pointer. */ } }
   // The stick is born under the thumb, wherever it lands on its side of the picture.
@@ -238,6 +244,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       <label><input type="checkbox" checked={save.calm} onChange={e => keep({ calm: e.target.checked })}/> Con calma: más lento, cinco vidas y sin clasificación</label>
       <label><input type="checkbox" checked={save.lefty} onChange={e => keep({ lefty: e.target.checked })}/> Zurdos: palanca a la derecha</label>
       <label><input type="checkbox" checked={save.buzz} onChange={e => keep({ buzz: e.target.checked })}/> Vibración</label>
+      <label><input type="checkbox" checked={save.tally} onChange={e => keep({ tally: e.target.checked })}/> Contar, sin nombre ni cuenta, en qué punto acaba cada partida</label>
       {save.mission !== 'noche' && <><h4>Sellos de la misión</h4><ul className="bafle-seals">{sealsOf(LEVELS.find(l => l.id === save.mission)!).map(s => <li key={s} className={save.seals[save.mission as LevelId]?.includes(s) ? 'is-won' : ''}><b>{SEALS[s].name}</b> {SEALS[s].how}</li>)}</ul></>}
     </div>}
     help={<>

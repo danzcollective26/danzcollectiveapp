@@ -128,7 +128,8 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   light()
   const after = lite ? null : createGlow(renderer); let glowing = Boolean(after), dim = false
   // Shadows go by fading them, which needs no shader to be built again. What the phone could not do last time it does not try again today.
-  const shadeless = () => { dim = true; sun.shadow.intensity = 0; renderer.shadowMap.autoUpdate = false }, remember = () => { try { sessionStorage.setItem('danz-bafle-quality', JSON.stringify([ratio, dim, glowing])) } catch { /* Optional. */ } }
+  // The map is still drawn once: without one, a phone that starts without shadows paints nothing that takes light.
+  const shadeless = () => { dim = true; sun.shadow.intensity = 0; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true }, remember = () => { try { sessionStorage.setItem('danz-bafle-quality', JSON.stringify([ratio, dim, glowing])) } catch { /* Optional. */ } }
   if (!lite) try { const kept = JSON.parse(sessionStorage.getItem('danz-bafle-quality') ?? 'null') as [number, boolean, boolean] | null; if (kept) { ratio = Math.min(ratio, kept[0]); if (kept[1]) shadeless(); glowing &&= kept[2] } } catch { /* Optional. */ }
   let ready = false, wanted: Who[] | null = null
   let W = 1, H = 1, tall = 8, base = -1.5, lift = 0

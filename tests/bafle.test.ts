@@ -6,6 +6,7 @@ import { createSmooth } from '../src/arcade/bafle/smooth.ts'
 import { readPad } from '../src/arcade/bafle/pad.ts'
 import { sample, blowAt } from '../src/arcade/bafle/moves.ts'
 import { DARK, GATE, SEALS, barrier, carryOver, dark, sealsOf, sealsWon, NO_INPUT, STEP, TUNING, carryOn, conga, createGame, WEAPONS, addShot, gust, jet, landing, spawnFoe, step, takeFx, SWEEP, VENT, type BossMove, type EnemyKind, type Game, type Input } from '../src/arcade/bafle/engine.ts'
+import { createTally, refuses } from '../src/arcade/bafle/stats.ts'
 
 const run = (g: Game, seconds: number, input: Partial<Input> = {}) => { for (let i = 0; i < seconds / STEP; i++) step(g, { ...NO_INPUT, ...input }) }
 /** An empty street, to test one thing at a time. */
@@ -292,4 +293,17 @@ test('a console controller: stick, cross and triggers', () => {
 test('the recorded movements loop without a jerk and blows land when the rules say', () => {
   for (const move of ['rifle', 'run', 'walk', 'sleepy'] as const) { const a = [...sample(move, .999)], b = [...sample(move, .001)]; assert.equal(a.length, 19); a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < .06, `${move} ${i}`)) }
   assert.equal(blowAt('throw', 0, .75), 0); assert.equal(blowAt('throw', 1, .75), 1)
+})
+
+test('contar partidas: sin nombre ni nada que siga a la persona, y callado donde no toca', () => {
+  const g = createGame(1, LEVELS[0]), sent: string[] = [], send = (b: string) => { sent.push(b) }, live = 'danzcollectiveapp.vercel.app'
+  createTally({}, true, 'localhost', send).mark('empieza', g); createTally({}, false, live, send).mark('empieza', g); assert.equal(sent.length, 0)
+  assert.ok(refuses({ doNotTrack: '1' }) && refuses({ globalPrivacyControl: true }) && !refuses({ doNotTrack: null }))
+  const one = createTally({ modo: 'mision' }, true, live, send), two = createTally({ modo: 'mision' }, true, live, send)
+  g.hero.x = LEVELS[0].boss.from * .47; for (let i = 0; i < 200; i++) one.frame(1 / 50)
+  one.frame(30); one.mark('cae', g); two.mark('sale', g, { como: 'menu' })
+  const [a, b] = sent.map(s => JSON.parse(s) as { event: string; distinct_id: string; properties: Record<string, unknown> })
+  assert.equal(a.event, 'bafle_cae'); assert.notEqual(a.distinct_id, b.distinct_id)
+  assert.deepEqual([a.properties.mision, a.properties.punto, a.properties.fps, a.properties.entorno, a.properties.$process_person_profile, a.properties.$geoip_disable], ['calle', '40 %', 50, 'production', false, true])
+  assert.deepEqual(Object.keys(b.properties).sort(), ['$geoip_disable', '$ip', '$process_person_profile', 'como', 'entorno', 'mision', 'modo', 'punto', 'puntos', 'segundos', 'vidas'])
 })

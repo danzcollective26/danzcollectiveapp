@@ -121,7 +121,7 @@ Pedido del propietario: buscar herramientas útiles, decidir qué expertos tendr
 
 ## Todo lo propuesto (28/12, OB16)
 
-El propietario pidió «Hagamos todo eso». En rama, sin publicar:
+El propietario pidió «Hagamos todo eso» y después «Publicalo». Publicado el 29/12 (6265505, PR 201):
 
 - **NOCHE ENTERA:** quinto modo. Las cuatro misiones seguidas; se conservan armas, bolas y puntos, y hay tres rondas para toda la noche (`carryOver`, `carryOn(g, true)`). Medalla según las rondas gastadas. No tiene tabla en la clasificación común: haría falta una migración.
 - **Discos de oro y sellos:** tres discos por misión, uno dentro de un bafle de la pared que se abre a tiros, y tres sellos por misión (`SEALS`) que se guardan entre partidas.
@@ -150,3 +150,20 @@ Decidido el 27/12: 3D en Arcade y píxel en la recreativa. Tras probarlo, el pro
 adulta (calle de noche, colores sucios, cuerpos sin cabezón, mandos sobrios) y que no se apelotonaran las cosas:
 los vecinos guardan distancia, atacan como mucho dos a la vez y la calle tiene menos trastos. Faltan nombre, personajes, portada, y qué misiones siguen.
 Ideas: el metro a primera hora, el polígono con la nave, y la junta de propietarios como final; dos jugadores.
+
+## Móviles reales y medición anónima (29/12)
+
+Elegido por el propietario en tarjeta: «Los dos, primero móviles reales». En rama, sin publicar.
+
+Probado el juego publicado en BrowserStack con un Samsung Galaxy S23 (Android 13, Chrome) y un iPhone 15 (iOS 26, Safari): menú, primera partida y pausa. Dos fallos en el Samsung, los dos corregidos:
+
+- **FUEGO se cortaba por la derecha** con la pantalla de 360 puntos de ancho. Los mandos ocupaban 388 y ahora se encogen en proporción (`--u` en `bafle.css`).
+- **La segunda partida salía sin pintar**: si el móvil había ido lento, la siguiente empezaba sin sombras, sin mapa de sombras, y todo lo que recibe luz desaparecía. Ahora ese mapa se dibuja una vez (`shadeless` en `stage3d.ts`).
+
+BrowserStack solo deja pulsar, no arrastrar: la palanca, la fluidez y el sonido siguen sin comprobar en un móvil real.
+
+**Medición** (`stats.ts`): PostHog, proyecto europeo 359364, sin su librería. Cuatro avisos: `bafle_empieza`, `bafle_cae`, `bafle_gana` y `bafle_sale`. Cada uno lleva misión, punto del camino (de diez en diez, o «jefe»), segundos, puntos, vidas, imágenes por segundo, modo, personaje, aspecto, con calma y si es Arcade u hotel.
+
+- Sin cuenta, nombre, cookies ni nada guardado en el móvil. El identificador es aleatorio, distinto en cada partida, así que no se pueden juntar dos partidas de la misma persona ni saber cuánta gente juega: se cuentan partidas.
+- Sin lugar. La dirección IP llega a PostHog, como a cualquier servidor, y el proyecto está puesto para no guardarla.
+- Callado en local y en pruebas, con «No rastrear» y si se apaga en los ajustes del menú. En las vistas previas de Vercel cuenta como `entorno = preview`.

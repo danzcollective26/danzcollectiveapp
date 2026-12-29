@@ -105,3 +105,22 @@ test('OPERACIÓN BAFLE: NOCHE ENTERA encadena misiones, reparte tres rondas y gu
   await end('dead'); await expect(down.getByText('SE ACABÓ LA NOCHE')).toBeVisible({ timeout: 15_000 }); await expect(down.getByRole('button', { name: /SEGUIR/ })).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('OPERACIÓN BAFLE: en un móvil estrecho caben todos los mandos, sin pisarse', async ({ page }) => {
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 720 }); await page.goto('/?seccion=arcade&juego=operacion-bafle')
+    await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
+    const game = page.getByRole('application', { name: 'Operación Bafle' }), box = async (s: string) => (await game.locator(s).boundingBox())!
+    await expect(game.locator('.bafle-pad')).toBeVisible(); const stick = await box('.bafle-stick'), jump = await box('.is-jump'), fire = await box('.is-fire')
+    expect(stick.x).toBeGreaterThanOrEqual(0); expect(stick.x + stick.width).toBeLessThanOrEqual(jump.x); expect(jump.x + jump.width).toBeLessThanOrEqual(fire.x); expect(fire.x + fire.width).toBeLessThanOrEqual(width - 8)
+  }
+})
+
+test('OPERACIÓN BAFLE: un móvil que ya bajó la calidad sigue viendo la calle entera', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'Depende de la tarjeta gráfica, no del tamaño'); test.setTimeout(90_000)
+  const broken: string[] = []; page.on('console', m => { if (/INVALID_OPERATION/.test(m.text())) broken.push(m.text()) })
+  await page.addInitScript(() => sessionStorage.setItem('danz-bafle-quality', '[1,true,true]')); await page.goto('/?seccion=arcade&juego=operacion-bafle&bafle=full')
+  await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
+  await expect(page.locator('.bafle canvas')).toBeVisible(); await expect(page.locator('.bafle-loading')).toHaveCount(0, { timeout: 60_000 }); await page.waitForTimeout(1500)
+  expect(broken).toEqual([])
+})
