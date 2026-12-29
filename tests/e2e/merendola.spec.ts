@@ -120,3 +120,14 @@ test('no mission of the main story is won by standing still', async ({ page }) =
     return !document.querySelector('#et').textContent.includes('PARTY OVER')
   }).map(m => m.n)`)).toEqual([])
 })
+
+test('a famous guest joins the crew only after finishing their episode', async ({ page }) => {
+  await alone(page)
+  await expect(page.locator('#pick .cerrado')).toHaveCount(20)
+  await page.locator('#pick .cerrado', { hasText: 'Zanahorios' }).click()
+  await expect(page.locator('#mg')).toContainText('entra en tu equipo')
+  await page.evaluate('merendola.eps = { zanahorios: [1, 1, 1] }; merendola.menu()')
+  await expect(page.locator('#pick .cerrado')).toHaveCount(19)
+  await page.locator('#pick [data-id=zanahorios]').click()
+  await expect(page.locator('#cn')).toHaveText('Zanahorios')
+})

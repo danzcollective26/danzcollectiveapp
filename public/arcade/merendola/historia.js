@@ -163,6 +163,7 @@ function reto(k, o = {}) {
   const [q, s] = BASEK[k], R = RETOS[k], m = { k, q, s, lv: 'normal', foes: [], pals: R.pals ?? (k === 'aguanta' ? 1 : 2), vidas: R.vidas, sitio: 'picnic', tipo: 'libre', n: '', ...o };
   if (k === 'aguanta' || k === 'defiende') m.s = m.q; if (k === 'aguanta') m.vidas = 4; if (k === 'jefe' && m.foes.length) { m.jefe = [m.foes[0], { facil: 480, normal: 580, dificil: 750 }[m.lv], 1.5]; m.foes = []; m.pals = 2; } return m;
 }
+Object.assign(EPI, EPI_FAMOSOS);
 for (const id in EPI) EPIS[id] = { n: EPI[id][0], m: EPI[id][1].split('\n').map((l, i, a) => { const [n, t, k, s, lv, f, q, mod] = l.split('|'); return reto(k, { n, t, sitio: { p: 'picnic', c: 'cocina', j: 'juguetes', e: 'estudio', b: 'club', f: 'furgoneta' }[s], lv: ['facil', 'normal', 'dificil'][lv - 1], foes: f ? f.split(',') : [], ...(+q ? { q: +q } : {}), mod, by: id, tipo: 'ep', ep: id, i, final: i === a.length - 1 }); }) };
 
 // ---------- Reto del día ----------
@@ -171,8 +172,8 @@ const DIARIO = { derribos: [7, 120], bailes: [4, 150], magdalenas: [16, 90], com
 const hoy = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d), dias = f => Math.round(Date.parse(f + 'T12:00:00Z') / 864e5);
 function delDia(f) {
   const n = dias(f); let x = (n * 2654435761) >>> 0; const az = m => { x = Math.imul(x ^ x >>> 15, 2246822519) + 0x9e3779b9 >>> 0; return (x ^ x >>> 13) % m; }, saca = l => l.splice(az(l.length), 1)[0];
-  const ks = Object.keys(DIARIO), k = ks[(n * 7) % ks.length], [q, s] = DIARIO[k], sitio = Object.keys(ESCENA)[(n * 5 + Math.floor(n / 12)) % 6], pil = EQUIPO[(n * 5) % EQUIPO.length], l = [...TODOS, ...NUEVOS].map(p => p.id), foes = Array.from({ length: RETOS[k].foes ?? 3 }, () => saca(l)), mod = az(4) || k === 'avanza' || k === 'huida' ? undefined : ['mini', 'noche', 'hielo'][az(3)];
-  return reto(k, { q, s, sitio, lv: 'normal', foes, mod, tipo: 'diario', dia: f, pil: pil.id, tanque: pil.tank, n: 'Reto del ' + f.slice(8) + '/' + f.slice(5, 7), ...(k === 'duelo' ? { rival: (p => ({ p, L: serie(p.tank) }))([...TODOS, ...NUEVOS].find(p => p.id === foes[0])) } : {}) });
+  const ks = Object.keys(DIARIO), k = ks[(n * 7) % ks.length], [q, s] = DIARIO[k], sitio = Object.keys(ESCENA)[(n * 5 + Math.floor(n / 12)) % 6], pil = EQUIPO[(n * 5) % EQUIPO.length], l = FAMOSOS.map(p => p.id), foes = Array.from({ length: RETOS[k].foes ?? 3 }, () => saca(l)), mod = az(4) || k === 'avanza' || k === 'huida' ? undefined : ['mini', 'noche', 'hielo'][az(3)];
+  return reto(k, { q, s, sitio, lv: 'normal', foes, mod, tipo: 'diario', dia: f, pil: pil.id, tanque: pil.tank, n: 'Reto del ' + f.slice(8) + '/' + f.slice(5, 7), ...(k === 'duelo' ? { rival: (p => ({ p, L: serie(p.tank) }))(FAMOSOS.find(p => p.id === foes[0])) } : {}) });
 }
 
 // ---------- Lo que se dice ----------

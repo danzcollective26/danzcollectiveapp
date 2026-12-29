@@ -86,15 +86,15 @@ const CON_PELO = { chichabass: 1, ron007: 1, monolito: 1, bauldozer: 1 };   // c
 // Cada cabeza y cada disfraz va en su archivo y se pide cuando hace falta. Hasta que llega sale un muñeco liso
 const MALLA = {}, pedidas = {}; let llegaCabeza = () => {};
 function pideCabeza(id, traje) {
-  const n = id + (traje ? '-traje' : ''); return pedidas[n] || (pedidas[n] = new Promise(ok => { const s = document.createElement('script'); s.src = 'gente/' + n + '.js?v=1'; s.async = true; s.onload = () => { ok(true); llegaCabeza(id); }; s.onerror = () => { s.remove(); delete pedidas[n]; ok(false); }; document.head.append(s); }));
+  const n = id + (traje ? '-traje' : ''); return pedidas[n] || (pedidas[n] = new Promise(ok => { const s = document.createElement('script'); s.src = 'gente/' + n + '.js?v=2'; s.async = true; s.onload = () => { ok(true); llegaCabeza(id); }; s.onerror = () => { s.remove(); delete pedidas[n]; ok(false); }; document.head.append(s); }));
 }
 const trajeDe = {}, viene = (id, l) => { MALLA[id] = l; if (trajeDe[id]) l.push(...trajeDe[id]); }, vieneTraje = (id, l) => { trajeDe[id] = l; if (MALLA[id]) MALLA[id].push(...l); };
 function escultura(p) {   // [piezas con contorno, piezas finas, ojos]
   if (!MALLA[p.cabeza || p.id]) { pideCabeza(p.cabeza || p.id); return [[geo('liso', b => persona(b, { ...P('', '', '', {}, '', '', ''), c1: 11, pelo: 0 }))], null, null, 1.05]; }
-  if (p.vestido && !trajeDe[p.cabeza || p.id]) pideCabeza(p.cabeza || p.id, true);
+  if (p.vestido && !p.oro && !trajeDe[p.cabeza || p.id]) pideCabeza(p.cabeza || p.id, true);
   const id = p.cabeza || p.id, v = p.vestido && MALLA[id].length > 6, K = .62, Y = 1.05, ge = (n, l, y = Y) => l.some(i => MALLA[id][i]) ? geo('m' + n + id, malla(id, l, K, y)) : null;
   const l = [v ? ge('t', [0, ...(CON_PELO[id] ? [1] : []), 6, 8]) : ge('c', [0, 1, 2])]; if (p.extra > 4 && (!v || id === 'jokannon')) l.push(geo('mm' + p.extra, b => { soloMano = true; try { persona(b, p); } finally { soloMano = false; } }));
-  return [l, ge(v ? 'u' : 'f', v ? [3, 7, 9] : [3, 4]), ge('o', [5], 0), Y];
+  const f = ge(v ? 'u' : 'f', v ? [3, 7, 9] : [3, 4]); return [p.oro ? l.map((g, i) => dora('oro' + i + id, g)) : l, p.oro && f ? dora('orof' + id, f) : f, ge('o', [5], 0), Y];
 }
 const MARQUES = P('marques', 'Marqués', 'blanca', { base: 14, muni: 8, voz: 1, baile: 1 }, '¡Todo al táper!', 'Cerrado al vacío.', '¡Mi tapa! ¡Que cierra mal!');
 const TANQUES = ['pura', 'kiko', 'blanca', 'gambin'], CAMPOS = ['base', 'piel', 'pelo', 'cpelo', 'barba', 'gafas', 'gorro', 'cgorro', 'ropa', 'c1', 'c2', 'extra', 'muni', 'baile', 'voz', 'boca'];
@@ -190,8 +190,10 @@ async function pegatina(file) {
 }
 const CARAS = [null, 'pura', 'kiko', 'blanca', 'gambin'], EYE = [.21, 1.05, .47, .118], pkeys = [];
 const guarda = (k, f) => { if (!cache[k]) { pkeys.push(k); if (pkeys.length > 24) { const q = pkeys.shift(); cache[q].dispose(); delete cache[q]; } } return geo(k, f); };
+// Versión dorada de una pieza: mismos tonos claros y oscuros, en oro
+function dora(k, g) { if (!cache[k]) { const q = g.clone(), c = q.attributes.color.array, d = new Float32Array(c.length); for (let i = 0; i < c.length; i += 3) { const l = Math.min(1, .35 + .75 * (c[i] * .3 + c[i + 1] * .59 + c[i + 2] * .11)); d[i] = Math.min(1, l * 1.06); d[i + 1] = l * .8; d[i + 2] = l * l * .3; } q.setAttribute('color', new T3.Float32BufferAttribute(d, 3)); cache[k] = q; } return cache[k]; }
 function pilotGeo(p) {   // [cuerpo, ojos, altura de los ojos]
-  if (p.oro) { const [g, e, y] = pilotGeo({ ...p, oro: false }), k = 'oro' + p.id; if (!cache[k]) { const q = g.clone(), c = q.attributes.color.array, d = new Float32Array(c.length); for (let i = 0; i < c.length; i += 3) { const l = Math.min(1, .35 + .75 * (c[i] * .3 + c[i + 1] * .59 + c[i + 2] * .11)); d[i] = Math.min(1, l * 1.06); d[i + 1] = l * .8; d[i + 2] = l * l * .3; } q.setAttribute('color', new T3.Float32BufferAttribute(d, 3)); cache[k] = q; } return [cache[k], e, y]; }
+  if (p.oro) { const [g, e, y] = pilotGeo({ ...p, oro: false }); return [dora('oro' + p.id, g), e, y]; }
   if (p.img) return [guarda('q' + [p.ropa, p.c1, p.c2, p.piel].join('_'), b => persona(b, p, true)), null, 1];
   if (p.base > 4) { const [f, e] = CARA2[p.base]; return [geo('c' + p.base, f), geo('e' + p.base, eyesOf(e)), e[1]]; }
   if (p.base) { const k = CARAS[p.base], e = HEAD[k][2]; return [geo('c' + k, HEAD[k][0]), geo('e' + k, eyesOf(e)), e[1]]; }

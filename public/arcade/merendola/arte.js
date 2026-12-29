@@ -14,6 +14,14 @@ const line = new T3.ShaderMaterial({
 const TRAMA = 'if(q<5.5&&fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.0058))))>(q-1.5)*.25)discard;';
 const toonE = toon.clone(); toonE.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() {\nfloat q=length(vViewPosition);' + TRAMA); };
 const lineE = new T3.ShaderMaterial({ side: T3.BackSide, vertexShader: line.vertexShader.replace('void main(){', 'varying float q;void main(){').replace('vec3 n=', 'q=length(p.xyz);vec3 n='), fragmentShader: line.fragmentShader.replace('void main(){', 'varying float q;void main(){' + TRAMA) });
+// Acabado de los tanques y sus pilotos: dos tonos de borde suave, sombra teñida, brillo y contraluz. El contorno toma el color de lo que rodea
+const ACABADO = `#include <dithering_fragment>
+{ vec3 N=normalize(normal),V=normalize(vViewPosition),D=directionalLights[0].direction,b=diffuseColor.rgb;float n=dot(N,D);
+  float a=smoothstep(-.12,.16,n),c=smoothstep(.40,.80,n);vec3 osc=b*mix(vec3(.70,.50,.56),vec3(.56,.60,.80),smoothstep(.2,-.6,b.r-b.b)),q=mix(osc,b*.93,a);
+  q=mix(q,min(b*1.10+.03,1.),c);q+=b*vec3(.20,.05,.02)*smoothstep(.26,.0,abs(n-.02))*.55;
+  q+=vec3(1.,.97,.9)*smoothstep(.45,.8,pow(max(dot(N,normalize(D+V)),0.),30.))*.16;
+  float r=1.-max(dot(N,V),0.);r=r*r*r;q+=mix(b,vec3(.75,.88,1.),.5)*smoothstep(.25,.6,r)*max(N.y*.5+.5,0.)*.38;gl_FragColor=vec4(q+totalEmissiveRadiance,1.);}`;
+const CONTORNO = ['attribute vec3 on;attribute vec3 color;varying vec3 tono;void main(){tono=color*.20+vec3(.03,.012,.035);vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*on);p.xyz+=n*min(.018+.0024*-p.z,.14);gl_Position=projectionMatrix*p;}', 'varying vec3 tono;void main(){gl_FragColor=vec4(tono,1.);}'];
 // Cada tanque lleva su par de materiales: así giran sus ruedas (rd: centro de la rueda de cada vértice) y puede destellar al recibir
 const RUEDAN = 'attribute vec3 rd;uniform float giro;vec3 rueda(vec3 v,vec2 c){if(rd.z<.5)return v;float s=sin(giro),k=cos(giro);vec2 u=v.yz-c;return vec3(v.x,c.x+u.x*k-u.y*s,c.y+u.x*s+u.y*k);}\n';
 // Dibujos sobre la pintura: rd.z = -1 marca los vértices pintados. Se calculan en el dibujado, así no hay texturas que cargar
@@ -30,8 +38,8 @@ vec3 pinta(vec3 c){
 }
 `;
 function pinturas(dibujo = 0) {
-  const giro = { value: 0 }, dib = { value: dibujo }, M = new T3.MeshToonMaterial({ vertexColors: true, gradientMap: grad }), L = new T3.ShaderMaterial({ side: T3.BackSide, uniforms: { giro }, vertexShader: RUEDAN + line.vertexShader.replace('vec4(position,1.)', 'vec4(rueda(position,rd.xy),1.)').replace('normalMatrix*on', 'normalMatrix*rueda(on,vec2(0.))'), fragmentShader: line.fragmentShader });
-  M.onBeforeCompile = s => { s.uniforms.giro = giro; s.vertexShader = RUEDAN + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=rueda(objectNormal,vec2(0.));').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=rueda(transformed,rd.xy);'); };
+  const giro = { value: 0 }, dib = { value: dibujo }, M = new T3.MeshToonMaterial({ vertexColors: true, gradientMap: grad }), L = new T3.ShaderMaterial({ side: T3.BackSide, uniforms: { giro }, vertexShader: RUEDAN + CONTORNO[0].replace('vec4(position,1.)', 'vec4(rueda(position,rd.xy),1.)').replace('normalMatrix*on', 'normalMatrix*rueda(on,vec2(0.))'), fragmentShader: CONTORNO[1] });
+  M.onBeforeCompile = s => { s.uniforms.giro = giro; s.vertexShader = RUEDAN + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=rueda(objectNormal,vec2(0.));').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=rueda(transformed,rd.xy);'); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', ACABADO); };
   if (dibujo) { const f = M.onBeforeCompile; M.onBeforeCompile = s => { f(s); s.uniforms.dib = dib; s.vertexShader = 'varying vec3 vQ;varying float vT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ=position;vT=rd.z<-.5?1.:0.;').replace('#include <begin_vertex>\ntrans', '#include <begin_vertex>\nvQ=position;vT=rd.z<-.5?1.:0.;\ntrans'); s.fragmentShader = DIBUJA + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif(vT>.5)diffuseColor.rgb=pinta(diffuseColor.rgb);'); }; }
   return { M, L, giro };
 }
