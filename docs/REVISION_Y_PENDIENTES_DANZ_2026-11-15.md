@@ -2127,6 +2127,7 @@ Estado: en rama `claude/merendola-expertos`, **sin publicar**; falta que el prop
 - Versiones distintas en una misma sala no reparten el resultado igual: recargar los dos móviles al publicar.
 
 ### ME01 · Merendola Blindada: el resto de la revisión (28/12/2026)
+- **ME01 · Merendola Blindada, tanques de calle (29-12-2026, sin publicar, PR 208).** Cuatro bases (carrito, furgoneta de churros, bañera, contenedor), ruedas de alcantarilla, cinco dibujos sobre la pintura (sombreador en `arte.js`, sin texturas) y placa con número 0-99 o el nombre del personaje, nunca texto libre. Se ganan por misiones de episodio (`VITRINA.misiones`). El código MT1 pasa de 6 a 8 datos; los códigos viejos siguen valiendo.
 
 Estado: misma rama `claude/merendola-expertos` (PR #208), **sin publicar**. Petición del propietario: «Solucionemos todo lo que han dicho expertos».
 

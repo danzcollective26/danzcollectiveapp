@@ -16,9 +16,23 @@ const toonE = toon.clone(); toonE.onBeforeCompile = s => { s.fragmentShader = s.
 const lineE = new T3.ShaderMaterial({ side: T3.BackSide, vertexShader: line.vertexShader.replace('void main(){', 'varying float q;void main(){').replace('vec3 n=', 'q=length(p.xyz);vec3 n='), fragmentShader: line.fragmentShader.replace('void main(){', 'varying float q;void main(){' + TRAMA) });
 // Cada tanque lleva su par de materiales: así giran sus ruedas (rd: centro de la rueda de cada vértice) y puede destellar al recibir
 const RUEDAN = 'attribute vec3 rd;uniform float giro;vec3 rueda(vec3 v,vec2 c){if(rd.z<.5)return v;float s=sin(giro),k=cos(giro);vec2 u=v.yz-c;return vec3(v.x,c.x+u.x*k-u.y*s,c.y+u.x*s+u.y*k);}\n';
-function pinturas() {
-  const giro = { value: 0 }, M = new T3.MeshToonMaterial({ vertexColors: true, gradientMap: grad }), L = new T3.ShaderMaterial({ side: T3.BackSide, uniforms: { giro }, vertexShader: RUEDAN + line.vertexShader.replace('vec4(position,1.)', 'vec4(rueda(position,rd.xy),1.)').replace('normalMatrix*on', 'normalMatrix*rueda(on,vec2(0.))'), fragmentShader: line.fragmentShader });
+// Dibujos sobre la pintura: rd.z = -1 marca los vértices pintados. Se calculan en el dibujado, así no hay texturas que cargar
+const DIBUJA = `uniform float dib;varying vec3 vQ;varying float vT;
+float dado(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+vec3 pinta(vec3 c){
+  float k=dot(c,vec3(.3,.6,.1));vec3 osc=vec3(.05,.03,.06),cla=vec3(.96,.94,.88),otro=k>.22?osc:cla,p=vQ;
+  if(dib<1.5){float s=p.z+.35-abs(fract(p.y*1.25+p.x*.62+.2)-.5)*1.9-.18*sin(p.y*9.);return s>1.35?vec3(1.,.78,.1):s>.85?vec3(1.,.33,.03):s>.6?osc:c;}
+  if(dib<2.5){float s=sin(p.z*8.+1.5*sin(p.y*2.3+p.x*1.7)+.9*sin(p.x*3.+p.y*2.));return s>.25?otro:c;}
+  if(dib<3.5){float a=sin(p.x*2.1+1.7*sin(p.z*1.6+p.y))+sin(p.z*2.4+1.3*sin(p.y*2.2+p.x)),b=sin(p.z*2.9+p.x*1.4+4.)+sin(p.y*3.1-p.z*1.3+1.);return a>.75?c*.32:b>.8?mix(c,cla,.5):c;}
+  if(dib<4.5){vec3 q=floor(p/.44+vec3(.5,.35,.3));return mod(q.x+q.y+q.z,2.)>.5?otro:c;}
+  vec3 r=c;for(int i=0;i<2;i++){vec3 g=p*(i==0?1.15:1.9)+float(i)*7.3,u=floor(g),w=fract(g)-.5;float h=dado(u);vec3 o=w-(vec3(dado(u+3.),dado(u+5.),dado(u+9.))-.5)*.35;if(o.y<0.)o.y*=h>.6?.35:.9;float d=length(o)+.045*sin(atan(o.z+o.x,o.y)*7.);if(h>.3&&d<.31)r=d>.255?osc:h>.82?vec3(.7,1.,.08):h>.64?vec3(1.,.12,.4):h>.47?vec3(.05,.6,.9):vec3(1.,.7,.05);}
+  return r;
+}
+`;
+function pinturas(dibujo = 0) {
+  const giro = { value: 0 }, dib = { value: dibujo }, M = new T3.MeshToonMaterial({ vertexColors: true, gradientMap: grad }), L = new T3.ShaderMaterial({ side: T3.BackSide, uniforms: { giro }, vertexShader: RUEDAN + line.vertexShader.replace('vec4(position,1.)', 'vec4(rueda(position,rd.xy),1.)').replace('normalMatrix*on', 'normalMatrix*rueda(on,vec2(0.))'), fragmentShader: line.fragmentShader });
   M.onBeforeCompile = s => { s.uniforms.giro = giro; s.vertexShader = RUEDAN + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=rueda(objectNormal,vec2(0.));').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=rueda(transformed,rd.xy);'); };
+  if (dibujo) { const f = M.onBeforeCompile; M.onBeforeCompile = s => { f(s); s.uniforms.dib = dib; s.vertexShader = 'varying vec3 vQ;varying float vT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ=position;vT=rd.z<-.5?1.:0.;').replace('#include <begin_vertex>\ntrans', '#include <begin_vertex>\nvQ=position;vT=rd.z<-.5?1.:0.;\ntrans'); s.fragmentShader = DIBUJA + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif(vT>.5)diffuseColor.rgb=pinta(diffuseColor.rgb);'); }; }
   return { M, L, giro };
 }
 
@@ -49,13 +63,13 @@ function prism(pts, depth, bevel = .12) {
 const calma = c => { const k = new T3.Color(c), h = k.getHSL({}); return h.s < .02 ? k.multiplyScalar(.95) : k.setHSL(h.h, h.s * .6, h.l * .84 + .1); };
 // Junta muchas piezas en una sola malla (una llamada de dibujo más su contorno)
 class Build {
-  constructor(soft) { this.soft = soft; this.p = []; this.n = []; this.c = []; this.o = []; this.r = []; this.eje = null; }
+  constructor(soft) { this.soft = soft; this.p = []; this.n = []; this.c = []; this.o = []; this.r = []; this.eje = null; this.tinta = ''; }
   add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
     g = g.index ? g.toNonIndexed() : g.clone();
     g.applyMatrix4(new T3.Matrix4().compose(new T3.Vector3(x, y, z), new T3.Quaternion().setFromEuler(new T3.Euler(rx, ry, rz)), new T3.Vector3(sx, sy, sz)));
     const p = g.attributes.position.array, n = g.attributes.normal.array, col = this.soft ? calma(color) : new T3.Color(color), m = new Map(), k = i => Math.round(p[i] * 200) + ',' + Math.round(p[i + 1] * 200) + ',' + Math.round(p[i + 2] * 200);
     for (let i = 0; i < p.length; i += 3) { const q = k(i), a = m.get(q) || [0, 0, 0]; a[0] += n[i]; a[1] += n[i + 1]; a[2] += n[i + 2]; m.set(q, a); }
-    if (this.eje) this.rueda = true; const [ey, ez] = this.eje || [0, 0]; for (let i = 0; i < p.length; i += 3) { const a = m.get(k(i)), l = Math.hypot(...a) || 1; this.p.push(p[i], p[i + 1], p[i + 2]); this.n.push(n[i], n[i + 1], n[i + 2]); this.c.push(col.r, col.g, col.b); this.o.push(a[0] / l, a[1] / l, a[2] / l); this.r.push(ey, ez, this.eje ? 1 : 0); }
+    if (this.eje) this.rueda = true; const [ey, ez] = this.eje || [0, 0]; for (let i = 0; i < p.length; i += 3) { const a = m.get(k(i)), l = Math.hypot(...a) || 1; this.p.push(p[i], p[i + 1], p[i + 2]); this.n.push(n[i], n[i + 1], n[i + 2]); this.c.push(col.r, col.g, col.b); this.o.push(a[0] / l, a[1] / l, a[2] / l); this.r.push(ey, ez, this.eje ? 1 : color === this.tinta ? -1 : 0); }
     return this;
   }
   geo() {
