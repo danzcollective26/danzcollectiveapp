@@ -2218,3 +2218,15 @@ Informe: Claude Doc «DANZPORTER: herramientas y panel de 12 expertos». El usua
 - Segunda tanda («Sigamos», 28/12): taller completo por 7.230 fichas (antes 9.870); estrellas por copa (3 campeón, 2 segundo, 1 tercero) en el selector de copas; TIENDA en COPA Y TALLER que vende por 400 fichas los cosméticos aún no ganados (los trofeos de copa no se venden); 12 LOGROS calculados con lo ya guardado; marca › ›› ››› por nivel de derrape además del color.
 - Pendiente de esta revisión: bloque F (online y social, necesita migración y aprobación).
 - Verificado: tsc, `npm test` (863), `npm run build`, Playwright de kart, cámara y menús, capturas de bordillos y dorsal. Sin probar: móvil físico, FPS reales y un mando físico.
+
+### FB01 · Futbolín Backstage (29/12/2026)
+
+Estado: en rama `futbolin-backstage`, **sin publicar**. El propietario pidió la rama de prueba el 29/12; falta que lo pruebe en el móvil y apruebe la portada y el nombre.
+
+- **Dónde:** el juego entero en `public/arcade/futbolin-backstage/` (módulos sin compilar, three.js r180 y PeerJS propios en `lib/`), en un marco del mismo origen; `src/arcade/futbolin/` le presta las invitaciones, la salida y el atrás. No entra en la caché sin conexión.
+- **Datos:** todo en `localStorage` con el prefijo `futbolin.`. Sin cuenta, sin DANZPOINTS y sin tocar Supabase.
+- **Online:** de móvil a móvil por WebRTC; el servidor público de PeerJS solo presenta a los móviles. No hay servidor de relevo, así que entre algunas redes móviles puede no conectar. Siguiente paso, con permiso: pasarlo a las salas de Cloudflare (`cloudflare/salas` tiene que admitir el nombre `futbolin-` y volver a desplegarse).
+- **Torneos y clasificación:** dentro de la app solo se guardan en ese navegador. Compartirlos necesita tablas nuevas.
+- **Menú:** propio, no el común de `portada.js`.
+- **Pruebas:** `tests/e2e/futbolin.spec.ts` y una partida entre dos páginas con servidor de encuentros local. Sin probar: móvil real, redes móviles y el servidor público de PeerJS.
+- **Revertir:** quitar la carpeta, `src/arcade/futbolin/` y sus entradas en `App.tsx`, `ArcadeChooser.tsx`, `TestLab.tsx`, `invite.ts` e `InviteWaiting.tsx`.
