@@ -2130,9 +2130,18 @@ Estado: **publicado el 28/12/2026** (PR 200), a petición del propietario; falta
 
 ### LP01 · Sonido (28/12/2026)
 
-Estado: en rama `claude/letra-sonido`, **sin publicar**; falta que el propietario lo escuche y lo apruebe.
+Estado: **publicado el 28/12/2026** (PR 207), aprobado por el propietario tras oír una muestra.
 
 - Música electrónica propia a 124, hecha con osciladores (`musica.js`, sin audios ajenos): va sumando capas según pasan las rondas, se queda en vilo en los duelos, se corta en seco con «¡Mentira!» y vuelve al saberse la verdad.
 - Música y efectos por canales separados a un compresor. Medido sin altavoz: unos 11 dB más que antes en la calle y 5 dB en los duelos, con pico de 0,65 sobre 1.
 - El sonido arranca al levantar el dedo (lo que pide iPhone) y se reanuda al volver a la app. Botón de silencio en el menú.
 - Sin probar: altavoz de móvil real, iPhone.
+
+### LP01 · Noche de DANZ (28/12/2026)
+
+Estado: en rama `claude/letra-noche`, **sin publicar**; falta que el propietario vea las imágenes y lo apruebe.
+
+- La primera ronda es de tarde y la última, noche de fiesta (`noche.js`): cielo, estrellas, ventanas, farolas, guirnaldas, focos y letrero DANZ. El menú, al atardecer. Solo luz y decorado: no cambia reglas, así que `REGLAS` no sube.
+- Torres de altavoces junto al reloj que laten con la música; con «¡Mentira!» se apagan los focos hasta que se sabe la verdad. Sin destellos: con movimiento reducido no laten ni barren.
+- En los careos entra un foco cálido para que los gestos se lean igual de noche. Aro del color de cada cual bajo su ficha.
+- Coste medido sin tarjeta gráfica: 20 llamadas de dibujo más (198 a 218) y un 11 % más de tiempo por imagen. Sin probar la fluidez en un móvil real.
