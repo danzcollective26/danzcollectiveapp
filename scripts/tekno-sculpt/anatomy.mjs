@@ -28,7 +28,7 @@ export function headOf({ jaw = 1, chin = 1, cheek = 1, nose = 1, long = 1 } = {}
   }
 }
 export const neckOf = (r = 11.4) => p => {
-  let d = cone(p, [0, -8, -5], [0, 18, -4], r * 1.08, r)
+  let d = join(cone(p, [0, -6, -3.4], [0, 18, -4], r * 1.04, r), cone(p, [0, -13, 3], [0, -5, -2], r * 0.92, r * 1.02), 5)
   d = join(d, cone([Math.abs(p[0]), p[1], p[2]], [3, -5, 7], [13.5, 18, -3], 2.2, 2.6), 4)
   return d
 }

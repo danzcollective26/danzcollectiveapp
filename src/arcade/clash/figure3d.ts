@@ -123,7 +123,8 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
 
     if (this.body) {
       const cell = faceCell(f, !reduced && time % 190 < 6); this.cell.value.set(cell % 4, 1 - Math.floor(cell / 4))
-      this.body.write(r, f, rigName(f, m), k); if (k) this.lastX = x
+      this.body.bare = this.bare
+      this.body.write(r, f, rigName(f, m), k, { ahead: k ? (x - this.lastX) / k * f.facing : 0, up: f.vy, time, still: reduced, lying: dead && m.rot < -60 }); if (k) this.lastX = x
       const hands = this.body.open ? this.sculpt!.open : this.sculpt!.shut; this.meshes[0].geometry.setDrawRange(hands[0], hands[1])
       this.finish(k, order, fast); return
     }

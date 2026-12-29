@@ -3,42 +3,47 @@
  * pieces. They are baked by scripts/tekno-sculpt and move with the same poses as the others.
  */
 import * as THREE from 'three'
+import { unzlibSync } from 'three/addons/libs/fflate.module.js'
 import type { FighterId } from './cast3d'
 import type { Fighter } from './engine'
 import { reach, type Rig, type RigName } from './rig3d.ts'
 
 /** Who has a sculpted body; the rest keep the one of cast3d. */
-export const SCULPTED: readonly FighterId[] = ['chicharro']
+export const SCULPTED: readonly FighterId[] = ['chicharro', 'juanfranela', 'jokannon', 'luismisil', 'mesm', 'roncero', 'cosanostra', 'leonidas', 'bauldozer', 'tomyhawk', 'monolito', 'alpixel']
 type V = [number, number, number]
 type Side = 'L' | 'R'
-type Joints = Record<Side, Record<'shoulder' | 'elbow' | 'wrist' | 'hip' | 'knee' | 'ankle', V>> & { hips: V; chest: V; neck: V }
+type Joints = Record<Side, Record<'shoulder' | 'elbow' | 'wrist' | 'hip' | 'knee' | 'ankle', V>> & { hips: V; chest: V; neck: V; item: V; /** Where hanging cloth or hair bends. */ tail?: [V, V, V] }
 export interface Sculpt { geometry: THREE.BufferGeometry; face: THREE.Texture; bones: string[]; joints: Joints; scale: number; /** Triangles to draw with the hands closed and open. */ shut: readonly [number, number]; open: readonly [number, number] }
-const SCALE: Partial<Record<FighterId, number>> = { chicharro: 1 }
+const SCALE: Record<FighterId, number> = { juanfranela: 1.03, chicharro: 1, jokannon: 0.98, luismisil: 0.97, mesm: 0.95, roncero: 1.07, cosanostra: 1.01, leonidas: 1.03, bauldozer: 1.02, tomyhawk: 0.94, monolito: 1.12, alpixel: 1.04 }
 
 const ready = new Map<FighterId, Sculpt>(), coming = new Map<FighterId, Promise<void>>()
 /** Null until it has arrived: the plain body is used meanwhile. */
 export const sculptOf = (id: FighterId): Sculpt | null => ready.get(id) ?? null
 /** Fetches the bodies these fighters need. It never fails nor waits long: without them the plain bodies fight. */
 export const loadSculpts = (ids: readonly FighterId[]): Promise<unknown> => Promise.race([new Promise(done => { setTimeout(done, 5000) }), Promise.all(ids.filter(id => SCULPTED.includes(id)).map(id => {
-  const old = coming.get(id); if (old) return old
-  const job = fetchSculpt(id).then(s => { ready.set(id, s) }).catch(() => { coming.delete(id) }); coming.set(id, job); return job
+  const old = coming.get(id); if (old) { coming.delete(id); coming.set(id, old); return old }
+  const job = fetchSculpt(id).then(s => { ready.set(id, s) }).catch(() => { coming.delete(id) }); coming.set(id, job)
+  // Six bodies at hand are enough; whoever is on stage keeps theirs.
+  for (const far of coming.keys()) { if (coming.size <= 6) break; if (!ids.includes(far)) { coming.delete(far); ready.delete(far) } }
+  return job
 }))])
 
 async function fetchSculpt(id: FighterId): Promise<Sculpt> {
   const at = `/arcade/tekno-ko/cuerpos/${id}`
   const [buffer, face] = await Promise.all([fetch(`${at}.bin`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }), new THREE.TextureLoader().loadAsync(`${at}-caras.webp`)])
   face.colorSpace = THREE.NoColorSpace; face.anisotropy = 4
-  return { ...readSculpt(buffer), face, scale: SCALE[id] ?? 1 }
+  return { ...readSculpt(buffer), face, scale: SCALE[id] }
 }
-/** The file: 1 KB of JSON, then positions, face coordinates, triangles, normals, colours, paint, bones and weights. */
-export function readSculpt(buffer: ArrayBuffer) {
-  const { count: n, index, fist, body, bones, joints } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 0, 1024))) as { count: number; index: number; fist: number; body: number; bones: string[]; joints: Joints }
-  let at = 1024
-  const cut = <T>(Kind: { new(b: ArrayBuffer, from: number, n: number): T; BYTES_PER_ELEMENT: number }, size: number) => { const a = new Kind(buffer, at, size); at += size * Kind.BYTES_PER_ELEMENT; return a }
-  const position = Float32Array.from(cut(Int16Array, n * 3), v => v / 64), uv = cut(Uint16Array, n * 2), triangles = cut(Uint16Array, index), normal = Float32Array.from(cut(Int8Array, n * 3), v => v / 127)
-  const srgb = cut(Uint8Array, n * 3), paint = cut(Uint8Array, n * 2), skinIndex = cut(Uint8Array, n * 4), skinWeight = cut(Uint8Array, n * 4)
-  // The outline grows with this: thinner on fingers and faces.
-  const thin = new Set(bones.flatMap((b, i) => /^(fist|open|head)/.test(b) ? [i] : [])), ink = Float32Array.from({ length: n }, (_, i) => thin.has(skinIndex[i * 4]) ? 0.45 : 0.68)
+/** The file, packed: 2 KB of JSON, then positions, face coordinates, triangles, normals, colours, paint, bones and weights, each column as steps from the value before. */
+export function readSculpt(packed: ArrayBuffer) {
+  const raw = unzlibSync(new Uint8Array(packed)), { count: n, index, fist, body, bones, joints } = JSON.parse(new TextDecoder().decode(raw.subarray(0, 2048))) as { count: number; index: number; fist: number; body: number; bones: string[]; joints: Joints }
+  let at = 2048
+  const wide = (rows: number, size: number) => { const out = new Uint16Array(rows * size), all = rows * size; for (let c = 0; c < size; c++) { let v = 0; for (let r = 0; r < rows; r++) { const z = raw[at + c * rows + r] | raw[at + all + c * rows + r] << 8; v += z & 1 ? ~(z >> 1) : z >> 1; out[r * size + c] = v } } at += all * 2; return out }
+  const byte = (rows: number, size: number) => { const out = new Uint8Array(rows * size); for (let c = 0; c < size; c++) { let v = 0; for (let r = 0; r < rows; r++) out[r * size + c] = v += raw[at + c * rows + r] } at += rows * size; return out }
+  const position = Float32Array.from(new Int16Array(wide(n, 3).buffer), v => v / 64), uv = wide(n, 2), triangles = wide(index, 1), normal = Float32Array.from(new Int8Array(byte(n, 3).buffer), v => v / 127)
+  const srgb = byte(n, 3), paint = byte(n, 2), skinIndex = byte(n, 4), skinWeight = byte(n, 4)
+  // The outline grows with this: thinner on fingers and faces, and more on glasses and jewels.
+  const thin = new Set(bones.flatMap((b, i) => /^(fist|open|grip|head)/.test(b) ? [i] : [])), ink = Float32Array.from({ length: n }, (_, i) => thin.has(skinIndex[i * 4]) ? paint[i * 2 + 1] > 2 ? 0.28 : 0.45 : 0.68)
   const linear = Array.from({ length: 256 }, (_, v) => Math.round(new THREE.Color().setRGB(v / 255, 0, 0, THREE.SRGBColorSpace).r * 65535))
   const g = new THREE.BufferGeometry(), set = (name: string, a: THREE.TypedArray, size: number, normalized = false) => g.setAttribute(name, new THREE.BufferAttribute(a, size, normalized))
   set('position', position, 3); set('normal', normal, 3); set('uv', uv, 2, true); set('color', Uint16Array.from(srgb, v => linear[v]), 3, true); set('paint', paint, 2); set('ink', ink, 1); set('skinIndex', skinIndex, 4); set('skinWeight', skinWeight, 4, true)
@@ -98,6 +103,9 @@ const turned = (a: V, b: V, h: THREE.Vector3, out: THREE.Quaternion) => {
 }
 const bend = (a: V, b: V, c: V, way: number, out: THREE.Vector3) => out.set(c[0] - b[0], c[1] - b[1], c[2] - b[2]).cross(moved.set(b[0] - a[0], b[1] - a[1], b[2] - a[2])).multiplyScalar(way).normalize()
 
+/** What moves hanging cloth: how fast the body goes, forward and up, and whether it lies on the floor. */
+export interface Wind { ahead: number; up: number; time: number; still: boolean; lying: boolean }
+
 /** Writes the bones of a sculpted body for a pose. Joints share the turn of both sides, so elbows and shoulders do not pinch. */
 export class SculptPose {
   private index: Record<string, number>
@@ -105,6 +113,9 @@ export class SculptPose {
   private hips = q(); private chest = q(); private head = q(); private a = q(); private b = q(); private half = q(); private h = v()
   /** Hands open in this pose. */
   open = false
+  /** What the rear hand holds is flying around the stage. */
+  bare = false
+  private tail = [0, 0, 0]
   /** Roll of each hand, eased. */
   private roll = { L: 0, R: 0 }
   private sculpt: Sculpt
@@ -118,6 +129,8 @@ export class SculptPose {
     }
     this.rest = { L: of('L'), R: of('R') }
   }
+  /** Something heavy in the rear hand. */
+  private get holds() { return 'item' in this.index }
   private matrix = new THREE.Matrix4(); private one = new THREE.Vector3(1, 1, 1); private at = v(); private tiny = new THREE.Vector3(0.001, 0.001, 0.001)
   /** The bone turns by `turn` around `from`, which ends up at `to`. */
   private set(bone: string, turn: THREE.Quaternion, from: V, to: V, shown = true) {
@@ -127,7 +140,7 @@ export class SculptPose {
   }
   private carried(turn: THREE.Quaternion, from: V, to: V, p: V): V { moved.set(p[0] - from[0], p[1] - from[1], p[2] - from[2]).applyQuaternion(turn); return [to[0] + moved.x, to[1] + moved.y, to[2] + moved.z] }
 
-  write(r: Rig, f: Fighter, name: RigName, k: number) {
+  write(r: Rig, f: Fighter, name: RigName, k: number, wind: Wind) {
     const { joints: j } = this.sculpt, { hips, chest, head, a, b, half, h } = this, lean = -r.lean * RAD, turn = q()
     hips.setFromAxisAngle(Z, lean * 0.3).multiply(turn.setFromAxisAngle(Y, (r.yaw * 0.62 + 26) * RAD))
     chest.setFromAxisAngle(Z, lean).multiply(turn.setFromAxisAngle(Y, r.yaw * RAD))
@@ -155,8 +168,15 @@ export class SculptPose {
       const straight = Math.max(0, Math.min(1, (far - 62) / 26)), goal = (lead ? 1 : -1) * (open ? 0.5 : punch ? 1.25 * straight : 0.25)
       this.roll[side] += (goal - this.roll[side]) * Math.min(1, 0.5 * k)
       ay.set(arm.end[0] - arm.joint[0], arm.end[1] - arm.joint[1], arm.end[2] - arm.joint[2]).normalize()
-      b.premultiply(turn.setFromAxisAngle(ay, this.roll[side]))
-      this.set(`fist${side}`, b, s.wrist, arm.end, !open); this.set(`open${side}`, b, s.wrist, arm.end, open)
+      const held = !lead && this.holds
+      if (held) {
+        // An axe rests over the shoulder and points ahead when it falls; the hand closes round it.
+        const swing = f.state === 'attack' && f.move !== 'jab' && f.move !== 'low' && !this.bare, way = (swing ? az.set(0.78, 0.6, 0.12) : f.state === 'hitstun' || f.state === 'attack' ? az.set(-0.86, 0.46, 0.22) : az.set(-0.5, 0.82, 0.3)).normalize().clone(), grip: V = [arm.end[0] + ay.x * 11, arm.end[1] + ay.y * 11, arm.end[2] + ay.z * 11]
+        turned(arm.joint, arm.end, h.crossVectors(moved.copy(ay).negate(), way).normalize(), b).multiply(rest.fore)
+        ax.crossVectors(swing ? moved.set(-0.2, 1, 0) : moved.set(1, 0.5, 0), way).normalize()
+        this.set('item', a.setFromRotationMatrix(m4.makeBasis(ax, moved.crossVectors(way, ax), way)), j.item, grip, !this.bare)
+      } else b.premultiply(turn.setFromAxisAngle(ay, this.roll[side]))
+      this.set(`grip${side}`, b, s.wrist, arm.end); this.set(`fist${side}`, b, s.wrist, arm.end, !open); this.set(`open${side}`, b, s.wrist, arm.end, open)
 
       const hip = this.carried(hips, j.hips, hipsAt, s.hip), foot: V = lead ? [r.ax, r.ay + 13, r.az] : [r.bx, r.by + 13, r.bz], toes = lead ? r.at : r.bt
       if (toes > 0) foot[1] += toes * 0.3
@@ -165,6 +185,21 @@ export class SculptPose {
       this.set(`thigh${side}`, a, s.hip, hip); this.set(`glute${side}`, half.slerpQuaternions(hips, a, 0.5), s.hip, hip)
       this.set(`shin${side}`, b, s.knee, leg.joint); this.set(`knee${side}`, half.slerpQuaternions(a, b, 0.5), s.knee, leg.joint)
       this.set(`foot${side}`, a.setFromAxisAngle(Z, -toes * RAD).multiply(turn.setFromAxisAngle(Y, (lead ? 66 : 44) * RAD)), s.ankle, leg.end)
+    }
+    if (j.tail) this.hang(j.tail, r, neck, chestAt, wind, k)
+  }
+  /** A cape hangs from the shoulders and long hair from the head: by weight, and dragged behind the movement. */
+  private hang(tail: [V, V, V], r: Rig, neck: V, chestAt: V, wind: Wind, k: number) {
+    const j = this.sculpt.joints, { chest, head } = this, hair = tail[0][1] > 246, from = hair ? head : chest, back = v().set(0, 0, -1).applyQuaternion(from), turn = q()
+    let at = hair ? this.carried(head, j.neck, neck, tail[0]) : this.carried(chest, j.chest, chestAt, tail[0])
+    for (const i of [0, 1, 2] as const) {
+      const long = Math.abs(tail[Math.max(1, i)][1] - tail[Math.max(1, i) - 1][1]), gust = wind.still ? 0 : Math.sin(wind.time / 13 - i * 0.9) * 0.07 * (i + 1)
+      const want = Math.max(-0.5, Math.min(1.5, 0.12 + i * 0.07 + Math.max(0, r.lean) * 0.004 + wind.ahead * 0.075 * (1 + i * 0.35) - wind.up * 0.03)) + gust
+      this.tail[i] += (want - this.tail[i]) * Math.min(1, k * (0.2 - i * 0.04))
+      const a = wind.lying ? 0.05 : this.tail[i], x = back.x * 0.75 - 0.35, z = back.z * 0.75, size = Math.hypot(x, z) || 1
+      const to: V = [at[0] + x / size * Math.sin(a) * long, at[1] - Math.cos(a) * long, at[2] + z / size * Math.sin(a) * long]
+      ay.set(at[0] - to[0], at[1] - to[1], at[2] - to[2]).normalize(); az.set(-back.x, 0.01, -back.z).addScaledVector(ay, back.x * ay.x - 0.01 * ay.y + back.z * ay.z).normalize(); ax.crossVectors(ay, az)
+      this.set(`tail${i}`, turn.setFromRotationMatrix(m4.makeBasis(ax, ay, az)), tail[i], at); at = to
     }
   }
 }

@@ -1,9 +1,10 @@
-/** node scripts/tekno-sculpt/bake.mjs chicharro → public/arcade/tekno-ko/cuerpos/chicharro.bin */
+/** node scripts/tekno-sculpt/bake.mjs chicharro [-v] → public/arcade/tekno-ko/cuerpos/chicharro.bin */
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { deflateSync, constants } from 'node:zlib'
 import { add, clamp, dot, norm, skinOf, slope, split, step, sub } from './sdf.mjs'
-import { BONES, J, armAxes, mid } from './skeleton.mjs'
+import { BONES, armAxes } from './skeleton.mjs'
 
-const id = process.argv[2] ?? 'chicharro', { parts } = await import(`./${id}.mjs`), B = name => BONES.indexOf(name)
+const id = process.argv[2] ?? 'chicharro', { parts, body } = await import(`./${id}.mjs`), { J } = body, used = BONES.filter(b => !(b.startsWith('tail') && !J.tail) && !(b === 'item' && !parts.some(p => p.rig === b))), B = name => used.indexOf(name)
 const MATS = ['cloth', 'skin', 'hair', 'leather', 'metal']
 
 /** Two bones and the half-turned one between them, over `r` at each side of the joint. */
@@ -15,7 +16,11 @@ const armChain = (p, s, from) => {
   if (te > -11) return joint(te, 11, B('arm' + s), B('elbow' + s), B('fore' + s))
   return joint(dot(sub(p, shoulder), u) - 4, 17, from, B('clav' + s), B('arm' + s))
 }
+/** Cloth or hair that hangs: it follows `from` where it is sewn and then bends along its three bones. */
+const hang = (p, from) => { const [a, b, c] = J.tail, r = (a[1] - b[1]) * 0.46, y = -p[1]; return p[1] > a[1] - r * 0.4 ? joint(y + a[1] + 2, 9, B(from), B('tail0'), B('tail0')) : y < -(b[1] + c[1]) / 2 ? soft(y + b[1], r, 'tail0', 'tail1') : soft(y + c[1], r, 'tail1', 'tail2') }
+const soft = (t, r, a, b) => { const u = step(-r, r, t); return [[B(a), 1 - u], [B(b), u]] }
 const RIG = {
+  cape: p => hang(p, 'chest'), mane: p => hang(p, 'head'),
   top(p, part) {
     const s = p[0] >= 0 ? 'L' : 'R'
     // Trunk: hips, waist and chest by height; the arm takes over past the armpit.
@@ -40,9 +45,9 @@ const weigh = (part, p) => {
 }
 
 // Everything in the space of the standing pose.
-const axes = { L: armAxes('L').fore, R: armAxes('R').fore }
+const axes = { L: armAxes(J.L).fore, R: armAxes(J.R).fore }
 const placed = parts.map(part => {
-  const at = part.at ?? (part.hand ? J[part.hand].wrist : [0, 0, 0]), m = part.hand ? axes[part.hand] : null
+  const at = part.at ?? (part.rig === 'item' ? J.item : null) ?? (part.hand ?? part.on ? J[part.hand ?? part.on].wrist : [0, 0, 0]), m = part.hand ?? part.on ? axes[part.hand ?? part.on] : null
   return { ...part, out: p => m ? add(add(add(at, m[0], p[0]), m[1], p[1]), m[2], p[2]) : add(at, p), turn: n => m ? norm([0, 1, 2].map(i => m[0][i] * n[0] + m[1][i] * n[1] + m[2][i] * n[2])) : n, in: p => { const v = sub(p, at); return m ? m.map(a => dot(v, a)) : v } }
 })
 const inside = (part, p, r) => p.every((x, i) => x > part.box[0][i] - r && x < part.box[1][i] + r)
@@ -51,7 +56,7 @@ const shade = (part, world, n) => {
   let dark = 0
   for (const [d, k] of [[1.5, 0.5], [4, 0.42], [9, 0.3], [18, 0.16]]) {
     const q = add(world, n, d); let near = d
-    for (const o of placed) { if (o.hand && (o.name !== part.name)) continue; const l = o.in(q); if (inside(o, l, d)) near = Math.min(near, o.f(l)) }
+    for (const o of placed) { if (o.hand && o.name !== part.name || o.ghost) continue; const l = o.in(q); if (inside(o, l, d)) near = Math.min(near, o.f(l)) }
     dark += k * clamp((d - near) / d)
   }
   return clamp(1 - dark)
@@ -88,11 +93,13 @@ for (const part of placed) {
   cuts[turnOf(part)] = index.length
   report.push(`${part.name} ${V.p.length - from}`)
 }
-const count = V.p.length, head = Buffer.from(JSON.stringify({ count, index: index.length, fist: cuts[0], body: cuts[1], bones: BONES, joints: J }).padEnd(1024)), wide = count > 65535
-if (wide) throw new Error('Too many points')
-const pos = new Int16Array(V.p.flat().map(x => Math.round(x * 64))), nor = new Int8Array(V.n.flat().map(x => Math.round(x * 127))), uv = new Uint16Array(V.uv.flat().map(x => Math.round(x * 65535)))
-const u8 = a => Buffer.from(new Uint8Array(a.flat())), raw = a => Buffer.from(a.buffer, a.byteOffset, a.byteLength)
+const count = V.p.length; if (count > 65535) throw new Error(`Too many points: ${count}. ${report.join(' · ')}`)
+const round = v => typeof v === 'number' ? Math.round(v * 1000) / 1000 : Array.isArray(v) ? v.map(round) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, round(x)]))
+const head = Buffer.from(JSON.stringify({ count, index: index.length, fist: cuts[0], body: cuts[1], bones: used, joints: round(J) }).padEnd(2048))
+/** Column by column, each value as the step from the one before: neighbours are alike, so it packs to a third. */
+const wide = (rows, size, k) => { const lo = [], hi = []; for (let c = 0; c < size; c++) { let last = 0; for (const r of rows) { const v = Math.round(r[c] * k) & 65535, d = v - last & 65535; last = v; const z = d & 32768 ? (~d & 32767) << 1 | 1 : d << 1; lo.push(z & 255); hi.push(z >> 8) } } return Buffer.from([...lo, ...hi]) }
+const byte = (rows, size, k = 1) => { const out = []; for (let c = 0; c < size; c++) { let last = 0; for (const r of rows) { const v = Math.round(r[c] * k) & 255; out.push(v - last & 255); last = v } } return Buffer.from(out) }
 const dir = new URL('../../public/arcade/tekno-ko/cuerpos/', import.meta.url); mkdirSync(dir, { recursive: true })
-const file = Buffer.concat([head, raw(pos), raw(uv), raw(new Uint16Array(index)), raw(nor), u8(V.c), u8(V.m), u8(V.i), u8(V.w)])
+const plain = Buffer.concat([head, wide(V.p, 3, 64), wide(V.uv, 2, 65535), wide(index.map(i => [i]), 1, 1), byte(V.n, 3, 127), byte(V.c, 3), byte(V.m, 2), byte(V.i, 4), byte(V.w, 4)]), file = deflateSync(plain, { level: 9, strategy: constants.Z_DEFAULT_STRATEGY })
 writeFileSync(new URL(`${id}.bin`, dir), file)
-console.log(`${id}: ${count} puntos, ${index.length / 3} triángulos, ${Math.round(file.length / 1024)} KB`); console.log(report.join(' · '))
+console.log(`${id}: ${count} puntos, ${index.length / 3} triángulos, ${Math.round(file.length / 1024)} KB`); if (process.argv.includes('-v')) console.log(report.join(' · '))

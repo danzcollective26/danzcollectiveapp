@@ -3,12 +3,14 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import * as THREE from 'three'
 import { createClash } from '../src/arcade/clash/engine.ts'
+import { FIGHTERS } from '../src/arcade/clash/fighters.ts'
 import { RIGS, STYLE } from '../src/arcade/clash/rig3d.ts'
 import { SCULPTED, SculptPose, faceCell, readSculpt, type Sculpt } from '../src/arcade/clash/sculpt3d.ts'
 
 const open = async (id: string) => { const b = await readFile(`public/arcade/tekno-ko/cuerpos/${id}.bin`); return readSculpt(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer) }
 
 test('every sculpted fighter has a complete body and faces', async () => {
+  assert.deepEqual([...SCULPTED].sort(), Object.keys(FIGHTERS).sort())
   for (const id of SCULPTED) {
     const s = await open(id), g = s.geometry, n = g.attributes.position.count
     assert.ok(n > 5000 && n < 65536); assert.ok((await readFile(`public/arcade/tekno-ko/cuerpos/${id}-caras.webp`)).length > 1000)
@@ -26,11 +28,11 @@ test('a sculpted body holds together in every pose: no broken bone and no point 
     const s = await open(id), found = new Map<number, THREE.Matrix4>(), pose = new SculptPose({ ...s, scale: 1, face: new THREE.Texture() } as Sculpt, (bone, m) => found.set(bone, m.clone()))
     const f = createClash({ p1: id, p2: id }).fighters[0], p = s.geometry.attributes.position, w = s.geometry.attributes.skinWeight.array, b = s.geometry.attributes.skinIndex.array, v = new THREE.Vector3(), sum = new THREE.Vector3()
     for (const rig of [...Object.values(RIGS), STYLE[id].guard, STYLE[id].cock, STYLE[id].heavy]) {
-      f.state = 'idle'; pose.write(rig, f, 'guard', 1)
+      f.state = 'idle'; pose.write(rig, f, 'guard', 1, { ahead: 5, up: 0, time: 0, still: false, lying: false })
       assert.equal(found.size, s.bones.length)
       for (let i = 0; i < p.count; i += 37) {
         sum.set(0, 0, 0); for (let k = 0; k < 4; k++) if (w[i * 4 + k]) sum.addScaledVector(v.fromBufferAttribute(p, i).applyMatrix4(found.get(b[i * 4 + k])!), w[i * 4 + k] / 255)
-        assert.ok(Number.isFinite(sum.length()) && Math.abs(sum.x) < 260 && sum.y > -40 && sum.y < 390 && Math.abs(sum.z) < 150, `${sum.toArray()}`)
+        assert.ok(Number.isFinite(sum.length()) && Math.abs(sum.x) < 260 && sum.y > -40 && sum.y < (s.bones.includes('item') ? 470 : 390) && Math.abs(sum.z) < 150, `${sum.toArray()}`)
       }
     }
   }
