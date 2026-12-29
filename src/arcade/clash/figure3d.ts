@@ -59,8 +59,8 @@ export class Figure {
   private trail: Float32Array[] = []
   private root = new THREE.Matrix4()
   private add = { value: new THREE.Color(0) }
-  constructor(scene: THREE.Object3D, id: FighterId, player: 0 | 1, light: FigureLight, color: number, shadow: boolean) {
-    const sculpt = this.sculpt = sculptOf(id), cast = this.cast = sculpt ? null : castOf(id), geometry = sculpt ? shareOf(sculpt) : cast!.geometry; this.base = copyRig(STYLE[id].guard)
+  constructor(scene: THREE.Object3D, id: FighterId, player: 0 | 1, light: FigureLight, color: number, shadow: boolean, /** Without a graphics card: the body made of pieces, ten times lighter. */ lite = false) {
+    const sculpt = this.sculpt = lite ? null : sculptOf(id), cast = this.cast = sculpt ? null : castOf(id), geometry = sculpt ? shareOf(sculpt) : cast!.geometry; this.base = copyRig(STYLE[id].guard)
     this.size = sculpt ? { scale: sculpt.scale, broad: 1 } : cast!; this.bones = sculpt?.bones.length ?? BONES.length; this.skeleton = freeSkeleton(this.bones)
     if (sculpt) this.body = new SculptPose(sculpt, (bone, matrix) => { scaled.multiplyMatrices(this.root, matrix).toArray(this.skeleton.boneMatrices!, bone * 16) })
     const keep = <T extends { dispose(): void }>(o: T) => { this.trash.push(o); return o }
