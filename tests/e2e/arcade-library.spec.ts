@@ -49,7 +49,7 @@ test('Groove opens immersive, starts Scratch Session and Escape returns to the l
   await page.locator('.arcade-choice').filter({ hasText: 'GROOVE NINJA' }).click()
   await expect(page.locator('.gn-panel')).toHaveClass(/gn-immersive/)
   const launch = page.locator('.arcade-console-menu')
-  await selectReel(page,'Modo de Groove Ninja','SCRATCH SESSION')
+  await selectReel(page,'Modo de Groove Ninja','SCRATCH')
   await launch.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-mode', 'scratch')
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing')
@@ -153,21 +153,17 @@ test('«Retos de hoy» shows what is done and opens each game on its daily chall
   await page.reload()
   await expect(block).toContainText('1 de 6 hechos')
   await expect(block.locator('.arcade-daily-game').first()).toContainText('120 puntos')
-  const lobby = page.locator('.lobby-mode b')
-  for (const [name, mode] of [['Jack', 'RETO DEL DÍA'], ['SEIS', 'RETO DEL DÍA'], ['Y las llaves', 'RETO DEL DÍA'], ['DANZPORTER', 'CONTRARRELOJ']] as const) {
+  const lobby = page.locator('.lobby-now b')
+  for (const [name, mode] of [['Jack', 'EL DE HOY'], ['SEIS', 'EL DE HOY'], ['Y las llaves', 'EL DE HOY'], ['TEKNO K\\.O\\.', 'EL DE HOY'], ['DANZPORTER', 'CONTRARRELOJ']] as const) {
     await block.getByRole('button', { name: new RegExp(`^${name}`) }).click()
     await expect(lobby).toContainText(mode)
     await page.goto('/?seccion=arcade')
   }
-  // TEKNO K.O. has a lobby of its own.
-  await block.getByRole('button', { name: /^TEKNO K\.O\./ }).click()
-  await expect(page.getByText('EL COMBATE DE HOY', { exact: true })).toBeVisible()
-  await page.goto('/?seccion=arcade')
   await block.getByRole('button', { name: /^Collecta/ }).click()
   await expect(page.getByRole('button', { name: /RETO DE HOY/ })).toBeVisible()
   // Leaving forgets the challenge: next time the game opens as usual.
   await page.goto('/?seccion=arcade&juego=seis&reto=hoy')
-  await expect(lobby).toContainText('RETO DEL DÍA')
+  await expect(lobby).toContainText('EL DE HOY')
   await page.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ', exact: true }).click()
   await expect(page).not.toHaveURL(/reto=/)
 })

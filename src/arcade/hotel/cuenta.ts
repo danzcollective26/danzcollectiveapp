@@ -49,18 +49,22 @@ export const vacia = (box: Box) => { try { box.removeItem(SIN_CUENTA) } catch { 
 
 export type Portal = { /** Cómo te conocen los demás; null si no se puede entrar en directo. */ me: string | null; why: "cuenta" | "cerrado" | "red" | null }
 /** Pregunta a la cuenta. Sin respuesta en seis segundos se entra con lo que haya en el dispositivo. */
-export async function abre(client: Client): Promise<{ portal: Portal; rev: number; ficha: Ficha | null; ok: boolean }> {
-  const fallo = (why: Portal["why"]) => ({ portal: { me: null, why }, rev: 0, ficha: null, ok: false })
+export async function abre(client: Client): Promise<{ portal: Portal; rev: number; ficha: Ficha | null; ok: boolean; /** La cuenta trae algo que esta versión no entiende: no se toca. */ ilegible: boolean }> {
+  const fallo = (why: Portal["why"]) => ({ portal: { me: null, why }, rev: 0, ficha: null, ok: false, ilegible: false })
   try {
     const { data, error } = await client.rpc("danz_hotel_load").abortSignal(AbortSignal.timeout(6000))
     // PGRST202: la función todavía no existe en el servidor
     if (error) return fallo(error.code === "PGRST202" ? "cerrado" : "red")
     if (!isObj(data) || typeof data.me !== "string") return fallo("red")
-    return { portal: { me: data.me, why: null }, rev: Number.isInteger(data.rev) ? (data.rev as number) : 0, ficha: parseFicha(data.data), ok: true }
+    const ficha = parseFicha(data.data)
+    return { portal: { me: data.me, why: null }, rev: Number.isInteger(data.rev) ? (data.rev as number) : 0, ficha, ok: true, ilegible: !ficha && data.data != null }
   } catch { return fallo("red") }
 }
 
 const ESPERA = 4000
+/** Igual por dentro, venga en el orden que venga (el servidor reordena las claves). */
+const huella = (v: unknown): string => (Array.isArray(v) ? `[${v.map(huella)}]` : isObj(v) ? `{${Object.keys(v).sort().map((k) => `${k}:${huella(v[k])}`)}}` : JSON.stringify(v) ?? "")
+export const misma = (a: Ficha, b: Ficha) => huella(packFicha(a)) === huella(packFicha(b))
 /** Sube los cambios agrupados. Si otro dispositivo guardó antes, gana lo de la cuenta y se avisa. */
 export class Guardado {
   private timer = 0
@@ -70,9 +74,13 @@ export class Guardado {
   private readonly client: Client
   private readonly user: string
   private copia: Copia
+  /** Último envío sin respuesta: puede que el servidor sí lo guardara. */
+  private dudoso: Ficha | null = null
   /** La cuenta traía algo más nuevo: se cambia lo que se está viendo. */
   onOld: ((f: Ficha) => void) | null = null
   constructor(client: Client, user: string, copia: Copia) { this.client = client; this.user = user; this.copia = copia; if (copia.dirty) this.put(copia) }
+  /** Lo último de la cuenta en este dispositivo, subido o no. */
+  get ficha(): Ficha { return this.copia }
   put(f: Ficha) {
     this.copia = { ...f, rev: this.copia.rev, dirty: true }
     saveCopia(localStorage, this.user, this.copia)
@@ -86,14 +94,19 @@ export class Guardado {
     this.busy = true
     const sent = this.copia
     try {
-      const { data, error } = await this.client.rpc("danz_hotel_save", { p_data: packFicha(sent), p_rev: sent.rev })
+      const { data, error } = await this.client.rpc("danz_hotel_save", { p_data: packFicha(sent), p_rev: sent.rev }).abortSignal(AbortSignal.timeout(8000))
+      this.dudoso = error ? sent : this.dudoso
       if (!error && isObj(data) && Number.isInteger(data.rev)) {
         const rev = data.rev as number
+        const f = data.state === "saved" ? null : parseFicha(data.data)
         if (data.state === "saved") this.copia = { ...this.copia, rev, dirty: this.copia !== sent }
-        else { const f = parseFicha(data.data); if (f) { this.copia = { ...f, rev, dirty: false }; if (!this.closed) this.onOld?.(f) } }
+        // lo que hay en la cuenta es lo que mandamos nosotros y no nos contestaron: se sigue desde ahí
+        else if (f && this.dudoso && misma(f, this.dudoso)) { this.copia = { ...this.copia, rev, dirty: true }; this.again = true }
+        else { if (f) { this.copia = { ...f, rev, dirty: false }; if (!this.closed) this.onOld?.(f) } }
+        this.dudoso = null
         saveCopia(localStorage, this.user, this.copia)
       }
-    } catch { /* queda marcado y se reintenta con el siguiente cambio o al volver a entrar */ }
+    } catch { this.dudoso = sent /* queda marcado y se reintenta con el siguiente cambio o al volver a entrar */ }
     this.busy = false
     if (this.again) { this.again = false; if (this.copia.dirty) void this.flush() }
   }

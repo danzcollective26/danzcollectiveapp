@@ -19,6 +19,9 @@ export class RealtimeHub {
   outs = new Set<string>()
   mods = new Set<string>()
   refused = 0
+  /** Migración danz_hotel_safe: interruptor del chat y bloqueos que van con la cuenta. */
+  chat = true
+  blocks = new Map<string, Map<string, string>>()
   static pub = (user: string) => user.replaceAll('-', '').slice(-12)
 
   /** Después de `installMockSession`: la última ruta registrada es la que manda. */
@@ -43,7 +46,12 @@ export class RealtimeHub {
       this.saves.set(user, { rev: old.rev + 1, data: a.p_data }); return { state: 'saved', rev: old.rev + 1 }
     }
     if (fn === 'leave') { if (seat?.tab === a.p_tab) this.seats.delete(user); return undefined }
-    if (fn === 'say') { if (!seat) return { state: 'out' }; const m = String(a.p_text).replace(/https?:\S+/g, '···'); this.voice(seat.place, seat.room, 'say', { i: me, m }); return { state: 'said', m } }
+    if (fn === 'say') { if (!seat) return { state: 'out' }; if (!this.chat && !this.mods.has(user)) return { state: 'closed' }; const m = String(a.p_text).replace(/https?:\S+/g, '···'); this.voice(seat.place, seat.room, 'say', { i: me, m }); return { state: 'said', m } }
+    if (fn === 'block') {
+      const mine = this.blocks.get(user) ?? new Map<string, string>(); this.blocks.set(user, mine)
+      if (a.p_who) { if (a.p_on) mine.set(a.p_who, by(a.p_who)?.name ?? 'Alguien'); else mine.delete(a.p_who) }
+      return [...mine].map(([i, n]) => ({ i, n }))
+    }
     if (fn === 'report') { this.reports.push({ by: me, who: a.p_who, reason: a.p_reason }); return { state: 'sent' } }
     if (fn === 'kick') {
       const it = by(a.p_who)
@@ -66,7 +74,7 @@ export class RealtimeHub {
     }
     const live = [...this.seats.values()], rooms: Record<string, number> = {}
     for (const s of live) { const r = s.place.split('-')[0]!; rooms[r] = (rooms[r] ?? 0) + 1 }
-    return { me, state: shut ? 'shut' : 'in', room, mod: this.mods.has(user), total: live.length, load: live.length, rooms, list: live.filter(s => s.user !== user && (s.open || s.kind)).map(s => ({ i: RealtimeHub.pub(s.user), n: s.name, r: s.place.split('-')[0], o: s.open, k: s.kind })) }
+    return { me, state: shut ? 'shut' : 'in', room, mod: this.mods.has(user), chat: this.chat, renamed: false, pending: this.mods.has(user) ? new Set(this.reports.map(r => r.who)).size : 0, total: live.length, load: live.length, rooms, list: live.filter(s => s.user !== user && (s.open || s.kind)).map(s => ({ i: RealtimeHub.pub(s.user), n: s.name, r: s.place.split('-')[0], o: s.open, k: s.kind })) }
   }
 
   async attach(context: BrowserContext) {

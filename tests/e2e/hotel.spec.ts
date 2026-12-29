@@ -21,7 +21,7 @@ async function enter(browser: Browser, info: TestInfo, hub: RealtimeHub | null, 
   page.on('pageerror', e => errors.push(String(e)))
   if (signedIn) await installMockSession(page, user); else await mockSupabase(page)
   if (hub) await hub.serve(page)
-  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); localStorage.setItem('danz-hotel-normas-v1', '1') })
   await page.goto('/?seccion=arcade&juego=hotel')
   await page.getByLabel('¿Cómo te llamas aquí?').fill(name)
   await page.getByRole('button', { name: 'ENTRAR AL HOTEL' }).click()
@@ -92,7 +92,7 @@ test('rooms are separate: you only see who shares yours, and doors take you to t
 
   await ana.page.getByRole('button', { name: /El Club/ }).click()
   await ana.page.getByRole('button', { name: 'Opciones de Beto' }).click()
-  await ana.page.getByRole('button', { name: 'Silenciar' }).click()
+  await ana.page.getByRole('button', { name: 'Bloquear' }).click()
   await beto.page.getByLabel('Mensaje').fill('¿Me oyes?')
   await beto.page.getByLabel('Mensaje').press('Enter')
   await ana.page.waitForTimeout(500)
@@ -122,7 +122,7 @@ test('La Silla is shared, a tap takes a chair and the game survives its host lea
     const w = (window as any).__hotel, me = w.self, tiles = [[11, 8], [11, 9], [11, 10], [11, 11], [13, 8], [13, 9], [13, 10], [13, 11]]
     const free = w.game.chairs.filter((c: number) => !w.game.seats.some((s: any) => s.chair === c))
     const [x, y] = free.map((c: number) => tiles[c]).sort((a: number[], b: number[]) => Math.hypot(a[0]! - me.x, a[1]! - me.y) - Math.hypot(b[0]! - me.x, b[1]! - me.y))[0]
-    const scale = w.cam.k / Math.min(3, devicePixelRatio)
+    const scale = w.cam.k / Math.min(2, devicePixelRatio)
     return { x: w.cam.x + (112 * 16 + 24 + (x - y) * 16) * scale, y: w.cam.y + (84 + 24 + (x + y + 1) * 8) * scale }
   })
   await beto.page.mouse.click(spot.x, spot.y)
@@ -361,7 +361,7 @@ test('your own room: buy, place, move and store things, then open the door to a 
   await ana.page.getByRole('button', { name: /Sofá de tres/ }).click()
   // A real tap on the floor puts it there.
   const tap = async (x: number, y: number) => {
-    const at = await ana.page.evaluate(([x, y]) => { const w = (window as any).__hotel, r = w.scene.def.rect, s = w.cam.k / Math.min(3, devicePixelRatio), u = r.x + x!, v = r.y + y!; return { x: w.cam.x + (112 * 16 + 24 + (u - v) * 16) * s, y: w.cam.y + (84 + 24 + (u + v + 1) * 8) * s } }, [x, y])
+    const at = await ana.page.evaluate(([x, y]) => { const w = (window as any).__hotel, r = w.scene.def.rect, s = w.cam.k / Math.min(2, devicePixelRatio), u = r.x + x!, v = r.y + y!; return { x: w.cam.x + (112 * 16 + 24 + (u - v) * 16) * s, y: w.cam.y + (84 + 24 + (u + v + 1) * 8) * s } }, [x, y])
     await ana.page.waitForTimeout(220)
     await ana.page.mouse.click(at.x, at.y)
   }
@@ -403,7 +403,7 @@ test('your own room: buy, place, move and store things, then open the door to a 
 test('jobs pay: a waiter serves what each table asks for and a porter carries bags without the map', async ({ browser }, info) => {
   test.setTimeout(110_000)
   const { page, context, errors } = await enter(browser, info, null, 'Ana', { room: 'cafeteria' })
-  const coins = async () => Number((await page.locator('.hd-purse').textContent())!.trim())
+  const coins = async () => Number((await page.locator('.hd-purse .hd-coins').textContent())!.trim())
   await page.locator('.hd-play').click()
   await page.getByRole('button', { name: 'Empezar', exact: true }).click()
   for (let k = 1; k <= 2; k++) {
@@ -418,7 +418,8 @@ test('jobs pay: a waiter serves what each table asks for and a porter carries ba
   await expect.poll(coins).toBeGreaterThanOrEqual(before + 6)
 
   await travel(page, 'vestibulo'); await arrived(page, 'vestibulo')
-  await page.getByRole('button', { name: /^Trabajos/ }).click()
+  await page.locator('.hd-play').click()
+  await page.getByRole('button', { name: 'Mejor trabajo un rato' }).click()
   await page.locator('.hd-job', { hasText: 'Botones' }).getByRole('button', { name: 'Empezar' }).click()
   await expect(page.locator('.hd-shift')).toContainText('Maleta para:')
   await page.getByRole('button', { name: 'Mapa', exact: true }).click()
@@ -466,9 +467,9 @@ test('objects do something for everyone, keep their state for latecomers and you
   const left = await stateOf(beto.page, board)
   const cova = await enter(browser, info, hub, 'Cova', { room: 'gimnasio' })
   await expect.poll(() => stateOf(cova.page, board)).toBe(left)
-  await ana.page.getByRole('button', { name: 'Mi cuarto' }).click()
+  await ana.page.getByRole('button', { name: 'Mi habitación' }).click()
   await arrived(ana.page, 'casa')
-  await expect(ana.page.getByRole('button', { name: 'Mi cuarto' })).toHaveCount(0)
+  await expect(ana.page.locator('.hd-home')).toHaveCount(0)
   expect([...ana.errors, ...beto.errors, ...cova.errors]).toEqual([])
   await ana.context.close(); await beto.context.close(); await cova.context.close()
 })
@@ -492,9 +493,9 @@ test('the neighbourhood: out to the street, by metro to a job done by hand', asy
     for (const y of [100, 157]) for (const x of [36, 99, 162]) { await page.mouse.click(box.x + box.width * x / 200, box.y + box.height * (y + 12) / 202); await page.waitForTimeout(420) }
     expect(await job.locator('.hd-mejor').textContent()).not.toBe('0 hechos')
   }).toPass({ timeout: 20_000 })
-  const before = Number((await page.locator('.hd-purse').textContent())!.trim())
+  const before = Number((await page.locator('.hd-purse .hd-coins').textContent())!.trim())
   await job.getByRole('button', { name: 'Dejarlo' }).click()
-  await expect.poll(async () => Number((await page.locator('.hd-purse').textContent())!.trim())).toBeGreaterThan(before)
+  await expect.poll(async () => Number((await page.locator('.hd-purse .hd-coins').textContent())!.trim())).toBeGreaterThan(before)
   await expect(page.locator('.hd-room')).toHaveAttribute('data-cerca', 'false')
   expect(errors).toEqual([])
   await context.close()
@@ -567,7 +568,7 @@ test('coins and room follow the account to another device, and what was played w
   await hub.attach(context)
   const page = await context.newPage()
   await installMockSession(page, user); await hub.serve(page)
-  await page.addInitScript(data => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); localStorage.setItem('danz-hotel-casa-v1', data) }, JSON.stringify({ ...(hub.saves.get(user)!.data as any).b, coins: 7, done: ['pato'] }))
+  await page.addInitScript(data => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); localStorage.setItem('danz-hotel-normas-v1', '1'); localStorage.setItem('danz-hotel-casa-v1', data) }, JSON.stringify({ ...(hub.saves.get(user)!.data as any).b, coins: 7, done: ['pato'] }))
   await page.goto('/?seccion=arcade&juego=hotel')
   await expect(page.getByLabel('¿Cómo te llamas aquí?')).toHaveValue('Ana')
   await page.getByRole('button', { name: 'ENTRAR AL HOTEL' }).click()
@@ -586,6 +587,141 @@ test('the hotel opens from the library and leaving goes back to it', async ({ pa
   await expect(page.getByLabel('¿Cómo te llamas aquí?')).toBeVisible()
   await page.getByRole('button', { name: '← Juegos' }).click()
   await expect(page.locator('.arcade-choice-hotel')).toBeVisible()
+})
+
+const coins = (page: Page) => page.locator('.hd-purse .hd-coins').innerText().then(t => Number(t.replace(/\D/g, '')))
+/** Sale a la entrada y vuelve a entrar sin recargar. */
+async function reenter(page: Page) {
+  await page.getByRole('button', { name: '← Salir' }).click()
+  await page.getByRole('button', { name: 'ENTRAR AL HOTEL' }).click()
+  await arrived(page, 'vestibulo')
+}
+
+test('leaving and coming back keeps what you earned, and leaving a shift halfway still pays', async ({ browser }, info) => {
+  test.setTimeout(75_000)
+  const { page, context, errors } = await enter(browser, info, null, 'Ana', { room: 'tienda' })
+  await page.locator('.hd-play').click()
+  await page.getByRole('button', { name: /^Comprar .* por \d+ fichas$/ }).nth(1).click()
+  await expect.poll(() => coins(page)).toBeLessThan(150)
+  const left = await coins(page)
+  await page.getByRole('button', { name: 'LISTO' }).click()
+  await reenter(page)
+  expect(await coins(page)).toBe(left)
+  // The phone's Back ends the shift and pays it; «← Salir» does too.
+  for (const way of ['back', 'exit'] as const) {
+    const before = await coins(page)
+    if (way === 'back') { await travel(page, 'playa'); await arrived(page, 'playa') }
+    await page.locator('.hd-play').click()
+    await page.locator('.hd-job', { hasText: 'Limpieza' }).getByRole('button').click()
+    await expect(page.locator('.hd-shift')).toBeVisible()
+    await page.evaluate(() => { const w = (window as any).__hotel; w.walk(w.litter[0].x, w.litter[0].y) })
+    await expect(page.locator('.hd-shift')).toContainText(/[1-9] de 12/, { timeout: 15_000 })
+    if (way === 'back') { await page.goBack(); await expect(page.locator('.hd-shift')).toHaveCount(0); await expect(page.locator('.hd-room')).toBeVisible() }
+    else await reenter(page)
+    expect(await coins(page)).toBeGreaterThan(before)
+  }
+  expect(errors).toEqual([])
+  await context.close()
+})
+
+test('closing the lift without choosing a floor does not break the next trip', async ({ browser }, info) => {
+  const { page, context, errors } = await enter(browser, info, null, 'Ana')
+  await portal(page, 'Ascensor')
+  await expect(page.getByRole('region', { name: 'Ascensor' })).toBeVisible({ timeout: 12_000 })
+  await page.goBack()
+  await page.locator('.hd-play').click()
+  await page.getByRole('button', { name: 'Mejor trabajo un rato' }).click()
+  await page.locator('.hd-job', { hasText: 'Barra de la cafetería' }).getByRole('button', { name: 'Ir' }).click()
+  await arrived(page, 'cafeteria')
+  expect(errors).toEqual([])
+  await context.close()
+})
+
+test('whoever steps out of the app goes to the back of the queue and does not rewind the match', async ({ browser }, info) => {
+  test.setTimeout(75_000)
+  const { ana, beto } = await pair(browser, info, 'estadio')
+  await together(ana.page, beto.page, 'futbol')
+  await expect(beto.page.locator('.hd-room')).toHaveAttribute('data-phase', 'music', { timeout: 15_000 })
+  const hide = (page: Page, hidden: boolean) => page.evaluate(hidden => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden }); document.dispatchEvent(new Event('visibilitychange')) }, hidden)
+  const boss = (page: Page) => page.evaluate(() => { const w = (window as any).__hotel; return w.people.get(w.hostId)?.name })
+  // Ana came in first, so she runs the match until she steps out.
+  await expect.poll(() => boss(beto.page)).toBe('Ana')
+  await hide(ana.page, true)
+  await expect.poll(() => boss(beto.page)).toBe('Beto')
+  await beto.page.waitForTimeout(1500)
+  await hide(ana.page, false)
+  await expect.poll(() => boss(ana.page)).toBe('Beto')
+  await beto.page.waitForTimeout(1500)
+  expect(await boss(beto.page)).toBe('Beto')
+  for (const p of [ana.page, beto.page]) await expect(p.locator('.hd-room')).toHaveAttribute('data-game', 'futbol')
+  expect((await state(ana.page)).silla.seats).toHaveLength(2)
+  expect([...ana.errors, ...beto.errors]).toEqual([])
+  await ana.context.close(); await beto.context.close()
+})
+
+test('nobody waits alone: bots meanwhile, whoever comes plays the next one, and «Otra» starts it by itself', async ({ browser }, info) => {
+  test.setTimeout(90_000)
+  const hub = new RealtimeHub()
+  const ana = await enter(browser, info, hub, 'Ana', { room: 'estadio' }), beto = await enter(browser, info, hub, 'Beto')
+  await openGame(ana.page, 'futbol')
+  await ana.page.getByRole('button', { name: 'Con bots' }).click()
+  await expect(ana.page.getByText('Seguimos avisando al hotel')).toBeVisible()
+  await ana.page.getByRole('button', { name: 'Empezar ya' }).click()
+  await expect(ana.page.locator('.hd-room')).toHaveAttribute('data-phase', 'music', { timeout: 10_000 })
+  // Beto finds the room from the lobby's main button, sees a match on and signs up for the next one.
+  await beto.page.locator('.hd-play').click()
+  await beto.page.locator('.hd-ahora').getByRole('button', { name: /Ana espera en El Estadio/ }).click()
+  await arrived(beto.page, 'estadio', 'online')
+  await beto.page.getByRole('button', { name: 'Me apunto' }).click()
+  await expect(ana.page.getByText('Beto juega contigo la siguiente')).toBeVisible()
+  const finish = () => ana.page.evaluate(() => { const w = (window as any).__hotel; w.game = { ...w.game, t: w.game.ends - 60 } })
+  await finish()
+  for (const p of [ana.page, beto.page]) await expect(p.locator('.hd-room')).toHaveAttribute('data-phase', 'lobby', { timeout: 12_000 })
+  await expect.poll(async () => (await state(beto.page)).silla.seats.map(s => s.id).length).toBe(2)
+  await expect(beto.page.locator('.hd-room')).toHaveAttribute('data-bots', 'false')
+  for (const p of [ana.page, beto.page]) await expect(p.locator('.hd-room')).toHaveAttribute('data-phase', 'music', { timeout: 18_000 })
+  await finish()
+  // Both tap «Otra»: the next one is on without waiting for the celebration to end.
+  for (const p of [ana.page, beto.page]) await p.getByRole('button', { name: 'Otra', exact: true }).click()
+  for (const p of [ana.page, beto.page]) await expect(p.locator('.hd-room')).toHaveAttribute('data-phase', 'lobby', { timeout: 4_000 })
+  expect((await state(ana.page)).silla.seats).toHaveLength(2)
+  expect([...ana.errors, ...beto.errors]).toEqual([])
+  await ana.context.close(); await beto.context.close()
+})
+
+test('the chat can be closed, a block follows the account and covers whoever has already left, and names cannot pass for staff', async ({ browser }, info) => {
+  test.setTimeout(75_000)
+  const hub = new RealtimeHub(), beto = await enter(browser, info, hub, 'Beto'), ana = await enter(browser, info, hub, 'Ana')
+  await expect(ana.page.getByText('2 de 10 en la sala')).toBeVisible()
+  await beto.context.close()
+  await expect(ana.page.getByText('Nadie más por aquí')).toBeVisible()
+  await ana.page.locator('.hd-place').click()
+  await expect(ana.page.getByText('Han estado aquí')).toBeVisible()
+  await ana.page.getByRole('button', { name: 'Opciones de Beto' }).click()
+  await expect(ana.page.getByRole('button', { name: 'Saludar' })).toHaveCount(0)
+  await ana.page.getByRole('button', { name: 'Bloquear' }).click()
+  await expect.poll(() => hub.blocks.get(userOf('Ana'))?.size).toBe(1)
+  await ana.context.close()
+
+  // Another device, same account: the block is there. The chat is closed: phrases and gestures only.
+  hub.chat = false
+  const otra = await enter(browser, info, hub, 'Ana')
+  await expect(otra.page.getByRole('button', { name: 'Frases y gestos', exact: true }).last()).toBeVisible()
+  await expect(otra.page.getByLabel('Mensaje')).toHaveCount(0)
+  await otra.page.locator('.hd-place').click()
+  await otra.page.getByRole('button', { name: 'Desbloquear a Beto' }).click()
+  await expect.poll(() => hub.blocks.get(userOf('Ana'))?.size).toBe(0)
+  await otra.page.getByRole('button', { name: '← Salir' }).click()
+  await otra.page.getByLabel('¿Cómo te llamas aquí?').fill('Admin DANZ')
+  await expect(otra.page.getByRole('button', { name: 'Ese mote está reservado' })).toBeDisabled()
+  // First time in with an account: the rules, once.
+  await otra.page.evaluate(() => localStorage.removeItem('danz-hotel-normas-v1'))
+  await otra.page.getByLabel('¿Cómo te llamas aquí?').fill('Ana')
+  await otra.page.getByRole('button', { name: 'ENTRAR AL HOTEL' }).click()
+  await otra.page.getByRole('dialog', { name: 'Normas del hotel' }).getByRole('button', { name: 'De acuerdo' }).click()
+  await expect(otra.page.getByRole('dialog')).toHaveCount(0)
+  expect([...ana.errors, ...otra.errors]).toEqual([])
+  await otra.context.close()
 })
 
 test('an invitation link puts a friend in the same room', async ({ browser }, info) => {

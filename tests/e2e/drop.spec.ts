@@ -1,3 +1,4 @@
+import { menuTab, startMode } from './consoleMenus'
 import { expect, test } from '@playwright/test'
 
 test.use({ hasTouch: true })
@@ -95,12 +96,11 @@ test('the common lobby picks the night, the game uses it and the menu comes back
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
   await page.goto('/test?seccion=arcade&juego=drop-defense')
   const lobby = page.getByRole('dialog', { name: 'Menú de DROP DEFENSE', exact: true })
-  await expect(lobby.locator('.lobby-mode')).toContainText('NOCHE DE SÁBADO')
-  await lobby.getByRole('button', { name: 'Cómo jugar' }).click()
+  await expect(lobby.locator('.lobby-now')).toContainText('NOCHE DE SÁBADO')
+  await menuTab(page, 'CÓMO JUGAR')
   await expect(lobby.getByText('EL AFORO ES SAGRADO.')).toBeVisible()
   await lobby.getByRole('button', { name: 'Cerrar', exact: true }).click()
-  await lobby.getByRole('button', { name: /LLENO TOTAL/ }).click()
-  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  await startMode(page, 'LLENO TOTAL')
   const game = page.locator('.drop-game')
   await expect(game).toHaveAttribute('data-phase', 'build')
   await expect(game).toHaveAttribute('data-lives', '10')
@@ -108,9 +108,9 @@ test('the common lobby picks the night, the game uses it and the menu comes back
   await page.keyboard.press('Escape')
   await expect(game).toHaveAttribute('data-phase', 'paused')
   await page.getByRole('button', { name: 'DEJAR LA NOCHE Y VOLVER AL MENÚ' }).click()
-  await expect(lobby.locator('.lobby-mode')).toContainText('LLENO TOTAL')
+  await expect(lobby.locator('.lobby-now')).toContainText('LLENO TOTAL')
   await page.reload()
-  await expect(page.getByRole('dialog', { name: 'Menú de DROP DEFENSE', exact: true }).locator('.lobby-mode')).toContainText('LLENO TOTAL')
+  await expect(page.getByRole('dialog', { name: 'Menú de DROP DEFENSE', exact: true }).locator('.lobby-now')).toContainText('LLENO TOTAL')
 })
 
 const quiet = () => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) }

@@ -125,25 +125,6 @@
 .maleta-prize em{font-size:14px;font-style:normal}
 .maleta-prize path{stroke:var(--paper)}
 .maleta-prize.is-won svg{width:84px;height:68px;animation:maleta-star .45s .55s cubic-bezier(.2,.9,.3,1.6) both}
-/* The lobby keeps the shared layout and swaps its teal for ink. */
-.maleta-lobby .arcade-console-menu.arcade-lobby{background:var(--ink)}
-.maleta-lobby .arcade-lobby .lobby-art:after{background:linear-gradient(180deg,#120e16d9 0,#120e1600 13%,#120e1600 52%,#120e16e0 74%,#120e16 100%)}
-.maleta-lobby .arcade-console-menu.arcade-lobby :is(.lobby-mode,.lobby-icon,.arcade-menu-back,.arcade-menu-fullscreen,.lobby-sheet){background-color:#1d1823;background-image:none}
-/* The moving cover: same box as a `cover` background, so the layers land on their gaps. A slow, small sway: it is a photo. */
-.maleta-lobby .arcade-lobby .lobby-art{--at:22%;background-position:center var(--at);container-type:size;overflow:hidden}
-.maleta-alpi{position:absolute;left:50%;top:var(--at);width:max(100cqw,100cqh*900/1950);aspect-ratio:900/1950;transform:translate(-50%,calc(var(--at)*-1))}
-.maleta-alpi img{position:absolute;display:block;height:auto}
-.maleta-alpi>img{left:0;top:7.846%;width:100%}
-.maleta-alpi>div{position:absolute;inset:0;transform-origin:50% 42%;animation:maleta-sway 5.9s ease-in-out infinite}
-.maleta-alpi>div>img{left:4.556%;top:14.205%;width:83.667%}
-@keyframes maleta-sway{0%,100%{transform:rotate(-.6deg)}50%{transform:translateY(-.4%) rotate(.7deg)}}
-@media(prefers-reduced-motion:reduce){.maleta-alpi>div{animation:none}}
-/* …and speaks with the voice of the game. */
-.maleta-lobby .arcade-console-menu.arcade-lobby :is(.lobby-mode-text b,.lobby-play,.lobby-sheet-title){font-family:'LM Display',Impact,sans-serif;font-weight:400;letter-spacing:0}
-.maleta-lobby .arcade-console-menu.arcade-lobby .lobby-play{box-shadow:6px 6px 0 var(--pink)}
-/* Wide screens: the controls take the left, so the whole poster stands on the right and nothing covers his face. */
-@media(min-aspect-ratio:1/1){.maleta-lobby .arcade-lobby .lobby-art{--at:9%;background-color:#2c1550;background-size:60% auto;background-position:right var(--at)}.maleta-alpi{left:auto;right:0;width:60cqw;transform:translateY(calc(var(--at)*-1))}.maleta-lobby .arcade-lobby .lobby-art:after{background:linear-gradient(90deg,#1b0f33 0,#1b0f33 40%,#1b0f3300 52%),linear-gradient(180deg,#120e16cc 0,#120e1600 22%)}}
-@media(min-aspect-ratio:1/1) and (max-height:520px){.maleta-lobby .arcade-lobby .lobby-art{--at:11%;background-size:52% auto}.maleta-alpi{width:52cqw}.maleta-lobby .arcade-lobby .lobby-art:after{background:linear-gradient(90deg,#1b0f33 48%,#1b0f3300 57%),linear-gradient(180deg,#120e16cc 0,#120e1600 22%)}}
 /* Wide screens (same limit as the stage in Maleta.tsx): the case keeps the full height and the panels go to the sides. */
 @media(min-aspect-ratio:115/100){
   .maleta-top{inset:0 auto 0 0;width:clamp(120px,24vw,230px);grid-template-columns:1fr;grid-template-rows:auto auto 1fr;justify-items:center;gap:14px}
@@ -175,3 +156,28 @@
 @keyframes maleta-fade{0%{opacity:0}12%,80%{opacity:1}100%{opacity:0}}
 @font-face{font-family:'LM Body';src:url('/fonts/nunito-latin-800-normal.woff2') format('woff2');font-weight:800;font-style:normal;font-display:swap}
 @font-face{font-family:'LM Display';src:url('/fonts/lilita-one-latin-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+/* CON OBSTÁCULOS: how many pieces until what is inside changes. */
+.maleta-score .maleta-change{background:var(--pink);white-space:nowrap}
+.maleta-hint[data-low]{top:auto;bottom:29%}
+
+/* LA BOLA: a road that climbs, with one knot per level. */
+.maleta-road{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.maleta-road>div{position:relative;width:min(100%,460px);margin:0 auto}
+.maleta-road svg{position:absolute;inset:0;width:100%;height:100%}
+.maleta-road path{fill:none;stroke:#6d6078;stroke-width:12;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.maleta-road path[data-back]{stroke:var(--ink);stroke-width:24}
+.maleta-road path[data-done]{stroke:var(--acid)}
+.maleta-road h2{position:absolute;left:50%;margin:0;padding:7px 16px;border:3px solid var(--ink);border-radius:6px;background:var(--pink);color:var(--ink);font:400 22px/1 'LM Display',Impact,sans-serif;white-space:nowrap;transform:translate(-50%,-50%) rotate(-2deg)}
+.maleta-map .maleta-road ol{display:block;width:auto;margin:0;padding:0;overflow:visible}
+.maleta-map .maleta-road li,.maleta-map .maleta-road li:nth-child(odd),.maleta-map .maleta-road li:nth-child(even){position:absolute;display:grid;justify-items:center;transform:translate(-50%,-50%)}
+.maleta-map .maleta-road li button{display:grid;place-items:center;grid-template-rows:1fr;width:58px;height:58px;min-height:0;padding:0;border-radius:50%;font:400 26px/1 'LM Display',Impact,sans-serif}
+.maleta-map .maleta-road li button[data-big]{width:72px;height:72px;font-size:32px}
+.maleta-road .maleta-stars{position:absolute;top:calc(100% - 9px);padding:2px 5px;border-radius:9px;background:var(--ink)}
+.maleta-road .maleta-stars i{width:13px;height:13px}
+/* The colours of LA BOLA in order: two of one make the next. */
+.maleta-foot.is-balls ol{--b:min(38px,8vw);--g:min(24px,4.4vw);flex:none;justify-content:center;gap:8px var(--g);max-width:100%;box-sizing:border-box;margin:0 auto;padding:9px min(18px,3.6vw)}
+.maleta-foot.is-balls li:not(.is-pair)+li:not(.is-wild):after{content:'→';position:absolute;top:50%;left:calc(var(--g)*-.5);translate:-50% -50%;color:var(--ink);opacity:1;font:900 13px/1 system-ui}
+.maleta-foot.is-balls li img{width:var(--b)}
+.maleta-foot.is-balls .is-wild{display:flex;align-items:center;gap:5px;padding-left:8px;margin-left:calc(8px - var(--g));border-left:3px solid var(--ink)}
+.maleta-foot.is-balls small{color:var(--ink);font:400 min(11px,2.8vw)/1.05 'LM Display',Impact,sans-serif;white-space:nowrap}
+@media (orientation:landscape) and (max-height:560px){.maleta-foot.is-balls ol{--b:min(28px,3.2vw);--g:min(16px,1.7vw);display:flex;flex-wrap:wrap;padding:12px 10px}.maleta-foot.is-balls .is-wild{margin-left:0;border:0;padding:0}.maleta-foot.is-balls .is-pair{width:100%;text-align:center}}

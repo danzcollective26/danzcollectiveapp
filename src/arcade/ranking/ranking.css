@@ -3,7 +3,6 @@
 .rank-open{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 14px;border:0;background:none;color:inherit;font:800 14px/1.2 system-ui,sans-serif;letter-spacing:.03em;cursor:pointer}
 .rank-open .rank-cup{flex:none}
 .rank-open:focus-visible{outline:3px solid currentColor;outline-offset:-3px}
-.arcade-console-menu .lobby-dock>.rank-open{justify-self:center;min-height:44px;padding:6px 16px;border:0;border-radius:12px;background:#0b1f27cc;color:#f5f1df;font:800 14px/1.2 system-ui,sans-serif;letter-spacing:.03em}
 .rank-veil{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:end center;background:#000b;touch-action:auto;cursor:default;user-select:text;-webkit-user-select:text}
 .rank-sheet,.rank-sheet *{box-sizing:border-box}
 .rank-sheet{display:flex;flex-direction:column;gap:12px;width:min(100%,520px);height:min(88dvh,720px);padding:14px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));border-radius:20px 20px 0 0;background:#14120f;color:#f5f1df;font:500 15px/1.4 system-ui,sans-serif;text-align:left;animation:rank-up .22s ease-out}

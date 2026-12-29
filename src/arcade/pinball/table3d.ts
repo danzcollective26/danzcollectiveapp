@@ -8,7 +8,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { LANE_STUBS, MOVER, RETURN_GUIDES, dropSpots, inFront, rampGeometry, rampsOf, sideLanes, topLaneGuides, type TableDef } from './tables'
+import type { ShotLights } from './scoring'
+import { INLANE_GUIDES, LANE_STUBS, MOVER, RETURN_GUIDES, dropSpots, inFront, rampGeometry, rampsOf, shotSpots, SHOT_COLORS, sideLanes, topLaneGuides, type TableDef } from './tables'
 
 /**
  * DANZ PINBALL in 3D (owner's choice, 11/12/2026). The Matter physics and the painted playfield stay as they are:
@@ -32,15 +33,70 @@ export type Sync3D = {
   boss?: { x: number; y: number; left: number } | null
   /** Seconds since the last level-up (drives the burst animation). */
   levelAge: number
-  /** Multiball running (its start triggers a light show). */
+  /** Multiball running (the room dims for a moment when it starts). */
   multiball?: boolean
+  multiplier: number
+  /** What each aimed shot is worth, and whether lit arrows are on in this blink. */
+  shots?: ShotLights
+  blink: boolean
+}
+export type Host3D = { saver: boolean; onReady: () => void; onLost: () => void; onBack: () => void }
+
+const QUALITY = 'danz-pinball-calidad-v1', WEEK = 7 * 86_400_000
+/** How far this phone had to come down last time; forgotten after a week, in case it was just a bad day. */
+const readQuality = () => { try { const v = JSON.parse(localStorage.getItem(QUALITY) ?? 'null') as { level?: unknown; at?: unknown } | null; return v && typeof v.at === 'number' && Date.now() - v.at < WEEK && Number.isInteger(v.level) ? Math.max(0, Math.min(4, v.level as number)) : 0 } catch { return 0 } }
+const saveQuality = (level: number) => { try { localStorage.setItem(QUALITY, JSON.stringify({ level, at: Date.now() })) } catch { /* Private mode. */ } }
+
+type Mat = THREE.Material
+/** Triangles of a mesh by material, as separate geometries in the space of its parent. */
+function pieces(m: THREE.Mesh): [Mat, THREE.BufferGeometry][] {
+  const g = m.geometry, index = g.index ? Array.from(g.index.array) : Array.from({ length: g.attributes.position.count }, (_, i) => i)
+  const cutOut = (list: number[]) => {
+    const seen = new Map<number, number>(), idx = list.map(i => { let n = seen.get(i); if (n === undefined) { n = seen.size; seen.set(i, n) } return n }), out = new THREE.BufferGeometry()
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]] as const) {
+      const a = g.attributes[name], data = new Float32Array(seen.size * size)
+      if (a) for (const [from, to] of seen) for (let k = 0; k < size; k++) data[to * size + k] = a.getComponent(from, k)
+      out.setAttribute(name, new THREE.BufferAttribute(data, size))
+    }
+    out.setIndex(idx); m.updateMatrix(); out.applyMatrix4(m.matrix)
+    if (m.matrix.determinant() < 0) { const q = out.index!.array; for (let i = 0; i < q.length; i += 3) { const t = q[i]; q[i] = q[i + 1]; q[i + 1] = t } }
+    return out
+  }
+  if (!Array.isArray(m.material)) return [[m.material, cutOut(index)]]
+  const lists = new Map<Mat, number[]>()
+  for (const gr of g.groups) { const mat = m.material[gr.materialIndex ?? 0], l = lists.get(mat) ?? []; for (let i = gr.start; i < Math.min(index.length, gr.start + gr.count); i++) l.push(index[i]); lists.set(mat, l) }
+  return [...lists].map(([mat, l]) => [mat, cutOut(l)])
+}
+/** Joins the still pieces inside `parent` that share a material, so the phone draws them in one go. Pieces in `moving` stay apart. */
+function joinStill(parent: THREE.Object3D, moving: Set<THREE.Object3D>, keep: (g: THREE.BufferGeometry) => void) {
+  const bins = new Map<string, { mat: Mat; cast: boolean; receive: boolean; parts: THREE.BufferGeometry[]; from: THREE.Mesh[] }>()
+  for (const o of [...parent.children]) {
+    if (!(o instanceof THREE.Mesh)) { if (o instanceof THREE.Group) joinStill(o, moving, keep); continue }
+    if (moving.has(o) || o.children.length || !o.visible) continue
+    for (const [mat, geo] of pieces(o as THREE.Mesh)) {
+      const key = `${mat.uuid}${o.castShadow}${o.receiveShadow}`, bin = bins.get(key) ?? { mat, cast: o.castShadow, receive: o.receiveShadow, parts: [], from: [] }
+      bin.parts.push(geo); bin.from.push(o as THREE.Mesh); bins.set(key, bin)
+    }
+    parent.remove(o)
+  }
+  for (const b of bins.values()) {
+    const g = b.parts.length > 1 ? mergeGeometries(b.parts, false)! : b.parts[0]; if (b.parts.length > 1) b.parts.forEach(p => p.dispose())
+    keep(g); const m = new THREE.Mesh(g, b.mat); m.castShadow = b.cast; m.receiveShadow = b.receive; m.matrixAutoUpdate = false; parent.add(m)
+  }
+}
+/** A moving piece printed with several materials: one draw per material instead of one per face. */
+function joinFaces(m: THREE.Mesh, keep: (g: THREE.BufferGeometry) => void) {
+  if (!Array.isArray(m.material) || new Set(m.material).size === m.material.length) return
+  const p = m.position.clone(), q = m.quaternion.clone(), s = m.scale.clone(); m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1)
+  const parts = pieces(m); m.position.copy(p); m.quaternion.copy(q); m.scale.copy(s)
+  const g = mergeGeometries(parts.map(x => x[1]), true)!; parts.forEach(x => x[1].dispose()); keep(g); m.geometry = g; m.material = parts.map(x => x[0])
 }
 
 const W = (x: number) => (x - 180) / 10, Z = (y: number) => (y - 320) / 10
 /** Height of the glass over the playfield: toys stay below it. */
 const GLASS_Y = 5.8
 
-export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanvasElement, reduced: boolean) {
+export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanvasElement, reduced: boolean, events: Host3D) {
   const L = def.layout, P = def.palette
   /** Extra height of the table (its top is at y = -E) and the same in 3D units. */
   const E = L.extra ?? 0, U = E / 10
@@ -51,26 +107,28 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.toneMappingExposure = 1.05
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.setClearColor(0x050507)
   renderer.domElement.className = 'pinball-3d'
   host.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()
   // Reflections: a dark club room with soft boxes in the table colours, so chrome and the ball reflect the venue.
-  const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment()
-  {
+  let env: THREE.WebGLRenderTarget | null = null
+  const reflect = () => {
+    const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment()
     const panel = (w: number, h: number, color: number, k: number, x: number, y: number, z: number, ry = 0) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = ry; room.add(m)
     }
     panel(20, 1.6, P.accent, 6, 0, 9, -13.5)                     // venue colour strips on the room walls
     panel(1.6, 12, P.accent2, 5, -13.5, 7, 0, Math.PI / 2)
     panel(1.6, 12, P.accent3, 3, 13.5, 7, 0, -Math.PI / 2)
+    env?.dispose(); env = pmrem.fromScene(room, 0.04); scene.environment = env.texture; scene.environmentIntensity = 0.5
+    room.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } }); pmrem.dispose()
   }
-  const env = pmrem.fromScene(room, 0.04); scene.environment = env.texture; scene.environmentIntensity = 0.5
-  room.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } }); pmrem.dispose()
+  reflect()
 
-  const disposables: { dispose(): void }[] = [env]
+  const disposables: { dispose(): void }[] = [{ dispose: () => env?.dispose() }]
   let disposed = false
   const keep = <T extends { dispose(): void }>(x: T) => { disposables.push(x); return x }
 
@@ -128,7 +186,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     const band = new THREE.Shape(), N = 96, pt = (a: number, k: number) => new THREE.Vector2(W(180 + Math.cos(a) * (174 + k)), -Z(124 - E + Math.sin(a) * (116 + k)))
     for (let i = 0; i <= N; i++) { const v = pt(Math.PI + i / N * Math.PI, 3.5); if (i) band.lineTo(v.x, v.y); else band.moveTo(v.x, v.y) }
     for (let i = N; i >= 0; i--) { const v = pt(Math.PI + i / N * Math.PI, -3.5); band.lineTo(v.x, v.y) }
-    const g = keep(new THREE.ExtrudeGeometry(band, { depth: 1.5, steps: 1, curveSegments: 4, bevelEnabled: true, bevelSize: 0.22, bevelThickness: 0.22, bevelSegments: 4 }))
+    const g = keep(new THREE.ExtrudeGeometry(band, { depth: 1.5, steps: 1, curveSegments: 4, bevelEnabled: true, bevelSize: 0.22, bevelThickness: 0.22, bevelSegments: 2 }))
     const m = new THREE.Mesh(g, chrome); m.rotation.x = -Math.PI / 2; m.castShadow = true; scene.add(m)
   }
   box(37.2, 1.6, 3, wood, 0, 0.8, 33.5)
@@ -160,94 +218,21 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     const curve = new THREE.CatmullRomCurve3(pts)
     if (club || fire) {
       const glow = keep(new THREE.MeshBasicMaterial({ color: P.accent })); archNeon.push(glow)
-      const tube = new THREE.Mesh(keep(new THREE.TubeGeometry(curve, 160, 0.18, 8)), glow); scene.add(tube)
+      const tube = new THREE.Mesh(keep(new THREE.TubeGeometry(curve, 80, 0.18, 6)), glow); scene.add(tube)
       const clipGeo = keep(new THREE.BoxGeometry(0.2, 0.5, 0.5))
       for (let i = 4; i < N; i += 8) { const cl = new THREE.Mesh(clipGeo, blackMetal); cl.position.copy(pts[i]); cl.position.y -= 0.2; scene.add(cl) }
     } else {
       const vineMat = keep(new THREE.MeshStandardMaterial({ color: 0x2f7a32, roughness: 0.7 }))
-      const vine = new THREE.Mesh(keep(new THREE.TubeGeometry(curve, 160, 0.22, 7)), vineMat); vine.castShadow = true; scene.add(vine)
+      const vine = new THREE.Mesh(keep(new THREE.TubeGeometry(curve, 80, 0.22, 6)), vineMat); vine.castShadow = true; scene.add(vine)
       const leafShape = new THREE.Shape(); leafShape.moveTo(0, 0); leafShape.quadraticCurveTo(0.6, 0.5, 1.6, 0); leafShape.quadraticCurveTo(0.6, -0.5, 0, 0)
       const leafGeo = keep(new THREE.ShapeGeometry(leafShape, 6))
       const leafMats = [0x37c26b, 0x1f9d55, P.accent].map(c => keep(new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.15, roughness: 0.5, side: THREE.DoubleSide })))
       for (let i = 2; i < N; i += 3) { const lf = new THREE.Mesh(leafGeo, leafMats[i % 3]); lf.position.copy(pts[i]); lf.rotation.set(-Math.PI / 2 + 0.5, (i * 2.4) % 6.3, 0.3); lf.castShadow = true; scene.add(lf) }
     }
   }
-  // Backbox with the venue marquee, like the head of a real cabinet.
-  const marquee = (() => {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 384
-    const g = c.getContext('2d')!
-    const draw = (img: HTMLImageElement | null) => {
-    g.save(); g.clearRect(0, 0, 1024, 384)
-    const bg = g.createLinearGradient(0, 0, 0, 384); bg.addColorStop(0, '#120a18'); bg.addColorStop(1, '#050407'); g.fillStyle = bg; g.fillRect(0, 0, 1024, 384)
-    const css = (n: number) => '#' + n.toString(16).padStart(6, '0')
-    // Backglass art in each venue's style.
-    if (def.id === 'antro') {
-      for (let y = 0; y < 384; y += 24) for (let x = (y / 24) % 2 ? -36 : 0; x < 1024; x += 72) { g.fillStyle = `rgba(${70 + ((x * 7 + y) % 30)},28,44,0.55)`; g.fillRect(x + 2, y + 2, 68, 20) }
-      g.globalCompositeOperation = 'lighter'
-      for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.16; g.strokeStyle = css(i % 2 ? P.accent : P.accent2); g.globalAlpha = 0.35; g.lineWidth = 3; g.beginPath(); g.moveTo(512, 400); g.lineTo(512 + Math.cos(a) * 700, 400 + Math.sin(a) * 700); g.stroke() }
-      g.globalCompositeOperation = 'source-over'
-    } else if (def.id === 'amazonia') {
-      const cols = ['#e0218a', '#ff5fb8', '#1f9d55', '#37c26b', '#8a1f6b', '#14653a']
-      for (let i = 0; i < 70; i++) { const x = (i * 263) % 1024, y = (i * 137) % 384, a = i * 1.3; g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = 0.5; g.fillStyle = cols[i % 6]; g.beginPath(); g.moveTo(-50, 0); g.quadraticCurveTo(0, -26, 50, 0); g.quadraticCurveTo(0, 26, -50, 0); g.fill(); g.restore() }
-    } else {
-      for (let i = 0; i < 40; i++) { g.fillStyle = css([P.accent, P.accent2, P.accent3][i % 3]); g.globalAlpha = 0.18; g.beginPath(); g.ellipse((i * 263) % 1024, (i * 137) % 384, 60, 22, i, 0, Math.PI * 2); g.fill() }
-    }
-    const shade = g.createLinearGradient(0, 0, 0, 384); shade.addColorStop(0, 'rgba(0,0,0,0.15)'); shade.addColorStop(0.6, 'rgba(0,0,0,0.45)'); shade.addColorStop(1, 'rgba(0,0,0,0.7)'); g.globalAlpha = 1; g.fillStyle = shade; g.fillRect(0, 0, 1024, 384)
-    // Jokano on the left of the backglass, cut from the approved cover and faded into the venue art.
-    const cx = img ? 640 : 512, maxW = img ? 700 : 960
-    if (img) {
-      g.save(); g.beginPath(); g.rect(0, 0, 400, 384); g.clip()
-      g.drawImage(img, 250, 20, 600, 576, 0, 0, 400, 384)
-      const fade = g.createLinearGradient(250, 0, 400, 0); fade.addColorStop(0, 'rgba(5,4,7,0)'); fade.addColorStop(1, 'rgba(5,4,7,1)'); g.fillStyle = fade; g.fillRect(250, 0, 150, 384)
-      g.restore()
-    }
-    g.globalAlpha = 1; g.textAlign = 'center'; g.textBaseline = 'middle'
-    let big = 150; do { g.font = `900 ${big}px Impact, "Arial Black", Arial, sans-serif`; big -= 6 } while (g.measureText(def.name).width > maxW && big > 60)
-    g.shadowColor = css(P.accent); g.shadowBlur = 40
-    g.lineWidth = 10; g.strokeStyle = css(P.accent); g.strokeText(def.name, cx, 165); g.fillStyle = '#fff6fb'; g.fillText(def.name, cx, 165)
-    g.shadowBlur = 16; g.shadowColor = css(P.accent3); g.fillStyle = css(P.accent3)
-    const sub = `${def.venue.toUpperCase()} · ${def.city.toUpperCase()}`
-    let size = 46; do { g.font = `800 ${size}px "Arial Black", Arial, sans-serif`; size -= 2 } while (g.measureText(sub).width > maxW && size > 18)
-    g.fillText(sub, cx, 300)
-    if (img) { g.shadowBlur = 0; g.font = '800 26px "Arial Black", Arial, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText('TWOHANDSJOKANO', cx, 50) }
-    g.restore()
-    }
-    draw(null)
-    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
-    const img = new Image(); img.onload = () => { if (disposed) return; draw(img); t.needsUpdate = true }; img.src = '/arcade/twohandsjokano-cover.webp'
-    return t
-  })()
-  const head = new THREE.Group()
-  const shell = new THREE.Mesh(keep(new THREE.BoxGeometry(38.4, 14.4, 3)), wood); head.add(shell)
-  const glass = new THREE.Mesh(keep(new THREE.PlaneGeometry(35.6, 12.6)), keep(new THREE.MeshBasicMaterial({ map: marquee }))); glass.position.z = 1.52; head.add(glass)
-  // Chrome frame and a soft glare across the backglass.
-  for (const [w, h, x, y] of [[36.4, 0.4, 0, 6.5], [36.4, 0.4, 0, -6.5], [0.4, 13.4, -18, 0], [0.4, 13.4, 18, 0]]) { const f = new THREE.Mesh(keep(new THREE.BoxGeometry(w, h, 0.4)), chrome); f.position.set(x, y, 1.55); head.add(f) }
-  const glareTex = (() => {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d')!
-    const gr = g.createLinearGradient(0, 0, 256, 128); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.42, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.16)'); gr.addColorStop(0.56, 'rgba(255,255,255,0.03)'); gr.addColorStop(0.62, 'rgba(255,255,255,0.09)'); gr.addColorStop(0.68, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 128)
-    const t = keep(new THREE.CanvasTexture(c)); return t
-  })()
-  const glare = new THREE.Mesh(keep(new THREE.PlaneGeometry(35.6, 12.6)), keep(new THREE.MeshBasicMaterial({ map: glareTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); glare.position.z = 1.6; head.add(glare)
-  const topCones: THREE.Mesh[] = []
-  // Topper over the backbox: a pair of club speakers with a neon bar, or a crown of jungle leaves.
-  if (club) {
-    for (const x of [-15, 15]) {
-      const cab = new THREE.Mesh(keep(new THREE.BoxGeometry(5, 2.8, 2.6)), blackMetal); cab.position.set(x, 8.6, 0); head.add(cab)
-      for (const [dy, r] of [[0.7, 0.75], [-0.8, 0.5]] as [number, number][]) { const cone = new THREE.Mesh(keep(new THREE.CylinderGeometry(r, r * 0.6, 0.2, 20)), rubber); cone.rotation.x = Math.PI / 2; cone.position.set(x, 8.6 + dy * 0.85, 1.35); head.add(cone); topCones.push(cone) }
-    }
-    const bar = new THREE.Mesh(keep(new THREE.BoxGeometry(22, 0.5, 0.5)), led); bar.position.set(0, 7.9, 1); head.add(bar)
-  } else if (jungle) {
-    const leafShape = new THREE.Shape(); leafShape.moveTo(0, 0); leafShape.quadraticCurveTo(1.6, 2.2, 0, 6); leafShape.quadraticCurveTo(-1.6, 2.2, 0, 0)
-    const g = keep(new THREE.ShapeGeometry(leafShape, 8))
-    const mats = [0x1f9d55, 0x37c26b, P.accent, 0x14653a, P.accent2].map(c => keep(new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.25, roughness: 0.5, side: THREE.DoubleSide })))
-    for (let i = 0; i < 13; i++) { const a = (i - 6) * 0.2, lf = new THREE.Mesh(g, mats[i % 5]); lf.position.set((i - 6) * 2.6, 6.6, 0.4 - (i % 2) * 0.6); lf.rotation.z = -a * 1.4; lf.scale.setScalar(0.42 + ((i * 7) % 5) * 0.04); head.add(lf) }
-  }
-  // The backbox is built but not shown: the owner wants the playfield to fill the screen (the venue name is
-  // already printed on the playfield and the apron).
-  head.position.set(0, 7.2, -34.5); head.rotation.x = -0.12
   // Rails and guides.
-  rail(320, 200 - E, 320, 640, chrome); rail(40, 520, 92, 560, chrome); rail(286, 520, 234, 560, chrome)
-  rail(40, 456, 40, 520, chrome, 1.1, 0.4); rail(286, 456, 286, 520, chrome, 1.1, 0.4)
+  rail(320, 200 - E, 320, 640, chrome); for (const g of INLANE_GUIDES) rail(...g, chrome)
+  rail(40, 456, 40, 516, chrome, 1.1, 0.4); rail(286, 456, 286, 516, chrome, 1.1, 0.4)
   const SL = sideLanes(L)
   for (const l of [SL.left, SL.right]) if (l) rail(l.x, l.top, l.x, l.bottom, chrome)
   // Top lane guides: short chrome rails with a rubber cap at each end.
@@ -274,7 +259,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     }
     for (const [lat, up] of [[-0.62, -0.74], [0.62, -0.74], [-1.02, 0.08], [1.02, 0.08]]) {
       const pts = center.map((c, i) => c.clone().addScaledVector(side[i], lat).add(new THREE.Vector3(0, up, 0)))
-      const wire = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 260, 0.12, 8)), wireMat); wire.castShadow = true; scene.add(wire)
+      const wire = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 0.12, 6)), wireMat); wire.castShadow = true; scene.add(wire)
     }
     const ribGeo = keep(new THREE.TorusGeometry(1.04, 0.08, 6, 14, Math.PI)), postGeo = keep(new THREE.CylinderGeometry(0.09, 0.12, 1, 8))
     for (let i = 4; i < N - 2; i += 7) {
@@ -290,7 +275,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     // Amazonia's ramp is the liana: a green vine coils round the wires and leaves hang from it.
     if (jungle) {
       const coil = center.map((c, i) => { const a = i * 0.55, up = new THREE.Vector3(0, 1, 0); return c.clone().addScaledVector(side[i], Math.cos(a) * 1.15).addScaledVector(up, Math.sin(a) * 0.9 - 0.2) })
-      const vine = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 400, 0.13, 6)), keep(new THREE.MeshStandardMaterial({ color: 0x2f7a32, roughness: 0.7 }))); vine.castShadow = true; scene.add(vine)
+      const vine = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 200, 0.13, 5)), keep(new THREE.MeshStandardMaterial({ color: 0x2f7a32, roughness: 0.7 }))); scene.add(vine)
       const ls = new THREE.Shape(); ls.moveTo(0, 0); ls.quadraticCurveTo(0.5, 0.42, 1.3, 0); ls.quadraticCurveTo(0.5, -0.42, 0, 0)
       const lg = keep(new THREE.ShapeGeometry(ls, 5)), lm = [0x37c26b, 0x1f9d55, P.accent].map(c => keep(new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.2, roughness: 0.5, side: THREE.DoubleSide })))
       for (let i = 3; i < N; i += 5) { const lf = new THREE.Mesh(lg, lm[i % 3]); lf.position.copy(coil[i]); lf.rotation.set(-0.9 + (i % 4) * 0.3, i * 1.7, 0.4); lf.castShadow = true; scene.add(lf) }
@@ -373,7 +358,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
   }
 
   // Pop bumpers.
-  const pops: { cap: THREE.Mesh; mat: THREE.MeshStandardMaterial; light: THREE.PointLight | null; y: number; glow: number }[] = []
+  const pops: { cap: THREE.Mesh; mat: THREE.MeshStandardMaterial; y: number; glow: number }[] = []
   const spikedGeo = (() => {
     if (def.id !== 'amazonia') return null
     const parts: THREE.BufferGeometry[] = [new THREE.SphereGeometry(1, 24, 16)]
@@ -410,7 +395,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
   })()
   const lanternRib = keep(new THREE.MeshStandardMaterial({ color: 0x7a2a06, roughness: 0.8 }))
   const spikeMat = keep(new THREE.MeshStandardMaterial({ color: 0x8a8c96, metalness: 0.85, roughness: 0.3 }))
-  L.pops.forEach((p, i) => {
+  L.pops.forEach(p => {
     const r = p.r / 10, x = W(p.x), z = Z(p.y)
     const mat = keep(new THREE.MeshStandardMaterial({ color: def.id === 'amazonia' ? P.accent2 : P.accent, emissive: def.id === 'amazonia' ? P.accent2 : P.accent, emissiveIntensity: 0.25, roughness: 0.35, metalness: 0.1 }))
     let cap: THREE.Mesh, capY: number
@@ -436,9 +421,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
       cap = new THREE.Mesh(keep(new THREE.CylinderGeometry(r, r * 0.95, 0.6, 40)), [mat, capTop, mat]); capY = 1.8
     }
     cap.position.set(x, capY, z); cap.castShadow = true; scene.add(cap)
-    const light = i < 3 && !reduced ? new THREE.PointLight(def.id === 'amazonia' ? P.accent2 : P.accent, 0, 9, 1.6) : null
-    if (light) { light.position.set(x, 3, z); scene.add(light) }
-    pops.push({ cap, mat, light, y: capY, glow: fire ? 0.9 : 0.25 })
+    pops.push({ cap, mat, y: capY, glow: fire ? 0.9 : 0.25 })
   })
 
   // Rubber posts: neon-painted columns on Amazonia, rubber-ringed posts elsewhere.
@@ -504,7 +487,8 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
   const jaguar = new THREE.Group(), jaguarEyes = keep(new THREE.MeshStandardMaterial({ color: 0xffe14a, emissive: 0xffc21a, emissiveIntensity: 0.6, roughness: 0.2 }))
   if (def.id === 'amazonia' && L.saucer) {
     // Head rises behind the saucer and the open jaws ring the hole, facing the player.
-    const fur = keep(new THREE.MeshStandardMaterial({ color: 0x5fbf3a, roughness: 0.65 })), spot = keep(new THREE.MeshStandardMaterial({ color: 0x173d12, roughness: 0.8 }))
+    const furTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d')!, gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#2f9a4a'); gr.addColorStop(0.5, '#1c6b3a'); gr.addColorStop(1, '#0b3f26'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; return t })()
+    const fur = keep(new THREE.MeshStandardMaterial({ map: furTex, roughness: 0.65 })), spot = keep(new THREE.MeshStandardMaterial({ color: 0x173d12, roughness: 0.8 }))
     const pale = keep(new THREE.MeshStandardMaterial({ color: 0xd8f0a8, roughness: 0.7 })), dark = keep(new THREE.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.3 }))
     const jaw = new THREE.Mesh(keep(new THREE.TorusGeometry(1.7, 0.62, 16, 36)), fur); jaw.rotation.x = Math.PI / 2; jaw.scale.z = 0.75; jaw.position.y = 0.45; jaw.castShadow = true; jaguar.add(jaw)
     const lip = new THREE.Mesh(keep(new THREE.TorusGeometry(1.2, 0.16, 10, 36)), keep(new THREE.MeshStandardMaterial({ color: 0x8a1f3a, roughness: 0.5 }))); lip.rotation.x = Math.PI / 2; lip.position.y = 0.62; jaguar.add(lip)
@@ -618,22 +602,36 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
       const band = new THREE.Mesh(flipperGeo(lens[i]), jungle ? accent3 : accent); band.scale.set(1.04, 0.45, 1.12); band.position.y = 0.15; grp.add(band)
       const pin = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.25, 0.25, 1.2, 12)), chrome); pin.position.y = 0.6; grp.add(pin)
       const capNut = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.4, 0.4, 0.16, 6)), chrome); capNut.position.y = 1.08; grp.add(capNut)
-      scene.add(grp); flipperMeshes.push(grp)
+      joinStill(grp, new Set(), keep); scene.add(grp); flipperMeshes.push(grp)
     }
   }
 
   // Balls: chrome spheres.
   const ballGeo = keep(new THREE.SphereGeometry(0.9, 32, 24))
   const ballMat = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.06, envMapIntensity: 1.6 }))
-  const balls: THREE.Mesh[] = []
+  const balls: THREE.Mesh[] = [], halos: THREE.Mesh[] = [], ghosts: THREE.Mesh[] = []
+  // A dark halo on the wood keeps the ball apart from the art, and a pale ghost shows it while a toy or a ramp covers it.
+  const haloMat = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, gr = g.createRadialGradient(32, 32, 10, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64)
+    return keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(c)), transparent: true, opacity: 0.55, depthWrite: false }))
+  })()
+  const haloGeo = keep(new THREE.PlaneGeometry(3.4, 3.4)), ghostMat = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, depthFunc: THREE.GreaterDepth }))
+  // Arrows in front of the aimed shots.
+  const arrowShape = new THREE.Shape(); arrowShape.moveTo(0, 1.05); arrowShape.lineTo(-0.95, -0.1); arrowShape.lineTo(-0.38, -0.1); arrowShape.lineTo(-0.38, -0.85); arrowShape.lineTo(0.38, -0.85); arrowShape.lineTo(0.38, -0.1); arrowShape.lineTo(0.95, -0.1); arrowShape.closePath()
+  const arrowGeo = keep(new THREE.ShapeGeometry(arrowShape)), arrowEdge = keep(new THREE.MeshBasicMaterial({ color: 0x08060a }))
+  const arrows = shotSpots(L).map(q => {
+    const mat = keep(new THREE.MeshBasicMaterial({ color: 0x3a3540 })), m = new THREE.Mesh(arrowGeo, mat), edge = new THREE.Mesh(arrowGeo, arrowEdge)
+    for (const [o, y, k] of [[edge, 0.03, 1.28], [m, 0.05, 1]] as const) { o.rotation.set(-Math.PI / 2, 0, -q.a * Math.PI / 180); o.position.set(W(q.x), y, Z(q.y)); o.scale.setScalar(k); scene.add(o) }
+    return { m, mat, shot: q.shot }
+  })
 
-  // Mirror balls hanging over the playfield, spinning.
+  // El Antro's mirror ball, spinning over the playfield. Tinted violet, so nobody takes it for the steel ball.
   // Placed a little lower than the painted ones so that, seen from the inclined camera, they hang right above them.
-  const mirrorSpots: [number, number][] = def.id === 'amazonia' ? [[92, 352], [238, 322]] : def.id === 'antro' ? [[164, 220]] : []
-  const mirrorMat = keep(new THREE.MeshStandardMaterial({ color: 0xb9b9c4, metalness: 1, roughness: 0.12, flatShading: true }))
+  const mirrorSpots: [number, number][] = club ? [[164, 220]] : []
+  const mirrorMat = keep(new THREE.MeshStandardMaterial({ color: 0x9b6cff, metalness: 1, roughness: 0.2, flatShading: true }))
   const mirrors = mirrorSpots.map(([x, y]) => {
-    const m = new THREE.Mesh(keep(new THREE.IcosahedronGeometry(def.id === 'antro' ? 1.5 : 0.9, 2)), mirrorMat)
-    m.position.set(W(x), def.id === 'antro' ? 3.8 : 4.2, Z(y)); m.castShadow = true; scene.add(m)
+    const m = new THREE.Mesh(keep(new THREE.IcosahedronGeometry(1.5, 2)), mirrorMat)
+    m.position.set(W(x), 3.8, Z(y)); m.castShadow = true; scene.add(m)
     // The ball hangs from a short wire that ends at the glass, like a toy fixed under it.
     const wl = GLASS_Y - m.position.y; const wire = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.03, 0.03, wl, 4)), blackMetal); wire.position.set(W(x), m.position.y + wl / 2, Z(y)); scene.add(wire)
     return m
@@ -651,7 +649,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
   })()
   const dotMat = keep(new THREE.MeshBasicMaterial({ map: dotTex, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }))
   const dotPlanes = mirrorSpots.map(([x, y]) => {
-    const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(def.id === 'antro' ? 30 : 18, def.id === 'antro' ? 30 : 18)), dotMat)
+    const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(30, 30)), dotMat)
     m.rotation.x = -Math.PI / 2; m.position.set(W(x), 0.04, Z(y + 30)); scene.add(m); return m
   })
 
@@ -666,7 +664,6 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
   /** Sinks the booth into the wood, almost level with it: the ball rolls over that zone on its way to the top lanes. */
   const flush = (from: number) => scene.children.slice(from).forEach(o => { o.position.y *= 0.3; o.scale.y *= 0.3 })
   const spinners: THREE.Object3D[] = [], pumpers: THREE.Mesh[] = [], beams: THREE.Mesh[] = [], meters: THREE.MeshStandardMaterial[] = []
-  pumpers.push(...topCones)
   const boothFrom = scene.children.length
   if (def.id === 'antro') {
     box(W(216) - W(112), 0.45, (114 - 74) / 10, blackMetal, (W(112) + W(216)) / 2, 0.22, Z(94))
@@ -823,12 +820,12 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     moverCap.visible = false
     const sh = new THREE.Shape(); sh.moveTo(0.2, 1); sh.lineTo(-0.5, -0.1); sh.lineTo(0, -0.1); sh.lineTo(-0.3, -1); sh.lineTo(0.6, 0.2); sh.lineTo(0.1, 0.2); sh.lineTo(0.4, 1); sh.closePath()
     const bolt = new THREE.Mesh(keep(new THREE.ExtrudeGeometry(sh, { depth: 0.25, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 })), keep(new THREE.MeshStandardMaterial({ color: P.accent3, emissive: P.accent3, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.3 })))
-    bolt.scale.setScalar(1.3); bolt.position.set(0, 2.3, 0); bolt.rotation.x = -0.5; bolt.castShadow = true; mover.add(bolt)
+    bolt.scale.setScalar(1.6); bolt.position.set(0, 2.5, 0); bolt.rotation.x = -0.96; bolt.castShadow = true; mover.add(bolt)
   }
   mover.visible = false; mover.scale.setScalar(0.01); scene.add(mover)
   // The boss: a caiman swimming along Amazonia's river, a fireball guarding Shangó's stage. Its pips are the hits left.
   const boss = new THREE.Group(), bossPips: THREE.Mesh[] = [], bossParts: THREE.Object3D[] = []
-  const bossMat = keep(new THREE.MeshStandardMaterial({ color: jungle ? 0x3fae3a : 0xffc21e, emissive: jungle ? 0x1c5a14 : 0xff9a00, emissiveIntensity: jungle ? 0.5 : 0.6, roughness: 0.45 }))
+  const bossMat = keep(new THREE.MeshStandardMaterial({ color: jungle ? 0x3fae3a : 0xfff0b0, emissive: jungle ? 0x1c5a14 : 0xffb030, emissiveIntensity: jungle ? 0.5 : 0.6, roughness: 0.45 }))
   let bossFlip = 1, bossLastX = 0
   if (L.boss) {
     const R = L.boss.r / 10, add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, to: THREE.Object3D = boss) => { const m = new THREE.Mesh(keep(geo), mat); m.position.set(x, y, z); m.castShadow = true; to.add(m); return m }
@@ -857,9 +854,9 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
       }
     } else {
       // A ball of fire with a scowl: a molten core, two crowns of flames that turn against each other.
-      const flame = keep(new THREE.MeshStandardMaterial({ color: P.accent2, emissive: P.accent2, emissiveIntensity: 0.9, roughness: 0.6 }))
+      const flame = keep(new THREE.MeshStandardMaterial({ color: 0xff3a0a, emissive: 0xff3a0a, emissiveIntensity: 0.7, roughness: 0.6 })), ember = keep(new THREE.MeshStandardMaterial({ color: 0x7a1604, emissive: 0x7a1604, emissiveIntensity: 0.8, roughness: 0.7 }))
       add(new THREE.IcosahedronGeometry(R * 0.95, 2), bossMat, 0, 1.6, 0)
-      for (const [n, rad, len, mat] of [[11, 0.95, 1.5, flame], [8, 0.85, 1.9, bossMat]] as const) {
+      for (const [n, rad, len, mat] of [[11, 0.95, 1.5, flame], [8, 0.85, 1.9, ember]] as const) {
         const crown = new THREE.Group(); crown.position.y = mat === flame ? 1.3 : 1.0; boss.add(crown); bossParts.push(crown)
         for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, f = add(new THREE.ConeGeometry(R * 0.3, len, 8), mat, Math.cos(a) * R * rad * 1.25, 0, Math.sin(a) * R * rad * 1.25, crown); f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a), 0.12, Math.sin(a)).normalize()) }
       }
@@ -874,14 +871,17 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     for (let i = 0; i < 9; i++) { const p = new THREE.Mesh(keep(new THREE.SphereGeometry(0.24, 12, 8)), accent3); p.visible = false; scene.add(p); bossPips.push(p) }
     boss.visible = false; boss.scale.setScalar(0.01); scene.add(boss)
   }
+  /** Milliseconds since the last frame, the same in sixtieths of a second, and a smoothing factor that does not depend on the frame rate. */
+  let dt = 16.7, k60 = 1
+  const ease = (k: number) => 1 - (1 - k) ** k60
   const moveBoss = (s: Sync3D) => {
     if (!L.boss) return
     const t = performance.now() / 1000, hurt = s.flash('boss'), size = boss.scale.y
     if (s.boss) {
       const dx = s.boss.x - bossLastX; bossLastX = s.boss.x
-      if (jungle && Math.abs(dx) > 0.02 && Math.abs(dx) < 20) bossFlip += (Math.sign(dx) - bossFlip) * 0.12
-      boss.visible = true; boss.position.set(W(s.boss.x), 0, Z(s.boss.y)); boss.scale.setScalar(Math.min(jungle ? 1.45 : 1.2, size + 0.03))
-    } else { boss.scale.setScalar(Math.max(0.01, size - 0.05)); boss.rotation.y += 0.3; if (size <= 0.02) boss.visible = false }
+      if (jungle && Math.abs(dx) > 0.02 && Math.abs(dx) < 20) bossFlip += (Math.sign(dx) - bossFlip) * ease(0.12)
+      boss.visible = true; boss.position.set(W(s.boss.x), 0, Z(s.boss.y)); boss.scale.setScalar(Math.min(jungle ? 1.45 : 1.2, size + 0.03 * k60))
+    } else { boss.scale.setScalar(Math.max(0.01, size - 0.05 * k60)); boss.rotation.y += 0.3; if (size <= 0.02) boss.visible = false }
     bossPips.forEach((p, i) => { const n = s.boss?.left ?? 0; p.visible = i < n; if (s.boss && i < n) p.position.set(W(s.boss.x) + (i - (n - 1) / 2) * 0.75, 3.4, Z(s.boss.y) - L.boss!.r / 10 - 1.7) })
     if (!boss.visible) return
     bossMat.emissiveIntensity = hurt ? 4 : jungle ? 0.5 : 0.6 + s.beat * 0.5
@@ -901,7 +901,9 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, samples: 4 }))
   composer.addPass(new RenderPass(scene, camera))
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.3, 1.25); composer.addPass(bloom)
-  composer.addPass(new OutputPass())
+  const output = new OutputPass(); output.needsSwap = false; composer.addPass(output)
+  // Every pass works on one buffer, so only that one needs the samples.
+  composer.renderTarget1.samples = 0
   let useBloom = true
   // Camera: inclined behind the flippers, distance fitted so the whole table is visible on any screen shape.
   // Pitch in radians below horizontal: as low as 0.96 so the toys read in 3D, steeper on tall screens so the
@@ -930,7 +932,10 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     for (pitch = 0.96; pitch < 1.42; pitch += 0.03) if (fitDist() >= 1.95) break
   }
   fit()
-  const ro = new ResizeObserver(fit); ro.observe(host)
+  // A new size empties the canvas. While the table is asleep (pause, end of the session) nothing else would paint it again.
+  const paint = () => { if (useBloom) composer.render(); else renderer.render(scene, camera) }
+  let painted = false
+  const ro = new ResizeObserver(() => { fit(); if (painted && !lost && !disposed) paint() }); ro.observe(host)
   // Tall tables: the camera, the key light with its shadows and the side lights travel up the table with the ball.
   // `rise` is how far up, in table pixels; at 0 the view rests on the flippers. A new session opens at the top and
   // comes down, so the size of the table is the first thing you see.
@@ -944,38 +949,59 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     if (lead.y < 560) moved = true
     const t = (performance.now() - openedAt) / 1000
     const want = !moved && !reduced && t < 2.6 ? E * (t < 0.7 ? 1 : 1 - (t - 0.7) / 1.9) : Math.max(0, Math.min(E, 330 - (lead.y + vy * 8)))
-    rise += (want - rise) * (want < rise ? 0.2 : 0.14)
+    rise += (want - rise) * (1 - Math.exp(-dt / (want < rise ? 75 : 110)))
     const dz = -rise / 10
     camBase.set(0, restY, restZ + dz); if (!shake) camera.position.copy(camBase)
     key.position.z = 26 + dz; key.target.position.z = -2 + dz; gi.forEach(l => { l.position.z = 2 + dz }); wash.position.z = -20 + dz
   }
   let shake = 0, wasHit = false, modeMix = 0, wasMulti = false, mbAt = -1e9
 
-  // Adaptive quality: after a warm-up (compiling shaders is always slow and says nothing about the phone), step down
-  // one level at a time while it runs under 40 fps. Resolution goes last, because it is what makes the art look cheap.
-  let frames = 0, since = performance.now() + 1500, adapted = new URLSearchParams(location.search).get('calidad') === 'alta', texFrame = 0, last = 0
-  const setDpr = (v: number) => { dpr = Math.min(dpr, v); renderer.setPixelRatio(dpr); fit() }
-  const steps = [
-    () => { useBloom = false },
-    () => { renderer.shadowMap.enabled = false; key.castShadow = false; gi.forEach(l => { l.visible = false }) },
-    () => setDpr(1.5),
-    () => setDpr(1),
-  ]
+  // Adaptive quality, all the time: each three seconds under 40 fps takes one step down, and the phone remembers it for a
+  // week. Resolution goes last, because it is what makes the art look cheap.
+  const locked = new URLSearchParams(location.search).get('calidad') === 'alta', fullDpr = dpr
+  let quality = 0, frames = 0, since = performance.now() + 1500, texFrame = 0, last = 0, ready = false, lost = false
+  const setQuality = (level: number) => {
+    quality = level; useBloom = level < 1
+    const shadows = level < 2; if (renderer.shadowMap.enabled !== shadows) { renderer.shadowMap.enabled = shadows; key.castShadow = shadows; scene.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat() as Mat[]) m.needsUpdate = true }) }
+    gi.forEach(l => { l.visible = shadows })
+    const next = Math.min(fullDpr, level < 3 ? 2 : level < 4 ? 1.5 : 1); if (next !== dpr) { dpr = next; renderer.setPixelRatio(dpr); fit() }
+  }
+
+  // Everything that never moves is joined by material: a few dozen draws instead of several hundred.
+  const still = (g: THREE.BufferGeometry) => { keep(g) }
+  const moving = new Set<THREE.Object3D>([field, lightPlane, streak, plunger, burst, moverRing, ...slings, ...drops, ...guideMeshes, ...pops.map(p => p.cap), ...spinners, ...pumpers, ...beams, ...mirrors, ...dotPlanes, ...bossPips, ...arrows.map(a => a.m)])
+  joinStill(scene, moving, still)
+  for (const m of moving) if (m instanceof THREE.Mesh) joinFaces(m, still)
+  if (!locked) setQuality(Math.max(readQuality(), events.saver ? 2 : 0))
+  // Shaders are prepared before the first picture, so the table does not stutter as it appears.
+  let compiled = false; const go = () => { compiled = true }
+  void renderer.compileAsync(scene, camera).then(go, go); const compileLimit = window.setTimeout(go, 4000)
+  const onLost = (e: Event) => { e.preventDefault(); if (disposed) return; lost = true; events.onLost() }
+  const onBack = () => { if (disposed) return; lost = false; reflect(); renderer.shadowMap.needsUpdate = true; last = 0; events.onBack() }
+  renderer.domElement.addEventListener('webglcontextlost', onLost); renderer.domElement.addEventListener('webglcontextrestored', onBack)
 
   return {
     frame(s: Sync3D) {
+      if (lost || !compiled) return
+      const nowMs = performance.now(), gap = last ? nowMs - last : 16.7
+      // Screens over 60 Hz do not need every frame; saving battery, one in two is enough.
+      if (last && gap < (events.saver ? 28 : 10)) return
+      last = nowMs; dt = Math.min(gap, 100); k60 = dt / 16.7
       // The light layer follows the 2D canvas at 30 Hz.
       if ((texFrame++ & 1) === 0) lightTex.needsUpdate = true
-      while (balls.length < s.balls.length) { const b = new THREE.Mesh(ballGeo, ballMat); b.castShadow = true; scene.add(b); balls.push(b) }
-      balls.forEach((b, i) => { const p = s.balls[i]; b.visible = Boolean(p); if (p) b.position.set(W(p.x), 0.9 + p.h / 10, Z(p.y)) })
+      while (balls.length < s.balls.length) { const b = new THREE.Mesh(ballGeo, ballMat); b.castShadow = true; const h = new THREE.Mesh(haloGeo, haloMat), x = new THREE.Mesh(ballGeo, ghostMat); h.rotation.x = -Math.PI / 2; h.renderOrder = 2; x.renderOrder = 9; scene.add(b, h, x); balls.push(b); halos.push(h); ghosts.push(x) }
+      balls.forEach((b, i) => {
+        const p = s.balls[i]; b.visible = halos[i].visible = ghosts[i].visible = Boolean(p); if (!p) return
+        b.position.set(W(p.x), 0.9 + p.h / 10, Z(p.y)); ghosts[i].position.copy(b.position); halos[i].position.set(W(p.x), 0.07, Z(p.y))
+      })
+      arrows.forEach(a => { const kind = s.shots?.[a.shot] ?? null; a.mat.color.setHex(kind ? SHOT_COLORS[kind] : 0x3a3540).multiplyScalar(kind ? s.blink ? 1.5 : 0.45 : 1) })
       ensureFlippers(s.flippers.length, s.flippers.map(f => f.len))
       s.flippers.forEach((f, i) => { const g = flipperMeshes[i]; g.position.set(W(f.px), 0.05, Z(f.py)); g.rotation.y = -Math.atan2(f.cy - f.py, f.cx - f.px) })
-      drops.forEach((m, i) => { const target = s.dropsDown[i] ? -0.8 : 0.75; m.position.y += (target - m.position.y) * 0.35 })
+      drops.forEach((m, i) => { const target = s.dropsDown[i] ? -0.8 : 0.75; m.position.y += (target - m.position.y) * ease(0.35) })
       pops.forEach((p, i) => {
         const lit = s.flash(`pop-${i}`)
         p.mat.emissiveIntensity = lit ? 2.6 : p.glow + s.beat * 0.25
         p.cap.position.y = p.y - (lit && !fire ? 0.25 : 0)
-        if (p.light) p.light.intensity = lit ? 30 : 0
       })
       rampArches.forEach((m, i) => { m.emissiveIntensity = s.flash(`skyramp-${i}`) || s.flash('skyramp-out') ? 3 : 0.6 + s.beat * 0.8 })
       slings.forEach((m, i) => { (m.material as THREE.MeshPhysicalMaterial).emissiveIntensity = s.flash(`sling-${i}`) ? 1.6 : 0.2 })
@@ -983,22 +1009,22 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
       archNeon.forEach(n => n.color.setHex(modeMix > 0.5 && s.beat > 0.5 ? 0xffffff : s.beat > 0.6 ? P.accent2 : P.accent))
       if (apronStripe) apronStripe.color.setHex(s.mode && s.beat > 0.5 ? 0xffffff : P.accent)
       if (s.flash('spinner')) spin = Math.max(spin, 0.6)
-      if (spin > 0.003) { spinner.rotation.x += spin; spin *= 0.97 } else { spinner.rotation.x += (Math.round((spinner.rotation.x + 0.7) / Math.PI) * Math.PI - 0.7 - spinner.rotation.x) * 0.1; spin = 0 }
+      if (spin > 0.003) { spinner.rotation.x += spin * k60; spin *= 0.97 ** k60 } else { spinner.rotation.x += (Math.round((spinner.rotation.x + 0.7) / Math.PI) * Math.PI - 0.7 - spinner.rotation.x) * 0.1; spin = 0 }
       if (drumMat) drumMat.emissiveIntensity = s.flash('saucer') ? 2.4 : 0.15 + s.beat * 0.35
       if (boothMat) boothMat.emissiveIntensity = s.flash('saucer') ? 2.5 : 0.6 + s.beat * 0.5
       flashers.forEach(f => { f.mat.emissiveIntensity = f.keys.some(k => s.flash(k)) ? 6 : s.mode ? (s.beat > 0.5 ? 3.5 : 0.4) : 0.9 + s.beat * 0.5 })
-      if (!reduced) mirrors.forEach(m => { m.rotation.y += 0.01 })
+      if (!reduced) mirrors.forEach(m => { m.rotation.y += 0.01 * k60 })
       const tt = performance.now() / 1000
       if (!reduced) {
-        dotPlanes.forEach(m => { m.rotation.z += 0.004 })
-        spinners.forEach(m => { m.rotation.y -= 0.09 })
+        dotPlanes.forEach(m => { m.rotation.z += 0.004 * k60 })
+        spinners.forEach(m => { m.rotation.y -= 0.09 * k60 })
         beams.forEach((b, i) => { const a = Math.sin(tt * (0.7 + i * 0.13) + i * 1.7) * 0.38; b.rotation.set(0.026 + (i % 3) * 0.006, a, 0); (b.material as THREE.MeshBasicMaterial).opacity = 0.07 + s.beat * 0.18 + (s.mode ? 0.25 : 0) })
       }
       dotMat.opacity = 0.22 + s.beat * 0.2 + (s.mode ? 0.25 : 0)
       pumpers.forEach(m => { m.scale.y = (m.geometry.type === 'SphereGeometry' ? 0.12 : 0.3) * (1 + s.beat * 0.9) })
       meters.forEach((m, i) => { m.emissiveIntensity = 0.4 + Math.max(0, s.beat - i * 0.25) * 3 })
       // Modes take over the room: white light drops, the venue colours pump on the beat, LED strips flash.
-      const m = modeMix += ((s.mode ? 1 : 0) - modeMix) * 0.06
+      const m = modeMix += ((s.mode ? 1 : 0) - modeMix) * ease(0.06)
       gi.forEach(l => { l.intensity = 7 * (1 - m) + m * s.beat * 14; l.color.setHex(m > 0.5 ? P.accent : giColor) })
       key.intensity = 1 - m * 0.5; hemi.intensity = 0.45 - m * 0.25
       bulbMat.emissiveIntensity = 1.4 * (1 - m) + m * (s.beat > 0.5 ? 2.2 : 0.1)
@@ -1006,12 +1032,11 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
       led.color.setHex(m > 0.5 && s.beat > 0.5 ? 0xffffff : P.accent); led2.color.setHex(m > 0.5 && s.beat > 0.5 ? P.accent : P.accent3)
       guideMeshes.forEach((m, i) => { const target = s.guidesUp[i] ? 0.65 : -0.9; m.position.y += (target - m.position.y) * 0.08; m.visible = m.position.y > -0.85 })
       moveBoss(s)
-      if (s.mover) { mover.visible = true; mover.position.set(W(s.mover.x), 0, Z(s.mover.y)); mover.scale.setScalar(Math.min(1, mover.scale.x + 0.04)) }
-      else { mover.scale.setScalar(Math.max(0.01, mover.scale.x - 0.08)); if (mover.scale.x <= 0.02) mover.visible = false }
-      if (mover.visible) { moverRing.rotation.z += reduced ? 0 : 0.08; moverRing.position.y = 1.0 + (reduced ? 0 : Math.sin(performance.now() / 180) * 0.25); moverMat.emissiveIntensity = s.flash('mover') ? 3 : 0.8 + s.beat * 0.6; if (!reduced) mover.rotation.y = Math.sin(performance.now() / 300) * 0.45 }
-      const step = Math.floor(performance.now() / 60000 * def.bpm)
+      if (s.mover) { mover.visible = true; mover.position.set(W(s.mover.x), 0, Z(s.mover.y)); mover.scale.setScalar(Math.min(1, mover.scale.x + 0.04 * k60)) }
+      else { mover.scale.setScalar(Math.max(0.01, mover.scale.x - 0.08 * k60)); if (mover.scale.x <= 0.02) mover.visible = false }
+      if (mover.visible) { moverRing.rotation.z += reduced ? 0 : 0.08 * k60; moverRing.position.y = 1.0 + (reduced ? 0 : Math.sin(performance.now() / 180) * 0.25); moverMat.emissiveIntensity = s.flash('mover') ? 3 : 0.8 + s.beat * 0.6; if (!reduced) mover.rotation.y = Math.sin(performance.now() / 300) * 0.45 }
       inserts.forEach(n => {
-        const on = n.kind === 'letter' ? s.letters[n.i] : n.kind === 'drop' ? s.dropsDown[n.i] : (step % 4) === n.i
+        const on = n.kind === 'letter' ? s.letters[n.i] : n.kind === 'drop' ? s.dropsDown[n.i] : s.multiplier >= n.i + 2
         n.mat.emissiveIntensity = on ? 2.4 + s.beat * 0.8 : 0.12
       })
       if (jaguar.children.length) {
@@ -1026,35 +1051,32 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
       if (hitNow && !wasHit && !reduced) shake = Math.max(shake, s.flash('kickback') ? 0.35 : 0.14)
       wasHit = hitNow
       follow(s)
-      if (shake > 0.002) { camera.position.copy(camBase).add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake * 0.5, (Math.random() - 0.5) * shake)); shake *= 0.82 }
+      if (shake > 0.002) { camera.position.copy(camBase).add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake * 0.5, (Math.random() - 0.5) * shake)); shake *= 0.82 ** k60 }
       else if (shake) { shake = 0; camera.position.copy(camBase) }
       const age = s.levelAge
       if (age >= 0 && age < 1.6 && !reduced) { const k = age / 1.6; burst.scale.setScalar(1 + k * 22); burstMat.opacity = (1 - k) * 0.9 } else burstMat.opacity = 0
       wash.intensity = s.mode ? 40 + s.beat * 60 : (age >= 0 && age < 1.2 ? (1.2 - age) * 120 : 0)
-      // Multiball start: the room goes dark and strobes in the table colour for a moment, then the lights come back.
+      // Multiball start: the room dims once for a moment and comes back in the table colour. No strobe.
       if (s.multiball && !wasMulti) mbAt = performance.now()
       wasMulti = Boolean(s.multiball)
-      const mbAge = (performance.now() - mbAt) / 1000
-      if (mbAge < 1.6 && !reduced) { key.intensity *= 0.12; hemi.intensity *= 0.2; wash.intensity = Math.floor(mbAge * 10) % 2 ? 160 : 0; wash.color.setHex(Math.floor(mbAge * 5) % 2 ? P.accent : 0xffffff) } else wash.color.setHex(P.accent)
-      if (useBloom) composer.render(); else renderer.render(scene, camera)
-      if (!adapted) {
-        // A pause (menu, app in the background) is not a slow phone: start measuring again.
-        const nowMs = performance.now(); if (last && nowMs - last > 600) { frames = 0; since = nowMs + 500 } last = nowMs
-        const t = nowMs - since
-        if (t > 0) frames++
-        if (t > 2000) {
-          if (frames / (t / 1000) >= 40 || !steps.length) adapted = true
-          else { steps.shift()!(); frames = 0; since = performance.now() + 300 }
-        }
-      }
+      const mbAge = performance.now() - mbAt
+      if (mbAge < 400) { key.intensity *= 0.15; hemi.intensity *= 0.25 } else if (mbAge < 1400) wash.intensity = Math.max(wash.intensity, 130 * (1 - (mbAge - 400) / 1000))
+      paint(); painted = true
+      if (!ready) { ready = true; since = performance.now() + 1500; events.onReady() }
+      // A pause (menu, app in the background) is not a slow phone: start measuring again.
+      if (gap > 600) { frames = 0; since = nowMs + 500 }
+      const t = nowMs - since
+      if (t > 0) frames++
+      if (t > 3000) { if (!locked && !events.saver && quality < 4 && frames / (t / 1000) < 40) { setQuality(quality + 1); saveQuality(quality); since = nowMs + 300 } else since = nowMs; frames = 0 }
     },
     destroy() {
-      disposed = true
+      disposed = true; window.clearTimeout(compileLimit)
+      renderer.domElement.removeEventListener('webglcontextlost', onLost); renderer.domElement.removeEventListener('webglcontextrestored', onBack)
       ro.disconnect()
       scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
       disposables.forEach(x => x.dispose())
       composer.dispose(); bloom.dispose()
-      renderer.dispose(); renderer.domElement.remove()
+      renderer.dispose(); if (!lost) renderer.forceContextLoss(); renderer.domElement.remove()
     },
   }
 }

@@ -38,6 +38,7 @@ globalThis.Musica = (() => {
   }
   return {
     suena, para, paso, PASO, modo: f => modo = f, get cortada() { return corte; },
+    pulso: () => corte ? null : id ? (((k - (sig - ac.currentTime) / PASO) / 4) % 1 + 1) % 1 : undefined, // por dónde va el golpe de bombo, de 0 a 1
     corta() { corte = true; mueve(0, .012); }, // silencio de golpe
     vuelve() { if (!corte) return; corte = false; if (!sal) return; const g = sal; sal = ac.createGain(); sal.connect(salida); g.disconnect(); k = Math.ceil(k / 16) * 16; sig = ac.currentTime + .04; chas(ac, sal, sig, .9, .16, 5000); }, // y entra de nuevo en el uno
     baja(s) { if (corte || !sal) return; mueve(.4, .04); sal.gain.setTargetAtTime(1, ac.currentTime + s, .18); } // se aparta mientras alguien habla
