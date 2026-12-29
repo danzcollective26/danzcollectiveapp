@@ -25,6 +25,11 @@ const make = {
   pierde: () => { const o = blank(1.8); let p = 0; for (let i = 0; i < o.length; i++) { const t = i / o.length; p += (TAU * 330 * (1 - t) ** 1.7) / SR; o[i] = 0.35 * (2 * ((p / TAU) % 1) - 1) * (1 - t) ** 0.6; } return o; }, // alguien ha parado el plato
   rasgueo: () => { const o = blank(1.7); for (let i = 0; i < 0.8 * SR; i++) o[i] += (Math.random() * 2 - 1) * 0.3 * (i / (0.8 * SR)) ** 2; kick(o, 0.82, 1); stab(o, 0.82, [220, 262, 330, 440], 0.6, 0.2); return o; },
   marron: () => { const o = blank(1.1); for (const [t, l] of [[0, 0.16], [0.2, 0.16], [0.4, 0.55]]) for (const f of [233, 294, 349]) for (let i = 0; i < l * SR; i++) { const q = i / SR; o[((t * SR) | 0) + i] += 0.13 * (2 * ((f * q) % 1) - 1) * Math.min(1, q * 90) * Math.min(1, (l - q) * 30); } return o; }, // bocina
+  // Público, barra que corre, moneda y vaso: también fabricados, sin archivos de sonido
+  aplauso: () => { const o = blank(2.6); for (let i = 0; i < 420; i++) { const t = 2.3 * Math.random() ** 1.3, v = Math.min(1, t * 7 + 0.3) * (1 - t / 2.5) ** 0.8; hiss(o, t, 0.006 + Math.random() * 0.007, (0.15 + Math.random() * 0.4) * v, 0.08 + Math.random() * 0.12, 0.35 + Math.random() * 0.4); } for (let i = 0, y = 0, z = 0; i < o.length; i++) { const q = i / o.length; y += (Math.random() * 2 - 1 - y) * 0.16; z += (y - z) * 0.05; o[i] += (y - z) * 0.55 * Math.sin(Math.PI * Math.min(1, q * 1.6)) * (1 - q); } return o; },
+  barra: () => { const o = blank(0.24); for (let i = 0, y = 0, z = 0; i < o.length; i++) { const q = i / o.length; y += (Math.random() * 2 - 1 - y) * 0.4; z += (y - z) * 0.12; o[i] = (y - z) * 0.5 * Math.sin(Math.PI * q); } ring(o, 0.17, 1450, 0.012, 0.35); ring(o, 0.17, 2300, 0.008, 0.2); return o; },
+  moneda: () => { const o = blank(1); for (const [t, v] of [[0, 1], [0.11, 0.6], [0.19, 0.45], [0.25, 0.3], [0.29, 0.2]]) { hiss(o, t, 0.0015, 0.5 * v, 0.4, 0.95); for (const [f, a, d] of [[3150, 0.5, 0.09], [4820, 0.4, 0.07], [6900, 0.2, 0.04]]) ring(o, t, f * (1 + t * 0.03), d, a * v); } return o; },
+  vaso: () => { const o = blank(0.8); hiss(o, 0, 0.002, 0.5, 0.4, 0.95); for (const [f, a, d] of [[2090, 0.6, 0.12], [3370, 0.35, 0.08], [5240, 0.2, 0.05]]) ring(o, 0, f, d, a); for (const [f, a, d] of [[2310, 0.3, 0.1], [3710, 0.2, 0.06]]) ring(o, 0.07, f, d, a); return o; },
   bombo: () => { const o = blank(0.5); kick(o, 0, 1); return o; },
 };
 function put(name, data) { const b = ac.createBuffer(1, data.length, SR); let top = 0; for (const v of data) top = Math.max(top, Math.abs(v)); const g = b.getChannelData(0); for (let i = 0; i < data.length; i++) g[i] = (data[i] / (top || 1)) * 0.9; (bank[name] ??= []).push(b); }
@@ -36,7 +41,6 @@ export function unlock() {
   const n = ac.createBuffer(1, SR * 2, SR), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; // rodadura
   const s = ac.createBufferSource(); s.buffer = n; s.loop = true; rollF = ac.createBiquadFilter(); rollF.type = 'bandpass'; rollF.Q.value = 1.1; rollG = ac.createGain(); rollG.gain.value = 0; s.connect(rollF).connect(rollG).connect(master); s.start();
   const jobs = Object.entries(make).flatMap(([k, f]) => (k === 'golpe' || k === 'banda' ? [0, 1, 2, 3, 4] : [0]).map((i) => () => put(k, f(i)))); (function next() { const j = jobs.shift(); if (j) { j(); setTimeout(next, 0); } })();
-  for (const k of ['barra', 'moneda', 'vaso', 'aplauso']) fetch(`snd/${k}.mp3`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).then((b) => { bank[k] = [b]; }).catch(() => {});
 }
 let prev = null;
 export function play(name, vol = 1, rate = 1, tone = 1) { // tone: 0..1, lo brillante que suena (un golpe flojo suena apagado)
