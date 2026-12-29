@@ -320,7 +320,11 @@ Implementado y probado en navegador (Chromium sin GPU física), sin publicar:
 - Decimocuarta tanda, 15/12 («haz todo lo que has propuesto»; mismo PR, sin publicar). Cada circuito tiene su propio entorno en lugar de cuatro gradas iguales: grúas, contenedores y ferry en EL MUELLE; truss, altavoces y pantalla LED en BACKSTAGE; gradas, torre de control y torres de luz en SPEEDWAY; altavoces gigantes y portadas de discos en VINILO; rascacielos con ventanas encendidas de noche en LA TERRAZA; fábricas con chimeneas en EL OCHO; colinas y pinos en LA CUESTA. Queda una sola grada con público junto a la recta. Fuera los reflejos rectos del agua. LA TERRAZA pasa a baldosa con una piscina grande en el interior. LA CUESTA tiene taludes más oscuros y flechas amarillas en cada rampa. Nueva cámara PERSECUCIÓN (perspectiva detrás del kart, gira con él, joystick a izquierda o derecha; sin retardo ni zoom con movimiento reducido; en 2D cae a pista completa). Tutorial de cuatro frases en la primera carrera del dispositivo. El gas automático viene activado para jugadores nuevos en pantallas táctiles. Pruebas: `npm test` 404/404, build, Playwright 45/45 y capturas. Sin teléfono físico ni medición de FPS.
 - Propuestas pendientes: ninguna nueva.
 
-## DANZPORTER — ronda 16, 20/12 (PR nueva, sin mergear)
+## DANZPORTER v13 — revisión de 12 expertos, 28/12 (PR nueva, sin mergear)
+
+Bloques A–E aplicados (controles, sensación, dificultad y progreso, circuitos, accesibilidad). Detalle y pendientes en `docs/REVISION_Y_PENDIENTES_DANZ_2026-11-15.md`, sección «DANZPORTER v13». Falta la prueba del propietario en el móvil.
+
+## DANZPORTER — ronda 16, 20/12 (fusionada el 20/12, PR 168)
 
 PR 152 publicado en `main` el 20/12 con las migraciones de claxon y fantasmas aplicadas. Petición: «continúa mejorando todo lo que veas posible… sin mergear nada». Implementado y probado en navegador (Chromium sin GPU física):
 
@@ -417,12 +421,16 @@ Nació como página suelta y el propietario pidió llevarlo a la app con torneo 
 - **Pedido del propietario:** las pegatinas no le sirven, se ven igual por los dos lados. Quiere caras hechas de verdad, distintas entre sí y nada cutres.
 - **Hecho:** los 12 pilotos tienen cabeza propia modelada en 3D, con frente, perfil y nuca diferentes, y su propio cuerpo y ropa. Los 12 disfraces se han rehecho al mismo nivel. Sustituye a las pegatinas del punto anterior.
 - **Retratos y portada:** `caras/` son ahora retratos sacados de esos modelos y la portada es `portada-v7.webp`. El propietario aprobó las cabezas del juego y rechazó las portadas v4 a v6. Generó él la ilustración militar y pidió a la crew en pequeño, dentro de un emblema: la v7 usa su tanque pintado y once medallas con las caras. Aprobada por el propietario el 27/12; falta la cara de un integrante. Ese día probó el directo con dos móviles reales y le funcionó bien.
-- **Peso:** `cabezas.js` añade unos 1,2 MB comprimidos y `trajes.js` otros 0,8 MB, que se cargan después de abrir el juego.
+- **Peso:** `gente/` (antes `cabezas.js`) añade unos 1,2 MB comprimidos y `gente/` (antes `trajes.js`) otros 0,8 MB, que se cargan después de abrir el juego.
 - **Pruebas:** build, `npm test` (728) y Playwright `merendola` y `arcade-library` en móvil (11). **Falta** verlo en teléfonos reales, sobre todo la fluidez.
 
 ## OPERACIÓN BAFLE — correr y disparar estilo recreativa (OB01), 27/12
 
 Prueba jugable de cuatro misiones (calle, metro, garaje y azotea), en 3D o en píxel, con ocho armas, bate, furgo y un jefe por misión. Código en `src/arcade/bafle/`. Publicado el 27/12 por orden del propietario en la biblioteca y en la recreativa de HOTEL DANZ. Pendiente de probar en móvil real. Ver `docs/OPERACION_BAFLE.md`.
+
+28/12 (OB15): revisión de diez expertos simulados por separado aplicada en rama, sin publicar. 
+
+28/12 (OB16): NOCHE ENTERA, sellos, discos de oro, sucesos de garaje y metro, animaciones CC0 y ajustes (zurdos, con calma, vibración, mando) hechos en la misma rama, sin publicar. Faltan los temas y voces del colectivo.
 
 ## Rey del Caño, 27/12
 
@@ -432,7 +440,7 @@ Fútbol callejero cuatro contra cuatro en 3D: historia con los doce, equipo prop
 
 Prueba jugable aparte del Idle Studio y de EL EDIFICIO: un hotel de 14 salas y un barrio de cinco sitios en directo con chat, nueve juegos de grupo, cine, feria, playa, recreativas, trabajos y habitación propia para decorar. Todas las salas están llenas de objetos y todos hacen algo al tocarlos (HD05 y HD06). Código en `src/arcade/hotel/`. Pendiente de probar entre dos móviles y de aprobación. Ver `docs/HOTEL_DANZ.md`.
 
-HD07 (27/12): directo solo con cuenta, moderación y partida en la cuenta. Migración aplicada. HD08 (27/12): publicación pedida por el propietario, con entrada en la biblioteca y portada provisional; **directo entre móviles reales pendiente de probar**. Detalle en `docs/HOTEL_DANZ.md`.
+HD07 (27/12): directo solo con cuenta, moderación y partida en la cuenta. Migración aplicada. HD08 (27/12): publicación pedida por el propietario, con entrada en la biblioteca y portada provisional; **directo entre móviles reales pendiente de probar**. HD10 (28/12): revisión con once especialistas simulados; fallos claros arreglados en rama. Detalle en `docs/HOTEL_DANZ.md`. HD10 y HD11 (28/12): revisión con especialistas simulados y sus mejoras (jugar juntos, chat, noche, economía, primera visita), en rama y sin publicar; migración `20261228210000_danz_hotel_safe.sql` sin aplicar.
 
 ## Letra pequeña (LP01) — tiendas, trolas y trampas en 3D, 27/12
 

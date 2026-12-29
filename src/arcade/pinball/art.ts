@@ -1,12 +1,15 @@
 import Phaser from 'phaser'
 import { LED, ledBolt } from './paint'
-import { dropSpots, inFront, rampsOf, sideLanes, type TableDef } from './tables'
+import type { ShotLights } from './scoring'
+import { SHOT_COLORS, dropSpots, inFront, rampsOf, shotSpots, type TableDef } from './tables'
 
 /**
  * Painted playfields, drawn with vector graphics so they stay sharp on phones and weigh nothing to download.
  * Static art is drawn once; `drawLights` runs every frame on an additive layer (lasers, beat, waterfall, eyes).
  */
-export type TableView = { letters: boolean[]; drops: boolean[]; mode: boolean; superLit: boolean; miniLit: boolean; multiplier: number; extraBalls: number; level: number; topLanes?: boolean[]; boss?: number; bossMax?: number }
+export type TableView = { letters: boolean[]; drops: boolean[]; mode: boolean; superLit: boolean; miniLit: boolean; multiplier: number; extraBalls: number; level: number; topLanes?: boolean[]; boss?: number; bossMax?: number; shots?: ShotLights }
+/** Lit shots blink twice a second: enough to see them, and below the three flashes a second that can harm. */
+export const shotOn = (now: number) => Math.floor(now / 250) % 2 === 0
 
 type G = Phaser.GameObjects.Graphics
 const TAU = Math.PI * 2
@@ -30,9 +33,10 @@ export function drawPop(g: G, def: TableDef, x: number, y: number, r: number, li
   }
 }
 
-export function drawLights(g: G, def: TableDef, now: number, view: TableView, reduced: boolean) {
-  const p = def.palette, bpm = def.bpm
-  const phase = (now / 60000 * bpm) % 1, beat = Math.pow(1 - phase, 3)
+/** `beats` is the place in the music, so the room moves with what is heard. */
+export function drawLights(g: G, def: TableDef, now: number, view: TableView, reduced: boolean, beats: number) {
+  const p = def.palette
+  const phase = beats % 1, beat = Math.pow(1 - phase, 3)
   g.clear()
   const E = def.layout.extra ?? 0
   if (def.id === 'antro') {
@@ -47,7 +51,7 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
       for (let i = 0; i < 6; i++) { const t = now / 400 + i * 1.7, x = 164 + Math.cos(t) * 10, y = 198 + Math.sin(t * 1.3) * 10; g.fillStyle(0xffffff, 0.5 + 0.5 * Math.sin(t * 3)).fillCircle(x, y, 1.6) }
     }
     // Dance floor follows the beat.
-    const step = Math.floor(now / 60000 * bpm)
+    const step = Math.floor(beats)
     for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
       // Every tile glows a little (so it reads as a lit dance floor); a wave of brighter tiles runs on the beat.
       const on = ((r * 7 + c * 3 + step) % 5) === 0 || (view.mode && (r + c + step) % 2 === 0)
@@ -57,7 +61,7 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
   } else if (def.id === 'shango') {
     // LED blinders pop on the beat; moving heads sweep orange beams; the deck screens flicker teal.
     for (const [x, y] of [[40, 54 - E], [298, 54 - E]] as const) {
-      const on = beat > 0.7 || (view.mode && Math.floor(now / 90) % 2 === 0)
+      const on = beat > 0.7 || (view.mode && Math.floor(now / 170) % 2 === 0)
       g.fillStyle(0xffd9a0, on ? 0.55 : 0.08).fillRect(x, y, 22, 22)
     }
     if (!reduced) {
@@ -71,7 +75,7 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
     // LED wall: the bolt pumps on the beat and a scan of brighter rows runs down it; the whole wall fires in the mode.
     const row = Math.floor(now / 70) % (LED.rows + 6)
     for (let r = 0; r < LED.rows; r++) for (let k = 0; k < LED.cols; k++) {
-      const bolt = ledBolt(k, r), a = bolt ? 0.2 + beat * 0.35 + (Math.abs(r - row) < 2 ? 0.35 : 0) : view.mode ? ((k + r + Math.floor(now / 90)) % 3 ? 0.1 : 0.55) : 0
+      const bolt = ledBolt(k, r), a = bolt ? 0.2 + beat * 0.35 + (Math.abs(r - row) < 2 ? 0.35 : 0) : view.mode ? ((k + r + Math.floor(now / 340)) % 3 ? 0.1 : 0.55) : 0
       if (a) g.fillStyle(bolt ? 0xffe6a8 : p.accent, a).fillRect(LED.x + k * LED.step, LED.y + r * LED.step, 6, 6)
     }
     // RAYO chaser at the ramp mouth.
@@ -85,7 +89,6 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
         g.fillStyle(colors[(i + Math.floor(now / 4000)) % 4], view.mode ? 0.16 : 0.08)
         g.fillTriangle(x, 56 - E, x + Math.cos(a - 0.08) * 380, 56 - E + Math.sin(a - 0.08) * 380, x + Math.cos(a + 0.08) * 380, 56 - E + Math.sin(a + 0.08) * 380)
       })
-      for (const [x, y] of [[92, 330], [238, 300]] as const) for (let i = 0; i < 3; i++) { const t = now / 380 + i * 2 + x; g.fillStyle(0xffffff, 0.4 + 0.5 * Math.sin(t * 3)).fillCircle(x + Math.cos(t) * 5, y + Math.sin(t * 1.3) * 5, 1.3) }
     }
     // LED screen pulses on the beat.
     g.fillStyle(p.accent, 0.15 + beat * 0.25).fillRect(123, 63 - E, 82, 28)
@@ -98,10 +101,12 @@ export function drawLights(g: G, def: TableDef, now: number, view: TableView, re
   def.layout.letters.at.forEach((t, i) => { const q = inFront(t, 18); g.fillStyle(view.letters[i] ? p.accent3 : p.rail, view.letters[i] ? 0.55 + beat * 0.3 : 0.3).fillCircle(q.x, q.y, 4) })
   const spots = dropSpots(def.layout)
   view.drops.forEach((down, i) => { if (down) { const q = inFront(spots[i], 14); g.fillStyle(p.accent3, 0.45).fillCircle(q.x, q.y, 3) } })
-  // Mini jackpot arrow at the ramp (the right lane, or the raised ramp's mouth); Super at the loop.
-  const SL = sideLanes(def.layout), mini = SL.right ? { x: SL.right.cx, y: SL.right.top + 82 } : def.layout.ramp ? { x: def.layout.ramp.path[0][0], y: def.layout.ramp.path[0][1] + 22 } : null
-  if (mini) g.fillStyle(view.miniLit ? p.accent : p.rail, view.miniLit ? 0.5 + beat * 0.5 : 0.25).fillTriangle(mini.x, mini.y, mini.x - 8, mini.y + 14, mini.x + 8, mini.y + 14)
-  if (SL.left) { const x = SL.left.cx, y = SL.left.top + 82; g.fillStyle(view.superLit ? p.accent2 : p.rail, view.superLit ? 0.5 + beat * 0.5 : 0.25).fillTriangle(x, y, x - 8, y + 14, x + 8, y + 14) }
+  // One arrow per aimed shot: white pays a jackpot, amber counts for the mode, blue locks the ball.
+  for (const q of shotSpots(def.layout)) {
+    const kind = view.shots?.[q.shot] ?? null, on = kind && (reduced || shotOn(now)), r = q.a * Math.PI / 180, c = Math.cos(r), n = Math.sin(r), at = (x: number, y: number): [number, number] => [q.x + x * c - y * n, q.y + x * n + y * c]
+    const [a, b, d] = [at(0, -9), at(-8, 6), at(8, 6)]
+    g.fillStyle(kind ? SHOT_COLORS[kind] : p.rail, on ? 0.95 : 0.22).fillTriangle(a[0], a[1], b[0], b[1], d[0], d[1])
+  }
   for (let i = 0; i < 4; i++) g.fillStyle(view.multiplier >= i + 2 ? p.accent3 : p.rail, view.multiplier >= i + 2 ? 0.8 : 0.3).fillCircle(146 + i * 12, 536, 3.2)
   return beat
 }

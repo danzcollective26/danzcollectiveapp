@@ -50,7 +50,7 @@
 .hd-banner.is-stop{background:#ff5470;color:#1a0710}
 .hd-banner.is-stop strong{font-size:29px}
 .hd-banner.is-win{background:var(--lime)}
-.hd-note{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 138px);transform:translateX(-50%);margin:0;padding:8px 14px;border-radius:10px;background:var(--ink);font-size:14px;font-weight:700;white-space:nowrap;pointer-events:none}
+.hd-note{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 138px);transform:translateX(-50%);margin:0;padding:8px 14px;border-radius:10px;background:var(--ink);font-size:14px;font-weight:700;width:max-content;max-width:min(92vw,480px);text-align:center;line-height:1.35;pointer-events:none}
 .hd-bottom{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(100%,540px);display:grid;gap:8px;padding:0 max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));pointer-events:none}
 .hd-bottom>*{pointer-events:auto}
 .hd-bar{display:flex;gap:6px}
@@ -109,6 +109,15 @@
 .hd-shift .hd-chip{color:#fff}
 .hd-banner em{font-style:normal;font-size:12px;font-weight:800;padding:1px 8px;border-radius:6px;background:var(--ink);color:#6ad7ff}
 
+/* jugar juntos */
+.hd-hora{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;border:2px solid #ffd23f;background:#1f1436}
+.hd-hora div{flex:1;min-width:0;display:grid;gap:2px}
+.hd-hora b{font-size:15px;color:#ffd23f}
+.hd-hora small{font-size:13px;line-height:1.35}
+.hd-hora small::first-letter{text-transform:uppercase}
+.hd-ahora button{border-color:var(--lime)}
+.hd-otra .hd-main{min-width:96px;min-height:56px;font-size:19px!important}
+
 /* paneles */
 .hd-sheet h3{margin:0;font-size:14px;color:var(--lime)}
 .hd-sheet header{display:flex;align-items:center;gap:10px}
@@ -135,6 +144,8 @@
 .hd-shop canvas,.hd-strip canvas{width:64px;height:52px}
 .hd-buy{min-height:44px;min-width:84px;padding:0 10px;border:0;border-radius:8px;background:var(--lime);color:var(--ink)!important}
 .hd-buy:disabled{background:#4a3a6b;color:#cbbfe0!important}
+.hd-buy.is-lejos{background:#4a3a6b;color:#efe7ff!important;display:grid;justify-items:center;align-content:center;gap:1px;font-size:12px}
+.hd-buy.is-lejos[aria-pressed=true]{outline:2px solid var(--lime)}
 .hd-buy s{margin-left:6px;font-size:12px}
 .hd-deal{display:grid;gap:7px;padding:10px;border-radius:12px;border:2px dashed #ffb35c}
 .hd-deal h3{color:#ffb35c}
@@ -149,6 +160,10 @@
 .hd-game>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hd-job{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:#1f1436}
 .hd-job div{flex:1;display:grid;gap:2px}
+.hd-job em{font-style:normal;font-size:13px;color:var(--lime)}
+.hd-meta{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:10px;background:#1f1436}
+.hd-meta span{flex:1;display:grid;gap:4px}
+.hd-meta progress{width:100%}
 .hd-job small{font-size:13px;line-height:1.35;color:#cbbfe0}
 .hd-goal div{flex:1;min-width:0;display:grid;gap:4px}
 .hd-goal b{font-size:14px;line-height:1.25}
@@ -209,9 +224,24 @@
 .hd-ask{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:rgb(15 10 28/.78)}
 .hd-ask section{display:grid;gap:12px;width:min(100%,400px);padding:20px;border-radius:16px;background:#241a3b;color:#fff}
 .hd-ask h2,.hd-ask p{margin:0}
+.hd-normas{margin:0;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.35}
+.hd-normas+.hd-main{justify-items:center}
 .hd-ask .hd-main{display:grid;gap:2px;text-align:left;height:auto;padding:12px 16px}
 .hd-ask .hd-main small{font-weight:600;opacity:.8}
 
-/* Invitar a alguien a la sala en la que estás, debajo de «Mi cuarto». */
+/* Invitar a alguien a la sala en la que estás, debajo de «Mi habitación». */
 .hd-invite{top:calc(max(8px,env(safe-area-inset-top)) + 104px);padding:0 13px;background:#fff}
 @media (max-height:460px){.hd-invite{top:calc(max(8px,env(safe-area-inset-top)) + 52px);right:calc(max(10px,env(safe-area-inset-right)) + 126px)}}
+
+/* Primera visita, cerrar paneles, lo ganado y lo que oye un lector de pantalla. */
+.hd-guia{justify-self:center;margin:0;padding:10px 16px;border-radius:10px;background:#fffdf5;color:var(--ink);font-size:15px;font-weight:700;text-align:center}
+.hd-cerrar{justify-self:end;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:var(--panel);color:#fffdf5;font:700 14px/1 inherit}
+.hd-purse{position:relative}
+.hd-sube{position:absolute;right:10px;top:100%;font-style:normal;font-weight:800;font-size:16px;color:var(--lime);text-shadow:0 2px 0 var(--ink);pointer-events:none;animation:hd-sube 1.4s ease-out forwards}
+@keyframes hd-sube{0%{transform:translateY(16px);opacity:0}20%{opacity:1}100%{transform:translateY(-22px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.hd-sube{animation:none;opacity:0}}
+.hd-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hd-buy.is-lejos span{white-space:nowrap}
+.hd-card.is-corta{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.hd-card.is-corta .hd-doll{width:min(56%,210px);flex:none}
+.hd-card.is-corta .hd-name{width:100%;max-width:340px}

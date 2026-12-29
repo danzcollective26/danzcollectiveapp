@@ -4,6 +4,8 @@
 const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return solid(b.geo()); };
 {
   const H = Math.hypot, C = T3.MathUtils.clamp, cuenta = k => g => g.cnt[k] || 0;
+  // Lo que suma el equipo vale, pero una parte tiene que ser tuya: el marcador se queda a las puertas hasta que la pones
+  const minimo = q => Math.ceil(q / 4), tuyo = (k, mio) => g => Math.min(g.cnt[k] || 0, g.mis.q - Math.max(0, minimo(g.mis.q) - mio(g))), avisa = (mio, que) => g => { const f = minimo(g.mis.q) - mio(g); if (f > 0 && !g.me.dead && (g.cnt[que] || 0) >= g.mis.q - f && (g.ay || 0) < g.t) { g.ay = g.t + 7; g.say(que === 'bailes' ? '¡Te toca! Baila tú en un plato' : '¡Te toca! Derriba tú a uno', 2.4); } }, misDerribos = g => g.me.kills, misBailes = g => { if (Math.abs(g.me.v) > 2) g.anduvo = 1; return g.anduvo ? g.me.danced : 0; };   // sin moverse del sitio, un baile de rebote no cuenta
   const disco = (r, c, o = .5) => { const m = new T3.Mesh(new T3.CircleGeometry(r, 36), new T3.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); m.rotation.x = -PI / 2; return m; };
   const aro = (R, c) => new T3.Mesh(new T3.TorusGeometry(R, .32, 8, 30), new T3.MeshBasicMaterial({ color: c, transparent: true, opacity: .95 }));
   const cerca = (g, t, l) => l.reduce((a, o) => { const d = H(o.x - t.x, o.z - t.z); return d < a[0] ? [d, o] : a; }, [1e9, null]);
@@ -20,18 +22,20 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
   const est = o => ({ hp: 40, speed: 0, turn: 0, reload: .42, dmg: 16, shell: 28, rng: 30, tt: 3.2, ab: '', cd: 99, use: '', ...o });
 
   // ---------- Los de siempre ----------
-  RETOS.derribos = { n: 'Derribos del equipo', meta: q => `Derribad ${q} tanques entre todos`, grito: '¡A por ellos!', val: cuenta('derribos') };
-  RETOS.bailes = { n: 'Bailes en platos rivales', meta: q => `Sumad ${q} bailes en platos rivales`, grito: '¡A bailar!', val: cuenta('bailes') };
+  RETOS.derribos = { n: 'Derribos del equipo', meta: q => `Derribad ${q} tanques entre todos`, grito: '¡A por ellos!', val: tuyo('derribos', misDerribos), paso: avisa(misDerribos, 'derribos') };
+  RETOS.bailes = { n: 'Bailes en platos rivales', meta: q => `Sumad ${q} bailes en platos rivales`, grito: '¡A bailar!', val: tuyo('bailes', misBailes), paso: avisa(misBailes, 'bailes') };
   RETOS.magdalenas = { n: 'Magdalenas aplastadas', meta: q => `Aplastad ${q} magdalenas`, grito: '¡Aplasta!', val: cuenta('magdalenas') };
   RETOS.compas = { n: 'Disparos a compás', meta: q => `Acierta ${q} disparos a compás`, grito: '¡Sigue el aro!', val: cuenta('compas') };
   RETOS.jefe = { n: 'Jefe', meta: () => 'Vence al jefe', grito: '¡Dale por detrás!', val: cuenta('jefe'), hud: g => { const b = g.tanks.find(t => t.boss); return [Math.ceil(b.hp / b.d.hp * 100), 100, Math.ceil(b.hp / b.d.hp * 100) + ' %']; } };
   RETOS.puntos = { n: '', meta: q => `Llegad a ${q} puntos antes que ellos`, grito: '¡Al plato!', val: g => g.score[0], contra: g => g.score[1], pierde: 'Se han comido los puntos antes que vosotros.' };
-  RETOS.aguanta = { n: 'Segundos en pie', meta: q => `Aguanta ${q} segundos`, grito: '¡Aguanta!', val: g => g.t };
+  RETOS.aguanta = { n: 'Segundos en pie', meta: q => `Aguanta ${q} segundos dando guerra`, grito: '¡Aguanta!', ini(g) { g.S = 0; },
+    // El reloj de aguantar solo corre si disparas: escondido y quieto no cuenta
+    paso(g, dt) { if (g.t < 6 || g.me.dead || g.now - g.me.shotT < 6) g.S += dt; else if ((g.ay || 0) < g.t) { g.ay = g.t + 5; g.say('¡Dispara, que si no no cuenta!', 2); } }, val: g => g.S };
 
   // ---------- Avanzar a cubierto ----------
   const tramo = g => { g.S = avance(g.me.x, g.me.z, g.S); for (const c of [TRAMO[0] + 15, TRAMO[0] + TRAMO[1] + TRAMO[2] + 15]) if (g.S > c && g.CP < c) { g.CP = c; g.say('¡Punto de control!', 1.2); g.snd.heal(); g.me.hp = Math.min(g.me.d.hp, g.me.hp + 50); } g.guia = g.S > LARGO - 24 ? { ...enRuta(LARGO), n: 'Meta' } : enRuta(g.S + 16); };
   const enCarril = (g, s, u = 0) => { const p = enRuta(s); return { x: p.x + Math.cos(p.a) * -u, z: p.z + Math.sin(p.a) * u, yaw: p.a }; };
-  const meta = g => { const m = bolsa(b => { for (const s of [-1, 1]) b.add(cyl(.4, 8), '#fff', s * 7, 4, 0); for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) b.add(rbox(1.2, 1, .4, .08), (i + j) % 2 ? INK : '#fff', i * 1.2 - 6.6, 6.6 + j, 0); }); m.position.set(30, 0, 38); g.pon(m); };
+  const meta = g => { const m = bolsa(b => { for (const s of [-1, 1]) b.add(cyl(.4, 8), '#fff', s * 7, 4, 0); for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) b.add(rbox(1.2, 1, .4, .08), (i + j) % 2 ? INK : '#fff', i * 1.2 - 6.6, 6.6 + j, 0); }); m.position.set(RUTA[5][0], 0, 38); g.pon(m); };
   RETOS.avanza = {
     n: 'Camino recorrido', plan: 'trinchera', meta: () => 'Llega a la meta cubriéndote de los cañones', grito: '¡De escondite en escondite!', q: 100, pals: 0, vidas: 4, tres: 'vidas',
     ini(g) { g.S = 0; g.CP = 0; meta(g); const n = { facil: 8, normal: 10, dificil: 12 }[g.mis.lv]; TORRES.filter((t, i) => n === 12 || i % 6 < (n === 10 ? 5 : 4)).forEach(([x, z]) => g.crea(FIJA, null, 1, { x, z, fijo: true, unico: true, mudo: true, modelo: MOD.torre(), d: est(), cerebro: 'torre' })); },
@@ -43,8 +47,8 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
     ini(g) { g.S = 0; g.CP = 0; g.R = -28; meta(g); g.rod = new T3.Group(); g.rod2 = bolsa(b => { b.add(cyl(4.6, 21, 4.6, 26), '#d9a566', 0, 0, 0, 0, 0, PI / 2).add(cyl(1.2, 27), '#a5652c', 0, 0, 0, 0, 0, PI / 2); for (let i = 0; i < 6; i++) b.add(rbox(21, .3, 1.1, .1), '#c08a4a', 0, Math.cos(i * 1.047) * 4.55, Math.sin(i * 1.047) * 4.55, i * 1.047, 0, 0); }); g.rod.add(g.rod2); g.pon(g.rod); },
     salida: (g, t) => { g.R = Math.min(g.R, (g.CP || 0) - 24); return enCarril(g, g.CP || 0); },
     paso(g, dt) {
-      if (!g.me.dead) { tramo(g); const k = { facil: .62, normal: .72, dificil: .8 }[g.mis.lv], lejos = g.S - g.R; g.R += g.me.d.speed * (k + (lejos > 42 ? .35 : 0)) * (g.t < 3 ? 0 : 1) * dt; if (lejos < 6) { g.me.inv = g.me.sh = 0; g.me.boom(null); g.say('¡Aplastado!', 1.4); } if (lejos < 26) g.shake(.12 + (26 - lejos) * .012); }
-      const p = g.R < 0 ? { x: -30, z: -40 + g.R, a: 0 } : enRuta(g.R); g.rod.position.set(p.x, 4.6, p.z); g.rod.rotation.y += Math.atan2(Math.sin(p.a - g.rod.rotation.y), Math.cos(p.a - g.rod.rotation.y)) * Math.min(1, dt * 5); g.rod2.rotation.x = g.now * 2.4; if (Math.random() < .5) g.bit(p.x + g.rnd(9, -9), .5, p.z, 0, 3, 0, .7, .5, '#fff3d2', -1);
+      if (!g.me.dead) { tramo(g); const k = { facil: .68, normal: .78, dificil: .82 }[g.mis.lv], lejos = g.S - g.R; g.R += g.me.d.speed * (k + (lejos > 42 ? .35 : 0)) * (g.t < 3 ? 0 : 1) * dt; if (lejos < 6) { g.me.inv = g.me.sh = 0; g.me.boom(null); g.say('¡Aplastado!', 1.4); } if (lejos < 26) g.shake(.12 + (26 - lejos) * .012); }
+      const p = g.R < 0 ? { x: RUTA[0][0], z: -40 + g.R, a: 0 } : enRuta(g.R); g.rod.position.set(p.x, 4.6, p.z); g.rod.rotation.y += Math.atan2(Math.sin(p.a - g.rod.rotation.y), Math.cos(p.a - g.rod.rotation.y)) * Math.min(1, dt * 5); g.rod2.rotation.x = g.now * 2.4; if (Math.random() < .5) g.bit(p.x + g.rnd(9, -9), .5, p.z, 0, 3, 0, .7, .5, '#fff3d2', -1);
     }, val: g => g.S / (LARGO - 5) * 100, hud: g => [g.S, LARGO, Math.min(99, Math.floor(g.S / LARGO * 100)) + ' %', C(1 - (g.S - g.R - 6) / 40, 0, 1), 1, 'a ' + Math.max(0, Math.round(g.S - g.R - 6)) + ' m']
   };
   // ---------- Escoltar el carro ----------
@@ -105,9 +109,9 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
     ini(g) { g.mis.q = g.tanks.filter(t => t.team).length; g.pt = bolsa(b => { b.add(sph(1.1), '#c98f55', 0, 0, 0, 0, 0, .4, 1.25, .9, .95).add(cyl(.09, .7, .09, 6), '#3b3644', 0, 1.1, 0).add(sph(.28, 8, 6), '#ff7a1f', 0, 1.5, 0); for (let i = 0; i < 6; i++) b.add(sph(.12, 6, 5), '#8a5a32', Math.sin(i * 2.4) * 1.05, (i % 3 - 1) * .5, Math.cos(i * 2.4) * .85); }); g.pon(g.pt); for (const t of g.tanks) if (t.team) { t.paz = true; t.d.speed = g.me.d.speed * { facil: .84, normal: .94, dificil: 1.02 }[g.mis.lv]; } g.da = (t, s) => { g.tiene = t; if (s) g.mecha = s; g.pasa = .9; if (t.human) g.say('¡La tienes tú!', 1); g.tone(500, 900, .12, .2); }; g.da(g.pick(g.tanks.filter(t => t.team)), 14); },
     salida: (g, t) => { const a = (t.human ? 0 : 1 + t.slot) * 1.2566 + PI; return { x: Math.sin(a) * 25, z: Math.cos(a) * 25, yaw: a + PI }; },
     paso(g, dt) {
-      const vivos = g.tanks.filter(t => !t.dead); let h = g.tiene; if (h.dead && vivos.length) { g.da(g.pick(vivos), g.mecha > 5 ? 0 : 12); h = g.tiene; } g.mecha -= dt; g.pasa -= dt; if (g.pasa <= 0) for (const o of vivos) if (o !== h && !o.inv && H(o.x - h.x, o.z - h.z) < 4.4) { g.da(o); g.snd.pop(1); break; }
+      const vivos = g.tanks.filter(t => !t.dead); let h = g.tiene; if (h.dead && vivos.length) { g.da(g.pick(vivos), g.mecha > 5 ? 0 : 12); h = g.tiene; } g.mecha -= dt; g.pasa -= dt; if (g.pasa <= 0) for (const o of vivos) if (o !== h && !o.inv && H(o.x - h.x, o.z - h.z) < 4.4) { if (h.human) g.pasadas = 1; g.da(o); g.snd.pop(1); break; }
       h = g.tiene; g.pt.position.set(h.x, h.y + 6 + Math.sin(g.now * 9) * .25, h.z); g.pt.rotation.y = g.now * 3; g.pt.scale.setScalar(1 + (g.mecha < 4 ? .25 * Math.abs(Math.sin(g.now * 12)) : 0)); if (Math.random() < .4) g.bit(h.x, h.y + 8, h.z, g.rnd(2, -2), 3, g.rnd(2, -2), .3, .4, g.pick(['#ff7a1f', '#ffd23f']), 3);
-      if (g.mecha < 5 && (g.mecha + dt) % .5 < g.mecha % .5) g.tone(1000, 1000, .05, .14, 'square'); if (g.mecha <= 0) { h.inv = h.sh = 0; h.boom(null); if (h.team) { h.dead = 1e9; g.cnt.patata = (g.cnt.patata || 0) + 1; g.feed(h.p.n + ' se quema'); } const v = g.tanks.filter(t => !t.dead); g.mecha = 12; if (v.length) g.da(g.pick(v), 12); } g.guia = h.human ? null : { x: h.x, z: h.z, n: 'Patata' };
+      if (g.mecha < 5 && (g.mecha + dt) % .5 < g.mecha % .5) g.tone(1000, 1000, .05, .14, 'square'); if (g.mecha <= 0) { h.inv = h.sh = 0; h.boom(null); if (h.team) { h.dead = 1e9; g.cnt.patata = (g.cnt.patata || 0) + 1; g.feed(h.p.n + ' se quema'); } const v = g.tanks.filter(t => !t.dead); g.mecha = 12; if (v.length) g.da(!g.pasadas && !g.me.dead ? g.me : g.pick(v), 12); } g.guia = h.human ? null : { x: h.x, z: h.z, n: 'Patata' };
     },
     ir(g, t) { const h = g.tiene, l = g.tanks.filter(o => o !== t && !o.dead); if (h === t) { const v = cerca(g, t, l)[1]; return v && { x: v.x, z: v.z, t: .5 }; } const a = Math.atan2(t.x - h.x, t.z - h.z) + g.rnd(.9, -.9), d = H(t.x - h.x, t.z - h.z), r = d < 22 ? 16 : 6, p = { x: C(t.x + Math.sin(a) * r, -40, 40), z: C(t.z + Math.cos(a) * r, -40, 40) }; if (Math.abs(p.x) > 38 && Math.abs(p.z) > 38) { p.x *= .2; } return { ...p, t: d < 22 ? 1 : 2.5 }; },
     val: cuenta('patata'), hud: g => [g.cnt.patata || 0, g.mis.q, (g.cnt.patata || 0) + ' / ' + g.mis.q, Math.max(0, g.mecha), 14, 'Mecha ' + Math.max(0, Math.ceil(g.mecha))]
@@ -146,7 +150,7 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
     n: 'Que no quede ni uno', meta: q => q > 99 ? 'Aguanta todas las oleadas que puedas' : `Supera ${q} oleadas`, grito: '¡Que vienen!', foes: 0, pals: 1, vidas: 4,
     ini(g) { g.ola = 0; g.sig = 1.5; g.mejoras = []; },
     lanza(g) {
-      g.ola++; const n = g.ola, jefe = n % 5 === 0, k = jefe ? 0 : n < 2 ? 0 : g.rnd(LOCURA.length) | 0, l = g.mix([...TODOS, ...NUEVOS, ...CASA]).filter(p => p.id !== g.me.p.id), f = 1 + n * .05; g.say(jefe ? '¡Oleada ' + n + ': jefazo!' : 'Oleada ' + n + (k ? '. ' + LOCURA[k][0] : ''), 2.2);
+      g.ola++; const n = g.ola, jefe = n % 5 === 0, k = jefe ? 0 : n < 2 ? 0 : g.rnd(LOCURA.length) | 0, l = g.mix([...FAMOSOS]).filter(p => p.id !== g.me.p.id), f = 1 + n * .05; g.say(jefe ? '¡Oleada ' + n + ': jefazo!' : 'Oleada ' + n + (k ? '. ' + LOCURA[k][0] : ''), 2.2);
       const N = jefe ? 2 : Math.min(7, 2 + Math.floor(n * .5) + (k === 1 || k === 4 ? 1 : 0)); for (let i = 0; i < N; i++) { const a = g.rnd(2.2, -2.2), p = { x: Math.sin(a) * 38, z: Math.cos(a) * 38 }; g.pushOut(p, 3); const t = g.crea(l[i], null, 1, { ...p, unico: true, slot: i, jefe: jefe && !i ? [l[i].id, 380 + n * 45, 1.5] : 0 }); if (!t.boss) { t.d.hp *= f * .7; LOCURA[k][1](t); t.hp = t.d.hp; t.m.g.scale.setScalar(t.size); } t.d.dmg *= f * .72; }
     },
     paso(g, dt) { if (g.sig > 0) { g.sig -= dt; if (g.sig <= 0) RETOS.oleadas.lanza(g); return; } for (const t of g.tanks) if (t.kami && !t.dead) { const o = cerca(g, t, g.tanks.filter(o => !o.team && !o.dead))[1]; if (o && H(o.x - t.x, o.z - t.z) < 4.6) { o.damage(24, t, 0, ''); t.boom(null); } } if (g.tanks.every(t => !t.team || t.dead)) { g.cnt.oleadas = g.ola; g.barre(); if (g.ola < g.mis.q) { g.sig = 2; g.me.hp = Math.min(g.me.d.hp, g.me.hp + 35); if (g.mis.tipo === 'libre') g.elige(); else g.say('¡Oleada superada!', 1.4); } } },

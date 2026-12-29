@@ -8,7 +8,7 @@ export type TableId = 'antro' | 'amazonia' | 'shango' | 'jokano'
 export type TableText = {
   /** Three stand-up targets at the top; completing them lights the Super Jackpot. */
   letters: [string, string, string]
-  /** Timed mode started by two drop banks or a ramp right after a loop. */
+  /** Timed mode started by a full drop bank or a ramp right after a loop. */
   mode: string
   /** First ball message. */
   first: string
@@ -30,6 +30,10 @@ export type TableText = {
   ramps?: string[]
   /** Names printed on the side lanes (left, right). */
   sideNames?: [string, string]
+  /** Name of a single raised ramp. */
+  ramp?: string
+  /** Short names for the 128-dot display: mode (10 characters), saucer (11) and the lines for the last ball and the tilt (21). */
+  short: { mode: string; saucer: string; last: string; tilt: string }
 }
 
 /** A side lane: the guide rail at x from top to bottom; the lane runs between the rail and the outer wall. */
@@ -83,6 +87,8 @@ export type TableLayout = {
   boss?: { x: number; y: number; r: number; amp: number; slope: number; bob: number; speed: number; hits: number }
   /** Length of the two main flippers: shorter leaves a wider gap to the drain. */
   flipperLen?: number
+  /** Plunger: launch speed with no charge, and what a full charge adds. */
+  plunger?: [number, number]
   /** Gravity: steeper tables play faster. */
   gravity: number
 }
@@ -96,6 +102,17 @@ export function dropSpots(L: TableLayout): Spot[] {
 }
 export const rampsOf = (L: TableLayout): Ramp[] => [L.ramp, L.ramp2].filter((r): r is Ramp => Boolean(r))
 
+/** Arrows printed in front of each aimed shot. They light with what the shot is worth (see shotLights in scoring.ts). */
+export type ShotSpot = { shot: 'loop' | 'ramp' | 'saucer'; x: number; y: number; a: number }
+export function shotSpots(L: TableLayout): ShotSpot[] {
+  const { left, right } = sideLanes(L), out: ShotSpot[] = []
+  if (left) out.push({ shot: 'loop', x: left.cx, y: left.bottom + 16, a: 0 })
+  if (right) out.push({ shot: 'ramp', x: right.cx - 2, y: right.bottom + 20, a: 0 })
+  for (const r of rampsOf(L)) out.push({ shot: 'ramp', x: r.path[0][0], y: r.path[0][1] + 24, a: 0 })
+  if (L.saucer) { const s = L.saucer, side = s.x < 100 ? 1 : s.x > 200 ? -1 : 0; out.push({ shot: 'saucer', x: s.x + side * 13, y: s.y + 27, a: -side * 26 }) }
+  return out
+}
+export const SHOT_COLORS = { jackpot: 0xffffff, mode: 0xff9a1f, lock: 0x3d8bff } as const
 const CLASSIC_LANES = { left: { x: 62, top: 170, bottom: 300 }, right: { x: 262, top: 170, bottom: 300 } }
 /** The side lanes of a layout, with the sensor centre of each (between the rail and the outer wall). */
 export function sideLanes(L: TableLayout) {
@@ -118,6 +135,8 @@ export type TableDef = {
   name: string
   venue: string
   city: string
+  /** How the agenda writes this venue, in lower case and without accents: ties the table to its real nights. */
+  venueKeys?: string[]
   tagline: string
   story: string
   text: TableText
@@ -144,23 +163,24 @@ export const TABLES: TableDef[] = [
   {
     id: 'antro', order: 1, tier: 0, size: '1 planta', name: 'EL ANTRO', venue: 'Un antro de toda la vida', city: 'Cualquier barrio',
     tagline: 'Techo bajo, bola de espejos y el bajo pegando en el pecho.',
-    story: 'La primera sala: barra pegajosa, humo, la cabina al fondo y la pista a reventar. Enciende B-P-M, tumba las dianas de la barra y aguanta la HORA PUNTA.',
-    text: { letters: ['B', 'P', 'M'], mode: 'HORA PUNTA', first: 'BOLA 1 · Abren puertas.', save: 'BALL SAVE. Vuelve a la pista.', idle: 'Tira del lanzador. Suena el primer tema.', saucer: 'CABINA DEL DJ', mover: 'EL PORTERO', wizard: 'AFTER HASTA EL AMANECER', lanes: ['V', 'I', 'P'], sideNames: ['BAÑOS', 'TERRAZA'] },
+    story: 'Barra pegajosa, humo y la cabina al fondo. Tumba las dianas de la barra y empieza la HORA PUNTA. Enciende B-P-M y mete la bola en la cabina: a la segunda, multiball.',
+    text: { letters: ['B', 'P', 'M'], mode: 'HORA PUNTA', first: 'BOLA 1 · Abren puertas.', save: 'Vuelve a la pista.', idle: 'Tira del lanzador. Suena el primer tema.', saucer: 'CABINA DEL DJ', mover: 'EL PORTERO', wizard: 'AFTER HASTA EL AMANECER', lanes: ['V', 'I', 'P'], sideNames: ['BAÑOS', 'TERRAZA'], short: { mode: 'HORA PUNTA', saucer: 'LA CABINA', last: 'ENCIENDEN LAS LUCES', tilt: 'TE VIO EL PORTERO' } },
     layout: {
       pops: [{ x: 132, y: 250, r: 17 }, { x: 196, y: 250, r: 17 }, { x: 164, y: 300, r: 17 }],
-      drops: { x: 48, y: 320, count: 4, dx: 0, dy: 26 },
+      // The bar stands against the wall, so the orbit behind the rail is wide enough for the ball.
+      drops: { x: 22, y: 332, count: 3, dx: 0, dy: 30 },
       // Speaker stack on the right wall, opposite the bar: B-P-M are side shots from the left flipper.
       letters: { at: [{ x: 304, y: 336, a: 90 }, { x: 304, y: 366, a: 90 }, { x: 304, y: 396, a: 90 }] },
       posts: [{ x: 164, y: 360, r: 5 }],
       guides: [[316, 304, 304, 320]],
       // Both side lanes: the orbit on the left (loop and spinner) and the terrace lane on the right.
-      lanes: { left: { x: 62, top: 160, bottom: 300 }, right: { x: 262, top: 180, bottom: 300 } },
+      lanes: { left: { x: 66, top: 160, bottom: 270 }, right: { x: 262, top: 180, bottom: 300 } },
       // V-I-P rollovers under the DJ booth.
       topLanes: { xs: [118, 164, 210], y: 134 },
       // The DJ booth scoop on the right and a small flipper on the left button under the bar.
       saucer: { x: 226, y: 386, kick: { x: -5, y: -12 } },
-      miniFlipper: { x: 72, y: 426, side: 1, len: 40 },
-      gravity: 1.5,
+      miniFlipper: { x: 46, y: 426, side: 1, len: 34 },
+      gravity: 1.5, plunger: [20.5, 4.5],
     },
     bpm: 126,
     missions: [
@@ -169,15 +189,15 @@ export const TABLES: TableDef[] = [
       { key: 'saucers', target: 2, label: 'Entra 2 veces en la cabina del DJ' },
       { key: 'rages', target: 1, label: 'Llega a la HORA PUNTA' },
     ],
-    ranks: [150_000, 400_000, 1_000_000],
+    ranks: [150_000, 400_000, 2_500_000],
     unlock: null,
     palette: { base: 0x0e0a14, floor: 0x1a1022, accent: 0xff3d8b, accent2: 0x9b5cff, accent3: 0xffc94a, rail: 0x3b2f48, css: '#ff3d8b' },
   },
   {
-    id: 'amazonia', order: 2, tier: 1, size: 'Planta y media', name: 'AMAZONIA', venue: 'Amazonia Club', city: 'Alcalá de Henares',
+    id: 'amazonia', order: 2, tier: 1, size: 'Planta y media', name: 'AMAZONIA', venue: 'Amazonia Club', city: 'Alcalá de Henares', venueKeys: ['amazonia'],
     tagline: 'Columnas pintadas de neón, bolas de pinchos naranjas y murales de hojas.',
-    story: 'Segunda sala, más alta y más rápida, como la de Alcalá: la cámara sube con la bola hasta la copa de los árboles, y a media altura hay otra pala para volver arriba.  las bolas de pinchos naranjas hacen de bumpers, las columnas pintadas de neón rebotan, la cabina con su pantalla al fondo y el relieve verde en los carriles. El jaguar del relieve guarda la bola y enciende una letra. Enciende A-M-Z y desata la FIEBRE DE LA SELVA.',
-    text: { letters: ['A', 'M', 'Z'], mode: 'FIEBRE DE LA SELVA', first: 'BOLA 1 · Bienvenida a la selva.', save: 'BALL SAVE. La selva te devuelve.', idle: 'Tira del lanzador. Ruge el sistema.', saucer: 'CUEVA DEL JAGUAR', mover: 'EL MONO LOCO', boss: 'EL CAIMÁN', wizard: 'LA SELVA ARDE', lanes: ['S', 'O', 'L'], sideNames: ['RÍO', ''] },
+    story: 'Neón, hojas y un caimán con mal despertar. Enciende A-M-Z y mete la bola en el jaguar: a la segunda, multiball. Tumba las dianas y sube la FIEBRE DE LA SELVA.',
+    text: { letters: ['A', 'M', 'Z'], mode: 'FIEBRE DE LA SELVA', first: 'BOLA 1 · Bienvenida a la selva.', save: 'La selva te devuelve.', idle: 'Tira del lanzador. Ruge el sistema.', saucer: 'CUEVA DEL JAGUAR', mover: 'EL MONO LOCO', boss: 'EL CAIMÁN', wizard: 'LA SELVA ARDE', lanes: ['S', 'O', 'L'], sideNames: ['RÍO', ''], ramp: 'LA LIANA', short: { mode: 'FIEBRE', saucer: 'EL JAGUAR', last: 'EL CAIMÁN HA CENADO', tilt: 'LA SELVA NO SE MUEVE' } },
     layout: {
       extra: 220, flipperLen: 55,
       // The caiman swims along the river, right under the way out of the left orbit.
@@ -213,15 +233,15 @@ export const TABLES: TableDef[] = [
       { key: 'ragesDone', target: 1, label: 'Completa la FIEBRE DE LA SELVA' },
       { key: 'bosses', target: 1, label: 'Vence a EL CAIMÁN (3 golpes)' },
     ],
-    ranks: [300_000, 800_000, 2_000_000],
+    ranks: [300_000, 800_000, 3_000_000],
     unlock: { table: 'antro', rank: 1 },
     palette: { base: 0x0b0a0e, floor: 0x141218, accent: 0xff3fae, accent2: 0xff7a1a, accent3: 0xb6ff2e, rail: 0x34323a, css: '#b6ff2e' },
   },
   {
-    id: 'shango', order: 3, tier: 2, size: '2 plantas', name: 'SHANGÓ', venue: 'Sala Shangó', city: 'Sala del colectivo',
+    id: 'shango', order: 3, tier: 2, size: '2 plantas', name: 'SHANGÓ', venue: 'Sala Shangó', city: '', venueKeys: ['shango'],
     tagline: 'Luz naranja, cegadoras LED, faroles de papel y la cabina a reventar.',
-    story: 'Tercera sala, la más grande: el truss lleno de cabezas móviles naranjas, las cegadoras LED, los faroles de papel colgando y el letrero de DanzCollective encendido detrás de la cabina. Tiene dos plantas: las rampas RAYO y TRUENO se cruzan y suben la bola al escenario, que tiene sus propias palas y una trampilla en medio. Encadénalas para el RELÁMPAGO; golpea el TAMBOR del centro para bloquear bolas y enciende S-H-G para desatar la TORMENTA DE FUEGO.',
-    text: { letters: ['S', 'H', 'G'], mode: 'TORMENTA DE FUEGO', first: 'BOLA 1 · Se enciende el naranja.', save: 'BALL SAVE. Shangó te devuelve.', idle: 'Tira del lanzador. Truena el bajo.', saucer: 'EL TAMBOR', mover: 'EL RAYO', boss: 'LA BOLA DE FUEGO', wizard: 'EL TRUENO DE SHANGÓ', lanes: ['L', 'E', 'D'], sideNames: ['FUEGO', ''], ramps: ['RAYO', 'TRUENO'] },
+    story: 'Naranja hasta en las pestañas. RAYO y TRUENO seguidos hacen RELÁMPAGO. S-H-G abre el TAMBOR: dos bolas dentro, multiball. Tumba las dianas y cae la TORMENTA DE FUEGO.',
+    text: { letters: ['S', 'H', 'G'], mode: 'TORMENTA DE FUEGO', first: 'BOLA 1 · Se enciende el naranja.', save: 'Shangó te devuelve.', idle: 'Tira del lanzador. Truena el bajo.', saucer: 'EL TAMBOR', mover: 'EL RAYO', boss: 'LA BOLA DE FUEGO', wizard: 'EL TRUENO DE SHANGÓ', lanes: ['L', 'E', 'D'], sideNames: ['FUEGO', ''], ramps: ['RAYO', 'TRUENO'], short: { mode: 'TORMENTA', saucer: 'EL TAMBOR', last: 'QUEDA UN TEMA', tilt: 'SALTARON LOS PLOMOS' } },
     layout: {
       // Two ramps with their mouths side by side cross in an X and climb to the second floor, with the drum between
       // them at the end of the centre shot.
@@ -238,7 +258,6 @@ export const TABLES: TableDef[] = [
       guides: [[88, 358, 103, 338], [146, 358, 133, 338], [176, 362, 191, 338], [231, 350, 226, 338], [10, 28, 86, 84], [317, 28, 240, 84]],
       lanes: { left: { x: 62, top: -170, bottom: -50 }, right: null },
       saucer: { x: 163, y: 302, kick: { x: 2.2, y: 6 } },
-      miniFlipper: { x: 252, y: 432, side: -1, len: 42 },
       topLanes: { xs: [117, 163, 209], y: -226 },
       ramp: {
         path: [[118, 334], [115, 280], [118, 230], [134, 180], [168, 132], [210, 84], [250, 34], [282, -14], [300, -40], [306, -20], [296, 0]],
@@ -261,15 +280,15 @@ export const TABLES: TableDef[] = [
       { key: 'multiballs', target: 1, label: 'Desata un MULTIBALL' },
       { key: 'bosses', target: 1, label: 'Apaga LA BOLA DE FUEGO (5 golpes)' },
     ],
-    ranks: [400_000, 1_000_000, 2_500_000],
+    ranks: [200_000, 700_000, 2_500_000],
     unlock: { table: 'amazonia', rank: 1 },
     palette: { base: 0x0d0706, floor: 0x1a0e09, accent: 0xff6a1a, accent2: 0x22d8d0, accent3: 0xffd27a, rail: 0x3d2a20, css: '#ff6a1a' },
   },
   {
     id: 'jokano', order: 9, tier: 0, size: '1 planta', draft: true, name: 'EL AFTER', venue: 'Mesa extra de Jokano', city: 'Afterparty',
     tagline: 'El primer prototipo: club destrozado, la cabina sigue sonando.',
-    story: 'Afterparty postapocalíptico. Rampas y loops seguidos suben el multiplicador; dos bancos de dianas despiertan la rabia de Jokano.',
-    text: { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'BALL SAVE. Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '', mover: 'JOKANO' },
+    story: 'Afterparty postapocalíptico. Rampas y loops seguidos suben el multiplicador; las dianas despiertan la rabia de Jokano.',
+    text: { letters: ['J', 'K', 'O'], mode: 'JOKANO RAGE', first: 'BOLA 1 · Jokano a dos manos.', save: 'Otra vez, Jokano.', idle: 'Tira del lanzador. La cabina sigue sonando.', saucer: '', mover: 'JOKANO', short: { mode: 'RABIA', saucer: '', last: 'ÚLTIMA BOLA', tilt: 'SIN FLIPPERS' } },
     layout: {
       pops: [{ x: 132, y: 250, r: 17 }, { x: 196, y: 250, r: 17 }, { x: 164, y: 300, r: 17 }],
       drops: { x: 48, y: 320, count: 4, dx: 0, dy: 26 },
@@ -303,6 +322,8 @@ export function isUnlocked(table: TableDef, bestOf: (id: TableId) => number, ope
 
 /** Return guides under the side lanes: a ball falling along the outer wall is steered into the inlane instead of the outlane. */
 export const RETURN_GUIDES: [number, number, number, number][] = [[10, 436, 42, 460], [316, 436, 284, 460]]
+/** Rails that carry the ball from the inlanes to the flippers, level with the top of the resting bats. */
+export const INLANE_GUIDES: [number, number, number, number][] = [[40, 516, 92, 553], [286, 516, 234, 553]]
 /** Short deflectors above the side lanes: a ball that rolls down the wall is pushed off it, so an open lane catches bad
  * shots and not every ball that comes round the arch. */
 export const LANE_STUBS: [number, number, number, number][] = [[8, 418, 20, 430], [318, 418, 306, 430]]

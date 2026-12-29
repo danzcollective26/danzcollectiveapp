@@ -128,6 +128,12 @@ export function buildMetro(level: Level, steps: THREE.Texture, ink: THREE.Materi
   // The tunnel that runs past the train: what moves is the wall, never the hero's floor.
   const rib = keep(thing(s => { s.box('#232c5c', 90, 1900, 60, 0, 950, 0, 0).box('#8a98d8', 14, 1900, 64, -38, 950, 0, 0).box('#1a2148', 420, 26, 16, 0, 470, 4, 0).box('#1a2148', 420, 14, 16, 0, 510, 4, 0).box('#4a5aa8', 300, 300, 10, 262, 800, 4, 6).box('#232c5c', 270, 270, 12, 262, 800, 5, 4).box('#8a98d8', 420, 16, 30, 250, 1060, 4, 0).box('#1a2148', 420, 40, 24, 250, 1240, 4, 0) })), bulb = keep((() => { const b = body(); b.box('#ffb86a', 130, 22, 12, 250, 420, 8, 4).box('#5fd0e0', 220, 26, 12, 262, 850, 12, 4).box('#ff7a9a', 150, 26, 12, 227, 800, 12, 4).box('#ffc060', 190, 26, 12, 247, 750, 12, 4).box('#8aa0ff', 26, 120, 12, 250, 1150, 8, 4).box('#ff5a4a', 20, 20, 12, 90, 250, 8, 4); const g = b.build(); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.scale(.01, .01, .01); return g })())
   const SPAN = P.train - P.line, runners = Array.from({ length: 10 }, (_, i) => { const g = new THREE.Group(); g.add(new THREE.Mesh(rib, toon), new THREE.Mesh(bulb, light)); g.userData.at = i * SPAN / 10; g.position.z = -3.05; group.add(g); return g })
+  // Every so often the train goes through a station without stopping, with people who only wanted to sleep on the way to work.
+  const station = new THREE.Group(), shine = body(); station.position.z = -2.96
+  put(thing(s => { s.box('#e8dcc0', 2600, 330, 12, 0, 165, 0, 0).box('#c9503a', 2600, 40, 16, 0, 330, 0, 0).box('#c9503a', 2600, 24, 16, 0, 40, 0, 0); for (let i = 0; i < 9; i++) { const x = -1140 + i * 285; s.box('#6d7d9a', 54, 96, 14, x, 120, 6, 10).ball(['#e3ae8b', '#c9814f', '#f0c19a'][i % 3], 21, x, 194, 8, 1, 1.1, .5).box(['#3a2c26', '#8f8a90', '#e8c25a'][i % 3], 42, 14, 12, x, 212, 10, 5) } }), toon).removeFromParent()
+  { const g = trash.at(-1) as THREE.BufferGeometry; station.add(new THREE.Mesh(g, toon)); for (let i = 0; i < 13; i++) shine.box('#fff2cc', 120, 12, 10, -1200 + i * 200, 366, 8, 2); const l = plain(shine, light); l.removeFromParent(); station.add(l) }
+  for (const [x, text] of [[-7, 'SILENCIO'], [0, 'ESTE TREN NO PARA'], [7, 'SILENCIO']] as const) { const m = sign(text, 4, .8, '#123f8a', '#ffffff', { tilt: 0 }), look = m.material as THREE.MeshBasicMaterial; keep(m.geometry); keep(look); keep(look.map!); m.position.set(x, 2.75, .14); station.add(m) }
+  group.add(station)
   let ran = 0
   const now = { sky: new THREE.Color(), ground: new THREE.Color(), sun: new THREE.Color(), fog: new THREE.Color() }, other = new THREE.Color()
   return {
@@ -136,6 +142,7 @@ export function buildMetro(level: Level, steps: THREE.Texture, ink: THREE.Materi
       // It pulls out when you climb on and brakes before the depot.
       const pull = Math.max(0, Math.min(1, (cam - 80) / 5)) * Math.max(0, Math.min(1, (130 - cam) / 5)); ran += dt * 21 * pull; lamps.power.value = cam > P.line - 4 && cam < P.train ? .25 : .42
       const near = cam > P.line - 14 && cam < P.train + 14; for (const r of runners) { r.visible = near; r.position.x = P.line + 1 + (((r.userData.at - ran) % (SPAN - 3)) + SPAN - 3) % (SPAN - 3) }
+      station.position.x = cam + 120 - ran % 290; station.visible = near && cam > P.line + 10 && cam < P.train - 8 && Math.abs(station.position.x - cam) < 32
       const i = PARTS.findIndex(p => cam < p.to), a = PARTS[i], b = PARTS[Math.min(PARTS.length - 1, i + 1)], t = Math.max(0, 1 - (a.to - cam) / 5) * .5, prev = PARTS[Math.max(0, i - 1)], u = i ? Math.max(0, 1 - (cam - prev.to) / 5) * .5 : 0
       for (const k of ['sky', 'ground', 'sun', 'fog'] as const) now[k].set(a[k]).lerp(other.set(t ? b[k] : prev[k]), t || u)
       return now

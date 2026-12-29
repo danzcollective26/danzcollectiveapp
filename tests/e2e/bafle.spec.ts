@@ -7,6 +7,7 @@ test('OPERACIÓN BAFLE: del menú a la calle, con mandos táctiles, pausa y sali
   const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await expect(lobby).toBeVisible()
   await expect(lobby.getByText('1 · LA CALLE').first()).toBeVisible(); await lobby.getByRole('button', { name: 'JUGAR AHORA' }).click()
   const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible()
+  await expect(game.locator('.bafle-loading')).toHaveCount(0)
   // Hold FUEGO: records fly and the first neighbours end up dancing.
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowRight')
   const fire = game.getByRole('button', { name: 'FUEGO' }); await fire.dispatchEvent('pointerdown', { pointerId: 1, isPrimary: true, bubbles: true })
@@ -54,4 +55,53 @@ test('OPERACIÓN BAFLE: se abre desde la biblioteca y al salir vuelve a ella', a
   const lobby = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }); await expect(lobby).toBeVisible()
   await lobby.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ' }).click()
   await expect(page.locator('.arcade-choice-bafle')).toBeVisible()
+})
+
+test('OPERACIÓN BAFLE: al caer y al ganar, el panel sale solo, sin tocar nada', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=operacion-bafle')
+  await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
+  const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible(); await expect(game.locator('.bafle-loading')).toHaveCount(0)
+  // The rules are only reachable in the development build; a published one is covered by the unit tests.
+  test.skip(!await page.evaluate(() => '__bafle' in window), 'sin acceso a las reglas')
+  type Debug = { g: { hero: { hearts: number; safe: number; y: number; x: number }; phase: string; since: number; rescued: number; captives: unknown[] } }
+  const rules = (f: 'die' | 'win') => page.evaluate(f => { const { g } = (window as unknown as { __bafle: Debug }).__bafle; if (f === 'die') Object.assign(g.hero, { hearts: 1, safe: 0, x: 61.5, y: -4 }); else { g.phase = 'win'; g.since = 0 } }, f)
+  await rules('die'); const down = page.getByRole('dialog', { name: 'Te han mandado a dormir' }); await expect(down).toBeVisible({ timeout: 15_000 })
+  await down.getByRole('button', { name: /SEGUIR/ }).click(); await expect(down).toHaveCount(0)
+  await rules('win'); await expect(page.getByRole('dialog', { name: 'Misión cumplida' })).toBeVisible({ timeout: 15_000 })
+})
+
+test('OPERACIÓN BAFLE: la palanca nace bajo el pulgar y un tironcito desde FUEGO salta sin dejar de disparar', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=operacion-bafle')
+  await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
+  const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible(); await expect(game.locator('.bafle-loading')).toHaveCount(0)
+  test.skip(!await page.evaluate(() => '__bafle' in window), 'sin acceso a las reglas')
+  const hero = () => page.evaluate(() => { const { hero: h, shots } = (window as unknown as { __bafle: { g: { hero: { x: number; y: number }; shots: unknown[] } } }).__bafle.g; return { x: h.x, y: h.y, shots: shots.length } })
+  const zone = (await game.getByRole('group', { name: /Palanca/ }).boundingBox())!, from = await hero()
+  await page.mouse.move(zone.x + zone.width - 45, zone.y + 30); await page.mouse.down(); await page.mouse.move(zone.x + zone.width - 5, zone.y + 30)
+  await expect.poll(async () => (await hero()).x).toBeGreaterThan(from.x + .5); await page.mouse.up()
+  const fire = (await game.getByRole('button', { name: 'FUEGO' }).boundingBox())!, x = fire.x + fire.width / 2, y = fire.y + fire.height / 2
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 32)
+  await expect.poll(async () => (await hero()).y, { intervals: [30] }).toBeGreaterThan(.2); expect((await hero()).shots).toBeGreaterThan(0); await page.mouse.up()
+})
+
+test('OPERACIÓN BAFLE: NOCHE ENTERA encadena misiones, reparte tres rondas y guarda los sellos', async ({ page }) => {
+  test.setTimeout(90_000) // Two missions and five panels: a slow renderer needs more than the usual half minute.
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => { if (!localStorage.getItem('danz-bafle-v3')) localStorage.setItem('danz-bafle-v3', JSON.stringify({ mission: 'noche', music: false, calm: true, lefty: true })) })
+  await page.goto('/?seccion=arcade&juego=operacion-bafle')
+  await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
+  const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible(); await expect(game.locator('.bafle-loading')).toHaveCount(0)
+  await expect(game).toHaveAttribute('data-mission', 'calle'); await expect(game).toHaveClass(/is-lefty/); await expect(game.getByLabel('5 vidas')).toBeVisible()
+  // Left-handed: FUEGO is on the left of the stick.
+  const fire = (await game.getByRole('button', { name: 'FUEGO' }).boundingBox())!, zone = (await game.getByRole('group', { name: /Palanca/ }).boundingBox())!; expect(fire.x).toBeLessThan(zone.x + zone.width / 2)
+  test.skip(!await page.evaluate(() => '__bafle' in window), 'sin acceso a las reglas')
+  type Debug = { g: { hero: { hearts: number; safe: number }; phase: string; since: number; score: number; fx: unknown[]; secrets: { found: boolean }[] } }
+  const end = (phase: 'dead' | 'win') => page.evaluate(phase => { const { g } = (window as unknown as { __bafle: Debug }).__bafle; if (phase === 'win') { g.secrets.forEach(s => { s.found = true }); g.score = 7000; g.fx.push({ type: 'win', x: 0, y: 0 }) } g.phase = phase; g.since = 0 }, phase)
+  await end('win'); const won = page.getByRole('dialog', { name: 'Misión cumplida' }); await expect(won).toBeVisible({ timeout: 15_000 }); await won.getByRole('button', { name: 'SIGUE · EL METRO' }).click()
+  await expect(game).toHaveAttribute('data-mission', 'metro'); await expect(game.locator('.bafle-loading')).toHaveCount(0); await expect.poll(async () => Number(await game.getAttribute('data-score'))).toBeGreaterThanOrEqual(7000)
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-bafle-v3')!).seals.calle)).toContain('discos')
+  const down = page.getByRole('dialog', { name: 'Te han mandado a dormir' })
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => { (window as unknown as { __bafle: Debug }).__bafle.g.hero.hearts = 0 }); await end('dead'); await expect(down).toBeVisible({ timeout: 15_000 }); await down.getByRole('button', { name: /SEGUIR/ }).click(); await expect(down).toHaveCount(0) }
+  await end('dead'); await expect(down.getByText('SE ACABÓ LA NOCHE')).toBeVisible({ timeout: 15_000 }); await expect(down.getByRole('button', { name: /SEGUIR/ })).toHaveCount(0)
+  expect(errors).toEqual([])
 })

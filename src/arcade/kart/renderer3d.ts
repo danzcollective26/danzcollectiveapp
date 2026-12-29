@@ -4,15 +4,15 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { racerName, boxPoint, driftTier, courseOf, hazardState, DISC_RESPAWN, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, RACE_LAPS, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, crossingOf, type Race, type Track, withCrew } from './engine'
+import { racerName, boxPoint, driftTier, courseOf, hazardState, DISC_RESPAWN, ROAD_WIDTH, type Pad, PIT_ENTRY, PIT_EXIT, lapsOf, pitPoint, raceOrder, trackPoint, projectTrack, heightAt, slopeAt, crowded, crossingOf, type Race, type Track, withCrew } from './engine'
 import type { KartPreferences } from './preferences'
 import { resolveVenue, type ResolvedVenue } from './garage'
 import { cabezonPose } from './bigHead'
 import { ghostAt } from './ghost'
-import { mesh, box, buildKart, palm, canvasTexture, signTexture } from './models3d'
+import { mesh, box, buildKart, setPlainBoxes, palm, canvasTexture, signTexture } from './models3d'
 import { batchMeshes } from './batch3d'
 import { addFans, CREAM, danceFloor, inkScenery, skyDome, toon, toonify, type Fans } from './look3d'
-import { chaseFov, chaseLift, cockpitFov, cockpitPose, effectiveCamera } from './camera'
+import { FOLLOW_OFFSET, chaseFov, chaseLift, cockpitFov, cockpitPose, effectiveCamera } from './camera'
 
 const point=(x:number,z:number,y=0)=>new THREE.Vector3(x-500,y,z-360)
 /** Signs are read from both sides: two front faces back to back, so the text is never mirrored. */
@@ -66,6 +66,46 @@ function placeFans(track:Track){
   }
   for(let n=0;n<8;n++)spots.push({x:-350+n*100,y:-5+n%3*6,z:413+n%3*14,face:Math.PI})
   return spots
+}
+/** v13 CURVAS (expert review, circuits): red and white kerbs on the inside of every sharp bend and
+ * 100/50 braking boards on the outside before it, so a new player reads a corner before reaching it. Decorative only. */
+export function cornerApexes(track:Track){
+  const step=.004,bendAt=(t:number)=>{const a=trackPoint(track,t-.012),b=trackPoint(track,t+.012);return Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle))}
+  const apexes:{at:number;side:number}[]=[]
+  for(let t=0;t<1;t+=step){
+    const here=bendAt(t);if(Math.abs(here)<.42)continue
+    if(Math.abs(here)<Math.abs(bendAt(t-step))||Math.abs(here)<Math.abs(bendAt(t+step)))continue
+    if(apexes.some(a=>Math.abs(((a.at-t+1.5)%1)-.5)*track.length<160))continue
+    apexes.push({at:t,side:Math.sign(here)})
+  }
+  return apexes
+}
+function addCornerMarks(scene:THREE.Scene,track:Track,open:(side:number,at:number,x:number,y:number)=>boolean){
+  const apexes=cornerApexes(track);if(!apexes.length)return
+  const kerb=new THREE.PlaneGeometry(9,6),slots=apexes.length*14
+  const red=new THREE.InstancedMesh(kerb,new THREE.MeshStandardMaterial({color:'#e8323c',roughness:.7}),slots),white=new THREE.InstancedMesh(kerb,new THREE.MeshStandardMaterial({color:'#f2f2f2',roughness:.7}),slots)
+  const o=new THREE.Object3D();let nRed=0,nWhite=0
+  const pole=new THREE.MeshStandardMaterial({color:'#2b3a40',roughness:.6,metalness:.4})
+  const boards=[100,50].map(n=>new THREE.MeshBasicMaterial({map:canvasTexture(64,64,c=>{c.fillStyle='#f2f2f2';c.fillRect(0,0,64,64);c.fillStyle='#14181b';c.fillRect(3,3,58,58);c.fillStyle='#f2f2f2';c.font='900 30px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(String(n),32,34)})}))
+  for(const {at,side} of apexes){
+    // Kerb along the inside edge (a left turn has its inside on the left of the racing line).
+    for(let i=-6;i<=7;i++){
+      const t=at+i*9/track.length,p=trackPoint(track,t),edge=ROAD_WIDTH/2-3,nx=-Math.sin(p.angle)*side,ny=Math.cos(p.angle)*side,x=p.x+nx*edge,y=p.y+ny*edge
+      if(open(side,((t%1)+1)%1,x,y))continue
+      o.position.set(x-500,5.32+heightAt(track,((t%1)+1)%1),y-360);o.rotation.set(-Math.PI/2,0,-p.angle);o.updateMatrix()
+      if(i%2===0)red.setMatrixAt(nRed++,o.matrix);else white.setMatrixAt(nWhite++,o.matrix)
+    }
+    // Braking boards on the outside, 100 and 50 units of road before the bend starts.
+    boards.forEach((material,i)=>{
+      const t=((at-(i?110:170)/track.length)%1+1)%1,p=trackPoint(track,t),off=ROAD_WIDTH/2+20,x=p.x-Math.sin(p.angle)*-side*off,y=p.y+Math.cos(p.angle)*-side*off
+      if(!clearOfRoad(track,x,y,8))return
+      const g=new THREE.Group();g.position.set(x-500,heightAt(track,t),y-360);g.rotation.y=-p.angle-Math.PI/2
+      const face=mesh(new THREE.PlaneGeometry(12,12),material,0,17,1.1);face.castShadow=false
+      g.add(box(1.6,12,1.6,pole,0,6,0,.4),box(13,13,1.8,pole,0,17,0,.4),face);scene.add(g)
+    })
+  }
+  red.count=nRed;white.count=nWhite
+  for(const m of [red,white]){m.castShadow=false;m.receiveShadow=true;m.instanceMatrix.needsUpdate=true;scene.add(m)}
 }
 /** v11 RAÍL DE NEÓN: a lit strip at the foot of both barriers with its glow on the floor, like the frame of LA FUGA's board. */
 function addNeonRail(scene:THREE.Scene,track:Track,color:string,night:boolean,open:(side:number,at:number,x:number,y:number)=>boolean){
@@ -494,6 +534,7 @@ function addVenue(scene:THREE.Scene,track:Track,roadMaterial:THREE.Material,shad
   const transform=new THREE.Object3D();let count=0
   const gapInFence=(side:number,at:number)=>side===-1&&at>PIT_ENTRY-.01&&at<PIT_EXIT+.01,mouth=(x:number,y:number)=>Boolean(track.shortcut?.points.some(q=>Math.hypot(q.x-x,q.y-y)<track.shortcut!.width/2+16))
   addNeonRail(scene,track,venue.curb,club,(side,at,x,y)=>gapInFence(side,at)||mouth(x,y))
+  addCornerMarks(scene,track,(side,at,x,y)=>gapInFence(side,at)||mouth(x,y))
   for(const side of [-1,1])for(let distance=0;distance<track.length-32;distance+=32){
     if(gapInFence(side,distance/track.length))continue
     const p=trackPoint(track,distance/track.length),offset=side*(ROAD_WIDTH/2+13),bx=p.x-Math.sin(p.angle)*offset,by=p.y+Math.cos(p.angle)*offset,lift=heightAt(track,distance/track.length)
@@ -720,23 +761,27 @@ function addPitLane(scene:THREE.Scene,track:Track,accent:THREE.Material,metal:TH
 const CHASE_BACK=122,CHASE_HEIGHT=78
 /** Actual 3D presentation over the same deterministic, tested race simulation. */
 export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advance:(dt:number)=>void,ready:()=>void,options:()=>KartPreferences,onFailure:()=>void){
-  let disposed=false,frame=0,last=performance.now(),lastReport=last,lastRaf=last,budget=0,slowFrames=0
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)'),prefs=options(),lite=prefs.quality==='lite',shadows=!lite,venue=resolveVenue(read().track,prefs.venue)
-  const renderer=new THREE.WebGLRenderer({antialias:!lite,powerPreference:'high-performance',alpha:false})
+  let followImpacts=0,followShakeAt=-1e9,disposed=false,frame=0,last=performance.now(),lastReport=last,lastRaf=last,budget=0,slowFrames=0
+  const media=window.matchMedia('(prefers-reduced-motion: reduce)'),reduced={get matches(){return media.matches||options().calm}},prefs=options(),lite=prefs.quality==='lite',shadows=!lite,venue=resolveVenue(read().track,prefs.venue)
+  setPlainBoxes(true)
+  // With bloom the scene is drawn into its own multisampled target, so the canvas needs no antialias of its own.
+  const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',alpha:false})
   // Cap the total pixel workload on large/high-DPR phones without forcing
   // the cockpit down to a blurry 1x canvas on ordinary devices.
   const maxDpr=lite?1:Math.min(window.devicePixelRatio||1,prefs.quality==='high'?2.25:1.75)
-  let activeDpr=maxDpr
+  let activeDpr=maxDpr,dprCap=maxDpr
   const updateResolution=(width:number,height:number)=>{
     const pixelBudget=lite?750_000:prefs.quality==='high'?3_200_000:2_100_000
     const budgetDpr=Math.sqrt(pixelBudget/Math.max(1,width*height))
-    const next=Math.max(.75,Math.min(maxDpr,budgetDpr))
+    const next=Math.max(.75,Math.min(dprCap,budgetDpr))
     if(Math.abs(next-activeDpr)>.02){activeDpr=next;renderer.setPixelRatio(activeDpr)}
     parent.dataset.pixelRatio=activeDpr.toFixed(2)
   }
   renderer.setPixelRatio(activeDpr);renderer.setClearColor(venue.sky)
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping // v11: flat colours reach the screen exactly as picked
   renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=THREE.PCFShadowMap
+  // The set never moves: its shadows are drawn once, not every frame (karts carry their own contact shadow).
+  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
   renderer.domElement.style.cssText='display:block;width:100%;height:100%;touch-action:none';parent.appendChild(renderer.domElement);parent.dataset.renderMode='3d'
   const scene=new THREE.Scene();scene.fog=new THREE.Fog(venue.dome[2],1400,3500)
   const camera=new THREE.OrthographicCamera(-600,600,432,-432,.5,4000)
@@ -846,14 +891,18 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     const view=effectiveCamera(options().camera,s.mode),firstPerson=view==='cockpit',chase=view==='chase',perspective=firstPerson||chase
     const follow=view==='follow'&&['playing','countdown'].includes(s.phase)
     const ratio=Math.max(.3,parent.clientWidth/Math.max(1,parent.clientHeight))
-    const desired=follow?Math.max(310,Math.min(480,ratio*450)):Math.max(1180,ratio*850)
+    // v13: the isometric view widens a little with speed and a turbo, so pace reads on screen.
+    const pace=follow&&!reduced.matches&&s.phase==='playing'?1+.08*Math.min(1,Math.abs(p.speed)/230)+(p.boosting>0?.06:0):1
+    const desired=follow?Math.max(310,Math.min(480,ratio*450))*pace:Math.max(1180,ratio*850)
     if(Math.abs(viewWidth-desired)>.1){viewWidth=reduced.matches?desired:viewWidth+(desired-viewWidth)*Math.min(1,dt/180);resize(false)}
     // Look further ahead the faster you go (presentation only); reduced motion keeps a fixed lead.
     const lead=reduced.matches?70:40+Math.min(230,Math.abs(p.speed))*.45
     target.set(follow?p.x-500+Math.cos(p.angle)*lead:0,follow?(p.z??0):0,follow?p.y-360+Math.sin(p.angle)*lead:0)
     if(!initialized||reduced.matches){focus.copy(target);initialized=true}else focus.lerp(target,1-Math.exp(-dt/100))
     const fog=scene.fog as THREE.Fog,fogNear=follow?700:perspective?650:1400,fogFar=follow?1700:perspective?1900:3500;if(fog.near!==fogNear){fog.near=fogNear;fog.far=fogFar}
-    camera.position.set(focus.x+(follow?160:0),(follow?390:1050)+focus.y,focus.z+(follow?260:780));look.set(focus.x,focus.y,focus.z);camera.lookAt(look)
+    if(p.impacts!==followImpacts){followImpacts=p.impacts;followShakeAt=now}
+    const shakeAge=(now-followShakeAt)/250,shake=follow&&!reduced.matches&&shakeAge<1?6*(1-shakeAge):0,sx=shake*Math.sin(now*.09),sz=shake*Math.cos(now*.11)
+    camera.position.set(focus.x+(follow?FOLLOW_OFFSET.x:0)+sx,(follow?FOLLOW_OFFSET.y:1050)+focus.y,focus.z+(follow?FOLLOW_OFFSET.z:780)+sz);look.set(focus.x+sx,focus.y,focus.z+sz);camera.lookAt(look)
     if(firstPerson){
       const pose=cockpitPose(p),motion=!reduced.matches&&s.phase==='playing'
       const blend=1-Math.exp(-dt/85)
@@ -962,7 +1011,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     discs(s,now)
     if(floor&&!reduced.matches){const beat=1-now*127/60000%1;asphalt.emissiveIntensity=.12+beat*beat*.6}
     if(paddock){
-      const position=raceOrder(s).findIndex(c=>c.id===0)+1,text=`P1 · ${position}º`,sub=`DE ${s.cars.length} · VUELTA ${Math.min(RACE_LAPS,s.cars[0].laps+1)}/${RACE_LAPS}`
+      const position=raceOrder(s).findIndex(c=>c.id===0)+1,text=`P1 · ${position}º`,sub=`DE ${s.cars.length} · VUELTA ${Math.min(lapsOf(s),s.cars[0].laps+1)}/${lapsOf(s)}`
       if(paddock.led.last!==text+sub){paddock.led.last=text+sub;paddock.led.draw(text,sub)}
     }
     smoke?.step(now)
@@ -1002,12 +1051,24 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     const paint=performance.now()-paintAt
     if(composer){bloomSlow=dt>34||paint>30?bloomSlow+1:Math.max(0,bloomSlow-1);if(bloomSlow>45){composer.dispose();composer=null;renderPass=null;parent.dataset.bloom='dropped'}}
     slowFrames=paint>95?slowFrames+1:0
-    if(prefs.quality==='auto'&&slowFrames>=3&&['playing','countdown'].includes(s.phase)){parent.dataset.compatibleReason='slow-render';onFailure();return}
+    // AUTO steps down in place (shadows, then resolution) and never swaps the whole view mid-race:
+    // the 2D fallback waits for the next countdown so controls and HUD do not jump under the thumbs.
+    if(prefs.quality==='auto'&&slowFrames>=3){
+      slowFrames=0
+      if(renderer.shadowMap.enabled){renderer.shadowMap.enabled=false;sun.castShadow=false;scene.traverse(o=>{const m=(o as THREE.Mesh).material as THREE.Material|undefined;if(m)m.needsUpdate=true});parent.dataset.shadows='dropped'}
+      else if(activeDpr>1){activeDpr=1;dprCap=1;renderer.setPixelRatio(1);composer?.setPixelRatio(1);parent.dataset.pixelRatio='1.00'}
+      else if(s.phase==='countdown'&&s.elapsed===0){parent.dataset.compatibleReason='slow-render';onFailure();return}
+      else parent.dataset.compatiblePending='true'
+    }
+    if(parent.dataset.compatiblePending&&s.phase==='countdown'){parent.dataset.compatibleReason='slow-render';onFailure();return}
     if(now-lastReport>1000){lastReport=now;parent.dataset.drawCalls=String(renderer.info.render.calls);parent.dataset.triangles=String(renderer.info.render.triangles)}
     if(['playing','countdown'].includes(s.phase))frame=requestAnimationFrame(render)
   }
   function wake(reset=false){if(disposed)return;if(reset||!frame){last=performance.now();lastRaf=last;budget=0}if(!frame)frame=requestAnimationFrame(render)}
   const lost=(event:Event)=>{event.preventDefault();if(!disposed)onFailure()};renderer.domElement.addEventListener('webglcontextlost',lost)
+  setPlainBoxes(false)
+  for(const c of cars)c.root.traverse(o=>{o.castShadow=false})
+  renderer.shadowMap.needsUpdate=true
   observer.observe(parent);resize();ready();wake(true)
   return {wake,destroy(){
     if(disposed)return;disposed=true;for(const m of cutMaterials){m.clippingPlanes=null;m.clipIntersection=false}cancelAnimationFrame(frame);observer.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost)

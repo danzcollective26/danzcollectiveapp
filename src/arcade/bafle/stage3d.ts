@@ -4,8 +4,8 @@
  */
 import * as THREE from 'three'
 import { scan } from './bosses'
-import { BOSS_BOX, GUST, SWEEP, VENT, blowing, drill, gust, jet, live, stuck, windAt, windup, type EnemyKind, type Foe, type Fx, type Game, type HeroId } from './engine'
-import { Person, crowdInk, forgetCasts, type PoseIn } from './crowd3d'
+import { BOSS_BOX, GUST, SWEEP, VENT, barrier, blowing, dark, drill, wading, gust, jet, live, stuck, windAt, windup, type EnemyKind, type Foe, type Fx, type Game, type HeroId, type WeaponId } from './engine'
+import { Person, castReady, crowdInk, releaseCasts, type Who, type PoseIn } from './crowd3d'
 import { buildGarage } from './garage3d'
 import type { LevelId, SweepKind } from './level'
 import { buildMetro } from './metro3d'
@@ -16,7 +16,7 @@ import { createGlow, puffMaterial } from './paint3d'
 import { createSparks, type Sparks } from '../effekseer'
 
 export type LookId = '3d' | 'pixel'
-export interface Stage { /** Units of street that fit across. */ view: number; resize(w: number, h: number): void; /** `beats`: music played, in beats; without it the stage keeps its own time. */ render(g: Game, dt: number, beats?: number): void; effect(fx: Fx): void; project(x: number, y: number): { x: number; y: number }; setLook(look: LookId): void; dispose(): void }
+export interface Stage { /** Units of street that fit across. */ view: number; resize(w: number, h: number): void; /** `beats`: music played, in beats; without it the stage keeps its own time. */ render(g: Game, dt: number, beats?: number): void; effect(fx: Fx): void; /** Builds one of the bodies this mission needs and says how many are left; the last step compiles what has not been drawn yet. */ warm(g: Game): number; project(x: number, y: number): { x: number; y: number }; setLook(look: LookId): void; dispose(): void }
 const SCENERY: Record<LevelId, typeof buildStreet> = { calle: buildStreet, metro: buildMetro, garaje: buildGarage, azotea: buildRoof }
 const SWEEPS: Record<SweepKind, () => THREE.BufferGeometry> = { vagoneta: T.trolleyGeometry, senal: T.signalGeometry, tubo: T.pipeGeometry, coche: T.carGeometry, carrito: T.cartGeometry, sabana: T.sheetGeometry }
 /** Drawn as objects, not as people. */
@@ -25,6 +25,8 @@ const THINGS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['dron', 'megafono', '
 /** Who carries something in the hand. */
 const armed = (f: Foe) => f.kind === 'escoba' || f.kind === 'obrero' || f.kind === 'paraguas' || f.kind === 'presidente' && f.shield > 0
 const FOV = 22, TAN = Math.tan(FOV / 2 * Math.PI / 180), PIXEL_ROWS = 208, PUFFS = 90, BITS = 160, NOTES = 40
+/** How hard each weapon pushes back whoever fires it. */
+const FORCE: Record<WeaponId, number> = { plato: .3, casete: .3, laser: .2, vinilo: .6, confeti: .9, humo: .15, graves: 1, cohete: 1 }
 const FLOAT_COLORS = ['#ffb04a', '#ff5a4a', '#e8e0d0']
 
 export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; look: LookId; reduced: boolean; onLost: () => void }): Stage | null {
@@ -62,7 +64,9 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const plate = sign('LIMPIEZA 3000', 1.6, .5, '#d0cfc8', '#1f2c4a', { tilt: 0 }); plate.position.set(.84, 1.7, .92); keep(plate.geometry); keep(plate.material as THREE.MeshBasicMaterial); keep((plate.material as THREE.MeshBasicMaterial).map!); boss.add(plate)
   const water = new THREE.Mesh(keep(new THREE.CylinderGeometry(.3, .34, 1, 14, 1, true)), keep(new THREE.MeshBasicMaterial({ color: '#8fe4ff', transparent: true, opacity: .5, depthWrite: false }))), foam = new THREE.Mesh(keep(new THREE.CylinderGeometry(.13, .16, 1, 10, 1, true)), keep(new THREE.MeshBasicMaterial({ color: '#ffffff' })))
   water.rotation.z = foam.rotation.z = Math.PI / 2; scene.add(water, foam)
-  const aim = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ color: '#ff3b4c', transparent: true, opacity: .3, depthWrite: false }))); scene.add(aim)
+  // The strip of danger: hazard stripes that breathe slowly. It never flashes, and it is told apart by shape and not only by colour.
+  const stripes = keep((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; x.fillStyle = '#ff2f4a'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#ffd23f'; for (const d of [-64, 0, 64]) { x.beginPath(); x.moveTo(d, 64); x.lineTo(d + 20, 64); x.lineTo(d + 84, 0); x.lineTo(d + 64, 0); x.fill() } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t })())
+  const aim = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: stripes, transparent: true, opacity: .3, depthWrite: false }))); scene.add(aim)
   const pailG = keep(T.bucketGeometry()), pails = o.game.level.buckets.map(() => { const p = solid(pailG); p.scale.setScalar(1.05); scene.add(p); return p })
   // What crosses, and the bosses of the other missions.
   const sweeps = new Map([...new Set(o.game.level.sweeps.flatMap(z => z.kinds))].map(k => { const t = solid(SWEEPS[k]()); t.visible = false; scene.add(t); return [k, t] as const }))
@@ -75,6 +79,13 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const wings = keep(T.wingGeometry()), pigeonG = keep(T.pigeonGeometry()), birds = new Map<number, THREE.Group>()
   const objects = new Map<number, THREE.Group>(), rotorG = keep(T.rotorGeometry()), objectG: Record<ThingKind, THREE.BufferGeometry> = { dron: keep(T.droneGeometry()), megafono: keep(T.megaphoneGeometry()), robot: keep(T.robotGeometry()) }
   const crateG = { caja: keep(T.boxGeometry()), contenedor: keep(T.binGeometry()), torno: keep(T.gateGeometry()) }, crates = new Map<number, THREE.Group>(), giftG = Object.fromEntries(Object.entries(T.GIFTS).map(([k, f]) => [k, keep(f())])), gifts = new Map<number, THREE.Group>()
+  // Gold records, loud and turning, and the loudspeakers on the wall that hide some of them.
+  const goldG = keep(T.goldGeometry()), nookG = keep(T.nookGeometry()), golds = o.game.secrets.map(s => { const disc = solid(goldG), nook = s.shut ? solid(nookG) : null; scene.add(disc); if (nook) { nook.position.set(s.x, s.y, -1.5); scene.add(nook) } return { disc, nook } })
+  // What each floor of the car park has of its own: the height bar and the water. In the tunnel, the train the other way.
+  const barG = o.game.level.gates ? keep(T.barGeometry()) : null, bars = (o.game.level.gates ?? []).map(v => { const b = solid(barG!), t = sign('ALTURA MÁX. 1 M', 1.5, .42, '#f4ead0', '#17131f', { tilt: 0 }); t.position.set(0, .56, .3); keep(t.geometry); keep(t.material as THREE.MeshBasicMaterial); keep((t.material as THREE.MeshBasicMaterial).map!); b.add(t); b.position.set(v.x, 3.4, 0); scene.add(b); return b })
+  const pool = keep(new THREE.MeshBasicMaterial({ color: '#7fd0b0', transparent: true, opacity: .34, depthWrite: false }))
+  if (o.game.level.flood) { const [a, b] = o.game.level.flood, cuts = [a, ...o.game.level.holes.filter(h => h[0] > a && h[1] < b).flat(), b]; for (let i = 0; i < cuts.length; i += 2) { const w = cuts[i + 1] - cuts[i], m = new THREE.Mesh(keep(new THREE.BoxGeometry(w, .16, 4.6)), pool); m.position.set(cuts[i] + w / 2, .08, -1.05); scene.add(m) } }
+  const other = o.game.level.winds?.some(w => w.train) ? solid(T.passingGeometry()) : null; if (other) { other.visible = false; scene.add(other) }
   const chairG = keep(T.chairGeometry()), ropeG = keep(T.ropeGeometry()), cardG = keep(T.postcardGeometry())
   const seats = o.game.captives.map(c => { const s = solid(chairG), rope = solid(ropeG), card = c.away ? solid(cardG) : null; if (card) s.add(card); else s.add(rope); s.position.set(c.x, c.y, -.55); scene.add(s); return { s, rope } })
 
@@ -82,7 +93,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const at = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pos = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color()
   const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number, z = 0) => { const i = new THREE.InstancedMesh(g, m, n); i.count = 0; i.frustumCulled = false; i.renderOrder = z; scene.add(i); trash.push(i); return i }
   const shotG = Object.fromEntries(Object.entries(T.SHOTS).map(([k, f]) => { const g = keep(f()); return [k, [many(g, inkThing, 60), many(g, toon, 60)]] })) as unknown as Record<string, THREE.InstancedMesh[]>
-  const glow = keep(new THREE.MeshBasicMaterial({ color: '#ffffff' })), beam = many(keep(new THREE.BoxGeometry(1.5, .09, .09)), glow, 60), wave = many(keep(new THREE.TorusGeometry(1, .11, 8, 26, Math.PI * 1.1)), glow, 40), hush = many(keep(new THREE.TorusGeometry(1, .065, 6, 40)), glow, 46)
+  const glow = keep(new THREE.MeshBasicMaterial({ color: '#ffffff' })), beam = many(keep(new THREE.BoxGeometry(1.5, .09, .09)), glow, 60), wave = many(keep(new THREE.TorusGeometry(1, .11, 8, 26, Math.PI * 1.1)), glow, 40), hush = many(keep(new THREE.TorusGeometry(1, .065, 6, 40)), glow, 96)
   const puffG = keep(new THREE.PlaneGeometry(2.9, 2.9)), puffs = many(puffG, keep(puffMaterial()), PUFFS, 5), puffAt = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 3), 3), bits = many(keep(new THREE.BoxGeometry(1, 1, 1)), glow, BITS)
   const noteMap = keep((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; x.font = '900 60px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = '#17121f'; x.strokeText('♪', 32, 34); x.fillStyle = '#fff'; x.fillText('♪', 32, 34); return new THREE.CanvasTexture(c) })())
   const notes = many(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: noteMap, transparent: true, alphaTest: .4, fog: false })), NOTES, 6)
@@ -115,7 +126,11 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   let sparks: Sparks | null = null
   const light = () => { if (look === '3d' && !lite && !o.reduced) sparks ??= createSparks(renderer, 'toon-hit/ToonHit.efkefc', 40) }, flare = (x: number, y: number, radius: number) => { if (look === '3d') sparks?.play({ x, y, z: .6 }, radius / 4.6, { skip: 13, speed: 1.4, turn: Math.random() * 6 }) }
   light()
-  const after = lite ? null : createGlow(renderer); let glowing = Boolean(after)
+  const after = lite ? null : createGlow(renderer); let glowing = Boolean(after), dim = false
+  // Shadows go by fading them, which needs no shader to be built again. What the phone could not do last time it does not try again today.
+  const shadeless = () => { dim = true; sun.shadow.intensity = 0; renderer.shadowMap.autoUpdate = false }, remember = () => { try { sessionStorage.setItem('danz-bafle-quality', JSON.stringify([ratio, dim, glowing])) } catch { /* Optional. */ } }
+  if (!lite) try { const kept = JSON.parse(sessionStorage.getItem('danz-bafle-quality') ?? 'null') as [number, boolean, boolean] | null; if (kept) { ratio = Math.min(ratio, kept[0]); if (kept[1]) shadeless(); glowing &&= kept[2] } } catch { /* Optional. */ }
+  let ready = false, wanted: Who[] | null = null
   let W = 1, H = 1, tall = 8, base = -1.5, lift = 0
   const api: Stage = {
     view: 16,
@@ -131,20 +146,22 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
         case 'melee': pop(fx.x, fx.y, 9, ['#ffffff', '#ff7a2a', '#ffc04a'], 6); shake = Math.max(shake, .1); break
         case 'dance': pop(fx.x, fx.y, 2, FLOAT_COLORS, 2.4, true); break
         case 'boom': {
-          const n = fx.size < 1.25 ? 1 : 3; shake = Math.max(shake, .12 + fx.size * .07); { const s = Math.min(1.9, fx.size); ring(fx.x, fx.y, .2, s * 1.15, .24, '#ff2f4a'); ring(fx.x, fx.y, .1, s * .8, .26, '#ffd08a', .05) }
+          const n = fx.size < 1.25 ? 1 : 3; shake = Math.max(shake, .12 + fx.size * .07); { const s = Math.min(1.9, fx.size); ring(fx.x, fx.y, .2, s * 1.15, .24, '#f4ead0'); ring(fx.x, fx.y, .1, s * .8, .26, '#ffd08a', .05) }
           smoke.push({ x: fx.x, y: fx.y, z: .3, vx: 0, vy: 0, r: fx.size * .42, age: 0, life: .11, color: '#ffffff', heat: 1 })
           for (let i = 0; i < n * 2 + 2; i++) { const a = Math.random() * 6.28, r = fx.size * Math.random() * .45; smoke.push({ x: fx.x + Math.cos(a) * r, y: fx.y + Math.sin(a) * r * .8, z: -.35 + i * .02, vx: Math.cos(a) * fx.size * 1.5, vy: Math.sin(a) * fx.size + 1.3, r: Math.min(.95, fx.size * (.26 + Math.random() * .2)), age: -i * .025, life: .34 + Math.random() * .2, color: '#8a6a78', heat: 1 }) }
           for (let i = 0; i < n; i++) { const a = i / n * 6.28, r = fx.size * (.25 + Math.random() * .5); smoke.push({ x: fx.x + Math.cos(a) * r * .5, y: fx.y + Math.sin(a) * r * .5, z: -.6, vx: Math.cos(a) * fx.size * 2.6, vy: Math.sin(a) * fx.size * 2.2 + 1, r: Math.min(.34, fx.size * .16), age: 0, life: .24 + Math.random() * .12, color: '#8a6a78' }) }
-          pop(fx.x, fx.y, 11, ['#17151d', '#ff2f4a', '#ffd08a', '#6b4a30'], 9); break
+          pop(fx.x, fx.y, 11, ['#17151d', '#ff9a3c', '#ffd08a', '#6b4a30'], 9); break
         }
         case 'land': case 'jump': for (const d of [-1, 1]) smoke.push({ x: fx.x, y: fx.y + .1, z: .3, vx: d * 1.6, vy: .5, r: .14, age: 0, life: .3, color: '#8a8590' }); break
         case 'hurt': case 'vanhurt': shake = Math.max(shake, .24); pop(fx.x, fx.y, 8, ['#ff3b4c', '#ffffff'], 5); break
         case 'rescue': case 'win': case 'checkpoint': pop(fx.x, fx.y, fx.type === 'win' ? 26 : 9, FLOAT_COLORS, fx.type === 'win' ? 7 : 3.4, true); break
-        case 'absorb': ring(fx.x, fx.y, 1.5, .25, .22, '#ff2f4a', 0, .9); pop(fx.x, fx.y, 3, ['#ff2f4a', '#ffd08a'], 2.6, true); break
-        case 'drop': blast = 1; flare(fx.x, fx.y, 5.5); shake = .5; for (let i = 0; i < 4; i++) ring(fx.x, fx.y, .4, 6.4 - i * .8, .5, i % 2 ? '#ffd08a' : '#ff2f4a', i * .07, .9 - i * .1); pop(fx.x, fx.y, 14, FLOAT_COLORS, 9, true); break
+        case 'absorb': ring(fx.x, fx.y, 1.5, .25, .22, '#ffc04a', 0, .9); pop(fx.x, fx.y, 3, ['#ffc04a', '#ffffff'], 2.6, true); break
+        case 'drop': blast = 1; flare(fx.x, fx.y, 5.5); shake = .5; for (let i = 0; i < 4; i++) ring(fx.x, fx.y, .4, 6.4 - i * .8, .5, i % 2 ? '#fff3d8' : '#ffa53c', i * .07, .9 - i * .1); pop(fx.x, fx.y, 14, FLOAT_COLORS, 9, true); break
         case 'homer': flare(fx.x, fx.y, 1.7); shake = Math.max(shake, .26); ring(fx.x, fx.y, .1, 1.7, .26, '#ffffff', 0, .9); pop(fx.x, fx.y, 9, ['#ffffff', '#ffd23f'], 8); break
         case 'spring': ring(fx.x, fx.y + .1, .3, 1.3, .25, '#7ae0ff'); pop(fx.x, fx.y + .2, 3, FLOAT_COLORS, 3, true); break
-        case 'windup': case 'drip': case 'steam': case 'sweep': case 'swing': case 'wind': break
+        case 'secret': ring(fx.x, fx.y, .2, 2.2, .4, '#ffd23f'); ring(fx.x, fx.y, .1, 1.4, .34, '#fff3b0', .08); pop(fx.x, fx.y, 16, ['#ffd23f', '#fff3b0', '#ffffff'], 5, true); break
+        case 'open': shake = Math.max(shake, .14); pop(fx.x, fx.y, 9, ['#6b4a30', '#ffd08a', '#17151d'], 5); for (const d of [-1, 1]) smoke.push({ x: fx.x, y: fx.y, z: -.8, vx: d * 2, vy: .6, r: .4, age: 0, life: .4, color: '#8a8590' }); break
+        case 'gate': case 'dark': case 'windup': case 'drip': case 'steam': case 'sweep': case 'swing': case 'wind': break
         case 'mark': marks.push({ x: fx.x, age: 0 }); break
         case 'quake': shake = Math.max(shake, .22); ring(fx.x, fx.y + .1, .3, 1.5, .25, '#ff7a2a'); pop(fx.x, fx.y + .2, 6, ['#c4b09a', '#8a7a6a'], 4); break
         case 'shock': shake = Math.max(shake, .2); break
@@ -153,6 +170,16 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       }
     },
     project(x, y) { const v = new THREE.Vector3(x, y, 0).project(camera); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H } },
+    warm(g) {
+      if (ready) return 0
+      wanted ??= [...new Set<Who>([o.hero, ...g.captives.filter(c => !c.away).map(c => c.who), ...[...g.level.spawns.map(s => s.kind), ...g.level.ambushes.flatMap(a => a.waves.flat().map(e => e.kind))].filter(k => !THINGS.has(k) && k !== 'paloma') as Who[]])].filter(w => !castReady(w))
+      const who = wanted.shift(); if (who) { new Person(who, steps, inkBody, false).dispose(); return wanted.length + 1 }
+      // One picture with a bit of everything, far to the left, so that every shader is built before it is needed.
+      ready = true; const extras = [water, foam, ray, aim, boss, digger, bit, copier, copter, van, club, gun], shown = extras.map(x => x.visible); extras.forEach(x => { x.visible = true })
+      for (const m of [beam, wave, hush, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) { m.count = 0; place(m, -900, 0, 0, 0, 0, 0, 1, 1, 1, '#ffffff'); m.visible = true }
+      if (glowing && look === '3d') after!.compile(scene, camera); else renderer.compile(scene, camera); extras.forEach((x, i) => { x.visible = shown[i] })
+      return 0
+    },
     render(g, dt, beats) {
       time += dt; dt_ = dt; blast = Math.max(0, blast - dt * .8); wide += ((g.boss ? 1 : 0) - wide) * Math.min(1, dt * 2.5); if (Math.abs(wide - framed) > .004 || (g.boss ? wide > .99 && framed !== 1 : false)) { if (g.boss && wide > .99) wide = 1; framed = wide; frame() }
       const count = o.reduced ? 0 : beats ?? time * 2.3, beat = o.reduced ? 0 : Math.exp(-4 * (count - Math.floor(count)))
@@ -166,19 +193,19 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       
       // Hero
       const h = g.hero, blink = h.safe > 0 && g.phase === 'play' && Math.floor(time * 16) % 2 === 0, me = person('hero', o.hero), dead = g.phase === 'dead', won = g.phase === 'win' && !h.inVan, batting = h.melee > 0 && !dead && !won && !h.inVan
-      const hero: PoseIn = { x: h.x, y: h.y, z: 0, face: h.face, stride: h.stride, pace: Math.abs(h.vx) / 5.8, ground: h.ground, vy: h.vy, crouch: h.crouch ? 1 : 0, act: dead ? 'down' : won ? 'cheer' : batting ? 'bat' : 'gun', swing: batting ? 1 - h.melee / .25 : h.throwing > 0 ? h.throwing / .25 : 0, aim: h.aim, recoil: h.recoil, time, style: 0, flash: h.hurt > .1 ? 2 : blink ? .3 : 0, beat, load: h.load }
+      const hero: PoseIn = { x: h.x, y: h.y, z: 0, face: h.face, stride: h.stride, pace: Math.abs(h.vx) / 5.8, ground: h.ground, vy: h.vy, crouch: h.crouch ? 1 : 0, act: dead ? 'down' : won ? 'cheer' : batting ? 'bat' : 'gun', swing: batting ? 1 - h.melee / .25 : h.throwing > 0 ? h.throwing / .25 : 0, aim: h.aim, recoil: h.recoil, time, style: 0, flash: h.hurt > .1 ? 2 : blink ? .3 : 0, beat, load: h.load, force: FORCE[h.weapon], ouch: Math.max(0, Math.min(1, (h.hurt - .1) * 5)) }
       if (h.inVan) { me.group.visible = false; gun.visible = club.visible = false }
-      else { const hand = me.pose(hero, dt); gun.matrix.copy(hand); club.matrix.copy(hand); club.visible = batting; if (batting && h.melee < .2) { const k = 1 - h.melee / .25; place(wave, h.x + h.face * .5, h.y + (h.crouch ? .7 : 1.2), .5, 0, h.face < 0 ? Math.PI : 0, 1.2 - k * 2.2, 1.1 + k * .3, 1.1 + k * .3, .5, h.homer > 0 ? '#ffd23f' : '#ffffff') } me.group.visible = true; if (h.load >= 4 && !o.reduced) { const s = .62 + beat * .3; place(hush, h.x - h.face * .42, h.y + 1.45, -.5, 0, 0, 0, s, s, .4, '#ff2f4a') } gun.visible = !dead && !won && !batting; shade(h.x, Math.max(0, floorOf(g, h.x, h.y)), 0, 1.1) }
+      else { const hand = me.pose(hero, dt); gun.matrix.copy(hand); club.matrix.copy(hand); club.visible = batting; if (batting && h.melee < .2) { const k = 1 - h.melee / .25; place(wave, h.x + h.face * .5, h.y + (h.crouch ? .7 : 1.2), .5, 0, h.face < 0 ? Math.PI : 0, 1.2 - k * 2.2, 1.1 + k * .3, 1.1 + k * .3, .5, h.homer > 0 ? '#ffd23f' : '#ffffff') } me.group.visible = true; if (h.load >= 4 && !o.reduced) { const s = .62 + beat * .3; place(hush, h.x - h.face * .42, h.y + 1.45, -.5, 0, 0, 0, s, s, .4, '#ffb03c') } gun.visible = !dead && !won && !batting; shade(h.x, Math.max(0, floorOf(g, h.x, h.y)), 0, 1.1) }
 
       // Neighbours: awake at the front, dancing at the back.
       for (const f of g.foes) {
         if (Math.abs(f.x - g.cam) > api.view / 2 + 2.5) continue
         if (f.kind === 'paloma') { bird(f); shade(f.x, 0, 0, .7); continue }
         if (THINGS.has(f.kind)) { thingFoe(f, f.kind as ThingKind); shade(f.x, 0, 0, f.kind === 'megafono' ? 1.5 : .9); continue }
-        const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind as Person['who']), back = dancing ? Math.min(1.2, f.act * 3) : f.kind === 'senora' ? .3 : 0, wind = windup(f.kind)
+        const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind as Person['who']), grooving = (f.groove ?? 0) > 0, back = dancing ? Math.min(1.2, f.act * 3) : f.kind === 'senora' ? .3 : 0, wind = windup(f.kind)
         const swing = f.state === 'windup' ? .65 * (1 - Math.max(0, f.act) / wind) + .05 : f.state === 'recover' && f.kind !== 'escoba' && f.kind !== 'paraguas' || f.state === 'lunge' ? .85 : 0
-        const act: PoseIn['act'] = dancing ? 'cheer' : f.state === 'scared' ? 'panic' : f.kind === 'yogui' ? 'lotus' : f.kind === 'paraguas' ? f.ground ? 'broom' : 'umbrella' : f.kind === 'escoba' ? 'broom' : f.kind === 'obrero' ? 'drill' : f.kind === 'presidente' && f.shield > 0 ? 'shield' : 'walk'
-        const m = p.pose({ x: f.x, y: f.y, z: -back, face: f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, style: f.id % 7, flash: f.hurt > 0 && !dancing ? 1 : 0, spin: dancing && !o.reduced ? -f.face * f.act * 8 : 0, size: dancing ? 1 - Math.max(0, f.act - .8) * .8 : 1 }, dt)
+        const act: PoseIn['act'] = grooving ? 'dance' : dancing ? 'cheer' : f.state === 'scared' ? 'panic' : f.kind === 'yogui' ? 'lotus' : f.kind === 'paraguas' ? f.ground ? 'broom' : 'umbrella' : f.kind === 'escoba' ? 'broom' : f.kind === 'obrero' ? 'drill' : f.kind === 'presidente' && f.shield > 0 ? 'shield' : 'walk'
+        const m = p.pose({ x: f.x, y: f.y, z: -back, face: f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, style: f.id % 7, flash: f.hurt > 0 && !dancing ? 1 : 0, spin: dancing && !o.reduced ? -f.face * f.act * 4.5 : 0, size: dancing ? 1 - Math.max(0, f.act - .8) * .8 : 1 }, dt)
         // What is about to fly is seen in the hand first.
         const hand = f.state === 'windup' ? ({ vecino: 'zapatilla', senora: 'maceta', portero: 'llaves', abogada: 'burofax', socorrista: 'flotador' } as Partial<Record<EnemyKind, string>>)[f.kind] : undefined; if (hand) for (const i of shotG[hand]) place(i, m.elements[12], m.elements[13] + .12, m.elements[14], 0, 0, f.kind === 'vecino' ? .6 : 0, 1.15)
         if (!dancing) shade(f.x, f.y > .1 && f.ground ? f.y : Math.max(0, floorOf(g, f.x, f.y)), -back, 1)
@@ -197,6 +224,15 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       for (const [key, p] of people) if (!used.has(key)) { p.dispose(); people.delete(key) }
 
       crossing(g, dt); drawWind(g, dt)
+      g.secrets.forEach((s, i) => {
+        const { disc, nook } = golds[i], near = Math.abs(s.x - g.cam) < api.view / 2 + 1; disc.visible = near && !s.shut && !s.found; if (nook) nook.visible = near && s.shut
+        if (disc.visible) { disc.position.set(s.x, s.y + Math.sin(time * 3) * .08, .1); disc.rotation.y = time * 2.6; const p = o.reduced ? .5 : (time * .8 + i * .3) % 1; place(hush, s.x, s.y, -.1, 0, 0, 0, .45 + p * .5, .45 + p * .5, .3, '#ffd23f') }
+        else if (nook?.visible) nook.scale.setScalar(1 + beat * .07)
+      })
+      ;(g.level.gates ?? []).forEach((v, i) => { const b = bars[i], k = barrier(g, v), t = (g.time + v.phase) % 3.6; b.visible = Math.abs(v.x - g.cam) < api.view / 2 + 1.5; b.position.y = 3.3 - 2.25 * k; b.rotation.z = t < .9 && !o.reduced ? Math.sin(time * 40) * .02 : 0; paint(b, t < .9 && Math.floor(t * 5) % 2 === 0) })
+      if (wading(g) && Math.abs(h.vx) > 1 && dt > 0 && Math.random() < .5) dust.push({ x: h.x, y: .15, z: .3, vx: -h.vx * .3 + rnd(1), vy: 2.4 + Math.random(), vz: rnd(1), s: .1, age: 0, life: .35, color: '#c8f4e0' })
+      if (other) { const w = windAt(g), t = w ? w.t - GUST.warn : -1; other.visible = !g.boss && t > -.35 && t < GUST.blow + .4; other.position.set(g.cam + api.view / 2 + 26 - (t + .35) * 36, 0, -2.5) }
+      const night = dark(g); hemi.intensity = 1.7 * (1 - night * .74); sun.intensity = 2.6 * (1 - night * .82); (scene.fog as THREE.Fog).color.multiplyScalar(1 - night * .7)
       const v = g.van; van.visible = !v.gone && Math.abs(v.x - g.cam) < api.view / 2 + 3
       if (van.visible) { const drive = h.inVan ? 1 : 0, bump = Math.sin(time * 26) * .018 * drive + Math.abs(Math.sin(time * 6.6)) * .05; van.position.set(v.x, v.y + bump, -.1); van.rotation.z = -v.vx * .006 + (v.ground ? 0 : v.vy * .012); van.scale.set(1, 1 + Math.abs(Math.sin(time * 6.6)) * .018, 1); cannon.rotation.set(0, h.face < 0 && drive ? Math.PI : 0, drive ? v.aim : .25); cannon.scale.setScalar(1 + v.recoil * .13); paint(van, v.hurt > 0); shade(v.x, 0, 0, 3.8) }
       drawBoss(g)
@@ -206,7 +242,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
 
       for (const s of g.shots) {
         const turn = Math.atan2(s.vy, s.vx)
-        if (s.kind === 'laser') place(beam, s.x, s.y, 0, 0, 0, turn, 1, 1, 1, Math.floor(s.age * 30) % 2 ? '#ff3a4a' : '#ffffff')
+        if (s.kind === 'laser') place(beam, s.x, s.y, 0, 0, 0, turn, 1, 1, 1, Math.floor(s.age * 30) % 2 ? '#5fd8ff' : '#ffffff')
         else if (s.kind === 'graves') { for (let i = 0; i < 3; i++) place(wave, s.x - Math.cos(turn) * i * .3, s.y - Math.sin(turn) * i * .3, 0, 0, 0, turn - Math.PI * .55, s.size * (1 - i * .24), s.size * (1 - i * .24), 1, ['#ffd08a', '#ff7a2a', '#a8321c'][i]) }
         else if (s.kind === 'temblor') { for (let i = 0; i < 2; i++) place(wave, s.x - Math.sign(s.vx) * i * .3, s.y - .3, .1, 0, 0, -.15, .55 - i * .2, .75 - i * .3, 1, i ? '#ffd08a' : '#ff7a2a'); if (Math.random() < .4) dust.push({ x: s.x, y: .1, z: .3, vx: rnd(1), vy: 2.5, vz: 0, s: .1, age: 0, life: .3, color: '#c4b09a' }) }
         else if (s.kind === 'chist') { for (let i = 0; i < 2; i++) place(hush, s.x - Math.sign(s.vx) * i * .22, s.y, 0, 0, 1.15, 0, s.size * (1 - i * .3), s.size * (1 - i * .3), 1, i ? '#ffffff' : '#ff3b4c') }
@@ -217,7 +253,8 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
           if (s.kind === 'bateada') place(beam, s.x - Math.cos(turn) * .9, s.y - Math.sin(turn) * .9, -.05, 0, 0, turn, 1.1, 1.6, 1, '#ffd23f')
           const tail = { bajo: '#ff9a3a', bola: '#9aa4b8', cohete: Math.random() < .5 ? '#ffd23f' : '#ff7a2a', vinilo: '#ffd98a' }[s.kind as 'bajo']; if (tail) dust.push({ x: s.x - Math.cos(turn) * .3, y: s.y - Math.sin(turn) * .3, z: 0, vx: 0, vy: 0, vz: 0, s: .1, age: 0, life: .22, color: tail })
         }
-        if (!s.mine && s.kind !== 'chist' && s.kind !== 'temblor') shade(s.x, 0, 0, .5)
+        // Red belongs to whatever hurts: a thin halo on everything they throw.
+        if (!s.mine && s.kind !== 'chist' && s.kind !== 'temblor') { shade(s.x, 0, 0, .5); const r = s.size + .1; place(hush, s.x, s.y, -.12, 0, 0, 0, r, r, .3, '#ff2f4a') }
       }
 
       // Notes rise from the party; everything loose falls and fades by shrinking.
@@ -229,17 +266,18 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       for (const m of [beam, wave, hush, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0 }
       puffAt.needsUpdate = true
 
+      if (aim.visible) { stripes.repeat.set(aim.scale.x / .8, aim.scale.y / .8); stripes.offset.x = o.reduced ? 0 : -time * .6; aim.material.opacity = o.reduced ? .42 : .4 + Math.sin(time * 9) * .1 }
       if (look === 'pixel') { renderer.setRenderTarget(small); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(screen, flat) } else if (glowing) after!.draw(scene, camera); else renderer.render(scene, camera)
       if (look === '3d') sparks?.draw(camera, dt)
       // A phone that cannot keep up gets fewer pixels first and no shadows later.
-      if (!lite && dt > 0) { frames++; spent += dt; if (frames >= 90) { slow = spent / frames > 1 / 42 ? slow + 1 : 0; frames = 0; spent = 0; if (slow >= 2) { slow = 0; if (look === '3d' && ratio > 1) { ratio = Math.max(1, ratio - .5); fit() } else if (glowing && look === '3d') glowing = false; else if (renderer.shadowMap.enabled && sun.castShadow) sun.castShadow = false } } }
+      if (!lite && dt > 0) { frames++; spent += dt; if (frames >= 90) { slow = spent / frames > 1 / 42 ? slow + 1 : 0; frames = 0; spent = 0; if (slow >= 2) { slow = 0; if (look === '3d' && ratio > 1) { ratio = Math.max(1, ratio - .5); fit() } else if (!dim) shadeless(); else if (glowing && look === '3d') glowing = false; remember() } } }
     },
-    dispose() { sparks?.dispose(); el.removeEventListener('webglcontextlost', lost); for (const p of people.values()) p.dispose(); street.dispose(); for (const t of trash) t.dispose(); after?.dispose(); forgetCasts(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
+    dispose() { sparks?.dispose(); el.removeEventListener('webglcontextlost', lost); for (const p of people.values()) p.dispose(); street.dispose(); for (const t of trash) t.dispose(); after?.dispose(); releaseCasts(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
   }
   /** How much street fits; against the machine an upright phone steps back until both are in the picture. */
   const frame = () => {
-    const aspect = W / H, least = 9.6 + 5.4 * framed; tall = aspect > 1.2 ? 7.8 : 9.4; if (tall * aspect < least) tall = least / aspect; if (tall * aspect > 18.5) tall = 18.5 / aspect
-    base = aspect > 1.2 ? -1.75 : -1.5; api.view = tall * aspect
+    const aspect = W / H, least = 9.6 + 5.4 * framed; tall = aspect > 1.2 ? 8.5 : 9.4; if (tall * aspect < least) tall = least / aspect; if (tall * aspect > 18.5) tall = 18.5 / aspect
+    base = aspect > 1.2 ? -2.6 : -1.5; api.view = tall * aspect
   }
   const fit = () => {
     if (look === 'pixel') { const rows = Math.round(PIXEL_ROWS * Math.max(1, tall / 8)), cols = Math.round(rows * W / H); small.setSize(cols, rows); post.uniforms.size.value.set(cols, rows); renderer.setPixelRatio(lite ? .5 : Math.min(2, window.devicePixelRatio || 1)) } else renderer.setPixelRatio(ratio)
@@ -281,7 +319,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
     for (const v of g.level.vents) if (Math.abs(v.x - g.cam) < api.view / 2 + 1 && dt > 0) { const t = (g.time + v.phase) % VENT.every; if (blowing(g, v)) smoke.push({ x: v.x + rnd(.14), y: .15, z: rnd(.2), vx: rnd(.4), vy: 7.5, r: .3, age: 0, life: .42, color: Math.random() < .5 ? '#ffffff' : '#dfe8ee' }); else if (t < VENT.warn && Math.random() < .35) smoke.push({ x: v.x + rnd(.2), y: .1, z: .1, vx: rnd(.3), vy: 1.4, r: .11, age: 0, life: .4, color: '#ffffff' }) }
     for (const t of sweeps.values()) t.visible = false
     for (const s of g.sweeps) { const t = sweeps.get(s.kind); if (!t || s.wait > 0) continue; t.visible = true; t.position.set(s.x, s.kind === 'vagoneta' || s.kind === 'coche' ? Math.abs(Math.sin(time * 30)) * .02 : 0, 0); if (s.kind === 'sabana') t.rotation.z = Math.sin(time * 9) * .1; else if (s.kind === 'carrito') { t.rotation.z = Math.sin(time * 40) * .03; shade(s.x, 0, 0, 1.2) } else if (s.kind === 'vagoneta' || s.kind === 'coche') { place(blobs, s.x, .03, 0, -Math.PI / 2, 0, 0, 3.4, 1.6, 1); if (Math.random() < .6) dust.push({ x: s.x + 1, y: .1, z: .7, vx: 4, vy: 2, vz: 0, s: .08, age: 0, life: .3, color: s.kind === 'coche' ? '#8a8590' : '#ffd23f' }) } }
-    const warned = g.sweeps.find(s => s.wait > 0); if (warned) { const S = SWEEP[warned.kind]; aim.visible = Math.floor(time * 10) % 2 === 0; aim.position.set(g.cam, (S.y0 + S.y1) / 2, .3); aim.scale.set(api.view, S.y1 - S.y0, 1) } else if (!g.boss) aim.visible = false
+    const warned = g.sweeps.find(s => s.wait > 0); if (warned) { const S = SWEEP[warned.kind]; aim.visible = true; aim.position.set(g.cam, (S.y0 + S.y1) / 2, .3); aim.scale.set(api.view, S.y1 - S.y0, 1) } else if (!g.boss) aim.visible = false
     marks = marks.filter(m => { m.age += dt; if (m.age > 1.05) return false; place(blobs, m.x, .05, 0, -Math.PI / 2, 0, 0, .7 + m.age, .5 + m.age * .5, 1); place(hush, m.x, .08, 0, -Math.PI / 2, 0, 0, .75, .5, .4, Math.floor(m.age * 10) % 2 ? '#ff3b4c' : '#ffd08a'); return true })
   }
   /** Gusts: loose papers first, then lines that cross the picture while it pushes. */
@@ -294,9 +332,9 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const drawCopier = (g: Game) => {
     const b = g.boss; copier.visible = Boolean(b); if (!b) return
     const from = b.x - BOSS_BOX.half, jam = b.move === 'atasco', out = b.move === 'fuera'
-    copier.position.set(b.x + (jam || out ? rnd(.05) : 0), Math.abs(Math.sin(time * (b.move === 'papel' ? 26 : 9))) * .03, -.3); copier.rotation.z = out ? -.05 : jam ? .03 : 0; paint(copier, b.hurt > .05); place(blobs, b.x, .03, 0, -Math.PI / 2, 0, 0, 5.4, 2.4, 1)
-    if (b.move === 'escaner' && b.t < .9) { aim.visible = Math.floor(b.t * 12) % 2 === 0; aim.position.set((from + g.level.boss.from) / 2, .5, .3); aim.scale.set(from - g.level.boss.from, 1, 1) }
-    const x = scan(g, b); if (x !== null) { ray.visible = true; ray.position.set(x, .55, .5); ray.rotation.z = 0; ray.scale.set(.85, 1.15, 1); for (const d of [-.14, 0, .14]) place(beam, x + d, .52, .5, 0, 0, Math.PI / 2, .72, d ? 1 : 2.4, 2, d ? '#7affd8' : '#ffffff') }
+    copier.position.set(b.x + (jam || out ? rnd(.05) : 0), Math.abs(Math.sin(time * (b.move === 'papel' ? 26 : 9))) * .03, -.3); copier.rotation.z = out ? sway() : jam ? .03 : 0; copier.scale.y = squash(b.move === 'escaner' && b.t < .9 || b.move === 'papel' && b.t < .75, b.move === 'escaner' && b.t < 1.2 || b.move === 'sellos' && b.t < .7); paint(copier, b.hurt > .05); place(blobs, b.x, .03, 0, -Math.PI / 2, 0, 0, 5.4, 2.4, 1)
+    if (b.move === 'escaner' && b.t < .9) { aim.visible = true; aim.position.set((from + g.level.boss.from) / 2, b.roof ? 2.6 : .5, .3); aim.scale.set(from - g.level.boss.from, b.roof ? 1.6 : 1, 1) }
+    const x = scan(g, b); if (x !== null) { ray.visible = true; const y = b.roof ? 2.6 : .55, tallRay = b.roof ? 1.7 : 1.15; ray.position.set(x, y, .5); ray.rotation.z = 0; ray.scale.set(.85, tallRay, 1); for (const d of [-.14, 0, .14]) place(beam, x + d, y, .5, 0, 0, Math.PI / 2, tallRay * .63, d ? 1 : 2.4, 2, d ? '#7affd8' : '#ffffff') }
     if (b.move === 'papel' && b.t < .75 || b.move === 'copias') place(hush, from - .2, 1.4, .6, 0, .9, 0, .7 + Math.sin(time * 20) * .1, undefined, 1, '#ff3b4c')
     if (dt_ > 0 && (stuck(b) || out) && Math.random() < .5) dust.push({ x: from + rnd(.4), y: 1.6 + Math.random() * 2, z: .6, vx: rnd(3) - 1, vy: 4, vz: 0, s: .2, age: 0, life: .7, color: '#ffffff' })
     if (dt_ > 0 && (stuck(b) ? Math.random() < .5 : b.hp < b.max * .66 && Math.random() < .1)) smoke.push({ x: b.x + .6, y: 3.4, z: 0, vx: .4, vy: 1.4, r: .3, age: .25, life: .9, color: '#5a525e' })
@@ -306,7 +344,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
     const b = g.boss; copter.visible = Boolean(b); if (!b) return
     const from = g.level.boss.from, to = g.level.boss.to, tilt = dt_ > 0 ? Math.max(-.3, Math.min(.3, (b.x - was) / dt_ * -.02)) : copter.rotation.z; was = b.x
     copter.position.set(b.x + (stuck(b) || b.move === 'fuera' ? rnd(.05) : 0), b.y, 0); copter.rotation.z += (tilt + (stuck(b) ? Math.sin(time * 7) * .1 : 0) - copter.rotation.z) * .2; blades.rotation.y = time * (stuck(b) ? 5 : 27); paint(copter, b.hurt > .05); shade(b.x, 0, 0, 4.4)
-    if (b.move === 'pasada' && b.t < 1.25) { aim.visible = Math.floor(b.t * 12) % 2 === 0; aim.position.set((from + to) / 2, 2.35, .3); aim.scale.set(to - from, 1.9, 1) }
+    if (b.move === 'pasada' && b.t < 1.25) { aim.visible = true; aim.position.set((from + to) / 2, 2.35, .3); aim.scale.set(to - from, 1.9, 1) }
     if (b.move === 'foco') { const h = g.hero, x0 = b.x - 1.1, y0 = b.y + .35, dx = h.x - x0, dy = h.y + .8 - y0, d = Math.hypot(dx, dy); ray.visible = true; ray.position.set(x0 + dx / 2, y0 + dy / 2, .35); ray.rotation.z = Math.atan2(dy, dx); ray.scale.set(d, .7 + (b.t < 1.2 ? .5 : 0), 1); if (b.t < 1.2) place(hush, h.x, h.y + .8, .6, 0, 0, 0, 1.3 - b.t * .5, undefined, .5, Math.floor(time * 10) % 2 ? '#ff3b4c' : '#fff3b8') }
     if (stuck(b)) for (let i = 0; i < 2; i++) place(beam, b.x + 1 + rnd(.8), b.y + 2 + rnd(.3), .5, 0, 0, rnd(3), .5, 1.4, 1, i ? '#ffffff' : '#7ae0ff')
     if (dt_ > 0 && (stuck(b) || b.move === 'fuera' ? Math.random() < .5 : b.hp < b.max * .66 && Math.random() < .14)) smoke.push({ x: b.x + 1, y: b.y + 1.7, z: 0, vx: 1.4, vy: 1, r: .32, age: .25, life: .9, color: '#5a525e' })
@@ -314,28 +352,32 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const drawDigger = (g: Game) => {
     const b = g.boss; digger.visible = bit.visible = Boolean(b); if (!b) return
     const out = drill(b), busy = b.move === 'taladro', tremble = busy && b.t < 1 || b.move === 'fuera' ? rnd(.07) : 0, from = b.x - BOSS_BOX.half
-    digger.position.set(b.x + .5 + tremble, Math.abs(Math.sin(time * 12)) * .02, -.5); digger.rotation.z = b.move === 'fuera' ? -.05 : 0; cutter.rotation.x = b.move === 'fuera' || stuck(b) ? cutter.rotation.x : time * (busy ? 14 : 3); paint(digger, b.hurt > .05)
+    digger.position.set(b.x + .5 + tremble, Math.abs(Math.sin(time * 12)) * .02, -.5); digger.rotation.z = b.move === 'fuera' ? sway() : 0; digger.scale.y = squash(b.move === 'taladro' && b.t < 1 || b.move === 'corriente' && b.t < 1, b.move === 'taladro' && b.t < 1.3); cutter.rotation.x = b.move === 'fuera' || stuck(b) ? cutter.rotation.x : time * (busy ? 14 : 3); paint(digger, b.hurt > .05)
     // Drill: the whole floor of the arena while it is out.
     bit.position.set(b.x - 1.2 + tremble, .95, 0); bit.scale.set(1.2 + out * (from - g.level.boss.from + .9), 1.08, 1.08); bit.rotation.x = busy && !stuck(b) ? time * 30 : bit.rotation.x; paint(bit, b.hurt > .05)
-    if (busy && b.t < 1) { aim.visible = Math.floor(b.t * 12) % 2 === 0; aim.position.set((from + g.level.boss.from) / 2, .9, .3); aim.scale.set(from - g.level.boss.from + 2, 1.75, 1) }
+    if (busy && b.t < 1) { aim.visible = true; aim.position.set((from + g.level.boss.from) / 2, .9, .3); aim.scale.set(from - g.level.boss.from + 2, 1.75, 1) }
     else if (b.move === 'corriente') {
       const y = b.roof ? 2.5 : .14, spans = b.roof ? g.level.platforms.filter(p => p.x > g.level.boss.from).map(p => [p.x, p.x + p.w]) : [[g.level.boss.from - 1, from]]
-      if (b.t < 1) { aim.visible = !b.roof && Math.floor(b.t * 12) % 2 === 0; aim.position.set((spans[0][0] + spans[0][1]) / 2, .17, .3); aim.scale.set(spans[0][1] - spans[0][0], .34, 1); if (b.roof) for (const [p, q] of spans) for (let x = p + .4; x < q; x += .8) if (Math.random() < .3) dust.push({ x, y, z: .4, vx: rnd(1), vy: 2, vz: 0, s: .1, age: 0, life: .25, color: '#8fe4ff' }) }
+      if (b.t < 1) { aim.visible = !b.roof; aim.position.set((spans[0][0] + spans[0][1]) / 2, .17, .3); aim.scale.set(spans[0][1] - spans[0][0], .34, 1); if (b.roof) for (const [p, q] of spans) for (let x = p + .4; x < q; x += .8) if (Math.random() < .3) dust.push({ x, y, z: .4, vx: rnd(1), vy: 2, vz: 0, s: .1, age: 0, life: .25, color: '#8fe4ff' }) }
       else if (live(b)) for (const [p, q] of spans) for (let x = p + .5; x < q; x += 1) for (const d of [0, 1]) place(beam, x + d * .5, y + .16 + rnd(.12), .5, 0, 0, (d ? -1 : 1) * (.45 + rnd(.2)), .5, 1.5, 1, d ? '#ffffff' : '#7ae0ff')
     } else if (b.move === 'anuncio' && Math.floor(time * 6) % 2) place(hush, from - .3, 2.1, .6, 0, .9, 0, .9, .9, 1, '#ff3b4c')
     if (dt_ > 0 && (stuck(b) ? Math.random() < .5 : b.hp < b.max * .66 && Math.random() < .12)) smoke.push({ x: b.x + 1.4, y: 4.1, z: 0, vx: .4, vy: 1.4, r: .32, age: .25, life: .9, color: '#5a525e' })
     place(blobs, b.x + .8, .03, 0, -Math.PI / 2, 0, 0, 6, 3, 1)
   }
-  let dt_ = 0
+  let dt_ = 0, squashed = 1
+  /** Even the machines leave dancing. */
+  const sway = () => Math.sin(time * 7.2) * .1
+  /** Down while it gathers strength, up when it lets go. */
+  const squash = (gather: boolean, release: boolean) => { squashed += ((gather ? .92 : release ? 1.06 : 1) - squashed) * Math.min(1, dt_ * (gather ? 7 : 22)); return squashed }
   const drawBoss = (g: Game) => {
     ray.visible = false
     if (chief !== 'barredora') { water.visible = foam.visible = boss.visible = false; if (g.boss) aim.visible = false; if (chief === 'tuneladora') drawDigger(g); else if (chief === 'fotocopiadora') drawCopier(g); else drawCopter(g); return }
     const b = g.boss; boss.visible = Boolean(b); water.visible = foam.visible = aim.visible = false; if (!b) return
-    const shakeIt = b.move === 'carga' && b.t < 1 ? rnd(.06) : b.move === 'fuera' ? rnd(.09) : 0; boss.position.set(b.x + shakeIt, Math.abs(Math.sin(time * 14)) * .03, -.2); boss.rotation.z = b.move === 'fuera' ? -.05 : 0
+    const shakeIt = b.move === 'carga' && b.t < 1 ? rnd(.06) : b.move === 'fuera' ? rnd(.09) : 0; boss.position.set(b.x + shakeIt, Math.abs(Math.sin(time * 14)) * .03, -.2); boss.rotation.z = b.move === 'fuera' ? sway() : 0; boss.scale.y = squash(b.move === 'carga' && b.t < 1 || b.move === 'agua' && b.t < .95 || b.move === 'basura' && b.t < .55, b.move === 'carga' && b.t < 2 || b.move === 'agua' && b.t < 1.2)
     brushes.forEach((t, i) => { t.rotation.y = time * (b.move === 'carga' ? 22 : 7) * (i ? -1 : 1) }); beacons.forEach((t, i) => t.scale.setScalar(Math.floor(time * 6 + i) % 2 ? 1.35 : .8)); paint(boss, b.hurt > .05)
     place(blobs, b.x, .03, 0, -Math.PI / 2, 0, 0, 5.6, 2.4, 1)
     const j = jet(b), y = b.roof ? 3.1 : b.low ? .4 : 1.5, from = b.x - BOSS_BOX.half, to = g.level.boss.from - 2; nozzle.rotation.z = b.move === 'agua' ? (b.roof ? -.05 : b.low ? .75 : .5) : b.move === 'basura' ? -.7 : .1
-    if (b.move === 'agua' && !j && b.t <= .95) { aim.visible = Math.floor(b.t * 12) % 2 === 0; aim.position.set((from + to) / 2, y, .3); aim.scale.set(from - to, b.low ? .7 : .85, 1) }
+    if (b.move === 'agua' && !j && b.t <= .95) { aim.visible = true; aim.position.set((from + to) / 2, y, .3); aim.scale.set(from - to, b.low ? .7 : .85, 1) }
     if (j) { water.visible = foam.visible = true; for (const w of [water, foam]) { w.position.set((from + to) / 2, y, -.55); w.scale.set(1 + Math.sin(time * 50) * .1, from - to, 1 + Math.sin(time * 40) * .1) } foam.position.y += Math.sin(time * 30) * .08; for (let i = 0; i < 2; i++) dust.push({ x: to + Math.random() * (from - to), y: y + rnd(.3), z: .3, vx: -5, vy: 1 + Math.random() * 2, vz: rnd(1), s: .13, age: 0, life: .35, color: i ? '#ffffff' : '#8fe4ff' }) }
     if (stuck(b) && b.move === 'carga') { boss.rotation.z = .035; beacons.forEach(t => t.scale.setScalar(.5)) }
     if ((stuck(b) ? Math.random() < .5 : b.hp < b.max * .66 && b.move !== 'fuera' && Math.random() < (b.hp < b.max * .33 ? .2 : .08))) smoke.push({ x: b.x + 1.2, y: 3.6, z: 0, vx: .4, vy: 1.4, r: .32, age: .25, life: .9, color: '#5a525e' })

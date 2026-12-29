@@ -170,6 +170,7 @@ const DIBUJO = {
 };
 
 // ---------- escena ----------
+const ARO = new T3.RingGeometry(.5, .68, 28); ARO.rotateX(-Math.PI / 2); // disco del color de cada cual bajo su ficha
 class Escena {
   constructor(cv) {
     const R = this.R = new T3.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
@@ -182,7 +183,7 @@ class Escena {
     const gl = R.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
     this.suave = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '')) && !location.search.includes('entero');
     this.pinta = 0; if (this.suave) { this.q = .5; sol.castShadow = false; }
-    this.nubes = []; for (let k = 0; k < 9; k++) { const b = new Build(); for (let j = 0; j < 4; j++) b.add(sph(1 - Math.abs(j - 1.5) * .22, 12, 9), '#ffffff', (j - 1.5) * 1.05, (j % 2) * .3, 0, 0, 0, 0, 1, .75, .8); const n = solid(b.geo(), { flat: true }); const a = k / 9 * 6.28; n.position.copy(en(a, 31 + k % 3 * 5, -3 + (k * 7 % 5) * 2.7)); n.rotation.y = a; n.scale.setScalar(1.1 + k % 3 * .4); S.add(n); this.nubes.push(n); }
+    this.nubes = []; for (let k = 0; k < 9; k++) { const b = new Build(); for (let j = 0; j < 4; j++) b.add(sph(1 - Math.abs(j - 1.5) * .22, 12, 9), '#ffffff', (j - 1.5) * 1.05, (j % 2) * .3, 0, 0, 0, 0, 1, .75, .8); const n = solid(b.geo(), { flat: true }); const a = k / 9 * 6.28; n.position.copy(en(a, 31 + k % 3 * 5, -3 + (k * 7 % 5) * 2.7)); n.rotation.y = a; n.scale.setScalar(1.1 + k % 3 * .4); S.add(n); this.nubes.push(n); } this.montaNoche();
     let x0 = null; cv.addEventListener('pointerdown', e => { x0 = e.clientX; this.mov = 0; cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', e => { if (x0 == null) return; const d = e.clientX - x0; x0 = e.clientX; this.mov += Math.abs(d); this.giro -= d * .008; this.toque = 3; });
     cv.addEventListener('pointerup', e => { x0 = null; if (this.mov < 8) this.alTocar?.(e.clientX, e.clientY); }); cv.addEventListener('pointercancel', () => x0 = null);
     addEventListener('resize', () => this.tam()); this.tam(); let last = performance.now(), lentos = 0;
@@ -201,7 +202,7 @@ class Escena {
   tam() { const w = innerWidth, h = innerHeight; this.R.setPixelRatio(this.q); this.R.setSize(w, h, false); this.C.aspect = w / h; this.sw = w; this.sh = h; if (this.parado) this.cuadro(0); }
   mundo() {
     const b = new Build(), S = this.S;
-    const cielo = new T3.Mesh(new T3.SphereGeometry(90, 24, 16), new T3.ShaderMaterial({ side: T3.BackSide, depthWrite: false, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){float k=smoothstep(-.55,.45,normalize(p).y);gl_FragColor=vec4(mix(vec3(.62,.93,.95),vec3(.10,.62,.82),k),1.);}' })); S.add(cielo);
+    const cielo = this.cielo = new T3.Mesh(new T3.SphereGeometry(90, 24, 16), new T3.ShaderMaterial({ side: T3.BackSide, depthWrite: false, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){float k=smoothstep(-.55,.45,normalize(p).y);gl_FragColor=vec4(mix(vec3(.62,.93,.95),vec3(.10,.62,.82),k),1.);}' })); S.add(cielo);
     b.add(cyl(13.9, .5, 13.9, 72), '#7ccb5a', 0, -.3, 0).add(lathe([[0, -7], [2, -6.3], [4.6, -4.4], [9, -2.6], [13, -1.3], [13.8, -.5]], 40), '#b8743f').add(lathe([[0, -7.4], [1.4, -6.9], [3.4, -5.2], [6, -3.6]], 24), '#8f5530');
     b.add(cyl(13.25, .16, 13.25, 72), '#e9d3a4', 0, -.04, 0).add(cyl(10.45, .2, 10.45, 60), '#8ed468', 0, .0, 0);
     // plaza central: torre del reloj y árboles
@@ -223,7 +224,7 @@ class Escena {
     this.recoge(); this.fiesta = 0; this.ocio = 0; this.visto = false;
     this.quitaDados(); (this.pla ??= []).forEach(b => b && this.S.remove(b)); this.pla = []; this.poli.root.position.copy(en(ang(G.poli), PIE - .9, .14)); this.poli.root.rotation.y = ang(G.poli) + .4; this.duelos = null;
     this.T.forEach(m => m && this.S.remove(m, m.userData.cartel)); [...this.P, ...this.act].forEach(j => this.S.remove(j.root)); this.G = G; this.T = []; this.P = []; this.act = [];
-    G.P.forEach((q, p) => { const J = muneco(q.ch, q.gorro), A = muneco(q.ch, q.gorro); this.S.add(J.root, A.root); A.root.visible = false; J.root.scale.setScalar(.82); this.P.push(J); this.act.push(A); J.root.visible = !q.out; this.situar(p); if (q.out) this.muere(p); });
+    G.P.forEach((q, p) => { const J = muneco(q.ch, q.gorro), A = muneco(q.ch, q.gorro); this.S.add(J.root, A.root); A.root.visible = false; J.root.scale.setScalar(.82); this.P.push(J); this.act.push(A); const aro = new T3.Mesh(ARO, new T3.MeshBasicMaterial({ color: Motor.CHARS[q.ch].color })); aro.position.y = .03; J.root.add(aro); J.root.visible = !q.out; this.situar(p); if (q.out) this.muere(p); });
     G.S.forEach((s, i) => { this.tienda(i); if (s.c) this.cascara(i, true); }); this.marcas();
   }
   sitio(p, pos) { if (this.G.P[p].preso) { const a = ang(pos) + (p - 1.5) * .06; return { v: en(a, CASA + .15, .35), a }; } const k = p - 1.5, a = ang(pos) + k * .052; return { v: en(a, PIE + .15 + (p % 2 ? .38 : -.38), .14), a }; }
@@ -309,7 +310,7 @@ class Escena {
     const C = this.C; C.fov = V.f; C.position.copy(en(V.a, V.r, V.h)); const cerca = this.modo === 'duelo' || this.modo === 'cara' || this.modo === 'final' ? 12.1 : this.modo === 'todo' || this.modo === 'menu' ? 0 : 9.8; this.vc = (this.vc ?? 0) + (cerca - (this.vc ?? 0)) * q; C.lookAt(en(V.a, this.vc, V.y));
     this.pieV = (this.pieV ?? 0) + (this.pie - (this.pieV ?? 0)) * q; C.setViewOffset(this.sw, this.sh, 0, this.pieV / 2 - 22, this.sw, this.sh); C.updateProjectionMatrix();
     const s = en(V.a - .55, 13, 15), o = en(V.a, this.vc < 3 ? 1 : 9.5); this.sol.position.copy(s).add(o); this.sol.target.position.copy(o); this.sol.shadow.camera.top = this.vc < 3 ? 17 : 9; const an = this.vc < 3 ? 15 : 8; if (this.sol.shadow.camera.right !== an) { this.sol.shadow.camera.right = an; this.sol.shadow.camera.left = -an; this.sol.shadow.camera.updateProjectionMatrix(); }
-    this.vivir(dt); if (this.temblor > .004) { C.position.x += Math.sin(this.t * 71) * this.temblor; C.position.y += Math.sin(this.t * 93) * this.temblor; }
+    this.vivir(dt); this.vivirNoche(dt); if (this.temblor > .004) { C.position.x += Math.sin(this.t * 71) * this.temblor; C.position.y += Math.sin(this.t * 93) * this.temblor; }
     if (this.suave) { const n = performance.now(); if (n < this.pinta) return; this.R.render(this.S, C); const gl = this.R.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.punto ??= new Uint8Array(4)); const c = performance.now() - n; this.pinta = n + Math.max(120, c * 4); return; } // leer un punto espera a que acabe de pintar: sin eso el coste parece cero
     this.R.render(this.S, C);
   }

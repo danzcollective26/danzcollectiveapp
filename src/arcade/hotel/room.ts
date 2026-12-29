@@ -568,6 +568,19 @@ function blocks(text: string, cell: (u: number, v: number) => void) {
   }
 }
 
+/** Los rótulos encendidos de la pared. De noche se pintan otra vez encima, como luz. */
+export function paintNeon(ctx: CanvasRenderingContext2D, corner: { x: number; y: number }, def: RoomDef, luz = 1) {
+  for (const n of def.neon) {
+    const len = ([...n.text].reduce((w, ch) => w + anchoLetra(ch), 0) - 1) * n.size
+    ctx.globalAlpha = 0.2 * luz
+    wallPanel(ctx, corner, n.side, n.along - 0.15, len + 0.3, n.z - 3, 5 * n.size * 18 + 6, n.tint)
+    ctx.globalAlpha = luz
+    // en la pared izquierda se lee de fondo hacia la esquina
+    blocks(n.text, (u, v) => wallPanel(ctx, corner, n.side, n.side === "left" ? n.along + len - (u + 1) * n.size : n.along + u * n.size, n.size * 0.98, n.z + (4 - v) * n.size * 18, n.size * 18, n.tint))
+  }
+  ctx.globalAlpha = 1
+}
+
 const SLAB = 20, LIP = 14
 export type Painted = { canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number }
 /** Suelo, paredes y rótulos de una sala, de una vez. x,y es dónde cae su esquina en el plano. */
@@ -620,14 +633,7 @@ export function paintRoom(scene: Scene): Painted {
   if (def.id === "bolera") paintPistas(ctx, o, corner)
   for (const p of scene.portals) if (p.wall) paintDoor(ctx, corner, p)
   // rótulos de neón: cada píxel de la letra es un trozo de pared, así no se tuercen
-  for (const n of def.neon) {
-    const len = ([...n.text].reduce((w, ch) => w + anchoLetra(ch), 0) - 1) * n.size
-    ctx.globalAlpha = 0.2
-    wallPanel(ctx, corner, n.side, n.along - 0.15, len + 0.3, n.z - 3, 5 * n.size * 18 + 6, n.tint)
-    ctx.globalAlpha = 1
-    // en la pared izquierda se lee de fondo hacia la esquina
-    blocks(n.text, (u, v) => wallPanel(ctx, corner, n.side, n.side === "left" ? n.along + len - (u + 1) * n.size : n.along + u * n.size, n.size * 0.98, n.z + (4 - v) * n.size * 18, n.size * 18, n.tint))
-  }
+  paintNeon(ctx, corner, def)
   // cada juego tiene su marco y su rótulo en el suelo
   const frame = ({ x, y, w, d }: Rect, c: string) => { for (const [a, b, e, f] of [[x, y, w, 0.1], [x, y + d - 0.1, w, 0.1], [x, y, 0.1, d], [x + w - 0.1, y, 0.1, d]] as const) diamond(ctx, o, a, b, e, f, c) }
   const write = (text: string, x: number, y: number, size: number, c: string) => blocks(text, (u, v) => diamond(ctx, o, x + u * size, y + v * size, size, size, c))

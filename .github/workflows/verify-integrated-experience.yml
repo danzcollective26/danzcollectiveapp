@@ -47,6 +47,9 @@ jobs:
           tests/e2e/snake.spec.ts
           tests/e2e/gallery-admin.spec.ts
           tests/e2e/private-gallery.spec.ts
+      - name: Verify HOTEL DANZ on a phone
+        if: ${{ !cancelled() && matrix.viewport == 'mobile' }}
+        run: npm run test:e2e -- --project=mobile --workers=2 --max-failures=4 tests/e2e/hotel.spec.ts
       - name: Save integration report
         if: always()
         uses: actions/upload-artifact@v4

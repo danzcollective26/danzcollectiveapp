@@ -1,5 +1,5 @@
 /** Los ruidos de los objetos, hechos con tonos cortos. Sin archivos de audio. */
-import type { StudioSound } from "../idle/studio/sound.ts"
+import type { HotelSound } from "./sonido.ts"
 
 type Tono = [hz: number, len: number, tipo: OscillatorType, vol: number, cuando?: number]
 const sine = "sine", saw = "sawtooth", sq = "square", tri = "triangle"
@@ -76,9 +76,9 @@ const RUIDOS = {
   pez: [[220, 0.14, sq, 0.06], [277, 0.14, sq, 0.06, 150], [330, 0.14, sq, 0.06, 300], [277, 0.14, sq, 0.06, 450], [220, 0.3, sq, 0.06, 600]],
 } satisfies Record<string, Tono[]>
 export type Ruido = keyof typeof RUIDOS
-export function suena(s: StudioSound, r: Ruido) { for (const [hz, len, tipo, vol, cuando = 0] of RUIDOS[r] as Tono[]) if (cuando) window.setTimeout(() => s.blip(hz, len, tipo, vol), cuando); else s.blip(hz, len, tipo, vol) }
+export function suena(s: HotelSound, r: Ruido) { for (const [hz, len, tipo, vol, cuando = 0] of RUIDOS[r] as Tono[]) if (cuando) window.setTimeout(() => s.blip(hz, len, tipo, vol), cuando); else s.blip(hz, len, tipo, vol) }
 /** Una nota de cada instrumento. */
-export function nota(s: StudioSound, kind: string, semitonos: number, n: number) {
+export function nota(s: HotelSound, kind: string, semitonos: number, n: number) {
   if (kind === "bateria" || kind === "bombo") { const [hz, len, tipo, vol] = ([[95, 0.22, sine, 0.34], [190, 0.09, tri, 0.26], [6000, 0.05, sq, 0.03], [7500, 0.16, sq, 0.03], [240, 0.14, tri, 0.24], [180, 0.16, tri, 0.24], [130, 0.18, tri, 0.26], [5200, 0.4, sq, 0.025]] as const)[n % 8]!; s.blip(hz, len, tipo, vol); return }
   const hz = (kind === "guitarra" ? 196 : kind === "xilofono" ? 523 : 262) * 2 ** (semitonos / 12)
   if (kind === "synth") { s.blip(hz, 0.3, saw, 0.05); s.blip(hz * 1.005, 0.3, saw, 0.05) }

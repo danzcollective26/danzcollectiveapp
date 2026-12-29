@@ -64,6 +64,12 @@ export function crewGhost(track: TrackId, reverse: boolean, slice = 6): Promise<
 export type Medal = 'oro' | 'plata' | 'bronce'
 export const MEDAL_CUTS: [Medal, number][] = [['oro', .86], ['plata', .93], ['bronce', 1]]
 export function medalTimes(crewMs: number) { return MEDAL_CUTS.map(([medal, cut]) => ({ medal, ms: Math.floor(crewMs*cut/10)*10 })) }
+/** SIGUIENTE OBJETIVO: the next medal above this time and how much faster it needs, or null at gold. */
+export function nextMedal(ms: number | null, crewMs: number | null): { medal: Medal; gap: number } | null {
+  if (ms === null || crewMs === null) return null
+  const next = [...medalTimes(crewMs)].reverse().find(m => ms > m.ms)
+  return next ? { medal: next.medal, gap: ms-next.ms } : null
+}
 export function medalFor(ms: number | null, crewMs: number | null): Medal | null {
   if (ms === null || crewMs === null) return null
   return medalTimes(crewMs).find(m => ms <= m.ms)?.medal ?? null

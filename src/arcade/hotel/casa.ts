@@ -6,7 +6,7 @@ import type { Mueble } from "./muebles.ts"
 import { largoDe, type Colgado } from "./pared.ts"
 import type { XY } from "./plano.ts"
 
-export type Group = "Sentarse" | "Muebles" | "Fiesta" | "Plantas y luz" | "Rarezas" | "Pared"
+export type Group = "Sentarse" | "Muebles" | "Fiesta" | "Plantas y luz" | "Rarezas" | "Pared" | "Caprichos"
 export type Obj = {
   id: string; name: string; price: number; group: Group; kind: FurniKind | Mueble | Cosa | "maquina" | "sombrilla" | "flotador" | "cama" | "hoguera" | "canon"
   w?: number; d?: number; tint?: string; seat?: Dir; flat?: boolean
@@ -122,6 +122,16 @@ export const CATALOG: Obj[] = [
   { id: "dino", name: "Dinosaurio", price: 0, group: "Rarezas", kind: "dino", tint: "#36b37e", won: "Prueba 110 objetos distintos" },
   { id: "bau", name: "Bau de cartón", price: 0, group: "Rarezas", kind: "bau", won: "Encuentra a Bau en todas las salas" },
   { id: "copa", name: "La Copa", price: 0, group: "Rarezas", kind: "copa", won: "Saca un 10 en cuatro pruebas" },
+  // para quien ya lo tiene todo: cuestan varios días de ahorro
+  { id: "loro", name: "Loro bocazas", price: 600, group: "Caprichos", kind: "loro", tint: "#36b37e" },
+  { id: "torre-luz", name: "Torre de focos", price: 700, group: "Caprichos", kind: "torreluz" },
+  { id: "genio", name: "Lámpara del genio", price: 900, group: "Caprichos", kind: "genio", tint: "#f2c14e" },
+  { id: "adivina", name: "Adivina mecánica", price: 1000, group: "Caprichos", kind: "adivina", tint: "#7b4bc4" },
+  { id: "barca", name: "Barca de remos", price: 1200, group: "Caprichos", kind: "barca", w: 2, tint: "#3b8fd1" },
+  { id: "muralla", name: "Pared de bafles", price: 1500, group: "Caprichos", kind: "muralla", w: 3, tint: "#ff5fa8" },
+  { id: "moto", name: "Moto en el salón", price: 1800, group: "Caprichos", kind: "moto", w: 2, tint: "#7b4bc4" },
+  { id: "coche", name: "Coche en el salón", price: 2500, group: "Caprichos", kind: "coche", w: 2, tint: "#ffc21a" },
+  { id: "casillero", name: "Casillero de la 207", price: 0, group: "Pared", kind: "lamp", wall: "llavero", won: "Encuentra la llave de la 207" },
 ]
 export const objIndex = (id: string) => CATALOG.findIndex((o) => o.id === id)
 
@@ -180,15 +190,17 @@ export function objAt(c: Casa, x: number, y: number): number {
 /** Compacta para enviarla a quien visita, y comprobada al llegar. */
 export type Wired = { z: number; f: number; w: number; i: number[][] }
 export const packCasa = (c: Casa): Wired => ({ z: c.size, f: c.floor, w: c.wall, i: c.items.map((p) => [p.o, p.x, p.y, p.r]) })
-export function parseCasa(v: unknown): Casa | null {
+/** Con `aparta`, lo que no se entiende o no cabe se deja ahí en vez de dar por mala la habitación entera. */
+export function parseCasa(v: unknown, aparta?: number[][]): Casa | null {
   if (typeof v !== "object" || v === null) return null
   const { z, f, w, i } = v as Record<string, unknown>
   if (!(SIZES as readonly unknown[]).includes(z) || !Number.isInteger(f) || !FLOORS[f as number] || !Number.isInteger(w) || !PAPERS[w as number] || !Array.isArray(i) || i.length > MAX_ITEMS) return null
   const c: Casa = { size: z as number, floor: f as number, wall: w as number, items: [] }
   for (const q of i) {
-    if (!Array.isArray(q) || q.length !== 4 || !q.every(Number.isInteger) || !CATALOG[q[0]] || (q[3] !== 0 && q[3] !== 1)) return null
+    if (!Array.isArray(q) || q.length !== 4 || !q.every(Number.isInteger) || q[0] < 0 || (q[3] !== 0 && q[3] !== 1)) return null
+    if (!CATALOG[q[0]]) { if (!aparta) return null; aparta.push(q); continue }
     const p: Placed = { o: q[0], x: q[1], y: q[2], r: q[3] }
-    if (!fits(c, p)) return null
+    if (!fits(c, p)) { if (!aparta) return null; aparta.push(q); continue }
     c.items.push(p)
   }
   return c
