@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { CASE, HAND_Y, landing, left, OVERFLOW, PIECES, radius, type Event, type Game, type Kind, type Level } from './engine.ts'
+import { heldRadius, barsOf, beltAt, CASE, HAND_Y, landing, left, OVERFLOW, PIECES, radius, tiltAt, type Event, type Game, type Kind, type Level, type Twist } from './engine.ts'
 import { ACID, COLORS, createPieces, drawIcons, INK, PAPER, PINK } from './pieces3d.ts'
+import { BOX_H, boxAt, POST as POLE, TONES } from './shots.ts'
 import { SKINS, type Skin } from './skins.ts'
-import { boards, dashes, flowerSticker, lidInside, metal, plate, pow, rays, stripes, tape, wall } from './scenery.ts'
+import { boards, boxSign, chevrons, dashes, flowerSticker, lidInside, metal, plate, pow, rays, stripes, tape, wall } from './scenery.ts'
 
 /**
  * LA MALETA in 3D: a flight case in front of a wall of torn posters. It only draws engine.ts; the rules never look here.
@@ -48,7 +49,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   const pmrem = new THREE.PMREMGenerator(renderer), env = keep(pmrem.fromScene(studio, .02)).texture; pmrem.dispose()
   studio.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
 
-  const kit = createPieces(keep, env), icons = drawIcons(renderer, [...kit.levels, kit.junk, kit.glass]), scene = new THREE.Scene(); scene.background = new THREE.Color(INK)
+  const kit = createPieces(keep, env), icons = drawIcons(renderer, [...kit.levels, kit.junk, kit.glass, ...kit.balls]), scene = new THREE.Scene(); scene.background = new THREE.Color(INK)
   const camera = new THREE.PerspectiveCamera(22, 1, 1, 220), sun = new THREE.DirectionalLight(0xfff0da, 2.3); sun.position.set(-7, 11, 14); scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x8f7fa8, 1.15))
   const plane = keep(new THREE.PlaneGeometry(1, 1)), add = <T extends THREE.Object3D>(o: T, at: [number, number, number], size: [number, number, number], parent: THREE.Object3D): T => { o.position.set(...at); o.scale.set(...size); parent.add(o); return o }
   const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, at: [number, number, number], size: [number, number, number], parent: THREE.Object3D) => add(new THREE.Mesh(geo, mat), at, size, parent)
@@ -113,6 +114,30 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   })
   const setPad = (pad: number) => { for (const { side, box, rim, edge } of pads) { box.visible = rim.visible = edge.visible = pad > 0; const w = Math.max(.01, pad - .12); box.scale.x = w; box.position.x = side * (W / 2 - w / 2); rim.position.x = side * (W / 2 - pad + .1); edge.position.x = side * (W / 2 - pad + .1) } }
   setPad(0)
+
+  // What the mode with obstacles puts inside: pink pins and bars with the same ink and paper edge as the pieces, a belt and a spirit level.
+  const twistBox = new THREE.Group(), barInk = kit.flat({ color: INK }), barPaper = kit.flat({ color: PAPER }), barSide = kit.flat({ color: '#8a1256' }), barBody = kit.std({ color: PINK, roughness: .32, envMapIntensity: .9 }), kickBody = kit.std({ color: '#ffc82e', roughness: .3, envMapIntensity: .9 }), capGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 28).rotateX(Math.PI / 2)), boxGeo = keep(new THREE.BoxGeometry(1, 1, 1)); flight.add(twistBox)
+  let twistNow: Twist | null = null, bars: THREE.Group[] = [], beltRun = 0, leaning = 0
+  const arrowTex = keep(chevrons()); arrowTex.wrapS = THREE.RepeatWrapping; arrowTex.repeat.x = 9
+  const beltMat = kit.flat({ map: arrowTex }), belt = new THREE.Group(); mesh(plane, beltMat, [0, .02, 0], [W, D * 2, 1], belt).rotation.x = -Math.PI / 2; mesh(plane, beltMat, [0, -.12, D + .27], [W + .2, .62, 1], belt); for (const s of [-1, 1]) mesh(capGeo, alu, [s * (W / 2 + .1), -.12, D + .2], [.4, .4, .34], belt); belt.visible = false; flight.add(belt)
+  const level = new THREE.Group(); mesh(boxGeo, barInk, [0, 0, -.06], [4.5, .92, .1], level); mesh(boxGeo, barPaper, [0, 0, -.03], [4.3, .72, .1], level); mesh(boxGeo, kit.flat({ color: '#4d2794' }), [0, 0, 0], [4, .46, .1], level); for (const s of [-1, 1]) mesh(boxGeo, barPaper, [s * .52, 0, .02], [.07, .46, .1], level); const bubble = mesh(capGeo, kit.flat({ color: ACID }), [0, 0, .06], [.42, .18, .08], level); level.position.set(0, -.98, D + .46); level.visible = false; flight.add(level)
+  const setTwist = (twist: Twist | null) => {
+    twistNow = twist; twistBox.clear(); beltRun = 0; belt.visible = Boolean(twist?.belt); level.visible = Boolean(twist?.tilt)
+    bars = (twist?.bars ?? []).map(b => {
+      const o = new THREE.Group(), long = Math.hypot(b.x2 - b.x1, b.y2 - b.y1), deep = 1.1
+      // Nested shapes, each one a little closer: dark sides, ink edge, paper inside it and the pink body on top.
+      for (const [r, mat, z, d] of [[b.r, barSide, 0, deep], [b.r, barInk, deep / 2 - .01, .06], [b.r - .06, barPaper, .04, deep], [b.r - .11, b.kick ? kickBody : barBody, .07, deep]] as const) { for (const s of long > 0 ? [-1, 1] : [0]) mesh(capGeo, mat, [s * long / 2, 0, z], [r, r, d], o); if (long > 0) mesh(boxGeo, mat, [0, 0, z], [long, r * 2, d], o) }
+      if (b.spin) mesh(capGeo, kit.chrome, [0, 0, .12], [b.r * .62, b.r * .62, deep], o)
+      twistBox.add(o); return o
+    })
+  }
+  // LA BOLA: an open box to land in, and stripes on the rest of the floor, where a ball is lost.
+  const goalBox = new THREE.Group(), loseTex = keep(stripes()); loseTex.wrapS = THREE.RepeatWrapping; loseTex.repeat.x = 11
+  const lose = mesh(plane, kit.flat({ map: loseTex, color: '#ff4a6e' }), [0, .05, D - .02], [W, .3, 1], flight); goalBox.visible = lose.visible = false; flight.add(goalBox)
+  const signMat = printed(boxSign()), boxFront = mesh(boxGeo, barInk, [0, BOX_H / 2, .98], [1, BOX_H, .08], goalBox), boxFace = mesh(boxGeo, kit.flat({ color: ACID }), [0, BOX_H / 2, 1.02], [1, BOX_H - .14, .08], goalBox), boxBack = mesh(boxGeo, kit.flat({ color: '#4c5a08' }), [0, BOX_H / 2, -.9], [1, BOX_H, .08], goalBox)
+  mesh(plane, signMat, [0, BOX_H / 2, 1.07], [1.5, .75, 1], goalBox); const poles = [-1, 1].map(() => mesh(boxGeo, barInk, [0, BOX_H / 2, 0], [POLE * 2, BOX_H, 1.9], goalBox))
+  let boxWide = 0
+  const setBox = (wide: number) => { boxWide = wide; goalBox.visible = lose.visible = wide > 0; boxFront.scale.x = boxBack.scale.x = wide + POLE * 2; boxFace.scale.x = wide + POLE * 2 - .14; poles.forEach((o, i) => { o.position.x = (i ? 1 : -1) * wide / 2 }) }
   // The shader of the foam writes screen colours as they are, so its tint is not converted.
   const setSkin = (skin: Skin) => { laminate.color.set(skin.body); alu.color.set(skin.metal); padMat.color.set(skin.pad); tint.value.setStyle(skin.foam, THREE.LinearSRGBColorSpace); if (skin !== lined) { const next = keep(lidInside(...skin.lid)); next.offset.copy(lining.offset); liningMat.map = lining = next; lined = skin } }
   setSkin(SKINS[0])
@@ -120,7 +145,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   // --- Pieces: one instanced mesh per part ---------------------------------
   const pieces = new THREE.Group(); flight.add(pieces)
   const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, parent: THREE.Object3D) => { const o = new THREE.InstancedMesh(geo, mat, n); o.count = 0; o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); parent.add(o); return keep(o) }
-  const JUNK = 7, GLASS = 8, sets = [...kit.levels, kit.junk, kit.glass]
+  const JUNK = 7, GLASS = 8, BALLS = 9, sets = [...kit.levels, kit.junk, kit.glass, ...kit.balls]
   const drawn = sets.map(parts => parts.map(p => instanced(p.geo, p.mat, MAX, pieces)))
   const shade = keep(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 p; void main(){ p=position.xy*2.5; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 p; void main(){ gl_FragColor=vec4(.09,.03,.17,.62*(1.-smoothstep(.86,1.12,length(p)))); }' })), shadows = instanced(plane, shade, MAX * 2, flight)
   const m = new THREE.Matrix4(), n = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), c3 = new THREE.Color(), tmp = new THREE.Matrix4(), up = new THREE.Matrix4()
@@ -189,6 +214,13 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       if (reduced) beat = 0
       jolt = Math.max(0, jolt - dt * 5); party = Math.max(0, party - dt); counts.fill(0); shadeCount = 0
       const ended = g.phase === 'over'; overAt = ended ? overAt + dt : 0; const won = g.phase === 'won'; wonAt = won ? wonAt + dt : 0; if (padNow !== g.pad) { padNow = g.pad; setPad(padNow) }
+      const twist = g.twist, age = g.time - g.twistAt; if (twist !== twistNow) setTwist(twist)
+      if (twist?.bars) { const grown = Math.max(.01, Math.min(1, age / .8)); barsOf(g).forEach((at, i) => { bars[i].position.set(at.cx - W / 2, at.cy, 0); bars[i].rotation.z = Math.atan2(at.y2 - at.y1, at.x2 - at.x1); bars[i].scale.set(at.x1 === at.x2 && at.y1 === at.y2 ? grown : 1, grown, grown) }) }
+      const wide = g.shots?.box.w ?? 0; if (wide !== boxWide) setBox(wide); if (wide) goalBox.position.x = boxAt(g) - W / 2
+      // What the box holds peeps over its front.
+      const kept = [...g.shots?.inside ?? []].sort((a, b) => b - a), room = kept.reduce((sum, t) => sum + TONES[t].size * 2, 0), fit = Math.min(1, (wide - .1) / Math.max(.1, room)); let along = -room * fit / 2; for (const t of kept) { const r = TONES[t].size * fit; along += r; put(BALLS + t, 40 + t, { x: goalBox.position.x + along, y: BOX_H - .02, z: 0, a: 0, r, shadow: false }); along += r }
+      beltRun += beltAt(twist?.belt, age) * dt; arrowTex.offset.x = -beltRun / W * arrowTex.repeat.x % 1
+      const lean = twist?.tilt ? tiltAt(twist.tilt, age) / twist.tilt.power : 0; leaning = twist?.tilt ? lean : leaning * Math.exp(-dt * 6); bubble.position.x = -lean * 1.5
       // Who joined whom: the engine only keeps the result, so the parents are drawn from where they were last seen.
       const alive = new Set(g.pieces.map(p => p.id))
       for (const j of joins.splice(0)) {
@@ -196,7 +228,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
         ;[...last].filter(([id, o]) => !alive.has(id) && o.level === j.level).sort(([, a], [, b]) => Math.hypot(a.x - j.x, a.y - j.y) - Math.hypot(b.x - j.x, b.y - j.y)).slice(0, 2).forEach(([id, o], i) => { last.delete(id); if (j.level === 6) dancers.push({ x: o.x, y: o.y, side: i ? 1 : -1, t: 0 }); else pulls.push({ ...o, tx: j.x, ty: j.y, t: 0 }) })
       }
       last.clear(); let highest = 0, worst: Game['pieces'][number] | null = null
-      const y0 = landing(g), hx = g.handX, near = (p: Game['pieces'][number]) => p.level === g.current && p.kind !== 'junk' && g.currentKind !== 'junk' && Math.hypot(p.x - hx, p.y - y0) < PIECES[p.level].r * 2 + .12, twinPiece = held > .5 ? g.pieces.find(near) : undefined
+      const y0 = landing(g), hx = g.handX, near = (p: Game['pieces'][number]) => !g.shots && p.level === g.current && p.kind !== 'junk' && g.currentKind !== 'junk' && Math.hypot(p.x - hx, p.y - y0) < PIECES[p.level].r * 2 + .12, twinPiece = held > .5 ? g.pieces.find(near) : undefined
       for (const p of g.pieces) {
         if (wonAt > .45 && p.y > H) continue
         last.set(p.id, { level: p.level, x: p.x - W / 2, y: p.y, a: p.a }); const r = radius(p), hit = hits.get(p.id) ?? { peak: 0, was: 0 }
@@ -206,11 +238,11 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
         const born = births.get(p.id); if (born !== undefined) { if (born > .4) births.delete(p.id); else births.set(p.id, born + dt); if (born < JOIN) continue }
         // Flattens on the blow, springs back once and settles; stretches a little while it falls.
         const k = hit.peak > 0 ? p.squash / hit.peak : 0, flat = reduced || ended ? 0 : k * k * (.04 + hit.peak * .1) * Math.cos((hit.peak - p.squash) * 10), tall = !reduced && p.age < .8 && p.squash < .05 && p.vy < -8 ? Math.min(.07, -p.vy / 420) : 0
-        const swell = born !== undefined ? PIECES[p.level].r / r * (.8 + .2 * back(clamp((born - JOIN) / .28))) : 1, kick = kicks.get(p.id) ?? 0
+        const swell = born !== undefined ? (p.size ?? PIECES[p.level].r) / r * (.8 + .2 * back(clamp((born - JOIN) / .28))) : 1, kick = kicks.get(p.id) ?? 0
         if (kick > 0) { if (kick - dt * 5 > 0) kicks.set(p.id, kick - dt * 5); else kicks.delete(p.id) }
         if (p.age > .8 && Math.abs(p.vy) < 4) highest = Math.max(highest, p.y + r); if (p.over > .05 && (!worst || p.over > worst.over)) worst = p
         const blink = (time + p.id * 1.7) % 4.1, yeppo = p.level === 6
-        wear(p.kind, p.level, p.id, { x: p.x - W / 2 + (p.over > .1 && !reduced && !ended ? Math.sin(time * 60) * .05 : 0), y: p.y, z: ((p.id * 29) % 5 - 2) * .05, a: p.a, r: r * swell, flat, tall, pump: Math.max(kick, beat), blink: yeppo ? blink < .14 && !reduced ? 1 : p.age > .45 && p.age < .75 ? 1 : 0 : 0, scared: yeppo && (g.danger > .1 || ended), look: yeppo ? [clamp((hx - p.x) / 4, -1, 1), clamp((HAND_Y - p.y) / 9, -1, 1)] : undefined })
+        const pose: Pose = { x: p.x - W / 2 + (p.over > .1 && !reduced && !ended ? Math.sin(time * 60) * .05 : 0), y: p.y, z: ((p.id * 29) % 5 - 2) * .05, a: p.a, r: r * swell, flat, tall, pump: Math.max(kick, beat), blink: yeppo ? blink < .14 && !reduced ? 1 : p.age > .45 && p.age < .75 ? 1 : 0 : 0, scared: yeppo && (g.danger > .1 || ended), look: yeppo ? [clamp((hx - p.x) / 4, -1, 1), clamp((HAND_Y - p.y) / 9, -1, 1)] : undefined }; if (p.tone === undefined) wear(p.kind, p.level, p.id, pose); else put(BALLS + p.tone, p.id, pose)
       }
       for (const id of hits.keys()) if (!alive.has(id)) hits.delete(id)
       for (const id of births.keys()) if (!alive.has(id)) births.delete(id)
@@ -224,9 +256,9 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       // Junk leaves over the rim, spinning.
       for (let i = flung.length - 1; i >= 0; i--) { const d = flung[i]; d.t += dt / 1.1; if (d.t >= 1 || reduced) { flung.splice(i, 1); continue } put(JUNK, 1, { x: d.x + d.side * d.t * 7, y: d.y + 26 * d.t - 17 * d.t * d.t, z: 2.5 + d.t * 2, a: d.side * d.t * -11, r: 1.1, shadow: false }) }
       // The piece in your hand.
-      const playing = g.phase === 'playing' && left(g) > 0, r = PIECES[g.current].r; if (heldLevel !== g.current || g.cooldown > .24) { heldLevel = g.current; held = 0 } held = playing ? Math.min(1, held + dt * (g.cooldown > .24 ? 0 : 5)) : 0
+      const playing = g.phase === 'playing' && left(g) > 0, r = heldRadius(g); if (heldLevel !== g.current || g.cooldown > .24) { heldLevel = g.current; held = 0 } held = playing ? Math.min(1, held + dt * (g.cooldown > .24 ? 0 : 5)) : 0
       const dx = hx - W / 2 - heldX; heldX += dx * (1 - Math.exp(-dt * 28)); const show = held > .02, bob = reduced ? 0 : Math.sin(time * 3) * .06
-      if (show) wear(g.currentKind, g.current, 999, { x: heldX, y: HAND_Y + bob, z: 1, a: clamp(dx * -.4, -.5, .5), r: r * (reduced ? held : back(held)), pump: beat, shadow: false })
+      const tone = g.shots?.queue[g.drops]; if (show) (tone === undefined ? (o: Pose) => wear(g.currentKind, g.current, 999, o) : (o: Pose) => put(BALLS + tone, 999, o))({ x: heldX, y: HAND_Y + bob, z: 1, a: clamp(dx * -.4, -.5, .5), r: r * (reduced ? held : back(held)), pump: beat, shadow: false })
       guide.visible = ghostRing.visible = ghostFill.visible = show; twin.visible = show && Boolean(twinPiece)
       if (show) {
         const top = HAND_Y - r - .1, low = y0 + r, len = Math.max(.01, top - low); guide.visible = len > .3; guide.position.set(heldX, low + len / 2, -D + .3); guide.scale.y = len; dashTex.repeat.y = len / .62; dashTex.offset.y = reduced ? 0 : -time * 1.2 % 1
@@ -237,7 +269,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       sets.forEach((parts, l) => parts.forEach((_, j) => { const o = drawn[l][j]; o.count = counts[l]; o.visible = counts[l] > 0; o.instanceMatrix.needsUpdate = true })); shadows.count = shadeCount; shadows.instanceMatrix.needsUpdate = true
       // Near the rim, over it, and out of time: three steps you can tell apart without colour.
       const close = clamp((highest - H + 1.6) / 1), want = g.danger > .02 || ended ? 1 : close * .62; alarm += (want - alarm) * (1 - Math.exp(-dt * 7)); hazard.opacity = alarm > .02 ? clamp(alarm * 1.8) : 0; hazard.color.set(g.danger > .02 || ended ? '#ff4a55' : '#ffb13d'); hazardStrip.scale.y = .42 + alarm * .34 + (reduced ? 0 : beat * alarm * .14); hazardTex.offset.x = reduced ? 0 : time * (g.danger > .02 ? 1.6 : .4) % 1
-      const shaking = reduced ? 0 : g.shaking, wobble = ended ? 0 : Math.sin(shaking * 34); flight.position.x = shaking > 0 ? -wobble * .28 : 0; flight.rotation.z = shaking > 0 ? wobble * .018 : 0; flight.position.y = reduced ? 0 : -jolt * jolt * .12
+      const shaking = reduced ? 0 : g.shaking, wobble = ended ? 0 : Math.sin(shaking * 34); flight.position.x = (shaking > 0 ? -wobble * .28 : 0) - leaning * .045 * 6; flight.rotation.z = -leaning * .045 + (shaking > 0 ? wobble * .018 : 0); flight.position.y = reduced ? 0 : -jolt * jolt * .12
       let angle = OPEN + (shaking > 0 ? Math.abs(Math.sin(shaking * 17)) * .16 * Math.min(1, shaking * 2) : 0); if (g.danger > .66 && !ended && !reduced) angle += .1 + Math.sin(time * 46) * .018
       if (ended) { const t = overAt; angle = reduced ? 1.1 : t < .12 ? OPEN : t < .5 ? OPEN + (1.25 - OPEN) * ((t - .12) / .38) ** 3 : 1.1 + .15 * Math.exp(-(t - .5) * 5) * Math.cos((t - .5) * 17); if (t >= .5 && kickAt === 0) { kickAt = 1; jolt = 1; burst(0, H + .4, 3.5, 26, PINK, 8) } }
       // The good ending: it swings right over, and shuts with one blow.
@@ -255,6 +287,9 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       if (ev.type === 'merge') { const r = PIECES[ev.level].r, x = ev.x - W / 2; joins.push({ level: ev.level - 1 as Level, x, y: ev.y }); if (!reduced) boom(x, ev.y, r, ev.level === 2 ? ACID : ev.level === 6 ? PINK : COLORS[ev.level]); burst(x, ev.y, r, 6 + ev.level * 5, COLORS[ev.level], 5 + ev.level * 1.4); if (ev.level > 2) jolt = Math.max(jolt, .3 + ev.level * .1); if (ev.level === 6) party = 3 }
       else if (ev.type === 'double') { const x = ev.x - W / 2; joins.push({ level: 6, x, y: ev.y }); if (!reduced) boom(x, ev.y, 3.4, PINK); burst(x, ev.y, 2.4, 70, '#ffc82e', 14); party = 3; jolt = 1 }
       else if (ev.type === 'out') { const x = ev.x - W / 2; forget(2, x, ev.y); flung.push({ x, y: ev.y, side: x < 0 ? -1 : 1, t: 0 }); burst(x, ev.y, .8, 14, '#ff2e3d', 7) }
+      else if (ev.type === 'in') { const x = ev.x - W / 2; if (!reduced) boom(x, BOX_H + .3, 1.3, ACID); burst(x, BOX_H, .5, 34, '#ffc82e', 9); party = Math.max(party, .7) }
+      else if (ev.type === 'join') { const x = ev.x - W / 2, color = [PINK, '#2f7bff', '#ff6a1f', '#ffc82e'][ev.tone]; if (!reduced) boom(x, ev.y, TONES[ev.tone].size * 1.6, color); burst(x, ev.y, .4, 26, color, 9) }
+      else if (ev.type === 'lost') burst(ev.x - W / 2, .4, .3, 12, '#ff2e3d', 5)
       else if (ev.type === 'break') { const x = ev.x - W / 2; forget(ev.level, x, ev.y); if (!reduced) boom(x, ev.y, PIECES[ev.level].r * .8, '#bfefff'); burst(x, ev.y, PIECES[ev.level].r * .5, 26, '#bfefff', 8) }
       else if (ev.type === 'hit') { if (ev.level > 2) jolt = Math.min(1, Math.max(jolt, PIECES[ev.level].r * ev.speed / 60)); if (ev.speed > 16) burst(ev.x - W / 2, ev.y, .1, 3, PAPER, 3) }
     },
