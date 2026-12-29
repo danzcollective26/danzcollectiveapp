@@ -132,3 +132,11 @@ test('a famous guest joins the crew only after finishing their episode', async (
   await page.locator('#pick [data-id=zanahorios]').click()
   await expect(page.locator('#cn')).toHaveText('Zanahorios')
 })
+
+test('a retired character hands over to a stand-in and what was won still counts', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('merendola.who', '"palillo"'); localStorage.setItem('merendola.eps', '{"patuco":[3,2,1]}') })
+  await alone(page)
+  expect(await page.evaluate(`({ who: document.querySelector('#cn').textContent, stars: merendola.cuenta('estrellas'), missions: merendola.cuenta('misiones'), left: Object.keys(JUBILADOS).filter(id => EPIS[id] || !merendola.byId(JUBILADOS[id])),
+    strangers: [...MISIONES, ...Object.values(EPIS).flatMap(e => e.m)].flatMap(m => [...m.foes, ...(m.jefe ? [m.jefe[0]] : [])]).filter(id => !merendola.byId(id)) })`))
+    .toEqual({ who: 'Cap. Gambín', stars: 6, missions: 3, left: [], strangers: [] })
+})
