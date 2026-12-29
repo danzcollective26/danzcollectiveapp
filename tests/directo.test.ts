@@ -98,3 +98,11 @@ test('the doorman opens rooms until there are too many or the day is nearly spen
   assert.ok((await ask('/estado', new Portero({ storage }))).peticiones >= PETICIONES)
   assert.equal(Portero.base('merendola-ABCDE-1-0'), 'merendola-ABCDE'); assert.equal(Portero.base('cano-a-b-c'), 'cano-a-b-c')
 })
+
+test('the hotel never takes more than half of the free plan', async () => {
+  const door = new Portero({ storage: { get: async () => undefined, put: async () => {} } }), ask = async (path: string) => (await (await door.fetch(new Request(`https://p${path}`))).json() as { si: boolean }).si
+  for (let i = 0; i < SALAS / 2; i++) assert.equal(await ask(`/abre?sala=hotel-${i}`), true)
+  assert.equal(await ask('/abre?sala=hotel-otra'), false); assert.equal(await ask('/abre?sala=clash-uno'), true)
+  await ask('/gasta?sala=hotel-1&m=0&s=0&fin=1'); await ask(`/gasta?sala=hotel-2&m=${PETICIONES * 10}&s=60&fin=0`)
+  assert.equal(await ask('/abre?sala=hotel-tarde'), false); assert.equal(await ask('/abre?sala=clash-dos'), true)
+})

@@ -1882,7 +1882,39 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 - **Pedido**: «Sorprendeme», al ofrecerle preparar la portada.
 - **Implementado**: `public/arcade/hotel-danz/portada-v1.webp`, el hotel visto por sus ventanas con gente del colectivo en cada sala. Sustituye a la imagen provisional de HD08. Hecha con los dibujos del propio juego.
-- **Pendiente**: visto bueno del propietario y publicarla.
+- **Publicado** el 28/12 («Publicala»). Es la portada aprobada: no rediseñarla.
+
+### HD10 — Revisión de HOTEL DANZ con once especialistas simulados, 28/12/2026
+
+- **Pedido**: buscar herramientas útiles, decidir qué expertos harían falta y enseñarles el juego por separado para mejorarlo.
+- **Hecho**: once revisiones independientes hechas por Claude (diseño, economía, arte, uso y accesibilidad, sonido, red, comunidad y menores, guion, producto, rendimiento, calidad). No son personas reales.
+- **Implementado en rama, sin publicar**:
+  - Salir a la entrada y volver a entrar ya no devuelve las fichas y los muebles del principio.
+  - Cerrar el panel del ascensor o del metro sin elegir ya no rompe el siguiente viaje.
+  - El atrás, «← Salir» y cerrar la app pagan lo trabajado hasta ese momento.
+  - Quien vuelve a la app se pone a la cola y no rebobina la partida de los demás.
+  - Una partida guardada con muebles que la versión no conoce no se borra ni se pisa. Una respuesta perdida al guardar no devuelve a una versión vieja.
+  - Dos pestañas sin cuenta comparten bolsillo. Las personas silenciadas siguen silenciadas al recargar, en ese dispositivo.
+  - Con una recreativa abierta el hotel no vuelve a sonar. En Cine, Estadio y Feria se entra donde se ve al muñeco.
+  - El desafío de probar seis objetos se puede cumplir siempre. Textos corregidos en el bolsillo y al dejar un turno.
+- **Probado**: unitarias y `tests/e2e/hotel.spec.ts` en móvil, que ahora también corre en cada PR.
+- **Pendiente**: móviles reales, y que el propietario elija qué mejoras del informe se hacen.
+
+### HD11 — Mejoras de HOTEL DANZ tras la revisión, 28/12/2026
+
+- **Pedido**: «Vamos con las mejoras».
+- **Implementado en rama, sin publicar**:
+  - Jugar juntos: quién busca gente, otra ronda sin salir, apuntarse a la siguiente, bots mientras se espera y La Hora DANZ.
+  - Chat: normas al entrar, bloqueo que sigue a la cuenta, filtro de insultos y de arrobas, motes reservados, denuncias que guardan la primera prueba, y en Administración un interruptor para cerrar el chat.
+  - Noche en El Club y La Nave, tres bailes, siluetas y sonido propio del hotel.
+  - Primera entrada corta, frase de ayuda hasta el primer paso, «Cerrar» en los paneles, Escape, lo que se dice para lectores de pantalla y cada bebida con su forma.
+  - Fichas: jugar con gente es lo que mejor paga; turnos con tope diario; caprichos, ahorro y marcas por trabajo.
+  - La llave de la 207, el rastro de Luismi y las noches reales de la agenda en los carteles.
+  - Fondos ya pintados y menos fotogramas en reposo.
+- **Directo por Cloudflare** (`linea.ts`): escrito y probado con el código del servidor en local y dos móviles simulados. Falta actualizar el servidor publicado `danz-salas`; mientras, el hotel sigue por Supabase.
+- **Migración sin aplicar**: `20261228210000_danz_hotel_safe.sql`. Sin ella el hotel funciona, pero no se puede cerrar el chat ni llevar los bloqueos en la cuenta.
+- **Decide el propietario**: quién vigila el chat, día y hora de La Hora DANZ, y los textos nuevos.
+- **Pendiente**: dos móviles reales, sonido de oído, equilibrio de precios con gente y revisión legal para menores.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 

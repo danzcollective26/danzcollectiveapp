@@ -3,7 +3,7 @@ import { CUTS, HAIRS, SKINS, type DollLook } from "../doll-look.ts"
 import { hashString, makeCanvas, scale2x, shade, type Ctx } from "./pixel.ts"
 
 export type Dir = "se" | "sw" | "ne" | "nw"
-export type Pose = "stand" | "walk" | "sit" | "work"
+export type Pose = "stand" | "walk" | "sit" | "work" | "up"
 export type Accessory = "cap" | "glasses" | "headphones" | "vest" | "beanie" | "apron" | "beard"
 
 export type AvatarSpec = {
@@ -174,6 +174,13 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
     r(ctx, 16, tY + 1, 2, 5, shirtD)
     r(ctx, 5, tY + 6, 5, 2, s.skin)
     r(ctx, 13, tY + 6, 5, 2, skinD)
+  } else if (pose === "up") {
+    // brazos en alto, uno más que otro
+    const a = frame % 2 ? 2 : 0
+    r(ctx, 3, tY - 5 - a, 2, 8 + a, shirtL)
+    r(ctx, 3, tY - 9 - a, 2, 4, s.skin)
+    r(ctx, 17, tY - 7 + a, 2, 10 - a, shirtD)
+    r(ctx, 17, tY - 11 + a, 2, 4, skinD)
   } else {
     r(ctx, 4, tY + 1 + swing, 2, 5, shirtL)
     r(ctx, 4, tY + 6 + swing, 2, 4, s.skin)
@@ -283,9 +290,17 @@ function drawBack(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
   }
   const swing = pose === "walk" ? step : 0
   const work = pose === "work"
-  r(ctx, 4, tY + 1 - swing, 2, work ? 4 : 5, shirtD)
-  r(ctx, 16, tY + 1 + swing, 2, work ? 4 : 5, shirtL)
-  if (!work) {
+  const up = pose === "up", a = frame % 2 ? 2 : 0
+  if (up) {
+    r(ctx, 3, tY - 5 - a, 2, 8 + a, shirtD)
+    r(ctx, 3, tY - 9 - a, 2, 4, skinD)
+    r(ctx, 17, tY - 7 + a, 2, 10 - a, shirtL)
+    r(ctx, 17, tY - 11 + a, 2, 4, s.skin)
+  } else {
+    r(ctx, 4, tY + 1 - swing, 2, work ? 4 : 5, shirtD)
+    r(ctx, 16, tY + 1 + swing, 2, work ? 4 : 5, shirtL)
+  }
+  if (!work && !up) {
     r(ctx, 4, tY + 6 - swing, 2, 4, skinD)
     r(ctx, 16, tY + 6 + swing, 2, 4, s.skin)
   }
@@ -454,7 +469,7 @@ export function specKey(s: AvatarSpec) {
 
 /** Lienzo del avatar al doble (HD). Se dibuja a AVATAR_W x AVATAR_H; los pies quedan en (FOOT_X, FOOT_Y). */
 export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number, blink = false): HTMLCanvasElement {
-  const f = pose === "walk" ? frame % 4 : pose === "work" ? frame % 2 : 0
+  const f = pose === "walk" ? frame % 4 : pose === "work" || pose === "up" ? frame % 2 : 0
   const key = `${specKey(s)}#${dir}#${pose}#${f}#${blink ? 1 : 0}`
   const hit = cache.get(key)
   if (hit) return hit

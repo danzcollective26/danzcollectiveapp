@@ -7,11 +7,13 @@
 
 // Cloudflare solo admite que este archivo exporte la entrada y las dos clases.
 const LLENO = 4001, MUCHOS = 4002
-const SALA = /^(clash|merendola|letra|cano)-[A-Za-z0-9_-]{2,90}$/
+const SALA = /^(clash|merendola|letra|cano|hotel)-[A-Za-z0-9_-]{2,90}$/
 const ORIGEN = /^https:\/\/(danzcollectiveapp(-[a-z0-9-]+-danzcollectiveapp-5608)?\.vercel\.app|([a-z0-9-]+\.)?danzcollective\.com)$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
 const PERSONAS = 12, LARGO = 16384, POR_SEGUNDO = 80
 /** Salas a la vez, y gasto del día a partir del cual no se abre ninguna más. */
 const SALAS = 20, PETICIONES = 70000, SEGUNDOS = 70000
+/** El hotel pasa abierto muchas horas: se queda como mucho con la mitad, para no dejar sin sitio a los juegos rápidos. */
+const HOTEL = 0.5
 const AVISA = 60000, OLVIDA = 150000
 
 /** La partida de Merendola abre un canal aparte (merendola-ABCDE-1-0): cuenta como la misma sala. */
@@ -85,7 +87,8 @@ export class Portero {
     if (this.hoy.dia !== dia) this.hoy = { dia, peticiones: 0, segundos: 0 }
     for (const [k, t] of this.salas) if (ahora - t > OLVIDA) this.salas.delete(k)
     if (url.pathname === '/abre') {
-      const si = this.salas.has(sala) || this.salas.size < SALAS && this.hoy.peticiones < PETICIONES && this.hoy.segundos < SEGUNDOS
+      const hotel = sala.startsWith('hotel-'), parte = hotel ? HOTEL : 1, abiertas = hotel ? [...this.salas.keys()].filter(k => k.startsWith('hotel-')).length : 0
+      const si = this.salas.has(sala) || this.salas.size < SALAS && abiertas < SALAS * parte && this.hoy.peticiones < PETICIONES * parte && this.hoy.segundos < SEGUNDOS * parte
       if (si) this.salas.set(sala, ahora)
       this.hoy.peticiones += 2
       return Response.json({ si })
