@@ -15,6 +15,9 @@ const SALAS = 20, PETICIONES = 70000, SEGUNDOS = 70000
 /** El hotel pasa abierto muchas horas: se queda como mucho con la mitad, para no dejar sin sitio a los juegos rápidos. */
 const HOTEL = 0.5
 const AVISA = 60000, OLVIDA = 150000
+/** Lo que tarda Cloudflare en dormir una sala callada. Dormida no gasta segundos, y al despertar empieza de cero:
+ *  la cuenta de lo gastado se apunta cada tantos mensajes para no perderla. */
+const DUERME = 10000, APUNTA = 20
 
 /** La partida de Merendola abre un canal aparte (merendola-ABCDE-1-0): cuenta como la misma sala. */
 const base = nombre => nombre.split('-').slice(0, nombre.startsWith('merendola-') ? 2 : undefined).join('-')
@@ -35,7 +38,11 @@ const portero = (env, ruta) => env.PORTERO.get(env.PORTERO.idFromName('unico')).
 export class Sala {
   constructor(ctx, env) {
     this.ctx = ctx; this.env = env
-    this.mensajes = 0; this.desde = Date.now(); this.ritmo = new WeakMap()
+    this.mensajes = 0; this.activa = 0; this.ultimo = Date.now(); this.avisado = Date.now(); this.sin = 0; this.ritmo = new WeakMap()
+    ctx.blockConcurrencyWhile(async () => {
+      const g = await ctx.storage.get('gasto')
+      if (g) { this.mensajes = g.m; this.activa = g.a; this.avisado = g.t }
+    })
     // El latido lo contesta Cloudflare sin despertar la sala.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('p', 'p'))
   }
@@ -45,20 +52,20 @@ export class Sala {
     let no = dentro >= PERSONAS ? MUCHOS : 0
     // Solo se pide permiso para abrir la sala: a quien llega a una abierta se le deja entrar siempre.
     if (!dentro) {
-      this.desde = Date.now(); this.mensajes = 0
+      this.avisado = this.ultimo = Date.now(); this.mensajes = 0; this.activa = 0
       try { if (!(await (await portero(this.env, '/abre?sala=' + base(nombre))).json()).si) no = LLENO } catch { no = LLENO }
     }
     if (no) { servidor.accept(); servidor.close(no, 'lleno') }
-    else { this.ctx.acceptWebSocket(servidor); servidor.serializeAttachment(nombre); this.mensajes += 20 }
+    else { this.ctx.acceptWebSocket(servidor); servidor.serializeAttachment(nombre); this.cuenta(20); await this.apunta() }
     return new Response(null, { status: 101, webSocket: cliente })
   }
   async webSocketMessage(ws, mensaje) {
-    this.mensajes++
+    this.cuenta(1)
     if (typeof mensaje !== 'string' || mensaje.length > LARGO) return ws.close(1009, 'demasiado largo')
     const ahora = Date.now(), r = this.ritmo.get(ws)
     if (!r || ahora - r.t > 1000) this.ritmo.set(ws, { t: ahora, n: 1 }); else if (++r.n > POR_SEGUNDO) return
     for (const otro of this.ctx.getWebSockets()) if (otro !== ws) { try { otro.send(mensaje) } catch { /* se está yendo */ } }
-    if (ahora - this.desde > AVISA) await this.avisa(ws, false)
+    if (ahora - this.avisado > AVISA) await this.avisa(ws, false); else if (++this.sin >= APUNTA) await this.apunta()
   }
   async webSocketClose(ws) { await this.sale(ws) }
   async webSocketError(ws) { await this.sale(ws) }
@@ -66,10 +73,13 @@ export class Sala {
     try { ws.close() } catch { /* ya cerrado */ }
     if (!this.ctx.getWebSockets().some(otro => otro !== ws && otro.readyState === 1)) await this.avisa(ws, true)
   }
+  cuenta(m) { const ahora = Date.now(); this.mensajes += m; this.activa += Math.min(DUERME, ahora - this.ultimo); this.ultimo = ahora }
+  async apunta() { this.sin = 0; await this.ctx.storage.put('gasto', { m: this.mensajes, a: this.activa, t: this.avisado }) }
   /** Cuenta al portero lo gastado desde la última vez. */
   async avisa(ws, fin) {
-    const m = this.mensajes, s = Math.min(3600, Math.ceil((Date.now() - this.desde) / 1000)), nombre = ws.deserializeAttachment()
-    this.mensajes = 0; this.desde = Date.now()
+    this.cuenta(0)
+    const m = this.mensajes, s = Math.min(3600, Math.ceil(this.activa / 1000)), nombre = ws.deserializeAttachment()
+    this.mensajes = 0; this.activa = 0; this.avisado = Date.now(); await this.apunta()
     // El canal de una partida se cierra antes que su sala: no la da por acabada.
     try { await portero(this.env, '/gasta?sala=' + base(nombre) + '&m=' + m + '&s=' + s + '&fin=' + (fin && nombre === base(nombre) ? 1 : 0)) } catch { /* se pierde una cuenta, no una partida */ }
   }

@@ -29,6 +29,7 @@ before(async () => {
   await apply('_danz_hotel_live.sql')
   await db.query("insert into auth.users(id) values('20000000-0000-4000-8000-000000000001')")
   await apply('_danz_hotel_safe.sql')
+  await apply('_danz_hotel_care.sql')
 })
 beforeEach(async () => { await db.exec('begin') })
 afterEach(async () => { await db.exec('rollback') })
@@ -138,6 +139,17 @@ test('reports carry what was really said, need a shared room, and three people s
   await as(ADMIN, () => db.query('select public.danz_hotel_pardon($1)', [bad]), { aal: 'aal2' }); assert.equal((await pulse(A, 'club')).state, 'in'); assert.equal((await say(A, 'ya')).state, 'said')
 })
 
+test('a report still works after leaving the room, for half an hour, and carries what was typed before the filter', async () => {
+  const atras = (min: number) => db.exec(`update danz_private.hotel_stays set since = since - interval '${min} minutes', seen = seen - interval '${min} minutes'; update danz_private.hotel_chat set created_at = created_at - interval '${min} minutes'`)
+  const bad = (await pulse(A, 'club', { name: 'Malo' })).me; await pulse(C, 'club'); await say(A, 'dame tu número: 612 345 678')
+  await atras(5); await pulse(C, 'cine'); assert.equal((await report(C, bad, 'datos')).state, 'sent')
+  const lines = await one("(select lines from danz_private.hotel_reports where reporter = $1)", [C]); assert.deepEqual(lines.map((l: any) => l.m), ['dame tu número: 612 345 678'])
+  // D was in the club long after, and never together with A: nothing to report
+  await db.exec("delete from danz_private.hotel_seats"); await atras(10); await pulse(D, 'club'); assert.equal((await report(D, bad)).state, 'gone')
+  await db.exec('delete from danz_private.hotel_reports'); await atras(20); assert.equal((await report(C, bad)).state, 'gone')
+  await as(A, () => denied('select * from danz_private.hotel_stays'))
+})
+
 test('an admin sends somebody out of the hotel from the room itself', async () => {
   const me = (await pulse(A, 'club')).me; assert.equal((await pulse(ADMIN, 'club')).mod, true)
   assert.equal((await as(ADMIN, () => one('public.danz_hotel_kick($1)', [me]))).state, 'done'); assert.equal((await pulse(A, 'cine')).state, 'banned')
@@ -174,7 +186,7 @@ test('a second report keeps the first evidence, reason and date, and does not le
 })
 
 test('names: nobody passes for staff, and one that was taken away does not come back', async () => {
-  for (const [n, out] of [['Admin', true], ['DANZ', true], ['Bot Paco', true], ['M0derador', true], ['612345678', true], ['Gili-pollas', true], ['Danzarina', false], ['Ana1990', false], ['Lola & Co', false]] as const) {
+  for (const [n, out] of [['Admin', true], ['DANZ', true], ['Bot Paco', true], ['M0derador', true], ['612345678', true], ['Gili-pollas', true], ['Danzarina', false], ['Ana1990', false], ['Lola & Co', false], ['Tetas', true], ['Cabrón', true], ['Putita', true], ['Pederasta', true], ['administradorX', true], ['Staff1', true], ['p.u.t.a', true], ['Mari Conde', false], ['Omar Icona', false]] as const) {
     assert.equal((await pulse(A, 'club', { name: n })).renamed, out, n); assert.equal(moteMalo(n) !== null, out, `app: ${n}`)
   }
   assert.equal((await pulse(ADMIN, 'club', { name: 'Admin' })).renamed, false)
@@ -196,7 +208,8 @@ test('a block belongs to the account, shuts your room to that person and is neve
 
 test('the app and the server mask the same things', async () => {
   await pulse(A, 'club')
-  for (const t of ['qué PUT4 mierda', 'eres un gilipóllas', 'escríbeme a @ana.lopez vale', 'Violeta pone un temazo', 'la bolera mola', 'pornoooo no', 'mi número es 612 34 56 78']) {
+  for (const t of ['qué PUT4 mierda', 'eres un gilipóllas', 'escríbeme a @ana.lopez vale', 'Violeta pone un temazo', 'la bolera mola', 'pornoooo no', 'mi número es 612 34 56 78', 'p u t a', 'eres un hdp y ya', 'muérete, te voy a matar', 'negro de mierda vete a tu país', 'llama 612/345/678 hoy',
+    'seis uno dos tres cuatro cinco seis siete ocho', 'tengo seiscientos doce trescientos cuarenta y cinco seiscientos setenta y ocho', 'ana arroba gmail punto com', 'insta es ana_92', 'mi insta es genial', 'no.me gusta nada', '1 2 3 4 5 6 7 8 9 y ya', 'cinco cuatro tres dos uno', 'vamos a la una y dos', 'a b c', 't.me/pepe mira', 'uno dos tres probando cabrón']) {
     const r = await say(A, t); assert.equal(r.m, cleanChat(t), t); await db.exec('delete from danz_private.hotel_chat')
   }
   for (const t of ['Ñandú 3000', 'HOOOLA', 'llllano', 'Pérröö $4']) assert.equal(await one('danz_private.hotel_plain($1)', [t]), llano(t), t)

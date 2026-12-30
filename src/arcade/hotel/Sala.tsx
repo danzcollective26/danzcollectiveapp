@@ -10,6 +10,7 @@ import type { Bloqueado } from "./bloqueo.ts"
 import type { Portal } from "./cuenta.ts"
 import { CATALOG, fits, objAt, shapeOf, type Placed } from "./casa.ts"
 import { GRACIAS } from "./gracias.ts"
+import { RASTROS } from "./llave.ts"
 import { BolosPanel, FaenaPanel, FotoPanel, InstrumentoPanel, polaroid, PruebaPanel } from "./manos.tsx"
 import { nota, suena, type Ruido } from "./ruidos.ts"
 import { MACHINE_GAMES } from "./machines.tsx"
@@ -25,7 +26,7 @@ import { MetroViaje } from "./viaje.tsx"
 import { HotelWorld, type Arrival, type Hud } from "./world.ts"
 
 const PASOS = "danz-hotel-pasos-v1"
-export type Saved = { name: string; look: Look; wins: number; sound: boolean; musica: boolean; vibra: boolean; open: boolean; home: boolean }
+export type Saved = { name: string; look: Look; wins: number; sound: boolean; musica: boolean; vibra: boolean; open: boolean; home: boolean; /** De qué cuenta son el mote, la cara y las coronas; sin él, de nadie en concreto. */ de?: string }
 export type HotelApi = {
   id: string; desk: HotelDesk | null; why: Portal["why"]; mod: boolean; saved: Saved; store: (s: Saved) => void
   pocket: Bolsillo; setPocket: (b: Bolsillo) => void; event: (e: Event) => void
@@ -34,6 +35,8 @@ export type HotelApi = {
   censo: Censo; /** Las próximas noches de la agenda, ya escritas. */ noches: string[]; setSeeking: (k: Kind | null) => void
   /** Se puede escribir; si no, frases y gestos. */ chat: boolean
   muted: ReadonlySet<string>; bloqueados: Bloqueado[]; bloquear: (p: Bloqueado, on: boolean) => void
+  /** Llevas la corona: va contigo de sala en sala. */ corona: { current: boolean }
+  /** Con quién has coincidido hace poco: se le puede bloquear o denunciar desde otra sala. */ idos: { current: Array<{ id: string; name: string; at: number }> }
   shift: Shift | null; startShift: (j: Job, at: RoomId) => void; served: (at: RoomId, paga?: number) => void; endShift: () => void
   travel: (a: Arrival) => void; /** La sala ya se ve: se abre el telón. */ lista: () => void; onExit: () => void; onAccount: () => void
 }
@@ -45,7 +48,7 @@ const hora = (t: number) => new Date(t).toLocaleTimeString("es-ES", { hour: "2-d
 const cuando = (t: number) => (t - Date.now() < 12 * 36e5 ? `las ${hora(t)}` : `el ${new Date(t).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}`)
 type Sheet = "phrases" | "look" | "people" | "map" | "games" | "lift" | "metro" | "shop" | "jobs" | "pocket" | "play" | "rides"
 
-const EMPTY: Hud = { kind: "silla", target: -1, stat: "", held: false, phase: "idle", round: 0, left: 0, seats: [], mine: false, alive: false, seated: false, free: 0, champ: null, iWon: false, bots: false, humans: 0, team: null, score: [0, 0], tanteo: [], turno: null, next: [], otra: false }
+const EMPTY: Hud = { kind: "silla", target: -1, stat: "", held: false, phase: "idle", round: 0, left: 0, seats: [], mine: false, alive: false, corte: false, seated: false, free: 0, champ: null, iWon: false, bots: false, humans: 0, team: null, score: [0, 0], tanteo: [], turno: null, next: [], otra: false }
 
 export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) {
   const { id, desk, why, mod, saved, store, pocket, setPocket, shift, censo, muted } = hotel
@@ -64,13 +67,19 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   const [status, setStatus] = useState<NetStatus>(reachable ? "connecting" : "offline")
   const [people, setPeople] = useState<Array<{ id: string; name: string }>>([])
   /** Quien se ha ido hace poco: aún se le puede bloquear o denunciar. */
-  const [idos, setIdos] = useState<Array<{ id: string; name: string; at: number }>>([])
+  const [idos, setIdos] = useState<Array<{ id: string; name: string; at: number }>>(hotel.idos.current)
+  const idosRef = useRef(idos); idosRef.current = idos
   const antes = useRef<Array<{ id: string; name: string }>>([])
   useEffect(() => {
     const now = Date.now(), fuera = antes.current.filter((p) => p.id !== id && !people.some((q) => q.id === p.id))
     antes.current = people
-    setIdos((v) => (v.length || fuera.length ? [...v.filter((p) => now - p.at < 15 * 60_000 && !fuera.some((q) => q.id === p.id) && !people.some((q) => q.id === p.id)), ...fuera.map((p) => ({ ...p, at: now }))].slice(-12) : v))
+    setIdos((v) => (v.length || fuera.length ? [...v.filter((p) => now - p.at < 30 * 60_000 && !fuera.some((q) => q.id === p.id) && !people.some((q) => q.id === p.id)), ...fuera.map((p) => ({ ...p, at: now }))].slice(-12) : v))
   }, [people, id])
+  // al cambiar de sala, la gente que se queda en esta sigue en la lista
+  useEffect(() => () => {
+    const now = Date.now(), aqui = antes.current.filter((p) => p.id !== id)
+    hotelRef.current.idos.current = [...idosRef.current.filter((p) => now - p.at < 30 * 60_000 && !aqui.some((q) => q.id === p.id)), ...aqui.map((p) => ({ ...p, at: now }))].slice(-12)
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [copy, setCopy] = useState(1)
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [person, setPersonState] = useState<string | null>(null)
@@ -100,7 +109,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   const vibra = (ms: number) => { if (savedRef.current.vibra) navigator.vibrate?.(ms) }
   if (!worldRef.current) {
     worldRef.current = new HotelWorld({ id, name: saved.name, look: saved.look }, {
-      onHud: setHud,
+      onHud: (h) => { if (worldRef.current) hotelRef.current.corona.current = worldRef.current.self.corona; setHud(h) },
       onPerson: setPerson,
       onNote: setNote,
       onSay: (name, text) => setDicho((d) => [...d.slice(-5), { key: (d.at(-1)?.key ?? 0) + 1, text: `${name}: ${text}` }]),
@@ -121,7 +130,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
         const w = worldRef.current!, kinds = new Set(w.things.map((t) => t.kind)), left = [...kinds].filter((k) => k !== kind && !p.vistos.includes(k)).length
         hotelRef.current.event({ e: "find", id: kind })
         w.known = new Set([...p.vistos, kind])
-        setNote(`Nuevo: ${GRACIAS[kind]!.name}, +${CURIOSO} fichas. ${left ? `Aquí te quedan ${left}` : "¡Sala completa!"}`)
+        setNote(`Nuevo: ${GRACIAS[kind]!.name}, +${CURIOSO} fichas. ${left ? `Aquí te ${left === 1 ? "queda" : "quedan"} ${left}` : "¡Sala completa!"}`)
       },
       onRuido: (r) => { if (soundRef.current) suena(soundRef.current, r) },
       onNota: (kind, semis, n) => { if (soundRef.current) nota(soundRef.current, kind, semis, n) },
@@ -144,17 +153,22 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
         if (kind === "stop") { s.setMusic(false); s.blip(180, 0.25, "sawtooth", 0.12); vibra(60) }
         if (kind === "music" || kind === "win") s.setMusic(true)
         if (kind === "out") { s.blip(220, 0.2, "triangle", 0.12); window.setTimeout(() => s.blip(165, 0.35, "triangle", 0.12), 160) }
-        if (kind === "win") s.fanfare()
+        if (kind === "win") { s.fanfare(); vibra(40) }
+        // ha ganado otra persona: dos notas amables
+        if (kind === "fin") { s.setMusic(true); s.blip(523, 0.14, "triangle", 0.08); window.setTimeout(() => s.blip(440, 0.24, "triangle", 0.08), 130) }
       },
     }, { ...arrival, owner: owner ?? undefined, casa: mineHome ? pocket.casa : null })
+    worldRef.current.self.corona = hotel.corona.current
   }
   const world = worldRef.current
   world.compas = medioTiempo(def.music)
+  world.latido = () => soundRef.current?.latido() ?? null
   // solo en desarrollo: las pruebas miran dónde está cada persona
   if ((import.meta as ImportMeta & { env: Record<string, unknown> }).env.DEV) (window as unknown as { __hotel?: HotelWorld }).__hotel = world
   useEffect(() => { world.muted = new Set(muted) }, [world, muted])
   useEffect(() => { world.known = new Set(pocket.vistos) }, [world, pocket.vistos])
   useEffect(() => { world.pista = pocket.done.includes("llave") ? -1 : countOf(pocket.ever.llave) }, [world, pocket.done, pocket.ever.llave])
+  useEffect(() => { world.luismi = pocket.done.includes("luismi") ? [] : RASTROS.filter((k) => !((pocket.ever.luismi as string[] | undefined) ?? []).includes(k)) }, [world, pocket.done, pocket.ever.luismi])
   useEffect(() => { world.noches = hotel.noches }, [world, hotel.noches])
 
   // cada sala suena distinta; el cine, en silencio
@@ -202,9 +216,9 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
           setStatus(s); setCopy(n); setUntil(end ?? 0)
           if (s !== "connecting" && s !== "online") { world.goSolo(); setPeople([]) }
         },
-        onMembers: (members, host) => {
+        onMembers: (members, host, echados) => {
           const first = !world.linked
-          world.setMembers(members, host)
+          world.setMembers(members, host, echados)
           setPeople(members.map(({ id, name }) => ({ id, name })))
           if (mineHome && members.length - 1 > guests) hotelRef.current.event({ e: "guest" })
           guests = members.length - 1
@@ -218,7 +232,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       world.send = (msg) => net.send(msg)
       net.connect()
     }
-    const close = () => { netRef.current?.close(); netRef.current = null; world.send = () => {}; world.goSolo() }
+    const close = () => { world.despide(); netRef.current?.close(); netRef.current = null; world.send = () => {}; world.goSolo() }
     const visibility = () => {
       if (document.hidden) {
         netRef.current?.setAway(true)
@@ -232,6 +246,11 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     document.addEventListener("visibilitychange", visibility)
     return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", visibility); close(); setPeople([]) }
   }, [client, desk, reachable, id, world, place, owner, mineHome])
+
+  const enPartida = !["idle", "lobby"].includes(hud.phase)
+  useEffect(() => { if (netRef.current) netRef.current.prisa = enPartida }, [enPartida])
+  // cerrar la app a media partida no hace esperar a los demás
+  useEffect(() => { const adios = () => world.despide(); window.addEventListener("pagehide", adios); return () => window.removeEventListener("pagehide", adios) }, [world])
 
   // de visita: si quien vive aquí se va, se vuelve al vestíbulo
   const alone = owner !== null && !mineHome && (["offline", "full", "shut", "banned", "moved"].includes(status) || (status === "online" && !people.some((p) => p.id === owner)))
@@ -333,7 +352,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       if (!fits(b.casa, p)) { setNote(CATALOG[d.hold]!.wall ? "Toca un hueco libre de la pared" : "Ahí no cabe"); return }
       const next = put(b, p)
       if (!next) return
-      hotelRef.current.setPocket(next); hotelRef.current.event({ e: "place" }); soundRef.current?.blip(330, 0.12, "triangle", 0.14)
+      hotelRef.current.setPocket(next); hotelRef.current.event({ e: "place", id: CATALOG[d.hold]!.id }); soundRef.current?.blip(330, 0.12, "triangle", 0.14)
       setDecor(next.inv[CATALOG[d.hold]!.id] ? d : { hold: null, r: 0, sel: next.casa.items.length - 1 })
       return
     }
@@ -400,6 +419,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   const chosen = [...people, ...idos].find((p) => p.id === person), aqui = people.some((p) => p.id === person)
   const where = status === "online" ? (others ? `${others + 1} de ${ROOM_MAX} en la sala` : "Nadie más por aquí") : status === "connecting" ? "Conectando…" : status === "full" ? "Aforo completo" : status === "banned" ? `Fuera hasta ${until > Date.now() + 366 * 864e5 ? "nuevo aviso" : cuando(until)}` : status === "moved" ? "Has entrado desde otro sitio" : status === "shut" ? "Puerta cerrada" : guest ? "Sin cuenta: vas por libre" : why === "cerrado" ? "Directo aún sin abrir" : mineHome && !saved.open ? "Puerta cerrada" : "Sin conexión"
   const title = owner && !mineHome ? `Casa de ${censo.list.find((p) => p.id === owner)?.name ?? people.find((p) => p.id === owner)?.name ?? "alguien"}` : def.name
+  const hint = owner && !mineHome ? "De visita: aquí decora quien vive en ella" : def.hint
 
   const go = useCallback((room: RoomId, who?: string) => {
     const lift = liftRef.current, to: Arrival = { room, owner: who, via: null }
@@ -424,19 +444,47 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   const cabinet = machine ? MACHINE_GAMES[machine] : null
   const run = playing && ((hud.kind === "pato" && ["music", "stop"].includes(hud.phase)) || (hud.kind === "karts" && hud.phase === "music"))
   const match = playing && hud.kind === "futbol" && hud.phase === "music"
+  /** Las teclas del juego no le quitan el espacio al botón o al campo en el que estás. */
+  const suelto = () => { const a = document.activeElement; return !a || a === document.body || a.matches(".hd-canvas,.hd-run") }
   useEffect(() => {
     if (!match) return
-    const key = (e: KeyboardEvent) => { if (e.code === "Space" && !e.repeat) { e.preventDefault(); world.shoot() } }
+    const key = (e: KeyboardEvent) => { if (e.code === "Space" && !e.repeat && suelto()) { e.preventDefault(); world.shoot() } }
     window.addEventListener("keydown", key)
     return () => window.removeEventListener("keydown", key)
   }, [match, world])
   useEffect(() => {
     if (!run) { world.setRun(false); return }
-    const key = (e: KeyboardEvent) => { if (e.code !== "Space" && e.code !== "ArrowUp") return; e.preventDefault(); if (!e.repeat) world.setRun(e.type === "keydown") }
+    const key = (e: KeyboardEvent) => { if ((e.code !== "Space" && e.code !== "ArrowUp") || (e.type === "keydown" && !suelto())) return; e.preventDefault(); if (!e.repeat) world.setRun(e.type === "keydown") }
     const stop = () => world.setRun(false)
     window.addEventListener("keydown", key); window.addEventListener("keyup", key); window.addEventListener("blur", stop)
     return () => { window.removeEventListener("keydown", key); window.removeEventListener("keyup", key); window.removeEventListener("blur", stop); stop() }
   }, [run, world])
+
+  // ---------- con teclado y lector de pantalla ----------
+  const [voz, setVoz] = useState("")
+  const pasos = useRef<(e: KeyboardEvent) => void>(() => {}); pasos.current = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || !suelto() || sheet || person || hands || decor || machine || viaje || run) return
+    const d = ({ ArrowUp: [-1, -1], ArrowDown: [1, 1], ArrowLeft: [-1, 1], ArrowRight: [1, -1] } as Record<string, [number, number]>)[e.key]
+    if (d) { e.preventDefault(); world.paso(d[0], d[1]); setNovato(false); const c = world.cerca(); setVoz(c ? `Cerca: ${c.name}. Intro para usarlo.` : "") }
+    if (e.key === "Enter" && !e.repeat) { const c = world.cerca(); if (c) { e.preventDefault(); c.usa() } }
+  }
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => pasos.current(e)
+    window.addEventListener("keydown", k)
+    if (suelto()) canvasRef.current?.focus({ preventScroll: true })
+    return () => { window.removeEventListener("keydown", k) }
+  }, [])
+  // en casa ajena, el nombre puede llegar un poco después que tú
+  useEffect(() => {
+    const t = window.setTimeout(() => setVoz(`Estás en ${title}. ${hint}. Muévete con las flechas y usa lo que tengas cerca con Intro.`), 500)
+    return () => window.clearTimeout(t)
+  }, [title, hint])
+  // el foco entra en el panel que se abre y vuelve a la sala al cerrarlo
+  const abierto = sheet ?? (person ? `p${person}` : null), teniaPanel = useRef(false)
+  useEffect(() => {
+    if (abierto) { teniaPanel.current = true; const s = document.querySelector<HTMLElement>(".hd-room .hd-sheet"); if (s) { s.tabIndex = -1; s.focus({ preventScroll: true }) } }
+    else if (teniaPanel.current) { teniaPanel.current = false; if (suelto()) canvasRef.current?.focus({ preventScroll: true }) }
+  }, [abierto])
 
   // ---------- bolos: en tu turno se abre tu pista ----------
   const mia = hud.seats.findIndex((s) => s.id === id), miTurno = playing && hud.kind === "bolos" && hud.phase === "music" && hud.turno !== HECHO
@@ -481,8 +529,11 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     : here === "calle" ? { label: "Coger el metro", line: "Discos, bolera, nave y mercadillo", act: () => world.metro() }
     : jobsHere.length ? { label: "Trabajar aquí", line: JOBS[jobsHere[0]!].line, act: () => setSheet("jobs") } : null
 
+  /** Ni cartel ni panel delante: hay sitio para los accesos de la esquina. */
+  const despejado = ["idle", "lobby"].includes(hud.phase) && !hud.corte && !sheet && !chosen && !shift && !decor
   return <div className="hd-room" data-phase={hud.phase} data-game={hud.kind} data-status={status} data-room={here} data-bots={hud.bots} data-cerca={hands !== null}>
-    <canvas ref={canvasRef} className="hd-canvas" aria-label={`${title}, en vista isométrica. Toca el suelo para andar.`} />
+    <canvas ref={canvasRef} className="hd-canvas" tabIndex={0} role="application" aria-label={`${title}, en vista isométrica. Toca el suelo o usa las flechas para andar. Intro usa lo que tengas más cerca.`} />
+    <p className="hd-oculto" role="status">{voz}</p>
     <div className="hd-top">
       <button type="button" className="hd-icon hd-dance" onClick={hotel.onExit}>← Salir</button>
       <button type="button" className="hd-place" onClick={() => setSheet(sheet === "people" ? null : "people")} aria-expanded={sheet === "people"}><strong>{title}{copy > 1 ? ` ${copy}` : ""}</strong><small className={`is-${status}`}>{where}</small></button>
@@ -490,8 +541,8 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       <button type="button" className="hd-icon hd-purse" onClick={() => setSheet(sheet === "pocket" ? null : "pocket")} aria-expanded={sheet === "pocket"} aria-label={`${pocket.coins} fichas. Ver desafíos`}><span className="hd-coins"><i aria-hidden="true" />{pocket.coins}</span>{sube.n > 0 && <em key={sube.key} className="hd-sube" aria-hidden="true">+{sube.n}</em>}</button>
     </div>
 
-    {!mineHome && !playing && !shift && !decor && <button type="button" className="hd-home" onClick={() => { liftRef.current = null; go("casa") }}><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 1 1 7h2v8h4v-5h2v5h4V7h2z" /></svg>Mi habitación</button>}
-    {here !== "casa" && desk !== null && !playing && !shift && !decor && <button type="button" className="hd-home hd-invite" onClick={() => void shareInvite("hotel", here).then((r) => { if (r === "copied") setNote("Enlace copiado: quien lo abra aparece en esta sala"); if (r === "failed") setNote(`Diles que estás en ${title}`) })}>Invitar</button>}
+    {!mineHome && despejado && <button type="button" className="hd-home" onClick={() => { liftRef.current = null; go("casa") }}><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 1 1 7h2v8h4v-5h2v5h4V7h2z" /></svg>Mi habitación</button>}
+    {here !== "casa" && desk !== null && despejado && <button type="button" className="hd-home hd-invite" onClick={() => void shareInvite("hotel", here).then((r) => { if (r === "copied") setNote("Enlace copiado: quien lo abra aparece en esta sala"); if (r === "failed") setNote(`Diles que estás en ${title}`) })}>Invitar</button>}
     <Banner hud={hud} />
     {shift && !playing && <div className="hd-shift" role="status"><div><b>{shift.job === "botones" ? `Maleta para: ${roomDef(shift.to!).name}` : JOBS[shift.job].name}</b><span>{shift.job === "botones" ? `${floorName(roomDef(shift.to!).floor)} · ${shift.done + 1} de ${BAGS}` : shift.job === "limpieza" ? `${shift.done} de ${LITTER}` : `${shift.done} servidos`}</span></div><strong data-late={shift.left < 10}>{Math.ceil(shift.left)}</strong><button type="button" className="hd-chip" onClick={hotel.endShift}>Dejarlo</button></div>}
     {note && <p className="hd-note" role="status">{note}</p>}
@@ -502,10 +553,10 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       {novato && !shift && !sheet && !chosen && !decor && !hands && hud.phase === "idle" && <p className="hd-guia">Toca el suelo para andar. Toca cualquier cosa para usarla.</p>}
       {sheet && sheet !== "shop" && (sheet !== "games" || hud.phase === "idle") && <button type="button" className="hd-cerrar" onClick={() => { setSheet(null); setPerson(null) }}>Cerrar ✕</button>}
       {sheet === "people" && <section className="hd-sheet" aria-label="Gente en la sala">
-        <h2>{title}</h2><p>{floorName(def.floor)}. {def.hint}.</p>
+        <h2>{title}</h2><p>{floorName(def.floor)}. {hint}.</p>
         {others ? <ul>{people.filter((p) => p.id !== id).map((p) => <li key={p.id}><b>{p.name}</b><button type="button" className="hd-chip" aria-label={`Opciones de ${p.name}`} onClick={() => { setSheet(null); setPerson(p.id) }}>{muted.has(p.id) ? "Bloqueado" : "Opciones"}</button></li>)}</ul> : <p>{guest ? "Para ver a la gente y hablar hace falta cuenta: así sabemos quién entra y podemos expulsar a quien moleste." : status === "banned" ? "Te han expulsado del hotel. Puedes seguir jugando y decorando por tu cuenta." : status === "full" ? "El hotel está lleno. En cuanto se vaya alguien, entras sin hacer nada." : status === "moved" ? "Tu cuenta está dentro desde otro dispositivo. Sal y vuelve a entrar para seguir aquí." : censo.total > 1 ? `Hay ${censo.total} personas en el hotel. Mira en el mapa dónde están.` : "Ahora mismo no hay nadie más en el hotel. En cuanto entre alguien, lo verás en el mapa."}</p>}
         {guest && <button type="button" className="hd-main" onClick={hotel.onAccount}>Entrar en mi cuenta</button>}
-        {idos.length > 0 && <><h3>Han estado aquí</h3><ul>{idos.map((p) => <li key={p.id}><b>{p.name}</b><button type="button" className="hd-chip" aria-label={`Opciones de ${p.name}`} onClick={() => { setSheet(null); setPerson(p.id) }}>Opciones</button></li>)}</ul></>}
+        {idos.length > 0 && <><h3>Has coincidido con</h3><ul>{idos.map((p) => <li key={p.id}><b>{p.name}</b><button type="button" className="hd-chip" aria-label={`Opciones de ${p.name}`} onClick={() => { setSheet(null); setPerson(p.id) }}>Opciones</button></li>)}</ul></>}
         {hotel.bloqueados.length > 0 && <><h3>Personas bloqueadas</h3><div className="hd-phrases">{hotel.bloqueados.map((p) => <button key={p.id} type="button" className="hd-chip" aria-label={`Desbloquear a ${p.name}`} onClick={() => hotel.bloquear(p, false)}>{p.name} ✕</button>)}</div></>}
         {saved.wins > 0 && <p className="hd-wins">Has ganado {saved.wins} {saved.wins === 1 ? "corona" : "coronas"}.</p>}
         <div className="hd-phrases"><button type="button" className="hd-chip" aria-pressed={saved.sound} onClick={toggleSound}>{saved.sound ? "Quitar sonido" : "Poner sonido"}</button>{saved.sound && <button type="button" className="hd-chip" aria-pressed={saved.musica} onClick={() => { const on = !saved.musica; store({ ...saved, musica: on }); soundRef.current?.setMusica(on) }}>{saved.musica ? "Quitar música" : "Poner música"}</button>}<button type="button" className="hd-chip" onClick={() => { world.cam.follow = true; setSheet(null) }}>Centrar en mi personaje</button></div>
@@ -519,7 +570,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       {sheet === "games" && hud.phase === "idle" && <section className="hd-sheet" aria-label="Juegos de la sala">{def.kinds.map((k) => <div key={k} className="hd-game" data-kind={k}><h2>{GAMES[k].name}</h2><p>{GAMES[k].how}</p><div>{guest ? <button type="button" className="hd-ghost" onClick={hotel.onAccount}>Con gente: entra en tu cuenta</button> : <button type="button" className="hd-main" onClick={() => start(k, false)}>Jugar con gente</button>}<button type="button" className={guest ? "hd-main" : "hd-ghost"} onClick={() => start(k, true)}>Probar con bots</button></div></div>)}{jobsHere.map((j) => <div key={j} className="hd-job"><div><b>{JOBS[j].name}</b><small>{JOBS[j].how}</small></div><button type="button" className="hd-ghost" onClick={() => { hotel.startShift(j, here); setSheet(null) }}>Trabajar</button></div>)}<p>Con gente hacen falta {MIN_PEOPLE} personas y se avisa a todo el hotel. Los bots llevan «Bot» en el nombre y antena, y pagan menos fichas.</p></section>}
       {sheet === "play" && <PlayPanel here={here} censo={censo} id={id} busy={shift !== null} onRoom={go} onHere={() => setSheet("games")} onJobs={() => setSheet("jobs")} />}
       {sheet === "rides" && <RidePanel here={here} jobs={shift ? [] : jobsHere} onRide={(i) => { setSheet(null); world.subir(i) }} onJob={(j) => { hotel.startShift(j, here); setSheet(null) }} />}
-      {sheet === "look" && <section className="hd-sheet" aria-label="Tu personaje"><Doll look={look} /><LookEditor look={look} onChange={setLook} /><button type="button" className="hd-main" onClick={applyLook}>Ponérmelo</button></section>}
+      {sheet === "look" && <section className="hd-sheet" aria-label="Tu personaje"><header className="hd-probador"><Doll look={look} /><button type="button" className="hd-main" onClick={applyLook}>Ponérmelo</button></header><LookEditor look={look} onChange={setLook} /></section>}
       {sheet === "phrases" && <section className="hd-sheet is-short" aria-label="Frases y gestos">
         <div className="hd-emotes">{EMOTES.map((e, i) => <button key={e} type="button" aria-label={`Gesto ${e}`} onClick={() => { world.emote(i); setSheet(null) }}>{e}</button>)}</div>
         <div className="hd-phrases">{PHRASES.map((p, i) => <button key={p} type="button" className="hd-chip" onClick={() => { world.phrase(i); setSheet(null) }}>{p}</button>)}</div>
@@ -532,7 +583,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       {decor && sheet !== "shop" && <DecorPanel pocket={pocket} decor={decor} setDecor={setDecor} onTurn={turn} onStore={() => { if (decor.sel !== null) { setPocket(stow(pocket, decor.sel)); setDecor({ hold: null, r: 0, sel: null }) } }} onStyle={(what, i) => pay(buyStyle(pocket, what, i), "")} onGrow={() => pay(grow(pocket), "Habitación ampliada")} onShop={() => setSheet("shop")} onDone={() => setDecor(null)} open={saved.open} onOpen={(open) => store({ ...saved, open })} />}
 
       {cta && <button type="button" className="hd-play" onClick={cta.act}><b>{cta.label}</b><small>{cta.line}</small></button>}
-      {hud.phase === "lobby" && !sheet && <div className="hd-lobby"><p><b>{game.name}{hud.bots ? " con bots" : ""} {hud.bots || hud.humans >= MIN_PEOPLE ? `empieza en ${hud.left}` : `espera gente · ${hud.left}`}</b><span>{!hud.mine ? (llena ? `Lista completa: ${MAX_SEATS} personas. Entras en la siguiente` : hud.seats.map((s) => s.name).join(", ")) : hud.bots && busca ? "Seguimos avisando al hotel: quien venga juega contigo la siguiente." : hud.bots || hud.humans >= MIN_PEOPLE ? game.how : "Hotel avisado. Falta alguien más."}</span></p>{!hud.mine ? (llena ? <button type="button" className={hud.otra ? "hd-ghost" : "hd-main"} onClick={() => world.again(!hud.otra)}>{hud.otra ? "Me borro" : "A la siguiente"}</button> : <button type="button" className="hd-main" onClick={() => world.play(hud.kind)}>Me apunto</button>) : <><button type="button" className="hd-ghost" onClick={() => world.quit()}>Salir</button>{hud.bots || hud.humans >= MIN_PEOPLE ? <button type="button" className="hd-main" onClick={() => world.startNow()}>Empezar ya</button> : <button type="button" className="hd-main" onClick={withBots}>Con bots</button>}</>}</div>}
+      {hud.phase === "lobby" && !sheet && <div className="hd-lobby is-regla"><p><b>{game.name}{hud.bots ? " con bots" : ""} {hud.bots || hud.humans >= MIN_PEOPLE ? `empieza en ${hud.left}` : `espera gente · ${hud.left}`}</b><span>{!hud.mine ? (llena ? `Lista completa: ${MAX_SEATS} personas. Entras en la siguiente` : `Van ${hud.seats.map((s) => s.name).join(", ")}. ${game.how}`) : hud.bots && busca ? "Seguimos avisando al hotel: quien venga juega contigo la siguiente." : hud.bots || hud.humans >= MIN_PEOPLE ? game.how : `Hotel avisado. Falta alguien más. ${game.how}`}</span></p>{!hud.mine ? (llena ? <button type="button" className={hud.otra ? "hd-ghost" : "hd-main"} onClick={() => world.again(!hud.otra)}>{hud.otra ? "Me borro" : "A la siguiente"}</button> : <button type="button" className="hd-main" onClick={() => world.play(hud.kind)}>Me apunto</button>) : <><button type="button" className="hd-ghost" onClick={() => world.quit()}>Salir</button>{hud.bots || hud.humans >= MIN_PEOPLE ? <button type="button" className="hd-main" onClick={() => world.startNow()}>Empezar ya</button> : <button type="button" className="hd-main" onClick={withBots}>Con bots</button>}</>}</div>}
       {hud.phase === "win" && hud.mine && !sheet && <div className="hd-lobby hd-otra"><p><b>{hud.otra ? "Repites" : "¿Otra?"}</b><span>{hud.next.length ? `Juegan la siguiente: ${hud.next.join(", ")}` : `${game.name} otra vez, con quien se apunte`}</span></p><button type="button" className="hd-ghost" onClick={() => { if (hud.otra) world.again(false); else setSheet("play") }}>{hud.otra ? "Me borro" : "Otro juego"}</button>{!hud.otra && <button type="button" className="hd-main" onClick={() => world.again(true)}>Otra</button>}</div>}
       {fuera && !sheet && !chosen && <div className="hd-lobby"><p><b>Siguiente partida</b><span>{hud.next.length ? hud.next.join(", ") : `Apúntate y entras en cuanto acabe esta`}</span></p><button type="button" className={hud.otra ? "hd-ghost" : "hd-main"} onClick={() => world.again(!hud.otra)}>{hud.otra ? "Me borro" : "Me apunto"}</button></div>}
       {run && <button type="button" className="hd-run" data-stop={hud.phase === "stop"} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); world.setRun(true) }} onPointerUp={() => world.setRun(false)} onPointerCancel={() => world.setRun(false)} onContextMenu={(e) => e.preventDefault()}>{hud.phase === "stop" ? "¡Quieto!" : hud.kind === "karts" ? "Acelerar" : "Mantén para andar"}</button>}
