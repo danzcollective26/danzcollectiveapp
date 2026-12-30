@@ -202,17 +202,18 @@ export class Show {
         case 'hit': case 'throw': {
           const value = e.value ?? 0
           const strong = e.final || value >= 90
-          this.burst('hit', e.x, at, e.final ? 96 : 27 + value * 0.3, e.onBeat ? 0xffd23f : hex(defOf(state.fighters[e.player]).color), dir)
+          this.burst('hit', e.x, at, e.final ? 72 : 27 + value * 0.3, e.onBeat ? 0xffd23f : hex(defOf(state.fighters[e.player]).color), dir)
           jolt(e.final ? 18 : Math.min(15, 2 + value / 11) + (e.counter ? 4 : 0), dir)
           if (strong) zoomIn(e.final ? 0.14 : 0.05)
           if (value >= 60) this.white[e.player ? 0 : 1] = 2
-          if (e.final) { this.burst('ring', e.x, at, 330, 0xffffff, dir); this.burst('ring', e.x, at, 230, hex(defOf(state.fighters[e.player]).color), dir) }
-          // Landing on the beat shows as a golden spark; the word waits for three in a row.
+          // The last blow of a DROP is seen against a dark room.
+          if (e.final) { this.superDim = Math.max(this.superDim, 45); this.burst('ring', e.x, at, 330, 0xffffff, dir); this.burst('ring', e.x, at, 230, hex(defOf(state.fighters[e.player]).color), dir) }
+          // Landing on the beat shows as a golden spark; the word comes with the second in a row, when it starts to pay.
           this.beats[e.player] = e.onBeat ? this.beats[e.player] + 1 : 0
           if (e.onBeat) this.burst('ring', e.x, at, 90, 0xffd23f, dir)
           if (e.encore) { this.burst('ring', e.x, at, 260, 0xffd23f, dir); this.burst('ring', e.x, at, 170, 0xffffff, dir); zoomIn(0.08); this.say('encore', e.player, e.x, e.y + 110) }
           else if (e.counter) this.say('counter', e.player, e.x, e.y + 100)
-          else if (e.onBeat && this.beats[e.player] % 3 === 0) this.say('beat', e.player, e.x, e.y + 100)
+          else if (e.onBeat && this.beats[e.player] > 0 && this.beats[e.player] % 2 === 0) this.say('beat', e.player, e.x, e.y + 100)
           else if (e.stale && state.training) this.say('stale', e.player, e.x, e.y + 100)
           break
         }
@@ -236,7 +237,7 @@ export class Show {
           const winner = e.value === -1 ? null : e.player, down = state.fighters[winner === 0 ? 1 : 0], hue = hex(defOf(by).color)
           this.slow = reduced ? 0 : 80; this.ko = { x: down.x - dir * 20, y: down.y + 175, age: 0, color: hue, last, winner }
           // Whatever the last blow was, a jab or the first hit of a DROP, a K.O. looks like one.
-          if (winner !== null) { this.burst('hit', this.ko.x, this.ko.y, last ? 175 : 140, hue, dir, last ? 40 : 30); for (const [size, color] of [[last ? 620 : 460, 0xffffff], [last ? 430 : 320, hue]]) this.burst('ring', this.ko.x, this.ko.y, size, color, dir, 34) }
+          if (winner !== null) { this.burst('hit', this.ko.x, this.ko.y, last ? 125 : 105, hue, dir, last ? 22 : 18); for (const [size, color] of [[last ? 620 : 460, 0xffffff], [last ? 430 : 320, hue]]) this.burst('ring', this.ko.x, this.ko.y, size, color, dir, 34) }
           zoomIn(last ? 0.22 : 0.16); jolt(18, dir); break
         }
         case 'land': case 'dash': {

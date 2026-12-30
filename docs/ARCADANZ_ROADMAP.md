@@ -582,3 +582,13 @@ Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, p
 - **Carga por adelantado**: desde la portada se descargan la pista y los dos luchadores (no con el ahorro de datos puesto), y durante el resultado, el rival siguiente. Si falta algo, la presentación enseña una barra.
 - **Volver a un duelo a distancia** (`room.ts`, `rollback.ts`): si un móvil recarga o se corta, el otro lo espera 45 segundos (antes 12). Quien vuelve recibe los botones de los dos y rehace el mismo combate. El sitio se guarda solo en el móvil (`danz-clash-seat-v1`) y se borra al acabar o salir.
 - En el PR 203, **sin publicar**. Falta medir la fluidez en un teléfono real.
+
+## TEKNO K.O. · Última vuelta de expertos (30/12/2026)
+
+- Seis consultas simuladas y por separado: media 7,5. Material en Project files, `tekno-ko/expertos-30-12-tarde`.
+- **Duelos:** si dos abren el mismo enlace, el segundo ve que la sala está llena y entra cuando queda sitio; si recargan los dos a la vez, se avisa al momento; una segunda pestaña no le quita el sitio a la primera. `RULES` pasa a 6.
+- **Combate:** la IA aprende a leer los agarres repetidos (`grabs` en `ai.ts`) y está más igualada en FÁCIL, NORMAL y DIFÍCIL. MEDIA VIDA vale para los dos.
+- **Imagen:** el cuerpo lanzado da una sola vuelta; el hacha de TOMYHAWK no tapa caras al agarrar; estrella de K.O. más corta; sala a oscuras en el último golpe del DROP.
+- **Sonido:** todo más alto, golpe fuerte con más peso, golpes al aire que se oyen, subida entre asaltos y música de derrota audible. Medido, no escuchado.
+- **Pantallas:** elegir luchador con el móvil tumbado, resultado del día que ya no se corta, HYPE con su nombre siempre visible.
+- Pantallas de 100 Hz: las pinta todas (antes se tomaban por un móvil lento).

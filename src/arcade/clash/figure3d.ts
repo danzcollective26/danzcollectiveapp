@@ -143,7 +143,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
       r.ax = (at[0] - from) / to; r.bx = (at[1] - from) / to; r.ay = this.base.ay + up[0] * high - m.dy * 1.2 / scale; r.by = this.base.by + up[1] * high - m.dy * 1.2 / scale
     } else this.steps.release()
     // Whole body: falls turn around the hips and end lying on the floor.
-    const turn = -m.rot * RAD, lie = Math.abs(Math.sin(turn)), pivot = r.hy * (1 - lie * 0.8)
+    const turn = -m.rot * RAD, lie = Math.abs(Math.sin(turn)) * (hurting && f.y > 0 && memory.hurt === 'thrown' ? Math.max(0, 1 - f.y / 45) : 1), pivot = r.hy * (1 - lie * 0.8)
     // Knocked off their feet next to the rival: the legs go back too, not through them.
     if (gap < 230 && f.state !== 'attack') x -= f.facing * (230 - gap) * 0.62 * lie
     this.root.makeScale(f.facing * scale, scale, scale).setPosition(x + m.dx * 1.2 * f.facing, y + m.dy * 1.2, 0)

@@ -84,7 +84,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     // A DROP bathes the rival in the attacker's colour; a clean hit warms the body for the freeze frame.
     const bathed = other.state === 'attack' && other.move === 'super'
     const white = show.white[i] > 0; if (white) show.white[i] -= k
-    figure.glow.set(white ? 0xd8cfc4 : f.state === 'hitstun' && state.hitstop > 0 ? 0x8a4a30 : f.state === 'attack' && f.move === 'super' ? 0x0b0912 : bathed ? defOf(other).color : 0); if (bathed && !white) figure.glow.multiplyScalar(0.08)
+    figure.glow.set(white ? 0xd8cfc4 : f.state === 'hitstun' && state.hitstop > 0 ? 0x2a1814 : f.state === 'attack' && f.move === 'super' ? 0x0b0912 : bathed ? defOf(other).color : 0); if (bathed && !white) figure.glow.multiplyScalar(0.08)
     const X = sx(f.x), Y = sy(f.y)
     if (!reduced) show.swing(pen, f, X, Y, zoom, reduced)
     moveFx(pen, f, sx, sy, zoom, reduced, true); show.status(pen, f, state, X, Y, zoom)

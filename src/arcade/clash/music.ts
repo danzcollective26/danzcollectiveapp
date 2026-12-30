@@ -85,13 +85,13 @@ export function loop(scene: Scene, place: ClashStageName, beat: number): Note[] 
   }
   const root = up(v.root, v.moves[Math.floor(bar / 2) % v.moves.length])
   if (scene === 'lose') {
-    if (!step) for (const n of v.chord) put('stab', 0, 0.055, up(root * 4, n))
-    if (step === 2) put('bass', 0, 0.12, root * 2)
-    if (step % 2) put('hat', 0, 0.12)
+    if (!step) for (const n of v.chord) put('stab', 0, 0.16, up(root * 4, n))
+    if (step === 2) put('bass', 0, 0.24, root * 2)
+    if (step % 2) put('hat', 0, 0.25)
     return notes
   }
   put('kick', 0, 0.36); put('hat', 2, 0.2)
   if (bar % 8 > 1) { for (const at of v.bass[step]) put('bass', at, 0.11, root * 2); if (step % 2) put('clap', 0, 0.22) }
-  if (bar % 8 > 3 && step === 1) for (const n of v.chord) put('stab', 2, 0.045, up(root * 4, n))
+  if (bar % 8 > 1 && step === 1) for (const n of v.chord) put('stab', 2, 0.08, up(root * 4, n))
   return notes
 }

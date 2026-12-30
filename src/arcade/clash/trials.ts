@@ -27,7 +27,7 @@ export const FIRST_LESSON: Trial[] = [
   { name: 'PEGA FUERTE', how: 'Un paso de distancia: adelante y GOLPE a la vez.', steps: [HEAVY] },
   { name: 'TU ESPECIAL', how: 'Pulsa ESPECIAL y dale.', steps: [step('ESPECIAL', 'special')] },
   { name: 'PÁRALO', how: 'Ahora pega él. Mantén atrás para bloquear.', steps: [step('MANTÉN ATRÁS', 'block')] },
-  { name: 'REGALO: TU DROP', how: 'Barra llena. Acércate y pulsa DROP.', steps: [step('DROP', 'super')] },
+  { name: 'REGALO: TU DROP', how: 'HYPE lleno. Acércate y pulsa DROP.', steps: [step('DROP', 'super')] },
 ]
 /** Lessons in which the sparring has to attack. */
 export const wantsAttack = (trial?: Trial) => trial?.steps[0].slot === 'cut' || trial?.steps[0].slot === 'block'

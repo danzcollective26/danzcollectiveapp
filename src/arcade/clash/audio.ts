@@ -68,7 +68,7 @@ export function createClashAudio(): ClashAudio {
         const limiter = c.createDynamicsCompressor()
         limiter.threshold.value = -10; limiter.knee.value = 4; limiter.ratio.value = 12; limiter.attack.value = 0.002; limiter.release.value = 0.12
         limiter.connect(c.destination)
-        master = c.createGain(); master.gain.value = muted ? 0 : 0.7; master.connect(limiter)
+        master = c.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(limiter)
         sweep = c.createBiquadFilter(); sweep.type = 'lowpass'; sweep.frequency.value = 700; sweep.connect(master)
         music = c.createGain(); music.gain.value = MUSIC; music.connect(sweep)
         sfx = c.createGain(); sfx.gain.value = SFX; sfx.connect(master)
@@ -129,7 +129,7 @@ export function createClashAudio(): ClashAudio {
   const burst = (duration: number, volume: number, cutoff: number, delay = 0, bus: Bus = 'sfx', type: BiquadFilterType = 'bandpass', end = cutoff) => {
     const c = ensure(); if (!c || !master || !noise || muted) return
     const t = c.currentTime + delay, src = c.createBufferSource(), filter = c.createBiquadFilter(), gain = c.createGain()
-    src.buffer = noise; filter.type = type; filter.Q.value = 0.8; filter.frequency.setValueAtTime(cutoff, t); if (end !== cutoff) filter.frequency.exponentialRampToValueAtTime(end, t + duration)
+    src.buffer = noise; src.loop = duration > 0.4; filter.type = type; filter.Q.value = 0.8; filter.frequency.setValueAtTime(cutoff, t); if (end !== cutoff) filter.frequency.exponentialRampToValueAtTime(end, t + duration)
     envelope(gain, volume, t, duration)
     src.connect(filter).connect(gain).connect(out(bus)); src.start(t, random() * 0.6); src.stop(t + duration + 0.02)
   }
@@ -192,8 +192,8 @@ export function createClashAudio(): ClashAudio {
     // On the beat the kick is part of the blow, so the music stays.
     if (!onBeat) duck(final ? 0.2 : 0.45, final ? 0.4 : 0.08 + w * 0.08)
     burst(0.012, 0.9, 3500, 0, 'sfx', 'highpass')
-    burst(0.06 + w * 0.08, 1.5 + w * 0.8, (1500 - w * 500) * v)
-    tone((330 - w * 110) * v, (110 - w * 30) * v, 0.1 + w * 0.1, 0.42 + w * 0.22, 'sine', 0, 'sfx', true)
+    burst(0.06 + w * w * 0.24, 1.4 + w * w * 1.6, (1500 - w * 700) * v)
+    tone((330 - w * 110) * v, (110 - w * 30) * v, 0.1 + w * w * 0.24, 0.38 + w * w * 0.45, 'sine', 0, 'sfx', true)
     if (matter === 'metal') { tone(1870 * v, 1810 * v, 0.16, 0.16, 'square'); tone(2790 * v, 2720 * v, 0.11, 0.1, 'square') }
     else if (matter === 'tela') burst(0.13, 0.7, 2600, 0.012, 'sfx', 'bandpass', 900)
     else if (matter === 'chispa') { tone(1400 * v, 240, 0.13, 0.17, 'sawtooth'); tone(700 * v, 2100, 0.07, 0.09, 'square', 0.03) }
@@ -219,7 +219,7 @@ export function createClashAudio(): ClashAudio {
             } else { climb = 0; if (e.counter || (e.value ?? 0) >= 90) cheer(0.5, 0.2, restOf(mood)) }
             break
           }
-          case 'swing': { const heavy = e.slot !== 'jab', v = vary(); if (e.slot !== 'throw') burst(heavy ? 0.12 : 0.06, heavy ? 0.34 : 0.22, (heavy ? 700 : 1200) * v, 0, 'sfx', 'bandpass', (heavy ? 1900 : 2600) * v); break }
+          case 'swing': { const heavy = e.slot !== 'jab', v = vary(); if (e.slot !== 'throw') burst(heavy ? 0.12 : 0.06, heavy ? 0.8 : 0.5, (heavy ? 700 : 1200) * v, 0, 'sfx', 'bandpass', (heavy ? 1900 : 2600) * v); break }
           case 'cut': duck(0.4, 0.14); tone(880, 1760, 0.22, 0.3, 'triangle'); tone(2640, 2600, 0.16, 0.1, 'square'); burst(0.05, 0.8, 5200); break
           case 'break': duck(0.25, 0.3); burst(0.4, 1.3, 2600); tone(420, 90, 0.45, 0.35, 'sawtooth'); break
           case 'encore': { const { root, chord } = VENUES[mood.place]; for (const [i, n] of chord.entries()) tone(up(root * 8, n), up(root * 8, n + 12), 0.4, 0.22, 'sawtooth', i * 0.03); cheer(0.8, 0.5, restOf(mood)); break }
@@ -237,7 +237,10 @@ export function createClashAudio(): ClashAudio {
           case 'projectile': tone(500, 900, 0.12, 0.25, 'triangle'); burst(0.08, 0.3, 2000); break
           case 'clash': burst(0.15, 0.9, 3000); tone(1200, 500, 0.14, 0.2, 'square'); break
           case 'ko': waiting = 0; dropping = -1; duck(0.15, 0.7); open(200, 0.08); cheer(1, 1.5, 0.3, 0.45); whistle(0.8); whistle(1.25); burst(0.5, 1.4, 1200, 0, 'sfx', 'lowpass', 180); tone(300, 60, 0.8, 0.5, 'sawtooth', 0, 'sfx', true); break
-          case 'round': since = waiting = climb = 0; dropping = -1; cheer(0.35, 0.4, restOf(mood)); open(700, 0.1); tone(330, 330, 0.12, 0.16, 'square'); tone(440, 440, 0.2, 0.16, 'square', 0.14); break
+          case 'round':
+            // Between rounds the room holds its breath: a riser and a roll up to FIGHT.
+            if ((e.value ?? 1) >= 2) { burst(1.4, 0.4, 400, 0, 'sfx', 'bandpass', 6000); for (let i = 0; i < 6; i++) burst(0.05, 0.2 + i * 0.05, 2400, i * 0.24) }
+            since = waiting = climb = 0; dropping = -1; cheer(0.35, 0.4, restOf(mood)); open(700, 0.1); tone(330, 330, 0.12, 0.16, 'square'); tone(440, 440, 0.2, 0.16, 'square', 0.14); break
           case 'fight': since = 0; cheer(0.6, 0.5, restOf(mood)); open(9000, 0.12); tone(440, 880, 0.18, 0.24, 'square'); burst(0.25, 0.4, 5000, 0, 'sfx', 'highpass'); break
           // Four notes to close, up or down: the fight is over.
           case 'over': open(9000, 0.2); if (!mood.lost) cheer(0.8, 1.2, 0.18); (mood.lost ? [523.3, 466.2, 392, 311.1] : [392, 523.3, 659.3, 784]).forEach((f, i) => { tone(f, f, i === 3 ? 0.5 : 0.13, 0.26, 'square', i * 0.12); tone(f / 2, f / 2, i === 3 ? 0.5 : 0.13, 0.2, 'sawtooth', i * 0.12) }); break
@@ -250,9 +253,9 @@ export function createClashAudio(): ClashAudio {
       if (!ensure()) return
       // The music of a result waits for the four closing notes.
       playing = { what, place, beat: 0, next: ctx!.currentTime + (what === 'menu' ? 0.1 : 1.3), timer: window.setInterval(pump, 100) }
-      if (what === 'menu') { cheer(0, 0, 0); open(2600, 0.3) } else { open(what === 'win' ? 9000 : 1500, 0.4, 1); cheer(what === 'win' ? 0.7 : 0.1, what === 'win' ? 1.5 : 0, what === 'win' ? 0.12 : 0.05) }
+      if (what === 'menu') { cheer(0, 0, 0); open(2600, 0.3) } else { open(what === 'win' ? 9000 : 4000, 0.4, 1); cheer(what === 'win' ? 0.7 : 0.1, what === 'win' ? 1.5 : 0, what === 'win' ? 0.12 : 0.05) }
     },
-    setMuted(value) { muted = value; if (master && ctx) master.gain.setValueAtTime(value ? 0 : 0.7, ctx.currentTime) },
+    setMuted(value) { muted = value; if (master && ctx) master.gain.setValueAtTime(value ? 0 : 0.9, ctx.currentTime) },
     resume() { const c = ensure(); if (c?.state === 'suspended') void c.resume().catch(() => undefined) },
     close() { stopLoop(); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', hide); if (ctx) void ctx.close().catch(() => undefined); ctx = null; master = music = sfx = synth = crowd = null; sweep = null },
   }

@@ -35,12 +35,12 @@ export function profileAt(level: number): Profile {
 /** How much each one likes every idea; 1 is the common amount. The level says how well they do it, this says what they do. */
 type Taste = 'walk' | 'run' | 'poke' | 'rush' | 'hop' | 'shoot' | 'wait' | 'jab' | 'low' | 'close' | 'special' | 'slip'
 const TEMPER: Record<FighterDef['id'], Partial<Record<Taste, number>>> = {
-  juanfranela: { poke: 1.8, rush: 1.6, slip: 1.8, wait: 1.2, hop: 0.4, run: 0.6, close: 0.7 },
+  juanfranela: { poke: 1.8, rush: 1.7, slip: 1.6, wait: 0.9, hop: 0.4, run: 0.6, close: 0.7 },
   chicharro: { jab: 1.6, rush: 1.3, run: 1.3, special: 1.2, shoot: 1, wait: 0.7 },
   jokannon: { run: 1.8, rush: 1.6, jab: 1.3, special: 1.5, wait: 0.4, slip: 0.4 },
-  luismisil: { hop: 2.3, shoot: 1.5, walk: 0.7, low: 0.6, close: 0.7 },
+  luismisil: { hop: 1.9, shoot: 1.2, walk: 0.8, low: 0.6, close: 0.7 },
   mesm: { shoot: 1.7, wait: 1.5, slip: 1.6, run: 1.3 },
-  roncero: { wait: 1.9, slip: 1.6, poke: 1.5, shoot: 1.3, run: 0.5, hop: 0.4, special: 0.7 },
+  roncero: { wait: 1.5, slip: 1.6, poke: 1.5, shoot: 1.3, run: 0.5, hop: 0.4, special: 0.7 },
   cosanostra: { walk: 1.5, wait: 0.9, poke: 1.3, special: 2.2, run: 0.7, hop: 0.2, slip: 0.4 },
   leonidas: { walk: 1.6, run: 1.4, close: 2.6, hop: 0.9, poke: 0.7, slip: 0.4 },
   bauldozer: { run: 1.4, rush: 0.9, poke: 1.3, low: 1.3, wait: 0.5, slip: 0.3 },
@@ -64,12 +64,13 @@ export interface Cpu {
   /** Own attack already considered for a combo, and own block already considered for an answer. */
   rolled: string
   /** Shots seen in a row without the rival trying anything else, and the way chosen to leave the floor. */
+  /** How much the rival leans on grabs, 0 to 4. */ grabs: number
   shots: number; wake: 'roll' | 'wait' | 'up' | null
 }
 
 export function createCpu(player: PlayerId, difficulty: Difficulty | number, seed = 0x5eed): Cpu {
   const profile = profileAt(typeof difficulty === 'number' ? difficulty : LEVEL[difficulty])
-  return { player, profile, lag: Math.round(profile.delay + profile.drift / 2), seed: seed >>> 0 || 1, views: [], plan: null, queue: [], seen: -1, habit: null, streak: 0, hops: 0, rolled: '', shots: 0, wake: null }
+  return { player, profile, lag: Math.round(profile.delay + profile.drift / 2), seed: seed >>> 0 || 1, views: [], plan: null, queue: [], seen: -1, habit: null, streak: 0, hops: 0, rolled: '', grabs: 0, shots: 0, wake: null }
 }
 
 /** mulberry32: small, fast and deterministic for a given seed. */
@@ -151,6 +152,8 @@ function decide(cpu: Cpu, state: ClashState, view: View) {
     if (random(cpu) < Math.max(p.block, read)) return go(cpu, step(back, 0, null, 10, true))
   }
   if (cpu.hops >= 2.4 && !view.oppAir && dist < 300 && random(cpu) < p.read * cpu.hops * 0.35) return go(cpu, step(back, 0, null, 18, true))
+  // Someone who walks in to grab: hit first (or break it), or hop away.
+  if (cpu.grabs >= 0.7 && !view.oppAir && dist < 215 && random(cpu) < p.read * Math.min(1, 0.55 + cpu.grabs * 0.2)) return go(cpu, random(cpu) < 0.85 ? step(0, dist > 150 ? 1 : 0, 'a', 4) : step(back, -1, null, 4))
   // Waiting for the move the rival always does: guard it at the right height, then answer.
   if (cpu.streak >= 2 && cpu.habit && cpu.habit !== 'air' && dist < Math.max(260, threatOf(state, cpu.player === 0 ? 1 : 0, cpu.habit)) && random(cpu) < p.read * Math.min(1, 0.45 + cpu.streak * 0.15)) {
     const level = defOf(state.fighters[cpu.player === 0 ? 1 : 0]).moves[cpu.habit].level
@@ -198,6 +201,7 @@ function react(cpu: Cpu, state: ClashState, view: View, x: number) {
   cpu.habit = view.oppMove
   cpu.shots = view.oppShot ? cpu.shots + 1 : 0
   cpu.hops = Math.max(0, Math.min(4, cpu.hops + (view.oppMove === 'air' ? 1 : -0.4)))
+  cpu.grabs = Math.max(0, Math.min(4, cpu.grabs + (view.oppLevel === 'throw' ? 1 : -0.25)))
   const p = cpu.profile
   if (!view.oppActive || view.oppLevel === 'throw' || Math.abs(view.oppX - x) > Math.max(330, threatOf(state, cpu.player === 0 ? 1 : 0, view.oppMove))) return
   if (random(cpu) < p.block) go(cpu, step((view.oppX >= x ? -1 : 1) as Axis, view.oppLevel === 'low' ? 1 : 0, null, 16, true))

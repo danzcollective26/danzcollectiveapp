@@ -10,7 +10,7 @@ import type { ClashStageName } from './scenery.ts'
 type FighterId = FighterDef['id']
 export type DailyRule = 'mitad' | 'drop' | 'cristal' | 'crono' | 'golpes' | 'debajo'
 export const RULES: Record<DailyRule, [name: string, how: string]> = {
-  mitad: ['MEDIA VIDA', 'Empiezas cada ronda con la mitad de vida.'],
+  mitad: ['MEDIA VIDA', 'Los dos empezáis cada ronda con la mitad de vida.'],
   drop: ['TODO AL DROP', 'Los dos empezáis cada ronda con el HYPE lleno.'],
   cristal: ['GUARDIA DE CRISTAL', 'Las dos guardias se rompen con muy poco: mejor cortar que bloquear.'],
   crono: ['CONTRARRELOJ', 'Rondas de 25 segundos. Si se acaba el tiempo, gana quien tenga más vida.'],
@@ -41,12 +41,12 @@ export function dailyFor(day: string): Daily {
   }
 }
 
-/** Life the player starts each round with under this rule. */
-const startLife = (daily: Daily) => FIGHTERS[daily.fighters[0]].health * (daily.rule === 'mitad' ? 0.5 : 1)
+/** Life each one starts a round with under this rule. */
+const startLife = (daily: Daily, side: 0 | 1 = 0) => FIGHTERS[daily.fighters[side]].health * (daily.rule === 'mitad' ? 0.5 : 1)
 /** Call when each round is announced, the first one included. */
 export function startDailyRound(state: ClashState, daily: Daily) {
   const [me, rival] = state.fighters
-  if (daily.rule === 'mitad') me.hp = Math.round(startLife(daily))
+  if (daily.rule === 'mitad') { me.hp = Math.round(startLife(daily)); rival.hp = Math.round(startLife(daily, 1)) }
   if (daily.rule === 'drop') me.hype = rival.hype = HYPE_MAX
   if (daily.rule === 'crono') state.timer = 25 * FPS
   if (daily.rule === 'debajo' && state.round === 1) rival.rounds = 1

@@ -303,6 +303,19 @@ test('backing away and mashing one special from afar loses against the hard CPU'
   }
 })
 
+test('hiding in a low guard and grabbing every half second loses against the hard CPU', () => {
+  let wins = 0, games = 0
+  for (const [i, p1] of FIGHTER_IDS.entries()) for (let seed = 0; seed < 8; seed++) {
+    const s = createClash({ p1, p2: FIGHTER_IDS[(i + 1 + seed) % FIGHTER_IDS.length] }), cpu = createCpu(1, 'dificil', seed * 31 + 7)
+    for (let frame = 0; frame < 30000 && s.phase !== 'over'; frame++) {
+      const [me, rival] = s.fighters, toward = rival.x > me.x ? 1 : -1, near = Math.abs(rival.x - me.x) <= 190, beat = (frame + seed * 5) % 31
+      stepClash(s, [!near ? input({ x: toward }) : beat < 3 ? input({ x: toward, a: true }) : input({ x: -toward as -1 | 1, y: 1 }), cpuInput(cpu, s)])
+    }
+    games++; if (s.winner === 0) wins++
+  }
+  assert.ok(wins / games <= 0.25, `wins ${wins} of ${games}`)
+})
+
 test('balance: no playable fighter wins under 40% or over 60% of CPU-vs-CPU matches', () => {
   // Fixed seeds, so this is deterministic. Every ordered pairing, both sides, at two
   // CPU levels. It is a proxy for real play, but it catches a fighter that falls off.

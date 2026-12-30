@@ -756,7 +756,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       {result.tip && <p className="clash-tip"><b>CONSEJO</b> {result.tip}</p>}
       {setup.mode === 'cpu' && <small>Récord local: {record.wins} G · {record.losses} P</small>}
       {together && online && <><small>En esta sala: tú {online.wins[side]}, tu rival {online.wins[side === 0 ? 1 : 0]}</small>
-        {online.status === 'left' ? <small role="status">Tu rival se ha ido.</small> : <button type="button" className="clash-go" disabled={online.ready[side]} onClick={() => { prepare(); room.current?.ready() }}>{online.ready[side] ? online.queue ? 'EN LA COLA…' : 'ESPERANDO A TU RIVAL…' : online.ready[side === 0 ? 1 : 0] ? 'TU RIVAL QUIERE LA REVANCHA' : 'REVANCHA'}</button>}{online.queue !== 0 && online.status === 'over' && <small role="status">{turnText(online.queue)}</small>}</>}
+        {online.status === 'left' || online.status === 'broken' ? <small role="status">Tu rival se ha ido.</small> : <button type="button" className="clash-go" disabled={online.ready[side]} onClick={() => { prepare(); room.current?.ready() }}>{online.ready[side] ? online.queue ? 'EN LA COLA…' : 'ESPERANDO A TU RIVAL…' : online.ready[side === 0 ? 1 : 0] ? 'TU RIVAL QUIERE LA REVANCHA' : 'REVANCHA'}</button>}{online.queue !== 0 && online.status === 'over' && <small role="status">{turnText(online.queue)}</small>}</>}
       {bout.rung && <small>{champion ? `ARCADE completado con ${FIGHTERS[bout.fighters[0]].name}. Mejor marca: ${continues(arcade.cleared[bout.fighters[0]] ?? 0)}.` : won ? `Llevas ${bout.step + 1} de ${ARCADE_STEPS}. Siguiente: ${FIGHTERS[arcadeLadder(bout.fighters[0])[bout.step + 1].rival].name}.` : 'No pierdes el sitio: el mismo rival te espera.'}</small>}
       {bout.daily && <DailyCard daily={bout.daily} view={dailyView(daily, bout.daily.day)} />}
       {champion && <button type="button" className="clash-go" onClick={() => setEnding(bout.fighters[0])}>VER EL FINAL</button>}
@@ -776,7 +776,7 @@ function DailyCard({ daily, view }: { daily: Daily; view: ReturnType<typeof dail
   return <div className="clash-daily">
     <strong>{name}</strong><span>{how}</span>
     <b role="img" aria-label={`${view.stars} de 3 estrellas`}>{[0, 1, 2].map(i => <i key={i} data-on={i < view.stars || undefined}>★</i>)}</b>
-    <small>★ ganar · ★ sin perder ronda · ★ con media vida o más</small><small>Pelear cada día suma racha, ganes o pierdas. Un día suelto a la semana se perdona.</small>
+    <small>★ ganar · ★ sin perder ronda · ★ con media vida o más</small><small className="clash-daily-why">Pelear cada día suma racha, ganes o pierdas. Un día suelto a la semana se perdona.</small>
     <small>{view.tries === 0 ? 'Hoy todavía no lo has intentado.' : `${view.tries} ${view.tries === 1 ? 'intento' : 'intentos'} hoy.`}{view.streak > 0 ? ` Racha: ${view.streak} ${view.streak === 1 ? 'día' : 'días'}.` : ''} Cambia a medianoche.</small>
   </div>
 }

@@ -196,8 +196,8 @@ export function react(f: Fighter, m: Motion, foe: Fighter | null, { hurt, down }
   if ((f.state === 'hitstun' || f.state === 'ko') && f.y > 0) {
     if (foe && caught(foe)) return { ...m, rot: 0, lean: 0, head: -12, stance: 0.8, front: 0, dy: 0 }
     // Thrown head over heels: one turn, and it ends on the back like the others.
-    if (hurt === 'thrown') return { ...m, rot: -448 * Math.max(0, Math.min(1, (10 - f.vy) / 19)), lean: 8, head: 10, stance: 0.8, front: 0, dy: 20 }
-    if (hurt === 'blast') return { ...m, rot: m.rot * 0.72, lean: 6, head: 8, stance: 1, front: 0 }
+    if (hurt === 'thrown') return { ...m, rot: -448 * Math.max(0, Math.min(1, (5.5 - f.vy) / 16.5)), lean: 8, head: 10, stance: 0.8, front: 0, dy: 20 }
+    if (hurt === 'blast') return { ...m, rot: m.rot * (0.72 + 0.28 * Math.max(0, Math.min(1, -f.vy / 10))), lean: 6, head: 8, stance: 1, front: 0 }
     if (hurt === 'launch') return { ...m, rot: m.rot * 0.8, lean: -8, front: 0, stance: 0.8 }
     return m
   }

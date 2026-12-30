@@ -27,7 +27,7 @@ test('the same day gives everybody the same challenge, and the year is varied', 
 })
 
 test('each rule does what its text says', () => {
-  const half = fight('mitad'); assert.equal(half.s.fighters[0].hp, Math.round(FIGHTERS[half.s.fighters[0].def].health / 2)); assert.equal(half.s.fighters[1].hp, FIGHTERS[half.s.fighters[1].def].health)
+  const half = fight('mitad'); assert.equal(half.s.fighters[0].hp, Math.round(FIGHTERS[half.s.fighters[0].def].health / 2)); assert.equal(half.s.fighters[1].hp, Math.round(FIGHTERS[half.s.fighters[1].def].health / 2))
   const drop = fight('drop'); assert.deepEqual(drop.s.fighters.map(f => f.hype), [HYPE_MAX, HYPE_MAX])
   assert.equal(fight('crono').s.timer, 25 * 60)
   const under = fight('debajo'); assert.deepEqual(under.s.fighters.map(f => f.rounds), [0, 1])

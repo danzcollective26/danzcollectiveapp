@@ -30,7 +30,12 @@ export function ClashOnline({ room, view, fighter, stage, invited, onView, onRea
   useEffect(() => {
     const asked = cleanCode(invited()); if (room.current) return
     // The page went away in the middle of a fight: straight back to it.
-    const seat = asked ? null : savedSeat(); if (seat) { setBack(true); void enter(seat.code, seat.host, undefined, seat).then(() => undefined); return }
+    const seat = asked ? null : savedSeat()
+    if (seat) {
+      // A seat that keeps being renewed belongs to another tab that is still fighting.
+      const t = window.setTimeout(() => { const now = savedSeat(); if (now && now.at === seat.at && !room.current) { setBack(true); void enter(seat.code, seat.host, undefined, seat) } }, 1300)
+      return () => window.clearTimeout(t)
+    }
     if (asked.length !== 5) return
     forgetInvite()
     void enter(asked, false, AWAY)

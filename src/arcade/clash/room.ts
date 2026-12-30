@@ -11,7 +11,7 @@ import type { ClashStageName } from './scenery.ts'
 
 type FighterId = FighterDef['id']
 /** Add one when engine.ts changes how a fight plays out. */
-const RULES = 5
+const RULES = 6
 /** Both phones must compute the same fight: a change in any blow is noticed by itself. */
 export const VERSION = hash(`${RULES}${JSON.stringify(FIGHTERS)}`), BEAT = 800
 /** Silence that shows the waiting sign, and silence that ends the fight. */
@@ -28,7 +28,7 @@ const keepSeat = (seat: Seat | null) => { try { if (seat) localStorage.setItem(S
 export function savedSeat(now = Date.now()): Seat | null {
   try {
     const s = JSON.parse(localStorage.getItem(SEAT_KEY) ?? 'null') as Seat & { v: number } | null
-    return s && s.v === VERSION && now - s.at < RETURN && now >= s.at && cleanCode(s.code) === s.code && s.fighters.every(f => (FIGHTER_IDS as string[]).includes(f)) ? s : null
+    return s && s.v === VERSION && now - s.at < RETURN && now >= s.at && Number.isInteger(s.match) && s.wins?.length === 2 && s.wins.every(Number.isInteger) && ['pista', 'estudio', 'puerta'].includes(s.stage) && typeof s.id === 'string' && typeof s.rival === 'string' && cleanCode(s.code) === s.code && s.fighters.every(f => (FIGHTER_IDS as string[]).includes(f)) ? s : null
   } catch { return null }
 }
 /** `v`: I am back, tell me the fight. `r`: a piece of it, first the buttons of whoever asks. */
@@ -145,7 +145,7 @@ export class ClashRoom {
     if (this.closed) return
     if (isPacket(m)) { const from = (m as { id?: unknown }).id, match = (m as { m?: unknown }).m; if (from === this.rival && match === this.view.match && this.net) { this.fed = this.now(); this.tale = null; this.alive(); this.net.receive(m) } return }
     const back = m as Back
-    if (back?.t === 'v') { if (back.id === this.rival && !this.returning) { if (this.view.status === 'fight' && this.net && back.m === this.view.match) this.tell(); else this.live.manda({ t: 'adios', id: this.id }) } return }
+    if (back?.t === 'v') { if (back.id === this.rival) { if (this.returning) this.lose(true); else if (this.view.status === 'fight' && this.net && back.m === this.view.match) this.tell(); else this.live.manda({ t: 'adios', id: this.id }) } return }
     if (isTold(m)) { if (this.returning && m.id === this.rival && m.m === this.view.match) { this.ofs[m.who] = m.of; this.listen(m) } return }
     if (this.returning && (m as { t?: string })?.t !== 'adios') return
     const bye = m as { t?: string; id?: string }
@@ -154,9 +154,11 @@ export class ClashRoom {
     // Whoever opens the link late, with this version or an old one, does not touch a fight between two.
     if (this.rival && m.id !== this.rival) return
     if (m.v !== VERSION) { this.set({ status: 'old' }); return }
+    // Two opened the same link at once and the other one got the place.
+    if (this.rival && !this.host && m.to && m.to !== this.id) { this.rival = ''; this.net = null; keepSeat(null); this.set({ status: 'full' }); return }
     if (!this.rival) {
       if (m.to && m.to !== this.id) { if (!this.host) this.set({ status: 'full' }); return }
-      if (['full', 'old', 'left', 'broken'].includes(this.view.status)) return
+      if (['old', 'left', 'broken'].includes(this.view.status)) return
       this.rival = m.id; this.alive(); this.set({ status: 'room' }); this.hello()
     }
     this.alive()

@@ -154,9 +154,33 @@ test('coming back when nobody is there any more ends by itself', async t => {
 })
 
 test('a fast screen paints sixty times a second and the rest paint every time', () => {
-  for (const [hz, want] of [[60, 60], [90, 90], [120, 60], [144, 72], [240, 60]] as const) {
+  for (const [hz, want] of [[60, 60], [90, 90], [100, 100], [120, 60], [144, 72], [240, 60]] as const) {
     const cap = new Cap(); let painted = 0
     for (let i = 1; i <= hz * 3; i++) if (!cap.skip(i * 1000 / hz) && i > hz * 2) painted++
     assert.ok(Math.abs(painted - want) <= 2, `${hz} Hz paints ${painted}`)
   }
+})
+
+test('two people open the same link at once: one plays, the other is told and gets in when there is room', async t => {
+  const open = hub(), clock = { t: 0 }, room = (host: boolean) => { const r = new ClashRoom(open, 'ABCDE', host, 'roncero', 'pista', () => {}, () => clock.t, AWAY); t.after(() => r.close()); return r }
+  const b = room(false), c = room(false); await settle(); const a = room(true); await settle()
+  for (let i = 0; i < 4; i++) for (const r of [a, b, c]) r.beat()
+  assert.deepEqual([b.view.status, c.view.status].sort(), ['full', 'room']); assert.equal(a.view.status, 'room')
+  const [inside, outside] = b.view.status === 'room' ? [b, c] : [c, b]
+  a.ready(); inside.ready(); outside.ready(); assert.deepEqual([a.view.status, inside.view.status, outside.view.status], ['fight', 'fight', 'full'])
+  inside.close(); assert.equal(a.view.status, 'left')
+})
+
+test('a guest who reloads before the fight gets in again', async t => {
+  const { open, clock, host, guest } = await pair(t), dead = guest as unknown as { closed: boolean; timer: ReturnType<typeof setInterval>; live: { cierra: () => void } }
+  dead.closed = true; clearInterval(dead.timer); dead.live.cierra()
+  const again = new ClashRoom(open, 'ABCDE', false, 'roncero', 'pista', () => {}, () => clock.t, AWAY); t.after(() => again.close()); await settle()
+  host.beat(); assert.equal(again.view.status, 'full'); clock.t += GONE + 1; host.beat(); host.beat(); again.beat(); host.beat()
+  assert.deepEqual([host.view.status, again.view.status], ['room', 'room'])
+})
+
+test('if both reload in the middle of a fight nobody has it any more, and they are told at once', async t => {
+  const open = hub(), seat = (host: boolean) => ({ code: 'ABCDE', host, id: host ? 'AAAAAAAAAA' : 'BBBBBBBBBB', rival: host ? 'BBBBBBBBBB' : 'AAAAAAAAAA', match: 1, fighters: ['roncero', 'mesm'] as RoomView['fighters'], stage: 'pista' as const, wins: [0, 0] as [number, number], at: 0 })
+  const [a, b] = [true, false].map(host => { const r = new ClashRoom(open, 'ABCDE', host, 'roncero', 'pista', () => {}, () => 0, undefined, null, seat(host)); t.after(() => r.close()); return r }) as [ClashRoom, ClashRoom]
+  await settle(); a.beat(); b.beat(); assert.deepEqual([a.view.status, b.view.status], ['left', 'left'])
 })

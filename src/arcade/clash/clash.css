@@ -39,7 +39,8 @@
 .clash-fighter-tags{position:absolute;top:2px;left:2px;display:flex;gap:2px}
 .clash-fighter-tags em{font-style:normal;font-size:12px;line-height:1.1;font-weight:900;padding:1px 3px;border-radius:3px;background:#ff2f6d;color:#fff}
 .clash-fighter-tags em[data-tag="CPU"],.clash-fighter-tags em[data-tag="P2"]{background:#3fd0ff;color:#0b0b0f}
-@media (orientation:landscape) and (max-height:500px){.clash-fighters{grid-template-columns:repeat(12,minmax(0,1fr))}.clash-select-vs{height:170px}}
+@media (orientation:landscape) and (max-height:500px){.clash-select-vs{height:92px}.clash-select-vs-mark{font-size:44px;top:50%}.clash-fighters button{grid-template-columns:30px minmax(0,1fr);align-items:center;justify-items:start;gap:5px;padding:3px 2px 3px 3px;min-height:44px;background:linear-gradient(90deg,var(--c,#2a2340) 0 34px,#1b1526 34px)}.clash-fighters button[aria-pressed="true"]{background:linear-gradient(90deg,var(--c,#2a2340) 0 34px,#1b1526 34px)}.clash-fighters button strong{white-space:normal;text-align:left;font-size:12px;letter-spacing:0}}
+.clash-result .clash-daily>span,.clash-result .clash-daily-why{display:none}
 .clash-menu-actions{display:flex;gap:10px;flex-wrap:wrap}
 .clash-go{flex:2 1 220px;min-height:58px!important;font-size:20px;background:#ffd23f!important;color:#0b0b0f!important;border-color:#ffd23f!important;box-shadow:5px 5px 0 #ff2f6d}
 .clash-mute{flex:1 1 140px}
@@ -70,9 +71,9 @@
 .clash .clash-hype{height:16px;width:74%;--v:0}
 .clash-hype i{transform-origin:left;background:linear-gradient(90deg,#8d3bff,#ff4f8f)}
 .clash-side-1 .clash-hype i{transform-origin:right}
-.clash-hype span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;line-height:16px;font-weight:900;letter-spacing:.1em;color:#1b0a10;opacity:0}
+.clash-hype span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;line-height:16px;font-weight:900;letter-spacing:.1em;color:#fff;opacity:.55}
 .clash-hype[data-full] i{background:linear-gradient(90deg,#ffd23f,#ff8f3f,#ffd23f);animation:clash-glow .5s linear infinite alternate}
-.clash-hype[data-full] span{opacity:1}
+.clash-hype[data-full] span{opacity:1;color:#1b0a10}
 .clash-hype[data-full] span::after{content:' · DROP'}
 .clash-pips{display:flex;gap:6px}
 .clash-pips b{width:9px;height:9px;transform:rotate(45deg);margin:2px;background:#0b0710c9;box-shadow:0 0 0 1.5px #f4f0e680}
@@ -414,7 +415,7 @@
 .clash-result:has(.clash-champ){align-content:end;padding-top:44vh}
 .clash-overlay .clash-said{font-size:18px;font-weight:700;color:#fff;text-shadow:0 2px 6px #000}
 @media (orientation:landscape){
-  .clash-overlay.clash-result:has(.clash-champ){align-content:center;padding:14px 20px 14px 40%;background:radial-gradient(circle at 20% 42%,color-mix(in srgb,var(--c) 75%,transparent),transparent 44%),linear-gradient(90deg,#0b0b0f90,#0b0b0ff0 44%)}
+  .clash-overlay.clash-result:has(.clash-champ){align-content:safe center;padding:14px 20px 14px 40%;background:radial-gradient(circle at 20% 42%,color-mix(in srgb,var(--c) 75%,transparent),transparent 44%),linear-gradient(90deg,#0b0b0f90,#0b0b0ff0 44%)}
   .clash-champ{left:20%;top:3%;height:135%;-webkit-mask:none;mask:none}
 }
 @media (orientation:landscape) and (max-height:500px){.clash-overlay.clash-result button{min-width:150px;padding:0 12px}.clash-overlay .clash-go{flex:0 1 auto;min-width:230px}.clash-overlay .clash-said{font-size:16px}}

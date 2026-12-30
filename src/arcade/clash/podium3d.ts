@@ -49,10 +49,10 @@ export function createPodium(parent: HTMLElement, { fighters, pose, place, reduc
     const [w, h] = size ?? [Math.max(1, parent.clientWidth), Math.max(1, parent.clientHeight)], wide = w / h
     renderer.setPixelRatio(software || size ? 1 : Math.min(1.5, window.devicePixelRatio || 1)); renderer.setSize(w, h, false); camera.aspect = wide
     // Menu: the pair fills the height, one in each half. Ending: the champion leaves room for the text.
-    const tall = size ? 700 : venue ? (wide > 1 ? 470 : 640) : Math.max(330, (actors.length > 1 ? 420 : 215) / wide), far = tall / 2 / Math.tan(camera.fov * Math.PI / 360)
+    const tall = size ? 700 : venue ? (wide > 1 ? 470 : 640) : Math.max(365, (actors.length > 1 ? 420 : 215) / wide), far = tall / 2 / Math.tan(camera.fov * Math.PI / 360)
     camera.userData.far = far; camera.userData.high = size ? 136 : wide > 1 ? 172 : 62; camera.userData.aim = venue && wide > 1 ? tall * wide * 0.2 : 0
     camera.position.set(0, venue ? 190 : tall / 2 - 14, far); camera.lookAt(0, venue ? 172 : tall / 2 - 14, 0)
-    actors.forEach((a, i) => { a.x = actors.length > 1 ? (i ? 1 : -1) * Math.min(170, tall * wide / 4) : 0 })
+    actors.forEach((a, i) => { a.x = actors.length > 1 ? (i ? 1 : -1) * Math.min(wide > 4 ? 330 : 170, tall * wide / 4) : 0 })
     camera.updateProjectionMatrix(); draw(0)
   }
   const loop = (now: number) => {
