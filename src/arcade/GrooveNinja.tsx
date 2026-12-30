@@ -9,6 +9,7 @@ import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEve
 import { GrooveAudio } from './GrooveAudio'
 import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, GROOVE_DIRECTIONS, GROOVE_DURATION, GROOVE_VINYLS, GROOVE_WEAPONS, GROOVE_DROP, GROOVE_MEDALS, grooveDrop, grooveMedal, SCRATCH_PATTERNS, scratchNextFirst, scratchWarmup, selectGrooveWeapon, grooveMultiplier, grooveStage, initialGroove, keyCutGroove, nextScratchPattern, readGrooveRecord, saveGrooveRecord, swipeGroove, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_ARROWS, SWIPE_NAMES, SWIPE_RECEPTOR_Y, PAD_SPEED, type SwipeDirection, scratchOffset, setGroovePlaying, type GrooveCutDirection, type GrooveDisc, type GrooveMode, type GrooveSpecial, type GrooveWeapon, type GroovePoint, type GrooveState } from './groove'
 import { GrooveMusic, GROOVE_MUSIC_CHOICES, GROOVE_MUSIC_KEY, grooveSong, readGrooveMusic, type GrooveMusicStatus } from './grooveMusic'
+import { loudness } from './groovenight/audio'
 import { useGameScreen } from './useGameScreen'
 import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from './groovePreferences'
 import GrooveSettings from './GrooveSettings'
@@ -307,20 +308,22 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     setAudioIssue(false)
     if (song && musicElement.current) {
       music.current ??= new GrooveMusic(musicElement.current, setMusicStatus, () => { pause(); setAudioIssue(true); setMusicStatus('error') })
-      void music.current.start({ ...song, src: source! }, next.elapsed, muted)
+      setVolumes(); void music.current.start({ ...song, src: source! }, next.elapsed, muted)
     }
     if (!muted) {
-      sound.current ??= new GrooveAudio()
+      sound.current ??= new GrooveAudio(); setVolumes()
       void sound.current.start(next.elapsed, false, !song).then(ok => { if (ok === false && current.current.status === 'playing' && !song) setAudioIssue(true) })
     }
   }
+  const setVolumes = () => { music.current?.level(.72 * loudness(preferences.music)); sound.current?.volume(loudness(preferences.music), loudness(preferences.sounds)) }
+  useEffect(setVolumes, [preferences.music, preferences.sounds])
   function toggleSound() {
     const next = !muted; setMuted(next)
     try { localStorage.setItem('danz-groove-muted', String(next)) } catch { /* Optional preference. */ }
     music.current?.mute(next)
     if (next) sound.current?.mute(true)
     else if (current.current.status === 'playing') {
-      sound.current ??= new GrooveAudio()
+      sound.current ??= new GrooveAudio(); setVolumes()
       void sound.current.start(current.current.elapsed, false, !song).then(ok => { if (ok !== null && !song) setAudioIssue(!ok) })
     }
   }

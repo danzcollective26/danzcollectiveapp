@@ -7,7 +7,7 @@ import { useBackStep } from '../backStep'
 import { GrooveMusic, grooveSong } from '../grooveMusic'
 import type { GroovePreferences } from '../groovePreferences'
 import GrooveSettings from '../GrooveSettings'
-import { createNightAudio, type NightAudio } from '../groovenight/audio'
+import { createNightAudio, loudness, type NightAudio } from '../groovenight/audio'
 import { createNight, fieldSize } from '../groovenight/engine'
 import { createStage, type Stage } from '../groovenight/stage3d'
 import '../groovenight/night.css'
@@ -63,7 +63,7 @@ export default function ScratchNight({ music: musicId, preferences, onPreference
     else if (fx.type === 'noise') { plate.current?.strike('miss', 1); pop('RUIDO', 'ink', 'ESPERA A LA MARCA') }
     else if (fx.type === 'ready') { s?.ready(); buzz([20, 30, 20]) }
     else if (fx.type === 'drop') { s?.drop(); buzz([60, 30, 120]); blink('drop', 500); say('¡DROP!', 'RASCA A TU BOLA', 'gold', 1100, true); stage.current?.effect({ type: 'drop' }, shell.current) }
-    else if (fx.type === 'level') say(`×${fx.times}`, fx.times === 5 ? 'AL MÁXIMO' : 'LA MÚSICA CRECE', 'gold', 750)
+    else if (fx.type === 'level') { s?.level(fx.times); say(`×${fx.times}`, fx.times === 5 ? 'AL MÁXIMO' : 'LA MÚSICA CRECE', 'gold', 750) }
     else if (fx.type === 'tema') { s?.tema(); say(TEMAS[fx.tema].name, TEMAS[fx.tema].line, 'red', 2300, true) }
     else if (fx.type === 'clear') { s?.clear(); say(fx.clean ? '¡TEMA PERFECTO!' : '¡TEMAZO!', `${fx.clean ? 'NI UN FALLO' : 'PISTA AL ' + Math.round(g.energy) + ' %'} · +${number(fx.bonus)}`, 'gold', 2200, true) }
     else if (fx.type === 'over' || fx.type === 'win') { if (fx.type === 'win') s?.bossDown(); else s?.over(); s?.needle(0); track.current?.pause(); setBanner(null); const before = readScratch(musicId), after = saveScratch(g, before, musicId); later(() => setResult({ before, after }), fx.type === 'over' ? 1300 : 300) }
@@ -73,7 +73,12 @@ export default function ScratchNight({ music: musicId, preferences, onPreference
   // With a DANZ song the session follows its clock; if it cannot play, the house music takes over.
   const songFrom = useRef(0), tune = useRef<{ state: 'off' | 'loading' | 'on' | 'retry'; since: number; tries: number }>({ state: 'off', since: 0, tries: 0 }), told = useRef(false)
   const noSong = () => { setNotice('El tema no ha sonado: sigues con la música de la casa.'); if (!told.current) { told.current = true; say('SIN TEMA DANZ', 'SUENA LA MÚSICA DE LA CASA', 'ink', 2400) } }
-  const house = () => audio.current?.play(game.current.time, true)
+  /** The two sliders; a DANZ song also pushes with the multiplier, as the house music does. */
+  const level = () => { audio.current?.volume(preferences.music, preferences.sounds); track.current?.level(loudness(preferences.music) * (.64 + hud.times * .05)) }
+  const levelRef = useRef(level); levelRef.current = level
+  const tried = useRef(preferences.sounds)
+  useEffect(() => { levelRef.current(); if (tried.current !== preferences.sounds) { tried.current = preferences.sounds; audio.current?.pick() } }, [preferences.music, preferences.sounds, hud.times])
+  const house = () => audio.current?.play(game.current.time, true, game.current.beatMs)
   const soundOn = () => {
     const g = game.current, t = tune.current; audio.current?.mute(live.current.muted)
     if (!song || !media.current || !access.owner || t.tries > 2) { house(); return }
@@ -82,7 +87,7 @@ export default function ScratchNight({ music: musicId, preferences, onPreference
       if (media.current?.ended) { songFrom.current = game.current.time; if (!live.current.paused) soundRef.current(); return }
       tune.current.state = 'retry'; tune.current.tries++; noSong(); if (!live.current.paused) house()
     })
-    audio.current?.play(g.time, false); t.state = 'loading'; t.since = performance.now()
+    levelRef.current(); audio.current?.play(g.time, false, g.beatMs); t.state = 'loading'; t.since = performance.now()
     void track.current.start({ ...song, src }, g.time - songFrom.current, live.current.muted).then(ok => { if (ok) { t.state = 'on'; t.tries = 0; setNotice('') } })
   }
   const soundRef = useRef(soundOn); soundRef.current = soundOn
@@ -103,7 +108,7 @@ export default function ScratchNight({ music: musicId, preferences, onPreference
       if (!['over', 'win'].includes(game.current.phase)) setPaused(true); setAttempt(attempt + 1)
     } })
     if (!view) { setFailed(true); return }
-    stage.current = view; audio.current ??= createNightAudio(); if (!live.current.paused) soundRef.current()
+    stage.current = view; audio.current ??= createNightAudio(); levelRef.current(); if (!live.current.paused) soundRef.current()
     let still = 0, wide = size().w > size().h
     const fit = () => { if (!root.current) return; const f = size(); if (f.w > f.h !== wide) { wide = f.w > f.h; pause() } still = 0; view.resize(root.current.clientWidth, root.current.clientHeight, f) }
     fit(); const observer = new ResizeObserver(fit); observer.observe(root.current)
@@ -121,7 +126,7 @@ export default function ScratchNight({ music: musicId, preferences, onPreference
       const down = g.hand.down && go, now = dt ? (g.angle - angle) / dt : 0; speed += ((down ? now : 0) - speed) * Math.min(1, dt * 40); audio.current?.needle(down && Math.abs(speed) > .3 ? speed : 0)
       if (!down && go) g.angle += dt * 2.6; angle = g.angle
       const n = shell.current; Object.assign(n, { phase: g.phase, time: g.time, beatMs: g.beatMs, tema: LIGHTS[g.tema], energy: g.energy, flow: g.flow, combo: g.combo, dropUntil: g.dropUntil })
-      audio.current?.state({ layers: multiplier(g), tema: n.tema, drop: dropping(g), muffled: !go || g.phase === 'over' })
+      audio.current?.state({ layers: multiplier(g), tema: n.tema, drop: dropping(g), muffled: !go || g.phase === 'over', flow: g.phase === 'play' ? g.flow : 0 })
       view.render(n, time, go ? dt : 0, blade)
       const next = hudOf(g), key = JSON.stringify(next); if (key !== shown) { shown = key; setHud(next) }
     }

@@ -29,6 +29,8 @@ test('VINYL CUT in 3D is the main mode: it opens, cuts, pauses and goes back to 
   await tuning.getByRole('button', { name: 'EFECTOS SUAVES', exact: true }).click(); await expect(game(page)).toHaveAttribute('data-calm', 'true')
   await tuning.getByRole('button', { name: 'VIBRACIÓN', exact: true }).click()
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-groove-visuals-v1')!))).toMatchObject({ effects: 'lite', vibration: false })
+  await tuning.getByRole('slider', { name: 'Volumen: música' }).fill('30'); await tuning.getByRole('slider', { name: 'Volumen: efectos' }).press('ArrowLeft')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-groove-visuals-v1')!))).toMatchObject({ music: 30, sounds: 90 })
   await tuning.getByRole('button', { name: 'LISTO', exact: true }).click()
   await pause.getByRole('button', { name: 'SEGUIR', exact: true }).click(); await expect(pause).toHaveCount(0)
   await page.getByRole('button', { name: 'Pausar', exact: true }).click()

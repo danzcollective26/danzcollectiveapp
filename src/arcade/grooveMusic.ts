@@ -34,6 +34,8 @@ export class GrooveMusic {
   private audio: HTMLAudioElement
   private report: (status: GrooveMusicStatus) => void
   private failed: () => void
+  private loud = .72
+  private quiet = false
 
   constructor(audio: HTMLAudioElement, report: (status: GrooveMusicStatus) => void, failed: () => void) {
     this.audio = audio; this.report = report; this.failed = failed
@@ -70,7 +72,7 @@ export class GrooveMusic {
     })
     if (this.audio.src !== song.src) this.audio.src = song.src
     this.song = song
-    this.audio.preload = 'none'; this.audio.muted = muted; this.audio.volume = .72
+    this.audio.preload = 'none'; this.quiet = muted; this.level(this.loud)
     try { this.audio.currentTime = position } catch { /* loadedmetadata will seek. */ }
     this.watchdog()
     return new Promise(resolve => {
@@ -87,7 +89,9 @@ export class GrooveMusic {
     const time = (this.audio.currentTime - this.song.cue) * 1000
     return Number.isFinite(time) ? Math.max(0, time) : null
   }
-  mute(value: boolean) { this.audio.muted = value }
+  mute(value: boolean) { this.quiet = value; this.level(this.loud) }
+  /** 0-1. iPhone ignores the volume of a media element, so there silence is the only step it obeys. */
+  level(value: number) { this.loud = Math.max(0, Math.min(1, value)); this.audio.volume = this.loud; this.audio.muted = this.quiet || this.loud === 0 }
   pause() {
     this.wanted = false; this.generation++; this.clearTimer()
     this.settle?.(null); this.settle = null

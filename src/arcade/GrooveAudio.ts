@@ -2,6 +2,11 @@
 export class GrooveAudio {
   private context: AudioContext | null = null
   private master: GainNode | null = null
+  private backing: GainNode | null = null
+  private effects: GainNode | null = null
+  /** Where tones and hats go: the loop while it is being written, the effects otherwise. */
+  private bus: GainNode | null = null
+  private volumes = { music: 1, effects: 1 }
   private noise: AudioBuffer | null = null
   private timer: ReturnType<typeof setInterval> | null = null
   // A full backing loop, independent of score. Song reconstruction is parked.
@@ -22,6 +27,8 @@ export class GrooveAudio {
         this.master = this.context.createGain()
         const limiter = this.context.createDynamicsCompressor()
         limiter.threshold.value = -12; limiter.ratio.value = 10
+        this.backing = this.context.createGain(); this.effects = this.context.createGain(); this.backing.gain.value = this.volumes.music; this.effects.gain.value = this.volumes.effects
+        this.backing.connect(this.master); this.effects.connect(this.master); this.bus = this.effects
         this.master.connect(limiter); limiter.connect(this.context.destination)
         this.noise = this.context.createBuffer(1, this.context.sampleRate * .12, this.context.sampleRate)
         const data = this.noise.getChannelData(0)
@@ -37,6 +44,11 @@ export class GrooveAudio {
       if (backing) this.schedule()
       return this.context.state === 'running'
     } catch { return false }
+  }
+  /** 0-1 each: the loop and the effects. */
+  volume(music: number, effects: number) {
+    this.volumes = { music, effects }; if (!this.context) return
+    this.backing?.gain.setTargetAtTime(music, this.context.currentTime, .03); this.effects?.gain.setTargetAtTime(effects, this.context.currentTime, .03)
   }
   mute(value: boolean) {
     this.muted = value
@@ -60,17 +72,18 @@ export class GrooveAudio {
     if (end) oscillator.frequency.exponentialRampToValueAtTime(end, time + length)
     gain.gain.setValueAtTime(.0001, time); gain.gain.exponentialRampToValueAtTime(volume, time + .006)
     gain.gain.exponentialRampToValueAtTime(.0001, time + length)
-    oscillator.connect(gain); gain.connect(this.master); oscillator.start(time); oscillator.stop(time + length + .01)
+    oscillator.connect(gain); gain.connect(this.bus!); oscillator.start(time); oscillator.stop(time + length + .01)
     oscillator.onended = () => { oscillator.disconnect(); gain.disconnect() }
   }
   private hat(time: number, volume: number) {
     if (!this.context || !this.master || !this.noise || volume <= 0) return
     const source = this.context.createBufferSource(), filter = this.context.createBiquadFilter(), gain = this.context.createGain()
     source.buffer = this.noise; filter.type = 'highpass'; filter.frequency.value = 7000; gain.gain.value = volume
-    source.connect(filter); filter.connect(gain); gain.connect(this.master); source.start(time)
+    source.connect(filter); filter.connect(gain); gain.connect(this.bus!); source.start(time)
     source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect() }
   }
-  private schedule() {
+  private schedule() { this.bus = this.backing; try { this.write() } finally { this.bus = this.effects } }
+  private write() {
     const context = this.context
     if (!context || context.state !== 'running') return
     const until = context.currentTime - this.anchor + .085
@@ -98,7 +111,7 @@ export class GrooveAudio {
     source.buffer = this.noise; filter.type = 'bandpass'; filter.Q.value = q
     filter.frequency.setValueAtTime(from, time); if (to !== from) filter.frequency.exponentialRampToValueAtTime(to, time + length)
     gain.gain.setValueAtTime(volume, time); gain.gain.exponentialRampToValueAtTime(.0001, time + length)
-    source.connect(filter); filter.connect(gain); gain.connect(this.master); source.start(time); source.stop(time + length + .01)
+    source.connect(filter); filter.connect(gain); gain.connect(this.bus!); source.start(time); source.stop(time + length + .01)
     source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect() }
   }
   /** A record snapping: vinyl crack + low thump + a scratch zip. Pitch climbs a semitone per combo step (up to +7). */

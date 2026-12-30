@@ -262,3 +262,6 @@
 .gn-panel.gn-immersive .gn-weapons small,.gn-panel.gn-immersive .gn-top>span small:not(.gn-track-name){display:none}
 .gn-panel.gn-immersive .gn-top>span{line-height:1.1}
 .gn-panel.gn-immersive .gn-hud small,.gn-panel.gn-immersive .gn-message,.gn-panel.gn-immersive .gn-flow>span,.gn-panel.gn-immersive .gn-actions button{font-size:11px}
+/* Volumes of music and effects, in the lobby sheet, the pause and the retro cabin. */
+.gn-volume{display:grid;grid-template-columns:84px 1fr 34px;align-items:center;gap:10px;min-height:48px;font:900 13px system-ui}.gn-volume b{text-align:right;font-variant-numeric:tabular-nums}
+.gn-volume input{width:100%;min-width:0;height:44px;margin:0;cursor:pointer;accent-color:#e4281f;touch-action:pan-y}
