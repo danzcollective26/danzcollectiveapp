@@ -5,38 +5,72 @@
  *
  * It blocks what it sees coming, answers right after a block, punishes attacks that miss and
  * learns the rival's habits: the more a move is repeated, the more it expects it.
+ *
+ * How good it is goes on a continuous scale, from 0 to 2, so a ladder can climb without steps. FÁCIL
+ * is 0 and DIFÍCIL is 2. NORMAL is 0.6: enough for someone who knows the buttons and is still
+ * learning when to press them.
  */
 import { HYPE_MAX, defOf, moveOf, NO_INPUT, type Axis, type ClashInput, type ClashState, type PlayerId } from './engine.ts'
-import { moveLength, type HitLevel, type MoveSlot } from './fighters.ts'
+import { moveLength, type FighterDef, type HitLevel, type MoveSlot } from './fighters.ts'
 
 export type Difficulty = 'facil' | 'normal' | 'dificil'
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = { facil: 'FÁCIL', normal: 'NORMAL', dificil: 'DIFÍCIL' }
-/** delay: frames of reaction. The rest are chances: block on sight, read a habit, punish, chain a combo, stop a jump. */
-interface Profile { delay: number; block: number; read: number; punish: number; combo: number; antiAir: number; aggression: number; idle: number }
-const PROFILE: Record<Difficulty, Profile> = {
-  facil: { delay: 24, block: 0.25, read: 0.12, punish: 0.12, combo: 0.1, antiAir: 0.12, aggression: 0.3, idle: 0.34 },
-  normal: { delay: 15, block: 0.55, read: 0.5, punish: 0.5, combo: 0.4, antiAir: 0.8, aggression: 0.5, idle: 0.12 },
-  dificil: { delay: 9, block: 0.85, read: 0.88, punish: 0.9, combo: 0.8, antiAir: 0.85, aggression: 0.68, idle: 0.03 },
+export const LEVEL: Record<Difficulty, number> = { facil: 0, normal: 0.6, dificil: 2 }
+/** Name of the nearest step of the scale. */
+export const levelName = (level: number): Difficulty => level <= 0.3 ? 'facil' : level <= 0.75 ? 'normal' : 'dificil'
+/** delay: frames of reaction, plus up to `drift` more each time. The rest are chances: block on sight, read a habit, punish, chain a combo, stop a jump. */
+interface Profile { delay: number; drift: number; block: number; read: number; punish: number; combo: number; antiAir: number; aggression: number; idle: number }
+const PROFILES: Profile[] = [
+  { delay: 23, drift: 5, block: 0.25, read: 0.12, punish: 0.12, combo: 0.1, antiAir: 0.12, aggression: 0.3, idle: 0.34 },
+  { delay: 15, drift: 4, block: 0.55, read: 0.5, punish: 0.5, combo: 0.4, antiAir: 0.8, aggression: 0.5, idle: 0.12 },
+  { delay: 12, drift: 4, block: 0.85, read: 0.88, punish: 0.9, combo: 0.8, antiAir: 0.85, aggression: 0.68, idle: 0.03 },
+]
+/** Longest reaction of all: how many pictures of the past are kept. */
+const MEMORY = 30
+export function profileAt(level: number): Profile {
+  const at = Math.max(0, Math.min(2, level)), low = PROFILES[Math.min(1, Math.floor(at))], high = PROFILES[Math.min(1, Math.floor(at)) + 1], t = at - Math.min(1, Math.floor(at))
+  return Object.fromEntries((Object.keys(low) as (keyof Profile)[]).map(k => [k, low[k] + (high[k] - low[k]) * t])) as unknown as Profile
+}
+
+/** How much each one likes every idea; 1 is the common amount. The level says how well they do it, this says what they do. */
+type Taste = 'walk' | 'run' | 'poke' | 'rush' | 'hop' | 'shoot' | 'wait' | 'jab' | 'low' | 'close' | 'special' | 'slip'
+const TEMPER: Record<FighterDef['id'], Partial<Record<Taste, number>>> = {
+  juanfranela: { poke: 1.8, rush: 1.7, slip: 1.6, wait: 0.9, hop: 0.4, run: 0.6, close: 0.7 },
+  chicharro: { jab: 1.6, rush: 1.3, run: 1.3, special: 1.2, shoot: 1, wait: 0.7 },
+  jokannon: { run: 1.8, rush: 1.6, jab: 1.3, special: 1.5, wait: 0.4, slip: 0.4 },
+  luismisil: { hop: 1.9, shoot: 1.2, walk: 0.8, low: 0.6, close: 0.7 },
+  mesm: { shoot: 1.7, wait: 1.5, slip: 1.6, run: 1.3 },
+  roncero: { wait: 1.5, slip: 1.6, poke: 1.5, shoot: 1.3, run: 0.5, hop: 0.4, special: 0.7 },
+  cosanostra: { walk: 1.5, wait: 0.9, poke: 1.3, special: 2.2, run: 0.7, hop: 0.2, slip: 0.4 },
+  leonidas: { walk: 1.6, run: 1.4, close: 2.6, hop: 0.9, poke: 0.7, slip: 0.4 },
+  bauldozer: { run: 1.4, rush: 0.9, poke: 1.3, low: 1.3, wait: 0.5, slip: 0.3 },
+  tomyhawk: { shoot: 2.2, poke: 1.5, slip: 1.5, run: 0.6, close: 0.7 },
+  monolito: { walk: 2, wait: 1.2, close: 2, special: 1.4, run: 0.3, hop: 0.15, slip: 0.2 },
+  alpixel: { run: 1.4, hop: 1.1, shoot: 1.4, jab: 1.4, special: 1.3, slip: 1.3, low: 1.3, wait: 0.8 },
 }
 
 interface View {
   oppX: number; oppY: number; oppVy: number; oppAir: boolean; oppMove: MoveSlot | null; oppLevel: HitLevel | null
   /** Frames until the attack can be answered; 0 when the rival is free. */
-  oppBusy: number; oppActive: boolean; oppAttack: number; incoming: number
+  oppBusy: number; oppActive: boolean; oppAttack: number; /** The attack throws something. */ oppShot: boolean; incoming: number
 }
 interface Plan { x: Axis; y: Axis; button: 'a' | 'b' | 'c' | null; frames: number; first: boolean; guard?: boolean }
 export interface Cpu {
-  player: PlayerId; difficulty: Difficulty; seed: number; views: View[]; plan: Plan | null; queue: Plan[]
+  player: PlayerId; profile: Profile; /** Frames of reaction right now. */ lag: number; seed: number; views: View[]; plan: Plan | null; queue: Plan[]
   /** Last attack already seen, the move the rival keeps repeating and how many times in a row. */
   seen: number; habit: MoveSlot | null; streak: number
   /** How much the rival leans on jump attacks, 0 to 4, even with other moves in between. */
   hops: number
   /** Own attack already considered for a combo, and own block already considered for an answer. */
   rolled: string
+  /** Shots seen in a row without the rival trying anything else, and the way chosen to leave the floor. */
+  /** How much the rival leans on grabs, 0 to 4. */ grabs: number
+  shots: number; wake: 'roll' | 'wait' | 'up' | null
 }
 
-export function createCpu(player: PlayerId, difficulty: Difficulty, seed = 0x5eed): Cpu {
-  return { player, difficulty, seed: seed >>> 0 || 1, views: [], plan: null, queue: [], seen: -1, habit: null, streak: 0, hops: 0, rolled: '' }
+export function createCpu(player: PlayerId, difficulty: Difficulty | number, seed = 0x5eed): Cpu {
+  const profile = profileAt(typeof difficulty === 'number' ? difficulty : LEVEL[difficulty])
+  return { player, profile, lag: Math.round(profile.delay + profile.drift / 2), seed: seed >>> 0 || 1, views: [], plan: null, queue: [], seen: -1, habit: null, streak: 0, hops: 0, rolled: '', grabs: 0, shots: 0, wake: null }
 }
 
 /** mulberry32: small, fast and deterministic for a given seed. */
@@ -51,11 +85,11 @@ function random(cpu: Cpu) {
 function observe(state: ClashState, player: PlayerId): View {
   const self = state.fighters[player], opp = state.fighters[player === 0 ? 1 : 0]
   const move = opp.state === 'attack' ? moveOf(opp) : null
-  const shot = state.projectiles.find(p => p.owner !== player && Math.sign(self.x - p.x) === Math.sign(p.vx))
+  const shot = state.projectiles.find(p => p.owner !== player && p.power > 0 && Math.sign(self.x - p.x) === Math.sign(p.vx))
   return {
     oppX: opp.x, oppY: opp.y, oppVy: opp.vy, oppAir: opp.y > 30, oppMove: move ? opp.move : null, oppLevel: move ? move.level : null,
     oppBusy: move ? Math.max(0, moveLength(move) + opp.extra - opp.frame) : opp.state === 'dizzy' ? opp.stun : 0,
-    oppActive: Boolean(move && opp.frame <= move.startup + move.active), oppAttack: move ? opp.attacks : -1,
+    oppActive: Boolean(move && opp.frame <= move.startup + move.active), oppAttack: move ? opp.attacks : -1, oppShot: Boolean(move?.projectile),
     incoming: shot ? Math.abs(shot.x - self.x) : Infinity,
   }
 }
@@ -63,11 +97,15 @@ function observe(state: ClashState, player: PlayerId): View {
 const step = (x: Axis, y: Axis, button: Plan['button'], frames: number, guard = false): Plan => ({ x, y, button, frames, first: true, guard })
 function go(cpu: Cpu, ...steps: Plan[]) { cpu.plan = steps[0]; cpu.queue = steps.slice(1) }
 
+const reachOf = (state: ClashState, player: PlayerId, slot: MoveSlot) => { const m = defOf(state.fighters[player]).moves[slot]; return m.box[0] + m.box[2] + 40 + (m.advance ?? 0) * m.startup }
+
+/** How far away a move can still hit, from where it starts: a charge arrives from much further than a punch. */
+const threatOf = (state: ClashState, player: PlayerId, slot: MoveSlot) => { const m = defOf(state.fighters[player]).moves[slot]; return m.box[0] + m.box[2] + 60 + (m.advance ?? 0) * (m.startup + m.active) }
+
 /** Strongest answer that reaches the rival before they are free again. */
 function punish(cpu: Cpu, state: ClashState, dist: number, window: number, toward: Axis): Plan | null {
   const self = state.fighters[cpu.player], moves = defOf(self).moves
-  const reach = (slot: MoveSlot) => { const m = moves[slot]; return m.box[0] + m.box[2] + 40 + (m.advance ?? 0) * m.startup }
-  const fits = (slot: MoveSlot) => !moves[slot].projectile && moves[slot].level !== 'throw' && moves[slot].startup + 1 <= window && dist <= reach(slot)
+  const fits = (slot: MoveSlot) => !moves[slot].projectile && moves[slot].level !== 'throw' && moves[slot].startup + 1 <= window && dist <= reachOf(state, cpu.player, slot)
   if (self.hype >= HYPE_MAX && fits('super') && random(cpu) < 0.7) return step(0, 0, 'c', 3)
   if (fits('special2') && random(cpu) < 0.45) return step(toward, 0, 'b', 3)
   if (dist > 140 && fits('heavy')) return step(toward, 0, 'a', 3)
@@ -78,18 +116,31 @@ function punish(cpu: Cpu, state: ClashState, dist: number, window: number, towar
 }
 
 function decide(cpu: Cpu, state: ClashState, view: View) {
-  const p = PROFILE[cpu.difficulty]
+  const p = cpu.profile
   const self = state.fighters[cpu.player], moves = defOf(self).moves
   const dist = Math.abs(view.oppX - self.x)
   const toward = (view.oppX >= self.x ? 1 : -1) as Axis
   const back = -toward as Axis
   const hasShot = Boolean(moves.special.projectile), grabs = moves.special.level === 'throw'
+  if (self.y > 0) {
+    // Second jump to change where it comes down; otherwise, kick on the way down.
+    if ((defOf(self).perk.jumps ?? 0) > self.airJumps && self.vy < 4 && dist > 90 && random(cpu) < 0.4) return go(cpu, step(toward, -1, null, 2))
+    return go(cpu, dist < 190 && self.vy < 6 ? step(0, 0, 'a', 4) : step(0, 0, null, 3))
+  }
+  // Nobody reacts equally fast every time.
+  cpu.lag = Math.round(p.delay + random(cpu) * p.drift)
   if (random(cpu) < p.idle) return go(cpu, step(0, 0, null, 12))
   // A missed or finished attack is an opening.
   if (view.oppBusy > 0 && !view.oppActive && random(cpu) < p.punish) {
     const answer = punish(cpu, state, dist, view.oppBusy - p.delay + 4, toward)
     if (answer) return go(cpu, answer)
   }
+  const clock = state.timer / 60, other = state.fighters[cpu.player === 0 ? 1 : 0]
+  const losing = self.hp / defOf(self).health < other.hp / defOf(other).health
+  // Someone who only shoots from afar: jump over the shot or cover for a moment, but always forward.
+  const pinned = cpu.shots >= 2 && dist > 175 && random(cpu) < 0.35 + p.read * 0.7
+  if (pinned && view.incoming < 260) return go(cpu, random(cpu) < 0.65 ? step(toward, -1, null, 4) : step(back, 0, null, 8, true))
+  if (pinned || (losing && !state.training && clock < 14 && dist > 175 && random(cpu) < p.aggression + 0.2)) return go(cpu, step(toward, 0, null, 2), step(0, 0, null, 2), step(toward, 0, null, 14))
   if (view.incoming < 380) {
     if (random(cpu) < p.block) return go(cpu, step(back, 0, null, 14, true))
     if (random(cpu) < p.antiAir) return go(cpu, step(toward, -1, null, 4))
@@ -101,57 +152,79 @@ function decide(cpu: Cpu, state: ClashState, view: View) {
     if (random(cpu) < Math.max(p.block, read)) return go(cpu, step(back, 0, null, 10, true))
   }
   if (cpu.hops >= 2.4 && !view.oppAir && dist < 300 && random(cpu) < p.read * cpu.hops * 0.35) return go(cpu, step(back, 0, null, 18, true))
+  // Someone who walks in to grab: hit first (or break it), or hop away.
+  if (cpu.grabs >= 0.7 && !view.oppAir && dist < 215 && random(cpu) < p.read * Math.min(1, 0.55 + cpu.grabs * 0.2)) return go(cpu, random(cpu) < 0.85 ? step(0, dist > 150 ? 1 : 0, 'a', 4) : step(back, -1, null, 4))
   // Waiting for the move the rival always does: guard it at the right height, then answer.
-  if (cpu.streak >= 2 && cpu.habit && cpu.habit !== 'air' && dist < 260 && random(cpu) < p.read * Math.min(1, 0.45 + cpu.streak * 0.15)) {
+  if (cpu.streak >= 2 && cpu.habit && cpu.habit !== 'air' && dist < Math.max(260, threatOf(state, cpu.player === 0 ? 1 : 0, cpu.habit)) && random(cpu) < p.read * Math.min(1, 0.45 + cpu.streak * 0.15)) {
     const level = defOf(state.fighters[cpu.player === 0 ? 1 : 0]).moves[cpu.habit].level
     if (level === 'throw') return dist < 170 && random(cpu) < 0.6 ? go(cpu, step(0, 0, 'a', 4)) : go(cpu, step(back, 0, null, 3), step(0, 0, null, 2), step(back, 0, null, 3))
     return go(cpu, step(back, level === 'low' ? 1 : 0, null, 20, true))
   }
   if (self.hype >= HYPE_MAX && dist < 210 && random(cpu) < p.aggression * 0.5) return go(cpu, step(0, 0, 'c', 3))
-  const roll = random(cpu)
-  if (dist > 420) {
-    if (hasShot && roll < 0.3) return go(cpu, step(0, 0, 'b', 3))
-    if (roll < 0.3 + p.aggression * 0.35) return go(cpu, step(toward, 0, null, 2), step(0, 0, null, 2), step(toward, 0, null, 12))
-    return go(cpu, step(toward, 0, null, 16))
-  }
-  if (dist > 175) {
-    if (roll < 0.28) return go(cpu, step(toward, 0, null, 9))
-    if (roll < 0.28 + p.aggression * 0.18) return go(cpu, step(toward, 0, 'a', 3))
-    if (roll < 0.28 + p.aggression * 0.3) return go(cpu, step(toward, 0, 'b', 3))
-    if (roll < 0.28 + p.aggression * 0.42) return go(cpu, step(toward, -1, null, 20), step(0, 0, 'a', 4))
-    if (roll < 0.28 + p.aggression * 0.55 && hasShot) return go(cpu, step(0, 0, 'b', 3))
-    if (roll < 0.86) return go(cpu, step(back, 0, null, 10, true))
-    return go(cpu, step(toward, 0, null, 2), step(0, 0, null, 2), step(toward, 0, null, 9))
-  }
-  if (roll < 0.28) return go(cpu, step(0, 0, 'a', 3))
-  if (roll < 0.42) return go(cpu, step(0, 1, 'a', 3))
-  if (roll < 0.58) return go(cpu, step(toward, 0, 'a', 3))
-  if (roll < 0.58 + p.aggression * 0.14) return go(cpu, grabs || random(cpu) < 0.4 ? step(0, 0, 'b', 3) : step(toward, 0, 'b', 3))
-  if (roll < 0.76) return go(cpu, step(back, 0, null, 2), step(0, 0, null, 2), step(back, 0, null, 3))
-  return go(cpu, step(back, random(cpu) < 0.4 ? 1 : 0, null, 14, true))
+  const taste = TEMPER[self.def], { aggression } = p, heavy = dist <= reachOf(state, cpu.player, 'heavy')
+  const run = (frames: number) => [step(toward, 0, null, 2), step(0, 0, null, 2), step(toward, 0, null, frames)]
+  if (dist > 420) return pick(cpu, taste, [
+    ['shoot', hasShot ? 0.3 : 0, [step(0, 0, 'b', 3)]], ['run', aggression * 0.35, run(12)], ['walk', 0.55, [step(toward, 0, null, 16)]],
+  ])
+  if (dist > 175) return pick(cpu, taste, [
+    ['walk', 0.28, [step(toward, 0, null, 9)]],
+    // A heavy that cannot arrive is a gift: walk in instead.
+    ['poke', aggression * 0.18, [step(toward, 0, heavy ? 'a' : null, heavy ? 3 : 7)]],
+    ['rush', aggression * 0.12, [step(toward, 0, moves.special2.projectile || dist <= reachOf(state, cpu.player, 'special2') + 20 ? 'b' : null, 5)]],
+    ['hop', aggression * 0.12, [step(toward, -1, null, 20), step(0, 0, 'a', 4)]],
+    ['shoot', hasShot ? aggression * 0.13 : 0, [step(0, 0, 'b', 3)]],
+    ['wait', 0.58 - aggression * 0.55, [step(back, 0, null, 10, true)]],
+    ['run', 0.14, run(9)],
+  ])
+  return pick(cpu, taste, [
+    ['jab', 0.28, [step(0, 0, 'a', 3)]], ['low', 0.14, [step(0, 1, 'a', 3)]], ['close', 0.16, [step(toward, 0, 'a', 3)]],
+    ['special', aggression * 0.14, [grabs || random(cpu) < 0.4 ? step(0, 0, 'b', 3) : step(toward, 0, 'b', 3)]],
+    ['slip', 0.18 - aggression * 0.14, [step(back, 0, null, 2), step(0, 0, null, 2), step(back, 0, null, 3)]],
+    // Through the rival and out behind them.
+    ['run', defOf(self).perk.ghost ? 0.07 : 0, [...run(14), step(0, 0, 'a', 3)]],
+    ['wait', 0.24, [step(back, random(cpu) < 0.4 ? 1 : 0, null, 14, true)]],
+  ])
+}
+
+/** One idea by weight, bent by the taste of the fighter. */
+function pick(cpu: Cpu, taste: Partial<Record<Taste, number>>, ideas: [Taste, number, Plan[]][]) {
+  const weights = ideas.map(([name, weight]) => Math.max(0, weight) * (taste[name] ?? 1))
+  let left = random(cpu) * weights.reduce((a, b) => a + b, 0)
+  go(cpu, ...ideas[Math.max(0, weights.findIndex(w => (left -= w) < 0))][2])
 }
 
 /** One look per attack seen: remember it and, if it can arrive, raise the guard. */
-function react(cpu: Cpu, view: View, x: number) {
-  if (!view.oppMove || view.oppAttack === cpu.seen) return
+function react(cpu: Cpu, state: ClashState, view: View, x: number) {
+  if (!view.oppMove || view.oppAttack <= cpu.seen) return
   cpu.seen = view.oppAttack
   cpu.streak = view.oppMove === cpu.habit ? cpu.streak + 1 : 1
   cpu.habit = view.oppMove
+  cpu.shots = view.oppShot ? cpu.shots + 1 : 0
   cpu.hops = Math.max(0, Math.min(4, cpu.hops + (view.oppMove === 'air' ? 1 : -0.4)))
-  const p = PROFILE[cpu.difficulty]
-  if (!view.oppActive || view.oppLevel === 'throw' || Math.abs(view.oppX - x) > 330) return
+  cpu.grabs = Math.max(0, Math.min(4, cpu.grabs + (view.oppLevel === 'throw' ? 1 : -0.25)))
+  const p = cpu.profile
+  if (!view.oppActive || view.oppLevel === 'throw' || Math.abs(view.oppX - x) > Math.max(330, threatOf(state, cpu.player === 0 ? 1 : 0, view.oppMove))) return
   if (random(cpu) < p.block) go(cpu, step((view.oppX >= x ? -1 : 1) as Axis, view.oppLevel === 'low' ? 1 : 0, null, 16, true))
 }
 
+/** On the floor: better rivals mix the three ways of getting up. */
+function getUp(cpu: Cpu, frame: number, toward: Axis): ClashInput {
+  if (!cpu.wake) { const roll = random(cpu); cpu.wake = roll < cpu.profile.read * 0.35 ? 'roll' : roll < cpu.profile.read * 0.55 ? 'wait' : 'up' }
+  const tap = frame === 14
+  return { ...NO_INPUT, x: tap && cpu.wake === 'roll' ? -toward as Axis : 0, y: tap && cpu.wake === 'wait' ? 1 : 0 }
+}
+
 export function cpuInput(cpu: Cpu, state: ClashState): ClashInput {
-  if (state.phase !== 'fight') { cpu.plan = null; cpu.queue = []; cpu.views = []; cpu.seen = -1; return { ...NO_INPUT } }
+  if (state.phase !== 'fight') { cpu.plan = null; cpu.queue = []; cpu.views = []; cpu.seen = -1; cpu.shots = 0; return { ...NO_INPUT } }
   cpu.views.push(observe(state, cpu.player))
-  const p = PROFILE[cpu.difficulty]
-  if (cpu.views.length > p.delay + 1) cpu.views.shift()
-  const view = cpu.views[0]
+  const p = cpu.profile
+  if (cpu.views.length > MEMORY) cpu.views.shift()
+  const view = cpu.views[Math.max(0, cpu.views.length - 1 - cpu.lag)]
   const self = state.fighters[cpu.player]
   const toward = (view.oppX >= self.x ? 1 : -1) as Axis
-  react(cpu, view, self.x)
+  react(cpu, state, view, self.x)
+  if (self.state === 'knockdown') return getUp(cpu, self.frame, toward)
+  cpu.wake = null
 
   // Own hit landed: one roll per attack decides whether the combo goes on.
   if (self.state === 'attack' && self.contact && self.move) {
@@ -160,7 +233,7 @@ export function cpuInput(cpu: Cpu, state: ClashState): ClashInput {
       cpu.rolled = id
       if (random(cpu) < p.combo * (self.contact === 'hit' ? 1 : 0.35)) {
         const drop = self.hype >= HYPE_MAX && self.contact === 'hit' && self.move !== 'jab'
-        const next = drop ? step(0, 0, 'c', 3) : self.move === 'jab' ? step(toward, 0, 'a', 3) : self.move === 'heavy' || self.move === 'low' ? step(toward, 0, 'b', 3) : null
+        const next = drop ? step(0, 0, 'c', 3) : self.move === 'jab' ? step(toward, 0, 'a', 3) : self.move === 'heavy' || self.move === 'low' ? step(toward, 0, 'b', 3) : self.move === 'special2' && self.hype >= (defOf(self).perk.buy ?? Infinity) && !drop ? step(0, 0, 'b', 3) : null
         if (next) go(cpu, next)
       }
     }

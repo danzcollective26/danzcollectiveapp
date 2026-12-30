@@ -196,3 +196,56 @@ test('a dare link shows the mark to beat and leaves the address clean', async ({
   await expect(page.frameLocator('.merendola-game iframe').getByText('Supera a Nora: 1640')).toBeVisible({ timeout: 60_000 })
   expect(page.url()).not.toContain('reto=')
 })
+
+test('every place has its own shape, both teams can reach the plate and nobody starts inside a wall', async ({ page }) => {
+  await alone(page)
+  const places = await page.evaluate(`Object.keys(ESCENA).map(k => { merendola.start({ ...EPIS.troncoso.m[2], sitio: k })
+    const t = merendola.s.tanks, me = merendola.s.me; return { k, start: Math.round(me.x) + ',' + Math.round(me.z), walls: COL.length + ':' + ESCENA[k].map.length,
+      stuck: t.filter(q => !cabe(q.x, q.z, 1.5)).length, fair: COL.every(c => COL.some(o => Math.abs(o.x + c.x) < .1 && Math.abs(o.z + c.z) < .1)), trap: !!TRAMPA[k] } })`) as { k: string; start: string; stuck: number; fair: boolean; trap: boolean }[]
+  expect(places).toHaveLength(6)
+  for (const p of places) expect(p, p.k).toMatchObject({ stuck: 0, fair: true, trap: true })
+  expect(new Set(places.map(p => p.start)).size).toBeGreaterThan(2)
+  expect(await page.evaluate(`new Set(MISIONES.slice(0, 3).map(m => m.sitio)).size`)).toBe(3)
+})
+
+test('the settings on the cover open and the next mission starts without going through the list', async ({ page }) => {
+  await alone(page)
+  await page.evaluate('merendola.menu()')
+  await page.locator('.p-tuerca').click()
+  await page.locator('.p-opcion', { hasText: 'Música: sí' }).click()
+  await expect(page.locator('.p-opcion', { hasText: 'Música: no' })).toBeVisible()
+  await page.locator('.p-listo').click()
+  await page.evaluate('merendola.start(MISIONES[0]); merendola.finish(true)')
+  await page.evaluate(`document.querySelector('#en2').onclick()`)
+  await expect.poll(() => page.evaluate('merendola.s.state + (merendola.mis && merendola.mis.i)')).toBe('play1')
+})
+
+test('a battle moves the plate around and only ends with a last dance on it', async ({ page }) => {
+  test.setTimeout(120_000); await page.addInitScript(() => localStorage.setItem('merendola.mandos', 'true')); await alone(page)
+  const r = await page.evaluate(`(() => { merendola.start(); const s = () => merendola.s, seen = new Set(); s().me.auto = true
+    for (let i = 0; i < 30 * 40 && s().state === 'play'; i++) { merendola.step(1 / 30); seen.add(Math.round(merendola.foco.x) + ',' + Math.round(merendola.foco.z)) }
+    s().score[0] = 100; merendola.step(1 / 30); const after = s().state, dance = !!merendola.baile
+    for (const t of s().tanks) { t.auto = t.human; if (t.team) t.dead = 1e9; else if (t.dead) { t.dead = 0; t.spawn() } }
+    let n = 0; for (; n < 30 * 60 && s().state === 'play'; n++) merendola.step(1 / 30)
+    return { spots: seen.size, after, dance, end: s().state, slow: n > 140, title: document.querySelector('#et').textContent } })()`)
+  expect(r).toEqual({ spots: 3, after: 'play', dance: true, end: 'end', slow: true, title: '¡Os coméis la tarta!' })
+})
+
+test('a file that does not arrive says so and offers to try again', async ({ page }) => {
+  await page.route('**/merendola/mapas.js*', r => r.abort())
+  await page.goto('/arcade/merendola/index.html')
+  await expect(page.locator('#load button')).toHaveText('Reintentar', { timeout: 60_000 })
+  await page.unroute('**/merendola/mapas.js*')
+  await page.locator('#load button').click()
+  await expect(page.locator('#load')).toBeHidden({ timeout: 60_000 })
+})
+
+test('running out of time also opens the last dance, and one prize never becomes a hundred', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('merendola.mandos', 'true')); await alone(page)
+  const late = await page.evaluate(`(() => { merendola.start(); const s = merendola.s; s.score[0] = 60; s.score[1] = 40
+    for (let i = 0; i < 30 * 181 && !merendola.baile && merendola.s.state === 'play'; i++) { merendola.step(1 / 30); s.score[0] = 60; s.score[1] = 40 }
+    return [merendola.s.state, merendola.baile && merendola.baile.meta] })()`)
+  expect(late).toEqual(['play', 60])
+  await page.evaluate('merendola.start(EPIS.chichabass.m[0]); merendola.finish(true)')
+  expect(await page.locator('#eg .pr button').count()).toBeLessThan(8)
+})

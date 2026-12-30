@@ -169,7 +169,7 @@ export interface PoseIn {
   act: 'gun' | 'throw' | 'broom' | 'shield' | 'dance' | 'struck' | 'star' | 'tied' | 'cheer' | 'panic' | 'down' | 'walk' | 'drill' | 'lotus' | 'bat' | 'umbrella'; /** 0–1 through a blow or a throw. */ swing: number; aim: number; recoil: number; time: number; /** Beats of the music played. */ count?: number; style: number; flash: number; spin?: number; /** Size, for whoever flies off. */ size?: number; /** 0–1, beat of the music, and noise swallowed (0–4). */ beat?: number; load?: number; /** How hard the weapon kicks, 0–1, and a blow just taken, 0–1. */ force?: number; ouch?: number; /** Flattened to gather strength (below 1) or stretched on the way up. */ squash?: number
 }
 const INDEX = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<Bone, number>
-const I = new THREE.Matrix4(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), out = new THREE.Matrix4()
+const I = new THREE.Matrix4(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), out = new THREE.Matrix4(), grip4 = new THREE.Matrix4(), axe = new THREE.Matrix4()
 /** Nobody in the building stands or walks alike: height of the hips, lean in degrees, length and height of the step. */
 const STANCE: Partial<Record<Who, { hip: number; lean: number; step: number; lift: number }>> = {
   vecino: { hip: 129, lean: 14, step: .55, lift: .25 }, escoba: { hip: 119, lean: 22, step: 1.1, lift: 1 }, senora: { hip: 136, lean: -5, step: .45, lift: .3 }, revisor: { hip: 139, lean: -4, step: .6, lift: .4 }, tardon: { hip: 124, lean: 27, step: 1.3, lift: 1.35 }, obrero: { hip: 124, lean: 15, step: .7, lift: .5 }, presidente: { hip: 139, lean: -9, step: .7, lift: .5 },
@@ -284,6 +284,7 @@ outgoingLight += (vec3(.32, .5, .8) * .35 * smoothstep(.1, .6, -normal.x) + vec3
     this.set('head', head)
     const blink = (p.time + p.style) % 3.1 < .12 || p.act === 'dance' || p.act === 'star' || p.flash >= 1 && !dance ? .2 : p.act === 'struck' ? 1.6 : 1, shout = ouch > 0 || p.act === 'panic' || p.act === 'cheer' || dance ? 2.6 : p.recoil > .5 ? 1.7 : 1
     this.set('eyes', new THREE.Matrix4().multiplyMatrices(head, new THREE.Matrix4().makeScale(1, blink, 1).setPosition(0, 36.5, 27))); this.set('mouth', new THREE.Matrix4().multiplyMatrices(head, new THREE.Matrix4().makeScale(1, shout, 1).setPosition(0, 12.5, 28.6)))
+    for (const side of [-1, 1]) this.set(side < 0 ? 'browL' : 'browR', new THREE.Matrix4().multiplyMatrices(head, new THREE.Matrix4().setPosition(side * 13, 47.5, 27)))
 
     // Hands: on the weapon, or doing whatever the act says.
     const sy = hy + 60, ca = Math.cos(p.aim), sa = Math.sin(p.aim), up = Math.max(0, sa), grip: V = [hx + 14 + ca * (26 - p.recoil * 11) + up * 30, sy + sa * (28 - p.recoil * 9) - 6 * ca - up * 16, 24]
@@ -321,6 +322,10 @@ outgoingLight += (vec3(.32, .5, .8) * .35 * smoothstep(.1, .6, -normal.x) + vec3
       const leg = reach(hip, f, SIZE.thigh * LEG, SIZE.shin * LEG, ahead), toes = run * Math.max(-.5, Math.min(1.1, go[lead ? 14 : 18])) * .75 + b.air * .5
       this.limb(`thigh${side}`, hip, leg.joint, front, .96, LEG); this.limb(`shin${side}`, leg.joint, leg.end, front, .96, LEG)
       this.set(`foot${side}`, new THREE.Matrix4().makeRotationZ(-toes).multiply(new THREE.Matrix4().makeRotationY(fig ? yaw + out_ * .5 : 68 * RAD)).scale(new THREE.Vector3(1.05, 1, 1.05)).setPosition(...leg.end))
+    }
+    if (this.who === 'tomyhawk') { // Tomás's axe hangs from his rear fist.
+      const m = this.skeleton.boneMatrices!
+      axe.fromArray(m, INDEX.foreR * 16).multiply(grip4.makeTranslation(0, -SIZE.fore - 6, 0)).toArray(m, INDEX.item * 16)
     }
     if (this.cast.tail !== 'none') {
       const cape = this.cast.tail === 'cape', size = SIZE.tail * .9; let from = new THREE.Vector3(0, cape ? 78 : 50, cape ? -25 : -30).applyMatrix4(cape ? chest : head).toArray() as V

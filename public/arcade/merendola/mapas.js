@@ -2,16 +2,18 @@
 'use strict';
 // ---------- Terreno ----------
 const HALF = 46, PLATE = 11;
-let BUMPS = [], LLANO = false;
+let BUMPS = [], LLANO = false, ALTO = null;
 function ground(x, z) {
   const r = Math.hypot(x, z); let h = 0;
   if (r < 24 && !LLANO) h += .45 * T3.MathUtils.clamp((PLATE + 1.2 - r) / 1.6, 0, 1);
   if (r > 12) { let s = 0; for (const b of BUMPS) s += b[2] * Math.exp(-((x - b[0]) ** 2 + (z - b[1]) ** 2) / (b[3] * b[3])); h += s * T3.MathUtils.smoothstep(r, 12, 19); }
-  return h;
+  return ALTO ? h + ALTO(x, z) : h;
 }
 
 // ---------- Escenario ----------
 const COL = [], LETTUCE = [], TREATS = [], BERRIES = [];
+// ¿Cabe algo de radio r en ese punto?
+const cabe = (x, z, r) => !COL.some(c => { const dx = x - c.x, dz = z - c.z; if (c.hw === undefined) return Math.hypot(dx, dz) < c.r + r; return Math.hypot(Math.max(0, Math.abs(dx * c.c - dz * c.s) - c.hw), Math.max(0, Math.abs(dx * c.s + dz * c.c) - c.hd)) < r; });
 const cC = (x, z, r, h) => COL.push({ x, z, r, h: ground(x, z) + h });
 const cB = (x, z, w, d, a, h) => COL.push({ x, z, hw: w / 2, hd: d / 2, c: Math.cos(a), s: Math.sin(a), h: ground(x, z) + h, r: Math.hypot(w, d) / 2 });
 // Coloca piezas con posición y giro propios
@@ -117,40 +119,41 @@ function buildWorld(scene, k, plan) {
   // Cambiar de sitio: se vacía el anterior y se liberan sus mallas
   if (MUNDO) { scene.remove(MUNDO); const keep = new Set(Object.values(cache)); MUNDO.traverse(o => { if (o.geometry && !keep.has(o.geometry)) o.geometry.dispose(); if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } }); }
   for (const a of [COL, LETTUCE, TREATS, BERRIES]) a.length = 0;
-  const E = ESCENA[k], W = MUNDO = new T3.Group(), b = new Build(true); scene.add(W); BUMPS = plan ? [] : E.bumps.flatMap(b => [b, [-b[0], -b[1], b[2], b[3]]]); LLANO = !!plan;
+  const E = ESCENA[k], W = MUNDO = new T3.Group(), b = new Build(true); scene.add(W); BUMPS = plan ? [] : E.bumps.flatMap(b => [b, [-b[0], -b[1], b[2], b[3]]]); LLANO = !!plan; ALTO = plan ? null : E.alto || null; const y0 = ALTO ? ALTO(0, 0) : 0;
   if (plan) PLANES[plan](b, E, k); else {
   for (const [t, x, z, a, v] of E.map) { PROP[t](b, x, z, a, v); PROP[t](b, -x, -z, a + PI, v === undefined ? v : 1 - v); }
   CENTRO[k](b); cC(0, 0, 3.5, 4);
-  // Cestas de mimbre: base de cada equipo
-  for (const s of [-1, 1]) for (const x of [-13, 13]) { const z = s * 43; placed(b, x, z, 0, l => { for (let i = 0; i < 5; i++) l.add(rbox(8 + i * .16, .95, 4.6 + i * .16, .4), i % 2 ? '#c98544' : '#e0a660', 0, .5 + i * .85, 0); l.add(tor(3.5, .28, Math.PI, 18), '#a5652c', 0, 4.4, 0).add(rbox(7.6, .5, 5.3, .2), TEAM[s < 0 ? 0 : 1], 0, 4.7, 0); }); cB(x, z, 8.8, 5.4, 0, 5); }
+  if (E.obra) E.obra(b);
+  // Cestas de mimbre: base de cada equipo en el picnic
+  if (!E.felpudo) for (const s of [-1, 1]) for (const x of [-13, 13]) { const z = s * 43; placed(b, x, z, 0, l => { for (let i = 0; i < 5; i++) l.add(rbox(8 + i * .16, .95, 4.6 + i * .16, .4), i % 2 ? '#c98544' : '#e0a660', 0, .5 + i * .85, 0); l.add(tor(3.5, .28, Math.PI, 18), '#a5652c', 0, 4.4, 0).add(rbox(7.6, .5, 5.3, .2), TEAM[s < 0 ? 0 : 1], 0, 4.7, 0); }); cB(x, z, 8.8, 5.4, 0, 5); }
   }
   // Lechugas para esconderse
-  for (const [x, z] of plan === 'campo' ? [] : plan ? [[-37, 32], [-23, -33], [6, 0]] : [[-30, 0], [-6, 31], [17, 23.5], [-20, 24], [35, 24], [-13, 2]]) for (const s of [1, -1]) {
+  for (const [x, z] of plan === 'campo' ? [] : plan ? [[-37, 32], [-23, -33], [6, 0]] : E.verde) for (const s of [1, -1]) {
     LETTUCE.push([x * s, z * s, 3.4]);
     placed(b, x * s, z * s, x, l => { for (let i = 0; i < 9; i++) { const q = i * 2.4, r = .8 + (i % 3) * 1; l.add(sph(1.15, 9, 6), ['#8fdc4a', '#6cc93c', '#b4ec6a'][i % 3], Math.sin(q) * r, .75 + (i % 2) * .35, Math.cos(q) * r, .3 * Math.cos(q), q, .4, 1.1, 1, .5); } });
   }
   for (const g of b.cuartos()) W.add(solid(g, { recv: true, esc: true }));
   // Suelo
   const tx = cv2(E.tex); tx.repeat.set(E.rep, E.rep); const gg = new T3.PlaneGeometry(100, 100, 90, 90); gg.rotateX(-PI / 2); const p = gg.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, Math.hypot(x, z) < 13 && !plan ? 0 : ground(x, z)); } gg.computeVertexNormals();
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, Math.hypot(x, z) < 13 && !plan ? y0 : ground(x, z)); } gg.computeVertexNormals();
   const cloth = new T3.Mesh(gg, new T3.MeshToonMaterial({ map: tx, gradientMap: grad })); cloth.receiveShadow = true; W.add(cloth);
-  const plate = new T3.Mesh(geo('plate', l => l.add(lathe([[12.2, 0], [11.6, .42], [10.9, .5], [9.6, .4], [8.8, .33], [0, .33]], 56), '#eceae4')), toon); plate.receiveShadow = true; plate.visible = !plan; W.add(plate);
-  const ring = new T3.Mesh(new T3.RingGeometry(9.9, 10.7, 56), new T3.MeshBasicMaterial({ color: '#b9c3d6' })); ring.rotation.x = -PI / 2; ring.position.y = .52; ring.visible = !plan; W.add(ring);
-  const hem = new Build(true); for (const s of [-1, 1]) hem.add(rbox(101, .5, 1.4, .2), E.hem, 0, -.1, s * 50).add(rbox(1.4, .5, 101, .2), E.hem, s * 50, -.1, 0); W.add(solid(hem.geo(), { cast: false }));
+  const plate = new T3.Mesh(geo('plate', l => l.add(lathe([[12.2, 0], [11.6, .42], [10.9, .5], [9.6, .4], [8.8, .33], [0, .33]], 56), '#eceae4')), toon); plate.receiveShadow = true; plate.visible = !plan; plate.position.y = y0; W.add(plate);
+  const ring = new T3.Mesh(new T3.RingGeometry(9.9, 10.7, 56), new T3.MeshBasicMaterial({ color: '#b9c3d6' })); ring.rotation.x = -PI / 2; ring.position.y = .52 + y0; ring.visible = !plan; W.add(ring);
+  const hem = new Build(true); for (const s of [-1, 1]) hem.add(rbox(101, .5, 1.4, .2), E.hem, 0, -.1 + (plan ? 0 : E.borde || 0), s * 50).add(rbox(1.4, .5, 101, .2), E.hem, s * 50, -.1 + (plan ? 0 : E.borde || 0), 0); W.add(solid(hem.geo(), { cast: false }));
   FONDO[k](W);
   const v = c => { const q = new T3.Color(c); return `vec3(${q.r.toFixed(3)},${q.g.toFixed(3)},${q.b.toFixed(3)})`; };
   W.add(new T3.Mesh(new T3.SphereGeometry(300, 20, 12), new T3.ShaderMaterial({ side: T3.BackSide, depthWrite: false, vertexShader: 'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying float h;void main(){gl_FragColor=vec4(mix(${v(E.sky[0])},${v(E.sky[1])},clamp(h*1.8,0.,1.)),1.);}` })));
 
   // Magdalenas aplastables y fresas que curan
   const cup = geo('cup', l => l.add(cyl(.6, .8, .85, 12), '#7a5bd8', 0, .4, 0).add(sph(.95, 14, 8), '#ffb1cf', 0, .95, 0, 0, 0, 0, 1, .7, 1).add(sph(.55, 12, 8), '#ffd3e4', 0, 1.45, 0).add(sph(.2, 8, 6), '#f0433a', 0, 1.95, 0));
-  for (const [x, z] of [[-6, 14.5], [15, 5], [-22, 16], [28, 10], [-33, 28], [17, 33], [0, 36], [-40, 18], [-18, -8.5]]) for (const s of plan === 'campo' ? [] : [1, -1]) { const m = solid(cup); if (COL.some(c => Math.hypot(c.x - x * s, c.z - z * s) < c.r + 1.2)) continue; m.position.set(x * s, ground(x * s, z * s), z * s); W.add(m); TREATS.push({ m, x: x * s, z: z * s, t: 0 }); }
+  for (const [x, z] of [[-6, 14.5], [15, 5], [-22, 16], [28, 10], [-33, 28], [17, 33], [0, 36], [-40, 18], [-18, -8.5]]) for (const s of plan === 'campo' ? [] : [1, -1]) { const m = solid(cup); if (!cabe(x * s, z * s, 1.2) || !plan && E.agua && E.agua(x * s, z * s) > .2) continue; m.position.set(x * s, ground(x * s, z * s), z * s); W.add(m); TREATS.push({ m, x: x * s, z: z * s, t: 0 }); }
   const bg = geo('berry', l => { l.add(lathe([[0, 0], [.3, .1], [.8, .8], [.85, 1.15], [.6, 1.4], [0, 1.45]], 16), '#f0433a'); for (let i = 0; i < 6; i++) l.add(sph(.3, 8, 5), '#46b04a', Math.sin(i * 1.05) * .35, 1.48, Math.cos(i * 1.05) * .35, 0, i * 1.05, 0, .5, .3, 1.2); for (let i = 0; i < 14; i++) l.add(sph(.06, 6, 4), '#ffe27a', Math.sin(i * 2.4) * (.5 + (i % 3) * .14), .5 + (i % 3) * .28, Math.cos(i * 2.4) * (.5 + (i % 3) * .14)); });
-  for (const [x, z] of plan === 'campo' ? [] : plan ? [[-24, 20], [-6, 18], [6, -14], [24, -14], [36, 14]] : [[-15, 27], [15, -27], [36, 4], [-36, -4]]) { const m = solid(bg); m.position.set(x, ground(x, z) + .6, z); W.add(m); BERRIES.push({ m, x, z, t: 0 }); }
+  for (const [x, z] of plan === 'campo' ? [] : plan ? [[-24, 20], [-6, 18], [6, -14], [24, -14], [36, 14]] : E.fresas || [[-15, 27], [15, -27], [36, 4], [-36, -4]]) { if (!cabe(x, z, 1.2)) continue; const m = solid(bg); m.position.set(x, ground(x, z) + .6, z); W.add(m); BERRIES.push({ m, x, z, t: 0 }); }
   // Magdalenas que llueven en los eventos y plato que suelta cada tanque caído
   const rain = Array.from({ length: 10 }, () => { const m = solid(cup); m.visible = false; W.add(m); return { m, x: 0, z: 0, y: 0, on: false }; });
   const dg = geo('dish', l => { l.add(lathe([[1.9, .3], [1.75, .34], [1.2, .14], [0, .14]], 28), '#ffffff').add(lathe([[0, 0], [1.1, 0], [1.9, .28]], 28), '#dfe6ee').add(tor(1.55, .06), '#ff789f', 0, .3, 0, Math.PI / 2); for (let i = 0; i < 3; i++) l.add(sph(.36, 12, 8), '#c9822f', Math.sin(i * 2.1) * .45, .4, Math.cos(i * 2.1) * .45, 0, i, 0, 1, .8, 1.5); });
   // Servilletas con la flor de DANZ
   const ft = new T3.TextureLoader().load('danz-flower.png'); ft.anisotropy = 4;
-  if (!plan) for (const s of [-1, 1]) { const flat2 = (w, y, mat) => { const g = new T3.PlaneGeometry(w, w, 10, 10); g.rotateX(-Math.PI / 2); g.rotateY((s > 0 ? Math.PI : 0) + .2); g.translate(0, 0, s * 32); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)) + y); const m = new T3.Mesh(g, mat); W.add(m); return m; }; flat2(9, .05, new T3.MeshBasicMaterial({ color: '#19181c' })); flat2(6.4, .09, new T3.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false })); }
-  return { W, ring, rain, k, plan, trampa: !plan && typeof TRAMPA !== 'undefined' && TRAMPA[k] ? TRAMPA[k].monta(W) : null, dish() { const m = solid(dg); W.add(m); return m; } };
+  if (!plan && E.flor) for (const s of [-1, 1]) { const [fx, fz] = E.flor; const flat2 = (w, y, mat) => { const g = new T3.PlaneGeometry(w, w, 10, 10); g.rotateX(-Math.PI / 2); g.rotateY((s > 0 ? Math.PI : 0) + .2); g.translate(s * fx, 0, s * fz); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)) + y); const m = new T3.Mesh(g, mat); W.add(m); return m; }; flat2(9, .05, new T3.MeshBasicMaterial({ color: '#19181c' })); flat2(6.4, .09, new T3.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false })); }
+  return { W, ring, rain, k, plan, salida: !plan && E.salida || null, trampa: !plan && typeof TRAMPA !== 'undefined' && TRAMPA[k] ? TRAMPA[k].monta(W) : null, dish() { const m = solid(dg); W.add(m); return m; } };
 }

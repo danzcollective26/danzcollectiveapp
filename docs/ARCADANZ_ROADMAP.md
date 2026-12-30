@@ -378,6 +378,84 @@ Petición: «Sigamos». Se siguió con las propuestas del 24/12 en su orden; que
 - Si el móvil no llega se bajan resolución, sombras, reflejos y estelas, en ese orden.
 - Pruebas: build, `npm test` 526/526, Playwright clash 18/18 y PWA 16/16. Sin teléfono físico: la fluidez real sigue por comprobar.
 
+### Bloque 1 tras la revisión de expertos, 28/12 (que pegue y no falle)
+
+El propietario eligió hacer los cuatro bloques de la revisión en orden, con un enlace al acabar cada uno. Sin publicar.
+
+- **Fallos corregidos**: en los golpes y agarres a la vez el jugador 1 tenía ventaja; no salía RONDA 1; un proyectil se quedaba quieto al acabar la ronda; salir durante el K.O. perdía la victoria; el reto cambiaba a medianoche sin avisar; al girar el móvil al empezar saltaba la pausa.
+- **Golpes**: el DROP congela la imagen al salir y guarda la mitad del daño para el último golpe (mismo total); la pausa del impacto depende del golpe; K.O. con más pausa y cartel retrasado; un solo rótulo por luchador; AL BEAT! es una chispa dorada y el texto sale cada tres seguidos.
+- **Sonido**: sintetizado en tres capas, con música y golpes por separado. En la misma pelea de 24 s pasa de −29,2 a −23,1 LUFS, y lo que oye un altavoz de móvil (300 Hz a 4 kHz) del 5 al 19 % de la energía. Las muestras de Kenney no se han podido descargar desde este entorno y no se usan.
+- **Mandos**: 3 fotogramas de margen entre botón y dirección, botones sin huecos, salto en diagonal solo a partir de 35 grados, joystick que se centra donde apoyas. AJUSTES en la pausa: mando, tamaño, transparencia, lado, vibración y sonido. Cuenta atrás de 3 al volver. Sin vibración en iPhone (el navegador no la permite).
+- **Imagen**: ritmo atado al refresco de la pantalla e interpolación fuera de 60 Hz; el pie apoyado resbala 2,4 px por fotograma en vez de 7,5; fondo más apagado; público más ligero (de 268.000 a 194.000 triángulos en una pelea en LA NOCHE); calidad que se recuerda por dispositivo. `&medir=1` en la dirección enseña FPS y carga.
+- **Online**: `RULES` sube a 2 en `room.ts`, para que no peleen dos versiones distintas.
+- **Pruebas nuevas**: `tests/clash-fuzz.test.ts` (fast-check, solo desarrollo): combates al azar, cambiar de lado da el mismo resultado.
+- **Límite**: sin probar en un teléfono físico.
+
+### Bloque 2 tras la revisión de expertos, 28/12 (que enganche)
+
+Sin publicar.
+
+- **Primera pelea**: quien nunca ha jugado empieza con una clase de cinco pasos (GOLPE, fuerte, ESPECIAL, bloquear y un DROP de regalo). Se salta con YA SÉ JUGAR y no vuelve. Quien ya tiene partidas guardadas no la ve.
+- **Dificultad continua**: la escala va de 0 (FÁCIL) a 2 (DIFÍCIL) y el ARCADE sube un poco en cada rival, de 0 a 1,4 en el jefe. Antes eran tres escalones. Tras dos derrotas seguidas se ofrece aflojar solo a ese rival.
+- **Rival**: reacción de 12 a 16 fotogramas en DIFÍCIL (antes 9 fijos, más rápido que una persona), avanza contra quien solo dispara, comprueba el alcance antes del golpe fuerte y busca la pelea si va perdiendo y queda poco tiempo.
+- **Defensa**: bloquear un golpe fuerte o un barrido deja tiempo para responder; aterrizar tiene 4 fotogramas de recuperación (8 si la patada falla); el agarre solo sale pegado y si se puede agarrar; en el suelo, atrás rueda y abajo espera. AL BEAT premia desde el segundo golpe seguido al ritmo.
+- **Ayudas**: en FÁCIL el tercer GOLPE seguido se convierte en el fuerte; un consejo al perder según lo que ha pasado; GOLPES en la pausa con los de tu luchador; dos lecciones nuevas en ENTRENAMIENTO.
+- **RETO DEL DÍA**: más fácil entre semana, algo más el fin de semana; la racha cuenta por pelear y perdona un día suelto a la semana; reiniciar o salir a medias gasta el intento.
+- **Online**: `RULES` sube a 3.
+
+### Bloque 3 tras la revisión de expertos, 28/12 (doce luchadores de verdad)
+
+Sin publicar.
+
+- **Cuerpos**: altura, hombros, brazos, mandíbula y cabeza de cada uno, con cejas que se mueven y cuatro gestos (tranquilo, esfuerzo, dolor y victoria). Antes compartían casi el mismo muñeco.
+- **Movimiento**: guardia, paso y golpe fuerte propios; agarre con las dos figuras sujetas, tres reacciones según la altura del golpe y levantada seguida. El hacha de TOMYHAWK sale de la mano y vuelve.
+- **Regla propia** (`perk` en `fighters.ts`, visible en el menú y en GOLPES): A MEDIDA, AL COMPÁS, CAPA SOBRE CAPA, SEGUNDA FASE, TODO TIENE PRECIO, SANGRE FRÍA, OFERTA IRRECHAZABLE, FICHAJE CERRADO, CARGA PESADA, BUMERÁN, PUERTA CERRADA y GLITCH. Vidas reajustadas.
+- **Rivalidades** (`rivals.ts`): seis parejas con pregunta, respuesta y última palabra. Frases escritas por Claude, pendientes del visto bueno de cada persona.
+- **CPU con carácter**: cada luchador pelea a su manera (`TEMPER` en `ai.ts`).
+- **Presentación**: dura 2,6 s y se salta con un toque; al perder pone quién te gana. LA PUERTA existe también en RETRO, y M$M y ALPIXEL van en pantalón corto como en 3D.
+- **OPERACIÓN BAFLE** usa los mismos muñecos: se adapta `crowd3d.ts` a los huesos nuevos (cejas y hacha) y se compara con la versión anterior.
+- **Online**: `RULES` sube a 4.
+- **Medido**: CPU contra CPU, del 41 al 57 % de victorias por luchador; repetir un solo botón gana como mucho un 14 % contra DIFÍCIL (solo agarrar).
+- **Límite**: sin probar en un teléfono físico.
+
+### Bloque 4 tras la revisión de expertos, 28/12 (que se enseñe)
+
+Sin publicar.
+
+- **Repetición del K.O. por enlace** (`replay.ts`): viaja la última ronda escrita como botones, unos 500 a 1.100 caracteres, sin servidor ni vídeo. Quien la abre ve el final y pelea contra el ganador. Un enlace de otra versión del juego lo dice y no se abre.
+- **COMPARTIR** (`card.ts`, `useClashShare.ts`): tras ganar, entre amigos y en el final del ARCADE sale una imagen de 1080×1920 con el campeón en 3D y el enlace. En el ordenador guarda la imagen y copia el enlace.
+- **VER EL K.O.** al acabar cualquier pelea que no sea online.
+- **PANTALLA GRANDE** (`night.ts`, `ClashNight.tsx`, `&pantalla=grande` o CON UN AMIGO): dos mandos, rondas de 45 segundos, el que gana se queda con su racha. Sin nadie, dos CPU pelean en silencio con un QR al juego.
+- **Mandos físicos** (`pads.ts`) también en los modos normales; los menús siguen siendo táctiles o de ratón.
+- **Voces**: guion para grabar en `docs/TEKNO_KO_VOCES.md`. Faltan los audios y el permiso de cada persona; el juego aún no los reproduce.
+- **Fuera**: vídeo MP4 (Mediabunny) y PostHog. El enlace ya enseña la pelea; las estadísticas exigen revisar antes la privacidad.
+- **Límite**: sin probar en un teléfono, una tele ni un mando físicos.
+
+### CHICHA-BASS esculpido, 28/12 (prueba con un luchador)
+
+Sin publicar. El propietario pidió un aspecto de primera; se rehace uno antes de decidir los otros once.
+
+- **Cuerpo de una pieza** con manos de cinco dedos (puño y abierta), pliegues con línea dibujada y ropa según su dibujo aprobado. Se esculpe por código en `scripts/tekno-sculpt` (`bake.mjs`) y viaja hecho en `public/arcade/tekno-ko/cuerpos`.
+- **Ocho caras** pintadas (`faces.mjs`): tranquilo, parpadeo, esfuerzo, grito, dolor, ganar, mareado y cubriéndose. No sonríe ni al ganar.
+- **Codos, hombros, rodillas y caderas** reparten el giro (`sculpt3d.ts`), así no se pellizcan. Las posturas y las reglas de pelea son las mismas, salvo que sube las manos en guardia.
+- Aprobado el 29/12: «Si, haz el resto».
+
+### Los doce esculpidos, público y escenarios, 29/12
+
+Sin publicar. No cambian las reglas de pelea ni `RULES`.
+
+- **Los otros once** con el mismo método: piezas comunes en `wardrobe.mjs` y `facekit.mjs`, un archivo por luchador, capa, melena y hacha con hueso propio.
+- **Peso**: los cuerpos van comprimidos, de 450 a 592 KB cada uno (7 MB los doce con sus caras). En una pelea solo se cargan dos; la descarga para jugar sin conexión crece unos 7,5 MB. Si un cuerpo no llega, pelea el muñeco anterior.
+- **Público**: ocho personas inventadas y el DJ, esculpidos igual y fotografiados en poses de baile (`gente.mjs`, `crowd.mjs`). En la escena son láminas en una sola llamada de dibujo.
+- **Escenarios**: contorno de tinta, sombras violetas, ladrillo, baldosas, valla, carteles, estanterías, plantas y alfombra dibujados por código.
+- **Carteles de los modos** se sacan de la escena real con `posters.mjs`. Repetirlo si cambian los muñecos o los sitios.
+- **Pendiente**: visto bueno del parecido de los doce y fluidez en un teléfono físico.
+- **Tras probarlo el propietario (30/12, «funciona de puta madre»)**, cuatro cambios pedidos, sin publicar:
+  - Al entrar ya no sale el menú de pausa: cuenta 3, 2, 1. Antes, el cambio a pantalla completa o el giro del móvil contaban como salir. Girarlo a mitad de combate también repite la cuenta.
+  - JOYSTICK nuevo y puesto de serie: sale donde cae el pulgar, le sigue, mezcla direcciones y corre si se empuja a tope hacia delante. FLECHAS sigue en AJUSTES.
+  - NORMAL baja de 1 a 0,6 en la escala de la máquina y la escalera del ARCADE acaba en 0,9 en vez de 1,4; cada derrota seguida afloja un poco más. Un jugador simulado que pulsa casi al azar pasa de ganar el 36 % a cerca del 70 % en NORMAL. Sin medir con personas.
+  - Portada nueva (`portada/portada.mjs`): dos guantes de boxeo realistas chocando ante un vinilo roto. Rechazadas antes: los muñecos 3D («cutrísima») y los retratos dibujados («no me gusta el estilo anime»).
+
 ## ¿Y LAS LLAVES? (nombre interno BUTANO) — plataformas de escaleras y saltos, 24/12
 
 Prueba jugable de tres pantallas (LA FACHADA, EL PATIO, LA AZOTEA) con WiTzMi de protagonista, personaje nuevo dibujado a partir de las fotos del propietario. Desde el 25/12 el arte es de píxel propio, estilo recreativa de los 80. Código en `src/arcade/butano/`, abierta desde la biblioteca, `/test` y `?seccion=arcade&juego=witzmi`. El 25/12 el propietario elige el nombre «¿Y LAS LLAVES?»; también aprueba la portada nueva (`portada-y-las-llaves-v1.webp`). Detalle, pruebas y pendientes en el registro (BU01).
@@ -432,7 +510,7 @@ Prueba jugable de cuatro misiones (calle, metro, garaje y azotea), en 3D o en p�
 
 28/12 (OB16): NOCHE ENTERA, sellos, discos de oro, sucesos de garaje y metro, animaciones CC0 y ajustes (zurdos, con calma, vibración, mando) hechos en la misma rama, sin publicar. Faltan los temas y voces del colectivo.
 
-30/12 (OB18): comité de expertos simulados y sus tres tandas (gráficos, cómo se juega, sonido y retos) hechas en rama, sin publicar. Suma un reto diario y retar a alguien por enlace.
+30/12 (OB18): comité de expertos simulados y sus tres tandas (gráficos, cómo se juega, sonido y retos) publicadas el 30/12 (PR 210). En rama, sin publicar: vecinos que aprietan. Suma un reto diario y retar a alguien por enlace.
 
 ## Rey del Caño, 27/12
 
@@ -468,3 +546,51 @@ Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, p
 - SEIS online: el servidor reparte y valida cada jugada; hace falta cuenta.
 - Cola de entrada (`src/arcade/turno.ts`, `danz_live_turn`): el plan gratuito da 100 mensajes por segundo; se reparten como mucho 96. Quien juega conserva el sitio aunque lleguen otros; un móvil que desaparece lo suelta a los 50 segundos. Migración aplicada el 28/12.
 - Salas en Cloudflare (`cloudflare/salas`, `src/arcade/directo.ts`): TEKNO K.O., Merendola, Letra pequeña y Rey del Caño. El hotel, SEIS y las cuentas siguen en Supabase. Plan gratuito: 100.000 peticiones al día (20 mensajes entrantes = 1) y 13.000 GB-s (unas 28 horas de sala). El portero abre hasta 20 salas a la vez y deja de abrir al 70 % del día, para que las que están en marcha acaben; las siguientes van por Supabase con cola. `GET /estado` dice el gasto. Prueba en local: `wrangler dev` en esa carpeta y `DANZ_DIRECTO_URL=ws://127.0.0.1:8799 npx playwright test --grep "two phones"`.
+
+## TEKNO K.O. · Hacia el 10, bloque 1 (30/12/2026)
+
+- **Fallos:** alejarse y repetir el ESPECIAL ya no gana a DIFÍCIL (la CPU mide hasta dónde llega cada golpe y lo bloquea); un tercero con otra versión no corta un duelo; apoyar el pulgar en la palanca no hace saltar; si la sala no carga, reintenta, prueba el decorado dibujado y, si tampoco, ofrece REINTENTAR.
+- **Momentos grandes:** el K.O. tiene fondo a dos tintas, estrella propia y cámara al ganador; las caídas suenan, levantan polvo y vibran; en los DROP nada tapa las caras y la cámara enseña a los dos también en la pared; el resultado lleva al ganador a gran tamaño con su color.
+- Implementado y probado en el PR 203, **sin publicar**. Sin probar en un teléfono físico. Quedan los bloques 2 a 5 del informe de expertos.
+
+## TEKNO K.O. · Hacia el 10, bloque 2 (30/12/2026)
+
+- **Música viva** (`src/arcade/clash/music.ts`, partitura propia y sintetizada a 120 BPM): crece con la vida, el HYPE y el asalto decisivo; un DROP la corta y, si acierta, arranca el drop del tema. Cada sala tiene la suya y hay música en el menú, al ganar y al perder.
+- **Público** sintetizado: murmura, crece, calla en el K.O. y estalla. Se para al salir de la app.
+- **A COMPÁS:** el golpe a ritmo suena más fuerte y con una nota que sube con cada acierto seguido.
+- Medido, no escuchado: faltan el altavoz de un teléfono y los temas del colectivo. En el PR 203, **sin publicar**.
+
+## TEKNO K.O. · Hacia el 10, bloque 3 (30/12/2026)
+
+- **Reacciones** (`rig3d.ts`, `hurtOf`): cabeza, tripa, pierna, giro, descarga, lanzado, doblado y volteado, según el golpe que llega.
+- **Agarres:** se levanta al rival con las manos y sale dando una vuelta entera. **Caídas** por partes: espalda, piernas y brazos, con dos rebotes.
+- **Pies** (`Steps`): el pie apoyado no se mueve del sitio; se da un paso cuando el cuerpo se aleja.
+- **DROP:** entrada y remate propios de cada uno de los doce; el disco de oro ya no tapa a nadie.
+- Solo cambia lo que se ve: las reglas del combate son las mismas. En el PR 203, **sin publicar** y sin probar en un teléfono.
+
+## TEKNO K.O. · Hacia el 10, bloque 4 (30/12/2026)
+
+- **Carné del club** (`club.ts`, `ClashClub.tsx`): victorias, derrotas y rivales de cada luchador, guardado en el móvil (`danz-clash-club-v1`).
+- **Cinco pruebas por luchador:** dan dos colores, una frase, una pose y el ORO. Los colores y las poses se ven solo en 3D y en el propio móvil.
+- **REMATE A COMPÁS** (`engine.ts`): tras un golpe fuerte o un barrido que acierta, un solo GOLPE con el siguiente bombo levanta al rival. Machacando no sale. `RULES` pasa a 5: no se cruzan versiones online y las repeticiones viejas caducan.
+- **Primera clase** en la primera pelea de ARCADE, EL DE HOY o CONTRA LA IA; no gasta el intento del día. APRENDE tiene una lección más.
+- **Quién es cada uno** al elegirlo, con el nombre entero.
+- Textos de las fichas y frases nuevas: de Claude, pendientes del visto bueno. En el PR 203, **sin publicar** y sin probar en un teléfono.
+
+## TEKNO K.O. · Hacia el 10, bloque 5 (30/12/2026)
+
+- **Cuerpos más ligeros** (`scripts/tekno-sculpt/slim.mjs`): unos 36.000 a 50.000 triángulos de cerca, y 14.000 a 19.000 para el contorno, la sombra, el reflejo y las estelas (antes, 72.000 a 106.000 en todo). Cada archivo pasa de 460-605 KB a 290-400 KB. Comparados uno a uno con los anteriores.
+- **Tope de 60 imágenes por segundo** (`cap.ts`): una pantalla de 120 Hz pinta una de cada dos; a 90 Hz las pinta todas.
+- **Carga por adelantado**: desde la portada se descargan la pista y los dos luchadores (no con el ahorro de datos puesto), y durante el resultado, el rival siguiente. Si falta algo, la presentación enseña una barra.
+- **Volver a un duelo a distancia** (`room.ts`, `rollback.ts`): si un móvil recarga o se corta, el otro lo espera 45 segundos (antes 12). Quien vuelve recibe los botones de los dos y rehace el mismo combate. El sitio se guarda solo en el móvil (`danz-clash-seat-v1`) y se borra al acabar o salir.
+- En el PR 203, **sin publicar**. Falta medir la fluidez en un teléfono real.
+
+## TEKNO K.O. · Última vuelta de expertos (30/12/2026)
+
+- Seis consultas simuladas y por separado: media 7,5. Material en Project files, `tekno-ko/expertos-30-12-tarde`.
+- **Duelos:** si dos abren el mismo enlace, el segundo ve que la sala está llena y entra cuando queda sitio; si recargan los dos a la vez, se avisa al momento; una segunda pestaña no le quita el sitio a la primera. `RULES` pasa a 6.
+- **Combate:** la IA aprende a leer los agarres repetidos (`grabs` en `ai.ts`) y está más igualada en FÁCIL, NORMAL y DIFÍCIL. MEDIA VIDA vale para los dos.
+- **Imagen:** el cuerpo lanzado da una sola vuelta; el hacha de TOMYHAWK no tapa caras al agarrar; estrella de K.O. más corta; sala a oscuras en el último golpe del DROP.
+- **Sonido:** todo más alto, golpe fuerte con más peso, golpes al aire que se oyen, subida entre asaltos y música de derrota audible. Medido, no escuchado.
+- **Pantallas:** elegir luchador con el móvil tumbado, resultado del día que ya no se corta, HYPE con su nombre siempre visible.
+- Pantallas de 100 Hz: las pinta todas (antes se tomaban por un móvil lento).

@@ -11,11 +11,31 @@ import type { ClashStageName } from './scenery.ts'
 
 type FighterId = FighterDef['id']
 /** Add one when engine.ts changes how a fight plays out. */
-const RULES = 1
+const RULES = 6
 /** Both phones must compute the same fight: a change in any blow is noticed by itself. */
-const VERSION = hash(`${RULES}${JSON.stringify(FIGHTERS)}`), BEAT = 800
+export const VERSION = hash(`${RULES}${JSON.stringify(FIGHTERS)}`), BEAT = 800
 /** Silence that shows the waiting sign, and silence that ends the fight. */
 export const QUIET = 1500, GONE = 12000
+/** In the middle of a fight there is more patience: a lift, a call or a page that reloads can come back. */
+export const RETURN = 45000
+/** Pairs of numbers in each piece of a fight told again: the room server refuses long messages. */
+const PIECE = 500
+/** The place in a fight, kept on the phone so that a reload finds the way back. */
+export interface Seat { code: string; host: boolean; id: string; rival: string; match: number; fighters: [FighterId, FighterId]; stage: ClashStageName; wins: [number, number]; at: number }
+const SEAT_KEY = 'danz-clash-seat-v1'
+const keepSeat = (seat: Seat | null) => { try { if (seat) localStorage.setItem(SEAT_KEY, JSON.stringify({ ...seat, v: VERSION })); else localStorage.removeItem(SEAT_KEY) } catch { /* Without a store there is no way back. */ } }
+/** The fight this phone was in a moment ago, if it can still be reached. */
+export function savedSeat(now = Date.now()): Seat | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SEAT_KEY) ?? 'null') as Seat & { v: number } | null
+    return s && s.v === VERSION && now - s.at < RETURN && now >= s.at && Number.isInteger(s.match) && s.wins?.length === 2 && s.wins.every(Number.isInteger) && ['pista', 'estudio', 'puerta'].includes(s.stage) && typeof s.id === 'string' && typeof s.rival === 'string' && cleanCode(s.code) === s.code && s.fighters.every(f => (FIGHTER_IDS as string[]).includes(f)) ? s : null
+  } catch { return null }
+}
+/** `v`: I am back, tell me the fight. `r`: a piece of it, first the buttons of whoever asks. */
+type Back = { t: 'v'; id: string; m: number }
+type Told = { t: 'r'; id: string; m: number; who: 0 | 1; k: number; of: number; d: number[] }
+const runs = (list: number[]) => { const d: number[] = []; for (const v of list) if (d.length && d.at(-2) === v) d[d.length - 1]!++; else d.push(v, 1); return d }
+const isTold = (m: unknown): m is Told => { const r = m as Told; return Boolean(r) && r.t === 'r' && (r.who === 0 || r.who === 1) && Number.isInteger(r.k) && Number.isInteger(r.of) && r.k >= 0 && r.k < r.of && r.of < 200 && Array.isArray(r.d) && r.d.length <= PIECE * 2 && r.d.length % 2 === 0 && r.d.every((v, i) => Number.isInteger(v) && v >= 0 && v < (i % 2 ? 40000 : 128)) }
 /** Out of the fight there is no hurry: one hello every few beats leaves more room for those who are fighting. */
 const CALM = 3, QUIET_CALM = 6000
 /** Extra patience while the other phone builds its stage. */
@@ -56,14 +76,22 @@ export class ClashRoom {
   /** Gives back the place, or leaves the queue. */
   private drop: (() => void) | null = null
   private seated = false
-  constructor(open: OpenLiveRoom, code: string, host: boolean, fighter: FighterId, stage: ClashStageName, changed: (view: RoomView) => void, now = () => Date.now(), patience = 6000, ask: AskTurn | null = null) {
+  /** Coming back to a fight: the pieces that have arrived. */
+  private returning = false
+  private ofs = [0, 0]
+  private told: Map<number, number[]>[] = [new Map(), new Map()]
+  /** What was told to a rival who is coming back; it does not change while they gather it. */
+  private tale: Told[] | null = null
+  constructor(open: OpenLiveRoom, code: string, host: boolean, fighter: FighterId, stage: ClashStageName, changed: (view: RoomView) => void, now = () => Date.now(), patience = 6000, ask: AskTurn | null = null, seat: Seat | null = null) {
     this.patience = patience; this.ask = ask
     this.host = host; this.changed = changed; this.now = now
     const me: PlayerId = host ? 0 : 1
     this.view = { status: 'connecting', code, me, fighters: [fighter, fighter], ready: [false, false], stage, wins: [0, 0], match: 0, quiet: false, queue: 0 }
-    this.opened = now()
+    if (seat) { this.returning = true; this.id = seat.id; this.rival = seat.rival; this.wants = [seat.match, seat.match]; this.view = { ...this.view, fighters: seat.fighters, wins: seat.wins, match: seat.match } }
+    this.opened = this.heard = now()
     this.live = open(`clash-${code}`, m => this.receive(m), ready => {
-      if (ready) { this.opened = this.now(); if (this.view.status === 'connecting') this.set({ status: 'waiting' }); this.hello() }
+      if (ready && this.returning) this.beat()
+      else if (ready) { this.opened = this.now(); if (this.view.status === 'connecting') this.set({ status: 'waiting' }); this.hello() }
       else if (this.view.status === 'waiting') this.set({ status: 'connecting' })
     })
     let n = 0
@@ -77,18 +105,37 @@ export class ClashRoom {
   /** Every moment: say you are here, and notice if the other one is not. */
   beat() {
     if (this.closed) return
+    if (this.returning) { if (this.now() - this.opened > RETURN) this.lose(true); else this.live.manda({ t: 'v', id: this.id, m: this.view.match } satisfies Back); return }
+    if (this.view.status === 'fight') this.keep()
     const { status } = this.view, silence = this.now() - (status === 'fight' ? this.fed : this.heard)
     if (status === 'left' || status === 'broken' || status === 'full' || status === 'old') return
     this.hello()
     if (!this.rival) { if (!this.host && (status === 'waiting' || status === 'connecting') && this.now() - this.opened > this.patience) this.set({ status: 'missing' }); return }
     // Phones put a hidden page to sleep, so a guest does not take that silence for goodbye.
-    if (silence > (status === 'room' && !this.host ? AWAY : GONE)) { this.lose(true); return }
+    if (silence > (status === 'room' && !this.host ? AWAY : status === 'fight' ? RETURN : GONE)) { this.lose(true); return }
     const quiet = silence > (status === 'fight' ? QUIET : QUIET_CALM); if (quiet !== this.view.quiet) this.set({ quiet })
   }
+  private keep() { const { code, match, fighters, stage, wins } = this.view; keepSeat({ code, host: this.host, id: this.id, rival: this.rival, match, fighters, stage, wins, at: this.now() }) }
+  /** The rival is back from a cut: they get the fight from the beginning, in pieces. */
+  private tell() {
+    this.tale ??= this.net!.past.flatMap((list, who) => { const d = runs(list), of = Math.ceil(d.length / 2 / PIECE); return Array.from({ length: of }, (_, k): Told => ({ t: 'r', id: this.id, m: this.view.match, who: who as 0 | 1, k, of, d: d.slice(k * PIECE * 2, (k + 1) * PIECE * 2) })) })
+    for (const piece of this.tale) this.live.manda(piece)
+    this.fed = this.now()
+  }
+  private listen(r: Told) {
+    this.told[r.who]!.set(r.k, r.d); this.heard = this.now()
+    if (this.told[r.who]!.size < r.of || !this.told.every(t => t.size)) return
+    const sides = this.told.map(t => [...t].sort((a, b) => a[0] - b[0]).flatMap(p => p[1]))
+    if (this.ofs[r.who === 0 ? 1 : 0] !== this.told[r.who === 0 ? 1 : 0]!.size) return
+    const [mine, theirs] = sides.map(d => { const out: number[] = []; for (let i = 0; i < d.length; i += 2) for (let k = 0; k < d[i + 1]! && out.length < 60_000; k++) out.push(d[i]!); return out }) as [number[], number[]]
+    const [p1, p2] = this.view.fighters, { match } = this.view
+    this.returning = false; this.net = Rollback.back(createClash({ p1, p2 }), this.me, [mine, theirs], p => this.live.manda({ ...p, id: this.id, m: match }))
+    this.fed = this.now() + LOADING; this.set({ status: 'fight', quiet: false })
+  }
   private lose(tell = false) {
-    this.giveUp()
-    if (tell && this.view.status === 'fight') this.live.manda({ t: 'adios', id: this.id })
-    this.net = null
+    this.giveUp(); keepSeat(null)
+    if (tell && (this.view.status === 'fight' || this.returning)) this.live.manda({ t: 'adios', id: this.id })
+    this.net = null; this.returning = false
     // Between fights the host keeps the room open for whoever comes back with the code.
     if (this.host && this.view.status === 'room') { this.rival = ''; this.wants = [this.view.match, this.view.match]; this.set({ status: 'waiting', ready: [false, false], quiet: false, wins: [0, 0] }) }
     else this.set({ status: 'left', quiet: false })
@@ -96,16 +143,24 @@ export class ClashRoom {
 
   private receive(m: unknown) {
     if (this.closed) return
-    if (isPacket(m)) { const from = (m as { id?: unknown }).id, match = (m as { m?: unknown }).m; if (from === this.rival && match === this.view.match && this.net) { this.fed = this.now(); this.alive(); this.net.receive(m) } return }
+    if (isPacket(m)) { const from = (m as { id?: unknown }).id, match = (m as { m?: unknown }).m; if (from === this.rival && match === this.view.match && this.net) { this.fed = this.now(); this.tale = null; this.alive(); this.net.receive(m) } return }
+    const back = m as Back
+    if (back?.t === 'v') { if (back.id === this.rival) { if (this.returning) this.lose(true); else if (this.view.status === 'fight' && this.net && back.m === this.view.match) this.tell(); else this.live.manda({ t: 'adios', id: this.id }) } return }
+    if (isTold(m)) { if (this.returning && m.id === this.rival && m.m === this.view.match) { this.ofs[m.who] = m.of; this.listen(m) } return }
+    if (this.returning && (m as { t?: string })?.t !== 'adios') return
     const bye = m as { t?: string; id?: string }
     if (bye?.t === 'adios') { if (this.rival && bye.id === this.rival && this.view.status !== 'over') this.lose(); else if (this.rival && bye.id === this.rival) this.set({ status: 'left' }); return }
     if (!isHello(m) || m.id === this.id || m.host === this.host) return
+    // Whoever opens the link late, with this version or an old one, does not touch a fight between two.
+    if (this.rival && m.id !== this.rival) return
     if (m.v !== VERSION) { this.set({ status: 'old' }); return }
+    // Two opened the same link at once and the other one got the place.
+    if (this.rival && !this.host && m.to && m.to !== this.id) { this.rival = ''; this.net = null; keepSeat(null); this.set({ status: 'full' }); return }
     if (!this.rival) {
       if (m.to && m.to !== this.id) { if (!this.host) this.set({ status: 'full' }); return }
-      if (['full', 'old', 'left', 'broken'].includes(this.view.status)) return
+      if (['old', 'left', 'broken'].includes(this.view.status)) return
       this.rival = m.id; this.alive(); this.set({ status: 'room' }); this.hello()
-    } else if (m.id !== this.rival) return
+    }
     this.alive()
     const fighters = [...this.view.fighters] as RoomView['fighters'], playing = this.view.status === 'fight'
     if (!playing) fighters[this.other] = m.f
@@ -145,22 +200,22 @@ export class ClashRoom {
   private start(match: number) {
     const [p1, p2] = this.view.fighters
     this.net = new Rollback(createClash({ p1, p2 }), this.me, p => this.live.manda({ ...p, id: this.id, m: match }))
-    this.fed = this.now() + LOADING
-    this.set({ status: 'fight', match, ready: [false, false], quiet: false, queue: 0 })
+    this.fed = this.now() + LOADING; this.tale = null
+    this.set({ status: 'fight', match, ready: [false, false], quiet: false, queue: 0 }); this.keep()
   }
 
   /** One frame of the fight, called by the stage. */
   step(input: ClashInput): ClashEvent[] {
     const net = this.net; if (!net || (this.view.status !== 'fight' && this.view.status !== 'over')) return []
     const events = net.step(input)
-    if (net.broken) { this.giveUp(); this.set({ status: 'broken' }); return events }
+    if (net.broken) { this.giveUp(); keepSeat(null); this.set({ status: 'broken' }); return events }
     const over = events.find(e => e.type === 'over')
     if (over && this.counted < this.view.match) {
       this.counted = this.view.match
       const wins = [...this.view.wins] as RoomView['wins']; if (net.state.winner === 0 || net.state.winner === 1) wins[net.state.winner]++
-      this.giveUp(); this.set({ status: 'over', wins })
+      this.giveUp(); keepSeat(null); this.set({ status: 'over', wins })
     }
     return events
   }
-  close() { if (this.closed) return; this.giveUp(); this.live.manda({ t: 'adios', id: this.id }); this.closed = true; clearInterval(this.timer); this.net = null; this.live.cierra() }
+  close() { if (this.closed) return; this.giveUp(); keepSeat(null); this.live.manda({ t: 'adios', id: this.id }); this.closed = true; clearInterval(this.timer); this.net = null; this.live.cierra() }
 }
