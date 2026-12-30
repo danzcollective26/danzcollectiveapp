@@ -140,6 +140,11 @@ test('a card says what changes and shows the team; losing shows the fall first a
   await expect(page.locator('.mike-choice').first()).toBeVisible({ timeout: 20000 })
   await expect(page.locator('.mike-choice .mike-gains').first()).toContainText(/\d/)
   await expect(page.getByRole('region', { name: 'TU EQUIPO' }).getByRole('listitem', { name: 'Fajo de billetes, nivel 1 de 5' })).toBeVisible()
+  // Other cards, twice per run and never the same three.
+  const names = () => page.locator('.mike-choice strong').allTextContents(), first = await names()
+  await page.waitForTimeout(400); await page.getByRole('button', { name: 'OTRAS CARTAS quedan 2' }).click()
+  await expect(page.locator('.mike-reroll')).toContainText('queda 1'); expect((await names()).filter(n => first.includes(n))).toEqual([])
+  await page.waitForTimeout(400); await page.locator('.mike-reroll').click(); await expect(page.locator('.mike-reroll')).toHaveCount(0)
   for (let i = 0; i < 40 && await game.getAttribute('data-phase') !== 'lost'; i++) { await page.keyboard.press('1'); await page.waitForTimeout(500) }
   await expect(game).toHaveAttribute('data-phase', 'lost')
   await expect(page.locator('.mike-goal')).toContainText(/Te faltan \d+ € para «Cartera magnética»/)
@@ -168,4 +173,14 @@ test('after a win Mike dances before the result, and Back asks before leaving a 
   await expect.poll(() => page.evaluate(() => localStorage.getItem('danz-mike-money-v1') ?? ''), { timeout: 15000 }).toContain('"beaten":["madrid"]')
   await expect(game).toHaveAttribute('data-phase', 'playing')
   await expect(page.getByRole('heading', { name: '¡MADRID LIMPIA!' })).toBeVisible({ timeout: 10000 })
+  // The city can now be played with more JALEO, from here and from the cover; that level keeps no record.
+  const best = await page.evaluate(() => JSON.parse(localStorage.getItem('danz-mike-money-v1')!).best.madrid)
+  await page.getByRole('button', { name: 'MÁS JALEO: MÁS GENTE' }).click(); await expect(game).toHaveAttribute('data-phase', 'playing')
+  await expect(page.getByRole('heading', { name: '¡MADRID LIMPIA!' })).toBeVisible({ timeout: 30000 })
+  await expect(page.locator('.mike-kicker')).toContainText('JALEO 2'); await expect(page.locator('.mike-record')).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-mike-money-v1')!).best.madrid)).toEqual(best)
+  await expect(page.getByRole('button', { name: 'MÁS JALEO: CON PRISA' })).toBeVisible()
+  await page.getByRole('button', { name: 'SALIR AL MENÚ' }).click()
+  const chip = page.locator('.mike-fund-chip.is-heat'); await expect(chip).toContainText('Más gente')
+  await chip.click(); await expect(chip).toContainText('Con prisa'); await chip.click(); await expect(chip).toContainText('Normal')
 })
