@@ -250,3 +250,15 @@ Elegido por el propietario en tarjeta: «Publicar y seguir». En rama, sin publi
 - **Orden del día:** en las reglas de arma única, las cajas dan vida o bolas.
 - **Medido con jugador simulado** (seis partidas por misión, sin límite de vidas): tiempo con alguien atacando antes de los jefes, calle 12 → 19 %, garaje 14 → 20 %, azotea 20 → 21 %, metro igual (39 %); vecinos que caen sin llegar a atacar, calle 73 → 49 %, garaje 60 → 41 %, azotea igual (50 %). La calle va del 42 al 40 % del tiempo sin nadie a la vista; metro y azotea suben un poco (32 → 35 % y 32 → 38 %). Nunca más de siete a la vez.
 - **Sin comprobar:** dificultad con personas y un móvil real.
+
+## Sonido en el móvil (30/12)
+
+Elegido por el propietario en tarjeta: «Publicar y seguir con el sonido». En rama, sin publicar.
+
+- **Bajo y bombo en un altavoz pequeño:** el bajo se dobla una octava arriba sin graves, el bombo lleva un golpe de palo y lo que añade la saturación por encima de 300 Hz va más fuerte. Los graves profundos se contienen antes del limitador, que se los comía todo.
+- **Armas:** todas esperan a su sitio en la canción, una vigésima de segundo como mucho, y cada una tiene un ataque propio. Graves, bajo y explosiones tienen cuerpo en el rango que un móvil reproduce.
+- **Avisos:** los coches, las olas y la sirena también apartan la música y los disparos; viento y marcas suenan más.
+- **DROP:** golpe más corto y más arriba, para que no se trague lo que viene detrás.
+- **Menos cortes:** la música se prepara con un cuarto de segundo de antelación (antes 0,13 s).
+- **Medido** grabando el sonido del juego sin tiempo real y quitando lo que un altavoz pequeño no da (por debajo de 400 Hz): la partida gana 4 dB, el arranque de la misión 6, el DROP y los graves entre 5 y 12; el golpe del bombo sobresale 7 dB (antes 3). La energía por debajo de 250 Hz baja del 89 al 40 %. Los avisos siguen sobresaliendo 13 dB. Nada llega al tope.
+- **Sin comprobar:** de oído, ni en un móvil real ni con auriculares. Con auriculares el grave pesa menos que antes.
