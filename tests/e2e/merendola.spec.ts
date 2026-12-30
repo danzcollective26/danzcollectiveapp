@@ -279,3 +279,21 @@ test('running out of time also opens the last dance, and one prize never becomes
   await page.evaluate('merendola.start(EPIS.chichabass.m[0]); merendola.finish(true)')
   expect(await page.locator('#eg .pr button').count()).toBeLessThan(8)
 })
+
+test('two easy wins offer the next level, two defeats the one before, and nothing changes by itself', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('merendola.mandos', 'true')); await alone(page)
+  const end = (a: number, b: number) => page.evaluate(`merendola.start(); merendola.s.score[0] = ${a}; merendola.s.score[1] = ${b}; merendola.finish()`)
+  const offer = page.locator('#niv'), level = () => page.evaluate(`JSON.parse(localStorage.getItem('merendola.level') || '"medio"')`)
+  const hidden = () => offer.evaluate(e => (e as HTMLElement).hidden)
+  await end(104, 40); expect(await hidden()).toBe(true)
+  await end(104, 40); expect(await hidden()).toBe(false); await expect(offer).toHaveText('Te sobra nivel. ¿Subimos a Picante?'); expect(await level()).toBe('medio')
+  await page.evaluate(`document.querySelector('#niv').onclick()`); await expect.poll(level).toBe('normal')
+  await expect(page.locator('#telon')).toBeHidden()
+  await end(40, 104); await end(90, 104); await expect(offer).toHaveText('¿Bajamos a Normal?'); expect(await level()).toBe('normal')
+})
+
+test('episode finales that were about points or knockouts are now battles', async ({ page }) => {
+  await alone(page)
+  const last = await page.evaluate(`['chichabass', 'cosanostra', 'bonaparche', 'mozarte', 'mike', 'leonidas', 'monolito', 'troncoso', 'cesar', 'guiri', 'becario'].map(k => EPIS[k].m[EPIS[k].m.length - 1]).map(m => m.k + m.q + m.final)`)
+  expect(new Set(last as string[])).toEqual(new Set(['batalla80true']))
+})

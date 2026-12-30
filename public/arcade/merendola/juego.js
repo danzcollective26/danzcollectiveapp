@@ -3,7 +3,7 @@
 {
 const $ = i => document.getElementById(i), { clamp, lerp } = T3.MathUtils, rnd = (a = 1, b = 0) => b + Math.random() * (a - b), pick = a => a[Math.random() * a.length | 0];
 // Cuánto pega la máquina. En partida libre, desde Picante pega entero
-const pega = () => mis ? LEVEL[mis.lv].dmg : { facil: .6, medio: .8 }[level] || 1;
+const pega = () => mis ? LEVEL[mis.lv].dmg : { facil: .6, medio: .85 }[level] || 1;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), toward = (a, b, m) => a + clamp(wrap(b - a), -m, m);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('merendola.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('merendola.' + k, JSON.stringify(v)); return true; } catch { return false; } } };
@@ -12,10 +12,10 @@ const LLENO = 'No queda sitio en este móvil. Borra una foto o una voz de tus pe
 const TIME = 180, GOAL = 100, KILL = 3, HOLD = .95, DANCE = 3, BEAT = .68;
 // La Batalla tiene sus puntos: bailar sobre el plato de un caído es lo que más vale. Las misiones guardan los de siempre
 let nueva = true, tope = GOAL;
-const PTS = { kill: 1, dance: 3, hold: 1.2 }, AGUANTE = 5, TURNO = 17, CERCO = { facil: 1, medio: 2, normal: 2, dificil: 3 };
+const PTS = { kill: 1, dance: 3, hold: 1.2 }, AGUANTE = 5, TURNO = 17, CERCO = { facil: 1, medio: 2, normal: 2, fuerte: 2, dificil: 3 };
 // Adónde se va el plato en cada sitio, a la misma distancia de las dos bases (y al otro lado, en espejo)
 const ZONAS = { picnic: [33, 5, 9], cocina: [26, 0, 9], juguetes: [29, -1, 9], estudio: [17, -14, 8.5], club: [0, 23, 9], furgoneta: [13, 0, 7.5] };
-const LEVEL = { facil: { n: 'Fácil', compas: .13, beat: .15, err: .17, wait: 1.1, dmg: .6 }, medio: { n: 'Normal', compas: .115, beat: .3, err: .12, wait: .72, dmg: .78 }, normal: { n: 'Picante', compas: .1, beat: .35, err: .095, wait: .6, dmg: .85 }, dificil: { n: 'Difícil', compas: .08, beat: .6, err: .045, wait: .25, dmg: 1 } };
+const LEVEL = { facil: { n: 'Fácil', compas: .13, beat: .15, err: .17, wait: 1.1, dmg: .6 }, medio: { n: 'Normal', compas: .115, beat: .33, err: .11, wait: .66, dmg: .82 }, normal: { n: 'Picante', compas: .1, beat: .35, err: .095, wait: .6, dmg: .85 }, fuerte: { n: 'Muy picante', compas: .09, beat: .52, err: .06, wait: .34, dmg: .94 }, dificil: { n: 'Difícil', compas: .08, beat: .6, err: .045, wait: .25, dmg: 1 } };
 
 // ---------- Escena ----------
 const ren = new T3.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
@@ -361,6 +361,13 @@ function events(dt) {
 const lead = (a, b) => { const t = Math.hypot(b.x - a.x, b.z - a.z) / a.d.shell; return { x: b.x + Math.sin(b.yaw) * b.v * t * .85, y: b.y + 1.3, z: b.z + Math.cos(b.yaw) * b.v * t * .85 }; };
 // En Batalla no te disparan todos a la vez: los dos más cercanos en normal, uno en fácil
 const cola = t => { const q = t.ai.tgt; if (!nueva || !q.human) return false; let n = 0; const d = Math.hypot(t.x - q.x, t.z - q.z); for (const o of tanks) if (o !== t && o.team === t.team && !o.dead && o.ai.tgt === q && Math.hypot(o.x - q.x, o.z - q.z) < d) n++; return n >= CERCO[mis ? mis.lv : level]; };
+// Quien te apunta desde fuera de tu vista asoma primero su flecha y espera: así se puede reaccionar
+const AVISO = { facil: 1.2, medio: 1, normal: 1, fuerte: .8, dificil: .5 };
+function acecha(t) {
+  const a = t.ai; if (!nueva || a.tgt !== me || me.auto) return false;
+  if (Math.abs(wrap(Math.atan2(t.x - me.x, t.z - me.z) - view.yaw)) < (H > W ? .42 : .8)) { a.av = -9; a.avT = now; return false; }
+  if (now - (a.avT ?? -9) > 3) { a.av = now; flecha(t); } a.avT = now; return now - a.av < AVISO[mis ? mis.lv : level];
+}
 function brain(t, dt) {
   const a = t.ai, L = t.team === 0 && !t.human ? LEVEL.normal : LEVEL[mis ? mis.lv : level]; a.think -= dt;
   if (a.think <= 0) {
@@ -381,7 +388,7 @@ function brain(t, dt) {
   if (a.dish && (a.dish.l <= 0 || Math.hypot(a.dish.x - t.x, a.dish.z - t.z) > 20)) a.dish = null; if (a.dish && Math.hypot(a.dish.x - t.x, a.dish.z - t.z) < 2.7) { a.path = []; a.goal = { x: 99, z: 99, t: now + .3 }; }
   while (a.path.length && Math.hypot(a.path[0][0] - t.x, a.path[0][1] - t.z) < 2.2) a.path.shift();
   const px = t.x, pz = t.z; if (a.back > 0) { a.back -= dt; t.drive(t.yaw + Math.PI + a.err * 3, 1, dt); } else if (a.path.length) { t.drive(Math.atan2(a.path[0][0] - t.x, a.path[0][1] - t.z), 1, dt); a.still = Math.hypot(t.x - px, t.z - pz) < t.d.speed * dt * (mis && mis.mod === 'hielo' ? .02 : .12) ? a.still + dt : 0; if (a.still > .9) { a.still = 0; a.back = .7; a.goal = null; } } else { t.drive(0, 0, dt); if (a.tgt && (L === LEVEL.dificil || t.boss)) t.yaw = toward(t.yaw, Math.atan2(a.tgt.x - t.x, a.tgt.z - t.z), t.d.turn * .7 * dt); }
-  if (a.tgt && !a.tgt.dead && !t.paz) { const p = lead(t, a.tgt), an = Math.atan2(p.x - t.x, p.z - t.z) + a.err; t.tyaw = toward(t.tyaw, an, 2.6 * dt); if (!t.cool && now - a.seen > L.wait && now - t.shotT > t.d.reload * (1 + L.wait * .4) && Math.abs(wrap(an - t.tyaw)) < .06 && !cola(t)) t.shoot(p, Math.random() < L.beat); } else t.tyaw = toward(t.tyaw, t.yaw, 1.8 * dt);
+  if (a.tgt && !a.tgt.dead && !t.paz) { const p = lead(t, a.tgt), an = Math.atan2(p.x - t.x, p.z - t.z) + a.err; t.tyaw = toward(t.tyaw, an, 2.6 * dt); if (!t.cool && now - a.seen > L.wait && now - t.shotT > t.d.reload * (1 + L.wait * .4) && Math.abs(wrap(an - t.tyaw)) < .06 && !cola(t) && !acecha(t)) t.shoot(p, Math.random() < L.beat); } else t.tyaw = toward(t.tyaw, t.yaw, 1.8 * dt);
 }
 
 // ---------- Jugador ----------
@@ -727,7 +734,7 @@ $('moback').onclick = $('gavuelve').onclick = menu;
 const sitio = () => lugar === 'azar' ? pick(Object.keys(ESCENA).filter(k => k !== world.k)) : lugar;
 $('mgo').onclick = () => {
   audio(); if (modo === 'amigos') { const l = ($('pega').value.match(/MT1-[\w-]+/g) || []).filter(c => deFicha(c) && !amigos.includes(c)); amigos = [...amigos, ...l].slice(0, 16); mem.set('amigos', amigos); avisoA = l.length ? (l.length === 1 ? 'Añadido: ' : 'Añadidos: ') + l.map(c => deFicha(c).p.n).join(', ') + '.' : 'No hay ningún código nuevo válido. Cópialo entero, desde MT1.'; return modes(); }
-  if (modo === 'batalla') return empieza(); if (modo === 'torneo') { if (!copa) { sorteo(); return modes(); } const f = quien(copa.l[copa.r][1]); return empieza(reto('duelo', { tipo: 'copa', sitio: sitio(), q: copa.r === 2 ? 3 : 2, rival: f, lv: { facil: ['facil', 'facil', 'normal'], normal: ['facil', 'normal', 'dificil'], dificil: ['normal', 'dificil', 'dificil'] }[level === 'medio' ? 'facil' : level][copa.r] })); }
+  if (modo === 'batalla') return empieza(); if (modo === 'torneo') { if (!copa) { sorteo(); return modes(); } const f = quien(copa.l[copa.r][1]); return empieza(reto('duelo', { tipo: 'copa', sitio: sitio(), q: copa.r === 2 ? 3 : 2, rival: f, lv: { facil: ['facil', 'facil', 'normal'], normal: ['facil', 'normal', 'dificil'], dificil: ['normal', 'dificil', 'dificil'] }[level === 'medio' ? 'facil' : level === 'fuerte' ? 'normal' : level][copa.r] })); }
   if (modo === 'diario') return empieza(delDia(hoy())); const otros = elenco().filter(p => p.id !== who).sort(() => Math.random() - .5).map(p => p.id), o = { sitio: sitio(), lv: level, foes: otros.slice(0, RETOS[modo].foes ?? 3) }; if (modo === 'duelo') o.rival = rival === 'azar' ? quien(amigos.length && Math.random() < .4 ? pick(amigos) : otros[0]) : quien(rival); if (modo === 'oleadas') Object.assign(o, { q: 999, s: 9999 }); if (modo === 'carrera') o.q = 12; if (modo === 'dianas') o.q = 12; empieza(reto(modo, o));
 };
 $('cust').onclick = () => { audio(); const p = byId(who); if (mine.includes(p)) return edit({ ...p }, false); const q = limpia({ ...p, id: '', cabeza: p.id }); edit(q, true); };
@@ -836,9 +843,16 @@ function puntua() {
 }
 let destino = menu, vistas = mem.get('trampas', 0) | 0, aviso1 = 0;
 const clave = () => mis.tipo + (mis.ep || '') + mis.i;
+// Dos victorias holgadas seguidas: se ofrece subir de nivel. Dos derrotas: bajar. Nunca cambia solo
+function sugiere(r) {
+  const e = $('niv'); e.hidden = true; if (r === null) return; const L = Object.keys(LEVEL), i = L.indexOf(level); let q = mem.get('racha', null); if (!q || q.l !== level) q = { l: level, n: 0 };
+  q.n = r ? Math.sign(q.n) === r ? q.n + r : r : 0; const s = Math.abs(q.n) >= 2 && L[i + r]; if (Math.abs(q.n) >= 2) q.n = 0; mem.set('racha', q); if (!s) return;
+  e.hidden = false; e.textContent = (r > 0 ? 'Te sobra nivel. ¿Subimos a ' : '¿Bajamos a ') + LEVEL[s].n + '?'; e.onclick = () => { audio(); level = s; mem.set('level', s); empieza(); };
+}
 function finish(ok, por) {
   if (nueva && ok === undefined) ok = score[0] > score[1]; const dura = now - t0, pri = mis && mis.tipo === 'primera', repe = !!mis && (mis.tipo === 'camp' || mis.tipo === 'ep') && ((mis.ep ? (eps[mis.ep] || [])[mis.i] : done[mis.i]) || 0) >= 1; if (pri) { mem.set('primera', 1); if (modo === 'historia') { modo = 'batalla'; mem.set('modo', modo); } }
   cierraClase(); faro.g.visible = false; $('zone').style.color = '';   state = 'end'; if (document.pointerLockElement) document.exitPointerLock(); if (engG) engG.gain.value = 0; const a = Math.floor(score[0]), b = Math.floor(score[1]), w = mis ? ok : score[0] > score[1], tipo = mis ? mis.tipo : 'batalla', cap = tipo === 'camp' || tipo === 'ep', r = mem.get('rec', { w: 0, n: 0, k: 0 }), rec = me.kills > r.k, gana = [], tenia = own(), premios = []; let nota = 0, falta = [], cabe = true;
+  sugiere(!mis && state === 'end' ? w ? a - b >= 25 ? 1 : 0 : -1 : null);
   if (!mis || pri) mem.set('rec', { w: r.w + (w ? 1 : 0), n: r.n + 1, k: Math.max(r.k, me.kills) });
   $('et').textContent = w ? mis && !pri ? cap ? '¡Misión cumplida!' : '¡Has ganado!' : '¡Os coméis la tarta!' : mis && mis.nulo ? 'Sin ganador' : 'PARTY OVER';
   let txt = !nueva ? w ? '' : por || 'Se acabó el tiempo. ' + META[mis.k](mis.q) + '.' : `${a === b && (a || b) ? 'Por un pelo' : a + ' a ' + b}. ` + (baile && baile.gana === (w ? 0 : 1) ? w ? 'El último baile es vuestro.' : 'Han aguantado los cinco segundos en el plato: la próxima, échalos antes.' : w ? 'El plato es vuestro.' : 'La revancha se sirve caliente.') + (rec && me.kills && r.n ? ` Récord tuyo: ${me.kills} tanques.` : '') + (me.beats ? ` Disparos a compás: ${me.beats}.` : '');
