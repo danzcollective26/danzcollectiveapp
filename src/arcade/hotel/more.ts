@@ -2,14 +2,15 @@
 import type { Point } from './local.ts'
 
 /** Records of the wall. Every one makes everything pay a little more. */
-export type Disc = { id: string; title: string; by: string; back: string; ink: string; art: 0 | 1 | 2 | 3 | 4 | 5 }
+export type Disc = { id: string; title: string; by: string; back: string; ink: string; art: 0 | 1 | 2 | 3 | 4 | 5; /** Given when leaving that city. */ city?: CityId }
 const COLORS = [['#d9ff6b', '#121214'], ['#ff789f', '#f3f0e8'], ['#ba9efa', '#121214'], ['#8dd8c8', '#121214'], ['#f3f0e8', '#d2342f'], ['#121214', '#d9ff6b']]
 export const DISCS: readonly Disc[] = ([
   ['Final-final-3', 'Chicharro'], ['No sonrío, es mi cara', 'Chicharro'], ['Otra vez en Tokio', 'Luismi'], ['Os mando un audio', 'Luismi'], ['Paz, amor y dobladillo', 'Roncero'], ['Descalzo en el almacén', 'Roncero'],
   ['Whisky a palo seco', 'Baul'], ['¿Ese no era Baul?', 'Baul'], ['Para ayer', 'León'], ['Imposible, pero bonito', 'León'], ['De buena tinta', 'Alpi'], ['Sin factura', 'Alpi'],
   ['Una más y grabo', 'Cosa'], ['Toma 47', 'Cosa'], ['No ladra', 'Mono'], ['Tú no estás en la lista', 'Mono'], ['La hizo Tomy', 'Tomy'], ['También la hizo Tomy', 'Tomy'],
   ['Capa a capa', 'Mike'], ['Edición limitada a uno', 'Jokano'], ['La última y nos vamos', 'Amanda'], ['Volumen, no arruga', 'Juanfran'], ['Taro pide sitio', 'Taro'], ['El vecino del bajo', 'DANZ Collective'],
-] as const).map(([title, by], i) => ({ id: `d${i}`, title, by, back: COLORS[i % 6][0], ink: COLORS[i % 6][1], art: ((i * 5 + Math.floor(i / 6)) % 6) as Disc['art'] }))
+  ['Cierra el que no baila', 'Gira · Madrid', 'madrid'], ['Arena en los bafles', 'Gira · Ibiza', 'ibiza'], ['Ni una ventana', 'Gira · Berlín', 'berlin'], ['Siete segundos tarde', 'Gira · Tokio', 'tokio'], ['Propina con flores', 'Gira · Ciudad de México', 'mexico'], ['Taxi, nieve y maleta', 'Gira · Nueva York', 'nuevayork'],
+] as readonly (readonly [string, string, CityId?])[]).map(([title, by, city], i) => ({ city, id: `d${i}`, title, by, back: COLORS[i % 6][0], ink: COLORS[i % 6][1], art: ((i * 5 + Math.floor(i / 6)) % 6) as Disc['art'] }))
 export const DISC_BONUS = 0.03
 
 /** Scenery: it is bought once, stays in the place and changes how people behave. */
@@ -82,3 +83,15 @@ export const NIGHTS: readonly NightInfo[] = [
   { id: 'alfombra', name: 'Alfombra roja', line: 'Solo vienen famosos, y todos te quieren a ti', count: 'VIP', trophy: 'El poste de terciopelo' },
 ]
 export const NIGHT_SECONDS = 180, NIGHT_BONUS = 0.05, NIGHT_WAIT = 150
+
+/** The night of the day: one of the six with a twist, the same for everybody. It has to be played, and missing one costs nothing. */
+export type Twist = 'prisa' | 'gentio' | 'resaca'
+export const TWISTS: Record<Twist, { name: string; line: string }> = {
+  prisa: { name: 'Con prisa', line: 'Hoy nadie aguanta esperando' },
+  gentio: { name: 'Hasta la calle', line: 'Viene la mitad más de gente' },
+  resaca: { name: 'De resaca', line: 'El equipo va a medio gas' },
+}
+export function dailyNight(day: string): { night: NightId; twist: Twist } {
+  let n = 7; for (const c of day) n = (n * 31 + c.charCodeAt(0)) >>> 0; n = Math.imul(n ^ (n >>> 13), 0x5bd1e995) >>> 0
+  return { night: NIGHTS[n % NIGHTS.length].id, twist: (Object.keys(TWISTS) as Twist[])[(n >>> 8) % 3] }
+}

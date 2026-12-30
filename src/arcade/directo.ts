@@ -11,16 +11,22 @@ import { liveTurns, type AskTurn } from './turno.ts'
  * message there means that somebody could not get in, and then the whole room moves.
  */
 export const SERVER: string = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_DIRECTO_URL ?? 'wss://danz-salas.danzcollective.workers.dev'
-const FULL = 4001, TRY_MS = 3000, TRIES = 2, PING_MS = 1500, DEAD_MS = 2500, MOVE = 'pasa'
+const FULL = 4001, TRY_MS = 3000, TRIES = 2, CUTS = 3, PING_MS = 1500, DEAD_MS = 2500, MOVE = 'pasa'
 type Side = 'cloudflare' | 'supabase'
 type Client = Pick<SupabaseClient, 'channel' | 'removeChannel' | 'rpc'>
 type Socket = Pick<WebSocket, 'send' | 'close' | 'readyState' | 'onopen' | 'onmessage' | 'onclose'>
 
-export function directo(client: Client, server = SERVER, socket: (url: string) => Socket = url => new WebSocket(url)): { open: OpenLiveRoom; ask: AskTurn } {
+/** Is this phone online at all? It asks our own website, past any cache. */
+const online = (): Promise<boolean> => typeof location === 'undefined' ? Promise.resolve(true)
+  : fetch(`${location.origin}/robots.txt?${Date.now()}`, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(2500) }).then(() => true, () => false)
+
+export function directo(client: Client, server = SERVER, socket: (url: string) => Socket = url => new WebSocket(url), alive = online): { open: OpenLiveRoom; ask: AskTurn } {
   const supabase = liveRooms(client), turns = liveTurns(client)
   if (!server) return { open: supabase, ask: turns }
   /** Where each room ended up. The match of a room (merendola-ABCDE-1-0) goes where its room is. */
   const sides = new Map<string, Side>()
+  /** The matches of each room, to move them along with it. */
+  const matches = new Map<string, Set<() => void>>()
   let last: Side = 'cloudflare'
 
   const open: OpenLiveRoom = (name, onMessage, onReady) => {
@@ -28,7 +34,7 @@ export function directo(client: Client, server = SERVER, socket: (url: string) =
     if (given === 'supabase') return supabase(name, onMessage, onReady)
     let side: Side = 'cloudflare', closed = false, ws: Socket | null = null, ever = false, fails = 0, asked = 0, answered = true
     let retry: ReturnType<typeof setTimeout> | undefined, limit: ReturnType<typeof setTimeout> | undefined, spare: LiveRoom | null = null, spareReady = false
-    const settle = (s: Side) => { side = last = s; if (!parent) sides.set(name, s) }
+    const settle = (s: Side) => { side = last = s; if (parent) return; sides.set(name, s); if (s === 'supabase') for (const m of [...(matches.get(name) ?? [])]) m() }
     const drop = () => { const w = ws; ws = null; clearTimeout(limit); if (w) { w.onopen = w.onmessage = w.onclose = null; try { w.close() } catch { /* already closed */ } } }
     const move = () => {
       if (closed || side === 'supabase') return
@@ -42,7 +48,11 @@ export function directo(client: Client, server = SERVER, socket: (url: string) =
     const again = () => {
       if (closed || side === 'supabase') return
       if (!ever && ++fails >= TRIES) { move(); return }
-      retry = setTimeout(connect, ever ? Math.min(5000, 500 * 2 ** fails++) : 300)
+      const later = () => { retry = setTimeout(connect, ever ? Math.min(5000, 500 * 2 ** fails++) : 300) }
+      // It was working and it no longer answers. If the rest of the internet does, the room goes on through the spare.
+      // A match never moves alone: it follows its room, which is where the others are listening.
+      if (!ever || fails < CUTS || parent) { later(); return }
+      void alive().then(ok => { if (closed || side === 'supabase' || ws) return; if (ok) move(); else later() })
     }
     const connect = () => {
       let w: Socket
@@ -66,12 +76,13 @@ export function directo(client: Client, server = SERVER, socket: (url: string) =
       if (answered) { answered = false; asked = Date.now(); ws.send('p') } else if (Date.now() - asked > DEAD_MS) { answered = true; drop(); onReady(false); again() }
     }, PING_MS)
     // The phone is back online: do not wait for the next try.
-    const online = () => { if (closed || side === 'supabase' || ws) return; clearTimeout(retry); fails = 0; drop(); connect() }
-    globalThis.addEventListener?.('online', online)
+    const back = () => { if (closed || side === 'supabase' || ws) return; clearTimeout(retry); fails = 0; drop(); connect() }
+    globalThis.addEventListener?.('online', back)
+    if (parent) { if (!matches.has(parent)) matches.set(parent, new Set()); matches.get(parent)!.add(move) }
     connect(); if (!parent) spare = listen()
     return {
       manda: m => { if (closed) return; if (side === 'supabase') spare?.manda(m); else if (ws?.readyState === 1 && limit === undefined) ws.send(JSON.stringify(m)) },
-      cierra: () => { if (closed) return; closed = true; globalThis.removeEventListener?.('online', online); clearTimeout(retry); clearInterval(ping); drop(); spare?.cierra(); if (!parent) sides.delete(name) },
+      cierra: () => { if (closed) return; closed = true; globalThis.removeEventListener?.('online', back); if (parent) matches.get(parent)?.delete(move); else matches.delete(name); clearTimeout(retry); clearInterval(ping); drop(); spare?.cierra(); if (!parent) sides.delete(name) },
     }
   }
   /** On Cloudflare there is nothing to wait for. */

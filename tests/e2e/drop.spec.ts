@@ -255,22 +255,21 @@ test('with the keyboard, Space on a defense opens its sheet', async ({ page }) =
   await expect(page.locator('.drop-sheet')).toBeVisible(); await expect(page.locator('.drop-game')).toHaveAttribute('data-phase', 'wave')
 })
 
-test('the sheet never hides the defense it is about', async ({ page }) => {
+for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 844, height: 390 }]) test(`the sheet never hides the defense it is about at ${size.width}x${size.height}`, async ({ page }) => {
   test.setTimeout(60_000)
+  await page.setViewportSize(size)
   await openNight(page, { wave: 3, pads: 12 })
   await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
-  for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 844, height: 390 }]) {
-    await page.setViewportSize(size); await page.waitForTimeout(400)
-    const hidden: number[] = []
-    for (let i = 0; i < 12; i++) {
-      await page.locator('.drop-pad').nth(i).evaluate(b => (b as HTMLElement).click()); await expect(page.locator('.drop-sheet')).toBeVisible(); await page.waitForTimeout(40)
-      const [pad, sheet] = await page.evaluate(n => [document.querySelectorAll('.drop-pad')[n].getBoundingClientRect(), document.querySelector('.drop-sheet')!.getBoundingClientRect()].map(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2, l: r.left, r: r.right, t: r.top, b: r.bottom })), i)
-      expect(sheet.t).toBeGreaterThanOrEqual(0); expect(sheet.b).toBeLessThanOrEqual(size.height)
-      if (pad.x > sheet.l && pad.x < sheet.r && pad.y > sheet.t && pad.y < sheet.b) hidden.push(i)
-      await page.keyboard.press('Escape')
-    }
-    expect(hidden, `${size.width}x${size.height}`).toEqual([])
+  await page.waitForTimeout(400)
+  const hidden: number[] = []
+  for (let i = 0; i < 12; i++) {
+    await page.locator('.drop-pad').nth(i).evaluate(b => (b as HTMLElement).click()); await expect(page.locator('.drop-sheet')).toBeVisible(); await page.waitForTimeout(40)
+    const [pad, sheet] = await page.evaluate(n => [document.querySelectorAll('.drop-pad')[n].getBoundingClientRect(), document.querySelector('.drop-sheet')!.getBoundingClientRect()].map(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2, l: r.left, r: r.right, t: r.top, b: r.bottom })), i)
+    expect(sheet.t).toBeGreaterThanOrEqual(0); expect(sheet.b).toBeLessThanOrEqual(size.height)
+    if (pad.x > sheet.l && pad.x < sheet.r && pad.y > sheet.t && pad.y < sheet.b) hidden.push(i)
+    await page.keyboard.press('Escape')
   }
+  expect(hidden).toEqual([])
 })
 
 test('muting DROP DEFENSE stays in DROP DEFENSE, and an old mute stops reaching the other games', async ({ page }) => {

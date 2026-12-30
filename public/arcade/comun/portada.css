@@ -51,7 +51,7 @@
 .p-serie{display:flex;flex-wrap:wrap;gap:8px}
 .portada :is(.p-serie button,.p-opcion){min-height:48px;padding:6px 14px;border:2px solid #ffffff40;border-radius:12px;background:#ffffff14;color:#f5f1df;font:800 15px/1.1 system-ui;box-shadow:none}
 .portada .p-serie [aria-pressed=true]{border-color:var(--acento);background:var(--acento);color:#10131a}
-.portada .p-listo{min-height:56px;border:0;border-radius:14px;background:var(--acento);color:#10131a;font:400 23px var(--cartel);box-shadow:none}
+.portada .p-listo{position:sticky;bottom:0;z-index:1;outline-offset:-6px;min-height:56px;border:0;border-radius:14px;background:var(--acento);color:#10131a;font:400 23px var(--cartel);box-shadow:0 20px 0 8px #17121f}
 @media(max-height:700px) and (orientation:portrait){.portada{gap:9px;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}.p-muelle{gap:10px}.p-placa{min-height:66px;padding-block:7px}.portada :is(.p-ya,.p-amigo){min-height:62px}}
 @media(orientation:landscape) and (min-width:560px){
   .portada[data-p=portada]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:clamp(16px,3vw,48px)}
@@ -61,4 +61,6 @@
   .p-carteles:is([data-n="5"],[data-n="7"])>:first-child{grid-column:auto}.p-carteles:is([data-n="6"],[data-n="7"]){grid-auto-rows:minmax(150px,calc(50% - 7px))}
   .portada .p-carteles[data-n] .p-cartel:nth-child(n){--tope:clamp(18px,2.3vw,30px)}
 }
+@media(max-height:460px) and (orientation:landscape){.p-hoja{width:min(100%,760px);max-height:96%;grid-template-columns:1fr 1fr;padding-top:12px}.p-hoja>:not(.p-opcion){grid-column:1/-1}}
+.p-nombre{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font:400 clamp(34px,11vw,64px)/1 var(--cartel);text-transform:uppercase;color:var(--acento);text-shadow:0 4px 0 #000}
 @media(max-height:460px){.p-muelle{gap:9px}.p-placa{min-height:62px;padding-block:6px}.portada .p-lado button{min-height:44px}.portada :is(.p-ya,.p-amigo){min-height:58px}}

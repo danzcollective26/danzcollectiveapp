@@ -11,7 +11,7 @@ import { advanceGroove, beginGrooveCut, cutGroove, discPosition, GROOVE_COLORS, 
 import { GrooveMusic, GROOVE_MUSIC_CHOICES, GROOVE_MUSIC_KEY, grooveSong, readGrooveMusic, type GrooveMusicStatus } from './grooveMusic'
 import { useGameScreen } from './useGameScreen'
 import { CLUB_UNLOCK_CUTS, GROOVE_PREFERENCES_KEY, readGroovePreferences } from './groovePreferences'
-import GrooveCalibration from './GrooveCalibration'
+import GrooveSettings from './GrooveSettings'
 import ScratchTutorial, { scratchTutorialSeen } from './ScratchTutorial'
 import './groove.css'
 
@@ -203,6 +203,15 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
   const stains = useRef<{ id: number; x: number; y: number; color: string; born: number; angle: number }[]>([])
   const heading = useRef<HTMLHeadingElement>(null)
   const screen = useGameScreen(pause)
+  // Portrait phones stretch the board to fill the screen: records and signs are squashed back so they stay round.
+  const [squash, setSquash] = useState(1)
+  useEffect(() => {
+    const host = playArea.current
+    if (!host || typeof ResizeObserver === 'undefined') return
+    const measure = () => { const r = host.getBoundingClientRect(); if (r.width && r.height) setSquash(Math.round(r.width * 760 / (r.height * 640) * 1000) / 1000) }
+    const observer = new ResizeObserver(measure); observer.observe(host); measure()
+    return () => observer.disconnect()
+  }, [destructionOpen, nightOpen])
   useEffect(() => {
     const measure = () => {
       const b = board.current?.getBoundingClientRect(), score = document.querySelector('[data-testid="groove-score"]')?.getBoundingClientRect()
@@ -234,7 +243,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     const host = playArea.current, lite = preferences.effects === 'lite'
     void import('./groove3d').then(({ createGrooveScene }) => {
       if (cancelled) return
-      const created = createGrooveScene(host, lite, () => { scene3d.current?.dispose(); scene3d.current = null; setThreeD(false) })
+      const created = createGrooveScene(host, lite, () => { scene3d.current?.dispose(); scene3d.current = null; setThreeD(false) }, true)
       if (!created) return
       scene3d.current = created; setThreeD(true)
       created.render(current.current, calm)
@@ -259,8 +268,8 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     if (next.status === 'playing' && grooveMultiplier(next.combo) > grooveMultiplier(previous.combo)) sound.current?.level(grooveMultiplier(next.combo))
     if (next.status === 'playing' && grooveDrop(next) && !grooveDrop(previous)) sound.current?.level(4)
     if (next.misses > previous.misses) sound.current?.stumble()
-    // Haptics (where the phone supports it): a tick per cut, a firmer one for PERFECTO / AL BEAT, a double knock on a miss. Off with soft effects.
-    if (!calm && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+    // Haptics (where the phone supports it): a tick per cut, a firmer one for PERFECTO / AL BEAT, a double knock on a miss. It has its own switch.
+    if (preferences.vibration && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       const last = next.sparks.at(-1)
       if (next.misses > previous.misses || next.lives < previous.lives) navigator.vibrate([30, 40, 30])
       else if (next.hits > previous.hits || (next.mode === 'scratch' && next.combo > previous.combo)) navigator.vibrate(last?.precise || last?.onBeat || next.perfects > previous.perfects ? 25 : 10)
@@ -447,7 +456,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     {musicAccess.status === 'error' && <button type="button" onClick={musicAccess.prepare}>REINTENTAR MÚSICA</button>}
     <button type="button" onClick={() => chooseMusic('practice')}>USAR ENSAYO</button>
   </div> : null
-  if (nightOpen) return <Suspense fallback={<p className="arcade-loading" role="status">Montando la cabina…</p>}><GrooveNight music={musicId} latency={preferences.latency} calm={preferences.effects === 'lite'} onBack={() => { screen.enter(); setNightOpen(false) }} onRetro={() => { chooseMode('cut'); screen.enter(); setNightOpen(false) }}/></Suspense>
+  if (nightOpen) return <Suspense fallback={<p className="arcade-loading" role="status">Montando la cabina…</p>}><GrooveNight music={musicId} preferences={preferences} onPreferences={change => setPreferences(p => ({ ...p, ...change }))} onBack={() => { screen.enter(); setNightOpen(false) }} onRetro={() => { chooseMode('cut'); screen.enter(); setNightOpen(false) }}/></Suspense>
   if(destructionOpen)return <DestructionHub onBack={()=>{screen.enter();setDestructionOpen(false)}}/>
   return <section className="content inner-page gn-page" aria-label="GROOVE NINJA">
     <button type="button" className="back" onClick={onBack}>← VOLVER A ARCADANZ</button>
@@ -462,7 +471,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
     </div>
     <div ref={screen.panel} data-weapon={game.weapon} data-stage={stage} data-effects={preferences.effects} data-style={preferences.style} className={`gn-panel${screen.active ? ' gn-immersive' : ''}`} data-keys={keysUsed || undefined} data-learned={game.mode === 'scratch' && game.scratches >= 1 ? '' : undefined} data-status={game.status} data-mode={game.mode} data-elapsed={game.elapsed.toFixed(1)}>
       <audio ref={musicElement} className="gn-music-audio" preload="none" controlsList="nodownload noremoteplayback" hidden />
-      {screen.active && <ArcadeLaunch game="groove" mode={game.mode} running={running} onPlay={play} startDisabled={Boolean(song && musicAccess.status !== 'ready')} notice={musicNotice} onExit={()=>{screen.leave();onBack()}} onModeChange={chooseMode} onNight={() => { pause(); setNightOpen(true); screen.leave() }} onDestruction={()=>{pause();setDestructionOpen(true);screen.leave()}}><button type="button" className="outline-btn" onClick={toggleSound} aria-pressed={!muted}>{muted?'SONIDO OFF':'SONIDO ON'}</button><SelectionReel compact label="Música de Groove" choices={GROOVE_MUSIC_CHOICES} value={musicId} onChange={chooseMusic}/><p className="gn-music-note">Los temas necesitan sesión e Internet. Ensayo funciona sin conexión. Cambiar de tema inicia otra sesión.</p></ArcadeLaunch>}
+      {screen.active && <ArcadeLaunch game="groove" mode={game.mode} running={running} onPlay={play} startDisabled={Boolean(song && musicAccess.status !== 'ready')} notice={musicNotice} onExit={()=>{screen.leave();onBack()}} onModeChange={chooseMode} onNight={() => { pause(); setNightOpen(true); screen.leave() }} onDestruction={()=>{pause();setDestructionOpen(true);screen.leave()}}><button type="button" className="outline-btn" onClick={toggleSound} aria-pressed={!muted}>{muted?'SONIDO OFF':'SONIDO ON'}</button><SelectionReel compact label="Música de Groove" choices={GROOVE_MUSIC_CHOICES} value={musicId} onChange={chooseMusic}/><p className="gn-music-note">Los temas necesitan sesión e Internet. Ensayo funciona sin conexión. Cambiar de tema inicia otra sesión.</p><GrooveSettings preferences={preferences} onChange={change => setPreferences(p => ({ ...p, ...change }))}/></ArcadeLaunch>}
       <div className="gn-top"><span>GROOVE NINJA <small>{game.mode === 'cut' ? 'VINYL CUT' : 'SCRATCH SESSION'}</small><small className="gn-track-name" aria-label="Música de la sesión" title={song?.artist} data-track={musicId}>{song?.title ?? 'ENSAYO'} · {Math.round(60_000 / game.beatMs)} BPM{muted ? ' · MUDO' : ''}</small></span>{screen.active && <button type="button" onClick={() => { screen.leave(); onBack() }} className="outline-btn">SALIR DEL JUEGO <span className="gn-arrow-sr">↗</span></button>}</div>
       <div className="gn-hud" aria-label="Marcador de Groove Ninja">
         <span className="gn-score"><i className="gn-hud-vinyl" aria-hidden="true"/><span>PUNTUACIÓN<strong key={game.score} className={game.score > 0 && running ? 'gn-score-bump' : undefined} data-testid="groove-score">{String(game.score).padStart(5, '0')}</strong></span></span>
@@ -537,7 +546,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           })}</g>}
           {game.discs.map(disc => {
             const p = discPosition(disc, game.flightTime)
-            return <g key={disc.id} className={`gn-target gn-${disc.kind}`} data-disc-id={disc.id} data-special={disc.special ?? 'normal'} data-axis={disc.axis} data-direction={disc.direction} data-sequence={disc.sequence} data-step={disc.step} data-layer={disc.layer} data-fragment={disc.fragment || undefined} data-x={p.x.toFixed(1)} data-y={p.y.toFixed(1)} transform={`translate(${p.x} ${p.y})`}>
+            return <g key={disc.id} className={`gn-target gn-${disc.kind}`} data-disc-id={disc.id} data-special={disc.special ?? 'normal'} data-axis={disc.axis} data-direction={disc.direction} data-sequence={disc.sequence} data-step={disc.step} data-layer={disc.layer} data-fragment={disc.fragment || undefined} data-x={p.x.toFixed(1)} data-y={p.y.toFixed(1)} transform={`translate(${p.x} ${p.y}) scale(1 ${squash})`}>
               {disc.kind === 'vinyl' ? <g transform={`scale(${disc.size ?? 1})`}>{flat && disc.special === 'gold' && <circle className="gn-halo" r="84" fill="url(#gn-halo-gold)"/>}{flat ? <><ellipse className="gn-drop-shadow" cx="10" cy="22" rx="60" ry="56" fill="#140803" opacity=".55" filter="url(#gn-glow)"/><g transform={`rotate(${(game.flightTime - disc.born) * .035 + disc.spin * 40})`}><Vinyl layer={disc.layer} special={disc.special}/></g></> : <g transform={`rotate(${(game.flightTime - disc.born) * .035 + disc.spin * 40})`}><SpecialMark special={disc.special}/></g>}{(() => { const tag = disc.special === 'gold' ? 'ORO ×3' : disc.special === 'freeze' ? 'HIELO' : disc.special === 'arrow' ? `${disc.step !== undefined ? `${disc.step + 1} · ` : ''}${disc.direction ? GROOVE_DIRECTIONS[disc.direction].arrow : disc.axis === 'x' ? '↔' : '↕'} CUT ${disc.layer + 1}` : disc.special === 'combo' ? 'COMBO ×2' : disc.special === 'split' ? 'SPLIT DISC' : disc.fragment ? 'MINI BONUS' : GROOVE_VINYLS[disc.layer]; const plain = tag === GROOVE_VINYLS[disc.layer]; const w = tag.length * 8.5 + 16
                 // Small brass plate under the record: just the keyboard number for plain records, a short word for specials.
                 return plain ? <g className="gn-disc-tag" data-plain="true" aria-label={tag}><circle cy="76" r="13" fill="#2a1206" stroke="#c89a4a" strokeWidth="2"/><text y="81" textAnchor="middle" fill="#f3d9b0" fontSize="15" fontWeight="900">{disc.layer + 1}</text></g>
@@ -549,7 +558,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {game.sparks.map(spark => {
             const seconds = (game.elapsed - spark.born) / 1000
             const age = seconds / .75
-            return <g key={spark.id} transform={`translate(${spark.x} ${spark.y})`} opacity={1 - age}>
+            return <g key={spark.id} transform={`translate(${spark.x} ${spark.y}) scale(1 ${squash})`} opacity={1 - age}>
               {spark.precise && <g className="gn-precise" pointerEvents="none"><circle r={62 + age * 70} fill="none" stroke="#ffd27a" strokeWidth={6 * (1 - age)}/><circle r={40 + age * 120} fill="none" stroke="#fff4d0" strokeWidth={2.5 * (1 - age)} opacity=".7"/></g>}
               {flat && spark.layer !== undefined && <g className="gn-splat" pointerEvents="none" opacity={.85 * (1 - age)}>{[0, 1, 2, 3, 4, 5, 6].map(i => { const a = (spark.angle ?? 0) * Math.PI / 180 + i * 0.9, d = 18 + age * (40 + (i % 3) * 26); return <polygon key={i} points={i % 2 ? '-11,-4 9,-7 12,2 -8,6' : '-8,-6 10,-2 -2,8'} transform={`translate(${Math.cos(a) * d} ${Math.sin(a) * d + age * age * 60}) rotate(${i * 50 + age * 400 * (i % 2 ? 1 : -1)}) scale(${1 + (i % 3) * .35})`} fill={i % 3 === 2 ? (spark.special === 'gold' ? '#ffd76a' : GROOVE_COLORS[spark.layer!]) : spark.special === 'gold' ? '#c48a22' : '#141010'} stroke="#6b5646" strokeWidth="1.5"/> })}<circle r={30 + age * 70} fill="none" stroke="#fff" strokeWidth={6 * (1 - age)} opacity=".8"/></g>}
               {spark.layer !== undefined && <g className="gn-cut-pieces" opacity={flat ? undefined : 0} transform={`translate(${(spark.velocity?.x ?? 0) * seconds} ${(spark.velocity?.y ?? -90) * seconds + 370 * seconds * seconds}) rotate(${spark.angle ?? 0}) scale(${spark.size ?? 1})`}>{[-1, 1].map(sign => <g key={sign} transform={`translate(0 ${sign * (5 + seconds * 175)}) rotate(${age * sign * 100})`}><g clipPath={`url(#gn-half-${sign < 0 ? 'a' : 'b'})`}><g transform={`rotate(${(spark.rotation ?? 0) - (spark.angle ?? 0)})`}><Vinyl layer={spark.layer!} special={spark.special}/></g></g><path d={`M-52 0H52`} stroke="#f9dc9d" strokeOpacity=".7" strokeWidth="1.5"/></g>)}</g>}
@@ -569,9 +578,9 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           {path && game.mode === 'cut' && trail.current.at(-1) && (() => {
             // The chosen weapon itself (Blender render) rides the finger, its point leading the swipe.
             const tip = trail.current.at(-1)!, from = trail.current.at(-4) ?? trail.current[0]
-            const heading = Math.hypot(tip.x - from.x, tip.y - from.y) > 2 ? Math.atan2(tip.y - from.y, tip.x - from.x) * 180 / Math.PI : -45
+            const heading = Math.hypot(tip.x - from.x, tip.y - from.y) > 2 ? Math.atan2((tip.y - from.y) / squash, tip.x - from.x) * 180 / Math.PI : -45
             const blade = BLADE_SPRITES[game.weapon]
-            return <g className="gn-weapon-tip" data-weapon={game.weapon} transform={`translate(${tip.x} ${tip.y}) rotate(${heading - blade.angle}) scale(1.1)`} pointerEvents="none">
+            return <g className="gn-weapon-tip" data-weapon={game.weapon} transform={`translate(${tip.x} ${tip.y}) scale(1 ${squash}) rotate(${heading - blade.angle}) scale(1.1)`} pointerEvents="none">
               <image href={`/arcade/groove/cut/blade-${game.weapon}.webp`} x={-blade.tip[0]} y={-blade.tip[1]} width={blade.size[0]} height={blade.size[1]}/>
             </g>
           })()}
@@ -579,7 +588,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
           <g className="gn-lives" aria-hidden="true" data-lives={game.lives}>{[0, 1, 2, 3, 4].map(i => {
             // Lives as five little records; a lost one is greyed with a red X (the dropped-fruit cross).
             const alive = i < game.lives, fresh = !alive && i === game.lives && hurtFade > 0
-            return <g key={i} transform={`translate(${468 + i * 31} 40) scale(${1.15 * (fresh && !calm ? 1 + hurtFade * .5 : 1)})`}>
+            return <g key={i} transform={`translate(${468 + i * 31} 40) scale(1 ${squash}) scale(${1.15 * (fresh && !calm ? 1 + hurtFade * .5 : 1)})`}>
               <circle r="11" fill={alive ? '#111014' : '#3b2a20'} stroke={alive ? '#f3d9b0' : '#6b4a33'} strokeWidth="1.5" opacity={alive ? 1 : .7}/>
               {alive ? <><circle r="7.5" fill="none" stroke="#ffffff22"/><circle r="4" fill={GROOVE_COLORS[i % GROOVE_COLORS.length]}/><circle r="1" fill="#111014"/></>
                 : <path d="M-7-7 7 7M7-7-7 7" stroke="#e5342a" strokeWidth="3.6" strokeLinecap="round"/>}
@@ -607,7 +616,7 @@ export default function GrooveNinja({ onBack, autoEnter = false }: { onBack: () 
       <h3>MÚSICA</h3><SelectionReel compact label="Música de Groove" choices={GROOVE_MUSIC_CHOICES} value={musicId} onChange={chooseMusic}/>
       {musicNotice}
       <h3>ESTILO DE CORTE</h3><div role="group" aria-label="Estilo de corte"><button type="button" aria-pressed={preferences.style === 'classic'} onClick={() => { trail.current = []; setPreferences(p => ({ ...p, style: 'classic' })) }}>CLÁSICO<small>Trazo corto y preciso</small></button><button type="button" disabled={preferences.bestCuts < CLUB_UNLOCK_CUTS} aria-pressed={preferences.style === 'club'} onClick={() => { trail.current = []; setPreferences(p => ({ ...p, style: 'club' })) }}>TRAZO CLUB<small>{preferences.bestCuts >= CLUB_UNLOCK_CUTS ? 'Estela larga · desbloqueado' : `${Math.min(preferences.bestCuts, CLUB_UNLOCK_CUTS)}/${CLUB_UNLOCK_CUTS} cortes en una sesión`}</small></button></div>
-      <h3>EFECTOS VISUALES</h3><div role="group" aria-label="Efectos visuales"><button type="button" aria-pressed={preferences.effects === 'auto'} onClick={() => setPreferences(p => ({ ...p, effects: 'auto' }))}>AUTOMÁTICOS<small>Respeta reducir movimiento</small></button><button type="button" aria-pressed={preferences.effects === 'lite'} onClick={() => setPreferences(p => ({ ...p, effects: 'lite' }))}>SUAVES<small>Sin sacudidas ni luces animadas</small></button></div><p>Trazo Club se consigue al cortar 20 vinilos en una sesión. Se guarda en este navegador. No aumenta alcance, puntos, vidas ni duración.</p><GrooveCalibration latency={preferences.latency} onChange={ms => setPreferences(p => ({ ...p, latency: ms }))} /></div>}
+      <p>Trazo Club se consigue al cortar 20 vinilos en una sesión. Se guarda en este navegador. No aumenta alcance, puntos, vidas ni duración.</p><GrooveSettings preferences={preferences} onChange={change => setPreferences(p => ({ ...p, ...change }))}/></div>}
       <div className="gn-bottom"><span>RÉCORD LOCAL {record.toLocaleString('es-ES')}</span><button type="button" onClick={() => setShowHelp(!showHelp)} aria-expanded={showHelp}>CÓMO JUGAR {showHelp ? '−' : '+'}</button></div>
       {tutorialOpen && <ScratchTutorial onDone={() => { setTutorialOpen(false); play() }} onSkip={() => setTutorialOpen(false)}/>}
       {audioIssue && <p className="gn-audio-issue" role="status">No se pudo activar el audio. Puedes seguir jugando sin sonido o volver a pulsar SONIDO.</p>}

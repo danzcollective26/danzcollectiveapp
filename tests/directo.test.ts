@@ -11,7 +11,7 @@ type Fake = { readyState: number; name: string; onopen: unknown; onmessage: unkn
 /** Both servers in memory. `reach` says what a phone finds when it calls Cloudflare. */
 function world() {
   const sockets = new Set<Fake>(), channels = new Set<{ name: string; on: (m: unknown) => void }>(), sent: string[] = [], turns: string[] = []
-  const phone = (reach: () => 'in' | 'full' | 'down') => {
+  const phone = (reach: () => 'in' | 'full' | 'down', alive = async () => true) => {
     const socket = (url: string) => {
       const call = (f: unknown, e: object) => { if (typeof f === 'function') f(e) }
       const s: Fake = { readyState: 0, name: url.split('/sala/')[1]!, onopen: null, onmessage: null, onclose: null,
@@ -35,7 +35,7 @@ function world() {
       removeChannel: (c: { me: { name: string; on: () => void } }) => { channels.delete(c.me); return Promise.resolve('ok') },
       rpc: (n: string) => { turns.push(n); const p = Promise.resolve({ data: { state: 'wait', place: 1 }, error: null }); return Object.assign(p, { abortSignal: () => p }) },
     }
-    return directo(client as never, 'wss://x', socket as never)
+    return directo(client as never, 'wss://x', socket as never, alive)
   }
   const join = (d: ReturnType<typeof directo>, name: string) => { const got: unknown[] = [], ready: boolean[] = []; return { got, ready, room: d.open(name, m => got.push(m), r => ready.push(r)) } }
   return { phone, join, sent, turns, channels, sockets }
@@ -71,10 +71,23 @@ test('if only one phone cannot reach Cloudflare, the whole room moves and nobody
 test('a cut in the middle of a match comes back to the same place', async t => {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); t.after(() => mock.timers.reset())
   const w = world(); let reach: 'in' | 'down' = 'in'
-  const x = w.join(w.phone(() => reach), 'clash-ABCDE'); await settle()
+  const x = w.join(w.phone(() => reach, async () => false), 'clash-ABCDE'); await settle()
   reach = 'down'; for (const s of [...w.sockets]) { s.readyState = 3; w.sockets.delete(s); (s.onclose as (e: object) => void)({ code: 1006 }) }
   for (let i = 0; i < 4; i++) { mock.timers.tick(5000); await settle() }
   assert.deepEqual(x.ready, [true, false]); reach = 'in'; mock.timers.tick(5000); await settle(); assert.deepEqual(x.ready, [true, false, true]); x.room.cierra()
+})
+
+test('if Cloudflare goes down in the middle of a match, the room and its match go on through Supabase', async t => {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); t.after(() => mock.timers.reset())
+  const w = world(); let reach: 'in' | 'down' = 'in'; const a = w.phone(() => 'in'), b = w.phone(() => reach)
+  const x = w.join(a, 'clash-ABCDE'), y = w.join(b, 'clash-ABCDE'), mx = w.join(a, 'clash-ABCDE-1-0'), my = w.join(b, 'clash-ABCDE-1-0'); await settle()
+  // Only the second phone loses it: it takes the other one along, room and match.
+  reach = 'down'; for (const s of [...w.sockets].filter((_, i) => i % 2)) { s.readyState = 3; w.sockets.delete(s); (s.onclose as (e: object) => void)({ code: 1006 }) }
+  for (let i = 0; i < 8; i++) { mock.timers.tick(1000); await settle() }
+  y.room.manda('sigo'); await settle(); assert.deepEqual(x.got, ['sigo'])
+  my.room.manda('tiro'); await settle(); mx.room.manda('gol'); await settle()
+  assert.deepEqual(mx.got, ['tiro']); assert.deepEqual(my.got, ['gol']); assert.equal(w.sockets.size, 0)
+  for (const r of [x, y, mx, my]) r.room.cierra()
 })
 
 test('a connection that dies without a word is noticed before the room gives up', async t => {

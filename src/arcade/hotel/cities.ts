@@ -68,3 +68,13 @@ export function outside(s: Sculpt, city: CityId, wide: number, front: number) {
   // Madrid: the lime van that takes the place on tour.
   s.group(3.4, -0.06, front + 2.1, 0, () => { s.box('#d9ff6b', 2.3, 0.95, 1.05, 0.2, 0.16, 0, { r: 0.08, gloss: 0.4, cell: 0.2 }).box('#d9ff6b', 0.7, 0.55, 1.0, -1.25, 0.16, 0, { r: 0.08, gloss: 0.4 }).box('#17151c', 0.06, 0.36, 0.86, -0.97, 0.66, 0, { rz: -0.3 }); for (const x of [-1.1, 0.95]) for (const z of [-0.5, 0.5]) wheel(s, x, z); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; s.ring('#17151c', 0.11, 0.025, 0.3 + Math.sin(a) * 0.22, 1.12, Math.cos(a) * 0.22, { sides: 14 }) } s.tube('#17151c', 0.09, 0.02, 0.3, 1.11, 0) })
 }
+
+/** Two things of each city that every room has: one on the floor and one on the wall, centred on their own spot. */
+export const SOUVENIRS: Record<CityId, readonly [(s: Sculpt) => void, (s: Sculpt) => void]> = {
+  madrid: [s => plant(s, 0, 0, 0.75, '#c8714e'), s => { s.box('#f3f0e8', 0.62, 0.42, 0.04, 0, 0, 0, { r: 0.01 }).box('#d9ff6b', 0.52, 0.32, 0.05, 0, 0.05, 0.005, { r: 0 }); for (let i = 0; i < 6; i++) s.tube('#17151c', 0.045, 0.012, Math.cos(i * Math.PI / 3) * 0.07, 0.21 + Math.sin(i * Math.PI / 3) * 0.07, 0.03, { rx: Math.PI / 2 }) }],
+  ibiza: [s => { s.tube('#fff8ea', 0.17, 0.26, 0, 0, 0, { gloss: 0.3 }, 0.21); for (let i = 0; i < 9; i++) { const a = i * 2.4; s.ball(i % 2 ? '#3f9a56' : '#57b36a', 0.1, Math.cos(a) * 0.13, 0.36 + (i % 3) * 0.09, Math.sin(a) * 0.13, { gloss: 0.3, ry: -a, sides: 8 }, 1.4, 0.4, 0.7) } s.ball('#ff5a8c', 0.07, 0.05, 0.62, 0.05).ball('#ff5a8c', 0.06, -0.09, 0.52, 0.09) }, s => { s.box('#fff8ea', 0.2, 0.95, 0.05, 0, -0.25, 0, { r: 0.09 }).box('#3fa8c8', 0.21, 0.14, 0.055, 0, 0.1, 0, { r: 0.01 }).box('#ff7a5c', 0.21, 0.07, 0.055, 0, 0.27, 0, { r: 0.01 }) }],
+  berlin: [s => { s.tube('#6a6c72', 0.15, 0.62, 0, 0, 0, { gloss: 0.6 }).tube('#ffd24a', 0.156, 0.08, 0, 0.32, 0, { gloss: 0.4 }) }, s => neon(s, '#ff3b3b', [-0.42, 0.1, 0.05], [0.42, 0.1, 0.05], 0.025, 0.9)],
+  tokio: [s => lantern(s, 0, 0, 0.5), s => { s.box('#17151c', 0.3, 0.9, 0.08, 0, -0.25, 0, { r: 0.02 }); for (let i = 0; i < 3; i++) s.box(['#ff4fa0', '#8df0ff', '#fff06a'][i], 0.22, 0.22, 0.03, 0, -0.18 + i * 0.27, 0.05, { ...glow, pulse: 0.4, r: 0.01 }) }],
+  mexico: [s => marigolds(s, 0, 0), s => { const c = ['#ff4f8e', '#2fa8c8', '#ffb52e', '#6bbf4a', '#8a5cd0']; for (let i = 0; i < 5; i++) s.box(c[i], 0.2, 0.24, 0.02, -0.46 + i * 0.23, 0.12 - Math.sin((i + 0.5) / 5 * Math.PI) * 0.1, 0.02, { r: 0, glow: 0.25 }) }],
+  nuevayork: [s => hydrant(s, 0, 0), s => s.box('#2f7a4a', 0.78, 0.24, 0.04, 0, 0, 0, { r: 0.03 }).box('#ffffff', 0.5, 0.05, 0.05, 0, 0.1, 0.005, { r: 0.01 })],
+}

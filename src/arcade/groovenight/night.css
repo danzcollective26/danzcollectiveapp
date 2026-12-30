@@ -94,3 +94,12 @@
 @keyframes gv-stamp{from{transform:scale(1.9);opacity:0}}
 @keyframes gv-deal{from{transform:translateY(30px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.gv *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}.gv-pops span{animation:none!important}}
+/* Ajustes desde la pausa: los mismos interruptores que en la portada. */
+.gv-tuning{max-height:100%;overflow:auto;touch-action:pan-y}
+.gv-card.gv-tuning>.gn-settings{display:grid;grid-template-columns:1fr;gap:10px;text-align:left}
+.gv .gn-settings>button[aria-pressed]{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:19px}
+.gv .gn-settings>button[aria-pressed]::after{content:"";flex:none;width:48px;height:28px;border:3px solid var(--ink);border-radius:16px;background:#140d0b55 radial-gradient(circle at 11px 50%,var(--ink) 0 8px,#0000 9px) no-repeat}
+.gv .gn-settings>button[aria-pressed=true]::after{background:var(--red) radial-gradient(circle at 31px 50%,var(--cream) 0 8px,#0000 9px) no-repeat}
+.gv .gn-settings summary{display:flex;align-items:center;min-height:48px;font:400 17px/1.1 var(--display);letter-spacing:.03em;color:var(--cream);cursor:pointer}
+.gv .gn-settings summary::after{content:"▾";margin-left:auto}.gv .gn-settings details[open]>summary::after{transform:rotate(180deg)}
+.gv .gn-calibration{margin:0;color:var(--cream)}.gv .gn-calibration h3{display:none}.gv .gn-calibration p{font-size:13px;font-weight:600;line-height:1.4}

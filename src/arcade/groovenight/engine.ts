@@ -21,7 +21,7 @@ export type Fx =
   | { type: 'multi'; count: number; points: number; x: number; y: number }
   | { type: 'miss'; x: number } | { type: 'clank'; x: number; y: number }
   | { type: 'acople'; x: number; y: number; shield: boolean }
-  | { type: 'ready' } | { type: 'drop' } | { type: 'dropEnd' } | { type: 'cubata' } | { type: 'eco'; x: number; y: number }
+  | { type: 'ready' } | { type: 'swish' } | { type: 'drop' } | { type: 'dropEnd' } | { type: 'cubata' } | { type: 'eco'; x: number; y: number }
   | { type: 'tema'; tema: number } | { type: 'clear'; bonus: number; clean: boolean }
   | { type: 'boss' } | { type: 'bossLine' } | { type: 'bossHit'; x: number; y: number; angle: number; points: number; left: number } | { type: 'bossMiss' } | { type: 'bossDown'; x: number; y: number; points: number }
   | { type: 'level'; times: number } | { type: 'over' } | { type: 'win' }
@@ -32,6 +32,7 @@ export type Night = {
   beatMs: number; exactBeat: boolean; latency: number
   tema: number; score: number; combo: number; best: number; energy: number; flow: number; dropUntil: number; slowUntil: number; stopUntil: number
   /** Short-circuited blade: no cuts until then. */ jam: number
+  /** The keyboard slash is ready again from then on. */ keyAt: number
   discs: Disc[]; boss: Boss | null; queue: { beat: number; x0: number; x1: number; kind: Kind; rain: boolean; dir?: number }[]
   /** Beats into the track; held while the DROP is on. */ beat: number; phrase: number; nextFree: number
   upgrades: Partial<Record<UpgradeId, number>>; offer: UpgradeId[]; shield: number
@@ -83,12 +84,12 @@ const has = (g: Night, id: UpgradeId) => g.upgrades[id] ?? 0
 export const multiplier = (g: Pick<Night, 'combo'>) => Math.min(5, 1 + Math.floor(g.combo / 8))
 export const dropping = (g: Night) => g.dropUntil > g.time
 /** Portrait fields are 16 tall, landscape ones 9: records keep a thumb-friendly size in both. */
-export function fieldSize(width: number, height: number) { const h = width >= height ? 9.6 : 16; return { w: h * width / Math.max(1, height), h } }
+export function fieldSize(width: number, height: number) { const h = width >= height ? 9.1 : 16; return { w: h * width / Math.max(1, height), h } }
 
 export function createNight(seed: number, w: number, h: number, bpm = 120, exactBeat = true, latency = 0): Night {
   const g: Night = {
     seed: Math.max(1, Math.floor(seed) % 2147483647), w, h, phase: 'intro', phaseAt: 0, time: 0, flight: 0, beatMs: 60_000 / bpm, exactBeat, latency,
-    tema: 0, score: 0, combo: 0, best: 0, energy: START_ENERGY, flow: 0, dropUntil: 0, slowUntil: 0, stopUntil: 0, jam: 0,
+    tema: 0, score: 0, combo: 0, best: 0, energy: START_ENERGY, flow: 0, dropUntil: 0, slowUntil: 0, stopUntil: 0, jam: 0, keyAt: 0,
     discs: [], boss: null, queue: [], beat: 0, phrase: 0, nextFree: 0, upgrades: {}, offer: [], shield: 0, stroke: null, met: [], temaMisses: 0, ids: 1, fx: [],
     stats: { cuts: 0, misses: 0, perfects: 0, beats: 0, bestMulti: 0, drops: 0, bosses: 0, golds: 0, clean: 0 },
   }
@@ -96,13 +97,21 @@ export function createNight(seed: number, w: number, h: number, bpm = 120, exact
   return g
 }
 
+/**
+ * Every screen plays the same night: records fly inside a lane as wide as a hand can sweep, however wide
+ * the picture is. Otherwise a phone on its side (three times wider) was far harder for the same table.
+ */
+export const LANE = 4.6
+export const laneOf = (g: Pick<Night, 'w'>) => Math.min(1, LANE / (g.w / 2))
+
 /** Where a record is seen, and how deep it still is. */
 export function place(d: Disc, flight: number) {
   const t = Math.max(0, flight - d.born) / 1000, u = Math.min(1.1, t / d.life), v = t - d.up
   const near = Math.min(1, t / Math.max(.2, d.up * .8))
   return { x: d.x0 + (d.x1 - d.x0) * u, y: d.apex - d.gravity * v * v / 2, k: 1 + (d.k0 - 1) * (1 - near) ** 1.7, t }
 }
-function launch(g: Night, kind: Kind, x0: number, x1: number, options: { rain?: boolean; free?: boolean; dir?: number; y?: number; k?: number; upBeats?: number; apex?: number } = {}) {
+function launch(g: Night, kind: Kind, x0: number, x1: number, options: { rain?: boolean; free?: boolean; /** x0 and x1 are already places on screen, not in the lane. */ placed?: boolean; dir?: number; y?: number; k?: number; upBeats?: number; apex?: number } = {}) {
+  if (!options.placed) { const lane = laneOf(g); x0 *= lane; x1 *= lane }
   const portrait = g.h > g.w, beat = g.beatMs / 1000
   const y0 = options.y ?? (options.rain ? 1.08 : portrait ? .34 : .3), apex = options.rain ? 1.08 : options.apex ?? (portrait ? .7 : .68) + random(g) * .1
   // The top of the arc always lands on a beat; gravity follows from the climb.
@@ -195,7 +204,7 @@ function hitBoss(g: Night, angle: number) {
   if (b.hp > 0) { bossThrow(g, false); return }
   const prize = 4000 * (g.tema > 3 ? 2 : 1); g.score += prize; g.stats.bosses++; g.boss = null; g.energy = Math.min(100, g.energy + 20)
   g.discs = g.discs.filter(d => d.kind !== 'acople')
-  for (let i = 0; i < 16; i++) launch(g, i % 4 ? 'mini' : 'oro', b.x + (random(g) - .5) * .5, (random(g) - .5) * 1.9, { free: true, y: .55, k: 1, apex: .72 + random(g) * .2, upBeats: 1 + random(g) })
+  for (let i = 0; i < 16; i++) launch(g, i % 4 ? 'mini' : 'oro', b.x + (random(g) - .5) * .5 * laneOf(g), (random(g) - .5) * 1.9 * laneOf(g), { free: true, placed: true, y: .55, k: 1, apex: .72 + random(g) * .2, upBeats: 1 + random(g) })
   g.fx.push({ type: 'bossDown', x: b.x, y, points: prize })
 }
 
@@ -251,9 +260,10 @@ function cut(g: Night, d: Disc, p: { x: number; y: number; k: number }, angle: n
   d.hp--; d.hitAt = g.time; const whole = d.hp > 0, before = multiplier(g)
   g.combo++; g.best = Math.max(g.best, g.combo); g.stats.cuts++
   if (beat) g.stats.beats++; if (judge === 'perfecto') g.stats.perfects++
-  const quality = (judge === 'perfecto' ? 2 : judge === 'ok' ? 1 : 1.5) + (clean ? has(g, 'aguja') * .5 : 0)
+  // Points only look at the cut: being on the beat can't be judged with the real songs, and every night shares one table.
+  const quality = clean ? 1.75 + has(g, 'aguja') * .5 : 1
   const points = Math.round((POINTS[d.kind] + (d.kind === 'maxi' && !whole ? 400 : 0)) * quality * multiplier(g) * (dropping(g) ? 2 : 1))
-  g.score += points; g.energy = Math.min(100, g.energy + (dropping(g) ? .15 : d.kind === 'oro' ? 1.6 : d.kind === 'mini' ? .1 : .5)); chargeFlow(g, d.kind === 'mini' ? .6 : judge === 'perfecto' ? 3 : 2)
+  g.score += points; g.energy = Math.min(100, g.energy + (dropping(g) ? .15 : d.kind === 'oro' ? 1.6 : d.kind === 'mini' ? .1 : .5)); chargeFlow(g, d.kind === 'mini' ? .6 : clean ? 2.6 : 2)
   if (multiplier(g) > before) g.fx.push({ type: 'level', times: multiplier(g) })
   if (g.stroke && !echo) { g.stroke.count++; g.stroke.last = g.time; g.stroke.x = p.x; g.stroke.y = p.y; if (g.stroke.count === 3) g.stopUntil = g.time + 60 }
   const v = g.flight - d.born - d.up * 1000
@@ -262,7 +272,7 @@ function cut(g: Night, d: Disc, p: { x: number; y: number; k: number }, angle: n
   g.discs = g.discs.filter(o => o !== d)
   if (d.kind === 'oro') g.stats.golds++
   if (d.kind === 'cubata') { g.slowUntil = g.time + 4000; g.fx.push({ type: 'cubata' }) }
-  if (d.kind === 'maleta') for (let i = 0; i < 6; i++) launch(g, 'mini', p.x, p.x + (i - 2.5) * .32, { free: true, y: p.y, k: 1, apex: Math.min(.92, p.y + .12 + random(g) * .12), upBeats: .8 + random(g) * .5 })
+  if (d.kind === 'maleta') for (let i = 0; i < 6; i++) launch(g, 'mini', p.x, p.x + (i - 2.5) * .32 * laneOf(g), { free: true, placed: true, y: p.y, k: 1, apex: Math.min(.92, p.y + .12 + random(g) * .12), upBeats: .8 + random(g) * .5 })
   if (!echo && has(g, 'eco') && g.combo % (has(g, 'eco') > 1 ? 6 : 10) === 0) {
     g.fx.push({ type: 'eco', x: p.x, y: p.y })
     for (const o of [...g.discs]) { if (o.kind === 'acople' || o.kind === 'maxi' || g.flight - o.born < 250) continue; const q = place(o, g.flight); if (Math.hypot((q.x - p.x) * g.w / 2, (q.y - p.y) * g.h) < 3.4) cut(g, o, q, angle + .6, 1, true) }
@@ -304,15 +314,27 @@ export function strokeTo(g: Night, x: number, y: number) {
     }
   }
 }
-/** Keyboard: an arrow key slashes the record closest to being lost, in that direction. */
+/**
+ * Keyboard: ← and → slash the record on that side; ↑ and ↓ the one in the middle. Arrow records and bosses ask
+ * for their own direction. A slash at nothing breaks the combo and leaves the arm out for a moment, so
+ * hammering the keys no longer plays the night by itself.
+ */
+export const KEY_MS = 190, KEY_MISS_MS = 520
 export function keySlash(g: Night, angle: number) {
-  if (g.phase !== 'play' || g.time < g.jam) return
-  const dx = Math.cos(angle), dy = Math.sin(angle), W = g.w / 2
-  const target = g.discs.filter(d => d.kind !== 'acople' && g.flight - d.born > 350 && g.time - d.hitAt > 150 && (d.dir === undefined || Math.cos(angle - d.dir) > .5)).sort((a, b) => (a.born + a.life * 1000) - (b.born + b.life * 1000))[0]
+  if (g.phase !== 'play' || g.time < g.jam || g.time < g.keyAt) return
+  const dx = Math.cos(angle), dy = Math.sin(angle), W = g.w / 2, side = Math.abs(dx) > .5 ? Math.sign(dx) : 0, lane = laneOf(g)
   const b = g.boss
-  if (b?.open && (Math.abs(dx) > .5 ? b.angle < 1 : b.angle > 1)) { hitBoss(g, b.angle); return }
-  if (!target) return
-  const p = place(target, g.flight), l = .3
+  if (b?.open) {
+    if (side ? b.angle < 1 : b.angle > 1) { g.keyAt = g.time + KEY_MS; hitBoss(g, b.angle) }
+    else { g.keyAt = g.time + KEY_MISS_MS; g.fx.push({ type: 'clank', x: b.x, y: b.y }) }
+    return
+  }
+  const seen = g.discs.filter(d => d.kind !== 'acople' && g.flight - d.born > 350 && g.time - d.hitAt > 150).map(d => ({ d, p: place(d, g.flight) }))
+    .filter(({ d, p }) => d.dir !== undefined ? Math.cos(angle - d.dir) > .5 : side ? p.x * side > .12 * lane : Math.abs(p.x) < .42 * lane)
+  const target = seen.sort((a, b) => (a.d.born + a.d.life * 1000) - (b.d.born + b.d.life * 1000))[0]
+  if (!target) { g.keyAt = g.time + KEY_MISS_MS; if (g.discs.length) breakCombo(g); g.fx.push({ type: 'swish' }); return }
+  g.keyAt = g.time + KEY_MS
+  const { p } = target, l = .3
   beginStroke(g, p.x - dx * l / W, p.y - dy * l / g.h); strokeTo(g, p.x + dx * l / W, p.y + dy * l / g.h); endStroke(g)
 }
 export function resize(g: Night, w: number, h: number) { g.w = w; g.h = h; g.stroke = null }
