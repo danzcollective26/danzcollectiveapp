@@ -22,6 +22,7 @@ export function Sheet({ label, children, guard }: { label: string; children: Rea
 }
 
 export function SettingsPanel({ value, onChange, onGuide }: { value: PinballSettings; onChange: (next: PinballSettings) => void; onGuide?: () => void }) {
+  const [marked, setMarked] = useState(false)
   const row = <K extends keyof PinballSettings>(key: K, title: string, options: [PinballSettings[K], string][], note?: string) => <div className="pinball-set" role="group" aria-label={title}>
     <b>{title}</b><div>{options.map(([v, name]) => <button key={name} type="button" aria-pressed={value[key] === v} onClick={() => onChange({ ...value, [key]: v })}>{name}</button>)}</div>{note && <small>{note}</small>}
   </div>
@@ -31,7 +32,7 @@ export function SettingsPanel({ value, onChange, onGuide }: { value: PinballSett
     {row('vibration', 'Vibración', [[true, 'Sí'], [false, 'No']])}
     {row('saver', 'Ahorro de batería', [[false, 'No'], [true, 'Sí']])}
     <small>Efectos y ahorro cambian al empezar la siguiente partida.</small>
-    {onGuide && <button type="button" className="pinball-back" onClick={onGuide}>VER LA GUÍA EN LA PRÓXIMA PARTIDA</button>}
+    {onGuide && <button type="button" className="pinball-back" disabled={marked} onClick={() => { setMarked(true); onGuide() }}>{marked ? '✓ LA VERÁS EN LA PRÓXIMA PARTIDA' : 'VER LA GUÍA EN LA PRÓXIMA PARTIDA'}</button>}
   </div>
 }
 
@@ -45,12 +46,12 @@ export type EndInfo = {
   def: TableDef; score: number; /** Record before this session. */ before: number; missionsLeft: string[]
   challenge: number | null; /** Table that opened with this session. */ opened: TableDef | null
   /** Next table still closed, with the missions already done towards it. */ next: { def: TableDef; missions: number } | null
-  feat: string; ranked: boolean; week: ReactNode; night: ReactNode
+  feat: string; /** Borrowed for a challenge: the score is not kept. */ lent: boolean; ranked: boolean; week: ReactNode; night: ReactNode
 }
 /** End of a session: the score first, one goal, and one button to play again. */
 export function EndSheet({ info, onAgain, onOpen, onExit }: { info: EndInfo; onAgain: () => void; onOpen: (t: TableDef) => void; onExit: () => void }) {
   const { def, score, before, challenge, opened, next } = info
-  const rank = rankFor(def, score), goal = def.ranks.findIndex(r => score < r), record = score > before
+  const rank = rankFor(def, score), goal = def.ranks.findIndex(r => score < r), record = score > before && !info.lent
   const [picture, setPicture] = useState<Blob | null>(null), [note, setNote] = useState('')
   // The picture is ready before the tap: phones only open the share sheet right after one.
   useEffect(() => { let on = true; void drawCard(def, score, rank >= 0 ? RANK_NAMES[rank] : '', info.feat).then(b => { if (on) setPicture(b) }).catch(() => undefined); return () => { on = false } }, [def, score, rank, info.feat])
@@ -58,10 +59,10 @@ export function EndSheet({ info, onAgain, onOpen, onExit }: { info: EndInfo; onA
   return <Sheet label="Fin de la sesión" guard>
     <div className="pinball-end-top"><span className="pinball-kicker">{def.name}</span><button type="button" onClick={onExit}>SALIR</button></div>
     <h1 className="pinball-end-score">{fmt(score)}</h1>
-    <p className="pinball-end-line">{record && before > 0 ? <b>¡RÉCORD NUEVO!</b> : record ? <b>Tu primer récord</b> : <>Tu récord: {fmt(before)}</>}{rank >= 0 ? ` · ${RANK_NAMES[rank]}` : ''}</p>
+    <p className="pinball-end-line">{record && before > 0 ? <b>¡RÉCORD NUEVO!</b> : record ? <b>Tu primer récord</b> : info.lent ? <>Mesa prestada para el reto: no guarda récord</> : <>Tu récord: {fmt(before)}</>}{rank >= 0 ? ` · ${RANK_NAMES[rank]}` : ''}</p>
     {challenge !== null && <p className="pinball-end-goal">{score > challenge ? '¡RETO SUPERADO! Devuélveselo.' : `Te han faltado ${fmt(challenge - score + 1)} para superar el reto.`}</p>}
     {opened ? <p className="pinball-end-goal">Se abre <b>{opened.name}</b>.</p>
-      : goal >= 0 ? <p className="pinball-end-goal">Te faltan <b>{fmt(def.ranks[goal] - score)}</b> para {RANK_NAMES[goal]}{next && next.def.unlock?.rank === goal ? ` y abrir ${next.def.name}` : ''}.{next ? ` También se abre con misiones: llevas ${Math.min(next.missions, MISSIONS_TO_OPEN)} de ${MISSIONS_TO_OPEN}.` : ''}</p>
+      : goal >= 0 ? <p className="pinball-end-goal">Te faltan <b>{fmt(def.ranks[goal] - score)}</b> para {RANK_NAMES[goal]}{next && next.def.unlock?.rank === goal ? ` y abrir ${next.def.name}` : ''}.{next ? ` ${next.def.name} también se abre con ${MISSIONS_TO_OPEN} misiones de esta mesa: llevas ${Math.min(next.missions, MISSIONS_TO_OPEN)}.` : ''}</p>
       : info.missionsLeft.length > 0 && <p className="pinball-end-goal">Ahora prueba: {info.missionsLeft[0]}.</p>}
     {info.week}{info.night}
     {info.ranked && <ScoreRank board={`pinball-${def.id}` as BoardId} score={score} boards={BOARDS_SHARED}/>}
