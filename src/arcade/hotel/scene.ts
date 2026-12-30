@@ -7,10 +7,10 @@ import type { CastId } from '../edificio/floors.ts'
 import { looseGeometry, roomUniforms, setMood, shared, type RoomUniforms } from '../edificio/materials.ts'
 import { createPeople, type Person } from '../edificio/people.ts'
 import { paintAtlas, type Atlas } from '../edificio/signs.ts'
-import { SCENERY } from './cities.ts'
+import { SCENERY, SOUVENIRS } from './cities.ts'
 import { cityOf, decorAt, decorOk, dropSpot, goalOf, isTired, nextPlace, payAt, rowsOf, sunSide, type Client, type Local } from './engine.ts'
 import { edge, inkUniforms, printed, setInks, sticker, type InkUniforms } from './ink.ts'
-import { cashOf, CENTER, COUNT, FIRST, openPadOf, padOf, PLACES, ROW, stackOf, stageAt, type Point } from './local.ts'
+import { cashOf, CENTER, COUNT, FIRST, inside, openPadOf, padOf, PLACES, ROW, stackOf, stageAt, type Point } from './local.ts'
 import type { Look } from './looks.ts'
 import { sculptMe } from './me.ts'
 import { DECOR, NIGHTS, type CityId, type DecorId } from './more.ts'
@@ -18,6 +18,8 @@ import { DECOR_SHAPE, mark, petals, rat, tape, token, TROPHY } from './props.ts'
 import { paintStencils } from './stencil.ts'
 import { CREW, makePart, SIGNS, WIDE, type LocalPart } from './parts.ts'
 
+/** Where those things go, from the middle of a room: on the floor at the back and on the wall. */
+const SPOTS = [[2.28, 0, -1.55], [1.75, 1.0, -3.1]] as const
 const PLAIN = { wall: 0, floor: 0 }
 const NEON = ['#ff3f8e', '#4fd0ff', '#d2ff4a', '#a46bff', '#ffb83f'].map(c => new THREE.Color(c))
 const FOV = 26, TILT = 0.97
@@ -35,18 +37,21 @@ export type Scene = {
   fly(place: number, amount: number): void
   /** Looks closely at the player or at a room while something is being chosen; null goes back. */
   focus(on: 'me' | number | null): void
+  /** What is on the screen now, as a picture. */
+  shot(): HTMLCanvasElement
   resize(): void
   dispose(): void
 }
 
-export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
+export function createScene(host: HTMLElement, reduced: boolean, onLost: () => void = () => {}): Scene | null {
   const software = softwareGl()
   let renderer: THREE.WebGLRenderer
   try { renderer = new THREE.WebGLRenderer({ antialias: !software, powerPreference: 'high-performance' }) } catch { return null }
-  let ratio = software ? 0.5 : Math.min(2.25, window.devicePixelRatio || 1), slow = 0.016, frames = 0
+  const best = software ? 0.5 : Math.min(2.25, window.devicePixelRatio || 1); let fine = 0, tries = 0, ratio = best, slow = 0.016, frames = 0
   if (new URLSearchParams(location.search).has('nitido')) ratio = window.devicePixelRatio || 1
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(new THREE.Color().setStyle('#121214', THREE.LinearSRGBColorSpace))
   Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block' }); host.append(renderer.domElement)
+  const lost = (e: Event) => { e.preventDefault(); onLost() }; renderer.domElement.addEventListener('webglcontextlost', lost)
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 4, 80), trash = new Set<{ dispose(): void }>(), keep = <T extends { dispose(): void }>(o: T) => { trash.add(o); return o }
   const { person, dress: clothe, move, shape, boxShape, blob, disc } = createPeople(keep, true)
 
@@ -131,6 +136,12 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
   const FLAKES = 90, snow = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(0.05, 0.05)), keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false })), FLAKES); snow.frustumCulled = false; snow.visible = false; scene.add(snow)
   const visitors = new Map<string, Person>(), visitor = (id: CastId) => { let p = visitors.get(id); if (!p) { p = person(world, skin, id, { x: 0, z: 0, act: 'stand' }, cut.me); visitors.set(id, p) } return p }
 
+  // Beams of the DROP: five cones of light that sweep the place, one draw call.
+  const BEAMS = 5, beamShape = keep(new THREE.ConeGeometry(1, 1, 20, 1, true)); beamShape.translate(0, -0.5, 0)
+  const beams = new THREE.InstancedMesh(beamShape, keep(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })), BEAMS); beams.frustumCulled = false; beams.visible = false; beams.renderOrder = 6; scene.add(beams); for (let i = 0; i < BEAMS; i++) beams.setColorAt(i, NEON[i])
+  // Something of each city inside the rooms, all of it in two draw calls.
+  const gifts = [0, 1].map(() => { const m = new THREE.InstancedMesh(shape(SOUVENIRS.madrid[0]), skin, COUNT); m.frustumCulled = false; m.count = 0; world.add(m); return m }); let given = ''
+
   /* ---------- paper ---------- */
   const BITS = 220, bits = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(0.09, 0.14)), keep(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), BITS); bits.frustumCulled = false; scene.add(bits)
   const bit = Array.from({ length: BITS }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), spin: 0 })), hidden = new THREE.Matrix4().makeScale(0, 0, 0); let nextBit = 0
@@ -139,6 +150,7 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
 
   /* ---------- camera ---------- */
   let aim: 'me' | number | null = null, zoom = 1, lift = 0, aside = 0, width = 1, height = 1, clock = 0, near = 0, placed = false, mine: Point = { x: 0, z: 1 }
+  let was = false, punch = 0
   const eye = new THREE.Vector3(0, 0, 0), probe = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), euler = new THREE.Euler()
   const resize = () => { const r = host.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height); renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); const tan = Math.tan(FOV * Math.PI / 360); near = Math.max((height < 480 ? 6.6 : 9.2) / 2 / tan, 7.6 / 2 / tan / camera.aspect) }
   resize()
@@ -149,7 +161,9 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
   const paint = paintAtlas().then(a => { atlas = a; paintFloor(); posters.map = tubes.map = keep(a.texture); posters.needsUpdate = tubes.needsUpdate = true })
 
   return {
-    ready: paint.then(() => ready), resize, party: (at, count = 60) => burst(at ?? mine, count),
+    ready: paint.then(() => ready), resize,
+    shot() { const c = document.createElement('canvas'), from = renderer.domElement; c.width = from.width; c.height = from.height; renderer.render(scene, camera); c.getContext('2d')?.drawImage(from, 0, 0); return c },
+    party: (at, count = 60) => burst(at ?? mine, count),
     cheer(place) { const p = parts.get(`p${place}`); if (p) { p.flash = Math.max(p.flash, 0.4); p.crew.forEach(c => { if (c && c.hop < 0.3) c.hop = 1 }) } },
     focus(on) { aim = on },
     fly(place, amount) { const at = cashOf(place), n = Math.min(14, 2 + Math.ceil(amount)); for (let i = 0; i < n; i++) flying.push({ from: new THREE.Vector3(at.x + (Math.random() - 0.5) * 0.7, 0.1 + i * 0.05, at.z + (Math.random() - 0.5) * 0.5), t: -i * 0.035, place }) },
@@ -170,7 +184,7 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
       const room = typeof aim === 'number' ? PLACES[aim] : null, wide = camera.aspect > 1.1; zoom += ((aim === 'me' ? 0.4 : room ? wide ? 0.62 : 0.86 : 1) - zoom) * ease; lift += ((aim === null ? 0 : wide ? aim === 'me' ? -0.35 : 0.2 : aim === 'me' ? 1.15 : 1.9) - lift) * ease; aside += ((aim !== null && wide ? seen * zoom * 0.2 : 0) - aside) * ease
       if (aim === 'me') { tx = g.me.x; tz = g.me.z } else if (room) { tx = -room.side * CENTER; tz = -room.row * ROW - 1.3 }
       eye.x += (tx - eye.x) * ease; eye.z += (tz - eye.z) * ease
-      { const d = near * zoom, x = eye.x + aside, z = eye.z + lift; camera.position.set(x, Math.sin(TILT) * d + 0.4, z + Math.cos(TILT) * d); camera.lookAt(x, 0.4, z) } camera.updateMatrixWorld(); air.uOrigin.value.set(eye.x, 0, eye.z)
+      { if (wild && !was) punch = 1; was = wild; punch = Math.max(0, punch - dt * 1.8); const kick = reduced ? 1 : 1 - punch * punch * 0.13 - (wild ? beat * 0.012 : 0), d = near * zoom * kick, x = eye.x + aside + (reduced ? 0 : Math.sin(clock * 53) * punch * 0.06), z = eye.z + lift; camera.position.set(x, Math.sin(TILT) * d + 0.4, z + Math.cos(TILT) * d); camera.lookAt(x, 0.4, z) } camera.updateMatrixWorld(); air.uOrigin.value.set(eye.x, 0, eye.z)
 
       for (let r = 0; r < rows; r++) ask(partAt(`r${r}`, 0, -r * ROW, -1), r ? 'suelo' : 'entrada', 0, false)
       PLACES.forEach((place, i) => {
@@ -255,13 +269,20 @@ export function createScene(host: HTMLElement, reduced: boolean): Scene | null {
       const guest: CastId | null = !e ? null : e.kind === 'vecino' ? 'crowd5' : (['baul', 'leon', 'alpi'] as const).find(k => k === e.kind) ?? null; if (guest) visitor(guest)
       for (const [id, p] of visitors) { p.root.visible = id === guest; if (p.root.visible && e) { p.x = e.x; p.z = e.z; p.ry = e.ry; p.act = guest === 'baul' ? 'drink' : guest === 'crowd5' ? 'sing' : 'stand'; move(p, clock, beat, wild, dt, true) } }
 
+      const light = beams.material as THREE.MeshBasicMaterial; light.opacity += ((wild ? 0.1 + (reduced ? 0.02 : beat * 0.12) : 0) - light.opacity) * Math.min(1, dt * 9); beams.visible = light.opacity > 0.004
+      if (beams.visible) { const sway = reduced ? 0.3 : clock; for (let i = 0; i < BEAMS; i++) beams.setMatrixAt(i, m4.compose(probe.set(eye.x + (i - 2) * 1.9, 5.4, eye.z - 1.5 + (i % 2) * 1.6), quat.setFromEuler(euler.set(Math.sin(sway * 1.3 + i * 1.9) * 0.45, 0, Math.sin(sway * 1.7 + i * 1.3) * 0.5)), one.set(1.15, 6.6, 1.15))); beams.instanceMatrix.needsUpdate = true }
+      const now = `${city.id}${g.rooms.map(r => r.level ? 1 : 0).join('')}`
+      if (now !== given) { given = now; gifts.forEach((m, k) => { m.geometry = shape(SOUVENIRS[city.id][k]); m.count = 0; g.rooms.forEach((r, i) => { if (!r.level) return; const at = inside(i, SPOTS[k][0], SPOTS[k][2]); m.setMatrixAt(m.count++, m4.compose(probe.set(at.x, SPOTS[k][1], at.z), quat.identity(), one.setScalar(1))) }); m.instanceMatrix.needsUpdate = true }) }
+
       let any = false; for (let i = 0; i < BITS; i++) { const q = bit[i]; if (q.life <= 0) continue; any = true; q.life -= dt; if (q.life <= 0 || q.p.y < 0) { q.life = 0; bits.setMatrixAt(i, hidden); continue } q.v.y -= 5 * dt; q.v.multiplyScalar(1 - dt * 1.3); q.p.addScaledVector(q.v, dt); bits.setMatrixAt(i, m4.compose(q.p, quat.setFromEuler(euler.set(clock * 5 + q.spin, q.spin, clock * 4)), one.setScalar(Math.min(1, q.life * 2.5)))) } if (any) bits.instanceMatrix.needsUpdate = true
 
       renderer.render(scene, camera)
       // Give up sharpness before smoothness.
-      if (!software && ++frames > 40 && dt < 0.2) { slow = slow * 0.96 + dt * 0.04; if (slow > 0.026 && ratio > 1.1) { ratio = Math.max(1, ratio * 0.82); slow = 0.016; frames = 0; resize() } }
+      if (!software && ++frames > 40 && dt < 0.2) { slow = slow * 0.96 + dt * 0.04; if (slow > 0.026 && ratio > 1.1) { ratio = Math.max(1, ratio * 0.82); slow = 0.016; frames = 0; fine = 0; resize() }
+        // Two smooth minutes give one step back, twice at most: it does not go up and down for ever.
+        else if (ratio < best && tries < 2 && (fine = slow < 0.0185 ? fine + dt : 0) > 120) { tries++; fine = 0; frames = 0; ratio = Math.min(best, ratio / 0.82); resize() } }
     },
-    dispose() { workers.forEach(w => w.terminate()); jobs.clear(); for (const p of parts.values()) strip(p); for (const m of [boxes, rims, bills, bits, snow]) m.dispose(); trash.forEach(o => o.dispose()); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove() },
+    dispose() { renderer.domElement.removeEventListener('webglcontextlost', lost); workers.forEach(w => w.terminate()); jobs.clear(); for (const p of parts.values()) strip(p); for (const m of [boxes, rims, bills, bits, snow, beams, ...gifts]) m.dispose(); trash.forEach(o => o.dispose()); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove() },
   }
 }
 /** Towards a place of another row one goes through the aisle first. */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buyDecor, canTour, goOnTour, handOrder, happenNow, orderShare, ORDERS, payAt, prizeReady, stockRoom, takePrize, worth, createLocal, GOALS, parse, priceAt, route, serialize, startDrop, stationCost, step, TIRED, upgradeMe, upgradeStaff, upgradeStation, VIP_TIMES, type Event, type Local } from '../src/arcade/hotel/engine.ts'
+import { buyDecor, canTour, goOnTour, handOrder, happenNow, orderShare, ORDERS, payAt, prizeReady, prizeReward, stockRoom, takePrize, worth, createLocal, GOALS, parse, priceAt, route, serialize, startDrop, stationCost, step, TIRED, upgradeMe, upgradeStaff, upgradeStation, VIP_TIMES, type Event, type Local } from '../src/arcade/hotel/engine.ts'
 import { DECOR, DISCS, LEON, PRIZES, type Kind } from '../src/arcade/hotel/more.ts'
 import { cashOf, COUNT, FIRST, openPadOf, padOf, PLACES, ROW, slotsAt, SLOTS, inside, stackOf, walkable } from '../src/arcade/hotel/local.ts'
 import { makePart } from '../src/arcade/hotel/parts.ts'
@@ -98,9 +98,9 @@ test('orders are always possible, pay once and bring records', () => {
 })
 test('records, scenery and tours make everything pay more; prizes pay once', () => {
   const g = full(), base = payAt(g, 2); g.discs = DISCS.map(d => d.id); assert.ok(payAt(g, 2) > base * 1.6); g.loops = 1e9; for (const d of DECOR) { assert.ok(buyDecor(g, d.id)); assert.equal(buyDecor(g, d.id), false); assert.ok(walkable(d.at.x, d.at.z, COUNT / 2) || Math.abs(d.at.x) > 2) }
-  const k = PRIZES.findIndex(p => p.of === 'discs' && p.need === 24); assert.ok(prizeReady(g, k)); assert.equal(takePrize(g, k), Math.round(PRIZES[k].pays * worth(g))); assert.equal(takePrize(g, k), 0)
-  assert.ok(canTour(g)); const prizes = [...g.prizes]; assert.ok(goOnTour(g)); assert.equal(g.city, 1); assert.equal(g.discs.length, 24); assert.deepEqual(g.prizes, prizes); assert.equal(g.decor.length, 0); assert.equal(g.rooms.filter(r => r.level).length, 3); assert.ok(payAt(g, 2) > 10 * 1.6 * 1.5); assert.equal(goOnTour(g), false); play(g, 240); assert.ok(g.rooms[3].level > 0, 'the next city can be played')
-  const back = parse(serialize(g))!; assert.equal(back.city, 1); assert.equal(back.discs.length, 24); assert.deepEqual([...back.prizes].sort(), [...g.prizes].sort())
+  const k = PRIZES.findIndex(p => p.of === 'discs' && p.need === 24); assert.ok(prizeReady(g, k)); const due = prizeReward(g, k); assert.ok(due > worth(g) * 10); assert.equal(takePrize(g, k), due); assert.equal(takePrize(g, k), 0)
+  assert.equal(canTour(g), false, 'Tomy first'); g.rooms[COUNT - 1].served = 10; assert.ok(canTour(g)); const prizes = [...g.prizes]; assert.ok(goOnTour(g)); assert.equal(g.city, 1); assert.equal(g.discs.length, DISCS.length); assert.deepEqual(g.prizes, prizes); assert.equal(g.decor.length, 0); assert.equal(g.rooms.filter(r => r.level).length, 3); assert.ok(payAt(g, 2) > 10 * 1.6 * 1.5); assert.equal(goOnTour(g), false); play(g, 240); assert.ok(g.rooms[3].level > 0, 'the next city can be played')
+  const back = parse(serialize(g))!; assert.equal(back.city, 1); assert.equal(back.discs.length, DISCS.length); assert.deepEqual([...back.prizes].sort(), [...g.prizes].sort())
 })
 test('a save from before the board still opens, and rubbish in the new parts is ignored', () => {
   const old = parse('{"v":1,"loops":50,"goal":12,"rooms":[{"level":2},{"level":2},{"level":3},{"level":1},{"level":0},{"level":0},{"level":0},{"level":0}],"done":{"mine":9}}')!; assert.equal(old.rooms.length, COUNT); assert.equal(old.done.mine, 9); assert.equal(old.city, 0); run(old, 2); assert.equal(old.orders.length, ORDERS)

@@ -2049,6 +2049,8 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 ## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12/2026
 
+- **IS-LOCAL-2 · 30/12/2026 · «Los cinco bloques».** PR 226. El propietario eligió **«Publicar»** el 30/12/2026 a las 20:58. Detalle en `docs/DANZ_IDLE_STUDIO.md`. Falta: oír el sonido, fluidez en móvil real, visto bueno de las frases y un sí aparte para la medición anónima.
+
 - **Petición:** «el juego se siente como si no tuvieras que hacer absolutamente nada (…) funcionaría bien si fuera al estilo de los juegos de hotel típicos, donde vas mejorando estaciones, vas mejorando personas que trabajan en las estaciones».
 - **Estado:** implementado en rama, sin fusionar. **Prioridad:** alta.
 - **Segunda petición (27/12, tras jugarlo):** «Esto mola, es la idea. Menos copia de esos juegos a nivel gráfico pero mola mucho la idea» y «Métele mucho más contenido». Hecho: estética de cartel impreso, 4 salas más, sucesos, encargos, discos, decoración, premios y gira.

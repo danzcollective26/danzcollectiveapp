@@ -51,24 +51,24 @@ test('stations and people are bought from the sign of the room, and the save is 
   await page.getByRole('button', { name: /^Tú/ }).click(); await page.getByRole('button', { name: /^Mejorar piernas/ }).click(); await expect(page.getByText('1/5')).toBeVisible(); await page.getByRole('button', { name: 'Cerrar' }).click()
   // The thumb: pressing and dragging moves the player.
   const [x] = await where(page), box = (await page.locator('.lo-view').boundingBox())!, cx = box.x + box.width / 2, cy = box.y + box.height * 0.72; await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 60, cy, { steps: 3 }); await expect.poll(async () => (await where(page))[0], { timeout: 20_000 }).toBeGreaterThan(x + 0.8); await page.mouse.up()
-  for (const name of ['Salir del juego', 'Poner música']) { const b = (await page.getByRole('button', { name }).boundingBox())!; expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44) }
+  for (const name of ['Salir del juego', 'Poner sonido']) { const b = (await page.getByRole('button', { name }).boundingBox())!; expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44) }
   await page.getByRole('button', { name: 'Salir del juego' }).click(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
-  const saved = await page.evaluate(key => ({ mine: JSON.parse(localStorage.getItem(key)!) as { rooms: { level: number; staff: number }[]; me: { legs: number } }, others: Object.keys(localStorage).filter(k => /^danz-idle/.test(k) && k !== key) }), KEY)
+  const saved = await page.evaluate(key => ({ mine: JSON.parse(localStorage.getItem(key)!) as { rooms: { level: number; staff: number }[]; me: { legs: number } }, others: Object.keys(localStorage).filter(k => /^danz-idle/.test(k) && !k.startsWith('danz-idle-local')) }), KEY)
   expect(saved.mine.rooms[0]).toMatchObject({ level: 2, staff: 1 }); expect(saved.mine.me.legs).toBe(1); expect(saved.others).toEqual([])
 })
 test('the board hands orders, scenery, prizes and records, and the tour takes the place to another city', async ({ page }) => {
   test.slow(); await page.emulateMedia({ reducedMotion: 'reduce' })
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
-  const rooms = Array.from({ length: 12 }, () => ({ level: 2 })), orders = [{ kind: 'mine', place: 2, need: 5, from: 0, reward: 500, disc: true }, { kind: 'boxes', place: 2, need: 500, from: 0, reward: 10, disc: false }, { kind: 'vip', place: 2, need: 1, from: 0, reward: 10, disc: false }]
+  const rooms = Array.from({ length: 12 }, () => ({ level: 2, served: 10 })), orders = [{ kind: 'mine', place: 2, need: 5, from: 0, reward: 500, disc: true }, { kind: 'boxes', place: 2, need: 500, from: 0, reward: 10, disc: false }, { kind: 'vip', place: 2, need: 1, from: 0, reward: 10, disc: false }]
   await page.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw) }, [KEY, JSON.stringify({ v: 1, loops: 5000, goal: 14, rooms, orders, done: { mine: 12 } })])
   await page.goto(URL_NEW); await page.getByRole('button', { name: /^Tablón/ }).click({ timeout: 60_000 }); const board = page.getByRole('dialog', { name: 'Tablón' })
   await board.getByRole('button', { name: 'Entregar' }).click(); await expect(page.getByText('Disco nuevo')).toBeVisible()
-  await board.getByRole('tab', { name: 'Discos' }).click(); await expect(board.getByText('1 de 24')).toBeVisible()
+  await board.getByRole('tab', { name: 'Discos' }).click(); await expect(board.getByText('1 de 30')).toBeVisible()
   await board.getByRole('tab', { name: 'Decorar' }).click(); await board.getByRole('button', { name: /^Comprar Sofá/ }).click(); await expect(board.getByRole('button', { name: /^Mover/ })).toBeVisible()
   await board.getByRole('tab', { name: 'Premios' }).click(); await board.getByRole('button', { name: 'Recoger Primera noche' }).click(); await expect(board.getByText('Hecho').first()).toBeAttached()
   expect(await board.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   await board.getByRole('tab', { name: 'Gira' }).click(); await board.getByRole('button', { name: 'Irse a Ibiza' }).click(); await board.getByRole('button', { name: /^Sí/ }).click(); await expect(board).toBeHidden(); await expect(page.getByText('¡Hola, Ibiza!')).toBeVisible()
-  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as { city: number; discs: string[]; rooms: { level: number }[] }, KEY); expect(saved.city).toBe(1); expect(saved.discs).toHaveLength(1); expect(saved.rooms.filter(r => r.level)).toHaveLength(3); expect(errors).toEqual([])
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as { city: number; discs: string[]; rooms: { level: number }[] }, KEY); expect(saved.city).toBe(1); expect(saved.discs).toHaveLength(2); expect(saved.rooms.filter(r => r.level)).toHaveLength(3); expect(errors).toEqual([])
 })
 test('the hands, the clothes, the paint, the team and the nights', async ({ page }) => {
   test.setTimeout(300_000); await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -103,6 +103,27 @@ test('the hands, the clothes, the paint, the team and the nights', async ({ page
   await page.getByRole('button', { name: 'Salir del juego' }).click(); await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as { look: { top: number; hair: number }; paint: { floor: number }[]; posts: number[] }, KEY)
   expect(saved.look).toMatchObject({ top: 2, hair: 4 }); expect(saved.paint[0].floor).toBeGreaterThan(0); expect(saved.posts[3]).toBe(2); expect(errors).toEqual([])
+})
+test('two windows, a lost drawing, panels that pause and a phone on its side', async ({ page, context }) => {
+  test.setTimeout(240_000); await page.emulateMedia({ reducedMotion: 'reduce' })
+  const rooms = Array.from({ length: 5 }, () => ({ level: 3, staff: 1, stock: 4, energy: 9 }))
+  await context.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw) }, [KEY, JSON.stringify({ v: 1, loops: 9000, goal: 20, rooms, done: { mine: 12 } })])
+  const ready = (p: typeof page) => expect(p.locator('.lo-tags')).toBeAttached({ timeout: 60_000 })
+  await page.goto(URL_NEW); await ready(page)
+  // A panel stops the place, holds the focus and gives it back.
+  await page.getByRole('button', { name: /^Tablón/ }).click(); const board = page.getByRole('dialog', { name: 'Tablón' }), at = () => page.locator('.lo-view').getAttribute('data-at'); await expect(board).toBeFocused(); const was = await at()
+  await page.keyboard.down('ArrowUp'); await page.waitForTimeout(500); await page.keyboard.up('ArrowUp'); expect(await at()).toBe(was)
+  await board.getByRole('tab', { name: 'Noches' }).click(); await expect(board.getByText('La noche de hoy')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.getByRole('button', { name: /^Tablón/ })).toBeFocused()
+  // On its side the sheet of a room fits, with its cross.
+  const size = page.viewportSize()!; await page.setViewportSize({ width: 844, height: 390 }); await page.locator('.lo-tag').first().evaluate(e => (e as HTMLElement).click()); const sheet = (await page.locator('.ed-sheet').boundingBox())!, cross = (await page.locator('.ed-sheet .ed-close').boundingBox())!
+  expect(sheet.y).toBeGreaterThanOrEqual(0); expect(cross.y).toBeGreaterThanOrEqual(0); expect(sheet.y + sheet.height).toBeLessThanOrEqual(390); await page.keyboard.press('Escape'); await page.setViewportSize(size)
+  // The window that opens later has the game; the first one stops until it is asked to go on.
+  const other = await context.newPage(); await other.emulateMedia({ reducedMotion: 'reduce' }); await other.goto(URL_NEW); await ready(other); const sign = page.getByRole('alertdialog', { name: 'Abierto en otra ventana' }); await expect(sign).toBeVisible(); await other.close()
+  await sign.getByRole('button', { name: 'Seguir aquí' }).click(); await ready(page); await expect(sign).toBeHidden()
+  await page.locator('.lo-view canvas').evaluate(c => (c as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
+  await page.getByRole('button', { name: 'Volver a cargar' }).click(); await ready(page)
+  // The photo is made on the phone.
+  await page.getByRole('button', { name: /^Tú/ }).click(); await page.getByRole('button', { name: 'Foto del local' }).click(); await expect(page.getByRole('img', { name: 'Foto del local' })).toBeVisible()
 })
 test('the library opens it in place of the old Idle Studio, which keeps its link and its save', async ({ page }) => {
   test.slow(); await page.emulateMedia({ reducedMotion: 'reduce' })

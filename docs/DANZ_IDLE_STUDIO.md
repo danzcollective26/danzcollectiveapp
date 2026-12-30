@@ -278,7 +278,7 @@ estilo de los juegos de hotel: mejorar estaciones y a las personas que trabajan 
 - **Tensión:** los clientes pierden la paciencia y bajan las estrellas, que deciden cuánta gente llega. Cada minuto y
   pico entra un VIP que solo se fía de ti y paga ×8. El DROP paga ×3 durante 12 s y despierta a todos.
 - **Precios:** `local.ts`. `tests/hotelBot.ts` juega solo para ajustarlos: abre la primera sala hacia el minuto 3 y las doce
-  hacia la hora si clava los gestos, o la hora y veinte si los ignora. Una persona tarda bastante más.
+  entre los 35 y los 55 minutos según cómo gaste. Una persona tarda bastante más.
 - **Estética propia (27/12):** el propietario aprobó la mecánica («Esto mola, es la idea») y pidió «menos copia de esos
   juegos a nivel gráfico». Las salas llevan los colores reales de cada cosa, algo más suaves y con un toque del color de la sala («los colores más naturales»), y superficies limpias (la trama de puntos se quitó el mismo día: «el acabado sobre las salas es raro»);
   la gente es una pegatina a todo color con borde y proporciones de adulto; el suelo es un almacén con cinta y nombres
@@ -312,3 +312,28 @@ estilo de los juegos de hotel: mejorar estaciones y a las personas que trabajan 
 Sin tarjeta gráfica (`src/arcade/edificio/software.ts`), los dos en 3D dibujan a media resolución y sin suavizado: va el triple de rápido. En un móvil normal no cambia nada. Para capturas nítidas, `&nitido`.
 
 En El Local nadie de la cola ni de las salas se cansa hasta que el jugador atiende a su primer cliente: quien está aprendiendo no se queda con la sala vacía.
+
+### Los cinco bloques del examen (30/12/2026, PR 226, publicar aprobado por el propietario)
+
+El propietario eligió «Los cinco bloques» tras el examen del equipo de especialistas. Todo sigue la regla de que parado no se gana nada.
+
+- **Partida a salvo** (`save.ts`): copia de reserva, aviso si la partida está dañada (la dañada se guarda aparte), una sola
+  ventana escribe a la vez y la otra se queda quieta. El DROP y la noche en marcha sobreviven a recargar. Si el móvil
+  suelta el 3D, el juego se para, guarda y ofrece volver a cargar.
+- **Pausa** con cualquier panel abierto; el foco entra, se queda y vuelve. Las hojas caben siempre (horizontal incluido).
+  Los avisos salen de uno en uno. Se abre sin conexión también por enlace (`scripts/service-worker.js`).
+- **Tu cliente es tuyo:** el equipo ya no termina al que estás atendiendo.
+- **Economía** (`GROWTH`, `STEP`, `cityCost` en `engine.ts`), medida con `tests/hotelBot.ts`: quien mejora con cabeza abre las doce
+  salas en 34 a 40 minutos; quien solo ahorra no llega en tres horas. Cada ciudad dura de 21 a 33 minutos de bot.
+  Antes: ahorrar tardaba 36 minutos y mejorar 62, y las ciudades bajaban de 31 a 4.
+- **Estrellas:** bajan con esperas y sustos. Con cuatro o más vienen más VIP y las noches pagan más, pero la gente aguanta menos.
+- **Gira:** pide diez clientes en la Sala, da un disco propio de cada ciudad (30 en total) y dice qué se pierde.
+- **Gestos** con tres dificultades (salas al 4 y al 8). «Clava el ritmo» va a 124 BPM y espera al compás de la canción.
+- **La noche de hoy** (`dailyNight`): una de las seis noches con una pega, igual para todos y distinta cada día. Paga el doble y
+  cada tres da un disco. No jugarla no quita nada.
+- **Sonido** (`sound.ts`, sin archivos de audio): música y efectos por separado y recordados, una pista por sala, escala propia
+  por ciudad y mezcla para altavoz de móvil. Medido, no escuchado.
+- **Foto del local** (`photo.ts`), «Cómo se juega» y «Algo falla» en «Tú». La foto no sale del móvil hasta compartirla.
+- **Espectáculo:** focos, público y golpe de cámara en el DROP (quieto si se pide menos movimiento), dos objetos de cada ciudad
+  en cada sala y frases de cada persona al llegar y al dormirse (`SAYS` en `team.ts`, **sin aprobar**).
+- **Sin hacer:** medición anónima (necesita un sí aparte) y bajar el número de dibujos por imagen.
