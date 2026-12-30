@@ -6,7 +6,7 @@ self.Portada = d => {
   const boton = (c, x, f, voz) => { const b = el('button', c, x); b.type = 'button'; if (voz) b.setAttribute('aria-label', voz); b.onclick = f; return b; };
   const fondo = (c, m) => { const s = el('span', c); s.setAttribute('aria-hidden', 'true'); if (m && m.img) s.style.backgroundImage = `url("${m.img}")`; if (m && m.at) s.style.backgroundPosition = m.at; return s; };
   const raiz = el('main', 'portada'); raiz.hidden = true; raiz.style.setProperty('--acento', d.acento); raiz.setAttribute('aria-label', 'Menú de ' + d.titulo); document.body.append(raiz);
-  let pag = 'portada', padre = null, hoja = false;
+  let pag = 'portada', padre = null, hoja = false, vista = false;
   const plano = () => d.carteles().flatMap(m => m.hijos ? m.hijos : [m]);
   const ve = (p, m = null) => { pag = p; padre = m; hoja = false; pinta(); (raiz.querySelector('.p-carteles [aria-pressed=true]') || raiz.querySelector(p === 'portada' ? '.p-cambiar' : '.p-cartel'))?.focus({ preventScroll: true }); };
   const cabecera = () => {
@@ -29,6 +29,8 @@ self.Portada = d => {
     const velo = el('div', 'p-fondo'); velo.style.backgroundImage = `url("${d.arte}")`; raiz.append(velo, cabecera());
     if (pag === 'portada') {
       const arte = el('div', 'p-arte'), im = el('img'); im.src = d.arte; im.alt = ''; im.draggable = false; arte.append(im);
+      // Con poca conexión el dibujo tarda: mientras, el título en letras
+      if (!vista) { const n = el('span', 'p-nombre', d.titulo); n.setAttribute('aria-hidden', 'true'); arte.append(n); im.onload = () => { vista = true; n.remove(); }; }
       const muelle = el('div', 'p-muelle'), m = plano().find(x => x.id === sel) || plano()[0], lado = d.lado();
       if (lado.length) { const f = el('div', 'p-lado'); for (const l of lado) { const b = boton('', l.t, l.f); if (l.id) b.id = l.id; f.append(b); } muelle.append(f); }
       const p = el('div', 'p-placa'), tx = el('span'); tx.append(el('b', '', m.n), el('em', '', m.dato || m.q)); p.append(fondo('p-placa-escena', m), tx); if (todos.length > 1) p.append(boton('p-cambiar', 'CAMBIAR', () => ve('modos'), 'Cambiar de modo')); muelle.append(p);

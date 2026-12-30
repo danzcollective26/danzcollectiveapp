@@ -9,7 +9,7 @@ const RED = (() => {
   const AUSENTE = 20;   // segundos que se espera a quien sale de la app
   // Al recargar la página se guarda quién era y por dónde iba: hay veinte segundos para volver al mismo sitio
   let viejo = null; try { const v = JSON.parse(sessionStorage.getItem('merendola.vuelve')); sessionStorage.removeItem('merendola.vuelve'); if (v && Date.now() - v.t < AUSENTE * 1000 && /^[A-Z0-9]{5}$/.test(v.cod) && /^[A-Z0-9]{12}$/.test(v.yo)) viejo = v; } catch { /* sin memoria de sesión se entra de nuevas */ }
-  const r = { abre: null, yo: viejo ? viejo.yo : azar(12), sala: null, aviso: '', aplica: false, u: null };   // u = lo que presta juego.js
+  const r = { abre: null, vieja: false, yo: viejo ? viejo.yo : azar(12), sala: null, aviso: '', aplica: false, u: null };   // u = lo que presta juego.js
 
   // Lo que se puede jugar en una sala. eq: dos equipos de dos; reto y q: lo que pide cada partida
   const MODO = r.MODO = { duelo: { n: 'Duelo', tam: 2, reto: 'red', q: 3, s: 180 }, batalla: { n: 'Batalla', tam: 4, eq: 1, reto: 'redbat', q: 80, s: 180 }, equipos: { n: 'Derribos', tam: 4, eq: 1, reto: 'redeq', q: 8, s: 200 }, futbol: { n: 'Fútbol', tam: 4, eq: 1, reto: 'redfut', q: 3, s: 180 }, salsas: { n: 'Salsas', tam: 4, eq: 1, reto: 'redsal', q: 1e9, s: 80 }, torneo: { n: 'Torneo', tam: 4, reto: 'red', q: 3, s: 180 } };
@@ -29,14 +29,14 @@ const RED = (() => {
   function late() {
     const s = S(); if (!s || !s.lista) return; const a = Date.now(); pide();
     // Este móvil ha estado dormido: el silencio era suyo, no de los demás
-    if (a - (s.late || a) > 5000) { s.oye = a; for (const k in s.visto) s.visto[k] = a; } s.late = a;
+    if (s.corte || a - (s.late || a) > 5000) { s.oye = a; for (const k in s.visto) s.visto[k] = a; } s.late = a;
     if (s.host) {
       const m = s.m; if (m.fase === 'sala') { const l = m.jug.filter(j => j.id === r.yo || a - (s.visto[j.id] || 0) < 9000); if (l.length !== m.jug.length) { m.jug = l; if (l.length < 2) suelta(s); pinta(); } }
       if (m.fase === 'fin') { const j = m.jug.find(j => !j.bot && j.id !== r.yo && !(m.ido || []).includes(j.id) && a - (s.visto[j.id] || 0) > 9000); if (j) return sinEse(j.id); }
       if (m.fase === 'juego' && (a - s.ini > 260000 || m.eq && m.jug.every(j => j.bot || (m.ido || []).includes(j.id) || s.sale && s.sale.has(j.id)))) m.g.forEach((g, i) => { if (g === null) gana(i, m.cr[i][Math.random() * 2 | 0]); });
-      manda({ a: 'mesa', m });
+      manda({ a: 'mesa', m, V: r.u.version });
     } else {
-      manda({ a: 'hola', f: r.u.mia() }); if (!s.m && s.paciencia > 8000 && a - s.t0 > 5000 && s.estado.startsWith('Entrando')) { s.estado = 'Tu amigo ha salido un momento del juego. En cuanto vuelva, entras solo.'; pinta(); } if (!s.m && a - s.t0 > s.paciencia) { r.deja(); r.aviso = 'No encuentro la sala ' + s.cod + '. Mira que el código esté bien y que siga abierta.'; pinta(); }
+      manda({ a: 'hola', f: r.u.mia() }); if (!s.m && s.paciencia > 8000 && a - s.t0 > 5000 && s.estado.startsWith('Entrando')) { s.estado = 'Tu amigo no está ahora mismo.'; pinta(); } if (!s.m && s.paciencia > 8000 && !s.nadie && a - s.t0 > 20000) { s.nadie = true; pinta(); } if (!s.m && a - s.t0 > s.paciencia) { r.deja(); r.aviso = 'No encuentro la sala ' + s.cod + '. Mira que el código esté bien y que siga abierta.'; pinta(); }
       // En la sala, quien invita puede estar en otra aplicación mandando el enlace: su móvil duerme la página y no por eso se ha ido
       // Con la partida en marcha, si calla, la sala pasa al siguiente de la lista
       else if (s.m && !s.corte && a - s.oye > (s.m.fase === 'sala' ? 180000 : 9000)) { const l = s.m.jug.filter(j => !j.bot && j.id !== s.jefe && !(s.m.ido || []).includes(j.id) && (j.id === r.yo || a - (s.visto[j.id] || 0) < 9000)); if (l[0] && l[0].id === r.yo) hereda(s.jefe); }
@@ -53,7 +53,15 @@ const RED = (() => {
   function llega(o) {
     const s = S(); if (!o || typeof o !== 'object' || typeof o.de !== 'string' || o.de.length > 20 || o.de === r.yo) return;
     // Otro móvil lleva ya esta sala: el que vuelve se pone a la cola. Si empatan, vale quien entró antes
-    if (s.host && o.a === 'mesa' && buena(o.m) && s.m.jug.some(j => j.id === o.de)) { const d = o.m.e - s.m.e, k = id => s.m.jug.findIndex(j => j.id === id); if (d > 0 || !d && k(o.de) < k(r.yo)) { s.host = false; s.jefe = null; suelta(s); } else return late(); }
+    // La cifra sube de una en una: un salto grande es un mensaje falso
+    if (o.a === 'mesa' && o.m && (o.m.e > 1000 || s.m && o.m.e - s.m.e > 5)) return;
+    if (s.host && o.a === 'mesa' && buena(o.m)) {
+      const d = o.m.e - s.m.e, k = id => s.m.jug.findIndex(j => j.id === id), a = k(o.de), cede = d > 0 || !d && (a < 0 ? o.de < r.yo : a < k(r.yo)); if (!cede) return late(); s.host = false; s.jefe = null; suelta(s);
+      // Tras un corte la otra sala ya no cuenta con este móvil: se entra de nuevas
+      if (!o.m.jug.some(j => j.id === r.yo) && !s.partida) { s.m = null; s.t0 = Date.now(); s.estado = 'Volviendo a la sala…'; manda({ a: 'hola', f: r.u.mia() }); if (!r.u.jugando()) pinta(); return; }
+    }
+    // Aún sin sentarse y la mesa no se entiende: las versiones no casan
+    if (!s.host && !s.m && o.a === 'mesa' && o.m && typeof o.m === 'object' && !buena(o.m)) { const nueva = !(o.V < r.u.version); r.deja(); r.vieja = nueva; r.aviso = nueva ? 'Tu amigo tiene una versión más nueva del juego. Actualiza la tuya y vuelve a entrar.' : 'Tu amigo tiene una versión antigua del juego. Dile que cierre y abra la app.'; return pinta(); }
     if (s.host) {
       const m = s.m, j = m.jug.findIndex(p => p.id === o.de); if (s.fueraDe && s.fueraDe.has(o.de)) { if (o.a === 'hola') manda({ a: 'echa', a_: o.de }); return; } s.visto[o.de] = Date.now(); if (o.a !== 'adios' && m.ido && m.ido.includes(o.de)) m.ido = m.ido.filter(k => k !== o.de);
       if (o.a === 'hola' && m.fase === 'sala' && r.u.ficha(o.f)) { if (j >= 0) { if (m.jug[j].f === o.f) return; m.jug[j].f = o.f; } else if (m.jug.length < m.tam) m.jug.push({ id: o.de, f: o.f }); else return manda({ a: 'llena', a_: o.de }); s.estado = ''; pinta(); late(); }
@@ -71,7 +79,7 @@ const RED = (() => {
     if (o.a === 'cierra' && s.jefe === o.de) { if (!s.m) { r.deja(); r.aviso = 'Quien creó la sala la ha cerrado.'; return pinta(); } const l = s.m.jug.filter(j => !j.bot && j.id !== o.de && !(s.m.ido || []).includes(j.id)); s.oye = 0; if (l[0] && l[0].id === r.yo) hereda(o.de); return; }
     if (o.a === 'mesa' && buena(o.m) && (!s.jefe || s.jefe === o.de || s.m && o.m.e > s.m.e && s.m.jug.some(j => j.id === o.de))) {
       if (!o.m.jug.some(p => p.id === r.yo)) { if (o.m.fase !== 'sala') { if (!s.m) { s.t0 = Date.now(); if (s.estado !== DENTRO) { s.estado = DENTRO; pinta(); } } } return; }
-      s.jefe = o.de; s.oye = Date.now(); const antes = JSON.stringify(s.m); s.m = o.m; if (antes !== JSON.stringify(o.m)) { s.estado = ''; juega(); }
+      s.jefe = o.de; s.oye = Date.now(); const antes = JSON.stringify(s.m); s.m = o.m; if (s.mientras) { s.mientras = false; r.u.llega(); } if (antes !== JSON.stringify(o.m)) { s.estado = ''; juega(); }
     }
   }
   // ---------- Cruces ----------
@@ -177,7 +185,7 @@ const RED = (() => {
     if (p.jefe === r.yo && p.ad[k.de] && k.v === p.ad[k.de]) { delete p.ad[k.de]; reparte(g, p); g.feed(o.n + ' ha vuelto'); } const de = n => g.tanks.find(t => t.n === n && t.o.due === k.de);
     if (es && Number.isFinite(k.T)) { const d = k.T - g.T; g.T += Math.abs(d) > 1 ? d : d * .15; }
     for (const a of lista(k.l).slice(0, 4)) {
-      const u = Array.isArray(a) && de(a[0]); if (!u) continue; const [, x, z, y, t, v, h, c, m, s, w, pt] = a; { const b = num(pt, 0, 999), d = b - (u.pts || 0); if (d > 0) { u.pts = b; if (p.jefe === r.yo) g.score[u.team] += Math.min(d, 12); } } u.red = { x: num(x, -46, 46) * p.esp, z: num(z, -46, 46) * p.esp, y: num(y, -99, 99) + giro(p), t: num(t, -99, 99) + giro(p), v: num(v, -40, 40), en: g.now };
+      const u = Array.isArray(a) && de(a[0]); if (!u) continue; const [, x, z, y, t, v, h, c, m, s, w, pt] = a; { const b = num(pt, 0, 999), d = b - (u.pts || 0); if (d > 0) { u.pts = b; if (p.jefe === r.yo) { const c = u.cupo ||= { v: 24, t: Date.now() }, a = Date.now(); c.v = Math.min(24, c.v + (a - c.t) * .006); c.t = a; const x = Math.min(d, 12, c.v); c.v -= x; g.score[u.team] += x; } } } u.red = { x: num(x, -46, 46) * p.esp, z: num(z, -46, 46) * p.esp, y: num(y, -99, 99) + giro(p), t: num(t, -99, 99) + giro(p), v: num(v, -40, 40), en: g.now };
       const n = num(c, 0, 99); if (n > u.deaths) { const by = g.tanks.find(q => q.n === w && q.team !== u.team) || null; if (!u.dead) { u.inv = u.sh = 0; u.boom(by); } u.deaths = n; }
       if (u.dead && !m) { u.dead = 0; u.spawn(); Object.assign(u, { x: u.red.x, z: u.red.z, yaw: u.red.y, tyaw: u.red.t }); } if (!u.dead) { u.hp = num(h, 1, 400, 1); u.d.hp = Math.max(u.d.hp, u.hp); u.sh = 0; u.inv = num(s, 0, 5); }
     }
@@ -201,13 +209,15 @@ const RED = (() => {
       if (hueco > 2) { for (const id in p.otros) p.otros[id].ult = ya; if (hueco > AUSENTE && !p.eq) { g.cerrada = true; return g.fin(false, 'Has estado fuera demasiado tiempo.'); } }
       g.T += dt; for (const k of p.ent.splice(0)) { aplica(g, p, k); if (g.cerrada) return; }
       this.juego(g, dt, p); if ((g.env -= dt) <= 0) { g.env = RITMO[p.nh] || .22; envia(g); }
+      // Duelo: si la conexión cortada es la mía, no gano porque el otro calle
+      if (!p.eq && p.corte) { if (ya - p.corte > AUSENTE * 1000) { corta(s); s.i = undefined; g.cerrada = true; g.mis.nulo = true; return g.fin(false, 'Se ha cortado tu conexión. Esta no cuenta.'); } if ((g.av || 0) < g.now) { g.av = g.now + 2; g.say('Sin conexión. Reintentando…', 1.5); } }
       if (p.eq) {
         // Sin conexión propia no se le quita la partida a nadie: se espera, y si no vuelve se deja en tablas
         if (p.corte) { if (ya - p.corte > 30000) { corta(s); s.i = undefined; g.cerrada = true; g.mis.nulo = true; return g.fin(false, 'Se ha cortado tu conexión.'); } if ((g.av || 0) < g.now) { g.av = g.now + 2; g.say('Sin conexión. Reintentando…', 1.5); } }
         if (p.jefe === r.yo) { for (const id in p.otros) if (!p.ad[id] && mudo(p.otros[id], CALLA)) adopta(g, p, id); }
         else if (!p.corte && (mudo(p.otros[p.jefe], CAMBIO) || p.otros[p.jefe].nada) && p.orden.slice(0, p.orden.indexOf(r.yo)).every(id => id === p.jefe || mudo(p.otros[id], CALLA))) asume(g, p);
       }
-      let espera = ''; if (!p.eq) for (const id in p.otros) { const o = p.otros[id]; if (o.fuera) continue; const calla = (Date.now() - o.ult) / 1000; if (calla > AUSENTE) { fuera(g, p, id); if (g.cerrada) return; } else if (calla > 2.5) { espera = o.n; for (const t of g.tanks) if (t.o.due === id) t.sh = Math.max(t.sh, .3); } if (!o.hay) g.me.inv = 1; }
+      let espera = ''; if (!p.eq && !p.corte) for (const id in p.otros) { const o = p.otros[id]; if (o.fuera) continue; const calla = (Date.now() - o.ult) / 1000; if (calla > AUSENTE) { fuera(g, p, id); if (g.cerrada) return; } else if (calla > 2.5) { espera = o.n; for (const t of g.tanks) if (t.o.due === id) t.sh = Math.max(t.sh, .3); } if (!o.hay) g.me.inv = 1; }
       if (espera && (g.av || 0) < g.now) { g.av = g.now + 2; g.say('Esperando a ' + espera + '…', 1.5); }
       if (!this.sinCierre) this.cierre(g, dt, p);
     },

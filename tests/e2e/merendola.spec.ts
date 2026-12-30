@@ -273,7 +273,9 @@ test('the settings on the cover open and the next mission starts without going t
   await next(); await expect.poll(where).toBe('playprimera0'); await expect(page.locator('#telon')).toBeHidden()
   await page.evaluate('merendola.s.score[0] = 50; merendola.finish()')
   await expect(page.locator('#en2')).toHaveText('Seguir la historia')
-  await next(); await expect.poll(where).toBe('playcamp1')
+  // The second mission shows its card first: who asks for it and what for
+  await next(); await expect(page.locator('#story')).toBeVisible(); await expect(page.locator('#mt')).toHaveText(await page.evaluate('MISIONES[1].n') as string)
+  await page.locator('#mplay').click(); await expect.poll(where).toBe('playcamp1')
   expect(await page.evaluate(`localStorage.getItem('merendola.modo')`)).toBe('"batalla"')
 })
 
@@ -289,11 +291,38 @@ test('every finished match leaves crumbs, losing too, and they open prizes', asy
   const crumbs = () => page.evaluate(`JSON.parse(localStorage.getItem('merendola.migas') || '{"m":0}').m`)
   // Leaving at once gives nothing
   await page.evaluate('merendola.start(); merendola.finish()'); expect(await crumbs()).toBe(0)
-  const play = (win: boolean) => page.evaluate(`(() => { merendola.start(); for (let i = 0; i < 30 * 13; i++) { merendola.step(1 / 30); merendola.s.score[0] = merendola.s.score[1] = 0 } merendola.s.score[${win ? 0 : 1}] = 9; merendola.finish() })()`)
+  const play = (win: boolean, hands = true) => page.evaluate(`(() => { const key = t => dispatchEvent(new KeyboardEvent(t, { code: 'KeyW' })); merendola.start(); if (${hands}) key('keydown'); for (let i = 0; i < 30 * 13; i++) { merendola.step(1 / 30); merendola.s.score[0] = merendola.s.score[1] = 0 } merendola.s.score[${win ? 0 : 1}] = 9; key('keyup'); merendola.finish() })()`)
+  // Nor does leaving the phone on the table
+  await play(true, false); expect(await crumbs()).toBe(0)
   await play(false); expect(await crumbs()).toBe(1)
   await expect(page.locator('#mig')).toContainText('+1 miga. Te falta 1 para «Micrófono»')
   await play(true); expect(await crumbs()).toBe(3)
   await expect(page.locator('#eg')).toContainText('Micrófono')
+})
+
+test('the game open in two windows keeps what is won in both', async ({ page }) => {
+  await alone(page); const other = await page.context().newPage(); await alone(other)
+  await page.evaluate('merendola.start(MISIONES[1]); merendola.finish(true)')
+  await other.evaluate('merendola.start(MISIONES[2]); merendola.finish(true)')
+  expect(await other.evaluate(`Object.keys(JSON.parse(localStorage.getItem('merendola.done')))`)).toEqual(['1', '2']); await other.close()
+})
+
+test('an old invitation says that the friend is away and offers something to do', async ({ page }) => {
+  await alone(page)
+  await page.evaluate(`merendola.conecta((_n, _f, ready) => { setTimeout(() => ready(true), 20); return { manda() {}, cierra() {} } }, null, { codigo: 'ZZZZZ' })`)
+  await expect(page.locator('#sbox')).toContainText('Tu amigo no está ahora mismo.', { timeout: 15_000 })
+  await expect(page.getByRole('button', { name: 'Jugar mientras' })).toBeVisible({ timeout: 25_000 })
+  await expect(page.getByRole('button', { name: 'Crear sala e invitarle' })).toBeVisible()
+})
+
+test('a challenge from another day is still played, without touching the mark of today', async ({ page }) => {
+  await alone(page)
+  const day = new Date(Date.now() - 864e5).toISOString().slice(0, 10)
+  await page.evaluate(`merendola.menu(); merendola.conecta(null, null, { reto: '${day}_640_Lola' })`)
+  await expect(page.locator('.p-placa')).toContainText('Lola te retó')
+  await page.locator('#pya').click(); await expect.poll(() => page.evaluate('merendola.mis && merendola.mis.dia')).toBe(day)
+  await page.evaluate('merendola.finish(false)'); await expect(page.locator('#es')).toContainText('para superar a Lola')
+  expect(await page.evaluate(`localStorage.getItem('merendola.diario')`)).toBeNull()
 })
 
 test('a battle moves the plate around and only ends with a last dance on it', async ({ page }) => {

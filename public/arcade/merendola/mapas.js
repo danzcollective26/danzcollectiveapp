@@ -125,7 +125,7 @@ function buildWorld(scene, k, plan) {
   CENTRO[k](b); cC(0, 0, 3.5, 4);
   if (E.obra) E.obra(b);
   // Cestas de mimbre: base de cada equipo en el picnic
-  if (!E.felpudo) for (const s of [-1, 1]) for (const x of [-13, 13]) { const z = s * 43; placed(b, x, z, 0, l => { for (let i = 0; i < 5; i++) l.add(rbox(8 + i * .16, .95, 4.6 + i * .16, .4), i % 2 ? '#c98544' : '#e0a660', 0, .5 + i * .85, 0); l.add(tor(3.5, .28, Math.PI, 18), '#a5652c', 0, 4.4, 0).add(rbox(7.6, .5, 5.3, .2), TEAM[s < 0 ? 0 : 1], 0, 4.7, 0); }); cB(x, z, 8.8, 5.4, 0, 5); }
+  if (!E.felpudo) for (const s of [-1, 1]) for (const x of [-13, 13]) { const z = s * 45; placed(b, x, z, 0, l => { for (let i = 0; i < 5; i++) l.add(rbox(8 + i * .16, .95, 4.6 + i * .16, .4), i % 2 ? '#c98544' : '#e0a660', 0, .5 + i * .85, 0); l.add(tor(3.5, .28, Math.PI, 18), '#a5652c', 0, 4.4, 0).add(rbox(7.6, .5, 5.3, .2), TEAM[s < 0 ? 0 : 1], 0, 4.7, 0); }); cB(x, z, 8.8, 5.4, 0, 5); }
   }
   // Lechugas para esconderse
   for (const [x, z] of plan === 'campo' ? [] : plan ? [[-37, 32], [-23, -33], [6, 0]] : E.verde) for (const s of [1, -1]) {

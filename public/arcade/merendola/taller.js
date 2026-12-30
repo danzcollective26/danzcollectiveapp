@@ -58,12 +58,12 @@ Object.assign(TUR, {
 });
 // [nombre, dato que se lee, ...ajustes]
 const BASE = {
-  pura: { n: 'Olla exprés', hp: 142, sp: 10.5, tn: 2.6, dim: [1.25, 3.9], top: 2.12, col: '#dfe6ee', ab: 'pura' }, kiko: { n: 'Tostadora', hp: 132, sp: 14, tn: 3.6, dim: [1.1, 3.4], top: 1.92, col: '#ff8fb0', ab: 'kiko' },
-  blanca: { n: 'Tetrabrik', hp: 142, sp: 8.3, tn: 2, dim: [1.5, 4.5], top: 2.27, col: '#ffffff', ab: 'blanca' }, gambin: { n: 'Lata', hp: 123, sp: 10.6, tn: 2.6, dim: [1.35, 4], top: 1.7, col: '#ffd34d', ab: 'gambin' },
-  pato: { n: 'Pato de goma', hp: 130, sp: 10.4, tn: 3, dim: [1.4, 3.8], top: 2.3, col: '#ffd83d', ab: 'pompa' }, micro: { n: 'Microondas', hp: 150, sp: 8.6, tn: 2.2, dim: [1.45, 4], top: 2.18, col: '#dfe6ee', ab: 'ding' },
-  coche: { n: 'Coche de cuerda', hp: 124, sp: 13.6, tn: 3.2, dim: [1.2, 4], top: 1.92, col: '#f0433a', ab: 'kiko' }, bloques: { n: 'Bloques', hp: 145, sp: 9.6, tn: 2.5, dim: [1.4, 4], top: 1.86, col: '#1f8fe0', ab: 'piezas' },
-  super: { n: 'Carrito del súper', hp: 126, sp: 12.8, tn: 3.4, dim: [1.35, 3.9], top: 2, col: '#ff8a1f', ab: 'kiko' }, furgo: { n: 'Furgoneta de churros', hp: 140, sp: 10.2, tn: 2.4, dim: [1.4, 4.3], top: 2.24, col: '#8dd8c8', ab: 'pura' },
-  banera: { n: 'Bañera', hp: 136, sp: 9.8, tn: 2.7, dim: [1.4, 4], top: 1.9, col: '#ff9fc0', ab: 'pompa' }, basura: { n: 'Contenedor', hp: 152, sp: 8.4, tn: 2.1, dim: [1.5, 4], top: 2.26, col: '#2f8f4e', ab: 'blanca' }
+  pura: { n: 'Olla exprés', hp: 142, sp: 10.5, tn: 2.6, dim: [1.25, 3.9], top: 2.12, ad: 1.12, col: '#dfe6ee', ab: 'pura' }, kiko: { n: 'Tostadora', hp: 132, sp: 14, tn: 3.6, dim: [1.1, 3.4], top: 1.92, ad: 1.49, col: '#ff8fb0', ab: 'kiko' },
+  blanca: { n: 'Tetrabrik', hp: 142, sp: 8.3, tn: 2, dim: [1.5, 4.5], top: 2.27, ad: 2.25, col: '#ffffff', ab: 'blanca' }, gambin: { n: 'Lata', hp: 123, sp: 10.6, tn: 2.6, dim: [1.35, 4], top: 1.7, ad: 2.27, col: '#ffd34d', ab: 'gambin' },
+  pato: { n: 'Pato de goma', hp: 130, sp: 10.4, tn: 3, dim: [1.4, 3.8], top: 2.3, ad: 1.94, col: '#ffd83d', ab: 'pompa' }, micro: { n: 'Microondas', hp: 150, sp: 8.6, tn: 2.2, dim: [1.45, 4], top: 2.18, ad: 2.17, col: '#dfe6ee', ab: 'ding' },
+  coche: { n: 'Coche de cuerda', hp: 124, sp: 13.6, tn: 3.2, dim: [1.2, 4], top: 1.92, ad: 1.38, col: '#f0433a', ab: 'kiko' }, bloques: { n: 'Bloques', hp: 145, sp: 9.6, tn: 2.5, dim: [1.4, 4], top: 1.86, ad: 1.82, col: '#1f8fe0', ab: 'piezas' },
+  super: { n: 'Carrito del súper', hp: 126, sp: 12.8, tn: 3.4, dim: [1.35, 3.9], top: 2, ad: 1.67, col: '#ff8a1f', ab: 'kiko' }, furgo: { n: 'Furgoneta de churros', hp: 140, sp: 10.2, tn: 2.4, dim: [1.4, 4.3], top: 2.24, ad: 2.25, col: '#8dd8c8', ab: 'pura' },
+  banera: { n: 'Bañera', hp: 136, sp: 9.8, tn: 2.7, dim: [1.4, 4], top: 1.9, ad: 1.91, col: '#ff9fc0', ab: 'pompa' }, basura: { n: 'Contenedor', hp: 152, sp: 8.4, tn: 2.1, dim: [1.5, 4], top: 2.26, ad: 2.16, col: '#2f8f4e', ab: 'blanca' }
 };
 const TORRE = {   // asiento del piloto, altura y avance del cañón
   pura: { n: 'Tapa de olla', hp: 0, tt: 5, m: [.5, .38, .95] }, kiko: { n: 'Huevera', hp: -5, tt: 6.5, m: [.42, .34, .75] }, blanca: { n: 'Queso', hp: 10, tt: 4, m: [.72, .42, 1.1] }, gambin: { n: 'Medio limón', hp: 0, tt: 5, m: [.5, .38, .8] },
@@ -104,7 +104,7 @@ function wheels(b, k, team, w, l) {
 }
 const ADORNO = {
   nada: { n: 'Nada' }, molinillo: { n: 'Molinillo', f: b => { b.add(cyl(.05, 1.5, .05, 6), '#f7f5ee', 0, .7, 0); for (let i = 0; i < 4; i++) b.add(new T3.ConeGeometry(.24, .6, 4), ['#f0433a', '#ffc233', '#1f8fe0', '#3cc45b'][i], Math.sin(i * PI / 2) * .32, 1.5 + Math.cos(i * PI / 2) * .32, -.06, 0, 0, -i * PI / 2, 1, 1, .3); b.add(sph(.09, 8, 6), '#fff', 0, 1.5, -.16); } },
-  sombrilla: { n: 'Sombrilla', f: b => { b.add(cyl(.05, 1.7, .05, 6), '#e9c27a', 0, .8, 0).add(cyl(.9, .4, .06, 10), '#ff789f', 0, 1.65, 0, PI).add(cyl(.62, .3, .05, 10), '#fff', 0, 1.74, 0, PI); } },
+  sombrilla: { n: 'Sombrilla', f: b => { b.add(cyl(.05, 1.7, .05, 6), '#e9c27a', 0, .8, 0).add(sph(.08, 8, 6), '#e9c27a', 0, 1.9, 0); for (let i = 0; i < 8; i++) b.add(new T3.CylinderGeometry(.06, .9, .44, 3, 1, false, i * PI / 4, PI / 4), i % 2 ? '#ffffff' : '#ff789f', 0, 1.65, 0); } },
   vela: { n: 'Vela', f: b => b.add(cyl(.15, 1), '#8fd9f2', 0, .5, 0).add(tor(.15, .04), '#fff', 0, .4, 0, PI / 2 - .4).add(tor(.15, .04), '#fff', 0, .7, 0, PI / 2 - .4).add(sph(.17, 10, 8), '#ffb020', 0, 1.2, 0, 0, 0, 0, 1, 1.6, 1) },
   globo: { n: 'Globo', f: b => b.add(cyl(.02, 1.6, .02, 5), '#f7f5ee', 0, .8, 0).add(sph(.52), '#f0433a', 0, 2.1, 0, 0, 0, 0, 1, 1.18, 1).add(new T3.ConeGeometry(.1, .16, 8), '#f0433a', 0, 1.5, 0) },
   altavoz: { n: 'Altavoz', f: b => b.add(rbox(.8, 1.2, .6, .1), '#2a2530', 0, .6, 0).add(cyl(.27, .1), '#d9ff6b', 0, .42, -.31, PI / 2).add(cyl(.12, .14), '#2a2530', 0, .42, -.33, PI / 2).add(cyl(.15, .1), '#ff789f', 0, .92, -.31, PI / 2) },
@@ -159,12 +159,12 @@ function placa(x, [w, l]) {
 function tankModel(L, team, pilot) {
   const g = new T3.Group(), body = new T3.Group(), tur = new T3.Group(), gun = new T3.Group(), crew = new T3.Group(), H = BASE[L.h], col = PINTURA[L.p].c || H.col, mt = pinturas(DIBUJO[L.d] && DIBUJO[L.d].d), o1 = { mat: mt.M, lin: mt.L };
   body.add(solid(geo('h' + L.h + team + L.w + col, b => { wheels(b, L.w, team, ...H.dim); b.tinta = col; HULL[L.h](b, team, col); b.tinta = ''; b.add(cyl(.05, 1.5, .05, 6), '#f7f5ee', H.dim[0] - .35, H.top + .1, -H.dim[1] * .4).add(rbox(.07, .5, .95, .03), TEAM[team], H.dim[0] - .35, H.top + .58, -H.dim[1] * .4 - .5); }), o1));
-  if (ADORNO[L.a].f) { const a = solid(geo('a' + L.a, ADORNO[L.a].f), o1); a.position.set(-.82, H.top - .5, -1.35); body.add(a); }
+  if (ADORNO[L.a].f) { const a = solid(geo('a' + L.a, ADORNO[L.a].f), o1); a.position.set(-.82, H.ad, -1.35); body.add(a); }
   if (L.n && L.n !== 'nada') body.add(...placa(L.n === 'nombre' ? pilot.n : L.n.slice(1), H.dim));
   const [seat, gy, gz] = TORRE[L.t].m, G = GUN[L.g]; tur.position.y = H.top; tur.add(solid(geo('t' + L.t + team, b => TUR[L.t](b, team)), o1)); gun.position.set(0, gy, gz); gun.add(solid(geo('g' + L.g, G.f), o1)); tur.add(gun);
   crew.position.set(0, seat, -.12); const eyes = new T3.Group();
   if (pilot.cara && !pilot.img) { const [l, f, o, y] = escultura(pilot); for (const q of l) crew.add(solid(q, o1)); if (f) crew.add(solid(f, { mat: mt.M, line: false })); eyes.position.y = y; if (o) eyes.add(solid(o, { flat: true })); }
-  else { const [cg, eg, ey] = pilotGeo(pilot); crew.add(solid(cg, o1)); eyes.position.y = ey; if (pilot.img) crew.add(...avatar(pilot.img)); else if (eg) eyes.add(solid(eg, { flat: true })); }
+  else { const [cg, eg, ey] = pilotGeo(pilot); crew.add(solid(cg, o1)); eyes.position.y = ey; if (pilot.img) for (const q of avatar(pilot.img)) { q.userData.foto = 1; crew.add(q); } else if (eg) eyes.add(solid(eg, { flat: true })); }
   // Guantes: solo salen para bailar
   // (los esculpidos ya traen las suyas)
   const manos = (pilot.cara && !pilot.img ? [] : [-1, 1]).map(s => { const q = solid(geo('guante', b => { b.add(sph(.24, 12, 9), '#ffffff').add(cyl(.17, .14), '#ff789f', 0, -.24, 0); for (let i = -1; i < 2; i++) b.add(sph(.1, 8, 6), '#ffffff', i * .14, .2, 0); }), o1); q.position.set(s * .95, .5, .2); q.visible = false; crew.add(q); return q; });
