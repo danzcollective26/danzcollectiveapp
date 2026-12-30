@@ -54,7 +54,7 @@ Usa la migración `20261228090000_danz_hotel_live.sql`, aplicada el 27/12/2026. 
 - Quién entra, quién está, el chat y las expulsiones siguen en Supabase. El nombre de la línea es una clave al azar que solo ven quienes tienen sitio en la sala, y cambia cuando se echa a alguien.
 - El hotel gasta como mucho la mitad del plan gratuito, para no dejar sin sitio a los juegos rápidos. A solas no abre línea.
 - Con una partida en marcha el latido va cada cuatro segundos en vez de quince. Al caerse la línea, quien no lleva la sala vuelve a preguntar cómo va.
-- **Contador del servidor (HD12)**: `worker.js` apunta el gasto cada veinte mensajes, porque una sala dormida lo olvidaba. **Falta subirlo a `danz-salas`**; mientras, solo cuenta de menos.
+- **Contador del servidor (HD12)**: `worker.js` apunta el gasto cada veinte mensajes, porque una sala dormida lo olvidaba. Subido a `danz-salas` el 30/12 con el sí del propietario; sin probar en vivo.
 
 ### Cortes, relojes y expulsiones (HD12)
 
@@ -180,7 +180,7 @@ con un botón para ir. «Probar con bots» completa hasta cuatro con bots, siemp
 
 - El filtro de `modales.ts` entiende insultos letra a letra, amenazas, teléfonos con barras o en palabras y correos deletreados. Los motes ya no rechazan «Mari Conde».
 - Con quién has coincidido se recuerda media hora, aunque cambies de sala.
-- **Migración sin aplicar**: `20261230160000_danz_hotel_care.sql`. Repite el filtro en el servidor, acepta denuncias hasta media hora después de coincidir y guarda para quien modera lo que se escribió antes de filtrarlo (tres días, o lo que dure la denuncia). Sin ella, denunciar desde otra sala responde «Ya se ha ido».
+- **Migración autorizada el 30/12, pendiente de que el propietario la pegue en Supabase**: `20261230160000_danz_hotel_care.sql`. Repite el filtro en el servidor, acepta denuncias hasta media hora después de coincidir y guarda para quien modera lo que se escribió antes de filtrarlo (tres días, o lo que dure la denuncia). Sin ella, denunciar desde otra sala responde «Ya se ha ido».
 
 ## Lo que se mueve solo
 

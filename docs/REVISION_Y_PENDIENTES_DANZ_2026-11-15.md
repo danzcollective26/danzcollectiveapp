@@ -2033,7 +2033,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
   - Fichas: jugar con gente es lo que mejor paga; turnos con tope diario; caprichos, ahorro y marcas por trabajo.
   - La llave de la 207, el rastro de Luismi y las noches reales de la agenda en los carteles.
   - Fondos ya pintados y menos fotogramas en reposo.
-- **Directo por Cloudflare** (`linea.ts`): escrito y probado con el código del servidor en local y dos móviles simulados. Falta actualizar el servidor publicado `danz-salas`; mientras, el hotel sigue por Supabase.
+- **Directo por Cloudflare** (`linea.ts`): escrito y probado con el código del servidor en local y dos móviles simulados. Servidor `danz-salas` actualizado el 30/12; falta verlo entre dos móviles reales.
 - **Decide el propietario**: quién vigila el chat, día y hora de La Hora DANZ, y los textos nuevos.
 - **Pendiente**: dos móviles reales, sonido de oído, equilibrio de precios con gente y revisión legal para menores.
 
@@ -2046,7 +2046,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
   - Pantalla: reglas enteras antes de apuntarse, muñeco y «Ponérmelo» a la vista al vestirse, accesos escondidos con un cartel o panel delante, rótulos sin tapar y foto de cara.
   - Sonido: sin estampido al volver, más volumen, final propio al perder y baile al compás de lo que suena.
   - Convivencia, teclado, lector de pantalla y texto al 200 %: ver `docs/HOTEL_DANZ.md`.
-- **Falta permiso**: migración `20261230160000_danz_hotel_care.sql` y subir `worker.js` a `danz-salas`.
+- **Autorizado el 30/12**: `worker.js` subido a `danz-salas`; la migración `20261230160000_danz_hotel_care.sql` la pega el propietario en Supabase.
 - **Sin comprobar**: dos móviles reales, sonido de oído y un lector de pantalla de verdad.
 - **Después**: los cinco bloques del informe (amigos, sonido, volver, arte, cuidar a la gente).
 
